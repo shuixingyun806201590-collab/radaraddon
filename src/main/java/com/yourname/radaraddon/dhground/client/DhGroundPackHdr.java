@@ -20,11 +20,12 @@ import java.util.Set;
  * alpha, depth, other attachments, or the existing after-pack terrain renderer.
  */
 public final class DhGroundPackHdr {
-    private static final boolean ENABLED = Boolean.getBoolean("radar.farmesh.hdrLinearColortex0");
+    private static final boolean ENABLED = Boolean.getBoolean("radar.farmesh.hdrLinearColortex0")
+            && !Boolean.getBoolean("radar.farmesh.opt.noPackSkyGrade");
     private static final DhGroundGlState STATE = new DhGroundGlState();
     private static final FloatBuffer MATRIX = BufferUtils.createFloatBuffer(16);
     private static final Matrix4f INV = new Matrix4f();
-    private static int program, vao, fbo;
+    private static int program, vao, fbo, uScene,uDh,uHasDh,uInv,uParams,uFog,uSun;
     private static boolean applied, failed;
     private static long frames;
     private static String reason = ENABLED ? "waiting for hook" : "disabled (experimental)";
@@ -86,13 +87,16 @@ public final class DhGroundPackHdr {
             double radius=DhGroundConfig.meshPlanetKm()*1000.0/bend;
             if(!Double.isFinite(radius) || radius<=0) return;
             // Only the upper sky; retain lower curved background in the established pass.
-            double dip=DhGroundHighAir.tangentDip(height,radius,0);
+            double start=DhGroundConfig.meshComposite() && DhGroundComposite.packPrime && DhGroundComposite.primeReady()
+                    ? DhGroundMesh.curveFrom(pt) : 0;
+            double dip=DhGroundMesh.dipFor(height,bend,DhGroundConfig.meshPlanetKm()*1000.0,start);
+            dip+=(DhGroundHighAir.tangentDip(height,radius,start)-dip)*weight;
             double angle=2*Math.PI*level.getTimeOfDay(pt);
             var fog=level.getSkyColor(cam,pt);
             float dry=1f-Math.max(level.getRainLevel(pt),level.getThunderLevel(pt));
             STATE.save();
-            int oldSampler0=GL33.glGetIntegeri(GL33.GL_SAMPLER_BINDING,0);
-            int oldSampler1=GL33.glGetIntegeri(GL33.GL_SAMPLER_BINDING,1);
+            int oldSampler0=GL30.glGetIntegeri(GL33.GL_SAMPLER_BINDING,0);
+            int oldSampler1=GL30.glGetIntegeri(GL33.GL_SAMPLER_BINDING,1);
             int dhCompare=GL11.GL_NONE;
             boolean dhChanged=false;
             try {
@@ -123,11 +127,11 @@ public final class DhGroundPackHdr {
                 GL14.glBlendFuncSeparate(GL11.GL_SRC_ALPHA,GL11.GL_ONE_MINUS_SRC_ALPHA,GL11.GL_ZERO,GL11.GL_ONE);
                 GL11.glColorMask(true,true,true,false);
                 GL20.glUseProgram(program); GL30.glBindVertexArray(vao);
-                GL20.glUniform1i(loc("Scene"),0); GL20.glUniform1i(loc("Dh"),1); GL20.glUniform1i(loc("HasDh"),dh>0?1:0);
-                GL20.glUniformMatrix4fv(loc("Inv"),false,MATRIX);
-                GL20.glUniform4f(loc("Params"),(float)height,(float)dip,weight,dry);
-                GL20.glUniform3f(loc("Fog"),(float)fog.x,(float)fog.y,(float)fog.z);
-                GL20.glUniform3f(loc("Sun"),(float)-Math.sin(angle),(float)Math.cos(angle),0f);
+                GL20.glUniform1i(uScene,0); GL20.glUniform1i(uDh,1); GL20.glUniform1i(uHasDh,dh>0?1:0);
+                GL20.glUniformMatrix4fv(uInv,false,MATRIX);
+                GL20.glUniform4f(uParams,(float)height,(float)dip,weight,dry);
+                GL20.glUniform3f(uFog,(float)fog.x,(float)fog.y,(float)fog.z);
+                GL20.glUniform3f(uSun,(float)-Math.sin(angle),(float)Math.cos(angle),0f);
                 GL11.glDrawArrays(GL11.GL_TRIANGLES,0,3);
                 applied=true; frames++; reason="experimental active ("+format+")";
             } finally {
@@ -141,7 +145,6 @@ public final class DhGroundPackHdr {
             com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[DhGround] experimental HDR disabled",ex);
         }
     }
-    private static int loc(String name) { return GL20.glGetUniformLocation(program,name); }
     private static boolean ready() {
         if(program!=0) return true;
         int vs=0,fs=0,p=0;
@@ -150,7 +153,12 @@ public final class DhGroundPackHdr {
             fs=DhGroundMeshAfterPack.shader(GL20.GL_FRAGMENT_SHADER,FSH);
             p=GL20.glCreateProgram(); GL20.glAttachShader(p,vs); GL20.glAttachShader(p,fs); GL20.glLinkProgram(p);
             if(GL20.glGetProgrami(p,GL20.GL_LINK_STATUS)==0) throw new IllegalStateException(GL20.glGetProgramInfoLog(p));
+            uScene=GL20.glGetUniformLocation(p,"Scene"); uDh=GL20.glGetUniformLocation(p,"Dh");
+            uHasDh=GL20.glGetUniformLocation(p,"HasDh"); uInv=GL20.glGetUniformLocation(p,"Inv");
+            uParams=GL20.glGetUniformLocation(p,"Params"); uFog=GL20.glGetUniformLocation(p,"Fog"); uSun=GL20.glGetUniformLocation(p,"Sun");
+            if(uScene<0||uDh<0||uHasDh<0||uInv<0||uParams<0||uFog<0||uSun<0) throw new IllegalStateException("missing HDR uniform");
             vao=GL30.glGenVertexArrays(); fbo=GL30.glGenFramebuffers();
+            if(vao==0||fbo==0) throw new IllegalStateException("HDR object allocation failed");
             program=p; p=0; return true;
         } finally { if(vs!=0) GL20.glDeleteShader(vs); if(fs!=0) GL20.glDeleteShader(fs); if(p!=0) GL20.glDeleteProgram(p); }
     }

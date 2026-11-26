@@ -15,6 +15,7 @@ final class DhGroundMacroLod {
     private static volatile DhGroundMacroData.Raster raster;
     private static DhGroundMacroData.Raster uploaded;
     private static DynamicTexture texture;
+    private static boolean uploadFailed;
     // Worker-only cursor; reset by epoch change, never under a disk lock.
     private static int workerEpoch=-1, anchorX,anchorZ,index,point,gx,gz;
     private static final int[][] samples=new int[5][];
@@ -75,18 +76,35 @@ final class DhGroundMacroLod {
     // Client/render thread, separate from worker-owned map.
     static void releaseTexture(){
         if(texture!=null) texture.close();
-        texture=null;uploaded=null;
+        texture=null;uploaded=null;uploadFailed=false;
     }
     static void bind(ShaderInstance sh,double camX,double camZ,double reach,boolean active){
         var next=raster;
-        if(!ENABLED||!active||next==null||next.count()==0){
+        if(!ENABLED||!active||uploadFailed||next==null||next.count()==0){
             sh.safeGetUniform("MacroMapParams").set(0f,0f,0f,0f);
             sh.setSampler("MacroMap",0);return;
         }
         if(next!=uploaded){
-            if(texture==null)texture=new DynamicTexture(S,S,false);
-            for(int z=0;z<S;z++)for(int x=0;x<S;x++)texture.getPixels().setPixelRGBA(x,z,next.rgba()[z*S+x]);
-            texture.upload();texture.setFilter(true,false);uploaded=next;
+            // DynamicTexture uploads can change the current texture binding.
+            // Restore the active unit and its binding even on allocation failure.
+            int unit=org.lwjgl.opengl.GL11.glGetInteger(org.lwjgl.opengl.GL13.GL_ACTIVE_TEXTURE);
+            int previous=org.lwjgl.opengl.GL11.glGetInteger(org.lwjgl.opengl.GL11.GL_TEXTURE_BINDING_2D);
+            try {
+                if(texture==null)texture=new DynamicTexture(S,S,false);
+                for(int z=0;z<S;z++)for(int x=0;x<S;x++)texture.getPixels().setPixelRGBA(x,z,next.rgba()[z*S+x]);
+                texture.upload();texture.setFilter(true,false);uploaded=next;
+            } catch(RuntimeException | LinkageError ex) {
+                releaseTexture();uploadFailed=true;
+                sh.safeGetUniform("MacroMapParams").set(0f,0f,0f,0f);
+                sh.setSampler("MacroMap",0);
+                com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[DhGround] macro raster upload failed; using analytic background",ex);
+                return;
+            } finally {
+                org.lwjgl.opengl.GL13.glActiveTexture(unit);
+                com.mojang.blaze3d.platform.GlStateManager._activeTexture(unit);
+                org.lwjgl.opengl.GL11.glBindTexture(org.lwjgl.opengl.GL11.GL_TEXTURE_2D,previous);
+                com.mojang.blaze3d.platform.GlStateManager._bindTexture(previous);
+            }
         }
         // Camera relative offset avoids subtracting large floats in GLSL.
         sh.setSampler("MacroMap",texture.getId());

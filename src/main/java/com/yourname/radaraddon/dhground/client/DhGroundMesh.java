@@ -1071,7 +1071,7 @@ public final class DhGroundMesh {
 	 * Horizons draws (its far plane) and vanilla's chunks (render distance, to the square's corner), so that within both the
 	 * mesh is as flat as their geometry and the per-pixel comparison holds (AIRC 11-25 (1)).
 	 */
-	private static double curveFrom(float partial) {
+	static double curveFrom(float partial) {
 		double v = Minecraft.getInstance().options.getEffectiveRenderDistance() * 16.0 * Math.sqrt(2);
 		return DhGroundMeshDh.ready(partial) ? Math.max(v, DhGroundMeshDh.far) : v;
 	}
