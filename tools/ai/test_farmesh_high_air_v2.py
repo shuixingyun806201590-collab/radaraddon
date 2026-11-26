@@ -44,12 +44,16 @@ class HighAirV2(unittest.TestCase):
             previous = c
 
     def test_twilight_opacity(self):
-        for day in (0, 0.1, 0.5, 1):
+        def smooth(a,b,x):
+            z=max(0,min(1,(x-a)/(b-a)))
+            return z*z*(3-2*z)
+        for sun_y in (-1,-0.3,-0.2,0,1):
             prev = 1
-            for i in range(201):
+            twilight=smooth(-0.30,-0.12,sun_y+math.sin(0.15)*0.45)
+            for i in range(301):
                 angle = -0.1 + i * 0.001
-                x = max(0, min(1, (angle + 0.035) / 0.06))
-                a = day + (1-day)*(1-x*x*(3-2*x))
+                lower=1-smooth(0.015,0.16,angle)
+                a=lower+(1-lower)*twilight
                 self.assertGreaterEqual(a, 0)
                 self.assertLessEqual(a, 1+1e-12)
                 self.assertLessEqual(a, prev+1e-12)
@@ -88,21 +92,43 @@ class HighAirV2(unittest.TestCase):
     def test_planet_default(self):
         config = text(CLIENT.parent / "DhGroundConfig.java")
         client = text(CLIENT / "DhGroundClient.java")
-        self.assertIn("DEFAULT_PLANET_KM = 3000", config)
+        self.assertIn("DEFAULT_PLANET_KM = 5000", config)
         self.assertIn('defineInRange("meshPlanetKm", DEFAULT_PLANET_KM, 50, 20000)', config)
         self.assertIn("return of(MESH_PLANET_KM, DEFAULT_PLANET_KM);", config)
-        self.assertIn("if (MESH_PLANET_KM.get() == 300)", config)
-        self.assertIn("if (MESH_PLANET_3000_MIGRATED.get()) return true;", config)
+        self.assertIn("if (radius == 3000 || (radius == 300 && !legacyMigrated))", config)
+        self.assertIn("if (MESH_PLANET_5000_MIGRATED.get()) return true;", config)
+        self.assertIn("MESH_PLANET_5000_MIGRATED.set(true);", config)
+        self.assertIn('define("meshPlanet5000Migrated", false)', config)
         self.assertIn("planetRadiusChecked = DhGroundConfig.migratePlanetRadius()", client)
-        self.assertAlmostEqual(math.sqrt(2*3000*50), 547.7225575)
-        self.assertAlmostEqual(100**2/(2*3000), 1.6666666667)
+        self.assertAlmostEqual(math.sqrt(2*5000*50), 707.1067812)
+        self.assertAlmostEqual(100**2/(2*5000), 1.0)
+        for h in (8000,20000,35000,50000,80000):
+            for start in (0,10000,64000):
+                t0,d0=tangent(h,3000000,start)
+                t1,d1=tangent(h,5000000,start)
+                self.assertGreater(t1,t0)
+                self.assertLess(d1,d0)
+                self.assertAlmostEqual(t1*t1/(start*start+2*h*5000000),1)
+
+    def test_radius_migration_policy(self):
+        def migrate(radius,old,new):
+            if new: return radius,old,new
+            if radius==3000 or (radius==300 and not old): radius=5000
+            return radius,True,True
+        for radius in (50,300,1500,3000,5000,6371,20000):
+            for old in (False,True):
+                for new in (False,True):
+                    actual=migrate(radius,old,new)
+                    expected=5000 if not new and (radius==3000 or (radius==300 and not old)) else radius
+                    self.assertEqual(actual[0],expected)
+                    self.assertEqual(migrate(*actual),actual)
 
     def test_planet_outer_surface(self):
         def smooth(a,b,x):
             t = max(0,min(1,(x-a)/(b-a)))
             return t*t*(3-2*t)
         for h in (8000,12000,20000,35000,50000,80000):
-            for r in (300000,1500000,3000000,6371000):
+            for r in (300000,1500000,3000000,5000000,6371000):
                 for start in (0,10000,64000):
                     _,dip = tangent(h,r,start)
                     prev = 0
@@ -133,7 +159,7 @@ class HighAirV2(unittest.TestCase):
 
     def test_outer_cloud_hit(self):
         for h in (8000,20000,50000,80000):
-            for r in (300000,3000000,6371000):
+            for r in (300000,3000000,5000000,6371000):
                 for start in (0,10000,64000):
                     for degree in range(1,91):
                         slope=math.tan(math.radians(degree))
@@ -146,6 +172,170 @@ class HighAirV2(unittest.TestCase):
                             hit=start+c/(slope+math.sqrt(disc))*r
                         self.assertTrue(math.isfinite(hit) and hit>=0)
                         self.assertLess(abs(h+max(0,hit-start)**2/(2*r)-slope*hit),1e-6*h)
+
+    def test_directional_twilight_and_disc(self):
+        def sm(a,b,x):
+            z=max(0,min(1,(x-a)/(b-a)))
+            return z*z*(3-2*z)
+        for h in (8000,21365,35000,50000,80000):
+            _,dip=tangent(h,5000000,0)
+            for sun_alt in (-0.35,-0.15,0,0.15,0.30):
+                lit=sm(-0.25,0.10,sun_alt+dip*0.55)
+                dusk=lit*(1-sm(0.03,0.43,sun_alt))
+                def warm(elev, alignment):
+                    return dusk*math.exp(-max(elev+dip,0)/0.075)*(0.12+0.88*(0.5+0.5*alignment)**5)
+                self.assertGreaterEqual(warm(-dip,1),warm(-dip,-1))
+                self.assertGreaterEqual(warm(-dip,1),warm(math.pi/2,1))
+                self.assertTrue(0<=warm(-dip,1)<=1)
+            for i in range(-24,25):
+                centre=i*0.005
+                for j in range(-25,26):
+                    y=j*0.002
+                    core=1-sm(0.036,0.038,abs(y))
+                    occlusion=sm(-0.001,0.001,centre+y)
+                    value=core*occlusion
+                    self.assertTrue(0<=value<=1)
+                    if centre+y<=-0.001: self.assertEqual(value,0)
+
+    def test_layered_twilight_and_cloud_cap(self):
+        def sm(a,b,x):
+            t=max(0,min(1,(x-a)/(b-a)))
+            return t*t*(3-2*t)
+        for h in (8000,20000,35000,50000,80000):
+            _,dip=tangent(h,5000000,0)
+            for altitude in (-0.5,-0.28,-0.12,-0.05,0,0.1,0.4):
+                for above in (0,0.01,0.055,0.1,0.5,1.5):
+                    limb=math.exp(-above/0.075)
+                    gate=sm(-0.50,-0.35,altitude)
+                    def illumination(az):
+                        local=altitude+dip*az*limb
+                        return tuple(gate*v for v in (sm(-0.25,0.10,local),sm(-0.12,0.04,local),sm(-0.30,-0.04,local+0.06)))
+                    sunward,opposite=illumination(1),illumination(-1)
+                    for a,b in zip(sunward,opposite):
+                        self.assertTrue(0<=b<=a<=1)
+                    if altitude==-0.5:
+                        self.assertEqual(sunward,(0,0,0))
+            for start in (0,10000,64000):
+                cap=min(math.sqrt(start*start+2*h*5000000),1000000)
+                self.assertLessEqual(cap,1000000)
+                for i in range(101):
+                    distance=cap*i/100
+                    w=sm(0.88,1.12,distance/64000)*(1-sm(0.78,0.99,distance/cap))*sm(8000,18000,h)
+                    self.assertTrue(0<=w<=1)
+                    if i>=99: self.assertAlmostEqual(w,0)
+
+    def test_solar_basis_and_pack_mask(self):
+        def dot(a,b): return sum(x*y for x,y in zip(a,b))
+        def cross(a,b):
+            return (a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0])
+        def sm(a,b,x):
+            t=max(0,min(1,(x-a)/(b-a)))
+            return t*t*(3-2*t)
+        for i in range(181):
+            theta=math.pi*i/180
+            for j in range(72):
+                phi=math.tau*j/72
+                sun=(math.sin(theta)*math.cos(phi),math.sin(theta)*math.sin(phi),math.cos(theta))
+                axis=(0,1,0) if abs(sun[2])>0.9999 else (0,0,1)
+                raw=cross(axis,sun)
+                norm=math.sqrt(dot(raw,raw))
+                self.assertGreater(norm,0)
+                side=tuple(v/norm for v in raw)
+                up=cross(sun,side)
+                self.assertAlmostEqual(dot(up,up),1)
+                self.assertAlmostEqual(dot(side,sun),0)
+                self.assertAlmostEqual(dot(side,up),0)
+        for centre in (-0.12,-0.05,0,0.05,0.2):
+            for above in (-0.02,-0.003,0,0.006,0.1):
+                for dry in (0,0.5,1):
+                    prev=0
+                    for i in range(201):
+                        d=0.98+0.02*i/200
+                        visible=sm(-0.003,0.006,above)
+                        core=sm(0.9972,0.9994,d)*visible
+                        halo=sm(0.985,0.9972,d)*sm(-0.095,0.02,centre)*visible
+                        keep=max(core,0.30*halo)*dry
+                        self.assertTrue(0<=keep<=1)
+                        self.assertGreaterEqual(keep+1e-12,prev)
+                        if above<=-0.003 or dry==0: self.assertEqual(keep,0)
+                        prev=keep
+
+    def test_pack_coverage_clear_contract(self):
+        for clear in (False,True):
+            for clouds in (0,1,2):
+                for terrain in (0,0.1,0.5,1):
+                    for sky in (0,0.1,0.5,1):
+                        for edge in (0,0.1,0.5,1):
+                            eligible=clear and clouds==2 and terrain>0 and sky>0
+                            coverage=1-min(terrain,sky)*edge if eligible else 1
+                            self.assertTrue(0<=coverage<=1)
+                            if coverage<1: self.assertTrue(eligible)
+
+    def test_pack_sky_depth_ownership(self):
+        import itertools
+        samples=(0.0,0.5,0.99998,0.99999,0.999998,1.0,float("nan"))
+        for scene,dh,dh_opaque,scene_opaque in itertools.product(samples,repeat=4):
+            for has_dh,has_dh_opaque,has_scene_opaque in itertools.product((False,True),repeat=3):
+                clear=(scene>=0.999999 and (not has_dh or dh>=0.99999)
+                       and (not has_dh_opaque or dh_opaque>=0.99999)
+                       and (not has_scene_opaque or scene_opaque>=0.99999))
+                if clear:
+                    self.assertEqual(scene,1.0)
+                    for enabled,value in ((has_dh,dh),(has_dh_opaque,dh_opaque),(has_scene_opaque,scene_opaque)):
+                        if enabled: self.assertTrue(value>=0.99999)
+                if has_dh_opaque and not dh_opaque>=0.99999: self.assertFalse(clear)
+                if has_scene_opaque and not scene_opaque>=0.99999: self.assertFalse(clear)
+
+    def test_twilight_pole_fade(self):
+        for i in range(401):
+            hz=i*0.0001
+            t=max(0,min(1,hz/0.035))
+            fade=t*t*(3-2*t)
+            for a in (-1,-0.5,0,0.5,1):
+                az=max(-1,min(1,a*hz/max(hz,0.0001)))*fade
+                self.assertTrue(math.isfinite(az) and abs(az)<=1)
+                if i==0: self.assertEqual(az,0)
+                if hz>=0.035: self.assertAlmostEqual(az,a)
+
+    def test_solar_optical_halo(self):
+        def sm(a,b,x):
+            t=max(0,min(1,(x-a)/(b-a)))
+            return t*t*(3-2*t)
+        for h in (8000,20000,35000,50000,80000):
+            for r in (300000,3000000,5000000,6371000):
+                _,dip=tangent(h,r,0)
+                for i in range(181):
+                    elev=-dip+(math.pi/2+dip)*i/180
+                    air=1-math.exp(-0.12*column(h,dip,elev))
+                    warm=air*(1-sm(0.02,0.42,elev+dip))
+                    inner,outer=0.30+0.18*air,0.022+0.073*air
+                    self.assertTrue(0<=warm<=air<=1)
+                    self.assertTrue(0.30<=inner<=0.48 and 0.022<=outer<=0.095)
+                    if elev+dip>=0.42: self.assertEqual(warm,0)
+
+    def test_water_half_vector(self):
+        for i in range(3601):
+            a = math.pi*i/3600
+            light=(math.sin(a),math.cos(a),0)
+            half=(light[0],light[1]-1,0)
+            len2=sum(v*v for v in half)
+            spec=max(0,min(1,-half[1]/math.sqrt(max(len2,1e-8))))
+            self.assertTrue(math.isfinite(spec) and 0<=spec<=1)
+            if i==0: self.assertEqual(spec,0)
+        for x in (0,1e-12,1e-8,1e-5,1e-4,1e-3,1):
+            spec=x/math.sqrt(max(x*x,1e-8))
+            self.assertTrue(0<=spec<=1)
+
+    def test_dither(self):
+        values=[]
+        for x in range(4):
+            for y in range(4):
+                lo=x%2*2+(x+y)%2
+                hi=x//2*2+(x//2+y//2)%2
+                values.append(((4*lo+hi+0.5)/16-0.5)/255)
+        self.assertEqual(len(set(values)),16)
+        self.assertAlmostEqual(sum(values),0)
+        self.assertLess(max(abs(v) for v in values),0.5/255)
 
     def test_source_contracts(self):
         mesh, sky, cloud = (text(SHADERS / name) for name in ("far_mesh.fsh", "far_high_sky.fsh", "far_cloud.fsh"))
@@ -162,6 +352,18 @@ class HighAirV2(unittest.TestCase):
         self.assertEqual(body(mesh, "outerSurfaceColour"), body(sky, "outerSurfaceColour"))
         self.assertEqual(body(mesh, "outerCloudHit"), body(sky, "outerCloudHit"))
         self.assertEqual(body(mesh, "outerCloudColour"), body(sky, "outerCloudColour"))
+        self.assertIn("min(tangent, 1000000.0)", sky)
+        self.assertIn("float localSun = sunAlt+dip*azimuth*limb;", sky)
+        self.assertIn("nightGate", sky)
+        self.assertIn("smoothstep(0.0,0.035,hz)", sky)
+        self.assertIn("float determinant = INV.determinant();", pack)
+        self.assertIn("FloatBuffer MATRIX = BufferUtils.createFloatBuffer(16)", pack)
+        self.assertIn("for (int i = 0; i < 16; i++) if (!Float.isFinite(MATRIX.get(i))) return;", pack)
+        self.assertNotIn("for (float value : MATRIX)", pack)
+        self.assertIn("roseLight", sky)
+        self.assertIn("if (day >= 1.0)", sky)
+        self.assertIn("airColumn(h,dip,sunAlt)", sky)
+        self.assertIn("smoothstep(0.75,0.85,d)*unoccluded*dry", sky)
         self.assertEqual(body(mesh, "cloudCover"), body(sky, "cloudCover"))
         self.assertIn("DhGroundHighAir.meshFarPlane", java)
         self.assertIn("DhGroundMeshAfterPack.meshProjection(near,far,(float)reach)", java)
@@ -174,6 +376,34 @@ class HighAirV2(unittest.TestCase):
         self.assertEqual(body(mesh, "cloudPeriodic"), body(cloud, "cloudPeriodic"))
         self.assertIn("uniform vec2 PlanetCurve;", pack)
         self.assertIn("MeshPlanes.y <= 0.0 || !clearPackSky(p)", pack)
+        self.assertIn("HighAir.z <= 0.0 || MeshPlanes.y", pack)
+        self.assertIn("min(HighAir.x,HighAir.z) * edge", pack)
+        self.assertIn("float horizonAA = clamp(fwidth(rayAbove)", sky)
+        self.assertIn("airDither(gl_FragCoord.xy)", sky)
+        self.assertIn("abs(sun.z) > 0.9999", sky)
+        self.assertIn("/max(d,0.25)", sky)
+        self.assertIn("skyDepthAt(SceneOpaque,p)", pack)
+        self.assertIn("any(lessThanEqual(ss,ivec2(0)))", pack)
+        self.assertIn("if (Clouds != 2 || HighAir.z <= 0.0 || !clearPackSky(uv)) discard;", pack)
+        self.assertEqual(pack.count("highSkyGradeClear(uv,"),2)
+        self.assertNotIn("highSkyGrade(", pack)
+        self.assertLess(pack.index("if (!(strength > 0.0)) return pic;"),pack.index("vec3 target = packAirTarget(p,elev);"))
+        self.assertIn("skyDepthAt(Dh,p)", pack)
+        self.assertIn("HasDhOpaque == 1 && !(skyDepthAt(DhOpaque,p) >= 0.99999)", pack)
+        self.assertIn("max(core,0.30*halo)", pack)
+        self.assertIn("vec3 highAirSun()", pack)
+        self.assertIn("vec3 meshAirSun()", mesh)
+        self.assertNotIn("normalize(FarAirSun)", mesh)
+        self.assertIn("float tw = twilightMix;", mesh)
+        self.assertIn("inversesqrt(max(halfLen2,1e-8))", mesh)
+        self.assertNotIn("normalize(SunDir + v)", mesh)
+        self.assertEqual(mesh.count("waterHalfSpec(n,SunDir,v)"),2)
+        def normalized_pack_body(name):
+            return body(re.sub(r"(?m)^\t{3}", "", pack), name)
+        for name in ("airColumn", "atmosphereColour", "atmosphereOpacity", "outerSurfaceWeight", "outerSurfaceColour"):
+            self.assertEqual(body(sky,name),normalized_pack_body(name))
+        self.assertIn("packAirTarget(p,elev)", pack)
+        self.assertIn("g = g * Tb + hazeTarget", mesh)
         self.assertNotIn("sunMask", sky)
         self.assertIn("water ? 0.75 : 1.0", mesh)
         self.assertIn("float coverageFade = highCoverage", pack)
@@ -187,8 +417,13 @@ class HighAirV2(unittest.TestCase):
         self.assertIn("if (!started) finishPass();", pack)
         self.assertIn("!colourSizeOk || !depthSizeOk", pack)
         self.assertIn("boolean complete = boundSize(1, 1)", pack)
-        self.assertIn("mix(day, 1.0, underside)", sky)
-        self.assertIn("mix(day, 1.0, underside)", mesh)
+        self.assertEqual(body(mesh, "atmosphereOpacity"), body(sky, "atmosphereOpacity"))
+        self.assertIn("atmosphereOpacity(elev,AirParams.y,sun.y)", sky)
+        self.assertIn("atmosphereOpacity(elev,FarSkyParams.x,sun.y)", mesh)
+        self.assertIn("uniform vec3 FarAirSun;", mesh)
+        self.assertIn("uniform vec3 PackSun;", pack)
+        self.assertIn("0.47*primary+0.21*secondary", sky)
+        self.assertNotIn("HighAir.w <= 0.0", pack)
         self.assertIn("GL13.glActiveTexture(GL13.GL_TEXTURE0 + u);\n\t\t\tcom.mojang.blaze3d.platform.GlStateManager._activeTexture", gl)
         self.assertIn("uniform vec3 FarSkyParams;", mesh)
         uniforms = json.loads(text(SHADERS / "far_mesh.json"))["uniforms"]

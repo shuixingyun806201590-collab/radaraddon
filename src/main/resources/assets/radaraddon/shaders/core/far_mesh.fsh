@@ -46,8 +46,9 @@ uniform vec2 FarHaze;
 // the length at the sea; T the analytic integral along the ray)
 uniform vec2 FarHazeH;
 uniform float FarHighAir;
-// x horizon dip, y high sky weight, z dry daylight (no-pack only).
+// x horizon dip, y high sky weight, z dry weather (no-pack only).
 uniform vec3 FarSkyParams;
+uniform vec3 FarAirSun;
 uniform vec4 OuterCloud;
 uniform vec3 OuterCloudLight;
 uniform float FarCurve;
@@ -148,21 +149,67 @@ float airColumn(float h, float dip, float elev) {
     float inward = 2.0 * exp(-low/H) * (1.0-exp(-chord)) / curvature;
     return local + inward;
 }
-vec3 atmosphereColour(float h, float dip, float elev, vec3 fog, float day) {
-    float scatter = 1.0 - exp(-0.14 * airColumn(h, dip, elev));
-    // Zenith brightness follows the thinning local column; do not keep
-    // an almost ground-level blue sky all the way to 20-30 km.
-    float density = exp(-max(h - 6000.0, 0.0) / 6500.0);
-    float space = smoothstep(35000.0, 80000.0, h);
-    vec3 top = vec3(0.006, 0.012, 0.028) * mix(1.0, 0.25, space)
-             + vec3(0.13, 0.30, 0.58) * density;
-    vec3 rim = mix(fog, min(vec3(1.0), fog * vec3(0.76, 0.94, 1.08)), 0.7 * day);
-    vec3 c = mix(top, rim, scatter);
-    // Blend only on the underside of the tangent. Above it, apparent
-    // atmospheric width is governed by the optical column, not a blue ring.
-    float joinWidth = mix(0.035, 0.007, smoothstep(8000.0, 50000.0, h));
-    c = mix(fog, c, smoothstep(-joinWidth, 0.0, elev + dip));
-    return mix(fog, c, day);
+float atmosphereOpacity(float elev, float dip, float sunY) {
+    // At twilight the analytic sky owns the whole sky. At deep night keep
+    // vanilla stars/moon overhead; mask the vanilla flat lower sky smoothly.
+    float twilight = smoothstep(-0.30,-0.12,sunY + sin(dip)*0.45);
+    float lower = 1.0-smoothstep(0.015,0.16,elev);
+    return mix(lower,1.0,twilight);
+}
+vec3 atmosphereColour(float h, float dip, float elev, vec3 fog, vec3 ray, vec3 sun, float dry) {
+    float day = smoothstep(0.12,0.50,sun.y);
+    float scatter = 1.0-exp(-0.14*airColumn(h,dip,elev));
+    float density = exp(-max(h-6000.0,0.0)/6500.0);
+    float space = smoothstep(35000.0,80000.0,h);
+    vec3 top = vec3(0.006,0.012,0.028)*mix(1.0,0.25,space)+vec3(0.13,0.30,0.58)*density;
+    vec3 rim = mix(fog,min(vec3(1.0),fog*vec3(0.76,0.94,1.08)),0.7);
+    float joinWidth = mix(0.035,0.007,smoothstep(8000.0,50000.0,h));
+    vec3 noon = mix(fog,mix(top,rim,scatter),smoothstep(-joinWidth,0.0,elev+dip));
+    // Sun elevation is frame-uniform: skip the twilight lobes at noon.
+    // Match the old weather desaturation exactly.
+    if (day >= 1.0) {
+        float grey = dot(noon,vec3(0.2126,0.7152,0.0722));
+        return mix(vec3(grey)*vec3(0.85,0.92,1.0),noon,mix(0.28,1.0,dry));
+    }
+    // Layered twilight, a bounded display-space approximation rather than a LUT.
+    // Tilt the local solar elevation toward the viewed limb, with less
+    // displacement overhead. The antisolar limb enters shadow earlier.
+    float sunAlt = asin(clamp(sun.y,-1.0,1.0));
+    float mu = clamp(dot(ray,sun),-1.0,1.0);
+    float hz = length(ray.xz)*length(sun.xz);
+    // Azimuth is undefined at either pole. Fade the directional term
+    // over a small angular neighbourhood instead of amplifying noise.
+    float azimuth = clamp(dot(ray.xz,sun.xz)/max(hz,0.0001),-1.0,1.0)
+        * smoothstep(0.0,0.035,hz);
+    float above = max(elev+dip,0.0);
+    float limb = exp(-above/0.075);
+    float localSun = sunAlt+dip*azimuth*limb;
+    float nightGate = smoothstep(-0.50,-0.35,sunAlt);
+    float lit = smoothstep(-0.25,0.10,localSun)*nightGate;
+    float dusk = 1.0-smoothstep(0.03,0.43,sunAlt);
+    // Broad Rayleigh-like lobe, narrower aerosol forward lobe, and weak
+    // antisolar rose band (an artistic absorption-inspired tint).
+    float rayleigh = 0.75*(1.0+mu*mu);
+    float forward = pow(0.5+0.5*mu,5.0);
+    float aerosol = exp(-above/0.038);
+    float aerosolLit = smoothstep(-0.12,0.04,localSun)*nightGate;
+    float upperLit = smoothstep(-0.30,-0.04,localSun+0.06)*nightGate;
+    float roseHeight = (above-0.055)/0.05;
+    float rose = exp(-roseHeight*roseHeight);
+    float anti = 0.5-0.5*azimuth;
+    float twilightWindow = smoothstep(-0.28,-0.12,sunAlt)*(1.0-smoothstep(-0.04,0.14,sunAlt));
+    vec3 dark = vec3(0.004,0.007,0.016)+vec3(0.025,0.051,0.12)*lit;
+    vec3 cool = vec3(0.12,0.24,0.43)*upperLit*scatter*rayleigh;
+    vec3 warm = vec3(0.81,0.30,0.085)*aerosolLit*dusk*aerosol*(0.08+0.92*forward);
+    vec3 roseLight = vec3(0.18,0.075,0.14)*rose*anti*twilightWindow*upperLit*scatter;
+    vec3 twilightColour = clamp(dark+cool+warm+roseLight,0.0,1.0);
+    vec3 under = mix(vec3(0.009,0.013,0.027),vec3(0.19,0.23,0.30),lit)
+        + vec3(0.19,0.065,0.02)*aerosolLit*dusk*forward;
+    twilightColour = mix(under,twilightColour,smoothstep(-joinWidth,0.0,elev+dip));
+    vec3 c = mix(twilightColour,noon,day);
+    // Rain desaturates rather than exposing the original flat sky boundary.
+    float grey = dot(c,vec3(0.2126,0.7152,0.0722));
+    return mix(vec3(grey)*vec3(0.85,0.92,1.0),c,mix(0.28,1.0,dry));
 }
 
 // Analytic, unclassified far surface behind the real terrain. Intersect
@@ -211,13 +258,12 @@ float outerCloudHit(vec3 ray, float h, float curve, float start) {
 }
 vec3 outerCloudColour(vec3 base, vec3 fog, vec3 ray, float curve, float start, vec4 params, vec3 light) {
     // params: world-space drift XZ, camera above cloud, existing cloud reach.
-    if (params.w <= 0.0 || params.z <= 8000.0) return base;
+    if (params.w <= 0.0 || params.z <= 8000.0 || curve <= 0.0) return base;
     float distance = outerCloudHit(ray, params.z, curve, start);
-    // Crossfade behind the regular ring. Never paint clouds on the sky
-    // above the cloud tangent or beyond the 800 km visual cap.
-    if (distance < 0.88*params.w || distance >= 800000.0) return base;
+    // Analytic coverage only; no new geometry or chunk requests.
     float tangent = sqrt(start*start + params.z/curve);
-    float cap = min(tangent, 800000.0);
+    float cap = min(tangent, 1000000.0);
+    if (distance < 0.88*params.w || distance >= cap) return base;
     if (cap <= params.w) return base;
     float w = smoothstep(0.88, 1.12, distance/params.w)
         * (1.0-smoothstep(0.78,0.99,distance/max(cap,1.0)))
@@ -233,21 +279,32 @@ vec3 outerCloudColour(vec3 base, vec3 fog, vec3 ray, float curve, float start, v
     return mix(base, mix(fog,top,transmittance), 0.765*cover*w);
 }
 
+// Match direct-sky and after-pack invalid-vector fallbacks.
+vec3 meshAirSun() {
+    float len2 = dot(FarAirSun,FarAirSun);
+    return len2 > 1e-12 ? FarAirSun*inversesqrt(len2) : vec3(0.0,-1.0,0.0);
+}
+// Shared by direct water and the private pack-water render.
+float waterHalfSpec(vec3 n, vec3 lightDir, vec3 viewDir) {
+    vec3 halfRay = lightDir + viewDir;
+    float halfLen2 = dot(halfRay,halfRay);
+    return clamp(dot(n,halfRay)*inversesqrt(max(halfLen2,1e-8)),0.0,1.0);
+}
 vec3 edgeSky(vec3 fog) {
     if (FarSkyParams.y <= 0.0) return fog;
     float h = max(0.0, FarHazeH.x);
     float elev = asin(clamp(dot(normalize(viewPos), normalize(upV)), -1.0, 1.0));
-    float above = elev + FarSkyParams.x;
-    float day = FarSkyParams.z;
-    vec3 c = atmosphereColour(h, FarSkyParams.x, elev, fog, day);
-    c = outerSurfaceColour(c, fog, h, FarSkyParams.x, elev, FarCurve, FarCurveFrom);
+    float dry = FarSkyParams.z;
+    vec3 sun = meshAirSun();
     vec3 viewRay = normalize(viewPos);
     vec3 east = normalize(mat3(ModelViewMat)*vec3(1.0,0.0,0.0));
     vec3 south = normalize(mat3(ModelViewMat)*vec3(0.0,0.0,1.0));
     vec3 ray = vec3(dot(viewRay,east),dot(viewRay,normalize(upV)),dot(viewRay,south));
-    c = outerCloudColour(c, fog, ray, FarCurve, FarCurveFrom, OuterCloud, OuterCloudLight);
-    float underside = 1.0 - smoothstep(-0.035, 0.025, above);
-    return mix(fog, c, FarSkyParams.y * mix(day, 1.0, underside));
+    vec3 c = atmosphereColour(h,FarSkyParams.x,elev,fog,ray,sun,dry);
+    vec3 surfaceFog = mix(c,fog,smoothstep(0.12,0.50,sun.y));
+    c = outerSurfaceColour(c,surfaceFog,h,FarSkyParams.x,elev,FarCurve,FarCurveFrom);
+    c = outerCloudColour(c, surfaceFog, ray, FarCurve, FarCurveFrom, OuterCloud, OuterCloudLight);
+    return mix(fog,c,FarSkyParams.y * atmosphereOpacity(elev,FarSkyParams.x,sun.y));
 }
 void main() {
     // vertex alpha: 0.5 and up ground (band weight over the rest), under 0.5 the water's flat face (user 11-23: a tilted sea)
@@ -351,7 +408,7 @@ void main() {
         if (water) {
             vec3 v = normalize(-viewPos);
             float fresnel = 0.02 + 0.98 * pow(1.0 - max(dot(v, n), 0.0), 5.0);
-            float spec = max(dot(n, normalize(SunDir + v)), 0.0);
+            float spec = waterHalfSpec(n,SunDir,v);
             float glint = mix(pow(spec, 400.0)*0.35, pow(spec, 100.0)*0.12 + pow(spec, 24.0)*0.025, FarHighAir);
             lit = mix(lit, sky, fresnel) + SunColour * glint;
         }
@@ -444,11 +501,22 @@ void main() {
         // (water 11-24: not on water: its texel is vanilla's own colour, matched to the real chunks at the border)
         if (!water) g = mix(vec3(gl), g, 1.0 + 0.15 * T);
         g = mix(g, vec3(gl), pow(1.0 - T, FarHaze.y));
+        vec3 hazeTarget = FarHazeColor;
+        vec3 airSun = meshAirSun();
+        float twilightMix = FarSkyParams.y*(1.0-smoothstep(0.12,0.50,airSun.y));
+        if (twilightMix > 0.001) {
+            vec3 vr = normalize(viewPos);
+            vec3 worldRay = vec3(dot(vr,normalize(mat3(ModelViewMat)*vec3(1.0,0.0,0.0))),dot(vr,normalize(upV)),dot(vr,normalize(mat3(ModelViewMat)*vec3(0.0,0.0,1.0))));
+            float el = asin(clamp(worldRay.y,-1.0,1.0));
+            vec3 twilightHaze = atmosphereColour(FarHazeH.x,FarSkyParams.x,el,FarFogColor.rgb,worldRay,airSun,FarSkyParams.z);
+            hazeTarget = mix(hazeTarget,twilightHaze,twilightMix);
+        }
+
         if (water && FarOptics < 0.5) {
             // (candidate 11-25, AIRC: the water's optics (ripples, Fresnel sky, glint) not in this version unless meshWaterOptics:
             // the freeze 777191339's water, the user's approved look: the haze toward grazing angles)
             vec3 v = normalize(-viewPos);
-            g = mix(g, FarHazeColor, pow(1.0 - max(dot(v, normalize(upV)), 0.0), 8.0));
+            g = mix(g, hazeTarget, pow(1.0 - max(dot(v, normalize(upV)), 0.0), 8.0));
         } else if (water) {
             vec3 v = normalize(-viewPos);
             // (round 4: by the angle alone, as the sky's reflection is: r2's fading it out near left a dark blue strip under the
@@ -478,12 +546,20 @@ void main() {
             // a setting sun as bright as the sky is there. The glint apart: by the sun's height (none under the horizon), the
             // weather (FarCloud.z, 0 in rain) and the light now (weak by moonlight))
             vec3 skyR = mix(FarFogColor.rgb, top, smoothstep(0.0, 0.35, dot(r, up)));
+            float tw = twilightMix;
+            if (tw > 0.001) {
+                vec3 rr = vec3(dot(r,east),dot(r,up),dot(r,south));
+                skyR = mix(skyR,atmosphereColour(FarHazeH.x,FarSkyParams.x,asin(clamp(rr.y,-1.0,1.0)),FarFogColor.rgb,rr,airSun,FarSkyParams.z),tw);
+            }
             float fresnel = 0.02 + 0.98 * pow(1.0 - max(dot(v, n), 0.0), 5.0);
             g = mix(g, skyR, fresnel * airW);
             // (the sky session 01225a490: SunDir / SunColour set every frame now (the moon's, weak and cool, at night))
             {
                 float high = smoothstep(-0.02, 0.12, dot(SunDir, up)), lit = dot(FarWaterLight, vec3(0.2126, 0.7152, 0.0722));
-                float spec = max(dot(n, normalize(SunDir + v)), 0.0);
+                // Opposite light/view directions have no valid halfway
+                // vector. Fade the tiny near-degenerate region to zero
+                // rather than normalizing zero or inventing a highlight.
+                float spec = waterHalfSpec(n,SunDir,v);
                 float glint = mix(pow(spec,300.0)*0.4, pow(spec,100.0)*0.13+pow(spec,24.0)*0.025,FarHighAir);
                 g += SunColour * glint * high * FarCloud.z * lit * airW;
             }
@@ -512,7 +588,7 @@ void main() {
         // (r10, Fable: bright things (snow) the most glaring: from T 0.8 on they go into the haze faster)
         float bright = smoothstep(0.55, 0.8, dot(colour, vec3(0.2126, 0.7152, 0.0722)));
         float Tb = T < 0.8 ? T * mix(1.0, T / 0.8, bright) : T;
-        g = g * Tb + FarHazeColor * (1.0 - Tb);
+        g = g * Tb + hazeTarget * (1.0 - Tb);
         float fe = clamp((vertexDistance - FarFog.x) / max(1.0, FarFog.y - FarFog.x), 0.0, 1.0);
         if (FarHighAir > 0.0) fe = mix(fe, smoothstep(0.80, 1.0, length(relXZ) / max(FarFog.y, 1.0)), FarHighAir);
         // (round 2: the edge goes into the fog's own colour, the sky's at the horizon: no step there)

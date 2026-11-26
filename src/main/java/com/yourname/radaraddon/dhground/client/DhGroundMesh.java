@@ -804,7 +804,7 @@ public final class DhGroundMesh {
 		// (sunset2 / pixdiff 11-25: vanilla's glow is some 0.9 at the sun's setting (12500: 0.906), the freeze's look restored only
 		// that far: the band 8% short of the approved freeze facing west, a quarter of its pixels over 2% darker. Full from 0.5 up,
 		// smoothly from none)
-		float glow = (float) DhGroundMeshSky.smooth(0, 0.5, sunsetGlow(e.getPartialTick())) * dry;
+		float glow = (float) DhGroundMeshSky.smooth(0, 0.5, sunsetGlow(e.getPartialTick())) * dry * (1f - 0.82f * highSky);
 		for (int i = 0; i < 3; i++) {
 			float freezeHaze = Math.min(1f, (fog[i] + (1 - fog[i]) * 0.12f) * (i == 2 ? 1.05f : 1f)), freezeBand = Math.min(1f, fog[i] + (1 - fog[i]) * 0.75f);
 			HAZE[i] = Math.min(1f, hz[i]) + (freezeHaze - Math.min(1f, hz[i])) * glow;
@@ -871,7 +871,9 @@ public final class DhGroundMesh {
 			dipNow += (DhGroundHighAir.tangentDip(overSea,rEff,curveFrom)-dipNow)*highSky;
 		}
 		float skyMatch = !afterPack && DhGroundMeshShader.highSky() != null ? highSky : 0f;
-		shader.safeGetUniform("FarSkyParams").set((float)dipNow,skyMatch,DhGroundHighAir.dryDay(2*Math.PI*level.getTimeOfDay(e.getPartialTick()),dry));
+		shader.safeGetUniform("FarSkyParams").set((float)dipNow,skyMatch,dry);
+		double airSunAngle = 2*Math.PI*level.getTimeOfDay(e.getPartialTick());
+		shader.safeGetUniform("FarAirSun").set((float)-Math.sin(airSunAngle),(float)Math.cos(airSunAngle),0f);
 		float outerCloudReach = art && DhGroundConfig.meshClouds() && skyMatch > 0f && bend > 0 ? (float)reach : 0f;
 		if (Boolean.getBoolean("radar.farmesh.opt.noOuterClouds")) outerCloudReach = 0f;
 		Vec3 cloudLight = level.getCloudColor(e.getPartialTick());

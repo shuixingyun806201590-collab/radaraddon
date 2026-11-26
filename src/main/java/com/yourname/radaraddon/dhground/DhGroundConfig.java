@@ -10,8 +10,8 @@ public final class DhGroundConfig {
 	public static final String FILE = "radaraddon-dhground.toml";
 	public static final ForgeConfigSpec SPEC;
 	private static final ForgeConfigSpec.BooleanValue MESH_CURVATURE, MESH_SKY, PREFETCH_AHEAD, MESH_TEXTURE_SLOTS, VERIFY_COLUMN_CACHE, SERVER_ON, CLIENT_ON, CLIENT_LOG, MESH, MESH_DETAIL, HORIZON_DISK, MESH_HOLE_LOG;
-	public static final int DEFAULT_PLANET_KM = 3000;
-	private static final ForgeConfigSpec.BooleanValue MESH_PLANET_3000_MIGRATED;
+	public static final int DEFAULT_PLANET_KM = 5000;
+	private static final ForgeConfigSpec.BooleanValue MESH_PLANET_3000_MIGRATED, MESH_PLANET_5000_MIGRATED;
 	private static final ForgeConfigSpec.IntValue MESH_KM, MESH_CELLS, MESH_PLANET_KM, MESH_CLOUD_Y, MESH_DISK_MB;
 	private static final ForgeConfigSpec.IntValue PER_SECOND, THREADS, RANGE, MIN_SPEED, HALF, AHEAD, CONFIG_VERSION;
 	private static final ForgeConfigSpec.ConfigValue<String> MESH_WITH_SHADERS, MESH_SHADER_CLOUDS;
@@ -57,8 +57,9 @@ public final class DhGroundConfig {
 		MESH_TEXTURE_SLOTS = b.comment("FAR-MESH: each tile a colour block of its own (on), or by its place modulo the texture (off: the old way; two tiles could share a block and one show the other's colours, e.g. sea up a mountain; /radar_farmesh status counts it). For the bench.").define("meshTextureSlots", true);
 		MESH_DETAIL = b.comment("FAR-MESH: the two nearest tiers get small bumps and colour flecks of their own (by biome), worked out on the client.").define("meshDetail", true);
 		MESH_CURVATURE = b.comment("FAR-MESH (PL-025 §8 ⑨): the far ground bends down like a small planet's (meshPlanetKm), more the higher the camera (none under 500 over the sea, all from 5000): a curved horizon high up. Only with the mesh drawn.").define("meshCurvature", true);
-		MESH_PLANET_KM = b.comment("FAR-MESH: artistic planet radius in km (default 3000, diameter 6000). At 50 km altitude the unshifted parabolic tangent is about 548 km away; actual mesh coverage is independent.").defineInRange("meshPlanetKm", DEFAULT_PLANET_KM, 50, 20000);
-		MESH_PLANET_3000_MIGRATED = b.comment("One-time client migration of the former 300 km default. Leave true to keep subsequent custom radius choices.").define("meshPlanet3000Migrated", false);
+		MESH_PLANET_KM = b.comment("FAR-MESH: artistic planet radius in km (default 5000, diameter 10000). At 50 km altitude the unshifted parabolic tangent is about 707 km away; actual mesh coverage is independent.").defineInRange("meshPlanetKm", DEFAULT_PLANET_KM, 50, 20000);
+		MESH_PLANET_3000_MIGRATED = b.comment("Legacy migration marker for the former 300 km default. Retained for upgrade compatibility.").define("meshPlanet3000Migrated", false);
+		MESH_PLANET_5000_MIGRATED = b.comment("One-time migration of the former 3000 km default to 5000 km. Leave true to preserve later custom choices.").define("meshPlanet5000Migrated", false);
 		MESH_SKY = b.comment("FAR-MESH (⑨): high up the zenith darkens and a pale blue band of air lies along the horizon, drawn over the vanilla sky (the sky itself untouched). Only with the mesh drawn.").define("meshSky", true);
 		MESH_WITH_SHADERS = b.comment("FAR-MESH with a shader pack in use (Oculus / Iris; PL-025 §8 ②B): off = the boxes Distant Horizons draws stand in (the pack shades them); after = the mesh put into the sky's pixels after the pack's composite (not lit by the pack). Off by default until tried in game.").defineInList("meshWithShaders", "after", java.util.Arrays.asList("off", "after"));
 		MESH_SHADER_CLOUDS = b.comment("FAR-MESH with a shader pack, after: the pack's clouds have no depth. cover = the mesh over them; horizon = only below the horizon; blend = horizon, and where the picture is brighter than the sky the picture kept in proportion (approximate).").defineInList("meshShaderClouds", "blend", java.util.Arrays.asList("cover", "horizon", "blend"));
@@ -172,11 +173,14 @@ public final class DhGroundConfig {
 	 */
 	public static boolean migratePlanetRadius() {
 		try {
-			if (MESH_PLANET_3000_MIGRATED.get()) return true;
-			if (MESH_PLANET_KM.get() == 300) {
+			if (MESH_PLANET_5000_MIGRATED.get()) return true;
+			int radius = MESH_PLANET_KM.get();
+			boolean legacyMigrated = MESH_PLANET_3000_MIGRATED.get();
+			if (radius == 3000 || (radius == 300 && !legacyMigrated)) {
 				MESH_PLANET_KM.set(DEFAULT_PLANET_KM);
 			}
 			MESH_PLANET_3000_MIGRATED.set(true);
+			MESH_PLANET_5000_MIGRATED.set(true);
 			SPEC.save();
 			return true;
 		} catch (IllegalStateException notLoaded) {
