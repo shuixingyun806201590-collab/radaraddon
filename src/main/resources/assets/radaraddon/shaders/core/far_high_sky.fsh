@@ -186,18 +186,28 @@ vec3 solarLayer(vec3 ray, vec3 sun, float h, float dip, float dry) {
     float inner = exp(-rr*rr/0.0032);
     float outer = exp(-rr*rr/0.025);
     vec2 a = abs(uv);
-    float primary = exp(-min(a.x,a.y)/0.0065-rr/0.105);
-    float secondary = exp(-abs(a.x-a.y)/0.008-rr/0.070);
+    // Analytic pixel footprint: keep narrow rays stable during camera roll
+    // and FOV changes rather than aliasing into square bloom bands.
+    float px = clamp(max(length(dFdx(uv)),length(dFdy(uv))),0.0001,0.015);
+    float mainW = max(0.0045,px*0.75), diagW = max(0.006,px);
+    float primary = exp(-min(a.x,a.y)/mainW-rr/0.135) * (0.0045/mainW);
+    float secondary = exp(-abs(a.x-a.y)/diagW-rr/0.082) * (0.006/diagW);
     float rays = (0.47*primary+0.21*secondary)*smoothstep(0.025,0.055,rr);
     float thin = smoothstep(8000.0,50000.0,h);
     float halo = (0.48*inner+0.095*outer)*mix(1.0,0.82,thin);
-    float visible = smoothstep(-0.012,0.018,asin(clamp(sun.y,-1.0,1.0))+dip);
-    float unoccluded = smoothstep(-0.004,0.008,asin(clamp(ray.y,-1.0,1.0))+dip);
-    float amount = step(0.0001,d)*visible*unoccluded*dry;
+    float sunAbove = asin(clamp(sun.y,-1.0,1.0))+dip;
+    float rayAbove = asin(clamp(ray.y,-1.0,1.0))+dip;
+    // Clip the disc per ray. Do not fade the whole square when its centre
+    // touches the tangent; the upper part remains visible as it sets.
+    float horizonAA = clamp(fwidth(rayAbove),0.0005,0.006);
+    float unoccluded = smoothstep(-horizonAA,horizonAA,rayAbove);
+    float haloVisible = smoothstep(-0.095,0.02,sunAbove);
+    float amount = step(0.0001,d)*unoccluded*dry;
     float warm = 1.0-smoothstep(0.02,0.42,sun.y+sin(dip)*0.4);
     vec3 tint = mix(vec3(0.94,0.97,1.0),vec3(1.0,0.64,0.30),warm);
+    vec3 coreTint = mix(vec3(1.0),vec3(1.0,0.93,0.79),warm*0.65);
     // Directional rays are analytic, bounded and have no ring/flare texture.
-    return amount*(vec3(core)+tint*(1.0-core)*clamp(halo+rays,0.0,1.0));
+    return amount*(coreTint*core+tint*(1.0-core)*clamp((halo+rays)*haloVisible,0.0,1.0));
 }
 
 void main() {
