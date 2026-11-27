@@ -423,6 +423,18 @@ public final class HseCarrierCase {
                 log("ANCHOR dt=%d rack=%s uuid=%s cutoutStages=%d active=%b packets=%d age=%d",
                     dt,RACK[frame.index()],frame.id(),cutoutStages,anchor!=null,anchor==null?-1:movementPackets.getInt(anchor),nativeEntity.f_19797_);
             }
+            if (audible != null && audible.getClass().getSimpleName().equals("RackFlightSound")) {
+                var field = audible.getClass().getDeclaredField("shot");
+                field.setAccessible(true);
+                Object soundShot = field.get(audible);
+                if (frame.id().equals(soundShot.getClass().getMethod("id").invoke(soundShot))) {
+                    Vec3 camera = e.getCamera().m_90583_();
+                    double range = drawn.m_82554_(camera);
+                    double soundRange = Math.sqrt(audible.m_7772_()*audible.m_7772_() + audible.m_7780_()*audible.m_7780_() + audible.m_7778_()*audible.m_7778_());
+                    log("AUDIO_RANGE dt=%d uuid=%s rack=%s drawn=%.3f source=%.3f delta=%.3f identity=%d",
+                        dt,frame.id(),RACK[frame.index()],range,soundRange,Math.abs(range-soundRange),System.identityHashCode(audible));
+                }
+            }
             if (pylon != null) log("DRAWN dt=%d uuid=%s rack=%s mps=%.1f dx=%.2f dy=%.2f dz=%.2f",
                     dt,frame.id(),RACK[frame.index()],frame.mps(),drawn.f_82479_-pylon.f_82479_,
                     drawn.f_82480_-pylon.f_82480_,drawn.f_82481_-pylon.f_82481_);

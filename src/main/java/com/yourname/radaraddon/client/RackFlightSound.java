@@ -9,13 +9,24 @@ import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.UUID;
+import net.minecraft.client.Camera;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
+import net.minecraftforge.client.event.RenderLevelStageEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
 
 /** The launch recording includes the fly-away tail. Keep its playback cursor across native/echo handoffs. */
+@Mod.EventBusSubscriber(modid="radaraddon", value=Dist.CLIENT)
 public final class RackFlightSound extends AbstractTickableSoundInstance {
+    private static final Map<UUID, RackFlightSound> SOUNDS = new LinkedHashMap<>();
     private final ClientLevel level;
     private final RackFlightSoundPacket shot;
     private Vec3 lastPosition;
-    private int missing;
+    private long lastSeen, started = -1;
     private Vec3 lastVelocity;
 
     private RackFlightSound(ClientLevel level, RackFlightSoundPacket shot) {
@@ -27,27 +38,59 @@ public final class RackFlightSound extends AbstractTickableSoundInstance {
         volume = 5;
         pitch = 0.8f;
         relative = true;
-        locate();
+        lastSeen = level.getGameTime();
     }
 
     public static void play(RackFlightSoundPacket shot) {
         var mc = Minecraft.getInstance();
-        if (mc.level != null) mc.getSoundManager().play(new RackFlightSound(mc.level, shot));
+        if (mc.level == null || SOUNDS.containsKey(shot.id())) return;
+        if (SOUNDS.size() >= 128) {
+            var it = SOUNDS.values().iterator();
+            it.next().stop();
+            it.remove();
+        }
+        SOUNDS.put(shot.id(), new RackFlightSound(mc.level, shot));
     }
 
     @Override public void tick() {
-        if (Minecraft.getInstance().level != level) { stop(); return; }
-        locate();
+        if (Minecraft.getInstance().level != level) stop();
     }
 
-    private void locate() {
+    @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut event) {
+        SOUNDS.values().forEach(RackFlightSound::stop);
+        SOUNDS.clear();
+    }
+
+    @SubscribeEvent public static void frame(RenderLevelStageEvent event) {
+        if (SOUNDS.isEmpty() || event.getStage() != RenderLevelStageEvent.Stage.AFTER_ENTITIES) return;
         var mc = Minecraft.getInstance();
-        var camera = mc.gameRenderer.getMainCamera();
-        float partial = mc.getFrameTime();
+        var manager = mc.getSoundManager();
+        for (var it = SOUNDS.values().iterator(); it.hasNext();) {
+            var sound = it.next();
+            if (mc.level != sound.level || sound.isStopped()) { sound.stop(); it.remove(); continue; }
+            long now = sound.level.getGameTime();
+            if (sound.started >= 0 && now - sound.started > 5 && !manager.isActive(sound)) {
+                it.remove();
+                continue;
+            }
+            sound.locate(event.getCamera(), event.getPartialTick(), now);
+            if (sound.isStopped()) { it.remove(); continue; }
+            if (sound.started < 0) {
+                sound.started = now;
+                manager.play(sound);
+            }
+        }
+    }
+
+    private void locate(Camera camera, float partial, long now) {
         var entity = level.getEntity(shot.entityId());
         Vec3 position = null;
         if (entity != null && !entity.isRemoved() && entity.getUUID().equals(shot.id())) {
             position = entity.getPosition(partial);
+            if (com.yourname.radaraddon.AamDropSafe.isAamMissile(entity)) {
+                var drawn = RackReleaseVisualClient.pose(entity, partial, entity.getYRot(), entity.getXRot());
+                if (drawn != null) position = position.add(drawn.dx(), drawn.dy(), drawn.dz());
+            }
             lastVelocity = entity.getDeltaMovement();
         } else {
             position = MunitionDisplay.soundPosition(shot.id(), partial);
@@ -55,15 +98,14 @@ public final class RackFlightSound extends AbstractTickableSoundInstance {
         }
         if (position != null) {
             lastPosition = position;
-            missing = 0;
-        } else if (++missing > 12) {
-            stop();
-            return;
-        } else if (missing > 1 && missing <= 3) {
-            lastPosition = lastPosition.add(lastVelocity);
+            lastSeen = now;
+        } else {
+            long missing = now - lastSeen;
+            if (missing > 12) { stop(); return; }
+            position = lastPosition.add(lastVelocity.scale(Math.min(2, Math.max(0, missing))));
         }
-        // OpenAL relative sources use listener-local axes. Sample source and camera on the same frame.
-        Vector3f local = lastPosition.subtract(camera.getPosition()).toVector3f();
+        // VS updates its render transform after the audio tick. Sample the displayed model and camera together.
+        Vector3f local = position.subtract(camera.getPosition()).toVector3f();
         camera.rotation().transformInverse(local);
         x = local.x; y = local.y; z = local.z;
     }
