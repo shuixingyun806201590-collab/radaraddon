@@ -163,6 +163,8 @@ public final class DhGroundMesh {
 	private static final DhGroundCountedQueue<Object[]> READY = new DhGroundCountedQueue<>();
 	private static java.util.concurrent.ExecutorService filler;
 	private static volatile int generation;
+	// Publish only within the generation that owns the rendered buffer. Never hold this gate during GL or mesh building.
+	private static final Object READY_GATE = new Object();
 	private static VertexBuffer disk;
 	private static net.minecraft.client.renderer.texture.DynamicTexture white, diskTex;
 	private static long uploads, uploadNanos, uploadMost, swaps, swapNanos, swapMost, redraws, redrawNanos, redrawMost;
@@ -1549,15 +1551,34 @@ public final class DhGroundMesh {
 			th.setPriority(Thread.NORM_PRIORITY - 1);
 			return th;
 		});
+		try {
 		filler.execute(() -> {
 			// (AIRC review 11-24: an error anywhere in the build hands back a failure, so the tier is never left "being built")
 			try {
 				build(t, d, w, fromNow, topNow, lowNow, detailNow, cells, flat, detail, ox, oy, oz, g);
 			} catch (Throwable ex) {
 				RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH: a tier could not be built", ex);
-				READY.add(new Object[] {t, g, FAILED});
+				publishReady(g, new Object[] {t, g, FAILED});
 			}
 		});
+		} catch (RuntimeException rejected) {
+			BUILDING[t] = false;
+			BUILD_SINCE[t] = 0;
+			DIRTY[t] = true;
+			RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH: tier build submission failed", rejected);
+		}
+	}
+
+	private static void publishReady(int g, Object[] entry) {
+		boolean accepted;
+		synchronized (READY_GATE) {
+			accepted = g == generation;
+			if (accepted) READY.add(entry);
+		}
+		if (!accepted && entry.length != 3) {
+			if (entry[1] != null) ((BufferBuilder.RenderedBuffer) entry[1]).release();
+			FREE.add((BufferBuilder) entry[6]);
+		}
 	}
 
 	/** A failed build (READY's entry {tier, generation, FAILED}). */
@@ -1616,8 +1637,17 @@ public final class DhGroundMesh {
 				if (quads == 0) {
 					// (nothing in it: no buffer to upload; the part is still counted, so the tier swaps when the rest are up)
 					done.release();
-					READY.add(new Object[] {t, null, origin, 0, g, System.nanoTime() - t0, bb, parts, keys, gk, 0L, byKey});
-				} else READY.add(new Object[] {t, done, origin, quads, g, System.nanoTime() - t0, bb, parts, keys, gk, DhGroundMeshPart.hash(done.vertexBuffer()), byKey, waterWritten[0]});
+					publishReady(g, new Object[] {t, null, origin, 0, g, System.nanoTime() - t0, bb, parts, keys, gk, 0L, byKey});
+				} else {
+					long hash;
+					try { hash = DhGroundMeshPart.hash(done.vertexBuffer()); }
+					catch (RuntimeException ex) {
+						done.release();
+						FREE.add(bb);
+						throw ex;
+					}
+					publishReady(g, new Object[] {t, done, origin, quads, g, System.nanoTime() - t0, bb, parts, keys, gk, hash, byKey, waterWritten[0]});
+				}
 			}
 			DhGroundFrameClock.workerAllocated(al);
 		}
@@ -2054,7 +2084,7 @@ public final class DhGroundMesh {
 		DhGroundMeshAfterPack.release(); // never reuse another world's fog history or target captures
 		DhGroundMeshClouds.release();
 		DhGroundSkyGpu.release();
-		generation++;
+		synchronized (READY_GATE) { generation++; }
 		Object[] r;
 		while ((r = READY.poll()) != null) {
 			if(r.length==3) continue; // failed-build marker, not a buffer
