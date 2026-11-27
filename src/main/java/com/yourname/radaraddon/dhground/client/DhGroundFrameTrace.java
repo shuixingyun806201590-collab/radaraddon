@@ -30,6 +30,7 @@ final class DhGroundFrameTrace {
 	private static int n;
 	private static boolean on, manual;
 	private static DhGroundStallSampler sampler;
+	private static DhGroundAllocationTrace allocations;
 	static boolean manual() { return manual; }
 	static String startManual() { return startManual(false); }
 	static String startManual(boolean stacks) {
@@ -37,6 +38,7 @@ final class DhGroundFrameTrace {
 		if(Minecraft.getInstance().level==null) return "[DhGround] enter a world before tracing";
 		start(); manual=true;
 		DhGroundSeatedPlayerAudit.start(t0);
+		allocations=new DhGroundAllocationTrace(t0); allocations.start();
 		if(stacks) { sampler=new DhGroundStallSampler(Thread.currentThread(),t0); sampler.start(); }
 		return "[DhGround] frame trace started"+(stacks?" with opt-in slow-frame stacks":"")+"; fly normally, then /radar_farmesh trace stop";
 	}
@@ -47,11 +49,11 @@ final class DhGroundFrameTrace {
 		String name="farmesh-flight-"+System.currentTimeMillis();
 		try {
 			var dir=Minecraft.getInstance().gameDirectory.toPath();
-			java.nio.file.Files.writeString(dir.resolve(name+".txt"),report()+DhGroundSeatedPlayerAudit.report()+(sampler==null?"":sampler.report()));
+			java.nio.file.Files.writeString(dir.resolve(name+".txt"),report()+DhGroundSeatedPlayerAudit.report()+(allocations==null?"":allocations.report())+(sampler==null?"":sampler.report()));
 			java.nio.file.Files.writeString(dir.resolve(name+"-frames.csv"),csv());
 			return "[DhGround] saved "+name+".txt and "+name+"-frames.csv ("+frames()+" frames)";
 		} catch(java.io.IOException e) { return "[DhGround] trace save failed: "+e.getClass().getSimpleName(); }
-		finally { sampler=null; }
+		finally { sampler=null; allocations=null; }
 	}
 	private static long t0, frameStart, gcN, gcMs;
 	private static final long[] STAMP = new long[STAGES];
@@ -73,6 +75,7 @@ final class DhGroundFrameTrace {
 	static void stop() {
 		on = false;
 		if(sampler!=null) sampler.stop();
+		if(allocations!=null) allocations.stop();
 		DhGroundFrameTail.stop();
 	}
 
