@@ -1,0 +1,74 @@
+海猴高速飞行，2026-11-28。旧 B290271B，新 35973775，源码 b8fce05d1ce9。
+Forge 47.3.32、原版 13、模拟 6、DH 256、原资源包、854x480、120 FPS 上限、Java 21 Generational ZGC。
+隔离整机逐轮独占。种子 742011，每轮新世界，同一 VS 载机以 201 m/s 沿 -Z 飞行，tick 400 至 2800。
+独立进程顺序 base1r/new1/new2/base2/base3/new3。首次 base1 中断，未产生完整帧表，重跑 base1r。
+每轮 1% low = 1000 / 用时最多的 ceil(帧数*1%) 帧的平均毫秒数。baseclock/newclock/sparkoff 为独立诊断轮。
+
+原始发布轮 sonicfinal120（单帧序号从 1 起，时间自计分开始）：
+#186    1.9017 s  80.8970 ms
+#1303  12.7833 s  51.8643 ms
+#1413  13.7888 s  59.0760 ms
+#8064  71.6272 s  55.3944 ms
+#11097 97.7588 s  54.5076 ms
+
+该轮没有逐帧堆栈，无法回溯唯一根因。另用原包带 JFR 重跑，在 1.981 s 的 109.54 ms 帧，渲染 tick 间隙 104.79 ms；
+spark-java-sampler-0-2 请求的两次 ThreadDump 分别用了 56.72 和 34.48 ms 等到安全点。12.438 s 的 99.44 ms 帧中，
+远景地形合成墙钟 53.65 ms，与 spark 请求的 53.00 ms 安全点重叠。原第 2/3/4 帧各自缺乏确定的归因。
+不带 JFR 的原包在 56.851 s 和 97.747 s 抓到渲染线程等 DH 四叉树读锁，卡在 RenderBufferHandler.buildRenderList。
+候选相同航段（56.865、97.667 s）仍能复现。第 97.7 s 事件与原始最后一帧时间位置一致。未捕获锁的持有者。
+
+合并三轮 1% low 为 33.73 / 44.14 FPS；超过 50 ms 帧数 33 / 19。
+第三组最长旧 510.85 ms / 新 382.76 ms，GC 日志记录渲染线程等内存分配 406.16 / 303.78 ms；
+两笔等待都落在估算的对应长帧窗口，窗口对时存在约几十毫秒误差。
+
+原始计分和诊断统计
+base1r       13470 frames, 119.782s mean 112.45 low1 37.83 p99 17.83 >50 9 worst 94.07
+new1         13657 frames, 120.031s mean 113.78 low1 46.26 p99 15.94 >50 6 worst 61.46
+new2         13684 frames, 120.033s mean 114.00 low1 48.49 p99 15.58 >50 6 worst 71.85
+base2        13181 frames, 120.037s mean 109.81 low1 31.27 p99 19.15 >50 13 worst 139.19
+base3        13261 frames, 120.041s mean 110.47 low1 32.77 p99 18.56 >50 11 worst 510.85
+new3         13608 frames, 120.027s mean 113.37 low1 39.00 p99 16.22 >50 7 worst 382.76
+baseclock    13527 frames, 120.018s mean 112.71 low1 40.23 p99 17.39 >50 8 worst 77.85
+newclock     13460 frames, 120.004s mean 112.16 low1 39.27 p99 17.89 >50 7 worst 141.12
+sparkoff     13644 frames, 120.000s mean 113.70 low1 48.04 p99 15.82 >50 1 worst 202.37
+
+baseclock
+#495 6.513s 58.55ms, VM(ms) [('ThreadDump', 46.56)] lagging=[('C2 CompilerThread3', 1)]
+#647 8.094s 77.85ms, VM(ms) [('ThreadDump', 67.48)] lagging=[]
+#1361 14.649s 61.92ms, VM(ms) [('ThreadDump', 51.51)] lagging=[('C2 CompilerThread1', 1)]
+#1488 15.909s 55.53ms, VM(ms) [('ThreadDump', 44.79)] lagging=[('C2 CompilerThread0', 1)]
+#4911 45.769s 73.60ms, VM(ms) [('ThreadDump', 58.25)] lagging=[('C2 CompilerThread0', 1)]
+#6192 56.851s 65.57ms, VM(ms) [('ThreadDump', 0.87)] lagging=[]
+#9263 83.267s 62.24ms, VM(ms) [('ThreadDump', 50.0)] lagging=[('C2 CompilerThread0', 1)]
+#10925 97.747s 55.50ms, VM(ms) [('ThreadDump', 0.72)] lagging=[]
+total 8 ThreadDump >=50% frame 6 any VM ops >=50% 6
+ThreadDump events in window 12002 sum ms 6742.5 over 20ms 83
+
+newclock
+#464 6.287s 59.18ms, VM(ms) [('ThreadDump', 46.73)] lagging=[('C2 CompilerThread0', 1)]
+#694 8.766s 74.11ms, VM(ms) [('ThreadDump', 57.93)] lagging=[('DH-Render Loader Thread[3]', 1)]
+#1979 20.532s 59.31ms, VM(ms) [('ThreadDump', 49.47)] lagging=[('C2 CompilerThread0', 1)]
+#3616 34.766s 73.81ms, VM(ms) [('ThreadDump', 61.19)] lagging=[('radaraddon-gps-io', 1)]
+#4806 45.529s 50.93ms, VM(ms) [('ThreadDump', 43.39)] lagging=[('C2 CompilerThread1', 1)]
+#6118 56.865s 141.12ms, VM(ms) [('ThreadDump', 2.29)] lagging=[]
+#10862 97.667s 90.21ms, VM(ms) [('ThreadDump', 3.17)] lagging=[]
+total 7 ThreadDump >=50% frame 5 any VM ops >=50% 5
+ThreadDump events in window 12000 sum ms 7067.8 over 20ms 98
+
+sparkoff
+#11034 97.286s 202.37ms, VM(ms) [] lagging=[]
+total 1 ThreadDump >=50% frame 0 any VM ops >=50% 0
+ThreadDump events in window 0 sum ms 0 over 20ms 0
+
+雾带离屏像素比对（四组视角/清屏参照）与 11 批渲染线程提交中位数
+0 bytes=589824 mismatchedPixels=0 drawnPixels=0
+1 bytes=589824 mismatchedPixels=0 drawnPixels=26991
+2 bytes=589824 mismatchedPixels=0 drawnPixels=0
+3 bytes=589824 mismatchedPixels=0 drawnPixels=29497
+4 bytes=589824 mismatchedPixels=0 drawnPixels=0
+win-z21pcl-lowbaseclock median submit ns/draw 78787
+win-z21pcl-lownewclock median submit ns/draw 57108
+
+15000 组覆盖变化的刷新层级与旧算法全相等。两包 12968 个美术资源逐字节一致。
+
+本机原始数据：D:/5-hse-20261127/build/hse-bench/sustained-1128/win-z21pcl-{sonicfinal120,low*}/；归因脚本和导出见 build/hse-bench/low-1128/。
