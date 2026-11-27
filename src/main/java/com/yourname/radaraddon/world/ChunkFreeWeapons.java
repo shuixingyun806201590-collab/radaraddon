@@ -18,6 +18,10 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraftforge.fml.util.ObfuscationReflectionHelper;
+import java.lang.reflect.Method;
+import java.lang.reflect.InvocationTargetException;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.TagsUpdatedEvent;
@@ -43,6 +47,7 @@ public final class ChunkFreeWeapons {
     private static final ConcurrentHashMap<Level, ChunkFreeFlightTable> ACTIVE = new ConcurrentHashMap<>();
     private static final Set<ResourceLocation> WARNED = ConcurrentHashMap.newKeySet();
     private static volatile boolean serverReady, ticketUnexplored = true;
+    private static Method ON_HIT;
     private ChunkFreeWeapons() {}
 
     public static boolean active(Entity entity) {
@@ -68,7 +73,14 @@ public final class ChunkFreeWeapons {
         Projectile.class.getName();
         ServerLevel.class.getName();
         ServerChunkCache.class.getName();
-        serverReady = VsAheadConfig.weaponsFlyWithoutChunks() && ChunkFreeHookAudit.serverReady();
+        ON_HIT = null;
+        try {
+            ON_HIT = ObfuscationReflectionHelper.findMethod(Projectile.class, "m_6532_", HitResult.class);
+            ChunkFreeHookAudit.mark(ChunkFreeHookAudit.HIT);
+        } catch (RuntimeException ex) {
+            RadarAddonMod.LOGGER.warn("[HSE-FLY-1] cannot resolve Projectile.onHit; disabling chunk-free lifecycle", ex);
+        }
+        serverReady = VsAheadConfig.weaponsFlyWithoutChunks() && ON_HIT != null && ChunkFreeHookAudit.serverReady();
         ticketUnexplored = VsAheadConfig.weaponsTicketUnexplored();
         if (VsAheadConfig.weaponsFlyWithoutChunks() && !serverReady)
             RadarAddonMod.LOGGER.warn("[HSE-FLY-1] disabled: missing lifecycle hooks mask={} expected={}",
@@ -187,8 +199,16 @@ public final class ChunkFreeWeapons {
             try {
                 Vec3 pos = new Vec3(e.getX(), ceiling, e.getZ());
                 e.setPos(pos.x, pos.y, pos.z);
-                if (e instanceof Projectile && e instanceof ChunkFreeHitAccess hit) {
-                    hit.radaraddon$chunkFreeHit(new BlockHitResult(pos, Direction.UP, BlockPos.containing(pos), false));
+                if (e instanceof Projectile) {
+                    try {
+                        ON_HIT.invoke(e, new BlockHitResult(pos, Direction.UP, BlockPos.containing(pos), false));
+                    } catch (ReflectiveOperationException | RuntimeException ex) {
+                        Throwable cause = ex instanceof InvocationTargetException ite && ite.getCause() != null
+                                ? ite.getCause() : ex;
+                        if (++table.hitFailures == 1)
+                            RadarAddonMod.LOGGER.warn("[HSE-FLY-1] projectile hit callback failed; discarding entity", cause);
+                        e.discard();
+                    }
                 } else {
                     // VIS-1 packet is not available on this branch; record the pending visual handoff.
                     table.visualPending++;
@@ -210,6 +230,7 @@ public final class ChunkFreeWeapons {
     public static void stop(ServerStoppedEvent event) {
         ACTIVE.keySet().removeIf(l -> !l.isClientSide);
         serverReady = false;
+        ON_HIT = null;
         WARNED.clear();
         AmmoBaseHeightService.setChunkFreeEnabled(false);
     }
@@ -218,7 +239,7 @@ public final class ChunkFreeWeapons {
         ChunkFreeFlightTable t = ACTIVE.get(level);
         return "ready=" + serverReady + " hooks=" + ChunkFreeHookAudit.applied()
                 + (t == null ? " active=0" : " active=" + t.entries.size() + " overflow=" + t.overflow
-                + " contacts=" + t.contacts + " forced=" + t.forcedRemoval
+                + " contacts=" + t.contacts + " hitFailures=" + t.hitFailures + " forced=" + t.forcedRemoval
                 + " missingHeight=" + t.missingSamples + " visualPending=" + t.visualPending);
     }
 }
