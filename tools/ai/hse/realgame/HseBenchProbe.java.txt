@@ -34,7 +34,9 @@ public class HseBenchProbe {
     private volatile double[] requested;
     private volatile int completed;
     private volatile boolean failed;
-    private static final int[] RANGES = {32,96,500,1500};
+    private static final int[] RANGES = Boolean.getBoolean("hse.reopen")
+            ? new int[]{32,96,500,1500,32,96,500,1500,32,96,500,1500} : new int[]{32,96,500,1500};
+    private static String source(int index) { return index<4 ? "vanilla" : index<8 ? "logical" : "cbc"; }
 
     public HseBenchProbe() {
         if (role.equals("base") || role.equals("candidate")) MinecraftForge.EVENT_BUS.register(this);
@@ -52,6 +54,18 @@ public class HseBenchProbe {
         if (level.m_6907_().isEmpty()) return;
         ++serverAge;
         try {
+            if (Boolean.getBoolean("hse.reopen")) {
+                if (serverAge == 20) {
+                    var ids=Files.readAllLines(Path.of("hse-persistence.txt"));
+                    var cold = java.util.UUID.fromString(ids.get(0));
+                    var loaded = java.util.UUID.fromString(ids.get(1));
+                    int count=0;
+                    for (var e:level.m_8583_()) if(e.m_20148_().equals(loaded)) count++;
+                    log("after reopen cold="+(level.m_8791_(cold)!=null)+" loadedCount="+count+
+                        " "+com.yourname.radaraddon.WeaponFlightChunkSupport.report(level));
+                }
+                if (serverAge == 52) log("reopen fixture finished");
+            }
             if (Boolean.getBoolean("hse.impacts")) {
                 if (impacts == null) impacts = new HseImpactCase(this::log);
                 if (role.equals("candidate")) {
@@ -80,10 +94,9 @@ public class HseBenchProbe {
             double[] target = requested;
             if (target != null) {
                 requested = null;
-                level.m_254849_(null, target[0], target[1], target[2], 8f,
-                        net.minecraft.world.level.Level.ExplosionInteraction.NONE);
+                detonate(level,target,completed);
                 ++completed;
-                log("server explosion range=" + (int)target[3] + " tick=" + serverAge);
+                log("server explosion source="+source(completed-1)+" range=" + (int)target[3] + " tick=" + serverAge);
             }
             if (serverAge == 45) {
                 var type = ForgeRegistries.ENTITY_TYPES.getValue(new ResourceLocation("radaraddon","farmissile_1tanshe"));
@@ -100,7 +113,7 @@ public class HseBenchProbe {
                         missile.m_20184_().m_82553_(),level.m_7726_().m_7131_(1800,2000)!=null));
             }
             if (serverAge == 52 && missile != null) { missile.m_146870_(); missile=null; }
-        } catch (RuntimeException ex) { failed=true; log("FAIL "+ex); }
+        } catch (IOException | RuntimeException ex) { failed=true; log("FAIL "+ex); }
     }
 
     @SubscribeEvent public void client(TickEvent.ClientTickEvent event) {
@@ -115,7 +128,7 @@ public class HseBenchProbe {
             for (Object sound : (List<?>)sounds.get(null)) {
                 if (played == null) { played = sound.getClass().getDeclaredField("played"); played.setAccessible(true); }
                 if (played.getBoolean(sound) && observedSounds.add(sound))
-                    log("detached sound playback range=" + RANGES[rangeIndex] + " clientTick=" + clientTicks);
+                    log("detached sound playback source="+source(rangeIndex)+" range=" + RANGES[rangeIndex] + " clientTick=" + clientTicks);
             }
         } catch (ReflectiveOperationException ex) { failed=true; log("FAIL " + ex); }
     }
@@ -151,18 +164,46 @@ public class HseBenchProbe {
             if (completed > rangeIndex && dt > 120) {
                 var field = Class.forName("com.yourname.radaraddon.client.MunitionEventFx").getDeclaredField("SEEN");
                 field.setAccessible(true);
-                log("visual range=" + range + " seen=" + ((java.util.Map<?,?>)field.get(null)).size());
+                log("visual source="+source(rangeIndex)+" range=" + range + " seen=" + ((java.util.Map<?,?>)field.get(null)).size());
                 rangeIndex++;
                 frame = 0;
                 lastShotTick = -1;
                 nextBurst = serverAge + 5;
-                earliestClientTick = clientTicks + 365;
+                earliestClientTick = clientTicks + (rangeIndex>=4 ? 60 : 365);
                 if (rangeIndex == RANGES.length) { visualsComplete = true; log("visual fixture finished"); }
             }
         } catch (ReflectiveOperationException | RuntimeException ex) { failed=true; log("FAIL " + ex); }
     }
 
-    private static void shot(Minecraft mc, int range, String name) {
-        Screenshot.m_92295_(mc.f_91069_, "hse-" + range + "-" + name + ".png", mc.m_91385_(), msg -> {});
+    private static void detonate(ServerLevel level,double[] at,int index) {
+        var interaction=net.minecraft.world.level.Level.ExplosionInteraction.NONE;
+        try {
+            if (index >= 8) {
+                var shellType=Class.forName("rbasamoyai.createbigcannons.munitions.ShellExplosion");
+                var levelType=net.minecraft.world.level.Level.class;
+                var shell=shellType.getConstructor(levelType,Entity.class,net.minecraft.world.damagesource.DamageSource.class,
+                        double.class,double.class,double.class,float.class,boolean.class,interaction.getClass())
+                    .newInstance(level,null,null,at[0],at[1],at[2],8f,false,interaction);
+                Class.forName("rbasamoyai.createbigcannons.CreateBigCannons")
+                        .getMethod("handleCustomExplosion",levelType,net.minecraft.world.level.Explosion.class)
+                        .invoke(null,level,shell);
+                return;
+            }
+            if (index>=4) {
+                var runtime=com.yourname.radaraddon.munition.runtime.MunitionRuntime.get(level);
+                var record=new com.yourname.radaraddon.munition.runtime.MunitionRecord(java.util.UUID.randomUUID(),0);
+                record.impact=new net.minecraft.world.phys.Vec3(at[0],at[1],at[2]);
+                // Isolate presentation and logical/Forge deduplication from physical target acquisition.
+                var emit=runtime.getClass().getDeclaredMethod("emitTerminalFx",record.getClass());
+                emit.setAccessible(true);
+                emit.invoke(runtime,record);
+                emit.invoke(runtime,record);
+            }
+            level.m_254849_(null,at[0],at[1],at[2],8f,interaction);
+        } catch (ReflectiveOperationException e) { throw new IllegalStateException("detonation "+source(index),e); }
+    }
+
+    private void shot(Minecraft mc, int range, String name) {
+        Screenshot.m_92295_(mc.f_91069_, "hse-" + (rangeIndex<4?"":source(rangeIndex)+"-") + range + "-" + name + ".png", mc.m_91385_(), msg -> {});
     }
 }

@@ -24,7 +24,7 @@ final class HseCostCase {
         if (done) return;
         if (start == 0) {
             start=tick;
-            var type = ForgeRegistries.ENTITY_TYPES.getValue(new ResourceLocation("radaraddon","farmissile_1tanshe"));
+            var type = ForgeRegistries.ENTITY_TYPES.getValue(new ResourceLocation("radaraddon","closemissile_2tanshe"));
             for (int i=0;i<100;i++) {
                 Entity e=type.m_20615_(level);
                 e.m_6034_(32000.5+(i%5)*0.2,800+i*0.5,46000.5);
@@ -56,6 +56,21 @@ final class HseCostCase {
         for (Entity e:entities) e.m_146870_();
         log.accept("cost cleanup "+ChunkFreeWeapons.report(level));
         entities.clear();
+        var type = ForgeRegistries.ENTITY_TYPES.getValue(new ResourceLocation("radaraddon","farmissile_1tanshe"));
+        Entity coldRound=type.m_20615_(level), loadedRound=type.m_20615_(level);
+        coldRound.m_6034_(90000.5,800,84000.5);
+        loadedRound.m_6034_(2.5,300,2.5);
+        for (Entity e : new Entity[]{coldRound,loadedRound}) {
+            e.m_20242_(true);
+            if (!level.m_7967_(e)) throw new IllegalStateException("persistence admission");
+        }
+        log.accept("save flags cold="+coldRound.m_142391_()+" loaded="+loadedRound.m_142391_());
+        try {
+            java.nio.file.Files.writeString(java.nio.file.Path.of("hse-persistence.txt"),
+                    coldRound.m_20148_()+"\n"+loadedRound.m_20148_()+"\n");
+        } catch (java.io.IOException e) { throw new IllegalStateException(e); }
+        var server=level.m_7654_();
+        server.m_129892_().m_230957_(server.m_129893_(),"save-all flush");
         done=true;
         log.accept("impact fixture finished");
     }
