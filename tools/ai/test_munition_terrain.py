@@ -445,6 +445,19 @@ public class BaseHeightHarness {
         TerrainHarness.check(dupGen.calls == 0 && dupGen.settings.calls == 81, "100 cached requests do not resample");
         TerrainHarness.check(AmmoBaseHeightService.cached(dup) == 1, "cache hits do not append entries");
         TerrainHarness.check(dupGen.settings.minX >= 64 && dupGen.settings.maxX <= 79 && dupGen.settings.minZ >= 64 && dupGen.settings.maxZ <= 79, "samples stay inside the chunk");
+        AmmoBaseHeightService.setChunkFreeEnabled(true);
+        com.yourname.radaraddon.world.ChunkDemand.fresh = true;
+        double top = sampled.maxHeight();
+        TerrainResult touch = AmmoTerrainProvider.queryChunkFree(dup,
+                new Vec3(65,top+3,65),new Vec3(65,top-3,65),0,false,java.util.List.of());
+        TerrainHarness.check(touch.waitReason()==TerrainWaitReason.UNGENERATED_SURFACE && !touch.exact()
+                && !touch.hasHit() && touch.knownEnd().y==top, "ungenerated cosmetic contact at sampled surface");
+        TerrainResult clear = AmmoTerrainProvider.queryChunkFree(dup,
+                new Vec3(65,top+6,65),new Vec3(66,top+5,65),0,false,java.util.List.of());
+        TerrainHarness.check(!clear.exact() && clear.waitReason()==TerrainWaitReason.NONE
+                && clear.knownEnd().x==66,"ungenerated high flight continues");
+        com.yourname.radaraddon.world.ChunkDemand.fresh = false;
+        AmmoBaseHeightService.setChunkFreeEnabled(false);
         long generation = sampled.generation();
 
         dup.seed = dup.seed + 17;

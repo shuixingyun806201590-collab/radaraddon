@@ -8,6 +8,10 @@
     {
       "id": "radaraddon:countermeasure",
       "required": false
+    },
+    {
+      "id": "radaraddon:warium_frag",
+      "required": false
     }
   ]
 }

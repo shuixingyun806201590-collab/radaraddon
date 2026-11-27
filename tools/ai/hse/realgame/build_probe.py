@@ -37,6 +37,9 @@ def run():
         coverage = work / "HseCoverageCase.java"
         shutil.copyfile(Path(__file__).with_name(coverage.name + ".txt"), coverage)
         sources = [str(source), str(coverage)]
+        salvo = work / "HseSalvoCase.java"
+        shutil.copyfile(Path(__file__).with_name(salvo.name + ".txt"), salvo)
+        sources.append(str(salvo))
         carrier = Path(__file__).with_name("HseCarrierCase.java.txt")
         if carrier.is_file():
             target = work / "HseCarrierCase.java"

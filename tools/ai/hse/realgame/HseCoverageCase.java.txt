@@ -28,6 +28,8 @@ final class HseCoverageCase {
 
     HseCoverageCase(Consumer<String> log) { this.log = log; }
 
+    boolean finished() { return finished != 0; }
+
     void server(ServerLevel level, int tick) {
         if (finished != 0 || tick < 110) return;
         if (stage == 2) {
@@ -42,7 +44,7 @@ final class HseCoverageCase {
             if (stage == 0) types.removeIf(t -> t.m_204039_(WeaponEchoTags.EXEMPT));
             if (Boolean.getBoolean("hse.focus")) types.removeIf(t -> {
                 var path = ForgeRegistries.ENTITY_TYPES.getKey(t).m_135815_();
-                return !path.equals("loyal_wingman") && (stage == 0 ||
+                return !path.equals("loyal_wingman") && !path.equals("grapple_hook") && (stage == 0 ||
                         !(path.equals("nuclearcruisemissiletanshe") || path.equals("nukeshrapnel")));
             });
             types.sort(Comparator.comparing(t -> ForgeRegistries.ENTITY_TYPES.getKey(t).toString()));
@@ -50,6 +52,7 @@ final class HseCoverageCase {
         }
         if (live.isEmpty() && index < types.size()) {
             born = tick;
+            log.accept("coverage batch stage=" + stage + " from=" + index + " serverTick=" + tick);
             Map<UUID,String> group = new HashMap<>();
             int end = Math.min(index + 8, types.size());
             for (; index < end; index++) {
@@ -59,10 +62,16 @@ final class HseCoverageCase {
                     Entity e = create(t, key, level);
                     if(e == null) { failures.add(key); continue; }
                     // Spectator is at (0,450,0), looking south and 15 degrees up.
-                    double x = stage == 0 ? (index % 8 - 3.5)*3 : 60000 + index*16384;
-                    double z = stage == 0 ? 360 : 80000 + index*16384;
+                    double x = stage == 0 ? (index % 8 - 3.5)*3 : 60000 + (index%16)*256;
+                    double z = stage == 0 ? 360 : 80000 + (index/16)*256;
+                    if (stage == 1) {
+                        // A previous weapon may have independently ticketed this column. Pick a cold column locally.
+                        for (int offset=0; offset<64 && level.m_7726_().m_7131_((int)x >> 4,(int)z >> 4)!=null; offset++)
+                            z += 32;
+                    }
                     e.m_6034_(x, stage == 0 ? 548 : 800, z);
                     e.m_20334_(stage == 0 ? 0 : 2,0,0);
+                    if (key.equals("radaraddon:grapple_hook")) bindHook(e);
                     boolean loaded = level.m_7726_().m_7131_(((int)Math.floor(x)) >> 4,((int)z) >> 4) != null;
                     if (!level.m_7967_(e)) { failures.add(key); log.accept("add rejected " + key); continue; }
                     if (stage == 1 && loaded) { failures.add(key); log.accept("unexpected loaded " + key); }
@@ -133,6 +142,14 @@ final class HseCoverageCase {
             finished = 1;
             log.accept("coverage fixture finished");
         }
+    }
+
+    private static void bindHook(Entity hook) {
+        try {
+            var bind = hook.getClass().getDeclaredMethod("markBound",net.minecraft.world.phys.Vec3.class);
+            bind.setAccessible(true);
+            bind.invoke(hook,hook.m_20182_());
+        } catch (ReflectiveOperationException ex) { throw new IllegalStateException("grapple muzzle binding",ex); }
     }
 
     private static Entity create(EntityType<?> type, String key, ServerLevel level) {

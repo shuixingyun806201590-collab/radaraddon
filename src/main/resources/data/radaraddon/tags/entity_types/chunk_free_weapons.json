@@ -479,10 +479,6 @@
       "required": false
     },
     {
-      "id": "radaraddon:warium_frag",
-      "required": false
-    },
-    {
       "id": "radaraddon:ww2_contact_mine_entity",
       "required": false
     }

@@ -1,0 +1,62 @@
+package hsebench;
+
+import com.yourname.radaraddon.WeaponFlightChunkSupport;
+import com.yourname.radaraddon.munition.terrain.AmmoBaseHeightService;
+import com.yourname.radaraddon.munition.terrain.AmmoChunkLeases;
+import com.yourname.radaraddon.world.ChunkFreeWeapons;
+import java.util.ArrayList;
+import java.util.function.Consumer;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
+import net.minecraftforge.registries.ForgeRegistries;
+
+/** Optional ten-minute retention run in the isolated TK-017 world. */
+final class HseSalvoCase {
+    private final Consumer<String> log;
+    private final ArrayList<Entity> live = new ArrayList<>();
+    private int salvo, birth;
+    private long start, next, sample;
+    private boolean done;
+    HseSalvoCase(Consumer<String> log) { this.log=log; }
+
+    void tick(ServerLevel level, int tick) {
+        if(done || tick < 80) return;
+        long now = System.nanoTime();
+        if(start == 0) { start = next = now; sample = now + 45_000_000_000L; }
+        if (!live.isEmpty() && tick - birth >= 24) {
+            for (Entity e : live) e.m_146870_();
+            live.clear();
+        }
+        if (live.isEmpty() && now >= sample) {
+            // Test-only: compare retained heap at the same quiescent point, outside timed weapon ticks.
+            System.gc();
+            long used=Runtime.getRuntime().totalMemory()-Runtime.getRuntime().freeMemory();
+            log.accept("quiescent seconds="+(now-start)/1_000_000_000L+" heapBytes="+used+" "+
+                    ChunkFreeWeapons.report(level)+" leases="+AmmoChunkLeases.active(level)+
+                    " pendingLeases="+AmmoChunkLeases.pending(level)+" heightPending="+AmmoBaseHeightService.pending(level)+
+                    " "+WeaponFlightChunkSupport.report(level));
+            sample=now+60_000_000_000L;
+        }
+        if (live.isEmpty() && now-start >= 600_000_000_000L) {
+            done=true;
+            log.accept("salvo fixture finished "+ChunkFreeWeapons.report(level)+" "+
+                WeaponFlightChunkSupport.report(level)+" heightPending="+AmmoBaseHeightService.pending(level));
+            return;
+        }
+        if (!live.isEmpty() || now < next) return;
+        int count = salvo++ == 0 ? 300 : 100;
+        var type=ForgeRegistries.ENTITY_TYPES.getValue(new ResourceLocation("radaraddon","farmissile_1tanshe"));
+        for(int i=0;i<count;i++) {
+            Entity e=type.m_20615_(level);
+            // One high-altitude corridor keeps chunk generation bounded across all bursts.
+            e.m_6034_(48000.25+(i%10)*4,800+(i/10),64000.25);
+            e.m_20334_(0,0,2);
+            if(!level.m_7967_(e)) throw new IllegalStateException("salvo admission "+i);
+            live.add(e);
+        }
+        birth=tick;
+        next=now+30_000_000_000L;
+        log.accept("salvo="+salvo+" count="+count+" "+ChunkFreeWeapons.report(level));
+    }
+}

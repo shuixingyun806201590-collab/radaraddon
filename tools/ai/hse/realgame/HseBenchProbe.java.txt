@@ -22,6 +22,7 @@ public class HseBenchProbe {
     private final Path trace = Path.of("hse-probe.txt");
     private Entity missile;
     private volatile HseCoverageCase coverage;
+    private HseSalvoCase salvos;
     private volatile boolean visualsComplete;
     private volatile int serverAge;
     private int rangeIndex, frame, lastShotTick = -1;
@@ -50,6 +51,12 @@ public class HseBenchProbe {
         if (level.m_6907_().isEmpty()) return;
         ++serverAge;
         try {
+            if (Boolean.getBoolean("hse.focus") || Boolean.getBoolean("hse.skipVisuals")) visualsComplete = true;
+            if (Boolean.getBoolean("hse.salvos") && (coverage == null ? !Boolean.getBoolean("hse.coverage") : coverage.finished())) {
+                if (salvos == null) salvos = new HseSalvoCase(this::log);
+                salvos.tick(level,serverAge);
+                return;
+            }
             if (visualsComplete && Boolean.getBoolean("hse.coverage") && role.equals("candidate")) {
                 if (coverage == null) coverage = new HseCoverageCase(this::log);
                 coverage.server(level,serverAge);
@@ -127,7 +134,7 @@ public class HseBenchProbe {
                 return;
             }
             int dt = (int)(now - burstTick);
-            if (dt != lastShotTick && dt <= 30) {
+            if (dt != lastShotTick && (dt <= 35 || (dt <= 120 && dt - lastShotTick >= 7))) {
                 shot(mc, range, "post-" + dt);
                 lastShotTick = dt;
             }

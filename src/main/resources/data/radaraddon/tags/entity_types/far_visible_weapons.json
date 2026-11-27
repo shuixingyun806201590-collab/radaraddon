@@ -123,10 +123,6 @@
       "required": false
     },
     {
-      "id": "radaraddon:warium_frag",
-      "required": false
-    },
-    {
       "id": "radaraddon:kh38mt_missile",
       "required": false
     },
