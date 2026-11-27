@@ -10,13 +10,17 @@ import java.util.concurrent.locks.LockSupport;
 final class DhGroundAllocationTrace {
     private static final boolean ENABLED = !Boolean.getBoolean("radar.farmesh.trace.noAllocations");
     private static final int MAX_WINDOWS=600, TOP=10;
+    private static final long PERIOD=1_000_000_000L;
     private final long origin;
     private final ConcurrentLinkedQueue<String> windows=new ConcurrentLinkedQueue<>();
     private volatile boolean active;
     private volatile String status="not started";
+    private volatile long maxCaptureNs;
+    private volatile int captures;
     private Thread worker;
     DhGroundAllocationTrace(long origin) { this.origin=origin; }
     void start() {
+        if(worker!=null) return;
         if(!ENABLED) { status="disabled"; return; }
         active=true;
         worker=new Thread(this::run,"radaraddon-farmesh-allocation-trace");
@@ -68,14 +72,24 @@ final class DhGroundAllocationTrace {
                     if(active) windows.add(b.toString());
                 }
                 previous=next; last=now;
-                if(w<MAX_WINDOWS) LockSupport.parkNanos(1_000_000_000L);
+                maxCaptureNs=Math.max(maxCaptureNs,System.nanoTime()-now);
+                captures++;
+                if(w<MAX_WINDOWS) {
+                    // No rapid resampling on a spurious wakeup or interrupt.
+                    long deadline=System.nanoTime()+PERIOD;
+                    long remaining;
+                    while(active && (remaining=deadline-System.nanoTime())>0) {
+                        LockSupport.parkNanos(remaining);
+                        if(Thread.interrupted()) { active=false; break; }
+                    }
+                }
             }
             status="stopped or window cap reached";
         } catch(RuntimeException | LinkageError ex) { status="allocation inspection unavailable: "+ex.getClass().getSimpleName(); }
     }
     String report() {
         StringBuilder b=new StringBuilder("\n== Manual trace thread allocations (decimal MB/s) ==\n");
-        b.append(status).append("; top 10 per window; max 600 windows; excludes sampler itself and threads without two valid samples. Not GC causality. Names may need redaction before sharing.\n");
+        b.append(status).append("; captures ").append(captures).append("; max capture ms ").append(maxCaptureNs/1e6).append("; top 10 per window; max 600 windows; excludes sampler itself and threads without two valid samples. Not GC causality. Names may need redaction before sharing.\n");
         for(String s:windows) b.append(s);
         return b.toString();
     }
