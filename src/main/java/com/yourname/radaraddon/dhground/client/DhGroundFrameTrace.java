@@ -200,7 +200,7 @@ final class DhGroundFrameTrace {
 			b.append(String.format(Locale.ROOT, "Single-call intervals: mean rate %.2f Hz, P99 %.2f ms, slowest 1%% rate %.2f Hz, max %.2f ms, >100 ms %d%n",
 				singleN * 1e9 / singleSum, q(clean, .99), low(clean, .01), clean[singleN - 1] / 1e6, singleOver100));
 		}
-		b.append("Tail CSV: stage offsets are relative to AFTER_SKY, flip/poll are overlapping durations, CPU is render-thread CPU time; blanks mean missing hooks. AFTER_LEVEL LOWEST is not a guarantee of no subsequent listeners.\n");
+		b.append("Tail CSV: stage offsets are relative to AFTER_SKY, flip/poll are overlapping durations, CPU is render-thread CPU time; blanks mean missing hooks. AFTER_LEVEL LOWEST is not a guarantee of no subsequent listeners. Client tick event windows are not exact Minecraft.tick or runAllTasks method boundaries.\n");
 		b.append("slowest 20 (t s from start, whole ms | sky>solid(incl. DH) solid>transl transl>end, ms | this mod: ");
 		for (int p = 0; p < DhGroundFrameClock.ALL; p++) b.append(p == 0 ? "" : ", ").append(DhGroundFrameClock.NAMES[p]);
 		b.append(" ms | GC n/ms | server tick ms | mesh):\n");
@@ -228,7 +228,7 @@ final class DhGroundFrameTrace {
 	static String csv() {
 		StringBuilder b = new StringBuilder("t_ms,whole_ms,solid_ms,transl_ms,level_ms");
 		for (int p = 0; p < DhGroundFrameClock.ALL; p++) b.append(',').append(DhGroundFrameClock.NAMES[p].replace(' ', '_')).append("_ms");
-		b.append(",gc_n,gc_ms,server_tick_ms,mesh,speed_est_mps,height_above_sea,from_tier,top_tier,backlog,pacer,part_draws,shader_applies,level_event_end_ms,render_end_begin_ms,render_end_done_ms,next_render_start_begin_ms,next_render_start_done_ms,flip_ms,poll_ms,flip_calls,poll_calls,render_thread_cpu_ms,level_end_events,low_cruise,cruise_pressure,colour_pending,ready_parts,truth_pending,requests_held_total,build_held_total,slow_flush_total,fence_busy_total\n");
+		b.append(",gc_n,gc_ms,server_tick_ms,mesh,speed_est_mps,height_above_sea,from_tier,top_tier,backlog,pacer,part_draws,shader_applies,level_event_end_ms,render_end_begin_ms,render_end_done_ms,next_render_start_begin_ms,next_render_start_done_ms,flip_ms,poll_ms,flip_calls,poll_calls,render_thread_cpu_ms,level_end_events,client_tick_event_ms,client_tick_events,low_cruise,cruise_pressure,colour_pending,ready_parts,truth_pending,requests_held_total,build_held_total,slow_flush_total,fence_busy_total\n");
 		int m = frames();
 		for (int i = 0; i < m; i++) {
 			b.append(String.format(Locale.ROOT, "%.3f,%.3f", at(i, C_START) / 1e6, at(i, C_WHOLE) / 1e6));
@@ -246,7 +246,7 @@ final class DhGroundFrameTrace {
 				long v=at(i,C_TAIL+k);
 				b.append(',');
 				if(v>=0) {
-					if(k==7||k==8||k==10) b.append(v);
+					if(k==7||k==8||k==10||k==12) b.append(v);
 					else b.append(String.format(Locale.ROOT,"%.3f",v/1e6));
 				}
 			}
