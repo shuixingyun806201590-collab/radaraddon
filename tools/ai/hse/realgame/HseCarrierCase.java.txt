@@ -61,6 +61,8 @@ public final class HseCarrierCase {
     private static final Set<Long> freshRegions = new HashSet<>();
     private static BufferedWriter writer;
     private static volatile net.minecraft.client.resources.sounds.SoundInstance observedRackSound;
+    private static int cutoutStages;
+    private static Field departures, movementPackets;
     private static Object ship;
     private static long shipId;
     private static BlockPos start, yard, seat;
@@ -408,6 +410,19 @@ public final class HseCarrierCase {
             var pose = com.yourname.radaraddon.client.RackReleaseVisualClient.pose(nativeEntity,e.getPartialTick(),
                     nativeEntity.m_146908_(), nativeEntity.m_146909_());
             if (pose != null) drawn = drawn.m_82520_(pose.dx(),pose.dy(),pose.dz());
+            if (departures == null) {
+                try {
+                    departures=Class.forName("com.yourname.radaraddon.client.MunitionSmoothing").getDeclaredField("DEPARTURES");
+                    departures.setAccessible(true);
+                    movementPackets=Class.forName("com.yourname.radaraddon.client.ClientRackDeparture").getDeclaredField("movementPackets");
+                    movementPackets.setAccessible(true);
+                } catch (NoSuchFieldException | ClassNotFoundException baseline) { departures=null; }
+            }
+            if (departures!=null) {
+                Object anchor=((Map<?,?>)departures.get(null)).get(nativeEntity);
+                log("ANCHOR dt=%d rack=%s uuid=%s cutoutStages=%d active=%b packets=%d age=%d",
+                    dt,RACK[frame.index()],frame.id(),cutoutStages,anchor!=null,anchor==null?-1:movementPackets.getInt(anchor),nativeEntity.f_19797_);
+            }
             if (pylon != null) log("DRAWN dt=%d uuid=%s rack=%s mps=%.1f dx=%.2f dy=%.2f dz=%.2f",
                     dt,frame.id(),RACK[frame.index()],frame.mps(),drawn.f_82479_-pylon.f_82479_,
                     drawn.f_82480_-pylon.f_82480_,drawn.f_82481_-pylon.f_82481_);
@@ -433,6 +448,7 @@ public final class HseCarrierCase {
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void stageStart(RenderLevelStageEvent e) {
         if (!ENABLED || done) return;
+        if (e.getStage() == RenderLevelStageEvent.Stage.AFTER_CUTOUT_BLOCKS) cutoutStages++;
         if (e.getStage() == RenderLevelStageEvent.Stage.AFTER_SKY) {
             frame = published;
             nativeDraws=0;
