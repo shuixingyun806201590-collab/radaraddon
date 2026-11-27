@@ -1177,6 +1177,10 @@ public final class DhGroundMesh {
 			return;
 		}
 		if (!compFrame || !DhGroundComposite.composite()) return;
+		if (!on() || level == null || Minecraft.getInstance().level != level || !groundWorld(level)) {
+			compFrame = false;
+			return;
+		}
 		// (W ends the frame's composite: nothing of it carried into stages dispatched before the next AFTER_SKY)
 		if (water) compFrame = false;
 		ShaderInstance shader = DhGroundMeshShader.get();
@@ -1238,16 +1242,28 @@ public final class DhGroundMesh {
 		} catch (RuntimeException ex) {
 			RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH composite: {} pass threw {}", water ? "water" : "ground", ex.toString());
 		} finally {
-			shader.safeGetUniform("FarPass").set(0f);
-			COMP_STATE.restore();
-			COMP_STATE.syncCaches();
-			RenderSystem.setShaderTexture(2, wasTex2);
-			restoreAfterDraw(wasTex0, wasTex1, wasCull, wasBlend, wasDepthTest, wasMask);
-			long ns = System.nanoTime() - t0;
-			DhGroundComposite.cpu(pass, ns);
-			DhGroundFrameClock.sub(water ? DhGroundFrameClock.COMP_W : DhGroundFrameClock.COMP_G, ns);
+			try {
+				try { shader.safeGetUniform("FarPass").set(0f); }
+				finally { VertexBuffer.unbind(); }
+			} finally {
+				try {
+					COMP_STATE.restore();
+					COMP_STATE.syncCaches();
+				} finally {
+					try { RenderSystem.setShaderTexture(2, wasTex2); }
+					finally {
+						restoreAfterDraw(wasTex0, wasTex1, wasCull, wasBlend, wasDepthTest, wasMask);
+						long ns = System.nanoTime() - t0;
+						DhGroundComposite.cpu(pass, ns);
+						DhGroundFrameClock.sub(water ? DhGroundFrameClock.COMP_W : DhGroundFrameClock.COMP_G, ns);
+					}
+				}
+			}
 		}
-		if (!ok) DhGroundComposite.failed(water ? "water pass" : "ground pass");
+		if (!ok) {
+			compFrame = false;
+			DhGroundComposite.failed(water ? "water pass" : "ground pass");
+		}
 	}
 
 	/**
@@ -1989,6 +2005,9 @@ public final class DhGroundMesh {
 	}
 
 	static void forget() {
+		compFrame = dhFrame = dhReady = false;
+		compCam = dhCam = null;
+		arrivedThisFrame = false;
 		DhGroundMeshAfterPack.release(); // never reuse another world's fog history or target captures
 		DhGroundMeshClouds.release();
 		DhGroundSkyGpu.release();
