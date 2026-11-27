@@ -6,9 +6,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.IdentityHashMap;
-import java.util.Iterator;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ArrayBlockingQueue;
@@ -30,7 +28,7 @@ public final class AmmoBaseHeightService {
     private static final BlockingQueue<AmmoHeightSample> RESULTS = new ArrayBlockingQueue<>(MAX_PENDING);
     private static final Map<ServerLevel, AmmoHeightDimension> LEVELS = new IdentityHashMap<>();
     private static final ConcurrentHashMap<Integer, AmmoHeightDimension> BY_ID = new ConcurrentHashMap<>();
-    private static final Set<AmmoHeightKey> PENDING = ConcurrentHashMap.newKeySet();
+    private static volatile int pendingCount;
     private static final AtomicInteger NEXT_ID = new AtomicInteger(1);
     private static final AtomicInteger STARTED = new AtomicInteger();
     private static volatile boolean enabled;
@@ -115,6 +113,25 @@ public final class AmmoBaseHeightService {
         return chunkFreeEnabled ? prefetchInternal(level, position, velocity) : 0;
     }
 
+    /** Called once before traversing native flight entries, on the owning server thread. */
+    public static void prepareChunkFreePass(ServerLevel level) {
+        if (chunkFreeEnabled) prepareInternal(level);
+    }
+
+    /** Velocity here is the native entity delta in blocks/tick. The pass already prepared the dimension. */
+    public static AmmoHeightSample surfaceForMotion(ServerLevel level, Vec3 position, Vec3 delta) {
+        if (!chunkFreeEnabled || !finite(position)) return null;
+        if (finite(delta)) {
+            double scale = 20 * LOOKAHEAD_SECONDS;
+            double x = position.x + delta.x * scale, z = position.z + delta.z * scale;
+            if (Math.abs(x) <= 3.0e7 && Math.abs(z) <= 3.0e7 && Math.abs(position.x) <= 3.0e7
+                    && Math.abs(position.z) <= 3.0e7 && Double.isFinite(position.y + delta.y * scale))
+                walk(level, position, x, z);
+        }
+        AmmoHeightDimension dim = LEVELS.get(level);
+        return dim == null ? null : dim.cache.getAndMoveToLast(ChunkPos.asLong(chunk(position.x), chunk(position.z)));
+    }
+
     private static int prefetchInternal(ServerLevel level, Vec3 position, Vec3 velocity) {
         if (!running() || level == null || !finite(position) || !finite(velocity)) return 0;
         prepareInternal(level);
@@ -125,7 +142,7 @@ public final class AmmoBaseHeightService {
         if (!finite(to) || Math.abs(to.x) > 3.0e7 || Math.abs(to.z) > 3.0e7
                 || Math.abs(position.x) > 3.0e7 || Math.abs(position.z) > 3.0e7) return 0;
         drain(level);
-        return walk(level, position, to);
+        return walk(level, position, to.x, to.z);
     }
 
     public static AmmoHeightSample lookup(ServerLevel level, int chunkX, int chunkZ) {
@@ -143,7 +160,7 @@ public final class AmmoBaseHeightService {
         drain(level);
         AmmoHeightDimension dim = LEVELS.get(level);
         if (dim == null) return null;
-        AmmoHeightSample sample = dim.cache.get(ChunkPos.asLong(chunkX, chunkZ));
+        AmmoHeightSample sample = dim.cache.getAndMoveToLast(ChunkPos.asLong(chunkX, chunkZ));
         if (sample == null || sample.generation() != dim.generation.get()
                 || sample.configVersion() != dim.configVersion) return null;
         return sample;
@@ -164,9 +181,7 @@ public final class AmmoBaseHeightService {
     public static int pending(ServerLevel level) {
         AmmoHeightDimension dim = level == null ? null : LEVELS.get(level);
         if (dim == null) return 0;
-        int count = 0;
-        for (AmmoHeightKey key : PENDING) if (key.dimensionId() == dim.id) count++;
-        return count;
+        return dim.pending.size();
     }
 
     public static int cached(ServerLevel level) {
@@ -190,7 +205,7 @@ public final class AmmoBaseHeightService {
     }
 
     public static boolean idle() {
-        return PENDING.isEmpty() && QUEUE.isEmpty() && RESULTS.isEmpty();
+        return pendingCount == 0 && QUEUE.isEmpty() && RESULTS.isEmpty();
     }
 
     public static void discard(ServerLevel level) {
@@ -205,7 +220,7 @@ public final class AmmoBaseHeightService {
         for (AmmoHeightDimension dim : BY_ID.values()) dim.generation.incrementAndGet();
         BY_ID.clear();
         LEVELS.clear();
-        PENDING.clear();
+        pendingCount = 0;
         QUEUE.clear();
         RESULTS.clear();
     }
@@ -251,28 +266,29 @@ public final class AmmoBaseHeightService {
             return -1;
         }
         long chunk = ChunkPos.asLong(chunkX, chunkZ);
-        AmmoHeightSample cached = dim.cache.get(chunk);
+        AmmoHeightSample cached = dim.cache.getAndMoveToLast(chunk);
         if (cached != null && cached.generation() == dim.generation.get()
                 && cached.configVersion() == dim.configVersion) return 0;
-        AmmoHeightKey key = new AmmoHeightKey(dim.id, chunk, dim.generation.get());
-        if (PENDING.contains(key)) return 0;
-        if (PENDING.size() >= MAX_PENDING) {
+        if (dim.pending.contains(chunk)) return 0;
+        if (pendingCount >= MAX_PENDING) {
             dim.rejected++;
             return -1;
         }
-        PENDING.add(key);
-        if (!QUEUE.offer(new AmmoHeightJob(dim.id, chunk, chunkX, chunkZ, key.generation(),
+        dim.pending.add(chunk);
+        pendingCount++;
+        if (!QUEUE.offer(new AmmoHeightJob(dim.id, chunk, chunkX, chunkZ, dim.generation.get(),
                 dim.configVersion, dim.column))) {
-            PENDING.remove(key);
+            dim.pending.remove(chunk);
+            pendingCount--;
             dim.rejected++;
             return -1;
         }
         return 1;
     }
 
-    private static int walk(ServerLevel level, Vec3 from, Vec3 to) {
+    private static int walk(ServerLevel level, Vec3 from, double toX, double toZ) {
         int accepted = 0;
-        double dx = to.x - from.x, dz = to.z - from.z;
+        double dx = toX - from.x, dz = toZ - from.z;
         int cx = chunk(from.x), cz = chunk(from.z);
         int sx = Double.compare(dx, 0), sz = Double.compare(dz, 0);
         double tx = boundary(from.x, dx, cx, sx);
@@ -303,24 +319,22 @@ public final class AmmoBaseHeightService {
     }
 
     private static void apply(AmmoHeightSample sample) {
-        PENDING.remove(new AmmoHeightKey(sample.dimensionId(), sample.chunkKey(), sample.generation()));
         AmmoHeightDimension dim = BY_ID.get(sample.dimensionId());
+        if (dim != null && sample.generation() == dim.generation.get() && dim.pending.remove(sample.chunkKey())) pendingCount--;
         if (dim == null || sample.generation() != dim.generation.get()
                 || sample.configVersion() != dim.configVersion || sample.maxHeight() == Integer.MIN_VALUE) {
             if (dim != null) dim.discarded++;
             return;
         }
-        dim.cache.put(sample.chunkKey(), sample);
+        dim.cache.putAndMoveToLast(sample.chunkKey(), sample);
         dim.completed++;
-        Iterator<Map.Entry<Long, AmmoHeightSample>> it = dim.cache.entrySet().iterator();
-        while (dim.cache.size() > MAX_CACHE && it.hasNext()) {
-            it.next();
-            it.remove();
-        }
+        if (dim.cache.size() > MAX_CACHE) dim.cache.removeFirst();
     }
 
-    private static void dropPending(int dimensionId) {
-        PENDING.removeIf(key -> key.dimensionId() == dimensionId);
+    private static void dropPending(AmmoHeightDimension dim) {
+        pendingCount -= dim.pending.size();
+        dim.pending.clear();
+        int dimensionId = dim.id;
         QUEUE.removeIf(job -> job.dimensionId() == dimensionId);
         RESULTS.removeIf(sample -> sample.dimensionId() == dimensionId);
     }
@@ -329,7 +343,7 @@ public final class AmmoBaseHeightService {
         dim.generation.incrementAndGet();
         dim.cache.clear();
         dim.column = null;
-        dropPending(dim.id);
+        dropPending(dim);
     }
 
     private static boolean finite(Vec3 point) {

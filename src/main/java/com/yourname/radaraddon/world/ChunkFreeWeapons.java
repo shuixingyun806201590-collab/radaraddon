@@ -114,7 +114,7 @@ public final class ChunkFreeWeapons {
                 Entity existing = previous.entity.get();
                 if (existing == e && active(e)) return; // Duplicate join notification.
                 if (existing != null && !existing.isRemoved() && existing != e) return;
-                previousTable.entries.remove(e.getUUID(), previous);
+                previousTable.remove(e.getUUID(), previous);
             }
         }
         access.radaraddon$setChunkFree(false);
@@ -127,11 +127,7 @@ public final class ChunkFreeWeapons {
         boolean ready = level.isClientSide ? ChunkFreeHookAudit.clientReady() && VsAheadConfig.weaponsFlyWithoutChunks() : serverReady;
         if (!ready) return;
         ChunkFreeFlightTable table = ACTIVE.computeIfAbsent(level, k -> new ChunkFreeFlightTable());
-        if (!ChunkFreePolicy.admit(true, ready, true, tagged, false, live, table.entries.size())) {
-            table.overflow++;
-            return;
-        }
-        table.entries.put(e.getUUID(), new ChunkFreeFlightEntry(e));
+        if (!table.add(e.getUUID(), new ChunkFreeFlightEntry(e))) return;
         access.radaraddon$setChunkFree(true);
         if (!ticketUnexplored && level instanceof ServerLevel sl) {
             Vec3 world = VS2ReflectionHelper.worldPosForFlightTicket(sl, e.getX(), e.getY(), e.getZ());
@@ -148,7 +144,7 @@ public final class ChunkFreeWeapons {
         ChunkFreeFlightTable table = ACTIVE.get(event.getLevel());
         if (table == null) return;
         ChunkFreeFlightEntry entry = table.entries.get(e.getUUID());
-        if (entry != null && entry.entity.get() == e && table.entries.remove(e.getUUID(), entry)
+        if (entry != null && entry.entity.get() == e && table.remove(e.getUUID(), entry)
                 && e instanceof ChunkFreeAccess access) {
             access.radaraddon$setChunkFree(false);
             access.radaraddon$setChunkFreeTicketless(false);
@@ -161,7 +157,7 @@ public final class ChunkFreeWeapons {
         if (table == null) return;
         Entity e = event.getEntity();
         ChunkFreeFlightEntry entry = table.entries.get(e.getUUID());
-        if (entry != null && entry.entity.get() == e) table.entries.remove(e.getUUID(), entry);
+        if (entry != null && entry.entity.get() == e) table.remove(e.getUUID(), entry);
         // Do not clear the entity flag during vanilla's remove callback; its section status may still be read.
     }
 
@@ -173,12 +169,12 @@ public final class ChunkFreeWeapons {
         AmmoBaseHeightService.drain(level);
         ChunkFreeFlightTable table = ACTIVE.get(level);
         if (table == null || table.entries.isEmpty()) return;
-        for (var en : table.entries.entrySet()) {
-            ChunkFreeFlightEntry entry = en.getValue();
+        boolean heightPrepared = false;
+        for (ChunkFreeFlightEntry entry : table.snapshot()) {
             Entity e = entry.entity.get();
             if (e == null || e.isRemoved() || e.level() != level || !active(e)
-                    || level.getEntity(en.getKey()) != e) {
-                table.entries.remove(en.getKey(), entry);
+                    || level.getEntity(entry.id) != e) {
+                table.remove(entry.id, entry);
                 continue;
             }
             if (e.getPersistentData().getBoolean("radaraddonLogicalMunition")) continue;
@@ -194,8 +190,11 @@ public final class ChunkFreeWeapons {
             if (level.getChunkSource().getChunkNow(cx, cz) != null) continue;
             // Do not interpret VS shipyard storage coordinates as terrain.
             if (com.yourname.radaraddon.vs2.VS2ShipOps.looksLikeShipyardCoord(e.position())) continue;
-            AmmoBaseHeightService.prefetchChunkFree(level, e.position(), e.getDeltaMovement().scale(20.0));
-            AmmoHeightSample sample = AmmoBaseHeightService.lookupChunkFree(level, cx, cz);
+            if (!heightPrepared) {
+                AmmoBaseHeightService.prepareChunkFreePass(level);
+                heightPrepared = true;
+            }
+            AmmoHeightSample sample = AmmoBaseHeightService.surfaceForMotion(level, e.position(), e.getDeltaMovement());
             if (sample == null) { table.missingSamples++; continue; }
             int ceiling = sample.maxHeight();
             if (!ChunkFreePolicy.contact(false, true, e.getY(), ceiling)) continue;

@@ -1,0 +1,81 @@
+role=candidate dt=0 age=0 x=28800.8000 y=280.0000 z=32000.2500 speed=2.320 loaded=false
+role=candidate dt=1 age=1 x=28803.1200 y=280.0000 z=32000.2500 speed=2.297 loaded=false
+role=candidate dt=2 age=2 x=28805.4168 y=279.9500 z=32000.2500 speed=2.276 loaded=false
+role=candidate dt=3 age=3 x=28807.6906 y=279.8505 z=32000.2500 speed=2.256 loaded=false
+role=candidate dt=4 age=4 x=28809.9417 y=279.7020 z=32000.2500 speed=2.237 loaded=false
+role=candidate dt=5 age=5 x=28812.1703 y=279.5050 z=32000.2500 speed=2.220 loaded=false
+coverage stage=0 types=121
+coverage batch stage=0 from=0 serverTick=110
+coverage batch stage=0 from=8 serverTick=161
+coverage batch stage=0 from=16 serverTick=212
+coverage batch stage=0 from=24 serverTick=263
+coverage batch stage=0 from=32 serverTick=314
+coverage batch stage=0 from=40 serverTick=365
+coverage batch stage=0 from=48 serverTick=416
+coverage batch stage=0 from=56 serverTick=467
+coverage batch stage=0 from=64 serverTick=518
+coverage batch stage=0 from=72 serverTick=569
+coverage batch stage=0 from=80 serverTick=620
+coverage batch stage=0 from=88 serverTick=671
+coverage batch stage=0 from=96 serverTick=722
+coverage batch stage=0 from=104 serverTick=773
+coverage batch stage=0 from=112 serverTick=824
+coverage batch stage=0 from=120 serverTick=875
+coverage completed stage=0 failures=[] received=121 drawn=121 ready=true hooks=127 active=0 overflow=0 contacts=0 hitFailures=0 forced=0 missingHeight=227 visualSent=0
+coverage stage=1 types=118
+coverage batch stage=1 from=0 serverTick=926
+coverage batch stage=1 from=8 serverTick=1128
+coverage batch stage=1 from=16 serverTick=1330
+coverage batch stage=1 from=24 serverTick=1532
+coverage batch stage=1 from=32 serverTick=1734
+coverage batch stage=1 from=40 serverTick=1936
+coverage batch stage=1 from=48 serverTick=2138
+coverage batch stage=1 from=56 serverTick=2340
+coverage batch stage=1 from=64 serverTick=2542
+coverage batch stage=1 from=72 serverTick=2744
+coverage batch stage=1 from=80 serverTick=2946
+coverage batch stage=1 from=88 serverTick=3148
+coverage batch stage=1 from=96 serverTick=3350
+coverage batch stage=1 from=104 serverTick=3552
+coverage batch stage=1 from=112 serverTick=3754
+coverage completed stage=1 failures=[] received=121 drawn=121 ready=true hooks=127 active=0 overflow=0 contacts=0 hitFailures=0 forced=0 missingHeight=15862 visualSent=0
+logical id=47cd2c12-abdc-47ef-90d4-ec408e73c86b dt=0 handle=null
+logical id=9ed07fcc-19b9-4aaa-83e2-53f2205575c9 dt=0 handle=null
+logical id=47cd2c12-abdc-47ef-90d4-ec408e73c86b dt=1 handle=MunitionHandle[id=47cd2c12-abdc-47ef-90d4-ec408e73c86b, generation=2, position=(802.869871702312, 519.9877966955405, 640.0), velocity=(46.39492383020671, -0.48230910530488785, 3.9218831304510035E-16), virtual=true, awaitingTerrain=false]
+logical id=9ed07fcc-19b9-4aaa-83e2-53f2205575c9 dt=1 handle=null
+logical id=47cd2c12-abdc-47ef-90d4-ec408e73c86b dt=2 handle=MunitionHandle[id=47cd2c12-abdc-47ef-90d4-ec408e73c86b, generation=2, position=(805.1895029082309, 519.9523291008712, 640.0), velocity=(46.39047459104479, -0.9310186930709401, 9.029791953563408E-17), virtual=true, awaitingTerrain=false]
+logical id=9ed07fcc-19b9-4aaa-83e2-53f2205575c9 dt=2 handle=null
+logical snapshots=1/2
+coverage fixture finished
+salvo=1 count=300 ready=true hooks=127 active=301 overflow=0 contacts=0 hitFailures=0 forced=0 missingHeight=15898 visualSent=0
+salvo=2 count=100 ready=true hooks=127 active=101 overflow=0 contacts=0 hitFailures=0 forced=0 missingHeight=23204 visualSent=0
+quiescent seconds=56 heapBytes=4624724760 ready=true hooks=127 active=1 overflow=0 contacts=0 hitFailures=0 forced=0 missingHeight=23364 visualSent=0 leases=0 pendingLeases=0 heightPending=7 AGM票=0/弹0/航弹0/覆盖格0/本tick加0/放0/延迟0
+salvo=3 count=100 ready=true hooks=127 active=101 overflow=0 contacts=0 hitFailures=0 forced=0 missingHeight=23364 visualSent=0
+salvo=4 count=100 ready=true hooks=127 active=101 overflow=0 contacts=0 hitFailures=0 forced=0 missingHeight=23364 visualSent=0
+quiescent seconds=117 heapBytes=4421577224 ready=true hooks=127 active=1 overflow=0 contacts=0 hitFailures=0 forced=0 missingHeight=23364 visualSent=0 leases=0 pendingLeases=0 heightPending=0 AGM票=0/弹0/航弹0/覆盖格0/本tick加0/放0/延迟0
+salvo=5 count=100 ready=true hooks=127 active=101 overflow=0 contacts=0 hitFailures=0 forced=0 missingHeight=23364 visualSent=0
+salvo=6 count=100 ready=true hooks=127 active=101 overflow=0 contacts=0 hitFailures=0 forced=0 missingHeight=23364 visualSent=0
+quiescent seconds=178 heapBytes=4482668184 ready=true hooks=127 active=1 overflow=0 contacts=0 hitFailures=0 forced=0 missingHeight=23364 visualSent=0 leases=0 pendingLeases=0 heightPending=0 AGM票=0/弹0/航弹0/覆盖格0/本tick加0/放0/延迟0
+salvo=7 count=100 ready=true hooks=127 active=101 overflow=0 contacts=0 hitFailures=0 forced=0 missingHeight=23364 visualSent=0
+salvo=8 count=100 ready=true hooks=127 active=100 overflow=0 contacts=1 hitFailures=0 forced=0 missingHeight=23364 visualSent=0
+quiescent seconds=238 heapBytes=4480756544 ready=true hooks=127 active=0 overflow=0 contacts=1 hitFailures=0 forced=0 missingHeight=23364 visualSent=0 leases=0 pendingLeases=0 heightPending=0 AGM票=0/弹0/航弹0/覆盖格0/本tick加0/放0/延迟0
+salvo=9 count=100 ready=true hooks=127 active=100 overflow=0 contacts=1 hitFailures=0 forced=0 missingHeight=23364 visualSent=0
+salvo=10 count=100 ready=true hooks=127 active=100 overflow=0 contacts=1 hitFailures=0 forced=0 missingHeight=23364 visualSent=0
+quiescent seconds=299 heapBytes=4458517592 ready=true hooks=127 active=0 overflow=0 contacts=1 hitFailures=0 forced=0 missingHeight=23364 visualSent=0 leases=0 pendingLeases=0 heightPending=0 AGM票=0/弹0/航弹0/覆盖格0/本tick加0/放0/延迟0
+salvo=11 count=100 ready=true hooks=127 active=100 overflow=0 contacts=1 hitFailures=0 forced=0 missingHeight=23364 visualSent=0
+salvo=12 count=100 ready=true hooks=127 active=100 overflow=0 contacts=1 hitFailures=0 forced=0 missingHeight=23364 visualSent=0
+quiescent seconds=361 heapBytes=4442610128 ready=true hooks=127 active=0 overflow=0 contacts=1 hitFailures=0 forced=0 missingHeight=23364 visualSent=0 leases=0 pendingLeases=0 heightPending=0 AGM票=0/弹0/航弹0/覆盖格0/本tick加0/放0/延迟0
+salvo=13 count=100 ready=true hooks=127 active=100 overflow=0 contacts=1 hitFailures=0 forced=0 missingHeight=23364 visualSent=0
+salvo=14 count=100 ready=true hooks=127 active=100 overflow=0 contacts=1 hitFailures=0 forced=0 missingHeight=23364 visualSent=0
+quiescent seconds=421 heapBytes=4489914728 ready=true hooks=127 active=0 overflow=0 contacts=1 hitFailures=0 forced=0 missingHeight=23364 visualSent=0 leases=0 pendingLeases=0 heightPending=0 AGM票=0/弹0/航弹0/覆盖格0/本tick加0/放0/延迟0
+salvo=15 count=100 ready=true hooks=127 active=100 overflow=0 contacts=1 hitFailures=0 forced=0 missingHeight=23364 visualSent=0
+salvo=16 count=100 ready=true hooks=127 active=100 overflow=0 contacts=1 hitFailures=0 forced=0 missingHeight=23364 visualSent=0
+quiescent seconds=482 heapBytes=4457996344 ready=true hooks=127 active=0 overflow=0 contacts=1 hitFailures=0 forced=0 missingHeight=23364 visualSent=0 leases=0 pendingLeases=0 heightPending=0 AGM票=0/弹0/航弹0/覆盖格0/本tick加0/放0/延迟0
+salvo=17 count=100 ready=true hooks=127 active=100 overflow=0 contacts=1 hitFailures=0 forced=0 missingHeight=23364 visualSent=0
+salvo=18 count=100 ready=true hooks=127 active=100 overflow=0 contacts=1 hitFailures=0 forced=0 missingHeight=23364 visualSent=0
+quiescent seconds=543 heapBytes=4381796056 ready=true hooks=127 active=0 overflow=0 contacts=1 hitFailures=0 forced=0 missingHeight=23364 visualSent=0 leases=0 pendingLeases=0 heightPending=0 AGM票=0/弹0/航弹0/覆盖格0/本tick加0/放0/延迟0
+salvo=19 count=100 ready=true hooks=127 active=100 overflow=0 contacts=1 hitFailures=0 forced=0 missingHeight=23364 visualSent=0
+salvo=20 count=100 ready=true hooks=127 active=100 overflow=0 contacts=1 hitFailures=0 forced=0 missingHeight=23364 visualSent=0
+quiescent seconds=604 heapBytes=4526131624 ready=true hooks=127 active=0 overflow=0 contacts=1 hitFailures=0 forced=0 missingHeight=23364 visualSent=0 leases=0 pendingLeases=0 heightPending=0 AGM票=0/弹0/航弹0/覆盖格0/本tick加0/放0/延迟0
+salvo fixture finished ready=true hooks=127 active=0 overflow=0 contacts=1 hitFailures=0 forced=0 missingHeight=23364 visualSent=0 AGM票=0/弹0/航弹0/覆盖格0/本tick加0/放0/延迟0 heightPending=0
+

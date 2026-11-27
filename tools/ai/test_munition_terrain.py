@@ -248,6 +248,9 @@ public final class ResourceKey<T> {
 public final class ResourceLocation {
     private final String id;
     public ResourceLocation(String id) { this.id = id; }
+    public String getNamespace() { return id.split(":")[0]; }
+    public String getPath() { return id.split(":")[1]; }
+    public int hashCode() { return id.hashCode(); }
     public String toString() { return id; }
 }
 ''',
@@ -626,6 +629,18 @@ public class ChunkDemand {
   return fresh && level.getChunkSource().getChunkNow(x,z)==null;
  }
 }"""
+
+# Stand-ins for the same primitive-key collections bundled with the game.
+STUBS["it/unimi/dsi/fastutil/longs/Long2ObjectLinkedOpenHashMap.java"] = """package it.unimi.dsi.fastutil.longs;
+public class Long2ObjectLinkedOpenHashMap<V> extends java.util.LinkedHashMap<Long,V> {
+    public Long2ObjectLinkedOpenHashMap(){super(16,.75f,true);}
+    public V getAndMoveToLast(long key){return get(key);}
+    public V putAndMoveToLast(long key,V value){return put(key,value);}
+    public V removeFirst(){return remove(keySet().iterator().next());}
+}"""
+STUBS["it/unimi/dsi/fastutil/longs/LongOpenHashSet.java"] = """package it.unimi.dsi.fastutil.longs;
+public class LongOpenHashSet extends java.util.HashSet<Long> {}"""
+
 
 def java_tools():
     homes = [os.environ.get("JAVA_HOME"), "C:/Program Files/BellSoft/LibericaJDK-17"]

@@ -1,18 +1,15 @@
 package com.yourname.radaraddon.munition.terrain;
 
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
-import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.DensityFunction;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
-import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
 import net.minecraft.world.level.levelgen.NoiseRouter;
 import net.minecraft.world.level.levelgen.RandomState;
 
-import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -21,13 +18,13 @@ import java.util.Set;
  */
 public final class AmmoVanillaHeightCapture {
     static final Set<String> VANILLA_SETTINGS = Set.of(
-            "minecraft:overworld",
-            "minecraft:large_biomes",
-            "minecraft:amplified",
-            "minecraft:nether",
-            "minecraft:end",
-            "minecraft:caves",
-            "minecraft:floating_islands");
+            "overworld",
+            "large_biomes",
+            "amplified",
+            "nether",
+            "end",
+            "caves",
+            "floating_islands");
 
     private AmmoVanillaHeightCapture() {}
 
@@ -35,11 +32,19 @@ public final class AmmoVanillaHeightCapture {
     public static int fingerprint(ServerLevel level) {
         NoiseBasedChunkGenerator noise = vanillaGenerator(level);
         if (noise == null) return 0;
-        String id = settingsId(noise.generatorSettings());
-        if (id == null || !VANILLA_SETTINGS.contains(id)) return 0;
+        var settings = noise.generatorSettings();
+        var key = settings == null ? null : settings.unwrapKey().orElse(null);
+        if (key == null) return 0;
+        var id = key.location();
+        if (!"minecraft".equals(id.getNamespace()) || !VANILLA_SETTINGS.contains(id.getPath())) return 0;
         RandomState random = level.getChunkSource().randomState();
-        int hash = Objects.hash(id, level.getMinBuildHeight(), level.getHeight(), level.getSeaLevel(),
-                level.getSeed(), System.identityHashCode(random), System.identityHashCode(noise));
+        int hash = 31 + id.hashCode();
+        hash = 31 * hash + level.getMinBuildHeight();
+        hash = 31 * hash + level.getHeight();
+        hash = 31 * hash + level.getSeaLevel();
+        hash = 31 * hash + Long.hashCode(level.getSeed());
+        hash = 31 * hash + System.identityHashCode(random);
+        hash = 31 * hash + System.identityHashCode(noise);
         return hash == 0 ? 1 : hash;
     }
 
@@ -69,11 +74,6 @@ public final class AmmoVanillaHeightCapture {
         ChunkGenerator generator = level.getChunkSource().getGenerator();
         if (generator == null || generator.getClass() != NoiseBasedChunkGenerator.class) return null;
         return (NoiseBasedChunkGenerator) generator;
-    }
-
-    private static String settingsId(Holder<NoiseGeneratorSettings> settings) {
-        if (settings == null) return null;
-        return settings.unwrapKey().map(key -> key.location().toString()).orElse(null);
     }
 
     private static boolean vanillaRouter(NoiseRouter router) {
