@@ -3,6 +3,7 @@ package com.yourname.radaraddon.dhground.client;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RenderLevelStageEvent;
 import net.minecraftforge.client.event.RenderPlayerEvent;
@@ -17,6 +18,7 @@ public final class DhGroundSeatedPlayerAudit {
     private static final boolean ENABLED=Boolean.getBoolean("radar.farmesh.trace.seatedPlayer");
     private static boolean active,seen,window,complete,ambiguous;
     private static LocalPlayer player;
+    private static ClientLevel world;
     private static int side,pre,post,cancelled;
     // columns: complete windows, no Pre, Pre without Post, Post observed, canceled Pre observed, entity lookup mismatch
     private static final long[][] counts=new long[2][6];
@@ -33,6 +35,7 @@ public final class DhGroundSeatedPlayerAudit {
     private static void reset() {
         seen=window=complete=ambiguous=false;
         player=null;
+        world=null;
         pre=post=cancelled=0;
     }
     @SubscribeEvent
@@ -41,7 +44,7 @@ public final class DhGroundSeatedPlayerAudit {
         if(e.phase==TickEvent.Phase.START) { reset(); return; }
         if(e.phase!=TickEvent.Phase.END || !seen) return;
         Minecraft mc=Minecraft.getInstance();
-        if(ambiguous || !complete || mc.player!=player || mc.level==null || !player.isPassenger()
+        if(ambiguous || !complete || mc.player!=player || mc.level==null || mc.level!=world || !player.isPassenger()
                 || mc.getCameraEntity()!=player || mc.options.getCameraType().isFirstPerson() || mc.isPaused()
                 || (mc.options.getCameraType()==CameraType.THIRD_PERSON_FRONT?1:0)!=side) {
             incomplete++;
@@ -59,13 +62,16 @@ public final class DhGroundSeatedPlayerAudit {
     }
     @SubscribeEvent
     public static void stage(RenderLevelStageEvent e) {
-        if(!active || DhGroundMeshAfterPack.shadowPass()) return;
+        if(!active) return;
+        if(e.getStage()!=RenderLevelStageEvent.Stage.AFTER_SKY && e.getStage()!=RenderLevelStageEvent.Stage.AFTER_LEVEL) return;
+        if(DhGroundMeshAfterPack.shadowPass()) return;
         if(e.getStage()==RenderLevelStageEvent.Stage.AFTER_SKY) {
             if(seen) { ambiguous=true; window=false; return; }
             Minecraft mc=Minecraft.getInstance();
             if(mc.level==null || mc.player==null || !mc.player.isPassenger() || mc.isPaused()
                     || mc.getCameraEntity()!=mc.player || mc.options.getCameraType().isFirstPerson()) return;
             player=mc.player;
+            world=mc.level;
             side=mc.options.getCameraType()==CameraType.THIRD_PERSON_FRONT?1:0;
             seen=window=true;
         } else if(e.getStage()==RenderLevelStageEvent.Stage.AFTER_LEVEL && window) {
