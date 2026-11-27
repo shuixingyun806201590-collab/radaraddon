@@ -72,6 +72,8 @@ public final class DhGroundServer {
 	private static volatile java.util.concurrent.Semaphore gate;
 	private static int poolThreads, heldBack;
 	private static final boolean VS_PRIORITY = !Boolean.getBoolean("radar.farmesh.opt.noVsPriority");
+	// A/B only: restore the frozen V4e.1 permit cadence without reverting visual geometry.
+	private static final boolean LEGACY_PERMIT_GOVERNOR = Boolean.getBoolean("radar.farmesh.opt.legacyPermitGovernor");
 	private static long vsPriorityUntil, vsPrefetchSkipped, vsPriorityTicks, prefetchRaces;
 	private static int vsPendingPeak, vsUrgentPeak;
 	private static boolean saidFailed;
@@ -211,20 +213,20 @@ public final class DhGroundServer {
 			boolean cam = a.camAt != 0 && System.nanoTime() - a.camAt < 10_000_000_000L;
 			at.add(new double[] {cam ? a.camX : e.getKey().getX(), cam ? a.camZ : e.getKey().getZ()});
 		}
-		List<long[]> far = new ArrayList<>();
+		DhGroundTrimSelection<CompletableFuture<DhGroundTile>> far = new DhGroundTrimSelection<>(Math.min(over, TRIM_BATCH));
 		for (Map.Entry<Long, CompletableFuture<DhGroundTile>> e : kept.entrySet()) {
-			if (!e.getValue().isDone()) continue;
+			CompletableFuture<DhGroundTile> candidate = e.getValue();
+			if (!candidate.isDone()) continue;
 			long k = e.getKey();
 			int t = DhGroundTile.keyTier(k);
 			double cx = DhGroundTile.centre(t, DhGroundTile.keyX(k)), cz = DhGroundTile.centre(t, DhGroundTile.keyZ(k)), d = at.isEmpty() ? 0 : Double.MAX_VALUE;
 			// (in tile sizes of its own tier: a far coarse tile is as near as a near fine one, as the rings are)
 			for (double[] p : at) d = Math.min(d, Math.max(Math.abs(cx - p[0]), Math.abs(cz - p[1])) / DhGroundTile.size(t));
-			far.add(new long[] {Double.doubleToLongBits(d), k});
+			far.offer(d, k, candidate);
 		}
-		far.sort((a, b) -> Double.compare(Double.longBitsToDouble(b[0]), Double.longBitsToDouble(a[0])));
-		for (int i = 0; i < Math.min(Math.min(over, TRIM_BATCH), far.size()); i++) {
-			kept.remove(far.get(i)[1]);
-			trimmed++;
+		for (var candidate : far.selected()) {
+			// The worker may have replaced a failed future since selection.
+			if (kept.remove(candidate.key(), candidate.value())) trimmed++;
 		}
 	}
 
@@ -626,6 +628,16 @@ public final class DhGroundServer {
 		float mspt=server.getAverageTickTime();
 		int half=poolThreads/2;
 		boolean urgent=VS_PRIORITY && tick<vsPriorityUntil;
+		if (LEGACY_PERMIT_GOVERNOR && !urgent) {
+			if (tick % 20 != 0) return;
+			// Frozen V4e.1 policy: acquire the entire missing half in one nonblocking operation.
+			if (mspt > 45 && heldBack < half && gate.tryAcquire(half - heldBack)) heldBack = half;
+			else if (mspt < 35 && heldBack > 0) {
+				gate.release(heldBack);
+				heldBack = 0;
+			}
+			return;
+		}
 		int target=urgent || mspt>45 ? half : mspt<35 ? 0 : heldBack;
 		// Nonblocking, incremental: a busy pool rarely has all half free at once.
 		while (heldBack<target && gate.tryAcquire()) heldBack++;
@@ -898,7 +910,7 @@ public final class DhGroundServer {
 			+ (madeAhead > 0 ? "; made ahead of fast mesh clients " + madeAhead : "")
 			+ stages()
 			+ String.format(Locale.ROOT, "; tile threads %d (%d held back while ticks run long); kept tiles let go %d; true heights: columns read %d (%d as chunks went), changed %d, sent %d, on disk %s; adaptive cells %s; disk cache %s; biome cache %d hits, %d misses; climate lattice asks %d, interpolated agreeing %d of %d checked", poolThreads, heldBack, trimmed, DhGroundTruthHeights.read, DhGroundTruthHeights.unloadRead, DhGroundTruthHeights.changed, columnsSent, truthDiskStatus(), adaptiveStatus(), diskStatus(), DhGroundMaker.CACHE_HITS.get(), DhGroundMaker.CACHE_MISSES.get(), DhGroundMaker.LATTICE_ASKS.get(), DhGroundMaker.CLIMATE_SAME.get(), DhGroundMaker.CLIMATE_ALL.get()) + climateTiers()
-			+ "; VS priority " + VS_PRIORITY + " active " + (tick<vsPriorityUntil) + " ticks " + vsPriorityTicks + " pending peak " + vsPendingPeak + " urgent peak " + vsUrgentPeak + " speculative skips " + vsPrefetchSkipped + " duplicate prefetch prevented " + prefetchRaces
+			+ "; legacy permit governor " + LEGACY_PERMIT_GOVERNOR + "; VS priority " + VS_PRIORITY + " active " + (tick<vsPriorityUntil) + " ticks " + vsPriorityTicks + " pending peak " + vsPendingPeak + " urgent peak " + vsUrgentPeak + " speculative skips " + vsPrefetchSkipped + " duplicate prefetch prevented " + prefetchRaces
 			+ (DhGroundConfig.meshTruth() ? String.format(Locale.ROOT, "; truth (loaded world's tops): read %.3f ms a tick on average, %.3f p99, %.3f at most (%d samples that tick; budget %.1f, %d samples a tick at most); its thread's CPU %.3f / %.3f / %.3f (%d samples that tick; %.0f ns a sample), samples %d, tiles gained %d, sent again %d, left for the next tick %d, kept %d", DhGroundTruth.ticks == 0 ? 0 : DhGroundTruth.spentAll / 1e6 / DhGroundTruth.ticks, DhGroundTruth.p99() / 1e6, DhGroundTruth.longest / 1e6, DhGroundTruth.longestSamples, DhGroundTruth.BUDGET_NS / 1e6, DhGroundTruth.SAMPLES_TICK, DhGroundTruth.ticks == 0 ? 0 : DhGroundTruth.cpuAll / 1e6 / DhGroundTruth.ticks, DhGroundTruth.cpuP99() / 1e6, DhGroundTruth.cpuLongest / 1e6, DhGroundTruth.cpuLongestSamples, DhGroundTruth.samples == 0 ? 0 : (double) DhGroundTruth.cpuAll / DhGroundTruth.samples, DhGroundTruth.samples, DhGroundTruth.gained, DhGroundTruth.pushed, DhGroundTruth.deferred, truthKept()) : "")
 			+ (DhGroundMaker.TILES_CHECKED.get() > 0 ? String.format(Locale.ROOT, "; column cache proof: tiles %d checked, %d different; columns %d checked, %d different", DhGroundMaker.TILES_CHECKED.get(), DhGroundMaker.TILES_DIFFERENT.get(), DhGroundMaker.COLUMNS_CHECKED.get(), DhGroundMaker.COLUMNS_DIFFERENT.get()) : "");
 	}

@@ -86,41 +86,87 @@ public final class DhGroundMeshDh {
 		}
 	}
 
+	// Render-thread transaction. Restore the caller's target, not an assumed main framebuffer.
+	private static final int[] previousViewport = new int[4];
+	private static int previousDraw, previousRead;
+	private static boolean inPass;
+
 	/** Draw into the frame's colour with our own depth (cleared); false: not to be had now. */
 	static boolean begin() {
+		if (broken || inPass) return false;
 		RenderTarget main = Minecraft.getInstance().getMainRenderTarget();
 		int w = main.width, h = main.height, colour = main.getColorTextureId();
 		if (w <= 0 || h <= 0 || colour <= 0) return false;
-		if (fbo == 0 || w != fboW || h != fboH || colour != fboColour) {
-			if (fbo == 0) fbo = GL30.glGenFramebuffers();
-			if (depthRb == 0) depthRb = GL30.glGenRenderbuffers();
-			GL30.glBindRenderbuffer(GL30.GL_RENDERBUFFER, depthRb);
-			GL30.glRenderbufferStorage(GL30.GL_RENDERBUFFER, GL30.GL_DEPTH_COMPONENT24, w, h);
-			GL30.glBindRenderbuffer(GL30.GL_RENDERBUFFER, 0);
-			GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, fbo);
-			GL30.glFramebufferTexture2D(GL30.GL_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D, colour, 0);
-			GL30.glFramebufferRenderbuffer(GL30.GL_FRAMEBUFFER, GL30.GL_DEPTH_ATTACHMENT, GL30.GL_RENDERBUFFER, depthRb);
-			int status = GL30.glCheckFramebufferStatus(GL30.GL_FRAMEBUFFER);
-			main.bindWrite(true);
-			if (status != GL30.GL_FRAMEBUFFER_COMPLETE) {
-				broken = true;
-				state = "frame buffer for the second pass incomplete: " + status;
-				RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH: {}", state);
-				return false;
+		previousDraw = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
+		previousRead = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
+		GL11.glGetIntegerv(GL11.GL_VIEWPORT, previousViewport);
+		inPass = true;
+		boolean started = false;
+		try {
+			if (fbo == 0 || w != fboW || h != fboH || colour != fboColour) {
+				if (fbo == 0) fbo = GL30.glGenFramebuffers();
+				if (depthRb == 0) depthRb = GL30.glGenRenderbuffers();
+				if (fbo == 0 || depthRb == 0) throw new IllegalStateException("DH framebuffer allocation failed");
+				int previousRb = GL11.glGetInteger(GL30.GL_RENDERBUFFER_BINDING);
+				try {
+					GL30.glBindRenderbuffer(GL30.GL_RENDERBUFFER, depthRb);
+					GL30.glRenderbufferStorage(GL30.GL_RENDERBUFFER, GL30.GL_DEPTH_COMPONENT24, w, h);
+				} finally {
+					GL30.glBindRenderbuffer(GL30.GL_RENDERBUFFER, previousRb);
+				}
+				GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, fbo);
+				GL30.glFramebufferTexture2D(GL30.GL_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D, colour, 0);
+				GL30.glFramebufferRenderbuffer(GL30.GL_FRAMEBUFFER, GL30.GL_DEPTH_ATTACHMENT, GL30.GL_RENDERBUFFER, depthRb);
+				int status = GL30.glCheckFramebufferStatus(GL30.GL_FRAMEBUFFER);
+				if (status != GL30.GL_FRAMEBUFFER_COMPLETE) {
+					broken = true;
+					state = "frame buffer for the second pass incomplete: " + status;
+					RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH: {}", state);
+					return false;
+				}
+				fboW = w;
+				fboH = h;
+				fboColour = colour;
 			}
-			fboW = w;
-			fboH = h;
-			fboColour = colour;
+			GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, fbo);
+			GL11.glViewport(0, 0, w, h);
+			// glClear obeys the depth write mask and scissor. Restore both and
+			// the clear value before returning; do not change RenderSystem caches.
+			boolean mask = GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK);
+			boolean scissor = GL11.glIsEnabled(GL11.GL_SCISSOR_TEST);
+			double clear = GL11.glGetDouble(GL11.GL_DEPTH_CLEAR_VALUE);
+			try {
+				GL11.glDepthMask(true);
+				GL11.glDisable(GL11.GL_SCISSOR_TEST);
+				GL11.glClearDepth(1.0);
+				GL11.glClear(GL11.GL_DEPTH_BUFFER_BIT);
+			} finally {
+				GL11.glClearDepth(clear);
+				GL11.glDepthMask(mask);
+				if (scissor) GL11.glEnable(GL11.GL_SCISSOR_TEST);
+				else GL11.glDisable(GL11.GL_SCISSOR_TEST);
+			}
+			started = true;
+			return true;
+		} catch (RuntimeException ex) {
+			broken = true;
+			state = "DH second pass setup failed: " + ex;
+			RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH: {}", state);
+			return false;
+		} finally {
+			if (!started) end();
 		}
-		GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, fbo);
-		GL11.glViewport(0, 0, w, h);
-		GL11.glClearDepth(1.0);
-		GL11.glClear(GL11.GL_DEPTH_BUFFER_BIT);
-		return true;
 	}
 
 	static void end() {
-		Minecraft.getInstance().getMainRenderTarget().bindWrite(true);
+		if (!inPass) return;
+		try {
+			GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, previousDraw);
+			GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, previousRead);
+			GL11.glViewport(previousViewport[0], previousViewport[1], previousViewport[2], previousViewport[3]);
+		} finally {
+			inPass = false;
+		}
 	}
 
 	/** The vanilla frame's depth texture (vanilla's blocks there: never drawn over). */

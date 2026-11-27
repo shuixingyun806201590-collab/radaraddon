@@ -109,21 +109,29 @@ public final class DhGroundComposite {
 		if (w <= 0 || h <= 0 || colour <= 0) return false;
 		if (fbo != 0 && w == fboW && h == fboH && colour == fboColour) return true;
 		int wasDraw = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING), wasRead = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING), wasRb = GL11.glGetInteger(GL30.GL_RENDERBUFFER_BINDING);
-		if (fbo == 0) fbo = GL30.glGenFramebuffers();
-		if (depthRb == 0) depthRb = GL30.glGenRenderbuffers();
-		GL30.glBindRenderbuffer(GL30.GL_RENDERBUFFER, depthRb);
-		GL30.glRenderbufferStorage(GL30.GL_RENDERBUFFER, GL30.GL_DEPTH_COMPONENT24, w, h);
-		GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, fbo);
-		GL30.glFramebufferTexture2D(GL30.GL_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D, colour, 0);
-		GL30.glFramebufferRenderbuffer(GL30.GL_FRAMEBUFFER, GL30.GL_DEPTH_ATTACHMENT, GL30.GL_RENDERBUFFER, depthRb);
-		int status = GL30.glCheckFramebufferStatus(GL30.GL_FRAMEBUFFER);
-		GL30.glBindRenderbuffer(GL30.GL_RENDERBUFFER, wasRb);
-		GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, wasDraw);
-		GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, wasRead);
-		if (status != GL30.GL_FRAMEBUFFER_COMPLETE) {
+		try {
+			if (fbo == 0) fbo = GL30.glGenFramebuffers();
+			if (depthRb == 0) depthRb = GL30.glGenRenderbuffers();
+			if (fbo == 0 || depthRb == 0) throw new IllegalStateException("composite framebuffer allocation failed");
+			GL30.glBindRenderbuffer(GL30.GL_RENDERBUFFER, depthRb);
+			GL30.glRenderbufferStorage(GL30.GL_RENDERBUFFER, GL30.GL_DEPTH_COMPONENT24, w, h);
+			GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, fbo);
+			GL30.glFramebufferTexture2D(GL30.GL_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D, colour, 0);
+			GL30.glFramebufferRenderbuffer(GL30.GL_FRAMEBUFFER, GL30.GL_DEPTH_ATTACHMENT, GL30.GL_RENDERBUFFER, depthRb);
+			int status = GL30.glCheckFramebufferStatus(GL30.GL_FRAMEBUFFER);
+			if (status != GL30.GL_FRAMEBUFFER_COMPLETE) {
+				fboBroken = true;
+				RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH composite: frame buffer not complete ({}); the legacy way", status);
+				return false;
+			}
+		} catch (RuntimeException ex) {
 			fboBroken = true;
-			RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH composite: frame buffer not complete ({}); the legacy way", status);
+			RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH composite: framebuffer setup failed; the legacy way", ex);
 			return false;
+		} finally {
+			GL30.glBindRenderbuffer(GL30.GL_RENDERBUFFER, wasRb);
+			GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, wasDraw);
+			GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, wasRead);
 		}
 		fboW = w;
 		fboH = h;
@@ -136,9 +144,15 @@ public final class DhGroundComposite {
 		GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, fbo);
 		GL11.glViewport(0, 0, fboW, fboH);
 		if (clearDepth) {
-			GL11.glDepthMask(true);
-			GL11.glClearDepth(1.0);
-			GL11.glClear(GL11.GL_DEPTH_BUFFER_BIT);
+			boolean scissor = GL11.glIsEnabled(GL11.GL_SCISSOR_TEST);
+			try {
+				GL11.glDisable(GL11.GL_SCISSOR_TEST);
+				GL11.glDepthMask(true);
+				GL11.glClearDepth(1.0);
+				GL11.glClear(GL11.GL_DEPTH_BUFFER_BIT);
+			} finally {
+				if (scissor) GL11.glEnable(GL11.GL_SCISSOR_TEST);
+			}
 		}
 	}
 

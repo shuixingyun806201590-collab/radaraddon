@@ -366,6 +366,7 @@ public final class DhGroundMesh {
 	private static double wayX, wayZ;
 	private static final boolean NO_OUTER_CLOUDS=Boolean.getBoolean("radar.farmesh.opt.noOuterClouds");
 	private static final boolean LAND_PACER=!Boolean.getBoolean("radar.farmesh.opt.noLandingPacer");
+	private static final boolean STRICT_UPLOAD_BUDGET=!Boolean.getBoolean("radar.farmesh.opt.noStrictUploadBudget");
 	private static long landingUntil, recoveryUntil, pressuredFrames;
 	private static int uploadLane;
 	private static boolean uploadPressure, tracePaced;
@@ -710,6 +711,8 @@ public final class DhGroundMesh {
 		if (e.getStage() == RenderLevelStageEvent.Stage.AFTER_SKY) {
 			frames++;
 			compFrame = false;
+			dhFrame = false;
+			dhReady = false;
 			DhGroundComposite.frameStart();
 			com.yourname.radaraddon.dhground.DhGroundMeshMath.curved = DhGroundConfig.meshCornerCurve();
 		}
@@ -763,15 +766,20 @@ public final class DhGroundMesh {
 			sh.safeGetUniform("FarArt").set(0f);
 			sh.safeGetUniform("FarOrigin").set(0f, 0f, 0f);
 			boolean wasDepthTest = GL11.glIsEnabled(GL11.GL_DEPTH_TEST), wasMask = GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK), wasCull = GL11.glIsEnabled(GL11.GL_CULL_FACE);
-			int wasTex1 = RenderSystem.getShaderTexture(1);
-			RenderSystem.disableDepthTest();
-			RenderSystem.depthMask(false);
-			RenderSystem.disableCull();
-			drawDisk(e, c, sh, l);
-			RenderSystem.setShaderTexture(1, wasTex1);
-			if (wasCull) RenderSystem.enableCull();
-			if (wasDepthTest) RenderSystem.enableDepthTest();
-			RenderSystem.depthMask(wasMask);
+			int wasTex0 = RenderSystem.getShaderTexture(0), wasTex1 = RenderSystem.getShaderTexture(1);
+			try {
+				RenderSystem.disableDepthTest();
+				RenderSystem.depthMask(false);
+				RenderSystem.disableCull();
+				drawDisk(e, c, sh, l);
+			} finally {
+				VertexBuffer.unbind();
+				RenderSystem.setShaderTexture(0, wasTex0);
+				RenderSystem.setShaderTexture(1, wasTex1);
+				if (wasCull) RenderSystem.enableCull(); else RenderSystem.disableCull();
+				if (wasDepthTest) RenderSystem.enableDepthTest(); else RenderSystem.disableDepthTest();
+				RenderSystem.depthMask(wasMask);
+			}
 			return;
 		}
 		// (only where there is open ground under a sky: not the Nether (a roof), not the End (islands in the void); selfcheck 11-24:
@@ -790,7 +798,7 @@ public final class DhGroundMesh {
 		// (AIRC review 11-23: the state as it was found is put back afterwards)
 		boolean wasDepthTest = GL11.glIsEnabled(GL11.GL_DEPTH_TEST), wasBlend = GL11.glIsEnabled(GL11.GL_BLEND), wasMask = GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK), wasCull = GL11.glIsEnabled(GL11.GL_CULL_FACE);
 		// (texture unit 1 is the game's overlay texture: put back; Sampler1 is the water's colour here)
-		int wasTex1 = RenderSystem.getShaderTexture(1);
+		int wasTex0 = RenderSystem.getShaderTexture(0), wasTex1 = RenderSystem.getShaderTexture(1);
 		// fog by the camera's height (7e-3): from twice the height on (at least a third of the way), all fog at the outermost ring's edge
 		double reach = (double) DhGroundTile.cell(top) * DhGroundConfig.meshCells(), height = Math.max(0, cam.y - level.getSeaLevel());
 		float fogEnd = (float) (reach * 0.97), fogStart = (float) Math.min(0.9 * fogEnd, Math.max(0.35 * fogEnd, 2 * height));
@@ -919,6 +927,8 @@ public final class DhGroundMesh {
 			DhGroundMeshShader.highSky().safeGetUniform("PlanetGeo").set((float)(cam.x*0.000001),(float)(cam.z*0.000001),geoOn);
 			DhGroundMacroLod.bind(DhGroundMeshShader.highSky(),macroSnapshot,cam.x,cam.z,reach,level.getSeaLevel(),macroActive);
 		}
+		int wasTex2 = RenderSystem.getShaderTexture(2);
+		try {
 		RenderSystem.disableCull();
 		RenderSystem.disableBlend();
 		// first a disk at sea level far past the rings, all fog: high up, below the horizon past the rings the vanilla sky's dark
@@ -927,8 +937,6 @@ public final class DhGroundMesh {
 		RenderSystem.depthMask(false);
 		shader.safeGetUniform("FarOrigin").set(0f, 0f, 0f);
 		// (with a shader pack the sky is the pack's: no disk, no zenith or band of air; the mesh into our frame buffer)
-		int wasTex2 = RenderSystem.getShaderTexture(2);
-		try {
 		if (afterPack && !DhGroundMeshAfterPack.begin()) return;
 		Matrix4f camView = afterPack ? DhGroundMeshAfterPack.view() : e.getPoseStack().last().pose(), camProj = afterPack ? DhGroundMeshAfterPack.projection() : e.getProjectionMatrix();
 		// (SP-B: lit like the pack: the sun, the sky's colour from the picture; FarMode 1)
@@ -999,9 +1007,12 @@ public final class DhGroundMesh {
 		// (everything drawn after this is drawn over the mesh)
 		else RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
 		} finally {
-			if (afterPack) DhGroundMeshAfterPack.abort();
-			RenderSystem.setShaderTexture(2, wasTex2);
-			restoreAfterDraw(wasTex1, wasCull, wasBlend, wasDepthTest, wasMask);
+			try {
+				if (afterPack) DhGroundMeshAfterPack.abort();
+			} finally {
+				RenderSystem.setShaderTexture(2, wasTex2);
+				restoreAfterDraw(wasTex0, wasTex1, wasCull, wasBlend, wasDepthTest, wasMask);
+			}
 		}
 	}
 
@@ -1010,6 +1021,9 @@ public final class DhGroundMesh {
 	private static int framePartDraws, frameShaderApplies, lastPartDraws, lastShaderApplies;
 	private static int frameDryWaterSkips, lastDryWaterSkips;
 	private static final boolean WATER_PART_CULL = !Boolean.getBoolean("radar.farmesh.opt.noWaterPartCull");
+	private static final boolean WATER_PART_CACHE = !Boolean.getBoolean("radar.farmesh.opt.noWaterPartCache");
+	@SuppressWarnings("unchecked")
+	private static final java.util.List<DhGroundMeshPart>[] WATER_LIVE = new java.util.List[DhGroundTile.TIERS];
 	private static int drawTiers(ShaderInstance shader, Matrix4f camView, Matrix4f proj, Vec3 cam, boolean afterPack) {
 		return drawTiers(shader, camView, proj, cam, afterPack, false);
 	}
@@ -1019,11 +1033,15 @@ public final class DhGroundMesh {
 		int drawn = 0;
 		for (int t = 0; t < DhGroundTile.TIERS; t++) {
 			if (LIVE[t] == null || VERTICES[t] == 0) continue;
-			if (waterOnly) {
+			boolean cachedWater = waterOnly && WATER_PART_CACHE && WATER_LIVE[t] != null;
+			java.util.List<DhGroundMeshPart> parts = cachedWater ? WATER_LIVE[t] : LIVE[t];
+			if (cachedWater) frameDryWaterSkips += LIVE[t].size() - parts.size();
+			else if (waterOnly) {
 				boolean anyWater = false;
-				for (DhGroundMeshPart part : LIVE[t]) if (part.hasWater) { anyWater = true; break; }
-				if (!anyWater) { frameDryWaterSkips += LIVE[t].size(); continue; }
+				for (DhGroundMeshPart p : parts) if (p.hasWater) { anyWater = true; break; }
+				if (!anyWater) { frameDryWaterSkips += parts.size(); continue; }
 			}
+			if (parts.isEmpty()) continue;
 			double[] o = ORIGIN[t];
 			Matrix4f mv = MV.set(camView).translate((float) (o[0] - cam.x), (float) (o[1] - cam.y), (float) (o[2] - cam.z));
 			shader.safeGetUniform("FarOrigin").set((float) (o[0] - cam.x), (float) (o[1] - cam.y), (float) (o[2] - cam.z));
@@ -1034,7 +1052,7 @@ public final class DhGroundMesh {
 			}
 			else DhGroundMeshColours.bind(t, low() && t <= from + 2);
 			if (!TIER_BATCH || LIVE[t].size()<=1) {
-				for (DhGroundMeshPart part : LIVE[t]) {
+				for (DhGroundMeshPart part : parts) {
 					if (waterOnly && !part.hasWater) { frameDryWaterSkips++; continue; }
 					part.buffer.bind();
 					if (afterPack) DhGroundMeshAfterPack.draw(part.buffer, mv, proj, shader);
@@ -1055,7 +1073,7 @@ public final class DhGroundMesh {
 						shader.apply();
 					}
 					frameShaderApplies++;
-					for(DhGroundMeshPart part:LIVE[t]) {
+					for(DhGroundMeshPart part:parts) {
 						if (waterOnly && !part.hasWater) { frameDryWaterSkips++; continue; }
 						part.buffer.bind();
 						part.buffer.draw();
@@ -1080,16 +1098,18 @@ public final class DhGroundMesh {
 	 * something farther off than its surface and no vanilla block is (far_mesh.fsh FarDh): DH's walls under our ground covered.
 	 */
 	private static void dhPass(RenderLevelStageEvent e) {
-		if (!dhFrame) return;
+		if (!dhFrame || DhGroundMeshAfterPack.shadowPass()) return;
 		dhFrame = false;
+		if (!on() || level == null || Minecraft.getInstance().level != level || !groundWorld(level)) return;
 		ShaderInstance shader = DhGroundMeshShader.get();
 		if (shader == null || dhCam == null) return;
 		boolean wasDepthTest = GL11.glIsEnabled(GL11.GL_DEPTH_TEST), wasBlend = GL11.glIsEnabled(GL11.GL_BLEND), wasMask = GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK), wasCull = GL11.glIsEnabled(GL11.GL_CULL_FACE);
-		int wasTex1 = RenderSystem.getShaderTexture(1);
+		int wasTex0 = RenderSystem.getShaderTexture(0), wasTex1 = RenderSystem.getShaderTexture(1);
 		if (!DhGroundMeshDh.begin()) {
 			DhGroundMeshDh.skipped++;
 			return;
 		}
+		try {
 		RenderSystem.disableCull();
 		RenderSystem.disableBlend();
 		RenderSystem.enableDepthTest();
@@ -1106,14 +1126,16 @@ public final class DhGroundMesh {
 		Matrix4f vp = e.getProjectionMatrix();
 		float m22 = vp.m22(), m32 = vp.m32();
 		shader.safeGetUniform("FarVanillaPlanes").set(m32 / (m22 - 1f), m32 / (m22 + 1f));
-		try {
 			drawTiers(shader, DH_VIEW, DH_PROJ, dhCam, false);
-			VertexBuffer.unbind();
 			DhGroundMeshDh.passes++;
 		} finally {
-			shader.safeGetUniform("FarDh").set(0f, 0f, 0f, 0f);
-			DhGroundMeshDh.end();
-			restoreAfterDraw(wasTex1, wasCull, wasBlend, wasDepthTest, wasMask);
+			try {
+				try { shader.safeGetUniform("FarDh").set(0f, 0f, 0f, 0f); }
+				finally { VertexBuffer.unbind(); }
+			} finally {
+				try { DhGroundMeshDh.end(); }
+				finally { restoreAfterDraw(wasTex0, wasTex1, wasCull, wasBlend, wasDepthTest, wasMask); }
+			}
 		}
 	}
 
@@ -1162,6 +1184,10 @@ public final class DhGroundMesh {
 			return;
 		}
 		if (!compFrame || !DhGroundComposite.composite()) return;
+		if (!on() || level == null || Minecraft.getInstance().level != level || !groundWorld(level)) {
+			compFrame = false;
+			return;
+		}
 		// (W ends the frame's composite: nothing of it carried into stages dispatched before the next AFTER_SKY)
 		if (water) compFrame = false;
 		ShaderInstance shader = DhGroundMeshShader.get();
@@ -1184,7 +1210,7 @@ public final class DhGroundMesh {
 		float m22 = vp.m22(), m32 = vp.m32();
 		COMP_VIEW.transformDirection(COMP_UP.set(0, 1, 0));
 		boolean wasDepthTest = GL11.glIsEnabled(GL11.GL_DEPTH_TEST), wasBlend = GL11.glIsEnabled(GL11.GL_BLEND), wasMask = GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK), wasCull = GL11.glIsEnabled(GL11.GL_CULL_FACE);
-		int wasTex1 = RenderSystem.getShaderTexture(1), wasTex2 = RenderSystem.getShaderTexture(2);
+		int wasTex0 = RenderSystem.getShaderTexture(0), wasTex1 = RenderSystem.getShaderTexture(1), wasTex2 = RenderSystem.getShaderTexture(2);
 		COMP_STATE.save();
 		boolean ok = false;
 		try {
@@ -1227,16 +1253,28 @@ public final class DhGroundMesh {
 		} catch (RuntimeException ex) {
 			RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH composite: {} pass threw {}", water ? "water" : "ground", ex.toString());
 		} finally {
-			shader.safeGetUniform("FarPass").set(0f);
-			COMP_STATE.restore();
-			COMP_STATE.syncCaches();
-			RenderSystem.setShaderTexture(2, wasTex2);
-			restoreAfterDraw(wasTex1, wasCull, wasBlend, wasDepthTest, wasMask);
-			long ns = System.nanoTime() - t0;
-			DhGroundComposite.cpu(pass, ns);
-			DhGroundFrameClock.sub(water ? DhGroundFrameClock.COMP_W : DhGroundFrameClock.COMP_G, ns);
+			try {
+				try { shader.safeGetUniform("FarPass").set(0f); }
+				finally { VertexBuffer.unbind(); }
+			} finally {
+				try {
+					COMP_STATE.restore();
+					COMP_STATE.syncCaches();
+				} finally {
+					try { RenderSystem.setShaderTexture(2, wasTex2); }
+					finally {
+						restoreAfterDraw(wasTex0, wasTex1, wasCull, wasBlend, wasDepthTest, wasMask);
+						long ns = System.nanoTime() - t0;
+						DhGroundComposite.cpu(pass, ns);
+						DhGroundFrameClock.sub(water ? DhGroundFrameClock.COMP_W : DhGroundFrameClock.COMP_G, ns);
+					}
+				}
+			}
 		}
-		if (!ok) DhGroundComposite.failed(water ? "water pass" : "ground pass");
+		if (!ok) {
+			compFrame = false;
+			DhGroundComposite.failed(water ? "water pass" : "ground pass");
+		}
 	}
 
 	/**
@@ -1364,7 +1402,8 @@ public final class DhGroundMesh {
 		}
 	}
 
-	private static void restoreAfterDraw(int wasTex1, boolean wasCull, boolean wasBlend, boolean wasDepthTest, boolean wasMask) {
+	private static void restoreAfterDraw(int wasTex0, int wasTex1, boolean wasCull, boolean wasBlend, boolean wasDepthTest, boolean wasMask) {
+		RenderSystem.setShaderTexture(0, wasTex0);
 		RenderSystem.setShaderTexture(1, wasTex1);
 		if (wasCull) {
 			RenderSystem.disableCull();
@@ -1657,7 +1696,8 @@ public final class DhGroundMesh {
 		putThisFrame = 0;
 		// Shared across all lane calls this frame, not restarted each put.
 		colourIntakeLeft = colourCleanupLeft = readyScanLeft = QUEUE_BUDGET ? (uploadPressure ? 64 : 256) : Integer.MAX_VALUE;
-		if(uploadPressure) {
+		try {
+		if(uploadPressure || STRICT_UPLOAD_BUDGET) {
 			// Fair rotation: at least one lane per frame, but not three
 			// unconditional costly operations when landing work is already late.
 			int misses=0;
@@ -1675,7 +1715,7 @@ public final class DhGroundMesh {
 				if(x && System.nanoTime()-start<budget) x=DhGroundMeshTruth.colourStep();
 			}
 		}
-		uploadPressure=false;
+		} finally { uploadPressure=false; }
 		// (candidate blocker A: this frame's puts to the GPU at once, a row of blocks an upload; counted with the colours)
 		long f0 = System.nanoTime();
 		long bytes = DhGroundMeshColours.flush();
@@ -1828,6 +1868,8 @@ public final class DhGroundMesh {
 				long s0 = System.nanoTime();
 				// (the parts kept on in the new build are not let go)
 				int keptParts = 0;
+				// Invalidate before touching the old live list, even if retirement throws.
+				WATER_LIVE[t] = null;
 				if (LIVE[t] != null) {
 					// Parts have identity equality. Replace quadratic list membership
 					// with a temporary identity set, preserving exactly which VBOs live.
@@ -1845,6 +1887,12 @@ public final class DhGroundMesh {
 					vertices += p.vertices;
 				}
 				LIVE[t] = up;
+				// Material membership is immutable for the uploaded buffers; build the filtered list only at swap.
+				if (WATER_PART_CACHE) {
+					java.util.List<DhGroundMeshPart> wet = new java.util.ArrayList<>();
+					for (DhGroundMeshPart p : up) if (p.hasWater) wet.add(p);
+					WATER_LIVE[t] = wet;
+				}
 				Map<Long,DhGroundMeshPart> index=new HashMap<>();
 				for(DhGroundMeshPart p:up) index.put(p.group,p);
 				LIVE_GROUPS[t]=index;
@@ -1968,6 +2016,9 @@ public final class DhGroundMesh {
 	}
 
 	static void forget() {
+		compFrame = dhFrame = dhReady = false;
+		compCam = dhCam = null;
+		arrivedThisFrame = false;
 		DhGroundMeshAfterPack.release(); // never reuse another world's fog history or target captures
 		DhGroundMeshClouds.release();
 		DhGroundSkyGpu.release();
@@ -2022,6 +2073,7 @@ public final class DhGroundMesh {
 			close(LIVE[t], false);
 			close(STAGING[t], false);
 			LIVE[t] = STAGING[t] = null;
+			WATER_LIVE[t] = null;
 			LIVE_GROUPS[t]=null;
 			VERTICES[t] = 0;
 			DIRTY[t] = false;
