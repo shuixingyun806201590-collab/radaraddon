@@ -1,0 +1,166 @@
+# latest.log digest (7180 lines; paths and player names removed)
+[2711月2026 16:13:46.952] [Render thread/INFO] [radaraddon/]: Early Warning 0.1.6.9 build=b9e701f43058 dirty=false protocols main=377 eo=8 munition=8 ext=13 rcws=3 dsAsset=7 dsFigurine=5 dsPolicy=11 bombsight=6 radionet=5 bread=3
+
+## WARN/ERROR grouped (count level thread logger: message-prefix)
+  234 WARN [Worker-ResourceReload-N] net.minecraft.client.resources.model.ModelBakery/: Exception loading blockstate definition: 'cbcmoreshells:blockstates/wi
+  140 WARN [Worker-ResourceReload-N] net.minecraft.client.resources.model.ModelBakery/: Exception loading blockstate definition: 'taov_core:blockstates/forbes
+  126 WARN [Worker-ResourceReload-N] net.minecraft.client.resources.model.ModelBakery/: Exception loading blockstate definition: 'cbcmoreshells:blockstates/la
+  106 WARN [Render thread] net.minecraft.world.level.storage.loot.LootDataManager/: Found loot table element validation problem in {loot_tables:warshipari
+   60 WARN [Worker-ResourceReload-N] net.minecraft.client.resources.model.ModelBakery/: Exception loading blockstate definition: 'cbcmoreshells:blockstates/st
+   36 WARN [Worker-ResourceReload-N] net.minecraft.client.resources.model.ModelBakery/: Exception loading blockstate definition: 'cbcmoreshells:blockstates/br
+   28 WARN [Worker-ResourceReload-N] net.minecraft.client.resources.model.ModelBakery/: Exception loading blockstate definition: 'clockworkadditions:blockstat
+   24 WARN [Worker-ResourceReload-N] net.minecraft.client.resources.model.ModelBakery/: Exception loading blockstate definition: 'trackwork:blockstates/large_
+   24 WARN [Worker-ResourceReload-N] net.minecraft.client.resources.model.ModelBakery/: Exception loading blockstate definition: 'trackwork:blockstates/med_ph
+   24 WARN [Worker-ResourceReload-N] net.minecraft.client.resources.model.ModelBakery/: Exception loading blockstate definition: 'cbcmoreshells:blockstates/mi
+   24 WARN [Worker-ResourceReload-N] net.minecraft.client.resources.model.ModelBakery/: Exception loading blockstate definition: 'cbcmoreshells:blockstates/sl
+   24 WARN [Worker-ResourceReload-N] net.minecraft.client.resources.model.ModelBakery/: Exception loading blockstate definition: 'cbcmoreshells:blockstates/el
+   24 WARN [Worker-ResourceReload-N] net.minecraft.client.resources.model.ModelBakery/: Exception loading blockstate definition: 'cbcmoreshells:blockstates/co
+   21 ERROR [Render thread] mezz.jei.library.util.IngredientSupplierHelper/: Found a broken recipe, failed to setRecipe with RecipeLayoutBuilder: C
+   20 WARN [Render thread] Embeddium-MixinTaintDetector/: Mod(s) [oculus] are modifying Embeddium class me.jellysquid.mods.sodiu
+   16 WARN [Worker-ResourceReload-N] net.minecraft.client.resources.model.ModelBakery/: Exception loading blockstate definition: 'createpropulsion:blockstates
+   16 WARN [Worker-ResourceReload-N] net.minecraft.client.resources.model.ModelBakery/: Exception loading blockstate definition: 'beyonddimensions:blockstates
+   12 WARN [Worker-ResourceReload-N] net.minecraft.client.resources.model.ModelBakery/: Exception loading blockstate definition: 'warshiparise:blockstates/war
+   12 WARN [Worker-ResourceReload-N] net.minecraft.client.resources.model.ModelBakery/: Exception loading blockstate definition: 'cbcmoreshells:blockstates/lo
+   12 WARN [Worker-ResourceReload-N] net.minecraft.client.resources.model.ModelBakery/: Exception loading blockstate definition: 'cbcmoreshells:blockstates/ca
+   12 WARN [Worker-ResourceReload-N] net.minecraft.client.resources.model.ModelBakery/: Exception loading blockstate definition: 'cbcmoreshells:blockstates/ro
+   12 WARN [Worker-ResourceReload-N] net.minecraft.client.resources.model.ModelBakery/: Exception loading blockstate definition: 'cbcmoreshells:blockstates/to
+   12 WARN [Worker-ResourceReload-N] net.minecraft.client.resources.model.ModelBakery/: Exception loading blockstate definition: 'cbcmoreshells:blockstates/ne
+    7 WARN [modloading-worker-N] mixinsquared-canceller/: Cancelled mixin forge.fun.qu_an.minecraft.asyncparticles.client.mixin.
+    7 WARN [Render thread] mixinsquared-canceller/: Cancelled mixin forge.fun.qu_an.minecraft.asyncparticles.client.mixin.
+    7 WARN [Render thread] mixin/: Error loading class: dev/shadowsoffire/gateways/client/GatewayParticle
+    7 WARN [Render thread] mixin/: Error loading class: com/chailotl/particular/particles/FireflyParticle
+    7 WARN [Render thread] mixin/: Error loading class: com/lowdragmc/photon/client/gameobject/FXObject (
+    7 WARN [Render thread] mixin/: Error loading class: net/diebuddies/minecraft/weather/WeatherParticle 
+    6 WARN [main] mixin/: Error loading class: com/lowdragmc/photon/client/gameobject/FXObject (
+    6 WARN [Worker-ResourceReload-N] net.minecraft.client.renderer.texture.SpriteContents/: Invalid frame index on sprite immersiveengineering:item/metal_ingot_ur
+    6 WARN [Worker-ResourceReload-N] net.minecraft.client.resources.model.ModelManager/: Missing textures in model cbc_at:built_up_nethersteel_rifled_barrel#fa
+    6 WARN [Worker-ResourceReload-N] net.minecraft.client.resources.model.ModelManager/: Missing textures in model cbc_at:unbored_bronze_fume_extractor#facing=
+    6 WARN [Render thread] immersive_aircraft.Main/: Non-quad face found in model: warfare_wings:pNd_schemeN!
+    6 WARN [Render thread] immersive_aircraft.Main/: Non-quad face found in model: warfare_wings:aNm_schemeN!
+    6 WARN [Render thread] immersive_aircraft.Main/: Non-quad face found in model: warfare_wings:pNe_schemeN!
+    6 WARN [Render thread] radaraddon/: Non-quad face found in model: warfare_wings:pNd_schemeN!
+    6 WARN [Render thread] radaraddon/: Non-quad face found in model: warfare_wings:aNm_schemeN!
+    6 WARN [Render thread] radaraddon/: Non-quad face found in model: warfare_wings:pNe_schemeN!
+    5 WARN [Render thread] net.minecraft.client.ClientRecipeBook/: Unknown recipe category: [!!!com.mojang.logging.LogUtils$NToString@NeN
+    5 WARN [Render thread] net.minecraft.client.ClientRecipeBook/: Unknown recipe category: [!!!com.mojang.logging.LogUtils$NToString@NdN
+    5 WARN [Render thread] net.minecraft.client.ClientRecipeBook/: Unknown recipe category: [!!!com.mojang.logging.LogUtils$NToString@NfN
+    4 WARN [main] net.minecraftforge.fml.loading.moddiscovery.ModFileParser/LO: Mod file <path> is missing mods.toml file
+    4 WARN [main] mixin/: Error loading class: com/brandonN/draconicevolution/client/render/effe
+    4 WARN [Worker-ResourceReload-N] net.minecraft.client.resources.model.ModelBakery/: Exception loading blockstate definition: 'radaraddon:blockstates/rocke
+    4 WARN [Worker-ResourceReload-N] net.minecraft.client.resources.model.ModelBakery/: Exception loading blockstate definition: 'radaraddon:blockstates/air_s
+    4 WARN [Worker-ResourceReload-N] net.minecraft.client.resources.model.ModelBakery/: Exception loading blockstate definition: 'radaraddon:blockstates/hanga
+    4 WARN [Worker-ResourceReload-N] net.minecraft.client.resources.model.ModelBakery/: Exception loading blockstate definition: 'radaraddon:blockstates/runwa
+    4 WARN [Render thread] immersive_aircraft.Main/: Non-quad face found in model: warfare_wings:migN!
+    4 WARN [Render thread] radaraddon/: Non-quad face found in model: warfare_wings:migN!
+    4 ERROR [Worker-ResourceReload-N] net.minecraftforge.common.ForgeHooks/: Couldn't parse element loot_tables:radaraddon:blocks/portableantimissi
+    4 ERROR [Worker-ResourceReload-N] net.minecraftforge.common.ForgeHooks/: Couldn't parse element loot_tables:warshiparise:chests/resources/resou
+    4 WARN [Render thread] net.minecraft.client.ClientRecipeBook/: Unknown recipe category: [!!!com.mojang.logging.LogUtils$NToString@NaN
+    3 WARN [main] net.minecraftforge.jarjar.selection.JarSelector/: Attempted to select two dependency jars from JarJar which have the sam
+    3 WARN [main] net.minecraftforge.jarjar.selection.JarSelector/: Attempted to select a dependency jar for JarJar which was passed in as
+    3 WARN [main] mixin/: Error loading class: net/caffeinemc/sodium/config/user/UserConfigCateg
+    3 WARN [main] mixin/: Error loading class: dev/shadowsoffire/gateways/client/GatewayParticle
+    3 WARN [main] mixin/: Error loading class: com/chailotl/particular/particles/FireflyParticle
+    3 WARN [main] mixin/: Error loading class: net/diebuddies/minecraft/weather/WeatherParticle 
+    3 WARN [main] mixin/: Error loading class: appeng/client/render/effects/LightningArcFX (java
+
+## In-world lines (after world entry, log line 5167 on) at WARN or above, plus radaraddon/DH INFO that is not the biome look table
+(dropped as noise: recipe-book, mixin-taint, loot-table, JEI, model warnings; player names and paths removed)
+[2711月2026 16:14:20.837] [Server thread/INFO] [radaraddon/]: [radaraddon] bundled AI schematics added=3 skipExisting=31
+[2711月2026 16:14:49.389] [Server thread/INFO] [radaraddon/]: [TAOV] PlayerHelmBlockEntity loaded
+[2711月2026 16:14:49.390] [Server thread/WARN] [radaraddon/]: [TAOV] inFluid field not found, falling back to numeric detection
+[2711月2026 16:14:49.434] [Server thread/INFO] [radaraddon/]: [ChunkIndex] on: 529 of 2401 chunk holders loaded, 441 ticking
+[2711月2026 16:14:50.806] [Render thread/WARN] [VS2 MixinMinecraft/]: Requested getShipObjectWorld() but failed returning dummy world
+[2711月2026 16:14:51.236] [Server thread/INFO] [radaraddon/]: [vsphys] PhysTPS 0.0 (light sampler, 0 voxel chunks): suspects #150 citrus-whelp-silly m100t box20 y64; #136 career-odometer-coverage m100t box2 y80; #137 erection-kind-blade m100t box24 y188
+[2711月2026 16:14:51.809] [Server thread/INFO] [radaraddon/]: [ChunkSendSpread] chunksending is installed and paces chunk sending itself: chunks to fast players are left to it
+[2711月2026 16:14:52.301] [DH-Request Module Ticker [minecraft:overworld] Thread[0]/INFO] [DistantHorizons-LOD World Gen/]: C2ME detected: DH's pre-existing chunk accessing will use methods handled by C2ME.
+[2711月2026 16:14:52.301] [DH-Request Module Ticker [minecraft:overworld] Thread[0]/INFO] [DistantHorizons-DistantHorizons-com.seibel.distanthorizons.core.generation.BatchGenerator/]: Batch Chunk Generator initialized
+[2711月2026 16:14:52.316] [DH-Request Module Ticker [minecraft:overworld] Thread[0]/INFO] [DistantHorizons-DistantHorizons-com.seibel.distanthorizons.core.generation.WorldGenerationQueue/]: Creating world gen queue
+[2711月2026 16:14:52.316] [DH-Request Module Ticker [minecraft:overworld] Thread[0]/INFO] [DistantHorizons-DistantHorizons-com.seibel.distanthorizons.core.generation.WorldGenerationQueue/]: Created world gen queue
+[2711月2026 16:14:52.316] [DH-Request Module Ticker [minecraft:overworld] Thread[0]/INFO] [DistantHorizons-DistantHorizons-com.seibel.distanthorizons.core.file.fullDatafile.GeneratedFullDataSourceProvider/]: Set world gen queue for level [minecraft:overworld].
+[2711月2026 16:14:52.605] [Render thread/INFO] [DistantHorizons-DistantHorizons-com.seibel.distanthorizons.forge.ForgeClientProxy/]: level load
+[2711月2026 16:14:52.632] [Render thread/INFO] [DistantHorizons-DistantHorizons-com.seibel.distanthorizons.core.api.internal.ClientApi/]: Loaded [0] waiting chunk wrappers.
+[2711月2026 16:14:58.226] [Render thread/WARN] [io.github.xiewuzhiying.vs_addition.context.VSAdditionMassDatapackResolver/]: No specified tag 'minecraft:carpets' doesn't exist!
+[2711月2026 16:15:00.824] [Server thread/INFO] [radaraddon/]: [RadarAddon] [VSR] resend grown chunk of ship 150 at -1790337,768127 packets=1 pass=1
+[2711月2026 16:15:01.004] [Render thread/WARN] [net.minecraft.client.renderer.ShaderInstance/]: Shader cabb2374eda405e66b897908637abd1da5deac52 could not find uniform named subpixel_amount in the specified shader program.
+[2711月2026 16:15:02.531] [Render thread/INFO] [radaraddon/]: [RadarAddon] [VSR] Embeddium section probe ready
+[2711月2026 16:15:02.586] [Render thread/INFO] [radaraddon/]: [RadarAddon] [VSR] heal ship 150 sections=2 pass=1 missingChunks=4 scanned=24
+[2711月2026 16:15:03.807] [Server thread/INFO] [radaraddon/]: [RadarAddon] [VSR] resend grown chunk of ship 150 at -1790337,768127 packets=1 pass=2
+[2711月2026 16:15:04.688] [Render thread/WARN] [ModernFix/]: Time from main menu to in-game was 56.853218 seconds
+[2711月2026 16:15:04.688] [Render thread/WARN] [ModernFix/]: Total time to load game and open world was 110.12822 seconds
+[2711月2026 16:15:04.739] [Render thread/INFO] [radaraddon/]: [RadarAddon] [VSR] heal ship 150 sections=2 pass=2 missingChunks=4 scanned=24
+[2711月2026 16:15:06.960] [Server thread/WARN] [net.minecraft.server.MinecraftServer/]: Can't keep up! Is the server overloaded? Running 3850ms or 77 ticks behind
+[2711月2026 16:15:11.705] [Render thread/INFO] [radaraddon/]: [RadarAddon] [VSR] heal ship 150 sections=2 pass=3 missingChunks=4 scanned=24
+[2711月2026 16:15:13.117] [Server thread/INFO] [radaraddon/]: [RadarAddon] [VSR] resend grown chunk of ship 150 at -1790337,768127 packets=1 pass=3
+[2711月2026 16:15:21.627] [Render thread/INFO] [radaraddon/]: [RadarAddon] [VSR] heal ship 150 sections=0 pass=4 missingChunks=4 scanned=24
+[2711月2026 16:15:22.694] [DH-World Gen Thread[12]/INFO] [DistantHorizons-DistantHorizons-loaderCommon.forge.com.seibel.distanthorizons.common.wrappers.worldGeneration.mimicObject.DhLitWorldGenRegion/]: WorldGen requiring [minecraft:structure_starts] is outside the expected range. Returning EMPTY chunk.
+[2711月2026 16:15:41.633] [Render thread/INFO] [radaraddon/]: [RadarAddon] [VSR] heal ship 150 sections=0 pass=5 missingChunks=4 scanned=24
+[2711月2026 16:16:42.585] [Server thread/WARN] [net.minecraft.server.MinecraftServer/]: Can't keep up! Is the server overloaded? Running 2125ms or 42 ticks behind
+[2711月2026 16:16:44.754] [Server thread/INFO] [radaraddon/]: [cruise] opt=on mspt=35.7 max=449.2 tps=20.0 physHz=58 speed=200 m/s y=146 chunks=4245
+[2711月2026 16:16:49.672] [Server thread/INFO] [radaraddon/]: [cruise] opt=on mspt=15.4 max=94.8 tps=20.0 physHz=58 speed=200 m/s y=146 chunks=4245
+[2711月2026 16:16:54.683] [Server thread/INFO] [radaraddon/]: [cruise] opt=on mspt=11.1 max=104.9 tps=20.0 physHz=54 speed=200 m/s y=146 chunks=4245
+[2711月2026 16:16:59.672] [Server thread/INFO] [radaraddon/]: [cruise] opt=on mspt=7.9 max=34.4 tps=20.0 physHz=57 speed=200 m/s y=146 chunks=4245
+[2711月2026 16:17:04.672] [Server thread/INFO] [radaraddon/]: [cruise] opt=on mspt=9.6 max=54.2 tps=20.0 physHz=58 speed=200 m/s y=146 chunks=4245
+[2711月2026 16:17:09.695] [Server thread/INFO] [radaraddon/]: [cruise] opt=on mspt=17.8 max=126.3 tps=20.0 physHz=58 speed=200 m/s y=146 chunks=4245
+[2711月2026 16:17:14.666] [Server thread/INFO] [radaraddon/]: [cruise] opt=on mspt=13.6 max=139.4 tps=20.0 physHz=57 speed=200 m/s y=146 chunks=4245
+[2711月2026 16:17:19.674] [Server thread/INFO] [radaraddon/]: [cruise] opt=on mspt=9.4 max=68.8 tps=20.0 physHz=58 speed=200 m/s y=146 chunks=4245
+[2711月2026 16:17:24.670] [Server thread/INFO] [radaraddon/]: [cruise] opt=on mspt=8.4 max=58.0 tps=20.0 physHz=57 speed=200 m/s y=146 chunks=4245
+[2711月2026 16:17:29.700] [Server thread/INFO] [radaraddon/]: [cruise] opt=on mspt=8.5 max=44.3 tps=20.0 physHz=58 speed=200 m/s y=146 chunks=4245
+[2711月2026 16:17:34.669] [Server thread/INFO] [radaraddon/]: [cruise] opt=on mspt=7.9 max=32.7 tps=20.0 physHz=58 speed=200 m/s y=146 chunks=4245
+[2711月2026 16:17:39.668] [Server thread/INFO] [radaraddon/]: [cruise] opt=on mspt=7.3 max=54.1 tps=20.0 physHz=59 speed=200 m/s y=146 chunks=4245
+[2711月2026 16:17:44.670] [Server thread/INFO] [radaraddon/]: [cruise] opt=on mspt=8.1 max=51.1 tps=20.0 physHz=58 speed=200 m/s y=146 chunks=4245
+[2711月2026 16:17:49.669] [Server thread/INFO] [radaraddon/]: [cruise] opt=on mspt=7.3 max=41.2 tps=20.0 physHz=60 speed=200 m/s y=146 chunks=4245
+[2711月2026 16:17:54.672] [Server thread/INFO] [radaraddon/]: [cruise] opt=on mspt=8.9 max=60.4 tps=20.0 physHz=59 speed=200 m/s y=146 chunks=4245
+[2711月2026 16:17:59.682] [Server thread/INFO] [radaraddon/]: [cruise] opt=on mspt=7.0 max=19.0 tps=20.0 physHz=59 speed=200 m/s y=146 chunks=4245
+[2711月2026 16:18:04.670] [Server thread/INFO] [radaraddon/]: [cruise] opt=on mspt=11.1 max=80.7 tps=20.0 physHz=58 speed=994 m/s y=146 chunks=4245
+[2711月2026 16:18:09.760] [Server thread/INFO] [radaraddon/]: [cruise] opt=on mspt=9.4 max=38.8 tps=20.0 physHz=58 speed=1000 m/s y=146 chunks=4245
+[2711月2026 16:18:14.671] [Server thread/INFO] [radaraddon/]: [cruise] opt=on mspt=12.0 max=92.0 tps=20.0 physHz=58 speed=1000 m/s y=146 chunks=4245
+[2711月2026 16:18:19.673] [Server thread/INFO] [radaraddon/]: [cruise] opt=on mspt=10.9 max=54.6 tps=20.0 physHz=60 speed=497 m/s y=146 chunks=4245
+[2711月2026 16:18:24.717] [Server thread/INFO] [radaraddon/]: [cruise] opt=on mspt=14.9 max=83.9 tps=20.0 physHz=56 speed=671 m/s y=146 chunks=4245
+[2711月2026 16:18:29.682] [Server thread/INFO] [radaraddon/]: [cruise] opt=on mspt=11.8 max=54.5 tps=20.0 physHz=86 speed=1000 m/s y=146 chunks=4245
+[2711月2026 16:18:34.812] [Server thread/INFO] [radaraddon/]: [cruise] opt=on mspt=15.4 max=101.4 tps=20.0 physHz=59 speed=1000 m/s y=146 chunks=4245
+[2711月2026 16:18:39.698] [Server thread/INFO] [radaraddon/]: [cruise] opt=on mspt=9.5 max=33.1 tps=20.0 physHz=57 speed=1000 m/s y=146 chunks=4245
+[2711月2026 16:18:44.696] [Server thread/INFO] [radaraddon/]: [cruise] opt=on mspt=10.6 max=45.0 tps=20.0 physHz=60 speed=1000 m/s y=146 chunks=4245
+[2711月2026 16:18:49.667] [Server thread/INFO] [radaraddon/]: [cruise] opt=on mspt=11.9 max=76.0 tps=20.0 physHz=58 speed=1000 m/s y=146 chunks=4245
+[2711月2026 16:18:54.666] [Server thread/INFO] [radaraddon/]: [cruise] opt=on mspt=8.5 max=24.2 tps=20.0 physHz=57 speed=1000 m/s y=146 chunks=4245
+[2711月2026 16:18:59.675] [Server thread/INFO] [radaraddon/]: [cruise] opt=on mspt=11.8 max=51.4 tps=20.0 physHz=59 speed=1000 m/s y=146 chunks=4245
+[2711月2026 16:19:04.671] [Server thread/INFO] [radaraddon/]: [cruise] opt=on mspt=13.3 max=381.8 tps=20.0 physHz=58 speed=1000 m/s y=146 chunks=4245
+[2711月2026 16:19:09.669] [Server thread/INFO] [radaraddon/]: [cruise] opt=on mspt=7.7 max=18.4 tps=20.0 physHz=58 speed=1000 m/s y=146 chunks=4245
+[2711月2026 16:19:14.681] [Server thread/INFO] [radaraddon/]: [cruise] opt=on mspt=13.0 max=71.7 tps=20.0 physHz=59 speed=1000 m/s y=146 chunks=4245
+[2711月2026 16:19:19.670] [Server thread/INFO] [radaraddon/]: [cruise] opt=on mspt=8.1 max=24.2 tps=20.0 physHz=58 speed=1000 m/s y=146 chunks=4245
+[2711月2026 16:19:24.670] [Server thread/INFO] [radaraddon/]: [cruise] opt=on mspt=13.4 max=111.0 tps=20.0 physHz=59 speed=1000 m/s y=146 chunks=4245
+[2711月2026 16:19:29.667] [Server thread/INFO] [radaraddon/]: [cruise] opt=on mspt=5.7 max=36.1 tps=20.0 physHz=59 speed=1000 m/s y=146 chunks=4245
+[2711月2026 16:19:34.670] [Server thread/INFO] [radaraddon/]: [cruise] opt=on mspt=14.3 max=141.1 tps=20.0 physHz=58 speed=1000 m/s y=146 chunks=4245
+[2711月2026 16:19:39.666] [Server thread/INFO] [radaraddon/]: [cruise] opt=on mspt=9.9 max=62.2 tps=20.0 physHz=56 speed=1000 m/s y=146 chunks=4245
+[2711月2026 16:19:44.667] [Server thread/INFO] [radaraddon/]: [cruise] opt=on mspt=14.3 max=74.9 tps=20.0 physHz=58 speed=1000 m/s y=146 chunks=4245
+[2711月2026 16:19:49.664] [Server thread/INFO] [radaraddon/]: [cruise] opt=on mspt=7.6 max=25.5 tps=20.0 physHz=57 speed=1000 m/s y=146 chunks=4245
+[2711月2026 16:19:54.723] [Server thread/INFO] [radaraddon/]: [cruise] opt=on mspt=14.2 max=79.1 tps=20.0 physHz=57 speed=1000 m/s y=146 chunks=4245
+[2711月2026 16:19:59.667] [Server thread/INFO] [radaraddon/]: [cruise] opt=on mspt=10.0 max=52.2 tps=20.0 physHz=59 speed=1000 m/s y=146 chunks=4245
+[2711月2026 16:20:04.312] [radaraddon-chunk-census/INFO] [radaraddon/]: [ChunkCensus] rates over 390 s: holder level changes 126/s (new holders 22.3/s), chunk loads 6.4/s, unloads 2.1/s | new tickets per min: unknown +9434/-0 (reach 4990k) c2me_no_tick_vd(real) +114/-125 (reach 61k) player(real) +33/-36 (reach 24k) light +384/-38
+[2711月2026 16:20:04.313] [radaraddon-chunk-census/INFO] [radaraddon/]: [ChunkCensus] minecraft:overworld: holders 4245 (model 3521, level<=33 623 / model 623, ticking 790, pending unload 0, tickets 26) | players real 1, other 0 | holders only kept by: start=746 cai:chunk_load=659 forced=285
+[2711月2026 16:20:04.313] [radaraddon-chunk-census/INFO] [radaraddon/]: [ChunkCensus] radaraddon:industry: holders 2401 (model 2025, level<=33 529 / model 529, ticking 441, pending unload 0, tickets 93) | players real 0, other 0 | holders only kept by: start=800
+[2711月2026 16:20:04.313] [radaraddon-chunk-census/INFO] [radaraddon/]: [ChunkCensus] radaraddon:activity: holders 2401 (model 2025, level<=33 529 / model 529, ticking 441, pending unload 0, tickets 1) | players real 0, other 0 | holders only kept by: start=2025
+[2711月2026 16:20:04.313] [radaraddon-chunk-census/INFO] [radaraddon/]: [ChunkCensus] unknown ticket sources: 211982 adds in 390 s, 6162 sampled (max 20/s), 205820 over budget | top by samples: 1. minecraft:Entity 3110 (not FULL 0); 2. minecraft:CommonLevelAccessor 951 (not FULL 0); 3. minecraft:BambooStalkBlock 668 (not FULL 0);
+[2711月2026 16:20:04.313] [radaraddon-chunk-census/INFO] [radaraddon/]: [ChunkCensus] unknown ticket sources, chunk not FULL (a sync load): 0 of 6162 samples | top: none
+[2711月2026 16:20:04.313] [radaraddon-chunk-census/INFO] [radaraddon/]: [ChunkCensus] minecraft:overworld: forced chunks 5 in 3 regions of 32x32 chunks | top: r(-55949,24003) 3 e.g. chunk(-1790337,768127) block(-28645392,12290032); r(-55949,24004) 1 e.g. chunk(-1790337,768128) block(-28645392,12290048); r(-55948,24003) 1 e.g. chu
+[2711月2026 16:20:04.313] [radaraddon-chunk-census/INFO] [radaraddon/]: [ChunkCensus] forced ticket adds: 5, 5 sampled (max 20/s), 0 over budget | top: 1. org.valkyrienskies.mod.common.world.ChunkManagement 5
+[2711月2026 16:20:04.313] [radaraddon-chunk-census/INFO] [radaraddon/]: [ChunkCensus] forced chunk calls (add): 0, 0 sampled, 0 over budget | top: none
+[2711月2026 16:20:04.926] [Server thread/INFO] [radaraddon/]: [cruise] opt=on mspt=22.9 max=952.2 tps=20.0 physHz=58 speed=290 m/s y=151 chunks=4245
+[2711月2026 16:20:08.912] [DH-World Gen Thread[13]/WARN] [lithostitched/]: Non-existent template pool reference: ctov:village/waystone/sand
+[2711月2026 16:20:09.467] [DH-World Gen Thread[13]/WARN] [lithostitched/]: Non-existent template pool reference: ctov:village/waystone/sand
+[2711月2026 16:20:09.665] [Server thread/INFO] [radaraddon/]: [cruise] opt=on mspt=10.5 max=55.3 tps=20.0 physHz=60 speed=1000 m/s y=151 chunks=4245
+[2711月2026 16:20:14.670] [Server thread/INFO] [radaraddon/]: [cruise] opt=on mspt=7.5 max=17.7 tps=20.0 physHz=60 speed=1000 m/s y=151 chunks=4245
+[2711月2026 16:20:19.693] [Server thread/INFO] [radaraddon/]: [cruise] opt=on mspt=10.8 max=45.3 tps=20.0 physHz=58 speed=1000 m/s y=151 chunks=4245
+[2711月2026 16:20:24.673] [Server thread/INFO] [radaraddon/]: [cruise] opt=on mspt=13.3 max=122.2 tps=20.0 physHz=58 speed=1000 m/s y=151 chunks=4245
+[2711月2026 16:20:29.671] [Server thread/INFO] [radaraddon/]: [cruise] opt=on mspt=9.1 max=54.4 tps=20.0 physHz=58 speed=1000 m/s y=151 chunks=4245
+[2711月2026 16:20:34.667] [Server thread/INFO] [radaraddon/]: [cruise] opt=on mspt=10.0 max=51.7 tps=20.0 physHz=58 speed=1000 m/s y=151 chunks=4245
+[2711月2026 16:20:39.706] [Server thread/INFO] [radaraddon/]: [cruise] opt=on mspt=16.2 max=115.7 tps=20.0 physHz=60 speed=1000 m/s y=151 chunks=4245
+[2711月2026 16:20:44.677] [Server thread/INFO] [radaraddon/]: [cruise] opt=on mspt=11.1 max=52.1 tps=20.0 physHz=58 speed=1000 m/s y=151 chunks=4245
+[2711月2026 16:20:46.252] [spark-worker-pool-2-thread-1/WARN] [spark/]: A command execution has not completed after 5 seconds, it *might* be stuck. Trace: 
+[2711月2026 16:20:46.253] [spark-worker-pool-2-thread-1/WARN] [spark/]: If the command subsequently completes without any errors, this warning should be ignored. :)
+[2711月2026 16:20:49.671] [Server thread/INFO] [radaraddon/]: [cruise] opt=on mspt=14.0 max=73.3 tps=20.0 physHz=60 speed=1000 m/s y=151 chunks=4245
+[2711月2026 16:20:51.253] [spark-worker-pool-2-thread-1/WARN] [spark/]: A command execution has not completed after 10 seconds, it *might* be stuck. Trace: 
+[2711月2026 16:20:51.254] [spark-worker-pool-2-thread-1/WARN] [spark/]: If the command subsequently completes without any errors, this warning should be ignored. :)
+[2711月2026 16:20:53.507] [Server thread/INFO] [radaraddon/]: [vsphys] PhysTPS 2.0 (light sampler, 2386 voxel chunks): suspects #150 citrus-whelp-silly m100t box20 y151 d1; #136 career-odometer-coverage m100t box2 y80 d10172; #137 erection-kind-blade m100t box24 y188 d29865
+[2711月2026 16:20:54.717] [Server thread/INFO] [radaraddon/]: [cruise] opt=on mspt=7.9 max=22.1 tps=20.0 physHz=58 speed=1000 m/s y=151 chunks=4245
+
+## FAR-MESH: biome look INFO lines 51; "coloured and waiting" warnings 0; log spans 2711月2026 16:13:07.434] [ .. 2711月2026 16:20:55.368] [

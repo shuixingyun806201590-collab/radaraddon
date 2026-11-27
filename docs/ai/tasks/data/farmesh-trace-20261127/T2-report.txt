@@ -1,0 +1,224 @@
+
+== FM2-0 frame times (AFTER_SKY sampling intervals; monotonic clock, not GPU) ==
+frames 3579 over 42.0 s; mean 11.75 ms (85.1 fps); median 10.49; P95 16.48; P99 43.34; P99.9 193.15; most 361.62 ms
+1% low 13.1 fps, 0.1% low 3.9 fps (1000 / the mean of the slowest 1% / 0.1% frames' ms); lowest whole-second fps 64.9
+spikes: >33 ms 45, >50 ms 28, >100 ms 4; longest run of frames over 33 ms 362 ms
+Sampling quality: single flip/poll 3579, multiple calls 0, incomplete/invalid 0. All-interval rates above are not necessarily actual FPS.
+Single-call intervals: mean rate 85.13 Hz, P99 43.34 ms, slowest 1% rate 13.11 Hz, max 361.62 ms, >100 ms 4
+Tail CSV: stage offsets are relative to AFTER_SKY, flip/poll are overlapping durations, CPU is render-thread CPU time; blanks mean missing hooks. AFTER_LEVEL LOWEST is not a guarantee of no subsequent listeners.
+slowest 20 (t s from start, whole ms | sky>solid(incl. DH) solid>transl transl>end, ms | this mod: tick, tiles come, render stage, rings, asks, drawn tiles handed over, colours put in, parts uploaded, tiers swapped, composite ground pass, composite water pass, true columns taken and laid in, true columns' colour steps ms | GC n/ms | server tick ms | mesh):
+     24.19   361.6 | 319.8 1.2 0.8 end 39.9 | 1.38 0.07 2.96 0.00 1.30 0.63 0.26 0.07 0.40 0.49 0.63 0.01 0.00 | 1/48 | 5.1 | on
+     10.89   282.5 | 242.1 1.3 1.5 end 37.6 | 1.03 0.06 2.99 0.00 0.98 0.00 0.00 0.25 0.34 0.65 1.28 0.01 0.00 | 0/0 | 10.0 | on
+     33.69   193.5 | 171.7 1.0 0.6 end 20.2 | 0.72 0.07 1.49 0.00 0.69 0.00 0.00 0.03 0.00 0.50 0.50 0.01 0.00 | 0/0 | 6.2 | on
+     33.09   193.2 | 129.4 1.0 0.7 end 62.1 | 3.48 0.07 2.42 3.14 0.30 0.79 0.00 0.12 0.00 0.47 0.55 0.01 0.00 | 1/41 | 7.2 | on
+     28.86    73.2 | 3.9 1.1 1.1 end 67.1 | 0.01 0.00 4.47 0.00 0.00 0.00 0.85 0.80 0.59 0.57 0.89 0.00 0.00 | 1/41 | 7.9 | on
+     10.10    64.1 | 49.0 1.2 1.5 end 12.5 | 2.14 0.00 46.13 1.90 0.22 0.02 0.05 0.85 0.00 0.64 1.31 0.01 0.00 | 1/43 | 53.7 | on
+     23.13    63.9 | 2.7 1.1 0.7 end 59.5 | 2.71 0.00 3.01 2.43 0.27 0.60 0.83 0.11 0.00 0.52 0.56 0.00 0.00 | 1/49 | 7.9 | on
+     35.66    61.6 | 49.7 1.1 0.8 end 10.0 | 0.01 0.02 3.09 0.00 0.00 0.00 0.38 0.39 0.59 0.55 0.66 0.00 0.00 | 1/46 | 5.2 | on
+      0.65    60.9 | 4.5 1.5 0.9 end 54.0 | 2.85 0.00 2.98 2.56 0.27 0.00 0.39 0.27 0.00 0.79 0.78 0.00 0.00 | 0/0 | 13.4 | on
+     21.87    58.6 | 50.3 1.7 0.9 end 5.7 | 0.01 0.00 50.14 0.00 0.00 0.48 0.68 0.29 0.00 1.01 0.78 0.00 0.00 | 1/45 | 17.2 | on
+     12.88    56.9 | 1.4 0.9 1.3 end 53.3 | 0.01 0.00 2.20 0.00 0.00 0.00 0.00 0.00 0.00 0.49 1.17 0.00 0.00 | 1/42 | 396.4 | on
+     39.68    56.3 | 2.6 1.0 0.7 end 52.1 | 0.01 0.00 2.80 0.00 0.00 0.00 0.43 0.02 0.74 0.52 0.55 0.00 0.00 | 1/42 | 7.0 | on
+      1.84    55.8 | 2.6 2.1 1.1 end 49.9 | 0.50 0.00 2.38 0.00 0.48 0.00 0.02 0.10 0.00 0.68 0.83 0.01 0.01 | 1/33 | 14.4 | on
+     11.38    54.3 | 1.6 1.0 1.3 end 50.4 | 0.01 0.00 2.48 0.00 0.00 0.02 0.12 0.21 0.00 0.51 1.14 0.00 0.00 | 1/41 | 18.5 | on
+     16.54    54.3 | 1.2 1.0 1.5 end 50.5 | 0.64 0.00 2.41 0.00 0.56 0.00 0.00 0.01 0.00 0.54 1.32 0.02 0.00 | 1/35 | 8.1 | on
+      8.83    54.2 | 43.0 1.3 1.3 end 8.6 | 0.36 0.00 2.29 0.00 0.34 0.01 0.11 0.11 0.00 0.62 0.99 0.00 0.00 | 1/41 | 11.0 | on
+      0.06    53.2 | 2.5 0.9 0.9 end 49.0 | 0.02 0.00 2.82 0.00 0.00 0.01 0.51 0.31 0.00 0.46 0.76 0.00 0.00 | 1/36 | 7.3 | on
+      7.63    52.5 | 1.9 1.1 0.9 end 48.6 | 2.34 0.00 2.44 2.08 0.24 0.00 0.24 0.11 0.29 0.57 0.74 0.00 0.00 | 1/36 | 7.6 | on
+     34.50    52.3 | 1.6 0.9 0.8 end 49.1 | 0.01 0.05 1.97 0.00 0.00 0.00 0.00 0.01 0.38 0.46 0.67 0.00 0.00 | 1/42 | 10.1 | on
+     25.66    52.2 | 3.5 1.7 1.0 end 46.0 | 0.01 0.00 2.71 0.00 0.00 0.00 0.26 0.05 0.00 1.01 0.83 0.00 0.00 | 1/35 | 5.9 | on
+
+== Local seated third-person render observations ==
+back: complete=0 noPre=0 preNoPost=0 postObserved=0 canceledPreObserved=0 entityLookupMismatch=0
+  stored player chunk endpoints loaded/unloaded/changed: 0/0/0; noPre: 0/0/0
+  camera chunk endpoints loaded/unloaded/changed: 0/0/0; noPre: 0/0/0
+  first 0 noPre window times (seconds from trace start):
+front: complete=0 noPre=0 preNoPost=0 postObserved=0 canceledPreObserved=0 entityLookupMismatch=0
+  stored player chunk endpoints loaded/unloaded/changed: 0/0/0; noPre: 0/0/0
+  camera chunk endpoints loaded/unloaded/changed: 0/0/0; noPre: 0/0/0
+  first 0 noPre window times (seconds from trace start):
+Incomplete/ambiguous windows: 0; counts are event observations, not proof of pixels or final cancellation. Chunk observations are endpoint lookups only, not continuous tracking. Stored player coordinates may be shipyard coordinates; camera position is not necessarily the seat position.
+
+== Optional slow-frame stacks (observational, not CPU percentages) ==
+Captured 7 of at most 256; threshold 80ms; intervals >=2s ignored; capture may perturb timings.
+Optional DH lock-owner capture: true; one attempt per interval, owner may be unavailable.
+Attempts 7/512; discarded 0; expensive captures 2; max capture ms 11.9256; per interval limit 12; expensive capture backoff 250ms. Snapshot may omit an in-flight capture.
+sample t=11.009s frame_start=10.892s elapsed=117.6ms capture=11.9ms state=WAITING
+  at java.base/jdk.internal.misc.Unsafe.park(Native Method)
+  at java.base/java.util.concurrent.locks.LockSupport.park(LockSupport.java:221)
+  at java.base/java.util.concurrent.locks.AbstractQueuedSynchronizer.acquire(AbstractQueuedSynchronizer.java:754)
+  at java.base/java.util.concurrent.locks.AbstractQueuedSynchronizer.acquireShared(AbstractQueuedSynchronizer.java:1079)
+  at java.base/java.util.concurrent.locks.ReentrantReadWriteLock$ReadLock.lock(ReentrantReadWriteLock.java:738)
+  at TRANSFORMER/distanthorizons@2.4.5-b/com.seibel.distanthorizons.core.util.gridList.MovableGridRingList.forEachPosOrdered(MovableGridRingList.java:440)
+  at TRANSFORMER/distanthorizons@2.4.5-b/com.seibel.distanthorizons.core.util.objects.quadTree.QuadTree$QuadTreeRootPosIterator.<init>(QuadTree.java:434)
+  at TRANSFORMER/distanthorizons@2.4.5-b/com.seibel.distanthorizons.core.util.objects.quadTree.QuadTree$QuadTreeNodeIterator.<init>(QuadTree.java:497)
+  at TRANSFORMER/distanthorizons@2.4.5-b/com.seibel.distanthorizons.core.util.objects.quadTree.QuadTree.nodeIteratorWithStoppingFilter(QuadTree.java:245)
+  at TRANSFORMER/distanthorizons@2.4.5-b/com.seibel.distanthorizons.core.render.RenderBufferHandler.buildRenderList(RenderBufferHandler.java:185)
+  at TRANSFORMER/distanthorizons@2.4.5-b/com.seibel.distanthorizons.core.render.renderer.LodRenderer.renderLodPass(LodRenderer.java:198)
+  at TRANSFORMER/distanthorizons@2.4.5-b/com.seibel.distanthorizons.core.render.renderer.LodRenderer.render(LodRenderer.java:126)
+  at TRANSFORMER/distanthorizons@2.4.5-b/com.seibel.distanthorizons.core.api.internal.ClientApi.renderLodLayer(ClientApi.java:476)
+  at TRANSFORMER/distanthorizons@2.4.5-b/com.seibel.distanthorizons.core.api.internal.ClientApi.renderLods(ClientApi.java:346)
+  at TRANSFORMER/minecraft@1.20.1/net.minecraft.client.renderer.LevelRenderer.handler$fdg000$renderChunkLayer(LevelRenderer.java:17725)
+  at TRANSFORMER/minecraft@1.20.1/net.minecraft.client.renderer.LevelRenderer.m_172993_(LevelRenderer.java)
+  at TRANSFORMER/minecraft@1.20.1/net.minecraft.client.renderer.LevelRenderer.m_109599_(LevelRenderer.java:1166)
+  at TRANSFORMER/minecraft@1.20.1/net.minecraft.client.renderer.GameRenderer.m_109089_(GameRenderer.java:1126)
+  at TRANSFORMER/minecraft@1.20.1/net.minecraft.client.renderer.GameRenderer.m_109093_(GameRenderer.java:909)
+  at TRANSFORMER/minecraft@1.20.1/net.minecraft.client.Minecraft.m_91383_(Minecraft.java:1146)
+  at TRANSFORMER/minecraft@1.20.1/net.minecraft.client.Minecraft.m_91374_(Minecraft.java:718)
+  at TRANSFORMER/minecraft@1.20.1/net.minecraft.client.main.Main.main(Main.java:218)
+  at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+  at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+  lock-owner: wait changed during capture
+sample t=24.305s frame_start=24.194s elapsed=110.3ms capture=7.0ms state=WAITING
+  at java.base/jdk.internal.misc.Unsafe.park(Native Method)
+  at java.base/java.util.concurrent.locks.LockSupport.park(LockSupport.java:221)
+  at java.base/java.util.concurrent.locks.AbstractQueuedSynchronizer.acquire(AbstractQueuedSynchronizer.java:754)
+  at java.base/java.util.concurrent.locks.AbstractQueuedSynchronizer.acquireShared(AbstractQueuedSynchronizer.java:1079)
+  at java.base/java.util.concurrent.locks.ReentrantReadWriteLock$ReadLock.lock(ReentrantReadWriteLock.java:738)
+  at TRANSFORMER/distanthorizons@2.4.5-b/com.seibel.distanthorizons.core.util.gridList.MovableGridRingList.forEachPosOrdered(MovableGridRingList.java:440)
+  at TRANSFORMER/distanthorizons@2.4.5-b/com.seibel.distanthorizons.core.util.objects.quadTree.QuadTree$QuadTreeRootPosIterator.<init>(QuadTree.java:434)
+  at TRANSFORMER/distanthorizons@2.4.5-b/com.seibel.distanthorizons.core.util.objects.quadTree.QuadTree$QuadTreeNodeIterator.<init>(QuadTree.java:497)
+  at TRANSFORMER/distanthorizons@2.4.5-b/com.seibel.distanthorizons.core.util.objects.quadTree.QuadTree.nodeIteratorWithStoppingFilter(QuadTree.java:245)
+  at TRANSFORMER/distanthorizons@2.4.5-b/com.seibel.distanthorizons.core.render.RenderBufferHandler.buildRenderList(RenderBufferHandler.java:185)
+  at TRANSFORMER/distanthorizons@2.4.5-b/com.seibel.distanthorizons.core.render.renderer.LodRenderer.renderLodPass(LodRenderer.java:198)
+  at TRANSFORMER/distanthorizons@2.4.5-b/com.seibel.distanthorizons.core.render.renderer.LodRenderer.render(LodRenderer.java:126)
+  at TRANSFORMER/distanthorizons@2.4.5-b/com.seibel.distanthorizons.core.api.internal.ClientApi.renderLodLayer(ClientApi.java:476)
+  at TRANSFORMER/distanthorizons@2.4.5-b/com.seibel.distanthorizons.core.api.internal.ClientApi.renderLods(ClientApi.java:346)
+  at TRANSFORMER/minecraft@1.20.1/net.minecraft.client.renderer.LevelRenderer.handler$fdg000$renderChunkLayer(LevelRenderer.java:17725)
+  at TRANSFORMER/minecraft@1.20.1/net.minecraft.client.renderer.LevelRenderer.m_172993_(LevelRenderer.java)
+  at TRANSFORMER/minecraft@1.20.1/net.minecraft.client.renderer.LevelRenderer.m_109599_(LevelRenderer.java:1166)
+  at TRANSFORMER/minecraft@1.20.1/net.minecraft.client.renderer.GameRenderer.m_109089_(GameRenderer.java:1126)
+  at TRANSFORMER/minecraft@1.20.1/net.minecraft.client.renderer.GameRenderer.m_109093_(GameRenderer.java:909)
+  at TRANSFORMER/minecraft@1.20.1/net.minecraft.client.Minecraft.m_91383_(Minecraft.java:1146)
+  at TRANSFORMER/minecraft@1.20.1/net.minecraft.client.Minecraft.m_91374_(Minecraft.java:718)
+  at TRANSFORMER/minecraft@1.20.1/net.minecraft.client.main.Main.main(Main.java:218)
+  at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+  at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+  lock-owner: wait changed during capture
+sample t=33.197s frame_start=33.091s elapsed=105.8ms capture=1.3ms state=WAITING
+  at java.base/jdk.internal.misc.Unsafe.park(Native Method)
+  at java.base/java.util.concurrent.locks.LockSupport.park(LockSupport.java:221)
+  at java.base/java.util.concurrent.locks.AbstractQueuedSynchronizer.acquire(AbstractQueuedSynchronizer.java:754)
+  at java.base/java.util.concurrent.locks.AbstractQueuedSynchronizer.acquireShared(AbstractQueuedSynchronizer.java:1079)
+  at java.base/java.util.concurrent.locks.ReentrantReadWriteLock$ReadLock.lock(ReentrantReadWriteLock.java:738)
+  at TRANSFORMER/distanthorizons@2.4.5-b/com.seibel.distanthorizons.core.util.gridList.MovableGridRingList.forEachPosOrdered(MovableGridRingList.java:440)
+  at TRANSFORMER/distanthorizons@2.4.5-b/com.seibel.distanthorizons.core.util.objects.quadTree.QuadTree$QuadTreeRootPosIterator.<init>(QuadTree.java:434)
+  at TRANSFORMER/distanthorizons@2.4.5-b/com.seibel.distanthorizons.core.util.objects.quadTree.QuadTree$QuadTreeNodeIterator.<init>(QuadTree.java:497)
+  at TRANSFORMER/distanthorizons@2.4.5-b/com.seibel.distanthorizons.core.util.objects.quadTree.QuadTree.nodeIteratorWithStoppingFilter(QuadTree.java:245)
+  at TRANSFORMER/distanthorizons@2.4.5-b/com.seibel.distanthorizons.core.render.RenderBufferHandler.buildRenderList(RenderBufferHandler.java:185)
+  at TRANSFORMER/distanthorizons@2.4.5-b/com.seibel.distanthorizons.core.render.renderer.LodRenderer.renderLodPass(LodRenderer.java:198)
+  at TRANSFORMER/distanthorizons@2.4.5-b/com.seibel.distanthorizons.core.render.renderer.LodRenderer.render(LodRenderer.java:126)
+  at TRANSFORMER/distanthorizons@2.4.5-b/com.seibel.distanthorizons.core.api.internal.ClientApi.renderLodLayer(ClientApi.java:476)
+  at TRANSFORMER/distanthorizons@2.4.5-b/com.seibel.distanthorizons.core.api.internal.ClientApi.renderLods(ClientApi.java:346)
+  at TRANSFORMER/minecraft@1.20.1/net.minecraft.client.renderer.LevelRenderer.handler$fdg000$renderChunkLayer(LevelRenderer.java:17725)
+  at TRANSFORMER/minecraft@1.20.1/net.minecraft.client.renderer.LevelRenderer.m_172993_(LevelRenderer.java)
+  at TRANSFORMER/minecraft@1.20.1/net.minecraft.client.renderer.LevelRenderer.m_109599_(LevelRenderer.java:1166)
+  at TRANSFORMER/minecraft@1.20.1/net.minecraft.client.renderer.GameRenderer.m_109089_(GameRenderer.java:1126)
+  at TRANSFORMER/minecraft@1.20.1/net.minecraft.client.renderer.GameRenderer.m_109093_(GameRenderer.java:909)
+  at TRANSFORMER/minecraft@1.20.1/net.minecraft.client.Minecraft.m_91383_(Minecraft.java:1146)
+  at TRANSFORMER/minecraft@1.20.1/net.minecraft.client.Minecraft.m_91374_(Minecraft.java:718)
+  at TRANSFORMER/minecraft@1.20.1/net.minecraft.client.main.Main.main(Main.java:218)
+  at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+  at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+  lock-owner: wait changed during capture
+sample t=33.270s frame_start=33.091s elapsed=178.8ms capture=0.8ms state=RUNNABLE
+  at MC-BOOTSTRAP/org.lwjgl.opengl@3.3.1+7/org.lwjgl.opengl.GL11C.nglTexSubImage2D(Native Method)
+  at MC-BOOTSTRAP/org.lwjgl.opengl@3.3.1+7/org.lwjgl.opengl.GL11C.glTexSubImage2D(GL11C.java:2105)
+  at MC-BOOTSTRAP/org.lwjgl.opengl@3.3.1+7/org.lwjgl.opengl.GL11.glTexSubImage2D(GL11.java:7365)
+  at TRANSFORMER/minecraft@1.20.1/com.mojang.blaze3d.platform.GlStateManager._texSubImage2D(GlStateManager.java:582)
+  at TRANSFORMER/minecraft@1.20.1/com.mojang.blaze3d.platform.NativeImage.m_85090_(NativeImage.java:423)
+  at TRANSFORMER/minecraft@1.20.1/com.mojang.blaze3d.platform.NativeImage.m_85013_(NativeImage.java:402)
+  at TRANSFORMER/minecraft@1.20.1/com.mojang.blaze3d.platform.NativeImage.m_85003_(NativeImage.java:391)
+  at TRANSFORMER/minecraft@1.20.1/net.minecraft.client.renderer.texture.SpriteContents.m_247381_(SpriteContents.java:145)
+  at TRANSFORMER/minecraft@1.20.1/net.minecraft.client.renderer.texture.SpriteContents$AnimatedTexture.m_245074_(SpriteContents.java:225)
+  at TRANSFORMER/minecraft@1.20.1/net.minecraft.client.renderer.texture.SpriteContents$Ticker.m_247697_(SpriteContents.java:338)
+  at TRANSFORMER/minecraft@1.20.1/net.minecraft.client.renderer.texture.TextureAtlasSprite$1.m_245385_(TextureAtlasSprite.java:57)
+  at TRANSFORMER/minecraft@1.20.1/net.minecraft.client.renderer.texture.TextureAtlas.m_118270_(TextureAtlas.java:111)
+  at TRANSFORMER/minecraft@1.20.1/net.minecraft.client.renderer.texture.TextureAtlas.m_7673_(TextureAtlas.java:120)
+  at TRANSFORMER/minecraft@1.20.1/net.minecraft.client.renderer.texture.TextureManager.m_7673_$mixinextras$wrapped$34(TextureManager.java:163)
+  at TRANSFORMER/minecraft@1.20.1/net.minecraft.client.renderer.texture.TextureManager.mixinextras$bridge$m_7673_$mixinextras$wrapped$34$35(TextureManager.java)
+  at TRANSFORMER/minecraft@1.20.1/net.minecraft.client.renderer.texture.TextureManager.wrapMethod$eij001$wrapTick(TextureManager.java:2020)
+  at TRANSFORMER/minecraft@1.20.1/net.minecraft.client.renderer.texture.TextureManager.m_7673_(TextureManager.java)
+  at TRANSFORMER/minecraft@1.20.1/net.minecraft.client.Minecraft.m_91398_(Minecraft.java:1760)
+  at TRANSFORMER/minecraft@1.20.1/net.minecraft.client.Minecraft.m_91383_(Minecraft.java:1112)
+  at TRANSFORMER/minecraft@1.20.1/net.minecraft.client.Minecraft.m_91374_(Minecraft.java:718)
+  at TRANSFORMER/minecraft@1.20.1/net.minecraft.client.main.Main.main(Main.java:218)
+  at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+  at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+  at MC-BOOTSTRAP/fmlloader@1.20.1-47.3.32/net.minecraftforge.fml.loading.targets.CommonLaunchHandler.runTarget(CommonLaunchHandler.java:111)
+sample t=33.797s frame_start=33.690s elapsed=107.1ms capture=1.3ms state=WAITING
+  at java.base/jdk.internal.misc.Unsafe.park(Native Method)
+  at java.base/java.util.concurrent.locks.LockSupport.park(LockSupport.java:221)
+  at java.base/java.util.concurrent.locks.AbstractQueuedSynchronizer.acquire(AbstractQueuedSynchronizer.java:754)
+  at java.base/java.util.concurrent.locks.AbstractQueuedSynchronizer.acquireShared(AbstractQueuedSynchronizer.java:1079)
+  at java.base/java.util.concurrent.locks.ReentrantReadWriteLock$ReadLock.lock(ReentrantReadWriteLock.java:738)
+  at TRANSFORMER/distanthorizons@2.4.5-b/com.seibel.distanthorizons.core.util.gridList.MovableGridRingList.forEachPosOrdered(MovableGridRingList.java:440)
+  at TRANSFORMER/distanthorizons@2.4.5-b/com.seibel.distanthorizons.core.util.objects.quadTree.QuadTree$QuadTreeRootPosIterator.<init>(QuadTree.java:434)
+  at TRANSFORMER/distanthorizons@2.4.5-b/com.seibel.distanthorizons.core.util.objects.quadTree.QuadTree$QuadTreeNodeIterator.<init>(QuadTree.java:497)
+  at TRANSFORMER/distanthorizons@2.4.5-b/com.seibel.distanthorizons.core.util.objects.quadTree.QuadTree.nodeIteratorWithStoppingFilter(QuadTree.java:245)
+  at TRANSFORMER/distanthorizons@2.4.5-b/com.seibel.distanthorizons.core.render.RenderBufferHandler.buildRenderList(RenderBufferHandler.java:185)
+  at TRANSFORMER/distanthorizons@2.4.5-b/com.seibel.distanthorizons.core.render.renderer.LodRenderer.renderLodPass(LodRenderer.java:198)
+  at TRANSFORMER/distanthorizons@2.4.5-b/com.seibel.distanthorizons.core.render.renderer.LodRenderer.render(LodRenderer.java:126)
+  at TRANSFORMER/distanthorizons@2.4.5-b/com.seibel.distanthorizons.core.api.internal.ClientApi.renderLodLayer(ClientApi.java:476)
+  at TRANSFORMER/distanthorizons@2.4.5-b/com.seibel.distanthorizons.core.api.internal.ClientApi.renderLods(ClientApi.java:346)
+  at TRANSFORMER/minecraft@1.20.1/net.minecraft.client.renderer.LevelRenderer.handler$fdg000$renderChunkLayer(LevelRenderer.java:17725)
+  at TRANSFORMER/minecraft@1.20.1/net.minecraft.client.renderer.LevelRenderer.m_172993_(LevelRenderer.java)
+  at TRANSFORMER/minecraft@1.20.1/net.minecraft.client.renderer.LevelRenderer.m_109599_(LevelRenderer.java:1166)
+  at TRANSFORMER/minecraft@1.20.1/net.minecraft.client.renderer.GameRenderer.m_109089_(GameRenderer.java:1126)
+  at TRANSFORMER/minecraft@1.20.1/net.minecraft.client.renderer.GameRenderer.m_109093_(GameRenderer.java:909)
+  at TRANSFORMER/minecraft@1.20.1/net.minecraft.client.Minecraft.m_91383_(Minecraft.java:1146)
+  at TRANSFORMER/minecraft@1.20.1/net.minecraft.client.Minecraft.m_91374_(Minecraft.java:718)
+  at TRANSFORMER/minecraft@1.20.1/net.minecraft.client.main.Main.main(Main.java:218)
+  at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+  at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+  lock-owner: wait changed during capture
+sample t=33.828s frame_start=33.690s elapsed=138.1ms capture=0.3ms state=WAITING
+  at java.base/jdk.internal.misc.Unsafe.park(Native Method)
+  at java.base/java.util.concurrent.locks.LockSupport.park(LockSupport.java:221)
+  at java.base/java.util.concurrent.locks.AbstractQueuedSynchronizer.acquire(AbstractQueuedSynchronizer.java:754)
+  at java.base/java.util.concurrent.locks.AbstractQueuedSynchronizer.acquireShared(AbstractQueuedSynchronizer.java:1079)
+  at java.base/java.util.concurrent.locks.ReentrantReadWriteLock$ReadLock.lock(ReentrantReadWriteLock.java:738)
+  at TRANSFORMER/distanthorizons@2.4.5-b/com.seibel.distanthorizons.core.util.gridList.MovableGridRingList.forEachPosOrdered(MovableGridRingList.java:440)
+  at TRANSFORMER/distanthorizons@2.4.5-b/com.seibel.distanthorizons.core.util.objects.quadTree.QuadTree$QuadTreeRootPosIterator.<init>(QuadTree.java:434)
+  at TRANSFORMER/distanthorizons@2.4.5-b/com.seibel.distanthorizons.core.util.objects.quadTree.QuadTree$QuadTreeNodeIterator.<init>(QuadTree.java:497)
+  at TRANSFORMER/distanthorizons@2.4.5-b/com.seibel.distanthorizons.core.util.objects.quadTree.QuadTree.nodeIteratorWithStoppingFilter(QuadTree.java:245)
+  at TRANSFORMER/distanthorizons@2.4.5-b/com.seibel.distanthorizons.core.render.RenderBufferHandler.buildRenderList(RenderBufferHandler.java:185)
+  at TRANSFORMER/distanthorizons@2.4.5-b/com.seibel.distanthorizons.core.render.renderer.LodRenderer.renderLodPass(LodRenderer.java:198)
+  at TRANSFORMER/distanthorizons@2.4.5-b/com.seibel.distanthorizons.core.render.renderer.LodRenderer.render(LodRenderer.java:126)
+  at TRANSFORMER/distanthorizons@2.4.5-b/com.seibel.distanthorizons.core.api.internal.ClientApi.renderLodLayer(ClientApi.java:476)
+  at TRANSFORMER/distanthorizons@2.4.5-b/com.seibel.distanthorizons.core.api.internal.ClientApi.renderLods(ClientApi.java:346)
+  at TRANSFORMER/minecraft@1.20.1/net.minecraft.client.renderer.LevelRenderer.handler$fdg000$renderChunkLayer(LevelRenderer.java:17725)
+  at TRANSFORMER/minecraft@1.20.1/net.minecraft.client.renderer.LevelRenderer.m_172993_(LevelRenderer.java)
+  at TRANSFORMER/minecraft@1.20.1/net.minecraft.client.renderer.LevelRenderer.m_109599_(LevelRenderer.java:1166)
+  at TRANSFORMER/minecraft@1.20.1/net.minecraft.client.renderer.GameRenderer.m_109089_(GameRenderer.java:1126)
+  at TRANSFORMER/minecraft@1.20.1/net.minecraft.client.renderer.GameRenderer.m_109093_(GameRenderer.java:909)
+  at TRANSFORMER/minecraft@1.20.1/net.minecraft.client.Minecraft.m_91383_(Minecraft.java:1146)
+  at TRANSFORMER/minecraft@1.20.1/net.minecraft.client.Minecraft.m_91374_(Minecraft.java:718)
+  at TRANSFORMER/minecraft@1.20.1/net.minecraft.client.main.Main.main(Main.java:218)
+  at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+  at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+sample t=33.859s frame_start=33.690s elapsed=168.7ms capture=0.4ms state=WAITING
+  at java.base/jdk.internal.misc.Unsafe.park(Native Method)
+  at java.base/java.util.concurrent.locks.LockSupport.park(LockSupport.java:221)
+  at java.base/java.util.concurrent.locks.AbstractQueuedSynchronizer.acquire(AbstractQueuedSynchronizer.java:754)
+  at java.base/java.util.concurrent.locks.AbstractQueuedSynchronizer.acquireShared(AbstractQueuedSynchronizer.java:1079)
+  at java.base/java.util.concurrent.locks.ReentrantReadWriteLock$ReadLock.lock(ReentrantReadWriteLock.java:738)
+  at TRANSFORMER/distanthorizons@2.4.5-b/com.seibel.distanthorizons.core.util.gridList.MovableGridRingList.forEachPosOrdered(MovableGridRingList.java:440)
+  at TRANSFORMER/distanthorizons@2.4.5-b/com.seibel.distanthorizons.core.util.objects.quadTree.QuadTree$QuadTreeRootPosIterator.<init>(QuadTree.java:434)
+  at TRANSFORMER/distanthorizons@2.4.5-b/com.seibel.distanthorizons.core.util.objects.quadTree.QuadTree$QuadTreeNodeIterator.<init>(QuadTree.java:497)
+  at TRANSFORMER/distanthorizons@2.4.5-b/com.seibel.distanthorizons.core.util.objects.quadTree.QuadTree.nodeIteratorWithStoppingFilter(QuadTree.java:245)
+  at TRANSFORMER/distanthorizons@2.4.5-b/com.seibel.distanthorizons.core.render.RenderBufferHandler.buildRenderList(RenderBufferHandler.java:185)
+  at TRANSFORMER/distanthorizons@2.4.5-b/com.seibel.distanthorizons.core.render.renderer.LodRenderer.renderLodPass(LodRenderer.java:198)
+  at TRANSFORMER/distanthorizons@2.4.5-b/com.seibel.distanthorizons.core.render.renderer.LodRenderer.render(LodRenderer.java:126)
+  at TRANSFORMER/distanthorizons@2.4.5-b/com.seibel.distanthorizons.core.api.internal.ClientApi.renderLodLayer(ClientApi.java:476)
+  at TRANSFORMER/distanthorizons@2.4.5-b/com.seibel.distanthorizons.core.api.internal.ClientApi.renderLods(ClientApi.java:346)
+  at TRANSFORMER/minecraft@1.20.1/net.minecraft.client.renderer.LevelRenderer.handler$fdg000$renderChunkLayer(LevelRenderer.java:17725)
+  at TRANSFORMER/minecraft@1.20.1/net.minecraft.client.renderer.LevelRenderer.m_172993_(LevelRenderer.java)
+  at TRANSFORMER/minecraft@1.20.1/net.minecraft.client.renderer.LevelRenderer.m_109599_(LevelRenderer.java:1166)
+  at TRANSFORMER/minecraft@1.20.1/net.minecraft.client.renderer.GameRenderer.m_109089_(GameRenderer.java:1126)
+  at TRANSFORMER/minecraft@1.20.1/net.minecraft.client.renderer.GameRenderer.m_109093_(GameRenderer.java:909)
+  at TRANSFORMER/minecraft@1.20.1/net.minecraft.client.Minecraft.m_91383_(Minecraft.java:1146)
+  at TRANSFORMER/minecraft@1.20.1/net.minecraft.client.Minecraft.m_91374_(Minecraft.java:718)
+  at TRANSFORMER/minecraft@1.20.1/net.minecraft.client.main.Main.main(Main.java:218)
+  at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+  at java.base/java.lang.reflect.Method.invoke(Method.java:580)
