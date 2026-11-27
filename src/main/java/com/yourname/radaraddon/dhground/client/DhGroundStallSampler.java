@@ -13,7 +13,8 @@ import java.util.concurrent.locks.LockSupport;
  */
 final class DhGroundStallSampler {
     static final long THRESHOLD=80_000_000L, MAX_INTERVAL=2_000_000_000L, PERIOD=30_000_000L;
-    static final int LIMIT=256, DEPTH=24;
+    static final int LIMIT=256, DEPTH=24, PER_INTERVAL=12, ATTEMPT_LIMIT=512;
+    private static final long EXPENSIVE_CAPTURE=5_000_000L, BACKOFF=250_000_000L;
     // Lock-owner evidence defaults on inside the opt-in stack trace; no all-thread dumps.
     private static final boolean LOCK_OWNER=Boolean.parseBoolean(System.getProperty("radar.farmesh.trace.lockOwner", "true"));
     private final Thread target;
@@ -22,6 +23,8 @@ final class DhGroundStallSampler {
     private final ConcurrentLinkedQueue<String> samples=new ConcurrentLinkedQueue<>();
     private volatile long sky;
     private volatile boolean active;
+    private volatile int attempts, discarded, expensive;
+    private volatile long maxCaptureNs;
     private Thread worker;
     DhGroundStallSampler(Thread target,long origin) { this.target=target; this.origin=origin; }
     static boolean eligible(long sky,long now,int n) {
@@ -37,19 +40,26 @@ final class DhGroundStallSampler {
     void boundary(long t) { sky=t; }
     void stop() { active=false; if(worker!=null) LockSupport.unpark(worker); }
     private void run() {
-        int n=0;
-        while(active && n<LIMIT) {
+        int n=0, perInterval=0;
+        long interval=0, retryAt=0;
+        while(active && n<LIMIT && attempts<ATTEMPT_LIMIT) {
             long s=sky,t=System.nanoTime();
-            if(eligible(s,t,n)) {
+            if(s!=interval) { interval=s; perInterval=0; }
+            if(eligible(s,t,n) && perInterval<PER_INTERVAL && (retryAt==0 || t-retryAt>=0)) {
+                attempts++;
+                perInterval++;
                 Thread.State state=target.getState();
                 StackTraceElement[] stack=target.getStackTrace();
                 long end=System.nanoTime();
                 String owner="";
-                if(LOCK_OWNER && state==Thread.State.WAITING && ownerFrame!=s && end-t<5_000_000L && isDhReadLock(stack)) {
+                if(LOCK_OWNER && active && sky==s && state==Thread.State.WAITING && ownerFrame!=s && end-t<EXPENSIVE_CAPTURE && isDhReadLock(stack)) {
                     ownerFrame=s;
                     owner=ownerEvidence(target);
                     end=System.nanoTime();
                 }
+                long cost=end-t;
+                maxCaptureNs=Math.max(maxCaptureNs,cost);
+                if(cost>=EXPENSIVE_CAPTURE) { expensive++; retryAt=end+BACKOFF; }
                 if(active && sky==s && end-s<MAX_INTERVAL) {
                     StringBuilder b=new StringBuilder(String.format(Locale.ROOT,
                         "sample t=%.3fs frame_start=%.3fs elapsed=%.1fms capture=%.1fms state=%s%n",
@@ -58,7 +68,7 @@ final class DhGroundStallSampler {
                     b.append(owner);
                     samples.add(b.toString());
                     n++;
-                }
+                } else discarded++;
             }
             LockSupport.parkNanos(PERIOD);
         }
@@ -94,6 +104,10 @@ final class DhGroundStallSampler {
         b.append("Captured ").append(samples.size()).append(" of at most ").append(LIMIT)
             .append("; threshold 80ms; intervals >=2s ignored; capture may perturb timings.\n");
         b.append("Optional DH lock-owner capture: ").append(LOCK_OWNER).append("; one attempt per interval, owner may be unavailable.\n");
+        b.append("Attempts ").append(attempts).append('/').append(ATTEMPT_LIMIT)
+            .append("; discarded ").append(discarded).append("; expensive captures ").append(expensive)
+            .append("; max capture ms ").append(maxCaptureNs/1e6).append("; per interval limit ").append(PER_INTERVAL)
+            .append("; expensive capture backoff 250ms. Snapshot may omit an in-flight capture.\n");
         for(String s:samples) b.append(s);
         return b.toString();
     }
