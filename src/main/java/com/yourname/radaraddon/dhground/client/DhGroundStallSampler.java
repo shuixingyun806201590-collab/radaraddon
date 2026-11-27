@@ -14,8 +14,8 @@ import java.util.concurrent.locks.LockSupport;
 final class DhGroundStallSampler {
     static final long THRESHOLD=80_000_000L, MAX_INTERVAL=2_000_000_000L, PERIOD=30_000_000L;
     static final int LIMIT=256, DEPTH=24;
-    // Additional lock-owner evidence is opt-in; no all-thread dumps or lock-monitoring changes.
-    private static final boolean LOCK_OWNER=Boolean.getBoolean("radar.farmesh.trace.lockOwner");
+    // Lock-owner evidence defaults on inside the opt-in stack trace; no all-thread dumps.
+    private static final boolean LOCK_OWNER=Boolean.parseBoolean(System.getProperty("radar.farmesh.trace.lockOwner", "true"));
     private final Thread target;
     private long ownerFrame=Long.MIN_VALUE;
     private final long origin;
