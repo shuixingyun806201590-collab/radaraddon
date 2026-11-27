@@ -61,6 +61,8 @@ public final class MunitionNetwork {
                 BACKFACE_RANGE, level.dimension())), new BackfaceFxPacket(payload));
     }
     public static void sendEcho(ServerPlayer player, com.yourname.radaraddon.weaponecho.WeaponEchoPacket packet) {
+        // Forge 47.x encodes into an owned byte buffer inside SimpleChannel.send, before
+        // PacketTarget.send queues it. Server samples can be reused after this call returns.
         if (ready) CHANNEL.send(PacketDistributor.PLAYER.with(() -> player),packet);
     }
     public static void sendEvent(ServerLevel level, UUID owner, MunitionEventPacket event) {

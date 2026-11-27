@@ -31,6 +31,7 @@ public class HitGlowParticle extends TextureSheetParticle {
 	private boolean additive = true;
 	private boolean bright = true;
 	private boolean flicker;
+	private boolean detached;
 	private ShipAnchorPoint anchor;
 	private double ox, oy, oz;
 
@@ -70,6 +71,16 @@ public class HitGlowParticle extends TextureSheetParticle {
 		this.flicker = flicker;
 		this.setSprite(sprites.get(sprite, 1));
 		return this;
+	}
+
+	/** The event may be outside loaded terrain and the camera's clipping volume. */
+	public void detached() {
+		detached = true;
+	}
+
+	@Override
+	public boolean shouldCull() {
+		return !detached && super.shouldCull();
 	}
 
 	/** Ride a ship: world position = anchor resolved this tick + (ox, oy, oz). */
@@ -126,6 +137,20 @@ public class HitGlowParticle extends TextureSheetParticle {
 		float pz = (float) (Mth.lerp(partialTick, this.zo, this.z) - cam.z);
 		Quaternionf q = camera.rotation();
 		float size = getQuadSize(partialTick);
+		if (detached) {
+			// Keep angular size and direction as the camera moves. Leave simulation coordinates untouched.
+			float fog = com.mojang.blaze3d.systems.RenderSystem.getShaderFogStart();
+			float cap = net.minecraft.client.Minecraft.getInstance().options.getEffectiveRenderDistance() * 8f;
+			if (fog > 1f) cap = Math.min(cap, fog);
+			float distance = Mth.sqrt(px * px + py * py + pz * pz);
+			if (distance > cap) {
+				float scale = cap / distance;
+				px *= scale;
+				py *= scale;
+				pz *= scale;
+				size *= scale;
+			}
+		}
 		Vector3f[] c = {new Vector3f(-1f, -1f, 0f), new Vector3f(-1f, 1f, 0f), new Vector3f(1f, 1f, 0f), new Vector3f(1f, -1f, 0f)};
 		for (Vector3f v : c) {
 			v.rotate(q);

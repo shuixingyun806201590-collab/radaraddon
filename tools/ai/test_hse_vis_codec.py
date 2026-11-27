@@ -10,7 +10,7 @@ args=parser.parse_args()
 base='com/yourname/radaraddon/'
 files=[base+'munition/runtime/net/MunitionEventPacket.java']
 echo=(args.source/(base+'weaponecho/WeaponEchoPacket.java')).exists()
-if echo:files += [base+'weaponecho/'+n+'.java' for n in ['WeaponEchoPacket','WeaponEchoRow','WeaponEchoPolicy']]
+if echo:files += [base+'weaponecho/'+n+'.java' for n in ['WeaponEchoPacket','WeaponEchoRow','WeaponEchoPose','WeaponEchoPolicy']]
 stubs={
 'net/minecraft/resources/ResourceLocation.java':'''package net.minecraft.resources; public record ResourceLocation(String value){}''',
 'io/netty/handler/codec/DecoderException.java':'''package io.netty.handler.codec; public class DecoderException extends RuntimeException{public DecoderException(String s){super(s);}}''',

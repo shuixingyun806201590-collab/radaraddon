@@ -7,7 +7,7 @@ final class WeaponEchoAudience {
     final Set<UUID> nativeTracking = new HashSet<>();
     final Object2LongOpenHashMap<UUID> lastSent = new Object2LongOpenHashMap<>();
     final ArrayList<UUID> known = new ArrayList<>();
-    final ArrayList<WeaponEchoRow> updates = new ArrayList<>();
+    final ArrayList<WeaponEchoPose> updates = new ArrayList<>();
     final ArrayList<UUID> removals = new ArrayList<>();
     final WeaponEchoCandidate[] nearest = new WeaponEchoCandidate[WeaponEchoPolicy.MAX_BATCH];
     final double[] distances = new double[nearest.length];

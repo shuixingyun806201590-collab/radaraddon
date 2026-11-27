@@ -23,7 +23,7 @@ stub("net.minecraft.world.entity.Entity", """import net.minecraft.world.phys.Vec
  import net.minecraft.server.level.ServerLevel; public class $ {
  public final java.util.UUID uuid=java.util.UUID.randomUUID(); public ServerLevel world;
  public Vec3 p=new Vec3(0,0,0); public java.util.UUID getUUID(){return uuid;}
- public Vec3 position(){return p;} public int getBlockX(){return (int)p.x;} public int getBlockZ(){return (int)p.z;}
+ public Vec3 getDeltaMovement(){com.yourname.radaraddon.flight.MunitionKinematics.samples++;return p;} public Vec3 position(){return p;} public int getBlockX(){return (int)p.x;} public int getBlockZ(){return (int)p.z;}
  public boolean isAlive(){return true;} public boolean isAddedToWorld(){return true;}
  public Object level(){return world;} public $ getType(){return this;} public String toShortString(){return "test";}
  public float getYRot(){return 0;} public float getXRot(){return 0;} }""")
@@ -49,8 +49,8 @@ stub(PKG+".vs2.VS2ReflectionHelper","public class $ {public static boolean isOff
 stub(PKG+".munition.MissileBurnout", "public class $ {"+ "".join("public static boolean "+m+"(Object e){return false;}" for m in ("applies","waterApplies","exhaustVisible"))+"}")
 stub(PKG+".munition.runtime.MunitionRuntime","public class $ {public static boolean managed(Object e){return false;}}")
 stub(ECHO+".WeaponEchoTags","public class $ {"+ "".join("public static boolean "+m+"(Object e){return true;}" for m in ("visible","firstParty","covered"))+"}")
-stub(ECHO+".WeaponEchoPacket", """public record $(Object dim,long tick,java.util.List<WeaponEchoRow> rows,
- java.util.List<java.util.UUID> removed){public $ {rows=java.util.List.copyOf(rows);removed=java.util.List.copyOf(removed);}}""")
+stub(ECHO+".WeaponEchoPacket", """public record $(Object dim,long tick,java.util.List<? extends WeaponEchoPose> rows,
+ java.util.List<java.util.UUID> removed){public $ {rows=rows.stream().map(WeaponEchoPose::snapshot).toList();removed=java.util.List.copyOf(removed);}}""")
 stub(PKG+".munition.runtime.net.MunitionNetwork", f"""import {ECHO}.WeaponEchoPacket;
  public class $ {{public static WeaponEchoPacket last;public static int packets;
  public static void sendEcho(Object player,WeaponEchoPacket p){{last=p;packets++;}} }}""")
@@ -84,7 +84,7 @@ with TemporaryDirectory() as folder:
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(body, encoding="utf-8")
     src = SRC / ECHO.replace(".", "/")
-    files = [src / ("WeaponEcho"+k+".java") for k in ("Server","Policy","Candidate","World","Audience","Row")]
+    files = [src / ("WeaponEcho"+k+".java") for k in ("Server","Policy","Candidate","World","Audience","Row","Pose")]
     files += [SRC / PKG.replace(".", "/") / "munition/runtime/net/MunitionSyncPolicy.java",
               ROOT / "tools/ai/hse/EchoServerChecks.java"]
     subprocess.run(["javac","-encoding","UTF-8","--release","17","-cp",str(args.fastutil),

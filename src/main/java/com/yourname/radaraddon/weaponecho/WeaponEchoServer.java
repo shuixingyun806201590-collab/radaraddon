@@ -1,12 +1,9 @@
 package com.yourname.radaraddon.weaponecho;
 
 import com.yourname.radaraddon.RadarAddonMod;
-import com.yourname.radaraddon.flight.MunitionKinematics;
-import com.yourname.radaraddon.munition.MissileBurnout;
 import com.yourname.radaraddon.munition.runtime.MunitionRuntime;
 import com.yourname.radaraddon.munition.runtime.net.*;
 import com.yourname.radaraddon.vs2.VsPhysics;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
@@ -64,14 +61,6 @@ public final class WeaponEchoServer {
         var w=WORLDS.get(l);if(w==null)return;var a=w.audience.get(player.getUUID());if(a==null)return;
         a.nativeTracking.remove(event.getTarget().getUUID());
     }
-    private static WeaponEchoRow sample(Entity e, Vec3 p){
-        Vec3 v=MunitionKinematics.worldDelta(e);
-        double yaw=Math.toRadians(e.getYRot()),pitch=Math.toRadians(e.getXRot());
-        Vec3 dir=MunitionKinematics.toWorldDir(e,new Vec3(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)));
-        float yr=(float)Math.toDegrees(Math.atan2(dir.x,dir.z)),xr=(float)Math.toDegrees(Math.atan2(dir.y,Math.hypot(dir.x,dir.z)));
-        byte powered=(byte)((MissileBurnout.applies(e)||MissileBurnout.waterApplies(e))&&MissileBurnout.exhaustVisible(e)?1:0);
-        return new WeaponEchoRow(e.getUUID(),BuiltInRegistries.ENTITY_TYPE.getId(e.getType()),p.x,p.y,p.z,(float)v.x,(float)v.y,(float)v.z,yr,xr,powered);
-    }
     @SubscribeEvent public static void tick(TickEvent.LevelTickEvent event){
         if(event.phase!=TickEvent.Phase.END||!(event.level instanceof ServerLevel l)||!VsPhysics.isLiveLevel(l))return;
         var w=WORLDS.get(l);if(w==null)return;
@@ -122,13 +111,10 @@ public final class WeaponEchoServer {
             if (known && now - a.lastSent.getLong(entry.id) < a.intervals[i]) continue;
             Entity entity = entry.get();
             if (entity == null) continue;
-            if (entry.sampleTick != now) {
-                entry.row = sample(entity, entry.worldPosition(entity, now));
-                entry.sampleTick = now;
-            }
-            if (!entry.row.valid()) continue;
+            entry.sample(entity, now);
+            if (!entry.valid()) continue;
             if (!known) a.known.add(entry.id);
-            a.updates.add(entry.row);
+            a.updates.add(entry);
             a.lastSent.put(entry.id, now);
         }
         if (!a.updates.isEmpty() || !a.removals.isEmpty())

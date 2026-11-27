@@ -46,11 +46,8 @@ public final class MunitionEventFx {
         if(!MunitionPresentationPolicy.detachedFx(dist,world.hasChunkAt(BlockPos.containing(p.x(),p.y(),p.z()))))return;
         if(p.eventType()!=1)return;
         double distance = Math.sqrt(dist);
-        // FarParticleCull draws beyond the camera far plane by pulling along the view ray.
-        // Scale at the displayed depth: a small far flash still subtends ~2 degrees.
-        double drawDepth = Math.min(distance, mc.gameRenderer.getDepthFar() * .62);
-        float halfSize = (float)Math.max(drawDepth * .018,
-                Math.min(48, Math.max(1.5, p.radius() * .55)) * drawDepth / Math.max(1, distance));
+        float halfSize = (float)Math.max(distance * .024,
+                Math.min(48, Math.max(1.5, p.radius() * .55)));
         int count = p.radius() < 8 ? 6 : p.radius() < 32 ? 12 : 24;
         int lifetime = 24 + Math.min(56, (int)p.radius());
         if (MissileSmokeBudget.reserveBurst(world, world.getGameTime(), 1, 4)) {
@@ -81,13 +78,14 @@ public final class MunitionEventFx {
         if (particle instanceof HitGlowParticle glow) {
             glow.setup(life, start, end, flash ? 0xffdd98 : 0x726b65, flash ? 1f : .68f,
                     flash, true, flash ? HitGlowParticle.SPRITE_GLOW : HitGlowParticle.SPRITE_DUST, false);
-            FarParticleCull.mark(glow, x, y, z);
+            glow.detached();
         }
     }
     @SubscribeEvent public static void tick(TickEvent.ClientTickEvent e) {
         if(e.phase!=TickEvent.Phase.END)return;
         Minecraft mc=Minecraft.getInstance();if(!ensureWorld(mc))return;
         ticks++;
+        if (SEEN.isEmpty() && SOUNDS.isEmpty()) return;
         SEEN.entrySet().removeIf(x->ticks-x.getValue()>200);
         for(var it=SOUNDS.iterator();it.hasNext();) {
             var p=it.next();

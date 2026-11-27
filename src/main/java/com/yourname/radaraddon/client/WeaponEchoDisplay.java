@@ -38,7 +38,8 @@ public final class WeaponEchoDisplay {
         if(!ensureWorld()||!world.dimension().location().equals(packet.dimension())||packet.tick()<lastPacket)return;
         lastPacket=packet.tick();
         for(UUID id:packet.removed())TRACKS.remove(id);
-        for(var row:packet.rows()){
+        for(var pose:packet.rows()){
+            var row=pose.snapshot();
             if(!row.valid()||BLACKLIST.contains(row.typeId()))continue;
             if(row.typeId()>=BuiltInRegistries.ENTITY_TYPE.size())continue;
             var track=TRACKS.get(row.id());

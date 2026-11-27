@@ -8,7 +8,7 @@ import net.minecraftforge.network.NetworkEvent;
 import java.util.*;
 import java.util.function.Supplier;
 
-public record WeaponEchoPacket(ResourceLocation dimension,long tick,List<WeaponEchoRow> rows,List<UUID> removed) {
+public record WeaponEchoPacket(ResourceLocation dimension,long tick,List<? extends WeaponEchoPose> rows,List<UUID> removed) {
     public WeaponEchoPacket{
         rows=List.copyOf(rows);removed=List.copyOf(removed);
         if(rows.size()>WeaponEchoPolicy.MAX_BATCH||removed.size()>WeaponEchoPolicy.MAX_BATCH||dimension==null||tick<0)
