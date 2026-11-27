@@ -75,10 +75,7 @@ public final class MunitionNetwork {
         if (!ready) return;
         if (records.isEmpty()) {
             MunitionAudience existing=WORLDS.get(level);
-            if (existing==null) return;
-            boolean any=false;
-            for (var known:existing.players.values()) if (!known.isEmpty()) { any=true; break; }
-            if (!any) return;
+            if (existing==null || !existing.hasKnown) return;
         }
         MunitionAudience audience = WORLDS.computeIfAbsent(level, l -> new MunitionAudience());
         long tick = level.getGameTime();
@@ -133,6 +130,8 @@ public final class MunitionNetwork {
             }
         }
         audience.players.keySet().retainAll(presentPlayers);
+        audience.hasKnown=false;
+        for(var known:audience.players.values())if(!known.isEmpty()){audience.hasKnown=true;break;}
     }
     public static void clear(ServerLevel level) { WORLDS.remove(level); }
     @SubscribeEvent public static void onUnload(LevelEvent.Unload event) {

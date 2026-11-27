@@ -45,12 +45,19 @@ public final class MunitionEventFx {
         if(!MunitionPresentationPolicy.detachedFx(dist,world.hasChunkAt(BlockPos.containing(p.x(),p.y(),p.z()))))return;
         if(p.eventType()!=1)return;
         int count=p.radius()<8?6:p.radius()<32?12:24;
-        mc.particleEngine.createParticle(ParticleTypes.EXPLOSION,p.x(),p.y(),p.z(),0,0,0);
+        // Preserve world size instead of a single tiny flash at long view distance.
+        // This is a render-only scale, not a change to any damage radius.
+        float scale=Math.max(1f,Math.min(32f,p.radius()*.35f));
+        var flash=mc.particleEngine.createParticle(ParticleTypes.EXPLOSION,p.x(),p.y(),p.z(),0,0,0);
+        if(flash!=null)flash.scale(scale);
         if(MissileSmokeBudget.tryReserve(world,world.getGameTime(),p.id(),p.x(),p.y(),p.z(),count,80)) {
             for(int i=0;i<count;i++) {
                 double angle=i*Math.PI*2/count;
-                mc.particleEngine.createParticle(ParticleTypes.CAMPFIRE_COSY_SMOKE,p.x(),p.y(),p.z(),
+                double offset=Math.min(16,p.radius()*.2);
+                var smoke=mc.particleEngine.createParticle(ParticleTypes.CAMPFIRE_COSY_SMOKE,
+                        p.x()+Math.cos(angle)*offset,p.y(),p.z()+Math.sin(angle)*offset,
                         Math.cos(angle)*.12,.10,Math.sin(angle)*.12);
+                if(smoke!=null)smoke.scale(Math.max(1f,scale*.5f));
             }
         }
         if(SOUNDS.size()<MAX_SOUNDS) {

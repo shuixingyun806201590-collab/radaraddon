@@ -74,7 +74,7 @@ public final class WeaponEchoServer {
     @SubscribeEvent public static void tick(TickEvent.LevelTickEvent event){
         if(event.phase!=TickEvent.Phase.END||!(event.level instanceof ServerLevel l)||!VsPhysics.isLiveLevel(l))return;
         var w=WORLDS.get(l);if(w==null)return;
-        if(w.active.isEmpty()&&w.audience.isEmpty())return;
+        if(w.active.isEmpty()&&w.audience.isEmpty()){WORLDS.remove(l);return;}
         long now=l.getGameTime();
         w.samples.clear();
         for(var it=w.active.entrySet().iterator();it.hasNext();){
@@ -114,6 +114,7 @@ public final class WeaponEchoServer {
                 MunitionNetwork.sendEcho(player,new WeaponEchoPacket(l.dimension().location(),now,a.updates,a.removals));
         }
         w.audience.keySet().retainAll(w.players);
+        if(w.active.isEmpty() && w.audience.values().stream().allMatch(a->a.lastSent.isEmpty()))WORLDS.remove(l);
     }
     @SubscribeEvent public static void unload(LevelEvent.Unload event){if(event.getLevel() instanceof ServerLevel l)WORLDS.remove(l);}
     @SubscribeEvent public static void stopped(ServerStoppedEvent event){WORLDS.clear();WARNED.clear();}

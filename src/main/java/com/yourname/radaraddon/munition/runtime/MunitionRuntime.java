@@ -133,7 +133,7 @@ public final class MunitionRuntime {
             if(!com.yourname.radaraddon.campaign.CampaignRuntime.enabled(level)&&emptyTicks<HEIGHT_IDLE_TICKS&&++emptyTicks==HEIGHT_IDLE_TICKS) {
                 AmmoBaseHeightService.discard(level);
             }
-            MunitionNetwork.sync(level,records(),metrics); return;
+            MunitionNetwork.sync(level,data.records.values(),metrics); return;
         }
         emptyTicks=0;
         long started=System.nanoTime(),physics=0,collision=0;

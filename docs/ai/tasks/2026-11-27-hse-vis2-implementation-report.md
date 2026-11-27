@@ -8,3 +8,9 @@
 - E：监听 Forge ExplosionEvent.Detonate，使用映射字段只读提取世界爆点/半径，16 个限流；逻辑事件在 commit 前登记坐标同 tick 1 格去重。未证自定义 CBC 爆炸是否发该事件、光影/声音表现、事件跨 tick 及特殊 NBT 模型。
 - 弹药通道 9→10；ID 4 WeaponEchoPacket，ID 0–3 不变；主通道不改，客户端/服务端必须同版。旧版本拒绝握手。
 - 生产候选未编译/未实机。当前服务器候选列表和网络行仍分配对象，未达到原卡稳态 0 分配；待性能台架测量并优化，不能填为通过。未修改实体飞行、制导、爆炸毁伤、票据规则或外部实体。全部原任务卡验收条款仍需执行。
+
+## R2 follow-up
+- Added startup FarVisibleAudit to classify real registry object generics (including map registrations) without instantiating live entities. Any uncovered known Projectile or unknown uncovered first-party type gets a WARN; this is not proof that all factories were classified. Added source-based test_far_visible_tag.py with fail-closed unresolved-class handling and deletion check; full checkout run remains pending. The original FLY-1 exact tag parity and extra VIS-2 IDs must be reconciled by the reviewer before claiming full FLY-1 Projectile coverage.
+- Idle server echo world released when no entities/removals remain; empty logical sync uses cached known flag. Cosmetic particle size now follows event size, bounded.
+- Local actual policy Java test: 89/89 assertions passed (JDK --release 17). Production blobs verified 68ba5bdc99709143150c5b70623bc6076f4984ee, 7a94b574d0d91e8ca6190bff4e33b429f4e4f4ea, 9df097082799220f7a0e442b468557c88e3e0018. Harness blob 868afbfe680a599801376de2b7dcd4aeeee60502. Reproduce python tools/ai/test_hse_vis_policy.py. Tests cover default/override truth table, near/far visibility, 10-tick hysteresis, 60-tick expiry, clamp, bounds and malformed row fields. No packet codec or true game tests were run locally.
+- Forge compile, packet round trip, real tracker/startup audit, old tests and performance remain reviewer tasks; no acceptance count for the original card is fabricated.
