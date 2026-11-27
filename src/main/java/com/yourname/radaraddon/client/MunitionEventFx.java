@@ -7,9 +7,9 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.core.BlockPos;
-import com.yourname.radaraddon.client.particle.HitGlowParticle;
-import com.yourname.radaraddon.init.ModParticles;
-import net.minecraft.sounds.SoundEvents;
+import com.yourname.radaraddon.bread.client.particle.DetachedBreadExplosionParticle;
+import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModParticleTypes;
+import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModSounds;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.phys.Vec3;
@@ -46,39 +46,35 @@ public final class MunitionEventFx {
         if(!MunitionPresentationPolicy.detachedFx(dist,world.hasChunkAt(BlockPos.containing(p.x(),p.y(),p.z()))))return;
         if(p.eventType()!=1)return;
         double distance = Math.sqrt(dist);
-        float halfSize = (float)Math.max(distance * .024,
-                Math.min(48, Math.max(1.5, p.radius() * .55)));
-        int count = p.radius() < 8 ? 6 : p.radius() < 32 ? 12 : 24;
-        int lifetime = 24 + Math.min(56, (int)p.radius());
-        if (MissileSmokeBudget.reserveBurst(world, world.getGameTime(), 1, 4)) {
-            burst(mc, p.x(), p.y(), p.z(), 0, 4, halfSize, halfSize * .65f, true);
-        }
-        if (MissileSmokeBudget.reserveBurst(world, world.getGameTime(), count, lifetime)) {
-            double spread = Math.max(p.radius() * .3, distance * .005);
-            for (int i = 0; i < count; i++) {
-                double angle = i * Math.PI * 2 / count;
-                burst(mc, p.x() + Math.cos(angle) * spread, p.y() + (i % 3) * spread * .3,
-                        p.z() + Math.sin(angle) * spread, .08 + .04 * (i % 3), lifetime,
-                        halfSize * .38f, halfSize * .9f, false);
-            }
-        }
+        // Same large and small animated sheets as Bread's AGM and ground missile detonations.
+        int large = p.radius() < 8 ? 2 : p.radius() < 32 ? 4 : 8;
+        int small = large == 8 ? 14 : large * 2;
+        if (MissileSmokeBudget.reserveBurst(world, world.getGameTime(), large, 360))
+            burst(mc, p, distance, large, true);
+        if (MissileSmokeBudget.reserveBurst(world, world.getGameTime(), small, 120))
+            burst(mc, p, distance, small, false);
         if(SOUNDS.size()<MAX_SOUNDS) {
             float volume=(float)Math.max(.05,Math.min(1.0,1.0/(1+distance/128)));
             // Non-positionally attenuated audio would be louder than nearby native sound; use the real source.
             // Move attenuation into the bounded volume curve for long-distance cosmetic playback.
-            var sound=new SimpleSoundInstance(SoundEvents.GENERIC_EXPLODE.getLocation(),SoundSource.BLOCKS,volume,
+            var sound=new SimpleSoundInstance(MianbaosModernwarfareModSounds.EXPLODE_FAR_SOUND3.get().getLocation(),SoundSource.BLOCKS,volume,
                     p.radius()<8?1.2f:p.radius()<32?1f:.8f,RandomSource.create(),false,0,
                     net.minecraft.client.resources.sounds.SoundInstance.Attenuation.NONE,p.x(),p.y(),p.z(),false);
             SOUNDS.add(new MunitionPendingSound(sound,ticks+(long)Math.ceil(distance/343*20)));
         }
     }
-    private static void burst(Minecraft mc, double x, double y, double z, double rise,
-                              int life, float start, float end, boolean flash) {
-        var particle = mc.particleEngine.createParticle(ModParticles.HIT_GLOW.get(), x, y, z, 0, rise, 0);
-        if (particle instanceof HitGlowParticle glow) {
-            glow.setup(life, start, end, flash ? 0xffdd98 : 0x726b65, flash ? 1f : .68f,
-                    flash, true, flash ? HitGlowParticle.SPRITE_GLOW : HitGlowParticle.SPRITE_DUST, false);
-            glow.detached();
+    private static void burst(Minecraft mc, MunitionEventPacket event, double distance, int count, boolean large) {
+        var type = large ? MianbaosModernwarfareModParticleTypes.EXPLOSIONLARGE.get()
+                : MianbaosModernwarfareModParticleTypes.EXPLOSIONSMALL.get();
+        var random = world.random;
+        float scale = (float)Math.max(1, Math.min(8, Math.sqrt(event.radius() / 4.0)));
+        float minimum = (float)(distance * (large ? .050 : .032));
+        double spread = Math.max(large ? .8 : 1.2, Math.max(event.radius() * .12, distance * .011));
+        for (int i = 0; i < count; i++) {
+            var particle = mc.particleEngine.createParticle(type, event.x() + random.nextGaussian() * spread,
+                    event.y() + random.nextGaussian() * spread * .75, event.z() + random.nextGaussian() * spread,
+                    random.nextGaussian() * .08, random.nextGaussian() * .08, random.nextGaussian() * .08);
+            if (particle instanceof DetachedBreadExplosionParticle bread) bread.displayAtDistance(scale, minimum);
         }
     }
     @SubscribeEvent public static void tick(TickEvent.ClientTickEvent e) {

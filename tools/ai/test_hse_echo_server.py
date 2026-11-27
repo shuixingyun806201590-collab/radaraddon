@@ -89,5 +89,5 @@ with TemporaryDirectory() as folder:
               ROOT / "tools/ai/hse/EchoServerChecks.java"]
     subprocess.run(["javac","-encoding","UTF-8","--release","17","-cp",str(args.fastutil),
                     "-d",folder,*map(str,files),*map(str,tmp.rglob("*.java"))],check=True)
-    subprocess.run(["java","-cp",os.pathsep.join([folder,str(args.fastutil)]),"EchoServerChecks"], check=True)
+    subprocess.run(["java","-Xbatch","-cp",os.pathsep.join([folder,str(args.fastutil)]),"EchoServerChecks"], check=True)
 

@@ -16,6 +16,6 @@
 
 ## HSE 跟踪交接与远爆（2026-11-27）
 
-- Forge StopTracking 后当 tick 开始回显。按玩家排除原生跟踪，再选距内最近 64 枚，仅到期条目读取完整姿态。网络发送持有不可变行，同 tick 多个玩家共享采样。同一 UUID 在客户端优先画原生实体。验证入口 `tools/ai/test_hse_echo_server.py`，四玩家、200 枚已跟踪和全超距两个稳态在替身世界各 8000 tick 零分配。
-- 远爆的粒子尺寸和远平面是两道独立的限制。沿用 HitGlowParticle 和 FarParticleCull，按显示深度定最小视角。单发事件走同一粒子额度但跳过连续尾烟的相位抽样，避免一次性事件永远错过。96/500/1500 格的截图仍须在容器复核。
+- Forge StopTracking 后当 tick 开始回显。按玩家排除原生跟踪，再选距内最近 64 枚，仅到期条目读取完整姿态。每个活跃实体复用一份姿态，同 tick 多个玩家共享；Forge 47.3.32 的 SimpleChannel 在调用线程先编码后投递。同一 UUID 在客户端优先画原生实体。验证入口 `tools/ai/test_hse_echo_server.py`，四玩家、200 枚已跟踪和全超距两个稳态在替身世界各 8000 tick 零分配。
+- 远爆的粒子尺寸和远平面是两道独立的限制。远爆沿用面包军火库 AGM 的 ExplosionlargeParticle、ExplosionsmallParticle，每帧对相机相对坐标与粒子尺寸同时缩放，逻辑坐标保留在爆点。单发事件走同一粒子额度但跳过连续尾烟的相位抽样，避免一次性事件永远错过。实测用服务端 Level.explode 发起事件，按实际渲染帧截取 96/500/1500 格画面；软件渲染下同一帧可能跨过多个 tick。
 - 开发映射里用 SRG 名直接声明 @Invoker 会被注解处理器拒绝。原版受保护 onHit 通过 Forge 的 ObfuscationReflectionHelper 在服务器启动时解析，失败时整体关闭。这次 47.3.32 候选启动实际记录 ready=true hooks=63。

@@ -17,7 +17,7 @@ public final class MissileSmokeBudget {
     private static final int WINDOW = 256;
     private static final int MAX_EMITTERS = 4096;
     private static final Map<Object, MissileSmokeEmitterState> EMITTERS = new HashMap<>();
-    private static final int[] EXPIRING = new int[WINDOW];
+    private static final int[] EXPIRING = new int[512]; // Bread large explosions live up to 359 ticks
     private static Object world;
     private static long lastTick = Long.MIN_VALUE;
     private static int generated, reservedAlive;
@@ -94,7 +94,7 @@ public final class MissileSmokeBudget {
         state.z = z;
         generated += count;
         reservedAlive += count;
-        EXPIRING[Math.floorMod(tick + lifetime, WINDOW)] += count;
+        EXPIRING[Math.floorMod(tick + lifetime, EXPIRING.length)] += count;
         // #region agent log
         if (distanceSq > 400.0 * 400.0) {
             dbgSmoke(true, distanceSq);
@@ -122,13 +122,13 @@ public final class MissileSmokeBudget {
             world = level;
         }
         if (tick == lastTick) return;
-        if (lastTick == Long.MIN_VALUE || tick - lastTick >= WINDOW) {
+        if (lastTick == Long.MIN_VALUE || tick - lastTick >= EXPIRING.length) {
             java.util.Arrays.fill(EXPIRING, 0);
             reservedAlive = 0;
             EMITTERS.clear();
         } else {
             for (long t = lastTick + 1; t <= tick; t++) {
-                int slot = Math.floorMod(t, WINDOW);
+                int slot = Math.floorMod(t, EXPIRING.length);
                 reservedAlive -= EXPIRING[slot];
                 EXPIRING[slot] = 0;
             }
@@ -140,12 +140,12 @@ public final class MissileSmokeBudget {
 
     /** Single-shot events share the trail quotas but have no periodic emitter phase. */
     public static boolean reserveBurst(Object level, long tick, int count, int lifetime) {
-        if (level == null || count <= 0 || lifetime <= 0 || lifetime >= WINDOW) return false;
+        if (level == null || count <= 0 || lifetime <= 0 || lifetime >= EXPIRING.length) return false;
         advance(level, tick);
         if (count > MAX_PER_TICK - generated || count > MAX_RESERVED_ALIVE - reservedAlive) return false;
         generated += count;
         reservedAlive += count;
-        EXPIRING[Math.floorMod(tick + lifetime, WINDOW)] += count;
+        EXPIRING[Math.floorMod(tick + lifetime, EXPIRING.length)] += count;
         return true;
     }
 

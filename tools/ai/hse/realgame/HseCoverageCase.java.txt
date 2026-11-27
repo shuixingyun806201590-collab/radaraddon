@@ -1,0 +1,102 @@
+package hsebench;
+
+import com.yourname.radaraddon.client.WeaponEchoDisplay;
+import com.yourname.radaraddon.weaponecho.WeaponEchoTags;
+import com.yourname.radaraddon.world.ChunkFreeWeapons;
+import java.lang.reflect.Field;
+import java.util.*;
+import java.util.function.Consumer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraftforge.registries.ForgeRegistries;
+
+/** Runs only inside a disposable singleplayer world; batches keep unrelated weapon effects independent. */
+final class HseCoverageCase {
+    private final Consumer<String> log;
+    private List<EntityType<?>> types;
+    private final List<Entity> live = new ArrayList<>();
+    private volatile Map<UUID,String> requested = Map.of();
+    private final Set<UUID> received = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private final Set<UUID> drawn = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private final Set<String> failures = new TreeSet<>();
+    private Field tracksField, proxyField;
+    private int stage, index, born, finished;
+
+    HseCoverageCase(Consumer<String> log) { this.log = log; }
+
+    void server(ServerLevel level, int tick) {
+        if (finished != 0 || tick < 110) return;
+        if (types == null) {
+            level.m_7654_().m_129892_().m_230957_(level.m_7654_().m_129893_(),"radar_munition prototype_off");
+            var tag = stage == 0 ? WeaponEchoTags.VISIBLE : ChunkFreeWeapons.TAG;
+            types = new ArrayList<>();
+            ForgeRegistries.ENTITY_TYPES.tags().getTag(tag).forEach(types::add);
+            types.sort(Comparator.comparing(t -> ForgeRegistries.ENTITY_TYPES.getKey(t).toString()));
+            log.accept("coverage stage=" + stage + " types=" + types.size());
+        }
+        if (live.isEmpty() && index < types.size()) {
+            born = tick;
+            Map<UUID,String> group = new HashMap<>();
+            int end = Math.min(index + 8, types.size());
+            for (; index < end; index++) {
+                EntityType<?> t = types.get(index);
+                String key = ForgeRegistries.ENTITY_TYPES.getKey(t).toString();
+                Entity e = t.m_20615_(level);
+                if(e == null) { failures.add(key); continue; }
+                // Spectator is at (0,450,0), looking south and 15 degrees up.
+                double x = stage == 0 ? (index % 8 - 3.5)*3 : 60000 + index*128;
+                double z = stage == 0 ? 360 : 80000;
+                e.m_6034_(x, stage == 0 ? 548 : 800, z);
+                e.m_20334_(stage == 0 ? 0 : 2,0,0);
+                boolean loaded = level.m_7726_().m_7131_(((int)Math.floor(x)) >> 4,((int)z) >> 4) != null;
+                if (!level.m_7967_(e)) { failures.add(key); log.accept("add rejected " + key); continue; }
+                if (stage == 1 && loaded) { failures.add(key); log.accept("unexpected loaded " + key); }
+                live.add(e);
+                group.put(e.m_20148_(),key);
+            }
+            requested = Map.copyOf(group);
+            return;
+        }
+        if (stage == 1 && tick == born+2) for (Entity e : live) {
+            if(e.f_19797_ == 0) {
+                String key = requested.get(e.m_20148_());
+                failures.add(key);
+                log.accept("no early tick " + key + " removed=" + e.m_213877_());
+            }
+        }
+        if(tick-born < (stage == 0 ? 50 : 201)) return;
+        if (stage == 0) for(var entry : requested.entrySet()) {
+            if(!drawn.contains(entry.getKey())) {
+                failures.add(entry.getValue());
+                log.accept("no proxy " + entry.getValue() + " row=" + received.contains(entry.getKey()));
+            }
+        }
+        for (Entity e : live) e.m_146870_();
+        requested = Map.of();
+        live.clear();
+        if(index >= types.size()) {
+            log.accept("coverage completed stage=" + stage + " failures=" + failures
+                    + " received=" + received.size() + " drawn=" + drawn.size() + " " + ChunkFreeWeapons.report(level));
+            if (++stage == 2) { finished = 1; log.accept("coverage fixture finished"); }
+            else { types = null; index = 0; failures.clear(); }
+        }
+    }
+
+    void frame() throws ReflectiveOperationException {
+        var targets = requested;
+        if(targets.isEmpty() || stage != 0) return;
+        if(tracksField == null) {
+            tracksField = WeaponEchoDisplay.class.getDeclaredField("TRACKS");
+            tracksField.setAccessible(true);
+        }
+        Map<?,?> tracks = (Map<?,?>)tracksField.get(null);
+        for(UUID id : targets.keySet()) {
+            Object track = tracks.get(id);
+            if(track == null) continue;
+            received.add(id);
+            if(proxyField == null) { proxyField = track.getClass().getDeclaredField("proxy"); proxyField.setAccessible(true); }
+            if(proxyField.get(track) != null) drawn.add(id);
+        }
+    }
+}

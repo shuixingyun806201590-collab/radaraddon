@@ -61,6 +61,8 @@ public final class G2Checks {
  public static void main(String[] args)throws Exception{controller();productionGlide();terrain();prediction();System.out.println("PASS "+checks+" G2 assertions; actual core/predictor, no game performance claim");}
 }'''
 
+from test_munition_kernel import kernel_boundaries
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--jar',help='Verify packaged sealed kernel instead of source');args=parser.parse_args()
     root=Path(__file__).resolve().parents[2]/'src/main/java/com/yourname/radaraddon'
@@ -69,7 +71,7 @@ def main():
     javac,java=java_tools()
     with tempfile.TemporaryDirectory(prefix='munition-g2-core-') as folder:
         p=Path(folder);(p/'G2Checks.java').write_text(HARNESS,encoding='utf-8')
-        inputs=['-cp',str(Path(args.jar).resolve())] if args.jar else list(map(str,files))
+        inputs=['-cp',str(Path(args.jar).resolve())] if args.jar else list(map(str,[*files, *kernel_boundaries(folder)]))
         subprocess.run([javac,'-encoding','UTF-8','-d',folder,*inputs,str(p/'G2Checks.java')],check=True)
         cp=folder+os.pathsep+str(Path(args.jar).resolve()) if args.jar else folder
         subprocess.run([java,'-cp',cp,'com.yourname.radaraddon.flight.prediction.G2Checks'],check=True)

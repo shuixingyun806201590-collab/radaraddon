@@ -1,0 +1,129 @@
+package hsebench;
+
+import java.io.IOException;
+import java.nio.file.*;
+import java.util.Locale;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.registries.ForgeRegistries;
+
+/** Isolated singleplayer TK-017 driver. SRG calls target the installed 47.3.32 client. */
+@Mod("hsebenchprobe")
+public class HseBenchProbe {
+    private final String role = System.getProperty("hse.bench", "");
+    private final Path trace = Path.of("hse-probe.txt");
+    private Entity missile;
+    private HseCoverageCase coverage;
+    private volatile int serverAge;
+    private int rangeIndex, frame, lastShotTick = -1;
+    private int nextBurst = 100;
+    private long burstTick;
+    private volatile double[] requested;
+    private volatile int completed;
+    private volatile boolean failed;
+    private static final int[] RANGES = {32,96,500,1500};
+
+    public HseBenchProbe() {
+        if (role.equals("base") || role.equals("candidate")) MinecraftForge.EVENT_BUS.register(this);
+    }
+
+    private synchronized void log(String line) {
+        try { Files.writeString(trace,line+"\n",StandardOpenOption.CREATE,StandardOpenOption.APPEND); }
+        catch (IOException ex) { throw new IllegalStateException(ex); }
+    }
+
+    @SubscribeEvent public void server(TickEvent.ServerTickEvent event) {
+        if (failed || event.phase != TickEvent.Phase.END) return;
+        var server = event.getServer();
+        ServerLevel level = server.m_129783_(); // overworld
+        if (level.m_6907_().isEmpty()) return;
+        ++serverAge;
+        try {
+            if (Boolean.getBoolean("hse.coverage") && role.equals("candidate")) {
+                if (coverage == null) coverage = new HseCoverageCase(this::log);
+                coverage.server(level,serverAge);
+            }
+            if (serverAge == 20) {
+                for (String command : new String[]{"gamemode spectator @a","tp @a 0 450 0 0 -15",
+                        "time set noon","gamerule doDaylightCycle false","weather clear"}) {
+                    server.m_129892_().m_230957_(server.m_129893_(),command);
+                }
+            }
+            double[] target = requested;
+            if (target != null) {
+                requested = null;
+                level.m_254849_(null, target[0], target[1], target[2], 8f,
+                        net.minecraft.world.level.Level.ExplosionInteraction.NONE);
+                ++completed;
+                log("server explosion range=" + (int)target[3] + " tick=" + serverAge);
+            }
+            if (serverAge == 45) {
+                var type = ForgeRegistries.ENTITY_TYPES.getValue(new ResourceLocation("radaraddon","farmissile_1tanshe"));
+                if (type == null) throw new IllegalStateException("unregistered test type");
+                if (level.m_7726_().m_7131_(1800,2000) != null) throw new IllegalStateException("fixture chunk already loaded");
+                missile = type.m_20615_(level);
+                missile.m_6034_(28800.25,280,32000.25); // setPos
+                missile.m_20334_(2,0,0); // setDeltaMovement
+                if (!level.m_7967_(missile)) throw new IllegalStateException("addFreshEntity failed");
+            }
+            if (serverAge >= 45 && serverAge <= 50) {
+                log(String.format(Locale.ROOT,"role=%s dt=%d age=%d x=%.4f y=%.4f z=%.4f speed=%.3f loaded=%s",
+                        role,serverAge-45,missile.f_19797_,missile.m_20185_(),missile.m_20186_(),missile.m_20189_(),
+                        missile.m_20184_().m_82553_(),level.m_7726_().m_7131_(1800,2000)!=null));
+            }
+            if (serverAge == 52 && missile != null) { missile.m_146870_(); missile=null; }
+        } catch (RuntimeException ex) { failed=true; log("FAIL "+ex); }
+    }
+
+    @SubscribeEvent public void render(TickEvent.RenderTickEvent event) {
+        if (failed || event.phase != TickEvent.Phase.END || !role.equals("candidate")) return;
+        var mc = Minecraft.m_91087_();
+        if (Boolean.getBoolean("hse.coverage")) {
+            try { if(coverage != null) coverage.frame(); }
+            catch (ReflectiveOperationException ex) { failed=true; log("FAIL " + ex); }
+            return;
+        }
+        if (rangeIndex >= RANGES.length || mc.f_91073_ == null || mc.f_91074_ == null || serverAge < nextBurst) return;
+        try {
+            int range = RANGES[rangeIndex];
+            mc.f_91066_.f_92062_ = true; // hide GUI in the disposable client
+            long now = mc.f_91073_.m_46467_();
+            if (frame == 0) {
+                shot(mc, range, "before");
+                var eye = mc.f_91074_.m_146892_();
+                var ray = mc.f_91074_.m_20252_(1f);
+                requested = new double[]{eye.f_82479_ + ray.f_82479_ * range, eye.f_82480_ + ray.f_82480_ * range,
+                        eye.f_82481_ + ray.f_82481_ * range, range};
+                burstTick = now;
+                frame++;
+                return;
+            }
+            int dt = (int)(now - burstTick);
+            if (dt != lastShotTick && dt <= 30) {
+                shot(mc, range, "post-" + dt);
+                lastShotTick = dt;
+            }
+            if (completed > rangeIndex && dt > 40) {
+                var field = Class.forName("com.yourname.radaraddon.client.MunitionEventFx").getDeclaredField("SEEN");
+                field.setAccessible(true);
+                log("visual range=" + range + " seen=" + ((java.util.Map<?,?>)field.get(null)).size());
+                rangeIndex++;
+                frame = 0;
+                lastShotTick = -1;
+                nextBurst = serverAge + 365;
+                if (rangeIndex == RANGES.length) log("visual fixture finished");
+            }
+        } catch (ReflectiveOperationException | RuntimeException ex) { failed=true; log("FAIL " + ex); }
+    }
+
+    private static void shot(Minecraft mc, int range, String name) {
+        Screenshot.m_92295_(mc.f_91069_, "hse-" + range + "-" + name + ".png", mc.m_91385_(), msg -> {});
+    }
+}
