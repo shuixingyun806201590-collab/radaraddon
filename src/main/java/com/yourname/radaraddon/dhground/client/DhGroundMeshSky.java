@@ -18,6 +18,8 @@ import org.joml.Matrix4f;
  */
 final class DhGroundMeshSky {
 	private static final int AROUND = 48;
+	// Render-thread storage for adjacent tint rings.
+	private static final float[] TINT_LOWER = new float[4], TINT_UPPER = new float[4];
 	private static final double[] AZ_COS=new double[AROUND+1], AZ_SIN=new double[AROUND+1];
 	static {
 		for(int i=0;i<=AROUND;i++) { double t=2*Math.PI*i/AROUND; AZ_COS[i]=Math.cos(t); AZ_SIN[i]=Math.sin(t); }
@@ -165,28 +167,53 @@ final class DhGroundMeshSky {
 		RenderSystem.enableBlend();
 		RenderSystem.defaultBlendFunc();
 		BufferBuilder bb = Tesselator.getInstance().getBuilder();
-		bb.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+		bb.begin(VertexFormat.Mode.TRIANGLE_STRIP, DefaultVertexFormat.POSITION_COLOR);
 		double h = -Math.toDegrees(dip) - 3;
 		int steps = 24;
+		float[] lower = TINT_LOWER, upper = TINT_UPPER;
+		double angle = Math.toRadians(h);
+		float cosLower = (float) Math.cos(angle);
+		double sinLower = Math.sin(angle);
+		float glow = DhGroundMesh.SUNSET_GLOW;
+		tintColour(h, lum, glow, s, lower);
 		for (int k = 0; k < steps; k++) {
-			double e0 = h + (90 - h) * k / steps, e1 = h + (90 - h) * (k + 1) / steps;
-			// (V8: at sunset the freeze's grade, uncapped, by the glow)
-			float g = DhGroundMesh.SUNSET_GLOW;
-			float[] grade0=skyGrade(e0),grade1=skyGrade(e1);
-			float[] c0=mixed(capped(grade0,lum),grade0,g),c1=mixed(capped(grade1,lum),grade1,g);
-			double el0=Math.toRadians(e0),el1=Math.toRadians(e1);
-			float cos0=(float)Math.cos(el0),cos1=(float)Math.cos(el1);
-			double sin0=Math.sin(el0),sin1=Math.sin(el1);
-			for (int a = 0; a < AROUND; a++) {
-				vertex(bb,pose,1000f,cos0,sin0,a,c0[0],c0[1],c0[2],c0[3]*s);
-				vertex(bb,pose,1000f,cos1,sin1,a,c1[0],c1[1],c1[2],c1[3]*s);
-				vertex(bb,pose,1000f,cos1,sin1,a+1,c1[0],c1[1],c1[2],c1[3]*s);
-				vertex(bb,pose,1000f,cos0,sin0,a+1,c0[0],c0[1],c0[2],c0[3]*s);
+			double elevation = h + (90 - h) * (k + 1) / steps;
+			angle = Math.toRadians(elevation);
+			float cosUpper = (float) Math.cos(angle);
+			double sinUpper = Math.sin(angle);
+			tintColour(elevation, lum, glow, s, upper);
+			// The duplicate first vertex sets strip parity. At each ring boundary two
+			// duplicates join the strips without changing the quad diagonal or winding.
+			tintVertex(bb, pose, cosUpper, sinUpper, 0, upper);
+			for (int a = 0; a <= AROUND; a++) {
+				tintVertex(bb, pose, cosUpper, sinUpper, a, upper);
+				tintVertex(bb, pose, cosLower, sinLower, a, lower);
 			}
+			if (k + 1 < steps) tintVertex(bb, pose, cosLower, sinLower, AROUND, lower);
+			float[] previous = lower;
+			lower = upper;
+			upper = previous;
+			cosLower = cosUpper;
+			sinLower = sinUpper;
 		}
 		BufferUploader.drawWithShader(bb.end());
 		RenderSystem.disableBlend();
 		RenderSystem.restoreProjectionMatrix();
+	}
+
+	private static void tintVertex(BufferBuilder bb, Matrix4f pose, float cosine, double sine, int az, float[] colour) {
+		vertex(bb, pose, 1000f, cosine, sine, az, colour[0], colour[1], colour[2], colour[3]);
+	}
+
+	private static void tintColour(double elevation, float lum, float glow, float strength, float[] out) {
+		skyGrade(elevation, out);
+		float scale = capScale(out, lum);
+		for (int i = 0; i < 3; i++) {
+			float grade = out[i];
+			float capped = grade * scale;
+			out[i] = capped + (grade - capped) * glow;
+		}
+		out[3] *= strength;
 	}
 
 	static float[] mixed(float[] a, float[] b, float t) {
@@ -198,20 +225,30 @@ final class DhGroundMeshSky {
 
 	/** Colour c (rgb, then strength) scaled down where its luminance is over CAP times `lum` (the vanilla horizon's). */
 	static float[] capped(float[] c, float lum) {
-		float l = 0.2126f * c[0] + 0.7152f * c[1] + 0.0722f * c[2];
-		float k = l <= 0 ? 1 : Math.min(1, CAP * lum / l);
+		float k = capScale(c, lum);
 		return new float[] {c[0] * k, c[1] * k, c[2] * k, c[3]};
+	}
+
+	private static float capScale(float[] c, float lum) {
+		float l = 0.2126f * c[0] + 0.7152f * c[1] + 0.0722f * c[2];
+		return l <= 0 ? 1 : Math.min(1, CAP * lum / l);
 	}
 
 	/** The grade's colour and strength at an elevation (degrees): near white low, natural sky blue, a deeper blue overhead. */
 	static float[] skyGrade(double e) {
+		float[] grade = new float[4];
+		skyGrade(e, grade);
+		return grade;
+	}
+
+	private static void skyGrade(double e, float[] out) {
 		float low = (float) (1 - smooth(0, 25, e)), high = (float) smooth(40, 90, e);
 		float r = 0.84f * low + 0.44f * (1 - low), g = 0.92f * low + 0.74f * (1 - low), b = 0.97f * low + 0.92f * (1 - low);
 		r += (0.32f - r) * high;
 		g += (0.58f - g) * high;
 		b += (0.88f - b) * high;
 		// (r9: r6's 0.30 moved the hue 3 degrees, Fable asked 8-10)
-		return new float[] {r, g, b, 0.55f + 0.10f * low};
+		out[0] = r; out[1] = g; out[2] = b; out[3] = 0.55f + 0.10f * low;
 	}
 
 	/** A ring of quads from elevation `lo` to `hi` (degrees) in `steps`, its alpha going from `aLo` to `aHi`. */
