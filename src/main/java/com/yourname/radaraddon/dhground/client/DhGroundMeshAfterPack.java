@@ -732,6 +732,7 @@ public final class DhGroundMeshAfterPack {
 				if (edgeField(main)) GL20.glUniform1i(uEdgeReady, 1);
 			}
 			GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, 3);
+			FarFxDepth.publish(meshDepthTex, meshNear, meshFar);
 		} finally {
 			if(oldMacroBinding>=0){
 				GL13.glActiveTexture(GL13.GL_TEXTURE0+10);

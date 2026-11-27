@@ -1,0 +1,15 @@
+#version 150
+in vec3 Position;
+in vec4 Color;
+uniform mat4 ModelViewMat;
+uniform mat4 ProjMat;
+out vec4 tint;
+out float axial;
+void main() {
+    vec4 clip = ProjMat * ModelViewMat * vec4(Position, 1.0);
+    axial = clip.w;
+    // Preserve the true perspective interpolation and clamp only the far clip coordinate.
+    clip.z = min(clip.z, clip.w);
+    gl_Position = clip;
+    tint = Color;
+}

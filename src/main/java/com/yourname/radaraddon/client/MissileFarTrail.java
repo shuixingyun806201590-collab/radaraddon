@@ -16,12 +16,15 @@ import net.minecraftforge.event.level.LevelEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import org.joml.Vector3f;
+import com.yourname.radaraddon.dhground.client.FarFxDepth;
+import net.minecraftforge.eventbus.api.EventPriority;
 import java.util.*;
 
 /** Cosmetic, world-space history: independent of client projectile ticking and chunk availability. */
 @Mod.EventBusSubscriber(modid=RadarAddonMod.MOD_ID,value=Dist.CLIENT)
 public final class MissileFarTrail {
  private static final ImmediateMeshGuard MESH=ImmediateMeshGuard.worldColor("missileFarTrail",262144);
+ private static final ImmediateMeshGuard DEPTH_MESH=new ImmediateMeshGuard("terrainMissileTrail",262144);
  private static final Map<UUID,MissileFarTrailTrack> TRACKS=new LinkedHashMap<>();
  private static final List<MissileTrailSegment> SEGMENTS=new ArrayList<>();
  private static final int MAX_TRACKS=96,MAX_SEGMENTS=2048;
@@ -63,19 +66,27 @@ public final class MissileFarTrail {
  }
  @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut e){clear();}
  @SubscribeEvent public static void unload(LevelEvent.Unload e){if(e.getLevel()==world)clear();}
- @SubscribeEvent public static void render(RenderLevelStageEvent e){
-  if(e.getStage()!=RenderLevelStageEvent.Stage.AFTER_PARTICLES||!ensureWorld()||TRACKS.isEmpty()||com.yourname.radaraddon.client.perf.GpuProbe.off(com.yourname.radaraddon.client.perf.GpuProbe.AB_TRAILS))return;
+ @SubscribeEvent(priority=EventPriority.LOWEST) public static void render(RenderLevelStageEvent e){
+  if (e.getStage()!=RenderLevelStageEvent.Stage.AFTER_PARTICLES && e.getStage()!=RenderLevelStageEvent.Stage.AFTER_LEVEL) return;
+  if (!ensureWorld() || TRACKS.isEmpty()) return;
+  boolean terrain = FarFxDepth.enabled();
+  if (terrain) FarFxDepth.request();
+  if (e.getStage() != (terrain ? RenderLevelStageEvent.Stage.AFTER_LEVEL : RenderLevelStageEvent.Stage.AFTER_PARTICLES) ||com.yourname.radaraddon.client.perf.GpuProbe.off(com.yourname.radaraddon.client.perf.GpuProbe.AB_TRAILS))return;
   com.yourname.radaraddon.client.perf.GpuProbe.begin(com.yourname.radaraddon.client.perf.GpuProbe.TRAILS);
   try{trails(e);}finally{com.yourname.radaraddon.client.perf.GpuProbe.end(com.yourname.radaraddon.client.perf.GpuProbe.TRAILS);}
  }
  private static void trails(RenderLevelStageEvent e){
-  if(!MESH.tryEnter())return;
+  boolean masked = FarFxDepth.enabled() && FarFxDepth.available();
+  ImmediateMeshGuard mesh = masked ? DEPTH_MESH : MESH;
+  if(!mesh.tryEnter())return;
   var pose=e.getPoseStack();pose.pushPose();
-  int oldTexture=RenderSystem.getShaderTexture(0);
+  int oldTexture=RenderSystem.getShaderTexture(0), oldDepth=RenderSystem.getShaderTexture(1);
+  var oldShader=RenderSystem.getShader();
+  int oldFunc=org.lwjgl.opengl.GL11.glGetInteger(org.lwjgl.opengl.GL11.GL_DEPTH_FUNC);
   try{
    var mc=Minecraft.getInstance();Vec3 camera=e.getCamera().getPosition();double now=world.getGameTime()+e.getPartialTick();
    // Out to MissileTrailStyle.VIEW (5 km) whatever the view distance: vertices past the far plane are pulled onto it along their ray.
-   MissileTrailMesh.farCap(mc.gameRenderer.getDepthFar()*.9);
+   MissileTrailMesh.farCap(masked ? Double.POSITIVE_INFINITY : mc.gameRenderer.getDepthFar()*.9);
    Vector3f r=new Vector3f(1,0,0).rotate(e.getCamera().rotation()),u=new Vector3f(0,1,0).rotate(e.getCamera().rotation());
    Vec3 right=new Vec3(r.x,r.y,r.z),up=new Vec3(u.x,u.y,u.z);
    SEGMENTS.clear();VISIBLE.clear();
@@ -106,11 +117,11 @@ public final class MissileFarTrail {
    }
    SEGMENTS.addAll(VISIBLE);VISIBLE.clear();
    SEGMENTS.sort(Comparator.comparingDouble(MissileTrailSegment::distanceSquared).reversed());
-   RenderSystem.enableBlend();RenderSystem.defaultBlendFunc();RenderSystem.enableDepthTest();RenderSystem.depthMask(false);RenderSystem.disableCull();
-   RenderSystem.setShader(GameRenderer::getPositionColorShader);RenderSystem.setShaderColor(1,1,1,1);
-   var out=MESH.begin(VertexFormat.Mode.TRIANGLES,DefaultVertexFormat.POSITION_COLOR);var mat=pose.last().pose();
+   RenderSystem.enableBlend();RenderSystem.defaultBlendFunc();RenderSystem.enableDepthTest();RenderSystem.depthFunc(org.lwjgl.opengl.GL11.GL_LEQUAL);RenderSystem.depthMask(false);RenderSystem.disableCull();
+   if (masked) FarFxDepth.shader(false,0f); else RenderSystem.setShader(GameRenderer::getPositionColorShader);RenderSystem.setShaderColor(1,1,1,1);
+   var out=mesh.begin(VertexFormat.Mode.TRIANGLES,DefaultVertexFormat.POSITION_COLOR);var mat=pose.last().pose();
    for(var s:SEGMENTS)MissileTrailMesh.smoke(out,mat,s);
-   MESH.drawIfBuilding();
+   mesh.drawIfBuilding();
    int setting=mc.options.particles().get()==ParticleStatus.MINIMAL?2:mc.options.particles().get()==ParticleStatus.DECREASED?1:0;
    int budget=MissileTrailStyle.detailBudget(setting);
    // Allocate detail near-to-far, render it far-to-near. Budget is global across all missiles.
@@ -119,12 +130,12 @@ public final class MissileFarTrail {
         (s.widthA()+s.widthB())*.5,Math.sqrt(s.distanceSquared()));
     DETAILS[i]=Math.min(budget,wanted);budget-=DETAILS[i];
    }
-   RenderSystem.setShader(GameRenderer::getPositionTexColorShader);RenderSystem.setShaderTexture(0,SMOKE);
-   out=MESH.beginWorldTexture(VertexFormat.Mode.TRIANGLES);
+   if (masked) FarFxDepth.shader(true,0f); else RenderSystem.setShader(GameRenderer::getPositionTexColorShader);RenderSystem.setShaderTexture(0,SMOKE);
+   out=mesh.beginWorldTexture(VertexFormat.Mode.TRIANGLES);
    for(int i=0;i<SEGMENTS.size();i++)MissileTrailMesh.billows(out,mat,SEGMENTS.get(i),right,up,DETAILS[i]);
-   MESH.drawIfBuilding();
-   RenderSystem.setShader(GameRenderer::getPositionColorShader);
-   out=MESH.begin(VertexFormat.Mode.TRIANGLES,DefaultVertexFormat.POSITION_COLOR);
+   mesh.drawIfBuilding();
+   if (masked) FarFxDepth.shader(false,0f); else RenderSystem.setShader(GameRenderer::getPositionColorShader);
+   out=mesh.begin(VertexFormat.Mode.TRIANGLES,DefaultVertexFormat.POSITION_COLOR);
    for(var t:TRACKS.values()){
     if(!t.powered||t.count<2||!t.joined[t.prev(0)])continue;
     float fresh=(float)Math.max(0,1-(now-t.receivedTick)/6);if(fresh<=0)continue;
@@ -136,15 +147,15 @@ public final class MissileFarTrail {
     MissileTrailMesh.flame(out,mat,head.subtract(camera),head.subtract(delta.normalize().scale(length)).subtract(camera),right,
         fresh*(float)Math.min(1,distance/48)*(float)Math.max(0,Math.min(1,(MissileTrailStyle.VIEW-distance)/200)),distance);
    }
-   MESH.drawIfBuilding();
+   mesh.drawIfBuilding();
   }catch(RuntimeException ex){
-   MESH.discardQuiet();long now=System.currentTimeMillis();
+   mesh.discardQuiet();long now=System.currentTimeMillis();
    if(now-lastError>10000){lastError=now;RadarAddonMod.LOGGER.error("Missile trail render failed",ex);}
   }finally{
    MissileTrailMesh.farCap(Double.POSITIVE_INFINITY);
-   RenderSystem.setShaderTexture(0,oldTexture);
+   RenderSystem.setShaderTexture(0,oldTexture);RenderSystem.setShaderTexture(1,oldDepth);RenderSystem.setShader(()->oldShader);RenderSystem.depthFunc(oldFunc);
    RenderSystem.depthMask(true);RenderSystem.enableCull();RenderSystem.defaultBlendFunc();RenderSystem.disableBlend();RenderSystem.setShaderColor(1,1,1,1);
-   pose.popPose();MESH.exit();
+   pose.popPose();mesh.exit();
   }
  }
 }

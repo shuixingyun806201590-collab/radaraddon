@@ -7,7 +7,7 @@ import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 
 @OnlyIn(Dist.CLIENT)
-public class ExplosionSmallParticle extends TextureSheetParticle {
+public class ExplosionSmallParticle extends com.yourname.radaraddon.bread.client.particle.DetachedBreadExplosionParticle {
     private final SpriteSet spriteSet;
     
     protected ExplosionSmallParticle(ClientLevel level, double x, double y, double z, double vx, double vy, double vz, SpriteSet spriteSet) {

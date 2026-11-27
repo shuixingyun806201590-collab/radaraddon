@@ -227,7 +227,7 @@ public final class ParticleWaterDepth {
 		}
 	}
 
-	static boolean skipFrame() {
+	public static boolean skipFrame() {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc == null || mc.level == null || mc.player == null) return true;
 		if (!"net.minecraft.client.multiplayer.ClientLevel".equals(mc.level.getClass().getName())) return true;

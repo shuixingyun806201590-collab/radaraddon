@@ -1,6 +1,8 @@
 package com.yourname.radaraddon.bread.client.particle;
 
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.yourname.radaraddon.client.FarExplosionDraw;
+import com.yourname.radaraddon.dhground.client.FarFxDepth;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
@@ -14,6 +16,7 @@ import net.minecraftforge.api.distmarker.OnlyIn;
 @OnlyIn(Dist.CLIENT)
 public abstract class DetachedBreadExplosionParticle extends TextureSheetParticle {
     private boolean detached;
+    private long queuedFrame = Long.MIN_VALUE;
 
     protected DetachedBreadExplosionParticle(ClientLevel level, double x, double y, double z) {
         super(level, x, y, z);
@@ -32,7 +35,21 @@ public abstract class DetachedBreadExplosionParticle extends TextureSheetParticl
 
     @Override
     public void render(VertexConsumer buffer, Camera camera, float partialTick) {
-        if (!detached) {
+        var eye = camera.getPosition();
+        double cutoff = Minecraft.getInstance().options.getEffectiveRenderDistance() * 8.0;
+        if (eye.distanceToSqr(x,y,z) > cutoff * cutoff && FarFxDepth.enabled()) {
+            FarFxDepth.request();
+            if (queuedFrame != FarExplosionDraw.frame()) {
+                queuedFrame = FarExplosionDraw.frame();
+                FarExplosionDraw.add(this);
+            }
+            return;
+        }
+        renderForTerrain(buffer,camera,partialTick,false);
+    }
+
+    public final void renderForTerrain(VertexConsumer buffer, Camera camera, float partialTick, boolean masked) {
+        if (masked || !detached) {
             super.render(buffer, camera, partialTick);
             return;
         }

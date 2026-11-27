@@ -45,7 +45,7 @@ public final class DhGroundComposite {
 	static long fabulousNoTarget;
 
 	// ---- frame buffer: the main colour texture + a depth renderbuffer of ours
-	private static int fbo, depthRb, fboColour = -1, fboW, fboH;
+	private static int fbo, depthTexture, fboColour = -1, fboW, fboH;
 	private static boolean fboBroken;
 
 	/** Each AFTER_SKY first: no composite until {@link #decide} says so (the mesh off, another dimension, a shader pack). */
@@ -108,16 +108,18 @@ public final class DhGroundComposite {
 		int w = main.width, h = main.height, colour = main.getColorTextureId();
 		if (w <= 0 || h <= 0 || colour <= 0) return false;
 		if (fbo != 0 && w == fboW && h == fboH && colour == fboColour) return true;
-		int wasDraw = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING), wasRead = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING), wasRb = GL11.glGetInteger(GL30.GL_RENDERBUFFER_BINDING);
+		int wasDraw = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING), wasRead = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING), wasTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
 		try {
 			if (fbo == 0) fbo = GL30.glGenFramebuffers();
-			if (depthRb == 0) depthRb = GL30.glGenRenderbuffers();
-			if (fbo == 0 || depthRb == 0) throw new IllegalStateException("composite framebuffer allocation failed");
-			GL30.glBindRenderbuffer(GL30.GL_RENDERBUFFER, depthRb);
-			GL30.glRenderbufferStorage(GL30.GL_RENDERBUFFER, GL30.GL_DEPTH_COMPONENT24, w, h);
+			if (depthTexture == 0) depthTexture = GL11.glGenTextures();
+			if (fbo == 0 || depthTexture == 0) throw new IllegalStateException("composite framebuffer allocation failed");
+			GL11.glBindTexture(GL11.GL_TEXTURE_2D, depthTexture);
+			GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST);
+			GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
+			GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL30.GL_DEPTH_COMPONENT24, w, h, 0, GL11.GL_DEPTH_COMPONENT, GL11.GL_UNSIGNED_INT, 0L);
 			GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, fbo);
 			GL30.glFramebufferTexture2D(GL30.GL_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D, colour, 0);
-			GL30.glFramebufferRenderbuffer(GL30.GL_FRAMEBUFFER, GL30.GL_DEPTH_ATTACHMENT, GL30.GL_RENDERBUFFER, depthRb);
+			GL30.glFramebufferTexture2D(GL30.GL_FRAMEBUFFER, GL30.GL_DEPTH_ATTACHMENT, GL11.GL_TEXTURE_2D, depthTexture, 0);
 			int status = GL30.glCheckFramebufferStatus(GL30.GL_FRAMEBUFFER);
 			if (status != GL30.GL_FRAMEBUFFER_COMPLETE) {
 				fboBroken = true;
@@ -129,7 +131,7 @@ public final class DhGroundComposite {
 			RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH composite: framebuffer setup failed; the legacy way", ex);
 			return false;
 		} finally {
-			GL30.glBindRenderbuffer(GL30.GL_RENDERBUFFER, wasRb);
+			GL11.glBindTexture(GL11.GL_TEXTURE_2D, wasTexture);
 			GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, wasDraw);
 			GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, wasRead);
 		}
@@ -140,6 +142,8 @@ public final class DhGroundComposite {
 	}
 
 	/** Bind ours for drawing (the caller has saved the GL state); clearDepth: pass G (W keeps G's depth: the mesh's hills over its water). */
+	static int terrainDepth() { return depthTexture; }
+
 	static void bind(boolean clearDepth) {
 		GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, fbo);
 		GL11.glViewport(0, 0, fboW, fboH);
@@ -551,10 +555,10 @@ public final class DhGroundComposite {
 	static long releases;
 
 	static void release() {
-		if (fbo == 0 && depthRb == 0 && program == 0 && Q[PASS_G][0] == 0 && Q[PASS_W][0] == 0) return;
+		if (fbo == 0 && depthTexture == 0 && program == 0 && Q[PASS_G][0] == 0 && Q[PASS_W][0] == 0) return;
 		if (fbo != 0) GL30.glDeleteFramebuffers(fbo);
-		if (depthRb != 0) GL30.glDeleteRenderbuffers(depthRb);
-		fbo = depthRb = 0;
+		if (depthTexture != 0) GL11.glDeleteTextures(depthTexture);
+		fbo = depthTexture = 0;
 		if (ownProgram != 0) org.lwjgl.opengl.GL20.glDeleteProgram(ownProgram);
 		if (ownFbo != 0) GL30.glDeleteFramebuffers(ownFbo);
 		if (gTex != 0) GL11.glDeleteTextures(gTex);

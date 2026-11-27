@@ -1,0 +1,72 @@
+package com.yourname.radaraddon.client;
+
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.VertexFormat;
+import com.yourname.radaraddon.bread.client.particle.DetachedBreadExplosionParticle;
+import com.yourname.radaraddon.dhground.client.FarFxDepth;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.renderer.texture.TextureAtlas;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.RenderLevelStageEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import org.lwjgl.opengl.GL11;
+import java.util.ArrayList;
+
+/** Reuse the native particle's current sprite and billboard after terrain depth is ready. */
+@Mod.EventBusSubscriber(modid="radaraddon", value=Dist.CLIENT)
+public final class FarExplosionDraw {
+    private static final ImmediateMeshGuard MESH = new ImmediateMeshGuard("terrainExplosion", 32768);
+    private static final ArrayList<DetachedBreadExplosionParticle> QUEUE = new ArrayList<>();
+    private static long frame;
+    private FarExplosionDraw() {}
+
+    public static long frame() { return frame; }
+    public static void add(DetachedBreadExplosionParticle p) { QUEUE.add(p); }
+
+    @SubscribeEvent(priority=EventPriority.LOWEST)
+    public static void stage(RenderLevelStageEvent e) {
+        var stage = e.getStage();
+        if (stage != RenderLevelStageEvent.Stage.AFTER_SKY && stage != RenderLevelStageEvent.Stage.AFTER_LEVEL) return;
+        if (com.yourname.radaraddon.client.ParticleWaterDepth.skipFrame() || ShaderPipelineCompat.shadowPass()) return;
+        if (stage == RenderLevelStageEvent.Stage.AFTER_SKY) {
+            QUEUE.clear();
+            frame++;
+            return;
+        }
+        if (QUEUE.isEmpty() || !MESH.tryEnter()) return;
+        var matrices = RenderSystem.getModelViewStack();
+        var oldShader = RenderSystem.getShader();
+        int atlas = RenderSystem.getShaderTexture(0), depth = RenderSystem.getShaderTexture(1), light = RenderSystem.getShaderTexture(2);
+        boolean oldMask = GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK);
+        boolean oldBlend = GL11.glIsEnabled(GL11.GL_BLEND), oldCull = GL11.glIsEnabled(GL11.GL_CULL_FACE);
+        boolean oldDepth = GL11.glIsEnabled(GL11.GL_DEPTH_TEST);
+        int oldFunc = GL11.glGetInteger(GL11.GL_DEPTH_FUNC);
+        matrices.pushPose();
+        try {
+            matrices.mulPoseMatrix(e.getPoseStack().last().pose());
+            RenderSystem.applyModelViewMatrix();
+            RenderSystem.enableDepthTest(); RenderSystem.depthFunc(GL11.GL_LEQUAL);
+            RenderSystem.depthMask(false); RenderSystem.disableBlend(); RenderSystem.disableCull();
+            boolean masked = FarFxDepth.available();
+            Minecraft.getInstance().gameRenderer.lightTexture().turnOnLightLayer();
+            if (masked) FarFxDepth.particleShader();
+            else RenderSystem.setShader(GameRenderer::getParticleShader);
+            RenderSystem.setShaderTexture(0, TextureAtlas.LOCATION_PARTICLES);
+            var buffer = MESH.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.PARTICLE);
+            for (var p : QUEUE) if (p.isAlive()) p.renderForTerrain(buffer,e.getCamera(),e.getPartialTick(),masked);
+            MESH.drawIfBuilding();
+        } finally {
+            MESH.discardQuiet(); MESH.exit(); QUEUE.clear();
+            matrices.popPose(); RenderSystem.applyModelViewMatrix();
+            RenderSystem.setShaderTexture(0,atlas); RenderSystem.setShaderTexture(1,depth); RenderSystem.setShaderTexture(2,light);
+            RenderSystem.setShader(()->oldShader); RenderSystem.depthMask(oldMask); RenderSystem.depthFunc(oldFunc);
+            if (oldBlend) RenderSystem.enableBlend(); else RenderSystem.disableBlend();
+            if (oldCull) RenderSystem.enableCull(); else RenderSystem.disableCull();
+            if (oldDepth) RenderSystem.enableDepthTest(); else RenderSystem.disableDepthTest();
+        }
+    }
+}

@@ -36,6 +36,9 @@ public final class DhGroundMeshShader {
 
 	@SubscribeEvent
 	public static void register(RegisterShadersEvent e) throws IOException {
+		e.registerShader(new ShaderInstance(e.getResourceProvider(), new ResourceLocation("radaraddon", "far_fx_color"), DefaultVertexFormat.POSITION_COLOR), s -> FarFxDepth.color = s);
+		e.registerShader(new ShaderInstance(e.getResourceProvider(), new ResourceLocation("radaraddon", "far_fx_tex"), DefaultVertexFormat.POSITION_TEX_COLOR), s -> FarFxDepth.tex = s);
+		e.registerShader(new ShaderInstance(e.getResourceProvider(), new ResourceLocation("radaraddon", "far_fx_particle"), DefaultVertexFormat.PARTICLE), s -> FarFxDepth.particle = s);
 		e.registerShader(new ShaderInstance(e.getResourceProvider(), new ResourceLocation("radaraddon", "far_mesh"), FORMAT), s -> shader = s);
 		e.registerShader(new ShaderInstance(e.getResourceProvider(), new ResourceLocation("radaraddon", "far_cloud"), DefaultVertexFormat.POSITION_COLOR), s -> cloud = s);
 		e.registerShader(new ShaderInstance(e.getResourceProvider(), new ResourceLocation("radaraddon", "far_high_sky"), DefaultVertexFormat.POSITION_COLOR), s -> highSky = s);

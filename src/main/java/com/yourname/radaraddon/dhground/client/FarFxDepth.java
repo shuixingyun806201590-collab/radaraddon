@@ -1,0 +1,80 @@
+package com.yourname.radaraddon.dhground.client;
+
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.yourname.radaraddon.client.ShaderPipelineCompat;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.ShaderInstance;
+import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL30;
+
+/** Render-thread view of the terrain depth belonging to this camera and frame. */
+public final class FarFxDepth {
+    static ShaderInstance color, tex, particle;
+    private static int depth, legacy, width, height, demand;
+    private static float near, far;
+    private static ClientLevel level;
+    private FarFxDepth() {}
+
+    static void beginFrame() {
+        if (com.yourname.radaraddon.client.ParticleWaterDepth.skipFrame() || ShaderPipelineCompat.shadowPass()) return;
+        depth = 0;
+        level = Minecraft.getInstance().level;
+        if (demand > 0) demand--;
+    }
+    static void publish(int texture, float nearPlane, float farPlane) {
+        if (com.yourname.radaraddon.client.ParticleWaterDepth.skipFrame() || ShaderPipelineCompat.shadowPass()) return;
+        depth = texture;
+        near = nearPlane;
+        far = farPlane;
+    }
+    public static boolean available() {
+        return depth != 0 && color != null && tex != null && particle != null && near > 0 && far > near
+            && level != null && level == Minecraft.getInstance().level;
+    }
+    public static boolean enabled() {
+        return color != null && tex != null && particle != null && DhGroundMesh.on()
+            && !com.yourname.radaraddon.client.ParticleWaterDepth.skipFrame() && !ShaderPipelineCompat.shadowPass();
+    }
+    public static void request() { demand = 3; }
+
+    /** Legacy terrain is drawn to the main target and then clears its depth. Only copy for visible effects. */
+    static void keepLegacyDepth(float n, float f) {
+        if (demand == 0 || !enabled()) return;
+        var main = Minecraft.getInstance().getMainRenderTarget();
+        int oldRead = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
+        int oldTex = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        try {
+            GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, main.frameBufferId);
+            if (legacy == 0) legacy = GL11.glGenTextures();
+            GL11.glBindTexture(GL11.GL_TEXTURE_2D, legacy);
+            if (width != main.width || height != main.height) {
+                width = main.width; height = main.height;
+                GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST);
+                GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
+                GL11.glCopyTexImage2D(GL11.GL_TEXTURE_2D, 0, GL30.GL_DEPTH_COMPONENT24, 0, 0, width, height, 0);
+            } else GL11.glCopyTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, 0, 0, width, height);
+            publish(legacy, n, f);
+        } finally {
+            GL11.glBindTexture(GL11.GL_TEXTURE_2D, oldTex);
+            GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, oldRead);
+        }
+    }
+    static void release() {
+        depth = 0; level = null; demand = 0;
+        if (legacy != 0) GL11.glDeleteTextures(legacy);
+        legacy = width = height = 0;
+    }
+    public static void shader(boolean textured, float cutoff) {
+        bind(textured ? tex : color, cutoff);
+    }
+    public static void particleShader() { bind(particle, .1f); }
+    private static void bind(ShaderInstance shader, float cutoff) {
+        var main = Minecraft.getInstance().getMainRenderTarget();
+        RenderSystem.setShader(() -> shader);
+        RenderSystem.setShaderTexture(1, depth);
+        shader.safeGetUniform("MeshPlanes").set(near, far);
+        shader.safeGetUniform("FxViewport").set((float)main.viewWidth, (float)main.viewHeight);
+        shader.safeGetUniform("AlphaCutoff").set(cutoff);
+    }
+}

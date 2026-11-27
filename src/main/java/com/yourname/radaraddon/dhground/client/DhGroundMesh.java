@@ -346,6 +346,8 @@ public final class DhGroundMesh {
 			if (now.contains(e.getKey()) || above.contains(e.getKey()) || drawn.contains(e.getKey())) continue;
 			pruned++;
 			REQUEST_HAVE.remove(e.getKey().longValue());
+			CAME.remove(e.getKey());
+			FIRST_LIVE.remove(e.getKey());
 			// (Fable 11-24, "same input, same picture": a tile still in its tier's buffer on the GPU keeps its colour block until
 			// that buffer is replaced; given back at once, the block went to another tile and the old buffer drew this place in
 			// that tile's colours till the swap, a near tile showing one of two looks by when the picture was taken)
@@ -377,10 +379,11 @@ public final class DhGroundMesh {
 		order = com.yourname.radaraddon.dhground.DhGroundCover.byWay(keys, cam.x, cam.z, wayX, wayZ, lead, from + 1);
 		redrawSoon = true;
 		near(cam);
-		CAME.keySet().retainAll(HAVE.keySet());
-		// (memory 11-24: these two grew with every tile ever seen, never pruned (FIRST_LIVE not even on leaving the world): kept to
-		// the tiles had, and the asks still wanted or above; a tile had again later fades in again, as a new one)
-		FIRST_LIVE.keySet().retainAll(HAVE.keySet());
+		for (var it = ABSENT_LIVE.iterator(); it.hasNext();) {
+			long key = it.nextLong();
+			if (!REQUEST_HAVE.contains(key)) FIRST_LIVE.remove(key);
+		}
+		ABSENT_LIVE.clear();
 		// Walk the primitive keys directly (the slow-frame stack identified this cleanup).
 		// Keep the exact wanted/stand-in retention rule and do not change request order.
 		for (var it = EVER_ASKED.iterator(); it.hasNext();) {
@@ -741,6 +744,7 @@ public final class DhGroundMesh {
 	private static void render(RenderLevelStageEvent e) {
 		if (e.getStage() == RenderLevelStageEvent.Stage.AFTER_SKY) {
 			frames++;
+			FarFxDepth.beginFrame();
 			compFrame = false;
 			dhFrame = false;
 			dhReady = false;
@@ -1041,7 +1045,10 @@ public final class DhGroundMesh {
 			DhGroundMeshAfterPack.end(camView, camProj, dip, fog, bend / (2 * planet), curveFrom);
 		}
 		// (everything drawn after this is drawn over the mesh)
-		else RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
+		else {
+			FarFxDepth.keepLegacyDepth(near, far);
+			RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
+		}
 		} finally {
 			try {
 				if (afterPack) DhGroundMeshAfterPack.abort();
@@ -1307,6 +1314,7 @@ public final class DhGroundMesh {
 				}
 			}
 		}
+		if (ok && water) FarFxDepth.publish(DhGroundComposite.terrainDepth(), compNear, compFar);
 		if (!ok) {
 			compFrame = false;
 			DhGroundComposite.failed(water ? "water pass" : "ground pass");
@@ -1767,6 +1775,8 @@ public final class DhGroundMesh {
 	}
 	/** When each tile came (for come -> on screen: the last LAT_KEPT delays, ns). */
 	private static final Map<Long, Long> CAME = new HashMap<>();
+	// A completed worker result can publish a fade timestamp after its tile was evicted.
+	private static final it.unimi.dsi.fastutil.longs.LongOpenHashSet ABSENT_LIVE = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
 	private static final int LAT_KEPT = 1024;
 	private static final long[] LAT = new long[LAT_KEPT];
 	private static int latN;
@@ -2057,7 +2067,9 @@ public final class DhGroundMesh {
 				LIVE_KEYS[t] = nowLive;
 				int liveNow = fadeNow();
 				LIVE_AT[t] = liveNow;
-				for (long k : nowLive) FIRST_LIVE.putIfAbsent(k, liveNow);
+				for (long k : nowLive) {
+					if (FIRST_LIVE.putIfAbsent(k, liveNow) == null && !REQUEST_HAVE.contains(k)) ABSENT_LIVE.add(k);
+				}
 				// (FM2-1b: the tiles this buffer drew, and the morphs it carries, from now; DhGroundMeshTruth)
 				@SuppressWarnings("unchecked")
 				Map<Long, DhGroundTile> drew = (Map<Long, DhGroundTile>) r[11];
@@ -2187,6 +2199,7 @@ public final class DhGroundMesh {
 		java.util.Arrays.fill(BUILD_RETRY_AT, 0);
 		java.util.Arrays.fill(UPLOAD_BLOCKED, false);
 		java.util.Arrays.fill(BUILD_SINCE, 0);
+		FarFxDepth.release();
 		HAVE.clear();
 		REQUEST_HAVE.clear();
 		RELEASE_LATER.clear();
@@ -2198,6 +2211,7 @@ public final class DhGroundMesh {
 		drawn = new HashSet<>();
 		EVER_ASKED.clear();
 		FIRST_LIVE.clear();
+		ABSENT_LIVE.clear();
 		DhGroundL1Feed.forget(); // invalidate worker publication before clearing queue
 		DhGroundMacroLod.releaseTexture();
 		DhGroundMeshTruth.forget();
