@@ -31,3 +31,5 @@
 - 根因：引入提交 37cb4c87a 当时就错——提交前把类 Column 全局改名为 DhGroundDhColumn，替换波及反射字符串。首报"反射名逐一对 jar 解析通过"不实：核对的是 Check.java.txt 里手抄的一份名字，不是源码，源码从未被核对过。
 - 修复：26dbdadaa 改回真名；`tools/ai/farmesh/dhcheck/reflect_check.py` 从源码抽出全部 DH 反射（类、方法+参数类型、字段、构造器、DhSettings 配置键及其 entry 方法），用 javap 对 jar 逐一解析；`workspace.py check` 用 --auto 跑（DH_JAR / --fetch 缓存 / bench/pack-jars），无 jar 时明示 NOT RUN。旧手抄清单已删。变异：错名、错签名、错配置键均 FAIL。
 - 教训：检查必须读被检查的东西本身，不另抄一份；全局改名后跑 reflect_check 并 grep 字符串字面量；"已核对"要写明核对对象。
+
+11-27 海猴 JFR 的渲染线程命中 DhGroundCover.askOrder 的 Long.valueOf。请求端用仅渲染线程维护的原生 long 索引，后台覆盖计算读并发瓦片表的 keySet。4096 片全命中的每次扫描分配从 627184 降至 496 字节，500 组增删及在途组合的请求顺序一致。整机帧时另看[实测](../../docs/ai/tasks/2026-11-27-hse-integration.md)。
