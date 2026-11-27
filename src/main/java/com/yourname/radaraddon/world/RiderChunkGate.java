@@ -78,11 +78,12 @@ public final class RiderChunkGate {
 	}
 	private static final Map<ServerPlayer, RiderTrack> PLAYERS = new IdentityHashMap<>();
 	private static final byte[] STACK = new byte[64];
-	private static final byte FAST = 1, MUNITION = 2, OWN = 3;
+	private static final byte FAST = 1, MUNITION = 2, OWN = 3, CHUNKFREE = 4;
 	/** For OWN: the chunk the entity was in when its tick began, by its place in STACK; and how far about it the answer holds. */
 	private static final int[] OWN_X = new int[64], OWN_Z = new int[64];
 	private static final int OWN_NEAR = 2;
-	private static int ownDepth;
+	private static int ownDepth, freeDepth;
+	private static long freeAnswers, freeBlockedReads;
 	private static final net.minecraft.tags.TagKey<net.minecraft.world.entity.EntityType<?>> WEAPONS = net.minecraft.tags.TagKey.create(Registries.ENTITY_TYPE, new net.minecraft.resources.ResourceLocation(RadarAddonMod.MOD_ID, "chunkload_weapons"));
 	private static final java.util.concurrent.atomic.AtomicInteger OFF_THREAD = new java.util.concurrent.atomic.AtomicInteger();
 	private static volatile long offThreadAt;
@@ -108,6 +109,7 @@ public final class RiderChunkGate {
 			depth = 0;
 			ownDepth = 0;
 			strict = 0;
+			freeDepth = 0;
 			STRICT_READS.nextTick();
 			FastPlayerPlace.tickStart();
 			tick++;
@@ -193,7 +195,8 @@ public final class RiderChunkGate {
 		HOT = new int[0];
 		java.util.Arrays.fill(EMPTY, null);
 		server = null;
-		top = depth = strict = fastNow = ownDepth = 0;
+		top = depth = strict = fastNow = ownDepth = freeDepth = 0;
+		freeAnswers = freeBlockedReads = 0;
 		STRICT_READS.clear();
 	}
 
@@ -268,18 +271,19 @@ public final class RiderChunkGate {
 	public static void enter(Entity e, int hook) {
 		if (Thread.currentThread() != server) return;
 		hooks |= hook;
-		byte kind = munition(e) ? MUNITION : carried(e);
+		byte kind = ChunkFreeWeapons.active(e) ? CHUNKFREE : munition(e) ? MUNITION : carried(e);
 		if (top < STACK.length) {
 			STACK[top] = kind;
 			if (kind == OWN) {
 				OWN_X[top] = e.getBlockX() >> 4;
 				OWN_Z[top] = e.getBlockZ() >> 4;
 			}
-		} else if (kind == OWN) kind = 0;
+		} else if (kind == OWN || kind == CHUNKFREE) kind = 0;
 		top++;
 		if (kind == FAST) depth++;
 		else if (kind == MUNITION) strict++;
 		else if (kind == OWN) ownDepth++;
+		else if (kind == CHUNKFREE) freeDepth++;
 	}
 
 	public static void leave() {
@@ -289,6 +293,7 @@ public final class RiderChunkGate {
 		if (STACK[top] == FAST) depth--;
 		else if (STACK[top] == MUNITION) strict--;
 		else if (STACK[top] == OWN) ownDepth--;
+		else if (STACK[top] == CHUNKFREE) freeDepth--;
 	}
 
 	/**
@@ -296,6 +301,18 @@ public final class RiderChunkGate {
 	 * mod's own weapons (the entity tag radaraddon:chunkload_weapons). While one of them is being ticked the gate is shut,
 	 * wherever it is: its reads load the chunk and wait for it, as vanilla has it.
 	 */
+	/** Only the innermost entity's own scope may use the new answer. Nested player/CC/vanilla projectile scopes do not inherit it. */
+	public static boolean chunkFree() {
+		return ChunkFreePolicy.scope(Thread.currentThread() == server, top, STACK.length,
+				top > 0 && top <= STACK.length && STACK[top - 1] == CHUNKFREE, freeDepth, strict, OFF_THREAD.get());
+	}
+
+	public static void countChunkFreeAnswer() { freeAnswers++; }
+	public static void noteChunkFreeBlocked() {
+		if (Thread.currentThread() == server && top > 0 && top <= STACK.length && STACK[top - 1] == CHUNKFREE) freeBlockedReads++;
+	}
+	public static String chunkFreeReport() { return "empty=" + freeAnswers + " blocked=" + freeBlockedReads; }
+
 	public static boolean munition(Entity e) {
 		return e instanceof net.minecraft.world.entity.projectile.Projectile || e != null && e.getType().is(WEAPONS);
 	}

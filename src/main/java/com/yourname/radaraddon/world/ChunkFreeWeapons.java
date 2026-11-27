@@ -1,0 +1,199 @@
+package com.yourname.radaraddon.world;
+
+import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.WeaponFlightChunkSupport;
+import com.yourname.radaraddon.munition.terrain.AmmoBaseHeightService;
+import com.yourname.radaraddon.munition.terrain.AmmoHeightSample;
+import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
+import com.yourname.radaraddon.vs2.VsAheadConfig;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerChunkCache;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.TagsUpdatedEvent;
+import net.minecraftforge.event.entity.EntityJoinLevelEvent;
+import net.minecraftforge.event.entity.EntityLeaveLevelEvent;
+import net.minecraftforge.event.level.LevelEvent;
+import net.minecraftforge.event.server.ServerAboutToStartEvent;
+import net.minecraftforge.event.server.ServerStoppedEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.registries.ForgeRegistries;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+
+/** Minecraft-only lifecycle for tagged first-party entities. No new tickets or network channel. */
+@Mod.EventBusSubscriber(modid=RadarAddonMod.MOD_ID, bus=Mod.EventBusSubscriber.Bus.FORGE)
+public final class ChunkFreeWeapons {
+    public static final TagKey<EntityType<?>> TAG = TagKey.create(Registries.ENTITY_TYPE,
+            new ResourceLocation(RadarAddonMod.MOD_ID, "chunk_free_weapons"));
+    public static final TagKey<EntityType<?>> EXEMPT = TagKey.create(Registries.ENTITY_TYPE,
+            new ResourceLocation(RadarAddonMod.MOD_ID, "far_visible_exempt"));
+    private static final ConcurrentHashMap<Level, ChunkFreeFlightTable> ACTIVE = new ConcurrentHashMap<>();
+    private static final Set<ResourceLocation> WARNED = ConcurrentHashMap.newKeySet();
+    private static volatile boolean serverReady, ticketUnexplored = true;
+    private static boolean ownsHeightService;
+    private ChunkFreeWeapons() {}
+
+    public static boolean active(Entity entity) {
+        return entity instanceof ChunkFreeAccess a && a.radaraddon$isChunkFree();
+    }
+    public static boolean skipTickets(Entity entity) {
+        return entity instanceof ChunkFreeAccess a && a.radaraddon$isChunkFree() && a.radaraddon$isChunkFreeTicketless();
+    }
+    private static boolean own(EntityType<?> type) {
+        ResourceLocation id = ForgeRegistries.ENTITY_TYPES.getKey(type);
+        return id != null && RadarAddonMod.MOD_ID.equals(id.getNamespace());
+    }
+    private static void warnMissing(EntityType<?> type) {
+        ResourceLocation id = ForgeRegistries.ENTITY_TYPES.getKey(type);
+        if (id != null && WARNED.add(id))
+            RadarAddonMod.LOGGER.warn("[HSE-FLY-1] first-party entity missing chunk_free_weapons or exemption: {}", id);
+    }
+
+    @SubscribeEvent
+    public static void startup(ServerAboutToStartEvent event) {
+        // Resolve targets after Mixin installation, before worlds/entities are loaded.
+        Entity.class.getName();
+        Projectile.class.getName();
+        ServerLevel.class.getName();
+        ServerChunkCache.class.getName();
+        serverReady = VsAheadConfig.weaponsFlyWithoutChunks() && ChunkFreeHookAudit.serverReady();
+        ticketUnexplored = VsAheadConfig.weaponsTicketUnexplored();
+        if (VsAheadConfig.weaponsFlyWithoutChunks() && !serverReady)
+            RadarAddonMod.LOGGER.warn("[HSE-FLY-1] disabled: missing lifecycle hooks mask={} expected={}",
+                    ChunkFreeHookAudit.applied(), ChunkFreeHookAudit.SERVER_MASK);
+        if (serverReady && !AmmoBaseHeightService.enabled()) {
+            AmmoBaseHeightService.setEnabled(true);
+            ownsHeightService = true;
+        }
+    }
+
+    @SubscribeEvent
+    public static void tags(TagsUpdatedEvent event) {
+        for (EntityType<?> type : ForgeRegistries.ENTITY_TYPES.getValues()) {
+            if (own(type) && type.is(WeaponFlightChunkSupport.CHUNKLOAD_WEAPONS) && !type.is(TAG) && !type.is(EXEMPT))
+                warnMissing(type);
+        }
+    }
+
+    @SubscribeEvent(priority=EventPriority.HIGHEST)
+    public static void join(EntityJoinLevelEvent event) {
+        Entity e = event.getEntity();
+        Level level = event.getLevel();
+        if (!(e instanceof ChunkFreeAccess access)) return;
+        access.radaraddon$setChunkFree(false);
+        access.radaraddon$setChunkFreeTicketless(false);
+        if (!own(e.getType())) return;
+        boolean tagged = e.getType().is(TAG);
+        if (e instanceof Projectile && !tagged && !e.getType().is(EXEMPT)) warnMissing(e.getType());
+        if (!tagged || e.getPersistentData().getBoolean("radaraddonLogicalMunition")) return;
+        boolean live = level.isClientSide || level instanceof ServerLevel sl && VS2ReflectionHelper.isLiveMinecraftLevel(sl);
+        if (!live) return;
+        boolean ready = level.isClientSide ? ChunkFreeHookAudit.clientReady() && VsAheadConfig.weaponsFlyWithoutChunks() : serverReady;
+        if (!ready) return;
+        ChunkFreeFlightTable table = ACTIVE.computeIfAbsent(level, k -> new ChunkFreeFlightTable());
+        if (!ChunkFreePolicy.admit(true, ready, true, tagged, false, live, table.entries.size())) {
+            table.overflow++;
+            return;
+        }
+        table.entries.put(e.getUUID(), new ChunkFreeFlightEntry(e));
+        access.radaraddon$setChunkFree(true);
+        if (!ticketUnexplored && level instanceof ServerLevel sl) {
+            Vec3 world = VS2ReflectionHelper.worldPosForFlightTicket(sl, e.getX(), e.getY(), e.getZ());
+            access.radaraddon$setChunkFreeTicketless(world == null ||
+                !ChunkDemand.saved(sl, net.minecraft.util.Mth.floor(world.x) >> 4,
+                                      net.minecraft.util.Mth.floor(world.z) >> 4, 0));
+        }
+    }
+
+    @SubscribeEvent
+    public static void leave(EntityLeaveLevelEvent event) {
+        ChunkFreeFlightTable table = ACTIVE.get(event.getLevel());
+        if (table == null) return;
+        Entity e = event.getEntity();
+        ChunkFreeFlightEntry entry = table.entries.get(e.getUUID());
+        if (entry != null && entry.entity.get() == e) table.entries.remove(e.getUUID(), entry);
+        // Do not clear the entity flag during vanilla's remove callback; its section status may still be read.
+    }
+
+    @SubscribeEvent(priority=EventPriority.LOWEST)
+    public static void tick(TickEvent.LevelTickEvent event) {
+        if (event.phase != TickEvent.Phase.END || !(event.level instanceof ServerLevel level) || !serverReady) return;
+        ChunkFreeFlightTable table = ACTIVE.get(level);
+        if (table == null || table.entries.isEmpty()) return;
+        for (var en : table.entries.entrySet()) {
+            ChunkFreeFlightEntry entry = en.getValue();
+            Entity e = entry.entity.get();
+            if (e == null || e.isRemoved() || e.level() != level || !active(e)
+                    || level.getEntity(en.getKey()) != e) {
+                table.entries.remove(en.getKey(), entry);
+                continue;
+            }
+            if (e.getPersistentData().getBoolean("radaraddonLogicalMunition")) continue;
+            long now = level.getGameTime();
+            if (entry.impactAt != Long.MIN_VALUE) {
+                if (ChunkFreePolicy.expire(now, entry.impactAt)) {
+                    table.forcedRemoval++;
+                    e.discard();
+                }
+                continue;
+            }
+            int cx = e.getBlockX() >> 4, cz = e.getBlockZ() >> 4;
+            if (level.getChunkSource().getChunkNow(cx, cz) != null) continue;
+            // Do not interpret VS shipyard storage coordinates as terrain.
+            if (com.yourname.radaraddon.vs2.VS2ShipOps.looksLikeShipyardCoord(e.position())) continue;
+            AmmoBaseHeightService.prefetch(level, e.position(), e.getDeltaMovement().scale(20.0));
+            AmmoHeightSample sample = AmmoBaseHeightService.lookup(level, cx, cz);
+            if (sample == null) { table.missingSamples++; continue; }
+            int ceiling = sample.maxHeight();
+            if (!ChunkFreePolicy.contact(false, true, e.getY(), ceiling)) continue;
+            entry.impactAt = now;
+            table.contacts++;
+            RiderChunkGate.enter(e, 1);
+            try {
+                Vec3 pos = new Vec3(e.getX(), ceiling, e.getZ());
+                e.setPos(pos.x, pos.y, pos.z);
+                if (e instanceof Projectile && e instanceof ChunkFreeHitAccess hit) {
+                    hit.radaraddon$chunkFreeHit(new BlockHitResult(pos, Direction.UP, BlockPos.containing(pos), false));
+                } else {
+                    // VIS-1 packet is not available on this branch; record the pending visual handoff.
+                    table.visualPending++;
+                    e.discard();
+                }
+            } finally { RiderChunkGate.leave(); }
+        }
+    }
+
+    @SubscribeEvent
+    public static void unload(LevelEvent.Unload event) {
+        if (event.getLevel() instanceof Level level) ACTIVE.remove(level);
+    }
+    @SubscribeEvent
+    public static void stop(ServerStoppedEvent event) {
+        ACTIVE.keySet().removeIf(l -> !l.isClientSide);
+        serverReady = false;
+        WARNED.clear();
+        if (ownsHeightService) AmmoBaseHeightService.setEnabled(false);
+        ownsHeightService = false;
+    }
+
+    public static String report(ServerLevel level) {
+        ChunkFreeFlightTable t = ACTIVE.get(level);
+        return "ready=" + serverReady + " hooks=" + ChunkFreeHookAudit.applied()
+                + (t == null ? " active=0" : " active=" + t.entries.size() + " overflow=" + t.overflow
+                + " contacts=" + t.contacts + " forced=" + t.forcedRemoval
+                + " missingHeight=" + t.missingSamples + " visualPending=" + t.visualPending);
+    }
+}

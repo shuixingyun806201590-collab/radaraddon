@@ -6,6 +6,10 @@
     "refmap": "mixins.radaraddon.refmap.json",
     "plugin": "com.yourname.radaraddon.mixin.RadarMixinPlugin",
     "mixins": [
+        "MixinEntityChunkFree",
+        "MixinServerLevelChunkFreeTick",
+        "MixinProjectileChunkFreeHitMoj",
+        "MixinProjectileChunkFreeHitSrg",
         "MixinEntityAircDry",
         "MixinServerChunkCacheRiderNoWait",
         "MixinEntityRiderNoSyncChunk",
@@ -178,6 +182,7 @@
         "create.MixinFlapDisplaySectionCycleLock"
     ],
     "client": [
+        "MixinTransientChunkFreeAudit",
         "client.MixinCameraAircDry",
         "client.MixinParticleEngineAircDry",
         "client.MixinParticleAircLight",

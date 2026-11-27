@@ -28,6 +28,14 @@ public abstract class MixinServerChunkCacheRiderNoWait {
 		}
 		ServerChunkCache self = (ServerChunkCache) (Object) this;
 		if (self.getChunkNow(x, z) != null) return;
+		if (self.getLevel() instanceof ServerLevel freeLevel && RiderChunkGate.chunkFree()) {
+			RiderChunkGate.countChunkFreeAnswer();
+			RiderChunkGate.sawHook(8);
+			if (create) cir.setReturnValue(RiderChunkGate.empty(freeLevel, x, z));
+			else { RiderChunkGate.countAnswered(); cir.setReturnValue(null); }
+			return;
+		}
+		RiderChunkGate.noteChunkFreeBlocked();
 		if (!(self.getLevel() instanceof ServerLevel here) || !RiderChunkGate.open(here, x, z)) {
 			RiderChunkGate.noteStrictRead(create);
 			RiderChunkGate.noteWait(x, z);

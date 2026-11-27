@@ -399,6 +399,11 @@ public final class WeaponFlightChunkSupport {
         WeaponFlightTrack t = TRACKS.computeIfAbsent(entity.getUUID(), k -> new WeaponFlightTrack());
         t.dimKey = System.identityHashCode(level.dimension());
         t.missing = 0;
+        if (com.yourname.radaraddon.world.ChunkFreeWeapons.skipTickets(entity)) {
+            dropTicket(level, t);
+            t.held = false;
+            return;
+        }
         holdAt(level, t, entity, entity.getX(), entity.getY(), entity.getZ(),
                 entity.getDeltaMovement().x, entity.getDeltaMovement().z);
     }
