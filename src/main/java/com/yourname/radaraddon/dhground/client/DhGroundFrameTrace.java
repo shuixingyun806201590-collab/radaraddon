@@ -36,7 +36,7 @@ final class DhGroundFrameTrace {
 		if(on || DhGroundSelfCheck.running()) return "[DhGround] a frame trace is already running";
 		if(Minecraft.getInstance().level==null) return "[DhGround] enter a world before tracing";
 		start(); manual=true;
-		DhGroundSeatedPlayerAudit.start();
+		DhGroundSeatedPlayerAudit.start(t0);
 		if(stacks) { sampler=new DhGroundStallSampler(Thread.currentThread(),t0); sampler.start(); }
 		return "[DhGround] frame trace started"+(stacks?" with opt-in slow-frame stacks":"")+"; fly normally, then /radar_farmesh trace stop";
 	}
@@ -112,7 +112,7 @@ final class DhGroundFrameTrace {
 		}
 		frameStart = t;
 		DhGroundFrameTail.boundary(t);
-		if(sampler!=null) sampler.boundary(t);
+		if(sampler!=null) sampler.boundary(paused ? 0 : t);
 		java.util.Arrays.fill(STAMP, -1);
 	}
 
