@@ -1014,6 +1014,7 @@ public final class DhGroundMesh {
 	private static int framePartDraws, frameShaderApplies, lastPartDraws, lastShaderApplies;
 	private static int frameDryWaterSkips, lastDryWaterSkips;
 	private static final boolean WATER_PART_CULL = !Boolean.getBoolean("radar.farmesh.opt.noWaterPartCull");
+	private static final boolean WATER_PART_CACHE = !Boolean.getBoolean("radar.farmesh.opt.noWaterPartCache");
 	@SuppressWarnings("unchecked")
 	private static final java.util.List<DhGroundMeshPart>[] WATER_LIVE = new java.util.List[DhGroundTile.TIERS];
 	private static int drawTiers(ShaderInstance shader, Matrix4f camView, Matrix4f proj, Vec3 cam, boolean afterPack) {
@@ -1025,8 +1026,14 @@ public final class DhGroundMesh {
 		int drawn = 0;
 		for (int t = 0; t < DhGroundTile.TIERS; t++) {
 			if (LIVE[t] == null || VERTICES[t] == 0) continue;
-			java.util.List<DhGroundMeshPart> parts = waterOnly && WATER_LIVE[t] != null ? WATER_LIVE[t] : LIVE[t];
-			if (waterOnly && WATER_LIVE[t] != null) frameDryWaterSkips += LIVE[t].size() - parts.size();
+			boolean cachedWater = waterOnly && WATER_PART_CACHE && WATER_LIVE[t] != null;
+			java.util.List<DhGroundMeshPart> parts = cachedWater ? WATER_LIVE[t] : LIVE[t];
+			if (cachedWater) frameDryWaterSkips += LIVE[t].size() - parts.size();
+			else if (waterOnly) {
+				boolean anyWater = false;
+				for (DhGroundMeshPart p : parts) if (p.hasWater) { anyWater = true; break; }
+				if (!anyWater) { frameDryWaterSkips += parts.size(); continue; }
+			}
 			if (parts.isEmpty()) continue;
 			double[] o = ORIGIN[t];
 			Matrix4f mv = MV.set(camView).translate((float) (o[0] - cam.x), (float) (o[1] - cam.y), (float) (o[2] - cam.z));
@@ -1113,11 +1120,11 @@ public final class DhGroundMesh {
 		float m22 = vp.m22(), m32 = vp.m32();
 		shader.safeGetUniform("FarVanillaPlanes").set(m32 / (m22 - 1f), m32 / (m22 + 1f));
 			drawTiers(shader, DH_VIEW, DH_PROJ, dhCam, false);
-			VertexBuffer.unbind();
 			DhGroundMeshDh.passes++;
 		} finally {
 			try {
-				shader.safeGetUniform("FarDh").set(0f, 0f, 0f, 0f);
+				try { shader.safeGetUniform("FarDh").set(0f, 0f, 0f, 0f); }
+				finally { VertexBuffer.unbind(); }
 			} finally {
 				try { DhGroundMeshDh.end(); }
 				finally { restoreAfterDraw(wasTex0, wasTex1, wasCull, wasBlend, wasDepthTest, wasMask); }
@@ -1834,6 +1841,8 @@ public final class DhGroundMesh {
 				long s0 = System.nanoTime();
 				// (the parts kept on in the new build are not let go)
 				int keptParts = 0;
+				// Invalidate before touching the old live list, even if retirement throws.
+				WATER_LIVE[t] = null;
 				if (LIVE[t] != null) {
 					// Parts have identity equality. Replace quadratic list membership
 					// with a temporary identity set, preserving exactly which VBOs live.
@@ -1852,9 +1861,11 @@ public final class DhGroundMesh {
 				}
 				LIVE[t] = up;
 				// Material membership is immutable for the uploaded buffers; build the filtered list only at swap.
-				java.util.List<DhGroundMeshPart> wet = new java.util.ArrayList<>();
-				for (DhGroundMeshPart p : up) if (p.hasWater) wet.add(p);
-				WATER_LIVE[t] = wet;
+				if (WATER_PART_CACHE) {
+					java.util.List<DhGroundMeshPart> wet = new java.util.ArrayList<>();
+					for (DhGroundMeshPart p : up) if (p.hasWater) wet.add(p);
+					WATER_LIVE[t] = wet;
+				}
 				Map<Long,DhGroundMeshPart> index=new HashMap<>();
 				for(DhGroundMeshPart p:up) index.put(p.group,p);
 				LIVE_GROUPS[t]=index;
