@@ -4,7 +4,7 @@ import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.dhground.DhGroundConfig;
 import com.yourname.radaraddon.dhground.DhGroundTile;
 import com.yourname.radaraddon.dhground.DhGroundTruthApply;
-import java.util.HashMap;
+import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
 
 /**
  * FM2-1b, L1 wired in (0.1.6.9, meshDhData): the mesh's sample columns past the loaded chunks read from Distant Horizons' own
@@ -37,7 +37,7 @@ public final class DhGroundL1Feed {
 	private static long lastPass;
 	private static java.util.concurrent.ExecutorService worker;
 	/** Worker thread only: a column (x, z packed) to when it was last read (found: the time; not found: minus the time). */
-	private static final HashMap<Long, Long> SEEN = new HashMap<>();
+	private static final Long2LongOpenHashMap SEEN = new Long2LongOpenHashMap();
 	private static int seenWorld, seenEpoch = -1;
 	static volatile long read, found, offered, refused, passes, passNanos, passMost;
 	private static boolean said;
@@ -132,8 +132,8 @@ public final class DhGroundL1Feed {
 							// (inside the loaded chunks the server's true columns come: L0, better than these)
 							if (Math.abs(x - cx) < loadedBlocks && Math.abs(z - cz) < loadedBlocks) continue;
 							long key = (long) x << 32 | z & 0xFFFFFFFFL, now = System.nanoTime();
-							Long seen = SEEN.get(key);
-							if (seen != null && (seen > 0 ? now - seen < AGAIN_NS : now + seen < MISSED_NS)) continue;
+							long seen = SEEN.get(key);
+							if ((seen != 0 || SEEN.containsKey(key)) && (seen > 0 ? now - seen < AGAIN_NS : now + seen < MISSED_NS)) continue;
 							long readAt = System.nanoTime();
 							int[] s = DhGroundDhTerrain.surface(level, x, z, cache);
 							long readNs = System.nanoTime() - readAt;
