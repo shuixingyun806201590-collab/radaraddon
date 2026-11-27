@@ -20,6 +20,13 @@ public final class StallSamplerCheck {
         check(DhGroundStallSampler.eligible(start,start+cap-1,limit-1));
         check(!DhGroundStallSampler.eligible(start,start+cap,0));
         check(!DhGroundStallSampler.eligible(start,start+threshold,limit));
+        long now=start+threshold;
+        check(DhGroundStallSampler.mayCapture(start,now,0,0,0,0));
+        check(!DhGroundStallSampler.mayCapture(start,now,0,DhGroundStallSampler.ATTEMPT_LIMIT,0,0));
+        check(!DhGroundStallSampler.mayCapture(start,now,0,0,DhGroundStallSampler.PER_INTERVAL,0));
+        check(!DhGroundStallSampler.mayCapture(start,now,0,0,0,now+1));
+        check(DhGroundStallSampler.mayCapture(start,now,0,0,0,now));
+        check(!DhGroundStallSampler.mayCapture(0,now,0,0,0,0));
         var lock=frame("java.util.concurrent.locks.ReentrantReadWriteLock$ReadLock","lock");
         var grid=frame("com.seibel.distanthorizons.core.util.gridList.MovableGridRingList","forEachPosOrdered");
         var other=frame("example.Grid","scan");
