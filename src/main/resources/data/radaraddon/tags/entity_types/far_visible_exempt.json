@@ -1,0 +1,13 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "radaraddon:bread_hmg_bullet",
+      "required": false
+    },
+    {
+      "id": "radaraddon:countermeasure",
+      "required": false
+    }
+  ]
+}

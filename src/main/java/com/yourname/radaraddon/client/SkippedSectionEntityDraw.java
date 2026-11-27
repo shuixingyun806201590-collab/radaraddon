@@ -29,7 +29,8 @@ public final class SkippedSectionEntityDraw {
         if(e==mc.player)return detached;
         if(e instanceof Player)return mc.player!=null && mc.player.isPassenger() && e.isPassenger()
                 && e.getRootVehicle()==mc.player.getRootVehicle();
-        return MunitionTypes.CATALOG.byEntity(e)!=null && !MunitionDisplay.drawsDetached(e.getUUID());
+        return (MunitionTypes.CATALOG.byEntity(e)!=null || com.yourname.radaraddon.weaponecho.WeaponEchoTags.visible(e))
+                && !MunitionDisplay.drawsDetached(e.getUUID());
     }
     @SubscribeEvent public static void render(RenderLevelStageEvent event){
         if(event.getStage()==RenderLevelStageEvent.Stage.AFTER_SKY){DRAWN.clear();return;}
@@ -42,7 +43,7 @@ public final class SkippedSectionEntityDraw {
             for(Entity e:mc.level.entitiesForRendering()){
                 if(!eligible(e,mc,camera.isDetached())||DRAWN.contains(e.getId()))continue;
                 var at=e.blockPosition();
-                boolean inView=d.shouldRender(e,event.getFrustum(),cam.x,cam.y,cam.z)||e.hasIndirectPassenger(mc.player);
+                boolean inView=d.shouldRender(e,event.getFrustum(),cam.x,cam.y,cam.z)||(mc.player!=null && e.hasIndirectPassenger(mc.player));
                 if(!ParachuteSkippedDraw.skippedForSection(inView,mc.level.isOutsideBuildHeight(at.getY()),mc.levelRenderer.isChunkCompiled(at)))continue;
                 int light=mc.level.hasChunkAt(at)?d.getPackedLightCoords(e,pt):LightTexture.FULL_BRIGHT;
                 any=true;

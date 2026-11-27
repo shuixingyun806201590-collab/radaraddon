@@ -16,6 +16,9 @@ public final class MunitionClientBridge {
     private static Consumer<MunitionEventPacket> eventReceiver = p -> {};
     public static void installEvent(Consumer<MunitionEventPacket> receiver) { eventReceiver=receiver; }
     public static void acceptEvent(MunitionEventPacket p) { eventReceiver.accept(p); }
+    private static Consumer<com.yourname.radaraddon.weaponecho.WeaponEchoPacket> echoReceiver=p->{};
+    public static void installEcho(Consumer<com.yourname.radaraddon.weaponecho.WeaponEchoPacket> receiver){echoReceiver=receiver;}
+    public static void acceptEcho(com.yourname.radaraddon.weaponecho.WeaponEchoPacket p){echoReceiver.accept(p);}
     private MunitionClientBridge() {}
     public static void install(Consumer<MunitionBatchPacket> packetReceiver, Predicate<UUID> tracker,
                                Predicate<Entity> writer) {

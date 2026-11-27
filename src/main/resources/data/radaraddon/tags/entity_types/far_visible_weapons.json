@@ -1,0 +1,218 @@
+{
+  "replace": false,
+  "values": [
+    "#radaraddon:chunkload_weapons",
+    {
+      "id": "radaraddon:shellrackexplodetanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:closemissile_2tanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:farmissile_2tanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:agm_3tanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:agm_4tanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:gasbombtanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:airminecanister",
+      "required": false
+    },
+    {
+      "id": "radaraddon:mortargasammoexplodeentity",
+      "required": false
+    },
+    {
+      "id": "radaraddon:mortartanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:mortarfiretanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:mortargastanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:mortarsmoketanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:mortarlaserguidedtanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:mortarairbursttanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:smokelauncherammoentity",
+      "required": false
+    },
+    {
+      "id": "radaraddon:smokelauncherammogo",
+      "required": false
+    },
+    {
+      "id": "radaraddon:fireballtanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:portableantitankrockettanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:portableantitankrockettanshe_2",
+      "required": false
+    },
+    {
+      "id": "radaraddon:guided_shell",
+      "required": false
+    },
+    {
+      "id": "radaraddon:cannon_missile",
+      "required": false
+    },
+    {
+      "id": "radaraddon:cluster_munition",
+      "required": false
+    },
+    {
+      "id": "radaraddon:cluster_sub",
+      "required": false
+    },
+    {
+      "id": "radaraddon:emp_shell",
+      "required": false
+    },
+    {
+      "id": "radaraddon:gas_shell",
+      "required": false
+    },
+    {
+      "id": "radaraddon:illumination_shell",
+      "required": false
+    },
+    {
+      "id": "radaraddon:rap_shell",
+      "required": false
+    },
+    {
+      "id": "radaraddon:tank_apfsds_round",
+      "required": false
+    },
+    {
+      "id": "radaraddon:naval_landing_pod",
+      "required": false
+    },
+    {
+      "id": "radaraddon:heavy_rocket",
+      "required": false
+    },
+    {
+      "id": "radaraddon:warium_frag",
+      "required": false
+    },
+    {
+      "id": "radaraddon:kh38mt_missile",
+      "required": false
+    },
+    {
+      "id": "radaraddon:rim162_missile",
+      "required": false
+    },
+    {
+      "id": "radaraddon:sm6_missile",
+      "required": false
+    },
+    {
+      "id": "radaraddon:ld10_missile",
+      "required": false
+    },
+    {
+      "id": "radaraddon:kh58_missile",
+      "required": false
+    },
+    {
+      "id": "radaraddon:kh31p_missile",
+      "required": false
+    },
+    {
+      "id": "radaraddon:aim54c_missile",
+      "required": false
+    },
+    {
+      "id": "radaraddon:aim260a_missile",
+      "required": false
+    },
+    {
+      "id": "radaraddon:r37m_missile",
+      "required": false
+    },
+    {
+      "id": "radaraddon:s400_40n6_missile",
+      "required": false
+    },
+    {
+      "id": "radaraddon:s400_48n6_missile",
+      "required": false
+    },
+    {
+      "id": "radaraddon:s400_9m96e2_missile",
+      "required": false
+    },
+    {
+      "id": "radaraddon:patriot_pac2_missile",
+      "required": false
+    },
+    {
+      "id": "radaraddon:patriot_pac3_mse_missile",
+      "required": false
+    },
+    {
+      "id": "radaraddon:kh35u_missile",
+      "required": false
+    },
+    {
+      "id": "radaraddon:kh32_missile",
+      "required": false
+    },
+    {
+      "id": "radaraddon:vikhr_missile",
+      "required": false
+    },
+    {
+      "id": "radaraddon:s25o_rocket",
+      "required": false
+    },
+    {
+      "id": "radaraddon:ww2_contact_mine_entity",
+      "required": false
+    },
+    {
+      "id": "radaraddon:mk62_mine_entity",
+      "required": false
+    },
+    {
+      "id": "radaraddon:pbk500",
+      "required": false
+    },
+    {
+      "id": "radaraddon:spbe_k",
+      "required": false
+    }
+  ]
+}

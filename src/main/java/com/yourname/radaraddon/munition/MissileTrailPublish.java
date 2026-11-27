@@ -29,7 +29,7 @@ public final class MissileTrailPublish {
     var hint=samples.get(snap.id());
     if(hint==null){
      Entity e=ActiveMissileIndex.resolve(level,snap.id());
-     if(!missile(e)||!level.hasChunkAt(e.blockPosition())){rejected.add(snap.id());continue;}
+     if(!missile(e)){rejected.add(snap.id());continue;}
      Vec3 p=exhaustPoint(e);
      hint=new MunitionTrailHint(e.getUUID(),p.x,p.y,p.z,MissileBurnout.exhaustVisible(e));
      if(!hint.valid()){rejected.add(snap.id());continue;}
@@ -52,6 +52,7 @@ public final class MissileTrailPublish {
  private static boolean missile(Entity e){
   if(e==null||!e.isAlive()||e.isRemoved())return false;
   if(e instanceof FleetCruisemissileEntity||e instanceof SpikeTvguidedEntity)return true;
+  if(com.yourname.radaraddon.weaponecho.WeaponEchoTags.visible(e) && (MissileBurnout.applies(e)||MissileBurnout.waterApplies(e)))return true;
   String n=e.getClass().getSimpleName().toLowerCase(Locale.ROOT);
   if(n.contains("bomb")||n.contains("shell")||n.contains("shrapnel")||n.contains("countermeasure")||n.contains("rocketstanshe"))return false;
   return n.contains("missile")||n.contains("agm")||n.contains("cruise")||n.contains("ordinance")||n.contains("antitank");

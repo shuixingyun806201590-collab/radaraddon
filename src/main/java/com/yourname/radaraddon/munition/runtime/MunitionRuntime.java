@@ -442,6 +442,8 @@ public final class MunitionRuntime {
         }
         r.committing=true; r.terminated=true; // Guard precedes any reentrant explosion callbacks.
         emitTerminalFx(r);
+        // Record commit-tick suppression even when an early cosmetic event was sent on a previous tick.
+        com.yourname.radaraddon.weaponecho.FarExplosionEcho.noteLogical(level,r.id,r.impact);
         // FX-02: hand over the snapshot frozen at contact, before the state is written back and the entity's own
         // onHitEntity (refused hurt reverses the velocity) runs inside the impact callback.
         com.yourname.radaraddon.destruction.ImpactSnapshots.putRuntime(r.representation,
@@ -461,6 +463,7 @@ public final class MunitionRuntime {
     private void emitTerminalFx(MunitionRecord r) {
         if (r.visualEventSent || r.impact==null) return;
         r.visualEventSent = true;
+        com.yourname.radaraddon.weaponecho.FarExplosionEcho.noteLogical(level,r.id,r.impact);
         MunitionNetwork.sendEvent(level, r.owner, new com.yourname.radaraddon.munition.runtime.net.MunitionEventPacket(
                 level.dimension().location(), level.getGameTime(), r.id, r.kind,
                 (byte)1, r.impact.x, r.impact.y, r.impact.z, r.definition.eventRadius()));

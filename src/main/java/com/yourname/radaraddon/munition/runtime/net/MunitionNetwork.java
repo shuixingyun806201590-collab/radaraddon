@@ -23,7 +23,7 @@ import java.util.*;
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID)
 public final class MunitionNetwork {
     // Layout bytes, motor state, and detached far-trail samples require the same build.
-    private static final String VERSION = "9";
+    private static final String VERSION = "10";
     public static String protocol() { return VERSION; }
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(RadarAddonMod.MOD_ID, "munition"), () -> VERSION, VERSION::equals, VERSION::equals);
@@ -41,6 +41,10 @@ public final class MunitionNetwork {
                 MunitionTrailPacket::decode, MunitionTrailPacket::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         CHANNEL.registerMessage(3, MunitionEventPacket.class, MunitionEventPacket::encode,
                 MunitionEventPacket::decode, MunitionEventPacket::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(4, com.yourname.radaraddon.weaponecho.WeaponEchoPacket.class,
+                com.yourname.radaraddon.weaponecho.WeaponEchoPacket::encode,
+                com.yourname.radaraddon.weaponecho.WeaponEchoPacket::decode,
+                com.yourname.radaraddon.weaponecho.WeaponEchoPacket::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         ready = true;
     }
 
@@ -55,6 +59,9 @@ public final class MunitionNetwork {
         if (!ready || at == null || !payload.finite()) return;
         CHANNEL.send(PacketDistributor.NEAR.with(PacketDistributor.TargetPoint.p(at.x, at.y, at.z,
                 BACKFACE_RANGE, level.dimension())), new BackfaceFxPacket(payload));
+    }
+    public static void sendEcho(ServerPlayer player, com.yourname.radaraddon.weaponecho.WeaponEchoPacket packet) {
+        if (ready) CHANNEL.send(PacketDistributor.PLAYER.with(() -> player),packet);
     }
     public static void sendEvent(ServerLevel level, UUID owner, MunitionEventPacket event) {
         if (!ready || !event.valid()) return;
