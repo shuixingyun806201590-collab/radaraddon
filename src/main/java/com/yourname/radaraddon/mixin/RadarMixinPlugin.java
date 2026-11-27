@@ -33,7 +33,11 @@ public class RadarMixinPlugin implements IMixinConfigPlugin {
             String name = mixinClassName.endsWith("Moj") ? "onHit" : "m_6532_";
             try {
                 ClassNode node = org.spongepowered.asm.service.MixinService.getService().getBytecodeProvider().getClassNode(targetClassName);
-                return node.methods.stream().anyMatch(m -> m.name.equals(name)
+                boolean present = node.methods.stream().anyMatch(m -> m.name.equals(name)
+                        && m.desc.equals("(Lnet/minecraft/world/phys/HitResult;)V"));
+                if (!present) return false;
+                // If a compatibility transformer exposes both names, never install both accessors.
+                return name.equals("onHit") || node.methods.stream().noneMatch(m -> m.name.equals("onHit")
                         && m.desc.equals("(Lnet/minecraft/world/phys/HitResult;)V"));
             } catch (Exception ex) {
                 System.out.println("[HSE-FLY-1] unable to resolve hit invoker: " + ex);

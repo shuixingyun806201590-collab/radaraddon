@@ -149,7 +149,10 @@ public final class ChunkFreeWeapons {
 
     @SubscribeEvent(priority=EventPriority.LOWEST)
     public static void tick(TickEvent.LevelTickEvent event) {
-        if (event.phase != TickEvent.Phase.END || !(event.level instanceof ServerLevel level) || !serverReady) return;
+        if (event.phase != TickEvent.Phase.END || !(event.level instanceof ServerLevel level) || !serverReady
+                || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) return;
+        // Completed worker jobs must be drained even after the last entity has left.
+        AmmoBaseHeightService.drain(level);
         ChunkFreeFlightTable table = ACTIVE.get(level);
         if (table == null || table.entries.isEmpty()) return;
         for (var en : table.entries.entrySet()) {
@@ -197,7 +200,11 @@ public final class ChunkFreeWeapons {
 
     @SubscribeEvent
     public static void unload(LevelEvent.Unload event) {
-        if (event.getLevel() instanceof Level level) ACTIVE.remove(level);
+        if (event.getLevel() instanceof Level level) {
+            ACTIVE.remove(level);
+            if (serverReady && level instanceof ServerLevel sl && VS2ReflectionHelper.isLiveMinecraftLevel(sl))
+                AmmoBaseHeightService.discard(sl);
+        }
     }
     @SubscribeEvent
     public static void stop(ServerStoppedEvent event) {
