@@ -1336,9 +1336,12 @@ public final class DhGroundMesh {
 		// (Fable 11-23: the drawn tiles are worked out off the render thread, on what there is now (the tiles had as they change;
 		// the other sets are replaced whole, never changed); the answer is taken the next frame it is there. At most ten a second)
 		long cv0 = System.nanoTime();
-		Object[] done = coverDone;
-		if (done != null) {
+		Object[] done;
+		synchronized (READY_GATE) {
+			done = coverDone;
 			coverDone = null;
+		}
+		if (done != null) {
 			// A retired world's result cannot release the current world's
 			// in-flight job. Keep the current live coverage on worker failure.
 			if ((Integer) done[1] == generation) {
@@ -1366,6 +1369,7 @@ public final class DhGroundMesh {
 				th.setPriority(Thread.NORM_PRIORITY - 1);
 				return th;
 			});
+			try {
 			coverer.execute(() -> {
 				if (g != generation) return;
 				long c0 = System.nanoTime();
@@ -1378,9 +1382,16 @@ public final class DhGroundMesh {
 				} catch (RuntimeException ex) {
 					RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH: cover calculation failed; keeping live coverage", ex);
 				} finally {
-					if (g == generation) coverDone = new Object[] {d, g, System.nanoTime() - c0};
+					synchronized (READY_GATE) {
+						if (g == generation) coverDone = new Object[] {d, g, System.nanoTime() - c0};
+					}
 				}
 			});
+			} catch (RuntimeException rejected) {
+				coverBusy = false;
+				redrawSoon = true;
+				RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH: cover submission failed", rejected);
+			}
 			long rt = System.nanoTime() - r0;
 			redraws++;
 			redrawNanos += rt;
@@ -2165,7 +2176,7 @@ public final class DhGroundMesh {
 		DhGroundMeshAfterPack.release(); // never reuse another world's fog history or target captures
 		DhGroundMeshClouds.release();
 		DhGroundSkyGpu.release();
-		synchronized (READY_GATE) { generation++; }
+		synchronized (READY_GATE) { generation++; coverDone = null; }
 		Object[] r;
 		while ((r = READY.poll()) != null) {
 			if(r.length==3) continue; // failed-build marker, not a buffer
@@ -2202,7 +2213,6 @@ public final class DhGroundMesh {
 		cruiseBuildLane=peakColourPending=0;
 		tracePaced=false; traceBacklog=0;
 		java.util.Arrays.fill(LIVE_KEYS, null);
-		coverDone = null;
 		coverBusy = false;
 		drainRetired();
 		COLOURED.clear();
