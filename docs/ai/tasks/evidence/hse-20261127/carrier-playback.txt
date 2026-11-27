@@ -1,0 +1,256 @@
+Deployed baseline 8C2765D4; legacy tickets enabled
+BEGIN role=base world=/root/fullbench/game-base/saves/HseBench seed=742011 targetMps=1000 tickOrigin=1032
+FIRE tick=81 rack=far_missile_1rack returned=true join=true rackAfter=radaraddon:rack
+AUDIO event=radaraddon:missile_launcher instance=SimpleSoundInstanceOnShip identity=1721604464
+DRAWN dt=0 uuid=8c70b4b7-8e27-40a9-9820-74fc43346547 rack=far_missile_1rack mps=785.0 dx=0.00 dy=-1.54 dz=0.65
+WEAPON_FRAME server=81 dt=0 rack=far_missile_1rack uuid=8c70b4b7-8e27-40a9-9820-74fc43346547 mounted=true nativePresent=true nativeDraws=1 nativeInView=true echo=false proxy=false logical=false
+AUDIO event=radaraddon:missile_launcher instance=SimpleSoundInstanceOnShip identity=2118119037
+FIRE tick=96 rack=agm_missile_1rack returned=true join=true rackAfter=radaraddon:rack
+DRAWN dt=0 uuid=954f8cd5-333c-4dc5-9cd4-1d7322d4b070 rack=agm_missile_1rack mps=865.0 dx=0.00 dy=-0.39 dz=321.45
+WEAPON_FRAME server=96 dt=0 rack=agm_missile_1rack uuid=954f8cd5-333c-4dc5-9cd4-1d7322d4b070 mounted=true nativePresent=true nativeDraws=1 nativeInView=true echo=false proxy=false logical=false
+DRAWN dt=0 uuid=954f8cd5-333c-4dc5-9cd4-1d7322d4b070 rack=agm_missile_1rack mps=865.0 dx=0.00 dy=-0.39 dz=580.93
+WEAPON_FRAME server=96 dt=0 rack=agm_missile_1rack uuid=954f8cd5-333c-4dc5-9cd4-1d7322d4b070 mounted=true nativePresent=true nativeDraws=0 nativeInView=true echo=false proxy=false logical=false
+DRAWN dt=0 uuid=954f8cd5-333c-4dc5-9cd4-1d7322d4b070 rack=agm_missile_1rack mps=865.0 dx=0.00 dy=-0.39 dz=807.10
+WEAPON_FRAME server=96 dt=0 rack=agm_missile_1rack uuid=954f8cd5-333c-4dc5-9cd4-1d7322d4b070 mounted=true nativePresent=true nativeDraws=0 nativeInView=false echo=false proxy=false logical=false
+DRAWN dt=0 uuid=954f8cd5-333c-4dc5-9cd4-1d7322d4b070 rack=agm_missile_1rack mps=865.0 dx=0.00 dy=-0.39 dz=77.05
+WEAPON_FRAME server=96 dt=0 rack=agm_missile_1rack uuid=954f8cd5-333c-4dc5-9cd4-1d7322d4b070 mounted=true nativePresent=true nativeDraws=1 nativeInView=true echo=false proxy=false logical=false
+DRAWN dt=0 uuid=954f8cd5-333c-4dc5-9cd4-1d7322d4b070 rack=agm_missile_1rack mps=865.0 dx=0.00 dy=-0.39 dz=72.61
+WEAPON_FRAME server=96 dt=0 rack=agm_missile_1rack uuid=954f8cd5-333c-4dc5-9cd4-1d7322d4b070 mounted=true nativePresent=true nativeDraws=1 nativeInView=true echo=false proxy=false logical=false
+DRAWN dt=0 uuid=954f8cd5-333c-4dc5-9cd4-1d7322d4b070 rack=agm_missile_1rack mps=865.0 dx=0.00 dy=-0.39 dz=72.61
+WEAPON_FRAME server=96 dt=0 rack=agm_missile_1rack uuid=954f8cd5-333c-4dc5-9cd4-1d7322d4b070 mounted=true nativePresent=true nativeDraws=1 nativeInView=true echo=false proxy=false logical=false
+DRAWN dt=0 uuid=954f8cd5-333c-4dc5-9cd4-1d7322d4b070 rack=agm_missile_1rack mps=865.0 dx=0.00 dy=-0.39 dz=72.61
+WEAPON_FRAME server=96 dt=0 rack=agm_missile_1rack uuid=954f8cd5-333c-4dc5-9cd4-1d7322d4b070 mounted=true nativePresent=true nativeDraws=1 nativeInView=true echo=false proxy=false logical=false
+DRAWN dt=0 uuid=954f8cd5-333c-4dc5-9cd4-1d7322d4b070 rack=agm_missile_1rack mps=865.0 dx=0.00 dy=-0.39 dz=72.61
+WEAPON_FRAME server=96 dt=0 rack=agm_missile_1rack uuid=954f8cd5-333c-4dc5-9cd4-1d7322d4b070 mounted=true nativePresent=true nativeDraws=1 nativeInView=true echo=false proxy=false logical=false
+DRAWN dt=0 uuid=954f8cd5-333c-4dc5-9cd4-1d7322d4b070 rack=agm_missile_1rack mps=865.0 dx=0.00 dy=-0.39 dz=72.61
+WEAPON_FRAME server=96 dt=0 rack=agm_missile_1rack uuid=954f8cd5-333c-4dc5-9cd4-1d7322d4b070 mounted=true nativePresent=true nativeDraws=1 nativeInView=true echo=false proxy=false logical=false
+DRAWN dt=0 uuid=954f8cd5-333c-4dc5-9cd4-1d7322d4b070 rack=agm_missile_1rack mps=865.0 dx=0.00 dy=-0.39 dz=72.61
+WEAPON_FRAME server=96 dt=0 rack=agm_missile_1rack uuid=954f8cd5-333c-4dc5-9cd4-1d7322d4b070 mounted=true nativePresent=true nativeDraws=1 nativeInView=true echo=false proxy=false logical=false
+DRAWN dt=0 uuid=954f8cd5-333c-4dc5-9cd4-1d7322d4b070 rack=agm_missile_1rack mps=865.0 dx=0.00 dy=-0.39 dz=72.61
+WEAPON_FRAME server=96 dt=0 rack=agm_missile_1rack uuid=954f8cd5-333c-4dc5-9cd4-1d7322d4b070 mounted=true nativePresent=true nativeDraws=1 nativeInView=true echo=false proxy=false logical=false
+DRAWN dt=0 uuid=954f8cd5-333c-4dc5-9cd4-1d7322d4b070 rack=agm_missile_1rack mps=865.0 dx=0.00 dy=-0.39 dz=72.61
+WEAPON_FRAME server=96 dt=0 rack=agm_missile_1rack uuid=954f8cd5-333c-4dc5-9cd4-1d7322d4b070 mounted=true nativePresent=true nativeDraws=1 nativeInView=true echo=false proxy=false logical=false
+DRAWN dt=0 uuid=954f8cd5-333c-4dc5-9cd4-1d7322d4b070 rack=agm_missile_1rack mps=865.0 dx=0.00 dy=-0.39 dz=72.61
+WEAPON_FRAME server=96 dt=0 rack=agm_missile_1rack uuid=954f8cd5-333c-4dc5-9cd4-1d7322d4b070 mounted=true nativePresent=true nativeDraws=1 nativeInView=true echo=false proxy=false logical=false
+DRAWN dt=3 uuid=954f8cd5-333c-4dc5-9cd4-1d7322d4b070 rack=agm_missile_1rack mps=25.0 dx=0.00 dy=-1.46 dz=28.05
+WEAPON_FRAME server=99 dt=3 rack=agm_missile_1rack uuid=954f8cd5-333c-4dc5-9cd4-1d7322d4b070 mounted=true nativePresent=true nativeDraws=1 nativeInView=true echo=false proxy=false logical=false
+DRAWN dt=4 uuid=954f8cd5-333c-4dc5-9cd4-1d7322d4b070 rack=agm_missile_1rack mps=45.0 dx=0.00 dy=-1.82 dz=40.81
+WEAPON_FRAME server=100 dt=4 rack=agm_missile_1rack uuid=954f8cd5-333c-4dc5-9cd4-1d7322d4b070 mounted=true nativePresent=true nativeDraws=1 nativeInView=true echo=false proxy=false logical=false
+DRAWN dt=4 uuid=954f8cd5-333c-4dc5-9cd4-1d7322d4b070 rack=agm_missile_1rack mps=45.0 dx=0.00 dy=-2.85 dz=54.17
+WEAPON_FRAME server=100 dt=4 rack=agm_missile_1rack uuid=954f8cd5-333c-4dc5-9cd4-1d7322d4b070 mounted=true nativePresent=true nativeDraws=1 nativeInView=true echo=false proxy=false logical=false
+DRAWN dt=4 uuid=954f8cd5-333c-4dc5-9cd4-1d7322d4b070 rack=agm_missile_1rack mps=45.0 dx=0.00 dy=-2.86 dz=111.15
+WEAPON_FRAME server=100 dt=4 rack=agm_missile_1rack uuid=954f8cd5-333c-4dc5-9cd4-1d7322d4b070 mounted=true nativePresent=true nativeDraws=1 nativeInView=true echo=false proxy=false logical=false
+FIRE tick=111 rack=close_missile_2rack returned=true join=true rackAfter=radaraddon:rack
+AUDIO event=radaraddon:missile_launcher instance=SimpleSoundInstanceOnShip identity=1431284708
+DRAWN dt=0 uuid=bf19a465-b275-443e-8a8c-c8a2171c8fc7 rack=close_missile_2rack mps=500.0 dx=0.00 dy=-2.32 dz=23.06
+WEAPON_FRAME server=111 dt=0 rack=close_missile_2rack uuid=bf19a465-b275-443e-8a8c-c8a2171c8fc7 mounted=true nativePresent=true nativeDraws=1 nativeInView=true echo=false proxy=false logical=false
+DRAWN dt=0 uuid=bf19a465-b275-443e-8a8c-c8a2171c8fc7 rack=close_missile_2rack mps=500.0 dx=0.00 dy=-0.25 dz=224.01
+WEAPON_FRAME server=111 dt=0 rack=close_missile_2rack uuid=bf19a465-b275-443e-8a8c-c8a2171c8fc7 mounted=true nativePresent=true nativeDraws=1 nativeInView=true echo=false proxy=false logical=false
+DRAWN dt=0 uuid=bf19a465-b275-443e-8a8c-c8a2171c8fc7 rack=close_missile_2rack mps=500.0 dx=0.00 dy=-0.25 dz=399.77
+WEAPON_FRAME server=111 dt=0 rack=close_missile_2rack uuid=bf19a465-b275-443e-8a8c-c8a2171c8fc7 mounted=true nativePresent=true nativeDraws=1 nativeInView=true echo=false proxy=false logical=false
+DRAWN dt=1 uuid=bf19a465-b275-443e-8a8c-c8a2171c8fc7 rack=close_missile_2rack mps=515.0 dx=0.00 dy=-0.25 dz=596.38
+WEAPON_FRAME server=112 dt=1 rack=close_missile_2rack uuid=bf19a465-b275-443e-8a8c-c8a2171c8fc7 mounted=true nativePresent=true nativeDraws=0 nativeInView=true echo=false proxy=false logical=false
+FIRE tick=126 rack=cruisemissilerack returned=true join=true rackAfter=radaraddon:rack
+DRAWN dt=0 uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f rack=cruisemissilerack mps=961.2 dx=0.00 dy=-6.01 dz=1207.41
+WEAPON_FRAME server=126 dt=0 rack=cruisemissilerack uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f mounted=true nativePresent=true nativeDraws=0 nativeInView=false echo=false proxy=false logical=false
+DRAWN dt=0 uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f rack=cruisemissilerack mps=961.2 dx=0.00 dy=-9.74 dz=1389.62
+WEAPON_FRAME server=126 dt=0 rack=cruisemissilerack uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f mounted=true nativePresent=true nativeDraws=0 nativeInView=false echo=false proxy=false logical=false
+DRAWN dt=0 uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f rack=cruisemissilerack mps=961.2 dx=0.00 dy=-13.66 dz=10.72
+WEAPON_FRAME server=126 dt=0 rack=cruisemissilerack uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f mounted=true nativePresent=true nativeDraws=1 nativeInView=true echo=false proxy=false logical=false
+DRAWN dt=0 uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f rack=cruisemissilerack mps=961.2 dx=0.00 dy=-15.97 dz=-6.14
+WEAPON_FRAME server=126 dt=0 rack=cruisemissilerack uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f mounted=true nativePresent=true nativeDraws=1 nativeInView=true echo=false proxy=false logical=false
+DRAWN dt=0 uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f rack=cruisemissilerack mps=961.2 dx=0.00 dy=-17.62 dz=-11.39
+WEAPON_FRAME server=126 dt=0 rack=cruisemissilerack uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f mounted=true nativePresent=true nativeDraws=1 nativeInView=true echo=false proxy=false logical=false
+DRAWN dt=0 uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f rack=cruisemissilerack mps=961.2 dx=0.00 dy=-19.58 dz=-16.56
+WEAPON_FRAME server=126 dt=0 rack=cruisemissilerack uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f mounted=true nativePresent=true nativeDraws=1 nativeInView=true echo=false proxy=false logical=false
+DRAWN dt=0 uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f rack=cruisemissilerack mps=961.2 dx=0.00 dy=-21.87 dz=-22.07
+WEAPON_FRAME server=126 dt=0 rack=cruisemissilerack uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f mounted=true nativePresent=true nativeDraws=1 nativeInView=true echo=false proxy=false logical=false
+DRAWN dt=0 uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f rack=cruisemissilerack mps=961.2 dx=0.00 dy=-24.50 dz=-27.93
+WEAPON_FRAME server=126 dt=0 rack=cruisemissilerack uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f mounted=true nativePresent=true nativeDraws=1 nativeInView=true echo=false proxy=false logical=false
+DRAWN dt=0 uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f rack=cruisemissilerack mps=961.2 dx=0.00 dy=-27.68 dz=-34.50
+WEAPON_FRAME server=126 dt=0 rack=cruisemissilerack uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f mounted=true nativePresent=true nativeDraws=1 nativeInView=true echo=false proxy=false logical=false
+DRAWN dt=0 uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f rack=cruisemissilerack mps=961.2 dx=0.00 dy=-31.65 dz=-42.07
+WEAPON_FRAME server=126 dt=0 rack=cruisemissilerack uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f mounted=true nativePresent=true nativeDraws=1 nativeInView=true echo=false proxy=false logical=false
+DRAWN dt=0 uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f rack=cruisemissilerack mps=961.2 dx=0.00 dy=-35.87 dz=-49.44
+WEAPON_FRAME server=126 dt=0 rack=cruisemissilerack uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f mounted=true nativePresent=true nativeDraws=1 nativeInView=true echo=false proxy=false logical=false
+DRAWN dt=0 uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f rack=cruisemissilerack mps=961.2 dx=0.00 dy=-40.03 dz=-56.18
+WEAPON_FRAME server=126 dt=0 rack=cruisemissilerack uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f mounted=true nativePresent=true nativeDraws=1 nativeInView=true echo=false proxy=false logical=false
+DRAWN dt=0 uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f rack=cruisemissilerack mps=961.2 dx=0.00 dy=-43.64 dz=-61.65
+WEAPON_FRAME server=126 dt=0 rack=cruisemissilerack uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f mounted=true nativePresent=true nativeDraws=1 nativeInView=true echo=false proxy=false logical=false
+DRAWN dt=0 uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f rack=cruisemissilerack mps=961.2 dx=0.00 dy=-47.86 dz=-67.69
+WEAPON_FRAME server=126 dt=0 rack=cruisemissilerack uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f mounted=true nativePresent=true nativeDraws=1 nativeInView=true echo=false proxy=false logical=false
+DRAWN dt=0 uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f rack=cruisemissilerack mps=961.2 dx=0.00 dy=-51.98 dz=-73.22
+WEAPON_FRAME server=126 dt=0 rack=cruisemissilerack uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f mounted=true nativePresent=true nativeDraws=1 nativeInView=true echo=false proxy=false logical=false
+DRAWN dt=0 uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f rack=cruisemissilerack mps=961.2 dx=0.00 dy=-56.40 dz=-78.84
+WEAPON_FRAME server=126 dt=0 rack=cruisemissilerack uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f mounted=true nativePresent=true nativeDraws=1 nativeInView=true echo=false proxy=false logical=false
+DRAWN dt=0 uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f rack=cruisemissilerack mps=961.2 dx=0.00 dy=-60.23 dz=-83.46
+WEAPON_FRAME server=126 dt=0 rack=cruisemissilerack uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f mounted=true nativePresent=true nativeDraws=1 nativeInView=true echo=false proxy=false logical=false
+DRAWN dt=0 uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f rack=cruisemissilerack mps=961.2 dx=0.00 dy=-64.89 dz=-88.81
+WEAPON_FRAME server=126 dt=0 rack=cruisemissilerack uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f mounted=true nativePresent=true nativeDraws=1 nativeInView=true echo=false proxy=false logical=false
+DRAWN dt=0 uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f rack=cruisemissilerack mps=961.2 dx=0.00 dy=-68.77 dz=-93.05
+WEAPON_FRAME server=126 dt=0 rack=cruisemissilerack uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f mounted=true nativePresent=true nativeDraws=1 nativeInView=true echo=false proxy=false logical=false
+DRAWN dt=0 uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f rack=cruisemissilerack mps=961.2 dx=0.00 dy=-73.45 dz=-97.96
+WEAPON_FRAME server=126 dt=0 rack=cruisemissilerack uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f mounted=true nativePresent=true nativeDraws=1 nativeInView=true echo=false proxy=false logical=false
+DRAWN dt=0 uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f rack=cruisemissilerack mps=961.2 dx=0.00 dy=-78.54 dz=-103.03
+WEAPON_FRAME server=126 dt=0 rack=cruisemissilerack uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f mounted=true nativePresent=true nativeDraws=1 nativeInView=true echo=false proxy=false logical=false
+DRAWN dt=0 uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f rack=cruisemissilerack mps=961.2 dx=0.00 dy=-82.68 dz=-106.97
+WEAPON_FRAME server=126 dt=0 rack=cruisemissilerack uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f mounted=true nativePresent=true nativeDraws=1 nativeInView=true echo=false proxy=false logical=false
+DRAWN dt=0 uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f rack=cruisemissilerack mps=961.2 dx=0.00 dy=-87.62 dz=-111.50
+WEAPON_FRAME server=126 dt=0 rack=cruisemissilerack uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f mounted=true nativePresent=true nativeDraws=1 nativeInView=true echo=false proxy=false logical=false
+DRAWN dt=0 uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f rack=cruisemissilerack mps=961.2 dx=0.00 dy=-93.02 dz=-116.22
+WEAPON_FRAME server=126 dt=0 rack=cruisemissilerack uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f mounted=true nativePresent=true nativeDraws=1 nativeInView=true echo=false proxy=false logical=false
+DRAWN dt=0 uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f rack=cruisemissilerack mps=961.2 dx=0.00 dy=-99.16 dz=-121.34
+WEAPON_FRAME server=126 dt=0 rack=cruisemissilerack uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f mounted=true nativePresent=true nativeDraws=1 nativeInView=true echo=false proxy=false logical=false
+DRAWN dt=0 uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f rack=cruisemissilerack mps=961.2 dx=0.00 dy=-105.59 dz=-126.45
+WEAPON_FRAME server=126 dt=0 rack=cruisemissilerack uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f mounted=true nativePresent=true nativeDraws=1 nativeInView=true echo=false proxy=false logical=false
+DRAWN dt=0 uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f rack=cruisemissilerack mps=961.2 dx=0.00 dy=-112.19 dz=-131.43
+WEAPON_FRAME server=126 dt=0 rack=cruisemissilerack uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f mounted=true nativePresent=true nativeDraws=1 nativeInView=true echo=false proxy=false logical=false
+DRAWN dt=0 uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f rack=cruisemissilerack mps=961.2 dx=0.00 dy=-118.71 dz=-136.14
+WEAPON_FRAME server=126 dt=0 rack=cruisemissilerack uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f mounted=true nativePresent=true nativeDraws=1 nativeInView=true echo=false proxy=false logical=false
+DRAWN dt=0 uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f rack=cruisemissilerack mps=961.2 dx=0.00 dy=-124.66 dz=-140.25
+WEAPON_FRAME server=126 dt=0 rack=cruisemissilerack uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f mounted=true nativePresent=true nativeDraws=1 nativeInView=true echo=false proxy=false logical=false
+DRAWN dt=0 uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f rack=cruisemissilerack mps=961.2 dx=0.00 dy=-130.94 dz=-144.41
+WEAPON_FRAME server=126 dt=0 rack=cruisemissilerack uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f mounted=true nativePresent=true nativeDraws=1 nativeInView=true echo=false proxy=false logical=false
+DRAWN dt=0 uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f rack=cruisemissilerack mps=961.2 dx=0.00 dy=-137.73 dz=-148.73
+WEAPON_FRAME server=126 dt=0 rack=cruisemissilerack uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f mounted=true nativePresent=true nativeDraws=1 nativeInView=true echo=false proxy=false logical=false
+DRAWN dt=0 uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f rack=cruisemissilerack mps=961.2 dx=0.00 dy=-143.31 dz=-152.14
+WEAPON_FRAME server=126 dt=0 rack=cruisemissilerack uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f mounted=true nativePresent=true nativeDraws=1 nativeInView=true echo=false proxy=false logical=false
+DRAWN dt=0 uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f rack=cruisemissilerack mps=961.2 dx=0.00 dy=-150.02 dz=-156.11
+WEAPON_FRAME server=126 dt=0 rack=cruisemissilerack uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f mounted=true nativePresent=true nativeDraws=1 nativeInView=true echo=false proxy=false logical=false
+DRAWN dt=0 uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f rack=cruisemissilerack mps=961.2 dx=0.00 dy=-156.13 dz=-159.58
+WEAPON_FRAME server=126 dt=0 rack=cruisemissilerack uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f mounted=true nativePresent=true nativeDraws=1 nativeInView=true echo=false proxy=false logical=false
+DRAWN dt=0 uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f rack=cruisemissilerack mps=961.2 dx=0.00 dy=-162.33 dz=-162.99
+WEAPON_FRAME server=126 dt=0 rack=cruisemissilerack uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f mounted=true nativePresent=true nativeDraws=1 nativeInView=true echo=false proxy=false logical=false
+DRAWN dt=0 uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f rack=cruisemissilerack mps=961.2 dx=0.00 dy=-169.59 dz=-166.83
+WEAPON_FRAME server=126 dt=0 rack=cruisemissilerack uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f mounted=true nativePresent=true nativeDraws=1 nativeInView=true echo=false proxy=false logical=false
+DRAWN dt=0 uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f rack=cruisemissilerack mps=961.2 dx=0.00 dy=-177.28 dz=-170.74
+WEAPON_FRAME server=126 dt=0 rack=cruisemissilerack uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f mounted=true nativePresent=true nativeDraws=1 nativeInView=true echo=false proxy=false logical=false
+DRAWN dt=0 uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f rack=cruisemissilerack mps=961.2 dx=0.00 dy=-184.95 dz=-174.49
+WEAPON_FRAME server=126 dt=0 rack=cruisemissilerack uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f mounted=true nativePresent=true nativeDraws=1 nativeInView=true echo=false proxy=false logical=false
+DRAWN dt=0 uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f rack=cruisemissilerack mps=961.2 dx=0.00 dy=-193.64 dz=-178.57
+WEAPON_FRAME server=126 dt=0 rack=cruisemissilerack uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f mounted=true nativePresent=true nativeDraws=1 nativeInView=true echo=false proxy=false logical=false
+DRAWN dt=0 uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f rack=cruisemissilerack mps=961.2 dx=0.00 dy=-202.85 dz=-182.71
+WEAPON_FRAME server=126 dt=0 rack=cruisemissilerack uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f mounted=true nativePresent=true nativeDraws=1 nativeInView=true echo=false proxy=false logical=false
+DRAWN dt=0 uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f rack=cruisemissilerack mps=961.2 dx=0.00 dy=-212.46 dz=-186.84
+WEAPON_FRAME server=126 dt=0 rack=cruisemissilerack uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f mounted=true nativePresent=true nativeDraws=1 nativeInView=true echo=false proxy=false logical=false
+DRAWN dt=0 uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f rack=cruisemissilerack mps=961.2 dx=0.00 dy=-223.16 dz=-191.24
+WEAPON_FRAME server=126 dt=0 rack=cruisemissilerack uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f mounted=true nativePresent=true nativeDraws=1 nativeInView=true echo=false proxy=false logical=false
+DRAWN dt=0 uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f rack=cruisemissilerack mps=961.2 dx=0.00 dy=-234.58 dz=-195.70
+WEAPON_FRAME server=126 dt=0 rack=cruisemissilerack uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f mounted=true nativePresent=true nativeDraws=1 nativeInView=true echo=false proxy=false logical=false
+DRAWN dt=0 uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f rack=cruisemissilerack mps=961.2 dx=0.00 dy=-244.85 dz=-199.54
+WEAPON_FRAME server=126 dt=0 rack=cruisemissilerack uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f mounted=true nativePresent=true nativeDraws=1 nativeInView=true echo=false proxy=false logical=false
+DRAWN dt=0 uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f rack=cruisemissilerack mps=961.2 dx=0.00 dy=-256.04 dz=-203.53
+WEAPON_FRAME server=126 dt=0 rack=cruisemissilerack uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f mounted=true nativePresent=true nativeDraws=1 nativeInView=true echo=false proxy=false logical=false
+DRAWN dt=0 uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f rack=cruisemissilerack mps=961.2 dx=0.00 dy=-266.67 dz=-207.16
+WEAPON_FRAME server=126 dt=0 rack=cruisemissilerack uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f mounted=true nativePresent=true nativeDraws=1 nativeInView=true echo=false proxy=false logical=false
+DRAWN dt=0 uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f rack=cruisemissilerack mps=961.2 dx=0.00 dy=-278.36 dz=-210.98
+WEAPON_FRAME server=126 dt=0 rack=cruisemissilerack uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f mounted=true nativePresent=true nativeDraws=1 nativeInView=true echo=false proxy=false logical=false
+DRAWN dt=0 uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f rack=cruisemissilerack mps=961.2 dx=0.00 dy=-287.86 dz=-213.96
+WEAPON_FRAME server=126 dt=0 rack=cruisemissilerack uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f mounted=true nativePresent=true nativeDraws=1 nativeInView=true echo=false proxy=false logical=false
+DRAWN dt=0 uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f rack=cruisemissilerack mps=961.2 dx=0.00 dy=-296.87 dz=-216.68
+WEAPON_FRAME server=126 dt=0 rack=cruisemissilerack uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f mounted=true nativePresent=true nativeDraws=1 nativeInView=true echo=false proxy=false logical=false
+DRAWN dt=0 uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f rack=cruisemissilerack mps=961.2 dx=0.00 dy=-306.86 dz=-219.60
+WEAPON_FRAME server=126 dt=0 rack=cruisemissilerack uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f mounted=true nativePresent=true nativeDraws=1 nativeInView=true echo=false proxy=false logical=false
+DRAWN dt=0 uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f rack=cruisemissilerack mps=961.2 dx=0.00 dy=-317.01 dz=-222.46
+WEAPON_FRAME server=126 dt=0 rack=cruisemissilerack uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f mounted=true nativePresent=true nativeDraws=1 nativeInView=true echo=false proxy=false logical=false
+DRAWN dt=0 uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f rack=cruisemissilerack mps=961.2 dx=0.00 dy=-327.40 dz=-225.29
+WEAPON_FRAME server=126 dt=0 rack=cruisemissilerack uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f mounted=true nativePresent=true nativeDraws=0 nativeInView=true echo=false proxy=false logical=false
+DRAWN dt=1 uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f rack=cruisemissilerack mps=972.6 dx=0.00 dy=-1.40 dz=39.22
+WEAPON_FRAME server=127 dt=1 rack=cruisemissilerack uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f mounted=true nativePresent=true nativeDraws=1 nativeInView=true echo=false proxy=false logical=false
+DRAWN dt=1 uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f rack=cruisemissilerack mps=972.6 dx=0.00 dy=-1.40 dz=39.22
+WEAPON_FRAME server=127 dt=1 rack=cruisemissilerack uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f mounted=true nativePresent=true nativeDraws=1 nativeInView=true echo=false proxy=false logical=false
+DRAWN dt=1 uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f rack=cruisemissilerack mps=972.6 dx=0.00 dy=-1.40 dz=209.25
+WEAPON_FRAME server=127 dt=1 rack=cruisemissilerack uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f mounted=true nativePresent=true nativeDraws=1 nativeInView=true echo=false proxy=false logical=false
+DRAWN dt=3 uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f rack=cruisemissilerack mps=390.0 dx=0.00 dy=-1.80 dz=279.86
+WEAPON_FRAME server=129 dt=3 rack=cruisemissilerack uuid=71ae4fda-c202-49cf-983c-6d41ec806c4f mounted=false nativePresent=true nativeDraws=1 nativeInView=true echo=false proxy=false logical=false
+FIRE tick=141 rack=bombrack returned=true join=true rackAfter=radaraddon:rack
+DRAWN dt=0 uuid=ea849c5b-5cfa-4568-99aa-d6603e9d3857 rack=bombrack mps=675.0 dx=0.00 dy=-2.45 dz=42.21
+WEAPON_FRAME server=141 dt=0 rack=bombrack uuid=ea849c5b-5cfa-4568-99aa-d6603e9d3857 mounted=true nativePresent=true nativeDraws=1 nativeInView=true echo=false proxy=false logical=false
+DRAWN dt=0 uuid=ea849c5b-5cfa-4568-99aa-d6603e9d3857 rack=bombrack mps=675.0 dx=0.00 dy=-6.60 dz=297.69
+WEAPON_FRAME server=141 dt=0 rack=bombrack uuid=ea849c5b-5cfa-4568-99aa-d6603e9d3857 mounted=true nativePresent=true nativeDraws=1 nativeInView=true echo=false proxy=false logical=false
+DRAWN dt=0 uuid=ea849c5b-5cfa-4568-99aa-d6603e9d3857 rack=bombrack mps=675.0 dx=0.00 dy=-12.90 dz=538.31
+WEAPON_FRAME server=141 dt=0 rack=bombrack uuid=ea849c5b-5cfa-4568-99aa-d6603e9d3857 mounted=true nativePresent=true nativeDraws=0 nativeInView=true echo=false proxy=false logical=false
+DRAWN dt=0 uuid=ea849c5b-5cfa-4568-99aa-d6603e9d3857 rack=bombrack mps=675.0 dx=0.00 dy=-24.63 dz=789.94
+WEAPON_FRAME server=141 dt=0 rack=bombrack uuid=ea849c5b-5cfa-4568-99aa-d6603e9d3857 mounted=true nativePresent=true nativeDraws=0 nativeInView=false echo=false proxy=false logical=false
+END tick=153 shotsQualified=5/5 nativeAdvancedBy2=4/5
+
+Final 497C6A49; unexplored weapon tickets disabled
+BEGIN role=candidate world=/root/fullbench/game-candidate/saves/HseBench seed=742011 targetMps=1000 tickOrigin=1032
+FIRE tick=84 rack=far_missile_1rack returned=true join=true rackAfter=radaraddon:rack
+AUDIO event=radaraddon:missile_launcher instance=RackFlightSound identity=205295702
+FIRE tick=99 rack=agm_missile_1rack returned=true join=true rackAfter=radaraddon:rack
+AUDIO event=radaraddon:missile_launcher instance=RackFlightSound identity=642249551
+AUDIO_RANGE dt=2 uuid=39d94cf8-2f1b-4fb9-b70c-329ae6c1b47e rack=agm_missile_1rack drawn=9.246 source=9.246 delta=0.000 identity=642249551
+DRAWN dt=2 uuid=39d94cf8-2f1b-4fb9-b70c-329ae6c1b47e rack=agm_missile_1rack mps=987.5 dx=0.00 dy=-0.68 dz=-1.59
+WEAPON_FRAME server=101 dt=2 rack=agm_missile_1rack uuid=39d94cf8-2f1b-4fb9-b70c-329ae6c1b47e mounted=true nativePresent=true nativeDraws=0 nativeInView=false echo=false proxy=false logical=false
+FIRE tick=114 rack=close_missile_2rack returned=true join=true rackAfter=radaraddon:rack
+AUDIO event=radaraddon:missile_launcher instance=RackFlightSound identity=1623098074
+AUDIO_RANGE dt=4 uuid=2f7bdc7f-f128-451f-b963-5cf1cb053981 rack=close_missile_2rack drawn=34.180 source=34.180 delta=0.000 identity=1623098074
+DRAWN dt=4 uuid=2f7bdc7f-f128-451f-b963-5cf1cb053981 rack=close_missile_2rack mps=999.5 dx=0.00 dy=-2.22 dz=-27.20
+WEAPON_FRAME server=118 dt=4 rack=close_missile_2rack uuid=2f7bdc7f-f128-451f-b963-5cf1cb053981 mounted=true nativePresent=true nativeDraws=1 nativeInView=true echo=false proxy=false logical=false
+FIRE tick=129 rack=cruisemissilerack returned=true join=true rackAfter=radaraddon:rack
+DRAWN dt=3 uuid=dd1772ae-6acd-4e19-a8d3-66e8a1d761a0 rack=cruisemissilerack mps=1000.0 dx=0.00 dy=-1.53 dz=34.19
+WEAPON_FRAME server=132 dt=3 rack=cruisemissilerack uuid=dd1772ae-6acd-4e19-a8d3-66e8a1d761a0 mounted=true nativePresent=true nativeDraws=0 nativeInView=false echo=false proxy=false logical=false
+FIRE tick=144 rack=bombrack returned=true join=true rackAfter=radaraddon:rack
+DRAWN dt=0 uuid=ecb81953-bfd8-4ac0-921d-d918f4b39c73 rack=bombrack mps=1000.0 dx=0.00 dy=-6.23 dz=228.72
+WEAPON_FRAME server=144 dt=0 rack=bombrack uuid=ecb81953-bfd8-4ac0-921d-d918f4b39c73 mounted=true nativePresent=true nativeDraws=1 nativeInView=true echo=false proxy=false logical=false
+DRAWN dt=0 uuid=ecb81953-bfd8-4ac0-921d-d918f4b39c73 rack=bombrack mps=1000.0 dx=0.00 dy=-13.41 dz=531.43
+WEAPON_FRAME server=144 dt=0 rack=bombrack uuid=ecb81953-bfd8-4ac0-921d-d918f4b39c73 mounted=true nativePresent=true nativeDraws=0 nativeInView=true echo=false proxy=false logical=false
+END tick=156 shotsQualified=5/5 nativeAdvancedBy2=5/5
+
+Final 497C6A49; five far_missile_1rack releases from mounted hull, production launcher and ordinary third-person renderer
+BEGIN role=candidate world=/root/fullbench/game-candidate/saves/HseBench seed=742011 targetMps=1000 tickOrigin=1032
+MOUNT ship=6 player=00000000-0000-0000-0000-000000000001 vehicle=37884813-46af-4ee2-9210-58caf3477144 seat=BlockPos{x=-28669950, y=272, z=12290049}
+FIRE tick=77 rack=far_missile_1rack returned=true join=true rackAfter=radaraddon:rack
+ROUND tick=77 dt=0 type=farmissile_1tanshe uuid=3a5d4811-ff51-4838-aed6-a63938a06bcb age=0 pos=(0.5, 269.9583333513329, -1053.2890625037253) delta=0.0000 velocity=(0.0, -0.20000000419640857, -39.7500000008622) added=true removed=false
+ROUND tick=78 dt=1 type=farmissile_1tanshe uuid=3a5d4811-ff51-4838-aed6-a63938a06bcb age=1 pos=(0.5, 269.7583333471365, -1093.0390625045875) delta=39.7505 velocity=(0.0, -0.24960000611077737, -39.67050038300934) added=true removed=false
+ROUND tick=79 dt=2 type=farmissile_1tanshe uuid=3a5d4811-ff51-4838-aed6-a63938a06bcb age=2 pos=(0.5, 269.50873334102573, -1132.7095628875968) delta=79.4218 velocity=(0.0, -0.2491008084981623, -39.591159763627886) added=true removed=false
+ROUND tick=80 dt=3 type=farmissile_1tanshe uuid=3a5d4811-ff51-4838-aed6-a63938a06bcb age=3 pos=(0.5, 269.2596325325276, -1172.3007226512248) delta=119.0137 velocity=(0.0, -0.29900665043109237, -39.51197782472243) added=true removed=false
+ROUND tick=81 dt=4 type=farmissile_1tanshe uuid=3a5d4811-ff51-4838-aed6-a63938a06bcb age=4 pos=(0.5, 268.9606258820965, -1211.8127004759472) delta=158.5268 velocity=(0.0, -0.3488126811599418, -39.43295424893354) added=true removed=false
+ROUND tick=82 dt=5 type=farmissile_1tanshe uuid=3a5d4811-ff51-4838-aed6-a63938a06bcb age=5 pos=(0.5, 268.6118132009366, -1251.2456547248808) delta=197.9612 velocity=(0.0, -0.39851910030615917, -39.35408871953652) added=true removed=false
+DRAWN dt=5 uuid=3a5d4811-ff51-4838-aed6-a63938a06bcb rack=far_missile_1rack mps=875.0 dx=0.00 dy=-2.05 dz=-15.20
+WEAPON_FRAME server=82 dt=5 rack=far_missile_1rack uuid=3a5d4811-ff51-4838-aed6-a63938a06bcb mounted=true nativePresent=true nativeDraws=1 nativeInView=true echo=false proxy=false logical=false
+AUDIO event=radaraddon:missile_launcher instance=RackFlightSound identity=2076209147
+FIRE tick=138 rack=far_missile_1rack returned=true join=true rackAfter=radaraddon:rack
+ROUND tick=138 dt=0 type=farmissile_1tanshe uuid=3dcf8c2c-8bd3-4167-971a-3be3129370b7 age=0 pos=(1.5, 269.95833333925844, -1384.7239583153278) delta=0.0000 velocity=(0.0, -0.2, -10.499999997555278) added=true removed=false
+ROUND tick=139 dt=1 type=farmissile_1tanshe uuid=3dcf8c2c-8bd3-4167-971a-3be3129370b7 age=1 pos=(1.5, 269.75833333925846, -1395.223958312883) delta=10.5019 velocity=(0.0, -0.2496000019227616, -10.47900009850515) added=true removed=false
+ROUND tick=140 dt=2 type=farmissile_1tanshe uuid=3dcf8c2c-8bd3-4167-971a-3be3129370b7 age=2 pos=(1.5, 269.5087333373357, -1405.7029584113882) delta=20.9838 velocity=(0.0, -0.29910080431852254, -10.458042199051231) added=true removed=false
+AUDIO event=radaraddon:missile_launcher instance=RackFlightSound identity=1298629213
+AUDIO_RANGE dt=1 uuid=3dcf8c2c-8bd3-4167-971a-3be3129370b7 rack=far_missile_1rack drawn=7.669 source=7.669 delta=0.000 identity=1298629213
+DRAWN dt=1 uuid=3dcf8c2c-8bd3-4167-971a-3be3129370b7 rack=far_missile_1rack mps=225.0 dx=0.00 dy=-1.01 dz=0.00
+WEAPON_FRAME server=139 dt=1 rack=far_missile_1rack uuid=3dcf8c2c-8bd3-4167-971a-3be3129370b7 mounted=true nativePresent=true nativeDraws=1 nativeInView=true echo=false proxy=false logical=false
+ROUND tick=141 dt=3 type=farmissile_1tanshe uuid=3dcf8c2c-8bd3-4167-971a-3be3129370b7 age=3 pos=(1.5, 269.20963253301716, -1416.1610006104395) delta=31.4460 velocity=(0.0, -0.3485026055853831, -10.437126215194736) added=true removed=false
+ROUND tick=142 dt=4 type=farmissile_1tanshe uuid=3dcf8c2c-8bd3-4167-971a-3be3129370b7 age=4 pos=(1.5, 268.86112992743176, -1426.5981268256342) delta=41.8885 velocity=(0.0, -0.3478056037246494, -10.41625206310487) added=true removed=false
+ROUND tick=143 dt=5 type=farmissile_1tanshe uuid=3dcf8c2c-8bd3-4167-971a-3be3129370b7 age=5 pos=(1.5, 268.51332432370714, -1437.014378888739) delta=52.3104 velocity=(0.0, -0.3975140370160555, -10.395419659118506) added=true removed=false
+AUDIO_RANGE dt=5 uuid=3dcf8c2c-8bd3-4167-971a-3be3129370b7 rack=far_missile_1rack drawn=8.244 source=8.244 delta=0.000 identity=1298629213
+DRAWN dt=5 uuid=3dcf8c2c-8bd3-4167-971a-3be3129370b7 rack=far_missile_1rack mps=290.0 dx=0.00 dy=-1.90 dz=0.00
+FIRE tick=153 rack=far_missile_1rack returned=true join=true rackAfter=radaraddon:rack
+ROUND tick=153 dt=0 type=farmissile_1tanshe uuid=fd88043e-c8cb-46f9-a7d7-334965de12fd age=0 pos=(2.5, 269.95833333925844, -1626.7161457575858) delta=0.0000 velocity=(0.0, -0.2, -21.749999994935934) added=true removed=false
+ROUND tick=154 dt=1 type=farmissile_1tanshe uuid=fd88043e-c8cb-46f9-a7d7-334965de12fd age=1 pos=(2.5, 269.75833333925846, -1648.4661457525217) delta=21.7509 velocity=(0.0, -0.2496000019227616, -21.70650020404638) added=true removed=false
+ROUND tick=155 dt=2 type=farmissile_1tanshe uuid=fd88043e-c8cb-46f9-a7d7-334965de12fd age=2 pos=(2.5, 269.5087333373357, -1670.172645956568) delta=43.4588 velocity=(0.0, -0.29910080431852254, -21.66308741232041) added=true removed=false
+ROUND tick=156 dt=3 type=farmissile_1tanshe uuid=fd88043e-c8cb-46f9-a7d7-334965de12fd age=3 pos=(2.5, 269.20963253301716, -1691.8357333688884) delta=65.1239 velocity=(0.0, -0.3485026055853831, -21.61976144576053) added=true removed=false
+ROUND tick=157 dt=4 type=farmissile_1tanshe uuid=fd88043e-c8cb-46f9-a7d7-334965de12fd age=4 pos=(2.5, 268.86112992743176, -1713.455494814649) delta=86.7463 velocity=(0.0, -0.3978056037246494, -21.57652213071724) added=true removed=false
+ROUND tick=158 dt=5 type=farmissile_1tanshe uuid=fd88043e-c8cb-46f9-a7d7-334965de12fd age=5 pos=(2.5, 268.4633243237071, -1735.0320169453662) delta=108.3262 velocity=(0.0, -0.3970099963416267, -21.533369293888345) added=true removed=false
+AUDIO event=radaraddon:missile_launcher instance=RackFlightSound identity=1181048539
+AUDIO_RANGE dt=4 uuid=fd88043e-c8cb-46f9-a7d7-334965de12fd rack=far_missile_1rack drawn=8.189 source=8.189 delta=0.000 identity=1181048539
+DRAWN dt=4 uuid=fd88043e-c8cb-46f9-a7d7-334965de12fd rack=far_missile_1rack mps=490.0 dx=0.00 dy=-1.90 dz=0.00
+FIRE tick=183 rack=far_missile_1rack returned=true join=true rackAfter=radaraddon:rack
+ROUND tick=183 dt=0 type=farmissile_1tanshe uuid=c448a9af-6f1c-496e-a001-14fd84c6456f age=0 pos=(3.5, 269.95833333925844, -1799.8645832184702) delta=0.0000 velocity=(0.0, -0.2, -10.499999997555278) added=true removed=false
+ROUND tick=184 dt=1 type=farmissile_1tanshe uuid=c448a9af-6f1c-496e-a001-14fd84c6456f age=1 pos=(3.5, 269.75833333925846, -1810.3645832160255) delta=10.5019 velocity=(0.0, -0.2496000019227616, -10.47900009850515) added=true removed=false
+ROUND tick=185 dt=2 type=farmissile_1tanshe uuid=c448a9af-6f1c-496e-a001-14fd84c6456f age=2 pos=(3.5, 269.5087333373357, -1820.8435833145306) delta=20.9838 velocity=(0.0, -0.29910080431852254, -10.458042199051231) added=true removed=false
+ROUND tick=186 dt=3 type=farmissile_1tanshe uuid=c448a9af-6f1c-496e-a001-14fd84c6456f age=3 pos=(3.5, 269.20963253301716, -1831.301625513582) delta=31.4460 velocity=(0.0, -0.3485026055853831, -10.437126215194736) added=true removed=false
+ROUND tick=187 dt=4 type=farmissile_1tanshe uuid=c448a9af-6f1c-496e-a001-14fd84c6456f age=4 pos=(3.5, 268.86112992743176, -1841.7387517287766) delta=41.8885 velocity=(0.0, -0.3478056037246494, -10.41625206310487) added=true removed=false
+ROUND tick=188 dt=5 type=farmissile_1tanshe uuid=c448a9af-6f1c-496e-a001-14fd84c6456f age=5 pos=(3.5, 268.51332432370714, -1852.1550037918814) delta=52.3104 velocity=(0.0, -0.3975140370160555, -10.395419659118506) added=true removed=false
+DRAWN dt=3 uuid=c448a9af-6f1c-496e-a001-14fd84c6456f rack=far_missile_1rack mps=255.0 dx=0.00 dy=-1.59 dz=0.00
+AUDIO event=radaraddon:missile_launcher instance=RackFlightSound identity=660123889
+FIRE tick=199 rack=far_missile_1rack returned=true join=true rackAfter=radaraddon:rack
+ROUND tick=199 dt=0 type=farmissile_1tanshe uuid=223def9b-619b-4dd0-a8f4-3c3d4f86d9f9 age=0 pos=(4.5, 269.95833333925844, -2049.15104149282) delta=0.0000 velocity=(0.0, -0.2, -21.99999999488864) added=true removed=false
+ROUND tick=200 dt=1 type=farmissile_1tanshe uuid=223def9b-619b-4dd0-a8f4-3c3d4f86d9f9 age=1 pos=(4.5, 269.75833333925846, -2071.1510414877084) delta=22.0009 velocity=(0.0, -0.2496000019227616, -21.956000206402635) added=true removed=false
+ROUND tick=201 dt=2 type=farmissile_1tanshe uuid=223def9b-619b-4dd0-a8f4-3c3d4f86d9f9 age=2 pos=(4.5, 269.5087333373357, -2093.107041694111) delta=43.9583 velocity=(0.0, -0.29910080431852254, -21.912088417070596) added=true removed=false
+ROUND tick=202 dt=3 type=farmissile_1tanshe uuid=223def9b-619b-4dd0-a8f4-3c3d4f86d9f9 age=3 pos=(4.5, 269.20963253301716, -2115.0191301111818) delta=65.8723 velocity=(0.0, -0.3485026055853831, -21.86826445089506) added=true removed=false
+ROUND tick=203 dt=4 type=farmissile_1tanshe uuid=223def9b-619b-4dd0-a8f4-3c3d4f86d9f9 age=4 pos=(4.5, 268.86112992743176, -2136.8873945620767) delta=87.7432 velocity=(0.0, -0.3478056037246494, -21.824528132230565) added=true removed=false
+ROUND tick=204 dt=5 type=farmissile_1tanshe uuid=223def9b-619b-4dd0-a8f4-3c3d4f86d9f9 age=5 pos=(4.5, 268.51332432370714, -2158.7119226943073) delta=109.5704 velocity=(0.0, -0.3975140370160555, -21.780879285782923) added=true removed=false
+AUDIO event=radaraddon:missile_launcher instance=RackFlightSound identity=579770430
+AUDIO_RANGE dt=4 uuid=223def9b-619b-4dd0-a8f4-3c3d4f86d9f9 rack=far_missile_1rack drawn=7.969 source=7.969 delta=0.000 identity=579770430
+DRAWN dt=4 uuid=223def9b-619b-4dd0-a8f4-3c3d4f86d9f9 rack=far_missile_1rack mps=505.0 dx=0.00 dy=-1.15 dz=0.00
+END tick=211 shotsQualified=5/5 nativeAdvancedBy2=5/5

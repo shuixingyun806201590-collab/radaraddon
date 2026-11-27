@@ -224,6 +224,15 @@ public final class HseCarrierCase {
         require(VsPhysics.shipId(VsPhysics.entityShip(player)) == shipId, "seat entity on wrong ship");
         for (int i = 0; i < RACK.length; ++i)
             require(level.m_8055_(yard.m_7918_(i, 0, 0)).m_60734_() == block("radaraddon:" + RACK[i]), "rack layout " + i);
+        if (Boolean.getBoolean("hse.carrier.repeatFar")) {
+            java.util.Arrays.fill(RACK, "far_missile_1rack");
+            java.util.Arrays.fill(ROUND, "farmissile_1tanshe");
+            for (int i=1;i<RACK.length;i++) {
+                var rack = yard.m_7918_(i,0,0);
+                require(loaded(level,rack) && level.m_46597_(rack,block("radaraddon:"+RACK[i]).m_49966_()),
+                        "cannot replace mounted fixture rack "+i);
+            }
+        }
         log("MOUNT ship=%d player=%s vehicle=%s seat=%s", shipId, player.m_20148_(), vehicle.m_20148_(), seat);
     }
 
@@ -377,6 +386,12 @@ public final class HseCarrierCase {
         var target = shotPosition;
         for (Entity e : mc.f_91073_.m_104735_()) {
             if (e.m_20148_().equals(published.id())) { target=e.m_20182_(); break; }
+        }
+        if (Boolean.getBoolean("hse.carrier.repeatFar") && mc.f_91073_ != null && yard != null
+                && published.tick() - published.shotAt() <= 2) {
+            var hull = VsPhysics.loadedShipById(mc.f_91073_, shipId);
+            Vec3 seat = VsPhysics.pointToWorld(hull,Vec3.m_82512_(yard.m_7918_(published.index(),0,0)),true);
+            if (seat != null) target = seat;
         }
         var cam=event.getCamera().m_90583_();
         double dx=target.f_82479_-cam.f_82479_, dy=target.f_82480_-cam.f_82480_, dz=target.f_82481_-cam.f_82481_;
