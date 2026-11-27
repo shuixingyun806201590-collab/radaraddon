@@ -81,7 +81,15 @@ final class HseCostCase {
                     coldRound.m_20148_()+"\n"+loadedRound.m_20148_()+"\n");
         } catch (java.io.IOException e) { throw new IllegalStateException(e); }
         var server=level.m_7654_();
-        server.m_129892_().m_230957_(server.m_129893_(),"save-all flush");
+        int saved=server.m_129892_().m_230957_(server.m_129893_(),"save-all flush");
+        log.accept("save-all flush result="+saved);
+        try {
+            var region=server.m_129843_(net.minecraft.world.level.storage.LevelResource.f_78182_)
+                    .resolve("entities/r.0.0.mca");
+            if (java.nio.file.Files.isRegularFile(region))
+                java.nio.file.Files.copy(region,java.nio.file.Path.of("hse-loaded-at-save.mca"),
+                        java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        } catch (java.io.IOException e) { throw new IllegalStateException(e); }
         done=true;
         log.accept("impact fixture finished");
     }
