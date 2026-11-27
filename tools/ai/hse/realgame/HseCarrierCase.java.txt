@@ -56,6 +56,7 @@ import net.minecraftforge.registries.ForgeRegistries;
 public final class HseCarrierCase {
     private static final String ROLE = System.getProperty("hse.carrier", "");
     private static final boolean ENABLED = ROLE.equals("base") || ROLE.equals("candidate");
+    private static final boolean SUSTAINED = Boolean.getBoolean("hse.carrier.sustained");
     private static final String[] RACK = {"far_missile_1rack", "agm_missile_1rack", "close_missile_2rack", "cruisemissilerack", "bombrack"};
     private static final String[] ROUND = {"farmissile_1tanshe", "agm_1tanshe", "closemissile_2tanshe", "cruisemissiletanshe", "bombtanshe"};
     private static final Set<Long> freshRegions = new HashSet<>();
@@ -113,7 +114,8 @@ public final class HseCarrierCase {
         done = true;
         if (ship != null) VsPhysics.cruiseStop(ship);
         synchronized (HseCarrierCase.class) {
-            log("%s tick=%d shotsQualified=%d/5 nativeAdvancedBy2=%d/5", reason, age, qualifiedShots, goodShots);
+            int expected = SUSTAINED ? 1 : RACK.length;
+            log("%s tick=%d shotsQualified=%d/%d nativeAdvancedBy2=%d/%d", reason, age, qualifiedShots, expected, goodShots, expected);
             if (writer != null) {
                 try { writer.close(); } catch (IOException ex) { throw new UncheckedIOException(ex); }
                 writer = null;
@@ -138,7 +140,7 @@ public final class HseCarrierCase {
                 var root = server.m_129843_(LevelResource.f_78182_).toRealPath();
                 String requested = System.getProperty("hse.carrier.world", "");
                 require(!requested.isBlank() && root.equals(Path.of(requested).toRealPath()), "world path mismatch: " + root);
-                speed = Integer.getInteger("hse.carrier.speed", 1000);
+                speed = Integer.getInteger("hse.carrier.speed", SUSTAINED ? 201 : 1000);
                 require(speed > 200 && speed <= 1000, "target speed must be 201..1000");
                 writer = Files.newBufferedWriter(root.getParent().getParent().resolve("hse-carrier-" + ROLE + ".txt"));
                 world = level;
@@ -286,7 +288,7 @@ public final class HseCarrierCase {
         published = new HseCarrierFrame(age, index, shotAt, mps, id, vehicle.m_20148_());
         if (shotAt < 0) return;
         int dt = age - shotAt;
-        if (projectile != null && dt <= 5) {
+        if (projectile != null && dt <= (SUSTAINED ? 140 : 5)) {
             double distance = projectile.m_20182_().m_82554_(birth);
             if (dt <= 2 && inserted && projectile.f_19797_ > birthAge && distance >= 1 && !advanced) {
                 advanced = true;
@@ -302,7 +304,11 @@ public final class HseCarrierCase {
                 break;
             }
         }
-        if (dt >= 12) {
+        if (SUSTAINED && dt >= 140) {
+            finish("END");
+            return;
+        }
+        if (!SUSTAINED && dt >= 12) {
             if (++index == RACK.length) {
                 if (Boolean.getBoolean("hse.carrier.frameDeparture")) snapshotSave(level);
                 finish("END");
