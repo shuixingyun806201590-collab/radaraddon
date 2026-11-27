@@ -129,8 +129,8 @@ public final class DhGroundMesh {
 	static float sunSideX;
 	/** (sky5 11-24: the band 1.30 times the vanilla horizon at noon and dusk with 1.15 here: the fog colour is already over the vanilla 0-3 degrees; now none) */
 	private static final float BAND_LIFT = 1.0f;
-	/** HAVE's keys, readable from the drawn-tiles thread as they change (Fable 11-23: no copy on the render thread). */
-	private static final Set<Long> HAVE_KEYS = java.util.concurrent.ConcurrentHashMap.newKeySet();
+	/** Render-thread membership for the request scan. The cover worker reads HAVE's concurrent key view. */
+	private static final it.unimi.dsi.fastutil.longs.LongOpenHashSet REQUEST_HAVE = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
 	private static final Map<Long, Long> ASKED = new HashMap<>();
 	private static Set<Long> wanted = new HashSet<>();
 	/**
@@ -345,7 +345,7 @@ public final class DhGroundMesh {
 			Map.Entry<Long, DhGroundTile> e = it.next();
 			if (now.contains(e.getKey()) || above.contains(e.getKey()) || drawn.contains(e.getKey())) continue;
 			pruned++;
-			HAVE_KEYS.remove(e.getKey());
+			REQUEST_HAVE.remove(e.getKey().longValue());
 			// (Fable 11-24, "same input, same picture": a tile still in its tier's buffer on the GPU keeps its colour block until
 			// that buffer is replaced; given back at once, the block went to another tile and the old buffer drew this place in
 			// that tile's colours till the swap, a near tile showing one of two looks by when the picture was taken)
@@ -431,29 +431,28 @@ public final class DhGroundMesh {
 	private static final double LEAD = 3.0;
 
 	private static void ask(long now) {
-		long[] ask = new long[DhGroundAskPacket.MOST];
-		int n = 0, owed = 0;
+		int owed = 0;
 		for (Long since : ASKED.values()) if (now - since < ASK_AGAIN) owed++;
-		int allowance = FLIGHT_GUARD && lowCruise ? DhGroundUploadPacer.requestLimit(cruisePressure, colourPending()+owed) : ask.length;
+		int allowance = FLIGHT_GUARD && lowCruise ? DhGroundUploadPacer.requestLimit(cruisePressure, colourPending()+owed) : DhGroundAskPacket.MOST;
 		if (owed >= OWED || allowance == 0) { requestHeld++; return; }
 		// (stand-ins first where nothing of any tier is had, then nearest first: DhGroundCover.askOrder)
-		long[] next = com.yourname.radaraddon.dhground.DhGroundCover.askOrder(order, wanted, split, HAVE::containsKey, k -> {
+		long[] ask = com.yourname.radaraddon.dhground.DhGroundCover.askOrder(order, wanted, split, REQUEST_HAVE::contains, k -> {
 			// (come, its colours being worked out: not asked again)
 			if (COLOURING.containsKey(k)) return true;
 			Long since = ASKED.get(k);
 			return since != null && now - since < ASK_AGAIN;
-		}, top, Math.min(allowance, Math.min(ask.length, OWED - owed)));
-		for (long key : next) {
-			ASKED.put(key, now);
-			ask[n++] = key;
-		}
+		}, top, Math.min(allowance, Math.min(DhGroundAskPacket.MOST, OWED - owed)));
+		int n = ask.length;
 		if (n == 0) return;
+		for (long key : ask) {
+			ASKED.put(key, now);
+			EVER_ASKED.add(key);
+		}
 		asked += n;
 		if (worldAsked == 0) worldFirstAsk = now;
 		worldAsked += n;
-		for (int q = 0; q < n; q++) EVER_ASKED.add(ask[q]);
-		DhGroundNetwork.CHANNEL.sendToServer(lastCam == null ? new DhGroundAskPacket(java.util.Arrays.copyOf(ask, n), true)
-			: new DhGroundAskPacket(java.util.Arrays.copyOf(ask, n), true, lastCam.x, lastCam.y, lastCam.z, wayX, wayZ));
+		DhGroundNetwork.CHANNEL.sendToServer(lastCam == null ? new DhGroundAskPacket(ask, true)
+			: new DhGroundAskPacket(ask, true, lastCam.x, lastCam.y, lastCam.z, wayX, wayZ));
 	}
 
 	/**
@@ -625,7 +624,7 @@ public final class DhGroundMesh {
 			if (!DhGroundConfig.meshBatchUpload()) DhGroundFrameClock.uploaded(DhGroundMeshColours.lastFlushBytes);
 			putThisFrame++;
 			HAVE.put(key, t);
-			HAVE_KEYS.add(key);
+			REQUEST_HAVE.add(key);
 			CAME.put(key, System.nanoTime());
 			DIRTY[t.tier] = true;
 			// (the next finer tier's edge meets this one's tiles: DhGroundMeshBand)
@@ -1359,7 +1358,7 @@ public final class DhGroundMesh {
 			redrawSoon = false;
 			lastRedraw = System.nanoTime();
 			long r0 = System.nanoTime();
-			Set<Long> had = HAVE_KEYS, w = wanted, sp = split, before = drawn;
+			Set<Long> had = HAVE.keySet(), w = wanted, sp = split, before = drawn;
 			Set<Long>[] live = LIVE_KEYS.clone();
 			int tp = top, g = generation;
 			coverBusy = true;
@@ -2189,7 +2188,7 @@ public final class DhGroundMesh {
 		java.util.Arrays.fill(UPLOAD_BLOCKED, false);
 		java.util.Arrays.fill(BUILD_SINCE, 0);
 		HAVE.clear();
-		HAVE_KEYS.clear();
+		REQUEST_HAVE.clear();
 		RELEASE_LATER.clear();
 		ASKED.clear();
 		wanted = new HashSet<>();
