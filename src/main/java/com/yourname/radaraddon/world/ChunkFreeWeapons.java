@@ -50,6 +50,10 @@ public final class ChunkFreeWeapons {
     private static Method ON_HIT;
     private ChunkFreeWeapons() {}
 
+    public static boolean supportsLogicalFlight(Entity representation) {
+        return serverReady && representation != null && representation.getType().is(TAG);
+    }
+
     public static boolean active(Entity entity) {
         return entity instanceof ChunkFreeAccess a && a.radaraddon$isChunkFree();
     }

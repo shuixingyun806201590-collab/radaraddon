@@ -35,6 +35,10 @@ public final class ChunkDemandWorld {
 	/** Regions: when each was last asked of the disk, and whether its file was there (see ChunkDemand.region). */
 	public final Long2LongOpenHashMap regions = new Long2LongOpenHashMap();
 	public java.nio.file.Path regionDir;
+    // Positive evidence for virtual flight; partial saves and failed reads are never evidence of absence.
+    final Long2LongOpenHashMap absent = new Long2LongOpenHashMap();
+    final LongOpenHashSet previouslyUnloaded = new LongOpenHashSet();
+    boolean priorHistoryFull;
 	/** Chunks being looked up on disk. */
 	public final LongOpenHashSet asked = new LongOpenHashSet();
 	/** From the storage thread: chunk position, 1 saved whole / 0 not / -1 the look-up failed. */

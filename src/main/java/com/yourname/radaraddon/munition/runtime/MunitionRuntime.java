@@ -230,6 +230,8 @@ public final class MunitionRuntime {
         boolean approximate=false, inFluid=r.inFluid;
         int fluidEntries=0;
         // Entity queries are only authoritative after every swept column has restored its entities.
+        boolean chunkFree = com.yourname.radaraddon.world.ChunkFreeWeapons.supportsLogicalFlight(r.representation)
+                && (r.virtual || !level.isPositionEntityTicking(r.representation.blockPosition()));
         if(precise) {
             boolean ready=true;
             int minX=(int)Math.floor(box.minX-1)>>4,maxX=(int)Math.floor(box.maxX+1)>>4;
@@ -240,6 +242,7 @@ public final class MunitionRuntime {
             for(int x=minX;x<=maxX;x++)for(int z=minZ;z<=maxZ;z++) {
                 ChunkPos cp=new ChunkPos(x,z);
                 if(level.getChunkSource().getChunkNow(x,z)==null || !level.areEntitiesLoaded(cp.toLong())) {
+                    if (chunkFree && com.yourname.radaraddon.world.ChunkDemand.ungeneratedForFlight(level,x,z)) continue;
                     AmmoChunkLeases.request(level,r.id,cp,LeasePurpose.COLLISION); ready=false;
                 }
             }
@@ -248,7 +251,8 @@ public final class MunitionRuntime {
         long skipShip=BreadMissileVsSafety.launchShipId(r.representation);
         for(int i=0;i<4;i++) {
             Vec3 from=new Vec3(xs[i],ys[i],zs[i]),to=new Vec3(xs[i+1],ys[i+1],zs[i+1]);
-            TerrainResult terrain=AmmoTerrainProvider.queryFlight(level,from,to,skipShip,!precise,shipCandidates);
+            TerrainResult terrain=chunkFree ? AmmoTerrainProvider.queryChunkFree(level,from,to,skipShip,!precise,shipCandidates)
+                    : AmmoTerrainProvider.queryFlight(level,from,to,skipShip,!precise,shipCandidates);
             Vec3 hit=terrain.hasHit()?terrain.hit().location():null;
             if(hit!=null && BreadMissileVsSafety.shouldIgnoreImpact(r.representation,terrain.hit().toBlockHit()))hit=null;
             Entity entityHit=null;
@@ -279,7 +283,16 @@ public final class MunitionRuntime {
                     com.yourname.radaraddon.observer.ReplayCombatHooks.hull(level,r.representation,r.contact.hit());
                 return false;
             }
-            boolean usable=terrain.exact() || (!precise && terrain.confidence()==TerrainConfidence.APPROXIMATE
+            if (terrain.waitReason() == TerrainWaitReason.UNGENERATED_SURFACE) {
+                // Only a visual contact exists at this approximate surface. Never apply block/entity damage here.
+                if (!r.definition.blocksDetonation().test(r.representation) && !CloseMissileCommand.coldContact(r)) {
+                    r.impact = terrain.knownEnd();
+                    emitTerminalFx(r);
+                }
+                terminate(r);
+                return false;
+            }
+            boolean usable=terrain.exact() || ((!precise || chunkFree) && terrain.confidence()==TerrainConfidence.APPROXIMATE
                     && terrain.waitReason()==TerrainWaitReason.NONE);
             if(!usable) {
                 waitTerrain(r,terrain.waitReason());

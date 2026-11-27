@@ -11,6 +11,8 @@ from test_munition_runtime import STUBS as STORAGE
 
 ROOT=Path(__file__).resolve().parents[2]/'src/main/java/com/yourname/radaraddon'
 S=dict(TERRAIN)
+S['com/yourname/radaraddon/world/ChunkFreeWeapons.java'] = """package com.yourname.radaraddon.world;
+public class ChunkFreeWeapons {public static boolean supportsLogicalFlight(net.minecraft.world.entity.Entity e){return ChunkDemand.fresh;}}"""
 S.update(STORAGE)
 # This suite models an ordinary world with campaign disabled. The production runtime now
 # queries the campaign boundary even in that case; these doubles do not certify campaign combat.
@@ -181,6 +183,13 @@ public class FarRuntimeHarness {
   WorldShipRayClip.forced=null;
  }
  public static void main(String[] args){
+  com.yourname.radaraddon.world.ChunkDemand.fresh=true;
+  ServerLevel virgin=new ServerLevel();MunitionRecord dropped=add(virgin,1000);
+  double releaseX=dropped.state.positionX;
+  tick(virgin);
+  check(dropped.state.positionX-releaseX>1 && dropped.state.elapsedSeconds>0 && !dropped.waitingTerrain,
+    "confirmed ungenerated column advances actual launch state on the first tick");
+  com.yourname.radaraddon.world.ChunkDemand.fresh=false;
   ServerLevel l=new ServerLevel();load(l,0,0);load(l,1,0);
   AmmoTerrainProvider.query(l,new Vec3(1,160,1),new Vec3(31,160,1),0);l.source.chunks.clear();
   MunitionRecord a=add(l,1),missing=add(l,1000);double fuel=a.state.fuelMassKg;

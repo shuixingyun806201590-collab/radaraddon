@@ -3,6 +3,7 @@ package hsebench;
 import java.io.IOException;
 import java.nio.file.*;
 import java.util.Locale;
+import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.resources.ResourceLocation;
@@ -24,7 +25,9 @@ public class HseBenchProbe {
     private volatile boolean visualsComplete;
     private volatile int serverAge;
     private int rangeIndex, frame, lastShotTick = -1;
-    private int nextBurst = 100;
+    private int nextBurst = 100, clientTicks, earliestClientTick;
+    private java.lang.reflect.Field sounds, played;
+    private final java.util.Set<Object> observedSounds = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
     private long burstTick;
     private volatile double[] requested;
     private volatile int completed;
@@ -83,6 +86,23 @@ public class HseBenchProbe {
         } catch (RuntimeException ex) { failed=true; log("FAIL "+ex); }
     }
 
+    @SubscribeEvent public void client(TickEvent.ClientTickEvent event) {
+        if (event.phase != TickEvent.Phase.END || !role.equals("candidate") || failed || visualsComplete) return;
+        clientTicks++;
+        if (frame == 0) return;
+        try {
+            if (sounds == null) {
+                sounds = Class.forName("com.yourname.radaraddon.client.MunitionEventFx").getDeclaredField("SOUNDS");
+                sounds.setAccessible(true);
+            }
+            for (Object sound : (List<?>)sounds.get(null)) {
+                if (played == null) { played = sound.getClass().getDeclaredField("played"); played.setAccessible(true); }
+                if (played.getBoolean(sound) && observedSounds.add(sound))
+                    log("detached sound playback range=" + RANGES[rangeIndex] + " clientTick=" + clientTicks);
+            }
+        } catch (ReflectiveOperationException ex) { failed=true; log("FAIL " + ex); }
+    }
+
     @SubscribeEvent public void render(TickEvent.RenderTickEvent event) {
         if (failed || event.phase != TickEvent.Phase.END || !role.equals("candidate")) return;
         var mc = Minecraft.m_91087_();
@@ -91,7 +111,7 @@ public class HseBenchProbe {
             catch (ReflectiveOperationException ex) { failed=true; log("FAIL " + ex); }
             return;
         }
-        if (rangeIndex >= RANGES.length || mc.f_91073_ == null || mc.f_91074_ == null || serverAge < nextBurst) return;
+        if (rangeIndex >= RANGES.length || mc.f_91073_ == null || mc.f_91074_ == null || serverAge < nextBurst || clientTicks < earliestClientTick) return;
         try {
             int range = RANGES[rangeIndex];
             mc.f_91066_.f_92062_ = true; // hide GUI in the disposable client
@@ -111,14 +131,15 @@ public class HseBenchProbe {
                 shot(mc, range, "post-" + dt);
                 lastShotTick = dt;
             }
-            if (completed > rangeIndex && dt > 40) {
+            if (completed > rangeIndex && dt > 120) {
                 var field = Class.forName("com.yourname.radaraddon.client.MunitionEventFx").getDeclaredField("SEEN");
                 field.setAccessible(true);
                 log("visual range=" + range + " seen=" + ((java.util.Map<?,?>)field.get(null)).size());
                 rangeIndex++;
                 frame = 0;
                 lastShotTick = -1;
-                nextBurst = serverAge + 365;
+                nextBurst = serverAge + 5;
+                earliestClientTick = clientTicks + 365;
                 if (rangeIndex == RANGES.length) { visualsComplete = true; log("visual fixture finished"); }
             }
         } catch (ReflectiveOperationException | RuntimeException ex) { failed=true; log("FAIL " + ex); }

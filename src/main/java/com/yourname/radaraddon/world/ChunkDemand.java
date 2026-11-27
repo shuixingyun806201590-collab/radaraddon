@@ -306,6 +306,31 @@ public final class ChunkDemand {
 		return all;
 	}
 
+    /** No ticket or chunk generation. Existing-region scans share the view gate's bounded I/O queue. */
+    public static boolean ungeneratedForFlight(ServerLevel level, int cx, int cz) {
+        if (!RiderChunkGate.onServerThread() || level.getChunkSource().getChunkNow(cx, cz) != null) return false;
+        var manager = level.getChunkSource().chunkMap.getDistanceManager();
+        ChunkDemandWorld w = BY_MANAGER.get(manager);
+        if (w == null) w = find(manager);
+        if (w == null || w.priorHistoryFull) return false;
+        long key = ChunkPos.asLong(cx, cz), tick = RiderChunkGate.ticks();
+        if (w.whole.contains(key) || w.previouslyUnloaded.contains(key)) return false;
+        if (w.absent.get(key) > tick || !region(w, cx >> 5, cz >> 5, tick)) return true;
+        known(w, cx, cz, tick);
+        return false;
+    }
+
+    public static void noteFlightChunkUnload(ServerLevel level, long key) {
+        var manager = level.getChunkSource().chunkMap.getDistanceManager();
+        ChunkDemandWorld w = BY_MANAGER.get(manager);
+        if (w == null) w = find(manager);
+        if (w == null || w.priorHistoryFull) return;
+        w.absent.remove(key);
+        // A chunk can be waiting for its first save after getChunkNow() stops finding it.
+        if (w.previouslyUnloaded.size() < 262144) w.previouslyUnloaded.add(key);
+        else w.priorHistoryFull = true;
+    }
+
 	/** 1 saved or loaded whole, -1 not, 0 not known yet (and looked up, if there is room for one more look-up). */
 	private static int known(ChunkDemandWorld w, int cx, int cz, long tick) {
 		long pos = ChunkPos.asLong(cx, cz);
@@ -335,7 +360,7 @@ public final class ChunkDemand {
 					String s = tag instanceof CompoundTag c ? c.getString("Status") : "";
 					is = s.equals("minecraft:full") || s.equals("full") ? 1 : 0;
 				}
-				w.results.add(new long[]{pos, is});
+				w.results.add(new long[]{pos, is, failed == null && status.getResult() == null ? 1 : 0});
 			});
 		} catch (RuntimeException e) {
 			w.results.add(new long[]{pos, -1});
@@ -351,7 +376,7 @@ public final class ChunkDemand {
 		boolean is;
 		try {
 			if (w.regionDir == null) w.regionDir = net.minecraft.world.level.dimension.DimensionType.getStorageFolder(w.level.dimension(), w.level.getServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT)).resolve("region");
-			is = java.nio.file.Files.exists(w.regionDir.resolve("r." + rx + "." + rz + ".mca"));
+			is = !java.nio.file.Files.notExists(w.regionDir.resolve("r." + rx + "." + rz + ".mca"));
 		} catch (RuntimeException e) {
 			// (a path that cannot be made: let the storage answer)
 			is = true;
@@ -366,6 +391,7 @@ public final class ChunkDemand {
 		w.askedThisTick = 0;
 		for (long[] r = w.results.poll(); r != null; r = w.results.poll()) {
 			w.asked.remove(r[0]);
+            if (r.length > 2 && r[2] == 1 && !w.previouslyUnloaded.contains(r[0])) w.absent.put(r[0], tick + RETRY);
 			if (r[1] > 0) {
 				w.whole.add(r[0]);
 				w.not.remove(r[0]);
@@ -377,6 +403,7 @@ public final class ChunkDemand {
 		if (tick % 1200 == 0) {
 			w.not.values().removeIf(until -> until <= tick);
 			w.areaNot.values().removeIf(until -> until <= tick);
+            w.absent.values().removeIf(until -> until <= tick);
 			if (w.regions.size() > 20_000) w.regions.clear();
 			// (a long session over a lot of land: what was known is looked up again when it is next wanted)
 			if (w.whole.size() > 400_000) w.whole.clear();

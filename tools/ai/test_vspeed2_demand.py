@@ -130,6 +130,10 @@ public class DemandProbe {
   for(String r:new String[]{"r.0.0.mca","r.-1.0.mca","r.0.-1.mca","r.-1.-1.mca"})java.nio.file.Files.createFile(root.resolve("region").resolve(r));
   for(int x=-10;x<=10;x++)for(int z=-10;z<=10;z++)map.savedWhole.add(ChunkPos.asLong(x,z));
   turn(1);
+  if(!ChunkDemand.ungeneratedForFlight(level,400,0))throw new AssertionError("new region must allow flight without waiting");
+  ChunkDemand.noteFlightChunkUnload(level,ChunkPos.asLong(400,0));
+  if(ChunkDemand.ungeneratedForFlight(level,400,0))throw new AssertionError("unloaded before save must still wait");
+  if(ChunkDemand.ungeneratedForFlight(level,0,0))throw new AssertionError("saved region must wait for scan");
   // 1. nobody is too fast
   System.out.println("NOBODY held="+give(200,0));
   // 2. too fast, over land never saved: held; taken back before it was ever given: nothing to take; the storage is not asked

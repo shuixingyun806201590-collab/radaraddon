@@ -31,17 +31,22 @@ public final class AmmoTerrainProvider {
     private AmmoTerrainProvider() {}
 
     public static TerrainResult query(ServerLevel level, Vec3 from, Vec3 to, long skipShipId) {
-        return query(level, from, to, skipShipId, false, null);
+        return query(level, from, to, skipShipId, false, null, false);
     }
 
     /** Far corridors may advance above a documented approximate ceiling; events still need exact data. */
     public static TerrainResult queryFlight(ServerLevel level, Vec3 from, Vec3 to, long skipShipId,
                                             boolean allowApproximate, List<WorldShipRayTarget> ships) {
-        return query(level, from, to, skipShipId, allowApproximate, ships);
+        return query(level, from, to, skipShipId, allowApproximate, ships, false);
+    }
+
+    public static TerrainResult queryChunkFree(ServerLevel level, Vec3 from, Vec3 to, long skipShipId,
+                                                boolean allowApproximate, List<WorldShipRayTarget> ships) {
+        return query(level, from, to, skipShipId, allowApproximate, ships, true);
     }
 
     private static TerrainResult query(ServerLevel level, Vec3 from, Vec3 to, long skipShipId,
-                                        boolean allowApproximate, List<WorldShipRayTarget> ships) {
+                                        boolean allowApproximate, List<WorldShipRayTarget> ships, boolean chunkFree) {
         if (level == null || !finite(from) || !finite(to)
                 || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) {
             return new TerrainResult(TerrainConfidence.UNKNOWN, null,
@@ -68,16 +73,28 @@ public final class AmmoTerrainProvider {
         double dtz = sz == 0 ? Double.POSITIVE_INFINITY : 16.0 / Math.abs(dz);
         double entered = 0, knownUntil = 1;
         boolean approximate = false, unknown = false, complete = false;
+        Vec3 surfaceContact = null;
         TerrainWaitReason reason = TerrainWaitReason.NONE;
         List<ChunkPos> required = new ArrayList<>();
         for (int n = 0; n < MAX_PATH_CHUNKS; n++) {
             double exited = Math.min(1.0, Math.min(tx, tz));
             double lowY = Math.min(from.y + (to.y - from.y) * entered,
                     from.y + (to.y - from.y) * exited);
-            int coverage = coverage(level, cache, cx, cz, lowY, now, ships != null);
+            int coverage = flightCoverage(level, cache, cx, cz, lowY, now, ships != null, chunkFree);
+            if (coverage == 6) {
+                if (reason != TerrainWaitReason.NONE) { complete = true; break; }
+                int ceiling = AmmoBaseHeightService.lookupChunkFree(level,cx,cz).maxHeight();
+                double vertical = to.y - from.y;
+                double contact = vertical < 0 ? (ceiling - from.y) / vertical : entered;
+                knownUntil = Math.max(entered, Math.min(exited, contact));
+                Vec3 at = from.lerp(to, knownUntil);
+                surfaceContact = new Vec3(at.x, ceiling, at.z);
+                approximate = complete = true;
+                break;
+            }
             if (coverage != 0) {
-                approximate |= coverage == 1 || coverage == 3;
-                boolean usable = allowApproximate && (coverage == 1 || coverage == 3);
+                approximate |= coverage == 1 || coverage == 3 || coverage == 5;
+                boolean usable = coverage == 5 || (allowApproximate && (coverage == 1 || coverage == 3));
                 if (!usable) {
                     knownUntil = Math.min(knownUntil, entered);
                     required.add(new ChunkPos(cx, cz));
@@ -96,11 +113,20 @@ public final class AmmoTerrainProvider {
                 for (int side = 0; side < 2; side++) {
                     int sideX = cx + (side == 0 ? sx : 0);
                     int sideZ = cz + (side == 1 ? sz : 0);
-                    int c = coverage(level, cache, sideX, sideZ,
-                            from.y + (to.y - from.y) * exited, now, ships != null);
+                    int c = flightCoverage(level, cache, sideX, sideZ,
+                            from.y + (to.y - from.y) * exited, now, ships != null, chunkFree);
+                    if (c == 6) {
+                        if (reason != TerrainWaitReason.NONE) break;
+                        int ceiling = AmmoBaseHeightService.lookupChunkFree(level,sideX,sideZ).maxHeight();
+                        Vec3 at = from.lerp(to,exited);
+                        surfaceContact = new Vec3(at.x,ceiling,at.z);
+                        knownUntil = exited;
+                        approximate = complete = true;
+                        break;
+                    }
                     if (c != 0) {
-                        approximate |= c == 1 || c == 3;
-                        if (!(allowApproximate && (c == 1 || c == 3))) {
+                        approximate |= c == 1 || c == 3 || c == 5;
+                        if (c != 5 && !(allowApproximate && (c == 1 || c == 3))) {
                             knownUntil = Math.min(knownUntil, exited);
                             required.add(new ChunkPos(sideX, sideZ));
                             reason = c == 2 ? TerrainWaitReason.NO_DATA : TerrainWaitReason.PRECISE_REGION;
@@ -108,7 +134,7 @@ public final class AmmoTerrainProvider {
                         unknown |= c == 2 || c == 4;
                     }
                 }
-                if (unknown) break;
+                if (unknown || surfaceContact != null) break;
             }
             if (crossX) { cx += sx; tx += dtx; }
             if (crossZ) { cz += sz; tz += dtz; }
@@ -148,8 +174,21 @@ public final class AmmoTerrainProvider {
             }
         }
         if (unknown) return new TerrainResult(TerrainConfidence.UNKNOWN, null, knownEnd, required, reason, fluidEntry, endInFluid);
+        if (surfaceContact != null) return new TerrainResult(TerrainConfidence.APPROXIMATE, null,
+                surfaceContact, List.of(), TerrainWaitReason.UNGENERATED_SURFACE, fluidEntry, endInFluid);
         if (approximate) return new TerrainResult(TerrainConfidence.APPROXIMATE, null, knownEnd, required, reason, fluidEntry, endInFluid);
         return new TerrainResult(TerrainConfidence.EXACT, null, to, List.of(), TerrainWaitReason.NONE, fluidEntry, endInFluid);
+    }
+
+    // 5 means flight through a confirmed ungenerated column. It never authorizes block damage.
+    private static int flightCoverage(ServerLevel level, TerrainCache cache, int x, int z,
+                                      double lowY, long now, boolean flight, boolean chunkFree) {
+        int state = coverage(level, cache, x, z, lowY, now, flight);
+        if (!chunkFree || (state != 2 && state != 3 && state != 4)
+                || !com.yourname.radaraddon.world.ChunkDemand.ungeneratedForFlight(level, x, z)) return state;
+        AmmoHeightSample surface = AmmoBaseHeightService.lookupChunkFree(level, x, z);
+        if (surface == null) AmmoBaseHeightService.offer(level, x, z);
+        return surface == null || lowY > surface.maxHeight() ? 5 : 6;
     }
 
     /** 0 exact loaded; 1 cached conservative ceiling only; 2 unavailable. */

@@ -39,8 +39,10 @@ public final class MunitionEvents {
     @SubscribeEvent public static void stop(ServerStoppedEvent event) { MunitionSpawnAdmission.clearAll(); MunitionRuntime.clearAll(); }
     @SubscribeEvent public static void chunkUnload(net.minecraftforge.event.level.ChunkEvent.Unload event) {
         if(event.getLevel() instanceof ServerLevel sl && com.yourname.radaraddon.vs2.VS2ReflectionHelper.isLiveMinecraftLevel(sl)) {
-            if(event.getChunk() instanceof net.minecraft.world.level.chunk.LevelChunk chunk)
+            if(event.getChunk() instanceof net.minecraft.world.level.chunk.LevelChunk chunk) {
+                com.yourname.radaraddon.world.ChunkDemand.noteFlightChunkUnload(sl, chunk.getPos().toLong());
                 com.yourname.radaraddon.munition.terrain.AmmoTerrainProvider.rememberUnloading(sl,chunk);
+            }
         }
     }
     @SubscribeEvent public static void commands(RegisterCommandsEvent event) {

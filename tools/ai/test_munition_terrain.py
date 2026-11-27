@@ -606,6 +606,14 @@ public class BaseHeightHarness {
 from munition_farflight_stubs import extend
 extend(STUBS)
 
+STUBS['com/yourname/radaraddon/world/ChunkDemand.java'] = """package com.yourname.radaraddon.world;
+public class ChunkDemand {
+ public static boolean fresh;
+ public static boolean ungeneratedForFlight(net.minecraft.server.level.ServerLevel level,int x,int z) {
+  return fresh && level.getChunkSource().getChunkNow(x,z)==null;
+ }
+}"""
+
 def java_tools():
     homes = [os.environ.get("JAVA_HOME"), "C:/Program Files/BellSoft/LibericaJDK-17"]
     suffix = ".exe" if os.name == "nt" else ""

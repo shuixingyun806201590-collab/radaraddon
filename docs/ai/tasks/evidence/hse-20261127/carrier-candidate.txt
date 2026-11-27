@@ -1,0 +1,60 @@
+BEGIN role=candidate world=/root/fullbench/game-candidate/saves/HseBench seed=742011 targetMps=1000 tickOrigin=1032
+ASSEMBLY ship=6 start=BlockPos{x=0, y=270, z=0} absentCorridorRegions=477
+MOUNT ship=6 player=00000000-0000-0000-0000-000000000001 vehicle=93bf409a-0c54-4ca8-bb7b-e8a8d9240fb8 seat=BlockPos{x=-28669950, y=272, z=12290049}
+PRE dt=-2 tick=76 rack=far_missile_1rack ship=6 rider=00000000-0000-0000-0000-000000000001 mps=765.000 world=(0.5, 270.305555601958, -975.2734375018626) chunk=0,-61 fresh=true full=false ticking=false
+PRE dt=-1 tick=77 rack=far_missile_1rack ship=6 rider=00000000-0000-0000-0000-000000000001 mps=770.000 world=(0.5, 270.3055555980922, -988.0677083358169) chunk=0,-62 fresh=true full=false ticking=false
+BIRTH tick=78 uuid=2bf716a2-1913-409e-9edb-1aa74e308cf4 age=0 pos=(0.5, 270.0555555883015, -1026.9505208376795) fresh=true full=false ticking=false
+FIRE tick=78 rack=far_missile_1rack returned=true join=true rackAfter=radaraddon:rack
+ROUND tick=78 dt=0 type=farmissile_1tanshe uuid=2bf716a2-1913-409e-9edb-1aa74e308cf4 age=0 pos=(0.5, 270.0555555883015, -1026.9505208376795) delta=0.0000 velocity=(0.0, -0.20000000859472494, -39.250000000978616) added=true removed=false
+ROUND tick=79 dt=1 type=farmissile_1tanshe uuid=2bf716a2-1913-409e-9edb-1aa74e308cf4 age=1 pos=(0.5, 269.8555555797068, -1066.2005208386581) delta=39.2505 velocity=(0.0, -0.24960001050029712, -39.17150037831862) added=true removed=false
+ROUND tick=80 dt=2 type=farmissile_1tanshe uuid=2bf716a2-1913-409e-9edb-1aa74e308cf4 age=2 pos=(0.5, 269.6059555692065, -1105.3720212169767) delta=78.4228 velocity=(0.0, -0.24910081287890307, -39.09315775414925) added=true removed=false
+ROUND tick=81 dt=3 type=farmissile_1tanshe uuid=2bf716a2-1913-409e-9edb-1aa74e308cf4 age=3 pos=(0.5, 269.3568547563276, -1144.4651789711259) delta=117.5167 velocity=(0.0, -0.2990066548030717, -39.01497181447506) added=true removed=false
+ROUND tick=82 dt=4 type=farmissile_1tanshe uuid=2bf716a2-1913-409e-9edb-1aa74e308cf4 age=4 pos=(0.5, 269.05784810152454, -1183.480150785601) delta=156.5328 velocity=(0.0, -0.34881268552317723, -38.93694224592855) added=true removed=false
+ROUND tick=83 dt=5 type=farmissile_1tanshe uuid=2bf716a2-1913-409e-9edb-1aa74e308cf4 age=5 pos=(0.5, 268.70903541600137, -1222.4170930315295) delta=195.4712 velocity=(0.0, -0.39851910466066814, -38.85906873576897) added=true removed=false
+PRE dt=-2 tick=135 rack=agm_missile_1rack ship=6 rider=00000000-0000-0000-0000-000000000001 mps=280.000 world=(1.5, 270.305555578629, -2249.062499826774) chunk=0,-141 fresh=true full=true ticking=false
+PRE dt=-1 tick=136 rack=agm_missile_1rack ship=6 rider=00000000-0000-0000-0000-000000000001 mps=285.000 world=(1.5, 270.305555578629, -2253.7734373286366) chunk=0,-141 fresh=true full=true ticking=false
+BIRTH tick=137 uuid=671b508a-2866-4eb8-b70e-5cfd02eb9589 age=0 pos=(1.5, 269.91320510382263, -2263.9765715368208) fresh=true full=false ticking=false
+FIRE tick=137 rack=agm_missile_1rack returned=true join=true rackAfter=radaraddon:rack
+ROUND tick=137 dt=0 type=agm_1tanshe uuid=671b508a-2866-4eb8-b70e-5cfd02eb9589 age=0 pos=(1.5, 269.91320510382263, -2263.9765715368208) delta=0.0000 velocity=(0.0, -1.0663344658223857, -18.729614411179465) added=true removed=false
+ROUND tick=138 dt=1 type=agm_1tanshe uuid=671b508a-2866-4eb8-b70e-5cfd02eb9589 age=1 pos=(1.5, 268.84687063800027, -2282.7061859480004) delta=18.7599 velocity=(0.0, -0.3622647240903665, -5.989053704023678) added=true removed=false
+ROUND tick=139 dt=2 type=agm_1tanshe uuid=671b508a-2866-4eb8-b70e-5cfd02eb9589 age=2 pos=(1.5, 268.4846059139099, -2288.695239652024) delta=24.7599 velocity=(0.0, -0.38395077986498327, -5.953543651396446) added=true removed=false
+ROUND tick=140 dt=3 type=agm_1tanshe uuid=671b508a-2866-4eb8-b70e-5cfd02eb9589 age=3 pos=(1.5, 268.1006551340449, -2294.6487833034207) delta=30.7257 velocity=(0.0, -0.40545943528148737, -5.919086277414843) added=true removed=false
+ROUND tick=141 dt=4 type=agm_1tanshe uuid=671b508a-2866-4eb8-b70e-5cfd02eb9589 age=4 pos=(1.5, 267.6951956987634, -2300.5678695808356) delta=36.6585 velocity=(0.0, -0.4267968064016533, -5.885643511778443) added=true removed=false
+ROUND tick=142 dt=5 type=agm_1tanshe uuid=671b508a-2866-4eb8-b70e-5cfd02eb9589 age=5 pos=(1.5, 267.2683988923618, -2306.4535130926142) delta=42.5592 velocity=(0.0, -0.4479686736230178, -5.8531788320542) added=true removed=false
+PRE dt=-2 tick=179 rack=close_missile_2rack ship=6 rider=00000000-0000-0000-0000-000000000001 mps=360.000 world=(2.5, 270.305555578629, -3640.273437973112) chunk=0,-228 fresh=true full=true ticking=false
+PRE dt=-1 tick=180 rack=close_missile_2rack ship=6 rider=00000000-0000-0000-0000-000000000001 mps=380.000 world=(2.5, 270.305555578629, -3664.950521318242) chunk=0,-230 fresh=true full=true ticking=false
+BIRTH tick=181 uuid=ad1adab5-4825-49a8-8b5f-0ff543218221 age=0 pos=(2.5, 270.055555578629, -3937.7500006128103) fresh=true full=false ticking=false
+FIRE tick=181 rack=close_missile_2rack returned=true join=true rackAfter=radaraddon:rack
+ROUND tick=181 dt=0 type=closemissile_2tanshe uuid=ad1adab5-4825-49a8-8b5f-0ff543218221 age=0 pos=(2.5, 270.055555578629, -3937.7500006128103) delta=0.0000 velocity=(0.0, -0.2, -27.7500000129221) added=true removed=false
+ROUND tick=182 dt=1 type=closemissile_2tanshe uuid=ad1adab5-4825-49a8-8b5f-0ff543218221 age=0 pos=(2.5, 270.055555578629, -3937.7500006128103) delta=0.0000 velocity=(0.0, -0.2, -27.7500000129221) added=true removed=false
+ROUND tick=183 dt=2 type=closemissile_2tanshe uuid=ad1adab5-4825-49a8-8b5f-0ff543218221 age=0 pos=(2.5, 270.055555578629, -3937.7500006128103) delta=0.0000 velocity=(0.0, -0.2, -27.7500000129221) added=true removed=false
+ROUND tick=184 dt=3 type=closemissile_2tanshe uuid=ad1adab5-4825-49a8-8b5f-0ff543218221 age=0 pos=(2.5, 270.055555578629, -3937.7500006128103) delta=0.0000 velocity=(0.0, -0.2, -27.7500000129221) added=true removed=false
+ROUND tick=185 dt=4 type=closemissile_2tanshe uuid=ad1adab5-4825-49a8-8b5f-0ff543218221 age=0 pos=(2.5, 270.055555578629, -3937.7500006128103) delta=0.0000 velocity=(0.0, -0.2, -27.7500000129221) added=true removed=false
+ROUND tick=186 dt=5 type=closemissile_2tanshe uuid=ad1adab5-4825-49a8-8b5f-0ff543218221 age=0 pos=(2.5, 270.055555578629, -3937.7500006128103) delta=0.0000 velocity=(0.0, -0.2, -27.7500000129221) added=true removed=false
+PRE dt=-2 tick=195 rack=cruisemissilerack ship=6 rider=00000000-0000-0000-0000-000000000001 mps=515.000 world=(3.5, 270.305555578629, -4380.059896552935) chunk=0,-274 fresh=true full=true ticking=false
+PRE dt=-1 tick=196 rack=cruisemissilerack ship=6 rider=00000000-0000-0000-0000-000000000001 mps=525.000 world=(3.5, 270.305555578629, -4397.398438218981) chunk=0,-275 fresh=true full=true ticking=false
+BIRTH tick=197 uuid=96568695-4f42-46b8-a6c8-3d8a74b4b5fc age=0 pos=(3.5, 269.255555578629, -4415.220313215628) fresh=true full=false ticking=false
+FIRE tick=197 rack=cruisemissilerack returned=true join=true rackAfter=radaraddon:rack
+ROUND tick=197 dt=0 type=cruisemissiletanshe uuid=96568695-4f42-46b8-a6c8-3d8a74b4b5fc age=0 pos=(3.5, 269.255555578629, -4415.220313215628) delta=0.0000 velocity=(0.0, -0.3510582854123025, -25.115911099154687) added=true removed=false
+ROUND tick=198 dt=1 type=cruisemissiletanshe uuid=96568695-4f42-46b8-a6c8-3d8a74b4b5fc age=1 pos=(3.5, 268.9044972932167, -4440.336224314783) delta=25.1184 velocity=(0.0, -0.39754770590613214, -24.864752227687134) added=true removed=false
+ROUND tick=199 dt=2 type=cruisemissiletanshe uuid=96568695-4f42-46b8-a6c8-3d8a74b4b5fc age=2 pos=(3.5, 268.5069495873106, -4465.20097654247) delta=49.9863 velocity=(0.0, -0.4435722326383812, -24.616104942539017) added=true removed=false
+ROUND tick=200 dt=3 type=cruisemissiletanshe uuid=96568695-4f42-46b8-a6c8-3d8a74b4b5fc age=3 pos=(3.5, 268.06337735467224, -4489.817081485009) delta=74.6063 velocity=(0.0, -0.48913651454223184, -24.369944127871097) added=true removed=false
+ROUND tick=201 dt=4 type=cruisemissiletanshe uuid=96568695-4f42-46b8-a6c8-3d8a74b4b5fc age=4 pos=(3.5, 267.57424084013, -4514.1870256128805) delta=98.9810 velocity=(0.0, -0.5342451540615788, -24.126244919002286) added=true removed=false
+ROUND tick=202 dt=5 type=cruisemissiletanshe uuid=96568695-4f42-46b8-a6c8-3d8a74b4b5fc age=5 pos=(3.5, 267.03999568606844, -4538.313270531883) delta=123.1129 velocity=(0.0, -0.5789027076159219, -23.884982699898064) added=true removed=false
+PRE dt=-2 tick=210 rack=bombrack ship=6 rider=00000000-0000-0000-0000-000000000001 mps=961.166 world=(4.5, 270.305555578629, -5490.193728061393) chunk=0,-344 fresh=true full=false ticking=false
+PRE dt=-1 tick=211 rack=bombrack ship=6 rider=00000000-0000-0000-0000-000000000001 mps=967.369 world=(4.5, 270.305555578629, -5522.341460198164) chunk=0,-346 fresh=true full=false ticking=false
+BIRTH tick=212 uuid=28ff5686-0213-4782-94b0-8ee72c992d47 age=0 pos=(4.5, 269.255555578629, -5571.058470949531) fresh=true full=false ticking=false
+FIRE tick=212 rack=bombrack returned=true join=true rackAfter=radaraddon:rack
+ROUND tick=212 dt=0 type=bombtanshe uuid=28ff5686-0213-4782-94b0-8ee72c992d47 age=0 pos=(4.5, 269.255555578629, -5571.058470949531) delta=0.0000 velocity=(0.0, -0.3510582854123025, -25.115911099154687) added=true removed=false
+ROUND tick=213 dt=1 type=bombtanshe uuid=28ff5686-0213-4782-94b0-8ee72c992d47 age=1 pos=(4.5, 269.255555578629, -5571.058470949531) delta=0.0000 velocity=(0.0, -0.3510582854123025, -25.115911099154687) added=false removed=true
+LOGICAL tick=213 dt=1 uuid=28ff5686-0213-4782-94b0-8ee72c992d47 virtual=true pos=(4.5, 269.255555578629, -5571.058470949531) delta=0.0000 elapsed=0.000
+ROUND tick=214 dt=2 type=bombtanshe uuid=28ff5686-0213-4782-94b0-8ee72c992d47 age=1 pos=(4.5, 269.255555578629, -5571.058470949531) delta=0.0000 velocity=(0.0, -0.3510582854123025, -25.115911099154687) added=false removed=true
+LOGICAL tick=214 dt=2 uuid=28ff5686-0213-4782-94b0-8ee72c992d47 virtual=true pos=(4.5, 269.255555578629, -5571.058470949531) delta=0.0000 elapsed=0.000
+ROUND tick=215 dt=3 type=bombtanshe uuid=28ff5686-0213-4782-94b0-8ee72c992d47 age=1 pos=(4.5, 269.255555578629, -5571.058470949531) delta=0.0000 velocity=(0.0, -0.3510582854123025, -25.115911099154687) added=false removed=true
+LOGICAL tick=215 dt=3 uuid=28ff5686-0213-4782-94b0-8ee72c992d47 virtual=true pos=(4.5, 269.255555578629, -5571.058470949531) delta=0.0000 elapsed=0.000
+ROUND tick=216 dt=4 type=bombtanshe uuid=28ff5686-0213-4782-94b0-8ee72c992d47 age=1 pos=(4.5, 269.255555578629, -5571.058470949531) delta=0.0000 velocity=(0.0, -0.3510582854123025, -25.115911099154687) added=false removed=true
+LOGICAL tick=216 dt=4 uuid=28ff5686-0213-4782-94b0-8ee72c992d47 virtual=true pos=(4.5, 268.7020566157419, -5595.918080449283) delta=24.8658 elapsed=0.050
+ROUND tick=217 dt=5 type=bombtanshe uuid=28ff5686-0213-4782-94b0-8ee72c992d47 age=1 pos=(4.5, 269.255555578629, -5571.058470949531) delta=0.0000 velocity=(0.0, -0.3510582854123025, -25.115911099154687) added=false removed=true
+LOGICAL tick=217 dt=5 uuid=28ff5686-0213-4782-94b0-8ee72c992d47 virtual=true pos=(4.5, 268.2301432735798, -5620.319835533338) delta=49.2720 elapsed=0.100
+END tick=224 shotsQualified=5/5 nativeAdvancedBy2=3/5
+mountedThirdPersonFastFrames=153 missingBeforeFallback=153 visibleAfter=153 cameraGaps=101
