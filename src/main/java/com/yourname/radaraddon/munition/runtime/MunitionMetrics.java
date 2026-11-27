@@ -3,7 +3,7 @@ package com.yourname.radaraddon.munition.runtime;
 public final class MunitionMetrics {
     public final MunitionTiming physics=new MunitionTiming(), collision=new MunitionTiming(), total=new MunitionTiming();
     public long steps, duplicateTicks, unknownTerrainTicks, approximateTicks, impacts, transitions, invalidSteps;
-    public long sentSnapshots, sentBatches;
+    public long sentSnapshots, sentBatches, spawnAdmissions, spawnAdmissionOverflow;
     public long noDataWaits, preciseWaits, shipWaits, eventWaits, fluidEntries;
     public long waitTimeouts, eventTimeouts;
     public String report(int active, int virtual, int unread) {

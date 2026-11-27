@@ -12,12 +12,14 @@ public final class MunitionSavedData extends SavedData {
     public final Map<UUID, MunitionRecord> records = new LinkedHashMap<>();
     public final ListTag unread = new ListTag();
     public boolean enabled;
+    public boolean operatorOff;
     public static MunitionSavedData get(ServerLevel level) {
         return level.getDataStorage().computeIfAbsent(MunitionSavedData::load, MunitionSavedData::new, NAME);
     }
     public static MunitionSavedData load(CompoundTag tag) {
         MunitionSavedData d = new MunitionSavedData();
         d.enabled = tag.getBoolean("enabled");
+        d.operatorOff = tag.getBoolean("operatorOff");
         ListTag quarantine=tag.getList("unread", Tag.TAG_COMPOUND);
         for (Tag entry:quarantine) d.unread.add(entry.copy());
         ListTag list=tag.getList("munitions", Tag.TAG_COMPOUND);
@@ -31,6 +33,7 @@ public final class MunitionSavedData extends SavedData {
     }
     @Override public CompoundTag save(CompoundTag tag) {
         tag.putBoolean("enabled",enabled);
+        tag.putBoolean("operatorOff",operatorOff);
         ListTag list=new ListTag();
         for (MunitionRecord r:records.values()) if(!r.terminated) list.add(MunitionCodec.save(r));
         tag.put("munitions",list);

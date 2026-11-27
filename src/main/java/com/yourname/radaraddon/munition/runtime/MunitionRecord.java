@@ -57,6 +57,8 @@ public final class MunitionRecord {
     public boolean pendingImpact;
     public boolean terminated;
     public boolean committing;
+    /** Cosmetic event is transient and never affects collision/termination. */
+    public boolean visualEventSent;
     public Vec3 impact;
     public MunitionRecord(UUID id, int kind) {
         this(id,kind,new CompoundTag());

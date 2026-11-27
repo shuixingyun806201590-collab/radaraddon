@@ -18,7 +18,9 @@ public final class MunitionEvents {
         if(event.phase==TickEvent.Phase.END && event.level instanceof ServerLevel sl
             && com.yourname.radaraddon.vs2.VS2ReflectionHelper.isLiveMinecraftLevel(sl)) {
             long t0 = System.nanoTime();
-            MunitionRuntime.get(sl).tick();
+            MunitionRuntime runtime=MunitionRuntime.get(sl);
+            MunitionSpawnAdmission.drain(sl,runtime);
+            runtime.tick();
             // #region agent log
             com.yourname.radaraddon.debug.TickOccupancyProbe.addMun(System.nanoTime() - t0);
             // #endregion
@@ -29,11 +31,12 @@ public final class MunitionEvents {
     }
     @SubscribeEvent public static void unload(LevelEvent.Unload event) {
         if(event.getLevel() instanceof ServerLevel sl) {
+            MunitionSpawnAdmission.clear(sl);
             MunitionRuntime.clear(sl);
             com.yourname.radaraddon.ActiveMissileIndex.clearDimension(sl.dimension());
         }
     }
-    @SubscribeEvent public static void stop(ServerStoppedEvent event) { MunitionRuntime.clearAll(); }
+    @SubscribeEvent public static void stop(ServerStoppedEvent event) { MunitionSpawnAdmission.clearAll(); MunitionRuntime.clearAll(); }
     @SubscribeEvent public static void chunkUnload(net.minecraftforge.event.level.ChunkEvent.Unload event) {
         if(event.getLevel() instanceof ServerLevel sl && com.yourname.radaraddon.vs2.VS2ReflectionHelper.isLiveMinecraftLevel(sl)) {
             if(event.getChunk() instanceof net.minecraft.world.level.chunk.LevelChunk chunk)

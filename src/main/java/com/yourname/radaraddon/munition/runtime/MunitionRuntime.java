@@ -44,8 +44,8 @@ public final class MunitionRuntime {
     }
     public void campaignIntercept(UUID id){MunitionRecord r=data.records.get(id);if(r==null||r.terminated)return;terminate(r);data.setDirty();}
     public Collection<MunitionRecord> records() { return Collections.unmodifiableCollection(data.records.values()); }
-    public boolean enabled() { return data.enabled; }
-    public void enabled(boolean value) { data.enabled=value; data.setDirty(); }
+    public boolean enabled() { return MunitionPresentationPolicy.enabled(data.enabled, data.operatorOff, MunitionRuntimeConfig.defaultEnabled()); }
+    public void enabled(boolean value) { data.enabled=value; data.operatorOff=!value; data.setDirty(); }
     public MunitionHandle handle(UUID id) { MunitionRecord r=data.records.get(id); return r==null||r.terminated?null:r.handle(); }
     public Entity resolve(UUID id) {
         MunitionRecord r=data.records.get(id);
@@ -87,7 +87,19 @@ public final class MunitionRuntime {
         runtime.adopt(e);
         return true;
     }
-    private void adopt(Entity e) {
+    boolean admitDetached(Entity e) {
+        if (e == null || !e.isAlive() || e.level()!=level || !e.isAddedToWorld()
+                || managed(e) || !enabled() || e.tickCount != 0
+                || data.records.containsKey(e.getUUID()) || MunitionTypes.CATALOG.byEntity(e)==null
+                || level.isPositionEntityTicking(e.blockPosition())) return false;
+        adopt(e);
+        MunitionRecord record = data.records.get(e.getUUID());
+        if (record == null) return false;
+        if (RepresentationAdapter.change(level,record,true)) metrics.transitions++;
+        metrics.spawnAdmissions++;
+        return true;
+    }
+    void adopt(Entity e) {
         MunitionDefinition definition=MunitionTypes.CATALOG.byEntity(e);
         if(definition==null)throw new IllegalArgumentException("Unregistered munition");
         MunitionRecord r=new MunitionRecord(e.getUUID(),definition.kind(),e.saveWithoutId(new CompoundTag()));
@@ -385,7 +397,14 @@ public final class MunitionRuntime {
         BlockPos impactBlock=BlockPos.containing(r.impact);
         ChunkPos impactChunk=new ChunkPos(impactBlock.getX()>>4,impactBlock.getZ()>>4);
         AmmoChunkLeases.request(level,r.id,impactChunk,LeasePurpose.EVENT,AmmoChunkLeases.eventTicketRadius(radius));
-        if(!eventAreaReady(r.impact,radius) && !eventWaitExpired(r)) return;
+        boolean ready=eventAreaReady(r.impact,radius);
+        // A provisional contact handled by a custom penetration callback is not a confirmed explosion.
+        // Only definite terminal ground contacts are eligible for the early cosmetic event.
+        if (!ready && r.impactEntity==null && r.contact!=null
+                && r.contact.hit().kind()==com.yourname.radaraddon.vs2.WorldShipRayKind.BLOCK
+                && r.definition.contactHandler()==MunitionContactHandler.DETONATE)
+            emitTerminalFx(r);
+        if(!ready && !eventWaitExpired(r)) return;
         if(r.contact!=null && r.definition.contactHandler()!=MunitionContactHandler.DETONATE) {
             interactionFrame.candidates(new AABB(r.contact.from(),r.contact.to()),shipCandidates);
             TerrainResult exact=AmmoTerrainProvider.queryFlight(level,r.contact.from(),r.contact.to(),BreadMissileVsSafety.launchShipId(r.representation),false,shipCandidates);
@@ -422,6 +441,7 @@ public final class MunitionRuntime {
             }
         }
         r.committing=true; r.terminated=true; // Guard precedes any reentrant explosion callbacks.
+        emitTerminalFx(r);
         // FX-02: hand over the snapshot frozen at contact, before the state is written back and the entity's own
         // onHitEntity (refused hurt reverses the velocity) runs inside the impact callback.
         com.yourname.radaraddon.destruction.ImpactSnapshots.putRuntime(r.representation,
@@ -437,6 +457,13 @@ public final class MunitionRuntime {
         } finally {
             r.committing=false; cleanup(r);
         }
+    }
+    private void emitTerminalFx(MunitionRecord r) {
+        if (r.visualEventSent || r.impact==null) return;
+        r.visualEventSent = true;
+        MunitionNetwork.sendEvent(level, r.owner, new com.yourname.radaraddon.munition.runtime.net.MunitionEventPacket(
+                level.dimension().location(), level.getGameTime(), r.id, r.kind,
+                (byte)1, r.impact.x, r.impact.y, r.impact.z, r.definition.eventRadius()));
     }
     private void resumeAfterContact(MunitionRecord r) {
         frozenImpacts.remove(r); // flight resumes: that contact's frozen data is not this round's next impact
@@ -473,11 +500,11 @@ public final class MunitionRuntime {
     }
     public String report() { return metrics.report(data.records.size(),(int)data.records.values().stream().filter(r->r.virtual).count(),data.unread.size())+
         "; "+AmmoChunkLeases.report(level)+"/排队"+AmmoChunkLeases.pending(level)+"/拒绝重试"+AmmoChunkLeases.rejected(level)+
-        "; 高度缓存="+AmmoBaseHeightService.cached(level)+"/排队"+AmmoBaseHeightService.pending(level)+"/拒绝"+AmmoBaseHeightService.rejected(level)+"/丢弃"+AmmoBaseHeightService.discarded(level)+"; 新弹接入="+enabled(); }
+        "; 高度缓存="+AmmoBaseHeightService.cached(level)+"/排队"+AmmoBaseHeightService.pending(level)+"/拒绝"+AmmoBaseHeightService.rejected(level)+"/丢弃"+AmmoBaseHeightService.discarded(level)+"; 新弹接入="+enabled()+" / spawnAdmissions="+metrics.spawnAdmissions+" / spawnOverflow="+metrics.spawnAdmissionOverflow; }
     public void resetMetrics() {
         metrics.physics.clear();metrics.collision.clear();metrics.total.clear();
         metrics.steps=metrics.duplicateTicks=metrics.unknownTerrainTicks=metrics.approximateTicks=metrics.impacts=metrics.transitions=metrics.invalidSteps=metrics.sentSnapshots=metrics.sentBatches=0;
         metrics.noDataWaits=metrics.preciseWaits=metrics.shipWaits=metrics.eventWaits=metrics.fluidEntries=0;
-        metrics.waitTimeouts=metrics.eventTimeouts=0;
+        metrics.waitTimeouts=metrics.eventTimeouts=metrics.spawnAdmissions=metrics.spawnAdmissionOverflow=0;
     }
 }

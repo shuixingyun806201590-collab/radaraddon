@@ -23,7 +23,7 @@ import java.util.*;
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID)
 public final class MunitionNetwork {
     // Layout bytes, motor state, and detached far-trail samples require the same build.
-    private static final String VERSION = "8";
+    private static final String VERSION = "9";
     public static String protocol() { return VERSION; }
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(RadarAddonMod.MOD_ID, "munition"), () -> VERSION, VERSION::equals, VERSION::equals);
@@ -39,6 +39,8 @@ public final class MunitionNetwork {
                 BackfaceFxPacket::decode, BackfaceFxPacket::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         CHANNEL.registerMessage(2, MunitionTrailPacket.class, MunitionTrailPacket::encode,
                 MunitionTrailPacket::decode, MunitionTrailPacket::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(3, MunitionEventPacket.class, MunitionEventPacket::encode,
+                MunitionEventPacket::decode, MunitionEventPacket::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         ready = true;
     }
 
@@ -54,8 +56,23 @@ public final class MunitionNetwork {
         CHANNEL.send(PacketDistributor.NEAR.with(PacketDistributor.TargetPoint.p(at.x, at.y, at.z,
                 BACKFACE_RANGE, level.dimension())), new BackfaceFxPacket(payload));
     }
+    public static void sendEvent(ServerLevel level, UUID owner, MunitionEventPacket event) {
+        if (!ready || !event.valid()) return;
+        for (ServerPlayer player:level.players()) {
+            if (MunitionSyncPolicy.interval(player.distanceToSqr(event.x(),event.y(),event.z()),
+                    player.getUUID().equals(owner)) != 0)
+                CHANNEL.send(PacketDistributor.PLAYER.with(() -> player),event);
+        }
+    }
     public static void sync(ServerLevel level, Collection<MunitionRecord> records, MunitionMetrics metrics) {
         if (!ready) return;
+        if (records.isEmpty()) {
+            MunitionAudience existing=WORLDS.get(level);
+            if (existing==null) return;
+            boolean any=false;
+            for (var known:existing.players.values()) if (!known.isEmpty()) { any=true; break; }
+            if (!any) return;
+        }
         MunitionAudience audience = WORLDS.computeIfAbsent(level, l -> new MunitionAudience());
         long tick = level.getGameTime();
         if (audience.lastTick == tick) return;

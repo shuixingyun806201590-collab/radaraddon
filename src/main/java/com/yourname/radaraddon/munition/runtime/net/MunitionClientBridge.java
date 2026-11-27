@@ -13,6 +13,9 @@ public final class MunitionClientBridge {
     private static Predicate<Entity> poseWriter = e -> false;
     private static Consumer<BackfaceFxPayload> backfaceReceiver = p -> {};
     private static Consumer<MunitionTrailPacket> trailReceiver = p -> {};
+    private static Consumer<MunitionEventPacket> eventReceiver = p -> {};
+    public static void installEvent(Consumer<MunitionEventPacket> receiver) { eventReceiver=receiver; }
+    public static void acceptEvent(MunitionEventPacket p) { eventReceiver.accept(p); }
     private MunitionClientBridge() {}
     public static void install(Consumer<MunitionBatchPacket> packetReceiver, Predicate<UUID> tracker,
                                Predicate<Entity> writer) {

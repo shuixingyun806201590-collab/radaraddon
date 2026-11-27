@@ -2469,6 +2469,10 @@ public class RadarAddonMod {
          net.minecraftforge.fml.config.ModConfig.Type.COMMON,
          com.yourname.radaraddon.vs2.VsAheadConfig.SPEC,
          com.yourname.radaraddon.vs2.VsAheadConfig.FILE);
+      net.minecraftforge.fml.ModLoadingContext.get().registerConfig(
+         net.minecraftforge.fml.config.ModConfig.Type.COMMON,
+         com.yourname.radaraddon.munition.runtime.MunitionRuntimeConfig.SPEC,
+         "radaraddon-munition.toml");
       // PL-024 A: looking after Distant Horizons on a dedicated server (config/radaraddon-dh.toml).
       net.minecraftforge.fml.ModLoadingContext.get().registerConfig(
          net.minecraftforge.fml.config.ModConfig.Type.COMMON,
