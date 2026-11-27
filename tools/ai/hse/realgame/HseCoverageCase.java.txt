@@ -21,18 +21,30 @@ final class HseCoverageCase {
     private final Set<UUID> drawn = java.util.concurrent.ConcurrentHashMap.newKeySet();
     private final Set<String> failures = new TreeSet<>();
     private Field tracksField, proxyField;
-    private int stage, index, born, finished;
+    private volatile int stage;
+    private int index, born, finished;
+    private volatile List<UUID> logical = List.of();
+    private final Set<UUID> snapshots = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     HseCoverageCase(Consumer<String> log) { this.log = log; }
 
     void server(ServerLevel level, int tick) {
         if (finished != 0 || tick < 110) return;
+        if (stage == 2) {
+            logical(level, tick);
+            return;
+        }
         if (types == null) {
             level.m_7654_().m_129892_().m_230957_(level.m_7654_().m_129893_(),"radar_munition prototype_off");
             var tag = stage == 0 ? WeaponEchoTags.VISIBLE : ChunkFreeWeapons.TAG;
             types = new ArrayList<>();
             ForgeRegistries.ENTITY_TYPES.tags().getTag(tag).forEach(types::add);
             if (stage == 0) types.removeIf(t -> t.m_204039_(WeaponEchoTags.EXEMPT));
+            if (Boolean.getBoolean("hse.focus")) types.removeIf(t -> {
+                var path = ForgeRegistries.ENTITY_TYPES.getKey(t).m_135815_();
+                return !path.equals("loyal_wingman") && (stage == 0 ||
+                        !(path.equals("nuclearcruisemissiletanshe") || path.equals("nukeshrapnel")));
+            });
             types.sort(Comparator.comparing(t -> ForgeRegistries.ENTITY_TYPES.getKey(t).toString()));
             log.accept("coverage stage=" + stage + " types=" + types.size());
         }
@@ -44,11 +56,11 @@ final class HseCoverageCase {
                 EntityType<?> t = types.get(index);
                 String key = ForgeRegistries.ENTITY_TYPES.getKey(t).toString();
                 try {
-                    Entity e = t.m_20615_(level);
+                    Entity e = create(t, key, level);
                     if(e == null) { failures.add(key); continue; }
                     // Spectator is at (0,450,0), looking south and 15 degrees up.
-                    double x = stage == 0 ? (index % 8 - 3.5)*3 : 60000 + index*128;
-                    double z = stage == 0 ? 360 : 80000;
+                    double x = stage == 0 ? (index % 8 - 3.5)*3 : 60000 + index*16384;
+                    double z = stage == 0 ? 360 : 80000 + index*16384;
                     e.m_6034_(x, stage == 0 ? 548 : 800, z);
                     e.m_20334_(stage == 0 ? 0 : 2,0,0);
                     boolean loaded = level.m_7726_().m_7131_(((int)Math.floor(x)) >> 4,((int)z) >> 4) != null;
@@ -87,12 +99,66 @@ final class HseCoverageCase {
         if(index >= types.size()) {
             log.accept("coverage completed stage=" + stage + " failures=" + failures
                     + " received=" + received.size() + " drawn=" + drawn.size() + " " + ChunkFreeWeapons.report(level));
-            if (++stage == 2) { finished = 1; log.accept("coverage fixture finished"); }
-            else { types = null; index = 0; failures.clear(); }
+            stage++;
+            types = null;
+            index = 0;
+            failures.clear();
         }
     }
 
+    private void logical(ServerLevel level, int tick) {
+        var runtime = com.yourname.radaraddon.munition.runtime.MunitionRuntime.get(level);
+        if (logical.isEmpty()) {
+            runtime.enabled(true);
+            var ids = new ArrayList<UUID>();
+            for (String key : List.of("closemissile_1tanshe","ordinance_missile")) {
+                var t = ForgeRegistries.ENTITY_TYPES.getValue(new net.minecraft.resources.ResourceLocation("radaraddon",key));
+                var e = t.m_20615_(level);
+                e.m_6034_(800 + ids.size()*32,520,640);
+                e.m_20334_(2,0,0);
+                if(e instanceof net.minecraft.world.entity.projectile.Projectile proj) proj.m_5602_(level.m_6907_().get(0));
+                if(!level.m_7967_(e)) throw new IllegalStateException("logical spawn rejected " + key);
+                ids.add(e.m_20148_());
+            }
+            born = tick;
+            logical = List.copyOf(ids);
+        }
+        if (tick-born <= 2) for(UUID id : logical) {
+            var handle = runtime.handle(id);
+            log.accept("logical id=" + id + " dt=" + (tick-born) + " handle=" + handle);
+        }
+        if (tick-born >= 35) {
+            log.accept("logical snapshots=" + snapshots.size() + "/" + logical.size());
+            for(UUID id : logical) runtime.campaignIntercept(id);
+            finished = 1;
+            log.accept("coverage fixture finished");
+        }
+    }
+
+    private static Entity create(EntityType<?> type, String key, ServerLevel level) {
+        if (!key.equals("radaraddon:loyal_wingman")) return type.m_20615_(level);
+        // Its real factory requires a Create contraption. Use a single block in the fixture's loaded spawn column.
+        var pos = new net.minecraft.core.BlockPos(0,300,0);
+        var saved = level.m_8055_(pos);
+        try {
+            level.m_46597_(pos, net.minecraft.world.level.block.Blocks.f_50069_.m_49966_());
+            var blueprint = Class.forName("com.yourname.radaraddon.wingman.LoyalWingmanContraption");
+            var entity = Class.forName("com.yourname.radaraddon.wingman.LoyalWingmanEntity");
+            Object structure = blueprint.getConstructor().newInstance();
+            var levelClass = net.minecraft.world.level.Level.class;
+            boolean ok = (Boolean)blueprint.getMethod("fillFromWorld", levelClass, pos.getClass(), List.class, List.class)
+                    .invoke(structure, level, pos, List.of(pos), List.of());
+            if (!ok) throw new IllegalStateException("empty wingman fixture");
+            return (Entity)entity.getMethod("create",levelClass,blueprint,net.minecraft.core.Direction.class)
+                    .invoke(null,level,structure,net.minecraft.core.Direction.SOUTH);
+        } catch (ReflectiveOperationException ex) { throw new IllegalStateException("wingman assembly", ex); }
+        finally { level.m_46597_(pos, saved); }
+    }
+
     void frame() throws ReflectiveOperationException {
+        if (stage == 2) for(UUID id : logical) {
+            if (com.yourname.radaraddon.client.MunitionDisplay.tracked(id)) snapshots.add(id);
+        }
         var targets = requested;
         if(targets.isEmpty() || stage != 0) return;
         if(tracksField == null) {

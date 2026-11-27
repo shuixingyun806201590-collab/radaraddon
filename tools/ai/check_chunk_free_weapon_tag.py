@@ -51,6 +51,13 @@ def main():
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[2])
     args = parser.parse_args()
     expected = list(entries(args.root, PREFIX + "chunkload_weapons"))
+    # Legacy ticket membership stays intact. The flight card also requires every
+    # first-party Projectile to be classified without granting it a chunk ticket.
+    import test_far_visible_tag as audit
+    required = {t for t, c in audit.registrations().items() if audit.projectile(c) is True}
+    exempt = {key(v) for v in entries(args.root, PREFIX + "far_visible_exempt")}
+    missing = sorted(required - exempt - {key(v) for v in expected})
+    expected.extend({"id": t, "required": False} for t in missing)
     path = args.root / TAG_ROOT / "radaraddon/tags/entity_types/chunk_free_weapons.json"
     obj = json.loads(path.read_text(encoding="utf-8"))
     actual = obj["values"]
