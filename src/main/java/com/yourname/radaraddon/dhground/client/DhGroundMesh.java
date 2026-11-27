@@ -1575,7 +1575,7 @@ public final class DhGroundMesh {
 			BUILDING[t] = false;
 			BUILD_SINCE[t] = 0;
 			DIRTY[t] = true;
-			BUILD_RETRY_AT[t] = System.nanoTime() + 1_000_000_000L;
+			BUILD_RETRY_AT[t] = System.nanoTime() + DhGroundUploadRecovery.RETRY_NS;
 			RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH: tier build submission failed", rejected);
 		}
 	}
@@ -1597,7 +1597,7 @@ public final class DhGroundMesh {
 	private static final boolean[] DRAIN_FAILED = new boolean[DhGroundTile.TIERS];
 	private static final long[] BUILD_RETRY_AT = new long[DhGroundTile.TIERS];
 	private static boolean buildRetryReady(int t, long now) {
-		return BUILD_RETRY_AT[t] == 0 || now - BUILD_RETRY_AT[t] >= 0;
+		return DhGroundUploadRecovery.retryReady(BUILD_RETRY_AT[t], now);
 	}
 	private static long uploadFailures, uncertainUploadOwnership;
 	private static void abortStaging(int t, boolean drain) {
@@ -1610,7 +1610,7 @@ public final class DhGroundMesh {
 		BUILDING[t] = drain;
 		if (!drain) {
 			BUILD_SINCE[t] = 0;
-			BUILD_RETRY_AT[t] = System.nanoTime() + 1_000_000_000L;
+			BUILD_RETRY_AT[t] = System.nanoTime() + DhGroundUploadRecovery.RETRY_NS;
 		}
 		DIRTY[t] = true;
 	}
@@ -1981,13 +1981,16 @@ public final class DhGroundMesh {
 					// Before upload we own the CPU buffer. After a successful
 					// upload it is consumed. A throwing modded upload has unknown
 					// ownership: never double-release or return its builder to FREE.
-					if (!enteredUpload) {
-						try { done.release(); FREE.add(bb); }
-						catch (RuntimeException cleanup) { failure.addSuppressed(cleanup); }
-					} else if (completedUpload) FREE.add(bb);
-					else uncertainUploadOwnership++;
+					switch (DhGroundUploadRecovery.cpu(enteredUpload, completedUpload)) {
+						case RELEASE_AND_RECYCLE -> {
+							try { done.release(); FREE.add(bb); }
+							catch (RuntimeException cleanup) { failure.addSuppressed(cleanup); }
+						}
+						case RECYCLE -> FREE.add(bb);
+						case QUARANTINE -> uncertainUploadOwnership++;
+					}
 					if (++uploadFailures == 1) RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH: part upload failed; retaining live tier", failure);
-					abortStaging(t, !lastPart);
+					abortStaging(t, DhGroundUploadRecovery.drain(lastPart));
 					return false;
 				}
 			} else STAGING[t].add(null);
