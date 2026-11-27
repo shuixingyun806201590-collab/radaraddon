@@ -28,7 +28,9 @@ final class DhGroundMeshClouds {
 	private static final float[] X=new float[(RINGS+1)*(AROUND+1)], Z=X.clone(), Y=new float[RINGS+1], ALPHA=Y.clone();
 	private static double cachedInner=Double.NaN,cachedReach=Double.NaN;
 	private static final boolean VBO_CACHE=!Boolean.getBoolean("radar.farmesh.opt.noCloudVbo");
-	private static final DhGroundCloudKey LIVE_KEY=new DhGroundCloudKey(), PREVIOUS_KEY=new DhGroundCloudKey();
+	private static final DhGroundCloudKey PREPARED = new DhGroundCloudKey();
+	private static final DhGroundCloudRows LIVE_ROWS = new DhGroundCloudRows(RINGS + 1);
+	private static final DhGroundCloudRows PREVIOUS_ROWS = new DhGroundCloudRows(RINGS + 1);
 	private static VertexBuffer cached, dynamic;
 	static final boolean DYNAMIC_GPU=Boolean.getBoolean("radar.farmesh.opt.cloudGpu");
 	private static double dynamicInner=Double.NaN,dynamicReach=Double.NaN;
@@ -89,23 +91,25 @@ final class DhGroundMeshClouds {
 		RenderSystem.enableDepthTest();
 		RenderSystem.depthMask(false);
 		RenderSystem.disableCull();
-		// Promote only a repeated exact geometry key. During a descent or
-		// continuously changing weather use the original streaming path;
-		// never re-upload a persistent VBO every frame just to call it a cache.
-		boolean hit=!parametric && VBO_CACHE && cached!=null && LIVE_KEY.matches(inner,reach,y,curve,curveFrom,rain);
-		boolean promote=!parametric && VBO_CACHE && !hit && PREVIOUS_KEY.matches(inner,reach,y,curve,curveFrom,rain);
+		// The uniforms above use the current camera and weather on every draw.
+		// Only reuse a buffer if every coordinate and alpha it would contain agrees.
+		if (!PREPARED.matches(inner, reach, y, curve, curveFrom, rain)) {
+			prepare(inner, fadeIn, reach, y, curve, rain);
+			PREPARED.set(inner, reach, y, curve, curveFrom, rain);
+		}
+		boolean cacheGeometry = !parametric && VBO_CACHE;
+		boolean hit = cacheGeometry && cached != null && LIVE_ROWS.matches(inner, reach, Y, ALPHA);
+		boolean promote = cacheGeometry && !hit && PREVIOUS_ROWS.matches(inner, reach, Y, ALPHA);
 		BufferBuilder.RenderedBuffer data=null;
-		if(parametric) prepare(inner,fadeIn,reach,y,curve,rain);
-		else if(!hit) {
+		if (!parametric && !hit) {
 			BufferBuilder bb=Tesselator.getInstance().getBuilder();
 			bb.begin(VertexFormat.Mode.QUADS,DefaultVertexFormat.POSITION_COLOR);
-			prepare(inner,fadeIn,reach,y,curve,rain);
 			for(int i=0;i<RINGS;i++) for(int k=0;k<AROUND;k++) {
 				vertex(bb,i,k); vertex(bb,i+1,k); vertex(bb,i+1,k+1); vertex(bb,i,k+1);
 			}
 			data=bb.end();
 		}
-		PREVIOUS_KEY.set(inner,reach,y,curve,curveFrom,rain);
+		if (cacheGeometry) PREVIOUS_ROWS.set(inner, reach, Y, ALPHA);
 		// (AIRC review 11-25: the vertices camera-relative in world axes (far_cloud.vsh adds FarCloud.xy to Position.xz for the
 		// pattern), the view's turn in the model-view matrix, not on the CPU: the pattern then stays on the world as the head turns)
 		var mvs = RenderSystem.getModelViewStack();
@@ -119,7 +123,7 @@ final class DhGroundMeshClouds {
 				if(cached==null) cached=new VertexBuffer(VertexBuffer.Usage.STATIC);
 				cached.bind();
 				cached.upload(data);
-				LIVE_KEY.set(inner,reach,y,curve,curveFrom,rain);
+				LIVE_ROWS.set(inner, reach, Y, ALPHA);
 				builds++;
 			} else { cached.bind(); hits++; }
 			try { cached.drawWithShader(RenderSystem.getModelViewMatrix(),projection,sh); }
@@ -198,7 +202,7 @@ final class DhGroundMeshClouds {
 		if(dynamic!=null) { dynamic.close(); dynamic=null; }
 		dynamicInner=dynamicReach=Double.NaN; dynamicUniformShader=null;
 		dynamicDraws=dynamicBuilds=0;
-		LIVE_KEY.clear(); PREVIOUS_KEY.clear();
+		PREPARED.clear(); LIVE_ROWS.clear(); PREVIOUS_ROWS.clear();
 		cachedInner=cachedReach=Double.NaN;
 		hits=builds=streamed=0;
 	}

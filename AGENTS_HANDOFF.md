@@ -4,7 +4,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
-- [HSE 三卡整合](docs/ai/tasks/2026-11-27-hse-integration.md)；海猴 61EC3FEC。GPT 查 50 ms 长帧：VS 数值读取、远景 UV 槽与自适应网格模板。
+- [HSE 三卡整合](docs/ai/tasks/2026-11-27-hse-integration.md)；海猴 61EC3FEC。GPT 查 50 ms 长帧：VS 坐标、远景网格与云层顶点复用。
 - PBL / Claude：[物理基准](docs/ai/tasks/2026-11-20-pbl-physics-benchmark.md) `feat/pbl`，独立 `pbl/`，不进 radaraddon 构建、不部署。
 - [GPT/BSL](docs/ai/tasks/bsl84.md)
 - 回放 / GPT：[OBS-09](docs/ai/tasks/2026-11-07-replay-battle-view.md) 战地录像库补绘/种子采样，20km粗图，实机待验。
