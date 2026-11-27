@@ -1,0 +1,48 @@
+impact launch stage=0 center=(-7.5, 250.5, 8.5) uuid=644dd78f-7539-4ff4-bd74-f8f40deda916
+impact track stage=0 dt=1 pos=(-7.5, 250.5, -15.629999999999999) removed=false
+impact track stage=0 dt=2 pos=(-7.5, 250.5, -12.343199968338013) removed=false
+impact track stage=0 dt=3 pos=(-7.5, 250.5, -9.089267905647278) removed=false
+impact track stage=0 dt=4 pos=(-7.5, 250.5, -5.867875132551536) removed=false
+impact track stage=0 dt=5 pos=(-7.5, 250.5, -2.6786962564651557) removed=false
+impact track stage=0 dt=6 pos=(-7.5, 250.5, 0.47859086127474004) removed=false
+impact track stage=0 dt=7 pos=(-7.5, 250.5, 3.604305137947473) removed=false
+impact track stage=0 dt=8 pos=(-7.5, 250.5, 6.698762301662613) removed=false
+impact track stage=0 dt=9 pos=(-7.5, 250.5, 6.648762300917555) removed=true
+impact track stage=0 dt=10 pos=(-7.5, 250.5, 6.648762300917555) removed=true
+impact track stage=0 dt=11 pos=(-7.5, 250.5, 6.648762300917555) removed=true
+impact track stage=0 dt=12 pos=(-7.5, 250.5, 6.648762300917555) removed=true
+impact track stage=0 dt=13 pos=(-7.5, 250.5, 6.648762300917555) removed=true
+impact track stage=0 dt=14 pos=(-7.5, 250.5, 6.648762300917555) removed=true
+logical id=42db128f-919f-44b4-8e4c-0ec78cd2791a dt=0 handle=null
+logical id=7427a5c4-79ee-4b43-8282-3d08c72805a7 dt=0 handle=null
+logical id=42db128f-919f-44b4-8e4c-0ec78cd2791a dt=1 handle=MunitionHandle[id=42db128f-919f-44b4-8e4c-0ec78cd2791a, generation=2, position=(800.55, 520.0, 640.0), velocity=(46.4, 0.0, 0.0), virtual=true, awaitingTerrain=true]
+logical id=7427a5c4-79ee-4b43-8282-3d08c72805a7 dt=1 handle=MunitionHandle[id=7427a5c4-79ee-4b43-8282-3d08c72805a7, generation=2, position=(834.9697307975326, 519.9875175782015, 640.0), velocity=(50.38892867391673, -0.49893244911354717, 5.030420336132846E-16), virtual=true, awaitingTerrain=false]
+logical id=42db128f-919f-44b4-8e4c-0ec78cd2791a dt=2 handle=MunitionHandle[id=42db128f-919f-44b4-8e4c-0ec78cd2791a, generation=2, position=(802.869871702312, 519.9877966955405, 640.0), velocity=(46.39492383020671, -0.48230910530488785, 3.9218831304510035E-16), virtual=true, awaitingTerrain=false]
+logical id=7427a5c4-79ee-4b43-8282-3d08c72805a7 dt=2 handle=MunitionHandle[id=7427a5c4-79ee-4b43-8282-3d08c72805a7, generation=2, position=(837.5888613362015, 519.9501454883712, 640.0), velocity=(54.37596552025393, -0.9955439236258327, 8.725362835415913E-16), virtual=true, awaitingTerrain=false]
+impact result stage=0 removedAt=9 destroyed=[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24] count=25/25
+logical snapshots=2/2
+coverage fixture finished
+impact launch stage=1 center=(20.5, 250.5, 8.5) uuid=37f382c3-f18e-4481-9dec-051e9467c19c
+impact track stage=1 dt=1 pos=(20.5, 250.5, -15.629999999999999) removed=false
+impact track stage=1 dt=2 pos=(20.5, 250.5, -12.343199968338013) removed=false
+impact track stage=1 dt=3 pos=(20.5, 250.5, -9.089267905647278) removed=false
+impact track stage=1 dt=4 pos=(20.5, 250.5, -5.867875132551536) removed=false
+impact track stage=1 dt=5 pos=(20.5, 250.5, -2.6786962564651557) removed=false
+impact track stage=1 dt=6 pos=(20.5, 250.5, 0.47859086127474004) removed=false
+impact track stage=1 dt=7 pos=(20.5, 250.5, 3.604305137947473) removed=false
+impact track stage=1 dt=8 pos=(20.5, 250.5, 7.5) removed=false
+impact track stage=1 dt=9 pos=(20.5, 250.5, 7.449999999254942) removed=true
+impact track stage=1 dt=10 pos=(20.5, 250.5, 7.449999999254942) removed=true
+impact track stage=1 dt=11 pos=(20.5, 250.5, 7.449999999254942) removed=true
+impact track stage=1 dt=12 pos=(20.5, 250.5, 7.449999999254942) removed=true
+impact track stage=1 dt=13 pos=(20.5, 250.5, 7.449999999254942) removed=true
+impact track stage=1 dt=14 pos=(20.5, 250.5, 7.449999999254942) removed=true
+impact result stage=1 removedAt=9 destroyed=[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24] count=25/25
+cold gate before empty=0 blocked=0
+cost coldLive=100 iterations=128 medianNs=43498 p95Ns=67601 allocatedBytes=0 bytesPerIteration=0.0 ready=true hooks=127 active=100 overflow=0 contacts=0 hitFailures=0 forced=0 missingHeight=16800 visualSent=0
+cost cleanup ready=true hooks=127 active=0 overflow=0 contacts=0 hitFailures=0 forced=0 missingHeight=16800 visualSent=0 cold gate after empty=9200 blocked=0
+save flags cold=false loaded=true
+save-all flush result=0
+impact fixture finished
+loaded control removed before shutdown age=51
+

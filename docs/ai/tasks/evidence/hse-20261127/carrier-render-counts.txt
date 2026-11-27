@@ -1,0 +1,22 @@
+base whole-rider gaps=102 recovered=0 cameraGaps=27
+  far_missile_1rack dt=0..2 frames=1 nativePresent=0 nativeInView=0 nativeDraw=0 proxy=0 logicalTrack=0
+  far_missile_1rack dt=0..5 frames=48 nativePresent=0 nativeInView=0 nativeDraw=0 proxy=0 logicalTrack=0
+  agm_missile_1rack dt=0..2 frames=30 nativePresent=0 nativeInView=0 nativeDraw=0 proxy=0 logicalTrack=0
+  agm_missile_1rack dt=0..5 frames=31 nativePresent=0 nativeInView=0 nativeDraw=0 proxy=0 logicalTrack=0
+  close_missile_2rack dt=0..2 frames=6 nativePresent=0 nativeInView=0 nativeDraw=0 proxy=0 logicalTrack=0
+  close_missile_2rack dt=0..5 frames=7 nativePresent=0 nativeInView=0 nativeDraw=0 proxy=0 logicalTrack=0
+  cruisemissilerack dt=0..2 frames=11 nativePresent=0 nativeInView=0 nativeDraw=0 proxy=0 logicalTrack=0
+  cruisemissilerack dt=0..5 frames=12 nativePresent=0 nativeInView=0 nativeDraw=0 proxy=0 logicalTrack=0
+  bombrack dt=0..2 frames=14 nativePresent=0 nativeInView=0 nativeDraw=0 proxy=0 logicalTrack=0
+  bombrack dt=0..5 frames=15 nativePresent=0 nativeInView=0 nativeDraw=0 proxy=0 logicalTrack=0
+candidate whole-rider gaps=268 recovered=268 cameraGaps=55
+  far_missile_1rack dt=0..2 frames=17 nativePresent=16 nativeInView=0 nativeDraw=0 proxy=0 logicalTrack=0
+  far_missile_1rack dt=0..5 frames=21 nativePresent=20 nativeInView=1 nativeDraw=1 proxy=0 logicalTrack=0
+  agm_missile_1rack dt=0..2 frames=1 nativePresent=1 nativeInView=0 nativeDraw=0 proxy=0 logicalTrack=0
+  agm_missile_1rack dt=0..5 frames=2 nativePresent=1 nativeInView=0 nativeDraw=0 proxy=0 logicalTrack=0
+  close_missile_2rack dt=0..2 frames=12 nativePresent=12 nativeInView=0 nativeDraw=0 proxy=0 logicalTrack=0
+  close_missile_2rack dt=0..5 frames=14 nativePresent=12 nativeInView=0 nativeDraw=0 proxy=0 logicalTrack=0
+  cruisemissilerack dt=0..2 frames=45 nativePresent=45 nativeInView=0 nativeDraw=0 proxy=0 logicalTrack=0
+  cruisemissilerack dt=0..5 frames=52 nativePresent=52 nativeInView=3 nativeDraw=3 proxy=0 logicalTrack=0
+  bombrack dt=0..2 frames=71 nativePresent=51 nativeInView=23 nativeDraw=23 proxy=0 logicalTrack=1
+  bombrack dt=0..5 frames=95 nativePresent=51 nativeInView=23 nativeDraw=23 proxy=0 logicalTrack=20

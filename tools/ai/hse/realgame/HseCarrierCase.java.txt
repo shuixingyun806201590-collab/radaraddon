@@ -270,6 +270,7 @@ public final class HseCarrierCase {
         olderFlight = previousFlight;
         previousFlight = flight;
         UUID id = projectile == null ? null : projectile.m_20148_();
+        shotPosition = projectile == null ? null : projectile.m_20182_();
         published = new HseCarrierFrame(age, index, shotAt, mps, id, vehicle.m_20148_());
         if (shotAt < 0) return;
         int dt = age - shotAt;
@@ -290,11 +291,34 @@ public final class HseCarrierCase {
             }
         }
         if (dt >= 12) {
-            if (++index == RACK.length) { finish("END"); return; }
+            if (++index == RACK.length) {
+                if (Boolean.getBoolean("hse.carrier.frameDeparture")) snapshotSave(level);
+                finish("END");
+                return;
+            }
             shotAt = -1; projectile = null; birth = null;
             previousFlight = olderFlight = null;
             birthQualified = inserted = accepted = advanced = false;
         }
+    }
+
+    /** Post-flight only. Save a still-live loaded round before any tick can change its position. */
+    private static void snapshotSave(ServerLevel level) {
+        var at=start.m_7918_(2,24,2);
+        level.m_46745_(at);
+        var type=ForgeRegistries.ENTITY_TYPES.getValue(new ResourceLocation("radaraddon","farmissile_1tanshe"));
+        var control=type.m_20615_(level);
+        control.m_6034_(at.m_123341_()+.5,at.m_123342_()+.5,at.m_123343_()+.5);
+        if (!level.m_7967_(control)) throw new IllegalStateException("loaded save control rejected");
+        var server=level.m_7654_();
+        boolean saved=server.m_195514_(false,true,true);
+        var region=server.m_129843_(LevelResource.f_78182_).resolve("entities/r."+ (at.m_123341_()>>9)+"."+
+                (at.m_123343_()>>9)+".mca");
+        try {
+            Files.copy(region,Path.of("hse-loaded-control-"+ROLE+".mca"),java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException e) { throw new UncheckedIOException(e); }
+        log("LOADED_SAVE uuid=%s added=%b chunkFull=%b shouldSave=%b flushed=%b region=%s",control.m_20148_(),
+                control.isAddedToWorld(),loaded(level,at),control.m_142391_(),saved,region);
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
@@ -339,6 +363,25 @@ public final class HseCarrierCase {
     }
 
     private static int nativeDraws;
+    private static volatile Vec3 shotPosition;
+
+    /** Optional framing test: change only the camera angles, leaving the rider and launcher untouched. */
+    @SubscribeEvent public static void frameDeparture(net.minecraftforge.client.event.ViewportEvent.ComputeCameraAngles event) {
+        if (!ENABLED || !Boolean.getBoolean("hse.carrier.frameDeparture") || published == null
+                || published.id() == null || shotPosition == null || !event.getCamera().m_90594_()) return;
+        var mc = Minecraft.m_91087_();
+        if (mc.f_91073_ == null) return;
+        var target = shotPosition;
+        for (Entity e : mc.f_91073_.m_104735_()) {
+            if (e.m_20148_().equals(published.id())) { target=e.m_20182_(); break; }
+        }
+        var cam=event.getCamera().m_90583_();
+        double dx=target.f_82479_-cam.f_82479_, dy=target.f_82480_-cam.f_82480_, dz=target.f_82481_-cam.f_82481_;
+        if (dx*dx+dy*dy+dz*dz<0.01) return;
+        event.setYaw((float)Math.toDegrees(Math.atan2(-dx,dz)));
+        event.setPitch((float)-Math.toDegrees(Math.atan2(dy,Math.hypot(dx,dz))));
+    }
+
     public static void noteNativeDraw(Entity e) {
         if (ENABLED && frame != null && e.m_20148_().equals(frame.id())) nativeDraws++;
     }

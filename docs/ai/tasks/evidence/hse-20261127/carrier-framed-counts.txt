@@ -1,0 +1,15 @@
+base far_missile_1rack dt=0..2 frames=9 nativeInView=0 nativeDraws=0 proxyFrames=0 multipleNativeDraws=0
+base agm_missile_1rack dt=0..2 frames=6 nativeInView=0 nativeDraws=0 proxyFrames=0 multipleNativeDraws=0
+base close_missile_2rack dt=0..2 frames=7 nativeInView=2 nativeDraws=0 proxyFrames=0 multipleNativeDraws=0
+base cruisemissilerack dt=0..2 frames=6 nativeInView=0 nativeDraws=0 proxyFrames=0 multipleNativeDraws=0
+base bombrack dt=0..2 frames=3 nativeInView=0 nativeDraws=0 proxyFrames=0 multipleNativeDraws=0
+LOADED_SAVE uuid=bf8198b1-c238-4c4d-a4a5-9d91deb4dcf2 added=true chunkFull=true shouldSave=true flushed=true region=/root/fullbench/game-base/saves/HseBench/./entities/r.0.0.mca
+END tick=150 shotsQualified=5/5 nativeAdvancedBy2=1/5
+candidate far_missile_1rack dt=0..2 frames=6 nativeInView=2 nativeDraws=1 proxyFrames=0 multipleNativeDraws=0
+candidate agm_missile_1rack dt=0..2 frames=48 nativeInView=48 nativeDraws=47 proxyFrames=0 multipleNativeDraws=0
+candidate close_missile_2rack dt=0..2 frames=16 nativeInView=10 nativeDraws=8 proxyFrames=0 multipleNativeDraws=0
+candidate cruisemissilerack dt=0..2 frames=3 nativeInView=3 nativeDraws=1 proxyFrames=0 multipleNativeDraws=0
+candidate bombrack dt=0..2 frames=51 nativeInView=47 nativeDraws=43 proxyFrames=0 multipleNativeDraws=0
+LOGICAL tick=164 dt=2 uuid=bac4b53b-faf3-49c2-a619-0360fe409a49 virtual=true pos=(4.5, 268.7020565851453, -6703.565518263903) delta=24.8658 elapsed=0.050
+LOADED_SAVE uuid=86efd013-87fd-4d80-9f39-062fa9351021 added=true chunkFull=true shouldSave=true flushed=true region=/root/fullbench/game-candidate/saves/HseBench/./entities/r.0.0.mca
+END tick=174 shotsQualified=5/5 nativeAdvancedBy2=5/5

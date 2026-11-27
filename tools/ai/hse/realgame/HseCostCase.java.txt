@@ -85,6 +85,7 @@ final class HseCostCase {
         var server=level.m_7654_();
         int saved=server.m_129892_().m_230957_(server.m_129893_(),"save-all flush");
         log.accept("save-all flush result="+saved);
+        if (saved==0) log.accept("integrated saveEverything result="+server.m_195514_(false,true,true));
         try {
             var region=server.m_129843_(net.minecraft.world.level.storage.LevelResource.f_78182_)
                     .resolve("entities/r.0.0.mca");

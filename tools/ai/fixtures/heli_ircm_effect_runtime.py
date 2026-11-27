@@ -94,7 +94,7 @@ public class IrcmRuntimeHarness {
 
 
 def _stubs():
-    stubs = dict(base.S)
+    stubs = base.runtime_stubs()
     stubs.pop('FarRuntimeHarness.java', None)
     stubs[P + 'flight/MissileTuning.java'] = '''package com.yourname.radaraddon.flight;
 public final class MissileTuning {public static MissileFlightScale get(net.minecraft.server.level.ServerLevel l){return MissileFlightScale.DEFAULT;}}'''
@@ -130,6 +130,7 @@ def run(root, java, javac, source_overrides=None):
         'FlightMassCenters', 'FlightAssemblyInput', 'FlightAssemblyModule', 'FlightAssemblyEngine',
         'EnvironmentSnapshot', 'FlightStepResult', 'FlightScratch', 'FlightKernelWork', 'FlightSample',
         'FlightWrite', 'MissileFlightScale')]
+    names += ['munition/runtime/MunitionPresentationPolicy.java', 'vs2/WorldShipRayKind.java']
     names += [p.relative_to(source).as_posix() for p in (source / 'munition/terrain').glob('*.java')]
     names += ['munition/runtime/' + name + '.java' for name in (
         'MunitionRecord', 'MunitionHandle', 'MunitionCodec', 'MunitionSavedData', 'RepresentationAdapter',

@@ -1,0 +1,12 @@
+after reopen tick=1 cold=false loadedCount=0 AGM票=0/弹0/航弹0/覆盖格0/本tick加0/放0/延迟0
+after reopen tick=20 cold=false loadedCount=0 AGM票=0/弹0/航弹0/覆盖格0/本tick加0/放0/延迟0
+after reopen tick=45 cold=false loadedCount=0 AGM票=0/弹0/航弹0/覆盖格0/本tick加0/放0/延迟0
+role=candidate dt=0 age=0 x=28800.8000 y=280.0000 z=32000.2500 speed=2.320 loaded=false
+role=candidate dt=1 age=0 x=28800.8000 y=280.0000 z=32000.2500 speed=2.320 loaded=false
+role=candidate dt=2 age=0 x=28800.8000 y=280.0000 z=32000.2500 speed=2.320 loaded=false
+role=candidate dt=3 age=0 x=28800.8000 y=280.0000 z=32000.2500 speed=2.320 loaded=false
+role=candidate dt=4 age=0 x=28800.8000 y=280.0000 z=32000.2500 speed=2.320 loaded=false
+role=candidate dt=5 age=0 x=28800.8000 y=280.0000 z=32000.2500 speed=2.320 loaded=false
+reopen fixture finished
+server explosion source=vanilla range=32 tick=101
+
