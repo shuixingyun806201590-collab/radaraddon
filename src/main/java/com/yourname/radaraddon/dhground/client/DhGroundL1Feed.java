@@ -30,7 +30,9 @@ public final class DhGroundL1Feed {
 	private static volatile int epoch;
 	private static volatile int pauseSerial;
 	private static final Object PUBLISH_GATE = new Object();
-	private static volatile long readRetryAt;
+	private static volatile long readRetryAt, limitedUntil;
+	private static final boolean RECOVERY = !Boolean.getBoolean("radar.farmesh.opt.noDhReadRecovery");
+	private static long recoveryPasses, rejectedPasses;
 	static volatile long slowReads, readMostNs, abandoned;
 	static volatile long pressureSkips, limitedPasses;
 	private static final boolean ADAPTIVE = !Boolean.getBoolean("radar.farmesh.opt.noAdaptiveDhRead");
@@ -44,15 +46,14 @@ public final class DhGroundL1Feed {
 
 	/** Client tick (meshTruthHeights and meshDhData on, the mesh drawn): a pass started when none is running. */
 	static void tick(String dimension, int world, double camX, double camZ, int loadedBlocks, boolean pressure, boolean macro, boolean limited) {
-		limited = ADAPTIVE && limited;
-		final boolean budgeted = limited;
 		if (pressure) { suspend(); pressureSkips++; return; }
 		paused = false;
 		if (busy || !DhGroundDhTerrain.available() || DhGroundMeshTruth.backlog() > HOLD_AT) return;
 		long now = System.nanoTime();
-		if (now - lastPass < DhGroundUploadPacer.dhInterval(budgeted) || now < readRetryAt) return;
+		boolean recovering = RECOVERY && limitedUntil != 0 && now - limitedUntil < 0;
+		final boolean budgeted = ADAPTIVE && (limited || recovering);
+		if ((lastPass != 0 && now - lastPass < DhGroundUploadPacer.dhInterval(budgeted)) || (readRetryAt != 0 && now - readRetryAt < 0)) return;
 		lastPass = now;
-		busy = true;
 		if (worker == null) worker = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
 			Thread th = new Thread(r, "radaraddon-far-mesh-dh-data");
 			th.setDaemon(true);
@@ -61,6 +62,8 @@ public final class DhGroundL1Feed {
 		});
 		int cx = (int) Math.floor(camX), cz = (int) Math.floor(camZ), cells = DhGroundConfig.meshCells();
 		int ticket = epoch, serial = pauseSerial;
+		busy = true;
+		try {
 		worker.execute(() -> {
 			long t0 = System.nanoTime();
 			try {
@@ -79,6 +82,13 @@ public final class DhGroundL1Feed {
 				busy = false;
 			}
 		});
+		if (recovering && budgeted) recoveryPasses++;
+		} catch (RuntimeException failure) {
+			busy = false;
+			rejectedPasses++;
+			lastPass = now;
+			if (rejectedPasses == 1) RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH: DH read worker rejected a pass", failure);
+		}
 	}
 
 	private static void pass(String dimension, int world, int cx, int cz, int loadedBlocks, int cells, long t0, int ticket, boolean macro, boolean limited, int serial) {
@@ -190,8 +200,12 @@ public final class DhGroundL1Feed {
 	}
 	private static void retry(int ticket, int serial, long elapsed) {
 		synchronized (PUBLISH_GATE) {
-			if (!cancelled(ticket, serial))
-				readRetryAt = System.nanoTime() + Math.min(3_000_000_000L, Math.max(250_000_000L, 8 * elapsed));
+			if (!cancelled(ticket, serial)) {
+				long now = System.nanoTime();
+				readRetryAt = now + Math.min(3_000_000_000L, Math.max(250_000_000L, 8 * elapsed));
+				// Permit a reduced pass after backoff, before normal throughput resumes.
+				if (RECOVERY) limitedUntil = readRetryAt + 3_000_000_000L;
+			}
 		}
 	}
 
@@ -201,14 +215,15 @@ public final class DhGroundL1Feed {
 			epoch++;
 			pauseSerial++;
 			paused = true;
-			readRetryAt = 0;
+			readRetryAt = limitedUntil = 0;
 			DhGroundMacroLod.forgetData();
 		}
 		lastPass = 0;
+		recoveryPasses = rejectedPasses = 0;
 	}
 
 	static String status() {
-		return String.format(java.util.Locale.ROOT, "Distant Horizons' data (L1): %s; columns read %d, found %d, offered %d, passes %d (%.0f ms each, %.0f ms at most), stopped/refused %d, read errors %d, pressure skips %d, slow reads %d, max read %.1f ms, abandoned %d, limited passes %d",
-			!DhGroundConfig.meshDhData() ? "off (meshDhData)" : DhGroundDhTerrain.available() ? "on" : "not there", read, found, offered, passes, passes == 0 ? 0 : passNanos / 1e6 / passes, passMost / 1e6, refused, DhGroundDhTerrain.surfaceErrors, pressureSkips, slowReads, readMostNs / 1e6, abandoned, limitedPasses);
+		return String.format(java.util.Locale.ROOT, "Distant Horizons' data (L1): %s; columns read %d, found %d, offered %d, passes %d (%.0f ms each, %.0f ms at most), stopped/refused %d, read errors %d, pressure skips %d, slow reads %d, max read %.1f ms, abandoned %d, limited passes %d, recovery passes %d, rejected passes %d",
+			!DhGroundConfig.meshDhData() ? "off (meshDhData)" : DhGroundDhTerrain.available() ? "on" : "not there", read, found, offered, passes, passes == 0 ? 0 : passNanos / 1e6 / passes, passMost / 1e6, refused, DhGroundDhTerrain.surfaceErrors, pressureSkips, slowReads, readMostNs / 1e6, abandoned, limitedPasses, recoveryPasses, rejectedPasses);
 	}
 }
