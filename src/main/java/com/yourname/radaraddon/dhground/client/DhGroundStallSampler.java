@@ -30,7 +30,12 @@ final class DhGroundStallSampler {
     static boolean eligible(long sky,long now,int n) {
         return sky!=0 && now-sky>=THRESHOLD && now-sky<MAX_INTERVAL && n<LIMIT;
     }
+    static boolean mayCapture(long sky,long now,int n,int attempts,int perInterval,long retryAt) {
+        return eligible(sky,now,n) && attempts<ATTEMPT_LIMIT && perInterval<PER_INTERVAL
+            && (retryAt==0 || now-retryAt>=0);
+    }
     void start() {
+        if(worker!=null) return;
         active=true;
         worker=new Thread(this::run,"radaraddon-farmesh-stall-trace");
         worker.setDaemon(true);
@@ -45,7 +50,7 @@ final class DhGroundStallSampler {
         while(active && n<LIMIT && attempts<ATTEMPT_LIMIT) {
             long s=sky,t=System.nanoTime();
             if(s!=interval) { interval=s; perInterval=0; }
-            if(eligible(s,t,n) && perInterval<PER_INTERVAL && (retryAt==0 || t-retryAt>=0)) {
+            if(mayCapture(s,t,n,attempts,perInterval,retryAt)) {
                 attempts++;
                 perInterval++;
                 Thread.State state=target.getState();
