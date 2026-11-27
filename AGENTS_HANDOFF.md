@@ -4,7 +4,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
-- [HSE 三卡整合](docs/ai/tasks/2026-11-27-hse-integration.md)；海猴 61EC3FEC。GPT 查 50 ms 长帧：远景云与长帧；接远景深度遮挡尾烟/爆炸。
+- [HSE 三卡整合](docs/ai/tasks/2026-11-27-hse-integration.md)；海猴 B290271B，13/DH 256 原画质。远景遮挡、冷凝云/音爆和同航线长帧实测见卡。
 - PBL / Claude：[物理基准](docs/ai/tasks/2026-11-20-pbl-physics-benchmark.md) `feat/pbl`，独立 `pbl/`，不进 radaraddon 构建、不部署。
 - [GPT/BSL](docs/ai/tasks/bsl84.md)
 - 回放 / GPT：[OBS-09](docs/ai/tasks/2026-11-07-replay-battle-view.md) 战地录像库补绘/种子采样，20km粗图，实机待验。
