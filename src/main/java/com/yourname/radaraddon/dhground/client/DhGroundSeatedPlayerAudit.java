@@ -12,10 +12,10 @@ import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
-/** Opt-in local-player render-event observations only. No GL changes, chunk loads or entity modifications. */
+/** Local-player render-event observations during manual traces by default. No GL changes, chunk loads or entity modifications. */
 @Mod.EventBusSubscriber(modid="radaraddon",value=Dist.CLIENT,bus=Mod.EventBusSubscriber.Bus.FORGE)
 public final class DhGroundSeatedPlayerAudit {
-    private static final boolean ENABLED=Boolean.getBoolean("radar.farmesh.trace.seatedPlayer");
+    private static final boolean ENABLED=Boolean.parseBoolean(System.getProperty("radar.farmesh.trace.seatedPlayer", "true"));
     private static boolean active,seen,window,complete,ambiguous;
     private static LocalPlayer player;
     private static ClientLevel world;
