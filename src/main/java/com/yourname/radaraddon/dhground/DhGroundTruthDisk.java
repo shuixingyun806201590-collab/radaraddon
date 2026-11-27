@@ -166,7 +166,7 @@ public final class DhGroundTruthDisk {
 				}
 			}
 		}
-		List<Object[]> out = new ArrayList<>();
+		List<Snapshot> out = new ArrayList<>();
 		synchronized (this) {
 			loading.remove(name);
 			regions.put(name, r);
@@ -178,11 +178,18 @@ public final class DhGroundTruthDisk {
 				it.remove();
 			}
 		}
-		for (Object[] o : out) write((String) o[0], (byte[]) o[1]);
+		for (Snapshot o : out) writeSnapshot(o);
 	}
 
-	/** Under the lock: the region's bytes to write, and it marked clean. */
-	private Object[] snapshot(String name, Region r) {
+	/** Under the lock: copy immutable inputs only; compression happens after release. */
+	private record Snapshot(String name, short[] ground, short[] water, byte[] flags) {}
+	private Snapshot snapshot(String name, Region r) {
+		Snapshot s = new Snapshot(name,r.ground.clone(),r.water.clone(),r.flags.clone());
+		r.dirty=0;
+		return s;
+	}
+	private void writeSnapshot(Snapshot r) {
+		if (!writing) return;
 		ByteArrayOutputStream bytes = new ByteArrayOutputStream();
 		try (DataOutputStream out = new DataOutputStream(new DeflaterOutputStream(bytes))) {
 			out.writeInt(MAGIC);
@@ -193,21 +200,22 @@ public final class DhGroundTruthDisk {
 				out.writeShort(r.water[s]);
 				out.writeByte(r.flags[s]);
 			}
-		} catch (IOException e) {
-			throw new java.io.UncheckedIOException(e);
+		} catch (IOException | RuntimeException e) {
+			writing=false;
+			say.accept("[DhGround] true heights on disk: could not compress region; writing disabled ("+e.getClass().getSimpleName()+")");
+			return;
 		}
-		r.dirty = 0;
-		return new Object[] {name, bytes.toByteArray()};
+		write(r.name(), bytes.toByteArray());
 	}
 
 	/** Every second on the worker: regions quiet for WRITE_AFTER_MS written; now and then the files trimmed to maxBytes. */
 	private void writeDue() {
 		long now = System.currentTimeMillis();
-		List<Object[]> due = new ArrayList<>();
+		List<Snapshot> due = new ArrayList<>();
 		synchronized (this) {
 			for (Map.Entry<String, Region> e : regions.entrySet()) if (e.getValue().dirty != 0 && now - e.getValue().dirty >= WRITE_AFTER_MS) due.add(snapshot(e.getKey(), e.getValue()));
 		}
-		for (Object[] d : due) write((String) d[0], (byte[]) d[1]);
+		for (Snapshot d : due) writeSnapshot(d);
 		if (!due.isEmpty() && now - sinceTrim > 30_000) {
 			sinceTrim = now;
 			trim();
@@ -265,13 +273,13 @@ public final class DhGroundTruthDisk {
 
 	/** Everything changed written now (the server stopping; 5 s at most), and the worker stopped. */
 	public void close() {
-		List<Object[]> due = new ArrayList<>();
+		List<Snapshot> due = new ArrayList<>();
 		synchronized (this) {
 			for (Map.Entry<String, Region> e : regions.entrySet()) if (e.getValue().dirty != 0) due.add(snapshot(e.getKey(), e.getValue()));
 		}
 		try {
 			worker.submit(() -> {
-				for (Object[] d : due) write((String) d[0], (byte[]) d[1]);
+				for (Snapshot d : due) writeSnapshot(d);
 				trim();
 			}).get(5, java.util.concurrent.TimeUnit.SECONDS);
 		} catch (Exception e) {
