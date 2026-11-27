@@ -42,5 +42,17 @@ final class DhGroundUploadPacer {
     static int requestLimit(boolean pressure, int pending) {
         return Math.max(0, Math.min(pressure ? 32 : 128, (pressure ? 128 : 512) - pending));
     }
+    // Reserve a portion for the atomic colour flush; never defer already written atlas data.
+    static long laneBudget(long budget,long flushEstimate) {
+        if(budget<=0 || flushEstimate<=0) return budget;
+        long floor=Math.min(budget,250_000L);
+        long reserve=Math.min(flushEstimate,Math.min(budget/2,budget-floor));
+        return budget-reserve;
+    }
+    static long flushEstimate(long previous,long actual) {
+        if(actual<=0) return previous;
+        long measured=Math.min(20_000_000L,actual);
+        return previous<=0?measured:Math.max(measured,(previous*7+measured)/8);
+    }
     static int next(int lane) { return (lane+1)%3; }
 }
