@@ -242,8 +242,35 @@ public class RadarMixinPlugin implements IMixinConfigPlugin {
     @Override
     public void preApply(String targetClassName, ClassNode targetClass, String mixinClassName, IMixinInfo mixinInfo) {}
 
+    private static long callCount(ClassNode node, String handler) {
+        long count = 0;
+        for (org.objectweb.asm.tree.MethodNode m : node.methods)
+            for (org.objectweb.asm.tree.AbstractInsnNode i : m.instructions)
+                if (i instanceof org.objectweb.asm.tree.MethodInsnNode call && call.name.contains(handler)) count++;
+        return count;
+    }
+
+    private static void auditChunkFree(ClassNode node, String mixin) {
+        if (mixin == null) return;
+        if (mixin.endsWith(".MixinEntityChunkFree")) {
+            if (callCount(node, "radaraddon$chunkFreeAlways") == 1) com.yourname.radaraddon.world.ChunkFreeHookAudit.mark(1);
+            if (callCount(node, "radaraddon$chunkFreeSave") == 1) com.yourname.radaraddon.world.ChunkFreeHookAudit.mark(2);
+        } else if (mixin.endsWith(".MixinServerLevelChunkFreeTick")) {
+            if (callCount(node, "radaraddon$chunkFreeRange") == 1) com.yourname.radaraddon.world.ChunkFreeHookAudit.mark(4);
+        } else if (mixin.endsWith(".MixinServerChunkCacheRiderNoWait")) {
+            if (callCount(node, "radaraddon$riderNoWait") == 1) com.yourname.radaraddon.world.ChunkFreeHookAudit.mark(8);
+        } else if (mixin.endsWith(".MixinServerLevelRiderScope")) {
+            if (callCount(node, "radaraddon$riderEnter") == 2 && callCount(node, "radaraddon$riderLeave") >= 2)
+                com.yourname.radaraddon.world.ChunkFreeHookAudit.mark(16);
+        } else if (mixin.endsWith(".MixinTransientChunkFreeAudit")) {
+            if (callCount(node, "isAlwaysTicking") + callCount(node, "m_142389_") >= 3)
+                com.yourname.radaraddon.world.ChunkFreeHookAudit.mark(64);
+        }
+    }
+
     @Override
     public void postApply(String targetClassName, ClassNode targetClass, String mixinClassName, IMixinInfo mixinInfo) {
+        auditChunkFree(targetClass, mixinClassName);
         if (mixinClassName != null && mixinClassName.contains(".vs.")) {
             System.out.println("[RadarAddon] VS mixin OK: " + mixinClassName + " -> " + targetClassName);
         }

@@ -7,6 +7,7 @@ public final class VsAheadConfig {
 	public static final String FILE = "radaraddon-vsahead.toml";
 	public static final ForgeConfigSpec SPEC;
 	private static final ForgeConfigSpec.BooleanValue TERRAIN, RIDERS, NO_NEW, COARSE, SPREAD, AHEAD;
+	private static final ForgeConfigSpec.BooleanValue WEAPONS_FREE, WEAPONS_TICKET_UNEXPLORED;
 	private static final ForgeConfigSpec.DoubleValue ON_SPEED, SECONDS, MAX_AHEAD, RIDER_SPEED, NO_NEW_SPEED;
 	private static final ForgeConfigSpec.IntValue PER_TICK, THREADS, KEEP_TICKS, MARGIN, SEND_PER_TICK, AHEAD_RADIUS, AHEAD_PER_TICK;
 	private static final ForgeConfigSpec.ConfigValue<java.util.List<? extends String>> YIELD_TO;
@@ -33,6 +34,8 @@ public final class VsAheadConfig {
 		AHEAD_RADIUS = b.comment("The client of such a player keeps chunks this far (its cache radius, in chunks); at least vanilla's view distance + 2.").defineInRange("aheadRadius", 24, 4, 64);
 		AHEAD_PER_TICK = b.comment("Chunks sent ahead to each such player a tick at the most.").defineInRange("aheadPerTick", 8, 1, 64);
 		YIELD_TO = b.comment("Mod ids of mods that pace chunk sending themselves (\"chunksending\" is the mod Chunk Sending, read from its mods.toml). With one of them loaded, spreadChunkSends stands aside wholly.").defineList("yieldToMods", java.util.List.of("chunksending"), o -> o instanceof String);
+		WEAPONS_FREE = b.comment("HSE-FLY-1: first-party tagged game entities may tick without loaded chunks. Restart to apply; requires complete Mixin hook audit.").define("weaponsFlyWithoutChunks", true);
+		WEAPONS_TICKET_UNEXPLORED = b.comment("Keep legacy asynchronous weapon tickets for unexplored launch chunks. Restart to apply.").define("weaponsTicketUnexplored", true);
 		b.pop();
 		SPEC = b.build();
 	}
@@ -206,6 +209,14 @@ public final class VsAheadConfig {
 		} catch (IllegalStateException e) {
 			return 200;
 		}
+	}
+
+	public static boolean weaponsFlyWithoutChunks() {
+		try { return WEAPONS_FREE.get(); } catch (IllegalStateException e) { return true; }
+	}
+
+	public static boolean weaponsTicketUnexplored() {
+		try { return WEAPONS_TICKET_UNEXPLORED.get(); } catch (IllegalStateException e) { return true; }
 	}
 
 	public static double riderSpeed() {
