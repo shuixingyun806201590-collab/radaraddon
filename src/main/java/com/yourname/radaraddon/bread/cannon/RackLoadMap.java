@@ -29,6 +29,7 @@ public final class RackLoadMap {
 		if (current == null || current.isAir() || stack == null || stack.isEmpty()) {
 			return null;
 		}
+		if (current.getBlock() instanceof com.yourname.radaraddon.bread.block.CombinedRackBlock rack) return rack.insert(current, stack);
 		if (stack.getItem() instanceof com.yourname.radaraddon.fleet.FleetAmmoItem a) {
             var ordinary=com.yourname.radaraddon.fleet.FleetLauncherKind.ordinaryRack(a.round);
             if(current.is(MianbaosModernwarfareModBlocks.RACK.get())&&ordinary!=null)

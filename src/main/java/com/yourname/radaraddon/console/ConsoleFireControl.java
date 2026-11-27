@@ -320,7 +320,7 @@ public final class ConsoleFireControl {
             tell(sl, "console.fc." + ConsoleFireControlPorts.verdictName(verdict));
             return;
         }
-        if (FcrWeaponActionPacket.fire(sl, op, fcr, fcrPos, w.rackPos(), true)) {
+        if (FcrWeaponActionPacket.fire(sl, op, fcr, fcrPos, w.rackPos(), true, w.rail(), w.kind())) {
             firedTick = now;
             weaponsAt = Long.MIN_VALUE;
         }

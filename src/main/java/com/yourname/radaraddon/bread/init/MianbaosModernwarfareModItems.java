@@ -147,6 +147,9 @@ public class MianbaosModernwarfareModItems {
 	public static final RegistryObject<Item> HIGHEXPLOSIVETORPEDOBLOCK = REGISTRY.register("highexplosivetorpedoblock", () -> new BlockItem(MianbaosModernwarfareModBlocks.HIGHEXPLOSIVETORPEDOBLOCK.get(), new Item.Properties().rarity(Rarity.COMMON)));
 	public static final RegistryObject<Item> HIGHEXPLOSIVEGUIDEDTORPEDOBLOCK = REGISTRY.register("highexplosiveguidedtorpedoblock", () -> new BlockItem(MianbaosModernwarfareModBlocks.HIGHEXPLOSIVEGUIDEDTORPEDOBLOCK.get(), new Item.Properties().rarity(Rarity.COMMON)));
 	public static final RegistryObject<Item> RACK = block(MianbaosModernwarfareModBlocks.RACK);
+	public static final RegistryObject<Item> COMBINED_RACK_2 = aamRack(MianbaosModernwarfareModBlocks.COMBINED_RACK_2);
+	public static final RegistryObject<Item> COMBINED_RACK_3 = aamRack(MianbaosModernwarfareModBlocks.COMBINED_RACK_3);
+	public static final RegistryObject<Item> COMBINED_RACK_4 = aamRack(MianbaosModernwarfareModBlocks.COMBINED_RACK_4);
 	public static final RegistryObject<Item> BOMBRACK = bombRack(MianbaosModernwarfareModBlocks.BOMBRACK);
 	public static final RegistryObject<Item> LASER_GUIDED_MISSILE_RACK = block(MianbaosModernwarfareModBlocks.LASER_GUIDED_MISSILE_RACK);
 	public static final RegistryObject<Item> MEDIUM_MISSILE_RACK = aamRack(MianbaosModernwarfareModBlocks.MEDIUM_MISSILE_RACK);

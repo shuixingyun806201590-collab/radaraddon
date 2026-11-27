@@ -35,6 +35,7 @@ public final class FleetClient {
   e.registerEntityRenderer(FleetRegistry.ESSM.get(),FleetMissileRenderer::new);e.registerEntityRenderer(FleetRegistry.SM6.get(),FleetMissileRenderer::new);
   e.registerEntityRenderer(FleetRegistry.CONTACT_MINE.get(),NavalMineRenderer::new);e.registerEntityRenderer(FleetRegistry.MK62.get(),NavalMineRenderer::new);
   e.registerBlockEntityRenderer(FleetRegistry.MINE_RAIL_BE.get(),MineRailRenderer::new);
+  e.registerBlockEntityRenderer(com.yourname.radaraddon.bread.init.MianbaosModernwarfareModBlockEntities.COMBINED_RACK.get(), CombinedRackRenderer::new);
   e.registerBlockEntityRenderer(FleetRegistry.LAUNCHER_BE.get(),FleetLauncherRenderer::new);
  }
  @SubscribeEvent public static void reload(EntityRenderersEvent.AddLayers e){FleetModels.reset();com.yourname.radaraddon.campaign.client.VehicleModels.reset();}

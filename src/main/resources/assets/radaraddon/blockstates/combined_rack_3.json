@@ -1,0 +1,624 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "facing": "north"
+      },
+      "apply": {
+        "model": "radaraddon:custom/combined_display/combined_rack_3"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "rail1": "close1"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/upper_left_close1"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "rail1": "close2"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/upper_left_close2"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "rail1": "medium"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/upper_left_medium"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "rail1": "far1"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/upper_left_far1"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "rail1": "far2"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/upper_left_far2"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "rail2": "close1"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/upper_right_close1"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "rail2": "close2"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/upper_right_close2"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "rail2": "medium"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/upper_right_medium"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "rail2": "far1"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/upper_right_far1"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "rail2": "far2"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/upper_right_far2"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "rail3": "close1"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/middle_close1"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "rail3": "close2"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/middle_close2"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "rail3": "medium"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/middle_medium"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "rail3": "far1"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/middle_far1"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "rail3": "far2"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/middle_far2"
+      }
+    },
+    {
+      "when": {
+        "facing": "east"
+      },
+      "apply": {
+        "model": "radaraddon:custom/combined_display/combined_rack_3",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "rail1": "close1"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/upper_left_close1",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "rail1": "close2"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/upper_left_close2",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "rail1": "medium"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/upper_left_medium",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "rail1": "far1"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/upper_left_far1",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "rail1": "far2"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/upper_left_far2",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "rail2": "close1"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/upper_right_close1",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "rail2": "close2"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/upper_right_close2",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "rail2": "medium"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/upper_right_medium",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "rail2": "far1"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/upper_right_far1",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "rail2": "far2"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/upper_right_far2",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "rail3": "close1"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/middle_close1",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "rail3": "close2"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/middle_close2",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "rail3": "medium"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/middle_medium",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "rail3": "far1"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/middle_far1",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "rail3": "far2"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/middle_far2",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south"
+      },
+      "apply": {
+        "model": "radaraddon:custom/combined_display/combined_rack_3",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "rail1": "close1"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/upper_left_close1",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "rail1": "close2"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/upper_left_close2",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "rail1": "medium"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/upper_left_medium",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "rail1": "far1"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/upper_left_far1",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "rail1": "far2"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/upper_left_far2",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "rail2": "close1"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/upper_right_close1",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "rail2": "close2"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/upper_right_close2",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "rail2": "medium"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/upper_right_medium",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "rail2": "far1"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/upper_right_far1",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "rail2": "far2"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/upper_right_far2",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "rail3": "close1"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/middle_close1",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "rail3": "close2"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/middle_close2",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "rail3": "medium"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/middle_medium",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "rail3": "far1"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/middle_far1",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "rail3": "far2"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/middle_far2",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west"
+      },
+      "apply": {
+        "model": "radaraddon:custom/combined_display/combined_rack_3",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "rail1": "close1"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/upper_left_close1",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "rail1": "close2"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/upper_left_close2",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "rail1": "medium"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/upper_left_medium",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "rail1": "far1"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/upper_left_far1",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "rail1": "far2"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/upper_left_far2",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "rail2": "close1"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/upper_right_close1",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "rail2": "close2"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/upper_right_close2",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "rail2": "medium"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/upper_right_medium",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "rail2": "far1"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/upper_right_far1",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "rail2": "far2"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/upper_right_far2",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "rail3": "close1"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/middle_close1",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "rail3": "close2"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/middle_close2",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "rail3": "medium"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/middle_medium",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "rail3": "far1"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/middle_far1",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "rail3": "far2"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/middle_far2",
+        "y": 270
+      }
+    }
+  ]
+}

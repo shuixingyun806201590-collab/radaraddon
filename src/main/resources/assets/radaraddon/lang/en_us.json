@@ -1,4 +1,8 @@
 {
+  "block.radaraddon.combined_rack.loading": "Use a close-, medium- or long-range air-to-air round on the rack to fill the first empty rail. Select its number in fire control.",
+  "block.radaraddon.combined_rack_2": "Twin Air-to-Air Rack",
+  "block.radaraddon.combined_rack_3": "Triple Air-to-Air Rack",
+  "block.radaraddon.combined_rack_4": "Quad Air-to-Air Rack",
   "block.radaraddon.heli_ircm_pod": "Gimbal Pod (Decorative)",
   "block.radaraddon.heli_ircm_wingtip_left": "Left Wingtip Pod (Decorative)",
   "block.radaraddon.heli_ircm_wingtip_right": "Right Wingtip Pod (Decorative)",

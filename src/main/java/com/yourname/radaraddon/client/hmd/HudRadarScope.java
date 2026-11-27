@@ -1193,7 +1193,7 @@ public final class HudRadarScope {
     public static boolean selectedStoreIsRocket(BlockPos radarPos) {
         SensorFeedCache.AirborneFeed feed = pylonFeed(radarPos);
         if (feed == null || feed.pylons == null || feed.pylons.isEmpty()) return false;
-        int i = HudStoresBar.selectedIndex();
+        int i = HudStoresBar.indexIn(feed.pylons);
         if (i >= 0 && i < feed.pylons.size()) {
             AirbornePylonSnap p = feed.pylons.get(i);
             if (p != null && LaserPodRackScan.isRocketKind(p.kind())) return true;
@@ -1232,7 +1232,7 @@ public final class HudRadarScope {
     public static AirbornePylonSnap selectedPylon(BlockPos radarPos) {
         SensorFeedCache.AirborneFeed feed = pylonFeed(radarPos);
         if (feed == null || feed.pylons == null || feed.pylons.isEmpty()) return null;
-        int i = HudStoresBar.selectedIndex();
+        int i = HudStoresBar.indexIn(feed.pylons);
         if (i >= 0 && i < feed.pylons.size()) {
             AirbornePylonSnap p = feed.pylons.get(i);
             if (p != null) return p;
@@ -1262,7 +1262,8 @@ public final class HudRadarScope {
         long gap = selectedStoreIsRocket(radarPos) ? ROCKET_GAP_MS : FIRE_GAP_MS;
         if (now - lastFireMs < gap) return;
         net.minecraft.core.BlockPos missionRack = com.yourname.radaraddon.client.AirborneMissionClient.nextDropRack();
-        if (missionRack != null && !selectedStoreIsRocket(radarPos) && !selectedStoreIsOrdinance(radarPos)) {
+        AirbornePylonSnap selected = selectedPylon(radarPos);
+        if (!HudStoresBar.hasRailSelection() && (selected == null || selected.rail == 0) && missionRack != null && !selectedStoreIsRocket(radarPos) && !selectedStoreIsOrdinance(radarPos)) {
             lastFireMs = now;
             RadarAddonNetwork.INSTANCE.sendToServer(new AirborneRackFirePacket(radarPos, missionRack, AamWarmupClient.fireShipId()));
             return;
@@ -1307,7 +1308,7 @@ public final class HudRadarScope {
         if (seeker == 0L && LaserPodRackScan.isOrdinanceKind(p.kind())) {
             seeker = com.yourname.radaraddon.client.HeadTrackRenderer.cachedPrimaryLockedId;
         }
-        RadarAddonNetwork.INSTANCE.sendToServer(new AirborneRackFirePacket(radarPos, p.pos(), seeker));
+        RadarAddonNetwork.INSTANCE.sendToServer(new AirborneRackFirePacket(radarPos, p.pos(), seeker, p.rail, p.kind()));
     }
 
     /**
@@ -1316,8 +1317,9 @@ public final class HudRadarScope {
      */
     static int firePylonIndex(SensorFeedCache.AirborneFeed feed, boolean wantRocket) {
         if (feed == null || feed.pylons == null) return -1;
-        int i = HudStoresBar.selectedIndex();
+        int i = HudStoresBar.indexIn(feed.pylons);
         if (i >= 0 && i < feed.pylons.size() && feed.pylons.get(i) != null && feed.pylons.get(i).loaded()) return i;
+        if (HudStoresBar.hasRailSelection() || (i >= 0 && i < feed.pylons.size() && feed.pylons.get(i) != null && feed.pylons.get(i).rail != 0)) return -1;
         for (int k = 0; k < feed.pylons.size(); k++) {
             AirbornePylonSnap cand = feed.pylons.get(k);
             if (cand == null || !cand.loaded() || cand.pos() == null) continue;

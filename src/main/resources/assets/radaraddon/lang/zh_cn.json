@@ -1,4 +1,8 @@
 {
+  "block.radaraddon.combined_rack.loading": "手持近距、中距或远距空空弹右键，依次装入空轨。可混装，在火控中按轨号选弹。",
+  "block.radaraddon.combined_rack_2": "双联空空挂架",
+  "block.radaraddon.combined_rack_3": "三联空空挂架",
+  "block.radaraddon.combined_rack_4": "四联空空挂架",
   "block.radaraddon.heli_ircm_pod": "球头吊舱（外观）",
   "block.radaraddon.heli_ircm_wingtip_left": "翼尖吊舱（左，外观）",
   "block.radaraddon.heli_ircm_wingtip_right": "翼尖吊舱（右，外观）",
