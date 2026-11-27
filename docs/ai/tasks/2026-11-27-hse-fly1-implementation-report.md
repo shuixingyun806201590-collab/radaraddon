@@ -30,3 +30,7 @@ F：同 Entity 标志供客户端使用；客户端 TransientEntitySectionManage
 - 未确认所有类型的旧 onHit/自毁行为；未确认保存路径是否还需补充 manager 级保护；无高度样本继续原流程。VIS-1/2 尚未实现，不将视觉留桩宣称为爆炸显示已完成。
 - 共享高度服务改为双独立 enable 状态是为了不影响旧逻辑弹药的显式开关；请审查既有 terrain/runtime 测试以及服务停启/维度卸载。
 - 不改武器原数值、trail/explode procedure、ChunkDemand、AmmoChunkLeases 上限、SavedData、Registry ID、既有网络协议。对照原卡进行 A 档审查后再考虑合并。
+
+## R1 整改
+
+已按台架 B 审查的双参数合成方法修正两个 Redirect。完整签名证据、79 项逐项对照、防漏审计覆盖限制及后续台架验收见 [R1 整改报告](2026-11-27-hse-fly1-review-r1-response.md)。
