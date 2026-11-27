@@ -8,6 +8,7 @@ package com.yourname.radaraddon.dhground;
  * ones: `from` is the finest drawn). Nearest first. No game types (tools/ai/test_dh_ground.py runs it as it is).
  */
 public final class DhGroundRings {
+	private static final boolean LEGACY_SPLIT = Boolean.getBoolean("radar.farmesh.opt.legacyRingSplit");
 	private DhGroundRings() {
 	}
 
@@ -62,6 +63,31 @@ public final class DhGroundRings {
 		boolean split(long key) {
 			int t = DhGroundTile.keyTier(key);
 			if (t == 0) return false;
+			if (LEGACY_SPLIT || !Double.isFinite(x) || !Double.isFinite(z)) return recursiveSplit(key);
+			// Every descendant centre lies on a uniform grid inside this square.
+			// A finer tier intersects the Chebyshev radius iff its nearest centre does.
+			// Encoded coordinates wrap at 30 bits; retain the original walk there.
+			long span = 1L << t;
+			long tx = DhGroundTile.keyX(key) * span, tz = DhGroundTile.keyZ(key) * span;
+			if (tx < -(1L << 29) || tz < -(1L << 29)
+				|| tx + span > (1L << 29) || tz + span > (1L << 29)) return recursiveSplit(key);
+			double sx = DhGroundTile.keyX(key) * (double) DhGroundTile.size(t);
+			double sz = DhGroundTile.keyZ(key) * (double) DhGroundTile.size(t);
+			for (int f = t - 1; f >= 0; f--) {
+				double step = DhGroundTile.size(f);
+				int count = 1 << (t - f);
+				double ix = Math.max(0, Math.min(count - 1, Math.floor((x - sx) / step)));
+				double iz = Math.max(0, Math.min(count - 1, Math.floor((z - sz) / step)));
+				double dx = Math.abs(sx + (ix + 0.5) * step - x);
+				double dz = Math.abs(sz + (iz + 0.5) * step - z);
+				if (Math.max(dx, dz) <= radius[f]) return true;
+			}
+			return false;
+		}
+
+		boolean recursiveSplit(long key) {
+			int t = DhGroundTile.keyTier(key);
+			if (t == 0) return false;
 			// (no tile under this one can be in: every middle under it is inside its square, and the square is farther from the
 			// camera than any finer tier reaches; exact, the same tiles as the full walk)
 			double size = DhGroundTile.size(t), sx = DhGroundTile.keyX(key) * size, sz = DhGroundTile.keyZ(key) * size;
@@ -69,7 +95,7 @@ public final class DhGroundRings {
 			if (Math.max(dx, dz) > finer[Math.min(t, radius.length)]) return false;
 			for (int k = 0; k < 4; k++) {
 				long c = DhGroundTile.child(key, k);
-				if (in(c) || split(c)) return true;
+				if (in(c) || recursiveSplit(c)) return true;
 			}
 			return false;
 		}
