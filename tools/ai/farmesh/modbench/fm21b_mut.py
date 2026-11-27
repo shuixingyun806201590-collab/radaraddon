@@ -9,7 +9,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, '..', '..', '..', '..'))
 DH = os.path.join(REPO, 'src', 'main', 'java', 'com', 'yourname', 'radaraddon', 'dhground')
 SRC = ['DhGroundTile.java', 'DhGroundColours.java', 'DhGroundMeshMath.java', 'DhGroundRings.java', 'DhGroundCover.java', 'DhGroundSurfaceRule.java', 'DhGroundTruthApply.java',
-       'client/DhGroundMeshColours.java', 'client/DhGroundPalette.java', 'client/DhGroundLook.java', 'client/DhGroundMeshBuild.java', 'client/DhGroundMeshBand.java',
+       'client/DhGroundAtlasSlots.java', 'client/DhGroundMeshTemplates.java', 'client/DhGroundMeshColours.java', 'client/DhGroundPalette.java', 'client/DhGroundLook.java', 'client/DhGroundMeshBuild.java', 'client/DhGroundMeshBand.java',
        'client/DhGroundMeshScratch.java', 'client/DhGroundL1.java', 'client/DhGroundMeshMorph.java', 'client/DhGroundMeshWait.java', 'client/DhGroundMeshBlend.java',
        'client/DhGroundMeshTruthLay.java', 'client/DhGroundMeshLaid.java', 'DhGroundFine.java', 'DhGroundSplit.java', 'client/DhGroundMeshSplit.java']
 HARNESS = ['Bench', 'TruthTest', 'SplitTest']

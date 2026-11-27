@@ -171,7 +171,7 @@ final class DhGroundMeshSplit {
 	}
 
 	static double surfaceAt(DhGroundTile t, int i, int j, int packed, double fu, double fv, LongFunction<DhGroundTile> tiles) {
-		int[] tr = DhGroundSplit.triangles(split(packed), mask(packed), split(packed) || DhGroundMeshMath.fan(t, i, j), subFans(packed));
+		int[] tr = DhGroundMeshTemplates.cell(split(packed), mask(packed), split(packed) || DhGroundMeshMath.fan(t, i, j), subFans(packed));
 		for (int q = 0; q + 5 < tr.length; q += 6) {
 			double u0 = tr[q], v0 = tr[q + 1], u1 = tr[q + 2], v1 = tr[q + 3], u2 = tr[q + 4], v2 = tr[q + 5];
 			double den = (u1 - u0) * (v2 - v0) - (u2 - u0) * (v1 - v0);

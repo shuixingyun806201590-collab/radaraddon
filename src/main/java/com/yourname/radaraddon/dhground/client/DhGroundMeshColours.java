@@ -40,7 +40,7 @@ public final class DhGroundMeshColours {
 	/** The sea bed's colour by depth band: sand, sandy gravel, gravel, mud. */
 	private static final int[] BED = {0xD2C590, 0xAE9F78, 0x8A8478, 0x6E6658};
 	/** Tile key -> its block (slots on); free blocks a tier. */
-	private static final java.util.concurrent.ConcurrentHashMap<Long, Integer> SLOT = new java.util.concurrent.ConcurrentHashMap<>();
+	private static final DhGroundAtlasSlots SLOT = new DhGroundAtlasSlots();
 	@SuppressWarnings("unchecked")
 	private static final java.util.ArrayDeque<Integer>[] FREE_SLOTS = new java.util.ArrayDeque[DhGroundTile.TIERS];
 	/** Slots off: block -> the tile written there last, a tier; overwrites of a tile still had (the bench's evidence). */
@@ -57,8 +57,7 @@ public final class DhGroundMeshColours {
 	/** Tile t's place in its tier's texture, `samples` into it along x (alongX) or z, 0 to 1 and on. */
 	public static float uv(DhGroundTile t, boolean alongX, double samples) {
 		if (slots()) {
-			Integer s = SLOT.get(t.key());
-			int b = s == null ? 0 : s;
+			int b = SLOT.uvSlot(t.key());
 			return (float) (((alongX ? b % PER : b / PER) * PITCH + B + samples) / STEX);
 		}
 		return DhGroundColours.uv(alongX ? t.tx : t.tz, samples, TEX);

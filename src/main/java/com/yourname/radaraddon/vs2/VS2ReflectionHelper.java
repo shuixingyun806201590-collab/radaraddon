@@ -2133,6 +2133,7 @@ public class VS2ReflectionHelper {
         ConcurrentHashMap<String, Object> byName = NUM_ACCESS.get(c);
         String key = name;
         Object acc = byName.get(key);
+        if (acc instanceof java.lang.invoke.MethodHandle getter) return NumAccessByClass.read(getter, obj);
         if (acc instanceof Field f) {
             return ((Number) f.get(obj)).doubleValue();
         }
@@ -2142,7 +2143,7 @@ public class VS2ReflectionHelper {
         try {
             Field f = c.getField(name);
             f.setAccessible(true);
-            byName.put(key, f);
+            byName.put(key, NumAccessByClass.fieldAccessor(f));
             return ((Number) f.get(obj)).doubleValue();
         } catch (Exception ex) {
             Method m = c.getMethod(name);

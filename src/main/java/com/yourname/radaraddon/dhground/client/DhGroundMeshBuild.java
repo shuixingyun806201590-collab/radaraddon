@@ -373,7 +373,7 @@ public final class DhGroundMeshBuild {
 		if (old != null && split && old.fine != null) for (int k = 0; k < 4; k++) if (DhGroundMeshSplit.subFan(old, old.fine, i, j, k)) subOld |= 1 << k;
 		int subs = subNew | subOld;
 		boolean fanNew = DhGroundMeshMath.fan(t, i, j), fanOld = old != null && DhGroundMeshMath.fan(old, i, j);
-		int[] tr = com.yourname.radaraddon.dhground.DhGroundSplit.triangles(split, mask, split || fanNew || fanOld, subs);
+		int[] tr = DhGroundMeshTemplates.cell(split, mask, fanNew || fanOld, subs);
 		double[] pl = sc.pl, plWas = sc.plWas, plW = sc.plW, plDh = sc.plDh;
 		// (the places the template uses, each worked out once; a place with no ground sends the cell back to the v7 path)
 		java.util.Arrays.fill(plW, Double.NaN);
