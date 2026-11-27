@@ -22,12 +22,18 @@ public final class DhGroundSeatedPlayerAudit {
     private static int side,pre,post,cancelled;
     // columns: complete windows, no Pre, Pre without Post, Post observed, canceled Pre observed, entity lookup mismatch
     private static final long[][] counts=new long[2][6];
-    private static long incomplete;
+    private static long incomplete,origin,windowAt;
+    // Keep bounded timestamps for correlation with the frame CSV; no identity or position data.
+    private static final int EXAMPLES=32;
+    private static final long[][] missingAt=new long[2][EXAMPLES];
+    private static final int[] missingN=new int[2];
     private DhGroundSeatedPlayerAudit() {}
-    static void start() {
+    static void start(long traceOrigin) {
         if(!ENABLED) return;
         for(long[] c:counts) java.util.Arrays.fill(c,0);
         incomplete=0;
+        origin=traceOrigin;
+        java.util.Arrays.fill(missingN,0);
         reset();
         active=true;
     }
@@ -53,7 +59,10 @@ public final class DhGroundSeatedPlayerAudit {
         }
         long[] c=counts[side];
         c[0]++;
-        if(pre==0) c[1]++;
+        if(pre==0) {
+            c[1]++;
+            if(missingN[side]<EXAMPLES) missingAt[side][missingN[side]++]=windowAt-origin;
+        }
         if(pre>0 && post==0) c[2]++;
         if(post>0) c[3]++;
         if(cancelled>0) c[4]++;
@@ -73,6 +82,7 @@ public final class DhGroundSeatedPlayerAudit {
             player=mc.player;
             world=mc.level;
             side=mc.options.getCameraType()==CameraType.THIRD_PERSON_FRONT?1:0;
+            windowAt=System.nanoTime();
             seen=window=true;
         } else if(e.getStage()==RenderLevelStageEvent.Stage.AFTER_LEVEL && window) {
             window=false;
@@ -99,6 +109,9 @@ public final class DhGroundSeatedPlayerAudit {
                 .append(" noPre=").append(c[1]).append(" preNoPost=").append(c[2])
                 .append(" postObserved=").append(c[3]).append(" canceledPreObserved=").append(c[4])
                 .append(" entityLookupMismatch=").append(c[5]).append('\n');
+            b.append("  first ").append(missingN[i]).append(" noPre window times (seconds from trace start):");
+            for(int j=0;j<missingN[i];j++) b.append(' ').append(String.format(java.util.Locale.ROOT,"%.3f",missingAt[i][j]/1e9));
+            b.append('\n');
         }
         return b.append("Incomplete/ambiguous windows: ").append(incomplete)
             .append("; counts are event observations, not proof of pixels, final cancellation, or chunk state.\n").toString();
