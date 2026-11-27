@@ -720,7 +720,19 @@ public final class LaserPodRackScan {
                                 @Nullable net.minecraft.world.level.block.entity.BlockEntity be) {
         Block b = state.getBlock();
         BlockPos p = pos != null ? pos : BlockPos.ZERO;
-        if (b instanceof com.yourname.radaraddon.bread.block.CombinedRackBlock rack) return rack.snapshot(state, p);
+        if (b instanceof com.yourname.radaraddon.bread.block.CombinedRackBlock rack) {
+            int rails = 0;
+            int count = 0;
+            byte first = 2;
+            for (int rail = 1; rail <= rack.capacity(); rail++) {
+                byte kind = rack.round(state, rail).kind;
+                rails |= kind << (8 * (rail - 1));
+                if (kind == 2) continue;
+                if (count == 0) first = kind;
+                if (kind == first) count++;
+            }
+            return new Slot(p, count > 0, count, first, rails);
+        }
         if (b instanceof com.yourname.radaraddon.fleet.FleetLauncherBlock f) {
             int count = Math.min(f.kind.cells, state.getValue(com.yourname.radaraddon.fleet.FleetLauncherBlock.AMMO));
             return new Slot(p, count > 0, count, f.kind.round.rackKind());

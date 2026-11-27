@@ -56,19 +56,6 @@ public class CombinedRackBlock extends RackBlock {
         return null;
     }
 
-    public LaserPodRackScan.Slot snapshot(BlockState state, BlockPos pos) {
-        int rails = 0, count = 0;
-        byte kind = RackRound.EMPTY.kind;
-        for (int i = 1; i <= capacity(); i++) {
-            RackRound round = round(state, i);
-            rails |= round.kind << (8 * (i - 1));
-            if (round == RackRound.EMPTY) continue;
-            if (count == 0) kind = round.kind;
-            if (round.kind == kind) count++;
-        }
-        return new LaserPodRackScan.Slot(pos, count > 0, count, kind, rails);
-    }
-
     // Pixel-space centers of the payloads in the north-facing V2.1 model.
     private static final double[][] RAIL_X = {
         {2.0, 14.0},
