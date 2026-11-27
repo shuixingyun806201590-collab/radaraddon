@@ -226,7 +226,11 @@ STUBS = {'TerrainHarness.java': 'import com.yourname.radaraddon.munition.terrain
                                            '@interface Mod {public @interface EventBusSubscriber '
                                            '{String modid();}}',
  'net/minecraft/core/Holder.java': '''package net.minecraft.core;
-public final class Holder<T> {
+public class Holder<T> {
+    public static final class Reference<T> extends Holder<T> {
+        public Reference(T value) { super(value); }
+        public net.minecraft.resources.ResourceKey<T> key(){return new net.minecraft.resources.ResourceKey<T>(id);}
+    }
     public String id = "minecraft:overworld";
     private final T value;
     public Holder(T value) { this.value = value; }

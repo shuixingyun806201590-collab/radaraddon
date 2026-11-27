@@ -52,6 +52,9 @@ def run():
             target = work / "HseCarrierCase.java"
             shutil.copyfile(carrier, target)
             sources.append(str(target))
+        render = work / "HseRenderProbe.java"
+        shutil.copyfile(Path(__file__).with_name(render.name + ".txt"), render)
+        sources.append(str(render))
         classes = work / "classes"
         subprocess.run(["javac","-encoding","UTF-8","--release","17","-proc:none",
                         "-cp",os.pathsep.join(map(str,cp)),"-d",str(classes),*sources],check=True)
@@ -59,6 +62,9 @@ def run():
         with zipfile.ZipFile(args.output,"w",zipfile.ZIP_DEFLATED) as z:
             for file in classes.rglob("*.class"): z.write(file,file.relative_to(classes))
             z.writestr("META-INF/mods.toml",'modLoader="javafml"\nloaderVersion="[47,48)"\nlicense="Internal test fixture"\n[[mods]]\nmodId="hsebenchprobe"\nversion="1"\ndisplayName="HSE bench probe"\n')
+            z.writestr("META-INF/MANIFEST.MF", "Manifest-Version: 1.0\r\nMixinConfigs: hsebench.mixins.json\r\n\r\n")
+            z.writestr("hsebench.mixins.json",json.dumps({"required":True,"minVersion":"0.8","package":"hsebench.mixin",
+                    "compatibilityLevel":"JAVA_17","client":["HseRenderProbe"],"injectors":{"defaultRequire":1}}))
             z.writestr("pack.mcmeta",'{"pack":{"pack_format":15,"description":"Isolated HSE test fixture"}}')
     print(args.output)
 if __name__ == "__main__":

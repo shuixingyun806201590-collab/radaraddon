@@ -33,7 +33,9 @@ public final class AmmoVanillaHeightCapture {
         NoiseBasedChunkGenerator noise = vanillaGenerator(level);
         if (noise == null) return 0;
         var settings = noise.generatorSettings();
-        var key = settings == null ? null : settings.unwrapKey().orElse(null);
+        if (settings == null) return 0;
+        var key = settings instanceof net.minecraft.core.Holder.Reference<?> reference
+                ? reference.key() : settings.unwrapKey().orElse(null);
         if (key == null) return 0;
         var id = key.location();
         if (!"minecraft".equals(id.getNamespace()) || !VANILLA_SETTINGS.contains(id.getPath())) return 0;

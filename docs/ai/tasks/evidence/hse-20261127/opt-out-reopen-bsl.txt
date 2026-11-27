@@ -1,0 +1,43 @@
+after reopen cold=false loadedCount=0 AGM票=0/弹0/航弹0/覆盖格0/本tick加0/放0/延迟0
+role=candidate dt=0 age=0 x=28800.8000 y=280.0000 z=32000.2500 speed=2.320 loaded=false
+role=candidate dt=1 age=0 x=28800.8000 y=280.0000 z=32000.2500 speed=2.320 loaded=false
+role=candidate dt=2 age=0 x=28800.8000 y=280.0000 z=32000.2500 speed=2.320 loaded=false
+role=candidate dt=3 age=0 x=28800.8000 y=280.0000 z=32000.2500 speed=2.320 loaded=false
+role=candidate dt=4 age=0 x=28800.8000 y=280.0000 z=32000.2500 speed=2.320 loaded=false
+role=candidate dt=5 age=1 x=28803.1200 y=280.0000 z=32000.2500 speed=2.297 loaded=true
+reopen fixture finished
+server explosion source=vanilla range=32 tick=991
+visual source=vanilla range=32 seen=0
+server explosion source=vanilla range=96 tick=1365
+detached sound playback source=vanilla range=96 clientTick=432
+visual source=vanilla range=96 seen=1
+server explosion source=vanilla range=500 tick=1864
+detached sound playback source=vanilla range=500 clientTick=949
+visual source=vanilla range=500 seen=1
+server explosion source=vanilla range=1500 tick=2352
+detached sound playback source=vanilla range=1500 clientTick=1507
+visual source=vanilla range=1500 seen=1
+server explosion source=logical range=32 tick=2535
+visual source=logical range=32 seen=1
+server explosion source=logical range=96 tick=2726
+detached sound playback source=logical range=96 clientTick=1786
+visual source=logical range=96 seen=1
+server explosion source=logical range=500 tick=2913
+detached sound playback source=logical range=500 clientTick=1998
+visual source=logical range=500 seen=1
+server explosion source=logical range=1500 tick=3097
+detached sound playback source=logical range=1500 clientTick=2240
+visual source=logical range=1500 seen=1
+server explosion source=cbc range=32 tick=3290
+visual source=cbc range=32 seen=1
+server explosion source=cbc range=96 tick=3476
+detached sound playback source=cbc range=96 clientTick=2536
+visual source=cbc range=96 seen=1
+server explosion source=cbc range=500 tick=3665
+detached sound playback source=cbc range=500 clientTick=2750
+visual source=cbc range=500 seen=1
+server explosion source=cbc range=1500 tick=3851
+detached sound playback source=cbc range=1500 clientTick=2994
+visual source=cbc range=1500 seen=1
+visual fixture finished
+

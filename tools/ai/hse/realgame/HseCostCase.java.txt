@@ -18,10 +18,20 @@ final class HseCostCase {
     private final ArrayList<Entity> entities = new ArrayList<>();
     private int start;
     private boolean done;
+    private Entity loadedControl;
     HseCostCase(Consumer<String> log) { this.log=log; }
 
     void tick(ServerLevel level,int tick) {
-        if (done) return;
+        if (done) {
+            if (loadedControl != null && !loadedControl.m_213877_()) {
+                loadedControl.m_6034_(2.5,300,2.5);
+                loadedControl.m_20334_(0,0,0);
+            } else if (loadedControl != null) {
+                log.accept("loaded control removed before shutdown age="+loadedControl.f_19797_);
+                loadedControl=null;
+            }
+            return;
+        }
         if (start == 0) {
             start=tick;
             var type = ForgeRegistries.ENTITY_TYPES.getValue(new ResourceLocation("radaraddon","closemissile_2tanshe"));
@@ -64,6 +74,7 @@ final class HseCostCase {
             e.m_20242_(true);
             if (!level.m_7967_(e)) throw new IllegalStateException("persistence admission");
         }
+        loadedControl=loadedRound;
         log.accept("save flags cold="+coldRound.m_142391_()+" loaded="+loadedRound.m_142391_());
         try {
             java.nio.file.Files.writeString(java.nio.file.Path.of("hse-persistence.txt"),

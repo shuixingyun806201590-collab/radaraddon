@@ -55,13 +55,13 @@ public class HseBenchProbe {
         ++serverAge;
         try {
             if (Boolean.getBoolean("hse.reopen")) {
-                if (serverAge == 20) {
+                if (serverAge == 1 || serverAge == 20 || serverAge == 45) {
                     var ids=Files.readAllLines(Path.of("hse-persistence.txt"));
                     var cold = java.util.UUID.fromString(ids.get(0));
                     var loaded = java.util.UUID.fromString(ids.get(1));
                     int count=0;
                     for (var e:level.m_8583_()) if(e.m_20148_().equals(loaded)) count++;
-                    log("after reopen cold="+(level.m_8791_(cold)!=null)+" loadedCount="+count+
+                    log("after reopen tick="+serverAge+" cold="+(level.m_8791_(cold)!=null)+" loadedCount="+count+
                         " "+com.yourname.radaraddon.WeaponFlightChunkSupport.report(level));
                 }
                 if (serverAge == 52) log("reopen fixture finished");

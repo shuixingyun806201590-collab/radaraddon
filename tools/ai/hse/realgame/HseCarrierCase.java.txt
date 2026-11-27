@@ -338,11 +338,34 @@ public final class HseCarrierCase {
         }
     }
 
+    private static int nativeDraws;
+    public static void noteNativeDraw(Entity e) {
+        if (ENABLED && frame != null && e.m_20148_().equals(frame.id())) nativeDraws++;
+    }
+
+    private static void sampleWeapon(RenderLevelStageEvent e) throws ReflectiveOperationException {
+        if (frame == null || frame.id()==null || frame.shotAt()<0) return;
+        int dt=frame.tick()-frame.shotAt();
+        if (dt<0 || dt>5) return;
+        clientProbes();
+        var mc=Minecraft.m_91087_();
+        if(mc.f_91073_==null) return;
+        Entity nativeEntity=null;
+        for (Entity ent:mc.f_91073_.m_104735_()) if (frame.id().equals(ent.m_20148_())) { nativeEntity=ent; break; }
+        Object echo=echoTracks==null?null:((Map<?,?>)echoTracks.get(null)).get(frame.id());
+        boolean proxy=echo!=null && echoProxy.get(echo)!=null;
+        boolean logical=MunitionDisplay.tracked(frame.id());
+        log("WEAPON_FRAME server=%d dt=%d rack=%s uuid=%s mounted=%b nativePresent=%b nativeDraws=%d nativeInView=%b echo=%b proxy=%b logical=%b",
+                frame.tick(),dt,RACK[frame.index()],frame.id(),measuring,nativeEntity!=null,nativeDraws,
+                nativeEntity!=null && e.getFrustum().m_113029_(nativeEntity.m_20191_()),echo!=null,proxy,logical);
+    }
+
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void stageStart(RenderLevelStageEvent e) {
         if (!ENABLED || done) return;
         if (e.getStage() == RenderLevelStageEvent.Stage.AFTER_SKY) {
             frame = published;
+            nativeDraws=0;
             var mc = Minecraft.m_91087_();
             Entity rider = mc.f_91074_;
             measuring = frame != null && rider != null && mc.m_91288_() == rider && rider.m_20202_() != null
@@ -373,7 +396,10 @@ public final class HseCarrierCase {
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void stageEnd(RenderLevelStageEvent e) {
-        if (!ENABLED || done || !measuring || e.getStage() != RenderLevelStageEvent.Stage.AFTER_ENTITIES) return;
+        if (!ENABLED || done || e.getStage() != RenderLevelStageEvent.Stage.AFTER_ENTITIES) return;
+        try { sampleWeapon(e); }
+        catch (ReflectiveOperationException ex) { clientFailure=ex.toString(); }
+        if (!measuring) return;
         measuring = false;
         try {
             var mc = Minecraft.m_91087_(); var p = mc.f_91074_; var at = p.m_20183_(); var cam = e.getCamera().m_90583_();
