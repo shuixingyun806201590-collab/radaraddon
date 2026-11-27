@@ -174,7 +174,8 @@ public final class DhGroundMesh {
 	private static int tick, from, top;
 	private static long asked, answered, rebuilds, rebuildNanos, rebuildMost, draws, lateDropped, pruned;
 	/** Tiles ever asked for (for /radar_farmesh holes: never asked vs asked and not come); cleared with the rest. */
-	private static final Set<Long> EVER_ASKED = new HashSet<>();
+	// Diagnostic membership only; avoid boxed Long nodes and HashSet bucket collisions.
+	private static final it.unimi.dsi.fastutil.longs.LongOpenHashSet EVER_ASKED = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
 	private static boolean saidShader;
 	private static final long ASK_AGAIN = 4_000_000_000L;
 	private static final int OWED = 256;
@@ -358,7 +359,12 @@ public final class DhGroundMesh {
 		// (memory 11-24: these two grew with every tile ever seen, never pruned (FIRST_LIVE not even on leaving the world): kept to
 		// the tiles had, and the asks still wanted or above; a tile had again later fades in again, as a new one)
 		FIRST_LIVE.keySet().retainAll(HAVE.keySet());
-		EVER_ASKED.removeIf(k -> !now.contains(k) && !above.contains(k));
+		// Walk the primitive keys directly (the slow-frame stack identified this cleanup).
+		// Keep the exact wanted/stand-in retention rule and do not change request order.
+		for (var it = EVER_ASKED.iterator(); it.hasNext();) {
+			long k = it.nextLong();
+			if (!now.contains(k) && !above.contains(k)) it.remove();
+		}
 	}
 
 	private static long[] order = new long[0];
