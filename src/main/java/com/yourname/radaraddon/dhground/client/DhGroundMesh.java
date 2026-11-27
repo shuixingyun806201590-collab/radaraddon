@@ -1389,6 +1389,7 @@ public final class DhGroundMesh {
 		// (the drawn tiles taken and handed over again: their render-thread time, P2)
 		DhGroundFrameClock.sub(DhGroundFrameClock.COVER, System.nanoTime() - cv0);
 		// out-of-date tiers handed to the filling thread; one finished buffer uploaded a frame
+		long buildNow = System.nanoTime();
 		if (lowCruise) {
 			// Bound new tier builds; rotate to prevent starvation of outer tiers.
 			boolean busy=false;
@@ -1396,7 +1397,7 @@ public final class DhGroundMesh {
 			if (!busy && READY.isEmpty()) {
 				for(int i=0;i<DhGroundTile.TIERS;i++) {
 					int t=(cruiseBuildLane+i)%DhGroundTile.TIERS;
-					if(!DIRTY[t]) continue;
+					if(!DIRTY[t] || !buildRetryReady(t, buildNow)) continue;
 					DIRTY[t]=false;
 					cruiseBuildLane=(t+1)%DhGroundTile.TIERS;
 					fill(t,cam);
@@ -1405,7 +1406,7 @@ public final class DhGroundMesh {
 			} else buildHeld++;
 		} else {
 			for (int t = 0; t < DhGroundTile.TIERS; t++) {
-				if (!DIRTY[t] || BUILDING[t]) continue;
+				if (!DIRTY[t] || BUILDING[t] || !buildRetryReady(t, buildNow)) continue;
 				DIRTY[t] = false;
 				fill(t, cam);
 			}
@@ -1574,6 +1575,7 @@ public final class DhGroundMesh {
 			BUILDING[t] = false;
 			BUILD_SINCE[t] = 0;
 			DIRTY[t] = true;
+			BUILD_RETRY_AT[t] = System.nanoTime() + 1_000_000_000L;
 			RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH: tier build submission failed", rejected);
 		}
 	}
@@ -1593,6 +1595,10 @@ public final class DhGroundMesh {
 	/** A failed build (READY's entry {tier, generation, FAILED}). */
 	private static final Object FAILED = new Object();
 	private static final boolean[] DRAIN_FAILED = new boolean[DhGroundTile.TIERS];
+	private static final long[] BUILD_RETRY_AT = new long[DhGroundTile.TIERS];
+	private static boolean buildRetryReady(int t, long now) {
+		return BUILD_RETRY_AT[t] == 0 || now - BUILD_RETRY_AT[t] >= 0;
+	}
 	private static long uploadFailures, uncertainUploadOwnership;
 	private static void abortStaging(int t, boolean drain) {
 		if (STAGING[t] != null) {
@@ -1602,7 +1608,10 @@ public final class DhGroundMesh {
 		}
 		DRAIN_FAILED[t] = drain;
 		BUILDING[t] = drain;
-		if (!drain) BUILD_SINCE[t] = 0;
+		if (!drain) {
+			BUILD_SINCE[t] = 0;
+			BUILD_RETRY_AT[t] = System.nanoTime() + 1_000_000_000L;
+		}
 		DIRTY[t] = true;
 	}
 
@@ -2046,6 +2055,7 @@ public final class DhGroundMesh {
 				ORIGIN[t] = (double[]) r[2];
 				BUILDING[t] = false;
 				BUILD_SINCE[t] = 0;
+				BUILD_RETRY_AT[t] = 0;
 				rebuilds++;
 				long st = System.nanoTime() - s0;
 				swapNow += st;
@@ -2154,6 +2164,7 @@ public final class DhGroundMesh {
 		}
 		java.util.Arrays.fill(BUILDING, false);
 		java.util.Arrays.fill(DRAIN_FAILED, false);
+		java.util.Arrays.fill(BUILD_RETRY_AT, 0);
 		java.util.Arrays.fill(BUILD_SINCE, 0);
 		HAVE.clear();
 		HAVE_KEYS.clear();
