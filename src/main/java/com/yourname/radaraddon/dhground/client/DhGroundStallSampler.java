@@ -18,7 +18,10 @@ final class DhGroundStallSampler {
     // Lock-owner evidence defaults on inside the opt-in stack trace; no all-thread dumps.
     private static final boolean LOCK_OWNER=Boolean.parseBoolean(System.getProperty("radar.farmesh.trace.lockOwner", "true"));
     private final Thread target;
-    private long ownerFrame=Long.MIN_VALUE;
+    private long ownerFrame=Long.MIN_VALUE, candidateAt;
+    private int candidateDumps;
+    private static final int MAX_DUMPS=8, MAX_THREADS=16;
+    private static final long DUMP_INTERVAL=1_000_000_000L;
     private final long origin;
     private final ConcurrentLinkedQueue<String> samples=new ConcurrentLinkedQueue<>();
     private volatile long sky;
@@ -61,6 +64,11 @@ final class DhGroundStallSampler {
                     ownerFrame=s;
                     owner=ownerEvidence(target);
                     end=System.nanoTime();
+                    if(active && sky==s && end-t<EXPENSIVE_CAPTURE && candidateDumps<MAX_DUMPS && (candidateAt==0 || end-candidateAt>=DUMP_INTERVAL)) {
+                        candidateAt=end; candidateDumps++;
+                        owner+=candidateEvidence();
+                        end=System.nanoTime();
+                    }
                 }
                 long cost=end-t;
                 maxCaptureNs=Math.max(maxCaptureNs,cost);
@@ -104,11 +112,41 @@ final class DhGroundStallSampler {
             return "  lock-owner: inspection unavailable\n";
         }
     }
+    static boolean dhCandidate(String name) {
+        String n=name.toLowerCase(Locale.ROOT);
+        return n.startsWith("dh-") || n.contains("distanthorizons") || n.contains("radaraddon-far-mesh-dh-data");
+    }
+    private static String candidateEvidence() {
+        try {
+            ThreadMXBean bean=ManagementFactory.getThreadMXBean();
+            long[] ids=bean.getAllThreadIds();
+            ThreadInfo[] meta=bean.getThreadInfo(ids,0);
+            long[] selected=new long[MAX_THREADS];
+            int count=0, total=0;
+            // Include the FarMesh reader first; cap DH worker stacks.
+            for(int pass=0;pass<2;pass++) for(ThreadInfo info:meta) {
+                if(info==null || !dhCandidate(info.getThreadName())) continue;
+                boolean ours=info.getThreadName().contains("radaraddon-far-mesh-dh-data");
+                if(ours!=(pass==0)) continue;
+                total++;
+                if(count<selected.length) selected[count++]=info.getThreadId();
+            }
+            StringBuilder out=new StringBuilder("  DH candidate stacks (non-atomic, not proof of ownership): ").append(count).append('/').append(total).append('\n');
+            if(count==0) return out.toString();
+            for(ThreadInfo info:bean.getThreadInfo(java.util.Arrays.copyOf(selected,count),DEPTH)) {
+                if(info==null) continue;
+                out.append("  candidate ").append(info.getThreadName()).append(" state=").append(info.getThreadState()).append('\n');
+                for(var frame:info.getStackTrace()) out.append("    at ").append(frame).append('\n');
+            }
+            return out.toString();
+        } catch(RuntimeException | LinkageError ex) { return "  DH candidate stacks unavailable\n"; }
+    }
     String report() {
         StringBuilder b=new StringBuilder("\n== Optional slow-frame stacks (observational, not CPU percentages) ==\n");
         b.append("Captured ").append(samples.size()).append(" of at most ").append(LIMIT)
             .append("; threshold 80ms; intervals >=2s ignored; capture may perturb timings.\n");
         b.append("Optional DH lock-owner capture: ").append(LOCK_OWNER).append("; one attempt per interval, owner may be unavailable.\n");
+        b.append("DH worker candidate dumps: ").append(candidateDumps).append("/").append(MAX_DUMPS).append("; max 16 threads per dump; 1s rate limit.\n");
         b.append("Attempts ").append(attempts).append('/').append(ATTEMPT_LIMIT)
             .append("; discarded ").append(discarded).append("; expensive captures ").append(expensive)
             .append("; max capture ms ").append(maxCaptureNs/1e6).append("; per interval limit ").append(PER_INTERVAL)
