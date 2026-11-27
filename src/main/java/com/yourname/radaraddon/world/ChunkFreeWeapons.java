@@ -43,7 +43,6 @@ public final class ChunkFreeWeapons {
     private static final ConcurrentHashMap<Level, ChunkFreeFlightTable> ACTIVE = new ConcurrentHashMap<>();
     private static final Set<ResourceLocation> WARNED = ConcurrentHashMap.newKeySet();
     private static volatile boolean serverReady, ticketUnexplored = true;
-    private static boolean ownsHeightService;
     private ChunkFreeWeapons() {}
 
     public static boolean active(Entity entity) {
@@ -74,10 +73,7 @@ public final class ChunkFreeWeapons {
         if (VsAheadConfig.weaponsFlyWithoutChunks() && !serverReady)
             RadarAddonMod.LOGGER.warn("[HSE-FLY-1] disabled: missing lifecycle hooks mask={} expected={}",
                     ChunkFreeHookAudit.applied(), ChunkFreeHookAudit.SERVER_MASK);
-        if (serverReady && !AmmoBaseHeightService.enabled()) {
-            AmmoBaseHeightService.setEnabled(true);
-            ownsHeightService = true;
-        }
+        AmmoBaseHeightService.setChunkFreeEnabled(serverReady);
     }
 
     @SubscribeEvent
@@ -93,14 +89,23 @@ public final class ChunkFreeWeapons {
         Entity e = event.getEntity();
         Level level = event.getLevel();
         if (!(e instanceof ChunkFreeAccess access)) return;
+        ChunkFreeFlightTable previousTable = ACTIVE.get(level);
+        if (previousTable != null) {
+            ChunkFreeFlightEntry previous = previousTable.entries.get(e.getUUID());
+            if (previous != null) {
+                Entity existing = previous.entity.get();
+                if (existing == e && active(e)) return; // Duplicate join notification.
+                if (existing != null && !existing.isRemoved() && existing != e) return;
+                previousTable.entries.remove(e.getUUID(), previous);
+            }
+        }
         access.radaraddon$setChunkFree(false);
         access.radaraddon$setChunkFreeTicketless(false);
-        if (!own(e.getType())) return;
+        boolean live = level.isClientSide || level instanceof ServerLevel sl && VS2ReflectionHelper.isLiveMinecraftLevel(sl);
+        if (!live || !own(e.getType())) return;
         boolean tagged = e.getType().is(TAG);
         if (e instanceof Projectile && !tagged && !e.getType().is(EXEMPT)) warnMissing(e.getType());
         if (!tagged || e.getPersistentData().getBoolean("radaraddonLogicalMunition")) return;
-        boolean live = level.isClientSide || level instanceof ServerLevel sl && VS2ReflectionHelper.isLiveMinecraftLevel(sl);
-        if (!live) return;
         boolean ready = level.isClientSide ? ChunkFreeHookAudit.clientReady() && VsAheadConfig.weaponsFlyWithoutChunks() : serverReady;
         if (!ready) return;
         ChunkFreeFlightTable table = ACTIVE.computeIfAbsent(level, k -> new ChunkFreeFlightTable());
@@ -115,6 +120,20 @@ public final class ChunkFreeWeapons {
             access.radaraddon$setChunkFreeTicketless(world == null ||
                 !ChunkDemand.saved(sl, net.minecraft.util.Mth.floor(world.x) >> 4,
                                       net.minecraft.util.Mth.floor(world.z) >> 4, 0));
+        }
+    }
+
+    @SubscribeEvent(priority=EventPriority.LOWEST, receiveCanceled=true)
+    public static void canceledJoin(EntityJoinLevelEvent event) {
+        if (!event.isCanceled()) return;
+        Entity e = event.getEntity();
+        ChunkFreeFlightTable table = ACTIVE.get(event.getLevel());
+        if (table == null) return;
+        ChunkFreeFlightEntry entry = table.entries.get(e.getUUID());
+        if (entry != null && entry.entity.get() == e && table.entries.remove(e.getUUID(), entry)
+                && e instanceof ChunkFreeAccess access) {
+            access.radaraddon$setChunkFree(false);
+            access.radaraddon$setChunkFreeTicketless(false);
         }
     }
 
@@ -154,8 +173,8 @@ public final class ChunkFreeWeapons {
             if (level.getChunkSource().getChunkNow(cx, cz) != null) continue;
             // Do not interpret VS shipyard storage coordinates as terrain.
             if (com.yourname.radaraddon.vs2.VS2ShipOps.looksLikeShipyardCoord(e.position())) continue;
-            AmmoBaseHeightService.prefetch(level, e.position(), e.getDeltaMovement().scale(20.0));
-            AmmoHeightSample sample = AmmoBaseHeightService.lookup(level, cx, cz);
+            AmmoBaseHeightService.prefetchChunkFree(level, e.position(), e.getDeltaMovement().scale(20.0));
+            AmmoHeightSample sample = AmmoBaseHeightService.lookupChunkFree(level, cx, cz);
             if (sample == null) { table.missingSamples++; continue; }
             int ceiling = sample.maxHeight();
             if (!ChunkFreePolicy.contact(false, true, e.getY(), ceiling)) continue;
@@ -185,8 +204,7 @@ public final class ChunkFreeWeapons {
         ACTIVE.keySet().removeIf(l -> !l.isClientSide);
         serverReady = false;
         WARNED.clear();
-        if (ownsHeightService) AmmoBaseHeightService.setEnabled(false);
-        ownsHeightService = false;
+        AmmoBaseHeightService.setChunkFreeEnabled(false);
     }
 
     public static String report(ServerLevel level) {

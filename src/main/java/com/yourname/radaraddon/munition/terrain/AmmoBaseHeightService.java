@@ -34,6 +34,7 @@ public final class AmmoBaseHeightService {
     private static final AtomicInteger NEXT_ID = new AtomicInteger(1);
     private static final AtomicInteger STARTED = new AtomicInteger();
     private static volatile boolean enabled;
+    private static volatile boolean chunkFreeEnabled;
 
     private AmmoBaseHeightService() {}
 
@@ -42,8 +43,17 @@ public final class AmmoBaseHeightService {
     public static void setEnabled(boolean on) {
         enabled = on;
         if (on) ensureStarted();
-        else discardAll();
+        else if (!chunkFreeEnabled) discardAll();
     }
+
+    /** HSE-FLY-1 owns a separate admission switch, not the existing logical-ammo switch. */
+    public static void setChunkFreeEnabled(boolean on) {
+        chunkFreeEnabled = on;
+        if (on) ensureStarted();
+        else if (!enabled) discardAll();
+    }
+
+    private static boolean running() { return enabled || chunkFreeEnabled; }
 
     public static int workers() { return STARTED.get(); }
 
@@ -56,7 +66,11 @@ public final class AmmoBaseHeightService {
 
     /** Binds a reviewed vanilla column when the dimension fingerprint changes. */
     public static void prepare(ServerLevel level) {
-        if (!enabled || level == null) return;
+        if (enabled) prepareInternal(level);
+    }
+
+    private static void prepareInternal(ServerLevel level) {
+        if (!running() || level == null) return;
         AmmoTerrainProvider.requireThread(level);
         int fingerprint = AmmoVanillaHeightCapture.fingerprint(level);
         AmmoHeightDimension dim = dimension(level);
@@ -83,7 +97,8 @@ public final class AmmoBaseHeightService {
 
     /** False is backpressure, a disabled service, or an unsupported dimension. It is not clear air. */
     public static boolean offer(ServerLevel level, int chunkX, int chunkZ) {
-        if (enabled && level != null) prepare(level);
+        if (!enabled || level == null) return false;
+        prepareInternal(level);
         return enqueue(level, chunkX, chunkZ) >= 0;
     }
 
@@ -93,8 +108,16 @@ public final class AmmoBaseHeightService {
      * @return how many new keys were queued
      */
     public static int prefetch(ServerLevel level, Vec3 position, Vec3 velocity) {
-        if (!enabled || level == null || !finite(position) || !finite(velocity)) return 0;
-        prepare(level);
+        return enabled ? prefetchInternal(level, position, velocity) : 0;
+    }
+
+    public static int prefetchChunkFree(ServerLevel level, Vec3 position, Vec3 velocity) {
+        return chunkFreeEnabled ? prefetchInternal(level, position, velocity) : 0;
+    }
+
+    private static int prefetchInternal(ServerLevel level, Vec3 position, Vec3 velocity) {
+        if (!running() || level == null || !finite(position) || !finite(velocity)) return 0;
+        prepareInternal(level);
         AmmoTerrainProvider.requireThread(level);
         double scale = LOOKAHEAD_SECONDS;
         Vec3 to = new Vec3(position.x + velocity.x * scale,
@@ -106,9 +129,17 @@ public final class AmmoBaseHeightService {
     }
 
     public static AmmoHeightSample lookup(ServerLevel level, int chunkX, int chunkZ) {
-        if (!enabled || level == null) return null;
+        return enabled ? lookupInternal(level, chunkX, chunkZ) : null;
+    }
+
+    public static AmmoHeightSample lookupChunkFree(ServerLevel level, int chunkX, int chunkZ) {
+        return chunkFreeEnabled ? lookupInternal(level, chunkX, chunkZ) : null;
+    }
+
+    private static AmmoHeightSample lookupInternal(ServerLevel level, int chunkX, int chunkZ) {
+        if (!running() || level == null) return null;
         AmmoTerrainProvider.requireThread(level);
-        prepare(level);
+        prepareInternal(level);
         drain(level);
         AmmoHeightDimension dim = LEVELS.get(level);
         if (dim == null) return null;
@@ -207,7 +238,7 @@ public final class AmmoBaseHeightService {
 
     /** 1 queued, 0 already pending or cached, -1 rejected or unsupported. */
     private static int enqueue(ServerLevel level, int chunkX, int chunkZ) {
-        if (!enabled || level == null || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) return -1;
+        if (!running() || level == null || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) return -1;
         AmmoTerrainProvider.requireThread(level);
         if (Math.abs((long) chunkX) > 1_875_000L || Math.abs((long) chunkZ) > 1_875_000L) {
             dimension(level).rejected++;
