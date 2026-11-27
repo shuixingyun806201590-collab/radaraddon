@@ -10,21 +10,26 @@ public final class DhGroundAsker {
 	public final ConcurrentLinkedQueue<DhGroundTile> ready = new ConcurrentLinkedQueue<>();
 	public final AtomicInteger waiting = new AtomicInteger();
 	/** FAR-MESH truth: the coloured tiles sent it lately (the latest SENT_KEPT), read again for truth while near; sent again when they gain. Server thread. */
-	public final java.util.LinkedHashSet<Long> sentColoured = new java.util.LinkedHashSet<>();
+	private final java.util.LinkedHashSet<Long> sentColoured = new java.util.LinkedHashSet<>();
 	public static final int SENT_KEPT = 4096;
 	public final DhGroundTruthCache.Pushes pushes = new DhGroundTruthCache.Pushes();
 	public int truthCursor;
-	// Server-thread scratch. Refill from the live insertion order; no stale snapshot or per-scan array.
+	// Server-thread cached insertion-order snapshot, invalidated only by sent().
+	private boolean sentDirty = true;
+	int sentCount() { return sentColoured.size(); }
 	private long[] sentScratch = new long[0];
 	long[] sentSnapshot() {
+		if (!sentDirty) return sentScratch;
 		int size=sentColoured.size();
 		if(sentScratch.length<size) sentScratch=new long[Math.max(size, Math.max(16,sentScratch.length*2))];
 		int i=0;
 		for(long key:sentColoured) sentScratch[i++]=key;
+		sentDirty=false;
 		return sentScratch;
 	}
 
 	public void sent(long key) {
+		sentDirty=true;
 		sentColoured.remove(key);
 		sentColoured.add(key);
 		if (sentColoured.size() > SENT_KEPT) {
