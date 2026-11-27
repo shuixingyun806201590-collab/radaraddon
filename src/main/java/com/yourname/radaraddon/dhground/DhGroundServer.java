@@ -722,8 +722,8 @@ public final class DhGroundServer {
 			DhGroundWorld world = WORLDS.get(level.dimension());
 			if (world == null || world.name != asker.world) continue;
 			double reach = loadedReach(level);
-			if (DhGroundTruth.budget() && !asker.sentColoured.isEmpty()) {
-				int keyCount = asker.sentColoured.size();
+			if (DhGroundTruth.budget() && asker.sentCount() != 0) {
+				int keyCount = asker.sentCount();
 				long[] keys = asker.sentSnapshot();
 				java.util.LinkedHashSet<Long> changed = new java.util.LinkedHashSet<>();
 				for (int q = 0; q < keyCount && DhGroundTruth.budget(); q++) {
@@ -830,7 +830,7 @@ public final class DhGroundServer {
 			if (world == null || world.name != asker.world) continue;
 			double reach = loadedReach(level);
 			// (read again every fifth tick: chunks load slowly; the sending each tick)
-			int keyCount = tick % 5 == 0 && DhGroundTruth.budget() ? asker.sentColoured.size() : 0;
+			int keyCount = tick % 5 == 0 && DhGroundTruth.budget() ? asker.sentCount() : 0;
 			long[] keys = keyCount == 0 ? null : asker.sentSnapshot();
 			for (int n = 0; n < keyCount && DhGroundTruth.budget(); n++) {
 				int i = (asker.truthCursor + n) % keyCount;
