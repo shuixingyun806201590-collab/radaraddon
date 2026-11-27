@@ -42,6 +42,8 @@ public final class DhGroundTruthDisk {
 	private final Consumer<String> say;
 	private final java.util.concurrent.ScheduledExecutorService worker;
 	private volatile boolean writing = true;
+	// Under this monitor; prevents new loads/updates after the final worker barrier.
+	private boolean closing;
 	/** Region name -> its slots, access ordered; under the lock. */
 	private final LinkedHashMap<String, Region> regions = new LinkedHashMap<>(64, 0.75f, true);
 	private final java.util.Set<String> loading = new java.util.HashSet<>();
@@ -91,6 +93,7 @@ public final class DhGroundTruthDisk {
 		if (s < 0) return null;
 		String name = name(x, z);
 		synchronized (this) {
+			if (closing) return null;
 			Region r = regions.get(name);
 			if (r == null) {
 				if (loading.add(name)) {
@@ -114,6 +117,7 @@ public final class DhGroundTruthDisk {
 		if (s < 0 || !writing) return true;
 		String name = name(x, z);
 		synchronized (this) {
+			if (closing) return false;
 			Region r = regions.get(name);
 			if (r == null) {
 				if (loading.add(name)) {
@@ -273,12 +277,17 @@ public final class DhGroundTruthDisk {
 
 	/** Everything changed written now (the server stopping; 5 s at most), and the worker stopped. */
 	public void close() {
-		List<Snapshot> due = new ArrayList<>();
 		synchronized (this) {
-			for (Map.Entry<String, Region> e : regions.entrySet()) if (e.getValue().dirty != 0) due.add(snapshot(e.getKey(), e.getValue()));
+			if (closing) return;
+			closing = true;
 		}
 		try {
 			worker.submit(() -> {
+				// All earlier loads/evictions/writes are ordered ahead of this final snapshot.
+				List<Snapshot> due = new ArrayList<>();
+				synchronized (this) {
+					for (Map.Entry<String, Region> e : regions.entrySet()) if (e.getValue().dirty != 0) due.add(snapshot(e.getKey(), e.getValue()));
+				}
 				for (Snapshot d : due) writeSnapshot(d);
 				trim();
 			}).get(5, java.util.concurrent.TimeUnit.SECONDS);
