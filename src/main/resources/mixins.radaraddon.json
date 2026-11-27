@@ -8,8 +8,6 @@
     "mixins": [
         "MixinEntityChunkFree",
         "MixinServerLevelChunkFreeTick",
-        "MixinProjectileChunkFreeHitMoj",
-        "MixinProjectileChunkFreeHitSrg",
         "MixinEntityAircDry",
         "MixinServerChunkCacheRiderNoWait",
         "MixinEntityRiderNoSyncChunk",
