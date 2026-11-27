@@ -16,12 +16,14 @@ import net.minecraftforge.fml.common.Mod;
 @Mod.EventBusSubscriber(modid="radaraddon",value=Dist.CLIENT,bus=Mod.EventBusSubscriber.Bus.FORGE)
 public final class DhGroundSeatedPlayerAudit {
     private static final boolean ENABLED=Boolean.parseBoolean(System.getProperty("radar.farmesh.trace.seatedPlayer", "true"));
-    private static boolean active,seen,window,complete,ambiguous;
+    private static boolean active,seen,window,complete,ambiguous,loadedAtStart;
     private static LocalPlayer player;
     private static ClientLevel world;
     private static int side,pre,post,cancelled;
     // columns: complete windows, no Pre, Pre without Post, Post observed, canceled Pre observed, entity lookup mismatch
     private static final long[][] counts=new long[2][6];
+    // Only observe already loaded chunks. Stable loaded / unloaded / transitioned, then noPre within each group.
+    private static final long[][] chunkWindows=new long[2][6];
     private static long incomplete,origin,windowAt;
     // Keep bounded timestamps for correlation with the frame CSV; no identity or position data.
     private static final int EXAMPLES=32;
@@ -31,6 +33,7 @@ public final class DhGroundSeatedPlayerAudit {
     static void start(long traceOrigin) {
         if(!ENABLED) return;
         for(long[] c:counts) java.util.Arrays.fill(c,0);
+        for(long[] c:chunkWindows) java.util.Arrays.fill(c,0);
         incomplete=0;
         origin=traceOrigin;
         java.util.Arrays.fill(missingN,0);
@@ -59,6 +62,10 @@ public final class DhGroundSeatedPlayerAudit {
         }
         long[] c=counts[side];
         c[0]++;
+        boolean loadedAtEnd=world.hasChunk(player.getBlockX() >> 4,player.getBlockZ() >> 4);
+        int group=loadedAtStart==loadedAtEnd?(loadedAtEnd?0:1):2;
+        chunkWindows[side][group]++;
+        if(pre==0) chunkWindows[side][group+3]++;
         if(pre==0) {
             c[1]++;
             if(missingN[side]<EXAMPLES) missingAt[side][missingN[side]++]=windowAt-origin;
@@ -81,6 +88,7 @@ public final class DhGroundSeatedPlayerAudit {
                     || mc.getCameraEntity()!=mc.player || mc.options.getCameraType().isFirstPerson()) return;
             player=mc.player;
             world=mc.level;
+            loadedAtStart=world.hasChunk(player.getBlockX() >> 4,player.getBlockZ() >> 4);
             side=mc.options.getCameraType()==CameraType.THIRD_PERSON_FRONT?1:0;
             windowAt=System.nanoTime();
             seen=window=true;
@@ -109,11 +117,14 @@ public final class DhGroundSeatedPlayerAudit {
                 .append(" noPre=").append(c[1]).append(" preNoPost=").append(c[2])
                 .append(" postObserved=").append(c[3]).append(" canceledPreObserved=").append(c[4])
                 .append(" entityLookupMismatch=").append(c[5]).append('\n');
+            long[] w=chunkWindows[i];
+            b.append("  chunk endpoints loaded/unloaded/changed: ").append(w[0]).append('/').append(w[1]).append('/').append(w[2])
+                .append("; noPre: ").append(w[3]).append('/').append(w[4]).append('/').append(w[5]).append('\n');
             b.append("  first ").append(missingN[i]).append(" noPre window times (seconds from trace start):");
             for(int j=0;j<missingN[i];j++) b.append(' ').append(String.format(java.util.Locale.ROOT,"%.3f",missingAt[i][j]/1e9));
             b.append('\n');
         }
         return b.append("Incomplete/ambiguous windows: ").append(incomplete)
-            .append("; counts are event observations, not proof of pixels, final cancellation, or chunk state.\n").toString();
+            .append("; counts are event observations, not proof of pixels or final cancellation. Chunk observations are endpoint lookups only, not continuous tracking.\n").toString();
     }
 }
