@@ -36,16 +36,18 @@ final class DhGroundFrameTrace {
 		if(on || DhGroundSelfCheck.running()) return "[DhGround] a frame trace is already running";
 		if(Minecraft.getInstance().level==null) return "[DhGround] enter a world before tracing";
 		start(); manual=true;
+		DhGroundSeatedPlayerAudit.start();
 		if(stacks) { sampler=new DhGroundStallSampler(Thread.currentThread(),t0); sampler.start(); }
 		return "[DhGround] frame trace started"+(stacks?" with opt-in slow-frame stacks":"")+"; fly normally, then /radar_farmesh trace stop";
 	}
 	static String stopManual() {
 		if(!manual) return "[DhGround] no manual trace running";
 		stop(); manual=false;
+		DhGroundSeatedPlayerAudit.stop();
 		String name="farmesh-flight-"+System.currentTimeMillis();
 		try {
 			var dir=Minecraft.getInstance().gameDirectory.toPath();
-			java.nio.file.Files.writeString(dir.resolve(name+".txt"),report()+(sampler==null?"":sampler.report()));
+			java.nio.file.Files.writeString(dir.resolve(name+".txt"),report()+DhGroundSeatedPlayerAudit.report()+(sampler==null?"":sampler.report()));
 			java.nio.file.Files.writeString(dir.resolve(name+"-frames.csv"),csv());
 			return "[DhGround] saved "+name+".txt and "+name+"-frames.csv ("+frames()+" frames)";
 		} catch(java.io.IOException e) { return "[DhGround] trace save failed: "+e.getClass().getSimpleName(); }
