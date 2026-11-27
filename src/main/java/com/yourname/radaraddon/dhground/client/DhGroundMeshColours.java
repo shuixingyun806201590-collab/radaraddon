@@ -186,7 +186,12 @@ public final class DhGroundMeshColours {
 	/** Are tier t's two textures there (at the side slots on/off asks for)? Render thread. */
 	static boolean ready(int tier) {
 		int size = size();
-		return TEXTURES[tier] != null && TEXTURES[tier].getPixels() != null && TEXTURES[tier].getPixels().getWidth() == size && WATER[tier] != null;
+		return valid(TEXTURES[tier], size) && valid(WATER[tier], size);
+	}
+
+	private static boolean valid(DynamicTexture texture,int size) {
+		NativeImage image=texture==null?null:texture.getPixels();
+		return image!=null && image.getWidth()==size && image.getHeight()==size;
 	}
 
 	/**
@@ -365,9 +370,11 @@ public final class DhGroundMeshColours {
 	 * textures made here if they are not there (ready()).
 	 */
 	static void put(DhGroundTile t, int[] px, boolean sharp, java.util.function.LongPredicate had) {
+		lastFlushBytes = 0;
 		int size = size();
 		// (made anew when slots were switched: the texture's side is another then)
 		if (TEXTURES[t.tier] != null && (TEXTURES[t.tier].getPixels() == null || TEXTURES[t.tier].getPixels().getWidth() != size)) {
+			SHARP[t.tier] = null;
 			TEXTURES[t.tier].close();
 			TEXTURES[t.tier] = null;
 			if (WATER[t.tier] != null) WATER[t.tier].close();
@@ -464,13 +471,14 @@ public final class DhGroundMeshColours {
 	static long flush() {
 		long bytes = 0;
 		for (int tier = 0; tier < DhGroundTile.TIERS; tier++) {
-			boolean any = false;
 			for (int tex = 0; tex < 2; tex++) {
 				java.util.Map<Integer, java.util.List<int[]>> m = DIRTY[tier * 2 + tex];
 				if (m == null || m.isEmpty()) continue;
 				DynamicTexture dt = tex == 0 ? TEXTURES[tier] : WATER[tier];
 				NativeImage img = dt == null ? null : dt.getPixels();
 				if (img != null) {
+					// Upload may mutate filtering before throwing; invalidate first.
+					SHARP[tier] = null;
 					dt.bind();
 					int side = img.getWidth(), high = img.getHeight();
 					for (java.util.List<int[]> row : m.values()) for (int[] r : row) {
@@ -480,12 +488,10 @@ public final class DhGroundMeshColours {
 						bytes += 4L * (x1 - x0) * (z1 - z0);
 						flushUploads++;
 					}
-					any = true;
+					// Only acknowledge writes after all boxes for this texture succeeded.
+					m.clear();
 				}
-				m.clear();
 			}
-			// (the upload set the filter its way: bind sets it again as the camera's height has it)
-			if (any) SHARP[tier] = null;
 		}
 		if (bytes > 0) flushes++;
 		flushBytes += bytes;
@@ -585,6 +591,7 @@ public final class DhGroundMeshColours {
 
 	static void clear() {
 		overwrites = slotsFull = 0;
+		lastFlushBytes = 0;
 		for (java.util.Map<Integer, java.util.List<int[]>> m : DIRTY) if (m != null) m.clear();
 		SLOT.clear();
 		java.util.Arrays.fill(SHARP, null);

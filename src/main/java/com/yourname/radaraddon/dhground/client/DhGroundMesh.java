@@ -163,6 +163,8 @@ public final class DhGroundMesh {
 	private static final DhGroundCountedQueue<Object[]> READY = new DhGroundCountedQueue<>();
 	private static java.util.concurrent.ExecutorService filler;
 	private static volatile int generation;
+	// Publish only within the generation that owns the rendered buffer. Never hold this gate during GL or mesh building.
+	private static final Object READY_GATE = new Object();
 	private static VertexBuffer disk;
 	private static net.minecraft.client.renderer.texture.DynamicTexture white, diskTex;
 	private static long uploads, uploadNanos, uploadMost, swaps, swapNanos, swapMost, redraws, redrawNanos, redrawMost;
@@ -174,7 +176,8 @@ public final class DhGroundMesh {
 	private static int tick, from, top;
 	private static long asked, answered, rebuilds, rebuildNanos, rebuildMost, draws, lateDropped, pruned;
 	/** Tiles ever asked for (for /radar_farmesh holes: never asked vs asked and not come); cleared with the rest. */
-	private static final Set<Long> EVER_ASKED = new HashSet<>();
+	// Diagnostic membership only; avoid boxed Long nodes and HashSet bucket collisions.
+	private static final it.unimi.dsi.fastutil.longs.LongOpenHashSet EVER_ASKED = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
 	private static boolean saidShader;
 	private static final long ASK_AGAIN = 4_000_000_000L;
 	private static final int OWED = 256;
@@ -263,9 +266,13 @@ public final class DhGroundMesh {
 		}
 	}
 
+	// Atlas layout is embedded in live vertex UVs; a slot-mode change requires a full generation reset.
+	private static boolean atlasSlots;
+	private static boolean atlasModeMatches() { return atlasSlots == DhGroundMeshColours.slots(); }
 	private static void tick0(Minecraft mc, Vec3 cam, long now) {
-		if (mc.level != level) {
+		if (mc.level != level || !atlasModeMatches()) {
 			forget();
+			atlasSlots = DhGroundMeshColours.slots();
 			level = mc.level;
 		}
 		if (!groundWorld(level)) return;
@@ -293,10 +300,16 @@ public final class DhGroundMesh {
 		// (FM2-1b: true columns laid into the tiles; DhGroundMeshTruth)
 		if (DhGroundConfig.meshTruthHeights() && on()) DhGroundMeshTruth.tick(level.dimension().location().hashCode(), top);
 		// (L1: Distant Horizons' stored columns past the loaded chunks, offered to the same; DhGroundL1Feed)
-		if (DhGroundConfig.meshTruthHeights() && DhGroundConfig.meshDhData() && on()) DhGroundL1Feed.tick(level.dimension().location().toString(), level.dimension().location().hashCode(), cam.x, cam.z, Minecraft.getInstance().options.getEffectiveRenderDistance() * 16, LAND_PACER && (System.nanoTime() < landingUntil || System.nanoTime() < recoveryUntil || DhGroundFrameClock.lastWhole() > 80_000_000L), level.dimension() == net.minecraft.world.level.Level.OVERWORLD && cam.y-level.getSeaLevel()>8000 && !shaderPack(), LAND_PACER && (lowCruise || DhGroundUploadPacer.limitedDh(DhGroundFrameClock.lastWhole(), DhGroundFrameClock.wholeMedian())));
+		if (!ISOLATE_DH_L1 && DhGroundConfig.meshTruthHeights() && DhGroundConfig.meshDhData() && on()) DhGroundL1Feed.tick(level.dimension().location().toString(), level.dimension().location().hashCode(), cam.x, cam.z, Minecraft.getInstance().options.getEffectiveRenderDistance() * 16, LAND_PACER && (System.nanoTime() < landingUntil || System.nanoTime() < recoveryUntil || DhGroundFrameClock.lastWhole() > 80_000_000L), level.dimension() == net.minecraft.world.level.Level.OVERWORLD && cam.y-level.getSeaLevel()>8000 && !shaderPack(), LAND_PACER && (lowCruise || DhGroundUploadPacer.limitedDh(DhGroundFrameClock.lastWhole(), DhGroundFrameClock.wholeMedian())));
 		else DhGroundL1Feed.suspend();
 	}
 
+	// Exact-input cache: never round camera coordinates or change the ring boundary.
+	private static final boolean RING_REUSE = !Boolean.getBoolean("radar.farmesh.opt.noRingReuse");
+	private static long[] ringKeys;
+	private static double ringX, ringZ;
+	private static int ringFrom, ringTop, ringCells;
+	private static long ringReuseHits;
 	private static void rings(Vec3 cam) {
 		int cells = DhGroundConfig.meshCells();
 		double height = Math.max(1, cam.y - level.getSeaLevel());
@@ -307,17 +320,26 @@ public final class DhGroundMesh {
 		while (from < DhGroundTile.TIERS - 1 && (double) DhGroundTile.cell(from) * cells < 2 * height) from++;
 		top = from;
 		while (top < DhGroundTile.TIERS - 1 && (double) DhGroundTile.cell(top) * cells < DhGroundConfig.meshKm() * 1000.0) top++;
-		double[] radius = new double[top + 1];
-		double[] all = DhGroundRings.radii(top + 1, from, cells);
-		System.arraycopy(all, 0, radius, 0, radius.length);
-		long[] keys = DhGroundRings.tiers(cam.x, cam.z, radius);
-		Set<Long> now = new HashSet<>(keys.length * 2);
-		for (long k : keys) now.add(k);
-		Set<Long> above = new HashSet<>();
-		for (long k : keys) {
-			for (long p = DhGroundTile.parent(k); p != DhGroundTile.NONE_KEY && DhGroundTile.keyTier(p) <= top && above.add(p); p = DhGroundTile.parent(p)) {
+		double[] radius = DhGroundRings.radii(top + 1, from, cells);
+		boolean sameInput = RING_REUSE && ringKeys != null && ringFrom == from && ringTop == top
+			&& ringCells == cells && ringX == cam.x && ringZ == cam.z;
+		long[] keys = sameInput ? ringKeys : DhGroundRings.tiers(cam.x, cam.z, radius);
+		// Preserve the original immutable-by-ownership snapshots when the ordered keys match.
+		boolean sameKeys = RING_REUSE && ringKeys != null && ringTop == top
+			&& (sameInput || java.util.Arrays.equals(ringKeys, keys));
+		Set<Long> now = wanted, above = split;
+		if (sameKeys) ringReuseHits++;
+		else {
+			now = new HashSet<>(keys.length * 2);
+			for (long k : keys) now.add(k);
+			above = new HashSet<>();
+			for (long k : keys) {
+				for (long p = DhGroundTile.parent(k); p != DhGroundTile.NONE_KEY && DhGroundTile.keyTier(p) <= top && above.add(p); p = DhGroundTile.parent(p)) {
+				}
 			}
 		}
+		ringKeys = RING_REUSE ? keys : null;
+		ringX = cam.x; ringZ = cam.z; ringFrom = from; ringTop = top; ringCells = cells;
 		// (kept: what is wanted, and the tiles above it, which stand in until their place is there in finer tiles)
 		for (Iterator<Map.Entry<Long, DhGroundTile>> it = HAVE.entrySet().iterator(); it.hasNext(); ) {
 			Map.Entry<Long, DhGroundTile> e = it.next();
@@ -334,10 +356,11 @@ public final class DhGroundMesh {
 			it.remove();
 		}
 		// (asks for stand-ins above the wanted tiles stand too)
-		ASKED.keySet().removeIf(k -> !now.contains(k) && !above.contains(k));
+		final Set<Long> keepWanted = now, keepAbove = above;
+		ASKED.keySet().removeIf(k -> !keepWanted.contains(k) && !keepAbove.contains(k));
 		wanted = now;
 		split = above;
-		colourDemand=new DhGroundColourDemand(now,above);
+		if (!sameKeys) colourDemand=new DhGroundColourDemand(now,above);
 		// (asked by the way the camera goes: what it comes to first; DhGroundCover.byWay)
 		long t = System.nanoTime();
 		if (lastCam != null) {
@@ -358,15 +381,24 @@ public final class DhGroundMesh {
 		// (memory 11-24: these two grew with every tile ever seen, never pruned (FIRST_LIVE not even on leaving the world): kept to
 		// the tiles had, and the asks still wanted or above; a tile had again later fades in again, as a new one)
 		FIRST_LIVE.keySet().retainAll(HAVE.keySet());
-		EVER_ASKED.removeIf(k -> !now.contains(k) && !above.contains(k));
+		// Walk the primitive keys directly (the slow-frame stack identified this cleanup).
+		// Keep the exact wanted/stand-in retention rule and do not change request order.
+		for (var it = EVER_ASKED.iterator(); it.hasNext();) {
+			long k = it.nextLong();
+			if (!now.contains(k) && !above.contains(k)) it.remove();
+		}
 	}
 
 	private static long[] order = new long[0];
 	/** The camera's way (blocks a second), from its place at each ring update; how far on the asks look (s). */
 	private static double wayX, wayZ;
 	private static final boolean NO_OUTER_CLOUDS=Boolean.getBoolean("radar.farmesh.opt.noOuterClouds");
+	// A/B: isolate our optional DH database reader without disabling DH rendering or L0 terrain.
+	private static final boolean ISOLATE_DH_L1=Boolean.getBoolean("radar.farmesh.opt.noDhL1Feed");
 	private static final boolean LAND_PACER=!Boolean.getBoolean("radar.farmesh.opt.noLandingPacer");
 	private static final boolean STRICT_UPLOAD_BUDGET=!Boolean.getBoolean("radar.farmesh.opt.noStrictUploadBudget");
+	private static final boolean FLUSH_RESERVE=!Boolean.getBoolean("radar.farmesh.opt.noFlushReserve");
+	private static long flushEstimateNs;
 	private static long landingUntil, recoveryUntil, pressuredFrames;
 	private static int uploadLane;
 	private static boolean uploadPressure, tracePaced;
@@ -715,6 +747,11 @@ public final class DhGroundMesh {
 			dhReady = false;
 			DhGroundComposite.frameStart();
 			com.yourname.radaraddon.dhground.DhGroundMeshMath.curved = DhGroundConfig.meshCornerCurve();
+		}
+		// Never draw or upload old-layout geometry between a config change and the next tick's reset.
+		if (on() && level != null && !atlasModeMatches()) {
+			compFrame = dhFrame = dhReady = false;
+			return;
 		}
 		// (②B: with a shader pack and meshWithShaders = after, the scene's depth is kept at AFTER_WEATHER and the mesh drawn at
 		// AFTER_LEVEL, after the pack's composite, into the sky's pixels; DhGroundMeshAfterPack)
@@ -1299,9 +1336,12 @@ public final class DhGroundMesh {
 		// (Fable 11-23: the drawn tiles are worked out off the render thread, on what there is now (the tiles had as they change;
 		// the other sets are replaced whole, never changed); the answer is taken the next frame it is there. At most ten a second)
 		long cv0 = System.nanoTime();
-		Object[] done = coverDone;
-		if (done != null) {
+		Object[] done;
+		synchronized (READY_GATE) {
+			done = coverDone;
 			coverDone = null;
+		}
+		if (done != null) {
 			// A retired world's result cannot release the current world's
 			// in-flight job. Keep the current live coverage on worker failure.
 			if ((Integer) done[1] == generation) {
@@ -1329,6 +1369,7 @@ public final class DhGroundMesh {
 				th.setPriority(Thread.NORM_PRIORITY - 1);
 				return th;
 			});
+			try {
 			coverer.execute(() -> {
 				if (g != generation) return;
 				long c0 = System.nanoTime();
@@ -1341,9 +1382,16 @@ public final class DhGroundMesh {
 				} catch (RuntimeException ex) {
 					RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH: cover calculation failed; keeping live coverage", ex);
 				} finally {
-					if (g == generation) coverDone = new Object[] {d, g, System.nanoTime() - c0};
+					synchronized (READY_GATE) {
+						if (g == generation) coverDone = new Object[] {d, g, System.nanoTime() - c0};
+					}
 				}
 			});
+			} catch (RuntimeException rejected) {
+				coverBusy = false;
+				redrawSoon = true;
+				RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH: cover submission failed", rejected);
+			}
 			long rt = System.nanoTime() - r0;
 			redraws++;
 			redrawNanos += rt;
@@ -1352,6 +1400,7 @@ public final class DhGroundMesh {
 		// (the drawn tiles taken and handed over again: their render-thread time, P2)
 		DhGroundFrameClock.sub(DhGroundFrameClock.COVER, System.nanoTime() - cv0);
 		// out-of-date tiers handed to the filling thread; one finished buffer uploaded a frame
+		long buildNow = System.nanoTime();
 		if (lowCruise) {
 			// Bound new tier builds; rotate to prevent starvation of outer tiers.
 			boolean busy=false;
@@ -1359,7 +1408,7 @@ public final class DhGroundMesh {
 			if (!busy && READY.isEmpty()) {
 				for(int i=0;i<DhGroundTile.TIERS;i++) {
 					int t=(cruiseBuildLane+i)%DhGroundTile.TIERS;
-					if(!DIRTY[t]) continue;
+					if(!DIRTY[t] || !buildRetryReady(t, buildNow)) continue;
 					DIRTY[t]=false;
 					cruiseBuildLane=(t+1)%DhGroundTile.TIERS;
 					fill(t,cam);
@@ -1368,7 +1417,7 @@ public final class DhGroundMesh {
 			} else buildHeld++;
 		} else {
 			for (int t = 0; t < DhGroundTile.TIERS; t++) {
-				if (!DIRTY[t] || BUILDING[t]) continue;
+				if (!DIRTY[t] || BUILDING[t] || !buildRetryReady(t, buildNow)) continue;
 				DIRTY[t] = false;
 				fill(t, cam);
 			}
@@ -1390,7 +1439,7 @@ public final class DhGroundMesh {
 		arrivedThisFrame = false;
 		if (did) return;
 		Minecraft mc = Minecraft.getInstance();
-		if (level == null || mc.level != level || !on() || !groundWorld(level) || DhGroundMeshShader.get() == null) return;
+		if (level == null || mc.level != level || !on() || !atlasModeMatches() || !groundWorld(level) || DhGroundMeshShader.get() == null) return;
 		long t0 = DhGroundFrameClock.start();
 		try {
 			arriveFallbacks++;
@@ -1523,19 +1572,62 @@ public final class DhGroundMesh {
 			th.setPriority(Thread.NORM_PRIORITY - 1);
 			return th;
 		});
+		try {
 		filler.execute(() -> {
 			// (AIRC review 11-24: an error anywhere in the build hands back a failure, so the tier is never left "being built")
 			try {
 				build(t, d, w, fromNow, topNow, lowNow, detailNow, cells, flat, detail, ox, oy, oz, g);
 			} catch (Throwable ex) {
 				RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH: a tier could not be built", ex);
-				READY.add(new Object[] {t, g, FAILED});
+				publishReady(g, new Object[] {t, g, FAILED});
 			}
 		});
+		} catch (RuntimeException rejected) {
+			BUILDING[t] = false;
+			BUILD_SINCE[t] = 0;
+			DIRTY[t] = true;
+			BUILD_RETRY_AT[t] = System.nanoTime() + DhGroundUploadRecovery.RETRY_NS;
+			RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH: tier build submission failed", rejected);
+		}
+	}
+
+	private static void publishReady(int g, Object[] entry) {
+		boolean accepted;
+		synchronized (READY_GATE) {
+			accepted = g == generation;
+			if (accepted) READY.add(entry);
+		}
+		if (!accepted && entry.length != 3) {
+			if (entry[1] != null) ((BufferBuilder.RenderedBuffer) entry[1]).release();
+			FREE.add((BufferBuilder) entry[6]);
+		}
 	}
 
 	/** A failed build (READY's entry {tier, generation, FAILED}). */
 	private static final Object FAILED = new Object();
+	private static final boolean[] DRAIN_FAILED = new boolean[DhGroundTile.TIERS];
+	private static final long[] BUILD_RETRY_AT = new long[DhGroundTile.TIERS];
+	// A throwing upload may leave native memory ownership unknown. Do not repeatedly
+	// allocate into that failure mode; retain the previous live tier until a mesh reset.
+	private static final boolean[] UPLOAD_BLOCKED = new boolean[DhGroundTile.TIERS];
+	private static boolean buildRetryReady(int t, long now) {
+		return !UPLOAD_BLOCKED[t] && DhGroundUploadRecovery.retryReady(BUILD_RETRY_AT[t], now);
+	}
+	private static long uploadFailures, uncertainUploadOwnership;
+	private static void abortStaging(int t, boolean drain) {
+		if (STAGING[t] != null) {
+			if (LIVE[t] != null) STAGING[t].removeIf(LIVE[t]::contains);
+			close(STAGING[t], false);
+			STAGING[t] = null;
+		}
+		DRAIN_FAILED[t] = drain;
+		BUILDING[t] = drain;
+		if (!drain) {
+			BUILD_SINCE[t] = 0;
+			BUILD_RETRY_AT[t] = System.nanoTime() + DhGroundUploadRecovery.RETRY_NS;
+		}
+		DIRTY[t] = true;
+	}
 
 	/** Tier t's parts, on the filling thread (fill()). */
 	private static void build(int t, Set<Long> d, Set<Long> w, int fromNow, int topNow, boolean lowNow, boolean detailNow, int cells, boolean flat, boolean detail, double ox, double oy, double oz, int g) {
@@ -1590,8 +1682,17 @@ public final class DhGroundMesh {
 				if (quads == 0) {
 					// (nothing in it: no buffer to upload; the part is still counted, so the tier swaps when the rest are up)
 					done.release();
-					READY.add(new Object[] {t, null, origin, 0, g, System.nanoTime() - t0, bb, parts, keys, gk, 0L, byKey});
-				} else READY.add(new Object[] {t, done, origin, quads, g, System.nanoTime() - t0, bb, parts, keys, gk, DhGroundMeshPart.hash(done.vertexBuffer()), byKey, waterWritten[0]});
+					publishReady(g, new Object[] {t, null, origin, 0, g, System.nanoTime() - t0, bb, parts, keys, gk, 0L, byKey, true, part == parts - 1});
+				} else {
+					long hash;
+					try { hash = DhGroundMeshPart.hash(done.vertexBuffer()); }
+					catch (RuntimeException ex) {
+						done.release();
+						FREE.add(bb);
+						throw ex;
+					}
+					publishReady(g, new Object[] {t, done, origin, quads, g, System.nanoTime() - t0, bb, parts, keys, gk, hash, byKey, waterWritten[0], part == parts - 1});
+				}
 			}
 			DhGroundFrameClock.workerAllocated(al);
 		}
@@ -1608,7 +1709,14 @@ public final class DhGroundMesh {
 	// One fence per retirement batch, shared by its pooled buffers. A zero-time
 	// poll never waits on the GPU; allocate a fresh VBO if the oldest is busy.
 	private static final boolean FENCED_REUSE = !Boolean.getBoolean("radar.farmesh.opt.noFencedReuse");
-	private static long fenceBusy, fenceFailed, fenceReused;
+	private static long fenceBusy, fenceFailed, fenceReused, retireErrors;
+	private static void retirementError(RuntimeException ex) {
+		if (++retireErrors == 1) RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH: GPU retirement failed; not reusing the affected buffer", ex);
+	}
+	private static void closeRetiredBuffer(VertexBuffer buffer) {
+		try { buffer.close(); }
+		catch (RuntimeException ex) { retirementError(ex); }
+	}
 	private static final class RetireFence {
 		long sync;
 		int refs;
@@ -1617,8 +1725,10 @@ public final class DhGroundMesh {
 		RetireFence(long sync) { this.sync=sync; }
 		void release() {
 			if (--refs == 0 && sync != 0) {
-				org.lwjgl.opengl.GL32.glDeleteSync(sync);
+				long retiredSync=sync;
 				sync=0;
+				try { org.lwjgl.opengl.GL32.glDeleteSync(retiredSync); }
+				catch (RuntimeException ex) { retirementError(ex); }
 			}
 		}
 	}
@@ -1629,11 +1739,16 @@ public final class DhGroundMesh {
 		RetireFence fence=old.fence();
 		if (fence!=null && !fence.ready) {
 			if (fence.lastBusyFrame == frames) return null;
-			int result=org.lwjgl.opengl.GL32.glClientWaitSync(fence.sync,0,0L);
+			int result;
+			try { result=org.lwjgl.opengl.GL32.glClientWaitSync(fence.sync,0,0L); }
+			catch (RuntimeException ex) {
+				retirementError(ex);
+				result=org.lwjgl.opengl.GL32.GL_WAIT_FAILED;
+			}
 			if (result==org.lwjgl.opengl.GL32.GL_TIMEOUT_EXPIRED) { fence.lastBusyFrame=frames; fenceBusy++; return null; }
 			if (result!=org.lwjgl.opengl.GL32.GL_ALREADY_SIGNALED && result!=org.lwjgl.opengl.GL32.GL_CONDITION_SATISFIED) {
 				VB_FREE.remove();
-				old.buffer().close();
+				closeRetiredBuffer(old.buffer());
 				fence.release();
 				fenceFailed++;
 				return null;
@@ -1647,7 +1762,7 @@ public final class DhGroundMesh {
 	private static void drainRetired() {
 		RetiredBuffer old;
 		while ((old=VB_FREE.poll())!=null) {
-			old.buffer().close();
+			closeRetiredBuffer(old.buffer());
 			if(old.fence()!=null) old.fence().release();
 		}
 	}
@@ -1694,6 +1809,9 @@ public final class DhGroundMesh {
 		// (stutter 11-24: the tiles come (their colours into the textures) and the tiers' parts share the budget; one of each at
 		// least, so neither waits on the other)
 		putThisFrame = 0;
+		colourNsThisFrame = 0;
+		// Keep colour atlas publication atomic; reserve time rather than leaving stale GPU texels.
+		long laneBudget=FLUSH_RESERVE ? DhGroundUploadPacer.laneBudget(budget,flushEstimateNs) : budget;
 		// Shared across all lane calls this frame, not restarted each put.
 		colourIntakeLeft = colourCleanupLeft = readyScanLeft = QUEUE_BUDGET ? (uploadPressure ? 64 : 256) : Integer.MAX_VALUE;
 		try {
@@ -1706,7 +1824,7 @@ public final class DhGroundMesh {
 				uploadLane=DhGroundUploadPacer.next(uploadLane);
 				boolean did=lane==0?colourTimed():lane==1?uploadTimed():DhGroundMeshTruth.colourStep();
 				misses=did?0:misses+1;
-			} while(misses<3 && System.nanoTime()-start<budget);
+			} while(misses<3 && System.nanoTime()-start<laneBudget);
 		} else {
 			boolean c=colourTimed(), p=uploadTimed(), x=DhGroundMeshTruth.colourStep();
 			while((c||p||x) && System.nanoTime()-start<budget) {
@@ -1720,7 +1838,10 @@ public final class DhGroundMesh {
 		long f0 = System.nanoTime();
 		long bytes = DhGroundMeshColours.flush();
 		long f1 = System.nanoTime();
-		if (bytes > 0) { flushMaxNs=Math.max(flushMaxNs,f1-f0); if(f1-f0>=4_000_000L) flushSlow++; }
+		if (bytes > 0) {
+			flushEstimateNs=DhGroundUploadPacer.flushEstimate(flushEstimateNs,f1-f0);
+			flushMaxNs=Math.max(flushMaxNs,f1-f0); if(f1-f0>=4_000_000L) flushSlow++;
+		}
 		DhGroundFrameClock.sub(DhGroundFrameClock.COLOURS, f1 - f0);
 		if (bytes > 0) DhGroundFrameClock.uploaded(bytes);
 		if (putThisFrame > 0) putCost = putCost == 0 ? (double) (colourNsThisFrame + f1 - f0) / putThisFrame : 0.9 * putCost + 0.1 * (colourNsThisFrame + f1 - f0) / putThisFrame;
@@ -1816,14 +1937,7 @@ public final class DhGroundMesh {
 				// (a failed build: what of it went up let go (not the parts kept from the live one), the tier built again)
 				if ((Integer) r[1] != generation) continue;
 				buildFailed++;
-				if (STAGING[t] != null) {
-					if (LIVE[t] != null) STAGING[t].removeIf(LIVE[t]::contains);
-					close(STAGING[t]);
-					STAGING[t] = null;
-				}
-				BUILDING[t] = false;
-				BUILD_SINCE[t] = 0;
-				DIRTY[t] = true;
+				abortStaging(t, false);
 				continue;
 			}
 			BufferBuilder.RenderedBuffer done = (BufferBuilder.RenderedBuffer) r[1];
@@ -1831,6 +1945,13 @@ public final class DhGroundMesh {
 			if ((Integer) r[4] != generation) {
 				if (done != null) done.release();
 				FREE.add(bb);
+				continue;
+			}
+			boolean lastPart = (Boolean) r[13];
+			if (DRAIN_FAILED[t]) {
+				if (done != null) done.release();
+				FREE.add(bb);
+				if (lastPart) abortStaging(t, false);
 				continue;
 			}
 			if (STAGING[t] == null) STAGING[t] = new java.util.ArrayList<>();
@@ -1844,22 +1965,52 @@ public final class DhGroundMesh {
 			} else if (done != null) {
 				// (each step timed: where the upload's longest frames go, round 7: 8 ms at most)
 				long p0 = System.nanoTime();
-				VertexBuffer vb = takeRetired();
-				if (vb == null) vb = new VertexBuffer(VertexBuffer.Usage.STATIC);
-				long p1 = System.nanoTime();
-				vb.bind();
-				// (FM2-0 §2: the bytes sent, counted before the upload lets the buffer go)
-				long bytes = done.vertexBuffer().remaining();
-				vb.upload(done);
-				DhGroundFrameClock.uploaded(bytes);
-				long p2 = System.nanoTime();
-				VertexBuffer.unbind();
-				long p3 = System.nanoTime();
-				STEP_MOST[0] = Math.max(STEP_MOST[0], p1 - p0);
-				STEP_MOST[1] = Math.max(STEP_MOST[1], p2 - p1);
-				STEP_MOST[2] = Math.max(STEP_MOST[2], p3 - p2);
-				STEP_MOST[3] = Math.max(STEP_MOST[3], (long) done.drawState().vertexCount());
-				STAGING[t].add(new DhGroundMeshPart(vb, (Integer) r[3], (Long) r[9], (Long) r[10], r.length <= 12 || (Boolean) r[12]));
+				VertexBuffer vb = null;
+				boolean enteredUpload = false, completedUpload = false;
+				try {
+					vb = takeRetired();
+					if (vb == null) vb = new VertexBuffer(VertexBuffer.Usage.STATIC);
+					long p1 = System.nanoTime();
+					long bytes = done.vertexBuffer().remaining();
+					int vertexCount = done.drawState().vertexCount();
+					long p2;
+					try {
+						vb.bind();
+						enteredUpload = true;
+						vb.upload(done);
+						completedUpload = true;
+						DhGroundFrameClock.uploaded(bytes);
+						p2 = System.nanoTime();
+					} finally {
+						VertexBuffer.unbind();
+					}
+					long p3 = System.nanoTime();
+					STEP_MOST[0] = Math.max(STEP_MOST[0], p1 - p0);
+					STEP_MOST[1] = Math.max(STEP_MOST[1], p2 - p1);
+					STEP_MOST[2] = Math.max(STEP_MOST[2], p3 - p2);
+					STEP_MOST[3] = Math.max(STEP_MOST[3], (long) vertexCount);
+					STAGING[t].add(new DhGroundMeshPart(vb, (Integer) r[3], (Long) r[9], (Long) r[10], (Boolean) r[12]));
+				} catch (RuntimeException failure) {
+					if (vb != null) closeRetiredBuffer(vb);
+					// Before upload we own the CPU buffer. After a successful
+					// upload it is consumed. A throwing modded upload has unknown
+					// ownership: never double-release or return its builder to FREE.
+					switch (DhGroundUploadRecovery.cpu(enteredUpload, completedUpload)) {
+						case RELEASE_AND_RECYCLE -> {
+							try { done.release(); FREE.add(bb); }
+							catch (RuntimeException cleanup) { failure.addSuppressed(cleanup); }
+						}
+						case RECYCLE -> FREE.add(bb);
+						case QUARANTINE -> {
+							uncertainUploadOwnership++;
+							UPLOAD_BLOCKED[t] = true;
+							RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH: tier {} upload ownership uncertain; retries paused until mesh reset", t);
+						}
+					}
+					if (++uploadFailures == 1) RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH: part upload failed; retaining live tier", failure);
+					abortStaging(t, DhGroundUploadRecovery.drain(lastPart));
+					return false;
+				}
 			} else STAGING[t].add(null);
 			FREE.add(bb);
 			rebuildNanos += (Long) r[5];
@@ -1925,6 +2076,7 @@ public final class DhGroundMesh {
 				ORIGIN[t] = (double[]) r[2];
 				BUILDING[t] = false;
 				BUILD_SINCE[t] = 0;
+				BUILD_RETRY_AT[t] = 0;
 				rebuilds++;
 				long st = System.nanoTime() - s0;
 				swapNow += st;
@@ -2003,15 +2155,17 @@ public final class DhGroundMesh {
 			if (recycle && VB_FREE.size() < 64) {
 				if (FENCED_REUSE && !attempted) {
 					attempted=true;
-					long sync=org.lwjgl.opengl.GL32.glFenceSync(org.lwjgl.opengl.GL32.GL_SYNC_GPU_COMMANDS_COMPLETE,0);
+					long sync=0;
+					try { sync=org.lwjgl.opengl.GL32.glFenceSync(org.lwjgl.opengl.GL32.GL_SYNC_GPU_COMMANDS_COMPLETE,0); }
+					catch (RuntimeException ex) { retirementError(ex); }
 					if(sync!=0) fence=new RetireFence(sync);
 					else fenceFailed++;
 				}
 				// Fence allocation failure: delete rather than guess GPU completion.
-				if(FENCED_REUSE && fence==null) { p.buffer.close(); continue; }
+				if(FENCED_REUSE && fence==null) { closeRetiredBuffer(p.buffer); continue; }
 				if(fence!=null) fence.refs++;
 				VB_FREE.add(new RetiredBuffer(p.buffer,frames,fence));
-			} else p.buffer.close();
+			} else closeRetiredBuffer(p.buffer);
 		}
 	}
 
@@ -2022,7 +2176,7 @@ public final class DhGroundMesh {
 		DhGroundMeshAfterPack.release(); // never reuse another world's fog history or target captures
 		DhGroundMeshClouds.release();
 		DhGroundSkyGpu.release();
-		generation++;
+		synchronized (READY_GATE) { generation++; coverDone = null; }
 		Object[] r;
 		while ((r = READY.poll()) != null) {
 			if(r.length==3) continue; // failed-build marker, not a buffer
@@ -2030,6 +2184,9 @@ public final class DhGroundMesh {
 			FREE.add((BufferBuilder) r[6]);
 		}
 		java.util.Arrays.fill(BUILDING, false);
+		java.util.Arrays.fill(DRAIN_FAILED, false);
+		java.util.Arrays.fill(BUILD_RETRY_AT, 0);
+		java.util.Arrays.fill(UPLOAD_BLOCKED, false);
 		java.util.Arrays.fill(BUILD_SINCE, 0);
 		HAVE.clear();
 		HAVE_KEYS.clear();
@@ -2037,6 +2194,7 @@ public final class DhGroundMesh {
 		ASKED.clear();
 		wanted = new HashSet<>();
 		split = new HashSet<>();
+		ringKeys = null; ringReuseHits = 0;
 		colourDemand=new DhGroundColourDemand(Set.of(),Set.of()); cancelledColours=0;
 		drawn = new HashSet<>();
 		EVER_ASKED.clear();
@@ -2049,11 +2207,12 @@ public final class DhGroundMesh {
 		lastCam = null;
 		wayX = wayZ = 0;
 		landingUntil=recoveryUntil=0; uploadLane=0; uploadPressure=false; pressuredFrames=0;
+		flushEstimateNs=0; colourNsThisFrame=0; putCost=comeRate=0;
+		COLOURED_IN.set(0); cameSecondAt=System.nanoTime();
 		lowCruise=cruisePressure=false; requestHeld=duplicateAnswers=cruisePacedFrames=buildHeld=flushSlow=flushMaxNs=0;
 		cruiseBuildLane=peakColourPending=0;
 		tracePaced=false; traceBacklog=0;
 		java.util.Arrays.fill(LIVE_KEYS, null);
-		coverDone = null;
 		coverBusy = false;
 		drainRetired();
 		COLOURED.clear();
@@ -2250,7 +2409,7 @@ public final class DhGroundMesh {
 		}
 		return String.format(Locale.ROOT, "[DhGround] FAR-MESH %s; tiers %d..%d (cells %d..%d m), out to %d km; wanted %d: come %d, on screen (live) %d; tiles had %d (stand-ins and leaving ones too); asked %d, answered %d; vertices %d (%s); draw calls %d; buffers filled off the render thread %d (%.2f ms each, %.2f ms at most), uploaded on it %d (%.2f ms each, %.2f ms at most: making %.2f, uploading %.2f, unbinding %.2f; %d vertices a part at most); tiers swapped %d (%.2f ms each, %.2f ms at most); drawn tiles worked out %d times (on the render thread %.2f ms each, %.2f ms at most; off it %.2f ms each, %.2f ms at most); texture blocks overwritten while had %d, none free %d; come -> on screen %s; within 1 km coarser than wanted by %.2f tiers now, %.2f on average (%d looks), %.2f at most%s",
 			on() ? "on" : "off", from, top, DhGroundTile.cell(from), DhGroundTile.cell(top), DhGroundConfig.meshKm(), wanted.size(), wantedCome(), wantedLive(), HAVE.size(), asked, answered, verts, by.toString().trim(), draws,
-			rebuilds, rebuilds == 0 ? 0 : rebuildNanos / 1e6 / rebuilds, rebuildMost / 1e6, uploads, uploads == 0 ? 0 : uploadNanos / 1e6 / uploads, uploadMost / 1e6, STEP_MOST[0] / 1e6, STEP_MOST[1] / 1e6, STEP_MOST[2] / 1e6, STEP_MOST[3], swaps, swaps == 0 ? 0 : swapNanos / 1e6 / swaps, swapMost / 1e6, redraws, redraws == 0 ? 0 : redrawNanos / 1e6 / redraws, redrawMost / 1e6, redraws == 0 ? 0 : coverWorkNanos / 1e6 / redraws, coverWorkMost / 1e6, DhGroundMeshColours.overwrites, DhGroundMeshColours.slotsFull, latency() == null ? "-" : String.format(Locale.ROOT, "median %.0f ms, p95 %.0f ms", latency()[0], latency()[1]), nearNow, nearSamples == 0 ? 0 : nearSum / nearSamples, nearSamples, nearMost, (!DhGroundConfig.mesh() || !shaderPack() ? "" : DhGroundConfig.meshWithShaders() ? DhGroundMeshAfterPack.status() : "; " + PACK_NOTE) + (net.minecraftforge.fml.ModList.get().isLoaded("distanthorizons") ? "; Distant Horizons: " + DhGroundMeshDh.status() : "") + "; " + DhGroundComposite.status() + "; " + DhGroundMeshColours.depthStatus() + String.format(Locale.ROOT, "; arrival: %d coloured waiting (%d to put, wanted first), last taken in %.1f s ago, %d frames by the render tick (no drawing stage reached); put quota: a put %.3f ms with its share of the flush, %.0f tiles a second coming, %d flushes in %d uploads %.1f MB", COLOURED.size(), TO_PUT.size(), (System.nanoTime() - colourCallAt) / 1e9, arriveFallbacks, putCost / 1e6, comeRate, DhGroundMeshColours.flushes, DhGroundMeshColours.flushUploads, DhGroundMeshColours.flushBytes / 1e6) + "; flight guard " + FLIGHT_GUARD + " cruise " + lowCruise + " pressure " + cruisePressure + " paced " + cruisePacedFrames + " requests held " + requestHeld + " duplicate replies " + duplicateAnswers + " build held " + buildHeld + " peak colour pending " + peakColourPending + " slow texture flushes " + flushSlow + " max flush ms " + (flushMaxNs/1e6) + "; landing pacer pressured frames " + pressuredFrames + "; stale scene skips " + DhGroundMeshAfterPack.staleSceneSkips + "; tier draws/applies last frame " + lastPartDraws + "/" + lastShaderApplies + "; fenced VBO reuse " + FENCED_REUSE + " reused " + fenceReused + " busy polls " + fenceBusy + " failed " + fenceFailed + "; tier batch " + TIER_BATCH + "; dry water-pass parts skipped last frame " + lastDryWaterSkips + " (cull " + WATER_PART_CULL + ")" + DhGroundMeshClouds.status() + DhGroundSkyGpu.status() + "; coarse group experiment " + COARSE_BATCH + "; stale colour results skipped " + cancelledColours)
+			rebuilds, rebuilds == 0 ? 0 : rebuildNanos / 1e6 / rebuilds, rebuildMost / 1e6, uploads, uploads == 0 ? 0 : uploadNanos / 1e6 / uploads, uploadMost / 1e6, STEP_MOST[0] / 1e6, STEP_MOST[1] / 1e6, STEP_MOST[2] / 1e6, STEP_MOST[3], swaps, swaps == 0 ? 0 : swapNanos / 1e6 / swaps, swapMost / 1e6, redraws, redraws == 0 ? 0 : redrawNanos / 1e6 / redraws, redrawMost / 1e6, redraws == 0 ? 0 : coverWorkNanos / 1e6 / redraws, coverWorkMost / 1e6, DhGroundMeshColours.overwrites, DhGroundMeshColours.slotsFull, latency() == null ? "-" : String.format(Locale.ROOT, "median %.0f ms, p95 %.0f ms", latency()[0], latency()[1]), nearNow, nearSamples == 0 ? 0 : nearSum / nearSamples, nearSamples, nearMost, (!DhGroundConfig.mesh() || !shaderPack() ? "" : DhGroundConfig.meshWithShaders() ? DhGroundMeshAfterPack.status() : "; " + PACK_NOTE) + (net.minecraftforge.fml.ModList.get().isLoaded("distanthorizons") ? "; Distant Horizons: " + DhGroundMeshDh.status() : "") + "; " + DhGroundComposite.status() + "; " + DhGroundMeshColours.depthStatus() + String.format(Locale.ROOT, "; arrival: %d coloured waiting (%d to put, wanted first), last taken in %.1f s ago, %d frames by the render tick (no drawing stage reached); put quota: a put %.3f ms with its share of the flush, %.0f tiles a second coming, %d flushes in %d uploads %.1f MB", COLOURED.size(), TO_PUT.size(), (System.nanoTime() - colourCallAt) / 1e9, arriveFallbacks, putCost / 1e6, comeRate, DhGroundMeshColours.flushes, DhGroundMeshColours.flushUploads, DhGroundMeshColours.flushBytes / 1e6) + "; flight guard " + FLIGHT_GUARD + " cruise " + lowCruise + " pressure " + cruisePressure + " paced " + cruisePacedFrames + " requests held " + requestHeld + " duplicate replies " + duplicateAnswers + " build held " + buildHeld + " peak colour pending " + peakColourPending + " slow texture flushes " + flushSlow + " max flush ms " + (flushMaxNs/1e6) + "; flush reserve " + FLUSH_RESERVE + " estimate ms " + (flushEstimateNs/1e6) + "; ring reuse " + RING_REUSE + " hits " + ringReuseHits + "; DH L1 isolation " + ISOLATE_DH_L1 + "; landing pacer pressured frames " + pressuredFrames + "; stale scene skips " + DhGroundMeshAfterPack.staleSceneSkips + "; tier draws/applies last frame " + lastPartDraws + "/" + lastShaderApplies + "; fenced VBO reuse " + FENCED_REUSE + " reused " + fenceReused + " busy polls " + fenceBusy + " failed " + fenceFailed + " retirement exceptions " + retireErrors + "; upload failures " + uploadFailures + " uncertain CPU ownership " + uncertainUploadOwnership + " blocked tiers " + java.util.Arrays.toString(UPLOAD_BLOCKED) + "; tier batch " + TIER_BATCH + "; dry water-pass parts skipped last frame " + lastDryWaterSkips + " (cull " + WATER_PART_CULL + ")" + DhGroundMeshClouds.status() + DhGroundSkyGpu.status() + "; coarse group experiment " + COARSE_BATCH + "; stale colour results skipped " + cancelledColours)
 			+ String.format(Locale.ROOT, "; colours worked out off the render thread %d (%.2f ms each, %.2f ms at most), put in on it %d (%.2f ms each, %.2f ms at most), being worked out %d (the longest waiting %.1f s), failed %d; tiers being built %d (the longest waiting %.1f s), builds failed %d; parts kept on the GPU unchanged %d",
 				coloured, coloured == 0 ? 0 : colourNanos / 1e6 / coloured, colourMost / 1e6, commits, commits == 0 ? 0 : commitNanos / 1e6 / commits, commitMost / 1e6, COLOURING.size(), oldest(COLOURING.values()), colourFailed, building(), oldest(java.util.Arrays.stream(BUILD_SINCE).filter(x -> x != 0).boxed().toList()), buildFailed, partsKept)
 			+ String.format(Locale.ROOT, "; v7 cells built %d, as four triangles %d (%.1f%%)", DhGroundMeshBuild.CELLS.get(), DhGroundMeshBuild.FANNED.get(), DhGroundMeshBuild.CELLS.get() == 0 ? 0 : 100.0 * DhGroundMeshBuild.FANNED.get() / DhGroundMeshBuild.CELLS.get())

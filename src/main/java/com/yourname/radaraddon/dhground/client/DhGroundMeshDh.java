@@ -22,7 +22,8 @@ public final class DhGroundMeshDh {
 	private DhGroundMeshDh() {
 	}
 
-	private static boolean looked, broken;
+	private static boolean looked, broken, framebufferBroken;
+	private static String framebufferState = "";
 	private static Object proxy;
 	private static Method depthId, nearOf, overrideOf, farOf;
 	private static Field success, payload;
@@ -93,7 +94,8 @@ public final class DhGroundMeshDh {
 
 	/** Draw into the frame's colour with our own depth (cleared); false: not to be had now. */
 	static boolean begin() {
-		if (broken || inPass) return false;
+		// DH API availability and our vanilla-compatible framebuffer are independent.
+		if (framebufferBroken || inPass) return false;
 		RenderTarget main = Minecraft.getInstance().getMainRenderTarget();
 		int w = main.width, h = main.height, colour = main.getColorTextureId();
 		if (w <= 0 || h <= 0 || colour <= 0) return false;
@@ -119,9 +121,9 @@ public final class DhGroundMeshDh {
 				GL30.glFramebufferRenderbuffer(GL30.GL_FRAMEBUFFER, GL30.GL_DEPTH_ATTACHMENT, GL30.GL_RENDERBUFFER, depthRb);
 				int status = GL30.glCheckFramebufferStatus(GL30.GL_FRAMEBUFFER);
 				if (status != GL30.GL_FRAMEBUFFER_COMPLETE) {
-					broken = true;
-					state = "frame buffer for the second pass incomplete: " + status;
-					RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH: {}", state);
+					framebufferBroken = true;
+					framebufferState = "frame buffer for the second pass incomplete: " + status;
+					RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH: {}", framebufferState);
 					return false;
 				}
 				fboW = w;
@@ -149,9 +151,9 @@ public final class DhGroundMeshDh {
 			started = true;
 			return true;
 		} catch (RuntimeException ex) {
-			broken = true;
-			state = "DH second pass setup failed: " + ex;
-			RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH: {}", state);
+			framebufferBroken = true;
+			framebufferState = "second pass setup failed: " + ex;
+			RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH: {}", framebufferState);
 			return false;
 		} finally {
 			if (!started) end();
@@ -175,6 +177,6 @@ public final class DhGroundMeshDh {
 	}
 
 	static String status() {
-		return state + " (" + passes + " passes)";
+		return state + " (" + passes + " passes)" + (framebufferBroken ? "; " + framebufferState : "");
 	}
 }

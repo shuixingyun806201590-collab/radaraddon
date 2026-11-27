@@ -723,10 +723,11 @@ public final class DhGroundServer {
 			if (world == null || world.name != asker.world) continue;
 			double reach = loadedReach(level);
 			if (DhGroundTruth.budget() && !asker.sentColoured.isEmpty()) {
-				Long[] keys = asker.sentColoured.toArray(new Long[0]);
+				int keyCount = asker.sentColoured.size();
+				long[] keys = asker.sentSnapshot();
 				java.util.LinkedHashSet<Long> changed = new java.util.LinkedHashSet<>();
-				for (int q = 0; q < keys.length && DhGroundTruth.budget(); q++) {
-					int i = (asker.heightCursor + q) % keys.length;
+				for (int q = 0; q < keyCount && DhGroundTruth.budget(); q++) {
+					int i = (asker.heightCursor + q) % keyCount;
 					if (!DhGroundTruth.near(keys[i], p.getX(), p.getZ(), reach)) continue;
 					asker.heightCursor = i;
 					if (!DhGroundTruthHeights.readTile(level, world.heights, keys[i], tick, changed)) break;
@@ -829,9 +830,10 @@ public final class DhGroundServer {
 			if (world == null || world.name != asker.world) continue;
 			double reach = loadedReach(level);
 			// (read again every fifth tick: chunks load slowly; the sending each tick)
-			Long[] keys = tick % 5 == 0 && DhGroundTruth.budget() ? asker.sentColoured.toArray(new Long[0]) : new Long[0];
-			for (int n = 0; n < keys.length && DhGroundTruth.budget(); n++) {
-				int i = (asker.truthCursor + n) % keys.length;
+			int keyCount = tick % 5 == 0 && DhGroundTruth.budget() ? asker.sentColoured.size() : 0;
+			long[] keys = keyCount == 0 ? null : asker.sentSnapshot();
+			for (int n = 0; n < keyCount && DhGroundTruth.budget(); n++) {
+				int i = (asker.truthCursor + n) % keyCount;
 				long key = keys[i];
 				if (!DhGroundTruth.near(key, p.getX(), p.getZ(), reach)) continue;
 				CompletableFuture<DhGroundTile> made = world.coloured.get(key);

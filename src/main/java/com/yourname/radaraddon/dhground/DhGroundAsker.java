@@ -14,6 +14,15 @@ public final class DhGroundAsker {
 	public static final int SENT_KEPT = 4096;
 	public final DhGroundTruthCache.Pushes pushes = new DhGroundTruthCache.Pushes();
 	public int truthCursor;
+	// Server-thread scratch. Refill from the live insertion order; no stale snapshot or per-scan array.
+	private long[] sentScratch = new long[0];
+	long[] sentSnapshot() {
+		int size=sentColoured.size();
+		if(sentScratch.length<size) sentScratch=new long[Math.max(size, Math.max(16,sentScratch.length*2))];
+		int i=0;
+		for(long key:sentColoured) sentScratch[i++]=key;
+		return sentScratch;
+	}
 
 	public void sent(long key) {
 		sentColoured.remove(key);
