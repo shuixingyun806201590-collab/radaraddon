@@ -859,6 +859,8 @@
   "item.radaraddon.coordinatechanger.description_0": "to set coordinate",
   "item.radaraddon.countermeasureammo": "Countermeasure ammo",
   "item.radaraddon.countermeasureammo.description_0": "Combined chaff and flare. Load into the countermeasure launcher",
+  "item.radaraddon.kh101": "KH-101 Cruise Missile",
+  "entity.radaraddon.kh101_cruisemissile": "KH-101 Cruise Missile",
   "item.radaraddon.cruisemissileitem": "Cruise missile (item)",
   "item.radaraddon.cruisemissileitem.description_0": "using Coordinate Setter to set coordinate",
   "item.radaraddon.cruisemissileitem.description_1": "self-destory in 1min after launched",

@@ -222,7 +222,7 @@ public final class RadarAddonCreativeTabs {
 				MianbaosModernwarfareModItems.JDAM_2, MianbaosModernwarfareModItems.GLIDEBOMBITEM,
 				MianbaosModernwarfareModItems.EARTHPENETRATORBOMBITEM, MianbaosModernwarfareModItems.HIGHRESISTANCEBOMB,
 				MianbaosModernwarfareModItems.NUCLEARBOMBITEM,
-				MianbaosModernwarfareModItems.CRUISEMISSILEITEM, MianbaosModernwarfareModItems.NUCLEARCRUISEMISSILEITEM,
+				MianbaosModernwarfareModItems.CRUISEMISSILEITEM, MianbaosModernwarfareModItems.KH101, MianbaosModernwarfareModItems.NUCLEARCRUISEMISSILEITEM,
 				MianbaosModernwarfareModItems.GROUNDMISSILE_1ITEM, MianbaosModernwarfareModItems.GROUNDMISSILE_2ITEM,
 				MianbaosModernwarfareModItems.GROUNDMISSILE_3ITEM,
 				MianbaosModernwarfareModItems.GROUNDNUCLEARCRUISEMISSILEITEM,

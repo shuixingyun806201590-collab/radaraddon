@@ -15,7 +15,7 @@ import com.yourname.radaraddon.bread.entity.BombtansheEntity;
 import com.yourname.radaraddon.bread.entity.Closemissile1tansheEntity;
 import com.yourname.radaraddon.bread.entity.Closemissile2tansheEntity;
 import com.yourname.radaraddon.bread.entity.ClusterbombtansheEntity;
-import com.yourname.radaraddon.bread.entity.CruisemissiletansheEntity;
+import com.yourname.radaraddon.bread.entity.Kh101CruisemissileEntity;
 import com.yourname.radaraddon.bread.entity.EarthpenetratorbombtansheEntity;
 import com.yourname.radaraddon.bread.entity.Farmissile1tansheEntity;
 import com.yourname.radaraddon.bread.entity.Farmissile2tansheEntity;
@@ -182,7 +182,7 @@ public final class RackMunitionLaunch {
 			case 0, 1 -> new MissiletansheEntity(MianbaosModernwarfareModEntities.MISSILETANSHE.get(), sl);
 			case 3 -> new Jdam1tansheEntity(MianbaosModernwarfareModEntities.JDAM_1TANSHE.get(), sl);
 			case 4 -> new Jdam2TansheEntity(MianbaosModernwarfareModEntities.JDAM_2_TANSHE.get(), sl);
-			case 5 -> new CruisemissiletansheEntity(MianbaosModernwarfareModEntities.CRUISEMISSILETANSHE.get(), sl);
+			case 5 -> Kh101CruisemissileEntity.fromRack(state, sl);
 			case 6 -> new EarthpenetratorbombtansheEntity(MianbaosModernwarfareModEntities.EARTHPENETRATORBOMBTANSHE.get(), sl);
 			case 7 -> new Agm1tansheEntity(MianbaosModernwarfareModEntities.AGM_1TANSHE.get(), sl);
 			case 8 -> new Agm2tansheEntity(MianbaosModernwarfareModEntities.AGM_2TANSHE.get(), sl);

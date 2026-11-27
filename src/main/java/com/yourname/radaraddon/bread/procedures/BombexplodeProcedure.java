@@ -43,6 +43,8 @@ public class BombexplodeProcedure {
 			com.yourname.radaraddon.fleet.NavalWarhead.explode(immediatesourceentity,new Vec3(x,y,z),fleet.power);return;
 		}
         float he = fleet != null ? fleet.power : heavy ? com.yourname.radaraddon.munitions.TaovHeBlast.bombHe(immediatesourceentity) : 20.0F;
+        if (immediatesourceentity instanceof com.yourname.radaraddon.bread.entity.Kh101CruisemissileEntity)
+            he = com.yourname.radaraddon.bread.entity.Kh101CruisemissileEntity.HE_POWER;
 		if (!com.yourname.radaraddon.destruction.WeaponDestruction.beginTerminal(immediatesourceentity, new Vec3(x,y,z), he)) {com.yourname.radaraddon.fleet.FleetBurstDiag.gate(immediatesourceentity,new Vec3(x,y,z),"terminal_refused");return;}
 		com.yourname.radaraddon.fleet.FleetBurstDiag.detonated(immediatesourceentity, new Vec3(x, y, z), he);
 		com.yourname.radaraddon.munitions.WeaponSpectacle.from(world, x, y, z, immediatesourceentity);

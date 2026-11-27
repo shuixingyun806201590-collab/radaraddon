@@ -10,6 +10,7 @@
     {"id": "radaraddon:antitankmissile_6tanshe", "required": false},
     {"id": "radaraddon:closemissile_1tanshe", "required": false},
     {"id": "radaraddon:cruisemissiletanshe", "required": false},
+    {"id": "radaraddon:kh101_cruisemissile", "required": false},
     {"id": "radaraddon:farmissile_1tanshe", "required": false},
     {"id": "radaraddon:groundmissile_2tanshe", "required": false},
     {"id": "radaraddon:groundmissile_3tanshe", "required": false},
