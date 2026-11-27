@@ -7,7 +7,7 @@ import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 
 @OnlyIn(Dist.CLIENT)
-public class MissileTrailParticle extends TextureSheetParticle {
+public class MissileTrailParticle extends com.yourname.radaraddon.client.TerrainSpriteParticle {
     private final SpriteSet spriteSet;
     
     protected MissileTrailParticle(ClientLevel level, double x, double y, double z, double vx, double vy, double vz, SpriteSet spriteSet) {

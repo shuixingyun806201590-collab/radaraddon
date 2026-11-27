@@ -13,7 +13,7 @@ import net.minecraft.client.particle.Particle;
 import net.minecraft.client.multiplayer.ClientLevel;
 
 @OnlyIn(Dist.CLIENT)
-public class RocketmissiletrailParticle extends TextureSheetParticle {
+public class RocketmissiletrailParticle extends com.yourname.radaraddon.client.TerrainSpriteParticle {
 	public static RocketmissiletrailParticleProvider provider(SpriteSet spriteSet) {
 		return new RocketmissiletrailParticleProvider(spriteSet);
 	}

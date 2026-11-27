@@ -10,7 +10,7 @@ import org.lwjgl.opengl.GL30;
 
 /** Render-thread view of the terrain depth belonging to this camera and frame. */
 public final class FarFxDepth {
-    static ShaderInstance color, tex, particle;
+    static ShaderInstance color, tex, particle, smoke;
     private static int depth, legacy, width, height, demand;
     private static float near, far;
     private static ClientLevel level;
@@ -29,11 +29,11 @@ public final class FarFxDepth {
         far = farPlane;
     }
     public static boolean available() {
-        return depth != 0 && color != null && tex != null && particle != null && near > 0 && far > near
+        return depth != 0 && color != null && tex != null && particle != null && smoke != null && near > 0 && far > near
             && level != null && level == Minecraft.getInstance().level;
     }
     public static boolean enabled() {
-        return color != null && tex != null && particle != null && DhGroundMesh.on()
+        return color != null && tex != null && particle != null && smoke != null && DhGroundMesh.on()
             && !com.yourname.radaraddon.client.ParticleWaterDepth.skipFrame() && !ShaderPipelineCompat.shadowPass();
     }
     public static void request() { demand = 3; }
@@ -68,7 +68,7 @@ public final class FarFxDepth {
     public static void shader(boolean textured, float cutoff) {
         bind(textured ? tex : color, cutoff);
     }
-    public static void particleShader() { bind(particle, .1f); }
+    public static void particleShader(boolean translucent) { bind(translucent ? smoke : particle, .1f); }
     private static void bind(ShaderInstance shader, float cutoff) {
         var main = Minecraft.getInstance().getMainRenderTarget();
         RenderSystem.setShader(() -> shader);

@@ -13,7 +13,7 @@ import net.minecraft.client.particle.Particle;
 import net.minecraft.client.multiplayer.ClientLevel;
 
 @OnlyIn(Dist.CLIENT)
-public class Newsmoke3Particle extends TextureSheetParticle {
+public class Newsmoke3Particle extends com.yourname.radaraddon.client.TerrainSpriteParticle {
 	public static Newsmoke3ParticleProvider provider(SpriteSet spriteSet) {
 		return new Newsmoke3ParticleProvider(spriteSet);
 	}

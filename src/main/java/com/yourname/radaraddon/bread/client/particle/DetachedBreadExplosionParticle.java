@@ -1,22 +1,19 @@
 package com.yourname.radaraddon.bread.client.particle;
 
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.yourname.radaraddon.client.FarExplosionDraw;
-import com.yourname.radaraddon.dhground.client.FarFxDepth;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.particle.TextureSheetParticle;
+import com.yourname.radaraddon.client.TerrainSpriteParticle;
 import net.minecraft.util.Mth;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 
 /** Lets the same animated Bread particles render when the explosion is beyond the terrain far plane. */
 @OnlyIn(Dist.CLIENT)
-public abstract class DetachedBreadExplosionParticle extends TextureSheetParticle {
+public abstract class DetachedBreadExplosionParticle extends TerrainSpriteParticle {
     private boolean detached;
-    private long queuedFrame = Long.MIN_VALUE;
 
     protected DetachedBreadExplosionParticle(ClientLevel level, double x, double y, double z) {
         super(level, x, y, z);
@@ -34,23 +31,9 @@ public abstract class DetachedBreadExplosionParticle extends TextureSheetParticl
     }
 
     @Override
-    public void render(VertexConsumer buffer, Camera camera, float partialTick) {
-        var eye = camera.getPosition();
-        double cutoff = Minecraft.getInstance().options.getEffectiveRenderDistance() * 8.0;
-        if (eye.distanceToSqr(x,y,z) > cutoff * cutoff && FarFxDepth.enabled()) {
-            FarFxDepth.request();
-            if (queuedFrame != FarExplosionDraw.frame()) {
-                queuedFrame = FarExplosionDraw.frame();
-                FarExplosionDraw.add(this);
-            }
-            return;
-        }
-        renderForTerrain(buffer,camera,partialTick,false);
-    }
-
     public final void renderForTerrain(VertexConsumer buffer, Camera camera, float partialTick, boolean masked) {
         if (masked || !detached) {
-            super.render(buffer, camera, partialTick);
+            super.renderForTerrain(buffer, camera, partialTick, masked);
             return;
         }
         var eye = camera.getPosition();
@@ -62,7 +45,7 @@ public abstract class DetachedBreadExplosionParticle extends TextureSheetParticl
         float fog = RenderSystem.getShaderFogStart();
         if (fog > 1) cap = Math.min(cap, fog);
         if (distance <= cap) {
-            super.render(buffer, camera, partialTick);
+            super.renderForTerrain(buffer, camera, partialTick, masked);
             return;
         }
         double pull = cap / distance;
@@ -73,7 +56,7 @@ public abstract class DetachedBreadExplosionParticle extends TextureSheetParticl
             yo = y = eye.y + dy * pull;
             zo = z = eye.z + dz * pull;
             quadSize *= (float)pull;
-            super.render(buffer, camera, partialTick);
+            super.renderForTerrain(buffer, camera, partialTick, masked);
         } finally {
             x = sx; y = sy; z = sz;
             xo = prevX; yo = prevY; zo = prevZ;
