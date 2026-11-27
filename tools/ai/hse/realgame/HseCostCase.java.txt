@@ -34,6 +34,7 @@ final class HseCostCase {
         }
         if (start == 0) {
             start=tick;
+            log.accept("cold gate before "+com.yourname.radaraddon.world.RiderChunkGate.chunkFreeReport());
             var type = ForgeRegistries.ENTITY_TYPES.getValue(new ResourceLocation("radaraddon","closemissile_2tanshe"));
             for (int i=0;i<100;i++) {
                 Entity e=type.m_20615_(level);
@@ -64,7 +65,8 @@ final class HseCostCase {
         log.accept("cost coldLive="+cold+" iterations="+nanos.length+" medianNs="+nanos[64]+" p95Ns="+nanos[121]+
                 " allocatedBytes="+bytes+" bytesPerIteration="+(bytes/128.0)+" "+ChunkFreeWeapons.report(level));
         for (Entity e:entities) e.m_146870_();
-        log.accept("cost cleanup "+ChunkFreeWeapons.report(level));
+        log.accept("cost cleanup "+ChunkFreeWeapons.report(level)+" cold gate after "+
+                com.yourname.radaraddon.world.RiderChunkGate.chunkFreeReport());
         entities.clear();
         var type = ForgeRegistries.ENTITY_TYPES.getValue(new ResourceLocation("radaraddon","farmissile_1tanshe"));
         Entity coldRound=type.m_20615_(level), loadedRound=type.m_20615_(level);
