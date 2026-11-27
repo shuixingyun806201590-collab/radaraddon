@@ -78,9 +78,10 @@ public final class MissileDynamics {
         Vec3 velocity = missile.getDeltaMovement();
         if (velocity == null || velocity.lengthSqr() < 1.0e-8) return;
         double speed = velocity.length();
-        double next = speed * effectiveDrag(missile, profile.poweredDrag())
-                + profile.thrustAt(MissileBurnout.engineTicks(missile));
-        double cap = profile.maxSpeed();
+        var tuning = com.yourname.radaraddon.flight.MissileTuning.get(missile);
+        double next = speed * effectiveDrag(missile, tuning.linearDrag(profile.poweredDrag()))
+                + tuning.acceleration() * profile.thrustAt(MissileBurnout.engineTicks(missile));
+        double cap = profile.maxSpeed() * tuning.speed();
         com.yourname.radaraddon.guidance.aam.AamKind kind =
                 com.yourname.radaraddon.guidance.aam.AamKind.fromEntity(missile);
         if (kind.isAam() && kind != com.yourname.radaraddon.guidance.aam.AamKind.VLS_SAM) {

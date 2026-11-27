@@ -110,7 +110,8 @@ public class FarMissile1trailProcedure {
 				&& immediatesourceentity.getPersistentData().getDouble("fadongji1") > 10
 				&& !com.yourname.radaraddon.guidance.GuidanceAuthority.shouldSkipBreadHoming(immediatesourceentity)
 				&& com.yourname.radaraddon.munition.MissileBurnout.engineOn(immediatesourceentity)) {
-			com.yourname.radaraddon.flight.FlightPublisher.hold(immediatesourceentity);
+			com.yourname.radaraddon.MissileDynamics.applyPoweredFlight(immediatesourceentity,
+					com.yourname.radaraddon.MissileFlightProfiles.forEntity(immediatesourceentity));
 		}
 		MunitionFlightBudget.rememberLaunch(immediatesourceentity);
 		if (com.yourname.radaraddon.munition.MissileBurnout.shouldExpire(immediatesourceentity, CombatRangeConfig.FAR_AAM_FLY)) {

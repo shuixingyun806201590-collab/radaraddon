@@ -63,18 +63,27 @@ public final class MunitionTrack {
             return;
         }
         // What is on screen right now must stay on screen: fold the jump into the offset.
-        double[] shown = new double[3];
-        display(now, shown);
+        display(now, null);
         long dt = now - at;
         double jx = x - sx, jy = y - sy, jz = z - sz;
-        double ex = shown[0] - x, ey = shown[1] - y, ez = shown[2] - z;
+        double ex = lx - x, ey = ly - y, ez = lz - z;
         double prevStep = Math.sqrt(vx * vx + vy * vy + vz * vz);
-        if (updates > 1 && Math.sqrt(jx * jx + jy * jy + jz * jz) > Math.max(SNAP_BLOCKS, SNAP_STEPS * prevStep)) {
+        // When several updates are missed, compare the displacement to travel over the actual gap.
+        double intervals = dt / period;
+        boolean matchesGap = false;
+        if (updates > 1 && prevStep > 0.1 && intervals >= 2 && intervals <= 8) {
+            double rx = jx - vx * intervals, ry = jy - vy * intervals, rz = jz - vz * intervals;
+            double tolerance = Math.max(1, prevStep * intervals * 0.20);
+            matchesGap = rx * rx + ry * ry + rz * rz <= tolerance * tolerance;
+        }
+        if (updates > 1 && !matchesGap && Math.sqrt(jx * jx + jy * jy + jz * jz) > Math.max(SNAP_BLOCKS, SNAP_STEPS * prevStep)) {
             // A discontinuity invalidates the old velocity. Learn the next step from the new origin.
             sx = x; sy = y; sz = z; lx = x; ly = y; lz = z; ox = oy = oz = vx = vy = vz = 0; at = now; shownAt = now; updates = 1; correctionSeconds = TAU;
             return;
         }
-        if (dt > BURST || updates < 2) {
+        if (matchesGap) {
+            vx = jx / intervals; vy = jy / intervals; vz = jz / intervals;
+        } else if (dt > BURST || updates < 2) {
             period += (Math.max(PERIOD_MIN, Math.min(PERIOD_MAX, dt)) - period) * .3;
             vx = jx; vy = jy; vz = jz;
         } else {
@@ -121,7 +130,11 @@ public final class MunitionTrack {
 
     /** Position to draw at time now (nanoTime). Never steps backwards along the flight direction. */
     public void display(long now, double[] out) {
-        double lead = updates > 1 ? Math.max(0, Math.min(LEAD_MAX, (now - at) / period)) : 0;
+        double lead = updates > 1 ? Math.max(0, (now - at) / period) : 0;
+        if (lead > 1) {
+            double late = lead - 1;
+            lead = 1 + late / (1 + late / (LEAD_MAX - 1));
+        }
         double fade = Math.exp(-Math.max(0, now - shownAt) / 1e9 / correctionSeconds);
         ox *= fade; oy *= fade; oz *= fade;
         shownAt = now;
@@ -133,6 +146,6 @@ public final class MunitionTrack {
             if (along < 0) { px -= along * vx / v; py -= along * vy / v; pz -= along * vz / v; }
         }
         lx = px; ly = py; lz = pz;
-        out[0] = px; out[1] = py; out[2] = pz;
+        if (out != null) { out[0] = px; out[1] = py; out[2] = pz; }
     }
 }

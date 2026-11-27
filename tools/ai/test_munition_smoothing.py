@@ -74,6 +74,15 @@ public class TrackHarness {
     fast.display(250_000_000L,frame); double first=frame[0];
     fast.display(275_000_000L,frame);
     if (frame[0]-first < 20) throw new AssertionError("fast native track froze between packets");
+    MunitionTrack gap = new MunitionTrack();
+    for(int i=0;i<=4;i++) gap.server(i*10,0,0,i*50_000_000L);
+    gap.display(450_000_000L,frame); double beforeGap=frame[0];
+    if(beforeGap > 55 || beforeGap <= 50) throw new AssertionError("stalled extrapolation bound");
+    gap.server(90,0,0,450_000_000L);
+    gap.display(450_000_000L,frame);
+    if(Math.abs(frame[0]-beforeGap)>0.01) throw new AssertionError("late packet snapped the model");
+    gap.rate(frame);
+    if(Math.abs(frame[0]-200)>1) throw new AssertionError("late displacement distorted speed");
     MunitionTrack seed = new MunitionTrack();
     seed.seed(100,0,0,54.111,0,0,208,0,0,0);
     seed.display(0,frame);
