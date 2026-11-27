@@ -8,7 +8,9 @@ package com.yourname.radaraddon.dhground;
  * ones: `from` is the finest drawn). Nearest first. No game types (tools/ai/test_dh_ground.py runs it as it is).
  */
 public final class DhGroundRings {
-	private static final boolean LEGACY_SPLIT = Boolean.getBoolean("radar.farmesh.opt.legacyRingSplit");
+	// Mixed microbenchmark results: retain the established path until matched game measurements.
+	private static final boolean LEGACY_SPLIT = !Boolean.getBoolean("radar.farmesh.opt.exactRingSplit")
+		|| Boolean.getBoolean("radar.farmesh.opt.legacyRingSplit");
 	private DhGroundRings() {
 	}
 
