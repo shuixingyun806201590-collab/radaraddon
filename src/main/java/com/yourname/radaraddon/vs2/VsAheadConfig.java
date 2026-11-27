@@ -191,10 +191,11 @@ public final class VsAheadConfig {
 		}
 	}
 
+	private static final int AUTO_THREADS = Math.max(2, Math.min(6, Runtime.getRuntime().availableProcessors() / 3));
 	public static int threads() {
 		try {
 			int n = THREADS.get();
-			return n > 0 ? n : Math.max(2, Math.min(6, Runtime.getRuntime().availableProcessors() / 3));
+			return n > 0 ? n : AUTO_THREADS;
 		} catch (IllegalStateException e) {
 			return 2;
 		}
