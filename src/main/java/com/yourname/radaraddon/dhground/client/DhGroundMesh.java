@@ -266,9 +266,13 @@ public final class DhGroundMesh {
 		}
 	}
 
+	// Atlas layout is embedded in live vertex UVs; a slot-mode change requires a full generation reset.
+	private static boolean atlasSlots;
+	private static boolean atlasModeMatches() { return atlasSlots == DhGroundMeshColours.slots(); }
 	private static void tick0(Minecraft mc, Vec3 cam, long now) {
-		if (mc.level != level) {
+		if (mc.level != level || !atlasModeMatches()) {
 			forget();
+			atlasSlots = DhGroundMeshColours.slots();
 			level = mc.level;
 		}
 		if (!groundWorld(level)) return;
@@ -743,6 +747,11 @@ public final class DhGroundMesh {
 			dhReady = false;
 			DhGroundComposite.frameStart();
 			com.yourname.radaraddon.dhground.DhGroundMeshMath.curved = DhGroundConfig.meshCornerCurve();
+		}
+		// Never draw or upload old-layout geometry between a config change and the next tick's reset.
+		if (on() && level != null && !atlasModeMatches()) {
+			compFrame = dhFrame = dhReady = false;
+			return;
 		}
 		// (②B: with a shader pack and meshWithShaders = after, the scene's depth is kept at AFTER_WEATHER and the mesh drawn at
 		// AFTER_LEVEL, after the pack's composite, into the sky's pixels; DhGroundMeshAfterPack)
@@ -1418,7 +1427,7 @@ public final class DhGroundMesh {
 		arrivedThisFrame = false;
 		if (did) return;
 		Minecraft mc = Minecraft.getInstance();
-		if (level == null || mc.level != level || !on() || !groundWorld(level) || DhGroundMeshShader.get() == null) return;
+		if (level == null || mc.level != level || !on() || !atlasModeMatches() || !groundWorld(level) || DhGroundMeshShader.get() == null) return;
 		long t0 = DhGroundFrameClock.start();
 		try {
 			arriveFallbacks++;
