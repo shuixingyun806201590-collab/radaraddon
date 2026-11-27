@@ -24,6 +24,7 @@ final class HseCoverageCase {
     private volatile int stage;
     private int index, born, finished;
     private volatile List<UUID> logical = List.of();
+    private final List<Entity> logicalOriginals = new ArrayList<>();
     private final Set<UUID> snapshots = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     HseCoverageCase(Consumer<String> log) { this.log = log; }
@@ -115,6 +116,11 @@ final class HseCoverageCase {
         }
     }
 
+    void logicalOnly(ServerLevel level, int tick) {
+        stage=2;
+        if (tick >= 110 && !finished()) logical(level,tick);
+    }
+
     private void logical(ServerLevel level, int tick) {
         var runtime = com.yourname.radaraddon.munition.runtime.MunitionRuntime.get(level);
         if (logical.isEmpty()) {
@@ -123,11 +129,21 @@ final class HseCoverageCase {
             for (String key : List.of("closemissile_1tanshe","ordinance_missile")) {
                 var t = ForgeRegistries.ENTITY_TYPES.getValue(new net.minecraft.resources.ResourceLocation("radaraddon",key));
                 var e = t.m_20615_(level);
+                if (e instanceof com.yourname.radaraddon.ordnance.OrdinanceMissileEntity modular) {
+                    var parts = new byte[]{com.yourname.radaraddon.ordnance.OrdinanceModuleMap.MOTOR,
+                            com.yourname.radaraddon.ordnance.OrdinanceModuleMap.CHARGE,
+                            com.yourname.radaraddon.ordnance.OrdinanceModuleMap.NOSE};
+                    modular.setLayout(parts);
+                    modular.getPersistentData().m_128405_(com.yourname.radaraddon.ordnance.OrdinanceBallisticFlight.NBT_FUEL, 8);
+                    if (!com.yourname.radaraddon.ordnance.OrdinanceAssembly.eligible(modular))
+                        throw new IllegalStateException("modular fixture assembly not eligible");
+                }
                 e.m_6034_(800 + ids.size()*32,520,640);
                 e.m_20334_(2,0,0);
                 if(e instanceof net.minecraft.world.entity.projectile.Projectile proj) proj.m_5602_(level.m_6907_().get(0));
                 if(!level.m_7967_(e)) throw new IllegalStateException("logical spawn rejected " + key);
                 ids.add(e.m_20148_());
+                logicalOriginals.add(e);
             }
             born = tick;
             logical = List.copyOf(ids);
@@ -139,6 +155,8 @@ final class HseCoverageCase {
         if (tick-born >= 35) {
             log.accept("logical snapshots=" + snapshots.size() + "/" + logical.size());
             for(UUID id : logical) runtime.campaignIntercept(id);
+            for(Entity e : logicalOriginals) if (!e.m_213877_()) e.m_146870_();
+            logicalOriginals.clear();
             finished = 1;
             log.accept("coverage fixture finished");
         }

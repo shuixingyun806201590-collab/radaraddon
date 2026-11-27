@@ -22,9 +22,11 @@ final class HseImpactCase {
     private Entity projectile;
     private Vec3 center;
     private boolean done;
+    private HseCostCase cost;
     HseImpactCase(Consumer<String> log) { this.log = log; }
 
     void tick(ServerLevel level, int tick) {
+        if (cost != null) { cost.tick(level,tick); return; }
         if (done || tick < 50) return;
         if (start == 0) {
             start = tick;
@@ -75,7 +77,12 @@ final class HseImpactCase {
         log.accept("impact result stage="+stage+" removedAt="+firstRemoved+" destroyed="+destroyed+
                 " count="+destroyed.size()+"/"+cells.size());
         if (!projectile.m_213877_()) projectile.m_146870_();
-        if (stage == 1) { done=true; log.accept("impact fixture finished"); return; }
+        if (stage == 1) {
+            done=true;
+            if ("candidate".equals(System.getProperty("hse.bench"))) cost=new HseCostCase(log);
+            else log.accept("impact fixture finished");
+            return;
+        }
         cells.clear();
         stage++;
         start=firstRemoved=0;

@@ -54,6 +54,10 @@ public class HseBenchProbe {
         try {
             if (Boolean.getBoolean("hse.impacts")) {
                 if (impacts == null) impacts = new HseImpactCase(this::log);
+                if (role.equals("candidate")) {
+                    if (coverage == null) coverage = new HseCoverageCase(this::log);
+                    coverage.logicalOnly(level,serverAge);
+                }
                 impacts.tick(level,serverAge);
                 return;
             }
@@ -119,7 +123,7 @@ public class HseBenchProbe {
     @SubscribeEvent public void render(TickEvent.RenderTickEvent event) {
         if (failed || event.phase != TickEvent.Phase.END || !role.equals("candidate")) return;
         var mc = Minecraft.m_91087_();
-        if (visualsComplete && Boolean.getBoolean("hse.coverage")) {
+        if ((visualsComplete && Boolean.getBoolean("hse.coverage")) || Boolean.getBoolean("hse.impacts")) {
             try { if(coverage != null) coverage.frame(); }
             catch (ReflectiveOperationException ex) { failed=true; log("FAIL " + ex); }
             return;

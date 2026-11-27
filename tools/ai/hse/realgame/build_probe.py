@@ -29,6 +29,7 @@ def run():
             cp.append(lib / artifact["path"])
     # The universal jar holds Forge events, the patched client holds its Minecraft methods.
     cp.append(lib / f"net/minecraftforge/forge/{forge}/forge-{forge}-universal.jar")
+    cp.append(lib / f"net/minecraftforge/fmlcore/{forge}/fmlcore-{forge}.jar")
     cp.append(lib / f"net/minecraftforge/javafmllanguage/{forge}/javafmllanguage-{forge}.jar")
     with TemporaryDirectory() as tmp:
         work = Path(tmp)
@@ -43,6 +44,9 @@ def run():
         impact = work / "HseImpactCase.java"
         shutil.copyfile(Path(__file__).with_name(impact.name + ".txt"), impact)
         sources.append(str(impact))
+        cost = work / "HseCostCase.java"
+        shutil.copyfile(Path(__file__).with_name(cost.name + ".txt"), cost)
+        sources.append(str(cost))
         carrier = Path(__file__).with_name("HseCarrierCase.java.txt")
         if carrier.is_file():
             target = work / "HseCarrierCase.java"
