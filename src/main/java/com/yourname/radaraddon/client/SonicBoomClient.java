@@ -40,13 +40,12 @@ import java.util.Map;
  * - Boom: every VS craft and this mod's rounds keep a 20 s flight path (SonicBoomTrack); the listener hears the shock
  *   when the Mach cone of a supersonic stretch sweeps the camera, once per pass, as a single crack (user 10-30: "应该只音爆一次"),
  *   loudness by Mach, body length and distance. The pilot of that craft hears nothing; subsonic bodies never boom.
- * - Vapour: a transonic condensation cone rides the hull while it flies at about Mach 0.93-1.05, thicker in rain or
+ * - Vapour: a transonic condensation cone rides the hull while it flies at about Mach 1.00-1.06, thicker in rain or
  *   over water and thinner high up: a milky cone drawn by SonicVapourRenderer.
  * - Dust: a low, fast pass throws up dust (spray over water) along its ground track (SonicDustParticle).
  * SB-02 (user 10-27: no boom was ever heard): Mach 1 is a game-scale 100 m/s ("MC和现实本来就要缩比例 大概是100m/s"; AI jets
  * cruise at 48-55 m/s and no craft here reached the real 340), and a craft whose vapour cloud shows booms ("只要有那个音爆云效果你
- * 就响"): heard after distance / c (at most 3 s), the pilot's own muffled. Speed is sampled on the tick clock from the ship's tick
- * transform (render transforms move per frame and read frame jitter as speed); rounds are the chaseable munitions only (no
+ * 就响"): heard after distance / c (at most 3 s), the pilot's own muffled. VS reports velocity in blocks per second; tick transforms locate the source of each wave; rounds are the chaseable munitions only (no
  * bullets), at most MAX_BOOMS_PER_S new booms a second.
  * Top-level class, no inner types.
  */
@@ -144,9 +143,9 @@ public final class SonicBoomClient {
 			t.length = longest;
 			t.seen = tick;
 			Vec3 at = VS2ReflectionHelper.getTickPositionInWorld(ship);
-			if (at != null) t.add(now, at.x, at.y, at.z);
 			Vec3 vel = VS2ReflectionHelper.getShipVelocity(ship);
-			double cloud = vapour(level, id, id == rideId, t, pos, vel, yard, sx, sy, sz);
+			if (at != null) t.add(now, at.x, at.y, at.z, vel.length());
+			vapour(level, id, id == rideId, t, pos, vel, yard, sx, sy, sz);
 			dust(level, t, pos, sx, sy, sz);
 			if (t.barrier(now, t.speed() >= soundMps)) barrier(level, t, id == rideId, cam, pos, now);
 			if (id != rideId) listen(level, t, cam, now, from, "#" + id);

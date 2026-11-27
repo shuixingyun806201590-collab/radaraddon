@@ -73,6 +73,14 @@ public class BoomHarness {
     System.out.println("JITTER_N "+jit.size());
     SonicBoomTrack sp=new SonicBoomTrack(); for(int n=0;n<40;n++){ int seen=(n%4==3)?n-1:n; sp.add(n/20.0,gv*seen/20.0,60,0); }
     System.out.printf("JITTER_SPEED %.1f%n",sp.speed());
+    SonicBoomTrack vs=new SonicBoomTrack(); int falseShock=0;
+    for(int n=0;n<450;n++) {
+      double t=n/20.0; vs.add(t,-1000+200*t,60,0,85);
+      if(vs.boom(0,0,0,t-0.05,t,100)!=null) falseShock++;
+    }
+    System.out.printf("VS_SUB %.1f%nVS_FALSE %d%n",vs.speed(),falseShock);
+    vs.add(23,999,60,0,103);
+    System.out.printf("VS_SONIC %.1f%n",vs.speed());
     // barrier: rising edge once, 6 s gap, again after the gap; delay distance / c capped at 3 s
     SonicBoomTrack b=new SonicBoomTrack(); int edges=0; for(int n=0;n<200;n++){ double t=n/20.0; boolean on=(n>=10&&n<30)||(n>=40&&n<60)||(n>=170&&n<190); if(b.barrier(t,on))edges++; }
     System.out.println("BARRIER_N "+edges);
@@ -142,6 +150,7 @@ def main():
           "vapour cone only from Mach 1 (100 m/s) to 1.06, none below Mach 1, thinner high up and in dry air")
     check(val("JITTER_N") == 1, "Mach 1.3 pass with every 4th client update missed still booms once (path speed over the window)")
     check(abs(val("JITTER_SPEED") - 130) < 15, "recent speed (median of 5 steps) rides through a missed update (cloud does not flicker)")
+    check(val("VS_SUB")==85 and val("VS_FALSE")==0 and val("VS_SONIC")==103, "VS physics speed governs cone and shock even when snapshot deltas disagree")
     check(val("BARRIER_N") == 2, "vapour onset booms once, not again within 6 s, again on a later onset")
     check(abs(val("DELAY_150") - 1.5) < 1e-9 and abs(val("DELAY_900") - 3.0) < 1e-9, "vapour boom heard after distance / c, at most 3 s")
     check(val("QUIET_N") == 0, "a cone boom of the same pass is quiet after a vapour-onset boom")

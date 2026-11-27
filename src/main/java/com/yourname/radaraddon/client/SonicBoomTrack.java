@@ -39,6 +39,10 @@ public final class SonicBoomTrack {
 
     private final double[] t = new double[CAP], x = new double[CAP], y = new double[CAP], z = new double[CAP], v = new double[CAP];
     private int head, count;
+    // Present only for VS ships. Keep the speed at emission even after the ship slows down.
+    private double[] measured;
+    private double[] arrivals;
+    private final double[] speedWindow = new double[SPEED_SAMPLES];
     /** Emission time of the last boom this listener heard from this body. */
     double lastBoomEmit = Double.NEGATIVE_INFINITY;
     /** Body length in metres (blocks): bigger bodies make louder, longer N-waves. */
@@ -51,6 +55,11 @@ public final class SonicBoomTrack {
 
     /** Appends a sample; speed comes from the previous sample (m/s). Samples must be in time order. */
     public void add(double time, double px, double py, double pz) {
+        add(time, px, py, pz, Double.NaN);
+    }
+
+    /** VS velocity is in blocks per second and remains valid between position snapshots. */
+    public void add(double time, double px, double py, double pz, double physicsSpeed) {
         double speed = 0;
         if (count > 0) {
             int p = index(count - 1);
@@ -58,9 +67,17 @@ public final class SonicBoomTrack {
             if (dt <= 1e-4) return;
             double dx = px - x[p], dy = py - y[p], dz = pz - z[p];
             speed = Math.sqrt(dx * dx + dy * dy + dz * dz) / dt;
-            if (count == 1) v[p] = speed;
+            if (count == 1 && (measured == null || !Double.isFinite(measured[p]))) v[p] = speed;
         }
         int i = index(count);
+        if (Double.isFinite(physicsSpeed)) {
+            if (measured == null) {
+                measured = new double[CAP];
+                java.util.Arrays.fill(measured, Double.NaN);
+            }
+            speed = physicsSpeed;
+        }
+        if (measured != null) measured[i] = physicsSpeed;
         if (count == CAP) head = (head + 1) % CAP; else count++;
         t[i] = time; x[i] = px; y[i] = py; z[i] = pz; v[i] = speed;
     }
@@ -88,9 +105,11 @@ public final class SonicBoomTrack {
     public double speed() {
         int n = Math.min(count, SPEED_SAMPLES);
         if (n == 0) return 0;
-        double[] w = new double[n];
+        int newest = index(count - 1);
+        if (measured != null && Double.isFinite(measured[newest])) return measured[newest];
+        double[] w = speedWindow;
         for (int k = 0; k < n; k++) w[k] = v[index(count - 1 - k)];
-        java.util.Arrays.sort(w);
+        java.util.Arrays.sort(w, 0, n);
         return n % 2 == 1 ? w[n / 2] : (w[n / 2 - 1] + w[n / 2]) / 2;
     }
 
@@ -102,7 +121,8 @@ public final class SonicBoomTrack {
      */
     public double[] boom(double px, double py, double pz, double from, double to, double c) {
         if (count < 2 * WINDOW + 1) return null;
-        double[] a = new double[count];
+        if (arrivals == null) arrivals = new double[CAP];
+        double[] a = arrivals;
         for (int k = 0; k < count; k++) {
             int i = index(k);
             double dx = px - x[i], dy = py - y[i], dz = pz - z[i];
@@ -112,7 +132,7 @@ public final class SonicBoomTrack {
         for (int k = WINDOW; k < count - WINDOW; k++) {
             int i = index(k);
             if (a[k] <= from - LATE_S || a[k] > to || a[k] < quietUntil || t[i] <= lastBoomEmit + SAME_SHOCK_S) continue;
-            double speed = pathSpeed(k);
+            double speed = measured != null && Double.isFinite(measured[i]) ? measured[i] : pathSpeed(k);
             if (!(speed > c)) continue;
             boolean min = true;
             for (int j = k - WINDOW; j <= k + WINDOW && min; j++) if (j != k && a[j] < a[k]) min = false;
