@@ -1,0 +1,12 @@
+role=base dt=0 age=0 x=28800.8000 y=280.0000 z=32000.2500 speed=2.320 loaded=false
+role=base dt=1 age=0 x=28800.8000 y=280.0000 z=32000.2500 speed=2.320 loaded=false
+role=base dt=2 age=0 x=28800.8000 y=280.0000 z=32000.2500 speed=2.320 loaded=false
+role=base dt=3 age=0 x=28800.8000 y=280.0000 z=32000.2500 speed=2.320 loaded=false
+role=base dt=4 age=0 x=28800.8000 y=280.0000 z=32000.2500 speed=2.320 loaded=false
+role=base dt=5 age=0 x=28800.8000 y=280.0000 z=32000.2500 speed=2.320 loaded=false
+role=candidate dt=0 age=0 x=28800.8000 y=280.0000 z=32000.2500 speed=2.320 loaded=false
+role=candidate dt=1 age=1 x=28803.1200 y=280.0000 z=32000.2500 speed=2.297 loaded=false
+role=candidate dt=2 age=2 x=28805.4168 y=279.9500 z=32000.2500 speed=2.276 loaded=false
+role=candidate dt=3 age=3 x=28807.6906 y=279.8505 z=32000.2500 speed=2.256 loaded=false
+role=candidate dt=4 age=4 x=28809.9417 y=279.7020 z=32000.2500 speed=2.237 loaded=false
+role=candidate dt=5 age=5 x=28812.1703 y=279.5050 z=32000.2500 speed=2.220 loaded=false

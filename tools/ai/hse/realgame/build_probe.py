@@ -36,9 +36,15 @@ def run():
         shutil.copyfile(Path(__file__).with_name(source.name+".txt"),source)
         coverage = work / "HseCoverageCase.java"
         shutil.copyfile(Path(__file__).with_name(coverage.name + ".txt"), coverage)
+        sources = [str(source), str(coverage)]
+        carrier = Path(__file__).with_name("HseCarrierCase.java.txt")
+        if carrier.is_file():
+            target = work / "HseCarrierCase.java"
+            shutil.copyfile(carrier, target)
+            sources.append(str(target))
         classes = work / "classes"
         subprocess.run(["javac","-encoding","UTF-8","--release","17","-proc:none",
-                        "-cp",os.pathsep.join(map(str,cp)),"-d",str(classes),str(source),str(coverage)],check=True)
+                        "-cp",os.pathsep.join(map(str,cp)),"-d",str(classes),*sources],check=True)
         args.output.parent.mkdir(parents=True,exist_ok=True)
         with zipfile.ZipFile(args.output,"w",zipfile.ZIP_DEFLATED) as z:
             for file in classes.rglob("*.class"): z.write(file,file.relative_to(classes))

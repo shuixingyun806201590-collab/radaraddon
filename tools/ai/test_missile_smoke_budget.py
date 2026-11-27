@@ -73,6 +73,14 @@ public class SmokeBudgetCheck {
         check(reserve(world, 0, logical.hashCode(), 0, 134), "native emitter admitted");
         check(MissileSmokeBudget.tryReserve(world, 0, logical, 0, 0, 0, 1, 134), "logical and numeric IDs cannot alias");
         check(!MissileSmokeBudget.tryReserve(world, 0, logical, 3, 0, 0, 1, 134), "same logical ID cannot emit twice");
+        MissileSmokeBudget.clear();
+        check(MissileSmokeBudget.reserveBurst(world, 13, 4, 360), "large Bread sprites admitted at any phase");
+        check(MissileSmokeBudget.reserveBurst(world, 13, 8, 120), "small Bread sprites share admission");
+        check(!MissileSmokeBudget.reserveBurst(world, 13, 245, 120), "shared tick cap");
+        check(MissileSmokeBudget.reserveBurst(world, 272, 1, 1), "gap over 256 ticks");
+        check(MissileSmokeBudget.reservedAlive() == 5, "large animation still reserved");
+        check(MissileSmokeBudget.reserveBurst(world, 373, 1, 1), "large expiry");
+        check(MissileSmokeBudget.reservedAlive() == 1, "all old sprites released");
         System.out.println("PASS: emission/alive caps, expiry, distance sampling, world reset, invalid input");
     }
 }

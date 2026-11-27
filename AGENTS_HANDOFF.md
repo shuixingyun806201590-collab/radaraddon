@@ -4,6 +4,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
+- [HSE 三卡整合](docs/ai/tasks/2026-11-27-hse-integration.md)；独立工作树 D:/5-hse-20261127，单实例 WSL 台架验证，未部署。
 - PBL / Claude：[物理基准](docs/ai/tasks/2026-11-20-pbl-physics-benchmark.md) `feat/pbl`，独立 `pbl/`，不进 radaraddon 构建、不部署。
 - [GPT/BSL](docs/ai/tasks/bsl84.md)
 - 回放 / GPT：[OBS-09](docs/ai/tasks/2026-11-07-replay-battle-view.md) 战地录像库补绘/种子采样，20km粗图，实机待验。

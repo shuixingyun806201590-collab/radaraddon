@@ -32,6 +32,7 @@ final class HseCoverageCase {
             var tag = stage == 0 ? WeaponEchoTags.VISIBLE : ChunkFreeWeapons.TAG;
             types = new ArrayList<>();
             ForgeRegistries.ENTITY_TYPES.tags().getTag(tag).forEach(types::add);
+            if (stage == 0) types.removeIf(t -> t.m_204039_(WeaponEchoTags.EXEMPT));
             types.sort(Comparator.comparing(t -> ForgeRegistries.ENTITY_TYPES.getKey(t).toString()));
             log.accept("coverage stage=" + stage + " types=" + types.size());
         }
@@ -42,18 +43,23 @@ final class HseCoverageCase {
             for (; index < end; index++) {
                 EntityType<?> t = types.get(index);
                 String key = ForgeRegistries.ENTITY_TYPES.getKey(t).toString();
-                Entity e = t.m_20615_(level);
-                if(e == null) { failures.add(key); continue; }
-                // Spectator is at (0,450,0), looking south and 15 degrees up.
-                double x = stage == 0 ? (index % 8 - 3.5)*3 : 60000 + index*128;
-                double z = stage == 0 ? 360 : 80000;
-                e.m_6034_(x, stage == 0 ? 548 : 800, z);
-                e.m_20334_(stage == 0 ? 0 : 2,0,0);
-                boolean loaded = level.m_7726_().m_7131_(((int)Math.floor(x)) >> 4,((int)z) >> 4) != null;
-                if (!level.m_7967_(e)) { failures.add(key); log.accept("add rejected " + key); continue; }
-                if (stage == 1 && loaded) { failures.add(key); log.accept("unexpected loaded " + key); }
-                live.add(e);
-                group.put(e.m_20148_(),key);
+                try {
+                    Entity e = t.m_20615_(level);
+                    if(e == null) { failures.add(key); continue; }
+                    // Spectator is at (0,450,0), looking south and 15 degrees up.
+                    double x = stage == 0 ? (index % 8 - 3.5)*3 : 60000 + index*128;
+                    double z = stage == 0 ? 360 : 80000;
+                    e.m_6034_(x, stage == 0 ? 548 : 800, z);
+                    e.m_20334_(stage == 0 ? 0 : 2,0,0);
+                    boolean loaded = level.m_7726_().m_7131_(((int)Math.floor(x)) >> 4,((int)z) >> 4) != null;
+                    if (!level.m_7967_(e)) { failures.add(key); log.accept("add rejected " + key); continue; }
+                    if (stage == 1 && loaded) { failures.add(key); log.accept("unexpected loaded " + key); }
+                    live.add(e);
+                    group.put(e.m_20148_(),key);
+                } catch (RuntimeException ex) {
+                    failures.add(key);
+                    log.accept("spawn error " + key + " " + ex);
+                }
             }
             requested = Map.copyOf(group);
             return;
@@ -72,7 +78,10 @@ final class HseCoverageCase {
                 log.accept("no proxy " + entry.getValue() + " row=" + received.contains(entry.getKey()));
             }
         }
-        for (Entity e : live) e.m_146870_();
+        for (Entity e : live) {
+            try { e.m_146870_(); }
+            catch (RuntimeException ex) { log.accept("cleanup error " + requested.get(e.m_20148_()) + " " + ex); }
+        }
         requested = Map.of();
         live.clear();
         if(index >= types.size()) {

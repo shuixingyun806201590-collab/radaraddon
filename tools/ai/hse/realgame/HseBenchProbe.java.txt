@@ -20,7 +20,8 @@ public class HseBenchProbe {
     private final String role = System.getProperty("hse.bench", "");
     private final Path trace = Path.of("hse-probe.txt");
     private Entity missile;
-    private HseCoverageCase coverage;
+    private volatile HseCoverageCase coverage;
+    private volatile boolean visualsComplete;
     private volatile int serverAge;
     private int rangeIndex, frame, lastShotTick = -1;
     private int nextBurst = 100;
@@ -46,7 +47,7 @@ public class HseBenchProbe {
         if (level.m_6907_().isEmpty()) return;
         ++serverAge;
         try {
-            if (Boolean.getBoolean("hse.coverage") && role.equals("candidate")) {
+            if (visualsComplete && Boolean.getBoolean("hse.coverage") && role.equals("candidate")) {
                 if (coverage == null) coverage = new HseCoverageCase(this::log);
                 coverage.server(level,serverAge);
             }
@@ -85,7 +86,7 @@ public class HseBenchProbe {
     @SubscribeEvent public void render(TickEvent.RenderTickEvent event) {
         if (failed || event.phase != TickEvent.Phase.END || !role.equals("candidate")) return;
         var mc = Minecraft.m_91087_();
-        if (Boolean.getBoolean("hse.coverage")) {
+        if (visualsComplete && Boolean.getBoolean("hse.coverage")) {
             try { if(coverage != null) coverage.frame(); }
             catch (ReflectiveOperationException ex) { failed=true; log("FAIL " + ex); }
             return;
@@ -118,7 +119,7 @@ public class HseBenchProbe {
                 frame = 0;
                 lastShotTick = -1;
                 nextBurst = serverAge + 365;
-                if (rangeIndex == RANGES.length) log("visual fixture finished");
+                if (rangeIndex == RANGES.length) { visualsComplete = true; log("visual fixture finished"); }
             }
         } catch (ReflectiveOperationException | RuntimeException ex) { failed=true; log("FAIL " + ex); }
     }
