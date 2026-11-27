@@ -1,6 +1,9 @@
 package com.yourname.radaraddon.dhground.client;
 
 import java.util.Locale;
+import java.lang.management.ManagementFactory;
+import java.lang.management.ThreadInfo;
+import java.lang.management.ThreadMXBean;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.locks.LockSupport;
 
@@ -11,7 +14,10 @@ import java.util.concurrent.locks.LockSupport;
 final class DhGroundStallSampler {
     static final long THRESHOLD=80_000_000L, MAX_INTERVAL=2_000_000_000L, PERIOD=30_000_000L;
     static final int LIMIT=256, DEPTH=24;
+    // Additional lock-owner evidence is opt-in; no all-thread dumps or lock-monitoring changes.
+    private static final boolean LOCK_OWNER=Boolean.getBoolean("radar.farmesh.trace.lockOwner");
     private final Thread target;
+    private long ownerFrame=Long.MIN_VALUE;
     private final long origin;
     private final ConcurrentLinkedQueue<String> samples=new ConcurrentLinkedQueue<>();
     private volatile long sky;
@@ -38,11 +44,18 @@ final class DhGroundStallSampler {
                 Thread.State state=target.getState();
                 StackTraceElement[] stack=target.getStackTrace();
                 long end=System.nanoTime();
+                String owner="";
+                if(LOCK_OWNER && state==Thread.State.WAITING && ownerFrame!=s && end-t<5_000_000L && isDhReadLock(stack)) {
+                    ownerFrame=s;
+                    owner=ownerEvidence(target);
+                    end=System.nanoTime();
+                }
                 if(active && sky==s && end-s<MAX_INTERVAL) {
                     StringBuilder b=new StringBuilder(String.format(Locale.ROOT,
                         "sample t=%.3fs frame_start=%.3fs elapsed=%.1fms capture=%.1fms state=%s%n",
                         (t-origin)/1e9,(s-origin)/1e9,(t-s)/1e6,(end-t)/1e6,state));
                     for(int i=0;i<Math.min(DEPTH,stack.length);i++) b.append("  at ").append(stack[i]).append('\n');
+                    b.append(owner);
                     samples.add(b.toString());
                     n++;
                 }
@@ -50,10 +63,37 @@ final class DhGroundStallSampler {
             LockSupport.parkNanos(PERIOD);
         }
     }
+    static boolean isDhReadLock(StackTraceElement[] stack) {
+        boolean readLock=false, dhGrid=false;
+        for (var e:stack) {
+            if(e.getClassName().equals("java.util.concurrent.locks.ReentrantReadWriteLock$ReadLock") && e.getMethodName().equals("lock")) readLock=true;
+            if(e.getClassName().startsWith("com.seibel.distanthorizons.") && e.getClassName().endsWith("MovableGridRingList")) dhGrid=true;
+        }
+        return readLock && dhGrid;
+    }
+    private static String ownerEvidence(Thread target) {
+        try {
+            ThreadMXBean bean=ManagementFactory.getThreadMXBean();
+            ThreadInfo waiter=bean.getThreadInfo(target.getId(),DEPTH);
+            if(waiter==null || !isDhReadLock(waiter.getStackTrace()) || waiter.getLockOwnerId()<0)
+                return "  lock-owner: unavailable or wait changed\n";
+            ThreadInfo owner=bean.getThreadInfo(waiter.getLockOwnerId(),DEPTH);
+            if(owner==null) return "  lock-owner: no live thread info\n";
+            ThreadInfo again=bean.getThreadInfo(target.getId(),0);
+            if(again==null || again.getLockOwnerId()!=waiter.getLockOwnerId() || !java.util.Objects.equals(again.getLockInfo(),waiter.getLockInfo()))
+                return "  lock-owner: wait changed during capture\n";
+            StringBuilder b=new StringBuilder("  lock-owner candidate (non-atomic) state=").append(owner.getThreadState()).append('\n');
+            for(var frame:owner.getStackTrace()) b.append("    at ").append(frame).append('\n');
+            return b.toString();
+        } catch(RuntimeException | LinkageError unavailable) {
+            return "  lock-owner: inspection unavailable\n";
+        }
+    }
     String report() {
         StringBuilder b=new StringBuilder("\n== Optional slow-frame stacks (observational, not CPU percentages) ==\n");
         b.append("Captured ").append(samples.size()).append(" of at most ").append(LIMIT)
             .append("; threshold 80ms; intervals >=2s ignored; capture may perturb timings.\n");
+        b.append("Optional DH lock-owner capture: ").append(LOCK_OWNER).append("; one attempt per interval, owner may be unavailable.\n");
         for(String s:samples) b.append(s);
         return b.toString();
     }
