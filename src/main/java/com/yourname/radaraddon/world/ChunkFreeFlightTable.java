@@ -5,5 +5,5 @@ import java.util.concurrent.ConcurrentHashMap;
 
 final class ChunkFreeFlightTable {
     final ConcurrentHashMap<UUID, ChunkFreeFlightEntry> entries = new ConcurrentHashMap<>();
-    long overflow, contacts, forcedRemoval, missingSamples, visualPending;
+    long overflow, contacts, forcedRemoval, missingSamples, visualPending, hitFailures;
 }
