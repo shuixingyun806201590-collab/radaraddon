@@ -28,7 +28,7 @@ def clean(s):
 
 P_ROOTS={"Projectile","AbstractArrow","ThrowableProjectile","ThrowableItemProjectile","ThrownItemProjectile",
          "AbstractHurtingProjectile","Fireball","SmallFireball","LargeFireball","AbstractCannonProjectile",
-         "AbstractBigCannonProjectile","AbstractAutocannonProjectile","AbstractCannonTorpedoProjectile",
+         "AbstractBigCannonProjectile","FuzedBigCannonProjectile","APShotProjectile","AbstractAutocannonProjectile","AbstractCannonTorpedoProjectile",
          "AbstractCannonShellProjectile","AbstractCannonShell"}
 N_ROOTS={"Entity","LivingEntity","Mob","PathfinderMob","Monster","Animal","ArmorStand","Player",
          "FlyingMob","AbstractHorse","TamableAnimal","AgeableMob","ContraptionEntity","AbstractContraptionEntity",

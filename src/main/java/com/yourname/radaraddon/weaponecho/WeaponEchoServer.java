@@ -21,7 +21,7 @@ import net.minecraftforge.event.server.ServerStoppedEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
-import java.lang.ref.WeakReference;
+
 import java.util.*;
 
 /** Read-only presentation of entities outside native tracking, with bounded interest state. */
@@ -39,16 +39,17 @@ public final class WeaponEchoServer {
                 && WARNED.add(e.getType().toShortString()))RadarAddonMod.LOGGER.warn("[HSE-VIS-2] unclassified projectile {}",e.getType());
         if(!WeaponEchoTags.visible(e)||MunitionRuntime.managed(e))return;
         var w=world(l);
-        if(w.active.containsKey(e.getUUID()))return;
-        if(w.active.size()>=WeaponEchoPolicy.MAX_ACTIVE){w.active.remove(w.active.keySet().iterator().next());w.overflow++;}
-        w.active.put(e.getUUID(),new WeakReference<>(e));
+        if(w.byId.containsKey(e.getUUID()))return;
+        if(w.active.size()>=WeaponEchoPolicy.MAX_ACTIVE){w.remove(0);w.overflow++;}
+        var entry = new WeaponEchoCandidate(e);
+        w.byId.put(entry.id, entry);
+        w.active.add(entry);
     }
     @SubscribeEvent public static void leave(EntityLeaveLevelEvent event){
         if(!(event.getLevel() instanceof ServerLevel l))return;
         var w=WORLDS.get(l);if(w==null)return;
-        UUID id=event.getEntity().getUUID();var ref=w.active.get(id);
-        if(ref!=null&&ref.get()==event.getEntity())w.active.remove(id);
-        for(var a:w.audience.values()){a.nativeTracking.remove(id);a.stopped.remove(id);}
+        UUID id=event.getEntity().getUUID();var ref=w.byId.get(id);
+        if(ref!=null && ref.get()==event.getEntity()) w.remove(w.active.indexOf(ref));
     }
     // FLY-1 corrected the original card's chunk-sent assumption. Track actual Forge entity
     // start/stop notifications, rather than infer entity tracking from terrain visibility.
@@ -56,15 +57,15 @@ public final class WeaponEchoServer {
         if(!(event.getEntity() instanceof ServerPlayer player)||!(event.getTarget().level() instanceof ServerLevel l)
                 ||!VsPhysics.isLiveLevel(l)||!WeaponEchoTags.visible(event.getTarget()))return;
         var a=world(l).audience.computeIfAbsent(player.getUUID(),k->new WeaponEchoAudience());
-        a.nativeTracking.add(event.getTarget().getUUID());a.stopped.remove(event.getTarget().getUUID());
+        a.nativeTracking.add(event.getTarget().getUUID());
     }
     @SubscribeEvent public static void stop(PlayerEvent.StopTracking event){
         if(!(event.getEntity() instanceof ServerPlayer player)||!(event.getTarget().level() instanceof ServerLevel l))return;
         var w=WORLDS.get(l);if(w==null)return;var a=w.audience.get(player.getUUID());if(a==null)return;
-        UUID id=event.getTarget().getUUID();if(a.nativeTracking.remove(id))a.stopped.put(id,l.getGameTime());
+        a.nativeTracking.remove(event.getTarget().getUUID());
     }
-    private static WeaponEchoRow sample(Entity e){
-        Vec3 p=MunitionKinematics.worldPos(e),v=MunitionKinematics.worldDelta(e);
+    private static WeaponEchoRow sample(Entity e, Vec3 p){
+        Vec3 v=MunitionKinematics.worldDelta(e);
         double yaw=Math.toRadians(e.getYRot()),pitch=Math.toRadians(e.getXRot());
         Vec3 dir=MunitionKinematics.toWorldDir(e,new Vec3(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)));
         float yr=(float)Math.toDegrees(Math.atan2(dir.x,dir.z)),xr=(float)Math.toDegrees(Math.atan2(dir.y,Math.hypot(dir.x,dir.z)));
@@ -74,47 +75,73 @@ public final class WeaponEchoServer {
     @SubscribeEvent public static void tick(TickEvent.LevelTickEvent event){
         if(event.phase!=TickEvent.Phase.END||!(event.level instanceof ServerLevel l)||!VsPhysics.isLiveLevel(l))return;
         var w=WORLDS.get(l);if(w==null)return;
-        if(w.active.isEmpty()&&w.audience.isEmpty()){WORLDS.remove(l);return;}
-        long now=l.getGameTime();
-        w.samples.clear();
-        for(var it=w.active.entrySet().iterator();it.hasNext();){
-            var en=it.next();Entity e=en.getValue().get();
-            if(e==null||!e.isAlive()||e.level()!=l||!e.isAddedToWorld()||MunitionRuntime.managed(e)||!WeaponEchoTags.visible(e)){it.remove();continue;}
-            var row=sample(e);if(row.valid())w.samples.put(en.getKey(),row);
+        long now = l.getGameTime();
+        for (int i = w.active.size() - 1; i >= 0; i--) {
+            Entity e = w.active.get(i).get();
+            if (e == null || !e.isAlive() || e.level() != l || !e.isAddedToWorld()
+                    || MunitionRuntime.managed(e) || !WeaponEchoTags.visible(e)) w.remove(i);
         }
-        w.players.clear();
-        for(ServerPlayer player:l.players()){
-            UUID pid=player.getUUID();w.players.add(pid);
-            var a=w.audience.computeIfAbsent(pid,k->new WeaponEchoAudience());
-            a.stopped.entrySet().removeIf(en->now-en.getValue()>=WeaponEchoPolicy.TRACK_GRACE||!w.active.containsKey(en.getKey()));
-            a.nativeTracking.retainAll(w.active.keySet());
-            a.candidates.clear();a.wanted.clear();a.updates.clear();a.removals.clear();
-            for(var en:w.active.entrySet()){
-                UUID id=en.getKey();Entity e=en.getValue().get();WeaponEchoRow row=w.samples.get(id);
-                if(e==null||row==null)continue;
-                Long stopped=a.stopped.get(id);
-                if(!WeaponEchoPolicy.wantsEcho(a.nativeTracking.contains(id),false,stopped==null?Long.MAX_VALUE:now-stopped))continue;
-                boolean owner=e instanceof Projectile q&&q.getOwner()==player;
-                double distance=player.distanceToSqr(row.x(),row.y(),row.z());
-                int interval=MunitionSyncPolicy.interval(distance,owner);if(interval==0)continue;
-                a.candidates.add(new WeaponEchoCandidate(e,row,distance,interval));
+        var players = l.players();
+        for (int i = 0; i < players.size(); i++) {
+            ServerPlayer player = players.get(i);
+            var a = w.audience.get(player.getUUID());
+            if (a == null) {
+                if (w.active.isEmpty()) continue;
+                a = new WeaponEchoAudience();
+                w.audience.put(player.getUUID(), a);
             }
-            a.candidates.sort(Comparator.comparingDouble(WeaponEchoCandidate::distance));
-            int cap=Math.min(WeaponEchoPolicy.MAX_BATCH,a.candidates.size());w.limited+=a.candidates.size()-cap;
-            for(int i=0;i<cap;i++){
-                var candidate=a.candidates.get(i);UUID id=candidate.row().id();a.wanted.add(id);
-                Long old=a.lastSent.get(id);if(old==null||now-old>=candidate.interval()){a.updates.add(candidate.row());a.lastSent.put(id,now);}
-            }
-            for(var it=a.lastSent.entrySet().iterator();it.hasNext();){
-                var en=it.next();if(a.wanted.contains(en.getKey()))continue;
-                if(a.removals.size()>=WeaponEchoPolicy.MAX_BATCH)break;
-                a.removals.add(en.getKey());it.remove();
-            }
-            if(!a.updates.isEmpty()||!a.removals.isEmpty())
-                MunitionNetwork.sendEcho(player,new WeaponEchoPacket(l.dimension().location(),now,a.updates,a.removals));
+            sync(l, w, a, player, now);
         }
-        w.audience.keySet().retainAll(w.players);
-        if(w.active.isEmpty() && w.audience.values().stream().allMatch(a->a.lastSent.isEmpty()))WORLDS.remove(l);
+        if (w.active.isEmpty()) WORLDS.remove(l);
+    }
+
+    private static void sync(ServerLevel level, WeaponEchoWorld world, WeaponEchoAudience a,
+                             ServerPlayer player, long now) {
+        for (int i = 0; i < world.active.size(); i++) {
+            var entry = world.active.get(i);
+            if (!WeaponEchoPolicy.wantsEcho(a.nativeTracking.contains(entry.id), false)) continue;
+            Entity entity = entry.get();
+            if (entity == null) continue;
+            Vec3 position = entry.worldPosition(entity, now);
+            double distance = player.distanceToSqr(position.x, position.y, position.z);
+            boolean owner = entity instanceof Projectile q && q.getOwner() == player;
+            int interval = MunitionSyncPolicy.interval(distance, owner);
+            if (interval != 0 && !a.offer(entry, distance, interval)) world.limited++;
+        }
+        for (int i = a.known.size() - 1; i >= 0; i--) {
+            UUID id = a.known.get(i);
+            if (!a.selected(id)) {
+                a.known.remove(i);
+                a.lastSent.removeLong(id);
+                a.removals.add(id);
+            }
+        }
+        for (int i = 0; i < a.size; i++) {
+            var entry = a.nearest[i];
+            boolean known = a.lastSent.containsKey(entry.id);
+            if (known && now - a.lastSent.getLong(entry.id) < a.intervals[i]) continue;
+            Entity entity = entry.get();
+            if (entity == null) continue;
+            if (entry.sampleTick != now) {
+                entry.row = sample(entity, entry.worldPosition(entity, now));
+                entry.sampleTick = now;
+            }
+            if (!entry.row.valid()) continue;
+            if (!known) a.known.add(entry.id);
+            a.updates.add(entry.row);
+            a.lastSent.put(entry.id, now);
+        }
+        if (!a.updates.isEmpty() || !a.removals.isEmpty())
+            MunitionNetwork.sendEcho(player, new WeaponEchoPacket(level.dimension().location(), now, a.updates, a.removals));
+        a.reset();
+    }
+
+    @SubscribeEvent public static void dimension(PlayerEvent.PlayerChangedDimensionEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            ServerLevel previous = player.server.getLevel(event.getFrom());
+            var w = WORLDS.get(previous);
+            if (w != null) w.audience.remove(player.getUUID());
+        }
     }
     @SubscribeEvent public static void unload(LevelEvent.Unload event){if(event.getLevel() instanceof ServerLevel l)WORLDS.remove(l);}
     @SubscribeEvent public static void stopped(ServerStoppedEvent event){WORLDS.clear();WARNED.clear();}

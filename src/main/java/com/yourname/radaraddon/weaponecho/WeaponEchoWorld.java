@@ -1,11 +1,16 @@
 package com.yourname.radaraddon.weaponecho;
-import net.minecraft.world.entity.Entity;
-import java.lang.ref.WeakReference;
+
 import java.util.*;
+
 final class WeaponEchoWorld {
-    final LinkedHashMap<UUID,WeakReference<Entity>> active=new LinkedHashMap<>();
-    final Map<UUID,WeaponEchoAudience> audience=new HashMap<>();
-    final Map<UUID,WeaponEchoRow> samples=new HashMap<>();
-    final Set<UUID> players=new HashSet<>();
+    final ArrayList<WeaponEchoCandidate> active = new ArrayList<>();
+    final Map<UUID, WeaponEchoCandidate> byId = new HashMap<>();
+    final Map<UUID, WeaponEchoAudience> audience = new HashMap<>();
     long overflow, limited;
+
+    void remove(int index) {
+        var entry = active.remove(index);
+        byId.remove(entry.id);
+        for (var a : audience.values()) a.nativeTracking.remove(entry.id);
+    }
 }

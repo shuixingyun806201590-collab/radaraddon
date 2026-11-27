@@ -7,7 +7,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.ParticleTypes;
+import com.yourname.radaraddon.client.particle.HitGlowParticle;
+import com.yourname.radaraddon.init.ModParticles;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
@@ -44,24 +45,27 @@ public final class MunitionEventFx {
         double dist=cam.distanceToSqr(p.x(),p.y(),p.z());
         if(!MunitionPresentationPolicy.detachedFx(dist,world.hasChunkAt(BlockPos.containing(p.x(),p.y(),p.z()))))return;
         if(p.eventType()!=1)return;
-        int count=p.radius()<8?6:p.radius()<32?12:24;
-        // Preserve world size instead of a single tiny flash at long view distance.
-        // This is a render-only scale, not a change to any damage radius.
-        float scale=Math.max(1f,Math.min(32f,p.radius()*.35f));
-        var flash=mc.particleEngine.createParticle(ParticleTypes.EXPLOSION,p.x(),p.y(),p.z(),0,0,0);
-        if(flash!=null)flash.scale(scale);
-        if(MissileSmokeBudget.tryReserve(world,world.getGameTime(),p.id(),p.x(),p.y(),p.z(),count,80)) {
-            for(int i=0;i<count;i++) {
-                double angle=i*Math.PI*2/count;
-                double offset=Math.min(16,p.radius()*.2);
-                var smoke=mc.particleEngine.createParticle(ParticleTypes.CAMPFIRE_COSY_SMOKE,
-                        p.x()+Math.cos(angle)*offset,p.y(),p.z()+Math.sin(angle)*offset,
-                        Math.cos(angle)*.12,.10,Math.sin(angle)*.12);
-                if(smoke!=null)smoke.scale(Math.max(1f,scale*.5f));
+        double distance = Math.sqrt(dist);
+        // FarParticleCull draws beyond the camera far plane by pulling along the view ray.
+        // Scale at the displayed depth: a small far flash still subtends ~2 degrees.
+        double drawDepth = Math.min(distance, mc.gameRenderer.getDepthFar() * .62);
+        float halfSize = (float)Math.max(drawDepth * .018,
+                Math.min(48, Math.max(1.5, p.radius() * .55)) * drawDepth / Math.max(1, distance));
+        int count = p.radius() < 8 ? 6 : p.radius() < 32 ? 12 : 24;
+        int lifetime = 24 + Math.min(56, (int)p.radius());
+        if (MissileSmokeBudget.reserveBurst(world, world.getGameTime(), 1, 4)) {
+            burst(mc, p.x(), p.y(), p.z(), 0, 4, halfSize, halfSize * .65f, true);
+        }
+        if (MissileSmokeBudget.reserveBurst(world, world.getGameTime(), count, lifetime)) {
+            double spread = Math.max(p.radius() * .3, distance * .005);
+            for (int i = 0; i < count; i++) {
+                double angle = i * Math.PI * 2 / count;
+                burst(mc, p.x() + Math.cos(angle) * spread, p.y() + (i % 3) * spread * .3,
+                        p.z() + Math.sin(angle) * spread, .08 + .04 * (i % 3), lifetime,
+                        halfSize * .38f, halfSize * .9f, false);
             }
         }
         if(SOUNDS.size()<MAX_SOUNDS) {
-            double distance=Math.sqrt(dist);
             float volume=(float)Math.max(.05,Math.min(1.0,1.0/(1+distance/128)));
             // Non-positionally attenuated audio would be louder than nearby native sound; use the real source.
             // Move attenuation into the bounded volume curve for long-distance cosmetic playback.
@@ -69,6 +73,15 @@ public final class MunitionEventFx {
                     p.radius()<8?1.2f:p.radius()<32?1f:.8f,RandomSource.create(),false,0,
                     net.minecraft.client.resources.sounds.SoundInstance.Attenuation.NONE,p.x(),p.y(),p.z(),false);
             SOUNDS.add(new MunitionPendingSound(sound,ticks+(long)Math.ceil(distance/343*20)));
+        }
+    }
+    private static void burst(Minecraft mc, double x, double y, double z, double rise,
+                              int life, float start, float end, boolean flash) {
+        var particle = mc.particleEngine.createParticle(ModParticles.HIT_GLOW.get(), x, y, z, 0, rise, 0);
+        if (particle instanceof HitGlowParticle glow) {
+            glow.setup(life, start, end, flash ? 0xffdd98 : 0x726b65, flash ? 1f : .68f,
+                    flash, true, flash ? HitGlowParticle.SPRITE_GLOW : HitGlowParticle.SPRITE_DUST, false);
+            FarParticleCull.mark(glow, x, y, z);
         }
     }
     @SubscribeEvent public static void tick(TickEvent.ClientTickEvent e) {

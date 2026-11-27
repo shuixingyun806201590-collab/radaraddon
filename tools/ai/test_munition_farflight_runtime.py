@@ -258,7 +258,14 @@ def main(extra_files=()):
     S['com/yourname/radaraddon/flight/MissileTuning.java']='''package com.yourname.radaraddon.flight;
 public final class MissileTuning { public static MissileFlightScale get(net.minecraft.server.level.ServerLevel l){return MissileFlightScale.DEFAULT;} }'''
     files=[ROOT/'flight'/f'{n}.java' for n in ('MunitionProfile','MunitionState','FlightCommand','FlightGuidance','ControlSurfaceProfile','FlightMassCenters','FlightAssemblyInput','FlightAssemblyModule','FlightAssemblyEngine','EnvironmentSnapshot','FlightStepResult','FlightScratch','FlightKernelWork','FlightSample','FlightWrite')]
-    files += [ROOT/'flight/MissileFlightScale.java']
+    files += [ROOT/'flight/MissileFlightScale.java', ROOT/'munition/runtime/MunitionPresentationPolicy.java', ROOT/'vs2/WorldShipRayKind.java']
+    S['com/yourname/radaraddon/munition/runtime/MunitionRuntimeConfig.java']='package com.yourname.radaraddon.munition.runtime; public class MunitionRuntimeConfig {public static boolean defaultEnabled(){return true;}}'
+    S['com/yourname/radaraddon/weaponecho/FarExplosionEcho.java']='package com.yourname.radaraddon.weaponecho; public class FarExplosionEcho {public static void noteLogical(Object level,Object id,Object pos){}}'
+    S['com/yourname/radaraddon/munition/runtime/net/MunitionEventPacket.java']='package com.yourname.radaraddon.munition.runtime.net; public record MunitionEventPacket(Object dimension,long tick,java.util.UUID id,int kind,byte event,double x,double y,double z,float radius){}'
+    augment('com/yourname/radaraddon/munition/runtime/net/MunitionNetwork.java','public static void sendEvent(Object level,Object owner,MunitionEventPacket event){}')
+    augment('net/minecraft/world/entity/Entity.java','public boolean isAddedToWorld(){return level.getEntity(getUUID())==this;} public net.minecraft.core.BlockPos blockPosition(){return net.minecraft.core.BlockPos.containing(position());}')
+    augment('net/minecraft/server/level/ServerLevel.java','public net.minecraft.resources.ResourceKey<?> dimension(){return new net.minecraft.resources.ResourceKey<>("minecraft:overworld");}')
+    augment('com/yourname/radaraddon/vs2/WorldShipRayHit.java','public WorldShipRayKind kind(){return miss()?WorldShipRayKind.MISS:WorldShipRayKind.BLOCK;}')
     files += list((ROOT/'munition/terrain').glob('*.java'))
     files += [ROOT/'munition/runtime'/f'{n}.java' for n in ('MunitionRecord','MunitionHandle','MunitionCodec','MunitionSavedData','RepresentationAdapter','MunitionRuntime','MunitionMetrics','MunitionTiming','MunitionInteractionFrame','CloseMissileCommand','GlideBombGuidance')]
     from munition_registry_test_support import NAMES

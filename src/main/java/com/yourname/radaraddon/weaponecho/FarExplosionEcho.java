@@ -41,7 +41,7 @@ public final class FarExplosionEcho {
         try{
             if(fields==null)fields=new ExplosionEchoFields();
             var explosion=event.getExplosion();
-            Vec3 p=new Vec3(fields.x.getDouble(explosion),fields.y.getDouble(explosion),fields.z.getDouble(explosion));
+            Vec3 p=explosion.getPosition();
             float radius=fields.radius.getFloat(explosion);
             BlockPos cell=BlockPos.containing(p);
             if(VsPhysics.isShipyardBlock(l,cell)){
@@ -51,9 +51,11 @@ public final class FarExplosionEcho {
             var source=explosion.getDirectSourceEntity();
             var packet=new MunitionEventPacket(l.dimension().location(),l.getGameTime(),source==null?ZERO:source.getUUID(),-1,(byte)1,p.x,p.y,p.z,radius);
             var w=world(l);if(!packet.valid()||duplicate(w,packet))return;
-            if(w.pending.size()<16){w.pending.add(packet);return;}
+            var owner = explosion.getIndirectSourceEntity();
+            UUID ownerId = owner == null ? null : owner.getUUID();
+            if(w.pending.size()<16){w.owners[w.pending.size()]=ownerId; w.pending.add(packet);return;}
             int smallest=0;for(int i=1;i<w.pending.size();i++)if(w.pending.get(i).radius()<w.pending.get(smallest).radius())smallest=i;
-            w.overflow++;if(radius>w.pending.get(smallest).radius())w.pending.set(smallest,packet);
+            w.overflow++;if(radius>w.pending.get(smallest).radius()){w.pending.set(smallest,packet); w.owners[smallest]=ownerId;}
         }catch(ReflectiveOperationException|RuntimeException ex){
             failed=true;RadarAddonMod.LOGGER.warn("[HSE-VIS-2] explosion echo disabled: field access failed",ex);
         }
@@ -62,7 +64,11 @@ public final class FarExplosionEcho {
     public static void flush(TickEvent.LevelTickEvent event){
         if(event.phase!=TickEvent.Phase.END||!(event.level instanceof ServerLevel l))return;
         var w=WORLDS.get(l);if(w==null||w.pending.isEmpty())return;
-        for(var packet:w.pending)if(!duplicate(w,packet))MunitionNetwork.sendEvent(l,null,packet);
+        for(int i=0;i<w.pending.size();i++) {
+            var packet=w.pending.get(i);
+            if(!duplicate(w,packet)) MunitionNetwork.sendEvent(l,w.owners[i],packet);
+            w.owners[i]=null;
+        }
         w.pending.clear();
     }
     @SubscribeEvent public static void unload(LevelEvent.Unload e){if(e.getLevel() instanceof ServerLevel l)WORLDS.remove(l);}

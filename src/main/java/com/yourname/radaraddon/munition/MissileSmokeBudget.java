@@ -138,6 +138,17 @@ public final class MissileSmokeBudget {
         generated = 0;
     }
 
+    /** Single-shot events share the trail quotas but have no periodic emitter phase. */
+    public static boolean reserveBurst(Object level, long tick, int count, int lifetime) {
+        if (level == null || count <= 0 || lifetime <= 0 || lifetime >= WINDOW) return false;
+        advance(level, tick);
+        if (count > MAX_PER_TICK - generated || count > MAX_RESERVED_ALIVE - reservedAlive) return false;
+        generated += count;
+        reservedAlive += count;
+        EXPIRING[Math.floorMod(tick + lifetime, WINDOW)] += count;
+        return true;
+    }
+
     public static int reservedAlive() { return reservedAlive; }
     public static int generatedThisTick() { return generated; }
 }

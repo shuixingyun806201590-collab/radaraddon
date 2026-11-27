@@ -1,10 +1,10 @@
 package com.yourname.radaraddon.weaponecho;
 /** Pure limits/ordering used by the renderer and server. No physics. */
 public final class WeaponEchoPolicy {
-    public static final int MAX_ACTIVE=2048, MAX_BATCH=64, MAX_PROXIES=128, EXPIRE=60, TRACK_GRACE=10;
+    public static final int MAX_ACTIVE=2048, MAX_BATCH=64, MAX_PROXIES=128, EXPIRE=60;
     private WeaponEchoPolicy(){}
-    public static boolean wantsEcho(boolean nativeTracking, boolean logical, long sinceNativeStopped){
-        return !nativeTracking&&!logical&&sinceNativeStopped>=TRACK_GRACE;
+    public static boolean wantsEcho(boolean nativeTracking, boolean logical){
+        return !nativeTracking&&!logical;
     }
     public static boolean expired(long elapsed){return elapsed>EXPIRE;}
     public static double fraction(double sample,long previous,long current){

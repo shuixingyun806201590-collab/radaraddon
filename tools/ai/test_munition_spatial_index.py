@@ -12,6 +12,9 @@ import tempfile
 
 
 STUBS = {
+    "com/yourname/radaraddon/campaign/CampaignCombat.java": """package com.yourname.radaraddon.campaign;
+        public class CampaignCombat {public static net.minecraft.world.entity.Entity resolve(
+            net.minecraft.server.level.ServerLevel level, java.util.UUID id){return null;}}""",
     "net/minecraft/resources/ResourceLocation.java": r'''package net.minecraft.resources;
 public final class ResourceLocation {private final String v;public ResourceLocation(String v){this.v=v;}public String toString(){return v;} }''',
     "net/minecraft/resources/ResourceKey.java": r'''package net.minecraft.resources;

@@ -291,7 +291,8 @@ def main():
     key='net/minecraft/nbt/CompoundTag.java'
     pos=STUBS[key].rfind('}')
     STUBS[key]=STUBS[key][:pos]+' public CompoundTag copy(){return this;} public void putBoolean(String k,boolean v){}'+STUBS[key][pos:]
-    paths.append("munition/runtime/GlideBombGuidance.java")
+    paths.extend(['munition/runtime/GlideBombGuidance.java','client/ServerClock.java','munition/ServerVel.java'])
+    stub('com.yourname.radaraddon.deadlystrike.FoxGuideLog','public class FoxGuideLog {public static void emit(String h,String l,String m,String d){}}')
     stub('com.yourname.radaraddon.munition.runtime.MunitionRuntime', '''public final class MunitionRuntime {
  public static MunitionRecord live(net.minecraft.world.entity.Entity entity){return null;}}
 ''')

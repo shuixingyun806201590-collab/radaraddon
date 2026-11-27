@@ -17,8 +17,7 @@ public final class HseVisPolicyChecks {
                 check(!MunitionPresentationPolicy.detachedFx(d,loaded),"invalid distance");
         }
         for(boolean nativePresent:new boolean[]{false,true})for(boolean logical:new boolean[]{false,true}){
-            for(long since:new long[]{0,1,9,10,11,60,Long.MAX_VALUE})
-                check(WeaponEchoPolicy.wantsEcho(nativePresent,logical,since)==(!nativePresent&&!logical&&since>=10),"tracking hysteresis");
+            check(WeaponEchoPolicy.wantsEcho(nativePresent,logical)==(!nativePresent&&!logical),"immediate native handoff");
             check(WeaponEchoPolicy.nativeDraw(nativePresent,logical)==(nativePresent||logical),"one renderer");
         }
         for(long age:new long[]{0,1,59,60,61,100})check(WeaponEchoPolicy.expired(age)==(age>60),"expiration");

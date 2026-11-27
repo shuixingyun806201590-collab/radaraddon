@@ -19,7 +19,7 @@ public final class MunitionSpawnAdmission {
     public static void join(EntityJoinLevelEvent event) {
         if (!(event.getLevel() instanceof ServerLevel level) || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) return;
         Entity e=event.getEntity();
-        if (e.tickCount!=0 || MunitionRuntime.managed(e) || MunitionTypes.CATALOG.byEntity(e)==null) return;
+        if (event.loadedFromDisk() || e.tickCount!=0 || MunitionRuntime.managed(e) || MunitionTypes.CATALOG.byEntity(e)==null) return;
         MunitionRuntime runtime=MunitionRuntime.get(level);
         if (!runtime.enabled()) return;
         var queue=PENDING.computeIfAbsent(level,k->new LinkedHashMap<>());

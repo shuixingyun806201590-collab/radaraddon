@@ -42,6 +42,8 @@ EXTRA=r'''
   for(int t=0;t<16;t++){tick(audit);check(!module.command.ignitionRequested && module.state.fuelMassKg==2,"cold delay invariant under observer phase");}
   tick(audit);check(module.command.ignitionRequested && module.state.fuelMassKg<2,"ignites immediately after 16 ticks independent of 5Hz phase");
   var shell=module.representation;shell.tickCount=0;
+  check(MunitionRuntime.admissionEnabled(shell),"new saves enable admission by default");
+  MunitionRuntime.get(audit).enabled(false);
   check(!MunitionRuntime.admissionEnabled(shell),"prototype off prevents costly eligibility probe");MunitionRuntime.get(audit).enabled(true);
   check(MunitionRuntime.admissionEnabled(shell),"new spawn admission enabled");shell.tickCount=2;check(!MunitionRuntime.admissionEnabled(shell),"legacy flight is never re-probed after spawn");
   ServerLevel eoWorld=new ServerLevel();for(int cx=-4;cx<=4;cx++)for(int cz=-4;cz<=4;cz++)load(eoWorld,cx,cz);

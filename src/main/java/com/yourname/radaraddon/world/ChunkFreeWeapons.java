@@ -85,6 +85,8 @@ public final class ChunkFreeWeapons {
         if (VsAheadConfig.weaponsFlyWithoutChunks() && !serverReady)
             RadarAddonMod.LOGGER.warn("[HSE-FLY-1] disabled: missing lifecycle hooks mask={} expected={}",
                     ChunkFreeHookAudit.applied(), ChunkFreeHookAudit.SERVER_MASK);
+        RadarAddonMod.LOGGER.info("[HSE-FLY-1] ready={} hooks={} expectedServerMask={}",
+                serverReady, ChunkFreeHookAudit.applied(), ChunkFreeHookAudit.SERVER_MASK);
         AmmoBaseHeightService.setChunkFreeEnabled(serverReady);
     }
 
@@ -210,8 +212,10 @@ public final class ChunkFreeWeapons {
                         e.discard();
                     }
                 } else {
-                    // VIS-1 packet is not available on this branch; record the pending visual handoff.
-                    table.visualPending++;
+                    var packet = new com.yourname.radaraddon.munition.runtime.net.MunitionEventPacket(
+                            level.dimension().location(), now, e.getUUID(), -1, (byte)1, pos.x, pos.y, pos.z, 4);
+                    com.yourname.radaraddon.munition.runtime.net.MunitionNetwork.sendEvent(level, null, packet);
+                    table.visualSent++;
                     e.discard();
                 }
             } finally { RiderChunkGate.leave(); }
@@ -240,6 +244,6 @@ public final class ChunkFreeWeapons {
         return "ready=" + serverReady + " hooks=" + ChunkFreeHookAudit.applied()
                 + (t == null ? " active=0" : " active=" + t.entries.size() + " overflow=" + t.overflow
                 + " contacts=" + t.contacts + " hitFailures=" + t.hitFailures + " forced=" + t.forcedRemoval
-                + " missingHeight=" + t.missingSamples + " visualPending=" + t.visualPending);
+                + " missingHeight=" + t.missingSamples + " visualSent=" + t.visualSent);
     }
 }

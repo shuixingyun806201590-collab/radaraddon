@@ -55,3 +55,4 @@
 - `粒子 公告板 quadSize 半宽 硬边矩形 加色 白天看不见 火花太细`→[公告板与混合](lessons/particle-billboard-blend.md)；容器真游戏已验
 - 远景网格：`瓦片边 亮度台阶 z=0 纹理槽`→[槽接缝](lessons/farmesh-slot-seam.md)；`UV2 漏写 Not filled 哨兵 丢整包`→[格式](lessons/farmesh-vertex-sentinel.md)；`卡顿 333ms 四叉树 取色 水色交界线`→[卡顿水色](lessons/farmesh-stutter-water.md)；`细档饿死`→[队列](lessons/fm-starve.md)
 - `替身空区块 BE为null CC显示器 isLoaded票级`→[替身区块](lessons/rider-gate-empty-chunk-be.md)；运行待验
+- 高速弹药：跟踪交接、远爆裁剪、回显分配见[弹药运行边界](lessons/munition-runtime.md)。
