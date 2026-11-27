@@ -543,9 +543,10 @@ public final class DhGroundConfig {
 		}
 	}
 
+	private static final int AUTO_THREADS = Math.min(8, Math.max(2, Runtime.getRuntime().availableProcessors() / 4));
 	public static int threads() {
 		int n = of(THREADS, 0);
-		return n > 0 ? n : Math.min(8, Math.max(2, Runtime.getRuntime().availableProcessors() / 4));
+		return n > 0 ? n : AUTO_THREADS;
 	}
 
 	public static int range() {
