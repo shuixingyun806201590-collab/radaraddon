@@ -1,0 +1,323 @@
+base
+PRE dt=-2 tick=95 rack=far_missile_1rack ship=6 rider=00000000-0000-0000-0000-000000000001 mps=765.000 world=(0.5, 270.10000000869644, -975.2734375018626) chunk=0,-61 fresh=true full=false ticking=false
+PRE dt=-1 tick=96 rack=far_missile_1rack ship=6 rider=00000000-0000-0000-0000-000000000001 mps=775.000 world=(0.5, 270.1000000071835, -1000.9453125037253) chunk=0,-63 fresh=true full=false ticking=false
+FLIGHT tick=97 rack=far_missile_1rack ship=6 rider=00000000-0000-0000-0000-000000000001 mps=785.000 world=(0.5, 270.1000000059102, -1026.9505208376795) chunk=0,-65 fresh=true full=false ticking=false
+BIRTH tick=97 uuid=43c6a743-e9ec-4e67-bafc-1eb87cd458ca age=0 pos=(0.5, 269.8500000059102, -1026.9505208376795) fresh=true full=false ticking=false
+FIRE tick=97 rack=far_missile_1rack returned=true join=true rackAfter=radaraddon:rack
+ROUND tick=97 dt=0 type=farmissile_1tanshe uuid=43c6a743-e9ec-4e67-bafc-1eb87cd458ca age=0 pos=(0.5, 269.8500000059102, -1026.9505208376795) delta=0.0000 velocity=(0.0, -0.20000000174077287, -39.250000000978616) added=true removed=false
+ROUND tick=98 dt=1 type=farmissile_1tanshe uuid=43c6a743-e9ec-4e67-bafc-1eb87cd458ca age=0 pos=(0.5, 269.8500000059102, -1026.9505208376795) delta=0.0000 velocity=(0.0, -0.20000000174077287, -39.250000000978616) added=true removed=false
+ROUND tick=99 dt=2 type=farmissile_1tanshe uuid=43c6a743-e9ec-4e67-bafc-1eb87cd458ca age=1 pos=(0.5, 269.65000000416944, -1066.2005208386581) delta=39.2505 velocity=(0.0, -0.1996000036600529, -39.17150037831862) added=false removed=false
+fastFrames=17 eligibleGap=17 recovered=0 
+  server=97 client=1130 dt=0 eligible=true preBeforeFallback/pre/post=0/0/0 echo/proxy/logical=false/false/false
+  server=97 client=1131 dt=0 eligible=true preBeforeFallback/pre/post=0/0/0 echo/proxy/logical=false/false/false
+  server=97 client=1134 dt=0 eligible=true preBeforeFallback/pre/post=0/0/0 echo/proxy/logical=false/false/false
+  server=97 client=1137 dt=0 eligible=true preBeforeFallback/pre/post=0/0/0 echo/proxy/logical=false/false/false
+  server=97 client=1139 dt=0 eligible=true preBeforeFallback/pre/post=0/0/0 echo/proxy/logical=false/false/false
+  server=97 client=1141 dt=0 eligible=true preBeforeFallback/pre/post=0/0/0 echo/proxy/logical=false/false/false
+  server=97 client=1143 dt=0 eligible=true preBeforeFallback/pre/post=0/0/0 echo/proxy/logical=false/false/false
+  server=97 client=1145 dt=0 eligible=true preBeforeFallback/pre/post=0/0/0 echo/proxy/logical=false/false/false
+  server=97 client=1147 dt=0 eligible=true preBeforeFallback/pre/post=0/0/0 echo/proxy/logical=false/false/false
+  server=97 client=1149 dt=0 eligible=true preBeforeFallback/pre/post=0/0/0 echo/proxy/logical=false/false/false
+  server=97 client=1150 dt=0 eligible=true preBeforeFallback/pre/post=0/0/0 echo/proxy/logical=false/false/false
+  server=97 client=1152 dt=0 eligible=true preBeforeFallback/pre/post=0/0/0 echo/proxy/logical=false/false/false
+  server=97 client=1153 dt=0 eligible=true preBeforeFallback/pre/post=0/0/0 echo/proxy/logical=false/false/false
+  server=97 client=1155 dt=0 eligible=true preBeforeFallback/pre/post=0/0/0 echo/proxy/logical=false/false/false
+  server=97 client=1156 dt=0 eligible=true preBeforeFallback/pre/post=0/0/0 echo/proxy/logical=false/false/false
+  server=97 client=1158 dt=0 eligible=true preBeforeFallback/pre/post=0/0/0 echo/proxy/logical=false/false/false
+  server=97 client=1160 dt=0 eligible=true preBeforeFallback/pre/post=0/0/0 echo/proxy/logical=false/false/false
+PRE dt=-2 tick=113 rack=agm_missile_1rack ship=6 rider=00000000-0000-0000-0000-000000000001 mps=165.000 world=(1.5, 270.0999999937184, -2606.685205616057) chunk=0,-163 fresh=true full=false ticking=false
+PRE dt=-1 tick=114 rack=agm_missile_1rack ship=6 rider=00000000-0000-0000-0000-000000000001 mps=180.000 world=(1.5, 270.0999999937184, -2615.318018119782) chunk=0,-164 fresh=true full=false ticking=false
+FLIGHT tick=115 rack=agm_missile_1rack ship=6 rider=00000000-0000-0000-0000-000000000001 mps=200.000 world=(1.5, 270.0999999937184, -2627.9951014593244) chunk=0,-165 fresh=true full=false ticking=false
+BIRTH tick=115 uuid=58632053-54ac-45a1-84ef-661fbf1d2d31 age=0 pos=(1.5, 269.70764951891204, -2628.526360663783) fresh=true full=false ticking=false
+FIRE tick=115 rack=agm_missile_1rack returned=true join=true rackAfter=radaraddon:rack
+ROUND tick=115 dt=0 type=agm_1tanshe uuid=58632053-54ac-45a1-84ef-661fbf1d2d31 age=0 pos=(1.5, 269.70764951891204, -2628.526360663783) delta=0.0000 velocity=(0.0, -1.0663344658223857, -13.979614408967574) added=true removed=false
+ROUND tick=116 dt=1 type=agm_1tanshe uuid=58632053-54ac-45a1-84ef-661fbf1d2d31 age=0 pos=(1.5, 269.70764951891204, -2628.526360663783) delta=0.0000 velocity=(0.0, -1.0663344658223857, -13.979614408967574) added=true removed=false
+ROUND tick=117 dt=2 type=agm_1tanshe uuid=58632053-54ac-45a1-84ef-661fbf1d2d31 age=0 pos=(1.5, 269.70764951891204, -2628.526360663783) delta=0.0000 velocity=(0.0, -1.0663344658223857, -13.979614408967574) added=true removed=false
+fastFrames=8 eligibleGap=8 recovered=0 
+  server=115 client=1148 dt=0 eligible=true preBeforeFallback/pre/post=0/0/0 echo/proxy/logical=false/false/false
+  server=115 client=1147 dt=0 eligible=true preBeforeFallback/pre/post=0/0/0 echo/proxy/logical=false/false/false
+  server=115 client=1149 dt=0 eligible=true preBeforeFallback/pre/post=0/0/0 echo/proxy/logical=false/false/false
+  server=115 client=1151 dt=0 eligible=true preBeforeFallback/pre/post=0/0/0 echo/proxy/logical=false/false/false
+  server=115 client=1153 dt=0 eligible=true preBeforeFallback/pre/post=0/0/0 echo/proxy/logical=false/false/false
+  server=115 client=1155 dt=0 eligible=true preBeforeFallback/pre/post=0/0/0 echo/proxy/logical=false/false/false
+  server=115 client=1156 dt=0 eligible=true preBeforeFallback/pre/post=0/0/0 echo/proxy/logical=false/false/false
+  server=116 client=1158 dt=1 eligible=true preBeforeFallback/pre/post=0/0/0 echo/proxy/logical=false/false/false
+PRE dt=-2 tick=128 rack=close_missile_2rack ship=6 rider=00000000-0000-0000-0000-000000000001 mps=490.000 world=(2.5, 270.0999999937184, -2961.6461432818323) chunk=0,-186 fresh=true full=false ticking=false
+PRE dt=-1 tick=129 rack=close_missile_2rack ship=6 rider=00000000-0000-0000-0000-000000000001 mps=495.000 world=(2.5, 270.0999999937184, -2969.8570807855576) chunk=0,-186 fresh=true full=false ticking=false
+FLIGHT tick=130 rack=close_missile_2rack ship=6 rider=00000000-0000-0000-0000-000000000001 mps=500.000 world=(2.5, 270.0999999937184, -2978.1513516213745) chunk=0,-187 fresh=true full=false ticking=false
+BIRTH tick=130 uuid=2eff0f45-b23f-4cad-8454-768f4fdbdc1b age=0 pos=(2.5, 269.8499999937184, -2978.1513516213745) fresh=true full=false ticking=false
+FIRE tick=130 rack=close_missile_2rack returned=true join=true rackAfter=radaraddon:rack
+ROUND tick=130 dt=0 type=closemissile_2tanshe uuid=2eff0f45-b23f-4cad-8454-768f4fdbdc1b age=0 pos=(2.5, 269.8499999937184, -2978.1513516213745) delta=0.0000 velocity=(0.0, -0.2, -25.000000011641532) added=true removed=false
+ROUND tick=131 dt=1 type=closemissile_2tanshe uuid=2eff0f45-b23f-4cad-8454-768f4fdbdc1b age=0 pos=(2.5, 269.8499999937184, -2978.1513516213745) delta=0.0000 velocity=(0.0, -0.2, -25.000000011641532) added=true removed=false
+ROUND tick=132 dt=2 type=closemissile_2tanshe uuid=2eff0f45-b23f-4cad-8454-768f4fdbdc1b age=0 pos=(2.5, 269.8499999937184, -2978.1513516213745) delta=0.0000 velocity=(0.0, -0.2, -25.000000011641532) added=true removed=false
+fastFrames=9 eligibleGap=9 recovered=0 
+  server=130 client=1164 dt=0 eligible=true preBeforeFallback/pre/post=0/0/0 echo/proxy/logical=false/false/false
+  server=130 client=1163 dt=0 eligible=true preBeforeFallback/pre/post=0/0/0 echo/proxy/logical=false/false/false
+  server=130 client=1164 dt=0 eligible=true preBeforeFallback/pre/post=0/0/0 echo/proxy/logical=false/false/false
+  server=130 client=1166 dt=0 eligible=true preBeforeFallback/pre/post=0/0/0 echo/proxy/logical=false/false/false
+  server=130 client=1168 dt=0 eligible=true preBeforeFallback/pre/post=0/0/0 echo/proxy/logical=false/false/false
+  server=130 client=1170 dt=0 eligible=true preBeforeFallback/pre/post=0/0/0 echo/proxy/logical=false/false/false
+  server=130 client=1172 dt=0 eligible=true preBeforeFallback/pre/post=0/0/0 echo/proxy/logical=false/false/false
+  server=130 client=1173 dt=0 eligible=true preBeforeFallback/pre/post=0/0/0 echo/proxy/logical=false/false/false
+  server=130 client=1175 dt=0 eligible=true preBeforeFallback/pre/post=0/0/0 echo/proxy/logical=false/false/false
+PRE dt=-2 tick=143 rack=cruisemissilerack ship=6 rider=00000000-0000-0000-0000-000000000001 mps=905.000 world=(3.5, 270.0999999937184, -3926.737289564684) chunk=0,-246 fresh=true full=false ticking=false
+PRE dt=-1 tick=144 rack=cruisemissilerack ship=6 rider=00000000-0000-0000-0000-000000000001 mps=935.000 world=(3.5, 270.0999999937184, -4018.752914607525) chunk=0,-252 fresh=true full=false ticking=false
+FLIGHT tick=145 rack=cruisemissilerack ship=6 rider=00000000-0000-0000-0000-000000000001 mps=940.000 world=(3.5, 270.0999999937184, -4034.3805187810212) chunk=0,-253 fresh=true full=false ticking=false
+BIRTH tick=145 uuid=671d35fa-f34c-44e9-994e-ebf5efd298ee age=0 pos=(3.5, 269.0499999937184, -4034.5305187813938) fresh=true full=false ticking=false
+FIRE tick=145 rack=cruisemissilerack returned=true join=true rackAfter=radaraddon:rack
+ROUND tick=145 dt=0 type=cruisemissiletanshe uuid=671d35fa-f34c-44e9-994e-ebf5efd298ee age=0 pos=(3.5, 269.0499999937184, -4034.5305187813938) delta=0.0000 velocity=(0.0, -0.3510582854123025, -25.115911099154687) added=true removed=false
+ROUND tick=146 dt=1 type=cruisemissiletanshe uuid=671d35fa-f34c-44e9-994e-ebf5efd298ee age=0 pos=(3.5, 269.0499999937184, -4034.5305187813938) delta=0.0000 velocity=(0.0, -0.3510582854123025, -25.115911099154687) added=true removed=false
+ROUND tick=147 dt=2 type=cruisemissiletanshe uuid=671d35fa-f34c-44e9-994e-ebf5efd298ee age=0 pos=(3.5, 269.0499999937184, -4034.5305187813938) delta=0.0000 velocity=(0.0, -0.3510582854123025, -25.115911099154687) added=true removed=false
+fastFrames=19 eligibleGap=19 recovered=0 
+  server=145 client=1178 dt=0 eligible=true preBeforeFallback/pre/post=0/0/0 echo/proxy/logical=false/false/false
+  server=145 client=1180 dt=0 eligible=true preBeforeFallback/pre/post=0/0/0 echo/proxy/logical=false/false/false
+  server=145 client=1183 dt=0 eligible=true preBeforeFallback/pre/post=0/0/0 echo/proxy/logical=false/false/false
+  server=145 client=1185 dt=0 eligible=true preBeforeFallback/pre/post=0/0/0 echo/proxy/logical=false/false/false
+  server=145 client=1187 dt=0 eligible=true preBeforeFallback/pre/post=0/0/0 echo/proxy/logical=false/false/false
+  server=145 client=1189 dt=0 eligible=true preBeforeFallback/pre/post=0/0/0 echo/proxy/logical=false/false/false
+  server=145 client=1191 dt=0 eligible=true preBeforeFallback/pre/post=0/0/0 echo/proxy/logical=false/false/false
+  server=145 client=1193 dt=0 eligible=true preBeforeFallback/pre/post=0/0/0 echo/proxy/logical=false/false/false
+  server=145 client=1194 dt=0 eligible=true preBeforeFallback/pre/post=0/0/0 echo/proxy/logical=false/false/false
+  server=145 client=1196 dt=0 eligible=true preBeforeFallback/pre/post=0/0/0 echo/proxy/logical=false/false/false
+  server=145 client=1197 dt=0 eligible=true preBeforeFallback/pre/post=0/0/0 echo/proxy/logical=false/false/false
+  server=145 client=1199 dt=0 eligible=true preBeforeFallback/pre/post=0/0/0 echo/proxy/logical=false/false/false
+  server=145 client=1200 dt=0 eligible=true preBeforeFallback/pre/post=0/0/0 echo/proxy/logical=false/false/false
+  server=145 client=1202 dt=0 eligible=true preBeforeFallback/pre/post=0/0/0 echo/proxy/logical=false/false/false
+  server=145 client=1203 dt=0 eligible=true preBeforeFallback/pre/post=0/0/0 echo/proxy/logical=false/false/false
+  server=145 client=1205 dt=0 eligible=true preBeforeFallback/pre/post=0/0/0 echo/proxy/logical=false/false/false
+  server=145 client=1206 dt=0 eligible=true preBeforeFallback/pre/post=0/0/0 echo/proxy/logical=false/false/false
+  server=145 client=1207 dt=0 eligible=true preBeforeFallback/pre/post=0/0/0 echo/proxy/logical=false/false/false
+  server=145 client=1208 dt=0 eligible=true preBeforeFallback/pre/post=0/0/0 echo/proxy/logical=false/false/false
+PRE dt=-2 tick=158 rack=bombrack ship=6 rider=00000000-0000-0000-0000-000000000001 mps=999.995 world=(4.5, 270.0999999937184, -5839.5793076027185) chunk=0,-365 fresh=true full=false ticking=false
+PRE dt=-1 tick=159 rack=bombrack ship=6 rider=00000000-0000-0000-0000-000000000001 mps=999.996 world=(4.5, 270.0999999937184, -5856.2459015939385) chunk=0,-367 fresh=true full=false ticking=false
+FLIGHT tick=160 rack=bombrack ship=6 rider=00000000-0000-0000-0000-000000000001 mps=999.996 world=(4.5, 270.0999999937184, -5856.2459015939385) chunk=0,-367 fresh=true full=false ticking=false
+BIRTH tick=160 uuid=7baea155-2be7-4368-a568-41ebdcd23b13 age=0 pos=(4.5, 269.0499999937184, -5856.395901594311) fresh=true full=false ticking=false
+FIRE tick=160 rack=bombrack returned=true join=true rackAfter=radaraddon:rack
+ROUND tick=160 dt=0 type=bombtanshe uuid=7baea155-2be7-4368-a568-41ebdcd23b13 age=0 pos=(4.5, 269.0499999937184, -5856.395901594311) delta=0.0000 velocity=(0.0, -0.3510582854123025, -25.115911099154687) added=true removed=false
+ROUND tick=161 dt=1 type=bombtanshe uuid=7baea155-2be7-4368-a568-41ebdcd23b13 age=0 pos=(4.5, 269.0499999937184, -5856.395901594311) delta=0.0000 velocity=(0.0, -0.3510582854123025, -25.115911099154687) added=true removed=false
+ROUND tick=162 dt=2 type=bombtanshe uuid=7baea155-2be7-4368-a568-41ebdcd23b13 age=0 pos=(4.5, 269.0499999937184, -5856.395901594311) delta=0.0000 velocity=(0.0, -0.3510582854123025, -25.115911099154687) added=true removed=false
+fastFrames=14 eligibleGap=14 recovered=0 
+  server=160 client=1194 dt=0 eligible=true preBeforeFallback/pre/post=0/0/0 echo/proxy/logical=false/false/false
+  server=160 client=1196 dt=0 eligible=true preBeforeFallback/pre/post=0/0/0 echo/proxy/logical=false/false/false
+  server=160 client=1198 dt=0 eligible=true preBeforeFallback/pre/post=0/0/0 echo/proxy/logical=false/false/false
+  server=160 client=1199 dt=0 eligible=true preBeforeFallback/pre/post=0/0/0 echo/proxy/logical=false/false/false
+  server=160 client=1201 dt=0 eligible=true preBeforeFallback/pre/post=0/0/0 echo/proxy/logical=false/false/false
+  server=160 client=1203 dt=0 eligible=true preBeforeFallback/pre/post=0/0/0 echo/proxy/logical=false/false/false
+  server=160 client=1205 dt=0 eligible=true preBeforeFallback/pre/post=0/0/0 echo/proxy/logical=false/false/false
+  server=160 client=1207 dt=0 eligible=true preBeforeFallback/pre/post=0/0/0 echo/proxy/logical=false/false/false
+  server=160 client=1209 dt=0 eligible=true preBeforeFallback/pre/post=0/0/0 echo/proxy/logical=false/false/false
+  server=160 client=1211 dt=0 eligible=true preBeforeFallback/pre/post=0/0/0 echo/proxy/logical=false/false/false
+  server=160 client=1212 dt=0 eligible=true preBeforeFallback/pre/post=0/0/0 echo/proxy/logical=false/false/false
+  server=160 client=1214 dt=0 eligible=true preBeforeFallback/pre/post=0/0/0 echo/proxy/logical=false/false/false
+  server=160 client=1215 dt=0 eligible=true preBeforeFallback/pre/post=0/0/0 echo/proxy/logical=false/false/false
+  server=161 client=1217 dt=1 eligible=true preBeforeFallback/pre/post=0/0/0 echo/proxy/logical=false/false/false
+Entire run eligibleGap=95 recovered=0 missingPost=95 duplicate=0 CAMERA_GAP=4
+
+candidate
+PRE dt=-2 tick=76 rack=far_missile_1rack ship=6 rider=00000000-0000-0000-0000-000000000001 mps=765.000 world=(0.5, 270.305555601958, -975.2734375018626) chunk=0,-61 fresh=true full=false ticking=false
+PRE dt=-1 tick=77 rack=far_missile_1rack ship=6 rider=00000000-0000-0000-0000-000000000001 mps=770.000 world=(0.5, 270.3055555980922, -988.0677083358169) chunk=0,-62 fresh=true full=false ticking=false
+FLIGHT tick=78 rack=far_missile_1rack ship=6 rider=00000000-0000-0000-0000-000000000001 mps=785.000 world=(0.5, 270.3055555883015, -1026.9505208376795) chunk=0,-65 fresh=true full=false ticking=false
+BIRTH tick=78 uuid=2bf716a2-1913-409e-9edb-1aa74e308cf4 age=0 pos=(0.5, 270.0555555883015, -1026.9505208376795) fresh=true full=false ticking=false
+FIRE tick=78 rack=far_missile_1rack returned=true join=true rackAfter=radaraddon:rack
+ROUND tick=78 dt=0 type=farmissile_1tanshe uuid=2bf716a2-1913-409e-9edb-1aa74e308cf4 age=0 pos=(0.5, 270.0555555883015, -1026.9505208376795) delta=0.0000 velocity=(0.0, -0.20000000859472494, -39.250000000978616) added=true removed=false
+ROUND tick=79 dt=1 type=farmissile_1tanshe uuid=2bf716a2-1913-409e-9edb-1aa74e308cf4 age=1 pos=(0.5, 269.8555555797068, -1066.2005208386581) delta=39.2505 velocity=(0.0, -0.24960001050029712, -39.17150037831862) added=true removed=false
+ROUND tick=80 dt=2 type=farmissile_1tanshe uuid=2bf716a2-1913-409e-9edb-1aa74e308cf4 age=2 pos=(0.5, 269.6059555692065, -1105.3720212169767) delta=78.4228 velocity=(0.0, -0.24910081287890307, -39.09315775414925) added=true removed=false
+fastFrames=10 eligibleGap=10 recovered=10 
+  server=78 client=1112 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/false
+  server=78 client=1113 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/false
+  server=78 client=1118 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/false
+  server=78 client=1123 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/false
+  server=78 client=1126 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/false
+  server=78 client=1128 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/false
+  server=78 client=1130 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/false
+  server=78 client=1133 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/false
+  server=78 client=1136 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/false
+  server=79 client=1114 dt=1 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/false
+PRE dt=-2 tick=135 rack=agm_missile_1rack ship=6 rider=00000000-0000-0000-0000-000000000001 mps=280.000 world=(1.5, 270.305555578629, -2249.062499826774) chunk=0,-141 fresh=true full=true ticking=false
+PRE dt=-1 tick=136 rack=agm_missile_1rack ship=6 rider=00000000-0000-0000-0000-000000000001 mps=285.000 world=(1.5, 270.305555578629, -2253.7734373286366) chunk=0,-141 fresh=true full=true ticking=false
+FLIGHT tick=137 rack=agm_missile_1rack ship=6 rider=00000000-0000-0000-0000-000000000001 mps=295.000 world=(1.5, 270.305555578629, -2263.445312332362) chunk=0,-142 fresh=true full=false ticking=false
+BIRTH tick=137 uuid=671b508a-2866-4eb8-b70e-5cfd02eb9589 age=0 pos=(1.5, 269.91320510382263, -2263.9765715368208) fresh=true full=false ticking=false
+FIRE tick=137 rack=agm_missile_1rack returned=true join=true rackAfter=radaraddon:rack
+ROUND tick=137 dt=0 type=agm_1tanshe uuid=671b508a-2866-4eb8-b70e-5cfd02eb9589 age=0 pos=(1.5, 269.91320510382263, -2263.9765715368208) delta=0.0000 velocity=(0.0, -1.0663344658223857, -18.729614411179465) added=true removed=false
+ROUND tick=138 dt=1 type=agm_1tanshe uuid=671b508a-2866-4eb8-b70e-5cfd02eb9589 age=1 pos=(1.5, 268.84687063800027, -2282.7061859480004) delta=18.7599 velocity=(0.0, -0.3622647240903665, -5.989053704023678) added=true removed=false
+ROUND tick=139 dt=2 type=agm_1tanshe uuid=671b508a-2866-4eb8-b70e-5cfd02eb9589 age=2 pos=(1.5, 268.4846059139099, -2288.695239652024) delta=24.7599 velocity=(0.0, -0.38395077986498327, -5.953543651396446) added=true removed=false
+fastFrames=1 eligibleGap=1 recovered=1 
+  server=137 client=1170 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/false
+PRE dt=-2 tick=179 rack=close_missile_2rack ship=6 rider=00000000-0000-0000-0000-000000000001 mps=360.000 world=(2.5, 270.305555578629, -3640.273437973112) chunk=0,-228 fresh=true full=true ticking=false
+PRE dt=-1 tick=180 rack=close_missile_2rack ship=6 rider=00000000-0000-0000-0000-000000000001 mps=380.000 world=(2.5, 270.305555578629, -3664.950521318242) chunk=0,-230 fresh=true full=true ticking=false
+FLIGHT tick=181 rack=close_missile_2rack ship=6 rider=00000000-0000-0000-0000-000000000001 mps=555.000 world=(2.5, 270.305555578629, -3937.7500006128103) chunk=0,-247 fresh=true full=false ticking=false
+BIRTH tick=181 uuid=ad1adab5-4825-49a8-8b5f-0ff543218221 age=0 pos=(2.5, 270.055555578629, -3937.7500006128103) fresh=true full=false ticking=false
+FIRE tick=181 rack=close_missile_2rack returned=true join=true rackAfter=radaraddon:rack
+ROUND tick=181 dt=0 type=closemissile_2tanshe uuid=ad1adab5-4825-49a8-8b5f-0ff543218221 age=0 pos=(2.5, 270.055555578629, -3937.7500006128103) delta=0.0000 velocity=(0.0, -0.2, -27.7500000129221) added=true removed=false
+ROUND tick=182 dt=1 type=closemissile_2tanshe uuid=ad1adab5-4825-49a8-8b5f-0ff543218221 age=0 pos=(2.5, 270.055555578629, -3937.7500006128103) delta=0.0000 velocity=(0.0, -0.2, -27.7500000129221) added=true removed=false
+ROUND tick=183 dt=2 type=closemissile_2tanshe uuid=ad1adab5-4825-49a8-8b5f-0ff543218221 age=0 pos=(2.5, 270.055555578629, -3937.7500006128103) delta=0.0000 velocity=(0.0, -0.2, -27.7500000129221) added=true removed=false
+fastFrames=3 eligibleGap=3 recovered=3 
+  server=181 client=1216 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/false
+  server=181 client=1222 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=true/true/false
+  server=181 client=1227 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=true/true/false
+PRE dt=-2 tick=195 rack=cruisemissilerack ship=6 rider=00000000-0000-0000-0000-000000000001 mps=515.000 world=(3.5, 270.305555578629, -4380.059896552935) chunk=0,-274 fresh=true full=true ticking=false
+PRE dt=-1 tick=196 rack=cruisemissilerack ship=6 rider=00000000-0000-0000-0000-000000000001 mps=525.000 world=(3.5, 270.305555578629, -4397.398438218981) chunk=0,-275 fresh=true full=true ticking=false
+FLIGHT tick=197 rack=cruisemissilerack ship=6 rider=00000000-0000-0000-0000-000000000001 mps=535.000 world=(3.5, 270.305555578629, -4415.070313215256) chunk=0,-276 fresh=true full=false ticking=false
+BIRTH tick=197 uuid=96568695-4f42-46b8-a6c8-3d8a74b4b5fc age=0 pos=(3.5, 269.255555578629, -4415.220313215628) fresh=true full=false ticking=false
+FIRE tick=197 rack=cruisemissilerack returned=true join=true rackAfter=radaraddon:rack
+ROUND tick=197 dt=0 type=cruisemissiletanshe uuid=96568695-4f42-46b8-a6c8-3d8a74b4b5fc age=0 pos=(3.5, 269.255555578629, -4415.220313215628) delta=0.0000 velocity=(0.0, -0.3510582854123025, -25.115911099154687) added=true removed=false
+ROUND tick=198 dt=1 type=cruisemissiletanshe uuid=96568695-4f42-46b8-a6c8-3d8a74b4b5fc age=1 pos=(3.5, 268.9044972932167, -4440.336224314783) delta=25.1184 velocity=(0.0, -0.39754770590613214, -24.864752227687134) added=true removed=false
+ROUND tick=199 dt=2 type=cruisemissiletanshe uuid=96568695-4f42-46b8-a6c8-3d8a74b4b5fc age=2 pos=(3.5, 268.5069495873106, -4465.20097654247) delta=49.9863 velocity=(0.0, -0.4435722326383812, -24.616104942539017) added=true removed=false
+fastFrames=4 eligibleGap=4 recovered=4 
+  server=197 client=1233 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/false
+  server=197 client=1238 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/false
+  server=197 client=1242 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/false
+  server=197 client=1245 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/false
+PRE dt=-2 tick=210 rack=bombrack ship=6 rider=00000000-0000-0000-0000-000000000001 mps=961.166 world=(4.5, 270.305555578629, -5490.193728061393) chunk=0,-344 fresh=true full=false ticking=false
+PRE dt=-1 tick=211 rack=bombrack ship=6 rider=00000000-0000-0000-0000-000000000001 mps=967.369 world=(4.5, 270.305555578629, -5522.341460198164) chunk=0,-346 fresh=true full=false ticking=false
+FLIGHT tick=212 rack=bombrack ship=6 rider=00000000-0000-0000-0000-000000000001 mps=974.866 world=(4.5, 270.305555578629, -5570.908470949158) chunk=0,-349 fresh=true full=false ticking=false
+BIRTH tick=212 uuid=28ff5686-0213-4782-94b0-8ee72c992d47 age=0 pos=(4.5, 269.255555578629, -5571.058470949531) fresh=true full=false ticking=false
+FIRE tick=212 rack=bombrack returned=true join=true rackAfter=radaraddon:rack
+ROUND tick=212 dt=0 type=bombtanshe uuid=28ff5686-0213-4782-94b0-8ee72c992d47 age=0 pos=(4.5, 269.255555578629, -5571.058470949531) delta=0.0000 velocity=(0.0, -0.3510582854123025, -25.115911099154687) added=true removed=false
+ROUND tick=213 dt=1 type=bombtanshe uuid=28ff5686-0213-4782-94b0-8ee72c992d47 age=1 pos=(4.5, 269.255555578629, -5571.058470949531) delta=0.0000 velocity=(0.0, -0.3510582854123025, -25.115911099154687) added=false removed=true
+LOGICAL tick=213 dt=1 uuid=28ff5686-0213-4782-94b0-8ee72c992d47 virtual=true pos=(4.5, 269.255555578629, -5571.058470949531) delta=0.0000 elapsed=0.000
+ROUND tick=214 dt=2 type=bombtanshe uuid=28ff5686-0213-4782-94b0-8ee72c992d47 age=1 pos=(4.5, 269.255555578629, -5571.058470949531) delta=0.0000 velocity=(0.0, -0.3510582854123025, -25.115911099154687) added=false removed=true
+LOGICAL tick=214 dt=2 uuid=28ff5686-0213-4782-94b0-8ee72c992d47 virtual=true pos=(4.5, 269.255555578629, -5571.058470949531) delta=0.0000 elapsed=0.000
+fastFrames=32 eligibleGap=32 recovered=32 
+  server=212 client=1253 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/false
+  server=212 client=1256 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/false
+  server=212 client=1259 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/false
+  server=212 client=1262 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/false
+  server=212 client=1265 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/false
+  server=212 client=1268 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/false
+  server=212 client=1270 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/false
+  server=212 client=1273 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/false
+  server=212 client=1276 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/false
+  server=212 client=1279 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/false
+  server=212 client=1281 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/false
+  server=212 client=1284 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/false
+  server=212 client=1286 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/false
+  server=212 client=1289 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/false
+  server=212 client=1292 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/false
+  server=212 client=1295 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/false
+  server=212 client=1298 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/false
+  server=212 client=1301 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/false
+  server=212 client=1305 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/false
+  server=212 client=1307 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/false
+  server=212 client=1310 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/false
+  server=213 client=1247 dt=1 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/true
+  server=213 client=1251 dt=1 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/true
+  server=213 client=1254 dt=1 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/true
+  server=213 client=1257 dt=1 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/true
+  server=213 client=1261 dt=1 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/true
+  server=213 client=1263 dt=1 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/true
+  server=213 client=1266 dt=1 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/true
+  server=213 client=1269 dt=1 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/true
+  server=213 client=1272 dt=1 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/true
+  server=213 client=1276 dt=1 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/true
+  server=213 client=1278 dt=1 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/true
+Entire run eligibleGap=153 recovered=153 missingPost=0 duplicate=0 CAMERA_GAP=101
+
+ungenerated
+PRE dt=-2 tick=68 rack=far_missile_1rack ship=6 rider=00000000-0000-0000-0000-000000000001 mps=765.000 world=(0.5, 270.10000002189184, -975.2734375018626) chunk=0,-61 fresh=true full=false ticking=false
+PRE dt=-1 tick=69 rack=far_missile_1rack ship=6 rider=00000000-0000-0000-0000-000000000001 mps=780.000 world=(0.5, 270.10000001666543, -1013.9062500037253) chunk=0,-64 fresh=true full=false ticking=false
+FLIGHT tick=70 rack=far_missile_1rack ship=6 rider=00000000-0000-0000-0000-000000000001 mps=800.000 world=(0.5, 270.10000001152815, -1066.5833333376795) chunk=0,-67 fresh=true full=false ticking=false
+BIRTH tick=70 uuid=58767287-a252-4f22-aab8-ca82dd7c986d age=0 pos=(0.5, 269.85000001152815, -1066.5833333376795) fresh=true full=false ticking=false
+FIRE tick=70 rack=far_missile_1rack returned=true join=true rackAfter=radaraddon:rack
+ROUND tick=70 dt=0 type=farmissile_1tanshe uuid=58767287-a252-4f22-aab8-ca82dd7c986d age=0 pos=(0.5, 269.85000001152815, -1066.5833333376795) delta=0.0000 velocity=(0.0, -0.20000000322506822, -40.00000000080399) added=true removed=false
+ROUND tick=71 dt=1 type=farmissile_1tanshe uuid=58767287-a252-4f22-aab8-ca82dd7c986d age=1 pos=(0.5, 269.6500000083031, -1106.5833333384835) delta=40.0005 velocity=(0.0, -0.2496000051413797, -39.9200003853547) added=true removed=false
+ROUND tick=72 dt=2 type=farmissile_1tanshe uuid=58767287-a252-4f22-aab8-ca82dd7c986d age=2 pos=(0.5, 269.40040000316174, -1146.5033337238383) delta=79.9213 velocity=(0.0, -0.2491008075307034, -39.8401607683672) added=true removed=false
+fastFrames=1 eligibleGap=1 recovered=1 
+  server=70 client=1105 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/false
+PRE dt=-2 tick=189 rack=agm_missile_1rack ship=6 rider=00000000-0000-0000-0000-000000000001 mps=470.000 world=(1.5, 270.0999999987625, -3781.6206393428147) chunk=0,-237 fresh=true full=true ticking=false
+PRE dt=-1 tick=190 rack=agm_missile_1rack ship=6 rider=00000000-0000-0000-0000-000000000001 mps=480.000 world=(1.5, 270.0999999987625, -3797.459181016311) chunk=0,-238 fresh=true full=true ticking=false
+FLIGHT tick=191 rack=agm_missile_1rack ship=6 rider=00000000-0000-0000-0000-000000000001 mps=875.000 world=(1.5, 270.0999999987625, -4689.706577137113) chunk=0,-294 fresh=true full=false ticking=false
+BIRTH tick=191 uuid=856222c6-38d1-446f-bbed-6158e312703e age=0 pos=(1.5, 269.7076495239561, -4690.237836341572) fresh=true full=false ticking=false
+FIRE tick=191 rack=agm_missile_1rack returned=true join=true rackAfter=radaraddon:rack
+ROUND tick=191 dt=0 type=agm_1tanshe uuid=856222c6-38d1-446f-bbed-6158e312703e age=0 pos=(1.5, 269.7076495239561, -4690.237836341572) delta=0.0000 velocity=(0.0, -1.0663344658223857, -47.72961440831274) added=true removed=false
+ROUND tick=192 dt=1 type=agm_1tanshe uuid=856222c6-38d1-446f-bbed-6158e312703e age=1 pos=(1.5, 268.6413150581337, -4737.967450749885) delta=47.7415 velocity=(0.0, -0.1617128941085035, -5.997738849491632) added=true removed=false
+ROUND tick=193 dt=2 type=agm_1tanshe uuid=856222c6-38d1-446f-bbed-6158e312703e age=2 pos=(1.5, 268.4796021640252, -4743.965189599377) delta=53.7414 velocity=(0.0, -0.1854137972812436, -5.96212483373893) added=true removed=false
+fastFrames=1 eligibleGap=1 recovered=1 
+  server=191 client=1254 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/false
+PRE dt=-2 tick=204 rack=close_missile_2rack ship=6 rider=00000000-0000-0000-0000-000000000001 mps=0.000 world=(2.5, 270.0999999987625, -4839.310743769631) chunk=0,-303 fresh=true full=true ticking=false
+PRE dt=-1 tick=205 rack=close_missile_2rack ship=6 rider=00000000-0000-0000-0000-000000000001 mps=705.000 world=(2.5, 270.0999999987625, -5668.052930498496) chunk=0,-355 fresh=true full=false ticking=false
+FLIGHT tick=206 rack=close_missile_2rack ship=6 rider=00000000-0000-0000-0000-000000000001 mps=740.000 world=(2.5, 270.0999999987625, -5752.362826252356) chunk=0,-360 fresh=true full=false ticking=false
+BIRTH tick=206 uuid=3ac930b9-bac1-42fb-ab06-dc73014c5a61 age=0 pos=(2.5, 269.8499999987625, -5752.362826252356) fresh=true full=false ticking=false
+FIRE tick=206 rack=close_missile_2rack returned=true join=true rackAfter=radaraddon:rack
+ROUND tick=206 dt=0 type=closemissile_2tanshe uuid=3ac930b9-bac1-42fb-ab06-dc73014c5a61 age=0 pos=(2.5, 269.8499999987625, -5752.362826252356) delta=0.0000 velocity=(0.0, -0.2, -36.999999965541065) added=true removed=false
+ROUND tick=207 dt=1 type=closemissile_2tanshe uuid=3ac930b9-bac1-42fb-ab06-dc73014c5a61 age=1 pos=(2.5, 269.6499999987625, -5789.362826217897) delta=37.0005 velocity=(0.0, -0.2496000019227616, -36.92600032132087) added=true removed=false
+ROUND tick=208 dt=2 type=closemissile_2tanshe uuid=3ac930b9-bac1-42fb-ab06-dc73014c5a61 age=2 pos=(2.5, 269.4003999968397, -5826.2888265392185) delta=73.9274 velocity=(0.0, -0.29910080431852254, -36.8521486756777) added=true removed=false
+fastFrames=11 eligibleGap=11 recovered=11 
+  server=206 client=1241 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/false
+  server=206 client=1245 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/false
+  server=206 client=1250 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/false
+  server=206 client=1255 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/false
+  server=206 client=1259 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/false
+  server=206 client=1262 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/false
+  server=206 client=1266 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/false
+  server=206 client=1271 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/false
+  server=206 client=1275 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/false
+  server=206 client=1279 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/false
+  server=207 client=1283 dt=1 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/false
+PRE dt=-2 tick=245 rack=cruisemissilerack ship=6 rider=00000000-0000-0000-0000-000000000001 mps=0.000 world=(3.5, 270.0999999987625, -7330.193553950638) chunk=0,-459 fresh=true full=true ticking=false
+PRE dt=-1 tick=246 rack=cruisemissilerack ship=6 rider=00000000-0000-0000-0000-000000000001 mps=345.000 world=(3.5, 270.0999999987625, -7528.748241264373) chunk=0,-471 fresh=true full=true ticking=false
+FLIGHT tick=247 rack=cruisemissilerack ship=6 rider=00000000-0000-0000-0000-000000000001 mps=775.000 world=(3.5, 270.0999999987625, -8331.638865532354) chunk=0,-521 fresh=true full=false ticking=false
+BIRTH tick=247 uuid=74adc673-656d-478f-b5a5-0171672c0a23 age=0 pos=(3.5, 269.0499999987625, -8331.788865532726) fresh=true full=false ticking=false
+FIRE tick=247 rack=cruisemissilerack returned=true join=true rackAfter=radaraddon:rack
+ROUND tick=247 dt=0 type=cruisemissiletanshe uuid=74adc673-656d-478f-b5a5-0171672c0a23 age=0 pos=(3.5, 269.0499999987625, -8331.788865532726) delta=0.0000 velocity=(0.0, -0.3510582854123025, -25.115911099154687) added=true removed=false
+ROUND tick=248 dt=1 type=cruisemissiletanshe uuid=74adc673-656d-478f-b5a5-0171672c0a23 age=1 pos=(3.5, 268.69894171335017, -8356.90477663188) delta=25.1184 velocity=(0.0, -0.39754770590613214, -24.864752227687134) added=true removed=false
+ROUND tick=249 dt=2 type=cruisemissiletanshe uuid=74adc673-656d-478f-b5a5-0171672c0a23 age=2 pos=(3.5, 268.30139400744406, -8381.769528859568) delta=49.9863 velocity=(0.0, -0.4435722326383812, -24.616104942539017) added=true removed=false
+fastFrames=22 eligibleGap=22 recovered=22 
+  server=247 client=1292 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/false
+  server=247 client=1295 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/false
+  server=247 client=1299 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/false
+  server=247 client=1302 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/false
+  server=247 client=1305 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/false
+  server=247 client=1308 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/false
+  server=247 client=1311 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/false
+  server=247 client=1316 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/false
+  server=247 client=1319 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/false
+  server=247 client=1323 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/false
+  server=247 client=1326 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/false
+  server=247 client=1329 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/false
+  server=247 client=1332 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/false
+  server=247 client=1335 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/false
+  server=247 client=1338 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/false
+  server=247 client=1341 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/false
+  server=247 client=1345 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/false
+  server=247 client=1349 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/false
+  server=247 client=1353 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/false
+  server=247 client=1357 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/false
+  server=247 client=1362 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/false
+  server=248 client=1289 dt=1 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/false
+PRE dt=-2 tick=260 rack=bombrack ship=6 rider=00000000-0000-0000-0000-000000000001 mps=670.000 world=(4.5, 270.0999999987625, -9462.771680004895) chunk=0,-592 fresh=true full=false ticking=false
+PRE dt=-1 tick=261 rack=bombrack ship=6 rider=00000000-0000-0000-0000-000000000001 mps=680.000 world=(4.5, 270.0999999987625, -9485.276888379827) chunk=0,-593 fresh=true full=false ticking=false
+FLIGHT tick=262 rack=bombrack ship=6 rider=00000000-0000-0000-0000-000000000001 mps=700.000 world=(4.5, 270.0999999987625, -9531.287305131555) chunk=0,-596 fresh=true full=false ticking=false
+BIRTH tick=262 uuid=5afd955d-c0ba-40a3-a372-7b195bd4c50a age=0 pos=(4.5, 269.0499999987625, -9531.437305131927) fresh=true full=false ticking=false
+FIRE tick=262 rack=bombrack returned=true join=true rackAfter=radaraddon:rack
+ROUND tick=262 dt=0 type=bombtanshe uuid=5afd955d-c0ba-40a3-a372-7b195bd4c50a age=0 pos=(4.5, 269.0499999987625, -9531.437305131927) delta=0.0000 velocity=(0.0, -0.3510582854123025, -25.115911099154687) added=true removed=false
+ROUND tick=263 dt=1 type=bombtanshe uuid=5afd955d-c0ba-40a3-a372-7b195bd4c50a age=1 pos=(4.5, 269.0499999987625, -9531.437305131927) delta=0.0000 velocity=(0.0, -0.3510582854123025, -25.115911099154687) added=false removed=true
+LOGICAL tick=263 dt=1 uuid=5afd955d-c0ba-40a3-a372-7b195bd4c50a virtual=true pos=(4.5, 269.0499999987625, -9531.437305131927) delta=0.0000 elapsed=0.000
+ROUND tick=264 dt=2 type=bombtanshe uuid=5afd955d-c0ba-40a3-a372-7b195bd4c50a age=1 pos=(4.5, 269.0499999987625, -9531.437305131927) delta=0.0000 velocity=(0.0, -0.3510582854123025, -25.115911099154687) added=false removed=true
+LOGICAL tick=264 dt=2 uuid=5afd955d-c0ba-40a3-a372-7b195bd4c50a virtual=true pos=(4.5, 268.4964898971832, -9556.296893243054) delta=24.8657 elapsed=0.050
+fastFrames=24 eligibleGap=24 recovered=24 
+  server=262 client=1297 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/false
+  server=262 client=1299 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/false
+  server=262 client=1303 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/false
+  server=262 client=1307 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/false
+  server=262 client=1310 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/false
+  server=262 client=1313 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/false
+  server=262 client=1317 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/true
+  server=262 client=1320 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/true
+  server=262 client=1324 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/true
+  server=262 client=1328 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/true
+  server=262 client=1332 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/true
+  server=262 client=1336 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/true
+  server=262 client=1340 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/true
+  server=262 client=1344 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/true
+  server=262 client=1348 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/true
+  server=262 client=1353 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/true
+  server=262 client=1356 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/true
+  server=262 client=1360 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/true
+  server=262 client=1363 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/true
+  server=262 client=1367 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/true
+  server=262 client=1371 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/true
+  server=262 client=1375 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/false
+  server=262 client=1378 dt=0 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/false
+  server=263 client=1382 dt=1 eligible=true preBeforeFallback/pre/post=0/1/1 echo/proxy/logical=false/false/false
+Entire run eligibleGap=137 recovered=137 missingPost=0 duplicate=0 CAMERA_GAP=174

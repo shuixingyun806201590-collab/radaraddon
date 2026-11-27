@@ -40,6 +40,9 @@ def run():
         salvo = work / "HseSalvoCase.java"
         shutil.copyfile(Path(__file__).with_name(salvo.name + ".txt"), salvo)
         sources.append(str(salvo))
+        impact = work / "HseImpactCase.java"
+        shutil.copyfile(Path(__file__).with_name(impact.name + ".txt"), impact)
+        sources.append(str(impact))
         carrier = Path(__file__).with_name("HseCarrierCase.java.txt")
         if carrier.is_file():
             target = work / "HseCarrierCase.java"

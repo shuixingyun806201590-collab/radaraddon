@@ -23,6 +23,7 @@ public class HseBenchProbe {
     private Entity missile;
     private volatile HseCoverageCase coverage;
     private HseSalvoCase salvos;
+    private HseImpactCase impacts;
     private volatile boolean visualsComplete;
     private volatile int serverAge;
     private int rangeIndex, frame, lastShotTick = -1;
@@ -51,6 +52,11 @@ public class HseBenchProbe {
         if (level.m_6907_().isEmpty()) return;
         ++serverAge;
         try {
+            if (Boolean.getBoolean("hse.impacts")) {
+                if (impacts == null) impacts = new HseImpactCase(this::log);
+                impacts.tick(level,serverAge);
+                return;
+            }
             if (Boolean.getBoolean("hse.focus") || Boolean.getBoolean("hse.skipVisuals")) visualsComplete = true;
             if (Boolean.getBoolean("hse.salvos") && (coverage == null ? !Boolean.getBoolean("hse.coverage") : coverage.finished())) {
                 if (salvos == null) salvos = new HseSalvoCase(this::log);
@@ -118,7 +124,7 @@ public class HseBenchProbe {
             catch (ReflectiveOperationException ex) { failed=true; log("FAIL " + ex); }
             return;
         }
-        if (rangeIndex >= RANGES.length || mc.f_91073_ == null || mc.f_91074_ == null || serverAge < nextBurst || clientTicks < earliestClientTick) return;
+        if (Boolean.getBoolean("hse.impacts") || rangeIndex >= RANGES.length || mc.f_91073_ == null || mc.f_91074_ == null || serverAge < nextBurst || clientTicks < earliestClientTick) return;
         try {
             int range = RANGES[rangeIndex];
             mc.f_91066_.f_92062_ = true; // hide GUI in the disposable client

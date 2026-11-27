@@ -1,0 +1,84 @@
+package hsebench;
+
+import com.yourname.radaraddon.vs2.VS2ShipOps;
+import com.yourname.radaraddon.vs2.VsPhysics;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.TreeSet;
+import java.util.function.Consumer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.registries.ForgeRegistries;
+
+/** Fixed target walls in a disposable world. The same probe runs against both production jars. */
+final class HseImpactCase {
+    private final Consumer<String> log;
+    private final List<BlockPos> cells = new ArrayList<>();
+    private int stage, start, fired, firstRemoved;
+    private Object ship;
+    private Entity projectile;
+    private Vec3 center;
+    private boolean done;
+    HseImpactCase(Consumer<String> log) { this.log = log; }
+
+    void tick(ServerLevel level, int tick) {
+        if (done || tick < 50) return;
+        if (start == 0) {
+            start = tick;
+            var block = ForgeRegistries.BLOCKS.getValue(new ResourceLocation("minecraft", "white_wool"));
+            BlockPos origin = new BlockPos(stage == 0 ? -8 : 20, 250, 8);
+            for (int dx=-2; dx<=2; dx++) for (int dy=-2; dy<=2; dy++) {
+                var pos = origin.m_7918_(dx,dy,0);
+                if (!level.m_46597_(pos, block.m_49966_())) throw new IllegalStateException("wall placement "+pos);
+                cells.add(pos);
+            }
+            center = Vec3.m_82512_(origin);
+            if (stage == 1) {
+                ship = VS2ShipOps.createShipWithBlocks(level, origin, cells);
+                if (ship == null || !VsPhysics.setStatic(ship,true)) throw new IllegalStateException("static target ship");
+            }
+            return;
+        }
+        if (tick-start < 20) return;
+        if (projectile == null) {
+            if (stage == 1) {
+                var loaded = VsPhysics.loadedShipById(level,VsPhysics.shipId(ship));
+                var box = loaded == null ? null : VsPhysics.localBounds(loaded);
+                if (box == null) throw new IllegalStateException("missing target hull bounds");
+                var corner = BlockPos.m_274561_(box.f_82288_,box.f_82289_,box.f_82290_);
+                cells.clear();
+                for (int x=0;x<5;x++) for (int y=0;y<5;y++) cells.add(corner.m_7918_(x,y,0));
+                center = VsPhysics.pointToWorld(loaded,Vec3.m_82512_(cells.get(12)),false);
+            }
+            if (cells.stream().anyMatch(level::m_46859_)) throw new IllegalStateException("incomplete target");
+            var type = ForgeRegistries.ENTITY_TYPES.getValue(new ResourceLocation("radaraddon","agm_1tanshe"));
+            projectile = type.m_20615_(level);
+            projectile.m_6034_(center.f_82479_,center.f_82480_,center.f_82481_-28);
+            projectile.m_20334_(0,0,3);
+            projectile.m_20242_(true);
+            // This is an already armed round approaching a stationary target.
+            projectile.f_19797_=80;
+            if (!level.m_7967_(projectile)) throw new IllegalStateException("round rejected");
+            fired = tick;
+            log.accept("impact launch stage="+stage+" center="+center+" uuid="+projectile.m_20148_());
+            return;
+        }
+        int age = tick-fired;
+        if (projectile.m_213877_() && firstRemoved == 0) firstRemoved = age;
+        if (age <= 14) log.accept("impact track stage="+stage+" dt="+age+" pos="+projectile.m_20182_()+" removed="+projectile.m_213877_());
+        if (age < 70) return;
+        var destroyed = new TreeSet<Integer>();
+        for (int i=0;i<cells.size();i++) if(level.m_46859_(cells.get(i))) destroyed.add(i);
+        log.accept("impact result stage="+stage+" removedAt="+firstRemoved+" destroyed="+destroyed+
+                " count="+destroyed.size()+"/"+cells.size());
+        if (!projectile.m_213877_()) projectile.m_146870_();
+        if (stage == 1) { done=true; log.accept("impact fixture finished"); return; }
+        cells.clear();
+        stage++;
+        start=firstRemoved=0;
+        projectile=null;
+    }
+}
