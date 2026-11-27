@@ -9,6 +9,7 @@
         "MixinEntityChunkFree",
         "MixinServerLevelChunkFreeTick",
         "MixinEntityAircDry",
+        "create.MixinContraptionEyeFluid",
         "MixinServerChunkCacheRiderNoWait",
         "MixinEntityRiderNoSyncChunk",
         "MixinServerLevelRiderScope",

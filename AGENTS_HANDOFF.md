@@ -4,7 +4,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
-- [HSE 三卡整合](docs/ai/tasks/2026-11-27-hse-integration.md)；海猴 35973775，13 / DH 256。同航线三组 1% low 合并 33.73→44.14；原五帧归因和实测见卡。
+- [HSE 三卡整合](docs/ai/tasks/2026-11-27-hse-integration.md)；海猴 35973775，13 / DH 256。同航线三组 1% low 合并 33.73→44.14；GPT 修 Create 眼部查水，同航线验收中。
 - PBL / Claude：[物理基准](docs/ai/tasks/2026-11-20-pbl-physics-benchmark.md) `feat/pbl`，独立 `pbl/`，不进 radaraddon 构建、不部署。
 - [GPT/BSL](docs/ai/tasks/bsl84.md)
 - 回放 / GPT：[OBS-09](docs/ai/tasks/2026-11-07-replay-battle-view.md) 战地录像库补绘/种子采样，20km粗图，实机待验。
