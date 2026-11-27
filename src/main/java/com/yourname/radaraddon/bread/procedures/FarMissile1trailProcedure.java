@@ -103,6 +103,15 @@ public class FarMissile1trailProcedure {
 				}
 			}
 		}
+		// After the rack's initial boost, an unassigned round still needs its normal flight step.
+		// Otherwise AbstractArrow's drag is the only update while the motor is running.
+		if (world instanceof ServerLevel && target == null && !radarGuided && !aiShot
+				&& com.yourname.radaraddon.AamDropSafe.isDropTagged(immediatesourceentity)
+				&& immediatesourceentity.getPersistentData().getDouble("fadongji1") > 10
+				&& !com.yourname.radaraddon.guidance.GuidanceAuthority.shouldSkipBreadHoming(immediatesourceentity)
+				&& com.yourname.radaraddon.munition.MissileBurnout.engineOn(immediatesourceentity)) {
+			com.yourname.radaraddon.flight.FlightPublisher.hold(immediatesourceentity);
+		}
 		MunitionFlightBudget.rememberLaunch(immediatesourceentity);
 		if (com.yourname.radaraddon.munition.MissileBurnout.shouldExpire(immediatesourceentity, CombatRangeConfig.FAR_AAM_FLY)) {
 			FarMissileexplodeProcedure.execute(world, x, y, z, immediatesourceentity);
