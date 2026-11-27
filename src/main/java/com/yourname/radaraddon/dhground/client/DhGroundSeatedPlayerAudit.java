@@ -1,0 +1,100 @@
+package com.yourname.radaraddon.dhground.client;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.RenderLevelStageEvent;
+import net.minecraftforge.client.event.RenderPlayerEvent;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+/** Opt-in local-player render-event observations only. No GL changes, chunk loads or entity modifications. */
+@Mod.EventBusSubscriber(modid="radaraddon",value=Dist.CLIENT,bus=Mod.EventBusSubscriber.Bus.FORGE)
+public final class DhGroundSeatedPlayerAudit {
+    private static final boolean ENABLED=Boolean.getBoolean("radar.farmesh.trace.seatedPlayer");
+    private static boolean active,seen,window,complete,ambiguous;
+    private static LocalPlayer player;
+    private static int side,pre,post,cancelled;
+    // columns: complete windows, no Pre, Pre without Post, Post observed, canceled Pre observed, entity lookup mismatch
+    private static final long[][] counts=new long[2][6];
+    private static long incomplete;
+    private DhGroundSeatedPlayerAudit() {}
+    static void start() {
+        if(!ENABLED) return;
+        for(long[] c:counts) java.util.Arrays.fill(c,0);
+        incomplete=0;
+        reset();
+        active=true;
+    }
+    static void stop() { active=false; reset(); }
+    private static void reset() {
+        seen=window=complete=ambiguous=false;
+        player=null;
+        pre=post=cancelled=0;
+    }
+    @SubscribeEvent
+    public static void renderTick(TickEvent.RenderTickEvent e) {
+        if(!active) return;
+        if(e.phase==TickEvent.Phase.START) { reset(); return; }
+        if(e.phase!=TickEvent.Phase.END || !seen) return;
+        Minecraft mc=Minecraft.getInstance();
+        if(ambiguous || !complete || mc.player!=player || mc.level==null || !player.isPassenger()
+                || mc.getCameraEntity()!=player || mc.options.getCameraType().isFirstPerson() || mc.isPaused()
+                || (mc.options.getCameraType()==CameraType.THIRD_PERSON_FRONT?1:0)!=side) {
+            incomplete++;
+            reset();
+            return;
+        }
+        long[] c=counts[side];
+        c[0]++;
+        if(pre==0) c[1]++;
+        if(pre>0 && post==0) c[2]++;
+        if(post>0) c[3]++;
+        if(cancelled>0) c[4]++;
+        if(mc.level.getEntity(player.getId())!=player) c[5]++;
+        reset();
+    }
+    @SubscribeEvent
+    public static void stage(RenderLevelStageEvent e) {
+        if(!active || DhGroundMeshAfterPack.shadowPass()) return;
+        if(e.getStage()==RenderLevelStageEvent.Stage.AFTER_SKY) {
+            if(seen) { ambiguous=true; window=false; return; }
+            Minecraft mc=Minecraft.getInstance();
+            if(mc.level==null || mc.player==null || !mc.player.isPassenger() || mc.isPaused()
+                    || mc.getCameraEntity()!=mc.player || mc.options.getCameraType().isFirstPerson()) return;
+            player=mc.player;
+            side=mc.options.getCameraType()==CameraType.THIRD_PERSON_FRONT?1:0;
+            seen=window=true;
+        } else if(e.getStage()==RenderLevelStageEvent.Stage.AFTER_LEVEL && window) {
+            window=false;
+            complete=true;
+        }
+    }
+    @SubscribeEvent(priority=EventPriority.LOWEST,receiveCanceled=true)
+    public static void pre(RenderPlayerEvent.Pre e) {
+        if(active && window && e.getEntity()==player && !DhGroundMeshAfterPack.shadowPass()) {
+            pre++;
+            if(e.isCanceled()) cancelled++;
+        }
+    }
+    @SubscribeEvent(priority=EventPriority.LOWEST)
+    public static void post(RenderPlayerEvent.Post e) {
+        if(active && window && e.getEntity()==player && !DhGroundMeshAfterPack.shadowPass()) post++;
+    }
+    static String report() {
+        if(!ENABLED) return "";
+        StringBuilder b=new StringBuilder("\n== Local seated third-person render observations ==\n");
+        for(int i=0;i<2;i++) {
+            long[] c=counts[i];
+            b.append(i==0?"back":"front").append(": complete=").append(c[0])
+                .append(" noPre=").append(c[1]).append(" preNoPost=").append(c[2])
+                .append(" postObserved=").append(c[3]).append(" canceledPreObserved=").append(c[4])
+                .append(" entityLookupMismatch=").append(c[5]).append('\n');
+        }
+        return b.append("Incomplete/ambiguous windows: ").append(incomplete)
+            .append("; counts are event observations, not proof of pixels, final cancellation, or chunk state.\n").toString();
+    }
+}
