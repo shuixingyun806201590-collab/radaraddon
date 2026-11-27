@@ -444,3 +444,10 @@
 - 核对发行与整合：发行仍3f16d7d06，整合更新3bc9351b01623b18299774f31389ef767d1fe2b8，验证包含694ad3ce7。新增远景合成/DH帧缓冲稳健性、缓存清理和水面部件缓存。精确提交创建 package/0.1.6.9-3bc9351b0-20261127，生产源码无修改、dirty=false，版本0.1.6.9。
 - 完整离线 reobfJar 与 sealCores 通过，2m34s；日志 D:/5-package-20261127-3bc9351b0-build.log。包内版本/提交、CRC、三核封存及安装哈希通过。产物 build/release-candidates/0.1.6.9-3bc9351b0/early-warning-0.1.6.9.jar，96757907字节，SHA256 DC843C3C79C5780B7AAFFC80628A1E5D6188E964D65C7A4F275BF55A60BA47F4。
 - 13:13:09+08:00旧2E2B6D14包完整备份至 D:/5-package-20261021/build/deployment-backups/ha猴/20261127-131308/early-warning-0.1.6.9.jar 并核hash后直接覆盖海猴，mods一份本模组。未改配置/存档/训练/其他会话工作，未终止游戏。BSL/画面/高速场景及性能运行待验，专服未同步，双方同jar重启。
+
+
+## 11-27 交接b9e701f43，0.1.6.9
+
+- 按用户截图继续组包，远端发行仍3f16d7d06，整合b9e701f43058837d79adbeb71e644c99e63ad259与截图一致，验证包含3bc9351b0。包含远景R10–R13和挂架展示模型等（模型未注册，不称游戏内可用）。精确提交创建 package/0.1.6.9-b9e701f43-20261127，生产源码无修改、dirty=false，版本0.1.6.9。
+- 完整离线 reobfJar 与 sealCores 通过，2m54s；日志 D:/5-package-20261127-b9e701f43-build.log。包内版本/提交、CRC、三核封存及安装哈希通过。产物 build/release-candidates/0.1.6.9-b9e701f43/early-warning-0.1.6.9.jar，96817483字节，SHA256 77FB9AA481A2CC36650B6B44B9350C021F8E4A4F6E331B8CDAB067A97135BA1D。
+- 16:12:00+08:00旧DC843C3C包完整备份至 D:/5-package-20261021/build/deployment-backups/ha猴/20261127-161200/early-warning-0.1.6.9.jar 并核hash后直接覆盖海猴，mods一份本模组。配置/存档/训练和其他会话工作未动，未终止游戏。R10–R13真实游戏/BSL/高速场景待验，专服未同步，双端同jar重启。
