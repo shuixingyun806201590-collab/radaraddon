@@ -1,0 +1,294 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "radaraddon:antiairmissiletanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:antitankmissile_1tanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:antitankmissile_2tanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:antitankmissile_3tanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:antitankmissile_4tanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:antitankmissile_5tanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:antitankmissile_6tanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:closemissile_1tanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:cruisemissiletanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:farmissile_1tanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:groundmissile_2tanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:groundmissile_3tanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:groundmissiletanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:missile_2tanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:missiletanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:missileturret_missiletanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:portableantiairmissiletanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:portableantiairmissiletanshe_2",
+      "required": false
+    },
+    {
+      "id": "radaraddon:portableantiairsystemmissiletanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:portableantimissilemissiletanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:rim7_portableantimissilemissile",
+      "required": false
+    },
+    {
+      "id": "radaraddon:nuclearcruisemissiletanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:agm_1tanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:agm_2tanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:tv_guided_tanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:lasermissilelaunchertanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:arm_missile_tanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:ordinance_missile",
+      "required": false
+    },
+    {
+      "id": "radaraddon:bombtanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:clusterbombtanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:earthpenetratorbombtanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:fire_bombtanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:airminetanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:firebombfiretanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:jdam_1tanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:jdam_2_tanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:glidebombtanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:medium_bombtanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:littlebomb",
+      "required": false
+    },
+    {
+      "id": "radaraddon:littlebomb_2",
+      "required": false
+    },
+    {
+      "id": "radaraddon:nuclearbombtanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:heavy_bomb",
+      "required": false
+    },
+    {
+      "id": "radaraddon:kg110_bomb",
+      "required": false
+    },
+    {
+      "id": "radaraddon:kg110_bomb_compact",
+      "required": false
+    },
+    {
+      "id": "radaraddon:kg240_bomb",
+      "required": false
+    },
+    {
+      "id": "radaraddon:kg540_bomb",
+      "required": false
+    },
+    {
+      "id": "radaraddon:kg870_bomb",
+      "required": false
+    },
+    {
+      "id": "radaraddon:fire250_bomb",
+      "required": false
+    },
+    {
+      "id": "radaraddon:fire500_bomb",
+      "required": false
+    },
+    {
+      "id": "radaraddon:fire1000_bomb",
+      "required": false
+    },
+    {
+      "id": "radaraddon:cluster250_bomb",
+      "required": false
+    },
+    {
+      "id": "radaraddon:cluster500_bomb",
+      "required": false
+    },
+    {
+      "id": "radaraddon:cluster1000_bomb",
+      "required": false
+    },
+    {
+      "id": "radaraddon:highresistancebombtanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:groundnuclearcruisemissiletanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:rocketstanshewu",
+      "required": false
+    },
+    {
+      "id": "radaraddon:farrocketexplosiontanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:farrocketlaserguidedtanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:farrocketfiretanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:farrocketwptanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:farrocketwpsubtanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:farrocketclustertanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:rocket_shrapnel",
+      "required": false
+    },
+    {
+      "id": "radaraddon:shrapnel",
+      "required": false
+    },
+    {
+      "id": "radaraddon:shrapnel_2",
+      "required": false
+    },
+    {
+      "id": "radaraddon:nukeshrapnel",
+      "required": false
+    },
+    {
+      "id": "radaraddon:highexplosivetorpedotanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:highexplosiveguidedtorpedotanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:countermeasure",
+      "required": false
+    },
+    {
+      "id": "radaraddon:loyal_wingman",
+      "required": false
+    },
+    "radaraddon:rgm84_cruisemissile",
+    "radaraddon:spike_tvguided",
+    "radaraddon:p800_cruisemissile",
+    "radaraddon:p15_cruisemissile",
+    "radaraddon:naval_ap_shell",
+    "radaraddon:naval_he_shell",
+    "radaraddon:naval_nuke_shell",
+    "radaraddon:naval_ap_shot",
+    "radaraddon:grapple_hook"
+  ]
+}
