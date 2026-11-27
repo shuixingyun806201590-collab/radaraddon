@@ -1,18 +1,33 @@
 {
   "variants": {
-    "facing=north": {
+    "facing=north,kh101=false": {
       "model": "radaraddon:block/cruisemissilerack"
     },
-    "facing=east": {
+    "facing=north,kh101=true": {
+      "model": "radaraddon:block/kh101_rack"
+    },
+    "facing=east,kh101=false": {
       "model": "radaraddon:block/cruisemissilerack",
       "y": 90
     },
-    "facing=south": {
+    "facing=east,kh101=true": {
+      "model": "radaraddon:block/kh101_rack",
+      "y": 90
+    },
+    "facing=south,kh101=false": {
       "model": "radaraddon:block/cruisemissilerack",
       "y": 180
     },
-    "facing=west": {
+    "facing=south,kh101=true": {
+      "model": "radaraddon:block/kh101_rack",
+      "y": 180
+    },
+    "facing=west,kh101=false": {
       "model": "radaraddon:block/cruisemissilerack",
+      "y": 270
+    },
+    "facing=west,kh101=true": {
+      "model": "radaraddon:block/kh101_rack",
       "y": 270
     }
   }

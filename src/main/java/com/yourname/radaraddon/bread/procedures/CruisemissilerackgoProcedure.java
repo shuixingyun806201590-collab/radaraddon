@@ -18,6 +18,7 @@ import net.minecraft.core.BlockPos;
 import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModEntities;
 import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModBlocks;
 import com.yourname.radaraddon.bread.entity.CruisemissiletansheEntity;
+import com.yourname.radaraddon.bread.entity.Kh101CruisemissileEntity;
 
 import java.util.Map;
 import com.yourname.radaraddon.bread.procedures.McreatorArrow;
@@ -36,7 +37,7 @@ public class CruisemissilerackgoProcedure {
 		}
 		Entity spawned = null;
 		if (world instanceof ServerLevel projectileLevel) {
-			Projectile _entityToSpawn = McreatorArrow.of(new CruisemissiletansheEntity(MianbaosModernwarfareModEntities.CRUISEMISSILETANSHE.get(), projectileLevel), 20, 5);
+			Projectile _entityToSpawn = McreatorArrow.of(Kh101CruisemissileEntity.fromRack(world.getBlockState(rackPos), projectileLevel), 20, 5);
 			_entityToSpawn.setPos(launch.x(), launch.y(), launch.z());
 			// 软抛离由 tagBombDrop 写速度/朝向，避�?shoot(0) 瞬清零像瞬生�?
 			RackVsLaunch.tagBombDrop(_entityToSpawn, projectileLevel, rackPos, launch);

@@ -114,6 +114,8 @@ public final class WeaponSpectacle {
 				if (ai > 0.0F) return ai;
 			} catch (Throwable ignored) {
 			}
+			if (src instanceof com.yourname.radaraddon.bread.entity.Kh101CruisemissileEntity)
+				return com.yourname.radaraddon.bread.entity.Kh101CruisemissileEntity.HE_POWER;
 			return powerOfName(src.getClass().getName(), kind);
 		}
 		return powerOfKind(kind);

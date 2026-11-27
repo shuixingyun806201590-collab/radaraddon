@@ -85,6 +85,7 @@ public class MianbaosModernwarfareModItems {
 	public static final RegistryObject<Item> CLOSEMISSILE_1 = REGISTRY.register("closemissile_1", () -> new Closemissile1Item());
 	public static final RegistryObject<Item> CLOSEMISSILE_2 = REGISTRY.register("closemissile_2", () -> new Closemissile2Item());
 	public static final RegistryObject<Item> CLUSTERBOMBITEM = REGISTRY.register("clusterbombitem", () -> new ClusterbombitemItem());
+	public static final RegistryObject<Item> KH101 = REGISTRY.register("kh101", CruisemissileitemItem::new);
 	public static final RegistryObject<Item> CRUISEMISSILEITEM = REGISTRY.register("cruisemissileitem", () -> new CruisemissileitemItem());
 	public static final RegistryObject<Item> EARTHPENETRATORBOMBITEM = REGISTRY.register("earthpenetratorbombitem", () -> new EarthpenetratorbombitemItem());
 	public static final RegistryObject<Item> FAR_MISSILE_1 = REGISTRY.register("far_missile_1", () -> new FarMissile1Item());
