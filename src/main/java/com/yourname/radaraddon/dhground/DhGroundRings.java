@@ -79,6 +79,8 @@ public final class DhGroundRings {
 				|| tx + span > (1L << 29) || tz + span > (1L << 29)) return recursiveSplit(key);
 			double sx = DhGroundTile.keyX(key) * (double) DhGroundTile.size(t);
 			double sz = DhGroundTile.keyZ(key) * (double) DhGroundTile.size(t);
+			double size = DhGroundTile.size(t);
+			if (Math.max(Math.max(0, Math.max(sx-x,x-(sx+size))), Math.max(0, Math.max(sz-z,z-(sz+size)))) > finer[t]) return false;
 			for (int f = t - 1; f >= 0; f--) {
 				double step = DhGroundTile.size(f);
 				int count = 1 << (t - f);
