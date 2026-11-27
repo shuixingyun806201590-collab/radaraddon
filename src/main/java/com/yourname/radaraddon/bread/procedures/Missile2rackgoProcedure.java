@@ -49,13 +49,6 @@ public class Missile2rackgoProcedure {
 		fromX = launch.x();
 		fromY = launch.y();
 		fromZ = launch.z();
-		if (world instanceof Level _level) {
-			if (!_level.isClientSide()) {
-				_level.playSound(null, BlockPos.containing(x, y, z), ForgeRegistries.SOUND_EVENTS.getValue(new ResourceLocation("radaraddon:missile_launcher")), SoundSource.BLOCKS, 5, (float) 0.8);
-			} else {
-				_level.playLocalSound(x, y, z, ForgeRegistries.SOUND_EVENTS.getValue(new ResourceLocation("radaraddon:missile_launcher")), SoundSource.BLOCKS, 5, (float) 0.8, false);
-			}
-		}
 		if (world instanceof ServerLevel projectileLevel) {
 			Projectile _entityToSpawn = McreatorArrow.of(new Missile2tansheEntity(MianbaosModernwarfareModEntities.MISSILE_2TANSHE.get(), projectileLevel), 20, 5);
 			_entityToSpawn.setPos(fromX, fromY, fromZ);
@@ -64,6 +57,7 @@ public class Missile2rackgoProcedure {
 			com.yourname.radaraddon.AamDropSafe.markFromRackSeat(_entityToSpawn, (Level) world, BlockPos.containing(x, y, z), seeker);
 			if (!projectileLevel.addFreshEntity(_entityToSpawn)) return;
 			com.yourname.radaraddon.AamDropSafe.flushLaunchDirSync(_entityToSpawn);
+			com.yourname.radaraddon.network.RackFlightSoundPacket.play(projectileLevel, _entityToSpawn);
 		}
 		{
 			final Vec3 _center = new Vec3(fromX, fromY, fromZ);

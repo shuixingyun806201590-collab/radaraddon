@@ -149,6 +149,12 @@ public final class MunitionDisplay {
         applyLayout(entity, row);
         return true;
     }
+    static net.minecraft.world.phys.Vec3 soundPosition(java.util.UUID id, float partial) {
+        var t = TRACKS.get(id);
+        if (t == null) return null;
+        t.sample(sampleTime(partial) - t.delay());
+        return new net.minecraft.world.phys.Vec3(t.x, t.y, t.z);
+    }
     @SubscribeEvent public static void onTick(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END || !ensureWorld()) return;
         if (Minecraft.getInstance().isPaused()) return;

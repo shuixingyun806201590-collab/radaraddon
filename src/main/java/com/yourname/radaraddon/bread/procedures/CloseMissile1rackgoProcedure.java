@@ -42,13 +42,6 @@ public class CloseMissile1rackgoProcedure {
 		double fromX = launch.x();
 		double fromY = launch.y();
 		double fromZ = launch.z();
-		if (world instanceof Level _level) {
-			if (!_level.isClientSide()) {
-				_level.playSound(null, BlockPos.containing(x, y, z), ForgeRegistries.SOUND_EVENTS.getValue(new ResourceLocation("radaraddon:missile_launcher")), SoundSource.BLOCKS, 5, (float) 0.8);
-			} else {
-				_level.playLocalSound(x, y, z, ForgeRegistries.SOUND_EVENTS.getValue(new ResourceLocation("radaraddon:missile_launcher")), SoundSource.BLOCKS, 5, (float) 0.8, false);
-			}
-		}
 		if (world instanceof ServerLevel projectileLevel) {
 			BlockPos rackPos = BlockPos.containing(x, y, z);
 			boolean isType2 = world.getBlockState(rackPos).getBlock()
@@ -91,6 +84,7 @@ public class CloseMissile1rackgoProcedure {
 				if (ownTx) com.yourname.radaraddon.airborne.PendingPgBind.end();
 			}
 			com.yourname.radaraddon.AamDropSafe.flushLaunchDirSync(_entityToSpawn);
+			com.yourname.radaraddon.network.RackFlightSoundPacket.play(projectileLevel, _entityToSpawn);
 		} else {
 			return false;
 		}

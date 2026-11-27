@@ -48,13 +48,6 @@ public class AgmMissilerackgoProcedure {
 		fromX = launch.x();
 		fromY = launch.y();
 		fromZ = launch.z();
-		if (world instanceof Level _level) {
-			if (!_level.isClientSide()) {
-				_level.playSound(null, BlockPos.containing(x, y, z), ForgeRegistries.SOUND_EVENTS.getValue(new ResourceLocation("radaraddon:missile_launcher")), SoundSource.BLOCKS, 5, (float) 0.8);
-			} else {
-				_level.playLocalSound(x, y, z, ForgeRegistries.SOUND_EVENTS.getValue(new ResourceLocation("radaraddon:missile_launcher")), SoundSource.BLOCKS, 5, (float) 0.8, false);
-			}
-		}
 		if ((world.getBlockState(BlockPos.containing(x, y, z))).getBlock() == MianbaosModernwarfareModBlocks.AGM_MISSILE_1RACK.get()) {
 			if (world instanceof ServerLevel projectileLevel) {
 				Projectile _entityToSpawn = McreatorArrow.of(new Agm1tansheEntity(MianbaosModernwarfareModEntities.AGM_1TANSHE.get(), projectileLevel), 20, 5);
@@ -62,9 +55,11 @@ public class AgmMissilerackgoProcedure {
 				_entityToSpawn.shoot(launch.dx(), launch.dy(), launch.dz(), 2, 0);
 				copyLaunchData(world, BlockPos.containing(x, y, z), _entityToSpawn);
 				com.yourname.radaraddon.airborne.PendingPgBind.onSpawned(_entityToSpawn);
+				_entityToSpawn.getPersistentData().putBoolean(com.yourname.radaraddon.AamDropSafe.NBT_SEAT_ORIGIN, true);
 				RackVsLaunch.stampShipVelocityBeforeSpawn(_entityToSpawn, projectileLevel, BlockPos.containing(x, y, z));
 				if (!com.yourname.radaraddon.eo.OpticalWeaponService.defaultAgmBeforeSpawn(_entityToSpawn, BlockPos.containing(x, y, z))) return;
 				if (!projectileLevel.addFreshEntity(_entityToSpawn)) return;
+				com.yourname.radaraddon.network.RackFlightSoundPacket.play(projectileLevel, _entityToSpawn);
 			}
 		} else if ((world.getBlockState(BlockPos.containing(x, y, z))).getBlock() == MianbaosModernwarfareModBlocks.AGM_MISSILE_2RACK.get()) {
 			if (world instanceof ServerLevel projectileLevel) {
@@ -73,9 +68,11 @@ public class AgmMissilerackgoProcedure {
 				_entityToSpawn.shoot(launch.dx(), launch.dy(), launch.dz(), 2, 0);
 				copyLaunchData(world, BlockPos.containing(x, y, z), _entityToSpawn);
 				com.yourname.radaraddon.airborne.PendingPgBind.onSpawned(_entityToSpawn);
+				_entityToSpawn.getPersistentData().putBoolean(com.yourname.radaraddon.AamDropSafe.NBT_SEAT_ORIGIN, true);
 				RackVsLaunch.stampShipVelocityBeforeSpawn(_entityToSpawn, projectileLevel, BlockPos.containing(x, y, z));
 				if (!com.yourname.radaraddon.eo.OpticalWeaponService.defaultAgmBeforeSpawn(_entityToSpawn, BlockPos.containing(x, y, z))) return;
 				if (!projectileLevel.addFreshEntity(_entityToSpawn)) return;
+				com.yourname.radaraddon.network.RackFlightSoundPacket.play(projectileLevel, _entityToSpawn);
 			}
 		} else if ((world.getBlockState(BlockPos.containing(x, y, z))).getBlock() == MianbaosModernwarfareModBlocks.AGM_MISSILE_3RACK.get()) {
 			if (world instanceof ServerLevel projectileLevel) {
@@ -84,9 +81,11 @@ public class AgmMissilerackgoProcedure {
 				_entityToSpawn.shoot(launch.dx(), launch.dy(), launch.dz(), 2, 0);
 				copyLaunchData(world, BlockPos.containing(x, y, z), _entityToSpawn);
 				com.yourname.radaraddon.airborne.PendingPgBind.onSpawned(_entityToSpawn);
+				_entityToSpawn.getPersistentData().putBoolean(com.yourname.radaraddon.AamDropSafe.NBT_SEAT_ORIGIN, true);
 				RackVsLaunch.stampShipVelocityBeforeSpawn(_entityToSpawn, projectileLevel, BlockPos.containing(x, y, z));
 				if (!com.yourname.radaraddon.eo.OpticalWeaponService.defaultAgmBeforeSpawn(_entityToSpawn, BlockPos.containing(x, y, z))) return;
 				if (!projectileLevel.addFreshEntity(_entityToSpawn)) return;
+				com.yourname.radaraddon.network.RackFlightSoundPacket.play(projectileLevel, _entityToSpawn);
 			}
 		} else if ((world.getBlockState(BlockPos.containing(x, y, z))).getBlock() == MianbaosModernwarfareModBlocks.AGM_MISSILE_4RACK.get()) {
 			if (world instanceof ServerLevel projectileLevel) {
@@ -95,9 +94,11 @@ public class AgmMissilerackgoProcedure {
 				_entityToSpawn.shoot(launch.dx(), launch.dy(), launch.dz(), 2, 0);
 				copyLaunchData(world, BlockPos.containing(x, y, z), _entityToSpawn);
 				com.yourname.radaraddon.airborne.PendingPgBind.onSpawned(_entityToSpawn);
+				_entityToSpawn.getPersistentData().putBoolean(com.yourname.radaraddon.AamDropSafe.NBT_SEAT_ORIGIN, true);
 				RackVsLaunch.stampShipVelocityBeforeSpawn(_entityToSpawn, projectileLevel, BlockPos.containing(x, y, z));
 				if (!com.yourname.radaraddon.eo.OpticalWeaponService.defaultAgmBeforeSpawn(_entityToSpawn, BlockPos.containing(x, y, z))) return;
 				if (!projectileLevel.addFreshEntity(_entityToSpawn)) return;
+				com.yourname.radaraddon.network.RackFlightSoundPacket.play(projectileLevel, _entityToSpawn);
 			}
 		}
 		{

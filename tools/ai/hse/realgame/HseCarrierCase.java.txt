@@ -60,6 +60,7 @@ public final class HseCarrierCase {
     private static final String[] ROUND = {"farmissile_1tanshe", "agm_1tanshe", "closemissile_2tanshe", "cruisemissiletanshe", "bombtanshe"};
     private static final Set<Long> freshRegions = new HashSet<>();
     private static BufferedWriter writer;
+    private static volatile net.minecraft.client.resources.sounds.SoundInstance observedRackSound;
     private static Object ship;
     private static long shipId;
     private static BlockPos start, yard, seat;
@@ -395,12 +396,38 @@ public final class HseCarrierCase {
         if(mc.f_91073_==null) return;
         Entity nativeEntity=null;
         for (Entity ent:mc.f_91073_.m_104735_()) if (frame.id().equals(ent.m_20148_())) { nativeEntity=ent; break; }
+        var audible = observedRackSound;
+        if (audible != null && nativeEntity != null) {
+            log("AUDIO_FRAME rack=%s dt=%d identity=%d x=%.2f y=%.2f z=%.2f",RACK[frame.index()],dt,
+                    System.identityHashCode(audible),audible.m_7772_(),audible.m_7780_(),audible.m_7778_());
+        }
+        if (nativeEntity != null && yard != null) {
+            var clientShip = VsPhysics.loadedShipById(mc.f_91073_, shipId);
+            var pylon = VsPhysics.pointToWorld(clientShip, Vec3.m_82512_(yard.m_7918_(frame.index(),0,0)), true);
+            var drawn = nativeEntity.m_20318_(e.getPartialTick());
+            var pose = com.yourname.radaraddon.client.RackReleaseVisualClient.pose(nativeEntity,e.getPartialTick(),
+                    nativeEntity.m_146908_(), nativeEntity.m_146909_());
+            if (pose != null) drawn = drawn.m_82520_(pose.dx(),pose.dy(),pose.dz());
+            if (pylon != null) log("DRAWN dt=%d uuid=%s rack=%s mps=%.1f dx=%.2f dy=%.2f dz=%.2f",
+                    dt,frame.id(),RACK[frame.index()],frame.mps(),drawn.f_82479_-pylon.f_82479_,
+                    drawn.f_82480_-pylon.f_82480_,drawn.f_82481_-pylon.f_82481_);
+        }
         Object echo=echoTracks==null?null:((Map<?,?>)echoTracks.get(null)).get(frame.id());
         boolean proxy=echo!=null && echoProxy.get(echo)!=null;
         boolean logical=MunitionDisplay.tracked(frame.id());
         log("WEAPON_FRAME server=%d dt=%d rack=%s uuid=%s mounted=%b nativePresent=%b nativeDraws=%d nativeInView=%b echo=%b proxy=%b logical=%b",
                 frame.tick(),dt,RACK[frame.index()],frame.id(),measuring,nativeEntity!=null,nativeDraws,
                 nativeEntity!=null && e.getFrustum().m_113029_(nativeEntity.m_20191_()),echo!=null,proxy,logical);
+    }
+
+    @SubscribeEvent
+    public static void soundSource(net.minecraftforge.client.event.sound.PlaySoundSourceEvent event) {
+        var sound = event.getSound();
+        if (ENABLED && !done && writer != null && sound.m_7904_().toString().startsWith("radaraddon:")) {
+            if (sound.m_7904_().toString().equals("radaraddon:missile_launcher")) observedRackSound=sound;
+            log("AUDIO event=%s instance=%s identity=%d", sound.m_7904_(), sound.getClass().getSimpleName(),
+                    System.identityHashCode(sound));
+        }
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)

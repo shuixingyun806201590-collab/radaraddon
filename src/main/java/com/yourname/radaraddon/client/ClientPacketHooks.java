@@ -767,7 +767,8 @@ public final class ClientPacketHooks {
       if (mc.level == null) return;
       Entity e = mc.level.getEntity(msg.entityId);
       if (e == null) return;
-      AamDropSafe.setLaunchDir(e, new Vec3(msg.dx, msg.dy, msg.dz));
+      if (msg.dx != 0 || msg.dy != 0 || msg.dz != 0) AamDropSafe.setLaunchDir(e, new Vec3(msg.dx, msg.dy, msg.dz));
+      if (msg.position != null) MunitionSmoothing.pair(e, msg);
    }
 
    public static void bombHangDir(BombHangDirPacket msg) {

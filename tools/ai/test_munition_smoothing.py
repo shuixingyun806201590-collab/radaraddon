@@ -68,6 +68,18 @@ public class TrackHarness {
   static double cv(java.util.List<Double> s){double m=0;for(double v:s)m+=v;m/=s.size();double q=0;for(double v:s)q+=(v-m)*(v-m);return Math.sqrt(q/s.size())/Math.max(1e-9,Math.abs(m));}
   public static void main(String[] a){
     run("FAST",15); run("SLOW",2);
+    MunitionTrack fast = new MunitionTrack();
+    double[] frame = new double[3];
+    for (int i=0;i<6;i++) fast.server(i*54.111,0,0,i*50_000_000L);
+    fast.display(250_000_000L,frame); double first=frame[0];
+    fast.display(275_000_000L,frame);
+    if (frame[0]-first < 20) throw new AssertionError("fast native track froze between packets");
+    MunitionTrack seed = new MunitionTrack();
+    seed.seed(100,0,0,54.111,0,0,208,0,0,0);
+    seed.display(0,frame);
+    if (Math.abs(frame[0]-208) > 0.001) throw new AssertionError("first frame missed drawn pylon");
+    seed.display(25_000_000L,frame);
+    if (frame[0]<=208) throw new AssertionError("paired track waited for a position update");
     MunitionTrack tp=new MunitionTrack(); double[] out=new double[3];
     tp.server(0,0,0,0); tp.server(15,0,0,50_000_000L); tp.server(30,0,0,100_000_000L); tp.server(530,0,0,150_000_000L);
     tp.display(150_000_000L,out); System.out.printf("TELEPORT %.1f%n", out[0]);
@@ -107,6 +119,7 @@ def main():
         if r.returncode != 0:
             return 1
         r = subprocess.run([java, "-cp", str(out), "com.yourname.radaraddon.client.TrackHarness"], capture_output=True, text=True, timeout=60)
+        if r.returncode: raise RuntimeError(r.stderr)
         txt = r.stdout
         print(txt)
         val = lambda k: float(re.search(k + r" (-?[\d.]+)", txt).group(1))

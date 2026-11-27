@@ -16,6 +16,7 @@ import com.yourname.radaraddon.bread.entity.Farmissile2tansheEntity;
 import com.yourname.radaraddon.bread.entity.Missile2tansheEntity;
 import com.yourname.radaraddon.bread.entity.MissiletansheEntity;
 import com.yourname.radaraddon.network.RadarAddonNetwork;
+import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceKey;
@@ -184,6 +185,7 @@ public final class AamDropSafe {
         CompoundTag nbt = missile.getPersistentData();
         nbt.putBoolean(NBT_AAM, true);
         AamRackSettings.Data cfg = com.yourname.radaraddon.aam.RackTune.read(level, rackPos);
+        if (seatEject) nbt.putBoolean(NBT_SEAT_ORIGIN, true);
         setIgniteTicks(missile, cfg.igniteTicks());
         com.yourname.radaraddon.guidance.aam.IrUncage.stamp(missile, cfg);
         if (worldShootDir != null && worldShootDir.lengthSqr() > 1.0e-8) {
@@ -223,6 +225,7 @@ public final class AamDropSafe {
     }
 
     /** RLV-5: what the client needs to draw the round in its aircraft's frame (see RackReleaseVisual). */
+    public static final String NBT_SEAT_ORIGIN = "radaraddon_release_at_rack_seat";
     private static final String NBT_RV_SHIP = "radaraddon_rv_ship";
     private static final String NBT_RV = "radaraddon_rv";
 
@@ -259,6 +262,36 @@ public final class AamDropSafe {
                         v.getFloat("ax"), v.getFloat("ay"), v.getFloat("az"),
                         Math.min(AamRackSettings.IGNITE_MAX, freefallTicks(missile)),
                         (float) nbt.getDouble(BreadMissileVsSafety.NBT_COLD_SLIDE)));
+    }
+
+    /** Forge pairs the entity before this event, including when it was born outside ticking chunks. */
+    @SubscribeEvent
+    public static void onStartTracking(net.minecraftforge.event.entity.player.PlayerEvent.StartTracking event) {
+        Entity missile = event.getTarget();
+        if (!(event.getEntity() instanceof ServerPlayer player) || !(missile instanceof net.minecraft.world.entity.projectile.Projectile)) return;
+        var tag = missile.getPersistentData();
+        long shipId = tag.getLong(BreadMissileVsSafety.NBT_LAUNCH_SHIP);
+        if (!tag.contains(BreadMissileVsSafety.NBT_RACK_BLOCK) || shipId == 0) return;
+        Vec3 dir = launchDir(missile);
+        if (dir == null) dir = Vec3.ZERO;
+        var packet = new com.yourname.radaraddon.network.AamLaunchDirPacket(missile.getId(), dir.x, dir.y, dir.z);
+        packet.position = missile.position();
+        packet.velocity = missile.getDeltaMovement();
+        if (missile.tickCount <= 2) {
+            Object ship = VS2ReflectionHelper.getShipById(missile.level(), shipId);
+            Vec3 p = packet.position;
+            packet.shipLocal = VS2ReflectionHelper.worldPosToShipyard(ship, p.x, p.y, p.z);
+            // The ship can advance between launch and pairing. These procedures explicitly spawn at RackSeat.
+            if (tag.getBoolean(NBT_SEAT_ORIGIN)) {
+                BlockPos rack = BlockPos.of(tag.getLong(BreadMissileVsSafety.NBT_RACK_BLOCK));
+                packet.shipLocal = new Vec3(rack.getX() + 0.5, rack.getY() + com.yourname.radaraddon.bread.procedures.RackSeat.DROP_Y, rack.getZ() + 0.5);
+            }
+            if (packet.shipLocal != null) {
+                packet.shipId = shipId;
+                packet.relativeVelocity = packet.velocity.subtract(VS2ReflectionHelper.getPointWorldVelocity(ship, p).scale(0.05));
+            }
+        }
+        RadarAddonNetwork.INSTANCE.send(PacketDistributor.PLAYER.with(() -> player), packet);
     }
 
     /** 实体已进世界后发送挂架朝向（PersistentData 不同步） */

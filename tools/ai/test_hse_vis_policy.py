@@ -9,3 +9,48 @@ SOURCES=[JAVA/"munition/runtime/MunitionPresentationPolicy.java",JAVA/"weaponech
 with tempfile.TemporaryDirectory() as d:
     subprocess.run(["javac","--release","17","-d",d,*map(str,SOURCES)],check=True)
     subprocess.run(["java","-cp",d,"HseVisPolicyChecks"],check=True)
+
+# The real far echo track must keep moving between 10-tick packets and through interest-band changes.
+with tempfile.TemporaryDirectory() as tmp:
+    work = Path(tmp)
+    stubs = {
+        "net/minecraft/world/entity/Entity.java": "package net.minecraft.world.entity; public class Entity {}",
+        "net/minecraft/util/Mth.java": "package net.minecraft.util; public class Mth { public static float rotLerp(float f,float a,float b){return a+(b-a)*f;} }",
+        "com/yourname/radaraddon/client/EchoMotionCheck.java": """
+package com.yourname.radaraddon.client;
+import com.yourname.radaraddon.weaponecho.*;
+import java.util.UUID;
+public class EchoMotionCheck {
+    public static void main(String[] args) {
+        WeaponEchoTrack track = new WeaponEchoTrack();
+        UUID id = UUID.randomUUID();
+        double first = 0;
+        for (int tick = 0; tick <= 32; tick++) {
+            if (tick < 3 || tick == 12 || tick == 22 || tick > 26) {
+                track.update(new WeaponEchoRow(id,1,tick*54.111,0,0,54.111f,0,0,0,0,(byte)0),tick,tick,tick);
+            }
+            for (int frame = 0; frame < 4; frame++) {
+                double time = tick + frame / 4.0;
+                track.sample(time);
+                if (Math.abs(track.x - time*54.111) > .01) throw new AssertionError("frame position at "+time+": "+track.x);
+                if (time > 0 && track.x <= first) throw new AssertionError("stationary far frame");
+                first = track.x;
+            }
+        }
+        track.sample(60);
+        double frozen = track.x;
+        track.sample(70);
+        if (frozen != track.x) throw new AssertionError("unbounded extrapolation");
+        System.out.println("132 far frames passed at 54.111 blocks/tick, bounded after packet loss");
+    }
+}
+"""
+    }
+    files = []
+    for name, source in stubs.items():
+        path = work / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(source, encoding="utf-8")
+        files.append(path)
+    subprocess.run(["javac","--release","17","-d",tmp,*map(str,SOURCES[1:4]),str(JAVA/"client/WeaponEchoTrack.java"),*map(str,files)],check=True)
+    subprocess.run(["java","-cp",tmp,"com.yourname.radaraddon.client.EchoMotionCheck"],check=True)

@@ -25,7 +25,7 @@ public final class MunitionTrack {
     double sx, sy, sz;     // last server position
     double vx, vy, vz;     // travel per update
     long at;               // when it arrived (System.nanoTime)
-    double period = PERIOD_START;
+    double period = PERIOD_START, correctionSeconds = TAU;
     double ox, oy, oz;     // correction offset, fades out
     double lx, ly, lz;     // last drawn position
     long shownAt;          // last display() call
@@ -35,6 +35,26 @@ public final class MunitionTrack {
     float dyaw, dpitch;
     boolean hasRot;
     long rotAt;
+
+    /** Start with the unclamped server velocity and the position on the aircraft as currently drawn. */
+    void seed(double x, double y, double z, double dx, double dy, double dz,
+              double shownX, double shownY, double shownZ, long now) {
+        server(x, y, z, now);
+        vx = dx; vy = dy; vz = dz;
+        updates = 2;
+        align(x,y,z,shownX,shownY,shownZ,now);
+    }
+
+    void align(double x, double y, double z, double shownX, double shownY, double shownZ, long now) {
+        lx = shownX; ly = shownY; lz = shownZ;
+        shownAt = now;
+        ox = lx - x; oy = ly - y; oz = lz - z;
+        double speed = Math.sqrt(vx * vx + vy * vy + vz * vz);
+        if (speed > 1e-6) {
+            double error = Math.sqrt(ox * ox + oy * oy + oz * oz);
+            correctionSeconds = Math.max(TAU, 0.1 * error / speed);
+        }
+    }
 
     /** Server position from a move / teleport packet. */
     public void server(double x, double y, double z, long now) {
@@ -49,9 +69,9 @@ public final class MunitionTrack {
         double jx = x - sx, jy = y - sy, jz = z - sz;
         double ex = shown[0] - x, ey = shown[1] - y, ez = shown[2] - z;
         double prevStep = Math.sqrt(vx * vx + vy * vy + vz * vz);
-        if (Math.sqrt(ex * ex + ey * ey + ez * ez) > Math.max(SNAP_BLOCKS, SNAP_STEPS * prevStep)) {
-            // teleport (or the first real step of a very fast round): jump there, keep the old travel
-            sx = x; sy = y; sz = z; lx = x; ly = y; lz = z; ox = oy = oz = 0; at = now; shownAt = now; updates++;
+        if (updates > 1 && Math.sqrt(jx * jx + jy * jy + jz * jz) > Math.max(SNAP_BLOCKS, SNAP_STEPS * prevStep)) {
+            // A discontinuity invalidates the old velocity. Learn the next step from the new origin.
+            sx = x; sy = y; sz = z; lx = x; ly = y; lz = z; ox = oy = oz = vx = vy = vz = 0; at = now; shownAt = now; updates = 1; correctionSeconds = TAU;
             return;
         }
         if (dt > BURST || updates < 2) {
@@ -102,7 +122,7 @@ public final class MunitionTrack {
     /** Position to draw at time now (nanoTime). Never steps backwards along the flight direction. */
     public void display(long now, double[] out) {
         double lead = updates > 1 ? Math.max(0, Math.min(LEAD_MAX, (now - at) / period)) : 0;
-        double fade = Math.exp(-Math.max(0, now - shownAt) / 1e9 / TAU);
+        double fade = Math.exp(-Math.max(0, now - shownAt) / 1e9 / correctionSeconds);
         ox *= fade; oy *= fade; oz *= fade;
         shownAt = now;
         double px = sx + vx * lead + ox, py = sy + vy * lead + oy, pz = sz + vz * lead + oz;

@@ -119,7 +119,7 @@ public final class RackMunitionLaunch {
 		if (!sl.addFreshEntity(arrow)) {
 			return false;
 		}
-		play(sl, tagPos, slot.kind());
+		play(sl, arrow, slot.kind());
 		if (LaserPodRackScan.isAgmKind(kind) || LaserPodRackScan.isOpticalMitlKind(kind)
 				|| LaserPodRackScan.isAtgmDualKind(kind)) {
 			PendingPgBind.onSpawned(arrow);
@@ -154,7 +154,7 @@ public final class RackMunitionLaunch {
 		if (!sl.addFreshEntity(arrow)) {
 			return false;
 		}
-		play(sl, tagPos, (byte) 9);
+		play(sl, arrow, (byte) 9);
 		PendingPgBind.onSpawned(arrow);
 		AamDropSafe.flushLaunchDirSync(arrow);
 		return true;
@@ -215,14 +215,18 @@ public final class RackMunitionLaunch {
 		};
 	}
 
-	private static void play(ServerLevel sl, BlockPos pos, byte kind) {
+	private static void play(ServerLevel sl, AbstractArrow arrow, byte kind) {
 		boolean rocket = LaserPodRackScan.isRocketKind(kind);
 		boolean bomb = LaserPodRackScan.isBombKind(kind) || kind == 5 || kind == 28;
+		if (!rocket && !bomb && AamDropSafe.isColdLaunchMissile(arrow)) {
+            com.yourname.radaraddon.network.RackFlightSoundPacket.play(sl, arrow);
+            return;
+        }
 		var sound = ForgeRegistries.SOUND_EVENTS.getValue(new ResourceLocation(
 				rocket ? "radaraddon:rocket_launcher"
 						: (bomb ? "block.metal_pressure_plate.click_off" : "radaraddon:missile_launcher")));
 		if (sound != null) {
-			sl.playSound(null, pos, sound, SoundSource.BLOCKS, rocket && kind == 32 ? 8.0F : 5.0F,
+			sl.playSound(null, arrow.getX(), arrow.getY(), arrow.getZ(), sound, SoundSource.BLOCKS, rocket && kind == 32 ? 8.0F : 5.0F,
 					bomb ? 0.6F : 0.8F);
 		}
 	}

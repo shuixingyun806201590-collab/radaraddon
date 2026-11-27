@@ -1,29 +1,58 @@
 package com.yourname.radaraddon.client;
-import com.yourname.radaraddon.weaponecho.*;
+
+import com.yourname.radaraddon.weaponecho.WeaponEchoRow;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 
+/** Smooth the correction to the newest world-space sample over the observed send interval. */
 final class WeaponEchoTrack {
-    WeaponEchoRow previous,current;
-    long previousTick,currentTick,received;
+    WeaponEchoRow current;
+    long currentTick, received;
     Entity proxy;
-    double x,y,z;
-    float yaw,pitch;
-    void update(WeaponEchoRow r,long tick,long local){
-        if(current==null||current.typeId()!=r.typeId()){previous=r;previousTick=tick;proxy=null;}
-        else {previous=current;previousTick=currentTick;}
-        current=r;currentTick=tick;received=local;
-    }
-    void sample(double elapsed){
-        double time=currentTick+elapsed-Math.max(2,Math.min(12,currentTick-previousTick+1));
-        if(time<=currentTick&&currentTick>previousTick){
-            double f=WeaponEchoPolicy.fraction(time,previousTick,currentTick);
-            x=Mth.lerp(f,previous.x(),current.x());y=Mth.lerp(f,previous.y(),current.y());z=Mth.lerp(f,previous.z(),current.z());
-            yaw=Mth.rotLerp((float)f,previous.yRot(),current.yRot());pitch=Mth.rotLerp((float)f,previous.xRot(),current.xRot());
-        }else{
-            double dt=Math.max(0,Math.min(2,time-currentTick));
-            x=current.x()+current.vx()*dt;y=current.y()+current.vy()*dt;z=current.z()+current.vz()*dt;
-            yaw=current.yRot();pitch=current.xRot();
+    double x, y, z;
+    float yaw, pitch;
+    private double offsetX, offsetY, offsetZ;
+    private float startYaw, startPitch;
+    private double startTime, correctionTicks = 10;
+
+    void update(WeaponEchoRow row, long tick, long local, double time) {
+        if (current == null || current.typeId() != row.typeId()) {
+            offsetX = offsetY = offsetZ = 0;
+            startYaw = row.yRot();
+            startPitch = row.xRot();
+            proxy = null;
+            correctionTicks = 10;
+        } else {
+            sample(time);
+            correctionTicks = Math.max(1, Math.min(10, tick - currentTick));
+            offsetX = x - row.x();
+            offsetY = y - row.y();
+            offsetZ = z - row.z();
+            // If a late packet is behind the displayed point, pay down the error without reversing flight.
+            double speedSquared = (double)row.vx()*row.vx() + (double)row.vy()*row.vy() + (double)row.vz()*row.vz();
+            if (speedSquared > 1e-8) {
+                double ahead = offsetX*row.vx() + offsetY*row.vy() + offsetZ*row.vz();
+                correctionTicks = Math.max(correctionTicks, ahead / speedSquared);
+            }
+            startYaw = yaw;
+            startPitch = pitch;
         }
+        current = row;
+        currentTick = tick;
+        received = local;
+        startTime = time;
+    }
+
+    void sample(double time) {
+        double elapsed = Math.max(0, time - startTime);
+        // Interest bands can change from one to ten ticks before the next packet arrives.
+        double dt = Math.min(elapsed, 12);
+        double fraction = Math.min(1, elapsed / correctionTicks);
+        double remaining = 1 - fraction;
+        x = current.x() + current.vx() * dt + offsetX * remaining;
+        y = current.y() + current.vy() * dt + offsetY * remaining;
+        z = current.z() + current.vz() * dt + offsetZ * remaining;
+        yaw = Mth.rotLerp((float)fraction, startYaw, current.yRot());
+        pitch = Mth.rotLerp((float)fraction, startPitch, current.xRot());
     }
 }
