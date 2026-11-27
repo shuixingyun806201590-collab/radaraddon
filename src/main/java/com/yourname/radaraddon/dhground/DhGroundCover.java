@@ -42,6 +42,14 @@ public final class DhGroundCover {
 		return d;
 	}
 
+	/** Tiers whose membership changed between the two immutable coverage snapshots. */
+	public static int changedTiers(Set<Long> before, Set<Long> after) {
+		int mask = 0;
+		for (Long key : before) if (!after.contains(key)) mask |= 1 << DhGroundTile.keyTier(key);
+		for (Long key : after) if (!before.contains(key)) mask |= 1 << DhGroundTile.keyTier(key);
+		return mask;
+	}
+
 	/** Tiers up a stand-in is asked for: one tile for 4 of the wanted ones (twice as coarse, never missing; user 11-23: two tiers up, 4 times as coarse, was too much). */
 	public static final int STAND_IN_UP = 1;
 

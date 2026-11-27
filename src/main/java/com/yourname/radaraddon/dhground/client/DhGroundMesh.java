@@ -690,13 +690,6 @@ public final class DhGroundMesh {
 		return out;
 	}
 
-	/** The drawn tiles worked out ({@link DhGroundCover}, off the render thread): tiers whose set changed are built again. */
-	private static void applyDrawn(Set<Long> d) {
-		for (long k : d) if (!drawn.contains(k)) changed(DhGroundTile.keyTier(k));
-		for (long k : drawn) if (!d.contains(k)) changed(DhGroundTile.keyTier(k));
-		drawn = d;
-	}
-
 	private static volatile Object[] coverDone;
 	private static boolean coverBusy;
 	private static java.util.concurrent.ExecutorService coverer;
@@ -1356,7 +1349,11 @@ public final class DhGroundMesh {
 				@SuppressWarnings("unchecked")
 				Set<Long> d = (Set<Long>) done[0];
 				if (d != null) {
-					applyDrawn(d);
+					int changedTiers = (Integer) done[3];
+					for (int tier = 0; tier < DhGroundTile.TIERS; tier++) {
+						if ((changedTiers & (1 << tier)) != 0) changed(tier);
+					}
+					drawn = d;
 					coverWorkNanos += (Long) done[2];
 					coverWorkMost = Math.max(coverWorkMost, (Long) done[2]);
 				} else redrawSoon = true;
@@ -1381,16 +1378,19 @@ public final class DhGroundMesh {
 				if (g != generation) return;
 				long c0 = System.nanoTime();
 				Set<Long> d = null;
+				int changedTiers = 0;
 				try {
 					d = com.yourname.radaraddon.dhground.DhGroundCover.drawn(w, sp, had::contains, before, k -> {
 						Set<Long> in = live[DhGroundTile.keyTier(k)];
 						return in != null && in.contains(k);
 					}, tp);
+					changedTiers = com.yourname.radaraddon.dhground.DhGroundCover.changedTiers(before, d);
 				} catch (RuntimeException ex) {
+					d = null;
 					RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH: cover calculation failed; keeping live coverage", ex);
 				} finally {
 					synchronized (READY_GATE) {
-						if (g == generation) coverDone = new Object[] {d, g, System.nanoTime() - c0};
+						if (g == generation) coverDone = new Object[] {d, g, System.nanoTime() - c0, changedTiers};
 					}
 				}
 			});

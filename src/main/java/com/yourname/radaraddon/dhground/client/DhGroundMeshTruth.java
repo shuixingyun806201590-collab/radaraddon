@@ -42,7 +42,13 @@ public final class DhGroundMeshTruth {
 	/** Tiles morphing, by key. */
 	static final ConcurrentHashMap<Long, DhGroundMeshMorph> MORPH = new ConcurrentHashMap<>();
 	/** The tile instance each live buffer drew, by key (set at a tier's swap). */
-	static final ConcurrentHashMap<Long, DhGroundTile> LIVE_TILE = new ConcurrentHashMap<>();
+	private static final java.util.concurrent.atomic.AtomicReferenceArray<Map<Long, DhGroundTile>> LIVE_BY_TIER =
+		new java.util.concurrent.atomic.AtomicReferenceArray<>(DhGroundTile.TIERS);
+
+	private static DhGroundTile liveTile(long key) {
+		Map<Long, DhGroundTile> tier = LIVE_BY_TIER.get(DhGroundTile.keyTier(key));
+		return tier == null ? null : tier.get(key);
+	}
 	private static final ArrayDeque<DhGroundMeshWait> WAITING = new ArrayDeque<>();
 	private static final ArrayDeque<DhGroundMeshLaid> TO_PUT = new ArrayDeque<>();
 	private static volatile List<DhGroundMeshLaid> done;
@@ -161,7 +167,7 @@ public final class DhGroundMeshTruth {
 
 	/** Is tile k on screen and still fading in (its first arrival's fade not over by LET_GO_TENTHS)? Any thread. */
 	private static boolean fading(long k, int fade) {
-		if (!LIVE_TILE.containsKey(k)) return false;
+		if (liveTile(k) == null) return false;
 		Integer since = DhGroundMesh.firstLive(k);
 		return since == null || age(since) < fade + LET_GO_TENTHS;
 	}
@@ -203,7 +209,7 @@ public final class DhGroundMeshTruth {
 			for (int q = 0; q < l.keys.length; q++) {
 				if (!DhGroundMesh.replaceHad(l.keys[q], l.from[q], l.now[q])) continue;
 				corrected++;
-				DhGroundTile live = LIVE_TILE.get(l.keys[q]);
+				DhGroundTile live = liveTile(l.keys[q]);
 				if (live != null) {
 					MORPH.put(l.keys[q], new DhGroundMeshMorph(live, l.now[q], box[0], box[1], box[2], box[3]));
 					morphs++;
@@ -251,8 +257,8 @@ public final class DhGroundMeshTruth {
 
 	/** Tier t's new buffer live (render thread): what it drew, by key; the morphs it carries start now. */
 	static void swapped(int t, Map<Long, DhGroundTile> drew, int liveNow) {
-		LIVE_TILE.keySet().removeIf(k -> DhGroundTile.keyTier(k) == t && !drew.containsKey(k));
-		LIVE_TILE.putAll(drew);
+		// The builder finishes this map before publishing the first part and only reads it afterwards.
+		LIVE_BY_TIER.set(t, drew);
 		if (MORPH.isEmpty()) return;
 		for (Map.Entry<Long, DhGroundTile> e : drew.entrySet()) {
 			DhGroundMeshMorph m = MORPH.get(e.getKey());
@@ -292,7 +298,7 @@ public final class DhGroundMeshTruth {
 			DhGroundTile t = (DhGroundTile) r[0];
 			int[] px = (int[]) r[1];
 			if ((Integer) r[2] != generation || px == null || DhGroundMesh.had(t.key()) != t) continue;
-			int[] old = LIVE_TILE.containsKey(t.key()) ? DhGroundMeshColours.read(t) : null;
+			int[] old = liveTile(t.key()) != null ? DhGroundMeshColours.read(t) : null;
 			BLENDS.removeIf(b -> b.tile.key() == t.key());
 			if (old == null) {
 				plainColours++;
@@ -327,7 +333,7 @@ public final class DhGroundMeshTruth {
 	static void forget() {
 		generation++;
 		MORPH.clear();
-		LIVE_TILE.clear();
+		for (int tier = 0; tier < LIVE_BY_TIER.length(); tier++) LIVE_BY_TIER.set(tier, null);
 		WAITING.clear();
 		TO_PUT.clear();
 		RECOLOURED.clear();

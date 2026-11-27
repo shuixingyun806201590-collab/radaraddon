@@ -127,17 +127,22 @@ final class DhGroundMeshSky {
 		RenderSystem.enableBlend();
 		RenderSystem.defaultBlendFunc();
 		BufferBuilder bb = Tesselator.getInstance().getBuilder();
-		bb.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+		bb.begin(VertexFormat.Mode.TRIANGLE_STRIP, DefaultVertexFormat.POSITION_COLOR);
 		double h = -Math.toDegrees(dip);
 		float r = (float) radius;
 		// (sky5r 11-24, AIRC: the sunset's restore (V8) on the sun's side only, as vanilla's glow; away from it the band as it is
 		// without (`away`): 2.5 times vanilla's fog facing east at dusk otherwise)
-		SIDE_X = sunX;
-		ring(bb, pose, r, h - 3, h, 4, haze, away, 0.0f, strength);
+		for (int az = 0; az <= AROUND; az++) {
+			float weight = (float) smooth(-0.5, 0.35, AZ_COS[az] * Math.signum(sunX));
+			for (int channel = 0; channel < 3; channel++) {
+				HAZE_RGB[az * 3 + channel] = away[channel] + (haze[channel] - away[channel]) * weight;
+			}
+		}
+		hazeRing(bb, pose, r, h - 3, h, 4, 0.0f, strength);
 		// (round 6, Fable B: up to 9 degrees, fading on a smooth curve)
 		for (int s = 0; s < 12; s++) {
 			double e0 = h + 9.0 * s / 12, e1 = h + 9.0 * (s + 1) / 12;
-			ring(bb, pose, r, e0, e1, 1, haze, away, strength * (1f - (float) smooth(0, 1, s / 12.0)), strength * (1f - (float) smooth(0, 1, (s + 1) / 12.0)));
+			hazeRing(bb, pose, r, e0, e1, 1, strength * (1f - (float) smooth(0, 1, s / 12.0)), strength * (1f - (float) smooth(0, 1, (s + 1) / 12.0)));
 		}
 		BufferUploader.drawWithShader(bb.end());
 		RenderSystem.disableBlend();
@@ -267,32 +272,34 @@ final class DhGroundMeshSky {
 		}
 	}
 
-	private static float SIDE_X;
+	private static final float[] HAZE_RGB = new float[(AROUND + 1) * 3];
 
-	/** The sun's side's weight at azimuth t (world x = cos t): 1 within some 70° of the sun, 0 from 120° away on. */
+	/** The sun's weight at azimuth t (world x = cos t): 1 within some 70° of the sun, 0 from 120° away on. */
 	static float sunSide(double t, float sunX) {
 		// (bench D 11-25, V8 pixdiff: smooth(-0.2, 0.8) left the frame's sides facing the sun (±51° at FOV 70, 16:9) at 0.92: the
 		// band 5.7-8% of pixels over 2% darker than the freeze there. Full now from 70° either side of the sun, none from 120° on)
 		return (float) smooth(-0.5, 0.35, Math.cos(t) * Math.signum(sunX));
 	}
 
-	/** A ring coloured `sun` toward the sun's side (SIDE_X) and `away` from it. */
-	private static void ring(BufferBuilder bb, Matrix4f pose, float r, double lo, double hi, int steps, float[] sun, float[] away, float aLo, float aHi) {
+	/** Each row uses the same quad diagonal and winding. Duplicate endpoints join the strips. */
+	private static void hazeRing(BufferBuilder bb, Matrix4f pose, float r, double lo, double hi, int steps, float aLo, float aHi) {
 		for (int s = 0; s < steps; s++) {
 			double e0 = Math.toRadians(lo + (hi - lo) * s / steps), e1 = Math.toRadians(lo + (hi - lo) * (s + 1) / steps);
 			float a0 = aLo + (aHi - aLo) * s / steps, a1 = aLo + (aHi - aLo) * (s + 1) / steps;
-			float cos0=(float)Math.cos(e0),cos1=(float)Math.cos(e1);
-			double sin0=Math.sin(e0),sin1=Math.sin(e1);
-			for (int k = 0; k < AROUND; k++) {
-				float w0=(float)smooth(-0.5,0.35,AZ_COS[k]*Math.signum(SIDE_X)),w1=(float)smooth(-0.5,0.35,AZ_COS[k+1]*Math.signum(SIDE_X));
-				float r0 = away[0] + (sun[0] - away[0]) * w0, g0 = away[1] + (sun[1] - away[1]) * w0, b0 = away[2] + (sun[2] - away[2]) * w0;
-				float r1 = away[0] + (sun[0] - away[0]) * w1, g1 = away[1] + (sun[1] - away[1]) * w1, b1 = away[2] + (sun[2] - away[2]) * w1;
-				vertex(bb,pose,r,cos0,sin0,k,r0,g0,b0,a0);
-				vertex(bb,pose,r,cos1,sin1,k,r0,g0,b0,a1);
-				vertex(bb,pose,r,cos1,sin1,k+1,r1,g1,b1,a1);
-				vertex(bb,pose,r,cos0,sin0,k+1,r1,g1,b1,a0);
+			float cos0 = (float) Math.cos(e0), cos1 = (float) Math.cos(e1);
+			double sin0 = Math.sin(e0), sin1 = Math.sin(e1);
+			hazeVertex(bb, pose, r, cos1, sin1, 0, a1);
+			for (int az = 0; az <= AROUND; az++) {
+				hazeVertex(bb, pose, r, cos1, sin1, az, a1);
+				hazeVertex(bb, pose, r, cos0, sin0, az, a0);
 			}
+			hazeVertex(bb, pose, r, cos0, sin0, AROUND, a0);
 		}
+	}
+
+	private static void hazeVertex(BufferBuilder bb, Matrix4f pose, float r, float c, double s, int az, float alpha) {
+		int offset = az * 3;
+		vertex(bb, pose, r, c, s, az, HAZE_RGB[offset], HAZE_RGB[offset + 1], HAZE_RGB[offset + 2], alpha);
 	}
 
 	private static void vertex(BufferBuilder bb, Matrix4f pose, float r, float c, double s, int az, float red, float green, float blue, float alpha) {
