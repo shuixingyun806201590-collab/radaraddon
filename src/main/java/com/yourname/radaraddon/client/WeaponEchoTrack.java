@@ -16,6 +16,11 @@ final class WeaponEchoTrack {
     private float startYaw, startPitch;
     private double startTime, correctionStart, correctionTicks = 10;
 
+    /** Travel between the last frame drawn by one renderer and the first frame drawn by the other. */
+    static double handoffTicks(long elapsedNanos, double tickRate) {
+        return Math.min(2, Math.max(0, elapsedNanos * 2e-8 * tickRate));
+    }
+
     void update(WeaponEchoRow row, long tick, long local, double time) {
         if (current == null || current.typeId() != row.typeId()) {
             offsetX = offsetY = offsetZ = 0;

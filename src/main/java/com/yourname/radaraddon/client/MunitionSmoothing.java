@@ -133,10 +133,13 @@ public final class MunitionSmoothing {
         return released != null ? released : raw;
     }
 
-    static Vec3 takeNativeDraw(java.util.UUID id) {
-        var old = RECENT.remove(id);
-        if (old == null || old.lastDrawTime == 0 || System.nanoTime()-old.lastDrawTime > 400_000_000L) return null;
-        return new Vec3(old.lastX, old.lastY, old.lastZ);
+    static Vec3 takeNativeDraw(com.yourname.radaraddon.weaponecho.WeaponEchoRow row, double tickRate) {
+        var old = RECENT.remove(row.id());
+        if (old == null || old.lastDrawTime == 0) return null;
+        long elapsed = System.nanoTime() - old.lastDrawTime;
+        if (elapsed > 400_000_000L) return null;
+        double dt = WeaponEchoTrack.handoffTicks(elapsed, tickRate);
+        return new Vec3(old.lastX + row.vx() * dt, old.lastY + row.vy() * dt, old.lastZ + row.vz() * dt);
     }
 
     static Vec3 modelPosition(Entity e, float partial) {

@@ -56,8 +56,12 @@ public final class WeaponEchoDisplay {
     }
     static net.minecraft.world.phys.Vec3 lastDrawn(UUID id) {
         var t = TRACKS.get(id);
-        if (t == null || t.lastDrawTime == 0 || System.nanoTime()-t.lastDrawTime > 400_000_000L) return null;
-        return new net.minecraft.world.phys.Vec3(t.lastDrawX, t.lastDrawY, t.lastDrawZ);
+        if (t == null || t.lastDrawTime == 0) return null;
+        long elapsed = System.nanoTime() - t.lastDrawTime;
+        if (elapsed > 400_000_000L) return null;
+        double dt = WeaponEchoTrack.handoffTicks(elapsed, CLOCK.rate);
+        return new net.minecraft.world.phys.Vec3(t.lastDrawX + t.current.vx() * dt,
+                t.lastDrawY + t.current.vy() * dt, t.lastDrawZ + t.current.vz() * dt);
     }
     static net.minecraft.world.phys.Vec3 soundPosition(java.util.UUID id, float partial) {
         var t = TRACKS.get(id);
@@ -84,7 +88,7 @@ public final class WeaponEchoDisplay {
             var t=entry.getValue();
             if(WeaponEchoPolicy.nativeDraw(NATIVE.contains(entry.getKey()),MunitionDisplay.tracked(entry.getKey()))
                     ||BLACKLIST.contains(t.current.typeId())){t.proxy=null;continue;}
-            var nativeDraw = MunitionSmoothing.takeNativeDraw(entry.getKey());
+            var nativeDraw = MunitionSmoothing.takeNativeDraw(t.current, CLOCK.rate);
             if (nativeDraw != null) t.handoff(nativeDraw.x,nativeDraw.y,nativeDraw.z,time);
             else t.sample(time);
             if(!event.getFrustum().isVisible(new AABB(t.x-2,t.y-2,t.z-2,t.x+2,t.y+2,t.z+2))){t.proxy=null;continue;}

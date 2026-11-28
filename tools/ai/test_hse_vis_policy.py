@@ -53,6 +53,10 @@ public class EchoMotionCheck {
         }
         WeaponEchoTrack handoff = new WeaponEchoTrack();
         handoff.update(new WeaponEchoRow(id,1,0,30,0,10,-0.5f,0,0,0,(byte)0),0,0,0);
+        if (Math.abs(WeaponEchoTrack.handoffTicks(40_000_000L, 1) - .8) > 1e-8
+                || Math.abs(WeaponEchoTrack.handoffTicks(40_000_000L, .5) - .4) > 1e-8
+                || WeaponEchoTrack.handoffTicks(300_000_000L, 1) != 2)
+            throw new AssertionError("renderer handoff elapsed travel");
         handoff.handoff(51,27,0,3);
         if (Math.abs(handoff.x-51)>1e-6 || Math.abs(handoff.y-27)>1e-6)
             throw new AssertionError("first detached frame lost the last native pose");
