@@ -207,8 +207,9 @@ public class FxHarness {
         stamp,(long)clock,clock,receipt,tps/20.0);
     stamp+=2;
    }
-   logical.sample(logical.presentationTime(clock));
-   logical.present(clock,logical.x,logical.y,logical.z,null);
+   double at=logical.presentationTime(clock);
+   logical.sample(at);
+   logical.present(at,logical.x,logical.y,logical.z,null);
    echo.sample(clock);
    if(clock>=100){
     double dl=logical.shownX-oldLogical,de=echo.x-oldEcho;
@@ -216,7 +217,7 @@ public class FxHarness {
     maxDifference=Math.max(maxDifference,Math.abs(logical.shownX-echo.x)/10);
     lag+=clock-echo.x/10;n++;
     double before=echo.x;
-    logical.sample(logical.presentationTime(clock));logical.present(clock,logical.x,0,0,null);echo.sample(clock);
+    logical.sample(logical.presentationTime(clock));logical.present(at,logical.x,0,0,null);echo.sample(clock);
     if(before!=echo.x)throw new AssertionError("time advances without a frame");
    }
    oldLogical=logical.shownX;oldEcho=echo.x;
@@ -242,25 +243,49 @@ public class FxHarness {
   }
   var swap=new MunitionDisplayTrack();
   swap.update(new MunitionSnapshot(rocket,1,1,-1,true,0,0,0,850,0,0,0,0,0,1),1,1,1,50_000_000L,1);
-  swap.present(1,0,0,0,new net.minecraft.world.phys.Vec3(100,0,0));
+  swap.sample(1);
+  swap.present(1,swap.x,0,0,new net.minecraft.world.phys.Vec3(100,0,0));
   for(int i=1;i<=12;i++){
     double time=1+i*.25, last=swap.shownX;
     if(i%4==0)swap.update(new MunitionSnapshot(rocket,2,1,-1,true,(time-1)*42.5,0,0,850,0,0,0,0,0,1),(long)time,(long)time,time,(long)(time*50_000_000L),1);
-    swap.present(time,(time-1)*42.5,0,0,null);
+    swap.sample(time);swap.present(time,swap.x,0,0,null);
     check(swap.shownX>last && swap.shownX-last<15,"each high-speed handoff frame advances without snapping");
   }
   double airborne=swap.shownX;
-  swap.present(1,0,0,0,null);
+  swap.sample(1);swap.present(1,swap.x,0,0,null);
   check(swap.shownX==airborne,"a rebased clock preserves the last rendered position");
-  swap.present(1.25,0,0,0,null);
-  check(swap.shownX>airborne,"rendering resumes from the last pose after the clock rebases");
+  swap.sample(4.25);swap.present(4.25,swap.x,0,0,null);
+  check(swap.shownX>airborne,"rendering resumes when the monotone playout cursor advances again");
   var late=new MunitionDisplayTrack();
   late.update(new MunitionSnapshot(rocket,1,1,-1,true,0,0,0,850,0,0,0,0,0,1),100,100,120,5_000_000_000L,1);
-  late.present(120,0,0,0,null);
-  late.present(120.5,0,0,0,null);
+  double at=late.presentationTime(120);late.sample(at);late.present(at,late.x,0,0,null);
+  at=late.presentationTime(120.5);late.sample(at);late.present(at,late.x,0,0,null);
   check(late.shownX>5,"fresh packet still moves when the integrated server runs behind the render clock");
-  late.present(130,0,0,0,null);double held=late.shownX;
-  late.present(132,0,0,0,null);check(late.shownX==held,"unreceived packet cannot drift indefinitely");
+  at=late.presentationTime(130);late.sample(at);late.present(at,late.x,0,0,null);double held=late.shownX;
+  at=late.presentationTime(132);late.sample(at);late.present(at,late.x,0,0,null);
+  check(late.shownX==held,"unreceived packet cannot drift indefinitely");
+  var bracket=new MunitionDisplayTrack();
+  bracket.update(new MunitionSnapshot(rocket,1,1,-1,true,100,0,0,200,0,0,0,0,0,1),50,50,50,2_500_000_000L,1);
+  bracket.sample(45);check(bracket.x==80,"cold-start lookback limited to the first two ticks");
+  bracket.sample(49);check(bracket.x==90,"cold-start release advances before the first tick stamp");
+  bracket.update(new MunitionSnapshot(rocket,1,1,-1,true,120,0,0,900,0,0,0,0,0,1),52,52,52,2_600_000_000L,1);
+  for(double t=50;t<=52;t+=.125){
+   bracket.sample(t);bracket.present(t,bracket.x,0,0,null);
+   check(bracket.shownX==100+(t-50)*10,"bracketed frame follows authority even when the latest velocity differs");
+  }
+  bracket.sample(53);bracket.present(53,bracket.x,0,0,null);
+  check(bracket.shownX==165,"unbracketed frame uses packet velocity");
+  bracket.update(new MunitionSnapshot(rocket,1,1,-1,true,140,0,0,200,0,0,0,0,0,1),54,54,54,2_700_000_000L,1);
+  bracket.sample(53.25);bracket.present(53.25,bracket.x,0,0,null);
+  check(bracket.shownX>165 && bracket.shownX<=167.5,"replacement for an actual prediction cannot rewind or jump");
+  bracket.update(new MunitionSnapshot(rocket,1,1,-1,true,140,0,0,200,0,0,0,0,0,1),56,56,56,2_800_000_000L,1);
+  bracket.sample(56);bracket.present(56,bracket.x,0,0,null);double parked=bracket.shownX;
+  bracket.sample(61);bracket.present(61,bracket.x,0,0,null);
+  check(bracket.shownX==parked,"repeated authoritative positions stay parked despite stale nonzero velocity");
+  for(int i=1;i<=20;i++)
+   bracket.update(new MunitionSnapshot(rocket,1,1,-1,true,140+i*10,0,0,200,0,0,0,0,0,1),56+i,56+i,56+i,(56L+i)*50_000_000,1);
+  bracket.sample(49);
+  check(bracket.x==190,"sampling before a wrapped history clamps to the oldest retained coordinate");
   accept(row(bomb,1,0,-1,true),100);accept(row(rocket,1,1,-1,true),100);tick(0);
   check(mc.sounds.active()==1,"virtual bomb sound does not require level.getEntity");
   check(mc.level.flame==1 && mc.level.smoke==1,"virtual rocket emits before any render");

@@ -180,7 +180,8 @@ public final class MunitionDisplay {
         long frame = MunitionFrameClock.frameNanos();
         if (frame == track.poseFrame) return;
         track.poseFrame = frame;
-        track.sample(track.presentationTime(clock));
+        double at = track.presentationTime(clock);
+        track.sample(at);
         track.shownRotation.set(track.rotation);
         FORWARD.set(0, 0, 1).rotate(track.shownRotation);
         track.shownYaw = (float)Math.toDegrees(Math.atan2(FORWARD.x, FORWARD.z));
@@ -188,7 +189,7 @@ public final class MunitionDisplay {
         var row=track.current;
         var released=RackDropVisual.position(row.id(),partial,track.x,track.y,track.z);
         var handoff=MunitionSmoothing.takeNativeDraw(row.id(),row.vx()/20,row.vy()/20,row.vz()/20,MunitionFrameClock.rate());
-        track.present(clock,released==null?track.x:released.x,released==null?track.y:released.y,released==null?track.z:released.z,handoff);
+        track.present(at,released==null?track.x:released.x,released==null?track.y:released.y,released==null?track.z:released.z,handoff);
     }
     @SubscribeEvent public static void onTick(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END || !ensureWorld()) return;
