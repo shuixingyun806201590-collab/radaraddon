@@ -4,6 +4,7 @@ import com.yourname.radaraddon.firecontrol.norden.NordenReleaseClock;
 import com.yourname.radaraddon.firecontrol.norden.NordenSync;
 import com.yourname.radaraddon.munition.BombBallistics;
 import com.yourname.radaraddon.munition.BombDrag;
+import com.yourname.radaraddon.munition.BombReleaseKinematics;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -18,7 +19,7 @@ import java.util.Random;
  * <li>VS aircraft: rigid body integrated in 3 physics sub-steps per game tick (60 Hz); the game tick reads the latest pose,
  * velocity and omega (VS2ReflectionHelper.getPointWorldVelocity = v + omega x r).</li>
  * <li>Release (BombDropSafe.finishDrop + RackVsLaunch.resolveBombDrop): rack drop point 0.15 along the facing, -0.55 under the rack
- * floor (x+0.5, z+0.5), shipyard to world; delta = cap25(point velocity / 20) + down * 0.32 + hang * 0.12; no-physics on.</li>
+ * floor (x+0.5, z+0.5), shipyard to world; delta = cap64(point velocity / 20) + down * 0.32 + hang * 0.12; no-physics on.</li>
  * <li>Server tick order: entity loop (tickCount++, AbstractArrow.tick wrapped by BombAero.before/after) -> block entities (the
  * bombsight releases here) -> level END (BreadMissileVsSafety.tickLaunchNoclip: delta.y -= 0.05 while tickCount < 8, no-physics off
  * after).</li>
@@ -188,7 +189,7 @@ public class NordenChecks {
         b.k0 = k0;
         b.pos = a.rackSpawn();
         double[] pt = mul(a.pointVel(b.pos), 1 / 20.0);
-        if (len(pt) > 25) pt = mul(unit(pt), 25);
+        if (len(pt) > 64) pt = mul(unit(pt), 64);
         b.delta = add(add(pt, mul(a.down(), 0.32)), mul(a.hang(), 0.12));
         b.bornTick = serverTick;
         return b;
@@ -740,6 +741,12 @@ public class NordenChecks {
     }
 
     public static void main(String[] args) {
+        double[] released=new double[3];
+        for(double speed:new double[]{28,50,80}) {
+            BombReleaseKinematics.releaseVelocity(new double[]{0,0,-speed}, new double[]{0,-1,0}, new double[]{1,0,0}, released);
+            check(Math.abs(released[2]+Math.min(64,speed))<1e-9,"fast aircraft release "+speed);
+        }
+
         System.out.println(LEGACY ? "== LEGACY predictor (BombBallistics.impact from the aircraft velocity) ==" : "== NB-1 solver ==");
         predictionAccuracy();
         releaseTiming();

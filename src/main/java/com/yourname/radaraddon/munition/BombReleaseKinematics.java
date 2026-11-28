@@ -13,8 +13,8 @@ package com.yourname.radaraddon.munition;
  * </ul>
  */
 public final class BombReleaseKinematics {
-    /** Largest aircraft velocity a dropped bomb inherits, blocks/tick (500 m/s). */
-    public static final double SPEED_CAP = 25.0;
+    /** Largest aircraft velocity a dropped bomb inherits, blocks/tick. Includes the 1000 m/s carrier range with margin for rotating off-centre racks. */
+    public static final double SPEED_CAP = 64.0;
     /** Push off the rack along the ship's down axis, blocks/tick. */
     public static final double EJECT_DOWN = 0.32;
     /** Push along the rack hang direction, blocks/tick. */

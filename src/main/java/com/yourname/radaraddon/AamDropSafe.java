@@ -282,7 +282,10 @@ public final class AamDropSafe {
             Vec3 p = packet.position;
             packet.shipLocal = VS2ReflectionHelper.worldPosToShipyard(ship, p.x, p.y, p.z);
             // The ship can advance between launch and pairing. These procedures explicitly spawn at RackSeat.
-            if (tag.getBoolean(NBT_SEAT_ORIGIN)) {
+            if (missile.tickCount == 0 && tag.contains(BreadMissileVsSafety.NBT_RELEASE_LOCAL)) {
+                CompoundTag point = tag.getCompound(BreadMissileVsSafety.NBT_RELEASE_LOCAL);
+                packet.shipLocal = new Vec3(point.getDouble("x"), point.getDouble("y"), point.getDouble("z"));
+            } else if (tag.getBoolean(NBT_SEAT_ORIGIN)) {
                 BlockPos rack = BlockPos.of(tag.getLong(BreadMissileVsSafety.NBT_RACK_BLOCK));
                 packet.shipLocal = new Vec3(rack.getX() + 0.5, rack.getY() + com.yourname.radaraddon.bread.procedures.RackSeat.DROP_Y, rack.getZ() + 0.5);
             }

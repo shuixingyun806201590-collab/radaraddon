@@ -80,6 +80,7 @@ public final class BreadMissileVsSafety {
 	public static final String NBT_AABB_PASS_UNTIL = "radaraddon_aabb_pass_until";
 	public static final String NBT_AABB_SHIP = "radaraddon_aabb_ship";
 	/** RLV-2: rack / muzzle block the round was launched from (BlockPos.asLong). New key; written once. */
+	public static final String NBT_RELEASE_LOCAL = "radaraddon_release_local";
 	public static final String NBT_RACK_BLOCK = "radaraddon_rack_block";
 	/** RLV-2: per-tick cache of the hull clearance probe (game time, result). */
 	private static final String NBT_CLEAR_T = "radaraddon_clear_t";
@@ -145,6 +146,16 @@ public final class BreadMissileVsSafety {
 		long id = ship != null ? VS2ReflectionHelper.getShipId(ship) : 0L;
 		if (id != 0L) {
 			entity.getPersistentData().putLong(NBT_LAUNCH_SHIP, id);
+            // Tracking can start after VS has advanced the ship. Keep the actual release point in ship space.
+            if (entity.tickCount == 0 && !entity.getPersistentData().contains(NBT_RELEASE_LOCAL)) {
+                Vec3 p = entity.position();
+                Vec3 local = VS2ReflectionHelper.worldPosToShipyard(ship, p.x, p.y, p.z);
+                if (local != null && local.distanceToSqr(Vec3.atCenterOf(rackOrMuzzle)) <= 32 * 32) {
+                    CompoundTag point = new CompoundTag();
+                    point.putDouble("x", local.x); point.putDouble("y", local.y); point.putDouble("z", local.z);
+                    entity.getPersistentData().put(NBT_RELEASE_LOCAL, point);
+                }
+            }
 			int iff = com.yourname.radaraddon.IffRegistry.get(sl, id);
 			if (iff != 0) entity.getPersistentData().putInt(com.yourname.radaraddon.item.LaserPointerOps.NBT_LAUNCH_IFF, iff);
 		}

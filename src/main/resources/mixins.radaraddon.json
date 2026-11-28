@@ -18,6 +18,7 @@
         "MixinPlayerTicketTrackerNoNewWhileFast",
         "MixinDistanceManagerDemandScope",
         "MixinChunkMapFastPlayerMove",
+        "MixinOccupiedSeatTracking",
         "MixinChunkMapSendSpread",
         "MixinServerPlayerTrackAhead",
         "MixinChunkHolderAheadDirty",

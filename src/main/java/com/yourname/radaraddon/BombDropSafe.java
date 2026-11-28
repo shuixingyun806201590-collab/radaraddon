@@ -52,7 +52,7 @@ public final class BombDropSafe {
     /** 默认引信安全 2.0s；0～5s */
     public static final int FUSE_DEFAULT = 40;
     public static final int FUSE_MAX = 100;
-    /** Largest aircraft velocity a dropped bomb inherits, blocks/tick (500 m/s). */
+    /** Largest aircraft velocity a dropped bomb inherits, blocks/tick, shared with the HUD release preview. */
     public static final double RELEASE_SPEED_CAP = com.yourname.radaraddon.munition.BombReleaseKinematics.SPEED_CAP;
 
     private static final double EJECT_DOWN = com.yourname.radaraddon.munition.BombReleaseKinematics.EJECT_DOWN;
