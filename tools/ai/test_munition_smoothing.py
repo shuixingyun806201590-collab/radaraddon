@@ -66,7 +66,45 @@ public class TrackHarness {
     System.out.printf("%s_END %.1f %.1f%n",tag,out[0],pk.get(pk.size()-1)[1]);
   }
   static double cv(java.util.List<Double> s){double m=0;for(double v:s)m+=v;m/=s.size();double q=0;for(double v:s)q+=(v-m)*(v-m);return Math.sqrt(q/s.size())/Math.max(1e-9,Math.abs(m));}
+  static void near(double actual,double expected,String reason){
+    if(Math.abs(actual-expected)>1e-5)throw new AssertionError(reason+" "+actual+" != "+expected);
+  }
+  static void timestamped(){
+    NativeFlightSamples s=new NativeFlightSamples();
+    double[] p={7,0,0};
+    s.add(500,0,0,0,10,0,0);
+    if(s.sample(500,p,true))throw new AssertionError("one sample displaced the existing launch pose");
+    s.add(502,20,0,0,10,0,0);
+    s.sample(502,p,true);near(p[0],7,"release handoff");
+    s.sample(502.5,p,true);if(p[0]<=7)throw new AssertionError("held after handoff");
+    s.add(506,60,0,0,10,0,0);
+    s.add(504,-5000,0,0,10,0,0); // late delivery
+    s.sample(506,p,true);near(p[0],40,"stamp in a skipped packet interval");
+    double previous=p[0];
+    for(int f=1;f<=8;f++){
+      s.sample(506+f*.25,p,true);near(p[0]-previous,2.5,"frame motion through a coalesced update");
+      previous=p[0];
+    }
+    s.sample(520,p,true);
+    if(p[0]>90||p[0]<87)throw new AssertionError("stale extrapolation unbounded");
+    double held=p[0];
+    s.add(518,172,0,0,10,0,0);
+    s.sample(520,p,true);near(p[0],held,"late real point changed the prior rendered frame");
+    s.add(520,192,0,0,10,0,0);
+    s.sample(520.25,p,true);
+    if(p[0]<=held)throw new AssertionError("failed to resume after a gap");
+    s.add(522,1200,0,0,0,0,0);s.sample(522,p,true);
+    near(p[0],1200,"actual teleport must not draw through the intervening space");
+    s.add(524,1200,0,0,0,0,0);
+    s.sample(528,p,true);near(p[0],1200,"stopped entity extrapolated");
+    MunitionTrack angle=new MunitionTrack();float[] rot=new float[2];
+    angle.attitude(0,.01,0,-1,rot);
+    angle.attitude(16_000_000,-.01,0,-1,rot);
+    if(Math.abs(rot[0])<179)throw new AssertionError("yaw interpolated the long way");
+    System.out.println("timestamped native frames, birth, catch-up, gap, teleport, stop, yaw PASS");
+  }
   public static void main(String[] a){
+    timestamped();
     run("FAST",15); run("SLOW",2);
     MunitionTrack burst = new MunitionTrack();
     for (int i = 0; i < 6; i++) burst.server(0, 130 - i * 2, i * 12, i * 50_000_000L);
@@ -142,6 +180,7 @@ def main():
         out = pathlib.Path(tmp) / "out"
         src.mkdir(parents=True)
         shutil.copy2(SRC / "client/MunitionTrack.java", src / "MunitionTrack.java")
+        shutil.copy2(SRC / "client/NativeFlightSamples.java", src / "NativeFlightSamples.java")
         (src / "TrackHarness.java").write_text(HARNESS, encoding="utf-8")
         r = subprocess.run([javac, "-encoding", "UTF-8", "-d", str(out), *map(str, src.glob("*.java"))], capture_output=True, text=True)
         check(r.returncode == 0, "MunitionTrack compiles on its own" + ("" if r.returncode == 0 else ": " + r.stderr[-1500:]))
@@ -177,8 +216,14 @@ def main():
           "only this mod's projectiles, not flames/decoys, not shipyard coordinates")
     check("MunitionDisplay.tracked(e.getUUID())) return false;" in sm,
           "munition-runtime kinds stay on MunitionDisplay's snapshot interpolation (user 10-23: those already fall smoothly)")
-    check("!ownAnimation(e) && t.attitude(now, ROT)" in sm and "e.setYRot(ROT[0]); e.yRotO = ROT[0];" in sm,
-          "drawn attitude follows the smoothed track, not the arrow tick's noisy velocity yaw (falling weapons twitched)")
+    check("t.attitude(now, t.flight.vx" in sm and "if (!ownAnimation(e))" in sm and
+          "long now = MunitionFrameClock.frameNanos();" in sm and "MunitionFrameClock.receiptNanos()" in sm and
+          all(x not in sm for x in ("e.setYRot(", "e.setXRot(", "entity.setDeltaMovement(")),
+          "renderers read smoothed attitude without writing client simulation state or changing tumbling/float animation")
+    check("MunitionSmoothing.yaw" in rd("bread/client/renderer/AamMissileRender.java") and
+          "applyFlightPose" in rd("bread/client/renderer/Jdam2TansheRenderer.java") and
+          "MunitionSmoothing.pitch" in rd("bread/client/renderer/Kh101Renderer.java"),
+          "air-launched AAM, JDAM and KH101 draw their frame attitude")
     for name in ("MunitionTrack", "MunitionSmoothing"):
         check(re.search(r"^public final class " + name + r"\b", rd("client/" + name + ".java"), re.M) is not None, f"{name} is a top-level class")
     return 1 if FAILS else 0

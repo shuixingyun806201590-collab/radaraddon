@@ -21,10 +21,39 @@ final class WeaponEchoCandidate extends WeakReference<Entity> implements WeaponE
     private float yaw, pitch;
     private int typeId;
     private byte flags;
+    final boolean nativeProjectile;
+    private Vec3 previousNativePosition;
+    private boolean wasMoving;
+    private NativeFlightSample nativeSample;
+    private long nativeSampleTick = Long.MIN_VALUE;
 
     WeaponEchoCandidate(Entity entity) {
         super(entity);
         id = entity.getUUID();
+        nativeProjectile = entity instanceof net.minecraft.world.entity.projectile.Projectile
+                && WeaponEchoTags.firstParty(entity.getType());
+        previousNativePosition = entity.position();
+    }
+
+    /** A stationary model sends its final rest position once, then costs no packets. */
+    boolean nativeMotionChanged(Entity entity) {
+        if (!nativeProjectile) return false;
+        Vec3 p = entity.position();
+        boolean moving = p.x != previousNativePosition.x || p.y != previousNativePosition.y || p.z != previousNativePosition.z;
+        previousNativePosition = p;
+        boolean changed = wasMoving || moving;
+        wasMoving = moving;
+        return changed;
+    }
+
+    NativeFlightSample nativeSample(Entity entity, long tick) {
+        if (nativeSampleTick != tick) {
+            Vec3 p = worldPosition(entity, tick);
+            Vec3 v = shipyard ? MunitionKinematics.worldDelta(entity) : entity.getDeltaMovement();
+            nativeSample = new NativeFlightSample(entity.getId(), id, p.x, p.y, p.z, (float)v.x, (float)v.y, (float)v.z);
+            nativeSampleTick = tick;
+        }
+        return nativeSample;
     }
 
     Vec3 worldPosition(Entity entity, long tick) {

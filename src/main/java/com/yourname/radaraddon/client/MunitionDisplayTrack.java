@@ -15,6 +15,9 @@ final class MunitionDisplayTrack {
     Entity actual, proxy;
     double x, y, z;
     double shownX, shownY, shownZ;
+    long poseFrame = Long.MIN_VALUE;
+    float shownYaw, shownPitch;
+    final Quaternionf shownRotation = new Quaternionf();
     private double shownAt=Double.NaN;
     private double lastReceiptTime;
     final Quaternionf rotation = new Quaternionf();

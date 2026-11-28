@@ -24,7 +24,8 @@ check("Math.min(1.0, (e.tickCount - t.lastPacketTick) / t.gap)" in sm, "never ex
 check(sm.split("public static void afterTick(")[1].index("isClientSide()") < sm.split("public static void afterTick(")[1].index("TRACKS.get(e)"), "server thread never touches the map")
 check("MunitionClientBridge.tracked(e.getUUID())" in sm, "runtime-managed rounds left to MunitionDisplay")
 check("ArrowPacketSmoothing.onPacket((Entity) (Object) this, x, y, z, teleport);" in mx and "ArrowPacketSmoothing.afterTick((Entity) (Object) this);" in mx, "hooked into lerpTo / tick")
-check("CLOCK.observe(packet.tick(), clientTicks);" in md and "CLOCK.advance();" in md, "managed display uses ServerClock")
+fc = (J / "client/MunitionFrameClock.java").read_text(encoding="utf-8")
+check("MunitionFrameClock.observe(packet.tick());" in md and "CLOCK.advance();" in fc, "managed display shares the presentation clock")
 
 javac, java = shutil.which("javac"), shutil.which("java")
 if javac and java:

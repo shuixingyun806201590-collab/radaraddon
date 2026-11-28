@@ -31,7 +31,8 @@ public abstract class MixinEntityRenderDispatcherSeekerHide {
     @Inject(method = "m_114397_", at = @At("RETURN"), cancellable = true, remap = false, require = 0)
     private void radaraddon$checkDrawnDrop(Entity e, Frustum frustum, double x, double y, double z,
             CallbackInfoReturnable<Boolean> result) {
-        if (result.getReturnValueZ() || !com.yourname.radaraddon.client.MunitionSmoothing.hasDrawPosition(e)) return;
+        if (result.getReturnValueZ() || com.yourname.radaraddon.client.MunitionDisplay.finished(e.getUUID())
+                || !com.yourname.radaraddon.client.MunitionSmoothing.hasDrawPosition(e)) return;
         float partial = net.minecraft.client.Minecraft.getInstance().getFrameTime();
         var offset = com.yourname.radaraddon.client.MunitionSmoothing.renderOffset(e,partial);
         if (offset != null && !SeekerViewHide.hides(e) && frustum.isVisible(e.getBoundingBox().move(
@@ -42,6 +43,7 @@ public abstract class MixinEntityRenderDispatcherSeekerHide {
 	@Inject(method = "m_114397_", at = @At("HEAD"), cancellable = true, remap = false, require = 0)
 	private void radaraddon$hideSeekerBody(Entity entity, Frustum frustum, double x, double y, double z,
 			CallbackInfoReturnable<Boolean> cir) {
-		if (SeekerViewHide.hides(entity)) cir.setReturnValue(false);
+		if (SeekerViewHide.hides(entity) || com.yourname.radaraddon.client.MunitionDisplay.finished(entity.getUUID()))
+            cir.setReturnValue(false);
 	}
 }

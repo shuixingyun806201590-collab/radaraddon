@@ -11,11 +11,13 @@ base='com/yourname/radaraddon/'
 files=[base+'munition/runtime/net/MunitionEventPacket.java']
 echo=(args.source/(base+'weaponecho/WeaponEchoPacket.java')).exists()
 if echo:files += [base+'weaponecho/'+n+'.java' for n in ['WeaponEchoPacket','WeaponEchoRow','WeaponEchoPose','WeaponEchoPolicy']]
+native=(args.source/(base+'weaponecho/NativeFlightPacket.java')).exists()
+if native:files += [base+'weaponecho/'+n+'.java' for n in ['NativeFlightPacket','NativeFlightSample']]
 stubs={
 'net/minecraft/resources/ResourceLocation.java':'''package net.minecraft.resources; public record ResourceLocation(String value){}''',
 'io/netty/handler/codec/DecoderException.java':'''package io.netty.handler.codec; public class DecoderException extends RuntimeException{public DecoderException(String s){super(s);}}''',
 'net/minecraftforge/network/NetworkEvent.java':'''package net.minecraftforge.network; public class NetworkEvent{public static class Context{public void enqueueWork(Runnable r){r.run();}public void setPacketHandled(boolean b){}}}''',
-base+'munition/runtime/net/MunitionClientBridge.java':'''package com.yourname.radaraddon.munition.runtime.net; public class MunitionClientBridge{public static void acceptEvent(MunitionEventPacket p){}'''+('public static void acceptEcho(com.yourname.radaraddon.weaponecho.WeaponEchoPacket p){}' if echo else '')+'}',
+base+'munition/runtime/net/MunitionClientBridge.java':'''package com.yourname.radaraddon.munition.runtime.net; public class MunitionClientBridge{public static void acceptEvent(MunitionEventPacket p){}'''+('public static void acceptEcho(com.yourname.radaraddon.weaponecho.WeaponEchoPacket p){}' if echo else '')+('public static void acceptNativeFlight(com.yourname.radaraddon.weaponecho.NativeFlightPacket p){}' if native else '')+'}',
 'net/minecraft/network/FriendlyByteBuf.java':r'''package net.minecraft.network;
 import java.io.*;import java.util.UUID;import net.minecraft.resources.ResourceLocation;
 public final class FriendlyByteBuf{
@@ -82,8 +84,34 @@ with tempfile.TemporaryDirectory() as folder:
     tmp=Path(folder);src=tmp/'src';out=tmp/'out'
     stubs['CodecChecks.java']=main
     if echo:stubs['EchoCodecChecks.java']=echo_main
+    if native:stubs['NativeCodecChecks.java']='''
+import com.yourname.radaraddon.weaponecho.*;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.resources.ResourceLocation;
+import java.util.*;
+public class NativeCodecChecks {
+ static void reject(Runnable call) {
+    try {call.run();} catch(RuntimeException expected){return;}
+    throw new AssertionError("accepted invalid batch");
+ }
+ public static void main(String[] args){
+    var dim=new ResourceLocation("minecraft:overworld");
+    var row=new NativeFlightSample(391, new UUID(3,17), 304.1,-42.3,7201,-14,3,2.5f);
+    var rows=new ArrayList<NativeFlightSample>();rows.add(row);
+    var packet=new NativeFlightPacket(dim,2874,rows);rows.clear();
+    var buf=new FriendlyByteBuf();NativeFlightPacket.encode(packet,buf);
+    if(!packet.equals(NativeFlightPacket.decode(new FriendlyByteBuf(buf.bytes()))))throw new AssertionError();
+    for(int i=0;i<buf.bytes().length;i++){var trunc=Arrays.copyOf(buf.bytes(),i);reject(()->NativeFlightPacket.decode(new FriendlyByteBuf(trunc)));}
+    for(int n:new int[]{-1,0,65,1000000}){var bad=new FriendlyByteBuf();bad.writeResourceLocation(dim);bad.writeLong(1);bad.writeVarInt(n);reject(()->NativeFlightPacket.decode(new FriendlyByteBuf(bad.bytes())));}
+    var nan=new NativeFlightSample(3,row.uuid(),Double.NaN,0,0,1,0,1);
+    var bad=new FriendlyByteBuf();NativeFlightPacket.encode(new NativeFlightPacket(dim,2,List.of(nan)),bad);
+    reject(()->NativeFlightPacket.decode(new FriendlyByteBuf(bad.bytes())));
+    System.out.println("Native stamped flight codec passed bounded roundtrip and truncation checks");
+ }
+}'''
     for name,code in stubs.items():
         p=src/name;p.parent.mkdir(parents=True,exist_ok=True);p.write_text(code,encoding='utf-8')
     subprocess.run(['javac','--release','17','-d',str(out),*[str(args.source/n) for n in files],*[str(src/n) for n in stubs]],check=True)
     subprocess.run(['java','-cp',str(out),'CodecChecks'],check=True)
     if echo:subprocess.run(['java','-cp',str(out),'EchoCodecChecks'],check=True)
+    if native:subprocess.run(['java','-cp',str(out),'NativeCodecChecks'],check=True)

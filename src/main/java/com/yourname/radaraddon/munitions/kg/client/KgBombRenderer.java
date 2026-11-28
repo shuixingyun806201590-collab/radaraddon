@@ -10,7 +10,7 @@ import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.util.Mth;
+import com.yourname.radaraddon.client.MunitionSmoothing;
 
 /** Falling KG bomb: the art mesh (nose -Y, lugs +Z) turned onto the arrow's velocity, as HeavyBombRenderer. */
 public class KgBombRenderer extends EntityRenderer<AbstractArrow> {
@@ -22,8 +22,8 @@ public class KgBombRenderer extends EntityRenderer<AbstractArrow> {
     @Override
     public void render(AbstractArrow e, float yaw, float pt, PoseStack p, MultiBufferSource b, int light) {
         p.pushPose();
-        p.mulPose(Axis.YP.rotationDegrees(Mth.rotLerp(pt, e.yRotO, e.getYRot())));
-        p.mulPose(Axis.XP.rotationDegrees(-90 - Mth.lerp(pt, e.xRotO, e.getXRot())));
+        p.mulPose(Axis.YP.rotationDegrees(MunitionSmoothing.yaw(e, pt)));
+        p.mulPose(Axis.XP.rotationDegrees(-90 - MunitionSmoothing.pitch(e, pt)));
         if (KgBombRegistry.isCompact(e.getType())) p.scale(0.5f, 0.5f, 0.5f);
         SamModels.raw(KgBombRegistry.typeOf(e.getType()).id + "_bomb", -1, null, p, b, light, OverlayTexture.NO_OVERLAY);
         p.popPose();

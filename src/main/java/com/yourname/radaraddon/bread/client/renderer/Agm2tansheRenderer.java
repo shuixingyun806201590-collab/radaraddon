@@ -1,6 +1,5 @@
 package com.yourname.radaraddon.bread.client.renderer;
 
-import net.minecraft.util.Mth;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
@@ -11,7 +10,6 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import com.yourname.radaraddon.bread.entity.Agm2tansheEntity;
 import com.yourname.radaraddon.bread.client.model.Model空对地导弹2_Converted;
 
-import com.mojang.math.Axis;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.PoseStack;
 
@@ -28,8 +26,7 @@ public class Agm2tansheRenderer extends EntityRenderer<Agm2tansheEntity> {
 	public void render(Agm2tansheEntity entityIn, float entityYaw, float partialTicks, PoseStack poseStack, MultiBufferSource bufferIn, int packedLightIn) {
 		VertexConsumer vb = bufferIn.getBuffer(RenderType.entityCutout(this.getTextureLocation(entityIn)));
 		poseStack.pushPose();
-		poseStack.mulPose(Axis.YP.rotationDegrees(Mth.lerp(partialTicks, entityIn.yRotO, entityIn.getYRot()) - 90));
-		poseStack.mulPose(Axis.ZP.rotationDegrees(90 + Mth.lerp(partialTicks, entityIn.xRotO, entityIn.getXRot())));
+		AamMissileRender.applyFlightPose(poseStack, entityIn, partialTicks);
 		// Exterior scale from tools/ai/bread_scale/catalog.py; launch origin stays unchanged.
 		poseStack.translate(-0.000000458, 0.004769748, -0.000000464);
 		poseStack.scale(0.847386605f, 0.847386605f, 0.847386605f);

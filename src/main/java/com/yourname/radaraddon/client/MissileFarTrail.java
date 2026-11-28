@@ -49,7 +49,7 @@ public final class MissileFarTrail {
   if(!ensureWorld()||packet==null||!world.dimension().location().equals(packet.dimension()))return;
   Vec3 camera=Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
   for(var h:packet.hints()){
-   if(h==null||!h.valid()||camera.distanceToSqr(h.x(),h.y(),h.z())>MissileTrailStyle.VIEW*MissileTrailStyle.VIEW)continue;
+   if(h==null||!h.valid()||MunitionDisplay.finished(h.id())||camera.distanceToSqr(h.x(),h.y(),h.z())>MissileTrailStyle.VIEW*MissileTrailStyle.VIEW)continue;
    var track=TRACKS.get(h.id());
    if(track==null){
     if(!h.powered())continue;
@@ -60,6 +60,10 @@ public final class MissileFarTrail {
    }
    track.push(h.x(),h.y(),h.z(),h.powered(),packet.tick(),world.getGameTime());
   }
+ }
+ static void stopEmission(UUID id){
+  var track=TRACKS.get(id);
+  if(track!=null)track.powered=false;
  }
  @SubscribeEvent public static void tick(TickEvent.ClientTickEvent e){
   if(e.phase!=TickEvent.Phase.END||!ensureWorld()||Minecraft.getInstance().isPaused())return;
@@ -85,7 +89,13 @@ public final class MissileFarTrail {
   if(TRACKS.isEmpty() || entity.level()!=world)return;
   var track=TRACKS.get(entity.getUUID());
   if(track==null || !track.powered || track.count<2)return;
-  track.noteHead(frame,com.yourname.radaraddon.munition.MissileTrailPublish.atNozzle(entity,new Vec3(x,y,z)));
+  var origin=new Vec3(x,y,z);
+  if(entity instanceof com.yourname.radaraddon.fleet.FleetCruisemissileEntity || entity instanceof com.yourname.radaraddon.fleet.SpikeTvguidedEntity) {
+   float partial=Minecraft.getInstance().getFrameTime();
+   origin=com.yourname.radaraddon.munition.MissileTrailPublish.atNozzle(entity,origin,
+       MunitionSmoothing.yaw(entity,partial),MunitionSmoothing.pitch(entity,partial));
+  }
+  track.noteHead(frame,origin);
  }
  private static void trails(RenderLevelStageEvent e){
   boolean masked = FarFxDepth.enabled() && FarFxDepth.available();

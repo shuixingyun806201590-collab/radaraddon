@@ -75,10 +75,28 @@ public final class MunitionSmoothing {
                 if (!positionOnly) DEPARTURES.put(entity, new ClientRackDeparture(packet, RackDropVisual.clientTick()));
             }
         }
-        var track = new MunitionTrack();
-        track.seed(p.x,p.y,p.z, v.x,v.y,v.z, drawn.x,drawn.y,drawn.z, System.nanoTime());
-        TRACKS.put(entity, track);
-        if (!positionOnly) entity.setDeltaMovement(v);
+        MunitionTrack track = TRACKS.computeIfAbsent(entity, key -> new MunitionTrack());
+        track.seed(p.x,p.y,p.z, v.x,v.y,v.z, drawn.x,drawn.y,drawn.z, MunitionFrameClock.receiptNanos());
+    }
+
+    /** Called with the original server tick; a delayed or bunched delivery cannot multiply the flight speed. */
+    public static void snapshot(Entity e, long serverTick, Vec3 position, Vec3 velocity) {
+        if (e == null || e.isRemoved() || e.level() != Minecraft.getInstance().level
+                || Math.abs(position.x) > FAR || Math.abs(position.z) > FAR) return;
+        if (!Double.isFinite(position.x + position.y + position.z + velocity.x + velocity.y + velocity.z)) return;
+        if (ownAnimation(e)) {
+            if (!airborne(e) || MunitionDisplay.tracked(e.getUUID()) || (!TRACKS.containsKey(e) && velocity.lengthSqr() < 1)) return;
+        } else if (!smoothed(e)) return;
+        MunitionTrack t = TRACKS.computeIfAbsent(e, key -> new MunitionTrack());
+        long now = MunitionFrameClock.receiptNanos();
+        if (t.updates == 0) {
+            Vec3 drawn = WeaponEchoDisplay.lastDrawn(e.getUUID());
+            if (drawn == null) drawn = e.position();
+            t.seed(position.x, position.y, position.z, velocity.x, velocity.y, velocity.z, drawn.x, drawn.y, drawn.z, now);
+        }
+        if (t.flight == null) t.flight = new NativeFlightSamples();
+        t.flight.add(serverTick, position.x, position.y, position.z, velocity.x, velocity.y, velocity.z);
+        t.lastStampedPacket = now;
     }
 
     /** Called after the client applied a server position to e; pos is the position the server sent. */
@@ -90,13 +108,13 @@ public final class MunitionSmoothing {
             var echo = WeaponEchoDisplay.lastDrawn(e.getUUID());
             if (echo != null) {
                 var v = e.getDeltaMovement();
-                t.seed(pos.x,pos.y,pos.z,v.x,v.y,v.z,echo.x,echo.y,echo.z,System.nanoTime());
+                t.seed(pos.x,pos.y,pos.z,v.x,v.y,v.z,echo.x,echo.y,echo.z,MunitionFrameClock.receiptNanos());
                 return;
             }
         }
         var release = DEPARTURES.get(e);
         if (release != null && (pos.x != t.sx || pos.y != t.sy || pos.z != t.sz)) release.movementPackets++;
-        t.server(pos.x, pos.y, pos.z, System.nanoTime());
+        t.server(pos.x, pos.y, pos.z, MunitionFrameClock.receiptNanos());
     }
 
     /** Sample once, after VS has committed this frame's transform. Rendering must never move the simulated entity. */
@@ -105,7 +123,8 @@ public final class MunitionSmoothing {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_CUTOUT_BLOCKS || TRACKS.isEmpty()) return;
         ClientLevel level = Minecraft.getInstance().level;
         float partial = event.getPartialTick();
-        long now = System.nanoTime();
+        long now = MunitionFrameClock.frameNanos();
+        double presentation = MunitionFrameClock.present(partial);
         for (var it = TRACKS.entrySet().iterator(); it.hasNext();) {
             var row = it.next();
             Entity e = row.getKey();
@@ -118,13 +137,42 @@ public final class MunitionSmoothing {
             MunitionTrack t = row.getValue();
             t.display(now, OUT);
             var departure = DEPARTURES.get(e);
-            if (departure != null && !departure.sample(level, partial, now, t, OUT)) DEPARTURES.remove(e);
+            boolean onRail = departure != null && departure.sample(level, partial, now, t, OUT);
+            if (!onRail && departure != null) DEPARTURES.remove(e);
+            // Vanilla updates stay warm if the player leaves this feed's interest range or its cap is reached.
+            if (t.flight != null && now - t.lastStampedPacket > 900_000_000L && t.at > t.lastStampedPacket
+                    && now - t.at < 400_000_000L) {
+                if (t.flight.active && t.drawable) {
+                    double lead = Math.max(0, Math.min(MunitionTrack.LEAD_MAX, (now-t.at)/t.period));
+                    t.align(t.sx + t.vx*lead, t.sy + t.vy*lead, t.sz + t.vz*lead,
+                            t.drawX, t.drawY, t.drawZ, now);
+                    t.display(now, OUT);
+                }
+                t.flight = null;
+            }
+            boolean stamped = !onRail && t.flight != null && t.flight.sample(presentation, OUT, t.drawable);
             t.drawX = OUT[0]; t.drawY = OUT[1]; t.drawZ = OUT[2]; t.drawable = true;
-            if (!ownAnimation(e) && t.attitude(now, ROT)) {
-                e.setYRot(ROT[0]); e.yRotO = ROT[0];
-                e.setXRot(ROT[1]); e.xRotO = ROT[1];
+            if (!ownAnimation(e)) {
+                if (stamped) t.attitude(now, t.flight.vx, t.flight.vy, t.flight.vz, ROT);
+                else t.attitude(now, ROT);
             }
         }
+    }
+
+    public static float yaw(Entity e, float partial) {
+        float managed = MunitionDisplay.modelAngle(e, partial, false);
+        if (Float.isFinite(managed)) return managed;
+        MunitionTrack t = TRACKS.get(e);
+        return t != null && t.drawable && t.hasRot && !MunitionDisplay.tracked(e.getUUID())
+                ? t.dyaw : net.minecraft.util.Mth.rotLerp(partial, e.yRotO, e.getYRot());
+    }
+
+    public static float pitch(Entity e, float partial) {
+        float managed = MunitionDisplay.modelAngle(e, partial, true);
+        if (Float.isFinite(managed)) return managed;
+        MunitionTrack t = TRACKS.get(e);
+        return t != null && t.drawable && t.hasRot && !MunitionDisplay.tracked(e.getUUID())
+                ? t.dpitch : net.minecraft.util.Mth.lerp(partial, e.xRotO, e.getXRot());
     }
 
     public static boolean hasDrawPosition(Entity e) {
@@ -166,6 +214,7 @@ public final class MunitionSmoothing {
 
     static Vec3 travelPerTick(Entity e) {
         var t = TRACKS.get(e);
+        if (t != null && t.flight != null && t.flight.active) return new Vec3(t.flight.vx, t.flight.vy, t.flight.vz);
         if (t == null || !t.drawable || t.updates < 2) return e.position().subtract(e.xo,e.yo,e.zo);
         double scale = 50_000_000.0 / t.period;
         return new Vec3(t.vx*scale, t.vy*scale, t.vz*scale);

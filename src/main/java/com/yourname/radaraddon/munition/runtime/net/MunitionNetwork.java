@@ -23,7 +23,7 @@ import java.util.*;
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID)
 public final class MunitionNetwork {
     // Layout bytes, motor state, and detached far-trail samples require the same build.
-    private static final String VERSION = "10";
+    private static final String VERSION = "11"; // ID 5 adds server-tick-stamped positions for native game models.
     public static String protocol() { return VERSION; }
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(RadarAddonMod.MOD_ID, "munition"), () -> VERSION, VERSION::equals, VERSION::equals);
@@ -45,6 +45,10 @@ public final class MunitionNetwork {
                 com.yourname.radaraddon.weaponecho.WeaponEchoPacket::encode,
                 com.yourname.radaraddon.weaponecho.WeaponEchoPacket::decode,
                 com.yourname.radaraddon.weaponecho.WeaponEchoPacket::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(5, com.yourname.radaraddon.weaponecho.NativeFlightPacket.class,
+                com.yourname.radaraddon.weaponecho.NativeFlightPacket::encode,
+                com.yourname.radaraddon.weaponecho.NativeFlightPacket::decode,
+                com.yourname.radaraddon.weaponecho.NativeFlightPacket::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         ready = true;
     }
 
@@ -64,6 +68,9 @@ public final class MunitionNetwork {
         // Forge 47.x encodes into an owned byte buffer inside SimpleChannel.send, before
         // PacketTarget.send queues it. Server samples can be reused after this call returns.
         if (ready) CHANNEL.send(PacketDistributor.PLAYER.with(() -> player),packet);
+    }
+    public static void sendNativeFlight(ServerPlayer player, com.yourname.radaraddon.weaponecho.NativeFlightPacket packet) {
+        if (ready) CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), packet);
     }
     public static void sendEvent(ServerLevel level, UUID owner, MunitionEventPacket event) {
         sendEvent(level,owner,0,event);

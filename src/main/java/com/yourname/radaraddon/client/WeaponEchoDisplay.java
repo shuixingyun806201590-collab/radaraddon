@@ -27,19 +27,18 @@ public final class WeaponEchoDisplay {
     private static final ArrayList<WeaponEchoTrack> DRAW=new ArrayList<>();
     private static final MultiBufferSource.BufferSource BUFFERS=MultiBufferSource.immediate(new BufferBuilder(131072));
     private static ClientLevel world;
-    private static final ServerClock CLOCK = new ServerClock();
     private static long ticks,lastPacket=Long.MIN_VALUE;
     private WeaponEchoDisplay(){}
     private static boolean ensureWorld(){
         ClientLevel next=Minecraft.getInstance().level;
-        if(world!=next){TRACKS.clear();NATIVE.clear();BLACKLIST.clear();DRAW.clear();CLOCK.reset();ticks=0;lastPacket=Long.MIN_VALUE;world=next;}
+        if(world!=next){TRACKS.clear();NATIVE.clear();BLACKLIST.clear();DRAW.clear();ticks=0;lastPacket=Long.MIN_VALUE;world=next;}
         return world!=null;
     }
     public static void accept(WeaponEchoPacket packet){
         if(!ensureWorld()||!world.dimension().location().equals(packet.dimension())||packet.tick()<lastPacket)return;
-        if (packet.tick() > lastPacket) CLOCK.observe(packet.tick(), ticks);
+        MunitionFrameClock.observe(packet.tick());
         lastPacket=packet.tick();
-        double time = presentationTime(Minecraft.getInstance().getFrameTime());
+        double time = MunitionFrameClock.present(Minecraft.getInstance().getFrameTime());
         for(UUID id:packet.removed())TRACKS.remove(id);
         for(var pose:packet.rows()){
             var row=pose.snapshot();
@@ -59,23 +58,19 @@ public final class WeaponEchoDisplay {
         if (t == null || t.lastDrawTime == 0) return null;
         long elapsed = System.nanoTime() - t.lastDrawTime;
         if (elapsed > 400_000_000L) return null;
-        double dt = WeaponEchoTrack.handoffTicks(elapsed, CLOCK.rate);
+        double dt = WeaponEchoTrack.handoffTicks(elapsed, MunitionFrameClock.rate());
         return new net.minecraft.world.phys.Vec3(t.lastDrawX + t.current.vx() * dt,
                 t.lastDrawY + t.current.vy() * dt, t.lastDrawZ + t.current.vz() * dt);
     }
     static net.minecraft.world.phys.Vec3 soundPosition(java.util.UUID id, float partial) {
         var t = TRACKS.get(id);
-        if (t == null) return null;
-        t.sample(presentationTime(partial));
+        if (t == null || MunitionDisplay.finished(id)) return null;
+        t.sample(MunitionFrameClock.present(partial));
         return new net.minecraft.world.phys.Vec3(t.x, t.y, t.z);
-    }
-    private static double presentationTime(float partial) {
-        return CLOCK.present(partial, System.nanoTime(), Minecraft.getInstance().isPaused());
     }
     @SubscribeEvent public static void tick(TickEvent.ClientTickEvent event){
         if(event.phase!=TickEvent.Phase.END||!ensureWorld())return;
         if (Minecraft.getInstance().isPaused()) return;
-        CLOCK.advance();
         ticks++;if(!TRACKS.isEmpty())TRACKS.values().removeIf(t->WeaponEchoPolicy.expired(ticks-t.received));
     }
     @SubscribeEvent public static void render(RenderLevelStageEvent event){
@@ -83,7 +78,7 @@ public final class WeaponEchoDisplay {
         Minecraft mc=Minecraft.getInstance();var cam=event.getCamera().getPosition();var pose=event.getPoseStack();
         NATIVE.clear();DRAW.clear();
         for(Entity e:world.entitiesForRendering())if(TRACKS.containsKey(e.getUUID()))NATIVE.add(e.getUUID());
-        double time = presentationTime(event.getPartialTick());
+        double time = MunitionFrameClock.present(event.getPartialTick());
         for(var entry:TRACKS.entrySet()){
             var t=entry.getValue();
             if(MunitionDisplay.tracked(entry.getKey())||BLACKLIST.contains(t.current.typeId())){t.proxy=null;continue;}
@@ -91,7 +86,7 @@ public final class WeaponEchoDisplay {
             t.farPass=FarMunitionPass.beyond(event,t.x,t.y,t.z,2);
             if(!t.farPass && (NATIVE.contains(entry.getKey()) ||
                     !event.getFrustum().isVisible(new AABB(t.x-2,t.y-2,t.z-2,t.x+2,t.y+2,t.z+2)))){t.proxy=null;continue;}
-            var nativeDraw = MunitionSmoothing.takeNativeDraw(t.current, CLOCK.rate);
+            var nativeDraw = MunitionSmoothing.takeNativeDraw(t.current, MunitionFrameClock.rate());
             if (nativeDraw != null) t.handoff(nativeDraw.x,nativeDraw.y,nativeDraw.z,time);
             DRAW.add(t);
         }

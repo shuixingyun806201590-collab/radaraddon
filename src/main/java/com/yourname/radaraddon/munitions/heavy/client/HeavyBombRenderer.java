@@ -9,7 +9,7 @@ import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.util.Mth;
+import com.yourname.radaraddon.client.MunitionSmoothing;
 
 /**
  * Falling heavy bomb. AbstractArrow keeps yRot = atan2(vx, vz) and xRot = elevation; the mesh nose is -Y, so
@@ -24,8 +24,8 @@ public class HeavyBombRenderer extends EntityRenderer<HeavyBombEntity> {
     @Override
     public void render(HeavyBombEntity e, float yaw, float pt, PoseStack p, MultiBufferSource b, int light) {
         p.pushPose();
-        p.mulPose(Axis.YP.rotationDegrees(Mth.rotLerp(pt, e.yRotO, e.getYRot())));
-        p.mulPose(Axis.XP.rotationDegrees(-90 - Mth.lerp(pt, e.xRotO, e.getXRot())));
+        p.mulPose(Axis.YP.rotationDegrees(MunitionSmoothing.yaw(e, pt)));
+        p.mulPose(Axis.XP.rotationDegrees(-90 - MunitionSmoothing.pitch(e, pt)));
         SamModels.raw(e.kind().id, -1, e.kind().glide() ? new float[]{e.glideAge(pt)} : null, p, b, light, OverlayTexture.NO_OVERLAY);
         p.popPose();
         super.render(e, yaw, pt, p, b, light);

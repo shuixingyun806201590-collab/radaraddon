@@ -32,6 +32,8 @@ public final class MunitionTrack {
     long shownAt;          // last display() call
     int updates;
     boolean drawable;
+    NativeFlightSamples flight;
+    long lastStampedPacket;
     double drawX, drawY, drawZ, lastX, lastY, lastZ;
     long lastDrawTime;
     /** Attitude drawn (degrees). Below VERTICAL horizontal share of the speed the yaw holds; it follows fully above STEEP. */
@@ -118,8 +120,13 @@ public final class MunitionTrack {
      * "一下落就开始抽搐"). Also immune to AbstractArrow's reversed yaw while noPhysics. false = not moving yet.
      */
     public boolean attitude(long now, float[] out) {
+        if (updates < 2) return false;
+        return attitude(now, vx, vy, vz, out);
+    }
+
+    boolean attitude(long now, double vx, double vy, double vz, float[] out) {
         double v = Math.sqrt(vx * vx + vy * vy + vz * vz);
-        if (updates < 2 || v < 1e-4) return false;
+        if (v < 1e-4) return false;
         double h = Math.sqrt(vx * vx + vz * vz);
         float pitch = (float) Math.toDegrees(Math.atan2(vy, h)), yaw = (float) Math.toDegrees(Math.atan2(vx, vz));
         if (!hasRot) { dyaw = yaw; dpitch = pitch; rotAt = now; hasRot = true; }

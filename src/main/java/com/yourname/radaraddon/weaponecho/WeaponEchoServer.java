@@ -65,10 +65,13 @@ public final class WeaponEchoServer {
         if(event.phase!=TickEvent.Phase.END||!(event.level instanceof ServerLevel l)||!VsPhysics.isLiveLevel(l))return;
         var w=WORLDS.get(l);if(w==null)return;
         long now = l.getGameTime();
+        w.nativeMoved.clear();
         for (int i = w.active.size() - 1; i >= 0; i--) {
-            Entity e = w.active.get(i).get();
+            var entry = w.active.get(i);
+            Entity e = entry.get();
             if (e == null || !e.isAlive() || e.level() != l || !e.isAddedToWorld()
                     || MunitionRuntime.managed(e) || !WeaponEchoTags.visible(e)) w.remove(i);
+            else if ((now & 1L) == 0 && entry.nativeMotionChanged(e)) w.nativeMoved.add(entry);
         }
         var players = l.players();
         for (int i = 0; i < players.size(); i++) {
@@ -87,6 +90,7 @@ public final class WeaponEchoServer {
     private static void sync(ServerLevel level, WeaponEchoWorld world, WeaponEchoAudience a,
                              ServerPlayer player, long now) {
         var viewer = com.yourname.radaraddon.vs2.VsPhysics.viewerPosition(player);
+        if (!world.nativeMoved.isEmpty() && !a.nativeTracking.isEmpty()) syncNative(level, world, a, player, viewer, now);
         long mount = com.yourname.radaraddon.munition.runtime.net.MunitionNetwork.mountedShip(player);
         for (int i = 0; i < world.active.size(); i++) {
             var entry = world.active.get(i);
@@ -123,6 +127,28 @@ public final class WeaponEchoServer {
         if (!a.updates.isEmpty() || !a.removals.isEmpty())
             MunitionNetwork.sendEcho(player, new WeaponEchoPacket(level.dimension().location(), now, a.updates, a.removals));
         a.reset();
+    }
+
+    private static void syncNative(ServerLevel level, WeaponEchoWorld world, WeaponEchoAudience a,
+                                   ServerPlayer player, Vec3 viewer, long now) {
+        for (int i = 0; i < world.nativeMoved.size(); i++) {
+            var entry = world.nativeMoved.get(i);
+            if (!a.nativeTracking.contains(entry.id)) continue;
+            var entity = entry.get();
+            if (entity != null) a.offer(entry, viewer.distanceToSqr(entry.worldPosition(entity, now)), 2);
+        }
+        for (int i = 0; i < a.size; i++) {
+            var entry = a.nearest[i];
+            var entity = entry.get();
+            if (entity == null) continue;
+            var row = entry.nativeSample(entity, now);
+            if (row.valid()) a.nativeRows.add(row);
+        }
+        if (!a.nativeRows.isEmpty()) {
+            MunitionNetwork.sendNativeFlight(player, new NativeFlightPacket(level.dimension().location(), now, a.nativeRows));
+            a.nativeRows.clear();
+        }
+        a.clearSelection();
     }
 
     @SubscribeEvent public static void dimension(PlayerEvent.PlayerChangedDimensionEvent event) {

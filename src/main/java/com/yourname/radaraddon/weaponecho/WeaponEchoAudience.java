@@ -8,6 +8,7 @@ final class WeaponEchoAudience {
     final Object2LongOpenHashMap<UUID> lastSent = new Object2LongOpenHashMap<>();
     final ArrayList<UUID> known = new ArrayList<>();
     final ArrayList<WeaponEchoPose> updates = new ArrayList<>();
+    final ArrayList<NativeFlightSample> nativeRows = new ArrayList<>();
     final ArrayList<UUID> removals = new ArrayList<>();
     final WeaponEchoCandidate[] nearest = new WeaponEchoCandidate[WeaponEchoPolicy.MAX_BATCH];
     final double[] distances = new double[nearest.length];
@@ -36,9 +37,13 @@ final class WeaponEchoAudience {
         return false;
     }
 
-    void reset() {
+    void clearSelection() {
         Arrays.fill(nearest, 0, size, null);
         size = 0;
+    }
+
+    void reset() {
+        clearSelection();
         updates.clear();
         removals.clear();
     }

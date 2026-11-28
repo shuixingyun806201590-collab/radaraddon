@@ -35,23 +35,20 @@ import static com.yourname.radaraddon.munition.runtime.net.MunitionSyncPolicy.ne
 public final class MunitionDisplay {
     private static final Map<UUID, MunitionDisplayTrack> TRACKS = new HashMap<>();
     private static final Map<UUID, MunitionDisplayStamp> REMOVED = new HashMap<>();
+    private static final Map<UUID, Long> DETONATED = new LinkedHashMap<>();
     private static final Map<UUID, Entity> HELD_ENTITIES = new HashMap<>();
     private static final Set<UUID> RETIRED_SESSIONS = new HashSet<>();
     private static final MultiBufferSource.BufferSource BUFFERS = MultiBufferSource.immediate(new BufferBuilder(131072));
     private static final Vector3f FORWARD = new Vector3f();
     private static ClientLevel world;
     private static UUID session;
-    private static long serverTick, clientReceivedTick;
-    /** Server time estimate: follows the real server tick rate, so a TPS drop slows the display instead of rewinding it. */
-    private static final ServerClock CLOCK = new ServerClock();
-    private static long clientTicks;
     private static boolean rendering;
     private MunitionDisplay() {}
 
     public static void clear() {
         JdamFallLoopSound.clear();
-        TRACKS.clear(); REMOVED.clear(); HELD_ENTITIES.clear(); RETIRED_SESSIONS.clear();
-        world = null; session = null; serverTick = clientReceivedTick = 0; CLOCK.reset();
+        TRACKS.clear(); REMOVED.clear(); HELD_ENTITIES.clear(); RETIRED_SESSIONS.clear(); DETONATED.clear();
+        world = null; session = null;
     }
     private static boolean ensureWorld() {
         ClientLevel now = Minecraft.getInstance().level;
@@ -62,17 +59,16 @@ public final class MunitionDisplay {
         if (!ensureWorld() || !world.dimension().location().equals(packet.dimension())) return;
         if (!packet.session().equals(session)) {
             if (RETIRED_SESSIONS.contains(packet.session())) return;
-            if (session != null) RETIRED_SESSIONS.add(session);
+            if (session != null) {
+                RETIRED_SESSIONS.add(session);
+                DETONATED.clear();
+                MunitionFrameClock.resetServer();
+            }
             TRACKS.values().forEach(MunitionDisplay::stopEffects);
             TRACKS.clear(); REMOVED.clear(); HELD_ENTITIES.clear(); session = packet.session();
-            serverTick = packet.tick(); clientReceivedTick = world.getGameTime(); CLOCK.reset();
-            CLOCK.observe(serverTick, clientTicks);
         }
+        MunitionFrameClock.observe(packet.tick());
         long now = world.getGameTime();
-        if (packet.tick() > serverTick) {
-            serverTick = packet.tick(); clientReceivedTick = now;
-            CLOCK.observe(packet.tick(), clientTicks);
-        }
         for (MunitionRemoval removal : packet.removed()) {
             MunitionDisplayTrack track = TRACKS.get(removal.id());
             if (track != null && older(removal.generation(), packet.tick(), track.current.generation(), track.currentTick)) continue;
@@ -84,9 +80,9 @@ public final class MunitionDisplay {
             TRACKS.remove(removal.id());
             REMOVED.put(removal.id(), new MunitionDisplayStamp(removal.generation(), packet.tick(), now));
         }
-        double receiptTime = renderTime(0);
+        double receiptTime = MunitionFrameClock.present(Minecraft.getInstance().getFrameTime());
         for (MunitionSnapshot snapshot : packet.snapshots()) {
-            if (!snapshot.valid()) continue;
+            if (!snapshot.valid() || finished(snapshot.id())) continue;
             MunitionDisplayStamp stamp = REMOVED.get(snapshot.id());
             if (stamp != null && !newer(snapshot.generation(), packet.tick(), stamp.generation(), stamp.serverTick())) continue;
             MunitionDisplayTrack track = TRACKS.get(snapshot.id());
@@ -99,8 +95,26 @@ public final class MunitionDisplay {
             REMOVED.remove(snapshot.id());
         }
     }
+    /** Only called for a logical round's confirmed terminal event, never for generic explosion sources. */
+    static void detonated(UUID id) {
+        if (!ensureWorld()) return;
+        if (DETONATED.size() >= 512 && !DETONATED.containsKey(id))
+            DETONATED.remove(DETONATED.keySet().iterator().next());
+        DETONATED.put(id, world.getGameTime());
+        MunitionDisplayTrack track = TRACKS.remove(id);
+        if (track != null) {
+            Entity nativeEntity = actual(track);
+            if (nativeEntity != null) HELD_ENTITIES.put(id, nativeEntity);
+            stopEffects(track);
+        }
+        MissileFarTrail.stopEmission(id);
+        RackFlightSound.finish(id);
+    }
+
+    public static boolean finished(UUID id) { return !DETONATED.isEmpty() && DETONATED.containsKey(id); }
+
     public static boolean tracked(UUID id) {
-        return ensureWorld() && (TRACKS.containsKey(id) || HELD_ENTITIES.containsKey(id));
+        return ensureWorld() && (TRACKS.containsKey(id) || HELD_ENTITIES.containsKey(id) || finished(id));
     }
     /** WCAM-1: this UUID already has a detached far model drawn here (virtual, no native entity), so the weapon camera must not add one. */
     public static boolean drawsDetached(UUID id) {
@@ -108,13 +122,6 @@ public final class MunitionDisplay {
         MunitionDisplayTrack track = TRACKS.get(id);
         return track != null && actual(track) == null
                 && world.getGameTime() - track.receivedTick <= 60;
-    }
-    private static double sampleTime(float partialTick) {
-        // Per-track delay is subtracted by the caller (MunitionDisplayTrack.delay).
-        return CLOCK.set ? CLOCK.at(partialTick) : serverTick + (world.getGameTime() - clientReceivedTick) + partialTick;
-    }
-    private static double renderTime(float partial) {
-        return CLOCK.set ? CLOCK.present(partial, System.nanoTime(), Minecraft.getInstance().isPaused()) : sampleTime(partial);
     }
     /** Called once from a migrated client entity tick, before vanilla arrow physics. */
     public static boolean apply(Entity entity) {
@@ -131,7 +138,7 @@ public final class MunitionDisplay {
         }
         if(entity.getClass()!=MunitionTypes.CATALOG.requireKind(track.current.kind()).entityClass())return false;
         track.actual = entity;
-        double time = track.presentationTime(sampleTime(0));
+        double time = track.presentationTime(MunitionFrameClock.tickTime(0));
         // Derive both interpolation endpoints from the same snapshot history, rather
         // than accepting coordinates most recently touched by a vanilla movement packet.
         track.sample(time - 1.0);
@@ -156,21 +163,35 @@ public final class MunitionDisplay {
     static net.minecraft.world.phys.Vec3 soundPosition(java.util.UUID id, float partial) {
         var t = TRACKS.get(id);
         if (t == null) return null;
-        present(t,partial,renderTime(partial));
+        present(t,partial,MunitionFrameClock.present(partial));
         return new Vec3(t.shownX,t.shownY,t.shownZ);
     }
+    /** Near models use the presented orientation. A detached proxy already has the whole quaternion on its matrix. */
+    static float modelAngle(Entity entity, float partial, boolean pitch) {
+        if (TRACKS.isEmpty()) return Float.NaN;
+        var track = TRACKS.get(entity.getUUID());
+        if (track == null || track.proxy == entity || actual(track) != entity) return Float.NaN;
+        present(track, partial, MunitionFrameClock.present(partial));
+        return pitch ? track.shownPitch : track.shownYaw;
+    }
+
     private static void present(MunitionDisplayTrack track,float partial,double clock) {
+        long frame = MunitionFrameClock.frameNanos();
+        if (frame == track.poseFrame) return;
+        track.poseFrame = frame;
         track.sample(track.presentationTime(clock));
+        track.shownRotation.set(track.rotation);
+        FORWARD.set(0, 0, 1).rotate(track.shownRotation);
+        track.shownYaw = (float)Math.toDegrees(Math.atan2(FORWARD.x, FORWARD.z));
+        track.shownPitch = (float)Math.toDegrees(Math.atan2(FORWARD.y, Math.hypot(FORWARD.x, FORWARD.z)));
         var row=track.current;
         var released=RackDropVisual.position(row.id(),partial,track.x,track.y,track.z);
-        var handoff=MunitionSmoothing.takeNativeDraw(row.id(),row.vx()/20,row.vy()/20,row.vz()/20,CLOCK.rate);
+        var handoff=MunitionSmoothing.takeNativeDraw(row.id(),row.vx()/20,row.vy()/20,row.vz()/20,MunitionFrameClock.rate());
         track.present(clock,released==null?track.x:released.x,released==null?track.y:released.y,released==null?track.z:released.z,handoff);
     }
     @SubscribeEvent public static void onTick(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END || !ensureWorld()) return;
         if (Minecraft.getInstance().isPaused()) return;
-        clientTicks++;
-        CLOCK.advance();
         long now = world.getGameTime();
         // A stalled connection must not hand an authoritative near entity back to vanilla
         // arrow physics. Keep its last bounded pose until a lifecycle message removes it.
@@ -185,6 +206,7 @@ public final class MunitionDisplay {
         HELD_ENTITIES.entrySet().removeIf(e -> e.getValue().isRemoved()
                 || world.getEntity(e.getValue().getId()) != e.getValue());
         REMOVED.entrySet().removeIf(e -> now - e.getValue().clientTick() > 200);
+        DETONATED.entrySet().removeIf(e -> now - e.getValue() > 200 && !HELD_ENTITIES.containsKey(e.getKey()));
     }
     @SubscribeEvent public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) { clear(); }
     @SubscribeEvent public static void onUnload(LevelEvent.Unload event) {
@@ -239,9 +261,10 @@ public final class MunitionDisplay {
     private static void tickEffects(MunitionDisplayTrack track, long now) {
         if (now - track.receivedTick > 60 || track.lastFxTick == now) return;
         track.lastFxTick = now;
-        track.sample(track.presentationTime(sampleTime(0)));
+        float partial = Minecraft.getInstance().getFrameTime();
+        present(track, partial, MunitionFrameClock.present(partial));
         Entity proxy = proxy(track);
-        proxy.setPos(track.x, track.y, track.z);
+        proxy.setPos(track.shownX, track.shownY, track.shownZ);
         applyLayout(proxy, track.current);
         proxy.tickCount = (int)now;
         if (!effectActive(proxy)) {
@@ -251,11 +274,11 @@ public final class MunitionDisplay {
         switch(MunitionTypes.CATALOG.requireKind(track.current.kind()).visualStyle()) {
             case BOMB_FALL -> JdamFallLoopSound.ensureLogical(proxy);
             case ROCKET_TRAIL -> {
-                if(track.current.powered())Rocket_trailProcedure.visual(world, track.x, track.y, track.z, proxy, track.current.id());
+                if(track.current.powered())Rocket_trailProcedure.visual(world, track.shownX, track.shownY, track.shownZ, proxy, track.current.id());
             }
             case ORDINANCE_TRAIL -> {
                 if(track.current.powered() && proxy instanceof OrdinanceMissileEntity missile) {
-                    FORWARD.set(0,0,1).rotate(track.rotation);
+                    FORWARD.set(0,0,1).rotate(track.shownRotation);
                     com.yourname.radaraddon.ordnance.OrdinanceTrail.logical(missile,new Vec3(FORWARD.x,FORWARD.y,FORWARD.z));
                 }
             }
@@ -268,7 +291,7 @@ public final class MunitionDisplay {
         Minecraft mc = Minecraft.getInstance();
         Vec3 camera = event.getCamera().getPosition();
         PoseStack pose = event.getPoseStack();
-        double time = renderTime(event.getPartialTick());
+        double time = MunitionFrameClock.present(event.getPartialTick());
         rendering = true;
         try {
             for (MunitionDisplayTrack track : TRACKS.values()) {
@@ -291,7 +314,7 @@ public final class MunitionDisplay {
                 try {
                     pose.translate(x-camera.x, y-camera.y, z-camera.z);
                     // Body +Z -> world. Native zero-angle model correction stays inside its renderer.
-                    pose.mulPose(track.rotation);
+                    pose.mulPose(track.shownRotation);
                     if(far)FarMunitionPass.begin(BUFFERS);
                     try {mc.getEntityRenderDispatcher().getRenderer(proxy).render(proxy, 0, event.getPartialTick(), pose, BUFFERS, light);}
                     finally {if(far)FarMunitionPass.end(BUFFERS);}

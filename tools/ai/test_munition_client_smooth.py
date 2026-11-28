@@ -9,12 +9,15 @@ import sys
 C = Path(__file__).resolve().parents[2] / "src/main/java/com/yourname/radaraddon/client"
 d = (C / "MunitionDisplay.java").read_text(encoding="utf-8")
 t = (C / "MunitionDisplayTrack.java").read_text(encoding="utf-8")
+clock = (C / "MunitionFrameClock.java").read_text(encoding="utf-8")
+echo = (C / "WeaponEchoDisplay.java").read_text(encoding="utf-8")
 ok = all((
     "delayTarget = Math.max(2.0, Math.min(12.0, serverTick-currentTick+1.0))" in t and "clock-delayAt(clock)" in t,
-    "double time = track.presentationTime(sampleTime(0));" in d,
-    "track.sample(track.presentationTime(sampleTime(0)));" in d and "track.sample(track.presentationTime(clock));" in d,
+    "track.presentationTime(MunitionFrameClock.tickTime(0))" in d,
+    "proxy.setPos(track.shownX, track.shownY, track.shownZ)" in d and "track.sample(track.presentationTime(clock));" in d,
     "partialTick - 2.0" not in d,
-    "CLOCK.observe(packet.tick(), clientTicks);" in d and "CLOCK.advance();" in d and "CLOCK.at(partialTick)" in d,
+    all("MunitionFrameClock.observe(packet.tick());" in x and "MunitionFrameClock.present(" in x for x in (d,echo)),
+    "CLOCK.advance();" in clock and "CLOCK.at(partial)" in clock,
 ))
 print(("PASS" if ok else "FAIL") + " munition_client_smooth")
 sys.exit(0 if ok else 1)

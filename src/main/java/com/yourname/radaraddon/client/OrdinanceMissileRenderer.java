@@ -11,7 +11,6 @@ import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraftforge.client.model.data.ModelData;
 
@@ -42,8 +41,8 @@ public class OrdinanceMissileRenderer extends EntityRenderer<OrdinanceMissileEnt
 			return;
 		}
 
-		float yaw = Mth.rotLerp(partialTicks, entity.yRotO, entity.getYRot());
-		float pitch = Mth.rotLerp(partialTicks, entity.xRotO, entity.getXRot());
+		float yaw = MunitionSmoothing.yaw(entity, partialTicks);
+		float pitch = MunitionSmoothing.pitch(entity, partialTicks);
 
 		pose.pushPose();
 		pose.mulPose(Axis.YP.rotationDegrees(yaw));

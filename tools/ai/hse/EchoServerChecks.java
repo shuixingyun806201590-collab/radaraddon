@@ -58,6 +58,23 @@ public class EchoServerChecks {
         }
         idle("200 native / 4 players");
         check(MunitionNetwork.packets == 0 && MunitionKinematics.samples == 0, "native sampling or packet");
+        check(MunitionNetwork.nativePackets == 0, "stationary native entities produced motion traffic");
+        for (var e : missiles) e.p = new Vec3(e.p.x+1,e.p.y,e.p.z);
+        ticks(2);
+        var motion = MunitionNetwork.nativeBatch;
+        check(MunitionNetwork.nativePackets == 4 && motion.tick() == world.now && motion.rows().size() == 64,
+                "one bounded motion batch per observer at the same server tick");
+        for (int i=0;i<64;i++) {
+            var row = motion.rows().get(i);
+            check(row.uuid().equals(missiles[i].uuid) && row.entityId() == missiles[i].getId()
+                    && row.x() == 101+i, "nearest tracked incarnation and its actual position");
+        }
+        check(MunitionKinematics.samples == 64, "native samples shared across players");
+        ticks(2);
+        check(MunitionNetwork.nativePackets == 8 && motion.tick() == world.now-2, "last sample on coming to rest");
+        ticks(2);
+        check(MunitionNetwork.nativePackets == 8 && MunitionNetwork.packets == 0, "no phantom echo or stationary retransmit");
+        MunitionKinematics.samples = 0;
         for (var p : world.players) for (var e : missiles) {
             var stop = new PlayerEvent.StopTracking();
             stop.player = p;

@@ -23,6 +23,10 @@ import net.minecraftforge.fml.common.Mod;
 @Mod.EventBusSubscriber(modid="radaraddon", value=Dist.CLIENT)
 public final class RackFlightSound extends AbstractTickableSoundInstance {
     private static final Map<UUID, RackFlightSound> SOUNDS = new LinkedHashMap<>();
+    static void finish(UUID id) {
+        var sound = SOUNDS.remove(id);
+        if (sound != null) sound.stop();
+    }
     private final ClientLevel level;
     private final RackFlightSoundPacket shot;
     private Vec3 lastPosition;
@@ -43,7 +47,7 @@ public final class RackFlightSound extends AbstractTickableSoundInstance {
 
     public static void play(RackFlightSoundPacket shot) {
         var mc = Minecraft.getInstance();
-        if (mc.level == null || SOUNDS.containsKey(shot.id())) return;
+        if (mc.level == null || SOUNDS.containsKey(shot.id()) || MunitionDisplay.finished(shot.id())) return;
         if (SOUNDS.size() >= 128) {
             var it = SOUNDS.values().iterator();
             it.next().stop();

@@ -4,6 +4,7 @@ import java.util.*;
 
 final class WeaponEchoWorld {
     final ArrayList<WeaponEchoCandidate> active = new ArrayList<>();
+    final ArrayList<WeaponEchoCandidate> nativeMoved = new ArrayList<>();
     final Map<UUID, WeaponEchoCandidate> byId = new HashMap<>();
     final Map<UUID, WeaponEchoAudience> audience = new HashMap<>();
     long overflow, limited;

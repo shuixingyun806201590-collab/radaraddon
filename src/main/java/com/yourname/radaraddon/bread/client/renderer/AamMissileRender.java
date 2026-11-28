@@ -2,6 +2,7 @@ package com.yourname.radaraddon.bread.client.renderer;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
+import com.yourname.radaraddon.client.MunitionSmoothing;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
@@ -19,14 +20,19 @@ public final class AamMissileRender {
     /** RLV-4: after the motor lights the model turns from the rack attitude to the flight path over this many ticks. */
     static final float IGNITE_BLEND_TICKS = 6.0f;
 
+    static void applyFlightPose(PoseStack poseStack, Entity entity, float partialTicks) {
+        poseStack.mulPose(Axis.YP.rotationDegrees(MunitionSmoothing.yaw(entity, partialTicks) - 90));
+        poseStack.mulPose(Axis.ZP.rotationDegrees(90 + MunitionSmoothing.pitch(entity, partialTicks)));
+    }
+
     public static void applyPose(PoseStack poseStack, Entity entity, float partialTicks) {
         float yRot;
         float xRot;
         Vec3 launch = launchDirIfPresent(entity);
         boolean dropTagged = launch != null && com.yourname.radaraddon.AamDropSafe.isDropTagged(entity);
         boolean lockLaunch = dropTagged && com.yourname.radaraddon.AamDropSafe.inFreefall(entity);
-        float flightYaw = Mth.lerp(partialTicks, entity.yRotO, entity.getYRot());
-        float flightPitch = Mth.lerp(partialTicks, entity.xRotO, entity.getXRot());
+        float flightYaw = MunitionSmoothing.yaw(entity, partialTicks);
+        float flightPitch = MunitionSmoothing.pitch(entity, partialTicks);
         if (lockLaunch) {
             double horiz = Math.sqrt(launch.x * launch.x + launch.z * launch.z);
             yRot = (float) (Math.toDegrees(Math.atan2(launch.x, launch.z)));
