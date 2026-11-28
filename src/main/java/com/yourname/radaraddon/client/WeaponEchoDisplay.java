@@ -117,6 +117,7 @@ public final class WeaponEchoDisplay {
                         pose.translate(t.x-cam.x,t.y-cam.y,t.z-cam.z);
                         any=true;mc.getEntityRenderDispatcher().getRenderer(e).render(e,t.yaw,event.getPartialTick(),pose,BUFFERS,light);
                         t.lastDrawX=t.x; t.lastDrawY=t.y; t.lastDrawZ=t.z; t.lastDrawTime=System.nanoTime();
+                        MissileFarTrail.noteModel(e,t.x,t.y,t.z);
                     }finally{pose.popPose();}
                 }catch(RuntimeException|LinkageError ex){
                     if(BLACKLIST.add(t.current.typeId()))RadarAddonMod.LOGGER.warn("[HSE-VIS-2] echo renderer disabled for type {}",t.current.typeId(),ex);

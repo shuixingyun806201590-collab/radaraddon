@@ -41,10 +41,14 @@ public final class MissileTrailPublish {
   }
  }
  private static Vec3 exhaustPoint(Entity e){
-  Vec3 p=MunitionKinematics.worldPos(e);double length=0;
+  return atNozzle(e,MunitionKinematics.worldPos(e));
+ }
+ /** Same model-space nozzle offset for published smoke samples and the displayed body. */
+ public static Vec3 atNozzle(Entity e,Vec3 p){
+  double length;
   if(e instanceof FleetCruisemissileEntity f)length=f.round()==FleetRound.SM6&&(f.detached()&FleetStageRules.BOOSTER)!=0?1.96:f.round().halfLength();
   else if(e instanceof SpikeTvguidedEntity)length=.85;
-  if(length==0)return p;
+  else return p;
   double yaw=Math.toRadians(e.getYRot()),pitch=Math.toRadians(e.getXRot());
   Vec3 axis=MunitionKinematics.toWorldDir(e,new Vec3(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)));
   return p.subtract(axis.normalize().scale(length));

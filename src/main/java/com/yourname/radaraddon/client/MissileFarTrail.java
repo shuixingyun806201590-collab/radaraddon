@@ -38,6 +38,7 @@ public final class MissileFarTrail {
  private static final org.joml.Matrix4f IDENTITY=new org.joml.Matrix4f();
  private static ClientLevel world;
  private static long lastError;
+ private static long frame;
  private MissileFarTrail(){}
  public static void clear(){TRACKS.clear();SEGMENTS.clear();VISIBLE.clear();java.util.Arrays.fill(POINTS,null);java.util.Arrays.fill(SIDES,null);world=null;}
  private static boolean ensureWorld(){
@@ -68,6 +69,7 @@ public final class MissileFarTrail {
  @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut e){clear();}
  @SubscribeEvent public static void unload(LevelEvent.Unload e){if(e.getLevel()==world)clear();}
  @SubscribeEvent(priority=EventPriority.LOWEST) public static void render(RenderLevelStageEvent e){
+  if(e.getStage()==RenderLevelStageEvent.Stage.AFTER_SKY){++frame;return;}
   if (e.getStage()!=RenderLevelStageEvent.Stage.AFTER_PARTICLES && e.getStage()!=RenderLevelStageEvent.Stage.AFTER_LEVEL) return;
   if (!ensureWorld() || TRACKS.isEmpty()) return;
   boolean terrain = FarFxDepth.enabled();
@@ -75,6 +77,12 @@ public final class MissileFarTrail {
   if (e.getStage() != (terrain ? RenderLevelStageEvent.Stage.AFTER_LEVEL : RenderLevelStageEvent.Stage.AFTER_PARTICLES) ||com.yourname.radaraddon.client.perf.GpuProbe.off(com.yourname.radaraddon.client.perf.GpuProbe.AB_TRAILS))return;
   com.yourname.radaraddon.client.perf.GpuProbe.begin(com.yourname.radaraddon.client.perf.GpuProbe.TRAILS);
   try{trails(e);}finally{com.yourname.radaraddon.client.perf.GpuProbe.end(com.yourname.radaraddon.client.perf.GpuProbe.TRAILS);}
+ }
+ static void noteModel(net.minecraft.world.entity.Entity entity,double x,double y,double z) {
+  if(TRACKS.isEmpty() || entity.level()!=world)return;
+  var track=TRACKS.get(entity.getUUID());
+  if(track==null || !track.powered || track.count<2)return;
+  track.noteHead(frame,com.yourname.radaraddon.munition.MissileTrailPublish.atNozzle(entity,new Vec3(x,y,z)));
  }
  private static void trails(RenderLevelStageEvent e){
   boolean masked = FarFxDepth.enabled() && FarFxDepth.available();
@@ -94,9 +102,17 @@ public final class MissileFarTrail {
    SEGMENTS.clear();VISIBLE.clear();
    for(var t:TRACKS.values()){
     Vec3 previous=null;
+    Vec3 nozzle=t.modelHead(frame,now);
+    Vec3 direction=nozzle==null?null:t.last().subtract(t.position[t.prev(1)]);
+    boolean trim=nozzle!=null;
     for(int age=0;age<t.count;age++){
      int i=t.prev(age);AGES[age]=Math.max(0,now-t.time[i]);
-     POINTS[age]=t.drifted(age,now).subtract(camera);
+     Vec3 anchor=t.drifted(age,now);
+     if(trim){
+      if(age==0 || (t.joined[t.prev(age-1)] && anchor.subtract(nozzle).dot(direction)>0))anchor=nozzle;
+      else trim=false;
+     }
+     POINTS[age]=anchor.subtract(camera);
      WIDTHS[age]=MissileTrailStyle.width(AGES[age],POINTS[age].length())
          *MissileTrailStyle.turbulence(t.time[i],t.id.getLeastSignificantBits());
     }
@@ -141,7 +157,8 @@ public final class MissileFarTrail {
    for(var t:TRACKS.values()){
     if(!t.powered||t.count<2||!t.joined[t.prev(0)])continue;
     float fresh=(float)Math.max(0,1-(now-t.receivedTick)/6);if(fresh<=0)continue;
-    Vec3 head=t.smoothHead(now),delta=t.last().subtract(t.position[t.prev(1)]);
+    Vec3 head=t.modelHead(frame,now),delta=t.last().subtract(t.position[t.prev(1)]);
+    if(head==null)head=t.smoothHead(now);
     if(delta.lengthSqr()<.0025)continue;
     double distance=head.distanceTo(camera);if(distance>MissileTrailStyle.VIEW)continue;
     double length=Math.min(4,.8+delta.length()*.25);

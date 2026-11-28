@@ -282,6 +282,7 @@ public final class MunitionDisplay {
                     // Body +Z -> world. Native zero-angle model correction stays inside its renderer.
                     pose.mulPose(track.rotation);
                     mc.getEntityRenderDispatcher().getRenderer(proxy).render(proxy, 0, event.getPartialTick(), pose, BUFFERS, light);
+                    MissileFarTrail.noteModel(proxy,x,y,z);
                 } finally { pose.popPose(); }
             }
         } finally {

@@ -85,6 +85,10 @@ public static void main(String[] args)throws Exception{
  for(var v:billow.vertices){for(float f:v)if(!Float.isFinite(f))throw new AssertionError("nonfinite vertex");if(v[6]<0||v[6]>1||v[7]<0||v[7]>1||v[8]<0||v[8]>1)throw new AssertionError("bad UV/alpha");}ok(true,"finite textured geometry");
  var t=new MissileFarTrailTrack(UUID.fromString("00000000-0000-0000-0000-000000000013"));
  t.push(0,0,0,true,0,0);t.push(10,0,0,true,2,2);ok(t.joined[t.prev(0)],"continuous emission");
+ Vec3 drawn=new Vec3(19,1,0);t.noteHead(7,drawn);
+ ok(t.modelHead(7,2.5)==drawn && t.modelHead(8,2.5)==null,"nozzle belongs to the current rendered frame");
+ ok(t.modelHead(7,8)==null && near(t.last().x,10),"stale model cannot extend deposited smoke");
+ t.noteHead(8,new Vec3(2000,0,0));ok(t.modelHead(8,3)==null,"teleported model cannot drag smoke across the world");
  t.push(99,0,0,true,1,3);ok(near(t.last().x,10),"stale packet ignored");
  t.push(20,0,0,false,4,4);ok(t.count==2&&!t.powered&&!t.expired(50),"burnout preserves smoke");
  t.push(30,0,0,true,6,6);ok(!t.joined[t.prev(0)],"restart never bridges");

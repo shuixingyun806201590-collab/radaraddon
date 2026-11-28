@@ -164,6 +164,7 @@ public final class MunitionSmoothing {
         t.lastY = e.yOld + (e.getY()-e.yOld)*partial + offset.y;
         t.lastZ = e.zOld + (e.getZ()-e.zOld)*partial + offset.z;
         t.lastDrawTime = System.nanoTime();
+        MissileFarTrail.noteModel(e,t.lastX,t.lastY,t.lastZ);
     }
 
     public static Vec3 renderOffset(Entity e, float partial) {
