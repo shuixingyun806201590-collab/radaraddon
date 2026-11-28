@@ -1,0 +1,21 @@
+Forge 47.3.32，海猴整机，同一世界模板串行运行。13 区块原版、6 模拟、256 远景。探针只装进测试实例。摄像机固定看向上方一段由位置数据包提交的世界坐标烟带，依次转动和滚转视角。远景深度有效。采集实际颜色缓冲区中本次尾烟绘制改变的像素，比较其中心和世界坐标经粒子阶段相机投影的屏幕位置。屏幕为 854×480，坐标原点在左下角。转身后预期没有烟带像素。
+
+7abfd55faec8
+yaw=0 roll=0 clipW=124.96 target=(427.00,239.30) pixels=12 center=(426.50,385.50) enabled=true masked=true
+yaw=18 roll=0 clipW=121.36 target=(376.90,244.38) pixels=28 center=(426.50,385.50) enabled=true masked=true
+yaw=-18 roll=22 clipW=121.36 target=(471.81,262.83) pixels=29 center=(426.38,385.55) enabled=true masked=true
+yaw=145 roll=0 clipW=-8.82 target=(1707.03,-2359.69) pixels=32 center=(426.00,384.56) enabled=true masked=true
+yaw=0 roll=0 clipW=124.96 target=(427.00,239.30) pixels=33 center=(425.88,384.55) enabled=true masked=true
+PNG 与日志：D:\5-hse-20261127\build\hse-bench\sustained-1128\win-z21pcl-turn-base
+
+350b6bc64488
+yaw=0 roll=0 clipW=124.96 target=(427.00,239.30) pixels=11 center=(427.00,239.00) enabled=true masked=true
+yaw=18 roll=0 clipW=121.36 target=(376.90,244.38) pixels=27 center=(376.26,244.04) enabled=true masked=true
+yaw=-18 roll=22 clipW=121.36 target=(471.81,262.83) pixels=32 center=(472.00,262.50) enabled=true masked=true
+yaw=145 roll=0 clipW=-8.82 target=(1707.03,-2359.69) pixels=0 center=(NaN,NaN) enabled=true masked=true
+yaw=0 roll=0 clipW=124.96 target=(427.00,239.30) pixels=34 center=(426.47,238.03) enabled=true masked=true
+PNG 与日志：D:\5-hse-20261127\build\hse-bench\sustained-1128\win-z21pcl-turn-new
+
+运动检查是通过生产插值代码的逐帧回归，涵盖每 10 tick 一次的位置更新、迟包、低 TPS 和断包封顶。这个像素用例没有实际发射导弹。
+
+两轮使用相同探针 83d9cc66261db37a06e79261e309cdfab32855f6cb823cf97a7d8b54107ecc9c，测试源码和启动脚本保存在 D:\5-hse-20261127\build\hse-bench\trail-view 及相邻 sustained-1128/windows.py。

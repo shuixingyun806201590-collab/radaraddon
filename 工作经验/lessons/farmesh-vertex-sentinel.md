@@ -33,3 +33,7 @@
 ## 高速航线长帧归因（2026-11-28）
 
 用同一条航线记录逐帧起止，再把 JVM 安全点和渲染线程栈对齐。JFR 按 safepointId 连接 SafepointBegin 与 ExecuteVMOperation，后者能定位请求线程。Windows 的 spark Java 后台采样曾使一帧两次等全线程到达安全点，共 91.20 ms。远景合成墙钟时间包含这些等待。另一类可重复的尖峰中，渲染线程在 DH 的 buildRenderList 遍历四叉树时等待读锁；定位持锁者仍需单独证据。计分使用无额外栈探针的新旧各三轮，诊断独立运行。[帧记录](../../docs/ai/tasks/evidence/hse-20261127/lowframes-1128.txt)
+
+## Forge 47.3.32 转镜头时尾烟偏移
+
+对照已安装客户端的 GameRenderer.renderLevel 字节码，传给 LevelRenderer 的是带相机旋转的 PoseStack，AFTER_LEVEL 事件却拿到构造投影的另一份 PoseStack。需要等待远景深度的世界特效可在 AFTER_PARTICLES 留存本帧视图与投影，在 AFTER_LEVEL 恢复这对矩阵绘制。限定主世界和当前镜头，画完恢复调用者状态。用固定世界坐标的烟段测试镜头左右转、滚转、转身和回望。只在单位矩阵下测深度遮挡覆盖不到这类错误。
