@@ -118,6 +118,10 @@ public final class BombDropSafe {
     /** A released JDAM can lodge in real ground before the release timer is up. Keep the
      * embedded arrow until the server can run its normal impact once. Clients await removal. */
     public static void landedJdam(AbstractArrow arrow) {
+        landedAfterRelease(arrow);
+    }
+
+    public static void landedAfterRelease(AbstractArrow arrow) {
         if (arrow.level().isClientSide() || arrow.isRemoved()) return;
         if (BreadMissileVsSafety.skipLaunchInGround(arrow) || inFuse(arrow)) return;
         tryDetonateAfterFuse(arrow);

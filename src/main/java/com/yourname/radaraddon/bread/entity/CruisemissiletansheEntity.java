@@ -93,6 +93,10 @@ public class CruisemissiletansheEntity extends AbstractArrow implements ItemSupp
 		com.yourname.radaraddon.bread.BombFallAudio.tick(this);
 		CruisemissiletrailProcedure.execute(this.level(), this.getX(), this.getY(), this.getZ(), this);
 		if (this.inGround) {
+			if (com.yourname.radaraddon.BombDropSafe.isDropTagged(this)) {
+				com.yourname.radaraddon.BombDropSafe.landedAfterRelease(this);
+				return;
+			}
 			if (com.yourname.radaraddon.BreadMissileVsSafety.skipLaunchInGround(this)) return;
 			this.discard();
 		}
