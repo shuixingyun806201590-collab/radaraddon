@@ -6,11 +6,10 @@ import org.joml.Quaternionf;
 
 /** Client presentation history; never runs guidance, collision or damage. */
 final class MunitionDisplayTrack {
-    private MunitionSnapshot older;
-    private long olderTick;
+    private final FlightSnapshotHistory<MunitionSnapshot> history = new FlightSnapshotHistory<>();
+    private final FlightPlayout playout = new FlightPlayout(2, 12);
     MunitionSnapshot previous, current;
     long previousTick, currentTick, receivedTick;
-    private double delayFrom=2, delayTarget=2, delaySince;
     long lastFxTick = Long.MIN_VALUE;
     Entity actual, proxy;
     double x, y, z;
@@ -23,18 +22,14 @@ final class MunitionDisplayTrack {
     final Quaternionf rotation = new Quaternionf();
     final Quaternionf nextRotation = new Quaternionf();
 
-    void update(MunitionSnapshot state, long serverTick, long clientTick, double clock) {
+    void update(MunitionSnapshot state, long serverTick, long clientTick, double clock, long receiptNanos, double rate) {
+        playout.observe(serverTick, receiptNanos, rate);
+        history.add(serverTick, state);
         lastReceiptTime=clock;
         if (current == null) {
-            older = null;
             previous = state;
             previousTick = serverTick;
         } else {
-            delayFrom = delayAt(clock);
-            delaySince = clock;
-            delayTarget = Math.max(2.0, Math.min(12.0, serverTick-currentTick+1.0));
-            older = previous;
-            olderTick = previousTick;
             previous = current;
             previousTick = currentTick;
         }
@@ -43,19 +38,12 @@ final class MunitionDisplayTrack {
         receivedTick = clientTick;
     }
 
-    /**
-     * Interpolation delay in ticks: one snapshot interval plus a tick (at least 2). Far rounds are sent every 2 or
-     * 10 ticks (MunitionSyncPolicy); a fixed 2-tick delay ran past the newest snapshot, extrapolated, then snapped
-     * back when the next one landed (user 10-21: bombs twitching).
-     */
-    private double delayAt(double clock) {
-        double change=Math.max(0,clock-delaySince)*0.25;
-        return delayFrom+Math.max(-change,Math.min(change,delayTarget-delayFrom));
+    double presentationTime(double clock) {
+        return playout.sample(clock);
     }
 
-    double presentationTime(double clock) {
-        return clock-delayAt(clock);
-    }
+    // Client tick updates compatibility fields; only a rendered frame can advance the presentation cursor.
+    double tickTime(double clock) { return clock - playout.delay(); }
 
     /** All client representations of this UUID share one world-space origin for the frame. */
     void present(double clock, double targetX, double targetY, double targetZ, net.minecraft.world.phys.Vec3 handoff) {
@@ -91,15 +79,10 @@ final class MunitionDisplayTrack {
     }
 
     void sample(double tick) {
-        MunitionSnapshot a = previous, b = current;
-        long from = previousTick, to = currentTick;
-        // One extra interval covers the interpolation delay immediately after a packet arrives.
-        if (tick < from && older != null && olderTick < from) {
-            b = a;
-            a = older;
-            to = from;
-            from = olderTick;
-        }
+        int left = history.floor(tick);
+        int right = left == history.newest() ? left : history.next(left);
+        MunitionSnapshot a = history.get(left), b = history.get(right);
+        long from = history.tick(left), to = history.tick(right);
         if (tick <= to && to > from) {
             double alpha = Math.max(0, Math.min(1, (tick - from) / (to - from)));
             x = a.x() + (b.x() - a.x()) * alpha;

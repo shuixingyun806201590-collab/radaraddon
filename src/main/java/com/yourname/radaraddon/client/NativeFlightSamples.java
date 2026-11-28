@@ -3,7 +3,7 @@ package com.yourname.radaraddon.client;
 /** Timestamped server positions of a single native projectile. Positions are in blocks; velocities in blocks/tick. */
 final class NativeFlightSamples {
     private static final int CAPACITY = 8;
-    private static final double BUFFER_TICKS = 2;
+    private final FlightPlayout playout = new FlightPlayout(2, 6);
     private final long[] ticks = new long[CAPACITY];
     private final double[] positions = new double[3 * CAPACITY];
     private final double[] scratch = new double[3];
@@ -16,7 +16,7 @@ final class NativeFlightSamples {
 
     long latestTick() { return ticks[last]; }
 
-    void add(long tick, double x, double y, double z, double dx, double dy, double dz) {
+    void add(long tick, long receiptNanos, double serverRate, double x, double y, double z, double dx, double dy, double dz) {
         if (count > 0 && tick <= ticks[last]) return;
         if (count > 0) {
             long span = tick - ticks[last];
@@ -30,8 +30,10 @@ final class NativeFlightSamples {
                 count = 0;
                 active = false;
                 teleport = true;
+                playout.reset();
             }
         }
+        playout.observe(tick, receiptNanos, serverRate);
         last = (last + 1) % CAPACITY;
         ticks[last] = tick;
         int i = 3 * last;
@@ -48,7 +50,7 @@ final class NativeFlightSamples {
 
     /** On takeover, out contains this frame's existing release/vanilla pose. */
     boolean sample(double clock, double[] out, boolean hasPriorPose) {
-        double at = clock - BUFFER_TICKS;
+        double at = playout.sample(clock);
         int oldest = (last + CAPACITY + 1 - count) % CAPACITY;
         if (count == 0 || (!teleport && (count < 2 || at < ticks[oldest]))) return false;
         if (active) at = Math.max(at, previousTime);

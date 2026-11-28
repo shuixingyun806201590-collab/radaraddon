@@ -84,6 +84,7 @@ stub('net.minecraft.world.entity.Entity', '''public class Entity {
 ''')
 stub('net.minecraft.util.Mth', '''public class Mth {
  public static float wrapDegrees(float f){return f;} public static double clamp(double v,double a,double b){return Math.max(a,Math.min(b,v));}
+ public static float rotLerp(float t,float a,float b){return a+wrapDegrees(b-a)*t;}
  public static double nextDouble(java.util.Random r,double a,double b){return a+(b-a)*r.nextDouble();}}
 ''')
 for entity in ('BombtansheEntity', 'RocketstanshewuEntity', 'MediumBombtansheEntity', 'Closemissile1tansheEntity', 'GlidebombtansheEntity'):
@@ -191,22 +192,60 @@ public class FxHarness {
  static Entity proxy(UUID id)throws Exception{
   var f=MunitionDisplay.class.getDeclaredField("TRACKS");f.setAccessible(true);
   return ((Map<UUID,MunitionDisplayTrack>)f.get(null)).get(id).proxy;}
+ static double compareRepresentations(int tps, int transitMs, boolean burst) {
+  var logical=new MunitionDisplayTrack();
+  var echo=new WeaponEchoTrack();
+  UUID id=UUID.randomUUID();
+  int stamp=0,n=0;double oldLogical=0,oldEcho=0,lag=0,maxDifference=0;
+  for(int i=0;i<=720;i++){
+   double clock=i*.25;
+   while(stamp+(burst && stamp%8==2?2:0)<=clock){
+    long receipt=Math.round(clock*1e9/tps)+transitMs*1_000_000L;
+    var row=new MunitionSnapshot(id,1,1,-1,true,stamp*10,0,0,200,0,0,0,0,0,1);
+    logical.update(row,stamp,(long)clock,clock,receipt,tps/20.0);
+    echo.update(new com.yourname.radaraddon.weaponecho.WeaponEchoRow(id,1,stamp*10,0,0,10,0,0,0,0,(byte)0),
+        stamp,(long)clock,clock,receipt,tps/20.0);
+    stamp+=2;
+   }
+   logical.sample(logical.presentationTime(clock));
+   logical.present(clock,logical.x,logical.y,logical.z,null);
+   echo.sample(clock);
+   if(clock>=100){
+    double dl=logical.shownX-oldLogical,de=echo.x-oldEcho;
+    if(dl<.8 || dl>4 || de<.8 || de>4)throw new AssertionError("visual speed during flush "+dl+"/"+de);
+    maxDifference=Math.max(maxDifference,Math.abs(logical.shownX-echo.x)/10);
+    lag+=clock-echo.x/10;n++;
+    double before=echo.x;
+    logical.sample(logical.presentationTime(clock));logical.present(clock,logical.x,0,0,null);echo.sample(clock);
+    if(before!=echo.x)throw new AssertionError("time advances without a frame");
+   }
+   oldLogical=logical.shownX;oldEcho=echo.x;
+  }
+  check(maxDifference<.8,"switching representation does not double the adaptive buffer");
+  System.out.printf(java.util.Locale.ROOT,"logical/echo %d TPS transit=%dms coalesced=%s mean-buffer=%.3f ticks max-gap=%.3f ticks%n",
+      tps,transitMs,burst,lag/n,maxDifference);
+  return lag/n;
+ }
  public static void main(String[] args)throws Exception{
   mc.level=new ClientLevel();UUID bomb=UUID.randomUUID(),rocket=UUID.randomUUID();
+  double stable=compareRepresentations(20,20,false);
+  check(Math.abs(stable-compareRepresentations(20,160,false))<.001,"steady transit is not added to the buffer");
+  check(Math.abs(stable-compareRepresentations(8,20,false))<.001,"lower TPS preserves measured server cadence");
+  check(compareRepresentations(20,20,true)>stable+.4,"coalesced samples increase jitter reserve");
   var display = new MunitionDisplayTrack();
   for(int tick=0;tick<=30;tick+=10){
-   display.update(new MunitionSnapshot(rocket,1,1,-1,true,tick*10,0,0,200,0,0,0,0,0,1),tick,tick,tick);
+   display.update(new MunitionSnapshot(rocket,1,1,-1,true,tick*10,0,0,200,0,0,0,0,0,1),tick,tick,tick,tick*50_000_000L,1);
    if(tick>=20)for(int frame=0;frame<40;frame++){
     double time=display.presentationTime(tick+frame*.25);
     display.sample(time);check(Math.abs(display.x-time*10)<.001,"managed round continuous at packet boundary");
    }
   }
   var swap=new MunitionDisplayTrack();
-  swap.update(new MunitionSnapshot(rocket,1,1,-1,true,0,0,0,850,0,0,0,0,0,1),1,1,1);
+  swap.update(new MunitionSnapshot(rocket,1,1,-1,true,0,0,0,850,0,0,0,0,0,1),1,1,1,50_000_000L,1);
   swap.present(1,0,0,0,new net.minecraft.world.phys.Vec3(100,0,0));
   for(int i=1;i<=12;i++){
     double time=1+i*.25, last=swap.shownX;
-    if(i%4==0)swap.update(new MunitionSnapshot(rocket,2,1,-1,true,(time-1)*42.5,0,0,850,0,0,0,0,0,1),(long)time,(long)time,time);
+    if(i%4==0)swap.update(new MunitionSnapshot(rocket,2,1,-1,true,(time-1)*42.5,0,0,850,0,0,0,0,0,1),(long)time,(long)time,time,(long)(time*50_000_000L),1);
     swap.present(time,(time-1)*42.5,0,0,null);
     check(swap.shownX>last && swap.shownX-last<15,"each high-speed handoff frame advances without snapping");
   }
@@ -216,7 +255,7 @@ public class FxHarness {
   swap.present(1.25,0,0,0,null);
   check(swap.shownX>airborne,"rendering resumes from the last pose after the clock rebases");
   var late=new MunitionDisplayTrack();
-  late.update(new MunitionSnapshot(rocket,1,1,-1,true,0,0,0,850,0,0,0,0,0,1),100,100,120);
+  late.update(new MunitionSnapshot(rocket,1,1,-1,true,0,0,0,850,0,0,0,0,0,1),100,100,120,5_000_000_000L,1);
   late.present(120,0,0,0,null);
   late.present(120.5,0,0,0,null);
   check(late.shownX>5,"fresh packet still moves when the integrated server runs behind the render clock");
@@ -350,7 +389,7 @@ def main():
     key='net/minecraft/nbt/CompoundTag.java'
     pos=STUBS[key].rfind('}')
     STUBS[key]=STUBS[key][:pos]+' public CompoundTag copy(){return this;} public void putBoolean(String k,boolean v){}'+STUBS[key][pos:]
-    paths.extend(['munition/runtime/GlideBombGuidance.java','client/ServerClock.java','client/MunitionFrameClock.java','munition/ServerVel.java'])
+    paths.extend(['munition/runtime/GlideBombGuidance.java','client/ServerClock.java','client/MunitionFrameClock.java','client/FlightPlayout.java','client/FlightSnapshotHistory.java','client/WeaponEchoTrack.java','weaponecho/WeaponEchoPose.java','weaponecho/WeaponEchoRow.java','weaponecho/WeaponEchoPolicy.java','munition/ServerVel.java'])
     stub('com.yourname.radaraddon.deadlystrike.FoxGuideLog','public class FoxGuideLog {public static void emit(String h,String l,String m,String d){}}')
     stub('com.yourname.radaraddon.munition.runtime.MunitionRuntime', '''public final class MunitionRuntime {
  public static MunitionRecord live(net.minecraft.world.entity.Entity entity){return null;}}

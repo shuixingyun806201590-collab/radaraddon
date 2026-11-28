@@ -4,8 +4,10 @@ import com.yourname.radaraddon.weaponecho.WeaponEchoRow;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 
-/** Smooth the correction to the newest world-space sample over the observed send interval. */
+/** Sample authoritative server ticks; packet arrival only adjusts the playback delay. */
 final class WeaponEchoTrack {
+    private final FlightSnapshotHistory<WeaponEchoRow> history = new FlightSnapshotHistory<>();
+    private final FlightPlayout playout = new FlightPlayout(2, 12);
     boolean farPass;
     WeaponEchoRow current;
     long currentTick, received;
@@ -14,63 +16,79 @@ final class WeaponEchoTrack {
     long lastDrawTime;
     float yaw, pitch;
     private double offsetX, offsetY, offsetZ;
-    private float startYaw, startPitch;
-    private double startTime, correctionStart, correctionTicks = 10;
+    private double correctionStart, correctionTicks, span = 2, leadLimit = 12;
+    private boolean stationary;
 
     /** Travel between the last frame drawn by one renderer and the first frame drawn by the other. */
     static double handoffTicks(long elapsedNanos, double tickRate) {
         return Math.min(2, Math.max(0, elapsedNanos * 2e-8 * tickRate));
     }
 
-    void update(WeaponEchoRow row, long tick, long local, double time) {
-        if (current == null || current.typeId() != row.typeId()) {
-            offsetX = offsetY = offsetZ = 0;
-            startYaw = row.yRot();
-            startPitch = row.xRot();
+    void update(WeaponEchoRow row, long tick, long local, double time, long receiptNanos, double rate) {
+        boolean same = current != null && current.typeId() == row.typeId();
+        if (same && tick <= currentTick) return;
+        if (same) sample(time);
+        else {
+            history.reset();
+            playout.reset();
             proxy = null;
-            correctionTicks = 10;
-        } else {
-            sample(time);
-            correctionTicks = Math.max(1, Math.min(10, tick - currentTick));
-            offsetX = x - row.x();
-            offsetY = y - row.y();
-            offsetZ = z - row.z();
-            // If a late packet is behind the displayed point, pay down the error without reversing flight.
-            double speedSquared = (double)row.vx()*row.vx() + (double)row.vy()*row.vy() + (double)row.vz()*row.vz();
-            if (speedSquared > 1e-8) {
-                double ahead = offsetX*row.vx() + offsetY*row.vy() + offsetZ*row.vz();
-                correctionTicks = Math.max(correctionTicks, 2 * ahead / speedSquared);
-            }
-            startYaw = yaw;
-            startPitch = pitch;
         }
+        double fromX = same ? x : row.x(), fromY = same ? y : row.y(), fromZ = same ? z : row.z();
+        span = same ? Math.max(1, Math.min(10, tick-currentTick)) : 2;
+        stationary = same && row.x()==current.x() && row.y()==current.y() && row.z()==current.z();
         current = row;
         currentTick = tick;
         received = local;
-        startTime = correctionStart = time;
+        history.add(tick, row);
+        playout.observe(tick, receiptNanos, rate);
+        // A late but fresh update still covers the next normal ten-tick far send interval.
+        // Never let an arbitrarily old authority sample extend prediction without limit.
+        leadLimit = 12 + Math.max(0, Math.min(6, playout.sample(time)-tick));
+        handoff(fromX, fromY, fromZ, time);
     }
 
     void handoff(double fromX, double fromY, double fromZ, double time) {
-        double age = Math.min(12, Math.max(0, time-startTime));
-        offsetX = fromX - current.x() - current.vx()*age;
-        offsetY = fromY - current.y() - current.vy()*age;
-        offsetZ = fromZ - current.z() - current.vz()*age;
-        correctionStart = time;
+        double at = playout.sample(time);
+        raw(at);
+        offsetX = fromX - x;
+        offsetY = fromY - y;
+        offsetZ = fromZ - z;
+        correctionStart = at;
         double speedSq = (double)current.vx()*current.vx() + (double)current.vy()*current.vy() + (double)current.vz()*current.vz();
         double ahead = offsetX*current.vx() + offsetY*current.vy() + offsetZ*current.vz();
-        correctionTicks = Math.max(3, speedSq > 1e-8 ? 2*ahead/speedSq : 0);
+        correctionTicks = Math.max(span, speedSq > 1e-8 ? 2*ahead/speedSq : 0);
         sample(time);
     }
     void sample(double time) {
-        double elapsed = Math.max(0, time - startTime);
-        // Interest bands can change from one to ten ticks before the next packet arrives.
-        double dt = Math.min(elapsed, 12);
-        double fraction = Math.min(1, Math.max(0,startTime+dt-correctionStart) / correctionTicks);
-        double remaining = 1 - fraction;
-        x = current.x() + current.vx() * dt + offsetX * remaining;
-        y = current.y() + current.vy() * dt + offsetY * remaining;
-        z = current.z() + current.vz() * dt + offsetZ * remaining;
-        yaw = Mth.rotLerp((float)fraction, startYaw, current.yRot());
-        pitch = Mth.rotLerp((float)fraction, startPitch, current.xRot());
+        double at = playout.sample(time);
+        raw(at);
+        double elapsed = Math.min(at, currentTick + (stationary ? 0 : leadLimit)) - correctionStart;
+        double remaining = 1 - Math.min(1, Math.max(0, elapsed) / correctionTicks);
+        x += offsetX * remaining;
+        y += offsetY * remaining;
+        z += offsetZ * remaining;
+    }
+
+    private void raw(double at) {
+        int left = history.floor(at);
+        WeaponEchoRow a = history.get(left);
+        long from = history.tick(left);
+        if (at >= from && left != history.newest()) {
+            int right = history.next(left);
+            WeaponEchoRow b = history.get(right);
+            double fraction = (at - from) / (history.tick(right) - from);
+            x = a.x() + (b.x()-a.x()) * fraction;
+            y = a.y() + (b.y()-a.y()) * fraction;
+            z = a.z() + (b.z()-a.z()) * fraction;
+            yaw = Mth.rotLerp((float)fraction, a.yRot(), b.yRot());
+            pitch = Mth.rotLerp((float)fraction, a.xRot(), b.xRot());
+            return;
+        }
+        double dt = stationary && at >= currentTick ? 0 : Math.max(-12, Math.min(leadLimit, at-from));
+        x = a.x() + a.vx() * dt;
+        y = a.y() + a.vy() * dt;
+        z = a.z() + a.vz() * dt;
+        yaw = a.yRot();
+        pitch = a.xRot();
     }
 }

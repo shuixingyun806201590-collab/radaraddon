@@ -1,4 +1,5 @@
 {
+  "hud.radaraddon.rack_request_sent": "已发送挂架发射指令",
   "block.radaraddon.heli_ircm_pod": "球头吊舱（外观）",
   "block.radaraddon.heli_ircm_wingtip_left": "翼尖吊舱（左，外观）",
   "block.radaraddon.heli_ircm_wingtip_right": "翼尖吊舱（右，外观）",

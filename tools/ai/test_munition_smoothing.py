@@ -72,30 +72,32 @@ public class TrackHarness {
   static void timestamped(){
     NativeFlightSamples s=new NativeFlightSamples();
     double[] p={7,0,0};
-    s.add(500,0,0,0,10,0,0);
+    s.add(500,0,1,0,0,0,10,0,0);
     if(s.sample(500,p,true))throw new AssertionError("one sample displaced the existing launch pose");
-    s.add(502,20,0,0,10,0,0);
+    s.add(502,100_000_000,1,20,0,0,10,0,0);
     s.sample(502,p,true);near(p[0],7,"release handoff");
     s.sample(502.5,p,true);if(p[0]<=7)throw new AssertionError("held after handoff");
-    s.add(506,60,0,0,10,0,0);
-    s.add(504,-5000,0,0,10,0,0); // late delivery
-    s.sample(506,p,true);near(p[0],40,"stamp in a skipped packet interval");
+    s.add(506,300_000_000,1,60,0,0,10,0,0);
+    s.add(504,300_000_000,1,-5000,0,0,10,0,0); // late delivery
+    s.sample(506,p,true);
+    if (p[0]<38 || p[0]>45)throw new AssertionError("stamp in a skipped packet interval");
     double previous=p[0];
     for(int f=1;f<=8;f++){
-      s.sample(506+f*.25,p,true);near(p[0]-previous,2.5,"frame motion through a coalesced update");
+      s.sample(506+f*.25,p,true);
+      if(p[0]-previous<1.99||p[0]-previous>2.71)throw new AssertionError("coalesced update speed");
       previous=p[0];
     }
     s.sample(520,p,true);
     if(p[0]>90||p[0]<87)throw new AssertionError("stale extrapolation unbounded");
     double held=p[0];
-    s.add(518,172,0,0,10,0,0);
+    s.add(518,900_000_000,1,172,0,0,10,0,0);
     s.sample(520,p,true);near(p[0],held,"late real point changed the prior rendered frame");
-    s.add(520,192,0,0,10,0,0);
+    s.add(520,1_000_000_000,1,192,0,0,10,0,0);
     s.sample(520.25,p,true);
     if(p[0]<=held)throw new AssertionError("failed to resume after a gap");
-    s.add(522,1200,0,0,0,0,0);s.sample(522,p,true);
+    s.add(522,1_100_000_000,1,1200,0,0,0,0,0);s.sample(522,p,true);
     near(p[0],1200,"actual teleport must not draw through the intervening space");
-    s.add(524,1200,0,0,0,0,0);
+    s.add(524,1_200_000_000,1,1200,0,0,0,0,0);
     s.sample(528,p,true);near(p[0],1200,"stopped entity extrapolated");
     MunitionTrack angle=new MunitionTrack();float[] rot=new float[2];
     angle.attitude(0,.01,0,-1,rot);
@@ -181,11 +183,19 @@ def main():
         src.mkdir(parents=True)
         shutil.copy2(SRC / "client/MunitionTrack.java", src / "MunitionTrack.java")
         shutil.copy2(SRC / "client/NativeFlightSamples.java", src / "NativeFlightSamples.java")
+        shutil.copy2(SRC / "client/FlightPlayout.java", src / "FlightPlayout.java")
+        shutil.copy2(SRC / "client/ReleaseAnimationTime.java", src / "ReleaseAnimationTime.java")
+        shutil.copy2(ROOT / "tools/ai/hse/FlightPlayoutChecks.java", src / "FlightPlayoutChecks.java")
         (src / "TrackHarness.java").write_text(HARNESS, encoding="utf-8")
         r = subprocess.run([javac, "-encoding", "UTF-8", "-d", str(out), *map(str, src.glob("*.java"))], capture_output=True, text=True)
         check(r.returncode == 0, "MunitionTrack compiles on its own" + ("" if r.returncode == 0 else ": " + r.stderr[-1500:]))
         if r.returncode != 0:
             return 1
+        simulation = subprocess.run([java, "-cp", str(out), "com.yourname.radaraddon.client.FlightPlayoutChecks"],
+                                    capture_output=True, text=True, timeout=60)
+        print(simulation.stdout)
+        check(simulation.returncode == 0, "adaptive playout: known latency, jitter, loss, burst, pause and low TPS"
+              + ("" if simulation.returncode == 0 else ": " + simulation.stderr[-1200:]))
         r = subprocess.run([java, "-cp", str(out), "com.yourname.radaraddon.client.TrackHarness"], capture_output=True, text=True, timeout=60)
         if r.returncode: raise RuntimeError(r.stderr)
         txt = r.stdout

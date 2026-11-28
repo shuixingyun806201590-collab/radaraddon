@@ -37,10 +37,22 @@ public final class RackReleaseVisualClient {
             return;
         }
         prune(level.getGameTime());
-        if (STATES.size() >= MAX_STATES) return;
+        if (STATES.size() >= MAX_STATES || STATES.containsKey(p.entity)) return;
+        Entity existing = level.getEntity(p.entity);
+        if (existing != null && (existing.isRemoved() || existing.tickCount >= p.igniteTicks || existing.tickCount > 2)) return;
         STATES.put(p.entity, new RackReleaseState(p.shipId, p.seatX, p.seatY, p.seatZ, p.axisX, p.axisY, p.axisZ,
-                p.igniteTicks, p.slide, level.getGameTime()));
+                p.igniteTicks, p.slide, level.getGameTime(), new ReleaseAnimationTime(MunitionFrameClock.receiptNanos(),
+                        passengerRtt(mc, p.shipId), MunitionFrameClock.rate())));
         puff(level, p);
+    }
+
+    private static int passengerRtt(Minecraft mc, long shipId) {
+        if (mc.getSingleplayerServer() != null || mc.player == null || !mc.player.isPassenger()
+                || mc.player.isSpectator() || mc.getConnection() == null) return 0;
+        Object mount = com.yourname.radaraddon.vs2.VsMountedShip.of(mc.player);
+        if (mount == null || VS2ReflectionHelper.getShipId(mount) != shipId) return 0;
+        var info = mc.getConnection().getPlayerInfo(mc.player.getUUID());
+        return info == null ? 0 : info.getLatency();
     }
 
     /** Cold-eject puff at the DRAWN pylon (the server no longer sends one for ejected rounds). */
@@ -86,7 +98,7 @@ public final class RackReleaseVisualClient {
         RackReleaseState s = STATES.get(entity.getId());
         if (s == null) return null;
         Level level = entity.level();
-        double t = entity.tickCount + partialTicks;
+        double t = s.animation().sample(MunitionFrameClock.frameNanos(), MunitionFrameClock.rate(), entity.tickCount, s.igniteTicks());
         double w = RackReleaseVisual.realWeight(t, s.igniteTicks());
         if (w >= 1.0 || entity.isRemoved()) {
             STATES.remove(entity.getId());

@@ -39,6 +39,7 @@ public final class WeaponEchoDisplay {
         MunitionFrameClock.observe(packet.tick());
         lastPacket=packet.tick();
         double time = MunitionFrameClock.present(Minecraft.getInstance().getFrameTime());
+        long receiptNanos = MunitionFrameClock.receiptNanos();
         for(UUID id:packet.removed())TRACKS.remove(id);
         for(var pose:packet.rows()){
             var row=pose.snapshot();
@@ -50,7 +51,7 @@ public final class WeaponEchoDisplay {
                 if(TRACKS.size()>=WeaponEchoPolicy.MAX_ACTIVE)TRACKS.remove(TRACKS.keySet().iterator().next());
                 track=new WeaponEchoTrack();TRACKS.put(row.id(),track);
             }
-            track.update(row,packet.tick(),ticks,time);
+            track.update(row,packet.tick(),ticks,time,receiptNanos,MunitionFrameClock.rate());
         }
     }
     static net.minecraft.world.phys.Vec3 lastDrawn(UUID id) {

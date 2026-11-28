@@ -25,14 +25,18 @@ public class EchoMotionCheck {
         WeaponEchoTrack track = new WeaponEchoTrack();
         UUID id = UUID.randomUUID();
         double first = 0;
+        FlightPlayout reference = new FlightPlayout(2,12);
         for (int tick = 0; tick <= 32; tick++) {
             if (tick < 3 || tick == 12 || tick == 22 || tick > 26) {
-                track.update(new WeaponEchoRow(id,1,tick*54.111,0,0,54.111f,0,0,0,0,(byte)0),tick,tick,tick);
+                if (tick > 0) reference.sample(tick);
+                reference.observe(tick,tick*50_000_000L,1);
+                track.update(new WeaponEchoRow(id,1,tick*54.111,0,0,54.111f,0,0,0,0,(byte)0),tick,tick,tick,tick*50_000_000L,1);
             }
             for (int frame = 0; frame < 4; frame++) {
                 double time = tick + frame / 4.0;
                 track.sample(time);
-                if (Math.abs(track.x - time*54.111) > .01) throw new AssertionError("frame position at "+time+": "+track.x);
+                double expected=reference.sample(time)*54.111;
+                if (tick>=12 && Math.abs(track.x - expected) > .01) throw new AssertionError("frame position on the server timeline at "+time+": "+track.x+" expected "+expected);
                 if (time > 0 && track.x <= first) throw new AssertionError("stationary far frame");
                 first = track.x;
             }
@@ -41,18 +45,26 @@ public class EchoMotionCheck {
         double frozen = track.x;
         track.sample(70);
         if (frozen != track.x) throw new AssertionError("unbounded extrapolation");
+        WeaponEchoTrack stopped = new WeaponEchoTrack();
+        stopped.update(new WeaponEchoRow(id,1,40,0,0,10,0,0,0,0,(byte)0),4,4,4,200_000_000L,1);
+        stopped.sample(6.5);
+        stopped.update(new WeaponEchoRow(id,1,40,0,0,10,0,0,0,0,(byte)0),6,7,7,350_000_000L,1);
+        stopped.sample(10);
+        double stationary=stopped.x;
+        stopped.sample(20);
+        if(stopped.x!=stationary) throw new AssertionError("confirmed stationary positions must override a stale velocity hint");
         WeaponEchoTrack late = new WeaponEchoTrack();
-        late.update(new WeaponEchoRow(id,1,0,0,0,10,0,0,0,0,(byte)0),0,0,0);
+        late.update(new WeaponEchoRow(id,1,0,0,0,10,0,0,0,0,(byte)0),0,0,0,0,1);
         late.sample(8);
         double previous = late.x;
-        late.update(new WeaponEchoRow(id,1,20,0,0,10,0,0,0,0,(byte)0),2,8,8);
+        late.update(new WeaponEchoRow(id,1,20,0,0,10,0,0,0,0,(byte)0),2,8,8,400_000_000L,1);
         for (int frame=1; frame<=48; frame++) {
             late.sample(8+frame*.25);
-            if (late.x < previous+1.24) throw new AssertionError("stopped during late correction");
+            if (late.x < previous+1.24) throw new AssertionError("stopped during late correction frame="+frame+" step="+(late.x-previous));
             previous=late.x;
         }
         WeaponEchoTrack handoff = new WeaponEchoTrack();
-        handoff.update(new WeaponEchoRow(id,1,0,30,0,10,-0.5f,0,0,0,(byte)0),0,0,0);
+        handoff.update(new WeaponEchoRow(id,1,0,30,0,10,-0.5f,0,0,0,(byte)0),0,0,0,0,1);
         if (Math.abs(WeaponEchoTrack.handoffTicks(40_000_000L, 1) - .8) > 1e-8
                 || Math.abs(WeaponEchoTrack.handoffTicks(40_000_000L, .5) - .4) > 1e-8
                 || WeaponEchoTrack.handoffTicks(300_000_000L, 1) != 2)
@@ -63,7 +75,7 @@ public class EchoMotionCheck {
         double lastX=handoff.x;
         for(int frame=1;frame<=48;frame++){
             double t=3+frame*.125;
-            if(frame==24)handoff.update(new WeaponEchoRow(id,1,60,27,0,10,-.5f,0,0,0,(byte)0),6,6,t);
+            if(frame==24)handoff.update(new WeaponEchoRow(id,1,60,27,0,10,-.5f,0,0,0,(byte)0),6,6,t,(long)(t*50_000_000L),1);
             handoff.sample(t);
             if(handoff.x <= lastX || handoff.x-lastX>2.5)throw new AssertionError("handoff jumped or reversed");
             lastX=handoff.x;
@@ -79,5 +91,5 @@ public class EchoMotionCheck {
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(source, encoding="utf-8")
         files.append(path)
-    subprocess.run(["javac","--release","17","-d",tmp,*map(str,SOURCES[1:4]),str(JAVA/"client/WeaponEchoTrack.java"),*map(str,files)],check=True)
+    subprocess.run(["javac","--release","17","-d",tmp,*map(str,SOURCES[1:4]),*[str(JAVA/"client"/f) for f in ("WeaponEchoTrack.java","FlightPlayout.java","FlightSnapshotHistory.java")],*map(str,files)],check=True)
     subprocess.run(["java","-cp",tmp,"com.yourname.radaraddon.client.EchoMotionCheck"],check=True)

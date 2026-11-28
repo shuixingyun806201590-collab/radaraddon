@@ -20,13 +20,17 @@ public final class RackDropVisual {
     private static final LinkedHashMap<UUID, RackDropVisual> ACTIVE = new LinkedHashMap<>();
     private static ClientLevel world;
     private static long clientTick;
-    static long clientTick() { return clientTick; }
     private final RackDropVisualPacket shot;
     private final long received;
+    private final long receivedFrame;
     private Vec3 firstPosition, railOffset;
     private double offsetLength;
     private long lastSample;
-    private RackDropVisual(RackDropVisualPacket shot, long received) { this.shot=shot; this.received=received; }
+    private RackDropVisual(RackDropVisualPacket shot, long received) {
+        this.shot = shot;
+        this.received = received;
+        this.receivedFrame = MunitionFrameClock.receiptNanos();
+    }
 
     public static void receive(RackDropVisualPacket packet) {
         var level = Minecraft.getInstance().level;
@@ -54,8 +58,9 @@ public final class RackDropVisual {
         if (state==null) return null;
         Vec3 raw = new Vec3(x, y, z);
         if (state.firstPosition == null) {
-            double age = clientTick - state.received + partial;
-            if (age < 0 || age >= 8) return null;
+            double age = Math.max(0L, MunitionFrameClock.frameNanos() - state.receivedFrame)
+                    * 2e-8 * MunitionFrameClock.rate();
+            if (age >= 8) return null;
             var shot = state.shot;
             var ship = VsPhysics.loadedShipById(world, shot.ship());
             var rail = VsPhysics.pointToWorld(ship, shot.mount(), true);

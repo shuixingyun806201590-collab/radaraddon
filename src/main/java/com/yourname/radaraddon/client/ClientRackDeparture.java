@@ -7,17 +7,19 @@ import net.minecraft.client.multiplayer.ClientLevel;
 /** Start on this frame's displayed pylon. Advance only the motion relative to the hull for the first two ticks. */
 final class ClientRackDeparture {
     private final AamLaunchDirPacket shot;
-    private final long received;
+    private final long receivedNanos;
+    private final double rateAtRelease;
     int movementPackets;
 
-    ClientRackDeparture(AamLaunchDirPacket shot, long received) {
+    ClientRackDeparture(AamLaunchDirPacket shot) {
         this.shot = shot;
-        this.received = received;
+        receivedNanos = MunitionFrameClock.receiptNanos();
+        rateAtRelease = MunitionFrameClock.rate();
     }
 
-    boolean sample(ClientLevel level, float partial, long now, MunitionTrack track, double[] out) {
-        double age = RackDropVisual.clientTick() - received + partial;
-        if (age < 0 || age > 2 || movementPackets > 2) return false;
+    boolean sample(ClientLevel level, long now, MunitionTrack track, double[] out) {
+        double age = Math.max(0L, now - receivedNanos) * 2e-8 * rateAtRelease;
+        if (age > 2 || movementPackets > 2) return false;
         var ship = VS2ReflectionHelper.getShipById(level, shot.shipId);
         var local = shot.shipLocal;
         var at = VS2ReflectionHelper.shipyardPosToWorld(ship, local.x, local.y, local.z);

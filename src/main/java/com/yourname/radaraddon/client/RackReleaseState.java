@@ -6,5 +6,10 @@ package com.yourname.radaraddon.client;
  * level time when the packet arrived (for pruning).
  */
 public record RackReleaseState(long shipId, double seatX, double seatY, double seatZ, double axisX, double axisY,
-        double axisZ, int igniteTicks, float slide, long gameTime) {
+        double axisZ, int igniteTicks, float slide, long gameTime, ReleaseAnimationTime animation) {
+    public RackReleaseState(long shipId, double seatX, double seatY, double seatZ, double axisX, double axisY,
+            double axisZ, int igniteTicks, float slide, long gameTime) {
+        this(shipId,seatX,seatY,seatZ,axisX,axisY,axisZ,igniteTicks,slide,gameTime,
+                new ReleaseAnimationTime(MunitionFrameClock.receiptNanos(),0,1));
+    }
 }

@@ -50,6 +50,7 @@ public final class HudRadarScope {
     /** HUD 雷达图当前选中（未锁也可在面罩上画绿框）。 */
     public static long selectedShipId;
     private static long lastFireMs;
+    private static long lastFireFeedbackMs;
     private static long lastDecoyMs;
     private static int rocketRipple;
     private static final long FIRE_GAP_MS = 750L;
@@ -1264,7 +1265,7 @@ public final class HudRadarScope {
         net.minecraft.core.BlockPos missionRack = com.yourname.radaraddon.client.AirborneMissionClient.nextDropRack();
         if (missionRack != null && !selectedStoreIsRocket(radarPos) && !selectedStoreIsOrdinance(radarPos)) {
             lastFireMs = now;
-            RadarAddonNetwork.INSTANCE.sendToServer(new AirborneRackFirePacket(radarPos, missionRack, AamWarmupClient.fireShipId()));
+            sendRackRequest(new AirborneRackFirePacket(radarPos, missionRack, AamWarmupClient.fireShipId()), now);
             return;
         }
         SensorFeedCache.AirborneFeed feed = pylonFeed(radarPos);
@@ -1307,7 +1308,19 @@ public final class HudRadarScope {
         if (seeker == 0L && LaserPodRackScan.isOrdinanceKind(p.kind())) {
             seeker = com.yourname.radaraddon.client.HeadTrackRenderer.cachedPrimaryLockedId;
         }
-        RadarAddonNetwork.INSTANCE.sendToServer(new AirborneRackFirePacket(radarPos, p.pos(), seeker));
+        sendRackRequest(new AirborneRackFirePacket(radarPos, p.pos(), seeker), now);
+    }
+
+    private static void sendRackRequest(AirborneRackFirePacket request, long now) {
+        RadarAddonNetwork.INSTANCE.sendToServer(request);
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.hasSingleplayerServer() || mc.player == null || mc.getConnection() == null
+                || now - lastFireFeedbackMs < 750L) return;
+        var playerInfo = mc.getConnection().getPlayerInfo(mc.player.getUUID());
+        if (playerInfo != null && playerInfo.getLatency() >= 100) {
+            mc.player.displayClientMessage(net.minecraft.network.chat.Component.translatable("hud.radaraddon.rack_request_sent"), true);
+            lastFireFeedbackMs = now;
+        }
     }
 
     /**

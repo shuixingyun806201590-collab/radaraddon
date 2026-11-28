@@ -81,6 +81,7 @@ public final class MunitionDisplay {
             REMOVED.put(removal.id(), new MunitionDisplayStamp(removal.generation(), packet.tick(), now));
         }
         double receiptTime = MunitionFrameClock.present(Minecraft.getInstance().getFrameTime());
+        long receiptNanos = MunitionFrameClock.receiptNanos();
         for (MunitionSnapshot snapshot : packet.snapshots()) {
             if (!snapshot.valid() || finished(snapshot.id())) continue;
             MunitionDisplayStamp stamp = REMOVED.get(snapshot.id());
@@ -90,7 +91,7 @@ public final class MunitionDisplay {
             // A logical identity cannot change type, even across representation generations.
             if(track!=null && track.current.kind()!=snapshot.kind())continue;
             if (track == null) { track = new MunitionDisplayTrack(); TRACKS.put(snapshot.id(), track); }
-            track.update(snapshot, packet.tick(), now, receiptTime);
+            track.update(snapshot, packet.tick(), now, receiptTime, receiptNanos, MunitionFrameClock.rate());
             HELD_ENTITIES.remove(snapshot.id());
             REMOVED.remove(snapshot.id());
         }
@@ -138,7 +139,7 @@ public final class MunitionDisplay {
         }
         if(entity.getClass()!=MunitionTypes.CATALOG.requireKind(track.current.kind()).entityClass())return false;
         track.actual = entity;
-        double time = track.presentationTime(MunitionFrameClock.tickTime(0));
+        double time = track.tickTime(MunitionFrameClock.tickTime(0));
         // Derive both interpolation endpoints from the same snapshot history, rather
         // than accepting coordinates most recently touched by a vanilla movement packet.
         track.sample(time - 1.0);

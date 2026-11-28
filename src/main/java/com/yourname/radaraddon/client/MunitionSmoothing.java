@@ -72,7 +72,7 @@ public final class MunitionSmoothing {
             Vec3 at = VS2ReflectionHelper.shipyardPosToWorld(ship, local.x, local.y, local.z);
             if (at != null) {
                 drawn = at;
-                if (!positionOnly) DEPARTURES.put(entity, new ClientRackDeparture(packet, RackDropVisual.clientTick()));
+                if (!positionOnly) DEPARTURES.put(entity, new ClientRackDeparture(packet));
             }
         }
         MunitionTrack track = TRACKS.computeIfAbsent(entity, key -> new MunitionTrack());
@@ -95,7 +95,7 @@ public final class MunitionSmoothing {
             t.seed(position.x, position.y, position.z, velocity.x, velocity.y, velocity.z, drawn.x, drawn.y, drawn.z, now);
         }
         if (t.flight == null) t.flight = new NativeFlightSamples();
-        t.flight.add(serverTick, position.x, position.y, position.z, velocity.x, velocity.y, velocity.z);
+        t.flight.add(serverTick, now, MunitionFrameClock.rate(), position.x, position.y, position.z, velocity.x, velocity.y, velocity.z);
         t.lastStampedPacket = now;
     }
 
@@ -137,7 +137,7 @@ public final class MunitionSmoothing {
             MunitionTrack t = row.getValue();
             t.display(now, OUT);
             var departure = DEPARTURES.get(e);
-            boolean onRail = departure != null && departure.sample(level, partial, now, t, OUT);
+            boolean onRail = departure != null && departure.sample(level, now, t, OUT);
             if (!onRail && departure != null) DEPARTURES.remove(e);
             // Vanilla updates stay warm if the player leaves this feed's interest range or its cap is reached.
             if (t.flight != null && now - t.lastStampedPacket > 900_000_000L && t.at > t.lastStampedPacket
