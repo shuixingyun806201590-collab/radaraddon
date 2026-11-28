@@ -220,11 +220,14 @@ public final class MunitionRuntime {
         List<Entity> candidates=level.getEntities((Entity)null,box.inflate(1),e->e!=r.representation && !managed(e) && !BreadMissileVsSafety.isVsCollider(e) && e.isAlive() && e.isPickable());
         Vec3 ahead=r.position().add(r.velocity().scale(2)).add(0,2*r.environment.gravityY,0);
         AABB preparationSweep=box.minmax(new AABB(r.position(),ahead));
-        boolean precise=interactionFrame.precise(preparationSweep,r.preciseTerrain) || r.inFluid || !candidates.isEmpty() || com.yourname.radaraddon.campaign.CampaignCollision.nearby(level,box);
+        boolean precise=interactionFrame.precise(box,r.preciseTerrain) || r.inFluid || !candidates.isEmpty() || com.yourname.radaraddon.campaign.CampaignCollision.nearby(level,box);
         boolean chunkFree = com.yourname.radaraddon.world.ChunkFreeWeapons.supportsLogicalFlight(r.representation)
                 && (r.virtual || !level.isPositionEntityTicking(r.representation.blockPosition()));
         if(r.lastPreparationTick==Long.MIN_VALUE || level.getGameTime()-r.lastPreparationTick>=5 || precise!=r.preciseTerrain) {
-            AmmoFlightPreparation.prepare(level,r.id,r.position(),r.velocity(),r.environment.gravityY,!precise,chunkFree);
+            // The look-ahead can include a rider more than a thousand blocks from this step.
+            // Prepare their future encounter without blocking the current, distant sweep on entity chunks.
+            boolean preparePrecise=precise || interactionFrame.precise(preparationSweep,false);
+            AmmoFlightPreparation.prepare(level,r.id,r.position(),r.velocity(),r.environment.gravityY,!preparePrecise,chunkFree);
             r.lastPreparationTick=level.getGameTime();
         }
         r.preciseTerrain=precise;

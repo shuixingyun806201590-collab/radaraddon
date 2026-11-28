@@ -34,15 +34,19 @@ public final class SkippedSectionEntityDraw {
     static void projectileDrawn(Entity e) {
         if (cameraPosition!=null) DRAWN.add(e.getId());
     }
+    private static Vec3 mountedPosition(Player rider) {
+        if (!(rider.getVehicle() instanceof SeatEntity seat)) return null;
+        Object ship=VsPhysics.shipAt(rider.level(),seat.blockPosition());
+        if(ship==null)return null;
+        double height=seat.getPassengersRidingOffset()+rider.getMyRidingOffset()+SeatEntity.getCustomEntitySeatOffset(rider);
+        return VsPhysics.pointToWorld(ship,seat.position().add(0,height,0),true);
+    }
     @SubscribeEvent public static void drawn(RenderPlayerEvent.Pre event){
         Player rider=event.getEntity();
         DRAWN.add(rider.getId());
         var mc=Minecraft.getInstance();
-        if (cameraPosition==null || rider.level()!=mc.level || !(rider.getVehicle() instanceof SeatEntity seat)) return;
-        Object ship=VsPhysics.shipAt(rider.level(),seat.blockPosition());
-        if(ship==null)return;
-        double height=seat.getPassengersRidingOffset()+rider.getMyRidingOffset()+SeatEntity.getCustomEntitySeatOffset(rider);
-        Vec3 mounted=VsPhysics.pointToWorld(ship,seat.position().add(0,height,0),true);
+        if (cameraPosition==null || rider.level()!=mc.level) return;
+        Vec3 mounted=mountedPosition(rider);
         if(mounted==null)return;
         // Preserve the ship's orientation. Only replace the origin if this draw pass put the rider away from the seat.
         seatInView.set((float)(mounted.x-cameraPosition.x),(float)(mounted.y-cameraPosition.y),(float)(mounted.z-cameraPosition.z));
@@ -53,8 +57,8 @@ public final class SkippedSectionEntityDraw {
     }
     public static boolean eligible(Entity e, Minecraft mc, boolean detached) {
         if(e==mc.player)return detached;
-        if(e instanceof Player)return mc.player!=null && mc.player.isPassenger() && e.isPassenger()
-                && e.getRootVehicle()==mc.player.getRootVehicle();
+        if(e instanceof Player)return e.getVehicle() instanceof SeatEntity || (mc.player!=null && mc.player.isPassenger() && e.isPassenger()
+                && e.getRootVehicle()==mc.player.getRootVehicle());
         return (MunitionTypes.CATALOG.byEntity(e)!=null || com.yourname.radaraddon.weaponecho.WeaponEchoTags.visible(e))
                 && !MunitionDisplay.drawsDetached(e.getUUID());
     }
@@ -77,7 +81,9 @@ public final class SkippedSectionEntityDraw {
                 var at=e.blockPosition();
                 boolean inView=(e==mc.player && e.getVehicle() instanceof SeatEntity && camera.isDetached())
                         || d.shouldRender(e,event.getFrustum(),cam.x,cam.y,cam.z)||(mc.player!=null && e.hasIndirectPassenger(mc.player));
-                if(!ParachuteSkippedDraw.skippedForSection(inView,mc.level.isOutsideBuildHeight(at.getY()),mc.levelRenderer.isChunkCompiled(at)))continue;
+                Vec3 anchor=e instanceof Player rider?mountedPosition(rider):null;
+                boolean seatVisible=anchor!=null && event.getFrustum().isVisible(net.minecraft.world.phys.AABB.ofSize(anchor,2,4,2));
+                if(!seatVisible && !ParachuteSkippedDraw.skippedForSection(inView,mc.level.isOutsideBuildHeight(at.getY()),mc.levelRenderer.isChunkCompiled(at)))continue;
                 int light=mc.level.hasChunkAt(at)?d.getPackedLightCoords(e,pt):LightTexture.FULL_BRIGHT;
                 any=true;
                 d.render(e,Mth.lerp(pt,e.xOld,e.getX())-cam.x,Mth.lerp(pt,e.yOld,e.getY())-cam.y,
