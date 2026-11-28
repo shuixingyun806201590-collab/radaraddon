@@ -4,7 +4,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
-- [HSE 三卡整合](docs/ai/tasks/2026-11-27-hse-integration.md)；海猴 248B5F5B，13 / DH 256。JDAM-2 陆地爆炸、远空弹尾焰和近景 FarMesh 已测。 本会话负责逐型高速实飞、客户端弹体/尾烟与 Create 乘员绘制。
+- [HSE 三卡整合](docs/ai/tasks/2026-11-27-hse-integration.md)；海猴 C828A740；整机越区 9/9，坐标登记阻塞 0/56。13 / DH 256；逐型实飞中。
 - PBL / Claude：[物理基准](docs/ai/tasks/2026-11-20-pbl-physics-benchmark.md) `feat/pbl`，独立 `pbl/`，不进 radaraddon 构建、不部署。
 - [GPT/BSL](docs/ai/tasks/bsl84.md)
 - 回放 / GPT：[OBS-09](docs/ai/tasks/2026-11-07-replay-battle-view.md) 战地录像库补绘/种子采样，20km粗图，实机待验。

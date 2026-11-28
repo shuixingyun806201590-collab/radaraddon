@@ -23,6 +23,9 @@ public final class RackDropVisual {
     static long clientTick() { return clientTick; }
     private final RackDropVisualPacket shot;
     private final long received;
+    private Vec3 firstPosition, railOffset;
+    private double offsetLength;
+    private long lastSample;
     private RackDropVisual(RackDropVisualPacket shot, long received) { this.shot=shot; this.received=received; }
 
     public static void receive(RackDropVisualPacket packet) {
@@ -40,7 +43,8 @@ public final class RackDropVisual {
         var level=Minecraft.getInstance().level;
         if (level != world) { ACTIVE.clear(); world=null; return; }
         long now=clientTick;
-        ACTIVE.values().removeIf(v -> now-v.received >= 8 || now<v.received);
+        ACTIVE.values().removeIf(v -> now < v.received || (v.firstPosition == null
+                ? now - v.received >= 8 : now - v.lastSample >= 8 || v.offsetLength == 0));
     }
     @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut event) { ACTIVE.clear(); world=null; }
 
@@ -48,16 +52,29 @@ public final class RackDropVisual {
         if (ACTIVE.isEmpty() || world != Minecraft.getInstance().level) return null;
         var state=ACTIVE.get(id);
         if (state==null) return null;
-        double age=clientTick-state.received+partial;
-        if (age<0 || age>=8) return null;
-        var shot=state.shot;
-        var ship=VsPhysics.loadedShipById(world,shot.ship());
-        var p=VsPhysics.pointToWorld(ship,shot.mount(),true);
-        if (p==null) return null;
-        double t=Math.max(0,(age-2)/6);
-        double w=t*t*(3-2*t);
-        var from=p.add(shot.relative().scale(age));
-        return new Vec3(from.x+(x-from.x)*w,from.y+(y-from.y)*w,from.z+(z-from.z)*w);
+        Vec3 raw = new Vec3(x, y, z);
+        if (state.firstPosition == null) {
+            double age = clientTick - state.received + partial;
+            if (age < 0 || age >= 8) return null;
+            var shot = state.shot;
+            var ship = VsPhysics.loadedShipById(world, shot.ship());
+            var rail = VsPhysics.pointToWorld(ship, shot.mount(), true);
+            if (rail == null) return null;
+            state.firstPosition = raw;
+            state.railOffset = rail.add(shot.relative().scale(age)).subtract(raw);
+            state.offsetLength = state.railOffset.length();
+        }
+        state.lastSample = clientTick;
+        if (state.offsetLength == 0) return null;
+        // Retire the initial screen-space discrepancy in world coordinates. Spending at most
+        // half the model's travel on correction cannot reverse a forward step, even if the
+        // aircraft brakes or turns and the client delivers several frames in one tick.
+        double remaining = state.offsetLength - 0.5 * raw.distanceTo(state.firstPosition);
+        if (remaining <= 0) {
+            state.offsetLength = 0;
+            return null;
+        }
+        return raw.add(state.railOffset.scale(remaining / state.offsetLength));
     }
     public static boolean has(Entity e) {
         return !ACTIVE.isEmpty() && e.level()==world && ACTIVE.containsKey(e.getUUID());

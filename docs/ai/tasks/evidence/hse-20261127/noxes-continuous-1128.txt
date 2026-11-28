@@ -1,0 +1,84 @@
+2026-11-28  海猴高速整机越区实机记录
+发行包 radaraddon 0.1.6.9；代码 1d553fb26886，封装元数据 dirty=false，SHA-256 c828a7407f14f23051157c0514a80fdddf41acab033c50a382c4fe45f5338a5a
+整合包原件 SHA-256 248b5f5bd85dc3a8aa94c799d5648b5c541f0de8e57f5c5a5463eb1aafb36434。
+同种子一次性测试世界，整包 Forge 47.3.32。完整 default-noxes 机体（185 方块）、原有 Create 红座椅和游戏挂点。原版 13、模拟 6、远景 256。以远景瓦片、顶点、深度均就绪作为起飞条件。
+放行前记录机体包围盒所覆盖的整片水平区块、挂点和乘员，分别检查既有区域文件、驻留 FULL 区块、实体 tick；弹体在实体加入事件重新查 UUID 与出生区块。这里的未加载指检查当刻未驻留 FULL 并且不执行实体 tick，不等价于所有中间生成状态都从未存在。
+固定航线用 VS 变换提供器保持 850 格/秒，正式实飞用原生 VS 物理和游戏实际发射入口。新物理用例的测试驾驶器施加推力与转矩保持高度和航向，不逐帧写入机体世界坐标。预热至整机持续跨过新区块。全程单客户端串行。
+首包早于时钟初始化导致的倒跳在旧中间版 210542 有 128.23 格复现；原生->远距接管修复后 212816 的近距一型 59 对连续绘制帧倒跳为零。发布前 214438 定位到 RepresentationAdapter.apply 经 Forge 登记实体位置进入 getChunkBlocking；当前包通过同路线缺失目的地区块的直接计数检查。
+旧物理试飞 214930 的 close1/close2 飞机离架后降到零速，KH101 低于 200；这些均剔除。实体出生合格、引擎执行了绘制调用与最终像素可见分别记录。远处不足一个像素时，不以绘制调用代替画面。部分远距像素诊断帧使用光学放大，不据此认定常规视野可见。
+route 每项给出发射前连续合格采样数、发射与发射后最低水平速度、观察到的位移步数与累计位移、直接按船体旋转的乘员脚部位置误差。verified 的 hold/reverse 使用 2–100 ms 相邻帧，排除服务端参考弹体静止段；plumeN 只采集实际有尾焰的模型。固定航线的真实石面用于核对落地效果。自然航线有观察窗口，未收集到命中或效果的项目不能算通过。
+原始目录 D:\5-hse-20261127\build\hse-bench\air-matrix-1128\runs。每轮均保留 UUID 日志、屏幕截图及归档报告。
+
+=== dry 215634 ===
+END tick=3017 shotsQualified=9/9 nativeAdvancedBy2=9/9
+close1 wholeHull=True preceding=43 birth=True release=850.00 flightMin=850.00 steps=46 minStep=42.50 cumulative=1955.00 seatFrames=190 footMax=0.0000 eligibleDraws={('1', '1'): 108} far=0/0 server20tickWindows=8 medianTPS=21.2
+close2 wholeHull=True preceding=315 birth=True release=850.00 flightMin=850.00 steps=43 minStep=42.50 cumulative=1827.50 seatFrames=724 footMax=0.0000 eligibleDraws={('1', '1'): 643} far=0/0 server20tickWindows=16 medianTPS=21.7
+kh101 wholeHull=True preceding=315 birth=True release=850.00 flightMin=850.00 steps=63 minStep=42.50 cumulative=2677.50 seatFrames=1129 footMax=0.0000 eligibleDraws={('1', '1'): 976} far=0/0 server20tickWindows=16 medianTPS=20.0
+agm1 wholeHull=True preceding=326 birth=True release=850.00 flightMin=850.00 steps=91 minStep=42.50 cumulative=3867.50 seatFrames=1365 footMax=0.0000 eligibleDraws={('1', '1'): 1021} far=0/191 server20tickWindows=18 medianTPS=20.0
+agm2 wholeHull=True preceding=326 birth=True release=850.00 flightMin=850.00 steps=96 minStep=42.50 cumulative=4080.00 seatFrames=1782 footMax=0.0000 eligibleDraws={('1', '1'): 1316} far=0/354 server20tickWindows=16 medianTPS=20.0
+jdam1 wholeHull=True preceding=315 birth=True release=850.00 flightMin=850.00 steps=63 minStep=42.50 cumulative=2677.50 seatFrames=1572 footMax=0.0000 eligibleDraws={('1', '1'): 1301} far=0/0 server20tickWindows=14 medianTPS=20.0
+jdam2 wholeHull=True preceding=314 birth=True release=850.00 flightMin=850.00 steps=63 minStep=42.50 cumulative=2677.50 seatFrames=1686 footMax=0.0000 eligibleDraws={('1', '1'): 1466} far=0/0 server20tickWindows=16 medianTPS=20.0
+midrocket wholeHull=True preceding=315 birth=True release=850.00 flightMin=850.00 steps=69 minStep=42.50 cumulative=2932.50 seatFrames=1810 footMax=0.0000 eligibleDraws={('1', '1'): 1493} far=0/16 server20tickWindows=16 medianTPS=20.0
+kh38 wholeHull=True preceding=318 birth=True release=850.00 flightMin=850.00 steps=147 minStep=42.50 cumulative=6247.50 seatFrames=2062 footMax=0.0000 eligibleDraws={('1', '1'): 1375} far=3/594 server20tickWindows=20 medianTPS=20.0
+build=c828a7407f14f23051157c0514a80fdddf41acab033c50a382c4fe45f5338a5a run=215634 terrainConfirmed=True END tick=3017 shotsQualified=9/9 nativeAdvancedBy2=9/9
+close1           closemissile_1tanshe          born=true release=850 minFlight=850.0 aircraftTravel=1955.0 model=38 adjacent=24 hold=0 reverse=0 maxReverse=0 plumeN=19 maxGap=0.000 seatN=190 maxXZ=0.000 farVisible=0/0 peakPixels=0 clientFx=ASSOCIATED_CLIENT_FX,DETACHED_BURST 
+close2           closemissile_2tanshe          born=true release=850 minFlight=850.0 aircraftTravel=1827.5 model=26 adjacent=23 hold=0 reverse=0 maxReverse=0 plumeN=4 maxGap=0.000 seatN=724 maxXZ=0.000 farVisible=0/0 peakPixels=0 clientFx=ASSOCIATED_CLIENT_FX 
+kh101            kh101_cruisemissile           born=true release=850 minFlight=850.0 aircraftTravel=2677.5 model=67 adjacent=34 hold=0 reverse=0 maxReverse=0 plumeN=36 maxGap=0.000 seatN=1129 maxXZ=0.000 farVisible=0/0 peakPixels=0 clientFx=ASSOCIATED_CLIENT_FX 
+agm1             agm_1tanshe                   born=true release=850 minFlight=850.0 aircraftTravel=3867.5 model=236 adjacent=229 hold=0 reverse=0 maxReverse=0 plumeN=233 maxGap=0.001 seatN=1365 maxXZ=0.000 farVisible=0/191 peakPixels=0 clientFx=ASSOCIATED_CLIENT_FX 
+agm2             agm_2tanshe                   born=true release=850 minFlight=850.0 aircraftTravel=4080.0 model=441 adjacent=440 hold=0 reverse=0 maxReverse=0 plumeN=436 maxGap=0.001 seatN=1782 maxXZ=0.000 farVisible=0/354 peakPixels=0 clientFx=ASSOCIATED_CLIENT_FX 
+jdam1            jdam_1tanshe                  born=true release=850 minFlight=850.0 aircraftTravel=2677.5 model=156 adjacent=96 hold=0 reverse=0 maxReverse=0 plumeN=0 maxGap=0.000 seatN=1572 maxXZ=0.000 farVisible=0/0 peakPixels=0 clientFx=ASSOCIATED_CLIENT_FX 
+jdam2            jdam_2_tanshe                 born=true release=850 minFlight=850.0 aircraftTravel=2677.5 model=167 adjacent=109 hold=0 reverse=0 maxReverse=0 plumeN=0 maxGap=0.000 seatN=1686 maxXZ=0.000 farVisible=0/0 peakPixels=0 clientFx=ASSOCIATED_CLIENT_FX 
+midrocket        rocketstanshewu               born=true release=850 minFlight=850.0 aircraftTravel=2932.5 model=319 adjacent=234 hold=94 reverse=0 maxReverse=0 plumeN=0 maxGap=0.000 seatN=1810 maxXZ=0.000 farVisible=0/16 peakPixels=0 clientFx=ASSOCIATED_CLIENT_FX,DETACHED_BURST 
+kh38             kh38mt_missile                born=true release=850 minFlight=850.0 aircraftTravel=6247.5 model=692 adjacent=689 hold=0 reverse=0 maxReverse=0 plumeN=676 maxGap=0.002 seatN=2062 maxXZ=0.000 farVisible=3/594 peakPixels=1 clientFx=- lock=clear
+POSITION_AUDIT missingTargetMoves=56 blockingReads=0
+END tick=3017 shotsQualified=9/9 nativeAdvancedBy2=9/9
+
+=== physics-1 220116 ===
+END tick=5434 shotsQualified=22/22 nativeAdvancedBy2=22/22
+close1 wholeHull=True preceding=100 birth=True release=326.02 flightMin=98.95 steps=165 minStep=0.00 cumulative=2265.00 seatFrames=437 footMax=0.0000 eligibleDraws={('1', '1'): 288} far=0/0 server20tickWindows=21 medianTPS=20.5
+close2 wholeHull=True preceding=100 birth=True release=313.57 flightMin=96.37 steps=96 minStep=0.00 cumulative=1174.73 seatFrames=154 footMax=0.0000 eligibleDraws={('1', '1'): 161} far=0/0 server20tickWindows=7 medianTPS=20.1
+kh101 wholeHull=True preceding=100 birth=True release=314.17 flightMin=97.07 steps=96 minStep=0.00 cumulative=1381.46 seatFrames=203 footMax=0.0000 eligibleDraws={('1', '1'): 97} far=0/0 server20tickWindows=8 medianTPS=20.0
+agm1 wholeHull=True preceding=100 birth=True release=325.71 flightMin=96.93 steps=147 minStep=0.00 cumulative=1813.99 seatFrames=249 footMax=0.0000 eligibleDraws={('1', '1'): 192} far=0/13 server20tickWindows=12 medianTPS=20.0
+agm2 wholeHull=True preceding=100 birth=True release=314.26 flightMin=99.33 steps=165 minStep=0.00 cumulative=2082.51 seatFrames=129 footMax=0.0000 eligibleDraws={('1', '1'): 26} far=10/48 server20tickWindows=10 medianTPS=19.9
+agm3 wholeHull=True preceding=100 birth=True release=316.97 flightMin=98.31 steps=96 minStep=0.00 cumulative=1478.13 seatFrames=124 footMax=0.0000 eligibleDraws={('1', '1'): 12} far=0/80 server20tickWindows=5 medianTPS=20.0
+agm4 wholeHull=True preceding=100 birth=True release=325.72 flightMin=98.13 steps=165 minStep=0.00 cumulative=2249.47 seatFrames=483 footMax=0.0000 eligibleDraws={('1', '1'): 265} far=16/96 server20tickWindows=12 medianTPS=20.1
+jdam1 wholeHull=True preceding=101 birth=True release=313.64 flightMin=96.57 steps=96 minStep=0.00 cumulative=1126.42 seatFrames=126 footMax=0.0000 eligibleDraws={('1', '1'): 32} far=0/1 server20tickWindows=6 medianTPS=19.9
+jdam2 wholeHull=True preceding=100 birth=True release=325.39 flightMin=3.43 steps=165 minStep=0.00 cumulative=2075.76 seatFrames=364 footMax=0.0000 eligibleDraws={('1', '1'): 114} far=0/0 server20tickWindows=11 medianTPS=20.1
+cruise wholeHull=True preceding=100 birth=True release=325.49 flightMin=97.83 steps=165 minStep=0.00 cumulative=2190.00 seatFrames=472 footMax=0.0000 eligibleDraws={('1', '1'): 336} far=24/27 server20tickWindows=14 medianTPS=20.0
+laser wholeHull=True preceding=100 birth=True release=313.83 flightMin=28.19 steps=96 minStep=0.00 cumulative=1001.06 seatFrames=243 footMax=0.0000 eligibleDraws={('1', '1'): 188} far=0/1 server20tickWindows=7 medianTPS=20.0
+tv wholeHull=True preceding=100 birth=True release=314.74 flightMin=310.67 steps=96 minStep=0.00 cumulative=1517.80 seatFrames=313 footMax=0.0000 eligibleDraws={('1', '1'): 212} far=0/0 server20tickWindows=8 medianTPS=20.0
+arm wholeHull=True preceding=221 birth=True release=326.22 flightMin=93.60 steps=165 minStep=0.00 cumulative=2165.38 seatFrames=225 footMax=0.0000 eligibleDraws={('1', '1'): 267} far=0/0 server20tickWindows=9 medianTPS=19.9
+medium wholeHull=True preceding=100 birth=True release=314.39 flightMin=246.46 steps=96 minStep=0.00 cumulative=1522.97 seatFrames=394 footMax=0.0000 eligibleDraws={('1', '1'): 250} far=0/0 server20tickWindows=7 medianTPS=20.0
+far1 wholeHull=True preceding=100 birth=True release=313.94 flightMin=1.03 steps=96 minStep=0.00 cumulative=1310.31 seatFrames=423 footMax=0.0000 eligibleDraws={('1', '1'): 376} far=0/0 server20tickWindows=11 medianTPS=20.1
+far2 wholeHull=True preceding=100 birth=True release=326.77 flightMin=306.07 steps=165 minStep=0.00 cumulative=2299.07 seatFrames=747 footMax=0.0000 eligibleDraws={('1', '1'): 1378} far=38/66 server20tickWindows=31 medianTPS=20.0
+glide wholeHull=True preceding=100 birth=True release=313.74 flightMin=95.38 steps=165 minStep=0.00 cumulative=2187.00 seatFrames=542 footMax=0.0000 eligibleDraws={('1', '1'): 352} far=15/73 server20tickWindows=14 medianTPS=20.0
+penetrator wholeHull=True preceding=100 birth=True release=325.52 flightMin=95.68 steps=165 minStep=0.00 cumulative=2127.74 seatFrames=371 footMax=0.0000 eligibleDraws={('1', '1'): 113} far=0/1 server20tickWindows=9 medianTPS=20.0
+bomb wholeHull=True preceding=100 birth=True release=325.54 flightMin=0.00 steps=165 minStep=0.00 cumulative=2121.12 seatFrames=416 footMax=0.0000 eligibleDraws={('1', '1'): 206} far=0/0 server20tickWindows=11 medianTPS=20.0
+midbomb wholeHull=True preceding=100 birth=True release=299.83 flightMin=85.52 steps=96 minStep=0.00 cumulative=886.30 seatFrames=109 footMax=0.0000 eligibleDraws={('1', '1'): 108} far=0/0 server20tickWindows=7 medianTPS=95.2
+drag wholeHull=True preceding=100 birth=True release=326.48 flightMin=310.65 steps=165 minStep=0.00 cumulative=2178.37 seatFrames=493 footMax=0.0000 eligibleDraws={('1', '1'): 390} far=27/99 server20tickWindows=16 medianTPS=20.0
+cluster wholeHull=True preceding=100 birth=True release=325.03 flightMin=310.79 steps=93 minStep=0.00 cumulative=1473.39 seatFrames=553 footMax=0.0000 eligibleDraws={('1', '1'): 536} far=1/1 server20tickWindows=12 medianTPS=20.1
+build=c828a7407f14f23051157c0514a80fdddf41acab033c50a382c4fe45f5338a5a run=220116 terrainConfirmed=True END tick=5434 shotsQualified=22/22 nativeAdvancedBy2=22/22
+close1           closemissile_1tanshe          born=true release=326.019 minFlight=99.0 aircraftTravel=2258.9 model=228 adjacent=209 hold=0 reverse=0 maxReverse=0 plumeN=209 maxGap=0.000 seatN=437 maxXZ=0.084 farVisible=0/0 peakPixels=0 clientFx=- 
+close2           closemissile_2tanshe          born=true release=313.569 minFlight=96.4 aircraftTravel=1168.0 model=32 adjacent=24 hold=0 reverse=0 maxReverse=0 plumeN=23 maxGap=0.000 seatN=154 maxXZ=0.130 farVisible=0/0 peakPixels=0 clientFx=- 
+kh101            kh101_cruisemissile           born=true release=314.173 minFlight=97.1 aircraftTravel=1381.1 model=52 adjacent=50 hold=0 reverse=0 maxReverse=0 plumeN=33 maxGap=0.000 seatN=203 maxXZ=0.116 farVisible=0/0 peakPixels=0 clientFx=- 
+agm1             agm_1tanshe                   born=true release=325.714 minFlight=96.9 aircraftTravel=1806.8 model=157 adjacent=142 hold=0 reverse=0 maxReverse=0 plumeN=155 maxGap=0.000 seatN=249 maxXZ=0.099 farVisible=0/14 peakPixels=0 clientFx=ASSOCIATED_CLIENT_FX 
+agm2             agm_2tanshe                   born=true release=314.259 minFlight=99.3 aircraftTravel=2075.8 model=155 adjacent=120 hold=0 reverse=0 maxReverse=0 plumeN=149 maxGap=0.000 seatN=129 maxXZ=0.109 farVisible=10/48 peakPixels=1 clientFx=- 
+agm3             agm_3tanshe                   born=true release=316.968 minFlight=98.3 aircraftTravel=1476.5 model=158 adjacent=146 hold=0 reverse=0 maxReverse=0 plumeN=156 maxGap=0.000 seatN=124 maxXZ=0.109 farVisible=0/79 peakPixels=0 clientFx=ASSOCIATED_CLIENT_FX 
+agm4             agm_4tanshe                   born=true release=325.719 minFlight=98.1 aircraftTravel=2242.7 model=310 adjacent=301 hold=0 reverse=0 maxReverse=0 plumeN=309 maxGap=0.001 seatN=483 maxXZ=0.107 farVisible=16/97 peakPixels=1 clientFx=- 
+jdam1            jdam_1tanshe                  born=true release=313.643 minFlight=96.6 aircraftTravel=1122.4 model=35 adjacent=29 hold=0 reverse=0 maxReverse=0 plumeN=0 maxGap=0.000 seatN=126 maxXZ=0.127 farVisible=0/0 peakPixels=0 clientFx=- 
+jdam2            jdam_2_tanshe                 born=true release=325.393 minFlight=3.4 aircraftTravel=1993.2 model=264 adjacent=259 hold=0 reverse=0 maxReverse=0 plumeN=0 maxGap=0.000 seatN=364 maxXZ=0.582 farVisible=0/0 peakPixels=0 clientFx=- 
+cruise           cruisemissiletanshe           born=true release=325.493 minFlight=97.8 aircraftTravel=2181.7 model=331 adjacent=328 hold=0 reverse=0 maxReverse=0 plumeN=302 maxGap=0.000 seatN=472 maxXZ=0.131 farVisible=24/28 peakPixels=3 clientFx=- 
+laser            missiletanshe                 born=true release=313.83 minFlight=28.2 aircraftTravel=981.5 model=36 adjacent=34 hold=0 reverse=0 maxReverse=0 plumeN=36 maxGap=0.000 seatN=243 maxXZ=0.254 farVisible=0/0 peakPixels=0 clientFx=- 
+tv               tv_guided_tanshe              born=true release=314.737 minFlight=310.7 aircraftTravel=1517.5 model=60 adjacent=50 hold=0 reverse=0 maxReverse=0 plumeN=59 maxGap=0.000 seatN=313 maxXZ=0.173 farVisible=0/0 peakPixels=0 clientFx=- 
+arm              arm_missile_tanshe            born=true release=326.218 minFlight=93.6 aircraftTravel=2155.0 model=278 adjacent=265 hold=0 reverse=0 maxReverse=0 plumeN=276 maxGap=0.000 seatN=225 maxXZ=0.121 farVisible=0/0 peakPixels=0 clientFx=- 
+medium           missile_2tanshe               born=true release=314.394 minFlight=246.5 aircraftTravel=1522.9 model=65 adjacent=56 hold=0 reverse=0 maxReverse=0 plumeN=57 maxGap=0.000 seatN=394 maxXZ=0.060 farVisible=0/0 peakPixels=0 clientFx=- 
+far1             farmissile_1tanshe            born=true release=313.939 minFlight=1.0 aircraftTravel=1295.5 model=78 adjacent=75 hold=0 reverse=0 maxReverse=0 plumeN=59 maxGap=0.000 seatN=423 maxXZ=0.584 farVisible=0/0 peakPixels=0 clientFx=- 
+far2             farmissile_2tanshe            born=true release=326.772 minFlight=306.1 aircraftTravel=2298.0 model=193 adjacent=160 hold=0 reverse=0 maxReverse=0 plumeN=177 maxGap=0.001 seatN=747 maxXZ=0.587 farVisible=38/66 peakPixels=2 clientFx=- 
+glide            glidebombtanshe               born=true release=313.744 minFlight=95.4 aircraftTravel=2176.8 model=318 adjacent=308 hold=0 reverse=0 maxReverse=0 plumeN=0 maxGap=0.000 seatN=542 maxXZ=0.132 farVisible=15/74 peakPixels=2 clientFx=- 
+penetrator       earthpenetratorbombtanshe     born=true release=325.524 minFlight=95.7 aircraftTravel=2117.9 model=365 adjacent=352 hold=0 reverse=0 maxReverse=0 plumeN=0 maxGap=0.000 seatN=371 maxXZ=0.145 farVisible=0/0 peakPixels=0 clientFx=- 
+bomb             bombtanshe                    born=true release=325.535 minFlight=0.0 aircraftTravel=2030.4 model=364 adjacent=341 hold=0 reverse=0 maxReverse=0 plumeN=0 maxGap=0.000 seatN=416 maxXZ=0.306 farVisible=0/0 peakPixels=0 clientFx=- 
+midbomb          medium_bombtanshe             born=true release=299.827 minFlight=85.5 aircraftTravel=879.3 model=111 adjacent=104 hold=0 reverse=0 maxReverse=0 plumeN=0 maxGap=0.000 seatN=109 maxXZ=0.116 farVisible=0/0 peakPixels=0 clientFx=- 
+drag             highresistancebombtanshe      born=true release=326.478 minFlight=310.7 aircraftTravel=2177.7 model=215 adjacent=190 hold=0 reverse=0 maxReverse=0 plumeN=0 maxGap=0.000 seatN=493 maxXZ=0.264 farVisible=28/100 peakPixels=1 clientFx=- 
+cluster          clusterbombtanshe             born=true release=325.029 minFlight=310.8 aircraftTravel=1473.2 model=170 adjacent=169 hold=0 reverse=0 maxReverse=0 plumeN=0 maxGap=0.000 seatN=553 maxXZ=0.264 farVisible=0/0 peakPixels=0 clientFx=ASSOCIATED_CLIENT_FX,DETACHED_BURST 
+POSITION_AUDIT missingTargetMoves=1453 blockingReads=0
+END tick=5434 shotsQualified=22/22 nativeAdvancedBy2=22/22
