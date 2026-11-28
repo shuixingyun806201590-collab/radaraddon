@@ -39,7 +39,7 @@ public final class WeaponEchoDisplay {
         if(!ensureWorld()||!world.dimension().location().equals(packet.dimension())||packet.tick()<lastPacket)return;
         if (packet.tick() > lastPacket) CLOCK.observe(packet.tick(), ticks);
         lastPacket=packet.tick();
-        double time = CLOCK.at(Minecraft.getInstance().getFrameTime());
+        double time = presentationTime(Minecraft.getInstance().getFrameTime());
         for(UUID id:packet.removed())TRACKS.remove(id);
         for(var pose:packet.rows()){
             var row=pose.snapshot();
@@ -62,8 +62,11 @@ public final class WeaponEchoDisplay {
     static net.minecraft.world.phys.Vec3 soundPosition(java.util.UUID id, float partial) {
         var t = TRACKS.get(id);
         if (t == null) return null;
-        t.sample(CLOCK.at(partial));
+        t.sample(presentationTime(partial));
         return new net.minecraft.world.phys.Vec3(t.x, t.y, t.z);
+    }
+    private static double presentationTime(float partial) {
+        return CLOCK.present(partial, System.nanoTime(), Minecraft.getInstance().isPaused());
     }
     @SubscribeEvent public static void tick(TickEvent.ClientTickEvent event){
         if(event.phase!=TickEvent.Phase.END||!ensureWorld())return;
@@ -76,11 +79,11 @@ public final class WeaponEchoDisplay {
         Minecraft mc=Minecraft.getInstance();var cam=event.getCamera().getPosition();var pose=event.getPoseStack();
         NATIVE.clear();DRAW.clear();
         for(Entity e:world.entitiesForRendering())if(TRACKS.containsKey(e.getUUID()))NATIVE.add(e.getUUID());
+        double time = presentationTime(event.getPartialTick());
         for(var entry:TRACKS.entrySet()){
             var t=entry.getValue();
             if(WeaponEchoPolicy.nativeDraw(NATIVE.contains(entry.getKey()),MunitionDisplay.tracked(entry.getKey()))
                     ||BLACKLIST.contains(t.current.typeId())){t.proxy=null;continue;}
-            double time = CLOCK.at(event.getPartialTick());
             var nativeDraw = MunitionSmoothing.takeNativeDraw(entry.getKey());
             if (nativeDraw != null) t.handoff(nativeDraw.x,nativeDraw.y,nativeDraw.z,time);
             else t.sample(time);

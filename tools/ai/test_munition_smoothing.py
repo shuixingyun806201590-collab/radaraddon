@@ -68,6 +68,20 @@ public class TrackHarness {
   static double cv(java.util.List<Double> s){double m=0;for(double v:s)m+=v;m/=s.size();double q=0;for(double v:s)q+=(v-m)*(v-m);return Math.sqrt(q/s.size())/Math.max(1e-9,Math.abs(m));}
   public static void main(String[] a){
     run("FAST",15); run("SLOW",2);
+    MunitionTrack burst = new MunitionTrack();
+    for (int i = 0; i < 6; i++) burst.server(0, 130 - i * 2, i * 12, i * 50_000_000L);
+    for (int i = 6; i < 10; i++) burst.server(0, 130 - i * 2, i * 12, 450_000_000L + i * 1000L);
+    double[] burstRate = new double[3];
+    burst.rate(burstRate);
+    if (Math.abs(burstRate[2] * burst.period / 1e9 - 12) > 1e-5)
+        throw new AssertionError("coalesced positions multiplied flight speed");
+    MunitionTrack drag = new MunitionTrack();
+    drag.seed(0, 200, 0, 0, -2, 0, 0, 198, 0, 0);
+    drag.server(0, 199.8, 0, 50_000_000L);
+    double[] fall = new double[3];
+    drag.display(50_000_000L,fall); double before = fall[1];
+    drag.display(66_000_000L,fall);
+    if (!(fall[1] < before - 0.01)) throw new AssertionError("moving descent held after deceleration");
     MunitionTrack fast = new MunitionTrack();
     double[] frame = new double[3];
     for (int i=0;i<6;i++) fast.server(i*54.111,0,0,i*50_000_000L);

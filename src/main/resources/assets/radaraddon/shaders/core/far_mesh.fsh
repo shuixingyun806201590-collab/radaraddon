@@ -40,6 +40,8 @@ uniform sampler2D DhDepth;
 uniform sampler2D McDepth;
 // (the cover pass, vanilla: x the loaded square's half side (blocks, 0 none), yz its middle against the camera; vanilla's near and far planes)
 uniform vec4 FarVanillaSquare;
+uniform vec3 FarNearOrigin;
+uniform ivec4 FarNear0, FarNear1, FarNear2, FarNear3, FarNear4, FarNear5, FarNear6, FarNear7;
 uniform vec2 FarVanillaPlanes;
 in vec2 relXZ;
 uniform vec2 FarHaze;
@@ -415,6 +417,14 @@ vec3 edgeSky(vec3 fog) {
     return mix(fog,c,FarSkyParams.y * atmosphereOpacity(elev,FarSkyParams.x,sun.y));
 }
 void main() {
+    vec2 cell = (relXZ - FarNearOrigin.xy) * (1.0 / 16.0);
+    if (FarNearOrigin.z > 0.5 && all(greaterThanEqual(cell, vec2(0.0))) && all(lessThan(cell, vec2(32.0)))) {
+        ivec2 c = ivec2(cell);
+        ivec4 bits = c.y < 16
+            ? (c.y < 8 ? (c.y < 4 ? FarNear0 : FarNear1) : (c.y < 12 ? FarNear2 : FarNear3))
+            : (c.y < 24 ? (c.y < 20 ? FarNear4 : FarNear5) : (c.y < 28 ? FarNear6 : FarNear7));
+        if (((uint(bits[c.y & 3]) >> uint(c.x)) & 1u) != 0u) discard;
+    }
     // vertex alpha: 0.5 and up ground (band weight over the rest), under 0.5 the water's flat face (user 11-23: a tilted sea)
     bool water = vertexColor.a < 0.5;
     if (FarPass > 0.5 && (FarPass < 1.5) == water) discard;

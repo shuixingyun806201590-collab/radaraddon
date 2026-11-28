@@ -203,6 +203,17 @@
       ]
     },
     {
+      "name": "FarNearOrigin", "type": "float", "count": 3, "values": [0, 0, 0]
+    },
+    { "name": "FarNear0", "type": "int", "count": 4, "values": [0, 0, 0, 0] },
+    { "name": "FarNear1", "type": "int", "count": 4, "values": [0, 0, 0, 0] },
+    { "name": "FarNear2", "type": "int", "count": 4, "values": [0, 0, 0, 0] },
+    { "name": "FarNear3", "type": "int", "count": 4, "values": [0, 0, 0, 0] },
+    { "name": "FarNear4", "type": "int", "count": 4, "values": [0, 0, 0, 0] },
+    { "name": "FarNear5", "type": "int", "count": 4, "values": [0, 0, 0, 0] },
+    { "name": "FarNear6", "type": "int", "count": 4, "values": [0, 0, 0, 0] },
+    { "name": "FarNear7", "type": "int", "count": 4, "values": [0, 0, 0, 0] },
+    {
       "name": "FarVanillaSquare",
       "type": "float",
       "count": 4,

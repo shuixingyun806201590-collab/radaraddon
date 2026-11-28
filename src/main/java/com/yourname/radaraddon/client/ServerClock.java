@@ -11,8 +11,10 @@ final class ServerClock {
     private double frameStep = 1.0;
     long lastNow;
     boolean set;
+    private long frameAt = Long.MIN_VALUE;
+    private double frameTime;
 
-    void reset() { set = false; rate = frameStep = 1.0; pull = 0.0; }
+    void reset() { set = false; rate = frameStep = 1.0; pull = 0.0; frameAt = Long.MIN_VALUE; }
 
     /** A newer snapshot for server tick {@code serverTick} arrived at client tick {@code clientNow}. */
     void observe(long serverTick, long clientNow) {
@@ -37,4 +39,22 @@ final class ServerClock {
     }
 
     double at(float partialTick) { return time + partialTick * frameStep; }
+
+    /** Present distant models between frames even when several game ticks arrive together. */
+    double present(float partial, long now, boolean paused) {
+        double target = at(partial);
+        if (frameAt == Long.MIN_VALUE) frameTime = target;
+        else if (!paused) {
+            double elapsed = Math.max(0, (now - frameAt) * 1e-9);
+            if (elapsed > 1.0) frameTime = Math.max(frameTime, target);
+            else {
+                double step = elapsed * 20 * rate;
+                double predicted = frameTime + step;
+                double phase = (target - predicted) * -Math.expm1(-elapsed / .12);
+                frameTime = predicted + Math.max(-step * .5, Math.min(step * .5, phase));
+            }
+        }
+        frameAt = now;
+        return frameTime;
+    }
 }

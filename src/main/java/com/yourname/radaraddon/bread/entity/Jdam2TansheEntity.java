@@ -74,7 +74,8 @@ public class Jdam2TansheEntity extends AbstractArrow implements ItemSupplier {
 	@Override
 	public void onHitBlock(BlockHitResult blockHitResult) {
 		super.onHitBlock(blockHitResult);
-		MediumBombexplodeProcedure.execute(this.level(), blockHitResult.getBlockPos().getX(), blockHitResult.getBlockPos().getY(), blockHitResult.getBlockPos().getZ(), this);
+		var impact = blockHitResult.getLocation();
+		MediumBombexplodeProcedure.execute(this.level(), impact.x, impact.y, impact.z, this);
 	}
 
 	@Override
@@ -85,8 +86,7 @@ public class Jdam2TansheEntity extends AbstractArrow implements ItemSupplier {
 		com.yourname.radaraddon.bread.BombFallAudio.tick(this);
 		Jdam2trailProcedure.execute(this.level(), this.getX(), this.getY(), this.getZ(), this);
 		if (this.inGround) {
-			if (com.yourname.radaraddon.BreadMissileVsSafety.skipLaunchInGround(this)) return;
-			this.discard();
+			com.yourname.radaraddon.BombDropSafe.landedJdam(this);
 		}
 	}
 

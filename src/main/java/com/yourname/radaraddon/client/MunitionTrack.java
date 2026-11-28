@@ -19,7 +19,7 @@ public final class MunitionTrack {
     static final double LEAD_MAX = 1.5;
     /** A correction bigger than this (blocks, or this many updates of travel) is a teleport: snap. */
     static final double SNAP_BLOCKS = 24, SNAP_STEPS = 4;
-    /** Packets closer than this (ns) came in one burst: same period, travel adds up. */
+    /** Packets closer than this (ns) are separate server steps delivered in one client frame. */
     static final long BURST = 4_000_000L;
 
     double sx, sy, sz;     // last server position
@@ -86,14 +86,21 @@ public final class MunitionTrack {
         }
         if (matchesGap) {
             vx = jx / intervals; vy = jy / intervals; vz = jz / intervals;
-        } else if (dt > BURST || updates < 2) {
-            period += (Math.max(PERIOD_MIN, Math.min(PERIOD_MAX, dt)) - period) * .3;
-            vx = jx; vy = jy; vz = jz;
         } else {
-            vx += jx; vy += jy; vz += jz;
+            if (dt > BURST)
+                period += (Math.max(PERIOD_MIN, Math.min(PERIOD_MAX, dt)) - period) * .3;
+            vx = jx; vy = jy; vz = jz;
         }
         sx = x; sy = y; sz = z; at = now; updates++;
         ox = ex; oy = ey; oz = ez;
+        // After a sudden slowdown (e.g. entering water), retire a forward error at a fraction of
+        // the new speed. An unrestricted exponential would send the model backwards, then the
+        // monotonicity guard would pin it in mid-air until the server caught up.
+        double stepSquared = vx * vx + vy * vy + vz * vz;
+        if (stepSquared > 1e-12) {
+            double ahead = (ex * vx + ey * vy + ez * vz) / stepSquared;
+            correctionSeconds = Math.max(TAU, 2 * ahead * period * 1e-9);
+        } else correctionSeconds = TAU;
         shownAt = now;
     }
 

@@ -115,6 +115,14 @@ public final class BombDropSafe {
         return inFuse(e);
     }
 
+    /** A released JDAM can lodge in real ground before the release timer is up. Keep the
+     * embedded arrow until the server can run its normal impact once. Clients await removal. */
+    public static void landedJdam(AbstractArrow arrow) {
+        if (arrow.level().isClientSide() || arrow.isRemoved()) return;
+        if (BreadMissileVsSafety.skipLaunchInGround(arrow) || inFuse(arrow)) return;
+        tryDetonateAfterFuse(arrow);
+    }
+
     /**
      * 挂架炸弹：引信内不嵌进本机；引信后若仍贴在发射船上可被机动甩下；
      * 落地且已过引信则补引爆（避免箭矢 {@code inGround} 直接 discard）。

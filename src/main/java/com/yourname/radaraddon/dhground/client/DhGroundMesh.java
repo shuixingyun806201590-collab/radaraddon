@@ -1065,6 +1065,7 @@ public final class DhGroundMesh {
 	}
 
 	private static int drawTiers(ShaderInstance shader, Matrix4f camView, Matrix4f proj, Vec3 cam, boolean afterPack, boolean waterPass) {
+		DhGroundNearCoverage.bind(shader, cam);
 		boolean waterOnly = WATER_PART_CULL && waterPass;
 		int drawn = 0;
 		for (int t = 0; t < DhGroundTile.TIERS; t++) {
@@ -1488,6 +1489,7 @@ public final class DhGroundMesh {
 
 	/** The fog disk (see onRender): 2000 km about the camera at sea level, made once. */
 	private static void drawDisk(RenderLevelStageEvent e, Vec3 cam, ShaderInstance shader, ClientLevel on) {
+		shader.safeGetUniform("FarNearOrigin").set(0f, 0f, 0f);
 		if (disk == null) {
 			BufferBuilder bb = new BufferBuilder(1 << 12);
 			bb.begin(VertexFormat.Mode.TRIANGLES, DhGroundMeshShader.FORMAT);
@@ -2252,6 +2254,7 @@ public final class DhGroundMesh {
 		}
 		// Defensive final drain; world teardown itself does not pool buffers.
 		drainRetired();
+		DhGroundNearCoverage.reset();
 		level = null;
 	}
 
