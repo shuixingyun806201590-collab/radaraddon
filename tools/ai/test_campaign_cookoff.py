@@ -35,7 +35,8 @@ vo = spec.split("public static void visualOnly")[1].split("\n\t}\n")[0]
 check("WariumBlastFx.sendFx(" in vo and "trigger(" not in vo and "explode(" not in vo, "visualOnly never calls the damaging trigger / an explosion")
 sf = warium.split("public static void sendFx")[1].split("\n\t}\n")[0]
 check("hurt" not in sf and "Knock" not in sf and "setBlock" not in sf, "sendFx only sends the FX packet")
-check("sendFx(sl, x, y, z, p, range);" in warium.split("public static void trigger")[1][:800] and "hurtNearby(sl, x, y, z, p);" in warium, "weapons keep their shrapnel / knockback")
+trigger = warium.split("public static void trigger")[-1].split("\n\t}\n")[0]
+check("sendFx(sl, x, y, z, p, range, playAudio);" in trigger and "hurtNearby(sl, x, y, z, p);" in trigger, "weapons keep their shrapnel / knockback")
 check("explode(" not in cook and "setBlock" not in cook and "hurt(" not in cook, "cook-off never touches blocks or entities")
 
 print(f"{'PASS' if FAIL == 0 else 'FAIL'} campaign_cookoff {PASS} passed, {FAIL} failed")
