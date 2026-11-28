@@ -62,7 +62,7 @@ public class CloseMissile1rackgoProcedure {
 			var loadedRack = world.getBlockState(rackPos);
 			var round = AirRoundMount.fitted(loadedRack) ? AirRoundMount.create(loadedRack, projectileLevel)
 					: (isType2 ? new Closemissile2tansheEntity(MianbaosModernwarfareModEntities.CLOSEMISSILE_2TANSHE.get(), projectileLevel) : new Closemissile1tansheEntity(MianbaosModernwarfareModEntities.CLOSEMISSILE_1TANSHE.get(), projectileLevel));
-			if (round == null) return;
+			if (round == null) return false;
 			Projectile _entityToSpawn = McreatorArrow.of(round, 20, 5);
 			_entityToSpawn.setPos(fromX, fromY, fromZ);
 			// 弹道略下抛；光轴/视场锁挂架前向（不低头）

@@ -1,11 +1,11 @@
 {
   "loader": "forge:composite",
   "textures": {
-    "particle": "radaraddon:block/air_rounds/rail"
+    "particle": "radaraddon:block/gua_jia_"
   },
   "children": {
     "pylon": {
-      "parent": "radaraddon:custom/air_rounds/single_rail"
+      "parent": "radaraddon:block/rack"
     },
     "round": {
       "parent": "radaraddon:custom/air_rounds/medium_radar_a"

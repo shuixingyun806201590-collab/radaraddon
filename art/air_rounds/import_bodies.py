@@ -1,35 +1,24 @@
-"""Import the donor's exterior meshes. Embedded JARs are opened as ZIP archives for PNGs only."""
+"""Import only the exterior meshes from the supplied model archives."""
 from pathlib import Path
 import argparse
-import base64
-import io
 import json
 import zipfile
-from PIL import Image
+from paint import paint_mesh
 
 BASE = Path(__file__).resolve().parents[2] / "src/main/resources/assets/radaraddon"
 MODELS = BASE / "models/custom/air_rounds"
 TEXTURES = BASE / "textures/block/air_rounds"
 
 
-def texture(name, png):
-    img = Image.open(io.BytesIO(png)).convert("RGBA")
-    # Many supplied 512px maps represent one colour; a 16px sprite samples identically.
-    if all(low == high for low, high in img.getextrema()):
-        img = img.resize((16,16))
-    path = TEXTURES/(name+".png")
-    if path.exists() and Image.open(path).convert("RGBA").tobytes() != img.tobytes():
-        raise ValueError(f"Conflicting source materials for {name}")
-    img.save(path)
-    return "radaraddon:block/air_rounds/"+name
-
-
-def finish(name, lines, materials):
+def finish(name, source):
+    texture = "radaraddon:block/air_rounds/"+name
+    lines = paint_mesh(name,source,TEXTURES/(name+".png"))
+    materials = {"exterior":texture}
     (MODELS/(name+".obj")).write_text("\n".join(lines)+"\n",encoding="ascii")
     (MODELS/(name+".mtl")).write_text("\n".join(
         f"newmtl {key}\nKd 1 1 1\nd 1\nmap_Kd {value}\n" for key,value in materials.items()),encoding="ascii")
     model = {"loader":"forge:obj","model":f"radaraddon:models/custom/air_rounds/{name}.obj",
-             "automatic_culling":False,"flip_v":True,"shade_quads":True,
+             "automatic_culling":False,"flip_v":False,"shade_quads":True,
              "textures":{"particle":next(iter(materials.values()))}}
     (MODELS/(name+".json")).write_text(json.dumps(model,indent=2)+"\n")
 
@@ -53,18 +42,7 @@ def obj_round(package, family, name):
             lines.append("vn %.7f %.7f %.7f" % (z,y,-x))
         elif line.startswith(("o ","f ","vt ","usemtl ")):
             lines.append(line)
-    mtl = package.read(member[:-4]+".mtl").decode().splitlines()
-    jar = next(n for n in package.namelist() if n.startswith("mods/"+family+"-") and n.endswith(".jar"))
-    materials = {}
-    with zipfile.ZipFile(io.BytesIO(package.read(jar))) as textures:
-        for line in mtl:
-            if line.startswith("newmtl "):
-                material = line.split()[1]
-            if line.startswith("map_Kd "):
-                filename = Path(line.split()[1]).name
-                data = textures.read(f"assets/{family.lower()}/textures/block/{filename}")
-                materials[material] = texture(f"{name}_{Path(filename).stem}",data)
-    finish(name,lines,materials)
+    finish(name,lines)
 
 
 def bb_round(package,name):
@@ -78,14 +56,11 @@ def bb_round(package,name):
         lines.append("v %.7f %.7f %.7f" % (.5+(z-center[2])/16,.5+(y-center[1])/16,.5-(x-center[0])/16))
     indices = {v:i for i,v in enumerate(vertices,1)}
     width,height = (data["resolution"][k] for k in ("width","height"))
-    materials = {}
-    for i,t in enumerate(data["textures"]):
-        key = Path(t["name"]).stem
-        materials[key] = texture(name+"_"+key,base64.b64decode(t["source"].split(",",1)[1]))
+    materials = [Path(t["name"]).stem for t in data["textures"]]
     uv_ids = {}
     last = None
     for face in mesh["faces"].values():
-        material = list(materials)[face["texture"]]
+        material = materials[face["texture"]]
         if last != material:
             lines.append("usemtl "+material)
             last = material
@@ -103,7 +78,7 @@ def bb_round(package,name):
         else:
             for i in range(1,len(refs)-1):
                 lines.append("f "+" ".join([refs[0],refs[i],refs[i+1]]))
-    finish(name,lines,materials)
+    finish(name,lines)
 
 
 if __name__ == "__main__":
