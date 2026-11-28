@@ -1,0 +1,50 @@
+JDAM-2 海面/海床和高速弹体渲染，2026-11-28
+玩家正式包 FD306273，09:22:23.287，radaraddon:jdam_2_tanshe，船 211；出生高度 232.556，速度 10.122 格/tick。09:22:36.005 游戏保存并暂停。此次玩家日志未给出触底或爆炸回调。
+台架使用 Forge 47.3.32，真实 VS 载机与 Create 座椅，北向约 201 m/s，视距 13、模拟 6、DH 256。临时场景设 12 格水深，水平面 y=209，石质海床顶面 y=197。新旧都从同一临时世界模板恢复。观察玩家第三人称，逐发记录 UUID、服务端实体位置、实体是否入水、爆炸回调、客户端声音实例以及实际绘制位置。
+测试限定已加载水和海床。因此通用脚本的 shotsQualified/cold 条件为零；发射成功须看 FIRE returned=true join=true。BLAST 的 y=196 是碰撞程序传入的海床方块 y，而非水面高度。武器的世界位移不等于两帧之间的渲染误差。回跳以相邻实际绘制位置向服务端运动方向投影小于 −0.25 格计；不同轮的采样帧数与时间跨度不同。
+旧版和中间候选使用相同探针。最终轮同一客户端先飞 JDAM-2 再发远空弹，增加起飞前等待和远距模型采样。原始日志位于 D:/5-hse-20261127/build/hse-bench/sustained-1128/win-z21pcl-jdamsea-{base,missilebase,new,release}/hse-carrier-candidate.txt。
+中间独立远空候选有一轮在加载器启动时退出（Windows 0xC0000005），未产生用例数据。以下仅收录实际运行的场景。台架不测试玩家的扬声器。
+base jdam_2rack build\hse-bench\sustained-1128\win-z21pcl-jdamsea-base\hse-carrier-candidate.txt actual renderer frames 13
+ window 0 140 samples 12 reverse>.25 1 worst reverse 7.057 holds 0 max frame displacement 34.234 median forward blocks/s 113.0
+ window 3 26 samples 8 reverse>.25 0 worst reverse 0 holds 0 max frame displacement 34.234 median forward blocks/s 134.9
+ window 8 26 samples 7 reverse>.25 0 worst reverse 0 holds 0 max frame displacement 34.234 median forward blocks/s 155.8
+AUDIO event=radaraddon:jdam_fall instance=JdamFallLoopSound identity=1658062781
+BLAST tick=128 x=0.000 y=196.000 z=-447.000 kind=2
+AUDIO event=radaraddon:explode_far_sound3 instance=SimpleSoundInstance identity=1933413736
+AUDIO event=radaraddon:warium_farblast instance=SimpleSoundInstance identity=507090062
+AUDIO event=radaraddon:warium_explosionlarge instance=SimpleSoundInstance identity=953592498
+AUDIO event=radaraddon:jdam_explode_far instance=SimpleSoundInstance identity=1040644949
+AUDIO event=radaraddon:warium_explosionlargefar instance=SimpleSoundInstance identity=722792471
+END tick=138 shotsQualified=0/5 nativeAdvancedBy2=0/5
+missilebase far_missile_1rack build\hse-bench\sustained-1128\win-z21pcl-jdamsea-missilebase\hse-carrier-candidate.txt actual renderer frames 63
+ window 0 140 samples 62 reverse>.25 0 worst reverse 0 holds 0 max frame displacement 39.215 median forward blocks/s 12.3
+ window 3 26 samples 9 reverse>.25 0 worst reverse 0 holds 0 max frame displacement 31.999 median forward blocks/s 169.5
+ window 8 26 samples 8 reverse>.25 0 worst reverse 0 holds 0 max frame displacement 31.999 median forward blocks/s 170.9
+AUDIO event=radaraddon:missile_launcher instance=RackFlightSound identity=1380346142
+END tick=99 shotsQualified=0/5 nativeAdvancedBy2=0/5
+new jdam_2rack build\hse-bench\sustained-1128\win-z21pcl-jdamsea-new\hse-carrier-candidate.txt actual renderer frames 20
+ window 0 140 samples 19 reverse>.25 0 worst reverse 0 holds 0 max frame displacement 80.971 median forward blocks/s 25.4
+ window 3 26 samples 8 reverse>.25 0 worst reverse 0 holds 0 max frame displacement 39.053 median forward blocks/s 174.6
+ window 8 26 samples 8 reverse>.25 0 worst reverse 0 holds 0 max frame displacement 39.053 median forward blocks/s 174.6
+AUDIO event=radaraddon:jdam_fall instance=JdamFallLoopSound identity=823318352
+BLAST tick=132 x=0.000 y=196.000 z=-482.000 kind=4
+AUDIO event=radaraddon:jdam_explode_far instance=SimpleSoundInstance identity=298653109
+END tick=142 shotsQualified=0/5 nativeAdvancedBy2=0/5
+release jdam_2rack build\hse-bench\sustained-1128\win-z21pcl-jdamsea-release\hse-carrier-candidate.txt actual renderer frames 67
+ window 0 140 samples 66 reverse>.25 0 worst reverse 0 holds 23 max frame displacement 34.839 median forward blocks/s 2.0
+ window 3 26 samples 9 reverse>.25 0 worst reverse 0 holds 0 max frame displacement 34.839 median forward blocks/s 392.0
+ window 8 26 samples 7 reverse>.25 0 worst reverse 0 holds 0 max frame displacement 34.839 median forward blocks/s 415.2
+AUDIO event=radaraddon:jdam_fall instance=JdamFallLoopSound identity=1277544672
+BLAST tick=216 x=0.000 y=196.000 z=-447.000 kind=4
+AUDIO event=radaraddon:jdam_explode_far instance=SimpleSoundInstance identity=1966204037
+release far_missile_1rack build\hse-bench\sustained-1128\win-z21pcl-jdamsea-release\hse-carrier-candidate.txt actual renderer frames 74
+ window 0 140 samples 73 reverse>.25 0 worst reverse 0 holds 1 max frame displacement 49.401 median forward blocks/s 450.6
+ window 3 26 samples 19 reverse>.25 0 worst reverse 0 holds 0 max frame displacement 33.016 median forward blocks/s 238.9
+ window 8 26 samples 18 reverse>.25 0 worst reverse 0 holds 0 max frame displacement 33.016 median forward blocks/s 250.5
+AUDIO event=radaraddon:missile_launcher instance=RackFlightSound identity=297180547
+END tick=297 shotsQualified=1/5 nativeAdvancedBy2=1/5
+
+最终双发轮上文 shotsQualified 只计未生成区块，JDAM-2 成功发射于已加载测试水域，远空弹成功发射于冷区块，两个 FIRE 均返回 true 并加入。旧版和最终版 JDAM-2 入水均为 dt=26，触发海床爆炸为 dt=96，dt=97 标记移除。最终版落点 (0,196,-447)。
+旧版 JDAM-2 由中型通用演出、Warium 音效和 JDAM 爆音叠加；最终同距离实际记录一段 jdam_fall 和一次 jdam_explode_far。音源单元测试额外核对切换后仍为同一个播放实例。近距音频由现有 JDAM 近爆文件播放；未做音频设备录音或联机测试。
+最终轮 JDAM-2 的 66 个相邻绘制样本有 23 对沿服务端运动方向位移小于 0.01 格，均在入水后。约 dt=47..69 的模型在 y=199 附近短暂停留，同期服务端仍在下沉；本轮结果不能作为水下全段平滑验收。远空弹 73 对有 1 对低于该值。原部署包第三人称 JDAM-2 曾出现 7.057 格反向位移；远空弹基线未复现反向，未据此声称所有弹型都有一致提升。未在本轮单独飞过每一种弹或录制跟弹视角。
+封存包 D109259BE568C4680315C958F444CC08D81056C7AC6757CA48985254E8A481F0，代码 fc31d395e48f，dirty=false。海猴实例 PCL/HseBackups/jdam-sea-20261128-094158 备份原包和配置。PCL 正式进程 45660 以一次性 quickPlaySingleplayer 打开「新的世界 (2)」，09:45:17.348 读入新包，09:46:19.460 服务端确认玩家进入，窗口为单人游戏。启动设置已还原。
