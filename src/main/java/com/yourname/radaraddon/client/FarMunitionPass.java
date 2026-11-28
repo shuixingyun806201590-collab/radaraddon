@@ -32,6 +32,7 @@ public final class FarMunitionPass {
     private static boolean pending;
     private static float left=1,bottom=1,right=-1,top=-1;
     private static int drawFbo, readFbo;
+    private static final int[] viewport=new int[4];
     private static float fogStart, fogEnd;
     private static boolean sceneDepthMask;
     private static VertexSorting sorting;
@@ -78,20 +79,27 @@ public final class FarMunitionPass {
         var main=mc.getMainRenderTarget();
         drawFbo=GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
         readFbo=GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
+        GL11.glGetIntegerv(GL11.GL_VIEWPORT,viewport);
         sceneProjection.set(RenderSystem.getProjectionMatrix());
         sorting=RenderSystem.getVertexSorting();
         fogStart=RenderSystem.getShaderFogStart();
         fogEnd=RenderSystem.getShaderFogEnd();
         sceneDepthMask=GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK);
-        if(target==null || target.width!=main.width || target.height!=main.height) {
+        // Subpixel geometry can fall between pixel centres for many frames. Sample its real
+        // silhouette more densely at small resolutions, with a bounded offscreen surface.
+        int scale=1;
+        long pixels=(long)main.width*main.height;
+        while(scale<4 && pixels*(scale+1)*(scale+1)<=16_777_216L) scale++;
+        int width=main.width*scale,height=main.height*scale;
+        if(target==null || target.width!=width || target.height!=height) {
             if(target!=null) target.destroyBuffers();
-            target=new TextureTarget(main.width,main.height,true,Minecraft.ON_OSX);
+            target=new TextureTarget(width,height,true,Minecraft.ON_OSX);
             target.setClearColor(0,0,0,0);
             pending=false;
         }
         RenderSystem.depthMask(true);
         if(!pending) target.clear(Minecraft.ON_OSX);
-        target.bindWrite(false);
+        target.bindWrite(true);
         farProjection.set(sceneProjection).m22(-(FAR+NEAR)/(FAR-NEAR)).m32(-2*FAR*NEAR/(FAR-NEAR));
         RenderSystem.setProjectionMatrix(farProjection,sorting);
         RenderSystem.setShaderFogStart(FAR*.75f);
@@ -108,6 +116,7 @@ public final class FarMunitionPass {
             RenderSystem.depthMask(sceneDepthMask);
             GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER,drawFbo);
             GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER,readFbo);
+            RenderSystem.viewport(viewport[0],viewport[1],viewport[2],viewport[3]);
         }
     }
     @SubscribeEvent(priority=EventPriority.LOWEST)
