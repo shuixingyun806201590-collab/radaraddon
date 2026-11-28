@@ -221,8 +221,10 @@ public final class MunitionRuntime {
         Vec3 ahead=r.position().add(r.velocity().scale(2)).add(0,2*r.environment.gravityY,0);
         AABB preparationSweep=box.minmax(new AABB(r.position(),ahead));
         boolean precise=interactionFrame.precise(preparationSweep,r.preciseTerrain) || r.inFluid || !candidates.isEmpty() || com.yourname.radaraddon.campaign.CampaignCollision.nearby(level,box);
+        boolean chunkFree = com.yourname.radaraddon.world.ChunkFreeWeapons.supportsLogicalFlight(r.representation)
+                && (r.virtual || !level.isPositionEntityTicking(r.representation.blockPosition()));
         if(r.lastPreparationTick==Long.MIN_VALUE || level.getGameTime()-r.lastPreparationTick>=5 || precise!=r.preciseTerrain) {
-            AmmoFlightPreparation.prepare(level,r.id,r.position(),r.velocity(),r.environment.gravityY,!precise);
+            AmmoFlightPreparation.prepare(level,r.id,r.position(),r.velocity(),r.environment.gravityY,!precise,chunkFree);
             r.lastPreparationTick=level.getGameTime();
         }
         r.preciseTerrain=precise;
@@ -230,8 +232,6 @@ public final class MunitionRuntime {
         boolean approximate=false, inFluid=r.inFluid;
         int fluidEntries=0;
         // Entity queries are only authoritative after every swept column has restored its entities.
-        boolean chunkFree = com.yourname.radaraddon.world.ChunkFreeWeapons.supportsLogicalFlight(r.representation)
-                && (r.virtual || !level.isPositionEntityTicking(r.representation.blockPosition()));
         if(precise) {
             boolean ready=true;
             int minX=(int)Math.floor(box.minX-1)>>4,maxX=(int)Math.floor(box.maxX+1)>>4;
@@ -477,7 +477,7 @@ public final class MunitionRuntime {
         if (r.visualEventSent || r.impact==null) return;
         r.visualEventSent = true;
         com.yourname.radaraddon.weaponecho.FarExplosionEcho.noteLogical(level,r.id,r.impact);
-        MunitionNetwork.sendEvent(level, r.owner, new com.yourname.radaraddon.munition.runtime.net.MunitionEventPacket(
+        MunitionNetwork.sendEvent(level, r.owner, BreadMissileVsSafety.launchShipId(r.representation), new com.yourname.radaraddon.munition.runtime.net.MunitionEventPacket(
                 level.dimension().location(), level.getGameTime(), r.id, r.kind,
                 (byte)1, r.impact.x, r.impact.y, r.impact.z, r.definition.eventRadius()));
     }

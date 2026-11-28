@@ -191,9 +191,9 @@ public class FxHarness {
   mc.level=new ClientLevel();UUID bomb=UUID.randomUUID(),rocket=UUID.randomUUID();
   var display = new MunitionDisplayTrack();
   for(int tick=0;tick<=30;tick+=10){
-   display.update(new MunitionSnapshot(rocket,1,1,-1,true,tick*10,0,0,200,0,0,0,0,0,1),tick,tick);
+   display.update(new MunitionSnapshot(rocket,1,1,-1,true,tick*10,0,0,200,0,0,0,0,0,1),tick,tick,tick);
    if(tick>=20)for(int frame=0;frame<40;frame++){
-    double time=tick-display.delay()+frame*.25;
+    double time=display.presentationTime(tick+frame*.25);
     display.sample(time);check(Math.abs(display.x-time*10)<.001,"managed round continuous at packet boundary");
    }
   }

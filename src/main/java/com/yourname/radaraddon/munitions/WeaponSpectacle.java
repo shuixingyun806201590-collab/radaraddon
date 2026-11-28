@@ -78,7 +78,7 @@ public final class WeaponSpectacle {
 		Vec3 at = new Vec3(x, y, z);
 		NukeSpectaclePacket pkt = new NukeSpectaclePacket(x, y, z, kind, playAudio);
 		for (ServerPlayer p : sl.players()) {
-			if (p.distanceToSqr(at) > r2) continue;
+			if (com.yourname.radaraddon.vs2.VsPhysics.viewerPosition(p).distanceToSqr(at) > r2) continue;
 			RadarAddonNetwork.sendToClient(p, pkt);
 		}
 		// SMALL（空空/火箭等）只走 spectacle 火球。Warium 冲击环+破片会在齐射后把客户端粒子堆满十几秒。
@@ -101,7 +101,7 @@ public final class WeaponSpectacle {
 		Vec3 at = new Vec3(x, y, z);
 		NukeSpectaclePacket pkt = new NukeSpectaclePacket(x, y, z, kind);
 		for (ServerPlayer p : sl.players()) {
-			if (p.distanceToSqr(at) > range * range) continue;
+			if (com.yourname.radaraddon.vs2.VsPhysics.viewerPosition(p).distanceToSqr(at) > range * range) continue;
 			RadarAddonNetwork.sendToClient(p, pkt);
 		}
 		if (kind != NUKE && kind != SMALL) WariumBlastFx.sendFx(sl, x, y, z, power, range);

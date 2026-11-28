@@ -24,8 +24,8 @@ public abstract class MixinEntityRenderDispatcherSeekerHide {
         var offset = com.yourname.radaraddon.client.MunitionSmoothing.renderOffset(e,partial);
         if (offset != null) {
             stack.translate(offset.x,offset.y,offset.z);
-            com.yourname.radaraddon.client.MunitionSmoothing.noteDraw(e,offset,partial);
         }
+        com.yourname.radaraddon.client.MunitionSmoothing.noteDraw(e,offset,partial);
     }
 
     @Inject(method = "m_114397_", at = @At("RETURN"), cancellable = true, remap = false, require = 0)

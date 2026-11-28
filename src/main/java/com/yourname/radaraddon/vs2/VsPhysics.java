@@ -65,6 +65,17 @@ public final class VsPhysics {
       return VsEntityShip.of(entity);
    }
 
+   /** World origin for visual packets. A Create seat can retain a shipyard position while the rider crosses regions. */
+   public static Vec3 viewerPosition(net.minecraft.world.entity.player.Player viewer) {
+      var seat = viewer.getVehicle();
+      if (seat != null && isShipyardBlock(viewer.level(), seat.blockPosition())) {
+         var ship = shipAt(viewer.level(), seat.blockPosition());
+         Vec3 at = pointToWorld(ship, seat.position(), false);
+         if (at != null) return at;
+      }
+      return viewer.position();
+   }
+
    @Nullable
    public static Object shipAt(Level level, BlockPos pos) {
       Object loaded = VS2ReflectionHelper.getLoadedShipManagingPos(level, pos);

@@ -10,9 +10,9 @@ C = Path(__file__).resolve().parents[2] / "src/main/java/com/yourname/radaraddon
 d = (C / "MunitionDisplay.java").read_text(encoding="utf-8")
 t = (C / "MunitionDisplayTrack.java").read_text(encoding="utf-8")
 ok = all((
-    "Math.max(2.0, Math.min(12.0, spacing + 1.0))" in t and "double delay()" in t,
-    "double time = sampleTime(0) - track.delay();" in d,
-    "track.sample(sampleTime(0) - track.delay());" in d and "track.sample(time - track.delay());" in d,
+    "delayTarget = Math.max(2.0, Math.min(12.0, serverTick-currentTick+1.0))" in t and "clock-delayAt(clock)" in t,
+    "double time = track.presentationTime(sampleTime(0));" in d,
+    "track.sample(track.presentationTime(sampleTime(0)));" in d and "track.sample(track.presentationTime(time));" in d,
     "partialTick - 2.0" not in d,
     "CLOCK.observe(packet.tick(), clientTicks);" in d and "CLOCK.advance();" in d and "CLOCK.at(partialTick)" in d,
 ))

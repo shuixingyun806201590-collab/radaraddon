@@ -16,7 +16,8 @@ public final class MunitionTrack {
     static final long PERIOD_MIN = 25_000_000L, PERIOD_MAX = 400_000_000L, PERIOD_START = 50_000_000L;
     /** Extrapolate at most this many update periods past the last one: covers a late packet, and a stalled server
      *  freezes the model there instead of flying it on (an overshoot would have to be taken back). */
-    static final double LEAD_MAX = 1.5;
+    static final double LEAD_MAX = 4;
+    private boolean awaitingFirstMove;
     /** A correction bigger than this (blocks, or this many updates of travel) is a teleport: snap. */
     static final double SNAP_BLOCKS = 24, SNAP_STEPS = 4;
     /** Packets closer than this (ns) are separate server steps delivered in one client frame. */
@@ -45,6 +46,7 @@ public final class MunitionTrack {
         server(x, y, z, now);
         vx = dx; vy = dy; vz = dz;
         updates = 2;
+        awaitingFirstMove = true;
         align(x,y,z,shownX,shownY,shownZ,now);
     }
 
@@ -65,6 +67,11 @@ public final class MunitionTrack {
             sx = x; sy = y; sz = z; lx = x; ly = y; lz = z; at = now; shownAt = now; updates = 1;
             return;
         }
+        // Pairing and the initial tracker packet can report the same birth position.
+        // It carries no new velocity sample. A genuine stop is still accepted after this short startup window.
+        if (awaitingFirstMove && now - at < 3 * PERIOD_START
+                && Math.abs(x-sx) < 0.0003 && Math.abs(y-sy) < 0.0003 && Math.abs(z-sz) < 0.0003) return;
+        awaitingFirstMove = false;
         // What is on screen right now must stay on screen: fold the jump into the offset.
         display(now, null);
         long dt = now - at;
@@ -141,9 +148,9 @@ public final class MunitionTrack {
     /** Position to draw at time now (nanoTime). Never steps backwards along the flight direction. */
     public void display(long now, double[] out) {
         double lead = updates > 1 ? Math.max(0, (now - at) / period) : 0;
-        if (lead > 1) {
-            double late = lead - 1;
-            lead = 1 + late / (1 + late / (LEAD_MAX - 1));
+        if (lead > 2) {
+            double late = lead - 2;
+            lead = 2 + late / (1 + late / (LEAD_MAX - 2));
         }
         double fade = Math.exp(-Math.max(0, now - shownAt) / 1e9 / correctionSeconds);
         ox *= fade; oy *= fade; oz *= fade;

@@ -17,6 +17,7 @@ public final class MissileFarTrailTrack {
  public long receivedTick,lastServerTick=Long.MIN_VALUE;
  private long modelFrame = Long.MIN_VALUE;
  private Vec3 modelHead;
+ private boolean joinModel;
  public MissileFarTrailTrack(UUID id){this.id=id;}
  public int prev(int age){return Math.floorMod(head-1-age,CAP);}
  public Vec3 last(){return count==0?Vec3.ZERO:position[prev(0)];}
@@ -24,11 +25,14 @@ public final class MissileFarTrailTrack {
   if (!powered || count < 2 || !joined[prev(0)]) return;
   double step = last().distanceTo(position[prev(1)]);
   double limit = Math.min(384, Math.max(8, step * 4));
-  if (last().distanceToSqr(at) > limit * limit) return;
+  joinModel = last().distanceToSqr(at) <= limit * limit;
   modelFrame = frame;
   modelHead = at;
  }
  public Vec3 modelHead(long frame, double now) {
+  return joinModel ? flameHead(frame, now) : null;
+ }
+ public Vec3 flameHead(long frame, double now) {
   return frame == modelFrame && powered && count >= 2 && joined[prev(0)]
       && now >= receivedTick && now - receivedTick < 6 ? modelHead : null;
  }

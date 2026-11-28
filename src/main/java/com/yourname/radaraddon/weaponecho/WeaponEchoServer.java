@@ -86,14 +86,17 @@ public final class WeaponEchoServer {
 
     private static void sync(ServerLevel level, WeaponEchoWorld world, WeaponEchoAudience a,
                              ServerPlayer player, long now) {
+        var viewer = com.yourname.radaraddon.vs2.VsPhysics.viewerPosition(player);
+        long mount = com.yourname.radaraddon.munition.runtime.net.MunitionNetwork.mountedShip(player);
         for (int i = 0; i < world.active.size(); i++) {
             var entry = world.active.get(i);
             if (!WeaponEchoPolicy.wantsEcho(a.nativeTracking.contains(entry.id), false)) continue;
             Entity entity = entry.get();
             if (entity == null) continue;
             Vec3 position = entry.worldPosition(entity, now);
-            double distance = player.distanceToSqr(position.x, position.y, position.z);
-            boolean owner = entity instanceof Projectile q && q.getOwner() == player;
+            double distance = viewer.distanceToSqr(position);
+            boolean owner = (entity instanceof Projectile q && q.getOwner() == player)
+                    || (mount > 0 && mount == com.yourname.radaraddon.BreadMissileVsSafety.launchShipId(entity));
             int interval = MunitionSyncPolicy.interval(distance, owner);
             if (interval != 0 && !a.offer(entry, distance, interval)) world.limited++;
         }

@@ -66,12 +66,19 @@ public final class MunitionNetwork {
         if (ready) CHANNEL.send(PacketDistributor.PLAYER.with(() -> player),packet);
     }
     public static void sendEvent(ServerLevel level, UUID owner, MunitionEventPacket event) {
+        sendEvent(level,owner,0,event);
+    }
+    public static void sendEvent(ServerLevel level, UUID owner, long launchShip, MunitionEventPacket event) {
         if (!ready || !event.valid()) return;
         for (ServerPlayer player:level.players()) {
-            if (MunitionSyncPolicy.interval(player.distanceToSqr(event.x(),event.y(),event.z()),
-                    player.getUUID().equals(owner)) != 0)
+            boolean crew = launchShip > 0 && mountedShip(player)==launchShip;
+            if (MunitionSyncPolicy.interval(com.yourname.radaraddon.vs2.VsPhysics.viewerPosition(player).distanceToSqr(event.x(),event.y(),event.z()),
+                    player.getUUID().equals(owner) || crew) != 0)
                 CHANNEL.send(PacketDistributor.PLAYER.with(() -> player),event);
         }
+    }
+    public static long mountedShip(ServerPlayer player) {
+        return player.isPassenger() ? com.yourname.radaraddon.vs2.VsPhysics.shipId(com.yourname.radaraddon.vs2.VsPhysics.entityShip(player)) : 0;
     }
     public static void sync(ServerLevel level, Collection<MunitionRecord> records, MunitionMetrics metrics) {
         if (!ready) return;
@@ -90,11 +97,14 @@ public final class MunitionNetwork {
             Set<UUID> wanted = new HashSet<>();
             List<MunitionSnapshot> updates = new ArrayList<>();
             List<MunitionRemoval> removed = new ArrayList<>();
+            var viewer = com.yourname.radaraddon.vs2.VsPhysics.viewerPosition(player);
+            long mount = mountedShip(player);
             for (MunitionRecord record : records) {
                 if (record.terminated) continue;
                 var state = record.state;
-                double distance = player.distanceToSqr(state.positionX, state.positionY, state.positionZ);
-                boolean owner = player.getUUID().equals(record.owner);
+                double distance = viewer.distanceToSqr(state.positionX, state.positionY, state.positionZ);
+                boolean owner = player.getUUID().equals(record.owner) || (mount > 0 &&
+                        mount == com.yourname.radaraddon.BreadMissileVsSafety.launchShipId(record.representation));
                 int interval = MunitionSyncPolicy.interval(distance, owner);
                 if (interval == 0) continue;
                 wanted.add(record.id);

@@ -158,13 +158,22 @@ public final class MunitionSmoothing {
     }
 
     public static void noteDraw(Entity e, Vec3 offset, float partial) {
+        if (!(e instanceof Projectile)) return;
+        SkippedSectionEntityDraw.projectileDrawn(e);
         var t = TRACKS.get(e);
-        if (t == null) return;
-        t.lastX = e.xOld + (e.getX()-e.xOld)*partial + offset.x;
-        t.lastY = e.yOld + (e.getY()-e.yOld)*partial + offset.y;
-        t.lastZ = e.zOld + (e.getZ()-e.zOld)*partial + offset.z;
-        t.lastDrawTime = System.nanoTime();
-        MissileFarTrail.noteModel(e,t.lastX,t.lastY,t.lastZ);
+        if (t == null && !MissileFarTrail.hasTrack(e)) return;
+        double x = e.xOld + (e.getX()-e.xOld)*partial;
+        double y = e.yOld + (e.getY()-e.yOld)*partial;
+        double z = e.zOld + (e.getZ()-e.zOld)*partial;
+        if (offset != null) { x += offset.x; y += offset.y; z += offset.z; }
+        if (t != null) {
+            t.lastX = x; t.lastY = y; t.lastZ = z;
+            t.lastDrawTime = System.nanoTime();
+        }
+        // A cold-ejected AAM's renderer applies its rack pose after the dispatcher translation.
+        var release = RackReleaseVisualClient.pose(e,partial,e.getYRot(),e.getXRot());
+        if (release != null) { x += release.dx(); y += release.dy(); z += release.dz(); }
+        MissileFarTrail.noteModel(e,x,y,z);
     }
 
     public static Vec3 renderOffset(Entity e, float partial) {

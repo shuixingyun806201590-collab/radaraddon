@@ -91,7 +91,8 @@ public class TrackHarness {
     MunitionTrack gap = new MunitionTrack();
     for(int i=0;i<=4;i++) gap.server(i*10,0,0,i*50_000_000L);
     gap.display(450_000_000L,frame); double beforeGap=frame[0];
-    if(beforeGap > 55 || beforeGap <= 50) throw new AssertionError("stalled extrapolation bound");
+    if(beforeGap > 40 + 10*MunitionTrack.LEAD_MAX || beforeGap <= 60)
+        throw new AssertionError("missed updates must carry through two steps and remain bounded");
     gap.server(90,0,0,450_000_000L);
     gap.display(450_000_000L,frame);
     if(Math.abs(frame[0]-beforeGap)>0.01) throw new AssertionError("late packet snapped the model");
@@ -101,8 +102,13 @@ public class TrackHarness {
     seed.seed(100,0,0,54.111,0,0,208,0,0,0);
     seed.display(0,frame);
     if (Math.abs(frame[0]-208) > 0.001) throw new AssertionError("first frame missed drawn pylon");
+    seed.server(100,0,0,5_000_000L);
+    seed.server(100.0001,0,0,12_000_000L);
     seed.display(25_000_000L,frame);
     if (frame[0]<=208) throw new AssertionError("paired track waited for a position update");
+    seed.server(100,0,0,200_000_000L);
+    seed.rate(frame);
+    if(Math.abs(frame[0])>.01)throw new AssertionError("sustained stop must still be honored");
     MunitionTrack tp=new MunitionTrack(); double[] out=new double[3];
     tp.server(0,0,0,0); tp.server(15,0,0,50_000_000L); tp.server(30,0,0,100_000_000L); tp.server(530,0,0,150_000_000L);
     tp.display(150_000_000L,out); System.out.printf("TELEPORT %.1f%n", out[0]);

@@ -92,7 +92,7 @@ public final class MunitionDisplay {
             // A logical identity cannot change type, even across representation generations.
             if(track!=null && track.current.kind()!=snapshot.kind())continue;
             if (track == null) { track = new MunitionDisplayTrack(); TRACKS.put(snapshot.id(), track); }
-            track.update(snapshot, packet.tick(), now);
+            track.update(snapshot, packet.tick(), now, sampleTime(0));
             HELD_ENTITIES.remove(snapshot.id());
             REMOVED.remove(snapshot.id());
         }
@@ -104,7 +104,7 @@ public final class MunitionDisplay {
     public static boolean drawsDetached(UUID id) {
         if (!ensureWorld()) return false;
         MunitionDisplayTrack track = TRACKS.get(id);
-        return track != null && track.current.virtual() && actual(track) == null
+        return track != null && actual(track) == null
                 && world.getGameTime() - track.receivedTick <= 60;
     }
     private static double sampleTime(float partialTick) {
@@ -126,7 +126,7 @@ public final class MunitionDisplay {
         }
         if(entity.getClass()!=MunitionTypes.CATALOG.requireKind(track.current.kind()).entityClass())return false;
         track.actual = entity;
-        double time = sampleTime(0) - track.delay();
+        double time = track.presentationTime(sampleTime(0));
         // Derive both interpolation endpoints from the same snapshot history, rather
         // than accepting coordinates most recently touched by a vanilla movement packet.
         track.sample(time - 1.0);
@@ -151,7 +151,7 @@ public final class MunitionDisplay {
     static net.minecraft.world.phys.Vec3 soundPosition(java.util.UUID id, float partial) {
         var t = TRACKS.get(id);
         if (t == null) return null;
-        t.sample(sampleTime(partial) - t.delay());
+        t.sample(t.presentationTime(sampleTime(partial)));
         var released = RackDropVisual.position(id, partial, t.x,t.y,t.z);
         return released == null ? new net.minecraft.world.phys.Vec3(t.x,t.y,t.z) : released;
     }
@@ -228,7 +228,7 @@ public final class MunitionDisplay {
     private static void tickEffects(MunitionDisplayTrack track, long now) {
         if (now - track.receivedTick > 60 || track.lastFxTick == now) return;
         track.lastFxTick = now;
-        track.sample(sampleTime(0) - track.delay());
+        track.sample(track.presentationTime(sampleTime(0)));
         Entity proxy = proxy(track);
         proxy.setPos(track.x, track.y, track.z);
         applyLayout(proxy, track.current);
@@ -262,8 +262,8 @@ public final class MunitionDisplay {
         try {
             for (MunitionDisplayTrack track : TRACKS.values()) {
                 // Native near entities keep their existing renderer; never draw a second copy.
-                if (!track.current.virtual() || actual(track) != null) continue;
-                track.sample(time - track.delay());
+                if (actual(track) != null) continue;
+                track.sample(track.presentationTime(time));
                 var released = RackDropVisual.position(track.current.id(), event.getPartialTick(), track.x,track.y,track.z);
                 double x=released==null?track.x:released.x, y=released==null?track.y:released.y, z=released==null?track.z:released.z;
                 double extent=Math.max(2,track.current.layout().size()*.5+1);

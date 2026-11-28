@@ -78,6 +78,9 @@ public final class MissileFarTrail {
   com.yourname.radaraddon.client.perf.GpuProbe.begin(com.yourname.radaraddon.client.perf.GpuProbe.TRAILS);
   try{trails(e);}finally{com.yourname.radaraddon.client.perf.GpuProbe.end(com.yourname.radaraddon.client.perf.GpuProbe.TRAILS);}
  }
+ static boolean hasTrack(net.minecraft.world.entity.Entity entity) {
+  return entity.level()==world && !TRACKS.isEmpty() && TRACKS.containsKey(entity.getUUID());
+ }
  static void noteModel(net.minecraft.world.entity.Entity entity,double x,double y,double z) {
   if(TRACKS.isEmpty() || entity.level()!=world)return;
   var track=TRACKS.get(entity.getUUID());
@@ -157,7 +160,7 @@ public final class MissileFarTrail {
    for(var t:TRACKS.values()){
     if(!t.powered||t.count<2||!t.joined[t.prev(0)])continue;
     float fresh=(float)Math.max(0,1-(now-t.receivedTick)/6);if(fresh<=0)continue;
-    Vec3 head=t.modelHead(frame,now),delta=t.last().subtract(t.position[t.prev(1)]);
+    Vec3 head=t.flameHead(frame,now),delta=t.last().subtract(t.position[t.prev(1)]);
     if(head==null)head=t.smoothHead(now);
     if(delta.lengthSqr()<.0025)continue;
     double distance=head.distanceTo(camera);if(distance>MissileTrailStyle.VIEW)continue;

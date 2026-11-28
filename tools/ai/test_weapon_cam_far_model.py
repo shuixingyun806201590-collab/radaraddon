@@ -199,7 +199,7 @@ def wiring(cam, proxy, md):
     res.append(("EntityJoinLevelEvent" in proxy and "event.getLevel().isClientSide()" in proxy and "LIVE.put(" in proxy,
                 "type remembered as soon as the round joins the client (covers far-bound enterFar slots)"))
     res.append(("MunitionDisplay.drawsDetached(id)" in proxy and "public static boolean drawsDetached(UUID id)" in md
-                and "track.current.virtual() && actual(track) == null" in md.split("drawsDetached(UUID id)")[1][:400],
+                and "track != null && actual(track) == null" in md.split("drawsDetached(UUID id)")[1][:400],
                 "no double model with MunitionDisplay's own far proxy"))
     res.append(("System.nanoTime() - publishNs < PUBLISH_STALE_NS" in proxy and "MissileChaseCamController.isFollowView()" in proxy.split("private static boolean showing")[1][:400],
                 "render needs a publish this frame and the follow view"))
