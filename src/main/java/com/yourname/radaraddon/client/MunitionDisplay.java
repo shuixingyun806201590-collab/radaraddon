@@ -271,12 +271,13 @@ public final class MunitionDisplay {
         try {
             for (MunitionDisplayTrack track : TRACKS.values()) {
                 // Native near entities keep their existing renderer; never draw a second copy.
-                if (actual(track) != null) continue;
+                Entity nativeEntity=actual(track);
                 present(track,event.getPartialTick(),time);
                 double x=track.shownX, y=track.shownY, z=track.shownZ;
                 double extent=Math.max(2,track.current.layout().size()*.5+1);
                 AABB box = new AABB(x-extent, y-extent, z-extent, x+extent, y+extent, z+extent);
-                if (!event.getFrustum().isVisible(box)) continue;
+                boolean far=FarMunitionPass.beyond(event,x,y,z,extent);
+                if (!far && (nativeEntity!=null || !event.getFrustum().isVisible(box))) continue;
                 Entity proxy = proxy(track);
                 applyLayout(proxy, track.current);
                 proxy.setPos(x, y, z);
@@ -289,7 +290,9 @@ public final class MunitionDisplay {
                     pose.translate(x-camera.x, y-camera.y, z-camera.z);
                     // Body +Z -> world. Native zero-angle model correction stays inside its renderer.
                     pose.mulPose(track.rotation);
-                    mc.getEntityRenderDispatcher().getRenderer(proxy).render(proxy, 0, event.getPartialTick(), pose, BUFFERS, light);
+                    if(far)FarMunitionPass.begin(BUFFERS);
+                    try {mc.getEntityRenderDispatcher().getRenderer(proxy).render(proxy, 0, event.getPartialTick(), pose, BUFFERS, light);}
+                    finally {if(far)FarMunitionPass.end(BUFFERS);}
                     MissileFarTrail.noteModel(proxy,x,y,z);
                 } finally { pose.popPose(); }
             }

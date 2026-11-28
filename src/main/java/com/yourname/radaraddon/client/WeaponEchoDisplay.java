@@ -86,12 +86,13 @@ public final class WeaponEchoDisplay {
         double time = presentationTime(event.getPartialTick());
         for(var entry:TRACKS.entrySet()){
             var t=entry.getValue();
-            if(WeaponEchoPolicy.nativeDraw(NATIVE.contains(entry.getKey()),MunitionDisplay.tracked(entry.getKey()))
-                    ||BLACKLIST.contains(t.current.typeId())){t.proxy=null;continue;}
+            if(MunitionDisplay.tracked(entry.getKey())||BLACKLIST.contains(t.current.typeId())){t.proxy=null;continue;}
             var nativeDraw = MunitionSmoothing.takeNativeDraw(t.current, CLOCK.rate);
             if (nativeDraw != null) t.handoff(nativeDraw.x,nativeDraw.y,nativeDraw.z,time);
             else t.sample(time);
-            if(!event.getFrustum().isVisible(new AABB(t.x-2,t.y-2,t.z-2,t.x+2,t.y+2,t.z+2))){t.proxy=null;continue;}
+            t.farPass=FarMunitionPass.beyond(event,t.x,t.y,t.z,2);
+            if(!t.farPass && (NATIVE.contains(entry.getKey()) ||
+                    !event.getFrustum().isVisible(new AABB(t.x-2,t.y-2,t.z-2,t.x+2,t.y+2,t.z+2)))){t.proxy=null;continue;}
             DRAW.add(t);
         }
         DRAW.sort(Comparator.comparingDouble(t->cam.distanceToSqr(t.x,t.y,t.z)));
@@ -115,7 +116,10 @@ public final class WeaponEchoDisplay {
                     pose.pushPose();
                     try{
                         pose.translate(t.x-cam.x,t.y-cam.y,t.z-cam.z);
-                        any=true;mc.getEntityRenderDispatcher().getRenderer(e).render(e,t.yaw,event.getPartialTick(),pose,BUFFERS,light);
+                        any=true;
+                        if(t.farPass)FarMunitionPass.begin(BUFFERS);
+                        try {mc.getEntityRenderDispatcher().getRenderer(e).render(e,t.yaw,event.getPartialTick(),pose,BUFFERS,light);}
+                        finally {if(t.farPass)FarMunitionPass.end(BUFFERS);}
                         t.lastDrawX=t.x; t.lastDrawY=t.y; t.lastDrawZ=t.z; t.lastDrawTime=System.nanoTime();
                         MissileFarTrail.noteModel(e,t.x,t.y,t.z);
                     }finally{pose.popPose();}

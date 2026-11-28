@@ -10,7 +10,7 @@ import org.lwjgl.opengl.GL30;
 
 /** Render-thread view of the terrain depth belonging to this camera and frame. */
 public final class FarFxDepth {
-    static ShaderInstance color, tex, particle, smoke;
+    static ShaderInstance color, tex, particle, smoke, model;
     private static int depth, legacy, width, height, demand;
     private static float near, far;
     private static ClientLevel level;
@@ -69,6 +69,11 @@ public final class FarFxDepth {
         bind(textured ? tex : color, cutoff);
     }
     public static void particleShader(boolean translucent) { bind(translucent ? smoke : particle, .1f); }
+    public static void modelShader(float modelNear,float modelFar) {
+        bind(model,0);
+        model.safeGetUniform("ModelPlanes").set(modelNear,modelFar);
+    }
+    public static boolean modelsEnabled() { return model!=null && enabled(); }
     private static void bind(ShaderInstance shader, float cutoff) {
         var main = Minecraft.getInstance().getMainRenderTarget();
         RenderSystem.setShader(() -> shader);

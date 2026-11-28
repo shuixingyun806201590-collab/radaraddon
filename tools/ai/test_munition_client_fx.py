@@ -119,6 +119,7 @@ stub('net.minecraft.client.sounds.SoundManager', '''public class SoundManager {
  public void tick(){for(var s:java.util.List.copyOf(sounds))s.tick();sounds.removeIf(s->s.isStopped());}
  public long active(){return sounds.stream().filter(s->!s.isStopped()).count();}}
 ''')
+stub('com.yourname.radaraddon.client.FarMunitionPass','public class FarMunitionPass { public static boolean beyond(Object event,double x,double y,double z,double extent){return false;} public static void begin(Object buffers){} public static void end(Object buffers){} }')
 stub('net.minecraft.client.Camera', 'public class Camera {public net.minecraft.world.phys.Vec3 getPosition(){return net.minecraft.world.phys.Vec3.ZERO;}}')
 stub('net.minecraft.client.renderer.GameRenderer', 'public class GameRenderer {public net.minecraft.client.Camera getMainCamera(){return new net.minecraft.client.Camera();}}')
 stub('net.minecraft.client.renderer.MultiBufferSource', '''public class MultiBufferSource {

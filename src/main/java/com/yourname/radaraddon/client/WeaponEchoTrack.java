@@ -6,6 +6,7 @@ import net.minecraft.world.entity.Entity;
 
 /** Smooth the correction to the newest world-space sample over the observed send interval. */
 final class WeaponEchoTrack {
+    boolean farPass;
     WeaponEchoRow current;
     long currentTick, received;
     Entity proxy;
