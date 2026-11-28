@@ -142,7 +142,7 @@ public abstract class MixinAbstractArrowMunitionLife {
 
     /**
      * 航弹速度若被船坞/世界坐标混成每 tick 上千格，{@code Level#clip} 会沿射线把世界 tick 走死。
-     * 正常下落和舰速都远小于这个上限。
+     * 挂载投弹继承载机速度，容纳挂点的弹射分量。
      */
     @Inject(method = {"tick", "m_8119_"}, at = @At("HEAD"), cancellable = true, remap = false, require = 0)
     private void radar$capBombStep(CallbackInfo ci) {
@@ -153,7 +153,9 @@ public abstract class MixinAbstractArrowMunitionLife {
             self.setDeltaMovement(Vec3.ZERO);
         } else {
             double len2 = v.lengthSqr();
-            double cap = 16.0;
+            double cap = com.yourname.radaraddon.munition.BombReleaseKinematics.SPEED_CAP
+                    + com.yourname.radaraddon.munition.BombReleaseKinematics.EJECT_DOWN
+                    + com.yourname.radaraddon.munition.BombReleaseKinematics.HANG_PUSH;
             if (len2 > cap * cap) {
                 self.setDeltaMovement(v.scale(cap / Math.sqrt(len2)));
             }
@@ -166,6 +168,7 @@ public abstract class MixinAbstractArrowMunitionLife {
             return;
         }
         if (self.level() instanceof ServerLevel sl
+                && !com.yourname.radaraddon.world.ChunkFreeWeapons.active(self)
                 && sl.getChunkSource().getChunkNow(Mth.floor(x) >> 4, Mth.floor(z) >> 4) == null) {
             ci.cancel();
         }
