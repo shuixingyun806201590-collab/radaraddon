@@ -153,7 +153,8 @@ public final class MunitionDisplay {
         var t = TRACKS.get(id);
         if (t == null) return null;
         t.sample(sampleTime(partial) - t.delay());
-        return new net.minecraft.world.phys.Vec3(t.x, t.y, t.z);
+        var released = RackDropVisual.position(id, partial, t.x,t.y,t.z);
+        return released == null ? new net.minecraft.world.phys.Vec3(t.x,t.y,t.z) : released;
     }
     @SubscribeEvent public static void onTick(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END || !ensureWorld()) return;
@@ -265,19 +266,21 @@ public final class MunitionDisplay {
                 // Native near entities keep their existing renderer; never draw a second copy.
                 if (!track.current.virtual() || actual(track) != null) continue;
                 track.sample(time - track.delay());
+                var released = RackDropVisual.position(track.current.id(), event.getPartialTick(), track.x,track.y,track.z);
+                double x=released==null?track.x:released.x, y=released==null?track.y:released.y, z=released==null?track.z:released.z;
                 double extent=Math.max(2,track.current.layout().size()*.5+1);
-                AABB box = new AABB(track.x-extent, track.y-extent, track.z-extent, track.x+extent, track.y+extent, track.z+extent);
+                AABB box = new AABB(x-extent, y-extent, z-extent, x+extent, y+extent, z+extent);
                 if (!event.getFrustum().isVisible(box)) continue;
                 Entity proxy = proxy(track);
                 applyLayout(proxy, track.current);
-                proxy.setPos(track.x, track.y, track.z);
-                proxy.xo=track.x; proxy.yo=track.y; proxy.zo=track.z;
+                proxy.setPos(x, y, z);
+                proxy.xo=x; proxy.yo=y; proxy.zo=z;
                 proxy.setYRot(0); proxy.yRotO=0; proxy.setXRot(0); proxy.xRotO=0;
-                BlockPos pos = BlockPos.containing(track.x, track.y, track.z);
+                BlockPos pos = BlockPos.containing(x, y, z);
                 int light = world.hasChunkAt(pos) ? LevelRenderer.getLightColor(world, pos) : LightTexture.FULL_BRIGHT;
                 pose.pushPose();
                 try {
-                    pose.translate(track.x-camera.x, track.y-camera.y, track.z-camera.z);
+                    pose.translate(x-camera.x, y-camera.y, z-camera.z);
                     // Body +Z -> world. Native zero-angle model correction stays inside its renderer.
                     pose.mulPose(track.rotation);
                     mc.getEntityRenderDispatcher().getRenderer(proxy).render(proxy, 0, event.getPartialTick(), pose, BUFFERS, light);

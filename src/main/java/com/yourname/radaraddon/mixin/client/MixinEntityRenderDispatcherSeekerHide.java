@@ -15,6 +15,27 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  */
 @Mixin(EntityRenderDispatcher.class)
 public abstract class MixinEntityRenderDispatcherSeekerHide {
+    @Inject(method = "m_114384_", at = @At(value = "INVOKE",
+            target = "Lcom/mojang/blaze3d/vertex/PoseStack;m_85837_(DDD)V", ordinal = 0,
+            shift = At.Shift.AFTER), remap = false, require = 0)
+    private void radaraddon$drawRackDrop(Entity e, double x, double y, double z, float yaw, float partial,
+            com.mojang.blaze3d.vertex.PoseStack stack, net.minecraft.client.renderer.MultiBufferSource buffers,
+            int light, org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
+        var offset = com.yourname.radaraddon.client.RackDropVisual.nativeOffset(e,partial);
+        if (offset != null) stack.translate(offset.x,offset.y,offset.z);
+    }
+
+    @Inject(method = "m_114397_", at = @At("RETURN"), cancellable = true, remap = false, require = 0)
+    private void radaraddon$checkDrawnDrop(Entity e, Frustum frustum, double x, double y, double z,
+            CallbackInfoReturnable<Boolean> result) {
+        if (result.getReturnValueZ() || !com.yourname.radaraddon.client.RackDropVisual.has(e)) return;
+        float partial = net.minecraft.client.Minecraft.getInstance().getFrameTime();
+        var offset = com.yourname.radaraddon.client.RackDropVisual.nativeOffset(e,partial);
+        if (offset != null && !SeekerViewHide.hides(e) && frustum.isVisible(e.getBoundingBox().move(
+                offset.x + (e.xOld-e.getX())*(1-partial), offset.y + (e.yOld-e.getY())*(1-partial),
+                offset.z + (e.zOld-e.getZ())*(1-partial)))) result.setReturnValue(true);
+    }
+
 	@Inject(method = "m_114397_", at = @At("HEAD"), cancellable = true, remap = false, require = 0)
 	private void radaraddon$hideSeekerBody(Entity entity, Frustum frustum, double x, double y, double z,
 			CallbackInfoReturnable<Boolean> cir) {

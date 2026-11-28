@@ -13,7 +13,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
  */
 public final class ExtNetwork {
 
-    private static final String PROTOCOL = "14"; // 14: moving rack flight audio.  13: TelGunnerAction HOIST_UP/DOWN/HOLD + HOOK_TOGGLE (BOOM-3 crane hook); 12: TelGunnerAction LUFF_UP/DOWN/HOLD (PL-011 boom luff hinge); 11: TelGunnerAction BOOM_OUT/IN/HOLD (PL-011 telescopic boom); 10: RackReleasePacket + slide (RLV-6); 9: RackReleasePacket (RLV-5 rack AAM drawn in its aircraft's frame); 8: ShipCoreCommand field 9 = draft (SH-4); 3: IrSeekerHudPacket (IR-R2); 4: ArmSeekerAction/Hud (pilot ARM seeker lock); 5: TelGunnerAction; 6: NavalGunFx (NG-D2); 7: ShipCoreCommand (SH-3 ship AI core screen)
+    private static final String PROTOCOL = "15"; // 15: UUID-based rack drop visual. 14: moving rack flight audio.  13: TelGunnerAction HOIST_UP/DOWN/HOLD + HOOK_TOGGLE (BOOM-3 crane hook); 12: TelGunnerAction LUFF_UP/DOWN/HOLD (PL-011 boom luff hinge); 11: TelGunnerAction BOOM_OUT/IN/HOLD (PL-011 telescopic boom); 10: RackReleasePacket + slide (RLV-6); 9: RackReleasePacket (RLV-5 rack AAM drawn in its aircraft's frame); 8: ShipCoreCommand field 9 = draft (SH-4); 3: IrSeekerHudPacket (IR-R2); 4: ArmSeekerAction/Hud (pilot ARM seeker lock); 5: TelGunnerAction; 6: NavalGunFx (NG-D2); 7: ShipCoreCommand (SH-3 ship AI core screen)
     public static String protocol() { return PROTOCOL; }
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation("radaraddon", "ext"),
@@ -60,6 +60,9 @@ public final class ExtNetwork {
                 java.util.Optional.of(net.minecraftforge.network.NetworkDirection.PLAY_TO_CLIENT));
         CHANNEL.registerMessage(id++, RackFlightSoundPacket.class,
                 RackFlightSoundPacket::encode, RackFlightSoundPacket::decode, RackFlightSoundPacket::handle,
+                java.util.Optional.of(net.minecraftforge.network.NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(id++, RackDropVisualPacket.class,
+                RackDropVisualPacket::encode, RackDropVisualPacket::decode, RackDropVisualPacket::handle,
                 java.util.Optional.of(net.minecraftforge.network.NetworkDirection.PLAY_TO_CLIENT));
     }
 

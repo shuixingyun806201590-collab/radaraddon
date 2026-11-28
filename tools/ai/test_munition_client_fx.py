@@ -98,6 +98,7 @@ stub('com.yourname.radaraddon.bread.init.MianbaosModernwarfareModParticleTypes',
 ''')
 stub('com.yourname.radaraddon.bread.cannon.RocketpodOps', 'public class RocketpodOps {public static String NBT_MOTOR_CAP="cap";public static float LIGHT_MOTOR_CAP=2;}')
 stub('com.yourname.radaraddon.combat.MunitionFlightBudget', 'public class MunitionFlightBudget {public static void rememberLaunch(net.minecraft.world.entity.Entity e){throw new AssertionError("flight invoked from FX");}}')
+stub('com.yourname.radaraddon.client.RackDropVisual','public class RackDropVisual { public static net.minecraft.world.phys.Vec3 position(java.util.UUID id,float partial,double x,double y,double z){return null;} }')
 stub('com.yourname.radaraddon.munition.MissileBurnout', 'public class MissileBurnout {public static boolean overRange(net.minecraft.world.entity.Entity e,int r){throw new AssertionError("flight invoked from FX");}}')
 stub('com.yourname.radaraddon.RadarAddonMod', 'public class RadarAddonMod {public static final String MOD_ID="test";}')
 stub('com.yourname.radaraddon.init.ModSounds', 'public class ModSounds {public static final java.util.function.Supplier<Object> JDAM_FALL=Object::new;}')
