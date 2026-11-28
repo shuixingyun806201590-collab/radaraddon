@@ -139,6 +139,21 @@ public final class MunitionSmoothing {
         return new Vec3(old.lastX, old.lastY, old.lastZ);
     }
 
+    static Vec3 modelPosition(Entity e, float partial) {
+        Vec3 displayed = MunitionDisplay.soundPosition(e.getUUID(), partial);
+        if (displayed != null) return displayed;
+        Vec3 p = drawPosition(e, partial);
+        var release = RackReleaseVisualClient.pose(e, partial, e.getYRot(), e.getXRot());
+        return release == null ? p : p.add(release.dx(), release.dy(), release.dz());
+    }
+
+    static Vec3 travelPerTick(Entity e) {
+        var t = TRACKS.get(e);
+        if (t == null || !t.drawable || t.updates < 2) return e.position().subtract(e.xo,e.yo,e.zo);
+        double scale = 50_000_000.0 / t.period;
+        return new Vec3(t.vx*scale, t.vy*scale, t.vz*scale);
+    }
+
     public static void noteDraw(Entity e, Vec3 offset, float partial) {
         var t = TRACKS.get(e);
         if (t == null) return;

@@ -100,9 +100,8 @@ public final class RackReleaseVisualClient {
         Vec3 glued = VS2ReflectionHelper.shipyardPosToWorld(ship, gx0, gy0, gz0);
         Vec3 nose = VS2ReflectionHelper.shipyardPosToWorld(ship, gx0 + s.axisX(), gy0 + s.axisY(), gz0 + s.axisZ());
         if (glued == null || nose == null) return null;
-        double rx = Mth.lerp(partialTicks, entity.xOld, entity.getX());
-        double ry = Mth.lerp(partialTicks, entity.yOld, entity.getY());
-        double rz = Mth.lerp(partialTicks, entity.zOld, entity.getZ());
+        Vec3 base = MunitionSmoothing.drawPosition(entity, partialTicks);
+        double rx = base.x, ry = base.y, rz = base.z;
         double[] at = RackReleaseVisual.mix(new double[] { glued.x, glued.y, glued.z }, new double[] { rx, ry, rz }, w);
         Vec3 axis = nose.subtract(glued);
         if (axis.lengthSqr() < 1.0e-8) return null;

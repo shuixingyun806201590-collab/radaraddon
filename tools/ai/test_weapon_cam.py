@@ -59,7 +59,7 @@ fc = cam.split("private static void computeFollowCamera(float pt)")[1].split("pr
 check("k(dt, TAU_DIR)" in rig and "TAU_DIR = 0.35" in rig and "camera = point.subtract(view.scale(d)).add(0, d * LIFT, 0);" in rig, "WCAM-3 WT/WoWS: lazy chase heading (0.35 s), camera rigid on the round (no positional lag)")
 check("nowNs - orbitInputNs > 1_000_000_000L" in rig and "TAU_ORBIT" in rig and "RIG.look(dYaw, dPitch, System.nanoTime());" in cam, "look-around eases back astern after 1 s hands-off")
 check("ClipContext" in fc and "HitResult.Type.MISS" in fc and "Vec3 hit = clip.apply(point, full);" in rig and "free < clipDist ? free" in rig, "camera never goes through terrain (pulled in at once, let out slowly)")
-check("m.getPosition(pt)" in fc and "hdgPoseNs) / 1.0e9" in fc, "per-frame motion: live entity by partial tick, far rounds dead-reckoned between server poses")
+check("MunitionSmoothing.modelPosition(m, pt)" in fc and "hdgPoseNs) / 1.0e9" in fc, "per-frame motion: live entity by partial tick, far rounds dead-reckoned between server poses")
 check("if (isFollowView()) computeFollowCamera((float) event.getPartialTick());" in cam, "view computed every frame in ComputeCameraAngles")
 check("LINGER_TICKS = 30" in cam and "else if (isFollowView()) beginLinger();" in cam and "if (--lingerTicks <= 0) exit();" in cam, "dead round: watch the blast 1.5 s, then back to the player")
 check("RIG.target().distanceTo(mc.player.position()) < 160.0" in cam and "++goneTicks >= 3" in cam, "a round that vanishes close by (no dead packet) also lingers")

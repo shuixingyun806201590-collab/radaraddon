@@ -1342,17 +1342,17 @@ public final class MissileChaseCamController {
         // The server pose (every 2 ticks) wins over a client copy that has drifted from it: a client round that stops
         // moving left the camera at the launch point while the HUD kept counting (user 10-22: "视角还在原地").
         boolean serverFresh = ps != null && hdgPoseNs > 0L && now - hdgPoseNs < 400_000_000L;
-        Vec3 pc = client ? m.getPosition(pt).add(0, m.getBbHeight() * 0.45, 0) : null;
+        Vec3 pc = client ? MunitionSmoothing.modelPosition(m, pt).add(0, m.getBbHeight() * 0.45, 0) : null;
         int source = SOURCE.select(now, pc != null, serverFresh, ps != null, pc != null && ps != null ? pc.distanceToSqr(ps) : 0.0);
         if (SOURCE.switched()) RIG.glideOnce();
         RIG.smoothing(source == WeaponChaseSource.SERVER ? 0.12 : 0.0);   // WCAM-3: pose arrival jitter; a drawn entity is exact
         if (source == WeaponChaseSource.CLIENT) {
             p = pc;
-            v = m.position().subtract(m.xo, m.yo, m.zo);
+            v = MunitionSmoothing.travelPerTick(m);
             if (v.lengthSqr() < 1.0e-6) v = m.getDeltaMovement();
             if (v.lengthSqr() < 1.0e-6) v = m.getLookAngle();
             followVel = v;
-            velS = m.position().subtract(m.xo, m.yo, m.zo).scale(20.0);
+            velS = MunitionSmoothing.travelPerTick(m).scale(20.0);
         } else if (source == WeaponChaseSource.SERVER) {
             p = ps;
             v = pv;
