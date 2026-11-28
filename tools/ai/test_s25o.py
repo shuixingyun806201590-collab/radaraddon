@@ -23,7 +23,7 @@ public class Probe {
  public static void main(String[] args){
   double[] v={0,0,S25OPhysics.MUZZLE_SPEED};
   for(int age=0;age<50;age++){v=S25OPhysics.step(v[0],v[1],v[2],age,false);ok(v[0]==0);ok(v[1]<0);}
-  ok(v[2]>5.5 && v[2]<6.4);
+  ok(Math.hypot(v[1],v[2]) > .97*S25OPhysics.MAX_SPEED && Math.hypot(v[1],v[2]) < 1.01*S25OPhysics.MAX_SPEED);
   double before=v[2];v=S25OPhysics.step(v[0],v[1],v[2],50,false);ok(v[2]<before);
   for(int age=51;age<900;age++){
    double last=v[1];v=S25OPhysics.step(v[0],v[1],v[2],age,false);ok(v[1]<last);ok(Double.isFinite(v[2]));

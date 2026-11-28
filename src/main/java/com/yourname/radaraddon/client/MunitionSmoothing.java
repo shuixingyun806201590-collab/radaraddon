@@ -38,18 +38,31 @@ public final class MunitionSmoothing {
     /**
      * This mod's projectiles on vanilla entity sync, except flames and decoys (cosmetic, short-lived). Not the munition
      * runtime's kinds (MunitionDisplay already interpolates their snapshots on a server clock: user 10-23 "some falling
-     * weapons are fine"), and not the ones with their own lerp (PBK bomb, naval mine: tumbling / floating).
+     * weapons are fine"). Air-dropped PBK and MK62 keep their own model rotation and terminal animation.
      */
     static boolean smoothed(Entity e) {
         if (!(e instanceof Projectile) || BreadMissileVsSafety.isFlameProjectile(e) || BreadMissileVsSafety.isDecoyProjectile(e)) return false;
         if (MunitionDisplay.tracked(e.getUUID())) return false;
-        if (e instanceof com.yourname.radaraddon.pbk.PbkBombEntity || e instanceof com.yourname.radaraddon.fleet.NavalMineEntity) return false;
+        if (ownAnimation(e)) return TRACKS.containsKey(e) && airborne(e);
         ResourceLocation id = ForgeRegistries.ENTITY_TYPES.getKey(e.getType());
         return id != null && RadarAddonMod.MOD_ID.equals(id.getNamespace());
     }
 
+    private static boolean ownAnimation(Entity e) {
+        return e instanceof com.yourname.radaraddon.pbk.PbkBombEntity || e instanceof com.yourname.radaraddon.fleet.NavalMineEntity;
+    }
+
+    private static boolean airborne(Entity e) {
+        if (e.onGround() || e.isInWater()) return false;
+        if (e instanceof com.yourname.radaraddon.pbk.PbkBombEntity bomb) return bomb.opening(0) == 0;
+        return e instanceof com.yourname.radaraddon.fleet.NavalMineEntity mine && !mine.contact() && !mine.armed();
+    }
+
     static void pair(Entity entity, com.yourname.radaraddon.network.AamLaunchDirPacket packet) {
-        if (!smoothed(entity)) return;
+        boolean positionOnly = ownAnimation(entity);
+        if (positionOnly) {
+            if (!airborne(entity) || packet.velocity.lengthSqr() < 1 || MunitionDisplay.tracked(entity.getUUID())) return;
+        } else if (!smoothed(entity)) return;
         Vec3 p = packet.position, v = packet.velocity, drawn = p;
         Vec3 echo = WeaponEchoDisplay.lastDrawn(entity.getUUID());
         if (echo != null && packet.shipId == 0) drawn = echo;
@@ -59,13 +72,13 @@ public final class MunitionSmoothing {
             Vec3 at = VS2ReflectionHelper.shipyardPosToWorld(ship, local.x, local.y, local.z);
             if (at != null) {
                 drawn = at;
-                DEPARTURES.put(entity, new ClientRackDeparture(packet, RackDropVisual.clientTick()));
+                if (!positionOnly) DEPARTURES.put(entity, new ClientRackDeparture(packet, RackDropVisual.clientTick()));
             }
         }
         var track = new MunitionTrack();
         track.seed(p.x,p.y,p.z, v.x,v.y,v.z, drawn.x,drawn.y,drawn.z, System.nanoTime());
         TRACKS.put(entity, track);
-        entity.setDeltaMovement(v);
+        if (!positionOnly) entity.setDeltaMovement(v);
     }
 
     /** Called after the client applied a server position to e; pos is the position the server sent. */
@@ -97,7 +110,7 @@ public final class MunitionSmoothing {
             var row = it.next();
             Entity e = row.getKey();
             if (level == null || e.level() != level || level.getEntity(e.getId()) != e || e.isRemoved()
-                    || MunitionDisplay.tracked(e.getUUID())) {
+                    || MunitionDisplay.tracked(e.getUUID()) || (ownAnimation(e) && !airborne(e))) {
                 it.remove();
                 DEPARTURES.remove(e);
                 continue;
@@ -107,7 +120,7 @@ public final class MunitionSmoothing {
             var departure = DEPARTURES.get(e);
             if (departure != null && !departure.sample(level, partial, now, t, OUT)) DEPARTURES.remove(e);
             t.drawX = OUT[0]; t.drawY = OUT[1]; t.drawZ = OUT[2]; t.drawable = true;
-            if (t.attitude(now, ROT)) {
+            if (!ownAnimation(e) && t.attitude(now, ROT)) {
                 e.setYRot(ROT[0]); e.yRotO = ROT[0];
                 e.setXRot(ROT[1]); e.xRotO = ROT[1];
             }

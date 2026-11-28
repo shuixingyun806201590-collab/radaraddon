@@ -5,6 +5,7 @@ from pathlib import Path
 import subprocess,shutil,json
 ROOT=Path(__file__).resolve().parents[2];OUT=ROOT/'build/pbk-test';SRC=ROOT/'src/main/java'
 files={
+'com/yourname/radaraddon/world/RiderChunkGate.java':'''package com.yourname.radaraddon.world; public class RiderChunkGate {public static boolean free; public static boolean chunkFree(){return free;}}''',
 'net/minecraft/core/BlockPos.java':'''package net.minecraft.core; public record BlockPos(int x,int y,int z){public int getX(){return x;}public int getY(){return y;}public int getZ(){return z;}}''',
 'net/minecraft/world/phys/Vec3.java':'''package net.minecraft.world.phys; public class Vec3 {public final double x,y,z;public Vec3(double x,double y,double z){this.x=x;this.y=y;this.z=z;}public Vec3 subtract(Vec3 b){return new Vec3(x-b.x,y-b.y,z-b.z);}public Vec3 add(Vec3 b){return new Vec3(x+b.x,y+b.y,z+b.z);}public Vec3 scale(double t){return new Vec3(x*t,y*t,z*t);}}''',
 'net/minecraft/world/phys/AABB.java':'''package net.minecraft.world.phys;public class AABB {public double minX,minY,minZ,maxX,maxY,maxZ;public AABB(double a,double b,double c,double d,double e,double f){minX=a;minY=b;minZ=c;maxX=d;maxY=e;maxZ=f;}}''',
@@ -36,7 +37,11 @@ public class Probe {
   l.blocks.clear();for(int i:new int[]{0,2,4})l.blocks.put(new BlockPos(i,0,0),"iron");ok(PbkTrace.armor(l,a,b)==3,"gaps do not reset layers");
   l.blocks.clear();l.blocks.put(new BlockPos(1,0,0),"bedrock");ok(PbkTrace.armor(l,a,b)==3,"unbreakable");
   l.blocks.clear();l.blocks.put(new BlockPos(1,0,0),"stone");ok(PbkTrace.armor(l,a,b)==0,"ordinary block penetration");
-  l.missing.add("0,0");ok(PbkTrace.armor(l,a,b)==3,"unknown world blocks damage");ok(!PbkTrace.worldReady(l,a,b),"unknown world pauses flight");l.missing.clear();
+  l.missing.add("0,0");ok(PbkTrace.armor(l,a,b)==3,"unknown world blocks damage");ok(!PbkTrace.worldReady(l,a,b),"absent world column");
+  ok(PbkTrace.contact(l,a,b,-1)==null,"strict trace waits for terrain");
+  com.yourname.radaraddon.world.RiderChunkGate.free=true;
+  ok(PbkTrace.contact(l,a,b,-1).complete(),"chunk-free flight reaches the resident voxel and ship sweep");
+  com.yourname.radaraddon.world.RiderChunkGate.free=false;l.missing.clear();
   l.live=false;ok(PbkTrace.armor(l,a,b)==3,"fake level");l.live=true;l.blocks.clear();
   for(double angle:new double[]{0,Math.PI/2,Math.PI,-Math.PI/3}){
    Ship ship=new Ship();ship.angle=angle;VsPhysics.ships.add(ship);

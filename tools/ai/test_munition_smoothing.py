@@ -177,7 +177,7 @@ def main():
           "only this mod's projectiles, not flames/decoys, not shipyard coordinates")
     check("MunitionDisplay.tracked(e.getUUID())) return false;" in sm,
           "munition-runtime kinds stay on MunitionDisplay's snapshot interpolation (user 10-23: those already fall smoothly)")
-    check("if (t.attitude(now, ROT))" in sm and "e.setYRot(ROT[0]); e.yRotO = ROT[0];" in sm,
+    check("!ownAnimation(e) && t.attitude(now, ROT)" in sm and "e.setYRot(ROT[0]); e.yRotO = ROT[0];" in sm,
           "drawn attitude follows the smoothed track, not the arrow tick's noisy velocity yaw (falling weapons twitched)")
     for name in ("MunitionTrack", "MunitionSmoothing"):
         check(re.search(r"^public final class " + name + r"\b", rd("client/" + name + ".java"), re.M) is not None, f"{name} is a top-level class")
