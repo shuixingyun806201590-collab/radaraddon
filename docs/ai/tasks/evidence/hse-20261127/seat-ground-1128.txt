@@ -1,0 +1,119 @@
+海猴 Create 座椅与五种高速对地挂载，2026-11-28
+游戏代码 350b6bc64488 → 8073cc4a371a（visualnew） → 9a21dcb1da79（mount）。
+整合包 Forge 47.3.32，Create 座椅，真实 VS 载机，北向同航线。视距 13，模拟 6，DH 256。每轮恢复一次性世界；进程串行。
+MODEL 是实际绘制弹体的坐标减同一渲染帧的挂架世界坐标。dt 是服务端出生以来的 tick，age 是客户端收到本发显示信息后的 tick，两个时钟独立。虚拟实体按出生 UUID 关联。
+
+base   D:\5-hse-20261127\build\hse-bench\sustained-1128\win-z21pcl-seat-ground-base\hse-carrier-candidate.txt
+SEAT 896, CAMERA_GAP 66, 最大水平模型偏差 0.0000 格
+END tick=218 shotsQualified=5/5 nativeAdvancedBy2=3/5
+
+new   D:\5-hse-20261127\build\hse-bench\sustained-1128\win-z21pcl-seat-ground-new\hse-carrier-candidate.txt
+SEAT 1957, CAMERA_GAP 0, 最大水平模型偏差 0.0000 格
+END tick=203 shotsQualified=5/5 nativeAdvancedBy2=3/5
+
+final   D:\5-hse-20261127\build\hse-bench\sustained-1128\win-z21pcl-seat-ground-final\hse-carrier-candidate.txt
+SEAT 1112, CAMERA_GAP 0, 最大水平模型偏差 0.0000 格
+END tick=209 shotsQualified=4/5 nativeAdvancedBy2=4/5
+
+visualbase   D:\5-hse-20261127\build\hse-bench\sustained-1128\win-z21pcl-seat-ground-visualbase\hse-carrier-candidate.txt
+SEAT 673, CAMERA_GAP 18, 最大水平模型偏差 0.0000 格
+END tick=218 shotsQualified=5/5 nativeAdvancedBy2=3/5
+jdam_1rack  mps=785.000  FIRE tick=76 rack=jdam_1rack returned=true join=true rackAfter=radaraddon:rack   BIRTH tick=76 uuid=e57ee18a-d846-4cbf-b98c-753f9cec67bf age=0 pos=(0.5, 131.45, -1027.100520838052) fresh=true full=false ticking=false
+  ROUND tick=78 dt=2 type=jdam_1tanshe uuid=e57ee18a-d846-4cbf-b98c-753f9cec67bf age=2 pos=(0.5, 131.45, -1027.100520838052) delta=0.0000 velocity=(0.0, -0.32360527771407627, -15.997660458704797) added=true removed=false
+  服务端 dt=0..2：绘制 2 帧，原生/虚拟 2/0，航向偏移绝对值 8.197..10.741 格
+  客户端 age=0..2：绘制 0 帧，原生/虚拟 0/0，航向偏移绝对值 无样本
+  首样本 MODEL rack=jdam_1rack uuid=e57ee18a-d846-4cbf-b98c-753f9cec67bf dt=0 age=-1.00 virtual=false mps=785.0 relative=(0.000,-0.267,10.741)
+medium_bombrack  mps=999.895  FIRE tick=105 rack=medium_bombrack returned=true join=true rackAfter=radaraddon:rack   BIRTH tick=105 uuid=129c7107-4ee1-49e5-a858-79f7b4f7b300 age=0 pos=(1.5, 131.45, -2678.024163041264) fresh=true full=false ticking=false
+  ROUND tick=107 dt=2 type=medium_bombtanshe uuid=129c7107-4ee1-49e5-a858-79f7b4f7b300 age=2 pos=(1.5, 130.8890138824093, -2702.8690308290143) delta=24.8512 velocity=(1.2976668813043004E-16, -0.6369810876155497, -24.60538488021722) added=false removed=true
+  LOGICAL tick=107 dt=2 uuid=129c7107-4ee1-49e5-a858-79f7b4f7b300 virtual=true pos=(1.5, 130.8890138824093, -2702.8690308290143) delta=24.8512 elapsed=0.050
+  服务端 dt=0..2：绘制 1 帧，原生/虚拟 1/0，航向偏移绝对值 15.364..15.364 格
+  客户端 age=0..2：绘制 0 帧，原生/虚拟 0/0，航向偏移绝对值 无样本
+  首样本 MODEL rack=medium_bombrack uuid=129c7107-4ee1-49e5-a858-79f7b4f7b300 dt=0 age=-1.00 virtual=false mps=999.9 relative=(0.000,-0.014,-15.364)
+glidebombrack  mps=995.188  FIRE tick=134 rack=glidebombrack returned=true join=true rackAfter=radaraddon:rack   BIRTH tick=134 uuid=770e5da2-4150-447e-ad27-09c8bcc31f9c age=0 pos=(2.5, 131.45, -5273.9453757330775) fresh=true full=false ticking=false
+  ROUND tick=136 dt=2 type=glidebombtanshe uuid=770e5da2-4150-447e-ad27-09c8bcc31f9c age=2 pos=(2.5000000000000013, 128.26784467859056, -5298.24463706684) delta=24.5067 velocity=(1.5632124864778141E-15, -3.5877754069846377, -23.815695193393175) added=false removed=true
+  LOGICAL tick=136 dt=2 uuid=770e5da2-4150-447e-ad27-09c8bcc31f9c virtual=true pos=(2.5000000000000013, 128.26784467859056, -5298.24463706684) delta=24.5067 elapsed=0.050
+  服务端 dt=0..2：绘制 1 帧，原生/虚拟 1/0，航向偏移绝对值 17.260..17.260 格
+  客户端 age=0..2：绘制 0 帧，原生/虚拟 0/0，航向偏移绝对值 无样本
+  首样本 MODEL rack=glidebombrack uuid=770e5da2-4150-447e-ad27-09c8bcc31f9c dt=0 age=-1.00 virtual=false mps=995.2 relative=(0.000,-0.140,-17.260)
+earthpenetratorbombrack  mps=1000.000  FIRE tick=163 rack=earthpenetratorbombrack returned=true join=true rackAfter=radaraddon:rack   BIRTH tick=163 uuid=0227512b-d7bb-4351-9573-b7d0e4020d4f age=0 pos=(3.5, 131.45, -8689.692338924855) fresh=true full=false ticking=false
+  ROUND tick=165 dt=2 type=earthpenetratorbombtanshe uuid=0227512b-d7bb-4351-9573-b7d0e4020d4f age=2 pos=(3.5, 131.45, -8689.692338924855) delta=0.0000 velocity=(0.0, -0.32360527771407627, -15.997660458704797) added=true removed=false
+  服务端 dt=0..2：绘制 7 帧，原生/虚拟 7/0，航向偏移绝对值 2.985..15.427 格
+  客户端 age=0..2：绘制 0 帧，原生/虚拟 0/0，航向偏移绝对值 无样本
+  首样本 MODEL rack=earthpenetratorbombrack uuid=0227512b-d7bb-4351-9573-b7d0e4020d4f dt=0 age=-1.00 virtual=false mps=1000.0 relative=(0.000,-0.211,14.929)
+bombrack  mps=1000.000  FIRE tick=192 rack=bombrack returned=true join=true rackAfter=radaraddon:rack   BIRTH tick=192 uuid=3f7b6b8b-766a-48bc-a394-6b7f9452e688 age=0 pos=(4.5, 131.45, -10289.692338692024) fresh=true full=false ticking=false
+  ROUND tick=194 dt=2 type=bombtanshe uuid=3f7b6b8b-766a-48bc-a394-6b7f9452e688 age=2 pos=(4.5, 130.8890138824093, -10314.537206479776) delta=24.8512 velocity=(1.2976668813043004E-16, -0.6369810876155497, -24.60538488021722) added=false removed=true
+  LOGICAL tick=194 dt=2 uuid=3f7b6b8b-766a-48bc-a394-6b7f9452e688 virtual=true pos=(4.5, 130.8890138824093, -10314.537206479776) delta=24.8512 elapsed=0.050
+  服务端 dt=0..2：绘制 1 帧，原生/虚拟 1/0，航向偏移绝对值 44.241..44.241 格
+  客户端 age=0..2：绘制 0 帧，原生/虚拟 0/0，航向偏移绝对值 无样本
+  首样本 MODEL rack=bombrack uuid=3f7b6b8b-766a-48bc-a394-6b7f9452e688 dt=0 age=-1.00 virtual=false mps=1000.0 relative=(-0.000,-0.000,-44.241)
+
+visualnew   D:\5-hse-20261127\build\hse-bench\sustained-1128\win-z21pcl-seat-ground-visualnew\hse-carrier-candidate.txt
+SEAT 650, CAMERA_GAP 0, 最大水平模型偏差 0.0000 格
+END tick=228 shotsQualified=5/5 nativeAdvancedBy2=5/5
+jdam_1rack  mps=785.000  FIRE tick=86 rack=jdam_1rack returned=true join=true rackAfter=radaraddon:rack   BIRTH tick=86 uuid=8befcca5-bfe1-4c83-8198-280d76ce2310 age=0 pos=(0.5, 131.45, -1027.100520838052) fresh=true full=false ticking=false
+  ROUND tick=88 dt=2 type=jdam_1tanshe uuid=8befcca5-bfe1-4c83-8198-280d76ce2310 age=2 pos=(0.5, 130.67850542174787, -1105.2552949738908) delta=78.1586 velocity=(0.0, -0.4888927769231762, -38.228990263708276) added=true removed=false
+  服务端 dt=0..2：绘制 1 帧，原生/虚拟 1/0，航向偏移绝对值 18.024..18.024 格
+  客户端 age=0..2：绘制 0 帧，原生/虚拟 0/0，航向偏移绝对值 无样本
+  首样本 MODEL rack=jdam_1rack uuid=8befcca5-bfe1-4c83-8198-280d76ce2310 dt=0 age=-1.00 virtual=false mps=785.0 relative=(-0.000,-0.213,18.024)
+medium_bombrack  mps=999.750  FIRE tick=115 rack=medium_bombrack returned=true join=true rackAfter=radaraddon:rack   BIRTH tick=115 uuid=ed1a685d-7423-4604-87ca-a2d1b910f8ff age=0 pos=(1.5, 131.45, -2511.3852349855006) fresh=true full=false ticking=false
+  ROUND tick=117 dt=2 type=medium_bombtanshe uuid=ed1a685d-7423-4604-87ca-a2d1b910f8ff age=2 pos=(1.5, 130.80604962280347, -2560.461540788698) delta=49.0805 velocity=(-1.334708419958555E-16, -0.07638448891640381, -48.07480618307951) added=false removed=true
+  LOGICAL tick=117 dt=2 uuid=ed1a685d-7423-4604-87ca-a2d1b910f8ff virtual=true pos=(1.5, 130.80604962280347, -2560.461540788698) delta=49.0805 elapsed=0.050
+  服务端 dt=0..2：绘制 2 帧，原生/虚拟 2/0，航向偏移绝对值 0.151..0.317 格
+  客户端 age=0..2：绘制 1 帧，原生/虚拟 1/0，航向偏移绝对值 0.151..0.151 格
+  首样本 MODEL rack=medium_bombrack uuid=ed1a685d-7423-4604-87ca-a2d1b910f8ff dt=0 age=1.30 virtual=false mps=999.8 relative=(0.000,-0.456,-0.151)
+glidebombrack  mps=325.000  FIRE tick=144 rack=glidebombrack returned=true join=true rackAfter=radaraddon:rack   BIRTH tick=144 uuid=1412e4ea-25d5-4d00-9955-68648461811c age=0 pos=(2.5, 131.45, -3461.1590477637947) fresh=true full=false ticking=false
+  ROUND tick=146 dt=2 type=glidebombtanshe uuid=1412e4ea-25d5-4d00-9955-68648461811c age=2 pos=(2.500000000000001, 129.5321214302945, -3477.125088888579) delta=16.0808 velocity=(1.140588203911232E-15, -2.646553532627426, -15.66931022346525) added=false removed=true
+  LOGICAL tick=146 dt=2 uuid=1412e4ea-25d5-4d00-9955-68648461811c virtual=true pos=(2.500000000000002, 127.14992225545159, -3492.658977668856) delta=31.7921 elapsed=0.100
+  服务端 dt=0..2：绘制 7 帧，原生/虚拟 2/5，航向偏移绝对值 0.155..2.197 格
+  客户端 age=0..2：绘制 2 帧，原生/虚拟 1/1，航向偏移绝对值 0.169..0.213 格
+  首样本 MODEL rack=glidebombrack uuid=1412e4ea-25d5-4d00-9955-68648461811c dt=0 age=1.84 virtual=false mps=325.0 relative=(0.000,-0.646,-0.213)
+earthpenetratorbombrack  mps=435.000  FIRE tick=173 rack=earthpenetratorbombrack returned=true join=true rackAfter=radaraddon:rack   BIRTH tick=173 uuid=569bbe43-68a0-46b2-a680-8f5948683c52 age=0 pos=(3.5, 131.45, -5152.993400665) fresh=true full=false ticking=false
+  ROUND tick=175 dt=2 type=earthpenetratorbombtanshe uuid=569bbe43-68a0-46b2-a680-8f5948683c52 age=2 pos=(3.5, 130.6762323929677, -5196.546412153891) delta=43.5599 velocity=(0.0, -0.49382258134501283, -21.512061085965417) added=true removed=false
+  服务端 dt=0..2：绘制 4 帧，原生/虚拟 4/0，航向偏移绝对值 0.086..0.522 格
+  客户端 age=0..2：绘制 3 帧，原生/虚拟 3/0，航向偏移绝对值 0.086..0.199 格
+  首样本 MODEL rack=earthpenetratorbombrack uuid=569bbe43-68a0-46b2-a680-8f5948683c52 dt=0 age=0.74 virtual=false mps=435.0 relative=(-0.000,-0.260,-0.086)
+bombrack  mps=715.000  FIRE tick=202 rack=bombrack returned=true join=true rackAfter=radaraddon:rack   BIRTH tick=202 uuid=cfd9545e-04db-425d-af4e-11f530428f3e age=0 pos=(4.5, 131.45, -5689.805900165811) fresh=true full=false ticking=false
+  ROUND tick=204 dt=2 type=bombtanshe uuid=cfd9545e-04db-425d-af4e-11f530428f3e age=2 pos=(4.5, 130.79854422464658, -5725.138109534783) delta=35.3382 velocity=(8.416192055095513E-17, -0.5422648991773228, -34.83965078805362) added=false removed=true
+  LOGICAL tick=204 dt=2 uuid=cfd9545e-04db-425d-af4e-11f530428f3e virtual=true pos=(4.5, 130.79854422464658, -5725.138109534783) delta=35.3382 elapsed=0.050
+  服务端 dt=0..2：绘制 0 帧，原生/虚拟 0/0，航向偏移绝对值 无样本
+  客户端 age=0..2：绘制 0 帧，原生/虚拟 0/0，航向偏移绝对值 无样本
+
+mount   D:\5-hse-20261127\build\hse-bench\sustained-1128\win-z21pcl-seat-ground-mount\hse-carrier-candidate.txt
+SEAT 565, CAMERA_GAP 0, 最大水平模型偏差 0.0000 格
+END tick=211 shotsQualified=5/5 nativeAdvancedBy2=5/5
+jdam_1rack  mps=785.000  FIRE tick=69 rack=jdam_1rack returned=true join=true rackAfter=radaraddon:rack   BIRTH tick=69 uuid=6ed49e52-9129-4cf0-a41c-868e9df08919 age=0 pos=(0.5, 131.41666666679674, -1027.100520838052) fresh=true full=false ticking=false
+  ROUND tick=71 dt=2 type=jdam_1tanshe uuid=6ed49e52-9129-4cf0-a41c-868e9df08919 age=2 pos=(0.5, 130.64517216279955, -1105.2552866181875) delta=78.1586 velocity=(0.0, -0.48889261696827435, -38.22897403507704) added=true removed=false
+  服务端 dt=0..2：绘制 3 帧，原生/虚拟 3/0，航向偏移绝对值 0.018..0.520 格
+  客户端 age=0..2：绘制 1 帧，原生/虚拟 1/0，航向偏移绝对值 0.088..0.088 格
+  首样本 MODEL rack=jdam_1rack uuid=6ed49e52-9129-4cf0-a41c-868e9df08919 dt=0 age=0.76 virtual=false mps=785.0 relative=(-0.000,-0.267,-0.088)
+medium_bombrack  mps=999.676  FIRE tick=98 rack=medium_bombrack returned=true join=true rackAfter=radaraddon:rack   BIRTH tick=98 uuid=d6619737-691c-445e-99bb-905e1806811a age=0 pos=(1.5, 131.41666666282407, -2461.3994729928672) fresh=true full=false ticking=false
+  ROUND tick=100 dt=2 type=medium_bombtanshe uuid=d6619737-691c-445e-99bb-905e1806811a age=2 pos=(1.5, 130.7726970310553, -2510.4721908927363) delta=49.0769 velocity=(-1.3341225118775266E-16, -0.07651068178136997, -48.07135164742306) added=false removed=true
+  LOGICAL tick=100 dt=2 uuid=d6619737-691c-445e-99bb-905e1806811a virtual=true pos=(1.5, 130.7726970310553, -2510.4721908927363) delta=49.0769 elapsed=0.050
+  服务端 dt=0..2：绘制 2 帧，原生/虚拟 2/0，航向偏移绝对值 0.034..0.137 格
+  客户端 age=0..2：绘制 1 帧，原生/虚拟 1/0，航向偏移绝对值 0.137..0.137 格
+  首样本 MODEL rack=medium_bombrack uuid=d6619737-691c-445e-99bb-905e1806811a dt=0 age=1.18 virtual=false mps=999.7 relative=(-0.000,-0.414,-0.137)
+glidebombrack  mps=260.000  FIRE tick=127 rack=glidebombrack returned=true join=true rackAfter=radaraddon:rack   BIRTH tick=127 uuid=4af40194-2fdd-47f7-a37c-6a6aa34885cc age=0 pos=(2.5, 131.41666666090322, -4827.995622374117) fresh=true full=false ticking=false
+  ROUND tick=129 dt=2 type=glidebombtanshe uuid=4af40194-2fdd-47f7-a37c-6a6aa34885cc age=2 pos=(2.5, 129.96898437034497, -4840.841935115084) delta=12.9276 velocity=(8.786033250604955E-16, -2.0841229701942128, -12.627628256966835) added=false removed=true
+  LOGICAL tick=129 dt=2 uuid=4af40194-2fdd-47f7-a37c-6a6aa34885cc virtual=true pos=(2.5, 129.96898437034497, -4840.841935115084) delta=12.9276 elapsed=0.050
+  服务端 dt=0..2：绘制 3 帧，原生/虚拟 3/0，航向偏移绝对值 0.093..2.433 格
+  客户端 age=0..2：绘制 2 帧，原生/虚拟 2/0，航向偏移绝对值 0.093..0.230 格
+  首样本 MODEL rack=glidebombrack uuid=4af40194-2fdd-47f7-a37c-6a6aa34885cc dt=0 age=0.80 virtual=false mps=260.0 relative=(0.000,-0.281,-0.093)
+earthpenetratorbombrack  mps=997.601  FIRE tick=156 rack=earthpenetratorbombrack returned=true join=true rackAfter=radaraddon:rack   BIRTH tick=156 uuid=e6523809-2ae4-4b42-9e6f-7081caed7a05 age=0 pos=(3.5, 131.41666666090322, -7210.9332872089) fresh=true full=false ticking=false
+  ROUND tick=158 dt=2 type=earthpenetratorbombtanshe uuid=e6523809-2ae4-4b42-9e6f-7081caed7a05 age=2 pos=(3.5, 130.6465583457002, -7309.994893253013) delta=99.0646 velocity=(0.0, -0.4859240886763694, -48.16979798800572) added=true removed=false
+  服务端 dt=0..2：绘制 3 帧，原生/虚拟 3/0，航向偏移绝对值 0.182..0.227 格
+  客户端 age=0..2：绘制 2 帧，原生/虚拟 2/0，航向偏移绝对值 0.202..0.227 格
+  首样本 MODEL rack=earthpenetratorbombrack uuid=e6523809-2ae4-4b42-9e6f-7081caed7a05 dt=0 age=1.96 virtual=false mps=997.6 relative=(0.000,-0.688,-0.227)
+bombrack  mps=1000.000  FIRE tick=185 rack=bombrack returned=true join=true rackAfter=radaraddon:rack   BIRTH tick=185 uuid=b55b7050-a25d-4ff2-9dfc-a50596dde079 age=0 pos=(4.5, 131.41666666090322, -10427.141453893855) fresh=true full=false ticking=false
+  ROUND tick=187 dt=2 type=bombtanshe uuid=b55b7050-a25d-4ff2-9dfc-a50596dde079 age=2 pos=(4.5, 130.77279082460515, -10476.229725821651) delta=49.0925 velocity=(-1.3369377767620512E-16, -0.07590406855012084, -48.08626542363107) added=false removed=true
+  LOGICAL tick=187 dt=2 uuid=b55b7050-a25d-4ff2-9dfc-a50596dde079 virtual=true pos=(4.5, 130.77279082460515, -10476.229725821651) delta=49.0925 elapsed=0.050
+  服务端 dt=0..2：绘制 7 帧，原生/虚拟 2/5，航向偏移绝对值 0.184..42.145 格
+  客户端 age=0..2：绘制 0 帧，原生/虚拟 0/0，航向偏移绝对值 无样本
+  首样本 MODEL rack=bombrack uuid=b55b7050-a25d-4ff2-9dfc-a50596dde079 dt=0 age=2.08 virtual=false mps=1000.0 relative=(-0.000,-0.730,-0.184)
+
+shotsQualified 只统计出生处未生成、非完整且不 ticking 的样本；其余成功发射单独保留。相机未拍到的弹种或窗口不能用于视觉断言。服务端 dt=2 的位移按出生点计算，逻辑接管后的原生对象会保留最终坐标。
+
+测试探针 SHA-256 824712d28c2438b0dca4bd55a31cb0a3c82f678aa91bc230bf7dfaba49d608b2；本目录 seat-ground-probe-source.zip 为同一探针源码及构建脚本。仅在一次性世界加载，正式包内无探针。
+最终生产包 0.1.6.9 / 9a21dcb1da79 / dirty=false / SHA-256 fd3062732beee3c0ceb23d562018facd094ffd526b27785a0e1515d502b94c6f，三个核心均已封存。扩展协议 15。PCL/HseBackups/seat-ground-20261128-091523 保存旧包和启动设置。
+五发首个绘制样本均在服务端出生当拍。普通航弹首绘客户端 age=2.08，低于两拍的窗口未采到。中间轮捕获滑翔弹从原生切到虚拟模型；最终轮未覆盖所有弹种在过渡前两拍的虚拟绘制。此测试测的是画面位置、乘骑关系和游戏内位移，不作 TPS、FPS 或整个武器库的验收。
+普通航弹切到虚拟表示时，服务端 dt=1 的两个模型样本相对挂点沿航向为 +7.912、−5.531 格，均已超出客户端离架信息有效窗口。随后台架记录载机速度从 1000 降到 0 m/s；此时弹体和挂点应当分离，不能把两者距离直接当成渲染误差。该次交接的连续性仍待专门对照。
+PCL 正式进程 30584 带 --quickPlaySingleplayer「新的世界 (2)」启动。09:19:55.900 验证 build=9a21dcb1da79 dirty=false，09:21:02.439 服务端记录玩家登录。启动设置已和备份逐字节核对一致。
