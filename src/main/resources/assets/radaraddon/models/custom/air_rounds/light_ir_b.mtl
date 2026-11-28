@@ -1,0 +1,49 @@
+newmtl band_brown
+Kd 1 1 1
+d 1
+map_Kd radaraddon:block/air_rounds/light_ir_b_band_brown
+
+newmtl band_yellow
+Kd 1 1 1
+d 1
+map_Kd radaraddon:block/air_rounds/light_ir_b_band_yellow
+
+newmtl body_gray
+Kd 1 1 1
+d 1
+map_Kd radaraddon:block/air_rounds/light_ir_b_body_gray
+
+newmtl front_green
+Kd 1 1 1
+d 1
+map_Kd radaraddon:block/air_rounds/light_ir_b_front_green
+
+newmtl gray
+Kd 1 1 1
+d 1
+map_Kd radaraddon:block/air_rounds/light_ir_b_gray
+
+newmtl metal_dark
+Kd 1 1 1
+d 1
+map_Kd radaraddon:block/air_rounds/light_ir_b_nose
+
+newmtl seeker_window
+Kd 1 1 1
+d 1
+map_Kd radaraddon:block/air_rounds/light_ir_b_seeker_window
+
+newmtl text_black
+Kd 1 1 1
+d 1
+map_Kd radaraddon:block/air_rounds/light_ir_b_text_black
+
+newmtl wing_green
+Kd 1 1 1
+d 1
+map_Kd radaraddon:block/air_rounds/light_ir_b_wing_green
+
+newmtl yellowgreen
+Kd 1 1 1
+d 1
+map_Kd radaraddon:block/air_rounds/light_ir_b_yellowgreen

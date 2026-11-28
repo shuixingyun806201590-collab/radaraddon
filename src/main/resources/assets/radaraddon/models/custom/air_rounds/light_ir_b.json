@@ -1,0 +1,10 @@
+{
+  "loader": "forge:obj",
+  "model": "radaraddon:models/custom/air_rounds/light_ir_b.obj",
+  "automatic_culling": false,
+  "flip_v": true,
+  "shade_quads": true,
+  "textures": {
+    "particle": "radaraddon:block/air_rounds/light_ir_b_band_brown"
+  }
+}

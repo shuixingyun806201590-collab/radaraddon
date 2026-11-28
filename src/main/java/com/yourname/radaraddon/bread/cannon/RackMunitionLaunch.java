@@ -162,6 +162,7 @@ public final class RackMunitionLaunch {
 
 	@Nullable
 	private static AbstractArrow createArrow(ServerLevel sl, BlockState state, byte kind) {
+		if (AirRoundMount.fitted(state)) return AirRoundMount.create(state, sl);
 		AbstractArrow kg = com.yourname.radaraddon.munitions.kg.KgDrop.arrowFor(sl, state);
 		if (kg != null) return kg;
 		if (state.getBlock() instanceof com.yourname.radaraddon.pbk.PbkRackBlock rack)

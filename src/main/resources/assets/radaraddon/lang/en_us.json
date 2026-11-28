@@ -1,4 +1,10 @@
 {
+  "item.radaraddon.light_ir_a": "Light Short-Range IR Missile I",
+  "entity.radaraddon.light_ir_a": "Light Short-Range IR Missile I",
+  "item.radaraddon.light_ir_b": "Light Short-Range IR Missile II",
+  "entity.radaraddon.light_ir_b": "Light Short-Range IR Missile II",
+  "item.radaraddon.medium_radar_a": "Medium Radar Air-to-Air Missile",
+  "entity.radaraddon.medium_radar_a": "Medium Radar Air-to-Air Missile",
   "item.radaraddon.agm154a": "Air-Launched Medium Cluster Cruise Missile",
   "entity.radaraddon.agm154a": "Air-Launched Medium Cluster Cruise Missile",
   "block.radaraddon.agm154a_rack": "Air-Launched Medium Cluster Cruise Missile Rack",

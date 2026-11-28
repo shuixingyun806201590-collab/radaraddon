@@ -1,0 +1,29 @@
+newmtl body
+Kd 1 1 1
+d 1
+map_Kd radaraddon:block/air_rounds/medium_radar_a_body
+
+newmtl nose_white
+Kd 1 1 1
+d 1
+map_Kd radaraddon:block/air_rounds/medium_radar_a_nose_white
+
+newmtl nozzle_cone_gray
+Kd 1 1 1
+d 1
+map_Kd radaraddon:block/air_rounds/medium_radar_a_nozzle_cone_gray
+
+newmtl ring_black
+Kd 1 1 1
+d 1
+map_Kd radaraddon:block/air_rounds/medium_radar_a_ring_black
+
+newmtl ring_orange_red
+Kd 1 1 1
+d 1
+map_Kd radaraddon:block/air_rounds/medium_radar_a_ring_orange_red
+
+newmtl ring_yellow
+Kd 1 1 1
+d 1
+map_Kd radaraddon:block/air_rounds/medium_radar_a_ring_yellow

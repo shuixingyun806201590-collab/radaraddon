@@ -1,0 +1,10 @@
+{
+  "loader": "forge:obj",
+  "model": "radaraddon:models/custom/air_rounds/medium_radar_a.obj",
+  "automatic_culling": false,
+  "flip_v": true,
+  "shade_quads": true,
+  "textures": {
+    "particle": "radaraddon:block/air_rounds/medium_radar_a_body"
+  }
+}

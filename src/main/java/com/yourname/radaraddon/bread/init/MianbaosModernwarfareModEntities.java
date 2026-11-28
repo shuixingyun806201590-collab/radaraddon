@@ -97,6 +97,9 @@ public static final RegistryObject<EntityType<MissiletansheEntity>> MISSILETANSH
 			EntityType.Builder.<MissiletansheEntity>of(MissiletansheEntity::new, MobCategory.MISC).setCustomClientFactory(MissiletansheEntity::new).setShouldReceiveVelocityUpdates(true).setTrackingRange(128).setUpdateInterval(1).sized(0.5f, 0.5f));
 public static final RegistryObject<EntityType<BombtansheEntity>> BOMBTANSHE = register("bombtanshe",
 			EntityType.Builder.<BombtansheEntity>of(BombtansheEntity::new, MobCategory.MISC).setCustomClientFactory(BombtansheEntity::new).setShouldReceiveVelocityUpdates(true).setTrackingRange(512).setUpdateInterval(1).sized(0.5f, 0.5f));
+public static final RegistryObject<EntityType<Missile2tansheEntity>> MEDIUM_RADAR_A = register("medium_radar_a",
+            EntityType.Builder.<Missile2tansheEntity>of(Missile2tansheEntity::new, MobCategory.MISC).setShouldReceiveVelocityUpdates(true)
+                    .setTrackingRange(128).setUpdateInterval(1).sized(0.5f, 0.5f));
 public static final RegistryObject<EntityType<Missile2tansheEntity>> MISSILE_2TANSHE = register("missile_2tanshe",
 			EntityType.Builder.<Missile2tansheEntity>of(Missile2tansheEntity::new, MobCategory.MISC).setCustomClientFactory(Missile2tansheEntity::new).setShouldReceiveVelocityUpdates(true).setTrackingRange(128).setUpdateInterval(1).sized(0.5f, 0.5f));
 public static final RegistryObject<EntityType<Jdam1tansheEntity>> JDAM_1TANSHE = register("jdam_1tanshe",
@@ -105,8 +108,14 @@ public static final RegistryObject<EntityType<ClusterbombtansheEntity>> CLUSTERB
 			.setCustomClientFactory(ClusterbombtansheEntity::new).setShouldReceiveVelocityUpdates(true).setTrackingRange(512).setUpdateInterval(1).sized(0.5f, 0.5f));
 public static final RegistryObject<EntityType<LittlebombEntity>> LITTLEBOMB = register("littlebomb",
 			EntityType.Builder.<LittlebombEntity>of(LittlebombEntity::new, MobCategory.MISC).setCustomClientFactory(LittlebombEntity::new).setShouldReceiveVelocityUpdates(true).setTrackingRange(128).setUpdateInterval(1).sized(0.5f, 0.5f));
+public static final RegistryObject<EntityType<Closemissile1tansheEntity>> LIGHT_IR_A = register("light_ir_a",
+            EntityType.Builder.<Closemissile1tansheEntity>of(Closemissile1tansheEntity::new, MobCategory.MISC).setShouldReceiveVelocityUpdates(true)
+                    .setTrackingRange(128).setUpdateInterval(1).sized(0.5f, 0.5f));
 public static final RegistryObject<EntityType<Closemissile1tansheEntity>> CLOSEMISSILE_1TANSHE = register("closemissile_1tanshe", EntityType.Builder.<Closemissile1tansheEntity>of(Closemissile1tansheEntity::new, MobCategory.MISC)
 			.setCustomClientFactory(Closemissile1tansheEntity::new).setShouldReceiveVelocityUpdates(true).setTrackingRange(128).setUpdateInterval(1).sized(0.5f, 0.5f));
+public static final RegistryObject<EntityType<Closemissile2tansheEntity>> LIGHT_IR_B = register("light_ir_b",
+            EntityType.Builder.<Closemissile2tansheEntity>of(Closemissile2tansheEntity::new, MobCategory.MISC).setShouldReceiveVelocityUpdates(true)
+                    .setTrackingRange(128).setUpdateInterval(1).sized(0.5f, 0.5f));
 public static final RegistryObject<EntityType<Closemissile2tansheEntity>> CLOSEMISSILE_2TANSHE = register("closemissile_2tanshe", EntityType.Builder.<Closemissile2tansheEntity>of(Closemissile2tansheEntity::new, MobCategory.MISC)
 			.setCustomClientFactory(Closemissile2tansheEntity::new).setShouldReceiveVelocityUpdates(true).setTrackingRange(128).setUpdateInterval(1).sized(0.5f, 0.5f));
 public static final RegistryObject<EntityType<Farmissile1tansheEntity>> FARMISSILE_1TANSHE = register("farmissile_1tanshe", EntityType.Builder.<Farmissile1tansheEntity>of(Farmissile1tansheEntity::new, MobCategory.MISC)

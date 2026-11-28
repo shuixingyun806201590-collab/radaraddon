@@ -1,0 +1,14 @@
+{
+  "loader": "forge:composite",
+  "textures": {
+    "particle": "radaraddon:block/air_rounds/rail"
+  },
+  "children": {
+    "pylon": {
+      "parent": "radaraddon:custom/air_rounds/single_rail"
+    },
+    "round": {
+      "parent": "radaraddon:custom/air_rounds/medium_radar_a"
+    }
+  }
+}

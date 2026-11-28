@@ -1,4 +1,10 @@
 {
+  "item.radaraddon.light_ir_a": "轻型近距红外空空导弹一型",
+  "entity.radaraddon.light_ir_a": "轻型近距红外空空导弹一型",
+  "item.radaraddon.light_ir_b": "轻型近距红外空空导弹二型",
+  "entity.radaraddon.light_ir_b": "轻型近距红外空空导弹二型",
+  "item.radaraddon.medium_radar_a": "中型中距雷达空空导弹",
+  "entity.radaraddon.medium_radar_a": "中型中距雷达空空导弹",
   "item.radaraddon.agm154a": "空射中型集束巡航导弹",
   "entity.radaraddon.agm154a": "空射中型集束巡航导弹",
   "block.radaraddon.agm154a_rack": "挂架（空射中型集束巡航导弹）",

@@ -26,11 +26,40 @@ def atlas():
     d.rectangle((124, 0, 127, 31), fill="#68747d")
     for y, end in ((12,46), (14,43), (16,48)):
         d.line((36,y,end,y), fill="#525f69")
-    d.rectangle((0,32,127,69), fill="#a7b3b9")
-    d.rectangle((0,63,127,66), fill="#88969f")
-    d.rectangle((0,67,127,69), fill="#65747f")
-    d.rectangle((0,70,127,98), fill="#788894")
-    d.rectangle((0,99,127,127), fill="#505e69")
+    # Group pixels into flush service panels. The lower/right edges carry one shade of occlusion.
+    for x0,x1 in [(22,55),(62,98)]:
+        d.rectangle((x0,7,x1,24),fill="#83949e")
+        d.rectangle((x0+1,8,x1-1,22),fill="#9eaeb6")
+        d.line((x0+2,8,x1-3,8),fill="#b8c4c8")
+        for u in (x0+2,x1-3):
+            for v in (10,20):
+                d.point((u,v),fill="#657781")
+        d.rectangle((x0+6,12,x0+13,13),fill="#687d88")
+        d.rectangle((x0+7,14,x0+13,14),fill="#bbc5c5")
+    for x in (11,15,19):
+        d.rectangle((x,14,x+1,19),fill="#5d717d")
+        d.line((x+2,15,x+2,19),fill="#b5c3c6")
+    # Each wing uses this entire panel from root to tip, including an offset hinge shadow.
+    d.rectangle((0,32,127,69),fill="#a4b2ba")
+    d.rectangle((0,32,8,69),fill="#73868f")
+    d.rectangle((9,32,12,69),fill="#8799a2")
+    d.line((13,32,13,69),fill="#bdc9ce")
+    d.rectangle((0,33,127,35),fill="#becad0")
+    d.rectangle((0,60,127,67),fill="#91a1ab")
+    d.line((0,59,127,59),fill="#72858f")
+    d.line((0,68,127,68),fill="#667c89")
+    for x in (24,65,103):
+        d.line((x,37,x,58),fill="#8999a3")
+        d.line((x+1,38,x+1,55),fill="#b5c2c7")
+    for x in (22,39,79,108):
+        d.rectangle((x,54,x+2,56),fill="#b7c5cb")
+        d.line((x,56,x+2,56), fill="#738691")
+    d.rectangle((0,70,127,98),fill="#8395a1")
+    d.rectangle((0,81,127,83),fill="#a7b7bf")
+    d.rectangle((0,92,127,98),fill="#677b88")
+    d.rectangle((0,99,127,127),fill="#677986")
+    d.line((0,108,127,108),fill="#94a4aa")
+    d.line((0,115,127,115),fill="#485d69")
     image.save(ASSETS / "textures/block/agm154a.png")
 
 
@@ -63,10 +92,15 @@ class Mesh:
             for x,y,z in pts:
                 if texture == "hull":
                     u = 2 + (z+2.04)*30
-                    v = 15 - y*64
+                    v = 15 + x*45 if abs(normal[1]) > abs(normal[0]) else 15 - y*64
                 elif texture == "wing":
-                    u = 8 + (z+2.04)*24
-                    v = 35 + abs(x)*21
+                    if self.deployed:
+                        u = 3 + 89*(abs(x)-.12)
+                        lead = .37 - .40*(abs(x)-.12)
+                        v = min(68,max(33,34 + (lead-z)*71))
+                    else:
+                        u = 3 + 63*(.43-z)
+                        v = min(68,max(33,33+(abs(x)-.09)*175))
                 else:
                     u = 16 + (z+2.04)*22
                     v = (82 if texture == "fin" else 111) - y*18
@@ -109,6 +143,15 @@ def model(deployed):
             tail=[(.14,.09,-1.39),(.44,.30,-1.82),(.43,.29,-1.99),(.17,.11,-1.84)]
             mesh.plate(name+"_"+label+"_tail",[(side*x,y*vertical,z) for x,y,z in tail],
                        (0,.029,0),"fin")
+        # Flush cheek covers have a clipped forward corner and a narrow shaded lower lip.
+        cheek = [(side*.239,-.048,-1.16),(side*.239,-.048,.76),
+                 (side*.239,.014,.87),(side*.239,.068,.71),(side*.239,.068,-1.16)]
+        mesh.plate(name+"_service_cover",cheek,(side*.021,0,0),"hull")
+        for z in (-.23,.21):
+            # Low hinge covers clear the folded wing and break up its broad upper face.
+            hinge=[(side*.075,.20,z-.085),(side*.17,.20,z-.085),
+                   (side*.17,.20,z+.055),(side*.13,.20,z+.085),(side*.075,.20,z+.085)]
+            mesh.plate(name+"_hinge_"+("aft" if z<0 else "front"),hinge,(0,.025,0),"metal")
     mesh.plate("dorsal_spine",[(-.095,.196,.77),(.095,.196,.77),(.075,.196,-1.04),(-.075,.196,-1.04)],
                (0,.036,0),"fin")
     for z,label in [(-.26,"aft"),(.28,"forward")]:

@@ -40,7 +40,8 @@ public class CloseMissileexplodeProcedure {
 			{com.yourname.radaraddon.destruction.TerminalDiag.declined(immediatesourceentity,"already_claimed",x,y,z);return;}
 		if (world instanceof ServerLevel bioLevel
 				&& com.yourname.radaraddon.ai.BvrBioBurst.tryBurst(immediatesourceentity, bioLevel, x, y, z)) {
-			com.yourname.radaraddon.munitions.TaovHeBlast.strike(world, immediatesourceentity, x, y, z, 16.0F, false);
+		float blockPower = com.yourname.radaraddon.bread.cannon.AirRoundMount.blockPower(immediatesourceentity, 16.0F);
+			com.yourname.radaraddon.munitions.TaovHeBlast.strike(world, immediatesourceentity, x, y, z, blockPower, false);
 			return;
 		}
 		if (!com.yourname.radaraddon.destruction.WeaponDestruction.beginTerminal(immediatesourceentity, new Vec3(x,y,z), 4)) return;
