@@ -16,10 +16,12 @@ final class MunitionDisplayTrack {
     double x, y, z;
     double shownX, shownY, shownZ;
     private double shownAt=Double.NaN;
+    private double lastReceiptTime;
     final Quaternionf rotation = new Quaternionf();
     final Quaternionf nextRotation = new Quaternionf();
 
     void update(MunitionSnapshot state, long serverTick, long clientTick, double clock) {
+        lastReceiptTime=clock;
         if (current == null) {
             older = null;
             previous = state;
@@ -69,7 +71,7 @@ final class MunitionDisplayTrack {
         double horizon=Math.max(2,Math.min(12,currentTick-previousTick));
         boolean waiting=previousTick<currentTick && previous.x()==current.x()
                 && previous.y()==current.y() && previous.z()==current.z();
-        if ((waiting && speed>0.01) || presentationTime(clock)>currentTick+horizon) {
+        if ((waiting && speed>0.01) || clock-lastReceiptTime>2*horizon+1) {
             // During a short terrain or packet wait keep the last displayed position. Repeated
             // authoritative coordinates must not pull a just-released model back to the rack.
             return;

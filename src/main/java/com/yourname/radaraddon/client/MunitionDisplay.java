@@ -83,6 +83,7 @@ public final class MunitionDisplay {
             TRACKS.remove(removal.id());
             REMOVED.put(removal.id(), new MunitionDisplayStamp(removal.generation(), packet.tick(), now));
         }
+        double receiptTime = renderTime(0);
         for (MunitionSnapshot snapshot : packet.snapshots()) {
             if (!snapshot.valid()) continue;
             MunitionDisplayStamp stamp = REMOVED.get(snapshot.id());
@@ -92,7 +93,7 @@ public final class MunitionDisplay {
             // A logical identity cannot change type, even across representation generations.
             if(track!=null && track.current.kind()!=snapshot.kind())continue;
             if (track == null) { track = new MunitionDisplayTrack(); TRACKS.put(snapshot.id(), track); }
-            track.update(snapshot, packet.tick(), now, sampleTime(0));
+            track.update(snapshot, packet.tick(), now, receiptTime);
             HELD_ENTITIES.remove(snapshot.id());
             REMOVED.remove(snapshot.id());
         }

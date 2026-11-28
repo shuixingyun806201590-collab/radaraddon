@@ -48,7 +48,7 @@ public final class FarMunitionPass {
         // Test in eye units: clip.z and clip.w become nearly indistinguishable at range.
         float far=projection.m32()/(projection.m22()+1);
         float pad=(float)Math.max(16,extent);
-        boolean visible=far>0 && clip.w>far+pad && clip.w<FAR-pad
+        boolean visible=far>0 && clip.w+extent>=far && clip.w>pad && clip.w<FAR-pad
                 && Math.abs(clip.x)<clip.w+pad*Math.abs(projection.m00())
                 && Math.abs(clip.y)<clip.w+pad*Math.abs(projection.m11());
         if(visible){

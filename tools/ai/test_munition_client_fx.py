@@ -207,6 +207,13 @@ public class FxHarness {
     swap.present(time,(time-1)*42.5,0,0,null);
     check(swap.shownX>last && swap.shownX-last<15,"each high-speed handoff frame advances without snapping");
   }
+  var late=new MunitionDisplayTrack();
+  late.update(new MunitionSnapshot(rocket,1,1,-1,true,0,0,0,850,0,0,0,0,0,1),100,100,120);
+  late.present(120,0,0,0,null);
+  late.present(120.5,0,0,0,null);
+  check(late.shownX>5,"fresh packet still moves when the integrated server runs behind the render clock");
+  late.present(130,0,0,0,null);double held=late.shownX;
+  late.present(132,0,0,0,null);check(late.shownX==held,"unreceived packet cannot drift indefinitely");
   accept(row(bomb,1,0,-1,true),100);accept(row(rocket,1,1,-1,true),100);tick(0);
   check(mc.sounds.active()==1,"virtual bomb sound does not require level.getEntity");
   check(mc.level.flame==1 && mc.level.smoke==1,"virtual rocket emits before any render");
