@@ -132,9 +132,11 @@ public final class NukeSpectacleRenderer {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.level == null || mc.player == null || msg == null) return;
 		double range = WeaponSpectacle.rangeOf(msg.kind);
-		double dist = Math.sqrt(mc.player.distanceToSqr(msg.x, msg.y, msg.z));
-		if (dist > range) return;
-		if (msg.playAudio) playBoom(mc, msg.kind, msg.x, msg.y, msg.z, dist, range);
+		double distanceSquared = com.yourname.radaraddon.vs2.VsPhysics.viewerPosition(mc.player).distanceToSqr(msg.x, msg.y, msg.z);
+		double dist = Math.sqrt(distanceSquared);
+		if (dist > range && (msg.kind == WeaponSpectacle.NUKE
+				|| com.yourname.radaraddon.munition.runtime.net.MunitionSyncPolicy.interval(distanceSquared, true) == 0)) return;
+		if (msg.playAudio && dist <= range) playBoom(mc, msg.kind, msg.x, msg.y, msg.z, dist, range);
 		RandomSource rng = RandomSource.create(
 				Float.floatToIntBits((float) (msg.x + msg.z)) ^ mc.level.getGameTime());
 		boolean farPull = dist >= NEAR_PARTICLE_RANGE;

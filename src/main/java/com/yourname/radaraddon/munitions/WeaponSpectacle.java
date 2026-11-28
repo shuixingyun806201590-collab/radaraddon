@@ -2,6 +2,9 @@ package com.yourname.radaraddon.munitions;
 
 import com.yourname.radaraddon.network.NukeSpectaclePacket;
 import com.yourname.radaraddon.network.RadarAddonNetwork;
+import com.yourname.radaraddon.BreadMissileVsSafety;
+import com.yourname.radaraddon.munition.runtime.net.MunitionNetwork;
+import com.yourname.radaraddon.munition.runtime.net.MunitionSyncPolicy;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -42,7 +45,7 @@ public final class WeaponSpectacle {
 			}
 		}
 		byte kind = kindOf(src);
-		broadcast(world, x, y, z, kind, powerOf(src, kind));
+		broadcastFrom(world, x, y, z, kind, powerOf(src, kind), true, src);
 	}
 
 	public static void fromClass(LevelAccessor world, double x, double y, double z, @Nullable String className) {
@@ -64,6 +67,11 @@ public final class WeaponSpectacle {
 	/** A weapon-specific sound can replace the two generic audio layers without changing effects. */
 	public static void broadcast(LevelAccessor world, double x, double y, double z, byte kind, float power,
 			boolean playAudio) {
+		broadcastFrom(world, x, y, z, kind, power, playAudio, null);
+	}
+
+	private static void broadcastFrom(LevelAccessor world, double x, double y, double z, byte kind, float power,
+			boolean playAudio, @Nullable Entity source) {
 		if (!(world instanceof ServerLevel sl) || sl.isClientSide()) return;
 		if (!Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z)) return;
 		long tick = sl.getGameTime();
@@ -77,9 +85,16 @@ public final class WeaponSpectacle {
 		double r2 = range * range;
 		Vec3 at = new Vec3(x, y, z);
 		NukeSpectaclePacket pkt = new NukeSpectaclePacket(x, y, z, kind, playAudio);
+		long carrier = source == null ? 0 : BreadMissileVsSafety.launchShipId(source);
 		for (ServerPlayer p : sl.players()) {
-			if (com.yourname.radaraddon.vs2.VsPhysics.viewerPosition(p).distanceToSqr(at) > r2) continue;
-			RadarAddonNetwork.sendToClient(p, pkt);
+			double distance = com.yourname.radaraddon.vs2.VsPhysics.viewerPosition(p).distanceToSqr(at);
+			if (distance <= r2) {
+				RadarAddonNetwork.sendToClient(p, pkt);
+			} else if (kind != NUKE && source != null && MunitionSyncPolicy.interval(distance, true) != 0
+					&& ((source instanceof net.minecraft.world.entity.projectile.Projectile round && round.getOwner() == p)
+					|| (carrier > 0 && MunitionNetwork.mountedShip(p) == carrier))) {
+				RadarAddonNetwork.sendToClient(p, new NukeSpectaclePacket(x, y, z, kind, false));
+			}
 		}
 		// SMALL（空空/火箭等）只走 spectacle 火球。Warium 冲击环+破片会在齐射后把客户端粒子堆满十几秒。
 		if (kind != NUKE && kind != SMALL) {
