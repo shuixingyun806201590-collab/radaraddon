@@ -53,7 +53,7 @@ public final class CreativeSubTabRules {
 		explicit(CreativeSubTab.GUNS, "mortar", "beam_pd", "naval_built_up_chamber", "naval_screw_lock");
 		explicit(CreativeSubTab.MISSILES, "aim260a", "aim54c", "gbu57", "mk62_quickstrike", "p15_termit",
 				"p800_oniks", "p800_canister", "r37m", "rgm84_harpoon", "rim162_essm", "rim7_sea_sparrow", "s25o",
-				"sea_sparrow_quad", "searam", "spbe_k", "vikhr", "vikhr_apu6", "pbk500", "ld10", "tnt",
+				"sea_sparrow_quad", "searam", "spbe_k", "vikhr", "vikhr_apu6", "pbk500", "agm154a", "ld10", "tnt",
 				"tn_tdetonater", "c4_item", "c4_item_2", "ur77_line_charge", "naval_ap_shot",
 				"naval_powder_charge", "warium_frag", "caisson", "cluster_munition", "cannon_missile", "medium_ai_mmissile_2",
 				"smokelauncherammo");
@@ -102,7 +102,7 @@ public final class CreativeSubTabRules {
 		section(CreativeSubTab.SENSORS, "console", "console", "display", "#hud", "terminal", "radio", "changer");
 		section(CreativeSubTab.SENSORS, "fc", "fire_computer", "ballistic", "weaponcontrol", "firesupport");
 		section(CreativeSubTab.SENSORS, "ai", "#ai", "brain", "_core");
-		section(CreativeSubTab.MISSILES, "bomb", "bomb", "jdam", "#fab", "#kg", "pbk", "gbu", "mk62", "munition", "spbe");
+		section(CreativeSubTab.MISSILES, "bomb", "bomb", "jdam", "#fab", "#kg", "pbk", "agm154a", "gbu", "mk62", "munition", "spbe");
 		section(CreativeSubTab.MISSILES, "rocket", "rocket");
 		section(CreativeSubTab.MISSILES, "naval", "torpedo", "$mine", "#mine", "airmine", "mine_");
 		section(CreativeSubTab.MISSILES, "part", "ordinance", "warhead", "thruster", "fuel_tank", "_update", "canister");

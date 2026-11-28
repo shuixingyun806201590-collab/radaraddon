@@ -134,11 +134,10 @@ public final class RackLoadMap {
 
 	@Nullable
 	static Block nextBlockUncached(Block cur, Item item) {
-		if (cur == MianbaosModernwarfareModBlocks.RACK.get()
-				&& item == com.yourname.radaraddon.pbk.PbkContent.BOMB)
-			return com.yourname.radaraddon.pbk.PbkContent.RACK;
 		// empty universal pylon
 		if (cur == MianbaosModernwarfareModBlocks.RACK.get()) {
+			if (item == com.yourname.radaraddon.pbk.PbkContent.BOMB) return com.yourname.radaraddon.pbk.PbkContent.RACK;
+			if (item == com.yourname.radaraddon.pbk.PbkContent.JSOW) return com.yourname.radaraddon.pbk.PbkContent.JSOW_RACK;
 			if (item == MianbaosModernwarfareModItems.LASER_GUIDED_MISSILE.get()) {
 				return MianbaosModernwarfareModBlocks.LASER_GUIDED_MISSILE_RACK.get();
 			}

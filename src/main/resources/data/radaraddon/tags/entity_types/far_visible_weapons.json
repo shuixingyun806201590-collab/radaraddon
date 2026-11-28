@@ -203,6 +203,10 @@
       "required": false
     },
     {
+      "id": "radaraddon:agm154a",
+      "required": false
+    },
+    {
       "id": "radaraddon:pbk500",
       "required": false
     },

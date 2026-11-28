@@ -1,4 +1,7 @@
 {
+  "item.radaraddon.agm154a": "AGM-154A JSOW Cluster Glide Bomb",
+  "entity.radaraddon.agm154a": "AGM-154A JSOW Cluster Glide Bomb",
+  "block.radaraddon.agm154a_rack": "AGM-154A JSOW Loaded Rack",
   "block.radaraddon.heli_ircm_pod": "Gimbal Pod (Decorative)",
   "block.radaraddon.heli_ircm_wingtip_left": "Left Wingtip Pod (Decorative)",
   "block.radaraddon.heli_ircm_wingtip_right": "Right Wingtip Pod (Decorative)",

@@ -1,4 +1,7 @@
 {
+  "item.radaraddon.agm154a": "AGM-154A JSOW 集束滑翔弹",
+  "entity.radaraddon.agm154a": "AGM-154A JSOW 集束滑翔弹",
+  "block.radaraddon.agm154a_rack": "挂架（AGM-154A JSOW）",
   "block.radaraddon.heli_ircm_pod": "球头吊舱（外观）",
   "block.radaraddon.heli_ircm_wingtip_left": "翼尖吊舱（左，外观）",
   "block.radaraddon.heli_ircm_wingtip_right": "翼尖吊舱（右，外观）",

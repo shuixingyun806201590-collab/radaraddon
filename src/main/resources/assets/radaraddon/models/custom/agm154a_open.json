@@ -1,0 +1,10 @@
+{
+  "loader": "forge:obj",
+  "model": "radaraddon:models/custom/agm154a_open.obj",
+  "automatic_culling": false,
+  "flip_v": false,
+  "shade_quads": true,
+  "textures": {
+    "particle": "radaraddon:block/agm154a"
+  }
+}

@@ -164,8 +164,8 @@ public final class RackMunitionLaunch {
 	private static AbstractArrow createArrow(ServerLevel sl, BlockState state, byte kind) {
 		AbstractArrow kg = com.yourname.radaraddon.munitions.kg.KgDrop.arrowFor(sl, state);
 		if (kg != null) return kg;
-		if (state.getBlock() == com.yourname.radaraddon.pbk.PbkContent.RACK)
-			return new com.yourname.radaraddon.pbk.PbkBombEntity(com.yourname.radaraddon.pbk.PbkContent.BOMB_ENTITY, sl);
+		if (state.getBlock() instanceof com.yourname.radaraddon.pbk.PbkRackBlock rack)
+			return rack.createRound(sl);
 		if (state.getBlock() == MianbaosModernwarfareModBlocks.TV_GUIDED_MISSILE_RACK.get()) {
 			return new TvguidedtansheEntity(MianbaosModernwarfareModEntities.TV_GUIDED_TANSHE.get(), sl);
 		}

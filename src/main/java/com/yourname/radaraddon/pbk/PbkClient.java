@@ -14,11 +14,13 @@ public final class PbkClient {
     }
     @SubscribeEvent public static void entities(EntityRenderersEvent.RegisterRenderers e){
         e.registerEntityRenderer(PbkContent.BOMB_ENTITY,PbkRenderer::new);
+        e.registerEntityRenderer(PbkContent.JSOW_ENTITY, PbkRenderer::new);
         e.registerEntityRenderer(PbkContent.SUB_ENTITY,PbkRenderer::new);
     }
     @SubscribeEvent public static void models(ModelEvent.RegisterAdditional e){
         e.register(PbkContent.id("custom/pbk500"));e.register(PbkContent.id("custom/spbe_k"));
         e.register(PbkContent.id("custom/pbk_core"));
+        e.register(PbkContent.id("custom/agm154a_open"));
         for(int i=0;i<4;i++)e.register(PbkContent.id("custom/pbk_panel_"+i));
     }
     @SubscribeEvent public static void particles(RegisterParticleProvidersEvent e){
