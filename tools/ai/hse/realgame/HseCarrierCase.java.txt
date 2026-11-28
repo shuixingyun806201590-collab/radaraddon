@@ -56,7 +56,8 @@ import net.minecraftforge.registries.ForgeRegistries;
 public final class HseCarrierCase {
     private static final String ROLE = System.getProperty("hse.carrier", "");
     private static final boolean ENABLED = ROLE.equals("base") || ROLE.equals("candidate");
-    private static final boolean SUSTAINED = Boolean.getBoolean("hse.carrier.sustained");
+    private static final boolean EYE_FLUID = Boolean.getBoolean("hse.carrier.eyeFluid");
+    private static final boolean SUSTAINED = EYE_FLUID || Boolean.getBoolean("hse.carrier.sustained");
     private static final String[] RACK = {"far_missile_1rack", "agm_missile_1rack", "close_missile_2rack", "cruisemissilerack", "bombrack"};
     private static final String[] ROUND = {"farmissile_1tanshe", "agm_1tanshe", "closemissile_2tanshe", "cruisemissiletanshe", "bombtanshe"};
     private static final Set<Long> freshRegions = new HashSet<>();
@@ -160,7 +161,7 @@ public final class HseCarrierCase {
                 sampleFlight(level, player);
             }
             if (age > 220 && !flying) finish("INCOMPLETE seat/camera/ship did not become ready");
-            else if (age >= 1500) finish("INCOMPLETE flight timeout");
+            else if (age >= (EYE_FLUID ? 3200 : 1500)) finish("INCOMPLETE flight timeout");
             else if (age % 20 == 0) flush();
         } catch (Exception | LinkageError ex) {
             finish("ERROR " + ex);
@@ -246,7 +247,7 @@ public final class HseCarrierCase {
         return level.m_7726_().m_7131_(at.m_123341_() >> 4, at.m_123343_() >> 4) != null;
     }
 
-    private static void sampleFlight(ServerLevel level, ServerPlayer player) {
+    private static void sampleFlight(ServerLevel level, ServerPlayer player) throws Exception {
         Vec3 vel = VsPhysics.linearVelocity(ship);
         double mps = Math.hypot(vel.f_82479_, vel.f_82481_);
         BlockPos rack = yard.m_7918_(index, 0, 0);
@@ -304,7 +305,12 @@ public final class HseCarrierCase {
                 break;
             }
         }
-        if (SUSTAINED && dt >= 140) {
+        if (EYE_FLUID && ContraptionEyeCase.due(dt)) {
+            BlockPos cellOnShip = yard.m_7918_(1, 2, 1);
+            Vec3 atWorld = VsPhysics.pointToWorld(ship, Vec3.m_82512_(cellOnShip), false);
+            ContraptionEyeCase.check(level, dt, cellOnShip, atWorld);
+        }
+        if (SUSTAINED && dt >= (EYE_FLUID ? 2850 : 140)) {
             finish("END");
             return;
         }

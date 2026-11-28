@@ -1,0 +1,96 @@
+package hsebench;
+
+import java.lang.reflect.Method;
+import java.util.Locale;
+import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.common.ForgeMod;
+import net.minecraftforge.registries.ForgeRegistries;
+
+final class ContraptionEyeCase {
+    private static Entity structure;
+    private static Method update;
+    private static final double EYE_OFFSET = 0.1111111119389534d;
+
+    private static void moveEye(Vec3 target) {
+        double height = structure.m_20188_() - structure.m_20186_();
+        structure.m_6034_(target.f_82479_, target.f_82480_ - height + EYE_OFFSET, target.f_82481_);
+    }
+
+    private static boolean full(ServerLevel level, BlockPos at) {
+        return level.m_7726_().m_7131_(at.m_123341_() >> 4, at.m_123343_() >> 4) != null;
+    }
+
+    private static String fluid(String label, ServerLevel level, Vec3 from, BlockPos observed) throws Exception {
+        moveEye(from);
+        boolean before = full(level, observed);
+        long start = System.nanoTime();
+        update.invoke(structure);
+        long elapsed = System.nanoTime() - start;
+        boolean after = full(level, observed);
+        String kind = structure.getEyeInFluidType() == ForgeMod.WATER_TYPE.get() ? "water" :
+                structure.getEyeInFluidType() == ForgeMod.EMPTY_TYPE.get() ? "empty" : "other";
+        System.out.printf(Locale.ROOT, "EYE %s before=%s after=%s fluid=%s elapsedMs=%.3f%n",
+                label, before, after, kind, elapsed * 1e-6);
+        return kind;
+    }
+
+    private static BlockState block(String id) {
+        return ForgeRegistries.BLOCKS.getValue(new ResourceLocation("minecraft", id)).m_49966_();
+    }
+
+    static boolean due(int tick) {
+        return tick == 120 || tick >= 500 && tick <= 2500 && tick % 250 == 0;
+    }
+
+    static void check(ServerLevel level, int dt, BlockPos deck, Vec3 worldEye) throws Exception {
+        if (structure == null) {
+            structure = ForgeRegistries.ENTITY_TYPES.getValue(new ResourceLocation("create", "stationary_contraption")).m_20615_(level);
+            update = Entity.class.getDeclaredMethod("m_20323_");
+            update.setAccessible(true);
+        }
+        Vec3 shipEye = Vec3.m_82512_(deck);
+        BlockPos world = BlockPos.m_274446_(worldEye);
+        if (dt == 120) {
+            // Air in the ship and water in the transformed world cell isolates the VS callback.
+            BlockState saved = level.m_8055_(world);
+            BlockPos direct = world.m_7918_(48, 0, 0);
+            Vec3 center = Vec3.m_82512_(direct);
+            BlockPos above = world.m_7918_(0, 1, 0);
+            BlockState savedAbove = level.m_8055_(above);
+            BlockState savedDirect = level.m_8055_(direct);
+            BlockState shipSaved = level.m_8055_(deck);
+            try {
+                level.m_7731_(deck, block("air"), 2);
+                level.m_7731_(world, block("water"), 2);
+                level.m_7731_(above, block("water"), 2);
+                level.m_7731_(direct, block("water"), 2);
+                fluid("world_water", level, center, direct);
+                fluid("via_vs_water", level, shipEye, world);
+                level.m_7731_(direct, block("oak_stairs").m_61124_(net.minecraft.world.level.block.StairBlock.f_56844_, true), 2);
+                fluid("waterlogged", level, center, direct);
+                level.m_7731_(direct, block("water").m_61124_(net.minecraft.world.level.block.LiquidBlock.f_54688_, 6), 2);
+                fluid("shallow_below", level, new Vec3(center.f_82479_, direct.m_123342_()+0.05, center.f_82481_), direct);
+                fluid("shallow_above", level, new Vec3(center.f_82479_, direct.m_123342_()+0.95, center.f_82481_), direct);
+
+                level.m_7731_(world, block("air"), 2);
+                fluid("via_vs_air", level, shipEye, world);
+                level.m_7731_(deck, block("water"), 2);
+                fluid("ship_water", level, shipEye, deck);
+                level.m_7731_(deck, block("air"), 2);
+                fluid("ship_air", level, shipEye, deck);
+            } finally {
+                level.m_7731_(deck, shipSaved, 2);
+                level.m_7731_(world, saved, 2);
+                level.m_7731_(above, savedAbove, 2);
+                level.m_7731_(direct, savedDirect, 2);
+            }
+        } else {
+            fluid("route_" + dt, level, shipEye, world);
+        }
+    }
+}

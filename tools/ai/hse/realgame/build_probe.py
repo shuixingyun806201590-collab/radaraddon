@@ -52,6 +52,9 @@ def run():
             target = work / "HseCarrierCase.java"
             shutil.copyfile(carrier, target)
             sources.append(str(target))
+            eye = work / "ContraptionEyeCase.java"
+            shutil.copyfile(Path(__file__).with_name(eye.name + ".txt"), eye)
+            sources.append(str(eye))
         render = work / "HseRenderProbe.java"
         shutil.copyfile(Path(__file__).with_name(render.name + ".txt"), render)
         sources.append(str(render))

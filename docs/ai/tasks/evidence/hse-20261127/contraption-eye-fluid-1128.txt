@@ -1,0 +1,59 @@
+2026-11-28 | Create contraption, eye fluid lookup along VS flight route
+Official client Forge 47.3.32 / Create 0.5.1.j / VS 2.3.0-beta.10 / Java 21
+Original report 9JaZ4c744f: 12.272 s of 27.04 s in park -> getChunkBlocking, under VS-transformed Create eye fluid lookup.
+Ordinal context: sampled server thread only. The report does not identify a render frame.
+
+One client at a time, seed 742011, fresh overworld, same northbound 201 m/s carrier.
+Distance 13 / simulation 6 / DH 256. Same game options, mod config, resource pack choices and spark background sampler.
+The probe uses a real Create stationary_contraption and invokes Forge's private eye-fluid update on the server thread.
+The entity is positioned by its eye on the ship, to sample a cold world chunk through VS just like in the original stack.
+Loaded water tests use source water, waterlogged stairs, two heights in shallow water, and wet/dry VS-transformed and shipyard cells.
+Window tick 400..2800 after the first launch. Nine eyes sampled at ticks 500..2500 step 250. Each eye measurement times the eye update, not setup or the readiness checks.
+Tick samples cover the server tick event start through end. Client frame times are wall clock from AFTER_SKY to AFTER_SKY.
+1% low = 1000 / mean(slowest ceil(0.01*n) frame times in ms). 'vs-new-chunk' counts cold -> resident immediately after the lookup.
+The isolated fixture does not run the production player save. It uses the player's installed pack and the controlled route.
+
+base SHA256 3597377570ad491c797b14a05bde093ff02548de2fbf47e201768f0bd21492f9
+new  SHA256 a141fabecabaa39516f22dcb41655ec51a54f37aae17f188197e5c39ba002cf3
+probe SHA256 c69029ad50ea06993bf97a0e628c1d5a673f8a697bf2321619edd6e726613d35
+
+old 1 loaded= world_water=water,via_vs_water=water,waterlogged=water,shallow_below=water,shallow_above=empty,via_vs_air=empty,ship_water=water,ship_air=empty vs-new-chunk 9 / 9
+ eye ms [253.722, 303.871, 179.243, 185.141, 164.048, 187.864, 158.972, 183.844, 164.868]
+ server ticks ms n=2401 p50=4.78 p95=10.85 p99=19.51 max=308.31 over50=11
+ frames ms n=13855 p50=8.36 p95=11.28 p99=14.75 max=52.62 over50=1 lowFPS=50.62
+old 2 loaded= world_water=water,via_vs_water=water,waterlogged=water,shallow_below=water,shallow_above=empty,via_vs_air=empty,ship_water=water,ship_air=empty vs-new-chunk 9 / 9
+ eye ms [213.315, 351.299, 178.743, 156.323, 160.491, 162.864, 154.926, 167.95, 164.101]
+ server ticks ms n=2401 p50=4.36 p95=9.81 p99=19.37 max=359.41 over50=11
+ frames ms n=13866 p50=8.33 p95=11.29 p99=14.93 max=117.18 over50=3 lowFPS=50.65
+old 3 loaded= world_water=water,via_vs_water=water,waterlogged=water,shallow_below=water,shallow_above=empty,via_vs_air=empty,ship_water=water,ship_air=empty vs-new-chunk 9 / 9
+ eye ms [234.134, 305.199, 217.974, 190.999, 185.427, 212.494, 185.89, 195.337, 195.431]
+ server ticks ms n=2401 p50=5.20 p95=10.25 p99=21.97 max=309.95 over50=10
+ frames ms n=13867 p50=8.33 p95=11.27 p99=15.01 max=55.64 over50=1 lowFPS=50.35
+old pooled eye med/max 185.427 351.299
+old pooled server n=7203 p50=4.81 p95=10.23 p99=20.20 max=359.41 over50=32
+old pooled frames n=41588 p50=8.34 p95=11.28 p99=14.93 max=117.18 over50=5 lowFPS=50.50
+new 1 loaded= world_water=water,via_vs_water=water,waterlogged=water,shallow_below=water,shallow_above=empty,via_vs_air=empty,ship_water=water,ship_air=empty vs-new-chunk 0 / 9
+ eye ms [0.096, 0.016, 0.03, 0.03, 0.033, 0.013, 0.016, 0.016, 0.017]
+ server ticks ms n=2401 p50=4.55 p95=9.61 p99=12.90 max=53.72 over50=1
+ frames ms n=13961 p50=8.37 p95=10.96 p99=13.57 max=54.43 over50=3 lowFPS=55.39
+new 2 loaded= world_water=water,via_vs_water=water,waterlogged=water,shallow_below=water,shallow_above=empty,via_vs_air=empty,ship_water=water,ship_air=empty vs-new-chunk 0 / 9
+ eye ms [0.052, 0.025, 0.039, 0.033, 0.023, 0.015, 0.015, 0.014, 0.014]
+ server ticks ms n=2401 p50=4.58 p95=9.08 p99=13.91 max=57.90 over50=1
+ frames ms n=13932 p50=8.34 p95=11.13 p99=14.26 max=70.41 over50=3 lowFPS=52.59
+new 3 loaded= world_water=water,via_vs_water=water,waterlogged=water,shallow_below=water,shallow_above=empty,via_vs_air=empty,ship_water=water,ship_air=empty vs-new-chunk 0 / 9
+ eye ms [0.093, 0.021, 0.017, 0.041, 0.029, 0.017, 0.016, 0.018, 0.017]
+ server ticks ms n=2401 p50=4.17 p95=8.57 p99=13.49 max=57.86 over50=1
+ frames ms n=13984 p50=8.36 p95=10.86 p99=13.41 max=57.43 over50=2 lowFPS=57.14
+new pooled eye med/max 0.018 0.096
+new pooled server n=7203 p50=4.44 p95=9.12 p99=13.34 max=57.90 over50=3
+new pooled frames n=41877 p50=8.36 p95=10.99 p99=13.70 max=70.41 over50=8 lowFPS=54.87
+
+Run order: old1 new1 new2 old2 old3 new3. All six scored runs ended normally.
+Raw cases under D:/5-hse-20261127/build/hse-bench/sustained-1128/
+win-z21pcl-eye-old1
+win-z21pcl-eye-new1-retry2
+win-z21pcl-eye-old2
+win-z21pcl-eye-new2
+win-z21pcl-eye-old3
+win-z21pcl-eye-new3
+Excluded development runs: baseline and candidate pilot; one setup wait assembling the VS ship before takeoff; an earlier trial where direct source-water sampling was not placed at a fixed submerged height. All final runs used identical test bytes.
