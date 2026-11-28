@@ -3,6 +3,7 @@ package com.yourname.radaraddon.client;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.*;
 import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.munition.MissileTrailPublish;
 import com.yourname.radaraddon.munition.runtime.net.MunitionTrailPacket;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -90,9 +91,10 @@ public final class MissileFarTrail {
   var track=TRACKS.get(entity.getUUID());
   if(track==null || !track.powered || track.count<2)return;
   var origin=new Vec3(x,y,z);
-  if(entity instanceof com.yourname.radaraddon.fleet.FleetCruisemissileEntity || entity instanceof com.yourname.radaraddon.fleet.SpikeTvguidedEntity) {
+  double length=MissileTrailPublish.nozzleLength(entity);
+  if(length>0) {
    float partial=Minecraft.getInstance().getFrameTime();
-   origin=com.yourname.radaraddon.munition.MissileTrailPublish.atNozzle(entity,origin,
+   origin=MissileTrailPublish.atNozzle(entity,origin,length,
        MunitionSmoothing.yaw(entity,partial),MunitionSmoothing.pitch(entity,partial));
   }
   track.noteHead(frame,origin);

@@ -45,13 +45,14 @@ public final class MissileTrailPublish {
  }
  /** Same model-space nozzle offset for published smoke samples and the displayed body. */
  public static Vec3 atNozzle(Entity e,Vec3 p){
-  return atNozzle(e,p,e.getYRot(),e.getXRot());
+  double length=nozzleLength(e);
+  return length==0?p:atNozzle(e,p,length,e.getYRot(),e.getXRot());
  }
- public static Vec3 atNozzle(Entity e,Vec3 p,float yawDegrees,float pitchDegrees){
-  double length;
-  if(e instanceof FleetCruisemissileEntity f)length=f.round()==FleetRound.SM6&&(f.detached()&FleetStageRules.BOOSTER)!=0?1.96:f.round().halfLength();
-  else if(e instanceof SpikeTvguidedEntity)length=.85;
-  else return p;
+ public static double nozzleLength(Entity e){
+  if(e instanceof FleetCruisemissileEntity f)return f.round()==FleetRound.SM6&&(f.detached()&FleetStageRules.BOOSTER)!=0?1.96:f.round().halfLength();
+  return e instanceof SpikeTvguidedEntity?.85:0;
+ }
+ public static Vec3 atNozzle(Entity e,Vec3 p,double length,float yawDegrees,float pitchDegrees){
   double yaw=Math.toRadians(yawDegrees),pitch=Math.toRadians(pitchDegrees);
   Vec3 axis=MunitionKinematics.toWorldDir(e,new Vec3(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)));
   return p.subtract(axis.normalize().scale(length));
