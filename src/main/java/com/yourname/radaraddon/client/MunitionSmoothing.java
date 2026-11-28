@@ -99,7 +99,7 @@ public final class MunitionSmoothing {
             if (level == null || e.level() != level || level.getEntity(e.getId()) != e || e.isRemoved()
                     || MunitionDisplay.tracked(e.getUUID())) {
                 var old = row.getValue();
-                if (e.level() == level && level != null && old.drawable && !MunitionDisplay.tracked(e.getUUID())) {
+                if (e.level() == level && level != null && old.lastDrawTime != 0) {
                     if (RECENT.size() >= 128) RECENT.remove(RECENT.keySet().iterator().next());
                     RECENT.put(e.getUUID(), old);
                 }
@@ -121,11 +121,14 @@ public final class MunitionSmoothing {
 
     public static boolean hasDrawPosition(Entity e) {
         var track = TRACKS.get(e);
-        return (track != null && track.drawable) || RackDropVisual.has(e);
+        return (track != null && track.drawable) || RackDropVisual.has(e)
+                || (e instanceof Projectile && MunitionDisplay.tracked(e.getUUID()));
     }
 
     /** Includes the carrier-frame departure and works for both the renderer and the moving sound source. */
     public static Vec3 drawPosition(Entity e, float partial) {
+        Vec3 managed=MunitionDisplay.soundPosition(e.getUUID(),partial);
+        if (managed!=null) return managed;
         var track = TRACKS.get(e);
         Vec3 raw = track != null && track.drawable
                 ? new Vec3(track.drawX, track.drawY, track.drawZ) : e.getPosition(partial);
@@ -134,12 +137,15 @@ public final class MunitionSmoothing {
     }
 
     static Vec3 takeNativeDraw(com.yourname.radaraddon.weaponecho.WeaponEchoRow row, double tickRate) {
-        var old = RECENT.remove(row.id());
+        return takeNativeDraw(row.id(),row.vx(),row.vy(),row.vz(),tickRate);
+    }
+    static Vec3 takeNativeDraw(java.util.UUID id, double vx, double vy, double vz, double tickRate) {
+        var old = RECENT.remove(id);
         if (old == null || old.lastDrawTime == 0) return null;
         long elapsed = System.nanoTime() - old.lastDrawTime;
         if (elapsed > 400_000_000L) return null;
         double dt = WeaponEchoTrack.handoffTicks(elapsed, tickRate);
-        return new Vec3(old.lastX + row.vx() * dt, old.lastY + row.vy() * dt, old.lastZ + row.vz() * dt);
+        return new Vec3(old.lastX + vx * dt, old.lastY + vy * dt, old.lastZ + vz * dt);
     }
 
     static Vec3 modelPosition(Entity e, float partial) {

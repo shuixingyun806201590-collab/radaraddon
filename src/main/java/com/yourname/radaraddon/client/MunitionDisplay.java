@@ -111,6 +111,9 @@ public final class MunitionDisplay {
         // Per-track delay is subtracted by the caller (MunitionDisplayTrack.delay).
         return CLOCK.set ? CLOCK.at(partialTick) : serverTick + (world.getGameTime() - clientReceivedTick) + partialTick;
     }
+    private static double renderTime(float partial) {
+        return CLOCK.set ? CLOCK.present(partial, System.nanoTime(), Minecraft.getInstance().isPaused()) : sampleTime(partial);
+    }
     /** Called once from a migrated client entity tick, before vanilla arrow physics. */
     public static boolean apply(Entity entity) {
         if (entity == null || !entity.level().isClientSide() || !ensureWorld() || entity.level() != world) return false;
@@ -151,9 +154,15 @@ public final class MunitionDisplay {
     static net.minecraft.world.phys.Vec3 soundPosition(java.util.UUID id, float partial) {
         var t = TRACKS.get(id);
         if (t == null) return null;
-        t.sample(t.presentationTime(sampleTime(partial)));
-        var released = RackDropVisual.position(id, partial, t.x,t.y,t.z);
-        return released == null ? new net.minecraft.world.phys.Vec3(t.x,t.y,t.z) : released;
+        present(t,partial,renderTime(partial));
+        return new Vec3(t.shownX,t.shownY,t.shownZ);
+    }
+    private static void present(MunitionDisplayTrack track,float partial,double clock) {
+        track.sample(track.presentationTime(clock));
+        var row=track.current;
+        var released=RackDropVisual.position(row.id(),partial,track.x,track.y,track.z);
+        var handoff=MunitionSmoothing.takeNativeDraw(row.id(),row.vx()/20,row.vy()/20,row.vz()/20,CLOCK.rate);
+        track.present(clock,released==null?track.x:released.x,released==null?track.y:released.y,released==null?track.z:released.z,handoff);
     }
     @SubscribeEvent public static void onTick(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END || !ensureWorld()) return;
@@ -257,15 +266,14 @@ public final class MunitionDisplay {
         Minecraft mc = Minecraft.getInstance();
         Vec3 camera = event.getCamera().getPosition();
         PoseStack pose = event.getPoseStack();
-        double time = sampleTime(event.getPartialTick());
+        double time = renderTime(event.getPartialTick());
         rendering = true;
         try {
             for (MunitionDisplayTrack track : TRACKS.values()) {
                 // Native near entities keep their existing renderer; never draw a second copy.
                 if (actual(track) != null) continue;
-                track.sample(track.presentationTime(time));
-                var released = RackDropVisual.position(track.current.id(), event.getPartialTick(), track.x,track.y,track.z);
-                double x=released==null?track.x:released.x, y=released==null?track.y:released.y, z=released==null?track.z:released.z;
+                present(track,event.getPartialTick(),time);
+                double x=track.shownX, y=track.shownY, z=track.shownZ;
                 double extent=Math.max(2,track.current.layout().size()*.5+1);
                 AABB box = new AABB(x-extent, y-extent, z-extent, x+extent, y+extent, z+extent);
                 if (!event.getFrustum().isVisible(box)) continue;

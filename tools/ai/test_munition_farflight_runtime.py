@@ -267,7 +267,7 @@ def runtime_stubs():
     stubs['com/yourname/radaraddon/munition/runtime/MunitionRuntimeConfig.java']='package com.yourname.radaraddon.munition.runtime; public class MunitionRuntimeConfig {public static boolean defaultEnabled(){return true;}}'
     stubs['com/yourname/radaraddon/weaponecho/FarExplosionEcho.java']='package com.yourname.radaraddon.weaponecho; public class FarExplosionEcho {public static void noteLogical(Object level,Object id,Object pos){}}'
     stubs['com/yourname/radaraddon/munition/runtime/net/MunitionEventPacket.java']='package com.yourname.radaraddon.munition.runtime.net; public record MunitionEventPacket(Object dimension,long tick,java.util.UUID id,int kind,byte event,double x,double y,double z,float radius){}'
-    augment('com/yourname/radaraddon/munition/runtime/net/MunitionNetwork.java','public static void sendEvent(Object level,Object owner,MunitionEventPacket event){}',stubs)
+    augment('com/yourname/radaraddon/munition/runtime/net/MunitionNetwork.java','public static void sendEvent(Object level,Object owner,long launchShip,MunitionEventPacket event){}',stubs)
     augment('net/minecraft/world/entity/Entity.java','public boolean isAddedToWorld(){return level.getEntity(getUUID())==this;} public net.minecraft.core.BlockPos blockPosition(){return net.minecraft.core.BlockPos.containing(position());}',stubs)
     augment('net/minecraft/server/level/ServerLevel.java','public net.minecraft.resources.ResourceKey<?> dimension(){return new net.minecraft.resources.ResourceKey<>("minecraft:overworld");}',stubs)
     augment('com/yourname/radaraddon/vs2/WorldShipRayHit.java','public WorldShipRayKind kind(){return miss()?WorldShipRayKind.MISS:WorldShipRayKind.BLOCK;}',stubs)

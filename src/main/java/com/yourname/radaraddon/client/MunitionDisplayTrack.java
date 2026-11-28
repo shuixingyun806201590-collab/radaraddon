@@ -14,6 +14,8 @@ final class MunitionDisplayTrack {
     long lastFxTick = Long.MIN_VALUE;
     Entity actual, proxy;
     double x, y, z;
+    double shownX, shownY, shownZ;
+    private double shownAt=Double.NaN;
     final Quaternionf rotation = new Quaternionf();
     final Quaternionf nextRotation = new Quaternionf();
 
@@ -48,6 +50,37 @@ final class MunitionDisplayTrack {
 
     double presentationTime(double clock) {
         return clock-delayAt(clock);
+    }
+
+    /** All client representations of this UUID share one world-space origin for the frame. */
+    void present(double clock, double targetX, double targetY, double targetZ, net.minecraft.world.phys.Vec3 handoff) {
+        if (handoff!=null || !Double.isFinite(shownAt) || clock-shownAt>20 || clock<shownAt) {
+            shownX=handoff==null?targetX:handoff.x;
+            shownY=handoff==null?targetY:handoff.y;
+            shownZ=handoff==null?targetZ:handoff.z;
+            shownAt=clock;
+            return;
+        }
+        double dt=clock-shownAt;
+        if (dt<=0) return;
+        shownAt=clock;
+        double vx=current.vx()/20, vy=current.vy()/20, vz=current.vz()/20;
+        double speed=Math.sqrt(vx*vx+vy*vy+vz*vz);
+        double horizon=Math.max(2,Math.min(12,currentTick-previousTick));
+        boolean waiting=previousTick<currentTick && previous.x()==current.x()
+                && previous.y()==current.y() && previous.z()==current.z();
+        if ((waiting && speed>0.01) || presentationTime(clock)>currentTick+horizon) {
+            // During a short terrain or packet wait keep the last displayed position. Repeated
+            // authoritative coordinates must not pull a just-released model back to the rack.
+            return;
+        }
+        double dx=targetX-(shownX+vx*dt), dy=targetY-(shownY+vy*dt), dz=targetZ-(shownZ+vz*dt);
+        double error=Math.sqrt(dx*dx+dy*dy+dz*dz);
+        double blend=-Math.expm1(-dt/1.5);
+        if (speed>0.01 && error>0.001) blend=Math.min(blend,.6*speed*dt/error);
+        shownX+=vx*dt+dx*blend;
+        shownY+=vy*dt+dy*blend;
+        shownZ+=vz*dt+dz*blend;
     }
 
     void sample(double tick) {

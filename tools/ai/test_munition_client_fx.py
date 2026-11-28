@@ -98,7 +98,7 @@ stub('com.yourname.radaraddon.bread.init.MianbaosModernwarfareModParticleTypes',
 ''')
 stub('com.yourname.radaraddon.bread.cannon.RocketpodOps', 'public class RocketpodOps {public static String NBT_MOTOR_CAP="cap";public static float LIGHT_MOTOR_CAP=2;}')
 stub('com.yourname.radaraddon.combat.MunitionFlightBudget', 'public class MunitionFlightBudget {public static void rememberLaunch(net.minecraft.world.entity.Entity e){throw new AssertionError("flight invoked from FX");}}')
-stub('com.yourname.radaraddon.client.MunitionSmoothing','public class MunitionSmoothing { public static net.minecraft.world.phys.Vec3 drawPosition(net.minecraft.world.entity.Entity e,float partial){return new net.minecraft.world.phys.Vec3(e.getX(),e.getY(),e.getZ());} }')
+stub('com.yourname.radaraddon.client.MunitionSmoothing','public class MunitionSmoothing { public static net.minecraft.world.phys.Vec3 takeNativeDraw(java.util.UUID id,double x,double y,double z,double rate){return null;} public static net.minecraft.world.phys.Vec3 drawPosition(net.minecraft.world.entity.Entity e,float partial){return new net.minecraft.world.phys.Vec3(e.getX(),e.getY(),e.getZ());} }')
 stub('com.yourname.radaraddon.client.MissileFarTrail', 'public class MissileFarTrail {public static void noteModel(net.minecraft.world.entity.Entity e,double x,double y,double z){if(e.getX()!=x || e.getY()!=y || e.getZ()!=z)throw new AssertionError("trail point differs from rendered proxy");}}')
 stub('com.yourname.radaraddon.client.RackDropVisual','public class RackDropVisual { public static net.minecraft.world.phys.Vec3 position(java.util.UUID id,float partial,double x,double y,double z){return null;} }')
 stub('com.yourname.radaraddon.munition.MissileBurnout', 'public class MissileBurnout {public static boolean overRange(net.minecraft.world.entity.Entity e,int r){throw new AssertionError("flight invoked from FX");}}')
@@ -196,6 +196,15 @@ public class FxHarness {
     double time=display.presentationTime(tick+frame*.25);
     display.sample(time);check(Math.abs(display.x-time*10)<.001,"managed round continuous at packet boundary");
    }
+  }
+  var swap=new MunitionDisplayTrack();
+  swap.update(new MunitionSnapshot(rocket,1,1,-1,true,0,0,0,850,0,0,0,0,0,1),1,1,1);
+  swap.present(1,0,0,0,new net.minecraft.world.phys.Vec3(100,0,0));
+  for(int i=1;i<=12;i++){
+    double time=1+i*.25, last=swap.shownX;
+    if(i%4==0)swap.update(new MunitionSnapshot(rocket,2,1,-1,true,(time-1)*42.5,0,0,850,0,0,0,0,0,1),(long)time,(long)time,time);
+    swap.present(time,(time-1)*42.5,0,0,null);
+    check(swap.shownX>last && swap.shownX-last<15,"each high-speed handoff frame advances without snapping");
   }
   accept(row(bomb,1,0,-1,true),100);accept(row(rocket,1,1,-1,true),100);tick(0);
   check(mc.sounds.active()==1,"virtual bomb sound does not require level.getEntity");
