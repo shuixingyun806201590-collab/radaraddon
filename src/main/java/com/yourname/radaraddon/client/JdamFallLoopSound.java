@@ -22,20 +22,20 @@ import java.util.Map;
 public final class JdamFallLoopSound extends AbstractTickableSoundInstance {
 
 	// UUID logical identities cannot collide with vanilla's reusable numeric entity IDs.
-	private static final Map<Object, JdamFallLoopSound> LIVE = new HashMap<>();
+	private static final Map<java.util.UUID, JdamFallLoopSound> LIVE = new HashMap<>();
 	private static final double HEAR = 640.0;
 
-	private final int entityId;
-	private final Entity source;
-	private final boolean logical;
-	private final Object key;
+
+	private Entity source;
+	private boolean logical;
+	private final java.util.UUID key;
 
 	private JdamFallLoopSound(Entity bomb, boolean logical) {
 		super(ModSounds.JDAM_FALL.get(), SoundSource.WEATHER, SoundInstance.createUnseededRandom());
-		this.entityId = bomb.getId();
+
 		this.source = bomb;
 		this.logical = logical;
-		this.key = logical ? bomb.getUUID() : bomb.getId();
+		this.key = bomb.getUUID();
 		this.looping = true;
 		this.delay = 0;
 		this.attenuation = Attenuation.NONE;
@@ -60,9 +60,13 @@ public final class JdamFallLoopSound extends AbstractTickableSoundInstance {
 	private static void ensure(Entity bomb, boolean logical) {
 		if (bomb == null || bomb.level() == null || !bomb.level().isClientSide()) return;
 		if (!bomb.isAlive()) return;
-		Object key = logical ? bomb.getUUID() : bomb.getId();
+		var key = bomb.getUUID();
 		JdamFallLoopSound live = LIVE.get(key);
-		if (live != null && live.source == bomb && !live.isStopped()) return;
+		if (live != null && live.source.level() == bomb.level() && !live.isStopped()) {
+			live.source = bomb;
+			live.logical = logical;
+			return;
+		}
 		if (live != null) stopSound(live);
 		JdamFallLoopSound next = new JdamFallLoopSound(bomb, logical);
 		LIVE.put(key, next);
@@ -71,14 +75,14 @@ public final class JdamFallLoopSound extends AbstractTickableSoundInstance {
 
 	static void stopForEntity(Entity entity) {
 		if (entity == null) return;
-		stopBound(entity.getId(), entity);
+		stopBound(entity.getUUID(), entity);
 	}
 
 	static void stopLogical(Entity proxy) {
 		if (proxy != null) stopBound(proxy.getUUID(), proxy);
 	}
 
-	private static void stopBound(Object key, Entity source) {
+	private static void stopBound(java.util.UUID key, Entity source) {
 		JdamFallLoopSound sound = LIVE.get(key);
 		if (sound != null && sound.source == source) {
 			LIVE.remove(key, sound);
@@ -100,23 +104,20 @@ public final class JdamFallLoopSound extends AbstractTickableSoundInstance {
 	@Override
 	public void tick() {
 		Minecraft mc = Minecraft.getInstance();
-		Entity bomb = logical ? source : mc.level == null ? null : mc.level.getEntity(entityId);
+		Entity bomb = logical ? source : mc.level == null ? null : mc.level.getEntity(source.getId());
 		if (bomb != source || mc.level != source.level() || !source.isAlive()
 				|| (logical ? !MunitionDisplay.effectActive(source) : bomb.isInWater() || bomb.isUnderWater())) {
 			LIVE.remove(key, this);
 			stop();
 			return;
 		}
-		this.x = bomb.getX();
-		this.y = bomb.getY();
-		this.z = bomb.getZ();
-		Vec3 ear = mc.gameRenderer.getMainCamera().getPosition();
-		double dist = ear.distanceTo(new Vec3(this.x, this.y, this.z));
-		if (dist > HEAR) {
-			this.volume = 0.0f;
-		} else {
-			this.volume = (float) Mth.clamp(1.2 - dist / 560.0, 0.45, 1.0);
-		}
+		float partial = mc.getFrameTime();
+		Vec3 at = logical ? MunitionDisplay.soundPosition(key, partial) : MunitionSmoothing.drawPosition(bomb, partial);
+		if (at == null) return;
+		this.x = at.x; this.y = at.y; this.z = at.z;
+		double dist = mc.gameRenderer.getMainCamera().getPosition().distanceTo(at);
+		float wanted = (float) Mth.clamp((HEAR - dist) / (HEAR - 80), 0, 1);
+		this.volume += (wanted - this.volume) * 0.4f;
 		this.pitch = 1.0f;
 	}
 }

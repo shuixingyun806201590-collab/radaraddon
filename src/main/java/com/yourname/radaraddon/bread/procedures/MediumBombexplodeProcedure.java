@@ -54,8 +54,8 @@ public class MediumBombexplodeProcedure {
 			com.yourname.radaraddon.munitions.TaovHeBlast.splashNearbyShips(
 					sl, immediatesourceentity, new Vec3(x, y, z), he, null);
 		}
-		BreadBoomSounds.mediumOrJdam(world, x, y, z,
-				com.yourname.radaraddon.munitions.TaovHeBlast.isJdam(immediatesourceentity));
+		if (!com.yourname.radaraddon.munitions.TaovHeBlast.isJdam(immediatesourceentity))
+			BreadBoomSounds.mediumOrJdam(world, x, y, z, false);
 
 		Explosionshrapnel1Procedure.execute(world, x, y, z);
 		if (cluster) {

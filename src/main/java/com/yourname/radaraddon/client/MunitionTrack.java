@@ -30,6 +30,9 @@ public final class MunitionTrack {
     double lx, ly, lz;     // last drawn position
     long shownAt;          // last display() call
     int updates;
+    boolean drawable;
+    double drawX, drawY, drawZ, lastX, lastY, lastZ;
+    long lastDrawTime;
     /** Attitude drawn (degrees). Below VERTICAL horizontal share of the speed the yaw holds; it follows fully above STEEP. */
     static final double VERTICAL = .08, STEEP = .35;
     float dyaw, dpitch;

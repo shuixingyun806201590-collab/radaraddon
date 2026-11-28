@@ -86,7 +86,7 @@ public final class RackFlightSound extends AbstractTickableSoundInstance {
         var entity = level.getEntity(shot.entityId());
         Vec3 position = null;
         if (entity != null && !entity.isRemoved() && entity.getUUID().equals(shot.id())) {
-            position = entity.getPosition(partial);
+            position = MunitionSmoothing.drawPosition(entity, partial);
             if (com.yourname.radaraddon.AamDropSafe.isAamMissile(entity)) {
                 var drawn = RackReleaseVisualClient.pose(entity, partial, entity.getYRot(), entity.getXRot());
                 if (drawn != null) position = position.add(drawn.dx(), drawn.dy(), drawn.dz());

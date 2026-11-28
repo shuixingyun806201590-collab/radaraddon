@@ -54,6 +54,11 @@ public final class WeaponEchoDisplay {
             track.update(row,packet.tick(),ticks,time);
         }
     }
+    static net.minecraft.world.phys.Vec3 lastDrawn(UUID id) {
+        var t = TRACKS.get(id);
+        if (t == null || t.lastDrawTime == 0 || System.nanoTime()-t.lastDrawTime > 400_000_000L) return null;
+        return new net.minecraft.world.phys.Vec3(t.lastDrawX, t.lastDrawY, t.lastDrawZ);
+    }
     static net.minecraft.world.phys.Vec3 soundPosition(java.util.UUID id, float partial) {
         var t = TRACKS.get(id);
         if (t == null) return null;
@@ -75,7 +80,10 @@ public final class WeaponEchoDisplay {
             var t=entry.getValue();
             if(WeaponEchoPolicy.nativeDraw(NATIVE.contains(entry.getKey()),MunitionDisplay.tracked(entry.getKey()))
                     ||BLACKLIST.contains(t.current.typeId())){t.proxy=null;continue;}
-            t.sample(CLOCK.at(event.getPartialTick()));
+            double time = CLOCK.at(event.getPartialTick());
+            var nativeDraw = MunitionSmoothing.takeNativeDraw(entry.getKey());
+            if (nativeDraw != null) t.handoff(nativeDraw.x,nativeDraw.y,nativeDraw.z,time);
+            else t.sample(time);
             if(!event.getFrustum().isVisible(new AABB(t.x-2,t.y-2,t.z-2,t.x+2,t.y+2,t.z+2))){t.proxy=null;continue;}
             DRAW.add(t);
         }
@@ -101,6 +109,7 @@ public final class WeaponEchoDisplay {
                     try{
                         pose.translate(t.x-cam.x,t.y-cam.y,t.z-cam.z);
                         any=true;mc.getEntityRenderDispatcher().getRenderer(e).render(e,t.yaw,event.getPartialTick(),pose,BUFFERS,light);
+                        t.lastDrawX=t.x; t.lastDrawY=t.y; t.lastDrawZ=t.z; t.lastDrawTime=System.nanoTime();
                     }finally{pose.popPose();}
                 }catch(RuntimeException|LinkageError ex){
                     if(BLACKLIST.add(t.current.typeId()))RadarAddonMod.LOGGER.warn("[HSE-VIS-2] echo renderer disabled for type {}",t.current.typeId(),ex);

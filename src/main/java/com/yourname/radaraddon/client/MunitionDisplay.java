@@ -126,7 +126,6 @@ public final class MunitionDisplay {
         }
         if(entity.getClass()!=MunitionTypes.CATALOG.requireKind(track.current.kind()).entityClass())return false;
         track.actual = entity;
-        JdamFallLoopSound.stopForEntity(entity);
         double time = sampleTime(0) - track.delay();
         // Derive both interpolation endpoints from the same snapshot history, rather
         // than accepting coordinates most recently touched by a vanilla movement packet.
@@ -234,7 +233,6 @@ public final class MunitionDisplay {
         proxy.setPos(track.x, track.y, track.z);
         applyLayout(proxy, track.current);
         proxy.tickCount = (int)now;
-        JdamFallLoopSound.stopForEntity(actual(track));
         if (!effectActive(proxy)) {
             JdamFallLoopSound.stopLogical(proxy);
             return;

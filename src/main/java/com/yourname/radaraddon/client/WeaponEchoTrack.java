@@ -9,11 +9,12 @@ final class WeaponEchoTrack {
     WeaponEchoRow current;
     long currentTick, received;
     Entity proxy;
-    double x, y, z;
+    double x, y, z, lastDrawX, lastDrawY, lastDrawZ;
+    long lastDrawTime;
     float yaw, pitch;
     private double offsetX, offsetY, offsetZ;
     private float startYaw, startPitch;
-    private double startTime, correctionTicks = 10;
+    private double startTime, correctionStart, correctionTicks = 10;
 
     void update(WeaponEchoRow row, long tick, long local, double time) {
         if (current == null || current.typeId() != row.typeId()) {
@@ -40,14 +41,25 @@ final class WeaponEchoTrack {
         current = row;
         currentTick = tick;
         received = local;
-        startTime = time;
+        startTime = correctionStart = time;
     }
 
+    void handoff(double fromX, double fromY, double fromZ, double time) {
+        double age = Math.min(12, Math.max(0, time-startTime));
+        offsetX = fromX - current.x() - current.vx()*age;
+        offsetY = fromY - current.y() - current.vy()*age;
+        offsetZ = fromZ - current.z() - current.vz()*age;
+        correctionStart = time;
+        double speedSq = (double)current.vx()*current.vx() + (double)current.vy()*current.vy() + (double)current.vz()*current.vz();
+        double ahead = offsetX*current.vx() + offsetY*current.vy() + offsetZ*current.vz();
+        correctionTicks = Math.max(3, speedSq > 1e-8 ? 2*ahead/speedSq : 0);
+        sample(time);
+    }
     void sample(double time) {
         double elapsed = Math.max(0, time - startTime);
         // Interest bands can change from one to ten ticks before the next packet arrives.
         double dt = Math.min(elapsed, 12);
-        double fraction = Math.min(1, dt / correctionTicks);
+        double fraction = Math.min(1, Math.max(0,startTime+dt-correctionStart) / correctionTicks);
         double remaining = 1 - fraction;
         x = current.x() + current.vx() * dt + offsetX * remaining;
         y = current.y() + current.vy() * dt + offsetY * remaining;

@@ -58,11 +58,4 @@ public final class RackDropVisual {
     public static boolean has(Entity e) {
         return !ACTIVE.isEmpty() && e.level()==world && ACTIVE.containsKey(e.getUUID());
     }
-    public static Vec3 nativeOffset(Entity e,float partial) {
-        if (!has(e)) return null;
-        double x=e.xOld+(e.getX()-e.xOld)*partial, y=e.yOld+(e.getY()-e.yOld)*partial,
-                z=e.zOld+(e.getZ()-e.zOld)*partial;
-        Vec3 p=position(e.getUUID(),partial,x,y,z);
-        return p==null ? null : p.subtract(x,y,z);
-    }
 }

@@ -84,7 +84,7 @@ public final class WeaponSpectacle {
 		// SMALL（空空/火箭等）只走 spectacle 火球。Warium 冲击环+破片会在齐射后把客户端粒子堆满十几秒。
 		if (kind != NUKE && kind != SMALL) {
 			try {
-				WariumBlastFx.trigger(sl, x, y, z, power, range, playAudio);
+				WariumBlastFx.trigger(sl, x, y, z, power, range, playAudio && kind != JDAM);
 			} catch (Throwable t) {
 				if (!blastLogged) {
 					blastLogged = true;
@@ -184,6 +184,7 @@ public final class WeaponSpectacle {
 		if (n == null) return MEDIUM;
 		n = n.toLowerCase();
 		if (n.contains("nuclear") || n.contains("nuke")) return NUKE;
+		if (n.contains("jdam")) return JDAM;
 		if (n.contains("cruise") || n.contains("cluster") || n.contains("firebomb")
 				|| n.contains("groundmissile") || n.contains("ordinance")
 				|| n.contains("navalhe") || n.contains("naval_he")

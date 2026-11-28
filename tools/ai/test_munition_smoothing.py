@@ -150,11 +150,12 @@ def main():
           "server positions taken after the vanilla handlers (official + SRG names)")
     check('"client.MixinClientPacketListenerMunitionSmooth"' in (ROOT / "src/main/resources/mixins.radaraddon.json").read_text(encoding="utf-8"), "mixin registered client-side")
     sm = rd("client/MunitionSmoothing.java")
-    check("event.phase != TickEvent.Phase.START" in sm and "e.setPos(OUT[0] + kx * (1 - pt)" in sm and "e.xo = e.xOld = OUT[0] - kx * pt;" in sm,
-          "applied before the frame renders: lerp(pt, old, current) is the track point and current - old one tick of travel (weapon cam reads it)")
+    check("RenderLevelStageEvent.Stage.AFTER_CUTOUT_BLOCKS" in sm and "e.setPos(" not in sm
+          and "MunitionSmoothing.renderOffset" in rd("mixin/client/MixinEntityRenderDispatcherSeekerHide.java"),
+          "sample the actual world render stage without moving the tick entity")
     check("RadarAddonMod.MOD_ID.equals(id.getNamespace())" in sm and "isFlameProjectile(e)" in sm and "Math.abs(pos.x) > FAR" in sm,
           "only this mod's projectiles, not flames/decoys, not shipyard coordinates")
-    check("MunitionTypes.CATALOG.byEntity(e) != null) return false;" in sm,
+    check("MunitionDisplay.tracked(e.getUUID())) return false;" in sm,
           "munition-runtime kinds stay on MunitionDisplay's snapshot interpolation (user 10-23: those already fall smoothly)")
     check("if (t.attitude(now, ROT))" in sm and "e.setYRot(ROT[0]); e.yRotO = ROT[0];" in sm,
           "drawn attitude follows the smoothed track, not the arrow tick's noisy velocity yaw (falling weapons twitched)")

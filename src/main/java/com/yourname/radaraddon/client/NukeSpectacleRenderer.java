@@ -651,7 +651,10 @@ public final class NukeSpectacleRenderer {
 				playAttenNone(mc, MianbaosModernwarfareModSounds.EXPLODE_FAR_SOUND4.get(),
 						falloff * 1.05f, 0.72f, x, y, z);
 			}
-			case WeaponSpectacle.MEDIUM, WeaponSpectacle.JDAM -> {
+			case WeaponSpectacle.JDAM -> playAttenNone(mc,
+					dist < 128 ? ModSounds.JDAM_EXPLODE_NEAR.get() : ModSounds.JDAM_EXPLODE_FAR.get(),
+					falloff, 1.0f, x, y, z);
+			case WeaponSpectacle.MEDIUM -> {
 				playAttenNone(mc, ModSounds.MISSILE_EXPLODE.get(), falloff, 0.92f, x, y, z);
 				playAttenNone(mc, ModSounds.JDAM_EXPLODE_FAR.get(), falloff * 1.1f, 0.85f, x, y, z);
 				playAttenNone(mc, MianbaosModernwarfareModSounds.EXPLODE_FAR_SOUND3.get(),
