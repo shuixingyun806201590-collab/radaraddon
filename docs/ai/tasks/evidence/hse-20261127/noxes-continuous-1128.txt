@@ -219,3 +219,117 @@ fab3000_umpk     heavy_bomb                    born=true release=278.085 minFlig
 fab9000_umpk     heavy_bomb                    born=true release=279.642 minFlight=276.3 aircraftTravel=666.1 model=184 adjacent=182 hold=0 reverse=0 maxReverse=0 plumeN=0 maxGap=0.000 seatN=141 maxXZ=0.212 farVisible=0/0 peakPixels=0 clientFx=- 
 POSITION_AUDIT missingTargetMoves=0 blockingReads=0
 INCOMPLETE rider left tick=4755 shotsQualified=27/30 nativeAdvancedBy2=24/30
+
+
+2026-11-28 完整载机最终交付
+实际海猴包 e6edac066bca671da48780da0ccea5cc281429649370d18ab71af769dee43930，游戏代码 cc4d18a2dd9c。原版视距 13，模拟距离 6，远景 256。
+同一台机器串行使用 185 方块的 default-noxes 整机、Create 红色座椅与本地乘员第三人称视角。VS 物理推进器保持航速。按整机边界覆盖的区块、挂点、实体加入事件分别取证。未驻留区块连续出现后才释放。每个弹种的原生或逻辑实体在出生后的前两个 tick 内增加年龄并前进。离架后继续记录飞机位置和速度。三个整机修订的数据均保留；下方给出每项选用的运行编号及样本量。
+旧包三项在第 2 tick 位移均为零。938A1021 复测 S-25 为 36.2064、PBK 为 15.9930、MK62 为 27.5684 格；该轮记录 127 次以缺失区块为目标的位置登记，阻塞读取为零。发布前最后一次编译与 938A1021 比对了 7777 个类，实际游戏逻辑仅改客户端 MunitionSmoothing，另有封装密钥变更。
+逐帧比较使用 2–100 毫秒间隔、同一 UUID、相邻服务器 tick、有效运动阶段，停帧阈值 0.01 格，倒退阈值 0.25 格。无法涵盖服务器长停顿和所有玩家输入。远方屏幕像素太小的帧不构成命中可见的证据。
+固定速度 850 格/秒的陆地及水面单独测试。KH101、JDAM-1/2 和 KH38 收到客户端爆炸效果。最新版服务器代码的 225002 号记录再次确认 KH101 和 JDAM-2 的效果，MK62 第 9 tick 位于驻留水方块内，第 10 tick 开始接触水。该次未观察到武装状态。GBU-57 的物理航线记录因乘员脱离中断，仅持续约 49 tick。各弹型的全程命中、静止末端、同一摄像机高速转动及整包 1% low 仍不能由此次抽样推出。
+
+native-1 222455 b7e51b434956b7ad57a8ef6898113af9fceee78ec85667663e5d1db933d47316 INCOMPLETE rider left tick=5575 shotsQualified=32/36 nativeAdvancedBy2=32/36
+native-2 223132 b7e51b434956b7ad57a8ef6898113af9fceee78ec85667663e5d1db933d47316 INCOMPLETE rider left tick=4755 shotsQualified=27/30 nativeAdvancedBy2=24/30
+dry 223729 b7e51b434956b7ad57a8ef6898113af9fceee78ec85667663e5d1db933d47316 END tick=2936 shotsQualified=9/9 nativeAdvancedBy2=9/9
+native-repeat 224220 b7e51b434956b7ad57a8ef6898113af9fceee78ec85667663e5d1db933d47316 END tick=851 shotsQualified=4/4 nativeAdvancedBy2=4/4
+native-final 224539 938a1021726dfd97c9beffef910b62f220ab35ed55870ef38aae4ac5bffaf4bd INCOMPLETE rider left tick=2787 shotsQualified=15/15 nativeAdvancedBy2=15/15
+dry-final 225002 938a1021726dfd97c9beffef910b62f220ab35ed55870ef38aae4ac5bffaf4bd END tick=1815 shotsQualified=5/5 nativeAdvancedBy2=5/5
+native-presentation 225744 e6edac066bca671da48780da0ccea5cc281429649370d18ab71af769dee43930 END tick=963 shotsQualified=5/5 nativeAdvancedBy2=5/5
+pass 66 missing []
+selected by run Counter({'222455': 27, '223132': 24, '224539': 10, '225744': 5})
+visual pbk 514 0 2 1.192
+stats Counter({'adjacent': 43813, 'foot': 20339, 'plumeN': 17428, 'withPairs': 66, 'reverse': 2, 'hold': 0, 'closingOmitted': 0}) minSpeed 275.79 maxFoot 1e-05 seat Counter({('1', '1'): 44})
+close1 225744 276.33 276.19 1558.12 {0: 0.0, 1: 14.8805, 2: 14.8805} 316 0 0
+close2 224539 276.22 276.22 2043.46 {0: 0.0, 1: 14.9042, 2: 29.7934} 770 0 0
+kh101 225744 277.20 276.20 1331.45 {0: 0.0, 1: 14.765, 2: 29.3943} 190 0 0
+jdam1 224539 278.45 276.22 2251.39 {0: 0.0, 1: 13.8704, 2: 27.6697} 855 0 0
+jdam2 225744 276.73 276.22 2260.65 {0: 0.0, 1: 13.8781, 2: 27.6836} 533 0 0
+s25 224539 276.14 276.15 1359.19 {0: 0.0, 1: 18.1139, 2: 36.2064} 185 0 0
+pbk 225744 278.03 276.22 1710.86 {0: 0.0, 1: 8.0, 2: 15.993} 514 0 2
+mk62 225744 277.21 276.22 1576.53 {0: 0.0, 1: 14.4658, 2: 28.7973} 514 0 0
+nukecruise 224539 277.58 276.22 2283.84 {0: 0.0, 1: 13.9096, 2: 27.6701} 572 0 0
+nuke 224539 278.45 276.22 2293.17 {0: 0.0, 1: 13.8704, 2: 27.659} 381 0 0
+gbu57 224539 279.29 276.81 683.83 {0: 0.0, 1: 14.0836, 2: 28.0998} 61 0 0
+dry [('223729', [('close1', 3, 0, 0, 42.4512), ('close2', 1, 0, 0, 84.9162), ('kh101', 1, 0, 0, 84.809), ('agm1', 1, 0, 0, 52.4903), ('agm2', 1, 0, 0, 52.4915), ('jdam1', 1, 0, 0, 84.5874), ('jdam2', 1, 0, 0, 84.5874), ('midrocket', 3, 0, 0, 48.1627), ('kh38', 3, 0, 0, 56.4696)]), ('225002', [('kh101', 1, 0, 0, 84.809), ('jdam2', 1, 0, 0, 84.5858), ('s25', 0, 0, 0, 91.5936), ('pbk', 0, 0, 0, 15.9767), ('mk62', 0, 12, 0, 83.8877)])]
+CASE close1 run=225744 shot_mps=276.33 min_mps=276.19 post_travel_blocks=1558.12 dt2=14.8805 frame_pairs=316 holds=0 reversals=0
+CASE close2 run=224539 shot_mps=276.22 min_mps=276.22 post_travel_blocks=2043.46 dt2=29.7934 frame_pairs=770 holds=0 reversals=0
+CASE kh101 run=225744 shot_mps=277.20 min_mps=276.20 post_travel_blocks=1331.45 dt2=29.3943 frame_pairs=190 holds=0 reversals=0
+CASE agm1 run=222455 shot_mps=277.21 min_mps=276.22 post_travel_blocks=2015.95 dt2=24.5993 frame_pairs=513 holds=0 reversals=0
+CASE agm2 run=222455 shot_mps=276.22 min_mps=276.22 post_travel_blocks=2260.82 dt2=24.9662 frame_pairs=808 holds=0 reversals=0
+CASE agm3 run=222455 shot_mps=276.22 min_mps=276.22 post_travel_blocks=2066.44 dt2=24.9678 frame_pairs=813 holds=0 reversals=0
+CASE agm4 run=222455 shot_mps=277.21 min_mps=276.22 post_travel_blocks=2293.19 dt2=24.598 frame_pairs=850 holds=0 reversals=0
+CASE jdam1 run=224539 shot_mps=278.45 min_mps=276.22 post_travel_blocks=2251.39 dt2=27.6697 frame_pairs=855 holds=0 reversals=0
+CASE jdam2 run=225744 shot_mps=276.73 min_mps=276.22 post_travel_blocks=2260.65 dt2=27.6836 frame_pairs=533 holds=0 reversals=0
+CASE cruise run=222455 shot_mps=276.72 min_mps=276.22 post_travel_blocks=2283.70 dt2=27.604 frame_pairs=905 holds=0 reversals=0
+CASE laser run=222455 shot_mps=278.03 min_mps=276.22 post_travel_blocks=1609.17 dt2=42.9842 frame_pairs=617 holds=0 reversals=0
+CASE tv run=222455 shot_mps=278.45 min_mps=276.22 post_travel_blocks=2288.97 dt2=37.6439 frame_pairs=830 holds=0 reversals=0
+CASE arm run=222455 shot_mps=278.45 min_mps=276.72 post_travel_blocks=2284.02 dt2=42.018 frame_pairs=854 holds=0 reversals=0
+CASE medium run=222455 shot_mps=277.21 min_mps=276.22 post_travel_blocks=2288.46 dt2=29.0372 frame_pairs=903 holds=0 reversals=0
+CASE far1 run=222455 shot_mps=276.72 min_mps=276.22 post_travel_blocks=2288.32 dt2=27.8961 frame_pairs=903 holds=0 reversals=0
+CASE far2 run=222455 shot_mps=276.72 min_mps=276.22 post_travel_blocks=2288.33 dt2=27.8961 frame_pairs=874 holds=0 reversals=0
+CASE glide run=222455 shot_mps=276.72 min_mps=276.22 post_travel_blocks=2038.95 dt2=13.478 frame_pairs=788 holds=0 reversals=0
+CASE penetrator run=222455 shot_mps=278.03 min_mps=276.22 post_travel_blocks=1373.36 dt2=29.927 frame_pairs=539 holds=0 reversals=0
+CASE bomb run=222455 shot_mps=278.03 min_mps=276.22 post_travel_blocks=2289.00 dt2=14.9267 frame_pairs=928 holds=0 reversals=0
+CASE midbomb run=222455 shot_mps=278.03 min_mps=276.22 post_travel_blocks=2283.90 dt2=14.9267 frame_pairs=915 holds=0 reversals=0
+CASE drag run=222455 shot_mps=277.58 min_mps=276.22 post_travel_blocks=2283.87 dt2=26.4232 frame_pairs=935 holds=0 reversals=0
+CASE cluster run=222455 shot_mps=277.58 min_mps=276.22 post_travel_blocks=1275.97 dt2=27.6763 frame_pairs=372 holds=0 reversals=0
+CASE fire run=222455 shot_mps=277.21 min_mps=276.22 post_travel_blocks=1742.85 dt2=29.4025 frame_pairs=694 holds=0 reversals=0
+CASE small run=222455 shot_mps=276.22 min_mps=276.22 post_travel_blocks=1511.69 dt2=30.2715 frame_pairs=583 holds=0 reversals=0
+CASE gas run=222455 shot_mps=277.21 min_mps=276.22 post_travel_blocks=1756.69 dt2=29.4025 frame_pairs=718 holds=0 reversals=0
+CASE rocket run=222455 shot_mps=276.72 min_mps=276.22 post_travel_blocks=2288.37 dt2=18.5669 frame_pairs=911 holds=0 reversals=0
+CASE midrocket run=222455 shot_mps=276.72 min_mps=276.22 post_travel_blocks=2284.22 dt2=19.1235 frame_pairs=903 holds=0 reversals=0
+CASE he run=222455 shot_mps=278.03 min_mps=276.22 post_travel_blocks=1105.12 dt2=54.0706 frame_pairs=279 holds=0 reversals=0
+CASE firerocket run=222455 shot_mps=278.45 min_mps=276.22 post_travel_blocks=2029.68 dt2=51.2251 frame_pairs=663 holds=0 reversals=0
+CASE clusterrocket run=222455 shot_mps=276.72 min_mps=276.22 post_travel_blocks=2288.31 dt2=51.041 frame_pairs=889 holds=0 reversals=0
+CASE laserrocket run=222455 shot_mps=276.72 min_mps=276.22 post_travel_blocks=2288.31 dt2=51.0434 frame_pairs=899 holds=0 reversals=0
+CASE wprocket run=222455 shot_mps=276.72 min_mps=276.22 post_travel_blocks=513.15 dt2=51.0356 frame_pairs=119 holds=0 reversals=0
+CASE aim54 run=224539 shot_mps=276.22 min_mps=276.22 post_travel_blocks=2284.41 dt2=35.3646 frame_pairs=847 holds=0 reversals=0
+CASE aim260 run=224539 shot_mps=278.45 min_mps=276.22 post_travel_blocks=2283.95 dt2=33.8467 frame_pairs=803 holds=0 reversals=0
+CASE r37 run=224539 shot_mps=277.21 min_mps=276.22 post_travel_blocks=1423.90 dt2=34.8499 frame_pairs=522 holds=0 reversals=0
+CASE kh38 run=224539 shot_mps=277.21 min_mps=276.22 post_travel_blocks=859.94 dt2=28.3819 frame_pairs=167 holds=0 reversals=0
+CASE ld10 run=223132 shot_mps=277.52 min_mps=276.10 post_travel_blocks=2302.30 dt2=28.3968 frame_pairs=383 holds=0 reversals=0
+CASE kh58 run=223132 shot_mps=278.45 min_mps=276.22 post_travel_blocks=2274.87 dt2=31.8798 frame_pairs=595 holds=0 reversals=0
+CASE kh31 run=223132 shot_mps=277.58 min_mps=276.22 post_travel_blocks=2274.78 dt2=32.8892 frame_pairs=615 holds=0 reversals=0
+CASE kh35 run=223132 shot_mps=277.21 min_mps=276.22 post_travel_blocks=2251.64 dt2=21.6384 frame_pairs=760 holds=0 reversals=0
+CASE kh32 run=223132 shot_mps=278.03 min_mps=276.22 post_travel_blocks=1627.54 dt2=35.1537 frame_pairs=607 holds=0 reversals=0
+CASE vikhr run=223132 shot_mps=276.72 min_mps=276.22 post_travel_blocks=2274.60 dt2=25.8113 frame_pairs=858 holds=0 reversals=0
+CASE s25 run=224539 shot_mps=276.14 min_mps=276.15 post_travel_blocks=1359.19 dt2=36.2064 frame_pairs=185 holds=0 reversals=0
+CASE rgm84 run=223132 shot_mps=276.22 min_mps=276.22 post_travel_blocks=2279.68 dt2=21.7 frame_pairs=876 holds=0 reversals=0
+CASE pbk run=225744 shot_mps=278.03 min_mps=276.22 post_travel_blocks=1710.86 dt2=15.993 frame_pairs=514 holds=0 reversals=2
+CASE mk62 run=225744 shot_mps=277.21 min_mps=276.22 post_travel_blocks=1576.53 dt2=28.7973 frame_pairs=514 holds=0 reversals=0
+CASE airmineap run=223132 shot_mps=276.22 min_mps=276.22 post_travel_blocks=1507.39 dt2=30.2715 frame_pairs=582 holds=0 reversals=0
+CASE airmineat run=223132 shot_mps=278.45 min_mps=276.72 post_travel_blocks=2289.09 dt2=27.5975 frame_pairs=914 holds=0 reversals=0
+CASE airminefire run=223132 shot_mps=278.45 min_mps=276.22 post_travel_blocks=2279.35 dt2=27.5975 frame_pairs=910 holds=0 reversals=0
+CASE fab3000 run=223132 shot_mps=278.36 min_mps=276.23 post_travel_blocks=2283.87 dt2=27.8386 frame_pairs=917 holds=0 reversals=0
+CASE fab9000 run=223132 shot_mps=279.99 min_mps=275.79 post_travel_blocks=2289.48 dt2=28.1718 frame_pairs=920 holds=0 reversals=0
+CASE gbu57 run=224539 shot_mps=279.29 min_mps=276.81 post_travel_blocks=683.83 dt2=28.0998 frame_pairs=61 holds=0 reversals=0
+CASE fab3000_umpk run=223132 shot_mps=278.08 min_mps=275.82 post_travel_blocks=2288.26 dt2=27.7978 frame_pairs=919 holds=0 reversals=0
+CASE fab9000_umpk run=223132 shot_mps=279.64 min_mps=276.33 post_travel_blocks=666.13 dt2=28.1353 frame_pairs=182 holds=0 reversals=0
+CASE kg110 run=223132 shot_mps=276.79 min_mps=276.15 post_travel_blocks=2288.31 dt2=27.6103 frame_pairs=888 holds=0 reversals=0
+CASE kg240 run=223132 shot_mps=276.72 min_mps=276.22 post_travel_blocks=2288.30 dt2=27.6086 frame_pairs=915 holds=0 reversals=0
+CASE kg540 run=223132 shot_mps=278.03 min_mps=276.22 post_travel_blocks=1705.91 dt2=29.8674 frame_pairs=684 holds=0 reversals=0
+CASE kg870 run=223132 shot_mps=278.03 min_mps=276.22 post_travel_blocks=1710.87 dt2=29.8674 frame_pairs=679 holds=0 reversals=0
+CASE fire250 run=223132 shot_mps=278.03 min_mps=276.22 post_travel_blocks=1706.32 dt2=29.8674 frame_pairs=674 holds=0 reversals=0
+CASE fire500 run=223132 shot_mps=278.03 min_mps=276.22 post_travel_blocks=1706.37 dt2=29.8674 frame_pairs=675 holds=0 reversals=0
+CASE fire1000 run=223132 shot_mps=278.45 min_mps=277.21 post_travel_blocks=2302.90 dt2=27.5975 frame_pairs=943 holds=0 reversals=0
+CASE cluster250 run=223132 shot_mps=278.03 min_mps=276.22 post_travel_blocks=1326.99 dt2=29.8674 frame_pairs=363 holds=0 reversals=0
+CASE cluster500 run=223132 shot_mps=277.21 min_mps=276.22 post_travel_blocks=1285.32 dt2=29.4025 frame_pairs=361 holds=0 reversals=0
+CASE cluster1000 run=223132 shot_mps=277.58 min_mps=277.21 post_travel_blocks=1289.91 dt2=27.6763 frame_pairs=358 holds=0 reversals=0
+CASE nuke run=224539 shot_mps=278.45 min_mps=276.22 post_travel_blocks=2293.17 dt2=27.659 frame_pairs=381 holds=0 reversals=0
+CASE nukecruise run=224539 shot_mps=277.58 min_mps=276.22 post_travel_blocks=2283.84 dt2=27.6701 frame_pairs=572 holds=0 reversals=0
+
+最终客户端同航线复测
+build=e6edac066bca671da48780da0ccea5cc281429649370d18ab71af769dee43930 run=225744 terrainConfirmed=True END tick=963 shotsQualified=5/5 nativeAdvancedBy2=5/5
+close1           closemissile_1tanshe          born=true release=276.335 minFlight=276.2 aircraftTravel=1557.9 model=325 adjacent=316 hold=0 reverse=0 maxReverse=0 plumeN=306 maxGap=0.000 seatN=323 maxXZ=0.010 farVisible=0/0 peakPixels=0 clientFx=-
+kh101            kh101_cruisemissile           born=true release=277.202 minFlight=276.2 aircraftTravel=1331.4 model=192 adjacent=190 hold=0 reverse=0 maxReverse=0 plumeN=162 maxGap=0.000 seatN=67 maxXZ=0.005 farVisible=0/0 peakPixels=0 clientFx=ASSOCIATED_CLIENT_FX
+jdam2            jdam_2_tanshe                 born=true release=276.725 minFlight=276.2 aircraftTravel=2260.6 model=542 adjacent=533 hold=0 reverse=0 maxReverse=0 plumeN=0 maxGap=0.000 seatN=52 maxXZ=0.006 farVisible=0/0 peakPixels=0 clientFx=-
+pbk              pbk500                        born=true release=278.034 minFlight=276.2 aircraftTravel=1710.4 model=520 adjacent=514 hold=0 reverse=2 maxReverse=1.192 plumeN=0 maxGap=0.000 seatN=100 maxXZ=0.007 farVisible=29/148 peakPixels=2 clientFx=-
+mk62             mk62_mine_entity              born=true release=277.211 minFlight=276.2 aircraftTravel=1576.4 model=519 adjacent=514 hold=0 reverse=0 maxReverse=0 plumeN=0 maxGap=0.000 seatN=119 maxXZ=0.005 farVisible=0/0 peakPixels=0 clientFx=-
+END tick=963 shotsQualified=5/5 nativeAdvancedBy2=5/5
+close1 wholeHull=True preceding=110 birth=True release=276.33 flightMin=276.19 steps=114 minStep=4.61 cumulative=1558.12 seatFrames=323 footMax=0.0000 eligibleDraws={('1', '1'): 20} far=0/0 server20tickWindows=16 medianProcessedTicksPerWallSecond=20.2
+kh101 wholeHull=True preceding=249 birth=True release=277.20 flightMin=276.20 steps=96 minStep=0.00 cumulative=1331.45 seatFrames=67 footMax=0.0000 eligibleDraws={} far=0/0 server20tickWindows=5 medianProcessedTicksPerWallSecond=19.9
+jdam2 wholeHull=True preceding=370 birth=True release=276.73 flightMin=276.22 steps=165 minStep=0.00 cumulative=2260.65 seatFrames=52 footMax=0.0000 eligibleDraws={} far=0/0 server20tickWindows=8 medianProcessedTicksPerWallSecond=20.0
+pbk wholeHull=True preceding=560 birth=True release=278.03 flightMin=276.22 steps=124 minStep=0.00 cumulative=1710.86 seatFrames=100 footMax=0.0000 eligibleDraws={} far=29/147 server20tickWindows=7 medianProcessedTicksPerWallSecond=20.0
+mk62 wholeHull=True preceding=709 birth=True release=277.21 flightMin=276.22 steps=113 minStep=0.00 cumulative=1576.53 seatFrames=119 footMax=0.0000 eligibleDraws={} far=0/1 server20tickWindows=6 medianProcessedTicksPerWallSecond=20.0
+
+末段定位：PBK 在 225744 的第 121 tick 位于 Y=-28.473，第 122 tick 的服务器样本变为 Y=63.000、速度为零。两对模型帧仍沿上一时刻的下降方向前进了约 1.04 和 1.19 格；反向指标比较的是此刻向上的服务器位置差。ChunkFreeWeapons 在取得未加载区块代理表面高度后会将实体位置设到该高度并调用碰撞回调。没有记录能证明这次晚到的高度修正对玩家完全不可见。
