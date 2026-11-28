@@ -283,7 +283,7 @@ def wiring_rows(java_root):
          "RLV-4: client ignition follows the server's synced no-gravity flag, not a fixed 10 ticks (review #4)"),
         ("clientLitTick(entity)" in rend and "IGNITE_BLEND_TICKS" in rend and "sink(" in rend,
          "RLV-4: model eases from rack attitude to flight path at ignition, nose sinks slightly in freefall (review #3)"),
-        (re.search(r'PROTOCOL = "(1[0-9])"', ext) is not None and "RackReleasePacket::encode, RackReleasePacket::decode, RackReleasePacket::handle" in ext
+        (ext_protocol(ext) >= 10 and "RackReleasePacket::encode, RackReleasePacket::decode, RackReleasePacket::handle" in ext
          and "NetworkDirection.PLAY_TO_CLIENT" in ext[ext.find("RackReleasePacket::encode"):],
          "RLV-5/6: ext channel protocol 8 -> 10, RackReleasePacket registered last, server -> client"),
         ([e.replace("VarInt", "V").replace("Byte", "B") for e in enc]
@@ -306,6 +306,11 @@ def wiring_rows(java_root):
         ("igniteColdEject(missile);" in sup and "ColdEject.igniteVelocity(" in ign, "RLV-3: ignition turns the path toward the rack axis"),
         ('"radaraddon_cold_eject"' in bmv, "RLV-3: NBT radaraddon_cold_eject (new key)"),
     ]
+
+
+def ext_protocol(source):
+    declaration = re.search(r'PROTOCOL = "([0-9]+)"', source)
+    return int(declaration.group(1)) if declaration else 0
 
 
 def main():
@@ -425,7 +430,8 @@ def main():
            "if (t >= end + BLEND_TICKS) return 1.0;", visual_bad)
     mutant("visual: renderer not hooked", "bread/client/renderer/AamMissileRender.java",
            "RackReleaseVisualClient.apply(poseStack, entity, partialTicks, yRot, xRot)", "null", wiring_bad)
-    mutant("visual: ext protocol not bumped", "network/ExtNetwork.java", 'PROTOCOL = "13"', 'PROTOCOL = "9"', wiring_bad)  # 13: BOOM-3 hoist keys, 12: PL-011 luff keys, 11: boom keys (RLV-6 bumped to 10)
+    version = ext_protocol((JAVA / "network/ExtNetwork.java").read_text(encoding="utf-8"))
+    mutant("visual: ext protocol not bumped", "network/ExtNetwork.java", f'PROTOCOL = "{version}"', 'PROTOCOL = "9"', wiring_bad)
     mutant("bombs take the hold", "BreadMissileVsSafety.java", "if (BombDropSafe.isDropTagged(entity)) return false;",
            "", wiring_bad)
 
