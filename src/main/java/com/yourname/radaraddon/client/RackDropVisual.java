@@ -19,6 +19,8 @@ import java.util.UUID;
 public final class RackDropVisual {
     private static final LinkedHashMap<UUID, RackDropVisual> ACTIVE = new LinkedHashMap<>();
     private static ClientLevel world;
+    private static long clientTick;
+    static long clientTick() { return clientTick; }
     private final RackDropVisualPacket shot;
     private final long received;
     private RackDropVisual(RackDropVisualPacket shot, long received) { this.shot=shot; this.received=received; }
@@ -29,13 +31,15 @@ public final class RackDropVisual {
         if (world != level) { ACTIVE.clear(); world=level; }
         if (ACTIVE.containsKey(packet.id())) return;
         if (ACTIVE.size() >= 128) ACTIVE.remove(ACTIVE.keySet().iterator().next());
-        ACTIVE.put(packet.id(), new RackDropVisual(packet, level.getGameTime()));
+        ACTIVE.put(packet.id(), new RackDropVisual(packet, clientTick));
     }
     @SubscribeEvent public static void tick(TickEvent.ClientTickEvent event) {
-        if (event.phase != TickEvent.Phase.END || ACTIVE.isEmpty()) return;
+        if (event.phase != TickEvent.Phase.END || Minecraft.getInstance().isPaused()) return;
+        ++clientTick;
+        if (ACTIVE.isEmpty()) return;
         var level=Minecraft.getInstance().level;
         if (level != world) { ACTIVE.clear(); world=null; return; }
-        long now=level.getGameTime();
+        long now=clientTick;
         ACTIVE.values().removeIf(v -> now-v.received >= 8 || now<v.received);
     }
     @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut event) { ACTIVE.clear(); world=null; }
@@ -44,7 +48,7 @@ public final class RackDropVisual {
         if (ACTIVE.isEmpty() || world != Minecraft.getInstance().level) return null;
         var state=ACTIVE.get(id);
         if (state==null) return null;
-        double age=world.getGameTime()-state.received+partial;
+        double age=clientTick-state.received+partial;
         if (age<0 || age>=8) return null;
         var shot=state.shot;
         var ship=VsPhysics.loadedShipById(world,shot.ship());

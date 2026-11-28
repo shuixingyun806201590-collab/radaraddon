@@ -241,8 +241,8 @@ public class FxHarness {
   mc.level=new ClientLevel();MunitionDisplay.clear();MissileSmokeBudget.clear();
   Entity legacy=new BombtansheEntity(null,mc.level);mc.level.entities.put(legacy.getId(),legacy);
   JdamFallLoopSound.ensure(legacy);mc.sounds.tick();check(mc.sounds.active()==1,"legacy sound still works");
-  UUID handover=legacy.getUUID();accept(row(handover,1,0,legacy.getId(),false),10);tick(0);
-  check(mc.sounds.active()==1,"handover stops old entity sound before starting logical sound");
+  var firstWhistle=mc.sounds.sounds.get(0); UUID handover=legacy.getUUID();accept(row(handover,1,0,legacy.getId(),false),10);tick(0);
+  check(mc.sounds.active()==1 && mc.sounds.sounds.get(0)==firstWhistle,"handover keeps playback cursor on the same whistle");
   tick(61);check(mc.sounds.active()==0,"stale near track stops sound too");
   check(MunitionDisplay.apply(legacy),"stale near entity never resumes local physics");
   accept(row(handover,1,0,legacy.getId(),false),11);tick(62);check(mc.sounds.active()==1,"fresh update resumes sound");

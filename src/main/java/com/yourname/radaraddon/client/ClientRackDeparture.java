@@ -16,7 +16,7 @@ final class ClientRackDeparture {
     }
 
     boolean sample(ClientLevel level, float partial, long now, MunitionTrack track, double[] out) {
-        double age = level.getGameTime() - received + partial;
+        double age = RackDropVisual.clientTick() - received + partial;
         if (age < 0 || age > 2 || movementPackets > 2) return false;
         var ship = VS2ReflectionHelper.getShipById(level, shot.shipId);
         var local = shot.shipLocal;

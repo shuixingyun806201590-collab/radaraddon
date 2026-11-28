@@ -59,7 +59,7 @@ public final class MunitionSmoothing {
             Vec3 at = VS2ReflectionHelper.shipyardPosToWorld(ship, local.x, local.y, local.z);
             if (at != null) {
                 drawn = at;
-                DEPARTURES.put(entity, new ClientRackDeparture(packet, entity.level().getGameTime()));
+                DEPARTURES.put(entity, new ClientRackDeparture(packet, RackDropVisual.clientTick()));
             }
         }
         var track = new MunitionTrack();

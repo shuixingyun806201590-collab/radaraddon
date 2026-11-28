@@ -51,6 +51,19 @@ public class EchoMotionCheck {
             if (late.x < previous+1.24) throw new AssertionError("stopped during late correction");
             previous=late.x;
         }
+        WeaponEchoTrack handoff = new WeaponEchoTrack();
+        handoff.update(new WeaponEchoRow(id,1,0,30,0,10,-0.5f,0,0,0,(byte)0),0,0,0);
+        handoff.handoff(51,27,0,3);
+        if (Math.abs(handoff.x-51)>1e-6 || Math.abs(handoff.y-27)>1e-6)
+            throw new AssertionError("first detached frame lost the last native pose");
+        double lastX=handoff.x;
+        for(int frame=1;frame<=48;frame++){
+            double t=3+frame*.125;
+            if(frame==24)handoff.update(new WeaponEchoRow(id,1,60,27,0,10,-.5f,0,0,0,(byte)0),6,6,t);
+            handoff.sample(t);
+            if(handoff.x <= lastX || handoff.x-lastX>2.5)throw new AssertionError("handoff jumped or reversed");
+            lastX=handoff.x;
+        }
         System.out.println("132 far frames passed at 54.111 blocks/tick, bounded after packet loss");
     }
 }
