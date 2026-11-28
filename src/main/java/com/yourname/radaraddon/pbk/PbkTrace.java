@@ -15,7 +15,9 @@ public final class PbkTrace {
                 level.getChunkSource().getChunkNow(x>>4,z>>4)==null?3:0)==0;
     }
     public static WorldShipRayCheck contact(Level level,Vec3 a,Vec3 b,long skip){
-        if(!VsPhysics.isLiveLevel(level)||!worldReady(level,a,b))return null;
+        if(!VsPhysics.isLiveLevel(level))return null;
+        // The voxel sweep visits resident world sections and still checks ship geometry.
+        if(!com.yourname.radaraddon.world.RiderChunkGate.chunkFree()&&!worldReady(level,a,b))return null;
         var ships=new ArrayList<WorldShipRayTarget>();
         for(Object ship:VsPhysics.rayShips(level,a,b))ships.add(new WorldShipRayTarget(ship,VsPhysics.shipId(ship),VsPhysics.worldBounds(ship)));
         return WorldShipRayClip.clipMunition(level,a,b,skip,ships);

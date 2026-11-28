@@ -42,6 +42,7 @@ public final class NavalMineEntity extends Projectile {
  public boolean railDrop(){return entityData.get(RAIL_DROP);}
  public void markRailDrop(){entityData.set(RAIL_DROP,true);}
  private final NavalMineState state=new NavalMineState();
+ private boolean reachedSurface;
  private BlockPos anchor;
  private Vec3 mooring;
  private float anchorHeight=.6f,anchorSpeed,displayAnchor=Float.NaN,oldDisplayAnchor;
@@ -123,8 +124,12 @@ public final class NavalMineEntity extends Projectile {
   }
   // #endregion
   if(getY()<level().getMinBuildHeight()-32){discard();return;}
-  BlockPos here=blockPosition();if(!level().hasChunkAt(here)){state.invalidate();entityData.set(ARMED,false);return;}
-  boolean wet=level().getFluidState(here).is(FluidTags.WATER);
+  BlockPos here=blockPosition();
+  boolean resident=level().hasChunkAt(here);
+  boolean freeDrop=!contact()&&!reachedSurface&&!onGround()&&com.yourname.radaraddon.world.RiderChunkGate.chunkFree();
+  if(!resident&&!freeDrop){state.invalidate();entityData.set(ARMED,false);return;}
+  boolean wet=resident&&level().getFluidState(here).is(FluidTags.WATER);
+  if(wet||onGround()){reachedSurface=true;freeDrop=false;}
   if(contact()&&mooring==null&&wet&&tickCount%20==0)findAnchor();
   if(anchor!=null&&level().hasChunkAt(anchor)&&level().getBlockState(anchor).getCollisionShape(level(),anchor).isEmpty()){
    anchor=null;mooring=null;entityData.set(CABLE,0);entityData.set(ANCHOR,java.util.Optional.empty());
@@ -153,7 +158,7 @@ public final class NavalMineEntity extends Projectile {
     v=new Vec3(v.x*.91,v.y*.84+lift,v.z*.91);
     if(contact()&&mooring!=null)v=v.add(Mth.clamp((mooring.x-getX())*.025,-.03,.03),0,Mth.clamp((mooring.z-getZ())*.025,-.03,.03));
    }else v=v.scale(.99).add(0,-.045,0);
-   if(!level().hasChunkAt(BlockPos.containing(position().add(v))))return;
+   if(!freeDrop&&!level().hasChunkAt(BlockPos.containing(position().add(v))))return;
    noPhysics=false;move(MoverType.SELF,v);
    setDeltaMovement(new Vec3(horizontalCollision?0:v.x,verticalCollision?0:v.y,horizontalCollision?0:v.z));
    if(!contact()){
@@ -216,8 +221,10 @@ public final class NavalMineEntity extends Projectile {
   return InteractionResult.sidedSuccess(level().isClientSide);
  }
  @Override public void addAdditionalSaveData(CompoundTag n){super.addAdditionalSaveData(n);n.putBoolean("RailDrop",railDrop());n.putInt("NavalTargetDepth",targetDepth());n.putInt("NavalWetTicks",state.wetTicks());n.putBoolean("NavalSpent",state.spent());
+  if(reachedSurface)n.putBoolean("NavalReachedSurface",true);
   if(anchor!=null&&mooring!=null){n.putLong("NavalAnchor",anchor.asLong());n.putFloat("NavalAnchorHeight",anchorHeight);n.putFloat("NavalAnchorSpeed",anchorSpeed);n.putDouble("MoorX",mooring.x);n.putDouble("MoorY",mooring.y);n.putDouble("MoorZ",mooring.z);}}
  @Override public void readAdditionalSaveData(CompoundTag n){super.readAdditionalSaveData(n);entityData.set(RAIL_DROP,n.getBoolean("RailDrop"));entityData.set(DEPTH,Mth.clamp(n.getInt("NavalTargetDepth"),0,NavalMineDepth.MAX));state.restore(n.getBoolean("NavalSpent"));
+  reachedSurface=n.getBoolean("NavalReachedSurface")||n.getInt("NavalWetTicks")>0||n.contains("NavalAnchor")||onGround();
   if(n.contains("NavalAnchor")){anchor=BlockPos.of(n.getLong("NavalAnchor"));mooring=new Vec3(n.getDouble("MoorX"),n.getDouble("MoorY"),n.getDouble("MoorZ"));
    anchorHeight=n.contains("NavalAnchorHeight")?n.getFloat("NavalAnchorHeight"):.6f;anchorSpeed=n.getFloat("NavalAnchorSpeed");
    if(!Float.isFinite(anchorHeight)||!Float.isFinite(anchorSpeed)){anchorHeight=.6f;anchorSpeed=0;}

@@ -36,11 +36,12 @@ public final class S25RocketEntity extends AbstractArrow {
         if(level().isClientSide){float y=getYRot(),p=getXRot();super.tick();FleetFlight.clientPose(this,y,p);return;}
         Vec3 before=MunitionKinematics.worldPos(this),velocity=MunitionKinematics.worldDelta(this);
         if(flightAge()>=S25OPhysics.MAX_AGE||travelled>=S25OPhysics.RANGE){discard();return;}
-        // Do not simulate flight/collision into unknown terrain while the existing flight ticket is loading it.
+        // In a chunk-free tick vanilla's movement reads already expose resident blocks and fluids.
         drowned|=isInWater();
         double[] v=S25OPhysics.step(velocity.x,velocity.y,velocity.z,flightAge(),drowned);
         Vec3 next=before.add(v[0],v[1],v[2]);
-        if(!level().hasChunksAt(BlockPos.containing(before),BlockPos.containing(next))){
+        if(!com.yourname.radaraddon.world.RiderChunkGate.chunkFree()
+                && !level().hasChunksAt(BlockPos.containing(before),BlockPos.containing(next))){
             com.yourname.radaraddon.WeaponFlightChunkSupport.pulse((ServerLevel)level(),this);
             if(++waiting>200)discard();return;
         }
