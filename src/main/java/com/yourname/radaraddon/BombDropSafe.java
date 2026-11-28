@@ -248,7 +248,8 @@ public final class BombDropSafe {
 
         Vec3 shipBt = shipPointVelocityBlocksPerTick(level, rackPos, entity.position());
         Vec3 down = shipDown(level, rackPos);
-        entity.setDeltaMovement(shipBt.add(down.scale(EJECT_DOWN)).add(hang.scale(com.yourname.radaraddon.munition.BombReleaseKinematics.HANG_PUSH)));
+        Vec3 relative = down.scale(EJECT_DOWN).add(hang.scale(com.yourname.radaraddon.munition.BombReleaseKinematics.HANG_PUSH));
+        entity.setDeltaMovement(shipBt.add(relative));
         entity.hasImpulse = true;
         entity.setNoGravity(false);
         nbt.putBoolean(BreadMissileVsSafety.NBT_INERTIA, true);
@@ -259,6 +260,9 @@ public final class BombDropSafe {
         snapOldTransform(entity);
 
         if (!level.isClientSide()) {
+            if (level instanceof ServerLevel server && shipBt.lengthSqr() >= 1) {
+                com.yourname.radaraddon.network.RackDropVisualPacket.send(server, entity, launch, relative);
+            }
             nbt.putBoolean(NBT_PENDING_HANG, true);
             if (entity.isAddedToWorld()) {
                 flushHangSync(entity);

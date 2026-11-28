@@ -173,10 +173,12 @@ public final class RackVsLaunch {
             ship = VS2ReflectionHelper.shipManaging(level, rackPos);
             if (ship != null) shipId = VS2ReflectionHelper.getShipId(ship);
         }
+        Vec3 mount = null;
         if (ship != null) {
             Vec3 worldPos = VS2ReflectionHelper.shipyardPosToWorld(ship, yardSx, yardSy, yardSz);
             Vec3 worldDir = VS2ReflectionHelper.transformDirectionToWorld(ship, shootDx, shootDy, shootDz);
             if (worldPos != null) {
+                mount = new Vec3(yardSx, yardSy, yardSz);
                 yardSx = worldPos.x;
                 yardSy = worldPos.y;
                 yardSz = worldPos.z;
@@ -190,7 +192,7 @@ public final class RackVsLaunch {
             }
         }
 
-        RackLaunchSpawn spawn = new RackLaunchSpawn(yardSx, yardSy, yardSz, shootDx, shootDy, shootDz);
+        RackLaunchSpawn spawn = new RackLaunchSpawn(yardSx, yardSy, yardSz, shootDx, shootDy, shootDz, mount);
         if (!log) return spawn;
         RadarAddonMod.LOGGER.info(
                 "[AamOrient] rack resolve rack={} face={} yardStep=({},{},{}) worldDir=({},{},{}) shipId={} transformed={} spawn=({},{},{})",

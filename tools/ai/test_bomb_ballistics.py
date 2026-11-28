@@ -126,7 +126,9 @@ def main():
     check("immediatesourceentity.getDeltaMovement().x() * 0.95" not in rd("bread/procedures/HighresistancebombtrailProcedure.java"),
           "high-drag bomb no longer shaves 5 % horizontal speed per tick on top")
     drop = rd("BombDropSafe.java")
-    check("RELEASE_SPEED_CAP = 25.0" in drop and "double cap = RELEASE_SPEED_CAP;" in drop, "a release keeps the aircraft's velocity up to 500 m/s (was clipped at 160 m/s)")
+    release = rd("munition/BombReleaseKinematics.java")
+    check("SPEED_CAP = 64.0" in release and "BombReleaseKinematics.SPEED_CAP" in drop
+          and "double cap = RELEASE_SPEED_CAP;" in drop, "release and prediction share a cap above the 1000 m/s carrier case")
     ds = rd("deadlystrike/DsLittleBombBallistics.java")
     check("BombBallistics.impact(x, y, z, vx, vy, vz, ty, DRAG.k0, MAX_TICKS)" in ds and "AIR_DRAG" not in ds and "VEL_CAP = com.yourname.radaraddon.BombDropSafe.RELEASE_SPEED_CAP" in ds,
           "AI bomb release predictor uses the same flight and cap")
