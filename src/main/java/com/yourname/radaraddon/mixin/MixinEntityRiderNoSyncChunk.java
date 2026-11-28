@@ -1,6 +1,8 @@
 package com.yourname.radaraddon.mixin;
 
 import com.yourname.radaraddon.world.RiderChunkGate;
+import com.yourname.radaraddon.world.ChunkFreeWeapons;
+import com.yourname.radaraddon.munition.runtime.MunitionRuntime;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
@@ -21,7 +23,11 @@ public abstract class MixinEntityRiderNoSyncChunk {
 		if (level instanceof ServerLevel sl && RiderChunkGate.onServerThread()) {
 			LevelChunk now = sl.getChunkSource().getChunkNow(cx, cz);
 			if (now != null) return now;
-			if (RiderChunkGate.open(sl, cx, cz) || RiderChunkGate.fast((Entity) (Object) this)) {
+			Entity moved = (Entity) (Object) this;
+			// Forge's setPosRaw check only ensures residency. The runtime has already swept
+			// this move and separately requests exact terrain for contacts that need it.
+			if (ChunkFreeWeapons.active(moved) || (ChunkFreeWeapons.supportsLogicalFlight(moved) && MunitionRuntime.managed(moved))
+					|| RiderChunkGate.open(sl, cx, cz) || RiderChunkGate.fast(moved)) {
 				RiderChunkGate.sawHook(16);
 				RiderChunkGate.countAnswered();
 				return null;
