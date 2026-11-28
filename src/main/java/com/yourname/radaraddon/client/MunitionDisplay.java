@@ -66,6 +66,7 @@ public final class MunitionDisplay {
             TRACKS.values().forEach(MunitionDisplay::stopEffects);
             TRACKS.clear(); REMOVED.clear(); HELD_ENTITIES.clear(); session = packet.session();
             serverTick = packet.tick(); clientReceivedTick = world.getGameTime(); CLOCK.reset();
+            CLOCK.observe(serverTick, clientTicks);
         }
         long now = world.getGameTime();
         if (packet.tick() > serverTick) {

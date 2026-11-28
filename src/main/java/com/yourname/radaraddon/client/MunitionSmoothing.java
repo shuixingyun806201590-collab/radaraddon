@@ -98,11 +98,6 @@ public final class MunitionSmoothing {
             Entity e = row.getKey();
             if (level == null || e.level() != level || level.getEntity(e.getId()) != e || e.isRemoved()
                     || MunitionDisplay.tracked(e.getUUID())) {
-                var old = row.getValue();
-                if (e.level() == level && level != null && old.lastDrawTime != 0) {
-                    if (RECENT.size() >= 128) RECENT.remove(RECENT.keySet().iterator().next());
-                    RECENT.put(e.getUUID(), old);
-                }
                 it.remove();
                 DEPARTURES.remove(e);
                 continue;
@@ -172,13 +167,15 @@ public final class MunitionSmoothing {
         double y = e.yOld + (e.getY()-e.yOld)*partial;
         double z = e.zOld + (e.getZ()-e.zOld)*partial;
         if (offset != null) { x += offset.x; y += offset.y; z += offset.z; }
-        if (t != null) {
-            t.lastX = x; t.lastY = y; t.lastZ = z;
-            t.lastDrawTime = System.nanoTime();
-        }
         // A cold-ejected AAM's renderer applies its rack pose after the dispatcher translation.
         var release = RackReleaseVisualClient.pose(e,partial,e.getYRot(),e.getXRot());
         if (release != null) { x += release.dx(); y += release.dy(); z += release.dz(); }
+        if (t != null && !MunitionDisplay.tracked(e.getUUID())) {
+            t.lastX = x; t.lastY = y; t.lastZ = z;
+            t.lastDrawTime = System.nanoTime();
+            if (RECENT.put(e.getUUID(), t) == null && RECENT.size() > 128)
+                RECENT.remove(RECENT.keySet().iterator().next());
+        }
         MissileFarTrail.noteModel(e,x,y,z);
     }
 

@@ -87,12 +87,12 @@ public final class WeaponEchoDisplay {
         for(var entry:TRACKS.entrySet()){
             var t=entry.getValue();
             if(MunitionDisplay.tracked(entry.getKey())||BLACKLIST.contains(t.current.typeId())){t.proxy=null;continue;}
-            var nativeDraw = MunitionSmoothing.takeNativeDraw(t.current, CLOCK.rate);
-            if (nativeDraw != null) t.handoff(nativeDraw.x,nativeDraw.y,nativeDraw.z,time);
-            else t.sample(time);
+            t.sample(time);
             t.farPass=FarMunitionPass.beyond(event,t.x,t.y,t.z,2);
             if(!t.farPass && (NATIVE.contains(entry.getKey()) ||
                     !event.getFrustum().isVisible(new AABB(t.x-2,t.y-2,t.z-2,t.x+2,t.y+2,t.z+2)))){t.proxy=null;continue;}
+            var nativeDraw = MunitionSmoothing.takeNativeDraw(t.current, CLOCK.rate);
+            if (nativeDraw != null) t.handoff(nativeDraw.x,nativeDraw.y,nativeDraw.z,time);
             DRAW.add(t);
         }
         DRAW.sort(Comparator.comparingDouble(t->cam.distanceToSqr(t.x,t.y,t.z)));

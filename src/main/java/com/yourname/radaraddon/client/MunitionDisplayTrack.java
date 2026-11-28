@@ -56,13 +56,15 @@ final class MunitionDisplayTrack {
 
     /** All client representations of this UUID share one world-space origin for the frame. */
     void present(double clock, double targetX, double targetY, double targetZ, net.minecraft.world.phys.Vec3 handoff) {
-        if (handoff!=null || !Double.isFinite(shownAt) || clock-shownAt>20 || clock<shownAt) {
+        if (handoff!=null || !Double.isFinite(shownAt) || clock-shownAt>20) {
             shownX=handoff==null?targetX:handoff.x;
             shownY=handoff==null?targetY:handoff.y;
             shownZ=handoff==null?targetZ:handoff.z;
             shownAt=clock;
             return;
         }
+        // A world-time correction may rebase the presentation clock between two visible frames.
+        if (clock<shownAt) { shownAt=clock; return; }
         double dt=clock-shownAt;
         if (dt<=0) return;
         shownAt=clock;

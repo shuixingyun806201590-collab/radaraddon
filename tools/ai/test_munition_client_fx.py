@@ -207,6 +207,11 @@ public class FxHarness {
     swap.present(time,(time-1)*42.5,0,0,null);
     check(swap.shownX>last && swap.shownX-last<15,"each high-speed handoff frame advances without snapping");
   }
+  double airborne=swap.shownX;
+  swap.present(1,0,0,0,null);
+  check(swap.shownX==airborne,"a rebased clock preserves the last rendered position");
+  swap.present(1.25,0,0,0,null);
+  check(swap.shownX>airborne,"rendering resumes from the last pose after the clock rebases");
   var late=new MunitionDisplayTrack();
   late.update(new MunitionSnapshot(rocket,1,1,-1,true,0,0,0,850,0,0,0,0,0,1),100,100,120);
   late.present(120,0,0,0,null);
