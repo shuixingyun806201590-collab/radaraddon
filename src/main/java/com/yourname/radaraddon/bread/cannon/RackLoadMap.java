@@ -38,6 +38,11 @@ public final class RackLoadMap {
                 return count<f.kind.cells?current.setValue(com.yourname.radaraddon.fleet.FleetLauncherBlock.AMMO,count+1):null;
             }
         }
+        if (current.is(MianbaosModernwarfareModBlocks.RACK.get()) && stack.is(MianbaosModernwarfareModItems.HEAVY_NUCLEAR_CRUISE.get())) {
+            BlockState loaded = MianbaosModernwarfareModBlocks.NUCLEARCRUISEMISSILERACK.get().defaultBlockState();
+            return MountableWeaponRack.copyFacing(current, loaded)
+                    .setValue(com.yourname.radaraddon.bread.block.NuclearcruisemissilerackBlock.HEAVY, true);
+        }
         if (current.is(MianbaosModernwarfareModBlocks.RACK.get()) && stack.is(MianbaosModernwarfareModItems.KH101.get())) {
             BlockState loaded = MianbaosModernwarfareModBlocks.CRUISEMISSILERACK.get().defaultBlockState();
             return MountableWeaponRack.copyFacing(current, loaded)

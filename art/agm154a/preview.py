@@ -88,15 +88,15 @@ if __name__ == "__main__":
     page = Image.new("RGB",(960,674),(26,36,45))
     draw = ImageDraw.Draw(page)
     try:
-        title = ImageFont.truetype("arialbd.ttf",32)
-        caption = ImageFont.truetype("arial.ttf",16)
+        title = ImageFont.truetype("msyhbd.ttc",32)
+        caption = ImageFont.truetype("msyh.ttc",16)
     except OSError:
         title = ImageFont.load_default(size=32)
         caption = ImageFont.load_default(size=16)
-    draw.text((32,18),"AGM-154A   /   JSOW",font=title,fill="#e3ebef")
+    draw.text((32,18),"空射中型集束巡航导弹",font=title,fill="#e3ebef")
     for y, h, label, state, camera in [
-        (72,207,"STOWED  /  SINGLE RACK","folded",[.94,.34,.35]),
-        (322,304,"DEPLOYED  /  GLIDE","open",[-.94,1.6,-.35]),
+        (72,207,"普通挂架 · 收翼","folded",[.94,.34,.35]),
+        (322,304,"飞行 · 展翼","open",[-.94,1.6,-.35]),
     ]:
         draw.line((32,y,928,y),fill="#50606d")
         draw.text((32,y+10),label,font=caption,fill="#aec2ce")

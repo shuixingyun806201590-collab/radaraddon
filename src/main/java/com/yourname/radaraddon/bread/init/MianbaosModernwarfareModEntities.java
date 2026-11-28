@@ -22,6 +22,7 @@ import com.yourname.radaraddon.bread.entity.Agm4tansheEntity;
 import com.yourname.radaraddon.bread.entity.ClusterbombtansheEntity;
 import com.yourname.radaraddon.bread.entity.CountermeasureEntity;
 import com.yourname.radaraddon.bread.entity.CruisemissiletansheEntity;
+import com.yourname.radaraddon.bread.entity.HeavyNuclearCruiseEntity;
 import com.yourname.radaraddon.bread.entity.Kh101CruisemissileEntity;
 import com.yourname.radaraddon.bread.entity.EarthpenetratorbombtansheEntity;
 import com.yourname.radaraddon.bread.entity.Farmissile1tansheEntity;
@@ -167,6 +168,10 @@ public static final RegistryObject<EntityType<com.yourname.radaraddon.minefield.
 			EntityType.Builder.<com.yourname.radaraddon.minefield.MineDispenserTansheEntity>of(com.yourname.radaraddon.minefield.MineDispenserTansheEntity::new, MobCategory.MISC).setCustomClientFactory(com.yourname.radaraddon.minefield.MineDispenserTansheEntity::new).setShouldReceiveVelocityUpdates(true).setTrackingRange(128).setUpdateInterval(1).sized(0.5f, 0.5f));
 public static final RegistryObject<EntityType<com.yourname.radaraddon.minefield.MineCanisterEntity>> AIRMINECANISTER = register("airminecanister",
 			EntityType.Builder.<com.yourname.radaraddon.minefield.MineCanisterEntity>of(com.yourname.radaraddon.minefield.MineCanisterEntity::new, MobCategory.MISC).setCustomClientFactory(com.yourname.radaraddon.minefield.MineCanisterEntity::new).setShouldReceiveVelocityUpdates(true).setTrackingRange(128).setUpdateInterval(1).sized(0.35f, 0.25f));
+public static final RegistryObject<EntityType<HeavyNuclearCruiseEntity>> HEAVY_NUCLEAR_CRUISE = register("heavy_nuclear_cruise",
+            EntityType.Builder.<HeavyNuclearCruiseEntity>of(HeavyNuclearCruiseEntity::new, MobCategory.MISC)
+                    .setCustomClientFactory(HeavyNuclearCruiseEntity::new).setShouldReceiveVelocityUpdates(true)
+                    .setTrackingRange(128).setUpdateInterval(1).sized(0.5f, 0.5f));
 public static final RegistryObject<EntityType<Kh101CruisemissileEntity>> KH101 = register("kh101_cruisemissile",
             EntityType.Builder.<Kh101CruisemissileEntity>of(Kh101CruisemissileEntity::new, MobCategory.MISC)
                     .setCustomClientFactory(Kh101CruisemissileEntity::new).setShouldReceiveVelocityUpdates(true)

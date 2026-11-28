@@ -94,6 +94,10 @@
       "required": false
     },
     {
+      "id": "radaraddon:heavy_nuclear_cruise",
+      "required": false
+    },
+    {
       "id": "radaraddon:agm_1tanshe",
       "required": false
     },

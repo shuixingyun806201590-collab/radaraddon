@@ -36,7 +36,7 @@ public class Nuclear_cruise_missile_rack_goProcedure {
 		}
 		Entity spawned = null;
 		if (world instanceof ServerLevel projectileLevel) {
-			Projectile _entityToSpawn = McreatorArrow.of(new NuclearcruisemissiletansheEntity(MianbaosModernwarfareModEntities.NUCLEARCRUISEMISSILETANSHE.get(), projectileLevel), 20, 5);
+			Projectile _entityToSpawn = McreatorArrow.of(com.yourname.radaraddon.bread.entity.HeavyNuclearCruiseEntity.fromRack(world.getBlockState(rackPos), projectileLevel), 20, 5);
 			_entityToSpawn.setPos(launch.x(), launch.y(), launch.z());
 			// 软抛离由 tagBombDrop 写速度/朝向，避�?shoot(0) 瞬清零像瞬生�?
 			RackVsLaunch.tagBombDrop(_entityToSpawn, projectileLevel, rackPos, launch);

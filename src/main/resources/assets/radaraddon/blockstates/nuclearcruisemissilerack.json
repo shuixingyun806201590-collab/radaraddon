@@ -1,18 +1,33 @@
 {
   "variants": {
-    "facing=north": {
+    "facing=north,heavy=false": {
       "model": "radaraddon:block/nuclearcruisemissilerack"
     },
-    "facing=east": {
+    "facing=north,heavy=true": {
+      "model": "radaraddon:block/heavy_nuclear_cruise_rack"
+    },
+    "facing=east,heavy=false": {
       "model": "radaraddon:block/nuclearcruisemissilerack",
       "y": 90
     },
-    "facing=south": {
+    "facing=east,heavy=true": {
+      "model": "radaraddon:block/heavy_nuclear_cruise_rack",
+      "y": 90
+    },
+    "facing=south,heavy=false": {
       "model": "radaraddon:block/nuclearcruisemissilerack",
       "y": 180
     },
-    "facing=west": {
+    "facing=south,heavy=true": {
+      "model": "radaraddon:block/heavy_nuclear_cruise_rack",
+      "y": 180
+    },
+    "facing=west,heavy=false": {
       "model": "radaraddon:block/nuclearcruisemissilerack",
+      "y": 270
+    },
+    "facing=west,heavy=true": {
+      "model": "radaraddon:block/heavy_nuclear_cruise_rack",
       "y": 270
     }
   }

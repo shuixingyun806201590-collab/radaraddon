@@ -1,0 +1,11 @@
+{
+  "loader": "forge:obj",
+  "model": "radaraddon:models/custom/kh101_mounted.obj",
+  "automatic_culling": false,
+  "flip_v": false,
+  "shade_quads": true,
+  "textures": {
+    "particle": "radaraddon:block/kh101_mounted"
+  },
+  "mtl_override": "radaraddon:models/custom/heavy_nuclear_cruise.mtl"
+}

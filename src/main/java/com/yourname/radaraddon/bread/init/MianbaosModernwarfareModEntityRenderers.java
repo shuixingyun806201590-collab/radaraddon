@@ -74,6 +74,7 @@ public class MianbaosModernwarfareModEntityRenderers {
 		event.registerEntityRenderer(MianbaosModernwarfareModEntities.CLUSTERBOMBTANSHE.get(), ClusterbombtansheRenderer::new);
 		event.registerEntityRenderer(MianbaosModernwarfareModEntities.COUNTERMEASURE.get(), ThrownItemRenderer::new);
 		event.registerEntityRenderer(MianbaosModernwarfareModEntities.KH101.get(), com.yourname.radaraddon.bread.client.renderer.Kh101Renderer::new);
+		event.registerEntityRenderer(MianbaosModernwarfareModEntities.HEAVY_NUCLEAR_CRUISE.get(), com.yourname.radaraddon.bread.client.renderer.Kh101Renderer::new);
 		event.registerEntityRenderer(MianbaosModernwarfareModEntities.CRUISEMISSILETANSHE.get(), CruisemissiletansheRenderer::new);
 		event.registerEntityRenderer(MianbaosModernwarfareModEntities.EARTHPENETRATORBOMBTANSHE.get(), EarthpenetratorbombtansheRenderer::new);
 		event.registerEntityRenderer(MianbaosModernwarfareModEntities.FARMISSILE_1TANSHE.get(), Farmissile1tansheRenderer::new);

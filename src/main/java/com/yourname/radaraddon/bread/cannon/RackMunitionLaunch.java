@@ -207,7 +207,7 @@ public final class RackMunitionLaunch {
 					MianbaosModernwarfareModEntities.AIRMINETANSHE.get(), sl);
 			case 26 -> new MediumBombtansheEntity(MianbaosModernwarfareModEntities.MEDIUM_BOMBTANSHE.get(), sl);
 			case 27 -> new HighresistancebombtansheEntity(MianbaosModernwarfareModEntities.HIGHRESISTANCEBOMBTANSHE.get(), sl);
-			case 28 -> new NuclearcruisemissiletansheEntity(MianbaosModernwarfareModEntities.NUCLEARCRUISEMISSILETANSHE.get(), sl);
+			case 28 -> com.yourname.radaraddon.bread.entity.HeavyNuclearCruiseEntity.fromRack(state, sl);
 			case 30 -> new GlidebombtansheEntity(MianbaosModernwarfareModEntities.GLIDEBOMBTANSHE.get(), sl);
 			case 31, 32 -> new RocketstanshewuEntity(MianbaosModernwarfareModEntities.ROCKETSTANSHEWU.get(), sl);
 			case 33 -> new TvguidedtansheEntity(MianbaosModernwarfareModEntities.TV_GUIDED_TANSHE.get(), sl);

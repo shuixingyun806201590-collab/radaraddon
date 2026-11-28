@@ -2,7 +2,8 @@ package com.yourname.radaraddon.bread.client.renderer;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
-import com.yourname.radaraddon.bread.entity.Kh101CruisemissileEntity;
+import net.minecraft.world.entity.projectile.AbstractArrow;
+import net.minecraft.world.entity.projectile.ItemSupplier;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
@@ -13,7 +14,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.item.ItemDisplayContext;
 
-public final class Kh101Renderer extends EntityRenderer<Kh101CruisemissileEntity> {
+public final class Kh101Renderer<T extends AbstractArrow & ItemSupplier> extends EntityRenderer<T> {
     private final ItemRenderer items;
 
     public Kh101Renderer(EntityRendererProvider.Context context) {
@@ -22,7 +23,7 @@ public final class Kh101Renderer extends EntityRenderer<Kh101CruisemissileEntity
     }
 
     @Override
-    public void render(Kh101CruisemissileEntity round, float yaw, float partial, PoseStack pose,
+    public void render(T round, float yaw, float partial, PoseStack pose,
                        MultiBufferSource buffers, int light) {
         pose.pushPose();
         pose.mulPose(Axis.YP.rotationDegrees(Mth.rotLerp(partial, round.yRotO, round.getYRot())));
@@ -34,7 +35,7 @@ public final class Kh101Renderer extends EntityRenderer<Kh101CruisemissileEntity
     }
 
     @Override
-    public ResourceLocation getTextureLocation(Kh101CruisemissileEntity round) {
+    public ResourceLocation getTextureLocation(T round) {
         return InventoryMenu.BLOCK_ATLAS;
     }
 }
