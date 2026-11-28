@@ -6,6 +6,8 @@ import org.joml.Matrix4f;
 
 /** Soft vertex-alpha geometry; no particle spawning or texture reload is required. */
 public final class MissileTrailMesh {
+ // Prefixes retain the same world positions when distance or the shared detail budget changes.
+ private static final double[] BILLOW_POSITIONS={.4375,.9375,.1875,.6875,.0625,.5625,.3125,.8125};
  private static final double[] LANES={-1,-.64,-.25,.25,.64,1};
  private static final float[] OPACITY={0,.42f,1,1,.42f,0};
  /**
@@ -38,10 +40,10 @@ public final class MissileTrailMesh {
   Vec3 axis=s.b().subtract(s.a()).normalize(),view=s.a().add(s.b()).normalize();
   double visibility=MissileTrailStyle.axisVisibility(length,axis.dot(view));
   for(int j=0;j<count;j++){
-   double u=(j+.5)/count,age=s.ageA()+(s.ageB()-s.ageA())*u;
+   double u=BILLOW_POSITIONS[j],age=s.ageA()+(s.ageB()-s.ageA())*u;
    double phase=(s.seed()&65535)*.021+j*2.39996323;
    double w=s.widthA()+(s.widthB()-s.widthA())*u;
-   Vec3 center=s.a().lerp(s.b(),u).add(s.sideA().scale(Math.sin(phase)*w*.22));
+   Vec3 center=s.a().lerp(s.b(),u);
    double radius=w*(1.35+.18*Math.sin(phase*1.7));
    double angle=phase+age*.0015,c=Math.cos(angle),sn=Math.sin(angle);
    Vec3 x=right.scale(c*radius).add(up.scale(sn*radius));

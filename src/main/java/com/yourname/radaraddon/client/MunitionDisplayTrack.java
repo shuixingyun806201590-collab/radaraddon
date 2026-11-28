@@ -6,6 +6,8 @@ import org.joml.Quaternionf;
 
 /** Client presentation history; never runs guidance, collision or damage. */
 final class MunitionDisplayTrack {
+    private MunitionSnapshot older;
+    private long olderTick;
     MunitionSnapshot previous, current;
     long previousTick, currentTick, receivedTick;
     long lastFxTick = Long.MIN_VALUE;
@@ -16,9 +18,12 @@ final class MunitionDisplayTrack {
 
     void update(MunitionSnapshot state, long serverTick, long clientTick) {
         if (current == null || state.generation() != current.generation()) {
+            older = null;
             previous = state;
             previousTick = serverTick;
         } else {
+            older = previous;
+            olderTick = previousTick;
             previous = current;
             previousTick = currentTick;
         }
@@ -39,8 +44,16 @@ final class MunitionDisplayTrack {
 
     void sample(double tick) {
         MunitionSnapshot a = previous, b = current;
-        if (tick <= currentTick && currentTick > previousTick) {
-            double alpha = Math.max(0, Math.min(1, (tick - previousTick) / (currentTick - previousTick)));
+        long from = previousTick, to = currentTick;
+        // One extra interval covers the interpolation delay immediately after a packet arrives.
+        if (tick < from && older != null && olderTick < from) {
+            b = a;
+            a = older;
+            to = from;
+            from = olderTick;
+        }
+        if (tick <= to && to > from) {
+            double alpha = Math.max(0, Math.min(1, (tick - from) / (to - from)));
             x = a.x() + (b.x() - a.x()) * alpha;
             y = a.y() + (b.y() - a.y()) * alpha;
             z = a.z() + (b.z() - a.z()) * alpha;

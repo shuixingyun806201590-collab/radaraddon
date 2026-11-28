@@ -32,7 +32,7 @@ final class WeaponEchoTrack {
             double speedSquared = (double)row.vx()*row.vx() + (double)row.vy()*row.vy() + (double)row.vz()*row.vz();
             if (speedSquared > 1e-8) {
                 double ahead = offsetX*row.vx() + offsetY*row.vy() + offsetZ*row.vz();
-                correctionTicks = Math.max(correctionTicks, ahead / speedSquared);
+                correctionTicks = Math.max(correctionTicks, 2 * ahead / speedSquared);
             }
             startYaw = yaw;
             startPitch = pitch;
@@ -47,7 +47,7 @@ final class WeaponEchoTrack {
         double elapsed = Math.max(0, time - startTime);
         // Interest bands can change from one to ten ticks before the next packet arrives.
         double dt = Math.min(elapsed, 12);
-        double fraction = Math.min(1, elapsed / correctionTicks);
+        double fraction = Math.min(1, dt / correctionTicks);
         double remaining = 1 - fraction;
         x = current.x() + current.vx() * dt + offsetX * remaining;
         y = current.y() + current.vy() * dt + offsetY * remaining;

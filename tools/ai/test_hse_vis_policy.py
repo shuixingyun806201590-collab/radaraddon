@@ -41,6 +41,16 @@ public class EchoMotionCheck {
         double frozen = track.x;
         track.sample(70);
         if (frozen != track.x) throw new AssertionError("unbounded extrapolation");
+        WeaponEchoTrack late = new WeaponEchoTrack();
+        late.update(new WeaponEchoRow(id,1,0,0,0,10,0,0,0,0,(byte)0),0,0,0);
+        late.sample(8);
+        double previous = late.x;
+        late.update(new WeaponEchoRow(id,1,20,0,0,10,0,0,0,0,(byte)0),2,8,8);
+        for (int frame=1; frame<=48; frame++) {
+            late.sample(8+frame*.25);
+            if (late.x < previous+1.24) throw new AssertionError("stopped during late correction");
+            previous=late.x;
+        }
         System.out.println("132 far frames passed at 54.111 blocks/tick, bounded after packet loss");
     }
 }

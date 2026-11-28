@@ -35,6 +35,7 @@ public final class MissileFarTrail {
  private static final int[] DETAILS=new int[MAX_SEGMENTS];
  private static final net.minecraft.resources.ResourceLocation SMOKE=new net.minecraft.resources.ResourceLocation(
      "radaraddon","textures/particle/newsmoke_4_28.png");
+ private static final org.joml.Matrix4f IDENTITY=new org.joml.Matrix4f();
  private static ClientLevel world;
  private static long lastError;
  private MissileFarTrail(){}
@@ -79,7 +80,8 @@ public final class MissileFarTrail {
   boolean masked = FarFxDepth.enabled() && FarFxDepth.available();
   ImmediateMeshGuard mesh = masked ? DEPTH_MESH : MESH;
   if(!mesh.tryEnter())return;
-  var pose=e.getPoseStack();pose.pushPose();
+  boolean late=e.getStage()==RenderLevelStageEvent.Stage.AFTER_LEVEL;
+  if(late && !FarEffectView.begin(e)){mesh.exit();return;}
   int oldTexture=RenderSystem.getShaderTexture(0), oldDepth=RenderSystem.getShaderTexture(1);
   var oldShader=RenderSystem.getShader();
   int oldFunc=org.lwjgl.opengl.GL11.glGetInteger(org.lwjgl.opengl.GL11.GL_DEPTH_FUNC);
@@ -119,7 +121,7 @@ public final class MissileFarTrail {
    SEGMENTS.sort(Comparator.comparingDouble(MissileTrailSegment::distanceSquared).reversed());
    RenderSystem.enableBlend();RenderSystem.defaultBlendFunc();RenderSystem.enableDepthTest();RenderSystem.depthFunc(org.lwjgl.opengl.GL11.GL_LEQUAL);RenderSystem.depthMask(false);RenderSystem.disableCull();
    if (masked) FarFxDepth.shader(false,0f); else RenderSystem.setShader(GameRenderer::getPositionColorShader);RenderSystem.setShaderColor(1,1,1,1);
-   var out=mesh.begin(VertexFormat.Mode.TRIANGLES,DefaultVertexFormat.POSITION_COLOR);var mat=pose.last().pose();
+   var out=mesh.begin(VertexFormat.Mode.TRIANGLES,DefaultVertexFormat.POSITION_COLOR);var mat=late ? IDENTITY : e.getPoseStack().last().pose();
    for(var s:SEGMENTS)MissileTrailMesh.smoke(out,mat,s);
    mesh.drawIfBuilding();
    int setting=mc.options.particles().get()==ParticleStatus.MINIMAL?2:mc.options.particles().get()==ParticleStatus.DECREASED?1:0;
@@ -155,7 +157,8 @@ public final class MissileFarTrail {
    MissileTrailMesh.farCap(Double.POSITIVE_INFINITY);
    RenderSystem.setShaderTexture(0,oldTexture);RenderSystem.setShaderTexture(1,oldDepth);RenderSystem.setShader(()->oldShader);RenderSystem.depthFunc(oldFunc);
    RenderSystem.depthMask(true);RenderSystem.enableCull();RenderSystem.defaultBlendFunc();RenderSystem.disableBlend();RenderSystem.setShaderColor(1,1,1,1);
-   pose.popPose();mesh.exit();
+   if(late)FarEffectView.end();
+   mesh.exit();
   }
  }
 }

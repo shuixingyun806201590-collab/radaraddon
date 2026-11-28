@@ -38,7 +38,14 @@ public class P { static boolean run(double rate,int jit,int iv){ServerClock c=ne
   for(var it=q.iterator();it.hasNext();){long[] p=it.next();if(p[1]<=t){if(p[0]>n){n=p[0];c.observe(p[0],t);}it.remove();}}
   c.advance();if(c.set&&t>100){double x=c.at(0);if(!Double.isNaN(prev)&&x<prev-1e-9)ok=false;prev=x;if(Math.abs(x-s)>iv+1.5)ok=false;}}
  return ok&&Math.abs(c.rate-rate)<0.08;}
- public static void main(String[] a){System.out.println(run(1,0,1)&&run(1,3,1)&&run(.5,2,1)&&run(.5,2,10)&&run(.3,4,2)?"OK":"BAD");}}""", encoding="utf-8")
+ static boolean delayedFrame(){
+  ServerClock c=new ServerClock();c.observe(0,0);
+  for(int t=0;t<20;t++)c.advance();
+  double before=c.at(.99f);c.observe(1,20);
+  if(c.at(.99f)<before)return false;
+  c.advance();return c.at(0)>=before && c.at(.5f)>c.at(0);
+ }
+ public static void main(String[] a){System.out.println(delayedFrame()&&run(1,0,1)&&run(1,3,1)&&run(.5,2,1)&&run(.5,2,10)&&run(.3,4,2)?"OK":"BAD");}}""", encoding="utf-8")
         r = subprocess.run([javac, "-d", str(d / "o"), str(src / "ServerClock.java"), str(src / "P.java")], capture_output=True, text=True)
         check(r.returncode == 0, "ServerClock compiles: " + r.stderr[-300:])
         if r.returncode == 0:

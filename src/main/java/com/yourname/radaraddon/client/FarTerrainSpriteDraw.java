@@ -40,7 +40,7 @@ public final class FarTerrainSpriteDraw {
             return;
         }
         if ((OPAQUE.isEmpty() && TRANSLUCENT.isEmpty()) || !MESH.tryEnter()) return;
-        var matrices = RenderSystem.getModelViewStack();
+        if (!FarEffectView.begin(e)) { MESH.exit(); return; }
         var oldShader = RenderSystem.getShader();
         int atlas = RenderSystem.getShaderTexture(0), depth = RenderSystem.getShaderTexture(1), light = RenderSystem.getShaderTexture(2);
         boolean oldMask = GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK);
@@ -49,10 +49,7 @@ public final class FarTerrainSpriteDraw {
         int oldFunc = GL11.glGetInteger(GL11.GL_DEPTH_FUNC);
         int srcRgb=GL11.glGetInteger(GL14.GL_BLEND_SRC_RGB), dstRgb=GL11.glGetInteger(GL14.GL_BLEND_DST_RGB);
         int srcAlpha=GL11.glGetInteger(GL14.GL_BLEND_SRC_ALPHA), dstAlpha=GL11.glGetInteger(GL14.GL_BLEND_DST_ALPHA);
-        matrices.pushPose();
         try {
-            matrices.mulPoseMatrix(e.getPoseStack().last().pose());
-            RenderSystem.applyModelViewMatrix();
             RenderSystem.enableDepthTest(); RenderSystem.depthFunc(GL11.GL_LEQUAL);
             RenderSystem.depthMask(false); RenderSystem.disableBlend(); RenderSystem.disableCull();
             boolean masked = FarFxDepth.available();
@@ -62,7 +59,7 @@ public final class FarTerrainSpriteDraw {
             draw(TRANSLUCENT, true, masked, e);
         } finally {
             MESH.discardQuiet(); MESH.exit(); OPAQUE.clear(); TRANSLUCENT.clear();
-            matrices.popPose(); RenderSystem.applyModelViewMatrix();
+            FarEffectView.end();
             RenderSystem.setShaderTexture(0,atlas); RenderSystem.setShaderTexture(1,depth); RenderSystem.setShaderTexture(2,light);
             RenderSystem.setShader(()->oldShader); RenderSystem.depthMask(oldMask); RenderSystem.depthFunc(oldFunc);
             GlStateManager._blendFuncSeparate(srcRgb,dstRgb,srcAlpha,dstAlpha);

@@ -186,6 +186,14 @@ public class FxHarness {
   return ((Map<UUID,MunitionDisplayTrack>)f.get(null)).get(id).proxy;}
  public static void main(String[] args)throws Exception{
   mc.level=new ClientLevel();UUID bomb=UUID.randomUUID(),rocket=UUID.randomUUID();
+  var display = new MunitionDisplayTrack();
+  for(int tick=0;tick<=30;tick+=10){
+   display.update(new MunitionSnapshot(rocket,1,1,-1,true,tick*10,0,0,200,0,0,0,0,0,1),tick,tick);
+   if(tick>=20)for(int frame=0;frame<40;frame++){
+    double time=tick-display.delay()+frame*.25;
+    display.sample(time);check(Math.abs(display.x-time*10)<.001,"managed round continuous at packet boundary");
+   }
+  }
   accept(row(bomb,1,0,-1,true),100);accept(row(rocket,1,1,-1,true),100);tick(0);
   check(mc.sounds.active()==1,"virtual bomb sound does not require level.getEntity");
   check(mc.level.flame==1 && mc.level.smoke==1,"virtual rocket emits before any render");

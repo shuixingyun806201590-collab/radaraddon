@@ -60,6 +60,14 @@ public static void main(String[] args)throws Exception{
  ok(old1.vertices.size()>v1.vertices.size()+8*6,"textured detail uses fewer vertices than old billows");
  for(int lane=0;lane<5;lane++)ok(same(v1.vertices.get(lane*6+2),v2.vertices.get(lane*6+1))&&same(v1.vertices.get(lane*6+5),v2.vertices.get(lane*6)),"shared join lane "+lane);
  var billow=new BufferBuilder();MissileTrailMesh.billows(billow,M,s1,R,U,8);ok(billow.vertices.size()==48,"billow vertex bound");
+ // Camera rotation changes billboard corners. It must not move their centres, even at a different detail budget.
+ var sparse=new BufferBuilder();var turned=new MissileTrailSegment(a,b,nb.scale(-1),nc,30,60,3,4,10000,17);
+ MissileTrailMesh.billows(sparse,M,turned,U,R,3);
+ for(int i=0;i<3;i++)for(int k=0;k<3;k++){
+  int v=i*6;double full=billow.vertices.get(v)[k]+billow.vertices.get(v+2)[k];
+  double reduced=sparse.vertices.get(v)[k]+sparse.vertices.get(v+2)[k];
+  ok(Math.abs(full-reduced)<1e-4,"fixed smoke centre after turning and detail change");
+ }
  // far-plane pull: a 4 km segment drawn with a 1000-block cap keeps every vertex on its own view ray, inside the cap
  var far=new MissileTrailSegment(a.scale(40),b.scale(40),na,nb,30,60,8,9,b.scale(40).lengthSqr(),23);
  var raw=new BufferBuilder();MissileTrailMesh.smoke(raw,M,far);MissileTrailMesh.billows(raw,M,far,R,U,4);
