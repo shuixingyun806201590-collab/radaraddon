@@ -31,8 +31,9 @@ def mesh(name):
 
 def rail():
     src = json.loads((ASSETS/"models/custom/gua_jia_.json").read_text())
-    order = {"west":[0,1,3,2],"east":[4,6,7,5],"down":[0,4,5,1],
-             "up":[2,3,7,6],"north":[0,2,6,4],"south":[1,5,7,3]}
+    # Minecraft FaceInfo vertex order for corners indexed as 4*x + 2*y + z.
+    order = {"west":[2,0,1,3],"east":[7,5,4,6],"down":[1,0,4,5],
+             "up":[2,3,7,6],"north":[6,4,0,2],"south":[3,1,5,7]}
     result=[]
     for e in src["elements"]:
         lo,hi=e["from"],e["to"]
@@ -47,7 +48,7 @@ def rail():
         for side, face in e["faces"].items():
             p=pts[order[side]]/16
             u,v,r,b=np.array(face["uv"])/16
-            uv=np.roll(np.array([[u,b],[r,b],[r,v],[u,v]]),face.get("rotation",0)//90,axis=0)
+            uv=np.roll(np.array([[u,v],[u,b],[r,b],[r,v]]),-(face.get("rotation",0)//90),axis=0)
             for tri in ([0,1,2],[0,2,3]):
                 result.append((p[tri],uv[tri],None,1))
     return result
