@@ -204,13 +204,15 @@ public final class DhGroundMesh {
 	 */
 	private static boolean groundless;
 	private static long worldAsked, worldAnswered, worldFirstAsk;
+	private static long groundRetry;
 	private static final int GROUNDLESS_ASKS = 64;
 	private static final long GROUNDLESS_AFTER = 10_000_000_000L;
 
 	private static void groundlessCheck(long now) {
 		if (groundless || worldAnswered > 0 || worldAsked < GROUNDLESS_ASKS || now - worldFirstAsk < GROUNDLESS_AFTER) return;
 		groundless = true;
-		RadarAddonMod.LOGGER.info("[DhGround] FAR-MESH: the server works out no ground in this world ({} tiles asked, none answered in 10 s): not drawn here", worldAsked);
+		groundRetry = now + 20_000_000_000L;
+		RadarAddonMod.LOGGER.info("[DhGround] FAR-MESH paused while awaiting the first terrain tile ({} requested)", worldAsked);
 	}
 
 	/**
@@ -275,7 +277,16 @@ public final class DhGroundMesh {
 			atlasSlots = DhGroundMeshColours.slots();
 			level = mc.level;
 		}
-		if (!groundWorld(level)) return;
+		if (!groundWorld(level)) {
+			if (groundless && level != null && now >= groundRetry) {
+				groundRetry = now + 20_000_000_000L;
+				int tier = 0, size = DhGroundTile.size(tier);
+				int x = (int)Math.floor(cam.x / size), z = (int)Math.floor(cam.z / size);
+				DhGroundNetwork.CHANNEL.sendToServer(new DhGroundAskPacket(
+					new long[]{DhGroundTile.key(tier,x,z)},true,cam.x,cam.y,cam.z,wayX,wayZ));
+			}
+			return;
+		}
 		tick++;
 		lowCruise = FLIGHT_GUARD && DhGroundUploadPacer.lowCruise(cam.y-level.getSeaLevel(), Math.hypot(wayX,wayZ),lowCruise);
 		cruisePressure = DhGroundUploadPacer.cruisePressure(lowCruise,DhGroundFrameClock.lastWhole(),DhGroundFrameClock.wholeMedian(),colourPending());
@@ -489,6 +500,10 @@ public final class DhGroundMesh {
 	}
 
 	private static void accept0(DhGroundTile[] tiles) {
+		if (groundless && tiles.length > 0) {
+			groundless = false;
+			RadarAddonMod.LOGGER.info("[DhGround] FAR-MESH resumed after the first terrain answer");
+		}
 		for (DhGroundTile t : tiles) {
 			answered++;
 			worldAnswered++;
