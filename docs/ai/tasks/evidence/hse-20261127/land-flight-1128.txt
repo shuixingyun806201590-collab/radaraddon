@@ -1,0 +1,84 @@
+2026-11-28  海猴 JDAM 陆地命中、飞行动画、尾焰和近景网格
+发放包 b5931444116a，SHA-256 248b5f5bd85dc3a8aa94c799d5648b5c541f0de8e57f5c5a5463eb1aafb36434。原包 D109259B 已备份。Forge 47.3.32，Java 21。原版细节 13 区块，模拟 6 区块，DH 256。
+一次只启动一个客户端。相同世界模板与画面设置，高速 Create 座椅与 VS 载机，发射速度约 201 m/s。台架记录的 shotsQualified 统计未生成区块出生，不能用于给这些已加载石面/水域测试打分。
+近静止定义为服务器每 tick 位移至少 0.01 格时，相邻模型绘制点沿航向位移绝对值小于 0.01 格。倒跳阈值为 0.25 格。碰撞后等待引信的静止不计入飞行。存在渲染采样缺口，各轮样本数不同。
+旧包干燥石面：JDAM-2 第 25 tick 撞击，drop_fuse，实体随即删除，未收到爆炸。第一次修复的同航线回归中，第 25 tick 仍存活，第 40 tick 在石面爆炸。后续只在实际画面和尾焰处改动。
+16364833b 水域复测，模型近远交接修正后 JDAM / 远空弹分别 67 / 53 对可比较画面，均无近静止或超过阈值的倒跳。此前生产版航弹记录 23 对近静止。
+早期干面双发复跑已拍到火光、收到一段近爆音。该轮一度在第二发前失去座椅，最终发放包改为石面和远空弹分别验收。两种历史地形源码断言在修改前后同处失败（dry_water_parts_source / source_contracts），另行保留。V7 Java/GLSL 检查及实机 GPU 对照通过。
+
+D:\5-hse-20261127\build\hse-bench\sustained-1128\win-z21pcl-land-baseline\hse-carrier-candidate.txt
+FIRE tick=118 rack=jdam_2rack returned=true join=true rackAfter=radaraddon:rack
+FIRE tick=227 rack=far_missile_1rack returned=true join=true rackAfter=radaraddon:rack
+END tick=295 shotsQualified=1/5 nativeAdvancedBy2=1/5
+
+D:\5-hse-20261127\build\hse-bench\sustained-1128\win-z21pcl-land-fixed\hse-carrier-candidate.txt
+FIRE tick=109 rack=jdam_2rack returned=true join=true rackAfter=radaraddon:rack
+BLAST tick=148 x=0.500 y=209.006 z=-425.435 kind=4
+AUDIO event=radaraddon:jdam_explode_near instance=SimpleSoundInstance identity=690125988
+FIRE tick=218 rack=far_missile_1rack returned=true join=true rackAfter=radaraddon:rack
+END tick=286 shotsQualified=1/5 nativeAdvancedBy2=1/5
+
+D:\5-hse-20261127\build\hse-bench\sustained-1128\win-z21pcl-land-finalwet\hse-carrier-candidate.txt
+FIRE tick=106 rack=jdam_2rack returned=true join=true rackAfter=radaraddon:rack
+BLAST tick=202 x=0.360 y=197.000 z=-450.394 kind=4
+AUDIO event=radaraddon:jdam_explode_far instance=SimpleSoundInstance identity=128723112
+FIRE tick=215 rack=far_missile_1rack returned=true join=true rackAfter=radaraddon:rack
+END tick=283 shotsQualified=1/5 nativeAdvancedBy2=1/5
+本轮同一客户端世界的就绪区块列，采样范围 (0, 148)
+
+D:\5-hse-20261127\build\hse-bench\sustained-1128\win-z21pcl-land-exhaustbase\hse-carrier-candidate.txt
+FIRE tick=112 rack=far_missile_1rack returned=true join=true rackAfter=radaraddon:rack
+END tick=180 shotsQualified=0/5 nativeAdvancedBy2=0/5
+尾焰头部与弹体绘制点的距离（格）  n=43 median=30.915 max=143.447
+本轮同一客户端世界的就绪区块列，采样范围 (28, 125)
+
+D:\5-hse-20261127\build\hse-bench\sustained-1128\win-z21pcl-land-exhaustnew\hse-carrier-candidate.txt
+FIRE tick=113 rack=far_missile_1rack returned=true join=true rackAfter=radaraddon:rack
+END tick=181 shotsQualified=0/5 nativeAdvancedBy2=0/5
+尾焰头部与弹体绘制点的距离（格）  n=43 median=0.000 max=0.000
+本轮同一客户端世界的就绪区块列，采样范围 (0, 144)
+
+D:\5-hse-20261127\build\hse-bench\sustained-1128\win-z21pcl-land-shippingdry\hse-carrier-candidate.txt
+FIRE tick=114 rack=jdam_2rack returned=true join=true rackAfter=radaraddon:rack
+BLAST tick=153 x=0.500 y=209.006 z=-428.855 kind=4
+CLIENT_BLAST count=80 x=0.500 y=209.006 z=-428.855
+AUDIO event=radaraddon:jdam_explode_near instance=SimpleSoundInstance identity=422343272
+END tick=179 shotsQualified=0/5 nativeAdvancedBy2=0/5
+本轮同一客户端世界的就绪区块列，采样范围 (0, 126)
+
+land-finalwet completed True
+BLAST tick=202 x=0.360 y=197.000 z=-450.394 kind=4
+AUDIO event=radaraddon:jdam_explode_far instance=SimpleSoundInstance identity=128723112
+jdam_2rack model frames 68 removed at 97
+0 8 pairs 3 holds 0 back>.25 0 maxReverse 0 medianSpeed 220.44
+9 24 pairs 5 holds 0 back>.25 0 maxReverse 0 medianSpeed 346.59
+25 150 pairs 57 holds 0 back>.25 0 maxReverse 0 medianSpeed 3.47
+0 150 pairs 67 holds 0 back>.25 0 maxReverse 0 medianSpeed 3.95
+far_missile_1rack model frames 55 removed at None
+0 8 pairs 6 holds 0 back>.25 0 maxReverse 0 medianSpeed 210.01
+9 24 pairs 14 holds 0 back>.25 0 maxReverse 0 medianSpeed 238.53
+25 150 pairs 31 holds 0 back>.25 0 maxReverse 0 medianSpeed 481.67
+0 150 pairs 53 holds 0 back>.25 0 maxReverse 0 medianSpeed 367.93
+land-exhaustnew completed True
+far_missile_1rack model frames 47 removed at None
+0 8 pairs 0 holds 0 back>.25 0 maxReverse 0 medianSpeed -
+9 24 pairs 7 holds 0 back>.25 0 maxReverse 0 medianSpeed 493.24
+25 150 pairs 37 holds 0 back>.25 0 maxReverse 0 medianSpeed 376.31
+0 150 pairs 46 holds 0 back>.25 0 maxReverse 0 medianSpeed 401.24
+land-shippingdry completed True
+BLAST tick=153 x=0.500 y=209.006 z=-428.855 kind=4
+AUDIO event=radaraddon:jdam_explode_near instance=SimpleSoundInstance identity=422343272
+jdam_2rack model frames 24 removed at 40
+0 8 pairs 1 holds 0 back>.25 0 maxReverse 0 medianSpeed 138.08
+9 24 pairs 8 holds 0 back>.25 0 maxReverse 0 medianSpeed 269.11
+25 150 pairs 0 holds 0 back>.25 0 maxReverse 0 medianSpeed -
+0 150 pairs 11 holds 0 back>.25 0 maxReverse 0 medianSpeed 264.67
+
+NVIDIA GeForce RTX 5060 Laptop GPU/PCIe/SSE2
+jdam-sea pass 0 inside 820 / 820 outside 3276 / 3276
+jdam-sea pass 1 inside 820 / 820 outside 3276 / 3276
+jdam-sea pass 2 inside 820 / 820 outside 3276 / 3276
+land-1128 pass 0 inside 0 / 820 outside 3276 / 3276
+land-1128 pass 1 inside 0 / 820 outside 3276 / 3276
+land-1128 pass 2 inside 0 / 820 outside 3276 / 3276
+
