@@ -106,7 +106,7 @@ public final class SonicBoomClient {
 			Vec3 cam = mc.gameRenderer.getMainCamera().getPosition();
 			if (VS2ReflectionHelper.isVS2Present()) ships(mc.level, mc, cam, now, from);
 			rounds(mc.level, cam, now, from);
-			cracks();
+			cracks(mc.level);
 			if (tick % 40 == 0) {
 				SHIPS.values().removeIf(t -> tick - t.seen > FORGET_TICKS);
 				ROUNDS.values().removeIf(t -> tick - t.seen > FORGET_TICKS);
@@ -229,14 +229,19 @@ public final class SonicBoomClient {
 	}
 
 	/** Propagation schedules the leading edge only. The attack and decay play at the recorded sample rate. */
-	private static void cracks() {
+	private static void cracks(ClientLevel level) {
 		for (Iterator<SonicBoomFx> it = CRACKS.iterator(); it.hasNext(); ) {
 			SonicBoomFx c = it.next();
 			if (tick < c.dueTick) continue;
 			it.remove();
-			FlightSoundPlayback.boom(c.band, new Vec3(c.x,c.y,c.z), c.volume, SoundSource.BLOCKS);
+			play(level, c.band, c.x, c.y, c.z, c.volume, 1.0f);
 			if (c.shake > 0) ClientRecoilHandler.triggerScreenShake(c.shake, c.band == 0 ? 12 : 6);
 		}
+	}
+
+	/** The pack's EW13 HUD hooks this signature to suppress duplicate cracks at the same position. */
+	private static void play(ClientLevel level, byte band, double x, double y, double z, float volume, float pitch) {
+		FlightSoundPlayback.boom(band, new Vec3(x,y,z), volume, SoundSource.BLOCKS);
 	}
 
 	/**

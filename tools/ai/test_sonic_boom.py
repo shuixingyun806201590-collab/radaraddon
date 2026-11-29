@@ -165,6 +165,9 @@ def main():
     check("if (t.barrier(now, t.speed() >= soundMps)) barrier(t, id == rideId, cam, pos, now);" in cl, "a craft booms when it reaches 100 m/s (user 10-30), the pilot included")
     check("FlightSoundPlayback.boom(" in cl and "playLocalSound(" not in cl and "c.pitch" not in cl,
           "each queued crack uses just the independent single-speed output")
+    check("void play(ClientLevel level, byte band, double x, double y, double z, float volume, float pitch)" in cl
+          and "play(level, c.band, c.x, c.y, c.z, c.volume, 1.0f)" in cl,
+          "the installed EW13 duplicate filter still receives the real playback call")
     for distance in ("near", "mid", "far"):
         with wave.open(str(ROOT / f"src/main/resources/assets/radaraddon/sounds/sonic_boom_{distance}_pcm.wav")) as sample:
             samples = sample.readframes(sample.getnframes())
