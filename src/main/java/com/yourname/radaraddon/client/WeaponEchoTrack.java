@@ -8,7 +8,7 @@ import net.minecraft.world.entity.Entity;
 final class WeaponEchoTrack {
     private final FlightSnapshotHistory<WeaponEchoRow> history = new FlightSnapshotHistory<>();
     private final FlightPlayout playout = new FlightPlayout(2, 12);
-    boolean farPass;
+    boolean farPass, fallWhistle;
     WeaponEchoRow current;
     long currentTick, received;
     Entity proxy;

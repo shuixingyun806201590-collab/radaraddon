@@ -9,11 +9,14 @@ import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RenderLevelStageEvent;
 import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import java.util.*;
@@ -40,19 +43,32 @@ public final class WeaponEchoDisplay {
         lastPacket=packet.tick();
         double time = MunitionFrameClock.present(Minecraft.getInstance().getFrameTime());
         long receiptNanos = MunitionFrameClock.receiptNanos();
-        for(UUID id:packet.removed())TRACKS.remove(id);
+        for(UUID id:packet.removed())removeTrack(id);
         for(var pose:packet.rows()){
             var row=pose.snapshot();
-            if(!row.valid()||BLACKLIST.contains(row.typeId()))continue;
+            if(!row.valid())continue;
             if(row.typeId()>=BuiltInRegistries.ENTITY_TYPE.size())continue;
             var track=TRACKS.get(row.id());
             if(track!=null&&packet.tick()<=track.currentTick)continue;
             if(track==null){
-                if(TRACKS.size()>=WeaponEchoPolicy.MAX_ACTIVE)TRACKS.remove(TRACKS.keySet().iterator().next());
+                if(TRACKS.size()>=WeaponEchoPolicy.MAX_ACTIVE)removeTrack(TRACKS.keySet().iterator().next());
                 track=new WeaponEchoTrack();TRACKS.put(row.id(),track);
+            }
+            var type=BuiltInRegistries.ENTITY_TYPE.byId(row.typeId());
+            boolean whistle=type!=null && type.is(WeaponEchoTags.FALL_WHISTLE);
+            if(track.fallWhistle && !whistle)JdamFallLoopSound.echoEnded(row.id());
+            track.fallWhistle=whistle;
+            if(whistle){
+                var pos=BlockPos.containing(row.x(),row.y(),row.z());
+                if(world.hasChunkAt(pos) && world.getFluidState(pos).is(FluidTags.WATER))
+                    JdamFallLoopSound.terminalIfBound(row.id());
             }
             track.update(row,packet.tick(),ticks,time,receiptNanos,MunitionFrameClock.rate());
         }
+    }
+    private static void removeTrack(UUID id){
+        var removed=TRACKS.remove(id);
+        if(removed!=null && removed.fallWhistle)JdamFallLoopSound.echoEnded(id);
     }
     static net.minecraft.world.phys.Vec3 lastDrawn(UUID id) {
         var t = TRACKS.get(id);
@@ -69,10 +85,27 @@ public final class WeaponEchoDisplay {
         t.sample(MunitionFrameClock.present(partial));
         return new net.minecraft.world.phys.Vec3(t.x, t.y, t.z);
     }
-    @SubscribeEvent public static void tick(TickEvent.ClientTickEvent event){
+    @SubscribeEvent(priority=EventPriority.HIGH) public static void tick(TickEvent.ClientTickEvent event){
         if(event.phase!=TickEvent.Phase.END||!ensureWorld())return;
         if (Minecraft.getInstance().isPaused()) return;
-        ticks++;if(!TRACKS.isEmpty())TRACKS.values().removeIf(t->WeaponEchoPolicy.expired(ticks-t.received));
+        ticks++;
+        if(TRACKS.isEmpty())return;
+        double time=MunitionFrameClock.present(Minecraft.getInstance().getFrameTime());
+        Vec3 listener=Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+        var tracks=TRACKS.values().iterator();
+        while(tracks.hasNext()){
+            var t=tracks.next();
+            var row=t.current;
+            if(WeaponEchoPolicy.expired(ticks-t.received)){
+                if(t.fallWhistle)JdamFallLoopSound.echoEnded(row.id());
+                tracks.remove();
+            }else if(t.fallWhistle && !MunitionDisplay.finished(row.id())){
+                t.sample(time);
+                double dx=t.x-listener.x, dz=t.z-listener.z;
+                if(dx*dx+dz*dz<=BombWhistleMix.MAX_HORIZONTAL_RANGE_SQR)
+                    JdamFallLoopSound.echo(row.id(),new Vec3(t.x,t.y,t.z),new Vec3(row.vx(),row.vy(),row.vz()));
+            }
+        }
     }
     @SubscribeEvent public static void render(RenderLevelStageEvent event){
         if(event.getStage()!=RenderLevelStageEvent.Stage.AFTER_ENTITIES||!ensureWorld()||TRACKS.isEmpty())return;

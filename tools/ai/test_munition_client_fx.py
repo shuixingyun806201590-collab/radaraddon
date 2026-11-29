@@ -42,7 +42,8 @@ stub('net.minecraft.world.phys.Vec3', '''public class Vec3 {
 ''')
 stub('net.minecraft.world.phys.AABB', 'public record AABB(double a,double b,double c,double d,double e,double f){}')
 stub('net.minecraft.core.particles.SimpleParticleType', 'public class SimpleParticleType {}')
-stub('net.minecraft.world.level.material.FluidState', 'public record FluidState(boolean isEmpty){}')
+stub('net.minecraft.tags.FluidTags','public class FluidTags { public static final Object WATER=new Object(); }')
+stub('net.minecraft.world.level.material.FluidState', 'public record FluidState(boolean isEmpty){public boolean is(Object tag){return !isEmpty;}}')
 stub('net.minecraft.world.level.LevelAccessor', '''public interface LevelAccessor {
  boolean isClientSide(); net.minecraft.world.level.material.FluidState getFluidState(net.minecraft.core.BlockPos p);
  java.util.Random getRandom(); void addParticle(net.minecraft.core.particles.SimpleParticleType p,double x,double y,double z,double vx,double vy,double vz);}
@@ -307,9 +308,9 @@ public class FxHarness {
   check(mc.level.entities.isEmpty(),"FX proxies never registered as entities");
   Entity collision=new BombtansheEntity(null,mc.level);collision.setId(bp.getId());mc.level.entities.put(collision.getId(),collision);
   collision.setPos(0,90,0); collision.setDeltaMovement(0,-1,0);
-  JdamFallLoopSound.ensure(collision);JdamFallLoopSound.tickAll(0);mc.sounds.tick();
+  JdamFallLoopSound.ensure(collision);JdamFallLoopSound.tickAll();mc.sounds.tick();
   check(mc.sounds.active()==2,"logical UUID and vanilla numeric ID cannot alias sounds");
-  mc.level.entities.clear();JdamFallLoopSound.tickAll(0);mc.sounds.tick();
+  mc.level.entities.clear();JdamFallLoopSound.tickAll();mc.sounds.tick();
   check(mc.sounds.active()==1,"vanilla removal cannot stop colliding logical sound");
   check(rp.physicsWrites==0 && bp.physicsWrites==0,"FX never ticks or changes flight");
   tick(0);check(mc.level.flame==1,"same client tick cannot duplicate emissions");
@@ -340,7 +341,7 @@ public class FxHarness {
   check(mc.sounds.active()==0,"terminal snapshot immediately stops sound");
   tick(6);check(mc.level.flame==4,"removed rocket stops emitting");
   accept(row(bomb,2,0,-1,true),103);tick(7);check(mc.sounds.active()==0,"stale snapshot cannot restart a removed sound");
-  accept(row(bomb,4,0,-1,true),105);tick(8);check(mc.sounds.active()==1,"resubscription can create sound");
+  accept(row(bomb,4,0,-1,true),105);tick(8);check(mc.sounds.active()==0,"submerged bomb does not restart when resubscribed");
   MunitionDisplay.detonated(bomb);
   check(MunitionDisplay.finished(bomb) && mc.sounds.active()==0,"detonation immediately ends logical body and loop");
   accept(row(bomb,5,0,-1,true),106);tick(8);
@@ -366,7 +367,7 @@ public class FxHarness {
   mc.level=new ClientLevel();MunitionDisplay.clear();MissileSmokeBudget.clear();
   Entity legacy=new BombtansheEntity(null,mc.level);mc.level.entities.put(legacy.getId(),legacy);
   legacy.setPos(0,90,0); legacy.setDeltaMovement(0,-1,0);
-  JdamFallLoopSound.ensure(legacy);JdamFallLoopSound.tickAll(0);mc.sounds.tick();check(mc.sounds.active()==1,"legacy sound still works");
+  JdamFallLoopSound.ensure(legacy);JdamFallLoopSound.tickAll();mc.sounds.tick();check(mc.sounds.active()==1,"legacy sound still works");
   var firstWhistle=mc.sounds.sounds.get(0); UUID handover=legacy.getUUID();accept(row(handover,1,0,legacy.getId(),false),10);tick(0);
   check(mc.sounds.active()==1 && mc.sounds.sounds.get(0)==firstWhistle,"handover keeps playback cursor on the same whistle");
   tick(61);check(mc.sounds.active()==0,"stale near track stops sound too");
@@ -375,7 +376,7 @@ public class FxHarness {
   MunitionDisplay.clear();check(mc.sounds.active()==0,"world/session cleanup stops all logical sounds");
   Entity unmanaged=new BombtansheEntity(null,mc.level);mc.level.entities.put(unmanaged.getId(),unmanaged);
   unmanaged.setPos(0,90,0);unmanaged.setDeltaMovement(0,-1,0);
-  JdamFallLoopSound.ensure(unmanaged);JdamFallLoopSound.tickAll(62);check(mc.sounds.active()==1,"unmanaged sound starts before logout");
+  JdamFallLoopSound.ensure(unmanaged);JdamFallLoopSound.tickAll();check(mc.sounds.active()==1,"unmanaged sound starts before logout");
   mc.level=new ClientLevel();MunitionDisplay.clear();
   check(mc.sounds.active()==0,"logout clears legacy sounds even if audio engine no longer ticks them");
   var live=JdamFallLoopSound.class.getDeclaredField("LIVE");live.setAccessible(true);
@@ -388,7 +389,7 @@ public class FxHarness {
   JdamFallLoopSound.release(drop.getUUID(),7,rail);
   JdamFallLoopSound.ensure(drop);tick(0);
   var carrier=mc.sounds.sounds.stream().filter(s->"fall".equals(s.event)).findFirst().orElseThrow();
-  float initialCarrier=carrier.volume;check(initialCarrier>.9 && mc.sounds.active()==1,"release starts at the carrier with no idle ground channel");
+  float initialCarrier=carrier.volume;check(initialCarrier>.85 && mc.sounds.active()==1,"first elapsed client tick starts at the carrier with no idle ground channel");
   net.minecraft.client.resources.sounds.AbstractTickableSoundInstance incoming=null;
   double lockedX=Double.NaN;
   for(int i=1;i<=30;i++){
@@ -407,7 +408,8 @@ public class FxHarness {
   check(carrier.volume<.08 && incoming!=null && incoming.volume>.60 && mc.sounds.active()==2,"approach fades up without restarting either loop");
   accept(row(drop.getUUID(),1,0,-1,true),31);tick(31);
   check(mc.sounds.sounds.contains(incoming) && mc.sounds.sounds.contains(carrier),"both cursors survive logical takeover");
-  tick(40);check(mc.sounds.active()==1 && mc.sounds.sounds.contains(incoming),"expired release voice stays off");
+  for(int i=32;i<=40;i++)tick(i);
+  check(mc.sounds.active()==1 && mc.sounds.sounds.contains(incoming),"expired release voice stays off");
   MunitionDisplay.detonated(drop.getUUID());check(mc.sounds.active()==0,"both voices end on explosion");
   Entity nativeOnly=new BombtansheEntity(null,mc.level);mc.level.entities.put(nativeOnly.getId(),nativeOnly);
   nativeOnly.setPos(0,90,0);nativeOnly.setDeltaMovement(0,-1,0);
@@ -415,6 +417,40 @@ public class FxHarness {
   check(mc.sounds.active()==2,"native-only bomb starts both sources");
   MunitionDisplay.detonated(nativeOnly.getUUID());JdamFallLoopSound.ensure(nativeOnly);
   check(mc.sounds.active()==0,"terminal UUID with no logical track cannot restart");
+
+  Entity escaped=new BombtansheEntity(null,mc.level);mc.level.entities.put(escaped.getId(),escaped);
+  escaped.setPos(10,72,0);escaped.setDeltaMovement(0,-2,0);
+  JdamFallLoopSound.release(escaped.getUUID(),7,rail);JdamFallLoopSound.ensure(escaped);tick(42);
+  var departing=mc.sounds.sounds.stream().filter(s->"fall".equals(s.event)).findFirst().orElseThrow();
+  check(mc.sounds.active()==2,"bounded carrier and ground sources in hearing range");
+  mc.level.entities.clear();float initial=departing.volume;
+  tick(40);check(mc.sounds.active()==1 && mc.sounds.sounds.contains(departing) && departing.volume<initial,
+     "loss and world-time rollback keep only the existing release, fading monotonically");
+  float pausedGain=departing.volume;
+  mc.paused=true;tick(400);check(departing.volume==pausedGain,"pause freezes departure age");mc.paused=false;
+  mc.level.entities.put(escaped.getId(),escaped);JdamFallLoopSound.ensure(escaped);tick(39);
+  check(mc.sounds.sounds.contains(departing) && mc.sounds.sounds.stream().filter(s->"fall".equals(s.event)).count()==1,"retracking does not restart the carrier");
+  mc.level.entities.clear();
+  for(int n=3;n<40;n++)tick(38-n);
+  check(!mc.sounds.sounds.contains(departing) && mc.sounds.active()==0,"lost native evicts its tail exactly after local elapsed ticks");
+
+  UUID echoOnly=UUID.randomUUID();var zero=net.minecraft.world.phys.Vec3.ZERO;
+  for(int n=0;n<=12;n++){
+   JdamFallLoopSound.echo(echoOnly,new net.minecraft.world.phys.Vec3(5,84-Math.min(10,n)*2,0),
+      n<10?new net.minecraft.world.phys.Vec3(0,-2,0):zero);tick(100+n);
+  }
+  check(mc.sounds.active()==1 && "incoming".equals(mc.sounds.sounds.get(0).event) && mc.sounds.sounds.get(0).volume>.9,
+     "echo-only falling approach and stationary fuse wait keep one full ground voice");
+  var echoVoice=mc.sounds.sounds.get(0);Entity nearEcho=new BombtansheEntity(null,mc.level);nearEcho.setUUID(echoOnly);
+  mc.level.entities.put(nearEcho.getId(),nearEcho);nearEcho.setPos(5,64,0);JdamFallLoopSound.ensure(nearEcho);tick(113);
+  check(mc.sounds.active()==1 && mc.sounds.sounds.get(0)==echoVoice,"echo to native reuses the ground cursor");
+  mc.level.entities.clear();JdamFallLoopSound.echo(echoOnly,new net.minecraft.world.phys.Vec3(5,64,0),zero);tick(114);
+  check(mc.sounds.active()==1 && mc.sounds.sounds.get(0)==echoVoice,"native to echo reuses the ground cursor");
+  JdamFallLoopSound.terminalIfBound(echoOnly);JdamFallLoopSound.echo(echoOnly,new net.minecraft.world.phys.Vec3(5,65,0),zero);
+  tick(115);check(mc.sounds.active()==0,"native-source explosion ends echo and rejects a late row");
+  UUID stale=UUID.randomUUID();JdamFallLoopSound.echo(stale,new net.minecraft.world.phys.Vec3(5,70,0),new net.minecraft.world.phys.Vec3(0,-2,0));
+  tick(116);check(mc.sounds.active()==1,"fresh unbound echo can sound");
+  tick(117);tick(118);tick(119);check(mc.sounds.active()==0,"missing echo stops without guessing new positions");
 
   // Use the actual rocket visual callsite: the old literal 40 allowed 6000 particles here.
   mc.level=new ClientLevel();MissileSmokeBudget.clear();Entity[] salvo=new Entity[100];

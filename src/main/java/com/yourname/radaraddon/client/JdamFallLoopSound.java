@@ -20,6 +20,7 @@ public final class JdamFallLoopSound extends AbstractTickableSoundInstance {
     static final int RELEASE_TICKS = 40;
     private static final Map<UUID, BombWhistleMix> LIVE = new HashMap<>();
     private static final Map<UUID, BombWhistleRelease> RELEASES = new LinkedHashMap<>();
+    private static final Map<UUID, Long> ENDED = new LinkedHashMap<>();
     private final UUID key;
     private final boolean incoming;
 
@@ -43,10 +44,10 @@ public final class JdamFallLoopSound extends AbstractTickableSoundInstance {
 
     static void release(UUID id, long ship, Vec3 mount) {
         if (id==null || ship==0 || mount==null || !Double.isFinite(mount.x+mount.y+mount.z)
-                || !MunitionDisplay.ensureWorld() || MunitionDisplay.finished(id) || RELEASES.containsKey(id)) return;
+                || !MunitionDisplay.ensureWorld() || MunitionDisplay.finished(id) || ENDED.containsKey(id) || RELEASES.containsKey(id)) return;
         BombWhistleMix mix=LIVE.get(id);
         if (mix!=null && mix.release!=null) return;
-        var mark=new BombWhistleRelease(ship,mount,Minecraft.getInstance().level.getGameTime());
+        var mark=new BombWhistleRelease(ship,mount,MunitionFrameClock.clientTick());
         if (mix!=null) mix.release=mark;
         else {
             if (RELEASES.size()>=128) RELEASES.remove(RELEASES.keySet().iterator().next());
@@ -59,19 +60,41 @@ public final class JdamFallLoopSound extends AbstractTickableSoundInstance {
     }
     static void ensureLogical(Entity bomb) { ensure(bomb,true); }
     private static void ensure(Entity bomb, boolean logical) {
-        if (bomb==null || bomb.level()!=Minecraft.getInstance().level || !bomb.isAlive() || MunitionDisplay.finished(bomb.getUUID())) return;
-        UUID key=bomb.getUUID();
-        BombWhistleMix state=LIVE.get(key);
-        if (state==null) {
-            state=new BombWhistleMix();
-            state.release=RELEASES.remove(key);
-            LIVE.put(key,state);
-        }
+        if (bomb==null || bomb.level()!=Minecraft.getInstance().level || !bomb.isAlive()
+                || MunitionDisplay.finished(bomb.getUUID()) || ENDED.containsKey(bomb.getUUID())) return;
+        BombWhistleMix state=state(bomb.getUUID());
+        if (state==null) return;
         state.source=bomb;
         state.logical=logical;
     }
 
-    static void tickAll(long now) {
+    /** Only known whistle-capable echo types call this; velocity is in blocks per game tick. */
+    static void echo(UUID id,Vec3 position,Vec3 velocity) {
+        if (!MunitionDisplay.ensureWorld() || MunitionDisplay.finished(id) || ENDED.containsKey(id)
+                || position==null || velocity==null || !Double.isFinite(position.x+position.y+position.z+velocity.x+velocity.y+velocity.z)) return;
+        BombWhistleMix mix=state(id);
+        if (mix!=null) {
+            mix.echoPosition=position;
+            mix.echoVelocity=velocity;
+            mix.echoTick=MunitionFrameClock.clientTick();
+        }
+    }
+    static void echoEnded(UUID id) {
+        BombWhistleMix mix=LIVE.get(id);
+        if (mix!=null) mix.echoPosition=null;
+    }
+    private static BombWhistleMix state(UUID id) {
+        BombWhistleMix mix=LIVE.get(id);
+        if (mix==null && LIVE.size()<256) {
+            mix=new BombWhistleMix(id);
+            mix.release=RELEASES.remove(id);
+            LIVE.put(id,mix);
+        }
+        return mix;
+    }
+    static void tickAll() {
+        long now=MunitionFrameClock.clientTick();
+        if (!ENDED.isEmpty()) ENDED.values().removeIf(t -> now-t>200);
         if (!RELEASES.isEmpty()) RELEASES.values().removeIf(r -> now<r.tick() || now-r.tick()>=RELEASE_TICKS);
         if (LIVE.isEmpty()) return;
         Minecraft mc=Minecraft.getInstance();
@@ -80,6 +103,21 @@ public final class JdamFallLoopSound extends AbstractTickableSoundInstance {
         while (it.hasNext()) {
             BombWhistleMix mix=it.next();
             if (!mix.update(mc,listener,now)) { mix.end(); it.remove(); }
+        }
+    }
+    /** Interest removal ends the approach. A live release voice already has its independent aircraft anchor. */
+    static void detach(UUID id) {
+        BombWhistleMix mix=LIVE.get(id);
+        if (mix!=null && !mix.detach(MunitionFrameClock.clientTick())) { mix.end(); LIVE.remove(id); }
+    }
+    static void rememberTerminal(UUID id) {
+        if (ENDED.size()>=512 && !ENDED.containsKey(id)) ENDED.remove(ENDED.keySet().iterator().next());
+        ENDED.put(id,MunitionFrameClock.clientTick());
+    }
+    static void terminalIfBound(UUID id) {
+        if (LIVE.containsKey(id) || RELEASES.containsKey(id)) {
+            rememberTerminal(id);
+            finish(id);
         }
     }
     static void stopForEntity(Entity e) { if (e!=null) stopBound(e); }
@@ -95,6 +133,6 @@ public final class JdamFallLoopSound extends AbstractTickableSoundInstance {
     }
     static void clear() {
         LIVE.values().forEach(BombWhistleMix::end);
-        LIVE.clear(); RELEASES.clear();
+        LIVE.clear(); RELEASES.clear(); ENDED.clear();
     }
 }

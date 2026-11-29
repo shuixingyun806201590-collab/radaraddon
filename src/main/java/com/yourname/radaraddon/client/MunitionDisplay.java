@@ -63,8 +63,8 @@ public final class MunitionDisplay {
                 RETIRED_SESSIONS.add(session);
                 DETONATED.clear();
                 MunitionFrameClock.resetServer();
+                JdamFallLoopSound.clear();
             }
-            TRACKS.values().forEach(MunitionDisplay::stopEffects);
             TRACKS.clear(); REMOVED.clear(); HELD_ENTITIES.clear(); session = packet.session();
         }
         MunitionFrameClock.observe(packet.tick());
@@ -76,7 +76,7 @@ public final class MunitionDisplay {
             if (stamp != null && older(removal.generation(), packet.tick(), stamp.generation(), stamp.serverTick())) continue;
             Entity surviving = track == null ? null : actual(track);
             if (surviving != null) HELD_ENTITIES.put(removal.id(), surviving);
-            if (track != null) stopEffects(track);
+            if (track != null) JdamFallLoopSound.detach(removal.id());
             TRACKS.remove(removal.id());
             REMOVED.put(removal.id(), new MunitionDisplayStamp(removal.generation(), packet.tick(), now));
         }
@@ -207,11 +207,11 @@ public final class MunitionDisplay {
         TRACKS.entrySet().removeIf(e -> {
             MunitionDisplayTrack track = e.getValue();
             if (now - track.receivedTick <= 60) return false;
-            stopEffects(track);
+            JdamFallLoopSound.detach(e.getKey());
             return actual(track) == null;
         });
         for (MunitionDisplayTrack track : TRACKS.values()) tickEffects(track, now);
-        JdamFallLoopSound.tickAll(now);
+        JdamFallLoopSound.tickAll();
         HELD_ENTITIES.entrySet().removeIf(e -> e.getValue().isRemoved()
                 || world.getEntity(e.getValue().getId()) != e.getValue());
         REMOVED.entrySet().removeIf(e -> now - e.getValue().clientTick() > 200);
@@ -277,7 +277,7 @@ public final class MunitionDisplay {
         applyLayout(proxy, track.current);
         proxy.tickCount = (int)now;
         if (!effectActive(proxy)) {
-            JdamFallLoopSound.stopLogical(proxy);
+            JdamFallLoopSound.terminalIfBound(proxy.getUUID());
             return;
         }
         switch(MunitionTypes.CATALOG.requireKind(track.current.kind()).visualStyle()) {

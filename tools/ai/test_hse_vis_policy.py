@@ -1,9 +1,52 @@
 """Compile the actual dependency-free VIS-1/2 production policy classes."""
 from pathlib import Path
+import json
+import re
 import subprocess
 import tempfile
 ROOT=Path(__file__).resolve().parents[2]
 JAVA=ROOT/"src/main/java/com/yourname/radaraddon"
+
+# Use the native whistling entity classes' actual registrations, including every KG
+# registry variant that inherits one of those ticks. The broader bomb tag also contains mines and submunitions.
+def check_fall_whistle_tag():
+    bread_classes = {
+        "BombtansheEntity", "MediumBombtansheEntity", "HighresistancebombtansheEntity",
+        "EarthpenetratorbombtansheEntity", "GlidebombtansheEntity", "Jdam1tansheEntity",
+        "Jdam2TansheEntity", "FireBombtansheEntity", "ClusterbombtansheEntity", "NuclearbombtansheEntity",
+    }
+    def source(name):
+        return (JAVA/name).read_text(encoding="utf8")
+    registry = source("bread/init/MianbaosModernwarfareModEntities.java")
+    entries = re.findall(r'EntityType<(\w+)>>\s+\w+\s*=\s*register\("([^"]+)"', registry)
+    expected = {name for cls,name in entries if cls in bread_classes}
+    assert len(expected) == len(bread_classes)
+    for cls in bread_classes:
+        assert "BombFallAudio.tick(this)" in source(f"bread/entity/{cls}.java"), cls
+    assert "BombFallAudio.tick(this)" in source("munitions/heavy/HeavyBombEntity.java")
+    heavy = re.search(r'EntityType<HeavyBombEntity>>\s+BOMB\s*=\s*ENTITIES.register\("([^"]+)"',
+                      source("munitions/heavy/HeavyBombRegistry.java"))
+    expected.add(heavy[1])
+    kg = source("munitions/kg/KgBombType.java")
+    for name,bay in re.findall(r'^\s*\w+\("([^"]+)",\s*\d+,\s*(true|false)', kg, re.MULTILINE):
+        expected.add(name+"_bomb")
+        if bay == "true":
+            expected.add(name+"_bomb_compact")
+    for cls,parent in (("KgBombtansheEntity","BombtansheEntity"),("KgFireBombtansheEntity","FireBombtansheEntity"),
+                       ("KgClusterBombtansheEntity","ClusterbombtansheEntity")):
+        assert f"class {cls} extends {parent}" in source(f"munitions/kg/{cls}.java")
+    tag = json.loads((ROOT/"src/main/resources/data/radaraddon/tags/entity_types/fall_whistle_bombs.json").read_text())
+    assert tag["replace"] is False
+    assert len(tag["values"]) == len(expected) and set(tag["values"]) == {"radaraddon:"+x for x in expected}
+    tags = source("weaponecho/WeaponEchoTags.java")
+    display = source("client/WeaponEchoDisplay.java")
+    assert re.search(r'FALL_WHISTLE\s*=\s*TagKey.create\(Registries.ENTITY_TYPE,\s*new ResourceLocation\("radaraddon",\s*"fall_whistle_bombs"\)', tags)
+    assert "type.is(WeaponEchoTags.FALL_WHISTLE)" in display
+    assert "JdamFallLoopSound.echo(" in display and "JdamFallLoopSound.echoEnded(" in display
+    print(f"PASS {len(expected)} registered fall-whistle types and far echo wiring")
+
+check_fall_whistle_tag()
+
 SOURCES=[JAVA/"munition/runtime/MunitionPresentationPolicy.java",JAVA/"weaponecho/WeaponEchoPolicy.java",
          JAVA/"weaponecho/WeaponEchoPose.java",JAVA/"weaponecho/WeaponEchoRow.java",ROOT/"tools/ai/hse/HseVisPolicyChecks.java"]
 with tempfile.TemporaryDirectory() as d:

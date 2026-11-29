@@ -42,6 +42,7 @@ public final class MunitionEventFx {
         while(SEEN.size()>=MAX_SEEN)SEEN.remove(SEEN.keySet().iterator().next());
         SEEN.put(stamp,ticks);
         if(p.eventType()==1 && p.kind()>=0)MunitionDisplay.detonated(p.id());
+        if(p.eventType()==1 && p.kind()<0)JdamFallLoopSound.terminalIfBound(p.id());
         Vec3 cam=mc.gameRenderer.getMainCamera().getPosition();
         double dist=cam.distanceToSqr(p.x(),p.y(),p.z());
         if(!MunitionPresentationPolicy.detachedFx(dist,world.hasChunkAt(BlockPos.containing(p.x(),p.y(),p.z()))))return;

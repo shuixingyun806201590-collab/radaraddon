@@ -94,4 +94,6 @@ public final class MunitionFrameClock {
     }
 
     static double rate() { return CLOCK.rate; }
+    /** Monotonic local game ticks, frozen in pause and independent of server world-time corrections. */
+    static long clientTick() { world(); return clientTicks; }
 }

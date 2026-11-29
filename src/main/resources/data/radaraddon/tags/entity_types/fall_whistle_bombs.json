@@ -1,0 +1,27 @@
+{
+  "replace": false,
+  "values": [
+    "radaraddon:bombtanshe",
+    "radaraddon:medium_bombtanshe",
+    "radaraddon:highresistancebombtanshe",
+    "radaraddon:earthpenetratorbombtanshe",
+    "radaraddon:glidebombtanshe",
+    "radaraddon:jdam_1tanshe",
+    "radaraddon:jdam_2_tanshe",
+    "radaraddon:fire_bombtanshe",
+    "radaraddon:clusterbombtanshe",
+    "radaraddon:nuclearbombtanshe",
+    "radaraddon:heavy_bomb",
+    "radaraddon:kg110_bomb",
+    "radaraddon:kg110_bomb_compact",
+    "radaraddon:kg240_bomb",
+    "radaraddon:kg540_bomb",
+    "radaraddon:kg870_bomb",
+    "radaraddon:fire250_bomb",
+    "radaraddon:fire500_bomb",
+    "radaraddon:fire1000_bomb",
+    "radaraddon:cluster250_bomb",
+    "radaraddon:cluster500_bomb",
+    "radaraddon:cluster1000_bomb"
+  ]
+}
