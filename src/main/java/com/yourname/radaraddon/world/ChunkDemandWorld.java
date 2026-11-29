@@ -14,6 +14,11 @@ public final class ChunkDemandWorld {
 	public Object tracker;
 	/** View chunks vanilla wants a player ticket on and has not been given one for. */
 	public final LongOpenHashSet held = new LongOpenHashSet();
+	// Scratch space for one vanilla hand-back pass. The vanilla throttle has distance priorities 0..32.
+	static final int REPLAYS_PER_TURN = 24;
+	final int[] replayCounts = new int[33];
+	final long[] replayKeys = new long[33 * REPLAYS_PER_TURN];
+	final byte[] replayReasons = new byte[33 * REPLAYS_PER_TURN];
 	/**
 	 * View chunks another mod's own view tickets (C2ME's "no tick" view distance) were to be put on and were not: the ticket of
 	 * each, to be put there after all once the reason is gone. And the world's distance manager, once such a ticket was seen.

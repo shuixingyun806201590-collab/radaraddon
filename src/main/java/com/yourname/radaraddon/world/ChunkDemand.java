@@ -225,7 +225,10 @@ public final class ChunkDemand {
 	/** 0: the ticket of this view chunk is to be held back now. Or why not: 1 the switch is off, 2 nobody is too fast, 3 a player that is not fast has it in view, 4 it is saved whole with all about it. */
 	private static int why(ChunkDemandWorld w, int cx, int cz) {
 		if (!VsAheadConfig.noNewChunks()) return 1;
-		int v = RiderChunkGate.viewers(w.dimension, cx, cz, view(w));
+		return why(w, cx, cz, RiderChunkGate.viewers(w.dimension, cx, cz, view(w)));
+	}
+
+	private static int why(ChunkDemandWorld w, int cx, int cz, int v) {
 		if ((v & 1) == 0) return 2;
 		if ((v & 2) != 0) return 3;
 		return saved(w, cx, cz, AREA) ? 4 : 0;
@@ -411,27 +414,51 @@ public final class ChunkDemand {
 		}
 		if ((tick & 1) == 0) handBackView(w);
 		if (w.held.isEmpty() || (tick & 1) != 0 || w.tracker == null || again == null) return;
+		replayVanilla(w);
+	}
+
+	private static void replayVanilla(ChunkDemandWorld w) {
+		// Slowing down can make the entire view eligible in one update. Bound the submissions to vanilla's
+		// own throttle as well as the work it accepts. Recheck the current view on every pass so re-acceleration
+		// and vanilla's removals still cancel demand before it is submitted.
+		final int batch = ChunkDemandWorld.REPLAYS_PER_TURN;
+		boolean enabled = VsAheadConfig.noNewChunks();
+		int viewRange = enabled ? view(w) : 64;
+		java.util.Arrays.fill(w.replayCounts, 0);
 		for (LongIterator it = w.held.iterator(); it.hasNext(); ) {
 			long pos = it.nextLong();
 			int cx = ChunkPos.getX(pos), cz = ChunkPos.getZ(pos);
-			int why = why(w, cx, cz);
-			if (why == 0) continue;
-			it.remove();
-			w.releasedEver++;
-			w.releasedWhy[why]++;
-			// vanilla's own way from here: through its throttle, nearest first, taken back by vanilla when the view moves on
-			// (the number is the throttle's priority, one of vanilla's ticket levels: it has a list for each and no more)
-			int near = RiderChunkGate.viewers(w.dimension, cx, cz, 64) >> 2;
-			replaying = true;
-			try {
-				again.invoke(w.tracker, pos, Math.max(0, Math.min(near, 32)), false, true);
-			} catch (ReflectiveOperationException | RuntimeException e) {
-				broken = true;
-				RadarAddonMod.LOGGER.error("[ChunkDemand] could not hand a view chunk back to vanilla; holding back is off for this run (chunks held back so far are asked for again when their view next changes)", e);
-			} finally {
-				replaying = false;
+			// Range only controls the slow-view bit. The distance in the high bits is independent of it.
+			int viewers = RiderChunkGate.viewers(w.dimension, cx, cz, viewRange);
+			int near = viewers >> 2;
+			int priority = Math.max(0, Math.min(near, 32));
+			if (w.replayCounts[priority] == batch) continue;
+			int reason = enabled ? why(w, cx, cz, viewers) : 1;
+			if (reason == 0) continue;
+			int slot = priority * batch + w.replayCounts[priority]++;
+			w.replayKeys[slot] = pos;
+			w.replayReasons[slot] = (byte) reason;
+		}
+		int left = batch;
+		for (int priority = 0; priority < w.replayCounts.length && left > 0; priority++) {
+			for (int i = 0; i < w.replayCounts[priority] && left > 0; i++) {
+				int slot = priority * batch + i;
+				long pos = w.replayKeys[slot];
+				if (!w.held.remove(pos)) continue;
+				w.releasedEver++;
+				w.releasedWhy[w.replayReasons[slot]]++;
+				left--;
+				replaying = true;
+				try {
+					again.invoke(w.tracker, pos, priority, false, true);
+				} catch (ReflectiveOperationException | RuntimeException e) {
+					broken = true;
+					RadarAddonMod.LOGGER.error("[ChunkDemand] could not hand a view chunk back to vanilla; holding back is off for this run (chunks held back so far are asked for again when their view next changes)", e);
+					return;
+				} finally {
+					replaying = false;
+				}
 			}
-			if (broken) return;
 		}
 	}
 

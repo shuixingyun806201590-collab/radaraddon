@@ -11,6 +11,7 @@ import com.yourname.radaraddon.dhground.DhGroundConfig;
 import com.yourname.radaraddon.dhground.DhGroundNetwork;
 import com.yourname.radaraddon.dhground.DhGroundRings;
 import com.yourname.radaraddon.dhground.DhGroundTile;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -132,13 +133,14 @@ public final class DhGroundMesh {
 	/** Render-thread membership for the request scan. The cover worker reads HAVE's concurrent key view. */
 	private static final it.unimi.dsi.fastutil.longs.LongOpenHashSet REQUEST_HAVE = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
 	private static final Map<Long, Long> ASKED = new HashMap<>();
-	private static Set<Long> wanted = new HashSet<>();
+	private static LongOpenHashSet wanted = new LongOpenHashSet();
 	/**
 	 * The tiles above the wanted ones (split into them), and the tiles drawn: a wanted one there is, or, until all of a split
 	 * tile's place is there in finer tiles, that tile itself if it is still had (user 11-23: low and fast, the finest tier
 	 * could not keep up, the coarser tile it replaces was dropped already: void between the real chunks and the mesh).
 	 */
-	private static Set<Long> split = new HashSet<>(), drawn = new HashSet<>();
+	private static LongOpenHashSet split = new LongOpenHashSet();
+	private static Set<Long> drawn = new HashSet<>();
 	private static volatile DhGroundColourDemand colourDemand=new DhGroundColourDemand(Set.of(),Set.of());
 	private static final boolean CANCEL_COLOUR=!Boolean.getBoolean("radar.farmesh.opt.noCancelColour");
 	private static final int[] CANCELLED_COLOUR=new int[0];
@@ -321,6 +323,13 @@ public final class DhGroundMesh {
 	private static double ringX, ringZ;
 	private static int ringFrom, ringTop, ringCells;
 	private static long ringReuseHits;
+	private static boolean sameRingMembers(long[] keys) {
+		// The ring traversal emits each leaf once. Its distance sort can change while all leaves stay put.
+		if (keys.length != wanted.size()) return false;
+		for (long key : keys) if (!wanted.contains(key)) return false;
+		return true;
+	}
+
 	private static void rings(Vec3 cam) {
 		int cells = DhGroundConfig.meshCells();
 		double height = Math.max(1, cam.y - level.getSeaLevel());
@@ -335,15 +344,14 @@ public final class DhGroundMesh {
 		boolean sameInput = RING_REUSE && ringKeys != null && ringFrom == from && ringTop == top
 			&& ringCells == cells && ringX == cam.x && ringZ == cam.z;
 		long[] keys = sameInput ? ringKeys : DhGroundRings.tiers(cam.x, cam.z, radius);
-		// Preserve the original immutable-by-ownership snapshots when the ordered keys match.
+		// Set identity governs colour-queue ranking. Request order below always uses the new distance order.
 		boolean sameKeys = RING_REUSE && ringKeys != null && ringTop == top
-			&& (sameInput || java.util.Arrays.equals(ringKeys, keys));
-		Set<Long> now = wanted, above = split;
+			&& (sameInput || java.util.Arrays.equals(ringKeys, keys) || sameRingMembers(keys));
+		LongOpenHashSet now = wanted, above = split;
 		if (sameKeys) ringReuseHits++;
 		else {
-			now = new HashSet<>(keys.length * 2);
-			for (long k : keys) now.add(k);
-			above = new HashSet<>();
+			now = new LongOpenHashSet(keys);
+			above = new LongOpenHashSet();
 			for (long k : keys) {
 				for (long p = DhGroundTile.parent(k); p != DhGroundTile.NONE_KEY && DhGroundTile.keyTier(p) <= top && above.add(p); p = DhGroundTile.parent(p)) {
 				}
@@ -2221,8 +2229,8 @@ public final class DhGroundMesh {
 		REQUEST_HAVE.clear();
 		RELEASE_LATER.clear();
 		ASKED.clear();
-		wanted = new HashSet<>();
-		split = new HashSet<>();
+		wanted = new LongOpenHashSet();
+		split = new LongOpenHashSet();
 		ringKeys = null; ringReuseHits = 0;
 		colourDemand=new DhGroundColourDemand(Set.of(),Set.of()); cancelledColours=0;
 		drawn = new HashSet<>();

@@ -106,9 +106,9 @@ public class ServerLevel { public final ServerChunkCache cache=new ServerChunkCa
     "com/yourname/radaraddon/world/FastPlayerPlace.java": "package com.yourname.radaraddon.world; public class FastPlayerPlace { public static int settles; public static void settle(Object manager){settles++;} }",
     # who has a chunk in view: a too-fast player anywhere in the world (bit 1), slow players' view centres (bit 2 within range)
     "com/yourname/radaraddon/world/RiderChunkGate.java": """package com.yourname.radaraddon.world; import java.util.*;
-public class RiderChunkGate { public static long tick; public static boolean tooFast; public static int fastX, fastZ; public static final List<int[]> slow=new ArrayList<>(); public static int lastRange;
+public class RiderChunkGate { public static long tick; public static boolean tooFast; public static int fastX, fastZ; public static final List<int[]> slow=new ArrayList<>(); public static int lastRange,viewerCalls;
  public static boolean onServerThread(){return true;} public static long ticks(){return tick;}
- public static int viewers(int dim,int cx,int cz,int range){int bits=0,least=255; if(range<64)lastRange=range;
+ public static int viewers(int dim,int cx,int cz,int range){viewerCalls++;int bits=0,least=255; if(range<64)lastRange=range;
   if(tooFast){bits|=1;least=Math.max(Math.abs(cx-fastX),Math.abs(cz-fastZ));}
   for(int[] p:slow){int d=Math.max(Math.abs(cx-p[0]),Math.abs(cz-p[1]));if(d<least)least=d;if(d<=range)bits|=2;}
   return bits|least<<2;} }""",
@@ -172,14 +172,29 @@ public class DemandProbe {
   System.out.println("VIEW held="+v+" player="+vp+" other="+vo+" taken="+vt+" takenAgain="+vt2+" putWhileFast="+putFast+" firstTurn="+firstTurn+" nearFirst="+nearFirst+" out="+out+" all="+dm.put.size());
   RiderChunkGate.slow.clear();
   // 9. the switch off: nothing held, what was held goes back
-  RiderChunkGate.tooFast=true; RiderChunkGate.fastX=700; boolean on=give(700,0); com.yourname.radaraddon.vs2.VsAheadConfig.on=false; boolean off=give(701,0); turn(2);
-  System.out.println("SWITCH on="+on+" off="+off+" back="+back(700,0)); com.yourname.radaraddon.vs2.VsAheadConfig.on=true;
+  RiderChunkGate.tooFast=true; RiderChunkGate.fastX=700; boolean on=give(700,0); com.yourname.radaraddon.vs2.VsAheadConfig.on=false;
+  int calls=RiderChunkGate.viewerCalls;boolean off=give(701,0);int offQueries=RiderChunkGate.viewerCalls-calls;turn(2);
+  System.out.println("SWITCH on="+on+" off="+off+" offQueries="+offQueries+" back="+back(700,0)); com.yourname.radaraddon.vs2.VsAheadConfig.on=true;
   // 10. the question others ask (AI aircraft): saved within a radius
   turn(1); boolean q1=false,q2=false; for(int i=0;i<12;i++){q1=ChunkDemand.saved(level,0,0,5);q2=ChunkDemand.saved(level,7,0,5);turn(1);}
   System.out.println("ASK inside="+q1+" edge="+q2+" never="+ChunkDemand.saved(level,900,0,3));
   // 11. a look-up that fails counts as not saved, and is said once
   map.failScans=true; RiderChunkGate.fastX=-9; int w0=com.yourname.radaraddon.RadarAddonMod.LOGGER.warns; boolean f1=give(-9,-9); turn(6);
   System.out.println("FAILS held="+f1+" back="+back(-9,-9)+" warned="+(com.yourname.radaraddon.RadarAddonMod.LOGGER.warns-w0));
+  // A 13-chunk view brakes, accelerates again, leaves one held chunk, then stops. Replay actual tracker callbacks.
+  RiderChunkGate.tooFast=false;turn(10);tracker.given.clear();
+  RiderChunkGate.tooFast=true;RiderChunkGate.fastX=1500;
+  int offered=0;for(int x=1487;x<=1513;x++)for(int z=-13;z<=13;z++)if(give(x,z))offered++;
+  RiderChunkGate.tooFast=false;RiderChunkGate.slow.add(new int[]{1500,0});turn(2);
+  int firstBatch=tracker.given.size(),maxBatch=firstBatch;boolean near=true;
+  for(long[] q:tracker.given)near&=q[1]<=2;
+  RiderChunkGate.slow.clear();RiderChunkGate.tooFast=true;
+  boolean cancelled=take(1513,13);turn(8);boolean stopped=tracker.given.size()==firstBatch;
+  RiderChunkGate.tooFast=false;RiderChunkGate.slow.add(new int[]{1500,0});
+  for(int n=0;n<96;n++){int oldCount=tracker.given.size();turn(1);maxBatch=Math.max(maxBatch,tracker.given.size()-oldCount);}
+  Set<Long> returned=new HashSet<>();for(long[] q:tracker.given)returned.add(q[0]);
+  System.out.println("BRAKE held="+offered+" first="+firstBatch+" peak="+maxBatch+" near="+near+" parked="+stopped+
+    " cancelled="+cancelled+" stale="+back(1513,13)+" total="+tracker.given.size()+" unique="+returned.size());
  } }""",
 }
 
@@ -244,9 +259,12 @@ def verdicts(out):
         "VIEW": f("VIEW", "held") == "true" and f("VIEW", "player") == "false" and f("VIEW", "other") == "false" and f("VIEW", "taken") == "true"
                 and f("VIEW", "takenAgain") == "false" and f("VIEW", "putWhileFast") == "0" and 0 < int(f("VIEW", "firstTurn") or 0) <= 24
                 and f("VIEW", "nearFirst") == "true" and 0 < int(f("VIEW", "out") or 99) <= 24 and f("VIEW", "all") == str(41 * 41),
-        "SWITCH": f("SWITCH", "on") == "true" and f("SWITCH", "off") == "false" and f("SWITCH", "back") == "true",
+        "SWITCH": f("SWITCH", "on") == "true" and f("SWITCH", "off") == "false" and f("SWITCH","offQueries")=="0" and f("SWITCH", "back") == "true",
         "ASK": f("ASK", "inside") == "true" and f("ASK", "edge") == "false" and f("ASK", "never") == "false",
         "FAILS": f("FAILS", "held") == "true" and f("FAILS", "back") == "false" and f("FAILS", "warned") == "1",
+        "BRAKE": f("BRAKE","held")=="729" and 0<int(f("BRAKE","first") or 0)<=24 and int(f("BRAKE","peak") or 999)<=24
+                 and all(f("BRAKE",k)=="true" for k in ("near","parked","cancelled")) and f("BRAKE","stale")=="false"
+                 and f("BRAKE","total")==f("BRAKE","unique")=="728",
     }
 
 
@@ -268,6 +286,7 @@ if out is not None:
         "SWITCH": "the switch off: nothing held, what was held goes back",
         "ASK": "saved(level, x, z, radius): yes inside saved land, no at its edge, no over land never saved",
         "FAILS": "a look-up that fails counts as not saved and is said once",
+        "BRAKE": "a stopped rider's vanilla requests return in bounded nearby batches; a new acceleration suspends replay and a departed chunk is never replayed",
     }
     for k, text in names.items():
         check(v.get(k), text)
