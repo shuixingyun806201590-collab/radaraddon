@@ -1,4 +1,4 @@
-"""Check the production PCM mixer. --device is silent; --capture-device WAV plays a quiet four-second sample."""
+"""Check the production mixer. --device is silent; --capture-device WAV plays the full original whistle quietly."""
 import argparse
 import os
 from pathlib import Path
@@ -16,36 +16,43 @@ import static com.yourname.radaraddon.client.BombWhistlePcmMixer.*;
 public final class TestPcm {
  static void check(boolean ok,String text){if(!ok)throw new AssertionError(text);}
  static int sample(byte[] data,int frame,int channel){int n=frame*4+channel*2;return (short)((data[n]&255)|(data[n+1]<<8));}
- static final String[] names={"whistle_carrier_pcm","whistle_ground_attack_pcm","whistle_ground_loop_pcm",
+ static final String[] names={"whistle_carrier_pcm","whistle_ground_pcm",
      "sonic_boom_near_pcm","sonic_boom_mid_pcm","sonic_boom_far_pcm"};
  static final Key ground=new Key(UUID.randomUUID(),true), air=new Key(ground.id(),false);
  public static void main(String[] args) throws Exception {
   short[][] sounds=new short[names.length][];
-  for(int i=0;i<6;i++) sounds[i]=BombWhistleOutput.readWave(names[i]);
+  for(int i=0;i<names.length;i++) sounds[i]=BombWhistleOutput.readWave(names[i]);
+  // SHA-256 of the complete signed-16 LE, mono, 44100 Hz decode of the mod's original jdam_whistle_fall.ogg.
+  var md=java.security.MessageDigest.getInstance("SHA-256");
+  for(short v:sounds[1]){md.update((byte)v);md.update((byte)(v>>8));}
+  check(HexFormat.of().formatHex(md.digest()).equals("a3d265eb50f4afd10c07f6ac073e32b505af110271c7f1c8e739a47b48436dd3"),"ground WAV differs from original recording");
   BombWhistlePcmMixer m=new BombWhistlePcmMixer(i->sounds[i]);
   var targets=new HashMap<Key,Target>(); targets.put(ground,new Target(.5,-1));
   var starts=new ArrayList<Start>(); byte[] block=new byte[BLOCK*4];
-  int frames=sounds[1].length+2*sounds[2].length+300;
+  int frames=sounds[1].length+3*BLOCK;
   ByteArrayOutputStream wave=new ByteArrayOutputStream();
   for(int base=0;base<frames;base+=BLOCK){
    m.sync(targets); // repeatedly republish an unchanged UUID at arbitrary PCM block boundaries
    int n=Math.min(BLOCK,frames-base); m.render(block,n,starts); wave.write(block,0,n*4);
    for(int f=0;f<n;f++){
     int t=base+f;
-    if(t<220)continue;
-    int index=t-sounds[1].length;
-    short ref=index<0?sounds[1][t]:sounds[2][index%sounds[2].length];
+    short ref=t<sounds[1].length?sounds[1][t]:0;
     check(sample(block,f,0)==Math.round(.5*ref) && sample(block,f,1)==0,"ground cursor or pan at "+t);
    }
   }
-  check(starts.size()==1 && starts.get(0).role()==1,"one ground attack across two genuine loop joins");
+  check(!m.active() && starts.size()==1 && starts.get(0).role()==1,"one complete ground recording");
+  m.sync(Map.of());m.sync(targets);m.render(block,BLOCK,starts);
+  check(!m.active() && starts.size()==1,"completed ground whistle cannot restart after reacquisition");
+  for(byte b:block)check(b==0,"samples after natural end");
+  m.clear();starts.clear();
+  m.sync(targets);for(int i=0;i<4;i++)m.render(block,BLOCK,starts);
   m.sync(Map.of());m.render(block,BLOCK,starts);
   check(!m.active() && sample(block,BLOCK-1,0)==0,"finite release ramp ends in silence");
   m.sync(targets);m.render(block,BLOCK,starts);
   check(starts.size()==1,"reacquired voice never repeats its attack");
   // Cursor advances through the last nonzero part of the stop ramp, then pauses.
-  int resumed=frames+219;
-  check(sample(block,247,0)==Math.round(.5*sounds[2][(resumed+247-sounds[1].length)%sounds[2].length]),"rescued ground loop phase");
+  int resumed=4*BLOCK+219;
+  check(sample(block,247,0)==Math.round(.5*sounds[1][resumed+247]),"rescued original ground sample cursor");
   m.clear(); starts.clear(); targets.clear();targets.put(air,new Target(.5,-1));
   int played=0;
   while(played<sounds[0].length+3*BLOCK){m.sync(targets);m.render(block,BLOCK,starts);played+=BLOCK;}
@@ -68,8 +75,8 @@ public final class TestPcm {
     AudioSystem.write(stream,AudioFileFormat.Type.WAVE,Path.of(args[0]).toFile());
    }
   }
-  System.out.printf("PASS %d samples/channel checked against actual attack + two loops, source lengths %d/%d/%d, stop/reclaim, pan ramps, overlapping booms, clear.%n",
-    frames,sounds[0].length,sounds[1].length,sounds[2].length);
+  System.out.printf("PASS %d original ground frames plus %d silent frames checked on both channels; mid-recording stop/reclaim, no replay at end, pan ramps, independent carrier and booms.%n",
+    sounds[1].length,frames-sounds[1].length);
   if(!args[2].equals("-"))captureDevice(sounds,Path.of(args[2]));
   else if(args[1].equals("device")){
    var bytes=new AtomicLong(); var begin=new CountDownLatch(1);
@@ -83,7 +90,7 @@ public final class TestPcm {
  }
 
  static void captureDevice(short[][] sounds,Path file) throws Exception {
-  int count=4*RATE;
+  int count=((sounds[1].length+BLOCK-1)/BLOCK)*BLOCK;
   double gain=.4*.03, pan=.25; // quiet listener with 40% master and 3% weather.
   var ready=new CountDownLatch(1);var first=new CountDownLatch(1);
   var hits=new AtomicInteger();var accepted=new AtomicLong();var pcm=new ByteArrayOutputStream(count*4);
@@ -103,17 +110,22 @@ public final class TestPcm {
   for(int i=0;i<15;i++){BombWhistleOutput.publish(ground.id(),true,gain,pan);Thread.sleep(23);}
   check(ready.await(4,TimeUnit.SECONDS),"device did not accept the full recording");
   double elapsed=(System.nanoTime()-wall)*1e-9;
+  long bytesAtEnd=accepted.get();
+  BombWhistleOutput.stop(ground.id(),true);
+  Thread.sleep(130);
+  BombWhistleOutput.publish(ground.id(),true,gain*1.5,-.6);
+  Thread.sleep(230);
+  check(accepted.get()==bytesAtEnd && hits.get()==1,"device submitted another completed UUID");
   BombWhistleOutput.stop(ground.id(),true);
   BombWhistleOutput.installProbe(null,null);
   byte[] raw=pcm.toByteArray();
   long nonzero=0;int peak=0;double square=0;int errors=0;
   double theta=(pan+1)*Math.PI/4;
   for(int i=0;i<count;i++){
-   int k=i-sounds[1].length;
-   short expected=k<0?sounds[1][i]:sounds[2][k%sounds[2].length];
-   double v=expected*gain*Math.min(1,(i+1)/220.);
+   short expected=i<sounds[1].length?sounds[1][i]:0;
+   double v=expected*gain;
    int l=sample(raw,i,0),r=sample(raw,i,1);
-   if(Math.abs(l-Math.round(v*Math.cos(theta)))>1 || Math.abs(r-Math.round(v*Math.sin(theta)))>1) errors++;
+   if(l!=Math.round(expected*(gain*Math.cos(theta))) || r!=Math.round(expected*(gain*Math.sin(theta)))) errors++;
    if(l!=0||r!=0)nonzero++;
    peak=Math.max(peak,Math.max(Math.abs(l),Math.abs(r)));square+=.5*((double)l*l+(double)r*r);
   }

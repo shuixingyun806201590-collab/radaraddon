@@ -18,7 +18,7 @@ import static com.yourname.radaraddon.client.BombWhistlePcmMixer.*;
 /** One Java Sound stereo stream for these effects. Game threads only publish level, pan and lifecycle. */
 public final class BombWhistleOutput {
     private static final System.Logger LOG = System.getLogger("radaraddon.audio");
-    private static final String[] FILES = {"whistle_carrier_pcm", "whistle_ground_attack_pcm", "whistle_ground_loop_pcm",
+    private static final String[] FILES = {"whistle_carrier_pcm", "whistle_ground_pcm",
             "sonic_boom_near_pcm", "sonic_boom_mid_pcm", "sonic_boom_far_pcm"};
     private static final AudioFormat FORMAT = new AudioFormat(RATE,16,2,true,false);
     // Sixteen blocks cover about 93 ms, including the long frames seen on the flight route.

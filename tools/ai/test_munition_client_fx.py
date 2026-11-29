@@ -216,7 +216,7 @@ public class FxHarness {
  static int checks; static Minecraft mc=Minecraft.getInstance(); static UUID session=UUID.randomUUID();
  static void check(boolean ok,String why){checks++;if(!ok)throw new AssertionError(why);}
  static MunitionSnapshot row(UUID id,long gen,int kind,int entityId,boolean virtual){
-  return new MunitionSnapshot(id,gen,kind,entityId,virtual,4,120,6,40,kind==0?-8:0,0,0,0,0,1);}
+  return new MunitionSnapshot(id,gen,kind,entityId,virtual,4,kind==0?78:120,6,40,kind==0?-8:0,0,0,0,0,1);}
  static void accept(MunitionSnapshot row,long tick){MunitionDisplay.accept(new MunitionBatchPacket(session,"test",tick,List.of(row),List.of()));}
  static void remove(UUID id,long gen,long tick){MunitionDisplay.accept(new MunitionBatchPacket(session,"test",tick,List.of(),List.of(new MunitionRemoval(id,gen))));}
  static void tick(long now){mc.level.tick=now;MunitionFrameClock.tick(new TickEvent.ClientTickEvent());MunitionFrameClock.frame(new TickEvent.RenderTickEvent());MunitionDisplay.onTick(new TickEvent.ClientTickEvent());}
@@ -506,6 +506,15 @@ public class FxHarness {
   check(readColumns.equals(List.of(-45,3)) && ridgeVoice!=null && ridgeVoice.x==-4.5 && ridgeVoice.y==213
       && ridgeVoice.z==3.25 && ridgeVoice.volume>0,"a steep ridge rejects the high forward surface and uses the loaded current column");
   JdamFallLoopSound.terminalIfBound(ridge);
+  mc.level.surfaceHeight=(x,z)->63;
+  UUID slowDrop=UUID.randomUUID();
+  JdamFallLoopSound.echo(slowDrop,new net.minecraft.world.phys.Vec3(0,120,0),
+      new net.minecraft.world.phys.Vec3(0,-.4,0));tick(130);
+  check(BombWhistleOutput.find(slowDrop,true)==null,"reserve the one-shot recording during a long slow descent");
+  JdamFallLoopSound.echo(slowDrop,new net.minecraft.world.phys.Vec3(0,71,0),
+      new net.minecraft.world.phys.Vec3(0,-.4,0));tick(131);
+  check(BombWhistleOutput.find(slowDrop,true)!=null,"the same slow drop becomes audible on its final approach");
+  JdamFallLoopSound.terminalIfBound(slowDrop);
 
   // Use the actual rocket visual callsite: the old literal 40 allowed 6000 particles here.
   mc.level=new ClientLevel();MissileSmokeBudget.clear();Entity[] salvo=new Entity[100];

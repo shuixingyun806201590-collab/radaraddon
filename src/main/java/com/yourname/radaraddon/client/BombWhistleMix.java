@@ -147,7 +147,21 @@ final class BombWhistleMix {
         } else if (!level.hasChunkAt(BlockPos.containing(ground.x,ground.y,ground.z))) return 0;
         double height=at.y-ground.y;
         if (height < -8) return 0;
+        if (incoming==null && height>12) {
+            // The unmodified recording lasts 2.908 seconds. Reserve it for the listener's close approach.
+            double ticks=2.5*20*MunitionFrameClock.rate();
+            if (height > -motion.y*ticks &&
+                    !passesListener(at,motion,listener,ticks)) return 0;
+        }
         return ramp((extent-height)/Math.max(1,extent-12))*ramp((GROUND_RANGE-listener.distanceTo(ground))/560);
+    }
+
+    private static boolean passesListener(Vec3 at,Vec3 motion,Vec3 listener,double ticks) {
+        double speedSq=motion.x*motion.x+motion.z*motion.z;
+        if (speedSq<1) return false;
+        double x=listener.x-at.x,z=listener.z-at.z;
+        double ahead=(x*motion.x+z*motion.z)/speedSq;
+        return ahead>=0 && ahead<=ticks && Math.hypot(x-motion.x*ahead,z-motion.z*ahead)<=FOOTPRINT_RADIUS;
     }
 
     private static Vec3 surface(ClientLevel level,double x,double z,double y,double above,double below) {

@@ -27,29 +27,31 @@ final class BombWhistlePcmMixer {
     BombWhistlePcmMixer(Clips clips) { this.clips = clips; }
 
     private static final class Voice {
-        final short[] first, loop;
+        final short[] samples;
         final boolean boom;
         final UUID id;
         final int role;
         int cursor, ramp;
-        boolean inLoop, finished, active, started;
+        boolean finished, active, started;
         double left, right, wantL, wantR, stepL, stepR;
 
-        Voice(short[] first, short[] loop, UUID id, int role) {
-            this.first = first; this.loop = loop; this.id=id; this.role=role; this.boom=role>=2;
-            finished = first.length == 0;
+        Voice(short[] samples, UUID id, int role) {
+            this.samples = samples; this.id=id; this.role=role; this.boom=role>=2;
+            finished = samples.length == 0;
         }
 
         void target(double gain, double pan) {
             double theta = (pan + 1) * Math.PI / 4;
             double l = gain * Math.cos(theta), r = gain * Math.sin(theta);
             if (l == wantL && r == wantR) return;
-            wantL = l; wantR = r; ramp = SLEW;
+            wantL = l; wantR = r;
+            // Keep the original ground recording's onset. Smooth subsequent changes in listener gain/pan.
+            if (role == 1 && !started) { left = l; right = r; ramp = 0; return; }
+            ramp = SLEW;
             stepL = (l-left)/SLEW; stepR = (r-right)/SLEW;
         }
 
         void add(double[] outL, double[] outR, int frames, List<Start> starts) {
-            short[] data = inLoop ? loop : first;
             for (int i=0; i<frames; ++i) {
                 if (ramp > 0) {
                     left += stepL; right += stepR;
@@ -60,13 +62,10 @@ final class BombWhistlePcmMixer {
                     started=true;
                     if (starts!=null) starts.add(new Start(id,role));
                 }
-                short sample = data[cursor++];
+                short sample = samples[cursor++];
                 outL[i] += sample * left;
                 outR[i] += sample * right;
-                if (cursor == data.length) {
-                    if (loop.length == 0) { finished = true; break; }
-                    inLoop = true; data = loop; cursor = 0;
-                }
+                if (cursor == samples.length) { finished = true; break; }
             }
         }
     }
@@ -80,8 +79,8 @@ final class BombWhistlePcmMixer {
             if (voice == null) {
                 if (target.gain == 0) continue;
                 if (!makeRoom(targets)) continue;
-                boolean incoming = entry.getKey().incoming;
-                voice = new Voice(clips.get(incoming ? 1 : 0), incoming ? clips.get(2) : EMPTY, entry.getKey().id(), incoming ? 1 : 0);
+                int role = entry.getKey().incoming ? 1 : 0;
+                voice = new Voice(clips.get(role),entry.getKey().id(),role);
                 history.put(entry.getKey(),voice);
             }
             if (voice.finished) continue;
@@ -102,7 +101,7 @@ final class BombWhistlePcmMixer {
 
     void boom(int band, double gain, double pan) {
         if (booms >= MAX_BOOMS || gain <= 0) return;
-        Voice voice = new Voice(clips.get(3+band),EMPTY,null,2+band);
+        Voice voice = new Voice(clips.get(2+band),null,2+band);
         if (voice.finished) return;
         voice.target(gain,pan);
         activate(voice);
