@@ -31,6 +31,7 @@ stub('com.mojang.blaze3d.vertex.PoseStack', '''public class PoseStack {
  public void mulPose(org.joml.Quaternionf q){}}
 ''')
 stub('net.minecraft.core.BlockPos', '''public record BlockPos(int x,int y,int z) {
+ public int getX(){return x;} public int getZ(){return z;}
  public static BlockPos containing(double x,double y,double z){return new BlockPos((int)Math.floor(x),(int)Math.floor(y),(int)Math.floor(z));}}
 ''')
 stub('net.minecraft.world.phys.Vec3', '''public class Vec3 {
@@ -47,6 +48,9 @@ stub('net.minecraft.world.level.LevelAccessor', '''public interface LevelAccesso
  java.util.Random getRandom(); void addParticle(net.minecraft.core.particles.SimpleParticleType p,double x,double y,double z,double vx,double vy,double vz);}
 ''')
 stub('net.minecraft.client.multiplayer.ClientLevel', '''public class ClientLevel implements net.minecraft.world.level.LevelAccessor {
+ public int getMinBuildHeight(){return -64;}
+ public int getHeight(net.minecraft.world.level.levelgen.Heightmap.Types type,int x,int z){
+  if(!loaded)throw new AssertionError("unloaded height query");return 63;}
  public long tick; public boolean loaded=true, wet; public int smoke, flame, fluidReads;
  public final java.util.Map<Integer,net.minecraft.world.entity.Entity> entities=new java.util.HashMap<>();
  public long getGameTime(){return tick;} public boolean isClientSide(){return true;}
@@ -106,13 +110,19 @@ stub('com.yourname.radaraddon.client.RackFlightSound', 'public class RackFlightS
 stub('com.yourname.radaraddon.client.RackDropVisual','public class RackDropVisual { public static net.minecraft.world.phys.Vec3 position(java.util.UUID id,float partial,double x,double y,double z){return null;} }')
 stub('com.yourname.radaraddon.munition.MissileBurnout', 'public class MissileBurnout {public static boolean overRange(net.minecraft.world.entity.Entity e,int r){throw new AssertionError("flight invoked from FX");}}')
 stub('com.yourname.radaraddon.RadarAddonMod', 'public class RadarAddonMod {public static final String MOD_ID="test";}')
-stub('com.yourname.radaraddon.init.ModSounds', 'public class ModSounds {public static final java.util.function.Supplier<Object> JDAM_FALL=Object::new;}')
+stub('net.minecraft.world.level.levelgen.Heightmap','public class Heightmap { public enum Types {MOTION_BLOCKING_NO_LEAVES} }')
+stub('com.yourname.radaraddon.vs2.VsPhysics','''public class VsPhysics {
+ public static double offset; public static Object loadedShipById(net.minecraft.client.multiplayer.ClientLevel w,long id){return id==7?w:null;}
+ public static net.minecraft.world.phys.Vec3 pointToWorld(Object ship,net.minecraft.world.phys.Vec3 p,boolean render){
+  return ship==null?null:new net.minecraft.world.phys.Vec3(p.x+offset,p.y,p.z);} }''')
+stub('com.yourname.radaraddon.init.ModSounds', 'public class ModSounds {public static final java.util.function.Supplier<Object> JDAM_FALL=()->"fall", JDAM_INCOMING=()->"incoming";}')
 stub('net.minecraft.sounds.SoundSource', 'public enum SoundSource {WEATHER}')
 stub('net.minecraft.client.resources.sounds.SoundInstance', 'public interface SoundInstance {static Object createUnseededRandom(){return null;}}')
 stub('net.minecraft.client.resources.sounds.AbstractTickableSoundInstance', '''public abstract class AbstractTickableSoundInstance implements SoundInstance {
  public enum Attenuation {NONE} public boolean looping,relative; public int delay; public Attenuation attenuation;
  public float volume,pitch; public double x,y,z; private boolean stopped;
- public AbstractTickableSoundInstance(Object event,net.minecraft.sounds.SoundSource source,Object random){}
+ public final Object event; public boolean canStartSilent(){return false;}
+ public AbstractTickableSoundInstance(Object event,net.minecraft.sounds.SoundSource source,Object random){this.event=event;}
  public abstract void tick(); public void stop(){stopped=true;} public boolean isStopped(){return stopped;}}
 ''')
 stub('net.minecraft.client.sounds.SoundManager', '''public class SoundManager {
@@ -185,7 +195,7 @@ public class FxHarness {
  static int checks; static Minecraft mc=Minecraft.getInstance(); static UUID session=UUID.randomUUID();
  static void check(boolean ok,String why){checks++;if(!ok)throw new AssertionError(why);}
  static MunitionSnapshot row(UUID id,long gen,int kind,int entityId,boolean virtual){
-  return new MunitionSnapshot(id,gen,kind,entityId,virtual,4,120,6,40,0,0,0,0,0,1);}
+  return new MunitionSnapshot(id,gen,kind,entityId,virtual,4,120,6,40,kind==0?-8:0,0,0,0,0,1);}
  static void accept(MunitionSnapshot row,long tick){MunitionDisplay.accept(new MunitionBatchPacket(session,"test",tick,List.of(row),List.of()));}
  static void remove(UUID id,long gen,long tick){MunitionDisplay.accept(new MunitionBatchPacket(session,"test",tick,List.of(),List.of(new MunitionRemoval(id,gen))));}
  static void tick(long now){mc.level.tick=now;MunitionFrameClock.tick(new TickEvent.ClientTickEvent());MunitionFrameClock.frame(new TickEvent.RenderTickEvent());MunitionDisplay.onTick(new TickEvent.ClientTickEvent());mc.sounds.tick();}
@@ -296,9 +306,10 @@ public class FxHarness {
   check(!MunitionDisplay.apply(wrongType),"pose writer rejects entity of another registered type");
   check(mc.level.entities.isEmpty(),"FX proxies never registered as entities");
   Entity collision=new BombtansheEntity(null,mc.level);collision.setId(bp.getId());mc.level.entities.put(collision.getId(),collision);
-  JdamFallLoopSound.ensure(collision);mc.sounds.tick();
+  collision.setPos(0,90,0); collision.setDeltaMovement(0,-1,0);
+  JdamFallLoopSound.ensure(collision);JdamFallLoopSound.tickAll(0);mc.sounds.tick();
   check(mc.sounds.active()==2,"logical UUID and vanilla numeric ID cannot alias sounds");
-  mc.level.entities.clear();mc.sounds.tick();
+  mc.level.entities.clear();JdamFallLoopSound.tickAll(0);mc.sounds.tick();
   check(mc.sounds.active()==1,"vanilla removal cannot stop colliding logical sound");
   check(rp.physicsWrites==0 && bp.physicsWrites==0,"FX never ticks or changes flight");
   tick(0);check(mc.level.flame==1,"same client tick cannot duplicate emissions");
@@ -322,7 +333,8 @@ public class FxHarness {
   check(mc.sounds.active()==1 && mc.level.flame==3,"return to virtual keeps FX");
   mc.level.wet=true;tick(3);check(mc.sounds.active()==0 && mc.level.flame==3,"loaded water stops sound and trail");
   mc.level.wet=false;mc.level.loaded=false;int reads=mc.level.fluidReads;tick(4);
-  check(mc.level.fluidReads==reads && mc.sounds.active()==1,"far FX never request missing terrain");
+  check(mc.level.fluidReads==reads && mc.sounds.active()==0,"unknown terrain never acquires an incoming voice or loads a chunk");
+  mc.level.loaded=true;
   mc.paused=true;tick(5);check(mc.level.flame==4,"pause produces no FX");mc.paused=false;
   remove(bomb,3,104);remove(rocket,3,104);
   check(mc.sounds.active()==0,"terminal snapshot immediately stops sound");
@@ -353,7 +365,8 @@ public class FxHarness {
 
   mc.level=new ClientLevel();MunitionDisplay.clear();MissileSmokeBudget.clear();
   Entity legacy=new BombtansheEntity(null,mc.level);mc.level.entities.put(legacy.getId(),legacy);
-  JdamFallLoopSound.ensure(legacy);mc.sounds.tick();check(mc.sounds.active()==1,"legacy sound still works");
+  legacy.setPos(0,90,0); legacy.setDeltaMovement(0,-1,0);
+  JdamFallLoopSound.ensure(legacy);JdamFallLoopSound.tickAll(0);mc.sounds.tick();check(mc.sounds.active()==1,"legacy sound still works");
   var firstWhistle=mc.sounds.sounds.get(0); UUID handover=legacy.getUUID();accept(row(handover,1,0,legacy.getId(),false),10);tick(0);
   check(mc.sounds.active()==1 && mc.sounds.sounds.get(0)==firstWhistle,"handover keeps playback cursor on the same whistle");
   tick(61);check(mc.sounds.active()==0,"stale near track stops sound too");
@@ -361,11 +374,47 @@ public class FxHarness {
   accept(row(handover,1,0,legacy.getId(),false),11);tick(62);check(mc.sounds.active()==1,"fresh update resumes sound");
   MunitionDisplay.clear();check(mc.sounds.active()==0,"world/session cleanup stops all logical sounds");
   Entity unmanaged=new BombtansheEntity(null,mc.level);mc.level.entities.put(unmanaged.getId(),unmanaged);
-  JdamFallLoopSound.ensure(unmanaged);check(mc.sounds.active()==1,"unmanaged sound starts before logout");
+  unmanaged.setPos(0,90,0);unmanaged.setDeltaMovement(0,-1,0);
+  JdamFallLoopSound.ensure(unmanaged);JdamFallLoopSound.tickAll(62);check(mc.sounds.active()==1,"unmanaged sound starts before logout");
   mc.level=new ClientLevel();MunitionDisplay.clear();
   check(mc.sounds.active()==0,"logout clears legacy sounds even if audio engine no longer ticks them");
   var live=JdamFallLoopSound.class.getDeclaredField("LIVE");live.setAccessible(true);
   check(((Map<?,?>)live.get(null)).isEmpty(),"logout releases source entity and old world references");
+
+  mc.level=new ClientLevel();MunitionDisplay.clear();
+  Entity drop=new BombtansheEntity(null,mc.level);mc.level.entities.put(drop.getId(),drop);
+  drop.setPos(0,600,0);drop.setDeltaMovement(0,-2,0);
+  var rail=new net.minecraft.world.phys.Vec3(0,80,0);
+  JdamFallLoopSound.release(drop.getUUID(),7,rail);
+  JdamFallLoopSound.ensure(drop);tick(0);
+  var carrier=mc.sounds.sounds.stream().filter(s->"fall".equals(s.event)).findFirst().orElseThrow();
+  float initialCarrier=carrier.volume;check(initialCarrier>.9 && mc.sounds.active()==1,"release starts at the carrier with no idle ground channel");
+  net.minecraft.client.resources.sounds.AbstractTickableSoundInstance incoming=null;
+  double lockedX=Double.NaN;
+  for(int i=1;i<=30;i++){
+   com.yourname.radaraddon.vs2.VsPhysics.offset=i;
+   drop.setPos(i*1.5,600-i*16,0);
+   if(i==15)JdamFallLoopSound.release(drop.getUUID(),7,rail);
+   JdamFallLoopSound.ensure(drop);tick(i);
+   check(carrier.x==i,"release stays with the moving ship");
+   if(mc.sounds.active()==2) {
+    incoming=mc.sounds.sounds.stream().filter(s->"incoming".equals(s.event)).findFirst().orElseThrow();
+    if(!Double.isFinite(lockedX)){lockedX=incoming.x;check(lockedX>i*1.5,"ground anchor leads the observed horizontal track");}
+    check(incoming.x==lockedX && incoming.y==63,"approach stays at one loaded surface point");
+    check(carrier.volume+incoming.volume<=1.0001,"overlap has bounded gain");
+   }
+  }
+  check(carrier.volume<.08 && incoming!=null && incoming.volume>.60 && mc.sounds.active()==2,"approach fades up without restarting either loop");
+  accept(row(drop.getUUID(),1,0,-1,true),31);tick(31);
+  check(mc.sounds.sounds.contains(incoming) && mc.sounds.sounds.contains(carrier),"both cursors survive logical takeover");
+  tick(40);check(mc.sounds.active()==1 && mc.sounds.sounds.contains(incoming),"expired release voice stays off");
+  MunitionDisplay.detonated(drop.getUUID());check(mc.sounds.active()==0,"both voices end on explosion");
+  Entity nativeOnly=new BombtansheEntity(null,mc.level);mc.level.entities.put(nativeOnly.getId(),nativeOnly);
+  nativeOnly.setPos(0,90,0);nativeOnly.setDeltaMovement(0,-1,0);
+  JdamFallLoopSound.release(nativeOnly.getUUID(),7,rail);JdamFallLoopSound.ensure(nativeOnly);tick(41);
+  check(mc.sounds.active()==2,"native-only bomb starts both sources");
+  MunitionDisplay.detonated(nativeOnly.getUUID());JdamFallLoopSound.ensure(nativeOnly);
+  check(mc.sounds.active()==0,"terminal UUID with no logical track cannot restart");
 
   // Use the actual rocket visual callsite: the old literal 40 allowed 6000 particles here.
   mc.level=new ClientLevel();MissileSmokeBudget.clear();Entity[] salvo=new Entity[100];
@@ -400,7 +449,7 @@ def main():
     repo = Path(__file__).resolve().parents[2]
     package = repo / 'src/main/java/com/yourname/radaraddon'
     paths = ['client/MunitionDisplay.java', 'client/MunitionDisplayTrack.java',
-             'client/MunitionDisplayStamp.java', 'client/JdamFallLoopSound.java',
+             'client/MunitionDisplayStamp.java', 'client/JdamFallLoopSound.java', 'client/BombWhistleRelease.java', 'client/BombWhistleMix.java',
              'munition/runtime/net/MunitionSnapshot.java', 'munition/runtime/net/MunitionRemoval.java',
              'munition/runtime/net/MunitionSyncPolicy.java', 'munition/MissileSmokeBudget.java',
              'munition/MissileSmokeEmitterState.java', 'bread/procedures/Rocket_trailProcedure.java']

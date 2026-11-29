@@ -50,7 +50,7 @@ public final class MunitionDisplay {
         TRACKS.clear(); REMOVED.clear(); HELD_ENTITIES.clear(); RETIRED_SESSIONS.clear(); DETONATED.clear();
         world = null; session = null;
     }
-    private static boolean ensureWorld() {
+    static boolean ensureWorld() {
         ClientLevel now = Minecraft.getInstance().level;
         if (now != world) { clear(); world = now; }
         return world != null;
@@ -109,6 +109,7 @@ public final class MunitionDisplay {
             stopEffects(track);
         }
         MissileFarTrail.stopEmission(id);
+        JdamFallLoopSound.finish(id);
         RackFlightSound.finish(id);
     }
 
@@ -167,6 +168,11 @@ public final class MunitionDisplay {
         present(t,partial,MunitionFrameClock.present(partial));
         return new Vec3(t.shownX,t.shownY,t.shownZ);
     }
+    static Vec3 soundVelocity(UUID id) {
+        var t=TRACKS.get(id);
+        if (t==null) return Vec3.ZERO;
+        return new Vec3(t.current.vx()/20.,t.current.vy()/20.,t.current.vz()/20.);
+    }
     /** Near models use the presented orientation. A detached proxy already has the whole quaternion on its matrix. */
     static float modelAngle(Entity entity, float partial, boolean pitch) {
         if (TRACKS.isEmpty()) return Float.NaN;
@@ -205,6 +211,7 @@ public final class MunitionDisplay {
             return actual(track) == null;
         });
         for (MunitionDisplayTrack track : TRACKS.values()) tickEffects(track, now);
+        JdamFallLoopSound.tickAll(now);
         HELD_ENTITIES.entrySet().removeIf(e -> e.getValue().isRemoved()
                 || world.getEntity(e.getValue().getId()) != e.getValue());
         REMOVED.entrySet().removeIf(e -> now - e.getValue().clientTick() > 200);

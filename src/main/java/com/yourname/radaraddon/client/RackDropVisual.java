@@ -37,6 +37,7 @@ public final class RackDropVisual {
         if (level == null || !level.dimension().location().equals(packet.dimension())) return;
         if (world != level) { ACTIVE.clear(); world=level; }
         if (ACTIVE.containsKey(packet.id())) return;
+        JdamFallLoopSound.release(packet.id(), packet.ship(), packet.mount());
         if (ACTIVE.size() >= 128) ACTIVE.remove(ACTIVE.keySet().iterator().next());
         ACTIVE.put(packet.id(), new RackDropVisual(packet, clientTick));
     }
