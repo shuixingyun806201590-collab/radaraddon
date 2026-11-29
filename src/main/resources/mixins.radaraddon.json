@@ -10,6 +10,7 @@
         "MixinServerLevelChunkFreeTick",
         "MixinEntityAircDry",
         "create.MixinContraptionEyeFluid",
+        "engineersdecor.MixinDecorLadderCheck",
         "MixinServerChunkCacheRiderNoWait",
         "MixinEntityRiderNoSyncChunk",
         "MixinServerLevelRiderScope",

@@ -128,10 +128,12 @@ def main():
         probe.write_text(PROBE, encoding='utf8')
         files += [probe, WM / 'WorldMapTile.java', WM / 'WorldMapCoords.java']
         files += [GPS / (name + '.java') for name in ['GpsTileData', 'GpsTileCodec', 'GpsTileLoad', 'GpsTileRead', 'GpsTileWrite', 'GpsTileStore']]
+        files.append(ROOT / 'tools/ai/gps-tests/GpsIoQueueCheck.java')
         classes = work / 'classes'
         classes.mkdir()
         subprocess.run([str(javac), '-encoding', 'UTF-8', '-d', str(classes), *map(str, files)], check=True)
         subprocess.run([str(java), '-Xmx256m', '-cp', str(classes), 'com.yourname.radaraddon.client.worldmap.GpsStorageProbe', str(work)], check=True)
+        subprocess.run([str(java), '-XX:-DoEscapeAnalysis', '-cp', str(classes), 'com.yourname.radaraddon.gps.GpsIoQueueCheck'], check=True)
 
 
 if __name__ == '__main__':

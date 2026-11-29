@@ -142,6 +142,8 @@ public final class RiderChunkGate {
 				// (the ship that carries the player, as VS has it this moment: right in the first tick of a take-off and after
 				// a tick that took seconds, when what is measured over the last half second is not)
 				double carried = com.yourname.radaraddon.vs2.VsPhysics.carrierSpeed2(p);
+				Entity seat = p.getVehicle();
+				was.movingSeat = seat != null && Double.isFinite(carried) && carried >= CARRIED * CARRIED ? seat.getId() : -1;
 				if (was.faster(speed) || carried >= speed * speed) {
 					was.gate = was.fast = now;
 					was.gateTick = tick;
@@ -236,6 +238,13 @@ public final class RiderChunkGate {
 
 	public static long ticks() {
 		return tick;
+	}
+
+	/** Latest actual VS carrier-speed sample for this exact mount, without the movement gate's linger. */
+	public static boolean movingSeat(ServerPlayer player, Entity seat) {
+		RiderTrack was = PLAYERS.get(player);
+		return was != null && was.movingSeat == seat.getId() && was.ownTick >= tick - 1
+				&& was.dimension == player.level().dimension().hashCode();
 	}
 
 	/**
