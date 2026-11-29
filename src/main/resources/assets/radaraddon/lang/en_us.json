@@ -1251,6 +1251,8 @@
   "subtitles.radaraddon.milu_volley_cannon": "distant off-map artillery volley",
   "subtitles.radaraddon.milu_volley_mortar": "distant off-map mortar volley",
   "subtitles.radaraddon.milu_volley_heavy": "distant off-map heavy-gun volley",
+  "subtitles.radaraddon.jdam_fall": "Released bomb whistles away",
+  "subtitles.radaraddon.jdam_incoming": "Incoming bomb whistles louder",
   "subtitles.radaraddon.sonic_boom_near": "sonic boom (near)",
   "subtitles.radaraddon.sonic_boom_mid": "sonic boom (mid)",
   "subtitles.radaraddon.sonic_boom_far": "sonic boom (far)",

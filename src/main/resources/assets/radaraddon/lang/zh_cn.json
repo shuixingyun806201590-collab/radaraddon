@@ -1304,6 +1304,8 @@
   "subtitles.radaraddon.milu_volley_cannon": "场外支援远距火炮齐射",
   "subtitles.radaraddon.milu_volley_mortar": "场外支援远距迫击炮齐射",
   "subtitles.radaraddon.milu_volley_heavy": "场外支援远距大口径齐射",
+  "subtitles.radaraddon.jdam_fall": "炸弹离架，尖啸渐远",
+  "subtitles.radaraddon.jdam_incoming": "炸弹逼近，尖啸渐强",
   "subtitles.radaraddon.sonic_boom_near": "音爆（近）",
   "subtitles.radaraddon.sonic_boom_mid": "音爆（中）",
   "subtitles.radaraddon.sonic_boom_far": "音爆（远）",
