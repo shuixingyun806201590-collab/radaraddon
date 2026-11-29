@@ -123,7 +123,6 @@ public final class TestPcm {
   double theta=(pan+1)*Math.PI/4;
   for(int i=0;i<count;i++){
    short expected=i<sounds[1].length?sounds[1][i]:0;
-   double v=expected*gain;
    int l=sample(raw,i,0),r=sample(raw,i,1);
    if(l!=Math.round(expected*(gain*Math.cos(theta))) || r!=Math.round(expected*(gain*Math.sin(theta)))) errors++;
    if(l!=0||r!=0)nonzero++;
