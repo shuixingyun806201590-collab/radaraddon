@@ -40,10 +40,10 @@ public final class RiderTrack {
 	/** Another world, or a new life: what was before says nothing. */
 	public void forget() {
 		kept = 0;
-		movingSeat = -1;
 		waitsForGround = false;
 		gateTick = tooFastTick = ownTick = Long.MIN_VALUE / 2;
 		own = Long.MIN_VALUE / 2;
+		movingSeat = -1;
 	}
 
 	/**
