@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "radaraddon:ordinance_heavy_warhead"
+    }
+  ],
+  "result": {
+    "item": "radaraddon:quad_modular_he",
+    "count": 4
+  }
+}

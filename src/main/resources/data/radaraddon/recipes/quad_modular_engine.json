@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "radaraddon:ordinance_thruster"
+    }
+  ],
+  "result": {
+    "item": "radaraddon:quad_modular_engine",
+    "count": 4
+  }
+}

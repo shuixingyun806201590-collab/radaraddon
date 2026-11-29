@@ -44,6 +44,7 @@
 !/art/radar_console/
 !/art/ground/
 !/art/limb/
+!/art/quad_modular/
 !/art/cbc_rotary_cannon_20261117/
 
 **/.env

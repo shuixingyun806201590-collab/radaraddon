@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "radaraddon:ordinance_warhead_cluster"
+    }
+  ],
+  "result": {
+    "item": "radaraddon:quad_modular_cluster",
+    "count": 4
+  }
+}

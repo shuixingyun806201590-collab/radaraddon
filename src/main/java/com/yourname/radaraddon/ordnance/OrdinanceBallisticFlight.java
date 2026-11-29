@@ -54,6 +54,7 @@ public final class OrdinanceBallisticFlight {
 	public static final String NBT_TERM = "ord_term";
 	public static final String NBT_NOSE = "ord_nose";
 	public static final String NBT_GUIDE = "ord_guide";
+	static final String NBT_FIXED_POINT = "ord_fixed_point";
 	public static final String NBT_ECM = "ord_ecm";
 	public static final String NBT_HUNG = "ord_hung";
 	public static final String NBT_ALBM_GO = "ord_ago";
@@ -1015,7 +1016,7 @@ public final class OrdinanceBallisticFlight {
 		if (!Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z)) {
 			return null;
 		}
-		if (x * x + z * z < 1.0 && Math.abs(y) < 1.0) {
+		if (x * x + z * z < 1.0 && Math.abs(y) < 1.0 && !nbt.getBoolean(NBT_FIXED_POINT)) {
 			return null;
 		}
 		return new Vec3(x, y, z);

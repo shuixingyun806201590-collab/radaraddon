@@ -4,6 +4,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
+- 四联装模块化导弹 / 本会话：quad 包、注册与资源，[任务卡](docs/ai/tasks/2026-11-29-quad-modular.md)；仅 GitHub。
 - [HSE 三卡整合](docs/ai/tasks/2026-11-27-hse-integration.md)；海猴 B7E51B43；整机越区、挂点离架、第三人称座椅逐型复核。13 / DH 256。
 - PBL / Claude：[物理基准](docs/ai/tasks/2026-11-20-pbl-physics-benchmark.md) `feat/pbl`，独立 `pbl/`，不进 radaraddon 构建、不部署。
 - [GPT/BSL](docs/ai/tasks/bsl84.md)

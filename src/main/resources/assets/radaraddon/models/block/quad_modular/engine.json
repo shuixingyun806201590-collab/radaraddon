@@ -1,0 +1,11 @@
+{
+  "parent": "minecraft:block/block",
+  "loader": "forge:obj",
+  "model": "radaraddon:models/block/quad_modular/engine.obj",
+  "automatic_culling": false,
+  "flip_v": false,
+  "shade_quads": true,
+  "textures": {
+    "particle": "radaraddon:block/quad_modular/shell"
+  }
+}

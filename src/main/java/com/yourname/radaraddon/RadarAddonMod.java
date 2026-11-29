@@ -2411,6 +2411,7 @@ public class RadarAddonMod {
    // CTAB-1: bread_deco / fleet_missiles / heavy_bombs tabs folded into RADAR_ADDON_TAB (sub-category buttons).
 
    public RadarAddonMod() {
+      com.yourname.radaraddon.quad.QuadRegistry.init();
       com.yourname.radaraddon.campaign.CampaignNetwork.init();
       IEventBus bus = FMLJavaModLoadingContext.get().getModEventBus();
       com.yourname.radaraddon.fleet.FleetRegistry.register(bus);
@@ -2605,6 +2606,7 @@ public class RadarAddonMod {
                   ArmInteractionPointType.register(new com.yourname.radaraddon.munition.MunitionRackArmInteractionPointType(new ResourceLocation("radaraddon", "munition_rack")));
                   ArmInteractionPointType.register(new com.yourname.radaraddon.block.CiwsArmInteractionPointType(new ResourceLocation("radaraddon", "ciws")));
                   com.yourname.radaraddon.vs2.VS2ReflectionHelper.pairWorldEntityHandler(ORDINANCE_MISSILE.get());
+                  com.yourname.radaraddon.vs2.VS2ReflectionHelper.pairWorldEntityHandler(com.yourname.radaraddon.quad.QuadRegistry.MISSILE.get());
                   com.yourname.radaraddon.vs2.VS2ReflectionHelper.pairMunitionWorldHandlers();
                   com.yourname.radaraddon.debug.WorldTelemetry.installCrashCallable();
                   try {
