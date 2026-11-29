@@ -1,10 +1,6 @@
 package com.yourname.radaraddon.client;
 
-import com.yourname.radaraddon.init.ModSounds;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.resources.sounds.AbstractTickableSoundInstance;
-import net.minecraft.client.resources.sounds.SoundInstance;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
@@ -16,31 +12,29 @@ import java.util.UUID;
 
 /** Each listener plays at most one voice of each kind per bomb, across native/virtual transitions. */
 @OnlyIn(Dist.CLIENT)
-public final class JdamFallLoopSound extends AbstractTickableSoundInstance {
+public final class JdamFallLoopSound {
     static final int RELEASE_TICKS = 40;
     private static final Map<UUID, BombWhistleMix> LIVE = new HashMap<>();
     private static final Map<UUID, BombWhistleRelease> RELEASES = new LinkedHashMap<>();
     private static final Map<UUID, Long> ENDED = new LinkedHashMap<>();
     private final UUID key;
     private final boolean incoming;
+    private Vec3 position;
+    private float gain;
 
     JdamFallLoopSound(UUID key, boolean incoming) {
-        super(incoming ? ModSounds.JDAM_INCOMING.get() : ModSounds.JDAM_FALL.get(),
-                SoundSource.WEATHER, SoundInstance.createUnseededRandom());
         this.key = key;
         this.incoming = incoming;
-        looping = true;
-        attenuation = Attenuation.NONE;
-        relative = false;
-        pitch = 1;
     }
 
-    void move(Vec3 p, float gain) { x=p.x; y=p.y; z=p.z; volume=gain; }
-    void fadeUnavailable() { volume *= .65f; }
-    void end() { stop(); Minecraft.getInstance().getSoundManager().stop(this); }
-
-    // Both voices update at client tick END, outside SoundEngine's tickable-sound iteration.
-    @Override public void tick() {}
+    void move(Vec3 p, float volume) {
+        boolean first = position == null;
+        position = p;
+        gain = volume;
+        FlightSoundPlayback.whistle(key, incoming, p, volume, first);
+    }
+    void fadeUnavailable() { if (position != null) move(position, gain * .65f); }
+    void end() { BombWhistleOutput.stop(key, incoming); }
 
     static void release(UUID id, long ship, Vec3 mount) {
         if (id==null || ship==0 || mount==null || !Double.isFinite(mount.x+mount.y+mount.z)
@@ -133,6 +127,7 @@ public final class JdamFallLoopSound extends AbstractTickableSoundInstance {
     }
     static void clear() {
         LIVE.values().forEach(BombWhistleMix::end);
+        BombWhistleOutput.clear();
         LIVE.clear(); RELEASES.clear(); ENDED.clear();
     }
 }

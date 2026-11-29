@@ -182,6 +182,7 @@
         "create.MixinFlapDisplaySectionCycleLock"
     ],
     "client": [
+        "client.GuiSubtitlesAccessor",
         "MixinTransientChunkFreeAudit",
         "client.MixinCameraAircDry",
         "client.MixinParticleEngineAircDry",

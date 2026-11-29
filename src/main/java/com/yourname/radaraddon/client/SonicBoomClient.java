@@ -1,7 +1,6 @@
 package com.yourname.radaraddon.client;
 
 import com.yourname.radaraddon.RadarAddonMod;
-import com.yourname.radaraddon.init.ModSounds;
 import com.yourname.radaraddon.munitions.ChaseableMunitions;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import net.minecraft.client.Minecraft;
@@ -11,7 +10,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
@@ -60,8 +58,6 @@ public final class SonicBoomClient {
 	static final int MAX_SHIPS = 64, FORGET_TICKS = 60, MAX_BOOMS_PER_S = 6;
 	/** Loudness of the pilot's own vapour-onset boom (muffled in the cockpit). */
 	static final double PILOT_LOUDNESS = 0.35;
-	/** "volume" of sonic_boom_near / mid / far in sounds.json. */
-	static final float[] BAND_JSON_VOLUME = {3.4f, 2.6f, 2.2f};
 
 	private static final Map<Long, SonicBoomTrack> SHIPS = new HashMap<>();
 	private static final Map<Integer, SonicBoomTrack> ROUNDS = new HashMap<>();
@@ -110,7 +106,7 @@ public final class SonicBoomClient {
 			Vec3 cam = mc.gameRenderer.getMainCamera().getPosition();
 			if (VS2ReflectionHelper.isVS2Present()) ships(mc.level, mc, cam, now, from);
 			rounds(mc.level, cam, now, from);
-			cracks(mc.level, cam);
+			cracks();
 			if (tick % 40 == 0) {
 				SHIPS.values().removeIf(t -> tick - t.seen > FORGET_TICKS);
 				ROUNDS.values().removeIf(t -> tick - t.seen > FORGET_TICKS);
@@ -147,8 +143,8 @@ public final class SonicBoomClient {
 			if (at != null) t.add(now, at.x, at.y, at.z, vel.length());
 			vapour(level, id, id == rideId, t, pos, vel, yard, sx, sy, sz);
 			dust(level, t, pos, sx, sy, sz);
-			if (t.barrier(now, t.speed() >= soundMps)) barrier(level, t, id == rideId, cam, pos, now);
-			if (id != rideId) listen(level, t, cam, now, from, "#" + id);
+			if (t.barrier(now, t.speed() >= soundMps)) barrier(t, id == rideId, cam, pos, now);
+			if (id != rideId) listen(t, cam, now, from, "#" + id);
 		}
 	}
 
@@ -166,20 +162,20 @@ public final class SonicBoomClient {
 			}
 			t.seen = tick;
 			t.add(now, e.getX(), e.getY(), e.getZ());
-			listen(level, t, cam, now, from, e.getType().toShortString());
+			listen(t, cam, now, from, e.getType().toShortString());
 		}
 	}
 
-	private static void listen(ClientLevel level, SonicBoomTrack t, Vec3 cam, double now, double from, String who) {
+	private static void listen(SonicBoomTrack t, Vec3 cam, double now, double from, String who) {
 		if (!t.supersonicWithin(soundMps)) return;
 		double[] hit = t.boom(cam.x, cam.y, cam.z, from, now, soundMps);
 		if (hit == null) return;
 		double mach = hit[2], dist = hit[3], loud = SonicBoomTrack.loudness(mach, t.length, dist);
 		if (loud < 0.03 || !rateOk()) return;
 		byte band = band(dist);
-		float vol = volume(loud, band), pitch = (float) (0.94 + level.random.nextFloat() * 0.1);
+		float vol = (float) Mth.clamp(loud, 0.08, 1.0);
 		float shake = loud > 0.6 ? (float) Math.min(1.6, 0.9 * loud) : 0;
-		queue(tick, hit[4], hit[5], hit[6], band, vol, pitch, shake);
+		queue(tick, hit[4], hit[5], hit[6], band, vol, shake);
 		if (debug) {
 			String line = String.format(java.util.Locale.ROOT, "[SonicBoom] %s M%.2f 距航迹 %.0f 格 延迟 %.1f s 响度 %.2f", who, mach,
 					dist, hit[1] - hit[0], loud);
@@ -192,18 +188,18 @@ public final class SonicBoomClient {
 	 * SB-02 / 10-30: this body just reached 100 m/s (game Mach 1). Its boom is heard after distance / c (at most 3 s); the pilot hears a
 	 * muffled one at once. A cone boom of the same pass is then quiet for QUIET_S.
 	 */
-	private static void barrier(ClientLevel level, SonicBoomTrack t, boolean ridden, Vec3 cam, Vec3 pos, double now) {
+	private static void barrier(SonicBoomTrack t, boolean ridden, Vec3 cam, Vec3 pos, double now) {
 		double dist = ridden ? 0 : cam.distanceTo(pos);
 		double loud = ridden ? PILOT_LOUDNESS : SonicBoomTrack.loudness(SonicBoomTrack.BARRIER_MACH, t.length, dist);
 		if (loud < 0.03 || !rateOk()) return;
 		double delay = ridden ? 0 : SonicBoomTrack.barrierDelay(dist, soundMps);
 		t.quietUntil = now + delay + SonicBoomTrack.QUIET_S;
 		byte band = band(dist);
-		float vol = volume(loud, band), pitch = (float) (0.94 + level.random.nextFloat() * 0.1);
+		float vol = (float) Mth.clamp(loud, 0.08, 1.0);
 		float shake = ridden ? 0.3f : loud > 0.6 ? (float) Math.min(1.6, 0.9 * loud) : 0;
 		Vec3 src = ridden ? cam : pos;
 		long due = tick + Math.round(delay * 20);
-		queue(due, src.x, src.y, src.z, band, vol, pitch, shake);
+		queue(due, src.x, src.y, src.z, band, vol, shake);
 		if (debug) {
 			String line = String.format(java.util.Locale.ROOT, "[SonicBoom] 凝结云出现 %s 距 %.0f 格 延迟 %.1f s 响度 %.2f",
 					ridden ? "本机" : "", dist, delay, loud);
@@ -225,38 +221,22 @@ public final class SonicBoomClient {
 		return dist < NEAR ? (byte) 0 : dist < MID ? (byte) 1 : (byte) 2;
 	}
 
-	/**
-	 * The sound engine multiplies by the sounds.json volume (3.4 / 2.6 / 2.2) and clamps at 1: divide it out, or nearly every boom
-	 * plays at full volume and loudness by distance is lost.
-	 */
-	private static float volume(double loud, byte band) {
-		return (float) (Mth.clamp(loud, 0.08, 1.0) / BAND_JSON_VOLUME[band]);
-	}
-
-	private static void queue(long due, double x, double y, double z, byte band, float vol, float pitch, float shake) {
+	private static void queue(long due, double x, double y, double z, byte band, float vol, float shake) {
 		SonicBoomFx c = new SonicBoomFx();
 		c.dueTick = due;
-		c.x = x; c.y = y; c.z = z; c.band = band; c.volume = vol; c.pitch = pitch; c.shake = shake;
+		c.x = x; c.y = y; c.z = z; c.band = band; c.volume = vol; c.shake = shake;
 		CRACKS.add(c);
 	}
 
-	/** Due cracks play a few blocks from the camera toward their source: loudness is ours, not vanilla's distance falloff. */
-	private static void cracks(ClientLevel level, Vec3 cam) {
+	/** Propagation schedules the leading edge only. The attack and decay play at the recorded sample rate. */
+	private static void cracks() {
 		for (Iterator<SonicBoomFx> it = CRACKS.iterator(); it.hasNext(); ) {
 			SonicBoomFx c = it.next();
 			if (tick < c.dueTick) continue;
 			it.remove();
-			double dx = c.x - cam.x, dy = c.y - cam.y, dz = c.z - cam.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz);
-			double k = d < 1e-3 ? 0 : Math.min(8, d) / d;
-			play(level, c.band, cam.x + dx * k, cam.y + dy * k, cam.z + dz * k, c.volume, c.pitch);
+			FlightSoundPlayback.boom(c.band, new Vec3(c.x,c.y,c.z), c.volume, SoundSource.BLOCKS);
 			if (c.shake > 0) ClientRecoilHandler.triggerScreenShake(c.shake, c.band == 0 ? 12 : 6);
 		}
-	}
-
-	private static void play(ClientLevel level, byte band, double x, double y, double z, float vol, float pitch) {
-		SoundEvent snd = band == 0 ? ModSounds.SONIC_BOOM_NEAR.get() : band == 1 ? ModSounds.SONIC_BOOM_MID.get() : ModSounds.SONIC_BOOM_FAR.get();
-		// BLOCKS, the explosions' slider (SB-02): players turn WEATHER down to mute rain, which also muted every boom.
-		if (snd != null) level.playLocalSound(x, y, z, snd, SoundSource.BLOCKS, vol, pitch, false);
 	}
 
 	/**

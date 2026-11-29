@@ -22,6 +22,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import wave
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 SRC = ROOT / "src/main/java/com/yourname/radaraddon"
@@ -161,7 +162,15 @@ def main():
     check("WARIUM_SHOCK_RING" not in cl, "no explosion-style shock ring at the nose (a shock is invisible)")
     check("crackGapTicks" not in cl and cl.count("queue(") == 3, "single crack per boom (user 10-30: \"应该只音爆一次\"; was a double N-wave crack)")
     check("DEFAULT_SOUND_MPS = 100.0" in cl, "game-scale speed of sound 100 m/s (user 10-27)")
-    check("if (t.barrier(now, t.speed() >= soundMps)) barrier(level, t, id == rideId, cam, pos, now);" in cl, "a craft booms when it reaches 100 m/s (user 10-30), the pilot included")
+    check("if (t.barrier(now, t.speed() >= soundMps)) barrier(t, id == rideId, cam, pos, now);" in cl, "a craft booms when it reaches 100 m/s (user 10-30), the pilot included")
+    check("FlightSoundPlayback.boom(" in cl and "playLocalSound(" not in cl and "c.pitch" not in cl,
+          "each queued crack uses just the independent single-speed output")
+    for distance in ("near", "mid", "far"):
+        with wave.open(str(ROOT / f"src/main/resources/assets/radaraddon/sounds/sonic_boom_{distance}_pcm.wav")) as sample:
+            samples = sample.readframes(sample.getnframes())
+            check(sample.getparams()[:3] == (1, 2, 44100) and 0 < sample.getnframes() / 44100 <= .7
+                  and samples[-2:] == b"\0\0" and any(samples[:2205 * 2]),
+                  f"{distance} crack starts within 50 ms, finishes within 700 ms and ends at zero")
     check("static final double QUIET_S = 20;" in rd("client/SonicBoomTrack.java"), "after the 100 m/s boom, the cone boom of the same pass stays quiet (one boom)")
     check("ChaseableMunitions.isChaseable(e)" in cl, "rounds: missiles/rockets/guided shells/bombs only, no bullets")
     check("double now = tick / 20.0" in cl and "getTickPositionInWorld(ship)" in cl, "tick clock with the ship's tick transform for speed")

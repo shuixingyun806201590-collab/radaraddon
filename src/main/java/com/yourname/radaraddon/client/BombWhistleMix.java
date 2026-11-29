@@ -77,7 +77,7 @@ final class BombWhistleMix {
         double target=approach(level,at,motion,listener,parked);
         groundVolume += (target-groundVolume)*.35f;
         if (ground!=null && (incoming!=null || groundVolume>.012f))
-            incoming=voice(mc,incoming,true,ground,groundVolume);
+            incoming=voice(incoming,true,ground,groundVolume);
         updateCarrier(mc,listener,now);
         return true;
     }
@@ -112,40 +112,50 @@ final class BombWhistleMix {
         // The recorded wave itself swells in its opening half-second.
         double fade=(1-ramp(age/(double)JdamFallLoopSound.RELEASE_TICKS))*Math.exp(-.1*Math.min(age,10));
         float gain=(float)(fade*ramp((400-listener.distanceTo(rail))/340)*(1-groundVolume));
-        if (carrier!=null || gain>.012f) carrier=voice(mc,carrier,false,rail,gain);
+        if (carrier!=null || gain>.012f) carrier=voice(carrier,false,rail,gain);
     }
 
-    private JdamFallLoopSound voice(Minecraft mc,JdamFallLoopSound existing,boolean isIncoming,Vec3 position,float gain) {
+    private JdamFallLoopSound voice(JdamFallLoopSound existing,boolean isIncoming,Vec3 position,float gain) {
         if (existing!=null) { existing.move(position,gain); return existing; }
         var sound=new JdamFallLoopSound(key,isIncoming);
         sound.move(position,gain);
-        mc.getSoundManager().play(sound);
         return sound;
     }
 
     private double approach(ClientLevel level,Vec3 at,Vec3 motion,Vec3 listener,boolean parked) {
-        if (parked && ground!=null && incoming!=null && Math.abs(at.y-ground.y)<=4
-                && Math.hypot(ground.x-at.x,ground.z-at.z)<=FOOTPRINT_RADIUS
-                && level.hasChunkAt(BlockPos.containing(ground.x,ground.y,ground.z))) {
-            // A grounded bomb may remain present throughout its fuse delay.
-            return ramp((GROUND_RANGE-listener.distanceTo(ground))/560);
+        if (parked) {
+            // Tracking can start after contact. A stopped game entity can still report its old horizontal velocity.
+            if (ground == null || Math.abs(at.y-ground.y)>4 ||
+                    Math.hypot(ground.x-at.x,ground.z-at.z)>FOOTPRINT_RADIUS) {
+                Vec3 surface=surface(level,at.x,at.z,at.y,4,4);
+                if (surface!=null) ground=surface;
+            }
+            if (ground!=null && Math.abs(at.y-ground.y)<=4 &&
+                    Math.hypot(ground.x-at.x,ground.z-at.z)<=FOOTPRINT_RADIUS &&
+                    level.hasChunkAt(BlockPos.containing(ground.x,ground.y,ground.z)))
+                return ramp((GROUND_RANGE-listener.distanceTo(ground))/560);
         }
         if (motion.y>=-.015) return 0;
         double extent=Math.min(220,Math.max(96,-motion.y*12));
         if (ground==null || Math.hypot(ground.x-at.x,ground.z-at.z)>FOOTPRINT_RADIUS) {
             // Limit the acoustic footprint to nearby, already-loaded terrain in the observed direction of motion.
             double lead=Math.min(6,48/Math.max(1,Math.hypot(motion.x,motion.z)));
-            double x=at.x+motion.x*lead, z=at.z+motion.z*lead;
-            BlockPos column=BlockPos.containing(x,at.y,z);
-            if (!level.hasChunkAt(column)) return 0;
-            int y=level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,column.getX(),column.getZ());
-            double height=at.y-y;
-            if (y<=level.getMinBuildHeight() || height>extent || height < -8) return 0;
-            ground=new Vec3(x,y,z);
+            ground=surface(level,at.x+motion.x*lead,at.z+motion.z*lead,at.y,extent,8);
+            // A high ridge ahead can already be above the bomb. Also check its present column.
+            if (ground==null) ground=surface(level,at.x,at.z,at.y,extent,8);
+            if (ground==null) return 0;
         } else if (!level.hasChunkAt(BlockPos.containing(ground.x,ground.y,ground.z))) return 0;
         double height=at.y-ground.y;
         if (height < -8) return 0;
         return ramp((extent-height)/Math.max(1,extent-12))*ramp((GROUND_RANGE-listener.distanceTo(ground))/560);
+    }
+
+    private static Vec3 surface(ClientLevel level,double x,double z,double y,double above,double below) {
+        BlockPos cell=BlockPos.containing(x,y,z);
+        if (!level.hasChunkAt(cell)) return null;
+        int top=level.getHeight(Heightmap.Types.MOTION_BLOCKING,cell.getX(),cell.getZ());
+        if (top<=level.getMinBuildHeight() || y-top>above || top-y>below) return null;
+        return new Vec3(x,top,z);
     }
 
     void end() {

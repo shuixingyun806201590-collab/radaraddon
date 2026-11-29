@@ -199,7 +199,9 @@ public final class MunitionDisplay {
     }
     @SubscribeEvent public static void onTick(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END || !ensureWorld()) return;
-        if (Minecraft.getInstance().isPaused()) return;
+        boolean paused = Minecraft.getInstance().isPaused();
+        BombWhistleOutput.pause(paused);
+        if (paused) return;
         long now = world.getGameTime();
         // A stalled connection must not hand an authoritative near entity back to vanilla
         // arrow physics. Keep its last bounded pose until a lifecycle message removes it.

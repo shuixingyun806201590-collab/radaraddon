@@ -40,7 +40,7 @@ public final class RackFlightSound extends AbstractTickableSoundInstance {
         lastPosition = shot.position();
         lastVelocity = shot.velocity();
         volume = 5;
-        pitch = 0.8f;
+        pitch = 1.0f;
         relative = true;
         lastSeen = level.getGameTime();
     }

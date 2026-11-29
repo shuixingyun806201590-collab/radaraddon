@@ -20,6 +20,8 @@ public final class WeaponEchoClientSetup {
         for (var row : packet.rows()) {
             var entity = level.getEntity(row.entityId());
             if (entity == null || !entity.getUUID().equals(row.uuid())) continue;
+            if (entity.getType().is(com.yourname.radaraddon.weaponecho.WeaponEchoTags.FALL_WHISTLE))
+                JdamFallLoopSound.ensure(entity);
             MunitionSmoothing.snapshot(entity, packet.tick(),
                     new net.minecraft.world.phys.Vec3(row.x(),row.y(),row.z()),
                     new net.minecraft.world.phys.Vec3(row.vx(),row.vy(),row.vz()));
