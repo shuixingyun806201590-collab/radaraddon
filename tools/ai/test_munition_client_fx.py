@@ -516,6 +516,59 @@ public class FxHarness {
   check(BombWhistleOutput.find(slowDrop,true)!=null,"the same slow drop becomes audible on its final approach");
   JdamFallLoopSound.terminalIfBound(slowDrop);
 
+  // Four transient missing/ascending samples at the same offsets as the 09:54 ground-listener run.
+  var mix=new BombWhistleMix(UUID.randomUUID());
+  var fixedEar=new net.minecraft.world.phys.Vec3(0,77,24);
+  var downward=new net.minecraft.world.phys.Vec3(1.5,-2,0);
+  int dips=0;
+  BombWhistleOutput.Voice fixedVoice=null;
+  float last=0;
+  for(int dt=17;dt<=34;dt++){
+   boolean correction=dt==20 || dt==26;
+   mc.level.loaded=dt!=24 && dt!=28;
+   mix.echoTick=dt;mix.echoPosition=new net.minecraft.world.phys.Vec3((dt-17)*1.5,110-(dt-17),0);
+   mix.echoVelocity=correction?new net.minecraft.world.phys.Vec3(1.5,.1,0):downward;
+   mix.update(mc,fixedEar,dt);
+   var playing=Objects.requireNonNull(BombWhistleOutput.find(mix.key,true));
+   if(fixedVoice==null)fixedVoice=playing;
+   check(playing==fixedVoice,"a terrain gap or upward render correction preserves the original cursor");
+   if(playing.volume<last-.00001f)dips++;
+   if(correction || !mc.level.loaded)System.out.printf(Locale.ROOT,"ground dt=%d %.6f -> %.6f%n",dt,last,playing.volume);
+   last=playing.volume;
+  }
+  System.out.println("fixed listener dips="+dips);
+  check(dips==0,"short terrain loss or upward render corrections cannot undo an approach");
+  var distantEar=new net.minecraft.world.phys.Vec3(1200,77,24);
+  for(int dt=35;dt<=45;dt++){
+   mix.echoTick=dt;mix.echoPosition=new net.minecraft.world.phys.Vec3(30,82,0);mix.echoVelocity=downward;
+   mix.update(mc,distantEar,dt);
+  }
+  System.out.printf(Locale.ROOT,"listener departure %.6f -> %.6f%n",last,fixedVoice.volume);
+  check(fixedVoice.volume<last*.02,"listener receding beyond hearing range still fades away");
+  for(int dt=46;dt<=53;dt++){
+   mix.echoTick=dt;mix.echoPosition=new net.minecraft.world.phys.Vec3(30,64,0);mix.echoVelocity=zero;
+   mix.update(mc,fixedEar,dt);
+  }
+  check(fixedVoice.volume>.95,"listener returning to a parked bomb hears its final approach");
+  var newEar=new net.minecraft.world.phys.Vec3(260,77,0);
+  mix.echoTick=54;mix.echoPosition=new net.minecraft.world.phys.Vec3(260,145,0);mix.echoVelocity=downward;
+  mix.update(mc,newEar,54);
+  check(fixedVoice.x>=260 && fixedVoice.volume<.05 && BombWhistleOutput.find(mix.key,true)==fixedVoice,
+     "a distant new footprint pans from the new location without carrying over its predecessor's high gain");
+  mc.level.loaded=false;
+  float heldGain=0;
+  for(int dt=55;dt<=63;dt++){
+   mix.echoTick=dt;mix.echoPosition=new net.minecraft.world.phys.Vec3(260+(dt-54)*2,145,0);
+   mix.update(mc,newEar,dt);
+   if(dt==57)heldGain=fixedVoice.volume;
+  }
+  check(heldGain>.05 && fixedVoice.volume<heldGain*.10,"persistent missing terrain fades after the short grace interval");
+  mc.level.loaded=true;mc.level.wet=true;mix.echoTick=64;
+  mix.update(mc,newEar,64);
+  check(BombWhistleOutput.find(mix.key,true)==null,"confirmed submersion ends the approach even during the fade");
+  mc.level.wet=false;
+  mix.end();
+
   // Use the actual rocket visual callsite: the old literal 40 allowed 6000 particles here.
   mc.level=new ClientLevel();MissileSmokeBudget.clear();Entity[] salvo=new Entity[100];
   for(int i=0;i<salvo.length;i++)salvo[i]=new RocketstanshewuEntity(null,mc.level);

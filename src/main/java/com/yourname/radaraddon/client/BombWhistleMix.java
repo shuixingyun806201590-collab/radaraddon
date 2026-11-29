@@ -13,6 +13,7 @@ import java.util.UUID;
 /** Per-listener acoustic state. The ground footprint is used only for sound positioning. */
 final class BombWhistleMix {
     private static final double GROUND_RANGE = 640, FOOTPRINT_RADIUS = 72;
+    private static final int APPROACH_GRACE_TICKS = 3;
     static final double MAX_HORIZONTAL_RANGE_SQR = (GROUND_RANGE + FOOTPRINT_RADIUS) * (GROUND_RANGE + FOOTPRINT_RADIUS);
     Entity source;
     boolean logical;
@@ -23,6 +24,8 @@ final class BombWhistleMix {
     private JdamFallLoopSound carrier, incoming;
     private Vec3 previous, ground;
     private long lastSample=Long.MIN_VALUE, missingSince=Long.MIN_VALUE;
+    private long lastApproach=Long.MIN_VALUE;
+    private double approachPeak;
     private float groundVolume;
     BombWhistleMix(UUID key) { this.key=key; }
 
@@ -74,7 +77,22 @@ final class BombWhistleMix {
         boolean parked=motion.lengthSqr()<.02 || (previous!=null && at.distanceTo(previous)<1);
         previous=at;
         lastSample=now;
-        double target=approach(level,at,motion,listener,parked);
+        Vec3 oldGround=ground;
+        double approach=sampleApproach(level,at,motion,listener,parked);
+        if (ground!=oldGround && (oldGround==null || ground.distanceTo(oldGround)>FOOTPRINT_RADIUS)) {
+            // A new, distant footprint cannot inherit loudness from the previous surface.
+            approachPeak=0;
+            groundVolume=0;
+        }
+        if (approachPeak>0 && now-lastApproach>APPROACH_GRACE_TICKS) approachPeak=0;
+        if (approach>0) {
+            approachPeak=Math.max(approachPeak,approach);
+            lastApproach=now;
+        } else if (approachPeak>0 && Math.hypot(at.x-ground.x,at.z-ground.z)>FOOTPRINT_RADIUS) {
+            approachPeak=0;
+        }
+        // Preserve descent progress across short display/terrain gaps while the listener can move independently.
+        double target=ground==null?0:approachPeak*ramp((GROUND_RANGE-listener.distanceTo(ground))/560);
         groundVolume += (target-groundVolume)*.35f;
         if (ground!=null && (incoming!=null || groundVolume>.012f))
             incoming=voice(incoming,true,ground,groundVolume);
@@ -94,6 +112,7 @@ final class BombWhistleMix {
 
     private void endGround() {
         ground=null;
+        approachPeak=0;
         if (incoming!=null) { incoming.end(); incoming=null; }
     }
 
@@ -122,7 +141,7 @@ final class BombWhistleMix {
         return sound;
     }
 
-    private double approach(ClientLevel level,Vec3 at,Vec3 motion,Vec3 listener,boolean parked) {
+    private double sampleApproach(ClientLevel level,Vec3 at,Vec3 motion,Vec3 listener,boolean parked) {
         if (parked) {
             // Tracking can start after contact. A stopped game entity can still report its old horizontal velocity.
             if (ground == null || Math.abs(at.y-ground.y)>4 ||
@@ -133,17 +152,18 @@ final class BombWhistleMix {
             if (ground!=null && Math.abs(at.y-ground.y)<=4 &&
                     Math.hypot(ground.x-at.x,ground.z-at.z)<=FOOTPRINT_RADIUS &&
                     level.hasChunkAt(BlockPos.containing(ground.x,ground.y,ground.z)))
-                return ramp((GROUND_RANGE-listener.distanceTo(ground))/560);
+                return 1;
         }
         if (motion.y>=-.015) return 0;
         double extent=Math.min(220,Math.max(96,-motion.y*12));
         if (ground==null || Math.hypot(ground.x-at.x,ground.z-at.z)>FOOTPRINT_RADIUS) {
             // Limit the acoustic footprint to nearby, already-loaded terrain in the observed direction of motion.
             double lead=Math.min(6,48/Math.max(1,Math.hypot(motion.x,motion.z)));
-            ground=surface(level,at.x+motion.x*lead,at.z+motion.z*lead,at.y,extent,8);
+            Vec3 next=surface(level,at.x+motion.x*lead,at.z+motion.z*lead,at.y,extent,8);
             // A high ridge ahead can already be above the bomb. Also check its present column.
-            if (ground==null) ground=surface(level,at.x,at.z,at.y,extent,8);
-            if (ground==null) return 0;
+            if (next==null) next=surface(level,at.x,at.z,at.y,extent,8);
+            if (next==null) return 0;
+            ground=next;
         } else if (!level.hasChunkAt(BlockPos.containing(ground.x,ground.y,ground.z))) return 0;
         double height=at.y-ground.y;
         if (height < -8) return 0;
@@ -153,7 +173,7 @@ final class BombWhistleMix {
             if (height > -motion.y*ticks &&
                     !passesListener(at,motion,listener,ticks)) return 0;
         }
-        return ramp((extent-height)/Math.max(1,extent-12))*ramp((GROUND_RANGE-listener.distanceTo(ground))/560);
+        return ramp((extent-height)/Math.max(1,extent-12));
     }
 
     private static boolean passesListener(Vec3 at,Vec3 motion,Vec3 listener,double ticks) {
