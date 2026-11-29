@@ -2,6 +2,7 @@ package com.yourname.radaraddon.world;
 
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.vs2.VsAheadConfig;
+import com.yourname.radaraddon.vs2.VsPhysics;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -141,7 +142,8 @@ public final class RiderChunkGate {
 				was.add(now, p.getX(), p.getZ());
 				// (the ship that carries the player, as VS has it this moment: right in the first tick of a take-off and after
 				// a tick that took seconds, when what is measured over the last half second is not)
-				double carried = com.yourname.radaraddon.vs2.VsPhysics.carrierSpeed2(p);
+				var velocity = VsPhysics.carrierVelocity(p);
+				double carried = velocity == null ? -1 : velocity.x * velocity.x + velocity.z * velocity.z;
 				Entity seat = p.getVehicle();
 				was.movingSeat = seat != null && Double.isFinite(carried) && carried >= CARRIED * CARRIED ? seat.getId() : -1;
 				if (was.faster(speed) || carried >= speed * speed) {
@@ -169,6 +171,17 @@ public final class RiderChunkGate {
 				// (where vanilla has this player's view centred: it follows the player's own packets, and can be chunks behind)
 				was.viewX = p.getLastSectionPos().x();
 				was.viewZ = p.getLastSectionPos().z();
+				int brakeSeat = seat != null && velocity != null && !p.isSpectator() && VsAheadConfig.noNewChunks() ? seat.getId() : -1;
+				if (was.braking(brakeSeat, velocity == null ? 0 : velocity.x, velocity == null ? 0 : velocity.z, tooFast, tooFastOn(was, now))) {
+					var ship = VsPhysics.entityShip(p);
+					var center = ship == null ? null : VsPhysics.pointToWorld(ship, VsPhysics.centerOfMassInShip(ship), false);
+					if (center != null && Double.isFinite(center.x) && Double.isFinite(center.z)) {
+						double horizontal = Math.sqrt(carried);
+						var owner = FastPlayerPlace.center(l.getChunkSource().chunkMap.getDistanceManager(), p);
+						ChunkDemand.braking(l, RiderTrack.brakeChunk(center.x, velocity.x, horizontal),
+								RiderTrack.brakeChunk(center.z, velocity.z, horizontal), owner.x(), owner.z());
+					}
+				}
 				// Stopped where nothing is loaded yet: shut then, the gate would have the player's own next tick wait for the
 				// chunk under it, behind everything else that is being made. It stays open until that chunk is there, once (and
 				// no longer than LONG after the player was last fast).

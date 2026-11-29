@@ -69,6 +69,13 @@ public final class FastPlayerPlace {
 		skipAdd = relocate = false;
 	}
 
+	/** Where the vanilla distance graph currently counts this player, including a coarsened fast placement. */
+	static SectionPos center(Object manager, ServerPlayer player) {
+		FastPlayerPlaced has = PLACED.get(player);
+		if (has == null || has.manager != manager) return player.getLastSectionPos();
+		return has.section;
+	}
+
 	/**
 	 * Has this manager the player somewhere else than vanilla believes? (This mod's own guard against a player taken out of a
 	 * chunk that holds nobody, MixinDistanceManagerNullPlayerSet, asks: it is woven into the same call and must not call the

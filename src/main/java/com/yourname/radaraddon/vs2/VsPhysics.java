@@ -625,6 +625,11 @@ public final class VsPhysics {
       return entity == null ? -1 : VsCarried.speed2(entity);
    }
 
+   @Nullable
+   public static Vec3 carrierVelocity(net.minecraft.world.entity.Entity entity) {
+      return entity == null ? null : VsCarried.velocity(entity);
+   }
+
    /**
     * VSPEED-2: the ground at (x, z) as the physics of a fast ship was given it ahead of the chunks (VsTerrainAhead.groundKnown):
     * the first free y over the generator's bare ground, or NaN where nothing is known. For AI ground readings where no chunk

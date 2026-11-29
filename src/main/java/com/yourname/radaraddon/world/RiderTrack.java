@@ -36,6 +36,9 @@ public final class RiderTrack {
 	/** The place last added, and where vanilla has the player's view centred (chunks). */
 	public double x, z;
 	public int viewX, viewZ;
+	private int brakeSeat = -1, highTicks, lowTicks;
+	private boolean brakeArmed;
+	private double priorVx, priorVz;
 
 	/** Another world, or a new life: what was before says nothing. */
 	public void forget() {
@@ -44,6 +47,47 @@ public final class RiderTrack {
 		gateTick = tooFastTick = ownTick = Long.MIN_VALUE / 2;
 		own = Long.MIN_VALUE / 2;
 		movingSeat = -1;
+		brakeSeat = -1;
+		highTicks = lowTicks = 0;
+		brakeArmed = false;
+	}
+
+	/** One opportunity during the linger, after a sustained fast ride and three physically slow ticks in the same seat. */
+	boolean braking(int seat, double vx, double vz, double threshold, boolean lingering) {
+		if (seat != brakeSeat || seat < 0 || !Double.isFinite(vx) || !Double.isFinite(vz)) {
+			brakeArmed = false;
+			highTicks = lowTicks = 0;
+			brakeSeat = seat;
+			priorVx = vx;
+			priorVz = vz;
+			if (seat < 0 || !Double.isFinite(vx) || !Double.isFinite(vz)) return false;
+		}
+		double speed2 = vx * vx + vz * vz, prior2 = priorVx * priorVx + priorVz * priorVz;
+		double dot = vx * priorVx + vz * priorVz;
+		priorVx = vx;
+		priorVz = vz;
+		if (speed2 >= threshold * threshold) {
+			if (highTicks == 0) brakeArmed = false;
+			if (highTicks < 40) highTicks++;
+			if (highTicks == 40) brakeArmed = true;
+			lowTicks = 0;
+			return false;
+		}
+		highTicks = 0;
+		if (!lingering || speed2 > prior2 * 1.05 + 1 || (prior2 >= 4 && speed2 >= 4 && (dot <= 0 || dot * dot < 0.25 * prior2 * speed2))) brakeArmed = false;
+		if (!brakeArmed || speed2 >= 0.36 * threshold * threshold) {
+			lowTicks = 0;
+			return false;
+		}
+		if (++lowTicks < 3) return false;
+		brakeArmed = false;
+		return true;
+	}
+
+	/** Two chunks along the observed motion. At walking pace or below, use the carrier's current chunk. */
+	static int brakeChunk(double position, double velocity, double horizontalSpeed) {
+		double lead = horizontalSpeed >= 2 ? 32 * velocity / horizontalSpeed : 0;
+		return (int) Math.floor((position + lead) / 16);
 	}
 
 	/**

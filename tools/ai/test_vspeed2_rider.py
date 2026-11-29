@@ -39,7 +39,21 @@ public class RiderProbe {
   for(int i=0;i<ticks;i++){t+=dt;x+=vx*dt/1e9;z+=vz*dt/1e9;r.add(t,x+(((i/every)&1)==0?wobble:0),z);last=r.faster(speed);if(last)n++;}
   return new int[]{n,last?1:0};}
  static void fresh(){r=new RiderTrack();t=1_000_000_000_000L;x=0;z=0;}
+ static int brake(int ticks,int seat,double vx,double vz,boolean lingering){
+  int events=0; for(int i=0;i<ticks;i++) if(r.braking(seat,vx,vz,100,lingering)) events++; return events;
+ }
  public static void main(String[] a){
+  fresh(); boolean stable=brake(100,7,0,-160,true)==0;
+  int two=brake(2,7,0,-50,true), three=brake(1,7,0,-45,true), rest=brake(100,7,0,-40,true);
+  boolean steady=brake(5,7,0,-160,true)==0 && brake(4,7,0,-45,true)==0;
+  brake(45,7,0,-160,true); brake(2,7,0,-45,true); boolean brakeTurn=brake(5,7,45,0,true)==0;
+  brake(45,7,160,0,true); brake(2,7,45,0,true); boolean faster=brake(5,7,55,0,true)==0;
+  brake(45,7,160,0,true); brake(2,7,45,0,true); boolean seat=brake(5,8,45,0,true)==0;
+  brake(45,8,160,0,true); brake(2,8,45,0,true); r.forget(); boolean world=brake(5,8,45,0,true)==0;
+  brake(45,8,160,0,true); boolean dismount=brake(2,-1,0,0,true)==0 && brake(5,8,45,0,true)==0;
+  brake(45,8,160,0,true); boolean expired=brake(6,8,45,0,false)==0;
+  boolean aim=RiderTrack.brakeChunk(-3493,-50,50)==-221 && RiderTrack.brakeChunk(-.1,0,0)==-1;
+  System.out.println("EARLY correct="+(stable && two==0 && three==1 && rest==0 && steady && brakeTurn && faster && seat && world && dismount && expired && aim?1:0));
   fresh(); int[] f=fly(40,250,0,TICK,0,30); int first=40-f[0];
   System.out.println("FLIGHT fastTicks="+f[0]+" notFastAtFirst="+first+" last="+f[1]+" tooFast="+(r.faster(100)?1:0)+" notAt400="+(r.faster(400)?0:1));
   // ticks run one upon the other (1 ms apart), then a tick a second late: the clock is what is read
@@ -110,6 +124,7 @@ def field(out, line, key):
 def verdicts(out):
     f = lambda line, key: int(field(out, line, key) or -1)
     return {
+        "EARLY": f("EARLY","correct")==1,
         "FLIGHT": f("FLIGHT", "last") == 1 and 0 < f("FLIGHT", "notFastAtFirst") <= 10 and f("FLIGHT", "tooFast") == 1 and f("FLIGHT", "notAt400") == 1,
         "CLOCK": f("CLOCK", "burstAllFast") == 1 and f("CLOCK", "lateAllFast") == 1,
         "SLOW": f("SLOW", "fastTicks") == 0,
@@ -129,6 +144,7 @@ if out is not None:
     check(not out.startswith("COMPILE") and "\nRUN " not in out, "RiderTrack compiles and runs on its own (no game types)")
     v = verdicts(out)
     names = {
+        "EARLY": "one early opportunity after sustained braking; stable speed, turns, renewed acceleration, seat/world changes or expired linger cannot authorize one",
         "FLIGHT": "250 m/s: fast within half a second, and too fast for new chunks (100), not at 400",
         "CLOCK": "ticks 1 ms apart and a tick a second late: still fast (the clock is read, not the tick)",
         "SLOW": "20 m/s: never fast",

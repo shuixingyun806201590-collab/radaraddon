@@ -23,6 +23,11 @@ public final class VsCarried {
 	private VsCarried() {
 	}
 
+	public static double speed2(Entity e) {
+		Vec3 v = velocity(e);
+		return v == null ? -1 : v.x * v.x + v.z * v.z;
+	}
+
 	/** The loaded ship carrying this entity: its seat's ship, else the ship it last stood on (VS dragging info); null if none. Server thread. */
 	@javax.annotation.Nullable
 	public static LoadedShip ship(Entity e) {
@@ -41,8 +46,9 @@ public final class VsCarried {
 		}
 	}
 
-	/** The square of the speed over the ground (m/s) of the ship that carries this entity; -1: none does, or it is not loaded. Server thread. */
-	public static double speed2(Entity e) {
+	/** Current world velocity in m/s, using the same seat/dragging witness as the fast-player gate. */
+	@javax.annotation.Nullable
+	static Vec3 velocity(Entity e) {
 		try {
 			LoadedShip ship = null;
 			Entity root = e.getRootVehicle();
@@ -52,16 +58,13 @@ public final class VsCarried {
 				Long id = d == null || !d.isEntityBeingDraggedByAShip() ? null : d.getLastShipStoodOn();
 				if (id != null) ship = VSGameUtilsKt.getShipObjectWorld(e.level()).getLoadedShips().getById(id);
 			}
-			if (ship == null) return -1;
-			Vec3 v = VS2ReflectionHelper.getShipVelocity(ship);
-			if (v == null) return -1;
-			return v.x() * v.x() + v.z() * v.z();
+			return ship == null ? null : VS2ReflectionHelper.getShipVelocity(ship);
 		} catch (Throwable t) {
 			if (!said) {
 				said = true;
 				RadarAddonMod.LOGGER.warn("[VsCarried] could not read which ship carries an entity; players on ships count as fast by their own speed only", t);
 			}
-			return -1;
+			return null;
 		}
 	}
 }

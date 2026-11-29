@@ -19,6 +19,8 @@ public final class ChunkDemandWorld {
 	final int[] replayCounts = new int[33];
 	final long[] replayKeys = new long[33 * REPLAYS_PER_TURN];
 	final byte[] replayReasons = new byte[33 * REPLAYS_PER_TURN];
+	long brakeKey, lastBrake = Long.MIN_VALUE / 2;
+	boolean brakeOutstanding;
 	/**
 	 * View chunks another mod's own view tickets (C2ME's "no tick" view distance) were to be put on and were not: the ticket of
 	 * each, to be put there after all once the reason is gone. And the world's distance manager, once such a ticket was seen.
@@ -50,10 +52,11 @@ public final class ChunkDemandWorld {
 	public final ConcurrentLinkedQueue<long[]> results = new ConcurrentLinkedQueue<>();
 	public long turned = -1, viewAt = -1;
 	public int view;
+	int vanillaRadius = -1;
 	public int askedThisTick;
 	public long heldEver, releasedEver, lookedUp, lookUpsFailed;
 	/** Why what was held back was handed back, counted: see ChunkDemand.why. */
-	public final long[] releasedWhy = new long[5];
+	public final long[] releasedWhy = new long[6];
 
 	public ChunkDemandWorld(ServerLevel level) {
 		this.level = level;

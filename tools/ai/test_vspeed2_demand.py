@@ -100,7 +100,7 @@ public class ServerLevel { public final ServerChunkCache cache=new ServerChunkCa
  @interface EventBusSubscriber { String modid() default ""; Bus bus() default Bus.FORGE; enum Bus { FORGE, MOD } } }""",
     "net/minecraftforge/server/ServerLifecycleHooks.java": "package net.minecraftforge.server; public class ServerLifecycleHooks { public static net.minecraft.server.MinecraftServer server; public static net.minecraft.server.MinecraftServer getCurrentServer(){return server;} }",
     "com/yourname/radaraddon/RadarAddonMod.java": """package com.yourname.radaraddon; public class RadarAddonMod { public static final String MOD_ID="radaraddon"; public static final Log LOGGER=new Log();
- public static class Log { public int warns, errors; public void warn(String s,Object... a){warns++;} public void error(String s,Object... a){errors++;} public void info(String s,Object... a){} } }""",
+ public static class Log { public int warns, errors; public void warn(String s,Object... a){warns++;} public void error(String s,Object... a){errors++;} public void info(String s,Object... a){} public void debug(String s,Object... a){} } }""",
     "com/yourname/radaraddon/vs2/VsAheadConfig.java": "package com.yourname.radaraddon.vs2; public class VsAheadConfig { public static boolean on=true; public static boolean noNewChunks(){return on;} }",
     # (its own test: tools/ai/test_vspeed2_place.py)
     "com/yourname/radaraddon/world/FastPlayerPlace.java": "package com.yourname.radaraddon.world; public class FastPlayerPlace { public static int settles; public static void settle(Object manager){settles++;} }",
@@ -195,6 +195,21 @@ public class DemandProbe {
   Set<Long> returned=new HashSet<>();for(long[] q:tracker.given)returned.add(q[0]);
   System.out.println("BRAKE held="+offered+" first="+firstBatch+" peak="+maxBatch+" near="+near+" parked="+stopped+
     " cancelled="+cancelled+" stale="+back(1513,13)+" total="+tracker.given.size()+" unique="+returned.size());
+  RiderChunkGate.slow.clear();RiderChunkGate.tooFast=true;RiderChunkGate.fastX=2000;tracker.given.clear();
+  for (int n=0;n<8;n++) give(2000+n,0);
+  take(2001,0); ChunkDemand.braking(level,2001,0,2000,0);
+  ChunkDemand.braking(level,1999,0,2000,0);ChunkDemand.braking(level,2006,0,2000,0);
+  tracker.viewDistance=1;turn(1);ChunkDemand.braking(level,2002,0,2000,0);tracker.viewDistance=12;turn(1);
+  RiderChunkGate.slow.add(new int[]{2000,0});ChunkDemand.braking(level,2002,0,2000,0);RiderChunkGate.slow.clear();
+  level.cache.loaded.add(ChunkPos.asLong(2002,0));ChunkDemand.braking(level,2002,0,2000,0);
+  level.cache.loaded.clear(); boolean skipped=tracker.given.isEmpty();
+  ChunkDemand.braking(level,2002,0,2000,0);ChunkDemand.braking(level,2003,0,2000,0);turn(42);
+  ChunkDemand.braking(level,2003,0,2000,0);boolean bounded=tracker.given.size()==1 && back(2002,0);
+  boolean vanillaRemoval=!take(2002,0);ChunkDemand.braking(level,2003,0,2000,0);
+  boolean resumed=tracker.given.size()==2 && back(2003,0);
+  level.cache.loaded.add(ChunkPos.asLong(2003,0));ChunkDemand.braking(level,2004,0,2000,0);
+  boolean cooldown=tracker.given.size()==2;turn(40);ChunkDemand.braking(level,2004,0,2000,0);
+  System.out.println("EARLY checked="+(skipped && bounded && vanillaRemoval && resumed && cooldown && tracker.given.size()==3 && back(2004,0) && !back(2005,0)));
  } }""",
 }
 
@@ -248,6 +263,7 @@ def verdicts(out):
     """One true / false per line of the probe: is everything that line is to show as it should be?"""
     f = lambda line, key: field(out, line, key)
     return {
+        "EARLY": f("EARLY","checked")=="true",
         "NOBODY": f("NOBODY", "held") == "false",
         "NEVER": f("NEVER", "held") == "true" and f("NEVER", "taken") == "true" and f("NEVER", "takenAgain") == "false" and f("NEVER", "scans") == "0" and f("NEVER", "range") == "11",
         "SLOWTOO": f("SLOWTOO", "held") == "false",
@@ -275,6 +291,7 @@ if out is not None:
     check(not out.startswith("COMPILE") and "\nRUN " not in out, "ChunkDemand compiles and runs against the stand-ins")
     v = verdicts(out)
     names = {
+        "EARLY": "only a real held near-view vanilla demand can start early, at most one outstanding per world with cooldown and vanilla removal/load semantics",
         "NOBODY": "nobody too fast: the ticket is given as vanilla has it",
         "NEVER": "too fast over land never saved: held; never given, so not taken back; no look-up without a region file; view range from the tracker (12 - 1)",
         "SLOWTOO": "a slow player has the chunk in view too: given",

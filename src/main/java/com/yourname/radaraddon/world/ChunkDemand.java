@@ -105,6 +105,7 @@ public final class ChunkDemand {
 		ChunkDemandWorld w = BY_TRACKER.get(tracker);
 		if (w == null) w = now;
 		if (w == null || replaying || !RiderChunkGate.onServerThread()) return false;
+		if (!give && w.brakeOutstanding && w.brakeKey == pos) w.brakeOutstanding = false;
 		if (!give) return w.held.remove(pos);
 		if (w.tracker == null) {
 			w.tracker = tracker;
@@ -256,8 +257,12 @@ public final class ChunkDemand {
 					}
 				}
 				if (viewField == null) noView = true;
-				else v = Math.max(v, viewField.getInt(w.tracker) - 1);
+				else {
+					w.vanillaRadius = viewField.getInt(w.tracker);
+					v = Math.max(v, w.vanillaRadius - 1);
+				}
 			} catch (ReflectiveOperationException | RuntimeException e) {
+				w.vanillaRadius = -1;
 				noView = true;
 			}
 		}
@@ -444,21 +449,50 @@ public final class ChunkDemand {
 			for (int i = 0; i < w.replayCounts[priority] && left > 0; i++) {
 				int slot = priority * batch + i;
 				long pos = w.replayKeys[slot];
-				if (!w.held.remove(pos)) continue;
-				w.releasedEver++;
-				w.releasedWhy[w.replayReasons[slot]]++;
-				left--;
-				replaying = true;
-				try {
-					again.invoke(w.tracker, pos, priority, false, true);
-				} catch (ReflectiveOperationException | RuntimeException e) {
-					broken = true;
-					RadarAddonMod.LOGGER.error("[ChunkDemand] could not hand a view chunk back to vanilla; holding back is off for this run (chunks held back so far are asked for again when their view next changes)", e);
-					return;
-				} finally {
-					replaying = false;
-				}
+				if (replayOne(w, pos, priority, w.replayReasons[slot])) left--;
+				if (broken) return;
 			}
+		}
+	}
+
+	private static boolean replayOne(ChunkDemandWorld w, long pos, int priority, int reason) {
+		if (!w.held.remove(pos)) return false;
+		replaying = true;
+		try {
+			again.invoke(w.tracker, pos, priority, false, true);
+			w.releasedEver++;
+			w.releasedWhy[reason]++;
+			return true;
+		} catch (ReflectiveOperationException | RuntimeException e) {
+			broken = true;
+			RadarAddonMod.LOGGER.error("[ChunkDemand] could not hand a view chunk back to vanilla; holding back is off for this run (chunks held back so far are asked for again when their view next changes)", e);
+			return false;
+		} finally {
+			replaying = false;
+		}
+	}
+
+	/** A confirmed braking rider can hand one of its nearby, already requested vanilla chunks back during the speed linger. */
+	static void braking(ServerLevel level, int cx, int cz, int viewX, int viewZ) {
+		if (!VsAheadConfig.noNewChunks() || broken || again == null || !RiderChunkGate.onServerThread()) return;
+		int ownerDistance = Math.max(Math.abs(cx - viewX), Math.abs(cz - viewZ));
+		if (ownerDistance > 4) return;
+		ChunkDemandWorld w = BY_MANAGER.get(level.getChunkSource().chunkMap.getDistanceManager());
+		long key = ChunkPos.asLong(cx, cz), tick = RiderChunkGate.ticks();
+		if (w == null || w.tracker == null || !w.held.contains(key) || tick - w.lastBrake < 40) return;
+		if (w.brakeOutstanding && level.getChunkSource().getChunkNow(ChunkPos.getX(w.brakeKey), ChunkPos.getZ(w.brakeKey)) == null) return;
+		if (level.getChunkSource().getChunkNow(cx, cz) != null) return;
+		int range = view(w);
+		// A held key is global to this world: prove this particular rider also requests it.
+		if (noView || ownerDistance > w.vanillaRadius) return;
+		int viewers = RiderChunkGate.viewers(w.dimension, cx, cz, range);
+		// A slow viewer of this area or a saved neighbourhood already follows the regular return path.
+		if (why(w, cx, cz, viewers) != 0) return;
+		if (replayOne(w, key, Math.min(32, viewers >> 2), 5)) {
+			w.brakeKey = key;
+			w.lastBrake = tick;
+			w.brakeOutstanding = true;
+			RadarAddonMod.LOGGER.debug("[ChunkDemand] braking rider returned held vanilla chunk ({}, {}), view ({}, {}), tick {}", cx, cz, viewX, viewZ, tick);
 		}
 	}
 
