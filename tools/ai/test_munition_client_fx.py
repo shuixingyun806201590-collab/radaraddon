@@ -569,6 +569,21 @@ public class FxHarness {
   mc.level.wet=false;
   mix.end();
 
+  var crossfade=new BombWhistleMix(UUID.randomUUID());
+  crossfade.release=new BombWhistleRelease(7,rail,0);
+  com.yourname.radaraddon.vs2.VsPhysics.offset=0;
+  float lastCarrier=1;
+  for(int dt=1;dt<=25;dt++){
+   crossfade.echoTick=dt;
+   crossfade.echoPosition=new net.minecraft.world.phys.Vec3(0,dt<17?64:340,0);
+   crossfade.echoVelocity=dt<17?zero:new net.minecraft.world.phys.Vec3(0,2,0);
+   crossfade.update(mc,rail,dt);
+   float volume=Objects.requireNonNull(BombWhistleOutput.find(crossfade.key,false)).volume;
+   check(volume<=lastCarrier,"onboard whistle keeps fading as the ground voice loses its anchor");
+   lastCarrier=volume;
+  }
+  crossfade.end();
+
   // Use the actual rocket visual callsite: the old literal 40 allowed 6000 particles here.
   mc.level=new ClientLevel();MissileSmokeBudget.clear();Entity[] salvo=new Entity[100];
   for(int i=0;i<salvo.length;i++)salvo[i]=new RocketstanshewuEntity(null,mc.level);

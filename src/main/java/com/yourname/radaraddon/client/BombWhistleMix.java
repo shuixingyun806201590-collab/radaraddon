@@ -27,6 +27,7 @@ final class BombWhistleMix {
     private long lastApproach=Long.MIN_VALUE;
     private double approachPeak;
     private float groundVolume;
+    private float releaseCrossfade;
     BombWhistleMix(UUID key) { this.key=key; }
 
     private static double ramp(double fraction) {
@@ -130,7 +131,9 @@ final class BombWhistleMix {
         }
         // The recorded wave itself swells in its opening half-second.
         double fade=(1-ramp(age/(double)JdamFallLoopSound.RELEASE_TICKS))*Math.exp(-.1*Math.min(age,10));
-        float gain=(float)(fade*ramp((400-listener.distanceTo(rail))/340)*(1-groundVolume));
+        // Once the release yields to the approach, losing the ground anchor must not swell its tail.
+        releaseCrossfade=Math.max(releaseCrossfade,groundVolume);
+        float gain=(float)(fade*(1-releaseCrossfade)*ramp((400-listener.distanceTo(rail))/340));
         if (carrier!=null || gain>.012f) carrier=voice(carrier,false,rail,gain);
     }
 
