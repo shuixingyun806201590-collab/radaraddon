@@ -1,17 +1,23 @@
 package com.yourname.radaraddon.client;
 
 import com.yourname.radaraddon.init.ModSounds;
-import com.yourname.radaraddon.mixin.client.GuiSubtitlesAccessor;
+import com.yourname.radaraddon.RadarAddonMod;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Gui;
+import net.minecraft.client.gui.components.SubtitleOverlay;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.fml.util.ObfuscationReflectionHelper;
+import java.lang.reflect.Field;
 import java.util.UUID;
 
 /** Client-thread listener position, game volume controls and vanilla accessibility captions. */
 final class FlightSoundPlayback {
+    private static Field subtitleOverlay;
+    private static boolean subtitleUnavailable;
     private FlightSoundPlayback() {}
 
     static void whistle(UUID id, boolean incoming, Vec3 position, float volume, boolean first) {
@@ -50,9 +56,18 @@ final class FlightSoundPlayback {
     }
 
     private static void caption(Minecraft mc, SoundEvent event, SoundSource category, Vec3 position) {
+        if (subtitleUnavailable) return;
+        var subtitle = mc.getSoundManager().getSoundEvent(event.getLocation());
+        if (subtitle == null) return;
         var sound = new SimpleSoundInstance(event, category, 1, 1, SoundInstance.createUnseededRandom(),
                 position.x, position.y, position.z);
-        var subtitle = mc.getSoundManager().getSoundEvent(event.getLocation());
-        if (subtitle != null) ((GuiSubtitlesAccessor)mc.gui).radaraddon$flightSubtitles().onPlaySound(sound, subtitle);
+        try {
+            // Forge translates the SRG field in development as well as in the production client.
+            if (subtitleOverlay == null) subtitleOverlay = ObfuscationReflectionHelper.findField(Gui.class, "f_92996_");
+            ((SubtitleOverlay)subtitleOverlay.get(mc.gui)).onPlaySound(sound, subtitle);
+        } catch (ReflectiveOperationException | RuntimeException ex) {
+            subtitleUnavailable = true;
+            RadarAddonMod.LOGGER.warn("Unable to display flight sound subtitles", ex);
+        }
     }
 }
