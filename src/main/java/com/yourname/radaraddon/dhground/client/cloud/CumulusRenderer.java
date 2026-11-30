@@ -80,8 +80,8 @@ public final class CumulusRenderer {
                 if (width != main.width || height != main.height) resize(main.width, main.height);
                 glDisable(GL_SCISSOR_TEST);
                 glBindFramebuffer(GL_READ_FRAMEBUFFER, main.frameBufferId);
-                glBindFramebuffer(GL_DRAW_FRAMEBUFFER, depthTarget);
-                glBlitFramebuffer(0, 0, width, height, 0, 0, width, height, GL_DEPTH_BUFFER_BIT, GL_NEAREST);
+                bindTexture(0, GL_TEXTURE_2D, sceneDepth);
+                glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 0, 0, width, height);
                 INVERSE_PROJECTION.set(event.getProjectionMatrix()).invert();
                 INVERSE_VIEW.set(event.getPoseStack().last().pose()).invert();
                 CURRENT.set(event.getProjectionMatrix()).mul(event.getPoseStack().last().pose());
