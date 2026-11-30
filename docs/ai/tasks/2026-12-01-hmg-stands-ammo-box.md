@@ -14,7 +14,7 @@
 - [x] 右键/R键/库存装箱；150发上限；空/残余/创造/错误弹药边界
 - [x] 红石和人工只在成功出弹后扣弹，阻挡与空弹不扣
 - [x] 六种外观分组、四朝向/俯仰下枪口与支架坐标、HUD150
-- [ ] 必要离线检查、完整 reobfJar 与 sealCores、成品核验和GitHub
+- [x] 必要离线检查、完整 reobfJar 与 sealCores、成品核验和GitHub
 - 游戏正在运行；实机与部署待安全退出及主会话台架可用。
 
 ## 实施与离线证据
@@ -26,3 +26,11 @@
 - bread_mw 协议由3变4，包编号不改；主通道不改。客户端和服务端必须同包重启。
 - `python tools/ai/test_hmg_boxes.py`：生产装箱代码328个检查通过（含重复点击、空/损坏箱、余弹1～150、创造模式、客户端与FakeLevel不消费）；9种模型四朝向/多角度枪口轴线和固定支座接点、旧CBC阻挡/扣弹顺序通过；9个反例全部检出；18个分组资源面/UV完整且贴图引用存在。
 - 首次HMG `compileJava --offline` 成功；最终 `reobfJar`/封存与候选hash待下方补记。未声称独立审查或游戏验收通过。
+
+## 交付记录
+
+- 源码：`8eced90839ea84badd88e2e9af73b4c3098c19d0`，已推 `origin/feat/imported-r73-agm84-20261201`。包含两个新导弹及本卡重机枪改动。
+- 完整 `reobfJar --offline` 3m27s成功；产物核验发现Git环境空值导致 `commit=unknown`，没有交付该包。仅本次构建进程设置 `GIT_CONFIG_COUNT=0` 并使用新daemon，复用同提交已编译的类和封存密钥，重跑资源/reobf/seal（1m42s），版本标识恢复正常。见[构建经验](../../../工作经验/lessons/windows-gradle-git-identity.md)。
+- 最终候选：`C:/Users/3k9s/.codex/build-cache/radar-import-1201/missiles-hmg-8eced9083.jar`；SHA256 `9837A6061C2398768403751DCE3CC7A2DC8FFD38DFF4363911954E16EE58C783`。包内和manifest均为 `8eced90839ea`，`dirty=false`；r/p/f均已封存、无原始Work.class，18个支架分组及两个新弹物品/贴图均与源码资产相同。
+- `workspace.py check`：AI守卫通过；既有经验索引与四份未改历史经验超预算，DH检查无依赖而未运行；未把全仓检查记录为通过。
+- 未部署、未占HSE台架，实机仍待验。检查末尾游戏进程40648正在运行。后续整合时保留HSE后续改动；客户端和服务端同步候选并完全重启，旧装饰首次右键激活，不需要重新制作物品。重点验收：旧存档的六种支架、手动150次扣弹与空弹停火、红石备弹箱、船上枪口与转动外观。
