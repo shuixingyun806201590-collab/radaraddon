@@ -1,0 +1,218 @@
+package com.yourname.radaraddon.dhground.client.cloud;
+
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.logging.LogUtils;
+import com.yourname.radaraddon.client.ParticleWaterDepth;
+import com.yourname.radaraddon.client.ShaderPipelineCompat;
+import com.yourname.radaraddon.dhground.DhGroundConfig;
+import com.yourname.radaraddon.dhground.client.FarFxDepth;
+import java.nio.ByteBuffer;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.RenderLevelStageEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import org.joml.Matrix4f;
+import org.lwjgl.BufferUtils;
+import static org.lwjgl.opengl.GL33C.*;
+
+/** Frame-rate cumulus. No world scanning, chunk requests or server simulation. */
+@Mod.EventBusSubscriber(modid = "radaraddon", value = Dist.CLIENT)
+public final class CumulusRenderer {
+    private static final CloudGlState STATE = new CloudGlState();
+    private static final Matrix4f INVERSE_PROJECTION = new Matrix4f(), INVERSE_VIEW = new Matrix4f();
+    private static final Matrix4f PREVIOUS = new Matrix4f(), CURRENT = new Matrix4f();
+    private static final int[] TARGETS = new int[2], COLORS = new int[2], META = new int[2];
+    private static CloudProgram march, composite;
+    private static ClientLevel world;
+    private static int noise, vao, depthTarget, sceneDepth, width, height, halfWidth, halfHeight, frame, write;
+    private static boolean validHistory, failed, frameActive;
+    private static double previousX, previousY, previousZ, previousTime;
+    private static long drawn;
+
+    private CumulusRenderer() {}
+    public static boolean active() { return frameActive && march != null && !failed; }
+    public static long renderedFrames() { return drawn; }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void begin(RenderLevelStageEvent event) {
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_SKY || ParticleWaterDepth.skipFrame()
+                || ShaderPipelineCompat.shadowPass()) return;
+        var level = Minecraft.getInstance().level;
+        frameActive = level != null && level.dimension() == Level.OVERWORLD
+                && DhGroundConfig.volumeClouds() && !ShaderPipelineCompat.packInUse() && !failed;
+        if (!frameActive) { validHistory = false; return; }
+        if (world != level) { world = level; validHistory = false; }
+        STATE.save();
+        try {
+            if (march == null) {
+                march = new CloudProgram("cumulus.frag");
+                composite = new CloudProgram("composite.frag");
+                vao = glGenVertexArrays();
+                createNoise();
+                LogUtils.getLogger().info("[Cumulus] GPU clouds initialized");
+            }
+            FarFxDepth.request();
+        } catch (Exception error) {
+            failed = true; frameActive = false;
+            LogUtils.getLogger().error("[Cumulus] initialization failed", error);
+        } finally { STATE.restore(); }
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void render(RenderLevelStageEvent event) {
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL || !active()
+                || ParticleWaterDepth.skipFrame() || ShaderPipelineCompat.shadowPass()) return;
+        var mc = Minecraft.getInstance();
+        if (world != mc.level || mc.level == null) { validHistory = false; return; }
+        var main = mc.getMainRenderTarget();
+        if (main.width < 2 || main.height < 2) return;
+        STATE.save();
+        try {
+            if (width != main.width || height != main.height) resize(main.width, main.height);
+            glDisable(GL_SCISSOR_TEST);
+            glBindFramebuffer(GL_READ_FRAMEBUFFER, main.frameBufferId);
+            glBindFramebuffer(GL_DRAW_FRAMEBUFFER, depthTarget);
+            glBlitFramebuffer(0, 0, width, height, 0, 0, width, height, GL_DEPTH_BUFFER_BIT, GL_NEAREST);
+            glDisable(GL_DEPTH_TEST); glDepthMask(false); glDisable(GL_CULL_FACE); glDisable(GL_BLEND);
+            glBindVertexArray(vao);
+            glBindFramebuffer(GL_FRAMEBUFFER, TARGETS[write]);
+            glViewport(0, 0, halfWidth, halfHeight);
+            Vec3 camera = event.getCamera().getPosition();
+            double time = (mc.level.getGameTime() + event.getPartialTick()) / 20.0;
+            double dt = time - previousTime;
+            double movement = Math.sqrt(square(camera.x - previousX) + square(camera.y - previousY)
+                    + square(camera.z - previousZ));
+            if (dt < 0 || dt > 0.5 || movement > 128) validHistory = false;
+            INVERSE_PROJECTION.set(event.getProjectionMatrix()).invert();
+            INVERSE_VIEW.set(event.getPoseStack().last().pose()).invert();
+            CURRENT.set(event.getProjectionMatrix()).mul(event.getPoseStack().last().pose());
+            march.use();
+            depthInputs(march);
+            bindTexture(2, GL_TEXTURE_3D, noise);
+            bindTexture(3, GL_TEXTURE_2D, COLORS[1 - write]);
+            bindTexture(4, GL_TEXTURE_2D, META[1 - write]);
+            march.integer("Noise", 2); march.integer("History", 3); march.integer("HistoryMeta", 4);
+            march.matrix("InverseView", INVERSE_VIEW); march.matrix("PreviousViewProjection", PREVIOUS);
+            march.vector("Camera", (float) camera.x, (float) camera.y, (float) camera.z);
+            march.vector("CameraDelta", (float) (camera.x - previousX), (float) (camera.y - previousY),
+                    (float) (camera.z - previousZ));
+            march.scalar("Time", (float) time); march.scalar("WindDelta", (float) dt);
+            march.scalar("Frame", frame++ & 1023);
+            march.scalar("HistoryWeight", validHistory ? (float) (0.7 / (1.0 + movement * 0.03)) : 0);
+            double sunAngle = mc.level.getSunAngle(event.getPartialTick());
+            march.vector("Sun", (float) (-Math.sin(sunAngle) / Math.sqrt(1.04)), (float) (Math.cos(sunAngle) / Math.sqrt(1.04)), (float) (0.2 / Math.sqrt(1.04)));
+            Vec3 light = mc.level.getCloudColor(event.getPartialTick());
+            march.vector("CloudLight", (float) light.x, (float) light.y, (float) light.z);
+            glDrawArrays(GL_TRIANGLES, 0, 3);
+
+            glBindFramebuffer(GL_FRAMEBUFFER, main.frameBufferId);
+            glViewport(0, 0, width, height);
+            composite.use();
+            depthInputs(composite);
+            bindTexture(2, GL_TEXTURE_2D, COLORS[write]); bindTexture(3, GL_TEXTURE_2D, META[write]);
+            composite.integer("Cloud", 2); composite.integer("Metadata", 3);
+            glEnable(GL_BLEND); glBlendEquationSeparate(GL_FUNC_ADD, GL_FUNC_ADD);
+            glBlendFuncSeparate(GL_ONE, GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ONE);
+            glDrawArrays(GL_TRIANGLES, 0, 3);
+            previousX = camera.x; previousY = camera.y; previousZ = camera.z; previousTime = time;
+            PREVIOUS.set(CURRENT); validHistory = true; write = 1 - write; drawn++;
+        } catch (RuntimeException error) {
+            failed = true; frameActive = false; validHistory = false;
+            LogUtils.getLogger().error("[Cumulus] render failed", error);
+        } finally { STATE.restore(); }
+    }
+    @SubscribeEvent
+    public static void logout(net.minecraftforge.client.event.ClientPlayerNetworkEvent.LoggingOut event) {
+        reload();
+    }
+    private static double square(double value) { return value * value; }
+    private static void depthInputs(CloudProgram shader) {
+        bindTexture(0, GL_TEXTURE_2D, sceneDepth);
+        int far = FarFxDepth.texture();
+        bindTexture(1, GL_TEXTURE_2D, far != 0 ? far : sceneDepth);
+        shader.integer("SceneDepth", 0); shader.integer("FarDepth", 1);
+        shader.integer("HasFar", far != 0 ? 1 : 0);
+        shader.pair("FarPlanes", FarFxDepth.nearPlane(), FarFxDepth.farPlane());
+        shader.pair("Resolution", halfWidth, halfHeight);
+        shader.matrix("InverseProjection", INVERSE_PROJECTION);
+    }
+    private static void bindTexture(int unit, int type, int texture) {
+        glActiveTexture(GL_TEXTURE0 + unit); glBindTexture(type, texture);
+    }
+    private static void createNoise() {
+        ByteBuffer bytes = BufferUtils.createByteBuffer(32 * 32 * 32 * 4);
+        int random = 0x61c88647;
+        while (bytes.hasRemaining()) {
+            random ^= random << 13; random ^= random >>> 17; random ^= random << 5;
+            bytes.put((byte) (random >>> 24));
+        }
+        bytes.flip(); noise = glGenTextures();
+        bindTexture(2, GL_TEXTURE_3D, noise);
+        glTexImage3D(GL_TEXTURE_3D, 0, GL_RGBA8, 32, 32, 32, 0, GL_RGBA, GL_UNSIGNED_BYTE, bytes);
+        glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+        glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+        glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_WRAP_R, GL_REPEAT);
+    }
+    private static int texture(int format, int components, int w, int h, int filter) {
+        int id = glGenTextures();
+        bindTexture(0, GL_TEXTURE_2D, id);
+        glTexImage2D(GL_TEXTURE_2D, 0, format, w, h, 0, components, GL_FLOAT, (ByteBuffer) null);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, filter);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, filter);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        return id;
+    }
+    private static void resize(int w, int h) {
+        releaseTargets();
+        width = w; height = h; halfWidth = (w + 1) / 2; halfHeight = (h + 1) / 2;
+        depthTarget = glGenFramebuffers();
+        glBindFramebuffer(GL_FRAMEBUFFER, depthTarget);
+        sceneDepth = texture(GL_DEPTH_COMPONENT24, GL_DEPTH_COMPONENT, w, h, GL_NEAREST);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, sceneDepth, 0);
+        glDrawBuffer(GL_NONE); glReadBuffer(GL_NONE); checkFramebuffer();
+        for (int i = 0; i < 2; i++) {
+            TARGETS[i] = glGenFramebuffers();
+            glBindFramebuffer(GL_FRAMEBUFFER, TARGETS[i]);
+            COLORS[i] = texture(GL_RGBA16F, GL_RGBA, halfWidth, halfHeight, GL_LINEAR);
+            META[i] = texture(GL_RG32F, GL_RG, halfWidth, halfHeight, GL_NEAREST);
+            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, COLORS[i], 0);
+            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT1, GL_TEXTURE_2D, META[i], 0);
+            glDrawBuffers(new int[]{GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1}); checkFramebuffer();
+        }
+    }
+    private static void checkFramebuffer() {
+        int status = glCheckFramebufferStatus(GL_FRAMEBUFFER);
+        if (status != GL_FRAMEBUFFER_COMPLETE) throw new IllegalStateException("Cloud framebuffer " + status);
+    }
+    private static void releaseTargets() {
+        validHistory = false;
+        for (int i = 0; i < 2; i++) {
+            if (TARGETS[i] != 0) glDeleteFramebuffers(TARGETS[i]);
+            if (COLORS[i] != 0) glDeleteTextures(COLORS[i]);
+            if (META[i] != 0) glDeleteTextures(META[i]);
+            TARGETS[i] = COLORS[i] = META[i] = 0;
+        }
+        if (depthTarget != 0) glDeleteFramebuffers(depthTarget);
+        if (sceneDepth != 0) glDeleteTextures(sceneDepth);
+        depthTarget = sceneDepth = width = height = 0;
+    }
+    public static void reload() {
+        RenderSystem.recordRenderCall(() -> {
+            releaseTargets();
+            if (march != null) march.close();
+            if (composite != null) composite.close();
+            if (noise != 0) glDeleteTextures(noise);
+            if (vao != 0) glDeleteVertexArrays(vao);
+            march = composite = null; noise = vao = 0;
+            failed = false; frameActive = false; world = null;
+        });
+    }
+}

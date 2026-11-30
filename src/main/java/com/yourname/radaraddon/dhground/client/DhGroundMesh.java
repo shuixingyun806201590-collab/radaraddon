@@ -926,7 +926,7 @@ public final class DhGroundMesh {
 		// (cloud shadows, Fable E: 6 blocks a second east, 3.6 south; the place wrapped at the pattern's period, 64 x 3000 blocks;
 		// 16% dark at most, none in rain)
 		double drift = (level.getGameTime() + e.getPartialTick()) / 20.0, period = 64 * 3000.0;
-		float shadow = art && DhGroundConfig.meshArtCloudShadows() ? 0.18f * (1 - level.getRainLevel(e.getPartialTick())) : 0f;
+		float shadow = art && DhGroundConfig.meshArtCloudShadows() && !com.yourname.radaraddon.dhground.client.cloud.CumulusRenderer.active() ? 0.18f * (1 - level.getRainLevel(e.getPartialTick())) : 0f;
 		double driftX = cam.x + 6 * drift, driftZ = cam.z + 3.6 * drift;
 		CLOUD_X = (float) ((driftX % period + period) % period);
 		CLOUD_Z = (float) ((driftZ % period + period) % period);
@@ -941,7 +941,7 @@ public final class DhGroundMesh {
 			double sx = -Math.sin(th), sy = Math.cos(th);
 			float w = (float) DhGroundMeshSky.smooth(0.12, 0.35, sy);
 			// (meshClouds off: w -1, the shadows as the freeze has them (AIRC review 11-25))
-			if (!DhGroundConfig.meshClouds()) shader.safeGetUniform("FarCloudSun").set(0f, 0f, 0f, -1f);
+			if (!(DhGroundConfig.meshClouds() && !com.yourname.radaraddon.dhground.client.cloud.CumulusRenderer.active())) shader.safeGetUniform("FarCloudSun").set(0f, 0f, 0f, -1f);
 			else shader.safeGetUniform("FarCloudSun").set(sy > 0.05 ? (float) (sx / sy) : 0f, 0f, (float) (DhGroundConfig.meshCloudY() - level.getSeaLevel()), w);
 		}
 		// (PL-025 §8 ⑨: the made-up planet's curve, none low down, all from 5000 over the sea)
@@ -966,7 +966,7 @@ public final class DhGroundMesh {
 		var airPackSun=afterPack?DhGroundPackSun.direction(level):null;
 		shader.safeGetUniform("FarAirSun").set(airPackSun==null?(float)-Math.sin(airSunAngle):airPackSun.x,
 		    airPackSun==null?(float)Math.cos(airSunAngle):airPackSun.y,airPackSun==null?0f:airPackSun.z);
-		float outerCloudReach = art && DhGroundConfig.meshClouds() && skyMatch > 0f && bend > 0 ? (float)reach : 0f;
+		float outerCloudReach = art && (DhGroundConfig.meshClouds() && !com.yourname.radaraddon.dhground.client.cloud.CumulusRenderer.active()) && skyMatch > 0f && bend > 0 ? (float)reach : 0f;
 		if (NO_OUTER_CLOUDS) outerCloudReach = 0f;
 		Vec3 cloudLight = level.getCloudColor(e.getPartialTick());
 		float aboveCloud = (float)Math.max(0,cam.y-DhGroundConfig.meshCloudY());
@@ -1055,7 +1055,7 @@ public final class DhGroundMesh {
 		// far edge; Fable 11-24 b, ⑨'s band of air taken into it)
 		if (art) DhGroundMeshSky.hazeBand(camView, proj, dipNow, BAND, BAND_BASE, sunSideX, reach * 0.5, 1f - highSky);
 		// (⑩: the far cloud layer, after the mesh, against its depth)
-		if (art && DhGroundConfig.meshClouds()) DhGroundMeshClouds.draw(camView, proj, cam.x, cam.y, cam.z, DhGroundConfig.meshCloudY(), bend / (2 * planet), reach, fog, HAZE, hazeL, (level.getGameTime() + e.getPartialTick()) / 20.0, level.getRainLevel(e.getPartialTick()));
+		if (art && (DhGroundConfig.meshClouds() && !com.yourname.radaraddon.dhground.client.cloud.CumulusRenderer.active())) DhGroundMeshClouds.draw(camView, proj, cam.x, cam.y, cam.z, DhGroundConfig.meshCloudY(), bend / (2 * planet), reach, fog, HAZE, hazeL, (level.getGameTime() + e.getPartialTick()) / 20.0, level.getRainLevel(e.getPartialTick()));
 		if (afterPack) {
 			double dip = dipNow;
 			DhGroundMeshAfterPack.end(camView, camProj, dip, fog, bend / (2 * planet), curveFrom);
@@ -1305,7 +1305,7 @@ public final class DhGroundMesh {
 				// (the band over the mesh's far edge and the far clouds: our depth has the scene's in it now, so a nearer hill of
 				// vanilla's or DH's stands in front of them as one of ours does)
 				DhGroundMeshSky.hazeBand(COMP_VIEW, COMP_PROJ, compDip, BAND, BAND_BASE, sunSideX, compReach * 0.5, DhGroundConfig.meshSky() && mc.level != null && mc.level.dimension() == net.minecraft.world.level.Level.OVERWORLD ? 1f - compHighSky : 1f);
-				if (DhGroundConfig.meshClouds()) DhGroundMeshClouds.draw(COMP_VIEW, COMP_PROJ, compCam.x, compCam.y, compCam.z, DhGroundConfig.meshCloudY(), compCurve, compReach, COMP_FOG, HAZE, compHazeL, compTime, compRain);
+				if ((DhGroundConfig.meshClouds() && !com.yourname.radaraddon.dhground.client.cloud.CumulusRenderer.active())) DhGroundMeshClouds.draw(COMP_VIEW, COMP_PROJ, compCam.x, compCam.y, compCam.z, DhGroundConfig.meshCloudY(), compCurve, compReach, COMP_FOG, HAZE, compHazeL, compTime, compRain);
 			}
 			if (water) DhGroundComposite.ownerOverlay();
 			DhGroundComposite.gpuEnd(pass);
