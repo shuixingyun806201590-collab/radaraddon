@@ -123,7 +123,7 @@ public final class SonicVapourRenderer {
                 if (c == null) continue;
                 double flick = 0.92 + 0.08 * Math.sin(secs * 31.0) * Math.sin(secs * 17.0 + 1.3);
                 double alpha = Math.min(1, s.shown * 2.0) * flick * (s.ridden ? 0.3 : 1.0);
-                if (buf == null) buf = MESH.begin(VertexFormat.Mode.QUADS, SonicVapourMaterial.format(pack));
+                if (buf == null) buf = MESH.begin(pack ? VertexFormat.Mode.QUADS : VertexFormat.Mode.TRIANGLE_STRIP, SonicVapourMaterial.format(pack));
                 int light = pack ? LevelRenderer.getLightColor(mc.level, BlockPos.containing(c)) : 0;
                 bowl(buf, mat, normal, c.subtract(cam), s, (float) (-(secs * 0.15) % 1.0), alpha, pack, light);
             }
@@ -180,6 +180,17 @@ public final class SonicVapourRenderer {
             }
             float uo = k * 0.31f;
             for (int j = 0; j < RINGS; j++) {
+                if (!pack) {
+                    // One even-length strip per ring. Duplicate endpoints join rings and craft
+                    // without a bridging triangle, preserving the vanilla quad diagonal and winding.
+                    vertex(buf, mat, normal, false, light, c, fx, fy, fz, ux, uy, uz, vx, vy, vz, px[j + 1], rr[j + 1], 0, j + 1, al[j + 1], uo, scroll);
+                    for (int i = 0; i <= AROUND; i++) {
+                        vertex(buf, mat, normal, false, light, c, fx, fy, fz, ux, uy, uz, vx, vy, vz, px[j + 1], rr[j + 1], i, j + 1, al[j + 1], uo, scroll);
+                        vertex(buf, mat, normal, false, light, c, fx, fy, fz, ux, uy, uz, vx, vy, vz, px[j], rr[j], i, j, al[j], uo, scroll);
+                    }
+                    vertex(buf, mat, normal, false, light, c, fx, fy, fz, ux, uy, uz, vx, vy, vz, px[j], rr[j], AROUND, j, al[j], uo, scroll);
+                    continue;
+                }
                 for (int i = 0; i < AROUND; i++) {
                     vertex(buf, mat, normal, pack, light, c, fx, fy, fz, ux, uy, uz, vx, vy, vz, px[j], rr[j], i, j, al[j], uo, scroll);
                     vertex(buf, mat, normal, pack, light, c, fx, fy, fz, ux, uy, uz, vx, vy, vz, px[j + 1], rr[j + 1], i, j + 1, al[j + 1], uo, scroll);
