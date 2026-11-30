@@ -56,3 +56,4 @@
 - 远景网格：`瓦片边 亮度台阶 z=0 纹理槽`→[槽接缝](lessons/farmesh-slot-seam.md)；`UV2 漏写 Not filled 哨兵 丢整包 长帧 spark DH读锁 尾烟穿山 转镜头尾烟乱串`→[格式](lessons/farmesh-vertex-sentinel.md)；`卡顿 333ms 四叉树 取色 水色交界线 1% low askOrder`→[卡顿水色](lessons/farmesh-stutter-water.md)；`细档饿死`→[队列](lessons/fm-starve.md)
 - `替身区块 BE为null Create眼部查水`→[替身区块](lessons/rider-gate-empty-chunk-be.md)；运行待验
 - 高速弹药：跟踪交接、远爆裁剪、回显分配见[弹药运行边界](lessons/munition-runtime.md)。
+- 高速变速、DH 区块包装分配、GPS 地图列和 1% low 的实包校验见[高速地形分配](lessons/high-speed-terrain-allocation.md)。
