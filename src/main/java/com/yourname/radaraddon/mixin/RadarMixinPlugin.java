@@ -36,6 +36,11 @@ public class RadarMixinPlugin implements IMixinConfigPlugin {
             String resource = "loaderCommon/forge/com/seibel/distanthorizons/common/wrappers/worldGeneration/mimicObject/DhLitWorldGenRegion.class";
             return matchesResource(resource, "1f3519edfb9fb334980694b52f653732a6d459f5dbca9acd1915283f0d7454d8");
         }
+        if (mixinClassName.endsWith(".MixinXaeroEmptyMapPage")) {
+            return resourcePresent("com/llamalad7/mixinextras/injector/ModifyExpressionValue.class")
+                    && matchesResource(targetClassName.replace('.', '/') + ".class",
+                    "212a84a3456e13b5afa547e831474d1ff197c4e10642085a84359eb4cdb47bef");
+        }
         if (mixinClassName.endsWith(".MixinDhOptifinePresence")) {
             return matchesResource(targetClassName.replace('.', '/') + ".class",
                     "7c6597d331aaa7cabb8e51836a0228d9fef1b2db98526b6b41b514a63553a0bf");
