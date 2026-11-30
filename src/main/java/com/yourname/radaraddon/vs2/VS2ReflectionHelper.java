@@ -2189,7 +2189,12 @@ public class VS2ReflectionHelper {
             worldToShipClz = null;
         }
 
-        Object transform(Object matrix, double x, double y, double z) throws Exception {
+        Vec3 transform(Object matrix, double x, double y, double z) throws Exception {
+            // Matrix4d's vector overload delegates to this scalar overload. Other implementations may override it.
+            if (matrix != null && matrix.getClass() == org.joml.Matrix4d.class) {
+                org.joml.Vector3d out = ((org.joml.Matrix4d) matrix).transformPosition(x, y, z, new org.joml.Vector3d());
+                return new Vec3(out.x, out.y, out.z);
+            }
             ensure(matrix);
             Object in = xyz.newInstance(x, y, z);
             Object out = empty.newInstance();
@@ -2206,7 +2211,7 @@ public class VS2ReflectionHelper {
             if (transformPosition != null) transformPosition.invoke(matrix, in, out);
             else if (transform != null) transform.invoke(matrix, in, out);
             else return null;
-            return out;
+            return new Vec3(vecCoord(out, "x"), vecCoord(out, "y"), vecCoord(out, "z"));
         }
     }
 
@@ -2511,9 +2516,7 @@ public class VS2ReflectionHelper {
                 JOML.worldToShipClz = transform.getClass();
             }
             Object matrix = JOML.getWorldToShip.invoke(transform);
-            Object out = JOML.transform(matrix, worldX, worldY, worldZ);
-            if (out == null) return null;
-            return new Vec3(vecCoord(out, "x"), vecCoord(out, "y"), vecCoord(out, "z"));
+            return JOML.transform(matrix, worldX, worldY, worldZ);
         } catch (Exception e) {
             return null;
         }
@@ -2533,9 +2536,7 @@ public class VS2ReflectionHelper {
                 JOML.shipToWorldClz = transform.getClass();
             }
             Object matrix = JOML.getShipToWorld.invoke(transform);
-            Object out = JOML.transform(matrix, shipyardX, shipyardY, shipyardZ);
-            if (out == null) return null;
-            return new Vec3(vecCoord(out, "x"), vecCoord(out, "y"), vecCoord(out, "z"));
+            return JOML.transform(matrix, shipyardX, shipyardY, shipyardZ);
         } catch (Exception e) {
             agentDbg("shipyardPosToWorld failed: " + e.getMessage());
             return null;
