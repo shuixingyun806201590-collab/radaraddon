@@ -1,0 +1,3237 @@
+{
+  "base": {
+    "path": "runs\\20261130-192800-candidate-1b5c0",
+    "meta": {
+      "probe": "f2216365ecf86ee4e5d17eef97b08df95621a4c7741e38813a9f8901633d232c",
+      "companionSha": "6656c1edf37fa042e860e093408100f6a9af90b1502c44317376d78ac6b640d4",
+      "optionsSha256": "14b66711bff57d521d5358eebcffd2d8273f884ab910e67721f256e02d3666ff",
+      "dhConfigSha256": "b5b335c2a41752d8c299a89c7d22ce40e72ad937aefeead34c473806af88caeb",
+      "planeSha256": "77eb87bd2db58352258d1a674660c0ba58c30dd35d280054c0b69de6959795a2",
+      "templateSha256": "8799d65b99d28d9fcad407b0300e67dffd4587958c006dc56413b6a805b0382e",
+      "terrainProvenance": "0a4a48e8ac0a81e60dbd8a97bae253a9d01da0fbfbe89862c02d3bee3c79d376/disk",
+      "regime": "disk",
+      "viewDistance": 13,
+      "distant": 256,
+      "options": {
+        "renderDistance": "13",
+        "simulationDistance": "6",
+        "enableVsync": "true",
+        "maxFps": "120",
+        "graphicsMode": "1",
+        "resourcePacks": "[\"vanilla\",\"pfm-asset-resources\",\"mod_resources\",\"programmer_art\",\"create:legacy_copper\"]"
+      },
+      "sparkBackgroundProfiler": false,
+      "jarSha256": "7d270f250ae89af53438bd9625f4d2231842d763894f4f949a2229ba3c5e44da"
+    },
+    "ap2Diagnostic": {
+      "sampling": "every 32nd DH provider",
+      "shapesSha": "4b7520b0b2850d7dd0768e1176d3db29f366d0d90b992c658251429d80ca37e7",
+      "definitionsSha": "9a9304090c37035ca40ca3e4163742054dd27fc8c73de37beea56f33aa60c737"
+    },
+    "routeQualified": true,
+    "routeCycles": [
+      {
+        "downSamplesMounted": true,
+        "lowSamplesMounted": true,
+        "upSamplesMounted": true,
+        "highSamplesMounted": true,
+        "downToLow": true,
+        "lowReached": true,
+        "upToHigh": true,
+        "highSustained": true,
+        "gateRoundTrip": true
+      },
+      {
+        "downSamplesMounted": true,
+        "lowSamplesMounted": true,
+        "upSamplesMounted": true,
+        "highSamplesMounted": true,
+        "downToLow": true,
+        "lowReached": true,
+        "upToHigh": true,
+        "highSustained": true,
+        "gateRoundTrip": true
+      }
+    ],
+    "stations": {
+      "3240": {
+        "actual": [
+          0.0072,
+          173.1049,
+          -3241.8315,
+          8.0,
+          -180.0
+        ],
+        "frame": 963,
+        "capture": "runs\\20261130-192800-candidate-1b5c0\\quality-capture\\north-3240.png",
+        "sha256": "095cb2f32a1e73514721cbfeec4a69f9b63386237e3e026ec4c8fb6bb874bb3c",
+        "imageSize": [
+          854,
+          480
+        ],
+        "nonuniform": true,
+        "poseQualified": true,
+        "distanceError": 1.831499999999778,
+        "nearBatchCount": 0,
+        "skippedQueries": 0,
+        "returnedResults": 0,
+        "allSubmittedResolved": true,
+        "positiveCount": 0,
+        "passedRegionOrigins": [],
+        "rawEndPitchYaw": [
+          8.0,
+          -180.0
+        ],
+        "geometryPipelineCounts": {
+          "worldPasses": 3,
+          "shipPasses": 3,
+          "boundRegions": 0,
+          "allDraws": 0,
+          "nearDraws": 0,
+          "skipped": 0
+        },
+        "rawVSOrientationBeforeCull": [
+          8.326,
+          -180.051
+        ],
+        "worldSpaceRays": {
+          "beforeCullControl": {
+            "ray": [
+              1.2e-07,
+              -0.13916391,
+              -0.9902693
+            ],
+            "actualPitch": 7.9995,
+            "actualYaw": -180.0,
+            "angleErrorDeg": 0.019824423552766698,
+            "qualified": true
+          },
+          "cull": {
+            "ray": [
+              0.0,
+              -0.13917309,
+              -0.99026811
+            ],
+            "actualPitch": 8.0,
+            "actualYaw": -180.0,
+            "angleErrorDeg": 0.0,
+            "qualified": true
+          },
+          "world": {
+            "ray": [
+              0.0,
+              -0.13917309,
+              -0.99026811
+            ],
+            "actualPitch": 8.0,
+            "actualYaw": -180.0,
+            "angleErrorDeg": 0.0,
+            "qualified": true
+          },
+          "terrain": {
+            "ray": [
+              0.0,
+              -0.13917309,
+              -0.99026811
+            ],
+            "actualPitch": 8.0,
+            "actualYaw": -180.0,
+            "angleErrorDeg": 0.0,
+            "qualified": true
+          }
+        },
+        "terrainPassRayConfirmed": true
+      },
+      "3520": {
+        "actual": [
+          0.0072,
+          173.0281,
+          -3520.2952,
+          82.0,
+          -180.0
+        ],
+        "frame": 1184,
+        "capture": "runs\\20261130-192800-candidate-1b5c0\\quality-capture\\north-3520.png",
+        "sha256": "bd8bf174c6dc292f45569be408432ce243406bd7127d5f1f18f6d0f84afd1696",
+        "imageSize": [
+          854,
+          480
+        ],
+        "nonuniform": true,
+        "poseQualified": true,
+        "distanceError": 0.29520000000002256,
+        "nearBatchCount": 12,
+        "skippedQueries": 0,
+        "returnedResults": 12,
+        "allSubmittedResolved": true,
+        "positiveCount": 12,
+        "passedRegionOrigins": [
+          [
+            0,
+            0,
+            -3584
+          ],
+          [
+            -128,
+            0,
+            -3584
+          ],
+          [
+            0,
+            0,
+            -3712
+          ],
+          [
+            -128,
+            0,
+            -3712
+          ],
+          [
+            -128,
+            0,
+            -3712
+          ],
+          [
+            0,
+            0,
+            -3712
+          ],
+          [
+            -128,
+            0,
+            -3584
+          ],
+          [
+            0,
+            0,
+            -3584
+          ],
+          [
+            -128,
+            0,
+            -3712
+          ],
+          [
+            0,
+            0,
+            -3712
+          ],
+          [
+            -128,
+            0,
+            -3584
+          ],
+          [
+            0,
+            0,
+            -3584
+          ]
+        ],
+        "rawEndPitchYaw": [
+          82.0,
+          -180.0
+        ],
+        "geometryPipelineCounts": {
+          "worldPasses": 3,
+          "shipPasses": 3,
+          "boundRegions": 18,
+          "allDraws": 18,
+          "nearDraws": 12,
+          "skipped": 0
+        },
+        "rawVSOrientationBeforeCull": [
+          8.326,
+          -180.051
+        ],
+        "worldSpaceRays": {
+          "beforeCullControl": {
+            "ray": [
+              -7.45e-06,
+              -0.99029648,
+              -0.13897078
+            ],
+            "actualPitch": 82.0117,
+            "actualYaw": 179.9969,
+            "angleErrorDeg": 0.012254704912251002,
+            "qualified": true
+          },
+          "cull": {
+            "ray": [
+              0.0,
+              -0.99026805,
+              -0.13917322
+            ],
+            "actualPitch": 82.0,
+            "actualYaw": -180.0,
+            "angleErrorDeg": 0.0036164683649375917,
+            "qualified": true
+          },
+          "world": {
+            "ray": [
+              0.0,
+              -0.99026805,
+              -0.13917322
+            ],
+            "actualPitch": 82.0,
+            "actualYaw": -180.0,
+            "angleErrorDeg": 0.0036164683649375917,
+            "qualified": true
+          },
+          "terrain": {
+            "ray": [
+              0.0,
+              -0.99026805,
+              -0.13917322
+            ],
+            "actualPitch": 82.0,
+            "actualYaw": -180.0,
+            "angleErrorDeg": 0.0036164683649375917,
+            "qualified": true
+          }
+        },
+        "terrainPassRayConfirmed": true
+      },
+      "3552": {
+        "actual": [
+          0.0072,
+          173.0622,
+          -3553.267,
+          82.0,
+          -180.0
+        ],
+        "frame": 1225,
+        "capture": "runs\\20261130-192800-candidate-1b5c0\\quality-capture\\north-3552.png",
+        "sha256": "a4c0b89f4af327f4a1f2d3741664d5f3ae0176455961fe9bb9f1203a78919dac",
+        "imageSize": [
+          854,
+          480
+        ],
+        "nonuniform": true,
+        "poseQualified": true,
+        "distanceError": 1.2669999999998254,
+        "nearBatchCount": 12,
+        "skippedQueries": 0,
+        "returnedResults": 12,
+        "allSubmittedResolved": true,
+        "positiveCount": 12,
+        "passedRegionOrigins": [
+          [
+            0,
+            0,
+            -3584
+          ],
+          [
+            -128,
+            0,
+            -3584
+          ],
+          [
+            0,
+            0,
+            -3712
+          ],
+          [
+            -128,
+            0,
+            -3712
+          ],
+          [
+            -128,
+            0,
+            -3712
+          ],
+          [
+            0,
+            0,
+            -3712
+          ],
+          [
+            -128,
+            0,
+            -3584
+          ],
+          [
+            0,
+            0,
+            -3584
+          ],
+          [
+            -128,
+            0,
+            -3712
+          ],
+          [
+            0,
+            0,
+            -3712
+          ],
+          [
+            -128,
+            0,
+            -3584
+          ],
+          [
+            0,
+            0,
+            -3584
+          ]
+        ],
+        "rawEndPitchYaw": [
+          82.0,
+          -180.0
+        ],
+        "geometryPipelineCounts": {
+          "worldPasses": 3,
+          "shipPasses": 3,
+          "boundRegions": 31,
+          "allDraws": 31,
+          "nearDraws": 12,
+          "skipped": 0
+        },
+        "rawVSOrientationBeforeCull": [
+          8.326,
+          -180.051
+        ],
+        "worldSpaceRays": {
+          "beforeCullControl": {
+            "ray": [
+              -6.4e-07,
+              -0.99027115,
+              -0.13915144
+            ],
+            "actualPitch": 82.0013,
+            "actualYaw": 179.9997,
+            "angleErrorDeg": 0.0,
+            "qualified": true
+          },
+          "cull": {
+            "ray": [
+              0.0,
+              -0.99026805,
+              -0.13917322
+            ],
+            "actualPitch": 82.0,
+            "actualYaw": -180.0,
+            "angleErrorDeg": 0.0036164683649375917,
+            "qualified": true
+          },
+          "world": {
+            "ray": [
+              0.0,
+              -0.99026805,
+              -0.13917322
+            ],
+            "actualPitch": 82.0,
+            "actualYaw": -180.0,
+            "angleErrorDeg": 0.0036164683649375917,
+            "qualified": true
+          },
+          "terrain": {
+            "ray": [
+              0.0,
+              -0.99026805,
+              -0.13917322
+            ],
+            "actualPitch": 82.0,
+            "actualYaw": -180.0,
+            "angleErrorDeg": 0.0036164683649375917,
+            "qualified": true
+          }
+        },
+        "terrainPassRayConfirmed": true
+      },
+      "3632": {
+        "actual": [
+          0.0072,
+          173.103,
+          -3632.285,
+          82.0,
+          -180.0
+        ],
+        "frame": 1422,
+        "capture": "runs\\20261130-192800-candidate-1b5c0\\quality-capture\\north-3632.png",
+        "sha256": "f806421f97a0eb7e102034b0c37a9d2b9a1f3f29909dd134bb183ce208fe3bbe",
+        "imageSize": [
+          854,
+          480
+        ],
+        "nonuniform": true,
+        "poseQualified": true,
+        "distanceError": 0.2849999999998545,
+        "nearBatchCount": 18,
+        "skippedQueries": 0,
+        "returnedResults": 18,
+        "allSubmittedResolved": true,
+        "positiveCount": 18,
+        "passedRegionOrigins": [
+          [
+            0,
+            0,
+            -3712
+          ],
+          [
+            -128,
+            0,
+            -3712
+          ],
+          [
+            0,
+            0,
+            -3584
+          ],
+          [
+            0,
+            0,
+            -3840
+          ],
+          [
+            -128,
+            0,
+            -3584
+          ],
+          [
+            -128,
+            0,
+            -3840
+          ],
+          [
+            -128,
+            0,
+            -3840
+          ],
+          [
+            -128,
+            0,
+            -3584
+          ],
+          [
+            0,
+            0,
+            -3840
+          ],
+          [
+            0,
+            0,
+            -3584
+          ],
+          [
+            -128,
+            0,
+            -3712
+          ],
+          [
+            0,
+            0,
+            -3712
+          ],
+          [
+            -128,
+            0,
+            -3840
+          ],
+          [
+            -128,
+            0,
+            -3584
+          ],
+          [
+            0,
+            0,
+            -3840
+          ],
+          [
+            0,
+            0,
+            -3584
+          ],
+          [
+            -128,
+            0,
+            -3712
+          ],
+          [
+            0,
+            0,
+            -3712
+          ]
+        ],
+        "rawEndPitchYaw": [
+          82.0,
+          -180.0
+        ],
+        "geometryPipelineCounts": {
+          "worldPasses": 3,
+          "shipPasses": 3,
+          "boundRegions": 36,
+          "allDraws": 36,
+          "nearDraws": 18,
+          "skipped": 0
+        },
+        "rawVSOrientationBeforeCull": [
+          8.326,
+          -180.051
+        ],
+        "worldSpaceRays": {
+          "beforeCullControl": {
+            "ray": [
+              1.37e-06,
+              -0.99026287,
+              -0.13921063
+            ],
+            "actualPitch": 81.9979,
+            "actualYaw": -179.9994,
+            "angleErrorDeg": 0.0,
+            "qualified": true
+          },
+          "cull": {
+            "ray": [
+              0.0,
+              -0.99026805,
+              -0.13917322
+            ],
+            "actualPitch": 82.0,
+            "actualYaw": -180.0,
+            "angleErrorDeg": 0.0036164683649375917,
+            "qualified": true
+          },
+          "world": {
+            "ray": [
+              0.0,
+              -0.99026805,
+              -0.13917322
+            ],
+            "actualPitch": 82.0,
+            "actualYaw": -180.0,
+            "angleErrorDeg": 0.0036164683649375917,
+            "qualified": true
+          },
+          "terrain": {
+            "ray": [
+              0.0,
+              -0.99026805,
+              -0.13917322
+            ],
+            "actualPitch": 82.0,
+            "actualYaw": -180.0,
+            "angleErrorDeg": 0.0036164683649375917,
+            "qualified": true
+          }
+        },
+        "terrainPassRayConfirmed": true
+      },
+      "3792": {
+        "actual": [
+          0.0072,
+          173.1032,
+          -3792.1575,
+          82.0,
+          -180.0
+        ],
+        "frame": 2189,
+        "capture": "runs\\20261130-192800-candidate-1b5c0\\quality-capture\\north-3792.png",
+        "sha256": "b45a0b0ec9b8eefec545f43189a38911e07bc622576bab7874b37d26aebd5e44",
+        "imageSize": [
+          854,
+          480
+        ],
+        "nonuniform": true,
+        "poseQualified": true,
+        "distanceError": 0.1574999999997999,
+        "nearBatchCount": 12,
+        "skippedQueries": 0,
+        "returnedResults": 12,
+        "allSubmittedResolved": true,
+        "positiveCount": 12,
+        "passedRegionOrigins": [
+          [
+            0,
+            0,
+            -3840
+          ],
+          [
+            -128,
+            0,
+            -3840
+          ],
+          [
+            0,
+            0,
+            -3968
+          ],
+          [
+            -128,
+            0,
+            -3968
+          ],
+          [
+            -128,
+            0,
+            -3968
+          ],
+          [
+            0,
+            0,
+            -3968
+          ],
+          [
+            -128,
+            0,
+            -3840
+          ],
+          [
+            0,
+            0,
+            -3840
+          ],
+          [
+            -128,
+            0,
+            -3968
+          ],
+          [
+            0,
+            0,
+            -3968
+          ],
+          [
+            -128,
+            0,
+            -3840
+          ],
+          [
+            0,
+            0,
+            -3840
+          ]
+        ],
+        "rawEndPitchYaw": [
+          82.0,
+          -180.0
+        ],
+        "geometryPipelineCounts": {
+          "worldPasses": 3,
+          "shipPasses": 3,
+          "boundRegions": 40,
+          "allDraws": 40,
+          "nearDraws": 12,
+          "skipped": 0
+        },
+        "rawVSOrientationBeforeCull": [
+          8.326,
+          -180.051
+        ],
+        "worldSpaceRays": {
+          "beforeCullControl": {
+            "ray": [
+              3e-08,
+              -0.99026781,
+              -0.13917428
+            ],
+            "actualPitch": 81.9999,
+            "actualYaw": -180.0,
+            "angleErrorDeg": 0.024594892953550187,
+            "qualified": true
+          },
+          "cull": {
+            "ray": [
+              0.0,
+              -0.99026805,
+              -0.13917322
+            ],
+            "actualPitch": 82.0,
+            "actualYaw": -180.0,
+            "angleErrorDeg": 0.0036164683649375917,
+            "qualified": true
+          },
+          "world": {
+            "ray": [
+              0.0,
+              -0.99026805,
+              -0.13917322
+            ],
+            "actualPitch": 82.0,
+            "actualYaw": -180.0,
+            "angleErrorDeg": 0.0036164683649375917,
+            "qualified": true
+          },
+          "terrain": {
+            "ray": [
+              0.0,
+              -0.99026805,
+              -0.13917322
+            ],
+            "actualPitch": 82.0,
+            "actualYaw": -180.0,
+            "angleErrorDeg": 0.0036164683649375917,
+            "qualified": true
+          }
+        },
+        "terrainPassRayConfirmed": true
+      },
+      "4400": {
+        "actual": [
+          0.0655,
+          173.1789,
+          -4406.0869,
+          8.0,
+          -180.0
+        ],
+        "frame": 2786,
+        "capture": "runs\\20261130-192800-candidate-1b5c0\\quality-capture\\north-4400.png",
+        "sha256": "483c798c9616aa3e3902457b10315efd4ee59c91e0fc492fb8a337dc6338c838",
+        "imageSize": [
+          854,
+          480
+        ],
+        "nonuniform": true,
+        "poseQualified": true,
+        "distanceError": 6.086900000000242,
+        "nearBatchCount": 0,
+        "skippedQueries": 0,
+        "returnedResults": 0,
+        "allSubmittedResolved": true,
+        "positiveCount": 0,
+        "passedRegionOrigins": [],
+        "rawEndPitchYaw": [
+          8.0,
+          -180.0
+        ],
+        "geometryPipelineCounts": {
+          "worldPasses": 3,
+          "shipPasses": 3,
+          "boundRegions": 0,
+          "allDraws": 0,
+          "nearDraws": 0,
+          "skipped": 0
+        },
+        "rawVSOrientationBeforeCull": [
+          8.644,
+          -180.276
+        ],
+        "worldSpaceRays": {
+          "beforeCullControl": {
+            "ray": [
+              -8.7e-07,
+              -0.13930465,
+              -0.99024951
+            ],
+            "actualPitch": 8.0076,
+            "actualYaw": 179.9999,
+            "angleErrorDeg": 0.02144444983502067,
+            "qualified": true
+          },
+          "cull": {
+            "ray": [
+              0.0,
+              -0.13917309,
+              -0.99026811
+            ],
+            "actualPitch": 8.0,
+            "actualYaw": -180.0,
+            "angleErrorDeg": 0.0,
+            "qualified": true
+          },
+          "world": {
+            "ray": [
+              0.0,
+              -0.13917309,
+              -0.99026811
+            ],
+            "actualPitch": 8.0,
+            "actualYaw": -180.0,
+            "angleErrorDeg": 0.0,
+            "qualified": true
+          },
+          "terrain": {
+            "ray": [
+              0.0,
+              -0.13917309,
+              -0.99026811
+            ],
+            "actualPitch": 8.0,
+            "actualYaw": -180.0,
+            "angleErrorDeg": 0.0,
+            "qualified": true
+          }
+        },
+        "terrainPassRayConfirmed": true
+      },
+      "6120": {
+        "actual": [
+          0.0655,
+          173.1107,
+          -6120.432,
+          82.0,
+          -180.0
+        ],
+        "frame": 3803,
+        "capture": "runs\\20261130-192800-candidate-1b5c0\\quality-capture\\north-6120.png",
+        "sha256": "476c1b401e9823ea590f9dd947b2f9e33c4c3dde5a9329fddd2e3ada6108b817",
+        "imageSize": [
+          854,
+          480
+        ],
+        "nonuniform": true,
+        "poseQualified": true,
+        "distanceError": 0.431999999999789,
+        "nearBatchCount": 12,
+        "skippedQueries": 0,
+        "returnedResults": 12,
+        "allSubmittedResolved": true,
+        "positiveCount": 12,
+        "passedRegionOrigins": [
+          [
+            0,
+            0,
+            -6144
+          ],
+          [
+            -128,
+            0,
+            -6144
+          ],
+          [
+            0,
+            0,
+            -6272
+          ],
+          [
+            -128,
+            0,
+            -6272
+          ],
+          [
+            -128,
+            0,
+            -6272
+          ],
+          [
+            0,
+            0,
+            -6272
+          ],
+          [
+            -128,
+            0,
+            -6144
+          ],
+          [
+            0,
+            0,
+            -6144
+          ],
+          [
+            -128,
+            0,
+            -6272
+          ],
+          [
+            0,
+            0,
+            -6272
+          ],
+          [
+            -128,
+            0,
+            -6144
+          ],
+          [
+            0,
+            0,
+            -6144
+          ]
+        ],
+        "rawEndPitchYaw": [
+          82.0,
+          -180.0
+        ],
+        "geometryPipelineCounts": {
+          "worldPasses": 3,
+          "shipPasses": 3,
+          "boundRegions": 24,
+          "allDraws": 24,
+          "nearDraws": 12,
+          "skipped": 0
+        },
+        "rawVSOrientationBeforeCull": [
+          8.644,
+          -180.276
+        ],
+        "worldSpaceRays": {
+          "beforeCullControl": {
+            "ray": [
+              -7.3e-06,
+              -0.99029577,
+              -0.13897583
+            ],
+            "actualPitch": 82.0114,
+            "actualYaw": 179.997,
+            "angleErrorDeg": 0.01232580037593013,
+            "qualified": true
+          },
+          "cull": {
+            "ray": [
+              0.0,
+              -0.99026805,
+              -0.13917322
+            ],
+            "actualPitch": 82.0,
+            "actualYaw": -180.0,
+            "angleErrorDeg": 0.0036164683649375917,
+            "qualified": true
+          },
+          "world": {
+            "ray": [
+              0.0,
+              -0.99026805,
+              -0.13917322
+            ],
+            "actualPitch": 82.0,
+            "actualYaw": -180.0,
+            "angleErrorDeg": 0.0036164683649375917,
+            "qualified": true
+          },
+          "terrain": {
+            "ray": [
+              0.0,
+              -0.99026805,
+              -0.13917322
+            ],
+            "actualPitch": 82.0,
+            "actualYaw": -180.0,
+            "angleErrorDeg": 0.0036164683649375917,
+            "qualified": true
+          }
+        },
+        "terrainPassRayConfirmed": true
+      },
+      "6152": {
+        "actual": [
+          0.0655,
+          173.1442,
+          -6153.0335,
+          82.0,
+          -180.0
+        ],
+        "frame": 3920,
+        "capture": "runs\\20261130-192800-candidate-1b5c0\\quality-capture\\north-6152.png",
+        "sha256": "dc0dac1099f80bf1ac0250232ad026de1725d3c209a67b86825ec0f07f4ac976",
+        "imageSize": [
+          854,
+          480
+        ],
+        "nonuniform": true,
+        "poseQualified": true,
+        "distanceError": 1.033499999999549,
+        "nearBatchCount": 12,
+        "skippedQueries": 0,
+        "returnedResults": 12,
+        "allSubmittedResolved": true,
+        "positiveCount": 12,
+        "passedRegionOrigins": [
+          [
+            0,
+            0,
+            -6272
+          ],
+          [
+            0,
+            0,
+            -6144
+          ],
+          [
+            -128,
+            0,
+            -6272
+          ],
+          [
+            -128,
+            0,
+            -6144
+          ],
+          [
+            -128,
+            0,
+            -6144
+          ],
+          [
+            -128,
+            0,
+            -6272
+          ],
+          [
+            0,
+            0,
+            -6144
+          ],
+          [
+            0,
+            0,
+            -6272
+          ],
+          [
+            -128,
+            0,
+            -6144
+          ],
+          [
+            -128,
+            0,
+            -6272
+          ],
+          [
+            0,
+            0,
+            -6144
+          ],
+          [
+            0,
+            0,
+            -6272
+          ]
+        ],
+        "rawEndPitchYaw": [
+          82.0,
+          -180.0
+        ],
+        "geometryPipelineCounts": {
+          "worldPasses": 3,
+          "shipPasses": 3,
+          "boundRegions": 24,
+          "allDraws": 24,
+          "nearDraws": 12,
+          "skipped": 0
+        },
+        "rawVSOrientationBeforeCull": [
+          8.644,
+          -180.276
+        ],
+        "worldSpaceRays": {
+          "beforeCullControl": {
+            "ray": [
+              -6.4e-07,
+              -0.99027103,
+              -0.13915209
+            ],
+            "actualPitch": 82.0012,
+            "actualYaw": 179.9997,
+            "angleErrorDeg": 0.0,
+            "qualified": true
+          },
+          "cull": {
+            "ray": [
+              0.0,
+              -0.99026805,
+              -0.13917322
+            ],
+            "actualPitch": 82.0,
+            "actualYaw": -180.0,
+            "angleErrorDeg": 0.0036164683649375917,
+            "qualified": true
+          },
+          "world": {
+            "ray": [
+              0.0,
+              -0.99026805,
+              -0.13917322
+            ],
+            "actualPitch": 82.0,
+            "actualYaw": -180.0,
+            "angleErrorDeg": 0.0036164683649375917,
+            "qualified": true
+          },
+          "terrain": {
+            "ray": [
+              0.0,
+              -0.99026805,
+              -0.13917322
+            ],
+            "actualPitch": 82.0,
+            "actualYaw": -180.0,
+            "angleErrorDeg": 0.0036164683649375917,
+            "qualified": true
+          }
+        },
+        "terrainPassRayConfirmed": true
+      },
+      "6232": {
+        "actual": [
+          0.0655,
+          173.1853,
+          -6232.194,
+          82.0,
+          -180.0
+        ],
+        "frame": 4295,
+        "capture": "runs\\20261130-192800-candidate-1b5c0\\quality-capture\\north-6232.png",
+        "sha256": "6a92bfc224da71f04cbfec15bfe7103929914a8ec46190f75fb6802665cc86d6",
+        "imageSize": [
+          854,
+          480
+        ],
+        "nonuniform": true,
+        "poseQualified": true,
+        "distanceError": 0.19400000000041473,
+        "nearBatchCount": 12,
+        "skippedQueries": 0,
+        "returnedResults": 12,
+        "allSubmittedResolved": true,
+        "positiveCount": 12,
+        "passedRegionOrigins": [
+          [
+            0,
+            0,
+            -6272
+          ],
+          [
+            -128,
+            0,
+            -6272
+          ],
+          [
+            0,
+            0,
+            -6400
+          ],
+          [
+            -128,
+            0,
+            -6400
+          ],
+          [
+            -128,
+            0,
+            -6400
+          ],
+          [
+            0,
+            0,
+            -6400
+          ],
+          [
+            -128,
+            0,
+            -6272
+          ],
+          [
+            0,
+            0,
+            -6272
+          ],
+          [
+            -128,
+            0,
+            -6400
+          ],
+          [
+            0,
+            0,
+            -6400
+          ],
+          [
+            -128,
+            0,
+            -6272
+          ],
+          [
+            0,
+            0,
+            -6272
+          ]
+        ],
+        "rawEndPitchYaw": [
+          82.0,
+          -180.0
+        ],
+        "geometryPipelineCounts": {
+          "worldPasses": 3,
+          "shipPasses": 3,
+          "boundRegions": 42,
+          "allDraws": 42,
+          "nearDraws": 12,
+          "skipped": 0
+        },
+        "rawVSOrientationBeforeCull": [
+          8.644,
+          -180.276
+        ],
+        "worldSpaceRays": {
+          "beforeCullControl": {
+            "ray": [
+              1.38e-06,
+              -0.99026269,
+              -0.13921101
+            ],
+            "actualPitch": 81.9978,
+            "actualYaw": -179.9994,
+            "angleErrorDeg": 0.018204806024916538,
+            "qualified": true
+          },
+          "cull": {
+            "ray": [
+              0.0,
+              -0.99026805,
+              -0.13917322
+            ],
+            "actualPitch": 82.0,
+            "actualYaw": -180.0,
+            "angleErrorDeg": 0.0036164683649375917,
+            "qualified": true
+          },
+          "world": {
+            "ray": [
+              0.0,
+              -0.99026805,
+              -0.13917322
+            ],
+            "actualPitch": 82.0,
+            "actualYaw": -180.0,
+            "angleErrorDeg": 0.0036164683649375917,
+            "qualified": true
+          },
+          "terrain": {
+            "ray": [
+              0.0,
+              -0.99026805,
+              -0.13917322
+            ],
+            "actualPitch": 82.0,
+            "actualYaw": -180.0,
+            "angleErrorDeg": 0.0036164683649375917,
+            "qualified": true
+          }
+        },
+        "terrainPassRayConfirmed": true
+      },
+      "6392": {
+        "actual": [
+          0.0655,
+          173.1855,
+          -6392.1965,
+          82.0,
+          -180.0
+        ],
+        "frame": 5169,
+        "capture": "runs\\20261130-192800-candidate-1b5c0\\quality-capture\\north-6392.png",
+        "sha256": "7bfb0b1c5df316185af3107c0ce7b10955902521202e7bd59a73847b0160d676",
+        "imageSize": [
+          854,
+          480
+        ],
+        "nonuniform": true,
+        "poseQualified": true,
+        "distanceError": 0.19650000000001455,
+        "nearBatchCount": 12,
+        "skippedQueries": 0,
+        "returnedResults": 12,
+        "allSubmittedResolved": true,
+        "positiveCount": 12,
+        "passedRegionOrigins": [
+          [
+            0,
+            0,
+            -6400
+          ],
+          [
+            0,
+            0,
+            -6528
+          ],
+          [
+            -128,
+            0,
+            -6400
+          ],
+          [
+            -128,
+            0,
+            -6528
+          ],
+          [
+            -128,
+            0,
+            -6528
+          ],
+          [
+            -128,
+            0,
+            -6400
+          ],
+          [
+            0,
+            0,
+            -6528
+          ],
+          [
+            0,
+            0,
+            -6400
+          ],
+          [
+            -128,
+            0,
+            -6528
+          ],
+          [
+            -128,
+            0,
+            -6400
+          ],
+          [
+            0,
+            0,
+            -6528
+          ],
+          [
+            0,
+            0,
+            -6400
+          ]
+        ],
+        "rawEndPitchYaw": [
+          82.0,
+          -180.0
+        ],
+        "geometryPipelineCounts": {
+          "worldPasses": 3,
+          "shipPasses": 3,
+          "boundRegions": 44,
+          "allDraws": 44,
+          "nearDraws": 12,
+          "skipped": 0
+        },
+        "rawVSOrientationBeforeCull": [
+          8.644,
+          -180.276
+        ],
+        "worldSpaceRays": {
+          "beforeCullControl": {
+            "ray": [
+              3e-08,
+              -0.99026781,
+              -0.13917428
+            ],
+            "actualPitch": 81.9999,
+            "actualYaw": -180.0,
+            "angleErrorDeg": 0.024594892953550187,
+            "qualified": true
+          },
+          "cull": {
+            "ray": [
+              0.0,
+              -0.99026805,
+              -0.13917322
+            ],
+            "actualPitch": 82.0,
+            "actualYaw": -180.0,
+            "angleErrorDeg": 0.0036164683649375917,
+            "qualified": true
+          },
+          "world": {
+            "ray": [
+              0.0,
+              -0.99026805,
+              -0.13917322
+            ],
+            "actualPitch": 82.0,
+            "actualYaw": -180.0,
+            "angleErrorDeg": 0.0036164683649375917,
+            "qualified": true
+          },
+          "terrain": {
+            "ray": [
+              0.0,
+              -0.99026805,
+              -0.13917322
+            ],
+            "actualPitch": 82.0,
+            "actualYaw": -180.0,
+            "angleErrorDeg": 0.0036164683649375917,
+            "qualified": true
+          }
+        },
+        "terrainPassRayConfirmed": true
+      },
+      "7000": {
+        "actual": [
+          0.0812,
+          173.2613,
+          -7002.9629,
+          8.0,
+          -180.0
+        ],
+        "frame": 5852,
+        "capture": "runs\\20261130-192800-candidate-1b5c0\\quality-capture\\north-7000.png",
+        "sha256": "e6a0b1e77087d9011b8e052d1593aa7da8fdc63fc8c83df1feb92311fcc317be",
+        "imageSize": [
+          854,
+          480
+        ],
+        "nonuniform": true,
+        "poseQualified": true,
+        "distanceError": 2.9629000000004453,
+        "nearBatchCount": 0,
+        "skippedQueries": 0,
+        "returnedResults": 0,
+        "allSubmittedResolved": true,
+        "positiveCount": 0,
+        "passedRegionOrigins": [],
+        "rawEndPitchYaw": [
+          8.0,
+          -180.0
+        ],
+        "geometryPipelineCounts": {
+          "worldPasses": 3,
+          "shipPasses": 3,
+          "boundRegions": 0,
+          "allDraws": 0,
+          "nearDraws": 0,
+          "skipped": 0
+        },
+        "rawVSOrientationBeforeCull": [
+          8.962,
+          -180.337
+        ],
+        "worldSpaceRays": {
+          "beforeCullControl": {
+            "ray": [
+              -8.8e-07,
+              -0.13930535,
+              -0.99024957
+            ],
+            "actualPitch": 8.0077,
+            "actualYaw": 179.9999,
+            "angleErrorDeg": 0.0,
+            "qualified": true
+          },
+          "cull": {
+            "ray": [
+              0.0,
+              -0.13917309,
+              -0.99026811
+            ],
+            "actualPitch": 8.0,
+            "actualYaw": -180.0,
+            "angleErrorDeg": 0.0,
+            "qualified": true
+          },
+          "world": {
+            "ray": [
+              0.0,
+              -0.13917309,
+              -0.99026811
+            ],
+            "actualPitch": 8.0,
+            "actualYaw": -180.0,
+            "angleErrorDeg": 0.0,
+            "qualified": true
+          },
+          "terrain": {
+            "ray": [
+              0.0,
+              -0.13917309,
+              -0.99026811
+            ],
+            "actualPitch": 8.0,
+            "actualYaw": -180.0,
+            "angleErrorDeg": 0.0,
+            "qualified": true
+          }
+        },
+        "terrainPassRayConfirmed": true
+      }
+    },
+    "allStationCamerasValid": true,
+    "allQueriesAccountedFor": true,
+    "firstObservedPositiveNearDrawInEachLowLeg": [
+      3520,
+      6120
+    ],
+    "positiveNearTerrainObservedInBothLegs": true,
+    "restrainedConclusion": "A positive query proves samples passed in one horizontally bounded, below-flight-level terrain batch; it does not identify every pixel in the final screenshot.",
+    "measuredFlightY": [
+      169.9228,
+      170.0787
+    ],
+    "terrainPassRayConfirmedEveryStation": true
+  },
+  "candidate": {
+    "path": "runs\\20261130-193157-candidate-4f666",
+    "meta": {
+      "probe": "f2216365ecf86ee4e5d17eef97b08df95621a4c7741e38813a9f8901633d232c",
+      "companionSha": "6656c1edf37fa042e860e093408100f6a9af90b1502c44317376d78ac6b640d4",
+      "optionsSha256": "14b66711bff57d521d5358eebcffd2d8273f884ab910e67721f256e02d3666ff",
+      "dhConfigSha256": "b5b335c2a41752d8c299a89c7d22ce40e72ad937aefeead34c473806af88caeb",
+      "planeSha256": "77eb87bd2db58352258d1a674660c0ba58c30dd35d280054c0b69de6959795a2",
+      "templateSha256": "8799d65b99d28d9fcad407b0300e67dffd4587958c006dc56413b6a805b0382e",
+      "terrainProvenance": "0a4a48e8ac0a81e60dbd8a97bae253a9d01da0fbfbe89862c02d3bee3c79d376/disk",
+      "regime": "disk",
+      "viewDistance": 13,
+      "distant": 256,
+      "options": {
+        "renderDistance": "13",
+        "simulationDistance": "6",
+        "enableVsync": "true",
+        "maxFps": "120",
+        "graphicsMode": "1",
+        "resourcePacks": "[\"vanilla\",\"pfm-asset-resources\",\"mod_resources\",\"programmer_art\",\"create:legacy_copper\"]"
+      },
+      "sparkBackgroundProfiler": false,
+      "jarSha256": "bf2daafad48d6392f301a2b7057e4d80538baba5e59c5662ce25194d0626911f"
+    },
+    "ap2Diagnostic": {
+      "sampling": "every 32nd DH provider",
+      "shapesSha": "4b7520b0b2850d7dd0768e1176d3db29f366d0d90b992c658251429d80ca37e7",
+      "definitionsSha": "9a9304090c37035ca40ca3e4163742054dd27fc8c73de37beea56f33aa60c737"
+    },
+    "routeQualified": true,
+    "routeCycles": [
+      {
+        "downSamplesMounted": true,
+        "lowSamplesMounted": true,
+        "upSamplesMounted": true,
+        "highSamplesMounted": true,
+        "downToLow": true,
+        "lowReached": true,
+        "upToHigh": true,
+        "highSustained": true,
+        "gateRoundTrip": true
+      },
+      {
+        "downSamplesMounted": true,
+        "lowSamplesMounted": true,
+        "upSamplesMounted": true,
+        "highSamplesMounted": true,
+        "downToLow": true,
+        "lowReached": true,
+        "upToHigh": true,
+        "highSustained": true,
+        "gateRoundTrip": true
+      }
+    ],
+    "stations": {
+      "3240": {
+        "actual": [
+          -0.0679,
+          173.0579,
+          -3241.9243,
+          8.0,
+          -180.0
+        ],
+        "frame": 1026,
+        "capture": "runs\\20261130-193157-candidate-4f666\\quality-capture\\north-3240.png",
+        "sha256": "9709032a077a9128767bcd52ce33b75470075e6507210ec5258a06a2b7048360",
+        "imageSize": [
+          854,
+          480
+        ],
+        "nonuniform": true,
+        "poseQualified": true,
+        "distanceError": 1.9243000000001302,
+        "nearBatchCount": 0,
+        "skippedQueries": 0,
+        "returnedResults": 0,
+        "allSubmittedResolved": true,
+        "positiveCount": 0,
+        "passedRegionOrigins": [],
+        "rawEndPitchYaw": [
+          8.0,
+          -180.0
+        ],
+        "geometryPipelineCounts": {
+          "worldPasses": 3,
+          "shipPasses": 3,
+          "boundRegions": 0,
+          "allDraws": 0,
+          "nearDraws": 0,
+          "skipped": 0
+        },
+        "rawVSOrientationBeforeCull": [
+          8.148,
+          -179.761
+        ],
+        "worldSpaceRays": {
+          "beforeCullControl": {
+            "ray": [
+              9e-08,
+              -0.13916649,
+              -0.99026895
+            ],
+            "actualPitch": 7.9996,
+            "actualYaw": -180.0,
+            "angleErrorDeg": 0.017638490548063702,
+            "qualified": true
+          },
+          "cull": {
+            "ray": [
+              0.0,
+              -0.13917309,
+              -0.99026811
+            ],
+            "actualPitch": 8.0,
+            "actualYaw": -180.0,
+            "angleErrorDeg": 0.0,
+            "qualified": true
+          },
+          "world": {
+            "ray": [
+              0.0,
+              -0.13917309,
+              -0.99026811
+            ],
+            "actualPitch": 8.0,
+            "actualYaw": -180.0,
+            "angleErrorDeg": 0.0,
+            "qualified": true
+          },
+          "terrain": {
+            "ray": [
+              0.0,
+              -0.13917309,
+              -0.99026811
+            ],
+            "actualPitch": 8.0,
+            "actualYaw": -180.0,
+            "angleErrorDeg": 0.0,
+            "qualified": true
+          }
+        },
+        "terrainPassRayConfirmed": true
+      },
+      "3520": {
+        "actual": [
+          -0.0679,
+          172.982,
+          -3520.1591,
+          82.0,
+          -180.0
+        ],
+        "frame": 1234,
+        "capture": "runs\\20261130-193157-candidate-4f666\\quality-capture\\north-3520.png",
+        "sha256": "c3840f501965b091bff42fb3eb11be629c22569037b3f7d9a0df09e4d70fd6fa",
+        "imageSize": [
+          854,
+          480
+        ],
+        "nonuniform": true,
+        "poseQualified": true,
+        "distanceError": 0.15909999999985303,
+        "nearBatchCount": 12,
+        "skippedQueries": 0,
+        "returnedResults": 12,
+        "allSubmittedResolved": true,
+        "positiveCount": 12,
+        "passedRegionOrigins": [
+          [
+            -128,
+            0,
+            -3584
+          ],
+          [
+            0,
+            0,
+            -3584
+          ],
+          [
+            -128,
+            0,
+            -3712
+          ],
+          [
+            0,
+            0,
+            -3712
+          ],
+          [
+            0,
+            0,
+            -3712
+          ],
+          [
+            -128,
+            0,
+            -3712
+          ],
+          [
+            0,
+            0,
+            -3584
+          ],
+          [
+            -128,
+            0,
+            -3584
+          ],
+          [
+            0,
+            0,
+            -3712
+          ],
+          [
+            -128,
+            0,
+            -3712
+          ],
+          [
+            0,
+            0,
+            -3584
+          ],
+          [
+            -128,
+            0,
+            -3584
+          ]
+        ],
+        "rawEndPitchYaw": [
+          82.0,
+          -180.0
+        ],
+        "geometryPipelineCounts": {
+          "worldPasses": 3,
+          "shipPasses": 3,
+          "boundRegions": 18,
+          "allDraws": 18,
+          "nearDraws": 12,
+          "skipped": 0
+        },
+        "rawVSOrientationBeforeCull": [
+          8.148,
+          -179.761
+        ],
+        "worldSpaceRays": {
+          "beforeCullControl": {
+            "ray": [
+              -7.39e-06,
+              -0.99029613,
+              -0.13897312
+            ],
+            "actualPitch": 82.0116,
+            "actualYaw": 179.997,
+            "angleErrorDeg": 0.01695841908531208,
+            "qualified": true
+          },
+          "cull": {
+            "ray": [
+              0.0,
+              -0.99026805,
+              -0.13917322
+            ],
+            "actualPitch": 82.0,
+            "actualYaw": -180.0,
+            "angleErrorDeg": 0.0036164683649375917,
+            "qualified": true
+          },
+          "world": {
+            "ray": [
+              0.0,
+              -0.99026805,
+              -0.13917322
+            ],
+            "actualPitch": 82.0,
+            "actualYaw": -180.0,
+            "angleErrorDeg": 0.0036164683649375917,
+            "qualified": true
+          },
+          "terrain": {
+            "ray": [
+              0.0,
+              -0.99026805,
+              -0.13917322
+            ],
+            "actualPitch": 82.0,
+            "actualYaw": -180.0,
+            "angleErrorDeg": 0.0036164683649375917,
+            "qualified": true
+          }
+        },
+        "terrainPassRayConfirmed": true
+      },
+      "3552": {
+        "actual": [
+          -0.0679,
+          173.0151,
+          -3552.3842,
+          82.0,
+          -180.0
+        ],
+        "frame": 1325,
+        "capture": "runs\\20261130-193157-candidate-4f666\\quality-capture\\north-3552.png",
+        "sha256": "1c10a9ab10636063c0d0ccb900d8f88bc0807ab9db8f720e1b77d8ee6bcaa62b",
+        "imageSize": [
+          854,
+          480
+        ],
+        "nonuniform": true,
+        "poseQualified": true,
+        "distanceError": 0.38419999999996435,
+        "nearBatchCount": 12,
+        "skippedQueries": 0,
+        "returnedResults": 12,
+        "allSubmittedResolved": true,
+        "positiveCount": 12,
+        "passedRegionOrigins": [
+          [
+            -128,
+            0,
+            -3584
+          ],
+          [
+            0,
+            0,
+            -3584
+          ],
+          [
+            -128,
+            0,
+            -3712
+          ],
+          [
+            0,
+            0,
+            -3712
+          ],
+          [
+            0,
+            0,
+            -3712
+          ],
+          [
+            -128,
+            0,
+            -3712
+          ],
+          [
+            0,
+            0,
+            -3584
+          ],
+          [
+            -128,
+            0,
+            -3584
+          ],
+          [
+            0,
+            0,
+            -3712
+          ],
+          [
+            -128,
+            0,
+            -3712
+          ],
+          [
+            0,
+            0,
+            -3584
+          ],
+          [
+            -128,
+            0,
+            -3584
+          ]
+        ],
+        "rawEndPitchYaw": [
+          82.0,
+          -180.0
+        ],
+        "geometryPipelineCounts": {
+          "worldPasses": 3,
+          "shipPasses": 3,
+          "boundRegions": 31,
+          "allDraws": 31,
+          "nearDraws": 12,
+          "skipped": 0
+        },
+        "rawVSOrientationBeforeCull": [
+          8.148,
+          -179.761
+        ],
+        "worldSpaceRays": {
+          "beforeCullControl": {
+            "ray": [
+              -7.3e-07,
+              -0.99027139,
+              -0.13914925
+            ],
+            "actualPitch": 82.0014,
+            "actualYaw": 179.9997,
+            "angleErrorDeg": 0.014145422293060107,
+            "qualified": true
+          },
+          "cull": {
+            "ray": [
+              0.0,
+              -0.99026805,
+              -0.13917322
+            ],
+            "actualPitch": 82.0,
+            "actualYaw": -180.0,
+            "angleErrorDeg": 0.0036164683649375917,
+            "qualified": true
+          },
+          "world": {
+            "ray": [
+              0.0,
+              -0.99026805,
+              -0.13917322
+            ],
+            "actualPitch": 82.0,
+            "actualYaw": -180.0,
+            "angleErrorDeg": 0.0036164683649375917,
+            "qualified": true
+          },
+          "terrain": {
+            "ray": [
+              0.0,
+              -0.99026805,
+              -0.13917322
+            ],
+            "actualPitch": 82.0,
+            "actualYaw": -180.0,
+            "angleErrorDeg": 0.0036164683649375917,
+            "qualified": true
+          }
+        },
+        "terrainPassRayConfirmed": true
+      },
+      "3632": {
+        "actual": [
+          -0.0679,
+          173.0568,
+          -3632.2403,
+          82.0,
+          -180.0
+        ],
+        "frame": 1619,
+        "capture": "runs\\20261130-193157-candidate-4f666\\quality-capture\\north-3632.png",
+        "sha256": "9d14f3fd7879d5e9fc24775c833e369c888f5749bb23ed2893926873e5c70db6",
+        "imageSize": [
+          854,
+          480
+        ],
+        "nonuniform": true,
+        "poseQualified": true,
+        "distanceError": 0.2402999999999338,
+        "nearBatchCount": 18,
+        "skippedQueries": 0,
+        "returnedResults": 18,
+        "allSubmittedResolved": true,
+        "positiveCount": 18,
+        "passedRegionOrigins": [
+          [
+            -128,
+            0,
+            -3712
+          ],
+          [
+            0,
+            0,
+            -3712
+          ],
+          [
+            -128,
+            0,
+            -3584
+          ],
+          [
+            -128,
+            0,
+            -3840
+          ],
+          [
+            0,
+            0,
+            -3584
+          ],
+          [
+            0,
+            0,
+            -3840
+          ],
+          [
+            0,
+            0,
+            -3840
+          ],
+          [
+            0,
+            0,
+            -3584
+          ],
+          [
+            -128,
+            0,
+            -3840
+          ],
+          [
+            -128,
+            0,
+            -3584
+          ],
+          [
+            0,
+            0,
+            -3712
+          ],
+          [
+            -128,
+            0,
+            -3712
+          ],
+          [
+            0,
+            0,
+            -3840
+          ],
+          [
+            0,
+            0,
+            -3584
+          ],
+          [
+            -128,
+            0,
+            -3840
+          ],
+          [
+            -128,
+            0,
+            -3584
+          ],
+          [
+            0,
+            0,
+            -3712
+          ],
+          [
+            -128,
+            0,
+            -3712
+          ]
+        ],
+        "rawEndPitchYaw": [
+          82.0,
+          -180.0
+        ],
+        "geometryPipelineCounts": {
+          "worldPasses": 3,
+          "shipPasses": 3,
+          "boundRegions": 36,
+          "allDraws": 36,
+          "nearDraws": 18,
+          "skipped": 0
+        },
+        "rawVSOrientationBeforeCull": [
+          8.148,
+          -179.761
+        ],
+        "worldSpaceRays": {
+          "beforeCullControl": {
+            "ray": [
+              1.37e-06,
+              -0.99026269,
+              -0.13921073
+            ],
+            "actualPitch": 81.9978,
+            "actualYaw": -179.9994,
+            "angleErrorDeg": 0.024233589050799784,
+            "qualified": true
+          },
+          "cull": {
+            "ray": [
+              0.0,
+              -0.99026805,
+              -0.13917322
+            ],
+            "actualPitch": 82.0,
+            "actualYaw": -180.0,
+            "angleErrorDeg": 0.0036164683649375917,
+            "qualified": true
+          },
+          "world": {
+            "ray": [
+              0.0,
+              -0.99026805,
+              -0.13917322
+            ],
+            "actualPitch": 82.0,
+            "actualYaw": -180.0,
+            "angleErrorDeg": 0.0036164683649375917,
+            "qualified": true
+          },
+          "terrain": {
+            "ray": [
+              0.0,
+              -0.99026805,
+              -0.13917322
+            ],
+            "actualPitch": 82.0,
+            "actualYaw": -180.0,
+            "angleErrorDeg": 0.0036164683649375917,
+            "qualified": true
+          }
+        },
+        "terrainPassRayConfirmed": true
+      },
+      "3792": {
+        "actual": [
+          -0.0679,
+          173.057,
+          -3792.3105,
+          82.0,
+          -180.0
+        ],
+        "frame": 2447,
+        "capture": "runs\\20261130-193157-candidate-4f666\\quality-capture\\north-3792.png",
+        "sha256": "0bfeac37047cdcb1722875fa37cf5c626334ed5e696c1d8de3fccdd10d110958",
+        "imageSize": [
+          854,
+          480
+        ],
+        "nonuniform": true,
+        "poseQualified": true,
+        "distanceError": 0.3105000000000473,
+        "nearBatchCount": 12,
+        "skippedQueries": 0,
+        "returnedResults": 12,
+        "allSubmittedResolved": true,
+        "positiveCount": 12,
+        "passedRegionOrigins": [
+          [
+            -128,
+            0,
+            -3840
+          ],
+          [
+            0,
+            0,
+            -3840
+          ],
+          [
+            -128,
+            0,
+            -3968
+          ],
+          [
+            0,
+            0,
+            -3968
+          ],
+          [
+            0,
+            0,
+            -3968
+          ],
+          [
+            -128,
+            0,
+            -3968
+          ],
+          [
+            0,
+            0,
+            -3840
+          ],
+          [
+            -128,
+            0,
+            -3840
+          ],
+          [
+            0,
+            0,
+            -3968
+          ],
+          [
+            -128,
+            0,
+            -3968
+          ],
+          [
+            0,
+            0,
+            -3840
+          ],
+          [
+            -128,
+            0,
+            -3840
+          ]
+        ],
+        "rawEndPitchYaw": [
+          82.0,
+          -180.0
+        ],
+        "geometryPipelineCounts": {
+          "worldPasses": 3,
+          "shipPasses": 3,
+          "boundRegions": 40,
+          "allDraws": 40,
+          "nearDraws": 12,
+          "skipped": 0
+        },
+        "rawVSOrientationBeforeCull": [
+          8.148,
+          -179.761
+        ],
+        "worldSpaceRays": {
+          "beforeCullControl": {
+            "ray": [
+              3e-08,
+              -0.99026781,
+              -0.13917428
+            ],
+            "actualPitch": 81.9999,
+            "actualYaw": -180.0,
+            "angleErrorDeg": 0.024594892953550187,
+            "qualified": true
+          },
+          "cull": {
+            "ray": [
+              0.0,
+              -0.99026805,
+              -0.13917322
+            ],
+            "actualPitch": 82.0,
+            "actualYaw": -180.0,
+            "angleErrorDeg": 0.0036164683649375917,
+            "qualified": true
+          },
+          "world": {
+            "ray": [
+              0.0,
+              -0.99026805,
+              -0.13917322
+            ],
+            "actualPitch": 82.0,
+            "actualYaw": -180.0,
+            "angleErrorDeg": 0.0036164683649375917,
+            "qualified": true
+          },
+          "terrain": {
+            "ray": [
+              0.0,
+              -0.99026805,
+              -0.13917322
+            ],
+            "actualPitch": 82.0,
+            "actualYaw": -180.0,
+            "angleErrorDeg": 0.0036164683649375917,
+            "qualified": true
+          }
+        },
+        "terrainPassRayConfirmed": true
+      },
+      "4400": {
+        "actual": [
+          -0.0763,
+          173.1309,
+          -4403.0621,
+          8.0,
+          -180.0
+        ],
+        "frame": 3088,
+        "capture": "runs\\20261130-193157-candidate-4f666\\quality-capture\\north-4400.png",
+        "sha256": "5584a5ffa7b2d6721a6884a9d6f2d965f72fd14acb361b4ac28a999e7f87d339",
+        "imageSize": [
+          854,
+          480
+        ],
+        "nonuniform": true,
+        "poseQualified": true,
+        "distanceError": 3.0621000000001004,
+        "nearBatchCount": 0,
+        "skippedQueries": 0,
+        "returnedResults": 0,
+        "allSubmittedResolved": true,
+        "positiveCount": 0,
+        "passedRegionOrigins": [],
+        "rawEndPitchYaw": [
+          8.0,
+          -180.0
+        ],
+        "geometryPipelineCounts": {
+          "worldPasses": 3,
+          "shipPasses": 3,
+          "boundRegions": 0,
+          "allDraws": 0,
+          "nearDraws": 0,
+          "skipped": 0
+        },
+        "rawVSOrientationBeforeCull": [
+          8.457,
+          -179.729
+        ],
+        "worldSpaceRays": {
+          "beforeCullControl": {
+            "ray": [
+              -8.9e-07,
+              -0.13930713,
+              -0.99024916
+            ],
+            "actualPitch": 8.0078,
+            "actualYaw": 179.9999,
+            "angleErrorDeg": 0.02166445655571299,
+            "qualified": true
+          },
+          "cull": {
+            "ray": [
+              0.0,
+              -0.13917309,
+              -0.99026811
+            ],
+            "actualPitch": 8.0,
+            "actualYaw": -180.0,
+            "angleErrorDeg": 0.0,
+            "qualified": true
+          },
+          "world": {
+            "ray": [
+              0.0,
+              -0.13917309,
+              -0.99026811
+            ],
+            "actualPitch": 8.0,
+            "actualYaw": -180.0,
+            "angleErrorDeg": 0.0,
+            "qualified": true
+          },
+          "terrain": {
+            "ray": [
+              0.0,
+              -0.13917309,
+              -0.99026811
+            ],
+            "actualPitch": 8.0,
+            "actualYaw": -180.0,
+            "angleErrorDeg": 0.0,
+            "qualified": true
+          }
+        },
+        "terrainPassRayConfirmed": true
+      },
+      "6120": {
+        "actual": [
+          -0.0763,
+          173.0624,
+          -6120.3235,
+          82.0,
+          -180.0
+        ],
+        "frame": 4236,
+        "capture": "runs\\20261130-193157-candidate-4f666\\quality-capture\\north-6120.png",
+        "sha256": "fda9ea3afa2e82761253b7d82bc8e90c4733a3ea1a3e1d39c6f279ff28e3261b",
+        "imageSize": [
+          854,
+          480
+        ],
+        "nonuniform": true,
+        "poseQualified": true,
+        "distanceError": 0.323500000000422,
+        "nearBatchCount": 12,
+        "skippedQueries": 0,
+        "returnedResults": 12,
+        "allSubmittedResolved": true,
+        "positiveCount": 12,
+        "passedRegionOrigins": [
+          [
+            -128,
+            0,
+            -6144
+          ],
+          [
+            0,
+            0,
+            -6144
+          ],
+          [
+            -128,
+            0,
+            -6272
+          ],
+          [
+            0,
+            0,
+            -6272
+          ],
+          [
+            0,
+            0,
+            -6272
+          ],
+          [
+            -128,
+            0,
+            -6272
+          ],
+          [
+            0,
+            0,
+            -6144
+          ],
+          [
+            -128,
+            0,
+            -6144
+          ],
+          [
+            0,
+            0,
+            -6272
+          ],
+          [
+            -128,
+            0,
+            -6272
+          ],
+          [
+            0,
+            0,
+            -6144
+          ],
+          [
+            -128,
+            0,
+            -6144
+          ]
+        ],
+        "rawEndPitchYaw": [
+          82.0,
+          -180.0
+        ],
+        "geometryPipelineCounts": {
+          "worldPasses": 3,
+          "shipPasses": 3,
+          "boundRegions": 24,
+          "allDraws": 24,
+          "nearDraws": 12,
+          "skipped": 0
+        },
+        "rawVSOrientationBeforeCull": [
+          8.457,
+          -179.729
+        ],
+        "worldSpaceRays": {
+          "beforeCullControl": {
+            "ray": [
+              -7.32e-06,
+              -0.99029595,
+              -0.13897526
+            ],
+            "actualPitch": 82.0115,
+            "actualYaw": 179.997,
+            "angleErrorDeg": 0.0,
+            "qualified": true
+          },
+          "cull": {
+            "ray": [
+              0.0,
+              -0.99026805,
+              -0.13917322
+            ],
+            "actualPitch": 82.0,
+            "actualYaw": -180.0,
+            "angleErrorDeg": 0.0036164683649375917,
+            "qualified": true
+          },
+          "world": {
+            "ray": [
+              0.0,
+              -0.99026805,
+              -0.13917322
+            ],
+            "actualPitch": 82.0,
+            "actualYaw": -180.0,
+            "angleErrorDeg": 0.0036164683649375917,
+            "qualified": true
+          },
+          "terrain": {
+            "ray": [
+              0.0,
+              -0.99026805,
+              -0.13917322
+            ],
+            "actualPitch": 82.0,
+            "actualYaw": -180.0,
+            "angleErrorDeg": 0.0036164683649375917,
+            "qualified": true
+          }
+        },
+        "terrainPassRayConfirmed": true
+      },
+      "6152": {
+        "actual": [
+          -0.0763,
+          173.0952,
+          -6152.3229,
+          82.0,
+          -180.0
+        ],
+        "frame": 4388,
+        "capture": "runs\\20261130-193157-candidate-4f666\\quality-capture\\north-6152.png",
+        "sha256": "61c86dde2335909fe45477cbe7850702727a438cb549b144d05e6886d952f8e2",
+        "imageSize": [
+          854,
+          480
+        ],
+        "nonuniform": true,
+        "poseQualified": true,
+        "distanceError": 0.32290000000011787,
+        "nearBatchCount": 12,
+        "skippedQueries": 0,
+        "returnedResults": 12,
+        "allSubmittedResolved": true,
+        "positiveCount": 12,
+        "passedRegionOrigins": [
+          [
+            -128,
+            0,
+            -6272
+          ],
+          [
+            -128,
+            0,
+            -6144
+          ],
+          [
+            0,
+            0,
+            -6272
+          ],
+          [
+            0,
+            0,
+            -6144
+          ],
+          [
+            0,
+            0,
+            -6144
+          ],
+          [
+            0,
+            0,
+            -6272
+          ],
+          [
+            -128,
+            0,
+            -6144
+          ],
+          [
+            -128,
+            0,
+            -6272
+          ],
+          [
+            0,
+            0,
+            -6144
+          ],
+          [
+            0,
+            0,
+            -6272
+          ],
+          [
+            -128,
+            0,
+            -6144
+          ],
+          [
+            -128,
+            0,
+            -6272
+          ]
+        ],
+        "rawEndPitchYaw": [
+          82.0,
+          -180.0
+        ],
+        "geometryPipelineCounts": {
+          "worldPasses": 3,
+          "shipPasses": 3,
+          "boundRegions": 27,
+          "allDraws": 27,
+          "nearDraws": 12,
+          "skipped": 0
+        },
+        "rawVSOrientationBeforeCull": [
+          8.457,
+          -179.729
+        ],
+        "worldSpaceRays": {
+          "beforeCullControl": {
+            "ray": [
+              -7.4e-07,
+              -0.99027145,
+              -0.13914931
+            ],
+            "actualPitch": 82.0014,
+            "actualYaw": 179.9997,
+            "angleErrorDeg": 0.0,
+            "qualified": true
+          },
+          "cull": {
+            "ray": [
+              0.0,
+              -0.99026805,
+              -0.13917322
+            ],
+            "actualPitch": 82.0,
+            "actualYaw": -180.0,
+            "angleErrorDeg": 0.0036164683649375917,
+            "qualified": true
+          },
+          "world": {
+            "ray": [
+              0.0,
+              -0.99026805,
+              -0.13917322
+            ],
+            "actualPitch": 82.0,
+            "actualYaw": -180.0,
+            "angleErrorDeg": 0.0036164683649375917,
+            "qualified": true
+          },
+          "terrain": {
+            "ray": [
+              0.0,
+              -0.99026805,
+              -0.13917322
+            ],
+            "actualPitch": 82.0,
+            "actualYaw": -180.0,
+            "angleErrorDeg": 0.0036164683649375917,
+            "qualified": true
+          }
+        },
+        "terrainPassRayConfirmed": true
+      },
+      "6232": {
+        "actual": [
+          -0.0763,
+          173.137,
+          -6232.2755,
+          82.0,
+          -180.0
+        ],
+        "frame": 4804,
+        "capture": "runs\\20261130-193157-candidate-4f666\\quality-capture\\north-6232.png",
+        "sha256": "967f64260b5fc5d20c32e0f0976172029e23f7e83c355ab5ed43403944ab2175",
+        "imageSize": [
+          854,
+          480
+        ],
+        "nonuniform": true,
+        "poseQualified": true,
+        "distanceError": 0.27549999999973807,
+        "nearBatchCount": 12,
+        "skippedQueries": 0,
+        "returnedResults": 12,
+        "allSubmittedResolved": true,
+        "positiveCount": 12,
+        "passedRegionOrigins": [
+          [
+            -128,
+            0,
+            -6272
+          ],
+          [
+            0,
+            0,
+            -6272
+          ],
+          [
+            -128,
+            0,
+            -6400
+          ],
+          [
+            0,
+            0,
+            -6400
+          ],
+          [
+            0,
+            0,
+            -6400
+          ],
+          [
+            -128,
+            0,
+            -6400
+          ],
+          [
+            0,
+            0,
+            -6272
+          ],
+          [
+            -128,
+            0,
+            -6272
+          ],
+          [
+            0,
+            0,
+            -6400
+          ],
+          [
+            -128,
+            0,
+            -6400
+          ],
+          [
+            0,
+            0,
+            -6272
+          ],
+          [
+            -128,
+            0,
+            -6272
+          ]
+        ],
+        "rawEndPitchYaw": [
+          82.0,
+          -180.0
+        ],
+        "geometryPipelineCounts": {
+          "worldPasses": 3,
+          "shipPasses": 3,
+          "boundRegions": 42,
+          "allDraws": 42,
+          "nearDraws": 12,
+          "skipped": 0
+        },
+        "rawVSOrientationBeforeCull": [
+          8.457,
+          -179.729
+        ],
+        "worldSpaceRays": {
+          "beforeCullControl": {
+            "ray": [
+              1.37e-06,
+              -0.99026269,
+              -0.13921076
+            ],
+            "actualPitch": 81.9978,
+            "actualYaw": -179.9994,
+            "angleErrorDeg": 0.023661237008505386,
+            "qualified": true
+          },
+          "cull": {
+            "ray": [
+              0.0,
+              -0.99026805,
+              -0.13917322
+            ],
+            "actualPitch": 82.0,
+            "actualYaw": -180.0,
+            "angleErrorDeg": 0.0036164683649375917,
+            "qualified": true
+          },
+          "world": {
+            "ray": [
+              0.0,
+              -0.99026805,
+              -0.13917322
+            ],
+            "actualPitch": 82.0,
+            "actualYaw": -180.0,
+            "angleErrorDeg": 0.0036164683649375917,
+            "qualified": true
+          },
+          "terrain": {
+            "ray": [
+              0.0,
+              -0.99026805,
+              -0.13917322
+            ],
+            "actualPitch": 82.0,
+            "actualYaw": -180.0,
+            "angleErrorDeg": 0.0036164683649375917,
+            "qualified": true
+          }
+        },
+        "terrainPassRayConfirmed": true
+      },
+      "6392": {
+        "actual": [
+          -0.0763,
+          173.1372,
+          -6392.6561,
+          82.0,
+          -180.0
+        ],
+        "frame": 5687,
+        "capture": "runs\\20261130-193157-candidate-4f666\\quality-capture\\north-6392.png",
+        "sha256": "0dd115219563f12f9c5f41fa662b892bb8697133ea41645d20569dc56c43d2a3",
+        "imageSize": [
+          854,
+          480
+        ],
+        "nonuniform": true,
+        "poseQualified": true,
+        "distanceError": 0.6561000000001513,
+        "nearBatchCount": 12,
+        "skippedQueries": 0,
+        "returnedResults": 12,
+        "allSubmittedResolved": true,
+        "positiveCount": 12,
+        "passedRegionOrigins": [
+          [
+            -128,
+            0,
+            -6400
+          ],
+          [
+            -128,
+            0,
+            -6528
+          ],
+          [
+            0,
+            0,
+            -6400
+          ],
+          [
+            0,
+            0,
+            -6528
+          ],
+          [
+            0,
+            0,
+            -6528
+          ],
+          [
+            0,
+            0,
+            -6400
+          ],
+          [
+            -128,
+            0,
+            -6528
+          ],
+          [
+            -128,
+            0,
+            -6400
+          ],
+          [
+            0,
+            0,
+            -6528
+          ],
+          [
+            0,
+            0,
+            -6400
+          ],
+          [
+            -128,
+            0,
+            -6528
+          ],
+          [
+            -128,
+            0,
+            -6400
+          ]
+        ],
+        "rawEndPitchYaw": [
+          82.0,
+          -180.0
+        ],
+        "geometryPipelineCounts": {
+          "worldPasses": 3,
+          "shipPasses": 3,
+          "boundRegions": 36,
+          "allDraws": 36,
+          "nearDraws": 12,
+          "skipped": 0
+        },
+        "rawVSOrientationBeforeCull": [
+          8.457,
+          -179.729
+        ],
+        "worldSpaceRays": {
+          "beforeCullControl": {
+            "ray": [
+              3e-08,
+              -0.99026781,
+              -0.13917428
+            ],
+            "actualPitch": 81.9999,
+            "actualYaw": -180.0,
+            "angleErrorDeg": 0.024594892953550187,
+            "qualified": true
+          },
+          "cull": {
+            "ray": [
+              0.0,
+              -0.99026805,
+              -0.13917322
+            ],
+            "actualPitch": 82.0,
+            "actualYaw": -180.0,
+            "angleErrorDeg": 0.0036164683649375917,
+            "qualified": true
+          },
+          "world": {
+            "ray": [
+              0.0,
+              -0.99026805,
+              -0.13917322
+            ],
+            "actualPitch": 82.0,
+            "actualYaw": -180.0,
+            "angleErrorDeg": 0.0036164683649375917,
+            "qualified": true
+          },
+          "terrain": {
+            "ray": [
+              0.0,
+              -0.99026805,
+              -0.13917322
+            ],
+            "actualPitch": 82.0,
+            "actualYaw": -180.0,
+            "angleErrorDeg": 0.0036164683649375917,
+            "qualified": true
+          }
+        },
+        "terrainPassRayConfirmed": true
+      },
+      "7000": {
+        "actual": [
+          -0.2123,
+          173.0924,
+          -7002.4572,
+          8.0,
+          -180.0
+        ],
+        "frame": 6367,
+        "capture": "runs\\20261130-193157-candidate-4f666\\quality-capture\\north-7000.png",
+        "sha256": "dcad46ace73a6c5e3f76a8644c3fdc275eb97663d824dfbee4f7121ada5955c1",
+        "imageSize": [
+          854,
+          480
+        ],
+        "nonuniform": true,
+        "poseQualified": true,
+        "distanceError": 2.4571999999998297,
+        "nearBatchCount": 0,
+        "skippedQueries": 0,
+        "returnedResults": 0,
+        "allSubmittedResolved": true,
+        "positiveCount": 0,
+        "passedRegionOrigins": [],
+        "rawEndPitchYaw": [
+          8.0,
+          -180.0
+        ],
+        "geometryPipelineCounts": {
+          "worldPasses": 3,
+          "shipPasses": 3,
+          "boundRegions": 0,
+          "allDraws": 0,
+          "nearDraws": 0,
+          "skipped": 0
+        },
+        "rawVSOrientationBeforeCull": [
+          8.309,
+          -179.204
+        ],
+        "worldSpaceRays": {
+          "beforeCullControl": {
+            "ray": [
+              -8.8e-07,
+              -0.13930617,
+              -0.99024934
+            ],
+            "actualPitch": 8.0077,
+            "actualYaw": 179.9999,
+            "angleErrorDeg": 0.013275770987755411,
+            "qualified": true
+          },
+          "cull": {
+            "ray": [
+              0.0,
+              -0.13917309,
+              -0.99026811
+            ],
+            "actualPitch": 8.0,
+            "actualYaw": -180.0,
+            "angleErrorDeg": 0.0,
+            "qualified": true
+          },
+          "world": {
+            "ray": [
+              0.0,
+              -0.13917309,
+              -0.99026811
+            ],
+            "actualPitch": 8.0,
+            "actualYaw": -180.0,
+            "angleErrorDeg": 0.0,
+            "qualified": true
+          },
+          "terrain": {
+            "ray": [
+              0.0,
+              -0.13917309,
+              -0.99026811
+            ],
+            "actualPitch": 8.0,
+            "actualYaw": -180.0,
+            "angleErrorDeg": 0.0,
+            "qualified": true
+          }
+        },
+        "terrainPassRayConfirmed": true
+      }
+    },
+    "allStationCamerasValid": true,
+    "allQueriesAccountedFor": true,
+    "firstObservedPositiveNearDrawInEachLowLeg": [
+      3520,
+      6120
+    ],
+    "positiveNearTerrainObservedInBothLegs": true,
+    "restrainedConclusion": "A positive query proves samples passed in one horizontally bounded, below-flight-level terrain batch; it does not identify every pixel in the final screenshot.",
+    "measuredFlightY": [
+      169.9229,
+      170.0788
+    ],
+    "terrainPassRayConfirmedEveryStation": true
+  },
+  "comparison": {
+    "equalInputs": {
+      "probe": true,
+      "companionSha": true,
+      "optionsSha256": true,
+      "dhConfigSha256": true,
+      "planeSha256": true,
+      "templateSha256": true,
+      "terrainProvenance": true,
+      "regime": true,
+      "viewDistance": true,
+      "distant": true,
+      "options": true,
+      "sparkBackgroundProfiler": true,
+      "ap2Diagnostic": true
+    },
+    "matchedStations": {
+      "3240": {
+        "matched": true,
+        "deltaHorizontal": 0.11938111240923063,
+        "deltaY": 0.046999999999997044,
+        "meanRGBAbsoluteDifference": 4.419802237835024,
+        "baselinePositive": 0,
+        "candidatePositive": 0,
+        "baseHasVisibleNoCandidate": false
+      },
+      "3520": {
+        "matched": true,
+        "deltaHorizontal": 0.15544523151272974,
+        "deltaY": 0.04609999999999559,
+        "meanRGBAbsoluteDifference": 2.540381863127765,
+        "baselinePositive": 12,
+        "candidatePositive": 12,
+        "baseHasVisibleNoCandidate": false
+      },
+      "3552": {
+        "matched": true,
+        "deltaHorizontal": 0.8859886285950597,
+        "deltaY": 0.047100000000000364,
+        "meanRGBAbsoluteDifference": 5.733244698152485,
+        "baselinePositive": 12,
+        "candidatePositive": 12,
+        "baseHasVisibleNoCandidate": false
+      },
+      "3632": {
+        "matched": true,
+        "deltaHorizontal": 0.08739622417469138,
+        "deltaY": 0.04619999999999891,
+        "meanRGBAbsoluteDifference": 3.7401696265938065,
+        "baselinePositive": 18,
+        "candidatePositive": 18,
+        "baseHasVisibleNoCandidate": false
+      },
+      "3792": {
+        "matched": true,
+        "deltaHorizontal": 0.17043770122855947,
+        "deltaY": 0.04619999999999891,
+        "meanRGBAbsoluteDifference": 3.731672846734322,
+        "baselinePositive": 12,
+        "candidatePositive": 12,
+        "baseHasVisibleNoCandidate": false
+      },
+      "4400": {
+        "matched": true,
+        "deltaHorizontal": 3.0281219063969096,
+        "deltaY": 0.04800000000000182,
+        "meanRGBAbsoluteDifference": 4.865500585480094,
+        "baselinePositive": 0,
+        "candidatePositive": 0,
+        "baseHasVisibleNoCandidate": false
+      },
+      "6120": {
+        "matched": true,
+        "deltaHorizontal": 0.17854828478555218,
+        "deltaY": 0.04830000000001178,
+        "meanRGBAbsoluteDifference": 2.8576144938849857,
+        "baselinePositive": 12,
+        "candidatePositive": 12,
+        "baseHasVisibleNoCandidate": false
+      },
+      "6152": {
+        "matched": true,
+        "deltaHorizontal": 0.7246099640490679,
+        "deltaY": 0.049000000000006594,
+        "meanRGBAbsoluteDifference": 5.865072046578194,
+        "baselinePositive": 12,
+        "candidatePositive": 12,
+        "baseHasVisibleNoCandidate": false
+      },
+      "6232": {
+        "matched": true,
+        "deltaHorizontal": 0.16355271321469939,
+        "deltaY": 0.04830000000001178,
+        "meanRGBAbsoluteDifference": 3.5144719294821756,
+        "baselinePositive": 12,
+        "candidatePositive": 12,
+        "baseHasVisibleNoCandidate": false
+      },
+      "6392": {
+        "matched": true,
+        "deltaHorizontal": 0.48097754625359146,
+        "deltaY": 0.048299999999983356,
+        "meanRGBAbsoluteDifference": 3.8137368266978924,
+        "baselinePositive": 12,
+        "candidatePositive": 12,
+        "baseHasVisibleNoCandidate": false
+      },
+      "7000": {
+        "matched": true,
+        "deltaHorizontal": 0.5847005558408702,
+        "deltaY": 0.16890000000000782,
+        "meanRGBAbsoluteDifference": 5.487843156388238,
+        "baselinePositive": 0,
+        "candidatePositive": 0,
+        "baseHasVisibleNoCandidate": false
+      }
+    },
+    "contactSheet": "BF2D-visual-pair.png",
+    "allCamerasPaired": true,
+    "bothRunsProvedNearDrawInBothLegs": true,
+    "matchedStationsWhereCandidateLostAllPositiveDraws": [],
+    "limits": "Camera/graphics and pixel comparisons are reported separately. Image difference includes flags, HUD, animated water, vegetation, daylight and remaining positional variation."
+  }
+}

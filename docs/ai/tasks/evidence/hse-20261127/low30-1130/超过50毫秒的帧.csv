@@ -1,0 +1,15 @@
+﻿round,terrain,phase,ms,serverTick,routeTick,localStart,rawFrameFile,line
+1,disk,down1,55.1057,459,42,2026-11-30T18:58:53.643,D:\CodexBuilds\radar-bench-1129\low30-runtime-trials\runs\20261130-185631-candidate-c71af\frames.csv,1272
+1,disk,down1,52.5064,460,43,2026-11-30T18:58:53.698,D:\CodexBuilds\radar-bench-1129\low30-runtime-trials\runs\20261130-185631-candidate-c71af\frames.csv,1273
+1,disk,down1,52.5194,463,46,2026-11-30T18:58:53.865,D:\CodexBuilds\radar-bench-1129\low30-runtime-trials\runs\20261130-185631-candidate-c71af\frames.csv,1277
+1,disk,low1,57.1204,646,229,2026-11-30T18:59:02.983,D:\CodexBuilds\radar-bench-1129\low30-runtime-trials\runs\20261130-185631-candidate-c71af\frames.csv,2129
+1,disk,high1,57.6638,966,549,2026-11-30T18:59:18.951,D:\CodexBuilds\radar-bench-1129\low30-runtime-trials\runs\20261130-185631-candidate-c71af\frames.csv,3935
+1,disk,high2,58.0587,1583,1166,2026-11-30T18:59:49.800,D:\CodexBuilds\radar-bench-1129\low30-runtime-trials\runs\20261130-185631-candidate-c71af\frames.csv,7436
+2,resident,low1,138.9451,524,102,2026-11-30T19:02:30.254,D:\CodexBuilds\radar-bench-1129\low30-runtime-trials\runs\20261130-190003-candidate-0c256\frames.csv,1499
+3,cold,high1,59.7754,956,535,2026-11-30T19:06:23.738,D:\CodexBuilds\radar-bench-1129\low30-runtime-trials\runs\20261130-190336-candidate-b6f41\frames.csv,3899
+6,cold,down1,63.2213,474,42,2026-11-30T19:16:26.214,D:\CodexBuilds\radar-bench-1129\low30-runtime-trials\runs\20261130-191407-candidate-8269e\frames.csv,1388
+7,disk,down1,168.1405,444,18,2026-11-30T19:19:58.023,D:\CodexBuilds\radar-bench-1129\low30-runtime-trials\runs\20261130-191736-candidate-4879e\frames.csv,1107
+7,disk,down1,53.0614,481,55,2026-11-30T19:19:59.898,D:\CodexBuilds\radar-bench-1129\low30-runtime-trials\runs\20261130-191736-candidate-4879e\frames.csv,1233
+7,disk,low1,64.9102,720,294,2026-11-30T19:20:11.818,D:\CodexBuilds\radar-bench-1129\low30-runtime-trials\runs\20261130-191736-candidate-4879e\frames.csv,2422
+7,disk,high2,52.007,1579,1153,2026-11-30T19:20:54.773,D:\CodexBuilds\radar-bench-1129\low30-runtime-trials\runs\20261130-191736-candidate-4879e\frames.csv,7254
+8,resident,high2,64.895,1595,1164,2026-11-30T19:24:21.603,D:\CodexBuilds\radar-bench-1129\low30-runtime-trials\runs\20261130-192103-candidate-d06b8\frames.csv,7504
