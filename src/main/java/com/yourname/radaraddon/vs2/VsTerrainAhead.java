@@ -461,6 +461,7 @@ public final class VsTerrainAhead {
 
 	@SubscribeEvent
 	public static synchronized void onServerStopped(ServerStoppedEvent e) {
+		VsDenseScratch.clear();
 		WORLDS.clear();
 		if (pool != null) {
 			pool.shutdownNow();

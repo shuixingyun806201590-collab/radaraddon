@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.vs2;
 
 import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.world.RiderChunkGate;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.util.BitStorage;
@@ -46,7 +47,18 @@ public final class VsDenseTerrainFast {
             BlockType air = VSGameUtilsKt.getVsCore().getBlockTypes().getAir();
             TerrainUpdate.Builder out = VSGameUtilsKt.getVsCore()
                     .newDenseTerrainUpdateBuilder(chunkPos.x(), chunkPos.y(), chunkPos.z());
-            BlockType[] types = new BlockType[4096];
+            return convert(section, chunkPos, cache, air, out, RiderChunkGate.onServerThread());
+        } catch (Throwable t) {
+            enabled = false;
+            RadarAddonMod.LOGGER.warn("[VsDenseTerrainFast] disabled, VS's own code takes over", t);
+            return null;
+        }
+    }
+
+    static TerrainUpdate convert(LevelChunkSection section, Vector3ic chunkPos, BlockStateInfo.Cache cache,
+                                 BlockType air, TerrainUpdate.Builder out, boolean serverThread) throws Throwable {
+        BlockType[] types = null;
+        try {
             // No all-air shortcut: cave/void air still go through VS's own provider, exactly as VS does. A section whose palette holds
             // one state (open air, open water: most of a column) is that state's type throughout; the rest reads the packed palette ids
             // straight from the section's storage, one lookup per id (hitch 10-25: the 4096 single-voxel reads were 30 % of this mod's
@@ -54,12 +66,16 @@ public final class VsDenseTerrainFast {
             // state once, not each voxel (10-25 log "section read 7 voxels"; the count check turned the fast path off, terrain stayed right).
             BlockState first = section.getBlockState(0, 0, 0);
             boolean raw = false;
+            BlockType uniform = null;
             if (!section.getStates().maybeHas(new VsDenseOther(first))) {
-                java.util.Arrays.fill(types, typeOfMemo(cache, first, air));
-            } else if (!(raw = readRaw(section.getStates(), cache, air, types))) {
-                readVoxels(section, cache, air, types);
+                uniform = typeOfMemo(cache, first, air);
+            } else {
+                types = serverThread ? VsDenseScratch.take() : new BlockType[4096];
+                if (!(raw = readRaw(section.getStates(), cache, air, types))) {
+                    readVoxels(section, cache, air, types);
+                }
             }
-            if (verified < VERIFY_SECTIONS && !matchesOriginal(section, cache, air, types)) {
+            if (verified < VERIFY_SECTIONS && !matchesOriginal(section, cache, air, types, uniform)) {
                 if (raw) {
                     rawOk = false; // the storage read alone goes; the per-voxel read below was verified before
                     RadarAddonMod.LOGGER.warn("[VsDenseTerrainFast] storage read differs from VS at section {} {} {}; per-voxel read from now on",
@@ -67,7 +83,7 @@ public final class VsDenseTerrainFast {
                     readVoxels(section, cache, air, types);
                     verified--;
                 }
-                if (!matchesOriginal(section, cache, air, types)) {
+                if (!matchesOriginal(section, cache, air, types, uniform)) {
                     enabled = false;
                     RadarAddonMod.LOGGER.warn("[VsDenseTerrainFast] differs from VS at section {} {} {}; using VS's own code",
                             chunkPos.x(), chunkPos.y(), chunkPos.z());
@@ -78,15 +94,13 @@ public final class VsDenseTerrainFast {
             for (int x = 0; x < 16; x++) {
                 for (int y = 0; y < 16; y++) {
                     for (int z = 0; z < 16; z++) {
-                        out.addBlock(x, y, z, types[i++]);
+                        out.addBlock(x, y, z, types == null ? uniform : types[i++]);
                     }
                 }
             }
             return out.build();
-        } catch (Throwable t) {
-            enabled = false;
-            RadarAddonMod.LOGGER.warn("[VsDenseTerrainFast] disabled, VS's own code takes over", t);
-            return null;
+        } finally {
+            if (serverThread && types != null) VsDenseScratch.giveBack(types);
         }
     }
 
@@ -171,13 +185,13 @@ public final class VsDenseTerrainFast {
 
     /** The original per-voxel lookup, for the first sections only. */
     private static boolean matchesOriginal(LevelChunkSection section, BlockStateInfo.Cache cache, BlockType air,
-                                           BlockType[] types) throws Throwable {
+                                           BlockType[] types, BlockType uniform) throws Throwable {
         verified++;
         int i = 0;
         for (int x = 0; x < 16; x++) {
             for (int y = 0; y < 16; y++) {
                 for (int z = 0; z < 16; z++) {
-                    if (typeOf(cache, section.getBlockState(x, y, z), air) != types[i++]) return false;
+                    if (typeOf(cache, section.getBlockState(x, y, z), air) != (types == null ? uniform : types[i++])) return false;
                 }
             }
         }
