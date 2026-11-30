@@ -60,7 +60,7 @@ public abstract class MixinRiderWorldBlockCollisions {
         if (player != null && world instanceof ServerLevel level
                 && RiderSupportHeight.outside(box.minY, box.maxY, level.getMinBuildHeight(), level.getMaxBuildHeight())
                 && RiderWorldHeight.missingWorldColumn(player, level, cx, cz)) {
-            if (RiderWorldHeight.TRACE) RiderWorldHeight.trace(false, player, level, x, cursor.nextY(), z, box);
+            if (RiderWorldHeight.TRACE) RiderWorldHeight.trace(0, player, level, x, cursor.nextY(), z, box);
             // LevelChunk.getBlockState returns ordinary AIR outside its section array. The iterator
             // can keep its normal last-column cache without a chunk request or a synthetic LevelChunk.
             return EmptyBlockGetter.INSTANCE;

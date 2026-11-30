@@ -14,7 +14,7 @@
         "MixinServerChunkCacheRiderNoWait",
         "MixinEntityRiderNoSyncChunk",
         "MixinRiderWorldBlockCollisions",
-        "MixinRiderWorldEyeBlock",
+        "MixinCanaryRiderWorldHeight",
         "MixinServerLevelRiderScope",
         "MixinServerPlayerRiderScope",
         "MixinServerGamePacketRiderScope",

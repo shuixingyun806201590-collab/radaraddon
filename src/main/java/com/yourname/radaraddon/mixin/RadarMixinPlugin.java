@@ -28,6 +28,9 @@ public class RadarMixinPlugin implements IMixinConfigPlugin {
 
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
+        if (mixinClassName.endsWith(".MixinCanaryRiderWorldHeight")) {
+            return resourcePresent("com/abdelaziz/canary/mixin/world/inline_block_access/LevelMixin.class");
+        }
         if (mixinClassName.endsWith(".MixinFarMeshPackHdr")) {
             return Boolean.parseBoolean(System.getProperty("radar.farmesh.hdrLinearColortex0","true"))
                     && !Boolean.getBoolean("radar.farmesh.opt.noPackSkyGrade")
@@ -270,6 +273,11 @@ public class RadarMixinPlugin implements IMixinConfigPlugin {
 
     @Override
     public void postApply(String targetClassName, ClassNode targetClass, String mixinClassName, IMixinInfo mixinInfo) {
+        if (mixinClassName != null && mixinClassName.endsWith(".MixinCanaryRiderWorldHeight")) {
+            boolean applied = com.yourname.radaraddon.compat.canary.CanaryHeightPatch.apply(targetClass);
+            if (Boolean.getBoolean("hse.transitionDiagnostics"))
+                System.out.println("[RiderWorldHeight] reviewed Canary reader matched=" + applied);
+        }
         auditChunkFree(targetClass, mixinClassName);
         if (mixinClassName != null && mixinClassName.contains(".vs.")) {
             System.out.println("[RadarAddon] VS mixin OK: " + mixinClassName + " -> " + targetClassName);
