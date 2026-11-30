@@ -31,13 +31,11 @@ vec4 weatherAt(vec3 p) {
     vec4 field = smoothNoise(vec3((p.xz + WIND.xz * Time) / 96000.0, 0.17));
     return vec4(field.rg, smoothstep(0.62, 0.80, field.r), field.b);
 }
-float cloudBody(vec3 q, vec3 scale, float h, float cover, bool storm, bool detail) {
+float cloudBody(vec3 q, vec3 scale, float h, float cover, float patch, bool storm, bool detail) {
     // Perlin-Worley retains connected large forms; FBM erodes their edges, not isolated spheres.
     // Channel semantics follow TileableVolumeNoise (see bundled MIT notice).
     float bottom = smoothstep(0.0, 0.10, h);
     float top = 1.0 - smoothstep(storm ? 0.72 : 0.62, 1.0, h);
-    float patch = smoothNoise(vec3(q.xz / 48000.0, 0.41)).r * 0.7
-                + smoothNoise(vec3(q.xz / 20000.0, 0.61)).g * 0.3;
     float coverage = cover * mix(storm ? 0.15 : 0.08, storm ? 0.32 : 0.34,
                                   smoothstep(0.25, 0.75, patch));
     if (storm) coverage = pow(coverage, mix(1.0, 0.65, smoothstep(0.65, 0.88, h)));
@@ -62,12 +60,20 @@ float density(vec3 p, vec4 weather, bool detail) {
     float base = 180.0 + weather.w * 140.0;
     float h = (p.y - base) / 950.0;
     float cover = smoothstep(0.28, 0.62, weather.x);
-    if (h > 0.0 && h < 1.0 && cover > 0.001)
-        d = cloudBody(q, vec3(8000.0, 5000.0, 8000.0), h, cover, false, detail);
     float storm = weather.z;
     float sh = (p.y - (120.0 + weather.w * 220.0)) / 2800.0;
-    if (storm > 0.001 && sh > 0.0 && sh < 1.0)
-        d = max(d, cloudBody(q, vec3(10000.0, 8000.0, 10000.0), sh, storm, true, detail));
+    bool ordinary = h > 0.0 && h < 1.0 && cover > 0.001;
+    bool thunder = storm > 0.001 && sh > 0.0 && sh < 1.0;
+    if (ordinary || thunder) {
+        // The two overlapping cloud layers use the same unwarped regional patch.
+        // Sample it once per density query, including all five sunlight queries.
+        float patch = smoothNoise(vec3(q.xz / 48000.0, 0.41)).r * 0.7
+                    + smoothNoise(vec3(q.xz / 20000.0, 0.61)).g * 0.3;
+        if (ordinary)
+            d = cloudBody(q, vec3(8000.0, 5000.0, 8000.0), h, cover, patch, false, detail);
+        if (thunder)
+            d = max(d, cloudBody(q, vec3(10000.0, 8000.0, 10000.0), sh, storm, patch, true, detail));
+    }
     float fh = (p.y - (SeaLevel - 12.0)) / 112.0;
     if (fh > 0.0 && fh < 1.0) {
         float humid = smoothstep(0.62, 0.82, weather.y) * (1.0 - storm * 0.7);
