@@ -1,0 +1,2 @@
+# Raw GPU volumes must never undergo text or line-ending conversion.
+src/main/resources/assets/radaraddon/clouds/*.rgba8 binary
