@@ -18,6 +18,7 @@ final class RiderRecovery {
 	private int active, count, room, credits, viewRoom, viewRadius, forwarded, returns;
 	private int viewRange, aheadX, aheadZ;
 	private int nearX, nearZ, stepX, stepZ, earlyViews;
+	private int sentNearViews, sentNeighbourViews;
 	private boolean nearView, earlyCentre;
 	private long lastCentre = Long.MIN_VALUE / 2;
 	private long startTick = -1, startNanos;
@@ -137,6 +138,22 @@ final class RiderRecovery {
 				if (pass == 1 && Math.abs(x - nearX) <= 1 && Math.abs(z - nearZ) <= 1) continue;
 				if (owned(w, x, z) && ChunkDemand.returnNearView(w, x, z, tick, early)) {
 					if (early) earlyViews++;
+					sentNearViews++;
+					if (++sent == limit) return;
+				}
+			}
+		}
+		// Embeddium section creation needs block and light data for the eight neighbouring columns.
+		// Use only the remainder of the same allowance, after the visible cells and the next row.
+		for (int pass = 0; pass < 2; pass++) {
+			int cx = nearX + pass * stepX, cz = nearZ + pass * stepZ;
+			for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) {
+				if (Math.max(Math.abs(dx), Math.abs(dz)) != 2) continue;
+				int x = cx + dx, z = cz + dz;
+				if (pass == 1 && Math.abs(x - nearX) <= 2 && Math.abs(z - nearZ) <= 2) continue;
+				if (owned(w, x, z) && ChunkDemand.returnNearView(w, x, z, tick, early)) {
+					if (early) earlyViews++;
+					sentNeighbourViews++;
 					if (++sent == limit) return;
 				}
 			}
@@ -194,6 +211,7 @@ final class RiderRecovery {
 	}
 
 	private void trace(String why, long tick) {
-		if (BrakeTerrain.TRACE) RadarAddonMod.LOGGER.info("[ChunkDemand] recovery {} tick {} centres {} ticking {} pending {} nano {}", why, tick, returns, credits, active, System.nanoTime());
+		if (BrakeTerrain.TRACE) RadarAddonMod.LOGGER.info("[ChunkDemand] recovery {} tick {} centres {} ticking {} pending {} nano {} nearViews {} neighbourViews {}",
+				why, tick, returns, credits, active, System.nanoTime(), sentNearViews, sentNeighbourViews);
 	}
 }

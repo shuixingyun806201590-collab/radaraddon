@@ -358,6 +358,7 @@ public class DemandProbe {
   pilot.brakeColumns[0]=seed;give(8002,0);give(8003,0);
   dm.put.clear();
   for(int x=8001;x<=8004;x++)for(int z=-1;z<=1;z++)ChunkDemand.interceptView(dm,ChunkPos.asLong(x,z),new Ticket<>(c2me),true);
+  long neighbour=ChunkPos.asLong(8004,-2);ChunkDemand.interceptView(dm,neighbour,new Ticket<>(c2me),true);
   ChunkDemand.interceptView(dm,ChunkPos.asLong(7996,4),new Ticket<>(c2me),true);
   for(int i=0;i<24;i++)live.handedAt.put(ChunkPos.asLong(8100+i,0),RiderChunkGate.tick);
   int sentBefore=tracker.given.size();
@@ -366,10 +367,12 @@ public class DemandProbe {
   boolean strip=dm.put.size()==12 && new HashSet<>(dm.put).size()==12 && dm.put.get(0)==seed
         && !dm.put.contains(ChunkPos.asLong(7996,4)) && live.handedAt.size()==36;
   // Let the centre move beyond the first 5x5 while that natural centre is still not ticking.
+  level.cache.loaded.addAll(dm.put);
   map.holder=new ChunkHolder();pilot.brakeWorldX=8005*16+8;pilot.brakeViewX=8005;give(8006,0);
   RiderChunkGate.tooFast=false;turn(3);boolean secondForward=back(8006,0);
+  boolean neighbourFirst=dm.put.contains(neighbour) && !dm.put.contains(ChunkPos.asLong(7996,4)) && live.handedAt.size()<=36;
   ChunkDemand.onServerStopping(new net.minecraftforge.event.server.ServerStoppingEvent());
-  System.out.println("STRIP checked="+(earlyPlayer&&strip&&secondForward));
+  System.out.println("STRIP checked="+(earlyPlayer&&strip&&secondForward&&neighbourFirst));
   System.out.println("RETRY checked="+(overlapSkipped&&noInvented&&retried&&independent&&bounded&&deadline&&pacedWithoutPreparation
       &&dimensionExit&&foreign&&unknown&&disk&&full&&actualCold&&stoppingLive&&stoppingClean));
  } }""",
