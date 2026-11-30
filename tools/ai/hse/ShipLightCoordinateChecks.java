@@ -2,17 +2,22 @@ package com.yourname.radaraddon.mixin.create;
 
 import com.jozufozu.flywheel.core.source.ShaderSources;
 import com.jozufozu.flywheel.util.box.GridAlignedBB;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.simibubi.create.content.contraptions.render.ContraptionProgram;
+import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import java.util.zip.ZipFile;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.phys.AABB;
 import org.joml.Matrix4d;
 import org.joml.Matrix4f;
 import org.joml.Vector3d;
 import org.joml.Vector3f;
 import org.lwjgl.glfw.GLFW;
 import org.lwjgl.opengl.GL;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import static org.lwjgl.opengl.GL33C.*;
 
 /** Tests the release coordinate routine and the actual Create vertex shader on a hidden OpenGL context. */
@@ -75,15 +80,17 @@ public final class ShipLightCoordinateChecks {
         String compiled = (String) apply.invoke(patch, null, id, source);
         require(!compiled.equals(source), "installed Create shader unmatched");
         require(compiled.equals(apply.invoke(patch, null, id, compiled)), "duplicate shader edit");
-        require(source.equals(apply.invoke(patch, null, new ResourceLocation("other", id.getPath()), source)),
+        require(source.equals(apply.invoke(patch, null, new ResourceLocation("other", "context/contraption.glsl"), source)),
                 "unrelated shader edit");
+        String customized = source.replace("BoxCoord =", "BoxCoord  =");
+        require(customized.equals(apply.invoke(patch, null, id, customized)), "unrecognized resource pack edit");
         // Compile the installed vertex-stage entry point with only its external context declarations supplied.
         return "#version 150\n#define VERTEX_SHADER\nstruct Vertex {vec3 pos; vec3 normal;};\nout float FragDistance;\n"
                 + compiled.replaceAll("(?m)^#use[^\\r\\n]*", "")
                 + "\nvoid main() { Vertex v; v.pos = vec3(1,2,3); v.normal = vec3(0,1,0); gl_Position = FLWVertex(v); }\n";
     }
 
-    private static void groundShipGround(String source) {
+    private static void groundShipGround(String source) throws Exception {
         require(GLFW.glfwInit(), "GLFW");
         GLFW.glfwWindowHint(GLFW.GLFW_VISIBLE, GLFW.GLFW_FALSE);
         long window = GLFW.glfwCreateWindow(1, 1, "Ship light regression", 0, 0);
@@ -91,6 +98,7 @@ public final class ShipLightCoordinateChecks {
             require(window != 0, "hidden context");
             GLFW.glfwMakeContextCurrent(window);
             GL.createCapabilities();
+            RenderSystem.initRenderThread();
             int stage = glCreateShader(GL_VERTEX_SHADER);
             glShaderSource(stage, source);
             glCompileShader(stage);
@@ -100,25 +108,28 @@ public final class ShipLightCoordinateChecks {
             glTransformFeedbackVaryings(program, new CharSequence[]{"BoxCoord"}, GL_INTERLEAVED_ATTRIBS);
             glLinkProgram(program);
             require(glGetProgrami(program, GL_LINK_STATUS) == GL_TRUE, glGetProgramInfoLog(program));
+            ContraptionProgram draw = new ContraptionProgram(new ResourceLocation("test", "contraption"), program);
             glUseProgram(program);
+            var patch = new MixinFlwShipLightCoordinates() {};
+            Class<?> mixin = patch.getClass().getSuperclass();
+            Method bindShipLight = mixin.getDeclaredMethod("radaraddon$bindShipLight", ContraptionProgram.class, CallbackInfo.class);
+            Field matrix = mixin.getDeclaredField("radaraddon$lightMatrix");
+            Field onShip = mixin.getDeclaredField("radaraddon$shipLight");
+            bindShipLight.setAccessible(true);
+            matrix.setAccessible(true);
+            onShip.setAccessible(true);
+            ((Matrix4f) matrix.get(patch)).scaling(.125f);
             int data = glGenBuffers();
             glBindBuffer(GL_TRANSFORM_FEEDBACK_BUFFER, data);
             glBufferData(GL_TRANSFORM_FEEDBACK_BUFFER, 12, GL_STREAM_READ);
             glBindBufferBase(GL_TRANSFORM_FEEDBACK_BUFFER, 0, data);
             glBindVertexArray(glGenVertexArrays());
             glEnable(GL_RASTERIZER_DISCARD);
-            float[] matrix = new float[16];
-            glUniformMatrix4fv(glGetUniformLocation(program, "uModel"), false, new Matrix4f().get(matrix));
-            glUniform3f(glGetUniformLocation(program, "uLightBoxMin"), -1, -2, -3);
             for (boolean ship : new boolean[]{false, true, false}) {
-                // Emulate Create's ordinary bind on every draw; the second ground draw intentionally retains the ship matrix.
-                int boxSize = glGetUniformLocation(program, "uLightBoxSize");
-                glUniform3f(boxSize, 8, 8, 8);
-                if (ship) {
-                    glUniformMatrix4fv(glGetUniformLocation(program, "uRadarShipLight"), false,
-                            new Matrix4f().scaling(.125f).get(matrix));
-                    glUniform3f(boxSize, -1, 1, 1);
-                }
+                // The project's hook runs directly after each native Create bind. Both use the same linked program.
+                draw.bind(new Matrix4f(), new AABB(-1, -2, -3, 7, 6, 5));
+                onShip.setBoolean(patch, ship);
+                bindShipLight.invoke(patch, draw, null);
                 glBeginTransformFeedback(GL_POINTS);
                 glDrawArrays(GL_POINTS, 0, 1);
                 glEndTransformFeedback();
