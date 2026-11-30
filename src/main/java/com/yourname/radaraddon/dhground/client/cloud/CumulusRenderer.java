@@ -47,6 +47,7 @@ public final class CumulusRenderer {
                 && DhGroundConfig.volumeClouds() && !ShaderPipelineCompat.packInUse() && !failed;
         if (!frameActive) { validHistory = false; return; }
         if (world != level) { world = level; validHistory = false; }
+        if (march != null) { FarFxDepth.request(); return; }
         STATE.save();
         try {
             if (march == null) {

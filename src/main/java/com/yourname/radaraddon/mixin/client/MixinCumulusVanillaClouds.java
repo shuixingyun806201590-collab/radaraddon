@@ -8,7 +8,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /** The replacement owns clouds only after successful initialization on this frame. */
 @Mixin(LevelRenderer.class)
 public abstract class MixinCumulusVanillaClouds {
-    @Inject(method = "renderClouds", at = @At("HEAD"), cancellable = true)
+    @Inject(method = {"renderClouds(Lcom/mojang/blaze3d/vertex/PoseStack;Lorg/joml/Matrix4f;FDDD)V", "m_253054_(Lcom/mojang/blaze3d/vertex/PoseStack;Lorg/joml/Matrix4f;FDDD)V"}, remap = false, at = @At("HEAD"), cancellable = true)
     private void radaraddon$cumulusClouds(CallbackInfo ci) {
         if (CumulusRenderer.active()) ci.cancel();
     }
