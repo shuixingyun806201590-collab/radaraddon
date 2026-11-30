@@ -13,6 +13,8 @@
         "engineersdecor.MixinDecorLadderCheck",
         "MixinServerChunkCacheRiderNoWait",
         "MixinEntityRiderNoSyncChunk",
+        "MixinRiderWorldBlockCollisions",
+        "MixinRiderWorldEyeBlock",
         "MixinServerLevelRiderScope",
         "MixinServerPlayerRiderScope",
         "MixinServerGamePacketRiderScope",

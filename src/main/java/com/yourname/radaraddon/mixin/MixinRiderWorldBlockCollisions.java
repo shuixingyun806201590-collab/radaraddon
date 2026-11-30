@@ -1,0 +1,70 @@
+package com.yourname.radaraddon.mixin;
+
+import com.yourname.radaraddon.world.RiderSupportHeight;
+import com.yourname.radaraddon.world.RiderWorldHeight;
+import java.util.function.BiFunction;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Cursor3D;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.BlockCollisions;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.CollisionGetter;
+import net.minecraft.world.level.EmptyBlockGetter;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.shapes.VoxelShape;
+import org.spongepowered.asm.mixin.Final;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Group;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.Redirect;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+/** Only replaces the unready world-column lookup within the vanilla iterator. */
+@Mixin(BlockCollisions.class)
+public abstract class MixinRiderWorldBlockCollisions {
+    @Shadow(aliases = "f_186392_", remap = false) @Final private AABB box;
+    @Shadow(aliases = "f_186394_", remap = false) @Final private Cursor3D cursor;
+    @Unique private ServerPlayer radaraddon$heightRider;
+
+    @Inject(method = "<init>", at = @At("RETURN"), remap = false, require = 1)
+    private void radaraddon$worldBox(CollisionGetter world, Entity entity, AABB input, boolean suffocatingOnly,
+            BiFunction<BlockPos.MutableBlockPos, VoxelShape, ?> shape, CallbackInfo ci) {
+        if (entity instanceof ServerPlayer p && world == p.level() && world.getClass() == ServerLevel.class
+                && RiderSupportHeight.outside(input.minY, input.maxY, world.getMinBuildHeight(), world.getMaxBuildHeight()))
+            radaraddon$heightRider = p;
+    }
+
+    @Group(name = "radaraddonWorldCollisionColumn", min = 1, max = 1)
+    @Redirect(method = "m_186411_(II)Lnet/minecraft/world/level/BlockGetter;", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/world/level/CollisionGetter;m_7925_(II)Lnet/minecraft/world/level/BlockGetter;"),
+            require = 0, remap = false)
+    private BlockGetter radaraddon$columnSrg(CollisionGetter world, int cx, int cz, int x, int z) {
+        return radaraddon$column(world, cx, cz, x, z);
+    }
+
+    @Group(name = "radaraddonWorldCollisionColumn", min = 1, max = 1)
+    @Redirect(method = "getChunk(II)Lnet/minecraft/world/level/BlockGetter;", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/world/level/CollisionGetter;getChunkForCollisions(II)Lnet/minecraft/world/level/BlockGetter;"),
+            require = 0, remap = false)
+    private BlockGetter radaraddon$columnNamed(CollisionGetter world, int cx, int cz, int x, int z) {
+        return radaraddon$column(world, cx, cz, x, z);
+    }
+
+    @Unique private BlockGetter radaraddon$column(CollisionGetter world, int cx, int cz, int x, int z) {
+        ServerPlayer player = radaraddon$heightRider;
+        if (player != null && world instanceof ServerLevel level
+                && RiderSupportHeight.outside(box.minY, box.maxY, level.getMinBuildHeight(), level.getMaxBuildHeight())
+                && RiderWorldHeight.missingWorldColumn(player, level, cx, cz)) {
+            if (RiderWorldHeight.TRACE) RiderWorldHeight.trace(false, player, level, x, cursor.nextY(), z, box);
+            // LevelChunk.getBlockState returns ordinary AIR outside its section array. The iterator
+            // can keep its normal last-column cache without a chunk request or a synthetic LevelChunk.
+            return EmptyBlockGetter.INSTANCE;
+        }
+        return world.getChunkForCollisions(cx, cz);
+    }
+}

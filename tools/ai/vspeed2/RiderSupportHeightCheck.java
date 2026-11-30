@@ -9,14 +9,17 @@ public class RiderSupportHeightCheck {
     }
 
     static void compare(double feet, int bottom, int top) {
-        double min = feet - 1e-6, max = feet;
+        compareBox(feet - 1e-6, feet, bottom, top);
+    }
+
+    static void compareBox(double min, double max, int bottom, int top) {
         int first = floor(min - 1e-7) - 1, last = floor(max + 1e-7) + 1;
         boolean potentialBlock = false;
         for (int y = first; y <= last; ++y) {
             if (y >= bottom && y < top) potentialBlock = true;
         }
         boolean skip = RiderSupportHeight.outside(min, max, bottom, top);
-        if (skip == potentialBlock) throw new AssertionError(feet + " " + bottom + " " + top);
+        if (skip == potentialBlock) throw new AssertionError(min + ".." + max + " vs " + bottom + ".." + top);
         ++checked;
     }
 
@@ -33,6 +36,10 @@ public class RiderSupportHeightCheck {
                     for (double e : new double[]{-1e-5,-1.1e-6,-1e-6,-1e-7,0,1e-7,1e-6,1.1e-6,1e-5,.5,.99999}) {
                         double center = block + e;
                         compare(Math.nextDown(center), min, max);compare(center, min, max);compare(Math.nextUp(center), min, max);
+                        // Real travel expands the whole body by the attempted vertical movement.
+                        for (double movement : new double[]{-8.0, -0.08, 0.0, 0.125, 12.0}) {
+                            compareBox(center + Math.min(0, movement), center + 1.8 + Math.max(0, movement), min, max);
+                        }
                     }
                 }
             }
