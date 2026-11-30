@@ -1,10 +1,6 @@
 package com.yourname.radaraddon.compat.canary;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.util.HexFormat;
-import java.util.IdentityHashMap;
+import com.yourname.radaraddon.compat.ReviewedMethodShape;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.*;
 
@@ -21,7 +17,9 @@ public final class CanaryHeightPatch {
         if (!LEVEL.equals(node.name)) return false;
         for (MethodNode m : node.methods) {
             if (!(m.name.equals("m_8055_") || m.name.equals("getBlockState")) || !m.desc.equals("(L" + POS + ";)" + STATE)) continue;
-            String shape = signature(m);
+            String shape = ReviewedMethodShape.signature(m,
+                    owner -> owner.equals("com/abdelaziz/canary/mixin/world/inline_block_access/LevelMixin") ? LEVEL : owner,
+                    CanaryHeightPatch::named);
             if (!m.tryCatchBlocks.isEmpty() || !REVIEWED_BODY.equals(shape)) {
                 if (Boolean.getBoolean("hse.transitionDiagnostics"))
                     System.out.println("[RiderWorldHeight] preserving other Level reader, shape=" + shape);
@@ -48,33 +46,6 @@ public final class CanaryHeightPatch {
             return true;
         }
         return false;
-    }
-
-    /** Labels, source lines and frames vary across pipelines. All executable instructions,
-     * operands, call signatures, field names and control-flow targets in this method are checked. */
-    static String signature(MethodNode method) {
-        IdentityHashMap<LabelNode,Integer> labels = new IdentityHashMap<>();
-        int index = 0;
-        for (AbstractInsnNode i : method.instructions) {
-            if (i instanceof LabelNode l) labels.put(l, index);
-            if (i.getOpcode() >= 0) index++;
-        }
-        StringBuilder code = new StringBuilder();
-        for (AbstractInsnNode i : method.instructions) {
-            if (i.getOpcode() < 0) continue;
-            code.append(i.getOpcode()).append(':');
-            if (i instanceof MethodInsnNode m) {
-                String owner = m.owner.equals("com/abdelaziz/canary/mixin/world/inline_block_access/LevelMixin") ? LEVEL : m.owner;
-                code.append(owner).append('.').append(named(m.name)).append(m.desc).append(m.itf);
-            } else if (i instanceof FieldInsnNode f) code.append(f.owner).append('.').append(f.name).append(f.desc);
-            else if (i instanceof VarInsnNode v) code.append(v.var);
-            else if (i instanceof IntInsnNode v) code.append(v.operand);
-            else if (i instanceof JumpInsnNode j) code.append(labels.get(j.label));
-            else if (!(i instanceof InsnNode)) return "";
-            code.append(';');
-        }
-        try { return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(code.toString().getBytes(StandardCharsets.UTF_8))); }
-        catch (NoSuchAlgorithmException impossible) { throw new AssertionError(impossible); }
     }
 
     private static String named(String name) {

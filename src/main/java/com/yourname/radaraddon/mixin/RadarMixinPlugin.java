@@ -279,6 +279,11 @@ public class RadarMixinPlugin implements IMixinConfigPlugin {
                 System.out.println("[RiderWorldHeight] reviewed Canary reader matched=" + applied);
         }
         auditChunkFree(targetClass, mixinClassName);
+        if (mixinClassName != null && mixinClassName.endsWith(".MixinFluidFaceKeys")) {
+            boolean applied = com.yourname.radaraddon.compat.FluidFaceKeyPatch.apply(targetClass);
+            if (Boolean.getBoolean("hse.transitionDiagnostics"))
+                System.out.println("[FluidFaceKeys] reviewed private wall check matched=" + applied);
+        }
         if (mixinClassName != null && mixinClassName.contains(".vs.")) {
             System.out.println("[RadarAddon] VS mixin OK: " + mixinClassName + " -> " + targetClassName);
         }

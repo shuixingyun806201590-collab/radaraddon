@@ -232,6 +232,7 @@ public final class RiderChunkGate {
 	@SubscribeEvent
 	public static void onServerStopped(ServerStoppedEvent e) {
 		RiderWorldHeight.finish();
+		FluidFaceKeys.stop();
 		PLAYERS.clear();
 		OFF_THREAD.set(0);
 		HOT = new int[0];

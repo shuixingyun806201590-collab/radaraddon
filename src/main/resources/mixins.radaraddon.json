@@ -15,6 +15,7 @@
         "MixinEntityRiderNoSyncChunk",
         "MixinRiderWorldBlockCollisions",
         "MixinCanaryRiderWorldHeight",
+        "MixinFluidFaceKeys",
         "MixinServerLevelRiderScope",
         "MixinServerPlayerRiderScope",
         "MixinServerGamePacketRiderScope",
