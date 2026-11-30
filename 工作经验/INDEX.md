@@ -25,7 +25,7 @@
 - `所有船消失 industry dropShips claim 维度`→[删船](lessons/ship-dimension.md)；`box too big DISTXFORM 票`→[LOG-1](lessons/server-log-vs-box-dist.md)
 - `VarInt too big 锁定掉线 256 registerMessage 协议`→[网络容量](lessons/network-capacity.md)
 - `Block.getId stateById 方块编号 存档格式 换模组 撤销放错方块`→[存档按名字](lessons/campaign-state-names-1117.md)
-- `武器栏合并 舰空绑垂发 rackKind`→[自有kind](lessons/fleet-rack-kinds.md)
+- `武器栏合并 舰空绑垂发 rackKind 复合挂架新弹 冷离架`→[自有kind](lessons/fleet-rack-kinds.md)
 - `伞兵没门 运输机半砖`→[蓝图门](lessons/para-blueprint-floor-door.md)
 
 ## 旧笔记

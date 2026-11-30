@@ -21,3 +21,9 @@
 
 ## 定位入口
 `fleet/FleetRackKinds`、`fleet/FleetCellState`、`fleet/HeavySamReadout`、`client/screen/HeavySamPanel`、`network/FcrWeaponActionPacket`、`LaserPodRackScan`。
+
+## 2026-12-01：复合挂架导入弹与冷离架
+- 复合轨道状态保留独立80～84身份；行为再映射13/16/16/20/5。单架原有身份不变。新反舰弹若直接复用60并按roundId创建，会误生成舰射HARPOON；复合架须按RackRound精确创建AIR_MEDIUM_ANTISHIP，掉落与HUD图标同步保留原物品。
+- Fleet巡航实体共用父类trail，不能只加渲染过渡：出生前标记复合架释放，先走AamDropSafe冷离架，再由Cruisemissiletrail执行落体抑制和点火；Fleet渲染接同一RackReleaseVisualClient。普通舰射/单架不加此标记。
+- 证据：[本轮卡](../../docs/ai/tasks/2026-12-01-combined-rack-new-rounds.md)。资源165424组合；真实Java导轨快照/选择41356组合及五种编解码通过；原离架安全回归通过。实机帧间效果、专服与资源加载开销待验。
+- 旧test_fcr_weapon_split的断言未涵盖后来追加的Sea Sparrow、空射反舰弹和rail尾字段，需更新精确断言；不能通过改回生产格式让旧测试通过。
