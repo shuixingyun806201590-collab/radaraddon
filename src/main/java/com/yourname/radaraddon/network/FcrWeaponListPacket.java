@@ -33,6 +33,7 @@ public class FcrWeaponListPacket {
             buf.writeByte(e.fuelTgt());
             buf.writeUtf(e.call() == null ? "" : e.call(), com.yourname.radaraddon.aam.AamRackSettings.CALL_MAX);
             FleetCellWire.write(buf, e.cells());
+            buf.writeByte(e.rail());
         }
     }
 
@@ -43,7 +44,7 @@ public class FcrWeaponListPacket {
         for (int i = 0; i < n; i++) {
             list.add(new FcrWeaponListEntry(buf.readBlockPos(), buf.readUtf(64), buf.readBoolean(), buf.readByte(),
                     buf.readByte(), buf.readByte(), buf.readByte(), buf.readByte(), buf.readByte(),
-                    buf.readUtf(com.yourname.radaraddon.aam.AamRackSettings.CALL_MAX), FleetCellWire.read(buf)));
+                    buf.readUtf(com.yourname.radaraddon.aam.AamRackSettings.CALL_MAX), FleetCellWire.read(buf), buf.readUnsignedByte()));
         }
         return new FcrWeaponListPacket(pos, list);
     }

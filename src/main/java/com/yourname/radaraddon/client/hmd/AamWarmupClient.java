@@ -36,6 +36,7 @@ public final class AamWarmupClient {
     private static boolean warm;
     private static boolean irMode;
     private static byte lastKind;
+    private static int lastRail;
     private static BlockPos lastSeat;
     private static BlockPos lastRack;
     private static long lockShipId;
@@ -150,6 +151,7 @@ public final class AamWarmupClient {
         warm = false;
         irMode = false;
         lastKind = 0;
+        lastRail = 0;
         lastSeat = null;
         lastRack = null;
         lockShipId = 0L;
@@ -179,6 +181,7 @@ public final class AamWarmupClient {
         warm = true;
         lastSeat = seat == null ? null : seat.immutable();
         lastKind = pylon.kind();
+        lastRail = pylon.rail;
         irMode = pylon.irAam();
         lastRack = pylon.pos() == null ? null : pylon.pos().immutable();
         lockShipId = 0L;
@@ -257,8 +260,9 @@ public final class AamWarmupClient {
             reset();
             return;
         }
-        if (pylon.kind() != lastKind) {
+        if (pylon.kind() != lastKind || pylon.rail != lastRail) {
             lastKind = pylon.kind();
+            lastRail = pylon.rail;
             irMode = pylon.irAam();
             lockShipId = 0L;
             dingedShip = 0L;
@@ -299,7 +303,7 @@ public final class AamWarmupClient {
                     com.yourname.radaraddon.network.RadarAddonNetwork.INSTANCE.sendToServer(
                             new com.yourname.radaraddon.network.SetHudCuesPacket(
                                     seat, java.util.List.of(), true, pylon.pos(), 0L, lok,
-                                    observeSeq, sessionEpoch));
+                                    observeSeq, sessionEpoch, pylon.rail));
                 }
             } else {
                 long cand = 0L;

@@ -37,7 +37,10 @@ public final class RackTune {
 	}
 
 	public static boolean isIrCloseBlock(BlockState state) {
-		return state != null && isIrCloseKind(LaserPodRackScan.kindOf(state));
+		if (state != null && state.getBlock() instanceof com.yourname.radaraddon.bread.block.CombinedRackBlock rack) {
+            for (int i = 1; i <= rack.capacity(); i++) if (isIrCloseKind(rack.round(state, i).kind)) return true;
+        }
+        return state != null && isIrCloseKind(LaserPodRackScan.kindOf(state));
 	}
 
 	/** 空手可开 GUI：已挂载，或空的炸弹复合挂架 / 火箭巢。 */

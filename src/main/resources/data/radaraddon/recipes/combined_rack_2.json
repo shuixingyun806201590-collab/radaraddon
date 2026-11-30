@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "radaraddon:rack"
+    },
+    {
+      "item": "radaraddon:rack"
+    }
+  ],
+  "result": {
+    "item": "radaraddon:combined_rack_2"
+  }
+}

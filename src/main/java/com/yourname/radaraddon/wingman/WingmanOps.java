@@ -125,6 +125,10 @@ public final class WingmanOps {
 	}
 
 	public static boolean tryFireFromStation(ServerLevel sl, ServerPlayer player, BlockPos stationPos, BlockPos rackPos) {
+        return tryFireFromStation(sl, player, stationPos, rackPos, 0, (byte) 0);
+    }
+
+    public static boolean tryFireFromStation(ServerLevel sl, ServerPlayer player, BlockPos stationPos, BlockPos rackPos, int rail, byte expected) {
 		if (sl == null || player == null || stationPos == null || rackPos == null) return false;
 		if (!NetworkGuards.requireNearBlock(player, stationPos, NetworkGuards.DEFAULT_BLOCK_RANGE)) return false;
 		if (!isStationBlock(sl, stationPos)) return false;
@@ -134,6 +138,7 @@ public final class WingmanOps {
 			return false;
 		}
         if (inEo(player)) {
+            if (rail != 0) return false;
             var device=com.yourname.radaraddon.eo.EoWingmanStations.resolve(player,stationPos);
             if(device==null || !rackPos.equals(device.eoSelectedRack()))return false;
             String result=device.tryFireSelectedRack(player);
@@ -141,7 +146,11 @@ public final class WingmanOps {
             return result.startsWith("§a");
         }
 		LaserPodRackScan.Slot slot = ContraptionRackAccess.classifyAt(sl, rackPos);
-		// EO-R1: a carried pod lases only through its EO source (OpticalLaserSources); no spot entity, no proximity tagging.
+		if (rail != 0) {
+            slot = slot == null ? null : slot.selectedRail(rail, expected);
+            if (slot == null) return false;
+        }
+        // EO-R1: a carried pod lases only through its EO source (OpticalLaserSources); no spot entity, no proximity tagging.
 		boolean lasing = false;
 		LaserTargetingPodBlockEntity laserPod = null;
 		if (wm.getContraption() != null) {
@@ -172,7 +181,7 @@ public final class WingmanOps {
 		boolean ok;
 		Entity fired;
 		try {
-			ok = ContraptionRackAccess.tryFireOn(sl, wm, rackPos);
+			ok = ContraptionRackAccess.tryFireOn(sl, wm, rackPos, rail, expected);
 			fired = bindLaser ? com.yourname.radaraddon.guidance.LaserSpotGuidance.lastBound()
 					: com.yourname.radaraddon.airborne.PendingPgBind.spawned();
 		} finally {

@@ -259,11 +259,12 @@ def wiring_rows(java_root):
          and "BreadMissileVsSafety.applyColdEjectNow(missile, launchDir(missile), down, blocked)" in mark
          and "BreadMissileVsSafety.applyLaunchInertiaNow(missile);" in mark,
          "RLV-3/4: markFromRack cold-ejects only seat-spawned AAMs; everything else keeps the rail inertia"),
-        ("markFromRack(missile, level, rackPos, worldShootDir, false);" in mark_pub
-         and "markFromRack(missile, level, rackPos, worldShootDir, true);" in mark_seat
+        ("markFromRack(missile, level, rackPos, worldShootDir, false, false);" in mark_pub
+         and "markFromRack(missile, level, rackPos, worldShootDir, true, false);" in mark_seat
+         and "worldShootDir, true, true);" in ads and "markFromCombinedRail(arrow, level, pos, axis)" in contraption
          and all("AamDropSafe.markFromRackSeat(_entityToSpawn," in p for p in seat_procs)
          and "markFromRackSeat" not in sam_mount and "markFromRackSeat" not in contraption,
-         "RLV-4: only the 3 AAM rack procedures eject; the ship SAM mount and contraption racks do not (review #5)"),
+         "RLV-4: single and combined rail seats eject; SAM mounts and legacy contraption launch points keep their inertia (review #5)"),
         ("ColdEject.allowed(-down.y, pathBlocked)" in eject and "ColdEject.slideBpt(add.dot(ax))" in eject,
          "RLV-4/6: eject needs hull-down within 60 deg of world down and a free drop path (any speed; slow platforms slide)"),
         (all("AamDropSafe.motorBoost(" in rd("bread/procedures/" + p + ".java") for p in
@@ -289,7 +290,7 @@ def wiring_rows(java_root):
         ([e.replace("VarInt", "V").replace("Byte", "B") for e in enc]
          == [d.replace("VarInt", "V").replace("UnsignedByte", "B") for d in dec] and len(enc) == 10,
          "RLV-5/6: packet encode/decode field order matches (10 fields, slide last)"),
-        ("ejected = stampReleaseVisual(missile, level, rackPos, cfg);" in mark and "if (!ejected)" in mark
+        ("ejected = stampReleaseVisual(missile, level, rackPos, cfg, combinedRail);" in mark and "pointToLocal(ship, missile.position(), false)" in stamp and "if (!ejected)" in mark
          and "if (id == 0L) return false;" in stamp and "RackSeat.DROP_Y" in stamp,
          "RLV-5: only ship-borne cold-ejected rounds are drawn glued; their server puff moves to the client"),
         ("sendReleaseVisual(missile);" in flush, "RLV-5: sent with the launch-dir sync after the round is tracked"),

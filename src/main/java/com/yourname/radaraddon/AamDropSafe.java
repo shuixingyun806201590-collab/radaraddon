@@ -163,7 +163,7 @@ public final class AamDropSafe {
     }
 
     public static void markFromRack(Entity missile, Level level, BlockPos rackPos, @Nullable Vec3 worldShootDir) {
-        markFromRack(missile, level, rackPos, worldShootDir, false);
+        markFromRack(missile, level, rackPos, worldShootDir, false, false);
     }
 
     /**
@@ -172,11 +172,16 @@ public final class AamDropSafe {
      * markFromRack and were ejected into their own deck / from the old 2.6-ahead point.
      */
     public static void markFromRackSeat(Entity missile, Level level, BlockPos rackPos, @Nullable Vec3 worldShootDir) {
-        markFromRack(missile, level, rackPos, worldShootDir, true);
+        markFromRack(missile, level, rackPos, worldShootDir, true, false);
+    }
+
+    /** Combined racks supply the selected model rail's transformed center before the normal eject. */
+    public static void markFromCombinedRail(Entity missile, Level level, BlockPos rackPos, Vec3 worldShootDir) {
+        markFromRack(missile, level, rackPos, worldShootDir, true, true);
     }
 
     private static void markFromRack(Entity missile, Level level, BlockPos rackPos, @Nullable Vec3 worldShootDir,
-            boolean seatEject) {
+            boolean seatEject, boolean combinedRail) {
         if (missile == null) return;
         if (com.yourname.radaraddon.diag.RadarDiagGate.on()) {
             com.yourname.radaraddon.diag.RadarDiagWeapons.launch(missile);
@@ -201,7 +206,7 @@ public final class AamDropSafe {
             Vec3 down = RackVsLaunch.shipDownWorld(level, rackPos);
             boolean blocked = RackVsLaunch.ejectPathBlocked(level, rackPos, missile.position(), down, launchDir(missile));
             if (BreadMissileVsSafety.applyColdEjectNow(missile, launchDir(missile), down, blocked)) {
-                ejected = stampReleaseVisual(missile, level, rackPos, cfg);
+                ejected = stampReleaseVisual(missile, level, rackPos, cfg, combinedRail);
             }
         } else {
             BreadMissileVsSafety.applyLaunchInertiaNow(missile);
@@ -230,7 +235,7 @@ public final class AamDropSafe {
     private static final String NBT_RV = "radaraddon_rv";
 
     /** @return true when the client will draw this round (and its eject puff) in the aircraft's frame. */
-    private static boolean stampReleaseVisual(Entity missile, Level level, BlockPos rackPos, AamRackSettings.Data cfg) {
+    private static boolean stampReleaseVisual(Entity missile, Level level, BlockPos rackPos, AamRackSettings.Data cfg, boolean combinedRail) {
         Object ship = RackVsLaunch.shipAt(level, rackPos);
         long id = ship != null ? com.yourname.radaraddon.vs2.VS2ReflectionHelper.getShipId(ship) : 0L;
         if (id == 0L) return false; // ground rack: the round and the ground are drawn on the same clock
@@ -245,6 +250,18 @@ public final class AamDropSafe {
         v.putFloat("ax", (float) (ax / al));
         v.putFloat("ay", (float) (ay / al));
         v.putFloat("az", (float) (az / al));
+        if (combinedRail) {
+            var seat = com.yourname.radaraddon.vs2.VsPhysics.pointToLocal(ship, missile.position(), false);
+            var axis = com.yourname.radaraddon.vs2.VsPhysics.directionToLocal(ship, launchDir(missile), false);
+            if (seat == null || axis == null || axis.lengthSqr() < 1.0e-8) return false;
+            v.putDouble("sx", seat.x);
+            v.putDouble("sy", seat.y);
+            v.putDouble("sz", seat.z);
+            axis = axis.normalize();
+            v.putFloat("ax", (float) axis.x);
+            v.putFloat("ay", (float) axis.y);
+            v.putFloat("az", (float) axis.z);
+        }
         missile.getPersistentData().putLong(NBT_RV_SHIP, id);
         missile.getPersistentData().put(NBT_RV, v);
         return true;

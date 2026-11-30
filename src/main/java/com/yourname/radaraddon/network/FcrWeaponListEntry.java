@@ -9,7 +9,13 @@ import net.minecraft.core.BlockPos;
  */
 public record FcrWeaponListEntry(BlockPos rackPos, String label, boolean loaded, byte kind,
                                  byte armingPct, byte readyCount, byte tubeMax, byte fuelPct, byte fuelTgt,
-                                 String call, com.yourname.radaraddon.fleet.FleetCellState cells) {
+                                 String call, com.yourname.radaraddon.fleet.FleetCellState cells, int rail) {
+    public FcrWeaponListEntry(BlockPos rackPos, String label, boolean loaded, byte kind, byte armingPct,
+                              byte readyCount, byte tubeMax, byte fuelPct, byte fuelTgt, String call,
+                              com.yourname.radaraddon.fleet.FleetCellState cells) {
+        this(rackPos, label, loaded, kind, armingPct, readyCount, tubeMax, fuelPct, fuelTgt, call, cells, 0);
+    }
+
     public FcrWeaponListEntry {
         if (cells == null) cells = com.yourname.radaraddon.fleet.FleetCellState.NONE;
     }

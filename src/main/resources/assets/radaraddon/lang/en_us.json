@@ -3571,5 +3571,9 @@
   "block.radaraddon.heavymachinegun_2standlow.description_0": "Empty-hand right-click to operate; right-click with a full ammo box to load 150 rounds. Sneak-use for storage; R reloads an empty belt.",
   "block.radaraddon.heavymachinegun_2standhigh.description_0": "Empty-hand right-click to operate; right-click with a full ammo box to load 150 rounds. Sneak-use for storage; R reloads an empty belt.",
   "block.radaraddon.heavymachinegun_3standlow.description_0": "Empty-hand right-click to operate; right-click with a full ammo box to load 150 rounds. Sneak-use for storage; R reloads an empty belt.",
-  "block.radaraddon.heavymachinegun_3standhigh.description_0": "Empty-hand right-click to operate; right-click with a full ammo box to load 150 rounds. Sneak-use for storage; R reloads an empty belt."
+  "block.radaraddon.heavymachinegun_3standhigh.description_0": "Empty-hand right-click to operate; right-click with a full ammo box to load 150 rounds. Sneak-use for storage; R reloads an empty belt.",
+  "block.radaraddon.combined_rack.loading": "Use a close-, medium- or long-range air-to-air round on the rack to fill the first empty rail. Select its number in fire control.",
+  "block.radaraddon.combined_rack_2": "Twin Air-to-Air Rack",
+  "block.radaraddon.combined_rack_3": "Triple Air-to-Air Rack",
+  "block.radaraddon.combined_rack_4": "Quad Air-to-Air Rack"
 }

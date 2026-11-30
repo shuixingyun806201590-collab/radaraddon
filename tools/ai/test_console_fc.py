@@ -58,10 +58,10 @@ STUBS = {
     "com.yourname.radaraddon.console.ConsoleCoreBlockEntity": "public class ConsoleCoreBlockEntity{public final net.minecraft.core.BlockPos pos;public final com.yourname.radaraddon.radar.RadarSetState set=new com.yourname.radaraddon.radar.RadarSetState();public ConsoleFcLive live=ConsoleFcLive.NONE;"
         "public ConsoleFireControl fc;public ConsoleFcLive fcLive(){return live;}public ConsoleFireControl fireControl(){return fc;}"
         "public ConsoleCoreBlockEntity(net.minecraft.core.BlockPos p){pos=p;}public net.minecraft.core.BlockPos getBlockPos(){return pos;}public com.yourname.radaraddon.radar.RadarSetState radarSet(){return set;}void setFcLive(ConsoleFcLive l){live=l;}}",
-    "com.yourname.radaraddon.network.FcrWeaponListEntry": "public record FcrWeaponListEntry(net.minecraft.core.BlockPos rackPos,boolean ready,byte readyCount){public boolean fireReady(){return ready;}}",
+    "com.yourname.radaraddon.network.FcrWeaponListEntry": "public record FcrWeaponListEntry(net.minecraft.core.BlockPos rackPos,boolean ready,byte readyCount,int rail,byte kind){public FcrWeaponListEntry(net.minecraft.core.BlockPos p,boolean r,byte c){this(p,r,c,0,(byte)0);}public boolean fireReady(){return ready;}}",
     "com.yourname.radaraddon.network.FcrWeaponActionPacket": "import java.util.*;public class FcrWeaponActionPacket{public static List<FcrWeaponListEntry> LIST=new ArrayList<>();public static List<String> FIRED=new ArrayList<>();public static boolean OK=true;"
         "public static List<FcrWeaponListEntry> buildList(net.minecraft.server.level.ServerLevel sl,net.minecraft.core.BlockPos p){return new ArrayList<>(LIST);}"
-        "public static boolean fire(net.minecraft.server.level.ServerLevel sl,net.minecraft.server.level.ServerPlayer pl,com.yourname.radaraddon.block.entity.TrackingRadarBlockEntity f,net.minecraft.core.BlockPos fp,net.minecraft.core.BlockPos rp,boolean console){FIRED.add(rp+\"|\"+console+\"|\"+(pl!=null));return OK;}}",
+        "public static boolean fire(net.minecraft.server.level.ServerLevel sl,net.minecraft.server.level.ServerPlayer pl,com.yourname.radaraddon.block.entity.TrackingRadarBlockEntity f,net.minecraft.core.BlockPos fp,net.minecraft.core.BlockPos rp,boolean console,int rail,byte kind){FIRED.add(rp+\"|\"+console+\"|\"+(pl!=null)+(rail==0?\"\":\"|\"+rail+\"|\"+kind));return OK;}}",
     # FC-5: the core's own tracking radar; the real class only adapts TrackingRadarBlockEntity (javac-checked), its lock needs the core's dish like the real lock
     "com.yourname.radaraddon.console.ConsoleFcrRadar": "public final class ConsoleFcrRadar extends com.yourname.radaraddon.block.entity.TrackingRadarBlockEntity{public static int made;public int ticks;"
         "ConsoleFcrRadar(net.minecraft.server.level.ServerLevel sl,net.minecraft.core.BlockPos p){super(p);powered=true;made++;}void tickOnce(net.minecraft.server.level.ServerLevel sl){ticks++;}"
@@ -163,7 +163,7 @@ public class FcChecks {
   quiet(w);set(w,"ext.fc_unlock",1);sl.time++;fc.tick(sl,w);req(!f.isLocked(),"unlock");
   // ---------------- D: fire gate
   ServerPlayer op=new ServerPlayer();sl.players.add(op);
-  FcrWeaponActionPacket.LIST=new ArrayList<>(List.of(new FcrWeaponListEntry(new BlockPos(3,64,3),true,(byte)4),new FcrWeaponListEntry(new BlockPos(4,64,3),false,(byte)0)));
+  FcrWeaponActionPacket.LIST=new ArrayList<>(List.of(new FcrWeaponListEntry(new BlockPos(3,64,3),true,(byte)4,3,(byte)16),new FcrWeaponListEntry(new BlockPos(4,64,3),false,(byte)0)));
   quiet(w);set(w,"ext.fc_fire",1);sl.time++;fc.tick(sl,w);req(FcrWeaponActionPacket.FIRED.isEmpty(),"not armed: no fire");
   quiet(w);set(w,"ext.fc_arm",1);set(w,"ext.fc_fire",1);sl.time++;fc.tick(sl,w);req(FcrWeaponActionPacket.FIRED.isEmpty()&&op.msgs.isEmpty(),"armed but nobody seated: no fire (nobody near: nobody told)");
   op.near=true;f.powered=false;quiet(w);set(w,"ext.fc_fire",1);sl.time++;fc.tick(sl,w);
@@ -174,7 +174,7 @@ public class FcChecks {
   req(FcrWeaponActionPacket.FIRED.isEmpty()&&op.msgs.contains("console.fc.hold_fire"),"IFF friend -> hold fire");
   IffRegistry.FRIENDS.clear();quiet(w);set(w,"ext.fc_wpn",9);set(w,"ext.fc_fire",1);sl.time++;fc.tick(sl,w);req(FcrWeaponActionPacket.FIRED.isEmpty()&&op.msgs.contains("console.fc.no_weapon"),"weapon index past the list");
   quiet(w);set(w,"ext.fc_wpn",0);set(w,"ext.fc_fire",1);sl.time=5000;fc.tick(sl,w);
-  req(FcrWeaponActionPacket.FIRED.size()==1&&FcrWeaponActionPacket.FIRED.get(0).equals(new BlockPos(3,64,3)+"|true|true"),"fires the selected rack via the FCR path, console=true, with the operator: "+FcrWeaponActionPacket.FIRED);
+  req(FcrWeaponActionPacket.FIRED.size()==1&&FcrWeaponActionPacket.FIRED.get(0).equals(new BlockPos(3,64,3)+"|true|true|3|16"),"fires the selected rack via the FCR path, console=true, with the operator: "+FcrWeaponActionPacket.FIRED);
   ConsoleCorePorts.Spec away=ConsoleCorePorts.byId("ext.fc_away");
   req(ConsoleFireControlPorts.out(away,cb.live,5001)==1&&ConsoleFireControlPorts.out(away,cb.live,5000+ConsoleFireControlPorts.AWAY_TICKS)==0,"MSL AWAY for 60 ticks");
   FcrWeaponActionPacket.OK=false;quiet(w);set(w,"ext.fc_fire",1);sl.time=6000;fc.tick(sl,w);req(cb.live.firedTick()==5000,"failed fire keeps the last away time");
