@@ -24,3 +24,6 @@ cloud-1201/rejected-balloons.frag保留失败实现；fractal-weather.png、eros
 同包关/开云首轮（055656-base-ea048 / 060057-candidate-5fe96）均路线合格，无截图录制：1% low 21.412/26.423，P95 19.845/19.975ms，>50ms 12/5，TPS19.341/19.342。仅一对，不能推断云提升FPS或已稳30。
 R6对地平线横线做原始纹理回读：screenY418的1311个像素全部被深度上采样拒绝；其远地形深度54..70km、邻像素天空1e7，均在14km云积分范围外。统一径向距离并裁至实际积分上限后，同份数据1311→0错误拒绝，平均alpha0→0.9914；飞机<30格像素仍alpha<0.01。证据 cloud-photos/pixel-proof*.json 与pixel_proof.py。修复尚须下一版实机回验。
 同轮加入空域粗步探测、遇云回到当前区间细步积分，以及黄金比例时域抖动，减少依赖模糊消除边界条纹。原始体积资源明确标binary，避免Git换行改写。
+
+b7b8212ec847 / 3e83fce3a662完整封存。R7 061702-candidate-23fbc实飞END、GL error0，pixel-proof-native.json确认横线消失。Esc真实入口、四种组合与保存通过。02ada3213仅追加原始体积binary属性。经验见[矩阵与远地形](../../../工作经验/lessons/volumetric-cloud-depth.md)。
+最终候选三对性能正在运行，驱动series-3e83.txt、series-flight-3e83fce3a662-runs.json。同一探针4004367192d6ea98c174dcccacf4935f8cc8ccaa940ddbc7589baa4602328b09，13/256、1600×900、视距和帧率设置不变，照片关闭。用户已看到R7实机截图，正在征询云形方向；未部署。
