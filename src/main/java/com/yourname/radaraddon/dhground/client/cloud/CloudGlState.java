@@ -1,10 +1,14 @@
 package com.yourname.radaraddon.dhground.client.cloud;
 
+import java.nio.IntBuffer;
+import org.lwjgl.BufferUtils;
 import static org.lwjgl.opengl.GL33C.*;
 
 /** Exact restoration keeps Minecraft's cached GL state valid. Render thread only. */
 final class CloudGlState {
-    private final int[] viewport = new int[4], textures2 = new int[6], textures3 = new int[6], samplers = new int[6];
+    // Reused native storage avoids the JNI heap-array copy on every capture/composite.
+    private final IntBuffer viewport = BufferUtils.createIntBuffer(4);
+    private final int[] textures2 = new int[6], textures3 = new int[6], samplers = new int[6];
     private int read, draw, program, vao, active, srcRgb, dstRgb, srcAlpha, dstAlpha, equationRgb, equationAlpha;
     private boolean depth, blend, cull, scissor, depthWrite;
 
@@ -39,7 +43,7 @@ final class CloudGlState {
         }
         glActiveTexture(active);
         glBindFramebuffer(GL_READ_FRAMEBUFFER, read); glBindFramebuffer(GL_DRAW_FRAMEBUFFER, draw);
-        glViewport(viewport[0], viewport[1], viewport[2], viewport[3]);
+        glViewport(viewport.get(0), viewport.get(1), viewport.get(2), viewport.get(3));
         glUseProgram(program); glBindVertexArray(vao);
         glBlendFuncSeparate(srcRgb, dstRgb, srcAlpha, dstAlpha);
         glBlendEquationSeparate(equationRgb, equationAlpha);
