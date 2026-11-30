@@ -135,6 +135,7 @@ public final class ChunkDemand {
 		ChunkDemandWorld w = BY_TRACKER.get(tracker);
 		if (w == null) w = now;
 		if (w == null || replaying || !RiderChunkGate.onServerThread()) return false;
+		if (!give && w.primeOwner != null && w.primeKey == pos) w.primeOwner = null;
 		if (!give && w.recovery != null) w.recovery.removed(pos);
 		if (!give && w.brake != null) {
 			var leaving = w.brake.get(pos);
@@ -458,6 +459,9 @@ public final class ChunkDemand {
 	private static void turn(ChunkDemandWorld w) {
 		long tick = RiderChunkGate.ticks();
 		w.askedThisTick = 0;
+		if (w.primeOwner != null && (w.primeOwner.dimension != w.dimension || w.primeOwner.lead == null || !w.primeOwner.lead.valid()
+				|| tick - w.primeOwner.brakeSampleTick > 1 || tick - w.primeTick >= 60 || !VsAheadConfig.noNewChunks()
+				|| RiderChunkGate.sharesRecoveryView(w.level, w.primeOwner, view(w)))) w.primeOwner = null;
 		if (w.brake != null) w.brake.poll(w, tick);
 		if (w.recovery != null) w.recovery.turn(w, tick, view(w));
 		for (long[] r = w.results.poll(); r != null; r = w.results.poll()) {
@@ -547,7 +551,33 @@ public final class ChunkDemand {
 		}
 	}
 
-	/** Prepare only the rider's predicted footprint; every column must already have a natural view request. */
+	/** Advance at most one existing forward PLAYER request while its FULL area is still clear of the rider. */
+	static boolean primeForward(ServerLevel level, RiderTrack rider, int x, int z) {
+		if (broken || again == null || !VsAheadConfig.noNewChunks() || !RiderChunkGate.onServerThread()
+				|| !BrakeTerrain.supported() || !rider.beforeFullArea(x, z)) return false;
+		var cache = level.getChunkSource();
+		ChunkDemandWorld w = BY_MANAGER.get(cache.chunkMap.getDistanceManager());
+		long tick = RiderChunkGate.ticks(), key = ChunkPos.asLong(x, z);
+		if (w == null || w.tracker == null || w.primeOwner != null || w.brake != null || w.recovery != null || tick - w.lastBrake < 40
+				|| rider.dimension != w.dimension || !RiderChunkGate.stillTooFast(rider)
+				|| RiderChunkGate.sharesRecoveryView(level, rider, view(w)) || noView) return false;
+		long distance = Math.max(Math.abs((long) x - rider.brakeViewX), Math.abs((long) z - rider.brakeViewZ));
+		if (distance > w.vanillaRadius || !w.held.contains(key) || !knownAbsent(w, x, z, key) || cache.hasChunk(x, z) || cache.getChunkNow(x, z) != null) {
+			if (BrakeTerrain.TRACE && rider.lead != null && rider.lead.traceSkipped()) {
+				RadarAddonMod.LOGGER.info("[ChunkDemand] recovery approach skipped ({}, {}) distance {} radius {} held {} knownAbsent {} pendingOrFull {} resident {} tick {}",
+						x, z, distance, w.vanillaRadius, w.held.contains(key), knownAbsent(w, x, z, key), cache.hasChunk(x, z), cache.getChunkNow(x, z) != null, tick);
+			}
+			return false;
+		}
+		if (!replayOne(w, key, (int) Math.min(32, distance), 5)) return false;
+		w.primeOwner = rider;
+		w.primeKey = key;
+		w.primeTick = tick;
+		if (BrakeTerrain.TRACE) RadarAddonMod.LOGGER.info("[ChunkDemand] recovery approaching natural ({}, {}) view ({}, {}) distance {} tick {} nano {}",
+				x, z, rider.brakeViewX, rider.brakeViewZ, distance, tick, System.nanoTime());
+		return true;
+	}
+
 	static void braking(ServerLevel level, RiderTrack rider, int cx, int cz, int viewX, int viewZ) {
 		if (!RiderChunkGate.onServerThread()) return;
 		ChunkDemandWorld w = BY_MANAGER.get(level.getChunkSource().chunkMap.getDistanceManager());
@@ -625,6 +655,7 @@ public final class ChunkDemand {
 	@SubscribeEvent
 	public static void onServerStopping(net.minecraftforge.event.server.ServerStoppingEvent e) {
 		for (ChunkDemandWorld w : BY_MANAGER.values()) {
+			w.primeOwner = null;
 			if (w.brake != null) w.brake.close(w, "stopping", RiderChunkGate.ticks());
 			if (w.recovery != null) w.recovery.finish(w, "stopping", RiderChunkGate.ticks());
 		}

@@ -22,6 +22,8 @@ public final class ChunkDemandWorld {
 	long lastBrake = Long.MIN_VALUE / 2;
 	BrakePreparation brake;
 	RiderRecovery recovery;
+	RiderTrack primeOwner;
+	long primeKey, primeTick;
 	long[] traceBrakeColumns;
 	int traceBrakeCount, traceReadCount;
 	long traceBrakeUntil, traceReadKey;

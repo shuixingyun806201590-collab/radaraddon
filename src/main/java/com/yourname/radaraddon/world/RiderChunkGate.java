@@ -182,7 +182,8 @@ public final class RiderChunkGate {
 					was.brakeTraceUntil = 0;
 				}
 				boolean startedBraking = was.braking(brakeSeat, velocity == null ? 0 : velocity.x, velocity == null ? 0 : velocity.z, tooFast, lingering);
-				if (startedBraking || was.needsBrakePosition || was.needsRecoveryPosition) {
+				double forward = was.forwardBrakeDistance(brakeSeat, velocity == null ? 0 : velocity.x, velocity == null ? 0 : velocity.z, tooFast);
+				if (forward > 0 || startedBraking || was.needsBrakePosition || was.needsRecoveryPosition) {
 					// Slice & Dice reads this ServerPlayer's blockPosition. Use its actual world position.
 					// If the player still carries shipyard coordinates, use the transformed Create seat.
 					var feet = VsPhysics.isShipyardBlock(l, p.blockPosition()) ? VsPhysics.viewerPosition(p) : p.position();
@@ -192,6 +193,11 @@ public final class RiderChunkGate {
 					was.brakeViewX = view.x();
 					was.brakeViewZ = view.z();
 					double horizontal = Math.sqrt(carried);
+					if (forward > 0 && lingering && horizontal > 0 && Double.isFinite(feet.x) && Double.isFinite(feet.z)) {
+						int fx = RiderTrack.brakeChunk(feet.x, velocity.x / horizontal, forward);
+						int fz = RiderTrack.brakeChunk(feet.z, velocity.z / horizontal, forward);
+						if (ChunkDemand.primeForward(l, was, fx, fz)) was.lead.used(velocity.x, velocity.z);
+					}
 					was.brakeColumnCount = 0;
 					if (lingering && horizontal > 0 && Double.isFinite(feet.x) && Double.isFinite(feet.z)) {
 						double wallLeft = (TOO_FAST_LINGER - (now - was.tooFast)) / 1e9;

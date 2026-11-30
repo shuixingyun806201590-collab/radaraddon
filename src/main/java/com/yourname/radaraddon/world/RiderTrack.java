@@ -43,6 +43,7 @@ public final class RiderTrack {
 	private boolean brakeApproach;
 	private double approachVx, approachVz, leastSpeed2;
 	private long priorVelocityTime;
+	BrakeLead lead;
 	private double brakingRate;
 	boolean needsBrakePosition;
 	boolean needsRecoveryPosition;
@@ -68,10 +69,27 @@ public final class RiderTrack {
 		brakingRate = 0;
 		needsBrakePosition = false;
 		needsRecoveryPosition = false;
+		lead = null;
 		brakeColumnCount = 0;
 		brakeTraceUntil = 0;
 		highTicks = lowTicks = 0;
 		brakeArmed = false;
+	}
+
+	double forwardBrakeDistance(int seat, double vx, double vz, double threshold) {
+		if (seat < 0) {
+			lead = null;
+			return 0;
+		}
+		if (lead == null) {
+			if (Math.hypot(vx, vz) < 1.5 * threshold) return 0;
+			lead = new BrakeLead();
+		}
+		return lead.distance(seat, vx, vz, threshold, now);
+	}
+
+	boolean beforeFullArea(int x, int z) {
+		return BrakeLead.ahead(brakeWorldX, brakeWorldZ, priorVx, priorVz, x, z);
 	}
 
 	/** One opportunity during the linger, after a sustained fast ride and three physically slow ticks in the same seat. */

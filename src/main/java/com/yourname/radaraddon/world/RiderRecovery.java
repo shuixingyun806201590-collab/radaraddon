@@ -31,6 +31,13 @@ final class RiderRecovery {
 
 	boolean running() { return startTick >= 0; }
 
+	void inheritCentre(long key, long tick) {
+		pending[active++] = key;
+		returns++;
+		earlyCentre = true;
+		lastCentre = tick;
+	}
+
 	void turn(ChunkDemandWorld w, long tick, int range) {
 		nearView = false;
 		if (!VsAheadConfig.noNewChunks() || owner.dimension != w.dimension || !owner.keepsApproach(tick)
@@ -113,7 +120,7 @@ final class RiderRecovery {
 			int x = nearX + offset * stepX, z = nearZ + offset * stepZ;
 			long key = ChunkPos.asLong(x, z);
 			if (!owned(w, x, z) || !w.held.contains(key) || !ChunkDemand.knownAbsent(w, x, z, key)) continue;
-			if (early && (w.level.getChunkSource().hasChunk(x, z) || w.level.getChunkSource().getChunkNow(x, z) != null)) continue;
+			if (early && (!owner.beforeFullArea(x, z) || w.level.getChunkSource().hasChunk(x, z) || w.level.getChunkSource().getChunkNow(x, z) != null)) continue;
 			int priority = (int) Math.min(32, Math.max(Math.abs((long)x - owner.brakeViewX), Math.abs((long)z - owner.brakeViewZ)));
 			if (ChunkDemand.replayOne(w, key, priority, 5)) {
 				pending[active++] = key;

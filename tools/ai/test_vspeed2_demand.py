@@ -353,7 +353,7 @@ public class DemandProbe {
   ChunkDemand.onServerStopping(new net.minecraftforge.event.server.ServerStoppingEvent());
   boolean stoppingClean=live.brake==null && live.recovery==null && dm.partial.isEmpty() && dm.full.isEmpty();
   // The visible strip must be ready to submit even with no ticking credit and with all 24 ordinary view slots busy.
-  turn(65);RiderChunkGate.fastX=8000;pilot.brakeViewX=pilot.viewX=8000;pilot.brakeWorldX=8000*16+8;
+  turn(65);RiderChunkGate.fastX=8000;pilot.brakeViewX=pilot.viewX=8000;pilot.brakeWorldX=7999*16+8;
   long seed=ChunkPos.asLong(8002,0),forward=ChunkPos.asLong(8003,0);
   pilot.brakeColumns[0]=seed;give(8002,0);give(8003,0);
   dm.put.clear();
@@ -373,6 +373,19 @@ public class DemandProbe {
   boolean neighbourFirst=dm.put.contains(neighbour) && !dm.put.contains(ChunkPos.asLong(7996,4)) && live.handedAt.size()<=36;
   ChunkDemand.onServerStopping(new net.minecraftforge.event.server.ServerStoppingEvent());
   System.out.println("STRIP checked="+(earlyPlayer&&strip&&secondForward&&neighbourFirst));
+  turn(65);RiderChunkGate.tooFast=true;RiderChunkGate.fastX=9000;pilot.brakeViewX=9000;pilot.brakeWorldX=9000*16+8;
+  long prime=ChunkPos.asLong(9006,0);give(9006,0);give(9002,0);
+  boolean tooLate=!ChunkDemand.primeForward(level,pilot,9002,0), notHeld=!ChunkDemand.primeForward(level,pilot,9005,0);
+  level.cache.loaded.add(prime);boolean resident=!ChunkDemand.primeForward(level,pilot,9006,0);level.cache.loaded.remove(prime);
+  RiderChunkGate.shared=true;boolean sharedPrime=!ChunkDemand.primeForward(level,pilot,9006,0);RiderChunkGate.shared=false;
+  boolean primed=ChunkDemand.primeForward(level,pilot,9006,0) && live.primeKey==prime && back(9006,0) && !ChunkDemand.primeForward(level,pilot,9006,0);
+  pilot.lead=new BrakeLead();pilot.lead.distance(7,35,0,100,100);pilot.lead.used(35,0);
+  take(9002,0); // The early centre may be the only real withheld request left in this rider's view.
+  pilot.brakeColumns[0]=ChunkPos.asLong(9002,0);ChunkDemand.braking(level,pilot,9002,0,9000,0);
+  boolean inherited=live.primeOwner==null && live.recovery!=null;
+  int givenAt=tracker.given.size();turn(2);boolean once=tracker.given.size()==givenAt;
+  ChunkDemand.onServerStopping(new net.minecraftforge.event.server.ServerStoppingEvent());
+  System.out.println("PRIME checked="+(tooLate&&notHeld&&resident&&sharedPrime&&primed&&inherited&&once));
   System.out.println("RETRY checked="+(overlapSkipped&&noInvented&&retried&&independent&&bounded&&deadline&&pacedWithoutPreparation
       &&dimensionExit&&foreign&&unknown&&disk&&full&&actualCold&&stoppingLive&&stoppingClean));
  } }""",
@@ -405,7 +418,7 @@ def run(demand_src):
             p.parent.mkdir(parents=True, exist_ok=True)
             p.write_text(text, encoding="utf-8")
         (t / "src/com/yourname/radaraddon/world/ChunkDemand.java").write_text(demand_src, encoding="utf-8")
-        for name in ("ChunkDemandWorld.java", "BrakeTerrain.java", "BrakeFootprint.java", "BrakePreparation.java", "RiderRecovery.java", "RiderTrack.java"):
+        for name in ("ChunkDemandWorld.java", "BrakeTerrain.java", "BrakeFootprint.java", "BrakePreparation.java", "RiderRecovery.java", "RiderTrack.java", "BrakeLead.java"):
             (t / "src/com/yourname/radaraddon/world" / name).write_text((SRC / "world" / name).read_text(encoding="utf-8"), encoding="utf-8")
         r = subprocess.run([javac, "-encoding", "UTF-8", "-proc:none", "-nowarn", "-d", str(t / "out")] + [str(x) for x in (t / "src").rglob("*.java")],
                            capture_output=True, text=True)
@@ -433,6 +446,7 @@ def verdicts(out):
         "RECOVERY": f("RECOVERY","checked")=="true",
         "RETRY": f("RETRY","checked")=="true",
         "STRIP": f("STRIP","checked")=="true",
+        "PRIME": f("PRIME","checked")=="true",
         "EARLY": f("EARLY","checked")=="true",
         "NOBODY": f("NOBODY", "held") == "false",
         "NEVER": f("NEVER", "held") == "true" and f("NEVER", "taken") == "true" and f("NEVER", "takenAgain") == "false" and f("NEVER", "scans") == "0" and f("NEVER", "range") == "11",
@@ -465,6 +479,7 @@ if out is not None:
         "RECOVERY": "forward existing player request, ticking feedback, separate shared view, short nonblocking recovery and backlog preservation",
         "RETRY": "recheck initially ineligible natural keys, pace genuine owner demand, respect expiry, overlap, disk and resident controls, and release on dimension change or stop",
         "STRIP": "real forward PLAYER, actual 3x3 and next view strip precede old outer requests without waiting on the first ticking future",
+        "PRIME": "early clear travel, genuine held key, resident and shared exclusions, natural handoff retained without a second early centre",
         "EARLY": "only a real held near-view vanilla demand can start early, at most one outstanding per world with cooldown and vanilla removal/load semantics",
         "NOBODY": "nobody too fast: the ticket is given as vanilla has it",
         "NEVER": "too fast over land never saved: held; never given, so not taken back; no look-up without a region file; view range from the tracker (12 - 1)",

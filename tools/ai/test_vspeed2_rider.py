@@ -106,7 +106,7 @@ MUTATIONS = [
 ]
 
 
-def run(src):
+def run(src, check_forecast=False):
     javac, java = shutil.which("javac"), shutil.which("java")
     if not javac or not java:
         print("SKIP probe: no JDK")
@@ -117,9 +117,15 @@ def run(src):
         d.mkdir(parents=True)
         (d / "RiderTrack.java").write_text(src, encoding="utf-8")
         (d / "RiderProbe.java").write_text(PROBE, encoding="utf-8")
-        r = subprocess.run([javac, "-encoding", "UTF-8", "-proc:none", "-nowarn", "-d", str(t / "out"), str(d / "RiderTrack.java"), str(d / "RiderProbe.java")], capture_output=True, text=True)
+        sources = [d / "RiderTrack.java", SRC.with_name("BrakeLead.java"), d / "RiderProbe.java"]
+        if check_forecast:
+            sources.append(ROOT / "tools/ai/vspeed2/BrakeLeadCheck.java")
+        r = subprocess.run([javac, "-encoding", "UTF-8", "-proc:none", "-nowarn", "-d", str(t / "out"), *map(str, sources)], capture_output=True, text=True, errors="replace")
         if r.returncode != 0:
             return "COMPILE " + r.stderr[-2000:]
+        if check_forecast:
+            r = subprocess.run([java, "-cp", str(t / "out"), "com.yourname.radaraddon.world.BrakeLeadCheck"], capture_output=True, text=True)
+            check(r.returncode == 0 and "PASS forecast controls" in r.stdout, "straight braking window and forward area exclusion: " + r.stderr)
         r = subprocess.run([java, "-cp", str(t / "out"), "com.yourname.radaraddon.world.RiderProbe"], capture_output=True, text=True)
         return r.stdout + ("\nRUN " + r.stderr[-2000:] if r.returncode != 0 else "")
 
@@ -151,7 +157,7 @@ def verdicts(out):
 
 
 src = SRC.read_text(encoding="utf-8")
-out = run(src)
+out = run(src, check_forecast=True)
 if out is not None:
     print(out)
     check(not out.startswith("COMPILE") and "\nRUN " not in out, "RiderTrack compiles and runs on its own (no game types)")

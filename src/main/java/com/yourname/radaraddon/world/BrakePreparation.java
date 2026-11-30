@@ -26,7 +26,8 @@ final class BrakePreparation {
 		p.add(w, x, z, viewX, viewZ, tick);
 		p.refresh(w, viewX, viewZ, tick);
 		// Preparation and normal view recovery are independent. A forecast may lead the tracker's actual view.
-		var demand = p.count > 0 ? ChunkDemand.HeldRiderDemand.COLD : ChunkDemand.heldRiderDemand(w, viewX, viewZ);
+		var demand = p.count > 0 || w.primeOwner == owner
+				? ChunkDemand.HeldRiderDemand.COLD : ChunkDemand.heldRiderDemand(w, viewX, viewZ);
 		if (p.count == 0 && BrakeTerrain.TRACE) RadarAddonMod.LOGGER.info("[ChunkDemand] brake empty footprint tick {} view ({}, {}) held total {} rider demand {}",
 				tick, viewX, viewZ, w.held.size(), demand);
 		if (demand == ChunkDemand.HeldRiderDemand.NONE) return;
@@ -45,6 +46,10 @@ final class BrakePreparation {
 	private void startRecovery(ChunkDemandWorld w, long tick) {
 		if (w.recovery != null) w.recovery.finish(w, "new_episode", tick);
 		w.recovery = new RiderRecovery(owner, started);
+		if (w.primeOwner == owner) {
+			w.recovery.inheritCentre(w.primeKey, w.primeTick);
+			w.primeOwner = null;
+		}
 		recoveryStarted = true;
 	}
 
