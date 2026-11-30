@@ -17,6 +17,8 @@
         "MixinCanaryRiderWorldHeight",
         "MixinFluidFaceKeys",
         "dh.MixinDhRegionWriteCheck",
+        "dh.MixinWorldGenRegionHeightRead",
+        "dh.MixinDhRegionReadQueries",
         "MixinServerLevelRiderScope",
         "MixinServerPlayerRiderScope",
         "MixinServerGamePacketRiderScope",
@@ -187,6 +189,7 @@
         "create.MixinFlapDisplaySectionCycleLock"
     ],
     "client": [
+        "dh.MixinDhOptifinePresence",
         "MixinTransientChunkFreeAudit",
         "client.MixinCameraAircDry",
         "client.MixinParticleEngineAircDry",

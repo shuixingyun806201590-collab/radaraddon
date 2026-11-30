@@ -28,17 +28,17 @@ public class RadarMixinPlugin implements IMixinConfigPlugin {
 
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
-        if (mixinClassName.endsWith(".MixinDhRegionWriteCheck")) {
+        boolean dhHeight = mixinClassName.endsWith(".MixinWorldGenRegionHeightRead")
+                || mixinClassName.endsWith(".MixinDhRegionReadQueries");
+        if (dhHeight && !resourcePresent("com/llamalad7/mixinextras/injector/wrapoperation/WrapOperation.class")) return false;
+        if (mixinClassName.endsWith(".MixinDhRegionWriteCheck") || dhHeight) {
             // The private region lookup, locks and read-only caller were inspected on this Forge build.
-            String resource = targetClassName.replace('.', '/') + ".class";
-            try (var in = RadarMixinPlugin.class.getClassLoader().getResourceAsStream(resource)) {
-                if (in == null) return false;
-                byte[] digest = java.security.MessageDigest.getInstance("SHA-256").digest(in.readAllBytes());
-                return java.util.HexFormat.of().formatHex(digest).equals(
-                        "1f3519edfb9fb334980694b52f653732a6d459f5dbca9acd1915283f0d7454d8");
-            } catch (java.io.IOException | java.security.NoSuchAlgorithmException e) {
-                return false;
-            }
+            String resource = "loaderCommon/forge/com/seibel/distanthorizons/common/wrappers/worldGeneration/mimicObject/DhLitWorldGenRegion.class";
+            return matchesResource(resource, "1f3519edfb9fb334980694b52f653732a6d459f5dbca9acd1915283f0d7454d8");
+        }
+        if (mixinClassName.endsWith(".MixinDhOptifinePresence")) {
+            return matchesResource(targetClassName.replace('.', '/') + ".class",
+                    "7c6597d331aaa7cabb8e51836a0228d9fef1b2db98526b6b41b514a63553a0bf");
         }
         if (mixinClassName.endsWith(".MixinCanaryRiderWorldHeight")) {
             return resourcePresent("com/abdelaziz/canary/mixin/world/inline_block_access/LevelMixin.class");
@@ -209,6 +209,16 @@ public class RadarMixinPlugin implements IMixinConfigPlugin {
     }
 
     /** 只查资源，不触发类加载（避免 Mixin 目标被提前 load）。 */
+    private static boolean matchesResource(String path, String sha256) {
+        try (var in = RadarMixinPlugin.class.getClassLoader().getResourceAsStream(path)) {
+            if (in == null) return false;
+            byte[] digest = java.security.MessageDigest.getInstance("SHA-256").digest(in.readAllBytes());
+            return java.util.HexFormat.of().formatHex(digest).equals(sha256);
+        } catch (java.io.IOException | java.security.NoSuchAlgorithmException e) {
+            return false;
+        }
+    }
+
     private static boolean resourcePresent(String path) {
         try {
             ClassLoader cl = RadarMixinPlugin.class.getClassLoader();

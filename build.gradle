@@ -344,6 +344,7 @@ dependencies {
     compileOnly files('libs/The Adventure of Valkyrien-Skies Forge-1.20.1-0.7.2-all.jar')
     // ControlCraft PhysShipWrapper 依赖 VS Ship 接口；正式 VS jar 未导出该 api 类，用 stub 仅供编译
     compileOnly files('libs/vs-api-ship-stub.jar')
+    compileOnly files('libs/DistantHorizons-3.2.0-b-1.20.1-fabric-forge.jar')
     // VS core api（jarjar 内嵌）：ShipForcesInducer / PhysShip，供旋翼·深度控物理线程施力
     compileOnly files('libs/vs-core-api-2.3.jar')
     // 控制学（ControlCraft）：PhysShipWrapper 施力削峰 Mixin
@@ -364,6 +365,12 @@ dependencies {
 
     // Embeddium：船坞面剔除修补（compileOnly，运行时由整合包提供）
     compileOnly files('libs/embeddium-0.3.31+mc1.20.1.jar')
+    def embeddiumExtras = zipTree('libs/embeddium-0.3.31+mc1.20.1.jar').matching {
+        include 'META-INF/jarjar/mixinextras-forge-0.3.5.jar'
+    }.singleFile
+    compileOnly files(zipTree(embeddiumExtras).matching {
+        include 'META-INF/jars/MixinExtras-0.3.5.jar'
+    }.files)
 
     // JEI：创造页子分类按钮让位（CTAB-1，compileOnly，不打包，mods.toml 不声明依赖）
     compileOnly fg.deobf(files('libs/jei-1.20.1-forge-15.3.0.4.jar'))
