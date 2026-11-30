@@ -179,12 +179,15 @@ public final class RiderChunkGate {
 					was.brakeTraceUntil = 0;
 				}
 				boolean startedBraking = was.braking(brakeSeat, velocity == null ? 0 : velocity.x, velocity == null ? 0 : velocity.z, tooFast, lingering);
-				if (startedBraking || was.needsBrakePosition) {
+				if (startedBraking || was.needsBrakePosition || was.needsRecoveryPosition) {
 					// Slice & Dice reads this ServerPlayer's blockPosition. Use its actual world position.
 					// If the player still carries shipyard coordinates, use the transformed Create seat.
 					var feet = VsPhysics.isShipyardBlock(l, p.blockPosition()) ? VsPhysics.viewerPosition(p) : p.position();
 					was.brakeWorldX = feet.x;
 					was.brakeWorldZ = feet.z;
+					var view = FastPlayerPlace.center(l.getChunkSource().chunkMap.getDistanceManager(), p);
+					was.brakeViewX = view.x();
+					was.brakeViewZ = view.z();
 					double horizontal = Math.sqrt(carried);
 					was.brakeColumnCount = 0;
 					if (lingering && horizontal > 0 && Double.isFinite(feet.x) && Double.isFinite(feet.z)) {
@@ -199,11 +202,8 @@ public final class RiderChunkGate {
 						was.brakeColumnCount = BrakeFootprint.select(was.brakeColumns, feet.x + dx * earlier, feet.z + dz * earlier,
 								feet.x + dx * distance, feet.z + dz * distance, box.minX - p.getX(), box.maxX - p.getX(),
 								box.minZ - p.getZ(), box.maxZ - p.getZ());
-						var owner = FastPlayerPlace.center(l.getChunkSource().chunkMap.getDistanceManager(), p);
-						was.brakeViewX = owner.x();
-						was.brakeViewZ = owner.z();
 						if (startedBraking) {
-							ChunkDemand.braking(l, was, RiderTrack.brakeChunk(feet.x, dx, distance), RiderTrack.brakeChunk(feet.z, dz, distance), owner.x(), owner.z());
+							ChunkDemand.braking(l, was, RiderTrack.brakeChunk(feet.x, dx, distance), RiderTrack.brakeChunk(feet.z, dz, distance), view.x(), view.z());
 							if (BrakeTerrain.TRACE) com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[ChunkDemand] brake prediction feet {} speed {} distance {} remaining seconds {} swept columns {}", feet, horizontal, distance, left, was.brakeColumnCount);
 						}
 					}
@@ -265,6 +265,18 @@ public final class RiderChunkGate {
 	public static boolean tooFast(ServerPlayer p) {
 		RiderTrack was = PLAYERS.get(p);
 		return was != null && tooFastOn(was, System.nanoTime());
+	}
+
+	static boolean stillTooFast(RiderTrack rider) { return tooFastOn(rider, System.nanoTime()); }
+
+	static boolean sharesRecoveryView(ServerLevel level, RiderTrack rider, int range) {
+		for (ServerPlayer p : level.players()) {
+			if (PLAYERS.get(p) == rider) continue;
+			var view = FastPlayerPlace.center(level.getChunkSource().chunkMap.getDistanceManager(), p);
+			int gap = 2 * range + 4;
+			if (Math.abs((long) view.x() - rider.brakeViewX) <= gap && Math.abs((long) view.z() - rider.brakeViewZ) <= gap) return true;
+		}
+		return false;
 	}
 
 	private static boolean gateOn(RiderTrack p, long now) {

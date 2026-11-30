@@ -98,7 +98,8 @@ public class DistanceManager { public final List<Long> put=new ArrayList<>(); vo
  private final L value; public Either(L value){this.value=value;} public java.util.Optional<L> left(){return java.util.Optional.ofNullable(value);} }""",
     "net/minecraft/server/level/ChunkHolder.java": """package net.minecraft.server.level;
 import java.util.concurrent.*; import com.mojang.datafixers.util.Either; import net.minecraft.world.level.chunk.*;
-public class ChunkHolder { public static class ChunkLoadingFailure {} public int scheduled, level=34;
+public class ChunkHolder { public static class ChunkLoadingFailure {} public int scheduled, level=34; public boolean ticking;
+ public Object getTickingChunk(){return ticking ? this : null;}
  public CompletableFuture<Either<ChunkAccess,ChunkLoadingFailure>> stage = new CompletableFuture<>();
  public int getTicketLevel(){return level;}
  public CompletableFuture<Either<ChunkAccess,ChunkLoadingFailure>> getOrScheduleFuture(ChunkStatus s,ChunkMap m){
@@ -134,6 +135,9 @@ public class ServerLevel { public final ServerChunkCache cache=new ServerChunkCa
     "com/yourname/radaraddon/world/RiderChunkGate.java": """package com.yourname.radaraddon.world; import java.util.*;
 public class RiderChunkGate { public static long tick; public static boolean tooFast; public static int fastX, fastZ; public static final List<int[]> slow=new ArrayList<>(); public static int lastRange,viewerCalls;
  public static boolean onServerThread(){return true;} public static long ticks(){return tick;}
+ public static boolean shared;
+ public static boolean stillTooFast(RiderTrack r){return tooFast;}
+ public static boolean sharesRecoveryView(net.minecraft.server.level.ServerLevel l,RiderTrack r,int radius){return shared;}
  public static int viewers(int dim,int cx,int cz,int range){viewerCalls++;int bits=0,least=255; if(range<64)lastRange=range;
   if(tooFast){bits|=1;least=Math.max(Math.abs(cx-fastX),Math.abs(cz-fastZ));}
   for(int[] p:slow){int d=Math.max(Math.abs(cx-p[0]),Math.abs(cz-p[1]));if(d<least)least=d;if(d<=range)bits|=2;}
@@ -277,6 +281,26 @@ public class DemandProbe {
   for(long k:pilot.brakeColumns)take(ChunkPos.getX(k),ChunkPos.getZ(k));
   boolean allRemoved=dm.full.isEmpty() && dm.partial.isEmpty();
   System.out.println("FOOTPRINT checked="+(lateralSeam&&timeSeam&&diagonal&&oversized&&fourPending&&paced&&fourReady&&allRemoved));
+  RiderTrack testPilot=new RiderTrack();
+  for(int i=0;i<45;i++)testPilot.braking(7,100,0,80,true);
+  for(int i=0;i<3;i++)testPilot.braking(7,20,0,80,true);
+  testPilot.brakeWorldX=2000*16+4;testPilot.brakeWorldZ=8;testPilot.brakeViewX=2000;
+  long now=RiderChunkGate.tick;testPilot.brakeSampleTick=now;
+  ChunkDemandWorld recoveryWorld=new ChunkDemandWorld(level);recoveryWorld.tracker=tracker;
+  for(int x=1994;x<=2006;x++)recoveryWorld.held.add(ChunkPos.asLong(x,0));
+  map.holder=new ChunkHolder();tracker.given.clear();RiderChunkGate.tooFast=false;
+  RiderRecovery rec=recoveryWorld.recovery=new RiderRecovery(testPilot,now);rec.turn(recoveryWorld,now,7);
+  boolean localOnly=rec.local(2001,0)&&!rec.local(2015,0)&&!rec.canReturnView(2001,0);
+  for(int x=1994;x<=2006;x++)rec.offer(ChunkPos.asLong(x,0),x,0,Math.abs(x-2000),2);
+  boolean front=rec.returnPlayer(recoveryWorld)==1&&tracker.given.get(0)[0]==ChunkPos.asLong(2001,0);
+  testPilot.brakeSampleTick=++now;rec.turn(recoveryWorld,now,7);rec.offer(ChunkPos.asLong(2000,0),2000,0,0,2);
+  boolean waiting=rec.returnPlayer(recoveryWorld)==0;
+  map.holder.ticking=true;testPilot.brakeSampleTick=++now;rec.turn(recoveryWorld,now,7);
+  rec.offer(ChunkPos.asLong(2000,0),2000,0,0,2);boolean feedback=rec.returnPlayer(recoveryWorld)==1 && rec.canReturnView(2001,0);
+  RiderChunkGate.shared=true;rec.turn(recoveryWorld,now,7);boolean shared=recoveryWorld.recovery==null; RiderChunkGate.shared=false;
+  rec=recoveryWorld.recovery=new RiderRecovery(testPilot,now);rec.turn(recoveryWorld,now,7);now+=60;testPilot.brakeSampleTick=now;
+  rec.turn(recoveryWorld,now,7);boolean expiry=recoveryWorld.recovery==null && !testPilot.needsRecoveryPosition;
+  System.out.println("RECOVERY checked="+(localOnly&&front&&waiting&&feedback&&shared&&expiry&&recoveryWorld.held.size()==11));
   System.out.println("PREP skipped="+skipped+" pending="+pending+" noEarlyFull="+noEarlyFull+" canceled="+canceled+" cooldown="+cooldown+
     " natural="+natural+" handed="+handed+" expired="+expired+" starts="+dm.starts+" ends="+dm.ends);
   System.out.println("EARLY checked="+(skipped && pending && noEarlyFull && canceled && cooldown && natural && handed && expired && renewed && behind && retainUntilHandoff && promoted));
@@ -310,7 +334,7 @@ def run(demand_src):
             p.parent.mkdir(parents=True, exist_ok=True)
             p.write_text(text, encoding="utf-8")
         (t / "src/com/yourname/radaraddon/world/ChunkDemand.java").write_text(demand_src, encoding="utf-8")
-        for name in ("ChunkDemandWorld.java", "BrakeTerrain.java", "BrakeFootprint.java", "BrakePreparation.java", "RiderTrack.java"):
+        for name in ("ChunkDemandWorld.java", "BrakeTerrain.java", "BrakeFootprint.java", "BrakePreparation.java", "RiderRecovery.java", "RiderTrack.java"):
             (t / "src/com/yourname/radaraddon/world" / name).write_text((SRC / "world" / name).read_text(encoding="utf-8"), encoding="utf-8")
         r = subprocess.run([javac, "-encoding", "UTF-8", "-proc:none", "-nowarn", "-d", str(t / "out")] + [str(x) for x in (t / "src").rglob("*.java")],
                            capture_output=True, text=True)
@@ -335,6 +359,7 @@ def verdicts(out):
     f = lambda line, key: field(out, line, key)
     return {
         "FOOTPRINT": f("FOOTPRINT","checked")=="true",
+        "RECOVERY": f("RECOVERY","checked")=="true",
         "EARLY": f("EARLY","checked")=="true",
         "NOBODY": f("NOBODY", "held") == "false",
         "NEVER": f("NEVER", "held") == "true" and f("NEVER", "taken") == "true" and f("NEVER", "takenAgain") == "false" and f("NEVER", "scans") == "0" and f("NEVER", "range") == "11",
@@ -364,6 +389,7 @@ if out is not None:
     v = verdicts(out)
     names = {
         "FOOTPRINT": "real lateral and timing seams, diagonal exclusion, oversized fall-back, bounded and paced FULL preparations",
+        "RECOVERY": "forward existing player request, ticking feedback, separate shared view, short nonblocking recovery and backlog preservation",
         "EARLY": "only a real held near-view vanilla demand can start early, at most one outstanding per world with cooldown and vanilla removal/load semantics",
         "NOBODY": "nobody too fast: the ticket is given as vanilla has it",
         "NEVER": "too fast over land never saved: held; never given, so not taken back; no look-up without a region file; view range from the tracker (12 - 1)",

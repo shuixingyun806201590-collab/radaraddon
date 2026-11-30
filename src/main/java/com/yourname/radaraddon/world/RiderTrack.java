@@ -45,6 +45,7 @@ public final class RiderTrack {
 	private long priorVelocityTime;
 	private double brakingRate;
 	boolean needsBrakePosition;
+	boolean needsRecoveryPosition;
 	double brakeWorldX, brakeWorldZ;
 	long[] brakeColumns;
 	int brakeColumnCount, brakeViewX, brakeViewZ;
@@ -66,6 +67,7 @@ public final class RiderTrack {
 		priorVelocityTime = 0;
 		brakingRate = 0;
 		needsBrakePosition = false;
+		needsRecoveryPosition = false;
 		brakeColumnCount = 0;
 		brakeTraceUntil = 0;
 		highTicks = lowTicks = 0;
@@ -146,6 +148,13 @@ public final class RiderTrack {
 
 	static int brakeChunk(double position, double direction, double distance) {
 		return (int) Math.floor((position + direction * distance) / 16);
+	}
+
+	int recoveryChunk(boolean xAxis) {
+		double speed = Math.hypot(priorVx, priorVz);
+		// A natural level-31 centre covers two chunks to FULL. Keep today's feet inside that reach.
+		double seconds = speed > 0 ? Math.min(1, 24 / speed) : 0;
+		return (int) Math.floor(((xAxis ? brakeWorldX : brakeWorldZ) + seconds * (xAxis ? priorVx : priorVz)) / 16);
 	}
 
 	/**

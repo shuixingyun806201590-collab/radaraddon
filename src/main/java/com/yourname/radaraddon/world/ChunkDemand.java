@@ -126,6 +126,7 @@ public final class ChunkDemand {
 		ChunkDemandWorld w = BY_TRACKER.get(tracker);
 		if (w == null) w = now;
 		if (w == null || replaying || !RiderChunkGate.onServerThread()) return false;
+		if (!give && w.recovery != null) w.recovery.removed(pos);
 		if (!give && w.brake != null) {
 			var leaving = w.brake.get(pos);
 			if (leaving != null) leaving.close(w, "left_view", RiderChunkGate.ticks());
@@ -217,6 +218,11 @@ public final class ChunkDemand {
 			int cx = ChunkPos.getX(pos), cz = ChunkPos.getZ(pos);
 			int why = why(w, cx, cz);
 			if (why == 0) continue;
+			boolean local = w.recovery != null && w.recovery.local(cx, cz);
+			if (local && !w.recovery.canReturnView(cx, cz)) {
+				// Recovery admission, not distance, withheld this one; it must not grow the normal search ring.
+				continue;
+			}
 			if (done >= room || (RiderChunkGate.viewers(w.dimension, cx, cz, 64) >> 2) > w.ring) {
 				waiting++;
 				continue;
@@ -226,6 +232,7 @@ public final class ChunkDemand {
 			w.releasedViewEver++;
 			w.releasedWhy[why]++;
 			done++;
+			if (local) w.recovery.returnedView();
 			w.handedAt.put(pos, tick);
 			handing = true;
 			try {
@@ -422,6 +429,7 @@ public final class ChunkDemand {
 		long tick = RiderChunkGate.ticks();
 		w.askedThisTick = 0;
 		if (w.brake != null) w.brake.poll(w, tick);
+		if (w.recovery != null) w.recovery.turn(w, tick, view(w));
 		for (long[] r = w.results.poll(); r != null; r = w.results.poll()) {
 			w.asked.remove(r[0]);
             if (r.length > 2 && r[2] == 1 && !w.previouslyUnloaded.contains(r[0])) w.absent.put(r[0], tick + RETRY);
@@ -462,14 +470,19 @@ public final class ChunkDemand {
 			int viewers = RiderChunkGate.viewers(w.dimension, cx, cz, viewRange);
 			int near = viewers >> 2;
 			int priority = Math.max(0, Math.min(near, 32));
-			if (w.replayCounts[priority] == batch) continue;
+			boolean local = w.recovery != null && w.recovery.local(cx, cz);
+			if (!local && w.replayCounts[priority] == batch) continue;
 			int reason = enabled ? why(w, cx, cz, viewers) : 1;
 			if (reason == 0) continue;
+			if (local) {
+				w.recovery.offer(pos, cx, cz, priority, reason);
+				continue;
+			}
 			int slot = priority * batch + w.replayCounts[priority]++;
 			w.replayKeys[slot] = pos;
 			w.replayReasons[slot] = (byte) reason;
 		}
-		int left = batch;
+		int left = batch - (w.recovery != null && w.recovery.running() ? w.recovery.returnPlayer(w) : 0);
 		for (int priority = 0; priority < w.replayCounts.length && left > 0; priority++) {
 			for (int i = 0; i < w.replayCounts[priority] && left > 0; i++) {
 				int slot = priority * batch + i;
@@ -480,7 +493,7 @@ public final class ChunkDemand {
 		}
 	}
 
-	private static boolean replayOne(ChunkDemandWorld w, long pos, int priority, int reason) {
+	static boolean replayOne(ChunkDemandWorld w, long pos, int priority, int reason) {
 		if (!w.held.remove(pos)) return false;
 		replaying = true;
 		try {
@@ -552,6 +565,7 @@ public final class ChunkDemand {
 		if (!(e.getLevel() instanceof ServerLevel level)) return;
 		ChunkDemandWorld unloading = BY_MANAGER.get(level.getChunkSource().chunkMap.getDistanceManager());
 		if (unloading != null && unloading.brake != null) unloading.brake.close(unloading, "unload", RiderChunkGate.ticks());
+		if (unloading != null && unloading.recovery != null) unloading.recovery.finish(unloading, "unload", RiderChunkGate.ticks());
 		BY_MANAGER.values().removeIf(w -> w.level == level);
 		BY_TRACKER.values().removeIf(w -> w.level == level);
 		if (now != null && now.level == level) now = null;

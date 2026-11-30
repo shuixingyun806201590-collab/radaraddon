@@ -22,6 +22,8 @@ final class BrakePreparation {
 		w.brake = p;
 		w.lastBrake = tick;
 		owner.needsBrakePosition = true;
+		if (w.recovery != null) w.recovery.finish(w, "new_episode", tick);
+		w.recovery = new RiderRecovery(owner, tick);
 		if (BrakeTerrain.TRACE) {
 			owner.brakeTraceUntil = w.traceBrakeUntil = tick + 80;
 			w.traceReadCount = 0;

@@ -21,6 +21,7 @@ public final class ChunkDemandWorld {
 	final byte[] replayReasons = new byte[33 * REPLAYS_PER_TURN];
 	long lastBrake = Long.MIN_VALUE / 2;
 	BrakePreparation brake;
+	RiderRecovery recovery;
 	long[] traceBrakeColumns;
 	int traceBrakeCount, traceReadCount;
 	long traceBrakeUntil, traceReadKey;
