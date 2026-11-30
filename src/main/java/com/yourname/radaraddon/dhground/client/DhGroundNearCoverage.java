@@ -75,10 +75,12 @@ final class DhGroundNearCoverage {
             int x = i == 4 ? 8 : (i & 1) * 15, z = i == 4 ? 8 : (i >> 1) * 15;
             int y = chunk.getHeight(Heightmap.Types.WORLD_SURFACE, x, z);
             if (y < chunk.getMinBuildHeight()) return false;
-            low = Math.min(low, y >> 4);
-            high = Math.max(high, y >> 4);
+            int sectionY = y >> 4;
+            // A single out-of-range surface sample already excludes the whole column.
+            if (cy - sectionY > rd || sectionY - cy > rd) return false;
+            low = Math.min(low, sectionY);
+            high = Math.max(high, sectionY);
         }
-        if (Math.max(cy - low, high - cy) > rd) return false;
         for (int sy = low; sy <= high; sy++) {
             if (!mc.levelRenderer.isChunkCompiled(pos.set(cx << 4, sy << 4, cz << 4))) return false;
         }

@@ -6,11 +6,14 @@ in vec4 Color;
 uniform mat4 ModelViewMat;
 uniform mat4 ProjMat;
 uniform vec4 FarCloud;
+uniform vec2 FlatCloudHeight;
 out vec2 worldXZ;
 out float distXZ;
 out float fadeA;
 void main() {
-    gl_Position = ProjMat * ModelViewMat * vec4(Position, 1.0);
+    vec3 position = Position;
+    if (FlatCloudHeight.x > 0.5) position.y = FlatCloudHeight.y;
+    gl_Position = ProjMat * ModelViewMat * vec4(position, 1.0);
     worldXZ = Position.xz + FarCloud.xy;
     distXZ = length(Position.xz);
     fadeA = Color.a;

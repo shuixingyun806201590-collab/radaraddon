@@ -12,6 +12,7 @@
   },
   "samplers": [],
   "uniforms": [
+    {"name":"FlatCloudHeight","type":"float","count":2,"values":[0,0]},
     {"name":"CloudMacroOffset","type":"float","count":2,"values":[0,0]},
     {
       "name": "ModelViewMat",

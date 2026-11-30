@@ -1,5 +1,6 @@
 package com.yourname.radaraddon.dhground.client;
 
+import com.mojang.blaze3d.shaders.Uniform;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.BufferUploader;
@@ -93,9 +94,20 @@ final class DhGroundMeshClouds {
 		RenderSystem.disableCull();
 		// The uniforms above use the current camera and weather on every draw.
 		// Only reuse a buffer if every coordinate and alpha it would contain agrees.
-		if (!PREPARED.matches(inner, reach, y, curve, curveFrom, rain)) {
-			prepare(inner, fadeIn, reach, y, curve, rain);
-			PREPARED.set(inner, reach, y, curve, curveFrom, rain);
+		// A flat ring has one camera-relative height. Supply that exact float to the shader
+		// so vertical camera motion can keep the same VBO. Resource packs without this
+		// active uniform and the experimental row shader keep their baked vertex heights.
+		Uniform flatHeight = parametric ? null : sh.getUniform("FlatCloudHeight");
+		double vertexY = y;
+		if (flatHeight != null && flatHeight.getLocation() >= 0
+				&& flatHeight.getType() == Uniform.UT_FLOAT2 && flatHeight.getCount() == 2) {
+			boolean flat = VBO_CACHE && curve == 0.0;
+			flatHeight.set(flat ? 1f : 0f, flat ? (float) y : 0f);
+			if (flat) vertexY = 0.0;
+		}
+		if (!PREPARED.matches(inner, reach, vertexY, curve, curveFrom, rain)) {
+			prepare(inner, fadeIn, reach, vertexY, curve, rain);
+			PREPARED.set(inner, reach, vertexY, curve, curveFrom, rain);
 		}
 		boolean cacheGeometry = !parametric && VBO_CACHE;
 		boolean hit = cacheGeometry && cached != null && LIVE_ROWS.matches(inner, reach, Y, ALPHA);
