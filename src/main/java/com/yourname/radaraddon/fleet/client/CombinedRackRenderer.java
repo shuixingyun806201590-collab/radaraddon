@@ -32,9 +32,11 @@ public final class CombinedRackRenderer implements BlockEntityRenderer<CombinedR
             pose.mulPose(Axis.YP.rotationDegrees(180 - facing.toYRot()));
             pose.mulPose(Axis.ZP.rotationDegrees(rack.railRoll(rail)));
             pose.scale(.65f, .65f, .65f);
+            if(round.meshModel())pose.mulPose(Axis.YP.rotationDegrees(180));
             pose.mulPose(Axis.XP.rotationDegrees(-90));
-            pose.mulPose(Axis.ZP.rotationDegrees(Kh38Mount.MODEL_Z_ROTATION));
-            FleetModels.draw(FleetModels.missile(round), pose, buffers, light, overlay, null);
+            if(!round.meshModel())pose.mulPose(Axis.ZP.rotationDegrees(Kh38Mount.MODEL_Z_ROTATION));
+            if(round.meshModel())SamModels.raw(round.id,-1,null,pose,buffers,light,overlay);
+            else FleetModels.draw(FleetModels.missile(round), pose, buffers, light, overlay, null);
             pose.popPose();
         }
     }

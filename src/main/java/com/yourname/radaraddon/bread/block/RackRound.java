@@ -15,7 +15,12 @@ public enum RackRound implements StringRepresentable {
     MEDIUM("medium", 20, MianbaosModernwarfareModItems.MEDIUM_MISSILE),
     FAR1("far1", 14, MianbaosModernwarfareModItems.FAR_MISSILE_1),
     FAR2("far2", 17, MianbaosModernwarfareModItems.FAR_MISSILE_2),
-    AIM54(FleetRound.AIM54), AIM260(FleetRound.AIM260), R37M(FleetRound.R37M);
+    AIM54(FleetRound.AIM54), AIM260(FleetRound.AIM260), R37M(FleetRound.R37M),
+    LIGHT_IR_A("light_ir_a",80,MianbaosModernwarfareModItems.LIGHT_IR_A),
+    LIGHT_IR_B("light_ir_b",81,MianbaosModernwarfareModItems.LIGHT_IR_B),
+    LIGHT_IR_C("light_ir_c",82,MianbaosModernwarfareModItems.LIGHT_IR_C),
+    MEDIUM_RADAR_A("medium_radar_a",83,MianbaosModernwarfareModItems.MEDIUM_RADAR_A),
+    AIR_MEDIUM_ANTISHIP(FleetRound.AIR_MEDIUM_ANTISHIP,84);
 
     public final FleetRound fleet;
     private final String name;
@@ -30,14 +35,20 @@ public enum RackRound implements StringRepresentable {
         this.item = item;
     }
 
-    RackRound(FleetRound fleet) {
+    RackRound(FleetRound fleet) { this(fleet,fleet.rackKind()); }
+
+    RackRound(FleetRound fleet,int kind) {
         this.fleet = fleet;
         this.name = fleet.id;
-        this.kind = fleet.rackKind();
+        this.kind = (byte)kind;
         this.item = () -> FleetRegistry.AMMO.get(fleet).get();
     }
 
     public String getSerializedName() { return name; }
+    public Item item() { return item == null ? null : item.get(); }
+    public static RackRound byKind(int kind) {
+        for(RackRound r:ROUNDS)if(r.kind==kind)return r;return EMPTY;
+    }
 
     public static RackRound of(ItemStack stack) {
         for (RackRound round : ROUNDS)

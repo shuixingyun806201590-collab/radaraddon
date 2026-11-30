@@ -255,10 +255,10 @@ def wiring_rows(java_root):
         ("launchShipId(projectile) != 0L" in rack and "NBT_RACK_BLOCK" in rack, "2c: ground racks only (no launch ship)"),
         ("if (!entity.getPersistentData().contains(NBT_RACK_BLOCK)) {" in ctx, "2c: rack block stamped once at launch"),
         ('"radaraddon_rack_block"' in bmv and '"launch_ship"' in bmv, "NBT: new key only; old keys unchanged"),
-        ("if (seatEject && isAamMissile(missile)) {" in mark
+        ("if (seatEject && (isAamMissile(missile) || missile.getPersistentData().getBoolean(NBT_COMBINED_RELEASE))) {" in mark
          and "BreadMissileVsSafety.applyColdEjectNow(missile, launchDir(missile), down, blocked)" in mark
          and "BreadMissileVsSafety.applyLaunchInertiaNow(missile);" in mark,
-         "RLV-3/4: markFromRack cold-ejects only seat-spawned AAMs; everything else keeps the rail inertia"),
+         "RLV-3/4: markFromRack cold-ejects only seat-spawned AAMs or tagged combined rounds; everything else keeps the rail inertia"),
         ("markFromRack(missile, level, rackPos, worldShootDir, false, false);" in mark_pub
          and "markFromRack(missile, level, rackPos, worldShootDir, true, false);" in mark_seat
          and "worldShootDir, true, true);" in ads and "markFromCombinedRail(arrow, level, pos, axis)" in contraption
@@ -404,7 +404,7 @@ def main():
     mutant("rail launch kept for AAMs", "AamDropSafe.java",
            "BreadMissileVsSafety.applyColdEjectNow(missile, launchDir(missile), down, blocked)",
            "false", wiring_bad)
-    mutant("SAM mount / contraption eject too", "AamDropSafe.java", "if (seatEject && isAamMissile(missile)) {",
+    mutant("SAM mount / contraption eject too", "AamDropSafe.java", "if (seatEject && (isAamMissile(missile) || missile.getPersistentData().getBoolean(NBT_COMBINED_RELEASE))) {",
            "if (isColdLaunchMissile(missile)) {", wiring_bad)
     mutant("eject ignores the drop path", "BreadMissileVsSafety.java", "ColdEject.allowed(-down.y, pathBlocked)",
            "ColdEject.allowed(-down.y, false)", wiring_bad)

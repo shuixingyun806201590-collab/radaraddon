@@ -4,6 +4,7 @@ import io.netty.buffer.Unpooled;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 import java.util.List;
+import com.yourname.radaraddon.fleet.FleetRackKinds;
 
 /** Runs only data objects and packet codecs from the compiled mod, without a game instance. */
 public final class CombinedRackWireCheck {
@@ -13,7 +14,17 @@ public final class CombinedRackWireCheck {
 
     public static void main(String[] args) {
         BlockPos p = new BlockPos(7, 42, -3);
-        byte[] kinds = {2, 13, 16, 20, 14, 17, 72, 73, 74};
+        byte[] kinds = {2, 13, 16, 20, 14, 17, 72, 73, 74, 80, 81, 82, 83, 84};
+        int[] families = {13, 16, 16, 20, 5};
+        for (int i = 0; i < families.length; i++) {
+            require(FleetRackKinds.base(80 + i) == families[i], "imported seeker family");
+            require(FleetRackKinds.nameKey(80 + i) != null, "imported display identity");
+        }
+        require("air_medium_antiship".equals(FleetRackKinds.roundId(84)), "airborne antiship identity");
+        require(!FleetRackKinds.roundId(84).equals(FleetRackKinds.roundId(60)), "no naval Harpoon substitution");
+        require(FleetRackKinds.isFleetRadarKind(84) && FleetRackKinds.isAntiShip(84), "antiship targeting");
+        require(FleetRackKinds.envelope(84, 299) == 2 && FleetRackKinds.envelope(84, 8000) == 0
+                && FleetRackKinds.envelope(84, 8001) == 1, "airborne antiship range boundaries");
         int layouts = 0;
         for (int n = 2; n <= 4; n++) {
             for (int v = 0; v < (int)Math.pow(kinds.length, n); v++) {
@@ -38,6 +49,12 @@ public final class CombinedRackWireCheck {
                 new Slot(p.above(), true, 1, (byte)20)));
         FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
         try {
+            for (byte kind : kinds) {
+                AirborneRackFirePacket.encode(new AirborneRackFirePacket(p.above(), p, 91L, 4, kind), buf);
+                require(AirborneRackFirePacket.decode(buf).expectedKind == kind, "all cockpit kinds wire");
+                FcrWeaponActionPacket.encode(new FcrWeaponActionPacket(p.above(), p, 1, 3, kind), buf);
+                require(FcrWeaponActionPacket.decode(buf).expectedKind == kind, "all FCR kinds wire");
+            }
             for (var s : shots) AirbornePylonSnap.write(buf, s);
             for (var s : shots) {
                 var decoded = AirbornePylonSnap.read(buf);

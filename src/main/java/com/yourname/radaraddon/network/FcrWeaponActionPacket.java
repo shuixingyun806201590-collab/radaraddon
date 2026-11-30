@@ -142,7 +142,7 @@ public class FcrWeaponActionPacket {
         boolean isDecoy = LaserPodRackScan.isDecoyKind(hit.kind());
         boolean isDumb = LaserPodRackScan.isDumbBombKind(hit.kind());
         boolean isLineCharge = LaserPodRackScan.isLineChargeKind(hit.kind());
-        boolean irAam = hit.kind() == 13 || hit.kind() == 16;
+        boolean irAam = com.yourname.radaraddon.fleet.FleetRackKinds.base(hit.kind()) == 13 || com.yourname.radaraddon.fleet.FleetRackKinds.base(hit.kind()) == 16;
         long targetId = fcr.getLockedShipId();
         boolean permitted = player.containerMenu instanceof com.yourname.radaraddon.menu.TrackingRadarMenu menu
                 && fcrPos.equals(menu.getBlockPos())
@@ -151,7 +151,7 @@ public class FcrWeaponActionPacket {
         if (irAam) {
             // 火控席没有 HUD 捕获会话（旧版永远"预热中"发不出去）：按挂架光轴自主捕获，
             // 没捕获就无锁发射，弹上导引头飞行中自己找热点（IR-R1）。
-            ir = com.yourname.radaraddon.guidance.aam.IrLaunchCueService.evaluateAutonomous(sl, rackPos, (byte) hit.kind());
+            ir = com.yourname.radaraddon.guidance.aam.IrLaunchCueService.evaluateAutonomous(sl, rackPos, (byte) com.yourname.radaraddon.fleet.FleetRackKinds.base(hit.kind()));
             targetId = ir.captured() ? ir.targetId : 0L;
             if (!ir.captured()) player.displayClientMessage(Component.literal("§e红外未捕获：无锁发射，导引头飞行中自寻"), true);
         }
@@ -337,6 +337,8 @@ public class FcrWeaponActionPacket {
 
     /** 有效巡航地速 m/s，对齐制导 maxSpeed≈blocks/tick */
     private static float missileCruiseSpeedMps(byte kind) {
+        if(kind==84)return 32f;
+        if(com.yourname.radaraddon.fleet.FleetRackKinds.imported(kind))kind=com.yourname.radaraddon.fleet.FleetRackKinds.base(kind);
         if (com.yourname.radaraddon.fleet.FleetRackKinds.isFleet(kind)) {
             return (float) (com.yourname.radaraddon.fleet.FleetRackKinds.speedBpt(kind) * 20.0);
         }
@@ -371,6 +373,8 @@ public class FcrWeaponActionPacket {
     }
 
     private static float weaponMaxRange(byte kind) {
+        if(kind==84)return 8000f;
+        if(com.yourname.radaraddon.fleet.FleetRackKinds.imported(kind))kind=com.yourname.radaraddon.fleet.FleetRackKinds.base(kind);
         if (com.yourname.radaraddon.fleet.FleetRackKinds.isFleet(kind)) {
             return com.yourname.radaraddon.fleet.FleetRackKinds.maxRange(kind);
         }
@@ -399,6 +403,8 @@ public class FcrWeaponActionPacket {
 
     /** 垂发等有最小安全距离，过近会自毁/拒射 → 判未命中 */
     private static float weaponMinRange(byte kind) {
+        if(kind==84)return 300f;
+        if(com.yourname.radaraddon.fleet.FleetRackKinds.imported(kind))kind=com.yourname.radaraddon.fleet.FleetRackKinds.base(kind);
         return switch (kind) {
             case 10, 11, 12 -> 35f;
             default -> 0f;

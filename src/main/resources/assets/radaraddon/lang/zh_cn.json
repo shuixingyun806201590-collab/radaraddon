@@ -3633,8 +3633,8 @@
   "block.radaraddon.heavymachinegun_2standhigh.description_0": "空手右键操控；手持完整弹箱右键装填150发；潜行右键打开备弹槽；弹链打空后可按R换箱。",
   "block.radaraddon.heavymachinegun_3standlow.description_0": "空手右键操控；手持完整弹箱右键装填150发；潜行右键打开备弹槽；弹链打空后可按R换箱。",
   "block.radaraddon.heavymachinegun_3standhigh.description_0": "空手右键操控；手持完整弹箱右键装填150发；潜行右键打开备弹槽；弹链打空后可按R换箱。",
-  "block.radaraddon.combined_rack.loading": "手持近距、中距或远距空空弹右键，依次装入空轨。可混装，在火控中按轨号选弹。",
-  "block.radaraddon.combined_rack_2": "双联空空挂架",
-  "block.radaraddon.combined_rack_3": "三联空空挂架",
-  "block.radaraddon.combined_rack_4": "四联空空挂架"
+  "block.radaraddon.combined_rack.loading": "手持支持的空空弹或空射中型反舰弹右键装入空轨，可混装并按轨号选弹。",
+  "block.radaraddon.combined_rack_2": "双联复合导弹挂架",
+  "block.radaraddon.combined_rack_3": "三联复合导弹挂架",
+  "block.radaraddon.combined_rack_4": "四联复合导弹挂架"
 }

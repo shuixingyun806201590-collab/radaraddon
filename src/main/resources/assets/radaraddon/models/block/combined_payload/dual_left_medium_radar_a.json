@@ -1,0 +1,28 @@
+{
+  "loader": "forge:composite",
+  "textures": {
+    "particle": "radaraddon:block/gua_jia_"
+  },
+  "children": {
+    "round": {
+      "parent": "radaraddon:item/medium_radar_a",
+      "transform": {
+        "origin": [
+          0.5,
+          0.5,
+          0.5
+        ],
+        "translation": [
+          -0.375,
+          -0.34375,
+          0
+        ],
+        "scale": [
+          0.65,
+          0.65,
+          0.65
+        ]
+      }
+    }
+  }
+}

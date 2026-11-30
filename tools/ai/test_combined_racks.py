@@ -11,9 +11,9 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[2]
 ASSETS = ROOT / "src/main/resources/assets/radaraddon"
 DATA = ROOT / "src/main/resources/data/radaraddon"
-KINDS = ["empty", "close1", "close2", "medium", "far1", "far2"]
-NAMED = ["aim54c", "aim260a", "r37m"]
-ITEMS = ["", "closemissile_1", "closemissile_2", "medium_missile", "far_missile_1", "far_missile_2"]
+KINDS = ["empty", "close1", "close2", "medium", "far1", "far2", "light_ir_a", "light_ir_b", "light_ir_c", "medium_radar_a"]
+NAMED = ["aim54c", "aim260a", "r37m", "air_medium_antiship"]
+ITEMS = ["", "closemissile_1", "closemissile_2", "medium_missile", "far_missile_1", "far_missile_2", "light_ir_a", "light_ir_b", "light_ir_c", "medium_radar_a"]
 
 
 def load(path):
@@ -37,12 +37,21 @@ def check_assets():
         assert model("radaraddon:item/" + item)["parent"] == "builtin/entity"
         assert (ROOT / ("src/main/java/com/yourname/radaraddon/fleet/client/model/" + mesh + ".java")).is_file()
         assert (ASSETS / "textures/fleet" / (texture + ".png")).is_file()
+    assert model("radaraddon:item/air_medium_antiship")["parent"] == "builtin/entity"
+    assert (ASSETS / "sam_models/air_medium_antiship.json").is_file()
+    assert (ASSETS / "textures/sam/air_medium_antiship.png").is_file()
+    for name in KINDS[6:]:
+        mesh = model(model("radaraddon:item/" + name)["parent"])
+        assert mesh["loader"] == "forge:obj"
+        assert (ASSETS / mesh["model"].split(":")[1]).is_file()
+        for texture in mesh["textures"].values():
+            assert (ASSETS / "textures" / (texture.split(":")[1] + ".png")).is_file()
     checked = 0
     for capacity in range(2, 5):
         name = f"combined_rack_{capacity}"
         parts = load(ASSETS / "blockstates" / (name + ".json"))["multipart"]
         pools = load(DATA / "loot_tables/blocks" / (name + ".json"))["pools"]
-        assert len(pools) == 1 + capacity * (5 + len(NAMED))
+        assert len(pools) == 1 + capacity * (len(KINDS)-1 + len(NAMED))
         assert pools[0]["entries"][0]["name"] == "radaraddon:" + name
         for direction, rotation in zip(["north", "east", "south", "west"], [0, 90, 180, 270]):
             options = {}
@@ -57,22 +66,22 @@ def check_assets():
             body = options.pop(())
             assert body == load(ASSETS / "models/item" / (name + ".json"))["parent"]
             assert model(body)
-            assert len(options) == capacity * 5
+            assert len(options) == capacity * (len(KINDS)-1)
             for i in range(1, capacity + 1):
                 for kind, item in zip(KINDS[1:], ITEMS[1:]):
                     payload = model(options[((f"rail{i}", kind),)])["children"]["round"]
                     assert payload["parent"] == "radaraddon:item/" + item
                     item_model = model(payload["parent"])
                     mesh = model(item_model["parent"])
-                    shaft = mesh["elements"][0]
+                    shaft = mesh.get("elements",[{"from":[8,8,8],"to":[8,8,8]}])[0]
                     # Center of the long body in its x/y cross-section, before the Forge transform.
-                    center = [(shaft["from"][k] + shaft["to"][k]) / 32 for k in (0, 1)]
+                    center = [.5,.5] if kind in KINDS[6:] else [(shaft["from"][k] + shaft["to"][k]) / 32 for k in (0, 1)]
                     transform = payload["transform"]
                     assert transform["scale"] == [0.65] * 3
                     assert center == transform["origin"][:2]
                     assert math.isclose(16 * (center[0] + transform["translation"][0]), all_x[capacity-2][i-1], abs_tol=1e-7)
                     assert math.isclose(16 * (center[1] + transform["translation"][1]), all_y[capacity-2][i-1], abs_tol=1e-7)
-                    for path in item_model["textures"].values():
+                    for path in item_model.get("textures",{}).values():
                         assert (ASSETS / "textures" / (path.split(":")[1] + ".png")).is_file()
             for layout in itertools.product(KINDS + NAMED, repeat=capacity):
                 occupied = [(f"rail{i}", k) for i, k in enumerate(layout, 1) if k != "empty"]

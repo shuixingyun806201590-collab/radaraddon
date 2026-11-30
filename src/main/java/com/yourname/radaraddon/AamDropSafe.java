@@ -70,6 +70,7 @@ public final class AamDropSafe {
     /** 冷发射中：tick END 再盖挂架姿，盖掉 AbstractArrow 按舰速改朝向 */
     private static final Map<Integer, ResourceKey<Level>> FREEFALL_ACTIVE = new ConcurrentHashMap<>();
 
+    public static final String NBT_COMBINED_RELEASE="radaraddon_combined_release";
     private AamDropSafe() {}
 
     public static boolean isAamMissile(Entity e) {
@@ -83,7 +84,7 @@ public final class AamDropSafe {
 
     public static boolean isColdLaunchMissile(Entity e) {
         if (e == null) return false;
-        return isAamMissile(e)
+        return e.getPersistentData().getBoolean(NBT_COMBINED_RELEASE) || isAamMissile(e)
                 || e instanceof Agm1tansheEntity
                 || e instanceof Agm2tansheEntity
                 || e instanceof Agm3tansheEntity
@@ -202,7 +203,7 @@ public final class AamDropSafe {
         // RLV-3: from a flying platform the round is ejected (platform velocity + 4 m/s away from the hull) instead of
         // being shot out along the rack at +40 m/s; slow / ground platforms keep the rail launch inside this call.
         boolean ejected = false;
-        if (seatEject && isAamMissile(missile)) {
+        if (seatEject && (isAamMissile(missile) || missile.getPersistentData().getBoolean(NBT_COMBINED_RELEASE))) {
             Vec3 down = RackVsLaunch.shipDownWorld(level, rackPos);
             boolean blocked = RackVsLaunch.ejectPathBlocked(level, rackPos, missile.position(), down, launchDir(missile));
             if (BreadMissileVsSafety.applyColdEjectNow(missile, launchDir(missile), down, blocked)) {

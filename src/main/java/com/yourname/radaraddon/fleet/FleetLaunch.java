@@ -40,7 +40,9 @@ public final class FleetLaunch {
   float releaseSpeed=arrow.getPersistentData().contains("SamReleaseSpeed")?arrow.getPersistentData().getFloat("SamReleaseSpeed"):.85f;
   arrow.shoot(dir.x,dir.y,dir.z,releaseSpeed,0);arrow.setNoGravity(true);
   com.yourname.radaraddon.AamDropSafe.setLaunchDir(arrow,dir);
-  if(arrow instanceof FleetCruisemissileEntity f&&f.round().airDefense()){
+  if(arrow.getPersistentData().getBoolean(com.yourname.radaraddon.AamDropSafe.NBT_COMBINED_RELEASE)){
+   com.yourname.radaraddon.AamDropSafe.markFromCombinedRail(arrow,l,rack,dir);
+  }else if(arrow instanceof FleetCruisemissileEntity f&&f.round().airDefense()){
    com.yourname.radaraddon.BreadMissileVsSafety.rememberLaunchContextAt(arrow,rack);
    com.yourname.radaraddon.BreadMissileVsSafety.applyLaunchInertiaNow(arrow);
    com.yourname.radaraddon.BreadMissileVsSafety.markLaunchNoclip(arrow);

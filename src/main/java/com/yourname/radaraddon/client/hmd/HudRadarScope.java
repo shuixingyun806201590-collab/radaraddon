@@ -1532,7 +1532,7 @@ public final class HudRadarScope {
         if (com.yourname.radaraddon.fleet.FleetRackKinds.isFleet(p.kind())) {
             return com.yourname.radaraddon.fleet.FleetRackKinds.maxRange(p.kind());
         }
-        return switch (p.kind()) {
+        return switch (com.yourname.radaraddon.fleet.FleetRackKinds.base(p.kind())) {
             case 13, 16 -> CombatRangeConfig.CLOSE_AAM_FLY;
             case 20 -> CombatRangeConfig.MEDIUM_AAM_FLY;
             case 14, 17 -> CombatRangeConfig.FAR_AAM_FLY;

@@ -118,14 +118,14 @@ public class SetHudCuesPacket {
                 level, level.getBlockState(pkt.rack), pkt.rack, level.getBlockEntity(pkt.rack));
         if (slot == null) slot = com.yourname.radaraddon.bread.cannon.ContraptionRackAccess.classifyAt(level, pkt.rack);
         if (slot != null && pkt.rail != 0) slot = slot.selectedRail(pkt.rail, slot.railKind(pkt.rail));
-        if (slot == null || (slot.kind() != 13 && slot.kind() != 16)) {
+        if (slot == null || (com.yourname.radaraddon.fleet.FleetRackKinds.base(slot.kind()) != 13 && com.yourname.radaraddon.fleet.FleetRackKinds.base(slot.kind()) != 16)) {
             deny(sender, pkt, slot == null ? "rack-empty" : "rack-kind-" + slot.kind());
             return;
         }
         boolean permitted = seated || airborne;
         // IR-R2: the rack seeker looks for heat itself; pkt.cue (radar lock) only points it, pkt.request is ignored.
         var view = com.yourname.radaraddon.guidance.aam.IrLaunchCueService.observeView(
-                level, sender, pkt.pos, pkt.rack, pkt.cue, permitted, slot.kind());
+                level, sender, pkt.pos, pkt.rack, pkt.cue, permitted, com.yourname.radaraddon.fleet.FleetRackKinds.base(slot.kind()));
         int code = view.code;
         long ship = view.cue != null ? view.cue.shipOrZero() : 0L;
         RadarAddonNetwork.sendToClient(sender, new HandoffAckPacket(

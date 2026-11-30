@@ -188,6 +188,7 @@ public final class StoresVisuals {
 
     @Nullable
     private static Item itemOf(byte kind) {
+        if(com.yourname.radaraddon.fleet.FleetRackKinds.imported(kind))return com.yourname.radaraddon.bread.block.RackRound.byKind(kind).item();
         try {
             com.yourname.radaraddon.fleet.FleetRound fleet =
                     com.yourname.radaraddon.fleet.FleetRound.byId(com.yourname.radaraddon.fleet.FleetRackKinds.roundId(kind));

@@ -424,6 +424,318 @@
         "model": "radaraddon:block/combined_payload/dual_right_far2",
         "y": 270
       }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "rail1": "light_ir_a"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/dual_left_light_ir_a"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "rail1": "light_ir_b"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/dual_left_light_ir_b"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "rail1": "light_ir_c"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/dual_left_light_ir_c"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "rail1": "medium_radar_a"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/dual_left_medium_radar_a"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "rail2": "light_ir_a"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/dual_right_light_ir_a"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "rail2": "light_ir_b"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/dual_right_light_ir_b"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "rail2": "light_ir_c"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/dual_right_light_ir_c"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "rail2": "medium_radar_a"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/dual_right_medium_radar_a"
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "rail1": "light_ir_a"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/dual_left_light_ir_a",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "rail1": "light_ir_b"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/dual_left_light_ir_b",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "rail1": "light_ir_c"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/dual_left_light_ir_c",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "rail1": "medium_radar_a"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/dual_left_medium_radar_a",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "rail2": "light_ir_a"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/dual_right_light_ir_a",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "rail2": "light_ir_b"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/dual_right_light_ir_b",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "rail2": "light_ir_c"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/dual_right_light_ir_c",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "rail2": "medium_radar_a"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/dual_right_medium_radar_a",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "rail1": "light_ir_a"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/dual_left_light_ir_a",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "rail1": "light_ir_b"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/dual_left_light_ir_b",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "rail1": "light_ir_c"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/dual_left_light_ir_c",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "rail1": "medium_radar_a"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/dual_left_medium_radar_a",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "rail2": "light_ir_a"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/dual_right_light_ir_a",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "rail2": "light_ir_b"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/dual_right_light_ir_b",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "rail2": "light_ir_c"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/dual_right_light_ir_c",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "rail2": "medium_radar_a"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/dual_right_medium_radar_a",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "rail1": "light_ir_a"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/dual_left_light_ir_a",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "rail1": "light_ir_b"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/dual_left_light_ir_b",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "rail1": "light_ir_c"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/dual_left_light_ir_c",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "rail1": "medium_radar_a"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/dual_left_medium_radar_a",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "rail2": "light_ir_a"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/dual_right_light_ir_a",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "rail2": "light_ir_b"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/dual_right_light_ir_b",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "rail2": "light_ir_c"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/dual_right_light_ir_c",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "rail2": "medium_radar_a"
+      },
+      "apply": {
+        "model": "radaraddon:block/combined_payload/dual_right_medium_radar_a",
+        "y": 270
+      }
     }
   ]
 }

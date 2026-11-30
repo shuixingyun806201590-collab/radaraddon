@@ -152,7 +152,7 @@ public class AirborneRackFirePacket {
             boolean isOptical = LaserPodRackScan.isOpticalMitlKind(hit.kind());
             boolean isLaser = LaserPodRackScan.isLaserSeekerKind(hit.kind());
             boolean isCruise = LaserPodRackScan.isCruiseKind(hit.kind());
-            boolean irAam = hit.kind() == 13 || hit.kind() == 16;
+            boolean irAam = com.yourname.radaraddon.fleet.FleetRackKinds.base(hit.kind()) == 13 || com.yourname.radaraddon.fleet.FleetRackKinds.base(hit.kind()) == 16;
             boolean gpsCapable = (!isDumb && isBomb) || isAgm || isCruise || isOptical
                     || LaserPodRackScan.isOrdinanceKind(hit.kind());
             long gpsShip = (fcr != null && fcr.hasGps()) ? fcr.gpsShipId() : 0L;
@@ -176,7 +176,7 @@ public class AirborneRackFirePacket {
                         sl, player, pkt.radarPos, pkt.rackPos, targetId, pkt.seekerShipId,
                         sameShip(sl, pkt.radarPos, pkt.rackPos),
                         NetworkGuards.requireNearBlock(player, pkt.rackPos, NetworkGuards.DEFAULT_BLOCK_RANGE),
-                        hit.kind());
+                        com.yourname.radaraddon.fleet.FleetRackKinds.base(hit.kind()));
                 if (!ir.captured()) {
                     player.displayClientMessage(Component.literal(ir.message), true);
                     return;
@@ -203,7 +203,7 @@ public class AirborneRackFirePacket {
                 pendingAim = planned.aim;
                 pendingShip = planned.shipId;
             } else if (targetId != 0L && !isArm && !isAa && !isRocket && !isDecoy && !isDumb) {
-                if (isAgm || LaserPodRackScan.isRadarSeekerKind(hit.kind())
+                if (isAgm || (pkt.rail != 0 && com.yourname.radaraddon.fleet.FleetRackKinds.isFleetRadarKind(hit.kind())) || LaserPodRackScan.isRadarSeekerKind(hit.kind())
                         || LaserPodRackScan.isOrdinanceKind(hit.kind()) || gpsShip != 0L) {
                     pendingShip = targetId;
                 }
