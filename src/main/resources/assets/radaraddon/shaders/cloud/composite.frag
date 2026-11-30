@@ -14,7 +14,9 @@ float axialDepth(vec2 at) {
         if (f > 0.0 && f < 1.0)
             d = min(d, FarPlanes.x * FarPlanes.y / (FarPlanes.y - f * (FarPlanes.y - FarPlanes.x)));
     }
-    return max(d, 0.0);
+    // Match the marcher's radial distance and finite integration range. A terrain pixel
+    // beyond 14 km cannot occlude any of this cloud volume, even beside a sky pixel.
+    return min(14000.0, max(d, 0.0) * length(p.xyz) / max(abs(p.z), 0.0001));
 }
 void main() {
     float scene = axialDepth(uv);

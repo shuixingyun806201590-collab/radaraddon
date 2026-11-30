@@ -19,3 +19,8 @@ R4路径 runs/20261201-045235-candidate-fc862。照片/显卡读回均为诊断�
 重做为离线128³ Perlin-Worley + 分层cellular FBM，整体形状、边缘侵蚀分别处理，改用5段受光积分与多次散射近似。
 生成器通道配方参考 https://github.com/sebh/TileableVolumeNoise （MIT，许可随资源）；高度/覆盖与侵蚀参考Guerrilla Nubis与TylerDodds原始教程。无外部贴图直接搬用。
 cloud-1201/rejected-balloons.frag保留失败实现；fractal-weather.png、erosion-cumulus.png仅独立GPU管线预览，不能称游戏效果或性能验收。仍须实际世界深度/高速动态/开关和同航线性能通过，当前不放行发布。
+
+08ff854bfc21 / f865759283cb已完整封存并实际跑R5/R6（055139-candidate-6f01e、060528-candidate-9d220），均END，13/256、实际高速进入云区、36张照片、GL error 0。菜单四种组合及保存通过。照片/录制轮因同步取证造成停顿及高度变化，不能作为性能样本。
+同包关/开云首轮（055656-base-ea048 / 060057-candidate-5fe96）均路线合格，无截图录制：1% low 21.412/26.423，P95 19.845/19.975ms，>50ms 12/5，TPS19.341/19.342。仅一对，不能推断云提升FPS或已稳30。
+R6对地平线横线做原始纹理回读：screenY418的1311个像素全部被深度上采样拒绝；其远地形深度54..70km、邻像素天空1e7，均在14km云积分范围外。统一径向距离并裁至实际积分上限后，同份数据1311→0错误拒绝，平均alpha0→0.9914；飞机<30格像素仍alpha<0.01。证据 cloud-photos/pixel-proof*.json 与pixel_proof.py。修复尚须下一版实机回验。
+同轮加入空域粗步探测、遇云回到当前区间细步积分，以及黄金比例时域抖动，减少依赖模糊消除边界条纹。原始体积资源明确标binary，避免Git换行改写。

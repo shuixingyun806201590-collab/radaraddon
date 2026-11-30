@@ -83,24 +83,33 @@ void main() {
     vec4 eye = InverseProjection * vec4(uv * 2.0 - 1.0, 1.0, 1.0);
     vec3 eyeRay = normalize(eye.xyz / eye.w);
     vec3 ray = normalize(mat3(InverseView) * eyeRay);
-    float scene = axialDepth(uv);
-    float limit = min(REACH, scene / max(-eyeRay.z, 0.0001));
+    // All terrain beyond the integration range is equivalent to sky. Keep metadata in ray
+    // distance too, so a thin distant horizon does not reject every upsampling neighbour.
+    float scene = min(REACH, axialDepth(uv) / max(-eyeRay.z, 0.0001));
+    float limit = scene;
     float vertical = abs(ray.y) < 0.00001 ? (ray.y < 0.0 ? -0.00001 : 0.00001) : ray.y;
     float a = (min(SeaLevel - 12.0, 110.0) - Camera.y) / vertical, b = (3410.0 - Camera.y) / vertical;
     float start = max(0.0, min(a, b)), finish = min(limit, max(a, b));
     vec3 sum = vec3(0.0);
     float trans = 1.0, moment = 0.0, weight = 0.0;
-    float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)) + Frame * 0.00617));
+    float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))) + Frame * 0.618033989);
     float t = start;
+    bool searching = true;
+    int emptySteps = 0;
     float scatter = 0.8 * phase(dot(ray, Sun), 0.55) + 0.2 * phase(dot(ray, Sun), -0.20);
     for (int i = 0; i < 192; ++i) {
         if (t >= finish || trans < 0.015) break;
-        float stepSize = min(finish - t, clamp(10.0 + t * 0.025, 10.0, 180.0));
+        float fineStep = clamp(6.0 + t * 0.008, 6.0, 48.0);
+        float stepSize = min(finish - t, fineStep * (searching ? 4.0 : 1.0));
         float sampleT = t + stepSize * jitter;
         vec3 point = Camera + ray * sampleT;
         vec4 weather = weatherAt(point);
         float d = density(point, weather, true);
+        // Discover with coarse steps, then revisit that interval at fine spacing. This keeps
+        // the first illuminated edge sharp instead of hiding coarse integration with blur.
+        if (searching && d > 0.002) { searching = false; emptySteps = 0; continue; }
         if (d > 0.002) {
+            emptySteps = 0;
             float shadow = density(point + Sun * 16.0, weather, true) * 32.0
                          + density(point + Sun * 64.0, weather, true) * 64.0
                          + density(point + Sun * 160.0, weather, true) * 128.0
@@ -120,7 +129,7 @@ void main() {
             moment += contribution * sampleT;
             weight += contribution;
             trans *= 1.0 - alpha;
-        }
+        } else if (++emptySteps >= 6) searching = true;
         t += stepSize;
     }
     float mean = weight > 0.001 ? moment / weight : max(start, 1.0);
