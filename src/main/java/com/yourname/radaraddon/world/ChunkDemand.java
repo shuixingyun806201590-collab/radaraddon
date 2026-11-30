@@ -67,6 +67,11 @@ public final class ChunkDemand {
 	private ChunkDemand() {
 	}
 
+	public static void traceBrakeRead(ServerLevel level, int x, int z, net.minecraft.world.level.chunk.ChunkStatus status, boolean create, boolean pendingFull) {
+		ChunkDemandWorld w = BY_MANAGER.get(level.getChunkSource().chunkMap.getDistanceManager());
+		if (w != null && w.brake != null) w.brake.traceRead(x, z, status, create, pendingFull);
+	}
+
 	/** A world's distance manager is about to run its updates. */
 	public static void begin(Object manager) {
 		if (!RiderChunkGate.onServerThread()) return;
@@ -105,7 +110,7 @@ public final class ChunkDemand {
 		ChunkDemandWorld w = BY_TRACKER.get(tracker);
 		if (w == null) w = now;
 		if (w == null || replaying || !RiderChunkGate.onServerThread()) return false;
-		if (!give && w.brakeOutstanding && w.brakeKey == pos) w.brakeOutstanding = false;
+		if (!give && w.brake != null && w.brake.key == pos) w.brake.close(w, "left_view", RiderChunkGate.ticks());
 		if (!give) return w.held.remove(pos);
 		if (w.tracker == null) {
 			w.tracker = tracker;
@@ -397,6 +402,7 @@ public final class ChunkDemand {
 	private static void turn(ChunkDemandWorld w) {
 		long tick = RiderChunkGate.ticks();
 		w.askedThisTick = 0;
+		if (w.brake != null) w.brake.poll(w, tick);
 		for (long[] r = w.results.poll(); r != null; r = w.results.poll()) {
 			w.asked.remove(r[0]);
             if (r.length > 2 && r[2] == 1 && !w.previouslyUnloaded.contains(r[0])) w.absent.put(r[0], tick + RETRY);
@@ -460,6 +466,10 @@ public final class ChunkDemand {
 		replaying = true;
 		try {
 			again.invoke(w.tracker, pos, priority, false, true);
+			if (w.brake != null && w.brake.key == pos) {
+				w.brake.handedBack = true;
+				w.brake.trace("natural_player_request", RiderChunkGate.ticks());
+			}
 			w.releasedEver++;
 			w.releasedWhy[reason]++;
 			return true;
@@ -472,28 +482,22 @@ public final class ChunkDemand {
 		}
 	}
 
-	/** A confirmed braking rider can hand one of its nearby, already requested vanilla chunks back during the speed linger. */
-	static void braking(ServerLevel level, int cx, int cz, int viewX, int viewZ) {
+	/** Prepare terrain for an already-held request without exposing a pending FULL chunk to synchronous reads. */
+	static void braking(ServerLevel level, RiderTrack rider, int cx, int cz, int viewX, int viewZ) {
 		if (!VsAheadConfig.noNewChunks() || broken || again == null || !RiderChunkGate.onServerThread()) return;
 		int ownerDistance = Math.max(Math.abs(cx - viewX), Math.abs(cz - viewZ));
 		if (ownerDistance > 4) return;
 		ChunkDemandWorld w = BY_MANAGER.get(level.getChunkSource().chunkMap.getDistanceManager());
 		long key = ChunkPos.asLong(cx, cz), tick = RiderChunkGate.ticks();
 		if (w == null || w.tracker == null || !w.held.contains(key) || tick - w.lastBrake < 40) return;
-		if (w.brakeOutstanding && level.getChunkSource().getChunkNow(ChunkPos.getX(w.brakeKey), ChunkPos.getZ(w.brakeKey)) == null) return;
-		if (level.getChunkSource().getChunkNow(cx, cz) != null) return;
+		if (w.brake != null || level.getChunkSource().hasChunk(cx, cz) || level.getChunkSource().getChunkNow(cx, cz) != null) return;
 		int range = view(w);
 		// A held key is global to this world: prove this particular rider also requests it.
 		if (noView || ownerDistance > w.vanillaRadius) return;
 		int viewers = RiderChunkGate.viewers(w.dimension, cx, cz, range);
 		// A slow viewer of this area or a saved neighbourhood already follows the regular return path.
 		if (why(w, cx, cz, viewers) != 0) return;
-		if (replayOne(w, key, Math.min(32, viewers >> 2), 5)) {
-			w.brakeKey = key;
-			w.lastBrake = tick;
-			w.brakeOutstanding = true;
-			RadarAddonMod.LOGGER.debug("[ChunkDemand] braking rider returned held vanilla chunk ({}, {}), view ({}, {}), tick {}", cx, cz, viewX, viewZ, tick);
-		}
+		BrakeTerrain.start(w, new ChunkPos(cx, cz), rider, tick);
 	}
 
 	/** Vanilla's own "give or take the player ticket of this chunk" (private; named differently in the game as shipped). */
@@ -519,6 +523,8 @@ public final class ChunkDemand {
 	@SubscribeEvent
 	public static void onLevelUnload(LevelEvent.Unload e) {
 		if (!(e.getLevel() instanceof ServerLevel level)) return;
+		ChunkDemandWorld unloading = BY_MANAGER.get(level.getChunkSource().chunkMap.getDistanceManager());
+		if (unloading != null && unloading.brake != null) unloading.brake.close(unloading, "unload", RiderChunkGate.ticks());
 		BY_MANAGER.values().removeIf(w -> w.level == level);
 		BY_TRACKER.values().removeIf(w -> w.level == level);
 		if (now != null && now.level == level) now = null;

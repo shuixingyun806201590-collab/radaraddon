@@ -39,6 +39,13 @@ public final class RiderTrack {
 	private int brakeSeat = -1, highTicks, lowTicks;
 	private boolean brakeArmed;
 	private double priorVx, priorVz;
+	long brakeSampleTick = Long.MIN_VALUE / 2;
+	private boolean brakeApproach;
+	private double approachVx, approachVz, leastSpeed2;
+
+	boolean keepsApproach(long tick) {
+		return brakeApproach && tick - brakeSampleTick <= 1;
+	}
 
 	/** Another world, or a new life: what was before says nothing. */
 	public void forget() {
@@ -48,6 +55,7 @@ public final class RiderTrack {
 		own = Long.MIN_VALUE / 2;
 		movingSeat = -1;
 		brakeSeat = -1;
+		brakeApproach = false;
 		highTicks = lowTicks = 0;
 		brakeArmed = false;
 	}
@@ -55,6 +63,7 @@ public final class RiderTrack {
 	/** One opportunity during the linger, after a sustained fast ride and three physically slow ticks in the same seat. */
 	boolean braking(int seat, double vx, double vz, double threshold, boolean lingering) {
 		if (seat != brakeSeat || seat < 0 || !Double.isFinite(vx) || !Double.isFinite(vz)) {
+			brakeApproach = false;
 			brakeArmed = false;
 			highTicks = lowTicks = 0;
 			brakeSeat = seat;
@@ -64,6 +73,15 @@ public final class RiderTrack {
 		}
 		double speed2 = vx * vx + vz * vz, prior2 = priorVx * priorVx + priorVz * priorVz;
 		double dot = vx * priorVx + vz * priorVz;
+		if (brakeApproach) {
+			double forward = vx * approachVx + vz * approachVz;
+			double original2 = approachVx * approachVx + approachVz * approachVz;
+			if (speed2 > leastSpeed2 * 1.21 + 1 || (original2 >= 4 && speed2 >= 4
+					&& (forward <= 0 || forward * forward < .25 * original2 * speed2))) {
+				brakeApproach = false;
+			}
+			leastSpeed2 = Math.min(leastSpeed2, speed2);
+		}
 		priorVx = vx;
 		priorVz = vz;
 		if (speed2 >= threshold * threshold) {
@@ -81,6 +99,10 @@ public final class RiderTrack {
 		}
 		if (++lowTicks < 3) return false;
 		brakeArmed = false;
+		brakeApproach = true;
+		approachVx = vx;
+		approachVz = vz;
+		leastSpeed2 = speed2;
 		return true;
 	}
 

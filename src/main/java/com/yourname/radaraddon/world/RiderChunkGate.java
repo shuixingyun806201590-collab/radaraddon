@@ -172,13 +172,14 @@ public final class RiderChunkGate {
 				was.viewX = p.getLastSectionPos().x();
 				was.viewZ = p.getLastSectionPos().z();
 				int brakeSeat = seat != null && velocity != null && !p.isSpectator() && VsAheadConfig.noNewChunks() ? seat.getId() : -1;
+				was.brakeSampleTick = tick;
 				if (was.braking(brakeSeat, velocity == null ? 0 : velocity.x, velocity == null ? 0 : velocity.z, tooFast, tooFastOn(was, now))) {
 					var ship = VsPhysics.entityShip(p);
 					var center = ship == null ? null : VsPhysics.pointToWorld(ship, VsPhysics.centerOfMassInShip(ship), false);
 					if (center != null && Double.isFinite(center.x) && Double.isFinite(center.z)) {
 						double horizontal = Math.sqrt(carried);
 						var owner = FastPlayerPlace.center(l.getChunkSource().chunkMap.getDistanceManager(), p);
-						ChunkDemand.braking(l, RiderTrack.brakeChunk(center.x, velocity.x, horizontal),
+						ChunkDemand.braking(l, was, RiderTrack.brakeChunk(center.x, velocity.x, horizontal),
 								RiderTrack.brakeChunk(center.z, velocity.z, horizontal), owner.x(), owner.z());
 					}
 				}

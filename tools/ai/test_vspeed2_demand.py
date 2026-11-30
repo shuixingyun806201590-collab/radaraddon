@@ -56,7 +56,7 @@ public class Long2ObjectOpenHashMap<V> implements Long2ObjectMap<V> { final Link
    public Long2ObjectMap.Entry<V> next(){Map.Entry<Long,V> e=i.next();return new Long2ObjectMap.Entry<V>(){public long getLongKey(){return e.getKey();} public V getValue(){return e.getValue();}};}};} }
  public Set long2ObjectEntrySet(){return new Set();} }""",
     "net/minecraft/world/level/ChunkPos.java": """package net.minecraft.world.level; public class ChunkPos { public final int x,z; public ChunkPos(int x,int z){this.x=x;this.z=z;}
- public static long asLong(int x,int z){return (long)x&0xFFFFFFFFL|((long)z&0xFFFFFFFFL)<<32;} public static int getX(long p){return (int)(p&0xFFFFFFFFL);} public static int getZ(long p){return (int)(p>>>32&0xFFFFFFFFL);} }""",
+ public long toLong(){return asLong(x,z);} public static long asLong(int x,int z){return (long)x&0xFFFFFFFFL|((long)z&0xFFFFFFFFL)<<32;} public static int getX(long p){return (int)(p&0xFFFFFFFFL);} public static int getZ(long p){return (int)(p>>>32&0xFFFFFFFFL);} }""",
     "net/minecraft/nbt/Tag.java": "package net.minecraft.nbt; public interface Tag {}",
     "net/minecraft/nbt/TagType.java": "package net.minecraft.nbt; public class TagType<T> {}",
     "net/minecraft/nbt/StreamTagVisitor.java": "package net.minecraft.nbt; public interface StreamTagVisitor {}",
@@ -76,19 +76,41 @@ public interface ChunkScanAccess { CompletableFuture<Void> scanChunk(net.minecra
 public class MinecraftServer { public final List<ServerLevel> levels=new ArrayList<>(); public final net.minecraft.server.players.PlayerList list=new net.minecraft.server.players.PlayerList(); public java.nio.file.Path root;
  public Iterable<ServerLevel> getAllLevels(){return levels;} public net.minecraft.server.players.PlayerList getPlayerList(){return list;} public java.nio.file.Path getWorldPath(net.minecraft.world.level.storage.LevelResource r){return root;} }""",
     "net/minecraft/server/level/TicketType.java": """package net.minecraft.server.level; public class TicketType<T> { public static final TicketType<Object> PLAYER=new TicketType<>("player"); final String name;
- public TicketType(String n){name=n;} public String toString(){return name;} }""",
+ public TicketType(String n){name=n;} public static <T> TicketType<T> create(String name,java.util.Comparator<T> order,int ttl){if(ttl<=0)throw new AssertionError("unbounded"); return new TicketType<>(name);}
+ public String toString(){return name;} }""",
     "net/minecraft/server/level/Ticket.java": "package net.minecraft.server.level; public class Ticket<T> { final TicketType<T> type; public Ticket(TicketType<T> t){type=t;} public TicketType<T> getType(){return type;} }",
     "net/minecraft/server/level/DistanceManager.java": """package net.minecraft.server.level; import java.util.*;
-public class DistanceManager { public final List<Long> put=new ArrayList<>(); void addTicket(long pos, Ticket<?> t){put.add(pos);} }""",
+public class DistanceManager { public final List<Long> put=new ArrayList<>(); void addTicket(long pos, Ticket<?> t){put.add(pos);}
+ public final Set<Long> partial=new HashSet<>(); public int starts,ends;
+ public <T> void addTicket(TicketType<T> type,net.minecraft.world.level.ChunkPos p,int level,T id){
+  if(level!=34 || !partial.isEmpty()) throw new AssertionError("unexpected ticket");
+  partial.add(p.toLong());starts++;}
+ public <T> void removeTicket(TicketType<T> type,net.minecraft.world.level.ChunkPos p,int level,T id){
+  if(level!=34 || !partial.remove(p.toLong())) throw new AssertionError("unbalanced removal");ends++;} }""",
+    "net/minecraft/world/level/chunk/ChunkStatus.java": "package net.minecraft.world.level.chunk; public enum ChunkStatus { BIOMES, INITIALIZE_LIGHT, FULL }",
+    "net/minecraft/world/level/chunk/ChunkAccess.java": "package net.minecraft.world.level.chunk; public class ChunkAccess {}",
+    "net/minecraft/server/level/ChunkLevel.java": "package net.minecraft.server.level; import net.minecraft.world.level.chunk.ChunkStatus; public class ChunkLevel { public static int byStatus(ChunkStatus s){return s==ChunkStatus.FULL?33:34;} }",
+    "com/mojang/datafixers/util/Either.java": """package com.mojang.datafixers.util; public class Either<L,R>{
+ private final L value; public Either(L value){this.value=value;} public java.util.Optional<L> left(){return java.util.Optional.ofNullable(value);} }""",
+    "net/minecraft/server/level/ChunkHolder.java": """package net.minecraft.server.level;
+import java.util.concurrent.*; import com.mojang.datafixers.util.Either; import net.minecraft.world.level.chunk.*;
+public class ChunkHolder { public static class ChunkLoadingFailure {} public int scheduled;
+ public CompletableFuture<Either<ChunkAccess,ChunkLoadingFailure>> stage = new CompletableFuture<>();
+ public int getTicketLevel(){return 34;}
+ public CompletableFuture<Either<ChunkAccess,ChunkLoadingFailure>> getOrScheduleFuture(ChunkStatus s,ChunkMap m){
+  if(s!=ChunkStatus.INITIALIZE_LIGHT) throw new AssertionError("exposes FULL"); scheduled++; return stage;} }""",
+    "com/yourname/radaraddon/world/ChunkSendSpread.java": """package com.yourname.radaraddon.world; import net.minecraft.server.level.*;
+public class ChunkSendSpread {public static ChunkHolder visibleHolder(ChunkMap map,long key) throws ReflectiveOperationException{return map.holder;} }""",
     "net/minecraft/server/level/ChunkMap.java": """package net.minecraft.server.level; import java.util.*; import java.util.concurrent.CompletableFuture; import net.minecraft.world.level.ChunkPos;
 public class ChunkMap { public final DistanceManager manager=new DistanceManager(); public final Set<Long> savedWhole=new HashSet<>(); public int scans; public boolean failScans;
- public DistanceManager getDistanceManager(){return manager;}
+ public ChunkHolder holder; public DistanceManager getDistanceManager(){return manager;}
  public net.minecraft.world.level.chunk.storage.ChunkScanAccess chunkScanner(){return (p,v)->{scans++;
   if(failScans){CompletableFuture<Void> f=new CompletableFuture<>();f.completeExceptionally(new RuntimeException("io"));return f;}
   if(savedWhole.contains(ChunkPos.asLong(p.x,p.z))){net.minecraft.nbt.CompoundTag c=new net.minecraft.nbt.CompoundTag();c.status="minecraft:full";((net.minecraft.nbt.visitors.CollectFields)v).result=c;}
   return CompletableFuture.completedFuture(null);};} }""",
     "net/minecraft/server/level/ServerChunkCache.java": """package net.minecraft.server.level; import java.util.*;
 public class ServerChunkCache { public final ChunkMap chunkMap=new ChunkMap(); public final Set<Long> loaded=new HashSet<>();
+ public boolean hasChunk(int x,int z){return loaded.contains(net.minecraft.world.level.ChunkPos.asLong(x,z));}
  public Object getChunkNow(int x,int z){return loaded.contains(net.minecraft.world.level.ChunkPos.asLong(x,z))?this:null;} }""",
     "net/minecraft/server/level/ServerLevel.java": """package net.minecraft.server.level;
 public class ServerLevel { public final ServerChunkCache cache=new ServerChunkCache(); public net.minecraft.server.MinecraftServer server; final net.minecraft.resources.ResourceKey<Object> key=new net.minecraft.resources.ResourceKey<>();
@@ -115,10 +137,12 @@ public class RiderChunkGate { public static long tick; public static boolean too
     "com/yourname/radaraddon/world/DemandProbe.java": """package com.yourname.radaraddon.world;
 import java.util.*; import net.minecraft.server.level.*; import net.minecraft.world.level.ChunkPos;
 public class DemandProbe {
+ static RiderTrack pilot=new RiderTrack();
+ static void brake(int cx){ChunkDemand.braking(level,pilot,cx,0,2000,0);}
  public static class Tracker { public int viewDistance=12; public final List<long[]> given=new ArrayList<>();
   private void onLevelChange(long pos,int level,boolean had,boolean has){given.add(new long[]{pos,level,had?1:0,has?1:0});} }
  static ServerLevel level; static Tracker tracker;
- static void turn(int n){for(int i=0;i<n;i++){RiderChunkGate.tick++;ChunkDemand.begin(level.getChunkSource().chunkMap.getDistanceManager());ChunkDemand.end();}}
+ static void turn(int n){for(int i=0;i<n;i++){RiderChunkGate.tick++;pilot.brakeSampleTick=RiderChunkGate.tick;ChunkDemand.begin(level.getChunkSource().chunkMap.getDistanceManager());ChunkDemand.end();}}
  static boolean give(int x,int z){ChunkDemand.begin(level.getChunkSource().chunkMap.getDistanceManager());boolean r=ChunkDemand.intercept(tracker,ChunkPos.asLong(x,z),true);ChunkDemand.end();return r;}
  static boolean take(int x,int z){return ChunkDemand.intercept(tracker,ChunkPos.asLong(x,z),false);}
  static boolean back(int x,int z){for(long[] g:tracker.given)if(g[0]==ChunkPos.asLong(x,z)&&g[2]==0&&g[3]==1)return true;return false;}
@@ -197,19 +221,28 @@ public class DemandProbe {
     " cancelled="+cancelled+" stale="+back(1513,13)+" total="+tracker.given.size()+" unique="+returned.size());
   RiderChunkGate.slow.clear();RiderChunkGate.tooFast=true;RiderChunkGate.fastX=2000;tracker.given.clear();
   for (int n=0;n<8;n++) give(2000+n,0);
-  take(2001,0); ChunkDemand.braking(level,2001,0,2000,0);
-  ChunkDemand.braking(level,1999,0,2000,0);ChunkDemand.braking(level,2006,0,2000,0);
-  tracker.viewDistance=1;turn(1);ChunkDemand.braking(level,2002,0,2000,0);tracker.viewDistance=12;turn(1);
-  RiderChunkGate.slow.add(new int[]{2000,0});ChunkDemand.braking(level,2002,0,2000,0);RiderChunkGate.slow.clear();
-  level.cache.loaded.add(ChunkPos.asLong(2002,0));ChunkDemand.braking(level,2002,0,2000,0);
-  level.cache.loaded.clear(); boolean skipped=tracker.given.isEmpty();
-  ChunkDemand.braking(level,2002,0,2000,0);ChunkDemand.braking(level,2003,0,2000,0);turn(42);
-  ChunkDemand.braking(level,2003,0,2000,0);boolean bounded=tracker.given.size()==1 && back(2002,0);
-  boolean vanillaRemoval=!take(2002,0);ChunkDemand.braking(level,2003,0,2000,0);
-  boolean resumed=tracker.given.size()==2 && back(2003,0);
-  level.cache.loaded.add(ChunkPos.asLong(2003,0));ChunkDemand.braking(level,2004,0,2000,0);
-  boolean cooldown=tracker.given.size()==2;turn(40);ChunkDemand.braking(level,2004,0,2000,0);
-  System.out.println("EARLY checked="+(skipped && bounded && vanillaRemoval && resumed && cooldown && tracker.given.size()==3 && back(2004,0) && !back(2005,0)));
+  for(int i=0;i<45;i++)pilot.braking(7,100,0,80,true);
+  for(int i=0;i<3;i++)pilot.braking(7,40,0,80,true);
+  pilot.viewX=2000;
+  take(2001,0); brake(2001); brake(1999); brake(2006);
+  tracker.viewDistance=1;turn(1);brake(2002);tracker.viewDistance=12;turn(1);
+  RiderChunkGate.slow.add(new int[]{2000,0});brake(2002);RiderChunkGate.slow.clear();
+  level.cache.loaded.add(ChunkPos.asLong(2002,0));brake(2002);
+  level.cache.loaded.clear(); boolean skipped=dm.starts==0;
+  brake(2002);brake(2003);turn(3);map.holder=new ChunkHolder();turn(3);
+  boolean pending=dm.starts==1 && dm.partial.size()==1 && map.holder.scheduled==1 && tracker.given.isEmpty();
+  map.holder.stage.complete(new com.mojang.datafixers.util.Either<>(new net.minecraft.world.level.chunk.ChunkAccess()));turn(2);
+  boolean noEarlyFull=tracker.given.isEmpty() && map.holder.scheduled==1;
+  boolean canceled=take(2002,0) && dm.ends==1;
+  brake(2003);boolean cooldown=dm.starts==1;turn(40);map.holder=new ChunkHolder();brake(2003);turn(1);
+  RiderChunkGate.tooFast=false;turn(2);
+  boolean natural=back(2003,0) && !map.holder.stage.isDone();
+  level.cache.loaded.add(ChunkPos.asLong(2003,0));turn(1);boolean handed=dm.ends==2;
+  RiderChunkGate.tooFast=true;give(2004,0);turn(40);brake(2004);turn(61);boolean expired=dm.ends==3;
+  give(2001,0);brake(2001);turn(1);pilot.braking(7,90,0,80,true);turn(1);
+  System.out.println("PREP skipped="+skipped+" pending="+pending+" noEarlyFull="+noEarlyFull+" canceled="+canceled+" cooldown="+cooldown+
+    " natural="+natural+" handed="+handed+" expired="+expired+" starts="+dm.starts+" ends="+dm.ends);
+  System.out.println("EARLY checked="+(skipped && pending && noEarlyFull && canceled && cooldown && natural && handed && expired && dm.ends==4 && dm.partial.isEmpty()));
  } }""",
 }
 
@@ -240,7 +273,8 @@ def run(demand_src):
             p.parent.mkdir(parents=True, exist_ok=True)
             p.write_text(text, encoding="utf-8")
         (t / "src/com/yourname/radaraddon/world/ChunkDemand.java").write_text(demand_src, encoding="utf-8")
-        (t / "src/com/yourname/radaraddon/world/ChunkDemandWorld.java").write_text((SRC / "world/ChunkDemandWorld.java").read_text(encoding="utf-8"), encoding="utf-8")
+        for name in ("ChunkDemandWorld.java", "BrakeTerrain.java", "RiderTrack.java"):
+            (t / "src/com/yourname/radaraddon/world" / name).write_text((SRC / "world" / name).read_text(encoding="utf-8"), encoding="utf-8")
         r = subprocess.run([javac, "-encoding", "UTF-8", "-proc:none", "-nowarn", "-d", str(t / "out")] + [str(x) for x in (t / "src").rglob("*.java")],
                            capture_output=True, text=True)
         if r.returncode != 0:

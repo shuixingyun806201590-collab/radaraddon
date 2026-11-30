@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.mixin;
 
 import com.yourname.radaraddon.world.RiderChunkGate;
+import com.yourname.radaraddon.world.ChunkDemand;
 import net.minecraft.server.level.ServerChunkCache;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.chunk.ChunkAccess;
@@ -19,6 +20,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  */
 @Mixin(value = ServerChunkCache.class, priority = 2090)
 public abstract class MixinServerChunkCacheRiderNoWait {
+	@org.spongepowered.asm.mixin.Unique
+	private static final boolean radaraddon$traceBrakeRead = Boolean.getBoolean("hse.transitionDiagnostics");
 	@Inject(method = {"getChunk(IILnet/minecraft/world/level/chunk/ChunkStatus;Z)Lnet/minecraft/world/level/chunk/ChunkAccess;",
 			"m_7587_(IILnet/minecraft/world/level/chunk/ChunkStatus;Z)Lnet/minecraft/world/level/chunk/ChunkAccess;"}, at = @At("HEAD"), cancellable = true, remap = false, require = 0)
 	private void radaraddon$riderNoWait(int x, int z, ChunkStatus status, boolean create, CallbackInfoReturnable<ChunkAccess> cir) {
@@ -37,6 +40,7 @@ public abstract class MixinServerChunkCacheRiderNoWait {
 		}
 		RiderChunkGate.noteChunkFreeBlocked();
 		if (!(self.getLevel() instanceof ServerLevel here) || !RiderChunkGate.open(here, x, z)) {
+			if (radaraddon$traceBrakeRead && self.getLevel() instanceof ServerLevel level) ChunkDemand.traceBrakeRead(level, x, z, status, create, self.hasChunk(x, z));
 			RiderChunkGate.noteStrictRead(create);
 			RiderChunkGate.noteWait(x, z);
 			return;
@@ -46,6 +50,7 @@ public abstract class MixinServerChunkCacheRiderNoWait {
 		// was answered with an empty stand-in, its block entities null. Such a chunk is the world's own on its way: vanilla's,
 		// waited for. Only a chunk with no ticket at all (nothing in it is due) gets the stand-in)
 		if (self.hasChunk(x, z)) {
+			if (radaraddon$traceBrakeRead) ChunkDemand.traceBrakeRead(here, x, z, status, create, true);
 			RiderChunkGate.onItsWay(x, z);
 			return;
 		}

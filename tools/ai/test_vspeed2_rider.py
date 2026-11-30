@@ -53,7 +53,15 @@ public class RiderProbe {
   brake(45,8,160,0,true); boolean dismount=brake(2,-1,0,0,true)==0 && brake(5,8,45,0,true)==0;
   brake(45,8,160,0,true); boolean expired=brake(6,8,45,0,false)==0;
   boolean aim=RiderTrack.brakeChunk(-3493,-50,50)==-221 && RiderTrack.brakeChunk(-.1,0,0)==-1;
-  System.out.println("EARLY correct="+(stable && two==0 && three==1 && rest==0 && steady && brakeTurn && faster && seat && world && dismount && expired && aim?1:0));
+  fresh();brake(45,7,160,0,true);brake(3,7,40,0,true);r.brakeSampleTick=1000;
+  boolean freshApproach=r.keepsApproach(1001) && !r.keepsApproach(1002);
+  brake(1,7,0,40,true);boolean turned=!r.keepsApproach(1001);
+  brake(45,7,160,0,true);brake(3,7,40,0,true);brake(1,7,20,0,false);
+  boolean stillSlow=r.keepsApproach(1001);brake(1,7,23,0,false);
+  boolean accelerating=!r.keepsApproach(1001);
+  brake(45,7,160,0,true);brake(3,7,40,0,true);brake(1,8,40,0,true);
+  boolean newSeat=!r.keepsApproach(1001);
+  System.out.println("EARLY correct="+(stable && two==0 && three==1 && rest==0 && steady && brakeTurn && faster && seat && world && dismount && expired && aim && freshApproach && turned && stillSlow && accelerating && newSeat?1:0));
   fresh(); int[] f=fly(40,250,0,TICK,0,30); int first=40-f[0];
   System.out.println("FLIGHT fastTicks="+f[0]+" notFastAtFirst="+first+" last="+f[1]+" tooFast="+(r.faster(100)?1:0)+" notAt400="+(r.faster(400)?0:1));
   // ticks run one upon the other (1 ms apart), then a tick a second late: the clock is what is read

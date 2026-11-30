@@ -196,14 +196,18 @@ public final class ChunkSendSpread {
 
 	private static Method visible, tickingChunk;
 
+	static net.minecraft.server.level.ChunkHolder visibleHolder(ChunkMap map, long key) throws ReflectiveOperationException {
+		if (visible == null) visible = find(ChunkMap.class, new String[] {"getVisibleChunkIfPresent", "m_140327_"}, long.class);
+		return (net.minecraft.server.level.ChunkHolder) visible.invoke(map, key);
+	}
+
 	/** Is the chunk there and ticking (what vanilla's updateChunkTracking sends)? By reflection; if that fails, loaded (FULL) is taken. */
 	static boolean ticking(ChunkMap map, int cx, int cz) {
 		try {
-			if (visible == null) {
-				visible = find(ChunkMap.class, new String[] {"getVisibleChunkIfPresent", "m_140327_"}, long.class);
+			if (tickingChunk == null) {
 				tickingChunk = find(net.minecraft.server.level.ChunkHolder.class, new String[] {"getTickingChunk", "m_140085_"});
 			}
-			Object holder = visible.invoke(map, ChunkPos.asLong(cx, cz));
+			Object holder = visibleHolder(map, ChunkPos.asLong(cx, cz));
 			return holder != null && tickingChunk.invoke(holder) != null;
 		} catch (ReflectiveOperationException | RuntimeException e) {
 			return true; // (cannot tell: owed; if it is not ready, vanilla sends it when it is and it is no longer owed)
