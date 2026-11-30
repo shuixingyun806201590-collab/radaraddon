@@ -431,6 +431,11 @@ public final class RiderChunkGate {
 		return Thread.currentThread() == server;
 	}
 
+	/** Called on the server thread. Only these scopes or the wait trace need to inspect a missing chunk. */
+	public static boolean needsChunkReadCheck() {
+		return depth > 0 || ownDepth > 0 || strict > 0 || freeDepth > 0 || TRACE;
+	}
+
 	/** An empty chunk for a place where none is loaded (a few are kept: the same few places are asked for again and again in a tick). */
 	public static EmptyLevelChunk empty(ServerLevel level, int x, int z) {
 		answered++;

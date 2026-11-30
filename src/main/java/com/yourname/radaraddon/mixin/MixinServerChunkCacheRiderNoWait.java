@@ -30,6 +30,8 @@ public abstract class MixinServerChunkCacheRiderNoWait {
 			return;
 		}
 		ServerChunkCache self = (ServerChunkCache) (Object) this;
+		boolean traceBrake = radaraddon$traceBrakeRead && self.getLevel() instanceof ServerLevel level && ChunkDemand.tracingBrakeReads(level);
+		if (!traceBrake && !RiderChunkGate.needsChunkReadCheck()) return;
 		if (self.getChunkNow(x, z) != null) return;
 		if (self.getLevel() instanceof ServerLevel freeLevel && RiderChunkGate.chunkFree()) {
 			RiderChunkGate.countChunkFreeAnswer();
@@ -40,7 +42,7 @@ public abstract class MixinServerChunkCacheRiderNoWait {
 		}
 		RiderChunkGate.noteChunkFreeBlocked();
 		if (!(self.getLevel() instanceof ServerLevel here) || !RiderChunkGate.open(here, x, z)) {
-			if (radaraddon$traceBrakeRead && self.getLevel() instanceof ServerLevel level) ChunkDemand.traceBrakeRead(level, x, z, status, create, self.hasChunk(x, z));
+			if (traceBrake && self.getLevel() instanceof ServerLevel level) ChunkDemand.traceBrakeRead(level, x, z, status, create, self.hasChunk(x, z));
 			RiderChunkGate.noteStrictRead(create);
 			RiderChunkGate.noteWait(x, z);
 			return;
@@ -50,7 +52,7 @@ public abstract class MixinServerChunkCacheRiderNoWait {
 		// was answered with an empty stand-in, its block entities null. Such a chunk is the world's own on its way: vanilla's,
 		// waited for. Only a chunk with no ticket at all (nothing in it is due) gets the stand-in)
 		if (self.hasChunk(x, z)) {
-			if (radaraddon$traceBrakeRead) ChunkDemand.traceBrakeRead(here, x, z, status, create, true);
+			if (traceBrake) ChunkDemand.traceBrakeRead(here, x, z, status, create, true);
 			RiderChunkGate.onItsWay(x, z);
 			return;
 		}

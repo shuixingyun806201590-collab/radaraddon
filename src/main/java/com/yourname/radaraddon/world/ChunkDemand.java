@@ -67,9 +67,18 @@ public final class ChunkDemand {
 	private ChunkDemand() {
 	}
 
-	public static void traceBrakeRead(ServerLevel level, int x, int z, net.minecraft.world.level.chunk.ChunkStatus status, boolean create, boolean pendingFull) {
+	private static ChunkDemandWorld brakeReadTrace(ServerLevel level) {
 		ChunkDemandWorld w = BY_MANAGER.get(level.getChunkSource().chunkMap.getDistanceManager());
-		if (w == null || w.traceBrakeColumns == null || RiderChunkGate.ticks() > w.traceBrakeUntil) return;
+		return w != null && w.traceBrakeColumns != null && RiderChunkGate.ticks() <= w.traceBrakeUntil ? w : null;
+	}
+
+	public static boolean tracingBrakeReads(ServerLevel level) {
+		return brakeReadTrace(level) != null;
+	}
+
+	public static void traceBrakeRead(ServerLevel level, int x, int z, net.minecraft.world.level.chunk.ChunkStatus status, boolean create, boolean pendingFull) {
+		ChunkDemandWorld w = brakeReadTrace(level);
+		if (w == null) return;
 		long key = ChunkPos.asLong(x, z);
 		if (w.brake != null) w.brake.traceRead(x, z, status, create, pendingFull);
 		if (!pendingFull || status != net.minecraft.world.level.chunk.ChunkStatus.FULL || w.traceReadCount >= 2
