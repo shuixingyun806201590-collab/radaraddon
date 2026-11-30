@@ -50,7 +50,7 @@ public final class DhGroundConfig {
 		FINE_SIDE_KM = b.comment("DH-B2-P2: the finest tier reaches this many km to either side.").defineInRange("fineSideKm", 0.3, 0.05, 1.0);
 		FAR_KM = b.comment("DH-B2-P2: the coarse tier (tiles of 512 blocks, cells of 64) reaches this many km ahead; the tier between (256, cells of 32) half as far. The server answers that far whatever rangeBlocks says.").defineInRange("farKm", 7.0, 2.0, 12.0);
 		SIDE_KM = b.comment("DH-B2-P2: the coarse tier reaches this many km to either side; the tier between half as far. (3.0, not 3.5: over real land the boxes came to 31 700 at 3.5, over the 27 000 they may be; PL-025 7c says the coarse tier gives way first.)").defineInRange("sideKm", 3.0, 1.0, 6.0);
-		MESH = b.comment("FAR-MESH (PL-025 7d, a sample): the rough ground drawn by this mod itself as one sloped surface in rings about the camera, far out (meshKm), behind everything else (Distant Horizons and real chunks are drawn over it); instead of the boxes Distant Horizons draws. Off by default; /radar_farmesh on|off|status.").define("mesh", false);
+		MESH = b.comment("FAR-MESH (PL-025 7d, a sample): the rough ground drawn by this mod itself as one sloped surface in rings about the camera, far out (meshKm), behind everything else (Distant Horizons and real chunks are drawn over it); instead of the boxes Distant Horizons draws. On by default; /radar_farmesh on|off|status.").define("mesh", true);
 		MESH_KM = b.comment("FAR-MESH: km out to which the rings reach (the server answers that far).").defineInRange("meshKm", 64, 4, 128);
 		MESH_CELLS = b.comment("FAR-MESH: each tier's ring reaches this many of its own cells from the camera.").defineInRange("meshCells", 48, 16, 256);
 		HORIZON_DISK = b.comment("A sea-coloured disk at sea level far out, fading into the sky's colour, drawn right after the sky (everything else is drawn over it): the dark lower half of the vanilla sky no longer shows below the horizon past the far terrain (user 11-23). With the boxes and with the mesh.").define("horizonDisk", true);
@@ -132,7 +132,7 @@ public final class DhGroundConfig {
 	}
 
 	public static boolean mesh() {
-		return on(MESH, false);
+		return on(MESH, true);
 	}
 
 	/** /radar_farmesh: switched and written back to the file. */
@@ -283,11 +283,17 @@ public final class DhGroundConfig {
 	}
 
 	public static boolean meshClouds() {
-		return on(MESH_CLOUDS, true);
+		return cloudsEnabled() && on(MESH_CLOUDS, true);
 	}
 
+    public static boolean cloudsEnabled() { return on(VOLUME_CLOUDS, true); }
+    public static void setClouds(boolean enabled) {
+        VOLUME_CLOUDS.set(enabled);
+        VOLUME_CLOUDS.save();
+    }
+
 	public static boolean volumeClouds() {
-		return on(VOLUME_CLOUDS, true) && !Boolean.getBoolean("radar.clouds.disabled");
+		return cloudsEnabled() && !Boolean.getBoolean("radar.clouds.disabled");
 	}
 
 	public static int meshCloudY() {

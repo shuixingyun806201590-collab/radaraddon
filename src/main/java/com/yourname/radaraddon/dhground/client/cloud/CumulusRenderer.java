@@ -115,9 +115,10 @@ public final class CumulusRenderer {
             march.vector("Camera", (float) camera.x, (float) camera.y, (float) camera.z);
             march.vector("CameraDelta", (float) (camera.x - previousX), (float) (camera.y - previousY),
                     (float) (camera.z - previousZ));
+            march.scalar("SeaLevel", mc.level.getSeaLevel());
             march.scalar("Time", (float) time); march.scalar("WindDelta", (float) dt);
             march.scalar("Frame", frame++ & 1023);
-            march.scalar("HistoryWeight", validHistory ? (float) (0.7 / (1.0 + movement * 0.03)) : 0);
+            march.scalar("HistoryWeight", validHistory ? (float) (0.88 / (1.0 + movement * 0.008)) : 0);
             double sunAngle = mc.level.getSunAngle(event.getPartialTick());
             march.vector("Sun", (float) (-Math.sin(sunAngle) / Math.sqrt(1.04)), (float) (Math.cos(sunAngle) / Math.sqrt(1.04)), (float) (0.2 / Math.sqrt(1.04)));
             Vec3 light = mc.level.getCloudColor(event.getPartialTick());

@@ -18,14 +18,15 @@ float axialDepth(vec2 at) {
 }
 void main() {
     float scene = axialDepth(uv);
-    vec2 cell = uv * Resolution - 0.5, origin = floor(cell), blend = fract(cell);
+    vec2 cell = uv * Resolution - 0.5, origin = floor(cell + 0.5);
     vec4 sum = vec4(0.0);
     float weights = 0.0;
-    for (int y = 0; y < 2; ++y) for (int x = 0; x < 2; ++x) {
+    for (int y = -1; y <= 1; ++y) for (int x = -1; x <= 1; ++x) {
         vec2 at = (origin + vec2(x, y) + 0.5) / Resolution;
         float neighbor = texture(Metadata, at).g;
         float difference = abs(neighbor - scene) / max(1.0, scene * 0.012);
-        float spatial = (x == 0 ? 1.0 - blend.x : blend.x) * (y == 0 ? 1.0 - blend.y : blend.y);
+        vec2 distance = origin + vec2(x, y) - cell;
+        float spatial = exp(-dot(distance, distance) * 1.2);
         float w = spatial * exp(-min(difference, 40.0));
         sum += texture(Cloud, at) * w;
         weights += w;

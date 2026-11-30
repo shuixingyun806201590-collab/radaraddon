@@ -926,7 +926,7 @@ public final class DhGroundMesh {
 		// (cloud shadows, Fable E: 6 blocks a second east, 3.6 south; the place wrapped at the pattern's period, 64 x 3000 blocks;
 		// 16% dark at most, none in rain)
 		double drift = (level.getGameTime() + e.getPartialTick()) / 20.0, period = 64 * 3000.0;
-		float shadow = art && DhGroundConfig.meshArtCloudShadows() && !com.yourname.radaraddon.dhground.client.cloud.CumulusRenderer.active() ? 0.18f * (1 - level.getRainLevel(e.getPartialTick())) : 0f;
+		float shadow = art && DhGroundConfig.cloudsEnabled() && DhGroundConfig.meshArtCloudShadows() && !com.yourname.radaraddon.dhground.client.cloud.CumulusRenderer.active() ? 0.18f * (1 - level.getRainLevel(e.getPartialTick())) : 0f;
 		double driftX = cam.x + 6 * drift, driftZ = cam.z + 3.6 * drift;
 		CLOUD_X = (float) ((driftX % period + period) % period);
 		CLOUD_Z = (float) ((driftZ % period + period) % period);
