@@ -17,8 +17,9 @@ import net.minecraft.world.phys.AABB;
 public final class RiderWorldHeight {
     private static final ResourceLocation SEAT = new ResourceLocation("create", "seat");
     public static final boolean TRACE = Boolean.getBoolean("hse.transitionDiagnostics");
-    private static final long[] hits = new long[3], reportedTick = new long[3];
-    private static final int[] lines = new int[3];
+    private static final long[] hits = new long[4], reportedTick = new long[4];
+    private static final int[] lines = new int[4];
+    private static int missedSamples;
 
     private RiderWorldHeight() {}
 
@@ -47,17 +48,47 @@ public final class RiderWorldHeight {
         if ((section >= 0 && section < level.getSectionsCount()) || level.isDebug()
                 || !level.getServer().isSameThread() || !VsAheadConfig.riders()) return false;
         int x = pos.getX(), y = pos.getY(), z = pos.getZ();
+        ServerPlayer reader = RiderChunkGate.currentPlayerRead();
+        boolean checkedReaderColumn = false;
+        if (reader != null && reader.level() == level) {
+            AABB body = reader.getBoundingBox();
+            int cx = x >> 4, cz = z >> 4;
+            checkedReaderColumn = RiderSupportHeight.bodyColumn(body.minX, body.maxX, body.minZ, body.maxZ, cx, cz);
+            // Weather and other player reads can sample above the body. The dimension and actual
+            // section bounds have already proved the answer; restrict the wider vertical range
+            // to the current player's own tick/packet and the real columns occupied by that body.
+            if (checkedReaderColumn && missingWorldColumn(reader, level, cx, cz)) {
+                if (TRACE) trace(pos.equals(reader.blockPosition()) ? 1 : touches(body, x, y, z) ? 2 : 3, reader, level, x, y, z, body);
+                return true;
+            }
+        }
         for (ServerPlayer player : level.players()) {
+            if (player == reader && checkedReaderColumn) continue;
             AABB body = player.getBoundingBox();
-            // Limit this to blocks actually touched by the real world-space body or its eye.
-            if (x + 1.0 < body.minX || x > body.maxX || y + 1.0 < body.minY || y > body.maxY
-                    || z + 1.0 < body.minZ || z > body.maxZ) continue;
+            // Outside a matching player scope, keep the original body/eye-only rule.
+            if (!touches(body, x, y, z)) continue;
             if (missingWorldColumn(player, level, x >> 4, z >> 4)) {
                 if (TRACE) trace(pos.equals(player.blockPosition()) ? 1 : 2, player, level, x, y, z, body);
                 return true;
             }
         }
+        if (TRACE && missedSamples < 4 && reader != null && reader.level() == level && reader.getVehicle() != null
+                && ChunkDemand.tracingBrakeReads(level) && Math.abs((long) (reader.getBlockX() >> 4) - (x >> 4)) <= 1
+                && Math.abs((long) (reader.getBlockZ() >> 4) - (z >> 4)) <= 1 && level.getChunkSource().getChunkNow(x >> 4, z >> 4) == null) {
+            missedSamples++;
+            RadarAddonMod.LOGGER.info("[RiderWorldHeight] passed outside cell={} body={} ownColumn={} player={} tick={} caller={}",
+                    pos, reader.getBoundingBox(), checkedReaderColumn, reader.getId(), level.getGameTime(), caller());
+        }
         return false;
+    }
+
+    private static boolean touches(AABB b, int x, int y, int z) {
+        return x + 1.0 >= b.minX && x <= b.maxX && y + 1.0 >= b.minY && y <= b.maxY && z + 1.0 >= b.minZ && z <= b.maxZ;
+    }
+
+    private static String caller() {
+        return StackWalker.getInstance().walk(frames -> frames.filter(f -> !f.getClassName().equals(RiderWorldHeight.class.getName()))
+                .limit(5).map(f -> f.getClassName() + "." + f.getMethodName()).collect(java.util.stream.Collectors.joining(" <- ")));
     }
 
     public static void trace(int i, ServerPlayer player, ServerLevel level, int x, int y, int z, AABB box) {
@@ -66,18 +97,20 @@ public final class RiderWorldHeight {
         if (lines[i] >= 96 || (total > 3 && tick - reportedTick[i] < interval)) return;
         lines[i]++;
         reportedTick[i] = tick;
-        String caller = i == 0 ? "BlockCollisions" : StackWalker.getInstance().walk(frames -> frames.skip(2).limit(5)
-                .map(f -> f.getClassName() + "." + f.getMethodName()).collect(java.util.stream.Collectors.joining(" <- ")));
+        String caller = i == 0 ? "BlockCollisions" : caller();
         RadarAddonMod.LOGGER.info("[RiderWorldHeight] {} skipped={} tick={} nano={} dimension={} build=[{},{})"
                         + " player={} feet={} seat={} eyeY={} query=({},{},{}) box={} column=({},{}) caller={}",
-                i == 0 ? "collision" : i == 1 ? "stateAtFeet" : "stateAtBody", total, tick, System.nanoTime(), level.dimension().location(),
+                i == 0 ? "collision" : i == 1 ? "stateAtFeet" : i == 2 ? "stateAtBody" : "stateInRiderColumn",
+                total, tick, System.nanoTime(), level.dimension().location(),
                 level.getMinBuildHeight(), level.getMaxBuildHeight(), player.getId(), player.position(),
                 player.getVehicle().blockPosition(), player.getEyeY(), x, y, z, box, x >> 4, z >> 4, caller);
     }
 
     static void finish() {
         if (!TRACE) return;
-        RadarAddonMod.LOGGER.info("[RiderWorldHeight] totals collision={} stateAtFeet={} stateAtBody={}", hits[0], hits[1], hits[2]);
+        RadarAddonMod.LOGGER.info("[RiderWorldHeight] totals collision={} stateAtFeet={} stateAtBody={} stateInRiderColumn={}",
+                hits[0], hits[1], hits[2], hits[3]);
+        missedSamples = 0;
         java.util.Arrays.fill(hits, 0);
         java.util.Arrays.fill(lines, 0);
         java.util.Arrays.fill(reportedTick, 0);

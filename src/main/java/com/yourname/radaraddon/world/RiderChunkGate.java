@@ -79,6 +79,8 @@ public final class RiderChunkGate {
 	}
 	private static final Map<ServerPlayer, RiderTrack> PLAYERS = new IdentityHashMap<>();
 	private static final byte[] STACK = new byte[64];
+	// Only the innermost scope may identify a player read. Slots are cleared on leave or exceptional tick reset.
+	private static final ServerPlayer[] PLAYER_SCOPE = new ServerPlayer[STACK.length];
 	private static final byte FAST = 1, MUNITION = 2, OWN = 3, CHUNKFREE = 4;
 	/** For OWN: the chunk the entity was in when its tick began, by its place in STACK; and how far about it the answer holds. */
 	private static final int[] OWN_X = new int[64], OWN_Z = new int[64];
@@ -106,6 +108,7 @@ public final class RiderChunkGate {
 		if (e.phase == TickEvent.Phase.START) {
 			server = Thread.currentThread();
 			// (a tick that threw between an enter and its leave must not leave the gate open)
+			if (top > 0) java.util.Arrays.fill(PLAYER_SCOPE, 0, Math.min(top, PLAYER_SCOPE.length), null);
 			top = 0;
 			depth = 0;
 			ownDepth = 0;
@@ -241,6 +244,7 @@ public final class RiderChunkGate {
 		top = depth = strict = fastNow = ownDepth = freeDepth = 0;
 		freeAnswers = freeBlockedReads = 0;
 		STRICT_READS.clear();
+		java.util.Arrays.fill(PLAYER_SCOPE, null);
 	}
 
 	/**
@@ -336,6 +340,7 @@ public final class RiderChunkGate {
 		byte kind = ChunkFreeWeapons.active(e) ? CHUNKFREE : munition(e) ? MUNITION : carried(e);
 		if (top < STACK.length) {
 			STACK[top] = kind;
+			if (e instanceof ServerPlayer player) PLAYER_SCOPE[top] = player;
 			if (kind == OWN) {
 				OWN_X[top] = e.getBlockX() >> 4;
 				OWN_Z[top] = e.getBlockZ() >> 4;
@@ -352,6 +357,7 @@ public final class RiderChunkGate {
 		if (Thread.currentThread() != server || top <= 0) return;
 		top--;
 		if (top >= STACK.length) return;
+		PLAYER_SCOPE[top] = null;
 		if (STACK[top] == FAST) depth--;
 		else if (STACK[top] == MUNITION) strict--;
 		else if (STACK[top] == OWN) ownDepth--;
@@ -435,6 +441,10 @@ public final class RiderChunkGate {
 	/** Called on the server thread. Only these scopes or the wait trace need to inspect a missing chunk. */
 	public static boolean needsChunkReadCheck() {
 		return depth > 0 || ownDepth > 0 || strict > 0 || freeDepth > 0 || TRACE;
+	}
+
+	static ServerPlayer currentPlayerRead() {
+		return onServerThread() && strict == 0 && top > 0 && top <= PLAYER_SCOPE.length ? PLAYER_SCOPE[top - 1] : null;
 	}
 
 	/** An empty chunk for a place where none is loaded (a few are kept: the same few places are asked for again and again in a tick). */

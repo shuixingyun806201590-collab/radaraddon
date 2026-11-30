@@ -29,6 +29,20 @@ public class RiderSupportHeightCheck {
     }
 
     public static void main(String[] args) {
+        // The current rider can straddle two ordinary columns while an environmental query
+        // samples above its head. Exact seam, both sides, negative coordinates, and shipyard separation.
+        for (double x : new double[]{-28669937, -32, -16, -0.006, 0, 16, 35, 3000000})
+            for (double z : new double[]{-6102.294, -32, -.003, 0, 32, 12290056})
+                for (double width : new double[]{0,.3,1,16}) {
+                    int minX = floor(x-width) >> 4, maxX = floor(x+width) >> 4;
+                    int minZ = floor(z-width) >> 4, maxZ = floor(z+width) >> 4;
+                    for (int cx = minX-1; cx <= maxX+1; cx++) for (int cz = minZ-1; cz <= maxZ+1; cz++) {
+                        boolean expected = cx >= minX && cx <= maxX && cz >= minZ && cz <= maxZ;
+                        if (RiderSupportHeight.bodyColumn(x-width,x+width,z-width,z+width,cx,cz) != expected)
+                            throw new AssertionError("rider column");
+                        checked++;
+                    }
+                }
         for (int[] dimension : new int[][]{{-64,320},{-512,-256},{0,128},{32,64},{-2032,2032}}) {
             int min = dimension[0], max = dimension[1];
             for (int edge : new int[]{min, max}) {
