@@ -84,6 +84,7 @@ public class MianbaosModernwarfareModItems {
 	public static final RegistryObject<Item> COORDINATECHANGER = REGISTRY.register("coordinatechanger", () -> new CordinatechangerItem());
 	public static final RegistryObject<Item> LIGHT_IR_A = REGISTRY.register("light_ir_a", Closemissile1Item::new);
 	public static final RegistryObject<Item> CLOSEMISSILE_1 = REGISTRY.register("closemissile_1", () -> new Closemissile1Item());
+	public static final RegistryObject<Item> LIGHT_IR_C = REGISTRY.register("light_ir_c", com.yourname.radaraddon.item.ImportedIrRoundItem::new);
 	public static final RegistryObject<Item> LIGHT_IR_B = REGISTRY.register("light_ir_b", Closemissile2Item::new);
 	public static final RegistryObject<Item> CLOSEMISSILE_2 = REGISTRY.register("closemissile_2", () -> new Closemissile2Item());
 	public static final RegistryObject<Item> CLUSTERBOMBITEM = REGISTRY.register("clusterbombitem", () -> new ClusterbombitemItem());

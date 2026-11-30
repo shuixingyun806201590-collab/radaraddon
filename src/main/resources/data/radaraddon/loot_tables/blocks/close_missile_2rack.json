@@ -32,7 +32,8 @@
           "condition": "minecraft:block_state_property",
           "block": "radaraddon:close_missile_2rack",
           "properties": {
-            "alternate": "true"
+            "alternate": "true",
+            "third_ir": "false"
           }
         }
       ],
@@ -40,6 +41,27 @@
         {
           "type": "minecraft:item",
           "name": "radaraddon:light_ir_b"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "conditions": [
+        {
+          "condition": "minecraft:survives_explosion"
+        },
+        {
+          "condition": "minecraft:block_state_property",
+          "block": "radaraddon:close_missile_2rack",
+          "properties": {
+            "third_ir": "true"
+          }
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "radaraddon:light_ir_c"
         }
       ]
     }

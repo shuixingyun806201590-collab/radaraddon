@@ -42,7 +42,8 @@ public enum FleetLauncherKind {
   * anti-missile, so it fires FleetRound.SEA_SPARROW (APS interceptor, rack kind 79), lid delay 24 as the MK41 cell.
   * Horizontal, along the facing; CBC-mountable like every fleet launcher (MountedRackContraption / ContraptionRackAccess).
   */
- SEA_SPARROW_QUAD("sea_sparrow_quad",FleetRound.SEA_SPARROW,4,24);
+ SEA_SPARROW_QUAD("sea_sparrow_quad",FleetRound.SEA_SPARROW,4,24),
+ AIR_MEDIUM_ANTISHIP_RACK("air_medium_antiship_rack",FleetRound.AIR_MEDIUM_ANTISHIP,1,0);
  public final String id; public final FleetRound round; public final int cells,openTicks;
  FleetLauncherKind(String id,FleetRound r,int cells,int open){this.id=id;round=r;this.cells=cells;openTicks=open;}
  public boolean sam(){return round.sam();}

@@ -605,6 +605,8 @@ public final class AamDropSafe {
 
     public static ItemStack pickupStackFor(Entity missile) {
         if (missile instanceof Closemissile2tansheEntity) {
+            if(missile.getType()==com.yourname.radaraddon.bread.init.MianbaosModernwarfareModEntities.LIGHT_IR_C.get())
+                return new ItemStack(MianbaosModernwarfareModItems.LIGHT_IR_C.get());
             return new ItemStack(missile.getType() == com.yourname.radaraddon.bread.init.MianbaosModernwarfareModEntities.LIGHT_IR_B.get()
                     ? MianbaosModernwarfareModItems.LIGHT_IR_B.get() : MianbaosModernwarfareModItems.CLOSEMISSILE_2.get());
         }

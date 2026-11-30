@@ -3555,5 +3555,12 @@
   "message.radaraddon.bread_aps.status": "Power %s / %s FE, %s rounds, %s",
   "message.radaraddon.bread_aps.on": "on",
   "message.radaraddon.bread_aps.off": "off",
-  "message.radaraddon.bread_aps.power_out": "Out of power: switched off"
+  "message.radaraddon.bread_aps.power_out": "Out of power: switched off",
+  "item.radaraddon.light_ir_c": "Light Short-Range IR Air-to-Air Missile III",
+  "entity.radaraddon.light_ir_c": "Light Short-Range IR Air-to-Air Missile III",
+  "item.radaraddon.air_medium_antiship": "Air-Launched Medium Anti-Ship Missile",
+  "entity.radaraddon.air_medium_antiship_missile": "Air-Launched Medium Anti-Ship Missile",
+  "block.radaraddon.air_medium_antiship_rack": "Standard Rack (Air-Launched Medium Anti-Ship Missile)",
+  "fleet.radaraddon.air_medium_antiship_help": "Standard rack · Radar anti-ship / sea-skimming · No booster; same warhead tier as the medium anti-ship missile.",
+  "item.radaraddon.light_ir_c.help": "Standard rack · Short-range IR / flares / proximity fuse · Range 2500 blocks, lock 600 blocks, base blast 14."
 }

@@ -1,33 +1,49 @@
 {
   "variants": {
-    "facing=north,alternate=false": {
+    "facing=north,alternate=false,third_ir=false": {
       "model": "radaraddon:block/close_missile_2rack"
     },
-    "facing=north,alternate=true": {
+    "facing=north,alternate=true,third_ir=false": {
       "model": "radaraddon:block/light_ir_b_rack"
     },
-    "facing=east,alternate=false": {
+    "facing=east,alternate=false,third_ir=false": {
       "model": "radaraddon:block/close_missile_2rack",
       "y": 90
     },
-    "facing=east,alternate=true": {
+    "facing=east,alternate=true,third_ir=false": {
       "model": "radaraddon:block/light_ir_b_rack",
       "y": 90
     },
-    "facing=south,alternate=false": {
+    "facing=south,alternate=false,third_ir=false": {
       "model": "radaraddon:block/close_missile_2rack",
       "y": 180
     },
-    "facing=south,alternate=true": {
+    "facing=south,alternate=true,third_ir=false": {
       "model": "radaraddon:block/light_ir_b_rack",
       "y": 180
     },
-    "facing=west,alternate=false": {
+    "facing=west,alternate=false,third_ir=false": {
       "model": "radaraddon:block/close_missile_2rack",
       "y": 270
     },
-    "facing=west,alternate=true": {
+    "facing=west,alternate=true,third_ir=false": {
       "model": "radaraddon:block/light_ir_b_rack",
+      "y": 270
+    },
+    "facing=north,third_ir=true": {
+      "model": "radaraddon:block/light_ir_c_rack",
+      "y": 0
+    },
+    "facing=east,third_ir=true": {
+      "model": "radaraddon:block/light_ir_c_rack",
+      "y": 90
+    },
+    "facing=south,third_ir=true": {
+      "model": "radaraddon:block/light_ir_c_rack",
+      "y": 180
+    },
+    "facing=west,third_ir=true": {
+      "model": "radaraddon:block/light_ir_c_rack",
       "y": 270
     }
   }

@@ -15,10 +15,15 @@ import org.jetbrains.annotations.Nullable;
 public final class AirRoundMount {
     public static final BooleanProperty ALTERNATE = BooleanProperty.create("alternate");
 
+    public static final BooleanProperty THIRD_IR = BooleanProperty.create("third_ir");
+
     private AirRoundMount() {}
 
     @Nullable
     public static BlockState loaded(BlockState empty, ItemStack stack) {
+        if(stack.is(MianbaosModernwarfareModItems.LIGHT_IR_C.get()))
+            return MountableWeaponRack.copyFacing(empty, MianbaosModernwarfareModBlocks.CLOSE_MISSILE_2RACK.get().defaultBlockState())
+                    .setValue(ALTERNATE,true).setValue(THIRD_IR,true);
         Block rack;
         if (stack.is(MianbaosModernwarfareModItems.LIGHT_IR_A.get())) {
             rack = MianbaosModernwarfareModBlocks.CLOSE_MISSILE_1RACK.get();
@@ -37,6 +42,8 @@ public final class AirRoundMount {
     }
 
     public static AbstractArrow create(BlockState rack, Level level) {
+        if(rack.hasProperty(THIRD_IR)&&rack.getValue(THIRD_IR))
+            return MianbaosModernwarfareModEntities.LIGHT_IR_C.get().create(level);
         if (rack.is(MianbaosModernwarfareModBlocks.CLOSE_MISSILE_1RACK.get()))
             return MianbaosModernwarfareModEntities.LIGHT_IR_A.get().create(level);
         if (rack.is(MianbaosModernwarfareModBlocks.CLOSE_MISSILE_2RACK.get()))
@@ -49,6 +56,7 @@ public final class AirRoundMount {
     /** Mod balance input to the existing block damage pipeline. */
     public static float blockPower(Entity round, float standard) {
         var type = round.getType();
+        if (type == MianbaosModernwarfareModEntities.LIGHT_IR_C.get()) return 14.0F;
         if (type == MianbaosModernwarfareModEntities.LIGHT_IR_A.get()) return 14.0F;
         if (type == MianbaosModernwarfareModEntities.LIGHT_IR_B.get()) return 16.0F;
         if (type == MianbaosModernwarfareModEntities.MEDIUM_RADAR_A.get()) return 7.0F;

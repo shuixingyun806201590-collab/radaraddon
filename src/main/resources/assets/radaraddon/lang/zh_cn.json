@@ -3616,5 +3616,12 @@
   "message.radaraddon.bread_aps.status": "电量 %s / %s FE，弹药 %s 发，%s",
   "message.radaraddon.bread_aps.on": "开",
   "message.radaraddon.bread_aps.off": "关",
-  "message.radaraddon.bread_aps.power_out": "电量耗尽，已关机"
+  "message.radaraddon.bread_aps.power_out": "电量耗尽，已关机",
+  "item.radaraddon.light_ir_c": "轻型近距红外空空导弹三型",
+  "entity.radaraddon.light_ir_c": "轻型近距红外空空导弹三型",
+  "item.radaraddon.air_medium_antiship": "空射中型反舰导弹",
+  "entity.radaraddon.air_medium_antiship_missile": "空射中型反舰导弹",
+  "block.radaraddon.air_medium_antiship_rack": "通用挂架（空射中型反舰导弹）",
+  "fleet.radaraddon.air_medium_antiship_help": "普通挂架 · 雷达反舰 / 掠海巡航 · 无助推段；威力与现有中型反舰弹同档。",
+  "item.radaraddon.light_ir_c.help": "普通挂架 · 红外近距 / 热诱饵 / 近炸 · 航程2500格，锁定600格，基础爆炸输入14。"
 }

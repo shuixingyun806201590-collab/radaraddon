@@ -18,6 +18,7 @@ public final class FleetRegistry {
  public static final EnumMap<FleetRound,RegistryObject<Item>> AMMO=new EnumMap<>(FleetRound.class);
  public static final EnumMap<FleetLauncherKind,RegistryObject<Block>> LAUNCHERS=new EnumMap<>(FleetLauncherKind.class);
  public static final RegistryObject<EntityType<FleetCapEntity>> CAP=ENTITIES.register("fleet_ejected_cap",()->EntityType.Builder.<FleetCapEntity>of(FleetCapEntity::new,MobCategory.MISC).sized(.8f,.18f).clientTrackingRange(24).updateInterval(2).build("fleet_ejected_cap"));
+ public static final RegistryObject<EntityType<FleetCruisemissileEntity>> AIR_MEDIUM_ANTISHIP=cruise("air_medium_antiship_missile");
  public static final RegistryObject<EntityType<FleetCruisemissileEntity>> HARPOON=cruise("rgm84_cruisemissile");
  public static final RegistryObject<EntityType<FleetCruisemissileEntity>> ONIKS=cruise("p800_cruisemissile");
  public static final RegistryObject<EntityType<FleetCruisemissileEntity>> TERMIT=cruise("p15_cruisemissile");

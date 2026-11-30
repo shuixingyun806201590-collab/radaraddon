@@ -53,7 +53,7 @@ public final class CreativeSubTabRules {
 		explicit(CreativeSubTab.GUNS, "mortar", "beam_pd", "naval_built_up_chamber", "naval_screw_lock");
 		explicit(CreativeSubTab.MISSILES, "aim260a", "aim54c", "gbu57", "mk62_quickstrike", "p15_termit",
 				"p800_oniks", "p800_canister", "r37m", "rgm84_harpoon", "rim162_essm", "rim7_sea_sparrow", "s25o",
-				"sea_sparrow_quad", "searam", "spbe_k", "vikhr", "vikhr_apu6", "pbk500", "light_ir_a", "light_ir_b", "medium_radar_a", "agm154a", "kh101", "heavy_nuclear_cruise", "ld10", "tnt",
+				"sea_sparrow_quad", "searam", "spbe_k", "vikhr", "vikhr_apu6", "pbk500", "light_ir_a", "light_ir_b", "light_ir_c", "air_medium_antiship", "air_medium_antiship_rack", "medium_radar_a", "agm154a", "kh101", "heavy_nuclear_cruise", "ld10", "tnt",
 				"tn_tdetonater", "c4_item", "c4_item_2", "ur77_line_charge", "naval_ap_shot",
 				"naval_powder_charge", "warium_frag", "caisson", "cluster_munition", "cannon_missile", "medium_ai_mmissile_2",
 				"smokelauncherammo");
@@ -108,7 +108,7 @@ public final class CreativeSubTabRules {
 		section(CreativeSubTab.MISSILES, "part", "ordinance", "warhead", "thruster", "fuel_tank", "_update", "canister");
 		section(CreativeSubTab.MISSILES, "shell", "shell", "ammo", "_shot", "charge", "caisson", "#tnt", "detonat", "c4_", "frag",
 				"apfsds"); // TKG-1 tank round
-		section(CreativeSubTab.MISSILES, "missile", "missile", "^aim", "light_ir_a", "light_ir_b", "medium_radar_a", "heavy_nuclear_cruise", "kh101", "#kh", "#agm", "^patriot", "^s400", "^sm6", "^spike",
+		section(CreativeSubTab.MISSILES, "missile", "missile", "^aim", "light_ir_a", "light_ir_b", "light_ir_c", "air_medium_antiship", "air_medium_antiship_rack", "medium_radar_a", "heavy_nuclear_cruise", "kh101", "#kh", "#agm", "^patriot", "^s400", "^sm6", "^spike",
 				"^rim", "^rgm", "^r37", "^p15", "^p800", "vikhr", "^ld", "searam", "sparrow", "^s25");
 		section(CreativeSubTab.LAUNCHERS, "vls", "#vls", "#cell");
 		section(CreativeSubTab.LAUNCHERS, "smoke", "smoke");

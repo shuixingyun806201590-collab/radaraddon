@@ -36,6 +36,8 @@ public final class EcsThreatClassifier {
             Map.entry("antitankmissile_5tanshe", EcsThreatClass.AIR_TO_GROUND),
             Map.entry("antitankmissile_6tanshe", EcsThreatClass.AIR_TO_GROUND),
             Map.entry("light_ir_a", EcsThreatClass.AIR_TO_GROUND),
+            Map.entry("light_ir_c", EcsThreatClass.AIR_TO_GROUND),
+            Map.entry("air_medium_antiship_missile", EcsThreatClass.AIR_TO_GROUND),
             Map.entry("light_ir_b", EcsThreatClass.AIR_TO_GROUND),
             Map.entry("medium_radar_a", EcsThreatClass.AIR_TO_GROUND),
             Map.entry("closemissile_1tanshe", EcsThreatClass.AIR_TO_GROUND),

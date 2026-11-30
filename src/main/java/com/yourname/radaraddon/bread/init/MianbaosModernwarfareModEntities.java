@@ -113,6 +113,8 @@ public static final RegistryObject<EntityType<Closemissile1tansheEntity>> LIGHT_
                     .setTrackingRange(128).setUpdateInterval(1).sized(0.5f, 0.5f));
 public static final RegistryObject<EntityType<Closemissile1tansheEntity>> CLOSEMISSILE_1TANSHE = register("closemissile_1tanshe", EntityType.Builder.<Closemissile1tansheEntity>of(Closemissile1tansheEntity::new, MobCategory.MISC)
 			.setCustomClientFactory(Closemissile1tansheEntity::new).setShouldReceiveVelocityUpdates(true).setTrackingRange(128).setUpdateInterval(1).sized(0.5f, 0.5f));
+public static final RegistryObject<EntityType<Closemissile2tansheEntity>> LIGHT_IR_C = register("light_ir_c",
+            EntityType.Builder.<Closemissile2tansheEntity>of(Closemissile2tansheEntity::new, MobCategory.MISC).setShouldReceiveVelocityUpdates(true).setTrackingRange(128).setUpdateInterval(1).sized(0.5f, 0.5f));
 public static final RegistryObject<EntityType<Closemissile2tansheEntity>> LIGHT_IR_B = register("light_ir_b",
             EntityType.Builder.<Closemissile2tansheEntity>of(Closemissile2tansheEntity::new, MobCategory.MISC).setShouldReceiveVelocityUpdates(true)
                     .setTrackingRange(128).setUpdateInterval(1).sized(0.5f, 0.5f));

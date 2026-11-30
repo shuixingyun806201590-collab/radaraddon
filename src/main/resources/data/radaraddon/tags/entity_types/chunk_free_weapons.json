@@ -505,6 +505,8 @@
     {
       "id": "radaraddon:ww2_contact_mine_entity",
       "required": false
-    }
+    },
+    "radaraddon:light_ir_c",
+    "radaraddon:air_medium_antiship_missile"
   ]
 }

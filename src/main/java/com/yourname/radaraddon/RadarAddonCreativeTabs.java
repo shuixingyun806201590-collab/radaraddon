@@ -203,7 +203,7 @@ public final class RadarAddonCreativeTabs {
 				RadarAddonMod.ORDINANCE_WARHEAD_NAPALM_ITEM, RadarAddonMod.ORDINANCE_GUIDE_SARH_ITEM,
 				RadarAddonMod.ORDINANCE_GUIDE_ARH_ITEM, RadarAddonMod.ORDINANCE_GUIDE_LASER_ITEM,
 				RadarAddonMod.ORDINANCE_ECM_ITEM, RadarAddonMod.ORDINANCE_CHARGE_ITEM,
-				MianbaosModernwarfareModItems.CLOSEMISSILE_1, MianbaosModernwarfareModItems.LIGHT_IR_A, MianbaosModernwarfareModItems.CLOSEMISSILE_2, MianbaosModernwarfareModItems.LIGHT_IR_B,
+				MianbaosModernwarfareModItems.CLOSEMISSILE_1, MianbaosModernwarfareModItems.LIGHT_IR_A, MianbaosModernwarfareModItems.CLOSEMISSILE_2, MianbaosModernwarfareModItems.LIGHT_IR_B, MianbaosModernwarfareModItems.LIGHT_IR_C,
 				MianbaosModernwarfareModItems.MEDIUM_MISSILE, MianbaosModernwarfareModItems.MEDIUM_RADAR_A, MianbaosModernwarfareModItems.LASER_GUIDED_MISSILE,
 				MianbaosModernwarfareModItems.FAR_MISSILE_1, MianbaosModernwarfareModItems.FAR_MISSILE_2,
 				MianbaosModernwarfareModItems.ARM_MISSILE,
