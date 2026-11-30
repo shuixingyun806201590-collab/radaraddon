@@ -13,3 +13,9 @@ R4路径 runs/20261201-045235-candidate-fc862。照片/显卡读回均为诊断�
 
 ## 待办
 完成新增天气/菜单，编译及封存；实机检查开关持久化、四类天气及高速运动；最终同包关/开多轮性能；记录结果并部署。当前运行、性能、效果仍未整体验收。
+
+## 视觉返修（用户两次否决）
+15559ed7c149及随后64³混合噪声预览均不放行：前者石墙/平切底/抖动网纹，后者光滑气泡且发糊。未部署。
+重做为离线128³ Perlin-Worley + 分层cellular FBM，整体形状、边缘侵蚀分别处理，改用5段受光积分与多次散射近似。
+生成器通道配方参考 https://github.com/sebh/TileableVolumeNoise （MIT，许可随资源）；高度/覆盖与侵蚀参考Guerrilla Nubis与TylerDodds原始教程。无外部贴图直接搬用。
+cloud-1201/rejected-balloons.frag保留失败实现；fractal-weather.png、erosion-cumulus.png仅独立GPU管线预览，不能称游戏效果或性能验收。仍须实际世界深度/高速动态/开关和同航线性能通过，当前不放行发布。

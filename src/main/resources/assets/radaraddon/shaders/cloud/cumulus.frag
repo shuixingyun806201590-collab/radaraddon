@@ -3,9 +3,9 @@ in vec2 uv;
 layout(location=0) out vec4 cloud;
 layout(location=1) out vec2 metadata;
 uniform sampler2D SceneDepth, FarDepth, History, HistoryMeta;
-uniform sampler3D Noise;
+uniform sampler3D Noise, Shape;
 uniform mat4 InverseProjection, InverseView, PreviousViewProjection;
-uniform vec3 Camera, CameraDelta, Sun, CloudLight;
+uniform vec3 Camera, CameraDelta, Sun, CloudLight, SkyLight;
 uniform vec2 FarPlanes, Resolution;
 uniform float Time, WindDelta, HistoryWeight, Frame, SeaLevel;
 uniform int HasFar;
@@ -27,32 +27,47 @@ vec4 smoothNoise(vec3 p) {
     return textureLod(Noise, (floor(cell) + f * f * (3.0 - 2.0 * f) + 0.5) / 32.0, 0.0);
 }
 // A continuous world-space weather field. Regions drift with the same wind as the cloud volume.
-vec3 weatherAt(vec3 p) {
+vec4 weatherAt(vec3 p) {
     vec4 field = smoothNoise(vec3((p.xz + WIND.xz * Time) / 96000.0, 0.17));
-    return vec3(field.rg, smoothstep(0.62, 0.80, field.r));
+    return vec4(field.rg, smoothstep(0.62, 0.80, field.r), field.b);
 }
-float density(vec3 p, vec3 weather, bool detail) {
+float cloudBody(vec3 q, vec3 scale, float h, float cover, bool storm, bool detail) {
+    // Perlin-Worley retains connected large forms; FBM erodes their edges, not isolated spheres.
+    // Channel semantics follow TileableVolumeNoise (see bundled MIT notice).
+    float bottom = smoothstep(0.0, 0.10, h);
+    float top = 1.0 - smoothstep(storm ? 0.72 : 0.62, 1.0, h);
+    float patch = smoothNoise(vec3(q.xz / 48000.0, 0.41)).r * 0.7
+                + smoothNoise(vec3(q.xz / 20000.0, 0.61)).g * 0.3;
+    float coverage = cover * mix(storm ? 0.15 : 0.08, storm ? 0.32 : 0.34,
+                                  smoothstep(0.25, 0.75, patch));
+    if (storm) coverage = pow(coverage, mix(1.0, 0.65, smoothstep(0.65, 0.88, h)));
+    q.xz += h * vec2(140.0, 45.0);
+    vec4 shape = textureLod(Shape, q / scale, 0.0);
+    float cellular = dot(shape.gba, vec3(0.625, 0.25, 0.125));
+    float body = (shape.r + 1.0 - cellular) / (2.0 - cellular);
+    body *= bottom * top;
+    float d = max(0.0, (body - 1.0 + coverage) / max(coverage, 0.001));
+    if (detail && d > 0.0) {
+        vec3 small = textureLod(Shape, q / (storm ? 1800.0 : 900.0), 0.0).gba;
+        float fine = dot(small, vec3(0.625, 0.25, 0.125));
+        // The stored cells are inverted distances: erode between feature points to retain billows.
+        float erosion = mix(fine, 1.0 - fine, smoothstep(0.02, 0.18, h)) * 0.45;
+        d = max(0.0, (d - erosion) / (1.0 - erosion));
+    }
+    return d * 3.0;
+}
+float density(vec3 p, vec4 weather, bool detail) {
     vec3 q = p + WIND * Time;
     float d = 0.0;
-    float h = (p.y - 260.0) / 600.0;
+    float base = 180.0 + weather.w * 140.0;
+    float h = (p.y - base) / 950.0;
     float cover = smoothstep(0.28, 0.62, weather.x);
-    if (h > 0.0 && h < 1.0 && cover > 0.001) {
-        float body = smoothNoise(q / vec3(12000.0, 18000.0, 12000.0)).r;
-        float billow = detail ? smoothNoise(q / 2600.0).g : 0.5;
-        float bottom = smoothstep(0.0, 0.08, h);
-        d = max(0.0, (body * 0.70 + billow * 0.30 - (0.60 - cover * 0.16)
-                - h * h * 0.38 - (1.0 - bottom) * 0.35) * 4.5) * cover;
-    }
+    if (h > 0.0 && h < 1.0 && cover > 0.001)
+        d = cloudBody(q, vec3(8000.0, 5000.0, 8000.0), h, cover, false, detail);
     float storm = weather.z;
-    float sh = (p.y - 110.0) / (900.0 + storm * 2400.0);
-    if (storm > 0.001 && sh > 0.0 && sh < 1.0) {
-        float body = smoothNoise(q / vec3(17000.0, 30000.0, 17000.0)).r;
-        float billow = detail ? smoothNoise(q / 5500.0).g : 0.5;
-        float wall = (storm * 0.68 + body * 0.60 + billow * 0.18 - 0.59 - sh * sh * 0.43) * 4.0;
-        d = max(d, max(0.0, wall) * smoothstep(0.0, 0.025, sh) * (1.0 - smoothstep(0.82, 1.0, sh)));
-    }
-    if (detail && d > 0.0)
-        d -= smoothNoise(q / 480.0).b * 0.10 * (1.0 - clamp(d * 2.0, 0.0, 1.0));
+    float sh = (p.y - (120.0 + weather.w * 220.0)) / 2800.0;
+    if (storm > 0.001 && sh > 0.0 && sh < 1.0)
+        d = max(d, cloudBody(q, vec3(10000.0, 8000.0, 10000.0), sh, storm, true, detail));
     float fh = (p.y - (SeaLevel - 12.0)) / 112.0;
     if (fh > 0.0 && fh < 1.0) {
         float humid = smoothstep(0.62, 0.82, weather.y) * (1.0 - storm * 0.7);
@@ -60,6 +75,9 @@ float density(vec3 p, vec3 weather, bool detail) {
         d = max(d, mist);
     }
     return clamp(d, 0.0, 1.0);
+}
+float phase(float cosine, float g) {
+    return (1.0 - g*g) / pow(1.0 + g*g - 2.0*g*cosine, 1.5);
 }
 void main() {
     vec4 eye = InverseProjection * vec4(uv * 2.0 - 1.0, 1.0, 1.0);
@@ -74,23 +92,29 @@ void main() {
     float trans = 1.0, moment = 0.0, weight = 0.0;
     float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)) + Frame * 0.00617));
     float t = start;
-    float silver = pow(max(dot(ray, Sun), 0.0), 16.0) * 1.6;
-    for (int i = 0; i < 144; ++i) {
+    float scatter = 0.8 * phase(dot(ray, Sun), 0.55) + 0.2 * phase(dot(ray, Sun), -0.20);
+    for (int i = 0; i < 192; ++i) {
         if (t >= finish || trans < 0.015) break;
-        float stepSize = min(finish - t, clamp(12.0 + t * 0.035, 12.0, 240.0));
+        float stepSize = min(finish - t, clamp(10.0 + t * 0.025, 10.0, 180.0));
         float sampleT = t + stepSize * jitter;
         vec3 point = Camera + ray * sampleT;
-        vec3 weather = weatherAt(point);
+        vec4 weather = weatherAt(point);
         float d = density(point, weather, true);
         if (d > 0.002) {
-            float shadow = density(point + Sun * 28.0, weather, false) * 28.0
-                         + density(point + Sun * 85.0, weather, false) * 57.0
-                         + density(point + Sun * 190.0, weather, false) * 105.0;
-            float sunlight = exp(-shadow * 0.025);
+            float shadow = density(point + Sun * 16.0, weather, true) * 32.0
+                         + density(point + Sun * 64.0, weather, true) * 64.0
+                         + density(point + Sun * 160.0, weather, true) * 128.0
+                         + density(point + Sun * 352.0, weather, true) * 256.0
+                         + density(point + Sun * 736.0, weather, false) * 512.0;
+            float sunlight = exp(-shadow * 0.025) * scatter
+                           + exp(-shadow * 0.008) * 0.40
+                           + exp(-shadow * 0.002) * 0.16;
             float h = clamp((point.y - 260.0) / mix(600.0, 2600.0, weather.z), 0.0, 1.0);
-            vec3 ambient = mix(vec3(0.28, 0.34, 0.44), vec3(0.65, 0.72, 0.82), h);
-            vec3 light = CloudLight * (ambient * mix(1.0, 0.58, weather.z) + sunlight * (0.40 + silver * 0.35));
-            float alpha = 1.0 - exp(-d * stepSize * 0.032);
+            vec3 ambient = mix(vec3(0.20, 0.24, 0.30), vec3(0.10, 0.13, 0.18), weather.z * 0.8) * mix(0.65, 1.2, h);
+            float powder = mix(0.65, 1.2, 1.0 - exp(-d * 20.0));
+            vec3 illumination = ambient + vec3(1.0, 0.97, 0.90) * sunlight * powder;
+            vec3 light = CloudLight * pow(1.0 - exp(-illumination * 1.5), vec3(1.0 / 2.2));
+            float alpha = 1.0 - exp(-d * stepSize * 0.06);
             float contribution = trans * alpha;
             sum += contribution * light;
             moment += contribution * sampleT;
@@ -100,6 +124,7 @@ void main() {
         t += stepSize;
     }
     float mean = weight > 0.001 ? moment / weight : max(start, 1.0);
+    sum = mix(sum, SkyLight * (1.0 - trans), 1.0 - exp(-mean * 0.00007));
     cloud = vec4(sum, 1.0 - trans);
     metadata = vec2(mean, scene);
     if (HistoryWeight > 0.0 && weight > 0.01) {

@@ -4,7 +4,7 @@ import static org.lwjgl.opengl.GL33C.*;
 
 /** Exact restoration keeps Minecraft's cached GL state valid. Render thread only. */
 final class CloudGlState {
-    private final int[] viewport = new int[4], textures2 = new int[5], textures3 = new int[5], samplers = new int[5];
+    private final int[] viewport = new int[4], textures2 = new int[6], textures3 = new int[6], samplers = new int[6];
     private int read, draw, program, vao, active, srcRgb, dstRgb, srcAlpha, dstAlpha, equationRgb, equationAlpha;
     private boolean depth, blend, cull, scissor, depthWrite;
 
@@ -23,7 +23,7 @@ final class CloudGlState {
         srcRgb = glGetInteger(GL_BLEND_SRC_RGB); dstRgb = glGetInteger(GL_BLEND_DST_RGB);
         srcAlpha = glGetInteger(GL_BLEND_SRC_ALPHA); dstAlpha = glGetInteger(GL_BLEND_DST_ALPHA);
         equationRgb = glGetInteger(GL_BLEND_EQUATION_RGB); equationAlpha = glGetInteger(GL_BLEND_EQUATION_ALPHA);
-        for (int i = 0; i < 5; i++) {
+        for (int i = 0; i < 6; i++) {
             glActiveTexture(GL_TEXTURE0 + i);
             samplers[i] = glGetInteger(GL_SAMPLER_BINDING);
             glBindSampler(i, 0);
@@ -32,7 +32,7 @@ final class CloudGlState {
         }
     }
     void restore() {
-        for (int i = 0; i < 5; i++) {
+        for (int i = 0; i < 6; i++) {
             glActiveTexture(GL_TEXTURE0 + i);
             glBindSampler(i, samplers[i]);
             glBindTexture(GL_TEXTURE_2D, textures2[i]); glBindTexture(GL_TEXTURE_3D, textures3[i]);

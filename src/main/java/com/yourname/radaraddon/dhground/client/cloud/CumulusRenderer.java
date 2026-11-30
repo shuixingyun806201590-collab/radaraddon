@@ -29,10 +29,11 @@ public final class CumulusRenderer {
     private static final int[] TARGETS = new int[2], COLORS = new int[2], META = new int[2];
     private static CloudProgram march, composite;
     private static ClientLevel world;
-    private static int noise, vao, depthTarget, sceneDepth, width, height, halfWidth, halfHeight, frame, write;
+    private static int noise, shape, vao, depthTarget, sceneDepth, width, height, halfWidth, halfHeight, frame, write;
     private static boolean validHistory, failed, frameActive, sceneReady;
     private static double previousX, previousY, previousZ, previousTime;
     private static long drawn;
+    private static float skyR, skyG, skyB;
 
     private CumulusRenderer() {}
     public static boolean active() { return frameActive && march != null && !failed; }
@@ -43,6 +44,8 @@ public final class CumulusRenderer {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_SKY || ParticleWaterDepth.skipFrame()
                 || ShaderPipelineCompat.shadowPass()) return;
         sceneReady = false;
+        float[] sky = RenderSystem.getShaderFogColor();
+        skyR = sky[0]; skyG = sky[1]; skyB = sky[2];
         var level = Minecraft.getInstance().level;
         frameActive = level != null && level.dimension() == Level.OVERWORLD
                 && DhGroundConfig.volumeClouds() && !ShaderPipelineCompat.packInUse() && !failed;
@@ -85,6 +88,7 @@ public final class CumulusRenderer {
                 INVERSE_PROJECTION.set(event.getProjectionMatrix()).invert();
                 INVERSE_VIEW.set(event.getPoseStack().last().pose()).invert();
                 CURRENT.set(event.getProjectionMatrix()).mul(event.getPoseStack().last().pose());
+                FarFxDepth.captureCloudFallback(event.getPartialTick());
                 sceneReady = true;
             } catch (RuntimeException error) {
                 failed = true; frameActive = false; sceneReady = false;
@@ -95,7 +99,7 @@ public final class CumulusRenderer {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL || !sceneReady) return;
         STATE.save();
         try {
-            glDisable(GL_DEPTH_TEST); glDepthMask(false); glDisable(GL_CULL_FACE); glDisable(GL_BLEND);
+            glDisable(GL_SCISSOR_TEST); glDisable(GL_DEPTH_TEST); glDepthMask(false); glDisable(GL_CULL_FACE); glDisable(GL_BLEND);
             glBindVertexArray(vao);
             glBindFramebuffer(GL_FRAMEBUFFER, TARGETS[write]);
             glViewport(0, 0, halfWidth, halfHeight);
@@ -110,6 +114,9 @@ public final class CumulusRenderer {
             bindTexture(2, GL_TEXTURE_3D, noise);
             bindTexture(3, GL_TEXTURE_2D, COLORS[1 - write]);
             bindTexture(4, GL_TEXTURE_2D, META[1 - write]);
+            bindTexture(5, GL_TEXTURE_3D, shape);
+            march.integer("Shape", 5);
+            march.vector("SkyLight", skyR, skyG, skyB);
             march.integer("Noise", 2); march.integer("History", 3); march.integer("HistoryMeta", 4);
             march.matrix("InverseView", INVERSE_VIEW); march.matrix("PreviousViewProjection", PREVIOUS);
             march.vector("Camera", (float) camera.x, (float) camera.y, (float) camera.z);
@@ -159,7 +166,7 @@ public final class CumulusRenderer {
     private static void bindTexture(int unit, int type, int texture) {
         glActiveTexture(GL_TEXTURE0 + unit); glBindTexture(type, texture);
     }
-    private static void createNoise() {
+    private static void createNoise() throws java.io.IOException {
         ByteBuffer bytes = BufferUtils.createByteBuffer(32 * 32 * 32 * 4);
         int random = 0x61c88647;
         while (bytes.hasRemaining()) {
@@ -174,6 +181,21 @@ public final class CumulusRenderer {
         glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_WRAP_S, GL_REPEAT);
         glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_WRAP_T, GL_REPEAT);
         glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_WRAP_R, GL_REPEAT);
+        byte[] data;
+        try (var stream = Minecraft.getInstance().getResourceManager().open(
+                new net.minecraft.resources.ResourceLocation("radaraddon", "clouds/shape128.rgba8"))) {
+            data = stream.readAllBytes();
+        }
+        if (data.length != 128 * 128 * 128 * 4) throw new java.io.IOException("Invalid cloud shape volume");
+        ByteBuffer field = BufferUtils.createByteBuffer(data.length).put(data);
+        field.flip(); shape = glGenTextures(); bindTexture(5, GL_TEXTURE_3D, shape);
+        glTexImage3D(GL_TEXTURE_3D, 0, GL_RGBA8, 128, 128, 128, 0, GL_RGBA, GL_UNSIGNED_BYTE, field);
+        glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+        glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+        glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+        glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_WRAP_R, GL_REPEAT);
+        glGenerateMipmap(GL_TEXTURE_3D);
     }
     private static int texture(int format, int components, int w, int h, int filter) {
         int id = glGenTextures();
@@ -225,8 +247,9 @@ public final class CumulusRenderer {
             if (march != null) march.close();
             if (composite != null) composite.close();
             if (noise != 0) glDeleteTextures(noise);
+            if (shape != 0) glDeleteTextures(shape);
             if (vao != 0) glDeleteVertexArrays(vao);
-            march = composite = null; noise = vao = 0;
+            march = composite = null; noise = shape = vao = 0;
             failed = false; frameActive = false; world = null;
         });
     }
