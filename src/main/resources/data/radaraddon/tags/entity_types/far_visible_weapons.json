@@ -7,6 +7,10 @@
       "required": false
     },
     {
+      "id": "radaraddon:light_ir_b",
+      "required": false
+    },
+    {
       "id": "radaraddon:closemissile_2tanshe",
       "required": false
     },
@@ -200,6 +204,10 @@
     },
     {
       "id": "radaraddon:mk62_mine_entity",
+      "required": false
+    },
+    {
+      "id": "radaraddon:agm154a",
       "required": false
     },
     {

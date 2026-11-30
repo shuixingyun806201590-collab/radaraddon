@@ -30,6 +30,10 @@
       "required": false
     },
     {
+      "id": "radaraddon:light_ir_a",
+      "required": false
+    },
+    {
       "id": "radaraddon:closemissile_1tanshe",
       "required": false
     },
@@ -55,6 +59,10 @@
     },
     {
       "id": "radaraddon:groundmissiletanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:medium_radar_a",
       "required": false
     },
     {
@@ -91,6 +99,10 @@
     },
     {
       "id": "radaraddon:nuclearcruisemissiletanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:heavy_nuclear_cruise",
       "required": false
     },
     {
@@ -315,6 +327,10 @@
       "required": false
     },
     {
+      "id": "radaraddon:light_ir_b",
+      "required": false
+    },
+    {
       "id": "radaraddon:closemissile_2tanshe",
       "required": false
     },
@@ -416,6 +432,10 @@
     },
     {
       "id": "radaraddon:patriot_pac3_mse_missile",
+      "required": false
+    },
+    {
+      "id": "radaraddon:agm154a",
       "required": false
     },
     {

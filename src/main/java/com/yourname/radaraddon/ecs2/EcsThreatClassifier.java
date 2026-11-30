@@ -23,6 +23,7 @@ public final class EcsThreatClassifier {
             Map.entry("highexplosivetorpedotanshe", EcsThreatClass.ANTI_SHIP),
             // cruise missiles (nuclear variants add value)
             Map.entry("cruisemissiletanshe", EcsThreatClass.CRUISE),
+            Map.entry("heavy_nuclear_cruise", EcsThreatClass.CRUISE),
             Map.entry("kh101_cruisemissile", EcsThreatClass.CRUISE),
             Map.entry("nuclearcruisemissiletanshe", EcsThreatClass.CRUISE),
             Map.entry("groundnuclearcruisemissiletanshe", EcsThreatClass.CRUISE),
@@ -34,6 +35,9 @@ public final class EcsThreatClassifier {
             Map.entry("arm_missile_tanshe", EcsThreatClass.AIR_TO_GROUND),
             Map.entry("antitankmissile_5tanshe", EcsThreatClass.AIR_TO_GROUND),
             Map.entry("antitankmissile_6tanshe", EcsThreatClass.AIR_TO_GROUND),
+            Map.entry("light_ir_a", EcsThreatClass.AIR_TO_GROUND),
+            Map.entry("light_ir_b", EcsThreatClass.AIR_TO_GROUND),
+            Map.entry("medium_radar_a", EcsThreatClass.AIR_TO_GROUND),
             Map.entry("closemissile_1tanshe", EcsThreatClass.AIR_TO_GROUND),
             Map.entry("closemissile_2tanshe", EcsThreatClass.AIR_TO_GROUND),
             Map.entry("farmissile_1tanshe", EcsThreatClass.AIR_TO_GROUND),

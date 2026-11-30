@@ -7,12 +7,61 @@
       "conditions": [
         {
           "condition": "minecraft:survives_explosion"
+        },
+        {
+          "condition": "minecraft:block_state_property",
+          "block": "radaraddon:medium_missile_rack",
+          "properties": {
+            "alternate": "false"
+          }
         }
       ],
       "entries": [
         {
           "type": "minecraft:item",
           "name": "radaraddon:medium_missile_rack"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "conditions": [
+        {
+          "condition": "minecraft:survives_explosion"
+        },
+        {
+          "condition": "minecraft:block_state_property",
+          "block": "radaraddon:medium_missile_rack",
+          "properties": {
+            "alternate": "true"
+          }
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "radaraddon:rack"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "conditions": [
+        {
+          "condition": "minecraft:survives_explosion"
+        },
+        {
+          "condition": "minecraft:block_state_property",
+          "block": "radaraddon:medium_missile_rack",
+          "properties": {
+            "alternate": "true"
+          }
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "radaraddon:medium_radar_a"
         }
       ]
     }

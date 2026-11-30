@@ -31,6 +31,7 @@ import java.util.Map;
 import java.util.List;
 import java.util.Comparator;
 import com.yourname.radaraddon.bread.procedures.BlockPersistentNbt;
+import com.yourname.radaraddon.bread.cannon.AirRoundMount;
 import com.yourname.radaraddon.bread.procedures.McreatorArrow;
 
 public class CloseMissile1rackgoProcedure {
@@ -58,7 +59,11 @@ public class CloseMissile1rackgoProcedure {
 					requireBind = true;
 				}
 			}
-			Projectile _entityToSpawn = McreatorArrow.of(isType2 ? new Closemissile2tansheEntity(MianbaosModernwarfareModEntities.CLOSEMISSILE_2TANSHE.get(), projectileLevel) : new Closemissile1tansheEntity(MianbaosModernwarfareModEntities.CLOSEMISSILE_1TANSHE.get(), projectileLevel), 20, 5);
+			var loadedRack = world.getBlockState(rackPos);
+			var round = AirRoundMount.fitted(loadedRack) ? AirRoundMount.create(loadedRack, projectileLevel)
+					: (isType2 ? new Closemissile2tansheEntity(MianbaosModernwarfareModEntities.CLOSEMISSILE_2TANSHE.get(), projectileLevel) : new Closemissile1tansheEntity(MianbaosModernwarfareModEntities.CLOSEMISSILE_1TANSHE.get(), projectileLevel));
+			if (round == null) return false;
+			Projectile _entityToSpawn = McreatorArrow.of(round, 20, 5);
 			_entityToSpawn.setPos(fromX, fromY, fromZ);
 			// 弹道略下抛；光轴/视场锁挂架前向（不低头）
 			_entityToSpawn.shoot(launch.dx(), launch.dy(), launch.dz(), 2, 0);

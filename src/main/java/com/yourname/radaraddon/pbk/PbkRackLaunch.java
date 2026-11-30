@@ -12,13 +12,13 @@ import net.minecraft.sounds.SoundSource;
 public final class PbkRackLaunch {
     private PbkRackLaunch(){}
     public static boolean fire(Level l,BlockPos p){
-        if(!(l instanceof ServerLevel sl)||!VsPhysics.isLiveLevel(sl)||!sl.hasChunkAt(p)||sl.getBlockState(p).getBlock()!=PbkContent.RACK)return false;
+        if(!(l instanceof ServerLevel sl)||!VsPhysics.isLiveLevel(sl)||!sl.hasChunkAt(p)||!(sl.getBlockState(p).getBlock() instanceof PbkRackBlock loadedRack))return false;
         if(!(sl.getBlockEntity(p) instanceof PbkRackBlockEntity rack)||rack.launching)return false;
         rack.launching=true;
         try {
         var state=sl.getBlockState(p);
         var launch=RackVsLaunch.resolveBombDrop(sl,p.getX(),p.getY(),p.getZ());
-        var bomb=new PbkBombEntity(PbkContent.BOMB_ENTITY,sl);
+        var bomb=loadedRack.createRound(sl);
         bomb.setPos(launch.x(),launch.y(),launch.z());
         RackVsLaunch.tagBombDrop(bomb,sl,p,launch);
         configure(bomb,sl,p);

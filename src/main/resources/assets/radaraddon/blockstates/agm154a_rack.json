@@ -1,0 +1,20 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "radaraddon:block/agm154a_rack",
+      "y": 0
+    },
+    "facing=east": {
+      "model": "radaraddon:block/agm154a_rack",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "radaraddon:block/agm154a_rack",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "radaraddon:block/agm154a_rack",
+      "y": 270
+    }
+  }
+}

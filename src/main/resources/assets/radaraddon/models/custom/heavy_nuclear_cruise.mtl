@@ -1,0 +1,4 @@
+newmtl paint
+Kd 0.86 0.78 1.0
+d 1
+map_Kd radaraddon:block/kh101_mounted

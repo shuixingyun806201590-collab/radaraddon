@@ -283,7 +283,7 @@ def wiring_rows(java_root):
          "RLV-4: client ignition follows the server's synced no-gravity flag, not a fixed 10 ticks (review #4)"),
         ("clientLitTick(entity)" in rend and "IGNITE_BLEND_TICKS" in rend and "sink(" in rend,
          "RLV-4: model eases from rack attitude to flight path at ignition, nose sinks slightly in freefall (review #3)"),
-        (re.search(r'PROTOCOL = "(1[0-9])"', ext) is not None and "RackReleasePacket::encode, RackReleasePacket::decode, RackReleasePacket::handle" in ext
+        (ext_protocol(ext) >= 10 and "RackReleasePacket::encode, RackReleasePacket::decode, RackReleasePacket::handle" in ext
          and "NetworkDirection.PLAY_TO_CLIENT" in ext[ext.find("RackReleasePacket::encode"):],
          "RLV-5/6: ext channel protocol 8 -> 10, RackReleasePacket registered last, server -> client"),
         ([e.replace("VarInt", "V").replace("Byte", "B") for e in enc]
@@ -306,6 +306,11 @@ def wiring_rows(java_root):
         ("igniteColdEject(missile);" in sup and "ColdEject.igniteVelocity(" in ign, "RLV-3: ignition turns the path toward the rack axis"),
         ('"radaraddon_cold_eject"' in bmv, "RLV-3: NBT radaraddon_cold_eject (new key)"),
     ]
+
+
+def ext_protocol(source):
+    declaration = re.search(r'PROTOCOL = "([0-9]+)"', source)
+    return int(declaration.group(1)) if declaration else 0
 
 
 def main():

@@ -33,6 +33,7 @@ import java.util.Map;
 import java.util.List;
 import java.util.Comparator;
 import com.yourname.radaraddon.bread.procedures.BlockPersistentNbt;
+import com.yourname.radaraddon.bread.cannon.AirRoundMount;
 import com.yourname.radaraddon.bread.procedures.McreatorArrow;
 
 public class Missile2rackgoProcedure {
@@ -50,7 +51,11 @@ public class Missile2rackgoProcedure {
 		fromY = launch.y();
 		fromZ = launch.z();
 		if (world instanceof ServerLevel projectileLevel) {
-			Projectile _entityToSpawn = McreatorArrow.of(new Missile2tansheEntity(MianbaosModernwarfareModEntities.MISSILE_2TANSHE.get(), projectileLevel), 20, 5);
+			var loadedRack = world.getBlockState(BlockPos.containing(x, y, z));
+			var round = AirRoundMount.fitted(loadedRack) ? AirRoundMount.create(loadedRack, projectileLevel)
+					: (new Missile2tansheEntity(MianbaosModernwarfareModEntities.MISSILE_2TANSHE.get(), projectileLevel));
+			if (round == null) return;
+			Projectile _entityToSpawn = McreatorArrow.of(round, 20, 5);
 			_entityToSpawn.setPos(fromX, fromY, fromZ);
 			_entityToSpawn.shoot(launch.dx(), launch.dy(), launch.dz(), 2, 0);
 			com.yourname.radaraddon.AamDropSafe.setLaunchDir(_entityToSpawn, seeker);

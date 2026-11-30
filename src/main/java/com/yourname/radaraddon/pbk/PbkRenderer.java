@@ -20,6 +20,7 @@ public final class PbkRenderer extends EntityRenderer<PbkBombEntity> {
         pose.mulPose(Axis.XP.rotationDegrees(-Mth.lerp(partial,e.xRotO,e.getXRot())));
         float opening=e.opening(partial);
         if(e.submunition())draw("spbe_k",pose,buffers,light);
+        else if (e.getType() == PbkContent.JSOW_ENTITY) draw("agm154a_open", pose, buffers, light);
         else if(opening==0)draw("pbk500",pose,buffers,light);
         else{
             draw("pbk_core",pose,buffers,light);

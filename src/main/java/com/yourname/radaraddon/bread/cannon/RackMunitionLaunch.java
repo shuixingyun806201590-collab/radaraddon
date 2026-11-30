@@ -162,10 +162,11 @@ public final class RackMunitionLaunch {
 
 	@Nullable
 	private static AbstractArrow createArrow(ServerLevel sl, BlockState state, byte kind) {
+		if (AirRoundMount.fitted(state)) return AirRoundMount.create(state, sl);
 		AbstractArrow kg = com.yourname.radaraddon.munitions.kg.KgDrop.arrowFor(sl, state);
 		if (kg != null) return kg;
-		if (state.getBlock() == com.yourname.radaraddon.pbk.PbkContent.RACK)
-			return new com.yourname.radaraddon.pbk.PbkBombEntity(com.yourname.radaraddon.pbk.PbkContent.BOMB_ENTITY, sl);
+		if (state.getBlock() instanceof com.yourname.radaraddon.pbk.PbkRackBlock rack)
+			return rack.createRound(sl);
 		if (state.getBlock() == MianbaosModernwarfareModBlocks.TV_GUIDED_MISSILE_RACK.get()) {
 			return new TvguidedtansheEntity(MianbaosModernwarfareModEntities.TV_GUIDED_TANSHE.get(), sl);
 		}
@@ -207,7 +208,7 @@ public final class RackMunitionLaunch {
 					MianbaosModernwarfareModEntities.AIRMINETANSHE.get(), sl);
 			case 26 -> new MediumBombtansheEntity(MianbaosModernwarfareModEntities.MEDIUM_BOMBTANSHE.get(), sl);
 			case 27 -> new HighresistancebombtansheEntity(MianbaosModernwarfareModEntities.HIGHRESISTANCEBOMBTANSHE.get(), sl);
-			case 28 -> new NuclearcruisemissiletansheEntity(MianbaosModernwarfareModEntities.NUCLEARCRUISEMISSILETANSHE.get(), sl);
+			case 28 -> com.yourname.radaraddon.bread.entity.HeavyNuclearCruiseEntity.fromRack(state, sl);
 			case 30 -> new GlidebombtansheEntity(MianbaosModernwarfareModEntities.GLIDEBOMBTANSHE.get(), sl);
 			case 31, 32 -> new RocketstanshewuEntity(MianbaosModernwarfareModEntities.ROCKETSTANSHEWU.get(), sl);
 			case 33 -> new TvguidedtansheEntity(MianbaosModernwarfareModEntities.TV_GUIDED_TANSHE.get(), sl);
