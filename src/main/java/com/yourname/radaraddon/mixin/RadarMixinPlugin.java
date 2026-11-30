@@ -194,6 +194,12 @@ public class RadarMixinPlugin implements IMixinConfigPlugin {
         if (mixinClassName.contains(".mapsyncer.")) {
             return resourcePresent("com/mapsyncer/MapSyncer.class");
         }
+        if (mixinClassName.endsWith(".MixinFlwShipLightCoordinates")
+                || mixinClassName.endsWith(".MixinFlywheelContraptionLightShader")) {
+            return resourcePresent("org/valkyrienskies/mod/forge/mixin/compat/create/client/MixinFlwContraption.class")
+                    && resourcePresent("com/simibubi/create/content/contraptions/render/FlwContraption.class")
+                    && resourcePresent("com/jozufozu/flywheel/core/source/ShaderSources.class");
+        }
         if (mixinClassName.contains(".create.")) {
             // 勿 Class.forName 目标类：会提前加载 → MixinTargetAlreadyLoadedException
             return resourcePresent("com/simibubi/create/content/kinetics/base/KineticBlockEntity.class");

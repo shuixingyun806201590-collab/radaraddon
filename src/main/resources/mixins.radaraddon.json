@@ -237,7 +237,9 @@
         "client.MixinClientLevelCallbacksLadderParts",
         "client.MixinHumanoidModelParachute",
         "client.MixinBlockEntityRenderDispatcherCrewSight",
-        "create.MixinContraptionCrewSightHide"
+        "create.MixinContraptionCrewSightHide",
+        "create.MixinFlwShipLightCoordinates",
+        "create.MixinFlywheelContraptionLightShader"
     ],
     "injectors": {
         "defaultRequire": 1
