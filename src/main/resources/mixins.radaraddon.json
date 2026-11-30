@@ -16,6 +16,7 @@
         "MixinRiderWorldBlockCollisions",
         "MixinCanaryRiderWorldHeight",
         "MixinFluidFaceKeys",
+        "dh.MixinDhRegionWriteCheck",
         "MixinServerLevelRiderScope",
         "MixinServerPlayerRiderScope",
         "MixinServerGamePacketRiderScope",
