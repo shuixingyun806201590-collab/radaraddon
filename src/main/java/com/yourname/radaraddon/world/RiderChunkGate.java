@@ -173,7 +173,12 @@ public final class RiderChunkGate {
 				was.viewZ = p.getLastSectionPos().z();
 				int brakeSeat = seat != null && velocity != null && !p.isSpectator() && VsAheadConfig.noNewChunks() ? seat.getId() : -1;
 				was.brakeSampleTick = tick;
-				boolean startedBraking = was.braking(brakeSeat, velocity == null ? 0 : velocity.x, velocity == null ? 0 : velocity.z, tooFast, tooFastOn(was, now));
+				boolean lingering = tooFastOn(was, now);
+				if (BrakeTerrain.TRACE && was.brakeTraceUntil != 0 && !lingering) {
+					if (tick <= was.brakeTraceUntil) com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[ChunkDemand] brake normal view restored tick {} nano {} feet {}", tick, System.nanoTime(), p.position());
+					was.brakeTraceUntil = 0;
+				}
+				boolean startedBraking = was.braking(brakeSeat, velocity == null ? 0 : velocity.x, velocity == null ? 0 : velocity.z, tooFast, lingering);
 				if (startedBraking || was.needsBrakePosition) {
 					// Slice & Dice reads this ServerPlayer's blockPosition. Use its actual world position.
 					// If the player still carries shipyard coordinates, use the transformed Create seat.
@@ -181,14 +186,26 @@ public final class RiderChunkGate {
 					was.brakeWorldX = feet.x;
 					was.brakeWorldZ = feet.z;
 					double horizontal = Math.sqrt(carried);
-					if (startedBraking && horizontal > 0 && Double.isFinite(feet.x) && Double.isFinite(feet.z)) {
+					was.brakeColumnCount = 0;
+					if (lingering && horizontal > 0 && Double.isFinite(feet.x) && Double.isFinite(feet.z)) {
 						double wallLeft = (TOO_FAST_LINGER - (now - was.tooFast)) / 1e9;
 						double tickLeft = (TOO_FAST_TICKS - (tick - was.tooFastTick)) * .05;
-						double distance = was.brakeTravel(horizontal, Math.max(wallLeft, tickLeft));
+						double left = Math.max(wallLeft, tickLeft);
+						double distance = was.brakeTravel(horizontal, left);
+						double earlier = was.brakeTravel(horizontal, left - .10);
+						double dx = velocity.x / horizontal, dz = velocity.z / horizontal;
+						var box = p.getBoundingBox();
+						if (was.brakeColumns == null) was.brakeColumns = new long[4];
+						was.brakeColumnCount = BrakeFootprint.select(was.brakeColumns, feet.x + dx * earlier, feet.z + dz * earlier,
+								feet.x + dx * distance, feet.z + dz * distance, box.minX - p.getX(), box.maxX - p.getX(),
+								box.minZ - p.getZ(), box.maxZ - p.getZ());
 						var owner = FastPlayerPlace.center(l.getChunkSource().chunkMap.getDistanceManager(), p);
-						ChunkDemand.braking(l, was, RiderTrack.brakeChunk(feet.x, velocity.x / horizontal, distance),
-								RiderTrack.brakeChunk(feet.z, velocity.z / horizontal, distance), owner.x(), owner.z());
-						if (BrakeTerrain.TRACE) com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[ChunkDemand] brake prediction feet {} speed {} distance {} remaining seconds {}", feet, horizontal, distance, Math.max(wallLeft, tickLeft));
+						was.brakeViewX = owner.x();
+						was.brakeViewZ = owner.z();
+						if (startedBraking) {
+							ChunkDemand.braking(l, was, RiderTrack.brakeChunk(feet.x, dx, distance), RiderTrack.brakeChunk(feet.z, dz, distance), owner.x(), owner.z());
+							if (BrakeTerrain.TRACE) com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[ChunkDemand] brake prediction feet {} speed {} distance {} remaining seconds {} swept columns {}", feet, horizontal, distance, left, was.brakeColumnCount);
+						}
 					}
 				}
 				// Stopped where nothing is loaded yet: shut then, the gate would have the player's own next tick wait for the

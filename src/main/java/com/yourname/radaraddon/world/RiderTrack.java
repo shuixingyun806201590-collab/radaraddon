@@ -46,6 +46,9 @@ public final class RiderTrack {
 	private double brakingRate;
 	boolean needsBrakePosition;
 	double brakeWorldX, brakeWorldZ;
+	long[] brakeColumns;
+	int brakeColumnCount, brakeViewX, brakeViewZ;
+	long brakeTraceUntil;
 
 	boolean keepsApproach(long tick) {
 		return brakeApproach && tick - brakeSampleTick <= 1;
@@ -63,6 +66,8 @@ public final class RiderTrack {
 		priorVelocityTime = 0;
 		brakingRate = 0;
 		needsBrakePosition = false;
+		brakeColumnCount = 0;
+		brakeTraceUntil = 0;
 		highTicks = lowTicks = 0;
 		brakeArmed = false;
 	}

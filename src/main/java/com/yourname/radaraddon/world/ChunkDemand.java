@@ -69,7 +69,23 @@ public final class ChunkDemand {
 
 	public static void traceBrakeRead(ServerLevel level, int x, int z, net.minecraft.world.level.chunk.ChunkStatus status, boolean create, boolean pendingFull) {
 		ChunkDemandWorld w = BY_MANAGER.get(level.getChunkSource().chunkMap.getDistanceManager());
-		if (w != null && w.brake != null) w.brake.traceRead(x, z, status, create, pendingFull);
+		if (w == null || w.traceBrakeColumns == null || RiderChunkGate.ticks() > w.traceBrakeUntil) return;
+		long key = ChunkPos.asLong(x, z);
+		if (w.brake != null) w.brake.traceRead(x, z, status, create, pendingFull);
+		if (!pendingFull || status != net.minecraft.world.level.chunk.ChunkStatus.FULL || w.traceReadCount >= 2
+				|| (w.traceReadCount > 0 && key == w.traceReadKey)) return;
+		boolean near = false;
+		for (int i = 0; i < w.traceBrakeCount; i++) {
+			long k = w.traceBrakeColumns[i];
+			if (k == key) return;
+			if (Math.abs((long) ChunkPos.getX(k) - x) <= 3 && Math.abs((long) ChunkPos.getZ(k) - z) <= 3) near = true;
+		}
+		if (!near) return;
+		w.traceReadKey = key;
+		w.traceReadCount++;
+		String caller = StackWalker.getInstance().walk(frames -> frames.skip(2).limit(16)
+				.map(f -> f.getClassName() + "." + f.getMethodName()).collect(java.util.stream.Collectors.joining(" <- ")));
+		RadarAddonMod.LOGGER.info("[ChunkDemand] brake outside pending FULL ({}, {}) tick {} nano {} caller {}", x, z, RiderChunkGate.ticks(), System.nanoTime(), caller);
 	}
 
 	/** A world's distance manager is about to run its updates. */
@@ -110,7 +126,10 @@ public final class ChunkDemand {
 		ChunkDemandWorld w = BY_TRACKER.get(tracker);
 		if (w == null) w = now;
 		if (w == null || replaying || !RiderChunkGate.onServerThread()) return false;
-		if (!give && w.brake != null && w.brake.key == pos) w.brake.close(w, "left_view", RiderChunkGate.ticks());
+		if (!give && w.brake != null) {
+			var leaving = w.brake.get(pos);
+			if (leaving != null) leaving.close(w, "left_view", RiderChunkGate.ticks());
+		}
 		if (!give) return w.held.remove(pos);
 		if (w.tracker == null) {
 			w.tracker = tracker;
@@ -466,9 +485,12 @@ public final class ChunkDemand {
 		replaying = true;
 		try {
 			again.invoke(w.tracker, pos, priority, false, true);
-			if (w.brake != null && w.brake.key == pos) {
-				w.brake.handedBack = true;
-				w.brake.trace("natural_player_request", RiderChunkGate.ticks());
+			if (w.brake != null) {
+				var returned = w.brake.get(pos);
+				if (returned != null) {
+					returned.handedBack = true;
+					returned.trace("natural_player_request", RiderChunkGate.ticks());
+				}
 			}
 			w.releasedEver++;
 			w.releasedWhy[reason]++;
@@ -482,22 +504,27 @@ public final class ChunkDemand {
 		}
 	}
 
-	/** Prepare one predicted column for an already-held request, leaving the vanilla player's whole view on its normal schedule. */
+	/** Prepare only the rider's predicted footprint; every column must already have a natural view request. */
 	static void braking(ServerLevel level, RiderTrack rider, int cx, int cz, int viewX, int viewZ) {
-		if (!VsAheadConfig.noNewChunks() || broken || again == null || !RiderChunkGate.onServerThread()) return;
-		int ownerDistance = Math.max(Math.abs(cx - viewX), Math.abs(cz - viewZ));
-		if (ownerDistance > 4) return;
+		if (!VsAheadConfig.noNewChunks() || broken || again == null || !RiderChunkGate.onServerThread() || !BrakeTerrain.supported()) return;
 		ChunkDemandWorld w = BY_MANAGER.get(level.getChunkSource().chunkMap.getDistanceManager());
-		long key = ChunkPos.asLong(cx, cz), tick = RiderChunkGate.ticks();
-		if (w == null || w.tracker == null || !w.held.contains(key) || tick - w.lastBrake < 40) return;
-		if (w.brake != null || level.getChunkSource().hasChunk(cx, cz) || level.getChunkSource().getChunkNow(cx, cz) != null) return;
+		long tick = RiderChunkGate.ticks();
+		if (w == null || w.brake != null || w.tracker == null || tick - w.lastBrake < 40) return;
+		BrakePreparation.start(w, rider, cx, cz, viewX, viewZ, tick);
+	}
+
+	static boolean preparable(ChunkDemandWorld w, int cx, int cz, int viewX, int viewZ) {
+		if (!VsAheadConfig.noNewChunks() || broken) return false;
+		int ownerDistance = Math.max(Math.abs(cx - viewX), Math.abs(cz - viewZ));
+		if (ownerDistance > 4 || !w.held.contains(ChunkPos.asLong(cx, cz))) return false;
+		var cache = w.level.getChunkSource();
+		if (cache.hasChunk(cx, cz) || cache.getChunkNow(cx, cz) != null) return false;
 		int range = view(w);
 		// A held key is global to this world: prove this particular rider also requests it.
-		if (noView || ownerDistance > w.vanillaRadius) return;
+		if (noView || ownerDistance > w.vanillaRadius) return false;
 		int viewers = RiderChunkGate.viewers(w.dimension, cx, cz, range);
 		// A slow viewer of this area or a saved neighbourhood already follows the regular return path.
-		if (why(w, cx, cz, viewers) != 0) return;
-		BrakeTerrain.start(w, new ChunkPos(cx, cz), rider, tick);
+		return why(w, cx, cz, viewers) == 0;
 	}
 
 	/** Vanilla's own "give or take the player ticket of this chunk" (private; named differently in the game as shipped). */

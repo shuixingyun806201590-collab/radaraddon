@@ -28,6 +28,7 @@ final class BrakeTerrain {
 	private final long start;
 	private CompletableFuture<Either<ChunkAccess, ChunkHolder.ChunkLoadingFailure>> future;
 	boolean handedBack;
+	boolean active = true;
 	private boolean terrainReady, fullTicket, fullReady, stageTicket = true;
 	private boolean sawFull, sawBiomes;
 
@@ -38,13 +39,10 @@ final class BrakeTerrain {
 		this.start = tick;
 	}
 
-	static void start(ChunkDemandWorld w, ChunkPos pos, RiderTrack owner, long tick) {
-		// A lower/equal numeric level would already expose FULL to hasChunk() while generation is pending.
-		if (FULL != 33 || LEVEL <= FULL) return;
+	static boolean supported() { return FULL == 33 && LEVEL > FULL; }
+
+	static BrakeTerrain start(ChunkDemandWorld w, ChunkPos pos, RiderTrack owner, long tick) {
 		BrakeTerrain b = new BrakeTerrain(pos, owner, tick);
-		w.brake = b;
-		w.lastBrake = tick;
-		owner.needsBrakePosition = true;
 		try {
 			w.level.getChunkSource().chunkMap.getDistanceManager().addTicket(TICKET, pos, LEVEL, pos);
 			b.trace("begin", tick);
@@ -52,16 +50,19 @@ final class BrakeTerrain {
 			b.close(w, "ticket_failed", tick);
 			RadarAddonMod.LOGGER.warn("[ChunkDemand] could not add braking terrain request at {}", pos, ex);
 		}
+		return b;
 	}
 
-	void poll(ChunkDemandWorld w, long tick) {
+	boolean promotingFull() { return fullTicket; }
+
+	void poll(ChunkDemandWorld w, long tick, boolean allowPromotion) {
 		var cache = w.level.getChunkSource();
 		String reason = null;
 		if (tick - start >= LIFETIME) reason = "expired";
 		else if (!VsAheadConfig.noNewChunks()) reason = "disabled";
 		else if (!owner.keepsApproach(tick)) reason = "rider_changed";
-		else if ((!handedBack && !w.held.contains(key)) || Math.abs((long) owner.viewX - pos.x) > w.vanillaRadius
-				|| Math.abs((long) owner.viewZ - pos.z) > w.vanillaRadius) reason = "left_view";
+		else if ((!handedBack && !w.held.contains(key)) || Math.abs((long) owner.brakeViewX - pos.x) > w.vanillaRadius
+				|| Math.abs((long) owner.brakeViewZ - pos.z) > w.vanillaRadius) reason = "left_view";
 		else if (!fullTicket && cache.hasChunk(pos.x, pos.z)) reason = "natural_full_present";
 		if (reason != null) {
 			close(w, reason, tick);
@@ -80,26 +81,27 @@ final class BrakeTerrain {
 				}
 				return;
 			}
-			if (terrainReady) return;
-			if (future == null) {
-				var holder = ChunkSendSpread.visibleHolder(cache.chunkMap, key);
-				// Let normal distance updates publish the holder. getChunkFuture on the main thread would managedBlock.
-				if (holder == null || holder.getTicketLevel() > LEVEL) return;
-				future = holder.getOrScheduleFuture(STAGE, cache.chunkMap);
-				trace("scheduled", tick);
+			if (!terrainReady) {
+				if (future == null) {
+					var holder = ChunkSendSpread.visibleHolder(cache.chunkMap, key);
+					// Let normal distance updates publish the holder. getChunkFuture on the main thread would managedBlock.
+					if (holder == null || holder.getTicketLevel() > LEVEL) return;
+					future = holder.getOrScheduleFuture(STAGE, cache.chunkMap);
+					trace("scheduled", tick);
+				}
+				if (!future.isDone()) return;
+				var result = future.getNow(null);
+				if (result == null || result.left().isEmpty()) {
+					close(w, "unavailable", tick);
+					return;
+				}
+				future = null;
+				terrainReady = true;
+				trace("ready", tick);
 			}
-			if (!future.isDone()) return;
-			var result = future.getNow(null);
-			if (result == null || result.left().isEmpty()) {
-				close(w, "unavailable", tick);
-				return;
-			}
-			future = null;
-			terrainReady = true;
-			trace("ready", tick);
 			// Start FULL only after the preparation completed and while the rider is still short of the column.
 			// Level 33 makes only the centre accessible. Neighbours, block ticks and entity ticks are not promoted to FULL.
-			if (!owner.hasLead(pos.x, pos.z) || handedBack) return;
+			if (!allowPromotion || !owner.hasLead(pos.x, pos.z) || handedBack) return;
 			fullTicket = true;
 			cache.chunkMap.getDistanceManager().addTicket(TICKET, pos, FULL, pos);
 			cache.chunkMap.getDistanceManager().removeTicket(TICKET, pos, LEVEL, pos);
@@ -112,8 +114,7 @@ final class BrakeTerrain {
 	}
 
 	void close(ChunkDemandWorld w, String phase, long tick) {
-		w.brake = null;
-		owner.needsBrakePosition = false;
+		active = false;
 		future = null;
 		if (stageTicket) remove(w, LEVEL);
 		if (fullTicket) remove(w, FULL);

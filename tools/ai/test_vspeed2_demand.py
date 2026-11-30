@@ -83,8 +83,10 @@ public class MinecraftServer { public final List<ServerLevel> levels=new ArrayLi
 public class DistanceManager { public final List<Long> put=new ArrayList<>(); void addTicket(long pos, Ticket<?> t){put.add(pos);}
  public final Set<Long> partial=new HashSet<>(),full=new HashSet<>(); public int starts,ends,fullStarts,fullEnds;
  public <T> void addTicket(TicketType<T> type,net.minecraft.world.level.ChunkPos p,int level,T id){
-  if(level==33 && partial.contains(p.toLong()) && full.isEmpty()){full.add(p.toLong());fullStarts++;return;}
-  if(level!=34 || !partial.isEmpty() || !full.isEmpty()) throw new AssertionError("unexpected ticket");
+  if(level==33 && partial.contains(p.toLong()) && full.add(p.toLong())){fullStarts++;return;}
+  Set<Long> active = new HashSet<>(partial);active.addAll(full);
+  if(level!=34 || active.size()>=4 || active.contains(p.toLong())) throw new AssertionError("unexpected ticket");
+  for(long k:active)if(Math.abs(p.x-net.minecraft.world.level.ChunkPos.getX(k))>1 || Math.abs(p.z-net.minecraft.world.level.ChunkPos.getZ(k))>1)throw new AssertionError("unbounded footprint");
   partial.add(p.toLong());starts++;}
  public <T> void removeTicket(TicketType<T> type,net.minecraft.world.level.ChunkPos p,int level,T id){
   if(level==33 && full.remove(p.toLong())){fullEnds++;return;}
@@ -225,7 +227,7 @@ public class DemandProbe {
   for (int n=0;n<8;n++) give(2000+n,0);
   for(int i=0;i<45;i++)pilot.braking(7,100,0,80,true);
   for(int i=0;i<3;i++)pilot.braking(7,40,0,80,true);
-  pilot.viewX=2000;pilot.brakeWorldX=2000*16+8;pilot.brakeWorldZ=8;
+  pilot.viewX=pilot.brakeViewX=2000;pilot.brakeWorldX=2000*16+8;pilot.brakeWorldZ=8;
   take(2001,0); brake(2001); brake(1999); brake(2006);
   tracker.viewDistance=1;turn(1);brake(2002);tracker.viewDistance=12;turn(1);
   RiderChunkGate.slow.add(new int[]{2000,0});brake(2002);RiderChunkGate.slow.clear();
@@ -255,6 +257,26 @@ public class DemandProbe {
   boolean retainUntilHandoff=dm.full.size()==1;
   RiderChunkGate.tooFast=false;map.holder.level=31;turn(2);
   boolean promoted=dm.fullStarts==2 && dm.fullEnds==2 && dm.full.isEmpty() && back(2002,0);
+  long[] footprint=new long[4];
+  int lateral=BrakeFootprint.select(footprint,-.006,-3541,-.006,-3542.36,-.3,.3,-.3,.3);
+  boolean lateralSeam=lateral==2&&footprint[0]==ChunkPos.asLong(-1,-222)&&footprint[1]==ChunkPos.asLong(0,-222);
+  int corner=BrakeFootprint.select(footprint,-.006,-6143.1,-.006,-6144.50,-.3,.3,-.3,.3);
+  Set<Long> actual=new HashSet<>();for(int i=0;i<corner;i++)actual.add(footprint[i]);
+  boolean timeSeam=corner==4 && actual.contains(ChunkPos.asLong(-1,-384)) && actual.contains(ChunkPos.asLong(0,-385));
+  boolean diagonal=BrakeFootprint.select(footprint,15,15.4,17,16.1,0,0,0,0)==3;
+  boolean oversized=BrakeFootprint.select(footprint,-16,-16,40,40,-20,20,-20,20)==1;
+  RiderChunkGate.tooFast=true;turn(40);
+  pilot.brakeWorldX=1999*16;pilot.brakeWorldZ=8;
+  pilot.brakeColumns=new long[]{ChunkPos.asLong(2000,0),ChunkPos.asLong(2001,0),ChunkPos.asLong(2000,1),ChunkPos.asLong(2001,1)};
+  pilot.brakeColumnCount=4;
+  for(long k:pilot.brakeColumns)give(ChunkPos.getX(k),ChunkPos.getZ(k));
+  level.cache.loaded.clear();map.holder=new ChunkHolder();brake(2000);turn(1);
+  boolean fourPending=dm.partial.size()==4;
+  map.holder.stage.complete(new com.mojang.datafixers.util.Either<>(new net.minecraft.world.level.chunk.ChunkAccess()));turn(1);
+  boolean paced=dm.full.size()==2;turn(1);boolean fourReady=dm.full.size()==4;
+  for(long k:pilot.brakeColumns)take(ChunkPos.getX(k),ChunkPos.getZ(k));
+  boolean allRemoved=dm.full.isEmpty() && dm.partial.isEmpty();
+  System.out.println("FOOTPRINT checked="+(lateralSeam&&timeSeam&&diagonal&&oversized&&fourPending&&paced&&fourReady&&allRemoved));
   System.out.println("PREP skipped="+skipped+" pending="+pending+" noEarlyFull="+noEarlyFull+" canceled="+canceled+" cooldown="+cooldown+
     " natural="+natural+" handed="+handed+" expired="+expired+" starts="+dm.starts+" ends="+dm.ends);
   System.out.println("EARLY checked="+(skipped && pending && noEarlyFull && canceled && cooldown && natural && handed && expired && renewed && behind && retainUntilHandoff && promoted));
@@ -288,7 +310,7 @@ def run(demand_src):
             p.parent.mkdir(parents=True, exist_ok=True)
             p.write_text(text, encoding="utf-8")
         (t / "src/com/yourname/radaraddon/world/ChunkDemand.java").write_text(demand_src, encoding="utf-8")
-        for name in ("ChunkDemandWorld.java", "BrakeTerrain.java", "RiderTrack.java"):
+        for name in ("ChunkDemandWorld.java", "BrakeTerrain.java", "BrakeFootprint.java", "BrakePreparation.java", "RiderTrack.java"):
             (t / "src/com/yourname/radaraddon/world" / name).write_text((SRC / "world" / name).read_text(encoding="utf-8"), encoding="utf-8")
         r = subprocess.run([javac, "-encoding", "UTF-8", "-proc:none", "-nowarn", "-d", str(t / "out")] + [str(x) for x in (t / "src").rglob("*.java")],
                            capture_output=True, text=True)
@@ -312,6 +334,7 @@ def verdicts(out):
     """One true / false per line of the probe: is everything that line is to show as it should be?"""
     f = lambda line, key: field(out, line, key)
     return {
+        "FOOTPRINT": f("FOOTPRINT","checked")=="true",
         "EARLY": f("EARLY","checked")=="true",
         "NOBODY": f("NOBODY", "held") == "false",
         "NEVER": f("NEVER", "held") == "true" and f("NEVER", "taken") == "true" and f("NEVER", "takenAgain") == "false" and f("NEVER", "scans") == "0" and f("NEVER", "range") == "11",
@@ -340,6 +363,7 @@ if out is not None:
     check(not out.startswith("COMPILE") and "\nRUN " not in out, "ChunkDemand compiles and runs against the stand-ins")
     v = verdicts(out)
     names = {
+        "FOOTPRINT": "real lateral and timing seams, diagonal exclusion, oversized fall-back, bounded and paced FULL preparations",
         "EARLY": "only a real held near-view vanilla demand can start early, at most one outstanding per world with cooldown and vanilla removal/load semantics",
         "NOBODY": "nobody too fast: the ticket is given as vanilla has it",
         "NEVER": "too fast over land never saved: held; never given, so not taken back; no look-up without a region file; view range from the tracker (12 - 1)",

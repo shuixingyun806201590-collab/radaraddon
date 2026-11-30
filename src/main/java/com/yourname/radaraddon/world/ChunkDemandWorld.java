@@ -20,7 +20,10 @@ public final class ChunkDemandWorld {
 	final long[] replayKeys = new long[33 * REPLAYS_PER_TURN];
 	final byte[] replayReasons = new byte[33 * REPLAYS_PER_TURN];
 	long lastBrake = Long.MIN_VALUE / 2;
-	BrakeTerrain brake;
+	BrakePreparation brake;
+	long[] traceBrakeColumns;
+	int traceBrakeCount, traceReadCount;
+	long traceBrakeUntil, traceReadKey;
 	/**
 	 * View chunks another mod's own view tickets (C2ME's "no tick" view distance) were to be put on and were not: the ticket of
 	 * each, to be put there after all once the reason is gone. And the world's distance manager, once such a ticket was seen.
