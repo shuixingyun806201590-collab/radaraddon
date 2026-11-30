@@ -50,7 +50,11 @@ final class CloudProgram implements AutoCloseable {
         return shader;
     }
     private int location(String name) {
-        return locations.computeIfAbsent(name, key -> glGetUniformLocation(id, key));
+        Integer existing = locations.get(name);
+        if (existing != null) return existing;
+        int found = glGetUniformLocation(id, name);
+        locations.put(name, found);
+        return found;
     }
     void use() { glUseProgram(id); }
     void integer(String name, int value) { glUniform1i(location(name), value); }

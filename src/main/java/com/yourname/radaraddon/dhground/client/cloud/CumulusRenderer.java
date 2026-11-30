@@ -30,7 +30,7 @@ public final class CumulusRenderer {
     private static CloudProgram march, composite;
     private static ClientLevel world;
     private static int noise, vao, depthTarget, sceneDepth, width, height, halfWidth, halfHeight, frame, write;
-    private static boolean validHistory, failed, frameActive;
+    private static boolean validHistory, failed, frameActive, sceneReady;
     private static double previousX, previousY, previousZ, previousTime;
     private static long drawn;
 
@@ -42,6 +42,7 @@ public final class CumulusRenderer {
     public static void begin(RenderLevelStageEvent event) {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_SKY || ParticleWaterDepth.skipFrame()
                 || ShaderPipelineCompat.shadowPass()) return;
+        sceneReady = false;
         var level = Minecraft.getInstance().level;
         frameActive = level != null && level.dimension() == Level.OVERWORLD
                 && DhGroundConfig.volumeClouds() && !ShaderPipelineCompat.packInUse() && !failed;
@@ -66,19 +67,34 @@ public final class CumulusRenderer {
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void render(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL || !active()
-                || ParticleWaterDepth.skipFrame() || ShaderPipelineCompat.shadowPass()) return;
+        if (!active() || ParticleWaterDepth.skipFrame() || ShaderPipelineCompat.shadowPass()) return;
         var mc = Minecraft.getInstance();
         if (world != mc.level || mc.level == null) { validHistory = false; return; }
         var main = mc.getMainRenderTarget();
         if (main.width < 2 || main.height < 2) return;
+        // AFTER_LEVEL has already left the world's camera stack, and depth may be cleared for the hand.
+        // Capture both from the same world's final stage, then composite after the level.
+        if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_WEATHER) {
+            STATE.save();
+            try {
+                if (width != main.width || height != main.height) resize(main.width, main.height);
+                glDisable(GL_SCISSOR_TEST);
+                glBindFramebuffer(GL_READ_FRAMEBUFFER, main.frameBufferId);
+                glBindFramebuffer(GL_DRAW_FRAMEBUFFER, depthTarget);
+                glBlitFramebuffer(0, 0, width, height, 0, 0, width, height, GL_DEPTH_BUFFER_BIT, GL_NEAREST);
+                INVERSE_PROJECTION.set(event.getProjectionMatrix()).invert();
+                INVERSE_VIEW.set(event.getPoseStack().last().pose()).invert();
+                CURRENT.set(event.getProjectionMatrix()).mul(event.getPoseStack().last().pose());
+                sceneReady = true;
+            } catch (RuntimeException error) {
+                failed = true; frameActive = false; sceneReady = false;
+                LogUtils.getLogger().error("[Cumulus] scene capture failed", error);
+            } finally { STATE.restore(); }
+            return;
+        }
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL || !sceneReady) return;
         STATE.save();
         try {
-            if (width != main.width || height != main.height) resize(main.width, main.height);
-            glDisable(GL_SCISSOR_TEST);
-            glBindFramebuffer(GL_READ_FRAMEBUFFER, main.frameBufferId);
-            glBindFramebuffer(GL_DRAW_FRAMEBUFFER, depthTarget);
-            glBlitFramebuffer(0, 0, width, height, 0, 0, width, height, GL_DEPTH_BUFFER_BIT, GL_NEAREST);
             glDisable(GL_DEPTH_TEST); glDepthMask(false); glDisable(GL_CULL_FACE); glDisable(GL_BLEND);
             glBindVertexArray(vao);
             glBindFramebuffer(GL_FRAMEBUFFER, TARGETS[write]);
@@ -89,9 +105,6 @@ public final class CumulusRenderer {
             double movement = Math.sqrt(square(camera.x - previousX) + square(camera.y - previousY)
                     + square(camera.z - previousZ));
             if (dt < 0 || dt > 0.5 || movement > 128) validHistory = false;
-            INVERSE_PROJECTION.set(event.getProjectionMatrix()).invert();
-            INVERSE_VIEW.set(event.getPoseStack().last().pose()).invert();
-            CURRENT.set(event.getProjectionMatrix()).mul(event.getPoseStack().last().pose());
             march.use();
             depthInputs(march);
             bindTexture(2, GL_TEXTURE_3D, noise);
