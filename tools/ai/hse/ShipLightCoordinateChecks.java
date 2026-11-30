@@ -26,7 +26,11 @@ public final class ShipLightCoordinateChecks {
         if (!condition) throw new AssertionError(message);
     }
 
-    private static void movingSurface() {
+    private static void movingSurface() throws Exception {
+        Method matrix = MixinFlwShipLightCoordinates.class.getDeclaredMethod("radaraddon$shipLightMatrix",
+                Matrix4f.class, Matrix4f.class, double.class, double.class, double.class,
+                com.jozufozu.flywheel.util.box.ImmutableBox.class);
+        matrix.setAccessible(true);
         int vertices = 0;
         double worst = 0;
         for (int anchor : new int[]{0, 28_000_001, -28_000_001}) {
@@ -45,7 +49,7 @@ public final class ShipLightCoordinateChecks {
                         .rotateXYZ(t*.65, t*2.8, -t*.7).scale(.5+t, 1.25, 2.2);
                 Matrix4d inverse = new Matrix4d(parent).invert();
                 Matrix4f uv = new Matrix4f();
-                MixinFlwShipLightCoordinates.radaraddon$shipLightMatrix(uv, flap, x, y, z, box);
+                matrix.invoke(null, uv, flap, x, y, z, box);
                 for (float vx : new float[]{-2.25f, 0f, 2.75f})
                     for (float vy : new float[]{-.375f, .625f})
                         for (float vz : new float[]{-1.875f, 0f, 3.125f}) {

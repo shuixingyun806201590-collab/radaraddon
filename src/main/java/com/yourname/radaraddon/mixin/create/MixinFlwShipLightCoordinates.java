@@ -58,7 +58,7 @@ public abstract class MixinFlwShipLightCoordinates {
     }
 
     @Unique
-    public static void radaraddon$shipLightMatrix(Matrix4f out, Matrix4f pose, double x, double y, double z,
+    private static void radaraddon$shipLightMatrix(Matrix4f out, Matrix4f pose, double x, double y, double z,
                                                   ImmutableBox volume) {
         // Subtract in double before converting: adjacent blocks otherwise coincide at shipyard coordinates.
         out.scaling(1f / volume.sizeX(), 1f / volume.sizeY(), 1f / volume.sizeZ())
