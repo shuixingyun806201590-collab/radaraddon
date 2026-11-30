@@ -23,11 +23,25 @@ final class GpsSeedNoisePlan {
     }
 
     RandomState seed(GpsSeedBlueprint blueprint) {
-        RandomState state = RandomState.create(prepare(blueprint.settings().value()), blueprint.noises(), blueprint.seed());
-        clearColumn();
-        return state;
+        NoiseGeneratorSettings original=blueprint.settings().value();
+        try {
+            NoiseGeneratorSettings prepared=prepare(original);
+            if (prepared!=original) {
+                RandomState result=RandomState.create(prepared,blueprint.noises(),blueprint.seed());
+                clearColumn();
+                return result;
+            }
+        } catch (RuntimeException | LinkageError incompatible) {
+            discard(incompatible);
+        }
+        return RandomState.create(original,blueprint.noises(),blueprint.seed());
     }
 
+    boolean active() { return !nodes.isEmpty(); }
+    void discard(Throwable incompatible) {
+        nodes.clear();
+        com.mojang.logging.LogUtils.getLogger().warn("[GpsMap] Using original seed columns for this sampler", incompatible);
+    }
     void remember(GpsSeedNoiseNode node) { nodes.add(node); }
     void clearColumn() { for (int i=0; i<nodes.size(); i++) nodes.get(i).clear(); }
 }

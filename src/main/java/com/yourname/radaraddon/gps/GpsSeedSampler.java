@@ -11,7 +11,7 @@ import net.minecraft.world.level.levelgen.*;
 final class GpsSeedSampler {
     private final GpsSeedBlueprint data;
     private final NoiseBasedChunkGenerator generator;
-    private final RandomState random;
+    private RandomState random;
     private final GpsSeedNoisePlan noisePlan = new GpsSeedNoisePlan();
     GpsSeedSampler(GpsSeedBlueprint data){
         this.data=data;generator=new NoiseBasedChunkGenerator(data.biomes(),data.settings());
@@ -20,6 +20,11 @@ final class GpsSeedSampler {
     GpsMapSample sample(int x,int z,int step){
         net.minecraft.world.level.NoiseColumn column;
         try {
+            column=generator.getBaseColumn(x,z,data.height(),random);
+        } catch (RuntimeException | LinkageError incompatible) {
+            if (!noisePlan.active()) throw incompatible;
+            noisePlan.discard(incompatible);
+            random=RandomState.create(data.settings().value(),data.noises(),data.seed());
             column=generator.getBaseColumn(x,z,data.height(),random);
         } finally {
             noisePlan.clearColumn();

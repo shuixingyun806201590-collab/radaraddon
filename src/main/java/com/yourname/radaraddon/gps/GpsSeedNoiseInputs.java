@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.gps;
 
-import java.lang.reflect.RecordComponent;
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
 import java.util.IdentityHashMap;
 import net.minecraft.core.Holder;
 import net.minecraft.util.CubicSpline;
@@ -17,7 +18,7 @@ final class GpsSeedNoiseInputs {
     static boolean known(NoiseRouter router) {
         try {
             return new GpsSeedNoiseInputs().visit(router, 0);
-        } catch (ReflectiveOperationException | SecurityException unavailable) {
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError unavailable) {
             return false;
         }
     }
@@ -53,14 +54,14 @@ final class GpsSeedNoiseInputs {
         if (type != NoiseRouter.class && type.getNestHost() != DensityFunctions.class) return false;
         if (type.isEnum()) return true;
         if (!type.isRecord()) return false;
-        // Record signatures in 1.20.1 describe every input. Ignore numeric components and
-        // built-in operation enums, inspect each actual function, holder and spline object.
-        for (RecordComponent field : type.getRecordComponents()) {
+        // Forge remaps record methods independently of component names. Read the actual
+        // instance fields, including any added by other mods, before rewriting this tree.
+        for (Field field : type.getDeclaredFields()) {
+            if (Modifier.isStatic(field.getModifiers())) continue;
             if (field.getType().isPrimitive() || (field.getType().isEnum()
                     && field.getType().getNestHost() == DensityFunctions.class)) continue;
-            var getter = field.getAccessor();
-            if (!getter.canAccess(node) && !getter.trySetAccessible()) return false;
-            if (!visit(getter.invoke(node), depth+1)) return false;
+            if (!field.canAccess(node) && !field.trySetAccessible()) return false;
+            if (!visit(field.get(node), depth+1)) return false;
         }
         return true;
     }
