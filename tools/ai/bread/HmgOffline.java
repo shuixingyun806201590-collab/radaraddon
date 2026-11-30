@@ -41,20 +41,22 @@ public final class HmgOffline {
 		// BREAD-HMG-2: the muzzle is the drawn barrel end, and the drawn barrel axis runs along the shot for every facing / aim / model
 		double[] m = BreadHmgRules.muzzleBuilt(0, 180, 0, 0);
 		near(m[0], 0); near(m[1], 8.5 / 16.0); near(m[2], -1.55);
-		for (int kind = 0; kind < 3; kind++) for (float f : facings) for (double[] a : angles) {
+		for (int kind = 0; kind < BreadHmgRules.MODELS.length; kind++) for (float f : facings) for (double[] a : angles) {
 			double ay = mutate == 9 ? -a[0] : a[0];
-			double[] tip = BreadHmgRules.gunPoint(kind, f, ay, a[1], BreadHmgRules.BARREL_X, BreadHmgRules.BARREL_Y, BreadHmgRules.BARREL_TIP_Z);
-			double[] back = BreadHmgRules.gunPoint(kind, f, ay, a[1], BreadHmgRules.BARREL_X, BreadHmgRules.BARREL_Y, 0.0);
+			double[] barrel = BreadHmgRules.BARREL[kind];
+			double[] tip = BreadHmgRules.gunPoint(kind, f, ay, a[1], barrel[0], barrel[1], barrel[2]);
+			double[] back = BreadHmgRules.gunPoint(kind, f, ay, a[1], barrel[0], barrel[1], barrel[2]+1);
 			double[] d = BreadHmgRules.dir(f, a[0], a[1]);
 			double ax = tip[0] - back[0], ayy = tip[1] - back[1], az = tip[2] - back[2], len = Math.sqrt(ax * ax + ayy * ayy + az * az);
 			near(ax / len, d[0]); near(ayy / len, d[1]); near(az / len, d[2]);
 			double[] mz = BreadHmgRules.muzzleBuilt(kind, f, ay, a[1]);
 			near(mz[0] - tip[0], d[0] * BreadHmgRules.MUZZLE_AHEAD); near(mz[2] - tip[2], d[2] * BreadHmgRules.MUZZLE_AHEAD);
 		}
-		int take = BreadHmgRules.reloadTake(40, 30, 100);
-		// Mutant 4 takes the player's pocket first and stops there (30), instead of gun 30 plus player 30.
-		eq(take, mutate == 4 ? 30 : 60);
-		eq(BreadHmgRules.reloadTake(40, 30, 0), mutate == 4 ? 0 : 30);
+		// One fresh box loads exactly 150 rounds; a nonempty belt cannot eat another box.
+		eq(BreadHmgRules.BELT,150);
+		eq(BreadHmgRules.reloadTake(0, 1, 0), mutate == 4 ? 1 : 150);
+		eq(BreadHmgRules.reloadTake(0, 0, 1), 150);
+		eq(BreadHmgRules.reloadTake(40, 1, 1), 0);
 		eq(BreadHmgRules.reloadTake(100, 10, 10), 0);
 		eq(BreadHmgRules.reloadTake(0, 0, 0), 0);
 		boolean fire = BreadHmgRules.mayFire(true, true, 5, false, true);
@@ -63,7 +65,23 @@ public final class HmgOffline {
 		expect(!BreadHmgRules.mayFire(true, false, 5, false, true) || mutate == 5);
 		boolean reloadingShot = BreadHmgRules.mayFire(false, true, 5, true, true);
 		expect(mutate == 6 ? reloadingShot : !reloadingShot);
-		expect(BreadHmgRules.mayFire(true, false, 0, false, false));
+		expect(!BreadHmgRules.mayFire(true, false, 0, false, false));
+		expect(BreadHmgRules.mayFire(true, false, 150, false, false));
+		expect(!BreadHmgRules.mayFire(true, false, 150, true, false));
+		for(int kind=3;kind<BreadHmgRules.MODELS.length;kind++) {
+			eq(BreadHmgRules.kind(BreadHmgRules.MODELS[kind]),kind);
+			expect(BreadHmgRules.isStandId(BreadHmgRules.MODELS[kind]));
+			for(float f:facings)for(double[] a:angles) {
+				double[] p=BreadHmgRules.PIVOT[kind];
+				double[] fixed=BreadHmgRules.gunPoint(kind,f,0,0,p[0],p[1],p[2]);
+				double[] moved=BreadHmgRules.gunPoint(kind,f,a[0],a[1],p[0],p[1],p[2]);
+				for(int i=0;i<3;i++)near(fixed[i],moved[i]);
+			}
+			if(kind%2==0) {
+				eq(BreadHmgRules.seatHeight(kind)-BreadHmgRules.seatHeight(kind-1),.75);
+				for(int i=0;i<3;i++)eq(BreadHmgRules.BARREL[kind][i]-BreadHmgRules.BARREL[kind-1][i],i==1?.75:0);
+			}
+		}
 		expect(!BreadHmgRules.mayFire(false, true, 5, false, false));
 		eqD(BreadHmgAnim.recoil(0), 1.5);
 		eqD(BreadHmgAnim.recoil(3), mutate == 7 ? 1.5 : 0);

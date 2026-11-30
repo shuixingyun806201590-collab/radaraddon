@@ -122,7 +122,7 @@ public class MianbaosModernwarfareModBlockEntities {
 					MianbaosModernwarfareModBlocks.MULTIPLESMOKELAUNCHERFUHE.get(),
 					MianbaosModernwarfareModBlocks.MULTIPLESMOKELAUNCHERFUHESHASE.get()).build(null));
 	public static final RegistryObject<BlockEntityType<com.yourname.radaraddon.bread.block.entity.HeavymachinegunBlockEntity>> HEAVYMACHINEGUN = REGISTRY.register("heavymachinegun",
-			() -> BlockEntityType.Builder.of(com.yourname.radaraddon.bread.block.entity.HeavymachinegunBlockEntity::new, MianbaosModernwarfareModBlocks.HEAVYMACHINEGUN.get()).build(null));
+			() -> BlockEntityType.Builder.of(com.yourname.radaraddon.bread.block.entity.HeavymachinegunBlockEntity::new, com.yourname.radaraddon.bread.block.BreadHmgStandBlock.validBlocks()).build(null));
 	public static final RegistryObject<BlockEntityType<com.yourname.radaraddon.bread.block.entity.Heavymachinegun2BlockEntity>> HEAVYMACHINEGUN_2 = REGISTRY.register("heavymachinegun_2",
 			() -> BlockEntityType.Builder.of(com.yourname.radaraddon.bread.block.entity.Heavymachinegun2BlockEntity::new, MianbaosModernwarfareModBlocks.HEAVYMACHINEGUN_2.get()).build(null));
 	public static final RegistryObject<BlockEntityType<com.yourname.radaraddon.bread.block.entity.Heavymachinegun3BlockEntity>> HEAVYMACHINEGUN_3 = REGISTRY.register("heavymachinegun_3",

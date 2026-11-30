@@ -22,12 +22,6 @@ import net.minecraftforge.client.model.data.ModelData;
 
 /** Draws the gun body and ammo box. The block state itself is empty. */
 public class BreadHmgRenderer implements BlockEntityRenderer<HeavymachinegunBlockEntity> {
-	/** Same pivots as the muzzle / spent-case maths (BreadHmgRules.PIVOT). */
-	private static final Vec3[] PIVOT = {
-			new Vec3(BreadHmgRules.PIVOT[0][0], BreadHmgRules.PIVOT[0][1], BreadHmgRules.PIVOT[0][2]),
-			new Vec3(BreadHmgRules.PIVOT[1][0], BreadHmgRules.PIVOT[1][1], BreadHmgRules.PIVOT[1][2]),
-			new Vec3(BreadHmgRules.PIVOT[2][0], BreadHmgRules.PIVOT[2][1], BreadHmgRules.PIVOT[2][2])
-	};
 
 	public BreadHmgRenderer(BlockEntityRendererProvider.Context ctx) {}
 
@@ -39,14 +33,13 @@ public class BreadHmgRenderer implements BlockEntityRenderer<HeavymachinegunBloc
 
 	private static int kind(HeavymachinegunBlockEntity be) {
 		String path = net.minecraftforge.registries.ForgeRegistries.BLOCKS.getKey(be.getBlockState().getBlock()).getPath();
-		if (path.endsWith("_3")) return 2;
-		if (path.endsWith("_2")) return 1;
-		return 0;
+		return BreadHmgRules.kind(path);
 	}
 
 	@Override public void render(HeavymachinegunBlockEntity be, float partial, PoseStack pose, MultiBufferSource buffer, int light, int overlay) {
 		int k = kind(be);
-		String name = k == 0 ? "heavymachinegun" : k == 1 ? "heavymachinegun_2" : "heavymachinegun_3";
+		if(k>=3 && !be.getBlockState().getValue(com.yourname.radaraddon.bread.block.BreadHmgStandBlock.ANIMATED))return;
+        String name = BreadHmgRules.MODELS[k];
 		BakedModel gun = model(name + "_gun");
 		BakedModel box = model(name + "_box");
 		if (gun == null || box == null) return;
@@ -67,7 +60,8 @@ public class BreadHmgRenderer implements BlockEntityRenderer<HeavymachinegunBloc
 		double since = mc.level == null ? 99 : mc.level.getGameTime() - be.lastShotTick() + partial;
 		double into = be.reloadUntil() == Long.MIN_VALUE ? -1 : (be.reloadUntil() - (mc.level == null ? 0 : mc.level.getGameTime())) ;
 		double dip = BreadHmgAnim.reloadDip(BreadHmgRules.RELOAD_TICKS - into, BreadHmgRules.RELOAD_TICKS);
-		Vec3 pivot = PIVOT[k];
+		double[] c=BreadHmgRules.PIVOT[k];
+        Vec3 pivot = new Vec3(c[0],c[1],c[2]);
 		BlockPos pos = be.getBlockPos();
 		int lit = LevelRenderer.getLightColor(be.getLevel(), BlockPos.containing(TurretFrames.point(be.getLevel(), pos, Vec3.atCenterOf(pos), partial)));
 		pose.pushPose();
@@ -79,7 +73,15 @@ public class BreadHmgRenderer implements BlockEntityRenderer<HeavymachinegunBloc
 		}
 		// BREAD-HMG-2: yaw sign fixed (was "+ yaw": the drawn barrel swung opposite to the shot); same turn as BreadHmgRules.gunPoint
 		float face = (float) BreadHmgRules.renderFace(be.getBlockState().getValue(BreadHmgBlock.FACING).toYRot(), yaw);
-		pose.translate(pivot.x, pivot.y, pivot.z);
+		if(k>=3) {
+            pose.translate(.5,0,.5);
+            pose.mulPose(Axis.YP.rotationDegrees((float)BreadHmgRules.renderFace(be.getBlockState().getValue(BreadHmgBlock.FACING).toYRot(),0)));
+            pose.translate(-.5,0,-.5);
+            BakedModel stand=model(name+"_stand");
+            if(stand!=null)mc.getBlockRenderer().getModelRenderer().renderModel(pose.last(),buffer.getBuffer(Sheets.cutoutBlockSheet()),be.getBlockState(),stand,1,1,1,lit,overlay,ModelData.EMPTY,null);
+            face=(float)-yaw;
+        }
+        pose.translate(pivot.x, pivot.y, pivot.z);
 		pose.mulPose(Axis.YP.rotationDegrees(face));
 		pose.pushPose();
 		pose.translate(-pivot.x, -pivot.y, -pivot.z);

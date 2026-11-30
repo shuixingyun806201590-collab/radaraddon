@@ -45,7 +45,7 @@ public class HeavymachinegunBlockEntity extends BlockEntity implements BreadHmgG
 	public double prevYaw() { return prevYaw; }
 	public double prevPitch() { return prevPitch; }
 	@Override public int belt() { return belt; }
-	@Override public void setBelt(int n) { belt = Math.max(0, n); setChanged(); }
+	@Override public void setBelt(int n) { belt = Math.max(0, Math.min(com.yourname.radaraddon.bread.block.BreadHmgRules.BELT,n)); setChanged(); }
 	@Override public Container items() { return this; }
 	@Override public UUID operator() { return operator; }
 	@Override public void setOperator(UUID id) { operator = id; }
@@ -74,7 +74,11 @@ public class HeavymachinegunBlockEntity extends BlockEntity implements BreadHmgG
 	@Override public boolean canPlaceItemThroughFace(int slot, ItemStack stack, Direction dir) { return canPlaceItem(slot, stack); }
 	@Override public boolean canTakeItemThroughFace(int slot, ItemStack stack, Direction dir) { return true; }
 	@Override public boolean canPlaceItem(int slot, ItemStack stack) { return slot == 0 && BreadHmgFire.isAmmo(stack); }
-	@Override public Component getDisplayName() { return Component.translatable("block.radaraddon.heavymachinegun"); }
+	@Override public Component getDisplayName() { return getBlockState().getBlock().getName(); }
+	@Override public net.minecraft.world.phys.AABB getRenderBoundingBox() {
+		// The raised support and the pitched barrel extend beyond the occupied block.
+		return new net.minecraft.world.phys.AABB(worldPosition).inflate(3);
+	}
 	@Override public AbstractContainerMenu createMenu(int id, Inventory inv, Player player) { return new HeavymachinegunguiMenu(id, inv, this); }
 
 	@Override protected void saveAdditional(CompoundTag tag) {
@@ -93,7 +97,7 @@ public class HeavymachinegunBlockEntity extends BlockEntity implements BreadHmgG
 		ContainerHelper.loadAllItems(tag, stacks);
 		aimYaw = tag.getDouble("HmgYaw");
 		aimPitch = tag.getDouble("HmgPitch");
-		belt = tag.getInt("HmgBelt");
+		belt = Math.max(0,Math.min(com.yourname.radaraddon.bread.block.BreadHmgRules.BELT,tag.getInt("HmgBelt")));
 		lastShotTick = tag.getLong("HmgShot");
 		firingFlash = !tag.contains("FIRING FLASH") || tag.getBoolean("FIRING FLASH");
 		prevYaw = aimYaw;
@@ -102,6 +106,8 @@ public class HeavymachinegunBlockEntity extends BlockEntity implements BreadHmgG
 
 	@Override public CompoundTag getUpdateTag() {
 		CompoundTag tag = super.getUpdateTag();
+		ContainerHelper.saveAllItems(tag, stacks);
+		tag.putBoolean("FIRING FLASH", firingFlash);
 		tag.putDouble("HmgYaw", aimYaw);
 		tag.putDouble("HmgPitch", aimPitch);
 		tag.putInt("HmgBelt", belt);

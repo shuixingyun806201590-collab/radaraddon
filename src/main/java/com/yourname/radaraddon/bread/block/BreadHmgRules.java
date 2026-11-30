@@ -8,14 +8,22 @@ public final class BreadHmgRules {
 	public static final double YAW_MAX = 60;
 	public static final double PITCH_DOWN = 15;
 	public static final double PITCH_UP = 40;
-	public static final int BELT = 100;
+	public static final int BELT = 150;
 	public static final int RELOAD_TICKS = 60;
 	public static final int TRIGGER_HOLD_TICKS = 10;
 	/** Original muzzle height above the block bottom. Decompiled {@code fromY = y + 0.4}. */
 	public static final double MUZZLE_Y = 0.4;
 	public static final double MUZZLE_REACH = 1.6;
 
-	private BreadHmgRules() {}
+	public static final String[] MODELS = {"heavymachinegun", "heavymachinegun_2", "heavymachinegun_3",
+        "heavymachinegunstandlow", "heavymachinegunstandhigh", "heavymachinegun_2standlow",
+        "heavymachinegun_2standhigh", "heavymachinegun_3standlow", "heavymachinegun_3standhigh"};
+    public static int kind(String id) {
+        for(int i=0;i<MODELS.length;i++)if(MODELS[i].equals(id))return i;return 0;
+    }
+    public static boolean isStandId(String id) { return kind(id)>=3; }
+    public static double seatHeight(int kind) { return kind>=3 && kind%2==0 ? 0.85 : 0.1; }
+    private BreadHmgRules() {}
 
 	public static double wrapYaw(double yaw) {
 		double w = yaw % 360.0;
@@ -50,10 +58,18 @@ public final class BreadHmgRules {
 	}
 
 	/**
-	 * BREAD-HMG-2: pivot of the moving gun half per model (0 heavymachinegun, 1 _2, 2 _3), block-local, facing north.
+	 * North-facing block-local pivots in MODELS order; stand models pivot at their support joint.
 	 * BreadHmgRenderer turns the gun half about this point, so the muzzle and the spent case are turned about it too.
 	 */
-	public static final double[][] PIVOT = { { 9.82769 / 16.0, 9.0 / 16.0, 0.5 }, { 10.0 / 16.0, 6.75 / 16.0, 0.5 }, { 8.375 / 16.0, 8.5 / 16.0, 0.5 } };
+	public static final double[][] PIVOT = { { 9.82769 / 16.0, 9.0 / 16.0, 0.5 }, { 10.0 / 16.0, 6.75 / 16.0, 0.5 }, { 8.375 / 16.0, 8.5 / 16.0, 0.5 },
+        {0.5,5/16.0,13/16.0}, {0.5,17/16.0,13/16.0},
+        {0.5,5/16.0,11/16.0}, {0.5,17/16.0,11/16.0},
+        {0.5,5/16.0,13/16.0}, {0.5,17/16.0,13/16.0} };
+    public static final double[][] BARREL = {
+        {.5,8.5/16,-1},{.5,8.5/16,-1},{.5,8.5/16,-1},
+        {.5,7.5/16,-1},{.5,19.5/16,-1},{.5,8.5/16,-1},{.5,20.5/16,-1},
+        {7.9/16,8.0/16,-15.6/16},{7.9/16,20.0/16,-15.6/16}
+    };
 	/** Barrel axis at zero aim, facing north, block-local: the three *_gun.json barrels end at z = -16 px on x = 8, y = 8.5 px. */
 	public static final double BARREL_X = 0.5, BARREL_Y = 8.5 / 16.0, BARREL_TIP_Z = -1.0;
 	/** The muzzle point sits this far in front of the drawn barrel end. */
@@ -65,7 +81,8 @@ public final class BreadHmgRules {
 	}
 
 	/**
-	 * A block-local point of the gun half (north-facing model) where the renderer draws it: pivot + Ry(face) Rx(pitch) (p - pivot).
+	 * Matches the renderer: pitch and yaw about the gun pivot, then the fixed stand's block-facing turn.
+	 * The first three models retain their historical single combined turn.
 	 * Returned relative to the block's bottom centre.
 	 */
 	public static double[] gunPoint(int kind, float facingYaw, double aimYaw, double aimPitch, double px, double py, double pz) {
@@ -73,14 +90,20 @@ public final class BreadHmgRules {
 		double x = px - c[0], y = py - c[1], z = pz - c[2];
 		double p = Math.toRadians(aimPitch);
 		double y1 = y * Math.cos(p) - z * Math.sin(p), z1 = y * Math.sin(p) + z * Math.cos(p);
-		double f = Math.toRadians(renderFace(facingYaw, aimYaw));
+		double f = Math.toRadians(kind>=3 ? -aimYaw : renderFace(facingYaw, aimYaw));
 		double x2 = x * Math.cos(f) + z1 * Math.sin(f), z2 = -x * Math.sin(f) + z1 * Math.cos(f);
-		return new double[] { c[0] + x2 - 0.5, c[1] + y1, c[2] + z2 - 0.5 };
+		double rx=c[0]+x2-.5, rz=c[2]+z2-.5;
+        if(kind>=3) {
+            double base=Math.toRadians(renderFace(facingYaw,0));
+            return new double[]{rx*Math.cos(base)+rz*Math.sin(base),c[1]+y1,-rx*Math.sin(base)+rz*Math.cos(base)};
+        }
+        return new double[] {rx,c[1]+y1,rz};
 	}
 
 	/** Muzzle relative to the block's bottom centre: just in front of the drawn barrel end, for any aim. */
 	public static double[] muzzleBuilt(int kind, float facingYaw, double aimYaw, double aimPitch) {
-		return gunPoint(kind, facingYaw, aimYaw, aimPitch, BARREL_X, BARREL_Y, BARREL_TIP_Z - MUZZLE_AHEAD);
+		double[] b=BARREL[Math.max(0,Math.min(BARREL.length-1,kind))];
+        return gunPoint(kind, facingYaw, aimYaw, aimPitch, b[0], b[1], b[2] - MUZZLE_AHEAD);
 	}
 
 	public static double[] muzzleBuilt(float facingYaw, double aimYaw, double aimPitch) {
@@ -115,16 +138,12 @@ public final class BreadHmgRules {
 		return far >= near && Double.isFinite(far) ? far : 0.0;
 	}
 
-	public static int reloadTake(int belt, int inGun, int inPlayer) {
-		int need = BELT - Math.max(0, belt);
-		if (need <= 0) return 0;
-		int fromGun = Math.min(need, Math.max(0, inGun));
-		int fromPlayer = Math.min(need - fromGun, Math.max(0, inPlayer));
-		return fromGun + fromPlayer;
-	}
+	/** One available full box loads 150 rounds only into an empty belt. Counts are boxes. */
+    public static int reloadTake(int belt, int inGun, int inPlayer) {
+        return belt<=0 && (inGun>0 || inPlayer>0) ? BELT : 0;
+    }
 
 	public static boolean mayFire(boolean redstone, boolean triggerHeld, int belt, boolean reloading, boolean hasOperator) {
-		if (hasOperator) return triggerHeld && belt > 0 && !reloading;
-		return redstone;
+		return belt > 0 && !reloading && (hasOperator ? triggerHeld : redstone);
 	}
 }

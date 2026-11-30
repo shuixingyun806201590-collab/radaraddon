@@ -3562,9 +3562,9 @@
   "block.radaraddon.heavymachinegun": "重机枪",
   "block.radaraddon.heavymachinegun_2": "重机枪",
   "block.radaraddon.heavymachinegun_3": "重机枪",
-  "block.radaraddon.heavymachinegun.description_0": "需要机枪弹药",
-  "block.radaraddon.heavymachinegun_2.description_0": "需要机枪弹药",
-  "block.radaraddon.heavymachinegun_3.description_0": "需要机枪弹药",
+  "block.radaraddon.heavymachinegun.description_0": "空手右键操控；手持完整弹箱右键装填150发；潜行右键打开备弹槽；弹链打空后可按R换箱。",
+  "block.radaraddon.heavymachinegun_2.description_0": "空手右键操控；手持完整弹箱右键装填150发；潜行右键打开备弹槽；弹链打空后可按R换箱。",
+  "block.radaraddon.heavymachinegun_3.description_0": "空手右键操控；手持完整弹箱右键装填150发；潜行右键打开备弹槽；弹链打空后可按R换箱。",
   "block.radaraddon.lightblock": "光照方块",
   "block.radaraddon.lightblock.description_0": "光照强度：15",
   "block.radaraddon.lightblock.description_1": "存在时间：1tick",
@@ -3623,5 +3623,14 @@
   "entity.radaraddon.air_medium_antiship_missile": "空射中型反舰导弹",
   "block.radaraddon.air_medium_antiship_rack": "通用挂架（空射中型反舰导弹）",
   "fleet.radaraddon.air_medium_antiship_help": "普通挂架 · 雷达反舰 / 掠海巡航 · 无助推段；威力与现有中型反舰弹同档。",
-  "item.radaraddon.light_ir_c.help": "普通挂架 · 红外近距 / 热诱饵 / 近炸 · 航程2500格，锁定600格，基础爆炸输入14。"
+  "item.radaraddon.light_ir_c.help": "普通挂架 · 红外近距 / 热诱饵 / 近炸 · 航程2500格，锁定600格，基础爆炸输入14。",
+  "message.radaraddon.hmg_full_box_required": "需要完整弹箱（Damage:0）",
+  "message.radaraddon.hmg_belt_not_empty": "弹链尚有余弹，打空后再换弹箱",
+  "message.radaraddon.hmg_loaded": "已装填 %s 发",
+  "block.radaraddon.heavymachinegunstandlow.description_0": "空手右键操控；手持完整弹箱右键装填150发；潜行右键打开备弹槽；弹链打空后可按R换箱。",
+  "block.radaraddon.heavymachinegunstandhigh.description_0": "空手右键操控；手持完整弹箱右键装填150发；潜行右键打开备弹槽；弹链打空后可按R换箱。",
+  "block.radaraddon.heavymachinegun_2standlow.description_0": "空手右键操控；手持完整弹箱右键装填150发；潜行右键打开备弹槽；弹链打空后可按R换箱。",
+  "block.radaraddon.heavymachinegun_2standhigh.description_0": "空手右键操控；手持完整弹箱右键装填150发；潜行右键打开备弹槽；弹链打空后可按R换箱。",
+  "block.radaraddon.heavymachinegun_3standlow.description_0": "空手右键操控；手持完整弹箱右键装填150发；潜行右键打开备弹槽；弹链打空后可按R换箱。",
+  "block.radaraddon.heavymachinegun_3standhigh.description_0": "空手右键操控；手持完整弹箱右键装填150发；潜行右键打开备弹槽；弹链打空后可按R换箱。"
 }

@@ -3,14 +3,11 @@ package com.yourname.radaraddon.bread.block;
 import com.yourname.radaraddon.bread.entity.BreadHmgSeatEntity;
 import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModEntities;
 import com.yourname.radaraddon.turret.TurretSignals;
-import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 
 /** Server mount, aim and trigger. State lives on the block entity. */
@@ -50,21 +47,19 @@ public final class BreadHmgControl {
 				level.sendBlockUpdated(pos, level.getBlockState(pos), level.getBlockState(pos), 3);
 			}
 		}
-		if (gun.reloadUntil() != Long.MIN_VALUE && gun.reloadUntil() <= now && operator != null) {
-			int inGun = count(gun.items());
-			int inPlayer = count(operator.getInventory());
-			int take = BreadHmgRules.reloadTake(gun.belt(), inGun, inPlayer);
-			remove(gun.items(), Math.min(take, inGun));
-			remove(operator.getInventory(), take - Math.min(take, inGun));
-			gun.setBelt(gun.belt() + take);
-			gun.setReloadUntil(Long.MIN_VALUE);
-			level.sendBlockUpdated(pos, level.getBlockState(pos), level.getBlockState(pos), 3);
-		}
+        if (gun.reloadUntil() != Long.MIN_VALUE && gun.reloadUntil() <= now) {
+            if(operator!=null && !BreadHmgAmmo.loadInventory(gun,gun.items(),operator.getAbilities().instabuild))
+                BreadHmgAmmo.loadInventory(gun,operator.getInventory(),operator.getAbilities().instabuild);
+            gun.setReloadUntil(Long.MIN_VALUE);
+            level.sendBlockUpdated(pos,level.getBlockState(pos),level.getBlockState(pos),3);
+        }
+        boolean powered=TurretSignals.powered(level,pos);
+        if(operator==null && powered && gun.belt()==0 && gun.reloadUntil()==Long.MIN_VALUE)
+            BreadHmgAmmo.loadInventory(gun,gun.items(),false);
 		boolean reloading = gun.reloadUntil() != Long.MIN_VALUE && gun.reloadUntil() > now;
 		if (BreadHmgRules.mayFire(
-				TurretSignals.powered(level, pos), now < gun.triggerUntil(), gun.belt(), reloading, gun.operator() != null)) {
+				powered, now < gun.triggerUntil(), gun.belt(), reloading, gun.operator() != null)) {
 			if (BreadHmgFire.fire(level, pos, level.getBlockState(pos), (net.minecraft.world.level.block.entity.BlockEntity) gun)) {
-				if (gun.operator() != null) gun.setBelt(gun.belt() - 1);
 				level.sendBlockUpdated(pos, level.getBlockState(pos), level.getBlockState(pos), 3);
 			}
 		}
@@ -80,7 +75,7 @@ public final class BreadHmgControl {
 		if (!(player.level().getBlockEntity(pos) instanceof BreadHmgGun gun)) return;
 		if (gun.operator() == null || !gun.operator().equals(player.getUUID()) || !ridingThis(player, pos)) return;
 		long now = player.serverLevel().getGameTime();
-		if (gun.belt() < BreadHmgRules.BELT && (gun.reloadUntil() == Long.MIN_VALUE || gun.reloadUntil() <= now)) {
+		if (BreadHmgRules.reloadTake(gun.belt(),BreadHmgAmmo.boxes(gun.items()),BreadHmgAmmo.boxes(player.getInventory())) > 0 && (gun.reloadUntil() == Long.MIN_VALUE || gun.reloadUntil() <= now)) {
 			gun.setReloadUntil(now + BreadHmgRules.RELOAD_TICKS);
 			player.serverLevel().sendBlockUpdated(pos, player.serverLevel().getBlockState(pos), player.serverLevel().getBlockState(pos), 3);
 		}
@@ -92,7 +87,7 @@ public final class BreadHmgControl {
 
 	private static Vec3 seatPoint(ServerLevel level, BlockPos pos) {
 		var facing = level.getBlockState(pos).getValue(BreadHmgBlock.FACING);
-		Vec3 built = new Vec3(pos.getX() + 0.5 - facing.getStepX() * 0.9, pos.getY() + 0.1, pos.getZ() + 0.5 - facing.getStepZ() * 0.9);
+		Vec3 built = new Vec3(pos.getX() + 0.5 - facing.getStepX() * 0.9, pos.getY() + BreadHmgRules.seatHeight(BreadHmgAim.kind(level,pos)), pos.getZ() + 0.5 - facing.getStepZ() * 0.9);
 		return BreadHmgAim.toWorld(level, pos, built);
 	}
 
@@ -111,19 +106,4 @@ public final class BreadHmgControl {
 		return p instanceof ServerPlayer sp ? sp : null;
 	}
 
-	private static int count(Container c) {
-		int n = 0;
-		for (int i = 0; i < c.getContainerSize(); i++) if (BreadHmgFire.isAmmo(c.getItem(i))) n += c.getItem(i).getCount();
-		return n;
-	}
-
-	private static void remove(Container c, int n) {
-		for (int i = 0; i < c.getContainerSize() && n > 0; i++) {
-			ItemStack s = c.getItem(i);
-			if (!BreadHmgFire.isAmmo(s)) continue;
-			int take = Math.min(n, s.getCount());
-			s.shrink(take);
-			n -= take;
-		}
-	}
 }

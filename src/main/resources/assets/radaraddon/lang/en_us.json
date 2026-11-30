@@ -3501,9 +3501,9 @@
   "block.radaraddon.heavymachinegun": "Heavy machine gun",
   "block.radaraddon.heavymachinegun_2": "Heavy machine gun",
   "block.radaraddon.heavymachinegun_3": "Heavy machine gun",
-  "block.radaraddon.heavymachinegun.description_0": "need Machinegun Ammunition",
-  "block.radaraddon.heavymachinegun_2.description_0": "need Machinegun Ammunition",
-  "block.radaraddon.heavymachinegun_3.description_0": "need Machinegun Ammunition",
+  "block.radaraddon.heavymachinegun.description_0": "Empty-hand right-click to operate; right-click with a full ammo box to load 150 rounds. Sneak-use for storage; R reloads an empty belt.",
+  "block.radaraddon.heavymachinegun_2.description_0": "Empty-hand right-click to operate; right-click with a full ammo box to load 150 rounds. Sneak-use for storage; R reloads an empty belt.",
+  "block.radaraddon.heavymachinegun_3.description_0": "Empty-hand right-click to operate; right-click with a full ammo box to load 150 rounds. Sneak-use for storage; R reloads an empty belt.",
   "block.radaraddon.lightblock": "Light block",
   "block.radaraddon.lightblock.description_0": "light power:15",
   "block.radaraddon.lightblock.description_1": "duration:1 tick",
@@ -3562,5 +3562,14 @@
   "entity.radaraddon.air_medium_antiship_missile": "Air-Launched Medium Anti-Ship Missile",
   "block.radaraddon.air_medium_antiship_rack": "Standard Rack (Air-Launched Medium Anti-Ship Missile)",
   "fleet.radaraddon.air_medium_antiship_help": "Standard rack · Radar anti-ship / sea-skimming · No booster; same warhead tier as the medium anti-ship missile.",
-  "item.radaraddon.light_ir_c.help": "Standard rack · Short-range IR / flares / proximity fuse · Range 2500 blocks, lock 600 blocks, base blast 14."
+  "item.radaraddon.light_ir_c.help": "Standard rack · Short-range IR / flares / proximity fuse · Range 2500 blocks, lock 600 blocks, base blast 14.",
+  "message.radaraddon.hmg_full_box_required": "A full ammo box (Damage:0) is required",
+  "message.radaraddon.hmg_belt_not_empty": "Fire the remaining belt before loading another box",
+  "message.radaraddon.hmg_loaded": "Loaded %s rounds",
+  "block.radaraddon.heavymachinegunstandlow.description_0": "Empty-hand right-click to operate; right-click with a full ammo box to load 150 rounds. Sneak-use for storage; R reloads an empty belt.",
+  "block.radaraddon.heavymachinegunstandhigh.description_0": "Empty-hand right-click to operate; right-click with a full ammo box to load 150 rounds. Sneak-use for storage; R reloads an empty belt.",
+  "block.radaraddon.heavymachinegun_2standlow.description_0": "Empty-hand right-click to operate; right-click with a full ammo box to load 150 rounds. Sneak-use for storage; R reloads an empty belt.",
+  "block.radaraddon.heavymachinegun_2standhigh.description_0": "Empty-hand right-click to operate; right-click with a full ammo box to load 150 rounds. Sneak-use for storage; R reloads an empty belt.",
+  "block.radaraddon.heavymachinegun_3standlow.description_0": "Empty-hand right-click to operate; right-click with a full ammo box to load 150 rounds. Sneak-use for storage; R reloads an empty belt.",
+  "block.radaraddon.heavymachinegun_3standhigh.description_0": "Empty-hand right-click to operate; right-click with a full ammo box to load 150 rounds. Sneak-use for storage; R reloads an empty belt."
 }

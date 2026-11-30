@@ -15,11 +15,11 @@ public final class BreadHmgAim {
 		return BreadHmgRules.muzzleBuilt(facingYaw, aimYaw, aimPitch);
 	}
 
-	/** Which of the three gun models a gun block draws (0 heavymachinegun, 1 _2, 2 _3), as BreadHmgRenderer picks it. */
+	/** Shared model index for the three original guns and their six low/high supports. */
 	public static int kind(Level level, BlockPos pos) {
 		var key = net.minecraftforge.registries.ForgeRegistries.BLOCKS.getKey(level.getBlockState(pos).getBlock());
 		String path = key == null ? "" : key.getPath();
-		return path.endsWith("_3") ? 2 : path.endsWith("_2") ? 1 : 0;
+		return BreadHmgRules.kind(path);
 	}
 
 	public static Vec3[] pose(Level level, BlockPos pos, Direction facing, double aimYaw, double aimPitch) {
