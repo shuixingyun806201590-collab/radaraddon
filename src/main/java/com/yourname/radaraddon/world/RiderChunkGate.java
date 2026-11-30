@@ -173,14 +173,22 @@ public final class RiderChunkGate {
 				was.viewZ = p.getLastSectionPos().z();
 				int brakeSeat = seat != null && velocity != null && !p.isSpectator() && VsAheadConfig.noNewChunks() ? seat.getId() : -1;
 				was.brakeSampleTick = tick;
-				if (was.braking(brakeSeat, velocity == null ? 0 : velocity.x, velocity == null ? 0 : velocity.z, tooFast, tooFastOn(was, now))) {
-					var ship = VsPhysics.entityShip(p);
-					var center = ship == null ? null : VsPhysics.pointToWorld(ship, VsPhysics.centerOfMassInShip(ship), false);
-					if (center != null && Double.isFinite(center.x) && Double.isFinite(center.z)) {
-						double horizontal = Math.sqrt(carried);
+				boolean startedBraking = was.braking(brakeSeat, velocity == null ? 0 : velocity.x, velocity == null ? 0 : velocity.z, tooFast, tooFastOn(was, now));
+				if (startedBraking || was.needsBrakePosition) {
+					// Slice & Dice reads this ServerPlayer's blockPosition. Use its actual world position.
+					// If the player still carries shipyard coordinates, use the transformed Create seat.
+					var feet = VsPhysics.isShipyardBlock(l, p.blockPosition()) ? VsPhysics.viewerPosition(p) : p.position();
+					was.brakeWorldX = feet.x;
+					was.brakeWorldZ = feet.z;
+					double horizontal = Math.sqrt(carried);
+					if (startedBraking && horizontal > 0 && Double.isFinite(feet.x) && Double.isFinite(feet.z)) {
+						double wallLeft = (TOO_FAST_LINGER - (now - was.tooFast)) / 1e9;
+						double tickLeft = (TOO_FAST_TICKS - (tick - was.tooFastTick)) * .05;
+						double distance = was.brakeTravel(horizontal, Math.max(wallLeft, tickLeft));
 						var owner = FastPlayerPlace.center(l.getChunkSource().chunkMap.getDistanceManager(), p);
-						ChunkDemand.braking(l, was, RiderTrack.brakeChunk(center.x, velocity.x, horizontal),
-								RiderTrack.brakeChunk(center.z, velocity.z, horizontal), owner.x(), owner.z());
+						ChunkDemand.braking(l, was, RiderTrack.brakeChunk(feet.x, velocity.x / horizontal, distance),
+								RiderTrack.brakeChunk(feet.z, velocity.z / horizontal, distance), owner.x(), owner.z());
+						if (BrakeTerrain.TRACE) com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[ChunkDemand] brake prediction feet {} speed {} distance {} remaining seconds {}", feet, horizontal, distance, Math.max(wallLeft, tickLeft));
 					}
 				}
 				// Stopped where nothing is loaded yet: shut then, the gate would have the player's own next tick wait for the

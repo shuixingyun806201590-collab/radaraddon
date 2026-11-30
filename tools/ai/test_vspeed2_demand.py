@@ -81,11 +81,13 @@ public class MinecraftServer { public final List<ServerLevel> levels=new ArrayLi
     "net/minecraft/server/level/Ticket.java": "package net.minecraft.server.level; public class Ticket<T> { final TicketType<T> type; public Ticket(TicketType<T> t){type=t;} public TicketType<T> getType(){return type;} }",
     "net/minecraft/server/level/DistanceManager.java": """package net.minecraft.server.level; import java.util.*;
 public class DistanceManager { public final List<Long> put=new ArrayList<>(); void addTicket(long pos, Ticket<?> t){put.add(pos);}
- public final Set<Long> partial=new HashSet<>(); public int starts,ends;
+ public final Set<Long> partial=new HashSet<>(),full=new HashSet<>(); public int starts,ends,fullStarts,fullEnds;
  public <T> void addTicket(TicketType<T> type,net.minecraft.world.level.ChunkPos p,int level,T id){
-  if(level!=34 || !partial.isEmpty()) throw new AssertionError("unexpected ticket");
+  if(level==33 && partial.contains(p.toLong()) && full.isEmpty()){full.add(p.toLong());fullStarts++;return;}
+  if(level!=34 || !partial.isEmpty() || !full.isEmpty()) throw new AssertionError("unexpected ticket");
   partial.add(p.toLong());starts++;}
  public <T> void removeTicket(TicketType<T> type,net.minecraft.world.level.ChunkPos p,int level,T id){
+  if(level==33 && full.remove(p.toLong())){fullEnds++;return;}
   if(level!=34 || !partial.remove(p.toLong())) throw new AssertionError("unbalanced removal");ends++;} }""",
     "net/minecraft/world/level/chunk/ChunkStatus.java": "package net.minecraft.world.level.chunk; public enum ChunkStatus { BIOMES, INITIALIZE_LIGHT, FULL }",
     "net/minecraft/world/level/chunk/ChunkAccess.java": "package net.minecraft.world.level.chunk; public class ChunkAccess {}",
@@ -94,9 +96,9 @@ public class DistanceManager { public final List<Long> put=new ArrayList<>(); vo
  private final L value; public Either(L value){this.value=value;} public java.util.Optional<L> left(){return java.util.Optional.ofNullable(value);} }""",
     "net/minecraft/server/level/ChunkHolder.java": """package net.minecraft.server.level;
 import java.util.concurrent.*; import com.mojang.datafixers.util.Either; import net.minecraft.world.level.chunk.*;
-public class ChunkHolder { public static class ChunkLoadingFailure {} public int scheduled;
+public class ChunkHolder { public static class ChunkLoadingFailure {} public int scheduled, level=34;
  public CompletableFuture<Either<ChunkAccess,ChunkLoadingFailure>> stage = new CompletableFuture<>();
- public int getTicketLevel(){return 34;}
+ public int getTicketLevel(){return level;}
  public CompletableFuture<Either<ChunkAccess,ChunkLoadingFailure>> getOrScheduleFuture(ChunkStatus s,ChunkMap m){
   if(s!=ChunkStatus.INITIALIZE_LIGHT) throw new AssertionError("exposes FULL"); scheduled++; return stage;} }""",
     "com/yourname/radaraddon/world/ChunkSendSpread.java": """package com.yourname.radaraddon.world; import net.minecraft.server.level.*;
@@ -110,7 +112,7 @@ public class ChunkMap { public final DistanceManager manager=new DistanceManager
   return CompletableFuture.completedFuture(null);};} }""",
     "net/minecraft/server/level/ServerChunkCache.java": """package net.minecraft.server.level; import java.util.*;
 public class ServerChunkCache { public final ChunkMap chunkMap=new ChunkMap(); public final Set<Long> loaded=new HashSet<>();
- public boolean hasChunk(int x,int z){return loaded.contains(net.minecraft.world.level.ChunkPos.asLong(x,z));}
+ public boolean hasChunk(int x,int z){long p=net.minecraft.world.level.ChunkPos.asLong(x,z);return loaded.contains(p)||chunkMap.manager.full.contains(p);}
  public Object getChunkNow(int x,int z){return loaded.contains(net.minecraft.world.level.ChunkPos.asLong(x,z))?this:null;} }""",
     "net/minecraft/server/level/ServerLevel.java": """package net.minecraft.server.level;
 public class ServerLevel { public final ServerChunkCache cache=new ServerChunkCache(); public net.minecraft.server.MinecraftServer server; final net.minecraft.resources.ResourceKey<Object> key=new net.minecraft.resources.ResourceKey<>();
@@ -223,7 +225,7 @@ public class DemandProbe {
   for (int n=0;n<8;n++) give(2000+n,0);
   for(int i=0;i<45;i++)pilot.braking(7,100,0,80,true);
   for(int i=0;i<3;i++)pilot.braking(7,40,0,80,true);
-  pilot.viewX=2000;
+  pilot.viewX=2000;pilot.brakeWorldX=2000*16+8;pilot.brakeWorldZ=8;
   take(2001,0); brake(2001); brake(1999); brake(2006);
   tracker.viewDistance=1;turn(1);brake(2002);tracker.viewDistance=12;turn(1);
   RiderChunkGate.slow.add(new int[]{2000,0});brake(2002);RiderChunkGate.slow.clear();
@@ -232,17 +234,30 @@ public class DemandProbe {
   brake(2002);brake(2003);turn(3);map.holder=new ChunkHolder();turn(3);
   boolean pending=dm.starts==1 && dm.partial.size()==1 && map.holder.scheduled==1 && tracker.given.isEmpty();
   map.holder.stage.complete(new com.mojang.datafixers.util.Either<>(new net.minecraft.world.level.chunk.ChunkAccess()));turn(2);
-  boolean noEarlyFull=tracker.given.isEmpty() && map.holder.scheduled==1;
-  boolean canceled=take(2002,0) && dm.ends==1;
+  boolean noEarlyFull=tracker.given.isEmpty() && map.holder.scheduled==1 && dm.partial.isEmpty() && dm.full.size()==1 &&
+    level.cache.getChunkNow(2002,0)==null && dm.full.contains(ChunkPos.asLong(2002,0));
+  boolean canceled=take(2002,0) && dm.ends==1 && dm.fullEnds==1;
   brake(2003);boolean cooldown=dm.starts==1;turn(40);map.holder=new ChunkHolder();brake(2003);turn(1);
   RiderChunkGate.tooFast=false;turn(2);
   boolean natural=back(2003,0) && !map.holder.stage.isDone();
   level.cache.loaded.add(ChunkPos.asLong(2003,0));turn(1);boolean handed=dm.ends==2;
   RiderChunkGate.tooFast=true;give(2004,0);turn(40);brake(2004);turn(61);boolean expired=dm.ends==3;
   give(2001,0);brake(2001);turn(1);pilot.braking(7,90,0,80,true);turn(1);
+  boolean renewed=dm.ends==4 && dm.partial.isEmpty() && dm.full.isEmpty();
+  for(int i=0;i<45;i++)pilot.braking(7,100,0,80,true);
+  for(int i=0;i<3;i++)pilot.braking(7,40,0,80,true);
+  turn(40);give(1999,0);map.holder=new ChunkHolder();brake(1999);turn(1);
+  map.holder.stage.complete(new com.mojang.datafixers.util.Either<>(new net.minecraft.world.level.chunk.ChunkAccess()));turn(1);
+  boolean behind=dm.fullStarts==1 && take(1999,0);turn(40);
+  give(2002,0);map.holder=new ChunkHolder();brake(2002);turn(1);
+  map.holder.stage.complete(new com.mojang.datafixers.util.Either<>(new net.minecraft.world.level.chunk.ChunkAccess()));turn(1);
+  level.cache.loaded.add(ChunkPos.asLong(2002,0));map.holder.level=33;turn(2);
+  boolean retainUntilHandoff=dm.full.size()==1;
+  RiderChunkGate.tooFast=false;map.holder.level=31;turn(2);
+  boolean promoted=dm.fullStarts==2 && dm.fullEnds==2 && dm.full.isEmpty() && back(2002,0);
   System.out.println("PREP skipped="+skipped+" pending="+pending+" noEarlyFull="+noEarlyFull+" canceled="+canceled+" cooldown="+cooldown+
     " natural="+natural+" handed="+handed+" expired="+expired+" starts="+dm.starts+" ends="+dm.ends);
-  System.out.println("EARLY checked="+(skipped && pending && noEarlyFull && canceled && cooldown && natural && handed && expired && dm.ends==4 && dm.partial.isEmpty()));
+  System.out.println("EARLY checked="+(skipped && pending && noEarlyFull && canceled && cooldown && natural && handed && expired && renewed && behind && retainUntilHandoff && promoted));
  } }""",
 }
 

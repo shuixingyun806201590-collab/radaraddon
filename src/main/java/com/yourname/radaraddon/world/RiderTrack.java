@@ -42,6 +42,10 @@ public final class RiderTrack {
 	long brakeSampleTick = Long.MIN_VALUE / 2;
 	private boolean brakeApproach;
 	private double approachVx, approachVz, leastSpeed2;
+	private long priorVelocityTime;
+	private double brakingRate;
+	boolean needsBrakePosition;
+	double brakeWorldX, brakeWorldZ;
 
 	boolean keepsApproach(long tick) {
 		return brakeApproach && tick - brakeSampleTick <= 1;
@@ -56,6 +60,9 @@ public final class RiderTrack {
 		movingSeat = -1;
 		brakeSeat = -1;
 		brakeApproach = false;
+		priorVelocityTime = 0;
+		brakingRate = 0;
+		needsBrakePosition = false;
 		highTicks = lowTicks = 0;
 		brakeArmed = false;
 	}
@@ -64,6 +71,8 @@ public final class RiderTrack {
 	boolean braking(int seat, double vx, double vz, double threshold, boolean lingering) {
 		if (seat != brakeSeat || seat < 0 || !Double.isFinite(vx) || !Double.isFinite(vz)) {
 			brakeApproach = false;
+			priorVelocityTime = 0;
+			brakingRate = 0;
 			brakeArmed = false;
 			highTicks = lowTicks = 0;
 			brakeSeat = seat;
@@ -72,6 +81,12 @@ public final class RiderTrack {
 			if (seat < 0 || !Double.isFinite(vx) || !Double.isFinite(vz)) return false;
 		}
 		double speed2 = vx * vx + vz * vz, prior2 = priorVx * priorVx + priorVz * priorVz;
+		double dt = (now - priorVelocityTime) / 1e9;
+		if (priorVelocityTime != 0 && dt >= .01 && dt <= .25 && speed2 > 1 && prior2 > 1) {
+			double rate = prior2 > speed2 ? Math.min(4, .5 * Math.log(prior2 / speed2) / dt) : 0;
+			brakingRate += Math.min(1, dt / .15) * (rate - brakingRate);
+		}
+		priorVelocityTime = now;
 		double dot = vx * priorVx + vz * priorVz;
 		if (brakeApproach) {
 			double forward = vx * approachVx + vz * approachVz;
@@ -106,10 +121,26 @@ public final class RiderTrack {
 		return true;
 	}
 
-	/** Two chunks along the observed motion. At walking pace or below, use the carrier's current chunk. */
-	static int brakeChunk(double position, double velocity, double horizontalSpeed) {
-		double lead = horizontalSpeed >= 2 ? 32 * velocity / horizontalSpeed : 0;
-		return (int) Math.floor((position + lead) / 16);
+	/** Integrated travel under the measured recent fractional speed loss until both gate clocks expire. */
+	double brakeTravel(double speed, double seconds) {
+		if (speed < 2 || seconds <= 0) return 0;
+		double duration = Math.min(2, seconds);
+		double timeAtSpeed = brakingRate > .01 ? -Math.expm1(-brakingRate * duration) / brakingRate : duration;
+		return Math.min(64, speed * timeAtSpeed);
+	}
+
+	boolean hasLead(int chunkX, int chunkZ) {
+		double speed = Math.hypot(priorVx, priorVz);
+		if (!Double.isFinite(brakeWorldX) || !Double.isFinite(brakeWorldZ) || speed < 2) return false;
+		double forward = (chunkX * 16.0 + 8 - brakeWorldX) * priorVx
+				+ (chunkZ * 16.0 + 8 - brakeWorldZ) * priorVz;
+		// Use the closest edge along the heading; an adjacent chunk may begin only a fraction of a block away.
+		double distanceToEdge = (forward - 8 * (Math.abs(priorVx) + Math.abs(priorVz))) / speed;
+		return distanceToEdge >= Math.max(6, .15 * speed);
+	}
+
+	static int brakeChunk(double position, double direction, double distance) {
+		return (int) Math.floor((position + direction * distance) / 16);
 	}
 
 	/**

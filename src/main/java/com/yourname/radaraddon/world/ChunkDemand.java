@@ -482,7 +482,7 @@ public final class ChunkDemand {
 		}
 	}
 
-	/** Prepare terrain for an already-held request without exposing a pending FULL chunk to synchronous reads. */
+	/** Prepare one predicted column for an already-held request, leaving the vanilla player's whole view on its normal schedule. */
 	static void braking(ServerLevel level, RiderTrack rider, int cx, int cz, int viewX, int viewZ) {
 		if (!VsAheadConfig.noNewChunks() || broken || again == null || !RiderChunkGate.onServerThread()) return;
 		int ownerDistance = Math.max(Math.abs(cx - viewX), Math.abs(cz - viewZ));

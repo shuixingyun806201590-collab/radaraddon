@@ -52,7 +52,12 @@ public class RiderProbe {
   brake(45,8,160,0,true); brake(2,8,45,0,true); r.forget(); boolean world=brake(5,8,45,0,true)==0;
   brake(45,8,160,0,true); boolean dismount=brake(2,-1,0,0,true)==0 && brake(5,8,45,0,true)==0;
   brake(45,8,160,0,true); boolean expired=brake(6,8,45,0,false)==0;
-  boolean aim=RiderTrack.brakeChunk(-3493,-50,50)==-221 && RiderTrack.brakeChunk(-.1,0,0)==-1;
+  boolean aim=RiderTrack.brakeChunk(-3493,-1,45)==-222 && RiderTrack.brakeChunk(-.1,0,0)==-1
+   && r.brakeTravel(1.9,2)==0 && r.brakeTravel(200,10)<=64;
+  fresh();for(int i=0;i<55;i++){t+=50_000_000;r.add(t,0,0);r.braking(7,120,0,100,true);}
+  for(int i=0;i<24;i++){t+=50_000_000;r.add(t,0,0);r.braking(7,120-i*3,0,100,true);}
+  double predicted=r.brakeTravel(51,1.6);
+  aim &= predicted>30 && predicted<60 && r.brakeTravel(50,.2)<12;
   fresh();brake(45,7,160,0,true);brake(3,7,40,0,true);r.brakeSampleTick=1000;
   boolean freshApproach=r.keepsApproach(1001) && !r.keepsApproach(1002);
   brake(1,7,0,40,true);boolean turned=!r.keepsApproach(1001);
