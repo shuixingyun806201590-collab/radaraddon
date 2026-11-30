@@ -218,6 +218,11 @@ public final class ChunkDemand {
 				if (tick - w.handedAt.get(pos) > OUT_TICKS || w.level.getChunkSource().getChunkNow(ChunkPos.getX(pos), ChunkPos.getZ(pos)) != null) out.remove();
 			}
 		}
+		// Up to twelve extra slots only for the rider's immediate view, even if older outer requests are still in flight.
+		if (w.recovery != null && !brokenView) {
+			w.recovery.returnNearViews(w, tick, OUT_MOST + 12 - w.handedAt.size());
+			if (brokenView) return;
+		}
 		int room = OUT_MOST - w.handedAt.size();
 		if (room <= 0) return;
 		int done = 0, waiting = 0;
@@ -238,24 +243,40 @@ public final class ChunkDemand {
 			}
 			Object ticket = e.getValue();
 			it.remove();
-			w.releasedViewEver++;
-			w.releasedWhy[why]++;
 			done++;
 			if (local) w.recovery.returnedView();
-			w.handedAt.put(pos, tick);
-			handing = true;
-			try {
-				put.invoke(w.manager, pos, ticket);
-			} catch (ReflectiveOperationException | RuntimeException x) {
-				brokenView = true;
-				RadarAddonMod.LOGGER.error("[ChunkDemand] could not put a held view ticket on its chunk; other mods' view tickets are no longer held back in this run", x);
-			} finally {
-				handing = false;
-			}
+			replayView(w, pos, ticket, why, tick);
 			if (brokenView) return;
 		}
 		// (nothing left to hand back: start from the players again next time; some left further out: a ring further)
 		w.ring = waiting == 0 ? 0 : done < room ? Math.min(64, w.ring + 1) : w.ring;
+	}
+
+	static boolean returnNearView(ChunkDemandWorld w, int x, int z, long tick, boolean early) {
+		long key = ChunkPos.asLong(x, z);
+		if (brokenView || w.heldView.get(key) == null) return false;
+		int reason = why(w, x, z);
+		if (reason == 0) {
+			if (!early || !knownAbsent(w, x, z, key)) return false;
+			reason = 5;
+		}
+		replayView(w, key, w.heldView.remove(key), reason, tick);
+		return !brokenView;
+	}
+
+	private static void replayView(ChunkDemandWorld w, long pos, Object ticket, int reason, long tick) {
+		w.releasedViewEver++;
+		w.releasedWhy[reason]++;
+		w.handedAt.put(pos, tick);
+		handing = true;
+		try {
+			put.invoke(w.manager, pos, ticket);
+		} catch (ReflectiveOperationException | RuntimeException x) {
+			brokenView = true;
+			RadarAddonMod.LOGGER.error("[ChunkDemand] could not put a held view ticket on its chunk; other mods' view tickets are no longer held back in this run", x);
+		} finally {
+			handing = false;
+		}
 	}
 
 	/** Is the ticket of this view chunk to be held back now? */
@@ -528,11 +549,43 @@ public final class ChunkDemand {
 
 	/** Prepare only the rider's predicted footprint; every column must already have a natural view request. */
 	static void braking(ServerLevel level, RiderTrack rider, int cx, int cz, int viewX, int viewZ) {
-		if (!VsAheadConfig.noNewChunks() || broken || again == null || !RiderChunkGate.onServerThread() || !BrakeTerrain.supported()) return;
+		if (!RiderChunkGate.onServerThread()) return;
 		ChunkDemandWorld w = BY_MANAGER.get(level.getChunkSource().chunkMap.getDistanceManager());
 		long tick = RiderChunkGate.ticks();
+		if (BrakeTerrain.TRACE) RadarAddonMod.LOGGER.info("[ChunkDemand] brake candidate tick {} seed ({}, {}) view ({}, {}) tracker {} replay {} busy {} cooldown {}",
+				tick, cx, cz, viewX, viewZ, w != null && w.tracker != null, !broken && again != null,
+				w != null && w.brake != null, w != null && tick - w.lastBrake < 40);
+		if (!VsAheadConfig.noNewChunks() || broken || again == null || !BrakeTerrain.supported()) return;
 		if (w == null || w.brake != null || w.tracker == null || tick - w.lastBrake < 40) return;
+		if (rider.dimension != w.dimension || !rider.keepsApproach(tick) || !RiderChunkGate.stillTooFast(rider)
+				|| RiderChunkGate.sharesRecoveryView(level, rider, view(w))) return;
 		BrakePreparation.start(w, rider, cx, cz, viewX, viewZ, tick);
+	}
+
+	/** Evidence already collected for natural view requests. Unknown, saved and previously unloaded columns stay vanilla. */
+	static boolean knownAbsent(ChunkDemandWorld w, int cx, int cz, long key) {
+		if (w.priorHistoryFull || w.whole.contains(key) || w.previouslyUnloaded.contains(key)) return false;
+		long tick = RiderChunkGate.ticks(), region = w.regions.get(ChunkPos.asLong(cx >> 5, cz >> 5));
+		return w.absent.get(key) > tick || (region != 0 && (region & 1) == 0 && tick - (region >> 1) < RETRY);
+	}
+
+	enum HeldRiderDemand { NONE, UNRESOLVED, COLD }
+
+	static HeldRiderDemand heldRiderDemand(ChunkDemandWorld w, int viewX, int viewZ) {
+		if (w.held.isEmpty() || noView || w.vanillaRadius < 0 || w.priorHistoryFull) return HeldRiderDemand.NONE;
+		HeldRiderDemand demand = HeldRiderDemand.NONE;
+		var cache = w.level.getChunkSource();
+		for (LongIterator it = w.held.iterator(); it.hasNext();) {
+			long key = it.nextLong();
+			int cx = ChunkPos.getX(key), cz = ChunkPos.getZ(key);
+			if (Math.abs((long) cx - viewX) > w.vanillaRadius || Math.abs((long) cz - viewZ) > w.vanillaRadius
+					|| w.whole.contains(key) || w.previouslyUnloaded.contains(key)) continue;
+			boolean absent = knownAbsent(w, cx, cz, key);
+			if ((!absent && demand == HeldRiderDemand.UNRESOLVED) || cache.hasChunk(cx, cz) || cache.getChunkNow(cx, cz) != null) continue;
+			if (absent) return HeldRiderDemand.COLD;
+			demand = HeldRiderDemand.UNRESOLVED;
+		}
+		return demand;
 	}
 
 	static boolean preparable(ChunkDemandWorld w, int cx, int cz, int viewX, int viewZ) {
@@ -546,7 +599,7 @@ public final class ChunkDemand {
 		if (noView || ownerDistance > w.vanillaRadius) return false;
 		int viewers = RiderChunkGate.viewers(w.dimension, cx, cz, range);
 		// A slow viewer of this area or a saved neighbourhood already follows the regular return path.
-		return why(w, cx, cz, viewers) == 0;
+		return why(w, cx, cz, viewers) == 0 && knownAbsent(w, cx, cz, ChunkPos.asLong(cx, cz));
 	}
 
 	/** Vanilla's own "give or take the player ticket of this chunk" (private; named differently in the game as shipped). */
@@ -567,6 +620,14 @@ public final class ChunkDemand {
 			RadarAddonMod.LOGGER.warn("[ChunkDemand] vanilla's player ticket method was not found; nothing is held back (noNewChunksWhileFast has no effect)");
 		}
 		return false;
+	}
+
+	@SubscribeEvent
+	public static void onServerStopping(net.minecraftforge.event.server.ServerStoppingEvent e) {
+		for (ChunkDemandWorld w : BY_MANAGER.values()) {
+			if (w.brake != null) w.brake.close(w, "stopping", RiderChunkGate.ticks());
+			if (w.recovery != null) w.recovery.finish(w, "stopping", RiderChunkGate.ticks());
+		}
 	}
 
 	@SubscribeEvent
@@ -600,8 +661,8 @@ public final class ChunkDemand {
 	public static String status(ServerLevel level) {
 		ChunkDemandWorld w = BY_MANAGER.get(level.getChunkSource().chunkMap.getDistanceManager());
 		if (w == null) return null;
-		return String.format(java.util.Locale.ROOT, "view chunks held back now %d (ever %d, handed back %d), of other mods' view tickets %d (ever %d, handed back %d); handed back because: switched off %d, nobody too fast any more %d, a slow player looks %d, saved %d; looked up on disk %d (%d waiting, %d failed), known saved whole %d%s",
-				w.held.size(), w.heldEver, w.releasedEver, w.heldView.size(), w.heldViewEver, w.releasedViewEver, w.releasedWhy[1], w.releasedWhy[2], w.releasedWhy[3], w.releasedWhy[4],
+		return String.format(java.util.Locale.ROOT, "view chunks held back now %d (ever %d, handed back %d), of other mods' view tickets %d (ever %d, handed back %d); handed back because: switched off %d, nobody too fast any more %d, a slow player looks %d, saved %d, braking rider priority %d; looked up on disk %d (%d waiting, %d failed), known saved whole %d%s",
+				w.held.size(), w.heldEver, w.releasedEver, w.heldView.size(), w.heldViewEver, w.releasedViewEver, w.releasedWhy[1], w.releasedWhy[2], w.releasedWhy[3], w.releasedWhy[4], w.releasedWhy[5],
 				w.lookedUp, w.asked.size(), w.lookUpsFailed, w.whole.size(), broken || brokenView ? "; OFF in part: a vanilla ticket method was not found" : "");
 	}
 }

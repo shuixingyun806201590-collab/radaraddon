@@ -8,6 +8,8 @@ import net.minecraft.world.level.ChunkPos;
 final class RiderRecovery {
 	private static final int MAX_TICKS = 60;
 	private static final long MAX_NANOS = 3_000_000_000L;
+	private static final int[] NEAR_DX = {0, 0, -1, 1, 0, -1, 1, -1, 1};
+	private static final int[] NEAR_DZ = {0, -1, 0, 0, 1, -1, -1, 1, 1};
 	private final RiderTrack owner;
 	private final long armedAt;
 	private final long[] pending = new long[8];
@@ -15,6 +17,9 @@ final class RiderRecovery {
 	private final int[] scores = new int[4], priorities = new int[4], reasons = new int[4];
 	private int active, count, room, credits, viewRoom, viewRadius, forwarded, returns;
 	private int viewRange, aheadX, aheadZ;
+	private int nearX, nearZ, stepX, stepZ, earlyViews;
+	private boolean nearView, earlyCentre;
+	private long lastCentre = Long.MIN_VALUE / 2;
 	private long startTick = -1, startNanos;
 
 	RiderRecovery(RiderTrack owner, long tick) {
@@ -26,23 +31,10 @@ final class RiderRecovery {
 	boolean running() { return startTick >= 0; }
 
 	void turn(ChunkDemandWorld w, long tick, int range) {
-		if (!VsAheadConfig.noNewChunks() || !owner.keepsApproach(tick) || RiderChunkGate.sharesRecoveryView(w.level, owner, range)) {
+		nearView = false;
+		if (!VsAheadConfig.noNewChunks() || owner.dimension != w.dimension || !owner.keepsApproach(tick)
+				|| RiderChunkGate.sharesRecoveryView(w.level, owner, range)) {
 			finish(w, "rider_or_view_changed", tick);
-			return;
-		}
-		if (RiderChunkGate.stillTooFast(owner)) {
-			if (running() || tick - armedAt > MAX_TICKS) finish(w, "high_speed", tick);
-			return;
-		}
-		long now = System.nanoTime();
-		if (!running()) {
-			startTick = tick;
-			startNanos = now;
-			trace("begin", tick);
-		}
-		int age = (int) (tick - startTick);
-		if (age >= MAX_TICKS || now - startNanos >= MAX_NANOS || (w.held.isEmpty() && active == 0)) {
-			finish(w, "normal_budget", tick);
 			return;
 		}
 		viewRange = range;
@@ -53,6 +45,33 @@ final class RiderRecovery {
 			finish(w, "left_natural_view", tick);
 			return;
 		}
+		int feetX = (int) Math.floor(owner.brakeWorldX / 16), feetZ = (int) Math.floor(owner.brakeWorldZ / 16);
+		stepX = Integer.compare(aheadX, feetX);
+		stepZ = Integer.compare(aheadZ, feetZ);
+		if (RiderChunkGate.stillTooFast(owner)) {
+			if (running() || tick - armedAt > MAX_TICKS) finish(w, "high_speed", tick);
+			else if (tick - armedAt < 24 && owner.brakeColumnCount > 0) {
+				nearX = ChunkPos.getX(owner.brakeColumns[0]);
+				nearZ = ChunkPos.getZ(owner.brakeColumns[0]);
+				nearView = true;
+				if (!earlyCentre) earlyCentre = returnForward(w, tick, true);
+			}
+			return;
+		}
+		long now = System.nanoTime();
+		if (!running()) {
+			startTick = tick;
+			startNanos = now;
+			trace("begin", tick);
+		}
+		int age = (int) (tick - startTick);
+		if (age >= MAX_TICKS || now - startNanos >= MAX_NANOS || (w.held.isEmpty() && w.heldView.isEmpty() && active == 0)) {
+			finish(w, "normal_budget", tick);
+			return;
+		}
+		nearX = feetX;
+		nearZ = feetZ;
+		nearView = true;
 		for (int i = active - 1; i >= 0; i--) {
 			long k = pending[i];
 			boolean ticking;
@@ -68,12 +87,60 @@ final class RiderRecovery {
 				credits++;
 			}
 		}
+		// A second forward centre may be needed after the first 5x5 moves behind the rider.
+		// Allow it independently of ticking credit, with a hard two-centre ceiling and spacing.
+		if (age < 20 && active == 1 && tick - lastCentre >= 8) returnForward(w, tick, false);
 		int ceiling = age < 20 ? 2 : age < 40 ? 4 : pending.length;
 		int capacity = Math.min(ceiling, 1 + credits);
 		room = Math.min(Math.max(0, capacity - active), age < 20 ? 1 : age < 40 ? 2 : picks.length);
 		viewRoom = credits == 0 ? 0 : age < 20 ? 1 : age < 40 ? 2 : 4;
 		viewRadius = age < 20 ? 2 : age < 40 ? 4 : range;
 		count = 0;
+	}
+
+	private boolean owned(ChunkDemandWorld w, int x, int z) {
+		return Math.abs((long) x - owner.brakeViewX) <= w.vanillaRadius && Math.abs((long) z - owner.brakeViewZ) <= w.vanillaRadius;
+	}
+
+	private boolean returnForward(ChunkDemandWorld w, long tick, boolean early) {
+		for (int i = 0; i < active; i++) {
+			int x = ChunkPos.getX(pending[i]), z = ChunkPos.getZ(pending[i]);
+			if (Math.abs((long)x - nearX) <= 1 && Math.abs((long)z - nearZ) <= 1
+					&& Math.abs((long)x - nearX - stepX) <= 1 && Math.abs((long)z - nearZ - stepZ) <= 1) return false;
+		}
+		for (int offset = 1; offset >= 0; offset--) {
+			int x = nearX + offset * stepX, z = nearZ + offset * stepZ;
+			long key = ChunkPos.asLong(x, z);
+			if (!owned(w, x, z) || !w.held.contains(key) || !ChunkDemand.knownAbsent(w, x, z, key)) continue;
+			if (early && (w.level.getChunkSource().hasChunk(x, z) || w.level.getChunkSource().getChunkNow(x, z) != null)) continue;
+			int priority = (int) Math.min(32, Math.max(Math.abs((long)x - owner.brakeViewX), Math.abs((long)z - owner.brakeViewZ)));
+			if (ChunkDemand.replayOne(w, key, priority, 5)) {
+				pending[active++] = key;
+				returns++;
+				lastCentre = tick;
+				if (BrakeTerrain.TRACE) RadarAddonMod.LOGGER.info("[ChunkDemand] recovery forward natural ({}, {}) near ({}, {}) early {} tick {}", x, z, nearX, nearZ, early, tick);
+				return true;
+			}
+		}
+		return false;
+	}
+
+	void returnNearViews(ChunkDemandWorld w, long tick, int room) {
+		boolean early = !running();
+		int limit = Math.min(room, early ? Math.min(3, 12 - earlyViews) : 4);
+		if (!nearView || limit <= 0) return;
+		int sent = 0;
+		for (int pass = 0; pass < 2; pass++) {
+			int cx = nearX + pass * stepX, cz = nearZ + pass * stepZ;
+			for (int i = 0; i < NEAR_DX.length; i++) {
+				int x = cx + NEAR_DX[i], z = cz + NEAR_DZ[i];
+				if (pass == 1 && Math.abs(x - nearX) <= 1 && Math.abs(z - nearZ) <= 1) continue;
+				if (owned(w, x, z) && ChunkDemand.returnNearView(w, x, z, tick, early)) {
+					if (early) earlyViews++;
+					if (++sent == limit) return;
+				}
+			}
+		}
 	}
 
 	boolean local(int cx, int cz) {
@@ -106,6 +173,7 @@ final class RiderRecovery {
 			long k = picks[i];
 			if (ChunkDemand.replayOne(w, k, priorities[i], reasons[i])) {
 				pending[active++] = k;
+				lastCentre = RiderChunkGate.ticks();
 				returns++;
 				sent++;
 				if (BrakeTerrain.TRACE && forwarded++ < 4) RadarAddonMod.LOGGER.info("[ChunkDemand] recovery natural centre ({}, {}) look ({}, {}) outstanding {} ready {} tick {} nano {}",

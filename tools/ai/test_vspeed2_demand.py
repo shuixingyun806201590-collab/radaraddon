@@ -49,7 +49,7 @@ public class Long2LongOpenHashMap { final HashMap<Long,Long> m=new HashMap<>(); 
     FU + "longs/Long2ObjectMap.java": "package it.unimi.dsi.fastutil.longs; public interface Long2ObjectMap<V> { interface Entry<V> { long getLongKey(); V getValue(); } }",
     FU + "objects/ObjectIterator.java": "package it.unimi.dsi.fastutil.objects; public interface ObjectIterator<T> extends java.util.Iterator<T> {}",
     FU + "longs/Long2ObjectOpenHashMap.java": """package it.unimi.dsi.fastutil.longs; import java.util.*; import it.unimi.dsi.fastutil.objects.ObjectIterator;
-public class Long2ObjectOpenHashMap<V> implements Long2ObjectMap<V> { final LinkedHashMap<Long,V> m=new LinkedHashMap<>(); public V put(long k,V v){return m.put(k,v);} public V remove(long k){return m.remove(k);}
+public class Long2ObjectOpenHashMap<V> implements Long2ObjectMap<V> { final LinkedHashMap<Long,V> m=new LinkedHashMap<>(); public V get(long k){return m.get(k);} public V put(long k,V v){return m.put(k,v);} public V remove(long k){return m.remove(k);}
  public boolean isEmpty(){return m.isEmpty();} public int size(){return m.size();}
  public class Set { public ObjectIterator<Long2ObjectMap.Entry<V>> fastIterator(){Iterator<Map.Entry<Long,V>> i=m.entrySet().iterator();
   return new ObjectIterator<Long2ObjectMap.Entry<V>>(){public boolean hasNext(){return i.hasNext();} public void remove(){i.remove();}
@@ -122,6 +122,7 @@ public class ServerLevel { public final ServerChunkCache cache=new ServerChunkCa
  public ServerChunkCache getChunkSource(){return cache;} public net.minecraft.server.MinecraftServer getServer(){return server;} public net.minecraft.resources.ResourceKey<Object> dimension(){return key;} }""",
     "net/minecraftforge/event/level/LevelEvent.java": "package net.minecraftforge.event.level; public class LevelEvent { public static class Unload extends LevelEvent { public Object getLevel(){return null;} } }",
     "net/minecraftforge/event/server/ServerStoppedEvent.java": "package net.minecraftforge.event.server; public class ServerStoppedEvent {}",
+    "net/minecraftforge/event/server/ServerStoppingEvent.java": "package net.minecraftforge.event.server; public class ServerStoppingEvent {}",
     "net/minecraftforge/eventbus/api/SubscribeEvent.java": "package net.minecraftforge.eventbus.api; public @interface SubscribeEvent {}",
     "net/minecraftforge/fml/common/Mod.java": """package net.minecraftforge.fml.common; public @interface Mod { String value() default "";
  @interface EventBusSubscriber { String modid() default ""; Bus bus() default Bus.FORGE; enum Bus { FORGE, MOD } } }""",
@@ -232,10 +233,14 @@ public class DemandProbe {
   for(int i=0;i<45;i++)pilot.braking(7,100,0,80,true);
   for(int i=0;i<3;i++)pilot.braking(7,40,0,80,true);
   pilot.viewX=pilot.brakeViewX=2000;pilot.brakeWorldX=2000*16+8;pilot.brakeWorldZ=8;
-  take(2001,0); brake(2001); brake(1999); brake(2006);
-  tracker.viewDistance=1;turn(1);brake(2002);tracker.viewDistance=12;turn(1);
-  RiderChunkGate.slow.add(new int[]{2000,0});brake(2002);RiderChunkGate.slow.clear();
-  level.cache.loaded.add(ChunkPos.asLong(2002,0));brake(2002);
+  var worlds=ChunkDemand.class.getDeclaredField("BY_MANAGER");worlds.setAccessible(true);
+  ChunkDemandWorld live=(ChunkDemandWorld)((Map<?,?>)worlds.get(null)).get(dm);
+  pilot.dimension=live.dimension;
+  take(2001,0);
+  if(ChunkDemand.preparable(live,2001,0,2000,0)||ChunkDemand.preparable(live,1999,0,2000,0)||ChunkDemand.preparable(live,2006,0,2000,0))throw new AssertionError("invalid forecast");
+  tracker.viewDistance=1;turn(1);if(ChunkDemand.preparable(live,2002,0,2000,0))throw new AssertionError("outside view");tracker.viewDistance=12;turn(1);
+  RiderChunkGate.slow.add(new int[]{2000,0});if(ChunkDemand.preparable(live,2002,0,2000,0))throw new AssertionError("slow view");RiderChunkGate.slow.clear();
+  level.cache.loaded.add(ChunkPos.asLong(2002,0));if(ChunkDemand.preparable(live,2002,0,2000,0))throw new AssertionError("resident");
   level.cache.loaded.clear(); boolean skipped=dm.starts==0;
   brake(2002);brake(2003);turn(3);map.holder=new ChunkHolder();turn(3);
   boolean pending=dm.starts==1 && dm.partial.size()==1 && map.holder.scheduled==1 && tracker.given.isEmpty();
@@ -277,11 +282,13 @@ public class DemandProbe {
   level.cache.loaded.clear();map.holder=new ChunkHolder();brake(2000);turn(1);
   boolean fourPending=dm.partial.size()==4;
   map.holder.stage.complete(new com.mojang.datafixers.util.Either<>(new net.minecraft.world.level.chunk.ChunkAccess()));turn(1);
-  boolean paced=dm.full.size()==2;turn(1);boolean fourReady=dm.full.size()==4;
+  boolean paced=dm.full.size()==2;turn(1);
+  boolean fourReady=true;
+  for(long k:pilot.brakeColumns)fourReady &= dm.full.contains(k)||back(ChunkPos.getX(k),ChunkPos.getZ(k));
   for(long k:pilot.brakeColumns)take(ChunkPos.getX(k),ChunkPos.getZ(k));
   boolean allRemoved=dm.full.isEmpty() && dm.partial.isEmpty();
   System.out.println("FOOTPRINT checked="+(lateralSeam&&timeSeam&&diagonal&&oversized&&fourPending&&paced&&fourReady&&allRemoved));
-  RiderTrack testPilot=new RiderTrack();
+  RiderTrack testPilot=new RiderTrack();testPilot.dimension=live.dimension;
   for(int i=0;i<45;i++)testPilot.braking(7,100,0,80,true);
   for(int i=0;i<3;i++)testPilot.braking(7,20,0,80,true);
   testPilot.brakeWorldX=2000*16+4;testPilot.brakeWorldZ=8;testPilot.brakeViewX=2000;
@@ -304,6 +311,67 @@ public class DemandProbe {
   System.out.println("PREP skipped="+skipped+" pending="+pending+" noEarlyFull="+noEarlyFull+" canceled="+canceled+" cooldown="+cooldown+
     " natural="+natural+" handed="+handed+" expired="+expired+" starts="+dm.starts+" ends="+dm.ends);
   System.out.println("EARLY checked="+(skipped && pending && noEarlyFull && canceled && cooldown && natural && handed && expired && renewed && behind && retainUntilHandoff && promoted));
+  RiderChunkGate.tooFast=true;RiderChunkGate.fastX=7000;
+  pilot.brakeWorldX=7000*16+8;pilot.viewX=pilot.brakeViewX=7000;pilot.brakeViewZ=0;
+  for(int i=0;i<45;i++)pilot.braking(7,100,0,80,true);
+  for(int i=0;i<3;i++)pilot.braking(7,35,0,80,true);
+  long target=ChunkPos.asLong(7005,0);
+  pilot.brakeColumns=new long[]{target};pilot.brakeColumnCount=1;
+  turn(65);give(7000,0);give(7005,0);
+  int startsBefore=dm.starts;
+  RiderChunkGate.shared=true;ChunkDemand.braking(level,pilot,7005,0,7000,0);RiderChunkGate.shared=false;
+  boolean overlapSkipped=live.brake==null && live.recovery==null;
+  ChunkDemand.braking(level,pilot,7005,0,7000,0);
+  boolean noInvented=live.brake!=null && live.recovery!=null && dm.starts==startsBefore;
+  live.brake.traceRead(7005,0,net.minecraft.world.level.chunk.ChunkStatus.FULL,true,true);
+  pilot.brakeViewX=7001;turn(2);
+  boolean retried=dm.starts==startsBefore+1 && dm.partial.contains(target);
+  take(7005,0);turn(65);
+  // An existing request removed before it becomes eligible can never be submitted by a retry.
+  pilot.brakeViewX=7000;give(7005,0);ChunkDemand.braking(level,pilot,7005,0,7000,0);
+  boolean independent=live.brake!=null && live.recovery!=null;
+  take(7005,0);pilot.brakeViewX=7001;turn(2);
+  // A new prediction outside the original footprint cannot take the place of a missing ticket.
+  pilot.brakeColumns[0]=ChunkPos.asLong(7001,0);give(7001,0);turn(6);
+  boolean bounded=dm.starts==startsBefore+1;
+  turn(16);boolean deadline=live.brake==null && live.recovery!=null;
+  RiderChunkGate.tooFast=false;turn(2);
+  boolean pacedWithoutPreparation=live.recovery!=null && live.recovery.running();
+  pilot.dimension++;turn(1);boolean dimensionExit=live.recovery==null;pilot.dimension=live.dimension;
+  ChunkDemandWorld local=new ChunkDemandWorld(level);local.vanillaRadius=7;
+  long only=ChunkPos.asLong(7030,0);local.held.add(only);
+  boolean foreign=ChunkDemand.heldRiderDemand(local,7000,0)==ChunkDemand.HeldRiderDemand.NONE;
+  local.held.clear();local.held.add(target);
+  boolean unknown=ChunkDemand.heldRiderDemand(local,7000,0)==ChunkDemand.HeldRiderDemand.UNRESOLVED;
+  local.whole.add(target);boolean disk=ChunkDemand.heldRiderDemand(local,7000,0)==ChunkDemand.HeldRiderDemand.NONE;
+  local.whole.remove(target);local.absent.put(target,RiderChunkGate.tick+20);
+  level.cache.loaded.add(target);boolean full=ChunkDemand.heldRiderDemand(local,7000,0)==ChunkDemand.HeldRiderDemand.NONE;
+  level.cache.loaded.remove(target);boolean actualCold=ChunkDemand.heldRiderDemand(local,7000,0)==ChunkDemand.HeldRiderDemand.COLD;
+  RiderChunkGate.tooFast=true;turn(65);pilot.brakeViewX=7000;give(7005,0);give(7006,0);pilot.brakeColumns[0]=target;
+  ChunkDemand.braking(level,pilot,7005,0,7000,0);pilot.brakeViewX=7001;turn(2);
+  boolean stoppingLive=dm.partial.contains(target);
+  ChunkDemand.onServerStopping(new net.minecraftforge.event.server.ServerStoppingEvent());
+  boolean stoppingClean=live.brake==null && live.recovery==null && dm.partial.isEmpty() && dm.full.isEmpty();
+  // The visible strip must be ready to submit even with no ticking credit and with all 24 ordinary view slots busy.
+  turn(65);RiderChunkGate.fastX=8000;pilot.brakeViewX=pilot.viewX=8000;pilot.brakeWorldX=8000*16+8;
+  long seed=ChunkPos.asLong(8002,0),forward=ChunkPos.asLong(8003,0);
+  pilot.brakeColumns[0]=seed;give(8002,0);give(8003,0);
+  dm.put.clear();
+  for(int x=8001;x<=8004;x++)for(int z=-1;z<=1;z++)ChunkDemand.interceptView(dm,ChunkPos.asLong(x,z),new Ticket<>(c2me),true);
+  ChunkDemand.interceptView(dm,ChunkPos.asLong(7996,4),new Ticket<>(c2me),true);
+  for(int i=0;i<24;i++)live.handedAt.put(ChunkPos.asLong(8100+i,0),RiderChunkGate.tick);
+  int sentBefore=tracker.given.size();
+  ChunkDemand.braking(level,pilot,8002,0,8000,0);turn(10);
+  boolean earlyPlayer=back(8003,0)&&tracker.given.size()==sentBefore+1;
+  boolean strip=dm.put.size()==12 && new HashSet<>(dm.put).size()==12 && dm.put.get(0)==seed
+        && !dm.put.contains(ChunkPos.asLong(7996,4)) && live.handedAt.size()==36;
+  // Let the centre move beyond the first 5x5 while that natural centre is still not ticking.
+  map.holder=new ChunkHolder();pilot.brakeWorldX=8005*16+8;pilot.brakeViewX=8005;give(8006,0);
+  RiderChunkGate.tooFast=false;turn(3);boolean secondForward=back(8006,0);
+  ChunkDemand.onServerStopping(new net.minecraftforge.event.server.ServerStoppingEvent());
+  System.out.println("STRIP checked="+(earlyPlayer&&strip&&secondForward));
+  System.out.println("RETRY checked="+(overlapSkipped&&noInvented&&retried&&independent&&bounded&&deadline&&pacedWithoutPreparation
+      &&dimensionExit&&foreign&&unknown&&disk&&full&&actualCold&&stoppingLive&&stoppingClean));
  } }""",
 }
 
@@ -360,6 +428,8 @@ def verdicts(out):
     return {
         "FOOTPRINT": f("FOOTPRINT","checked")=="true",
         "RECOVERY": f("RECOVERY","checked")=="true",
+        "RETRY": f("RETRY","checked")=="true",
+        "STRIP": f("STRIP","checked")=="true",
         "EARLY": f("EARLY","checked")=="true",
         "NOBODY": f("NOBODY", "held") == "false",
         "NEVER": f("NEVER", "held") == "true" and f("NEVER", "taken") == "true" and f("NEVER", "takenAgain") == "false" and f("NEVER", "scans") == "0" and f("NEVER", "range") == "11",
@@ -390,6 +460,8 @@ if out is not None:
     names = {
         "FOOTPRINT": "real lateral and timing seams, diagonal exclusion, oversized fall-back, bounded and paced FULL preparations",
         "RECOVERY": "forward existing player request, ticking feedback, separate shared view, short nonblocking recovery and backlog preservation",
+        "RETRY": "recheck initially ineligible natural keys, pace genuine owner demand, respect expiry, overlap, disk and resident controls, and release on dimension change or stop",
+        "STRIP": "real forward PLAYER, actual 3x3 and next view strip precede old outer requests without waiting on the first ticking future",
         "EARLY": "only a real held near-view vanilla demand can start early, at most one outstanding per world with cooldown and vanilla removal/load semantics",
         "NOBODY": "nobody too fast: the ticket is given as vanilla has it",
         "NEVER": "too fast over land never saved: held; never given, so not taken back; no look-up without a region file; view range from the tracker (12 - 1)",
