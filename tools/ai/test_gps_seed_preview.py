@@ -154,7 +154,7 @@ def main():
   for name,content in STUBS.items():
    p=work/name;p.parent.mkdir(parents=True,exist_ok=True);p.write_text(content,encoding='utf8');files.append(p)
   probe=work/'GpsSeedProbe.java';probe.write_text(JAVA,encoding='utf8');files.append(probe)
-  excluded={'GpsSeedBlueprint.java','GpsSeedCapture.java','GpsSeedSampler.java','GpsDensityReview.java'}
+  excluded={'GpsSeedBlueprint.java','GpsSeedCapture.java','GpsSeedSampler.java','GpsDensityReview.java','GpsSeedNoisePlan.java','GpsSeedNoiseInputs.java'}
   files.extend(p for p in GPS.glob('*.java') if p.name not in excluded and (p.name.startswith('GpsSeed') or p.name.startswith('GpsMap')))
   files.extend(GPS/n for n in ['GpsAtlasRules.java','GpsAtlasRequestPacket.java','GpsAtlasResponsePacket.java','GpsTileData.java'])
   files.extend(GPS/n for n in ['GpsWorldHelloPacket.java','GpsWorldDelivery.java'])

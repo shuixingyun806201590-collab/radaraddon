@@ -8,6 +8,7 @@ import argparse, os, shutil, subprocess, tempfile
 ROOT=Path(__file__).resolve().parents[2]
 GPS=ROOT/'src/main/java/com/yourname/radaraddon/gps'
 STUBS={
+'com/yourname/radaraddon/gps/GpsSeedNoisePlan.java': 'package com.yourname.radaraddon.gps;import net.minecraft.world.level.levelgen.RandomState; final class GpsSeedNoisePlan{RandomState seed(GpsSeedBlueprint data){return RandomState.create(data.settings().value(),data.noises(),data.seed());}void clearColumn(){}}',
 'net/minecraft/resources/ResourceLocation.java': 'package net.minecraft.resources;public record ResourceLocation(String id){public String toString(){return id;}}',
 'net/minecraft/resources/ResourceKey.java': 'package net.minecraft.resources;public record ResourceKey<T>(String id){public ResourceLocation location(){return new ResourceLocation(id);}}',
 'net/minecraft/core/Holder.java': '''package net.minecraft.core;import java.util.*;import net.minecraft.resources.*;public class Holder<T>{public String id="minecraft:overworld";public Set<String> tags=new HashSet<>();private final T value;public Holder(T v){value=v;}public T value(){return value;}public Optional<ResourceKey<T>> unwrapKey(){return id==null?Optional.empty():Optional.of(new ResourceKey<T>(id));}public boolean is(String tag){return tags.contains(tag);}}''',
@@ -85,7 +86,7 @@ def main():
   with tempfile.TemporaryDirectory(prefix='gps-forge-') as tmp:
    work=Path(tmp)
    probe=ROOT/'tools/ai/gps-tests/GpsSeedTerrainProbe.java'
-   production=[GPS/n for n in ['GpsMapSample.java','GpsSeedBlueprint.java','GpsSeedSampler.java','GpsDensityReview.java']]
+   production=[GPS/n for n in ['GpsMapSample.java','GpsSeedBlueprint.java','GpsSeedSampler.java','GpsDensityReview.java','GpsSeedNoisePlan.java','GpsSeedNoiseInputs.java']]
    for executable,arguments in [(javac,['-proc:none','-cp',cp,'-d',work,probe,*production]),
                                 (java,['-Xmx1024m','-cp',str(work)+os.pathsep+cp,'com.yourname.radaraddon.gps.GpsSeedTerrainProbe'])]:
     # The complete Forge classpath exceeds CreateProcess's Windows command-line limit.

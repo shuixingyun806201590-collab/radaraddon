@@ -12,12 +12,18 @@ final class GpsSeedSampler {
     private final GpsSeedBlueprint data;
     private final NoiseBasedChunkGenerator generator;
     private final RandomState random;
+    private final GpsSeedNoisePlan noisePlan = new GpsSeedNoisePlan();
     GpsSeedSampler(GpsSeedBlueprint data){
         this.data=data;generator=new NoiseBasedChunkGenerator(data.biomes(),data.settings());
-        random=RandomState.create(data.settings().value(),data.noises(),data.seed());
+        random=noisePlan.seed(data);
     }
     GpsMapSample sample(int x,int z,int step){
-        var column=generator.getBaseColumn(x,z,data.height(),random);
+        net.minecraft.world.level.NoiseColumn column;
+        try {
+            column=generator.getBaseColumn(x,z,data.height(),random);
+        } finally {
+            noisePlan.clearColumn();
+        }
         int bottom=data.height().getMinBuildHeight();
         if(column==null)return new GpsMapSample(x,z,step,0,bottom);
         int y=data.height().getMaxBuildHeight();
