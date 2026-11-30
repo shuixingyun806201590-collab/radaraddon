@@ -1,0 +1,831 @@
+[
+  {
+    "run": "20261130-154121-candidate-3d2f0",
+    "line": 1930,
+    "realSource": "D:\\CodexBuilds\\radar-bench-1129\\transition-spark-r9-1130\\runs\\20261130-154121-candidate-3d2f0",
+    "terrain": "全新地形",
+    "phase": "第一次低速",
+    "routeTick": "281",
+    "frameMs": 110.3373,
+    "diskStreak": false,
+    "localStart": "15:44:18.787",
+    "localEnd": "15:44:18.897",
+    "epochStart": 1796024658787538061,
+    "epochEnd": 1796024658897875571,
+    "mainTimingName": "Render thread",
+    "dropped": 0,
+    "chunkUnionMs": 0.0743,
+    "chunkStageMs": {
+      "lightDrain": 0.0095,
+      "meshDispatch": 0.0612,
+      "renderUploadPass": 0.0036
+    },
+    "vmMs": 57.0715,
+    "vmOps": [
+      [
+        "jdk.ExecuteVMOperation",
+        "HandshakeAllThreads",
+        0.5819
+      ],
+      [
+        "jdk.ExecuteVMOperation",
+        "ZRendezvousGCThreads",
+        23.2158
+      ],
+      [
+        "jdk.SafepointBegin",
+        "",
+        14.7447
+      ],
+      [
+        "jdk.ExecuteVMOperation",
+        "CleanClassLoaderDataMetaspaces",
+        18.5291
+      ]
+    ],
+    "mainWaitMs": 0.0,
+    "mainWaits": [],
+    "mainSamples": []
+  },
+  {
+    "run": "20261130-153738-candidate-d3530",
+    "line": 909,
+    "realSource": "D:\\CodexBuilds\\radar-bench-1129\\transition-spark-r9-1130\\runs\\20261130-153738-candidate-d3530",
+    "terrain": "磁盘已有",
+    "phase": "第一次低速",
+    "routeTick": "91",
+    "frameMs": 301.0111,
+    "diskStreak": false,
+    "localStart": "15:40:15.660",
+    "localEnd": "15:40:15.961",
+    "epochStart": 1796024415660560177,
+    "epochEnd": 1796024415961572830,
+    "mainTimingName": "Render thread",
+    "dropped": 0,
+    "chunkUnionMs": 0.2274,
+    "chunkStageMs": {
+      "lightDrain": 0.1482,
+      "meshDispatch": 0.0741,
+      "renderUploadPass": 0.0051
+    },
+    "vmMs": 243.3308,
+    "vmOps": [
+      [
+        "jdk.GCPhasePause",
+        "",
+        0.0186
+      ],
+      [
+        "jdk.ExecuteVMOperation",
+        "ZMarkFlushOperation",
+        0.0093
+      ],
+      [
+        "jdk.ExecuteVMOperation",
+        "HandshakeAllThreads",
+        8.8355
+      ],
+      [
+        "jdk.ExecuteVMOperation",
+        "ZMarkFlushOperation",
+        0.0008
+      ],
+      [
+        "jdk.ExecuteVMOperation",
+        "HandshakeAllThreads",
+        0.3413
+      ],
+      [
+        "jdk.ExecuteVMOperation",
+        "ZMarkFlushOperation",
+        0.0001
+      ],
+      [
+        "jdk.SafepointBegin",
+        "",
+        2.4231
+      ],
+      [
+        "jdk.ExecuteVMOperation",
+        "ZMarkEndYoung",
+        0.0213
+      ],
+      [
+        "jdk.ExecuteVMOperation",
+        "HandshakeAllThreads",
+        231.6994
+      ]
+    ],
+    "mainWaitMs": 0.0,
+    "mainWaits": [],
+    "mainSamples": [
+      [
+        "jdk.ExecutionSample",
+        "main",
+        "main",
+        "15:40:15.665",
+        "java.lang.Class.copyFields:3793;java.lang.Class.getDeclaredFields:2542;com.seibel.distanthorizons.core.wrapperInterfaces.modAccessor.AbstractOptifineAccessor.getOptifineFogField:64;com.seibel.distanthorizons.core.wrapperInterfaces.modAccessor.AbstractOptifineAccessor.optifinePresent:74;com.seibel.distanthorizons.core.render.renderer.RenderParams.getValidationErrorMessage:146;com.seibel.distanthorizons.core.api.internal.ClientApi.renderLodLayer:435;com.seibel.distanthorizons.core.api.internal.ClientApi.renderLods:346;net.minecraft.client.renderer.LevelRenderer.handler$fdn000$renderChunkLayer:17725;net.minecraft.client.renderer.LevelRenderer.m_172993_:-1;net.minecraft.client.renderer.LevelRenderer.m_109599_:1166;net.minecraft.client.renderer.GameRenderer.m_109089_:1126;net.minecraft.client.renderer.GameRenderer.m_109093_:909;net.minecraft.client.Minecraft.m_91383_:1146;net.minecraft.client.Minecraft.m_91374_:718;net.minecraft.client.main.Main.main:218;java.lang.invoke.LambdaForm$DMH+0x00000000800c1400.194494468.invokeStatic:-1;java.lang.invoke.LambdaForm$MH+0x00000000804cc800.1560391896.invoke:-1;java.lang.invoke.Invokers$Holder.invokeExact_MT:-1;jdk.internal.reflect.DirectMethodHandleAccessor.invokeImpl:154;jdk.internal.reflect.DirectMethodHandleAccessor.invoke:103;java.lang.reflect.Method.invoke:580;net.minecraftforge.fml.loading.targets.CommonLaunchHandler.runTarget:111;net.minecraftforge.fml.loading.targets.CommonLaunchHandler.clientService:99;net.minecraftforge.fml.loading.targets.CommonClientLaunchHandler.lambda$makeService$0:25;net.minecraftforge.fml.loading.targets.CommonClientLaunchHandler$$Lambda+0x0000000080713908.2138801759.run:-1;cpw.mods.modlauncher.LaunchServiceHandlerDecorator.launch:30;cpw.mods.modlauncher.LaunchServiceHandler.launch:53;cpw.mods.modlauncher.LaunchServiceHandler.launch:71;cpw.mods.modlauncher.Launcher.run:108;cpw.mods.modlauncher.Launcher.main:78;cpw.mods.modlauncher.BootstrapLaunchConsumer.accept:26;cpw.mods.modlauncher.BootstrapLaunchConsumer.accept:23;cpw.mods.bootstraplauncher.BootstrapLauncher.main:141"
+      ],
+      [
+        "jdk.ExecutionSample",
+        "main",
+        "main",
+        "15:40:15.937",
+        "org.valkyrienskies.core.impl.collision.n.a:-1;org.valkyrienskies.core.impl.collision.k.a:-1;org.valkyrienskies.core.impl.collision.k.a:-1;org.valkyrienskies.core.impl.collision.k.a$default:-1;org.valkyrienskies.core.impl.collision.k.a:-1;org.valkyrienskies.core.impl.collision.k.a:-1;org.valkyrienskies.core.impl.collision.k.adjustEntityMovementForPolygonCollisions:-1;org.valkyrienskies.mod.common.util.EntityShipCollisionUtils.adjustEntityMovementForShipCollisions:92;net.minecraft.world.entity.Entity.wrapOperation$chc000$collideWithShips:12126;net.minecraft.world.entity.Entity.m_6478_:632;net.minecraft.client.player.LocalPlayer.m_6478_:855;net.minecraft.world.entity.LivingEntity.m_21074_:2195;net.minecraft.world.entity.LivingEntity.m_7023_:2132;net.minecraft.world.entity.player.Player.m_7023_:1423;net.minecraft.world.entity.LivingEntity.m_8107_:2605;net.minecraft.world.entity.player.Player.m_8107_:501;net.minecraft.client.player.LocalPlayer.m_8107_:782;net.minecraft.world.entity.LivingEntity.m_8119_:2298;net.minecraft.world.entity.player.Player.m_8119_:241;net.minecraft.client.player.AbstractClientPlayer.m_8119_:70;net.minecraft.client.player.LocalPlayer.m_8119_:189;net.minecraft.world.entity.Entity.m_6083_:1867;net.minecraft.world.entity.LivingEntity.m_6083_:2753;net.minecraft.world.entity.player.Player.m_6083_:471;net.minecraft.client.player.LocalPlayer.m_6083_:827;net.minecraft.client.multiplayer.ClientLevel.m_104641_:288;net.minecraft.client.multiplayer.ClientLevel.m_104639_:278;net.minecraft.client.multiplayer.ClientLevel$$Lambda+0x0000000084712ac8.1173899802.accept:-1;net.minecraft.world.level.Level.m_46653_:479;net.minecraft.client.multiplayer.ClientLevel.m_194182_:256;net.minecraft.client.multiplayer.ClientLevel$$Lambda+0x00000000847128a0.1534401334.accept:-1;net.minecraft.world.level.entity.EntityTickList.m_156910_:54;net.minecraft.client.multiplayer.ClientLevel.m_104804_:254;net.minecraft.client.Minecraft.m_91398_:1814;net.minecraft.client.Minecraft.m_91383_:1112;net.minecraft.client.Minecraft.m_91374_:718;net.minecraft.client.main.Main.main:218;java.lang.invoke.LambdaForm$DMH+0x00000000800c1400.194494468.invokeStatic:-1;java.lang.invoke.LambdaForm$MH+0x00000000804cc800.1560391896.invoke:-1;java.lang.invoke.Invokers$Holder.invokeExact_MT:-1;jdk.internal.reflect.DirectMethodHandleAccessor.invokeImpl:154;jdk.internal.reflect.DirectMethodHandleAccessor.invoke:103;java.lang.reflect.Method.invoke:580;net.minecraftforge.fml.loading.targets.CommonLaunchHandler.runTarget:111;net.minecraftforge.fml.loading.targets.CommonLaunchHandler.clientService:99;net.minecraftforge.fml.loading.targets.CommonClientLaunchHandler.lambda$makeService$0:25;net.minecraftforge.fml.loading.targets.CommonClientLaunchHandler$$Lambda+0x0000000080713908.2138801759.run:-1;cpw.mods.modlauncher.LaunchServiceHandlerDecorator.launch:30;cpw.mods.modlauncher.LaunchServiceHandler.launch:53;cpw.mods.modlauncher.LaunchServiceHandler.launch:71;cpw.mods.modlauncher.Launcher.run:108;cpw.mods.modlauncher.Launcher.main:78;cpw.mods.modlauncher.BootstrapLaunchConsumer.accept:26;cpw.mods.modlauncher.BootstrapLaunchConsumer.accept:23;cpw.mods.bootstraplauncher.BootstrapLauncher.main:141"
+      ],
+      [
+        "jdk.ExecutionSample",
+        "main",
+        "main",
+        "15:40:15.949",
+        "net.minecraft.world.level.entity.EntityLookup.m_156811_:33;net.minecraft.world.level.entity.LevelEntityGetterAdapter.m_142273_:33;net.minecraft.client.multiplayer.ClientLevel.m_104735_:248;net.minecraft.client.Minecraft.handler$cmb003$postTick:9522;net.minecraft.client.Minecraft.m_91398_:1876;net.minecraft.client.Minecraft.m_91383_:1112;net.minecraft.client.Minecraft.m_91374_:718;net.minecraft.client.main.Main.main:218;java.lang.invoke.LambdaForm$DMH+0x00000000800c1400.194494468.invokeStatic:-1;java.lang.invoke.LambdaForm$MH+0x00000000804cc800.1560391896.invoke:-1;java.lang.invoke.Invokers$Holder.invokeExact_MT:-1;jdk.internal.reflect.DirectMethodHandleAccessor.invokeImpl:154;jdk.internal.reflect.DirectMethodHandleAccessor.invoke:103;java.lang.reflect.Method.invoke:580;net.minecraftforge.fml.loading.targets.CommonLaunchHandler.runTarget:111;net.minecraftforge.fml.loading.targets.CommonLaunchHandler.clientService:99;net.minecraftforge.fml.loading.targets.CommonClientLaunchHandler.lambda$makeService$0:25;net.minecraftforge.fml.loading.targets.CommonClientLaunchHandler$$Lambda+0x0000000080713908.2138801759.run:-1;cpw.mods.modlauncher.LaunchServiceHandlerDecorator.launch:30;cpw.mods.modlauncher.LaunchServiceHandler.launch:53;cpw.mods.modlauncher.LaunchServiceHandler.launch:71;cpw.mods.modlauncher.Launcher.run:108;cpw.mods.modlauncher.Launcher.main:78;cpw.mods.modlauncher.BootstrapLaunchConsumer.accept:26;cpw.mods.modlauncher.BootstrapLaunchConsumer.accept:23;cpw.mods.bootstraplauncher.BootstrapLauncher.main:141"
+      ],
+      [
+        "jdk.ExecutionSample",
+        "main",
+        "main",
+        "15:40:15.960",
+        "java.lang.invoke.Invokers.checkCustomized:627;java.lang.invoke.Invokers$Holder.invokeExact_MT:-1;jdk.internal.reflect.DirectConstructorHandleAccessor.invokeImpl:88;jdk.internal.reflect.DirectConstructorHandleAccessor.newInstance:62;java.lang.reflect.Constructor.newInstanceWithCaller:502;java.lang.reflect.Constructor.newInstance:486;com.yourname.radaraddon.vs2.VS2ReflectionHelper$JomlXform.transform:2194;com.yourname.radaraddon.vs2.VS2ReflectionHelper.shipyardPosToWorld:2536;com.yourname.radaraddon.vs2.VS2ReflectionHelper.shipyardAabbCenterToWorld:1792;com.yourname.radaraddon.vs2.VS2ReflectionHelper.getShipPos:1697;com.yourname.radaraddon.client.SonicBoomClient.ships:129;com.yourname.radaraddon.client.SonicBoomClient.onClientTick:107;com.yourname.radaraddon.client.__SonicBoomClient_onClientTick_ClientTickEvent.invoke:-1;net.minecraftforge.eventbus.ASMEventHandler.invoke:73;net.minecraftforge.eventbus.EventBus$$Lambda+0x0000000080f82f00.1471236487.invoke:-1;net.minecraftforge.eventbus.EventBus.post:315;net.minecraftforge.eventbus.EventBus.post:296;net.minecraftforge.event.ForgeEventFactory.onPostClientTick:940;net.minecraft.client.Minecraft.m_91398_:1875;net.minecraft.client.Minecraft.m_91383_:1112;net.minecraft.client.Minecraft.m_91374_:718;net.minecraft.client.main.Main.main:218;java.lang.invoke.LambdaForm$DMH+0x00000000800c1400.194494468.invokeStatic:-1;java.lang.invoke.LambdaForm$MH+0x00000000804cc800.1560391896.invoke:-1;java.lang.invoke.Invokers$Holder.invokeExact_MT:-1;jdk.internal.reflect.DirectMethodHandleAccessor.invokeImpl:154;jdk.internal.reflect.DirectMethodHandleAccessor.invoke:103;java.lang.reflect.Method.invoke:580;net.minecraftforge.fml.loading.targets.CommonLaunchHandler.runTarget:111;net.minecraftforge.fml.loading.targets.CommonLaunchHandler.clientService:99;net.minecraftforge.fml.loading.targets.CommonClientLaunchHandler.lambda$makeService$0:25;net.minecraftforge.fml.loading.targets.CommonClientLaunchHandler$$Lambda+0x0000000080713908.2138801759.run:-1;cpw.mods.modlauncher.LaunchServiceHandlerDecorator.launch:30;cpw.mods.modlauncher.LaunchServiceHandler.launch:53;cpw.mods.modlauncher.LaunchServiceHandler.launch:71;cpw.mods.modlauncher.Launcher.run:108;cpw.mods.modlauncher.Launcher.main:78;cpw.mods.modlauncher.BootstrapLaunchConsumer.accept:26;cpw.mods.modlauncher.BootstrapLaunchConsumer.accept:23;cpw.mods.bootstraplauncher.BootstrapLauncher.main:141"
+      ]
+    ]
+  },
+  {
+    "run": "20261130-153738-candidate-d3530",
+    "line": 2048,
+    "realSource": "D:\\CodexBuilds\\radar-bench-1129\\transition-spark-r9-1130\\runs\\20261130-153738-candidate-d3530",
+    "terrain": "磁盘已有",
+    "phase": "第一次加速",
+    "routeTick": "428",
+    "frameMs": 113.9206,
+    "diskStreak": false,
+    "localStart": "15:40:32.678",
+    "localEnd": "15:40:32.792",
+    "epochStart": 1796024432678831565,
+    "epochEnd": 1796024432792752752,
+    "mainTimingName": "Render thread",
+    "dropped": 0,
+    "chunkUnionMs": 0.7438,
+    "chunkStageMs": {
+      "lightDrain": 0.1626,
+      "meshDispatch": 0.0193,
+      "renderUploadPass": 0.001,
+      "chunkData": 0.389,
+      "packetApply": 0.5609
+    },
+    "vmMs": 31.6375,
+    "vmOps": [
+      [
+        "jdk.ExecuteVMOperation",
+        "HandshakeAllThreads",
+        1.9495
+      ],
+      [
+        "jdk.ExecuteVMOperation",
+        "ZMarkFlushOperation",
+        0.001
+      ],
+      [
+        "jdk.ExecuteVMOperation",
+        "HandshakeAllThreads",
+        2.8608
+      ],
+      [
+        "jdk.ExecuteVMOperation",
+        "ZMarkFlushOperation",
+        0.0008
+      ],
+      [
+        "jdk.SafepointBegin",
+        "",
+        2.8779
+      ],
+      [
+        "jdk.ExecuteVMOperation",
+        "ZMarkEndYoung",
+        0.0256
+      ],
+      [
+        "jdk.SafepointBegin",
+        "",
+        8.9603
+      ],
+      [
+        "jdk.ExecuteVMOperation",
+        "ZRelocateStartYoung",
+        0.0137
+      ],
+      [
+        "jdk.GCPhasePause",
+        "",
+        0.0235
+      ],
+      [
+        "jdk.GCPhasePause",
+        "",
+        0.0106
+      ],
+      [
+        "jdk.SafepointBegin",
+        "",
+        2.3812
+      ],
+      [
+        "jdk.ExecuteVMOperation",
+        "ClassLoaderStatsOperation",
+        12.2127
+      ],
+      [
+        "jdk.ExecuteVMOperation",
+        "JFRCheckpoint",
+        0.2486
+      ],
+      [
+        "jdk.SafepointBegin",
+        "",
+        0.1054
+      ]
+    ],
+    "mainWaitMs": 0.0,
+    "mainWaits": [],
+    "mainSamples": [
+      [
+        "jdk.ExecutionSample",
+        "main",
+        "main",
+        "15:40:32.712",
+        "com.yourname.radaraddon.dhground.client.DhGroundCloudRows.set:23;com.yourname.radaraddon.dhground.client.DhGroundMeshClouds.draw:124;com.yourname.radaraddon.dhground.client.DhGroundMesh.compositePass:1308;com.yourname.radaraddon.dhground.client.DhGroundMesh.render:802;com.yourname.radaraddon.dhground.client.DhGroundMesh.onRender:753;com.yourname.radaraddon.dhground.client.__DhGroundMesh_onRender_RenderLevelStageEvent.invoke:-1;net.minecraftforge.eventbus.ASMEventHandler.invoke:73;net.minecraftforge.eventbus.EventBus$$Lambda+0x0000000080f82f00.1471236487.invoke:-1;net.minecraftforge.eventbus.EventBus.post:315;net.minecraftforge.eventbus.EventBus.post:296;net.minecraftforge.client.ForgeHooksClient.dispatchRenderStage:289;net.minecraftforge.client.ForgeHooksClient.dispatchRenderStage:297;net.minecraft.client.renderer.LevelRenderer.m_172993_:19709;net.minecraft.client.renderer.LevelRenderer.m_109599_:1375;net.minecraft.client.renderer.GameRenderer.m_109089_:1126;net.minecraft.client.renderer.GameRenderer.m_109093_:909;net.minecraft.client.Minecraft.m_91383_:1146;net.minecraft.client.Minecraft.m_91374_:718;net.minecraft.client.main.Main.main:218;java.lang.invoke.LambdaForm$DMH+0x00000000800c1400.194494468.invokeStatic:-1;java.lang.invoke.LambdaForm$MH+0x00000000804cc800.1560391896.invoke:-1;java.lang.invoke.Invokers$Holder.invokeExact_MT:-1;jdk.internal.reflect.DirectMethodHandleAccessor.invokeImpl:154;jdk.internal.reflect.DirectMethodHandleAccessor.invoke:103;java.lang.reflect.Method.invoke:580;net.minecraftforge.fml.loading.targets.CommonLaunchHandler.runTarget:111;net.minecraftforge.fml.loading.targets.CommonLaunchHandler.clientService:99;net.minecraftforge.fml.loading.targets.CommonClientLaunchHandler.lambda$makeService$0:25;net.minecraftforge.fml.loading.targets.CommonClientLaunchHandler$$Lambda+0x0000000080713908.2138801759.run:-1;cpw.mods.modlauncher.LaunchServiceHandlerDecorator.launch:30;cpw.mods.modlauncher.LaunchServiceHandler.launch:53;cpw.mods.modlauncher.LaunchServiceHandler.launch:71;cpw.mods.modlauncher.Launcher.run:108;cpw.mods.modlauncher.Launcher.main:78;cpw.mods.modlauncher.BootstrapLaunchConsumer.accept:26;cpw.mods.modlauncher.BootstrapLaunchConsumer.accept:23;cpw.mods.bootstraplauncher.BootstrapLauncher.main:141"
+      ]
+    ]
+  },
+  {
+    "run": "20261130-153738-candidate-d3530",
+    "line": 2386,
+    "realSource": "D:\\CodexBuilds\\radar-bench-1129\\transition-spark-r9-1130\\runs\\20261130-153738-candidate-d3530",
+    "terrain": "磁盘已有",
+    "phase": "第一次高速",
+    "routeTick": "505",
+    "frameMs": 115.323,
+    "diskStreak": false,
+    "localStart": "15:40:36.314",
+    "localEnd": "15:40:36.429",
+    "epochStart": 1796024436314463319,
+    "epochEnd": 1796024436429786914,
+    "mainTimingName": "Render thread",
+    "dropped": 0,
+    "chunkUnionMs": 0.0109,
+    "chunkStageMs": {
+      "lightDrain": 0.0014,
+      "meshDispatch": 0.0089,
+      "renderUploadPass": 0.0006
+    },
+    "vmMs": 0.0,
+    "vmOps": [],
+    "mainWaitMs": 0.0,
+    "mainWaits": [],
+    "mainSamples": []
+  },
+  {
+    "run": "20261130-154909-candidate-efef9",
+    "line": 970,
+    "realSource": "D:\\CodexBuilds\\radar-bench-1129\\transition-spark-r9-1130\\runs\\20261130-154909-candidate-efef9",
+    "terrain": "磁盘已有",
+    "phase": "第一次减速",
+    "routeTick": "52",
+    "frameMs": 50.1146,
+    "diskStreak": true,
+    "localStart": "15:51:47.762",
+    "localEnd": "15:51:47.812",
+    "epochStart": 1796025107762028358,
+    "epochEnd": 1796025107812142832,
+    "mainTimingName": "Render thread",
+    "dropped": 0,
+    "chunkUnionMs": 4.2694,
+    "chunkStageMs": {
+      "lightApply": 0.6254,
+      "lightDrain": 1.6127,
+      "meshDispatch": 0.0772,
+      "renderUploadPass": 0.0056,
+      "chunkData": 2.1817,
+      "packetApply": 2.5739
+    },
+    "vmMs": 2.0836,
+    "vmOps": [
+      [
+        "jdk.GCPhasePause",
+        "",
+        0.0288
+      ],
+      [
+        "jdk.ExecuteVMOperation",
+        "HandshakeAllThreads",
+        1.2595
+      ],
+      [
+        "jdk.ExecuteVMOperation",
+        "ZMarkFlushOperation",
+        0.0007
+      ],
+      [
+        "jdk.ExecuteVMOperation",
+        "HandshakeAllThreads",
+        0.4777
+      ],
+      [
+        "jdk.ExecuteVMOperation",
+        "ZMarkFlushOperation",
+        0.0005
+      ],
+      [
+        "jdk.ExecuteVMOperation",
+        "HandshakeAllThreads",
+        0.104
+      ],
+      [
+        "jdk.ExecuteVMOperation",
+        "ZMarkFlushOperation",
+        0.0004
+      ],
+      [
+        "jdk.SafepointBegin",
+        "",
+        0.2086
+      ],
+      [
+        "jdk.ExecuteVMOperation",
+        "ZMarkEndYoung",
+        0.0322
+      ]
+    ],
+    "mainWaitMs": 0.0,
+    "mainWaits": [],
+    "mainSamples": [
+      [
+        "jdk.ExecutionSample",
+        "main",
+        "main",
+        "15:51:47.763",
+        "it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap.find:241;it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap.put:255;net.minecraft.world.level.lighting.DataLayerStorageMap.m_75526_:65;net.minecraft.world.level.lighting.LayerLightSectionStorage.m_284497_:272;net.minecraft.world.level.lighting.LayerLightSectionStorage.m_284336_:261;net.minecraft.world.level.lighting.LayerLightSectionStorage.m_75787_:252;net.minecraft.world.level.lighting.LightEngine.m_6191_:132;net.minecraft.world.level.lighting.LevelLightEngine.m_6191_:71;net.minecraft.client.multiplayer.ClientPacketListener.m_194212_:725;net.minecraft.client.multiplayer.ClientPacketListener.m_205571_:684;net.minecraft.client.multiplayer.ClientPacketListener$$Lambda+0x0000000084685320.341399491.run:-1;net.minecraft.client.multiplayer.ClientLevel.m_194141_:199;net.minecraft.client.renderer.LevelRenderer.m_109599_:1122;net.minecraft.client.renderer.GameRenderer.m_109089_:1126;net.minecraft.client.renderer.GameRenderer.m_109093_:909;net.minecraft.client.Minecraft.m_91383_:1146;net.minecraft.client.Minecraft.m_91374_:718;net.minecraft.client.main.Main.main:218;java.lang.invoke.LambdaForm$DMH+0x00000000800c1400.194494468.invokeStatic:-1;java.lang.invoke.LambdaForm$MH+0x00000000804cc800.1560391896.invoke:-1;java.lang.invoke.Invokers$Holder.invokeExact_MT:-1;jdk.internal.reflect.DirectMethodHandleAccessor.invokeImpl:154;jdk.internal.reflect.DirectMethodHandleAccessor.invoke:103;java.lang.reflect.Method.invoke:580;net.minecraftforge.fml.loading.targets.CommonLaunchHandler.runTarget:111;net.minecraftforge.fml.loading.targets.CommonLaunchHandler.clientService:99;net.minecraftforge.fml.loading.targets.CommonClientLaunchHandler.lambda$makeService$0:25;net.minecraftforge.fml.loading.targets.CommonClientLaunchHandler$$Lambda+0x000000008071a480.1575488835.run:-1;cpw.mods.modlauncher.LaunchServiceHandlerDecorator.launch:30;cpw.mods.modlauncher.LaunchServiceHandler.launch:53;cpw.mods.modlauncher.LaunchServiceHandler.launch:71;cpw.mods.modlauncher.Launcher.run:108;cpw.mods.modlauncher.Launcher.main:78;cpw.mods.modlauncher.BootstrapLaunchConsumer.accept:26;cpw.mods.modlauncher.BootstrapLaunchConsumer.accept:23;cpw.mods.bootstraplauncher.BootstrapLauncher.main:141"
+      ],
+      [
+        "jdk.ExecutionSample",
+        "main",
+        "main",
+        "15:51:47.785",
+        "java.util.HashMap.getNode:582;java.util.HashMap.get:564;net.minecraft.core.MappedRegistry.m_6246_:197;xaero.map.biome.BiomeColorCalculator.getBiomeColor:61;xaero.map.biome.BlockTintProvider.m_6171_:82;net.minecraft.client.renderer.BiomeColors.m_108796_:14;net.minecraft.client.renderer.BiomeColors.m_108811_:26;net.minecraft.client.color.block.BlockColors.m_92620_:61;net.minecraft.client.color.block.BlockColors$$Lambda+0x000000008328fa10.937840627.m_92566_:-1;net.minecraft.client.color.block.BlockColors.m_92577_:100;xaero.map.biome.BlockTintProvider.getBiomeColor:94;xaero.map.region.MapPixel.getPixelColours:78;xaero.map.region.Overlay.getPixelColour:50;xaero.map.region.MapPixel.getPixelColours:107;xaero.map.region.MapBlock.getPixelColour:55;xaero.map.region.MapTileChunk.updateBuffers:97;xaero.map.region.texture.LeafRegionTexture.preUpload:47;xaero.map.MapProcessor.onRenderProcess:476;xaero.map.events.ClientEvents.handleRenderTick:86;xaero.map.events.ClientEventsForge.renderTick:32;xaero.map.events.__ClientEventsForge_renderTick_RenderTickEvent.invoke:-1;net.minecraftforge.eventbus.ASMEventHandler.invoke:73;net.minecraftforge.eventbus.EventBus$$Lambda+0x0000000080f86ad8.169750616.invoke:-1;net.minecraftforge.eventbus.EventBus.post:315;net.minecraftforge.eventbus.EventBus.post:296;net.minecraftforge.event.ForgeEventFactory.onRenderTickEnd:910;net.minecraft.client.Minecraft.m_91383_:1148;net.minecraft.client.Minecraft.m_91374_:718;net.minecraft.client.main.Main.main:218;java.lang.invoke.LambdaForm$DMH+0x00000000800c1400.194494468.invokeStatic:-1;java.lang.invoke.LambdaForm$MH+0x00000000804cc800.1560391896.invoke:-1;java.lang.invoke.Invokers$Holder.invokeExact_MT:-1;jdk.internal.reflect.DirectMethodHandleAccessor.invokeImpl:154;jdk.internal.reflect.DirectMethodHandleAccessor.invoke:103;java.lang.reflect.Method.invoke:580;net.minecraftforge.fml.loading.targets.CommonLaunchHandler.runTarget:111;net.minecraftforge.fml.loading.targets.CommonLaunchHandler.clientService:99;net.minecraftforge.fml.loading.targets.CommonClientLaunchHandler.lambda$makeService$0:25;net.minecraftforge.fml.loading.targets.CommonClientLaunchHandler$$Lambda+0x000000008071a480.1575488835.run:-1;cpw.mods.modlauncher.LaunchServiceHandlerDecorator.launch:30;cpw.mods.modlauncher.LaunchServiceHandler.launch:53;cpw.mods.modlauncher.LaunchServiceHandler.launch:71;cpw.mods.modlauncher.Launcher.run:108;cpw.mods.modlauncher.Launcher.main:78;cpw.mods.modlauncher.BootstrapLaunchConsumer.accept:26;cpw.mods.modlauncher.BootstrapLaunchConsumer.accept:23;cpw.mods.bootstraplauncher.BootstrapLauncher.main:141"
+      ]
+    ]
+  },
+  {
+    "run": "20261130-154909-candidate-efef9",
+    "line": 971,
+    "realSource": "D:\\CodexBuilds\\radar-bench-1129\\transition-spark-r9-1130\\runs\\20261130-154909-candidate-efef9",
+    "terrain": "磁盘已有",
+    "phase": "第一次减速",
+    "routeTick": "53",
+    "frameMs": 73.3423,
+    "diskStreak": true,
+    "localStart": "15:51:47.812",
+    "localEnd": "15:51:47.885",
+    "epochStart": 1796025107812142832,
+    "epochEnd": 1796025107885484948,
+    "mainTimingName": "Render thread",
+    "dropped": 0,
+    "chunkUnionMs": 5.0716,
+    "chunkStageMs": {
+      "lightApply": 0.824,
+      "lightDrain": 1.2772,
+      "meshDispatch": 0.104,
+      "renderUploadPass": 0.0039,
+      "chunkData": 2.8523,
+      "packetApply": 3.6865
+    },
+    "vmMs": 0.1247,
+    "vmOps": [
+      [
+        "jdk.GCPhasePause",
+        "",
+        0.0127
+      ],
+      [
+        "jdk.SafepointBegin",
+        "",
+        0.1094
+      ],
+      [
+        "jdk.ExecuteVMOperation",
+        "ZRelocateStartYoung",
+        0.0153
+      ]
+    ],
+    "mainWaitMs": 0.0,
+    "mainWaits": [],
+    "mainSamples": [
+      [
+        "jdk.NativeMethodSample",
+        "main",
+        "main",
+        "15:51:47.815",
+        "org.lwjgl.opengl.GL11C.glClear:-1;org.lwjgl.opengl.GL11.glClear:992;com.mojang.blaze3d.platform.GlStateManager._clear:684;com.mojang.blaze3d.systems.RenderSystem.clear:615;net.minecraft.client.renderer.LevelRenderer.m_109599_:1149;net.minecraft.client.renderer.GameRenderer.m_109089_:1126;net.minecraft.client.renderer.GameRenderer.m_109093_:909;net.minecraft.client.Minecraft.m_91383_:1146;net.minecraft.client.Minecraft.m_91374_:718;net.minecraft.client.main.Main.main:218;java.lang.invoke.LambdaForm$DMH+0x00000000800c1400.194494468.invokeStatic:-1;java.lang.invoke.LambdaForm$MH+0x00000000804cc800.1560391896.invoke:-1;java.lang.invoke.Invokers$Holder.invokeExact_MT:-1;jdk.internal.reflect.DirectMethodHandleAccessor.invokeImpl:154;jdk.internal.reflect.DirectMethodHandleAccessor.invoke:103;java.lang.reflect.Method.invoke:580;net.minecraftforge.fml.loading.targets.CommonLaunchHandler.runTarget:111;net.minecraftforge.fml.loading.targets.CommonLaunchHandler.clientService:99;net.minecraftforge.fml.loading.targets.CommonClientLaunchHandler.lambda$makeService$0:25;net.minecraftforge.fml.loading.targets.CommonClientLaunchHandler$$Lambda+0x000000008071a480.1575488835.run:-1;cpw.mods.modlauncher.LaunchServiceHandlerDecorator.launch:30;cpw.mods.modlauncher.LaunchServiceHandler.launch:53;cpw.mods.modlauncher.LaunchServiceHandler.launch:71;cpw.mods.modlauncher.Launcher.run:108;cpw.mods.modlauncher.Launcher.main:78;cpw.mods.modlauncher.BootstrapLaunchConsumer.accept:26;cpw.mods.modlauncher.BootstrapLaunchConsumer.accept:23;cpw.mods.bootstraplauncher.BootstrapLauncher.main:141"
+      ],
+      [
+        "jdk.ExecutionSample",
+        "main",
+        "main",
+        "15:51:47.842",
+        "xaero.map.region.MapBlock.getPixelColour:55;xaero.map.region.MapTileChunk.updateBuffers:97;xaero.map.region.texture.LeafRegionTexture.preUpload:47;xaero.map.MapProcessor.onRenderProcess:476;xaero.map.events.ClientEvents.handleRenderTick:86;xaero.map.events.ClientEventsForge.renderTick:32;xaero.map.events.__ClientEventsForge_renderTick_RenderTickEvent.invoke:-1;net.minecraftforge.eventbus.ASMEventHandler.invoke:73;net.minecraftforge.eventbus.EventBus$$Lambda+0x0000000080f86ad8.169750616.invoke:-1;net.minecraftforge.eventbus.EventBus.post:315;net.minecraftforge.eventbus.EventBus.post:296;net.minecraftforge.event.ForgeEventFactory.onRenderTickEnd:910;net.minecraft.client.Minecraft.m_91383_:1148;net.minecraft.client.Minecraft.m_91374_:718;net.minecraft.client.main.Main.main:218;java.lang.invoke.LambdaForm$DMH+0x00000000800c1400.194494468.invokeStatic:-1;java.lang.invoke.LambdaForm$MH+0x00000000804cc800.1560391896.invoke:-1;java.lang.invoke.Invokers$Holder.invokeExact_MT:-1;jdk.internal.reflect.DirectMethodHandleAccessor.invokeImpl:154;jdk.internal.reflect.DirectMethodHandleAccessor.invoke:103;java.lang.reflect.Method.invoke:580;net.minecraftforge.fml.loading.targets.CommonLaunchHandler.runTarget:111;net.minecraftforge.fml.loading.targets.CommonLaunchHandler.clientService:99;net.minecraftforge.fml.loading.targets.CommonClientLaunchHandler.lambda$makeService$0:25;net.minecraftforge.fml.loading.targets.CommonClientLaunchHandler$$Lambda+0x000000008071a480.1575488835.run:-1;cpw.mods.modlauncher.LaunchServiceHandlerDecorator.launch:30;cpw.mods.modlauncher.LaunchServiceHandler.launch:53;cpw.mods.modlauncher.LaunchServiceHandler.launch:71;cpw.mods.modlauncher.Launcher.run:108;cpw.mods.modlauncher.Launcher.main:78;cpw.mods.modlauncher.BootstrapLaunchConsumer.accept:26;cpw.mods.modlauncher.BootstrapLaunchConsumer.accept:23;cpw.mods.bootstraplauncher.BootstrapLauncher.main:141"
+      ],
+      [
+        "jdk.ExecutionSample",
+        "main",
+        "main",
+        "15:51:47.865",
+        "net.minecraftforge.client.model.ForgeItemModelShaper.m_109394_:40;net.minecraft.client.renderer.ItemModelShaper.m_109406_:26;net.minecraft.client.renderer.entity.ItemRenderer.m_174264_:211;net.lavabucket.hourglass.client.gui.SleepGui.onClientTick:62;net.lavabucket.hourglass.client.gui.__SleepGui_onClientTick_ClientTickEvent.invoke:-1;net.minecraftforge.eventbus.ASMEventHandler.invoke:73;net.minecraftforge.eventbus.EventBus$$Lambda+0x0000000080f86ad8.169750616.invoke:-1;net.minecraftforge.eventbus.EventBus.post:315;net.minecraftforge.eventbus.EventBus.post:296;net.minecraftforge.event.ForgeEventFactory.onPreClientTick:935;net.minecraft.client.Minecraft.m_91398_:1745;net.minecraft.client.Minecraft.m_91383_:1112;net.minecraft.client.Minecraft.m_91374_:718;net.minecraft.client.main.Main.main:218;java.lang.invoke.LambdaForm$DMH+0x00000000800c1400.194494468.invokeStatic:-1;java.lang.invoke.LambdaForm$MH+0x00000000804cc800.1560391896.invoke:-1;java.lang.invoke.Invokers$Holder.invokeExact_MT:-1;jdk.internal.reflect.DirectMethodHandleAccessor.invokeImpl:154;jdk.internal.reflect.DirectMethodHandleAccessor.invoke:103;java.lang.reflect.Method.invoke:580;net.minecraftforge.fml.loading.targets.CommonLaunchHandler.runTarget:111;net.minecraftforge.fml.loading.targets.CommonLaunchHandler.clientService:99;net.minecraftforge.fml.loading.targets.CommonClientLaunchHandler.lambda$makeService$0:25;net.minecraftforge.fml.loading.targets.CommonClientLaunchHandler$$Lambda+0x000000008071a480.1575488835.run:-1;cpw.mods.modlauncher.LaunchServiceHandlerDecorator.launch:30;cpw.mods.modlauncher.LaunchServiceHandler.launch:53;cpw.mods.modlauncher.LaunchServiceHandler.launch:71;cpw.mods.modlauncher.Launcher.run:108;cpw.mods.modlauncher.Launcher.main:78;cpw.mods.modlauncher.BootstrapLaunchConsumer.accept:26;cpw.mods.modlauncher.BootstrapLaunchConsumer.accept:23;cpw.mods.bootstraplauncher.BootstrapLauncher.main:141"
+      ],
+      [
+        "jdk.ExecutionSample",
+        "main",
+        "main",
+        "15:51:47.877",
+        "com.simibubi.create.foundation.events.ClientEvents.onTick:132;com.simibubi.create.foundation.events.__ClientEvents_onTick_ClientTickEvent.invoke:-1;net.minecraftforge.eventbus.ASMEventHandler.invoke:73;net.minecraftforge.eventbus.EventBus$$Lambda+0x0000000080f86ad8.169750616.invoke:-1;net.minecraftforge.eventbus.EventBus.post:315;net.minecraftforge.eventbus.EventBus.post:296;net.minecraftforge.event.ForgeEventFactory.onPostClientTick:940;net.minecraft.client.Minecraft.m_91398_:1875;net.minecraft.client.Minecraft.m_91383_:1112;net.minecraft.client.Minecraft.m_91374_:718;net.minecraft.client.main.Main.main:218;java.lang.invoke.LambdaForm$DMH+0x00000000800c1400.194494468.invokeStatic:-1;java.lang.invoke.LambdaForm$MH+0x00000000804cc800.1560391896.invoke:-1;java.lang.invoke.Invokers$Holder.invokeExact_MT:-1;jdk.internal.reflect.DirectMethodHandleAccessor.invokeImpl:154;jdk.internal.reflect.DirectMethodHandleAccessor.invoke:103;java.lang.reflect.Method.invoke:580;net.minecraftforge.fml.loading.targets.CommonLaunchHandler.runTarget:111;net.minecraftforge.fml.loading.targets.CommonLaunchHandler.clientService:99;net.minecraftforge.fml.loading.targets.CommonClientLaunchHandler.lambda$makeService$0:25;net.minecraftforge.fml.loading.targets.CommonClientLaunchHandler$$Lambda+0x000000008071a480.1575488835.run:-1;cpw.mods.modlauncher.LaunchServiceHandlerDecorator.launch:30;cpw.mods.modlauncher.LaunchServiceHandler.launch:53;cpw.mods.modlauncher.LaunchServiceHandler.launch:71;cpw.mods.modlauncher.Launcher.run:108;cpw.mods.modlauncher.Launcher.main:78;cpw.mods.modlauncher.BootstrapLaunchConsumer.accept:26;cpw.mods.modlauncher.BootstrapLaunchConsumer.accept:23;cpw.mods.bootstraplauncher.BootstrapLauncher.main:141"
+      ]
+    ]
+  },
+  {
+    "run": "20261130-154909-candidate-efef9",
+    "line": 972,
+    "realSource": "D:\\CodexBuilds\\radar-bench-1129\\transition-spark-r9-1130\\runs\\20261130-154909-candidate-efef9",
+    "terrain": "磁盘已有",
+    "phase": "第一次减速",
+    "routeTick": "55",
+    "frameMs": 68.5132,
+    "diskStreak": true,
+    "localStart": "15:51:47.885",
+    "localEnd": "15:51:47.953",
+    "epochStart": 1796025107885484948,
+    "epochEnd": 1796025107953997975,
+    "mainTimingName": "Render thread",
+    "dropped": 0,
+    "chunkUnionMs": 3.7464,
+    "chunkStageMs": {
+      "lightDrain": 0.1681,
+      "meshDispatch": 0.1348,
+      "renderUploadPass": 0.0021,
+      "chunkData": 3.0394,
+      "packetApply": 3.4414
+    },
+    "vmMs": 0.0,
+    "vmOps": [],
+    "mainWaitMs": 0.0,
+    "mainWaits": [],
+    "mainSamples": []
+  },
+  {
+    "run": "20261130-154909-candidate-efef9",
+    "line": 973,
+    "realSource": "D:\\CodexBuilds\\radar-bench-1129\\transition-spark-r9-1130\\runs\\20261130-154909-candidate-efef9",
+    "terrain": "磁盘已有",
+    "phase": "第一次减速",
+    "routeTick": "57",
+    "frameMs": 69.9976,
+    "diskStreak": true,
+    "localStart": "15:51:47.953",
+    "localEnd": "15:51:48.023",
+    "epochStart": 1796025107953997975,
+    "epochEnd": 1796025108023995399,
+    "mainTimingName": "Render thread",
+    "dropped": 0,
+    "chunkUnionMs": 4.88,
+    "chunkStageMs": {
+      "lightApply": 0.7044,
+      "lightDrain": 1.5061,
+      "meshDispatch": 0.1856,
+      "renderUploadPass": 0.007,
+      "chunkData": 2.5778,
+      "packetApply": 3.1813
+    },
+    "vmMs": 0.1847,
+    "vmOps": [
+      [
+        "jdk.GCPhasePause",
+        "",
+        0.0213
+      ],
+      [
+        "jdk.SafepointBegin",
+        "",
+        0.1606
+      ],
+      [
+        "jdk.ExecuteVMOperation",
+        "ZMarkStartYoung",
+        0.0241
+      ]
+    ],
+    "mainWaitMs": 0.0,
+    "mainWaits": [],
+    "mainSamples": [
+      [
+        "jdk.ExecutionSample",
+        "main",
+        "main",
+        "15:51:47.961",
+        "me.jellysquid.mods.sodium.client.render.chunk.RenderSectionManager.updateChunks:374;me.jellysquid.mods.sodium.client.render.SodiumWorldRenderer.setupTerrain:215;net.minecraft.client.renderer.LevelRenderer.m_194338_:19729;net.minecraft.client.renderer.LevelRenderer.m_109599_:1162;net.minecraft.client.renderer.GameRenderer.m_109089_:1126;net.minecraft.client.renderer.GameRenderer.m_109093_:909;net.minecraft.client.Minecraft.m_91383_:1146;net.minecraft.client.Minecraft.m_91374_:718;net.minecraft.client.main.Main.main:218;java.lang.invoke.LambdaForm$DMH+0x00000000800c1400.194494468.invokeStatic:-1;java.lang.invoke.LambdaForm$MH+0x00000000804cc800.1560391896.invoke:-1;java.lang.invoke.Invokers$Holder.invokeExact_MT:-1;jdk.internal.reflect.DirectMethodHandleAccessor.invokeImpl:154;jdk.internal.reflect.DirectMethodHandleAccessor.invoke:103;java.lang.reflect.Method.invoke:580;net.minecraftforge.fml.loading.targets.CommonLaunchHandler.runTarget:111;net.minecraftforge.fml.loading.targets.CommonLaunchHandler.clientService:99;net.minecraftforge.fml.loading.targets.CommonClientLaunchHandler.lambda$makeService$0:25;net.minecraftforge.fml.loading.targets.CommonClientLaunchHandler$$Lambda+0x000000008071a480.1575488835.run:-1;cpw.mods.modlauncher.LaunchServiceHandlerDecorator.launch:30;cpw.mods.modlauncher.LaunchServiceHandler.launch:53;cpw.mods.modlauncher.LaunchServiceHandler.launch:71;cpw.mods.modlauncher.Launcher.run:108;cpw.mods.modlauncher.Launcher.main:78;cpw.mods.modlauncher.BootstrapLaunchConsumer.accept:26;cpw.mods.modlauncher.BootstrapLaunchConsumer.accept:23;cpw.mods.bootstraplauncher.BootstrapLauncher.main:141"
+      ],
+      [
+        "jdk.ExecutionSample",
+        "main",
+        "main",
+        "15:51:47.996",
+        "xaero.map.region.MapPixel.getPixelColours:107;xaero.map.region.MapBlock.getPixelColour:55;xaero.map.region.MapTileChunk.updateBuffers:97;xaero.map.region.texture.LeafRegionTexture.preUpload:47;xaero.map.MapProcessor.onRenderProcess:476;xaero.map.events.ClientEvents.handleRenderTick:86;xaero.map.events.ClientEventsForge.renderTick:32;xaero.map.events.__ClientEventsForge_renderTick_RenderTickEvent.invoke:-1;net.minecraftforge.eventbus.ASMEventHandler.invoke:73;net.minecraftforge.eventbus.EventBus$$Lambda+0x0000000080f86ad8.169750616.invoke:-1;net.minecraftforge.eventbus.EventBus.post:315;net.minecraftforge.eventbus.EventBus.post:296;net.minecraftforge.event.ForgeEventFactory.onRenderTickEnd:910;net.minecraft.client.Minecraft.m_91383_:1148;net.minecraft.client.Minecraft.m_91374_:718;net.minecraft.client.main.Main.main:218;java.lang.invoke.LambdaForm$DMH+0x00000000800c1400.194494468.invokeStatic:-1;java.lang.invoke.LambdaForm$MH+0x00000000804cc800.1560391896.invoke:-1;java.lang.invoke.Invokers$Holder.invokeExact_MT:-1;jdk.internal.reflect.DirectMethodHandleAccessor.invokeImpl:154;jdk.internal.reflect.DirectMethodHandleAccessor.invoke:103;java.lang.reflect.Method.invoke:580;net.minecraftforge.fml.loading.targets.CommonLaunchHandler.runTarget:111;net.minecraftforge.fml.loading.targets.CommonLaunchHandler.clientService:99;net.minecraftforge.fml.loading.targets.CommonClientLaunchHandler.lambda$makeService$0:25;net.minecraftforge.fml.loading.targets.CommonClientLaunchHandler$$Lambda+0x000000008071a480.1575488835.run:-1;cpw.mods.modlauncher.LaunchServiceHandlerDecorator.launch:30;cpw.mods.modlauncher.LaunchServiceHandler.launch:53;cpw.mods.modlauncher.LaunchServiceHandler.launch:71;cpw.mods.modlauncher.Launcher.run:108;cpw.mods.modlauncher.Launcher.main:78;cpw.mods.modlauncher.BootstrapLaunchConsumer.accept:26;cpw.mods.modlauncher.BootstrapLaunchConsumer.accept:23;cpw.mods.bootstraplauncher.BootstrapLauncher.main:141"
+      ],
+      [
+        "jdk.ExecutionSample",
+        "main",
+        "main",
+        "15:51:48.018",
+        "com.cainiao1053.cbcmoreshells.cannons.dual_cannon.placement.DualCannonBreechPlacementHelper.lambda$getItemPredicate$0:33;com.cainiao1053.cbcmoreshells.cannons.dual_cannon.placement.DualCannonBreechPlacementHelper$$Lambda+0x0000000084738910.1100093598.test:-1;com.simibubi.create.foundation.placement.IPlacementHelper.matchesItem:161;com.simibubi.create.foundation.placement.PlacementHelpers.lambda$checkHelpers$0:106;com.simibubi.create.foundation.placement.PlacementHelpers$$Lambda+0x000000008472e7e0.1668300794.test:-1;java.util.stream.ReferencePipeline$2$1.accept:178;java.util.ArrayList$ArrayListSpliterator.forEachRemaining:1708;java.util.stream.AbstractPipeline.copyInto:509;java.util.stream.AbstractPipeline.wrapAndCopyInto:499;java.util.stream.ReduceOps$ReduceOp.evaluateSequential:921;java.util.stream.AbstractPipeline.evaluate:234;java.util.stream.ReferencePipeline.collect:682;com.simibubi.create.foundation.placement.PlacementHelpers.checkHelpers:107;com.simibubi.create.foundation.placement.PlacementHelpers.tick:68;com.simibubi.create.foundation.events.ClientEvents.onTick:158;com.simibubi.create.foundation.events.__ClientEvents_onTick_ClientTickEvent.invoke:-1;net.minecraftforge.eventbus.ASMEventHandler.invoke:73;net.minecraftforge.eventbus.EventBus$$Lambda+0x0000000080f86ad8.169750616.invoke:-1;net.minecraftforge.eventbus.EventBus.post:315;net.minecraftforge.eventbus.EventBus.post:296;net.minecraftforge.event.ForgeEventFactory.onPostClientTick:940;net.minecraft.client.Minecraft.m_91398_:1875;net.minecraft.client.Minecraft.m_91383_:1112;net.minecraft.client.Minecraft.m_91374_:718;net.minecraft.client.main.Main.main:218;java.lang.invoke.LambdaForm$DMH+0x00000000800c1400.194494468.invokeStatic:-1;java.lang.invoke.LambdaForm$MH+0x00000000804cc800.1560391896.invoke:-1;java.lang.invoke.Invokers$Holder.invokeExact_MT:-1;jdk.internal.reflect.DirectMethodHandleAccessor.invokeImpl:154;jdk.internal.reflect.DirectMethodHandleAccessor.invoke:103;java.lang.reflect.Method.invoke:580;net.minecraftforge.fml.loading.targets.CommonLaunchHandler.runTarget:111;net.minecraftforge.fml.loading.targets.CommonLaunchHandler.clientService:99;net.minecraftforge.fml.loading.targets.CommonClientLaunchHandler.lambda$makeService$0:25;net.minecraftforge.fml.loading.targets.CommonClientLaunchHandler$$Lambda+0x000000008071a480.1575488835.run:-1;cpw.mods.modlauncher.LaunchServiceHandlerDecorator.launch:30;cpw.mods.modlauncher.LaunchServiceHandler.launch:53;cpw.mods.modlauncher.LaunchServiceHandler.launch:71;cpw.mods.modlauncher.Launcher.run:108;cpw.mods.modlauncher.Launcher.main:78;cpw.mods.modlauncher.BootstrapLaunchConsumer.accept:26;cpw.mods.modlauncher.BootstrapLaunchConsumer.accept:23;cpw.mods.bootstraplauncher.BootstrapLauncher.main:141"
+      ]
+    ]
+  },
+  {
+    "run": "20261130-154909-candidate-efef9",
+    "line": 974,
+    "realSource": "D:\\CodexBuilds\\radar-bench-1129\\transition-spark-r9-1130\\runs\\20261130-154909-candidate-efef9",
+    "terrain": "磁盘已有",
+    "phase": "第一次减速",
+    "routeTick": "58",
+    "frameMs": 62.1848,
+    "diskStreak": true,
+    "localStart": "15:51:48.023",
+    "localEnd": "15:51:48.086",
+    "epochStart": 1796025108023995399,
+    "epochEnd": 1796025108086180043,
+    "mainTimingName": "Render thread",
+    "dropped": 0,
+    "chunkUnionMs": 6.9981,
+    "chunkStageMs": {
+      "lightApply": 0.8236,
+      "lightDrain": 2.5813,
+      "meshDispatch": 0.0864,
+      "renderUploadPass": 0.0047,
+      "chunkData": 3.7703,
+      "packetApply": 4.3257
+    },
+    "vmMs": 0.0,
+    "vmOps": [],
+    "mainWaitMs": 0.0,
+    "mainWaits": [],
+    "mainSamples": [
+      [
+        "jdk.ExecutionSample",
+        "main",
+        "main",
+        "15:51:48.074",
+        "com.yourname.radaraddon.client.TrackEffects.clientTick:286;com.yourname.radaraddon.client.__TrackEffects_clientTick_ClientTickEvent.invoke:-1;net.minecraftforge.eventbus.ASMEventHandler.invoke:73;net.minecraftforge.eventbus.EventBus$$Lambda+0x0000000080f86ad8.169750616.invoke:-1;net.minecraftforge.eventbus.EventBus.post:315;net.minecraftforge.eventbus.EventBus.post:296;net.minecraftforge.event.ForgeEventFactory.onPreClientTick:935;net.minecraft.client.Minecraft.m_91398_:1745;net.minecraft.client.Minecraft.m_91383_:1112;net.minecraft.client.Minecraft.m_91374_:718;net.minecraft.client.main.Main.main:218;java.lang.invoke.LambdaForm$DMH+0x00000000800c1400.194494468.invokeStatic:-1;java.lang.invoke.LambdaForm$MH+0x00000000804cc800.1560391896.invoke:-1;java.lang.invoke.Invokers$Holder.invokeExact_MT:-1;jdk.internal.reflect.DirectMethodHandleAccessor.invokeImpl:154;jdk.internal.reflect.DirectMethodHandleAccessor.invoke:103;java.lang.reflect.Method.invoke:580;net.minecraftforge.fml.loading.targets.CommonLaunchHandler.runTarget:111;net.minecraftforge.fml.loading.targets.CommonLaunchHandler.clientService:99;net.minecraftforge.fml.loading.targets.CommonClientLaunchHandler.lambda$makeService$0:25;net.minecraftforge.fml.loading.targets.CommonClientLaunchHandler$$Lambda+0x000000008071a480.1575488835.run:-1;cpw.mods.modlauncher.LaunchServiceHandlerDecorator.launch:30;cpw.mods.modlauncher.LaunchServiceHandler.launch:53;cpw.mods.modlauncher.LaunchServiceHandler.launch:71;cpw.mods.modlauncher.Launcher.run:108;cpw.mods.modlauncher.Launcher.main:78;cpw.mods.modlauncher.BootstrapLaunchConsumer.accept:26;cpw.mods.modlauncher.BootstrapLaunchConsumer.accept:23;cpw.mods.bootstraplauncher.BootstrapLauncher.main:141"
+      ]
+    ]
+  },
+  {
+    "run": "20261130-154909-candidate-efef9",
+    "line": 975,
+    "realSource": "D:\\CodexBuilds\\radar-bench-1129\\transition-spark-r9-1130\\runs\\20261130-154909-candidate-efef9",
+    "terrain": "磁盘已有",
+    "phase": "第一次减速",
+    "routeTick": "59",
+    "frameMs": 83.3979,
+    "diskStreak": true,
+    "localStart": "15:51:48.086",
+    "localEnd": "15:51:48.169",
+    "epochStart": 1796025108086180043,
+    "epochEnd": 1796025108169577733,
+    "mainTimingName": "Render thread",
+    "dropped": 0,
+    "chunkUnionMs": 5.9263,
+    "chunkStageMs": {
+      "lightApply": 0.4968,
+      "lightDrain": 1.5097,
+      "meshDispatch": 0.0938,
+      "renderUploadPass": 0.0048,
+      "chunkData": 3.8936,
+      "packetApply": 4.318
+    },
+    "vmMs": 0.0,
+    "vmOps": [],
+    "mainWaitMs": 0.0,
+    "mainWaits": [],
+    "mainSamples": [
+      [
+        "jdk.ExecutionSample",
+        "main",
+        "main",
+        "15:51:48.149",
+        "rbasamoyai.createbigcannons.effects.CBCScreenShakeHandler.getRestitution:61;rbasamoyai.ritchiesprojectilelib.effects.screen_shake.ModScreenShakeHandler$Impl.tick:40;rbasamoyai.ritchiesprojectilelib.effects.screen_shake.RPLScreenShakeHandlerClient.tick:30;rbasamoyai.ritchiesprojectilelib.RPLClient.onEndClientGameTick:19;rbasamoyai.ritchiesprojectilelib.forge.RPLForgeClient.onClientGameTick:24;rbasamoyai.ritchiesprojectilelib.forge.RPLForgeClient$$Lambda+0x000000008131aad0.588584901.accept:-1;net.minecraftforge.eventbus.EventBus.doCastFilter:260;net.minecraftforge.eventbus.EventBus.lambda$addListener$11:252;net.minecraftforge.eventbus.EventBus$$Lambda+0x000000008092c240.1333910809.invoke:-1;net.minecraftforge.eventbus.EventBus$$Lambda+0x0000000080f86ad8.169750616.invoke:-1;net.minecraftforge.eventbus.EventBus.post:315;net.minecraftforge.eventbus.EventBus.post:296;net.minecraftforge.event.ForgeEventFactory.onPostClientTick:940;net.minecraft.client.Minecraft.m_91398_:1875;net.minecraft.client.Minecraft.m_91383_:1112;net.minecraft.client.Minecraft.m_91374_:718;net.minecraft.client.main.Main.main:218;java.lang.invoke.LambdaForm$DMH+0x00000000800c1400.194494468.invokeStatic:-1;java.lang.invoke.LambdaForm$MH+0x00000000804cc800.1560391896.invoke:-1;java.lang.invoke.Invokers$Holder.invokeExact_MT:-1;jdk.internal.reflect.DirectMethodHandleAccessor.invokeImpl:154;jdk.internal.reflect.DirectMethodHandleAccessor.invoke:103;java.lang.reflect.Method.invoke:580;net.minecraftforge.fml.loading.targets.CommonLaunchHandler.runTarget:111;net.minecraftforge.fml.loading.targets.CommonLaunchHandler.clientService:99;net.minecraftforge.fml.loading.targets.CommonClientLaunchHandler.lambda$makeService$0:25;net.minecraftforge.fml.loading.targets.CommonClientLaunchHandler$$Lambda+0x000000008071a480.1575488835.run:-1;cpw.mods.modlauncher.LaunchServiceHandlerDecorator.launch:30;cpw.mods.modlauncher.LaunchServiceHandler.launch:53;cpw.mods.modlauncher.LaunchServiceHandler.launch:71;cpw.mods.modlauncher.Launcher.run:108;cpw.mods.modlauncher.Launcher.main:78;cpw.mods.modlauncher.BootstrapLaunchConsumer.accept:26;cpw.mods.modlauncher.BootstrapLaunchConsumer.accept:23;cpw.mods.bootstraplauncher.BootstrapLauncher.main:141"
+      ]
+    ]
+  },
+  {
+    "run": "20261130-154909-candidate-efef9",
+    "line": 976,
+    "realSource": "D:\\CodexBuilds\\radar-bench-1129\\transition-spark-r9-1130\\runs\\20261130-154909-candidate-efef9",
+    "terrain": "磁盘已有",
+    "phase": "第一次减速",
+    "routeTick": "61",
+    "frameMs": 52.355,
+    "diskStreak": true,
+    "localStart": "15:51:48.169",
+    "localEnd": "15:51:48.221",
+    "epochStart": 1796025108169577733,
+    "epochEnd": 1796025108221932602,
+    "mainTimingName": "Render thread",
+    "dropped": 0,
+    "chunkUnionMs": 0.5954,
+    "chunkStageMs": {
+      "lightDrain": 0.4659,
+      "meshDispatch": 0.1239,
+      "renderUploadPass": 0.0056
+    },
+    "vmMs": 0.0,
+    "vmOps": [],
+    "mainWaitMs": 0.0,
+    "mainWaits": [],
+    "mainSamples": [
+      [
+        "jdk.ExecutionSample",
+        "main",
+        "main",
+        "15:51:48.217",
+        "com.simibubi.create.foundation.placement.PlacementHelpers.lambda$checkHelpers$0:106;com.simibubi.create.foundation.placement.PlacementHelpers$$Lambda+0x000000008472e7e0.1668300794.test:-1;java.util.stream.ReferencePipeline$2$1.accept:178;java.util.ArrayList$ArrayListSpliterator.forEachRemaining:1708;java.util.stream.AbstractPipeline.copyInto:509;java.util.stream.AbstractPipeline.wrapAndCopyInto:499;java.util.stream.ReduceOps$ReduceOp.evaluateSequential:921;java.util.stream.AbstractPipeline.evaluate:234;java.util.stream.ReferencePipeline.collect:682;com.simibubi.create.foundation.placement.PlacementHelpers.checkHelpers:107;com.simibubi.create.foundation.placement.PlacementHelpers.tick:68;com.simibubi.create.foundation.events.ClientEvents.onTick:158;com.simibubi.create.foundation.events.__ClientEvents_onTick_ClientTickEvent.invoke:-1;net.minecraftforge.eventbus.ASMEventHandler.invoke:73;net.minecraftforge.eventbus.EventBus$$Lambda+0x0000000080f86ad8.169750616.invoke:-1;net.minecraftforge.eventbus.EventBus.post:315;net.minecraftforge.eventbus.EventBus.post:296;net.minecraftforge.event.ForgeEventFactory.onPostClientTick:940;net.minecraft.client.Minecraft.m_91398_:1875;net.minecraft.client.Minecraft.m_91383_:1112;net.minecraft.client.Minecraft.m_91374_:718;net.minecraft.client.main.Main.main:218;java.lang.invoke.LambdaForm$DMH+0x00000000800c1400.194494468.invokeStatic:-1;java.lang.invoke.LambdaForm$MH+0x00000000804cc800.1560391896.invoke:-1;java.lang.invoke.Invokers$Holder.invokeExact_MT:-1;jdk.internal.reflect.DirectMethodHandleAccessor.invokeImpl:154;jdk.internal.reflect.DirectMethodHandleAccessor.invoke:103;java.lang.reflect.Method.invoke:580;net.minecraftforge.fml.loading.targets.CommonLaunchHandler.runTarget:111;net.minecraftforge.fml.loading.targets.CommonLaunchHandler.clientService:99;net.minecraftforge.fml.loading.targets.CommonClientLaunchHandler.lambda$makeService$0:25;net.minecraftforge.fml.loading.targets.CommonClientLaunchHandler$$Lambda+0x000000008071a480.1575488835.run:-1;cpw.mods.modlauncher.LaunchServiceHandlerDecorator.launch:30;cpw.mods.modlauncher.LaunchServiceHandler.launch:53;cpw.mods.modlauncher.LaunchServiceHandler.launch:71;cpw.mods.modlauncher.Launcher.run:108;cpw.mods.modlauncher.Launcher.main:78;cpw.mods.modlauncher.BootstrapLaunchConsumer.accept:26;cpw.mods.modlauncher.BootstrapLaunchConsumer.accept:23;cpw.mods.bootstraplauncher.BootstrapLauncher.main:141"
+      ],
+      [
+        "jdk.ExecutionSample",
+        "main",
+        "main",
+        "15:51:48.172",
+        "it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap.remove:308;it.unimi.dsi.fastutil.longs.Long2ObjectFunctions$SynchronizedFunction.remove:280;net.minecraft.world.level.lighting.LayerLightSectionStorage.m_284542_:230;net.minecraft.world.level.lighting.LightEngine.m_284203_:124;net.minecraft.world.level.lighting.LevelLightEngine.m_284126_:148;net.minecraft.client.multiplayer.ClientPacketListener.m_285673_:749;net.minecraft.client.multiplayer.ClientPacketListener$$Lambda+0x00000000847ff0d0.616263153.run:-1;net.minecraft.client.multiplayer.ClientLevel.m_194141_:199;net.minecraft.client.renderer.LevelRenderer.m_109599_:1122;net.minecraft.client.renderer.GameRenderer.m_109089_:1126;net.minecraft.client.renderer.GameRenderer.m_109093_:909;net.minecraft.client.Minecraft.m_91383_:1146;net.minecraft.client.Minecraft.m_91374_:718;net.minecraft.client.main.Main.main:218;java.lang.invoke.LambdaForm$DMH+0x00000000800c1400.194494468.invokeStatic:-1;java.lang.invoke.LambdaForm$MH+0x00000000804cc800.1560391896.invoke:-1;java.lang.invoke.Invokers$Holder.invokeExact_MT:-1;jdk.internal.reflect.DirectMethodHandleAccessor.invokeImpl:154;jdk.internal.reflect.DirectMethodHandleAccessor.invoke:103;java.lang.reflect.Method.invoke:580;net.minecraftforge.fml.loading.targets.CommonLaunchHandler.runTarget:111;net.minecraftforge.fml.loading.targets.CommonLaunchHandler.clientService:99;net.minecraftforge.fml.loading.targets.CommonClientLaunchHandler.lambda$makeService$0:25;net.minecraftforge.fml.loading.targets.CommonClientLaunchHandler$$Lambda+0x000000008071a480.1575488835.run:-1;cpw.mods.modlauncher.LaunchServiceHandlerDecorator.launch:30;cpw.mods.modlauncher.LaunchServiceHandler.launch:53;cpw.mods.modlauncher.LaunchServiceHandler.launch:71;cpw.mods.modlauncher.Launcher.run:108;cpw.mods.modlauncher.Launcher.main:78;cpw.mods.modlauncher.BootstrapLaunchConsumer.accept:26;cpw.mods.modlauncher.BootstrapLaunchConsumer.accept:23;cpw.mods.bootstraplauncher.BootstrapLauncher.main:141"
+      ]
+    ]
+  },
+  {
+    "run": "20261130-154909-candidate-efef9",
+    "line": 977,
+    "realSource": "D:\\CodexBuilds\\radar-bench-1129\\transition-spark-r9-1130\\runs\\20261130-154909-candidate-efef9",
+    "terrain": "磁盘已有",
+    "phase": "第一次减速",
+    "routeTick": "62",
+    "frameMs": 55.6411,
+    "diskStreak": true,
+    "localStart": "15:51:48.221",
+    "localEnd": "15:51:48.277",
+    "epochStart": 1796025108221932602,
+    "epochEnd": 1796025108277573562,
+    "mainTimingName": "Render thread",
+    "dropped": 0,
+    "chunkUnionMs": 7.8648,
+    "chunkStageMs": {
+      "lightApply": 0.3047,
+      "lightDrain": 1.0552,
+      "meshDispatch": 0.0854,
+      "renderUploadPass": 0.0058,
+      "chunkData": 6.1271,
+      "packetApply": 6.7184
+    },
+    "vmMs": 0.0,
+    "vmOps": [],
+    "mainWaitMs": 0.0,
+    "mainWaits": [],
+    "mainSamples": [
+      [
+        "jdk.ExecutionSample",
+        "main",
+        "main",
+        "15:51:48.273",
+        "it.unimi.dsi.fastutil.objects.Object2ReferenceOpenHashMap$MapIterator.nextEntry:636;it.unimi.dsi.fastutil.objects.Object2ReferenceOpenHashMap$ValueIterator.next:1137;rbasamoyai.ritchiesprojectilelib.effects.screen_shake.RPLScreenShakeHandlerClient.tick:29;rbasamoyai.ritchiesprojectilelib.RPLClient.onEndClientGameTick:19;rbasamoyai.ritchiesprojectilelib.forge.RPLForgeClient.onClientGameTick:24;rbasamoyai.ritchiesprojectilelib.forge.RPLForgeClient$$Lambda+0x000000008131aad0.588584901.accept:-1;net.minecraftforge.eventbus.EventBus.doCastFilter:260;net.minecraftforge.eventbus.EventBus.lambda$addListener$11:252;net.minecraftforge.eventbus.EventBus$$Lambda+0x000000008092c240.1333910809.invoke:-1;net.minecraftforge.eventbus.EventBus$$Lambda+0x0000000080f86ad8.169750616.invoke:-1;net.minecraftforge.eventbus.EventBus.post:315;net.minecraftforge.eventbus.EventBus.post:296;net.minecraftforge.event.ForgeEventFactory.onPostClientTick:940;net.minecraft.client.Minecraft.m_91398_:1875;net.minecraft.client.Minecraft.m_91383_:1112;net.minecraft.client.Minecraft.m_91374_:718;net.minecraft.client.main.Main.main:218;java.lang.invoke.LambdaForm$DMH+0x00000000800c1400.194494468.invokeStatic:-1;java.lang.invoke.LambdaForm$MH+0x00000000804cc800.1560391896.invoke:-1;java.lang.invoke.Invokers$Holder.invokeExact_MT:-1;jdk.internal.reflect.DirectMethodHandleAccessor.invokeImpl:154;jdk.internal.reflect.DirectMethodHandleAccessor.invoke:103;java.lang.reflect.Method.invoke:580;net.minecraftforge.fml.loading.targets.CommonLaunchHandler.runTarget:111;net.minecraftforge.fml.loading.targets.CommonLaunchHandler.clientService:99;net.minecraftforge.fml.loading.targets.CommonClientLaunchHandler.lambda$makeService$0:25;net.minecraftforge.fml.loading.targets.CommonClientLaunchHandler$$Lambda+0x000000008071a480.1575488835.run:-1;cpw.mods.modlauncher.LaunchServiceHandlerDecorator.launch:30;cpw.mods.modlauncher.LaunchServiceHandler.launch:53;cpw.mods.modlauncher.LaunchServiceHandler.launch:71;cpw.mods.modlauncher.Launcher.run:108;cpw.mods.modlauncher.Launcher.main:78;cpw.mods.modlauncher.BootstrapLaunchConsumer.accept:26;cpw.mods.modlauncher.BootstrapLaunchConsumer.accept:23;cpw.mods.bootstraplauncher.BootstrapLauncher.main:141"
+      ]
+    ]
+  },
+  {
+    "run": "20261130-160811-candidate-cbe81",
+    "line": 2545,
+    "realSource": "D:\\CodexBuilds\\radar-bench-1129\\transition-spark-r9-1130\\runs\\20261130-160811-candidate-cbe81",
+    "terrain": "已驻留",
+    "phase": "第一次加速",
+    "routeTick": "434",
+    "frameMs": 137.1272,
+    "diskStreak": false,
+    "localStart": "16:11:06.446",
+    "localEnd": "16:11:06.584",
+    "epochStart": 1796026266446981943,
+    "epochEnd": 1796026266584109242,
+    "mainTimingName": "Render thread",
+    "dropped": 0,
+    "chunkUnionMs": 0.1543,
+    "chunkStageMs": {
+      "lightDrain": 0.0008,
+      "meshDispatch": 0.1382,
+      "renderUploadPass": 0.0153
+    },
+    "vmMs": 69.7555,
+    "vmOps": [
+      [
+        "jdk.ExecuteVMOperation",
+        "HandshakeAllThreads",
+        0.7686
+      ],
+      [
+        "jdk.ExecuteVMOperation",
+        "ZMarkFlushOperation",
+        0.0002
+      ],
+      [
+        "jdk.ExecuteVMOperation",
+        "HandshakeAllThreads",
+        18.8662
+      ],
+      [
+        "jdk.ExecuteVMOperation",
+        "ZMarkFlushOperation",
+        0.0006
+      ],
+      [
+        "jdk.ExecuteVMOperation",
+        "HandshakeAllThreads",
+        0.2964
+      ],
+      [
+        "jdk.ExecuteVMOperation",
+        "ZMarkFlushOperation",
+        0.0002
+      ],
+      [
+        "jdk.SafepointBegin",
+        "",
+        0.1213
+      ],
+      [
+        "jdk.ExecuteVMOperation",
+        "ZMarkEndYoung",
+        0.0192
+      ],
+      [
+        "jdk.SafepointBegin",
+        "",
+        4.2978
+      ],
+      [
+        "jdk.ExecuteVMOperation",
+        "ZRelocateStartYoung",
+        0.0135
+      ],
+      [
+        "jdk.SafepointBegin",
+        "",
+        2.2333
+      ],
+      [
+        "jdk.GCPhasePause",
+        "",
+        0.0167
+      ],
+      [
+        "jdk.GCPhasePause",
+        "",
+        0.0114
+      ],
+      [
+        "jdk.ExecuteVMOperation",
+        "JFRCheckpoint",
+        0.2584
+      ],
+      [
+        "jdk.SafepointBegin",
+        "",
+        24.1461
+      ],
+      [
+        "jdk.ExecuteVMOperation",
+        "ZMarkStartYoung",
+        0.0166
+      ],
+      [
+        "jdk.SafepointBegin",
+        "",
+        18.7171
+      ],
+      [
+        "jdk.GCPhasePause",
+        "",
+        0.014
+      ]
+    ],
+    "mainWaitMs": 21.0917,
+    "mainWaits": [
+      [
+        "jdk.ZAllocationStall",
+        "",
+        21.0917,
+        "net.minecraft.world.phys.Vec3.m_82520_:96;net.minecraft.world.phys.Vec3.m_82549_:92;net.minecraft.util.CubicSampler.m_130038_:39;net.minecraft.client.multiplayer.ClientLevel.m_171660_:627;net.minecraft.client.renderer.LevelRenderer.m_202423_:1783;net.minecraft.client.renderer.LevelRenderer.m_109599_:1155;net.minecraft.client.renderer.GameRenderer.m_109089_:1126;net.minecraft.client.renderer.GameRenderer.m_109093_:909;net.minecraft.client.Minecraft.m_91383_:1146;net.minecraft.client.Minecraft.m_91374_:718;net.minecraft.client.main.Main.main:218;java.lang.invoke.LambdaForm$DMH+0x00000000800c1400.194494468.invokeStatic:-1;java.lang.invoke.LambdaForm$MH+0x00000000804ca800.1560391896.invoke:-1;java.lang.invoke.Invokers$Holder.invokeExact_MT:-1;jdk.internal.reflect.DirectMethodHandleAccessor.invokeImpl:154;jdk.internal.reflect.DirectMethodHandleAccessor.invoke:103;java.lang.reflect.Method.invoke:580;net.minecraftforge.fml.loading.targets.CommonLaunchHandler.runTarget:111;net.minecraftforge.fml.loading.targets.CommonLaunchHandler.clientService:99;net.minecraftforge.fml.loading.targets.CommonClientLaunchHandler.lambda$makeService$0:25;net.minecraftforge.fml.loading.targets.CommonClientLaunchHandler$$Lambda+0x00000000807166c8.2122462642.run:-1;cpw.mods.modlauncher.LaunchServiceHandlerDecorator.launch:30;cpw.mods.modlauncher.LaunchServiceHandler.launch:53;cpw.mods.modlauncher.LaunchServiceHandler.launch:71;cpw.mods.modlauncher.Launcher.run:108;cpw.mods.modlauncher.Launcher.main:78;cpw.mods.modlauncher.BootstrapLaunchConsumer.accept:26;cpw.mods.modlauncher.BootstrapLaunchConsumer.accept:23;cpw.mods.bootstraplauncher.BootstrapLauncher.main:141"
+      ]
+    ],
+    "mainSamples": []
+  }
+]

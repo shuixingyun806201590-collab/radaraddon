@@ -1,0 +1,7 @@
+start	end	kind	id	thread	osThread	detail	stack
+1796024658697281100	1796024659007545300	jdk.GarbageCollection	0	null	ZDriverMinor	ZGC Minor,Allocation Rate	
+1796024658784717800	1796024658788120000	jdk.ExecuteVMOperation	0	null	VM Thread	HandshakeAllThreads	
+1796024658788149500	1796024658811365300	jdk.ExecuteVMOperation	0	null	VM Thread	ZRendezvousGCThreads	
+1796024658852193200	1796024658866937900	jdk.SafepointBegin	0	null	VM Thread		
+1796024658866941500	1796024658885470600	jdk.ExecuteVMOperation	0	null	VM Thread	CleanClassLoaderDataMetaspaces	
+1796024641088676900	1796024659826675600	jdk.GarbageCollection	0	null	ZDriverMajor	ZGC Major,CodeCache GC Threshold	
