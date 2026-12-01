@@ -1,0 +1,67 @@
+{
+  "source": "d3c0f6f5fba1e7b5dd48f3989279f17fefa5b9af",
+  "baseline": "9af2e46cbc8efcf6e3081482cd056a4117dc1773",
+  "channels": {
+    "crew": 12,
+    "crew_registrations": 14,
+    "main_unchanged": 380,
+    "main_literal_registrations_unchanged": 251,
+    "ext_unchanged": 15,
+    "rcws_unchanged": 3
+  },
+  "artifact": "C:\\Users\\3k9s\\.codex\\build-cache\\radar-import-1201\\candidates\\crew-radar-d3c0f6f5f.jar",
+  "sha256": "e0b0a85be83e1edfa55e3b98a2f7ce7980cd12a88caa0fe5cf6be885045065dd",
+  "bytes": 100964051,
+  "dirty": false,
+  "sealed": [
+    "r",
+    "p",
+    "f"
+  ],
+  "plain_core_work_classes": false,
+  "validation": {
+    "production_memory_cue_nbt_packets_beam_math": 11495,
+    "unchanged_service_query_bridge_with_explicit_boundaries": 43,
+    "service_mutants_rejected": 3,
+    "unchanged_native_launch_with_explicit_boundaries": 5766,
+    "native_mutants_rejected": 3,
+    "production_fleet_groups_receipts_magazines": 2268,
+    "production_existing_status_packets": 65544,
+    "crew_rules": 531,
+    "compileJava": "PASS",
+    "reobfJar": "PASS",
+    "sealCores": "PASS",
+    "jar_identity_classes_resources": "PASS",
+    "independent_review": "NOT RUN",
+    "runtime": "NOT RUN",
+    "deployment": "NOT DEPLOYED"
+  },
+  "scope": "Physical unbound crew-turret antennas: measured search contacts, paginated selection, STT with actual beam and local heading servo API, source revision and source identity, real RF emitter registration. Fleet catalog airDefense radar rounds get exact cue and delayed launch validity; original ammo, seeker and lid remain native.",
+  "test_limits": "The production-class test uses real project dependencies/NBT/codecs. The service fixture substitutes MC/VS, queryFrom, ingestion/RF kernel, antenna motors, emitter sinks and NBT UUID conversion; its actual vehicleFrame query glue and CrewRadar/CrewRadarLaunch methods are unchanged. Native-launch fixtures substitute entity generation, serialization and world/geometry/seeker boundaries. These do not prove Forge timing, real RF, VS physics, optics, actual projectiles or rendered GUI.",
+  "commands": [
+    "gradlew.bat --no-daemon reobfJar --offline",
+    "javac/java with project classpath: CrewRadarTest / com.yourname.radaraddon.fleet.CrewFleetFireTest / CrewAmmoPacketsTest",
+    "python -X utf8 tools/ai/test_crew_radar_service.py",
+    "python -X utf8 tools/ai/test_crew_fleet_launch.py",
+    "python -X utf8 tools/ai/test_crew_rules.py"
+  ],
+  "mutants": [
+    "accept old antenna epoch",
+    "steal antenna bound to original console",
+    "world azimuth sent directly to local servo",
+    "accepted lid counted as fired",
+    "CBC plus actor advance twice in one tick",
+    "automatic writer bypasses crew hold"
+  ],
+  "runtime_pending": [
+    "actual moving/nested VS turret antenna feed and dish/servo",
+    "real RF range/clutter/occlusion/jamming and ARM/RWR interactions",
+    "all radar-round native release and subsequent seeker/datalink flight",
+    "power loss/contact loss during real hatch/cap animation and reload",
+    "client GUI scales/keys/seat transitions/multiplayer/dedicated server",
+    "all earlier platform weapon and vehicle lifecycle runtime cases"
+  ],
+  "known_scope": "Requires an unbound feed-equipped antenna in an automatic crew turret. Bound original consoles retain ownership. This phase hands vehicle locks to catalog radar airDefense rounds only; original IR/EO/ARM/laser/GPS remain unchanged. No-crew-radar launches retain the original native path.",
+  "goal": "ACTIVE: legacy Procedure and modular launcher families, other sensor/guidance handoffs, full combat feedback, and full runtime acceptance remain.",
+  "workspace_check": "Same 6 baseline failures: experience INDEX budget, cloud-review broken link and four unrelated oversized lessons."
+}
