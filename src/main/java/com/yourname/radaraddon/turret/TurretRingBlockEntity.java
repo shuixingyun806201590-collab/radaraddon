@@ -68,6 +68,11 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 	/** P1b: the turret's live blocks (TurretFrames): real blocks left in the world, by position. Saved and synced. */
 	private List<BlockPos> live = List.of();
 	private boolean toggleNextTick;
+    private final com.yourname.radaraddon.crew.CrewTurretOccupancy crewOccupancy = new com.yourname.radaraddon.crew.CrewTurretOccupancy();
+    /** Latched for seat-equipped vehicles, including when their last seat is destroyed. */
+    private boolean crewAutomatic;
+    private long crewReadyAt = Long.MIN_VALUE, crewEmptyAt = Long.MIN_VALUE, crewRetryAt = Long.MIN_VALUE;
+
 	private boolean assembleNextTick;
 	@Nullable
 	private UUID toggleBy;
@@ -901,6 +906,30 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 		}
 	}
 
+    /** Occupied crew seats replace clicks/redstone on crew-equipped turrets; the existing safe stow path does the work. */
+    private void crewTick(ServerLevel sl) {
+        long now = sl.getGameTime();
+        if (crewReadyAt == Long.MIN_VALUE) crewReadyAt = now + TurretCrewRules.LOAD_GRACE;
+        boolean occupied = crewOccupancy.occupied(sl, this);
+        if (!crewAutomatic && (occupied || crewOccupancy.hasSeats())) {
+            crewAutomatic = true;
+            setChanged();
+        }
+        if (occupied) crewEmptyAt = Long.MIN_VALUE;
+        else if (crewEmptyAt == Long.MIN_VALUE) crewEmptyAt = now;
+        boolean known = occupied || crewOccupancy.known() && now >= crewReadyAt && (!active || part() != null);
+        int action = TurretCrewRules.action(crewAutomatic, known, occupied, active, stowing,
+                crewEmptyAt == Long.MIN_VALUE ? 0 : now - crewEmptyAt);
+        if (action == TurretCrewRules.CANCEL_STOW) {
+            stowing = false;
+            if (servo != null) servo.setTarget(0, servo.value(0));
+            commanded();
+        } else if ((action == TurretCrewRules.ASSEMBLE || action == TurretCrewRules.STOW) && now >= crewRetryAt) {
+            crewRetryAt = now + 40; // failed assembly/blocked restoration must not retry every tick
+            toggle(null);
+        }
+    }
+
 	// ---- tick -----------------------------------------------------------------------------------------------------------
 
 	@Override
@@ -909,6 +938,12 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 		if (level == null || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) {
 			return;
 		}
+        if (level instanceof ServerLevel sl) crewTick(sl);
+        if (crewAutomatic) { // ignore both edges of a powered ring and manual clicks while seats own its lifecycle
+            toggleNextTick = false;
+            toggleBy = null;
+            assembleNextTick = false;
+        }
 		if (toggleNextTick && level instanceof ServerLevel sl) {
 			toggleNextTick = false;
 			toggle(toggleBy == null ? null : sl.getServer().getPlayerList().getPlayer(toggleBy));
@@ -1030,6 +1065,7 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 			compound.put(NBT_YAW, t);
 		}
 		compound.putBoolean(NBT_STOW, stowing);
+        compound.putBoolean("TurretCrewAutomatic", crewAutomatic);
 		compound.putInt(NBT_LOST, lost);
 		if (!clientPacket && ballastMass > 0.0) {
 			compound.putDouble(NBT_BALLAST_MASS, ballastMass);
@@ -1081,6 +1117,7 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 		partId = compound.hasUUID(NBT_PART) ? compound.getUUID(NBT_PART) : null;
 		active = compound.getBoolean(NBT_ACTIVE) && partId != null;
 		stowing = active && compound.getBoolean(NBT_STOW);
+        crewAutomatic = compound.getBoolean("TurretCrewAutomatic");
 		lost = active ? compound.getInt(NBT_LOST) : 0;
 		if (!clientPacket) {
 			// P5: an old save has none of these - no load until the turret is stowed and activated again

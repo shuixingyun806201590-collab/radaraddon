@@ -19,6 +19,7 @@ final class CrewGunSession {
     int fireSeen, ammoSeen;
     long pendingSince = Long.MIN_VALUE;
     boolean wantHe;
+    long ammoRequestAt = Long.MIN_VALUE;
     int lastState = -1;
     /** The gun's owner last tick: the crew leaving our AI's gun hands it back without a stop (the AI writes next tick). */
     int lastOwner = CrewGunRules.OWNER_FREE;

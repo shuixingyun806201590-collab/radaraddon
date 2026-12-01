@@ -91,6 +91,14 @@ public interface CrewGunBackend {
     /** The next round loaded is HE (true) or AP. */
     void he(ServerLevel level, Object ship, boolean he);
 
+    /** Whether this gun exposes the crew AP / HE selection. Read-only, without claiming the gun. */
+    default boolean supportsAmmoSelection(ServerLevel level, Object ship) { return false; }
+
+    default boolean selectedHe(ServerLevel level, Object ship) { return false; }
+
+    /** Once ramming starts, selecting a different round is forbidden until a shot leaves. */
+    default boolean ammoLocked(ServerLevel level, Object ship) { return readout(level, ship).loaded(); }
+
     /** State for the sight's display. */
     CrewGunReadout readout(ServerLevel level, Object ship);
 

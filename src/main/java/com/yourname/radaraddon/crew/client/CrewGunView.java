@@ -130,6 +130,11 @@ public final class CrewGunView {
     }
 
     @Nullable
+    public static boolean statusFresh() {
+        Minecraft mc = Minecraft.getInstance();
+        return last != null && mc.level != null && mc.level.getGameTime() >= lastAt && mc.level.getGameTime() - lastAt <= STATUS_FRESH;
+    }
+
     public static CrewGunStatusPacket status() {
         return last;
     }

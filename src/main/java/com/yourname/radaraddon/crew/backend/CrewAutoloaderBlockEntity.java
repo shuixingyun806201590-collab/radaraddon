@@ -79,6 +79,45 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
     /** The cycle (server-authoritative; the client copy drives the parts). */
     int phase = CrewAutoloaderRules.IDLE, ticks, selectTicks = 1, under, cell = -1;
     boolean he;
+    private boolean crewChoice;
+    public boolean selectedHe() { return he; }
+    private final com.yourname.radaraddon.crew.CrewAmmoLock ammoLock = new com.yourname.radaraddon.crew.CrewAmmoLock(); // persisted across aborts, stowing and reload; only firing releases it
+    public boolean ammoLocked() { return ammoLock.locked(); }
+    private void shotFired() {
+        if (!ammoLock.locked()) return;
+        ammoLock.fired();
+        setChanged(); sync();
+    }
+    /** Called by the existing CBC projectile-shot bridge, including hand/TAOV firing of a CBC mount. */
+    public static void onProjectileShot(Object gun) {
+        if (gun == null) return;
+        var openLoader = forGun(gun);
+        if (openLoader != null) openLoader.shotFired();
+        for (var entry : BY_RING.entrySet()) {
+            var be = entry.getValue();
+            var ring = entry.getKey();
+            if (ring == null || be == null || be.isRemoved() || !be.ammoLocked()) continue;
+            var trunnion = TurretGunPort.gun(ring);
+            if (trunnion != null && trunnion.gun() == gun) be.shotFired();
+        }
+    }
+
+    public boolean chooseHe(boolean value) {
+        if (ammoLock.locked()) return false;
+        if (value == he && crewChoice) return true;
+        crewChoice = true;
+        he = value;
+        if (busy() && !aborted) {
+            aborted = true;
+            if (phase == CrewAutoloaderRules.SELECT) carDeg = CrewAutoloaderRules.carouselAt(carFrom, carDelta, ticks, selectTicks);
+            if (phase == CrewAutoloaderRules.ALIGN) headDeg = headAt(ticks);
+            enter(CrewAutoloaderRules.raised(phase) ? CrewAutoloaderRules.LOWER_CASSETTE : CrewAutoloaderRules.RETURN);
+        }
+        setChanged(); sync();
+        return true;
+    }
+    public static CrewAutoloaderBlockEntity forGun(Object gun) { return servesGun(gun) ? BY_GUN.get(gun) : null; }
+
     /** In a ram phase: the phase tick the breech took the round (-1: not yet); ram attempts this phase (one log line per series). */
     int ramAt = -1, tries;
     double angle = CrewAutoloaderRules.LOAD_ANGLE;
@@ -198,10 +237,7 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
     /** The gunner chose AP / HE (the next cycle turns to that kind). */
     public static void wantHe(@Nullable TurretRingBlockEntity ring, boolean he) {
         CrewAutoloaderBlockEntity be = of(ring);
-        if (be != null && be.he != he) {
-            be.he = he;
-            be.setChanged();
-        }
+        if (be != null) be.chooseHe(he);
     }
 
     public boolean busy() {
@@ -269,6 +305,7 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
         if (gun != null) {
             long sh = gun.shots();                                          // T-90: a shot -> the stub goes out through the hatch
             if (shotsSeen >= 0 && sh > shotsSeen) {
+                shotFired();
                 if (qb != null) {
                     openPending = true;                                     // the breech opens and throws the case (below)
                 } else {
@@ -359,6 +396,7 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
             boolean charge = r[1] == CrewAutoloaderRules.A_RAM_CHARGE;
             if (qb != null ? ramOpen(qb, port, ring, charge ? chargeCell() : cell, charge) : ram(port, ring, charge ? chargeCell() : cell, charge)) {
                 ramAt = ticks;
+                ammoLock.ramStarted(); setChanged();
                 sync();                                                     // the client's chain strokes from here
             }
         }
@@ -541,6 +579,7 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
             boolean shot = sh >= 0 ? shotsSeen >= 0 && sh > shotsSeen : lastBore == CrewAutoloaderRules.BORE_READY && bore == CrewAutoloaderRules.BORE_EMPTY;
             if (sh >= 0) shotsSeen = sh;
             if (shot) {
+                if (sh >= 0) shotFired(); // a manual extraction is not a confirmed shot
                 openPending = true;
                 CrewSeats.log("autoloader %s: the gun at %s fired (bore %d -> %d)", worldPosition.toShortString(), g.at().toShortString(), lastBore, bore);
             }
@@ -577,7 +616,7 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
             }
             openCheck(sl);
             boolean chargeOnly = bore == CrewAutoloaderRules.BORE_SHOT;
-            boolean[] w = chargeOnly ? charges() : wantedAny();
+            boolean[] w = chargeOnly ? charges() : crewChoice ? wanted(he ? CrewAmmoRules.HE : CrewAmmoRules.AP) : wantedAny();
             double[] degs = new double[CrewAutoloaderRules.SLOTS];
             for (int u = 0; u < degs.length; u++) degs[u] = CrewAutoloaderGeom.cassetteDeg(u, Math.max(1, unitsAt(u)));
             int c = CrewAutoloaderRules.nearestCell(w, degs, carDeg);
@@ -593,6 +632,7 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
                 return;
             }
             angle = ang;
+            if (!chargeOnly && !crewChoice) he = CrewAmmoStore.kind(inv.getStackInSlot(c)) == CrewAmmoRules.HE;
             cell = c;
             cellUnits = Math.max(1, unitsAt(cell));
             double to = CrewAutoloaderGeom.cassetteDeg(cell, cellUnits);
@@ -680,6 +720,7 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
             boolean charge = r[1] == CrewAutoloaderRules.A_RAM_CHARGE;
             if (ramOpen(qb, null, null, charge ? chargeCell() : cell, charge)) {
                 ramAt = ticks;
+                ammoLock.ramStarted(); setChanged();
                 sync();
             }
         } else if (r[1] == CrewAutoloaderRules.A_DONE) {
@@ -1533,11 +1574,13 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
         super.saveAdditional(tag);
         tag.put("AlInv", inv.serializeNBT());
         tag.putInt("AlPhase", phase);
+        tag.putBoolean("AlAmmoLocked", ammoLock.locked());
         tag.putInt("AlTicks", ticks);
         tag.putInt("AlSel", selectTicks);
         tag.putInt("AlUnder", under);
         tag.putInt("AlCell", cell);
         tag.putBoolean("AlHe", he);
+        tag.putBoolean("AlCrewChoice", crewChoice);
         tag.putDouble("AlAngle", angle);
         tag.putInt("AlFacing", gunFacing.get3DDataValue());
         if (gunOff != null) tag.putIntArray("AlGunOff", gunOff);
@@ -1593,11 +1636,13 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
             if (inv.getSlots() != 2 * CrewAutoloaderRules.SLOTS) relayout();   // a save from the 22-cell version (never shipped)
         }
         phase = tag.getInt("AlPhase");
+        ammoLock.restore(tag.contains("AlAmmoLocked") ? tag.getBoolean("AlAmmoLocked") : tag.contains("AlRamAt") && tag.getInt("AlRamAt") >= 0 && (phase == CrewAutoloaderRules.RAM_PROJECTILE || phase == CrewAutoloaderRules.RAM_CHARGE));
         ticks = tag.getInt("AlTicks");
         selectTicks = Math.max(1, tag.getInt("AlSel"));
         under = Math.floorMod(tag.getInt("AlUnder"), CrewAutoloaderRules.SLOTS);
         cell = tag.contains("AlCell") ? tag.getInt("AlCell") : -1;
         he = tag.getBoolean("AlHe");
+        crewChoice = tag.getBoolean("AlCrewChoice");
         angle = tag.contains("AlAngle") ? tag.getDouble("AlAngle") : CrewAutoloaderRules.LOAD_ANGLE;
         Direction d = Direction.from3DDataValue(tag.getInt("AlFacing"));
         gunFacing = d.getAxis().isHorizontal() ? d : Direction.NORTH;

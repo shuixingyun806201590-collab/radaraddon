@@ -21,11 +21,12 @@ import net.minecraftforge.network.simple.SimpleChannel;
  * for the range along the line, as P3's mouse aim, even with an M1 sight).
  * Protocol 6 (CREW-DES-1, user 11-24 GHPC-style commander designation): 6 = {@link CrewDesignatePacket} (C2S, appended last);
  * {@link CrewGunStatusPacket} gains the designated point at its end (flag + x, y, z). Both sides must run the same jar.
- * Next free message id: 7.
+ * Protocol 7: 7 = CrewAmmoSelectPacket; status gains ammoSelection and flag 128 locks selection from the first ram until firing.
+ * Next free message id: 8.
  * Changing a packet's fields / ids / meaning on either side raises the protocol. Top-level.
  */
 public final class CrewNetwork {
-    private static final String PROTOCOL = "6";
+    private static final String PROTOCOL = "7"; // explicit ammo selection + authoritative ram lock
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation("radaraddon", "crew"), () -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals);
     private static boolean ready;
@@ -49,6 +50,8 @@ public final class CrewNetwork {
                 CrewLaseResultPacket::handle, java.util.Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         CHANNEL.registerMessage(6, CrewDesignatePacket.class, CrewDesignatePacket::encode, CrewDesignatePacket::decode,
                 CrewDesignatePacket::handle, java.util.Optional.of(NetworkDirection.PLAY_TO_SERVER));
+        CHANNEL.registerMessage(7, CrewAmmoSelectPacket.class, CrewAmmoSelectPacket::encode, CrewAmmoSelectPacket::decode,
+                CrewAmmoSelectPacket::handle, java.util.Optional.of(NetworkDirection.PLAY_TO_SERVER));
     }
 
     public static void sendToServer(Object pkt) {

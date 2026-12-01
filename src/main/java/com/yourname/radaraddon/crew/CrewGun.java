@@ -99,6 +99,32 @@ public final class CrewGun {
         return i < 0 ? CrewGunBackend.NONE : order.get(i);
     }
 
+    /** Number-key selection: authority is the player's current seat, never a client-supplied block position. */
+    public static void selectAmmo(ServerPlayer p, long expectedShip, int choice) {
+        if (choice < 0 || choice > 1 || !p.isAlive() || p.isSpectator()
+                || !(p.getVehicle() instanceof CrewSeatEntity seat) || seat.seatPos() == null
+                || (seat.seatRole() != CrewSeatAssign.ROLE_GUNNER && seat.seatRole() != CrewSeatAssign.ROLE_COMMANDER)) return;
+        Object ship = VsPhysics.shipAt(p.serverLevel(), seat.seatPos());
+        if (ship == null || VsPhysics.shipId(ship) != expectedShip) return;
+        CrewGunSession s = SESSIONS.get(expectedShip);
+        if (s == null || s.backend == CrewGunBackend.NONE || !s.backend.present(p.serverLevel(), ship)) return;
+        long now = p.serverLevel().getGameTime();
+        if (s.ammoRequestAt == now || !s.backend.supportsAmmoSelection(p.serverLevel(), ship)) return;
+        s.ammoRequestAt = now;
+        int owner = s.backend.owner(p.serverLevel(), ship);
+        if (owner != CrewGunRules.OWNER_FREE) return;
+        if (s.backend.ammoLocked(p.serverLevel(), ship)) {
+            p.displayClientMessage(Component.translatable("crew.radaraddon.ammo_locked"), true); return;
+        }
+        int[] n = s.backend.rounds(p.serverLevel(), ship, p.serverLevel().getGameTime());
+        if (n == null) n = CrewAmmoStore.counts(p.serverLevel(), ship, p.serverLevel().getGameTime(), true);
+        if (n[choice] <= 0) {
+            p.displayClientMessage(Component.translatable(choice == 1 ? "crew.radaraddon.gun_no_he" : "crew.radaraddon.gun_no_ap"), true); return;
+        }
+        s.backend.he(p.serverLevel(), ship, choice == 1);
+        s.wantHe = s.backend.selectedHe(p.serverLevel(), ship);
+    }
+
     /** A sight intent from a client: kept only from a player in one of our crew seats on a ship, newer than the last. */
     public static void onIntent(ServerPlayer p, CrewGunIntent in) {
         if (in == null || !in.valid() || !(p.getVehicle() instanceof CrewSeatEntity se) || se.seatPos() == null) return;
@@ -379,6 +405,7 @@ public final class CrewGun {
             s.backend = b;
             s.optics = CrewGunOptics.NONE;
         }
+        s.wantHe = b.selectedHe(any.level(), any.ship());
         boolean present = b != CrewGunBackend.NONE;                                 // b.present was true (read-only, 8.1 B1)
         int owner = present ? b.owner(any.level(), any.ship()) : CrewGunRules.OWNER_FREE;
         optics(shipId, s, b, present, cands);
@@ -580,9 +607,7 @@ public final class CrewGun {
             s.ammoSeen = in.ammoSeq();
             boolean next = CrewGunRules.ammoToggle(s.wantHe, rounds[0], rounds[1]);
             if (next != s.wantHe) {
-                s.wantHe = next;
-                b.he(level, ship, next);
-                CrewSeats.log("gun ship %d: next round %s", shipId, next ? "HE" : "AP");
+                selectAmmo(ctl.player(), shipId, next ? 1 : 0);
             } else {
                 ctl.player().displayClientMessage(Component.translatable(s.wantHe ? "crew.radaraddon.gun_no_ap" : "crew.radaraddon.gun_no_he"), true);
             }
@@ -637,7 +662,8 @@ public final class CrewGun {
         int flags = (r.laid() ? CrewGunStatusPacket.F_LAID : 0) | (r.loaded() ? CrewGunStatusPacket.F_LOADED : 0)
                 | (s.wantHe ? CrewGunStatusPacket.F_HE : 0) | (local != null ? CrewGunStatusPacket.F_SIGHT : 0)
                 | (r.shotKnown() ? CrewGunStatusPacket.F_SHOT_KNOWN : 0) | (r.shotKnown() && r.he() ? CrewGunStatusPacket.F_SHOT_HE : 0)
-                | (s.m1 && CrewLaser.leadOn(s.leadVel) ? CrewGunStatusPacket.F_LEAD : 0);
+                | (s.m1 && CrewLaser.leadOn(s.leadVel) ? CrewGunStatusPacket.F_LEAD : 0)
+                | (s.level != null && s.ship != null && b.ammoLocked(s.level, s.ship) ? CrewGunStatusPacket.F_AMMO_LOCKED : 0);
         int why = reason != CrewGunRules.R_NONE ? reason : r.reason();
         for (CrewGunCand c : cands) {
             // card review 8.2 H4: the sight as an offset from this player's seat entity's block (small: float keeps it exact);
@@ -647,7 +673,8 @@ public final class CrewGun {
             CrewGunStatusPacket pkt = new CrewGunStatusPacket(shipId, (byte) state, (byte) flags, (short) Math.min(rounds[0], Short.MAX_VALUE),
                     (short) Math.min(rounds[1], Short.MAX_VALUE), (short) Math.min(rounds[2], Short.MAX_VALUE),
                     (float) off.x, (float) off.y, (float) off.z, (byte) why, s.designate != null,
-                    s.designate == null ? 0 : s.designate.x, s.designate == null ? 0 : s.designate.y, s.designate == null ? 0 : s.designate.z);
+                    s.designate == null ? 0 : s.designate.x, s.designate == null ? 0 : s.designate.y, s.designate == null ? 0 : s.designate.z,
+                    s.level != null && s.ship != null && b.supportsAmmoSelection(s.level, s.ship));
             CrewNetwork.CHANNEL.send(PacketDistributor.PLAYER.with(c::player), pkt);
         }
     }

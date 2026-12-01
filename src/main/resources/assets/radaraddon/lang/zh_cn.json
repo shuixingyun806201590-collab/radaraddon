@@ -3215,7 +3215,7 @@
   "radaraddon.soldier.squad.follow": "[友军] %s 个兵跟随",
   "radaraddon.soldier.squad.dismiss": "[友军] 遣散 %s 个兵",
   "block.radaraddon.turret_ring": "炮塔座圈",
-  "message.radaraddon.turret_ring.how": "用扳手或空手右键座圈：激活 / 收起它上面用强力胶粘住的炮塔",
+  "message.radaraddon.turret_ring.how": "胶合炮塔：车内任意乘员入座自动组装，全部离座后归正收起；无乘员座位的炮塔仍可空手或扳手右键操作",
   "message.radaraddon.turret_ring.activated": "炮塔已激活：%s 个方块。再右键一次，炮塔回正后落回成方块",
   "message.radaraddon.turret_ring.stowing": "炮塔正在回正，到位后落回成方块",
   "message.radaraddon.turret_ring.stowed": "炮塔已收起：放回 %s 个方块",
@@ -3636,5 +3636,10 @@
   "block.radaraddon.combined_rack.loading": "手持支持的空空弹或空射中型反舰弹右键装入空轨，可混装并按轨号选弹。",
   "block.radaraddon.combined_rack_2": "双联复合导弹挂架",
   "block.radaraddon.combined_rack_3": "三联复合导弹挂架",
-  "block.radaraddon.combined_rack_4": "四联复合导弹挂架"
+  "block.radaraddon.combined_rack_4": "四联复合导弹挂架",
+  "crew.radaraddon.ammo_ap": "穿甲弹",
+  "crew.radaraddon.ammo_he": "高爆弹",
+  "crew.radaraddon.ammo_choose": "选择弹种",
+  "crew.radaraddon.ammo_locked_short": "已推弹 · 发射后解锁",
+  "crew.radaraddon.ammo_locked": "炮弹已开始推入，发射后才能切换弹种"
 }

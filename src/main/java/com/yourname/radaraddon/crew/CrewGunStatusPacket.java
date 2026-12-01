@@ -21,6 +21,7 @@ public final class CrewGunStatusPacket {
     public final float sx, sy, sz;
     /** CREW-DES-1 (protocol 6): the commander's designated point (world), when {@link #designated}. */
     public final boolean designated;
+    public final boolean ammoSelection;
     public final double dx, dy, dz;
 
     /**
@@ -28,7 +29,7 @@ public final class CrewGunStatusPacket {
      * F_LEAD = the M1 fire control lays with a lead now. Protocol 4. (The barrel mark is drawn from the client's own gun entity,
      * {@code CrewGunView.barrelWorld}: no barrel angles in here - card 6.)
      */
-    public static final int F_LAID = 1, F_LOADED = 2, F_HE = 4, F_SIGHT = 8, F_SHOT_KNOWN = 16, F_SHOT_HE = 32, F_LEAD = 64;
+    public static final int F_LAID = 1, F_LOADED = 2, F_HE = 4, F_SIGHT = 8, F_SHOT_KNOWN = 16, F_SHOT_HE = 32, F_LEAD = 64, F_AMMO_LOCKED = 128;
 
     public CrewGunStatusPacket(long shipId, byte state, byte flags, short ap, short he, short carts, float sx, float sy, float sz, byte reason) {
         this(shipId, state, flags, ap, he, carts, sx, sy, sz, reason, false, 0, 0, 0);
@@ -36,6 +37,12 @@ public final class CrewGunStatusPacket {
 
     public CrewGunStatusPacket(long shipId, byte state, byte flags, short ap, short he, short carts, float sx, float sy, float sz, byte reason,
                                boolean designated, double dx, double dy, double dz) {
+        this(shipId, state, flags, ap, he, carts, sx, sy, sz, reason, designated, dx, dy, dz, true);
+    }
+
+    public CrewGunStatusPacket(long shipId, byte state, byte flags, short ap, short he, short carts, float sx, float sy, float sz, byte reason,
+                               boolean designated, double dx, double dy, double dz, boolean ammoSelection) {
+        this.ammoSelection = ammoSelection;
         this.designated = designated;
         this.dx = dx;
         this.dy = dy;
@@ -63,6 +70,7 @@ public final class CrewGunStatusPacket {
         b.writeFloat(p.sy);
         b.writeFloat(p.sz);
         b.writeByte(p.reason);
+        b.writeBoolean(p.ammoSelection);
         b.writeBoolean(p.designated);
         if (p.designated) {
             b.writeDouble(p.dx);
@@ -77,9 +85,10 @@ public final class CrewGunStatusPacket {
         short ap = b.readShort(), he = b.readShort(), carts = b.readShort();
         float sx = b.readFloat(), sy = b.readFloat(), sz = b.readFloat();
         byte reason = b.readByte();
+        boolean selection = b.readBoolean();
         boolean des = b.readBoolean();
-        return des ? new CrewGunStatusPacket(id, state, flags, ap, he, carts, sx, sy, sz, reason, true, b.readDouble(), b.readDouble(), b.readDouble())
-                : new CrewGunStatusPacket(id, state, flags, ap, he, carts, sx, sy, sz, reason);
+        return des ? new CrewGunStatusPacket(id, state, flags, ap, he, carts, sx, sy, sz, reason, true, b.readDouble(), b.readDouble(), b.readDouble(), selection)
+                : new CrewGunStatusPacket(id, state, flags, ap, he, carts, sx, sy, sz, reason, false, 0, 0, 0, selection);
     }
 
     public static void handle(CrewGunStatusPacket p, Supplier<NetworkEvent.Context> ctx) {

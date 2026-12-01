@@ -445,6 +445,7 @@ public final class TurretGunBackend implements CrewGunBackend {
         if (g == null) return false;
         if (!g.auto()) {
             if (!g.gunnery.fire()) return false;
+            CrewAutoloaderBlockEntity.onProjectileShot(g.trunnion.gun());
             g.port.takeOwnShot();                    // no AI magazine on a turret: a round in the breech before is just fired
             return true;
         }
@@ -476,16 +477,48 @@ public final class TurretGunBackend implements CrewGunBackend {
     }
 
     @Override
+    public boolean supportsAmmoSelection(ServerLevel level, Object ship) {
+        var t = TurretGunPort.gun(pick(level, ship));
+        return t != null && CrewQfBreech.of(t.gun()) != null;
+    }
+
+    @Override
+    public boolean selectedHe(ServerLevel level, Object ship) {
+        var ring = pick(level, ship);
+        var t = TurretGunPort.gun(ring);
+        var al = CrewAutoloaderBlockEntity.of(ring);
+        if (al == null && t != null) al = CrewAutoloaderBlockEntity.forGun(t.gun());
+        Gun g = guns.get(VsPhysics.shipId(ship));
+        return al != null ? al.selectedHe() : g != null && g.ring == ring && g.he;
+    }
+
+    @Override
+    public boolean ammoLocked(ServerLevel level, Object ship) {
+        var ring = pick(level, ship);
+        var t = TurretGunPort.gun(ring);
+        if (t == null || t.gun() == null) return true;
+        var al = CrewAutoloaderBlockEntity.of(ring);
+        if (al == null) al = CrewAutoloaderBlockEntity.forGun(t.gun());
+        var qb = CrewQfBreech.of(t.gun());
+        // Unknown / non-QF guns cannot safely accept a crew shell selection.
+        int bore = CrewQfBreech.bore(qb);
+        return (al != null && al.ammoLocked()) || bore != GroundTurretPort.BORE_EMPTY;
+    }
+
+    @Override
     public void he(ServerLevel level, Object ship, boolean he) {
+        if (ammoLocked(level, ship)) return;
         Gun g = gun(level, ship);
         if (g == null) return;
         if (g.auto()) {
             CrewSeats.log("gun ship %d: an autocannon has no round kinds to switch", VsPhysics.shipId(ship));
             return;
         }
+        var al = CrewAutoloaderBlockEntity.of(g.ring);
+        if (al == null) al = CrewAutoloaderBlockEntity.forGun(g.trunnion.gun());
+        if (al != null && !al.chooseHe(he)) return;
         g.he = he;
-        g.gunnery.loadHe(he);
-        CrewAutoloaderBlockEntity.wantHe(g.ring, he);                     // CREW-L1: the next cycle turns to this kind
+        g.gunnery.loadHe(he);                     // CREW-L1: the next cycle turns to this kind
     }
 
     @Override

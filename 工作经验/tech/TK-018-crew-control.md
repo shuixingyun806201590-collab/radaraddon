@@ -1,5 +1,11 @@
 # TK-018 车组控制（陆战）：玩家坐任一座位，经 NPC 乘员操作驾驶 / 炮手 / 车长
 
+## 2026-12-01：车组选弹入口（覆盖下文历史协议描述）
+- `crew` 通道协议 **7**：新增 C2S 7 显式弹种，状态包增加可选弹能力与推弹锁定 bit 128。炮手/车长默认热栏键 1/2 选择现有 CBC AP/HE；客户端 START 消耗热栏点击，界面使用同步座位 `seatCell()`，不读取仅服务端绑定的 `seatPos()`。
+- 服务端校验当前座位角色、实际船号、炮的持有权、真实库存；旧 R 同走此门。选弹不排队，开始实际推弹后拒绝到实弹发射；锁存在装弹机 BE NBT，不能由离座、完成周期或装配切换清除。取消推弹前周期仅退回托架，不提取/退还任何库存。
+- CBC 炮膛 `READY→EMPTY` 也可能是手工取弹，不能作为解锁证据；沿用实际 projectile-shot 桥及车组开火确认。开放装弹机有明确车组选择后按指定类别找弹位，不再就近任取。
+- 自动组装见 TK-022；[实现/检查记录](../../docs/ai/tasks/2026-12-01-crew-ammo-auto-turret.md)。编译与离线回归不等于游戏验收，当前未部署。
+
 - 状态：P1（乘员 NPC）已实现，代码复查通过可合（`feat/crew-p1-npc`，[P1 卡](../../docs/ai/tasks/2026-11-17-crew-p1-npc.md)）；P2 驾驶已实现待审（[P2 卡](../../docs/ai/tasks/2026-11-17-crew-p2-drive.md)，接全部履带 / 轮胎 / 标准车轮）；指挥轮盘 [UI1](../../docs/ai/tasks/2026-11-17-crew-ui1-wheel.md)（`radaraddon:crew` 协议 1）；P3–P4 未开工｜首次：2026-11-17｜最近复发：—｜耗时：—
 - 关键词：车组 乘员 crew 座位 选座 补位 驾驶员 炮手 车长 指示目标 炮手视角 WASD Shift 下车 NPC 乘员死亡 离座 GHPC 式 GroundDriveOverride GroundTurretPort 单写者
 - 牵涉模块：`vehicle/wheel`（GroundDriveOverride、VsWheelInducer、WheelCommand、WheelVehicleSolver）、`ai/ground`（GroundPilots、GroundTurretMount、GroundMountServo、GroundTaovTurret、GroundShipReset、tac/GV-21 规则）、`ordnance/OrdinanceTelGunner`、`cannon/ScopeTaovBridge`、`compat/taov/TaovPilotAuthority`、`console/ConsoleSeat*`、`campaign/soldier`、`client/KeyBindings`、`rcws/`、`client/LaserPodClientController`、`client/MissileChaseCamController`

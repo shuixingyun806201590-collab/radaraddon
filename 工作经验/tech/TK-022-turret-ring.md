@@ -1,5 +1,11 @@
 # TK-022 炮塔座圈：让 Create 构件炮塔"像 VS 结构"（按格受击、可交互），不用 CBC 炮座、不做 VS 子船
 
+## 2026-12-01：乘员自动组装（覆盖下文旧手动操作说明）
+- 带车组座位的载具，任何职位的存活玩家/乘员 NPC 入座均自动组装该车座圈上的原胶合结构；同车车体驾驶位也算，地面炮塔只认自身胶合结构中的座位。使用真实座位实体注册表，不按附近玩家距离猜归属。
+- 全空 20 tick 后请求原安全归正/拆回流程；读档空座判定先等 40 tick，重新有人即取消收起。手动请求/红石请求不覆盖占座状态；不带车组座位的原设施保留手动方式。
+- 自动模式保存 `TurretCrewAutomatic`，座位被毁仍会按空座收起；失败重试最少隔 40 tick。按已有 BE 扫描和原 Create 只读结构搜索，沿用既有捕获炮膛物品/活动块流程，不直接丢弃炮塔实体。
+- [实现/检查记录](../../docs/ai/tasks/2026-12-01-crew-ammo-auto-turret.md)。未占实机台架、未部署；多人换座、转动中离座和断电场景仍待实机验收。
+
 - 状态：P1 已实现（座圈、转方位、Create 自带交互、CBC 炮弹按格受击、收起守恒）+ P1b 留位功能方块（机枪武器站接线未编译）+ P2 炮耳轴（真 CBC 炮装炮 / 俯仰 / 随炮塔转 / 开火）；容器真客户端 118 项过（含审查返修、殉爆 / 崩飞 / 接回场景）；整模组未 gradle 编译，用户整合包运行待验｜首次：2026-11-18｜最近复发：—
 - 关键词：炮塔 座圈 装载器 turret_ring 强力胶 激活 收起 按方块摧毁 逐格 穿甲 onClip calculateBlockPenetration 拉杆 活板门 构件交互 CranePartEntity TurretHits TurretPen 机炮累积伤害 回落 租约 GroundTurretPort CrewGunBackend
 - 牵涉模块：`turret/*`、`mixin/cbc/MixinAbstractCannonProjectileTurretBlocks`、复用 `crane/rig`（CranePartEntity / CranePartContraption / CraneSearchContraption / CraneRigServo / CraneRigFollow）

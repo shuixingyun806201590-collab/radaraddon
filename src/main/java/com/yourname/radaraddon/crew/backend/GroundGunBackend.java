@@ -360,6 +360,7 @@ public final class GroundGunBackend implements CrewGunBackend {
         if (!CrewGunRules.mayWrite(takenAt.getOrDefault(id, Long.MIN_VALUE), tick)) return false;
         Gun g = gun(level, ship);
         if (g == null || !g.gunnery.fire()) return false;
+        CrewAutoloaderBlockEntity.onProjectileShot(g.mount.gun());
         // code review r2 H2: a shot the crew did not push in was the AI's (in the breech when the gun was taken) - it costs the
         // AI's magazine, so sitting down / getting up over and over never fires more than that magazine holds
         if (!g.port.takeOwnShot()) {
@@ -370,10 +371,43 @@ public final class GroundGunBackend implements CrewGunBackend {
         return true;
     }
 
+    @Nullable
+    private PitchOrientedContraptionEntity ammoGun(ServerLevel level, Object ship) {
+        var at = mountAt(level, ship);
+        Level yl = VsPhysics.shipLevel(level, ship);
+        Object gun = at == null || !(yl instanceof ServerLevel yard) ? null : CrewLoadGunMount.gunAt(yard, at);
+        return gun instanceof PitchOrientedContraptionEntity poce ? poce : null;
+    }
+
+    @Override
+    public boolean supportsAmmoSelection(ServerLevel level, Object ship) {
+        var p = ammoGun(level, ship);
+        return CrewQfBreech.of(p) != null;
+    }
+
+    @Override
+    public boolean selectedHe(ServerLevel level, Object ship) {
+        var al = CrewAutoloaderBlockEntity.forGun(ammoGun(level, ship));
+        Gun g = guns.get(VsPhysics.shipId(ship));
+        return al != null ? al.selectedHe() : g != null && g.he;
+    }
+
+    @Override
+    public boolean ammoLocked(ServerLevel level, Object ship) {
+        var p = ammoGun(level, ship);
+        if (p == null) return true;
+        var al = CrewAutoloaderBlockEntity.forGun(p);
+        int bore = CrewQfBreech.bore(CrewQfBreech.of(p));
+        return (al != null && al.ammoLocked()) || bore != GroundTurretPort.BORE_EMPTY;
+    }
+
     @Override
     public void he(ServerLevel level, Object ship, boolean he) {
+        if (ammoLocked(level, ship)) return;
         Gun g = gun(level, ship);
         if (g == null) return;
+        var al = CrewAutoloaderBlockEntity.forGun(g.mount.gun());
+        if (al != null && !al.chooseHe(he)) return;
         g.he = he;
         g.gunnery.loadHe(he);
     }

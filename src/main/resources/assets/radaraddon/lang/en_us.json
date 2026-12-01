@@ -3153,7 +3153,7 @@
   "radaraddon.soldier.squad.follow": "[Squad] %s soldiers follow",
   "radaraddon.soldier.squad.dismiss": "[Squad] Dismissed %s soldiers",
   "block.radaraddon.turret_ring": "Turret Ring",
-  "message.radaraddon.turret_ring.how": "Right-click the ring with a wrench or an empty hand to activate / stow the glued turret on top of it",
+  "message.radaraddon.turret_ring.how": "Glued crew turrets assemble when any crew seat is occupied and stow when all are empty. Seatless turrets use a wrench or empty-hand right-click.",
   "message.radaraddon.turret_ring.activated": "Turret activated: %s blocks. Right-click again to turn it back and put it back as blocks",
   "message.radaraddon.turret_ring.stowing": "Turret turning back; it is put back as blocks when it gets there",
   "message.radaraddon.turret_ring.stowed": "Turret stowed: %s blocks put back",
@@ -3575,5 +3575,10 @@
   "block.radaraddon.combined_rack.loading": "Right-click with a supported air-to-air or air-launched medium anti-ship missile. Mix rounds and select individual rails.",
   "block.radaraddon.combined_rack_2": "Twin Combined Missile Rack",
   "block.radaraddon.combined_rack_3": "Triple Combined Missile Rack",
-  "block.radaraddon.combined_rack_4": "Quad Combined Missile Rack"
+  "block.radaraddon.combined_rack_4": "Quad Combined Missile Rack",
+  "crew.radaraddon.ammo_ap": "AP",
+  "crew.radaraddon.ammo_he": "HE",
+  "crew.radaraddon.ammo_choose": "Select ammunition",
+  "crew.radaraddon.ammo_locked_short": "Ramming locked · Fire to unlock",
+  "crew.radaraddon.ammo_locked": "Ramming has begun. Fire the round before changing ammunition."
 }
