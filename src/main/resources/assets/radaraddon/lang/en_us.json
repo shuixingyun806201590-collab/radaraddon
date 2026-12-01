@@ -3693,5 +3693,20 @@
   "crew.radaraddon.gps_none": "Current target: not programmed",
   "crew.radaraddon.gps_current": "Current target: %s",
   "crew.radaraddon.modular_missile": "Full-size modular missile",
-  "crew.radaraddon.gun_why.16": "Fuel incomplete"
+  "crew.radaraddon.gun_why.16": "Fuel incomplete",
+  "crew.radaraddon.weapon_tool.32": "Flight mode",
+  "crew.radaraddon.profile_title": "Missile flight mode",
+  "crew.radaraddon.profile_wait": "Reading missile mode...",
+  "crew.radaraddon.profile_unavailable": "Flight modes are unavailable for this weapon",
+  "crew.radaraddon.profile_selected": "%s · Selected",
+  "crew.radaraddon.profile.0": "Automatic",
+  "crew.radaraddon.profile.1": "Low-altitude penetration",
+  "crew.radaraddon.profile.2": "High-altitude penetration",
+  "crew.radaraddon.profile.3": "Radar air defense",
+  "crew.radaraddon.profile.4": "Air launch / delayed ignition",
+  "crew.radaraddon.profile_hint.0": "Keep native behavior. Use programmed GPS; without GPS, radar-guided missiles wait for a vehicle radar lock when a crew radar is fitted.",
+  "crew.radaraddon.profile_hint.1": "Requires this missile's GPS. Use native terrain-following flight. Keep the fitted seeker; laser acquisition can take over steering.",
+  "crew.radaraddon.profile_hint.2": "Requires this missile's GPS. Use native high climb and terminal dive. Keep the fitted seeker; laser acquisition can take over steering.",
+  "crew.radaraddon.profile_hint.3": "Active or semi-active radar guidance only. Use a fresh vehicle radar lock and ignore programmed GPS. Native seeker and illumination requirements still apply.",
+  "crew.radaraddon.profile_hint.4": "Requires this missile's GPS. For airborne release: use native separation, delayed ignition and lofted dive. Keep the fitted seeker."
 }

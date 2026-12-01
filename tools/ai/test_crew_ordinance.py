@@ -88,6 +88,8 @@ S['net.minecraft.core.Direction']=S['net.minecraft.core.Direction'].replace('pub
  public enum Axis''')
 S['net.minecraft.world.phys.Vec3']=S['net.minecraft.world.phys.Vec3'].replace('public double dot', 'public double distanceToSqr(Vec3 p){return subtract(p).lengthSqr();}public double dot')
 S['net.minecraft.nbt.CompoundTag']=S['net.minecraft.nbt.CompoundTag'].replace('public void putDouble','''public boolean contains(String s){return containsKey(s);}
+ public void putLong(String s,long v){put(s,v);}public long getLong(String s){return ((Number)getOrDefault(s,0L)).longValue();}
+ public void putString(String s,String v){put(s,v);}public String getString(String s){return (String)getOrDefault(s,"");}
  public void putFloat(String s,float v){put(s,v);}public float getFloat(String s){return ((Number)getOrDefault(s,0f)).floatValue();}
  public void putByte(String s,byte v){put(s,v);}public byte getByte(String s){return ((Number)getOrDefault(s,(byte)0)).byteValue();}
  public void putDouble''')

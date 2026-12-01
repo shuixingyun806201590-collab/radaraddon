@@ -15,6 +15,7 @@ import net.minecraft.world.phys.Vec3;
 
 /** A physical full-size missile, addressed by its engine in exactly one world/contraption. */
 public record OrdinanceMount(ServerLevel level, AbstractContraptionEntity entity, BlockPos engine) {
+    public static final String NBT_CREW_PROFILE="CrewFlightProfile";
     public OrdinanceMount { engine=engine.immutable(); }
     public boolean live() {
         return VsPhysics.isLiveLevel(level) && (entity==null || !entity.isRemoved() && entity.level()==level
@@ -82,6 +83,18 @@ public record OrdinanceMount(ServerLevel level, AbstractContraptionEntity entity
         return finite(point)?point:null;
     }
     public boolean programmable() { var layout=layout();return layout!=null && block(layout.corePos()) instanceof OrdinanceCoreBlockEntity; }
+    public int profiles() { var layout=layout();return layout!=null && block(layout.corePos()) instanceof OrdinanceCoreBlockEntity?OrdinanceFirePlan.profiles(layout.guideKind()):0; }
+    public byte profile() {
+        int value=guidance(layout()).getInt(NBT_CREW_PROFILE);
+        return (byte)(OrdinanceFirePlan.validProfile(value) && (profiles()&(1<<value))!=0?value:OrdinanceFirePlan.PROF_AUTO);
+    }
+    public void profile(int value) {
+        if(!OrdinanceFirePlan.validProfile(value) || (profiles()&(1<<value))==0) return;
+        var layout=layout();if(layout==null || !(block(layout.corePos()) instanceof OrdinanceCoreBlockEntity be)) return;
+        if(value==OrdinanceFirePlan.PROF_AUTO) be.getPersistentData().remove(NBT_CREW_PROFILE);
+        else be.getPersistentData().putInt(NBT_CREW_PROFILE,value);
+        saveCore(layout,be);
+    }
     public void target(Vec3 point) {
         if(point!=null && !finite(point)) return;
         var layout=layout();if(layout==null || !(block(layout.corePos()) instanceof OrdinanceCoreBlockEntity be)) return;
@@ -91,6 +104,9 @@ public record OrdinanceMount(ServerLevel level, AbstractContraptionEntity entity
             data.putDouble("target_x",point.x);data.putDouble("target_y",point.y);data.putDouble("target_z",point.z);
             data.putBoolean("坐标模式",true);data.putBoolean(OrdinanceBallisticFlight.NBT_FIXED_POINT,true);
         }
+        saveCore(layout,be);
+    }
+    private void saveCore(OrdinanceLayout layout,OrdinanceCoreBlockEntity be) {
         if(entity==null) {
             be.setChanged();level.sendBlockUpdated(layout.corePos(),be.getBlockState(),be.getBlockState(),3);
         } else {

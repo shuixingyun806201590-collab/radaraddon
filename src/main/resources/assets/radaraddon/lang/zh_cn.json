@@ -3754,5 +3754,20 @@
   "crew.radaraddon.gps_none": "当前目标：未设置",
   "crew.radaraddon.gps_current": "当前目标：%s",
   "crew.radaraddon.modular_missile": "原尺寸拼接导弹",
-  "crew.radaraddon.gun_why.16": "燃料未加满"
+  "crew.radaraddon.gun_why.16": "燃料未加满",
+  "crew.radaraddon.weapon_tool.32": "飞行模式",
+  "crew.radaraddon.profile_title": "导弹飞行模式",
+  "crew.radaraddon.profile_wait": "正在读取导弹模式…",
+  "crew.radaraddon.profile_unavailable": "此武器暂不支持切换飞行模式",
+  "crew.radaraddon.profile_selected": "%s · 已选",
+  "crew.radaraddon.profile.0": "自动",
+  "crew.radaraddon.profile.1": "低空突防",
+  "crew.radaraddon.profile.2": "高空突防",
+  "crew.radaraddon.profile.3": "雷达防空",
+  "crew.radaraddon.profile.4": "空射延迟点火",
+  "crew.radaraddon.profile_hint.0": "沿用导弹原机制。有 GPS 时使用坐标；无 GPS 且装有车组雷达时，雷达导引弹等待本车锁定。",
+  "crew.radaraddon.profile_hint.1": "需要当前导弹的 GPS。使用原低空避障航迹；实际导引段保留，激光捕获仍由原制导接管。",
+  "crew.radaraddon.profile_hint.2": "需要当前导弹的 GPS。使用原高空爬升与末端俯冲；实际导引段保留，激光捕获仍由原制导接管。",
+  "crew.radaraddon.profile_hint.3": "仅主动或半主动雷达导引段可选。使用本车新鲜雷达锁，忽略已编程 GPS；原寻的与照射要求保留。",
+  "crew.radaraddon.profile_hint.4": "需要当前导弹的 GPS。用于空中投放，沿用原脱离载机后点火和高抛俯冲；实际导引段保留。"
 }

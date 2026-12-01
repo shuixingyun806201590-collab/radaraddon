@@ -27,10 +27,11 @@ import net.minecraftforge.network.simple.SimpleChannel;
  * Protocol 12: vehicle radar actions C2S id 12, measured contact page S2C id 13; reason 13 = radar launch permission.
  * Protocol 13: selected-weapon GPS C2S id 14/S2C id 15, tools GPS bit 16, reasons 14/15. Next free id: 16.
  * Protocol 14: full-size modular missiles, reason 16 = fuel incomplete; packet fields and ids unchanged.
+ * Protocol 15: flight profile C2S id 16 / S2C id 17, tools PROFILE bit 32. Next free id: 18.
  * Changing a packet's fields / ids / meaning on either side raises the protocol. Top-level.
  */
 public final class CrewNetwork {
-    private static final String PROTOCOL = "14"; // full-size modular missile reason 16: fuel incomplete; ids unchanged
+    private static final String PROTOCOL = "15"; // selected-weapon flight profile: C2S 16 / S2C 17, tool bit 32
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation("radaraddon", "crew"), () -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals);
     private static boolean ready;
@@ -72,6 +73,10 @@ public final class CrewNetwork {
                 CrewWeaponTargetPacket::handle, java.util.Optional.of(NetworkDirection.PLAY_TO_SERVER));
         CHANNEL.registerMessage(15, CrewWeaponTargetStatePacket.class, CrewWeaponTargetStatePacket::encode, CrewWeaponTargetStatePacket::decode,
                 CrewWeaponTargetStatePacket::handle, java.util.Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(16, CrewWeaponProfilePacket.class, CrewWeaponProfilePacket::encode, CrewWeaponProfilePacket::decode,
+                CrewWeaponProfilePacket::handle, java.util.Optional.of(NetworkDirection.PLAY_TO_SERVER));
+        CHANNEL.registerMessage(17, CrewWeaponProfileStatePacket.class, CrewWeaponProfileStatePacket::encode, CrewWeaponProfileStatePacket::decode,
+                CrewWeaponProfileStatePacket::handle, java.util.Optional.of(NetworkDirection.PLAY_TO_CLIENT));
     }
 
     public static void sendToServer(Object pkt) {

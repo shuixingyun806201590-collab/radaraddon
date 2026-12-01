@@ -259,7 +259,10 @@ public final class OrdinanceLaunch {
 			data.putDouble(BreadMissileVsSafety.NBT_MUZZLE_DX,axis.x);data.putDouble(BreadMissileVsSafety.NBT_MUZZLE_DY,axis.y);data.putDouble(BreadMissileVsSafety.NBT_MUZZLE_DZ,axis.z);
 			Vec3 spawn = pinSpawnOnRail(level,center);
 			seatOnRail(missile,level,original,spawn,axis);
-			if (plan == null || plan.profile == OrdinanceFirePlan.PROF_AUTO) copyGps(mount.guidance(layout),data,level);
+			var guidance = mount.guidance(layout);
+			// The explicit trajectory replaces the aim, not the installed laser receiver's channel.
+			if (guidance.contains("\u9891\u9053")) data.putString("\u9891\u9053",guidance.getString("\u9891\u9053"));
+			if (plan == null || plan.profile == OrdinanceFirePlan.PROF_AUTO) copyGps(guidance,data,level);
 			Vec3 pad = padOf(missile,spawn,axis);
 			stampPlan(missile,pad,plan);
 			// Explicit world origin is a valid programmed point; it is not an absent GPS target.

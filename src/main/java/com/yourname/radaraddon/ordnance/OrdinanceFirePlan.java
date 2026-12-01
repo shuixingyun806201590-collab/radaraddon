@@ -20,6 +20,15 @@ public final class OrdinanceFirePlan {
 	/** 机载空地高超：先自由落体离开载机，再点火高抛俯冲。 */
 	public static final byte PROF_ALBM = 4;
 
+	public static boolean validProfile(int profile) { return profile >= PROF_AUTO && profile <= PROF_ALBM; }
+	public static boolean needsGps(int profile) { return profile == PROF_LOW || profile == PROF_HIGH || profile == PROF_ALBM; }
+
+	/** SAM requires a radar guide; other native profiles retain the fitted seeker's own steering contract. */
+	public static int profiles(OrdinanceKind guide) {
+		int all = (1 << (PROF_ALBM + 1)) - 1;
+		return guide == OrdinanceKind.GUIDE_ARH || guide == OrdinanceKind.GUIDE_SARH ? all : all & ~(1 << PROF_SAM);
+	}
+
 	public byte profile = PROF_AUTO;
 	public boolean leadGuide;
 	public long shipId;

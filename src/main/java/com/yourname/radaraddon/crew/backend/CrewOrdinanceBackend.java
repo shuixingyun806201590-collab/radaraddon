@@ -108,7 +108,8 @@ public final class CrewOrdinanceBackend implements CrewGunBackend {
         return layout!=null && (layout.guideKind()==OrdinanceKind.GUIDE_ARH || layout.guideKind()==OrdinanceKind.GUIDE_SARH);
     }
     private boolean needsLock(ServerLevel level,Object ship,OrdinanceMount m,OrdinanceLayout layout) {
-        return radar(layout) && m.target()==null && CrewRadar.equipped(level,ship);
+        return m.profile()==OrdinanceFirePlan.PROF_SAM
+            || m.profile()==OrdinanceFirePlan.PROF_AUTO && radar(layout) && m.target()==null && CrewRadar.equipped(level,ship);
     }
     public int[] rounds(ServerLevel level,Object ship,long tick) { var m=mount(level,ship);return new int[]{m!=null && m.layout()!=null?1:0,0,0}; }
     public double maxRange(ServerLevel level,Object ship) { var m=mount(level,ship);var layout=m==null?null:m.layout();return layout==null?0:m.build(layout).rangeM; }
@@ -116,6 +117,7 @@ public final class CrewOrdinanceBackend implements CrewGunBackend {
         var m=mount(level,ship);if(m==null) return CrewGunReadout.NONE;
         var layout=m.layout();if(layout==null || !m.completeData(layout)) return new CrewGunReadout(false,false,false,CrewGunRules.R_INCOMPLETE);
         if(!m.build(layout).fuelReady) return new CrewGunReadout(false,true,false,CrewGunRules.R_FUEL);
+        if(OrdinanceFirePlan.needsGps(m.profile()) && m.target()==null) return new CrewGunReadout(false,true,false,CrewGunRules.R_NO_TARGET);
         if(needsLock(level,ship,m,layout) && CrewRadar.locked(level,VsPhysics.shipId(ship))==null) return new CrewGunReadout(false,true,false,CrewGunRules.R_NO_LOCK);
         boolean laid=ring==null && controller==null || aimErrorDeg(level,ship)<3;
         return new CrewGunReadout(laid,true,false,laid?CrewGunRules.R_NONE:CrewGunRules.R_LAYING);
@@ -125,6 +127,7 @@ public final class CrewOrdinanceBackend implements CrewGunBackend {
         var m=mount(level,ship);var layout=m==null?null:m.layout();if(layout==null || !readout(level,ship).ready()) return false;
         if(steering!=null) { var r=steering.pick(level,ship);if(r==null || r.stowing() || r.lease().holder(tick)!=TurretLease.CREW) return false; }
         OrdinanceFirePlan plan=new OrdinanceFirePlan();
+        plan.profile=m.profile();
         plan.gps=m.target();
         if(needsLock(level,ship,m,layout)) {
             var radar=CrewRadar.locked(level,VsPhysics.shipId(ship));if(radar==null) return false;
@@ -135,7 +138,9 @@ public final class CrewOrdinanceBackend implements CrewGunBackend {
     }
     public CrewWeaponTarget target(ServerLevel level,Object ship) { var m=mount(level,ship);return m==null?CrewWeaponTarget.NONE:new CrewWeaponTarget(m.programmable(),m.target()); }
     public void target(ServerLevel level,Object ship,Vec3 point) { var m=mount(level,ship);if(m!=null) m.target(point); }
-    public CrewWeaponTools tools(ServerLevel level,Object ship) { var t=target(level,ship);return t.supported()?new CrewWeaponTools(CrewWeaponTools.GPS,t.point()!=null?CrewWeaponTools.GPS:0):CrewWeaponTools.NONE; }
+    public CrewWeaponProfile profile(ServerLevel level,Object ship) { var m=mount(level,ship);return m==null?CrewWeaponProfile.NONE:new CrewWeaponProfile(m.profiles(),m.profile()); }
+    public void profile(ServerLevel level,Object ship,int choice) { var m=mount(level,ship);if(m!=null) m.profile(choice); }
+    public CrewWeaponTools tools(ServerLevel level,Object ship) { var t=target(level,ship);return t.supported()?new CrewWeaponTools(CrewWeaponTools.GPS|CrewWeaponTools.PROFILE,t.point()!=null?CrewWeaponTools.GPS:0):CrewWeaponTools.NONE; }
     public void he(ServerLevel level,Object ship,boolean he) {}
     public void take(ServerLevel level,Object ship,long tick) {
         if(steering!=null) steering.take(level,ship,tick);

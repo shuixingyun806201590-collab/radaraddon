@@ -16,3 +16,7 @@
 - `test_crew_ordinance.py` 的 1553 检查与7反例包括原尺寸扫描/燃料/精确提交、世界误读边界、ZERO与姿态。姿态期望值必须独立计算：使用同一 worldPoint 同时生成实值和期望会放过未变换反例。后端24及原伺服桥69通过；真实 Create 拆装/客户端同步/VS 运动发射仍待验。
 
 - 真实依赖追加核实：Create 0.5.1.j 服务端 `readBlocksCompound` 在生成 block 信息后返回，`presentBlockEntities` 不保证完整；不能让仅 NBT 的燃料落入“无 BE 的旧装药默认值”。`ContraptionSnapshots` 用原 NBT 恢复所需类型，无有效快照拒绝，车组四联装也从 blocks 发现恢复。夹具必须覆盖清空 BE 缓存后的状态。
+
+## 飞行模式补充
+- `CrewFlightProfile` 与 GPS 都写同一制导段，但每个操作必须独立提交 block/actor 快照。测试先改模式再改 GPS，会由后一次保存掩盖前一次漏保存；本轮删除模式保存的反例曾存活，增加“只改模式立即清 BE 缓存重载”才捕获。不能只检查两个操作之后的最终快照。
+- 原 `copyGps` 同时复制激光频道；显式剖面绕过 GPS 继承时，应单独保留频道，再让原 `stampPlan` 决定目标/点火。`test_crew_profiles.py` 执行实际初始化方法，世界/实体/雷达边界仍为替身，未证明真实飞行或渲染。
