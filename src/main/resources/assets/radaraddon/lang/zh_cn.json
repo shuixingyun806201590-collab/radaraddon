@@ -3786,5 +3786,20 @@
   "crew.radaraddon.ir_state.8": "超出视场",
   "crew.radaraddon.ir_state.9": "热信号过低",
   "crew.radaraddon.ir_state.10": "被遮挡",
-  "crew.radaraddon.ir_state.11": "捕获中"
+  "crew.radaraddon.ir_state.11": "捕获中",
+  "key.radaraddon.crew_arm_next": "车组：锁定／下一个辐射源",
+  "crew.radaraddon.weapon_tool.256": "反辐射导引头",
+  "crew.radaraddon.arm_title": "反辐射导引头",
+  "crew.radaraddon.arm_cycle": "锁定／下一个辐射源",
+  "crew.radaraddon.arm_clear": "解除锁定",
+  "crew.radaraddon.arm_state.0": "未锁定",
+  "crew.radaraddon.arm_state.1": "辐射源已锁定",
+  "crew.radaraddon.arm_state.2": "关机记忆",
+  "crew.radaraddon.arm_kind.0": "搜索雷达",
+  "crew.radaraddon.arm_kind.1": "火控雷达",
+  "crew.radaraddon.arm_kind.2": "机载雷达",
+  "crew.radaraddon.arm_kind.3": "干扰源",
+  "crew.radaraddon.arm_hud": "反辐射 [%s]：%s",
+  "crew.radaraddon.arm_count": "视场内显示 %s 个辐射源",
+  "crew.radaraddon.arm_help": "仅显示测得方向；关机后短暂保持最后测得点"
 }

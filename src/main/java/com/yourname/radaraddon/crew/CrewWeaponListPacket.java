@@ -37,7 +37,7 @@ public record CrewWeaponListPacket(long ship,int total,int page,String selected,
         }
         var g=p.groupInfo;b.writeUtf(g.id(),64);b.writeUtf(g.name(),64);b.writeVarInt(g.index());b.writeVarInt(g.total());
         b.writeVarInt(g.members());b.writeVarInt(g.available());b.writeBoolean(g.sequential());b.writeLong(g.revision());
-        b.writeLong(p.epoch);b.writeByte(p.tools.supported());b.writeByte(p.tools.enabled());
+        b.writeLong(p.epoch);b.writeVarInt(p.tools.supported());b.writeVarInt(p.tools.enabled());
     }
     public static CrewWeaponListPacket decode(FriendlyByteBuf b) {
         long ship=b.readLong();int total=b.readVarInt(),page=b.readVarInt();
@@ -47,7 +47,7 @@ public record CrewWeaponListPacket(long ship,int total,int page,String selected,
         var entries=new ArrayList<CrewWeaponOption>(n);
         for(int i=0;i<n;i++) entries.add(new CrewWeaponOption(b.readUtf(CrewWeaponPacket.MAX_ID),b.readComponent(),b.readBlockPos(),b.readBoolean(),b.readBoolean()));
         var group=new CrewWeaponGroupInfo(b.readUtf(64),b.readUtf(64),b.readVarInt(),b.readVarInt(),b.readVarInt(),b.readVarInt(),b.readBoolean(),b.readLong());
-        return new CrewWeaponListPacket(ship,total,page,selected,name,grouped,groupCount,entries,group,b.readLong(),new CrewWeaponTools(b.readUnsignedByte(),b.readUnsignedByte()));
+        return new CrewWeaponListPacket(ship,total,page,selected,name,grouped,groupCount,entries,group,b.readLong(),new CrewWeaponTools(b.readVarInt(),b.readVarInt()));
     }
     public static void handle(CrewWeaponListPacket p,Supplier<NetworkEvent.Context> ctx) {
         var c=ctx.get();

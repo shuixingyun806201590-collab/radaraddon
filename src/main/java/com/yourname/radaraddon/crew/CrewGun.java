@@ -186,6 +186,8 @@ public final class CrewGun {
             var primary=s.backend.primaryWeapon();CrewOpticalStations.open(player,request.ship(),s.weaponEpoch,primary,primary.optical(s.level,ship));
         } else if(request.action()==CrewWeaponTools.IR) {
             CrewIrService.toggle(player,request.ship(),s.weaponEpoch,s.backend.primaryWeapon().optical(s.level,ship));
+        } else if(request.action()==CrewWeaponTools.ARM) {
+            CrewArmService.action(player,request.ship(),s.weaponEpoch,s.backend.primaryWeapon().optical(s.level,ship),CrewArmActionPacket.QUERY,true);
         } else s.backend.tool(s.level,ship,request.action());
         s.weaponDirty=true;
     }
@@ -206,6 +208,16 @@ public final class CrewGun {
     }
 
     static void weaponToolsChanged(long vehicle) { var s=SESSIONS.get(vehicle);if(s!=null)s.weaponDirty=true; }
+    public static void armAction(ServerPlayer p,CrewArmActionPacket request) {
+        if(p==null||!VsPhysics.isLiveLevel(p.serverLevel())||request.action()<CrewArmActionPacket.QUERY||request.action()>CrewArmActionPacket.CLEAR)return;
+        var s=SESSIONS.get(request.ship());if(s==null||s.level!=p.serverLevel()||s.weaponEpoch!=request.epoch())return;
+        var mount=s.backend.primaryWeapon().optical(s.level,s.ship);
+        if(mount==null||!opticalAccess(p,request.ship(),request.epoch(),mount.position()))return;
+        long now=p.serverLevel().getGameTime();if(s.weaponRequestAt.getOrDefault(p.getUUID(),Long.MIN_VALUE)==now)return;
+        s.weaponRequestAt.put(p.getUUID(),now);
+        if(request.action()!=CrewArmActionPacket.QUERY&&s.backend.firePending(s.level,s.ship))return;
+        CrewArmService.action(p,request.ship(),request.epoch(),mount,request.action(),false);
+    }
     /** The authorized world sight line is a pointing cue, never a target or a sensor capture. */
     static Vec3 sensorDirection(ServerPlayer p,long vehicle,long epoch,BlockPos mount) {
         if(!opticalAccess(p,vehicle,epoch,mount))return null;

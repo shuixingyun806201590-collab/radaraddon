@@ -239,6 +239,24 @@ public final class ArmSeeker {
             Vec3 wp = RadiatingEmitterIndex.worldPos(sl, emitter);
             shipId = com.yourname.radaraddon.VirtualTargetRegistry.createVirtualTarget(sl, emitter, wp);
         }
+        return bindEmitter(sl, missile, emitter, shipId);
+    }
+
+    /** Crew receiver handoff, including a silent source's last observation. Never resolve its hidden current position. */
+    public static boolean lockMeasured(ServerLevel level, Entity missile, BlockPos emitter, long shipId, Vec3 point, int memoryTicks) {
+        if (!com.yourname.radaraddon.vs2.VsPhysics.isLiveLevel(level) || missile == null || missile.level() != level || missile.isRemoved()
+                || emitter == null || !AntiRadiationHelper.isArmCapable(missile) || point == null || !Double.isFinite(point.lengthSqr())
+                || memoryTicks < 0 || memoryTicks > EmitterWatch.MEMORY_TICKS) return false;
+        BreadMissileVsSafety.rememberLaunchContext(missile);
+        if (shipId == 0L) shipId = com.yourname.radaraddon.VirtualTargetRegistry.createVirtualTarget(level, emitter, point);
+        if (!bindEmitter(level, missile, emitter, shipId)) return false;
+        measuredAim(level, missile, point);
+        missile.getPersistentData().putBoolean(NBT_FROZEN, memoryTicks > 0);
+        missile.getPersistentData().putInt("radaraddon_arm_memory", memoryTicks);
+        return true;
+    }
+
+    private static boolean bindEmitter(ServerLevel sl, Entity missile, BlockPos emitter, long shipId) {
         if (BreadMissileVsSafety.isSameAsLaunchShip(missile, shipId)) {
             return false;
         }
@@ -272,6 +290,11 @@ public final class ArmSeeker {
             return lastFix(nbt);
         }
         Vec3 truth = RadiatingEmitterIndex.worldPos(level, emitter);
+        return measuredAim(level, missile, truth);
+    }
+
+    private static Vec3 measuredAim(ServerLevel level, Entity missile, Vec3 truth) {
+        CompoundTag nbt = missile.getPersistentData();
         Vec3 from = missile.position();
         Vec3 los = truth.subtract(from);
         double dist = los.length();

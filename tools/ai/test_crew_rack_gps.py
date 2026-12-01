@@ -158,6 +158,8 @@ public class RackGpsTest {
   var composite=new BlockState(new com.yourname.radaraddon.bread.block.CombinedRackBlock(),2);composite.rails=new byte[]{2,13,13,2};composite.kind=13;l.states.put(p,composite);rack=new CrewRackTarget(l,1L,null,p);
   rack.irFrame();ok(CrewOpticalGeometry.aperture.equals(new Vec3(p.getX()+2,p.getY(),p.getZ()-2.6)),"IR aperture follows first loaded rail, not empty rail one");
   composite.rails[1]=2;rack.irFrame();ok(CrewOpticalGeometry.aperture.equals(new Vec3(p.getX()+3,p.getY(),p.getZ()-2.6)),"next rail has its own aperture");
+  composite.kind=75;composite.rails[2]=75;ok(rack.arm()&&!rack.ir()&&rack.tools().supports(CrewWeaponTools.ARM),"physical ARM family advertises only its actual passive head");
+  rack.seekerFrame();ok(CrewOpticalGeometry.aperture.equals(new Vec3(p.getX()+3,p.getY(),p.getZ()-2.6)),"ARM uses exact current composite rail aperture");
   System.out.println("PASS "+checks+" production rack GPS adapter/scope/native handoff/NBT snapshot checks (explicit world/seat/registry boundaries)");
  }
 }'''

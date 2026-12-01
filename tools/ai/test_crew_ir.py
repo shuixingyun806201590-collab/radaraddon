@@ -188,7 +188,7 @@ def main():
             print('KILLED',old);p.write_text(files[name],encoding='utf-8')
             r=subprocess.run(['javac','-encoding','UTF-8','-cp',str(out/'classes'),'-d',str(out/'classes'),str(p)],capture_output=True,text=True,encoding='utf-8');assert not r.returncode,r.stderr
     native=(SRC/'bread/cannon/RackNativeFire.java').read_text(encoding='utf-8');target=(SRC/'crew/backend/CrewRackTarget.java').read_text(encoding='utf-8')
-    assert 'CrewIrService.admit(level,pos,entity,()->level.addFreshEntity(entity))' in native
+    assert 'CrewIrService.admit(level,pos,entity,' in native and 'CrewArmLaunch.admit(level,pos,entity,()->level.addFreshEntity(entity))' in native
     assert 'if(ir())return CrewIrService.fire(level,original,operator,nativeFire);' in target
     for backend in ['CrewFixedRackBackend','CrewRackTurretBackend']:
         assert '.irReady()' in (SRC/('crew/backend/'+backend+'.java')).read_text(encoding='utf-8')

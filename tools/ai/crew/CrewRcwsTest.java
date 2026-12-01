@@ -38,9 +38,9 @@ public final class CrewRcwsTest {
             var b=new FriendlyByteBuf(Unpooled.buffer());CrewWeaponListPacket.encode(page,b);
             ok(CrewWeaponListPacket.decode(b).equals(page) && !b.isReadable(),"actual tool capabilities/state/epoch page roundtrip");b.release();
         }
-        ok(new CrewWeaponTools(-1,-1).equals(new CrewWeaponTools(255,255)),"unknown capability bits masked; crew18 adds IR bit 128");
-        ok(new CrewWeaponTools(64,0).supports(64)&&new CrewWeaponTools(128,128).on(128)&&!new CrewWeaponTools(-1,-1).supports(256),"optical/IR advertised; unknown future action refused");
-        for(int mask:new int[]{64,128,192,255}) {
+        ok(new CrewWeaponTools(-1,-1).equals(new CrewWeaponTools(511,511)),"unknown capability bits masked; crew19 adds ARM bit 256");
+        ok(new CrewWeaponTools(64,0).supports(64)&&new CrewWeaponTools(128,128).on(128)&&new CrewWeaponTools(256,0).supports(256)&&!new CrewWeaponTools(-1,-1).supports(512),"optical/IR advertised; unknown future action refused");
+        for(int mask:new int[]{64,128,192,255,256,384,511}) {
             var page=new CrewWeaponListPacket(9123,0,0,"",Component.literal("rack"),false,0,List.of(),CrewWeaponGroupInfo.EMPTY,7,new CrewWeaponTools(mask,mask));
             var b=new FriendlyByteBuf(Unpooled.buffer());CrewWeaponListPacket.encode(page,b);
             ok(CrewWeaponListPacket.decode(b).equals(page)&&!b.isReadable(),"real list codec preserves unsigned IR/high capability bit");b.release();
@@ -50,12 +50,22 @@ public final class CrewRcwsTest {
             var b=new FriendlyByteBuf(Unpooled.buffer());CrewIrStatePacket.encode(p,b);
             ok(CrewIrStatePacket.decode(b).equals(p)&&!b.isReadable(),"real IR state/axis codec with world ZERO and absent axis");b.release();
         }
+        for(int count=0;count<=8;count++)for(int state=0;state<3;state++) {
+            var contacts=new java.util.ArrayList<CrewArmBearing>();for(int i=0;i<count;i++)contacts.add(new CrewArmBearing(new Vec3(.1*i,0,1),i%4));
+            var p=new CrewArmStatePacket(9123,Long.MAX_VALUE,count==8,state,3,Vec3.ZERO,new Vec3(0,0,1),state==0?null:new Vec3(1,0,1),contacts);
+            var buf=new FriendlyByteBuf(Unpooled.buffer());CrewArmStatePacket.encode(p,buf);
+            ok(CrewArmStatePacket.decode(buf).equals(p)&&!buf.isReadable(),"real ARM bearing-only codec, zero origin and absent lock");buf.release();
+        }
+        for(int action:new int[]{0,1,2,256,Integer.MAX_VALUE,-1}) {
+            var p=new CrewArmActionPacket(9123,Long.MAX_VALUE,action);var buf=new FriendlyByteBuf(Unpooled.buffer());CrewArmActionPacket.encode(p,buf);
+            ok(CrewArmActionPacket.decode(buf).equals(p)&&!buf.isReadable(),"real ARM action codec");buf.release();
+        }
         for(int entity:new int[]{0,7,Integer.MAX_VALUE}) {
             var p=new CrewOpticalEnterPacket(456,Long.MAX_VALUE,new BlockPos(28000000,64,-28000000),entity,BlockPos.ZERO);
             var b=new FriendlyByteBuf(Unpooled.buffer());CrewOpticalEnterPacket.encode(p,b);
             ok(CrewOpticalEnterPacket.decode(b).equals(p)&&!b.isReadable(),"real optical source codec including local ZERO");b.release();
         }
-        for(int action=0;action<256;action++) for(long epoch:new long[]{0,1,Long.MAX_VALUE}) {
+        for(int action=0;action<512;action++) for(long epoch:new long[]{0,1,Long.MAX_VALUE}) {
             var p=new CrewWeaponToolPacket(0x123456789ABCL,epoch,action);var b=new FriendlyByteBuf(Unpooled.buffer());
             CrewWeaponToolPacket.encode(p,b);ok(CrewWeaponToolPacket.decode(b).equals(p) && !b.isReadable(),"real operation request codec");b.release();
         }

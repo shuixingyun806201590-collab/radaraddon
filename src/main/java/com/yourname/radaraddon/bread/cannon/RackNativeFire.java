@@ -50,7 +50,8 @@ public final class RackNativeFire {
         boolean accepted;
         if(ours) active.admitting=true;
         try { accepted=CrewRackGps.admit(level,pos,entity,()->com.yourname.radaraddon.crew.CrewRackRadarLaunch.admit(level,pos,entity,
-            ()->com.yourname.radaraddon.crew.CrewIrService.admit(level,pos,entity,()->level.addFreshEntity(entity)))); }
+            ()->com.yourname.radaraddon.crew.CrewIrService.admit(level,pos,entity,
+            ()->com.yourname.radaraddon.crew.CrewArmLaunch.admit(level,pos,entity,()->level.addFreshEntity(entity))))); }
         finally { if(ours) active.admitting=false; }
         if(ours && accepted) active.admitted++;
         return accepted;

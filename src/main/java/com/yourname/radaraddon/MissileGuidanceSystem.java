@@ -360,6 +360,7 @@ public class MissileGuidanceSystem {
         BreadMissileVsSafety.rememberLaunchContext(entity);
         queueLaunchInertia(entity);
         // HUD/火控 begin() 窗口内：在 Join 偷锁之前就把锁舰/GPS 写上（激光弹/JDAM 的 rackgo 不会自己 onSpawned）
+        if (com.yourname.radaraddon.crew.CrewArmLaunch.admitting(entity)) return;
         com.yourname.radaraddon.airborne.PendingPgBind.onSpawned(entity);
         if (BreadMissileVsSafety.rejectsFireControlLock(entity)) {
             releaseToBreadGps(entity);

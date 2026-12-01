@@ -10,6 +10,10 @@ ROOT=Path(__file__).resolve().parents[2]/'src/main/java/com/yourname/radaraddon'
 B='com.yourname.radaraddon.'
 CP_FILE=Path('C:/Users/3k9s/.codex/build-cache/radar-import-1201/racks-classpath.txt')
 S={
+B+'crew.CrewArmService':'''public class CrewArmService {public static boolean supports(int k){return k==15||k==75||k==76||k==77;}public static boolean ready(Object l,Object p){return false;}}''',
+B+'crew.CrewArmLaunch':'''public class CrewArmLaunch {
+ public static boolean fire(Object l,Object p,Object op,java.util.function.BooleanSupplier f){return false;}
+ public static boolean admit(Object l,Object p,Object e,java.util.function.BooleanSupplier f){return f.getAsBoolean();}}''',
 B+'crew.CrewIrService':'''public class CrewIrService {
  public static boolean supports(int k){return k==13||k==16||k==80||k==81||k==82;}
  public static boolean enabled(Object l,Object p){return false;}public static boolean ready(Object l,Object p){return false;}
@@ -25,7 +29,7 @@ B+'bread.cannon.CrewRackGps':'''public class CrewRackGps {public static boolean 
 B+'crew.backend.CrewRackTarget':'''public class CrewRackTarget {
  public CrewRackTarget(Object l,Object s,Object e,Object p){}public com.yourname.radaraddon.crew.CrewWeaponTools tools(){return com.yourname.radaraddon.crew.CrewWeaponTools.NONE;}
  public com.yourname.radaraddon.crew.CrewWeaponTarget target(){return com.yourname.radaraddon.crew.CrewWeaponTarget.NONE;}public void target(net.minecraft.world.phys.Vec3 p){}
- public boolean irReady(){return true;}public boolean radarReady(){return true;}public boolean validProgram(){return true;}public boolean fire(Object p,java.util.function.BooleanSupplier f){return f.getAsBoolean();}}
+ public boolean armReady(){return true;}public boolean irReady(){return true;}public boolean radarReady(){return true;}public boolean validProgram(){return true;}public boolean fire(Object p,java.util.function.BooleanSupplier f){return f.getAsBoolean();}}
 ''',
 'net.minecraft.world.level.LevelAccessor':'public interface LevelAccessor {}',
 'net.minecraft.world.level.Level':'''public class Level implements LevelAccessor {}''',

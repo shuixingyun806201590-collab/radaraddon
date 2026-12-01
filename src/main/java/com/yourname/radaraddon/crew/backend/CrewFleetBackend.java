@@ -51,7 +51,7 @@ public final class CrewFleetBackend implements CrewGunBackend {
     public CrewGunReadout readout(ServerLevel level,Object ship) {
         var f=launcher(level,ship);if(f==null) return CrewGunReadout.NONE;
         if(!gps(level,ship).validProgram()) return new CrewGunReadout(false,f.ammo()>0,false,CrewGunRules.R_NO_TARGET);
-        if(f.ammo()>0 && !CrewRadarLaunch.ready(level,ship,f.kind().round)) return new CrewGunReadout(false,true,false,CrewGunRules.R_NO_LOCK);
+        if(f.ammo()>0 && (!CrewRadarLaunch.ready(level,ship,f.kind().round)||!gps(level,ship).armReady())) return new CrewGunReadout(false,true,false,CrewGunRules.R_NO_LOCK);
         boolean loaded=f.ammo()>0,busy=!f.launchReady()&&loaded||shot.pending();
         return new CrewGunReadout(!busy,loaded,false,busy?CrewGunRules.R_RELOADING:loaded?CrewGunRules.R_NONE:CrewGunRules.R_NO_AMMO);
     }

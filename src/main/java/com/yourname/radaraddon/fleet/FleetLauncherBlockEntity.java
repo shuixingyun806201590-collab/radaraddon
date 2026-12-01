@@ -147,6 +147,7 @@ public class FleetLauncherBlockEntity extends BlockEntity implements com.yournam
   if(operator!=null)arrow.setOwner(operator);
   if(!com.yourname.radaraddon.bread.cannon.CrewRackGps.prepare(sl,original,arrow))return false;
   if(!com.yourname.radaraddon.crew.CrewRadarLaunch.stamp(sl,arrow,operator,original,kind().round))return false;
+  if(!com.yourname.radaraddon.crew.CrewArmLaunch.prepare(sl,original,arrow))return false;
   if(kind().exactHandoff())SamRadarScope.bind(arrow);
   pending=new CompoundTag();arrow.save(pending);pendingCell=cell;remaining=kind().openTicks;
   launched[cell]=level.getGameTime();changed(ace,local);

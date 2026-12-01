@@ -55,7 +55,7 @@ public final class CrewFixedRackBackend implements CrewGunBackend {
         if(!present(level,ship)) return CrewGunReadout.NONE;
         if(!gps(level,ship).validProgram()) return new CrewGunReadout(false,RackNativeFire.rounds(level,position)>0,false,CrewGunRules.R_NO_TARGET);
         boolean loaded=RackNativeFire.rounds(level,position)>0,ready=loaded&&RackNativeFire.ready(level,position);
-        if(loaded && (!gps(level,ship).radarReady()||!gps(level,ship).irReady())) return new CrewGunReadout(false,true,false,CrewGunRules.R_NO_LOCK);
+        if(loaded && (!gps(level,ship).radarReady()||!gps(level,ship).irReady()||!gps(level,ship).armReady())) return new CrewGunReadout(false,true,false,CrewGunRules.R_NO_LOCK);
         return new CrewGunReadout(ready,loaded,false,!loaded?CrewGunRules.R_NO_AMMO:ready?CrewGunRules.R_NONE:CrewGunRules.R_RELOADING);
     }
     public boolean fire(ServerLevel level,Object ship,long tick) {

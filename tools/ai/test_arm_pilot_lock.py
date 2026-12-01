@@ -74,8 +74,8 @@ check("Long.MIN_VALUE / 4" in state, "initial poll tick cannot overflow the subt
 
 # 3. fire path
 check("ArmPilotLock.lockFor(player, pkt.radarPos)" in fire, "rack fire reads the pilot lock")
-fb = fire.split("Vec3 missionAim =")[1].split("player.displayClientMessage")[0]
-check(fb.index("missionAim != null") < fb.index("isArm && armEmitter != null") < fb.index("pendingShip != 0L"),
+fb = fire.split("Vec3 missionAim =")[1]
+check(fb.index("} else if (missionAim != null)") < fb.index("} else if (isArm && armEmitter != null)") < fb.index("} else if (pendingShip != 0L)"),
       "PG mission leg still wins; pilot lock beats the radar-locked ship")
 check("tagArmNearby(sl, rackPos, preferShip, emitter)" in fire, "bind with the locked emitter (and a next-tick retry)")
 check("ArmSeeker.lockSpecific(sl, best, emitter)" in fcr, "missile locks exactly that emitter")

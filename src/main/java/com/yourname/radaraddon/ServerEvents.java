@@ -438,6 +438,9 @@ public class ServerEvents {
             }
         }
 
+        // A validated crew ARM factory binds its selected emitter only after native admission succeeds.
+        // Keep threat indexing/inertia above, but do not borrow any nearby radar/player's lock during Join.
+        if (com.yourname.radaraddon.crew.CrewArmLaunch.admitting(entity)) return;
         if (nbt.getBoolean("radaraddon_ghost_in")) {
             nbt.remove("radaraddon_ghost_in");
             long sid = nbt.getLong("target_ship");

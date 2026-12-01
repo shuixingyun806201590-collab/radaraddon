@@ -3725,5 +3725,20 @@
   "crew.radaraddon.ir_state.8": "Outside FOV",
   "crew.radaraddon.ir_state.9": "Heat signal too low",
   "crew.radaraddon.ir_state.10": "Occluded",
-  "crew.radaraddon.ir_state.11": "Acquiring"
+  "crew.radaraddon.ir_state.11": "Acquiring",
+  "key.radaraddon.crew_arm_next": "Crew: lock / next emitter",
+  "crew.radaraddon.weapon_tool.256": "Anti-radiation seeker",
+  "crew.radaraddon.arm_title": "Anti-radiation seeker",
+  "crew.radaraddon.arm_cycle": "Lock / next emitter",
+  "crew.radaraddon.arm_clear": "Clear lock",
+  "crew.radaraddon.arm_state.0": "No lock",
+  "crew.radaraddon.arm_state.1": "Emitter locked",
+  "crew.radaraddon.arm_state.2": "Silent-source memory",
+  "crew.radaraddon.arm_kind.0": "Search radar",
+  "crew.radaraddon.arm_kind.1": "Tracking radar",
+  "crew.radaraddon.arm_kind.2": "Airborne radar",
+  "crew.radaraddon.arm_kind.3": "Jammer",
+  "crew.radaraddon.arm_hud": "ARM [%s]: %s",
+  "crew.radaraddon.arm_count": "%s emitters displayed in field of view",
+  "crew.radaraddon.arm_help": "Measured bearings only; silent sources retain the last fix briefly"
 }

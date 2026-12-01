@@ -16,9 +16,9 @@ public final class CrewWeaponToolsScreen extends Screen {
     public CrewWeaponToolsScreen(long ship) { super(Component.translatable("crew.radaraddon.weapon_tools"));this.ship=ship;data=CrewWeaponsClient.list(); }
     @Override protected void init() {
         panelWidth=Math.min(340,width-24);left=(width-panelWidth)/2;top=Math.max(2,(height-236)/2);buttons.clear();
-        int i=0;for(int action:new int[]{CrewWeaponTools.LOCK,CrewWeaponTools.LASER,CrewWeaponTools.STABILIZER,CrewWeaponTools.PROXIMITY,CrewWeaponTools.GPS,CrewWeaponTools.PROFILE,CrewWeaponTools.OPTICAL,CrewWeaponTools.IR}) {
-            int row=i>=6?5:Math.min(i,4),buttonWidth=i>=4?(panelWidth-20)/2:panelWidth-16;
-            int x=left+8+(i==5||i==7?buttonWidth+4:0);i++;
+        int i=0;for(int action:new int[]{CrewWeaponTools.LOCK,CrewWeaponTools.LASER,CrewWeaponTools.STABILIZER,CrewWeaponTools.PROXIMITY,CrewWeaponTools.GPS,CrewWeaponTools.PROFILE,CrewWeaponTools.OPTICAL,CrewWeaponTools.IR,CrewWeaponTools.ARM}) {
+            int row=i/2,buttonWidth=i<8?(panelWidth-20)/2:panelWidth-16;
+            int x=left+8+(i%2==1?buttonWidth+4:0);i++;
             buttons.put(action,addRenderableWidget(Button.builder(Component.empty(),b->{
                 if(action==CrewWeaponTools.GPS && data!=null) minecraft.setScreen(new CrewWeaponTargetScreen(ship,data.epoch(),data.selectedName()));
                 else if(action==CrewWeaponTools.PROFILE && data!=null) minecraft.setScreen(new CrewWeaponProfileScreen(ship,data.epoch(),data.selectedName()));
@@ -35,7 +35,7 @@ public final class CrewWeaponToolsScreen extends Screen {
             int action=entry.getKey();var button=entry.getValue();
             button.active=data!=null && status!=null && CrewDesignateRules.holds(status.state) && data.epoch()==status.weaponEpoch && data.tools().supports(action);
             var name=Component.translatable("crew.radaraddon.weapon_tool."+action);
-            button.setMessage(action==CrewWeaponTools.GPS || action==CrewWeaponTools.PROFILE || action==CrewWeaponTools.OPTICAL?name:
+            button.setMessage(action==CrewWeaponTools.GPS || action==CrewWeaponTools.PROFILE || action==CrewWeaponTools.OPTICAL || action==CrewWeaponTools.ARM?name:
                 Component.translatable("crew.radaraddon.weapon_tool_state",name,Component.translatable(data!=null && data.tools().on(action)?"options.on":"options.off")));
         }
     }

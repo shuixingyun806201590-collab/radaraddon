@@ -12,6 +12,7 @@ public final class FleetLaunch {
  public static boolean spawn(ServerLevel l,Projectile projectile,BlockPos rack,Vec3 p,Vec3 dir){
   if(projectile==null||dir.lengthSqr()<.5)return false;
   if(!com.yourname.radaraddon.bread.cannon.CrewRackGps.prepare(l,rack,projectile))return false;
+  if(!com.yourname.radaraddon.crew.CrewArmLaunch.prepare(l,rack,projectile))return false;
   if(projectile instanceof NavalMineEntity mine){
    mine.setPos(p.add(0,-mine.bodyOffset(),0));mine.setDeltaMovement(dir.scale(.08).add(0,-.12,0));
    mine.setYRot((float)Math.toDegrees(Math.atan2(dir.x,dir.z)));mine.yRotO=mine.getYRot();

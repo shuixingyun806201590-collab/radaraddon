@@ -99,6 +99,7 @@ stub(P+'crew/CrewOpticalStations','''public class CrewOpticalStations {public st
 stub(P+'antimissile/AmLaunch','public class AmLaunch {public static net.minecraft.world.entity.Entity lockFor(net.minecraft.server.level.ServerLevel l,Object p,Object v,Object e){return l.threat?l.player:null;}}')
 stub(P+'aps/ApsInterceptorGuidance','public class ApsInterceptorGuidance{public static void tagLock(Object a,Object b){}}')
 stub(P+'fleet/FleetLauncherBlock','public class FleetLauncherBlock{public static final Object FACING=new Object();}')
+stub(P+'crew/CrewArmLaunch','public class CrewArmLaunch {public static boolean allowed=true;public static boolean prepare(Object l,Object p,Object e){return allowed;}}')
 stub(P+'fleet/FleetArmGuidance','public class FleetArmGuidance{public static void prepare(Object e){}}')
 stub(P+'bread/cannon/CrewRackGps','public class CrewRackGps{public static boolean prepare(Object l,Object p,Object e){return true;}}')
 stub(P+'fleet/SamRadarScope','public class SamRadarScope{public static void bind(Object e){}}')
@@ -185,6 +186,9 @@ public class NativeLaunchProbe {
   l.live=false;ok(be.requestCrew(null,P,P,l.player).state()==2,"fake level refused");l.live=true;
   l.campaign=true;ok(be.requestCrew(null,P,P,l.player).state()==2,"campaign launcher not stolen");l.campaign=false;
   l.create=false;ok(be.requestCrew(null,P,P,l.player).state()==2,"null projectile refuses receipt");l.create=true;
+  com.yourname.radaraddon.crew.CrewArmLaunch.allowed=false;
+  ok(be.requestCrew(null,P,P,l.player).state()==2&&!be.busy()&&be.ammo()==2&&l.attempts==0,"ARM preparation refusal occurs before lid and inventory transaction");
+  com.yourname.radaraddon.crew.CrewArmLaunch.allowed=true;
   com.yourname.radaraddon.crew.CrewRadarLaunch.cue=false;
   ok(be.requestCrew(null,P,P,l.player).state()==2&&!be.busy()&&be.ammo()==2,"radar cue rejection keeps ammunition and idle lid");
   com.yourname.radaraddon.crew.CrewRadarLaunch.cue=true;
