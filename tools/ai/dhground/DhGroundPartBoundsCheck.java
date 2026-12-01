@@ -13,9 +13,9 @@ public final class DhGroundPartBoundsCheck {
             float ox=(r.nextFloat()-.5f)*200000, oz=(r.nextFloat()-.5f)*200000;
             float height=r.nextFloat()*80000, curve=r.nextFloat()*0.000005f, from=r.nextFloat()*8000;
             if(test%3==0)curve=0;
-            Matrix4f clip=new Matrix4f().perspective((float)Math.toRadians(100),16f/9f,.05f,1000000)
+            Matrix4f clip=new Matrix4f().perspective((float)Math.toRadians(100),16f/9f,.05f,test%2==0?1000000:1000000000)
                 .rotateX((r.nextFloat()-.5f)*3).rotateY(r.nextFloat()*6.28f).translate(ox,-height,oz);
-            FrustumIntersection f=new FrustumIntersection(clip);
+            FrustumIntersection f=new FrustumIntersection(clip,false);
             ByteBuffer b=ByteBuffer.allocate(32*8).order(ByteOrder.nativeOrder());
             float[] xs=new float[8],ys=new float[8],zs=new float[8]; short[] morph=new short[8];
             for(int i=0;i<8;i++) {

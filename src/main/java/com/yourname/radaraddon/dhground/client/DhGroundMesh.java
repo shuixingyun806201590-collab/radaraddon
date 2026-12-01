@@ -1112,7 +1112,9 @@ public final class DhGroundMesh {
 			double[] o = ORIGIN[t];
 			Matrix4f mv = MV.set(camView).translate((float) (o[0] - cam.x), (float) (o[1] - cam.y), (float) (o[2] - cam.z));
 			boolean cull = PART_CULL && !afterPack;
-			if (cull) PART_FRUSTUM.set(PART_CLIP.set(proj).mul(mv));
+			// A very distant far plane can round to a zero normal. Unnormalized
+			// planes preserve its always-inside inequality instead of creating NaNs.
+			if (cull) PART_FRUSTUM.set(PART_CLIP.set(proj).mul(mv), false);
 			shader.safeGetUniform("FarOrigin").set((float) (o[0] - cam.x), (float) (o[1] - cam.y), (float) (o[2] - cam.z));
 			shader.safeGetUniform("FarFade").set((float) fadeClock(), (float) LIVE_AT[t], (float) DhGroundConfig.meshFadeSeconds());
 			if (DhGroundMeshBuild.debug == 2 && white != null) {
