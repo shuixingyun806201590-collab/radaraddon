@@ -1,0 +1,7 @@
+PASS 94 production crew optical authority/session/native-contract/receipt/geometry/codec checks (explicit boundaries)
+KILLED crew/CrewOpticalStations if(n.getBoolean(ANNOUNCED))return true;
+KILLED crew/CrewOpticalStations if(packet.action()==EoAction.ENTER)return false;
+KILLED crew/CrewOpticalDevice player.serverLevel()==server && operator.equals(player.getUUID())
+KILLED crew/CrewOpticalGeometry if(!VsPhysics.isShipyardBlock(level,BlockPos.containing(anchor)))return moved;
+KILLED eo/OpticalWeaponService !scope.spawned.getUUID().equals(entity.getUUID()) || 
+PASS original Fleet commit ordering, physical no-emitter and single trigger source guards

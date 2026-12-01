@@ -1,0 +1,6 @@
+PASS 23 actual crew optical client ownership/source/heartbeat checks (camera transport fixture)
+KILLED if(!ace.getContraption().anchor.offset(entry.local()).equals(entry.position()))return null;
+KILLED  || status.weaponEpoch!=entry.epoch()
+KILLED actual CrewWeaponsClient tick: thermal N also changes weapon
+KILLED actual CrewDesignateClient tick: EO G/right-button also redirects turret
+PASS exact camera and no-second-trigger integration source guards

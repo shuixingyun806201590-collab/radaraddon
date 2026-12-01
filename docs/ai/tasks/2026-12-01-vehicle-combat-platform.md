@@ -1,6 +1,6 @@
 # 自定义战车作战平台
 
-## 第十三阶段：车组红外搜索与发射交接（实施中）
+## 第十三阶段：车组红外搜索与发射交接（源码已实现，实机待验）
 - 基线 `01e59a1f5`，本会话 owner/构建，仅 GitHub，不部署、不启游戏。范围 crew 红外会话、工具/HUD/独立通道、精确挂架、native admission 与 PendingPgBind 车组对象门桥；不修改 IR-R2 热源、捕获模型、飞行核及其他会话所有权。
 - 必交：固定/炮塔/高低机当前近距红外架（13/16，含进口 80/81/82 与复合架当前弹位）搜索开关，原 IrRackSeeker 实测捕获状态；服务端只用合法车组瞄准线作指向，必须新鲜实际捕获才能车组发射。组操作仅首件，其他 IR 成员不借用它的锁。
 - 权限/生命周期：座位职位、本车维度、武器 epoch、单控制者、实际来源与弹种检查；离座/换武器/拆架失效，导引头会话隔离不同世界与旧目标。复用 PendingPgBind 与原生创建/扣弹/动画，准确对象 pre-Join 交接与接受回执，不查附近导弹。原非车组红石 LOAL 行为保留。
@@ -10,6 +10,10 @@
 - 输入 I 在车组与原生 EO 视角让出，消耗按住边沿防退出补切。服务端继续真实座位/本车/epoch/操作者校验；界面只发操作意图，无客户端目标 ID。crew18/id19 S2C，能力 bit128；原 crew ids 0..18、主380/251、eo9、quad1、ext15、rcws3保留。
 - 自查修正：原 MGS.releaseToBreadGps 不删除 gps_only，生产桥显式清理并改测试使用原 IrSeekerFlight cue/receipt；复合架连续相同型号须重建 head；共享 PendingPgBind 窗口须防嵌套 Join。测试夹具原一次跳两刻碰上奇数刻不观测，改为真实逐刻推进；世界身份反例不再用倒退时间顺带拒绝；旧雷达故障注入定位更新到新增 IR gate 的同一语句，未删弱断言。
 - 最终专项：82 项真实车组 IR/原生捕获与交接、6 个故障注入；20 项实际客户端边界、3 个故障注入。原光电 94+5、客户端23+4，GPS108+5、雷达70+6、固定架38+5，原 IR-R2、车组531及协议检查通过；真实 NBT/Create16490/21208/9388，工具与实际包58625、飞行模式11152通过。compileJava 成功（142 条既有警告），clean-source 封存/候选与 GitHub 提交见下方交付记录。独立审查、Minecraft 客户端/专服/真实 VS/飞行/渲染均 NOT RUN；本阶段未部署。
+- 最终生产源码 `6de741676f6315329b413b7e3376dad0f9d871a3`。clean-source `reobfJar --offline` / `sealCores` 成功；包内提交正确、dirty=false，r/p/f 齐全，无三个 Work.class。crew18 的 id0..19 与新类型/能力/双语资源已核验，主380/251、eo9、quad1、ext15、rcws3不变。
+- 候选 `C:/Users/3k9s/.codex/build-cache/radar-import-1201/candidates/crew-ir-6de741676.jar`，SHA-256 `e70c48a47055c5614111c40c954c85e8be62b73b13e28a910ede3ed16813fc21`；[结构化证据及安全日志](../evidence/crew-ir-20261202/validation.json)。仅 GitHub，NOT DEPLOYED；以后双端需同 crew18 jar 完全退出再进。
+- 实际 Forge 依赖字节码确认 `KeyMapping.set` 遍历 `KeyMappingLookup.getAll` 设置按住状态；IR 的 held-edge 与原 EO 物理读键可以共用 I，光电视图门仍由客户端检查。未通过改注册顺序来抢按键。
+- 工作区检查仍原6项失败（根经验索引预算、云复查断链、4篇其他经验预算），本阶段经验/链接有效。执行者自查不计独立审查；真实 VS/高低机/复合架动画和多人/热源/飞行/GUI 均待实机。完整平台目标保持 active，后续仍有反辐射操作、多个传感器协同与整个平台战斗反馈/验收。
 
 ## 第十二阶段：车组光电操作与准确挂架来源
 - 基线 `ac950da9d`，本会话 owner/构建，仅 GitHub，不部署、不启动游戏。范围 crew 光电会话/入口/权限、固定/Fleet/构件来源、原 EO rack/runtime 路由与客户端相机必要桥接；不改 IR-R2 热源捕获或导弹气动所有权。

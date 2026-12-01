@@ -1,0 +1,8 @@
+PASS 82 crew IR session/native capture/admission checks; explicit scan, world, seat and flight boundaries
+KILLED now>=v.tick&&now-v.tick<=IrRackSeeker.FRESH_TICKS
+KILLED ||!s.mount.position().equals(source)
+KILLED &&slot.kind()==s.kind
+KILLED PendingPgBind.onSpawned(entity);
+KILLED if(fired)spent(s,operator);
+KILLED return scope==null||entity!=null&&entity==scope.prepared&&entity.level()==scope.session.level;
+PASS native admission and fixed/mounted source routing guards

@@ -1,0 +1,16 @@
+Implementer self-review; NOT independent review.
+PASS U tools and I bind only the primary real crew-selected IR rack; ordinary gunner/commander authority and epoch gates retained.
+PASS native IrRackSeeker/Judge/Logic handles actual heat capture; sight bearing never supplies a target lock. Air-only and own-platform exclusion preserved.
+PASS unique lifecycle key per world/head, nonnegative fresh capture age, source/kind/operator changes invalidate.
+PASS native fixed and mounted admission receives actual cue and shot before Join; unrelated/nested entity cannot borrow cue or replace receipt.
+PASS accepted original object plus native completed return required; request alone is not a shot. Native failures clean temporary scope/enrollment.
+PASS original PendingPgBind behavior outside the crew IR transaction, actual native cue and receipt methods, ship/living/flare handoff.
+PASS current composite rail aperture follows native order; next identical rail creates a new head and warms up again.
+PASS world/vehicle/epoch/heartbeat client lifetime, measured axis HUD; I yields to crew and ordinary EO and consumes held edge.
+PASS unsigned IR capability bit and actual FriendlyByteBuf state/list/operation codecs; crew18 ids0..19.
+PASS original IR-R2, fixed/GPS/radar, optical and client, crew rules, real NBT/Create/group/data regression.
+PASS no change to native IR heat model, flight/aerodynamic parameters, registry ids, inventory or weapon damage.
+NOT RUN independent review, Minecraft client/server, rendering, multiplayer, real VS/servo or actual flights.
+NOT DEPLOYED; GitHub only. No game process launched.
+LIMIT group seeker operations affect the primary member only; other IR members do not borrow its lock.
+LIMIT dual-mode SAM IR controls and full platform acceptance remain future work.

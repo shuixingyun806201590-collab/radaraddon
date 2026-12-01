@@ -1,0 +1,90 @@
+{
+  "source": "6de741676f6315329b413b7e3376dad0f9d871a3",
+  "baseline": "01e59a1f5eb52e719cfa315a4d74fbcf6b06fc31",
+  "artifact": "C:\\Users\\3k9s\\.codex\\build-cache\\radar-import-1201\\candidates\\crew-ir-6de741676.jar",
+  "sha256": "e70c48a47055c5614111c40c954c85e8be62b73b13e28a910ede3ed16813fc21",
+  "bytes": 101170504,
+  "dirty": false,
+  "protocols": {
+    "main": "380",
+    "mainRegistrations": 251,
+    "crew": "18",
+    "crewIds": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19
+    ],
+    "eo": "9",
+    "quad": "1",
+    "ext": "15",
+    "rcws": "3"
+  },
+  "build": {
+    "compileJava": "PASS",
+    "reobfJar": "PASS",
+    "sealCores": "PASS",
+    "compilerWarnings": 142,
+    "rpfPresent": true,
+    "plainWorkClassesAbsent": true
+  },
+  "tests": {
+    "crewIrNativeCaptureHandoff": 82,
+    "irMutants": 6,
+    "clientInputHudLifetime": 20,
+    "clientMutants": 3,
+    "opticalAuthorityGeometry": 94,
+    "opticalMutants": 5,
+    "opticalClient": 23,
+    "opticalClientMutants": 4,
+    "gps": 108,
+    "gpsMutants": 5,
+    "radar": 70,
+    "radarMutants": 6,
+    "fixed": 38,
+    "fixedMutants": 5,
+    "nativeIrR2": "PASS",
+    "crewRules": 531,
+    "realGpsData": 16490,
+    "realConfigData": 21208,
+    "realQuadData": 9388,
+    "realServoToolsAndIrWire": 58625,
+    "realFlightProfiles": 11152
+  },
+  "boundaries": [
+    "Production crew IR service/session/admission, actual PendingPgBind, native IrRackSeeker/Judge/Logic, actual native IrSeekerFlight owns/cue/hasCue methods; explicit MC world, heat scan, crew authority, source geometry, entity admission and flight boundaries.",
+    "Actual client class including tick, stale-state gates and HUD calls; explicit key, network, MC and drawing doubles. No rendered image claim.",
+    "Actual source rack geometry/GPS, optical full-frame geometry and fixed/radar regressions. Native captures are not a real Minecraft heat scene or flight.",
+    "Actual compiled FriendlyByteBuf, NBT, Create transforms and group/config classes; these are not a full Forge lifecycle."
+  ],
+  "selfReview": "performed by implementer",
+  "independentReview": "NOT RUN",
+  "minecraftClientServer": "NOT RUN",
+  "deployment": "NOT DEPLOYED; GitHub only",
+  "workspaceCheck": "6 unchanged baseline failures; see workspace-check.log",
+  "limitations": [
+    "Group sensor controls apply to primary member only. Other IR members do not borrow its capture.",
+    "Native dual-mode SAM IR-R2 controls remain outside this phase. Actual VS, rendering, multiplayer and flight remain to validate."
+  ],
+  "remaining": [
+    "Further ARM and multi-sensor control coordination",
+    "Full combat feedback and whole-platform acceptance"
+  ],
+  "goal": "active"
+}

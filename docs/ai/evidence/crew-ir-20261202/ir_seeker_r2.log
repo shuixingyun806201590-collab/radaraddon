@@ -1,0 +1,40 @@
+PASS first observation of a hot source is warmup
+PASS second observation captures a burning mob (any heat, not just ships)
+PASS MANPADS seeker captures an elytra player at 100 blocks
+PASS jet captured first
+PASS flare in the gate breaks the capture (warmup restarts on the new hot spot)
+PASS seeker ends up captured on the flare (launch would go to the flare)
+PASS heat below the lock threshold reads COLD
+PASS empty view reads NONE with no growl
+PASS caged seeker does not see a source 25 deg off boresight
+PASS radar cue slews the seeker there; the IR seeker still makes the lock
+PASS a radar cue onto a cold target never becomes a lock
+PASS signal (growl) rises with heat in view
+PASS gap in observations restarts the search
+PASS captured heat source survives NBT round trip
+PASS no cue stored -> null
+PASS dual-mode seeker: longer range, better flare rejection
+PASS rack 16 uses the same seeker as rack 13 (old 4000-block dual profile mismatch gone)
+ALL PASS 17
+PASS rack seeker behaviour checks
+PASS launch capture goes through the rack heat seeker, no ship-only pick
+PASS radar lock only points the rack seeker
+PASS client no longer scans ships for heat (shared memo bug)
+PASS HUD: growl, lock tone and a seeker circle on the server axis
+PASS seeker state sent to the operator at ~10 Hz
+PASS ext channel protocol >= 3 registers the seeker packet
+PASS main protocol bumped to 361 (observe semantics changed)
+PASS MANPADS locks by heat through the seeker; no target glow / lock-on effect (IR is passive)
+PASS dual-mode missiles fly the IR seeker with a radar midcourse cue
+PASS in-flight scans budgeted and staggered
+PASS pre-launch scans share the budget
+PASS one shared ship snapshot per tick instead of per-scan query+sort
+PASS dead IR branches removed from the radar seeker
+PASS unused flareSeduceChance removed
+PASS ship AA trail: legacy channel/heat/UUID path removed
+PASS IrCueClock removed
+PASS IrCueKey removed
+PASS IrLockEpoch removed
+PASS IrCaptureView removed
+PASS PendingPgBind: IR cue overload added, old signatures kept
+PASS ir seeker r2
