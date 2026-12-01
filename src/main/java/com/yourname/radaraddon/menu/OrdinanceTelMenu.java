@@ -120,6 +120,7 @@ public class OrdinanceTelMenu extends AbstractContainerMenu {
 		if (player == null || player.level().isClientSide()) {
 			return false;
 		}
+		if (com.yourname.radaraddon.turret.TurretFrames.ringAt(player.level(), pos) != null) return false;
 		if (!(player.level().getBlockEntity(pos) instanceof OrdinanceTelBlockEntity tel)) {
 			return false;
 		}
@@ -203,6 +204,7 @@ public class OrdinanceTelMenu extends AbstractContainerMenu {
 		if (player == null || player.level() == null) {
 			return false;
 		}
+		if (com.yourname.radaraddon.turret.TurretFrames.ringAt(player.level(), pos) != null) return false;
 		return ShipBlockAccess.isPlayerNear(player, player.level(), pos, 12.0);
 	}
 }

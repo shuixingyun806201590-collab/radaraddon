@@ -26,12 +26,14 @@ public final class TurretBearings {
         Set<BlockPos> hubs = new HashSet<>(); hubs.add(root);
         for (BlockPos p : cells) { var be=ExistingBlockEntities.get(level,p); if(supported(be)) { candidates.add((MechanicalBearingBlockEntity)be); hubs.add(p); } }
         Set<BlockPos> reserved = new HashSet<>();
+        Set<MechanicalBearingBlockEntity> expected = new HashSet<>();
         for (var be : candidates) {
             Direction face = be.getBlockState().getValue(BearingBlock.FACING);
             if (be instanceof TurretElevationBlockEntity && face.getAxis().isVertical()) throw new IllegalArgumentException("Elevation hub must face sideways: " + be.getBlockPos());
             if (be.isRunning()) continue;
             var search = new BearingContraption(false,face);
             if (!search.assemble(level,be.getBlockPos())) continue;
+            expected.add(be);
             for (BlockPos local : search.getBlocks().keySet()) {
                 BlockPos p=search.anchor.offset(local);
                 if(hubs.contains(p)) throw new IllegalArgumentException("Glue crosses turret bearing boundary at " + p);
@@ -44,6 +46,7 @@ public final class TurretBearings {
                 if (be.isRunning()) continue;
                 be.assemble();
                 if (be.isRunning()) started.add(be);
+                else if(expected.contains(be)) throw new IllegalArgumentException("Turret child assembly failed at " + be.getBlockPos());
             }
             return started;
         } catch (RuntimeException ex) { rollback(started); throw ex; }
