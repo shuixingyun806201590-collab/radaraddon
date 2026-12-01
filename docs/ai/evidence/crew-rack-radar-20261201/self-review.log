@@ -1,0 +1,10 @@
+Implementer self-review, not independent review.
+PASS physical radar service/epoch, measured STT freshness, power/feed and mounted antenna regressions.
+PASS exact-source frozen cue and actual AamKind; IR-R2 dual ownership and existing laser/manual/EO preserved.
+PASS old medium/far initialization touches the created object before Join, without nearby-entity scan.
+PASS original medium/far/VLS whole procedures tested for accepted/rejected/offline radar and fuel boundaries.
+PASS native admission refusal clears MGS/active index enrollment; no global assignment for rejected entities.
+PASS fixed and carried adapter gates; original Fleet delayed cue and GPS semantics retained.
+PASS old fixed/native/Fleet/heavy/GPS and 531 crew rule regression checks.
+PASS no packet layout/registration change: crew16 ids 0..17, main380/251, quad1, ext15, rcws3.
+NOT RUN real client/server, VS launch geometry, sustained native seeker flight, multiplayer, animation or independent review.

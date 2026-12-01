@@ -1,0 +1,4 @@
+2026-12-01 23:57:15,701 main WARN Advanced terminal features are not available in this environment
+PASS 83 original medium/far/VLS launch and radar receipt checks (registry/physics/world boundaries)
+KILLED Missile2rackgoProcedure _entityToSpawn.getPersistentData().putString
+KILLED FarMissile1rackgoProcedure if (!com.yourname.radaraddon.bread.cannon.RackNativeFire.add(projectileL

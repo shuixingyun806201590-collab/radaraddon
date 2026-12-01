@@ -8,7 +8,9 @@
 - 核对实际 AamKind：旧远距两型、原/导入中距、复合架目录空空弹及旧垂发防空；空空仍要求空中目标，垂发沿用原目标类别。AA_IR_RADAR 仍归 IR-R2；现有 EO/激光/手动制导、GPS 不抢所有权。FleetLauncherBlock 保留此前开盖前 cue 冻结；复合架目录空空弹走实际 Fleet 弹体和原 spawn。
 - 原 FarMissile1rackgo/Missile2rackgo 会生成后搜索附近弹体写频道/锁定模式，中距还会重标 SARH。改为只对本次原工厂创建的弹体、在 Join 前初始化，避免相邻武器串写；原造弹、冷发射初始化、音效、空架替换不变。旧垂发原 fuel/prepare/leaveTube/扣格顺序未变。
 - 离线已过：雷达 scope/真实 memory/cue/NBT/类别/后端与回执 70 + 6 故障注入；原中距/远距/垂发函数 83 + 2；物理雷达 service/bridge 43 + 3。GPS 106 + 5、固定回执38 + 5、原 ATGM/AA/火箭/云30 + 5及源码契约30、Fleet5766 + 3、重型弹280 + 1、车组规则531回归。测试明确世界/注册/权限/生成/分配/飞行动力边界，不能称为游戏或制导飞行验收。
-- 首轮生产编译通过；测试复用边界时补齐 FarRocketOps/BE 同一组替身、修正测试拼接重复字段，未为测试修改生产行为。自查补上 Join 期间另有原生激光所有权时不重新覆盖；针对性回归后 clean-source 封存结果待追加。协议字段/编号未变，crew16/quad1 保留。仅 GitHub，实机与独立审查未运行，完整平台目标 active。
+- 首轮生产编译通过；测试复用边界时补齐 FarRocketOps/BE 同一组替身、修正测试拼接重复字段，未为测试修改生产行为。自查补上 Join 期间另有原生激光所有权时不重新覆盖；针对性回归通过。协议字段/编号未变，crew16/quad1 保留。
+- 源码 `12f6709de19d3b18f84d732da6602d95d2ce65c8`，clean-source `reobfJar --offline` / `sealCores` 通过，142 条既有警告。包内提交正确、dirty=false、r/p/f 齐全，无明文 Work.class，新交接类和协议核对通过。候选 `C:/Users/3k9s/.codex/build-cache/radar-import-1201/candidates/crew-rack-radar-12f6709de.jar`，SHA-256 `9d1e4dae49ec507a3faf4006601f5a54312564ed9ce3bfa0192f3bf4481a53a4`，101131412 bytes。
+- [交付证据及安全日志](../evidence/crew-rack-radar-20261201/validation.json)、[精确雷达交接经验](../../../工作经验/lessons/2026-12-01-crew-rack-radar.md)。workspace check 仍是原 6 项失败，无本任务新增断链/超预算。仅 GitHub、未部署；实机、持续原生制导、独立审查未运行；完整平台目标 active。
 
 ## 第十阶段：逐挂架 GPS 装定和原生交接
 - 基线 `203054f43`，本会话 owner/构建；仅 GitHub，不部署、不启游戏。范围：crew 配置/目标后端、RackNativeFire 与原生 Fleet 请求/专项验证。
