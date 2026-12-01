@@ -1,0 +1,12 @@
+Picked up JAVA_TOOL_OPTIONS: -Dfile.encoding=UTF-8 -Duser.language=en -Duser.country=US
+Picked up JAVA_TOOL_OPTIONS: -Dfile.encoding=UTF-8 -Duser.language=en -Duser.country=US
+Picked up JAVA_TOOL_OPTIONS: -Dfile.encoding=UTF-8 -Duser.language=en -Duser.country=US
+Picked up JAVA_TOOL_OPTIONS: -Dfile.encoding=UTF-8 -Duser.language=en -Duser.country=US
+source checks: 25 passed
+baseline: client mount angles miss by 4.98 deg when the hull turns 5 deg
+stab: worst miss 0.0499 (riding the hull: 43.3)
+rcws world aim: 1625 checks passed (all)
+demo: operator ship -> remote fails: Exception in thread "main" java.lang.AssertionError: remote fire leaves the station ship's muzzle, off by 141364.85131818985
+demo: drop oldest -> full fails: Exception in thread "main" java.lang.AssertionError: full dimension: no flying round was dropped
+demo: no server stabiliser -> stab fails: Exception in thread "main" java.lang.AssertionError: server STB keeps the sight on the ground point while the hull turns 80 deg, worst miss=43.329224739446126
+NOT_RUN: Forge/VS runtime, client screen (no MC classes here); compile with Gradle and test in game

@@ -1,0 +1,3 @@
+Picked up JAVA_TOOL_OPTIONS: -Dfile.encoding=UTF-8 -Duser.language=en -Duser.country=US
+2026-12-01 19:06:46,718 main WARN Advanced terminal features are not available in this environment
+PASS 65544 production packet round trips

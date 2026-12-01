@@ -1,0 +1,6 @@
+RESULT pass=531 fail=0
+GUARDS open pass
+SOURCE crew/ imports com.verr1 outside CrewTaovBridge: none
+LAYER crew/ + crew/client/ use track / ground-AI / TAOV types or scope classes beyond the allowed: none
+PROTOCOL crew 11, ids 6/7/8/9/11 C2S, weapon page id 10 S2C, status point last: ok
+STUBS TAOV stand-ins vs decompiled 0.7.21: PASS 7/7

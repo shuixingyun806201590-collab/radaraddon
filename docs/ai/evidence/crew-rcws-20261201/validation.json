@@ -1,0 +1,58 @@
+{
+  "source": "d69b481d230e495abe389d8a636c590467f0bf19",
+  "baseline": "3f0bb229088369d6aa5d0f181def641386c647fa",
+  "crew_protocol": 11,
+  "other_channels_unchanged": {
+    "main": 380,
+    "main_literal_registrations": 251,
+    "ext": 15,
+    "rcws": 3
+  },
+  "artifact": "C:\\Users\\3k9s\\.codex\\build-cache\\radar-import-1201\\candidates\\crew-rcws-d69b481d2.jar",
+  "sha256": "7bb4d223b5616e534e40db0d75bd6b1163cb272a31a8e0f9d3c034a4e8de348a",
+  "bytes": 100924788,
+  "dirty": false,
+  "sealed": [
+    "r",
+    "p",
+    "f"
+  ],
+  "validation": {
+    "production_servo_shared_axis_tool_router_codecs": 58545,
+    "real_station_bridge_with_simulated_world_ship_boundaries": 1625,
+    "rcws_source_guards": 25,
+    "rcws_mutants_rejected": 3,
+    "ecs_real_adapter_boundary_checks": 25,
+    "acm_real_adapter_boundary_checks": 14,
+    "acm_old_code_counterexample": "REJECTED",
+    "crew_rules": 531,
+    "production_persistent_profile_checks": 21208,
+    "production_weapon_group_lifecycle_packets": 9243,
+    "production_status_ammo_radar_round_trips": 65544,
+    "reobfJar": "PASS",
+    "sealCores": "PASS",
+    "new_classes_resources_writer_guards": "PASS",
+    "independent_review": "NOT RUN",
+    "game_runtime": "NOT RUN",
+    "deployment": "NOT DEPLOYED"
+  },
+  "scope": "RCWS guns, gun pod and heavy RCWS missile channel; original ammo/cooldowns/fire/lock/laser/stabilizer/proximity functions. C2S tools never fire. Manual operator priority; ground AI/ECS/ACM yield while crew holds.",
+  "test_limits": "Boundary harnesses use real adapter/station/control source with explicit simulated MC/VS/CBC boundaries. The production-class codec/servo tests use the real project classpath. Neither proves a running Forge world or actual projectile/graphics.",
+  "commands": [
+    "gradlew.bat --no-daemon reobfJar --offline",
+    "python -X utf8 tools/ai/test_crew_rules.py",
+    "python -X utf8 tools/ai/test_rcws_world_aim.py",
+    "python -X utf8 tools/ai/test_ecs2_boundary.py",
+    "python -X utf8 tools/ai/test_acm_r2_mounted_guns.py",
+    "javac/java with real project classpath: CrewRcwsTest / CrewWeaponConfigTest / CrewWeaponsTest / CrewAmmoPacketsTest"
+  ],
+  "runtime_cases_pending": [
+    "MG/heavy/pod real loading, cooldown, entity/round launch, original effects",
+    "heavy station HEAT lock point and live laser guidance",
+    "moving VS and carried turret optics/muzzle/aim; gun+missile group shared servo",
+    "manual menu priority, two crew, ECS/ACM/ground AI handover",
+    "tool UI scales, stale epoch rejection with real latency, dedicated server"
+  ],
+  "remaining_goal": "ACTIVE: other launcher families and launch receipts, vehicle radar/search/track/lock/guidance, full combat feedback and broad runtime validation remain.",
+  "workspace_check": "FAIL baseline unchanged: experience INDEX budget, cloud review broken link, four unrelated oversized lessons."
+}
