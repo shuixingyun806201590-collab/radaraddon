@@ -33,6 +33,7 @@ public final class CrewCommands {
         CommandDispatcher<CommandSourceStack> d = e.getDispatcher();
         d.register(Commands.literal("radar_crew")
                 .then(Commands.literal("status").executes(c -> status(c.getSource().getPlayerOrException())))
+                .then(Commands.literal("weapons").executes(c -> com.yourname.radaraddon.crew.backend.CrewWeaponsDiag.run(c.getSource().getPlayerOrException())))
                 .then(Commands.literal("leave").executes(c -> leave(c.getSource().getPlayerOrException())))
                 .then(Commands.literal("dismiss").then(Commands.literal("all").executes(c -> dismissAll(c.getSource().getPlayerOrException()))))
                 .then(Commands.literal("forget").then(Commands.argument("crew", UuidArgument.uuid())
