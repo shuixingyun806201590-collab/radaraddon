@@ -46,6 +46,10 @@ public final class StoresVisuals {
             if (p == null) continue;
             String call = p.call() == null ? "" : p.call();
             String key = (p.kind() & 0xFF) + "\0" + call;
+            if (p.rail != 0) {
+                key += "/" + p.pos().asLong() + "/" + p.rail;
+                call = (call.isEmpty() ? typeName(p.kind()) : call) + " #" + p.rail;
+            }
             Acc a = map.computeIfAbsent(key, k -> new Acc());
             a.kind = p.kind();
             a.call = call;
@@ -184,6 +188,7 @@ public final class StoresVisuals {
 
     @Nullable
     private static Item itemOf(byte kind) {
+        if(com.yourname.radaraddon.fleet.FleetRackKinds.imported(kind))return com.yourname.radaraddon.bread.block.RackRound.byKind(kind).item();
         try {
             com.yourname.radaraddon.fleet.FleetRound fleet =
                     com.yourname.radaraddon.fleet.FleetRound.byId(com.yourname.radaraddon.fleet.FleetRackKinds.roundId(kind));

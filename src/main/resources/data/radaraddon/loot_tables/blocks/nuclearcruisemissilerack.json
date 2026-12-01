@@ -7,12 +7,61 @@
       "conditions": [
         {
           "condition": "minecraft:survives_explosion"
+        },
+        {
+          "condition": "minecraft:block_state_property",
+          "block": "radaraddon:nuclearcruisemissilerack",
+          "properties": {
+            "heavy": "false"
+          }
         }
       ],
       "entries": [
         {
           "type": "minecraft:item",
           "name": "radaraddon:nuclearcruisemissilerack"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "conditions": [
+        {
+          "condition": "minecraft:survives_explosion"
+        },
+        {
+          "condition": "minecraft:block_state_property",
+          "block": "radaraddon:nuclearcruisemissilerack",
+          "properties": {
+            "heavy": "true"
+          }
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "radaraddon:rack"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "conditions": [
+        {
+          "condition": "minecraft:survives_explosion"
+        },
+        {
+          "condition": "minecraft:block_state_property",
+          "block": "radaraddon:nuclearcruisemissilerack",
+          "properties": {
+            "heavy": "true"
+          }
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "radaraddon:heavy_nuclear_cruise"
         }
       ]
     }

@@ -129,7 +129,7 @@ public final class ContraptionRackAccess {
 					seen.remove(original.asLong());
 					continue;
 				}
-				out.add(new LaserPodRackScan.Slot(original.immutable(), slot.loaded(), slot.count(), slot.kind()));
+				out.add(new LaserPodRackScan.Slot(original.immutable(), slot.loaded(), slot.count(), slot.kind(), slot.rails()));
 			}
 		}
 		for (Entity p : ace.getPassengers()) {
@@ -174,24 +174,32 @@ public final class ContraptionRackAccess {
 				seen.remove(original.asLong());
 				continue;
 			}
-			out.add(new LaserPodRackScan.Slot(original.immutable(), slot.loaded(), slot.count(), slot.kind()));
+			out.add(new LaserPodRackScan.Slot(original.immutable(), slot.loaded(), slot.count(), slot.kind(), slot.rails()));
 		}
 	}
 
 	public static boolean tryFireOn(ServerLevel sl, AbstractContraptionEntity ace, BlockPos originalPos) {
+		return tryFireOn(sl, ace, originalPos, 0, (byte) 0);
+	}
+
+	public static boolean tryFireOn(ServerLevel sl, AbstractContraptionEntity ace, BlockPos originalPos, int rail, byte expected) {
 		ContraptionRackHit hit = matchAce(ace, originalPos, false);
 		if (hit == null) {
 			return false;
 		}
-		return fireHit(sl, hit);
+		return fireHit(sl, hit, rail, expected);
 	}
 
 	public static boolean tryFire(ServerLevel sl, BlockPos originalPos) {
+		return tryFire(sl, originalPos, 0, (byte) 0);
+	}
+
+	public static boolean tryFire(ServerLevel sl, BlockPos originalPos, int rail, byte expected) {
 		ContraptionRackHit hit = find(sl, originalPos);
 		if (hit == null) {
 			return false;
 		}
-		return fireHit(sl, hit);
+		return fireHit(sl, hit, rail, expected);
 	}
 
 	/**
@@ -494,6 +502,10 @@ public final class ContraptionRackAccess {
 	}
 
 	private static boolean fireHit(ServerLevel sl, ContraptionRackHit hit) {
+		return fireHit(sl, hit, 0, (byte) 0);
+	}
+
+	private static boolean fireHit(ServerLevel sl, ContraptionRackHit hit, int rail, byte expected) {
 		// 发射提示只属于本次调用；先清掉同一服务端线程上一次成功发射留下的坐标。
 		clearSpawnHint();
 		com.yourname.radaraddon.wingman.LoyalWingmanEntity wingman =
@@ -504,7 +516,7 @@ public final class ContraptionRackAccess {
 		}
 		boolean success = false;
 		try {
-			success = fireHitNow(sl, hit);
+			success = fireHitNow(sl, hit, rail, expected);
 			return success;
 		} finally {
 			if (!success) {
@@ -516,7 +528,39 @@ public final class ContraptionRackAccess {
 		}
 	}
 
-	private static boolean fireHitNow(ServerLevel sl, ContraptionRackHit hit) {
+	private static boolean fireHitNow(ServerLevel sl, ContraptionRackHit hit, int rail, byte expected) {
+        BlockState state = hit.info().state();
+        if (state.getBlock() instanceof com.yourname.radaraddon.bread.block.CombinedRackBlock rack) {
+            if (rail == 0) {
+                for (rail = 1; rail <= rack.capacity() && rack.round(state, rail).kind == 2; rail++) { }
+                expected = rack.round(state, rail).kind;
+            }
+            if (expected == 2 || rack.round(state, rail).kind != expected ||
+                    !com.yourname.radaraddon.munition.MunitionLoad.hud(sl, hit.original(), expected, 1).fireReady(expected, true)) return false;
+            var mounted = hit.contraption().presentBlockEntities.get(hit.local());
+            int shift = com.yourname.radaraddon.aam.RackVisualShift.readForge(mounted);
+            Vec3 local = rack.railCenter(state, hit.local(), rail, shift);
+            Vec3 center = CannonScopeAttachments.ensureWorldCoords(sl, hit.original(), hit.ace().toGlobalVector(local, 0));
+            var launch = spawnOf(sl, hit, expected);
+            setSpawnHint(sl, hit.original(), center);
+            var arrow = RackMunitionLaunch.spawnCombined(sl, state, hit.original(), expected, center, launch.dir(), launch.dir());
+            if (arrow == null) return false;
+            var live = hit.contraption().getBlocks().get(hit.local());
+            if (live == null || live.state() != state) {
+                arrow.discard();
+                com.yourname.radaraddon.airborne.PendingPgBind.reject();
+                return false;
+            }
+            BlockState next = rack.remove(state, rail);
+            hit.ace().setBlock(hit.local(), new StructureBlockInfo(hit.local(), next, live.nbt()));
+            RackMunitionLaunch.finishCombined(sl, hit.original(), arrow, expected);
+            var be = hit.contraption().presentBlockEntities.get(hit.local());
+            if (be != null) be.setBlockState(next);
+            com.yourname.radaraddon.munition.MunitionLoad.onFired(sl, hit.original());
+            LaserPodRackScan.invalidateCacheNear(hit.original());
+            return true;
+        }
+        if (rail != 0) return false;
         if (hit.info().state().getBlock() instanceof com.yourname.radaraddon.fleet.FleetLauncherBlock) {
             // Racks loaded before the block-entity swap still hold the bread RackBlockEntity: rebuild it from the
             // block info. A fleet launcher never falls through to the bread spawn (it fired a bread cruise missile).

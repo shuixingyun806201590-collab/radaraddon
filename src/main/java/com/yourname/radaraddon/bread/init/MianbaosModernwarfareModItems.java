@@ -82,9 +82,13 @@ public class MianbaosModernwarfareModItems {
 	public static final RegistryObject<Item> BOMBITEM = REGISTRY.register("bombitem", () -> new BombitemItem());
 	public static final RegistryObject<Item> CHENNELCHANGER = REGISTRY.register("chennelchanger", () -> new ChennelchangerItem());
 	public static final RegistryObject<Item> COORDINATECHANGER = REGISTRY.register("coordinatechanger", () -> new CordinatechangerItem());
+	public static final RegistryObject<Item> LIGHT_IR_A = REGISTRY.register("light_ir_a", Closemissile1Item::new);
 	public static final RegistryObject<Item> CLOSEMISSILE_1 = REGISTRY.register("closemissile_1", () -> new Closemissile1Item());
+	public static final RegistryObject<Item> LIGHT_IR_C = REGISTRY.register("light_ir_c", com.yourname.radaraddon.item.ImportedIrRoundItem::new);
+	public static final RegistryObject<Item> LIGHT_IR_B = REGISTRY.register("light_ir_b", Closemissile2Item::new);
 	public static final RegistryObject<Item> CLOSEMISSILE_2 = REGISTRY.register("closemissile_2", () -> new Closemissile2Item());
 	public static final RegistryObject<Item> CLUSTERBOMBITEM = REGISTRY.register("clusterbombitem", () -> new ClusterbombitemItem());
+	public static final RegistryObject<Item> HEAVY_NUCLEAR_CRUISE = REGISTRY.register("heavy_nuclear_cruise", NuclearcruisemissileitemItem::new);
 	public static final RegistryObject<Item> KH101 = REGISTRY.register("kh101", CruisemissileitemItem::new);
 	public static final RegistryObject<Item> CRUISEMISSILEITEM = REGISTRY.register("cruisemissileitem", () -> new CruisemissileitemItem());
 	public static final RegistryObject<Item> EARTHPENETRATORBOMBITEM = REGISTRY.register("earthpenetratorbombitem", () -> new EarthpenetratorbombitemItem());
@@ -120,6 +124,7 @@ public class MianbaosModernwarfareModItems {
 	public static final RegistryObject<Item> GLIDEBOMBITEM = REGISTRY.register("glidebombitem", () -> new GlidebombitemItem());
 	public static final RegistryObject<Item> LITTLEBOMBITEM = REGISTRY.register("littlebombitem", () -> new LittlebombitemItem());
 	public static final RegistryObject<Item> MEDIUM_BOMBITEM = REGISTRY.register("medium_bombitem", () -> new MediumBombitemItem());
+	public static final RegistryObject<Item> MEDIUM_RADAR_A = REGISTRY.register("medium_radar_a", Missile2Item::new);
 	public static final RegistryObject<Item> MEDIUM_MISSILE = REGISTRY.register("medium_missile", () -> new Missile2Item());
 	public static final RegistryObject<Item> LASER_GUIDED_MISSILE = REGISTRY.register("laser_guided_missile", () -> new MissileItem());
 	public static final RegistryObject<Item> NUCLEARBOMBITEM = REGISTRY.register("nuclearbombitem", () -> new NuclearbombitemItem());
@@ -148,6 +153,9 @@ public class MianbaosModernwarfareModItems {
 	public static final RegistryObject<Item> HIGHEXPLOSIVETORPEDOBLOCK = REGISTRY.register("highexplosivetorpedoblock", () -> new BlockItem(MianbaosModernwarfareModBlocks.HIGHEXPLOSIVETORPEDOBLOCK.get(), new Item.Properties().rarity(Rarity.COMMON)));
 	public static final RegistryObject<Item> HIGHEXPLOSIVEGUIDEDTORPEDOBLOCK = REGISTRY.register("highexplosiveguidedtorpedoblock", () -> new BlockItem(MianbaosModernwarfareModBlocks.HIGHEXPLOSIVEGUIDEDTORPEDOBLOCK.get(), new Item.Properties().rarity(Rarity.COMMON)));
 	public static final RegistryObject<Item> RACK = block(MianbaosModernwarfareModBlocks.RACK);
+	public static final RegistryObject<Item> COMBINED_RACK_2 = aamRack(MianbaosModernwarfareModBlocks.COMBINED_RACK_2);
+	public static final RegistryObject<Item> COMBINED_RACK_3 = aamRack(MianbaosModernwarfareModBlocks.COMBINED_RACK_3);
+	public static final RegistryObject<Item> COMBINED_RACK_4 = aamRack(MianbaosModernwarfareModBlocks.COMBINED_RACK_4);
 	public static final RegistryObject<Item> BOMBRACK = bombRack(MianbaosModernwarfareModBlocks.BOMBRACK);
 	public static final RegistryObject<Item> LASER_GUIDED_MISSILE_RACK = block(MianbaosModernwarfareModBlocks.LASER_GUIDED_MISSILE_RACK);
 	public static final RegistryObject<Item> MEDIUM_MISSILE_RACK = aamRack(MianbaosModernwarfareModBlocks.MEDIUM_MISSILE_RACK);

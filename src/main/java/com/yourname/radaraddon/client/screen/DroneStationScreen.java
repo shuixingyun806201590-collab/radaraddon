@@ -565,7 +565,7 @@ public class DroneStationScreen extends AbstractContainerScreen<DroneStationMenu
             DroneStationTgpKeys.fire(menu,selectedStore);hint("光电发射请求");return;
         }
 		long lock = WorldMapWingmanWeapons.lockId(station);
-		RadarAddonNetwork.INSTANCE.sendToServer(new AirborneRackFirePacket(station, pylon.pos(), lock));
+		RadarAddonNetwork.INSTANCE.sendToServer(new AirborneRackFirePacket(station, pylon.pos(), lock, pylon.rail, pylon.kind()));
 		hint("发射指令");
 	}
 

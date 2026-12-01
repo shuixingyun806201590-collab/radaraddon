@@ -51,11 +51,13 @@ public class Missile2tansheEntity extends AbstractArrow implements ItemSupplier 
 	@Override
 	@OnlyIn(Dist.CLIENT)
 	public ItemStack getItem() {
-		return PROJECTILE_ITEM;
+		return getPickupItem();
 	}
 
 	@Override
 	protected ItemStack getPickupItem() {
+		if (getType() == MianbaosModernwarfareModEntities.MEDIUM_RADAR_A.get())
+			return new ItemStack(MianbaosModernwarfareModItems.MEDIUM_RADAR_A.get());
 		return PROJECTILE_ITEM;
 	}
 

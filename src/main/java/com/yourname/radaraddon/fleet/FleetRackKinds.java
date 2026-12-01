@@ -75,6 +75,10 @@ public final class FleetRackKinds {
             "主动雷达", "主动雷达", "主动雷达", "被动反辐射", "被动反辐射", "被动反辐射"};
 
     private FleetRackKinds() {}
+    public static boolean imported(int kind) { return kind>=80 && kind<=84; }
+    private static final String[] IMPORTED={"light_ir_a","light_ir_b","light_ir_c","medium_radar_a","air_medium_antiship"};
+    private static final String[] IMPORTED_TAG={"IR-A","IR-B","IR-C","RAD-M","ASM-A"};
+    private static final String[] IMPORTED_ZH={"轻型近距红外空空导弹一型","轻型近距红外空空导弹二型","轻型近距红外空空导弹三型","中型中距雷达空空导弹","空射中型反舰导弹"};
 
     public static boolean isFleet(int kind) {
         int k = kind & 0xFF;
@@ -87,11 +91,11 @@ public final class FleetRackKinds {
 
     /** Old bread kind for a fleet code; any other kind unchanged. Every behaviour branch on a rack kind uses this. */
     public static byte base(byte kind) {
-        return isFleet(kind) ? BASE[idx(kind)] : kind;
+        return imported(kind) ? (byte)(kind==80?13:kind==83?20:kind==84?5:16) : isFleet(kind) ? BASE[idx(kind)] : kind;
     }
 
     public static int base(int kind) {
-        return isFleet(kind) ? BASE[idx(kind)] : kind;
+        return imported(kind) ? (byte)(kind==80?13:kind==83?20:kind==84?5:16) : isFleet(kind) ? BASE[idx(kind)] : kind;
     }
 
     /** Rack kind for a FleetRound id; 0 when the round keeps its legacy kind (Spike 33, Mk 62 1, Kh-38MT 46, Vikhr 47, S-25-O 48). */
@@ -102,31 +106,34 @@ public final class FleetRackKinds {
     }
 
     public static String roundId(int kind) {
-        return isFleet(kind) ? ROUND[idx(kind)] : null;
+        return kind==84?"air_medium_antiship":isFleet(kind) ? ROUND[idx(kind)] : null;
     }
 
     public static String zhName(int kind) {
-        return isFleet(kind) ? ZH[idx(kind)] : null;
+        return imported(kind) ? IMPORTED_ZH[kind-80] : isFleet(kind) ? ZH[idx(kind)] : null;
     }
 
     public static String tag(int kind) {
-        return isFleet(kind) ? TAG[idx(kind)] : null;
+        return imported(kind) ? IMPORTED_TAG[kind-80] : isFleet(kind) ? TAG[idx(kind)] : null;
     }
 
     /** Translation key of the round item (lang zh_cn / en_us already carry it). */
     public static String nameKey(int kind) {
-        return isFleet(kind) ? "item.radaraddon." + ROUND[idx(kind)] : null;
+        return imported(kind) ? "item.radaraddon."+IMPORTED[kind-80] : isFleet(kind) ? "item.radaraddon." + ROUND[idx(kind)] : null;
     }
 
     public static float maxRange(int kind) {
+        if(kind==84)return 8000f;
         return isFleet(kind) ? RANGE[idx(kind)] : 0f;
     }
 
     public static float minRange(int kind) {
+        if(kind==84)return 300f;
         return isFleet(kind) ? MIN_RANGE[idx(kind)] : 0f;
     }
 
     public static double speedBpt(int kind) {
+        if(kind==84)return 1.6;
         return isFleet(kind) ? SPEED_BPT[idx(kind)] : 0.0;
     }
 
@@ -157,12 +164,12 @@ public final class FleetRackKinds {
     }
 
     public static boolean isAntiShip(int kind) {
-        return isFleet(kind) && base(kind) == 5 && !isSam(kind);
+        return kind==84 || isFleet(kind) && base(kind) == 5 && !isSam(kind);
     }
 
     /** Fleet rounds on the anti-ship / SAM kind 5: radar / INS seekers, no EO; the targeting pod neither lists nor cues them. */
     public static boolean isFleetRadarKind(int kind) {
-        return isFleet(kind) && base(kind) == 5;
+        return kind==84 || isFleet(kind) && base(kind) == 5;
     }
 
     /** Same time-to-impact estimate the FCR fire handler reports at launch (FcrWeaponActionPacket). */

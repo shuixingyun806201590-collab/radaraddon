@@ -60,6 +60,8 @@ public final class PendingPgBind {
         return spawned;
     }
 
+    public static boolean hasIrTarget() { return active && (irCue != null || shipId != 0L); }
+
     public static long peekShipId() {
         return active ? shipId : 0L;
     }

@@ -44,7 +44,7 @@ public class BreadHmgSeatEntity extends Entity implements IEntityAdditionalSpawn
 		}
 		if (!present) return;
 		Direction facing = level().getBlockState(gun).getValue(BreadHmgBlock.FACING);
-		Vec3 built = new Vec3(gun.getX() + 0.5 - facing.getStepX() * 0.9, gun.getY() + 0.1, gun.getZ() + 0.5 - facing.getStepZ() * 0.9);
+		Vec3 built = new Vec3(gun.getX() + 0.5 - facing.getStepX() * 0.9, gun.getY() + com.yourname.radaraddon.bread.block.BreadHmgRules.seatHeight(BreadHmgAim.kind(level(),gun)), gun.getZ() + 0.5 - facing.getStepZ() * 0.9);
 		Vec3 at = BreadHmgAim.toWorld(level(), gun, built);
 		setPos(at.x, at.y, at.z);
 		setDeltaMovement(Vec3.ZERO);

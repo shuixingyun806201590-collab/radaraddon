@@ -32,8 +32,16 @@ public class FcrWeaponActionPacket {
     public final BlockPos fcrPos;
     public final BlockPos rackPos;
     public final int action;
+    public final int rail;
+    public final byte expectedKind;
 
     public FcrWeaponActionPacket(BlockPos fcrPos, BlockPos rackPos, int action) {
+        this(fcrPos, rackPos, action, 0, (byte) 0);
+    }
+
+    public FcrWeaponActionPacket(BlockPos fcrPos, BlockPos rackPos, int action, int rail, byte expectedKind) {
+        this.rail = rail;
+        this.expectedKind = expectedKind;
         this.fcrPos = fcrPos;
         this.rackPos = rackPos;
         this.action = action;
@@ -43,10 +51,12 @@ public class FcrWeaponActionPacket {
         buf.writeBlockPos(p.fcrPos);
         buf.writeBlockPos(p.rackPos != null ? p.rackPos : BlockPos.ZERO);
         buf.writeVarInt(p.action);
+        buf.writeByte(p.rail);
+        buf.writeByte(p.expectedKind);
     }
 
     public static FcrWeaponActionPacket decode(FriendlyByteBuf buf) {
-        return new FcrWeaponActionPacket(buf.readBlockPos(), buf.readBlockPos(), buf.readVarInt());
+        return new FcrWeaponActionPacket(buf.readBlockPos(), buf.readBlockPos(), buf.readVarInt(), buf.readUnsignedByte(), buf.readByte());
     }
 
     public static void handle(FcrWeaponActionPacket pkt, Supplier<NetworkEvent.Context> ctx) {
@@ -68,7 +78,7 @@ public class FcrWeaponActionPacket {
                 syncList(sl, player, pkt.fcrPos);
                 return;
             }
-            fire(sl, player, fcr, pkt.fcrPos, pkt.rackPos, false);
+            fire(sl, player, fcr, pkt.fcrPos, pkt.rackPos, false, pkt.rail, pkt.expectedKind);
         });
         ctx.get().setPacketHandled(true);
     }
@@ -81,6 +91,10 @@ public class FcrWeaponActionPacket {
      * @return 发射成功（含重型防空的"发射程序已启动"）
      */
     public static boolean fire(ServerLevel sl, ServerPlayer player, TrackingRadarBlockEntity fcr, BlockPos fcrPos, BlockPos rackPos, boolean console) {
+        return fire(sl, player, fcr, fcrPos, rackPos, console, 0, (byte)0);
+    }
+
+    public static boolean fire(ServerLevel sl, ServerPlayer player, TrackingRadarBlockEntity fcr, BlockPos fcrPos, BlockPos rackPos, boolean console, int rail, byte expectedKind) {
         if (!fcr.isPowered()) {
             player.displayClientMessage(Component.literal("§c火控未开机"), true);
             return false;
@@ -91,7 +105,7 @@ public class FcrWeaponActionPacket {
         LaserPodRackScan.Slot hit = null;
         for (LaserPodRackScan.Slot s : slots) {
             if (s.pos().equals(rackPos) && s.loaded()) {
-                hit = s;
+                hit = rail == 0 ? s : s.selectedRail(rail, expectedKind);
                 break;
             }
         }
@@ -128,7 +142,7 @@ public class FcrWeaponActionPacket {
         boolean isDecoy = LaserPodRackScan.isDecoyKind(hit.kind());
         boolean isDumb = LaserPodRackScan.isDumbBombKind(hit.kind());
         boolean isLineCharge = LaserPodRackScan.isLineChargeKind(hit.kind());
-        boolean irAam = hit.kind() == 13 || hit.kind() == 16;
+        boolean irAam = com.yourname.radaraddon.fleet.FleetRackKinds.base(hit.kind()) == 13 || com.yourname.radaraddon.fleet.FleetRackKinds.base(hit.kind()) == 16;
         long targetId = fcr.getLockedShipId();
         boolean permitted = player.containerMenu instanceof com.yourname.radaraddon.menu.TrackingRadarMenu menu
                 && fcrPos.equals(menu.getBlockPos())
@@ -137,7 +151,7 @@ public class FcrWeaponActionPacket {
         if (irAam) {
             // 火控席没有 HUD 捕获会话（旧版永远"预热中"发不出去）：按挂架光轴自主捕获，
             // 没捕获就无锁发射，弹上导引头飞行中自己找热点（IR-R1）。
-            ir = com.yourname.radaraddon.guidance.aam.IrLaunchCueService.evaluateAutonomous(sl, rackPos, (byte) hit.kind());
+            ir = com.yourname.radaraddon.guidance.aam.IrLaunchCueService.evaluateAutonomous(sl, rackPos, (byte) com.yourname.radaraddon.fleet.FleetRackKinds.base(hit.kind()));
             targetId = ir.captured() ? ir.targetId : 0L;
             if (!ir.captured()) player.displayClientMessage(Component.literal("§e红外未捕获：无锁发射，导引头飞行中自寻"), true);
         }
@@ -163,7 +177,9 @@ public class FcrWeaponActionPacket {
         com.yourname.radaraddon.fleet.SamRadarScope.begin(samIntent);
         boolean ok;
         try {
-        if (LaserPodRackScan.isOrdinanceKind(hit.kind())) {
+        if (rail != 0) {
+            ok = com.yourname.radaraddon.bread.cannon.RackMunitionLaunch.fireCombined(sl, rackPos, rail, expectedKind);
+        } else if (LaserPodRackScan.isOrdinanceKind(hit.kind())) {
             ok = com.yourname.radaraddon.ordnance.OrdinanceLaunch.tryFire(sl, rackPos,
                     com.yourname.radaraddon.ordnance.OrdinanceFirePlan.sam(
                             fcr.getGuidanceMode(), targetId, bindGps));
@@ -229,7 +245,7 @@ public class FcrWeaponActionPacket {
                 }));
             }
         } else {
-            munition = tagNearby(sl, rackPos, targetId);
+            munition = rail != 0 ? irSpawned : tagNearby(sl, rackPos, targetId);
             if (munition != null) {
                 com.yourname.radaraddon.combat.MunitionFlightBudget.rememberLaunch(munition);
                 if (LaserPodRackScan.isOrdinanceKind(hit.kind())) {
@@ -270,7 +286,8 @@ public class FcrWeaponActionPacket {
         // 与 MissileGuidanceSystem FlightProfile 大致对齐的有效地速 (m/s ≈ blocks/tick * 20)
         // Named fleet rounds: their own range, speed and minimum safe range decide the envelope (FleetRackKinds, same as the heavy-SAM panel).
         com.yourname.radaraddon.fleet.FleetRound named = sl.getBlockEntity(rackPos)
-                instanceof com.yourname.radaraddon.fleet.FleetLauncherBlockEntity launcher ? launcher.kind().round : null;
+                instanceof com.yourname.radaraddon.fleet.FleetLauncherBlockEntity launcher ? launcher.kind().round
+                : com.yourname.radaraddon.fleet.FleetRound.byId(com.yourname.radaraddon.fleet.FleetRackKinds.roundId(hit.kind()));
         float speed = named != null && named.speed > 0 ? (float) (named.speed * 20.0) : missileCruiseSpeedMps(hit.kind());
         float etaSec = named != null && named.speed > 0
                 ? com.yourname.radaraddon.fleet.FleetRackKinds.etaSec(named.speed, range)
@@ -320,6 +337,8 @@ public class FcrWeaponActionPacket {
 
     /** 有效巡航地速 m/s，对齐制导 maxSpeed≈blocks/tick */
     private static float missileCruiseSpeedMps(byte kind) {
+        if(kind==84)return 32f;
+        if(com.yourname.radaraddon.fleet.FleetRackKinds.imported(kind))kind=com.yourname.radaraddon.fleet.FleetRackKinds.base(kind);
         if (com.yourname.radaraddon.fleet.FleetRackKinds.isFleet(kind)) {
             return (float) (com.yourname.radaraddon.fleet.FleetRackKinds.speedBpt(kind) * 20.0);
         }
@@ -354,6 +373,8 @@ public class FcrWeaponActionPacket {
     }
 
     private static float weaponMaxRange(byte kind) {
+        if(kind==84)return 8000f;
+        if(com.yourname.radaraddon.fleet.FleetRackKinds.imported(kind))kind=com.yourname.radaraddon.fleet.FleetRackKinds.base(kind);
         if (com.yourname.radaraddon.fleet.FleetRackKinds.isFleet(kind)) {
             return com.yourname.radaraddon.fleet.FleetRackKinds.maxRange(kind);
         }
@@ -382,6 +403,8 @@ public class FcrWeaponActionPacket {
 
     /** 垂发等有最小安全距离，过近会自毁/拒射 → 判未命中 */
     private static float weaponMinRange(byte kind) {
+        if(kind==84)return 300f;
+        if(com.yourname.radaraddon.fleet.FleetRackKinds.imported(kind))kind=com.yourname.radaraddon.fleet.FleetRackKinds.base(kind);
         return switch (kind) {
             case 10, 11, 12 -> 35f;
             default -> 0f;
@@ -413,6 +436,12 @@ public class FcrWeaponActionPacket {
         List<LaserPodRackScan.Slot> slots = LaserPodRackScan.scan(sl, fcrPos, LaserPodRackScan.FCR_MAX_SLOTS);
         java.util.ArrayList<FcrWeaponListEntry> entries = new java.util.ArrayList<>();
         for (LaserPodRackScan.Slot s : slots) {
+            if (s.rails() != 0) {
+                for (AirbornePylonSnap shot : AirbornePylonSnap.fromScan(sl, List.of(s)))
+                    entries.add(new FcrWeaponListEntry(s.pos(), shot.label(), shot.loaded, shot.kind, shot.armingPct,
+                            shot.readyCount, shot.tubeMax, shot.fuelPct, shot.fuelTgt, shot.call, shot.cells, shot.rail));
+                continue;
+            }
             if (LaserPodRackScan.isOrdinanceKind(s.kind())
                     && com.yourname.radaraddon.navalfc.OrdinanceCicClaim.claimed(sl, s.pos())) {
                 continue;
@@ -426,7 +455,7 @@ public class FcrWeaponActionPacket {
             com.yourname.radaraddon.munition.MunitionLoadHud h = com.yourname.radaraddon.munition.MunitionLoad.hud(sl, s.pos(), s.kind(), s.count());
             entries.add(new FcrWeaponListEntry(s.pos(), key, s.loaded(), s.kind(),
                     h.armingPct(), h.ready(), h.tubes(), h.fuelPct(), h.fuelTgt(),
-                    com.yourname.radaraddon.aam.AamRackSettings.readCall(sl, s.pos()), cellState(sl, s)));
+                    com.yourname.radaraddon.aam.AamRackSettings.readCall(sl, s.pos()), cellState(sl, s), 0));
         }
         return entries;
     }

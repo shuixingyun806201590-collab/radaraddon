@@ -15,7 +15,11 @@ public class FleetMissileRenderer<T extends Entity> extends EntityRenderer<T> {
  @Override public void render(T e,float yaw,float pt,PoseStack p,MultiBufferSource b,int light){
   if(com.yourname.radaraddon.client.perf.GpuProbe.off(com.yourname.radaraddon.client.perf.GpuProbe.AB_MISSILES))return;
   float age=e instanceof FleetCruisemissileEntity f?f.flightAge():e instanceof S25RocketEntity s?s.flightAge():((SpikeTvguidedEntity)e).flightAge();
-  p.pushPose();p.mulPose(Axis.YP.rotationDegrees(MunitionSmoothing.yaw(e, pt)));p.mulPose(Axis.XP.rotationDegrees(-90-MunitionSmoothing.pitch(e, pt)));
+  p.pushPose();
+  float drawYaw=MunitionSmoothing.yaw(e,pt),drawPitch=MunitionSmoothing.pitch(e,pt);
+  var release=com.yourname.radaraddon.client.RackReleaseVisualClient.apply(p,e,pt,drawYaw,drawPitch);
+  if(release!=null){drawYaw=release.yRot();drawPitch=release.xRot();}
+  p.mulPose(Axis.YP.rotationDegrees(drawYaw));p.mulPose(Axis.XP.rotationDegrees(-90-drawPitch));
   SamModels.lod(SamModels.far(p,64)); // far missiles: icon mesh
   try{FleetModels.missile(FleetRound.of(e),age+pt,e instanceof FleetCruisemissileEntity f?f.detached():0,p,b,light,OverlayTexture.NO_OVERLAY);}finally{SamModels.lod(false);}
   p.popPose();super.render(e,yaw,pt,p,b,light);

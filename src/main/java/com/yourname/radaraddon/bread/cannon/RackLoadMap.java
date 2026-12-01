@@ -29,6 +29,7 @@ public final class RackLoadMap {
 		if (current == null || current.isAir() || stack == null || stack.isEmpty()) {
 			return null;
 		}
+		if (current.getBlock() instanceof com.yourname.radaraddon.bread.block.CombinedRackBlock rack) return rack.insert(current, stack);
 		if (stack.getItem() instanceof com.yourname.radaraddon.fleet.FleetAmmoItem a) {
             var ordinary=com.yourname.radaraddon.fleet.FleetLauncherKind.ordinaryRack(a.round);
             if(current.is(MianbaosModernwarfareModBlocks.RACK.get())&&ordinary!=null)
@@ -37,6 +38,15 @@ public final class RackLoadMap {
                 int count=current.getValue(com.yourname.radaraddon.fleet.FleetLauncherBlock.AMMO);
                 return count<f.kind.cells?current.setValue(com.yourname.radaraddon.fleet.FleetLauncherBlock.AMMO,count+1):null;
             }
+        }
+        if (current.is(MianbaosModernwarfareModBlocks.RACK.get())) {
+            BlockState singleRail = AirRoundMount.loaded(current, stack);
+            if (singleRail != null) return singleRail;
+        }
+        if (current.is(MianbaosModernwarfareModBlocks.RACK.get()) && stack.is(MianbaosModernwarfareModItems.HEAVY_NUCLEAR_CRUISE.get())) {
+            BlockState loaded = MianbaosModernwarfareModBlocks.NUCLEARCRUISEMISSILERACK.get().defaultBlockState();
+            return MountableWeaponRack.copyFacing(current, loaded)
+                    .setValue(com.yourname.radaraddon.bread.block.NuclearcruisemissilerackBlock.HEAVY, true);
         }
         if (current.is(MianbaosModernwarfareModBlocks.RACK.get()) && stack.is(MianbaosModernwarfareModItems.KH101.get())) {
             BlockState loaded = MianbaosModernwarfareModBlocks.CRUISEMISSILERACK.get().defaultBlockState();
@@ -134,11 +144,10 @@ public final class RackLoadMap {
 
 	@Nullable
 	static Block nextBlockUncached(Block cur, Item item) {
-		if (cur == MianbaosModernwarfareModBlocks.RACK.get()
-				&& item == com.yourname.radaraddon.pbk.PbkContent.BOMB)
-			return com.yourname.radaraddon.pbk.PbkContent.RACK;
 		// empty universal pylon
 		if (cur == MianbaosModernwarfareModBlocks.RACK.get()) {
+			if (item == com.yourname.radaraddon.pbk.PbkContent.BOMB) return com.yourname.radaraddon.pbk.PbkContent.RACK;
+			if (item == com.yourname.radaraddon.pbk.PbkContent.JSOW) return com.yourname.radaraddon.pbk.PbkContent.JSOW_RACK;
 			if (item == MianbaosModernwarfareModItems.LASER_GUIDED_MISSILE.get()) {
 				return MianbaosModernwarfareModBlocks.LASER_GUIDED_MISSILE_RACK.get();
 			}

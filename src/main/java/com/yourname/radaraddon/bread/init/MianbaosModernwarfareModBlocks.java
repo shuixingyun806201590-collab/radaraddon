@@ -118,6 +118,9 @@ public class MianbaosModernwarfareModBlocks {
 	public static final RegistryObject<Block> HIGHEXPLOSIVETORPEDOBLOCK = REGISTRY.register("highexplosivetorpedoblock", () -> new HighexplosivetorpedoblockBlock());
 	public static final RegistryObject<Block> HIGHEXPLOSIVEGUIDEDTORPEDOBLOCK = REGISTRY.register("highexplosiveguidedtorpedoblock", () -> new HighexplosiveguidedtorpedoblockBlock());
 	public static final RegistryObject<Block> RACK = REGISTRY.register("rack", () -> new RackBlock());
+	public static final RegistryObject<Block> COMBINED_RACK_2 = REGISTRY.register("combined_rack_2", com.yourname.radaraddon.bread.block.CombinedRackBlock::new);
+	public static final RegistryObject<Block> COMBINED_RACK_3 = REGISTRY.register("combined_rack_3", com.yourname.radaraddon.bread.block.CombinedRackBlock::triple);
+	public static final RegistryObject<Block> COMBINED_RACK_4 = REGISTRY.register("combined_rack_4", com.yourname.radaraddon.bread.block.CombinedRackBlock::quad);
 	public static final RegistryObject<Block> BOMBRACK = REGISTRY.register("bombrack", () -> new BombrackBlock());
 	public static final RegistryObject<Block> LASER_GUIDED_MISSILE_RACK = REGISTRY.register("laser_guided_missile_rack", () -> new MissilerackBlock());
 	public static final RegistryObject<Block> MEDIUM_MISSILE_RACK = REGISTRY.register("medium_missile_rack", () -> new Missile2rackBlock());

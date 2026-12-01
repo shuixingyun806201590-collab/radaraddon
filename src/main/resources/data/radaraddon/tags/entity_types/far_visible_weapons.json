@@ -7,6 +7,10 @@
       "required": false
     },
     {
+      "id": "radaraddon:light_ir_b",
+      "required": false
+    },
+    {
       "id": "radaraddon:closemissile_2tanshe",
       "required": false
     },
@@ -203,12 +207,18 @@
       "required": false
     },
     {
+      "id": "radaraddon:agm154a",
+      "required": false
+    },
+    {
       "id": "radaraddon:pbk500",
       "required": false
     },
     {
       "id": "radaraddon:spbe_k",
       "required": false
-    }
+    },
+    "radaraddon:light_ir_c",
+    "radaraddon:air_medium_antiship_missile"
   ]
 }

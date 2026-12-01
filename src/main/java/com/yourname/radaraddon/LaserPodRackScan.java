@@ -188,7 +188,13 @@ public final class LaserPodRackScan {
             new java.util.concurrent.ConcurrentHashMap<>();
     private static final long CACHE_TTL_MS = 2500L;
 
-    public record Slot(BlockPos pos, boolean loaded, int count, byte kind) {
+    public record Slot(BlockPos pos, boolean loaded, int count, byte kind, int rails) {
+        public Slot(BlockPos pos, boolean loaded, int count, byte kind) { this(pos, loaded, count, kind, 0); }
+        public Slot selectedRail(int rail, byte expected) {
+            byte current = railKind(rail);
+            return current != 0 && current != 2 && current == expected ? new Slot(pos, true, 1, current) : null;
+        }
+        public byte railKind(int rail) { return rail >= 1 && rail <= 4 ? (byte)(rails >>> (8 * (rail - 1))) : 0; }
         /** 与 zh_cn 方块译名对齐的中文名称（服务端无客户端语言包时也能用） */
         public String label() {
             String base = zhName(kind, count);
@@ -613,12 +619,12 @@ public final class LaserPodRackScan {
             if (slot == null) continue;
             BlockPos rackPos = slot.pos() != null ? slot.pos().immutable() : pos.immutable();
             if (chunkOurs) {
-                out.add(new Slot(rackPos, slot.loaded(), slot.count(), slot.kind()));
+                out.add(new Slot(rackPos, slot.loaded(), slot.count(), slot.kind(), slot.rails()));
                 continue;
             }
             if (!requireShip && mapped != null) continue;
             if (!sameScanShip(level, rackPos, shipId, requireShip)) continue;
-            out.add(new Slot(rackPos, slot.loaded(), slot.count(), slot.kind()));
+            out.add(new Slot(rackPos, slot.loaded(), slot.count(), slot.kind(), slot.rails()));
         }
     }
 
@@ -674,7 +680,7 @@ public final class LaserPodRackScan {
                         Slot slot = classify(level, st, pos, null);
                         if (slot == null) continue;
                         if (!chunkOurs && !sameScanShip(level, pos, shipId, requireShip)) continue;
-                        out.add(new Slot(pos.immutable(), slot.loaded(), slot.count(), slot.kind()));
+                        out.add(new Slot(pos.immutable(), slot.loaded(), slot.count(), slot.kind(), slot.rails()));
                     }
                 }
             }
@@ -714,6 +720,19 @@ public final class LaserPodRackScan {
                                 @Nullable net.minecraft.world.level.block.entity.BlockEntity be) {
         Block b = state.getBlock();
         BlockPos p = pos != null ? pos : BlockPos.ZERO;
+        if (b instanceof com.yourname.radaraddon.bread.block.CombinedRackBlock rack) {
+            int rails = 0;
+            int count = 0;
+            byte first = 2;
+            for (int rail = 1; rail <= rack.capacity(); rail++) {
+                byte kind = rack.round(state, rail).kind;
+                rails |= kind << (8 * (rail - 1));
+                if (kind == 2) continue;
+                if (count == 0) first = kind;
+                if (kind == first) count++;
+            }
+            return new Slot(p, count > 0, count, first, rails);
+        }
         if (b instanceof com.yourname.radaraddon.fleet.FleetLauncherBlock f) {
             int count = Math.min(f.kind.cells, state.getValue(com.yourname.radaraddon.fleet.FleetLauncherBlock.AMMO));
             return new Slot(p, count > 0, count, f.kind.round.rackKind());
@@ -978,6 +997,13 @@ public final class LaserPodRackScan {
             }
             return false;
         }
+        if (b instanceof com.yourname.radaraddon.bread.block.CombinedRackBlock rack) {
+            for (int rail = 1; rail <= rack.capacity(); rail++) {
+                byte kind = rack.round(state, rail).kind;
+                if (kind != 2) return com.yourname.radaraddon.bread.cannon.RackMunitionLaunch.fireCombined(sl, rackPos, rail, kind);
+            }
+            return false;
+        }
         if (RocketpodOps.classify(state, rackPos, be) != null) {
             return RocketpodOps.fire(sl, rackPos.getX(), rackPos.getY(), rackPos.getZ());
         }
@@ -1208,7 +1234,7 @@ public final class LaserPodRackScan {
             BlockPos original = anchor.offset(local);
             Slot slot = classify(info.state(), original, c.presentBlockEntities.get(local));
             if (slot != null && slot.kind() != 21) {
-                return new Slot(original.immutable(), slot.loaded(), slot.count(), slot.kind());
+                return new Slot(original.immutable(), slot.loaded(), slot.count(), slot.kind(), slot.rails());
             }
         }
         return null;

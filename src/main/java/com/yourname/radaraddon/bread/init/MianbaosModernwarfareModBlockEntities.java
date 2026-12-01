@@ -16,6 +16,7 @@ import com.yourname.radaraddon.bread.block.entity.GroundnuclearcruisemissileBloc
 import com.yourname.radaraddon.bread.block.entity.NuclearcruisemissileBlockEntity;
 import com.yourname.radaraddon.bread.block.entity.HighexplosiveguidedtorpedoblockBlockEntity;
 import com.yourname.radaraddon.bread.block.entity.RackBlockEntity;
+import com.yourname.radaraddon.bread.block.entity.CombinedRackBlockEntity;
 import com.yourname.radaraddon.bread.block.entity.BombrackBlockEntity;
 import com.yourname.radaraddon.bread.block.entity.MissilerackBlockEntity;
 import com.yourname.radaraddon.bread.block.entity.Missile2rackBlockEntity;
@@ -63,6 +64,9 @@ public class MianbaosModernwarfareModBlockEntities {
 	public static final RegistryObject<BlockEntityType<?>> NUCLEARCRUISEMISSILE = register("nuclearcruisemissile", MianbaosModernwarfareModBlocks.NUCLEARCRUISEMISSILE, NuclearcruisemissileBlockEntity::new);
 	public static final RegistryObject<BlockEntityType<?>> HIGHEXPLOSIVEGUIDEDTORPEDOBLOCK = register("highexplosiveguidedtorpedoblock", MianbaosModernwarfareModBlocks.HIGHEXPLOSIVEGUIDEDTORPEDOBLOCK, HighexplosiveguidedtorpedoblockBlockEntity::new);
 	public static final RegistryObject<BlockEntityType<?>> RACK = register("rack", MianbaosModernwarfareModBlocks.RACK, RackBlockEntity::new);
+    public static final RegistryObject<BlockEntityType<CombinedRackBlockEntity>> COMBINED_RACK = REGISTRY.register("combined_rack", () ->
+            BlockEntityType.Builder.of(CombinedRackBlockEntity::new, MianbaosModernwarfareModBlocks.COMBINED_RACK_2.get(),
+                    MianbaosModernwarfareModBlocks.COMBINED_RACK_3.get(), MianbaosModernwarfareModBlocks.COMBINED_RACK_4.get()).build(null));
 	public static final RegistryObject<BlockEntityType<?>> BOMBRACK = register("bombrack", MianbaosModernwarfareModBlocks.BOMBRACK, BombrackBlockEntity::new);
 	public static final RegistryObject<BlockEntityType<?>> LASER_GUIDED_MISSILE_RACK = register("laser_guided_missile_rack", MianbaosModernwarfareModBlocks.LASER_GUIDED_MISSILE_RACK, MissilerackBlockEntity::new);
 	public static final RegistryObject<BlockEntityType<?>> MEDIUM_MISSILE_RACK = register("medium_missile_rack", MianbaosModernwarfareModBlocks.MEDIUM_MISSILE_RACK, Missile2rackBlockEntity::new);
@@ -122,7 +126,7 @@ public class MianbaosModernwarfareModBlockEntities {
 					MianbaosModernwarfareModBlocks.MULTIPLESMOKELAUNCHERFUHE.get(),
 					MianbaosModernwarfareModBlocks.MULTIPLESMOKELAUNCHERFUHESHASE.get()).build(null));
 	public static final RegistryObject<BlockEntityType<com.yourname.radaraddon.bread.block.entity.HeavymachinegunBlockEntity>> HEAVYMACHINEGUN = REGISTRY.register("heavymachinegun",
-			() -> BlockEntityType.Builder.of(com.yourname.radaraddon.bread.block.entity.HeavymachinegunBlockEntity::new, MianbaosModernwarfareModBlocks.HEAVYMACHINEGUN.get()).build(null));
+			() -> BlockEntityType.Builder.of(com.yourname.radaraddon.bread.block.entity.HeavymachinegunBlockEntity::new, com.yourname.radaraddon.bread.block.BreadHmgStandBlock.validBlocks()).build(null));
 	public static final RegistryObject<BlockEntityType<com.yourname.radaraddon.bread.block.entity.Heavymachinegun2BlockEntity>> HEAVYMACHINEGUN_2 = REGISTRY.register("heavymachinegun_2",
 			() -> BlockEntityType.Builder.of(com.yourname.radaraddon.bread.block.entity.Heavymachinegun2BlockEntity::new, MianbaosModernwarfareModBlocks.HEAVYMACHINEGUN_2.get()).build(null));
 	public static final RegistryObject<BlockEntityType<com.yourname.radaraddon.bread.block.entity.Heavymachinegun3BlockEntity>> HEAVYMACHINEGUN_3 = REGISTRY.register("heavymachinegun_3",

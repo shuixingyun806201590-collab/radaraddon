@@ -51,11 +51,13 @@ public class Closemissile1tansheEntity extends AbstractArrow implements ItemSupp
 	@Override
 	@OnlyIn(Dist.CLIENT)
 	public ItemStack getItem() {
-		return PROJECTILE_ITEM;
+		return getPickupItem();
 	}
 
 	@Override
 	protected ItemStack getPickupItem() {
+		if (getType() == MianbaosModernwarfareModEntities.LIGHT_IR_A.get())
+			return new ItemStack(MianbaosModernwarfareModItems.LIGHT_IR_A.get());
 		return PROJECTILE_ITEM;
 	}
 

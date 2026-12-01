@@ -33,7 +33,11 @@ public class RackBlockEntity extends RandomizableContainerBlockEntity implements
 	private final LazyOptional<? extends IItemHandler>[] handlers = SidedInvWrapper.create(this, Direction.values());
 
 	public RackBlockEntity(BlockPos position, BlockState state) {
-		super(MianbaosModernwarfareModBlockEntities.RACK.get(), position, state);
+		this(MianbaosModernwarfareModBlockEntities.RACK.get(), position, state);
+    }
+
+    protected RackBlockEntity(net.minecraft.world.level.block.entity.BlockEntityType<?> type, BlockPos position, BlockState state) {
+        super(type, position, state);
 	}
 
 	@Override

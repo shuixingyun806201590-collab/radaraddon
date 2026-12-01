@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "radaraddon:kh101"
+    },
+    {
+      "item": "radaraddon:nuclearcruisemissileitem"
+    }
+  ],
+  "result": {
+    "item": "radaraddon:heavy_nuclear_cruise"
+  }
+}

@@ -33,11 +33,12 @@ import com.yourname.radaraddon.bread.procedures.CruisemissileCoordinateProcedure
 import com.yourname.radaraddon.bread.block.entity.NuclearcruisemissilerackBlockEntity;
 
 public class NuclearcruisemissilerackBlock extends Block implements EntityBlock {
+	public static final net.minecraft.world.level.block.state.properties.BooleanProperty HEAVY = net.minecraft.world.level.block.state.properties.BooleanProperty.create("heavy");
 	public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
 
 	public NuclearcruisemissilerackBlock() {
 		super(BlockBehaviour.Properties.of().sound(SoundType.METAL).strength(1f, 10f).noOcclusion().isRedstoneConductor((bs, br, bp) -> false));
-		this.registerDefaultState(this.stateDefinition.any().setValue(FACING, Direction.NORTH));
+		this.registerDefaultState(this.stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(HEAVY, false));
 	}
 
 	@Override
@@ -68,7 +69,7 @@ public class NuclearcruisemissilerackBlock extends Block implements EntityBlock 
 	@Override
 	protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
 		super.createBlockStateDefinition(builder);
-		builder.add(FACING);
+		builder.add(FACING, HEAVY);
 	}
 
 	@Override

@@ -1,6 +1,8 @@
 
 package com.yourname.radaraddon.bread.block;
 
+import com.yourname.radaraddon.bread.cannon.AirRoundMount;
+
 import net.minecraft.world.phys.shapes.VoxelShape;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.CollisionContext;
@@ -37,7 +39,7 @@ public class CloseMissile2rackBlock extends Block implements EntityBlock {
 
 	public CloseMissile2rackBlock() {
 		super(BlockBehaviour.Properties.of().sound(SoundType.METAL).strength(1f, 10f).noOcclusion().isRedstoneConductor((bs, br, bp) -> false));
-		this.registerDefaultState(this.stateDefinition.any().setValue(FACING, Direction.NORTH));
+		this.registerDefaultState(this.stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(AirRoundMount.ALTERNATE, false).setValue(AirRoundMount.THIRD_IR, false));
 	}
 
 	@Override
@@ -68,7 +70,7 @@ public class CloseMissile2rackBlock extends Block implements EntityBlock {
 	@Override
 	protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
 		super.createBlockStateDefinition(builder);
-		builder.add(FACING);
+		builder.add(FACING, AirRoundMount.ALTERNATE, AirRoundMount.THIRD_IR);
 	}
 
 	@Override

@@ -1,0 +1,77 @@
+{
+  "loader": "forge:obj",
+  "model": "radaraddon:models/custom/kh101_open.obj",
+  "automatic_culling": false,
+  "flip_v": false,
+  "shade_quads": true,
+  "textures": {
+    "particle": "radaraddon:block/kh101_mounted"
+  },
+  "display": {
+    "gui": {
+      "rotation": [
+        25,
+        53,
+        0
+      ],
+      "scale": [
+        0.14,
+        0.14,
+        0.14
+      ]
+    },
+    "ground": {
+      "rotation": [
+        0,
+        90,
+        0
+      ],
+      "scale": [
+        0.13,
+        0.13,
+        0.13
+      ]
+    },
+    "fixed": {
+      "rotation": [
+        0,
+        90,
+        0
+      ],
+      "scale": [
+        0.13,
+        0.13,
+        0.13
+      ]
+    },
+    "firstperson_righthand": {
+      "scale": [
+        0.18,
+        0.18,
+        0.18
+      ]
+    },
+    "firstperson_lefthand": {
+      "scale": [
+        0.18,
+        0.18,
+        0.18
+      ]
+    },
+    "thirdperson_righthand": {
+      "scale": [
+        0.18,
+        0.18,
+        0.18
+      ]
+    },
+    "thirdperson_lefthand": {
+      "scale": [
+        0.18,
+        0.18,
+        0.18
+      ]
+    }
+  },
+  "mtl_override": "radaraddon:models/custom/heavy_nuclear_cruise.mtl"
+}

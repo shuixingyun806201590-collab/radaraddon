@@ -1,0 +1,6 @@
+{
+  "parent": "builtin/entity",
+  "textures": {
+    "particle": "radaraddon:sam/air_medium_antiship"
+  }
+}

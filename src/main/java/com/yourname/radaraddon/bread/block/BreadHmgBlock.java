@@ -86,15 +86,19 @@ public abstract class BreadHmgBlock extends Block implements EntityBlock {
 	@Override public boolean canConnectRedstone(BlockState state, BlockGetter level, BlockPos pos, @Nullable Direction side) { return true; }
 
 	@Override public void onPlace(BlockState state, Level level, BlockPos pos, BlockState old, boolean moving) {
+		if (!com.yourname.radaraddon.vs2.VsPhysics.isLiveLevel(level)) return;
 		level.scheduleTick(pos, this, 3);
 	}
 
 	@Override public void tick(BlockState state, ServerLevel level, BlockPos pos, net.minecraft.util.RandomSource random) {
+		if (!com.yourname.radaraddon.vs2.VsPhysics.isLiveLevel(level)) return;
 		if (level.getBlockEntity(pos) instanceof BreadHmgGun gun) BreadHmgControl.tick(level, pos, gun);
 		level.scheduleTick(pos, this, 3);
 	}
 
 	@Override public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
+		if (!com.yourname.radaraddon.vs2.VsPhysics.isLiveLevel(level)) return InteractionResult.PASS;
+		if (BreadHmgAmmo.isBox(player.getItemInHand(hand))) return BreadHmgAmmo.use(level,pos,player,player.getItemInHand(hand));
 		if (player.isShiftKeyDown()) {
 			if (player instanceof ServerPlayer sp) NetworkHooks.openScreen(sp, state.getMenuProvider(level, pos), pos);
 			return InteractionResult.sidedSuccess(level.isClientSide);
@@ -104,6 +108,11 @@ public abstract class BreadHmgBlock extends Block implements EntityBlock {
 			return InteractionResult.sidedSuccess(level.isClientSide);
 		}
 		return InteractionResult.PASS;
+	}
+
+	@Override public net.minecraft.world.MenuProvider getMenuProvider(BlockState state, Level level, BlockPos pos) {
+		if (!com.yourname.radaraddon.vs2.VsPhysics.isLiveLevel(level)) return null;
+		return level.getBlockEntity(pos) instanceof net.minecraft.world.MenuProvider menu ? menu : null;
 	}
 
 	@Override public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean moved) {

@@ -19,6 +19,7 @@ public final class AirbornePylonSnap {
 
     public final byte kind;
     public final byte count;
+    public final int rail;
     public final boolean loaded;
     public final BlockPos pos;
     public final byte armingPct;
@@ -39,6 +40,13 @@ public final class AirbornePylonSnap {
     public AirbornePylonSnap(byte kind, byte count, boolean loaded, BlockPos pos,
                              byte armingPct, byte readyCount, byte tubeMax, byte fuelPct, byte fuelTgt,
                              String call, com.yourname.radaraddon.fleet.FleetCellState cells) {
+        this(kind, count, loaded, pos, armingPct, readyCount, tubeMax, fuelPct, fuelTgt, call, cells, 0);
+    }
+
+    public AirbornePylonSnap(byte kind, byte count, boolean loaded, BlockPos pos,
+                             byte armingPct, byte readyCount, byte tubeMax, byte fuelPct, byte fuelTgt,
+                             String call, com.yourname.radaraddon.fleet.FleetCellState cells, int rail) {
+        this.rail = rail;
         this.kind = kind;
         this.count = count;
         this.loaded = loaded;
@@ -79,6 +87,7 @@ public final class AirbornePylonSnap {
         buf.writeByte(s.fuelTgt);
         buf.writeUtf(capCall(s.call()), com.yourname.radaraddon.aam.AamRackSettings.CALL_MAX);
         FleetCellWire.write(buf, s.cells);
+        buf.writeByte(s.rail);
     }
 
     /** writeUtf(max) 超长会 EncoderException，把整份机载雷达包丢掉。 */
@@ -97,7 +106,7 @@ public final class AirbornePylonSnap {
     public static AirbornePylonSnap read(FriendlyByteBuf buf) {
         return new AirbornePylonSnap(buf.readByte(), buf.readByte(), buf.readBoolean(), buf.readBlockPos(),
                 buf.readByte(), buf.readByte(), buf.readByte(), buf.readByte(), buf.readByte(),
-                buf.readUtf(com.yourname.radaraddon.aam.AamRackSettings.CALL_MAX), FleetCellWire.read(buf));
+                buf.readUtf(com.yourname.radaraddon.aam.AamRackSettings.CALL_MAX), FleetCellWire.read(buf), buf.readUnsignedByte());
     }
 
     public static void skip(FriendlyByteBuf buf) {
@@ -112,10 +121,23 @@ public final class AirbornePylonSnap {
         List<AirbornePylonSnap> out = new ArrayList<>();
         if (slots == null || slots.isEmpty()) return out;
         int n = Math.min(MAX, slots.size());
-        for (int i = 0; i < n; i++) {
+        for (int i = 0; i < n && out.size() < MAX; i++) {
             try {
                 LaserPodRackScan.Slot s = slots.get(i);
                 if (s == null || s.pos() == null) continue;
+                if (s.rails() != 0) {
+                    String call = level == null ? "" : com.yourname.radaraddon.aam.AamRackSettings.readCallLoaded(level, s.pos());
+                    for (int rail = 1; rail <= 4 && out.size() < MAX; rail++) {
+                        byte kind = s.railKind(rail);
+                        if (kind == 0) break;
+                        boolean full = kind != 2;
+                        byte count = (byte)(full ? 1 : 0);
+                        var hud = level == null ? MunitionLoadHud.NONE : MunitionLoad.hud(level, s.pos(), kind, count);
+                        out.add(new AirbornePylonSnap(kind, count, full, s.pos(), hud.armingPct(), hud.ready(),
+                                hud.tubes(), hud.fuelPct(), hud.fuelTgt(), call, null, rail));
+                    }
+                    continue;
+                }
                 MunitionLoadHud h = MunitionLoadHud.NONE;
                 if (level != null) {
                     try {
@@ -206,7 +228,7 @@ public final class AirbornePylonSnap {
     }
 
     public String label() {
-        return LaserPodRackScan.zhName(kind, count & 0xFF);
+        return LaserPodRackScan.zhName(kind, count & 0xFF) + (rail == 0 ? "" : " #" + rail);
     }
 
     public boolean aamFamily() {

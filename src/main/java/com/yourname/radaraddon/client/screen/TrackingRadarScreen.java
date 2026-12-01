@@ -513,6 +513,7 @@ public void onWeaponList(List<FcrWeaponListEntry> entries) {
 
 private static String weaponGroupKey(FcrWeaponListEntry e) {
     String call = e.call() == null ? "" : e.call();
+    if (e.rail() != 0) return e.rackPos().asLong() + "/" + e.rail();
     return (e.kind() & 0xFF) + "\0" + call;
 }
 
@@ -1291,6 +1292,7 @@ private String formatWeaponName(FcrWeaponListEntry e, int count) {
         if (zh == null || zh.isEmpty()) zh = "武器";
         if (trans.contains("反坦克")) zh = "防空·反坦克";
     }
+    if (e.rail() != 0) zh += " #" + e.rail();
     if (count > 1) zh = zh + " x" + count;
     return zh;
 }
@@ -1401,7 +1403,7 @@ public boolean mouseClicked(double mouseX, double mouseY, int button) {
                             new FcrWeaponActionPacket(menu.getBlockPos(), e.rackPos(), 2));
                 } else if (fireClick && idx == selectedWeapon && e.loaded() && e.fireReady() && canFire()) {
                     RadarAddonNetwork.INSTANCE.sendToServer(
-                            new FcrWeaponActionPacket(menu.getBlockPos(), e.rackPos(), 1));
+                            new FcrWeaponActionPacket(menu.getBlockPos(), e.rackPos(), 1, e.rail(), e.kind()));
                 } else {
                     selectedWeapon = idx;
                 }
@@ -1442,7 +1444,7 @@ protected void containerTick() {
         if (selected.kind() == 13 || selected.kind() == 16) {
             com.yourname.radaraddon.network.RadarAddonNetwork.INSTANCE.sendToServer(
                     new com.yourname.radaraddon.network.SetHudCuesPacket(
-                            menu.getBlockPos(), java.util.List.of(), true, selected.rackPos(), lockedShipId, lockedShipId));
+                            menu.getBlockPos(), java.util.List.of(), true, selected.rackPos(), lockedShipId, lockedShipId, 0, 0, selected.rail()));
         }
     }
 }

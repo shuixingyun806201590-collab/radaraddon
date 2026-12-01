@@ -19,6 +19,7 @@ public class FleetCruisemissileEntity extends CruisemissiletansheEntity {
         if(getType()==FleetRegistry.LD10.get())return FleetRound.LD10;
         if(getType()==FleetRegistry.KH58.get())return FleetRound.KH58;
         if(getType()==FleetRegistry.KH31P.get())return FleetRound.KH31P;
+        if(getType()==FleetRegistry.AIR_MEDIUM_ANTISHIP.get())return FleetRound.AIR_MEDIUM_ANTISHIP;
         if(getType()==FleetRegistry.KH35U.get())return FleetRound.KH35U;
         if(getType()==FleetRegistry.KH32.get())return FleetRound.KH32;
         if(getType()==FleetRegistry.VIKHR.get())return FleetRound.VIKHR;

@@ -1,0 +1,17 @@
+{
+  "parent": "radaraddon:block/agm154a_rack",
+  "display": {
+    "gui": {
+      "rotation": [
+        25,
+        135,
+        0
+      ],
+      "scale": [
+        0.28,
+        0.28,
+        0.28
+      ]
+    }
+  }
+}

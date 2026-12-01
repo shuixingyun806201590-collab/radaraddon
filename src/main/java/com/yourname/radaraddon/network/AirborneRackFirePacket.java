@@ -29,6 +29,8 @@ import java.util.function.Supplier;
 
 /** 机载 HUD：发射同船挂架。反辐射允许无锁。发射后按火控同样绑定 target_ship。 */
 public class AirborneRackFirePacket {
+    public final int rail;
+    public final byte expectedKind;
     public final BlockPos radarPos;
     public final BlockPos rackPos;
     /** 客户端导引头请求。0 不是红外锁，服务端仍要自己判定捕获。 */
@@ -39,6 +41,12 @@ public class AirborneRackFirePacket {
     }
 
     public AirborneRackFirePacket(BlockPos radarPos, BlockPos rackPos, long seekerShipId) {
+        this(radarPos, rackPos, seekerShipId, 0, (byte) 0);
+    }
+
+    public AirborneRackFirePacket(BlockPos radarPos, BlockPos rackPos, long seekerShipId, int rail, byte expectedKind) {
+        this.rail = rail;
+        this.expectedKind = expectedKind;
         this.radarPos = radarPos;
         this.rackPos = rackPos;
         this.seekerShipId = seekerShipId;
@@ -48,10 +56,12 @@ public class AirborneRackFirePacket {
         buf.writeBlockPos(p.radarPos);
         buf.writeBlockPos(p.rackPos);
         buf.writeVarLong(p.seekerShipId);
+        buf.writeByte(p.rail);
+        buf.writeByte(p.expectedKind);
     }
 
     public static AirborneRackFirePacket decode(FriendlyByteBuf buf) {
-        return new AirborneRackFirePacket(buf.readBlockPos(), buf.readBlockPos(), buf.readVarLong());
+        return new AirborneRackFirePacket(buf.readBlockPos(), buf.readBlockPos(), buf.readVarLong(), buf.readUnsignedByte(), buf.readByte());
     }
 
     public static void handle(AirborneRackFirePacket pkt, Supplier<NetworkEvent.Context> ctx) {
@@ -62,14 +72,14 @@ public class AirborneRackFirePacket {
             BlockEntity be = sl.getBlockEntity(pkt.radarPos);
             if (be instanceof com.yourname.radaraddon.wingman.DroneStationBlockEntity) {
                 boolean ok = com.yourname.radaraddon.wingman.WingmanOps.tryFireFromStation(
-                        sl, player, pkt.radarPos, pkt.rackPos);
+                        sl, player, pkt.radarPos, pkt.rackPos, pkt.rail, pkt.expectedKind);
                 if (!ok) {
                     player.displayClientMessage(Component.literal("§c发射失败"), true);
                 } else {
                     long lock = pkt.seekerShipId != 0L
                             ? pkt.seekerShipId
                             : com.yourname.radaraddon.wingman.WingmanOps.lockOf(sl, pkt.radarPos);
-                    if (lock != 0L) {
+                    if (lock != 0L && pkt.rail == 0) {
                         Vec3 spawn = com.yourname.radaraddon.bread.cannon.ContraptionRackAccess
                                 .spawnWorldFor(sl, pkt.rackPos);
                         BlockPos bindAt = spawn != null ? BlockPos.containing(spawn) : pkt.rackPos;
@@ -107,6 +117,7 @@ public class AirborneRackFirePacket {
                 var live = LaserPodRackScan.classify(sl.getBlockState(pkt.rackPos), pkt.rackPos, sl.getBlockEntity(pkt.rackPos));
                 if (live != null && live.loaded()) hit = live;
             }
+            if (pkt.rail != 0 && hit != null) hit = hit.selectedRail(pkt.rail, pkt.expectedKind);
             if (hit == null) {
                 player.displayClientMessage(Component.literal("§c武器不可用"), true);
                 return;
@@ -141,7 +152,7 @@ public class AirborneRackFirePacket {
             boolean isOptical = LaserPodRackScan.isOpticalMitlKind(hit.kind());
             boolean isLaser = LaserPodRackScan.isLaserSeekerKind(hit.kind());
             boolean isCruise = LaserPodRackScan.isCruiseKind(hit.kind());
-            boolean irAam = hit.kind() == 13 || hit.kind() == 16;
+            boolean irAam = com.yourname.radaraddon.fleet.FleetRackKinds.base(hit.kind()) == 13 || com.yourname.radaraddon.fleet.FleetRackKinds.base(hit.kind()) == 16;
             boolean gpsCapable = (!isDumb && isBomb) || isAgm || isCruise || isOptical
                     || LaserPodRackScan.isOrdinanceKind(hit.kind());
             long gpsShip = (fcr != null && fcr.hasGps()) ? fcr.gpsShipId() : 0L;
@@ -165,7 +176,7 @@ public class AirborneRackFirePacket {
                         sl, player, pkt.radarPos, pkt.rackPos, targetId, pkt.seekerShipId,
                         sameShip(sl, pkt.radarPos, pkt.rackPos),
                         NetworkGuards.requireNearBlock(player, pkt.rackPos, NetworkGuards.DEFAULT_BLOCK_RANGE),
-                        hit.kind());
+                        com.yourname.radaraddon.fleet.FleetRackKinds.base(hit.kind()));
                 if (!ir.captured()) {
                     player.displayClientMessage(Component.literal(ir.message), true);
                     return;
@@ -187,12 +198,12 @@ public class AirborneRackFirePacket {
             }
             Vec3 pendingAim = null;
             long pendingShip = 0L;
-            AirbornePgMission.Leg planned = fcr != null ? fcr.pgBoard().plannedLegForRack(pkt.rackPos) : null;
+            AirbornePgMission.Leg planned = fcr != null && pkt.rail == 0 ? fcr.pgBoard().plannedLegForRack(pkt.rackPos) : null;
             if (planned != null) {
                 pendingAim = planned.aim;
                 pendingShip = planned.shipId;
             } else if (targetId != 0L && !isArm && !isAa && !isRocket && !isDecoy && !isDumb) {
-                if (isAgm || LaserPodRackScan.isRadarSeekerKind(hit.kind())
+                if (isAgm || (pkt.rail != 0 && com.yourname.radaraddon.fleet.FleetRackKinds.isFleetRadarKind(hit.kind())) || LaserPodRackScan.isRadarSeekerKind(hit.kind())
                         || LaserPodRackScan.isOrdinanceKind(hit.kind()) || gpsShip != 0L) {
                     pendingShip = targetId;
                 }
@@ -212,7 +223,9 @@ public class AirborneRackFirePacket {
             }
             boolean ok;
             try {
-                if (LaserPodRackScan.isOrdinanceKind(hit.kind()) && pendingShip != 0L) {
+                if (pkt.rail != 0) {
+                    ok = com.yourname.radaraddon.bread.cannon.RackMunitionLaunch.fireCombined(sl, pkt.rackPos, pkt.rail, pkt.expectedKind);
+                } else if (LaserPodRackScan.isOrdinanceKind(hit.kind()) && pendingShip != 0L) {
                     com.yourname.radaraddon.GuidanceMode mode = radar != null
                             ? radar.getGuidanceMode()
                             : com.yourname.radaraddon.GuidanceMode.PROPORTIONAL;
@@ -223,7 +236,7 @@ public class AirborneRackFirePacket {
                 } else {
                     ok = LaserPodRackScan.fire(sl, pkt.rackPos);
                 }
-                if (!ok) ok = LaserPodRackFire.fireDirect(sl, pkt.rackPos);
+                if (!ok && pkt.rail == 0) ok = LaserPodRackFire.fireDirect(sl, pkt.rackPos);
             } finally {
                 com.yourname.radaraddon.airborne.PendingPgBind.end();
             }
@@ -264,7 +277,7 @@ public class AirborneRackFirePacket {
                 ctx.get().setPacketHandled(true);
                 return;
             }
-            Vec3 missionAim = fcr != null ? fcr.pgBoard().consumeManualFire(sl, fcr, pkt.rackPos) : null;
+            Vec3 missionAim = fcr != null && pkt.rail == 0 ? fcr.pgBoard().consumeManualFire(sl, fcr, pkt.rackPos) : null;
             if (isUmpk) {
                 // Same GPS mission/store sources, but no point is also a valid unpowered release.
                 Vec3 fixedAim = missionAim != null ? missionAim : pendingAim;
@@ -279,7 +292,14 @@ public class AirborneRackFirePacket {
                 ctx.get().setPacketHandled(true);
                 return;
             }
-            if (missionAim != null) {
+            if (pkt.rail != 0 && spawned != null) {
+                com.yourname.radaraddon.combat.MunitionFlightBudget.rememberLaunch(spawned);
+                if (pendingShip != 0L) {
+                    if (hit.kind() == 14 || hit.kind() == 17)
+                        com.yourname.radaraddon.combat.MunitionFlightBudget.markFarActiveIns(spawned);
+                    stampStableShipAim(sl, spawned, pendingShip);
+                }
+            } else if (missionAim != null) {
                 // 任务腿已 bindAndTag：勿再用 FCR 锁舰 register，否则 GPS AGM 被抢舵
             } else if (isArm && armEmitter != null) {
                 bindArm(sl, pkt.rackPos, armShip, armEmitter);

@@ -37,7 +37,8 @@ public enum FleetRound {
      * It flies as the bread portable anti-missile interceptor (AntiMissile: SeaSparrowPortableantimissileEntity, ApsInterceptorGuidance)
      * with twice its seek range and life; these figures only mirror that (cruise 3.15 b/t, 800 m) for lists and ETA.
      */
-    SEA_SPARROW("rim7_sea_sparrow",3.15,0,12,480,800,0);
+    SEA_SPARROW("rim7_sea_sparrow",3.15,0,12,480,800,0),
+    AIR_MEDIUM_ANTISHIP("air_medium_antiship",1.6,0.04,0,2000,8000,20);
     public final String id;
     public final double speed, thrust, range;
     public final int boost, burn;
@@ -55,11 +56,11 @@ public enum FleetRound {
     public boolean newRackRound(){return airToAir()||antiRadiation();}
     public boolean authoredModel(){return this==KH38MT||newRackRound();}
     /** Free-mesh art drawn by SamModels from sam_models/<id>.json (nose -Y, dorsal +Z, centred). */
-    public boolean meshModel(){return this==KH35U||this==KH32||this==VIKHR||this==S25O;}
-    public double span(){return switch(this){case HARPOON->.92;case SPIKE->.65;case ONIKS->1.7;case TERMIT->2.4;case SM6->1.08;case ESSM->.61;case MK62->.35;case KH38MT->1.14;case LD10->.72;case KH58->1.17;case KH31P->.914;case AIM54->.92;case AIM260->.4905914;case R37M->1.02;case S400_40N6->1.4;case S400_48N6->1.4;case S400_9M96E2->.9;case PAC2->.99;case PAC3_MSE->.68;case KH35U->.91;case KH32->2.06;case VIKHR->.43;case S25O->1.17;case SEA_SPARROW->1.02;};}
-    public double halfLength(){return switch(this){case HARPOON->2.375;case SPIKE->.85;case ONIKS->4.3;case TERMIT,SM6->3.275;case ESSM->1.83;case MK62->1.1;case KH38MT->Kh38Mount.HALF_LENGTH;case LD10->1.965;case KH58->2.4;case KH31P->2.35;case AIM54->1.98;case AIM260->1.825;case R37M->2.03;case S400_40N6->3.9;case S400_48N6->3.65;case S400_9M96E2->2.65;case PAC2->2.65;case PAC3_MSE->2.5;case KH35U->1.95;case KH32->3.6;case VIKHR->1.3;case S25O->1.88;case SEA_SPARROW->1.82;};}
+    public boolean meshModel(){return this==KH35U||this==KH32||this==VIKHR||this==S25O||this==AIR_MEDIUM_ANTISHIP;}
+    public double span(){return switch(this){case AIR_MEDIUM_ANTISHIP->.914;case HARPOON->.92;case SPIKE->.65;case ONIKS->1.7;case TERMIT->2.4;case SM6->1.08;case ESSM->.61;case MK62->.35;case KH38MT->1.14;case LD10->.72;case KH58->1.17;case KH31P->.914;case AIM54->.92;case AIM260->.4905914;case R37M->1.02;case S400_40N6->1.4;case S400_48N6->1.4;case S400_9M96E2->.9;case PAC2->.99;case PAC3_MSE->.68;case KH35U->.91;case KH32->2.06;case VIKHR->.43;case S25O->1.17;case SEA_SPARROW->1.02;};}
+    public double halfLength(){return switch(this){case AIR_MEDIUM_ANTISHIP->1.9;case HARPOON->2.375;case SPIKE->.85;case ONIKS->4.3;case TERMIT,SM6->3.275;case ESSM->1.83;case MK62->1.1;case KH38MT->Kh38Mount.HALF_LENGTH;case LD10->1.965;case KH58->2.4;case KH31P->2.35;case AIM54->1.98;case AIM260->1.825;case R37M->2.03;case S400_40N6->3.9;case S400_48N6->3.65;case S400_9M96E2->2.65;case PAC2->2.65;case PAC3_MSE->2.5;case KH35U->1.95;case KH32->3.6;case VIKHR->1.3;case S25O->1.88;case SEA_SPARROW->1.82;};}
     /** Own kind per round (FleetRackKinds, FCR-W1); rounds without one keep their legacy kind. */
-    public byte rackKind() { byte own=FleetRackKinds.ofRound(id); return own!=0?own:legacyRackKind(); }
+    public byte rackKind() { if(this==AIR_MEDIUM_ANTISHIP)return FleetRackKinds.HARPOON; byte own=FleetRackKinds.ofRound(id); return own!=0?own:legacyRackKind(); }
     /** Pre-split kind; FleetRackKinds.base(rackKind()) equals it for every round. */
     public byte legacyRackKind() { return (byte)(this==SEA_SPARROW?FleetRackKinds.ANTI_MISSILE:this==S25O?48:sam()?12:antiRadiation()?15:airToAir()?17:this==KH38MT?46:this==VIKHR?47:this==MK62?1:this==SPIKE?33:5); }
     public MissileFlightProfile profile() {
@@ -72,7 +73,7 @@ public enum FleetRound {
         if (this==PAC3_MSE || this==S400_9M96E2 || this==ESSM) return 300;
         if (airDefense()) return 250;
         if (this==SPIKE || this==VIKHR || this==KH38MT) return 100;
-        if (this==HARPOON || this==KH35U || this==TERMIT) return 35;
+        if (this==HARPOON || this==AIR_MEDIUM_ANTISHIP || this==KH35U || this==TERMIT) return 35;
         if (this==KH32) return 110;
         return 90;
     }
@@ -80,7 +81,7 @@ public enum FleetRound {
         if (this==PAC3_MSE || this==S400_9M96E2 || this==ESSM) return 380;
         if (airDefense()) return 320;
         if (this==SPIKE || this==VIKHR || this==KH38MT) return 140;
-        if (this==HARPOON || this==KH35U || this==TERMIT) return 50;
+        if (this==HARPOON || this==AIR_MEDIUM_ANTISHIP || this==KH35U || this==TERMIT) return 50;
         if (this==KH32) return 145;
         return 120;
     }

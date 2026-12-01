@@ -15,6 +15,7 @@ import java.util.function.Supplier;
 public class SetHudCuesPacket {
     public final BlockPos pos;
     public final List<Long> ids;
+    public final int rail;
     public final boolean irObserve;
     public final BlockPos rack;
     public final long request;
@@ -36,6 +37,12 @@ public class SetHudCuesPacket {
 
     public SetHudCuesPacket(BlockPos pos, List<Long> ids, boolean irObserve, BlockPos rack, long request, long cue,
                             int requestSeq, int sessionEpoch) {
+        this(pos, ids, irObserve, rack, request, cue, requestSeq, sessionEpoch, 0);
+    }
+
+    public SetHudCuesPacket(BlockPos pos, List<Long> ids, boolean irObserve, BlockPos rack, long request, long cue,
+                            int requestSeq, int sessionEpoch, int rail) {
+        this.rail = rail;
         this.pos = pos;
         this.ids = ids != null ? ids : List.of();
         this.irObserve = irObserve;
@@ -57,6 +64,7 @@ public class SetHudCuesPacket {
         buf.writeVarLong(pkt.cue);
         buf.writeVarInt(pkt.requestSeq);
         buf.writeVarInt(pkt.sessionEpoch);
+        buf.writeByte(pkt.rail);
     }
 
     public static SetHudCuesPacket decode(FriendlyByteBuf buf) {
@@ -67,7 +75,7 @@ public class SetHudCuesPacket {
         boolean ir = buf.readBoolean();
         BlockPos rack = buf.readBlockPos();
         return new SetHudCuesPacket(pos, ids, ir, rack, buf.readVarLong(), buf.readVarLong(),
-                buf.readVarInt(), buf.readVarInt());
+                buf.readVarInt(), buf.readVarInt(), buf.readUnsignedByte());
     }
 
     public static void handle(SetHudCuesPacket pkt, Supplier<NetworkEvent.Context> ctx) {
@@ -108,14 +116,16 @@ public class SetHudCuesPacket {
         }
         var slot = com.yourname.radaraddon.LaserPodRackScan.classify(
                 level, level.getBlockState(pkt.rack), pkt.rack, level.getBlockEntity(pkt.rack));
-        if (slot == null || (slot.kind() != 13 && slot.kind() != 16)) {
+        if (slot == null) slot = com.yourname.radaraddon.bread.cannon.ContraptionRackAccess.classifyAt(level, pkt.rack);
+        if (slot != null && pkt.rail != 0) slot = slot.selectedRail(pkt.rail, slot.railKind(pkt.rail));
+        if (slot == null || (com.yourname.radaraddon.fleet.FleetRackKinds.base(slot.kind()) != 13 && com.yourname.radaraddon.fleet.FleetRackKinds.base(slot.kind()) != 16)) {
             deny(sender, pkt, slot == null ? "rack-empty" : "rack-kind-" + slot.kind());
             return;
         }
         boolean permitted = seated || airborne;
         // IR-R2: the rack seeker looks for heat itself; pkt.cue (radar lock) only points it, pkt.request is ignored.
         var view = com.yourname.radaraddon.guidance.aam.IrLaunchCueService.observeView(
-                level, sender, pkt.pos, pkt.rack, pkt.cue, permitted, slot.kind());
+                level, sender, pkt.pos, pkt.rack, pkt.cue, permitted, com.yourname.radaraddon.fleet.FleetRackKinds.base(slot.kind()));
         int code = view.code;
         long ship = view.cue != null ? view.cue.shipOrZero() : 0L;
         RadarAddonNetwork.sendToClient(sender, new HandoffAckPacket(

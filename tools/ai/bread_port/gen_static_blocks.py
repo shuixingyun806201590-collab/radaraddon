@@ -509,7 +509,8 @@ public final class BreadStaticBlocks {
 %s	}
 
 	private static void reg(String id, Properties props, BreadStaticSpec spec, int stacksTo) {
-		RegistryObject<Block> block = MianbaosModernwarfareModBlocks.REGISTRY.register(id, () -> new BreadStaticBlock(props, spec));
+		RegistryObject<Block> block = MianbaosModernwarfareModBlocks.REGISTRY.register(id, () -> com.yourname.radaraddon.bread.block.BreadHmgRules.isStandId(id)
+                ? new com.yourname.radaraddon.bread.block.BreadHmgStandBlock(spec) : new BreadStaticBlock(props, spec));
 		BLOCKS_MUT.add(block);
 		ITEMS_MUT.add(MianbaosModernwarfareModItems.REGISTRY.register(id,
 				() -> new BlockItem(block.get(), stacksTo > 0 ? new Item.Properties().stacksTo(stacksTo) : new Item.Properties())));

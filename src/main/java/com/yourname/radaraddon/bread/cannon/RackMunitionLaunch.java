@@ -162,10 +162,15 @@ public final class RackMunitionLaunch {
 
 	@Nullable
 	private static AbstractArrow createArrow(ServerLevel sl, BlockState state, byte kind) {
+		if(kind==80)return MianbaosModernwarfareModEntities.LIGHT_IR_A.get().create(sl);
+        if(kind==81)return MianbaosModernwarfareModEntities.LIGHT_IR_B.get().create(sl);
+        if(kind==82)return MianbaosModernwarfareModEntities.LIGHT_IR_C.get().create(sl);
+        if(kind==83)return MianbaosModernwarfareModEntities.MEDIUM_RADAR_A.get().create(sl);
+        if (AirRoundMount.fitted(state)) return AirRoundMount.create(state, sl);
 		AbstractArrow kg = com.yourname.radaraddon.munitions.kg.KgDrop.arrowFor(sl, state);
 		if (kg != null) return kg;
-		if (state.getBlock() == com.yourname.radaraddon.pbk.PbkContent.RACK)
-			return new com.yourname.radaraddon.pbk.PbkBombEntity(com.yourname.radaraddon.pbk.PbkContent.BOMB_ENTITY, sl);
+		if (state.getBlock() instanceof com.yourname.radaraddon.pbk.PbkRackBlock rack)
+			return rack.createRound(sl);
 		if (state.getBlock() == MianbaosModernwarfareModBlocks.TV_GUIDED_MISSILE_RACK.get()) {
 			return new TvguidedtansheEntity(MianbaosModernwarfareModEntities.TV_GUIDED_TANSHE.get(), sl);
 		}
@@ -207,7 +212,7 @@ public final class RackMunitionLaunch {
 					MianbaosModernwarfareModEntities.AIRMINETANSHE.get(), sl);
 			case 26 -> new MediumBombtansheEntity(MianbaosModernwarfareModEntities.MEDIUM_BOMBTANSHE.get(), sl);
 			case 27 -> new HighresistancebombtansheEntity(MianbaosModernwarfareModEntities.HIGHRESISTANCEBOMBTANSHE.get(), sl);
-			case 28 -> new NuclearcruisemissiletansheEntity(MianbaosModernwarfareModEntities.NUCLEARCRUISEMISSILETANSHE.get(), sl);
+			case 28 -> com.yourname.radaraddon.bread.entity.HeavyNuclearCruiseEntity.fromRack(state, sl);
 			case 30 -> new GlidebombtansheEntity(MianbaosModernwarfareModEntities.GLIDEBOMBTANSHE.get(), sl);
 			case 31, 32 -> new RocketstanshewuEntity(MianbaosModernwarfareModEntities.ROCKETSTANSHEWU.get(), sl);
 			case 33 -> new TvguidedtansheEntity(MianbaosModernwarfareModEntities.TV_GUIDED_TANSHE.get(), sl);
@@ -215,7 +220,106 @@ public final class RackMunitionLaunch {
 		};
 	}
 
-	private static void play(ServerLevel sl, AbstractArrow arrow, byte kind) {
+    public static boolean fireCombined(ServerLevel level, BlockPos pos, int rail, byte expected) {
+        BlockState state = level.getBlockState(pos);
+        if (!(state.getBlock() instanceof com.yourname.radaraddon.bread.block.CombinedRackBlock rack))
+            return ContraptionRackAccess.tryFire(level, pos, rail, expected);
+        if (expected == 2 || rack.round(state, rail).kind != expected) return false;
+        if (!com.yourname.radaraddon.munition.MunitionLoad.hud(level, pos, expected, 1).fireReady(expected, true))
+            return false;
+        int shift = com.yourname.radaraddon.aam.RackVisualShift.readForge(level.getBlockEntity(pos));
+        Vec3 local = rack.railCenter(state, pos, rail, shift);
+        Object ship = com.yourname.radaraddon.vs2.VsPhysics.shipAt(level, pos);
+        Vec3 center = ship == null ? local : com.yourname.radaraddon.vs2.VsPhysics.pointToWorld(ship, local, false);
+        if (center == null) return false;
+        var tune = com.yourname.radaraddon.aam.RackTune.read(level, pos);
+        var launch = RackVsLaunch.resolveSeat(level, pos.getX(), pos.getY(), pos.getZ(),
+                com.yourname.radaraddon.aam.AamRackSettings.pitchBiasFromDeg(tune.pitchDeg()));
+        Vec3 axis = RackVsLaunch.seekerBoresight(level, pos.getX(), pos.getY(), pos.getZ());
+        var arrow = spawnCombined(level, state, pos, expected, center, launch.dir(), axis);
+        if (arrow == null) return false;
+        if (level.getBlockState(pos) != state || !level.setBlock(pos, rack.remove(state, rail), 3)) {
+            arrow.discard();
+            PendingPgBind.reject();
+            return false;
+        }
+        finishCombined(level, pos, arrow, expected);
+        com.yourname.radaraddon.munition.MunitionLoad.onFired(level, pos);
+        LaserPodRackScan.invalidateCacheNear(pos);
+        return true;
+    }
+
+    @Nullable
+    static AbstractArrow spawnCombined(ServerLevel level, BlockState state, BlockPos pos, byte kind,
+                                 Vec3 center, Vec3 direction, Vec3 axis) {
+        var fleet = com.yourname.radaraddon.bread.block.RackRound.byKind(kind).fleet;
+        if (fleet != null) {
+            var projectile = com.yourname.radaraddon.fleet.FleetLaunch.create(level, fleet);
+            if (!(projectile instanceof AbstractArrow named)) return null;
+            named.getPersistentData().putBoolean(AamDropSafe.NBT_COMBINED_RELEASE,true);
+            long target = PendingPgBind.peekShipId();
+            if (target != 0L) named.getPersistentData().putLong("target_ship", target);
+            com.yourname.radaraddon.fleet.FleetFlight.course(named, axis);
+            if (!com.yourname.radaraddon.fleet.FleetLaunch.spawn(level, named, pos, center, axis) || named.isRemoved())
+                return null;
+            if (PendingPgBind.spawned() != named) PendingPgBind.onSpawned(named);
+            return named;
+        }
+        var arrow = createArrow(level, state, kind);
+        if (arrow == null) return null;
+        byte baseKind=com.yourname.radaraddon.fleet.FleetRackKinds.base(kind);
+        boolean ir = baseKind == 13 || baseKind == 16;
+        boolean ownTransaction = false;
+        if (ir && !PendingPgBind.active()) {
+            var cue = com.yourname.radaraddon.guidance.aam.IrLaunchCueService.evaluateAutonomous(level, pos, baseKind);
+            if (cue.captured()) {
+                PendingPgBind.begin(null, cue.targetId, cue.shotId, cue.irCue);
+                ownTransaction = true;
+            }
+        }
+        try {
+            arrow.setBaseDamage(20);
+            arrow.setKnockback(5);
+            arrow.setSilent(true);
+            if (baseKind == 20) com.yourname.radaraddon.guidance.aam.AamKind.SARH_FOX1.tag(arrow);
+            var be = level.getBlockEntity(pos);
+            if (be == null) be = ContraptionRackAccess.blockEntityAt(level, pos);
+            if (be != null) {
+                var data = be.getPersistentData();
+                for (String key : java.util.List.of("所属", "频道", "锁定模式"))
+                    if (data.contains(key)) arrow.getPersistentData().put(key, data.get(key).copy());
+            }
+            arrow.setPos(center.x, center.y, center.z);
+            arrow.shoot(direction.x, direction.y, direction.z, 2, 0);
+            AamDropSafe.setLaunchDir(arrow, axis);
+            AamDropSafe.markFromCombinedRail(arrow, level, pos, axis);
+            if (!level.addFreshEntity(arrow) || arrow.isRemoved()) {
+                PendingPgBind.reject();
+                return null;
+            }
+            if (ir && PendingPgBind.hasIrTarget()) {
+                PendingPgBind.acceptAdded(arrow);
+                if (!PendingPgBind.committed()) {
+                    arrow.discard();
+                    PendingPgBind.reject();
+                    return null;
+                }
+            } else if (PendingPgBind.spawned() != arrow) {
+                PendingPgBind.onSpawned(arrow);
+            }
+            return arrow;
+        } finally {
+            if (ownTransaction) PendingPgBind.end();
+        }
+    }
+
+    static void finishCombined(ServerLevel level, BlockPos pos, AbstractArrow arrow, byte kind) {
+        if (com.yourname.radaraddon.bread.block.RackRound.byKind(kind).fleet != null) return;
+        AamDropSafe.flushLaunchDirSync(arrow);
+        play(level, arrow, kind);
+    }
+
+    private static void play(ServerLevel sl, AbstractArrow arrow, byte kind) {
 		boolean rocket = LaserPodRackScan.isRocketKind(kind);
 		boolean bomb = LaserPodRackScan.isBombKind(kind) || kind == 5 || kind == 28;
 		if (!rocket && !bomb && AamDropSafe.isColdLaunchMissile(arrow)) {

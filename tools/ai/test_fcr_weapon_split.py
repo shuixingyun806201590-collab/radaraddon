@@ -173,7 +173,12 @@ public class FcrSplitProbe {
   int split = 0;
   for (FleetRoundProbe r : FleetRoundProbe.values()) {
    byte own = FleetRackKinds.ofRound(r.id);
-   if (own == 0) { check(r+" keeps a legacy-only kind (33/1/46/47/48)", Set.of(1,33,46,47,48).contains((int) r.legacyRackKind())); continue; }
+   if (own == 0) {
+    if (r.name().equals("SEA_SPARROW")) check("Sea Sparrow dedicated interceptor kind", r.legacyRackKind()==79);
+    else if (r.id.equals("air_medium_antiship")) check("airborne antiship legacy family", r.legacyRackKind()==5);
+    else check(r+" keeps a legacy-only kind (33/1/46/47/48)", Set.of(1,33,46,47,48).contains((int) r.legacyRackKind()));
+    continue;
+   }
    split++;
    check(r+": base(own kind) == legacy kind "+r.legacyRackKind(), FleetRackKinds.base(own) == r.legacyRackKind());
   }
@@ -360,15 +365,15 @@ def contracts(tree):
     check("(baseKind == 14 || baseKind == 17)" in fcr and "(lateBase == 14 || lateBase == 17)" in fcr, "FCR: far-AAM active-INS on base kind (now and late)")
     check("FleetRackKinds.minRange(hit.kind())" in fcr and "FleetRackKinds.envelope(maxR, minR, range) != 0" in fcr, "FCR: own min range, shared envelope test")
     check("FleetRackKinds.etaSec(named.speed, range)" in fcr, "FCR: launch TOI = panel ETA")
-    check("cellState(sl, s)));" in fcr and "FcrStrikeTracker.inFlight(sl, s.pos())" in fcr, "FCR list rows carry the cell picture + in-flight count")
+    check("cellState(sl, s)" in fcr and "FcrStrikeTracker.inFlight(sl, s.pos())" in fcr, "FCR list rows carry the cell picture + in-flight count")
     air = rd("network/AirborneRackFirePacket.java")
     check("boolean isArm = com.yourname.radaraddon.fleet.FleetRackKinds.base(hit.kind()) == 15;" in air
           and "final byte kind = com.yourname.radaraddon.fleet.FleetRackKinds.base(rackKind);" in air, "airborne fire: ARM / far-AAM on base kind")
     snap = rd("network/AirbornePylonSnap.java")
-    check("FleetCellWire.write(buf, s.cells);" in snap and "FleetCellWire.read(buf));" in snap, "pylon snapshot carries cells")
+    check("FleetCellWire.write(buf, s.cells);" in snap and "FleetCellWire.read(buf), buf.readUnsignedByte());" in snap, "pylon snapshot carries cells")
     check(snap.count("FleetRackKinds.base(this.kind)") == 4 and "FleetRackKinds.tag(kind)" in snap, "pylon AAM family on base kind, own HUD tag")
     lst = rd("network/FcrWeaponListPacket.java")
-    check("FleetCellWire.write(buf, e.cells());" in lst and "FleetCellWire.read(buf)));" in lst, "FCR list packet carries cells")
+    check("FleetCellWire.write(buf, e.cells());" in lst and "FleetCellWire.read(buf), buf.readUnsignedByte()));" in lst, "FCR list packet carries cells")
     net = rd("network/RadarAddonNetwork.java")
     pv = re.search(r'PROTOCOL_VERSION = "(\d+)"', net)
     check(pv is not None and int(pv.group(1)) >= 365, "main protocol bumped to 365 (kind semantics + new fields)")

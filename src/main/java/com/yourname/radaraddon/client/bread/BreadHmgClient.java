@@ -1,7 +1,8 @@
 package com.yourname.radaraddon.client.bread;
 
 import com.yourname.radaraddon.bread.MianbaosModernwarfareMod;
-import com.yourname.radaraddon.bread.block.BreadHmgFire;
+import com.yourname.radaraddon.bread.block.BreadHmgAmmo;
+import com.yourname.radaraddon.bread.block.BreadHmgRules;
 import com.yourname.radaraddon.bread.entity.BreadHmgSeatEntity;
 import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModBlockEntities;
 import com.yourname.radaraddon.bread.network.BreadHmgNetwork;
@@ -35,9 +36,10 @@ public final class BreadHmgClient {
 
 	@SubscribeEvent
 	public static void models(ModelEvent.RegisterAdditional event) {
-		for (String n : new String[] {"heavymachinegun", "heavymachinegun_2", "heavymachinegun_3"}) {
+		for (String n : BreadHmgRules.MODELS) {
 			event.register(new ResourceLocation("radaraddon", "block/" + n + "_gun"));
 			event.register(new ResourceLocation("radaraddon", "block/" + n + "_box"));
+            if(BreadHmgRules.isStandId(n))event.register(new ResourceLocation("radaraddon","block/"+n+"_stand"));
 		}
 	}
 
@@ -95,10 +97,8 @@ public final class BreadHmgClient {
 			Minecraft mc = Minecraft.getInstance();
 			if (!(mc.player.getVehicle() instanceof BreadHmgSeatEntity seat)) return;
 			if (!(mc.level.getBlockEntity(seat.gun()) instanceof com.yourname.radaraddon.bread.block.entity.HeavymachinegunBlockEntity gun)) return;
-			int spare = 0;
-			for (int i = 0; i < gun.getContainerSize(); i++) if (BreadHmgFire.isAmmo(gun.getItem(i))) spare += gun.getItem(i).getCount();
-			for (int i = 0; i < mc.player.getInventory().getContainerSize(); i++) if (BreadHmgFire.isAmmo(mc.player.getInventory().getItem(i))) spare += mc.player.getInventory().getItem(i).getCount();
-			String text = "弹链 " + gun.belt() + " / 100 · 备弹 " + spare;
+            int spare=(BreadHmgAmmo.boxes(gun)+BreadHmgAmmo.boxes(mc.player.getInventory()))*BreadHmgRules.BELT;
+            String text = "弹链 " + gun.belt() + " / " + BreadHmgRules.BELT + " · 备弹 " + spare;
 			event.getGuiGraphics().drawString(mc.font, Component.literal(text), event.getWindow().getGuiScaledWidth() / 2 - mc.font.width(text) / 2, event.getWindow().getGuiScaledHeight() - 50, 0xFFFFFF);
 		}
 	}

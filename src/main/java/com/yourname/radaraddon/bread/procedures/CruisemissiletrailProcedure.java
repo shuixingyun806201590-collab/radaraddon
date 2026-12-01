@@ -30,6 +30,9 @@ public class CruisemissiletrailProcedure {
 	public static void execute(LevelAccessor world, double x, double y, double z, Entity immediatesourceentity) {
 		if (immediatesourceentity == null)
 			return;
+		// Only tagged rack releases use the shared cold-release lifecycle; normal cruise launches stay unchanged.
+		if (com.yourname.radaraddon.AamDropSafe.isDropTagged(immediatesourceentity)
+				&& com.yourname.radaraddon.AamDropSafe.tickSuppressFlight(immediatesourceentity)) return;
 		double dis = 0;
 		double dis_x = 0;
 		double dis_y = 0;

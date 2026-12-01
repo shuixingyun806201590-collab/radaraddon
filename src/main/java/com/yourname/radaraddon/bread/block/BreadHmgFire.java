@@ -2,10 +2,8 @@ package com.yourname.radaraddon.bread.block;
 
 import com.yourname.radaraddon.bread.MianbaosModernwarfareMod;
 import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModBlocks;
-import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModItems;
 import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModParticleTypes;
 import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModSounds;
-import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import com.yourname.radaraddon.network.RadarAddonNetwork;
 import com.yourname.radaraddon.network.ScreenShakePacket;
@@ -20,7 +18,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
-/** One shot. Mounted mode spends the belt; redstone mode spends the inventory, as the original procedure does. */
+/** One successful shot spends one belt round in both mounted and redstone modes. */
 public final class BreadHmgFire {
 	private static boolean warned;
 	static final float SHAKE = 0.12F;
@@ -30,16 +28,13 @@ public final class BreadHmgFire {
 	private BreadHmgFire() {}
 
 	public static boolean fire(ServerLevel level, BlockPos pos, BlockState state, BlockEntity be) {
+		if (!VsPhysics.isLiveLevel(level)) return false;
 		if (!(be instanceof BreadHmgGun gun)) return false;
 		try {
 			boolean mounted = gun.operator() != null;
-			if (mounted) {
-				if (gun.belt() <= 0) return false;
-			} else if (!isAmmo(gun.ammoStack())) {
-				return false;
-			}
+			if (gun.belt() <= 0 || gun.reloadUntil() > level.getGameTime()) return false;
 			Vec3[] pose = BreadHmgAim.pose(level, pos, state.getValue(BreadHmgBlock.FACING), gun.aimYaw(), gun.aimPitch());
-			Object ship = VS2ReflectionHelper.getShipManagingPos(level, pos);
+			Object ship = VsPhysics.shipAt(level, pos);
 			ServerPlayer shooter = mounted && level.getEntity(gun.operator()) instanceof ServerPlayer sp ? sp : null;
 			// BREAD-HMG-2 (user 11-23, option B): a real CBC autocannon round; refused when the own hull is in the line
 			BreadHmgCbcRound.Result shot = BreadHmgCbcRound.fire(level, pose[0], pose[1], VsPhysics.shipId(ship), shooter);
@@ -51,12 +46,7 @@ public final class BreadHmgFire {
 				}
 				return false;
 			}
-			if (!mounted) {
-				ItemStack stack = gun.ammoStack();
-				if (stack.getItem() == MianbaosModernwarfareModItems.MACHINEGUN_NORMAL_AMMUNITION.get()) {
-					stack.shrink(1);
-				}
-			}
+			gun.setBelt(gun.belt() - 1);
 			float pitch = (float) Mth.nextDouble(RandomSource.create(), 0.7, 1.0);
 			level.playSound(null, pose[0].x, pose[0].y, pose[0].z, MianbaosModernwarfareModSounds.HEAVY_MACHINE_GUN_FIRE_CLOSE.get(), SoundSource.NEUTRAL, 2.0F, pitch);
 			level.playSound(null, pose[0].x, pose[0].y, pose[0].z, MianbaosModernwarfareModSounds.NEW_MACHINEGUN_FIRE.get(), SoundSource.NEUTRAL, 6.0F, pitch);
@@ -92,6 +82,6 @@ public final class BreadHmgFire {
 	}
 
 	public static boolean isAmmo(ItemStack stack) {
-		return com.yourname.radaraddon.bread.procedures.MachinegunlogicProcedure.execute(stack, 0);
+		return BreadHmgAmmo.isFullBox(stack);
 	}
 }

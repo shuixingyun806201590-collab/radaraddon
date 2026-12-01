@@ -70,6 +70,7 @@ public final class AamDropSafe {
     /** 冷发射中：tick END 再盖挂架姿，盖掉 AbstractArrow 按舰速改朝向 */
     private static final Map<Integer, ResourceKey<Level>> FREEFALL_ACTIVE = new ConcurrentHashMap<>();
 
+    public static final String NBT_COMBINED_RELEASE="radaraddon_combined_release";
     private AamDropSafe() {}
 
     public static boolean isAamMissile(Entity e) {
@@ -83,7 +84,7 @@ public final class AamDropSafe {
 
     public static boolean isColdLaunchMissile(Entity e) {
         if (e == null) return false;
-        return isAamMissile(e)
+        return e.getPersistentData().getBoolean(NBT_COMBINED_RELEASE) || isAamMissile(e)
                 || e instanceof Agm1tansheEntity
                 || e instanceof Agm2tansheEntity
                 || e instanceof Agm3tansheEntity
@@ -163,7 +164,7 @@ public final class AamDropSafe {
     }
 
     public static void markFromRack(Entity missile, Level level, BlockPos rackPos, @Nullable Vec3 worldShootDir) {
-        markFromRack(missile, level, rackPos, worldShootDir, false);
+        markFromRack(missile, level, rackPos, worldShootDir, false, false);
     }
 
     /**
@@ -172,11 +173,16 @@ public final class AamDropSafe {
      * markFromRack and were ejected into their own deck / from the old 2.6-ahead point.
      */
     public static void markFromRackSeat(Entity missile, Level level, BlockPos rackPos, @Nullable Vec3 worldShootDir) {
-        markFromRack(missile, level, rackPos, worldShootDir, true);
+        markFromRack(missile, level, rackPos, worldShootDir, true, false);
+    }
+
+    /** Combined racks supply the selected model rail's transformed center before the normal eject. */
+    public static void markFromCombinedRail(Entity missile, Level level, BlockPos rackPos, Vec3 worldShootDir) {
+        markFromRack(missile, level, rackPos, worldShootDir, true, true);
     }
 
     private static void markFromRack(Entity missile, Level level, BlockPos rackPos, @Nullable Vec3 worldShootDir,
-            boolean seatEject) {
+            boolean seatEject, boolean combinedRail) {
         if (missile == null) return;
         if (com.yourname.radaraddon.diag.RadarDiagGate.on()) {
             com.yourname.radaraddon.diag.RadarDiagWeapons.launch(missile);
@@ -197,11 +203,11 @@ public final class AamDropSafe {
         // RLV-3: from a flying platform the round is ejected (platform velocity + 4 m/s away from the hull) instead of
         // being shot out along the rack at +40 m/s; slow / ground platforms keep the rail launch inside this call.
         boolean ejected = false;
-        if (seatEject && isAamMissile(missile)) {
+        if (seatEject && (isAamMissile(missile) || missile.getPersistentData().getBoolean(NBT_COMBINED_RELEASE))) {
             Vec3 down = RackVsLaunch.shipDownWorld(level, rackPos);
             boolean blocked = RackVsLaunch.ejectPathBlocked(level, rackPos, missile.position(), down, launchDir(missile));
             if (BreadMissileVsSafety.applyColdEjectNow(missile, launchDir(missile), down, blocked)) {
-                ejected = stampReleaseVisual(missile, level, rackPos, cfg);
+                ejected = stampReleaseVisual(missile, level, rackPos, cfg, combinedRail);
             }
         } else {
             BreadMissileVsSafety.applyLaunchInertiaNow(missile);
@@ -230,7 +236,7 @@ public final class AamDropSafe {
     private static final String NBT_RV = "radaraddon_rv";
 
     /** @return true when the client will draw this round (and its eject puff) in the aircraft's frame. */
-    private static boolean stampReleaseVisual(Entity missile, Level level, BlockPos rackPos, AamRackSettings.Data cfg) {
+    private static boolean stampReleaseVisual(Entity missile, Level level, BlockPos rackPos, AamRackSettings.Data cfg, boolean combinedRail) {
         Object ship = RackVsLaunch.shipAt(level, rackPos);
         long id = ship != null ? com.yourname.radaraddon.vs2.VS2ReflectionHelper.getShipId(ship) : 0L;
         if (id == 0L) return false; // ground rack: the round and the ground are drawn on the same clock
@@ -245,6 +251,18 @@ public final class AamDropSafe {
         v.putFloat("ax", (float) (ax / al));
         v.putFloat("ay", (float) (ay / al));
         v.putFloat("az", (float) (az / al));
+        if (combinedRail) {
+            var seat = com.yourname.radaraddon.vs2.VsPhysics.pointToLocal(ship, missile.position(), false);
+            var axis = com.yourname.radaraddon.vs2.VsPhysics.directionToLocal(ship, launchDir(missile), false);
+            if (seat == null || axis == null || axis.lengthSqr() < 1.0e-8) return false;
+            v.putDouble("sx", seat.x);
+            v.putDouble("sy", seat.y);
+            v.putDouble("sz", seat.z);
+            axis = axis.normalize();
+            v.putFloat("ax", (float) axis.x);
+            v.putFloat("ay", (float) axis.y);
+            v.putFloat("az", (float) axis.z);
+        }
         missile.getPersistentData().putLong(NBT_RV_SHIP, id);
         missile.getPersistentData().put(NBT_RV, v);
         return true;
@@ -605,10 +623,14 @@ public final class AamDropSafe {
 
     public static ItemStack pickupStackFor(Entity missile) {
         if (missile instanceof Closemissile2tansheEntity) {
-            return new ItemStack(MianbaosModernwarfareModItems.CLOSEMISSILE_2.get());
+            if(missile.getType()==com.yourname.radaraddon.bread.init.MianbaosModernwarfareModEntities.LIGHT_IR_C.get())
+                return new ItemStack(MianbaosModernwarfareModItems.LIGHT_IR_C.get());
+            return new ItemStack(missile.getType() == com.yourname.radaraddon.bread.init.MianbaosModernwarfareModEntities.LIGHT_IR_B.get()
+                    ? MianbaosModernwarfareModItems.LIGHT_IR_B.get() : MianbaosModernwarfareModItems.CLOSEMISSILE_2.get());
         }
         if (missile instanceof Closemissile1tansheEntity) {
-            return new ItemStack(MianbaosModernwarfareModItems.CLOSEMISSILE_1.get());
+            return new ItemStack(missile.getType() == com.yourname.radaraddon.bread.init.MianbaosModernwarfareModEntities.LIGHT_IR_A.get()
+                    ? MianbaosModernwarfareModItems.LIGHT_IR_A.get() : MianbaosModernwarfareModItems.CLOSEMISSILE_1.get());
         }
         if (missile instanceof Farmissile2tansheEntity) {
             return new ItemStack(MianbaosModernwarfareModItems.FAR_MISSILE_2.get());
@@ -617,7 +639,8 @@ public final class AamDropSafe {
             return new ItemStack(MianbaosModernwarfareModItems.FAR_MISSILE_1.get());
         }
         if (missile instanceof Missile2tansheEntity) {
-            return new ItemStack(MianbaosModernwarfareModItems.MEDIUM_MISSILE.get());
+            return new ItemStack(missile.getType() == com.yourname.radaraddon.bread.init.MianbaosModernwarfareModEntities.MEDIUM_RADAR_A.get()
+                    ? MianbaosModernwarfareModItems.MEDIUM_RADAR_A.get() : MianbaosModernwarfareModItems.MEDIUM_MISSILE.get());
         }
         return ItemStack.EMPTY;
     }

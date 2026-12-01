@@ -17,6 +17,27 @@ public final class HudStoresBar {
 
     private static HudStoresLayout last;
     private static int selected = 0;
+    private static List<AirbornePylonSnap> lastPylons = List.of();
+    private static BlockPos selectedRack;
+    private static BlockPos lastRadar;
+    private static int selectedRail;
+
+    static int indexIn(List<AirbornePylonSnap> pylons) {
+        if (selectedRack != null && pylons != lastPylons) {
+            selected = -1;
+            for (int i = 0; i < pylons.size(); i++) {
+                AirbornePylonSnap p = pylons.get(i);
+                if (p != null && p.rail == selectedRail && selectedRack.equals(p.pos())) {
+                    selected = i;
+                    break;
+                }
+            }
+        }
+        lastPylons = pylons;
+        return selected;
+    }
+
+    static boolean hasRailSelection() { return selectedRack != null; }
 
     private HudStoresBar() {}
 
@@ -26,6 +47,9 @@ public final class HudStoresBar {
 
     public static void select(int index) {
         selected = Math.max(0, index);
+        var p = selected < lastPylons.size() ? lastPylons.get(selected) : null;
+        selectedRail = p == null ? 0 : p.rail;
+        selectedRack = selectedRail == 0 ? null : p.pos();
     }
 
     public static HudStoresLayout lastLayout() {
@@ -38,6 +62,11 @@ public final class HudStoresBar {
         int sw = mc.getWindow().getGuiScaledWidth();
         int sh = mc.getWindow().getGuiScaledHeight();
         List<AirbornePylonSnap> pylons = feed != null && feed.pylons != null ? feed.pylons : List.of();
+        if (!java.util.Objects.equals(lastRadar, radarPos)) {
+            lastRadar = radarPos;
+            selectedRack = null;
+            selected = 0;
+        }
         List<StoresVisuals.Group> groups = StoresVisuals.group(pylons);
         HudRadarLayout radar = HudRadarScope.lastLayout();
         HudFcrMapLayout map = HudFcrMapPanel.lastLayout();
@@ -85,7 +114,9 @@ public final class HudStoresBar {
         if (groups.isEmpty()) {
             return;
         }
+        indexIn(pylons);
         snapSelection(pylons, groups);
+        if (selectedRack == null) select(selected);
 
         int plateCol = HmdSymbology.withAlpha(0xFF08140C, alpha * 0.08f);
         g.fill(L.x, L.y, L.x + L.w, L.y + L.h, plateCol);
@@ -132,6 +163,7 @@ public final class HudStoresBar {
             }
             AirbornePylonSnap sample = pylons.get(gp.selectIndex());
             String tag = gp.call() != null && !gp.call().isEmpty() ? gp.call() : sample.hudTag();
+            if (sample.rail != 0) tag = "#" + sample.rail + " " + sample.hudTag();
             StoresVisuals.blitTag(g, font, tag, x + tileW / 2, iy + icon + 1, colc);
             StoresLoadGlyphs.draw(g, font, x + 3, y1 - pipH - 1, tileW - 6, pipH, gp.kind(),
                     gp.armingPct(), gp.ready(), gp.tubes(), gp.fuelPct(), gp.fuelTgt(), alpha, false);
@@ -163,7 +195,7 @@ public final class HudStoresBar {
         if (L == null) return false;
         for (HudStoresHit h : L.hits) {
             if (h.contains(mx, my)) {
-                selected = h.index();
+                select(h.index());
                 return true;
             }
         }
@@ -172,19 +204,20 @@ public final class HudStoresBar {
 
     public static void cycle(int dir, int count) {
         if (count <= 0) return;
-        selected = Math.floorMod(selected + dir, count);
+        select(Math.floorMod(selected + dir, count));
     }
 
     public static void cycle(int dir, List<AirbornePylonSnap> pylons) {
         List<StoresVisuals.Group> groups = StoresVisuals.group(pylons);
         if (groups.isEmpty()) return;
-        int gi = StoresVisuals.groupIndexOf(groups, selected);
+        int gi = StoresVisuals.groupIndexOf(groups, indexIn(pylons));
         gi = Math.floorMod(gi + dir, groups.size());
-        selected = groups.get(gi).selectIndex();
+        select(groups.get(gi).selectIndex());
     }
 
     private static void snapSelection(List<AirbornePylonSnap> pylons, List<StoresVisuals.Group> groups) {
         if (groups.isEmpty()) return;
+        if (selectedRack != null) return;
         if (selected < 0 || selected >= pylons.size() || !groupsContain(groups, selected)) {
             selected = groups.get(0).selectIndex();
         }
