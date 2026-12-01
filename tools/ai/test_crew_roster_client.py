@@ -5,7 +5,7 @@ from pathlib import Path
 import base64,json,re,shutil,subprocess,tempfile
 from test_crew_hud import S as BASE,SRC,P
 from test_crew_roster import FILES as DATA,S as SERVER
-S={k:BASE[k]for k in ['net/minecraft/world/phys/Vec3.java','net/minecraft/world/level/Level.java','net/minecraft/network/chat/Component.java','net/minecraft/client/gui/Font.java','net/minecraft/client/gui/GuiGraphics.java',P+'crew/client/CrewGunKeys.java']}
+S={k:BASE[k]for k in ['net/minecraft/world/phys/Vec3.java','net/minecraft/world/level/Level.java','net/minecraft/network/chat/Component.java','net/minecraft/client/gui/Font.java','net/minecraft/client/gui/GuiGraphics.java','com/mojang/blaze3d/vertex/PoseStack.java','net/minecraft/world/item/ItemStack.java',P+'crew/client/CrewGunKeys.java']}
 def stub(path,body):S[path+'.java']='package '+path.rsplit('/',1)[0].replace('/','.')+';\n'+body
 stub('net/minecraft/client/Minecraft','''public class Minecraft {
  public static final Minecraft INSTANCE=new Minecraft();public static Minecraft getInstance(){return INSTANCE;}

@@ -24,14 +24,15 @@ stub('net/minecraft/client/Minecraft','''public class Minecraft {
  public static class Player{public boolean alive=true,spectator;public Object seat=new com.yourname.radaraddon.crew.CrewSeatEntity(new net.minecraft.core.BlockPos(1,2,3),1);public boolean isAlive(){return alive;}public boolean isSpectator(){return spectator;}public Object getVehicle(){return seat;}}
 }''')
 stub('net/minecraft/client/gui/GuiGraphics','''public class GuiGraphics {
- public final int w,h;public int fills,strings,items;public final java.util.List<String> text=new java.util.ArrayList<>();public final java.util.List<int[]> rect=new java.util.ArrayList<>();
+ public final int w,h;public int fills,strings,items;public final java.util.List<String> text=new java.util.ArrayList<>(),tc=new java.util.ArrayList<>(),itemIds=new java.util.ArrayList<>();public final com.mojang.blaze3d.vertex.PoseStack pose=new com.mojang.blaze3d.vertex.PoseStack();public com.mojang.blaze3d.vertex.PoseStack pose(){return pose;}public final java.util.List<int[]> rect=new java.util.ArrayList<>();
  public GuiGraphics(int w,int h){this.w=w;this.h=h;}public int guiWidth(){return w;}public int guiHeight(){return h;}
- public void renderItem(Object stack,int x,int y){if(x<0||y<0||x+16>w||y+16>h)throw new AssertionError("item outside GUI");items++;}public void fill(int a,int b,int c,int d,int color){if(a<0||b<0||c>w||d>h||c<a||d<b)throw new AssertionError("rectangle outside GUI");rect.add(new int[]{a,b,c,d,color});fills++;}
- public void drawString(net.minecraft.client.gui.Font f,String s,int x,int y,int color,boolean shadow){if(x<0||y<0||x+f.width(s)>w||y+f.lineHeight>h)throw new AssertionError("text outside GUI");text.add(s);strings++;}
+ public void renderItem(Object stack,int x,int y){if(x<0||y<0||x+16>w||y+16>h)throw new AssertionError("item outside GUI");itemIds.add(String.valueOf(((net.minecraft.world.item.ItemStack)stack).item()));items++;}public void fill(int a,int b,int c,int d,int color){if(a<0||b<0||c>w||d>h||c<a||d<b)throw new AssertionError("rectangle outside GUI");rect.add(new int[]{a,b,c,d,color});fills++;}
+ public void drawString(net.minecraft.client.gui.Font f,String s,int x,int y,int color,boolean shadow){if(x<0||y<0||x+f.width(s)>w||y+f.lineHeight>h)throw new AssertionError("text outside GUI");text.add(s);tc.add(s+"@"+color);strings++;}
 }''')
+stub('com/mojang/blaze3d/vertex/PoseStack','public class PoseStack {public int depth;public void pushPose(){depth++;}public void popPose(){depth--;}public void translate(double x,double y,double z){}}')
 stub('net/minecraft/resources/ResourceLocation','public record ResourceLocation(String namespace,String path){}')
 stub('net/minecraft/world/item/ItemStack','public record ItemStack(Object item){}')
-stub('net/minecraftforge/registries/ForgeRegistries','public class ForgeRegistries {public static final Registry ITEMS=new Registry();public static class Registry {public boolean present;public Object getValue(Object key){return present?key:null;}}}')
+stub('net/minecraftforge/registries/ForgeRegistries','public class ForgeRegistries {public static final Registry ITEMS=new Registry();public static class Registry {public boolean present;public Object getValue(Object key){return present?key:null;}public boolean containsKey(Object key){return present;}}}')
 stub(P+'vs2/VsPhysics','public class VsPhysics {public static long ship=1;public static Object shipAt(Object l,Object p){return ship<0?null:ship;}public static long shipId(Object s){return (Long)s;}}')
 stub(P+'crew/CrewSeatEntity','public record CrewSeatEntity(net.minecraft.core.BlockPos seatCell,int seatRole){}')
 stub(P+'crew/CrewSeatAssign','public class CrewSeatAssign {public static final int ROLE_GUNNER=1,ROLE_COMMANDER=2;}')
@@ -59,6 +60,9 @@ public class CrewGunView {
  static CrewGunStatusPacket last;static long lastAt;static net.minecraft.world.level.Level lastWorld;static boolean active,attackBlocked;static final long STATUS_FRESH=20;
  static void close(Object mc,Object reason){}public static CrewGunStatusPacket status(){return last;}
 '''+methods+'}')
+HM=(SRC/'client/hmd/HmdSymbology.java').read_text(encoding='utf-8')
+stub(P+'client/hmd/HmdSymbology','import net.minecraft.client.gui.GuiGraphics;public final class HmdSymbology {public static final int WHITE=0xFFFFFFFF,DIM=0xFF2A5A38;static int clamp(int v,int a,int b){return Math.max(a,Math.min(b,v));}\n'+'\n'.join(method(HM,k).replace('Mth.clamp','clamp')for k in['public static int withAlpha(','public static int glowOf(','public static void hLine(','public static void vLine(','public static void corners('])+'}')
+stub(P+'client/hmd/HudLayoutPrefs','public final class HudLayoutPrefs {public static int phos(){return 0xFF3CFF6A;}public static int amber(){return 0xFFE8A830;}}')
 NAMES=['crew/client/CrewCombatCards','crew/client/CrewHudIcons','crew/client/CrewCombatPanel','crew/client/CrewCombatLine','crew/client/CrewCombatHud','crew/client/CrewWeaponsClient','crew/client/CrewRadarClient','crew/CrewWeaponGroupInfo','crew/CrewWeaponTools','crew/CrewWeaponOption','crew/CrewRadarOption','crew/CrewArmBearing','guidance/aam/IrCaptureRules']
 FILES={P+n+'.java':(SRC/(n+'.java')).read_text(encoding='utf-8')for n in NAMES}
 for name in ['CrewGunStatusPacket','CrewWeaponListPacket','CrewRadarFramePacket','CrewIrStatePacket','CrewArmStatePacket']:
@@ -72,7 +76,7 @@ TEST='''package com.yourname.radaraddon.crew.client;
 import com.yourname.radaraddon.crew.*;import com.yourname.radaraddon.vs2.VsPhysics;import net.minecraft.client.*;import net.minecraft.client.gui.*;import net.minecraft.network.chat.*;import net.minecraft.world.phys.*;import java.util.*;
 public class CrewHudTest {
  static String tr(String s){return Component.translatable("crew.radaraddon."+s).getString();}
- static int checks;static void ok(boolean b,String s){checks++;if(!b)throw new AssertionError(s);}static Component key=Component.literal("U / N");
+ static final int PHOS=0xFF3CFF6A,AMBER=0xFFE8A830,WHITE=0xFFFFFFFF;static int checks;static void ok(boolean b,String s){checks++;if(!b)throw new AssertionError(s);}static Component key=Component.literal("U / N");
  static CrewGunStatusPacket status(int state,int flags,int why,int controls,boolean ammo){return new CrewGunStatusPacket(1,(byte)state,(byte)flags,(short)12,(short)7,(short)19,0,0,0,(byte)why,false,0,0,0,ammo,(byte)controls,8);}
  static CrewWeaponListPacket list(long epoch,boolean group,int tools){return new CrewWeaponListPacket(1,1,0,"w",Component.literal("混合武器组🚀很长很长很长的名称"),group,1,List.of(),new CrewWeaponGroupInfo("g","主炮与导弹",0,1,4,3,true,1),epoch,new CrewWeaponTools(tools,0));}
  static CrewRadarFramePacket radar(){return new CrewRadarFramePacket(1,7,9,4,"radar",1,2000,2,1,1,1,0,List.of());}
@@ -111,29 +115,29 @@ public class CrewHudTest {
   for(int[] size:new int[][]{{320,240},{426,240},{640,360},{960,540}}){
    var cards=new GuiGraphics(size[0],size[1]);CrewCombatCards.weapon(cards,status(0,3|128|16|32,0,6,true),group,0);CrewCombatCards.sensors(cards,status(0,3,0,6,true),l,radar(),ir,arm);
    ok(cards.rect.stream().allMatch(r->!(r[0]<size[0]/2+16&&r[2]>size[0]/2-16)),"graphical cards preserve aim corridor");
-   ok(cards.fills>150,"cards include actual pixel symbols, ammo slots and signal segments");
+   ok(cards.fills>40,"cards draw airborne-style rules, corners, signal ticks and glyph fallbacks");
    ok(cards.text.contains("12")&&cards.text.contains("7")&&cards.text.contains("19"),"graphical ammunition slots show all real counts");
   }
   var maximum=new GuiGraphics(320,240);CrewCombatCards.weapon(maximum,maxAmmo,group,0);
   ok(maximum.text.stream().filter(x->x.equals("32767")).count()==3,"graphical slots keep maximum counts complete");
   var lockedCard=new GuiGraphics(320,240);CrewCombatCards.weapon(lockedCard,status(0,3|128|16|32,0,0,true),group,0);
-  ok(lockedCard.rect.stream().anyMatch(r->r[0]==54&&r[1]==124&&r[2]==94&&r[3]==167&&r[4]==CrewCombatPanel.WAIT),"amber HE slot follows actual rammed HE even when next selection AP");
+  ok(lockedCard.tc.contains("7@"+AMBER)&&lockedCard.tc.contains("LK@"+AMBER)&&lockedCard.tc.contains("12@"+PHOS),"amber HE slot follows actual rammed HE even when next selection AP");
   var selectCard=new GuiGraphics(320,240);CrewCombatCards.weapon(selectCard,status(0,3,0,0,true),group,0);
-  ok(selectCard.rect.stream().anyMatch(r->r[0]==12&&r[1]==124&&r[2]==52&&r[3]==167&&r[4]==CrewCombatPanel.GOOD),"unlocked AP selection has green slot border");
+  ok(selectCard.tc.contains("12@"+WHITE)&&!selectCard.tc.contains("LK@"+AMBER),"unlocked AP selection carries white brackets, no lock");
   var pendingA=new GuiGraphics(320,240);var pendingB=new GuiGraphics(320,240);var pending=status(0,3,0,96,false);
   CrewCombatCards.weapon(pendingA,pending,l,0);CrewCombatCards.weapon(pendingB,pending,l,7);
-  ok(!pendingA.rect.stream().anyMatch(r->r[0]>=105&&r[0]<136&&r[1]>=63&&r[1]<71&&r[4]==CrewCombatPanel.GOOD),"pending never lights ready indicator");
-  ok(pendingA.rect.stream().anyMatch(r->r[0]>=74&&r[0]<105&&r[1]>=63&&r[1]<71&&r[4]==0xFFF0D893)&&pendingB.rect.stream().noneMatch(r->r[4]==0xFFF0D893),"pending motion pulses discretely without pretending to be a reload timer");
+  ok(!pendingA.tc.contains("RDY@"+WHITE),"pending never lights ready indicator");
+  ok(pendingA.tc.contains("CYC@"+AMBER)&&!pendingB.tc.contains("CYC@"+AMBER)&&pendingB.text.contains("CYC"),"pending motion pulses discretely without pretending to be a reload timer");
   var noLock=new GuiGraphics(320,240);CrewCombatCards.weapon(noLock,status(0,3,13,32,false),l,0);
-  ok(!noLock.rect.stream().anyMatch(r->r[0]>=105&&r[0]<136&&r[1]>=63&&r[1]<71&&r[4]==CrewCombatPanel.GOOD),"missing lock cannot light ready indicator");
+  ok(!noLock.tc.contains("RDY@"+WHITE),"missing lock cannot light ready indicator");
   net.minecraftforge.registries.ForgeRegistries.ITEMS.present=true;var registered=new GuiGraphics(320,240);CrewCombatCards.weapon(registered,maxAmmo,group,0);
-  ok(registered.items==3,"registered CBC items take precedence over fallback ammo symbols");net.minecraftforge.registries.ForgeRegistries.ITEMS.present=false;
+  ok(registered.items==4&&registered.itemIds.stream().anyMatch(x->x.contains("ap_shot"))&&registered.itemIds.stream().anyMatch(x->x.contains("he_shell"))&&registered.itemIds.stream().anyMatch(x->x.contains("big_cartridge"))&&registered.pose.depth==0,"registered items draw the weapon and AP/HE/charge pictures; pose balanced");net.minecraftforge.registries.ForgeRegistries.ITEMS.present=false;
   var unknown=new GuiGraphics(320,240);CrewCombatCards.sensors(unknown,p,l,null,new CrewIrStatePacket(1,9,true,0,1,Vec3.ZERO,Vec3.ZERO),null);
-  ok(unknown.rect.stream().noneMatch(r->r[1]==46&&r[3]==49&&r[4]==CrewCombatPanel.GOOD),"wrong-epoch IR cannot light signal segments");
+  ok(unknown.rect.stream().noneMatch(r->r[3]-r[1]==4&&r[4]==PHOS),"wrong-epoch IR cannot light signal segments");
   var onlyIr=new GuiGraphics(320,240);CrewCombatCards.sensors(onlyIr,p,list(8,false,128),null,ir,null);
-  ok(onlyIr.rect.stream().filter(r->r[1]==46&&r[3]==49&&r[4]==CrewCombatPanel.GOOD).count()==8,"measured 0.8 signal lights exactly eight of ten segments");
+  ok(onlyIr.rect.stream().filter(r->r[3]-r[1]==4&&r[4]==PHOS).count()==8,"measured 0.8 signal lights exactly eight of ten segments");
   var offCard=new GuiGraphics(320,240);CrewCombatCards.sensors(offCard,status(0,3,0,2,false),list(8,false,0),radar(),null,null);
-  ok(!offCard.text.contains(tr("radar_phase.2"))&&!offCard.text.contains("1"),"off card hides old track phase and count");
+  ok(!offCard.text.contains("LOCK")&&offCard.text.stream().noneMatch(x->x.startsWith("TRK"))&&offCard.text.contains("OFF"),"off card hides old track phase and count");
   CrewGunView.onStatus(p);CrewWeaponsClient.receive(l);CrewRadarClient.receive(radar());
   ok(CrewWeaponsClient.list()==l&&CrewRadarClient.frame()!=null&&CrewCombatHud.visible(),"current world physical seat accepts fresh picture");
   int sent=CrewNetwork.sends;var g=new GuiGraphics(320,240);CrewCombatHud.render(new net.minecraftforge.client.event.RenderGuiEvent.Post(g));ok(g.strings>0&&CrewNetwork.sends==sent,"HUD draws without sending or controlling");
@@ -156,7 +160,7 @@ public class CrewHudTest {
 }'''
 
 def main():
- files={**S,**FILES,P+'crew/client/CrewHudTest.java':TEST};javac=shutil.which('javac');java=str(Path(javac).with_name('java.exe'))
+ files={**S,**FILES,P+'crew/client/CrewHudTest.java':TEST};javac=shutil.which('javac');java=shutil.which('java')
  with tempfile.TemporaryDirectory(prefix='crew-hud-')as tmp:
   out=Path(tmp);paths=[]
   for path,body in files.items():
@@ -169,7 +173,7 @@ def main():
    data=json.loads((SRC.parents[3]/'resources/assets/radaraddon/lang'/f'{lang}.json').read_text(encoding='utf-8'))
    target=out/(lang+'.txt');target.write_text('\n'.join(k+'\t'+base64.b64encode(v.encode()).decode()for k,v in data.items()if k.startswith('crew.radaraddon.')),encoding='utf-8')
    r=subprocess.run([*run[:-1],str(target)],cwd=out,capture_output=True,text=True,encoding='utf-8');print(lang,r.stdout,end='');assert not r.returncode,r.stderr
-  mutations=[('CrewCombatPanel','boolean pending=(s.controls&CrewGunStatusPacket.C_FIRE_PENDING)!=0;','boolean pending=false;'),('CrewCombatPanel',' && s.reason==CrewGunRules.R_NONE',''),('CrewCombatPanel','if(on) {','if(true) {'),('CrewCombatPanel',' || list.epoch()!=s.weaponEpoch',''),('CrewWeaponsClient',' && mc.level==receivedWorld',''),('CrewWeaponsClient',' && mc.level.getGameTime()-receivedAt<=40',''),('CrewRadarClient',' && mc.level==world',''),('CrewGunView',' && mc.level==lastWorld',''),('CrewCombatHud','width-12','width+200'),('CrewCombatCards','&&(s.controls&CrewGunStatusPacket.C_FIRE_PENDING)==0',''),('CrewCombatCards','locked&&flag(s,CrewGunStatusPacket.F_SHOT_KNOWN)','false'),('CrewCombatCards','signal>i/10f','true'),('CrewHudIcons','for(int r=0;r<8;r++)','for(int r=0;r<0;r++)')]
+  mutations=[('CrewCombatPanel','boolean pending=(s.controls&CrewGunStatusPacket.C_FIRE_PENDING)!=0;','boolean pending=false;'),('CrewCombatPanel',' && s.reason==CrewGunRules.R_NONE',''),('CrewCombatPanel','if(on) {','if(true) {'),('CrewCombatPanel',' || list.epoch()!=s.weaponEpoch',''),('CrewWeaponsClient',' && mc.level==receivedWorld',''),('CrewWeaponsClient',' && mc.level.getGameTime()-receivedAt<=40',''),('CrewRadarClient',' && mc.level==world',''),('CrewGunView',' && mc.level==lastWorld',''),('CrewCombatHud','width-12','width+200'),('CrewCombatCards','\n            && s.reason == 0 && (s.controls & CrewGunStatusPacket.C_FIRE_PENDING) == 0',''),('CrewCombatCards','locked && flag(s, CrewGunStatusPacket.F_SHOT_KNOWN)','false'),('CrewCombatCards','signal > i / 10f','true'),('CrewCombatCards','tick % 12 < 6','true')]
   for name,old,new in mutations:
    key=P+'crew/client/'+name+'.java';f=out/key;assert old in files[key],old;f.write_text(files[key].replace(old,new,1),encoding='utf-8');compile([str(f)])
    r=subprocess.run(run,cwd=out,capture_output=True,text=True,encoding='utf-8');assert r.returncode and 'AssertionError' in r.stderr,(old,r.stdout,r.stderr);print('KILLED',old)

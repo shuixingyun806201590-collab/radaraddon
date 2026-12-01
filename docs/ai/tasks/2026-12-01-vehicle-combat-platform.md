@@ -6,6 +6,8 @@
 - 本次战斗反馈仅做源码阅读，没有改动相关生产代码。上一阶段 `1f40af11d` 已推且保持。
 - 完整战车平台仍 active；继续方向为陆战武器兼容、炮塔/高低机与车组操作、相关 UI，以及未完成的实机验证。仅 GitHub、不部署、不启动游戏的既有边界不变。
 
+- 12-02 用户：HUD 美术交 Claude 接管，要求“和机载雷达 HUD 风格差不多、不要全文字、加物品贴图”。`CrewCombatCards` 已改为机载 HUD 语言（HudStoresBar/HmdSymbology：近透明底、磷光四角括号、1px 辉光分隔线、英文缩写标签、用户 HUD 调色板）并保留物品贴图（武器/AP/HE/药筒/雷达天线/反辐射弹）；数据与判定不变。预览 `docs/ai/evidence/crew-hud-20261202/airborne-style/`（离线、替身字体与平面贴图，非游戏截图）；`tools/ai/test_crew_hud.py` 88 项 ×2 语言 + 变异全过，`test_crew_roster_client.py` 52 项 ×2 过。实机待验。后续 HUD 视觉改动先与 Claude 对齐。
+
 ## 第十八阶段：本车在途弹药目录与准确跟随（源码已实现，实机待验）
 - 基线 feature/integrate `aaedbfe94`；本会话 owner/构建，仅 GitHub，不部署、不启游戏。范围 crew 目录/物理席位权限/独立协议及图形页面、原 MissileChase 会话的可选UUID来源、原发射来源的生命周期代次标记、专项与封存。完整平台goal active。
 - 已核实原 MitlFlightRoster 为本地12项/4分钟、近距补录，不能代表整车在途目录。ActiveMissileIndex有按维度的实弹索引，resolve兼容logical；原跟飞仅按entityId查ServerLevel，不能稳定跟随逻辑表示且坐车距离直接取玩家坐标不适合船坞。
