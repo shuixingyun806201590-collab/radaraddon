@@ -50,6 +50,11 @@ public final class FlightChunkRadius {
         return s != null && s.world == p.serverLevel() && s.active();
     }
 
+    public static void meshCoverage(ServerPlayer p, boolean covered) {
+        FlightChunkPlayer s = state(p);
+        if (s != null) s.meshCoverage = covered;
+    }
+
     static boolean allows(ServerPlayer p, int x, int z) {
         FlightChunkPlayer s = PLAYERS.get(p);
         return s == null || !s.active() || inRange(s, x, z, s.radius.effective);
@@ -125,7 +130,7 @@ public final class FlightChunkRadius {
         if (!Double.isFinite(s.agl) && at.y > p.serverLevel().getMaxBuildHeight() + VsAheadConfig.flightHighAboveGround() + VsAheadConfig.flightHeightHysteresis())
             s.agl = at.y - p.serverLevel().getMaxBuildHeight();
         boolean was = s.active();
-        s.radius.step(tick, enabled() && !p.isSpectator(), ship != null && p.isPassenger(), speed, s.agl, view,
+        s.radius.step(tick, enabled() && s.meshCoverage && !p.isSpectator(), ship != null && p.isPassenger(), speed, s.agl, view,
                 VsAheadConfig.radiusHigh(), VsAheadConfig.radiusLow(), VsAheadConfig.flightHighAboveGround(),
                 VsAheadConfig.flightHeightHysteresis(), VsAheadConfig.flightSlowSpeed(), VsAheadConfig.flightSpeedHysteresis(),
                 VsAheadConfig.restoreAfterSlowTicks(), VsAheadConfig.expandEveryTicks());
@@ -143,9 +148,11 @@ public final class FlightChunkRadius {
             }
         }
         int told = s.active() ? s.radius.effective : view;
-        if (s.told != told && (s.told >= 0 || s.active())) {
-            DhGroundNetwork.CHANNEL.send(PacketDistributor.PLAYER.with(() -> p), new DhGroundRadiusPacket(p.serverLevel().dimension().location(), told));
-            s.told = told;
+        // Respawning in the same dimension may retain the client level object. Always seed a new player's
+        // coverage, including the original radius, so a dead pilot cannot leave that client stuck at radius 5.
+        if (s.told != told || s.toldActive != s.active() || s.toldOriginal != view) {
+            DhGroundNetwork.CHANNEL.send(PacketDistributor.PLAYER.with(() -> p), new DhGroundRadiusPacket(p.serverLevel().dimension().location(), told, view, s.active()));
+            s.told = told; s.toldActive = s.active(); s.toldOriginal = view;
         }
         boolean missing = false;
         var it = s.known.iterator();
@@ -191,6 +198,7 @@ public final class FlightChunkRadius {
         FlightChunkPlayer s = PLAYERS.get(p);
         return s == null ? "flight terrain radius: inactive" : "flight terrain radius " + s.radius.effective + "/" + s.original
                 + " target=" + s.radius.target + " flying=" + s.radius.flying + " high=" + s.radius.high + " agl=" + s.agl
+                + " meshCoverage=" + s.meshCoverage
                 + " known=" + s.known.size() + " sent=" + s.sent.size() + " queue=" + ChunkSendSpread.owed(p)
                 + " externalQueue=" + (ChunkSendSpread.otherMod() ? FlightChunkSendingBridge.queued(p) : 0)
                 + " held=" + s.held + " unload=" + s.unloaded + " delivered=" + s.delivered + " peakPaced=" + s.peakPaced;

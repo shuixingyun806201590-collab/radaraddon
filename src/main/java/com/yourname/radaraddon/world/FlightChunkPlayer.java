@@ -13,6 +13,9 @@ final class FlightChunkPlayer {
     double vx, vy, vz, agl = Double.NaN;
     int cx, cz, original, told = -1, landingX, landingZ;
     boolean landing, recovering;
+    boolean meshCoverage;
+    boolean toldActive;
+    int toldOriginal;
     long lastTick, held, unloaded, delivered;
     long sendTick = Long.MIN_VALUE;
     int pacedInTick, peakPaced;
