@@ -1,0 +1,42 @@
+{
+  "cumulus": {
+    "meanChannelDifference255": 0.23650243878364563,
+    "p99ChannelDifference255": 4.0,
+    "rmsDifference255": 0.9949474930763245
+  },
+  "storm": {
+    "meanChannelDifference255": 0.10500569641590118,
+    "p99ChannelDifference255": 1.0,
+    "rmsDifference255": 0.5954129695892334
+  },
+  "flight": {
+    "meanChannelDifference255": 0.2026739865541458,
+    "p99ChannelDifference255": 1.0,
+    "rmsDifference255": 0.4502014219760895
+  },
+  "turn": {
+    "meanChannelDifference255": 0.16657975316047668,
+    "p99ChannelDifference255": 1.0,
+    "rmsDifference255": 0.4081418216228485
+  },
+  "occluder": {
+    "meanChannelDifference255": 0.09585083276033401,
+    "p99ChannelDifference255": 1.0,
+    "rmsDifference255": 0.542209804058075
+  },
+  "reset": {
+    "meanChannelDifference255": 0.08681298792362213,
+    "p99ChannelDifference255": 1.0,
+    "rmsDifference255": 0.5786699652671814
+  },
+  "real": {
+    "meanChannelDifference255": 0.4503132998943329,
+    "p99ChannelDifference255": 6.0,
+    "rmsDifference255": 1.2962753772735596
+  },
+  "realcut": {
+    "meanChannelDifference255": 0.4497215151786804,
+    "p99ChannelDifference255": 6.0,
+    "rmsDifference255": 1.2962462902069092
+  }
+}

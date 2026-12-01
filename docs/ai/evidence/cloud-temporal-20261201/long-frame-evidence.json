@@ -1,0 +1,857 @@
+[
+  {
+    "pair": 1,
+    "role": "base",
+    "run": "D:\\CodexBuilds\\radar-bench-1129\\cloud-temporal-1201\\runs\\20261201-160657-base-60bd9",
+    "maxServerWorkMs": 1425.2316,
+    "frames": [
+      {
+        "nano": "195812033523800",
+        "serverTick": "3609",
+        "routeTick": "2267",
+        "phase": "up2",
+        "thirdPersonMounted": "1",
+        "frameMs": "65.94000",
+        "overlappingServerTicks": [
+          {
+            "worldTick": 3608,
+            "routeTick": 2266,
+            "workMs": 6.3966,
+            "newChunks": 2658
+          },
+          {
+            "worldTick": 3609,
+            "routeTick": 2267,
+            "workMs": 10.0032,
+            "newChunks": 2658
+          }
+        ],
+        "localEndTime": "2026-12-01T16:12:27.090232"
+      },
+      {
+        "nano": "195745940008000",
+        "serverTick": "2328",
+        "routeTick": "986",
+        "phase": "up1",
+        "thirdPersonMounted": "1",
+        "frameMs": "63.25640",
+        "overlappingServerTicks": [
+          {
+            "worldTick": 2328,
+            "routeTick": 986,
+            "workMs": 12.961,
+            "newChunks": 1774
+          }
+        ],
+        "localEndTime": "2026-12-01T16:11:20.996716"
+      },
+      {
+        "nano": "195790729316300",
+        "serverTick": "3211",
+        "routeTick": "1869",
+        "phase": "low2",
+        "thirdPersonMounted": "1",
+        "frameMs": "54.39970",
+        "overlappingServerTicks": [
+          {
+            "worldTick": 3212,
+            "routeTick": 1870,
+            "workMs": 74.8851,
+            "newChunks": 2232
+          }
+        ],
+        "localEndTime": "2026-12-01T16:12:05.786024"
+      },
+      {
+        "nano": "195822584251500",
+        "serverTick": "3820",
+        "routeTick": "2478",
+        "phase": "high2",
+        "thirdPersonMounted": "1",
+        "frameMs": "54.10640",
+        "overlappingServerTicks": [
+          {
+            "worldTick": 3820,
+            "routeTick": 2478,
+            "workMs": 16.4007,
+            "newChunks": 2658
+          }
+        ],
+        "localEndTime": "2026-12-01T16:12:37.640960"
+      },
+      {
+        "nano": "195743287341400",
+        "serverTick": "2274",
+        "routeTick": "932",
+        "phase": "up1",
+        "thirdPersonMounted": "1",
+        "frameMs": "52.40370",
+        "overlappingServerTicks": [
+          {
+            "worldTick": 2274,
+            "routeTick": 932,
+            "workMs": 23.0855,
+            "newChunks": 1712
+          },
+          {
+            "worldTick": 2275,
+            "routeTick": 933,
+            "workMs": 30.9544,
+            "newChunks": 1715
+          }
+        ],
+        "localEndTime": "2026-12-01T16:11:18.344049"
+      },
+      {
+        "nano": "195748130689100",
+        "serverTick": "2372",
+        "routeTick": "1030",
+        "phase": "up1",
+        "thirdPersonMounted": "1",
+        "frameMs": "50.20520",
+        "overlappingServerTicks": [
+          {
+            "worldTick": 2372,
+            "routeTick": 1030,
+            "workMs": 9.1733,
+            "newChunks": 1774
+          }
+        ],
+        "localEndTime": "2026-12-01T16:11:23.187397"
+      },
+      {
+        "nano": "195787938397600",
+        "serverTick": "3165",
+        "routeTick": "1823",
+        "phase": "low2",
+        "thirdPersonMounted": "1",
+        "frameMs": "46.51950",
+        "overlappingServerTicks": [
+          {
+            "worldTick": 3164,
+            "routeTick": 1822,
+            "workMs": 33.2872,
+            "newChunks": 2154
+          },
+          {
+            "worldTick": 3165,
+            "routeTick": 1823,
+            "workMs": 15.3805,
+            "newChunks": 2154
+          },
+          {
+            "worldTick": 3166,
+            "routeTick": 1824,
+            "workMs": 27.8242,
+            "newChunks": 2154
+          }
+        ],
+        "localEndTime": "2026-12-01T16:12:02.995106"
+      },
+      {
+        "nano": "195810669238200",
+        "serverTick": "3581",
+        "routeTick": "2239",
+        "phase": "up2",
+        "thirdPersonMounted": "1",
+        "frameMs": "45.70830",
+        "overlappingServerTicks": [
+          {
+            "worldTick": 3580,
+            "routeTick": 2238,
+            "workMs": 18.9416,
+            "newChunks": 2658
+          },
+          {
+            "worldTick": 3581,
+            "routeTick": 2239,
+            "workMs": 11.1339,
+            "newChunks": 2658
+          },
+          {
+            "worldTick": 3582,
+            "routeTick": 2240,
+            "workMs": 12.1021,
+            "newChunks": 2658
+          }
+        ],
+        "localEndTime": "2026-12-01T16:12:25.725946"
+      },
+      {
+        "nano": "195789139928900",
+        "serverTick": "3179",
+        "routeTick": "1837",
+        "phase": "low2",
+        "thirdPersonMounted": "1",
+        "frameMs": "44.99640",
+        "overlappingServerTicks": [
+          {
+            "worldTick": 3180,
+            "routeTick": 1838,
+            "workMs": 36.8868,
+            "newChunks": 2191
+          }
+        ],
+        "localEndTime": "2026-12-01T16:12:04.196637"
+      },
+      {
+        "nano": "195793127257800",
+        "serverTick": "3268",
+        "routeTick": "1926",
+        "phase": "low2",
+        "thirdPersonMounted": "1",
+        "frameMs": "44.20140",
+        "overlappingServerTicks": [],
+        "localEndTime": "2026-12-01T16:12:08.183966"
+      }
+    ]
+  },
+  {
+    "pair": 1,
+    "role": "candidate",
+    "run": "D:\\CodexBuilds\\radar-bench-1129\\cloud-temporal-1201\\runs\\20261201-161350-candidate-89ad9",
+    "maxServerWorkMs": 1447.7514,
+    "frames": [
+      {
+        "nano": "196238411929100",
+        "serverTick": "3516",
+        "routeTick": "2185",
+        "phase": "up2",
+        "thirdPersonMounted": "1",
+        "frameMs": "515.25020",
+        "overlappingServerTicks": [
+          {
+            "worldTick": 3516,
+            "routeTick": 2185,
+            "workMs": 256.3965,
+            "newChunks": 3342
+          },
+          {
+            "worldTick": 3517,
+            "routeTick": 2186,
+            "workMs": 1447.7514,
+            "newChunks": 3348
+          }
+        ],
+        "localEndTime": "2026-12-01T16:19:33.469795"
+      },
+      {
+        "nano": "196238791253600",
+        "serverTick": "3516",
+        "routeTick": "2185",
+        "phase": "up2",
+        "thirdPersonMounted": "1",
+        "frameMs": "379.32450",
+        "overlappingServerTicks": [
+          {
+            "worldTick": 3517,
+            "routeTick": 2186,
+            "workMs": 1447.7514,
+            "newChunks": 3348
+          }
+        ],
+        "localEndTime": "2026-12-01T16:19:33.849119"
+      },
+      {
+        "nano": "196237766208300",
+        "serverTick": "3515",
+        "routeTick": "2184",
+        "phase": "up2",
+        "thirdPersonMounted": "1",
+        "frameMs": "206.61650",
+        "overlappingServerTicks": [
+          {
+            "worldTick": 3515,
+            "routeTick": 2184,
+            "workMs": 214.7031,
+            "newChunks": 3342
+          },
+          {
+            "worldTick": 3516,
+            "routeTick": 2185,
+            "workMs": 256.3965,
+            "newChunks": 3342
+          }
+        ],
+        "localEndTime": "2026-12-01T16:19:32.824074"
+      },
+      {
+        "nano": "196238908743900",
+        "serverTick": "3516",
+        "routeTick": "2185",
+        "phase": "up2",
+        "thirdPersonMounted": "1",
+        "frameMs": "117.49030",
+        "overlappingServerTicks": [
+          {
+            "worldTick": 3517,
+            "routeTick": 2186,
+            "workMs": 1447.7514,
+            "newChunks": 3348
+          }
+        ],
+        "localEndTime": "2026-12-01T16:19:33.966609"
+      },
+      {
+        "nano": "196236369241200",
+        "serverTick": "3499",
+        "routeTick": "2168",
+        "phase": "up2",
+        "thirdPersonMounted": "1",
+        "frameMs": "83.93900",
+        "overlappingServerTicks": [
+          {
+            "worldTick": 3498,
+            "routeTick": 2167,
+            "workMs": 84.6915,
+            "newChunks": 3332
+          },
+          {
+            "worldTick": 3499,
+            "routeTick": 2168,
+            "workMs": 16.4663,
+            "newChunks": 3332
+          },
+          {
+            "worldTick": 3500,
+            "routeTick": 2169,
+            "workMs": 12.9629,
+            "newChunks": 3332
+          }
+        ],
+        "localEndTime": "2026-12-01T16:19:31.427107"
+      },
+      {
+        "nano": "196243799442700",
+        "serverTick": "3602",
+        "routeTick": "2271",
+        "phase": "up2",
+        "thirdPersonMounted": "1",
+        "frameMs": "81.57030",
+        "overlappingServerTicks": [
+          {
+            "worldTick": 3597,
+            "routeTick": 2266,
+            "workMs": 6.528,
+            "newChunks": 3459
+          },
+          {
+            "worldTick": 3598,
+            "routeTick": 2267,
+            "workMs": 7.2654,
+            "newChunks": 3459
+          },
+          {
+            "worldTick": 3599,
+            "routeTick": 2268,
+            "workMs": 6.4674,
+            "newChunks": 3459
+          },
+          {
+            "worldTick": 3600,
+            "routeTick": 2269,
+            "workMs": 12.5525,
+            "newChunks": 3459
+          },
+          {
+            "worldTick": 3601,
+            "routeTick": 2270,
+            "workMs": 7.3792,
+            "newChunks": 3459
+          },
+          {
+            "worldTick": 3602,
+            "routeTick": 2271,
+            "workMs": 5.283,
+            "newChunks": 3459
+          },
+          {
+            "worldTick": 3603,
+            "routeTick": 2272,
+            "workMs": 331.5897,
+            "newChunks": 3459
+          }
+        ],
+        "localEndTime": "2026-12-01T16:19:38.857308"
+      },
+      {
+        "nano": "196236218114000",
+        "serverTick": "3496",
+        "routeTick": "2165",
+        "phase": "up2",
+        "thirdPersonMounted": "1",
+        "frameMs": "72.59310",
+        "overlappingServerTicks": [
+          {
+            "worldTick": 3497,
+            "routeTick": 2166,
+            "workMs": 97.7325,
+            "newChunks": 3332
+          }
+        ],
+        "localEndTime": "2026-12-01T16:19:31.275979"
+      },
+      {
+        "nano": "196237830806000",
+        "serverTick": "3515",
+        "routeTick": "2184",
+        "phase": "up2",
+        "thirdPersonMounted": "1",
+        "frameMs": "64.59770",
+        "overlappingServerTicks": [
+          {
+            "worldTick": 3516,
+            "routeTick": 2185,
+            "workMs": 256.3965,
+            "newChunks": 3342
+          }
+        ],
+        "localEndTime": "2026-12-01T16:19:32.888671"
+      },
+      {
+        "nano": "196237559591800",
+        "serverTick": "3514",
+        "routeTick": "2183",
+        "phase": "up2",
+        "thirdPersonMounted": "1",
+        "frameMs": "58.01460",
+        "overlappingServerTicks": [
+          {
+            "worldTick": 3514,
+            "routeTick": 2183,
+            "workMs": 49.4824,
+            "newChunks": 3342
+          },
+          {
+            "worldTick": 3515,
+            "routeTick": 2184,
+            "workMs": 214.7031,
+            "newChunks": 3342
+          }
+        ],
+        "localEndTime": "2026-12-01T16:19:32.617457"
+      },
+      {
+        "nano": "196177625015300",
+        "serverTick": "2326",
+        "routeTick": "995",
+        "phase": "up1",
+        "thirdPersonMounted": "1",
+        "frameMs": "56.93900",
+        "overlappingServerTicks": [
+          {
+            "worldTick": 2326,
+            "routeTick": 995,
+            "workMs": 9.7193,
+            "newChunks": 1926
+          }
+        ],
+        "localEndTime": "2026-12-01T16:18:32.682881"
+      }
+    ]
+  },
+  {
+    "pair": 2,
+    "role": "candidate",
+    "run": "D:\\CodexBuilds\\radar-bench-1129\\cloud-temporal-1201\\runs\\20261201-162058-candidate-476d3",
+    "maxServerWorkMs": 1238.8631,
+    "frames": [
+      {
+        "nano": "196654541400300",
+        "serverTick": "3589",
+        "routeTick": "2260",
+        "phase": "up2",
+        "thirdPersonMounted": "1",
+        "frameMs": "81.24520",
+        "overlappingServerTicks": [
+          {
+            "worldTick": 3589,
+            "routeTick": 2260,
+            "workMs": 6.889,
+            "newChunks": 3589
+          }
+        ],
+        "localEndTime": "2026-12-01T16:26:29.598697"
+      },
+      {
+        "nano": "196655372945400",
+        "serverTick": "3606",
+        "routeTick": "2277",
+        "phase": "up2",
+        "thirdPersonMounted": "1",
+        "frameMs": "54.77300",
+        "overlappingServerTicks": [
+          {
+            "worldTick": 3606,
+            "routeTick": 2277,
+            "workMs": 5.318,
+            "newChunks": 3589
+          }
+        ],
+        "localEndTime": "2026-12-01T16:26:30.430242"
+      },
+      {
+        "nano": "196656069863300",
+        "serverTick": "3620",
+        "routeTick": "2291",
+        "phase": "up2",
+        "thirdPersonMounted": "1",
+        "frameMs": "54.02480",
+        "overlappingServerTicks": [
+          {
+            "worldTick": 3620,
+            "routeTick": 2291,
+            "workMs": 12.4864,
+            "newChunks": 3589
+          }
+        ],
+        "localEndTime": "2026-12-01T16:26:31.127160"
+      },
+      {
+        "nano": "196657210296700",
+        "serverTick": "3643",
+        "routeTick": "2314",
+        "phase": "up2",
+        "thirdPersonMounted": "1",
+        "frameMs": "47.75800",
+        "overlappingServerTicks": [
+          {
+            "worldTick": 3643,
+            "routeTick": 2314,
+            "workMs": 7.8433,
+            "newChunks": 3589
+          }
+        ],
+        "localEndTime": "2026-12-01T16:26:32.267594"
+      },
+      {
+        "nano": "196589899814200",
+        "serverTick": "2295",
+        "routeTick": "966",
+        "phase": "up1",
+        "thirdPersonMounted": "1",
+        "frameMs": "44.16520",
+        "overlappingServerTicks": [
+          {
+            "worldTick": 2296,
+            "routeTick": 967,
+            "workMs": 65.1354,
+            "newChunks": 1938
+          }
+        ],
+        "localEndTime": "2026-12-01T16:25:24.957111"
+      },
+      {
+        "nano": "196590767029700",
+        "serverTick": "2314",
+        "routeTick": "985",
+        "phase": "up1",
+        "thirdPersonMounted": "1",
+        "frameMs": "42.37910",
+        "overlappingServerTicks": [
+          {
+            "worldTick": 2314,
+            "routeTick": 985,
+            "workMs": 6.6821,
+            "newChunks": 1938
+          }
+        ],
+        "localEndTime": "2026-12-01T16:25:25.824327"
+      },
+      {
+        "nano": "196558045260400",
+        "serverTick": "1658",
+        "routeTick": "329",
+        "phase": "down1",
+        "thirdPersonMounted": "1",
+        "frameMs": "40.87890",
+        "overlappingServerTicks": [
+          {
+            "worldTick": 1659,
+            "routeTick": 330,
+            "workMs": 40.7067,
+            "newChunks": 388
+          }
+        ],
+        "localEndTime": "2026-12-01T16:24:53.102557"
+      },
+      {
+        "nano": "196603705342200",
+        "serverTick": "2573",
+        "routeTick": "1244",
+        "phase": "high1",
+        "thirdPersonMounted": "1",
+        "frameMs": "40.84840",
+        "overlappingServerTicks": [
+          {
+            "worldTick": 2573,
+            "routeTick": 1244,
+            "workMs": 7.1199,
+            "newChunks": 1938
+          }
+        ],
+        "localEndTime": "2026-12-01T16:25:38.762639"
+      },
+      {
+        "nano": "196587804552400",
+        "serverTick": "2252",
+        "routeTick": "923",
+        "phase": "up1",
+        "thirdPersonMounted": "1",
+        "frameMs": "39.43100",
+        "overlappingServerTicks": [
+          {
+            "worldTick": 2248,
+            "routeTick": 919,
+            "workMs": 9.2785,
+            "newChunks": 1938
+          },
+          {
+            "worldTick": 2249,
+            "routeTick": 920,
+            "workMs": 4.2781,
+            "newChunks": 1938
+          },
+          {
+            "worldTick": 2250,
+            "routeTick": 921,
+            "workMs": 10.8146,
+            "newChunks": 1938
+          },
+          {
+            "worldTick": 2251,
+            "routeTick": 922,
+            "workMs": 7.8311,
+            "newChunks": 1938
+          },
+          {
+            "worldTick": 2252,
+            "routeTick": 923,
+            "workMs": 5.6752,
+            "newChunks": 1938
+          },
+          {
+            "worldTick": 2253,
+            "routeTick": 924,
+            "workMs": 5.9665,
+            "newChunks": 1938
+          }
+        ],
+        "localEndTime": "2026-12-01T16:25:22.861849"
+      },
+      {
+        "nano": "196593401162400",
+        "serverTick": "2366",
+        "routeTick": "1037",
+        "phase": "up1",
+        "thirdPersonMounted": "1",
+        "frameMs": "39.16900",
+        "overlappingServerTicks": [
+          {
+            "worldTick": 2367,
+            "routeTick": 1038,
+            "workMs": 9.2403,
+            "newChunks": 1938
+          }
+        ],
+        "localEndTime": "2026-12-01T16:25:28.458459"
+      }
+    ]
+  },
+  {
+    "pair": 2,
+    "role": "base",
+    "run": "D:\\CodexBuilds\\radar-bench-1129\\cloud-temporal-1201\\runs\\20261201-162743-base-7551c",
+    "maxServerWorkMs": 1004.6586,
+    "frames": [
+      {
+        "nano": "197059471088100",
+        "serverTick": "3617",
+        "routeTick": "2285",
+        "phase": "up2",
+        "thirdPersonMounted": "1",
+        "frameMs": "88.27930",
+        "overlappingServerTicks": [
+          {
+            "worldTick": 3617,
+            "routeTick": 2285,
+            "workMs": 8.258,
+            "newChunks": 3252
+          },
+          {
+            "worldTick": 3618,
+            "routeTick": 2286,
+            "workMs": 7.2984,
+            "newChunks": 3252
+          }
+        ],
+        "localEndTime": "2026-12-01T16:33:14.528221"
+      },
+      {
+        "nano": "196992578541500",
+        "serverTick": "2279",
+        "routeTick": "947",
+        "phase": "up1",
+        "thirdPersonMounted": "1",
+        "frameMs": "80.80750",
+        "overlappingServerTicks": [
+          {
+            "worldTick": 2279,
+            "routeTick": 947,
+            "workMs": 16.5618,
+            "newChunks": 1799
+          }
+        ],
+        "localEndTime": "2026-12-01T16:32:07.635674"
+      },
+      {
+        "nano": "197058554852300",
+        "serverTick": "3599",
+        "routeTick": "2267",
+        "phase": "up2",
+        "thirdPersonMounted": "1",
+        "frameMs": "77.98920",
+        "overlappingServerTicks": [
+          {
+            "worldTick": 3598,
+            "routeTick": 2266,
+            "workMs": 7.1292,
+            "newChunks": 3252
+          },
+          {
+            "worldTick": 3599,
+            "routeTick": 2267,
+            "workMs": 7.2776,
+            "newChunks": 3252
+          }
+        ],
+        "localEndTime": "2026-12-01T16:33:13.611985"
+      },
+      {
+        "nano": "196995664344600",
+        "serverTick": "2341",
+        "routeTick": "1009",
+        "phase": "up1",
+        "thirdPersonMounted": "1",
+        "frameMs": "74.71890",
+        "overlappingServerTicks": [
+          {
+            "worldTick": 2341,
+            "routeTick": 1009,
+            "workMs": 9.1544,
+            "newChunks": 1851
+          }
+        ],
+        "localEndTime": "2026-12-01T16:32:10.721477"
+      },
+      {
+        "nano": "197053865724900",
+        "serverTick": "3505",
+        "routeTick": "2173",
+        "phase": "up2",
+        "thirdPersonMounted": "1",
+        "frameMs": "48.40970",
+        "overlappingServerTicks": [
+          {
+            "worldTick": 3505,
+            "routeTick": 2173,
+            "workMs": 10.4448,
+            "newChunks": 3144
+          }
+        ],
+        "localEndTime": "2026-12-01T16:33:08.922858"
+      },
+      {
+        "nano": "197058602394900",
+        "serverTick": "3600",
+        "routeTick": "2268",
+        "phase": "up2",
+        "thirdPersonMounted": "1",
+        "frameMs": "47.54260",
+        "overlappingServerTicks": [
+          {
+            "worldTick": 3600,
+            "routeTick": 2268,
+            "workMs": 12.1406,
+            "newChunks": 3252
+          }
+        ],
+        "localEndTime": "2026-12-01T16:33:13.659528"
+      },
+      {
+        "nano": "197007603877700",
+        "serverTick": "2580",
+        "routeTick": "1248",
+        "phase": "high1",
+        "thirdPersonMounted": "1",
+        "frameMs": "45.26740",
+        "overlappingServerTicks": [
+          {
+            "worldTick": 2580,
+            "routeTick": 1248,
+            "workMs": 10.0171,
+            "newChunks": 1851
+          }
+        ],
+        "localEndTime": "2026-12-01T16:32:22.661010"
+      },
+      {
+        "nano": "196994015651700",
+        "serverTick": "2308",
+        "routeTick": "976",
+        "phase": "up1",
+        "thirdPersonMounted": "1",
+        "frameMs": "44.43010",
+        "overlappingServerTicks": [
+          {
+            "worldTick": 2308,
+            "routeTick": 976,
+            "workMs": 6.9216,
+            "newChunks": 1851
+          }
+        ],
+        "localEndTime": "2026-12-01T16:32:09.072784"
+      },
+      {
+        "nano": "197062374076500",
+        "serverTick": "3675",
+        "routeTick": "2343",
+        "phase": "up2",
+        "thirdPersonMounted": "1",
+        "frameMs": "42.73450",
+        "overlappingServerTicks": [
+          {
+            "worldTick": 3675,
+            "routeTick": 2343,
+            "workMs": 9.292,
+            "newChunks": 3252
+          },
+          {
+            "worldTick": 3676,
+            "routeTick": 2344,
+            "workMs": 6.5447,
+            "newChunks": 3252
+          }
+        ],
+        "localEndTime": "2026-12-01T16:33:17.431209"
+      },
+      {
+        "nano": "197051361587900",
+        "serverTick": "3437",
+        "routeTick": "2105",
+        "phase": "up2",
+        "thirdPersonMounted": "1",
+        "frameMs": "42.21770",
+        "overlappingServerTicks": [
+          {
+            "worldTick": 3437,
+            "routeTick": 2105,
+            "workMs": 11.5213,
+            "newChunks": 3080
+          }
+        ],
+        "localEndTime": "2026-12-01T16:33:06.418720"
+      }
+    ]
+  }
+]
