@@ -337,7 +337,7 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
         if (phase == CrewAutoloaderRules.IDLE) {
             boolean chargeOnly = bore == CrewAutoloaderRules.BORE_SHOT;
             // T-90 cassettes: a full cycle takes a cassette holding the chosen kind AND its charge; a charge-only one any cassette with a charge
-            int c = !ok ? -1 : CrewAutoloaderRules.nextCell(chargeOnly ? charges() : wanted(he ? CrewAmmoRules.HE : CrewAmmoRules.AP), under);
+            int c = !ok ? -1 : CrewAutoloaderRules.nextCell(chargeOnly ? liftableCharges() : wanted(he ? CrewAmmoRules.HE : CrewAmmoRules.AP), under);
             boolean starting = ok && CrewAutoloaderRules.mayStart(true, bore, c >= 0 && !chargeOnly, c >= 0)
                     && CrewAutoloaderRules.ringMayStart(gun != null && servesGun(gun.gun()));   // invariant 6: an open carousel has it
             if (!starting) {                                                // user 11-18: the stores refill only an idle carousel
@@ -617,7 +617,7 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
             }
             openCheck(sl);
             boolean chargeOnly = bore == CrewAutoloaderRules.BORE_SHOT;
-            boolean[] w = chargeOnly ? charges() : crewChoice ? wanted(he ? CrewAmmoRules.HE : CrewAmmoRules.AP) : wantedAny();
+            boolean[] w = chargeOnly ? liftableCharges() : crewChoice ? wanted(he ? CrewAmmoRules.HE : CrewAmmoRules.AP) : wantedAny();
             double[] degs = new double[CrewAutoloaderRules.SLOTS];
             for (int u = 0; u < degs.length; u++) degs[u] = CrewAutoloaderGeom.cassetteDeg(u, Math.max(1, unitsAt(u)));
             int c = CrewAutoloaderRules.nearestCell(w, degs, carDeg);
@@ -1345,6 +1345,14 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
         return z;
     }
 
+    /** Charges a charge-only cycle may lift: not one lying under the second unit of a big round (that cassette is the round's). */
+    private boolean[] liftableCharges() {
+        boolean[] c = charges();
+        int[] z = sizes();
+        for (int u = 1; u < c.length; u++) if (z[u - 1] >= CrewAutoloaderRules.BIG_UNITS) c[u] = false;
+        return c;
+    }
+
     boolean[] charges() {
         boolean[] c = new boolean[CrewAutoloaderRules.SLOTS];
         for (int u = 0; u < c.length; u++) c[u] = !inv.getStackInSlot(CrewAutoloaderRules.SLOTS + u).isEmpty();
@@ -1365,9 +1373,9 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
         if (slot < n) {
             if (k != CrewAmmoRules.AP && k != CrewAmmoRules.HE) return false;
             if (!CrewAutoloaderRules.accepts(size(), bigItem(stack))) return false;   // LOADER-OPEN-1 3.5: one kind per carousel
-            boolean free = !o[slot] || (z[slot] == 0 && c[slot]);
+            boolean free = !o[slot] || (z[slot] == 0 && c[slot] && !(slot > 0 && z[slot - 1] >= CrewAutoloaderRules.BIG_UNITS));
             if (!bigItem(stack)) return free;
-            return free && slot % 2 == 0 && slot + 1 < n && !o[slot + 1];
+            return free && slot % 2 == 0 && slot + 1 < n && z[slot + 1] == 0;   // a lone charge under the second unit stays
         }
         int u = slot - n;
         return k == CrewAmmoRules.CARTRIDGE && (z[u] > 0 || !o[u]);

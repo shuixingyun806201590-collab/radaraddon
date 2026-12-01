@@ -1164,6 +1164,11 @@ public class CrewChecks {
                 nStd++;
             }
             ok(nStd == 16 && CrewAutoloaderRules.placeShot(sz, sc, true) == -1, "L1 units: 16 standard fill the ring, then nothing fits");
+            {   // user 12-02: 16 charges in first, then CBC shells: every even unit takes one, each over its own charge
+                int[] cz = new int[16]; boolean[] cc = new boolean[16]; java.util.Arrays.fill(cc, true); int put = 0;
+                for (int k = 0; k < 16; k++) { int at = CrewAutoloaderRules.placeShot(cz, cc, true); if (at < 0) break; ok(at % 2 == 0 && cc[at], "big round over its own lone charge"); cz[at] = 2; put++; }
+                ok(put == 8 && CrewAutoloaderRules.placeShot(cz, cc, true) == -1 && CrewAutoloaderRules.placeShot(cz, cc, false) == -1, "charges first: 8 big rounds still go in, then the ring is full");
+            }
             int[] umz = new int[UN];
             boolean[] umc = new boolean[UN];
             for (int k = 0; k < 4; k++) umz[CrewAutoloaderRules.placeShot(umz, umc, true)] = 2;
@@ -1186,7 +1191,7 @@ public class CrewChecks {
             upc[ulone] = true;                                                   // a charge alone keeps its unit ...
             ok(ulone == 0 && CrewAutoloaderRules.placeShot(upz, upc, true) == 0, "L1 pairs: a ulone charge's unit is taken by the next projectile");
             upc[1] = true;                                                      // ... a big one needs the next unit free too
-            ok(CrewAutoloaderRules.placeShot(upz, upc, true) == 2 && CrewAutoloaderRules.placeShot(upz, upc, false) == 0, "L1 pairs: a big round skips a ulone charge whose next unit is taken");
+            ok(CrewAutoloaderRules.placeShot(upz, upc, true) == 0 && CrewAutoloaderRules.placeShot(upz, upc, false) == 0, "L1 pairs (user 12-02): a big round takes a lone charge's unit even when the next unit holds a charge too");
             ok(near(CrewAutoloaderGeom.cassetteDeg(2, 2), 2.5 * 22.5) && near(CrewAutoloaderGeom.cassetteDeg(3, 1), 3 * 22.5),
                     "L1 v3 a cassette's angle: the middle of its units (a big one centred on its two)");
         }

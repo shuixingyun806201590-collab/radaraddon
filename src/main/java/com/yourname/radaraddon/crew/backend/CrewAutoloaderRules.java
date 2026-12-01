@@ -456,8 +456,11 @@ public final class CrewAutoloaderRules {
         for (int pass = 0; pass < 2; pass++) {
             for (int u = 0; u < SLOTS; u++) {
                 if (blocked != null && (blocked[u] || big && u + 1 < SLOTS && blocked[u + 1])) continue;
-                if (big && (u % 2 != 0 || u + 1 >= SLOTS || o[u + 1])) continue;
-                boolean lone = sizes[u] == 0 && charge[u];
+                // The second unit only needs no projectile: a lone charge there stays (user 12-02: 16 charges in first
+                // and no CBC shell would go in at all - "转盘放不下" on an empty projectile ring).
+                if (big && (u % 2 != 0 || u + 1 >= SLOTS || sizes[u + 1] != 0)) continue;
+                // A lone charge under the second unit of a big round is not free for another projectile.
+                boolean lone = sizes[u] == 0 && charge[u] && !(u > 0 && sizes[u - 1] >= BIG_UNITS);
                 if (pass == 0 ? lone : !o[u]) return u;
             }
         }
