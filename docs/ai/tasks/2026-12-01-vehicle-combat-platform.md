@@ -13,7 +13,12 @@
 - crew19，新增20 C2S /21 S2C，工具 action 和能力掩码改 VarInt 以承载 bit256；主380/251、eo9、quad1、ext15、rcws3不变。客户端绑定世界/车体/epoch/心跳，只显示测向/类型/状态；K 在菜单、光电和原机载/FCR HUD 让出且消费边沿，显式接收机按钮可用。
 - 专项73项+6故障注入、实际客户端24项+3故障注入；真实压缩原生NBT/UUID2688项、真实工具/包59429项、飞行模式11152项。GPS110+5、雷达70+6、固定架38+5、原生固定30+5、Fleet5767项；原 ARM 飞行员源码40、寻源重制29、IR82+6及客户端20+3，车组531与协议、真实NBT/Create16490/21208/9388已验。世界/座位/物理/准入/绘制替身边界明确，不能代替游戏验收。
 - 夹具修正：旧 ARM 源码检查被此前新增提示截断，改按实际 mission/ARM/radar 分支核对顺序；原雷达 mutation 定位随新增 ARM gate 更新。真实NBT与假BlockState混用会触发NbtUtils验证，单独隔离UUID辅助并新增无替身压缩NBT检查；负零规范化不算目标变化。未用生产绕过配合测试。
-- [可复用经验](../../../工作经验/lessons/2026-12-02-crew-arm.md)。最终 clean-source reobf/seal、源码身份和安全日志将在封存后追加。仅GitHub，不部署、不启游戏；实机/独立审查未做，完整平台目标 active。
+- [可复用经验](../../../工作经验/lessons/2026-12-02-crew-arm.md)。最终 clean-source reobf/seal、源码身份和安全日志见下方交付记录。仅GitHub，不部署、不启游戏；实机/独立审查未做，完整平台目标 active。
+
+- 最终生产源码 `43e60bfe5341afe608116d02d7348ba12af2eeb9`；clean-source `reobfJar --offline` 含 compileJava / sealCores 成功，142条既有编译警告。包内提交正确、dirty=false、r/p/f齐全，无三个Work.class；crew19/id0..21及双语资源/新增类型已核验。
+- 候选 `C:/Users/3k9s/.codex/build-cache/radar-import-1201/candidates/crew-arm-43e60bfe5.jar`，SHA-256 `369030af84cc95a78be17c4b91dc03cad27c8296283756d0c067e3cdba9a0c30`；[结构化证据与安全日志](../evidence/crew-arm-20261202/validation.json)。已保留原生飞行/HOJ/卸载处理；这不是实机画面或飞行验收。
+- 封存首次编译发现旧 HeadTrackRenderer 的源码目录与实际 package 不同，已纠正生产及夹具引用，重新执行输入反例和 clean-source 构建；不得以客户端替身测试代替真实编译。工作区仍是原6项失败，本阶段经验与链接有效。
+- 仅GitHub，未部署、未启动游戏。未来双端须同crew19包完全退出再进；实际多人/雷达/VS高低机/复合架/飞行、独立审查待验。完整平台目标继续，后续为多传感器/多武器协同、战斗反馈与整体验收。
 
 ## 第十三阶段：车组红外搜索与发射交接（源码已实现，实机待验）
 - 基线 `01e59a1f5`，本会话 owner/构建，仅 GitHub，不部署、不启游戏。范围 crew 红外会话、工具/HUD/独立通道、精确挂架、native admission 与 PendingPgBind 车组对象门桥；不修改 IR-R2 热源、捕获模型、飞行核及其他会话所有权。

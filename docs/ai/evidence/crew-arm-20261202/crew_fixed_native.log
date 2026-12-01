@@ -1,0 +1,8 @@
+PASS 30 original procedure admission/ownership source contracts (not runtime coverage)
+2026-12-02 01:54:51,491 main WARN Advanced terminal features are not available in this environment
+PASS 30 original native ATGM/AA/rocket/cloud transaction checks (explicit runtime boundaries)
+KILLED FarRocketOps.java be.add(kind,1);
+KILLED bread/cannon/AntiairLauncherMountFire.java AaLauncherAmmo.restoreFront(be, variant);
+KILLED bread/cannon/AntiairLauncherMountFire.java from=com.yourname.radaraddon.vs2.VsPhysics.pointToWorld(ship,from,false);
+KILLED CountermeasureLauncherOps.java if (DecoyCloudIndex.spawn(sl, at, vel, CountermeasureCloud.TYPE_BOTH, sid) == null) return false;
+KILLED bread/procedures/AgmmissilemixedrackgoProcedure.java if (!com.yourname.radaraddon.bread.cannon.RackNativeFire.add(projectileLevel, BlockPos.containing(x,

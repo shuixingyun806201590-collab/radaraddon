@@ -1,0 +1,12 @@
+Picked up JAVA_TOOL_OPTIONS: -Xmx512m -Dfile.encoding=UTF-8 -Duser.language=en -Duser.country=US
+Note: SpongePowered MIXIN Annotation Processor Version=0.8.5
+Note: Supported obfuscation types: ObfuscationServiceMCP supports [searge,notch]
+Picked up JAVA_TOOL_OPTIONS: -Xmx512m -Dfile.encoding=UTF-8 -Duser.language=en -Duser.country=US
+2026-12-02 02:02:38,696 main WARN Advanced terminal features are not available in this environment
+PASS 2688 actual ARM cue/NbtUtils/compressed pending serialization checks (no world doubles)
+Picked up JAVA_TOOL_OPTIONS: -Xmx512m -Dfile.encoding=UTF-8 -Duser.language=en -Duser.country=US
+2026-12-02 02:02:39,601 main WARN Advanced terminal features are not available in this environment
+PASS 59429 production RCWS servo, shared-channel, tool routing and wire checks
+Picked up JAVA_TOOL_OPTIONS: -Xmx512m -Dfile.encoding=UTF-8 -Duser.language=en -Duser.country=US
+2026-12-02 02:02:40,548 main WARN Advanced terminal features are not available in this environment
+PASS 11152 actual production flight-choice / packet / primary dispatch checks

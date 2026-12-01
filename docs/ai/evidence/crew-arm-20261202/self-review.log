@@ -1,0 +1,15 @@
+Implementer self-review; NOT an independent review.
+PASS actual loaded console AND RF observations; own-platform exclusion, native search/gimbal/range/memory constants; silent source position remains frozen in the crew receiver.
+PASS source identity uses emitter/RF/ship/kind, not transient index-record object identity. Display count does not cap selectable sources or vehicle weapons.
+PASS actual seat/current vehicle/world/weapon epoch/control authority reused; changed source/type or stale session cannot launch. Pending selection actions are refused.
+PASS native factory UUID/source/dimension/last observation preserved before Fleet save and before old target snapshot; delayed restored body keeps original cue.
+PASS both MGS and ServerEvents Join gates only bypass nearby lock assignment for the exact currently admitted object. Native threat indexing and inertia are retained.
+PASS native ARM measured-point binding and angular error, original contract/fallback registration, ground virtual target, elapsed silence passed into native memory.
+PASS rejection leaves native inventory untouched and cleans this ARM body/tracker. No CBC/TAOV projectile discard path. Noncrew and other-family launches remain native.
+PASS K held edge, menu/EO/legacy airborne and FCR HUD ownership, world/vehicle/epoch/heartbeat client state. UI transmits operations and bearings only, not emitter coordinates/identity/range.
+PASS VarInt capability/action beyond byte, real NBT/UUID/compressed pending and real wire codecs; crew19 ids0..21, main/ext/eo/quad/rcws unchanged.
+PASS original ARM source contracts, IR behavior/client, GPS/radar/fixed/Fleet/native receipt and configuration/data regressions.
+FIXED legacy HUD source directory differs from declared package; final clean reobf compilation validates the corrected reference. Client doubles alone did not detect it.
+NOT RUN Minecraft client/server, rendered GUI/model, multiplayer, real Create/VS/elevation or flights; independent review.
+NOT DEPLOYED; GitHub only. Full vehicle platform goal remains active.
+LIMIT sensor operation is on group primary only. Other members cannot borrow its lock. Original in-flight ARM unload/HOJ semantics remain native.

@@ -1,0 +1,4 @@
+PASS 20 actual crew IR input/HUD lifetime checks; explicit renderer and MC boundaries
+KILLED &&mc.level==world
+KILLED &&mc.level.getGameTime()-received<=12
+KILLED &&!optical()

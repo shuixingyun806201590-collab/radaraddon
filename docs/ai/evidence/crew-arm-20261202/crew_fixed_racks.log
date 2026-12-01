@@ -1,0 +1,7 @@
+2026-12-02 01:54:30,433 main WARN Advanced terminal features are not available in this environment
+PASS 38 fixed-rack receipt / loaded-only discovery / real group checks (explicit boundary doubles)
+KILLED bread/cannon/RackNativeFire.java shot.admitted>0 && rounds(level,pos)<before
+KILLED bread/cannon/RackNativeFire.java shot.admitted>0 && rounds(level,pos)<before
+KILLED bread/cannon/RackNativeFire.java shot.admitted>0 && rounds(level,pos)<before
+KILLED bread/cannon/RackNativeFire.java ACTIVE.remove();
+KILLED crew/CrewShipBlocks.java !state.hasBlockEntity() && filter.test(state)
