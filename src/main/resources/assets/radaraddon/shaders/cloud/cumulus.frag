@@ -2,13 +2,13 @@
 in vec2 uv;
 layout(location=0) out vec4 cloud;
 layout(location=1) out vec2 metadata;
-uniform sampler2D SceneDepth, FarDepth;
+uniform sampler2D SceneDepth, FarDepth, DhDepth;
 uniform sampler3D Noise, Shape;
 uniform mat4 InverseProjection, InverseView;
 uniform vec3 Camera, Sun, CloudLight, SkyLight;
-uniform vec2 FarPlanes, Resolution, SampleOffset;
+uniform vec2 FarPlanes, DhPlanes, Resolution, SampleOffset;
 uniform float Time, Frame, SeaLevel;
-uniform int HasFar, SunSamples;
+uniform int HasFar, HasDh, SunSamples;
 const float REACH = 14000.0;
 const vec3 WIND = vec3(6.0, 0.0, 1.8);
 float axialDepth(vec2 at) {
@@ -19,6 +19,12 @@ float axialDepth(vec2 at) {
         float f = texture(FarDepth, at).r;
         if (f > 0.0 && f < 1.0)
             d = min(d, FarPlanes.x * FarPlanes.y / (FarPlanes.y - f * (FarPlanes.y - FarPlanes.x)));
+    }
+    // Distant Horizons' own terrain (its depth, its planes): it hides the clouds as the near terrain does.
+    if (HasDh != 0) {
+        float h = texture(DhDepth, at).r;
+        if (h > 0.0 && h < 1.0)
+            d = min(d, DhPlanes.x * DhPlanes.y / (DhPlanes.y - h * (DhPlanes.y - DhPlanes.x)));
     }
     return max(d, 0.0);
 }

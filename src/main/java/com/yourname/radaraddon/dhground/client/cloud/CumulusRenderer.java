@@ -97,6 +97,7 @@ public final class CumulusRenderer {
                 INVERSE_VIEW.set(event.getPoseStack().last().pose()).invert();
                 CURRENT.set(event.getProjectionMatrix()).mul(event.getPoseStack().last().pose());
                 FarFxDepth.captureCloudFallback(event.getPartialTick());
+                FarFxDepth.captureDh(event.getPartialTick());
                 sceneReady = true;
             } catch (RuntimeException error) {
                 failed = true; frameActive = false; sceneReady = false;
@@ -193,6 +194,10 @@ public final class CumulusRenderer {
         shader.integer("SceneDepth", 0); shader.integer("FarDepth", 1);
         shader.integer("HasFar", far != 0 ? 1 : 0);
         shader.pair("FarPlanes", FarFxDepth.nearPlane(), FarFxDepth.farPlane());
+        int dh = FarFxDepth.dhTexture();                                    // user 12-02: DH's terrain hides clouds too
+        bindTexture(6, GL_TEXTURE_2D, dh != 0 ? dh : sceneDepth);
+        shader.integer("DhDepth", 6); shader.integer("HasDh", dh != 0 ? 1 : 0);
+        shader.pair("DhPlanes", FarFxDepth.dhNear(), FarFxDepth.dhFar());
         shader.pair("Resolution", halfWidth, halfHeight);
         shader.matrix("InverseProjection", INVERSE_PROJECTION);
     }

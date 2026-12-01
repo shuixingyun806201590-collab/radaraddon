@@ -2,13 +2,13 @@
 in vec2 uv;
 layout(location=0) out vec4 cloud;
 layout(location=1) out vec4 metadata;
-uniform sampler2D Fresh, FreshMeta, History, HistoryMeta, SceneDepth, FarDepth;
+uniform sampler2D Fresh, FreshMeta, History, HistoryMeta, SceneDepth, FarDepth, DhDepth;
 uniform mat4 InverseProjection, InverseView, PreviousViewProjection;
 uniform mat4 PreviousInverseViewProjection, CurrentViewProjection;
-uniform vec2 Resolution, SampleOffset, FarPlanes;
+uniform vec2 Resolution, SampleOffset, FarPlanes, DhPlanes;
 uniform vec3 CameraDelta;
 uniform float WindDelta;
-uniform int HistoryValid, HasFar;
+uniform int HistoryValid, HasFar, HasDh;
 const float REACH = 14000.0;
 const vec3 WIND = vec3(6.0, 0.0, 1.8);
 
@@ -20,6 +20,11 @@ float radialDepth(vec2 at, vec3 eyeRay) {
         float f = texture(FarDepth, at).r;
         if (f > 0.0 && f < 1.0)
             d = min(d, FarPlanes.x * FarPlanes.y / (FarPlanes.y - f * (FarPlanes.y - FarPlanes.x)));
+    }
+    if (HasDh != 0) {   // Distant Horizons' terrain (user 12-02)
+        float h = texture(DhDepth, at).r;
+        if (h > 0.0 && h < 1.0)
+            d = min(d, DhPlanes.x * DhPlanes.y / (DhPlanes.y - h * (DhPlanes.y - DhPlanes.x)));
     }
     return min(REACH, max(d, 0.0) / max(-eyeRay.z, 0.0001));
 }

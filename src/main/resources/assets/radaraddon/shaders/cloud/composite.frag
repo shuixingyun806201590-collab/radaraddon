@@ -1,10 +1,10 @@
 #version 330 core
 in vec2 uv;
 out vec4 result;
-uniform sampler2D Cloud, Metadata, SceneDepth, FarDepth;
+uniform sampler2D Cloud, Metadata, SceneDepth, FarDepth, DhDepth;
 uniform mat4 InverseProjection;
-uniform vec2 FarPlanes, Resolution;
-uniform int HasFar;
+uniform vec2 FarPlanes, DhPlanes, Resolution;
+uniform int HasFar, HasDh;
 float axialDepth(vec2 at) {
     float z = texture(SceneDepth, at).r;
     vec4 p = InverseProjection * vec4(at * 2.0 - 1.0, z * 2.0 - 1.0, 1.0);
@@ -13,6 +13,12 @@ float axialDepth(vec2 at) {
         float f = texture(FarDepth, at).r;
         if (f > 0.0 && f < 1.0)
             d = min(d, FarPlanes.x * FarPlanes.y / (FarPlanes.y - f * (FarPlanes.y - FarPlanes.x)));
+    }
+    // Distant Horizons' own terrain (its depth, its planes): it hides the clouds as the near terrain does.
+    if (HasDh != 0) {
+        float h = texture(DhDepth, at).r;
+        if (h > 0.0 && h < 1.0)
+            d = min(d, DhPlanes.x * DhPlanes.y / (DhPlanes.y - h * (DhPlanes.y - DhPlanes.x)));
     }
     // Match the marcher's radial distance and finite integration range. A terrain pixel
     // beyond 14 km cannot occlude any of this cloud volume, even beside a sky pixel.

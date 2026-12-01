@@ -44,6 +44,25 @@ public final class FarFxDepth {
             publish(DhGroundMeshDh.depthTex, DhGroundMeshDh.near, DhGroundMeshDh.far);
     }
 
+    /**
+     * User 12-02 ("DH 和我们的云层没有找到正确的层级关系"): with the far mesh on, {@link #texture} is the mesh's depth only,
+     * so Distant Horizons' terrain never hid the clouds - a low cloud bank was drawn over DH's mountains. The clouds now
+     * also read DH's own depth (its planes), this frame's, whatever the mesh switch.
+     */
+    public static void captureDh(float partial) {
+        boolean ok = !com.yourname.radaraddon.client.ParticleWaterDepth.skipFrame() && !ShaderPipelineCompat.shadowPass() && DhGroundMeshDh.ready(partial);
+        dhTex = ok ? DhGroundMeshDh.depthTex : 0;
+        dhNear = ok ? DhGroundMeshDh.near : 0;
+        dhFar = ok ? DhGroundMeshDh.far : 0;
+        dhLevel = Minecraft.getInstance().level;
+    }
+    public static int dhTexture() { return dhTex != 0 && dhFar > dhNear && dhNear > 0 && dhLevel != null && dhLevel == Minecraft.getInstance().level ? dhTex : 0; }
+    public static float dhNear() { return dhNear; }
+    public static float dhFar() { return dhFar; }
+    private static int dhTex;
+    private static float dhNear, dhFar;
+    private static ClientLevel dhLevel;
+
     public static int texture() { return available() ? depth : 0; }
     public static float nearPlane() { return near; }
     public static float farPlane() { return far; }
@@ -71,7 +90,7 @@ public final class FarFxDepth {
         }
     }
     static void release() {
-        depth = 0; level = null; demand = 0;
+        depth = 0; level = null; demand = 0; dhTex = 0; dhLevel = null;
         if (legacy != 0) GL11.glDeleteTextures(legacy);
         legacy = width = height = 0;
     }

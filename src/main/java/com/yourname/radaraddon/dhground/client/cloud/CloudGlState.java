@@ -8,7 +8,7 @@ import static org.lwjgl.opengl.GL33C.*;
 final class CloudGlState {
     // Reused native storage avoids the JNI heap-array copy on every capture/composite.
     private final IntBuffer viewport = BufferUtils.createIntBuffer(4);
-    private final int[] textures2 = new int[6], textures3 = new int[6], samplers = new int[6];
+    private final int[] textures2 = new int[7], textures3 = new int[7], samplers = new int[7];
     private int read, draw, program, vao, active, srcRgb, dstRgb, srcAlpha, dstAlpha, equationRgb, equationAlpha;
     private boolean depth, blend, cull, scissor, depthWrite;
 
@@ -27,7 +27,7 @@ final class CloudGlState {
         srcRgb = glGetInteger(GL_BLEND_SRC_RGB); dstRgb = glGetInteger(GL_BLEND_DST_RGB);
         srcAlpha = glGetInteger(GL_BLEND_SRC_ALPHA); dstAlpha = glGetInteger(GL_BLEND_DST_ALPHA);
         equationRgb = glGetInteger(GL_BLEND_EQUATION_RGB); equationAlpha = glGetInteger(GL_BLEND_EQUATION_ALPHA);
-        for (int i = 0; i < 6; i++) {
+        for (int i = 0; i < 7; i++) {   // unit 6: DH depth (user 12-02)
             glActiveTexture(GL_TEXTURE0 + i);
             samplers[i] = glGetInteger(GL_SAMPLER_BINDING);
             glBindSampler(i, 0);
@@ -36,7 +36,7 @@ final class CloudGlState {
         }
     }
     void restore() {
-        for (int i = 0; i < 6; i++) {
+        for (int i = 0; i < 7; i++) {   // unit 6: DH depth (user 12-02)
             glActiveTexture(GL_TEXTURE0 + i);
             glBindSampler(i, samplers[i]);
             glBindTexture(GL_TEXTURE_2D, textures2[i]); glBindTexture(GL_TEXTURE_3D, textures3[i]);
