@@ -31,19 +31,19 @@ void main() {
     float scene = radialDepth(uv, eyeRay);
     ivec2 pixel = ivec2(gl_FragCoord.xy), extent = textureSize(Fresh, 0);
     vec2 cell = (vec2(pixel) - SampleOffset) * 0.5;
-    ivec2 origin = ivec2(floor(cell));
-    vec2 fraction = fract(cell);
+    ivec2 origin = ivec2(floor(cell + 0.5));
     vec4 fresh = vec4(0.0), lo = vec4(1.0), hi = vec4(0.0);
     float total = 0.0, moment = 0.0, opacity = 0.0;
-    // Four fresh neighbours provide disocclusion recovery and a local color envelope.
+    // A small fresh footprint provides a coherent fallback after a cut/stall.
+    // It is only a fallback: valid history and selected current traces retain detail.
     // Reject samples behind a different foreground surface, especially the player's aircraft.
-    for (int y = 0; y < 2; ++y) for (int x = 0; x < 2; ++x) {
+    for (int y = -1; y <= 1; ++y) for (int x = -1; x <= 1; ++x) {
         ivec2 at = clamp(origin + ivec2(x, y), ivec2(0), extent - 1);
         vec2 depth = texelFetch(FreshMeta, at, 0).rg;
         vec4 value = texelFetch(Fresh, at, 0);
         float separation = abs(depth.y - scene) / max(1.0, scene * 0.012);
-        float spatial = (x == 0 ? 1.0 - fraction.x : fraction.x)
-                      * (y == 0 ? 1.0 - fraction.y : fraction.y);
+        vec2 delta = vec2(origin + ivec2(x, y)) - cell;
+        float spatial = exp(-dot(delta, delta) * 2.0);
         float w = spatial * exp(-min(separation, 40.0));
         fresh += value * w; total += w;
         float mass = w * value.a;
@@ -53,11 +53,6 @@ void main() {
     float mean = opacity > 0.00001 ? moment / opacity : scene;
     fresh = total > 0.00001 ? fresh / total : vec4(0.0);
     bool selected = all(equal(pixel & ivec2(1), ivec2(SampleOffset)));
-    if (selected) {
-        ivec2 at = pixel / 2;
-        fresh = texelFetch(Fresh, at, 0);
-        mean = texelFetch(FreshMeta, at, 0).r;
-    }
     lo = min(lo, fresh); hi = max(hi, fresh);
     cloud = fresh;
     metadata = vec4(mean, scene, 0.0, 1.0);
@@ -89,8 +84,10 @@ void main() {
     float currentMean = dot(currentPoint, ray);
     if (currentMean <= 0.0 || currentMean >= scene - 2.0) return;
     vec4 old = clamp(texture(History, oldUV), max(vec4(0.0), lo - 0.025), min(vec4(1.0), hi + 0.025));
-    float retain = selected ? 0.60 : 1.0;
-    cloud = mix(fresh, old, retain);
-    metadata.x = mix(mean, currentMean, retain);
+    float retain = selected ? 0.75 : 1.0;
+    vec4 measured = selected ? texelFetch(Fresh, pixel / 2, 0) : fresh;
+    float measuredMean = selected ? texelFetch(FreshMeta, pixel / 2, 0).r : mean;
+    cloud = mix(measured, old, retain);
+    metadata.x = mix(measuredMean, currentMean, retain);
     metadata.z = selected ? 0.0 : oldMeta.z + 1.0;
 }

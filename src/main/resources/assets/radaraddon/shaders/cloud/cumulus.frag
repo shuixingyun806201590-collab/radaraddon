@@ -105,7 +105,13 @@ void main() {
     float start = max(0.0, min(a, b)), finish = min(limit, max(a, b));
     vec3 sum = vec3(0.0);
     float trans = 1.0, moment = 0.0, weight = 0.0;
-    float jitter = fract(52.9829189 * fract(dot(samplePixel + 0.5, vec2(0.06711056, 0.00583715))) + Frame * 0.618033989);
+    // A decorrelated spatial hash avoids magnifying IGN's diagonal lattice when
+    // one compact trace is reconstructed into several display pixels.
+    uint seed = uint(samplePixel.x) * 1973u + uint(samplePixel.y) * 9277u + 89173u;
+    seed = (seed ^ (seed >> 16u)) * 2246822519u;
+    seed = (seed ^ (seed >> 13u)) * 3266489917u;
+    seed ^= seed >> 16u;
+    float jitter = fract(float(seed & 0x00ffffffu) / 16777216.0 + Frame * 0.618033989);
     float t = start;
     bool searching = true;
     int emptySteps = 0;
