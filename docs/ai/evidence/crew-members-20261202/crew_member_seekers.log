@@ -1,0 +1,8 @@
+PASS 25 multi-head IR/native group fire/fair-budget checks; native scan and entity add are boundaries
+KILLED IR if(!live(s)) { publish(s,false);it.remove(); }
+KILLED IR s.view==null?Long.MIN_VALUE:s.view.tick
+KILLED IR if(!CrewGun.primarySensor(s.level,s.vehicle,s.epoch,s.mount.position()))return;
+2026-12-02 02:32:42,861 main WARN Advanced terminal features are not available in this environment
+PASS 9 multi-head ARM/native group fire/independent selection checks; source/world/add are boundaries
+KILLED ARM if(!live(old))
+KILLED ARM if(!CrewGun.primarySensor(s.level,s.vehicle,s.epoch,s.mount.position()))return;

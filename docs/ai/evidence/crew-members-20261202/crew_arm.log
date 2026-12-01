@@ -1,0 +1,9 @@
+2026-12-02 02:25:14,997 main WARN Advanced terminal features are not available in this environment
+PASS 73 crew ARM receiver/native measured handoff checks; world, seats, add and flight are explicit boundaries
+KILLED crew/CrewArmService ||!level.isLoaded(e.rf())
+KILLED crew/CrewArmHead now-seenAt>EmitterWatch.MEMORY_TICKS
+KILLED crew/CrewArmHead !selected.same(current)||
+KILLED crew/CrewArmCue &&this.body.equals(body)
+KILLED crew/CrewArmLaunch ||!scope.source.equals(source)
+KILLED crew/CrewArmLaunch if(!measured.same(identity))return false;
+PASS native measured-point methods and both Join/source/serialization integration guards; no runtime flight claimed

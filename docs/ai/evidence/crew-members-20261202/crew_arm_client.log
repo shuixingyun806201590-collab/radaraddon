@@ -1,0 +1,4 @@
+PASS 24 actual ARM client input/HUD lifetime checks; explicit MC and rendering boundaries
+KILLED &&mc.level==world
+KILLED &&mc.level.getGameTime()-received<=20
+KILLED edge&&mc.screen==null&&!optical()

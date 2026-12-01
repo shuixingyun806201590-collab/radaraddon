@@ -1,0 +1,4 @@
+PASS 17 actual member screen lifecycle/input/layout checks; Minecraft/drawing/packet transport are boundaries
+KILLED  && mc.level==world
+KILLED  && world.getGameTime()-received<=20
+KILLED  && status.weaponEpoch==epoch

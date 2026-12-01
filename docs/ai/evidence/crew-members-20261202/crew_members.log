@@ -1,0 +1,7 @@
+2026-12-02 02:35:44,764 main WARN Advanced terminal features are not available in this environment
+PASS 84 actual member authority/inventory/page/Netty codec checks; world/heads are explicit boundaries
+KILLED CrewGun  || s.weaponEpoch!=epoch
+KILLED CrewGun  || s.level!=level
+KILLED CrewGun !s.controller.equals(p.getUUID())
+KILLED CrewWeaponMembers  && !b.firePending(s.level,s.ship)
+KILLED CrewWeaponInventory bound==active?activeMounts:List.of()

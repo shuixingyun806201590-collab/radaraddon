@@ -1,0 +1,12 @@
+Implementer self-check, NOT an independent review.
+PASS actual held backend member snapshot and exact physical source; a pending selection intent grants no new authority.
+PASS real seat block/entity, vehicle/world/epoch/controller/pending checks; read-only query never creates a head or fires/takes a weapon.
+PASS independent IR/ARM sessions and source selections; actual group fire/pending/poll methods keep native per-object admission and receipts.
+PASS native IR budget kept intact; oldest real view.tick scheduled first; denied samples remain stale. Per-head authority checks only its own source.
+PASS primary-only legacy HUD publishing; bounded member page has no hidden target identity/range. Page limit does not cap total armament.
+PASS native ammunition/readiness, shared inventory annotation, ram lock only for selectable cannon ammunition; unknown is not ready.
+PASS actual screen lifecycle/input, same-world/vehicle/epoch/heartbeat, no late reply reopening; default minimum GUI widget boundaries with explicit renderer doubles.
+PASS source compile and clean reobf/seal; identity/dirty/packed classes/languages, crew20 ids0..23; main380/251, eo9, quad1, ext15, rcws3 unchanged.
+NOT RUN Minecraft client/server, visual text layout, multiplayer, real Create/VS/elevation, actual simultaneous native scans/flights, independent review.
+NOT DEPLOYED; GitHub only. Full vehicle platform goal remains active.
+LIMIT EO, GPS, flight profiles, numeric ammo selection and the main HUD continue to operate the group's primary member.
