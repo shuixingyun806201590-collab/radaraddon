@@ -89,6 +89,7 @@ def main():
     assert al.count("ramAt = ticks;\n                ammoLock.ramStarted()") == 2
     assert al.count("ammoLock.fired()") == 1
     choose = al.split("public boolean chooseHe(boolean value)")[1].split("public static CrewAutoloaderBlockEntity forGun")[0]
+    assert "if (changed && busy() && !aborted)" in choose  # pressing the already selected kind must not recycle the cassette
     assert choose.index("if (ammoLock.locked()) return false") < choose.index("he = value")
     assert 'tag.putBoolean("AlAmmoLocked", ammoLock.locked())' in al and 'ammoLock.restore(tag.contains("AlAmmoLocked") ? tag.getBoolean("AlAmmoLocked") :' in al
     server = (SRC / "crew/CrewGun.java").read_text(encoding="utf-8")

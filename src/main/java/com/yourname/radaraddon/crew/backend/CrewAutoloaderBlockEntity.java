@@ -104,10 +104,11 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
 
     public boolean chooseHe(boolean value) {
         if (ammoLock.locked()) return false;
-        if (value == he && crewChoice) return true;
+        boolean changed = value != he;
+        if (!changed && crewChoice) return true;
         crewChoice = true;
         he = value;
-        if (busy() && !aborted) {
+        if (changed && busy() && !aborted) {
             aborted = true;
             if (phase == CrewAutoloaderRules.SELECT) carDeg = CrewAutoloaderRules.carouselAt(carFrom, carDelta, ticks, selectTicks);
             if (phase == CrewAutoloaderRules.ALIGN) headDeg = headAt(ticks);

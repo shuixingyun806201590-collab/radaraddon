@@ -19,3 +19,6 @@
 - `CrewAmmoPacketsTest.java`：真实编码/解码 1028 组往返（含锁位 128、能力、指示点开关、非法选项保真由服务端拒绝）通过。
 - 两轮 compileJava 通过；完整 reobf/seal 待最终记录。测试环境 Windows 需 Python `-X utf8`、JAVA_TOOL_OPTIONS `-Dfile.encoding=UTF-8`，否则原脚本捕获 javac 输出时 GBK 解码失败；新纯测试首次补齐 Geom/AmmoRules 依赖后通过。
 - 实机待验：双人共享选弹、推弹前退回动画、推弹后拒绝及发射解锁、全离座归正/再次入座、NPC/断线/重登。台架归云优化会话，本轮仅 GitHub，不部署。
+
+- 复查：重复点当前弹种只确认显式选择，不打断在途托架；显式保存的 AlAmmoLocked=false 优先于旧 RAM 阶段推断，避免刚发射时保存又被旧阶段重锁。
+- `workspace.py check` 未通过项均为基线既有：INDEX 超预算、cloud-farmesh-review-2 一条失效链接、四个其他模块经验页超 5 KiB；本轮不改其他会话文档，当前新增链接可解析。
