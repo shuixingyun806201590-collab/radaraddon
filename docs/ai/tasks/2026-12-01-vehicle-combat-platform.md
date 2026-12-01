@@ -8,8 +8,11 @@
 - `CrewGun.status` controls bit64 为实际后端 firePending；crew **22**，仍 id0..23/原字段顺序，主380/251、eo9、quad1、ext15、rcws3不变。主状态、武器列表、雷达缓存绑定实际客户端世界；列表匹配武器epoch/40tick，雷达与主状态20tick。丢状态只显示等待与入口键，旧准星不保留绿色；过期列表查询、旧工具不借旧metadata。雷达快捷键向原光电/弹头视角让出且不重放点击。
 - `preview_crew_hud.py` 执行实际图形卡/图标绘制，已查看320×240、640×360以及导弹待发场景。图片明确注明字体/弹药图标为替身、非游戏截图；真实注册项优先使用 CBC 物品图标。纯文字中间版不作最终交付。最小尺度数量曾截断，最终槽位及紧凑备用布局已验证中英32767三项完整。
 - 新 HUD 专项中英文各 **88** 检查、**13** 故障注入通过：实际卡片/像素绘制、物品与替代图标、布局边界/最大数量、膛内锁/待发脉冲/未锁不能就绪、实测八段信号、世界/epoch/时效/回拨/菜单/按键避让。字体/世界/席位/传感源为明确边界，不代替实机。
-- 原 IR 客户端20+3、ARM24+3、车组光电客户端31+6、在途相机14+3、Fleet发射5767、车组531/分层/协议通过；图形源码已编译，142条既有警告。最终 clean-source reobf/seal、实际状态包 controls0..127 codec、封存身份、证据与主动双线推送另在下方补录。独立审查、Minecraft/GUI字体/多人/VS实机仍 NOT RUN。
+- 原 IR 客户端20+3、ARM24+3、车组光电客户端31+6、在途相机14+3、Fleet发射5767、车组531/分层/协议通过；图形源码已编译，142条既有警告。最终封存/真实codec/身份及证据见下方。独立审查、Minecraft/GUI字体/多人/VS实机仍 NOT RUN。
 - 经验：[统一HUD的状态与布局边界](../../../工作经验/lessons/2026-12-02-crew-hud.md)。完整平台goal active；在途目录、逐成员更多导引操作、损伤/命中/修复反馈及整个平台实机验收仍未完成。
+
+- 最终源码 `93fa0c8495511ee03883575650758ce83a1695c8`；clean-source `reobfJar --offline --no-daemon` / `sealCores` 通过，142条既有警告。实际状态包 **131080** 次往返通过（controls0..127）；包内提交正确、dirty=false、r/p/f齐全、无三个Work.class，旧RadarHud已移除。首轮成功编译包身份为unknown，被校验拒绝且未交付；按[既有Windows构建身份经验](../../../工作经验/lessons/windows-gradle-git-identity.md)仅当前进程设GIT_CONFIG_COUNT=0重封存后通过，不改全局Git设置。
+- 候选 `crew-hud-93fa0c849.jar`；SHA-256 `1529f4513db677f25ad285d036f9434ef069cc0a950b15caff38e3d536ffc1b5`，101234779字节。[结构化证据](../evidence/crew-hud-20261202/validation.json)、[图形布局](../evidence/crew-hud-20261202/hud-640.png)、[最小布局](../evidence/crew-hud-20261202/hud-320.png)、[导弹待发](../evidence/crew-hud-20261202/hud-pending.png)。按既有授权主动推feature与integrate，GitHub only；未来安装双端须同crew22包全退再进，当前未部署/未启游戏。workspace检查为原6项失败，未改他人内容遮掩。
 
 ## 第十六阶段：车组在途弹头视角与控制交接（源码已实现，实机待验）
 - 基线 feature/integrate `46d4024ec`；本会话执行/构建，仅GitHub，不部署、不启动游戏。范围 crew 光电/普通操纵与按键仲裁、原 LaserPod/MissileChase 相机生命周期、原跟飞会话的维度归属及对应专项；不改原制导/热源/伤害/弹体工厂。

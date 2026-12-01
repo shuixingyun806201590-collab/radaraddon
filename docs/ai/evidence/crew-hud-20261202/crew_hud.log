@@ -1,0 +1,16 @@
+zh_cn PASS 88 actual HUD presentation/layout/client-lifetime checks; explicit rendering/world boundaries
+en_us PASS 88 actual HUD presentation/layout/client-lifetime checks; explicit rendering/world boundaries
+KILLED boolean pending=(s.controls&CrewGunStatusPacket.C_FIRE_PENDING)!=0;
+KILLED  && s.reason==CrewGunRules.R_NONE
+KILLED if(on) {
+KILLED  || list.epoch()!=s.weaponEpoch
+KILLED  && mc.level==receivedWorld
+KILLED  && mc.level.getGameTime()-receivedAt<=40
+KILLED  && mc.level==world
+KILLED  && mc.level==lastWorld
+KILLED width-12
+KILLED &&(s.controls&CrewGunStatusPacket.C_FIRE_PENDING)==0
+KILLED locked&&flag(s,CrewGunStatusPacket.F_SHOT_KNOWN)
+KILLED signal>i/10f
+KILLED for(int r=0;r<8;r++)
+PASS native pending status source, reticle freshness and both language contracts

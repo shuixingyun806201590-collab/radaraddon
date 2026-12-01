@@ -1,0 +1,109 @@
+{
+  "source": "93fa0c8495511ee03883575650758ce83a1695c8",
+  "baseline": "4a663086b44995c9320b3329a6c41222c2c868a1",
+  "artifact": "C:\\Users\\3k9s\\.codex\\build-cache\\radar-import-1201\\candidates\\crew-hud-93fa0c849.jar",
+  "sha256": "1529f4513db677f25ad285d036f9434ef069cc0a950b15caff38e3d536ffc1b5",
+  "bytes": 101234779,
+  "dirty": false,
+  "protocols": {
+    "main": "380",
+    "mainRegistrations": 251,
+    "crew": "22",
+    "crewIds": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23
+    ],
+    "eo": "9",
+    "quad": "1",
+    "ext": "15",
+    "rcws": "3"
+  },
+  "build": {
+    "compileJava": "PASS in clean reobf build",
+    "reobfJar": "PASS",
+    "sealCores": "PASS",
+    "compilerWarnings": 142,
+    "rpfPresent": true,
+    "plainWorkClassesAbsent": true,
+    "legacyRadarHudAbsent": true
+  },
+  "tests": {
+    "crew_flight_camera": {
+      "checks": 14,
+      "mutantsKilled": 3
+    },
+    "crew_optical_client": {
+      "checks": 31,
+      "mutantsKilled": 6
+    },
+    "crew_ir_client": {
+      "checks": 20,
+      "mutantsKilled": 3
+    },
+    "crew_arm_client": {
+      "checks": 24,
+      "mutantsKilled": 3
+    },
+    "crewHud": {
+      "checksPerLanguage": 88,
+      "languages": [
+        "zh_cn",
+        "en_us"
+      ],
+      "mutantsKilled": 13
+    },
+    "crewRules": 531,
+    "nativeFleetLaunch": 5767,
+    "nativeFleetRejectedMutants": 3,
+    "realCompiledPacketRoundTrips": 131080
+  },
+  "preview": {
+    "generator": "tools/ai/preview_crew_hud.py",
+    "images": [
+      "hud-320.png",
+      "hud-640.png",
+      "hud-pending.png"
+    ],
+    "actualShippingDrawMethods": true,
+    "fontBackgroundItemAssets": "explicit substitutes, not a game screenshot"
+  },
+  "boundaries": [
+    "Actual HUD/cards/icons/cache source and packet constructors; explicit Minecraft world/seat/font/renderer/item/sensor/transport fixtures.",
+    "Real compiled packet codec and Netty.",
+    "Existing native launch and optical/input regression fixtures retain their documented boundaries."
+  ],
+  "selfReview": "implementer only",
+  "independentReview": "NOT RUN",
+  "minecraftClientServer": "NOT RUN",
+  "deployment": "NOT DEPLOYED; GitHub only",
+  "workspaceCheck": "6 unchanged baseline failures",
+  "remaining": [
+    "In-flight roster expansion and further member/sensor coordination",
+    "Damage/hit/repair feedback",
+    "Real game/multiplayer/Create/VS/flight and full-platform acceptance"
+  ],
+  "goal": "active",
+  "identityRetry": "Initial unknown/dirty identity rejected; per-process GIT_CONFIG_COUNT=0 and --no-daemon produced correct clean identity. No global Git config change."
+}

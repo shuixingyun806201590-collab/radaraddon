@@ -1,0 +1,11 @@
+Implementer self-check, NOT independent review.
+PASS actual graphical cards: integer pixel category/status symbols, ammo item slots, rammed-shot highlight/lock, physical ammo counts, keycaps and real measured IR segments.
+PASS native firePending produces motion pulse and suppresses ready; loaded/laid/reason/control ownership required for ready. No fabricated timer, damage, hit or launch success.
+PASS group ammo labelled primary; member availability is not group readiness. Actual CBC registry items used when present; pixel fallback explicitly shown in offline preview.
+PASS stale world/ship/epoch/heartbeat state rejected. Power-off suppresses old radar track. Optical/chase/menu/F1 yield; old radar/IR/ARM/ammo text overlays removed while world markers and numeric input remain.
+PASS 320/426/640/960 graphical widths, max wire ammo counts, tiny-GUI fallback and centre corridor. Preview executed production draw calls; fonts, background and item assets are explicit substitutes.
+PASS source compile, clean reobf/seal and real 131080 packet round trips including controls 64..127; crew22 ids0..23, main380/251, eo9, quad1, ext15, rcws3.
+BOUNDARIES Minecraft world/seat/renderer/font/item registry/transport and sensor sources are explicit doubles in HUD checks. Codec uses actual compiled classes and Netty.
+NOT RUN Minecraft client/server, actual fonts/assets/GUI scale, VS/multiplayer, independent review.
+NOT DEPLOYED; GitHub only. Full platform goal remains active; in-flight roster, battle feedback and real acceptance remain.
+NOTE first built jar had unknown identity and was rejected before candidate creation. Known Windows Gradle Git environment fix applied only to build process; final commit/dirty identity verified.
