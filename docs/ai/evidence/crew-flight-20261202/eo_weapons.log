@@ -1,0 +1,5 @@
+Picked up JAVA_TOOL_OPTIONS: -Xmx512m -Dfile.encoding=UTF-8 -Duser.language=en -Duser.country=US
+Picked up JAVA_TOOL_OPTIONS: -Xmx512m -Dfile.encoding=UTF-8 -Duser.language=en -Duser.country=US
+PASS HA-2 ownership 4 checks
+EO weapons: 86 checks passed
+EO actual launch/runtime wiring: 4 checks passed

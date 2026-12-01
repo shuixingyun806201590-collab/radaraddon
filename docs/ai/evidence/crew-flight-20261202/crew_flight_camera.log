@@ -1,0 +1,4 @@
+PASS 14 actual native camera lifetime checks; explicit graphics/input boundaries
+KILLED boolean seekerOwnsView=MissileChaseCamController.isActive();
+KILLED if(pkt.pos!=null && pkt.pos.equals(LaserPodClientController.activePodPos))
+KILLED com.yourname.radaraddon.crew.client.CrewOpticalClient.flightEntered();

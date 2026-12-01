@@ -1,0 +1,11 @@
+Implementer self-check, NOT an independent review.
+PASS empty rack closes its own session/proxy without changing active missile camera/body/mouse/thermal state; stale other-source exit ignored.
+PASS original chase entry yields crew sight before return-camera capture. Actual crew client releases turret heartbeat, drains ordinary keys, ends on seat/world loss.
+PASS actual same-world fresh native session excludes chasing controller; other crew remains eligible; actual trigger/ammo methods reject and consume edges; native ram lock retained.
+PASS original chase full class and top-level lifetime: world-specific tick/unload/destroy; previous owner tickets released on replacement/transfer/disconnect/death/stale clock.
+PASS original ticket radius/TTL/stale/grace/range retained; original manual steering and flight-lease calls retained.
+PASS source compile and clean reobf/seal; commit/dirty/packed classes, crew21 ids0..23; main380/251, eo9, quad1, ext15, rcws3 unchanged.
+NOTE eo_tgp_client.log intentionally contains six failed broken-production demos; final success confirms all six failed as required.
+BOUNDARIES worlds, ticket service, seats, backend, renderer/input/transport are explicit doubles. Camera tests execute extracted unchanged shipping methods.
+NOT RUN Minecraft client/server, real chunk lifecycle/graphics/multiplayer/VS/flight, independent review.
+NOT DEPLOYED; GitHub only. Full vehicle platform goal remains active; in-flight roster expansion and battle feedback remain later work.
