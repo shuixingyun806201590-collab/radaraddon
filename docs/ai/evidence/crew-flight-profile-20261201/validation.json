@@ -1,0 +1,52 @@
+{
+  "source": "1dc32796fce26ec946c1b9af7cb523f9345b8949",
+  "baseline": "d8f9d7389ca890fba899210929ebfdd6ee96ad2c",
+  "artifact": "C:\\Users\\3k9s\\.codex\\build-cache\\radar-import-1201\\candidates\\crew-profile-1dc32796f.jar",
+  "sha256": "1c961cf8cabc68b5ea4be2d8583cbe704dc0ebc2e91b13079bbed6fa09b27825",
+  "bytes": 101100211,
+  "dirty": false,
+  "channels": {
+    "crew": 15,
+    "crew_registrations": 18,
+    "quad_unchanged": 1,
+    "main_unchanged": 380,
+    "main_registrations": 251,
+    "ext_unchanged": 15,
+    "rcws_unchanged": 3
+  },
+  "validation": {
+    "compileJava": "PASS",
+    "reobfJar": "PASS",
+    "sealCores": "PASS",
+    "jar_identity_classes_languages": "PASS",
+    "r_p_f_sealed": true,
+    "plain_core_work_classes": false,
+    "actual_choices_wire_primary_dispatch": 11152,
+    "native_initialization_persistence_backend_boundary_checks": 1128,
+    "native_mutants_rejected": 4,
+    "service_authority_boundary_checks": 35,
+    "authority_mutants_rejected": 4,
+    "actual_RCWS_tools_and_wire": 58545,
+    "actual_modular_NBT": 777,
+    "original_transaction_boundary_checks": 1553,
+    "original_transaction_mutants_rejected": 7,
+    "original_backend_boundary_checks": 24,
+    "crew_rules": 531,
+    "runtime": "NOT RUN",
+    "independent_review": "NOT RUN",
+    "deployment": "NOT DEPLOYED"
+  },
+  "scope": "Selected full-size missile AUTO/LOW/HIGH/SAM/ALBM UI with server-confirmed mode; per-physical-core optional CrewFlightProfile. Native launch plan and installed laser channel preserved. Explicit LOW/HIGH/ALBM require current GPS; SAM is radar-module-only and requires fresh vehicle measured lock regardless of stale GPS. Group modifies primary only. Actual seat, level, epoch, owner and pending-shot checks.",
+  "test_limits": "Production packet/value/group tests execute actual compileJava classes on the dependency classpath. Native bench compiles entire shipping Scan/Layout/Build/Mount/FirePlan/backend and verbatim launch/stampPlan/copyGps/clearAim/writeAim/worldAim, with explicit MC entity, world, Create/VS, native spawn, radar and contact lookup boundaries. WorldAim shipyard conversion is a declared dependency double. No flight tick, rendering, live network or real save lifecycle executed. Eight new and seven original injected regressions rejected. Source unchanged between these tests and sealed build.",
+  "runtime_pending": [
+    "UI at supported GUI scales, focus/close and suppressed trigger",
+    "real Create save/reload/disassembly and nested turret/elevation",
+    "moving VS and native LOW/HIGH/SAM/ALBM flight, laser steering precedence and ALBM separation",
+    "multiplayer seat/owner transitions and dedicated server",
+    "all earlier platform runtime acceptance"
+  ],
+  "goal_remaining": "Legacy Procedure weapon families, broader seeker/control handoffs and battle feedback; whole-platform runtime acceptance. Full long-term goal remains active.",
+  "compatibility": "Client/server both need crew15. No registry-id/model/weapon-stat changes. Existing optional mode absent defaults AUTO; returning to AUTO removes key. Manual native launch entry is unchanged. No game files, saves or runtime config touched.",
+  "workspace_check": "Same six baseline failures: experience INDEX budget, cloud review broken link, four other oversized lessons. Current edited lesson under 5 KiB.",
+  "goal": "ACTIVE"
+}

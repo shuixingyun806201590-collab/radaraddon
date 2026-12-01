@@ -1,0 +1,5 @@
+PASS 1128 production mode persistence / native plan / backend transaction checks (explicit runtime boundaries)
+KILLED CrewOrdinanceBackend plan.profile=m.profile();
+KILLED CrewOrdinanceBackend if(OrdinanceFirePlan.needsGps(m.profile()) && m.target()==null)
+KILLED OrdinanceMount saveCore(layout,be);
+KILLED OrdinanceLaunch data.putString("\u9891\u9053",guidance.getString("\u9891\u9053"));

@@ -1,0 +1,3 @@
+Picked up JAVA_TOOL_OPTIONS: -Xmx1024m -Dfile.encoding=UTF-8 -Duser.language=en -Duser.country=US
+2026-12-01 21:58:08,768 main WARN Advanced terminal features are not available in this environment
+PASS 11152 actual production flight-choice / packet / primary dispatch checks

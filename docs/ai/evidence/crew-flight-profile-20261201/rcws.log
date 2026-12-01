@@ -1,0 +1,3 @@
+Picked up JAVA_TOOL_OPTIONS: -Xmx1024m -Dfile.encoding=UTF-8 -Duser.language=en -Duser.country=US
+2026-12-01 21:59:52,682 main WARN Advanced terminal features are not available in this environment
+PASS 58545 production RCWS servo, shared-channel, tool routing and wire checks

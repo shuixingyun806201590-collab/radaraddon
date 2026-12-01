@@ -1,0 +1,2 @@
+PASS 1553 production exact scan/build/mount/launch checks (explicit platform/spawn doubles)
+PASS 7 regression mutants rejected

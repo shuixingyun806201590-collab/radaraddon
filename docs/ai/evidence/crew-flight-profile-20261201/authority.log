@@ -1,0 +1,6 @@
+2026-12-01 21:57:40,380 main WARN Advanced terminal features are not available in this environment
+PASS 35 production flight-mode authority checks (explicit seat/session/world doubles)
+KILLED stale epoch
+KILLED foreign session
+KILLED other controller
+KILLED pending shot
