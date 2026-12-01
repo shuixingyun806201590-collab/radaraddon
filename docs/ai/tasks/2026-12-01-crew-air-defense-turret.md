@@ -20,5 +20,11 @@
 - `test_crew_rules.py` 531 规则 + 协议/分层/开放装弹机约束及 7 签名通过；`test_crew_ammo_occupancy.py` 624 规则 + 接入约束通过。
 - `CrewElevationTest` 对 Create 真实 `VecHelper.rotate`：四个武器朝向、左右镜像、方位/俯仰组合与限位共 3402 项通过。
 - `CrewAmmoPacketsTest` 真实编解码：8 组能力位、全部 256 旗标、指示点/选弹开关、雷达请求共 8200 项通过。
-- 完整封存包和 GitHub 合线结果待构建后记录。实机仍待验，未改游戏目录/存档/配置，未占用台架。
+- 最终 `reobfJar --offline` / `sealCores` 通过；r/p/f 三封存存在、Work.class 不在包内、新增生产类与 JSON 资源通过校验，dirty=false。实机仍待验，未改游戏目录/存档/配置，未占用台架。
 - 收尾复核：子结构预检成功但实际轴承组装失败时，回滚本轮新启的子结构，拒绝把其武器误收进固定炮塔；车组接管后关闭旧转台菜单并拒绝其遗留按钮包。
+
+## 交付
+- 源码 `d14963668` + 收尾 `ebf23eb04`；功能分支 `feat/crew-air-defense-turret-20261201`，主动快进整合线 `integrate-20261014`，保留原选弹/有人自动组装及其他整合工作。
+- 候选 `C:/Users/3k9s/.codex/build-cache/radar-import-1201/candidates/crew-air-defense-ebf23eb04.jar`；SHA-256 `4ea6d6c21e6356e88867a27fb49151559ea710a67559c67720e44d073d3eb285`；[验证记录](../evidence/crew-air-defense-20261201/validation.json)。未复制到游戏或专服。
+- `workspace.py check` 仍有原有 INDEX 预算、cloud review 失效链接、四个其他模块经验页预算问题；本轮新增任务及证据链接正常。
+- 实机待验项目：无炮有/无功能块的胶结构、两侧高低机与不同发射架的真实出口/动画/命中方向、复合架逐弹库存、多人接管、雷达关机后搜索与 STT 停止、保存重载时先后生成、全离座归正、破坏轴承/座圈、失败组装回滚。编译和离线几何/协议检查不能代替以上实机验收。

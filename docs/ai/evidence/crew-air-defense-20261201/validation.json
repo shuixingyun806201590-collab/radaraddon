@@ -1,0 +1,25 @@
+{
+  "source": "ebf23eb04c0dc0a08469082901793b64c6fc0494",
+  "baseline": "2fac9c13d",
+  "crew_protocol": 8,
+  "artifact": "C:\\Users\\3k9s\\.codex\\build-cache\\radar-import-1201\\candidates\\crew-air-defense-ebf23eb04.jar",
+  "sha256": "4ea6d6c21e6356e88867a27fb49151559ea710a67559c67720e44d073d3eb285",
+  "dirty": false,
+  "sealed": [
+    "r",
+    "p",
+    "f"
+  ],
+  "validation": {
+    "crew_rules": 531,
+    "ram_occupancy": 624,
+    "production_packet_round_trips": 8200,
+    "elevation_against_create": 3402,
+    "reobfJar": "PASS",
+    "sealCores": "PASS",
+    "new_classes_and_json_resources": "PASS",
+    "game_runtime": "NOT RUN",
+    "deployment": "NOT DEPLOYED"
+  },
+  "workspace_check": "Existing INDEX budget, cloud review missing link and four unrelated lesson budgets; new task link valid"
+}
