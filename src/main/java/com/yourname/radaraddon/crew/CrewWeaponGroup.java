@@ -33,15 +33,28 @@ public final class CrewWeaponGroup implements CrewGunBackend {
     public void aim(ServerLevel l,Object s,Vec3 p,long tick) { for(var w:weapons) if(w.present(l,s)) w.aim(l,s,p,tick); }
     public void aim(ServerLevel l,Object s,Vec3 p,double[] vel,long tick) { for(var w:weapons) if(w.present(l,s)) w.aim(l,s,p,vel,tick); }
     public boolean fire(ServerLevel l,Object s,long tick) {
+        if(firePending(l,s)) return false;
         boolean fired=false;
         if(sequential) {
             for(int i=0;i<weapons.size();i++) {
                 int at=(next+i)%weapons.size();var w=weapons.get(at);
-                if(w.present(l,s) && w.readout(l,s).ready() && w.fire(l,s,tick)) { next=(at+1)%weapons.size();return true; }
+                if(w.present(l,s) && w.readout(l,s).ready()) {
+                    if(w.fire(l,s,tick)) { next=(at+1)%weapons.size();return true; }
+                    if(w.firePending(l,s)) return false;
+                }
             }
             return false;
         }
         for(var w:weapons) if(w.present(l,s) && w.readout(l,s).ready()) fired=w.fire(l,s,tick)||fired;
+        return fired;
+    }
+    public boolean firePending(ServerLevel l,Object s) { return weapons.stream().anyMatch(w->w.firePending(l,s)); }
+    public boolean pollFire(ServerLevel l,Object s,long tick) {
+        boolean fired=false;
+        for(int i=0;i<weapons.size();i++) if(weapons.get(i).pollFire(l,s,tick)) {
+            fired=true;
+            if(sequential) next=(i+1)%weapons.size();
+        }
         return fired;
     }
     public int[] rounds(ServerLevel l,Object s,long tick) { return primary().rounds(l,s,tick); }
@@ -51,6 +64,7 @@ public final class CrewWeaponGroup implements CrewGunBackend {
     public boolean selectedHe(ServerLevel l,Object s) { return primary().selectedHe(l,s); }
     public boolean ammoLocked(ServerLevel l,Object s) { return primary().ammoLocked(l,s); }
     public CrewGunReadout readout(ServerLevel l,Object s) {
+        if(firePending(l,s)) return new CrewGunReadout(false,true,false,CrewGunRules.R_RELOADING);
         boolean ready=weapons.stream().anyMatch(w->w.present(l,s)&&w.readout(l,s).ready());
         var p=primary().readout(l,s);
         return ready?new CrewGunReadout(true,true,p.he(),0,p.shotKnown()):p;

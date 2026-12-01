@@ -90,6 +90,12 @@ public interface CrewGunBackend {
     /** Fire if laid, loaded and steady; true = a round left the barrel. */
     boolean fire(ServerLevel level, Object ship, long tick);
 
+    /** A previous trigger was accepted by a delayed native launcher. It must not be retried on another weapon. */
+    default boolean firePending(ServerLevel level,Object ship) { return false; }
+
+    /** Consume a delayed actual-shot receipt once; never requests another shot. */
+    default boolean pollFire(ServerLevel level,Object ship,long tick) { return false; }
+
     /** CREW-DES-1: the gun's laying error now (deg; the fire control's own); NaN when unknown. Read-only. */
     default double aimErrorDeg(ServerLevel level, Object ship) {
         return Double.NaN;

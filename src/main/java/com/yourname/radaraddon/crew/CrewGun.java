@@ -557,6 +557,7 @@ public final class CrewGun {
         // user 11-18 Q9: one writer - while the crew holds the gun any AI writer of it stays quiet (renewed every tick)
         if (CrewDesignateRules.holds(state)) {
             b.take(any.level(), any.ship(), now);
+            if(b.pollFire(any.level(),any.ship(),now)) CrewSeats.log("gun ship %d: delayed launch confirmed",shipId);
             if (!s.taking) CrewSeats.log("gun ship %d: crew takes the gun (owner %d)", shipId, owner);
             s.taking = true;
         } else {
@@ -720,14 +721,18 @@ public final class CrewGun {
         // the trigger
         if (CrewGunRules.pressed(s.fireSeen, in.fireSeq())) {
             s.fireSeen = in.fireSeq();
-            s.pendingSince = now;
+            // A second click during an accepted lid sequence is not a queued second missile.
+            s.pendingSince = b.firePending(level,ship)?Long.MIN_VALUE:now;
             CrewSeats.log("gun ship %d: trigger", shipId);
         }
         CrewGunReadout r = b.readout(level, ship);
         int fw = CrewGunRules.fireWindow(s.pendingSince, now, r.ready());
-        if (fw == CrewGunRules.FW_FIRE && b.fire(level, ship, now)) {
-            s.pendingSince = Long.MIN_VALUE;
-            CrewSeats.log("gun ship %d: fired (%s)", shipId, r.he() ? "HE" : "AP");
+        if (fw == CrewGunRules.FW_FIRE) {
+            boolean fired=b.fire(level,ship,now);
+            if(fired || b.firePending(level,ship)) {
+                s.pendingSince = Long.MIN_VALUE;
+                CrewSeats.log("gun ship %d: %s",shipId,fired?"fired":"launch accepted; waiting for native receipt");
+            }
         } else if (fw == CrewGunRules.FW_EXPIRED) {
             s.pendingSince = Long.MIN_VALUE;
             CrewSeats.log("gun ship %d: trigger expired (reason %d)", shipId, r.reason());
@@ -903,21 +908,21 @@ public final class CrewGun {
      * Read-only (never creates a session); server thread. Used to refuse a modern scope's lone entry and its packets.
      */
     public static boolean crewHolds(ServerLevel level, @Nullable BlockPos mountYard) {
-        if (level == null || mountYard == null) return false;
+        if (!VsPhysics.isLiveLevel(level) || mountYard == null) return false;
         Object ship = VsPhysics.shipAt(level, mountYard);
         if (ship == null) return false;
         CrewGunSession s = SESSIONS.get(VsPhysics.shipId(ship));
-        if (s == null || s.lastState != CrewGunRules.GUN || !s.taking || s.level == null || s.ship == null) return false;
+        if (s == null || s.lastState != CrewGunRules.GUN || !s.taking || s.level != level || s.ship == null) return false;
         return s.backend.ownsMount(s.level, s.ship,mountYard);
     }
 
     /** Includes idle holds for autoloaders and redstone arbitration; scope takeover still uses the stricter crewHolds. */
     public static boolean crewOwnsMount(ServerLevel level,@Nullable BlockPos mountYard) {
-        if(level==null || mountYard==null) return false;
+        if(!VsPhysics.isLiveLevel(level) || mountYard==null) return false;
         var ship=VsPhysics.shipAt(level,mountYard);
         if(ship==null) return false;
         var s=SESSIONS.get(VsPhysics.shipId(ship));
-        return s!=null && s.taking && CrewDesignateRules.holds(s.lastState) && s.level!=null && s.ship!=null
+        return s!=null && s.taking && CrewDesignateRules.holds(s.lastState) && s.level==level && s.ship!=null
             && s.backend.ownsMount(s.level,s.ship,mountYard);
     }
 

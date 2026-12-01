@@ -19,6 +19,10 @@ import net.minecraft.world.phys.*;
 public class FleetLauncherBlockEntity extends BlockEntity implements com.yourname.radaraddon.thermal.ThermalEmitter {
  private int mask,selected,pendingCell=-1,remaining;
  private CompoundTag pending=new CompoundTag();
+ private FleetLaunchTicket crewReceipt;
+ private CompoundTag advancedSequence;
+ private long advancedAt=Long.MIN_VALUE;
+ private void finishCrew(boolean fired){if(crewReceipt!=null){crewReceipt.finish(fired);crewReceipt=null;}}
  private final long[] launched=new long[16];
  private final long[] manualTimes=new long[16];
  private final float[] manualFrom=new float[16];
@@ -37,8 +41,8 @@ public class FleetLauncherBlockEntity extends BlockEntity implements com.yournam
   for(int i=0;i<kind().cells&&i<launched.length;i++)if(launched[i]!=Long.MIN_VALUE&&now-launched[i]>=0&&now-launched[i]<200)return 236;
   return kind().sam()?178:150;
  }
- @Override public void setRemoved(){com.yourname.radaraddon.thermal.ThermalEmitters.removed(this);super.setRemoved();}
- @Override public void onChunkUnloaded(){com.yourname.radaraddon.thermal.ThermalEmitters.removed(this);super.onChunkUnloaded();}
+ @Override public void setRemoved(){finishCrew(false);com.yourname.radaraddon.thermal.ThermalEmitters.removed(this);super.setRemoved();}
+ @Override public void onChunkUnloaded(){finishCrew(false);com.yourname.radaraddon.thermal.ThermalEmitters.removed(this);super.onChunkUnloaded();}
  @Override public void onLoad(){super.onLoad();com.yourname.radaraddon.thermal.ThermalEmitters.loaded(this);if(structured&&level instanceof ServerLevel&&com.yourname.radaraddon.vs2.VS2ReflectionHelper.isLiveMinecraftLevel(level)&&level.getBlockEntity(worldPosition)==this){repairOnCheck=true;level.scheduleTick(worldPosition,getBlockState().getBlock(),20);}}
  /**
   * The block here is a launcher. False for a launcher entity left under another block (a contraption swap that carried its NBT onto a
@@ -50,6 +54,12 @@ public class FleetLauncherBlockEntity extends BlockEntity implements com.yournam
  public FleetLauncherKind kind(){if(getBlockState().getBlock() instanceof FleetLauncherBlock b)lastKind=b.kind;return lastKind;}
  public int selected(){return selected;}
  public boolean busy(){return pendingCell>=0;}
+ /** Read the original selected-cell cadence as well as the lid; an idle lid alone is not ready. */
+ public boolean launchReady(){
+  if(!intact()||busy()||!com.yourname.radaraddon.vs2.VsPhysics.isLiveLevel(level))return false;
+  reconcile();int cell=FleetMagazine.next(mask,selected,kind().cells);
+  return cell>=0&&(launched[cell]==Long.MIN_VALUE||level.getGameTime()-launched[cell]>=kind().openTicks*2+55);
+ }
  /** FCR weapon row cell picture (FCR-W1): loaded cells, the cell in its launch sequence and its progress. */
  public FleetCellState cellState(int inFlight){reconcile();return new FleetCellState(kind().cells,mask,pendingCell,busy()?FleetCellState.launchPct(kind().openTicks,remaining):-1,inFlight);}
  public int ammo(){reconcile();return Integer.bitCount(mask);}
@@ -94,7 +104,21 @@ public class FleetLauncherBlockEntity extends BlockEntity implements com.yournam
   return Math.max(manualHatch(i,partial),FleetMagazine.hatch(age+partial,kind().openTicks));
  }
  public boolean request(AbstractContraptionEntity ace,BlockPos local,BlockPos original){
-  if(!(level instanceof ServerLevel sl)||busy()||!com.yourname.radaraddon.vs2.VS2ReflectionHelper.isLiveMinecraftLevel(level))return false;
+  if(level instanceof ServerLevel sl&&com.yourname.radaraddon.crew.CrewGun.crewOwnsMount(sl,original))return false;
+  return requestNative(ace,local,original,null);
+ }
+ /** Crew holds this exact mount; ordinary redstone/ECS/pod calls cannot race its launch request. */
+ public FleetLaunchTicket requestCrew(AbstractContraptionEntity ace,BlockPos local,BlockPos original,net.minecraft.server.level.ServerPlayer operator){
+  if(!(level instanceof ServerLevel sl)||operator==null||busy()
+    ||!com.yourname.radaraddon.crew.CrewGun.crewOwnsMount(sl,original)
+    ||com.yourname.radaraddon.crew.CrewGun.mountOperator(sl,original)!=operator)return FleetLaunchTicket.rejected();
+  finishCrew(false);var receipt=new FleetLaunchTicket();crewReceipt=receipt;
+  boolean accepted=false;
+  try{accepted=requestNative(ace,local,original,operator);return receipt;}
+  finally{if(!accepted&&crewReceipt==receipt)finishCrew(false);}
+ }
+ private boolean requestNative(AbstractContraptionEntity ace,BlockPos local,BlockPos original,net.minecraft.server.level.ServerPlayer operator){
+  if(!(level instanceof ServerLevel sl)||!launchReady())return false;
   if(com.yourname.radaraddon.campaign.CampaignBases.at(sl,original)!=null)return false;
   reconcile();int cell=FleetMagazine.next(mask,selected,kind().cells);if(cell<0)return false;
   if(launched[cell]!=Long.MIN_VALUE&&level.getGameTime()-launched[cell]<kind().openTicks*2+55)return false;
@@ -120,6 +144,7 @@ public class FleetLauncherBlockEntity extends BlockEntity implements com.yournam
   if(kind().round.antiRadiation())FleetArmGuidance.prepare(arrow);
   }
   if(getPersistentData().hasUUID("NavalLoader"))arrow.setOwner(sl.getPlayerByUUID(getPersistentData().getUUID("NavalLoader")));
+  if(operator!=null)arrow.setOwner(operator);
   if(kind().exactHandoff())SamRadarScope.bind(arrow);
   pending=new CompoundTag();arrow.save(pending);pendingCell=cell;remaining=kind().openTicks;
   launched[cell]=level.getGameTime();changed(ace,local);
@@ -127,6 +152,7 @@ public class FleetLauncherBlockEntity extends BlockEntity implements com.yournam
   return true;
  }
  public boolean requestCampaign(Projectile arrow){
+  if(level instanceof ServerLevel sl&&com.yourname.radaraddon.crew.CrewGun.crewOwnsMount(sl,worldPosition))return false;
   if(!(level instanceof ServerLevel)||busy()||ammo()<=0||!kind().sam())return false;
   int cell=FleetMagazine.next(mask,selected,kind().cells);
   if(cell<0)return false;pending=new CompoundTag();arrow.save(pending);pendingCell=cell;remaining=kind().openTicks;launched[cell]=level.getGameTime();changed(null,worldPosition);return true;
@@ -135,6 +161,9 @@ public class FleetLauncherBlockEntity extends BlockEntity implements com.yournam
  public static void tickWorld(Level l,BlockPos p,BlockState s,FleetLauncherBlockEntity be){be.advance(null,p,p);}
  public void advance(AbstractContraptionEntity ace,BlockPos local,BlockPos original){
   if(!(level instanceof ServerLevel sl)||!intact()||!busy()||!com.yourname.radaraddon.vs2.VS2ReflectionHelper.isLiveMinecraftLevel(level))return;
+  // CBC's native tick and Create's movement actor can both visit the same BE in one tick.
+  if(advancedSequence==pending&&advancedAt==level.getGameTime())return;
+  advancedSequence=pending;advancedAt=level.getGameTime();
   if(pending.getCompound("ForgeData").getLong("CampaignSource")!=0 && !com.yourname.radaraddon.campaign.CampaignBases.authorized(sl,pending)){cancel(ace,local);return;}
   if(kind().ejectsCap()&&(capGone&(1<<pendingCell))==0&&!ejectCap(pendingCell,ace,local,original))return;
   if(remaining>0){
@@ -182,6 +211,7 @@ public class FleetLauncherBlockEntity extends BlockEntity implements com.yournam
   arrow.getPersistentData().putBoolean("FleetVerticalLaunch",kind().vertical());
   if(!FleetLaunch.spawn(sl,arrow,original,from,dir)){cancel(ace,local);return;}
   mask=FleetMagazine.commit(mask,pendingCell,true);selected=(pendingCell+1)%kind().cells;pendingCell=-1;pending=new CompoundTag();
+  finishCrew(true);
   setCount(ace,local);
   if(kind().exactHandoff())SamRadarLink.spawned(sl,arrow,original);
   if(kind().standardRack()&&kind()!=FleetLauncherKind.O25){
@@ -231,7 +261,7 @@ public class FleetLauncherBlockEntity extends BlockEntity implements com.yournam
   if(capIds[cell]!=null&&sl.getEntity(capIds[cell]) instanceof FleetCapEntity cap)cap.discard();
   capGone&=~(1<<cell);capIds[cell]=null;launched[cell]=Long.MIN_VALUE;changed(ace,local);return true;
  }
- private void cancel(AbstractContraptionEntity ace,BlockPos local){if(kind().sam()&&pendingCell>=0)launched[pendingCell]=Long.MIN_VALUE;pendingCell=-1;pending=new CompoundTag();changed(ace,local);}
+ private void cancel(AbstractContraptionEntity ace,BlockPos local){finishCrew(false);if(kind().sam()&&pendingCell>=0)launched[pendingCell]=Long.MIN_VALUE;pendingCell=-1;pending=new CompoundTag();changed(ace,local);}
  private void setCount(AbstractContraptionEntity ace,BlockPos local){
   BlockState next=getBlockState().setValue(FleetLauncherBlock.AMMO,Integer.bitCount(mask));
   setBlockState(next);

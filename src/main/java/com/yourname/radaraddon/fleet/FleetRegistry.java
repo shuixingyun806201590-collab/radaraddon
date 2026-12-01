@@ -66,6 +66,9 @@ public final class FleetRegistry {
  private static RegistryObject<EntityType<FleetCruisemissileEntity>> cruise(String id){return ENTITIES.register(id,()->EntityType.Builder.<FleetCruisemissileEntity>of(FleetCruisemissileEntity::new,MobCategory.MISC).sized(.45f,.45f).clientTrackingRange(24).updateInterval(1).build(id));}
  private static void setup(net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent e){e.enqueueWork(()->{
   var behaviour=new FleetMovingInteraction();LAUNCHERS.values().forEach(b->com.simibubi.create.AllInteractionBehaviours.registerBehaviour(b.get(),behaviour));
+  var movement=new FleetMovingTick();LAUNCHERS.values().forEach(b->com.simibubi.create.AllMovementBehaviours.registerBehaviour(b.get(),movement));
+  // A generic moving rack can be loaded with a fleet round without reassembling the vehicle.
+  com.simibubi.create.AllMovementBehaviours.registerBehaviour(com.yourname.radaraddon.bread.init.MianbaosModernwarfareModBlocks.RACK.get(),movement);
   com.simibubi.create.AllInteractionBehaviours.registerBehaviour(PART.get(),behaviour);
  });}
  public static void register(IEventBus bus){bus.addListener(FleetRegistry::setup);FleetNetwork.init();PARTICLES.register(bus);BLOCKS.register(bus);ITEMS.register(bus);ENTITIES.register(bus);BES.register(bus);}

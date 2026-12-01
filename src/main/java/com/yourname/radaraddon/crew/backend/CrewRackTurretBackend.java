@@ -18,6 +18,7 @@ import java.util.*;
 @Mod.EventBusSubscriber(modid="radaraddon",bus=Mod.EventBusSubscriber.Bus.MOD)
 public final class CrewRackTurretBackend implements CrewGunBackend {
     private final BlockPos fixedRing, fixedRack;
+    private final CrewFleetShot fleetShot=new CrewFleetShot();
     public CrewRackTurretBackend() { this(null,null); }
     public CrewRackTurretBackend(BlockPos ring,BlockPos rack) { fixedRing=ring;fixedRack=rack; }
     @Override public List<CrewWeaponMount> weapons(ServerLevel level,Object ship) {
@@ -128,12 +129,35 @@ public final class CrewRackTurretBackend implements CrewGunBackend {
         for(int n=0;n<sources.size();n++) {
             var source=sources.get((start+n)%sources.size()); var slots=new ArrayList<LaserPodRackScan.Slot>();
             ContraptionRackAccess.collectOn(source,slots,true); slots.sort(Comparator.comparing(LaserPodRackScan.Slot::pos));
-            for(var slot:slots) if((fixedRack==null || fixedRack.equals(slot.pos())) && slot.loaded() && ContraptionRackAccess.tryFireOn(l,source,slot.pos())) {
-                firedAt.put(id,tick); next.put(id,(start+n+1)%sources.size()); return true;
+            for(var slot:slots) if((fixedRack==null || fixedRack.equals(slot.pos())) && slot.loaded()) {
+                var c=source.getContraption();var local=slot.pos().subtract(c.anchor);var info=c.getBlocks().get(local);
+                if(info!=null && info.state().getBlock() instanceof com.yourname.radaraddon.fleet.FleetLauncherBlock) {
+                    if(!(c.presentBlockEntities.get(local) instanceof com.yourname.radaraddon.fleet.FleetLauncherBlockEntity))
+                        com.yourname.radaraddon.contraption.ContraptionBlockEntitySwap.sync(c,l,local,info.state(),info.nbt());
+                    if(!(c.presentBlockEntities.get(local) instanceof com.yourname.radaraddon.fleet.FleetLauncherBlockEntity fleet)) return false;
+                    fleet.setBlockState(info.state());
+                    boolean fired=fleetShot.start(l,fleet,source,local,slot.pos());
+                    if(fired || fleetShot.pending()) firedAt.put(id,tick);
+                    if(fired) next.put(id,(start+n+1)%sources.size());
+                    return fired;
+                }
+                if(ContraptionRackAccess.tryFireOn(l,source,slot.pos())) {
+                    firedAt.put(id,tick); next.put(id,(start+n+1)%sources.size()); return true;
+                }
             }
         }
         return false;
     }
+    private com.yourname.radaraddon.fleet.FleetLauncherBlockEntity fleet(ServerLevel l,Object ship) {
+        var r=pick(l,ship);if(r==null || fixedRack==null) return null;
+        for(var source:sources(r)) {
+            var c=source.getContraption();if(c==null) continue;
+            if(c.presentBlockEntities.get(fixedRack.subtract(c.anchor)) instanceof com.yourname.radaraddon.fleet.FleetLauncherBlockEntity f && f.intact()) return f;
+        }
+        return null;
+    }
+    public boolean firePending(ServerLevel l,Object ship) { return fleetShot.pending(); }
+    public boolean pollFire(ServerLevel l,Object ship,long tick) { return fleetShot.poll(fleet(l,ship)); }
     public int[] rounds(ServerLevel l,Object ship,long tick) {
         var r=pick(l,ship); if(r==null)return new int[3];
         var slots=new ArrayList<LaserPodRackScan.Slot>();
@@ -141,15 +165,18 @@ public final class CrewRackTurretBackend implements CrewGunBackend {
         return new int[]{slots.stream().filter(slot->fixedRack==null || fixedRack.equals(slot.pos())).mapToInt(LaserPodRackScan.Slot::count).sum(),0,0};
     }
     public CrewGunReadout readout(ServerLevel l,Object ship) {
+        var fleet=fleet(l,ship);
+        if(fleetShot.pending() || fleet!=null&&fleet.ammo()>0&&!fleet.launchReady()) return new CrewGunReadout(false,true,false,CrewGunRules.R_RELOADING);
         boolean laid=aimErrorDeg(l,ship)<3, loaded=rounds(l,ship,l.getGameTime())[0]>0;
         return new CrewGunReadout(laid,loaded,false,!loaded?CrewGunRules.R_NO_AMMO:!laid?CrewGunRules.R_LAYING:CrewGunRules.R_NONE);
     }
     public double aimErrorDeg(ServerLevel l,Object ship) { return errors.getOrDefault(VsPhysics.shipId(ship),180.0); }
     public void he(ServerLevel l,Object ship,boolean he) {}
-    public void release(ServerLevel l,Object ship,long tick,boolean stop) { var r=pick(l,ship); if(r!=null){if(stop && r.lease().holder(tick)==TurretLease.CREW) {
+    public void release(ServerLevel l,Object ship,long tick,boolean stop) { fleetShot.clear();var r=pick(l,ship); if(r!=null){if(stop && r.lease().holder(tick)==TurretLease.CREW) {
             r.halt(TurretLease.CREW);
             for(var e:aimHubs(r)) e.setTargetAngle(e.currentAngle());
         } r.lease().release(TurretLease.CREW);} }
-    public void forget(long id) { firedAt.remove(id);next.remove(id);errors.remove(id); }
-    public void clear() { firedAt.clear();next.clear();errors.clear(); }
+    public void letGo(ServerLevel l,Object ship,long tick) { fleetShot.clear(); }
+    public void forget(long id) { fleetShot.clear();firedAt.remove(id);next.remove(id);errors.remove(id); }
+    public void clear() { fleetShot.clear();firedAt.clear();next.clear();errors.clear(); }
 }
