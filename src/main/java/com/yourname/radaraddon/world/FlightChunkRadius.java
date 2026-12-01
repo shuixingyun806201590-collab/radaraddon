@@ -163,7 +163,9 @@ public final class FlightChunkRadius {
                 it.remove(); s.sent.remove(key); ChunkSendSpread.removeOwed(p, key); continue;
             }
             if (inRange(s, x, z, s.radius.effective)) {
-                if (!s.sent.contains(key)) { missing = true; ChunkSendSpread.enqueue(p, key); }
+                if (!s.sent.contains(key) && p.serverLevel().getChunkSource().getChunkNow(x, z) != null) {
+                    missing = true; ChunkSendSpread.enqueue(p, key);
+                }
             } else {
                 ChunkSendSpread.removeOwed(p, key);
                 if (s.sent.contains(key)) {
@@ -178,7 +180,7 @@ public final class FlightChunkRadius {
             }
         }
         if (!missing && s.radius.effective >= view && ChunkSendSpread.owed(p) == 0
-                && (!ChunkSendSpread.otherMod() || FlightChunkSendingBridge.queued(p) == 0)) s.recovering = false;
+                && (!ChunkSendSpread.otherMod() || FlightChunkSendingBridge.readyQueued(p) == 0)) s.recovering = false;
     }
 
     private static double ground(ServerPlayer p, double x, double z) {

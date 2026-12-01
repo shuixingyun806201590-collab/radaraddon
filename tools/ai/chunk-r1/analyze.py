@@ -3,7 +3,7 @@ import csv, json, math, re, statistics, sys
 from datetime import datetime
 from pathlib import Path
 
-LIMIT = 1000/30
+LIMIT = 33.3
 PHASES = ('down1','low1','up1','high1','down2','low2','up2','high2')
 
 def quantile(a, p):
@@ -23,11 +23,18 @@ def stat(rows, pauses):
                 slow33=sum(x>LIMIT for x in a),excess33Ms=sum(max(0,x-LIMIT) for x in a),
                 over50=sum(x>50 for x in a),maxMs=max(a),slow33OverlappingSafepointGt3=overlap)
 
-def read(run):
+def read(run, formal=False):
     p=Path(run)
     settings=json.loads((p/'settings.json').read_text())
     session=dict(line.split('=',1) for line in (p/'session.txt').read_text().splitlines())
     assert session['result']=='END',session
+    if formal:
+        assert settings['chunkPhotos']=='false' and settings['entityWitness']=='false'
+        assert settings['cloudDisabled']=='false' and settings['cloudPhotos']=='false'
+        assert not settings['transitionDiagnostics'] and not settings['sparkBackgroundProfiler']
+        assert settings['diagnostics']=='none' and settings['jfr']=='off'
+        cloud=(p/'cloud-state.txt').read_text()
+        assert 'active=true' in cloud and 'glError=0' in cloud,cloud
     frames=list(csv.DictReader((p/'frames.csv').open()))[1:]
     ticks=list(csv.DictReader((p/'ticks.csv').open()))
     client=list(csv.DictReader((p/'chunk-client.csv').open()))
@@ -52,6 +59,9 @@ def read(run):
         'view13far256':settings['viewDistance']==13 and settings['distant']==256,
         'resolution1600x900':settings['renderWidth']==1600 and settings['renderHeight']==900,
     }
+    if formal:
+        assert all(v for k,v in qualification.items() if k!='warmupSeconds'),qualification
+        assert 55<=qualification['warmupSeconds']<=70,qualification
     gaps=[(int(b['startNano'])-int(a['startNano']))/1e6 for a,b in zip(measured,measured[1:])]
     work=[(int(r['endNano'])-int(r['startNano']))/1e6 for r in measured]
     lowClient=[r for r in client if r['phase'] in ('low1','low2')]
@@ -65,7 +75,9 @@ def read(run):
         arrivals.append({'phase':ph,'perSecond':bins})
     stop=next((int(r['nano']) for r in client if r['phase']=='landing' and r['stopped']=='1'),None)
     restored=next((int(r['nano']) for r in client if stop and int(r['nano'])>=stop and r['full13Missing']=='0'),None)
-    touchdown=next((r for r in client if r['phase']=='landing' and r['touchdown']=='1'),None)
+    touchdownIndex=next((i for i,r in enumerate(client) if r['phase']=='landing' and r['touchdown']=='1'),None)
+    touchdown=client[touchdownIndex] if touchdownIndex is not None else None
+    beforeTouchdown=client[touchdownIndex-1] if touchdownIndex is not None and touchdownIndex>0 else None
     landingFrames=[r for r in frames if stop and int(r['nano'])>=stop and (restored is None or int(r['nano'])<=restored)]
     clusters=sum(float(a['frameMs'])>50 and float(b['frameMs'])>50 for a,b in zip(landingFrames,landingFrames[1:]))
     return dict(run=str(p),settings=settings,qualified=qualification,heights=heights,overall=stat(selected,pauses),
@@ -74,7 +86,9 @@ def read(run):
         lowArrivals=arrivals,frontMissingMean=statistics.mean(int(r['frontMissing3']) for r in lowClient),
         frontMissingSum=sum(int(r['frontMissing3']) for r in lowClient),frontSamples=len(lowClient),
         landing=dict(stopped=stop is not None,restored13Seconds=(restored-stop)/1e9 if restored else None,
-                     consecutiveGt50Pairs=clusters,touchdownMissing3=int(touchdown['landingMissing3']) if touchdown else None))
+                     consecutiveGt50Pairs=clusters,touchdownMissing3=int(touchdown['landingMissing3']) if touchdown else None,
+                     beforeTouchdownMissing3=int(beforeTouchdown['landingMissing3']) if beforeTouchdown else None,
+                     border14PaddingMissingAtEnd=next((int(r['border14PaddingMissing']) for r in reversed(client) if 'border14PaddingMissing' in r and int(r['border14PaddingMissing'])>=0),None)))
 
 if __name__=='__main__':
     results=[read(p) for p in sys.argv[1:]]

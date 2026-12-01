@@ -95,3 +95,11 @@
 - dh_ground最终候选协议10：编号3含有效/原半径和活动状态，编号4报告本玩家远景覆盖是否可用。远景开关关闭、无地形维度、实体更新桥失败时恢复原半径；主通道字节码与基线逐字节一致。9为本分支未部署中间产物，不能混用。
 - 中间86b02dd全量reobf/seal通过，SHA AAF45596B351E12045793165D2FCCC2F9838EB5C7207D907C0C7B3BAB8239B23；实机被内存准入8拦住，未启动，不算第二轮。后续修订须重新封存。
 - 正式轮关闭transitionDiagnostics（仅诊断日志/堆栈，业务不变）；截图轮明确不计性能。
+
+### 实机资格检查与恢复修订（仍不准入）
+- `d2e09d283` 完整 reobf/seal 通过（2m43s），封存 `E5AD6C1B0B0A09B3C2FB1639F68E9B5366721CB1C32CCB34899CBFA823F42050`；主通道 class 与基线相同，正式包仍为 54877AF3。
+- 两轮独立资格检查 `20261201-101334-candidate-3d3e6`、`20261201-102350-candidate-b225a` 均 END；确认 Chunk Sending 兼容器实际启用、5/7 切换、peakPaced=6、远景覆盖开启、云 active=true / glError=0。均含截图/实体探针，不计性能。
+- 原“全13圈缺35块”包含了第14圈：ChunkMap.isChunkInRange(13) 带额外缓冲边，缺口坐标全部在轴距14。新探针同时保留 `full13Missing`（原版范围且轴距≤13）与 `border14PaddingMissing`，不把第14圈静默删除。旧探针输出原样保留。
+- 实际代码问题：已知/曾发的外圈块可能 FULL 但不再 BLOCK_TICKING，原 updateChunkTracking 的 getTickingChunk 不能用于完整恢复。修订仅对已驻留 FULL 块复用 playerLoadedChunk 的原版包/Watch/实体流程；未知块由原生就绪回调负责，恢复状态不再等待不可发送的缓冲边。仍待新版实机核实。
+- 原生实体探针尚不构成第4项证明：第一版和平难度自动清除，第二版短暂出现/外圈计时后失去跟踪；加入服务端 age/removed/watchers 证据定位。不能把 host 模型测试或这只探针算作敌方VS船/AI飞机雷达及交战验收。
+- 本轮默认768MiB Gradle进程因GC thrashing退出；只提高本次构建进程上限至3GiB重试，不更改正式游戏内存参数。

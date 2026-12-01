@@ -50,7 +50,7 @@ public class TransitionFlight {
     static double ground=Double.NaN;
     static volatile boolean stopped;
     static volatile int watchX,watchZ;
-    static volatile boolean stableOnSurface;
+    static volatile boolean stableOnSurface, touchedSurface;
     static Map<?,?> demandWorlds; static ChunkDemandWorld demand;
     static boolean demandUnavailable;
     static long startWorldTime;
@@ -143,7 +143,8 @@ public class TransitionFlight {
                     if(stopped){target=0;Airframe.drive(0);}
                     double keel=VsPhysics.centerOfMassInShip(Airframe.ship).f_82480_-Airframe.localHull.f_82289_;
                     Airframe.landHeight(ground+keel-0.15);
-                    stableOnSurface=stopped&&sp<1&&Math.abs(vel.f_82480_)<0.5&&at.f_82480_-keel-ground<0.6;
+                    touchedSurface=at.f_82480_-keel-ground<0.6;
+                    stableOnSurface=stopped&&sp<1&&Math.abs(vel.f_82480_)<0.5&&touchedSurface;
                 }
             }
             long wt=l.m_46467_();

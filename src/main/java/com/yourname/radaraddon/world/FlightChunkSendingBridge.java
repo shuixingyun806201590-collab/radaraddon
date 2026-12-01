@@ -65,4 +65,17 @@ final class FlightChunkSendingBridge {
         try { return ((Map<?, ?>) pending.get(p)).size(); }
         catch (IllegalAccessException ex) { return -1; }
     }
+
+    static int readyQueued(ServerPlayer p) {
+        if (!available()) return 0;
+        try {
+            int ready = 0;
+            // entrySet is the original owner's complete map, not the per-tick selection returned by keySet.
+            for (var entry : ((Map<?, ?>) pending.get(p)).entrySet()) {
+                ChunkPos pos = (ChunkPos) entry.getKey();
+                if (p.serverLevel().getChunkSource().getChunkNow(pos.x, pos.z) != null) ready++;
+            }
+            return ready;
+        } catch (IllegalAccessException ex) { return -1; }
+    }
 }

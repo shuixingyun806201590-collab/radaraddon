@@ -44,7 +44,7 @@ public final class ChunkSendSpread {
 	public static final int NEAR = 2, FAR = 40;
 	private static final Map<ServerPlayer, ChunkSendOwed> OWED = new IdentityHashMap<>();
 	private static boolean passing, broken;
-	private static Method track;
+	private static Method track, loaded;
 	private static java.lang.reflect.Field view;
 	private static long deferred, sentLater, wentOtherWay, leftView, dropped, full, mostOwed, mostInTick, lastTick;
 	private static final long[] TAKE = new long[256];
@@ -58,7 +58,11 @@ public final class ChunkSendSpread {
 
     static boolean available() {
         if (!broken && track == null) {
-            try { track = method(); }
+            try {
+                track = method();
+                loaded = find(ChunkMap.class, new String[]{"playerLoadedChunk", "m_183760_"}, ServerPlayer.class,
+                        MutableObject.class, net.minecraft.world.level.chunk.LevelChunk.class);
+            }
             catch (NoSuchMethodException ex) {
                 broken = true;
                 RadarAddonMod.LOGGER.error("[ChunkSendSpread] vanilla tracking unavailable; adaptive terrain radius disabled", ex);
@@ -213,6 +217,25 @@ public final class ChunkSendSpread {
 	}
 
 	private static boolean send(ChunkMap map, ServerPlayer p, ChunkPos pos) {
+        if (FlightChunkRadius.manages(p)) {
+            // A previously delivered outer chunk can be FULL without block ticking (simulation distance < view).
+            // updateChunkTracking only uses getTickingChunk; restoring through it alone leaves that chunk owed forever.
+            // Reuse the native packet/watch/entity path with this already resident FULL chunk; never request terrain.
+            var chunk = p.serverLevel().getChunkSource().getChunkNow(pos.x, pos.z);
+            if (chunk != null) {
+                try {
+                    if (loaded == null) loaded = find(ChunkMap.class, new String[]{"playerLoadedChunk", "m_183760_"}, ServerPlayer.class,
+                            MutableObject.class, net.minecraft.world.level.chunk.LevelChunk.class);
+                    passing = true;
+                    loaded.invoke(map, p, new MutableObject<>(), chunk);
+                    return true;
+                } catch (ReflectiveOperationException | RuntimeException ex) {
+                    broken = true;
+                    RadarAddonMod.LOGGER.error("[ChunkSendSpread] cannot restore resident terrain through vanilla packet path", ex);
+                    return false;
+                } finally { passing = false; }
+            }
+        }
 		return tracking(map, p, pos, false, true);
     }
 

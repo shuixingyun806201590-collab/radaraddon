@@ -120,6 +120,7 @@ def worker(args,run):
     meta['adaptiveFlightRadius']=adaptive
     meta['chunkPhotos']=os.environ.get('CHUNK_PHOTOS','false')
     meta['transitionDiagnostics']=False
+    meta['entityWitness']=os.environ.get('CHUNK_SENTINEL','false')
     meta['diagnosticLookDown']=os.environ.get('HAIHOU_TEST_LOOK_DOWN','0')=='1'
     if os.environ.get('CLOUD_DIAGNOSTICS','none').endswith('+jfr'):meta['jfr']='profile-from-probe'
     if os.environ.get('CLOUD_SAFEPOINT_TRACE')=='1':meta['diagnostics']='safepoint-timeout-warning'
@@ -182,7 +183,7 @@ def worker(args,run):
     (run/'jvm.txt').write_text('\n'.join(jvm),encoding='utf8')
     if meta['diagnosticLookDown']:jvm.append('-Dtransition.lookDown=true')
     argv=[cfg['java'],*flags,f'-Xmx{args.heap}m',*jvm,'-Djava.io.tmpdir='+str(tmp),
-        '-Dhse.transitionDiagnostics=false', '-Dchunk.photos='+os.environ.get('CHUNK_PHOTOS','false'),'-Dmatrix.physics=true','-Dmatrix.manual=true',f'-Dtransition.out={run}',f'-Dtransition.world={world}',
+        '-Dhse.transitionDiagnostics=false', '-Dchunk.photos='+os.environ.get('CHUNK_PHOTOS','false'), '-Dchunk.sentinel='+os.environ.get('CHUNK_SENTINEL','false'),'-Dmatrix.physics=true','-Dmatrix.manual=true',f'-Dtransition.out={run}',f'-Dtransition.world={world}',
         gc_log,sp_log,'-cp',';'.join(cfg['classpath']),'cpw.mods.bootstraplauncher.BootstrapLauncher',
         '--username','HseBench','--version',PACK.name,'--gameDir',str(game),'--assetsDir',str(PACK.parents[1]/'assets'),'--assetIndex','5',
         '--uuid','00000000000000000000000000000001','--accessToken','0','--clientId','0','--xuid','0','--userType','legacy',

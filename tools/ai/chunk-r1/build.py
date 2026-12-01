@@ -17,7 +17,7 @@ with zipfile.ZipFile(base) as src,zipfile.ZipFile(jar,'w') as out:
     if (cls/item.filename).is_file():continue
     raw=src.read(item.filename)
     if item.filename=='transition.mixins.json':
-      cfg=json.loads(raw);cfg['client'].append('ChunkArrival');raw=json.dumps(cfg).encode()
+      cfg=json.loads(raw);cfg['client'].extend(['ChunkArrival','EntityDraw']);raw=json.dumps(cfg).encode()
     out.writestr(item,raw)
   for f in (p/'ship249').glob('*'):
     if f.suffix in ('.snbt','.tsv','.json'):out.write(f,'ship249/'+f.name,compress_type=zipfile.ZIP_DEFLATED)
