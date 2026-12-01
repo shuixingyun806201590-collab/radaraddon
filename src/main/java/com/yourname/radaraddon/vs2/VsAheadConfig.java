@@ -7,7 +7,7 @@ public final class VsAheadConfig {
 	public static final String FILE = "radaraddon-vsahead.toml";
 	public static final ForgeConfigSpec SPEC;
 	private static final ForgeConfigSpec.BooleanValue TERRAIN, RIDERS, NO_NEW, COARSE, SPREAD, AHEAD;
-	private static final ForgeConfigSpec.BooleanValue WEAPONS_FREE, WEAPONS_TICKET_UNEXPLORED;
+	private static final ForgeConfigSpec.BooleanValue WEAPONS_FREE, WEAPONS_TICKET_UNEXPLORED, AUTO_TUNE;
 	private static final ForgeConfigSpec.DoubleValue ON_SPEED, SECONDS, MAX_AHEAD, RIDER_SPEED, NO_NEW_SPEED;
 	private static final ForgeConfigSpec.IntValue PER_TICK, THREADS, KEEP_TICKS, MARGIN, SEND_PER_TICK, AHEAD_RADIUS, AHEAD_PER_TICK;
 	private static final ForgeConfigSpec.ConfigValue<java.util.List<? extends String>> YIELD_TO;
@@ -48,6 +48,7 @@ public final class VsAheadConfig {
 		YIELD_TO = b.comment("Mod ids of mods that pace chunk sending themselves (\"chunksending\" is the mod Chunk Sending, read from its mods.toml). With one of them loaded, spreadChunkSends stands aside wholly.").defineList("yieldToMods", java.util.List.of("chunksending"), o -> o instanceof String);
 		WEAPONS_FREE = b.comment("HSE-FLY-1: first-party tagged game entities may tick without loaded chunks. Restart to apply; requires complete Mixin hook audit.").define("weaponsFlyWithoutChunks", true);
 		WEAPONS_TICKET_UNEXPLORED = b.comment("Keep legacy asynchronous weapon tickets for unexplored launch chunks. Restart to apply.").define("weaponsTicketUnexplored", true);
+		AUTO_TUNE = b.comment("Single player only: when a world starts, leave the render thread CPU room by itself: C2ME world-generation workers at most half the logical cores minus one (never more than C2ME chose), and the render thread one step above normal priority. Nothing is written to other mods' configs; false: untouched.").define("autoTuneSinglePlayerThreads", true);
 		b.pop();
 		SPEC = b.build();
 	}
@@ -238,6 +239,10 @@ public final class VsAheadConfig {
 
 	public static boolean weaponsFlyWithoutChunks() {
 		try { return WEAPONS_FREE.get(); } catch (IllegalStateException e) { return true; }
+	}
+
+	public static boolean autoTuneSinglePlayerThreads() {
+		try { return AUTO_TUNE.get(); } catch (IllegalStateException e) { return true; }
 	}
 
 	public static boolean weaponsTicketUnexplored() {
