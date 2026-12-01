@@ -1,2 +1,4 @@
 # Raw GPU volumes must never undergo text or line-ending conversion.
 src/main/resources/assets/radaraddon/clouds/*.rgba8 binary
+# Preserve exported benchmark bytes so SHA256SUMS works across Windows/Linux clones.
+docs/ai/evidence/clouds-20261201/** -text

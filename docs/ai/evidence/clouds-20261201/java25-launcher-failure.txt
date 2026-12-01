@@ -1,0 +1,11 @@
+Transition client 37940 D:\CodexBuilds\radar-bench-1129\cloud-1201\runs\20261201-084026-candidate-e4979
+Traceback (most recent call last):
+  File "D:\CodexBuilds\radar-bench-1129\cloud-1201\run.py", line 226, in <module>
+    if __name__=='__main__':sys.exit(main())
+                                     ~~~~^^
+  File "D:\CodexBuilds\radar-bench-1129\cloud-1201\run.py", line 204, in main
+    if args.worker:return worker(args,args.worker)
+                          ~~~~~~^^^^^^^^^^^^^^^^^^
+  File "D:\CodexBuilds\radar-bench-1129\cloud-1201\run.py", line 188, in worker
+    raise RuntimeError(f'Client ended with rc={rc}, session receipt={ (run/"session.txt").is_file() }; see {run}')
+RuntimeError: Client ended with rc=1, session receipt=False; see D:\CodexBuilds\radar-bench-1129\cloud-1201\runs\20261201-084026-candidate-e4979

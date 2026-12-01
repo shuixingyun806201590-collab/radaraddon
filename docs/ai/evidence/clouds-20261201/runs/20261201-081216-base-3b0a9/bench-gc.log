@@ -1,0 +1,464 @@
+[2026-12-01T00:12:19.656+0000][0.027s][info][gc] Using The Z Garbage Collector
+[2026-12-01T00:12:21.561+0000][1.933s][info][gc] GC(0) Major Collection (Metadata GC Threshold)
+[2026-12-01T00:12:21.648+0000][2.019s][info][gc] GC(0) Major Collection (Metadata GC Threshold) 506M(5%)->116M(1%) 0.086s
+[2026-12-01T00:12:23.928+0000][4.299s][info][gc] GC(1) Major Collection (Warmup)
+[2026-12-01T00:12:24.002+0000][4.373s][info][gc] GC(1) Major Collection (Warmup) 1058M(10%)->286M(3%) 0.074s
+[2026-12-01T00:12:26.392+0000][6.763s][info][gc] GC(2) Major Collection (Warmup)
+[2026-12-01T00:12:26.533+0000][6.904s][info][gc] GC(2) Major Collection (Warmup) 2120M(20%)->682M(6%) 0.141s
+[2026-12-01T00:12:28.119+0000][8.490s][info][gc] GC(3) Major Collection (Warmup)
+[2026-12-01T00:12:28.266+0000][8.638s][info][gc] GC(3) Major Collection (Warmup) 3186M(30%)->698M(7%) 0.148s
+[2026-12-01T00:12:32.310+0000][12.681s][info][gc] GC(4) Minor Collection (Allocation Rate)
+[2026-12-01T00:12:33.076+0000][13.447s][info][gc] GC(4) Minor Collection (Allocation Rate) 5136M(49%)->1518M(14%) 0.766s
+[2026-12-01T00:12:35.193+0000][15.564s][info][gc] GC(5) Major Collection (Metadata GC Threshold)
+[2026-12-01T00:12:36.217+0000][16.588s][info][gc] GC(5) Major Collection (Metadata GC Threshold) 4342M(41%)->1376M(13%) 1.024s
+[2026-12-01T00:12:39.842+0000][20.213s][info][gc] GC(6) Major Collection (Metadata GC Threshold)
+[2026-12-01T00:12:41.714+0000][22.085s][info][gc] GC(6) Major Collection (Metadata GC Threshold) 4952M(47%)->3172M(30%) 1.872s
+[2026-12-01T00:12:45.158+0000][25.529s][info][gc] GC(7) Minor Collection (Allocation Rate)
+[2026-12-01T00:12:46.189+0000][26.560s][info][gc] GC(7) Minor Collection (Allocation Rate) 5764M(55%)->1710M(16%) 1.031s
+[2026-12-01T00:12:54.945+0000][35.317s][info][gc] GC(8) Major Collection (Metadata GC Threshold)
+[2026-12-01T00:12:57.784+0000][38.156s][info][gc] GC(9) Minor Collection (Allocation Rate)
+[2026-12-01T00:12:59.154+0000][39.526s][info][gc] Allocation Stall (Worker-ResourceReload-15) 71.282ms
+[2026-12-01T00:12:59.154+0000][39.526s][info][gc] Allocation Stall (Worker-ResourceReload-12) 71.582ms
+[2026-12-01T00:12:59.154+0000][39.526s][info][gc] Allocation Stall (Worker-ResourceReload-29) 71.046ms
+[2026-12-01T00:12:59.154+0000][39.526s][info][gc] Allocation Stall (Worker-ResourceReload-17) 70.950ms
+[2026-12-01T00:12:59.154+0000][39.526s][info][gc] Allocation Stall (Worker-ResourceReload-22) 74.631ms
+[2026-12-01T00:12:59.154+0000][39.526s][info][gc] Allocation Stall (Worker-ResourceReload-16) 72.397ms
+[2026-12-01T00:12:59.154+0000][39.526s][info][gc] Allocation Stall (Worker-ResourceReload-10) 71.742ms
+[2026-12-01T00:12:59.154+0000][39.526s][info][gc] Allocation Stall (Worker-ResourceReload-21) 72.651ms
+[2026-12-01T00:12:59.154+0000][39.526s][info][gc] Allocation Stall (Worker-ResourceReload-11) 74.561ms
+[2026-12-01T00:12:59.154+0000][39.526s][info][gc] Allocation Stall (Worker-ResourceReload-5) 73.711ms
+[2026-12-01T00:12:59.501+0000][39.873s][info][gc] Allocation Stall (Worker-ResourceReload-12) 343.002ms
+[2026-12-01T00:12:59.501+0000][39.873s][info][gc] Allocation Stall (Worker-ResourceReload-10) 342.911ms
+[2026-12-01T00:12:59.501+0000][39.873s][info][gc] Allocation Stall (Worker-ResourceReload-16) 342.966ms
+[2026-12-01T00:12:59.501+0000][39.873s][info][gc] Allocation Stall (Worker-ResourceReload-15) 343.562ms
+[2026-12-01T00:12:59.501+0000][39.873s][info][gc] Allocation Stall (Worker-ResourceReload-21) 342.792ms
+[2026-12-01T00:12:59.501+0000][39.873s][info][gc] Allocation Stall (Render thread) 299.760ms
+[2026-12-01T00:12:59.501+0000][39.873s][info][gc] Allocation Stall (HttpClient-2-Worker-0) 230.014ms
+[2026-12-01T00:12:59.501+0000][39.873s][info][gc] Allocation Stall (Worker-ResourceReload-18) 417.541ms
+[2026-12-01T00:12:59.501+0000][39.873s][info][gc] Allocation Stall (Worker-ResourceReload-25) 417.244ms
+[2026-12-01T00:12:59.501+0000][39.873s][info][gc] Allocation Stall (Worker-ResourceReload-4) 416.962ms
+[2026-12-01T00:12:59.501+0000][39.873s][info][gc] Allocation Stall (Worker-ResourceReload-24) 416.929ms
+[2026-12-01T00:12:59.501+0000][39.873s][info][gc] Allocation Stall (Worker-ResourceReload-6) 416.915ms
+[2026-12-01T00:12:59.501+0000][39.873s][info][gc] Allocation Stall (Worker-ResourceReload-28) 416.781ms
+[2026-12-01T00:12:59.501+0000][39.873s][info][gc] Allocation Stall (Worker-ResourceReload-23) 416.577ms
+[2026-12-01T00:12:59.501+0000][39.873s][info][gc] Allocation Stall (Worker-ResourceReload-2) 416.368ms
+[2026-12-01T00:12:59.501+0000][39.873s][info][gc] Allocation Stall (Worker-ResourceReload-27) 415.912ms
+[2026-12-01T00:12:59.501+0000][39.873s][info][gc] Allocation Stall (Worker-ResourceReload-26) 415.783ms
+[2026-12-01T00:12:59.501+0000][39.873s][info][gc] Allocation Stall (Worker-ResourceReload-14) 415.255ms
+[2026-12-01T00:12:59.501+0000][39.873s][info][gc] Allocation Stall (Worker-ResourceReload-13) 415.123ms
+[2026-12-01T00:12:59.501+0000][39.873s][info][gc] Allocation Stall (Worker-ResourceReload-19) 414.817ms
+[2026-12-01T00:12:59.501+0000][39.873s][info][gc] Allocation Stall (Worker-ResourceReload-3) 414.720ms
+[2026-12-01T00:12:59.501+0000][39.873s][info][gc] Allocation Stall (Worker-ResourceReload-1) 414.412ms
+[2026-12-01T00:12:59.501+0000][39.873s][info][gc] Allocation Stall (Worker-ResourceReload-20) 414.290ms
+[2026-12-01T00:12:59.501+0000][39.873s][info][gc] Allocation Stall (Worker-ResourceReload-9) 413.937ms
+[2026-12-01T00:12:59.501+0000][39.873s][info][gc] Allocation Stall (Worker-ResourceReload-8) 413.529ms
+[2026-12-01T00:12:59.501+0000][39.873s][info][gc] Allocation Stall (Worker-ResourceReload-30) 408.003ms
+[2026-12-01T00:12:59.501+0000][39.873s][info][gc] Allocation Stall (Worker-ResourceReload-0) 413.529ms
+[2026-12-01T00:12:59.501+0000][39.873s][info][gc] Allocation Stall (Worker-ResourceReload-7) 402.672ms
+[2026-12-01T00:12:59.501+0000][39.873s][info][gc] Allocation Stall (JNA Cleaner) 348.219ms
+[2026-12-01T00:12:59.501+0000][39.873s][info][gc] Allocation Stall (Common-Cleaner) 348.158ms
+[2026-12-01T00:12:59.501+0000][39.873s][info][gc] Allocation Stall (Reference Handler) 347.462ms
+[2026-12-01T00:12:59.501+0000][39.873s][info][gc] Allocation Stall (Worker-ResourceReload-29) 346.783ms
+[2026-12-01T00:12:59.501+0000][39.873s][info][gc] Allocation Stall (Worker-ResourceReload-22) 346.640ms
+[2026-12-01T00:12:59.501+0000][39.873s][info][gc] Allocation Stall (Worker-ResourceReload-11) 345.047ms
+[2026-12-01T00:12:59.501+0000][39.873s][info][gc] Allocation Stall (Worker-ResourceReload-5) 345.359ms
+[2026-12-01T00:12:59.501+0000][39.873s][info][gc] Allocation Stall (Worker-ResourceReload-17) 344.128ms
+[2026-12-01T00:12:59.701+0000][40.073s][info][gc] Relocation Stall (C2 CompilerThread6) 0.117ms
+[2026-12-01T00:12:59.701+0000][40.073s][info][gc] Relocation Stall (C2 CompilerThread0) 0.300ms
+[2026-12-01T00:12:59.701+0000][40.073s][info][gc] Relocation Stall (Worker-ResourceReload-7) 0.347ms
+[2026-12-01T00:12:59.701+0000][40.073s][info][gc] Relocation Stall (C2 CompilerThread6) 0.191ms
+[2026-12-01T00:12:59.702+0000][40.073s][info][gc] Relocation Stall (Worker-ResourceReload-7) 0.345ms
+[2026-12-01T00:12:59.702+0000][40.073s][info][gc] Relocation Stall (modloading-worker-0) 0.326ms
+[2026-12-01T00:12:59.702+0000][40.074s][info][gc] Relocation Stall (Worker-ResourceReload-7) 0.184ms
+[2026-12-01T00:12:59.702+0000][40.074s][info][gc] Relocation Stall (Worker-ResourceReload-25) 0.592ms
+[2026-12-01T00:12:59.702+0000][40.074s][info][gc] Relocation Stall (Worker-ResourceReload-13) 1.032ms
+[2026-12-01T00:12:59.703+0000][40.075s][info][gc] Relocation Stall (C2 CompilerThread6) 1.387ms
+[2026-12-01T00:12:59.703+0000][40.075s][info][gc] Relocation Stall (C2 CompilerThread7) 0.875ms
+[2026-12-01T00:12:59.703+0000][40.075s][info][gc] Relocation Stall (C2 CompilerThread5) 1.268ms
+[2026-12-01T00:12:59.703+0000][40.075s][info][gc] Allocation Stall (Render thread) 77.687ms
+[2026-12-01T00:12:59.704+0000][40.075s][info][gc] Allocation Stall (Worker-ResourceReload-28) 94.779ms
+[2026-12-01T00:12:59.704+0000][40.075s][info][gc] Relocation Stall (C2 CompilerThread0) 2.324ms
+[2026-12-01T00:12:59.704+0000][40.075s][info][gc] Relocation Stall (Worker-ResourceReload-23) 0.853ms
+[2026-12-01T00:12:59.704+0000][40.075s][info][gc] Allocation Stall (Worker-ResourceReload-16) 89.584ms
+[2026-12-01T00:12:59.704+0000][40.075s][info][gc] Relocation Stall (Worker-ResourceReload-29) 0.108ms
+[2026-12-01T00:12:59.704+0000][40.076s][info][gc] Relocation Stall (Worker-ResourceReload-4) 0.222ms
+[2026-12-01T00:12:59.704+0000][40.076s][info][gc] Allocation Stall (Worker-ResourceReload-29) 89.939ms
+[2026-12-01T00:12:59.704+0000][40.076s][info][gc] Relocation Stall (Worker-ResourceReload-2) 0.184ms
+[2026-12-01T00:12:59.704+0000][40.076s][info][gc] Relocation Stall (Worker-ResourceReload-11) 1.809ms
+[2026-12-01T00:12:59.704+0000][40.076s][info][gc] Relocation Stall (Worker-ResourceReload-27) 2.205ms
+[2026-12-01T00:12:59.704+0000][40.076s][info][gc] Allocation Stall (Worker-ResourceReload-2) 95.096ms
+[2026-12-01T00:12:59.704+0000][40.076s][info][gc] Allocation Stall (Worker-ResourceReload-4) 89.233ms
+[2026-12-01T00:12:59.704+0000][40.076s][info][gc] Relocation Stall (Worker-ResourceReload-26) 0.644ms
+[2026-12-01T00:12:59.704+0000][40.076s][info][gc] Relocation Stall (Worker-ResourceReload-30) 0.648ms
+[2026-12-01T00:12:59.704+0000][40.076s][info][gc] Relocation Stall (Worker-ResourceReload-19) 0.814ms
+[2026-12-01T00:12:59.705+0000][40.076s][info][gc] Allocation Stall (Worker-ResourceReload-26) 88.996ms
+[2026-12-01T00:12:59.705+0000][40.076s][info][gc] Relocation Stall (C2 CompilerThread7) 0.779ms
+[2026-12-01T00:12:59.705+0000][40.076s][info][gc] Relocation Stall (C2 CompilerThread5) 0.758ms
+[2026-12-01T00:12:59.705+0000][40.076s][info][gc] Relocation Stall (Worker-ResourceReload-20) 0.915ms
+[2026-12-01T00:12:59.705+0000][40.076s][info][gc] Allocation Stall (Worker-ResourceReload-27) 95.817ms
+[2026-12-01T00:12:59.705+0000][40.076s][info][gc] Allocation Stall (Worker-ResourceReload-30) 30.040ms
+[2026-12-01T00:12:59.705+0000][40.076s][info][gc] Relocation Stall (Worker-ResourceReload-18) 0.826ms
+[2026-12-01T00:12:59.705+0000][40.076s][info][gc] Allocation Stall (Worker-ResourceReload-19) 89.668ms
+[2026-12-01T00:12:59.705+0000][40.076s][info][gc] Relocation Stall (modloading-worker-0) 2.649ms
+[2026-12-01T00:12:59.705+0000][40.076s][info][gc] Allocation Stall (Worker-ResourceReload-20) 90.912ms
+[2026-12-01T00:12:59.705+0000][40.076s][info][gc] Allocation Stall (Worker-ResourceReload-18) 89.639ms
+[2026-12-01T00:12:59.705+0000][40.076s][info][gc] Relocation Stall (Worker-ResourceReload-0) 1.330ms
+[2026-12-01T00:12:59.705+0000][40.077s][info][gc] Relocation Stall (Worker-ResourceReload-25) 2.505ms
+[2026-12-01T00:12:59.705+0000][40.077s][info][gc] Relocation Stall (Worker-ResourceReload-14) 1.218ms
+[2026-12-01T00:12:59.705+0000][40.077s][info][gc] Relocation Stall (Worker-ResourceReload-13) 1.448ms
+[2026-12-01T00:12:59.705+0000][40.077s][info][gc] Relocation Stall (Worker-ResourceReload-8) 1.190ms
+[2026-12-01T00:12:59.705+0000][40.077s][info][gc] Allocation Stall (Worker-ResourceReload-25) 96.375ms
+[2026-12-01T00:12:59.705+0000][40.077s][info][gc] Relocation Stall (Worker-ResourceReload-1) 1.461ms
+[2026-12-01T00:12:59.705+0000][40.077s][info][gc] Relocation Stall (Worker-ResourceReload-15) 2.188ms
+[2026-12-01T00:12:59.705+0000][40.077s][info][gc] Relocation Stall (Worker-ResourceReload-10) 1.199ms
+[2026-12-01T00:12:59.705+0000][40.077s][info][gc] Relocation Stall (Worker-ResourceReload-6) 1.339ms
+[2026-12-01T00:12:59.705+0000][40.077s][info][gc] Relocation Stall (Worker-ResourceReload-21) 1.494ms
+[2026-12-01T00:12:59.705+0000][40.077s][info][gc] Relocation Stall (Worker-ResourceReload-9) 1.444ms
+[2026-12-01T00:12:59.705+0000][40.077s][info][gc] Allocation Stall (Worker-ResourceReload-14) 90.070ms
+[2026-12-01T00:12:59.705+0000][40.077s][info][gc] Allocation Stall (Worker-ResourceReload-1) 93.607ms
+[2026-12-01T00:12:59.705+0000][40.077s][info][gc] Relocation Stall (C2 CompilerThread6) 1.491ms
+[2026-12-01T00:12:59.705+0000][40.077s][info][gc] Relocation Stall (Worker-ResourceReload-5) 1.612ms
+[2026-12-01T00:12:59.705+0000][40.077s][info][gc] Allocation Stall (Worker-ResourceReload-15) 90.785ms
+[2026-12-01T00:12:59.705+0000][40.077s][info][gc] Relocation Stall (Worker-ResourceReload-12) 1.565ms
+[2026-12-01T00:12:59.705+0000][40.077s][info][gc] Allocation Stall (Worker-ResourceReload-6) 90.521ms
+[2026-12-01T00:12:59.705+0000][40.077s][info][gc] Relocation Stall (Worker-ResourceReload-22) 1.733ms
+[2026-12-01T00:12:59.705+0000][40.077s][info][gc] Relocation Stall (Worker-ResourceReload-3) 1.654ms
+[2026-12-01T00:12:59.705+0000][40.077s][info][gc] Allocation Stall (Worker-ResourceReload-21) 94.590ms
+[2026-12-01T00:12:59.705+0000][40.077s][info][gc] Allocation Stall (Worker-ResourceReload-9) 92.331ms
+[2026-12-01T00:12:59.706+0000][40.077s][info][gc] Allocation Stall (Worker-ResourceReload-5) 92.231ms
+[2026-12-01T00:12:59.706+0000][40.077s][info][gc] Allocation Stall (Worker-ResourceReload-3) 96.847ms
+[2026-12-01T00:12:59.706+0000][40.077s][info][gc] Relocation Stall (Worker-ResourceReload-24) 1.958ms
+[2026-12-01T00:12:59.706+0000][40.077s][info][gc] Relocation Stall (Worker-ResourceReload-17) 2.011ms
+[2026-12-01T00:12:59.706+0000][40.077s][info][gc] Allocation Stall (Worker-ResourceReload-24) 96.529ms
+[2026-12-01T00:12:59.711+0000][40.082s][info][gc] Relocation Stall (Worker-ResourceReload-28) 7.052ms
+[2026-12-01T00:12:59.711+0000][40.082s][info][gc] Allocation Stall (Worker-ResourceReload-23) 96.522ms
+[2026-12-01T00:12:59.711+0000][40.083s][info][gc] Allocation Stall (Worker-ResourceReload-11) 102.154ms
+[2026-12-01T00:12:59.711+0000][40.083s][info][gc] Allocation Stall (Worker-ResourceReload-0) 100.682ms
+[2026-12-01T00:12:59.711+0000][40.083s][info][gc] Allocation Stall (Worker-ResourceReload-13) 102.505ms
+[2026-12-01T00:12:59.711+0000][40.083s][info][gc] Allocation Stall (Worker-ResourceReload-8) 95.792ms
+[2026-12-01T00:12:59.711+0000][40.083s][info][gc] Allocation Stall (Worker-ResourceReload-10) 95.652ms
+[2026-12-01T00:12:59.712+0000][40.084s][info][gc] Allocation Stall (Worker-ResourceReload-12) 97.991ms
+[2026-12-01T00:12:59.715+0000][40.087s][info][gc] Allocation Stall (Worker-ResourceReload-22) 103.387ms
+[2026-12-01T00:12:59.731+0000][40.103s][info][gc] Allocation Stall (Worker-ResourceReload-17) 121.985ms
+[2026-12-01T00:13:00.156+0000][40.527s][info][gc] GC(9) Minor Collection (Allocation Rate) 6334M(60%)->10548M(100%) 2.371s
+[2026-12-01T00:13:00.156+0000][40.527s][info][gc] GC(10) Minor Collection (Allocation Stall)
+[2026-12-01T00:13:00.857+0000][41.229s][info][gc] Allocation Stall (DH-Log Ticker Thread[0]) 454.829ms
+[2026-12-01T00:13:00.857+0000][41.229s][info][gc] Allocation Stall (HttpClient-2-Worker-0) 700.500ms
+[2026-12-01T00:13:00.857+0000][41.229s][info][gc] Allocation Stall (HttpClient-1-SelectorManager) 531.799ms
+[2026-12-01T00:13:00.857+0000][41.229s][info][gc] Allocation Stall (pool-2-thread-1) 684.706ms
+[2026-12-01T00:13:00.857+0000][41.229s][info][gc] Allocation Stall (JEI Config File Watcher) 220.799ms
+[2026-12-01T00:13:00.857+0000][41.229s][info][gc] Allocation Stall (Worker-ResourceReload-23) 758.634ms
+[2026-12-01T00:13:00.857+0000][41.229s][info][gc] Allocation Stall (ControlCraft-ControlChairClientInput) 700.813ms
+[2026-12-01T00:13:00.857+0000][41.229s][info][gc] Allocation Stall (Worker-ResourceReload-0) 748.791ms
+[2026-12-01T00:13:00.857+0000][41.229s][info][gc] Allocation Stall (Worker-ResourceReload-29) 749.655ms
+[2026-12-01T00:13:00.857+0000][41.229s][info][gc] Allocation Stall (Worker-ResourceReload-4) 750.965ms
+[2026-12-01T00:13:00.857+0000][41.229s][info][gc] Allocation Stall (Worker-ResourceReload-20) 750.707ms
+[2026-12-01T00:13:00.857+0000][41.229s][info][gc] Allocation Stall (Worker-ResourceReload-2) 751.129ms
+[2026-12-01T00:13:00.857+0000][41.229s][info][gc] Allocation Stall (Worker-ResourceReload-30) 750.974ms
+[2026-12-01T00:13:00.857+0000][41.229s][info][gc] Allocation Stall (Worker-ResourceReload-10) 752.217ms
+[2026-12-01T00:13:00.857+0000][41.229s][info][gc] Allocation Stall (Worker-ResourceReload-8) 752.982ms
+[2026-12-01T00:13:00.857+0000][41.229s][info][gc] Allocation Stall (Worker-ResourceReload-18) 752.539ms
+[2026-12-01T00:13:00.857+0000][41.229s][info][gc] Allocation Stall (Worker-ResourceReload-14) 753.404ms
+[2026-12-01T00:13:00.857+0000][41.229s][info][gc] Allocation Stall (Worker-ResourceReload-24) 753.225ms
+[2026-12-01T00:13:00.857+0000][41.229s][info][gc] Allocation Stall (Worker-ResourceReload-11) 753.891ms
+[2026-12-01T00:13:00.857+0000][41.229s][info][gc] Allocation Stall (Worker-ResourceReload-19) 756.071ms
+[2026-12-01T00:13:00.857+0000][41.229s][info][gc] Allocation Stall (Worker-ResourceReload-3) 757.430ms
+[2026-12-01T00:13:00.857+0000][41.229s][info][gc] Allocation Stall (Worker-ResourceReload-16) 757.282ms
+[2026-12-01T00:13:00.857+0000][41.229s][info][gc] Allocation Stall (Worker-ResourceReload-9) 758.295ms
+[2026-12-01T00:13:00.857+0000][41.229s][info][gc] Allocation Stall (Worker-ResourceReload-17) 757.559ms
+[2026-12-01T00:13:00.857+0000][41.229s][info][gc] Allocation Stall (Worker-ResourceReload-25) 758.317ms
+[2026-12-01T00:13:00.857+0000][41.229s][info][gc] Allocation Stall (Worker-ResourceReload-28) 758.336ms
+[2026-12-01T00:13:00.857+0000][41.229s][info][gc] Allocation Stall (Worker-ResourceReload-12) 759.646ms
+[2026-12-01T00:13:00.857+0000][41.229s][info][gc] Allocation Stall (Worker-ResourceReload-27) 758.356ms
+[2026-12-01T00:13:00.857+0000][41.229s][info][gc] Allocation Stall (Render thread) 759.408ms
+[2026-12-01T00:13:00.857+0000][41.229s][info][gc] Allocation Stall (Worker-ResourceReload-15) 758.386ms
+[2026-12-01T00:13:00.857+0000][41.229s][info][gc] Allocation Stall (Worker-ResourceReload-26) 758.669ms
+[2026-12-01T00:13:00.857+0000][41.229s][info][gc] Allocation Stall (Worker-ResourceReload-5) 758.419ms
+[2026-12-01T00:13:00.857+0000][41.229s][info][gc] Allocation Stall (Worker-ResourceReload-7) 758.925ms
+[2026-12-01T00:13:00.857+0000][41.229s][info][gc] Allocation Stall (Worker-ResourceReload-6) 758.656ms
+[2026-12-01T00:13:00.857+0000][41.229s][info][gc] Allocation Stall (Worker-ResourceReload-13) 758.446ms
+[2026-12-01T00:13:00.857+0000][41.229s][info][gc] Allocation Stall (Worker-ResourceReload-1) 758.460ms
+[2026-12-01T00:13:00.857+0000][41.229s][info][gc] Allocation Stall (Worker-ResourceReload-21) 758.526ms
+[2026-12-01T00:13:00.857+0000][41.229s][info][gc] Allocation Stall (Worker-ResourceReload-22) 758.576ms
+[2026-12-01T00:13:01.074+0000][41.446s][info][gc] Allocation Stall (Worker-ResourceReload-12) 137.345ms
+[2026-12-01T00:13:01.074+0000][41.446s][info][gc] Allocation Stall (Worker-ResourceReload-2) 137.198ms
+[2026-12-01T00:13:01.074+0000][41.446s][info][gc] Allocation Stall (Worker-ResourceReload-25) 134.960ms
+[2026-12-01T00:13:01.074+0000][41.446s][info][gc] Allocation Stall (Worker-ResourceReload-29) 130.675ms
+[2026-12-01T00:13:01.074+0000][41.446s][info][gc] Allocation Stall (Worker-ResourceReload-14) 129.962ms
+[2026-12-01T00:13:01.074+0000][41.446s][info][gc] Relocation Stall (Worker-ResourceReload-18) 0.257ms
+[2026-12-01T00:13:01.074+0000][41.446s][info][gc] Relocation Stall (Worker-ResourceReload-16) 0.303ms
+[2026-12-01T00:13:01.074+0000][41.446s][info][gc] Relocation Stall (Worker-ResourceReload-19) 0.210ms
+[2026-12-01T00:13:01.074+0000][41.446s][info][gc] Relocation Stall (Worker-ResourceReload-6) 0.305ms
+[2026-12-01T00:13:01.074+0000][41.446s][info][gc] Relocation Stall (Worker-ResourceReload-13) 0.198ms
+[2026-12-01T00:13:01.074+0000][41.446s][info][gc] Allocation Stall (Worker-ResourceReload-1) 129.877ms
+[2026-12-01T00:13:01.074+0000][41.446s][info][gc] Relocation Stall (Worker-ResourceReload-23) 0.210ms
+[2026-12-01T00:13:01.074+0000][41.446s][info][gc] Relocation Stall (Worker-ResourceReload-10) 0.264ms
+[2026-12-01T00:13:01.074+0000][41.446s][info][gc] Relocation Stall (Worker-ResourceReload-4) 0.274ms
+[2026-12-01T00:13:01.074+0000][41.446s][info][gc] Relocation Stall (Worker-ResourceReload-3) 0.239ms
+[2026-12-01T00:13:01.074+0000][41.446s][info][gc] Allocation Stall (Worker-ResourceReload-24) 129.514ms
+[2026-12-01T00:13:01.074+0000][41.446s][info][gc] Relocation Stall (Worker-ResourceReload-8) 0.308ms
+[2026-12-01T00:13:01.075+0000][41.446s][info][gc] Allocation Stall (Worker-ResourceReload-13) 136.888ms
+[2026-12-01T00:13:01.075+0000][41.446s][info][gc] Allocation Stall (Worker-ResourceReload-26) 128.554ms
+[2026-12-01T00:13:01.075+0000][41.446s][info][gc] Allocation Stall (Worker-ResourceReload-23) 136.599ms
+[2026-12-01T00:13:01.075+0000][41.446s][info][gc] Relocation Stall (Worker-ResourceReload-7) 0.489ms
+[2026-12-01T00:13:01.075+0000][41.446s][info][gc] Relocation Stall (Worker-ResourceReload-30) 0.494ms
+[2026-12-01T00:13:01.075+0000][41.446s][info][gc] Relocation Stall (Worker-ResourceReload-11) 0.545ms
+[2026-12-01T00:13:01.075+0000][41.446s][info][gc] Allocation Stall (Worker-ResourceReload-27) 127.884ms
+[2026-12-01T00:13:01.075+0000][41.446s][info][gc] Relocation Stall (Worker-ResourceReload-22) 0.470ms
+[2026-12-01T00:13:01.075+0000][41.446s][info][gc] Relocation Stall (Worker-ResourceReload-16) 0.390ms
+[2026-12-01T00:13:01.075+0000][41.446s][info][gc] Relocation Stall (Worker-ResourceReload-21) 0.363ms
+[2026-12-01T00:13:01.075+0000][41.446s][info][gc] Allocation Stall (Worker-ResourceReload-8) 134.394ms
+[2026-12-01T00:13:01.075+0000][41.446s][info][gc] Relocation Stall (Worker-ResourceReload-28) 0.204ms
+[2026-12-01T00:13:01.075+0000][41.447s][info][gc] Relocation Stall (Worker-ResourceReload-12) 0.738ms
+[2026-12-01T00:13:01.075+0000][41.447s][info][gc] Allocation Stall (Worker-ResourceReload-20) 126.043ms
+[2026-12-01T00:13:01.075+0000][41.447s][info][gc] Relocation Stall (Worker-ResourceReload-18) 0.579ms
+[2026-12-01T00:13:01.075+0000][41.447s][info][gc] Relocation Stall (Worker-ResourceReload-4) 0.266ms
+[2026-12-01T00:13:01.075+0000][41.447s][info][gc] Allocation Stall (Worker-ResourceReload-30) 131.595ms
+[2026-12-01T00:13:01.075+0000][41.447s][info][gc] Relocation Stall (Worker-ResourceReload-9) 0.285ms
+[2026-12-01T00:13:01.075+0000][41.447s][info][gc] Relocation Stall (Worker-ResourceReload-17) 0.642ms
+[2026-12-01T00:13:01.075+0000][41.447s][info][gc] Allocation Stall (C1 CompilerThread4) 111.723ms
+[2026-12-01T00:13:01.075+0000][41.447s][info][gc] Relocation Stall (Worker-ResourceReload-10) 0.532ms
+[2026-12-01T00:13:01.075+0000][41.447s][info][gc] Allocation Stall (Worker-ResourceReload-21) 129.199ms
+[2026-12-01T00:13:01.075+0000][41.447s][info][gc] Relocation Stall (Worker-ResourceReload-0) 0.411ms
+[2026-12-01T00:13:01.075+0000][41.447s][info][gc] Allocation Stall (Render thread) 72.225ms
+[2026-12-01T00:13:01.075+0000][41.447s][info][gc] Relocation Stall (Worker-ResourceReload-26) 0.394ms
+[2026-12-01T00:13:01.075+0000][41.447s][info][gc] Relocation Stall (Worker-ResourceReload-6) 0.808ms
+[2026-12-01T00:13:01.076+0000][41.447s][info][gc] Allocation Stall (Worker-ResourceReload-27) 0.040ms
+[2026-12-01T00:13:01.076+0000][41.447s][info][gc] Allocation Stall (Worker-ResourceReload-4) 138.770ms
+[2026-12-01T00:13:01.076+0000][41.447s][info][gc] Relocation Stall (Worker-ResourceReload-17) 0.333ms
+[2026-12-01T00:13:01.076+0000][41.447s][info][gc] Relocation Stall (Worker-ResourceReload-13) 0.609ms
+[2026-12-01T00:13:01.076+0000][41.447s][info][gc] Relocation Stall (Worker-ResourceReload-7) 0.646ms
+[2026-12-01T00:13:01.076+0000][41.447s][info][gc] Allocation Stall (Worker-ResourceReload-10) 138.682ms
+[2026-12-01T00:13:01.076+0000][41.447s][info][gc] Relocation Stall (Worker-ResourceReload-15) 0.683ms
+[2026-12-01T00:13:01.076+0000][41.447s][info][gc] Allocation Stall (Worker-ResourceReload-0) 128.350ms
+[2026-12-01T00:13:01.076+0000][41.448s][info][gc] Relocation Stall (Worker-ResourceReload-28) 0.587ms
+[2026-12-01T00:13:01.076+0000][41.448s][info][gc] Allocation Stall (Worker-ResourceReload-6) 139.682ms
+[2026-12-01T00:13:01.076+0000][41.448s][info][gc] Allocation Stall (Worker-ResourceReload-17) 136.276ms
+[2026-12-01T00:13:01.076+0000][41.448s][info][gc] Relocation Stall (Worker-ResourceReload-29) 1.838ms
+[2026-12-01T00:13:01.076+0000][41.448s][info][gc] Relocation Stall (Worker-ResourceReload-19) 1.785ms
+[2026-12-01T00:13:01.076+0000][41.448s][info][gc] Allocation Stall (Worker-ResourceReload-7) 136.190ms
+[2026-12-01T00:13:01.076+0000][41.448s][info][gc] Relocation Stall (Worker-ResourceReload-20) 0.828ms
+[2026-12-01T00:13:01.076+0000][41.448s][info][gc] Relocation Stall (Worker-ResourceReload-16) 1.153ms
+[2026-12-01T00:13:01.076+0000][41.448s][info][gc] Relocation Stall (Worker-ResourceReload-12) 0.877ms
+[2026-12-01T00:13:01.076+0000][41.448s][info][gc] Allocation Stall (Worker-ResourceReload-15) 125.730ms
+[2026-12-01T00:13:01.076+0000][41.448s][info][gc] Relocation Stall (Worker-ResourceReload-18) 0.904ms
+[2026-12-01T00:13:01.076+0000][41.448s][info][gc] Allocation Stall (Worker-ResourceReload-28) 130.092ms
+[2026-12-01T00:13:01.077+0000][41.448s][info][gc] Relocation Stall (Worker-ResourceReload-24) 2.053ms
+[2026-12-01T00:13:01.077+0000][41.449s][info][gc] Relocation Stall (Worker-ResourceReload-9) 1.298ms
+[2026-12-01T00:13:01.077+0000][41.449s][info][gc] Allocation Stall (Worker-ResourceReload-19) 138.783ms
+[2026-12-01T00:13:01.077+0000][41.449s][info][gc] Relocation Stall (Worker-ResourceReload-11) 1.921ms
+[2026-12-01T00:13:01.077+0000][41.449s][info][gc] Relocation Stall (Worker-ResourceReload-22) 1.862ms
+[2026-12-01T00:13:01.077+0000][41.449s][info][gc] Relocation Stall (Worker-ResourceReload-3) 2.287ms
+[2026-12-01T00:13:01.077+0000][41.449s][info][gc] Relocation Stall (Worker-ResourceReload-2) 2.676ms
+[2026-12-01T00:13:01.077+0000][41.449s][info][gc] Allocation Stall (Worker-ResourceReload-16) 141.596ms
+[2026-12-01T00:13:01.077+0000][41.449s][info][gc] Relocation Stall (Worker-ResourceReload-23) 2.128ms
+[2026-12-01T00:13:01.078+0000][41.449s][info][gc] Allocation Stall (Worker-ResourceReload-18) 141.183ms
+[2026-12-01T00:13:01.078+0000][41.449s][info][gc] Allocation Stall (Worker-ResourceReload-9) 130.401ms
+[2026-12-01T00:13:01.078+0000][41.450s][info][gc] Allocation Stall (Worker-ResourceReload-11) 135.754ms
+[2026-12-01T00:13:01.078+0000][41.450s][info][gc] Relocation Stall (Worker-ResourceReload-25) 4.045ms
+[2026-12-01T00:13:01.078+0000][41.450s][info][gc] Allocation Stall (Worker-ResourceReload-22) 133.568ms
+[2026-12-01T00:13:01.078+0000][41.450s][info][gc] Allocation Stall (Worker-ResourceReload-3) 139.197ms
+[2026-12-01T00:13:01.080+0000][41.452s][info][gc] Relocation Stall (Worker-ResourceReload-5) 5.304ms
+[2026-12-01T00:13:01.080+0000][41.452s][info][gc] Allocation Stall (Worker-ResourceReload-5) 126.094ms
+[2026-12-01T00:13:01.493+0000][41.865s][info][gc] GC(10) Minor Collection (Allocation Stall) 10548M(100%)->5278M(50%) 1.338s
+[2026-12-01T00:13:01.511+0000][41.883s][info][gc] GC(11) Minor Collection (Allocation Rate)
+[2026-12-01T00:13:02.105+0000][42.477s][info][gc] GC(11) Minor Collection (Allocation Rate) 5282M(50%)->4486M(43%) 0.594s
+[2026-12-01T00:13:02.106+0000][42.477s][info][gc] GC(8) Major Collection (Metadata GC Threshold) 5536M(52%)->4486M(43%) 7.160s
+[2026-12-01T00:13:02.117+0000][42.488s][info][gc] GC(12) Major Collection (Allocation Rate)
+[2026-12-01T00:13:02.470+0000][42.842s][info][gc] GC(13) Minor Collection (Allocation Rate)
+[2026-12-01T00:13:02.547+0000][42.918s][info][gc] GC(13) Minor Collection (Allocation Rate) 4632M(44%)->4342M(41%) 0.077s
+[2026-12-01T00:13:02.794+0000][43.165s][info][gc] GC(14) Minor Collection (Allocation Rate)
+[2026-12-01T00:13:02.906+0000][43.278s][info][gc] GC(14) Minor Collection (Allocation Rate) 4634M(44%)->4466M(42%) 0.113s
+[2026-12-01T00:13:03.341+0000][43.713s][info][gc] GC(15) Minor Collection (Allocation Rate)
+[2026-12-01T00:13:03.588+0000][43.960s][info][gc] GC(15) Minor Collection (Allocation Rate) 5050M(48%)->4658M(44%) 0.247s
+[2026-12-01T00:13:03.989+0000][44.360s][info][gc] GC(16) Minor Collection (Allocation Rate)
+[2026-12-01T00:13:04.156+0000][44.528s][info][gc] GC(16) Minor Collection (Allocation Rate) 5216M(49%)->4728M(45%) 0.167s
+[2026-12-01T00:13:05.381+0000][45.752s][info][gc] GC(17) Minor Collection (Allocation Rate)
+[2026-12-01T00:13:05.528+0000][45.899s][info][gc] GC(17) Minor Collection (Allocation Rate) 6184M(59%)->4588M(43%) 0.147s
+[2026-12-01T00:13:06.354+0000][46.725s][info][gc] GC(18) Minor Collection (Allocation Rate)
+[2026-12-01T00:13:06.706+0000][47.078s][info][gc] GC(18) Minor Collection (Allocation Rate) 5662M(54%)->5024M(48%) 0.353s
+[2026-12-01T00:13:08.220+0000][48.592s][info][gc] GC(12) Major Collection (Allocation Rate) 4490M(43%)->6570M(62%) 6.103s
+[2026-12-01T00:13:09.567+0000][49.938s][info][gc] GC(19) Minor Collection (Allocation Rate)
+[2026-12-01T00:13:10.225+0000][50.597s][info][gc] GC(19) Minor Collection (Allocation Rate) 7482M(71%)->5076M(48%) 0.658s
+[2026-12-01T00:13:11.483+0000][51.854s][info][gc] GC(20) Minor Collection (Allocation Rate)
+[2026-12-01T00:13:12.129+0000][52.501s][info][gc] GC(20) Minor Collection (Allocation Rate) 5910M(56%)->5158M(49%) 0.647s
+[2026-12-01T00:13:29.097+0000][69.468s][info][gc] GC(21) Minor Collection (Allocation Rate)
+[2026-12-01T00:13:29.822+0000][70.193s][info][gc] GC(21) Minor Collection (Allocation Rate) 5988M(57%)->5574M(53%) 0.726s
+[2026-12-01T00:13:30.456+0000][70.827s][info][gc] GC(22) Major Collection (Allocation Rate)
+[2026-12-01T00:13:30.823+0000][71.194s][info][gc] GC(23) Minor Collection (Allocation Rate)
+[2026-12-01T00:13:31.000+0000][71.371s][info][gc] GC(23) Minor Collection (Allocation Rate) 6898M(65%)->5662M(54%) 0.178s
+[2026-12-01T00:13:35.725+0000][76.096s][info][gc] GC(24) Minor Collection (Allocation Rate)
+[2026-12-01T00:13:35.975+0000][76.347s][info][gc] GC(24) Minor Collection (Allocation Rate) 9704M(92%)->5022M(48%) 0.250s
+[2026-12-01T00:13:36.420+0000][76.791s][info][gc] GC(22) Major Collection (Allocation Rate) 5980M(57%)->4476M(42%) 5.965s
+[2026-12-01T00:13:37.569+0000][77.940s][info][gc] GC(25) Minor Collection (Allocation Rate)
+[2026-12-01T00:13:37.878+0000][78.250s][info][gc] GC(25) Minor Collection (Allocation Rate) 5566M(53%)->3548M(34%) 0.309s
+[2026-12-01T00:13:40.641+0000][81.012s][info][gc] GC(26) Minor Collection (Allocation Rate)
+[2026-12-01T00:13:41.480+0000][81.852s][info][gc] GC(26) Minor Collection (Allocation Rate) 5752M(55%)->3922M(37%) 0.840s
+[2026-12-01T00:13:45.979+0000][86.350s][info][gc] GC(27) Minor Collection (Allocation Rate)
+[2026-12-01T00:13:47.880+0000][88.252s][info][gc] GC(27) Minor Collection (Allocation Rate) 7100M(67%)->5978M(57%) 1.901s
+[2026-12-01T00:13:48.709+0000][89.080s][info][gc] GC(28) Minor Collection (Allocation Rate)
+[2026-12-01T00:13:49.781+0000][90.153s][info][gc] GC(28) Minor Collection (Allocation Rate) 6690M(63%)->5436M(52%) 1.072s
+[2026-12-01T00:13:50.317+0000][90.688s][info][gc] GC(29) Major Collection (Allocation Rate)
+[2026-12-01T00:13:51.340+0000][91.712s][info][gc] GC(30) Minor Collection (Allocation Rate)
+[2026-12-01T00:13:51.615+0000][91.987s][info][gc] GC(30) Minor Collection (Allocation Rate) 5804M(55%)->4492M(43%) 0.275s
+[2026-12-01T00:13:53.589+0000][93.960s][info][gc] GC(29) Major Collection (Allocation Rate) 6090M(58%)->5278M(50%) 3.272s
+[2026-12-01T00:13:53.994+0000][94.365s][info][gc] GC(31) Minor Collection (Allocation Rate)
+[2026-12-01T00:13:54.378+0000][94.749s][info][gc] GC(31) Minor Collection (Allocation Rate) 5456M(52%)->3964M(38%) 0.384s
+[2026-12-01T00:13:59.764+0000][100.135s][info][gc] GC(32) Minor Collection (Allocation Rate)
+[2026-12-01T00:14:00.312+0000][100.684s][info][gc] GC(32) Minor Collection (Allocation Rate) 6628M(63%)->4116M(39%) 0.548s
+[2026-12-01T00:14:04.151+0000][104.522s][info][gc] GC(33) Minor Collection (Allocation Rate)
+[2026-12-01T00:14:04.926+0000][105.298s][info][gc] GC(33) Minor Collection (Allocation Rate) 6056M(57%)->4472M(42%) 0.776s
+[2026-12-01T00:14:11.100+0000][111.470s][info][gc] GC(34) Minor Collection (Allocation Rate)
+[2026-12-01T00:14:12.333+0000][112.704s][info][gc] GC(34) Minor Collection (Allocation Rate) 7516M(71%)->4818M(46%) 1.234s
+[2026-12-01T00:14:17.979+0000][118.350s][info][gc] GC(35) Minor Collection (Allocation Rate)
+[2026-12-01T00:14:18.937+0000][119.309s][info][gc] GC(35) Minor Collection (Allocation Rate) 7684M(73%)->5728M(54%) 0.959s
+[2026-12-01T00:14:20.702+0000][121.073s][info][gc] GC(36) Minor Collection (Allocation Rate)
+[2026-12-01T00:14:22.228+0000][122.599s][info][gc] GC(36) Minor Collection (Allocation Rate) 8292M(79%)->7188M(68%) 1.526s
+[2026-12-01T00:14:22.609+0000][122.980s][info][gc] GC(37) Minor Collection (Allocation Rate)
+[2026-12-01T00:14:23.415+0000][123.787s][info][gc] GC(37) Minor Collection (Allocation Rate) 7546M(72%)->6158M(58%) 0.807s
+[2026-12-01T00:14:23.962+0000][124.334s][info][gc] GC(38) Major Collection (Allocation Rate)
+[2026-12-01T00:14:26.118+0000][126.489s][info][gc] GC(39) Minor Collection (Allocation Rate)
+[2026-12-01T00:14:26.563+0000][126.935s][info][gc] GC(39) Minor Collection (Allocation Rate) 6346M(60%)->5920M(56%) 0.445s
+[2026-12-01T00:14:27.815+0000][128.186s][info][gc] GC(40) Minor Collection (Allocation Rate)
+[2026-12-01T00:14:28.025+0000][128.397s][info][gc] GC(40) Minor Collection (Allocation Rate) 6508M(62%)->6100M(58%) 0.211s
+[2026-12-01T00:14:28.681+0000][129.052s][info][gc] GC(41) Minor Collection (Allocation Rate)
+[2026-12-01T00:14:28.830+0000][129.202s][info][gc] GC(41) Minor Collection (Allocation Rate) 6588M(62%)->6196M(59%) 0.150s
+[2026-12-01T00:14:29.774+0000][130.145s][info][gc] GC(42) Minor Collection (Allocation Rate)
+[2026-12-01T00:14:30.046+0000][130.417s][info][gc] GC(42) Minor Collection (Allocation Rate) 7468M(71%)->6410M(61%) 0.272s
+[2026-12-01T00:14:33.752+0000][134.124s][info][gc] GC(38) Major Collection (Allocation Rate) 6754M(64%)->7984M(76%) 9.790s
+[2026-12-01T00:14:33.810+0000][134.181s][info][gc] GC(43) Minor Collection (Allocation Rate)
+[2026-12-01T00:14:34.406+0000][134.777s][info][gc] GC(43) Minor Collection (Allocation Rate) 8072M(77%)->6650M(63%) 0.596s
+[2026-12-01T00:14:36.171+0000][136.542s][info][gc] GC(44) Minor Collection (Allocation Rate)
+[2026-12-01T00:14:37.032+0000][137.404s][info][gc] GC(44) Minor Collection (Allocation Rate) 8316M(79%)->6948M(66%) 0.862s
+[2026-12-01T00:14:37.930+0000][138.301s][info][gc] GC(45) Minor Collection (Allocation Rate)
+[2026-12-01T00:14:38.372+0000][138.744s][info][gc] GC(45) Minor Collection (Allocation Rate) 7664M(73%)->6578M(62%) 0.443s
+[2026-12-01T00:14:39.710+0000][140.081s][info][gc] GC(46) Minor Collection (Allocation Rate)
+[2026-12-01T00:14:40.252+0000][140.624s][info][gc] GC(46) Minor Collection (Allocation Rate) 7858M(74%)->6484M(61%) 0.543s
+[2026-12-01T00:14:43.312+0000][143.684s][info][gc] GC(47) Major Collection (Allocation Rate)
+[2026-12-01T00:14:46.989+0000][147.361s][info][gc] GC(48) Minor Collection (Allocation Rate)
+[2026-12-01T00:14:47.289+0000][147.660s][info][gc] GC(48) Minor Collection (Allocation Rate) 8826M(84%)->6486M(61%) 0.300s
+[2026-12-01T00:14:49.300+0000][149.672s][info][gc] GC(49) Minor Collection (Allocation Rate)
+[2026-12-01T00:14:49.760+0000][150.131s][info][gc] GC(49) Minor Collection (Allocation Rate) 8168M(77%)->6590M(62%) 0.460s
+[2026-12-01T00:14:52.612+0000][152.983s][info][gc] GC(50) Minor Collection (Allocation Rate)
+[2026-12-01T00:14:53.249+0000][153.621s][info][gc] GC(50) Minor Collection (Allocation Rate) 8754M(83%)->6870M(65%) 0.637s
+[2026-12-01T00:14:55.940+0000][156.311s][info][gc] GC(51) Minor Collection (Allocation Rate)
+[2026-12-01T00:14:56.394+0000][156.766s][info][gc] GC(51) Minor Collection (Allocation Rate) 8922M(85%)->6670M(63%) 0.455s
+[2026-12-01T00:14:58.079+0000][158.450s][info][gc] GC(52) Minor Collection (Allocation Rate)
+[2026-12-01T00:14:59.292+0000][159.664s][info][gc] GC(52) Minor Collection (Allocation Rate) 8848M(84%)->8116M(77%) 1.214s
+[2026-12-01T00:14:59.292+0000][159.664s][info][gc] GC(53) Minor Collection (Allocation Rate)
+[2026-12-01T00:15:00.570+0000][160.942s][info][gc] GC(53) Minor Collection (Allocation Rate) 8116M(77%)->8178M(78%) 1.278s
+[2026-12-01T00:15:00.570+0000][160.942s][info][gc] GC(54) Minor Collection (Allocation Rate)
+[2026-12-01T00:15:01.292+0000][161.664s][info][gc] GC(54) Minor Collection (Allocation Rate) 8180M(78%)->6942M(66%) 0.722s
+[2026-12-01T00:15:01.292+0000][161.664s][info][gc] GC(55) Minor Collection (Allocation Rate)
+[2026-12-01T00:15:01.561+0000][161.933s][info][gc] GC(55) Minor Collection (Allocation Rate) 6942M(66%)->7002M(66%) 0.269s
+[2026-12-01T00:15:01.606+0000][161.978s][info][gc] GC(56) Minor Collection (Allocation Rate)
+[2026-12-01T00:15:01.935+0000][162.307s][info][gc] GC(56) Minor Collection (Allocation Rate) 7048M(67%)->6558M(62%) 0.329s
+[2026-12-01T00:15:01.935+0000][162.307s][info][gc] GC(57) Minor Collection (Allocation Rate)
+[2026-12-01T00:15:02.115+0000][162.487s][info][gc] GC(57) Minor Collection (Allocation Rate) 6558M(62%)->6318M(60%) 0.180s
+[2026-12-01T00:15:02.273+0000][162.644s][info][gc] GC(47) Major Collection (Allocation Rate) 8382M(79%)->6632M(63%) 18.960s
+[2026-12-01T00:15:02.316+0000][162.688s][info][gc] GC(58) Major Collection (Allocation Rate)
+[2026-12-01T00:15:02.984+0000][163.355s][info][gc] GC(59) Minor Collection (Allocation Rate)
+[2026-12-01T00:15:03.125+0000][163.497s][info][gc] GC(59) Minor Collection (Allocation Rate) 7206M(68%)->6366M(60%) 0.142s
+[2026-12-01T00:15:03.681+0000][164.052s][info][gc] GC(60) Minor Collection (Allocation Rate)
+[2026-12-01T00:15:03.866+0000][164.237s][info][gc] GC(60) Minor Collection (Allocation Rate) 7558M(72%)->6662M(63%) 0.185s
+[2026-12-01T00:15:04.276+0000][164.647s][info][gc] GC(61) Minor Collection (Allocation Rate)
+[2026-12-01T00:15:04.507+0000][164.879s][info][gc] GC(61) Minor Collection (Allocation Rate) 7550M(72%)->6782M(64%) 0.232s
+[2026-12-01T00:15:05.181+0000][165.552s][info][gc] GC(62) Minor Collection (Allocation Rate)
+[2026-12-01T00:15:05.511+0000][165.882s][info][gc] GC(62) Minor Collection (Allocation Rate) 8208M(78%)->7054M(67%) 0.330s
+[2026-12-01T00:15:05.948+0000][166.319s][info][gc] GC(63) Minor Collection (Allocation Rate)
+[2026-12-01T00:15:06.271+0000][166.643s][info][gc] GC(63) Minor Collection (Allocation Rate) 7904M(75%)->6994M(66%) 0.324s
+[2026-12-01T00:15:06.843+0000][167.214s][info][gc] GC(64) Minor Collection (Allocation Rate)
+[2026-12-01T00:15:07.121+0000][167.492s][info][gc] GC(64) Minor Collection (Allocation Rate) 8106M(77%)->6874M(65%) 0.278s
+[2026-12-01T00:15:08.026+0000][168.397s][info][gc] GC(65) Minor Collection (Allocation Rate)
+[2026-12-01T00:15:08.459+0000][168.831s][info][gc] GC(65) Minor Collection (Allocation Rate) 8424M(80%)->7148M(68%) 0.434s
+[2026-12-01T00:15:08.580+0000][168.951s][info][gc] GC(66) Minor Collection (Allocation Rate)
+[2026-12-01T00:15:08.842+0000][169.214s][info][gc] GC(66) Minor Collection (Allocation Rate) 7344M(70%)->6898M(65%) 0.263s
+[2026-12-01T00:15:09.421+0000][169.792s][info][gc] GC(67) Minor Collection (Allocation Rate)
+[2026-12-01T00:15:09.710+0000][170.081s][info][gc] GC(67) Minor Collection (Allocation Rate) 7982M(76%)->6924M(66%) 0.289s
+[2026-12-01T00:15:10.742+0000][171.114s][info][gc] GC(68) Minor Collection (Allocation Rate)
+[2026-12-01T00:15:10.946+0000][171.317s][info][gc] GC(68) Minor Collection (Allocation Rate) 8442M(80%)->6938M(66%) 0.203s
+[2026-12-01T00:15:12.288+0000][172.659s][info][gc] GC(69) Minor Collection (Allocation Rate)
+[2026-12-01T00:15:12.520+0000][172.891s][info][gc] GC(69) Minor Collection (Allocation Rate) 8616M(82%)->7128M(68%) 0.231s
+[2026-12-01T00:15:13.676+0000][174.047s][info][gc] GC(70) Minor Collection (Allocation Rate)
+[2026-12-01T00:15:13.986+0000][174.357s][info][gc] GC(70) Minor Collection (Allocation Rate) 9010M(85%)->7462M(71%) 0.310s
+[2026-12-01T00:15:14.601+0000][174.972s][info][gc] GC(71) Minor Collection (Allocation Rate)
+[2026-12-01T00:15:14.957+0000][175.328s][info][gc] GC(71) Minor Collection (Allocation Rate) 8780M(83%)->7688M(73%) 0.356s
+[2026-12-01T00:15:15.860+0000][176.231s][info][gc] GC(72) Minor Collection (Allocation Rate)
+[2026-12-01T00:15:16.154+0000][176.526s][info][gc] GC(72) Minor Collection (Allocation Rate) 8672M(82%)->7130M(68%) 0.295s
+[2026-12-01T00:15:17.691+0000][178.062s][info][gc] GC(73) Minor Collection (Allocation Rate)
+[2026-12-01T00:15:18.010+0000][178.381s][info][gc] GC(73) Minor Collection (Allocation Rate) 8906M(84%)->7348M(70%) 0.319s
+[2026-12-01T00:15:19.084+0000][179.455s][info][gc] GC(58) Major Collection (Allocation Rate) 6686M(63%)->8380M(79%) 16.767s
+[2026-12-01T00:15:19.804+0000][180.175s][info][gc] GC(74) Minor Collection (Allocation Rate)
+[2026-12-01T00:15:20.026+0000][180.397s][info][gc] GC(74) Minor Collection (Allocation Rate) 9032M(86%)->6894M(65%) 0.222s
+[2026-12-01T00:15:22.190+0000][182.561s][info][gc] GC(75) Minor Collection (Allocation Rate)
+[2026-12-01T00:15:22.428+0000][182.799s][info][gc] GC(75) Minor Collection (Allocation Rate) 8792M(83%)->6982M(66%) 0.239s
+[2026-12-01T00:15:24.681+0000][185.052s][info][gc] GC(76) Minor Collection (Allocation Rate)
+[2026-12-01T00:15:25.071+0000][185.443s][info][gc] GC(76) Minor Collection (Allocation Rate) 9154M(87%)->6934M(66%) 0.391s
+[2026-12-01T00:15:26.341+0000][186.712s][info][gc] GC(77) Minor Collection (Allocation Rate)
+[2026-12-01T00:15:26.688+0000][187.059s][info][gc] GC(77) Minor Collection (Allocation Rate) 8398M(80%)->7208M(68%) 0.347s
+[2026-12-01T00:15:28.579+0000][188.950s][info][gc] GC(78) Minor Collection (Allocation Rate)
+[2026-12-01T00:15:29.002+0000][189.373s][info][gc] GC(78) Minor Collection (Allocation Rate) 9206M(87%)->7622M(72%) 0.423s
+[2026-12-01T00:15:29.773+0000][190.144s][info][gc] GC(79) Minor Collection (Allocation Rate)
+[2026-12-01T00:15:30.221+0000][190.593s][info][gc] GC(79) Minor Collection (Allocation Rate) 9046M(86%)->8030M(76%) 0.449s
+[2026-12-01T00:15:30.395+0000][190.766s][info][gc] GC(80) Minor Collection (Allocation Rate)
+[2026-12-01T00:15:30.811+0000][191.182s][info][gc] GC(80) Minor Collection (Allocation Rate) 8438M(80%)->7768M(74%) 0.416s
+[2026-12-01T00:15:30.937+0000][191.309s][info][gc] GC(81) Minor Collection (Allocation Rate)
+[2026-12-01T00:15:31.341+0000][191.712s][info][gc] GC(81) Minor Collection (Allocation Rate) 8104M(77%)->7768M(74%) 0.403s
+[2026-12-01T00:15:31.391+0000][191.762s][info][gc] GC(82) Minor Collection (Allocation Rate)
+[2026-12-01T00:15:31.634+0000][192.006s][info][gc] GC(82) Minor Collection (Allocation Rate) 7872M(75%)->7332M(70%) 0.244s
+[2026-12-01T00:15:32.096+0000][192.467s][info][gc] GC(83) Minor Collection (Allocation Rate)
+[2026-12-01T00:15:32.352+0000][192.723s][info][gc] GC(83) Minor Collection (Allocation Rate) 8050M(76%)->7296M(69%) 0.256s
+[2026-12-01T00:15:32.592+0000][192.963s][info][gc] GC(84) Minor Collection (Allocation Rate)
+[2026-12-01T00:15:32.848+0000][193.220s][info][gc] GC(84) Minor Collection (Allocation Rate) 7852M(74%)->7482M(71%) 0.257s
+[2026-12-01T00:15:33.069+0000][193.440s][info][gc] GC(85) Major Collection (Allocation Rate)
+[2026-12-01T00:15:33.590+0000][193.961s][info][gc] GC(86) Minor Collection (Allocation Rate)
+[2026-12-01T00:15:33.778+0000][194.149s][info][gc] GC(86) Minor Collection (Allocation Rate) 8180M(78%)->7464M(71%) 0.188s
+[2026-12-01T00:15:34.349+0000][194.720s][info][gc] GC(87) Minor Collection (Allocation Rate)
+[2026-12-01T00:15:34.535+0000][194.906s][info][gc] GC(87) Minor Collection (Allocation Rate) 8840M(84%)->7526M(71%) 0.186s
+[2026-12-01T00:15:34.941+0000][195.312s][info][gc] GC(88) Minor Collection (Allocation Rate)
+[2026-12-01T00:15:35.187+0000][195.558s][info][gc] GC(88) Minor Collection (Allocation Rate) 8528M(81%)->7574M(72%) 0.246s
+[2026-12-01T00:15:35.671+0000][196.042s][info][gc] GC(89) Minor Collection (Allocation Rate)
+[2026-12-01T00:15:35.944+0000][196.315s][info][gc] GC(89) Minor Collection (Allocation Rate) 8800M(83%)->7778M(74%) 0.274s
+[2026-12-01T00:15:36.385+0000][196.757s][info][gc] GC(90) Minor Collection (Allocation Rate)
+[2026-12-01T00:15:36.628+0000][196.999s][info][gc] GC(90) Minor Collection (Allocation Rate) 8702M(82%)->7712M(73%) 0.243s
+[2026-12-01T00:15:37.160+0000][197.531s][info][gc] GC(91) Minor Collection (Allocation Rate)
+[2026-12-01T00:15:37.417+0000][197.789s][info][gc] GC(91) Minor Collection (Allocation Rate) 8736M(83%)->7728M(73%) 0.258s
+[2026-12-01T00:15:38.176+0000][198.547s][info][gc] GC(92) Minor Collection (Allocation Rate)
+[2026-12-01T00:15:38.442+0000][198.813s][info][gc] GC(92) Minor Collection (Allocation Rate) 8880M(84%)->7804M(74%) 0.266s
+[2026-12-01T00:15:39.072+0000][199.443s][info][gc] GC(93) Minor Collection (Allocation Rate)
+[2026-12-01T00:15:39.312+0000][199.684s][info][gc] GC(93) Minor Collection (Allocation Rate) 8776M(83%)->7650M(73%) 0.241s
+[2026-12-01T00:15:39.994+0000][200.365s][info][gc] GC(94) Minor Collection (Allocation Rate)
+[2026-12-01T00:15:40.207+0000][200.578s][info][gc] GC(94) Minor Collection (Allocation Rate) 8672M(82%)->7530M(71%) 0.213s
+[2026-12-01T00:15:41.352+0000][201.724s][info][gc] GC(95) Minor Collection (Allocation Rate)
+[2026-12-01T00:15:41.657+0000][202.028s][info][gc] GC(95) Minor Collection (Allocation Rate) 8766M(83%)->7978M(76%) 0.305s
+[2026-12-01T00:15:41.668+0000][202.039s][info][gc] GC(96) Minor Collection (Allocation Rate)
+[2026-12-01T00:15:41.805+0000][202.176s][info][gc] GC(96) Minor Collection (Allocation Rate) 7996M(76%)->7568M(72%) 0.137s
+[2026-12-01T00:15:42.169+0000][202.540s][info][gc] GC(97) Minor Collection (Allocation Rate)
+[2026-12-01T00:15:42.364+0000][202.735s][info][gc] GC(97) Minor Collection (Allocation Rate) 8078M(77%)->7904M(75%) 0.195s
+[2026-12-01T00:15:42.995+0000][203.366s][info][gc] GC(98) Minor Collection (Allocation Rate)
+[2026-12-01T00:15:43.147+0000][203.519s][info][gc] GC(98) Minor Collection (Allocation Rate) 8748M(83%)->7818M(74%) 0.153s
+[2026-12-01T00:15:43.950+0000][204.321s][info][gc] GC(99) Minor Collection (Allocation Rate)
+[2026-12-01T00:15:44.158+0000][204.529s][info][gc] GC(99) Minor Collection (Allocation Rate) 9300M(88%)->8018M(76%) 0.208s
+[2026-12-01T00:15:44.753+0000][205.124s][info][gc] GC(100) Minor Collection (Allocation Rate)
+[2026-12-01T00:15:45.014+0000][205.386s][info][gc] GC(100) Minor Collection (Allocation Rate) 9402M(89%)->8328M(79%) 0.262s
+[2026-12-01T00:15:45.284+0000][205.655s][info][gc] GC(101) Minor Collection (Allocation Rate)
+[2026-12-01T00:15:45.504+0000][205.875s][info][gc] GC(101) Minor Collection (Allocation Rate) 8990M(85%)->8134M(77%) 0.220s
+[2026-12-01T00:15:45.909+0000][206.280s][info][gc] GC(102) Minor Collection (Allocation Rate)
+[2026-12-01T00:15:46.119+0000][206.491s][info][gc] GC(102) Minor Collection (Allocation Rate) 8902M(84%)->7884M(75%) 0.211s
+[2026-12-01T00:15:46.957+0000][207.329s][info][gc] GC(85) Major Collection (Allocation Rate) 8010M(76%)->7526M(71%) 13.889s
+[2026-12-01T00:15:47.048+0000][207.419s][info][gc] GC(103) Minor Collection (Allocation Rate)
+[2026-12-01T00:15:47.411+0000][207.783s][info][gc] GC(103) Minor Collection (Allocation Rate) 7598M(72%)->7054M(67%) 0.364s
+[2026-12-01T00:15:47.923+0000][208.294s][info][gc] GC(104) Minor Collection (Allocation Rate)
+[2026-12-01T00:15:48.195+0000][208.566s][info][gc] GC(104) Minor Collection (Allocation Rate) 7882M(75%)->7104M(67%) 0.273s
+[2026-12-01T00:15:48.832+0000][209.203s][info][gc] GC(105) Minor Collection (Allocation Rate)
+[2026-12-01T00:15:49.315+0000][209.687s][info][gc] GC(105) Minor Collection (Allocation Rate) 8186M(78%)->7418M(70%) 0.484s
+[2026-12-01T00:15:50.909+0000][211.280s][info][gc] GC(106) Minor Collection (Allocation Rate)
+[2026-12-01T00:15:51.065+0000][211.436s][info][gc] GC(106) Minor Collection (Allocation Rate) 8704M(83%)->7008M(66%) 0.156s
+[2026-12-01T00:15:52.943+0000][213.314s][info][gc] GC(107) Minor Collection (Allocation Rate)
+[2026-12-01T00:15:53.124+0000][213.496s][info][gc] GC(107) Minor Collection (Allocation Rate) 8908M(84%)->7020M(67%) 0.182s
+[2026-12-01T00:15:54.450+0000][214.821s][info][gc] GC(108) Minor Collection (Allocation Rate)
+[2026-12-01T00:15:54.940+0000][215.311s][info][gc] GC(108) Minor Collection (Allocation Rate) 8112M(77%)->8140M(77%) 0.490s
+[2026-12-01T00:15:54.940+0000][215.311s][info][gc] GC(109) Major Collection (System.gc())
+[2026-12-01T00:15:56.582+0000][216.953s][info][gc] GC(110) Minor Collection (Allocation Rate)
+[2026-12-01T00:15:57.099+0000][217.470s][info][gc] GC(110) Minor Collection (Allocation Rate) 7858M(74%)->7412M(70%) 0.517s
+[2026-12-01T00:16:00.065+0000][220.436s][info][gc] GC(109) Major Collection (System.gc()) 8140M(77%)->6378M(60%) 5.125s

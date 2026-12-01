@@ -1,0 +1,134 @@
+[ewewukek 的火枪模组] musketmod-1.20.1-forge-1.5.4.jar
+[forge]ctov-3.4.14.jar
+[可视性能侦测] observable-4.4.1.jar
+[机械动力火炮：先进技术] cbc_at_Forge_1.20.1_0.1.3b(create5).jar
+[机械动力：推进工程] createpropulsion-0.2.1.jar
+[森罗物语：厨房] kaleidoscopecookery-1.4.1-forge+mc1.20.1.jar
+[森罗物语：酒馆] kaleidoscopetavern-1.2.0-forge+mc1.20.1.jar
+[沉浸式奏乐] immersive_melodies-0.6.0+1.20.1-forge.jar
+[简单商店] simpleshops-1.2.2.jar
+[网络音乐机] netmusic-1.20.1-1.1.3.jar
+[超越维度] beyonddimensions-1.20.1-forge-0.7.12.jar
+[铁氧体磁芯] ferritecore-6.0.1-forge.jar
+[预生成区块] Chunky-1.3.146.jar
+AdvancedPeripherals-1.20.1-0.7.41r.jar
+alltheleaks-0.1.0-beta+1.20.1-forge.jar
+AlwaysEat-5.2.jar
+appleskin-forge-mc1.20.1-2.5.1.jar
+architectury-9.2.14-forge.jar
+AsyncParticles-2.4.0-beta.3+1.20.1.jar
+athena-forge-1.20.1-3.1.2.jar
+balm-forge-1.20.1-7.3.33-all.jar
+Bookshelf-Forge-1.20.1-20.1.10.jar
+botarium-forge-1.20.1-2.3.3.jar
+c2meF-0.2.0+alpha.12a-edited.jar
+canary-mc1.20.1-0.3.3.jar
+casualness_delight-1.20.1-0.4n.jar
+cbcmoreshells-0.3.7.jar
+cc-tweaked-1.20.1-forge-1.115.0.jar
+cc_vs-1.20.1-forge-0.1.1.jar
+chunksending-1.20.1-4.1.jar
+clockwork-1.20.1-0.1.13-forge-8cf946b78e.jar
+ClockworkAdditions-1.20.1-0.0.6-multiloader.jar
+cloth-config-11.1.118-forge.jar
+configured-forge-1.20.1-2.2.3.jar
+Control Craft Forge-1.20.1-2.25.6-all.jar
+cookingforblockheads-forge-1.20.1-16.0.4.jar
+copycats-2.2.1+mc.1.20.1-forge.jar
+copyfoxies-1.4.6.jar
+coroutil-forge-1.20.1-1.3.7.jar
+create-1.20.1-0.5.1.j.jar
+create_central_kitchen-1.20.1-for-create-0.5.1.f-1.3.12.jar
+create_connected-0.8.2-mc1.20.1-all.jar
+create_misc_and_things_ 1.20.1_4.0A.jar
+create_tweaked_controllers-1.20.1-1.2.4.jar
+createaddition-1.20.1-1.2.3.jar
+createbigcannons-5.8.3edited.jar
+createdeco-2.0.2-1.20.1-forge.jar
+createdieselgenerators-1.20.1-1.2i.jar
+creeper_firework-2.1.0.b.jar
+Crystal-Clear-2.1-Beta-forge.jar
+cuisinedelight-1.1.16.jar
+cupboard-1.20.1-4.2.jar
+curios-forge-5.9.1+1.20.1.jar
+CustomSkinLoader_ForgeV2-14.20.jar
+DistantHorizons-2.4.5-b-1.20.1-fabric-forge.jar
+drivebywire-1.20.1-0.0.10.jar
+Earlywaring标识音效补充包-2.14.0 (1).jar
+embeddium-0.3.31+mc1.20.1.jar
+embeddiumplus-1.20.1-v1.2.13.jar
+engineersdecor-1.3.30.jar
+EpheroLib-1.20.1-FORGE-1.2.0.jar
+eureka-1201-1.5.1-beta.3edited.jar
+exposure-1.20.1-1.7.2-forge.jar
+fancymenu_forge_3.4.6_MC_1.20.1.jar
+FarmersDelight-1.20.1-1.2.9.jar
+farmersplus-1.0.3.jar
+flan-1.20.1-1.11.15-forge.jar
+flycbc-1.8_seamonkey2.0b.jar
+ftb-library-forge-2001.2.4.jar
+ftb-quests-forge-2001.4.8.jar
+ftb-teams-forge-2001.3.0.jar
+ftb-xmod-compat-forge-2.1.3.jar
+gearwork-1.2.1.jar
+geckolib-forge-1.20.1-4.7.jar
+gpumemleakfix-1.20.1-1.8.jar
+hourglass-1.20-1.2.1.1.jar
+ImmediatelyFast-Forge-1.2.18+1.20.4.jar
+immersive_aircraft-1.4.0+1.20.1-forge.jar
+ImmersiveEngineering-1.20.1-10.1.0-171.jar
+integrated_api-1.5.3+1.20.1-forge.jar
+interiors-0.5.3+forge-mc1.20.1.jar
+InventoryProfilesNext-forge-1.20-1.10.14.jar
+item-filters-forge-2001.1.0-build.59.jar
+Jade-1.20.1-forge-11.8.0.jar
+jei-1.20.1-forge-15.3.0.4.jar
+konkrete_forge_1.8.0_MC_1.20-1.20.1.jar
+kotlinforforge-4.11.0-all.jar
+kubejs-create-forge-2001.2.5-build.2.jar
+kubejs-forge-2001.6.5-build.7.jar
+kubejssync-1.0.2.jar
+libIPN-forge-1.20-4.0.2.jar
+lithostitched-forge-1.20.1-1.4.11.jar
+mcjtylib-1.20-8.0.4.jar
+melody_forge_1.0.3_MC_1.20.1-1.20.4.jar
+midnightlib-forge-1.4.2.jar
+modernfix-forge-5.18.1+mc1.20.1.jar
+nethersdelight-1.20.1-4.0.jar
+oculus-flywheel-compat-forge1.20.1+1.1.4fixed.jar
+oculus-mc1.20.1-1.8.0.jar
+paladin-furniture-mod-1.2.1-forge-mc1.20.1.jar
+Patchouli-1.20.1-84.1-FORGE.jar
+peripheralium-forge-1.20.1-0.7.0.jar
+peripheralworks-forge-1.20.1-1.4.4.jar
+Ping-Wheel-1.10.1-forge-1.20.1.jar
+polymorph-forge-0.49.3+1.20.1.jar
+questsadditions-1.4.7.jar
+resourcefullib-forge-1.20.1-2.1.24.jar
+rhino-forge-2001.2.2-build.18.jar
+ritchiesprojectilelib-2.1.1-mc.1.20.1-forge.jar
+Shao's Projectile Lib Forge-1.20.1-1.6.4-all.jar
+sliceanddice-forge-3.2.0.jar
+sophisticatedbackpacks-1.20.1-3.20.5.1044.jar
+sophisticatedcore-1.20.1-0.6.22.611.jar
+spark-1.10.53-forge.jar
+Spawnless Potion-1.0.17.jar
+Steam_Rails-1.6.3+forge-mc1.20.1.jar
+The Adventure of Valkyrien-Skies Forge-1.20.1-0.7.21-all.jar
+toms-peripherals-1.20.1-1.2.1.jar
+toms_storage-1.20-1.7.0.jar
+trackwork-1.20.1-1.1.1b.jar
+Valkyirien Manager-Forge-1.20.1-1.3.4.jar
+valkyrienskies-120-2.3.0-beta.10.jar
+vintagedelight-0.1.5.jar
+VMod-Forge-1.20.1-1.3.0.jar
+vs_addition_continue-1.20.1-forge-0.0.10.4+20260209030955.jar
+vsafe-forge-1201-1.1.1.jar
+warfare_wings-1.1.4-1.20.1-forge_seamonkey2.0b.jar
+warshiparise-0.1.12.jar
+watut-forge-1.20.1-1.2.3.jar
+waystones-forge-1.20.1-14.1.17.jar
+worldedit-mod-7.2.15.jar
+Xaeros_Minimap_24.2.0_Forge_1.20.jar
+XaerosWorldMap_1.38.8_Forge_1.20.jar
+zstdnet-1.20.1-forge-1.4.7.jar
