@@ -62,7 +62,7 @@
 
 - [TK-017](TK-017-real-game-test-in-container.md)：容器里跑真游戏做回归（Forge 47.2.0 + VS 2.3 + Create，xvfb 软件渲染，测试模组 = 真源码 + 替身，脚本化场景出日志和截图），以及玩家实机怎么查（`/radar_airc`、`here`、对照开关）；脚本在 `tools/ai/airc/realvs/`。
 
-- [TK-018](TK-018-crew-control.md)：车组控制（陆战，GHPC 式选座 + NPC 补位 + 经乘员操作驾驶/炮手/车长）先验卡：玩家无键盘驾驶入口、只能写 `GroundDriveOverride`、炮塔无租约、单写者、状态不挂船号、独立通道；[PL-020](../../docs/ai/plans/PL-020-crew-control-20261117.md) D1–D7 已定；P1 乘员 NPC 复查通过可合（`feat/crew-p1-npc`），P2–P4 未开工。
+- [TK-018](TK-018-crew-control.md)：车组驾驶/炮手/车长、单写者、独立通道；原 [PL-020](../../docs/ai/plans/PL-020-crew-control-20261117.md) 先验留历史。12-01 新增多武器实例/分页选择/临时分组/HMG，crew 协议 9：切换编号防旧枪包串发，同座圈多炮分别匹配装弹机。源码/封存通过，实机待验；完整平台与持久配置未完成。
 - [TK-019](TK-019-npc-walk-on-vs-hull.md)：NPC 在 VS 机身上走（伞兵 PA-0 小样）：飞行中自己的船上路线 + 船本地转向 16 格全过；原版寻路在地面机身上不可用；船上门按船坞坐标开、梯子可爬；出舱清拖拽 + 继承机速由 PC-7 做；真走客户端每帧跳 ∝ 速度、隐形载体平滑；NaN 力会崩 VS 物理线程；地面停放船体会挡住原版寻路的直线（P1 录屏 11-17）。PA-1 卡可开工（`feat/para-p1-board`）。PA-3 容器 11-18：出舱放点离机身两刻机程（贴门放会被尾门接回）、K4 挂绳未 ARM 者要拉伞（不变量 8）。
 - [TK-020](TK-020-town-nav-refs.md)：城镇寻路参考场景（地面 AI 训练用）：12 个城 `ground_worlds.py --refs` 导出、坦克尺 `CityTankChecks`（站得下 4.25 / 原地转 4.8 / 连到广场）、v50 与 v51 对照、难点（街口、桥、两层码头、首都环街）。
 

@@ -1,0 +1,7 @@
+
+box transactions: 328 checks passed
+ok
+ok
+aim/reload regression: all 9 mutants rejected
+HMG stands: 18 parts, complete face/UV coverage, all texture references OK
+six legacy ids: existing item/blockstate models preserved

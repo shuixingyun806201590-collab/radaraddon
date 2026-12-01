@@ -1,0 +1,36 @@
+{
+  "source": "995e2a5de448c87f8bde6b547cf4c9fd876164c7",
+  "baseline": "d74e42722603ecf7483944b0a53f5306bbb3a4f2",
+  "crew_protocol": 9,
+  "artifact": "C:\\Users\\3k9s\\.codex\\build-cache\\radar-import-1201\\candidates\\crew-weapons-995e2a5de.jar",
+  "sha256": "1d9187447f2d282fef3eca4ef1d4a5db487e97a54934fb3e7f5c559dbce75f65",
+  "dirty": false,
+  "sealed": [
+    "r",
+    "p",
+    "f"
+  ],
+  "validation": {
+    "crew_rules": 531,
+    "ram_occupancy": 624,
+    "hmg_box_transactions": 328,
+    "hmg_mutants_rejected": 9,
+    "production_weapon_inventory_group_lifecycle_packets": 9243,
+    "production_status_ammo_radar_round_trips": 65544,
+    "reobfJar": "PASS",
+    "sealCores": "PASS",
+    "new_classes_resources_epoch_fields": "PASS",
+    "game_runtime": "NOT RUN",
+    "independent_review": "NOT RUN",
+    "deployment": "NOT DEPLOYED"
+  },
+  "runtime_cases_pending": [
+    "two turrets and several trunnions on one ring",
+    "mixed CBC/launcher/HMG with original ammo and launch animations",
+    "two players, authority handoff, stale packets and trigger held during weapon change",
+    "turret assembly/disassembly, destroyed mount, ship unload/delete/pool",
+    "dedicated server and client with the same crew9 jar"
+  ],
+  "full_goal": "ACTIVE; RCWS/remaining launcher families, persistent configurations, sensor/lock controls, UI and runtime coverage remain",
+  "workspace_check": "Existing INDEX budget, cloud review missing link and four unrelated lesson budgets; no new task link errors"
+}

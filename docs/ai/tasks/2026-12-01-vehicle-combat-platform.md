@@ -31,3 +31,13 @@
 - 自查发现并处理：共享后端会串缓存；按座圈找装弹机会串到第二门炮；仅清待发不够，迟到的旧枪包仍可能给新枪触发，因此增加双端武器编号；旧 `C_RACK` 同时控制车长权限和弹药 HUD，需要拆分。
 - 首轮纯规则：531 车组、624 推弹/有人组装、328 弹箱事务及 9 个 HMG 反例通过；实际生产分页/分组/生命周期与包测试通过初轮。最终新增编号后的构建、协议检查及证据在交付时补全。独立审查和游戏测试均未进行，不能标为运行通过。
 - 首轮编译曾缺少 `CrewCampaignUnits` import，已补；纯规则 runner 默认 javac 中文输出与 Python UTF-8 冲突，设置 `JAVA_TOOL_OPTIONS=-Dfile.encoding=UTF-8 -Duser.language=en -Duser.country=US` 后正常通过。没有用吞异常替代检查。
+
+## 本阶段候选与验证
+- 源码提交 `995e2a5de448c87f8bde6b547cf4c9fd876164c7`；基线 `d74e42722`。执行者自查，未冒充独立复核。
+- `reobfJar --offline`、`sealCores` 成功，142 条既有编译警告；r/p/f 三份封存数据齐全、无 Work.class、build.properties 源码正确且 dirty=false，新网络字段/顶层类/中英文资源已查。
+- 候选 `C:/Users/3k9s/.codex/build-cache/radar-import-1201/candidates/crew-weapons-995e2a5de.jar`；SHA-256 `1d9187447f2d282fef3eca4ef1d4a5db487e97a54934fb3e7f5c559dbce75f65`。只用于后续台架，不覆盖正在运行的包。
+- 最终离线结果：531 车组规则、624 推弹/占用、328 HMG 弹箱事务及 9 个反例；9243 项真实生产选择/组/生命周期/包检查（含 4097 挂点完整分页、旧槽失效不串枪、独立弹种锁、混合组不连发单发武器）；65544 次真实状态/选弹/雷达包往返。新的瞄准/状态/选弹编号均在实际序列化和 jar 中核实。
+- [结构化证据及日志](../evidence/crew-weapons-20261201/validation.json)。测试命令：`test_crew_rules.py`、`test_crew_ammo_occupancy.py`、`test_hmg_boxes.py`；`CrewWeaponsTest.java`、`CrewAmmoPacketsTest.java` 使用真实 `build/classes/java/main` + Forge/MC/CBC 依赖类路径编译运行，无改写生产序列化的替身。
+- `workspace.py check` 仍报原有经验 INDEX 超预算、云复查断链和 4 篇其他经验超预算；本任务链接有效。未修改别人的内容来掩盖这些基线问题。
+- 游戏/专服/双人控制/移动 VS/实际 UI/每族武器装填发射动画均待台架，不记 PASS。部署仍为 NOT DEPLOYED；以后装包须双端同 crew9 jar，完全退出再进。
+- 下一步继续全目标：车辆配置持久化及多组管理、RCWS/固定发射架适配、传感与锁定操作；保留高低机/无炮自动组装/雷达免应力和电源开关的前阶段功能。当前候选不是“全平台已完成”。
