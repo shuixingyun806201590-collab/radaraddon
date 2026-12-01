@@ -1,0 +1,4 @@
+Picked up JAVA_TOOL_OPTIONS: -Dfile.encoding=UTF-8 -Duser.language=en -Duser.country=US
+Picked up JAVA_TOOL_OPTIONS: -Dfile.encoding=UTF-8 -Duser.language=en -Duser.country=US
+PASS 624 ram/occupancy checks
+PASS production integration guards (ram, persistence, legacy key, seat/ship and client anchor)

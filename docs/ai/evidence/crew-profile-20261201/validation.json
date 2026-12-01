@@ -1,0 +1,46 @@
+{
+  "source": "6106911dd0e313bbb031aba2fcb824aeb45eb79a",
+  "baseline": "41605257a2e6df94185112d2832a33728f308dab",
+  "crew_protocol": 10,
+  "profile_schema": 1,
+  "artifact": "C:\\Users\\3k9s\\.codex\\build-cache\\radar-import-1201\\candidates\\crew-profile-6106911dd.jar",
+  "sha256": "4175c6ea8c3c35a679fbd08fe08a8ecdc3a87031896e5f62a11b8833909f5f0b",
+  "bytes": 100907778,
+  "dirty": false,
+  "sealed": [
+    "r",
+    "p",
+    "f"
+  ],
+  "validation": {
+    "production_profile_nbt_create_transform_edits_fire_wire": 21208,
+    "production_weapon_inventory_group_lifecycle_packets": 9243,
+    "production_status_ammo_radar_round_trips": 65544,
+    "crew_rules": 531,
+    "ram_occupancy": 624,
+    "reobfJar": "PASS",
+    "sealCores": "PASS",
+    "new_classes_nbt_fields_resources": "PASS",
+    "game_runtime": "NOT RUN",
+    "independent_review": "NOT RUN",
+    "deployment": "NOT DEPLOYED"
+  },
+  "commands": [
+    "gradlew.bat --no-daemon reobfJar --offline",
+    "python -X utf8 tools/ai/test_crew_rules.py",
+    "python -X utf8 tools/ai/test_crew_ammo_occupancy.py",
+    "javac with real compiled production + Forge/MC/Create/CBC classpath: tools/ai/crew/CrewWeaponConfigTest.java CrewWeaponsTest.java CrewAmmoPacketsTest.java",
+    "java -cp <profile-tests;real-project-classpath> CrewWeaponConfigTest / CrewWeaponsTest / CrewAmmoPacketsTest"
+  ],
+  "runtime_cases_pending": [
+    "leave seat/rejoin/restart restores configuration",
+    "new/destroyed/replaced seat and late-loaded newer replica",
+    "VS move/clone/rotate/mirror/ship deletion and id reuse",
+    "two clients editing/selecting, authority handoff, GUI typing and held trigger",
+    "actual salvo/sequential original weapon launch with ammo/animations and mixed groups",
+    "dedicated server + client both crew10, actual GUI scale/layout"
+  ],
+  "scope": "Persistent named vehicle groups and exact physical references; real original weapon firing paths. Offline tests do not instantiate a running game world.",
+  "full_goal": "ACTIVE; RCWS/remaining launcher families, sensor/lock controls, comprehensive feedback and runtime validation remain",
+  "workspace_check": "FAIL baseline unchanged: root experience INDEX budget; cloud review broken link; four unrelated oversized lessons."
+}
