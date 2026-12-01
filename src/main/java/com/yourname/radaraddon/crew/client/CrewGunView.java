@@ -294,7 +294,17 @@ public final class CrewGunView {
             }
             return;
         }
-        boolean down = (mc.options.keyShift.isDown() || CrewGunKeys.VIEW.isDown()) && mc.screen == null;
+        if(mc.screen!=null) {
+            // Keep the camera, but relinquish trigger/traverse while an editor or inventory owns input.
+            held=0;attackBlocked=true;sendLase=false;sendDump=false;
+            while(CrewGunKeys.AMMO.consumeClick()) { }
+            while(CrewGunKeys.AIM_MODE.consumeClick()) { }
+            m1Keys(mc);
+            if(third) setThird(mc,false);
+            if(active) send(mc,false);
+            return;
+        }
+        boolean down = mc.options.keyShift.isDown() || CrewGunKeys.VIEW.isDown();
         if (down) {
             held++;
         } else {
@@ -809,6 +819,7 @@ public final class CrewGunView {
 
     @SubscribeEvent
     public static void interact(InputEvent.InteractionKeyMappingTriggered e) {
+        if(Minecraft.getInstance().screen!=null) return;
         if (!active() && !thirdPerson()) return;                 // user 11-19: third person fires too
         if (e.isAttack() && !attackBlocked) fireSeq++;
         e.setSwingHand(false);

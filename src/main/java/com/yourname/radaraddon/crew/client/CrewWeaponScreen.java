@@ -43,9 +43,11 @@ public final class CrewWeaponScreen extends Screen {
         var next=addRenderableWidget(Button.builder(Component.literal(">"),b->CrewWeaponsClient.request(CrewWeaponPacket.QUERY,"",page+1)).bounds(left+panelWidth-29,y,24,18).build());
         next.active=data!=null && page<CrewWeaponListPacket.page(Integer.MAX_VALUE,data.total());
         var group=addRenderableWidget(Button.builder(Component.translatable("crew.radaraddon.weapon_use_group",data==null?0:data.groupCount()),
-            b->CrewWeaponsClient.request(CrewWeaponPacket.USE_GROUP,"",page)).bounds(left+5,top+204,panelWidth-64,18).build());
-        group.active=data!=null && data.groupCount()>0;
+            b->CrewWeaponsClient.request(CrewWeaponPacket.USE_GROUP,"",page)).bounds(left+5,top+204,panelWidth-126,18).build());
+        group.active=data!=null && data.groupInfo().members()>0;
         group.setTooltip(Tooltip.create(Component.translatable("crew.radaraddon.weapon_group_help")));
+        addRenderableWidget(Button.builder(Component.translatable("crew.radaraddon.weapon_groups"),
+            b->minecraft.setScreen(new CrewWeaponGroupsScreen(ship))).bounds(left+panelWidth-116,top+204,58,18).build());
         addRenderableWidget(Button.builder(Component.translatable("gui.done"),b->onClose()).bounds(left+panelWidth-54,top+204,49,18).build());
     }
     @Override public void tick() { if(CrewWeaponsClient.ship()!=ship) onClose(); }
@@ -53,7 +55,8 @@ public final class CrewWeaponScreen extends Screen {
     @Override public void render(GuiGraphics g,int mouseX,int mouseY,float partial) {
         renderBackground(g);
         g.fill(left,top,left+panelWidth,top+228,0xF0202826);
-        g.drawCenteredString(font,title,left+panelWidth/2,top+8,0xD7E3D8);
+        var heading=data==null?title:Component.translatable("crew.radaraddon.weapon_list_group",CrewWeaponsClient.groupName(data.groupInfo()));
+        g.drawCenteredString(font,Component.literal(font.plainSubstrByWidth(heading.getString(),panelWidth-12)),left+panelWidth/2,top+8,0xD7E3D8);
         if(data==null || data.entries().isEmpty()) g.drawCenteredString(font,Component.translatable(data==null?"crew.radaraddon.weapon_wait":"crew.radaraddon.weapon_none"),width/2,top+88,0xA5ADA9);
         if(data!=null) g.drawCenteredString(font,Component.translatable("crew.radaraddon.weapon_page",data.page()+1,CrewWeaponListPacket.page(Integer.MAX_VALUE,data.total())+1,data.total()),width/2,top+187,0xA5ADA9);
         super.render(g,mouseX,mouseY,partial);

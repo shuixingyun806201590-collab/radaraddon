@@ -26,7 +26,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
  * Changing a packet's fields / ids / meaning on either side raises the protocol. Top-level.
  */
 public final class CrewNetwork {
-    private static final String PROTOCOL = "9"; // weapon selection/groups (9/10); ids 1/2/7 carry weapon epoch, separate control/fire/ammo flags
+    private static final String PROTOCOL = "10"; // ids 9/10: persistent named groups, revision guard and salvo/sequential mode
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation("radaraddon", "crew"), () -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals);
     private static boolean ready;

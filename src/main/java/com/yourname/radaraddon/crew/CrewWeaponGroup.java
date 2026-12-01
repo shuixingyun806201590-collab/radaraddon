@@ -8,7 +8,13 @@ import java.util.List;
 /** A user-selected set of actual weapons: each keeps its own limits, chamber, cadence and launch validation. */
 public final class CrewWeaponGroup implements CrewGunBackend {
     private final List<CrewGunBackend> weapons;
-    public CrewWeaponGroup(List<CrewGunBackend> weapons) { this.weapons=List.copyOf(weapons); }
+    private final boolean sequential;
+    private int next;
+    public CrewWeaponGroup(List<CrewGunBackend> weapons) { this(weapons,false); }
+    public CrewWeaponGroup(List<CrewGunBackend> weapons,boolean sequential) {
+        if(weapons.isEmpty()) throw new IllegalArgumentException("Empty weapon group");
+        this.weapons=List.copyOf(weapons);this.sequential=sequential;
+    }
     private CrewGunBackend primary() { return weapons.get(0); }
     public boolean present(ServerLevel l,Object s) { return weapons.stream().anyMatch(w->w.present(l,s)); }
     public boolean directCrewControl() { return true; }
@@ -26,6 +32,13 @@ public final class CrewWeaponGroup implements CrewGunBackend {
     public void aim(ServerLevel l,Object s,Vec3 p,double[] vel,long tick) { for(var w:weapons) if(w.present(l,s)) w.aim(l,s,p,vel,tick); }
     public boolean fire(ServerLevel l,Object s,long tick) {
         boolean fired=false;
+        if(sequential) {
+            for(int i=0;i<weapons.size();i++) {
+                int at=(next+i)%weapons.size();var w=weapons.get(at);
+                if(w.present(l,s) && w.readout(l,s).ready() && w.fire(l,s,tick)) { next=(at+1)%weapons.size();return true; }
+            }
+            return false;
+        }
         for(var w:weapons) if(w.present(l,s) && w.readout(l,s).ready()) fired=w.fire(l,s,tick)||fired;
         return fired;
     }

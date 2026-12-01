@@ -94,13 +94,17 @@ public final class CrewGun {
 
     /** Discover physical mounts; a selected backend stays bound to its address, never the nearest remaining weapon. */
     static CrewGunBackend pickBackend(CrewGunSession s, ServerLevel level, Object ship) {
+        if(s.armament==null) s.armament=CrewArmamentStore.load(level,ship,s.seat);
         s.weapons.refresh(BACKENDS,level,ship,level.getGameTime());
+        s.armament.sync(level,ship,level.getGameTime());
+        s.armament.apply(s.weapons);
+        s.armament.sync(level,ship,level.getGameTime());
         return s.weapons.selected(level,ship);
     }
 
     /** Weapon requests use actual seat/ship authority and server-discovered ids. Querying does not acquire a weapon. */
     public static void weapon(ServerPlayer p,CrewWeaponPacket request) {
-        if(request.action()<CrewWeaponPacket.QUERY || request.action()>CrewWeaponPacket.USE_GROUP
+        if(request.action()<CrewWeaponPacket.QUERY || request.action()>CrewWeaponPacket.CLEAR_GROUP
             || !p.isAlive() || p.isSpectator() || !VsPhysics.isLiveLevel(p.serverLevel())
             || !(p.getVehicle() instanceof CrewSeatEntity seat) || seat.seatPos()==null
             || (seat.seatRole()!=CrewSeatAssign.ROLE_GUNNER && seat.seatRole()!=CrewSeatAssign.ROLE_COMMANDER)) return;
@@ -108,23 +112,24 @@ public final class CrewGun {
         if(ship==null || VsPhysics.shipId(ship)!=request.ship()) return;
         var s=SESSIONS.get(request.ship());
         long now=p.serverLevel().getGameTime();
-        if(s==null || s.weaponRequestAt==now) return;
-        s.weaponRequestAt=now;
+        if(s==null || s.armament==null || s.weaponRequestAt.getOrDefault(p.getUUID(),Long.MIN_VALUE)==now) return;
+        s.weaponRequestAt.put(p.getUUID(),now);
         s.weaponPages.put(p.getUUID(),request.page());
         if(request.action()!=CrewWeaponPacket.QUERY) {
             if(CrewCampaignUnits.campaignUnit(p.serverLevel(),request.ship())) return;
+            s.armament.refresh(p.serverLevel(),ship,now);
+            var config=s.armament.config;
+            if(!CrewWeaponEdits.current(config,request.group(),request.revision())) {
+                s.weaponDirty=true;
+                p.displayClientMessage(Component.translatable("crew.radaraddon.weapon_config_stale"),true);return;
+            }
             // The current sight controller has the gun; another crew member may inspect the list, not redirect his trigger.
             if(s.controller!=null && !s.controller.equals(p.getUUID()) && s.active) {
                 p.displayClientMessage(Component.translatable("crew.radaraddon.weapon_busy"),true);
             } else {
-                var selection=s.weapons.selection;
-                var ids=s.weapons.ids();
-                switch(request.action()) {
-                    case CrewWeaponPacket.SELECT -> selection.select(request.id(),ids);
-                    case CrewWeaponPacket.NEXT -> selection.cycle(ids);
-                    case CrewWeaponPacket.TOGGLE_GROUP -> selection.toggleMember(request.id(),ids);
-                    case CrewWeaponPacket.USE_GROUP -> selection.useGroup();
-                    default -> { }
+                if(CrewWeaponEdits.apply(config,s.weapons,s.armament.frame,request.action(),request.id())) {
+                    s.armament.changed();
+                    s.armament.sync(p.serverLevel(),ship,now);
                 }
             }
         }
@@ -138,7 +143,10 @@ public final class CrewGun {
         var active=new HashSet<>(selection.active());
         String primary=selection.active().isEmpty()?"":selection.active().get(0);
         Component name=mounts.stream().filter(m->m.id().equals(primary)).map(CrewWeaponMount::name).findFirst()
-            .orElse(Component.translatable("crew.radaraddon.weapon_none"));
+            .orElse(Component.translatable(primary.isEmpty()?"crew.radaraddon.weapon_none":"crew.radaraddon.weapon_unavailable"));
+        var config=s.armament.config;var preset=config.current();
+        var info=new CrewWeaponGroupInfo(preset.id,preset.name,new ArrayList<>(config.groups.keySet()).indexOf(preset.id),
+            config.groups.size(),preset.members.size(),selection.group().size(),preset.sequential,config.revision);
         var viewers=new HashSet<UUID>();
         for(var c:cands) {
             viewers.add(c.player().getUUID());
@@ -151,9 +159,10 @@ public final class CrewGun {
                 entries.add(new CrewWeaponOption(m.id(),m.name(),m.position().subtract(c.seat()),active.contains(m.id()),selection.group().contains(m.id())));
             }
             CrewNetwork.CHANNEL.send(PacketDistributor.PLAYER.with(c::player),new CrewWeaponListPacket(shipId,mounts.size(),page,
-                primary,name,selection.grouped(),selection.group().size(),entries));
+                primary,name,selection.grouped(),selection.group().size(),entries,info));
         }
         s.weaponPages.keySet().retainAll(viewers);
+        s.weaponRequestAt.keySet().retainAll(viewers);
         s.weaponDirty=false;
     }
 

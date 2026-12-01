@@ -10,6 +10,10 @@ public final class CrewWeaponSelection {
     public String selected() { return selected; }
     public boolean grouped() { return grouped; }
     public Set<String> group() { return Collections.unmodifiableSet(group); }
+    /** Restores runtime ids from the saved profile; an unavailable selected weapon deliberately remains unavailable. */
+    public void restore(String selected,List<String> members,boolean grouped) {
+        this.selected=selected;group.clear();group.addAll(members);this.grouped=grouped;
+    }
     public void reconcile(List<String> available) {
         var valid=new HashSet<>(available);
         group.retainAll(valid);

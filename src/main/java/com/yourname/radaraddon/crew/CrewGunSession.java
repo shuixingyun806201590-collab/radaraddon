@@ -16,7 +16,8 @@ final class CrewGunSession {
     /** The back end this ship's gun is laid through (CrewGun.register: the first that has it present). */
     CrewGunBackend backend = CrewGunBackend.NONE;
     final CrewWeaponInventory weapons=new CrewWeaponInventory();
-    long weaponRequestAt=Long.MIN_VALUE/2;
+    CrewArmamentStore armament;
+    final java.util.Map<UUID,Long> weaponRequestAt=new java.util.HashMap<>();
     final java.util.Map<UUID,Integer> weaponPages=new java.util.HashMap<>();
     boolean weaponDirty;
     long weaponEpoch;

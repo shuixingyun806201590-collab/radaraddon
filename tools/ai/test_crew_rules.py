@@ -1833,12 +1833,12 @@ def stub_consistency():
 
 
 def protocol_contract():
-    """Crew protocol 9: ids 0..10 in order, weapon intent C2S / bounded pages S2C, the status packet's designated point written last."""
+    """Crew protocol 10: ids 0..10 in order, persistent group intent C2S / bounded pages S2C, status point last."""
     bad = []
     net = open(os.path.join(PKG, "CrewNetwork.java"), encoding="utf-8").read()
     m = re.search(r'PROTOCOL\s*=\s*"(\d+)"', net)
-    if not m or m.group(1) != "9":
-        bad.append("protocol is " + (m.group(1) if m else "?") + ", want 9")
+    if not m or m.group(1) != "10":
+        bad.append("protocol is " + (m.group(1) if m else "?") + ", want 10")
     if "PROTOCOL::equals, PROTOCOL::equals" not in net:
         bad.append("client / server acceptance is not PROTOCOL::equals")
     ids = [int(x) for x in re.findall(r"registerMessage\((\d+),", net)]
@@ -1987,7 +1987,7 @@ def main():
     print("LAYER crew/ + crew/client/ use track / ground-AI / TAOV types or scope classes beyond the allowed: " + (", ".join(lay) if lay else "none"))
     bad = bad or lay
     proto = protocol_contract()
-    print("PROTOCOL crew 9, ids 6/7/8/9 C2S, weapon page id 10 S2C, status point last: " + ("; ".join(proto) if proto else "ok"))
+    print("PROTOCOL crew 10, ids 6/7/8/9 C2S, weapon page id 10 S2C, status point last: " + ("; ".join(proto) if proto else "ok"))
     bad = bad or proto
     stubs = stub_consistency()
     print("STUBS TAOV stand-ins vs decompiled 0.7.21: " + stubs)

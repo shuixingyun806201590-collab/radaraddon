@@ -19,6 +19,9 @@ public final class CrewWeaponsClient {
     private static long requestedShip=-1,requestedAt=Long.MIN_VALUE/2;
     private static boolean openDown,nextDown;
     public static CrewWeaponListPacket list() { return list; }
+    public static Component groupName(CrewWeaponGroupInfo group) {
+        return group.name().isEmpty()?Component.translatable("crew.radaraddon.weapon_group_default",group.index()+1):Component.literal(group.name());
+    }
     public static long ship() {
         var mc=Minecraft.getInstance();
         if(mc.player==null || mc.level==null || !mc.player.isAlive() || mc.player.isSpectator()
@@ -31,13 +34,16 @@ public final class CrewWeaponsClient {
     }
     public static void request(int action,String id,int page) {
         long ship=ship();if(ship<0) return;
-        CrewNetwork.sendToServer(new CrewWeaponPacket(ship,action,id,page));
+        if(action!=CrewWeaponPacket.QUERY && list==null) { request(CrewWeaponPacket.QUERY,"",page);return; }
+        var group=list==null?CrewWeaponGroupInfo.EMPTY:list.groupInfo();
+        CrewNetwork.sendToServer(new CrewWeaponPacket(ship,action,id,page,group.id(),group.revision()));
         requestedShip=ship;requestedAt=Minecraft.getInstance().level.getGameTime();
     }
     public static void receive(CrewWeaponListPacket packet) {
         if(packet.ship()!=ship()) return;
         list=packet;
         if(Minecraft.getInstance().screen instanceof CrewWeaponScreen screen) screen.update(packet);
+        if(Minecraft.getInstance().screen instanceof CrewWeaponGroupsScreen screen) screen.update(packet);
     }
     @SubscribeEvent public static void tick(TickEvent.ClientTickEvent e) {
         if(e.phase!=TickEvent.Phase.END) return;
@@ -58,7 +64,7 @@ public final class CrewWeaponsClient {
         var mc=Minecraft.getInstance();
         if(mc.screen!=null || mc.options.hideGui || ship()<0 || list==null) return;
         var g=e.getGuiGraphics();
-        Component name=list.grouped()?Component.translatable("crew.radaraddon.weapon_group_hud",list.groupCount(),list.selectedName()):list.selectedName();
+        Component name=list.grouped()?Component.translatable("crew.radaraddon.weapon_group_hud",groupName(list.groupInfo()),list.groupCount(),list.selectedName()):list.selectedName();
         Component hint=Component.translatable("crew.radaraddon.weapon_keys",CrewGunKeys.WEAPONS.getTranslatedKeyMessage(),CrewGunKeys.NEXT_WEAPON.getTranslatedKeyMessage());
         int max=Math.max(40,g.guiWidth()/2-20);
         String label=mc.font.plainSubstrByWidth(name.getString(),max);
