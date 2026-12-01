@@ -38,7 +38,7 @@ public final class CrewRcwsTest {
             var b=new FriendlyByteBuf(Unpooled.buffer());CrewWeaponListPacket.encode(page,b);
             ok(CrewWeaponListPacket.decode(b).equals(page) && !b.isReadable(),"actual tool capabilities/state/epoch page roundtrip");b.release();
         }
-        ok(new CrewWeaponTools(-1,-1).equals(new CrewWeaponTools(15,15)),"unknown capability bits masked");
+        ok(new CrewWeaponTools(-1,-1).equals(new CrewWeaponTools(31,31)),"unknown capability bits masked; crew13 adds GPS bit 16");
         for(int action=0;action<256;action++) for(long epoch:new long[]{0,1,Long.MAX_VALUE}) {
             var p=new CrewWeaponToolPacket(0x123456789ABCL,epoch,action);var b=new FriendlyByteBuf(Unpooled.buffer());
             CrewWeaponToolPacket.encode(p,b);ok(CrewWeaponToolPacket.decode(b).equals(p) && !b.isReadable(),"real operation request codec");b.release();

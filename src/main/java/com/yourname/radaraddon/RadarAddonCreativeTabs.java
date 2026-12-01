@@ -190,6 +190,8 @@ public final class RadarAddonCreativeTabs {
 	}
 
 	private static void fillAmmo(CreativeModeTab.Output out, Set<Item> seen) {
+		add(out, seen, com.yourname.radaraddon.quad.QuadRegistry.FRAME_ITEM);
+		for (var part : com.yourname.radaraddon.quad.QuadPart.values()) add(out, seen, com.yourname.radaraddon.quad.QuadRegistry.item(part));
 		add(out, seen,
 				RadarAddonMod.NAVAL_AP_SHELL_ITEM, RadarAddonMod.NAVAL_HE_SHELL_ITEM,
 				RadarAddonMod.NAVAL_NUKE_SHELL_ITEM, RadarAddonMod.NAVAL_LANDING_POD_ITEM,

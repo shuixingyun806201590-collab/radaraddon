@@ -24,11 +24,12 @@ import net.minecraftforge.network.simple.SimpleChannel;
  * Protocol 7: 7 = CrewAmmoSelectPacket; status gains ammoSelection and flag 128 locks selection from the first ram until firing.
  * Protocol 8: vehicle radar power (C2S id 8), status control flags for rack turrets and radar. Protocol 9: weapon selection C2S id 9 / bounded list S2C id 10; explicit fire-mode flags.
  * Protocol 10: persistent named groups and revision. Protocol 11: weapon tools C2S id 11; id 10 carries tool capabilities/state and epoch.
- * Protocol 12: vehicle radar actions C2S id 12, measured contact page S2C id 13; reason 13 = radar launch permission. Next free id: 14.
+ * Protocol 12: vehicle radar actions C2S id 12, measured contact page S2C id 13; reason 13 = radar launch permission.
+ * Protocol 13: selected-weapon GPS C2S id 14/S2C id 15, tools GPS bit 16, reasons 14/15. Next free id: 16.
  * Changing a packet's fields / ids / meaning on either side raises the protocol. Top-level.
  */
 public final class CrewNetwork {
-    private static final String PROTOCOL = "12"; // vehicle radar intent, confirmed measured contacts and launch permission
+    private static final String PROTOCOL = "13"; // per-weapon coordinate programming and confirmed state
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation("radaraddon", "crew"), () -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals);
     private static boolean ready;
@@ -66,6 +67,10 @@ public final class CrewNetwork {
                 CrewRadarActionPacket::handle, java.util.Optional.of(NetworkDirection.PLAY_TO_SERVER));
         CHANNEL.registerMessage(13, CrewRadarFramePacket.class, CrewRadarFramePacket::encode, CrewRadarFramePacket::decode,
                 CrewRadarFramePacket::handle, java.util.Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(14, CrewWeaponTargetPacket.class, CrewWeaponTargetPacket::encode, CrewWeaponTargetPacket::decode,
+                CrewWeaponTargetPacket::handle, java.util.Optional.of(NetworkDirection.PLAY_TO_SERVER));
+        CHANNEL.registerMessage(15, CrewWeaponTargetStatePacket.class, CrewWeaponTargetStatePacket::encode, CrewWeaponTargetStatePacket::decode,
+                CrewWeaponTargetStatePacket::handle, java.util.Optional.of(NetworkDirection.PLAY_TO_CLIENT));
     }
 
     public static void sendToServer(Object pkt) {

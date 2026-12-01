@@ -1,0 +1,10 @@
+# 四联装构件库存与世界坐标不能混用
+
+- Owner：Codex；2026-12-01；[平台卡](../../docs/ai/tasks/2026-12-01-vehicle-combat-platform.md)。集成前发现，尚未作为游戏运行 bug 验收。
+- 原 `QuadFrameEntity.setPart` 会对 `worldPosition` 调 `level.setBlock/sendBlockUpdated`。Create 构件的 BE 可以配真实 Level，却持构件局部坐标；直接沿用会写错世界方块。`QuadMount` 明确区分世界与构件，后者只改现有 BE、结构信息和 actor NBT，不调用世界写入。
+- Create 0.5.1.j 的 `AbstractContraptionEntity.setBlock` 同步方块状态，不能替代同类型 BE 的库存同步。四联装另用 `quad` 协议 1 的 S2C 包更新已有客户端 BE，带实体 UUID 防止实体 ID 重用；native block/actor 快照负责重进追踪、存档和拆装。当前帧、快照、显示不能各记一套弹药。
+- 扫描只能在同一个 `QuadMount` 的地址空间内沿轴查已有段件；不能用世界邻格填补断开的构件。出生点用源实体实际姿态，再走现有船坐标桥；取速度/操作者的原挂点与局部格分开。
+- 原发射入口 `addFreshEntity` 拒绝时，不改段件、GPS、下一槽、快照或客户端弹体。接受后才清当前槽，保留另外三槽。空发动机框的可选 `Launcher` 标记保留车组地址，不是弹药副本。
+- `tools/ai/test_crew_quad_mount.py` 执行生产扫描/存储/提交：1308 断言；世界误写、空快照、未变换出生点、假发射成功四个反例均拦截。MC/Create/VS/网络/实体生成边界是显式替身，不能代替真实转炮塔、联机、存档与渲染检查。
+- 无效做法：只刷新方块状态；构件用世界 BE API 扣件；世界扫描替补断开的段；只验证“调用了发射”，不看 native 返回值；把离线坐标替身通过说成 VS 运行通过。
+- 运行待验：旋转/倾斜船、高低机嵌套、客户端已追踪与晚加入、载弹拆装保存、手动右击命中四槽、弹翼离架。蓝图镜像/绕弹轴旋转后的槽号映射尚未专项验收。

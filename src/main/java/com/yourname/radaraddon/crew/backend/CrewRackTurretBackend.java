@@ -64,7 +64,7 @@ public final class CrewRackTurretBackend implements CrewGunBackend {
     public Vec3 sightLocal(ServerLevel l,Object ship) { var r=pick(l,ship); return r==null?null:r.pivotCentre().add(0,1,0); }
     public void take(ServerLevel l,Object ship,long tick) { var r=pick(l,ship); if(r!=null) TurretGunPort.hold(r,TurretLease.CREW,tick); }
     private static List<TurretElevationBlockEntity> hubs(com.yourname.radaraddon.turret.TurretRingBlockEntity r) { return TurretBearings.bearings(r).stream().filter(b->b instanceof TurretElevationBlockEntity).map(b->(TurretElevationBlockEntity)b).sorted(Comparator.comparing(b->b.getBlockPos())).toList(); }
-    private static List<com.simibubi.create.content.contraptions.AbstractContraptionEntity> sources(TurretRingBlockEntity ring) {
+    static List<com.simibubi.create.content.contraptions.AbstractContraptionEntity> sources(TurretRingBlockEntity ring) {
         var out=new LinkedHashSet<com.simibubi.create.content.contraptions.AbstractContraptionEntity>();
         for(var hub:hubs(ring)) if(hub.getMovedContraption()!=null) {
             out.add(hub.getMovedContraption());
@@ -78,8 +78,7 @@ public final class CrewRackTurretBackend implements CrewGunBackend {
         return hubs(ring).stream().filter(h->{
             var nodes=new ArrayList<com.simibubi.create.content.contraptions.AbstractContraptionEntity>();
             if(h.getMovedContraption()!=null) { nodes.add(h.getMovedContraption()); nodes.addAll(com.yourname.radaraddon.ordnance.OrdinanceTelNestOps.tree(h.getMovedContraption())); }
-            var slots=new ArrayList<LaserPodRackScan.Slot>(); for(var n:nodes) ContraptionRackAccess.collectOn(n,slots,true);
-            return slots.stream().anyMatch(slot->slot.pos().equals(fixedRack));
+            return nodes.stream().anyMatch(n->n.getContraption()!=null && n.getContraption().getBlocks().containsKey(fixedRack.subtract(n.getContraption().anchor)));
         }).toList();
     }
     private Vec3 forward(com.simibubi.create.content.contraptions.AbstractContraptionEntity child) {
@@ -89,7 +88,8 @@ public final class CrewRackTurretBackend implements CrewGunBackend {
         for(var node:nodes) if(node.getContraption()!=null) for(var en:node.getContraption().getBlocks().entrySet().stream().sorted(Map.Entry.comparingByKey()).toList()) {
             var info=en.getValue();
             if(fixedRack!=null && !node.getContraption().anchor.offset(en.getKey()).equals(fixedRack)) continue;
-            if(LaserPodRackScan.classify(info.state(),node.getContraption().anchor.offset(en.getKey()),node.getContraption().presentBlockEntities.get(en.getKey()))!=null) {
+            if(info.state().getBlock() instanceof com.yourname.radaraddon.quad.QuadFrameBlock
+                || LaserPodRackScan.classify(info.state(),node.getContraption().anchor.offset(en.getKey()),node.getContraption().presentBlockEntities.get(en.getKey()))!=null) {
                 Vec3 f=Vec3.atLowerCornerOf(RackVsLaunch.facing(info.state()).getNormal());
                 return node==child?f:child.reverseRotation(node.applyRotation(f,1),1);
             }

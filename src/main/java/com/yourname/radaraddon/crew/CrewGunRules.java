@@ -146,7 +146,7 @@ public final class CrewGunRules {
     public static final int R_NONE = 0, R_LAYING = 1, R_RELOADING = 2, R_REACH = 3, R_HULL = 4, R_NO_AMMO = 5, R_DAMAGED = 6, R_NO_GUN = 7, R_OTHER = 8,
             R_NO_HE = 9, R_BREECH = 10, R_MAG_EMPTY = 11,
             /** CREW-L1: the carousel autoloader is loading (its ~7 s cycle; the gun at the loading angle). */
-            R_AUTOLOAD = 12, R_NO_LOCK = 13;
+            R_AUTOLOAD = 12, R_NO_LOCK = 13, R_NO_TARGET = 14, R_INCOMPLETE = 15;
 
     /**
      * The fire control's own reason (GroundGunnery.blockReason, English) → a reason index. Running dry is read from the rounds

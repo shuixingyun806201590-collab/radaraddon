@@ -229,6 +229,33 @@ public final class OrdinanceLaunch {
 		}
 	}
 
+	/** A preassembled GPS lane uses the same flight initialization and warhead path as the full-size parts. */
+	public static boolean spawnGpsAssembly(ServerLevel level, OrdinanceMissileEntity missile, BlockPos rack,
+			Vec3 center, Vec3 axis, Vec3 gps, OrdinanceBuild build, float power) {
+		missile.setLayout(build.kinds);
+		missile.setBaseDamage(0);
+		CompoundTag data = missile.getPersistentData();
+		build.stamp(data);
+		data.putFloat(TaovHeBlast.NBT_AI_HE, power);
+		data.putDouble(OrdinanceBallisticFlight.NBT_LX, axis.x);
+		data.putDouble(OrdinanceBallisticFlight.NBT_LY, axis.y);
+		data.putDouble(OrdinanceBallisticFlight.NBT_LZ, axis.z);
+		data.putDouble(BreadMissileVsSafety.NBT_MUZZLE_DX, axis.x);
+		data.putDouble(BreadMissileVsSafety.NBT_MUZZLE_DY, axis.y);
+		data.putDouble(BreadMissileVsSafety.NBT_MUZZLE_DZ, axis.z);
+		seatOnRail(missile, level, rack, center, axis);
+		Vec3 pad = padOf(missile, center, axis);
+		writeAim(data, gps);
+		data.putBoolean(OrdinanceBallisticFlight.NBT_FIXED_POINT, true);
+		stampPlan(missile, pad, null);
+		stampIff(level, missile);
+		if (!level.addFreshEntity(missile)) return false;
+		reassertWorldSpawn(level, missile, center);
+		OrdinanceFlightAudio.playLaunch(level, center);
+		OrdinanceLaunchDust.burst(level, pad);
+		return true;
+	}
+
 	public static void stampFromRadar(Entity missile, GuidanceMode mode, long shipId, @Nullable Vec3 gps) {
 		if (!(missile instanceof OrdinanceMissileEntity)) {
 			return;

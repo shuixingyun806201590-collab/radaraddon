@@ -185,6 +185,31 @@ public final class CrewGun {
         s.backend.tool(s.level,ship,request.action());s.weaponDirty=true;
     }
 
+    /** Coordinate input belongs to the current physical weapon, including the primary member of a group. */
+    public static void weaponTarget(ServerPlayer p,CrewWeaponTargetPacket request) {
+        if(request.action()<CrewWeaponTargetPacket.QUERY || request.action()>CrewWeaponTargetPacket.CLEAR
+            || request.action()==CrewWeaponTargetPacket.SET && !CrewWeaponTarget.valid(request.point())
+            || !p.isAlive() || p.isSpectator() || !VsPhysics.isLiveLevel(p.serverLevel())
+            || !(p.getVehicle() instanceof CrewSeatEntity seat) || seat.seatPos()==null
+            || (seat.seatRole()!=CrewSeatAssign.ROLE_GUNNER && seat.seatRole()!=CrewSeatAssign.ROLE_COMMANDER)) return;
+        var level=p.serverLevel();
+        if(!level.hasChunkAt(seat.seatPos()) || !(level.getBlockState(seat.seatPos()).getBlock() instanceof CrewSeatBlock block)
+            || (block.role()!=CrewSeatAssign.ROLE_GUNNER && block.role()!=CrewSeatAssign.ROLE_COMMANDER)) return;
+        var ship=VsPhysics.shipAt(level,seat.seatPos());var s=SESSIONS.get(request.ship());long now=level.getGameTime();
+        if(ship==null || VsPhysics.shipId(ship)!=request.ship() || s==null || s.level!=level || s.weaponEpoch!=request.epoch()
+            || s.weaponRequestAt.getOrDefault(p.getUUID(),Long.MIN_VALUE)==now || CrewCampaignUnits.campaignUnit(level,request.ship())) return;
+        s.weaponRequestAt.put(p.getUUID(),now);
+        if(request.action()!=CrewWeaponTargetPacket.QUERY) {
+            if(!s.taking || !CrewDesignateRules.holds(s.lastState) || !s.backend.present(level,ship)
+                || s.backend.owner(level,ship)>CrewGunRules.OWNER_AI || !s.backend.target(level,ship).supported()) return;
+            if(s.controller!=null && !s.controller.equals(p.getUUID()) && s.active) {
+                p.displayClientMessage(Component.translatable("crew.radaraddon.weapon_busy"),true);return;
+            }
+            s.backend.target(level,ship,request.action()==CrewWeaponTargetPacket.CLEAR?null:request.point());s.weaponDirty=true;
+        }
+        CrewNetwork.CHANNEL.send(PacketDistributor.PLAYER.with(()->p),new CrewWeaponTargetStatePacket(request.ship(),s.weaponEpoch,s.backend.target(level,ship)));
+    }
+
     /** Number-key selection: authority is the player's current seat, never a client-supplied block position. */
     public static void selectAmmo(ServerPlayer p,long ship,int choice,long weaponEpoch) {
         var s=SESSIONS.get(ship);

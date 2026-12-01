@@ -23,6 +23,8 @@ public final class CrewWeaponGroup implements CrewGunBackend {
     public boolean simpleAmmo(ServerLevel l,Object s) { return primary().simpleAmmo(l,s); }
     public CrewWeaponTools tools(ServerLevel l,Object s) { return primary().tools(l,s); }
     public void tool(ServerLevel l,Object s,int action) { primary().tool(l,s,action); }
+    public CrewWeaponTarget target(ServerLevel l,Object s) { return primary().target(l,s); }
+    public void target(ServerLevel l,Object s,Vec3 point) { primary().target(l,s,point); }
     public int owner(ServerLevel l,Object s) {
         int owner=CrewGunRules.OWNER_FREE;
         for(var w:weapons) if(w.present(l,s)) owner=Math.max(owner,w.owner(l,s));

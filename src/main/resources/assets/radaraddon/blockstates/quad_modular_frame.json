@@ -1,0 +1,50 @@
+{
+  "variants": {
+    "facing=south,tip=false": {
+      "model": "radaraddon:block/quad_modular/frame"
+    },
+    "facing=south,tip=true": {
+      "model": "radaraddon:block/quad_modular/tip_frame"
+    },
+    "facing=north,tip=false": {
+      "model": "radaraddon:block/quad_modular/frame",
+      "y": 180
+    },
+    "facing=north,tip=true": {
+      "model": "radaraddon:block/quad_modular/tip_frame",
+      "y": 180
+    },
+    "facing=west,tip=false": {
+      "model": "radaraddon:block/quad_modular/frame",
+      "y": 90
+    },
+    "facing=west,tip=true": {
+      "model": "radaraddon:block/quad_modular/tip_frame",
+      "y": 90
+    },
+    "facing=east,tip=false": {
+      "model": "radaraddon:block/quad_modular/frame",
+      "y": 270
+    },
+    "facing=east,tip=true": {
+      "model": "radaraddon:block/quad_modular/tip_frame",
+      "y": 270
+    },
+    "facing=up,tip=false": {
+      "model": "radaraddon:block/quad_modular/frame",
+      "x": 90
+    },
+    "facing=up,tip=true": {
+      "model": "radaraddon:block/quad_modular/tip_frame",
+      "x": 90
+    },
+    "facing=down,tip=false": {
+      "model": "radaraddon:block/quad_modular/frame",
+      "x": 270
+    },
+    "facing=down,tip=true": {
+      "model": "radaraddon:block/quad_modular/tip_frame",
+      "x": 270
+    }
+  }
+}

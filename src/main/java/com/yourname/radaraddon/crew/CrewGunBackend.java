@@ -22,6 +22,8 @@ public interface CrewGunBackend {
     default boolean simpleAmmo(ServerLevel level,Object ship) { return false; }
     default CrewWeaponTools tools(ServerLevel level,Object ship) { return CrewWeaponTools.NONE; }
     default void tool(ServerLevel level,Object ship,int action) {}
+    default CrewWeaponTarget target(ServerLevel level,Object ship) { return CrewWeaponTarget.NONE; }
+    default void target(ServerLevel level,Object ship,Vec3 point) {}
     /** Providers override this to expose every physical mount. Legacy backends retain a single compatible entry. */
     default java.util.List<CrewWeaponMount> weapons(ServerLevel level,Object ship) {
         if(!present(level,ship)) return java.util.List.of();
