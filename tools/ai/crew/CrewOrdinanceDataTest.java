@@ -15,10 +15,10 @@ public final class CrewOrdinanceDataTest {
         copy.setAccessible(true);
         for(boolean explicit:new boolean[]{false,true}) {
             var from=new CompoundTag();from.putDouble("target_x",0);from.putDouble("target_y",0);from.putDouble("target_z",0);
-            from.putBoolean(OrdinanceBallisticFlight.NBT_FIXED_POINT,explicit);var to=new CompoundTag();
+            from.putBoolean("ord_fixed_point",explicit);var to=new CompoundTag();
             copy.invoke(null,from,to,null);
             ok(to.contains("target_x")==explicit,"only explicitly programmed origin is inherited by native launch");
-            ok(to.getBoolean(OrdinanceBallisticFlight.NBT_FIXED_POINT)==explicit,"origin marker travels with its point");
+            ok(to.getBoolean("ord_fixed_point")==explicit,"origin marker travels with its point");
         }
         for(boolean legacy:new boolean[]{false,true}) for(int i=1;i<=64;i++) {
             var from=new CompoundTag();from.putDouble(legacy?"x_target":"target_x",i*10);
