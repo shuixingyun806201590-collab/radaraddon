@@ -184,11 +184,13 @@ public final class CrewGun {
         if(s.backend.owner(s.level,ship)>CrewGunRules.OWNER_AI || !s.backend.tools(s.level,ship).supports(request.action())) return;
         if(request.action()==CrewWeaponTools.OPTICAL) {
             var primary=s.backend.primaryWeapon();CrewOpticalStations.open(player,request.ship(),s.weaponEpoch,primary,primary.optical(s.level,ship));
+        } else if(request.action()==CrewWeaponTools.IR) {
+            CrewIrService.toggle(player,request.ship(),s.weaponEpoch,s.backend.primaryWeapon().optical(s.level,ship));
         } else s.backend.tool(s.level,ship,request.action());
         s.weaponDirty=true;
     }
 
-    /** Exact selected mount and weapon epoch; an EO view is still bound to a real crew seat. */
+    /** Exact selected mount and weapon epoch; sensor controls remain bound to a real crew seat. */
     public static boolean opticalAccess(ServerPlayer p,long vehicle,long epoch,BlockPos mount) {
         if(p==null || !p.isAlive() || p.isSpectator() || !VsPhysics.isLiveLevel(p.serverLevel())
             || !(p.getVehicle() instanceof CrewSeatEntity seat) || seat.seatPos()==null
@@ -201,6 +203,17 @@ public final class CrewGun {
             || s.backend.owner(level,ship)>CrewGunRules.OWNER_AI || !s.backend.present(level,ship))return false;
         if(s.controller!=null && s.active && !s.controller.equals(p.getUUID()))return false;
         return mount!=null && mount.equals(s.backend.primaryWeapon().heldMount(level,ship));
+    }
+
+    static void weaponToolsChanged(long vehicle) { var s=SESSIONS.get(vehicle);if(s!=null)s.weaponDirty=true; }
+    /** The authorized world sight line is a pointing cue, never a target or a sensor capture. */
+    static Vec3 sensorDirection(ServerPlayer p,long vehicle,long epoch,BlockPos mount) {
+        if(!opticalAccess(p,vehicle,epoch,mount))return null;
+        var last=INTENTS.get(p.getUUID());long now=p.serverLevel().getGameTime();
+        if(last==null||last.shipId()!=vehicle||!last.intent().view()||!last.intent().valid()
+            ||now<last.at()||now-last.at()>CrewGunRules.INTENT_FRESH)return null;
+        var dir=CrewGunRules.dir(last.intent().yawDeg(),last.intent().pitchDeg());
+        return dir==null?null:new Vec3(dir[0],dir[1],dir[2]);
     }
 
     /** Coordinate input belongs to the current physical weapon, including the primary member of a group. */

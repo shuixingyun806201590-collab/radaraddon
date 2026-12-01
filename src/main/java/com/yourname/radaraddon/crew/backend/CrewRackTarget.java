@@ -55,6 +55,19 @@ public final class CrewRackTarget {
         var slot=opticalSlot();return slot!=null && (LaserPodRackScan.isOpticalSeekerKind(slot.kind())
             || LaserPodRackScan.isLaserSeekerKind(slot.kind()) || LaserPodRackScan.isDualModeBombKind(slot.kind()) || slot.kind()==9);
     }
+    public boolean ir() { var slot=opticalSlot();return slot!=null&&slot.loaded()&&slot.count()>0&&CrewIrService.supports(slot.kind()); }
+    public CrewOpticalFrame irFrame() {
+        var state=state();if(state==null)return null;
+        if(state.getBlock() instanceof com.yourname.radaraddon.bread.block.CombinedRackBlock rack) {
+            int rail=1;while(rail<=rack.capacity()&&rack.round(state,rail).kind==2)rail++;
+            if(rail>rack.capacity()||!CrewIrService.supports(rack.round(state,rail).kind))return null;
+            var cell=entity==null?original:local;int shift=com.yourname.radaraddon.aam.RackVisualShift.readForge(block());
+            var forward=Vec3.atLowerCornerOf(com.yourname.radaraddon.bread.procedures.RackVsLaunch.facing(state).getNormal());
+            var point=rack.railCenter(state,cell,rail,shift).add(forward.scale(2.6));
+            return CrewOpticalGeometry.frameAt(level,original,entity,local,state,point,1,false);
+        }
+        return opticalFrame();
+    }
     /** Flush the same BE into the exact actor/block snapshot after changing a native seeker preset. */
     public void changed() {
         var be=block();if(be==null) return;
@@ -85,7 +98,10 @@ public final class CrewRackTarget {
         Vec3 point=be==null?(fallback!=null&&fallback.dimension().equals(dimension)?fallback.point():null):read(be.getPersistentData(),dimension);
         return new CrewWeaponTarget(true,point,be instanceof FleetLauncherBlockEntity fleet&&fleet.busy());
     }
-    public CrewWeaponTools tools() { var t=target();return new CrewWeaponTools((t.supported()?CrewWeaponTools.GPS:0)|(optical()?CrewWeaponTools.OPTICAL:0),t.point()==null?0:CrewWeaponTools.GPS); }
+    public CrewWeaponTools tools() {
+        var t=target();return new CrewWeaponTools((t.supported()?CrewWeaponTools.GPS:0)|(optical()?CrewWeaponTools.OPTICAL:0)|(ir()?CrewWeaponTools.IR:0),
+            (t.point()==null?0:CrewWeaponTools.GPS)|(ir()&&CrewIrService.enabled(level,original)?CrewWeaponTools.IR:0));
+    }
     public void target(Vec3 point) {
         if(point!=null && !CrewWeaponTarget.valid(point) || !target().supported()) return;
         var be=block();if(be instanceof FleetLauncherBlockEntity fleet && fleet.busy()) return;
@@ -98,6 +114,7 @@ public final class CrewRackTarget {
     public boolean fire(ServerPlayer operator,BooleanSupplier nativeFire) {
         if(com.yourname.radaraddon.eo.OpticalWeaponService.launching(level,original)) return nativeFire.getAsBoolean();
         if(!validProgram()) return false;
+        if(ir())return CrewIrService.fire(level,original,operator,nativeFire);
         var target=target();return CrewRackRadarLaunch.fire(level,ship,original,operator,radarRole(),
             ()->CrewRackGps.fire(level,original,operator,target.point(),nativeFire));
     }
@@ -112,6 +129,7 @@ public final class CrewRackTarget {
         };
     }
     public boolean radarReady() { return CrewRackRadarLaunch.ready(level,ship,radarRole()); }
+    public boolean irReady() { return !ir()||CrewIrService.ready(level,original); }
     /** An explicit but stale/corrupt coordinate must not silently fall back to a native old target. */
     public boolean validProgram() {
         var state=state();if(state==null) return false;

@@ -37,7 +37,7 @@ S[B+'crew.CrewGun']=S[B+'crew.CrewGun'].replace('public static void register', '
  public static CrewRackCoordinate rackCoordinate(net.minecraft.server.level.ServerLevel l,Object s,net.minecraft.core.BlockPos p){return programs.get(p);}
  public static void rackCoordinate(net.minecraft.server.level.ServerLevel l,Object s,net.minecraft.core.BlockPos p,net.minecraft.world.phys.Vec3 v){if(v==null)programs.remove(p);else programs.put(p,new CrewRackCoordinate(l.dimension().location(),v));}
  public static void register''')
-S[B+'LaserPodRackScan']=S[B+'LaserPodRackScan'].replace('public record Slot(int count){}','''public record Slot(int count,byte kind){public Slot(int n){this(n,(byte)5);}}
+S[B+'LaserPodRackScan']=S[B+'LaserPodRackScan'].replace('public record Slot(int count){}','''public record Slot(int count,byte kind){public boolean loaded(){return count>0;}public Slot(int n){this(n,(byte)5);}}
  public static boolean isOpticalSeekerKind(byte k){return false;}public static boolean isLaserSeekerKind(byte k){return false;}public static boolean isDualModeBombKind(byte k){return false;}
  public static Slot classify(BlockState s,BlockPos p,net.minecraft.world.level.block.entity.BlockEntity be){return s!=null&&!s.isAir()&&s.getBlock().supported?new Slot(s.ammo,s.kind):null;}''')
 S[B+'fleet.FleetLauncherBlock']='''public class FleetLauncherBlock extends net.minecraft.world.level.block.Block {
@@ -84,6 +84,12 @@ S['com.simibubi.create.content.contraptions.AbstractContraptionEntity']='''publi
  public AbstractContraptionEntity(net.minecraft.server.level.ServerLevel l){this.l=l;}public net.minecraft.world.level.Level level(){return l;}
  public boolean isRemoved(){return removed;}public Contraption getContraption(){return c;}
  public void setBlock(net.minecraft.core.BlockPos p,net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate.StructureBlockInfo i){c.blocks.put(p,i);}}'''
+
+# IR is a separate sensor boundary here; the production IR engine/authority is tested in test_crew_ir.py.
+S[B+'crew.CrewOpticalGeometry']=S[B+'crew.CrewOpticalGeometry'].replace('public static CrewOpticalFrame frame(', 'public static net.minecraft.world.phys.Vec3 aperture;public static CrewOpticalFrame frameAt(Object l,Object p,Object e,Object local,Object state,Object point,float partial,boolean render){aperture=(net.minecraft.world.phys.Vec3)point;return null;}public static CrewOpticalFrame frame(')
+S[B+'bread.block.CombinedRackBlock']=S[B+'bread.block.CombinedRackBlock'].replace('public int capacity()', 'public net.minecraft.world.phys.Vec3 railCenter(Object state,net.minecraft.core.BlockPos p,int rail,int shift){return new net.minecraft.world.phys.Vec3(p.getX()+rail,p.getY(),p.getZ());}public int capacity()')
+S[B+'bread.procedures.RackVsLaunch']=S[B+'bread.procedures.RackVsLaunch'].replace('public class RackVsLaunch {','public class RackVsLaunch {public static net.minecraft.core.Direction facing(Object s){return net.minecraft.core.Direction.NORTH;}')
+S[B+'aam.RackVisualShift']='public class RackVisualShift {public static int readForge(Object be){return 0;}}'
 
 TEST='''package com.yourname.radaraddon.bread.cannon;
 import com.yourname.radaraddon.*;import com.yourname.radaraddon.crew.*;import com.yourname.radaraddon.crew.backend.*;
@@ -149,6 +155,9 @@ public class RackGpsTest {
   op.alive=false;ok(!rack.fire(op,()->true),"dead operator");op.alive=true;op.spectator=true;ok(!rack.fire(op,()->true),"spectator");op.spectator=false;
   CrewGun.holds=false;ok(!rack.fire(op,()->true),"lost crew hold");CrewGun.holds=true;
   com.yourname.radaraddon.airborne.PendingPgBind.active=true;ok(!rack.fire(op,()->true),"another native PG mission owns scope");com.yourname.radaraddon.airborne.PendingPgBind.active=false;
+  var composite=new BlockState(new com.yourname.radaraddon.bread.block.CombinedRackBlock(),2);composite.rails=new byte[]{2,13,13,2};composite.kind=13;l.states.put(p,composite);rack=new CrewRackTarget(l,1L,null,p);
+  rack.irFrame();ok(CrewOpticalGeometry.aperture.equals(new Vec3(p.getX()+2,p.getY(),p.getZ()-2.6)),"IR aperture follows first loaded rail, not empty rail one");
+  composite.rails[1]=2;rack.irFrame();ok(CrewOpticalGeometry.aperture.equals(new Vec3(p.getX()+3,p.getY(),p.getZ()-2.6)),"next rail has its own aperture");
   System.out.println("PASS "+checks+" production rack GPS adapter/scope/native handoff/NBT snapshot checks (explicit world/seat/registry boundaries)");
  }
 }'''

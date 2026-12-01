@@ -47,6 +47,7 @@ public final class CrewGunKeys {
     public static final KeyMapping NEXT_WEAPON = new KeyMapping("key.radaraddon.crew_next_weapon",InputConstants.Type.KEYSYM,GLFW.GLFW_KEY_N,"key.categories.radaraddon");
     public static final KeyMapping RADAR_NEXT = new KeyMapping("key.radaraddon.crew_radar_next",InputConstants.Type.KEYSYM,InputConstants.UNKNOWN.getValue(),"key.categories.radaraddon");
     public static final KeyMapping RADAR_LOCK = new KeyMapping("key.radaraddon.crew_radar_lock",InputConstants.Type.KEYSYM,InputConstants.UNKNOWN.getValue(),"key.categories.radaraddon");
+    public static final KeyMapping IR_SEARCH = new KeyMapping("key.radaraddon.crew_ir_search",InputConstants.Type.KEYSYM,GLFW.GLFW_KEY_I,"key.categories.radaraddon");
 
     @SubscribeEvent
     public static void register(RegisterKeyMappingsEvent e) {
@@ -62,5 +63,6 @@ public final class CrewGunKeys {
         e.register(NEXT_WEAPON);
         e.register(RADAR_NEXT);
         e.register(RADAR_LOCK);
+        e.register(IR_SEARCH);
     }
 }

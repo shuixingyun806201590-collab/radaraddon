@@ -183,7 +183,7 @@ public final class CrewRackTurretBackend implements CrewGunBackend {
     }
     public CrewGunReadout readout(ServerLevel l,Object ship) {
         var gps=gps(l,ship);if(gps!=null && !gps.validProgram()) return new CrewGunReadout(false,rounds(l,ship,l.getGameTime())[0]>0,false,CrewGunRules.R_NO_TARGET);
-        if(gps!=null && rounds(l,ship,l.getGameTime())[0]>0 && !gps.radarReady()) return new CrewGunReadout(false,true,false,CrewGunRules.R_NO_LOCK);
+        if(gps!=null && rounds(l,ship,l.getGameTime())[0]>0 && (!gps.radarReady()||!gps.irReady())) return new CrewGunReadout(false,true,false,CrewGunRules.R_NO_LOCK);
         var fleet=fleet(l,ship);
         if(fleet!=null && fleet.ammo()>0 && !CrewRadarLaunch.ready(l,ship,fleet.kind().round)) return new CrewGunReadout(false,true,false,CrewGunRules.R_NO_LOCK);
         if(fleetShot.pending() || fleet!=null&&fleet.ammo()>0&&!fleet.launchReady()) return new CrewGunReadout(false,true,false,CrewGunRules.R_RELOADING);

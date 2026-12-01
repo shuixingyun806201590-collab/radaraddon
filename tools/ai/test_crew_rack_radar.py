@@ -134,5 +134,5 @@ if __name__=='__main__':
       ('CrewRadarLaunch','s.epoch==cue.getLong("Epoch")','true'),
       ('CrewRackRadarLaunch','if(!accepted) {','if(false) {'),
       ('CrewRackTarget','case 14,17,20 ->','case 14,17 ->'),
-      ('CrewFixedRackBackend','if(loaded && !gps(level,ship).radarReady())','if(false)'),
+      ('CrewFixedRackBackend','if(loaded && (!gps(level,ship).radarReady()||!gps(level,ship).irReady()))','if(false)'),
     ])

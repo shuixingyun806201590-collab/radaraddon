@@ -78,6 +78,7 @@ public final class PendingPgBind {
     }
 
     public static void acceptAdded(@Nullable Entity e) {
+        if (!com.yourname.radaraddon.crew.CrewIrService.acceptsBind(e)) return;
         if (e == null || e.isRemoved()) {
             added = false;
             bound = false;
@@ -103,6 +104,7 @@ public final class PendingPgBind {
 
     public static void onSpawned(@Nullable Entity e) {
         if (!active || e == null) return;
+        if (!com.yourname.radaraddon.crew.CrewIrService.acceptsBind(e)) return;
         spawned = e;
         if (shotId != 0L) {
             e.getPersistentData().putLong(com.yourname.radaraddon.guidance.aam.IrLaunchCueService.NBT_SHOT, shotId);

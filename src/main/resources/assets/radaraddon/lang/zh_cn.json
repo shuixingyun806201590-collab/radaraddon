@@ -3772,5 +3772,19 @@
   "crew.radaraddon.profile_hint.1": "需要当前导弹的 GPS。使用原低空避障航迹；实际导引段保留，激光捕获仍由原制导接管。",
   "crew.radaraddon.profile_hint.2": "需要当前导弹的 GPS。使用原高空爬升与末端俯冲；实际导引段保留，激光捕获仍由原制导接管。",
   "crew.radaraddon.profile_hint.3": "仅主动或半主动雷达导引段可选。使用本车新鲜雷达锁，忽略已编程 GPS；原寻的与照射要求保留。",
-  "crew.radaraddon.profile_hint.4": "需要当前导弹的 GPS。用于空中投放，沿用原脱离载机后点火和高抛俯冲；实际导引段保留。"
+  "crew.radaraddon.profile_hint.4": "需要当前导弹的 GPS。用于空中投放，沿用原脱离载机后点火和高抛俯冲；实际导引段保留。",
+  "key.radaraddon.crew_ir_search": "车组：红外搜索开关",
+  "crew.radaraddon.weapon_tool.128": "红外搜索",
+  "crew.radaraddon.ir_hud": "[%s] 红外：%s",
+  "crew.radaraddon.ir_state.0": "已捕获",
+  "crew.radaraddon.ir_state.1": "搜索中 · 无热源",
+  "crew.radaraddon.ir_state.3": "无操作权",
+  "crew.radaraddon.ir_state.4": "本车热源",
+  "crew.radaraddon.ir_state.5": "友军热源",
+  "crew.radaraddon.ir_state.6": "观测已过期",
+  "crew.radaraddon.ir_state.7": "目标丢失",
+  "crew.radaraddon.ir_state.8": "超出视场",
+  "crew.radaraddon.ir_state.9": "热信号过低",
+  "crew.radaraddon.ir_state.10": "被遮挡",
+  "crew.radaraddon.ir_state.11": "捕获中"
 }

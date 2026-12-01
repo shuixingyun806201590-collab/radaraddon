@@ -38,8 +38,18 @@ public final class CrewRcwsTest {
             var b=new FriendlyByteBuf(Unpooled.buffer());CrewWeaponListPacket.encode(page,b);
             ok(CrewWeaponListPacket.decode(b).equals(page) && !b.isReadable(),"actual tool capabilities/state/epoch page roundtrip");b.release();
         }
-        ok(new CrewWeaponTools(-1,-1).equals(new CrewWeaponTools(127,127)),"unknown capability bits masked; crew17 adds optical bit 64");
-        ok(new CrewWeaponTools(64,0).supports(64)&&!new CrewWeaponTools(-1,-1).supports(128),"optical advertised; unknown future action refused");
+        ok(new CrewWeaponTools(-1,-1).equals(new CrewWeaponTools(255,255)),"unknown capability bits masked; crew18 adds IR bit 128");
+        ok(new CrewWeaponTools(64,0).supports(64)&&new CrewWeaponTools(128,128).on(128)&&!new CrewWeaponTools(-1,-1).supports(256),"optical/IR advertised; unknown future action refused");
+        for(int mask:new int[]{64,128,192,255}) {
+            var page=new CrewWeaponListPacket(9123,0,0,"",Component.literal("rack"),false,0,List.of(),CrewWeaponGroupInfo.EMPTY,7,new CrewWeaponTools(mask,mask));
+            var b=new FriendlyByteBuf(Unpooled.buffer());CrewWeaponListPacket.encode(page,b);
+            ok(CrewWeaponListPacket.decode(b).equals(page)&&!b.isReadable(),"real list codec preserves unsigned IR/high capability bit");b.release();
+        }
+        for(long epoch:new long[]{0,1,Long.MAX_VALUE})for(boolean on:new boolean[]{false,true})for(int code=0;code<=11;code++) {
+            var p=new CrewIrStatePacket(9123,epoch,on,code,.625f,on?Vec3.ZERO:null,on?new Vec3(.5,.25,-.75):null);
+            var b=new FriendlyByteBuf(Unpooled.buffer());CrewIrStatePacket.encode(p,b);
+            ok(CrewIrStatePacket.decode(b).equals(p)&&!b.isReadable(),"real IR state/axis codec with world ZERO and absent axis");b.release();
+        }
         for(int entity:new int[]{0,7,Integer.MAX_VALUE}) {
             var p=new CrewOpticalEnterPacket(456,Long.MAX_VALUE,new BlockPos(28000000,64,-28000000),entity,BlockPos.ZERO);
             var b=new FriendlyByteBuf(Unpooled.buffer());CrewOpticalEnterPacket.encode(p,b);

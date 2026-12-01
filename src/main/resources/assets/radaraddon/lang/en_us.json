@@ -3711,5 +3711,19 @@
   "crew.radaraddon.profile_hint.1": "Requires this missile's GPS. Use native terrain-following flight. Keep the fitted seeker; laser acquisition can take over steering.",
   "crew.radaraddon.profile_hint.2": "Requires this missile's GPS. Use native high climb and terminal dive. Keep the fitted seeker; laser acquisition can take over steering.",
   "crew.radaraddon.profile_hint.3": "Active or semi-active radar guidance only. Use a fresh vehicle radar lock and ignore programmed GPS. Native seeker and illumination requirements still apply.",
-  "crew.radaraddon.profile_hint.4": "Requires this missile's GPS. For airborne release: use native separation, delayed ignition and lofted dive. Keep the fitted seeker."
+  "crew.radaraddon.profile_hint.4": "Requires this missile's GPS. For airborne release: use native separation, delayed ignition and lofted dive. Keep the fitted seeker.",
+  "key.radaraddon.crew_ir_search": "Crew: IR search toggle",
+  "crew.radaraddon.weapon_tool.128": "IR search",
+  "crew.radaraddon.ir_hud": "[%s] IR: %s",
+  "crew.radaraddon.ir_state.0": "Captured",
+  "crew.radaraddon.ir_state.1": "Searching: no heat source",
+  "crew.radaraddon.ir_state.3": "Control denied",
+  "crew.radaraddon.ir_state.4": "Own vehicle",
+  "crew.radaraddon.ir_state.5": "Friendly heat source",
+  "crew.radaraddon.ir_state.6": "Observation stale",
+  "crew.radaraddon.ir_state.7": "Lost",
+  "crew.radaraddon.ir_state.8": "Outside FOV",
+  "crew.radaraddon.ir_state.9": "Heat signal too low",
+  "crew.radaraddon.ir_state.10": "Occluded",
+  "crew.radaraddon.ir_state.11": "Acquiring"
 }

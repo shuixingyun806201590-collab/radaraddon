@@ -18,10 +18,18 @@ public final class CrewOpticalGeometry {
             || entity!=null && (entity.level()!=level || entity.isRemoved() || entity.getContraption()==null || local==null)) return null;
         Direction face=RackVsLaunch.facing(state);BlockPos cell=entity==null?original:local;
         Vec3 forward=Vec3.atLowerCornerOf(face.getNormal());
-        Vec3 up=face.getAxis()==Direction.Axis.Y?new Vec3(0,0,-face.getStepY()):new Vec3(0,1,0);
         Vec3 point=new Vec3(cell.getX()+.5,cell.getY()-1,cell.getZ()+.5).add(forward.scale(2.6));
         if(state.getBlock() instanceof FleetLauncherBlock f && f.kind==FleetLauncherKind.KH38MT_RACK)
             point=Kh38Mount.seekerOrigin(cell,face);
+        return frameAt(level,original,entity,local,state,point,partial,render);
+    }
+    /** A selected composite rail supplies its own local aperture, in the same exact source frame. */
+    public static CrewOpticalFrame frameAt(Level level,BlockPos original,AbstractContraptionEntity entity,BlockPos local,BlockState state,Vec3 point,float partial,boolean render) {
+        if(level==null||original==null||state==null||state.isAir()||!finite(point)
+            ||entity!=null&&(entity.level()!=level||entity.isRemoved()||entity.getContraption()==null||local==null))return null;
+        Direction face=RackVsLaunch.facing(state);
+        Vec3 forward=Vec3.atLowerCornerOf(face.getNormal());
+        Vec3 up=face.getAxis()==Direction.Axis.Y?new Vec3(0,0,-face.getStepY()):new Vec3(0,1,0);
         Vec3 origin=world(level,original,entity,point,partial,render);
         Vec3 f=world(level,original,entity,point.add(forward),partial,render);
         Vec3 u=world(level,original,entity,point.add(up),partial,render);

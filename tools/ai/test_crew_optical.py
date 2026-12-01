@@ -202,6 +202,8 @@ public class CrewOpticalTest {
    ok(f.direction(0,30).dot(f.up())<0,"positive pitch down "+face);
   }
   ok(VsPhysics.rendered,"client interpolation selects render transform");
+  var rail=CrewOpticalGeometry.frameAt(l,p,ace,local,state,new Vec3(.25,-.25,.5),1,false);
+  near(rail.origin(),new Vec3(-.5,-.25,-.25),"exact local rail aperture uses Create then VS once");
   ace.translation=new Vec3(20000,0,0);int transforms=VsPhysics.transforms;var world=CrewOpticalGeometry.frame(l,p,ace,local,state,1,false);ok(world!=null&&VsPhysics.transforms==transforms,"far world point is not transformed twice");
   ace.removed=true;ok(CrewOpticalGeometry.frame(l,p,ace,local,state,1,false)==null,"removed Create entity denied");ace.removed=false;ace.missing=true;ok(CrewOpticalGeometry.frame(l,p,ace,local,state,1,false)==null,"missing contraption denied");ace.missing=false;
   ok(CrewOpticalGeometry.frame(new ServerLevel(),p,ace,local,state,1,false)==null,"cross-level Create source denied");
