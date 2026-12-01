@@ -8,7 +8,7 @@ uniform mat4 InverseProjection, InverseView, PreviousViewProjection;
 uniform vec3 Camera, CameraDelta, Sun, CloudLight, SkyLight;
 uniform vec2 FarPlanes, Resolution;
 uniform float Time, WindDelta, HistoryWeight, Frame, SeaLevel;
-uniform int HasFar;
+uniform int HasFar, SunSamples;
 const float REACH = 14000.0;
 const vec3 WIND = vec3(6.0, 0.0, 1.8);
 float axialDepth(vec2 at) {
@@ -39,11 +39,15 @@ float cloudBody(vec3 q, vec3 scale, float h, float cover, float patch, bool stor
     float coverage = cover * mix(storm ? 0.15 : 0.08, storm ? 0.32 : 0.34,
                                   smoothstep(0.25, 0.75, patch));
     if (storm) coverage = pow(coverage, mix(1.0, 0.65, smoothstep(0.65, 0.88, h)));
+    // Shape's normalized body cannot exceed one. Outside this vertical envelope
+    // both shape fetches are provably unable to contribute, including sunlight rays.
+    float envelope = bottom * top;
+    if (envelope <= 1.0 - coverage) return 0.0;
     q.xz += h * vec2(140.0, 45.0);
     vec4 shape = textureLod(Shape, q / scale, 0.0);
     float cellular = dot(shape.gba, vec3(0.625, 0.25, 0.125));
     float body = (shape.r + 1.0 - cellular) / (2.0 - cellular);
-    body *= bottom * top;
+    body *= envelope;
     float d = max(0.0, (body - 1.0 + coverage) / max(coverage, 0.001));
     if (detail && d > 0.0) {
         vec3 small = textureLod(Shape, q / (storm ? 1800.0 : 900.0), 0.0).gba;
@@ -116,11 +120,16 @@ void main() {
         if (searching && d > 0.002) { searching = false; emptySteps = 0; continue; }
         if (d > 0.002) {
             emptySteps = 0;
-            float shadow = density(point + Sun * 16.0, weather, true) * 32.0
-                         + density(point + Sun * 64.0, weather, true) * 64.0
-                         + density(point + Sun * 160.0, weather, true) * 128.0
-                         + density(point + Sun * 352.0, weather, true) * 256.0
-                         + density(point + Sun * 736.0, weather, false) * 512.0;
+            // Same five samples and weights, in the same order. A uniform bound
+            // keeps the driver from cloning the large density body five times.
+            float shadow = 0.0;
+            float sunDistance = 16.0, sunStride = 48.0, sunWeight = 32.0;
+            for (int s = 0; s < SunSamples; ++s) {
+                shadow += density(point + Sun * sunDistance, weather, s < 4) * sunWeight;
+                sunDistance += sunStride;
+                sunStride *= 2.0;
+                sunWeight *= 2.0;
+            }
             float sunlight = exp(-shadow * 0.025) * scatter
                            + exp(-shadow * 0.008) * 0.40
                            + exp(-shadow * 0.002) * 0.16;

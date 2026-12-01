@@ -946,14 +946,16 @@ public final class DhGroundMesh {
 		}
 		// (PL-025 §8 ⑨: the made-up planet's curve, none low down, all from 5000 over the sea)
 		double overSea = cam.y - level.getSeaLevel(), bend = DhGroundConfig.meshCurvature() ? DhGroundMeshSky.smooth(500, 5000, overSea) : 0, planet = DhGroundHighAir.visualRadius(DhGroundConfig.meshPlanetKm() * 1000.0, overSea);
-		shader.safeGetUniform("FarCurve").set((float) (bend / (2 * planet)));
+		drawCurve = (float) (bend / (2 * planet));
+		shader.safeGetUniform("FarCurve").set(drawCurve);
 		// (unified composite, AIRC 11-25 (1): decided here, before anything is drawn. Within what vanilla and DH draw the mesh is
 		// compared with their geometry, which does not bend: on composite frames the curve starts only past that reach (curveFrom),
 		// the horizon's dip worked out for that shape (dipFor; with no offset exactly the old value). Legacy frames as before)
 		boolean compNow = !afterPack && DhGroundComposite.decide(true, true) == DhGroundComposite.NONE;
 		boolean packPrime = afterPack && DhGroundConfig.meshComposite() && DhGroundComposite.packPrime && DhGroundComposite.primeReady();
 		double curveFrom = (compNow || packPrime) && bend > 0 ? curveFrom(e.getPartialTick()) : 0;
-		shader.safeGetUniform("FarCurveFrom").set((float) curveFrom);
+		drawCurveFrom = (float) curveFrom;
+		shader.safeGetUniform("FarCurveFrom").set(drawCurveFrom);
 		DhGroundMeshClouds.curveFrom = curveFrom;
 		double dipNow = dipFor(overSea, bend, planet, curveFrom);
 		if (highSky > 0f && bend > 0 && overSea > 0) {
@@ -1077,6 +1079,11 @@ public final class DhGroundMesh {
 
 	/** The live tiers drawn (one matrix kept, set anew each tier: no allocation a tier a frame); the parts drawn. */
 	private static final boolean TIER_BATCH=!Boolean.getBoolean("radar.farmesh.opt.noTierBatch");
+	private static final boolean PART_CULL=!Boolean.getBoolean("radar.farmesh.opt.noPartCull");
+	private static final org.joml.FrustumIntersection PART_FRUSTUM = new org.joml.FrustumIntersection();
+	private static final Matrix4f PART_CLIP = new Matrix4f();
+	private static float drawCurve, drawCurveFrom;
+	private static long culledParts;
 	private static int framePartDraws, frameShaderApplies, lastPartDraws, lastShaderApplies;
 	private static int frameDryWaterSkips, lastDryWaterSkips;
 	private static final boolean WATER_PART_CULL = !Boolean.getBoolean("radar.farmesh.opt.noWaterPartCull");
@@ -1104,6 +1111,8 @@ public final class DhGroundMesh {
 			if (parts.isEmpty()) continue;
 			double[] o = ORIGIN[t];
 			Matrix4f mv = MV.set(camView).translate((float) (o[0] - cam.x), (float) (o[1] - cam.y), (float) (o[2] - cam.z));
+			boolean cull = PART_CULL && !afterPack;
+			if (cull) PART_FRUSTUM.set(PART_CLIP.set(proj).mul(mv));
 			shader.safeGetUniform("FarOrigin").set((float) (o[0] - cam.x), (float) (o[1] - cam.y), (float) (o[2] - cam.z));
 			shader.safeGetUniform("FarFade").set((float) fadeClock(), (float) LIVE_AT[t], (float) DhGroundConfig.meshFadeSeconds());
 			if (DhGroundMeshBuild.debug == 2 && white != null) {
@@ -1114,6 +1123,7 @@ public final class DhGroundMesh {
 			if (!TIER_BATCH || LIVE[t].size()<=1) {
 				for (DhGroundMeshPart part : parts) {
 					if (waterOnly && !part.hasWater) { frameDryWaterSkips++; continue; }
+					if (cull && part.bounds != null && !part.bounds.visible(PART_FRUSTUM, (float)(o[0]-cam.x), (float)(o[2]-cam.z), drawCurve, drawCurveFrom)) { culledParts++; continue; }
 					part.buffer.bind();
 					if (afterPack) DhGroundMeshAfterPack.draw(part.buffer, mv, proj, shader);
 					else part.buffer.drawWithShader(mv, proj, shader);
@@ -1135,6 +1145,7 @@ public final class DhGroundMesh {
 					frameShaderApplies++;
 					for(DhGroundMeshPart part:parts) {
 						if (waterOnly && !part.hasWater) { frameDryWaterSkips++; continue; }
+						if (cull && part.bounds != null && !part.bounds.visible(PART_FRUSTUM, (float)(o[0]-cam.x), (float)(o[2]-cam.z), drawCurve, drawCurveFrom)) { culledParts++; continue; }
 						part.buffer.bind();
 						part.buffer.draw();
 						drawn++;
@@ -1717,13 +1728,17 @@ public final class DhGroundMesh {
 					publishReady(g, new Object[] {t, null, origin, 0, g, System.nanoTime() - t0, bb, parts, keys, gk, 0L, byKey, true, part == parts - 1});
 				} else {
 					long hash;
-					try { hash = DhGroundMeshPart.hash(done.vertexBuffer()); }
+					DhGroundPartBounds bounds;
+					try {
+						hash = DhGroundMeshPart.hash(done.vertexBuffer());
+						bounds = DhGroundPartBounds.read(done.vertexBuffer(), DhGroundMeshShader.FORMAT.getVertexSize());
+					}
 					catch (RuntimeException ex) {
 						done.release();
 						FREE.add(bb);
 						throw ex;
 					}
-					publishReady(g, new Object[] {t, done, origin, quads, g, System.nanoTime() - t0, bb, parts, keys, gk, hash, byKey, waterWritten[0], part == parts - 1});
+					publishReady(g, new Object[] {t, done, origin, quads, g, System.nanoTime() - t0, bb, parts, keys, gk, hash, byKey, waterWritten[0], part == parts - 1, bounds});
 				}
 			}
 			DhGroundFrameClock.workerAllocated(al);
@@ -2023,7 +2038,7 @@ public final class DhGroundMesh {
 					STEP_MOST[1] = Math.max(STEP_MOST[1], p2 - p1);
 					STEP_MOST[2] = Math.max(STEP_MOST[2], p3 - p2);
 					STEP_MOST[3] = Math.max(STEP_MOST[3], (long) vertexCount);
-					STAGING[t].add(new DhGroundMeshPart(vb, (Integer) r[3], (Long) r[9], (Long) r[10], (Boolean) r[12]));
+					STAGING[t].add(new DhGroundMeshPart(vb, (Integer) r[3], (Long) r[9], (Long) r[10], (Boolean) r[12], r.length > 14 ? (DhGroundPartBounds)r[14] : null));
 				} catch (RuntimeException failure) {
 					if (vb != null) closeRetiredBuffer(vb);
 					// Before upload we own the CPU buffer. After a successful
@@ -2356,6 +2371,11 @@ public final class DhGroundMesh {
 			})))
 			// (unified composite: force a legacy reason for its test (none: lift it); the top-face bias on / off; the bias)
 			.then(Commands.literal("composite")
+				.then(Commands.literal("gpu").then(Commands.argument("on", com.mojang.brigadier.arguments.BoolArgumentType.bool()).executes(c -> {
+					DhGroundComposite.gpuTiming = com.mojang.brigadier.arguments.BoolArgumentType.getBool(c, "on");
+					c.getSource().sendSuccess(() -> Component.literal("[DhGround] GPU 分段计时" + (DhGroundComposite.gpuTiming ? "已开启" : "已关闭")), false);
+					return 1;
+				})))
 				.then(Commands.literal("force").then(Commands.argument("reason", com.mojang.brigadier.arguments.StringArgumentType.word()).executes(c -> {
 					String r = com.mojang.brigadier.arguments.StringArgumentType.getString(c, "reason");
 					boolean known = DhGroundComposite.force(r);

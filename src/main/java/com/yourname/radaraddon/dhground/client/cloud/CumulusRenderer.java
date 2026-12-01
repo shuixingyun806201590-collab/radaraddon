@@ -6,6 +6,7 @@ import com.yourname.radaraddon.client.ParticleWaterDepth;
 import com.yourname.radaraddon.client.ShaderPipelineCompat;
 import com.yourname.radaraddon.dhground.DhGroundConfig;
 import com.yourname.radaraddon.dhground.client.FarFxDepth;
+import com.yourname.radaraddon.dhground.client.DhGroundComposite;
 import java.nio.ByteBuffer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -84,7 +85,9 @@ public final class CumulusRenderer {
                     try { resize(main.width, main.height); }
                     finally { STATE.restore(); }
                 }
+                DhGroundComposite.gpuBegin(DhGroundComposite.CLOUD_DEPTH);
                 copySceneDepth(main.frameBufferId);
+                DhGroundComposite.gpuEnd(DhGroundComposite.CLOUD_DEPTH);
                 INVERSE_PROJECTION.set(event.getProjectionMatrix()).invert();
                 INVERSE_VIEW.set(event.getPoseStack().last().pose()).invert();
                 CURRENT.set(event.getProjectionMatrix()).mul(event.getPoseStack().last().pose());
@@ -116,6 +119,7 @@ public final class CumulusRenderer {
             bindTexture(4, GL_TEXTURE_2D, META[1 - write]);
             bindTexture(5, GL_TEXTURE_3D, shape);
             march.integer("Shape", 5);
+            march.integer("SunSamples", 5);
             march.vector("SkyLight", skyR, skyG, skyB);
             march.integer("Noise", 2); march.integer("History", 3); march.integer("HistoryMeta", 4);
             march.matrix("InverseView", INVERSE_VIEW); march.matrix("PreviousViewProjection", PREVIOUS);
@@ -130,7 +134,9 @@ public final class CumulusRenderer {
             march.vector("Sun", (float) (-Math.sin(sunAngle) / Math.sqrt(1.04)), (float) (Math.cos(sunAngle) / Math.sqrt(1.04)), (float) (0.2 / Math.sqrt(1.04)));
             Vec3 light = mc.level.getCloudColor(event.getPartialTick());
             march.vector("CloudLight", (float) light.x, (float) light.y, (float) light.z);
+            DhGroundComposite.gpuBegin(DhGroundComposite.CLOUD_MARCH);
             glDrawArrays(GL_TRIANGLES, 0, 3);
+            DhGroundComposite.gpuEnd(DhGroundComposite.CLOUD_MARCH);
 
             glBindFramebuffer(GL_FRAMEBUFFER, main.frameBufferId);
             glViewport(0, 0, width, height);
@@ -140,7 +146,9 @@ public final class CumulusRenderer {
             composite.integer("Cloud", 2); composite.integer("Metadata", 3);
             glEnable(GL_BLEND); glBlendEquationSeparate(GL_FUNC_ADD, GL_FUNC_ADD);
             glBlendFuncSeparate(GL_ONE, GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ONE);
+            DhGroundComposite.gpuBegin(DhGroundComposite.CLOUD_COMPOSITE);
             glDrawArrays(GL_TRIANGLES, 0, 3);
+            DhGroundComposite.gpuEnd(DhGroundComposite.CLOUD_COMPOSITE);
             previousX = camera.x; previousY = camera.y; previousZ = camera.z; previousTime = time;
             PREVIOUS.set(CURRENT); validHistory = true; write = 1 - write; drawn++;
         } catch (RuntimeException error) {

@@ -21,16 +21,21 @@ float axialDepth(vec2 at) {
 void main() {
     float scene = axialDepth(uv);
     vec2 cell = uv * Resolution - 0.5, origin = floor(cell + 0.5);
+    ivec2 texSize = textureSize(Cloud, 0);
+    vec2 delta = origin - cell;
+    vec3 dx = delta.x + vec3(-1.0, 0.0, 1.0), dy = delta.y + vec3(-1.0, 0.0, 1.0);
+    vec3 wx = exp(-dx * dx * 1.2), wy = exp(-dy * dy * 1.2);
     vec4 sum = vec4(0.0);
     float weights = 0.0;
     for (int y = -1; y <= 1; ++y) for (int x = -1; x <= 1; ++x) {
-        vec2 at = (origin + vec2(x, y) + 0.5) / Resolution;
-        float neighbor = texture(Metadata, at).g;
+        // These are texel centres, not an interpolated lookup. Fetch exactly the
+        // same nine values without paying for bilinear colour filtering.
+        ivec2 at = clamp(ivec2(origin) + ivec2(x, y), ivec2(0), texSize - 1);
+        float neighbor = texelFetch(Metadata, at, 0).g;
         float difference = abs(neighbor - scene) / max(1.0, scene * 0.012);
-        vec2 distance = origin + vec2(x, y) - cell;
-        float spatial = exp(-dot(distance, distance) * 1.2);
+        float spatial = wx[x + 1] * wy[y + 1];
         float w = spatial * exp(-min(difference, 40.0));
-        sum += texture(Cloud, at) * w;
+        sum += texelFetch(Cloud, at, 0) * w;
         weights += w;
     }
     result = weights > 0.00001 ? sum / weights : vec4(0.0);
