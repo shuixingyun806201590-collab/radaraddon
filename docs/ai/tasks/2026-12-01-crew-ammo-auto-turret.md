@@ -17,8 +17,12 @@
 - `test_crew_rules.py`：531 项通过，开放装弹机守恒/分层/协议及 7 个签名检查通过。
 - `test_crew_ammo_occupancy.py`：624 项实际生产周期/锁/占座规则检查通过，另含关键接入约束。
 - `CrewAmmoPacketsTest.java`：真实编码/解码 1028 组往返（含锁位 128、能力、指示点开关、非法选项保真由服务端拒绝）通过。
-- 两轮 compileJava 通过；完整 reobf/seal 待最终记录。测试环境 Windows 需 Python `-X utf8`、JAVA_TOOL_OPTIONS `-Dfile.encoding=UTF-8`，否则原脚本捕获 javac 输出时 GBK 解码失败；新纯测试首次补齐 Geom/AmmoRules 依赖后通过。
+- 两轮 compileJava 通过；完整 `reobfJar --offline` / `sealCores` 通过；最终源代码 750c157d1，dirty=false，r/p/f 三封存且 Work.class 已移除。测试环境 Windows 需 Python `-X utf8`、JAVA_TOOL_OPTIONS `-Dfile.encoding=UTF-8`，否则原脚本捕获 javac 输出时 GBK 解码失败；新纯测试首次补齐 Geom/AmmoRules 依赖后通过。
 - 实机待验：双人共享选弹、推弹前退回动画、推弹后拒绝及发射解锁、全离座归正/再次入座、NPC/断线/重登。台架归云优化会话，本轮仅 GitHub，不部署。
 
 - 复查：重复点当前弹种只确认显式选择，不打断在途托架；显式保存的 AlAmmoLocked=false 优先于旧 RAM 阶段推断，避免刚发射时保存又被旧阶段重锁。
 - `workspace.py check` 未通过项均为基线既有：INDEX 超预算、cloud-farmesh-review-2 一条失效链接、四个其他模块经验页超 5 KiB；本轮不改其他会话文档，当前新增链接可解析。
+
+## 交付
+- 最终候选：`C:\Users\3k9s\.codex\build-cache\radar-import-1201\candidates\crew-ammo-auto-turret-750c157d1.jar`；SHA-256 `4711e9e5f5f56e6e93b25accbacfeb3d9c73d583e4accbcdb7909c55f2d3ce92`。
+- [验证清单](../evidence/crew-ammo-20261201/validation.json)；产物未复制到任何游戏/专服目录。源码与记录主动合入 `origin/integrate-20261014`（同次推送保留功能分支）。

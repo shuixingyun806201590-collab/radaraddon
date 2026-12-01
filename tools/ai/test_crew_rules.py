@@ -1833,8 +1833,8 @@ def stub_consistency():
 
 
 def protocol_contract():
-    """CREW-DES-1 acceptance 2: crew protocol 6 (5 = the build before; Forge's PROTOCOL::equals refuses a 5 / 6 mix at login),
-    the designate packet appended as id 6 C2S, ids 0..6 in order, the status packet's designated point written last."""
+    """CREW ammo selection: crew protocol 7 (6 = the build before; Forge's PROTOCOL::equals refuses a 6 / 7 mix at login),
+    designate id 6 and ammo id 7 C2S, ids 0..7 in order, the status packet's designated point written last."""
     bad = []
     net = open(os.path.join(PKG, "CrewNetwork.java"), encoding="utf-8").read()
     m = re.search(r'PROTOCOL\s*=\s*"(\d+)"', net)

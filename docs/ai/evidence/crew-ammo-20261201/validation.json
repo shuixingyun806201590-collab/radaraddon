@@ -1,0 +1,23 @@
+{
+  "source": "750c157d1",
+  "baseline": "d79234e3a",
+  "crew_protocol": 7,
+  "artifact": "C:\\Users\\3k9s\\.codex\\build-cache\\radar-import-1201\\candidates\\crew-ammo-auto-turret-750c157d1.jar",
+  "sha256": "4711e9e5f5f56e6e93b25accbacfeb3d9c73d583e4accbcdb7909c55f2d3ce92",
+  "sealed": [
+    "r",
+    "p",
+    "f"
+  ],
+  "dirty": false,
+  "validation": {
+    "crew_rules": 531,
+    "ram_occupancy": 624,
+    "packet_round_trips": 1028,
+    "reobfJar": "PASS",
+    "sealCores": "PASS",
+    "game_runtime": "NOT RUN; cloud task owns bench",
+    "deployment": "NOT DEPLOYED"
+  },
+  "workspace_check": "Known baseline failures: INDEX budget, one cloud review link, four unrelated lesson budgets"
+}
