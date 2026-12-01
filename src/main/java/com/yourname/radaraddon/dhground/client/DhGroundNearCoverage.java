@@ -36,7 +36,7 @@ final class DhGroundNearCoverage {
         ClientLevel level = mc.level;
         if (level == null) return;
         int cx = Mth.floor(camera.x) >> 4, cz = Mth.floor(camera.z) >> 4;
-        int rd = Math.min(16, mc.options.getEffectiveRenderDistance());
+        int rd = Math.min(16, DhGroundFlightRadius.effective());
         long tick = level.getGameTime();
         int cy = Mth.floor(camera.y) >> 4;
         boolean moved = left != cx - 16 || north != cz - 16 || cy != cameraY || rd != radius || level != world;
@@ -54,7 +54,7 @@ final class DhGroundNearCoverage {
                     if (chunk == null || chunk.isEmpty()) { chunks[slot] = null; continue; }
                     if (chunk != chunks[slot] || ((north + z - tick) & 3) == 0 || !moved) {
                         chunks[slot] = chunk;
-                        ready[slot] = surfaceReady(mc, chunk, left + x, north + z, cy, rd);
+                        ready[slot] = surfaceReady(mc, chunk, left + x, north + z, cy, mc.options.getEffectiveRenderDistance());
                     }
                     if (ready[slot]) bits |= 1 << x;
                 }

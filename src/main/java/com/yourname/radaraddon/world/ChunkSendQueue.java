@@ -82,4 +82,29 @@ public final class ChunkSendQueue {
 		}
 		return got;
 	}
+
+    /** Landing first, then distance rings, then heading within the same ring. Legacy ordering above is unchanged. */
+    public int takeFlight(int px, int pz, double hx, double hz, boolean landing, int lx, int lz, int n, long[] out) {
+        int got = 0;
+        double length = Math.hypot(hx, hz);
+        if (length > 0) { hx /= length; hz /= length; }
+        else { hx = 0; hz = 0; }
+        while (got < Math.min(n, out.length) && size > 0) {
+            int best = 0;
+            double bestRank = Double.POSITIVE_INFINITY;
+            for (int i = 0; i < size; i++) {
+                double dx = (long) x(keys[i]) - px, dz = (long) z(keys[i]) - pz;
+                double distance = Math.hypot(dx, dz);
+                double angle = distance > 0 ? 1 - (dx * hx + dz * hz) / distance : 0;
+                double rank = Math.max(Math.abs(dx), Math.abs(dz)) * 4 + angle + distance * 0.0001;
+                if (landing && Math.max(Math.abs((long) x(keys[i]) - lx), Math.abs((long) z(keys[i]) - lz)) <= 2)
+                    rank -= 1_000_000;
+                if (bestRank > rank) { bestRank = rank; best = i; }
+            }
+            long key = keys[best];
+            remove(key);
+            out[got++] = key;
+        }
+        return got;
+    }
 }

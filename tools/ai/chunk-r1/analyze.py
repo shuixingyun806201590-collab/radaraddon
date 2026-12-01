@@ -1,0 +1,82 @@
+"""CHUNK-R1 paired scoring. Every measured frame is retained, including safepoints."""
+import csv, json, math, re, statistics, sys
+from datetime import datetime
+from pathlib import Path
+
+LIMIT = 1000/30
+PHASES = ('down1','low1','up1','high1','down2','low2','up2','high2')
+
+def quantile(a, p):
+    a=sorted(a); x=(len(a)-1)*p; i=int(x)
+    return a[i] if i+1==len(a) else a[i]+(a[i+1]-a[i])*(x-i)
+
+def stat(rows, pauses):
+    a=[float(r['frameMs']) for r in rows]
+    if not a:return None
+    tail=sorted(a,reverse=True)[:max(1,math.ceil(len(a)*.01))]
+    overlap=0
+    for r in rows:
+        if float(r['frameMs'])<=LIMIT:continue
+        end=int(r['nano']); start=end-round(float(r['frameMs'])*1e6)
+        if any(start<b and end>a for a,b in pauses):overlap+=1
+    return dict(n=len(a),p50Ms=statistics.median(a),p99Ms=quantile(a,.99),fps1pctLow=1000/statistics.mean(tail),
+                slow33=sum(x>LIMIT for x in a),excess33Ms=sum(max(0,x-LIMIT) for x in a),
+                over50=sum(x>50 for x in a),maxMs=max(a),slow33OverlappingSafepointGt3=overlap)
+
+def read(run):
+    p=Path(run)
+    settings=json.loads((p/'settings.json').read_text())
+    session=dict(line.split('=',1) for line in (p/'session.txt').read_text().splitlines())
+    assert session['result']=='END',session
+    frames=list(csv.DictReader((p/'frames.csv').open()))[1:]
+    ticks=list(csv.DictReader((p/'ticks.csv').open()))
+    client=list(csv.DictReader((p/'chunk-client.csv').open()))
+    pauses=[]
+    offset=int(session['monoNanos'])-int(session['epochMillis'])*1_000_000
+    for line in (p/'game/bench-safepoint.log').read_text().splitlines():
+        m=re.search(r'^\[([^]]+)\].*Total: (\d+) ns',line)
+        if m and int(m[2])>3_000_000:
+            end=round(datetime.fromisoformat(m[1].replace('Z','+00:00')).timestamp()*1e9)+offset
+            pauses.append((end-int(m[2]),end))
+    selected=[r for r in frames if r['phase'] in PHASES]
+    measured=[r for r in ticks if r['phase'] in PHASES]
+    assert len(selected)>1000 and all(r['thirdPersonMounted']=='1' for r in selected)
+    phases={ph:stat([r for r in selected if r['phase']==ph],pauses) for ph in PHASES}
+    heights={ph:[min(float(r['y']) for r in ticks if r['phase']==ph),max(float(r['y']) for r in ticks if r['phase']==ph)] for ph in PHASES}
+    warmup=[r for r in ticks if r['phase']=='approach']
+    qualification={
+        'bothLowBelow450':all(heights[ph][1]<450 for ph in ('low1','low2')),
+        'bothHighAbove1000':all(heights[ph][0]>1000 for ph in ('high1','high2')),
+        'freshFastApproach':int(session['approachFreshFastTicks'])>=10,
+        'warmupSeconds':(int(warmup[-1]['endNano'])-int(warmup[0]['startNano']))/1e9,
+        'view13far256':settings['viewDistance']==13 and settings['distant']==256,
+        'resolution1600x900':settings['renderWidth']==1600 and settings['renderHeight']==900,
+    }
+    gaps=[(int(b['startNano'])-int(a['startNano']))/1e6 for a,b in zip(measured,measured[1:])]
+    work=[(int(r['endNano'])-int(r['startNano']))/1e6 for r in measured]
+    lowClient=[r for r in client if r['phase'] in ('low1','low2')]
+    arrivals=[]
+    for ph in ('low1','low2'):
+        sub=[r for r in client if r['phase']==ph]
+        origin=int(sub[0]['nano']); bins={}
+        for before,r in zip(sub,sub[1:]):
+            second=(int(r['nano'])-origin)//1_000_000_000
+            bins[second]=bins.get(second,0)+int(r['arrivals'])-int(before['arrivals'])
+        arrivals.append({'phase':ph,'perSecond':bins})
+    stop=next((int(r['nano']) for r in client if r['phase']=='landing' and r['stopped']=='1'),None)
+    restored=next((int(r['nano']) for r in client if stop and int(r['nano'])>=stop and r['full13Missing']=='0'),None)
+    touchdown=next((r for r in client if r['phase']=='landing' and r['touchdown']=='1'),None)
+    landingFrames=[r for r in frames if stop and int(r['nano'])>=stop and (restored is None or int(r['nano'])<=restored)]
+    clusters=sum(float(a['frameMs'])>50 and float(b['frameMs'])>50 for a,b in zip(landingFrames,landingFrames[1:]))
+    return dict(run=str(p),settings=settings,qualified=qualification,heights=heights,overall=stat(selected,pauses),
+        low=stat([r for r in selected if r['phase'] in ('low1','low2')],pauses),phases=phases,
+        server=dict(tps=min(20,1000/statistics.mean(gaps)),msptMean=statistics.mean(work),msptP99=quantile(work,.99)),
+        lowArrivals=arrivals,frontMissingMean=statistics.mean(int(r['frontMissing3']) for r in lowClient),
+        frontMissingSum=sum(int(r['frontMissing3']) for r in lowClient),frontSamples=len(lowClient),
+        landing=dict(stopped=stop is not None,restored13Seconds=(restored-stop)/1e9 if restored else None,
+                     consecutiveGt50Pairs=clusters,touchdownMissing3=int(touchdown['landingMissing3']) if touchdown else None))
+
+if __name__=='__main__':
+    results=[read(p) for p in sys.argv[1:]]
+    out=Path(__file__).with_name('comparison.json');out.write_text(json.dumps(results,ensure_ascii=False,indent=2),encoding='utf8')
+    for r in results:print(Path(r['run']).name,'low',round(r['low']['fps1pctLow'],3),'p99',round(r['low']['p99Ms'],3),'frontMissing',round(r['frontMissingMean'],3),'qualification',r['qualified'],'landing',r['landing'])

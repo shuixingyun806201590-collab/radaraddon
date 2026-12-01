@@ -53,8 +53,37 @@ public final class ChunkSendSpread {
 	}
 
 	private static boolean on() {
-		return !broken && VsAheadConfig.spreadSends() && !otherMod() && RiderChunkGate.onServerThread();
+		return !broken && (VsAheadConfig.spreadSends() || VsAheadConfig.adaptiveFlightRadius()) && !otherMod() && RiderChunkGate.onServerThread();
 	}
+
+    static boolean available() {
+        if (!broken && track == null) {
+            try { track = method(); }
+            catch (NoSuchMethodException ex) {
+                broken = true;
+                RadarAddonMod.LOGGER.error("[ChunkSendSpread] vanilla tracking unavailable; adaptive terrain radius disabled", ex);
+            }
+        }
+        return !broken;
+    }
+    static int owed(ServerPlayer p) { ChunkSendOwed o = OWED.get(p); return o == null ? 0 : o.queue.size(); }
+    static void removeOwed(ServerPlayer p, long key) { ChunkSendOwed o = OWED.get(p); if (o != null) o.queue.remove(key); }
+    static void enqueue(ServerPlayer p, long key) {
+        if (otherMod()) {
+            // Hand the request directly to the existing external pacer. Do not stack our OWED queue behind it.
+            send(p.serverLevel().getChunkSource().chunkMap, p, new ChunkPos(key));
+            return;
+        }
+        int x = ChunkSendQueue.x(key), z = ChunkSendQueue.z(key);
+        if (Math.max(Math.abs(x - p.getLastSectionPos().x()), Math.abs(z - p.getLastSectionPos().z())) <= NEAR
+                && ticking(p.serverLevel().getChunkSource().chunkMap, x, z)) {
+            send(p.serverLevel().getChunkSource().chunkMap, p, new ChunkPos(key));
+            return;
+        }
+        ChunkSendOwed o = OWED.computeIfAbsent(p, k -> new ChunkSendOwed());
+        if (o.world != p.serverLevel()) { o.queue.clear(); o.world = p.serverLevel(); }
+        o.queue.offer(key);
+    }
 
 	/**
 	 * Mods that pace chunk sending themselves (VsAheadConfig yieldToMods, mod ids; the user's "Chunk Sending": id to be had from
@@ -76,6 +105,8 @@ public final class ChunkSendSpread {
 		return !other.isEmpty();
 	}
 
+    static String pacerMod() { otherMod(); return other; }
+
 	/** Vanilla (`map`) is about to send chunk (cx, cz) to a player that has just come to see it. True: owed instead, vanilla is to do nothing. */
 	public static boolean defer(ChunkMap map, ServerPlayer player, int cx, int cz) {
 		if (passing || !on() || player.isSpectator()) return false;
@@ -94,7 +125,9 @@ public final class ChunkSendSpread {
 		}
 		long now = System.nanoTime(), tick = RiderChunkGate.ticks();
 		ChunkSendOwed owed = OWED.get(player);
-		boolean fast = RiderChunkGate.tooFast(player);
+		boolean adaptive = FlightChunkRadius.manages(player);
+        if (!adaptive && !VsAheadConfig.spreadSends()) return false;
+        boolean fast = adaptive || RiderChunkGate.tooFast(player);
 		if (owed == null) {
 			if (!fast) return false;
 			OWED.put(player, owed = new ChunkSendOwed());
@@ -130,7 +163,7 @@ public final class ChunkSendSpread {
 
 	/** Vanilla sends a chunk to a player by another way (it has just become ready): no longer owed. */
 	public static void sent(ServerPlayer player, ChunkPos pos) {
-		if (passing || OWED.isEmpty() || !RiderChunkGate.onServerThread()) return;
+		if (passing || FlightChunkRadius.manages(player) || OWED.isEmpty() || !RiderChunkGate.onServerThread()) return;
 		ChunkSendOwed owed = OWED.get(player);
 		if (owed != null && owed.queue.remove(pos.toLong())) wentOtherWay++;
 	}
@@ -154,14 +187,14 @@ public final class ChunkSendSpread {
 			// (vanilla cannot be called: nothing more is tried; owed chunks go when they leave the view and come into it again)
 			if (broken) continue;
 			// (switched off meanwhile: everything owed goes now, as vanilla would have sent it)
-			int n = owed.queue.take(p.getLastSectionPos().x(), p.getLastSectionPos().z(), off ? TAKE.length : Math.min(per, TAKE.length), TAKE);
+			int n = FlightChunkRadius.take(p, owed.queue, off && !FlightChunkRadius.manages(p) ? TAKE.length : Math.min(per, TAKE.length), TAKE);
 			ChunkMap map = p.serverLevel().getChunkSource().chunkMap;
 			SectionPos at = p.getLastSectionPos();
 			int range = viewDistance(map);
 			for (int i = 0; i < n; i++) {
 				int cx = ChunkSendQueue.x(TAKE[i]), cz = ChunkSendQueue.z(TAKE[i]);
 				// (AIRC review 11-23: checked again before it goes; out of the view by now is just no longer owed)
-				if (range > 0 && !ChunkMap.isChunkInRange(cx, cz, at.x(), at.z(), range)) {
+				if ((range > 0 && !ChunkMap.isChunkInRange(cx, cz, at.x(), at.z(), range)) || !FlightChunkRadius.allows(p, cx, cz)) {
 					leftView++;
 					continue;
 				}
@@ -180,10 +213,18 @@ public final class ChunkSendSpread {
 	}
 
 	private static boolean send(ChunkMap map, ServerPlayer p, ChunkPos pos) {
+		return tracking(map, p, pos, false, true);
+    }
+
+    static boolean unwatch(ChunkMap map, ServerPlayer p, ChunkPos pos) {
+        return tracking(map, p, pos, true, false);
+    }
+
+    private static boolean tracking(ChunkMap map, ServerPlayer p, ChunkPos pos, boolean was, boolean load) {
 		try {
 			if (track == null) track = method();
 			passing = true;
-			track.invoke(map, p, pos, new MutableObject<>(), false, true);
+			track.invoke(map, p, pos, new MutableObject<>(), was, load);
 			return true;
 		} catch (ReflectiveOperationException | RuntimeException ex) {
 			broken = true;

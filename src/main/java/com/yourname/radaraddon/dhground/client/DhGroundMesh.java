@@ -908,7 +908,7 @@ public final class DhGroundMesh {
 		shader.safeGetUniform("FarAo").set(DhGroundConfig.meshArtAo() ? 1f : 0f);
 		shader.safeGetUniform("FarOptics").set(DhGroundConfig.meshWaterOptics() ? 1f : 0f);
 		// (the loaded square about the camera's chunk, for the sunset light's way in past its edge (edgeW))
-		int rdNow = Minecraft.getInstance().options.getEffectiveRenderDistance();
+		int rdNow = DhGroundFlightRadius.effective();
 		double scx = (Math.floor(cam.x / 16) + 0.5) * 16, scz = (Math.floor(cam.z / 16) + 0.5) * 16;
 		shader.safeGetUniform("FarVanillaSquare").set((rdNow + 0.5f) * 16f, (float) (scx - cam.x), (float) (scz - cam.z), 0f);
 		// (the stutter / water session's water (6b049d1ab): the vanilla sky's own colour now, and the sun or moon always)
@@ -1180,7 +1180,7 @@ public final class DhGroundMesh {
 		shader.safeGetUniform("FarDh").set(1f, dhReady ? DhGroundMeshDh.near : 0f, DhGroundMeshDh.far, 0.002f);
 		// (vanilla: the loaded square about the camera's chunk, render distance chunks each way; its planes from this frame's projection)
 		Minecraft mc = Minecraft.getInstance();
-		int rd = mc.options.getEffectiveRenderDistance();
+		int rd = DhGroundFlightRadius.effective();
 		double cx = (Math.floor(dhCam.x / 16) + 0.5) * 16, cz = (Math.floor(dhCam.z / 16) + 0.5) * 16;
 		shader.safeGetUniform("FarVanillaSquare").set((rd + 0.5f) * 16f, (float) (cx - dhCam.x), (float) (cz - dhCam.z), 0f);
 		Matrix4f vp = e.getProjectionMatrix();
@@ -1283,7 +1283,7 @@ public final class DhGroundMesh {
 			// reliable proof of visible ground. Keep per-pixel depth ownership
 			// but do not force a zero-depth exclusion over that square.
 			float loadedHalf = !water && DhGroundComposite.loadedYield && compHighSky < 0.99f
-				? mc.options.getEffectiveRenderDistance() * 16f : 0f;
+				? DhGroundFlightRadius.effective() * 16f : 0f;
 			COMP_VIEW.transformDirection(COMP_EAST.set(1, 0, 0));
 			DhGroundComposite.prime(sceneDepth, m32 / (m22 - 1f), m32 / (m22 + 1f), vp.m00(), vp.m11(), dh ? DhGroundMeshDh.depthTex : 0, DhGroundMeshDh.near, DhGroundMeshDh.far, compNear, compFar, COMP_UP.x, COMP_UP.y, COMP_UP.z, water, COMP_EAST.x, COMP_EAST.y, COMP_EAST.z, loadedHalf);
 			if (!water) DhGroundComposite.ownerPass(0, sceneDepth, m32 / (m22 - 1f), m32 / (m22 + 1f), dh ? DhGroundMeshDh.depthTex : 0, DhGroundMeshDh.near, DhGroundMeshDh.far);
@@ -2492,7 +2492,7 @@ public final class DhGroundMesh {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.gameRenderer == null || mc.gameRenderer.getMainCamera() == null) return new double[] {1, 0, 1, 0};
 		Vec3 c = mc.gameRenderer.getMainCamera().getPosition();
-		int rd = mc.options.getEffectiveRenderDistance(), cx = (int) Math.floor(c.x / 16), cz = (int) Math.floor(c.z / 16);
+		int rd = DhGroundFlightRadius.effective(), cx = (int) Math.floor(c.x / 16), cz = (int) Math.floor(c.z / 16);
 		return new double[] {(cx - rd) * 16.0, (cx + rd + 1) * 16.0, (cz - rd) * 16.0, (cz + rd + 1) * 16.0};
 	}
 

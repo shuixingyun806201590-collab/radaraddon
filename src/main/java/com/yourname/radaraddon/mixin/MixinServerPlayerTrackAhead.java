@@ -20,6 +20,13 @@ public abstract class MixinServerPlayerTrackAhead {
 	@Inject(method = {"trackChunk(Lnet/minecraft/world/level/ChunkPos;Lnet/minecraft/network/protocol/Packet;)V", "m_184135_(Lnet/minecraft/world/level/ChunkPos;Lnet/minecraft/network/protocol/Packet;)V"},
 		at = @At("HEAD"), cancellable = true, remap = false, require = 0)
 	private void radaraddon$sentAhead(ChunkPos pos, Packet<?> packet, CallbackInfo ci) {
-		if (ChunkSendAhead.spare((ServerPlayer) (Object) this, pos)) ci.cancel();
+		if (com.yourname.radaraddon.world.FlightChunkRadius.deferTerrain((ServerPlayer) (Object) this, pos)
+                || ChunkSendAhead.spare((ServerPlayer) (Object) this, pos)) ci.cancel();
 	}
+
+    @Inject(method = {"untrackChunk(Lnet/minecraft/world/level/ChunkPos;)V", "m_9088_(Lnet/minecraft/world/level/ChunkPos;)V"},
+            at = @At("HEAD"), remap = false, require = 0)
+    private void radaraddon$terrainForgotten(ChunkPos pos, CallbackInfo ci) {
+        com.yourname.radaraddon.world.FlightChunkRadius.forgotten((ServerPlayer) (Object) this, pos);
+    }
 }

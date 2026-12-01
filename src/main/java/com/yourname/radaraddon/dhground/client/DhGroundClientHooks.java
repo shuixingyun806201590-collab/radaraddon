@@ -15,4 +15,7 @@ public final class DhGroundClientHooks {
 	public static void truth(com.yourname.radaraddon.dhground.DhGroundTruthPacket m) {
 		DhGroundTruthClient.received(m);
 	}
+    public static void radius(com.yourname.radaraddon.dhground.DhGroundRadiusPacket m) {
+        DhGroundFlightRadius.received(m);
+    }
 }

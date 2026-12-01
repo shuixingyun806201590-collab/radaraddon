@@ -118,7 +118,7 @@ public final class ChunkSendAhead {
 		int view = ChunkSendSpread.viewDistance(map);
 		if (view <= 0) return;
 		SectionPos at = p.getLastSectionPos();
-		boolean spread = on && a.window.spread(fast, now, tick);
+		boolean spread = on && !FlightChunkRadius.manages(p) && a.window.spread(fast, now, tick);
 		if (!spread) {
 			// (slow again, or switched off: what we sent is forgotten, then the client's cache radius is vanilla's again)
 			for (long key : a.table.keys()) forget(p, a, map, at, view, key);
