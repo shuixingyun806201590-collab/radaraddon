@@ -141,10 +141,13 @@ public class LineChargeLauncherBlock extends HorizontalDirectionalBlock implemen
         BlockState s=level.getBlockState(rackPos);
         if(!(s.getBlock() instanceof LineChargeLauncherBlock))return false;
         BlockPos back=backOf(s,rackPos);
+        if(com.yourname.radaraddon.bread.cannon.RackNativeFire.blocked(level,back))return false;
         BlockState root=level.getBlockState(back);
         if(!(root.getBlock() instanceof LineChargeLauncherBlock)||!root.getValue(LOADED))return false;
         if(!(level.getBlockEntity(back) instanceof LineChargeLauncherBlockEntity be))return false;
-        if(!LineChargeServer.fire(level,back,root.getValue(FACING),owner))return false;
+        var crew=com.yourname.radaraddon.bread.cannon.RackNativeFire.operator(level,back);
+        if(!LineChargeServer.fire(level,back,root.getValue(FACING),crew!=null?crew.getUUID():owner))return false;
+        com.yourname.radaraddon.bread.cannon.RackNativeFire.effect(level,back);
         setLoaded(level,back,root,false);
         be.fired(level.getGameTime());
         level.playSound(null,back,SoundEvents.PISTON_EXTEND,SoundSource.BLOCKS,1f,.6f);

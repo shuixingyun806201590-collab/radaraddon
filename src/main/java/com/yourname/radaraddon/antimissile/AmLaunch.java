@@ -29,7 +29,7 @@ public final class AmLaunch {
         arrow.setBaseDamage(5);
         arrow.setKnockback(1);
         RackVsLaunch.stampShipVelocityBeforeSpawn(arrow, level, launcher);
-        if (!level.addFreshEntity(arrow)) return false;
+        if (!com.yourname.radaraddon.bread.cannon.RackNativeFire.add(level,launcher,arrow)) return false;
         level.playSound(null, launcher, MianbaosModernwarfareModSounds.APS_FIRE.get(), SoundSource.BLOCKS, 3.0f, 1.05f);
         level.playSound(null, launcher, MianbaosModernwarfareModSounds.MISSILELAUNCH.get(), SoundSource.BLOCKS, 4.0f, 0.9f);
         return true;

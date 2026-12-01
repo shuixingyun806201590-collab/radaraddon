@@ -24,6 +24,7 @@ import com.yourname.radaraddon.bread.procedures.McreatorArrow;
 
 public class Glide_bomb_goProcedure {
 	public static void execute(LevelAccessor world, double x, double y, double z) {
+        if (com.yourname.radaraddon.bread.cannon.RackNativeFire.blocked(world, BlockPos.containing(x, y, z))) return;
         if (!(world instanceof ServerLevel live) || !com.yourname.radaraddon.vs2.VS2ReflectionHelper.isLiveMinecraftLevel(live)) return;
 		BlockPos rackPos = BlockPos.containing(x, y, z);
 		if (live.hasChunkAt(rackPos) && live.getBlockState(rackPos).getBlock() instanceof com.yourname.radaraddon.pbk.PbkRackBlock) {
@@ -43,7 +44,7 @@ public class Glide_bomb_goProcedure {
 			Projectile _entityToSpawn = McreatorArrow.of(new GlidebombtansheEntity(MianbaosModernwarfareModEntities.GLIDEBOMBTANSHE.get(), projectileLevel), 20, 5);
 			_entityToSpawn.setPos(launch.x(), launch.y(), launch.z());
 			RackVsLaunch.tagBombDrop(_entityToSpawn, projectileLevel, rackPos, launch);
-			if (!projectileLevel.addFreshEntity(_entityToSpawn)) return;
+			if (!com.yourname.radaraddon.bread.cannon.RackNativeFire.add(projectileLevel, BlockPos.containing(x, y, z), _entityToSpawn)) return;
 			spawned = _entityToSpawn;
 		}
 		stampGps(world, rackPos, spawned);

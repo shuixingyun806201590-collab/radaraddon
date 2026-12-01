@@ -334,6 +334,7 @@ public final class GhostMineServer {
     }
 
     public static boolean dropFromRack(LevelAccessor world, double x, double y, double z) {
+        if (com.yourname.radaraddon.bread.cannon.RackNativeFire.blocked(world,BlockPos.containing(x,y,z))) return false;
         if (!(world instanceof ServerLevel sl)) {
             return false;
         }
@@ -352,7 +353,7 @@ public final class GhostMineServer {
             mine.setScatterAgl(agl);
         }
         RackVsLaunch.tagBombDrop(spawned, sl, rackPos, launch);
-        sl.addFreshEntity(spawned);
+        if (!com.yourname.radaraddon.bread.cannon.RackNativeFire.add(sl,rackPos,spawned)) return false;
         sl.setBlock(rackPos, MountableWeaponRack.copyFacing(state,
                 MianbaosModernwarfareModBlocks.RACK.get().defaultBlockState()), 3);
         return true;

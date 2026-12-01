@@ -28,6 +28,7 @@ import com.yourname.radaraddon.bread.procedures.McreatorArrow;
 
 public class TvGuidedMissilerackgoProcedure {
 	public static void execute(LevelAccessor world, double x, double y, double z) {
+        if (com.yourname.radaraddon.bread.cannon.RackNativeFire.blocked(world, BlockPos.containing(x, y, z))) return;
         if (!(world instanceof ServerLevel live) || !com.yourname.radaraddon.vs2.VS2ReflectionHelper.isLiveMinecraftLevel(live)) return;
 		RackLaunchSpawn launch = RackVsLaunch.resolveSeat(world, x, y, z, RackVsLaunch.pitchBiasAt(world, x, y, z));
 		double fromX = launch.x();
@@ -45,7 +46,7 @@ public class TvGuidedMissilerackgoProcedure {
 			spawned.setPos(fromX, fromY, fromZ);
 			spawned.shoot(launch.dx(), launch.dy(), launch.dz(), 2, 0);
 			RackVsLaunch.stampShipVelocityBeforeSpawn(spawned, projectileLevel, BlockPos.containing(x, y, z));
-			if (!projectileLevel.addFreshEntity(spawned)) return;
+			if (!com.yourname.radaraddon.bread.cannon.RackNativeFire.add(projectileLevel, BlockPos.containing(x, y, z), spawned)) return;
 			com.yourname.radaraddon.airborne.PendingPgBind.onSpawned(spawned);
 		}
 		{

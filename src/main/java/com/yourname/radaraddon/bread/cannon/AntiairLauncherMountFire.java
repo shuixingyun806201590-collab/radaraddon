@@ -25,6 +25,21 @@ public final class AntiairLauncherMountFire {
 
 	private AntiairLauncherMountFire() {}
 
+	/** World launchers may be on a moving VS hull; their block position/direction is not a world pose. */
+	public static boolean fireWorld(ServerLevel level,BlockEntity be,net.minecraft.core.Direction facing) {
+		if (!com.yourname.radaraddon.vs2.VsPhysics.isLiveLevel(level) || be==null || facing==null) return false;
+		var pos=be.getBlockPos();
+		if (com.yourname.radaraddon.world.ExistingBlockEntities.get(level,pos)!=be || be.isRemoved()) return false;
+		Vec3 look=new Vec3(facing.getStepX(),facing.getStepY()+0.05,facing.getStepZ()).normalize();
+		Vec3 from=Vec3.atCenterOf(pos).add(look.scale(AntiairLauncherTriad.MUZZLE_ALONG));
+		var ship=com.yourname.radaraddon.vs2.VsPhysics.shipAt(level,pos);
+		if(ship!=null) {
+			from=com.yourname.radaraddon.vs2.VsPhysics.pointToWorld(ship,from,false);
+			look=com.yourname.radaraddon.vs2.VsPhysics.directionToWorld(ship,look,false);
+		}
+		return tryFire(level,be,from,look,pos);
+	}
+
 	public static boolean tryFire(ServerLevel level, BlockEntity be, Vec3 from, Vec3 look) {
 		return tryFire(level, be, from, look, null);
 	}
@@ -33,6 +48,8 @@ public final class AntiairLauncherMountFire {
 		if (level == null || be == null || from == null || look == null) {
 			return false;
 		}
+		BlockPos bindAt = bindPos != null ? bindPos : be.getBlockPos();
+		if (com.yourname.radaraddon.world.ExistingBlockEntities.get(level,bindAt)==be && RackNativeFire.blocked(level,bindAt)) return false;
 		if (look.lengthSqr() < 1.0E-8) {
 			return false;
 		}
@@ -55,7 +72,6 @@ public final class AntiairLauncherMountFire {
 		arrow.getPersistentData().putString(CHANNEL_KEY, be.getPersistentData().getString(CHANNEL_KEY));
 		AaLauncherAmmo.tagMissile(arrow, variant);
 		long lockId = 0L;
-		BlockPos bindAt = bindPos != null ? bindPos : be.getBlockPos();
 		if (bindAt != null) {
 			lockId = com.yourname.radaraddon.cannon.TurretRadarBind.lockedShip(level, bindAt);
 		}
@@ -64,7 +80,7 @@ public final class AntiairLauncherMountFire {
 		}
 		com.yourname.radaraddon.AamDropSafe.markFromRack(arrow, level, be.getBlockPos(), dir);
 		com.yourname.radaraddon.bread.procedures.RackVsLaunch.stampShipVelocityBeforeSpawn(arrow, level, be.getBlockPos());
-		if (!level.addFreshEntity(arrow)) {
+		if (!RackNativeFire.add(level,bindAt,arrow)) {
 			AaLauncherAmmo.restoreFront(be, variant);
 			return false;
 		}

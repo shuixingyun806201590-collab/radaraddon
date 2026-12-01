@@ -103,6 +103,7 @@ public class LittleBombRackBlock extends Block {
 	}
 
 	public static boolean drop(LevelAccessor world, BlockPos pos) {
+        if (com.yourname.radaraddon.bread.cannon.RackNativeFire.blocked(world,pos)) return false;
 		if (world == null || pos == null) {
 			return false;
 		}
@@ -121,7 +122,7 @@ public class LittleBombRackBlock extends Block {
 			Projectile spawned = McreatorArrow.of(new LittlebombEntity(MianbaosModernwarfareModEntities.LITTLEBOMB.get(), sl), 20, 5);
 			spawned.setPos(launch.x(), launch.y(), launch.z());
 			RackVsLaunch.tagBombDrop(spawned, sl, pos, launch);
-			if (!sl.addFreshEntity(spawned)) return false;
+			if (!com.yourname.radaraddon.bread.cannon.RackNativeFire.add(sl,pos,spawned)) return false;
 		} else {
 			return false;
 		}

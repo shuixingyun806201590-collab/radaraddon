@@ -16,6 +16,7 @@ import com.yourname.radaraddon.bread.entity.Groundmissile2tansheEntity;
 
 public class Groundmissile2goProcedure {
 	public static void execute(LevelAccessor world, double x, double y, double z) {
+        if (com.yourname.radaraddon.bread.cannon.RackNativeFire.blocked(world, BlockPos.containing(x, y, z))) return;
 		BlockPos cell = BlockPos.containing(x, y, z);
 		if (com.yourname.radaraddon.munition.MunitionLoad.vlsFuelPct(world, cell) <= 0) {
 			return;
@@ -40,7 +41,7 @@ public class Groundmissile2goProcedure {
 			missile.shoot(launch.dx(), launch.dy(), launch.dz(), 2, 0);
 			RackVsLaunch.copyVlsCellTarget(missile, world, cell);
 			RackVsLaunch.stampShipVelocityBeforeSpawn(missile, projectileLevel, cell);
-			if (!projectileLevel.addFreshEntity(missile)) {
+			if (!com.yourname.radaraddon.bread.cannon.RackNativeFire.add(projectileLevel, BlockPos.containing(x, y, z), missile)) {
 				return;
 			}
 			com.yourname.radaraddon.munition.VlsFlight.leaveTube(missile, launch);

@@ -22,6 +22,7 @@ import com.yourname.radaraddon.bread.procedures.McreatorArrow;
 
 public class Jdam1rackgoProcedure {
 	public static void execute(LevelAccessor world, double x, double y, double z) {
+        if (com.yourname.radaraddon.bread.cannon.RackNativeFire.blocked(world, BlockPos.containing(x, y, z))) return;
         if (!(world instanceof ServerLevel live) || !com.yourname.radaraddon.vs2.VS2ReflectionHelper.isLiveMinecraftLevel(live)) return;
 		BlockPos rackPos = BlockPos.containing(x, y, z);
 		RackLaunchSpawn launch = RackVsLaunch.resolveBombDrop(world, x, y, z);
@@ -37,7 +38,7 @@ public class Jdam1rackgoProcedure {
 			_entityToSpawn.setPos(launch.x(), launch.y(), launch.z());
 			// 软抛离由 tagBombDrop 写速度/朝向，避�?shoot(0) 瞬清零像瞬生�?
 			RackVsLaunch.tagBombDrop(_entityToSpawn, projectileLevel, rackPos, launch);
-			if (!projectileLevel.addFreshEntity(_entityToSpawn)) return;
+			if (!com.yourname.radaraddon.bread.cannon.RackNativeFire.add(projectileLevel, BlockPos.containing(x, y, z), _entityToSpawn)) return;
 		}
 		{
 			BlockPos _bp = rackPos;

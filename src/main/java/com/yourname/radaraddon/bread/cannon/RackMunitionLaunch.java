@@ -116,7 +116,7 @@ public final class RackMunitionLaunch {
 		if (!com.yourname.radaraddon.eo.OpticalWeaponService.defaultAgmBeforeSpawn(arrow, tagPos)) return false;
 		if (arrow instanceof com.yourname.radaraddon.pbk.PbkBombEntity pbk)
 			com.yourname.radaraddon.pbk.PbkRackLaunch.configure(pbk, sl, tagPos);
-		if (!sl.addFreshEntity(arrow)) {
+		if (!RackNativeFire.add(sl,tagPos,arrow)) {
 			return false;
 		}
 		play(sl, arrow, slot.kind());
@@ -151,7 +151,7 @@ public final class RackMunitionLaunch {
 		}
 		AamDropSafe.markFromRack(arrow, sl, tagPos, seeker.lengthSqr() > 1.0E-8 ? seeker : null);
 		RackVsLaunch.stampShipVelocityBeforeSpawn(arrow, sl, tagPos);
-		if (!sl.addFreshEntity(arrow)) {
+		if (!RackNativeFire.add(sl,tagPos,arrow)) {
 			return false;
 		}
 		play(sl, arrow, (byte) 9);
@@ -221,6 +221,7 @@ public final class RackMunitionLaunch {
 	}
 
     public static boolean fireCombined(ServerLevel level, BlockPos pos, int rail, byte expected) {
+        if (RackNativeFire.blocked(level,pos)) return false;
         BlockState state = level.getBlockState(pos);
         if (!(state.getBlock() instanceof com.yourname.radaraddon.bread.block.CombinedRackBlock rack))
             return ContraptionRackAccess.tryFire(level, pos, rail, expected);
@@ -293,7 +294,7 @@ public final class RackMunitionLaunch {
             arrow.shoot(direction.x, direction.y, direction.z, 2, 0);
             AamDropSafe.setLaunchDir(arrow, axis);
             AamDropSafe.markFromCombinedRail(arrow, level, pos, axis);
-            if (!level.addFreshEntity(arrow) || arrow.isRemoved()) {
+            if (!RackNativeFire.add(level,pos,arrow) || arrow.isRemoved()) {
                 PendingPgBind.reject();
                 return null;
             }

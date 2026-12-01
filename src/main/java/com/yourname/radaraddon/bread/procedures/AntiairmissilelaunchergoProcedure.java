@@ -18,6 +18,7 @@ import net.minecraft.world.phys.Vec3;
  */
 public class AntiairmissilelaunchergoProcedure {
 	public static void execute(LevelAccessor world, double x, double y, double z) {
+        if (com.yourname.radaraddon.bread.cannon.RackNativeFire.blocked(world, BlockPos.containing(x, y, z))) return;
 		if (!(world instanceof ServerLevel level)) {
 			return;
 		}
@@ -27,9 +28,7 @@ public class AntiairmissilelaunchergoProcedure {
 			return;
 		}
 		Direction facing = facingOf(level.getBlockState(pos));
-		Vec3 look = new Vec3(facing.getStepX(), facing.getStepY() + 0.05, facing.getStepZ());
-		Vec3 from = new Vec3(x + 0.5, y + 0.5, z + 0.5).add(look.normalize().scale(AntiairLauncherTriad.MUZZLE_ALONG));
-		AntiairLauncherMountFire.tryFire(level, be, from, look);
+		AntiairLauncherMountFire.fireWorld(level, be, facing);
 	}
 
 	private static Direction facingOf(BlockState bs) {

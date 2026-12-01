@@ -23,11 +23,13 @@ import com.yourname.radaraddon.bread.procedures.McreatorArrow;
 
 public class Nuclear_bomb_rack_dropProcedure {
 	public static void execute(LevelAccessor world, double x, double y, double z) {
+        if (com.yourname.radaraddon.bread.cannon.RackNativeFire.blocked(world, BlockPos.containing(x, y, z))) return;
         if (!(world instanceof ServerLevel live) || !com.yourname.radaraddon.vs2.VS2ReflectionHelper.isLiveMinecraftLevel(live)) return;
 		execute(world, x, y, z, false);
 	}
 
 	public static void execute(LevelAccessor world, double x, double y, double z, boolean force) {
+        if (com.yourname.radaraddon.bread.cannon.RackNativeFire.blocked(world, BlockPos.containing(x, y, z))) return;
         if (!(world instanceof ServerLevel live) || !com.yourname.radaraddon.vs2.VS2ReflectionHelper.isLiveMinecraftLevel(live)) return;
 		BlockPos rackPos = BlockPos.containing(x, y, z);
 		RackLaunchSpawn launch = RackVsLaunch.resolveBombDrop(world, x, y, z);
@@ -46,7 +48,7 @@ public class Nuclear_bomb_rack_dropProcedure {
 			_entityToSpawn.setPos(launch.x(), launch.y(), launch.z());
 			RackVsLaunch.tagBombDrop(_entityToSpawn, projectileLevel, rackPos, launch);
 			TaovNukeStrike.stampDropOwner(_entityToSpawn, projectileLevel, launch.x(), launch.y(), launch.z());
-			if (!projectileLevel.addFreshEntity(_entityToSpawn)) return;
+			if (!com.yourname.radaraddon.bread.cannon.RackNativeFire.add(projectileLevel, BlockPos.containing(x, y, z), _entityToSpawn)) return;
 		}
 		{
 			BlockPos _bp = rackPos;

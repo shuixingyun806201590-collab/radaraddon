@@ -12,6 +12,7 @@ import net.minecraft.sounds.SoundSource;
 public final class PbkRackLaunch {
     private PbkRackLaunch(){}
     public static boolean fire(Level l,BlockPos p){
+        if(com.yourname.radaraddon.bread.cannon.RackNativeFire.blocked(l,p))return false;
         if(!(l instanceof ServerLevel sl)||!VsPhysics.isLiveLevel(sl)||!sl.hasChunkAt(p)||!(sl.getBlockState(p).getBlock() instanceof PbkRackBlock loadedRack))return false;
         if(!(sl.getBlockEntity(p) instanceof PbkRackBlockEntity rack)||rack.launching)return false;
         rack.launching=true;
@@ -22,7 +23,7 @@ public final class PbkRackLaunch {
         bomb.setPos(launch.x(),launch.y(),launch.z());
         RackVsLaunch.tagBombDrop(bomb,sl,p,launch);
         configure(bomb,sl,p);
-        if(!sl.addFreshEntity(bomb))return false;
+        if(!com.yourname.radaraddon.bread.cannon.RackNativeFire.add(sl,p,bomb))return false;
         // Reentrant entity-join callbacks may have already changed the rack. Never erase a new block.
         if(sl.getBlockState(p).equals(state))com.yourname.radaraddon.bread.cannon.RackStateSwap.setKeepingData(sl,p,MountableWeaponRack.copyFacing(state,MianbaosModernwarfareModBlocks.RACK.get().defaultBlockState()));
         sl.playSound(null,bomb.getX(),bomb.getY(),bomb.getZ(),SoundEvents.METAL_PRESSURE_PLATE_CLICK_OFF,SoundSource.BLOCKS,1,.7f);

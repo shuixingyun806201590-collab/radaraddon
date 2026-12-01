@@ -398,10 +398,16 @@ public final class FarRocketOps {
 
 	public static boolean hasWorldTail(Level level, BlockPos head, Direction facing) {
 		return level != null && head != null && facing != null
+				&& level.hasChunkAt(head.relative(facing.getOpposite()))
 				&& isTail(level.getBlockState(head.relative(facing.getOpposite())));
 	}
 
 	public static boolean tryFireWorld(Level level, BlockPos pos) {
+		return fireWorld(level,pos,true);
+	}
+	public static boolean fireCommanded(Level level,BlockPos pos) { return fireWorld(level,pos,false); }
+	private static boolean fireWorld(Level level,BlockPos pos,boolean needRedstone) {
+		if (RackNativeFire.blocked(level,pos)) return false;
 		if (!(level instanceof ServerLevel sl) || pos == null) {
 			return false;
 		}
@@ -413,7 +419,7 @@ public final class FarRocketOps {
 		if (!(raw instanceof FarrocketslauncherheadBlockEntity be)) {
 			return false;
 		}
-		if (be.getCooldown() > 0 || !sl.hasNeighborSignal(pos)) {
+		if (be.getCooldown() > 0 || needRedstone && !sl.hasNeighborSignal(pos)) {
 			return false;
 		}
 		Direction facing = facing(state);
@@ -424,10 +430,10 @@ public final class FarRocketOps {
 		if (kind == null) {
 			return false;
 		}
+		RackLaunchSpawn launch = RackVsLaunch.resolve(sl, pos.getX(), pos.getY(), pos.getZ(), ALONG, 0.5, 0.01);
+		if (!spawn(sl, launch, pos, kind)) { be.add(kind,1);return false; }
 		be.setCooldown(WORLD_COOLDOWN);
 		sl.sendBlockUpdated(pos, state, state, 3);
-		RackLaunchSpawn launch = RackVsLaunch.resolve(sl, pos.getX(), pos.getY(), pos.getZ(), ALONG, 0.5, 0.01);
-		spawn(sl, launch, pos, kind);
 		return true;
 	}
 
@@ -494,9 +500,6 @@ public final class FarRocketOps {
 		if (kind == null) {
 			return false;
 		}
-		head.markFired(sl.getGameTime());
-		CompoundTag nbt = head.saveWithFullMetadata();
-		poce.setBlock(headLocal, new StructureBlockInfo(headLocal, headInfo.state(), nbt));
 		BlockPos mountHint = CannonScopeInteract.mountFromPoce(poce);
 		Vec3 localBase = Vec3.atCenterOf(headLocal);
 		Vec3 localAlong = new Vec3(facing.getStepX(), facing.getStepY(), facing.getStepZ()).scale(ALONG);
@@ -510,12 +513,16 @@ public final class FarRocketOps {
 			look = look.normalize();
 		}
 		BlockPos tag = c.anchor != null ? c.anchor.offset(headLocal) : poce.blockPosition();
-		spawn(sl, new RackLaunchSpawn(tip.x, tip.y, tip.z, look.x, look.y, look.z), tag, kind);
+		if (!spawn(sl, new RackLaunchSpawn(tip.x, tip.y, tip.z, look.x, look.y, look.z), tag, kind)) { head.add(kind,1);return false; }
+		head.markFired(sl.getGameTime());
+		CompoundTag nbt = head.saveWithFullMetadata();
+		poce.setBlock(headLocal, new StructureBlockInfo(headLocal, headInfo.state(), nbt));
 		return true;
 	}
 
 	/** Aircraft pylon: one rocket, then empty {@code rack}. */
 	public static boolean fireFromPylon(LevelAccessor world, BlockPos pos, Kind kind) {
+		if (RackNativeFire.blocked(world,pos)) return false;
 		if (!(world instanceof ServerLevel sl) || pos == null || kind == null || kind == Kind.APS) {
 			return false;
 		}
@@ -525,12 +532,12 @@ public final class FarRocketOps {
 		}
 		RackLaunchSpawn launch = RackVsLaunch.resolve(sl, pos.getX(), pos.getY(), pos.getZ(), ALONG, 0.5,
 				RackVsLaunch.pitchBiasAt(sl, pos.getX(), pos.getY(), pos.getZ()));
-		spawn(sl, launch, pos, kind);
+		if (!spawn(sl, launch, pos, kind)) return false;
 		sl.setBlock(pos, MountableWeaponRack.copyFacing(state, MianbaosModernwarfareModBlocks.RACK.get().defaultBlockState()), 3);
 		return true;
 	}
 
-	private static void spawn(ServerLevel sl, RackLaunchSpawn launch, BlockPos tagPos, Kind kind) {
+	private static boolean spawn(ServerLevel sl, RackLaunchSpawn launch, BlockPos tagPos, Kind kind) {
 		sl.sendParticles(MianbaosModernwarfareModParticleTypes.SPARK.get(),
 				launch.x(), launch.y(), launch.z(), 3, 0.5, 0.5, 0.5, 0.1);
 		sl.sendParticles(ParticleTypes.POOF, launch.x(), launch.y(), launch.z(), 3, 0.5, 0.5, 0.5, 0.1);
@@ -539,7 +546,7 @@ public final class FarRocketOps {
 				MianbaosModernwarfareModSounds.FAR_ROCKETS_LAUNCH.get(), SoundSource.NEUTRAL, 6.0F, pitch);
 		AbstractArrow rocket = create(sl, kind);
 		if (rocket == null) {
-			return;
+			return false;
 		}
 		rocket.setBaseDamage(20);
 		rocket.setKnockback(5);
@@ -564,7 +571,7 @@ public final class FarRocketOps {
 		// APS 仍要 +0.32 管口余量以免擦发射舰；弹道火箭不能加，高抛 40s 会偏约 80m。
 		RackVsLaunch.stampShipVelocityBeforeSpawn(rocket, sl, tagPos, kind == Kind.APS);
 		lockBallistic(rocket);
-		sl.addFreshEntity(rocket);
+		if (!RackNativeFire.add(sl,tagPos,rocket)) return false;
 		com.yourname.radaraddon.WeaponFlightChunkSupport.pulse(sl, rocket);
 		com.yourname.radaraddon.firecontrol.FireControlDiagLog.ensureOpen(sl.getServer());
 		com.yourname.radaraddon.firecontrol.FireControlDiagLog.event(sl, "SPAWN",
@@ -573,6 +580,7 @@ public final class FarRocketOps {
 						+ " pos=" + String.format("%.1f,%.1f,%.1f", launch.x(), launch.y(), launch.z())
 						+ " dir=" + String.format("%.3f,%.3f,%.3f", dir.x, dir.y, dir.z)
 						+ " life=" + LIFE_TICKS);
+		return true;
 	}
 
 	/**

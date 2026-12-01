@@ -980,6 +980,7 @@ public final class LaserPodRackScan {
 
     public static boolean fire(ServerLevel sl, BlockPos rackPos) {
         if (sl == null || rackPos == null) return false;
+        if (com.yourname.radaraddon.bread.cannon.RackNativeFire.blocked(sl,rackPos)) return false;
         BlockState state = sl.getBlockState(rackPos);
         BlockEntity be = sl.getBlockEntity(rackPos);
         Block b = state.getBlock();

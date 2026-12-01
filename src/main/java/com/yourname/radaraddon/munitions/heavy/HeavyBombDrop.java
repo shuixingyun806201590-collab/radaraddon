@@ -23,6 +23,7 @@ public final class HeavyBombDrop {
     private HeavyBombDrop() {}
 
     public static void execute(Level world, BlockPos rackPos, HeavyBombType type) {
+        if (com.yourname.radaraddon.bread.cannon.RackNativeFire.blocked(world,rackPos)) return;
         if (!(world instanceof ServerLevel level) || !com.yourname.radaraddon.vs2.VS2ReflectionHelper.isLiveMinecraftLevel(level)) return;
         // Bomb centre in rack-local blocks: along the facing by the mount offset, (9/16 - height) above the block floor.
         RackLaunchSpawn launch = RackVsLaunch.resolve(level, rackPos.getX(), rackPos.getY(), rackPos.getZ(),
@@ -45,7 +46,7 @@ public final class HeavyBombDrop {
         }
         RackVsLaunch.tagBombDrop(bomb, level, rackPos, launch);
         if (type.glide()) UmpkFlight.prepare(bomb, pd);
-        if (!level.addFreshEntity(bomb)) return;
+        if (!com.yourname.radaraddon.bread.cannon.RackNativeFire.add(level,rackPos,bomb)) return;
         emptyRack(level, rackPos, pd);
     }
 

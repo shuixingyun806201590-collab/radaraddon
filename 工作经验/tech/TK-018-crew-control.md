@@ -142,6 +142,7 @@
 - 炮塔上的现代炮镜只给车组用（坐车组座位轻按 Shift）；单人进镜只操 CBC 炮座，绑在炮塔耳轴上的会被拒绝并提示（用户 11-18，已知限制）。
 
 ## 回归保护
+- 固定旧挂架必须以原 admission + 原库存提交确认轮射，不能相信 void Procedure 外层 true；混合复合架数全部轨道，无 BE 架只扫已加载 palette。原生 world/构件发射链不可互相替代。[第九阶段回执与扣弹](../lessons/2026-12-01-crew-fixed-rack-receipts.md)，离线已验、实机待验。
 `python tools/ai/test_crew_rules.py`（纯规则 + `--mutate`）；容器真 VS 小样 `tools/ai/crew/realvs/`（A 装船 / 8d 窒息对照 / B 拆船 / C 拆座 / D 删船）。
 
 ## 复发记录

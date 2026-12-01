@@ -55,6 +55,7 @@ public final class LaserPodRackFire {
 
     public static boolean fireDirect(ServerLevel sl, BlockPos rackPos) {
         if (sl == null || rackPos == null) return false;
+        if (com.yourname.radaraddon.bread.cannon.RackNativeFire.blocked(sl,rackPos)) return false;
         BlockState state = sl.getBlockState(rackPos);
         Block b = state.getBlock();
 
@@ -135,7 +136,7 @@ public final class LaserPodRackFire {
         missile.setPos(launch.x(), launch.y(), launch.z());
         missile.shoot(launch.dx(), launch.dy(), launch.dz(), 1f, 0f);
         RackVsLaunch.stampShipVelocityBeforeSpawn(missile, sl, rackPos);
-        sl.addFreshEntity(missile);
+        if (!com.yourname.radaraddon.bread.cannon.RackNativeFire.add(sl,rackPos,missile)) return false;
 
         if (b == MianbaosModernwarfareModBlocks.LASER_GUIDED_MISSILE_RACK.get()
                 || b instanceof MissilerackBlock) {

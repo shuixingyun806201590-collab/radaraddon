@@ -20,6 +20,7 @@ import java.util.Map;
 
 public class GasbombrackgoProcedure {
 	public static void execute(LevelAccessor world, double x, double y, double z) {
+        if (com.yourname.radaraddon.bread.cannon.RackNativeFire.blocked(world, BlockPos.containing(x, y, z))) return;
         if (!(world instanceof ServerLevel live) || !com.yourname.radaraddon.vs2.VS2ReflectionHelper.isLiveMinecraftLevel(live)) return;
 		BlockPos rackPos = BlockPos.containing(x, y, z);
 		RackLaunchSpawn launch = RackVsLaunch.resolveBombDrop(world, x, y, z);
@@ -34,7 +35,7 @@ public class GasbombrackgoProcedure {
 			Projectile spawned = McreatorArrow.of(new GasbombtansheEntity(MianbaosModernwarfareModEntities.GASBOMBTANSHE.get(), projectileLevel), 20, 5);
 			spawned.setPos(launch.x(), launch.y(), launch.z());
 			RackVsLaunch.tagBombDrop(spawned, projectileLevel, rackPos, launch);
-			if (!projectileLevel.addFreshEntity(spawned)) return;
+			if (!com.yourname.radaraddon.bread.cannon.RackNativeFire.add(projectileLevel, BlockPos.containing(x, y, z), spawned)) return;
 		}
 		BlockPos bp = rackPos;
 		BlockState bs = MianbaosModernwarfareModBlocks.RACK.get().defaultBlockState();

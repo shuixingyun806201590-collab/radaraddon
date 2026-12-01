@@ -49,6 +49,7 @@ public final class KgDrop {
 
     /** Rack fire from any path (redstone, FCR, bombsight, AI). */
     public static boolean fire(Level level, BlockPos pos) {
+        if (com.yourname.radaraddon.bread.cannon.RackNativeFire.blocked(level,pos)) return false;
         if (!(level instanceof ServerLevel sl) || !VsPhysics.isLiveLevel(sl) || !sl.hasChunkAt(pos)) return false;
         BlockState state = sl.getBlockState(pos);
         if (state.getBlock() instanceof KgLoadedRackBlock rack) return dropSingle(sl, pos, state, rack.type);
@@ -61,7 +62,7 @@ public final class KgDrop {
         Projectile bomb = McreatorArrow.of(KgBombRegistry.create(type, sl), 20, 5);
         bomb.setPos(launch.x(), launch.y(), launch.z());
         RackVsLaunch.tagBombDrop(bomb, sl, pos, launch);
-        if (!sl.addFreshEntity(bomb)) return false;
+        if (!com.yourname.radaraddon.bread.cannon.RackNativeFire.add(sl,pos,bomb)) return false;
         // Entity-join callbacks may already have changed the rack; never erase a newer block.
         if (sl.getBlockState(pos).equals(state)) {
             RackStateSwap.setKeepingData(sl, pos, MountableWeaponRack.copyFacing(state, KgBombRegistry.RACK.get().defaultBlockState()));
@@ -78,7 +79,7 @@ public final class KgDrop {
         Projectile bomb = McreatorArrow.of(KgBombRegistry.create(type, sl), 20, 5);
         bomb.setPos(launch.x(), launch.y(), launch.z());
         RackVsLaunch.tagBombDrop(bomb, sl, pos, launch);
-        if (!sl.addFreshEntity(bomb)) return false;
+        if (!com.yourname.radaraddon.bread.cannon.RackNativeFire.add(sl,pos,bomb)) return false;
         be.nextFireTick = sl.getGameTime() + 20; // allow the released rail to retract before the next slot
         if (sl.getBlockState(pos).equals(state)) sl.setBlock(pos, state.setValue(KgBayBlock.AMMO, ammo - 1), 3);
         sl.playSound(null, pos, SoundEvents.METAL_PRESSURE_PLATE_CLICK_OFF, SoundSource.BLOCKS, 5, 0.6f);

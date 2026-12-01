@@ -155,6 +155,7 @@ public final class RocketpodOps {
 	}
 
 	public static boolean fire(LevelAccessor world, double x, double y, double z) {
+        if (RackNativeFire.blocked(world,BlockPos.containing(x,y,z))) return false;
 		if (!(world instanceof ServerLevel sl)) {
 			return false;
 		}
@@ -201,7 +202,7 @@ public final class RocketpodOps {
 		RackVsLaunch.stampShipVelocityBeforeSpawn(arrow, sl, tagPos);
 		com.yourname.radaraddon.combat.MunitionFlightBudget.resetLaunch(arrow);
 		com.yourname.radaraddon.BreadMissileVsSafety.stampPodRocketFuse(arrow, sl, tagPos);
-		if (!sl.addFreshEntity(arrow)) {
+		if (!RackNativeFire.add(sl,tagPos,arrow)) {
 			return false;
 		}
 		AamDropSafe.flushLaunchDirSync(arrow);

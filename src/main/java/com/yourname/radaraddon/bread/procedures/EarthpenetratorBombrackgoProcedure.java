@@ -22,6 +22,7 @@ import java.util.Map;
 
 public class EarthpenetratorBombrackgoProcedure {
 	public static void execute(LevelAccessor world, double x, double y, double z) {
+        if (com.yourname.radaraddon.bread.cannon.RackNativeFire.blocked(world, BlockPos.containing(x, y, z))) return;
         if (!(world instanceof ServerLevel live) || !com.yourname.radaraddon.vs2.VS2ReflectionHelper.isLiveMinecraftLevel(live)) return;
 		BlockPos rackPos = BlockPos.containing(x, y, z);
 		RackLaunchSpawn launch = RackVsLaunch.resolveBombDrop(world, x, y, z);
@@ -41,7 +42,7 @@ public class EarthpenetratorBombrackgoProcedure {
 			arrow.setSilent(true);
 			arrow.setPos(launch.x(), launch.y(), launch.z());
 			RackVsLaunch.tagBombDrop(arrow, projectileLevel, rackPos, launch);
-			if (!projectileLevel.addFreshEntity(arrow)) return;
+			if (!com.yourname.radaraddon.bread.cannon.RackNativeFire.add(projectileLevel, BlockPos.containing(x, y, z), arrow)) return;
 			spawned = arrow;
 		}
 		if (spawned != null) {

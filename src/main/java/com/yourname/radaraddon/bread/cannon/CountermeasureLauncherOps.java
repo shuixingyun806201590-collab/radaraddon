@@ -79,6 +79,7 @@ public final class CountermeasureLauncherOps {
 	}
 
 	private static boolean tryFire(Level level, BlockPos pos, boolean needRedstone) {
+		if (RackNativeFire.blocked(level,pos)) return false;
 		if (!(level instanceof ServerLevel sl)) {
 			return false;
 		}
@@ -100,10 +101,6 @@ public final class CountermeasureLauncherOps {
 		if (now - be.getLastFireTick() < FIRE_INTERVAL) {
 			return false;
 		}
-		be.abortPendingLoad();
-		be.setLastFireTick(now);
-		be.setReloadLockUntil(now + RELOAD_LOCK_TICKS);
-		be.setAmmo(be.getAmmo() - 1);
 		RackLaunchSpawn launch = RackVsLaunch.resolve(sl, pos.getX(), pos.getY(), pos.getZ(), 1.0, 0.5, 0.0);
 		float speed = (float) Mth.nextDouble(sl.random, 2.0, 3.0);
 		sl.playSound(null, launch.x(), launch.y(), launch.z(),
@@ -131,7 +128,12 @@ public final class CountermeasureLauncherOps {
 			vel = vel.add(dir.scale(0.32));
 		}
 		Vec3 at = launch.pos().add(dir.scale(0.55));
-		DecoyCloudIndex.spawn(sl, at, vel, CountermeasureCloud.TYPE_BOTH, sid);
+		if (DecoyCloudIndex.spawn(sl, at, vel, CountermeasureCloud.TYPE_BOTH, sid) == null) return false;
+		RackNativeFire.effect(sl,pos);
+		be.abortPendingLoad();
+		be.setLastFireTick(now);
+		be.setReloadLockUntil(now + RELOAD_LOCK_TICKS);
+		be.setAmmo(be.getAmmo() - 1);
 		sl.sendBlockUpdated(pos, state, state, 3);
 
 		if (be.getAmmo() <= 0) {

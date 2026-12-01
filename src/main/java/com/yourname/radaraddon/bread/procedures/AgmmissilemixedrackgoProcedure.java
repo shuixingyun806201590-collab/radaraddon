@@ -23,6 +23,7 @@ import com.yourname.radaraddon.bread.procedures.McreatorArrow;
 
 public class AgmmissilemixedrackgoProcedure {
 	public static void execute(LevelAccessor world, double x, double y, double z) {
+        if (com.yourname.radaraddon.bread.cannon.RackNativeFire.blocked(world, BlockPos.containing(x, y, z))) return;
         if (!(world instanceof ServerLevel live) || !com.yourname.radaraddon.vs2.VS2ReflectionHelper.isLiveMinecraftLevel(live)) return;
 		double fromZ = 0;
 		double fromX = 0;
@@ -38,17 +39,7 @@ public class AgmmissilemixedrackgoProcedure {
 				_level.sendParticles(ParticleTypes.POOF, fromX, fromY, fromZ, 5, 0.5, 0.5, 0.5, 0.1);
 		}
 		if (BlockPersistentNbt.getDouble(world, BlockPos.containing(x, y, z), "missile1ammo") >= 1 && BlockPersistentNbt.getDouble(world, BlockPos.containing(x, y, z), "missile2ammo") == 0) {
-			if (!world.isClientSide()) {
-				BlockPos _bp = BlockPos.containing(x, y, z);
-				BlockEntity _blockEntity = world.getBlockEntity(_bp);
-				BlockState _bs = world.getBlockState(_bp);
-				if (_blockEntity != null)
-					_blockEntity.getPersistentData().putDouble("missile1ammo", ((BlockPersistentNbt.getDouble(world, BlockPos.containing(x, y, z), "missile1ammo")) - 1));
-				if (_blockEntity != null)
-					_blockEntity.setChanged();
-				if (world instanceof Level _level)
-					_level.sendBlockUpdated(_bp, _bs, _bs, 3);
-			}
+
 			if (world instanceof Level _level) {
 				if (!_level.isClientSide()) {
 					_level.playSound(null, BlockPos.containing(x, y, z), ForgeRegistries.SOUND_EVENTS.getValue(new ResourceLocation("radaraddon:missile_launcher")), SoundSource.NEUTRAL, 3, (float) 0.8);
@@ -61,21 +52,22 @@ public class AgmmissilemixedrackgoProcedure {
 				_entityToSpawn.setPos(fromX, fromY, fromZ);
 				_entityToSpawn.shoot(launch.dx(), launch.dy(), launch.dz(), 1, 0);
 				RackVsLaunch.stampShipVelocityBeforeSpawn(_entityToSpawn, projectileLevel, BlockPos.containing(x, y, z));
-				if (!projectileLevel.addFreshEntity(_entityToSpawn)) return;
+				if (!com.yourname.radaraddon.bread.cannon.RackNativeFire.add(projectileLevel, BlockPos.containing(x, y, z), _entityToSpawn)) return;
+				if (!world.isClientSide()) {
+					BlockPos _bp = BlockPos.containing(x, y, z);
+					BlockEntity _blockEntity = world.getBlockEntity(_bp);
+					BlockState _bs = world.getBlockState(_bp);
+					if (_blockEntity != null)
+						_blockEntity.getPersistentData().putDouble("missile1ammo", ((BlockPersistentNbt.getDouble(world, BlockPos.containing(x, y, z), "missile1ammo")) - 1));
+					if (_blockEntity != null)
+						_blockEntity.setChanged();
+					if (world instanceof Level _level)
+						_level.sendBlockUpdated(_bp, _bs, _bs, 3);
+				}
 			}
 		}
 		if (BlockPersistentNbt.getDouble(world, BlockPos.containing(x, y, z), "missile2ammo") >= 1 && BlockPersistentNbt.getDouble(world, BlockPos.containing(x, y, z), "missile1ammo") == 0) {
-			if (!world.isClientSide()) {
-				BlockPos _bp = BlockPos.containing(x, y, z);
-				BlockEntity _blockEntity = world.getBlockEntity(_bp);
-				BlockState _bs = world.getBlockState(_bp);
-				if (_blockEntity != null)
-					_blockEntity.getPersistentData().putDouble("missile2ammo", ((BlockPersistentNbt.getDouble(world, BlockPos.containing(x, y, z), "missile2ammo")) - 1));
-				if (_blockEntity != null)
-					_blockEntity.setChanged();
-				if (world instanceof Level _level)
-					_level.sendBlockUpdated(_bp, _bs, _bs, 3);
-			}
+
 			if (world instanceof Level _level) {
 				if (!_level.isClientSide()) {
 					_level.playSound(null, BlockPos.containing(x, y, z), ForgeRegistries.SOUND_EVENTS.getValue(new ResourceLocation("radaraddon:missile_launcher")), SoundSource.BLOCKS, 3, (float) 0.8);
@@ -88,7 +80,18 @@ public class AgmmissilemixedrackgoProcedure {
 				_entityToSpawn.setPos(fromX, fromY, fromZ);
 				_entityToSpawn.shoot(launch.dx(), launch.dy(), launch.dz(), 1, 0);
 				RackVsLaunch.stampShipVelocityBeforeSpawn(_entityToSpawn, projectileLevel, BlockPos.containing(x, y, z));
-				if (!projectileLevel.addFreshEntity(_entityToSpawn)) return;
+				if (!com.yourname.radaraddon.bread.cannon.RackNativeFire.add(projectileLevel, BlockPos.containing(x, y, z), _entityToSpawn)) return;
+				if (!world.isClientSide()) {
+					BlockPos _bp = BlockPos.containing(x, y, z);
+					BlockEntity _blockEntity = world.getBlockEntity(_bp);
+					BlockState _bs = world.getBlockState(_bp);
+					if (_blockEntity != null)
+						_blockEntity.getPersistentData().putDouble("missile2ammo", ((BlockPersistentNbt.getDouble(world, BlockPos.containing(x, y, z), "missile2ammo")) - 1));
+					if (_blockEntity != null)
+						_blockEntity.setChanged();
+					if (world instanceof Level _level)
+						_level.sendBlockUpdated(_bp, _bs, _bs, 3);
+				}
 			}
 		}
 	}

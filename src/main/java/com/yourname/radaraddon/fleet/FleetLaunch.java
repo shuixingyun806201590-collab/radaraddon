@@ -16,7 +16,7 @@ public final class FleetLaunch {
    mine.setYRot((float)Math.toDegrees(Math.atan2(dir.x,dir.z)));mine.yRotO=mine.getYRot();
    com.yourname.radaraddon.BreadMissileVsSafety.rememberLaunchContextAt(mine,rack);
    com.yourname.radaraddon.BreadMissileVsSafety.applyLaunchInertiaNowBallistic(mine);
-   return l.addFreshEntity(mine);
+   return com.yourname.radaraddon.bread.cannon.RackNativeFire.add(l,rack,mine);
   }
   if(!(projectile instanceof AbstractArrow arrow))return false;
   // ART-INT-1: anti-missile rounds leave the tube as the bread VLS interceptor does (its lock was set at request).
@@ -28,7 +28,7 @@ public final class FleetLaunch {
    com.yourname.radaraddon.BreadMissileVsSafety.rememberLaunchContextAt(arrow,rack);
    com.yourname.radaraddon.BreadMissileVsSafety.applyLaunchInertiaNowBallistic(arrow);
    com.yourname.radaraddon.BreadMissileVsSafety.markLaunchNoclip(arrow);
-   if(!l.addFreshEntity(arrow))return false;
+   if(!com.yourname.radaraddon.bread.cannon.RackNativeFire.add(l,rack,arrow))return false;
    com.yourname.radaraddon.AamDropSafe.flushLaunchDirSync(arrow);
    var sound=net.minecraftforge.registries.ForgeRegistries.SOUND_EVENTS.getValue(new net.minecraft.resources.ResourceLocation("radaraddon:missile_launcher"));
    if(sound!=null)l.playSound(null,p.x,p.y,p.z,sound,net.minecraft.sounds.SoundSource.BLOCKS,2,.8f);
@@ -55,7 +55,7 @@ public final class FleetLaunch {
       || com.yourname.radaraddon.eo.OpticalWeaponService.flightContext(arrow).mode()!=com.yourname.radaraddon.eo.WeaponSeekerMode.INFRARED))return false;
   long ship=arrow.getPersistentData().getLong("target_ship");
   if(arrow.getPersistentData().getLong("CampaignSource")!=0){if(!com.yourname.radaraddon.campaign.CampaignBases.authorized(l,arrow))return false;boolean ok=com.yourname.radaraddon.campaign.CampaignCombat.adopt(l,arrow);if(ok){com.yourname.radaraddon.campaign.CampaignBases.confirmed(l,arrow);l.playSound(null,p.x,p.y,p.z,net.minecraftforge.registries.ForgeRegistries.SOUND_EVENTS.getValue(new net.minecraft.resources.ResourceLocation("radaraddon","missile_launcher")),net.minecraft.sounds.SoundSource.BLOCKS,2,1);}return ok;}
-  if(!l.addFreshEntity(arrow))return false;
+  if(!com.yourname.radaraddon.bread.cannon.RackNativeFire.add(l,rack,arrow))return false;
   // Join listeners may copy ordinary radar intent; emitter seekers must not keep its tracker.
   if(FleetRound.of(arrow)!=null&&FleetRound.of(arrow).antiRadiation())FleetArmGuidance.prepare(arrow);
   if(ship!=0&&!com.yourname.radaraddon.eo.OpticalWeaponService.owns(arrow))com.yourname.radaraddon.MissileGuidanceSystem.register(arrow,ship);
