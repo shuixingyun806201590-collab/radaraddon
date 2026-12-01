@@ -82,3 +82,6 @@
 - 车组触发分接受/等待/出弹：接受开盖后消耗本次扳机，开盖期间再次按键不排队第二发；轮射仅收到该次成功回执才前进，齐射等待全部已接受成员，轮询回执本身不能开火。原生已经接受的开盖不会因换武器被取消，但旧车组绑定不再读取它。
 - 离线验证：2268 项真实编译类分组/回执/弹位检查（覆盖 36 种目录架的延迟）、5709 项原 `requestNative/advance/cancel` 方法及 movement actor 的显式 MC/VS/生成边界台；3 个反例（开盖冒充出弹、同刻双推进、自动路径抢发）均拒绝。原 21208 配置/NBT/Create、9243 武器组、531 车组规则及 8 条垂发重组装源码契约通过。边界台未执行真实弹体、寻的器、渲染或完整 Forge 生命周期，不等于实机验收。
 - 构建前自查：首轮编译发现 Level/ServerLevel 类型不符，改成显式服务端分支；新增 movement 边界台的 StructureBlockInfo 替身字段曾与真实接口不符，按本地 Create/MC 签名修正后通过。独立审查未进行，不以自查冒充审查。
+- 源码 `56bbd6fc411f8b1ecae6208bb3db554bcebf7fef`，clean-source `reobfJar --offline` / `sealCores` 成功（142 条既有编译警告）；包内提交正确、dirty=false、r/p/f 齐全、无 Work.class。最终编译类的 2268 项回归通过，另有 624 推弹锁/自动组装回归通过；工作区原有 6 项失败未变。
+- 候选 `C:/Users/3k9s/.codex/build-cache/radar-import-1201/candidates/crew-fleet-56bbd6fc4.jar`，SHA-256 `c5d774dde779d2997fb2a161d88e044717cc6a53e412ba03632ecb398625cb45`；[本阶段证据及日志](../evidence/crew-fleet-20261201/validation.json)。通道及网络字段不变（crew11/main380/ext15/rcws3），只合 GitHub；NOT DEPLOYED。安装需双端同 jar，全退再进，已有组装构件解除/重新组装以重建 actor 清单。
+- 全目标仍 active。下一步：旧 Procedure 固定发射架/模块化武器族、车组雷达搜索/跟踪/锁定/发射许可，以及完整战斗反馈；真实实体生成、移动 VS/嵌套结构、各架装填/开盖/动画/制导、多人和专服均未验证，不能以本阶段离线结果标全平台完成。

@@ -1,0 +1,62 @@
+{
+  "source": "56bbd6fc411f8b1ecae6208bb3db554bcebf7fef",
+  "baseline": "9837e1ef2c7daf598eee3fd995a1fba590d6b9bc",
+  "channels_unchanged": {
+    "crew": 11,
+    "main": 380,
+    "main_literal_registrations": 251,
+    "ext": 15,
+    "rcws": 3
+  },
+  "artifact": "C:\\Users\\3k9s\\.codex\\build-cache\\radar-import-1201\\candidates\\crew-fleet-56bbd6fc4.jar",
+  "sha256": "c5d774dde779d2997fb2a161d88e044717cc6a53e412ba03632ecb398625cb45",
+  "bytes": 100934286,
+  "dirty": false,
+  "sealed": [
+    "r",
+    "p",
+    "f"
+  ],
+  "validation": {
+    "launcher_kinds": 36,
+    "production_group_receipt_magazine": 2268,
+    "unchanged_native_methods_and_movement_actor_simulated_boundaries": 5709,
+    "mutants_rejected": 3,
+    "production_persistent_profile": 21208,
+    "production_weapons_groups_lifecycle": 9243,
+    "crew_rules": 531,
+    "ram_occupancy": 624,
+    "vls_reassembly_source_guards": 8,
+    "reobfJar": "PASS",
+    "sealCores": "PASS",
+    "jar_classes_native_entries": "PASS",
+    "independent_review": "NOT RUN",
+    "game_runtime": "NOT RUN",
+    "deployment": "NOT DEPLOYED"
+  },
+  "scope": "All 36 FleetLauncherKind fixed vehicle launchers; mounted fleet racks native delayed receipts; sequential advance only on actual shot, pending salvo guards, once-per-sequence-per-tick lids, generic Create movement actor and empty-rack reload registration. Original inventories, cooldowns, geometry and seeker admission retained.",
+  "test_limits": "Real compiled group/ticket/magazine classes with explicit delayed endpoint doubles. Native request/advance/cancel methods copied unchanged and real movement actor compiled with simulated MC/VS, entity admission, transform, optical/radar and serialization boundaries. Does not prove real Forge actors, network timing, seekers, projectiles, collisions or rendering.",
+  "commands": [
+    "gradlew.bat --no-daemon reobfJar --offline",
+    "python -X utf8 tools/ai/test_crew_fleet_launch.py",
+    "javac/java with project classpath: com.yourname.radaraddon.fleet.CrewFleetFireTest / CrewWeaponConfigTest / CrewWeaponsTest",
+    "python -X utf8 tools/ai/test_crew_rules.py",
+    "python -X utf8 tools/ai/test_crew_ammo_occupancy.py",
+    "python -X utf8 tools/ai/test_fleet_vls_reassembly.py"
+  ],
+  "mutants": [
+    "accepted lid marked fired",
+    "CBC plus actor advances twice in same tick",
+    "automatic request bypasses crew hold"
+  ],
+  "runtime_pending": [
+    "all launcher families native real loading/spawn/lids and visuals",
+    "generic Create and CBC movement, changing empty rack to fleet round without reassembly",
+    "existing assembled contraptions must reassemble once to rebuild actor list",
+    "moving VS and nested elevation transforms; original seeker/IR/threat contracts",
+    "multiplayer, handover, opening lid then weapon switch, unload/reload and removal",
+    "dedicated server with same jar"
+  ],
+  "remaining_goal": "ACTIVE: other old Procedure launchers and modular families, unified vehicle radar/search/track/lock/guidance, combat feedback and full runtime validation remain.",
+  "workspace_check": "FAIL baseline unchanged: experience INDEX budget, cloud review broken link and four unrelated oversized lessons."
+}

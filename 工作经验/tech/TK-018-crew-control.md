@@ -5,6 +5,7 @@
 - 武器组在延迟请求期间不改轮射位置，也不尝试下一件；接受请求即消耗当前扳机，等待期间的新按键不隐藏排队。只有该次实弹确认才推进，失败留原序位；换绑定清回执引用，不给新武器补发。
 - 普通 Create 构件与 CBC 挂架的 tick 不相同：目录架开盖需 movement actor，空挂架也要注册才能在组装中换装目录弹。保持 `renderAsNormalBlockEntity=true`，同一 BE/原生序列每刻仅推进一次，避免 CBC tick + actor 加倍。升级已有构件需重新组装 actor 清单。
 - 本轮真实编译类 + 原方法/actor 边界台通过；世界/实体生成/变换边界是替身，实机仍待。详细范围和证据在[平台卡](../../docs/ai/tasks/2026-12-01-vehicle-combat-platform.md)。旧 Procedure 架、统一传感锁定和完整平台验收未完成。
+- 源码 `56bbd6fc4`、封存候选 `C5D774DD`；2268 分组/回执、5709 原方法/actor 边界及 3 反例通过，[交付证据](../../docs/ai/evidence/crew-fleet-20261201/validation.json)。reobf/seal 过，仅 GitHub，NOT DEPLOYED。
 
 ## 2026-12-01：RCWS 与武器操作（当前协议 11）
 - 轻/重 RCWS 与机炮吊舱走原 `fireGun`，重站导弹另列走 `fireHeat`；成功以实际扣弹为准，不能把 void 发射调用视为出弹。武器本体仍保存弹药/冷却，车组不生成备用弹。
