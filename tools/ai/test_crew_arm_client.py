@@ -9,7 +9,7 @@ S['net/minecraft/client/Minecraft.java']=S['net/minecraft/client/Minecraft.java'
 S[P+'crew/client/CrewGunKeys.java']=S[P+'crew/client/CrewGunKeys.java'].replace('IR_SEARCH','ARM_NEXT')
 S[P+'crew/client/CrewWeaponsClient.java']=S[P+'crew/client/CrewWeaponsClient.java'].replace('CrewWeaponTools(128,0)','CrewWeaponTools(256,0)')
 S[P+'crew/client/CrewWeaponsClient.java']=S[P+'crew/client/CrewWeaponsClient.java'].replace('tools){}','tools){public long ship(){return listShip;}}').replace('public static long vehicle=1;','public static long vehicle=1,listShip=1;')
-stub(P+'client/screen/HeadTrackRenderer','public class HeadTrackRenderer {public static Object activeRadarPos,activeFcrPos;}')
+stub(P+'client/HeadTrackRenderer','public class HeadTrackRenderer {public static Object activeRadarPos,activeFcrPos;}')
 stub(P+'crew/client/CrewWeaponToolsScreen','public class CrewWeaponToolsScreen {}')
 stub(P+'crew/client/CrewArmScreen','public record CrewArmScreen(long ship,long epoch){}')
 stub(P+'crew/CrewArmActionPacket','public record CrewArmActionPacket(long ship,long epoch,int action){public static final int QUERY=0,CYCLE=1,CLEAR=2;}')
@@ -33,8 +33,8 @@ public class CrewArmClientTest {
   CrewWeaponsClient.data=new CrewWeaponsClient.ListData(8,new CrewWeaponTools(128,0));key.down=false;tick();key.down=true;tick();ok(CrewNetwork.sent==1,"non ARM physical weapon has no action");CrewWeaponsClient.data=new CrewWeaponsClient.ListData(8,new CrewWeaponTools(256,0));
   key.down=false;tick();key.down=true;tick();ok(CrewNetwork.sent==2&&CrewNetwork.last.ship()==1&&CrewNetwork.last.epoch()==8,"fresh authoritative weapon epoch sent");
   CrewWeaponsClient.listShip=2;CrewArmClient.action(1);ok(CrewNetwork.sent==2,"stale list from other vehicle cannot trigger current weapon");CrewWeaponsClient.listShip=1;
-  key.down=false;tick();com.yourname.radaraddon.client.screen.HeadTrackRenderer.activeRadarPos=new Object();key.down=true;tick();ok(CrewNetwork.sent==2,"airborne HUD owns shared K");com.yourname.radaraddon.client.screen.HeadTrackRenderer.activeRadarPos=null;
-  key.down=false;tick();com.yourname.radaraddon.client.screen.HeadTrackRenderer.activeFcrPos=new Object();key.down=true;tick();ok(CrewNetwork.sent==2,"FCR HUD owns shared K");com.yourname.radaraddon.client.screen.HeadTrackRenderer.activeFcrPos=null;
+  key.down=false;tick();com.yourname.radaraddon.client.HeadTrackRenderer.activeRadarPos=new Object();key.down=true;tick();ok(CrewNetwork.sent==2,"airborne HUD owns shared K");com.yourname.radaraddon.client.HeadTrackRenderer.activeRadarPos=null;
+  key.down=false;tick();com.yourname.radaraddon.client.HeadTrackRenderer.activeFcrPos=new Object();key.down=true;tick();ok(CrewNetwork.sent==2,"FCR HUD owns shared K");com.yourname.radaraddon.client.HeadTrackRenderer.activeFcrPos=null;
   CrewArmClient.receive(packet(1,8,true));ok(mc.screen==null,"late open response cannot steal gameplay screen");mc.screen=new CrewWeaponToolsScreen();CrewArmClient.receive(packet(1,8,true));ok(mc.screen instanceof CrewArmScreen,"explicit operation opens receiver UI");mc.screen=null;
   CrewArmClient.receive(p);var g=new net.minecraft.client.gui.GuiGraphics();CrewArmClient.render(new net.minecraftforge.client.event.RenderGuiEvent.Post(g));
   ok(g.strings==4&&g.fills==13&&HudWorldProjector.point.x==1010&&HudWorldProjector.point.y==20,"HUD projects bearings from measured origin with no target range");

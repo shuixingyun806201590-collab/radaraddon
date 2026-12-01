@@ -46,8 +46,8 @@ public final class CrewArmClient {
         if(CrewWeaponsClient.ship()<0){state=null;world=null;return;}
         // K already operates the original airborne/FCR HUD. Explicit crew receiver buttons remain available.
         if(edge&&mc.screen==null&&!optical()
-            &&com.yourname.radaraddon.client.screen.HeadTrackRenderer.activeRadarPos==null
-            &&com.yourname.radaraddon.client.screen.HeadTrackRenderer.activeFcrPos==null)action(CrewArmActionPacket.CYCLE);
+            &&com.yourname.radaraddon.client.HeadTrackRenderer.activeRadarPos==null
+            &&com.yourname.radaraddon.client.HeadTrackRenderer.activeFcrPos==null)action(CrewArmActionPacket.CYCLE);
     }
     public static Component detail(CrewArmStatePacket p) {
         return Component.translatable(p==null?"crew.radaraddon.weapon_wait":"crew.radaraddon.arm_state."+p.state());
