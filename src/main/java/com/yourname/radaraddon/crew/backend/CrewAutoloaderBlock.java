@@ -184,6 +184,7 @@ public class CrewAutoloaderBlock extends BaseEntityBlock {
             return InteractionResult.CONSUME;
         }
         String wrong = be.wrongKind(held);                                  // LOADER-OPEN-1 3.5: one kind per carousel
+        if (wrong == null) wrong = com.yourname.radaraddon.crew.CrewAmmoStore.notRoundHint(held);   // user 12-02: not "full" for a non-round
         player.displayClientMessage(Component.translatable(wrong != null ? wrong : "crew.radaraddon.autoloader_full"), true);
         return InteractionResult.CONSUME;
     }
