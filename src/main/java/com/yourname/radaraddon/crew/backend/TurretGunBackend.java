@@ -62,6 +62,36 @@ import java.util.Map;
  */
 @Mod.EventBusSubscriber(modid = "radaraddon", bus = Mod.EventBusSubscriber.Bus.MOD)
 public final class TurretGunBackend implements CrewGunBackend {
+    private final BlockPos fixedRing, fixedTrunnion;
+    public TurretGunBackend() { this(null,null); }
+    public TurretGunBackend(BlockPos ring,BlockPos trunnion) { fixedRing=ring;fixedTrunnion=trunnion; }
+    public boolean directCrewControl() { return true; }
+    public boolean simpleAmmo(ServerLevel level,Object ship) { return automaticFire(level,ship); }
+    public boolean automaticFire(ServerLevel level,Object ship) {
+        var t=chosenGun(pick(level,ship));
+        return t!=null && t.gun().getContraption() instanceof rbasamoyai.createbigcannons.cannon_control.contraption.MountedAutocannonContraption;
+    }
+    private TurretTrunnionBlockEntity chosenGun(TurretRingBlockEntity ring) {
+        if(ring==null) return null;
+        if(fixedTrunnion==null) return TurretGunPort.gun(ring);
+        return ring.trunnions().stream().filter(t->t.getBlockPos().equals(fixedTrunnion)&&t.running()&&t.gun()!=null).findFirst().orElse(null);
+    }
+    /** Ring-mode carousel serves the original main trunnion only; an open carousel binds a specific gun. */
+    private static CrewAutoloaderBlockEntity loader(TurretRingBlockEntity ring,TurretTrunnionBlockEntity trunnion) {
+        if(trunnion==null) return null;
+        var open=CrewAutoloaderBlockEntity.forGun(trunnion.gun());
+        return open!=null?open:TurretGunPort.gun(ring)==trunnion?CrewAutoloaderBlockEntity.of(ring):null;
+    }
+    @Override public java.util.List<com.yourname.radaraddon.crew.CrewWeaponMount> weapons(ServerLevel level,Object ship) {
+        var out=new java.util.ArrayList<com.yourname.radaraddon.crew.CrewWeaponMount>();
+        for(var ring:TurretGunPort.all(level,ship)) for(var t:ring.trunnions().stream().sorted(java.util.Comparator.comparing(TurretTrunnionBlockEntity::getBlockPos)).toList()) {
+            if(!t.running() || t.gun()==null) continue;
+            boolean auto=t.gun().getContraption() instanceof rbasamoyai.createbigcannons.cannon_control.contraption.MountedAutocannonContraption;
+            out.add(new com.yourname.radaraddon.crew.CrewWeaponMount(com.yourname.radaraddon.crew.CrewWeaponMount.id("turret_cbc",t.getBlockPos()),
+                net.minecraft.network.chat.Component.translatable(auto?"crew.radaraddon.weapon_autocannon":"crew.radaraddon.weapon_cannon"),t.getBlockPos(),new TurretGunBackend(ring.getBlockPos(),t.getBlockPos())));
+        }
+        return out;
+    }
     /** Above GroundGunBackend's 0 (card 3.2). */
     public static final int PRIORITY = 1;
     /** Autocannon laying: the ring's slew (deg/s; the ring's own limit caps it) and the trunnion's elevation rate (deg/s). */
@@ -71,6 +101,7 @@ public final class TurretGunBackend implements CrewGunBackend {
     static final class Gun {
         final TurretRingBlockEntity ring;
         final TurretTrunnionBlockEntity trunnion;
+        final int gunEntity;
         @Nullable final GroundGunnery gunnery;
         @Nullable final CrewAmmoPort port;
         boolean he;
@@ -81,6 +112,7 @@ public final class TurretGunBackend implements CrewGunBackend {
         Gun(TurretRingBlockEntity ring, TurretTrunnionBlockEntity trunnion, @Nullable GroundGunnery gunnery, @Nullable CrewAmmoPort port) {
             this.ring = ring;
             this.trunnion = trunnion;
+            this.gunEntity = trunnion.gun().getId();
             this.gunnery = gunnery;
             this.port = port;
         }
@@ -104,13 +136,13 @@ public final class TurretGunBackend implements CrewGunBackend {
     private final CrewScopeRead scope = new CrewScopeRead();
 
     /** The real turret calls of the hold (TurretCrewHold.Ops). */
-    static final TurretCrewHold.Ops<TurretRingBlockEntity> OPS = new TurretCrewHold.Ops<>() {
+    final TurretCrewHold.Ops<TurretRingBlockEntity> OPS = new TurretCrewHold.Ops<>() {
         public boolean gone(TurretRingBlockEntity ring) {
             return ring.isRemoved();
         }
 
         public boolean hasGun(TurretRingBlockEntity ring) {
-            TurretTrunnionBlockEntity t = TurretGunPort.gun(ring);
+            TurretTrunnionBlockEntity t = chosenGun(ring);
             return t != null && !t.isRemoved();
         }
 
@@ -123,7 +155,7 @@ public final class TurretGunBackend implements CrewGunBackend {
         }
 
         public void haltGun(TurretRingBlockEntity ring) {
-            TurretTrunnionBlockEntity t = TurretGunPort.gun(ring);
+            TurretTrunnionBlockEntity t = chosenGun(ring);
             if (t == null || t.isRemoved()) return;
             t.halt(TurretLease.CREW);
             t.ceaseFire(TurretLease.CREW);
@@ -142,11 +174,12 @@ public final class TurretGunBackend implements CrewGunBackend {
      */
     @Nullable
     TurretRingBlockEntity pick(ServerLevel level, Object ship) {
+        if(fixedRing!=null) { var ring=CrewWeaponMounts.ring(level,ship,fixedRing); return chosenGun(ring)==null?null:ring; }
         long id = VsPhysics.shipId(ship), now = level.getGameTime();
         Pick p = picks.get(id);
         if (p != null && p.at() == now) return p.ring();
         List<TurretRingBlockEntity> rings = new ArrayList<>();
-        for (TurretRingBlockEntity r : TurretGunPort.all(level, ship)) if (TurretGunPort.gun(r) != null) rings.add(r);
+        for (TurretRingBlockEntity r : TurretGunPort.all(level, ship)) if (chosenGun(r) != null) rings.add(r);
         BlockPos seat = CrewGun.gunnerSeat(id);
         int i;
         if (seat == null) {
@@ -189,18 +222,18 @@ public final class TurretGunBackend implements CrewGunBackend {
     Gun gun(ServerLevel level, Object ship) {
         long id = VsPhysics.shipId(ship);
         TurretRingBlockEntity ring = pick(level, ship);
-        TurretTrunnionBlockEntity t = ring == null ? null : TurretGunPort.gun(ring);
+        TurretTrunnionBlockEntity t = ring == null ? null : chosenGun(ring);
         if (ring == null || t == null) {
             guns.remove(id);
             return null;
         }
         Gun g = guns.get(id);
-        if (g != null && g.ring == ring && g.trunnion == t) return g;
+        if (g != null && g.ring == ring && g.trunnion == t && g.gunEntity==t.gun().getId()) return g;
         GroundTurretPort gp = TurretGunPort.groundPort(level, ship, ring, t);
         GroundGunnery gunnery = null;
         CrewAmmoPort port = null;
         if (gp instanceof TurretGroundPort tp) {
-            port = new CrewAmmoPort(level, gp, breech(tp, ship, id), stores(ring), () -> CrewAutoloaderBlockEntity.of(ring) != null || CrewAutoloaderBlockEntity.servesGun(t.gun()));
+            port = new CrewAmmoPort(level, gp, breech(tp, ship, id), stores(ring), () -> loader(ring,t)!=null);
             gunnery = new GroundGunnery(port, spec(t, id), id, Integer.MAX_VALUE).crewOwned();
         }
         g = new Gun(ring, t, gunnery, port);
@@ -334,7 +367,7 @@ public final class TurretGunBackend implements CrewGunBackend {
     @Nullable
     BlockPos pickedTrunnion(ServerLevel level, Object ship) {
         TurretRingBlockEntity r = pick(level, ship);
-        TurretTrunnionBlockEntity t = r == null ? null : TurretGunPort.gun(r);
+        TurretTrunnionBlockEntity t = r == null ? null : chosenGun(r);
         return t == null ? null : t.getBlockPos();
     }
 
@@ -426,7 +459,7 @@ public final class TurretGunBackend implements CrewGunBackend {
             g.gunnery.aimAt(new double[]{worldPoint.x, worldPoint.y, worldPoint.z}, new double[3], 1.5);
             g.gunnery.tick();
             // CREW-L1: through the carousel's loading the elevation is the autoloader's (the ring still follows the target)
-            CrewAutoloaderBlockEntity al = CrewAutoloaderBlockEntity.of(g.ring);
+            CrewAutoloaderBlockEntity al = loader(g.ring,g.trunnion);
             if (al != null && al.holdsPitch()) g.trunnion.command(TurretLease.CREW, al.loadAngle(), TurretTrunnionBlockEntity.RATE_MAX);
             return;
         }
@@ -478,16 +511,15 @@ public final class TurretGunBackend implements CrewGunBackend {
 
     @Override
     public boolean supportsAmmoSelection(ServerLevel level, Object ship) {
-        var t = TurretGunPort.gun(pick(level, ship));
+        var t = chosenGun(pick(level, ship));
         return t != null && CrewQfBreech.of(t.gun()) != null;
     }
 
     @Override
     public boolean selectedHe(ServerLevel level, Object ship) {
         var ring = pick(level, ship);
-        var t = TurretGunPort.gun(ring);
-        var al = CrewAutoloaderBlockEntity.of(ring);
-        if (al == null && t != null) al = CrewAutoloaderBlockEntity.forGun(t.gun());
+        var t = chosenGun(ring);
+        var al = loader(ring,t);
         Gun g = guns.get(VsPhysics.shipId(ship));
         return al != null ? al.selectedHe() : g != null && g.ring == ring && g.he;
     }
@@ -495,10 +527,9 @@ public final class TurretGunBackend implements CrewGunBackend {
     @Override
     public boolean ammoLocked(ServerLevel level, Object ship) {
         var ring = pick(level, ship);
-        var t = TurretGunPort.gun(ring);
+        var t = chosenGun(ring);
         if (t == null || t.gun() == null) return true;
-        var al = CrewAutoloaderBlockEntity.of(ring);
-        if (al == null) al = CrewAutoloaderBlockEntity.forGun(t.gun());
+        var al = loader(ring,t);
         var qb = CrewQfBreech.of(t.gun());
         // Unknown / non-QF guns cannot safely accept a crew shell selection.
         int bore = CrewQfBreech.bore(qb);
@@ -514,8 +545,7 @@ public final class TurretGunBackend implements CrewGunBackend {
             CrewSeats.log("gun ship %d: an autocannon has no round kinds to switch", VsPhysics.shipId(ship));
             return;
         }
-        var al = CrewAutoloaderBlockEntity.of(g.ring);
-        if (al == null) al = CrewAutoloaderBlockEntity.forGun(g.trunnion.gun());
+        var al = loader(g.ring,g.trunnion);
         if (al != null && !al.chooseHe(he)) return;
         g.he = he;
         g.gunnery.loadHe(he);                     // CREW-L1: the next cycle turns to this kind
@@ -530,7 +560,7 @@ public final class TurretGunBackend implements CrewGunBackend {
     @Override
     public boolean pitchHeld(ServerLevel level, Object ship) {
         Gun g = gun(level, ship);
-        CrewAutoloaderBlockEntity al = g == null ? null : CrewAutoloaderBlockEntity.of(g.ring);
+        CrewAutoloaderBlockEntity al = g == null ? null : loader(g.ring,g.trunnion);
         return al != null && al.holdsPitch();
     }
 
@@ -549,7 +579,7 @@ public final class TurretGunBackend implements CrewGunBackend {
         boolean laid = g.gunnery.aimError() <= g.gunnery.errLimit();
         // A review ⑥: only a closed quick-firing breech can be loaded by the crew - any other reads "unknown", never "loading";
         // user 11-19: the carousel opens the QF breech itself (after the shot, through its cycle) - that is loading, not "unknown"
-        CrewAutoloaderBlockEntity al = CrewAutoloaderBlockEntity.of(g.ring);
+        CrewAutoloaderBlockEntity al = loader(g.ring,g.trunnion);
         if (!loaded && al != null && al.busy()) return new CrewGunReadout(laid, false, false, CrewGunRules.R_AUTOLOAD);   // CREW-L1
         if (!loaded && !(al != null && al.breechOpen()) && g.port.bore() == GroundTurretPort.BORE_UNKNOWN) {
             return new CrewGunReadout(laid, false, false, CrewGunRules.R_BREECH);
@@ -593,7 +623,7 @@ public final class TurretGunBackend implements CrewGunBackend {
     @Override
     public void release(ServerLevel level, Object ship, long tick, boolean stopMount) {
         long id = VsPhysics.shipId(ship);
-        Gun g = guns.remove(id);
+        Gun g = stopMount?guns.get(id):guns.remove(id);
         bursts.remove(id);
         TurretCrewHold<TurretRingBlockEntity> h = holds.get(id);
         if (!stopMount) {                                     // taken over (a hand, our AI): nothing written

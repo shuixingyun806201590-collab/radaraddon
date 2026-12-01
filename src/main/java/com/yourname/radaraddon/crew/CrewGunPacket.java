@@ -23,6 +23,7 @@ public final class CrewGunPacket {
     final boolean third;
     final float yaw, pitch;
     final short fireSeq, ammoSeq;
+    public final long weaponEpoch;
 
     public CrewGunPacket(int seq, boolean view, float yaw, float pitch, short fireSeq, short ammoSeq) {
         this(seq, view, yaw, pitch, fireSeq, ammoSeq, false);
@@ -39,6 +40,11 @@ public final class CrewGunPacket {
 
     public CrewGunPacket(int seq, boolean view, float yaw, float pitch, short fireSeq, short ammoSeq, boolean manual,
                          boolean lase, boolean dump, boolean lastReturn, boolean third) {
+        this(seq,view,yaw,pitch,fireSeq,ammoSeq,manual,lase,dump,lastReturn,third,0);
+    }
+    public CrewGunPacket(int seq, boolean view, float yaw, float pitch, short fireSeq, short ammoSeq, boolean manual,
+                         boolean lase, boolean dump, boolean lastReturn, boolean third,long weaponEpoch) {
+        this.weaponEpoch=weaponEpoch;
         this.third = third;
         this.lase = lase;
         this.dump = dump;
@@ -60,6 +66,7 @@ public final class CrewGunPacket {
         b.writeFloat(p.pitch);
         b.writeShort(p.fireSeq);
         b.writeShort(p.ammoSeq);
+        b.writeLong(p.weaponEpoch);
     }
 
     public static CrewGunPacket decode(FriendlyByteBuf b) {
@@ -68,7 +75,7 @@ public final class CrewGunPacket {
         float yaw = b.readFloat(), pitch = b.readFloat();
         short f = b.readShort(), a = b.readShort();
         return new CrewGunPacket(seq, (flags & F_VIEW) != 0, yaw, pitch, f, a, (flags & F_MANUAL) != 0, (flags & F_LASE) != 0,
-                (flags & F_DUMP) != 0, (flags & F_LAST_RETURN) != 0, (flags & F_THIRD) != 0);
+                (flags & F_DUMP) != 0, (flags & F_LAST_RETURN) != 0, (flags & F_THIRD) != 0,b.readLong());
     }
 
     public static void handle(CrewGunPacket p, Supplier<NetworkEvent.Context> ctx) {
@@ -76,7 +83,7 @@ public final class CrewGunPacket {
         ServerPlayer sender = c.getSender();
         c.enqueueWork(() -> {
             if (sender != null) CrewGun.onIntent(sender, new CrewGunIntent(p.view, p.yaw, p.pitch, p.fireSeq, p.ammoSeq, p.seq, p.manual,
-                    p.lase, p.dump, p.lastReturn, p.third));
+                    p.lase, p.dump, p.lastReturn, p.third),p.weaponEpoch);
         });
         c.setPacketHandled(true);
     }

@@ -3,6 +3,7 @@ package com.yourname.radaraddon.crew;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import com.yourname.radaraddon.vs2.WorldShipRayClip;
 import com.yourname.radaraddon.vs2.WorldShipRayHit;
+import com.yourname.radaraddon.crew.backend.CrewCampaignUnits;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
@@ -41,7 +42,7 @@ import java.util.UUID;
 public final class CrewGun {
     private CrewGun() {}
 
-    /** Gun back ends, highest priority first (register); a ship's gun goes to the first that has it present. */
+    /** Weapon providers, highest discovery priority first; each returned physical mount has its own backend. */
     private static final List<CrewGunBackend> BACKENDS = new java.util.concurrent.CopyOnWriteArrayList<>();
     private static final Map<CrewGunBackend, Integer> PRIORITY = new java.util.concurrent.ConcurrentHashMap<>();
     private static final Map<Long, CrewGunSession> SESSIONS = new HashMap<>();
@@ -61,6 +62,7 @@ public final class CrewGun {
     /** Review 8.6 L2: an M1 sight is given up only after this many disagreeing optics reads in a row (≈ 3 s, 20-tick cache). */
     static final int M1_FLIP_READS = 60;
     private static long dropped, droppedLogged;
+    private static long nextWeaponEpoch;
     /** CREW-DES-1: designate packets per player this tick {tick, count}. */
     private static final Map<UUID, long[]> DES_TICK = new HashMap<>();
 
@@ -90,16 +92,77 @@ public final class CrewGun {
         return java.util.Collections.unmodifiableList(BACKENDS);
     }
 
-    /** The back end for this ship's gun now: the session's own while still present, else the first present; NONE if none. */
+    /** Discover physical mounts; a selected backend stays bound to its address, never the nearest remaining weapon. */
     static CrewGunBackend pickBackend(CrewGunSession s, ServerLevel level, Object ship) {
-        List<CrewGunBackend> order = BACKENDS;
-        boolean[] present = new boolean[order.size()];
-        for (int i = 0; i < present.length; i++) present[i] = order.get(i).present(level, ship);
-        int i = CrewGunRules.pickIndex(order.indexOf(s.backend), present);
-        return i < 0 ? CrewGunBackend.NONE : order.get(i);
+        s.weapons.refresh(BACKENDS,level,ship,level.getGameTime());
+        return s.weapons.selected(level,ship);
+    }
+
+    /** Weapon requests use actual seat/ship authority and server-discovered ids. Querying does not acquire a weapon. */
+    public static void weapon(ServerPlayer p,CrewWeaponPacket request) {
+        if(request.action()<CrewWeaponPacket.QUERY || request.action()>CrewWeaponPacket.USE_GROUP
+            || !p.isAlive() || p.isSpectator() || !VsPhysics.isLiveLevel(p.serverLevel())
+            || !(p.getVehicle() instanceof CrewSeatEntity seat) || seat.seatPos()==null
+            || (seat.seatRole()!=CrewSeatAssign.ROLE_GUNNER && seat.seatRole()!=CrewSeatAssign.ROLE_COMMANDER)) return;
+        var ship=VsPhysics.shipAt(p.serverLevel(),seat.seatPos());
+        if(ship==null || VsPhysics.shipId(ship)!=request.ship()) return;
+        var s=SESSIONS.get(request.ship());
+        long now=p.serverLevel().getGameTime();
+        if(s==null || s.weaponRequestAt==now) return;
+        s.weaponRequestAt=now;
+        s.weaponPages.put(p.getUUID(),request.page());
+        if(request.action()!=CrewWeaponPacket.QUERY) {
+            if(CrewCampaignUnits.campaignUnit(p.serverLevel(),request.ship())) return;
+            // The current sight controller has the gun; another crew member may inspect the list, not redirect his trigger.
+            if(s.controller!=null && !s.controller.equals(p.getUUID()) && s.active) {
+                p.displayClientMessage(Component.translatable("crew.radaraddon.weapon_busy"),true);
+            } else {
+                var selection=s.weapons.selection;
+                var ids=s.weapons.ids();
+                switch(request.action()) {
+                    case CrewWeaponPacket.SELECT -> selection.select(request.id(),ids);
+                    case CrewWeaponPacket.NEXT -> selection.cycle(ids);
+                    case CrewWeaponPacket.TOGGLE_GROUP -> selection.toggleMember(request.id(),ids);
+                    case CrewWeaponPacket.USE_GROUP -> selection.useGroup();
+                    default -> { }
+                }
+            }
+        }
+        // Send after step has released the old backend and applied the new selection, never an optimistic client change.
+        s.weaponDirty=true;
+    }
+
+    private static void weaponLists(long shipId,CrewGunSession s,List<CrewGunCand> cands) {
+        var mounts=s.weapons.mounts();
+        var selection=s.weapons.selection;
+        var active=new HashSet<>(selection.active());
+        String primary=selection.active().isEmpty()?"":selection.active().get(0);
+        Component name=mounts.stream().filter(m->m.id().equals(primary)).map(CrewWeaponMount::name).findFirst()
+            .orElse(Component.translatable("crew.radaraddon.weapon_none"));
+        var viewers=new HashSet<UUID>();
+        for(var c:cands) {
+            viewers.add(c.player().getUUID());
+            Integer requested=s.weaponPages.get(c.player().getUUID());
+            if(requested==null) continue;
+            int page=CrewWeaponListPacket.page(requested,mounts.size()),start=page*CrewWeaponListPacket.PAGE_SIZE;
+            var entries=new ArrayList<CrewWeaponOption>();
+            for(int i=start;i<start+Math.min(CrewWeaponListPacket.PAGE_SIZE,mounts.size()-start);i++) {
+                var m=mounts.get(i);
+                entries.add(new CrewWeaponOption(m.id(),m.name(),m.position().subtract(c.seat()),active.contains(m.id()),selection.group().contains(m.id())));
+            }
+            CrewNetwork.CHANNEL.send(PacketDistributor.PLAYER.with(c::player),new CrewWeaponListPacket(shipId,mounts.size(),page,
+                primary,name,selection.grouped(),selection.group().size(),entries));
+        }
+        s.weaponPages.keySet().retainAll(viewers);
+        s.weaponDirty=false;
     }
 
     /** Number-key selection: authority is the player's current seat, never a client-supplied block position. */
+    public static void selectAmmo(ServerPlayer p,long ship,int choice,long weaponEpoch) {
+        var s=SESSIONS.get(ship);
+        if(s!=null && s.weaponEpoch==weaponEpoch) selectAmmo(p,ship,choice);
+    }
+
     public static void selectAmmo(ServerPlayer p, long expectedShip, int choice) {
         if (choice < 0 || choice > 1 || !p.isAlive() || p.isSpectator()
                 || !(p.getVehicle() instanceof CrewSeatEntity seat) || seat.seatPos() == null
@@ -126,11 +189,13 @@ public final class CrewGun {
     }
 
     /** A sight intent from a client: kept only from a player in one of our crew seats on a ship, newer than the last. */
-    public static void onIntent(ServerPlayer p, CrewGunIntent in) {
+    public static void onIntent(ServerPlayer p, CrewGunIntent in,long weaponEpoch) {
         if (in == null || !in.valid() || !(p.getVehicle() instanceof CrewSeatEntity se) || se.seatPos() == null) return;
         Object ship = VsPhysics.shipAt(p.serverLevel(), se.seatPos());
         if (ship == null) return;
         long id = VsPhysics.shipId(ship), now = p.serverLevel().getGameTime();
+        var session=SESSIONS.get(id);
+        if(session==null || session.weaponEpoch!=weaponEpoch) return;
         int[] pt = PER_TICK.computeIfAbsent(p.getUUID(), k -> new int[]{0, 0});
         if (pt[0] != (int) now) {
             pt[0] = (int) now;
@@ -366,6 +431,7 @@ public final class CrewGun {
             int after = gone.lastOwner == CrewGunRules.OWNER_AI ? CrewGunRules.AI_OWNED : gone.lastState;
             release(en.getKey(), gone, now, "no player in a crew seat", after);
             letGo(gone, now);
+            gone.weapons.forget(en.getKey());
             return true;
         });
     }
@@ -395,15 +461,25 @@ public final class CrewGun {
         CrewGunBackend b = pickBackend(s, any.level(), any.ship());          // read-only (present)
         if (b != s.backend) {
             if (s.backend != CrewGunBackend.NONE) {
-                release(shipId, s, now, "gun back end changed", -1);
+                int oldState=CrewGunRules.decide(true,s.backend.owner(any.level(),any.ship()),true,false,true);
+                release(shipId, s, now, "weapon changed", oldState);
                 letGo(s, now);
                 // CREW-P3S exit 4 (mount broken / disassembled): the sight state and the old back end's optics go
                 int n = BOOK.backendChanged(shipId);
-                s.backend.forget(shipId);
                 CrewSeats.log("gun ship %d: gun back end changed - sight state of %d player(s) and the optics dropped", shipId, n);
             }
             s.backend = b;
             s.optics = CrewGunOptics.NONE;
+            s.controller=null;
+            s.pendingSince=Long.MIN_VALUE;
+            s.clearDesignate();
+            s.m1=false;s.m1Flip=0;s.laseRange=CrewLaser.BATTLESIGHT;s.leadVel=new double[3];s.lastLase=null;s.tracker.clear();
+            s.weaponDirty=true;
+            s.weaponEpoch=++nextWeaponEpoch;
+            for(var c:cands) {
+                var u=c.player().getUUID();INTENTS.remove(u);LASE_PRESS.remove(u);DUMP_PRESS.remove(u);LASE_RESEND.remove(u);
+            }
+            ctl=null;
         }
         s.wantHe = b.selectedHe(any.level(), any.ship());
         boolean present = b != CrewGunBackend.NONE;                                 // b.present was true (read-only, 8.1 B1)
@@ -676,9 +752,13 @@ public final class CrewGun {
                     (float) off.x, (float) off.y, (float) off.z, (byte) why, s.designate != null,
                     s.designate == null ? 0 : s.designate.x, s.designate == null ? 0 : s.designate.y, s.designate == null ? 0 : s.designate.z,
                     s.level != null && s.ship != null && b.supportsAmmoSelection(s.level, s.ship),
-                    (byte)((b.directCrewControl()?CrewGunStatusPacket.C_RACK:0) | (s.level!=null && s.ship!=null?CrewRadar.flags(s.level,s.ship):0)));
+                    (byte)((b.directCrewControl()?CrewGunStatusPacket.C_DIRECT:0) | CrewGunStatusPacket.C_FIRE_MODE
+                        | (b.automaticFire(s.level,s.ship)?CrewGunStatusPacket.C_AUTOMATIC:0)
+                        | (b.simpleAmmo(s.level,s.ship)?CrewGunStatusPacket.C_AMMO_COUNT:0)
+                        | (s.level!=null && s.ship!=null?CrewRadar.flags(s.level,s.ship):0)),s.weaponEpoch);
             CrewNetwork.CHANNEL.send(PacketDistributor.PLAYER.with(c::player), pkt);
         }
+        if(s.weaponDirty || s.level.getGameTime()%20==0) weaponLists(shipId,s,cands);
     }
 
     /**
@@ -765,13 +845,15 @@ public final class CrewGun {
 
     /** The ship was deleted / pooled: its session goes (nothing left to release), the back end forgets it. */
     public static void shipGone(long shipId) {
-        SESSIONS.remove(shipId);
+        var gone=SESSIONS.remove(shipId);
+        if(gone!=null) gone.weapons.forget(shipId);
         BOOK.shipGone(shipId);                                                // CREW-P3S exit 2
         CrewAmmoStore.forget(shipId);
         for (CrewGunBackend b : BACKENDS) b.forget(shipId);
     }
 
     public static void clear() {
+        SESSIONS.forEach((id,s)->s.weapons.forget(id));
         SESSIONS.clear();
         INTENTS.clear();
         SEATED_SINCE.clear();
@@ -798,7 +880,17 @@ public final class CrewGun {
         if (ship == null) return false;
         CrewGunSession s = SESSIONS.get(VsPhysics.shipId(ship));
         if (s == null || s.lastState != CrewGunRules.GUN || !s.taking || s.level == null || s.ship == null) return false;
-        return mountYard.equals(s.backend.heldMount(s.level, s.ship));
+        return s.backend.ownsMount(s.level, s.ship,mountYard);
+    }
+
+    /** Includes idle holds for autoloaders and redstone arbitration; scope takeover still uses the stricter crewHolds. */
+    public static boolean crewOwnsMount(ServerLevel level,@Nullable BlockPos mountYard) {
+        if(level==null || mountYard==null) return false;
+        var ship=VsPhysics.shipAt(level,mountYard);
+        if(ship==null) return false;
+        var s=SESSIONS.get(VsPhysics.shipId(ship));
+        return s!=null && s.taking && CrewDesignateRules.holds(s.lastState) && s.level!=null && s.ship!=null
+            && s.backend.ownsMount(s.level,s.ship,mountYard);
     }
 
     /** Tests / debug: the state of a ship's gun session, or -1. */

@@ -40,7 +40,7 @@ public final class CrewAmmoHud {
         for (int i = 0; i < 2; i++) {
             boolean pressed = false;
             while (mc.options.keyHotbarSlots[i].consumeClick()) pressed = true;
-            if (pressed) CrewNetwork.sendToServer(new CrewAmmoSelectPacket(s.shipId, i));
+            if (pressed) CrewNetwork.sendToServer(new CrewAmmoSelectPacket(s.shipId, i,s.weaponEpoch));
         }
     }
 

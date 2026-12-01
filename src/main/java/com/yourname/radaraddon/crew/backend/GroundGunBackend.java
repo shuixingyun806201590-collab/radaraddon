@@ -66,6 +66,7 @@ public final class GroundGunBackend implements CrewGunBackend {
         final CrewAmmoPort port;
         final GroundGunnery gunnery;
         final BlockPos mountYard;
+        final int gunEntity;
         boolean he;
         double[] bal;
         long balAt = Long.MIN_VALUE / 2;
@@ -75,9 +76,33 @@ public final class GroundGunBackend implements CrewGunBackend {
             this.port = port;
             this.gunnery = gunnery;
             this.mountYard = mountYard;
+            var entity=mount.gun();
+            this.gunEntity=entity==null?-1:entity.getId();
         }
     }
 
+    private final BlockPos fixedMount;
+    public GroundGunBackend() { this(null); }
+    public GroundGunBackend(BlockPos mount) { fixedMount=mount; }
+    public boolean directCrewControl() { return true; }
+    public boolean simpleAmmo(ServerLevel level,Object ship) { return automaticFire(level,ship); }
+    public boolean automaticFire(ServerLevel level,Object ship) {
+        var o=optics(level,ship);
+        return o!=null && level.getEntity(o.poceId()) instanceof PitchOrientedContraptionEntity p
+            && p.getContraption() instanceof rbasamoyai.createbigcannons.cannon_control.contraption.MountedAutocannonContraption;
+    }
+    @Override public java.util.List<com.yourname.radaraddon.crew.CrewWeaponMount> weapons(ServerLevel level,Object ship) {
+        var out=new java.util.ArrayList<com.yourname.radaraddon.crew.CrewWeaponMount>();
+        com.yourname.radaraddon.crew.CrewShipScan.forEach(level,ship,be->{
+            if(!(be instanceof com.simibubi.create.content.contraptions.IControlContraption)
+                && !(be instanceof rbasamoyai.createbigcannons.cannon_control.cannon_mount.CannonMountBlockEntity)
+                && !(be instanceof rbasamoyai.createbigcannons.cannon_control.fixed_cannon_mount.FixedCannonMountBlockEntity)) return;
+            if(com.yourname.radaraddon.turret.TurretFrames.ringAt(level,be.getBlockPos())!=null || !GroundTaovTurret.isAssembled(level,be.getBlockPos())) return;
+            out.add(new com.yourname.radaraddon.crew.CrewWeaponMount(com.yourname.radaraddon.crew.CrewWeaponMount.id("ground_mount",be.getBlockPos()),be.getBlockState().getBlock().getName(),be.getBlockPos(),new GroundGunBackend(be.getBlockPos())));
+        });
+        out.sort(java.util.Comparator.comparing(com.yourname.radaraddon.crew.CrewWeaponMount::position));
+        return out;
+    }
     /** Registration order among gun back ends (CrewGun.register): the generic CBC / TAOV mount one, after any specific one. */
     public static final int PRIORITY = 0;
 
@@ -126,13 +151,14 @@ public final class GroundGunBackend implements CrewGunBackend {
         boolean ai = ship != null && (GroundPilots.pilot(id) != null || GroundGunRegistry.get(id) != null);
         GroundGunBackend b = INSTANCE;
         Gun g = b == null || ship == null ? null : b.guns.get(id);
-        boolean crew = g != null && g.mountYard.equals(mountYard);
+        boolean crew = g != null && g.mountYard.equals(mountYard) || CrewGun.crewOwnsMount(level,mountYard);
         return CrewAutoloaderRules.loadOwner(hand, taov, campaign, ai, crew);
     }
 
     /** The mount's shipyard position, found read-only (no GroundTurretMount); null = none (looked at again after MISS_RETRY). */
     @Nullable
     BlockPos mountAt(ServerLevel level, Object ship) {
+        if(fixedMount!=null) return CrewWeaponMounts.block(level,ship,fixedMount)!=null && GroundTaovTurret.isAssembled(level,fixedMount)?fixedMount:null;
         long id = VsPhysics.shipId(ship);
         BlockPos at = mounts.get(id);
         long now = level.getGameTime();
@@ -162,7 +188,10 @@ public final class GroundGunBackend implements CrewGunBackend {
             guns.remove(id);
             return null;
         }
-        if (g != null && g.mountYard.equals(at)) return g;
+        if (g != null && g.mountYard.equals(at)) {
+            var entity=g.mount.gun();
+            if(entity!=null && entity.getId()==g.gunEntity) return g;
+        }
         // user 11-18 Q9: the crew's own port / fire control keep driving while GroundGunHold quiets the AI's
         GroundTurretMount mount = new GroundTurretMount(level, id, at, 24.0).crewOwned();
         Level yl = VsPhysics.shipLevel(level, ship);
@@ -470,7 +499,7 @@ public final class GroundGunBackend implements CrewGunBackend {
 
     @Override
     public void release(ServerLevel level, Object ship, long tick, boolean stopMount) {
-        Gun g = guns.remove(VsPhysics.shipId(ship));
+        Gun g = stopMount?guns.get(VsPhysics.shipId(ship)):guns.remove(VsPhysics.shipId(ship));
         if (g == null || !stopMount) return;                 // taken over: drop the fire control, write nothing
         g.gunnery.hold();
         g.mount.idle();

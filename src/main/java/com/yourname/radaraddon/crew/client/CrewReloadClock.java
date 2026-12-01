@@ -18,6 +18,7 @@ public final class CrewReloadClock {
     private CrewReloadClock() {}
 
     private static long ship = Long.MIN_VALUE, emptiedAt = Long.MIN_VALUE;
+    private static long weaponEpoch=Long.MIN_VALUE;
     private static boolean wasLoaded, fired;
     private static double cycle = CrewSightRules.RELOAD_DEFAULT;
 
@@ -32,8 +33,10 @@ public final class CrewReloadClock {
         }
         long now = mc.level.getGameTime();
         boolean loaded = (s.flags & CrewGunStatusPacket.F_LOADED) != 0;
-        if (s.shipId != ship) {                                  // another gun: start over (the cycle learnt is kept)
+        if (s.shipId != ship || s.weaponEpoch!=weaponEpoch) {
             ship = s.shipId;
+            weaponEpoch=s.weaponEpoch;
+            cycle=CrewSightRules.RELOAD_DEFAULT;
             wasLoaded = loaded;
             fired = false;
             emptiedAt = loaded ? Long.MIN_VALUE : now;

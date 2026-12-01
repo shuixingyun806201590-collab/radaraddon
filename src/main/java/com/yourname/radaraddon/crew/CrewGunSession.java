@@ -15,6 +15,11 @@ final class CrewGunSession {
     boolean taking;
     /** The back end this ship's gun is laid through (CrewGun.register: the first that has it present). */
     CrewGunBackend backend = CrewGunBackend.NONE;
+    final CrewWeaponInventory weapons=new CrewWeaponInventory();
+    long weaponRequestAt=Long.MIN_VALUE/2;
+    final java.util.Map<UUID,Integer> weaponPages=new java.util.HashMap<>();
+    boolean weaponDirty;
+    long weaponEpoch;
     @Nullable UUID controller;
     int fireSeen, ammoSeen;
     long pendingSince = Long.MIN_VALUE;

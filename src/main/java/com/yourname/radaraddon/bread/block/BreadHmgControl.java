@@ -50,9 +50,12 @@ public final class BreadHmgControl {
         if (gun.reloadUntil() != Long.MIN_VALUE && gun.reloadUntil() <= now) {
             if(operator!=null && !BreadHmgAmmo.loadInventory(gun,gun.items(),operator.getAbilities().instabuild))
                 BreadHmgAmmo.loadInventory(gun,operator.getInventory(),operator.getAbilities().instabuild);
+            if(operator==null)
+                BreadHmgAmmo.loadInventory(gun,gun.items(),false);
             gun.setReloadUntil(Long.MIN_VALUE);
             level.sendBlockUpdated(pos,level.getBlockState(pos),level.getBlockState(pos),3);
         }
+        if(operator==null && com.yourname.radaraddon.crew.CrewGun.crewOwnsMount(level,pos)) return;
         boolean powered=TurretSignals.powered(level,pos);
         if(operator==null && powered && gun.belt()==0 && gun.reloadUntil()==Long.MIN_VALUE)
             BreadHmgAmmo.loadInventory(gun,gun.items(),false);

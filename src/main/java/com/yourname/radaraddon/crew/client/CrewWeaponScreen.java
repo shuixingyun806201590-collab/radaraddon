@@ -1,0 +1,61 @@
+package com.yourname.radaraddon.crew.client;
+
+import com.yourname.radaraddon.crew.*;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+
+/** Paginated physical mount selection. Group members fire through their original weapon backends. */
+public final class CrewWeaponScreen extends Screen {
+    private final long ship;
+    private CrewWeaponListPacket data;
+    private int left,top,panelWidth;
+    public CrewWeaponScreen(long ship) {
+        super(Component.translatable("crew.radaraddon.weapons"));this.ship=ship;
+        data=CrewWeaponsClient.list();
+    }
+    @Override protected void init() {
+        rebuild();
+        CrewWeaponsClient.request(CrewWeaponPacket.QUERY,"",data==null?0:data.page());
+    }
+    public void update(CrewWeaponListPacket packet) {
+        if(packet.ship()!=ship) return;
+        data=packet;rebuild();
+    }
+    private void rebuild() {
+        clearWidgets();panelWidth=Math.min(460,width-24);left=(width-panelWidth)/2;top=Math.max(6,(height-228)/2);
+        int page=data==null?0:data.page();
+        if(data!=null) for(int i=0;i<data.entries().size();i++) {
+            var row=data.entries().get(i);
+            String label=(row.active()?"> ":"")+(page*CrewWeaponListPacket.PAGE_SIZE+i+1)+". "+row.name().getString();
+            var button=addRenderableWidget(Button.builder(Component.literal(font.plainSubstrByWidth(label,panelWidth-48)),
+                b->CrewWeaponsClient.request(CrewWeaponPacket.SELECT,row.id(),page)).bounds(left+5,top+26+i*19,panelWidth-41,18).build());
+            button.setTooltip(Tooltip.create(Component.translatable("crew.radaraddon.weapon_position",row.name(),row.offset().getX(),row.offset().getY(),row.offset().getZ())));
+            var group=addRenderableWidget(Button.builder(Component.literal(row.grouped()?"−":"+"),
+                b->CrewWeaponsClient.request(CrewWeaponPacket.TOGGLE_GROUP,row.id(),page)).bounds(left+panelWidth-32,top+26+i*19,27,18).build());
+            group.setTooltip(Tooltip.create(Component.translatable(row.grouped()?"crew.radaraddon.weapon_remove_group":"crew.radaraddon.weapon_add_group")));
+        }
+        int y=top+182;
+        var prev=addRenderableWidget(Button.builder(Component.literal("<"),b->CrewWeaponsClient.request(CrewWeaponPacket.QUERY,"",page-1)).bounds(left+5,y,24,18).build());
+        prev.active=data!=null && page>0;
+        var next=addRenderableWidget(Button.builder(Component.literal(">"),b->CrewWeaponsClient.request(CrewWeaponPacket.QUERY,"",page+1)).bounds(left+panelWidth-29,y,24,18).build());
+        next.active=data!=null && page<CrewWeaponListPacket.page(Integer.MAX_VALUE,data.total());
+        var group=addRenderableWidget(Button.builder(Component.translatable("crew.radaraddon.weapon_use_group",data==null?0:data.groupCount()),
+            b->CrewWeaponsClient.request(CrewWeaponPacket.USE_GROUP,"",page)).bounds(left+5,top+204,panelWidth-64,18).build());
+        group.active=data!=null && data.groupCount()>0;
+        group.setTooltip(Tooltip.create(Component.translatable("crew.radaraddon.weapon_group_help")));
+        addRenderableWidget(Button.builder(Component.translatable("gui.done"),b->onClose()).bounds(left+panelWidth-54,top+204,49,18).build());
+    }
+    @Override public void tick() { if(CrewWeaponsClient.ship()!=ship) onClose(); }
+    @Override public boolean isPauseScreen() { return false; }
+    @Override public void render(GuiGraphics g,int mouseX,int mouseY,float partial) {
+        renderBackground(g);
+        g.fill(left,top,left+panelWidth,top+228,0xF0202826);
+        g.drawCenteredString(font,title,left+panelWidth/2,top+8,0xD7E3D8);
+        if(data==null || data.entries().isEmpty()) g.drawCenteredString(font,Component.translatable(data==null?"crew.radaraddon.weapon_wait":"crew.radaraddon.weapon_none"),width/2,top+88,0xA5ADA9);
+        if(data!=null) g.drawCenteredString(font,Component.translatable("crew.radaraddon.weapon_page",data.page()+1,CrewWeaponListPacket.page(Integer.MAX_VALUE,data.total())+1,data.total()),width/2,top+187,0xA5ADA9);
+        super.render(g,mouseX,mouseY,partial);
+    }
+}

@@ -17,6 +17,15 @@ public interface CrewGunBackend {
     /** The vehicle has a gun this back end can lay (assembled). Read-only. */
     boolean present(ServerLevel level, Object ship);
     default boolean directCrewControl() { return false; }
+    default boolean automaticFire() { return false; }
+    default boolean automaticFire(ServerLevel level,Object ship) { return automaticFire(); }
+    default boolean simpleAmmo(ServerLevel level,Object ship) { return false; }
+    /** Providers override this to expose every physical mount. Legacy backends retain a single compatible entry. */
+    default java.util.List<CrewWeaponMount> weapons(ServerLevel level,Object ship) {
+        if(!present(level,ship)) return java.util.List.of();
+        return java.util.List.of(new CrewWeaponMount(getClass().getName(),net.minecraft.network.chat.Component.translatable("crew.radaraddon.weapon_other"),net.minecraft.core.BlockPos.ZERO,this));
+    }
+    default boolean ownsMount(ServerLevel level,Object ship,net.minecraft.core.BlockPos pos) { return pos!=null && pos.equals(heldMount(level,ship)); }
 
     /**
      * Who else holds the gun: CrewGunRules.OWNER_FREE / OWNER_AI (our AI - a player gunner may take it, user 11-18 Q9) /

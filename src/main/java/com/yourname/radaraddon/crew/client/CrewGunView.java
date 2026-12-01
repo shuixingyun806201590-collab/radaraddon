@@ -54,6 +54,7 @@ import rbasamoyai.createbigcannons.cannon_control.contraption.PitchOrientedContr
  */
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, value = Dist.CLIENT)
 public final class CrewGunView {
+    private static boolean attackBlocked;
     private CrewGunView() {}
 
     private static volatile boolean active;
@@ -237,6 +238,7 @@ public final class CrewGunView {
     /** From the status packet (main thread). */
     public static void onStatus(CrewGunStatusPacket p) {
         Minecraft mc = Minecraft.getInstance();
+        if(last==null || last.weaponEpoch!=p.weaponEpoch) attackBlocked=mc.options.keyAttack.isDown();
         last = p;
         lastAt = mc.level == null ? 0 : mc.level.getGameTime();
         if (active && p.state != CrewGunRules.GUN && p.state != CrewGunRules.IDLE) close(mc, "crew.radaraddon.gun_state." + p.state);
@@ -277,6 +279,7 @@ public final class CrewGunView {
             return;
         }
         boolean seated = mc.player.getVehicle() instanceof CrewSeatEntity;
+        if(!mc.options.keyAttack.isDown()) attackBlocked=false;
         boolean radarPress=false;
         while(CrewGunKeys.RADAR.consumeClick()) radarPress=true;
         if(radarPress && seated && mc.screen==null && statusFresh() && (last.controls & CrewGunStatusPacket.C_RADAR)!=0)
@@ -306,7 +309,7 @@ public final class CrewGunView {
                 fresh ? st.state : -1, fresh && (st.flags & CrewGunStatusPacket.F_SIGHT) != 0)
                 && CrewGunnerCam.canOwn(mc)
                 && (((CrewSeatEntity) mc.player.getVehicle()).seatRole() == com.yourname.radaraddon.crew.CrewSeatAssign.ROLE_GUNNER
-                    || fresh && (st.controls & CrewGunStatusPacket.C_RACK)!=0 && ((CrewSeatEntity)mc.player.getVehicle()).seatRole()==com.yourname.radaraddon.crew.CrewSeatAssign.ROLE_COMMANDER);   // user 11-24: gunner only                     // user 11-24: only with our own orbit camera (not the vanilla one over the head)
+                    || fresh && (st.controls & CrewGunStatusPacket.C_DIRECT)!=0 && ((CrewSeatEntity)mc.player.getVehicle()).seatRole()==com.yourname.radaraddon.crew.CrewSeatAssign.ROLE_COMMANDER);
         if (want != third) setThird(mc, want);
         if (third) thirdAim = aimUnderCentre(mc);
         boolean control = active() || thirdPerson();
@@ -315,7 +318,7 @@ public final class CrewGunView {
         while (CrewGunKeys.AIM_MODE.consumeClick()) if (control) setManual(mc, !manual);
         if (control && manual) steer(mc);
         // CREW-P3T: an autocannon fires while the button is held - the press repeats every tick (the server renews its trigger)
-        if (control && mc.screen == null && mc.options.keyAttack.isDown() && autoGun(mc)) fireSeq++;
+        if (control && mc.screen == null && !attackBlocked && mc.options.keyAttack.isDown() && autoGun(mc)) fireSeq++;
         if (active || third) send(mc, true);
     }
 
@@ -326,6 +329,7 @@ public final class CrewGunView {
     static boolean autoGun(Minecraft mc) {
         CrewGunOptics o = optics;
         CrewGunStatusPacket s = last;
+        if(s!=null && statusFresh() && (s.controls & CrewGunStatusPacket.C_FIRE_MODE)!=0) return (s.controls & CrewGunStatusPacket.C_AUTOMATIC)!=0;
         if (o == null || o.poceId() < 0 || s == null || s.shipId != opticsShip || mc.level == null) return false;
         return mc.level.getEntity(o.poceId()) instanceof PitchOrientedContraptionEntity p
                 && p.getContraption() instanceof rbasamoyai.createbigcannons.cannon_control.contraption.MountedAutocannonContraption;
@@ -481,7 +485,7 @@ public final class CrewGunView {
         }
         boolean m1 = view && m1Open();
         CrewNetwork.sendToServer(new CrewGunPacket(++seq, view, yaw, pitch, fireSeq, ammoSeq, byHand, m1 && sendLase, m1 && sendDump,
-                m1 && lastReturn, thirdNow));
+                m1 && lastReturn, thirdNow,last==null?0:last.weaponEpoch));
         sendLase = false;
         sendDump = false;
     }
@@ -806,7 +810,7 @@ public final class CrewGunView {
     @SubscribeEvent
     public static void interact(InputEvent.InteractionKeyMappingTriggered e) {
         if (!active() && !thirdPerson()) return;                 // user 11-19: third person fires too
-        if (e.isAttack()) fireSeq++;
+        if (e.isAttack() && !attackBlocked) fireSeq++;
         e.setSwingHand(false);
         e.setCanceled(true);
     }
@@ -818,6 +822,7 @@ public final class CrewGunView {
 
     @SubscribeEvent
     public static void loggingOut(ClientPlayerNetworkEvent.LoggingOut e) {
+        attackBlocked=false;
         active = false;
         third = false;
         thirdAim = null;

@@ -17,18 +17,48 @@ import java.util.*;
 /** Crew-controlled empty/launcher turret. All launchers use the existing real-slot firing adapter. */
 @Mod.EventBusSubscriber(modid="radaraddon",bus=Mod.EventBusSubscriber.Bus.MOD)
 public final class CrewRackTurretBackend implements CrewGunBackend {
+    private final BlockPos fixedRing, fixedRack;
+    public CrewRackTurretBackend() { this(null,null); }
+    public CrewRackTurretBackend(BlockPos ring,BlockPos rack) { fixedRing=ring;fixedRack=rack; }
+    @Override public List<CrewWeaponMount> weapons(ServerLevel level,Object ship) {
+        var out=new ArrayList<CrewWeaponMount>();
+        for(var ring:TurretGunPort.all(level,ship)) {
+            boolean found=false;
+            for(var source:sources(ring)) {
+                var slots=new ArrayList<LaserPodRackScan.Slot>(); ContraptionRackAccess.collectOn(source,slots,true);
+                slots.sort(Comparator.comparing(LaserPodRackScan.Slot::pos));
+                for(var slot:slots) {
+                    var info=source.getContraption().getBlocks().get(slot.pos().subtract(source.getContraption().anchor));
+                    if(info==null) continue;
+                    out.add(new CrewWeaponMount(CrewWeaponMount.id("turret_rack",slot.pos()),info.state().getBlock().getName(),slot.pos(),new CrewRackTurretBackend(ring.getBlockPos(),slot.pos())));
+                    found=true;
+                }
+            }
+            if(!found && TurretGunPort.gun(ring)==null) out.add(new CrewWeaponMount(CrewWeaponMount.id("bare_turret",ring.getBlockPos()),
+                net.minecraft.network.chat.Component.translatable("crew.radaraddon.weapon_turret"),ring.getBlockPos(),new CrewRackTurretBackend(ring.getBlockPos(),null)));
+        }
+        return out;
+    }
     private final Map<Long,Long> firedAt=new HashMap<>();
     private final Map<Long,Integer> next=new HashMap<>();
     private final Map<Long,Double> errors=new HashMap<>();
     @SubscribeEvent public static void setup(FMLCommonSetupEvent e) { e.enqueueWork(()->CrewGun.register(new CrewRackTurretBackend(),2)); }
-    public static TurretRingBlockEntity pick(ServerLevel l,Object ship) {
+    public TurretRingBlockEntity pick(ServerLevel l,Object ship) {
+        if(fixedRing!=null) return CrewWeaponMounts.ring(l,ship,fixedRing);
         BlockPos seat=CrewGun.gunnerSeat(VsPhysics.shipId(ship));
         var chosen=TurretGunPort.all(l,ship).stream()
             .min(Comparator.comparingDouble((TurretRingBlockEntity r)->seat==null?0:r.getBlockPos().distSqr(seat)).thenComparing(r->r.getBlockPos())).orElse(null);
         return chosen!=null && (TurretGunPort.gun(chosen)==null || TurretBearings.bearings(chosen).stream().anyMatch(b->b instanceof TurretElevationBlockEntity))?chosen:null;
     }
-    public boolean present(ServerLevel l,Object ship) { return pick(l,ship)!=null; }
+    public boolean present(ServerLevel l,Object ship) {
+        var r=pick(l,ship); if(r==null) return false;
+        if(fixedRack==null) return true;
+        var slots=new ArrayList<LaserPodRackScan.Slot>(); for(var source:sources(r)) ContraptionRackAccess.collectOn(source,slots,true);
+        return slots.stream().anyMatch(slot->slot.pos().equals(fixedRack));
+    }
     public boolean directCrewControl() { return true; }
+    public boolean simpleAmmo(ServerLevel l,Object ship) { return true; }
+    public BlockPos heldMount(ServerLevel l,Object ship) { var r=pick(l,ship); return r==null?null:fixedRack==null?r.getBlockPos():fixedRack; }
     public int owner(ServerLevel l,Object ship) { var r=pick(l,ship); return CrewCampaignUnits.campaignUnit(l,VsPhysics.shipId(ship))?CrewGunRules.OWNER_CAMPAIGN:r==null?CrewGunRules.OWNER_FREE:TurretCrewRules.owner(r.lease().holder(l.getGameTime())); }
     public Vec3 sightLocal(ServerLevel l,Object ship) { var r=pick(l,ship); return r==null?null:r.pivotCentre().add(0,1,0); }
     public void take(ServerLevel l,Object ship,long tick) { var r=pick(l,ship); if(r!=null) TurretGunPort.hold(r,TurretLease.CREW,tick); }
@@ -42,12 +72,22 @@ public final class CrewRackTurretBackend implements CrewGunBackend {
         if(ring.part()!=null) out.add(ring.part());
         return new ArrayList<>(out);
     }
-    private static Vec3 forward(com.simibubi.create.content.contraptions.AbstractContraptionEntity child) {
+    private List<TurretElevationBlockEntity> aimHubs(TurretRingBlockEntity ring) {
+        if(fixedRack==null) return hubs(ring);
+        return hubs(ring).stream().filter(h->{
+            var nodes=new ArrayList<com.simibubi.create.content.contraptions.AbstractContraptionEntity>();
+            if(h.getMovedContraption()!=null) { nodes.add(h.getMovedContraption()); nodes.addAll(com.yourname.radaraddon.ordnance.OrdinanceTelNestOps.tree(h.getMovedContraption())); }
+            var slots=new ArrayList<LaserPodRackScan.Slot>(); for(var n:nodes) ContraptionRackAccess.collectOn(n,slots,true);
+            return slots.stream().anyMatch(slot->slot.pos().equals(fixedRack));
+        }).toList();
+    }
+    private Vec3 forward(com.simibubi.create.content.contraptions.AbstractContraptionEntity child) {
         if(child==null) return new Vec3(0,0,-1);
         var nodes=new ArrayList<com.simibubi.create.content.contraptions.AbstractContraptionEntity>();
         nodes.add(child); nodes.addAll(com.yourname.radaraddon.ordnance.OrdinanceTelNestOps.tree(child));
         for(var node:nodes) if(node.getContraption()!=null) for(var en:node.getContraption().getBlocks().entrySet().stream().sorted(Map.Entry.comparingByKey()).toList()) {
             var info=en.getValue();
+            if(fixedRack!=null && !node.getContraption().anchor.offset(en.getKey()).equals(fixedRack)) continue;
             if(LaserPodRackScan.classify(info.state(),node.getContraption().anchor.offset(en.getKey()),node.getContraption().presentBlockEntities.get(en.getKey()))!=null) {
                 Vec3 f=Vec3.atLowerCornerOf(RackVsLaunch.facing(info.state()).getNormal());
                 return node==child?f:child.reverseRotation(node.applyRotation(f,1),1);
@@ -60,7 +100,7 @@ public final class CrewRackTurretBackend implements CrewGunBackend {
         Vec3 localPoint=VsPhysics.pointToLocal(ship,world,false);
         if(localPoint==null) { errors.put(VsPhysics.shipId(ship),180.0); return; }
         Vec3 d=localPoint.subtract(r.pivotCentre()).normalize();
-        var hubs=hubs(r); Vec3 f=hubs.isEmpty()?forward(r.part()):forward(hubs.get(0).getMovedContraption());
+        var hubs=aimHubs(r); Vec3 f=hubs.isEmpty()?forward(r.part()):forward(hubs.get(0).getMovedContraption());
         double yaw=TurretBearing.wrap(TurretBearing.yawDeg(d.x,d.z)-TurretBearing.yawDeg(f.x,f.z));
         r.command(TurretLease.CREW,yaw,60);
         Vec3 target=com.simibubi.create.foundation.utility.VecHelper.rotate(d,yaw,net.minecraft.core.Direction.Axis.Y);
@@ -88,7 +128,7 @@ public final class CrewRackTurretBackend implements CrewGunBackend {
         for(int n=0;n<sources.size();n++) {
             var source=sources.get((start+n)%sources.size()); var slots=new ArrayList<LaserPodRackScan.Slot>();
             ContraptionRackAccess.collectOn(source,slots,true); slots.sort(Comparator.comparing(LaserPodRackScan.Slot::pos));
-            for(var slot:slots) if(slot.loaded() && ContraptionRackAccess.tryFireOn(l,source,slot.pos())) {
+            for(var slot:slots) if((fixedRack==null || fixedRack.equals(slot.pos())) && slot.loaded() && ContraptionRackAccess.tryFireOn(l,source,slot.pos())) {
                 firedAt.put(id,tick); next.put(id,(start+n+1)%sources.size()); return true;
             }
         }
@@ -98,7 +138,7 @@ public final class CrewRackTurretBackend implements CrewGunBackend {
         var r=pick(l,ship); if(r==null)return new int[3];
         var slots=new ArrayList<LaserPodRackScan.Slot>();
         for(var source:sources(r)) ContraptionRackAccess.collectOn(source,slots,true);
-        return new int[]{slots.stream().mapToInt(LaserPodRackScan.Slot::count).sum(),0,0};
+        return new int[]{slots.stream().filter(slot->fixedRack==null || fixedRack.equals(slot.pos())).mapToInt(LaserPodRackScan.Slot::count).sum(),0,0};
     }
     public CrewGunReadout readout(ServerLevel l,Object ship) {
         boolean laid=aimErrorDeg(l,ship)<3, loaded=rounds(l,ship,l.getGameTime())[0]>0;
@@ -108,7 +148,7 @@ public final class CrewRackTurretBackend implements CrewGunBackend {
     public void he(ServerLevel l,Object ship,boolean he) {}
     public void release(ServerLevel l,Object ship,long tick,boolean stop) { var r=pick(l,ship); if(r!=null){if(stop && r.lease().holder(tick)==TurretLease.CREW) {
             r.halt(TurretLease.CREW);
-            for(var e:hubs(r)) e.setTargetAngle(e.currentAngle());
+            for(var e:aimHubs(r)) e.setTargetAngle(e.currentAngle());
         } r.lease().release(TurretLease.CREW);} }
     public void forget(long id) { firedAt.remove(id);next.remove(id);errors.remove(id); }
     public void clear() { firedAt.clear();next.clear();errors.clear(); }
