@@ -1,0 +1,13 @@
+result=END
+seed=742011
+startWorldTick=34
+epochMillis=1796106228836
+monoNanos=189293779469150
+epochBracketNanos=1900
+endEpochMillis=1796106476897
+endMonoNanos=189541839676700
+endEpochBracketNanos=600
+rows=4779
+frames=24981
+approachFreshFastTicks=1103
+measuredFreshUnloadedTicks=1329

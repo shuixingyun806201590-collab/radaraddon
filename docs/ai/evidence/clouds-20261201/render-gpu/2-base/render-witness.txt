@@ -1,0 +1,5 @@
+frames=14117
+meanPartDraws=301.8849613940639
+meanShaderApplies=14.502231352270313
+culled=0
+composite: composite; frames by way: composite=25633; composite midframe failures 0; loaded yield off; shader-pack prime off; way switches (last 1 of 1): 14:44:50.926 start->composite; G cpu avg 0.253 max 11.572 ms, gpu last 0.471 avg 0.392 max 21.604 ms (25632); W cpu avg 0.272 max 2.904 ms, gpu last 0.412 avg 0.389 max 15.284 ms (25632); 0 releases; with a shader pack the real sea bed under the pack's own water is not drawn (the composite is after the pack's water)

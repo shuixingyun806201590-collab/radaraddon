@@ -1,0 +1,1 @@
+active=true frames=25005 glError=0
