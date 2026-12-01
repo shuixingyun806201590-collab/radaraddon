@@ -33,13 +33,14 @@ final class DhGroundHeapReport {
 				long[] v = byPackage.computeIfAbsent(owner(p[3]), k -> new long[2]);
 				v[0] += bytes; v[1]++;
 			}
+			final long totalBytes = total;
 			Runtime rt = Runtime.getRuntime();
 			StringBuilder b = new StringBuilder(String.format(Locale.ROOT, "== live heap after a full collection: %d MiB of max %d MiB ==%n",
 				total >> 20, rt.maxMemory() >> 20));
 			b.append("-- by package (first three name parts; arrays and JDK types by their own name) --\n");
 			byPackage.entrySet().stream().sorted((x, y) -> Long.compare(y.getValue()[0], x.getValue()[0])).limit(60)
 				.forEach(e -> b.append(String.format(Locale.ROOT, "%8d MiB %5.1f%%  %s (%d classes)%n", e.getValue()[0] >> 20,
-					100.0 * e.getValue()[0] / Math.max(1, total), e.getKey(), e.getValue()[1])));
+					100.0 * e.getValue()[0] / Math.max(1, totalBytes), e.getKey(), e.getValue()[1])));
 			b.append("-- top classes --\n");
 			String[] lines = histogram.split("\\R");
 			for (int i = 0; i < Math.min(lines.length, 83); i++) b.append(lines[i]).append('\n');
