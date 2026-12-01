@@ -2,12 +2,12 @@
 in vec2 uv;
 layout(location=0) out vec4 cloud;
 layout(location=1) out vec2 metadata;
-uniform sampler2D SceneDepth, FarDepth, History, HistoryMeta;
+uniform sampler2D SceneDepth, FarDepth;
 uniform sampler3D Noise, Shape;
-uniform mat4 InverseProjection, InverseView, PreviousViewProjection;
-uniform vec3 Camera, CameraDelta, Sun, CloudLight, SkyLight;
-uniform vec2 FarPlanes, Resolution;
-uniform float Time, WindDelta, HistoryWeight, Frame, SeaLevel;
+uniform mat4 InverseProjection, InverseView;
+uniform vec3 Camera, Sun, CloudLight, SkyLight;
+uniform vec2 FarPlanes, Resolution, SampleOffset;
+uniform float Time, Frame, SeaLevel;
 uniform int HasFar, SunSamples;
 const float REACH = 14000.0;
 const vec3 WIND = vec3(6.0, 0.0, 1.8);
@@ -90,19 +90,22 @@ float phase(float cosine, float g) {
     return (1.0 - g*g) / pow(1.0 + g*g - 2.0*g*cosine, 1.5);
 }
 void main() {
-    vec4 eye = InverseProjection * vec4(uv * 2.0 - 1.0, 1.0, 1.0);
+    // One dense trace image represents one of four interleaved history pixels.
+    vec2 samplePixel = floor(gl_FragCoord.xy) * 2.0 + SampleOffset;
+    vec2 sampleUV = (samplePixel + 0.5) / Resolution;
+    vec4 eye = InverseProjection * vec4(sampleUV * 2.0 - 1.0, 1.0, 1.0);
     vec3 eyeRay = normalize(eye.xyz / eye.w);
     vec3 ray = normalize(mat3(InverseView) * eyeRay);
     // All terrain beyond the integration range is equivalent to sky. Keep metadata in ray
     // distance too, so a thin distant horizon does not reject every upsampling neighbour.
-    float scene = min(REACH, axialDepth(uv) / max(-eyeRay.z, 0.0001));
+    float scene = min(REACH, axialDepth(sampleUV) / max(-eyeRay.z, 0.0001));
     float limit = scene;
     float vertical = abs(ray.y) < 0.00001 ? (ray.y < 0.0 ? -0.00001 : 0.00001) : ray.y;
     float a = (min(SeaLevel - 12.0, 110.0) - Camera.y) / vertical, b = (3410.0 - Camera.y) / vertical;
     float start = max(0.0, min(a, b)), finish = min(limit, max(a, b));
     vec3 sum = vec3(0.0);
     float trans = 1.0, moment = 0.0, weight = 0.0;
-    float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))) + Frame * 0.618033989);
+    float jitter = fract(52.9829189 * fract(dot(samplePixel + 0.5, vec2(0.06711056, 0.00583715))) + Frame * 0.618033989);
     float t = start;
     bool searching = true;
     int emptySteps = 0;
@@ -151,17 +154,5 @@ void main() {
     sum = mix(sum, SkyLight * (1.0 - trans), 1.0 - exp(-mean * 0.00007));
     cloud = vec4(sum, 1.0 - trans);
     metadata = vec2(mean, scene);
-    if (HistoryWeight > 0.0 && weight > 0.01) {
-        vec3 previousPoint = ray * mean + CameraDelta + WIND * WindDelta;
-        vec4 oldClip = PreviousViewProjection * vec4(previousPoint, 1.0);
-        vec2 oldUV = oldClip.xy / oldClip.w * 0.5 + 0.5;
-        if (oldClip.w > 0.0 && all(greaterThan(oldUV, vec2(0.0))) && all(lessThan(oldUV, vec2(1.0)))) {
-            vec2 oldMeta = texture(HistoryMeta, oldUV).rg;
-            if (scene > mean + 100.0 && oldMeta.y > length(previousPoint) + 100.0 && abs(oldMeta.x - length(previousPoint)) < max(35.0, mean * 0.06)) {
-                vec4 old = clamp(texture(History, oldUV), cloud - vec4(0.09), cloud + vec4(0.09));
-                cloud = mix(cloud, old, HistoryWeight);
-            }
-        }
-    }
     cloud *= 1.0 - smoothstep(REACH * 0.65, REACH, mean);
 }

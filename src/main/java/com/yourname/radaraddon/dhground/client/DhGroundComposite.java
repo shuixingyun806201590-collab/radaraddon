@@ -467,8 +467,9 @@ public final class DhGroundComposite {
 	static boolean packPrime;
 
 	// ---- GPU time: GL_TIMESTAMP pairs per pass, a ring of frames, read when available
-	static final int PASS_G = 0, PASS_W = 1, PASSES = 5, RING = 4;
+	static final int PASS_G = 0, PASS_W = 1, PASSES = 6, RING = 4;
 	public static final int CLOUD_DEPTH = 2, CLOUD_MARCH = 3, CLOUD_COMPOSITE = 4;
+	public static final int CLOUD_RESOLVE = 5;
 	static boolean gpuTiming = Boolean.getBoolean("radar.farmesh.gpuTiming");
 	private static final int[][] Q = new int[PASSES][RING * 2];
 	private static final boolean[][] PENDING = new boolean[PASSES][RING];
@@ -548,7 +549,7 @@ public final class DhGroundComposite {
 			}
 		}
 		b.append("; GPU timing ").append(gpuTiming ? "on" : "off (manual only; cached samples below)");
-		String[] names = {"G", "W", "cloud depth", "cloud march", "cloud composite"};
+		String[] names = {"G", "W", "cloud depth", "cloud march", "cloud composite", "cloud resolve"};
 		for (int p = 0; p < PASSES; p++)
 			b.append(String.format(Locale.ROOT, "; %s cpu avg %.3f max %.3f ms, gpu last %.3f avg %.3f max %.3f ms (%d)", names[p], CPU_N[p] == 0 ? 0 : CPU_SUM[p] / CPU_N[p], CPU_MOST[p], GPU_LAST[p], GPU_N[p] == 0 ? 0 : GPU_SUM[p] / GPU_N[p], GPU_MOST[p], GPU_N[p]));
 		b.append("; ").append(releases).append(" releases");
