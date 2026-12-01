@@ -1,7 +1,20 @@
 uniform sampler2D Sampler1;
 uniform vec2 MeshPlanes;
 uniform vec2 FxViewport;
+// User 12-02: Distant Horizons' own depth and planes (DhPlanes.x 0: none this frame). With the far mesh on, Sampler1 is the
+// mesh's depth only (0 where vanilla or DH own the pixel), so far trails, sprites and bodies showed through DH's terrain.
+uniform sampler2D DhDepth;
+uniform vec2 DhPlanes;
 bool farFxOccluded(float axial) {
+    if (DhPlanes.x > 0.0 && DhPlanes.y > DhPlanes.x) {
+        ivec2 ds = textureSize(DhDepth, 0);
+        float dd = texelFetch(DhDepth, clamp(ivec2(gl_FragCoord.xy * vec2(ds) / FxViewport), ivec2(0), ds - 1), 0).r;
+        if (dd < 1.0) {
+            float n = DhPlanes.x, f = DhPlanes.y;
+            float dhAxial = n * f / max(f * (1.0 - dd) + n * dd, 1e-8);
+            if (axial > dhAxial * 1.001 + 0.5) return true;
+        }
+    }
     ivec2 size = textureSize(Sampler1, 0);
     ivec2 pixel = clamp(ivec2(gl_FragCoord.xy * vec2(size) / FxViewport), ivec2(0), size - 1);
     float terrain = texelFetch(Sampler1, pixel, 0).r;

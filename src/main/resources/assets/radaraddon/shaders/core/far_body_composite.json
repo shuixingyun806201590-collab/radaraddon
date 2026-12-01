@@ -1,12 +1,65 @@
 {
   "vertex": "radaraddon:far_body_composite",
   "fragment": "radaraddon:far_body_composite",
-  "attributes": ["Position", "UV0"],
-  "samplers": [{"name":"Sampler0"}, {"name":"Sampler1"}, {"name":"Sampler2"}],
-  "uniforms": [
-    {"name":"MeshPlanes","type":"float","count":2,"values":[1,16384]},
-    {"name":"FxViewport","type":"float","count":2,"values":[1,1]},
-    {"name":"ModelPlanes","type":"float","count":2,"values":[1,16384]}
+  "attributes": [
+    "Position",
+    "UV0"
   ],
-  "blend": {"func":"add","srcrgb":"srcalpha","dstrgb":"1-srcalpha"}
+  "samplers": [
+    {
+      "name": "Sampler0"
+    },
+    {
+      "name": "Sampler1"
+    },
+    {
+      "name": "Sampler2"
+    },
+    {
+      "name": "DhDepth"
+    }
+  ],
+  "uniforms": [
+    {
+      "name": "MeshPlanes",
+      "type": "float",
+      "count": 2,
+      "values": [
+        1,
+        16384
+      ]
+    },
+    {
+      "name": "FxViewport",
+      "type": "float",
+      "count": 2,
+      "values": [
+        1,
+        1
+      ]
+    },
+    {
+      "name": "ModelPlanes",
+      "type": "float",
+      "count": 2,
+      "values": [
+        1,
+        16384
+      ]
+    },
+    {
+      "name": "DhPlanes",
+      "type": "float",
+      "count": 2,
+      "values": [
+        0.0,
+        0.0
+      ]
+    }
+  ],
+  "blend": {
+    "func": "add",
+    "srcrgb": "srcalpha",
+    "dstrgb": "1-srcalpha"
+  }
 }

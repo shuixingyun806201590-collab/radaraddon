@@ -19,6 +19,7 @@ public final class FarFxDepth {
     static void beginFrame() {
         if (com.yourname.radaraddon.client.ParticleWaterDepth.skipFrame() || ShaderPipelineCompat.shadowPass()) return;
         depth = 0;
+        dhTaken = false;
         level = Minecraft.getInstance().level;
         if (demand > 0) demand--;
     }
@@ -55,6 +56,7 @@ public final class FarFxDepth {
         dhNear = ok ? DhGroundMeshDh.near : 0;
         dhFar = ok ? DhGroundMeshDh.far : 0;
         dhLevel = Minecraft.getInstance().level;
+        dhTaken = true;
     }
     public static int dhTexture() { return dhTex != 0 && dhFar > dhNear && dhNear > 0 && dhLevel != null && dhLevel == Minecraft.getInstance().level ? dhTex : 0; }
     public static float dhNear() { return dhNear; }
@@ -62,6 +64,7 @@ public final class FarFxDepth {
     private static int dhTex;
     private static float dhNear, dhFar;
     private static ClientLevel dhLevel;
+    private static boolean dhTaken;
 
     public static int texture() { return available() ? depth : 0; }
     public static float nearPlane() { return near; }
@@ -110,5 +113,10 @@ public final class FarFxDepth {
         shader.safeGetUniform("MeshPlanes").set(near, far);
         shader.safeGetUniform("FxViewport").set((float)main.viewWidth, (float)main.viewHeight);
         shader.safeGetUniform("AlphaCutoff").set(cutoff);
+        // user 12-02: DH's terrain hides far effects too (this frame's DH depth, taken once a frame)
+        if (!dhTaken) captureDh(Minecraft.getInstance().getFrameTime());
+        int dh = dhTexture();
+        shader.setSampler("DhDepth", dh != 0 ? dh : depth);
+        shader.safeGetUniform("DhPlanes").set(dh != 0 ? dhNear : 0f, dh != 0 ? dhFar : 0f);
     }
 }

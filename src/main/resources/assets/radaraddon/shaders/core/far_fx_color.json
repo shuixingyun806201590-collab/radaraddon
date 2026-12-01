@@ -8,6 +8,9 @@
   "samplers": [
     {
       "name": "Sampler1"
+    },
+    {
+      "name": "DhDepth"
     }
   ],
   "uniforms": [
@@ -81,6 +84,15 @@
       "count": 1,
       "values": [
         0
+      ]
+    },
+    {
+      "name": "DhPlanes",
+      "type": "float",
+      "count": 2,
+      "values": [
+        0.0,
+        0.0
       ]
     }
   ],
