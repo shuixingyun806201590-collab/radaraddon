@@ -1,0 +1,83 @@
+{
+  "source": "99040531c6ea4e5aae65d6187aae59063cec2d2c",
+  "baseline": "203054f43ed10265b0c13df256c7f8982f15b845",
+  "artifact": "C:\\Users\\3k9s\\.codex\\build-cache\\radar-import-1201\\candidates\\crew-rack-gps-99040531c.jar",
+  "sha256": "99050a1bb6c7327701e049c0b109218b38376a38be09fb19ac0884bb352f09b1",
+  "bytes": 101127971,
+  "dirty": false,
+  "protocols": {
+    "main": "380",
+    "mainRegistrations": 251,
+    "crew": "16",
+    "crewIds": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17
+    ],
+    "quad": "1",
+    "ext": "15",
+    "rcws": "3"
+  },
+  "build": {
+    "compileJava": "PASS",
+    "reobfJar": "PASS",
+    "sealCores": "PASS",
+    "compilerWarnings": 142,
+    "rpfPresent": true,
+    "plainWorkClassesAbsent": true
+  },
+  "tests": {
+    "rackGpsAdapterAndNativeHandoff": 106,
+    "adapterMutantsKilled": 5,
+    "actualSeatStoreAndAccessors": 14,
+    "gpsAuthority": 37,
+    "authorityMutantsKilled": 4,
+    "nativeFleetGpsFreeze": 106,
+    "fleetGpsMutantsKilled": 1,
+    "actualConfigNBTCreateAndWire": 16490,
+    "existingConfigDataRegression": 21208,
+    "quadDataRegression": 9388,
+    "nativeHeavyFactoryAndCarriedDispatch": 280,
+    "heavyMutantsKilled": 1,
+    "fixedReceiptRegression": 38,
+    "fixedMutantsKilled": 5,
+    "nativeTransactionRegression": 30,
+    "nativeMutantsKilled": 5,
+    "procedureSourceContracts": 30,
+    "fleetMethodRegression": 5766,
+    "fleetMutantsKilled": 3,
+    "crewRules": 531
+  },
+  "boundaries": [
+    "Explicit MC/VS/seat/registry/entity/optical/world/serialization boundaries documented in each runner.",
+    "Actual Minecraft compressed NBT, Create transforms and packet codecs use compiled project classes.",
+    "Native Fleet methods run with a serializer double that copies NBT and recreates entities; no in-game lifecycle claim.",
+    "Heavy carried branch executes unchanged production prefix; registry/entity/transforms are doubles; original creation factored unchanged."
+  ],
+  "selfReview": "performed by implementer",
+  "independentReview": "NOT RUN",
+  "minecraftClientServer": "NOT RUN",
+  "deployment": "NOT DEPLOYED; GitHub only",
+  "workspaceCheck": "6 unchanged baseline failures; see workspace-check.log",
+  "remaining": [
+    "EO/IR/ARM controls and further radar handoff",
+    "Real VS/multiplayer/disassembly/animation/flight lifecycle",
+    "Battle feedback and full platform acceptance"
+  ],
+  "goal": "active"
+}

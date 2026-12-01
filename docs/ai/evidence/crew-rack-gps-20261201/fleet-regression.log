@@ -1,0 +1,5 @@
+PASS 5766 unchanged native launch method checks (simulated MC/VS/spawn boundaries)
+REJECTED mutant accepted_lid_mistaken_for_shot
+REJECTED mutant double_tick_lid
+REJECTED mutant parallel_automatic_request
+PASS native receipt lifecycle, trigger, fixed/mounted integration source guards

@@ -1,0 +1,7 @@
+2026-12-01 23:30:36,962 main WARN Advanced terminal features are not available in this environment
+PASS 106 production rack GPS adapter/scope/native handoff/NBT snapshot checks (explicit world/seat/registry boundaries)
+KILLED CrewRackGps MissileGuidanceSystem.releaseToBreadGps(projectile);
+KILLED CrewRackGps if(!prepare(level,source,projectile)) return false;
+KILLED CrewRackTarget if(data.contains(DIMENSION) && !data.getString(DIMENSION).equals(dimension)) ret
+KILLED CrewRackTarget entity.setBlock(local,info);
+KILLED CrewRackTarget heavy.type.guided || heavy.type.glide()

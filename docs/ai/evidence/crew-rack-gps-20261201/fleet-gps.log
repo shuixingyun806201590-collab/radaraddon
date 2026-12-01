@@ -1,0 +1,2 @@
+PASS 106 original Fleet request/advance plus production GPS freeze checks (explicit lifecycle boundaries)
+KILLED native Fleet GPS preparation removed before serialization

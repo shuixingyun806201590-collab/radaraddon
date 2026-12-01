@@ -1,0 +1,9 @@
+Implementer self-review, not independent review.
+PASS native heavy factory matches previous world creation/initialization after factoring source lookup.
+PASS GPS capability checked against native flight: no kind12 seeker-only SAM / kind22 freefall; UMPK glide independent from guided.
+PASS synchronous exact-source admission and Fleet before-save preparation; no nearby entity search/global PG bind.
+PASS actual seat store/accessor, config v1 migration/future preservation, world coordinate invariant and carried actor/block NBT tested.
+PASS native spawn rejection and source inventory regression; heavy carried dispatch uses actual type and model center.
+PASS new field uses crew16, ids unchanged 0..17; main380/251, quad1, ext15, rcws3 unchanged.
+PASS language resources parse and GPS lock controls exist in both languages.
+NOT RUN Minecraft client/server, real VS geometry/animations/flight, multiplayer or independent reviewer.

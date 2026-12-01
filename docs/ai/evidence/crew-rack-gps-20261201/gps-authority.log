@@ -1,0 +1,6 @@
+2026-12-01 23:19:54,276 main WARN Advanced terminal features are not available in this environment
+PASS 37 unchanged GPS server authority checks (session/seat/world doubles)
+KILLED stale weapon epoch
+KILLED cross-level session
+KILLED another controller
+KILLED pending coordinate freeze

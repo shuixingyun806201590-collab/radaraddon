@@ -1,0 +1,8 @@
+ע: SpongePowered MIXIN Annotation Processor Version=0.8.5
+ע: Supported obfuscation types: ObfuscationServiceMCP supports [searge,notch]
+2026-12-01 23:20:23,953 main WARN Advanced terminal features are not available in this environment
+PASS 16490 production rack GPS config/NBT/migration/Create transform/locked-wire checks
+2026-12-01 23:20:25,258 main WARN Advanced terminal features are not available in this environment
+PASS 21208 production profile/NBT/Create transform/group editing/fire/wire checks
+2026-12-01 23:20:26,609 main WARN Advanced terminal features are not available in this environment
+PASS 9388 production quad wire/geometry/GPS dispatch checks

@@ -11,7 +11,8 @@
 - 同时修正原生重型炸弹构件路径：原先按共用 kind 创建成 Jdam1/钻地弹等错误类别。world 和 carried 共用 HeavyBombDrop.create，保留实际五型号、原穿透预算、投放初始化、UMPK 原生准备；构件出生点用型号自己的 rackMid/rackHeight 再走原构件与世界转换。库存仍由原调用者在 admission 成功后提交，不默认造缺失 BE。
 - 离线：GPS 适配/精确交接 106 + 5 故障注入；原 Fleet 请求/advance + GPS 冻结 106 + 1；实际座位副本及原 accessor 14；GPS 权限 37 + 4；真实 NBT/Create/packet 16490、既有配置 21208、quad 9388；重型弹原工厂/构件分支/出生点 280 + 1。原固定架 38 + 5、原事务 30 + 5/源码契约30、Fleet 5766 + 3、车组规则531回归通过。MC/VS/注册/生成/生命周期替身范围写在脚本及证据，不能称为实机验收。
 - 本轮先编译通过后自查又改了能力表/重型弹，重新编译通过，142 条既有警告。旧规则脚本首跑受 Windows GBK/UTF-8 影响失败，以 UTF-8 环境重跑通过；重型测试首跑混用生产 class 与简化 ServerPlayer 继承导致 VerifyError，改为按同一显式边界编译实际相关源码，未改生产代码迎合替身。Quad 旧工具掩码断言补上第八阶段已有 PROFILE bit32。
-- [GPS/型号交接经验](../../../工作经验/lessons/2026-12-01-crew-rack-gps.md)。待 clean commit 封存和发布记录；仅 GitHub，不部署。实机/独立审查未运行；EO/IR/ARM 操作、更多雷达协同、真实 VS/双人/拆装/动画/战斗反馈继续，完整目标 active。
+- 源码 `99040531c6ea4e5aae65d6187aae59063cec2d2c`；clean-source `reobfJar --offline` / `sealCores` 通过，包内提交正确、dirty=false、r/p/f 齐全、无明文 Work.class，新类及 crew16/quad1 核对通过。候选 `C:/Users/3k9s/.codex/build-cache/radar-import-1201/candidates/crew-rack-gps-99040531c.jar`，SHA-256 `99050a1bb6c7327701e049c0b109218b38376a38be09fb19ac0884bb352f09b1`，101127971 bytes。
+- [结构化证据与日志](../evidence/crew-rack-gps-20261201/validation.json)、[GPS/型号交接经验](../../../工作经验/lessons/2026-12-01-crew-rack-gps.md)。工作区检查仍为原 6 项失败，无本任务新增断链/超预算。仅 GitHub，不部署。实机/独立审查未运行；EO/IR/ARM 操作、更多雷达协同、真实 VS/双人/拆装/动画/战斗反馈继续，完整目标 active。
 
 ## 第九阶段：固定车体旧挂架与原生发射事务
 - 基线 d3e60b636，本会话 owner/构建。范围：crew/backend 固定逐实例发现、bread 原生挂架/Procedure出弹回执与占用、LaserPodRackScan、命中的特殊发射器、必要传感交接和专项验证。仍仅 GitHub，不部署不启游戏。
