@@ -123,6 +123,7 @@
         "taov.MixinCannonControllerBlockItemLink",
         "taov.MixinBinderToolTelLink",
         "taov.MixinTaovAiSafeSpot",
+        "taov.MixinTaovAvoidedStructureNoBlock",
         "taov.MixinTradeCenterCustomOutputs",
         "taov.MixinMinerBuildingData",
         "taov.MixinMinerResourceType",

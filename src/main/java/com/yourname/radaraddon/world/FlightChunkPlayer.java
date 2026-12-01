@@ -13,6 +13,8 @@ final class FlightChunkPlayer {
     double vx, vy, vz, agl = Double.NaN;
     int cx, cz, original, told = -1, landingX, landingZ;
     boolean landing, recovering;
+    /** Chunks inside the current radius were still owed at the end of the last step. */
+    boolean ringPending;
     boolean meshCoverage;
     boolean toldActive;
     int toldOriginal;

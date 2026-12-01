@@ -15,6 +15,17 @@ public final class FlightRadiusState {
     public void step(long tick, boolean enabled, boolean mounted, double speed, double agl,
                      int original, int highRadius, int lowRadius, double highAt, double heightBand,
                      double slowAt, double speedBand, int slowTicks, int expandTicks) {
+        step(tick, enabled, mounted, speed, agl, original, highRadius, lowRadius, highAt, heightBand, slowAt, speedBand, slowTicks, expandTicks, false);
+    }
+
+    /**
+     * {@code holdExpand}: the last ring is not all delivered yet, or the server is behind. Growing then piles the next
+     * ring's generation, packets, light and meshing on top of the last (user 12-02 trace: 20 s at 21 fps after a stop,
+     * 84 % of slow frames inside a GC). Contraction is never held; the ring interval restarts once the hold ends.
+     */
+    public void step(long tick, boolean enabled, boolean mounted, double speed, double agl,
+                     int original, int highRadius, int lowRadius, double highAt, double heightBand,
+                     double slowAt, double speedBand, int slowTicks, int expandTicks, boolean holdExpand) {
         boolean wasFlying = flying;
         if (mountedBefore && !mounted) dismounted = true;
         if (mounted || speed < slowAt) dismounted = false;
@@ -41,7 +52,8 @@ public final class FlightRadiusState {
         if (target < effective) { effective = target; expandedAt = tick; }
         else if (target > effective) {
             if (wasFlying && !flying) expandedAt = tick;
-            if (tick - expandedAt >= Math.max(1, expandTicks)) { effective++; expandedAt = tick; }
+            if (holdExpand) expandedAt = tick;
+            else if (tick - expandedAt >= Math.max(1, expandTicks)) { effective++; expandedAt = tick; }
         } else expandedAt = tick;
     }
 

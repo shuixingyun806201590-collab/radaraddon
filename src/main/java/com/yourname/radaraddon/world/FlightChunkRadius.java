@@ -133,7 +133,7 @@ public final class FlightChunkRadius {
         s.radius.step(tick, enabled() && s.meshCoverage && !p.isSpectator(), ship != null && p.isPassenger(), speed, s.agl, view,
                 VsAheadConfig.radiusHigh(), VsAheadConfig.radiusLow(), VsAheadConfig.flightHighAboveGround(),
                 VsAheadConfig.flightHeightHysteresis(), VsAheadConfig.flightSlowSpeed(), VsAheadConfig.flightSpeedHysteresis(),
-                VsAheadConfig.restoreAfterSlowTicks(), VsAheadConfig.expandEveryTicks());
+                VsAheadConfig.restoreAfterSlowTicks(), VsAheadConfig.expandEveryTicks(), holdExpand(p, s));
         s.recovering = was && !s.radius.flying;
         s.landing = false;
         if (s.radius.flying && s.vy < -0.5 && Double.isFinite(s.agl) && s.agl < 256) {
@@ -179,8 +179,18 @@ public final class FlightChunkRadius {
                 }
             }
         }
+        s.ringPending = missing;
         if (!missing && s.radius.effective >= view && ChunkSendSpread.owed(p) == 0
                 && (!ChunkSendSpread.otherMod() || FlightChunkSendingBridge.readyQueued(p) == 0)) s.recovering = false;
+    }
+
+    /** Grow the radius only after the last ring is delivered and while the server keeps up (average tick under 40 ms). */
+    static final float BUSY_MSPT = 40f;
+    private static boolean holdExpand(ServerPlayer p, FlightChunkPlayer s) {
+        if (s.ringPending || ChunkSendSpread.owed(p) > 0) return true;
+        if (ChunkSendSpread.otherMod() && FlightChunkSendingBridge.readyQueued(p) > 0) return true;
+        var server = p.getServer();
+        return server != null && server.getAverageTickTime() > BUSY_MSPT;
     }
 
     private static double ground(ServerPlayer p, double x, double z) {

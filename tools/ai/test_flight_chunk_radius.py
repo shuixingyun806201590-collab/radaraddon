@@ -38,6 +38,12 @@ public class RadiusProbe {
         step(s,39,true,true,20,540);ok(s.effective==6,"at most one ring per interval");
         step(s,40,true,true,20,540);ok(s.effective==6,"no second ring next tick");
         step(s,49,true,true,20,540);ok(s.effective==7,"second ring after interval");
+        var h=new FlightRadiusState(13,0);h.step(1,true,true,20,120,13,5,7,600,50,10,2,60,10);ok(h.effective==7,"hold case contracts");
+        for(int t=2;t<80;t++)h.step(t,true,true,3,120,13,5,7,600,50,10,2,60,10,false);int at=h.effective;ok(!h.flying&&at>7,"stopped pilot starts growing");
+        for(int t=80;t<200;t++)h.step(t,true,true,3,120,13,5,7,600,50,10,2,60,10,true);ok(h.effective==at,"undelivered ring or busy server holds growth");
+        h.step(205,true,true,3,120,13,5,7,600,50,10,2,60,10,false);ok(h.effective==at,"after a hold the next ring still waits one interval");
+        h.step(210,true,true,3,120,13,5,7,600,50,10,2,60,10,false);ok(h.effective==at+1,"growth resumes once delivered");
+        h.step(211,true,true,200,660,13,5,7,600,50,10,2,60,10,true);h.step(212,true,true,200,660,13,5,7,600,50,10,2,60,10,true);ok(h.effective==5,"contraction is never held");
         for(int t=50;t<100;t++)step(s,t,true,true,9,120);
         ok(s.flying,"brief slowdown retains flight radius");
         step(s,100,true,true,11,120);
