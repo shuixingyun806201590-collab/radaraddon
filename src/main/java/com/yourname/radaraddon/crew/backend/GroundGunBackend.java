@@ -98,6 +98,7 @@ public final class GroundGunBackend implements CrewGunBackend {
                 && !(be instanceof rbasamoyai.createbigcannons.cannon_control.cannon_mount.CannonMountBlockEntity)
                 && !(be instanceof rbasamoyai.createbigcannons.cannon_control.fixed_cannon_mount.FixedCannonMountBlockEntity)) return;
             if(com.yourname.radaraddon.turret.TurretFrames.ringAt(level,be.getBlockPos())!=null || !GroundTaovTurret.isAssembled(level,be.getBlockPos())) return;
+            if(com.yourname.radaraddon.ordnance.OrdinancePlatform.missileOnly(be)) return;
             out.add(new com.yourname.radaraddon.crew.CrewWeaponMount(com.yourname.radaraddon.crew.CrewWeaponMount.id("ground_mount",be.getBlockPos()),be.getBlockState().getBlock().getName(),be.getBlockPos(),new GroundGunBackend(be.getBlockPos())));
         });
         out.sort(java.util.Comparator.comparing(com.yourname.radaraddon.crew.CrewWeaponMount::position));

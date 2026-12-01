@@ -15,6 +15,9 @@ public final class GroundMountServo {
 
 	double cmdYaw = Double.NaN, cmdPitch = Double.NaN;
 
+	/** Setpoints for another native mount adapter; the existing TAOV rate law remains shared. */
+	public void command(double yaw, double pitch) { cmdYaw=yaw;cmdPitch=pitch; }
+
 	/** Interface speeds {yaw, pitch} for this tick from the mount's angles (deg); zero on an axis without a command. */
 	public double[] step(double mountYaw, double mountPitch, double omegaYDeg, boolean pitchFlip) {
 		double yaw = Double.isNaN(cmdYaw) ? 0.0 : rate(cmdYaw, mountYaw) - omegaYDeg;

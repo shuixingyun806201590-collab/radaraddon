@@ -105,6 +105,7 @@ public final class OrdinanceLaunch {
 		if (!VS2ReflectionHelper.isLiveMinecraftLevel(level)) {
 			return false;
 		}
+		if (com.yourname.radaraddon.crew.CrewGun.crewOwnsMount(level,corePos)) return false;
 		BlockEntity at = ExistingBlockEntities.get(level, corePos);
 		PitchOrientedContraptionEntity assembled = CannonScopeAim.contraptionOf(at);
 		if (assembled == null) {
@@ -117,6 +118,7 @@ public final class OrdinanceLaunch {
 		if (layout == null || layout.length() < 3) {
 			return false;
 		}
+		if (layout.fromTail.stream().anyMatch(p -> com.yourname.radaraddon.crew.CrewGun.crewOwnsMount(level,p))) return false;
 		OrdinanceBuild build = OrdinanceBuild.from(level, layout);
 		if (!build.fuelReady) {
 			return false;
@@ -227,6 +229,57 @@ public final class OrdinanceLaunch {
 		} finally {
 			endFire(layout);
 		}
+	}
+
+	/** Exact source admission for vehicle-selected full-size assemblies; native flight/warhead initialization. */
+	public static boolean tryFireExact(OrdinanceMount mount, @Nullable OrdinanceFirePlan plan,
+			@Nullable net.minecraft.server.level.ServerPlayer operator) {
+		if (mount == null || !mount.live() || plan != null && plan.gps != null && !OrdinanceMount.finite(plan.gps)) return false;
+		var layout = mount.layout();
+		if (layout == null || layout.length() < 3) return false;
+		var build = mount.build(layout);
+		if (!build.fuelReady) return false;
+		var center = mount.worldPoint(layout.yardCenter);
+		var axis = mount.axis(layout);
+		if (!OrdinanceMount.finite(center) || !OrdinanceMount.finite(axis) || axis.lengthSqr() < 1.0e-8 || !beginFire(layout)) return false;
+		try {
+			var level = mount.level();
+			var original = mount.original();
+			// Exact crew requests never consult firstOrdinance, nearby TEL aim or a different FCR's pending plan.
+			if (plan != null && plan.profile == OrdinanceFirePlan.PROF_SAM) axis = samPitchOver(level, center, axis, plan);
+			var missile = new OrdinanceMissileEntity(RadarAddonMod.ORDINANCE_MISSILE.get(), level);
+			missile.setOwner(operator);
+			missile.setLayout(build.kinds);
+			missile.setLegacyMask(OrdinanceLook.maskFromStates(mount::state, layout.fromTail));
+			missile.pickup = AbstractArrow.Pickup.DISALLOWED;
+			missile.setSilent(true);missile.setBaseDamage(0);missile.setKnockback(0);missile.setNoGravity(true);missile.setCritArrow(false);
+			var data = missile.getPersistentData();
+			data.putFloat(TaovHeBlast.NBT_AI_HE, build.hePower());build.stamp(data);
+			data.putDouble(OrdinanceBallisticFlight.NBT_LX,axis.x);data.putDouble(OrdinanceBallisticFlight.NBT_LY,axis.y);data.putDouble(OrdinanceBallisticFlight.NBT_LZ,axis.z);
+			data.putDouble(BreadMissileVsSafety.NBT_MUZZLE_DX,axis.x);data.putDouble(BreadMissileVsSafety.NBT_MUZZLE_DY,axis.y);data.putDouble(BreadMissileVsSafety.NBT_MUZZLE_DZ,axis.z);
+			Vec3 spawn = pinSpawnOnRail(level,center);
+			seatOnRail(missile,level,original,spawn,axis);
+			if (plan == null || plan.profile == OrdinanceFirePlan.PROF_AUTO) copyGps(mount.guidance(layout),data,level);
+			Vec3 pad = padOf(missile,spawn,axis);
+			stampPlan(missile,pad,plan);
+			// Explicit world origin is a valid programmed point; it is not an absent GPS target.
+			if (plan != null && plan.shipId == 0 && plan.gps != null) {
+				writeAim(data,plan.gps);data.putBoolean(OrdinanceBallisticFlight.NBT_FIXED_POINT,true);
+			}
+			stampIff(level,missile);
+			boolean albm = OrdinanceFirePlan.isAlbm(data.getByte(OrdinanceBallisticFlight.NBT_PF));
+			missile.setEngineLit(!albm);
+			if (albm) data.putBoolean(OrdinanceBallisticFlight.NBT_ENG,false);
+			if (!level.addFreshEntity(missile)) return false;
+			if (com.yourname.radaraddon.diag.RadarDiagGate.on()) com.yourname.radaraddon.diag.RadarDiagWeapons.launch(missile);
+			ContraptionRackAccess.recordSpawnWorld(level,original,spawn);
+			mount.consume(layout);
+			if (mount.entity() == null) pinYardAfterBreak(level,layout.fromTail);
+			reassertWorldSpawn(level,missile,spawn);
+			OrdinanceFlightAudio.playLaunch(level,spawn);
+			if (!albm) OrdinanceLaunchDust.burst(level,pad);
+			return true;
+		} finally { endFire(layout); }
 	}
 
 	/** A preassembled GPS lane uses the same flight initialization and warhead path as the full-size parts. */
@@ -684,7 +737,8 @@ public final class OrdinanceLaunch {
 		double x = src.contains("target_x") ? src.getDouble("target_x") : src.getDouble("x_target");
 		double y = src.contains("target_y") ? src.getDouble("target_y") : src.getDouble("y_target");
 		double z = src.contains("target_z") ? src.getDouble("target_z") : src.getDouble("z_target");
-		if (!Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z) || x * x + z * z < 1.0) {
+		if (!Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z)
+				|| x * x + z * z < 1.0 && !src.getBoolean(OrdinanceBallisticFlight.NBT_FIXED_POINT)) {
 			return;
 		}
 		Vec3 p = new Vec3(x, y, z);
@@ -697,6 +751,7 @@ public final class OrdinanceLaunch {
 			}
 		}
 		writeAim(dst, p);
+		if (src.getBoolean(OrdinanceBallisticFlight.NBT_FIXED_POINT)) dst.putBoolean(OrdinanceBallisticFlight.NBT_FIXED_POINT,true);
 	}
 
 	public static boolean tryFireMounted(ServerLevel level, PitchOrientedContraptionEntity poce,
@@ -715,6 +770,7 @@ public final class OrdinanceLaunch {
 		if (level == null || poce == null || contraption == null || contraption.getBlocks() == null) {
 			return false;
 		}
+		if (OrdinancePlatform.crewOwned(poce)) return false;
 		BlockPos seekerLocal = null;
 		BlockPos ecmLocal = null;
 		for (var e : contraption.getBlocks().entrySet()) {
@@ -741,6 +797,7 @@ public final class OrdinanceLaunch {
 		if (layout == null) {
 			return false;
 		}
+		if (layout.fromTail.stream().anyMatch(p -> com.yourname.radaraddon.crew.CrewGun.crewOwnsMount(level,contraption.anchor.offset(p)))) return false;
 		OrdinanceBuild build = OrdinanceBuild.fromContraption(contraption, layout);
 		if (!build.fuelReady) {
 			return false;

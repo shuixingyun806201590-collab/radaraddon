@@ -130,6 +130,8 @@ public final class OrdinanceTelGunner {
         return null;
     }
 
+    public static boolean hasGunner(AbstractContraptionEntity parent) { return parent!=null && gunner(parent)!=null; }
+
     /**
      * World look -> TAOV yaw/pitch in the TEL's own frame (ship frame when the TEL is on a VS ship), with the same
      * conversion the linked cannon controllers use (FcrAaSlewBridgeInner), so all control paths agree.

@@ -674,6 +674,7 @@ public class OrdinanceTelBlockEntity extends MechanicalBearingBlockEntity implem
 		if (!fireChanged || strength <= 0 || !(level instanceof ServerLevel sl)) {
 			return;
 		}
+		if (com.yourname.radaraddon.crew.CrewGun.crewOwnsMount(sl,worldPosition)) return;
 		ControlledContraptionEntity ace = movedContraption;
 		if (ace != null && ace.isAlive()) {
 			ContraptionRackAccess.fireAllOn(sl, ace);

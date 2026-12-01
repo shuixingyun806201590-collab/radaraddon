@@ -49,6 +49,36 @@ public final class OrdinanceScan {
 		return assemble(pos, st, (p) -> level.getBlockState(p));
 	}
 
+	/** Vehicle discovery/readiness must never acquire chunks, including neighbours considered by a support rail. */
+	@Nullable
+	public static OrdinanceLayout scanLoadedFrom(Level level, BlockPos pos) {
+		if (level == null || pos == null || !com.yourname.radaraddon.vs2.VsPhysics.isLiveLevel(level)) return null;
+		java.util.function.Function<BlockPos, BlockState> at = p -> level.hasChunkAt(p)
+				? level.getBlockState(p) : net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
+		BlockState state = at.apply(pos);
+		if (!isLauncher(state)) return assemble(pos, state, at);
+		Direction into = OrdinancePartBlock.launchAxis(state);
+		OrdinanceLayout best = null;
+		for (Direction side : Direction.values()) {
+			BlockPos neighbour = pos.relative(side);
+			OrdinanceLayout next = assemble(neighbour, at.apply(neighbour), at);
+			if (next != null && (best == null || next.length() > best.length() || next.length() == best.length() && side == into)) best = next;
+		}
+		return best;
+	}
+
+	/** An unavailable selected part is unavailable; it must not become the first missile elsewhere in this structure. */
+	@Nullable
+	public static OrdinanceLayout scanContraptionExact(Contraption contraption, BlockPos local) {
+		if (contraption == null || local == null || contraption.getBlocks() == null) return null;
+		var info = contraption.getBlocks().get(local);
+		if (info == null || info.state() == null || OrdinanceKind.of(info.state()) == null) return null;
+		return assemble(local, info.state(), p -> {
+			var part = contraption.getBlocks().get(p);
+			return part == null || part.state() == null ? net.minecraft.world.level.block.Blocks.AIR.defaultBlockState() : part.state();
+		});
+	}
+
 	public static boolean isLauncher(@Nullable BlockState state) {
 		return state != null && (state.getBlock() instanceof OrdinanceRailBlock
 				|| state.getBlock() instanceof OrdinanceBallisticPylonBlock);

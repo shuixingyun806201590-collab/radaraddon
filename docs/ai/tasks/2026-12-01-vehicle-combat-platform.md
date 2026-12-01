@@ -115,3 +115,17 @@
 - 候选 `C:/Users/3k9s/.codex/build-cache/radar-import-1201/candidates/crew-quad-256ea6632.jar`；SHA-256 `c07f9bc2d0341c4555e84f9757d7f2c41fefdf2ac3200c2d58379bb7d1310283`。[结构化证据及日志](../evidence/crew-quad-20261201/validation.json)。源码与证据按既有授权主动推整合线；未部署，未来双端须同 crew13/quad1 jar 全退再进。
 - 最终编译类回归：9388 新生产类检查、58545 RCWS、21208 配置、9243 武器选择、65544 状态包、11495 雷达、2268 目录架回执通过；最终源上的 1308 构件事务及4反例、26 车组后端通过。前述31权限及3反例、675原四联装、531车组规则、77集束与12拼接解析也通过。执行者自查，不是独立审查。
 - `workspace.py check` 仍为原6项失败：经验 INDEX 超预算（本轮加必要经验入口）、云复查断链、4篇其他经验超预算；新任务/经验链接有效，未改他人内容遮掩。长期目标继续 active：旧 Procedure 架、原尺寸模块化族、其他传感交接/战斗反馈和整个平台运行验收尚未完成。
+
+## 第七阶段：原尺寸拼接导弹（进行中）
+- 基线 `c9ebb083f`；本会话 owner。范围：crew/backend 逐实例发现/绑定/控制权及伺服，ordnance 原扫描/发射/模块 GPS，TEL 仲裁，以及必要 UI/crew 独立协议、专项验证。仍仅 GitHub，不部署、不启游戏、不占台架。
+- 已核实：`GroundGunBackend` 会把实现 `IControlContraption` 且 `ICannonAccess` 已组装的 TEL/CBC 导弹架列为通用炮，但其 `GroundGunnery/CrewAmmoPort` 是火炮装填入口。不能用这个条目当成导弹兼容已完成。
+- `OrdinanceLaunch.tryFire` 会经 `CannonScopeAim.contraptionOf/OrdinanceTelFcr.firstOrdinance` 选择首个导弹构件；`tryFireMounted` 又自行取第一个导引段。多弹自定义炮塔必须绑定指定布局，不能用 first 搜索代替选择。原扫描 `scanFrom` 直接 getBlockState，接车组周期发现时须改为加载内查询；`scanContraption` 的失效指定 seed 也不能静默回落另一根。
+- 原机制保留：真实 `OrdinanceBuild` 燃料/配额/装药/发动机加速度、旧/新外观、HE/AP/气体/核/集束/燃烧战斗部、ARH/SARH/激光/ECM、AUTO/LOW/HIGH/SAM/ALBM 剖面和 native 生成成功后清弹体。固定架没有电机；CBC/TEL、炮塔/高低机只使用各自原伺服与实际姿态。
+- 目标入口需要独立于全局邻近 FCR 的自动补目标：当前 `resolveAirbornePlan` 把长度平方≤1的 GPS 当空值，不能吞掉车组显式世界原点。世界路径会读模块 persistent GPS，原 mounted 路径没有同样的 copyGps；新接入必须核对确切模块与明示目标，不能把旧/其他架目标带来。
+- 已实现 `CrewOrdinanceBackend`：固定车体发动机、炮塔/高低机、CBC/TEL 嵌套结构按发动机原位置列独立武器。纯导弹炮座不再列入普通炮弹装填条目；混装火炮保留其原入口。`OrdinanceMount` 限定一个实际源，失效选中位置不回落第一枚，扫描不加载相邻区块。
+- 发射使用 `OrdinanceBuild` 的实际油量、装药、发动机参数和布局；原导引/战斗部实体继续执行。`tryFireExact` 共享原 seating/剖面/IFF/音效/飞行初始化辅助，只在 addFreshEntity 成功后清选中完整弹体，构件局部 ZERO 也正常清除，actor/BE 一并移除。固定架不伪造电机；炮塔用原租约/高低机，CBC/TEL 用原 TAOV 速率律、极性与实际选中弹轴；原玩家/TAOV/战役占用优先，车组持有时旧红石/FCR入口让出。
+- `U → 武器操作 → GPS` 可写实际制导段，继承现有服务端座位/武器 epoch/本车/占用校验；移动源只写 BE persistent data 与 block/actor 快照，不写世界局部格。GPS 世界原点有效。主动/半主动模块在装有车组雷达且未编程 GPS 时须有新鲜锁定，以原 SAM 剖面发射；激光/ECM及原物理继续原机制。这轮车组选择界面提供 AUTO/GPS 和雷达 SAM；LOW/HIGH/ALBM 的原生入口保留，但尚未新增车组剖面切换 UI，不能宣称全剖面操作已完成。
+- crew 协议 14，原因 16=燃料未加满；仍 16 个包 id 0..15，无新增主通道包。quad1、main380/251、ext15、rcws3 保持。
+- 专项生产源码事务 1550 + 6 反例、车组后端 24、CBC/TEL 桥 69 均通过；原 531 车组规则/分层/协议检查通过。专项替换了 MC/Create/VS/控制权/雷达/实体生成边界，只证明执行的生产扫描、数据、权限分派与提交规则，不能替代 Forge、原飞行核、真实旋转/座位/联机。
+- 测试修订记录：首轮夹具缺少 org Nullable、沿用四联装伪类导致重复类，均修夹具；坐标反例一度存活，原因是期望值也调用被测 worldPoint，改为独立计算姿态后拦截；TEL 首弹在夹具中恰与控制器同位导致占用断言不成立，改为真实可分离的位置。未为通过测试放宽生产断言。
+- 待最终 clean-source 封存、编译类回归、证据和主动合线。未部署、未启游戏；独立审查与实机均未运行。后续仍含旧 Procedure 武器族、剖面操作、更多传感/战斗反馈、全部平台实机验收。

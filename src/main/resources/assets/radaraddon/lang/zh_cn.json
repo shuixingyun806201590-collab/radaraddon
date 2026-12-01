@@ -3752,5 +3752,7 @@
   "crew.radaraddon.gps_wait": "正在读取弹位目标…",
   "crew.radaraddon.gps_unavailable": "此弹位尚未组装完整",
   "crew.radaraddon.gps_none": "当前目标：未设置",
-  "crew.radaraddon.gps_current": "当前目标：%s"
+  "crew.radaraddon.gps_current": "当前目标：%s",
+  "crew.radaraddon.modular_missile": "原尺寸拼接导弹",
+  "crew.radaraddon.gun_why.16": "燃料未加满"
 }

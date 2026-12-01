@@ -26,10 +26,11 @@ import net.minecraftforge.network.simple.SimpleChannel;
  * Protocol 10: persistent named groups and revision. Protocol 11: weapon tools C2S id 11; id 10 carries tool capabilities/state and epoch.
  * Protocol 12: vehicle radar actions C2S id 12, measured contact page S2C id 13; reason 13 = radar launch permission.
  * Protocol 13: selected-weapon GPS C2S id 14/S2C id 15, tools GPS bit 16, reasons 14/15. Next free id: 16.
+ * Protocol 14: full-size modular missiles, reason 16 = fuel incomplete; packet fields and ids unchanged.
  * Changing a packet's fields / ids / meaning on either side raises the protocol. Top-level.
  */
 public final class CrewNetwork {
-    private static final String PROTOCOL = "13"; // per-weapon coordinate programming and confirmed state
+    private static final String PROTOCOL = "14"; // full-size modular missile reason 16: fuel incomplete; ids unchanged
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation("radaraddon", "crew"), () -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals);
     private static boolean ready;

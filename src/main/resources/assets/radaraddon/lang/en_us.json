@@ -3691,5 +3691,7 @@
   "crew.radaraddon.gps_wait": "Reading lane target…",
   "crew.radaraddon.gps_unavailable": "This lane is incomplete",
   "crew.radaraddon.gps_none": "Current target: not programmed",
-  "crew.radaraddon.gps_current": "Current target: %s"
+  "crew.radaraddon.gps_current": "Current target: %s",
+  "crew.radaraddon.modular_missile": "Full-size modular missile",
+  "crew.radaraddon.gun_why.16": "Fuel incomplete"
 }

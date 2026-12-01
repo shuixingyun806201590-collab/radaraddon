@@ -88,6 +88,13 @@ public final class CrewRackTurretBackend implements CrewGunBackend {
         for(var node:nodes) if(node.getContraption()!=null) for(var en:node.getContraption().getBlocks().entrySet().stream().sorted(Map.Entry.comparingByKey()).toList()) {
             var info=en.getValue();
             if(fixedRack!=null && !node.getContraption().anchor.offset(en.getKey()).equals(fixedRack)) continue;
+            if(com.yourname.radaraddon.ordnance.OrdinanceKind.of(info.state())==com.yourname.radaraddon.ordnance.OrdinanceKind.MOTOR) {
+                var layout=com.yourname.radaraddon.ordnance.OrdinanceScan.scanContraptionExact(node.getContraption(),en.getKey());
+                if(layout!=null) {
+                    Vec3 f=Vec3.atLowerCornerOf(layout.axis.getNormal());
+                    return node==child?f:child.reverseRotation(node.applyRotation(f,1),1);
+                }
+            }
             if(info.state().getBlock() instanceof com.yourname.radaraddon.quad.QuadFrameBlock
                 || LaserPodRackScan.classify(info.state(),node.getContraption().anchor.offset(en.getKey()),node.getContraption().presentBlockEntities.get(en.getKey()))!=null) {
                 Vec3 f=Vec3.atLowerCornerOf(RackVsLaunch.facing(info.state()).getNormal());
