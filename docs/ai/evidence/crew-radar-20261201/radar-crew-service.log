@@ -1,0 +1,9 @@
+Picked up JAVA_TOOL_OPTIONS: -Xmx1024m -Dfile.encoding=UTF-8 -Duser.language=en -Duser.country=US
+Note: SpongePowered MIXIN Annotation Processor Version=0.8.5
+Note: Supported obfuscation types: ObfuscationServiceMCP supports [searge,notch]
+Picked up JAVA_TOOL_OPTIONS: -Xmx1024m -Dfile.encoding=UTF-8 -Duser.language=en -Duser.country=US
+2026-12-01 20:04:02,086 main WARN Advanced terminal features are not available in this environment
+PASS 43 unchanged service/bridge/launch checks with explicit MC/VS/RF doubles; game NOT RUN
+REJECTED mutant old_antenna_epoch
+REJECTED mutant steal_bound_antenna
+REJECTED mutant world_heading_sent_to_local_servo

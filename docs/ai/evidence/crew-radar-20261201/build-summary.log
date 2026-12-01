@@ -1,0 +1,16 @@
+> Task :writeSealKey
+> Task :compileJava
+> Task :checkAiSchematicIndex
+> Task :writeBuildInfo
+> Task :processResources
+> Task :classes
+> Task :jar
+> Task :downloadMcpConfig
+> Task :extractSrg UP-TO-DATE
+> Task :createMcpToSrg UP-TO-DATE
+> Task :reobfJar
+> Task :compileSealtoolJava UP-TO-DATE
+> Task :processSealtoolResources NO-SOURCE
+> Task :sealtoolClasses UP-TO-DATE
+> Task :sealCores
+BUILD SUCCESSFUL in 1m 52s
