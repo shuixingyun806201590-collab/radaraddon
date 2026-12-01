@@ -1,0 +1,31 @@
+Observed project dependency: Create 0.5.1.j, javap -p -c com.simibubi.create.content.contraptions.Contraption
+  private void lambda$readBlocksCompound$14(boolean, net.minecraft.world.level.chunk.HashMapPalette, net.minecraft.core.HolderGetter, net.minecraft.world.level.Level, net.minecraft.nbt.Tag);
+    Code:
+       0: aload         5
+       2: checkcast     #217                // class net/minecraft/nbt/CompoundTag
+       5: astore        6
+       7: iload_1
+       8: ifeq          20
+      11: aload         6
+      13: aload_2
+      14: invokestatic  #2277               // Method readStructureBlockInfo:(Lnet/minecraft/nbt/CompoundTag;Lnet/minecraft/world/level/chunk/HashMapPalette;)Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplate$StructureBlockInfo;
+      17: goto          26
+      20: aload         6
+      22: aload_3
+      23: invokestatic  #2279               // Method legacyReadStructureBlockInfo:(Lnet/minecraft/nbt/CompoundTag;Lnet/minecraft/core/HolderGetter;)Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplate$StructureBlockInfo;
+      26: astore        7
+      28: aload_0
+      29: getfield      #113                // Field blocks:Ljava/util/Map;
+      32: aload         7
+      34: invokevirtual #1250               // Method net/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplate$StructureBlockInfo.pos:()Lnet/minecraft/core/BlockPos;
+      37: aload         7
+      39: invokeinterface #382,  3          // InterfaceMethod java/util/Map.put:(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;
+      44: pop
+      45: aload         4
+      47: getfield      #408                // Field net/minecraft/world/level/Level.isClientSide:Z
+      50: ifne          54
+      53: return
+      54: aload         7
+      56: invokevirtual #945                // Method net/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplate$StructureBlockInfo.nbt:()Lnet/minecraft/nbt/CompoundTag;
+      59: astore        8
+      61: aload         8

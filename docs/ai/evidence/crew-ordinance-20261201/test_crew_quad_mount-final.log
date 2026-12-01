@@ -1,0 +1,5 @@
+PASS 1320 moving quad transaction checks (explicit MC/Create/VS/spawn/network doubles)
+KILLED world-coordinate write
+KILLED stale block/actor snapshot
+KILLED untransformed spawn
+KILLED false native receipt

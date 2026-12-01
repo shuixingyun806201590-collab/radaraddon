@@ -116,7 +116,7 @@
 - 最终编译类回归：9388 新生产类检查、58545 RCWS、21208 配置、9243 武器选择、65544 状态包、11495 雷达、2268 目录架回执通过；最终源上的 1308 构件事务及4反例、26 车组后端通过。前述31权限及3反例、675原四联装、531车组规则、77集束与12拼接解析也通过。执行者自查，不是独立审查。
 - `workspace.py check` 仍为原6项失败：经验 INDEX 超预算（本轮加必要经验入口）、云复查断链、4篇其他经验超预算；新任务/经验链接有效，未改他人内容遮掩。长期目标继续 active：旧 Procedure 架、原尺寸模块化族、其他传感交接/战斗反馈和整个平台运行验收尚未完成。
 
-## 第七阶段：原尺寸拼接导弹（进行中）
+## 第七阶段：原尺寸拼接导弹（源码已实现，实机待验）
 - 基线 `c9ebb083f`；本会话 owner。范围：crew/backend 逐实例发现/绑定/控制权及伺服，ordnance 原扫描/发射/模块 GPS，TEL 仲裁，以及必要 UI/crew 独立协议、专项验证。仍仅 GitHub，不部署、不启游戏、不占台架。
 - 已核实：`GroundGunBackend` 会把实现 `IControlContraption` 且 `ICannonAccess` 已组装的 TEL/CBC 导弹架列为通用炮，但其 `GroundGunnery/CrewAmmoPort` 是火炮装填入口。不能用这个条目当成导弹兼容已完成。
 - `OrdinanceLaunch.tryFire` 会经 `CannonScopeAim.contraptionOf/OrdinanceTelFcr.firstOrdinance` 选择首个导弹构件；`tryFireMounted` 又自行取第一个导引段。多弹自定义炮塔必须绑定指定布局，不能用 first 搜索代替选择。原扫描 `scanFrom` 直接 getBlockState，接车组周期发现时须改为加载内查询；`scanContraption` 的失效指定 seed 也不能静默回落另一根。
@@ -131,3 +131,9 @@
 - 待最终 clean-source 封存、编译类回归、证据和主动合线。未部署、未启游戏；独立审查与实机均未运行。后续仍含旧 Procedure 武器族、剖面操作、更多传感/战斗反馈、全部平台实机验收。
 
 - 最终自查发现并补修：Create 0.5.1.j 的 `Contraption.readBlocksCompound` 服务端只读 block NBT，不填全 `presentBlockEntities`（所用依赖 javap 的 lambda$readBlocksCompound$14，45..53 bytecode 明确 server return）；`CranePartContraption` 的 fill/read 也不重建所有 BE。因此只用已填满 BE 的夹具不足。新增 `ContraptionSnapshots` 从原快照恢复指定类型，无 NBT/类型不匹配不造默认库存；原尺寸发射前要求必要发动机/油箱/制导数据齐备，四联装发现遍历 block 快照恢复帧。补测原尺寸 NBT-only/缺快照、四联装空框重载及仅快照发现。此修正替代首个 b3e7e2b37 候选，最终包必须来自后续修正源码。
+
+- 最终生产源码 `b3dbfc0aa5d6bf482d9d661065fb32b750ce85ae`（此前 b3e7e2b37 候选作废）；后续 `535b2caa8` 只修验证程序访问包内常量的方式，运行源码无变。clean-source `reobfJar --offline` / `sealCores` 通过；包内 commit 对应最终生产源码、dirty=false，r/p/f 齐全、无三个 Work.class。未部署、不启动游戏。
+- 最终候选 `C:/Users/3k9s/.codex/build-cache/radar-import-1201/candidates/crew-ordinance-b3dbfc0aa.jar`，SHA-256 `767f229515037d242149093a9e1bd38e5d0a25b5fbc28255a64135ec214ecd55`。[结构化证据及日志](../evidence/crew-ordinance-20261201/validation.json)。crew14/quad1；未来双端须同包全退再进。
+- 最终源码专项：1553 事务 + 7 反例、24 后端、69 原伺服桥、1320 四联装移动/快照 + 4 反例、26 四联装仅快照发现与后端均通过。实际编译类：777 原生 GPS/NBT/武器地址、9388 四联装数据、21208 配置、9243 武器选择、65544 状态包、11495 雷达通过；531 车组规则/分层/协议与12原拼接解析通过。专项的世界/平台/实体生成/加载边界为显式替身，证据记录了限制；执行者自查，不是独立审查。
+- 依赖核对证据同时保留 Create 服务端只读 block NBT 的字节码片段。workspace 检查仍为既有6项失败（根经验索引预算、云复查断链、4篇他人经验预算），本轮经验文件在5 KiB以内，未改他人内容遮掩。
+- 本阶段按授权主动合入 GitHub 整合线。完整平台目标仍 active：车组 LOW/HIGH/ALBM 剖面页面、旧 Procedure 武器族、更多传感/战斗反馈和实机验收继续；不能将源码封存当作战争雷霆级整个平台已完工。
