@@ -1,0 +1,72 @@
+{
+  "source": "50e752026214da3b32e8d530ffa7af0a858b1e6e",
+  "baseline": "d3e60b636fe810d214724d19b02d507be737c8bd",
+  "artifact": "C:\\Users\\3k9s\\.codex\\build-cache\\radar-import-1201\\candidates\\crew-fixed-50e752026.jar",
+  "sha256": "5b63df89eff002a409a7c15ca89ed13ed3d7b4474c8d325cedada1cc48209acd",
+  "bytes": 101113129,
+  "dirty": false,
+  "protocols": {
+    "main": "380",
+    "mainRegistrations": 251,
+    "crew": "15",
+    "crewIds": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17
+    ],
+    "quad": "1",
+    "ext": "15",
+    "rcws": "3"
+  },
+  "build": {
+    "compileJava": "PASS",
+    "reobfJar": "PASS",
+    "sealCores": "PASS",
+    "compilerWarnings": 142,
+    "rpfPresent": true,
+    "plainWorkClassesAbsent": true
+  },
+  "tests": {
+    "productionReceiptDiscoveryGroup": 38,
+    "receiptMutantsKilled": 5,
+    "nativeTransactionMethods": 30,
+    "nativeMutantsKilled": 5,
+    "procedureSourceContracts": 30,
+    "nativeFleetMethodRegression": 5766,
+    "fleetMutantsKilled": 3,
+    "combinedStateAssetCombinations": 165424,
+    "compiledCombinedSelectionsCodecs": 41356,
+    "crewRules": 531
+  },
+  "boundaries": [
+    "Explicit MC/VS/entity admission/registry doubles for new native and discovery benches.",
+    "27 original procedure bodies compared unchanged after removing new guards and admission wrappers.",
+    "30 procedure source contracts are static checks, not 30 in-game family tests."
+  ],
+  "selfReview": "performed by implementer",
+  "independentReview": "NOT RUN",
+  "minecraftClientServer": "NOT RUN",
+  "deployment": "NOT DEPLOYED; GitHub only",
+  "workspaceCheck": "6 unchanged baseline failures; see workspace-check.log",
+  "remaining": [
+    "Legacy GPS/EO/IR/ARM/radar control handoff UI",
+    "Real VS/multiplayer launch/animation and mounted rocket snapshot validation",
+    "Full vehicle lifecycle and battle feedback acceptance"
+  ],
+  "goal": "active"
+}

@@ -13,7 +13,9 @@
 - 离线通过：38 项生产回执/发现/真实组逻辑 + 5 个故障注入；30 项原 ATGM/AA/火箭/云事务 + 5 个故障注入；30 个 Procedure 源码契约（不算运行覆盖）；旧 Fleet 原方法 5766 项 + 3 个故障注入，复合架 165424 状态/资源组合 + 41356 真实选择/codec，车组 531 规则及协议/分层检查。测试边界包括 MC/VS/注册/生成替身；不把它们称为游戏或动画验收。
 - 首次编译发现 Java 17 不允许已知 LevelChunk 再做同类型 instanceof 模式，改为 getChunkNow 的可空结果判断。测试原 ResourceLocation 初始化依赖真实 Component 方法，补齐资源键边界替身；未改生产逻辑迎合替身。
 - 本阶段未新增旧挂架的车组 GPS/EO/IR/ARM 配置页或雷达目标转接；仍用其原有制导/频道/锁定链。挂载到高低机的族仍走既有构件后端；不能把固定源接入说成全部武器的传感联动、全生命周期和实机已完成。独立审查未进行。
-- [原生回执经验](../../../工作经验/lessons/2026-12-01-crew-fixed-rack-receipts.md)。构建、候选和 GitHub 证据在封存后补充；仍不部署。
+- 源码 `50e752026214da3b32e8d530ffa7af0a858b1e6e`；clean-source `reobfJar --offline` / `sealCores` 通过，142 条既有警告。包内源码正确、dirty=false、r/p/f 齐全、无明文 Work.class，新增顶层类和 crew15/quad1 等原协议已核对。初次 jar 检查使用了已重混淆的 MC 方法名 maybeHas，改查本模组 localBounds 引用；无生产源码变动。
+- 候选 `C:/Users/3k9s/.codex/build-cache/radar-import-1201/candidates/crew-fixed-50e752026.jar`，SHA-256 `5b63df89eff002a409a7c15ca89ed13ed3d7b4474c8d325cedada1cc48209acd`，101113129 bytes。[结构化证据与日志](../evidence/crew-fixed-racks-20261201/validation.json)；[原生回执经验](../../../工作经验/lessons/2026-12-01-crew-fixed-rack-receipts.md)。工作区检查仍是原 6 项失败，本任务无新增断链/超预算。
+- 仅 GitHub，NOT DEPLOYED。客户端/专服/双人控制/真实 VS 发射及动画/构件火箭库存回存未运行；不要求当前用户更换游戏文件。后续若部署，须双端同 jar、完整退出后再进。
 
 ## 第八阶段：逐弹飞行模式（已封存，实机待验）
 - 基线 d8f9d7389，本会话 owner。范围：crew 选中武器飞行模式 API/权限/页面/独立协议、原尺寸模块的可选持久配置、原生发射剖面分派、语言与专项验证。仅 GitHub，继续不部署、不启游戏。
