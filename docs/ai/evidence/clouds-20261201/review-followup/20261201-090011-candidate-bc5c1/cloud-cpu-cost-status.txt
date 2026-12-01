@@ -1,0 +1,1 @@
+samples=56272 dropped=0 kinds=0:save,1:restore,2:depthCopy,3:captureHandler,4:drawHandler,5:embUpdateChunks,6:embUploadChunks,7:embProcessBuildResults,8:farMeshUpload

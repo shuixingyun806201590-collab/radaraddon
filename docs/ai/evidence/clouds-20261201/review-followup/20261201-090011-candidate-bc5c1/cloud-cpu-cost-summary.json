@@ -1,0 +1,1083 @@
+{
+  "run": "20261201-090011-candidate-bc5c1",
+  "diagnosticOnly": true,
+  "scopes": {
+    "stateSave": {
+      "all": {
+        "n": 6154,
+        "medianMs": 0.0062,
+        "p95Ms": 0.0112,
+        "p99Ms": 0.0186,
+        "maxMs": 0.2169
+      },
+      "lowSpeed": {
+        "n": 3068,
+        "medianMs": 0.0068,
+        "p95Ms": 0.0124,
+        "p99Ms": 0.0199,
+        "maxMs": 0.2169
+      }
+    },
+    "stateRestore": {
+      "all": {
+        "n": 6154,
+        "medianMs": 0.0031,
+        "p95Ms": 0.0053,
+        "p99Ms": 0.0078,
+        "maxMs": 0.1078
+      },
+      "lowSpeed": {
+        "n": 3068,
+        "medianMs": 0.0032,
+        "p95Ms": 0.0056,
+        "p99Ms": 0.0083,
+        "maxMs": 0.1078
+      }
+    },
+    "depthCopy": {
+      "all": {
+        "n": 6154,
+        "medianMs": 0.0298,
+        "p95Ms": 0.0513,
+        "p99Ms": 0.0712,
+        "maxMs": 0.1499
+      },
+      "lowSpeed": {
+        "n": 3068,
+        "medianMs": 0.0325,
+        "p95Ms": 0.0553,
+        "p99Ms": 0.0778,
+        "maxMs": 0.1499
+      }
+    },
+    "captureHandler": {
+      "all": {
+        "n": 6154,
+        "medianMs": 0.032,
+        "p95Ms": 0.0566,
+        "p99Ms": 0.0807,
+        "maxMs": 0.2385
+      },
+      "lowSpeed": {
+        "n": 3068,
+        "medianMs": 0.0351,
+        "p95Ms": 0.0618,
+        "p99Ms": 0.0889,
+        "maxMs": 0.2385
+      }
+    },
+    "drawHandler": {
+      "all": {
+        "n": 6154,
+        "medianMs": 0.0694,
+        "p95Ms": 0.1241,
+        "p99Ms": 0.1777,
+        "maxMs": 0.5067
+      },
+      "lowSpeed": {
+        "n": 3068,
+        "medianMs": 0.0744,
+        "p95Ms": 0.1342,
+        "p99Ms": 0.1877,
+        "maxMs": 0.5067
+      }
+    },
+    "embUpdateChunks": {
+      "all": {
+        "n": 6154,
+        "medianMs": 0.0122,
+        "p95Ms": 0.0321,
+        "p99Ms": 0.0561,
+        "maxMs": 0.2725
+      },
+      "lowSpeed": {
+        "n": 3068,
+        "medianMs": 0.0146,
+        "p95Ms": 0.0358,
+        "p99Ms": 0.0659,
+        "maxMs": 0.2711
+      }
+    },
+    "embUploadChunks": {
+      "all": {
+        "n": 6154,
+        "medianMs": 0.0005,
+        "p95Ms": 0.0015,
+        "p99Ms": 0.0032,
+        "maxMs": 0.2415
+      },
+      "lowSpeed": {
+        "n": 3068,
+        "medianMs": 0.0005,
+        "p95Ms": 0.0018,
+        "p99Ms": 0.0036,
+        "maxMs": 0.0494
+      }
+    },
+    "embProcessBuildResults": {
+      "all": {
+        "n": 2,
+        "medianMs": 0.09910000000000001,
+        "p95Ms": 0.1539,
+        "p99Ms": 0.1539,
+        "maxMs": 0.1539
+      },
+      "lowSpeed": {}
+    },
+    "farMeshUpload": {
+      "all": {
+        "n": 6154,
+        "medianMs": 0.0124,
+        "p95Ms": 0.2497,
+        "p99Ms": 1.1646,
+        "maxMs": 6.5874
+      },
+      "lowSpeed": {
+        "n": 3068,
+        "medianMs": 0.0131,
+        "p95Ms": 0.0855,
+        "p99Ms": 0.429,
+        "maxMs": 2.2642
+      }
+    }
+  },
+  "slowestOnePercent": [
+    {
+      "nano": 170082689054000,
+      "frameMs": 72.7329,
+      "phase": "low2",
+      "costMs": {
+        "farMeshUpload": 0.0188,
+        "embUpdateChunks": 0.027,
+        "embUploadChunks": 0.0013,
+        "depthCopy": 0.0402,
+        "captureHandler": 0.0427,
+        "stateSave": 0.0102,
+        "stateRestore": 0.0045,
+        "drawHandler": 0.1015
+      }
+    },
+    {
+      "nano": 170096185757400,
+      "frameMs": 59.2745,
+      "phase": "high2",
+      "costMs": {
+        "farMeshUpload": 0.607,
+        "embUpdateChunks": 0.0097,
+        "embUploadChunks": 0.0007,
+        "depthCopy": 0.0279,
+        "captureHandler": 0.0298,
+        "stateSave": 0.0074,
+        "stateRestore": 0.0026,
+        "drawHandler": 0.0607
+      }
+    },
+    {
+      "nano": 170065459388200,
+      "frameMs": 51.4876,
+      "phase": "high1",
+      "costMs": {
+        "farMeshUpload": 0.0083,
+        "embUpdateChunks": 0.0165,
+        "embUploadChunks": 0.0017,
+        "depthCopy": 0.0401,
+        "captureHandler": 0.0419,
+        "stateSave": 0.0055,
+        "stateRestore": 0.005,
+        "drawHandler": 0.0742
+      }
+    },
+    {
+      "nano": 170045934021600,
+      "frameMs": 39.9413,
+      "phase": "low1",
+      "costMs": {
+        "farMeshUpload": 0.0752,
+        "embUpdateChunks": 0.0535,
+        "embUploadChunks": 0.0021,
+        "depthCopy": 0.0608,
+        "captureHandler": 0.0767,
+        "stateSave": 0.0131,
+        "stateRestore": 0.004,
+        "drawHandler": 0.1338
+      }
+    },
+    {
+      "nano": 170048128693900,
+      "frameMs": 36.2726,
+      "phase": "low1",
+      "costMs": {
+        "farMeshUpload": 0.0188,
+        "embUpdateChunks": 0.0265,
+        "embUploadChunks": 0.0005,
+        "depthCopy": 0.1499,
+        "captureHandler": 0.1637,
+        "stateSave": 0.1221,
+        "stateRestore": 0.0123,
+        "drawHandler": 0.3977
+      }
+    },
+    {
+      "nano": 170052599716700,
+      "frameMs": 34.6263,
+      "phase": "low1",
+      "costMs": {
+        "farMeshUpload": 0.0194,
+        "embUpdateChunks": 0.0325,
+        "embUploadChunks": 0.0004,
+        "depthCopy": 0.0771,
+        "captureHandler": 0.0987,
+        "stateSave": 0.014,
+        "stateRestore": 0.0092,
+        "drawHandler": 0.2621
+      }
+    },
+    {
+      "nano": 170054843461300,
+      "frameMs": 34.0322,
+      "phase": "low1",
+      "costMs": {
+        "farMeshUpload": 0.0308,
+        "embUpdateChunks": 0.0216,
+        "embUploadChunks": 0.0003,
+        "depthCopy": 0.0683,
+        "captureHandler": 0.0793,
+        "stateSave": 0.0107,
+        "stateRestore": 0.0036,
+        "drawHandler": 0.1736
+      }
+    },
+    {
+      "nano": 170054536264500,
+      "frameMs": 33.7206,
+      "phase": "low1",
+      "costMs": {
+        "farMeshUpload": 0.0187,
+        "embUpdateChunks": 0.0139,
+        "embUploadChunks": 0.0004,
+        "depthCopy": 0.05,
+        "captureHandler": 0.0599,
+        "stateSave": 0.0094,
+        "stateRestore": 0.0041,
+        "drawHandler": 0.1367
+      }
+    },
+    {
+      "nano": 170096593376200,
+      "frameMs": 33.6528,
+      "phase": "high2",
+      "costMs": {
+        "farMeshUpload": 0.004,
+        "embUpdateChunks": 0.0069,
+        "embUploadChunks": 0.0005,
+        "depthCopy": 0.0261,
+        "captureHandler": 0.0272,
+        "stateSave": 0.0058,
+        "stateRestore": 0.0031,
+        "drawHandler": 0.0591
+      }
+    },
+    {
+      "nano": 170052294575200,
+      "frameMs": 33.1498,
+      "phase": "low1",
+      "costMs": {
+        "farMeshUpload": 0.0269,
+        "embUpdateChunks": 0.0418,
+        "embUploadChunks": 0.0006,
+        "depthCopy": 0.0464,
+        "captureHandler": 0.0516,
+        "stateSave": 0.0066,
+        "stateRestore": 0.0035,
+        "drawHandler": 0.1262
+      }
+    },
+    {
+      "nano": 170046941389200,
+      "frameMs": 32.6857,
+      "phase": "low1",
+      "costMs": {
+        "farMeshUpload": 0.0316,
+        "embUpdateChunks": 0.0272,
+        "embUploadChunks": 0.003,
+        "depthCopy": 0.0864,
+        "captureHandler": 0.1133,
+        "stateSave": 0.0199,
+        "stateRestore": 0.0047,
+        "drawHandler": 0.2657
+      }
+    },
+    {
+      "nano": 170083135965500,
+      "frameMs": 32.5955,
+      "phase": "low2",
+      "costMs": {
+        "farMeshUpload": 0.0583,
+        "embUpdateChunks": 0.0445,
+        "embUploadChunks": 0.0024,
+        "depthCopy": 0.0439,
+        "captureHandler": 0.0544,
+        "stateSave": 0.0185,
+        "stateRestore": 0.0038,
+        "drawHandler": 0.1228
+      }
+    },
+    {
+      "nano": 170065342140200,
+      "frameMs": 31.6624,
+      "phase": "high1",
+      "costMs": {
+        "farMeshUpload": 0.0056,
+        "embUpdateChunks": 0.0075,
+        "embUploadChunks": 0.0005,
+        "depthCopy": 0.0238,
+        "captureHandler": 0.0251,
+        "stateSave": 0.0043,
+        "stateRestore": 0.0033,
+        "drawHandler": 0.0566
+      }
+    },
+    {
+      "nano": 170050068540900,
+      "frameMs": 31.4906,
+      "phase": "low1",
+      "costMs": {
+        "farMeshUpload": 0.0176,
+        "embUpdateChunks": 0.0217,
+        "embUploadChunks": 0.0004,
+        "depthCopy": 0.0747,
+        "captureHandler": 0.0889,
+        "stateSave": 0.011,
+        "stateRestore": 0.0033,
+        "drawHandler": 0.1394
+      }
+    },
+    {
+      "nano": 170043243911300,
+      "frameMs": 31.4193,
+      "phase": "low1",
+      "costMs": {
+        "farMeshUpload": 0.0162,
+        "embUpdateChunks": 0.0114,
+        "embUploadChunks": 0.0003,
+        "depthCopy": 0.0563,
+        "captureHandler": 0.0795,
+        "stateSave": 0.0129,
+        "stateRestore": 0.0041,
+        "drawHandler": 0.1355
+      }
+    },
+    {
+      "nano": 170058692561600,
+      "frameMs": 30.6211,
+      "phase": "up1",
+      "costMs": {
+        "farMeshUpload": 0.0216,
+        "embUpdateChunks": 0.0247,
+        "embUploadChunks": 0.0008,
+        "depthCopy": 0.0411,
+        "captureHandler": 0.0433,
+        "stateSave": 0.0083,
+        "stateRestore": 0.0043,
+        "drawHandler": 0.114
+      }
+    },
+    {
+      "nano": 170082719320400,
+      "frameMs": 30.2664,
+      "phase": "low2",
+      "costMs": {
+        "farMeshUpload": 0.0665,
+        "embUpdateChunks": 0.0478,
+        "embUploadChunks": 0.0048,
+        "depthCopy": 0.0704,
+        "captureHandler": 0.0807,
+        "stateSave": 0.0179,
+        "stateRestore": 0.0045,
+        "drawHandler": 0.1337
+      }
+    },
+    {
+      "nano": 170080981227300,
+      "frameMs": 29.9741,
+      "phase": "low2",
+      "costMs": {
+        "farMeshUpload": 0.0725,
+        "embUpdateChunks": 0.062,
+        "embUploadChunks": 0.003,
+        "depthCopy": 0.0457,
+        "captureHandler": 0.0552,
+        "stateSave": 0.0187,
+        "stateRestore": 0.0039,
+        "drawHandler": 0.1317
+      }
+    },
+    {
+      "nano": 170045565008300,
+      "frameMs": 29.9211,
+      "phase": "low1",
+      "costMs": {
+        "farMeshUpload": 0.0305,
+        "embUpdateChunks": 0.0291,
+        "embUploadChunks": 0.0007,
+        "depthCopy": 0.0798,
+        "captureHandler": 0.1081,
+        "stateSave": 0.0155,
+        "stateRestore": 0.0051,
+        "drawHandler": 0.1773
+      }
+    },
+    {
+      "nano": 170075885814500,
+      "frameMs": 29.9065,
+      "phase": "low2",
+      "costMs": {
+        "farMeshUpload": 0.018,
+        "embUpdateChunks": 0.0154,
+        "embUploadChunks": 0.0007,
+        "depthCopy": 0.0518,
+        "captureHandler": 0.0605,
+        "stateSave": 0.0187,
+        "stateRestore": 0.0116,
+        "drawHandler": 0.1676
+      }
+    },
+    {
+      "nano": 170045894080300,
+      "frameMs": 29.2416,
+      "phase": "low1",
+      "costMs": {
+        "farMeshUpload": 0.0164,
+        "embUpdateChunks": 0.015,
+        "embUploadChunks": 0.0003,
+        "depthCopy": 0.0465,
+        "captureHandler": 0.0516,
+        "stateSave": 0.0079,
+        "stateRestore": 0.0035,
+        "drawHandler": 0.0885
+      }
+    },
+    {
+      "nano": 170088588628700,
+      "frameMs": 28.6408,
+      "phase": "up2",
+      "costMs": {
+        "farMeshUpload": 0.1134,
+        "embUpdateChunks": 0.0562,
+        "embUploadChunks": 0.0032,
+        "depthCopy": 0.0372,
+        "captureHandler": 0.0454,
+        "stateSave": 0.0172,
+        "stateRestore": 0.0038,
+        "drawHandler": 0.1428
+      }
+    },
+    {
+      "nano": 170040280869700,
+      "frameMs": 28.3942,
+      "phase": "down1",
+      "costMs": {
+        "farMeshUpload": 0.0178,
+        "embUpdateChunks": 0.0133,
+        "embUploadChunks": 0.0007,
+        "depthCopy": 0.135,
+        "captureHandler": 0.1597,
+        "stateSave": 0.0158,
+        "stateRestore": 0.0057,
+        "drawHandler": 0.1725
+      }
+    },
+    {
+      "nano": 170063128881200,
+      "frameMs": 28.3458,
+      "phase": "high1",
+      "costMs": {
+        "farMeshUpload": 0.0213,
+        "embUpdateChunks": 0.0181,
+        "embUploadChunks": 0.0011,
+        "depthCopy": 0.0496,
+        "captureHandler": 0.0578,
+        "stateSave": 0.0085,
+        "stateRestore": 0.0035,
+        "drawHandler": 0.1289
+      }
+    },
+    {
+      "nano": 170074742244100,
+      "frameMs": 28.2834,
+      "phase": "low2",
+      "costMs": {
+        "farMeshUpload": 0.0506,
+        "embUpdateChunks": 0.036,
+        "embUploadChunks": 0.0012,
+        "depthCopy": 0.0525,
+        "captureHandler": 0.0643,
+        "stateSave": 0.0134,
+        "stateRestore": 0.0087,
+        "drawHandler": 0.157
+      }
+    },
+    {
+      "nano": 170050938218700,
+      "frameMs": 28.0943,
+      "phase": "low1",
+      "costMs": {
+        "farMeshUpload": 0.1043,
+        "embUpdateChunks": 0.0487,
+        "embUploadChunks": 0.0026,
+        "depthCopy": 0.0512,
+        "captureHandler": 0.0623,
+        "stateSave": 0.0102,
+        "stateRestore": 0.0088,
+        "drawHandler": 0.2344
+      }
+    },
+    {
+      "nano": 170064693521200,
+      "frameMs": 27.8536,
+      "phase": "high1",
+      "costMs": {
+        "farMeshUpload": 0.0053,
+        "embUpdateChunks": 0.0061,
+        "embUploadChunks": 0.0003,
+        "depthCopy": 0.0242,
+        "captureHandler": 0.0253,
+        "stateSave": 0.0048,
+        "stateRestore": 0.0032,
+        "drawHandler": 0.0559
+      }
+    },
+    {
+      "nano": 170049366264500,
+      "frameMs": 27.7743,
+      "phase": "low1",
+      "costMs": {
+        "farMeshUpload": 0.0817,
+        "embUpdateChunks": 0.0723,
+        "embUploadChunks": 0.0037,
+        "depthCopy": 0.054,
+        "captureHandler": 0.0657,
+        "stateSave": 0.0096,
+        "stateRestore": 0.0037,
+        "drawHandler": 0.1324
+      }
+    },
+    {
+      "nano": 170094988423900,
+      "frameMs": 27.7151,
+      "phase": "high2",
+      "costMs": {
+        "farMeshUpload": 0.0039,
+        "embUpdateChunks": 0.0044,
+        "embUploadChunks": 0.0004,
+        "depthCopy": 0.0189,
+        "captureHandler": 0.0206,
+        "stateSave": 0.0046,
+        "stateRestore": 0.0021,
+        "drawHandler": 0.0502
+      }
+    },
+    {
+      "nano": 170048614964000,
+      "frameMs": 27.6398,
+      "phase": "low1",
+      "costMs": {
+        "farMeshUpload": 0.1462,
+        "embUpdateChunks": 0.1688,
+        "embUploadChunks": 0.0041,
+        "depthCopy": 0.0568,
+        "captureHandler": 0.0693,
+        "stateSave": 0.0136,
+        "stateRestore": 0.0044,
+        "drawHandler": 0.1766
+      }
+    },
+    {
+      "nano": 170080643663100,
+      "frameMs": 27.5921,
+      "phase": "low2",
+      "costMs": {
+        "farMeshUpload": 0.5286,
+        "embUpdateChunks": 0.0181,
+        "embUploadChunks": 0.0008,
+        "depthCopy": 0.04,
+        "captureHandler": 0.042,
+        "stateSave": 0.0084,
+        "stateRestore": 0.0034,
+        "drawHandler": 0.0791
+      }
+    },
+    {
+      "nano": 170047561662800,
+      "frameMs": 27.5064,
+      "phase": "low1",
+      "costMs": {
+        "farMeshUpload": 0.1027,
+        "embUpdateChunks": 0.0671,
+        "embUploadChunks": 0.0022,
+        "depthCopy": 0.0799,
+        "captureHandler": 0.1049,
+        "stateSave": 0.0184,
+        "stateRestore": 0.0074,
+        "drawHandler": 0.2441
+      }
+    },
+    {
+      "nano": 170077532695400,
+      "frameMs": 27.3577,
+      "phase": "low2",
+      "costMs": {
+        "farMeshUpload": 0.0719,
+        "embUpdateChunks": 0.0599,
+        "embUploadChunks": 0.0035,
+        "depthCopy": 0.0499,
+        "captureHandler": 0.0617,
+        "stateSave": 0.0172,
+        "stateRestore": 0.004,
+        "drawHandler": 0.1434
+      }
+    },
+    {
+      "nano": 170048587324200,
+      "frameMs": 27.0683,
+      "phase": "low1",
+      "costMs": {
+        "farMeshUpload": 0.0182,
+        "embUpdateChunks": 0.0306,
+        "embUploadChunks": 0.0004,
+        "depthCopy": 0.0377,
+        "captureHandler": 0.0407,
+        "stateSave": 0.0075,
+        "stateRestore": 0.0027,
+        "drawHandler": 0.0826
+      }
+    },
+    {
+      "nano": 170076228038300,
+      "frameMs": 26.8489,
+      "phase": "low2",
+      "costMs": {
+        "farMeshUpload": 0.0141,
+        "embUpdateChunks": 0.0159,
+        "embUploadChunks": 0.0005,
+        "depthCopy": 0.0618,
+        "captureHandler": 0.0746,
+        "stateSave": 0.0218,
+        "stateRestore": 0.0082,
+        "drawHandler": 0.1742
+      }
+    },
+    {
+      "nano": 170045082568900,
+      "frameMs": 26.6603,
+      "phase": "low1",
+      "costMs": {
+        "farMeshUpload": 0.0361,
+        "embUpdateChunks": 0.0309,
+        "embUploadChunks": 0.0005,
+        "depthCopy": 0.0609,
+        "captureHandler": 0.0789,
+        "stateSave": 0.0146,
+        "stateRestore": 0.0055,
+        "drawHandler": 0.1522
+      }
+    },
+    {
+      "nano": 170045803970500,
+      "frameMs": 26.4822,
+      "phase": "low1",
+      "costMs": {
+        "farMeshUpload": 0.0246,
+        "embUpdateChunks": 0.0209,
+        "embUploadChunks": 0.0023,
+        "depthCopy": 0.0533,
+        "captureHandler": 0.0589,
+        "stateSave": 0.0105,
+        "stateRestore": 0.0039,
+        "drawHandler": 0.133
+      }
+    },
+    {
+      "nano": 170059763927600,
+      "frameMs": 26.4101,
+      "phase": "up1",
+      "costMs": {
+        "farMeshUpload": 1.9153,
+        "embUpdateChunks": 0.013,
+        "embUploadChunks": 0.0007,
+        "depthCopy": 0.0308,
+        "captureHandler": 0.0328,
+        "stateSave": 0.006,
+        "stateRestore": 0.0031,
+        "drawHandler": 0.0628
+      }
+    },
+    {
+      "nano": 170056241167700,
+      "frameMs": 26.2842,
+      "phase": "low1",
+      "costMs": {
+        "farMeshUpload": 0.1262,
+        "embUpdateChunks": 0.0735,
+        "embUploadChunks": 0.0047,
+        "depthCopy": 0.0426,
+        "captureHandler": 0.0448,
+        "stateSave": 0.0065,
+        "stateRestore": 0.0033,
+        "drawHandler": 0.0786
+      }
+    },
+    {
+      "nano": 170049839913700,
+      "frameMs": 26.2075,
+      "phase": "low1",
+      "costMs": {
+        "farMeshUpload": 0.0723,
+        "embUpdateChunks": 0.0475,
+        "embUploadChunks": 0.0026,
+        "depthCopy": 0.0659,
+        "captureHandler": 0.0796,
+        "stateSave": 0.0079,
+        "stateRestore": 0.0031,
+        "drawHandler": 0.1075
+      }
+    },
+    {
+      "nano": 170059737517500,
+      "frameMs": 25.7008,
+      "phase": "up1",
+      "costMs": {
+        "farMeshUpload": 0.0115,
+        "embUpdateChunks": 0.0136,
+        "embUploadChunks": 0.0005,
+        "depthCopy": 0.0338,
+        "captureHandler": 0.0362,
+        "stateSave": 0.0052,
+        "stateRestore": 0.0033,
+        "drawHandler": 0.0672
+      }
+    },
+    {
+      "nano": 170047534156400,
+      "frameMs": 25.6672,
+      "phase": "low1",
+      "costMs": {
+        "farMeshUpload": 0.022,
+        "embUpdateChunks": 0.0288,
+        "embUploadChunks": 0.0004,
+        "depthCopy": 0.0367,
+        "captureHandler": 0.0396,
+        "stateSave": 0.0066,
+        "stateRestore": 0.0029,
+        "drawHandler": 0.0833
+      }
+    },
+    {
+      "nano": 170075661525100,
+      "frameMs": 25.4025,
+      "phase": "low2",
+      "costMs": {
+        "farMeshUpload": 0.075,
+        "embUpdateChunks": 0.0477,
+        "embUploadChunks": 0.0042,
+        "depthCopy": 0.0828,
+        "captureHandler": 0.0963,
+        "stateSave": 0.0138,
+        "stateRestore": 0.0075,
+        "drawHandler": 0.1623
+      }
+    },
+    {
+      "nano": 170052625098400,
+      "frameMs": 25.3817,
+      "phase": "low1",
+      "costMs": {
+        "farMeshUpload": 0.088,
+        "embUpdateChunks": 0.0974,
+        "embUploadChunks": 0.003,
+        "depthCopy": 0.0441,
+        "captureHandler": 0.0496,
+        "stateSave": 0.0067,
+        "stateRestore": 0.0103,
+        "drawHandler": 0.2545
+      }
+    },
+    {
+      "nano": 170045635871400,
+      "frameMs": 25.1928,
+      "phase": "low1",
+      "costMs": {
+        "farMeshUpload": 0.0204,
+        "embUpdateChunks": 0.0225,
+        "embUploadChunks": 0.0004,
+        "depthCopy": 0.0549,
+        "captureHandler": 0.0615,
+        "stateSave": 0.0075,
+        "stateRestore": 0.0034,
+        "drawHandler": 0.0855
+      }
+    },
+    {
+      "nano": 170045590197700,
+      "frameMs": 25.1894,
+      "phase": "low1",
+      "costMs": {
+        "farMeshUpload": 0.0466,
+        "embUpdateChunks": 0.0488,
+        "embUploadChunks": 0.0021,
+        "depthCopy": 0.0499,
+        "captureHandler": 0.0546,
+        "stateSave": 0.0092,
+        "stateRestore": 0.0049,
+        "drawHandler": 0.108
+      }
+    },
+    {
+      "nano": 170051191068900,
+      "frameMs": 25.1533,
+      "phase": "low1",
+      "costMs": {
+        "farMeshUpload": 0.0225,
+        "embUpdateChunks": 0.0286,
+        "embUploadChunks": 0.0009,
+        "depthCopy": 0.0505,
+        "captureHandler": 0.0538,
+        "stateSave": 0.0077,
+        "stateRestore": 0.0037,
+        "drawHandler": 0.0993
+      }
+    },
+    {
+      "nano": 170050093342700,
+      "frameMs": 24.8018,
+      "phase": "low1",
+      "costMs": {
+        "farMeshUpload": 0.1184,
+        "embUpdateChunks": 0.0957,
+        "embUploadChunks": 0.0067,
+        "depthCopy": 0.0422,
+        "captureHandler": 0.0458,
+        "stateSave": 0.0057,
+        "stateRestore": 0.0027,
+        "drawHandler": 0.084
+      }
+    },
+    {
+      "nano": 170089084968200,
+      "frameMs": 24.7714,
+      "phase": "up2",
+      "costMs": {
+        "farMeshUpload": 0.0433,
+        "embUpdateChunks": 0.0416,
+        "embUploadChunks": 0.002,
+        "depthCopy": 0.0341,
+        "captureHandler": 0.0438,
+        "stateSave": 0.0148,
+        "stateRestore": 0.0027,
+        "drawHandler": 0.1143
+      }
+    },
+    {
+      "nano": 170046987366000,
+      "frameMs": 24.6918,
+      "phase": "low1",
+      "costMs": {
+        "farMeshUpload": 0.0206,
+        "embUpdateChunks": 0.0196,
+        "embUploadChunks": 0.0007,
+        "depthCopy": 0.0781,
+        "captureHandler": 0.083,
+        "stateSave": 0.0104,
+        "stateRestore": 0.0058,
+        "drawHandler": 0.1544
+      }
+    },
+    {
+      "nano": 170045408384700,
+      "frameMs": 24.578,
+      "phase": "low1",
+      "costMs": {
+        "farMeshUpload": 0.0196,
+        "embUpdateChunks": 0.0226,
+        "embUploadChunks": 0.0003,
+        "depthCopy": 0.0376,
+        "captureHandler": 0.0405,
+        "stateSave": 0.0073,
+        "stateRestore": 0.0036,
+        "drawHandler": 0.0805
+      }
+    },
+    {
+      "nano": 170045828461500,
+      "frameMs": 24.491,
+      "phase": "low1",
+      "costMs": {
+        "farMeshUpload": 0.0142,
+        "embUpdateChunks": 0.021,
+        "embUploadChunks": 0.0004,
+        "depthCopy": 0.0658,
+        "captureHandler": 0.0718,
+        "stateSave": 0.009,
+        "stateRestore": 0.0039,
+        "drawHandler": 0.12
+      }
+    },
+    {
+      "nano": 170059695413200,
+      "frameMs": 24.0764,
+      "phase": "up1",
+      "costMs": {
+        "farMeshUpload": 0.0385,
+        "embUpdateChunks": 0.0579,
+        "embUploadChunks": 0.002,
+        "depthCopy": 0.0354,
+        "captureHandler": 0.0383,
+        "stateSave": 0.0049,
+        "stateRestore": 0.0027,
+        "drawHandler": 0.0669
+      }
+    },
+    {
+      "nano": 170089879813900,
+      "frameMs": 23.8414,
+      "phase": "up2",
+      "costMs": {
+        "farMeshUpload": 0.005,
+        "embUpdateChunks": 0.0108,
+        "embUploadChunks": 0.0003,
+        "depthCopy": 0.0476,
+        "captureHandler": 0.0603,
+        "stateSave": 0.0208,
+        "stateRestore": 0.0033,
+        "drawHandler": 0.1384
+      }
+    },
+    {
+      "nano": 170066773829800,
+      "frameMs": 23.7917,
+      "phase": "high1",
+      "costMs": {
+        "farMeshUpload": 0.0106,
+        "embUpdateChunks": 0.008,
+        "embUploadChunks": 0.0005,
+        "depthCopy": 0.0198,
+        "captureHandler": 0.0215,
+        "stateSave": 0.0038,
+        "stateRestore": 0.0022,
+        "drawHandler": 0.0499
+      }
+    },
+    {
+      "nano": 170092033729000,
+      "frameMs": 23.7772,
+      "phase": "high2",
+      "costMs": {
+        "farMeshUpload": 6.2848,
+        "embUpdateChunks": 0.0382,
+        "embUploadChunks": 0.0022,
+        "depthCopy": 0.0772,
+        "captureHandler": 0.0866,
+        "stateSave": 0.0131,
+        "stateRestore": 0.0081,
+        "drawHandler": 0.2234
+      }
+    },
+    {
+      "nano": 170063185234800,
+      "frameMs": 23.6356,
+      "phase": "high1",
+      "costMs": {
+        "farMeshUpload": 4.5011,
+        "embUpdateChunks": 0.0189,
+        "embUploadChunks": 0.0013,
+        "depthCopy": 0.0346,
+        "captureHandler": 0.037,
+        "stateSave": 0.0068,
+        "stateRestore": 0.0047,
+        "drawHandler": 0.0826
+      }
+    },
+    {
+      "nano": 170052261425400,
+      "frameMs": 23.5144,
+      "phase": "low1",
+      "costMs": {
+        "farMeshUpload": 0.4616,
+        "embUpdateChunks": 0.0474,
+        "embUploadChunks": 0.0031,
+        "depthCopy": 0.0441,
+        "captureHandler": 0.0536,
+        "stateSave": 0.0077,
+        "stateRestore": 0.0032,
+        "drawHandler": 0.1062
+      }
+    },
+    {
+      "nano": 170082451365800,
+      "frameMs": 23.3855,
+      "phase": "low2",
+      "costMs": {
+        "farMeshUpload": 0.0099,
+        "embUpdateChunks": 0.0196,
+        "embUploadChunks": 0.0007,
+        "depthCopy": 0.0552,
+        "captureHandler": 0.0641,
+        "stateSave": 0.0204,
+        "stateRestore": 0.0032,
+        "drawHandler": 0.1301
+      }
+    },
+    {
+      "nano": 170047233443300,
+      "frameMs": 23.3311,
+      "phase": "low1",
+      "costMs": {
+        "farMeshUpload": 0.0139,
+        "embUpdateChunks": 0.0253,
+        "embUploadChunks": 0.0003,
+        "depthCopy": 0.0432,
+        "captureHandler": 0.0498,
+        "stateSave": 0.0065,
+        "stateRestore": 0.0031,
+        "drawHandler": 0.0906
+      }
+    },
+    {
+      "nano": 170050037050300,
+      "frameMs": 23.2956,
+      "phase": "low1",
+      "costMs": {
+        "farMeshUpload": 0.0146,
+        "embUpdateChunks": 0.0148,
+        "embUploadChunks": 0.0002,
+        "depthCopy": 0.0461,
+        "captureHandler": 0.0486,
+        "stateSave": 0.0053,
+        "stateRestore": 0.003,
+        "drawHandler": 0.0732
+      }
+    },
+    {
+      "nano": 170040051364500,
+      "frameMs": 23.1773,
+      "phase": "down1",
+      "costMs": {
+        "farMeshUpload": 0.4405,
+        "embUpdateChunks": 0.0193,
+        "embUploadChunks": 0.0004,
+        "depthCopy": 0.0499,
+        "captureHandler": 0.0565,
+        "stateSave": 0.0088,
+        "stateRestore": 0.0042,
+        "drawHandler": 0.1105
+      }
+    }
+  ],
+  "measuredFrames": {
+    "n": 6154,
+    "medianMs": 8.74245,
+    "p95Ms": 16.1636,
+    "p99Ms": 23.1773,
+    "maxMs": 72.7329
+  }
+}
