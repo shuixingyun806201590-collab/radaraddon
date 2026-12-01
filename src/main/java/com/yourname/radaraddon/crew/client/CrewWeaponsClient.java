@@ -16,9 +16,15 @@ import net.minecraftforge.fml.common.Mod;
 public final class CrewWeaponsClient {
     private CrewWeaponsClient() {}
     private static CrewWeaponListPacket list;
+    private static net.minecraft.world.level.Level receivedWorld;
+    private static long receivedAt;
     private static long requestedShip=-1,requestedAt=Long.MIN_VALUE/2;
     private static boolean openDown,nextDown;
-    public static CrewWeaponListPacket list() { return list; }
+    public static CrewWeaponListPacket list() {
+        var mc=Minecraft.getInstance();var status=CrewGunView.status();
+        return list!=null && mc.level!=null && mc.level==receivedWorld && list.ship()==ship() && status!=null
+            && list.epoch()==status.weaponEpoch && mc.level.getGameTime()>=receivedAt && mc.level.getGameTime()-receivedAt<=40?list:null;
+    }
     public static Component groupName(CrewWeaponGroupInfo group) {
         return group.name().isEmpty()?Component.translatable("crew.radaraddon.weapon_group_default",group.index()+1):Component.literal(group.name());
     }
@@ -33,7 +39,7 @@ public final class CrewWeaponsClient {
         return ship!=null && VsPhysics.shipId(ship)==status.shipId?status.shipId:-1;
     }
     public static void request(int action,String id,int page) {
-        long ship=ship();if(ship<0) return;
+        long ship=ship();if(ship<0) return;var list=list();
         if(action!=CrewWeaponPacket.QUERY && list==null) { request(CrewWeaponPacket.QUERY,"",page);return; }
         var group=list==null?CrewWeaponGroupInfo.EMPTY:list.groupInfo();
         CrewNetwork.sendToServer(new CrewWeaponPacket(ship,action,id,page,group.id(),group.revision()));
@@ -41,13 +47,13 @@ public final class CrewWeaponsClient {
     }
     public static void receive(CrewWeaponListPacket packet) {
         if(packet.ship()!=ship()) return;
-        list=packet;
+        list=packet;receivedWorld=Minecraft.getInstance().level;receivedAt=receivedWorld.getGameTime();
         if(Minecraft.getInstance().screen instanceof CrewWeaponScreen screen) screen.update(packet);
         if(Minecraft.getInstance().screen instanceof CrewWeaponGroupsScreen screen) screen.update(packet);
         if(Minecraft.getInstance().screen instanceof CrewWeaponToolsScreen screen) screen.update(packet);
     }
     public static void tool(int action) {
-        long ship=ship();var status=CrewGunView.status();
+        long ship=ship();var status=CrewGunView.status();var list=list();
         if(list==null || ship<0 || list.ship()!=ship || status==null || !CrewDesignateRules.holds(status.state)
             || status.weaponEpoch!=list.epoch() || !list.tools().supports(action)) return;
         CrewNetwork.sendToServer(new CrewWeaponToolPacket(ship,list.epoch(),action));
@@ -61,27 +67,16 @@ public final class CrewWeaponsClient {
         while(CrewGunKeys.NEXT_WEAPON.consumeClick()) { }
         var mc=Minecraft.getInstance();long ship=ship();
         if(ship<0) { list=null;requestedShip=-1;return; }
-        if(list!=null && list.ship()!=ship) list=null;
+        if(list!=null && (list.ship()!=ship || receivedWorld!=mc.level)) { list=null;requestedShip=-1; }
         if(mc.screen==null && open) { mc.setScreen(new CrewWeaponScreen(ship));return; }
         // N belongs to the thermal channel while the EO camera owns input; still consume its held edge.
         if(mc.screen==null && next && !CrewOpticalClient.inputOwned()) { request(CrewWeaponPacket.NEXT,"",list==null?0:list.page());return; }
-        if(requestedShip!=ship || list==null && mc.level.getGameTime()-requestedAt>=20)
+        if(requestedShip!=ship || list()==null && (mc.level.getGameTime()<requestedAt || mc.level.getGameTime()-requestedAt>=20))
             request(CrewWeaponPacket.QUERY,"",0);
     }
-    @SubscribeEvent public static void render(RenderGuiEvent.Post e) {
-        var mc=Minecraft.getInstance();
-        if(mc.screen!=null || mc.options.hideGui || CrewOpticalClient.inputOwned() || ship()<0 || list==null) return;
-        var g=e.getGuiGraphics();
-        Component name=list.grouped()?Component.translatable("crew.radaraddon.weapon_group_hud",groupName(list.groupInfo()),list.groupCount(),list.selectedName()):list.selectedName();
-        Component hint=Component.translatable("crew.radaraddon.weapon_keys",CrewGunKeys.WEAPONS.getTranslatedKeyMessage(),CrewGunKeys.NEXT_WEAPON.getTranslatedKeyMessage());
-        int max=Math.max(40,g.guiWidth()/2-20);
-        String label=mc.font.plainSubstrByWidth(name.getString(),max);
-        g.fill(6,7,Math.min(g.guiWidth()-6,Math.max(mc.font.width(label),mc.font.width(hint))+14),35,0xD0212827);
-        g.drawString(mc.font,label,10,10,0xE0E8D7,false);
-        g.drawString(mc.font,hint,10,23,0x9DA9A4,false);
-    }
+
     @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut e) {
-        list=null;requestedShip=-1;requestedAt=Long.MIN_VALUE/2;
+        list=null;receivedWorld=null;requestedShip=-1;requestedAt=Long.MIN_VALUE/2;
         openDown=nextDown=false;
     }
 }

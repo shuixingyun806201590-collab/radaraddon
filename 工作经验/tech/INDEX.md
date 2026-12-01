@@ -63,6 +63,7 @@
 - [TK-017](TK-017-real-game-test-in-container.md)：容器里跑真游戏做回归（Forge 47.2.0 + VS 2.3 + Create，xvfb 软件渲染，测试模组 = 真源码 + 替身，脚本化场景出日志和截图），以及玩家实机怎么查（`/radar_airc`、`here`、对照开关）；脚本在 `tools/ai/airc/realvs/`。
 
 - [TK-018](TK-018-crew-control.md)：车组驾驶/炮手/车长、单写者；原 [PL-020](../../docs/ai/plans/PL-020-crew-control-20261117.md) 留历史。多武器/HMG/RCWS、配置/分组、真实开盖回执、雷达/STT/ARM；四联装逐槽、原尺寸逐弹、构件库存、GPS/飞行模式、固定架原生回执、逐挂架GPS/待发冻结/无BE副本、重型弹实际工厂、旧雷达弹精确交接、光电确切来源/会话/原生恢复实体，crew17/eo9/quad1。证据见平台卡，未部署/实机待验；完整目标 active。
+  - [统一HUD状态与布局](../lessons/2026-12-02-crew-hud.md)，crew22，真实待发/主件弹药/世界心跳、中英文最小尺度；实机待验。
   - [在途视角与跟飞世界归属](../lessons/2026-12-02-crew-flight.md)，crew21，空架回收不抢弹头镜头、普通键让出、双世界票隔离；实机待验。
   - [武器组逐件状态与独立导引头](../lessons/2026-12-02-crew-members.md)，crew20，实际绑定/公平观测/原生逐件发射；实机待验。
   - [车组反辐射：静默记忆与准确交接](../lessons/2026-12-02-crew-arm.md)，crew19，已测点/原生pending/双Join门；实机待验。

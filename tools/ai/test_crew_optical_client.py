@@ -34,7 +34,7 @@ stub(P+'crew/CrewWeaponPacket','public class CrewWeaponPacket {public static fin
 key_tick=method((JAVA/(P+'crew/client/CrewWeaponsClient.java')).read_text(encoding='utf-8'),'public static void tick(')
 stub(P+'crew/client/CrewWeaponKeyProbe','''import net.minecraft.client.Minecraft;import net.minecraftforge.event.TickEvent;import com.yourname.radaraddon.crew.CrewWeaponPacket;
  public class CrewWeaponKeyProbe {
- static boolean openDown,nextDown;static long requestedShip=1,requestedAt;static int requests,last;static Entry list=new Entry();
+ static net.minecraft.world.level.Level receivedWorld;static Entry list(){return list;}static boolean openDown,nextDown;static long requestedShip=1,requestedAt;static int requests,last;static Entry list=new Entry();
  static class Entry{long ship(){return 1;}int page(){return 0;}}static long ship(){return 1;}
  static void request(int action,String id,int page){requests++;last=action;}
  '''+key_tick+'}')
@@ -77,7 +77,7 @@ public class OpticalClientTest {
   ok(CrewOpticalClient.active()&&CrewGunView.closed==1&&LaserPodClientController.enters==1,"crew sight yields before EO entry");
   ok(CrewOpticalClient.frame(.5f)!=null,"local-zero carried source with air world cell");
   ok(CrewOpticalClient.tick()&&CrewGunView.view&&CrewGunView.epoch==8&&CrewGunView.yaw==37&&CrewGunView.pitch==-12,"heartbeat carries EO world aim");
-  var event=new net.minecraftforge.event.TickEvent.ClientTickEvent();CrewGunKeys.NEXT_WEAPON.down=true;CrewWeaponKeyProbe.tick(event);
+  CrewWeaponKeyProbe.receivedWorld=mc.level;var event=new net.minecraftforge.event.TickEvent.ClientTickEvent();CrewGunKeys.NEXT_WEAPON.down=true;CrewWeaponKeyProbe.tick(event);
   ok(CrewWeaponKeyProbe.requests==0,"thermal N cannot switch crew weapon");
   CrewGunKeys.AMMO.clicks=3;CrewGunKeys.AIM_MODE.clicks=2;CrewOpticalKeyProbe.run();
   ok(CrewGunKeys.AMMO.clicks==0&&CrewGunKeys.AIM_MODE.clicks==0,"EO drains ordinary ammo and V click queues");
@@ -109,7 +109,7 @@ public class OpticalClientTest {
   ok(CrewWeaponKeyProbe.requests==requests,"in-flight N cannot change weapon after rack closed");
   CrewGunKeys.DESIGNATE.clicks=1;int sent=CrewNetwork.sent;CrewDesignateProbe.tick(event);
   ok(CrewNetwork.sent==sent,"in-flight G cannot designate turret");
-  mc.level=new ServerLevel();ok(CrewOpticalClient.flightTick()&&!MissileChaseCamController.active,"same ship id in another world ends chase");
+  mc.level=new ServerLevel();CrewWeaponKeyProbe.receivedWorld=mc.level;ok(CrewOpticalClient.flightTick()&&!MissileChaseCamController.active,"same ship id in another world ends chase");
   CrewWeaponKeyProbe.tick(event);ok(CrewWeaponKeyProbe.requests==requests,"held flight N not replayed after exit");
   CrewOpticalClient.flightEntered();MissileChaseCamController.active=true;mc.player.seat=null;
   ok(CrewOpticalClient.flightTick()&&!MissileChaseCamController.active,"leaving crew seat ends chase");

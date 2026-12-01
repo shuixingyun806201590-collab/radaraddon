@@ -21,7 +21,7 @@ public final class CrewAmmoPacketsTest {
             if(CrewRadarPacket.decode(b).ship()!=ship || b.isReadable()) throw new AssertionError("radar packet");
             b.release(); checks++;
         }
-        for (int controls=0;controls<64;controls++) for (int flags = 0; flags < 256; flags++) {
+        for (int controls=0;controls<128;controls++) for (int flags = 0; flags < 256; flags++) {
             for (boolean designate : new boolean[]{false, true}) {
                 for (boolean enabled : new boolean[]{false, true}) {
                     FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());

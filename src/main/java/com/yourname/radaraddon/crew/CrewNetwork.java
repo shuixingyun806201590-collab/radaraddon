@@ -32,7 +32,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
  * Changing a packet's fields / ids / meaning on either side raises the protocol. Top-level.
  */
 public final class CrewNetwork {
-    private static final String PROTOCOL = "21"; // Native chase view yields crew trigger/ammo/designation authority; packet shapes/ids unchanged; next free id 24
+    private static final String PROTOCOL = "22"; // HUD adds confirmed native pending bit and world-bound client state; packet shapes/ids unchanged; next free id 24
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation("radaraddon", "crew"), () -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals);
     private static boolean ready;

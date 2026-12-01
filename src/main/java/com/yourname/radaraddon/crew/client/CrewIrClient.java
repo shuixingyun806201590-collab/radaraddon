@@ -45,14 +45,7 @@ public final class CrewIrClient {
         if(mc.screen!=null||mc.options.hideGui||optical()||CrewWeaponsClient.ship()<0||list==null||status==null
             ||list.epoch()!=status.weaponEpoch||!list.tools().supports(CrewWeaponTools.IR))return;
         var p=state();var g=event.getGuiGraphics();
-        Component detail=p==null?Component.translatable(list.tools().on(CrewWeaponTools.IR)?"crew.radaraddon.weapon_wait":"crew.radaraddon.off"):
-            Component.translatable(p.enabled()?"crew.radaraddon.ir_state."+p.code():"crew.radaraddon.off");
-        var text=Component.translatable("crew.radaraddon.ir_hud",CrewGunKeys.IR_SEARCH.getTranslatedKeyMessage(),detail);
         int color=p!=null&&p.enabled()&&p.code()==IrCaptureRules.CAPTURED?0xFF91D6A1:0xFFD8CC9F;
-        String line=mc.font.plainSubstrByWidth(text.getString(),Math.max(80,g.guiWidth()/2-20));
-        g.fill(6,39,Math.min(g.guiWidth()-6,mc.font.width(line)+14),65,0xD0212827);g.drawString(mc.font,line,10,42,color,false);
-        float signal=p!=null&&p.enabled()&&Float.isFinite(p.signal())?Math.max(0,Math.min(1,p.signal())):0;
-        g.fill(10,57,110,61,0xFF48534D);g.fill(10,57,10+Math.round(signal*100),61,color);
         if(p==null||!p.enabled()||p.origin()==null||p.axis()==null||!Double.isFinite(p.origin().lengthSqr())||!Double.isFinite(p.axis().lengthSqr()))return;
         var point=p.origin().add(p.axis().scale(1000));
         int[] xy=com.yourname.radaraddon.client.hmd.HudWorldProjector.projectOnScreen(mc,point,g.guiWidth(),g.guiHeight());

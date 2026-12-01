@@ -37,9 +37,9 @@ public class CrewArmClientTest {
   key.down=false;tick();com.yourname.radaraddon.client.HeadTrackRenderer.activeFcrPos=new Object();key.down=true;tick();ok(CrewNetwork.sent==2,"FCR HUD owns shared K");com.yourname.radaraddon.client.HeadTrackRenderer.activeFcrPos=null;
   CrewArmClient.receive(packet(1,8,true));ok(mc.screen==null,"late open response cannot steal gameplay screen");mc.screen=new CrewWeaponToolsScreen();CrewArmClient.receive(packet(1,8,true));ok(mc.screen instanceof CrewArmScreen,"explicit operation opens receiver UI");mc.screen=null;
   CrewArmClient.receive(p);var g=new net.minecraft.client.gui.GuiGraphics();CrewArmClient.render(new net.minecraftforge.client.event.RenderGuiEvent.Post(g));
-  ok(g.strings==4&&g.fills==13&&HudWorldProjector.point.x==1010&&HudWorldProjector.point.y==20,"HUD projects bearings from measured origin with no target range");
-  CrewOpticalClient.open=true;CrewArmClient.render(new net.minecraftforge.client.event.RenderGuiEvent.Post(g));ok(g.strings==4,"EO hides overlapping ARM HUD");CrewOpticalClient.open=false;
-  CrewGunView.STATUS.weaponEpoch++;CrewArmClient.render(new net.minecraftforge.client.event.RenderGuiEvent.Post(g));ok(g.strings==4,"stale weapon list hides display");CrewGunView.STATUS.weaponEpoch--;
+  ok(g.strings==3&&g.fills==12&&HudWorldProjector.point.x==1010&&HudWorldProjector.point.y==20,"HUD projects bearings from measured origin with no target range");
+  CrewOpticalClient.open=true;CrewArmClient.render(new net.minecraftforge.client.event.RenderGuiEvent.Post(g));ok(g.strings==3,"EO hides overlapping ARM HUD");CrewOpticalClient.open=false;
+  CrewGunView.STATUS.weaponEpoch++;CrewArmClient.render(new net.minecraftforge.client.event.RenderGuiEvent.Post(g));ok(g.strings==3,"stale weapon list hides display");CrewGunView.STATUS.weaponEpoch--;
   CrewArmClient.receive(new CrewArmStatePacket(1,8,false,0,-1,Vec3.ZERO,new Vec3(Double.NaN,0,0),null,List.of()));HudWorldProjector.point=null;CrewArmClient.render(new net.minecraftforge.client.event.RenderGuiEvent.Post(g));ok(HudWorldProjector.point==null,"invalid vectors never reach projection");
   CrewWeaponsClient.vehicle=-1;tick();CrewWeaponsClient.vehicle=1;ok(CrewArmClient.state()==null,"leaving seat clears state");
   CrewArmClient.receive(p);CrewArmClient.logout(new net.minecraftforge.client.event.ClientPlayerNetworkEvent.LoggingOut());ok(CrewArmClient.state()==null,"logout clears state");

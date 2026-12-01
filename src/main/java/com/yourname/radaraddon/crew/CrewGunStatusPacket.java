@@ -24,7 +24,7 @@ public final class CrewGunStatusPacket {
     public final boolean ammoSelection;
     public final byte controls;
     public final long weaponEpoch;
-    public static final int C_DIRECT=1, C_RADAR=2, C_RADAR_ON=4, C_AUTOMATIC=8, C_FIRE_MODE=16, C_AMMO_COUNT=32;
+    public static final int C_DIRECT=1, C_RADAR=2, C_RADAR_ON=4, C_AUTOMATIC=8, C_FIRE_MODE=16, C_AMMO_COUNT=32, C_FIRE_PENDING=64;
     /** Protocol 8 name retained for source compatibility; protocol 9 separates control and ammo display capabilities. */
     public static final int C_RACK=C_DIRECT;
     public final double dx, dy, dz;

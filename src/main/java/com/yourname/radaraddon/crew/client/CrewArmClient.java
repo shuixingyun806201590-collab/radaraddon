@@ -58,8 +58,6 @@ public final class CrewArmClient {
         if(mc.screen!=null||mc.options.hideGui||optical()||CrewWeaponsClient.ship()<0||list==null||status==null
             ||list.epoch()!=status.weaponEpoch||!list.tools().supports(CrewWeaponTools.ARM))return;
         var p=state();var g=event.getGuiGraphics();int color=p!=null&&p.state()==1?0xFF91D6A1:0xFFD8CC9F;
-        String line=mc.font.plainSubstrByWidth(Component.translatable("crew.radaraddon.arm_hud",CrewGunKeys.ARM_NEXT.getTranslatedKeyMessage(),detail(p)).getString(),Math.max(80,g.guiWidth()/2-20));
-        g.fill(6,39,Math.min(g.guiWidth()-6,mc.font.width(line)+14),55,0xD0212827);g.drawString(mc.font,line,10,42,color,false);
         if(p==null||!CrewArmHead.finite(p.origin()))return;
         mark(g,p.origin(),p.axis(),"+",0xFF8DA396,3);
         for(var c:p.contacts())mark(g,p.origin(),c.direction(),letter(c.kind()),0xFFB8D3BE,4);

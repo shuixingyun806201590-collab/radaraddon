@@ -942,6 +942,7 @@ public final class CrewGun {
                     (byte)((b.directCrewControl()?CrewGunStatusPacket.C_DIRECT:0) | CrewGunStatusPacket.C_FIRE_MODE
                         | (b.automaticFire(s.level,s.ship)?CrewGunStatusPacket.C_AUTOMATIC:0)
                         | (b.simpleAmmo(s.level,s.ship)?CrewGunStatusPacket.C_AMMO_COUNT:0)
+                        | (s.level!=null && s.ship!=null && b.firePending(s.level,s.ship)?CrewGunStatusPacket.C_FIRE_PENDING:0)
                         | (s.level!=null && s.ship!=null?CrewRadar.flags(s.level,s.ship):0)),s.weaponEpoch);
             CrewNetwork.CHANNEL.send(PacketDistributor.PLAYER.with(c::player), pkt);
         }

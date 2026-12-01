@@ -53,6 +53,7 @@ public final class CrewGunHud {
 
     @SubscribeEvent
     public static void pre(RenderGuiOverlayEvent.Pre e) {
+        if(CrewOpticalClient.inputOwned() || !CrewGunView.statusFresh())return;
         if (!CrewGunView.active()) {                                       // user 11-19: third person - our marks in the crosshair's place
             if (CrewGunView.thirdPerson()) {                               // and, as an arcade tank view, no hotbar / bars
                 if (e.getOverlay().id().equals(VanillaGuiOverlay.CROSSHAIR.id())) third(e.getGuiGraphics(), (float) e.getPartialTick());
@@ -104,25 +105,10 @@ public final class CrewGunHud {
             double rr = Double.isNaN(r0) ? (o == null ? 0 : o.rangeZero()) : r0;
             if (rr > 0) CrewBoreMark.draw(g, mc, pt, rr, ready, BARREL);
         }
-        Font f = mc.font;
-        int y = h - 70;
-        int left = o == null ? -1 : 4;                                     // with a scope: the left margin, off its range marks
-        String kind = (s.flags & CrewGunStatusPacket.F_HE) != 0 ? "HE" : "AP";
-        String sens = String.format(java.util.Locale.ROOT, "%.2f", CrewGunView.sensitivity());
-        line(g, f, manual ? Component.translatable("crew.radaraddon.scope_hud_manual", sens) : Component.translatable("crew.radaraddon.scope_hud_mouse"),
-                cx, left, y - 11, manual ? AMBER : WHITE);
-        if (o != null) {
-            line(g, f, Component.translatable("crew.radaraddon.scope_hud_zero", zero, String.format(java.util.Locale.ROOT, "%.1f", CrewGunView.zoom())),
-                    cx, left, y - 22, WHITE);
-        }
-        line(g, f, (s.controls & CrewGunStatusPacket.C_AMMO_COUNT)!=0?Component.translatable("crew.radaraddon.weapon_rounds",s.ap):Component.translatable("crew.radaraddon.gun_hud_rounds", kind, s.ap, s.he, s.carts), cx, left, y, WHITE);
-        line(g, f, Component.translatable(com.yourname.radaraddon.crew.CrewSightRules.loadKey(com.yourname.radaraddon.crew.CrewSightRules.loadLine((s.flags & CrewGunStatusPacket.F_LOADED) != 0, s.reason))),
-                cx, left, y + 11, (s.flags & CrewGunStatusPacket.F_LOADED) != 0 ? GREEN : WHITE);
-        double r = range(mc);
-        line(g, f, Component.translatable("crew.radaraddon.gun_hud_range", Double.isNaN(r) ? "---" : String.valueOf(Math.round(r)),
-                String.format(java.util.Locale.ROOT, o == null ? "%.0f" : "%.1f", CrewGunView.zoom())), cx, left, y + 22, WHITE);
-        if (s.state == CrewGunRules.IDLE || s.reason != CrewGunRules.R_NONE && !ready)
-            line(g, f, Component.translatable("crew.radaraddon.gun_why." + s.reason), cx, left, y + 33, AMBER);
+        CrewCombatHud.footer(g,manual?Component.translatable("crew.radaraddon.scope_hud_manual",String.format(java.util.Locale.ROOT,"%.2f",CrewGunView.sensitivity())):Component.translatable("crew.radaraddon.scope_hud_mouse"),2);
+        if(o!=null)CrewCombatHud.footer(g,Component.translatable("crew.radaraddon.scope_hud_zero",zero,String.format(java.util.Locale.ROOT,"%.1f",CrewGunView.zoom())),1);
+        double r=range(mc);
+        CrewCombatHud.footer(g,Component.translatable("crew.radaraddon.gun_hud_range",Double.isNaN(r)?"---":String.valueOf(Math.round(r)),String.format(java.util.Locale.ROOT,o==null?"%.0f":"%.1f",CrewGunView.zoom())),0);
     }
 
     /**
@@ -223,18 +209,7 @@ public final class CrewGunHud {
             if (dp[2] == 0) ringSplit(g, x, y, MARK, 1, solid, solid);
             else CrewBoreMark.diamondOutline(g, x, y, 3, solid);          // off screen: a thin caret at the edge towards it
         }
-        Font f = mc.font;
-        boolean he = (s.flags & CrewGunStatusPacket.F_HE) != 0;
-        // user 11-24 ("不要有字在准星上，特别挡视野"): no text near the marks - one small line at the bottom centre (the hidden
-        // hotbar's place): round and count, and why it would not fire when that is not shown by the marks themselves
-        Component line = Component.literal((he ? "HE " : "AP ") + (he ? s.he : s.ap));
-        if (s.designated) {                                                 // CREW-DES-1: the commander's point and the label
-            designate(g, mark(eye, fwd, new Vec3(s.dx, s.dy, s.dz), fov, w, h), solid);
-            line = line.copy().append("   ").append(Component.translatable("crew.radaraddon.designate_on"));
-        }
-        if (CrewSightRules.thirdReasonShown(s.reason))
-            line = line.copy().append("   ").append(Component.translatable("crew.radaraddon.gun_why." + s.reason));
-        small(g, f, line, cx, h - BOTTOM, solid);
+        if(s.designated)designate(g,mark(eye,fwd,new Vec3(s.dx,s.dy,s.dz),fov,w,h),solid);
     }
 
     /** CREW-DES-1: the commander's point in the open sight (from the sight's eye along its line) and the label at the bottom. */

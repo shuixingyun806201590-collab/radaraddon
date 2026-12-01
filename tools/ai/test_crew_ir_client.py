@@ -50,9 +50,9 @@ public class CrewIrClientTest {
   com.yourname.radaraddon.client.LaserPodClientController.isActive=true;key.down=true;tick();ok(CrewWeaponsClient.sent==1,"native non-crew EO camera also owns I");key.down=false;tick();com.yourname.radaraddon.client.LaserPodClientController.isActive=false;
   mc.screen=new Object();key.down=true;tick();mc.screen=null;tick();ok(CrewWeaponsClient.sent==1,"menu-held edge is consumed");key.down=false;tick();key.down=true;tick();ok(CrewWeaponsClient.sent==2,"fresh press after menu works");
   CrewIrClient.receive(p);var g=new net.minecraft.client.gui.GuiGraphics();CrewIrClient.render(new net.minecraftforge.client.event.RenderGuiEvent.Post(g));
-  ok(g.strings==1&&g.fills==7&&HudWorldProjector.point.x==1010&&HudWorldProjector.point.y==20,"HUD projects actual measured axis from actual source");
-  CrewOpticalClient.open=true;CrewIrClient.render(new net.minecraftforge.client.event.RenderGuiEvent.Post(g));ok(g.strings==1,"EO view avoids overlapping IR HUD");CrewOpticalClient.open=false;
-  CrewGunView.STATUS.weaponEpoch=99;CrewIrClient.render(new net.minecraftforge.client.event.RenderGuiEvent.Post(g));ok(g.strings==1,"stale weapon list cannot label new weapon");CrewGunView.STATUS.weaponEpoch=8;
+  ok(g.strings==0&&g.fills==4&&HudWorldProjector.point.x==1010&&HudWorldProjector.point.y==20,"HUD projects actual measured axis from actual source");
+  CrewOpticalClient.open=true;CrewIrClient.render(new net.minecraftforge.client.event.RenderGuiEvent.Post(g));ok(g.fills==4,"EO view avoids overlapping IR HUD");CrewOpticalClient.open=false;
+  CrewGunView.STATUS.weaponEpoch=99;CrewIrClient.render(new net.minecraftforge.client.event.RenderGuiEvent.Post(g));ok(g.fills==4,"stale weapon list cannot label new weapon");CrewGunView.STATUS.weaponEpoch=8;
   CrewIrClient.receive(packet(1,8,false));HudWorldProjector.point=null;CrewIrClient.render(new net.minecraftforge.client.event.RenderGuiEvent.Post(g));ok(HudWorldProjector.point==null,"disabled head draws no lock box");
   CrewIrClient.receive(new CrewIrStatePacket(1,8,true,0,Float.NaN,Vec3.ZERO,new Vec3(Double.NaN,0,0)));CrewIrClient.render(new net.minecraftforge.client.event.RenderGuiEvent.Post(g));ok(HudWorldProjector.point==null,"invalid vector never reaches projector");
   CrewIrClient.logout(new net.minecraftforge.client.event.ClientPlayerNetworkEvent.LoggingOut());ok(CrewIrClient.state()==null,"disconnect clears sensor state");

@@ -61,6 +61,7 @@ public final class CrewGunView {
     @Nullable
     private static volatile CrewGunStatusPacket last;
     private static long lastAt = Long.MIN_VALUE;
+    private static net.minecraft.world.level.Level lastWorld;
     private static int held;
     private static int seq;
     private static short fireSeq, ammoSeq;
@@ -133,7 +134,7 @@ public final class CrewGunView {
     @Nullable
     public static boolean statusFresh() {
         Minecraft mc = Minecraft.getInstance();
-        return last != null && mc.level != null && mc.level.getGameTime() >= lastAt && mc.level.getGameTime() - lastAt <= STATUS_FRESH;
+        return last != null && mc.level != null && mc.level==lastWorld && mc.level.getGameTime() >= lastAt && mc.level.getGameTime() - lastAt <= STATUS_FRESH;
     }
 
     public static CrewGunStatusPacket status() {
@@ -238,8 +239,11 @@ public final class CrewGunView {
     /** From the status packet (main thread). */
     public static void onStatus(CrewGunStatusPacket p) {
         Minecraft mc = Minecraft.getInstance();
+        if(mc.level==null || mc.player==null || !(mc.player.getVehicle() instanceof CrewSeatEntity seat) || seat.seatCell()==null)return;
+        var ship=VsPhysics.shipAt(mc.level,seat.seatCell());if(ship==null || VsPhysics.shipId(ship)!=p.shipId)return;
         if(last==null || last.weaponEpoch!=p.weaponEpoch) attackBlocked=mc.options.keyAttack.isDown();
         last = p;
+        lastWorld=mc.level;
         lastAt = mc.level == null ? 0 : mc.level.getGameTime();
         if (active && p.state != CrewGunRules.GUN && p.state != CrewGunRules.IDLE) close(mc, "crew.radaraddon.gun_state." + p.state);
     }
@@ -859,6 +863,7 @@ public final class CrewGunView {
         thirdAim = null;
         camBefore = null;
         last = null;
+        lastWorld=null;
         held = 0;
         seq = 0;                                                // the server forgets the old sequence too (8.3 M3)
         optics = null;                                          // CREW-P3S

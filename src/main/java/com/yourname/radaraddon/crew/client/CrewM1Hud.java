@@ -143,15 +143,7 @@ public final class CrewM1Hud {
 
     /** P3's lines, small, bottom right outside the field: rounds aboard, loading, why it would not fire. */
     static void info(GuiGraphics g, Minecraft mc, CrewGunStatusPacket s, int w, int h) {
-        Font f = mc.font;
-        String kind = (s.flags & CrewGunStatusPacket.F_HE) != 0 ? "HE" : "AP";
-        Component[] lines = {
-                Component.translatable("crew.radaraddon.gun_hud_rounds", kind, s.ap, s.he, s.carts),
-                Component.translatable(com.yourname.radaraddon.crew.CrewSightRules.loadKey(com.yourname.radaraddon.crew.CrewSightRules.loadLine((s.flags & CrewGunStatusPacket.F_LOADED) != 0, s.reason))),
-                CrewGunView.manual() ? Component.translatable("crew.radaraddon.scope_hud_manual", String.format(java.util.Locale.ROOT, "%.2f", CrewGunView.sensitivity()))
-                        : Component.translatable("crew.radaraddon.scope_hud_mouse"),
-                s.state == CrewGunRules.IDLE || s.reason != CrewGunRules.R_NONE ? Component.translatable("crew.radaraddon.gun_why." + s.reason) : null};
-        corner(g, f, lines);
+        CrewCombatHud.footer(g,CrewGunView.manual()?Component.translatable("crew.radaraddon.scope_hud_manual",String.format(java.util.Locale.ROOT,"%.2f",CrewGunView.sensitivity())):Component.translatable("crew.radaraddon.scope_hud_mouse"),0);
     }
 
     /**
