@@ -42,6 +42,8 @@ public final class CrewGunKeys {
     public static final KeyMapping DESIGNATE = new KeyMapping("key.radaraddon.crew_designate", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_G,
             "key.categories.radaraddon");
 
+    public static final KeyMapping RADAR = new KeyMapping("key.radaraddon.crew_radar", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_Y, "key.categories.radaraddon");
+
     @SubscribeEvent
     public static void register(RegisterKeyMappingsEvent e) {
         e.register(VIEW);
@@ -51,5 +53,6 @@ public final class CrewGunKeys {
         e.register(THERMAL);
         e.register(LAST_RETURN);
         e.register(DESIGNATE);
+        e.register(RADAR);
     }
 }

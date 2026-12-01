@@ -1,5 +1,6 @@
 import com.yourname.radaraddon.crew.CrewAmmoSelectPacket;
 import com.yourname.radaraddon.crew.CrewGunStatusPacket;
+import com.yourname.radaraddon.crew.CrewRadarPacket;
 import io.netty.buffer.Unpooled;
 import net.minecraft.network.FriendlyByteBuf;
 
@@ -14,16 +15,22 @@ public final class CrewAmmoPacketsTest {
             if (p.ship() != 9876543210L || p.choice() != choice || buf.isReadable()) throw new AssertionError("selection round trip");
             buf.release(); checks++;
         }
-        for (int flags = 0; flags < 256; flags++) {
+        for(long ship:new long[]{0,1,-1,9876543210L}) {
+            FriendlyByteBuf b=new FriendlyByteBuf(Unpooled.buffer());
+            CrewRadarPacket.encode(new CrewRadarPacket(ship),b);
+            if(CrewRadarPacket.decode(b).ship()!=ship || b.isReadable()) throw new AssertionError("radar packet");
+            b.release(); checks++;
+        }
+        for (int controls=0;controls<8;controls++) for (int flags = 0; flags < 256; flags++) {
             for (boolean designate : new boolean[]{false, true}) {
                 for (boolean enabled : new boolean[]{false, true}) {
                     FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
                     var p = new CrewGunStatusPacket(84L, (byte) 5, (byte) flags, (short) 12, (short) 7, (short) 19,
-                            1, 2, 3, (byte) 0, designate, 40, 50, 60, enabled);
+                            1, 2, 3, (byte) 0, designate, 40, 50, 60, enabled,(byte)controls);
                     CrewGunStatusPacket.encode(p, buf);
                     var q = CrewGunStatusPacket.decode(buf);
                     if (q.shipId != 84L || q.flags != (byte) flags || q.ap != 12 || q.he != 7 || q.carts != 19
-                            || q.ammoSelection != enabled || q.designated != designate || buf.isReadable()
+                            || q.controls!=controls || q.ammoSelection != enabled || q.designated != designate || buf.isReadable()
                             || designate && (q.dx != 40 || q.dy != 50 || q.dz != 60)) throw new AssertionError("status round trip " + flags);
                     buf.release(); checks++;
                 }

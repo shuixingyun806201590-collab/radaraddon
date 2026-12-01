@@ -145,6 +145,11 @@ public final class ContraptionRackAccess {
 	}
 
 	public static void collectOn(AbstractContraptionEntity ace, List<LaserPodRackScan.Slot> out) {
+		collectOn(ace,out,false);
+	}
+
+	/** Crew elevation drives can also trigger the assembled AA launcher through fireAaHit. */
+	public static void collectOn(AbstractContraptionEntity ace, List<LaserPodRackScan.Slot> out, boolean includeAa) {
 		if (ace == null || out == null || !ace.isAlive()) {
 			return;
 		}
@@ -170,7 +175,7 @@ public final class ContraptionRackAccess {
 			}
 			BlockEntity be = c.presentBlockEntities.get(local);
 			LaserPodRackScan.Slot slot = LaserPodRackScan.classify(info.state(), original, be);
-			if (slot == null || slot.kind() == 21) {
+			if (slot == null || slot.kind() == 21 && !includeAa) {
 				seen.remove(original.asLong());
 				continue;
 			}

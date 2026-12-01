@@ -42,6 +42,23 @@ public final class TurretAssembler {
 	}
 
 	public static TurretAssembly assemble(ServerLevel level, BlockPos ring) {
+        List<com.simibubi.create.content.contraptions.bearing.MechanicalBearingBlockEntity> started = List.of();
+        try {
+            TurretSearchContraption preflight = new TurretSearchContraption(ring);
+            if (preflight.search(level)) started = TurretBearings.prepare(level, ring, preflight.worldPositions());
+            TurretAssembly result = assembleBody(level, ring);
+            if (!result.ok()) TurretBearings.rollback(started);
+            return result;
+        } catch (AssemblyException | IllegalArgumentException ex) {
+            TurretBearings.rollback(started);
+            return TurretAssembly.failed(Component.literal(ex.getMessage() == null ? "Invalid turret bearing structure" : ex.getMessage()));
+        } catch (RuntimeException ex) {
+            TurretBearings.rollback(started);
+            throw ex;
+        }
+    }
+
+    private static TurretAssembly assembleBody(ServerLevel level, BlockPos ring) {
 		TurretSearchContraption search = new TurretSearchContraption(ring);
 		try {
 			if (!search.search(level)) {
@@ -67,7 +84,7 @@ public final class TurretAssembler {
 			(level.getBlockState(p).is(TurretRegistry.LIVE) ? live : taken).add(p.immutable());
 		}
 		TurretContraption part = new TurretContraption();
-		if (!part.fillFromWorld(level, pivot, taken)) {
+		if (!part.fillFromWorld(level, pivot, taken) && live.isEmpty()) {
 			return TurretAssembly.failed(msg(live.isEmpty() ? "no_structure" : "live_only"));
 		}
 		Set<BlockPos> all = new HashSet<>(world);

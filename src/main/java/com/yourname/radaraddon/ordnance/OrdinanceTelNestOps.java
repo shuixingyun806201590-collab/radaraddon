@@ -2321,6 +2321,11 @@ public final class OrdinanceTelNestOps {
 			}
 			if (p instanceof ControlledContraptionEntity nested) {
 				sphereBounds(nested);
+				if (retainedController(nested) != null) {
+					// Its real BE already advanced this angle. Never run a second servo on the retained child.
+					followSeat(host, nested);
+					continue;
+				}
 				OrdinanceTelNestControl ctrl = controlFor(nested, tel.getBlockPos());
 				if (!ctrl.boom() && boomLevel(nested)) {
 					// made before its host was known (client spawn order): it is a boom level after all
@@ -2980,11 +2985,67 @@ public final class OrdinanceTelNestOps {
 		return new OrdinanceTelNestHub(kind, worldPos, localPos, face, nbt);
 	}
 
+    /** Retained turret bearings use their real controller; only their spatial frame is nested. */
+    public static final String LIVE_BEARING = "TurretLiveBearing";
+    public static void carryLiveBearing(AbstractContraptionEntity parent, ControlledContraptionEntity child, BlockPos controller, Direction face) {
+        if (parent == null || child == null || parent.getContraption() == null) return;
+        child.getPersistentData().putLong(LIVE_BEARING, controller.asLong());
+        BlockPos connected=controller.relative(face).subtract(parent.getContraption().anchor);
+        SEAT.put(child,connected);
+        child.getPersistentData().putLong(NBT_SEAT,connected.asLong());
+        rememberNest(parent.getContraption(), child.getUUID(), controller.subtract(parent.getContraption().anchor), face);
+        followSeat(parent, child);
+        if (child.getVehicle() != parent) child.startRiding(parent, true);
+        followSeat(parent, child);
+    }
+    public static void releaseLiveBearing(ControlledContraptionEntity child) {
+        if (child == null) return;
+        if (child.getVehicle() instanceof AbstractContraptionEntity parent) {
+            var m = subs(parent.getContraption());
+            if (m != null) m.remove(child.getUUID());
+        }
+        child.stopRiding();
+        SEAT.remove(child); TEL.remove(child); RESTORED.remove(child);
+        child.getPersistentData().remove(NBT_SEAT);
+        child.getPersistentData().remove(LIVE_BEARING);
+    }
+
+    /** Also recovers on clients whose initial spawn preceded the parent's assembly packet. */
+    @Nullable
+    private static IControlContraption retainedController(ControlledContraptionEntity child) {
+        BlockPos at=null;
+        if(child.getPersistentData().contains(LIVE_BEARING)) at=BlockPos.of(child.getPersistentData().getLong(LIVE_BEARING));
+        else if(child.getContraption() instanceof BearingContraption bc && bc.getFacing()!=null)
+            at=bc.anchor.relative(bc.getFacing().getOpposite());
+        if(at==null) return null;
+        var be=ExistingBlockEntities.get(child.level(),at);
+        if(!com.yourname.radaraddon.turret.TurretBearings.supported(be) || !(be instanceof IControlContraption ctrl)) return null;
+        var state=be.getBlockState();
+        if(!child.getPersistentData().contains(LIVE_BEARING) && (!state.hasProperty(com.yourname.radaraddon.turret.TurretRegistry.CARRIED)
+                || !state.getValue(com.yourname.radaraddon.turret.TurretRegistry.CARRIED))) return null;
+        child.getPersistentData().putLong(LIVE_BEARING,at.asLong());
+        if(child.getVehicle() instanceof AbstractContraptionEntity parent && parent.getContraption()!=null) {
+            BlockPos seat=child.getContraption().anchor.subtract(parent.getContraption().anchor);
+            SEAT.put(child,seat);
+            child.getPersistentData().putLong(NBT_SEAT,seat.asLong());
+        }
+        TEL.remove(child);
+        return ctrl;
+    }
+
 	@Nullable
 	public static IControlContraption telController(Object entity) {
 		if (!(entity instanceof ControlledContraptionEntity cce)) {
 			return null;
 		}
+        IControlContraption retained=retainedController(cce);
+        if(retained!=null) return retained;
+        if (cce.getPersistentData().contains(LIVE_BEARING)) {
+            BlockPos at = BlockPos.of(cce.getPersistentData().getLong(LIVE_BEARING));
+            var be = com.yourname.radaraddon.world.ExistingBlockEntities.get(cce.level(), at);
+            if (be instanceof IControlContraption ctrl) return ctrl;
+            return controlFor(cce, at); // parked until its retained controller's chunk is available
+        }
 		OrdinanceTelNestControl mapped = TEL.get(cce);
 		if (mapped != null) {
 			return mapped;
@@ -3025,6 +3086,7 @@ public final class OrdinanceTelNestOps {
 		if (!(parent instanceof AbstractContraptionEntity ace) || ace.getContraption() == null) {
 			return false;
 		}
+        if(passenger instanceof ControlledContraptionEntity child && retainedController(child)!=null) return true;
 		if (passenger instanceof Entity e && ace.getContraption().getBearingPosOf(e.getUUID()) != null) {
 			return true;
 		}
@@ -3039,6 +3101,7 @@ public final class OrdinanceTelNestOps {
 		if (!(entity instanceof Entity e) || !(e.getVehicle() instanceof AbstractContraptionEntity parent)) {
 			return false;
 		}
+        if(e instanceof ControlledContraptionEntity child && retainedController(child)!=null) return true;
 		if (hasSeat(e)) {
 			return true;
 		}
@@ -3252,6 +3315,7 @@ public final class OrdinanceTelNestOps {
 		if (passenger == null || compound == null) {
 			return;
 		}
+        if (passenger.getPersistentData().contains(LIVE_BEARING)) compound.putLong(LIVE_BEARING, passenger.getPersistentData().getLong(LIVE_BEARING));
 		BlockPos local = SEAT.get(passenger);
 		if (local == null && passenger.getPersistentData().contains(NBT_SEAT)) {
 			local = BlockPos.of(passenger.getPersistentData().getLong(NBT_SEAT));
@@ -3269,6 +3333,7 @@ public final class OrdinanceTelNestOps {
 		if (passenger == null || compound == null) {
 			return;
 		}
+        if (compound.contains(LIVE_BEARING)) passenger.getPersistentData().putLong(LIVE_BEARING, compound.getLong(LIVE_BEARING));
 		if (compound.contains(NBT_SERVO)) {
 			CompoundTag servo = compound.getCompound(NBT_SERVO);
 			OrdinanceTelNestControl ctrl = TEL.get(passenger);

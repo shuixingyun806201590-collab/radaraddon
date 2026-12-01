@@ -3580,5 +3580,14 @@
   "crew.radaraddon.ammo_he": "HE",
   "crew.radaraddon.ammo_choose": "Select ammunition",
   "crew.radaraddon.ammo_locked_short": "Ramming locked · Fire to unlock",
-  "crew.radaraddon.ammo_locked": "Ramming has begun. Fire the round before changing ammunition."
+  "crew.radaraddon.ammo_locked": "Ramming has begun. Fire the round before changing ammunition.",
+  "block.radaraddon.turret_elevation": "Turret Elevation Drive",
+  "block.radaraddon.turret_elevation.tooltip": "Mount sideways on a turret; glue launchers to its front. Crew controls elevation. Keep each bearing structure separate.",
+  "key.radaraddon.crew_radar": "Crew Radar Power",
+  "crew.radaraddon.radar_on": "Crew radar: on",
+  "crew.radaraddon.radar_off": "Crew radar: off",
+  "crew.radaraddon.rack_rounds": "Mounted rounds: %s",
+  "crew.radaraddon.radar_key": "[%s] Radar %s",
+  "crew.radaraddon.on": "ON",
+  "crew.radaraddon.off": "OFF"
 }

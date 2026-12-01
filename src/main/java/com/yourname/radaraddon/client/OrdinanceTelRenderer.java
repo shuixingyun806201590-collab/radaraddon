@@ -25,6 +25,19 @@ public class OrdinanceTelRenderer implements BlockEntityRenderer<OrdinanceTelBlo
 	@Override
 	public void render(OrdinanceTelBlockEntity be, float partialTicks, PoseStack ms,
 			MultiBufferSource bufferSource, int light, int overlay) {
+        ms.pushPose();
+        try {
+            double[] turn=com.yourname.radaraddon.turret.TurretFrames.renderTurn(be.getLevel(),be.getBlockPos(),partialTicks);
+            if(turn!=null) {
+                ms.translate(turn[0],turn[1],turn[2]);
+                ms.mulPose(com.mojang.math.Axis.YP.rotationDegrees((float)-turn[3]));
+                ms.translate(-turn[0],-turn[1],-turn[2]);
+            }
+            renderTurned(be,partialTicks,ms,bufferSource,light,overlay);
+        } finally { ms.popPose(); }
+    }
+
+    private void renderTurned(OrdinanceTelBlockEntity be,float partialTicks,PoseStack ms,MultiBufferSource bufferSource,int light,int overlay) {
 		if (be.getLevel() == null || be.isRemoved()) {
 			return;
 		}

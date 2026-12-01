@@ -277,6 +277,10 @@ public final class CrewGunView {
             return;
         }
         boolean seated = mc.player.getVehicle() instanceof CrewSeatEntity;
+        boolean radarPress=false;
+        while(CrewGunKeys.RADAR.consumeClick()) radarPress=true;
+        if(radarPress && seated && mc.screen==null && statusFresh() && (last.controls & CrewGunStatusPacket.C_RADAR)!=0)
+            com.yourname.radaraddon.crew.CrewNetwork.sendToServer(new com.yourname.radaraddon.crew.CrewRadarPacket(last.shipId));
         if (!seated) {
             if (active) close(mc, null);
             if (third) setThird(mc, false);
@@ -301,11 +305,12 @@ public final class CrewGunView {
         boolean want = CrewSightRules.thirdPerson(true, active, mc.screen != null, !mc.options.getCameraType().isFirstPerson(),
                 fresh ? st.state : -1, fresh && (st.flags & CrewGunStatusPacket.F_SIGHT) != 0)
                 && CrewGunnerCam.canOwn(mc)
-                && ((CrewSeatEntity) mc.player.getVehicle()).seatRole() == com.yourname.radaraddon.crew.CrewSeatAssign.ROLE_GUNNER;   // user 11-24: gunner only                     // user 11-24: only with our own orbit camera (not the vanilla one over the head)
+                && (((CrewSeatEntity) mc.player.getVehicle()).seatRole() == com.yourname.radaraddon.crew.CrewSeatAssign.ROLE_GUNNER
+                    || fresh && (st.controls & CrewGunStatusPacket.C_RACK)!=0 && ((CrewSeatEntity)mc.player.getVehicle()).seatRole()==com.yourname.radaraddon.crew.CrewSeatAssign.ROLE_COMMANDER);   // user 11-24: gunner only                     // user 11-24: only with our own orbit camera (not the vanilla one over the head)
         if (want != third) setThird(mc, want);
         if (third) thirdAim = aimUnderCentre(mc);
         boolean control = active() || thirdPerson();
-        while (CrewGunKeys.AMMO.consumeClick()) if (control) ammoSeq++;
+        while (CrewGunKeys.AMMO.consumeClick()) if (control && st != null && st.ammoSelection) ammoSeq++;
         m1Keys(mc);
         while (CrewGunKeys.AIM_MODE.consumeClick()) if (control) setManual(mc, !manual);
         if (control && manual) steer(mc);

@@ -26,5 +26,6 @@ public final class TurretTrunnionClient {
 	@SubscribeEvent
 	public static void onRegisterRenderers(EntityRenderersEvent.RegisterRenderers event) {
 		event.registerBlockEntityRenderer(TurretRegistry.TRUNNION_BE.get(), TurretTrunnionRenderer::new);
+        event.registerBlockEntityRenderer(TurretRegistry.ELEVATION_BE.get(), OrdinanceTelRenderer::new);
 	}
 }

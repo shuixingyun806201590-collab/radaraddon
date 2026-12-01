@@ -125,6 +125,8 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 
 	// ---- state ----------------------------------------------------------------------------------------------------------
 
+    public boolean crewAutomatic() { return crewAutomatic; }
+
 	public boolean active() {
 		return active;
 	}
@@ -359,6 +361,8 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 			partId = o.part();
 			glue = o.glue();
 			live = o.live();
+            TurretFrames.track(this);
+            TurretBearings.tick(this);
 			servo = freshServo();
 			follow = null;
 			bound = new WeakReference<>(null);
@@ -396,6 +400,7 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 	private void putBack(ServerLevel sl, boolean force, @Nullable ServerPlayer player) {
 		TurretAssembly o;
 		try {
+            TurretBearings.disassemble(this);
 			for (TurretTrunnionBlockEntity t : trunnions()) {
 				t.disassembleGun();   // P2: the guns first, as built
 			}
@@ -525,6 +530,7 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 				return;
 			}
 			try {
+                TurretBearings.disassemble(this);
 				for (TurretTrunnionBlockEntity t : trunnions()) {
 					t.disassembleGun();
 				}
@@ -647,6 +653,7 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 		if (power <= 0.0 && !ringGone) {
 			return false;
 		}
+		TurretBearings.disassemble(this);
 		for (TurretTrunnionBlockEntity t : trunnions()) {
 			t.disassembleGun();
 		}
@@ -1007,6 +1014,7 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 			e.beforePose();
 			e.setPose(Vec3.atLowerCornerOf(TurretAssembler.pivot(worldPosition)), rotation(s.value(0)));
 		}
+        TurretBearings.tick(this);
 		if (!live.isEmpty()) {
 			TurretFrames.track(this);
 		}
@@ -1033,6 +1041,7 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 
 	/** P2: every gun of the turret is level and at rest (the turret is only put back then). */
 	private boolean gunsLevel() {
+        if (!TurretBearings.level(this)) return false;
 		for (TurretTrunnionBlockEntity t : trunnions()) {
 			if (t.running() && (t.elevating() || Math.abs(t.pitch()) > 1.0e-6)) {
 				return false;

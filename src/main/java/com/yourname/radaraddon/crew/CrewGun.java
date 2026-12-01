@@ -426,16 +426,17 @@ public final class CrewGun {
             if (resend) sendLase(shipId, s, any.player().server, false);
         }
         int gunner = gunnerKind(any.level(), any.seat());
+        boolean staffed = gunner != GUNNER_NONE || b.directCrewControl() && cands.stream().anyMatch(c -> c.role()==CrewSeatAssign.ROLE_GUNNER || c.role()==CrewSeatAssign.ROLE_COMMANDER);
         s.gunnerKind = gunner;
         s.ctlSeen = ctl != null;
         // CREW-DES-1 (user 11-24): a designation counts the commander as a player at the gun; an empty gunner's seat is his to hold
-        int state = CrewDesignateRules.state(present, owner, gunner != GUNNER_NONE, ctl != null, gunner == GUNNER_PLAYER, s.designate != null);
+        int state = CrewDesignateRules.state(present, owner, staffed, ctl != null, gunner == GUNNER_PLAYER, s.designate != null);
         if (s.designate != null) {                                            // does the designation still stand
             String drop = designateDrop(s, cands, state, ctl, now);
             if (drop != null) {
                 CrewSeats.log("gun ship %d: designate dropped - %s", shipId, drop);
                 s.clearDesignate();
-                state = CrewGunRules.decide(present, owner, gunner != GUNNER_NONE, ctl != null, gunner == GUNNER_PLAYER);
+                state = CrewGunRules.decide(present, owner, staffed, ctl != null, gunner == GUNNER_PLAYER);
             }
         }
         if (state == CrewDesignateRules.CMD_HELD && s.lastState != CrewDesignateRules.CMD_HELD)
@@ -674,7 +675,8 @@ public final class CrewGun {
                     (short) Math.min(rounds[1], Short.MAX_VALUE), (short) Math.min(rounds[2], Short.MAX_VALUE),
                     (float) off.x, (float) off.y, (float) off.z, (byte) why, s.designate != null,
                     s.designate == null ? 0 : s.designate.x, s.designate == null ? 0 : s.designate.y, s.designate == null ? 0 : s.designate.z,
-                    s.level != null && s.ship != null && b.supportsAmmoSelection(s.level, s.ship));
+                    s.level != null && s.ship != null && b.supportsAmmoSelection(s.level, s.ship),
+                    (byte)((b.directCrewControl()?CrewGunStatusPacket.C_RACK:0) | (s.level!=null && s.ship!=null?CrewRadar.flags(s.level,s.ship):0)));
             CrewNetwork.CHANNEL.send(PacketDistributor.PLAYER.with(c::player), pkt);
         }
     }

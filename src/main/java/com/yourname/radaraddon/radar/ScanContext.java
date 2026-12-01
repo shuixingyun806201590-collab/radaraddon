@@ -164,7 +164,7 @@ public final class ScanContext {
         float aEff = 1f;
         if (ant != null) {
             antPos = ant.getBlockPos();
-            dish = true;
+            dish = ant.crewOperational();
             feedOk = ant.hasFeed();
             aperture = ant.apertureBlocks();
             physHalf = ant.searchHalfDeg(be.getRadarBand());
@@ -224,7 +224,7 @@ public final class ScanContext {
         if (ant != null) {
             origin = ant.hasFeed() ? ant.feedWorldPos() : VsShipCache.getBlockWorldPos(level, ant.getBlockPos());
             antPos = ant.getBlockPos();
-            dish = true;
+            dish = ant.crewOperational();
             feedOk = ant.hasFeed();
             aperture = ant.apertureBlocks();
             physHalf = ant.searchHalfDeg(be.getRadarBand());
@@ -361,7 +361,7 @@ public final class ScanContext {
         if (ant != null) {
             origin = ant.hasFeed() ? ant.feedWorldPos() : VsShipCache.getBlockWorldPos(level, ant.getBlockPos());
             antPos = ant.getBlockPos();
-            dish = true;
+            dish = ant.crewOperational();
             feedOk = ant.hasFeed();
             aperture = ant.apertureBlocks();
             if (feedOk) {

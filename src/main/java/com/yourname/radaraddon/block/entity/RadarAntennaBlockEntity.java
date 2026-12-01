@@ -111,12 +111,31 @@ public class RadarAntennaBlockEntity extends MechanicalBearingBlockEntity {
         this(RadarAddonMod.RADAR_ANTENNA_ENTITY.get(), pos, state);
     }
 
+    private boolean crewRadarOn = true;
+    public boolean crewRadarOn() { return crewRadarOn; }
+    public com.yourname.radaraddon.turret.TurretRingBlockEntity crewCarrier() {
+        var ring = com.yourname.radaraddon.turret.TurretFrames.ringAt(level, worldPosition);
+        return ring != null && ring.crewAutomatic() ? ring : null;
+    }
+    public boolean crewOperational() { var ring=crewCarrier(); return ring==null || crewRadarOn && !ring.stowing(); }
+    private long crewSwitchAt=Long.MIN_VALUE/2;
+    public long crewSwitchAt() { return crewSwitchAt; }
+    public void setCrewRadarOn(boolean on) { crewRadarOn=on; crewSwitchAt=level==null?0:level.getGameTime();
+        if(!on && level instanceof net.minecraft.server.level.ServerLevel sl) for(var console:linkConsoles()) {
+            com.yourname.radaraddon.radar.SensorHalt.haltRadar(sl,console);
+            var be=com.yourname.radaraddon.world.ExistingBlockEntities.get(sl,console);
+            if(be instanceof TrackingRadarBlockEntity track) track.unlock();
+        }
+        setChanged(); sendData(); }
+    @Override public float getSpeed() { return crewCarrier()!=null ? (crewOperational()?16f:0f) : super.getSpeed(); }
+    @Override public float calculateStressApplied() { if(crewCarrier()!=null) { lastStressApplied=0; return 0; } return super.calculateStressApplied(); }
+
     public float beamHalfDeg() {
         return beamHalfDeg;
     }
 
     public boolean hasFeed() {
-        return feedOk && movedContraption != null && movedContraption.isAlive();
+        return crewOperational() && feedOk && movedContraption != null && movedContraption.isAlive();
     }
 
     public int apertureBlocks() {
@@ -190,6 +209,10 @@ public class RadarAntennaBlockEntity extends MechanicalBearingBlockEntity {
         try {
             Vec3 local = new Vec3(feedLocal.getX() + 0.5, feedLocal.getY() + 0.5, feedLocal.getZ() + 0.5);
             Vec3 w = movedContraption.toGlobalVector(local, 0f);
+            if(crewCarrier()!=null && w!=null && com.yourname.radaraddon.vs2.VsPhysics.isShipyardBlock(level,BlockPos.containing(w))) {
+                Object ship=com.yourname.radaraddon.vs2.VsPhysics.shipAt(level,worldPosition);
+                if(ship!=null) w=com.yourname.radaraddon.vs2.VsPhysics.pointToWorld(ship,w,false);
+            }
             // VS 船上 Create 有时仍吐船坞坐标；和碟心差太远就当变换失败。
             if (w != null && (dish == null || w.distanceToSqr(dish) <= 512.0 * 512.0)) {
                 return w;
@@ -201,9 +224,12 @@ public class RadarAntennaBlockEntity extends MechanicalBearingBlockEntity {
 
     private Vec3 dishWorldCenter() {
         if (level == null) return Vec3.atCenterOf(worldPosition);
-        if (level instanceof net.minecraft.server.level.ServerLevel sl) {
-            return VsShipCache.getBlockWorldPos(sl, worldPosition);
+        if (crewCarrier()!=null) {
+            var p=com.yourname.radaraddon.turret.TurretFrames.point(level,worldPosition,Vec3.atCenterOf(worldPosition),1);
+            var ship=com.yourname.radaraddon.vs2.VsPhysics.shipAt(level,worldPosition);
+            return ship==null?p:com.yourname.radaraddon.vs2.VsPhysics.pointToWorld(ship,p,false);
         }
+        if (level instanceof net.minecraft.server.level.ServerLevel sl) return VsShipCache.getBlockWorldPos(sl, worldPosition);
         return Vec3.atCenterOf(worldPosition);
     }
 
@@ -564,31 +590,15 @@ public class RadarAntennaBlockEntity extends MechanicalBearingBlockEntity {
      * 舰船偏航时不能直接拿世界方位去盯，否则天线和 PPI 会对不上。
      */
     public float headingToward(Vec3 worldTarget) {
-        if (level == null || worldTarget == null) {
-            return (float) ScanContext.normalizeAngle(headingDeg());
-        }
-        if (VS2ReflectionHelper.isVS2Present()) {
-            Object ship = VS2ReflectionHelper.getShipManagingPos(level, worldPosition);
-            if (ship != null) {
-                Vec3 local = VS2ReflectionHelper.worldPosToShipyard(ship, worldTarget.x, worldTarget.y, worldTarget.z);
-                if (local != null) {
-                    Vec3 here = Vec3.atCenterOf(worldPosition);
-                    return (float) ScanContext.normalizeAngle(
-                            Math.toDegrees(Math.atan2(local.z - here.z, local.x - here.x)));
-                }
-            }
-        }
-        Vec3 hereWorld = Vec3.atCenterOf(worldPosition);
-        if (VS2ReflectionHelper.isVS2Present()) {
-            Object ship = VS2ReflectionHelper.getShipManagingPos(level, worldPosition);
-            if (ship != null) {
-                Vec3 w = VS2ReflectionHelper.shipyardPosToWorld(ship,
-                        worldPosition.getX() + 0.5, worldPosition.getY() + 0.5, worldPosition.getZ() + 0.5);
-                if (w != null) hereWorld = w;
-            }
-        }
-        Vec3 to = worldTarget.subtract(hereWorld);
-        return (float) ScanContext.normalizeAngle(Math.toDegrees(Math.atan2(to.z, to.x)));
+        if(level==null || worldTarget==null) return (float)ScanContext.normalizeAngle(headingDeg());
+        Vec3 origin=dishWorldCenter();
+        if(origin==null) return (float)ScanContext.normalizeAngle(headingDeg());
+        Vec3 to=worldTarget.subtract(origin);
+        Object ship=com.yourname.radaraddon.vs2.VsPhysics.shipAt(level,worldPosition);
+        if(ship!=null) to=com.yourname.radaraddon.vs2.VsPhysics.directionToLocal(ship,to,false);
+        if(to==null) return (float)ScanContext.normalizeAngle(headingDeg());
+        to=com.yourname.radaraddon.turret.TurretFrames.directionToBuilt(level,worldPosition,to,1);
+        return (float)ScanContext.normalizeAngle(Math.toDegrees(Math.atan2(to.z,to.x)));
     }
 
     /**
@@ -654,23 +664,10 @@ public class RadarAntennaBlockEntity extends MechanicalBearingBlockEntity {
     }
 
     public Vec3 viewVectorWorldAt(float bearingAngle) {
-        Vec3 local = viewVectorAt(bearingAngle);
-        if (level == null || !VS2ReflectionHelper.isVS2Present()) return local;
-        Object ship = VS2ReflectionHelper.getShipManagingPos(level, worldPosition);
-        if (ship == null) return local;
-        Vec3 a = VS2ReflectionHelper.shipyardPosToWorld(ship,
-                worldPosition.getX() + 0.5, worldPosition.getY() + 0.5, worldPosition.getZ() + 0.5);
-        Vec3 b = VS2ReflectionHelper.shipyardPosToWorld(ship,
-                worldPosition.getX() + 0.5 + local.x,
-                worldPosition.getY() + 0.5 + local.y,
-                worldPosition.getZ() + 0.5 + local.z);
-        if (a != null && b != null) {
-            Vec3 w = b.subtract(a);
-            if (w.lengthSqr() > 1e-8) return w.normalize();
-        }
-        Vec3 w = VS2ReflectionHelper.transformDirectionToWorld(ship, local);
-        if (w != null && w.lengthSqr() > 1e-8) return w.normalize();
-        return local;
+        Vec3 local = com.yourname.radaraddon.turret.TurretFrames.direction(level,worldPosition,viewVectorAt(bearingAngle),1);
+        Object ship=level==null?null:com.yourname.radaraddon.vs2.VsPhysics.shipAt(level,worldPosition);
+        Vec3 world=ship==null?local:com.yourname.radaraddon.vs2.VsPhysics.directionToWorld(ship,local,false);
+        return world==null || world.lengthSqr()<1e-8?local:world.normalize();
     }
 
     /**
@@ -736,21 +733,12 @@ public class RadarAntennaBlockEntity extends MechanicalBearingBlockEntity {
 
     /** PPI/TWS 世界方位 → 碟面船坞伺服角。 */
     public float headingFromWorldAzimuth(double worldAzimuthDeg) {
-        double world = ScanContext.normalizeAngle(worldAzimuthDeg);
-        if (level == null || !VS2ReflectionHelper.isVS2Present()) {
-            return (float) world;
-        }
-        Object ship = VS2ReflectionHelper.getShipManagingPos(level, worldPosition);
-        if (ship == null) return (float) world;
-        Vec3 a = VS2ReflectionHelper.shipyardPosToWorld(ship,
-                worldPosition.getX() + 0.5, worldPosition.getY() + 0.5, worldPosition.getZ() + 0.5);
-        if (a == null) return (float) world;
-        Vec3 b = a.add(ScanContext.headingToDir(world));
-        Vec3 localB = VS2ReflectionHelper.worldPosToShipyard(ship, b.x, b.y, b.z);
-        if (localB == null) return (float) world;
-        Vec3 here = Vec3.atCenterOf(worldPosition);
-        return (float) ScanContext.normalizeAngle(
-                Math.toDegrees(Math.atan2(localB.z - here.z, localB.x - here.x)));
+        Vec3 dir=ScanContext.headingToDir(ScanContext.normalizeAngle(worldAzimuthDeg));
+        Object ship=level==null?null:com.yourname.radaraddon.vs2.VsPhysics.shipAt(level,worldPosition);
+        if(ship!=null) dir=com.yourname.radaraddon.vs2.VsPhysics.directionToLocal(ship,dir,false);
+        if(dir==null) return (float)worldAzimuthDeg;
+        dir=com.yourname.radaraddon.turret.TurretFrames.directionToBuilt(level,worldPosition,dir,1);
+        return (float)ScanContext.normalizeAngle(Math.toDegrees(Math.atan2(dir.z,dir.x)));
     }
 
     public double headingFromBearing(float bearingAngle) {
@@ -771,6 +759,10 @@ public class RadarAntennaBlockEntity extends MechanicalBearingBlockEntity {
 
     @Override
     public float getAngularSpeed() {
+        var ring = crewCarrier();
+        if (ring != null && ring.stowing()) return Mth.clamp(-Mth.wrapDegrees(angle), -6f, 6f);
+        if (!crewOperational()) return 0f;
+        if (ring != null && (activeDrive()==Drive.IDLE || activeDrive()==Drive.SPIN)) return RadarAntennaMotion.SPIN_DEG_PER_TICK;
         Drive mode = activeDrive();
         if (mode == Drive.IDLE) {
             if (isRunning() && Math.abs(getSpeed()) > 0.001f) {
@@ -877,6 +869,8 @@ public class RadarAntennaBlockEntity extends MechanicalBearingBlockEntity {
 
     @Override
     public void tick() {
+        if (level == null || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) return;
+        if (crewCarrier()!=null) assembleNextTick=false;
         if (level != null && !level.isClientSide) {
             expireStare();
             long gt = level.getGameTime();
@@ -1011,6 +1005,7 @@ public class RadarAntennaBlockEntity extends MechanicalBearingBlockEntity {
 
     @Override
     public void write(CompoundTag tag, boolean clientPacket) {
+        tag.putBoolean("CrewRadarOn",crewRadarOn);
         super.write(tag, clientPacket);
         tag.putFloat("BeamHalf", beamHalfDeg);
         tag.putString("Drive", drive.name());
@@ -1057,6 +1052,7 @@ public class RadarAntennaBlockEntity extends MechanicalBearingBlockEntity {
 
     @Override
     protected void read(CompoundTag tag, boolean clientPacket) {
+        crewRadarOn=!tag.contains("CrewRadarOn") || tag.getBoolean("CrewRadarOn");
         super.read(tag, clientPacket);
         if (tag.contains("BeamHalf")) {
             beamHalfDeg = Mth.clamp(tag.getFloat("BeamHalf"), 10.0f, 180.0f);

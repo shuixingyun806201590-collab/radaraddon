@@ -3641,5 +3641,14 @@
   "crew.radaraddon.ammo_he": "高爆弹",
   "crew.radaraddon.ammo_choose": "选择弹种",
   "crew.radaraddon.ammo_locked_short": "已推弹 · 发射后解锁",
-  "crew.radaraddon.ammo_locked": "炮弹已开始推入，发射后才能切换弹种"
+  "crew.radaraddon.ammo_locked": "炮弹已开始推入，发射后才能切换弹种",
+  "block.radaraddon.turret_elevation": "炮塔高低机",
+  "block.radaraddon.turret_elevation.tooltip": "侧向安装于炮塔；朝向面粘接挂架结构，车组控制俯仰。各转轴之间不要跨级粘胶。",
+  "key.radaraddon.crew_radar": "车组雷达电源",
+  "crew.radaraddon.radar_on": "车组雷达：开机",
+  "crew.radaraddon.radar_off": "车组雷达：关机",
+  "crew.radaraddon.rack_rounds": "挂架备弹：%s",
+  "crew.radaraddon.radar_key": "[%s] 雷达 %s",
+  "crew.radaraddon.on": "开",
+  "crew.radaraddon.off": "关"
 }

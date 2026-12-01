@@ -115,7 +115,7 @@ public final class CrewGunHud {
             line(g, f, Component.translatable("crew.radaraddon.scope_hud_zero", zero, String.format(java.util.Locale.ROOT, "%.1f", CrewGunView.zoom())),
                     cx, left, y - 22, WHITE);
         }
-        line(g, f, Component.translatable("crew.radaraddon.gun_hud_rounds", kind, s.ap, s.he, s.carts), cx, left, y, WHITE);
+        line(g, f, (s.controls & CrewGunStatusPacket.C_RACK)!=0?Component.translatable("crew.radaraddon.rack_rounds",s.ap):Component.translatable("crew.radaraddon.gun_hud_rounds", kind, s.ap, s.he, s.carts), cx, left, y, WHITE);
         line(g, f, Component.translatable(com.yourname.radaraddon.crew.CrewSightRules.loadKey(com.yourname.radaraddon.crew.CrewSightRules.loadLine((s.flags & CrewGunStatusPacket.F_LOADED) != 0, s.reason))),
                 cx, left, y + 11, (s.flags & CrewGunStatusPacket.F_LOADED) != 0 ? GREEN : WHITE);
         double r = range(mc);

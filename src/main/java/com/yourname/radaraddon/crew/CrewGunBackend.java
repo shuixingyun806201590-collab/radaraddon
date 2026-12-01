@@ -16,6 +16,7 @@ import org.jetbrains.annotations.Nullable;
 public interface CrewGunBackend {
     /** The vehicle has a gun this back end can lay (assembled). Read-only. */
     boolean present(ServerLevel level, Object ship);
+    default boolean directCrewControl() { return false; }
 
     /**
      * Who else holds the gun: CrewGunRules.OWNER_FREE / OWNER_AI (our AI - a player gunner may take it, user 11-18 Q9) /

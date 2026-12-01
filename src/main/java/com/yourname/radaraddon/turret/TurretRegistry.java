@@ -66,6 +66,10 @@ public final class TurretRegistry {
 	public static final net.minecraft.world.level.block.state.properties.BooleanProperty CARRIED =
 			net.minecraft.world.level.block.state.properties.BooleanProperty.create("carried");
 
+    public static final RegistryObject<Block> ELEVATION = BLOCKS.register("turret_elevation", TurretElevationBlock::new);
+    public static final RegistryObject<Item> ELEVATION_ITEM = ITEMS.register("turret_elevation", () -> new BlockItem(ELEVATION.get(), new Item.Properties()));
+    public static final RegistryObject<BlockEntityType<TurretElevationBlockEntity>> ELEVATION_BE = BES.register("turret_elevation", () -> BlockEntityType.Builder.of(TurretElevationBlockEntity::new, ELEVATION.get()).build(null));
+
 	private TurretRegistry() {}
 
 	public static void register(IEventBus bus) {

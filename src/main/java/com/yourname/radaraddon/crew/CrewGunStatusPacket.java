@@ -22,6 +22,8 @@ public final class CrewGunStatusPacket {
     /** CREW-DES-1 (protocol 6): the commander's designated point (world), when {@link #designated}. */
     public final boolean designated;
     public final boolean ammoSelection;
+    public final byte controls;
+    public static final int C_RACK=1, C_RADAR=2, C_RADAR_ON=4;
     public final double dx, dy, dz;
 
     /**
@@ -42,6 +44,12 @@ public final class CrewGunStatusPacket {
 
     public CrewGunStatusPacket(long shipId, byte state, byte flags, short ap, short he, short carts, float sx, float sy, float sz, byte reason,
                                boolean designated, double dx, double dy, double dz, boolean ammoSelection) {
+        this(shipId,state,flags,ap,he,carts,sx,sy,sz,reason,designated,dx,dy,dz,ammoSelection,(byte)0);
+    }
+
+    public CrewGunStatusPacket(long shipId, byte state, byte flags, short ap, short he, short carts, float sx, float sy, float sz, byte reason,
+                               boolean designated, double dx, double dy, double dz, boolean ammoSelection, byte controls) {
+        this.controls=controls;
         this.ammoSelection = ammoSelection;
         this.designated = designated;
         this.dx = dx;
@@ -70,6 +78,7 @@ public final class CrewGunStatusPacket {
         b.writeFloat(p.sy);
         b.writeFloat(p.sz);
         b.writeByte(p.reason);
+        b.writeByte(p.controls);
         b.writeBoolean(p.ammoSelection);
         b.writeBoolean(p.designated);
         if (p.designated) {
@@ -85,10 +94,11 @@ public final class CrewGunStatusPacket {
         short ap = b.readShort(), he = b.readShort(), carts = b.readShort();
         float sx = b.readFloat(), sy = b.readFloat(), sz = b.readFloat();
         byte reason = b.readByte();
+        byte controls=b.readByte();
         boolean selection = b.readBoolean();
         boolean des = b.readBoolean();
-        return des ? new CrewGunStatusPacket(id, state, flags, ap, he, carts, sx, sy, sz, reason, true, b.readDouble(), b.readDouble(), b.readDouble(), selection)
-                : new CrewGunStatusPacket(id, state, flags, ap, he, carts, sx, sy, sz, reason, false, 0, 0, 0, selection);
+        return des ? new CrewGunStatusPacket(id, state, flags, ap, he, carts, sx, sy, sz, reason, true, b.readDouble(), b.readDouble(), b.readDouble(), selection, controls)
+                : new CrewGunStatusPacket(id, state, flags, ap, he, carts, sx, sy, sz, reason, false, 0, 0, 0, selection, controls);
     }
 
     public static void handle(CrewGunStatusPacket p, Supplier<NetworkEvent.Context> ctx) {

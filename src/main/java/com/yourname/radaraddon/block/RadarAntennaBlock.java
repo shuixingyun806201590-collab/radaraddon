@@ -20,7 +20,18 @@ import java.util.List;
 public class RadarAntennaBlock extends MechanicalBearingBlock {
 
     public RadarAntennaBlock(Properties properties) {
-        super(properties);
+        super(properties.dynamicShape());
+        registerDefaultState(defaultBlockState().setValue(com.yourname.radaraddon.turret.TurretRegistry.CARRIED,false));
+    }
+
+    @Override protected void createBlockStateDefinition(net.minecraft.world.level.block.state.StateDefinition.Builder<net.minecraft.world.level.block.Block, net.minecraft.world.level.block.state.BlockState> b) { super.createBlockStateDefinition(b); b.add(com.yourname.radaraddon.turret.TurretRegistry.CARRIED); }
+    @Override public net.minecraft.world.level.block.RenderShape getRenderShape(net.minecraft.world.level.block.state.BlockState s) { return s.getValue(com.yourname.radaraddon.turret.TurretRegistry.CARRIED) ? net.minecraft.world.level.block.RenderShape.INVISIBLE : super.getRenderShape(s); }
+    @Override public net.minecraft.world.phys.shapes.VoxelShape getCollisionShape(net.minecraft.world.level.block.state.BlockState s, BlockGetter l, net.minecraft.core.BlockPos p, net.minecraft.world.phys.shapes.CollisionContext c) { return com.yourname.radaraddon.turret.TurretFrames.live(l,p) ? net.minecraft.world.phys.shapes.Shapes.empty() : super.getCollisionShape(s,l,p,c); }
+    @Override public net.minecraft.world.phys.shapes.VoxelShape getShape(net.minecraft.world.level.block.state.BlockState s, BlockGetter l, net.minecraft.core.BlockPos p, net.minecraft.world.phys.shapes.CollisionContext c) { return com.yourname.radaraddon.turret.TurretFrames.live(l,p) ? net.minecraft.world.phys.shapes.Shapes.empty() : super.getShape(s,l,p,c); }
+
+    @Override public net.minecraft.world.InteractionResult use(net.minecraft.world.level.block.state.BlockState s,net.minecraft.world.level.Level l,net.minecraft.core.BlockPos p,net.minecraft.world.entity.player.Player player,net.minecraft.world.InteractionHand hand,net.minecraft.world.phys.BlockHitResult hit) {
+        if(com.yourname.radaraddon.turret.TurretFrames.ringAt(l,p)!=null) return net.minecraft.world.InteractionResult.sidedSuccess(l.isClientSide());
+        return super.use(s,l,p,player,hand,hit);
     }
 
     @Override

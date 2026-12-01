@@ -21,6 +21,8 @@
     "radaraddon:aps_type_2_green",
     "radaraddon:aps_type_2_sand",
     "radaraddon:aps_type_3_green",
-    "radaraddon:aps_type_3_sand"
+    "radaraddon:aps_type_3_sand",
+    "radaraddon:turret_elevation",
+    "radaraddon:radar_antenna"
   ]
 }
