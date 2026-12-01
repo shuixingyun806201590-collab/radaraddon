@@ -192,19 +192,49 @@ public final class CrewGun {
         s.weaponDirty=true;
     }
 
-    /** Exact selected mount and weapon epoch; sensor controls remain bound to a real crew seat. */
-    public static boolean opticalAccess(ServerPlayer p,long vehicle,long epoch,BlockPos mount) {
+    /** Shared seat/vehicle check. Read-only pages do not take control or create a sensor session. */
+    private static CrewGunSession weaponSession(ServerPlayer p,long vehicle,long epoch,boolean control) {
         if(p==null || !p.isAlive() || p.isSpectator() || !VsPhysics.isLiveLevel(p.serverLevel())
             || !(p.getVehicle() instanceof CrewSeatEntity seat) || seat.seatPos()==null
-            || (seat.seatRole()!=CrewSeatAssign.ROLE_GUNNER && seat.seatRole()!=CrewSeatAssign.ROLE_COMMANDER))return false;
+            || (seat.seatRole()!=CrewSeatAssign.ROLE_GUNNER && seat.seatRole()!=CrewSeatAssign.ROLE_COMMANDER))return null;
         var level=p.serverLevel();var ship=VsPhysics.shipAt(level,seat.seatPos());var s=SESSIONS.get(vehicle);
         if(!level.hasChunkAt(seat.seatPos()) || !(level.getBlockState(seat.seatPos()).getBlock() instanceof CrewSeatBlock block)
-            || (block.role()!=CrewSeatAssign.ROLE_GUNNER && block.role()!=CrewSeatAssign.ROLE_COMMANDER))return false;
+            || (block.role()!=CrewSeatAssign.ROLE_GUNNER && block.role()!=CrewSeatAssign.ROLE_COMMANDER))return null;
         if(ship==null || VsPhysics.shipId(ship)!=vehicle || s==null || s.level!=level || s.weaponEpoch!=epoch
-            || !s.taking || !CrewDesignateRules.holds(s.lastState) || CrewCampaignUnits.campaignUnit(level,vehicle)
-            || s.backend.owner(level,ship)>CrewGunRules.OWNER_AI || !s.backend.present(level,ship))return false;
-        if(s.controller!=null && s.active && !s.controller.equals(p.getUUID()))return false;
-        return mount!=null && mount.equals(s.backend.primaryWeapon().heldMount(level,ship));
+            || CrewCampaignUnits.campaignUnit(level,vehicle))return null;
+        if(control && (!s.taking || !CrewDesignateRules.holds(s.lastState)
+            || s.controller!=null && s.active && !s.controller.equals(p.getUUID())))return null;
+        return s;
+    }
+    /** EO still owns only the primary physical weapon. */
+    public static boolean opticalAccess(ServerPlayer p,long vehicle,long epoch,BlockPos mount) {
+        var s=weaponSession(p,vehicle,epoch,true);
+        return s!=null && s.backend.owner(s.level,s.ship)<=CrewGunRules.OWNER_AI && s.backend.present(s.level,s.ship)
+            && mount!=null && mount.equals(s.backend.primaryWeapon().heldMount(s.level,s.ship));
+    }
+    /** Independent IR/ARM heads must belong to the actual held group, never a pending selection intent. */
+    public static boolean seekerAccess(ServerPlayer p,long vehicle,long epoch,BlockPos source) {
+        var s=weaponSession(p,vehicle,epoch,true);if(s==null || source==null)return false;
+        for(var m:s.weapons.boundAt(s.backend,source)) {
+            var b=m.backend();
+            if(source.equals(m.position()) && source.equals(b.heldMount(s.level,s.ship))
+                && b.present(s.level,s.ship) && b.owner(s.level,s.ship)<=CrewGunRules.OWNER_AI)return true;
+        }
+        return false;
+    }
+    static boolean primarySensor(ServerLevel level,long vehicle,long epoch,BlockPos source) {
+        var s=SESSIONS.get(vehicle);
+        return s!=null && s.level==level && s.weaponEpoch==epoch && source!=null
+            && source.equals(s.backend.primaryWeapon().heldMount(level,s.ship));
+    }
+    public static void weaponMember(ServerPlayer p,CrewWeaponMemberPacket request) {
+        if(request.action()<CrewWeaponMemberPacket.QUERY || request.action()>CrewWeaponMemberPacket.ARM_CLEAR)return;
+        var s=weaponSession(p,request.ship(),request.epoch(),false);if(s==null)return;
+        long now=s.level.getGameTime();if(s.weaponRequestAt.getOrDefault(p.getUUID(),Long.MIN_VALUE)==now)return;
+        s.weaponRequestAt.put(p.getUUID(),now);
+        boolean control=weaponSession(p,request.ship(),request.epoch(),true)!=null
+            && s.backend.owner(s.level,s.ship)<=CrewGunRules.OWNER_AI && s.backend.present(s.level,s.ship);
+        CrewWeaponMembers.handle(p,s,request,control);
     }
 
     static void weaponToolsChanged(long vehicle) { var s=SESSIONS.get(vehicle);if(s!=null)s.weaponDirty=true; }
@@ -220,7 +250,7 @@ public final class CrewGun {
     }
     /** The authorized world sight line is a pointing cue, never a target or a sensor capture. */
     static Vec3 sensorDirection(ServerPlayer p,long vehicle,long epoch,BlockPos mount) {
-        if(!opticalAccess(p,vehicle,epoch,mount))return null;
+        if(!seekerAccess(p,vehicle,epoch,mount))return null;
         var last=INTENTS.get(p.getUUID());long now=p.serverLevel().getGameTime();
         if(last==null||last.shipId()!=vehicle||!last.intent().view()||!last.intent().valid()
             ||now<last.at()||now-last.at()>CrewGunRules.INTENT_FRESH)return null;

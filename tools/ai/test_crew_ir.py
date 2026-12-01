@@ -60,6 +60,8 @@ stub(P+'crew/CrewGun','''import net.minecraft.core.BlockPos;import net.minecraft
  public class CrewGun {public static ServerPlayer operator;public static boolean allowed=true,held=true;public static long epoch=8;public static BlockPos selected;
  public static final java.util.Map<java.util.UUID,CrewGunLast> INTENTS=new java.util.HashMap<>();
  public static boolean opticalAccess(ServerPlayer p,long vehicle,long e,BlockPos source){return p!=null&&allowed&&e==epoch&&source.equals(selected)&&p.serverLevel().ship==vehicle;}
+ public static boolean seekerAccess(ServerPlayer p,long v,long e,BlockPos source){return opticalAccess(p,v,e,source);}
+ public static boolean primarySensor(ServerLevel l,long v,long e,BlockPos source){return true;}
  public static ServerPlayer mountOperator(ServerLevel l,BlockPos p){return held?operator:null;}public static boolean crewHolds(ServerLevel l,BlockPos p){return held;}
  public static void weaponToolsChanged(long s){}
  '''+sensor+'}')
@@ -163,7 +165,7 @@ public class CrewIrTest {
 }'''
 
 def main():
-    names=['crew/CrewIrService','crew/CrewIrSession','crew/CrewIrLaunchScope','crew/CrewIrStatePacket','crew/CrewOpticalFrame','crew/CrewGunIntent','crew/CrewGunLast',
+    names=['crew/CrewIrService','crew/CrewIrSession','crew/CrewWeaponSensorState','crew/CrewIrLaunchScope','crew/CrewIrStatePacket','crew/CrewOpticalFrame','crew/CrewGunIntent','crew/CrewGunLast',
            'fleet/FleetRackKinds','airborne/PendingPgBind','guidance/aam/IrCaptureKey','guidance/aam/IrCaptureRules','guidance/aam/IrCaptureDetail','guidance/aam/IrLaunchReceipt']
     names+=['guidance/ir/'+n for n in ['IrRackSeeker','IrRackJudge','IrRackView','IrRackSeekerState','IrSeekerState','IrSeekerStep','IrSeekerLogic','IrSeekerSpec','IrCue','IrHeatSource']]
     files={n:(SRC/(n+'.java')).read_text(encoding='utf-8') for n in names};files['crew/CrewIrTest']=TEST

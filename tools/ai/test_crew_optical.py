@@ -111,8 +111,8 @@ stub(P+'crew/CrewSeatAssign','public class CrewSeatAssign {public static final i
 stub(P+'crew/CrewCampaignUnits','public class CrewCampaignUnits {public static boolean campaign;public static boolean campaignUnit(Object l,long id){return campaign;}}')
 stub(P+'crew/CrewGunRules','public class CrewGunRules {public static final int OWNER_AI=1;}')
 stub(P+'crew/CrewDesignateRules','public class CrewDesignateRules {public static boolean holds(int s){return s==1;}}')
-stub(P+'crew/CrewGunSession','''public class CrewGunSession {public net.minecraft.server.level.ServerLevel level;public long weaponEpoch=8;public boolean taking=true,active;public int lastState=1;public java.util.UUID controller;public CrewGunBackend backend;}''')
-authority=method((JAVA/(P+'crew/CrewGun.java')).read_text(encoding='utf-8'),'public static boolean opticalAccess(')
+stub(P+'crew/CrewGunSession','''public class CrewGunSession {public net.minecraft.server.level.ServerLevel level;public Object ship=1L;public long weaponEpoch=8;public boolean taking=true,active;public int lastState=1;public java.util.UUID controller;public CrewGunBackend backend;}''')
+authority='\n'.join(method((JAVA/(P+'crew/CrewGun.java')).read_text(encoding='utf-8'),key) for key in ['private static CrewGunSession weaponSession(','public static boolean opticalAccess('])
 stub(P+'crew/CrewGun', '''import net.minecraft.core.BlockPos;import net.minecraft.server.level.*;import com.yourname.radaraddon.vs2.VsPhysics;
  public class CrewGun {public static final java.util.Map<Long,CrewGunSession> SESSIONS=new java.util.HashMap<>();public static ServerPlayer operator;
  public static ServerPlayer mountOperator(ServerLevel l,BlockPos p){return operator;}

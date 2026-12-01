@@ -3801,5 +3801,18 @@
   "crew.radaraddon.arm_kind.3": "干扰源",
   "crew.radaraddon.arm_hud": "反辐射 [%s]：%s",
   "crew.radaraddon.arm_count": "视场内显示 %s 个辐射源",
-  "crew.radaraddon.arm_help": "仅显示测得方向；关机后短暂保持最后测得点"
+  "crew.radaraddon.arm_help": "仅显示测得方向；关机后短暂保持最后测得点",
+  "crew.radaraddon.weapon_members": "组内武器与导引头",
+  "crew.radaraddon.weapon_members_short": "组内状态",
+  "crew.radaraddon.member_ir_off": "关闭红外搜索",
+  "crew.radaraddon.member_ir_on": "开启红外搜索",
+  "crew.radaraddon.member_cycle": "选择辐射源",
+  "crew.radaraddon.member_clear": "清除",
+  "crew.radaraddon.member_pending": "发射准备中 · 已锁定设置",
+  "crew.radaraddon.member_ready": "可以发射",
+  "crew.radaraddon.member_ammo_unknown": "备弹：未知",
+  "crew.radaraddon.member_ammo": "备弹：%s",
+  "crew.radaraddon.member_ammo_types": "可用：穿甲 %s · 高爆 %s · 发射药 %s",
+  "crew.radaraddon.member_unknown": "状态未知",
+  "crew.radaraddon.member_shared": "车内共享弹药"
 }

@@ -3740,5 +3740,18 @@
   "crew.radaraddon.arm_kind.3": "Jammer",
   "crew.radaraddon.arm_hud": "ARM [%s]: %s",
   "crew.radaraddon.arm_count": "%s emitters displayed in field of view",
-  "crew.radaraddon.arm_help": "Measured bearings only; silent sources retain the last fix briefly"
+  "crew.radaraddon.arm_help": "Measured bearings only; silent sources retain the last fix briefly",
+  "crew.radaraddon.weapon_members": "Group weapons and seekers",
+  "crew.radaraddon.weapon_members_short": "Members",
+  "crew.radaraddon.member_ir_off": "IR off",
+  "crew.radaraddon.member_ir_on": "IR on",
+  "crew.radaraddon.member_cycle": "Next source",
+  "crew.radaraddon.member_clear": "Clear",
+  "crew.radaraddon.member_pending": "Launch pending · settings locked",
+  "crew.radaraddon.member_ready": "Ready",
+  "crew.radaraddon.member_ammo_unknown": "Ammunition: unknown",
+  "crew.radaraddon.member_ammo": "Ammunition: %s",
+  "crew.radaraddon.member_ammo_types": "Available: AP %s · HE %s · Charges %s",
+  "crew.radaraddon.member_unknown": "State unknown",
+  "crew.radaraddon.member_shared": "Shared vehicle inventory"
 }

@@ -39,6 +39,8 @@ stub('net/minecraft/world/entity/Entity','''public class Entity {
 stub(P+'crew/CrewGun','''public class CrewGun {
  public static net.minecraft.server.level.ServerPlayer operator;public static boolean allowed=true,held=true;public static long epoch=8;public static net.minecraft.core.BlockPos selected;
  public static boolean opticalAccess(net.minecraft.server.level.ServerPlayer p,long v,long e,net.minecraft.core.BlockPos source){return p!=null&&allowed&&e==epoch&&source.equals(selected)&&p.serverLevel().ship==v;}
+ public static boolean seekerAccess(net.minecraft.server.level.ServerPlayer p,long v,long e,net.minecraft.core.BlockPos source){return opticalAccess(p,v,e,source);}
+ public static boolean primarySensor(net.minecraft.server.level.ServerLevel l,long v,long e,net.minecraft.core.BlockPos source){return true;}
  public static net.minecraft.server.level.ServerPlayer mountOperator(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p){return held?operator:null;}
  public static boolean crewHolds(Object l,Object p){return held;}public static void weaponToolsChanged(long s){}
  public static void armAction(net.minecraft.server.level.ServerPlayer p,CrewArmActionPacket r){}
@@ -155,7 +157,7 @@ public class CrewArmTest {
 }'''
 
 def main():
- names=['crew/'+n for n in ['CrewArmService','CrewArmHead','CrewArmContact','CrewArmSession','CrewArmCue','CrewArmLaunch','CrewArmLaunchScope','CrewArmBearing','CrewArmStatePacket','CrewArmActionPacket','CrewOpticalFrame']]
+ names=['crew/'+n for n in ['CrewWeaponSensorState','CrewArmService','CrewArmHead','CrewArmContact','CrewArmSession','CrewArmCue','CrewArmLaunch','CrewArmLaunchScope','CrewArmBearing','CrewArmStatePacket','CrewArmActionPacket','CrewOpticalFrame']]
  names+=['fleet/FleetRackKinds','guidance/RadiatingEmitterEntry','guidance/RadiatingEmitterKind']
  files={P+n+'.java':(SRC/(n+'.java')).read_text(encoding='utf-8') for n in names};files[P+'crew/CrewArmTest.java']=TEST
  cp=CP_FILE.read_text(encoding='utf-8').strip()

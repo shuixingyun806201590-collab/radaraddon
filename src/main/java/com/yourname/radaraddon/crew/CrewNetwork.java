@@ -32,7 +32,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
  * Changing a packet's fields / ids / meaning on either side raises the protocol. Top-level.
  */
 public final class CrewNetwork {
-    private static final String PROTOCOL = "19"; // ARM actions/picture ids 20/21; tool masks and actions are VarInts (bit 256); next free id 22
+    private static final String PROTOCOL = "20"; // Per-member controls/page ids 22/23; independent group IR/ARM heads; next free id 24
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation("radaraddon", "crew"), () -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals);
     private static boolean ready;
@@ -86,6 +86,10 @@ public final class CrewNetwork {
                 CrewArmActionPacket::handle, java.util.Optional.of(NetworkDirection.PLAY_TO_SERVER));
         CHANNEL.registerMessage(21, CrewArmStatePacket.class, CrewArmStatePacket::encode, CrewArmStatePacket::decode,
                 CrewArmStatePacket::handle, java.util.Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(22, CrewWeaponMemberPacket.class, CrewWeaponMemberPacket::encode, CrewWeaponMemberPacket::decode,
+                CrewWeaponMemberPacket::handle, java.util.Optional.of(NetworkDirection.PLAY_TO_SERVER));
+        CHANNEL.registerMessage(23, CrewWeaponMemberPagePacket.class, CrewWeaponMemberPagePacket::encode, CrewWeaponMemberPagePacket::decode,
+                CrewWeaponMemberPagePacket::handle, java.util.Optional.of(NetworkDirection.PLAY_TO_CLIENT));
     }
 
     public static void sendToServer(Object pkt) {

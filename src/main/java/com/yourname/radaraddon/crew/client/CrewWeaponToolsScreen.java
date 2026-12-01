@@ -25,6 +25,9 @@ public final class CrewWeaponToolsScreen extends Screen {
                 else { CrewWeaponsClient.tool(action);if(action==CrewWeaponTools.OPTICAL)minecraft.setScreen(null); }
             }).bounds(x,top+44+row*24,buttonWidth,22).build()));
         }
+        addRenderableWidget(Button.builder(Component.translatable("crew.radaraddon.weapon_members"),b->{
+            if(data!=null)minecraft.setScreen(new CrewWeaponMembersScreen(ship,data.epoch()));
+        }).bounds(left+8,top+164,panelWidth-16,22).build());
         addRenderableWidget(Button.builder(Component.translatable("gui.back"),b->onClose()).bounds(left+8,top+206,panelWidth-16,20).build());
         refresh();CrewWeaponsClient.request(CrewWeaponPacket.QUERY,"",data==null?0:data.page());
     }

@@ -33,7 +33,7 @@ public final class CrewIrService {
     private static boolean live(CrewIrSession s) {
         if(!VsPhysics.isLiveLevel(s.level)||s.level.getGameTime()<s.updated)return false;
         var p=s.level.getServer().getPlayerList().getPlayer(s.operator);
-        if(p==null||p.serverLevel()!=s.level||!CrewGun.opticalAccess(p,s.vehicle,s.epoch,s.mount.position()))return false;
+        if(p==null||p.serverLevel()!=s.level||!CrewGun.seekerAccess(p,s.vehicle,s.epoch,s.mount.position()))return false;
         var state=s.mount.state();var slot=s.mount.opticalSlot();
         return state!=null&&state.getBlock()==s.physical&&slot!=null&&slot.loaded()&&slot.count()>0&&slot.kind()==s.kind;
     }
@@ -46,13 +46,18 @@ public final class CrewIrService {
         long now=s.level.getGameTime();return v!=null&&v.captured()&&now>=v.tick&&now-v.tick<=IrRackSeeker.FRESH_TICKS;
     }
     public static boolean ready(ServerLevel level,BlockPos source) { var s=get(level,source);return s!=null&&fresh(s,s.view); }
+    public static CrewWeaponSensorState indication(ServerLevel level,BlockPos source) {
+        var s=get(level,source);int code=s==null?IrCaptureRules.NONE:statusCode(s);
+        return new CrewWeaponSensorState(CrewWeaponSensorState.IR,s!=null,code,
+            s!=null&&code!=IrCaptureRules.STALE&&s.view!=null?(float)s.view.signal:0,0);
+    }
     public static void toggle(ServerPlayer p,long vehicle,long epoch,CrewRackTarget mount) {
-        if(mount==null||!mount.ir()||mount.irFrame()==null||!CrewGun.opticalAccess(p,vehicle,epoch,mount.position()))return;
+        if(mount==null||!mount.ir()||mount.irFrame()==null||!CrewGun.seekerAccess(p,vehicle,epoch,mount.position()))return;
         var level=p.serverLevel();var map=WORLDS.computeIfAbsent(level,k->new HashMap<>());var old=get(level,mount.position());
         if(old!=null&&!old.operator.equals(p.getUUID()))return;
         if(old!=null) { map.remove(mount.position());publish(old,false); }
         else {
-            for(var it=map.values().iterator();it.hasNext();) { var s=it.next();if(s.operator.equals(p.getUUID())) { publish(s,false);it.remove(); } }
+            for(var it=map.values().iterator();it.hasNext();) { var s=it.next();if(!live(s)) { publish(s,false);it.remove(); } }
             var s=new CrewIrSession(p,vehicle,epoch,mount);map.put(mount.position(),s);observe(s);publish(s,true);
         }
         CrewGun.weaponToolsChanged(vehicle);
@@ -87,7 +92,7 @@ public final class CrewIrService {
         var map=WORLDS.get(s.level);if(map==null||map.get(s.mount.position())!=s)return;
         map.remove(s.mount.position());publish(s,false);
         // The next rail has a different head, even when the round's kind is identical. Warm up a fresh native session.
-        if(s.mount.ir()&&CrewGun.opticalAccess(operator,s.vehicle,s.epoch,s.mount.position())) {
+        if(s.mount.ir()&&CrewGun.seekerAccess(operator,s.vehicle,s.epoch,s.mount.position())) {
             var next=new CrewIrSession(operator,s.vehicle,s.epoch,s.mount);map.put(s.mount.position(),next);observe(next);publish(next,true);
         }
         CrewGun.weaponToolsChanged(s.vehicle);
@@ -129,6 +134,7 @@ public final class CrewIrService {
         var v=s.view;boolean recent=v!=null&&s.level.getGameTime()>=v.tick&&s.level.getGameTime()-v.tick<=IrRackSeeker.FRESH_TICKS;
         int code=!on?IrCaptureRules.NONE:statusCode(s);
         s.publishedCode=code;
+        if(!CrewGun.primarySensor(s.level,s.vehicle,s.epoch,s.mount.position()))return;
         var packet=new CrewIrStatePacket(s.vehicle,s.epoch,on,code,recent?(float)v.signal:0,
             on&&recent&&s.frame!=null?s.frame.origin():null,on&&recent?v.axis:null);
         for(var p:s.level.players()) {
@@ -143,6 +149,13 @@ public final class CrewIrService {
         var map=WORLDS.get(level);if(map==null)return;
         for(var it=map.values().iterator();it.hasNext();) {
             var s=it.next();if(!live(s)) { publish(s,false);CrewGun.weaponToolsChanged(s.vehicle);it.remove();continue; }
+        }
+        // A denied native budget attempt is not an observation. Oldest real samples go first next time.
+        var heads=new ArrayList<>(map.values());
+        if(level.getGameTime()%IrRackSeeker.STEP_TICKS==0)
+            heads.sort(Comparator.comparingLong((CrewIrSession s)->s.view==null?Long.MIN_VALUE:s.view.tick)
+                .thenComparingLong(s->s.mount.position().asLong()));
+        for(var s:heads) {
             if(level.getGameTime()%IrRackSeeker.STEP_TICKS==0)observe(s);
             if(level.getGameTime()%4==0||statusCode(s)!=s.publishedCode)publish(s,true);
         }

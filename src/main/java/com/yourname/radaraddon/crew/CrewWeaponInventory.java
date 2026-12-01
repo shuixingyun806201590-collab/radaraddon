@@ -10,6 +10,8 @@ public final class CrewWeaponInventory {
     private List<String> activeIds=List.of();
     private CrewGunBackend active=CrewGunBackend.NONE;
     private List<CrewGunBackend> activeBindings=List.of();
+    private List<CrewWeaponMount> activeMounts=List.of();
+    private Map<net.minecraft.core.BlockPos,List<CrewWeaponMount>> activeSources=Map.of();
     private boolean sequential,activeSequential;
     private long scanAt=Long.MIN_VALUE/2;
     public List<CrewWeaponMount> mounts() { return List.copyOf(mounts.values()); }
@@ -29,17 +31,27 @@ public final class CrewWeaponInventory {
     }
     public CrewGunBackend selected(ServerLevel level,Object ship) {
         var ids=selection.active();
-        var children=ids.stream().map(mounts::get).filter(Objects::nonNull).map(CrewWeaponMount::backend).toList();
+        var selected=ids.stream().map(mounts::get).filter(Objects::nonNull).toList();
+        var children=selected.stream().map(CrewWeaponMount::backend).toList();
         if(!ids.equals(activeIds) || !children.equals(activeBindings) || sequential!=activeSequential) {
             activeIds=ids;
             activeBindings=children;activeSequential=sequential;
             active=children.isEmpty()?CrewGunBackend.NONE:children.size()==1?children.get(0):new CrewWeaponGroup(children,sequential);
         }
+        if(!selected.equals(activeMounts)) {
+            activeMounts=selected;
+            activeSources=selected.stream().collect(java.util.stream.Collectors.groupingBy(CrewWeaponMount::position));
+        }
         return active.present(level,ship)?active:CrewGunBackend.NONE;
+    }
+    /** Selection intents may change before the next takeover. Only expose the backend actually bound by CrewGun. */
+    public List<CrewWeaponMount> boundMounts(CrewGunBackend bound) { return bound==active?activeMounts:List.of(); }
+    public List<CrewWeaponMount> boundAt(CrewGunBackend bound,net.minecraft.core.BlockPos source) {
+        return bound==active?activeSources.getOrDefault(source,List.of()):List.of();
     }
     public void invalidate() { scanAt=Long.MIN_VALUE/2; }
     public void forget(long ship) {
         for(var mount:mounts.values()) mount.backend().forget(ship);
-        active.forget(ship); mounts.clear();active=CrewGunBackend.NONE;activeIds=List.of();activeBindings=List.of();
+        active.forget(ship); mounts.clear();active=CrewGunBackend.NONE;activeIds=List.of();activeBindings=List.of();activeMounts=List.of();activeSources=Map.of();
     }
 }
