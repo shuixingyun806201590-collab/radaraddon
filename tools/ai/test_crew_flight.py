@@ -65,6 +65,18 @@ stub(P+'crew/CrewGunRules','''public class CrewGunRules {public static final int
 stub(P+'crew/CrewAmmoStore','public class CrewAmmoStore {public static int[] counts(Object l,Object s,long n,boolean b){return new int[]{5,5,0};}}')
 stub(P+'crew/CrewSeats','public class CrewSeats {public static void log(Object...args){}}')
 stub(P+'crew/CrewOpticalStations','public class CrewOpticalStations {public static boolean controls(Object p,long ship,long epoch){return false;}}')
+# New exact vehicle sessions are a separate path; legacy regression keeps explicit authority/index/network boundaries.
+S['net/minecraft/world/entity/Entity.java']=S['net/minecraft/world/entity/Entity.java'].replace('public int id;', 'public java.util.UUID uuid=java.util.UUID.randomUUID();public net.minecraft.server.level.ServerLevel world;public java.util.UUID getUUID(){return uuid;}public net.minecraft.server.level.ServerLevel level(){return world;}public net.minecraft.world.phys.Vec3 position(){return new net.minecraft.world.phys.Vec3(x,y,z);}public int id;')
+S[P+'vs2/VsPhysics.java']=S[P+'vs2/VsPhysics.java'].replace('public static boolean isLiveLevel','public static net.minecraft.world.phys.Vec3 viewerPosition(net.minecraft.server.level.ServerPlayer p){return p.position();}public static boolean isLiveLevel')
+stub(P+'crew/CrewFlightAccess','public class CrewFlightAccess {public static boolean valid(net.minecraft.server.level.ServerPlayer p,long s,java.util.UUID g){return false;}}')
+stub(P+'munitions/ChaseableMunitions','public class ChaseableMunitions {public static boolean isChaseable(net.minecraft.world.entity.Entity e){return false;}}')
+stub(P+'crew/CrewFlightOrigins','public class CrewFlightOrigins {public static boolean belongs(net.minecraft.server.level.ServerLevel l,net.minecraft.world.entity.Entity e,long s){return false;}}')
+stub(P+'ActiveMissileIndex','public class ActiveMissileIndex {public static net.minecraft.world.entity.Entity resolve(net.minecraft.server.level.ServerLevel l,java.util.UUID u){return null;}}')
+stub(P+'flight/MunitionKinematics','public class MunitionKinematics {public static net.minecraft.world.phys.Vec3 worldPos(net.minecraft.world.entity.Entity e){return e.position();}public static net.minecraft.world.phys.Vec3 worldDelta(net.minecraft.world.entity.Entity e){return e.getDeltaMovement();}}')
+stub('net/minecraftforge/network/PacketDistributor','public class PacketDistributor {public static final PacketDistributor PLAYER=new PacketDistributor();public Object with(java.util.function.Supplier<?> s){return s.get();}}')
+stub(P+'crew/CrewNetwork','public class CrewNetwork {public static final CrewNetwork CHANNEL=new CrewNetwork();public void send(Object p,Object m){throw new AssertionError("legacy session sent crew pose");}}')
+stub(P+'crew/CrewFlightPosePacket','public record CrewFlightPosePacket(long ship,long request,java.util.UUID id,com.yourname.radaraddon.network.MissileChaseStatePacket pose){}')
+
 gun=(JAVA/(P+'crew/CrewGun.java')).read_text(encoding='utf-8')
 methods='\n'.join(method(gun,k) for k in ['public static void selectAmmo(ServerPlayer p, long','private static int triggerAndAmmo('])
 viewers=gun[gun.index('List<CrewGunCand> viewers = new ArrayList<>();',gun.index('private static void step(')):gun.index('@Nullable CrewGunCand ctl = null;',gun.index('private static void step('))]

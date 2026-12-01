@@ -3788,5 +3788,15 @@
   "crew.radaraddon.visual.ammo": "AMMO",
   "crew.radaraddon.visual.radar": "RADAR",
   "crew.radaraddon.visual.ir": "IR",
-  "crew.radaraddon.visual.arm": "ARM"
+  "crew.radaraddon.visual.arm": "ARM",
+  "crew.radaraddon.flight_title": "Vehicle munitions in flight",
+  "crew.radaraddon.flight_short": "Flights",
+  "crew.radaraddon.flight_follow": "Follow",
+  "crew.radaraddon.flight_help": "Own rounds · Observe only · [ / ] Cycle · %s List",
+  "crew.radaraddon.flight_none": "No confirmed munitions in flight",
+  "crew.radaraddon.flight_unavailable": "This round is unavailable; list refreshed",
+  "crew.radaraddon.flight_telemetry": "%s m away · %s m/s",
+  "crew.radaraddon.flight_status.1": "Beyond camera range",
+  "crew.radaraddon.flight_status.2": "No chase camera for this round",
+  "crew.radaraddon.flight_view_hint": "%s · [ / ] Cycle · %s List"
 }

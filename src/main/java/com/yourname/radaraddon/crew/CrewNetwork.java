@@ -32,7 +32,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
  * Changing a packet's fields / ids / meaning on either side raises the protocol. Top-level.
  */
 public final class CrewNetwork {
-    private static final String PROTOCOL = "22"; // HUD adds confirmed native pending bit and world-bound client state; packet shapes/ids unchanged; next free id 24
+    private static final String PROTOCOL = "23"; // Vehicle flight page/entry/exact pose ids24..27; next free id28
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation("radaraddon", "crew"), () -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals);
     private static boolean ready;
@@ -90,6 +90,14 @@ public final class CrewNetwork {
                 CrewWeaponMemberPacket::handle, java.util.Optional.of(NetworkDirection.PLAY_TO_SERVER));
         CHANNEL.registerMessage(23, CrewWeaponMemberPagePacket.class, CrewWeaponMemberPagePacket::encode, CrewWeaponMemberPagePacket::decode,
                 CrewWeaponMemberPagePacket::handle, java.util.Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(24, CrewFlightPacket.class, CrewFlightPacket::encode, CrewFlightPacket::decode,
+                CrewFlightPacket::handle, java.util.Optional.of(NetworkDirection.PLAY_TO_SERVER));
+        CHANNEL.registerMessage(25, CrewFlightPagePacket.class, CrewFlightPagePacket::encode, CrewFlightPagePacket::decode,
+                CrewFlightPagePacket::handle, java.util.Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(26, CrewFlightEnterPacket.class, CrewFlightEnterPacket::encode, CrewFlightEnterPacket::decode,
+                CrewFlightEnterPacket::handle, java.util.Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(27, CrewFlightPosePacket.class, CrewFlightPosePacket::encode, CrewFlightPosePacket::decode,
+                CrewFlightPosePacket::handle, java.util.Optional.of(NetworkDirection.PLAY_TO_CLIENT));
     }
 
     public static void sendToServer(Object pkt) {

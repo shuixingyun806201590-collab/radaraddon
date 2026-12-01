@@ -74,6 +74,51 @@ public final class MissileChaseChunkSupport {
         tickOne(level, player, SESSIONS.get(player.getUUID()), true);
     }
 
+    /** Crew observation binds the original UUID, including virtual representations, without steering rights. */
+    public static boolean startExact(ServerLevel level,ServerPlayer player,Entity entity,long ship,UUID generation,long request) {
+        if(player==null || player.serverLevel()!=level || entity==null || entity.level()!=level || !entity.isAlive() || entity.isRemoved()
+            || !com.yourname.radaraddon.crew.CrewFlightAccess.valid(player,ship,generation)
+            || !com.yourname.radaraddon.crew.CrewFlightOrigins.belongs(level,entity,ship)
+            || !com.yourname.radaraddon.munitions.ChaseableMunitions.isChaseable(entity))return false;
+        Vec3 at=com.yourname.radaraddon.flight.MunitionKinematics.worldPos(entity);
+        if(at==null||!Double.isFinite(at.lengthSqr()))return false;
+        var next=new MissileChaseSession(level,entity.getId(),level.getGameTime(),at.x,at.y,at.z);
+        next.exactId=entity.getUUID();next.crewShip=ship;next.originGeneration=generation;next.flightRequest=request;
+        var previous=SESSIONS.put(player.getUUID(),next);
+        if(previous!=null&&previous.ticketPos!=null)dropChaseTicket(previous.level,previous.ticketPos);
+        player.getPersistentData().putBoolean("missile_chase_cam",true);
+        player.getPersistentData().putInt("missile_chase_eid",entity.getId());tickOne(level,player,next,true);
+        return SESSIONS.get(player.getUUID())==next;
+    }
+    public static UUID exactTarget(ServerPlayer player,long ship) {
+        var s=player==null?null:SESSIONS.get(player.getUUID());
+        return s!=null&&s.level==player.serverLevel()&&s.crewShip==ship?s.exactId:null;
+    }
+    /** An uncorrelated legacy start/pulse cannot replace a vehicle entry with a different entity ID. */
+    public static boolean exactPulse(ServerPlayer player,int entityId) {
+        var s=SESSIONS.get(player.getUUID());if(s==null||s.exactId==null)return false;
+        if(s.level!=player.serverLevel()||!com.yourname.radaraddon.crew.CrewFlightAccess.valid(player,s.crewShip,s.originGeneration)) {
+            sendState(player,s,MissileChaseStatePacket.dead());release(s.level,player.getUUID());return true;
+        }
+        if(entityId==s.entityId || entityId<0)s.lastClientPulse=s.level.getGameTime();
+        return true;
+    }
+    public static void crewPulse(ServerPlayer player,long ship,long request,UUID id,boolean stop) {
+        var s=SESSIONS.get(player.getUUID());
+        if(s==null||s.exactId==null||s.crewShip!=ship||s.flightRequest!=request)return;
+        if(stop){release(s.level,player.getUUID());return;}
+        if(!s.exactId.equals(id))return;
+        if(s.level!=player.serverLevel()||!com.yourname.radaraddon.crew.CrewFlightAccess.valid(player,ship,s.originGeneration)) {
+            sendState(player,s,MissileChaseStatePacket.dead());release(s.level,player.getUUID());return;
+        }
+        s.lastClientPulse=s.level.getGameTime();
+    }
+    private static void sendState(ServerPlayer player,MissileChaseSession s,MissileChaseStatePacket pose) {
+        if(s.exactId==null)RadarAddonNetwork.sendToClient(player,pose);
+        else com.yourname.radaraddon.crew.CrewNetwork.CHANNEL.send(net.minecraftforge.network.PacketDistributor.PLAYER.with(()->player),
+            new com.yourname.radaraddon.crew.CrewFlightPosePacket(s.crewShip,s.flightRequest,s.exactId,pose));
+    }
+
     /** 客户端心跳：只刷新存活计时；真正挂票在 tick。eid<0 仍续命。 */
     public static void clientPulse(ServerLevel level, ServerPlayer player, int entityId) {
         clientPulse(level, player, entityId,
@@ -99,7 +144,7 @@ public final class MissileChaseChunkSupport {
     public static void setSessionAim(java.util.UUID playerId, double dx, double dy, double dz) {
         if (playerId == null) return;
         MissileChaseSession s = SESSIONS.get(playerId);
-        if (s == null) return;
+        if (s == null || s.exactId!=null) return;
         s.hasAim = true;
         s.aimDx = dx;
         s.aimDy = dy;
@@ -115,7 +160,7 @@ public final class MissileChaseChunkSupport {
             if (s.level != level || s.entityId != entityId) continue;
             ServerPlayer player = level.getServer().getPlayerList().getPlayer(en.getKey());
             if (player != null) {
-                RadarAddonNetwork.sendToClient(player, MissileChaseStatePacket.dead());
+                sendState(player,s,MissileChaseStatePacket.dead());
                 player.getPersistentData().putBoolean("missile_chase_cam", false);
                 player.getPersistentData().remove("missile_chase_eid");
             }
@@ -162,7 +207,7 @@ public final class MissileChaseChunkSupport {
             if(player!=null) {
                 player.getPersistentData().putBoolean("missile_chase_cam",false);
                 player.getPersistentData().remove("missile_chase_eid");
-                RadarAddonNetwork.sendToClient(player,MissileChaseStatePacket.dead());
+                sendState(player,s,MissileChaseStatePacket.dead());
             }
             it.remove();
         }
@@ -183,7 +228,7 @@ public final class MissileChaseChunkSupport {
                 if(player!=null) {
                     player.getPersistentData().putBoolean("missile_chase_cam",false);
                     player.getPersistentData().remove("missile_chase_eid");
-                    RadarAddonNetwork.sendToClient(player,MissileChaseStatePacket.dead());
+                    sendState(player,en.getValue(),MissileChaseStatePacket.dead());
                 }
                 it.remove();
                 continue;
@@ -195,7 +240,7 @@ public final class MissileChaseChunkSupport {
                 }
                 player.getPersistentData().putBoolean("missile_chase_cam", false);
                 player.getPersistentData().remove("missile_chase_eid");
-                RadarAddonNetwork.sendToClient(player, MissileChaseStatePacket.dead());
+                sendState(player,s,MissileChaseStatePacket.dead());
                 it.remove();
                 continue;
             }
@@ -205,13 +250,19 @@ public final class MissileChaseChunkSupport {
 
     private static void tickOne(ServerLevel level, ServerPlayer player, MissileChaseSession s, boolean forceState) {
         if (s == null) return;
-        Entity e = level.getEntity(s.entityId);
+        if(s.exactId!=null&&!com.yourname.radaraddon.crew.CrewFlightAccess.valid(player,s.crewShip,s.originGeneration)) {
+            sendState(player,s,MissileChaseStatePacket.dead());release(level,player.getUUID());return;
+        }
+        Entity e = s.exactId==null?level.getEntity(s.entityId):ActiveMissileIndex.resolve(level,s.exactId);
+        if(s.exactId!=null && e!=null && !com.yourname.radaraddon.crew.CrewFlightOrigins.belongs(level,e,s.crewShip)) {
+            sendState(player,s,MissileChaseStatePacket.dead());release(level,player.getUUID());return;
+        }
         boolean live = e != null && e.isAlive() && !e.isRemoved();
         if (!live) {
             s.missTicks++;
             // 票把块拉热之后实体仍可能还没进表（C2ME/跨块）。真销毁走 notifyDestroyed。
             if (s.missTicks >= ENTITY_GRACE_TICKS) {
-                RadarAddonNetwork.sendToClient(player, MissileChaseStatePacket.dead());
+                sendState(player,s,MissileChaseStatePacket.dead());
                 if (s.ticketPos != null) {
                     dropChaseTicket(level, s.ticketPos);
                     s.ticketPos = null;
@@ -225,42 +276,46 @@ public final class MissileChaseChunkSupport {
             long nowMiss = level.getGameTime();
             if (s.hasPose && (forceState || nowMiss - s.lastStateSend >= 2)) {
                 s.lastStateSend = nowMiss;
-                RadarAddonNetwork.sendToClient(player, MissileChaseStatePacket.alive(
+                sendState(player,s,MissileChaseStatePacket.alive(
                         s.entityId, s.lastX, s.lastY, s.lastZ, s.lastYaw, s.lastPitch));
             }
             return;
         }
 
         s.missTicks = 0;
-        if (s.hasAim) {
+        if(s.exactId!=null){s.entityId=e.getId();player.getPersistentData().putInt("missile_chase_eid",s.entityId);}
+        if (s.hasAim && s.exactId==null) {
             LaserSpotGuidance.setManualAim(e, s.aimDx, s.aimDy, s.aimDz);
         }
-        double dx = e.getX() - player.getX();
-        double dz = e.getZ() - player.getZ();
+        Vec3 position=s.exactId==null?e.position():com.yourname.radaraddon.flight.MunitionKinematics.worldPos(e);
+        Vec3 viewer=s.exactId==null?player.position():com.yourname.radaraddon.vs2.VsPhysics.viewerPosition(player);
+        if(position==null||viewer==null||!Double.isFinite(position.lengthSqr())||!Double.isFinite(viewer.lengthSqr())){sendState(player,s,MissileChaseStatePacket.dead());release(level,player.getUUID());return;}
+        double dx = position.x - viewer.x;
+        double dz = position.z - viewer.z;
         if (dx * dx + dz * dz > MAX_RANGE * MAX_RANGE) {
-            RadarAddonNetwork.sendToClient(player, MissileChaseStatePacket.dead());
+            sendState(player,s,MissileChaseStatePacket.dead());
             release(level, player.getUUID());
             return;
         }
 
-        holdTicket(level, s, e.getX(), e.getY(), e.getZ());
+        holdTicket(level, s, position.x, position.y, position.z);
         WeaponFlightChunkSupport.pulse(level, e);
 
         long now = level.getGameTime();
-        Vec3 vel = e.getDeltaMovement();
+        Vec3 vel = s.exactId==null?e.getDeltaMovement():com.yourname.radaraddon.flight.MunitionKinematics.worldDelta(e);
         Vec3 dir = vel.lengthSqr() > 1.0e-6 ? vel.normalize() : e.getLookAngle();
         if (dir.lengthSqr() < 1.0e-6) dir = new Vec3(0, 0, 1);
         float yaw = (float) (Mth.atan2(-dir.x, dir.z) * (180.0 / Math.PI));
         float pitch = (float) (Mth.atan2(-dir.y, Math.sqrt(dir.x * dir.x + dir.z * dir.z)) * (180.0 / Math.PI));
         s.hasPose = true;
-        s.lastX = e.getX();
-        s.lastY = e.getY() + e.getBbHeight() * 0.45;
-        s.lastZ = e.getZ();
+        s.lastX = position.x;
+        s.lastY = position.y + e.getBbHeight() * 0.45;
+        s.lastZ = position.z;
         s.lastYaw = yaw;
         s.lastPitch = pitch;
         if (forceState || now - s.lastStateSend >= 2) {
             s.lastStateSend = now;
-            RadarAddonNetwork.sendToClient(player, MissileChaseStatePacket.alive(
+            sendState(player,s,MissileChaseStatePacket.alive(
                     e.getId(), s.lastX, s.lastY, s.lastZ, yaw, pitch));
         }
     }

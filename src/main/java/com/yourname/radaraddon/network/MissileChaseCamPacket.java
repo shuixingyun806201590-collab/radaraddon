@@ -55,6 +55,8 @@ public class MissileChaseCamPacket {
                 return;
             }
 
+            if ((pkt.mode==START || pkt.mode==HEARTBEAT) && MissileChaseChunkSupport.exactPulse(player,pkt.entityId))return;
+
             if (pkt.mode == HEARTBEAT) {
                 // 心跳在无会话时会用这组坐标开会话挂票：不可信就改用玩家自身位置
                 if (coordsOk(player, pkt.x, pkt.y, pkt.z)) {

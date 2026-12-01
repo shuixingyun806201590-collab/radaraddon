@@ -110,17 +110,19 @@ public final class CrewEvents {
     @SubscribeEvent
     public static void onLogout(net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent e) {
         CrewGun.forgetPlayer(e.getEntity().getUUID());
+        CrewFlights.forget(e.getEntity().getUUID());
         CrewShiftGate.forget(e.getEntity().getUUID());
     }
 
     @SubscribeEvent
     public static void onDimension(net.minecraftforge.event.entity.player.PlayerEvent.PlayerChangedDimensionEvent e) {
         CrewGun.forgetPlayer(e.getEntity().getUUID());
+        CrewFlights.forget(e.getEntity().getUUID());
     }
 
     @SubscribeEvent
     public static void onLevelUnload(LevelEvent.Unload e) {
-        if (e.getLevel() instanceof ServerLevel sl) CrewSeatIndex.clearLevel(sl.dimension());
+        if (e.getLevel() instanceof ServerLevel sl) { CrewSeatIndex.clearLevel(sl.dimension()); CrewFlights.clearLevel(sl); }
     }
 
     @SubscribeEvent
@@ -129,6 +131,7 @@ public final class CrewEvents {
         CrewDrills.clear();
         CrewDrive.clear();
         CrewGun.clear();
+        CrewFlights.clear();
         CrewShiftGate.clear();
         CrewCommandOps.clear();
         CrewSeatIndex.clear();

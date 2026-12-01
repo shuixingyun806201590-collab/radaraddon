@@ -45,6 +45,8 @@ public final class CrewContent {
         // CREW-P1b (R8 / N3): runs on a deleted / pooled ship end at the next tick END
         com.yourname.radaraddon.vs2.VsPhysics.onShipDeleting(s -> CrewRoutes.shipGone(com.yourname.radaraddon.vs2.VsPhysics.shipId(s)));
         com.yourname.radaraddon.vs2.VsPhysics.onShipPooled(CrewRoutes::shipGone);
+        com.yourname.radaraddon.vs2.VsPhysics.onShipDeleting(s -> CrewFlightOrigins.retire(com.yourname.radaraddon.vs2.VsPhysics.shipId(s)));
+        com.yourname.radaraddon.vs2.VsPhysics.onShipPooled(CrewFlightOrigins::retire);
         e.enqueueWork(CrewTaovInstall::tryInstall);
         e.enqueueWork(CrewNetwork::register);                       // CREW-UI1: radaraddon:crew channel
     }

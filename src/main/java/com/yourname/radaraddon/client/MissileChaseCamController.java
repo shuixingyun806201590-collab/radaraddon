@@ -245,6 +245,7 @@ public final class MissileChaseCamController {
     }
 
     public static void enterSlot(MitlFlightSlot slot, boolean mitl) {
+        com.yourname.radaraddon.crew.client.CrewFlightClient.nativeEntry();
         if (slot == null) return;
         Entity live = MitlFlightRoster.findLive(slot);
         if (live != null) {
@@ -255,10 +256,11 @@ public final class MissileChaseCamController {
     }
 
     private static void enter(Entity missile, boolean mitl) {
+        com.yourname.radaraddon.crew.client.CrewFlightClient.nativeEntry();
         if (mc.player == null || mc.level == null || missile == null) return;
         MitlFlightRoster.noteSpawn(missile.getId(), missile.getUUID(), munitionLabel(missile), true);
         if ((active || noSignalTicks > 0) && targetId != null && targetId.equals(missile.getUUID())
-                && noSignalTicks <= 0) {
+                && noSignalTicks <= 0 && sessionMitl==mitl && !com.yourname.radaraddon.crew.client.CrewFlightClient.controls()) {
             return;
         }
         if (active || noSignalTicks > 0) {
@@ -384,6 +386,7 @@ public final class MissileChaseCamController {
             camYaw = view.yaw(); camPitch = view.pitch();
             trackedShipId = view.trackedShip(); lastWorldAim = view.aim(); trackedSurfaceLocal = view.localSurface();
         }
+        if(!com.yourname.radaraddon.crew.client.CrewFlightClient.nativePacket(MissileChaseCamPacket.START))
         RadarAddonNetwork.sendToServer(new MissileChaseCamPacket(
                 MissileChaseCamPacket.START, entityId, camX, camY, camZ));
         if (cameraEntity == null || cameraEntity.level() != mc.level) spawnCamera();
@@ -421,6 +424,7 @@ public final class MissileChaseCamController {
 
     /** 下一枚 / 上一枚已出膛未爆炸的弹药。 */
     public static boolean cycleInflight(int dir) {
+        if(com.yourname.radaraddon.crew.client.CrewFlightClient.controls())return com.yourname.radaraddon.crew.client.CrewFlightClient.cycle(dir);
         MitlFlightRoster.harvestLocal();
         MitlFlightRoster.prune();
         if (MitlFlightRoster.size() <= 0) return false;
@@ -434,6 +438,7 @@ public final class MissileChaseCamController {
     }
 
     public static boolean jumpInflight(int index) {
+        if(com.yourname.radaraddon.crew.client.CrewFlightClient.controls())return false;
         MitlFlightRoster.prune();
         MitlFlightSlot slot = MitlFlightRoster.slotAt(index);
         if (slot == null) return false;
@@ -498,8 +503,10 @@ public final class MissileChaseCamController {
         WeaponCamProxy.hide();
         discardCamera();
         MitlFpvEffects.onSessionChanged(false);
+        if(!com.yourname.radaraddon.crew.client.CrewFlightClient.nativePacket(MissileChaseCamPacket.STOP))
         RadarAddonNetwork.sendToServer(new MissileChaseCamPacket(
                 MissileChaseCamPacket.STOP, steerId >= 0 ? steerId : -1, camX, camY, camZ));
+        com.yourname.radaraddon.crew.client.CrewFlightClient.finished();
         // Single MITL channel (EO-R1): EO TV rounds and non-EO chase-camera rounds both clear through the UUID packet.
         if (wasMitl && steerUuid != null)
             com.yourname.radaraddon.client.eo.EoClientSession.television(steerUuid,
@@ -593,6 +600,7 @@ public final class MissileChaseCamController {
     private static void beginLinger() {
         if (lingerTicks > 0) return;
         if (targetId != null) MitlFlightRoster.noteGone(targetId);
+        if(!com.yourname.radaraddon.crew.client.CrewFlightClient.nativePacket(MissileChaseCamPacket.STOP))
         RadarAddonNetwork.sendToServer(new MissileChaseCamPacket(MissileChaseCamPacket.STOP, targetEntityId, camX, camY, camZ));
         lingerTicks = LINGER_TICKS;
         WeaponCamProxy.hide();
@@ -753,6 +761,7 @@ public final class MissileChaseCamController {
 
     @SubscribeEvent
     public static void onLogout(net.minecraftforge.client.event.ClientPlayerNetworkEvent.LoggingOut event) {
+        com.yourname.radaraddon.crew.client.CrewFlightClient.reset();
         boolean hadView = active || noSignalTicks > 0;
         active = mitlSteer = sessionMitl = resumeLaserPod = hasServerPose = false;
         noSignalTicks = 0;
@@ -955,6 +964,7 @@ public final class MissileChaseCamController {
         if (heartbeatTicks >= 5) {
             heartbeatTicks = 0;
             int eid = targetEntityId;
+            if(!com.yourname.radaraddon.crew.client.CrewFlightClient.nativePacket(MissileChaseCamPacket.HEARTBEAT))
             RadarAddonNetwork.sendToServer(new MissileChaseCamPacket(
                     MissileChaseCamPacket.HEARTBEAT,
                     eid,
@@ -1515,7 +1525,8 @@ public final class MissileChaseCamController {
             }
             return;
         }
-        if (MitlFlightRoster.size() > 1) MitlFlightRoster.drawStrip(g, mc.font, 8, 36, 0xFF00E8FF, 0xFF667788, targetId);
+        if(com.yourname.radaraddon.crew.client.CrewFlightClient.controls())com.yourname.radaraddon.crew.client.CrewFlightClient.draw(g);
+        else if (MitlFlightRoster.size() > 1) MitlFlightRoster.drawStrip(g, mc.font, 8, 36, 0xFF00E8FF, 0xFF667788, targetId);
         StringBuilder info = new StringBuilder();
         info.append(String.format("速度 %.0f km/h   高度 %.0f m", lastSpeedKmh, lastAltM));
         Vec3 followTarget = RIG.target();

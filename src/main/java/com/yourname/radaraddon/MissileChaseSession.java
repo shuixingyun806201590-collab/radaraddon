@@ -7,6 +7,8 @@ import net.minecraft.world.level.ChunkPos;
 final class MissileChaseSession {
     final ServerLevel level;
     int entityId;
+    java.util.UUID exactId,originGeneration;
+    long crewShip,flightRequest;
     ChunkPos ticketPos;
     long lastClientPulse,lastStateSend;
     int missTicks;

@@ -614,7 +614,7 @@ public final class ClientPacketHooks {
 
 
    public static void missileChaseState(MissileChaseStatePacket pkt) {
-      MissileChaseCamController.onServerState(pkt);
+      if(!com.yourname.radaraddon.crew.client.CrewFlightClient.isolated())MissileChaseCamController.onServerState(pkt);
    }
 
    public static void periscopeSync(PeriscopeSyncPacket pkt) {

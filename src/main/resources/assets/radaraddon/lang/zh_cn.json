@@ -3849,5 +3849,15 @@
   "crew.radaraddon.visual.ammo": "备弹",
   "crew.radaraddon.visual.radar": "雷达",
   "crew.radaraddon.visual.ir": "红外",
-  "crew.radaraddon.visual.arm": "反辐射"
+  "crew.radaraddon.visual.arm": "反辐射",
+  "crew.radaraddon.flight_title": "本车在途弹药",
+  "crew.radaraddon.flight_short": "在途弹药",
+  "crew.radaraddon.flight_follow": "跟随",
+  "crew.radaraddon.flight_help": "本车实弹 · 仅观察 · [ / ] 切换 · %s 打开目录",
+  "crew.radaraddon.flight_none": "本车没有已确认的在途弹药",
+  "crew.radaraddon.flight_unavailable": "该弹药当前无法跟随，目录已刷新",
+  "crew.radaraddon.flight_telemetry": "距离 %s m · 速度 %s m/s",
+  "crew.radaraddon.flight_status.1": "超出跟随范围",
+  "crew.radaraddon.flight_status.2": "此弹药没有跟随视角",
+  "crew.radaraddon.flight_view_hint": "%s · [ / ] 切弹 · %s 目录"
 }

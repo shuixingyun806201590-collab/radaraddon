@@ -63,6 +63,14 @@ public class MissileChaseCamController {
  public static boolean[] wasDigitDown=new boolean[10];public static Object lingerPos;
 '''+begin+'public static void begin(boolean mitl){beginSession(mitl);active=true;}}')
 
+# Execute the actual same-target entry branch, including conversion from native MITL to crew observation.
+S['net/minecraft/client/Minecraft.java']=S['net/minecraft/client/Minecraft.java'].replace('public static final Minecraft INSTANCE=', 'public Object level=new Object();public static final Minecraft INSTANCE=')
+stub('net/minecraft/world/entity/Entity','public class Entity {public int getId(){return 1;}public java.util.UUID getUUID(){return new java.util.UUID(0,1);}}')
+stub(P+'client/MitlFlightRoster','public class MitlFlightRoster {public static void noteSpawn(Object...args){}}')
+stub(P+'crew/client/CrewFlightClient','public class CrewFlightClient {public static boolean crew;public static boolean controls(){return crew;}public static void nativeEntry(){}}')
+entry=method((JAVA/(P+'client/MissileChaseCamController.java')).read_text(encoding='utf-8'),'private static void enter(Entity missile, boolean mitl)')
+src=S[P+'client/MissileChaseCamController.java'];S[P+'client/MissileChaseCamController.java']=src[:-1]+"public static int noSignalTicks,binds;public static java.util.UUID targetId;public static String munitionLabel(net.minecraft.world.entity.Entity e){return \"round\";}private static void bindTarget(int i,java.util.UUID u,net.minecraft.world.entity.Entity e,boolean m,boolean switching){binds++;sessionMitl=m;targetId=u;active=true;}public static void enterTest(net.minecraft.world.entity.Entity e,boolean m){enter(e,m);}"+entry.replace('Entity missile','net.minecraft.world.entity.Entity missile')+'}'
+
 TEST='''package com.yourname.radaraddon.client;
 import net.minecraft.client.*;import net.minecraft.core.BlockPos;import com.yourname.radaraddon.network.ExitLaserPodPacket;import com.yourname.radaraddon.client.hmd.HudWorldProjector;
 public class FlightCameraTest {
@@ -90,6 +98,11 @@ public class FlightCameraTest {
   LaserPodClientController.prepare();MissileChaseCamController.begin(true);
   ok(MissileChaseCamController.previousCameraType==CameraType.THIRD_PERSON_FRONT&&MissileChaseCamController.resumeLaserPod,"native pod return-camera preference retained");
   ok(mc.player.movement==1&&MitlFpvEffects.changes==1,"native MITL entry retained");
+  var round=new net.minecraft.world.entity.Entity();MissileChaseCamController.targetId=round.getUUID();MissileChaseCamController.active=true;MissileChaseCamController.sessionMitl=true;com.yourname.radaraddon.crew.client.CrewFlightClient.crew=true;
+  MissileChaseCamController.enterTest(round,false);ok(MissileChaseCamController.binds==1&&!MissileChaseCamController.sessionMitl,"same UUID crew observation clears previous steering mode");
+  MissileChaseCamController.enterTest(round,false);ok(MissileChaseCamController.binds==2,"new exact crew request rebinds even for same UUID");
+  com.yourname.radaraddon.crew.client.CrewFlightClient.crew=false;MissileChaseCamController.enterTest(round,false);ok(MissileChaseCamController.binds==2,"ordinary duplicate observation entry retains old no-op");
+  MissileChaseCamController.sessionMitl=true;MissileChaseCamController.enterTest(round,false);ok(MissileChaseCamController.binds==3&&!MissileChaseCamController.sessionMitl,"changing MITL mode cannot be skipped by same UUID");
   System.out.println("PASS "+checks+" actual native camera lifetime checks; explicit graphics/input boundaries");
  }
 }'''
@@ -104,7 +117,7 @@ def main():
    r=subprocess.run([javac,'-encoding','UTF-8','-cp',str(out/'classes'),'-d',str(out/'classes'),*paths],capture_output=True,text=True,encoding='utf-8');assert not r.returncode,r.stderr
   run=[java,'-cp',str(out/'classes'),'com.yourname.radaraddon.client.FlightCameraTest'];compile(paths)
   r=subprocess.run(run,cwd=out,capture_output=True,text=True,encoding='utf-8');print(r.stdout,end='');assert not r.returncode,r.stderr
-  for name,old,new in [('LaserPodClientController','boolean seekerOwnsView=MissileChaseCamController.isActive();','boolean seekerOwnsView=false;'),('ClientPacketHooks','if(pkt.pos!=null && pkt.pos.equals(LaserPodClientController.activePodPos))',''),('MissileChaseCamController','com.yourname.radaraddon.crew.client.CrewOpticalClient.flightEntered();','')]:
+  for name,old,new in [('LaserPodClientController','boolean seekerOwnsView=MissileChaseCamController.isActive();','boolean seekerOwnsView=false;'),('ClientPacketHooks','if(pkt.pos!=null && pkt.pos.equals(LaserPodClientController.activePodPos))',''),('MissileChaseCamController','com.yourname.radaraddon.crew.client.CrewOpticalClient.flightEntered();',''),('MissileChaseCamController',' && !com.yourname.radaraddon.crew.client.CrewFlightClient.controls()',''),('MissileChaseCamController',' && sessionMitl==mitl','')]:
    key=P+'client/'+name+'.java';f=out/key;assert old in files[key];f.write_text(files[key].replace(old,new,1),encoding='utf-8');compile([str(f)])
    r=subprocess.run(run,cwd=out,capture_output=True,text=True,encoding='utf-8');assert r.returncode and 'AssertionError' in r.stderr,(old,r.stdout,r.stderr);print('KILLED',old)
    f.write_text(files[key],encoding='utf-8');compile([str(f)])
