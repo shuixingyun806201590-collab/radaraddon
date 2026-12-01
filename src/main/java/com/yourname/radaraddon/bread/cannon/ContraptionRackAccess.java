@@ -739,6 +739,10 @@ public final class ContraptionRackAccess {
 		boolean vls = kind == 10 || kind == 11 || kind == 12;
 		double along = bomb ? RackVsLaunch.BOMB_ALONG : 2.6;
 		double dropY = bomb ? RackVsLaunch.BOMB_DROP_Y : -1.0;
+		if (hit.info().state().getBlock() instanceof com.yourname.radaraddon.munitions.heavy.HeavyBombRackBlock heavy) {
+			along = heavy.type.rackMid;
+			dropY = 9.0 / 16.0 - heavy.type.rackHeight;
+		}
 		Vec3 localSpawn;
 		Vec3 localAlong;
 		if (vls) {

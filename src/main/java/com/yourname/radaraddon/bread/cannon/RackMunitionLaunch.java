@@ -44,6 +44,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.projectile.AbstractArrow;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.registries.ForgeRegistries;
@@ -68,6 +69,14 @@ public final class RackMunitionLaunch {
 		LaserPodRackScan.Slot slot = LaserPodRackScan.classify(state, tagPos);
 		if (slot == null || !slot.loaded()) {
 			return false;
+		}
+		if (state.getBlock() instanceof com.yourname.radaraddon.munitions.heavy.HeavyBombRackBlock heavy) {
+			BlockEntity source = ContraptionRackAccess.blockEntityAt(sl, tagPos);
+			if (source == null || source.isRemoved()) return false;
+			var bomb = com.yourname.radaraddon.munitions.heavy.HeavyBombDrop.create(sl, tagPos, heavy.type, source.getPersistentData(), launch);
+			if (!RackNativeFire.add(sl, tagPos, bomb)) return false;
+			play(sl, bomb, slot.kind());
+			return true;
 		}
 		AbstractArrow arrow = createArrow(sl, state, slot.kind());
 		if (arrow == null) {

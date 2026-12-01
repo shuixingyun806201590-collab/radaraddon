@@ -1837,8 +1837,8 @@ def protocol_contract():
     bad = []
     net = open(os.path.join(PKG, "CrewNetwork.java"), encoding="utf-8").read()
     m = re.search(r'PROTOCOL\s*=\s*"(\d+)"', net)
-    if not m or m.group(1) != "15":
-        bad.append("protocol is " + (m.group(1) if m else "?") + ", want 15")
+    if not m or m.group(1) != "16":
+        bad.append("protocol is " + (m.group(1) if m else "?") + ", want 16")
     if "PROTOCOL::equals, PROTOCOL::equals" not in net:
         bad.append("client / server acceptance is not PROTOCOL::equals")
     ids = [int(x) for x in re.findall(r"registerMessage\((\d+),", net)]
@@ -2001,7 +2001,7 @@ def main():
     print("LAYER crew/ + crew/client/ use track / ground-AI / TAOV types or scope classes beyond the allowed: " + (", ".join(lay) if lay else "none"))
     bad = bad or lay
     proto = protocol_contract()
-    print("PROTOCOL crew 15, ids 6/7/8/9/11/12/14/16 C2S, weapon/radar/GPS/profile 10/13/15/17 S2C, status point last: " + ("; ".join(proto) if proto else "ok"))
+    print("PROTOCOL crew 16, ids 6/7/8/9/11/12/14/16 C2S, weapon/radar/GPS/profile 10/13/15/17 S2C, status point last: " + ("; ".join(proto) if proto else "ok"))
     bad = bad or proto
     stubs = stub_consistency()
     print("STUBS TAOV stand-ins vs decompiled 0.7.21: " + stubs)

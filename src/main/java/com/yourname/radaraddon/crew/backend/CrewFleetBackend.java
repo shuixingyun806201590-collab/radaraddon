@@ -42,16 +42,22 @@ public final class CrewFleetBackend implements CrewGunBackend {
     // A fixed launcher has no motor; aiming a sight must not rotate its block or replace its seeker contract.
     public void aim(ServerLevel level,Object ship,Vec3 point,long tick) {}
     public double aimErrorDeg(ServerLevel level,Object ship) { return Double.NaN; }
+    private CrewRackTarget gps(ServerLevel level,Object ship) { return new CrewRackTarget(level,ship,null,position); }
+    public CrewWeaponTools tools(ServerLevel level,Object ship) { return gps(level,ship).tools(); }
+    public CrewWeaponTarget target(ServerLevel level,Object ship) { return gps(level,ship).target(); }
+    public void target(ServerLevel level,Object ship,Vec3 point) { if(!firePending(level,ship)) gps(level,ship).target(point); }
     public int[] rounds(ServerLevel level,Object ship,long tick) { var f=launcher(level,ship);return new int[]{f==null?0:f.ammo(),0,0}; }
     public CrewGunReadout readout(ServerLevel level,Object ship) {
         var f=launcher(level,ship);if(f==null) return CrewGunReadout.NONE;
+        if(!gps(level,ship).validProgram()) return new CrewGunReadout(false,f.ammo()>0,false,CrewGunRules.R_NO_TARGET);
         if(f.ammo()>0 && !CrewRadarLaunch.ready(level,ship,f.kind().round)) return new CrewGunReadout(false,true,false,CrewGunRules.R_NO_LOCK);
         boolean loaded=f.ammo()>0,busy=!f.launchReady()&&loaded||shot.pending();
         return new CrewGunReadout(!busy,loaded,false,busy?CrewGunRules.R_RELOADING:loaded?CrewGunRules.R_NONE:CrewGunRules.R_NO_AMMO);
     }
     public boolean fire(ServerLevel level,Object ship,long tick) {
         var f=launcher(level,ship);
-        return f!=null && owner(level,ship)<=CrewGunRules.OWNER_AI && shot.start(level,f,null,position,position);
+        return f!=null && owner(level,ship)<=CrewGunRules.OWNER_AI
+            && gps(level,ship).fire(CrewGun.mountOperator(level,position),()->shot.start(level,f,null,position,position));
     }
     public boolean firePending(ServerLevel level,Object ship) { return shot.pending(); }
     public boolean pollFire(ServerLevel level,Object ship,long tick) { return shot.poll(launcher(level,ship)); }

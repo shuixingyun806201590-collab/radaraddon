@@ -98,6 +98,7 @@ stub(P+'antimissile/AmLaunch','public class AmLaunch {public static net.minecraf
 stub(P+'aps/ApsInterceptorGuidance','public class ApsInterceptorGuidance{public static void tagLock(Object a,Object b){}}')
 stub(P+'fleet/FleetLauncherBlock','public class FleetLauncherBlock{public static final Object FACING=new Object();}')
 stub(P+'fleet/FleetArmGuidance','public class FleetArmGuidance{public static void prepare(Object e){}}')
+stub(P+'bread/cannon/CrewRackGps','public class CrewRackGps{public static boolean prepare(Object l,Object p,Object e){return true;}}')
 stub(P+'fleet/SamRadarScope','public class SamRadarScope{public static void bind(Object e){}}')
 stub(P+'fleet/SamRadarLink','public class SamRadarLink{public static void spawned(Object l,Object e,Object p){}}')
 stub(P+'fleet/FleetFlight','public class FleetFlight{public static void course(Object a,Object d){}}')

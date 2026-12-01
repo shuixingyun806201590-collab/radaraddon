@@ -31,7 +31,8 @@ import java.util.*;import net.minecraft.server.level.*;import net.minecraft.worl
 public class QuadAuthorityTest {
  static int checks;static void ok(boolean c,String why){checks++;if(!c)throw new AssertionError(why);}
  static class Weapon implements CrewGunBackend {
-  boolean alive=true,support=true;int owner=0,writes;Vec3 point;
+  boolean alive=true,support=true,pending;int owner=0,writes;Vec3 point;
+  public boolean firePending(ServerLevel l,Object s){return pending;}
   public boolean present(ServerLevel l,Object s){return alive;}public int owner(ServerLevel l,Object s){return owner;}
   public Vec3 sightLocal(ServerLevel l,Object s){return Vec3.ZERO;}public void aim(ServerLevel l,Object s,Vec3 p,long t){}
   public boolean fire(ServerLevel l,Object s,long t){return false;}public void he(ServerLevel l,Object s,boolean h){}
@@ -62,6 +63,13 @@ public class QuadAuthorityTest {
   fresh();seat.role=block.role=2;request(1,Vec3.ZERO);ok(w.writes==1,"commander can program own controlled weapon");
   fresh();var second=new Weapon();s.backend=new CrewWeaponGroup(List.of(w,second));request(1,new Vec3(11,22,33));
   ok(w.writes==1&&second.writes==0,"server group programming only touches primary");
+  fresh();w.pending=true;request(1,Vec3.ZERO);ok(w.writes==0,"pending launch rejects coordinate edit");
+  l.tick++;request(2,null);ok(w.writes==0,"pending launch rejects clear");
+  l.tick++;request(0,null);ok(((CrewWeaponTargetStatePacket)CrewNetwork.CHANNEL.last).target().locked(),"query exposes pending lock");
+  fresh();var pendingSecond=new Weapon();pendingSecond.pending=true;s.backend=new CrewWeaponGroup(List.of(w,pendingSecond));
+  request(1,Vec3.ZERO);ok(w.writes==0&&pendingSecond.writes==0,"secondary group pending prevents primary retarget");
+  l.tick++;request(0,null);ok(((CrewWeaponTargetStatePacket)CrewNetwork.CHANNEL.last).target().locked(),"group query exposes secondary pending lock");
+  pendingSecond.pending=false;l.tick++;request(1,Vec3.ZERO);ok(w.writes==1,"completed group preparation permits edit");
   System.out.println("PASS "+checks+" unchanged GPS server authority checks (session/seat/world doubles)");
  }
 }'''
@@ -80,6 +88,7 @@ def main():
             'stale weapon epoch':(' || s.weaponEpoch!=request.epoch()',''),
             'cross-level session':(' || s.level!=level',''),
             'another controller':('!s.controller.equals(p.getUUID())','false'),
+            'pending coordinate freeze':(' || s.backend.firePending(level,ship)',''),
         }
         f=Path(tmp)/(P+'crew/CrewGun.java')
         for name,(old,new) in mutants.items():

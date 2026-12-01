@@ -32,7 +32,7 @@ public final class CrewQuadDataTest {
             var in=new CrewWeaponTargetPacket(100+i,70000000L+i,i%3,point);
             var buf=new FriendlyByteBuf(Unpooled.buffer());CrewWeaponTargetPacket.encode(in,buf);
             ok(CrewWeaponTargetPacket.decode(buf).equals(in)&&!buf.isReadable(),"bounded coordinate request exact wire");buf.release();
-            var state=new CrewWeaponTargetStatePacket(in.ship(),in.epoch(),new CrewWeaponTarget(i%2==0,point));
+            var state=new CrewWeaponTargetStatePacket(in.ship(),in.epoch(),new CrewWeaponTarget(i%2==0,point,i%3==0));
             buf=new FriendlyByteBuf(Unpooled.buffer());CrewWeaponTargetStatePacket.encode(state,buf);
             ok(CrewWeaponTargetStatePacket.decode(buf).equals(state)&&!buf.isReadable(),"confirmed capability and coordinate wire");buf.release();
         }
@@ -69,7 +69,7 @@ public final class CrewQuadDataTest {
         var sync=new QuadSyncPacket(17,UUID.randomUUID(),new BlockPos(-4,7,3),nbt);
         var buffer=new FriendlyByteBuf(Unpooled.buffer());QuadSyncPacket.encode(sync,buffer);var decoded=QuadSyncPacket.decode(buffer);
         ok(decoded.equals(sync)&&!buffer.isReadable(),"actual NBT and source UUID update wire");buffer.release();
-        ok(new CrewWeaponTools(-1,-1).equals(new CrewWeaponTools(31,31)),"tool wire supports GPS and masks future bits");
+        ok(new CrewWeaponTools(-1,-1).equals(new CrewWeaponTools(63,63)),"tool wire supports GPS/profile and masks future bits");
         ok(CrewGunRules.R_NO_TARGET==14&&CrewGunRules.R_INCOMPLETE==15,"appended reason meanings");
         System.out.println("PASS "+checks+" production quad wire/geometry/GPS dispatch checks");
     }

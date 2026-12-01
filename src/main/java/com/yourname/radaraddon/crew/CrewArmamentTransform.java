@@ -11,7 +11,7 @@ public final class CrewArmamentTransform {
     private CrewArmamentTransform() {}
     public static CompoundTag apply(CompoundTag tag,StructureTransform transform,Direction destination) {
         var forward=Direction.byName(tag.getString("Forward"));
-        if(tag.getInt("Version")!=CrewWeaponConfig.VERSION || forward==null || forward.getAxis().isVertical()) return tag.copy();
+        if(!CrewWeaponConfig.readable(tag.getInt("Version")) || forward==null || forward.getAxis().isVertical()) return tag.copy();
         var from=new CrewWeaponFrame(BlockPos.ZERO,forward);
         var to=new CrewWeaponFrame(BlockPos.ZERO,destination);
         var result=CrewWeaponConfig.read(tag).mapRefs(ref->{

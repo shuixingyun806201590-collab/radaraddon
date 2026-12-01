@@ -45,14 +45,21 @@ public final class CrewFixedRackBackend implements CrewGunBackend {
     public Vec3 sightLocal(ServerLevel level,Object ship) { return present(level,ship)?Vec3.atCenterOf(position).add(0,1,0):null; }
     public void aim(ServerLevel level,Object ship,Vec3 point,long tick) {}
     public double aimErrorDeg(ServerLevel level,Object ship) { return Double.NaN; }
+    private CrewRackTarget gps(ServerLevel level,Object ship) { return new CrewRackTarget(level,ship,null,position); }
+    public CrewWeaponTools tools(ServerLevel level,Object ship) { return gps(level,ship).tools(); }
+    public CrewWeaponTarget target(ServerLevel level,Object ship) { return gps(level,ship).target(); }
+    public void target(ServerLevel level,Object ship,Vec3 point) { gps(level,ship).target(point); }
     public int[] rounds(ServerLevel level,Object ship,long tick) { return new int[]{present(level,ship)?RackNativeFire.rounds(level,position):0,0,0}; }
     public CrewGunReadout readout(ServerLevel level,Object ship) {
         if(!present(level,ship)) return CrewGunReadout.NONE;
+        if(!gps(level,ship).validProgram()) return new CrewGunReadout(false,RackNativeFire.rounds(level,position)>0,false,CrewGunRules.R_NO_TARGET);
         boolean loaded=RackNativeFire.rounds(level,position)>0,ready=loaded&&RackNativeFire.ready(level,position);
         return new CrewGunReadout(ready,loaded,false,!loaded?CrewGunRules.R_NO_AMMO:ready?CrewGunRules.R_NONE:CrewGunRules.R_RELOADING);
     }
     public boolean fire(ServerLevel level,Object ship,long tick) {
-        return present(level,ship) && owner(level,ship)<=CrewGunRules.OWNER_AI && RackNativeFire.fire(level,position,CrewGun.mountOperator(level,position));
+        var operator=CrewGun.mountOperator(level,position);
+        return present(level,ship) && owner(level,ship)<=CrewGunRules.OWNER_AI
+            && gps(level,ship).fire(operator,()->RackNativeFire.fire(level,position,operator));
     }
     public void he(ServerLevel level,Object ship,boolean he) {}
     public void release(ServerLevel level,Object ship,long tick,boolean stop) {}

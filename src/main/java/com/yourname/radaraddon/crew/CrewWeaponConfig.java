@@ -6,10 +6,13 @@ import net.minecraft.nbt.Tag;
 import java.util.*;
 import java.util.function.UnaryOperator;
 
-/** Vehicle armament choices only: no occupants, targets, trigger queue, ammunition, or runtime ship identifiers. */
+/** Vehicle armament and programmed coordinates: no occupants, tracked targets, trigger queue, ammunition or runtime ship IDs. */
 public final class CrewWeaponConfig {
-    public static final int VERSION=1;
+    public static final int VERSION=2;
+    public static boolean readable(int version) { return version>=1 && version<=VERSION; }
     public final LinkedHashMap<String,CrewWeaponPreset> groups=new LinkedHashMap<>();
+    /** Only racks without a native BE use this fallback. Addresses survive fixed/mounted transitions. */
+    public final LinkedHashMap<CrewWeaponRef,CrewRackCoordinate> rackCoordinates=new LinkedHashMap<>();
     public CrewWeaponRef selected;
     public String group="";
     public boolean grouped;
@@ -45,11 +48,15 @@ public final class CrewWeaponConfig {
             var row=new CompoundTag();row.putString("Id",preset.id);row.putString("Name",preset.name);row.putBoolean("Sequential",preset.sequential);
             var members=new ListTag();for(var ref:preset.members) members.add(ref.save());row.put("Members",members);list.add(row);
         }
-        tag.put("Groups",list);return tag;
+        tag.put("Groups",list);var coordinates=new ListTag();
+        for(var entry:rackCoordinates.entrySet()) {
+            var row=entry.getValue().save();row.put("Mount",entry.getKey().save());coordinates.add(row);
+        }
+        if(!coordinates.isEmpty()) tag.put("RackCoordinates",coordinates);return tag;
     }
     public static CrewWeaponConfig read(CompoundTag tag) {
         var config=new CrewWeaponConfig();
-        if(tag.getInt("Version")!=VERSION) return config;
+        if(!readable(tag.getInt("Version"))) return config;
         config.revision=Math.max(0,tag.getLong("Revision"));
         config.selected=CrewWeaponRef.read(tag.getCompound("Selected"));
         var list=tag.getList("Groups",Tag.TAG_COMPOUND);
@@ -61,6 +68,11 @@ public final class CrewWeaponConfig {
             for(int n=0;n<members.size();n++) { var ref=CrewWeaponRef.read(members.getCompound(n));if(ref!=null) preset.members.add(ref); }
             config.groups.put(id,preset);
         }
+        var coordinates=tag.getList("RackCoordinates",Tag.TAG_COMPOUND);
+        for(int i=0;i<coordinates.size();i++) {
+            var row=coordinates.getCompound(i);var ref=CrewWeaponRef.read(row.getCompound("Mount"));var value=CrewRackCoordinate.read(row);
+            if(ref!=null && ref.addressed() && ref.family().equals("rack_gps") && value!=null) config.rackCoordinates.put(ref,value);
+        }
         config.group=tag.getString("Group");config.grouped=tag.getBoolean("Grouped");config.ensureGroup();return config;
     }
     public CrewWeaponConfig mapRefs(UnaryOperator<CrewWeaponRef> transform) {
@@ -68,6 +80,7 @@ public final class CrewWeaponConfig {
         for(var preset:copy.groups.values()) {
             var refs=preset.members.stream().map(transform).toList();preset.members.clear();preset.members.addAll(refs);
         }
+        copy.rackCoordinates.clear();rackCoordinates.forEach((ref,value)->copy.rackCoordinates.put(transform.apply(ref),value));
         return copy;
     }
     public CrewWeaponConfig rebase(CrewWeaponFrame from,CrewWeaponFrame to) { return mapRefs(r->r.rebase(from,to)); }

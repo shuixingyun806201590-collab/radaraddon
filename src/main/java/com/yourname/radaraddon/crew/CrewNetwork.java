@@ -28,10 +28,11 @@ import net.minecraftforge.network.simple.SimpleChannel;
  * Protocol 13: selected-weapon GPS C2S id 14/S2C id 15, tools GPS bit 16, reasons 14/15. Next free id: 16.
  * Protocol 14: full-size modular missiles, reason 16 = fuel incomplete; packet fields and ids unchanged.
  * Protocol 15: flight profile C2S id 16 / S2C id 17, tools PROFILE bit 32. Next free id: 18.
+ * Protocol 16: target S2C id 15 includes a launch-preparation lock. Registrations unchanged.
  * Changing a packet's fields / ids / meaning on either side raises the protocol. Top-level.
  */
 public final class CrewNetwork {
-    private static final String PROTOCOL = "15"; // selected-weapon flight profile: C2S 16 / S2C 17, tool bit 32
+    private static final String PROTOCOL = "16"; // target S2C 15 carries launch-preparation lock; next free id remains 18
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation("radaraddon", "crew"), () -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals);
     private static boolean ready;

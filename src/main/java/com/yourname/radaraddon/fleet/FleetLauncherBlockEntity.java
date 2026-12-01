@@ -145,6 +145,7 @@ public class FleetLauncherBlockEntity extends BlockEntity implements com.yournam
   }
   if(getPersistentData().hasUUID("NavalLoader"))arrow.setOwner(sl.getPlayerByUUID(getPersistentData().getUUID("NavalLoader")));
   if(operator!=null)arrow.setOwner(operator);
+  if(!com.yourname.radaraddon.bread.cannon.CrewRackGps.prepare(sl,original,arrow))return false;
   if(!com.yourname.radaraddon.crew.CrewRadarLaunch.stamp(sl,arrow,operator,original,kind().round))return false;
   if(kind().exactHandoff())SamRadarScope.bind(arrow);
   pending=new CompoundTag();arrow.save(pending);pendingCell=cell;remaining=kind().openTicks;

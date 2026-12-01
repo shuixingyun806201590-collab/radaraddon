@@ -201,13 +201,17 @@ public final class CrewGun {
         s.weaponRequestAt.put(p.getUUID(),now);
         if(request.action()!=CrewWeaponTargetPacket.QUERY) {
             if(!s.taking || !CrewDesignateRules.holds(s.lastState) || !s.backend.present(level,ship)
-                || s.backend.owner(level,ship)>CrewGunRules.OWNER_AI || !s.backend.target(level,ship).supported()) return;
+                || s.backend.owner(level,ship)>CrewGunRules.OWNER_AI || s.backend.firePending(level,ship)
+                || !s.backend.target(level,ship).supported()) return;
             if(s.controller!=null && !s.controller.equals(p.getUUID()) && s.active) {
                 p.displayClientMessage(Component.translatable("crew.radaraddon.weapon_busy"),true);return;
             }
             s.backend.target(level,ship,request.action()==CrewWeaponTargetPacket.CLEAR?null:request.point());s.weaponDirty=true;
         }
-        CrewNetwork.CHANNEL.send(PacketDistributor.PLAYER.with(()->p),new CrewWeaponTargetStatePacket(request.ship(),s.weaponEpoch,s.backend.target(level,ship)));
+        var target=s.backend.target(level,ship);
+        if(s.backend.firePending(level,ship)) target=new CrewWeaponTarget(target.supported(),target.point(),true);
+        var response=target;
+        CrewNetwork.CHANNEL.send(PacketDistributor.PLAYER.with(()->p),new CrewWeaponTargetStatePacket(request.ship(),s.weaponEpoch,response));
     }
 
     public static void weaponProfile(ServerPlayer p,CrewWeaponProfilePacket request) {
@@ -233,6 +237,25 @@ public final class CrewGun {
             s.backend.profile(level,ship,request.choice());s.weaponDirty=true;
         }
         CrewNetwork.CHANNEL.send(PacketDistributor.PLAYER.with(()->p),new CrewWeaponProfileStatePacket(request.ship(),s.weaponEpoch,s.backend.profile(level,ship)));
+    }
+
+    /** BE-less rack programming lives in the existing seat replicas, never a global ship-id save table. */
+    public static CrewRackCoordinate rackCoordinate(ServerLevel level,Object ship,BlockPos pos) {
+        var s=ship==null?null:SESSIONS.get(VsPhysics.shipId(ship));
+        if(s==null || s.level!=level || s.armament==null || pos==null) return null;
+        var ref=new CrewWeaponRef("rack_gps",s.armament.frame.relative(pos),true);
+        return s.armament.config.rackCoordinates.get(ref);
+    }
+    public static void rackCoordinate(ServerLevel level,Object ship,BlockPos pos,Vec3 point) {
+        var s=ship==null?null:SESSIONS.get(VsPhysics.shipId(ship));
+        if(s==null || s.level!=level || s.armament==null || pos==null || point!=null&&!CrewWeaponTarget.valid(point)
+            || !crewOwnsMount(level,pos) || !s.backend.ownsMount(level,ship,pos) || s.backend.firePending(level,ship)) return;
+        s.armament.refresh(level,ship,level.getGameTime());
+        var ref=new CrewWeaponRef("rack_gps",s.armament.frame.relative(pos),true);
+        var value=point==null?null:new CrewRackCoordinate(level.dimension().location().toString(),point);
+        if(java.util.Objects.equals(value,s.armament.config.rackCoordinates.get(ref))) return;
+        if(value==null) s.armament.config.rackCoordinates.remove(ref);else s.armament.config.rackCoordinates.put(ref,value);
+        s.armament.changed();s.armament.sync(level,ship,level.getGameTime());
     }
 
     /** Number-key selection: authority is the player's current seat, never a client-supplied block position. */

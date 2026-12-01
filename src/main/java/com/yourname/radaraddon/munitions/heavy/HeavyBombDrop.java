@@ -29,6 +29,15 @@ public final class HeavyBombDrop {
         RackLaunchSpawn launch = RackVsLaunch.resolve(level, rackPos.getX(), rackPos.getY(), rackPos.getZ(),
                 type.rackMid, 9.0 / 16.0 - type.rackHeight, RackVsLaunch.pitchBiasAt(level, rackPos.getX(), rackPos.getY(), rackPos.getZ()));
         level.playSound(null, rackPos, SoundEvents.METAL_PRESSURE_PLATE_CLICK_OFF, SoundSource.BLOCKS, 5, 0.5F);
+        BlockEntity be = level.getBlockEntity(rackPos);
+        CompoundTag pd = be != null ? be.getPersistentData() : null;
+        HeavyBombEntity bomb = create(level, rackPos, type, pd, launch);
+        if (!com.yourname.radaraddon.bread.cannon.RackNativeFire.add(level,rackPos,bomb)) return;
+        emptyRack(level, rackPos, pd);
+    }
+
+    /** Same actual bomb and initialization for world racks and carried racks; the caller commits its own inventory. */
+    public static HeavyBombEntity create(ServerLevel level, BlockPos rackPos, HeavyBombType type, CompoundTag pd, RackLaunchSpawn launch) {
         HeavyBombEntity bomb = new HeavyBombEntity(HeavyBombRegistry.BOMB.get(), level);
         bomb.setKind(type);
         bomb.setBaseDamage(20);
@@ -36,8 +45,6 @@ public final class HeavyBombDrop {
         bomb.setPos(launch.x(), launch.y(), launch.z());
         CompoundTag nbt = bomb.getPersistentData();
         nbt.putFloat("radaraddon_ep_budget", type.ironLayers);
-        BlockEntity be = level.getBlockEntity(rackPos);
-        CompoundTag pd = be != null ? be.getPersistentData() : null;
         if (type.guided) {
             nbt.putBoolean("坐标模式", pd != null && pd.getBoolean("坐标模式"));
             nbt.putDouble("target_x", pd != null && pd.contains("target_x") ? pd.getDouble("target_x") : -1);
@@ -46,8 +53,7 @@ public final class HeavyBombDrop {
         }
         RackVsLaunch.tagBombDrop(bomb, level, rackPos, launch);
         if (type.glide()) UmpkFlight.prepare(bomb, pd);
-        if (!com.yourname.radaraddon.bread.cannon.RackNativeFire.add(level,rackPos,bomb)) return;
-        emptyRack(level, rackPos, pd);
+        return bomb;
     }
 
     /** Back to radaraddon:rack with the same facing. The plain rack has no BE, so the merge below is a no-op; the wrench tune survives

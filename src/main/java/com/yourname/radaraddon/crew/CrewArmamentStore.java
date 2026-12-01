@@ -32,7 +32,7 @@ public final class CrewArmamentStore {
         var seats=seats(level,ship);CrewSeatBlockEntity chosen=null;long newest=-1;
         for(var seat:seats) {
             var tag=seat.armament();
-            if(tag.getInt("Version")==CrewWeaponConfig.VERSION && tag.getLong("Revision")>newest) {
+            if(CrewWeaponConfig.readable(tag.getInt("Version")) && tag.getLong("Revision")>newest) {
                 newest=tag.getLong("Revision");chosen=seat;
             }
         }
@@ -55,7 +55,7 @@ public final class CrewArmamentStore {
         // A newer replica may arrive after a chunk was unavailable when this session began.
         for(var seat:seats) {
             var tag=seat.armament();
-            if(tag.getInt("Version")==CrewWeaponConfig.VERSION && tag.getLong("Revision")>config.revision) {
+            if(CrewWeaponConfig.readable(tag.getInt("Version")) && tag.getLong("Revision")>config.revision) {
                 config=CrewWeaponConfig.read(tag).rebase(frame(seat),frame);dirty=true;
             }
         }

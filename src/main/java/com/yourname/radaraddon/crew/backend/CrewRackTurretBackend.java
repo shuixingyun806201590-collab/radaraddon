@@ -59,6 +59,15 @@ public final class CrewRackTurretBackend implements CrewGunBackend {
     }
     public boolean directCrewControl() { return true; }
     public boolean simpleAmmo(ServerLevel l,Object ship) { return true; }
+    private CrewRackTarget gps(ServerLevel l,Object ship) {
+        var r=pick(l,ship);if(r==null || fixedRack==null) return null;
+        for(var source:sources(r)) if(source.getContraption()!=null && source.getContraption().getBlocks().containsKey(fixedRack.subtract(source.getContraption().anchor)))
+            return new CrewRackTarget(l,ship,source,fixedRack);
+        return null;
+    }
+    public CrewWeaponTools tools(ServerLevel l,Object ship) { var gps=gps(l,ship);return gps==null?CrewWeaponTools.NONE:gps.tools(); }
+    public CrewWeaponTarget target(ServerLevel l,Object ship) { var gps=gps(l,ship);return gps==null?CrewWeaponTarget.NONE:gps.target(); }
+    public void target(ServerLevel l,Object ship,Vec3 point) { var gps=gps(l,ship);if(gps!=null && !firePending(l,ship)) gps.target(point); }
     public BlockPos heldMount(ServerLevel l,Object ship) { var r=pick(l,ship); return r==null?null:fixedRack==null?r.getBlockPos():fixedRack; }
     public int owner(ServerLevel l,Object ship) { var r=pick(l,ship); return CrewCampaignUnits.campaignUnit(l,VsPhysics.shipId(ship))?CrewGunRules.OWNER_CAMPAIGN:r==null?CrewGunRules.OWNER_FREE:TurretCrewRules.owner(r.lease().holder(l.getGameTime())); }
     public Vec3 sightLocal(ServerLevel l,Object ship) { var r=pick(l,ship); return r==null?null:r.pivotCentre().add(0,1,0); }
@@ -143,12 +152,12 @@ public final class CrewRackTurretBackend implements CrewGunBackend {
                         com.yourname.radaraddon.contraption.ContraptionBlockEntitySwap.sync(c,l,local,info.state(),info.nbt());
                     if(!(c.presentBlockEntities.get(local) instanceof com.yourname.radaraddon.fleet.FleetLauncherBlockEntity fleet)) return false;
                     fleet.setBlockState(info.state());
-                    boolean fired=fleetShot.start(l,fleet,source,local,slot.pos());
+                    boolean fired=new CrewRackTarget(l,ship,source,slot.pos()).fire(CrewGun.mountOperator(l,slot.pos()),()->fleetShot.start(l,fleet,source,local,slot.pos()));
                     if(fired || fleetShot.pending()) firedAt.put(id,tick);
                     if(fired) next.put(id,(start+n+1)%sources.size());
                     return fired;
                 }
-                if(ContraptionRackAccess.tryFireOn(l,source,slot.pos())) {
+                if(new CrewRackTarget(l,ship,source,slot.pos()).fire(CrewGun.mountOperator(l,slot.pos()),()->ContraptionRackAccess.tryFireOn(l,source,slot.pos()))) {
                     firedAt.put(id,tick); next.put(id,(start+n+1)%sources.size()); return true;
                 }
             }
@@ -172,6 +181,7 @@ public final class CrewRackTurretBackend implements CrewGunBackend {
         return new int[]{slots.stream().filter(slot->fixedRack==null || fixedRack.equals(slot.pos())).mapToInt(LaserPodRackScan.Slot::count).sum(),0,0};
     }
     public CrewGunReadout readout(ServerLevel l,Object ship) {
+        var gps=gps(l,ship);if(gps!=null && !gps.validProgram()) return new CrewGunReadout(false,rounds(l,ship,l.getGameTime())[0]>0,false,CrewGunRules.R_NO_TARGET);
         var fleet=fleet(l,ship);
         if(fleet!=null && fleet.ammo()>0 && !CrewRadarLaunch.ready(l,ship,fleet.kind().round)) return new CrewGunReadout(false,true,false,CrewGunRules.R_NO_LOCK);
         if(fleetShot.pending() || fleet!=null&&fleet.ammo()>0&&!fleet.launchReady()) return new CrewGunReadout(false,true,false,CrewGunRules.R_RELOADING);

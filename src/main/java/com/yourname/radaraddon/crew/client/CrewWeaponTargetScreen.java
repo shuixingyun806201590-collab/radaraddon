@@ -9,7 +9,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.phys.Vec3;
 
-/** Server-confirmed GPS coordinates for one selected lane; typing never steers or fires the vehicle. */
+/** Server-confirmed GPS coordinates for the selected physical weapon; typing never steers or fires the vehicle. */
 public final class CrewWeaponTargetScreen extends Screen {
     private final long ship,epoch;
     private final Component weapon;
@@ -52,7 +52,7 @@ public final class CrewWeaponTargetScreen extends Screen {
     private void refresh() {
         if(apply==null) return;
         var status=CrewGunView.status();
-        boolean allowed=confirmed!=null && confirmed.supported() && status!=null && status.weaponEpoch==epoch && CrewDesignateRules.holds(status.state);
+        boolean allowed=confirmed!=null && confirmed.supported() && !confirmed.locked() && status!=null && status.weaponEpoch==epoch && CrewDesignateRules.holds(status.state);
         apply.active=allowed && input()!=null;clear.active=allowed && confirmed.point()!=null;
     }
     @Override public boolean isPauseScreen() { return false; }
@@ -67,7 +67,7 @@ public final class CrewWeaponTargetScreen extends Screen {
         g.drawCenteredString(font,title,width/2,top+8,0xD7E3D8);
         g.drawCenteredString(font,font.plainSubstrByWidth(weapon.getString(),panelWidth-16),width/2,top+28,0xB6C9BB);
         g.drawString(font,"X",left+10,top+54,0xD7E3D8);g.drawString(font,"Y",left+10,top+82,0xD7E3D8);g.drawString(font,"Z",left+10,top+110,0xD7E3D8);
-        Component state=Component.translatable(confirmed==null?"crew.radaraddon.gps_wait":!confirmed.supported()?"crew.radaraddon.gps_unavailable":confirmed.point()==null?"crew.radaraddon.gps_none":"crew.radaraddon.gps_current",
+        Component state=Component.translatable(confirmed==null?"crew.radaraddon.gps_wait":!confirmed.supported()?"crew.radaraddon.gps_unavailable":confirmed.locked()?"crew.radaraddon.gps_locked":confirmed.point()==null?"crew.radaraddon.gps_none":"crew.radaraddon.gps_current",
             confirmed==null || confirmed.point()==null?"":String.format(java.util.Locale.ROOT,"%.1f / %.1f / %.1f",confirmed.point().x,confirmed.point().y,confirmed.point().z));
         g.drawCenteredString(font,font.plainSubstrByWidth(state.getString(),panelWidth-16),width/2,top+168,0xB6C9BB);
         g.drawCenteredString(font,Component.translatable("crew.radaraddon.weapon_tools_primary"),width/2,top+182,0x8DA396);

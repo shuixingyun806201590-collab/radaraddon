@@ -49,7 +49,7 @@ public final class RackNativeFire {
         if(ours && entity instanceof Projectile projectile) projectile.setOwner(active.operator);
         boolean accepted;
         if(ours) active.admitting=true;
-        try { accepted=level.addFreshEntity(entity); }
+        try { accepted=CrewRackGps.admit(level,pos,entity,()->level.addFreshEntity(entity)); }
         finally { if(ours) active.admitting=false; }
         if(ours && accepted) active.admitted++;
         return accepted;

@@ -1,0 +1,112 @@
+package com.yourname.radaraddon.crew.backend;
+
+import com.simibubi.create.content.contraptions.AbstractContraptionEntity;
+import com.yourname.radaraddon.LaserPodRackScan;
+import com.yourname.radaraddon.bread.cannon.CrewRackGps;
+import com.yourname.radaraddon.contraption.ContraptionSnapshots;
+import com.yourname.radaraddon.crew.*;
+import com.yourname.radaraddon.fleet.*;
+import com.yourname.radaraddon.vs2.VsPhysics;
+import com.yourname.radaraddon.world.ExistingBlockEntities;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate.StructureBlockInfo;
+import net.minecraft.world.phys.Vec3;
+import java.util.function.BooleanSupplier;
+
+/** Coordinate programming of one real rack, either a world cell or an exact carried cell. */
+public final class CrewRackTarget {
+    public static final String DIMENSION="CrewRackGpsDimension";
+    private final ServerLevel level;
+    private final Object ship;
+    private final AbstractContraptionEntity entity;
+    private final BlockPos original,local;
+    public CrewRackTarget(ServerLevel level,Object ship,AbstractContraptionEntity entity,BlockPos original) {
+        this.level=level;this.ship=ship;this.entity=entity;this.original=original;
+        this.local=entity==null || entity.getContraption()==null || original==null?original:original.subtract(entity.getContraption().anchor);
+    }
+    private BlockState state() {
+        if(!VsPhysics.isLiveLevel(level) || ship==null || original==null) return null;
+        if(entity==null) {
+            var at=VsPhysics.shipAt(level,original);if(at==null || VsPhysics.shipId(at)!=VsPhysics.shipId(ship)) return null;
+            return ExistingBlockEntities.blockState(level,original);
+        }
+        if(entity.level()!=level || entity.isRemoved() || entity.getContraption()==null) return null;
+        var info=entity.getContraption().getBlocks().get(local);return info==null?null:info.state();
+    }
+    private BlockEntity block() {
+        var be=entity==null?ExistingBlockEntities.get(level,original):ContraptionSnapshots.get(entity,local,BlockEntity.class);
+        return be!=null && !be.isRemoved()?be:null;
+    }
+    /** Physical capabilities, not the broad historical PG task whitelist (which also includes ARM/TV). */
+    public static boolean gps(BlockState state,BlockEntity be) {
+        if(state==null || state.isAir()) return false;
+        if(state.getBlock() instanceof FleetLauncherBlock fleet) return switch(fleet.kind.round) {
+            case HARPOON,ONIKS,TERMIT,KH35U,KH32,AIR_MEDIUM_ANTISHIP -> true;
+            default -> false;
+        };
+        if(state.getBlock() instanceof com.yourname.radaraddon.munitions.heavy.HeavyBombRackBlock heavy) return heavy.type.guided || heavy.type.glide();
+        var slot=LaserPodRackScan.classify(state,BlockPos.ZERO,be);if(slot==null) return false;
+        return switch(FleetRackKinds.base(slot.kind())) {
+            case 4,5,6,10,11,28,30 -> true;
+            default -> false;
+        };
+    }
+    public CrewWeaponTarget target() {
+        var state=state();if(state==null) return CrewWeaponTarget.NONE;
+        var be=block();if(state.hasBlockEntity() && be==null || !gps(state,be)) return CrewWeaponTarget.NONE;
+        String dimension=level.dimension().location().toString();var fallback=be==null?CrewGun.rackCoordinate(level,ship,original):null;
+        Vec3 point=be==null?(fallback!=null&&fallback.dimension().equals(dimension)?fallback.point():null):read(be.getPersistentData(),dimension);
+        return new CrewWeaponTarget(true,point,be instanceof FleetLauncherBlockEntity fleet&&fleet.busy());
+    }
+    public CrewWeaponTools tools() { var t=target();return t.supported()?new CrewWeaponTools(CrewWeaponTools.GPS,t.point()==null?0:CrewWeaponTools.GPS):CrewWeaponTools.NONE; }
+    public void target(Vec3 point) {
+        if(point!=null && !CrewWeaponTarget.valid(point) || !target().supported()) return;
+        var be=block();if(be instanceof FleetLauncherBlockEntity fleet && fleet.busy()) return;
+        if(be==null) { CrewGun.rackCoordinate(level,ship,original,point);return; }
+        write(be.getPersistentData(),level.dimension().location().toString(),point);
+        if(entity==null) { be.setChanged();level.sendBlockUpdated(original,be.getBlockState(),be.getBlockState(),3); }
+        else {
+            var c=entity.getContraption();var nbt=be.saveWithFullMetadata();var info=new StructureBlockInfo(local,state(),nbt);entity.setBlock(local,info);
+            var actor=c.getActorAt(local);if(actor!=null) { actor.setLeft(info);if(actor.getRight()!=null) actor.getRight().blockEntityData=nbt.copy(); }
+        }
+        // If this address previously had a palette-only rack, do not revive its older program after a swap.
+        CrewGun.rackCoordinate(level,ship,original,null);
+    }
+    public boolean fire(ServerPlayer operator,BooleanSupplier nativeFire) {
+        if(!validProgram()) return false;
+        var target=target();return CrewRackGps.fire(level,original,operator,target.point(),nativeFire);
+    }
+    /** An explicit but stale/corrupt coordinate must not silently fall back to a native old target. */
+    public boolean validProgram() {
+        var state=state();if(state==null) return false;
+        var be=block();if(state.hasBlockEntity() && be==null) return false;
+        if(!gps(state,be)) return true;
+        String dimension=level.dimension().location().toString();
+        if(be==null) { var value=CrewGun.rackCoordinate(level,ship,original);return value==null || value.dimension().equals(dimension); }
+        var data=be.getPersistentData();
+        if(data.contains(DIMENSION) && !data.getString(DIMENSION).equals(dimension)) return false;
+        return !(data.getBoolean("坐标模式") || data.getBoolean("radaraddon_gps_only")) || read(data,dimension)!=null;
+    }
+    public static Vec3 read(CompoundTag data,String dimension) {
+        if(data.contains(DIMENSION) && !data.getString(DIMENSION).equals(dimension)) return null;
+        if(!data.getBoolean("坐标模式") && !data.getBoolean("radaraddon_gps_only")) return null;
+        String x="target_x",y="target_y",z="target_z";
+        if(!data.contains(x,99) || !data.contains(y,99) || !data.contains(z,99)) { x="x_target";y="y_target";z="z_target"; }
+        if(!data.contains(x,99) || !data.contains(y,99) || !data.contains(z,99)) return null;
+        var point=new Vec3(data.getDouble(x),data.getDouble(y),data.getDouble(z));return CrewWeaponTarget.valid(point)?point:null;
+    }
+    public static void write(CompoundTag data,String dimension,Vec3 point) {
+        for(var key:new String[]{DIMENSION,"target_x","target_y","target_z","x_target","y_target","z_target","target_ship","ai_target_ship","坐标模式","锁定模式","radaraddon_gps_only"}) data.remove(key);
+        if(point==null) return;
+        data.putString(DIMENSION,dimension);data.putBoolean("坐标模式",true);
+        data.putDouble("target_x",point.x);data.putDouble("target_y",point.y);data.putDouble("target_z",point.z);
+        data.putDouble("x_target",point.x);data.putDouble("y_target",point.y);data.putDouble("z_target",point.z);
+        // Choosing coordinates clears the old dual-mode preset; the physical seeker defaults to GPS.
+        data.remove(com.yourname.radaraddon.eo.OpticalWeaponService.NBT_PRESET);
+    }
+}
