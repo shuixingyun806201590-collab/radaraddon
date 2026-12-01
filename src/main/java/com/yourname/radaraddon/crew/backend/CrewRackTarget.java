@@ -79,8 +79,20 @@ public final class CrewRackTarget {
     }
     public boolean fire(ServerPlayer operator,BooleanSupplier nativeFire) {
         if(!validProgram()) return false;
-        var target=target();return CrewRackGps.fire(level,original,operator,target.point(),nativeFire);
+        var target=target();return CrewRackRadarLaunch.fire(level,ship,original,operator,radarRole(),
+            ()->CrewRackGps.fire(level,original,operator,target.point(),nativeFire));
     }
+    private int radarRole() {
+        var state=state();if(state==null || state.getBlock() instanceof FleetLauncherBlock) return CrewRackRadarLaunch.NONE;
+        var slot=LaserPodRackScan.classify(state,original,block());if(slot==null || slot.count()<=0) return CrewRackRadarLaunch.NONE;
+        // AA_IR_RADAR still belongs to IrSeekerFlight (IR-R2); broad isRadar() is not sufficient.
+        return switch(FleetRackKinds.base(slot.kind())) {
+            case 12 -> CrewRackRadarLaunch.SAM;
+            case 14,17,20 -> CrewRackRadarLaunch.AIR;
+            default -> CrewRackRadarLaunch.NONE;
+        };
+    }
+    public boolean radarReady() { return CrewRackRadarLaunch.ready(level,ship,radarRole()); }
     /** An explicit but stale/corrupt coordinate must not silently fall back to a native old target. */
     public boolean validProgram() {
         var state=state();if(state==null) return false;

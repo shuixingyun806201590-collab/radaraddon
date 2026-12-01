@@ -26,12 +26,17 @@ public final class CrewRadarLaunch {
         if(ship==null || !CrewRadar.equipped(level,ship)) return true;
         long id=VsPhysics.shipId(ship);var s=CrewRadar.locked(level,id);
         if(s==null || !ready(level,ship,round)) return false;
+        applyCue(arrow,cue(id,s));return true;
+    }
+    static CompoundTag cue(long id,CrewRadarSession s) {
         var tag=new CompoundTag();tag.putLong("Vehicle",id);tag.putLong("Epoch",s.epoch);
         tag.putUUID("Session",s.identity);
         tag.putLong("Generation",s.memory.lockGeneration());tag.putLong("Target",s.memory.locked());
-        var data=arrow.getPersistentData();data.put(KEY,tag);data.putLong("target_ship",s.memory.locked());
+        return tag;
+    }
+    static void applyCue(Entity arrow,CompoundTag cue) {
+        var data=arrow.getPersistentData();data.put(KEY,cue.copy());data.putLong("target_ship",cue.getLong("Target"));
         data.remove("radaraddon_gps_only");data.remove("坐标模式");
-        return true;
     }
     /** A lid may take seconds. Power loss, disassembly, antenna/lock replacement and empty crew invalidate its cue. */
     public static boolean valid(ServerLevel level,CompoundTag projectile) {

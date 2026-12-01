@@ -4,7 +4,6 @@ import net.minecraftforge.registries.ForgeRegistries;
 
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.Vec2;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
@@ -30,8 +29,6 @@ import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModBlocks;
 import com.yourname.radaraddon.bread.entity.Missile2tansheEntity;
 
 import java.util.Map;
-import java.util.List;
-import java.util.Comparator;
 import com.yourname.radaraddon.bread.procedures.BlockPersistentNbt;
 import com.yourname.radaraddon.bread.cannon.AirRoundMount;
 import com.yourname.radaraddon.bread.procedures.McreatorArrow;
@@ -61,22 +58,15 @@ public class Missile2rackgoProcedure {
 			_entityToSpawn.shoot(launch.dx(), launch.dy(), launch.dz(), 2, 0);
 			com.yourname.radaraddon.AamDropSafe.setLaunchDir(_entityToSpawn, seeker);
 			com.yourname.radaraddon.AamDropSafe.markFromRackSeat(_entityToSpawn, (Level) world, BlockPos.containing(x, y, z), seeker);
+			// Initialize only this projectile, before Join listeners observe it.
+			com.yourname.radaraddon.guidance.aam.AamKind.SARH_FOX1.tag(_entityToSpawn);
+			_entityToSpawn.getPersistentData().putBoolean("\u9501\u5B9A\u6A21\u5F0F", (BlockPersistentNbt.getBoolean(world, BlockPos.containing(x, y, z), "\u9501\u5B9A\u6A21\u5F0F")));
+			_entityToSpawn.getPersistentData().putString("\u9891\u9053", (BlockPersistentNbt.getString(world, BlockPos.containing(x, y, z), "\u9891\u9053")));
 			if (!com.yourname.radaraddon.bread.cannon.RackNativeFire.add(projectileLevel, BlockPos.containing(x, y, z), _entityToSpawn)) return;
 			com.yourname.radaraddon.AamDropSafe.flushLaunchDirSync(_entityToSpawn);
 			com.yourname.radaraddon.network.RackFlightSoundPacket.play(projectileLevel, _entityToSpawn);
 		}
-		{
-			final Vec3 _center = new Vec3(fromX, fromY, fromZ);
-			List<Entity> _entfound = world.getEntitiesOfClass(Entity.class, new AABB(_center, _center).inflate(1 / 2d), e -> true).stream().sorted(Comparator.comparingDouble(_entcnd -> _entcnd.distanceToSqr(_center))).toList();
-			for (Entity entityiterator : _entfound) {
-				if (entityiterator instanceof Missile2tansheEntity) {
-					// 中距 = 半主动 SARH only（火控持续锁才制导）
-					com.yourname.radaraddon.guidance.aam.AamKind.SARH_FOX1.tag(entityiterator);
-					entityiterator.getPersistentData().putBoolean("\u9501\u5B9A\u6A21\u5F0F", (BlockPersistentNbt.getBoolean(world, BlockPos.containing(x, y, z), "\u9501\u5B9A\u6A21\u5F0F")));
-					entityiterator.getPersistentData().putString("\u9891\u9053", (BlockPersistentNbt.getString(world, BlockPos.containing(x, y, z), "\u9891\u9053")));
-				}
-			}
-		}
+
 		{
 			BlockPos _bp = BlockPos.containing(x, y, z);
 			BlockState _bs = MianbaosModernwarfareModBlocks.RACK.get().defaultBlockState();
