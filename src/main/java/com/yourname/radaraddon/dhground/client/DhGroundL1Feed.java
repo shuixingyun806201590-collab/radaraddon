@@ -16,6 +16,17 @@ import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
  * (DH fills in as it generates). Nothing is generated for these reads. Top-level (project rule).
  */
 public final class DhGroundL1Feed {
+	/**
+	 * Whether DH's data goes into the mesh now: meshDhData, and in single player, or on a server only with
+	 * meshDhDataOnServers (user 12-02: on a server DH has only what this client saw; its columns over the server's tiles
+	 * were grey patches over the sea). Render / client thread.
+	 */
+	public static boolean dhDataNow() {
+		if (!DhGroundConfig.meshDhData()) return false;
+		var mc = net.minecraft.client.Minecraft.getInstance();
+		return mc.hasSingleplayerServer() || DhGroundConfig.meshDhDataOnServers();
+	}
+
 	private DhGroundL1Feed() {
 	}
 
@@ -224,6 +235,6 @@ public final class DhGroundL1Feed {
 
 	static String status() {
 		return String.format(java.util.Locale.ROOT, "Distant Horizons' data (L1): %s; columns read %d, found %d, offered %d, passes %d (%.0f ms each, %.0f ms at most), stopped/refused %d, read errors %d, pressure skips %d, slow reads %d, max read %.1f ms, abandoned %d, limited passes %d, recovery passes %d, rejected passes %d",
-			!DhGroundConfig.meshDhData() ? "off (meshDhData)" : DhGroundDhTerrain.available() ? "on" : "not there", read, found, offered, passes, passes == 0 ? 0 : passNanos / 1e6 / passes, passMost / 1e6, refused, DhGroundDhTerrain.surfaceErrors, pressureSkips, slowReads, readMostNs / 1e6, abandoned, limitedPasses, recoveryPasses, rejectedPasses);
+			!dhDataNow() ? (DhGroundConfig.meshDhData() ? "off on a server (meshDhDataOnServers)" : "off (meshDhData)") : DhGroundDhTerrain.available() ? "on" : "not there", read, found, offered, passes, passes == 0 ? 0 : passNanos / 1e6 / passes, passMost / 1e6, refused, DhGroundDhTerrain.surfaceErrors, pressureSkips, slowReads, readMostNs / 1e6, abandoned, limitedPasses, recoveryPasses, rejectedPasses);
 	}
 }
