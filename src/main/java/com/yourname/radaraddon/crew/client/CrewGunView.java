@@ -287,7 +287,7 @@ public final class CrewGunView {
             if(net.minecraft.client.gui.screens.Screen.hasControlDown()) mc.setScreen(new CrewRadarScreen(last.shipId));
             else com.yourname.radaraddon.crew.CrewNetwork.sendToServer(new com.yourname.radaraddon.crew.CrewRadarPacket(last.shipId));
         }
-        if(CrewOpticalClient.tick())return;
+        if(CrewOpticalClient.tick()) { opticalKeys(mc);return; }
         if (!seated) {
             if (active) close(mc, null);
             if (third) setThird(mc, false);
@@ -472,7 +472,13 @@ public final class CrewGunView {
     }
     static void beginOptical() {
         var mc=Minecraft.getInstance();close(mc,null);if(third)setThird(mc,false);
+        opticalKeys(mc);
+    }
+    private static void opticalKeys(Minecraft mc) {
         held=0;manual=false;attackBlocked=true;sendLase=false;sendDump=false;
+        while(CrewGunKeys.AMMO.consumeClick()) { }
+        while(CrewGunKeys.AIM_MODE.consumeClick()) { }
+        m1Keys(mc);
     }
     static void opticalInput(boolean view,float yaw,float pitch,long epoch) {
         var mc=Minecraft.getInstance();if(mc.player==null||mc.getConnection()==null)return;

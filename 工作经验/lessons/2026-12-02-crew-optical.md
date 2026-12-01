@@ -16,7 +16,7 @@
 
 ## 证据与复验
 - `test_crew_optical.py`：实际权限方法、会话、适配器、光电合同、准确对象/延迟通知、姿态和 codec；93 项、5 个故障注入。
-- `test_crew_optical_client.py`：实际客户端桥接、local ZERO、原格为空、迟到/丢来源包、心跳、原武器键处理和输入退出；18 项、3 个故障注入。
+- `test_crew_optical_client.py`：实际客户端桥接、local ZERO、原格为空、迟到/丢来源包、心跳、原武器/车长键处理和输入退出；23 项、4 个故障注入。光电内 G/右键不另发车长指向，退出清 V/R/开火缓存，数字弹种键和普通弹种 HUD 让出。
 - 原 EO station、weapons、camera/TGP，GPS/雷达/固定架/Fleet/车组规则回归；真实 FriendlyByteBuf/NBT 数据检查另列平台卡。世界、VS、注册、传输和生成边界明确为替身，不据此声称实机镜头或飞行通过。
 - GPS 故障注入最初命中新增的重复 flush 片段而非旧 setter，改为共用 changed()；未删弱断言。另一次测试与 Gradle 同时访问 build/classes 导致缺类，后续将编译和依赖产物的测试串行；不要误判为生产缺类。
 

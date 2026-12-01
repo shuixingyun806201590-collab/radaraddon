@@ -22,10 +22,11 @@ stub('net/minecraft/network/chat/Component','public class Component {public stat
 stub('net/minecraft/client/Minecraft','''public class Minecraft {
  public static final Minecraft INSTANCE=new Minecraft();public static Minecraft getInstance(){return INSTANCE;}
  public Object screen;public void setScreen(Object s){screen=s;}
+ public final Options options=new Options();public static class Options{public final Key keyUse=new Key();}public static class Key{public boolean down;public boolean isDown(){return down;}}
  public net.minecraft.server.level.ServerLevel level;public net.minecraft.server.level.ServerPlayer player;}''')
 S['net/minecraftforge/event/TickEvent.java']=S['net/minecraftforge/event/TickEvent.java'].replace('public enum Phase', 'public static class ClientTickEvent{public Phase phase=Phase.END;} public enum Phase')
 stub(P+'crew/client/CrewGunKeys','''public class CrewGunKeys {
- public static final Key WEAPONS=new Key(),NEXT_WEAPON=new Key();public static class Key{public boolean down;public boolean isDown(){return down;}public boolean consumeClick(){return false;}}}''')
+ public static final Key WEAPONS=new Key(),NEXT_WEAPON=new Key(),AMMO=new Key(),AIM_MODE=new Key(),DESIGNATE=new Key();public static class Key{public boolean down;public int clicks;public boolean isDown(){return down;}public boolean consumeClick(){if(clicks<=0)return false;clicks--;return true;}}}''')
 stub(P+'crew/client/CrewWeaponScreen','public class CrewWeaponScreen {public CrewWeaponScreen(long ship){}}')
 stub(P+'crew/CrewWeaponPacket','public class CrewWeaponPacket {public static final int NEXT=1,QUERY=0;}')
 key_tick=method((JAVA/(P+'crew/client/CrewWeaponsClient.java')).read_text(encoding='utf-8'),'public static void tick(')
@@ -35,6 +36,22 @@ stub(P+'crew/client/CrewWeaponKeyProbe','''import net.minecraft.client.Minecraft
  static class Entry{long ship(){return 1;}int page(){return 0;}}static long ship(){return 1;}
  static void request(int action,String id,int page){requests++;last=action;}
  '''+key_tick+'}')
+optical_keys=method((JAVA/(P+'crew/client/CrewGunView.java')).read_text(encoding='utf-8'),'private static void opticalKeys(')
+stub(P+'crew/client/CrewOpticalKeyProbe','''import net.minecraft.client.Minecraft;public class CrewOpticalKeyProbe {
+ static int held=5,resets;static boolean manual=true,attackBlocked,sendLase=true,sendDump=true;
+ static void m1Keys(Minecraft mc){resets++;}static void run(){opticalKeys(Minecraft.getInstance());}
+ '''+optical_keys+'}')
+stub(P+'RadarAddonMod','public class RadarAddonMod {public static final Logger LOGGER=new Logger();public static class Logger{public void info(Object...args){}}}')
+stub(P+'crew/client/CrewGunnerCam','public class CrewGunnerCam {public static Object seatShip(Object mc){return 1L;}}')
+stub(P+'crew/CrewDesignateRules','public class CrewDesignateRules {public static final int OVERRIDE_EVERY=4;}')
+stub(P+'crew/CrewDesignatePacket','public record CrewDesignatePacket(int seq,double x,double y,double z,boolean clear){}')
+S[P+'crew/CrewNetwork.java']=S[P+'crew/CrewNetwork.java'].replace('public static Object last;', 'public static Object last;public static int sent;public static void sendToServer(Object p){sent++;last=p;}')
+designate=method((JAVA/(P+'crew/client/CrewDesignateClient.java')).read_text(encoding='utf-8'),'public static void tick(')
+stub(P+'crew/client/CrewDesignateProbe','''import net.minecraft.client.Minecraft;import net.minecraftforge.event.TickEvent;import net.minecraft.world.phys.Vec3;
+ import com.yourname.radaraddon.crew.*;import com.yourname.radaraddon.RadarAddonMod;import com.yourname.radaraddon.vs2.VsPhysics;
+ public class CrewDesignateProbe {static int seq,heldTicks;static boolean override;static Vec3 lastSent;
+ static boolean commander(Minecraft mc){return true;}static Vec3 point(Minecraft mc,long ship){return Vec3.ZERO;}
+ '''+designate+'}')
 stub(P+'client/LaserPodClientController','''public class LaserPodClientController {
  public static boolean isActive;public static net.minecraft.core.BlockPos activePodPos;public static int enters,exits;
  public static void enter(net.minecraft.core.BlockPos p,int x,int z,float zoom,float yaw,float pitch,long lock,boolean lase){isActive=true;activePodPos=p;enters++;}
@@ -60,12 +77,19 @@ public class OpticalClientTest {
   ok(CrewOpticalClient.tick()&&CrewGunView.view&&CrewGunView.epoch==8&&CrewGunView.yaw==37&&CrewGunView.pitch==-12,"heartbeat carries EO world aim");
   var event=new net.minecraftforge.event.TickEvent.ClientTickEvent();CrewGunKeys.NEXT_WEAPON.down=true;CrewWeaponKeyProbe.tick(event);
   ok(CrewWeaponKeyProbe.requests==0,"thermal N cannot switch crew weapon");
+  CrewGunKeys.AMMO.clicks=3;CrewGunKeys.AIM_MODE.clicks=2;CrewOpticalKeyProbe.run();
+  ok(CrewGunKeys.AMMO.clicks==0&&CrewGunKeys.AIM_MODE.clicks==0,"EO drains ordinary ammo and V click queues");
+  ok(CrewOpticalKeyProbe.attackBlocked&&!CrewOpticalKeyProbe.manual&&!CrewOpticalKeyProbe.sendLase&&!CrewOpticalKeyProbe.sendDump&&CrewOpticalKeyProbe.held==0&&CrewOpticalKeyProbe.resets==1,"ordinary fire latch and key edges reset");
+  CrewDesignateProbe.override=true;mc.options.keyUse.down=true;CrewGunKeys.DESIGNATE.clicks=1;CrewDesignateProbe.tick(event);
+  ok(CrewNetwork.sent==1&&((CrewDesignatePacket)CrewNetwork.last).clear()&&!CrewDesignateProbe.override,"EO releases old commander override without new designation");
+  CrewGunKeys.DESIGNATE.clicks=1;CrewDesignateProbe.tick(event);ok(CrewNetwork.sent==1&&CrewGunKeys.DESIGNATE.clicks==0,"EO G and right button cannot redirect turret");mc.options.keyUse.down=false;
   CrewGunKeys.WEAPONS.down=true;CrewWeaponKeyProbe.tick(event);ok(mc.screen instanceof CrewWeaponScreen,"U still opens weapon menu during EO");mc.screen=null;CrewGunKeys.WEAPONS.down=false;
   CrewGunView.status.weaponEpoch=9;ok(CrewOpticalClient.tick()&&!CrewOpticalClient.active()&&!CrewGunView.view,"weapon epoch change closes EO");
   CrewWeaponKeyProbe.tick(event);ok(CrewWeaponKeyProbe.requests==0,"held thermal key not replayed after EO exit");
   CrewGunKeys.NEXT_WEAPON.down=false;CrewWeaponKeyProbe.tick(event);CrewGunKeys.NEXT_WEAPON.down=true;CrewWeaponKeyProbe.tick(event);
   ok(CrewWeaponKeyProbe.requests==1&&CrewWeaponKeyProbe.last==1,"fresh N outside EO still switches weapon");CrewGunKeys.NEXT_WEAPON.down=false;
   ok(!CrewOpticalClient.tick(),"normal control resumes after cleanup");int entered=LaserPodClientController.enters;
+  CrewGunKeys.DESIGNATE.clicks=1;CrewDesignateProbe.tick(event);ok(CrewNetwork.sent==2&&!((CrewDesignatePacket)CrewNetwork.last).clear(),"fresh commander G outside EO preserved");
   CrewOpticalClient.enter(packet);ok(LaserPodClientController.enters==entered,"late packet denied");CrewGunView.status.weaponEpoch=8;
   ace.c.anchor=BlockPos.ZERO;CrewOpticalClient.enter(packet);ok(!CrewOpticalClient.active()&&mc.player.messages==1,"wrong exact anchor refuses camera");ace.c.anchor=p;
   ace.c.blocks.clear();CrewOpticalClient.enter(packet);ok(!CrewOpticalClient.active(),"missing exact carried cell refused");ace.c.blocks.put(BlockPos.ZERO,new Contraption.Info(state));
@@ -101,11 +125,18 @@ def main():
         r=subprocess.run([javac,'-encoding','UTF-8','-cp',str(out/'classes'),'-d',str(out/'classes'),str(probe)],capture_output=True,text=True,encoding='utf-8');assert not r.returncode,r.stderr
         r=subprocess.run(run,capture_output=True,text=True,encoding='utf-8');assert r.returncode and 'thermal N cannot switch crew weapon' in r.stderr,r.stderr
         print('KILLED actual CrewWeaponsClient tick: thermal N also changes weapon')
+        probe.write_text(S[path],encoding='utf-8')
+        r=subprocess.run([javac,'-encoding','UTF-8','-cp',str(out/'classes'),'-d',str(out/'classes'),str(probe)],capture_output=True,text=True,encoding='utf-8');assert not r.returncode,r.stderr
+        path=P+'crew/client/CrewDesignateProbe.java';probe=out/path;assert ' && !optical' in S[path];probe.write_text(S[path].replace(' && !optical',''),encoding='utf-8')
+        r=subprocess.run([javac,'-encoding','UTF-8','-cp',str(out/'classes'),'-d',str(out/'classes'),str(probe)],capture_output=True,text=True,encoding='utf-8');assert not r.returncode,r.stderr
+        r=subprocess.run(run,capture_output=True,text=True,encoding='utf-8');assert r.returncode and 'EO releases old commander override' in r.stderr,r.stderr
+        print('KILLED actual CrewDesignateClient tick: EO G/right-button also redirects turret')
     controller=(JAVA/(P+'client/LaserPodClientController.java')).read_text(encoding='utf-8')
     assert controller.count('crew.client.CrewOpticalClient.active()')==5
     view=(JAVA/(P+'crew/client/CrewGunView.java')).read_text(encoding='utf-8')
-    assert 'if(CrewOpticalClient.tick())return;' in view and 'CrewOpticalClient.reset();' in view
-    assert view.index('while(CrewGunKeys.RADAR.consumeClick())')<view.index('if(CrewOpticalClient.tick())return;')
+    assert 'if(CrewOpticalClient.tick()) { opticalKeys(mc);return; }' in view and 'CrewOpticalClient.reset();' in view
+    assert view.index('while(CrewGunKeys.RADAR.consumeClick())')<view.index('if(CrewOpticalClient.tick())')
+    assert 'if(CrewOpticalClient.active())return null;' in (JAVA/(P+'crew/client/CrewAmmoHud.java')).read_text(encoding='utf-8')
     assert 'fireSeq,ammoSeq,false,false,false,false,false' in view
     screen=(JAVA/(P+'crew/client/CrewWeaponToolsScreen.java')).read_text(encoding='utf-8')
     assert 'CrewWeaponTools.OPTICAL' in screen and 'CrewWeaponsClient.tool(action)' in screen

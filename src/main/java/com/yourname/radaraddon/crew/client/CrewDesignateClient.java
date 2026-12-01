@@ -59,7 +59,8 @@ public final class CrewDesignateClient {
         boolean press = false;
         while (CrewGunKeys.DESIGNATE.consumeClick()) press = true;
         boolean cmd = mc.level != null && mc.screen == null && commander(mc);
-        boolean hold = cmd && mc.options.keyUse.isDown();
+        boolean optical=CrewOpticalClient.active();
+        boolean hold = cmd && !optical && mc.options.keyUse.isDown();
         if (hold != override) RadarAddonMod.LOGGER.info("[CREW] commander override {}", hold ? "held" : "released");
         if (override && !hold && cmd) {                          // user 11-24: letting go of the override ends it (the gun goes back)
             CrewNetwork.sendToServer(new CrewDesignatePacket(++seq, 0, 0, 0, true));
@@ -67,7 +68,7 @@ public final class CrewDesignateClient {
         override = hold;
         heldTicks = hold ? heldTicks + 1 : 0;
         // the override sends its point at once and then every OVERRIDE_EVERY ticks while held; G sends one
-        boolean send = cmd && (press || hold && (heldTicks == 1 || heldTicks % CrewDesignateRules.OVERRIDE_EVERY == 0));
+        boolean send = cmd && !optical && (press || hold && (heldTicks == 1 || heldTicks % CrewDesignateRules.OVERRIDE_EVERY == 0));
         if (!send) return;
         Object ship = CrewGunnerCam.seatShip(mc);
         Vec3 p = point(mc, VsPhysics.shipId(ship));
