@@ -295,6 +295,7 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
             sync();
         }
         CrewQfBreech.Breech qb = CrewQfBreech.of(gun);                      // user 11-19: the CBC QF breech is driven, not rammed through
+        fitFor = qb;                                                        // LOADER-COMPAT-1: pick only rounds this breech takes
         breech = CrewQfBreech.state(qb);
         if (qb != null) CrewQfBreech.speed(qb);
         if (!caseHeld.isEmpty() && now >= caseDropAt) {                     // the stub has landed: the real case lies there now
@@ -566,6 +567,7 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
             if (g == null) return;
         }
         CrewQfBreech.Breech qb = g == null ? null : g.breech();
+        fitFor = qb;
         breech = CrewQfBreech.state(qb);
         if (qb != null) CrewQfBreech.speed(qb);
         if (!caseHeld.isEmpty() && now >= caseDropAt) {
@@ -1395,9 +1397,17 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
     /** Cassettes (by start unit) holding {@code kind} together with its charge (T-90: the cycle rams both from one cassette). */
     private boolean[] wanted(int kind) {
         boolean[] w = new boolean[CrewAutoloaderRules.SLOTS];
-        for (int i = 0; i < w.length; i++) w[i] = CrewAmmoStore.kind(inv.getStackInSlot(i)) == kind && filled(CrewAutoloaderRules.SLOTS + i);
+        for (int i = 0; i < w.length; i++) {
+            ItemStack p = inv.getStackInSlot(i);
+            w[i] = CrewAmmoStore.kind(p) == kind && filled(CrewAutoloaderRules.SLOTS + i)
+                    && (fitFor == null || CrewQfBreech.fits(fitFor, net.minecraft.world.level.block.Block.byItem(p.getItem())));
+        }
         return w;
     }
+
+    /** LOADER-COMPAT-1: the breech being served this tick (CBC or dual-cannon QF); rounds of the other gun kind wait in the carousel. */
+    @Nullable
+    private CrewQfBreech.Breech fitFor;
 
     /** The charge the chain rams: the lifted cassette's own (upper tier); -1 none (the ram waits, then the cycle aborts). */
     private int chargeCell() {

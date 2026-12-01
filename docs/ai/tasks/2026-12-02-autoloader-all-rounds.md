@@ -41,3 +41,8 @@
 - [ ] 已推送，提交号
 - [ ] 第 4 段逐条结果，失败照实写
 - [ ] 未提交任何第三方 jar
+
+## 6 记录
+- 12-02 用户改为“直接由你来做”，集成会话自做；炮型顺序（用户选“全部都要”）：双联炮 → 高射炮 → 鱼雷管/火箭架。
+- 第 1 步（双联炮）：`CrewQfBreech` 兼容 More Shells 双联炮速射炮闩（同 API，隔离在 `CrewQfBreechDual`，未装该模组不加载其类）；读膛认双联炮弹；`fits` 保证双联炮弹只进双联炮闩、CBC 弹只进 CBC 炮闩；转盘接收双联炮弹（`CrewAmmoStore.dualRound`），选弹只挑当前炮能打的（`fitFor`）。已核：双联炮用 CBC 药筒（`DualCannonMountPoint.loadCartridge` 收 `BigCannonMunitionBlock`）。test_crew_rules 540/0；未编译未实机。
+- 已知：`GroundTurretMount` 在 TAOV 炮架上直接强转 `MountedBigCannonContraption`，炮架上是双联炮时会抛 ClassCastException（既有问题，AI 炮手路径，未改）。

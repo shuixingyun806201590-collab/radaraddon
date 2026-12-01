@@ -7,7 +7,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate.StructureBlockInfo;
 import org.jetbrains.annotations.Nullable;
-import rbasamoyai.createbigcannons.cannon_control.contraption.MountedBigCannonContraption;
+import rbasamoyai.createbigcannons.cannon_control.contraption.AbstractMountedCannonContraption;
 import rbasamoyai.createbigcannons.cannon_control.contraption.PitchOrientedContraptionEntity;
 import rbasamoyai.createbigcannons.cannons.big_cannons.BigCannonBehavior;
 import rbasamoyai.createbigcannons.cannons.big_cannons.BigCannonBlock;
@@ -44,8 +44,8 @@ public final class CrewQfBreech {
     private CrewQfBreech() {}
 
     /** The gun's QF breech and where its chamber is (the contraption's own coordinates). */
-    public record Breech(PitchOrientedContraptionEntity poce, MountedBigCannonContraption cannon, QuickfiringBreechBlockEntity be,
-                         BlockPos breechPos, BlockPos chamber, Direction fire) {}
+    public record Breech(PitchOrientedContraptionEntity poce, AbstractMountedCannonContraption cannon, net.minecraft.world.level.block.entity.BlockEntity be,
+                         BlockPos breechPos, BlockPos chamber, Direction fire, boolean dual) {}
 
     /** The QF breech of the gun this trunnion carries; null: no gun / not a big cannon / not a QF breech (the closed-breech path). */
     @Nullable
@@ -56,18 +56,22 @@ public final class CrewQfBreech {
     /** LOADER-OPEN-1: the QF breech of any CBC big-cannon gun entity (a CBC mount's or our trunnion's); null as above. */
     @Nullable
     public static Breech of(@Nullable PitchOrientedContraptionEntity poce) {
-        if (poce == null || !poce.isAlive() || !(poce.getContraption() instanceof MountedBigCannonContraption c)) return null;
+        // LOADER-COMPAT-1 (user 12-02): CBC big cannons and More Shells' dual cannons (same breech API, CrewQfBreechDual)
+        if (poce == null || !poce.isAlive() || !(poce.getContraption() instanceof AbstractMountedCannonContraption c)) return null;
         Direction fire = c.initialOrientation();
         BlockPos start = c.getStartPos();
         if (fire == null || start == null || c.presentBlockEntities == null) return null;
         BlockPos bp = start.relative(fire.getOpposite());
-        return c.presentBlockEntities.get(bp) instanceof QuickfiringBreechBlockEntity be ? new Breech(poce, c, be, bp, start, fire) : null;
+        var be = c.presentBlockEntities.get(bp);
+        if (be instanceof QuickfiringBreechBlockEntity) return new Breech(poce, c, be, bp, start, fire, false);
+        if (CrewQfBreechDual.present() && CrewQfBreechDual.isBreech(be)) return new Breech(poce, c, be, bp, start, fire, true);
+        return null;
     }
 
     /** The breech as the cycle reads it ({@link CrewAutoloaderRules#breechState}). */
     public static int state(@Nullable Breech b) {
         if (b == null) return CrewAutoloaderRules.BREECH_NONE;
-        return CrewAutoloaderRules.breechState(b.be().getOpenProgress(), QuickfiringBreechBlockEntity.getOpeningTime(), b.be().getOpenDirection());
+        return CrewAutoloaderRules.breechState(openProgress(b), openingTime(b), openDirection(b));
     }
 
     /** The bore with the breech open or closed: GroundTurretPort's BORE_EMPTY / BORE_SHOT / BORE_READY / BORE_UNKNOWN. */
@@ -78,25 +82,25 @@ public final class CrewQfBreech {
         Block a = first.state().getBlock(), c = second.state().getBlock();
         boolean spent = a instanceof BigCartridgeBlock && BigCartridgeBlock.getPowerFromData(first) <= 0.0F;
         if ((first.state().isAir() || spent) && second.state().isAir()) return CrewAutoloaderRules.BORE_EMPTY;
-        if (a instanceof ProjectileBlock && second.state().isAir()) return CrewAutoloaderRules.BORE_SHOT;
-        if (a instanceof BigCartridgeBlock && !spent && c instanceof ProjectileBlock) return CrewAutoloaderRules.BORE_READY;
+        if (projectile(b, a) && second.state().isAir()) return CrewAutoloaderRules.BORE_SHOT;
+        if (a instanceof BigCartridgeBlock && !spent && projectile(b, c)) return CrewAutoloaderRules.BORE_READY;
         return CrewAutoloaderRules.BORE_UNKNOWN;
     }
 
     /** Open the breech (CBC's toggle); false if it is not closed or is still moving. */
     public static boolean open(Breech b) {
         if (state(b) != CrewAutoloaderRules.BREECH_CLOSED) return false;
-        b.be().toggleOpening();
+        toggle(b);
         sync(b, b.breechPos());
-        return b.be().getOpenDirection() > 0 || b.be().isOpen();
+        return openDirection(b) > 0 || isOpen(b);
     }
 
     /** Close the breech; false if it is not fully open. */
     public static boolean close(Breech b) {
         if (state(b) != CrewAutoloaderRules.BREECH_OPEN) return false;
-        b.be().toggleOpening();
+        toggle(b);
         sync(b, b.breechPos());
-        return b.be().getOpenDirection() < 0 || !b.be().isOpen();
+        return openDirection(b) < 0 || !isOpen(b);
     }
 
     /** The spent cartridge out of the chamber (as CBC's opening hands it out); empty if the chamber holds none. */
@@ -119,6 +123,7 @@ public final class CrewQfBreech {
     public static boolean load(Breech b, ItemStack stack) {
         if (state(b) != CrewAutoloaderRules.BREECH_OPEN || stack.isEmpty()) return false;
         if (!(Block.byItem(stack.getItem()) instanceof BigCannonMunitionBlock mb)) return false;
+        if (!fits(b, (Block) mb)) return false;                            // a dual-cannon round never into a CBC breech, nor the reverse
         BigCannonBehavior cb = behavior(b, b.chamber());
         if (cb == null) return false;
         StructureBlockInfo info = mb.getHandloadingInfo(stack, b.chamber(), b.fire());
@@ -134,7 +139,7 @@ public final class CrewQfBreech {
         }
         cb.tryLoadingBlock(info);
         changed.add(b.chamber());
-        BigCannonBlock.writeAndSyncMultipleBlockData(changed, b.poce(), b.cannon());
+        sync(b, changed);
         return true;
     }
 
@@ -144,9 +149,9 @@ public final class CrewQfBreech {
      * opening time.
      */
     public static void speed(Breech b) {
-        int extra = CrewAutoloaderRules.breechSpeed(QuickfiringBreechBlockEntity.getOpeningTime()) - 1;
+        int extra = CrewAutoloaderRules.breechSpeed(openingTime(b)) - 1;
         if (extra <= 0 || state(b) != CrewAutoloaderRules.BREECH_MOVING) return;
-        for (int i = 0; i < extra; i++) b.be().tickAnimation();
+        for (int i = 0; i < extra; i++) tickAnimation(b);
         sync(b, b.breechPos());
     }
 
@@ -159,12 +164,39 @@ public final class CrewQfBreech {
     @Nullable
     private static BigCannonBehavior behavior(Breech b, BlockPos pos) {
         Object be = b.cannon().presentBlockEntities.get(pos);
+        if (b.dual()) return CrewQfBreechDual.behavior(be);
         return be instanceof IBigCannonBlockEntity cbe ? cbe.cannonBehavior() : null;
     }
 
     private static void sync(Breech b, BlockPos pos) {
         Set<BlockPos> s = new HashSet<>();
         s.add(pos);
-        BigCannonBlock.writeAndSyncMultipleBlockData(s, b.poce(), b.cannon());
+        sync(b, s);
+    }
+
+    private static void sync(Breech b, Set<BlockPos> s) {
+        if (b.dual()) CrewQfBreechDual.sync(s, b.poce(), b.cannon());
+        else BigCannonBlock.writeAndSyncMultipleBlockData(s, b.poce(), b.cannon());
+    }
+
+    // ---- the two breech kinds (LOADER-COMPAT-1): CBC's QuickfiringBreechBlockEntity / More Shells' dual-cannon one ----
+    private static int openProgress(Breech b) { return b.dual() ? CrewQfBreechDual.openProgress(b.be()) : ((QuickfiringBreechBlockEntity) b.be()).getOpenProgress(); }
+    private static int openingTime(Breech b) { return b.dual() ? CrewQfBreechDual.openingTime(b.be()) : QuickfiringBreechBlockEntity.getOpeningTime(); }
+    private static int openDirection(Breech b) { return b.dual() ? CrewQfBreechDual.openDirection(b.be()) : ((QuickfiringBreechBlockEntity) b.be()).getOpenDirection(); }
+    private static boolean isOpen(Breech b) { return b.dual() ? CrewQfBreechDual.isOpen(b.be()) : ((QuickfiringBreechBlockEntity) b.be()).isOpen(); }
+    private static void toggle(Breech b) { if (b.dual()) CrewQfBreechDual.toggle(b.be()); else ((QuickfiringBreechBlockEntity) b.be()).toggleOpening(); }
+    private static void tickAnimation(Breech b) { if (b.dual()) CrewQfBreechDual.tickAnimation(b.be()); else ((QuickfiringBreechBlockEntity) b.be()).tickAnimation(); }
+
+    /** The gun's own kind of projectile: CBC's ProjectileBlock in a CBC breech, the dual-cannon projectile in a dual one. */
+    private static boolean projectile(Breech b, Block block) {
+        return b.dual() ? CrewQfBreechDual.isProjectile(block) : block instanceof ProjectileBlock;
+    }
+
+    /** Whether this munition block belongs in this breech: charges in either; projectiles only of the gun's own kind. */
+    public static boolean fits(@Nullable Breech b, Block block) {
+        if (b == null || !(block instanceof BigCannonMunitionBlock)) return false;
+        if (block instanceof ProjectileBlock<?>) return !b.dual();
+        if (CrewQfBreechDual.present() && CrewQfBreechDual.isProjectile(block)) return b.dual();
+        return true;                                                        // propellant (cartridges, charges)
     }
 }

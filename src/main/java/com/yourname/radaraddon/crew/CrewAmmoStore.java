@@ -62,16 +62,23 @@ public final class CrewAmmoStore {
     /**
      * User 12-02: other mods' CBC big-cannon rounds (e.g. CBC More Shells' big_cannon family) are rounds too. Any block
      * item whose block is a CBC big-cannon ProjectileBlock: fuzed (a "Fuzed" class in its chain) counts as HE, inert as AP.
-     * More Shells' dual_cannon rounds are not CBC big-cannon projectiles and stay NONE (a CBC breech cannot fire them).
+     * More Shells' dual-cannon rounds count too (LOADER-COMPAT-1); the autoloader rams them only into a dual-cannon breech.
      */
     static int otherProjectile(ItemStack s) {
         if (!(s.getItem() instanceof net.minecraft.world.item.BlockItem bi)) return CrewAmmoRules.NONE;
         var block = bi.getBlock();
-        if (!(block instanceof rbasamoyai.createbigcannons.munitions.big_cannon.ProjectileBlock<?>)) return CrewAmmoRules.NONE;
+        if (!(block instanceof rbasamoyai.createbigcannons.munitions.big_cannon.ProjectileBlock<?>) && !dualRound(block)) return CrewAmmoRules.NONE;
         // Fuzed: CBC's FuzedProjectileBlock, or a mod's own fuzed base (More Shells' ShellessFuzedProjectileBlock extends ProjectileBlock directly).
         for (Class<?> c = block.getClass(); c != null && c != Object.class; c = c.getSuperclass())
             if (c.getSimpleName().contains("Fuzed")) return CrewAmmoRules.HE;
         return CrewAmmoRules.AP;
+    }
+
+    /** LOADER-COMPAT-1: More Shells' dual-cannon round (by class name: no hard reference to that mod). */
+    static boolean dualRound(Object block) {
+        for (Class<?> c = block.getClass(); c != null && c != Object.class; c = c.getSuperclass())
+            if (c.getSimpleName().equals("DualCannonProjectileBlock")) return true;
+        return false;
     }
 
     /** The hint for an item the autoloader does not take as a round at all; null when it is a round. */
@@ -80,8 +87,6 @@ public final class CrewAmmoStore {
         if (kind(s) != CrewAmmoRules.NONE) return null;
         ResourceLocation id = ForgeRegistries.ITEMS.getKey(s.getItem());
         if (CARTRIDGE.equals(id)) return "crew.radaraddon.autoloader_cartridge_power";
-        if (s.getItem() instanceof net.minecraft.world.item.BlockItem bi && bi.getBlock().getClass().getName().contains(".dual_cannon."))
-            return "crew.radaraddon.autoloader_dual_round";
         return "crew.radaraddon.autoloader_not_round";
     }
 
