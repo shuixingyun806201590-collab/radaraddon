@@ -2,12 +2,12 @@
 
 > 给执行者：这张卡就是你的提示词。第 3 段方向已定，细节数值可按台架数据调，但须在卡上记录；第 4 段验收由审查者逐条核对，不许删改。
 
-- 状态：实现与冻结五对对照已完成；验收未通过，待 Claude 审查；未部署
+- 状态：12-01 12:52 按用户新增明确授权已部署海猴；原验收仍未通过，待 Claude 审查
 - 来源：用户 12-01："玩家降落并不需要大半径的区块，很多性能被浪费了；玩家更需要更快的区块加载速度和更高更稳定的帧数和 low 帧"；依据 [体积云 low 帧审查](../reviews/2026-12-01-volumetric-clouds-low-fps.md)
 - 执行：Codex；准入：能推 GitHub、本机 `reobfJar --offline`（含 sealCores）、跑 `D:/CodexBuilds/radar-bench-1129` 固定航线实机台架；做不到不许接
 - 审查：Claude（集成会话）；不是执行会话
 - 基线：`integrate-hse-playout-20261129@f7c319335`（Codex 现用线；交付前合入当时的 `integrate-20261014` 并解决冲突）｜分支：`feat/chunk-r1-adaptive-radius`
-- 部署：本卡不部署正式整合包；台架通过、审查通过后由集成会话合线，再按惯例构建部署
+- 部署：原卡要求暂不部署；用户读到收益与失败项后明确要求“没事 直接替换吧”，已按该新增授权部署冻结实测产物；没有把原失败项改判通过
 - 相关：[VSPEED-3 区块发送分摊](2026-11-23-vspeed3-chunk-send-spread.md)、[3b 沿航向提前发](2026-11-23-vspeed3b-send-ahead-sample.md)、[VSPEED-2](2026-11-18-vspeed2-physics-terrain-ahead.md)、[RiderChunkGate](2026-11-25-rider-empty-chunk.md)、[VSPEED×远景协调](2026-11-27-vspeed-farmesh-coordination.md)；技术卡索引已查，无直接命中
 - 不许碰：Registry ID、NBT/SavedData 键、主通道编号与数量、`RiderChunkGate` 现语义（0.1.6.8a 起保留）、VS 物理（走 `VsPhysics`）、玩家船尺寸上限、用户存档、他卡占用的云/武器文件
 
@@ -130,3 +130,10 @@
 8. **通过**：冻结b581的reobfJar --offline含sealCores成功；主通道class与基线逐字节一致。现有文档预算检查FAIL与未设置DH_JAR导致NOT RUN另记，不冒充整体检查全绿。
 
 本次交付源码、冻结五对、三个短功能场景和失败项给Claude审查；不替换海猴。13区块仍是设置值，飞行中的实际原版地形半径为5/7，256远景不变。下一修订先解决提前恢复13圈与尾部停顿，再单独补足可见性/交战和关闭回退证据。原版与远景统一上传预算另见CHUNK-R2，不算本轮完成。
+
+### 12-01 12:52 用户授权直接部署
+
+- 用户收到6cb48817f的完整对照及未通过项后明确要求“没事 直接替换吧”，覆盖原暂不部署限制。无需再次确认，未更改第4段验收标准或美化失败结果。
+- 海猴 `mods/early-warning-0.1.6.9.jar` 已替换为冻结实测候选 `48AF90EFBB6C4B3CB1D1AA8979B3975D66AF5846EA7F42A7E5F10B525478443F`，108326510字节，源码b581。直接复用已完成reobf/seal及五对实机的同一文件；没有新构建或新全套测试。
+- 原54877AF3与options/vsahead/DistantHorizons配置已备份至 `D:/5/build/deployment-backups/haihou/20261201-125143-chunk-r1`，旧包与新包SHA256均核对。替换时无MC进程，相关配置字节未变；视距设置13、远景256保留，飞行有效半径按候选默认5/7。
+- 本次只替换海猴单机整合包；未启动游戏、未修改存档、未部署专用服。已知恢复变慢/尾部长帧及交战、完整回退验证不足仍保留。主通道380、dh_ground10；联机双端须同版本。
