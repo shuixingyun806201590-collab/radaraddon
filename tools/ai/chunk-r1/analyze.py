@@ -23,6 +23,11 @@ def stat(rows, pauses):
                 slow33=sum(x>LIMIT for x in a),excess33Ms=sum(max(0,x-LIMIT) for x in a),
                 over50=sum(x>50 for x in a),maxMs=max(a),slow33OverlappingSafepointGt3=overlap)
 
+def server_stat(rows):
+    gaps=[(int(b['startNano'])-int(a['startNano']))/1e6 for a,b in zip(rows,rows[1:]) if int(b['worldTick'])==int(a['worldTick'])+1]
+    work=[(int(r['endNano'])-int(r['startNano']))/1e6 for r in rows]
+    return dict(tps=min(20,1000/statistics.mean(gaps)),msptMean=statistics.mean(work),msptP99=quantile(work,.99))
+
 def read(run, formal=False):
     p=Path(run)
     settings=json.loads((p/'settings.json').read_text())
@@ -30,6 +35,7 @@ def read(run, formal=False):
     assert session['result']=='END',session
     if formal:
         assert settings['chunkPhotos']=='false' and settings['entityWitness']=='false'
+        assert settings['groundCase']=='false'
         assert settings['cloudDisabled']=='false' and settings['cloudPhotos']=='false'
         assert not settings['transitionDiagnostics'] and not settings['sparkBackgroundProfiler']
         assert settings['diagnostics']=='none' and settings['jfr']=='off'
@@ -62,17 +68,17 @@ def read(run, formal=False):
     if formal:
         assert all(v for k,v in qualification.items() if k!='warmupSeconds'),qualification
         assert 55<=qualification['warmupSeconds']<=70,qualification
-    gaps=[(int(b['startNano'])-int(a['startNano']))/1e6 for a,b in zip(measured,measured[1:])]
-    work=[(int(r['endNano'])-int(r['startNano']))/1e6 for r in measured]
     lowClient=[r for r in client if r['phase'] in ('low1','low2')]
     arrivals=[]
     for ph in ('low1','low2'):
         sub=[r for r in client if r['phase']==ph]
         origin=int(sub[0]['nano']); bins={}
-        for before,r in zip(sub,sub[1:]):
+        for before,r in zip(client,client[1:]):
+            if r['phase']!=ph:continue
             second=(int(r['nano'])-origin)//1_000_000_000
             bins[second]=bins.get(second,0)+int(r['arrivals'])-int(before['arrivals'])
-        arrivals.append({'phase':ph,'perSecond':bins})
+        seconds=(int(sub[-1]['nano'])-int(sub[0]['nano']))/1e9
+        arrivals.append({'phase':ph,'perSecond':bins,'seconds':seconds,'meanPerSecond':sum(bins.values())/seconds})
     stop=next((int(r['nano']) for r in client if r['phase']=='landing' and r['stopped']=='1'),None)
     restored=next((int(r['nano']) for r in client if stop and int(r['nano'])>=stop and r['full13Missing']=='0'),None)
     touchdownIndex=next((i for i,r in enumerate(client) if r['phase']=='landing' and r['touchdown']=='1'),None)
@@ -82,7 +88,8 @@ def read(run, formal=False):
     clusters=sum(float(a['frameMs'])>50 and float(b['frameMs'])>50 for a,b in zip(landingFrames,landingFrames[1:]))
     return dict(run=str(p),settings=settings,qualified=qualification,heights=heights,overall=stat(selected,pauses),
         low=stat([r for r in selected if r['phase'] in ('low1','low2')],pauses),phases=phases,
-        server=dict(tps=min(20,1000/statistics.mean(gaps)),msptMean=statistics.mean(work),msptP99=quantile(work,.99)),
+        server=server_stat(measured),lowServer=server_stat([r for r in measured if r['phase'] in ('low1','low2')]),
+        clockOffsetChangeMs=(int(session['endMonoNanos'])-int(session['endEpochMillis'])*1_000_000-offset)/1e6,
         lowArrivals=arrivals,frontMissingMean=statistics.mean(int(r['frontMissing3']) for r in lowClient),
         frontMissingSum=sum(int(r['frontMissing3']) for r in lowClient),frontSamples=len(lowClient),
         landing=dict(stopped=stop is not None,restored13Seconds=(restored-stop)/1e9 if restored else None,

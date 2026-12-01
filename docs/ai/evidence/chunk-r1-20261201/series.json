@@ -1,0 +1,2895 @@
+{
+  "created": "2026-12-01T10:49:15.144437",
+  "files": {
+    "baseline-179b4c7cc.jar": "f243313817a9a63a9f0d9e4b30a1ebdd72e1763a2776094c7de4387463b0c2b7",
+    "candidate-b5815e93e.jar": "48af90efbb6c4b3cb1d1aa8979b3975d66af5846ea7f42a7e5f10b525478443f",
+    "chunk-probe.jar": "718ce2f52bc41feb5fcb24545dc9c5db909468c9832ac422d1853a7fcf238028",
+    "run.py": "d3f7fdab5259a8e5910d0d3f201ce3f7ce6cbc77c01289f9fb88cbce2dd451a8",
+    "launch.py": "2389baca924f87ab2fe80d60ac084cbb6171e47b2082f5c03a9dcea0dd3983a4",
+    "analyze.py": "2cb387a30da04e8e8b2c1dcacb2b8e666f72986473f9b0065144241ca40a3b2f"
+  },
+  "runs": [
+    {
+      "pair": 1,
+      "role": "base",
+      "result": {
+        "run": "runs/20261201-104916-base-7ffd8",
+        "settings": {
+          "role": "base",
+          "seed": 742011,
+          "probe": "718ce2f52bc41feb5fcb24545dc9c5db909468c9832ac422d1853a7fcf238028",
+          "jarSha256": "f243313817a9a63a9f0d9e4b30a1ebdd72e1763a2776094c7de4387463b0c2b7",
+          "diagnostics": "none",
+          "templateSha256": "8799d65b99d28d9fcad407b0300e67dffd4587958c006dc56413b6a805b0382e",
+          "planeSha256": "77eb87bd2db58352258d1a674660c0ba58c30dd35d280054c0b69de6959795a2",
+          "heapMB": 10547,
+          "jfr": "off",
+          "viewDistance": 13,
+          "distant": 256,
+          "seedInputFiles": [
+            "level.dat"
+          ],
+          "modCount": 136,
+          "safepointLogging": true,
+          "optionsSha256": "14b66711bff57d521d5358eebcffd2d8273f884ab910e67721f256e02d3666ff",
+          "dhConfigSha256": "b5b335c2a41752d8c299a89c7d22ce40e72ad937aefeead34c473806af88caeb",
+          "riderConfigSha256": "7f9faddfe3d0544f14814aaae465f83390d0dea1416845998884b330d48c4450",
+          "options": {
+            "renderDistance": "13",
+            "simulationDistance": "6",
+            "enableVsync": "true",
+            "maxFps": "120",
+            "graphicsMode": "1",
+            "resourcePacks": "[\"vanilla\",\"pfm-asset-resources\",\"mod_resources\",\"programmer_art\",\"create:legacy_copper\"]"
+          },
+          "adaptiveFlightRadius": "true",
+          "chunkPhotos": "false",
+          "transitionDiagnostics": false,
+          "entityWitness": "false",
+          "groundCase": "false",
+          "diagnosticLookDown": false,
+          "renderWidth": 1600,
+          "renderHeight": 900,
+          "cloudDisabled": "false",
+          "cloudPhotos": "false",
+          "gcProfile": "production",
+          "runtimeProfile": "production",
+          "javaExe": "<production Java 21 executable; see javaSha256>",
+          "javaSha256": "0afb1170b83c156dfdb7f54bb34c9b058064175c329a5d80b782bcc9dbaa2164",
+          "javaVersion": "openjdk version \"21.0.7\" 2025-04-15 LTS\nOpenJDK Runtime Environment Microsoft-11369940 (build 21.0.7+6-LTS)\nOpenJDK 64-Bit Server VM Microsoft-11369940 (build 21.0.7+6-LTS, mixed mode)\n",
+          "companionSha": null,
+          "regime": "cold",
+          "terrainProvenance": "new seed 8799d65b99d28d9fcad407b0300e67dffd4587958c006dc56413b6a805b0382e",
+          "sparkBackgroundProfiler": false
+        },
+        "qualified": {
+          "bothLowBelow450": true,
+          "bothHighAbove1000": true,
+          "freshFastApproach": true,
+          "warmupSeconds": 60.0073492,
+          "view13far256": true,
+          "resolution1600x900": true
+        },
+        "heights": {
+          "down1": [
+            343.9634,
+            1100.0
+          ],
+          "low1": [
+            329.2741,
+            341.27
+          ],
+          "up1": [
+            330.0003,
+            1034.9848
+          ],
+          "high1": [
+            1038.5327,
+            1105.8436
+          ],
+          "down2": [
+            340.1194,
+            1102.3841
+          ],
+          "low2": [
+            329.1125,
+            339.8865
+          ],
+          "up2": [
+            330.0003,
+            1032.938
+          ],
+          "high2": [
+            1036.5405,
+            1105.9914
+          ]
+        },
+        "overall": {
+          "n": 13110,
+          "p50Ms": 8.67635,
+          "p99Ms": 24.631794999999997,
+          "fps1pctLow": 32.84097006553042,
+          "slow33": 28,
+          "excess33Ms": 206.40920000000008,
+          "over50": 4,
+          "maxMs": 83.2579,
+          "slow33OverlappingSafepointGt3": 0
+        },
+        "low": {
+          "n": 3828,
+          "p50Ms": 9.20355,
+          "p99Ms": 25.933632,
+          "fps1pctLow": 33.34658361258247,
+          "slow33": 8,
+          "excess33Ms": 15.647400000000026,
+          "over50": 0,
+          "maxMs": 38.0476,
+          "slow33OverlappingSafepointGt3": 0
+        },
+        "phases": {
+          "down1": {
+            "n": 2023,
+            "p50Ms": 8.4354,
+            "p99Ms": 17.845727999999998,
+            "fps1pctLow": 38.081546009217185,
+            "slow33": 5,
+            "excess33Ms": 23.072300000000013,
+            "over50": 0,
+            "maxMs": 40.2644,
+            "slow33OverlappingSafepointGt3": 0
+          },
+          "low1": {
+            "n": 1837,
+            "p50Ms": 9.4522,
+            "p99Ms": 27.69889599999998,
+            "fps1pctLow": 31.807419800520602,
+            "slow33": 5,
+            "excess33Ms": 11.662800000000011,
+            "over50": 0,
+            "maxMs": 38.0476,
+            "slow33OverlappingSafepointGt3": 0
+          },
+          "up1": {
+            "n": 1836,
+            "p50Ms": 8.8216,
+            "p99Ms": 27.276190000000053,
+            "fps1pctLow": 27.726176283028806,
+            "slow33": 10,
+            "excess33Ms": 84.62980000000002,
+            "over50": 2,
+            "maxMs": 83.2579,
+            "slow33OverlappingSafepointGt3": 0
+          },
+          "high1": {
+            "n": 765,
+            "p50Ms": 8.4171,
+            "p99Ms": 15.343040000000004,
+            "fps1pctLow": 52.61136510709043,
+            "slow33": 0,
+            "excess33Ms": 0,
+            "over50": 0,
+            "maxMs": 32.8118,
+            "slow33OverlappingSafepointGt3": 0
+          },
+          "down2": {
+            "n": 2060,
+            "p50Ms": 8.41725,
+            "p99Ms": 14.706626000000007,
+            "fps1pctLow": 53.71414101496706,
+            "slow33": 0,
+            "excess33Ms": 0,
+            "over50": 0,
+            "maxMs": 25.6285,
+            "slow33OverlappingSafepointGt3": 0
+          },
+          "low2": {
+            "n": 1991,
+            "p50Ms": 9.0736,
+            "p99Ms": 22.72735999999998,
+            "fps1pctLow": 36.66423643886138,
+            "slow33": 3,
+            "excess33Ms": 3.9846000000000146,
+            "over50": 0,
+            "maxMs": 35.9926,
+            "slow33OverlappingSafepointGt3": 0
+          },
+          "up2": {
+            "n": 1851,
+            "p50Ms": 8.8623,
+            "p99Ms": 26.62095,
+            "fps1pctLow": 30.202360584711343,
+            "slow33": 4,
+            "excess33Ms": 48.579400000000014,
+            "over50": 1,
+            "maxMs": 68.2208,
+            "slow33OverlappingSafepointGt3": 0
+          },
+          "high2": {
+            "n": 747,
+            "p50Ms": 8.5138,
+            "p99Ms": 16.497823999999973,
+            "fps1pctLow": 37.208661990468066,
+            "slow33": 1,
+            "excess33Ms": 34.4803,
+            "over50": 1,
+            "maxMs": 67.7803,
+            "slow33OverlappingSafepointGt3": 0
+          }
+        },
+        "server": {
+          "tps": 19.999812802378877,
+          "msptMean": 13.290794714173845,
+          "msptP99": 91.14964399999968
+        },
+        "lowServer": {
+          "tps": 20,
+          "msptMean": 15.325685436893204,
+          "msptP99": 84.82943699999998
+        },
+        "clockOffsetChangeMs": 0.2922,
+        "lowArrivals": [
+          {
+            "phase": "low1",
+            "perSecond": {
+              "0": 72,
+              "1": 82,
+              "2": 72,
+              "3": 95,
+              "4": 59,
+              "5": 50,
+              "6": 46,
+              "7": 74,
+              "8": 65,
+              "9": 74,
+              "10": 55,
+              "11": 61,
+              "12": 53,
+              "13": 42,
+              "14": 31,
+              "15": 35,
+              "16": 30,
+              "17": 39,
+              "18": 28,
+              "19": 26
+            },
+            "seconds": 19.746726,
+            "meanPerSecond": 55.14838257238188
+          },
+          {
+            "phase": "low2",
+            "perSecond": {
+              "0": 45,
+              "1": 79,
+              "2": 68,
+              "3": 63,
+              "4": 55,
+              "5": 43,
+              "6": 71,
+              "7": 69,
+              "8": 63,
+              "9": 59,
+              "10": 59,
+              "11": 56,
+              "12": 57,
+              "13": 51,
+              "14": 47,
+              "15": 41,
+              "16": 27,
+              "17": 39,
+              "18": 29,
+              "19": 40
+            },
+            "seconds": 19.9971938,
+            "meanPerSecond": 53.057444490036396
+          }
+        ],
+        "frontMissingMean": 0.01756587202007528,
+        "frontMissingSum": 14,
+        "frontSamples": 797,
+        "landing": {
+          "stopped": true,
+          "restored13Seconds": 2.4342733,
+          "consecutiveGt50Pairs": 0,
+          "touchdownMissing3": 0,
+          "beforeTouchdownMissing3": 0,
+          "border14PaddingMissingAtEnd": 30
+        }
+      }
+    },
+    {
+      "pair": 1,
+      "role": "candidate",
+      "result": {
+        "run": "runs/20261201-105629-candidate-648bb",
+        "settings": {
+          "role": "candidate",
+          "seed": 742011,
+          "probe": "718ce2f52bc41feb5fcb24545dc9c5db909468c9832ac422d1853a7fcf238028",
+          "jarSha256": "48af90efbb6c4b3cb1d1aa8979b3975d66af5846ea7f42a7e5f10b525478443f",
+          "diagnostics": "none",
+          "templateSha256": "8799d65b99d28d9fcad407b0300e67dffd4587958c006dc56413b6a805b0382e",
+          "planeSha256": "77eb87bd2db58352258d1a674660c0ba58c30dd35d280054c0b69de6959795a2",
+          "heapMB": 10547,
+          "jfr": "off",
+          "viewDistance": 13,
+          "distant": 256,
+          "seedInputFiles": [
+            "level.dat"
+          ],
+          "modCount": 136,
+          "safepointLogging": true,
+          "optionsSha256": "14b66711bff57d521d5358eebcffd2d8273f884ab910e67721f256e02d3666ff",
+          "dhConfigSha256": "b5b335c2a41752d8c299a89c7d22ce40e72ad937aefeead34c473806af88caeb",
+          "riderConfigSha256": "7f9faddfe3d0544f14814aaae465f83390d0dea1416845998884b330d48c4450",
+          "options": {
+            "renderDistance": "13",
+            "simulationDistance": "6",
+            "enableVsync": "true",
+            "maxFps": "120",
+            "graphicsMode": "1",
+            "resourcePacks": "[\"vanilla\",\"pfm-asset-resources\",\"mod_resources\",\"programmer_art\",\"create:legacy_copper\"]"
+          },
+          "adaptiveFlightRadius": "true",
+          "chunkPhotos": "false",
+          "transitionDiagnostics": false,
+          "entityWitness": "false",
+          "groundCase": "false",
+          "diagnosticLookDown": false,
+          "renderWidth": 1600,
+          "renderHeight": 900,
+          "cloudDisabled": "false",
+          "cloudPhotos": "false",
+          "gcProfile": "production",
+          "runtimeProfile": "production",
+          "javaExe": "<production Java 21 executable; see javaSha256>",
+          "javaSha256": "0afb1170b83c156dfdb7f54bb34c9b058064175c329a5d80b782bcc9dbaa2164",
+          "javaVersion": "openjdk version \"21.0.7\" 2025-04-15 LTS\nOpenJDK Runtime Environment Microsoft-11369940 (build 21.0.7+6-LTS)\nOpenJDK 64-Bit Server VM Microsoft-11369940 (build 21.0.7+6-LTS, mixed mode)\n",
+          "companionSha": null,
+          "regime": "cold",
+          "terrainProvenance": "new seed 8799d65b99d28d9fcad407b0300e67dffd4587958c006dc56413b6a805b0382e",
+          "sparkBackgroundProfiler": false
+        },
+        "qualified": {
+          "bothLowBelow450": true,
+          "bothHighAbove1000": true,
+          "freshFastApproach": true,
+          "warmupSeconds": 60.0177656,
+          "view13far256": true,
+          "resolution1600x900": true
+        },
+        "heights": {
+          "down1": [
+            342.1236,
+            1100.0
+          ],
+          "low1": [
+            329.1986,
+            339.4358
+          ],
+          "up1": [
+            330.0003,
+            1033.7084
+          ],
+          "high1": [
+            1037.2773,
+            1105.8403
+          ],
+          "down2": [
+            340.8904,
+            1102.401
+          ],
+          "low2": [
+            329.1879,
+            340.1206
+          ],
+          "up2": [
+            330.0003,
+            1033.8616
+          ],
+          "high2": [
+            1037.413,
+            1105.8583
+          ]
+        },
+        "overall": {
+          "n": 13644,
+          "p50Ms": 8.5179,
+          "p99Ms": 20.994810999999995,
+          "fps1pctLow": 38.06277162267568,
+          "slow33": 10,
+          "excess33Ms": 175.9864,
+          "over50": 3,
+          "maxMs": 108.7057,
+          "slow33OverlappingSafepointGt3": 1
+        },
+        "low": {
+          "n": 4067,
+          "p50Ms": 8.7773,
+          "p99Ms": 21.99216200000001,
+          "fps1pctLow": 38.46660840382808,
+          "slow33": 2,
+          "excess33Ms": 11.047400000000003,
+          "over50": 0,
+          "maxMs": 39.9047,
+          "slow33OverlappingSafepointGt3": 0
+        },
+        "phases": {
+          "down1": {
+            "n": 2059,
+            "p50Ms": 8.3725,
+            "p99Ms": 17.62684000000002,
+            "fps1pctLow": 47.1759997268285,
+            "slow33": 0,
+            "excess33Ms": 0,
+            "over50": 0,
+            "maxMs": 28.7455,
+            "slow33OverlappingSafepointGt3": 0
+          },
+          "low1": {
+            "n": 1967,
+            "p50Ms": 8.9618,
+            "p99Ms": 23.606677999999967,
+            "fps1pctLow": 34.62862873400504,
+            "slow33": 2,
+            "excess33Ms": 11.047400000000003,
+            "over50": 0,
+            "maxMs": 39.9047,
+            "slow33OverlappingSafepointGt3": 0
+          },
+          "up1": {
+            "n": 1927,
+            "p50Ms": 8.7283,
+            "p99Ms": 22.533986,
+            "fps1pctLow": 32.605151613955,
+            "slow33": 2,
+            "excess33Ms": 80.4305,
+            "over50": 1,
+            "maxMs": 108.7057,
+            "slow33OverlappingSafepointGt3": 0
+          },
+          "high1": {
+            "n": 749,
+            "p50Ms": 8.4381,
+            "p99Ms": 17.481767999999995,
+            "fps1pctLow": 42.96517726089476,
+            "slow33": 1,
+            "excess33Ms": 8.4356,
+            "over50": 0,
+            "maxMs": 41.7356,
+            "slow33OverlappingSafepointGt3": 0
+          },
+          "down2": {
+            "n": 2098,
+            "p50Ms": 8.37185,
+            "p99Ms": 13.758744000000004,
+            "fps1pctLow": 54.6759525527291,
+            "slow33": 2,
+            "excess33Ms": 3.7379000000000104,
+            "over50": 0,
+            "maxMs": 36.7629,
+            "slow33OverlappingSafepointGt3": 1
+          },
+          "low2": {
+            "n": 2100,
+            "p50Ms": 8.659099999999999,
+            "p99Ms": 20.45651999999998,
+            "fps1pctLow": 44.22092521546646,
+            "slow33": 0,
+            "excess33Ms": 0,
+            "over50": 0,
+            "maxMs": 25.2121,
+            "slow33OverlappingSafepointGt3": 0
+          },
+          "up2": {
+            "n": 1989,
+            "p50Ms": 8.61,
+            "p99Ms": 22.102859999999982,
+            "fps1pctLow": 35.61687990789475,
+            "slow33": 1,
+            "excess33Ms": 23.6781,
+            "over50": 1,
+            "maxMs": 56.9781,
+            "slow33OverlappingSafepointGt3": 0
+          },
+          "high2": {
+            "n": 755,
+            "p50Ms": 8.4377,
+            "p99Ms": 15.35233800000001,
+            "fps1pctLow": 34.90773014230136,
+            "slow33": 2,
+            "excess33Ms": 48.6569,
+            "over50": 1,
+            "maxMs": 78.6583,
+            "slow33OverlappingSafepointGt3": 0
+          }
+        },
+        "server": {
+          "tps": 20,
+          "msptMean": 12.723029186228482,
+          "msptP99": 84.87463499999984
+        },
+        "lowServer": {
+          "tps": 20,
+          "msptMean": 15.312106682867558,
+          "msptP99": 78.886766
+        },
+        "clockOffsetChangeMs": -0.40875,
+        "lowArrivals": [
+          {
+            "phase": "low1",
+            "perSecond": {
+              "0": 55,
+              "1": 79,
+              "2": 45,
+              "3": 23,
+              "4": 21,
+              "5": 38,
+              "6": 29,
+              "7": 26,
+              "8": 17,
+              "9": 17,
+              "10": 23,
+              "11": 28,
+              "12": 17,
+              "13": 17,
+              "14": 17,
+              "15": 34,
+              "16": 17,
+              "17": 17,
+              "18": 17,
+              "19": 29
+            },
+            "seconds": 19.8972457,
+            "meanPerSecond": 28.44614820231124
+          },
+          {
+            "phase": "low2",
+            "perSecond": {
+              "0": 87,
+              "1": 27,
+              "2": 22,
+              "3": 39,
+              "4": 44,
+              "5": 38,
+              "6": 26,
+              "7": 17,
+              "8": 17,
+              "9": 34,
+              "10": 17,
+              "11": 17,
+              "12": 23,
+              "13": 28,
+              "14": 17,
+              "15": 17,
+              "16": 17,
+              "17": 34,
+              "18": 17,
+              "19": 17
+            },
+            "seconds": 19.8531692,
+            "meanPerSecond": 27.9552344720862
+          }
+        ],
+        "frontMissingMean": 0.01756587202007528,
+        "frontMissingSum": 14,
+        "frontSamples": 797,
+        "landing": {
+          "stopped": true,
+          "restored13Seconds": 4.0067014,
+          "consecutiveGt50Pairs": 0,
+          "touchdownMissing3": 0,
+          "beforeTouchdownMissing3": 0,
+          "border14PaddingMissingAtEnd": 22
+        }
+      }
+    },
+    {
+      "pair": 2,
+      "role": "base",
+      "result": {
+        "run": "runs/20261201-110351-base-6495f",
+        "settings": {
+          "role": "base",
+          "seed": 742011,
+          "probe": "718ce2f52bc41feb5fcb24545dc9c5db909468c9832ac422d1853a7fcf238028",
+          "jarSha256": "f243313817a9a63a9f0d9e4b30a1ebdd72e1763a2776094c7de4387463b0c2b7",
+          "diagnostics": "none",
+          "templateSha256": "8799d65b99d28d9fcad407b0300e67dffd4587958c006dc56413b6a805b0382e",
+          "planeSha256": "77eb87bd2db58352258d1a674660c0ba58c30dd35d280054c0b69de6959795a2",
+          "heapMB": 10547,
+          "jfr": "off",
+          "viewDistance": 13,
+          "distant": 256,
+          "seedInputFiles": [
+            "level.dat"
+          ],
+          "modCount": 136,
+          "safepointLogging": true,
+          "optionsSha256": "14b66711bff57d521d5358eebcffd2d8273f884ab910e67721f256e02d3666ff",
+          "dhConfigSha256": "b5b335c2a41752d8c299a89c7d22ce40e72ad937aefeead34c473806af88caeb",
+          "riderConfigSha256": "7f9faddfe3d0544f14814aaae465f83390d0dea1416845998884b330d48c4450",
+          "options": {
+            "renderDistance": "13",
+            "simulationDistance": "6",
+            "enableVsync": "true",
+            "maxFps": "120",
+            "graphicsMode": "1",
+            "resourcePacks": "[\"vanilla\",\"pfm-asset-resources\",\"mod_resources\",\"programmer_art\",\"create:legacy_copper\"]"
+          },
+          "adaptiveFlightRadius": "true",
+          "chunkPhotos": "false",
+          "transitionDiagnostics": false,
+          "entityWitness": "false",
+          "groundCase": "false",
+          "diagnosticLookDown": false,
+          "renderWidth": 1600,
+          "renderHeight": 900,
+          "cloudDisabled": "false",
+          "cloudPhotos": "false",
+          "gcProfile": "production",
+          "runtimeProfile": "production",
+          "javaExe": "<production Java 21 executable; see javaSha256>",
+          "javaSha256": "0afb1170b83c156dfdb7f54bb34c9b058064175c329a5d80b782bcc9dbaa2164",
+          "javaVersion": "openjdk version \"21.0.7\" 2025-04-15 LTS\nOpenJDK Runtime Environment Microsoft-11369940 (build 21.0.7+6-LTS)\nOpenJDK 64-Bit Server VM Microsoft-11369940 (build 21.0.7+6-LTS, mixed mode)\n",
+          "companionSha": null,
+          "regime": "cold",
+          "terrainProvenance": "new seed 8799d65b99d28d9fcad407b0300e67dffd4587958c006dc56413b6a805b0382e",
+          "sparkBackgroundProfiler": false
+        },
+        "qualified": {
+          "bothLowBelow450": true,
+          "bothHighAbove1000": true,
+          "freshFastApproach": true,
+          "warmupSeconds": 60.0724447,
+          "view13far256": true,
+          "resolution1600x900": true
+        },
+        "heights": {
+          "down1": [
+            342.9345,
+            1100.0
+          ],
+          "low1": [
+            329.1444,
+            340.6215
+          ],
+          "up1": [
+            330.0003,
+            1034.119
+          ],
+          "high1": [
+            1036.4906,
+            1105.8323
+          ],
+          "down2": [
+            339.728,
+            1102.3962
+          ],
+          "low2": [
+            329.0821,
+            338.3896
+          ],
+          "up2": [
+            330.0003,
+            1036.0913
+          ],
+          "high2": [
+            1039.6708,
+            1105.8757
+          ]
+        },
+        "overall": {
+          "n": 13211,
+          "p50Ms": 8.6005,
+          "p99Ms": 23.452729999999992,
+          "fps1pctLow": 34.50437909862732,
+          "slow33": 17,
+          "excess33Ms": 154.63270000000006,
+          "over50": 3,
+          "maxMs": 70.4263,
+          "slow33OverlappingSafepointGt3": 1
+        },
+        "low": {
+          "n": 3876,
+          "p50Ms": 9.046,
+          "p99Ms": 23.870549999999998,
+          "fps1pctLow": 35.63354571231138,
+          "slow33": 1,
+          "excess33Ms": 3.2612000000000023,
+          "over50": 0,
+          "maxMs": 36.5612,
+          "slow33OverlappingSafepointGt3": 0
+        },
+        "phases": {
+          "down1": {
+            "n": 2033,
+            "p50Ms": 8.4025,
+            "p99Ms": 16.681612,
+            "fps1pctLow": 49.28370823763102,
+            "slow33": 0,
+            "excess33Ms": 0,
+            "over50": 0,
+            "maxMs": 28.3237,
+            "slow33OverlappingSafepointGt3": 0
+          },
+          "low1": {
+            "n": 1879,
+            "p50Ms": 9.3191,
+            "p99Ms": 25.495160000000002,
+            "fps1pctLow": 34.44673021665361,
+            "slow33": 1,
+            "excess33Ms": 3.2612000000000023,
+            "over50": 0,
+            "maxMs": 36.5612,
+            "slow33OverlappingSafepointGt3": 0
+          },
+          "up1": {
+            "n": 1839,
+            "p50Ms": 8.775,
+            "p99Ms": 27.22223199999999,
+            "fps1pctLow": 29.54304374827212,
+            "slow33": 9,
+            "excess33Ms": 39.73850000000002,
+            "over50": 0,
+            "maxMs": 49.5489,
+            "slow33OverlappingSafepointGt3": 0
+          },
+          "high1": {
+            "n": 758,
+            "p50Ms": 8.3945,
+            "p99Ms": 16.854106999999992,
+            "fps1pctLow": 52.44955827637639,
+            "slow33": 0,
+            "excess33Ms": 0,
+            "over50": 0,
+            "maxMs": 25.475,
+            "slow33OverlappingSafepointGt3": 0
+          },
+          "down2": {
+            "n": 2087,
+            "p50Ms": 8.375,
+            "p99Ms": 14.74339399999999,
+            "fps1pctLow": 56.266674025990376,
+            "slow33": 0,
+            "excess33Ms": 0,
+            "over50": 0,
+            "maxMs": 24.3584,
+            "slow33OverlappingSafepointGt3": 0
+          },
+          "low2": {
+            "n": 1997,
+            "p50Ms": 8.8834,
+            "p99Ms": 22.765191999999995,
+            "fps1pctLow": 37.483001458838416,
+            "slow33": 0,
+            "excess33Ms": 0,
+            "over50": 0,
+            "maxMs": 32.5516,
+            "slow33OverlappingSafepointGt3": 0
+          },
+          "up2": {
+            "n": 1869,
+            "p50Ms": 8.7405,
+            "p99Ms": 26.825111999999994,
+            "fps1pctLow": 29.35528985413202,
+            "slow33": 5,
+            "excess33Ms": 73.25450000000001,
+            "over50": 2,
+            "maxMs": 68.8943,
+            "slow33OverlappingSafepointGt3": 1
+          },
+          "high2": {
+            "n": 749,
+            "p50Ms": 8.4048,
+            "p99Ms": 17.962339999999994,
+            "fps1pctLow": 35.58506743815093,
+            "slow33": 2,
+            "excess33Ms": 38.3785,
+            "over50": 1,
+            "maxMs": 70.4263,
+            "slow33OverlappingSafepointGt3": 0
+          }
+        },
+        "server": {
+          "tps": 20,
+          "msptMean": 13.19867060665362,
+          "msptP99": 85.09893
+        },
+        "lowServer": {
+          "tps": 20,
+          "msptMean": 15.372372936893203,
+          "msptP99": 84.00471799999997
+        },
+        "clockOffsetChangeMs": -0.2012,
+        "lowArrivals": [
+          {
+            "phase": "low1",
+            "perSecond": {
+              "0": 28,
+              "1": 81,
+              "2": 59,
+              "3": 72,
+              "4": 52,
+              "5": 53,
+              "6": 62,
+              "7": 65,
+              "8": 75,
+              "9": 61,
+              "10": 54,
+              "11": 62,
+              "12": 61,
+              "13": 51,
+              "14": 54,
+              "15": 27,
+              "16": 35,
+              "17": 34,
+              "18": 27,
+              "19": 39
+            },
+            "seconds": 19.9023067,
+            "meanPerSecond": 52.858194572993895
+          },
+          {
+            "phase": "low2",
+            "perSecond": {
+              "0": 38,
+              "1": 95,
+              "2": 78,
+              "3": 58,
+              "4": 66,
+              "5": 51,
+              "6": 37,
+              "7": 63,
+              "8": 63,
+              "9": 62,
+              "10": 70,
+              "11": 60,
+              "12": 50,
+              "13": 52,
+              "14": 51,
+              "15": 27,
+              "16": 39,
+              "17": 29,
+              "18": 40,
+              "19": 27
+            },
+            "seconds": 19.7996124,
+            "meanPerSecond": 53.334377394175654
+          }
+        ],
+        "frontMissingMean": 0.008793969849246231,
+        "frontMissingSum": 7,
+        "frontSamples": 796,
+        "landing": {
+          "stopped": true,
+          "restored13Seconds": 2.2863241,
+          "consecutiveGt50Pairs": 0,
+          "touchdownMissing3": 0,
+          "beforeTouchdownMissing3": 0,
+          "border14PaddingMissingAtEnd": 33
+        }
+      },
+      "postMeasurementShutdown": {
+        "pid": 42084,
+        "action": "Stop-Process after confirmed shutdown",
+        "timestamp": "2026-12-01T11:13:30.0793061+08:00",
+        "reason": "Measurement END and world saved; Render/Server threads gone; JVM remains on third-party non-daemon threads"
+      }
+    },
+    {
+      "pair": 2,
+      "role": "candidate",
+      "result": {
+        "run": "runs/20261201-111401-candidate-e8226",
+        "settings": {
+          "role": "candidate",
+          "seed": 742011,
+          "probe": "718ce2f52bc41feb5fcb24545dc9c5db909468c9832ac422d1853a7fcf238028",
+          "jarSha256": "48af90efbb6c4b3cb1d1aa8979b3975d66af5846ea7f42a7e5f10b525478443f",
+          "diagnostics": "none",
+          "templateSha256": "8799d65b99d28d9fcad407b0300e67dffd4587958c006dc56413b6a805b0382e",
+          "planeSha256": "77eb87bd2db58352258d1a674660c0ba58c30dd35d280054c0b69de6959795a2",
+          "heapMB": 10547,
+          "jfr": "off",
+          "viewDistance": 13,
+          "distant": 256,
+          "seedInputFiles": [
+            "level.dat"
+          ],
+          "modCount": 136,
+          "safepointLogging": true,
+          "optionsSha256": "14b66711bff57d521d5358eebcffd2d8273f884ab910e67721f256e02d3666ff",
+          "dhConfigSha256": "b5b335c2a41752d8c299a89c7d22ce40e72ad937aefeead34c473806af88caeb",
+          "riderConfigSha256": "7f9faddfe3d0544f14814aaae465f83390d0dea1416845998884b330d48c4450",
+          "options": {
+            "renderDistance": "13",
+            "simulationDistance": "6",
+            "enableVsync": "true",
+            "maxFps": "120",
+            "graphicsMode": "1",
+            "resourcePacks": "[\"vanilla\",\"pfm-asset-resources\",\"mod_resources\",\"programmer_art\",\"create:legacy_copper\"]"
+          },
+          "adaptiveFlightRadius": "true",
+          "chunkPhotos": "false",
+          "transitionDiagnostics": false,
+          "entityWitness": "false",
+          "groundCase": "false",
+          "diagnosticLookDown": false,
+          "renderWidth": 1600,
+          "renderHeight": 900,
+          "cloudDisabled": "false",
+          "cloudPhotos": "false",
+          "gcProfile": "production",
+          "runtimeProfile": "production",
+          "javaExe": "<production Java 21 executable; see javaSha256>",
+          "javaSha256": "0afb1170b83c156dfdb7f54bb34c9b058064175c329a5d80b782bcc9dbaa2164",
+          "javaVersion": "openjdk version \"21.0.7\" 2025-04-15 LTS\nOpenJDK Runtime Environment Microsoft-11369940 (build 21.0.7+6-LTS)\nOpenJDK 64-Bit Server VM Microsoft-11369940 (build 21.0.7+6-LTS, mixed mode)\n",
+          "companionSha": null,
+          "regime": "cold",
+          "terrainProvenance": "new seed 8799d65b99d28d9fcad407b0300e67dffd4587958c006dc56413b6a805b0382e",
+          "sparkBackgroundProfiler": false
+        },
+        "qualified": {
+          "bothLowBelow450": true,
+          "bothHighAbove1000": true,
+          "freshFastApproach": true,
+          "warmupSeconds": 60.0332071,
+          "view13far256": true,
+          "resolution1600x900": true
+        },
+        "heights": {
+          "down1": [
+            342.2903,
+            1100.0
+          ],
+          "low1": [
+            329.2128,
+            338.755
+          ],
+          "up1": [
+            330.0003,
+            1033.2711
+          ],
+          "high1": [
+            1036.8243,
+            1105.8073
+          ],
+          "down2": [
+            341.0759,
+            1102.3945
+          ],
+          "low2": [
+            329.1925,
+            339.401
+          ],
+          "up2": [
+            330.0003,
+            1033.5538
+          ],
+          "high2": [
+            1037.1254,
+            1105.8753
+          ]
+        },
+        "overall": {
+          "n": 13438,
+          "p50Ms": 8.5944,
+          "p99Ms": 21.78836699999995,
+          "fps1pctLow": 34.71881999217669,
+          "slow33": 21,
+          "excess33Ms": 248.74710000000007,
+          "over50": 4,
+          "maxMs": 137.0583,
+          "slow33OverlappingSafepointGt3": 2
+        },
+        "low": {
+          "n": 4021,
+          "p50Ms": 8.8551,
+          "p99Ms": 21.98628,
+          "fps1pctLow": 33.57775756924553,
+          "slow33": 7,
+          "excess33Ms": 129.19270000000003,
+          "over50": 1,
+          "maxMs": 137.0583,
+          "slow33OverlappingSafepointGt3": 2
+        },
+        "phases": {
+          "down1": {
+            "n": 2041,
+            "p50Ms": 8.3964,
+            "p99Ms": 16.976599999999994,
+            "fps1pctLow": 47.00394609318868,
+            "slow33": 0,
+            "excess33Ms": 0,
+            "over50": 0,
+            "maxMs": 29.2595,
+            "slow33OverlappingSafepointGt3": 0
+          },
+          "low1": {
+            "n": 1894,
+            "p50Ms": 9.142199999999999,
+            "p99Ms": 24.83562499999996,
+            "fps1pctLow": 27.08973417414165,
+            "slow33": 7,
+            "excess33Ms": 129.19270000000003,
+            "over50": 1,
+            "maxMs": 137.0583,
+            "slow33OverlappingSafepointGt3": 2
+          },
+          "up1": {
+            "n": 1866,
+            "p50Ms": 8.7725,
+            "p99Ms": 27.462059999999976,
+            "fps1pctLow": 29.475003645592558,
+            "slow33": 7,
+            "excess33Ms": 53.684800000000024,
+            "over50": 1,
+            "maxMs": 52.3551,
+            "slow33OverlappingSafepointGt3": 0
+          },
+          "high1": {
+            "n": 769,
+            "p50Ms": 8.3614,
+            "p99Ms": 14.21694799999997,
+            "fps1pctLow": 56.37848568796904,
+            "slow33": 0,
+            "excess33Ms": 0,
+            "over50": 0,
+            "maxMs": 27.4199,
+            "slow33OverlappingSafepointGt3": 0
+          },
+          "down2": {
+            "n": 2062,
+            "p50Ms": 8.41765,
+            "p99Ms": 15.454149,
+            "fps1pctLow": 55.73930356129028,
+            "slow33": 0,
+            "excess33Ms": 0,
+            "over50": 0,
+            "maxMs": 27.5497,
+            "slow33OverlappingSafepointGt3": 0
+          },
+          "low2": {
+            "n": 2127,
+            "p50Ms": 8.7055,
+            "p99Ms": 18.199289999999976,
+            "fps1pctLow": 47.01087746230155,
+            "slow33": 0,
+            "excess33Ms": 0,
+            "over50": 0,
+            "maxMs": 25.9825,
+            "slow33OverlappingSafepointGt3": 0
+          },
+          "up2": {
+            "n": 1924,
+            "p50Ms": 8.7118,
+            "p99Ms": 26.24022899999999,
+            "fps1pctLow": 31.22845236786617,
+            "slow33": 5,
+            "excess33Ms": 35.034900000000015,
+            "over50": 1,
+            "maxMs": 52.3968,
+            "slow33OverlappingSafepointGt3": 0
+          },
+          "high2": {
+            "n": 755,
+            "p50Ms": 8.4382,
+            "p99Ms": 16.23585600000001,
+            "fps1pctLow": 39.40482945589811,
+            "slow33": 2,
+            "excess33Ms": 30.834700000000005,
+            "over50": 1,
+            "maxMs": 56.0054,
+            "slow33OverlappingSafepointGt3": 0
+          }
+        },
+        "server": {
+          "tps": 19.687179250730292,
+          "msptMean": 13.797162058005561,
+          "msptP99": 93.35056400000013
+        },
+        "lowServer": {
+          "tps": 19.619041575712078,
+          "msptMean": 16.871449744245524,
+          "msptP99": 97.77902999999976
+        },
+        "clockOffsetChangeMs": 0.73845,
+        "lowArrivals": [
+          {
+            "phase": "low1",
+            "perSecond": {
+              "0": 42,
+              "1": 88,
+              "2": 47,
+              "3": 30,
+              "4": 30,
+              "5": 27,
+              "6": 25,
+              "7": 28,
+              "8": 17,
+              "9": 17,
+              "10": 17,
+              "11": 29,
+              "12": 22,
+              "13": 17,
+              "14": 17,
+              "15": 34,
+              "16": 17,
+              "17": 17,
+              "18": 17,
+              "19": 23
+            },
+            "seconds": 19.8488607,
+            "meanPerSecond": 28.263586937259326
+          },
+          {
+            "phase": "low2",
+            "perSecond": {
+              "0": 70,
+              "1": 72,
+              "2": 60,
+              "3": 19,
+              "4": 20,
+              "5": 34,
+              "6": 26,
+              "7": 17,
+              "8": 17,
+              "9": 29,
+              "10": 22,
+              "11": 17,
+              "12": 17,
+              "13": 23,
+              "14": 28,
+              "15": 17,
+              "16": 17,
+              "17": 17,
+              "18": 34,
+              "19": 17
+            },
+            "seconds": 19.9491826,
+            "meanPerSecond": 28.72298136165238
+          }
+        ],
+        "frontMissingMean": 0.023809523809523808,
+        "frontMissingSum": 19,
+        "frontSamples": 798,
+        "landing": {
+          "stopped": true,
+          "restored13Seconds": 3.5522504,
+          "consecutiveGt50Pairs": 0,
+          "touchdownMissing3": 0,
+          "beforeTouchdownMissing3": 0,
+          "border14PaddingMissingAtEnd": 34
+        }
+      }
+    },
+    {
+      "pair": 3,
+      "role": "base",
+      "result": {
+        "run": "runs/20261201-112118-base-b4a26",
+        "settings": {
+          "role": "base",
+          "seed": 742011,
+          "probe": "718ce2f52bc41feb5fcb24545dc9c5db909468c9832ac422d1853a7fcf238028",
+          "jarSha256": "f243313817a9a63a9f0d9e4b30a1ebdd72e1763a2776094c7de4387463b0c2b7",
+          "diagnostics": "none",
+          "templateSha256": "8799d65b99d28d9fcad407b0300e67dffd4587958c006dc56413b6a805b0382e",
+          "planeSha256": "77eb87bd2db58352258d1a674660c0ba58c30dd35d280054c0b69de6959795a2",
+          "heapMB": 10547,
+          "jfr": "off",
+          "viewDistance": 13,
+          "distant": 256,
+          "seedInputFiles": [
+            "level.dat"
+          ],
+          "modCount": 136,
+          "safepointLogging": true,
+          "optionsSha256": "14b66711bff57d521d5358eebcffd2d8273f884ab910e67721f256e02d3666ff",
+          "dhConfigSha256": "b5b335c2a41752d8c299a89c7d22ce40e72ad937aefeead34c473806af88caeb",
+          "riderConfigSha256": "7f9faddfe3d0544f14814aaae465f83390d0dea1416845998884b330d48c4450",
+          "options": {
+            "renderDistance": "13",
+            "simulationDistance": "6",
+            "enableVsync": "true",
+            "maxFps": "120",
+            "graphicsMode": "1",
+            "resourcePacks": "[\"vanilla\",\"pfm-asset-resources\",\"mod_resources\",\"programmer_art\",\"create:legacy_copper\"]"
+          },
+          "adaptiveFlightRadius": "true",
+          "chunkPhotos": "false",
+          "transitionDiagnostics": false,
+          "entityWitness": "false",
+          "groundCase": "false",
+          "diagnosticLookDown": false,
+          "renderWidth": 1600,
+          "renderHeight": 900,
+          "cloudDisabled": "false",
+          "cloudPhotos": "false",
+          "gcProfile": "production",
+          "runtimeProfile": "production",
+          "javaExe": "<production Java 21 executable; see javaSha256>",
+          "javaSha256": "0afb1170b83c156dfdb7f54bb34c9b058064175c329a5d80b782bcc9dbaa2164",
+          "javaVersion": "openjdk version \"21.0.7\" 2025-04-15 LTS\nOpenJDK Runtime Environment Microsoft-11369940 (build 21.0.7+6-LTS)\nOpenJDK 64-Bit Server VM Microsoft-11369940 (build 21.0.7+6-LTS, mixed mode)\n",
+          "companionSha": null,
+          "regime": "cold",
+          "terrainProvenance": "new seed 8799d65b99d28d9fcad407b0300e67dffd4587958c006dc56413b6a805b0382e",
+          "sparkBackgroundProfiler": false
+        },
+        "qualified": {
+          "bothLowBelow450": true,
+          "bothHighAbove1000": true,
+          "freshFastApproach": true,
+          "warmupSeconds": 60.0495633,
+          "view13far256": true,
+          "resolution1600x900": true
+        },
+        "heights": {
+          "down1": [
+            347.144,
+            1100.0
+          ],
+          "low1": [
+            329.2541,
+            341.1912
+          ],
+          "up1": [
+            330.0004,
+            1036.1488
+          ],
+          "high1": [
+            1039.7184,
+            1105.8542
+          ],
+          "down2": [
+            341.5103,
+            1102.3988
+          ],
+          "low2": [
+            328.8526,
+            340.1545
+          ],
+          "up2": [
+            330.0003,
+            1032.9557
+          ],
+          "high2": [
+            1037.7232,
+            1105.8935
+          ]
+        },
+        "overall": {
+          "n": 13125,
+          "p50Ms": 8.6537,
+          "p99Ms": 24.157832000000013,
+          "fps1pctLow": 33.26652390455542,
+          "slow33": 22,
+          "excess33Ms": 244.96530000000007,
+          "over50": 5,
+          "maxMs": 89.8032,
+          "slow33OverlappingSafepointGt3": 1
+        },
+        "low": {
+          "n": 3856,
+          "p50Ms": 9.1416,
+          "p99Ms": 25.083394999999996,
+          "fps1pctLow": 34.81631803331725,
+          "slow33": 2,
+          "excess33Ms": 5.237700000000004,
+          "over50": 0,
+          "maxMs": 38.4174,
+          "slow33OverlappingSafepointGt3": 0
+        },
+        "phases": {
+          "down1": {
+            "n": 1990,
+            "p50Ms": 8.443100000000001,
+            "p99Ms": 18.820759999999986,
+            "fps1pctLow": 41.96045101610379,
+            "slow33": 2,
+            "excess33Ms": 2.602000000000011,
+            "over50": 0,
+            "maxMs": 35.6452,
+            "slow33OverlappingSafepointGt3": 0
+          },
+          "low1": {
+            "n": 1838,
+            "p50Ms": 9.425650000000001,
+            "p99Ms": 27.00981299999996,
+            "fps1pctLow": 33.45137560859496,
+            "slow33": 1,
+            "excess33Ms": 0.1203000000000003,
+            "over50": 0,
+            "maxMs": 33.4203,
+            "slow33OverlappingSafepointGt3": 0
+          },
+          "up1": {
+            "n": 1812,
+            "p50Ms": 8.842649999999999,
+            "p99Ms": 29.488223999999974,
+            "fps1pctLow": 25.52677866563198,
+            "slow33": 11,
+            "excess33Ms": 129.67830000000004,
+            "over50": 2,
+            "maxMs": 85.1373,
+            "slow33OverlappingSafepointGt3": 1
+          },
+          "high1": {
+            "n": 748,
+            "p50Ms": 8.419550000000001,
+            "p99Ms": 20.244839999999986,
+            "fps1pctLow": 45.088229210522016,
+            "slow33": 0,
+            "excess33Ms": 0,
+            "over50": 0,
+            "maxMs": 24.2987,
+            "slow33OverlappingSafepointGt3": 0
+          },
+          "down2": {
+            "n": 2045,
+            "p50Ms": 8.4285,
+            "p99Ms": 16.164644,
+            "fps1pctLow": 51.86011105472353,
+            "slow33": 0,
+            "excess33Ms": 0,
+            "over50": 0,
+            "maxMs": 25.6728,
+            "slow33OverlappingSafepointGt3": 0
+          },
+          "low2": {
+            "n": 2018,
+            "p50Ms": 8.91995,
+            "p99Ms": 21.797672999999996,
+            "fps1pctLow": 38.380447464843506,
+            "slow33": 1,
+            "excess33Ms": 5.1174000000000035,
+            "over50": 0,
+            "maxMs": 38.4174,
+            "slow33OverlappingSafepointGt3": 0
+          },
+          "up2": {
+            "n": 1932,
+            "p50Ms": 8.65765,
+            "p99Ms": 24.353729,
+            "fps1pctLow": 31.876365603425178,
+            "slow33": 6,
+            "excess33Ms": 50.94410000000003,
+            "over50": 2,
+            "maxMs": 61.4834,
+            "slow33OverlappingSafepointGt3": 0
+          },
+          "high2": {
+            "n": 742,
+            "p50Ms": 8.511700000000001,
+            "p99Ms": 18.704054000000006,
+            "fps1pctLow": 32.934076271203885,
+            "slow33": 1,
+            "excess33Ms": 56.50320000000001,
+            "over50": 1,
+            "maxMs": 89.8032,
+            "slow33OverlappingSafepointGt3": 0
+          }
+        },
+        "server": {
+          "tps": 19.686091405993736,
+          "msptMean": 13.698175428116288,
+          "msptP99": 95.20374000000004
+        },
+        "lowServer": {
+          "tps": 20,
+          "msptMean": 16.135606490384614,
+          "msptP99": 83.85198199999988
+        },
+        "clockOffsetChangeMs": 0.4279,
+        "lowArrivals": [
+          {
+            "phase": "low1",
+            "perSecond": {
+              "0": 55,
+              "1": 77,
+              "2": 94,
+              "3": 68,
+              "4": 60,
+              "5": 68,
+              "6": 56,
+              "7": 74,
+              "8": 72,
+              "9": 65,
+              "10": 53,
+              "11": 56,
+              "12": 57,
+              "13": 42,
+              "14": 39,
+              "15": 37,
+              "16": 32,
+              "17": 27,
+              "18": 39,
+              "19": 27
+            },
+            "seconds": 19.7975268,
+            "meanPerSecond": 55.461473096730444
+          },
+          {
+            "phase": "low2",
+            "perSecond": {
+              "0": 76,
+              "1": 106,
+              "2": 57,
+              "3": 60,
+              "4": 83,
+              "5": 57,
+              "6": 55,
+              "7": 62,
+              "8": 72,
+              "9": 62,
+              "10": 58,
+              "11": 64,
+              "12": 42,
+              "13": 40,
+              "14": 37,
+              "15": 32,
+              "16": 27,
+              "17": 39,
+              "18": 39,
+              "19": 30
+            },
+            "seconds": 19.9393673,
+            "meanPerSecond": 55.06694287135179
+          }
+        ],
+        "frontMissingMean": 0.03513174404015056,
+        "frontMissingSum": 28,
+        "frontSamples": 797,
+        "landing": {
+          "stopped": true,
+          "restored13Seconds": 0.703526,
+          "consecutiveGt50Pairs": 0,
+          "touchdownMissing3": 0,
+          "beforeTouchdownMissing3": 0,
+          "border14PaddingMissingAtEnd": 28
+        }
+      }
+    },
+    {
+      "pair": 3,
+      "role": "candidate",
+      "result": {
+        "run": "runs/20261201-112832-candidate-35c23",
+        "settings": {
+          "role": "candidate",
+          "seed": 742011,
+          "probe": "718ce2f52bc41feb5fcb24545dc9c5db909468c9832ac422d1853a7fcf238028",
+          "jarSha256": "48af90efbb6c4b3cb1d1aa8979b3975d66af5846ea7f42a7e5f10b525478443f",
+          "diagnostics": "none",
+          "templateSha256": "8799d65b99d28d9fcad407b0300e67dffd4587958c006dc56413b6a805b0382e",
+          "planeSha256": "77eb87bd2db58352258d1a674660c0ba58c30dd35d280054c0b69de6959795a2",
+          "heapMB": 10547,
+          "jfr": "off",
+          "viewDistance": 13,
+          "distant": 256,
+          "seedInputFiles": [
+            "level.dat"
+          ],
+          "modCount": 136,
+          "safepointLogging": true,
+          "optionsSha256": "14b66711bff57d521d5358eebcffd2d8273f884ab910e67721f256e02d3666ff",
+          "dhConfigSha256": "b5b335c2a41752d8c299a89c7d22ce40e72ad937aefeead34c473806af88caeb",
+          "riderConfigSha256": "7f9faddfe3d0544f14814aaae465f83390d0dea1416845998884b330d48c4450",
+          "options": {
+            "renderDistance": "13",
+            "simulationDistance": "6",
+            "enableVsync": "true",
+            "maxFps": "120",
+            "graphicsMode": "1",
+            "resourcePacks": "[\"vanilla\",\"pfm-asset-resources\",\"mod_resources\",\"programmer_art\",\"create:legacy_copper\"]"
+          },
+          "adaptiveFlightRadius": "true",
+          "chunkPhotos": "false",
+          "transitionDiagnostics": false,
+          "entityWitness": "false",
+          "groundCase": "false",
+          "diagnosticLookDown": false,
+          "renderWidth": 1600,
+          "renderHeight": 900,
+          "cloudDisabled": "false",
+          "cloudPhotos": "false",
+          "gcProfile": "production",
+          "runtimeProfile": "production",
+          "javaExe": "<production Java 21 executable; see javaSha256>",
+          "javaSha256": "0afb1170b83c156dfdb7f54bb34c9b058064175c329a5d80b782bcc9dbaa2164",
+          "javaVersion": "openjdk version \"21.0.7\" 2025-04-15 LTS\nOpenJDK Runtime Environment Microsoft-11369940 (build 21.0.7+6-LTS)\nOpenJDK 64-Bit Server VM Microsoft-11369940 (build 21.0.7+6-LTS, mixed mode)\n",
+          "companionSha": null,
+          "regime": "cold",
+          "terrainProvenance": "new seed 8799d65b99d28d9fcad407b0300e67dffd4587958c006dc56413b6a805b0382e",
+          "sparkBackgroundProfiler": false
+        },
+        "qualified": {
+          "bothLowBelow450": true,
+          "bothHighAbove1000": true,
+          "freshFastApproach": true,
+          "warmupSeconds": 60.0148443,
+          "view13far256": true,
+          "resolution1600x900": true
+        },
+        "heights": {
+          "down1": [
+            342.4532,
+            1100.0
+          ],
+          "low1": [
+            329.1373,
+            340.2046
+          ],
+          "up1": [
+            330.0003,
+            1033.0736
+          ],
+          "high1": [
+            1036.6442,
+            1105.8608
+          ],
+          "down2": [
+            339.6226,
+            1102.4083
+          ],
+          "low2": [
+            329.0601,
+            338.4988
+          ],
+          "up2": [
+            330.0003,
+            1033.862
+          ],
+          "high2": [
+            1037.4407,
+            1105.9058
+          ]
+        },
+        "overall": {
+          "n": 13584,
+          "p50Ms": 8.549,
+          "p99Ms": 22.33193100000002,
+          "fps1pctLow": 33.80629836196056,
+          "slow33": 21,
+          "excess33Ms": 226.08280000000005,
+          "over50": 4,
+          "maxMs": 73.9422,
+          "slow33OverlappingSafepointGt3": 2
+        },
+        "low": {
+          "n": 4121,
+          "p50Ms": 8.7439,
+          "p99Ms": 21.686400000000003,
+          "fps1pctLow": 38.242536900633596,
+          "slow33": 3,
+          "excess33Ms": 11.462100000000007,
+          "over50": 0,
+          "maxMs": 41.8422,
+          "slow33OverlappingSafepointGt3": 0
+        },
+        "phases": {
+          "down1": {
+            "n": 2037,
+            "p50Ms": 8.4195,
+            "p99Ms": 15.94461599999995,
+            "fps1pctLow": 49.646915862662446,
+            "slow33": 0,
+            "excess33Ms": 0,
+            "over50": 0,
+            "maxMs": 31.694,
+            "slow33OverlappingSafepointGt3": 0
+          },
+          "low1": {
+            "n": 2032,
+            "p50Ms": 8.825,
+            "p99Ms": 22.282082000000003,
+            "fps1pctLow": 37.067115661227035,
+            "slow33": 2,
+            "excess33Ms": 2.9199000000000055,
+            "over50": 0,
+            "maxMs": 35.1824,
+            "slow33OverlappingSafepointGt3": 0
+          },
+          "up1": {
+            "n": 1918,
+            "p50Ms": 8.62595,
+            "p99Ms": 26.574160999999986,
+            "fps1pctLow": 30.411303759962358,
+            "slow33": 5,
+            "excess33Ms": 56.088000000000015,
+            "over50": 1,
+            "maxMs": 59.0303,
+            "slow33OverlappingSafepointGt3": 0
+          },
+          "high1": {
+            "n": 765,
+            "p50Ms": 8.4095,
+            "p99Ms": 14.728616000000002,
+            "fps1pctLow": 51.844799998963104,
+            "slow33": 0,
+            "excess33Ms": 0,
+            "over50": 0,
+            "maxMs": 30.9556,
+            "slow33OverlappingSafepointGt3": 0
+          },
+          "down2": {
+            "n": 2091,
+            "p50Ms": 8.4294,
+            "p99Ms": 14.775579999999996,
+            "fps1pctLow": 58.25389767120335,
+            "slow33": 0,
+            "excess33Ms": 0,
+            "over50": 0,
+            "maxMs": 23.517,
+            "slow33OverlappingSafepointGt3": 0
+          },
+          "low2": {
+            "n": 2089,
+            "p50Ms": 8.6925,
+            "p99Ms": 20.957707999999954,
+            "fps1pctLow": 39.56497369400261,
+            "slow33": 1,
+            "excess33Ms": 8.542200000000001,
+            "over50": 0,
+            "maxMs": 41.8422,
+            "slow33OverlappingSafepointGt3": 0
+          },
+          "up2": {
+            "n": 1907,
+            "p50Ms": 8.6385,
+            "p99Ms": 31.93098000000001,
+            "fps1pctLow": 25.703445469754882,
+            "slow33": 11,
+            "excess33Ms": 117.82090000000002,
+            "over50": 2,
+            "maxMs": 73.9422,
+            "slow33OverlappingSafepointGt3": 2
+          },
+          "high2": {
+            "n": 745,
+            "p50Ms": 8.4845,
+            "p99Ms": 15.970323999999975,
+            "fps1pctLow": 35.768177499580844,
+            "slow33": 2,
+            "excess33Ms": 40.711800000000004,
+            "over50": 1,
+            "maxMs": 72.7136,
+            "slow33OverlappingSafepointGt3": 0
+          }
+        },
+        "server": {
+          "tps": 19.999958542976653,
+          "msptMean": 13.460767462803446,
+          "msptP99": 98.79969399999948
+        },
+        "lowServer": {
+          "tps": 20,
+          "msptMean": 15.445461286407767,
+          "msptP99": 97.508214
+        },
+        "clockOffsetChangeMs": -0.6927,
+        "lowArrivals": [
+          {
+            "phase": "low1",
+            "perSecond": {
+              "0": 49,
+              "1": 36,
+              "2": 36,
+              "3": 57,
+              "4": 42,
+              "5": 28,
+              "6": 23,
+              "7": 28,
+              "8": 17,
+              "9": 17,
+              "10": 29,
+              "11": 22,
+              "12": 17,
+              "13": 17,
+              "14": 23,
+              "15": 28,
+              "16": 17,
+              "17": 17,
+              "18": 23,
+              "19": 17
+            },
+            "seconds": 19.8066938,
+            "meanPerSecond": 27.414974224522012
+          },
+          {
+            "phase": "low2",
+            "perSecond": {
+              "0": 49,
+              "1": 102,
+              "2": 51,
+              "3": 18,
+              "4": 27,
+              "5": 32,
+              "6": 18,
+              "7": 17,
+              "8": 29,
+              "9": 22,
+              "10": 17,
+              "11": 17,
+              "12": 29,
+              "13": 22,
+              "14": 17,
+              "15": 17,
+              "16": 23,
+              "17": 28,
+              "18": 17,
+              "19": 17
+            },
+            "seconds": 19.6474924,
+            "meanPerSecond": 28.960438737719016
+          }
+        ],
+        "frontMissingMean": 0,
+        "frontMissingSum": 0,
+        "frontSamples": 791,
+        "landing": {
+          "stopped": true,
+          "restored13Seconds": 3.8501104,
+          "consecutiveGt50Pairs": 0,
+          "touchdownMissing3": 0,
+          "beforeTouchdownMissing3": 0,
+          "border14PaddingMissingAtEnd": 33
+        }
+      }
+    },
+    {
+      "pair": 4,
+      "role": "base",
+      "result": {
+        "run": "runs/20261201-113548-base-df3a8",
+        "settings": {
+          "role": "base",
+          "seed": 742011,
+          "probe": "718ce2f52bc41feb5fcb24545dc9c5db909468c9832ac422d1853a7fcf238028",
+          "jarSha256": "f243313817a9a63a9f0d9e4b30a1ebdd72e1763a2776094c7de4387463b0c2b7",
+          "diagnostics": "none",
+          "templateSha256": "8799d65b99d28d9fcad407b0300e67dffd4587958c006dc56413b6a805b0382e",
+          "planeSha256": "77eb87bd2db58352258d1a674660c0ba58c30dd35d280054c0b69de6959795a2",
+          "heapMB": 10547,
+          "jfr": "off",
+          "viewDistance": 13,
+          "distant": 256,
+          "seedInputFiles": [
+            "level.dat"
+          ],
+          "modCount": 136,
+          "safepointLogging": true,
+          "optionsSha256": "14b66711bff57d521d5358eebcffd2d8273f884ab910e67721f256e02d3666ff",
+          "dhConfigSha256": "b5b335c2a41752d8c299a89c7d22ce40e72ad937aefeead34c473806af88caeb",
+          "riderConfigSha256": "7f9faddfe3d0544f14814aaae465f83390d0dea1416845998884b330d48c4450",
+          "options": {
+            "renderDistance": "13",
+            "simulationDistance": "6",
+            "enableVsync": "true",
+            "maxFps": "120",
+            "graphicsMode": "1",
+            "resourcePacks": "[\"vanilla\",\"pfm-asset-resources\",\"mod_resources\",\"programmer_art\",\"create:legacy_copper\"]"
+          },
+          "adaptiveFlightRadius": "true",
+          "chunkPhotos": "false",
+          "transitionDiagnostics": false,
+          "entityWitness": "false",
+          "groundCase": "false",
+          "diagnosticLookDown": false,
+          "renderWidth": 1600,
+          "renderHeight": 900,
+          "cloudDisabled": "false",
+          "cloudPhotos": "false",
+          "gcProfile": "production",
+          "runtimeProfile": "production",
+          "javaExe": "<production Java 21 executable; see javaSha256>",
+          "javaSha256": "0afb1170b83c156dfdb7f54bb34c9b058064175c329a5d80b782bcc9dbaa2164",
+          "javaVersion": "openjdk version \"21.0.7\" 2025-04-15 LTS\nOpenJDK Runtime Environment Microsoft-11369940 (build 21.0.7+6-LTS)\nOpenJDK 64-Bit Server VM Microsoft-11369940 (build 21.0.7+6-LTS, mixed mode)\n",
+          "companionSha": null,
+          "regime": "cold",
+          "terrainProvenance": "new seed 8799d65b99d28d9fcad407b0300e67dffd4587958c006dc56413b6a805b0382e",
+          "sparkBackgroundProfiler": false
+        },
+        "qualified": {
+          "bothLowBelow450": true,
+          "bothHighAbove1000": true,
+          "freshFastApproach": true,
+          "warmupSeconds": 59.990965,
+          "view13far256": true,
+          "resolution1600x900": true
+        },
+        "heights": {
+          "down1": [
+            343.3876,
+            1100.0
+          ],
+          "low1": [
+            329.2923,
+            338.3711
+          ],
+          "up1": [
+            330.0003,
+            1035.1992
+          ],
+          "high1": [
+            1038.7737,
+            1105.8523
+          ],
+          "down2": [
+            342.2918,
+            1102.4063
+          ],
+          "low2": [
+            329.1638,
+            339.2638
+          ],
+          "up2": [
+            330.0003,
+            1033.4779
+          ],
+          "high2": [
+            1037.0421,
+            1105.8547
+          ]
+        },
+        "overall": {
+          "n": 12739,
+          "p50Ms": 8.6767,
+          "p99Ms": 26.53574999999995,
+          "fps1pctLow": 28.479381050491785,
+          "slow33": 30,
+          "excess33Ms": 630.7401000000001,
+          "over50": 9,
+          "maxMs": 134.6659,
+          "slow33OverlappingSafepointGt3": 0
+        },
+        "low": {
+          "n": 3605,
+          "p50Ms": 9.658,
+          "p99Ms": 27.554264,
+          "fps1pctLow": 32.30292530926341,
+          "slow33": 6,
+          "excess33Ms": 11.60270000000002,
+          "over50": 0,
+          "maxMs": 40.5327,
+          "slow33OverlappingSafepointGt3": 0
+        },
+        "phases": {
+          "down1": {
+            "n": 2051,
+            "p50Ms": 8.4263,
+            "p99Ms": 17.204349999999998,
+            "fps1pctLow": 49.04866608649102,
+            "slow33": 0,
+            "excess33Ms": 0,
+            "over50": 0,
+            "maxMs": 32.5932,
+            "slow33OverlappingSafepointGt3": 0
+          },
+          "low1": {
+            "n": 1856,
+            "p50Ms": 9.4754,
+            "p99Ms": 25.17982000000003,
+            "fps1pctLow": 35.3624361219468,
+            "slow33": 1,
+            "excess33Ms": 0.805100000000003,
+            "over50": 0,
+            "maxMs": 34.1051,
+            "slow33OverlappingSafepointGt3": 0
+          },
+          "up1": {
+            "n": 1785,
+            "p50Ms": 8.855,
+            "p99Ms": 30.897372000000022,
+            "fps1pctLow": 23.70527078794213,
+            "slow33": 13,
+            "excess33Ms": 169.42270000000002,
+            "over50": 2,
+            "maxMs": 80.6082,
+            "slow33OverlappingSafepointGt3": 0
+          },
+          "high1": {
+            "n": 759,
+            "p50Ms": 8.3906,
+            "p99Ms": 16.66788999999999,
+            "fps1pctLow": 50.452273095631654,
+            "slow33": 0,
+            "excess33Ms": 0,
+            "over50": 0,
+            "maxMs": 23.2109,
+            "slow33OverlappingSafepointGt3": 0
+          },
+          "down2": {
+            "n": 2057,
+            "p50Ms": 8.3914,
+            "p99Ms": 15.992392,
+            "fps1pctLow": 51.03262078024017,
+            "slow33": 0,
+            "excess33Ms": 0,
+            "over50": 0,
+            "maxMs": 28.5424,
+            "slow33OverlappingSafepointGt3": 0
+          },
+          "low2": {
+            "n": 1749,
+            "p50Ms": 9.8651,
+            "p99Ms": 29.899919999999998,
+            "fps1pctLow": 30.96929772644062,
+            "slow33": 5,
+            "excess33Ms": 10.797600000000017,
+            "over50": 0,
+            "maxMs": 40.5327,
+            "slow33OverlappingSafepointGt3": 0
+          },
+          "up2": {
+            "n": 1738,
+            "p50Ms": 8.8387,
+            "p99Ms": 30.621058999999995,
+            "fps1pctLow": 18.51713163870031,
+            "slow33": 10,
+            "excess33Ms": 385.9637,
+            "over50": 6,
+            "maxMs": 134.6659,
+            "slow33OverlappingSafepointGt3": 0
+          },
+          "high2": {
+            "n": 744,
+            "p50Ms": 8.393049999999999,
+            "p99Ms": 17.100631000000003,
+            "fps1pctLow": 31.5744895490413,
+            "slow33": 1,
+            "excess33Ms": 63.751000000000005,
+            "over50": 1,
+            "maxMs": 97.051,
+            "slow33OverlappingSafepointGt3": 0
+          }
+        },
+        "server": {
+          "tps": 19.687028382166506,
+          "msptMean": 14.099411486486487,
+          "msptP99": 98.84378999999969
+        },
+        "lowServer": {
+          "tps": 20,
+          "msptMean": 17.039227196149216,
+          "msptP99": 90.91447000000024
+        },
+        "clockOffsetChangeMs": 0.80275,
+        "lowArrivals": [
+          {
+            "phase": "low1",
+            "perSecond": {
+              "0": 59,
+              "1": 105,
+              "2": 45,
+              "3": 83,
+              "4": 63,
+              "5": 59,
+              "6": 70,
+              "7": 67,
+              "8": 73,
+              "9": 62,
+              "10": 56,
+              "11": 50,
+              "12": 27,
+              "13": 39,
+              "14": 27,
+              "15": 41,
+              "16": 28,
+              "17": 39,
+              "18": 33,
+              "19": 21
+            },
+            "seconds": 19.6467446,
+            "meanPerSecond": 53.291271470999824
+          },
+          {
+            "phase": "low2",
+            "perSecond": {
+              "0": 45,
+              "1": 96,
+              "2": 89,
+              "3": 59,
+              "4": 59,
+              "5": 36,
+              "6": 48,
+              "7": 66,
+              "8": 60,
+              "9": 67,
+              "10": 65,
+              "11": 49,
+              "12": 50,
+              "13": 42,
+              "14": 51,
+              "15": 35,
+              "16": 27,
+              "17": 39,
+              "18": 42,
+              "19": 27
+            },
+            "seconds": 19.89213,
+            "meanPerSecond": 52.88523652318781
+          }
+        ],
+        "frontMissingMean": 0,
+        "frontMissingSum": 0,
+        "frontSamples": 793,
+        "landing": {
+          "stopped": true,
+          "restored13Seconds": 2.2269254,
+          "consecutiveGt50Pairs": 0,
+          "touchdownMissing3": 0,
+          "beforeTouchdownMissing3": 0,
+          "border14PaddingMissingAtEnd": 30
+        }
+      }
+    },
+    {
+      "pair": 4,
+      "role": "candidate",
+      "result": {
+        "run": "runs/20261201-114301-candidate-8caa4",
+        "settings": {
+          "role": "candidate",
+          "seed": 742011,
+          "probe": "718ce2f52bc41feb5fcb24545dc9c5db909468c9832ac422d1853a7fcf238028",
+          "jarSha256": "48af90efbb6c4b3cb1d1aa8979b3975d66af5846ea7f42a7e5f10b525478443f",
+          "diagnostics": "none",
+          "templateSha256": "8799d65b99d28d9fcad407b0300e67dffd4587958c006dc56413b6a805b0382e",
+          "planeSha256": "77eb87bd2db58352258d1a674660c0ba58c30dd35d280054c0b69de6959795a2",
+          "heapMB": 10547,
+          "jfr": "off",
+          "viewDistance": 13,
+          "distant": 256,
+          "seedInputFiles": [
+            "level.dat"
+          ],
+          "modCount": 136,
+          "safepointLogging": true,
+          "optionsSha256": "14b66711bff57d521d5358eebcffd2d8273f884ab910e67721f256e02d3666ff",
+          "dhConfigSha256": "b5b335c2a41752d8c299a89c7d22ce40e72ad937aefeead34c473806af88caeb",
+          "riderConfigSha256": "7f9faddfe3d0544f14814aaae465f83390d0dea1416845998884b330d48c4450",
+          "options": {
+            "renderDistance": "13",
+            "simulationDistance": "6",
+            "enableVsync": "true",
+            "maxFps": "120",
+            "graphicsMode": "1",
+            "resourcePacks": "[\"vanilla\",\"pfm-asset-resources\",\"mod_resources\",\"programmer_art\",\"create:legacy_copper\"]"
+          },
+          "adaptiveFlightRadius": "true",
+          "chunkPhotos": "false",
+          "transitionDiagnostics": false,
+          "entityWitness": "false",
+          "groundCase": "false",
+          "diagnosticLookDown": false,
+          "renderWidth": 1600,
+          "renderHeight": 900,
+          "cloudDisabled": "false",
+          "cloudPhotos": "false",
+          "gcProfile": "production",
+          "runtimeProfile": "production",
+          "javaExe": "<production Java 21 executable; see javaSha256>",
+          "javaSha256": "0afb1170b83c156dfdb7f54bb34c9b058064175c329a5d80b782bcc9dbaa2164",
+          "javaVersion": "openjdk version \"21.0.7\" 2025-04-15 LTS\nOpenJDK Runtime Environment Microsoft-11369940 (build 21.0.7+6-LTS)\nOpenJDK 64-Bit Server VM Microsoft-11369940 (build 21.0.7+6-LTS, mixed mode)\n",
+          "companionSha": null,
+          "regime": "cold",
+          "terrainProvenance": "new seed 8799d65b99d28d9fcad407b0300e67dffd4587958c006dc56413b6a805b0382e",
+          "sparkBackgroundProfiler": false
+        },
+        "qualified": {
+          "bothLowBelow450": true,
+          "bothHighAbove1000": true,
+          "freshFastApproach": true,
+          "warmupSeconds": 60.0265998,
+          "view13far256": true,
+          "resolution1600x900": true
+        },
+        "heights": {
+          "down1": [
+            341.689,
+            1100.0
+          ],
+          "low1": [
+            329.1652,
+            339.7455
+          ],
+          "up1": [
+            330.0003,
+            1035.9784
+          ],
+          "high1": [
+            1038.3554,
+            1105.8152
+          ],
+          "down2": [
+            340.7183,
+            1102.4009
+          ],
+          "low2": [
+            329.2515,
+            339.0411
+          ],
+          "up2": [
+            330.0003,
+            1033.1587
+          ],
+          "high2": [
+            1036.7236,
+            1105.8447
+          ]
+        },
+        "overall": {
+          "n": 13303,
+          "p50Ms": 8.5806,
+          "p99Ms": 24.04907399999999,
+          "fps1pctLow": 32.828490759380074,
+          "slow33": 27,
+          "excess33Ms": 222.4281000000001,
+          "over50": 2,
+          "maxMs": 132.9479,
+          "slow33OverlappingSafepointGt3": 0
+        },
+        "low": {
+          "n": 3912,
+          "p50Ms": 8.93395,
+          "p99Ms": 24.827892999999975,
+          "fps1pctLow": 34.89715024636516,
+          "slow33": 3,
+          "excess33Ms": 11.206600000000009,
+          "over50": 0,
+          "maxMs": 37.5434,
+          "slow33OverlappingSafepointGt3": 0
+        },
+        "phases": {
+          "down1": {
+            "n": 2038,
+            "p50Ms": 8.42235,
+            "p99Ms": 16.086782999999986,
+            "fps1pctLow": 44.09737708801081,
+            "slow33": 1,
+            "excess33Ms": 3.1839000000000013,
+            "over50": 0,
+            "maxMs": 36.4839,
+            "slow33OverlappingSafepointGt3": 0
+          },
+          "low1": {
+            "n": 1975,
+            "p50Ms": 8.9499,
+            "p99Ms": 23.604747999999994,
+            "fps1pctLow": 35.297653641420666,
+            "slow33": 1,
+            "excess33Ms": 3.2021000000000015,
+            "over50": 0,
+            "maxMs": 36.5021,
+            "slow33OverlappingSafepointGt3": 0
+          },
+          "up1": {
+            "n": 1897,
+            "p50Ms": 8.6477,
+            "p99Ms": 27.87021199999996,
+            "fps1pctLow": 28.924710197239122,
+            "slow33": 11,
+            "excess33Ms": 50.402600000000035,
+            "over50": 1,
+            "maxMs": 50.7191,
+            "slow33OverlappingSafepointGt3": 0
+          },
+          "high1": {
+            "n": 772,
+            "p50Ms": 8.3497,
+            "p99Ms": 15.68258099999998,
+            "fps1pctLow": 57.74701465980151,
+            "slow33": 0,
+            "excess33Ms": 0,
+            "over50": 0,
+            "maxMs": 21.1614,
+            "slow33OverlappingSafepointGt3": 0
+          },
+          "down2": {
+            "n": 2094,
+            "p50Ms": 8.393550000000001,
+            "p99Ms": 15.869986000000058,
+            "fps1pctLow": 49.330444918329924,
+            "slow33": 0,
+            "excess33Ms": 0,
+            "over50": 0,
+            "maxMs": 33.1589,
+            "slow33OverlappingSafepointGt3": 0
+          },
+          "low2": {
+            "n": 1937,
+            "p50Ms": 8.9212,
+            "p99Ms": 25.37193999999999,
+            "fps1pctLow": 34.62405461182885,
+            "slow33": 2,
+            "excess33Ms": 8.004500000000007,
+            "over50": 0,
+            "maxMs": 37.5434,
+            "slow33OverlappingSafepointGt3": 0
+          },
+          "up2": {
+            "n": 1858,
+            "p50Ms": 8.781749999999999,
+            "p99Ms": 29.113539000000024,
+            "fps1pctLow": 28.217307724294926,
+            "slow33": 11,
+            "excess33Ms": 57.98710000000003,
+            "over50": 0,
+            "maxMs": 49.8669,
+            "slow33OverlappingSafepointGt3": 0
+          },
+          "high2": {
+            "n": 732,
+            "p50Ms": 8.37915,
+            "p99Ms": 17.374300999999996,
+            "fps1pctLow": 27.680310407000906,
+            "slow33": 1,
+            "excess33Ms": 99.6479,
+            "over50": 1,
+            "maxMs": 132.9479,
+            "slow33OverlappingSafepointGt3": 0
+          }
+        },
+        "server": {
+          "tps": 19.678571220022874,
+          "msptMean": 13.26541431980907,
+          "msptP99": 89.39450699999986
+        },
+        "lowServer": {
+          "tps": 19.992381892782593,
+          "msptMean": 16.428075818639797,
+          "msptP99": 82.66565499999976
+        },
+        "clockOffsetChangeMs": -0.7097,
+        "lowArrivals": [
+          {
+            "phase": "low1",
+            "perSecond": {
+              "0": 84,
+              "1": 29,
+              "2": 43,
+              "3": 46,
+              "4": 26,
+              "5": 17,
+              "6": 34,
+              "7": 17,
+              "8": 17,
+              "9": 17,
+              "10": 34,
+              "11": 17,
+              "12": 17,
+              "13": 17,
+              "14": 34,
+              "15": 17,
+              "16": 17,
+              "17": 17,
+              "18": 34,
+              "19": 6
+            },
+            "seconds": 19.7433022,
+            "meanPerSecond": 27.35104768846622
+          },
+          {
+            "phase": "low2",
+            "perSecond": {
+              "0": 72,
+              "1": 82,
+              "2": 42,
+              "3": 17,
+              "4": 29,
+              "5": 29,
+              "6": 19,
+              "7": 23,
+              "8": 23,
+              "9": 22,
+              "10": 17,
+              "11": 23,
+              "12": 28,
+              "13": 17,
+              "14": 17,
+              "15": 17,
+              "16": 29,
+              "17": 22,
+              "18": 17,
+              "19": 17
+            },
+            "seconds": 19.6505362,
+            "meanPerSecond": 28.59972848985159
+          }
+        ],
+        "frontMissingMean": 0.0037974683544303796,
+        "frontMissingSum": 3,
+        "frontSamples": 790,
+        "landing": {
+          "stopped": true,
+          "restored13Seconds": 3.1818062,
+          "consecutiveGt50Pairs": 1,
+          "touchdownMissing3": 0,
+          "beforeTouchdownMissing3": 0,
+          "border14PaddingMissingAtEnd": 34
+        }
+      },
+      "postMeasurementShutdown": {
+        "pid": 27236,
+        "timestamp": "2026-12-01T11:51:30.4631142+08:00",
+        "reason": "Measurement END and world saved; Render/Server threads gone; JVM remains on third-party non-daemon threads",
+        "action": "Stop-Process after confirmed shutdown"
+      }
+    },
+    {
+      "pair": 5,
+      "role": "base",
+      "result": {
+        "run": "runs/20261201-115142-base-818c7",
+        "settings": {
+          "role": "base",
+          "seed": 742011,
+          "probe": "718ce2f52bc41feb5fcb24545dc9c5db909468c9832ac422d1853a7fcf238028",
+          "jarSha256": "f243313817a9a63a9f0d9e4b30a1ebdd72e1763a2776094c7de4387463b0c2b7",
+          "diagnostics": "none",
+          "templateSha256": "8799d65b99d28d9fcad407b0300e67dffd4587958c006dc56413b6a805b0382e",
+          "planeSha256": "77eb87bd2db58352258d1a674660c0ba58c30dd35d280054c0b69de6959795a2",
+          "heapMB": 10547,
+          "jfr": "off",
+          "viewDistance": 13,
+          "distant": 256,
+          "seedInputFiles": [
+            "level.dat"
+          ],
+          "modCount": 136,
+          "safepointLogging": true,
+          "optionsSha256": "14b66711bff57d521d5358eebcffd2d8273f884ab910e67721f256e02d3666ff",
+          "dhConfigSha256": "b5b335c2a41752d8c299a89c7d22ce40e72ad937aefeead34c473806af88caeb",
+          "riderConfigSha256": "7f9faddfe3d0544f14814aaae465f83390d0dea1416845998884b330d48c4450",
+          "options": {
+            "renderDistance": "13",
+            "simulationDistance": "6",
+            "enableVsync": "true",
+            "maxFps": "120",
+            "graphicsMode": "1",
+            "resourcePacks": "[\"vanilla\",\"pfm-asset-resources\",\"mod_resources\",\"programmer_art\",\"create:legacy_copper\"]"
+          },
+          "adaptiveFlightRadius": "true",
+          "chunkPhotos": "false",
+          "transitionDiagnostics": false,
+          "entityWitness": "false",
+          "groundCase": "false",
+          "diagnosticLookDown": false,
+          "renderWidth": 1600,
+          "renderHeight": 900,
+          "cloudDisabled": "false",
+          "cloudPhotos": "false",
+          "gcProfile": "production",
+          "runtimeProfile": "production",
+          "javaExe": "<production Java 21 executable; see javaSha256>",
+          "javaSha256": "0afb1170b83c156dfdb7f54bb34c9b058064175c329a5d80b782bcc9dbaa2164",
+          "javaVersion": "openjdk version \"21.0.7\" 2025-04-15 LTS\nOpenJDK Runtime Environment Microsoft-11369940 (build 21.0.7+6-LTS)\nOpenJDK 64-Bit Server VM Microsoft-11369940 (build 21.0.7+6-LTS, mixed mode)\n",
+          "companionSha": null,
+          "regime": "cold",
+          "terrainProvenance": "new seed 8799d65b99d28d9fcad407b0300e67dffd4587958c006dc56413b6a805b0382e",
+          "sparkBackgroundProfiler": false
+        },
+        "qualified": {
+          "bothLowBelow450": true,
+          "bothHighAbove1000": true,
+          "freshFastApproach": true,
+          "warmupSeconds": 59.9888725,
+          "view13far256": true,
+          "resolution1600x900": true
+        },
+        "heights": {
+          "down1": [
+            340.9819,
+            1100.0
+          ],
+          "low1": [
+            329.1327,
+            339.6062
+          ],
+          "up1": [
+            330.0003,
+            1033.2641
+          ],
+          "high1": [
+            1036.8328,
+            1105.8614
+          ],
+          "down2": [
+            341.0601,
+            1102.4086
+          ],
+          "low2": [
+            329.1773,
+            338.4738
+          ],
+          "up2": [
+            330.0003,
+            1034.7976
+          ],
+          "high2": [
+            1038.3618,
+            1105.8099
+          ]
+        },
+        "overall": {
+          "n": 13296,
+          "p50Ms": 8.60755,
+          "p99Ms": 23.367634999999968,
+          "fps1pctLow": 33.57445259821203,
+          "slow33": 20,
+          "excess33Ms": 285.25430000000006,
+          "over50": 5,
+          "maxMs": 96.0083,
+          "slow33OverlappingSafepointGt3": 0
+        },
+        "low": {
+          "n": 3830,
+          "p50Ms": 9.08605,
+          "p99Ms": 25.045813000000003,
+          "fps1pctLow": 32.97445849175165,
+          "slow33": 5,
+          "excess33Ms": 68.80920000000002,
+          "over50": 1,
+          "maxMs": 96.0083,
+          "slow33OverlappingSafepointGt3": 0
+        },
+        "phases": {
+          "down1": {
+            "n": 2069,
+            "p50Ms": 8.4178,
+            "p99Ms": 16.656527999999998,
+            "fps1pctLow": 45.77326409800187,
+            "slow33": 1,
+            "excess33Ms": 1.580600000000004,
+            "over50": 0,
+            "maxMs": 34.8806,
+            "slow33OverlappingSafepointGt3": 0
+          },
+          "low1": {
+            "n": 1853,
+            "p50Ms": 9.2969,
+            "p99Ms": 26.050960000000003,
+            "fps1pctLow": 34.36120352466375,
+            "slow33": 2,
+            "excess33Ms": 2.7154000000000025,
+            "over50": 0,
+            "maxMs": 35.308,
+            "slow33OverlappingSafepointGt3": 0
+          },
+          "up1": {
+            "n": 1845,
+            "p50Ms": 8.8229,
+            "p99Ms": 27.78394399999997,
+            "fps1pctLow": 27.442153024666887,
+            "slow33": 8,
+            "excess33Ms": 98.07030000000003,
+            "over50": 2,
+            "maxMs": 76.4443,
+            "slow33OverlappingSafepointGt3": 0
+          },
+          "high1": {
+            "n": 759,
+            "p50Ms": 8.4,
+            "p99Ms": 15.4345059999999,
+            "fps1pctLow": 49.5572984582105,
+            "slow33": 0,
+            "excess33Ms": 0,
+            "over50": 0,
+            "maxMs": 24.4364,
+            "slow33OverlappingSafepointGt3": 0
+          },
+          "down2": {
+            "n": 2092,
+            "p50Ms": 8.4251,
+            "p99Ms": 14.876969000000006,
+            "fps1pctLow": 54.112554112554115,
+            "slow33": 0,
+            "excess33Ms": 0,
+            "over50": 0,
+            "maxMs": 25.1467,
+            "slow33OverlappingSafepointGt3": 0
+          },
+          "low2": {
+            "n": 1977,
+            "p50Ms": 8.9516,
+            "p99Ms": 23.572712,
+            "fps1pctLow": 32.15979042107779,
+            "slow33": 3,
+            "excess33Ms": 66.09380000000002,
+            "over50": 1,
+            "maxMs": 96.0083,
+            "slow33OverlappingSafepointGt3": 0
+          },
+          "up2": {
+            "n": 1965,
+            "p50Ms": 8.6228,
+            "p99Ms": 24.606071999999983,
+            "fps1pctLow": 32.03860010540699,
+            "slow33": 4,
+            "excess33Ms": 53.57690000000001,
+            "over50": 1,
+            "maxMs": 61.498,
+            "slow33OverlappingSafepointGt3": 0
+          },
+          "high2": {
+            "n": 736,
+            "p50Ms": 8.44485,
+            "p99Ms": 17.590179999999993,
+            "fps1pctLow": 32.25655574174756,
+            "slow33": 2,
+            "excess33Ms": 63.21730000000001,
+            "over50": 1,
+            "maxMs": 91.6815,
+            "slow33OverlappingSafepointGt3": 0
+          }
+        },
+        "server": {
+          "tps": 20,
+          "msptMean": 13.126367188111068,
+          "msptP99": 92.77194000000004
+        },
+        "lowServer": {
+          "tps": 20,
+          "msptMean": 16.610573128834357,
+          "msptP99": 91.94742600000005
+        },
+        "clockOffsetChangeMs": 0.77575,
+        "lowArrivals": [
+          {
+            "phase": "low1",
+            "perSecond": {
+              "0": 75,
+              "1": 66,
+              "2": 67,
+              "3": 83,
+              "4": 55,
+              "5": 74,
+              "6": 69,
+              "7": 74,
+              "8": 67,
+              "9": 61,
+              "10": 57,
+              "11": 46,
+              "12": 42,
+              "13": 27,
+              "14": 43,
+              "15": 38,
+              "16": 27,
+              "17": 39,
+              "18": 27,
+              "19": 27
+            },
+            "seconds": 19.6938817,
+            "meanPerSecond": 54.026931623134516
+          },
+          {
+            "phase": "low2",
+            "perSecond": {
+              "0": 53,
+              "1": 105,
+              "2": 69,
+              "3": 82,
+              "4": 57,
+              "5": 47,
+              "6": 46,
+              "7": 62,
+              "8": 67,
+              "9": 61,
+              "10": 69,
+              "11": 60,
+              "12": 50,
+              "13": 46,
+              "14": 42,
+              "15": 27,
+              "16": 39,
+              "17": 29,
+              "18": 40,
+              "19": 27
+            },
+            "seconds": 19.8038132,
+            "meanPerSecond": 54.4339612332841
+          }
+        ],
+        "frontMissingMean": 0.0025252525252525255,
+        "frontMissingSum": 2,
+        "frontSamples": 792,
+        "landing": {
+          "stopped": true,
+          "restored13Seconds": 0.9486311,
+          "consecutiveGt50Pairs": 0,
+          "touchdownMissing3": 0,
+          "beforeTouchdownMissing3": 0,
+          "border14PaddingMissingAtEnd": 28
+        }
+      }
+    },
+    {
+      "pair": 5,
+      "role": "candidate",
+      "result": {
+        "run": "runs/20261201-115900-candidate-7d8eb",
+        "settings": {
+          "role": "candidate",
+          "seed": 742011,
+          "probe": "718ce2f52bc41feb5fcb24545dc9c5db909468c9832ac422d1853a7fcf238028",
+          "jarSha256": "48af90efbb6c4b3cb1d1aa8979b3975d66af5846ea7f42a7e5f10b525478443f",
+          "diagnostics": "none",
+          "templateSha256": "8799d65b99d28d9fcad407b0300e67dffd4587958c006dc56413b6a805b0382e",
+          "planeSha256": "77eb87bd2db58352258d1a674660c0ba58c30dd35d280054c0b69de6959795a2",
+          "heapMB": 10547,
+          "jfr": "off",
+          "viewDistance": 13,
+          "distant": 256,
+          "seedInputFiles": [
+            "level.dat"
+          ],
+          "modCount": 136,
+          "safepointLogging": true,
+          "optionsSha256": "14b66711bff57d521d5358eebcffd2d8273f884ab910e67721f256e02d3666ff",
+          "dhConfigSha256": "b5b335c2a41752d8c299a89c7d22ce40e72ad937aefeead34c473806af88caeb",
+          "riderConfigSha256": "7f9faddfe3d0544f14814aaae465f83390d0dea1416845998884b330d48c4450",
+          "options": {
+            "renderDistance": "13",
+            "simulationDistance": "6",
+            "enableVsync": "true",
+            "maxFps": "120",
+            "graphicsMode": "1",
+            "resourcePacks": "[\"vanilla\",\"pfm-asset-resources\",\"mod_resources\",\"programmer_art\",\"create:legacy_copper\"]"
+          },
+          "adaptiveFlightRadius": "true",
+          "chunkPhotos": "false",
+          "transitionDiagnostics": false,
+          "entityWitness": "false",
+          "groundCase": "false",
+          "diagnosticLookDown": false,
+          "renderWidth": 1600,
+          "renderHeight": 900,
+          "cloudDisabled": "false",
+          "cloudPhotos": "false",
+          "gcProfile": "production",
+          "runtimeProfile": "production",
+          "javaExe": "<production Java 21 executable; see javaSha256>",
+          "javaSha256": "0afb1170b83c156dfdb7f54bb34c9b058064175c329a5d80b782bcc9dbaa2164",
+          "javaVersion": "openjdk version \"21.0.7\" 2025-04-15 LTS\nOpenJDK Runtime Environment Microsoft-11369940 (build 21.0.7+6-LTS)\nOpenJDK 64-Bit Server VM Microsoft-11369940 (build 21.0.7+6-LTS, mixed mode)\n",
+          "companionSha": null,
+          "regime": "cold",
+          "terrainProvenance": "new seed 8799d65b99d28d9fcad407b0300e67dffd4587958c006dc56413b6a805b0382e",
+          "sparkBackgroundProfiler": false
+        },
+        "qualified": {
+          "bothLowBelow450": true,
+          "bothHighAbove1000": true,
+          "freshFastApproach": true,
+          "warmupSeconds": 60.0721041,
+          "view13far256": true,
+          "resolution1600x900": true
+        },
+        "heights": {
+          "down1": [
+            340.9016,
+            1100.0
+          ],
+          "low1": [
+            329.1826,
+            339.3597
+          ],
+          "up1": [
+            330.0003,
+            1034.3523
+          ],
+          "high1": [
+            1037.9427,
+            1105.9219
+          ],
+          "down2": [
+            341.9038,
+            1102.4142
+          ],
+          "low2": [
+            329.1769,
+            341.363
+          ],
+          "up2": [
+            330.0003,
+            1035.1167
+          ],
+          "high2": [
+            1038.6855,
+            1105.8366
+          ]
+        },
+        "overall": {
+          "n": 13381,
+          "p50Ms": 8.5766,
+          "p99Ms": 22.95054000000004,
+          "fps1pctLow": 34.20125570676027,
+          "slow33": 22,
+          "excess33Ms": 252.06400000000008,
+          "over50": 7,
+          "maxMs": 76.3146,
+          "slow33OverlappingSafepointGt3": 1
+        },
+        "low": {
+          "n": 4032,
+          "p50Ms": 8.8512,
+          "p99Ms": 23.71360000000001,
+          "fps1pctLow": 36.46321732931301,
+          "slow33": 3,
+          "excess33Ms": 3.0926000000000116,
+          "over50": 0,
+          "maxMs": 35.2302,
+          "slow33OverlappingSafepointGt3": 0
+        },
+        "phases": {
+          "down1": {
+            "n": 2028,
+            "p50Ms": 8.4392,
+            "p99Ms": 16.597228000000005,
+            "fps1pctLow": 46.86000061587429,
+            "slow33": 2,
+            "excess33Ms": 7.303100000000008,
+            "over50": 0,
+            "maxMs": 37.6667,
+            "slow33OverlappingSafepointGt3": 0
+          },
+          "low1": {
+            "n": 1965,
+            "p50Ms": 8.9563,
+            "p99Ms": 24.595707999999988,
+            "fps1pctLow": 34.41181095940473,
+            "slow33": 2,
+            "excess33Ms": 2.939700000000009,
+            "over50": 0,
+            "maxMs": 35.2302,
+            "slow33OverlappingSafepointGt3": 0
+          },
+          "up1": {
+            "n": 1841,
+            "p50Ms": 8.7347,
+            "p99Ms": 26.61811999999997,
+            "fps1pctLow": 25.95520623187234,
+            "slow33": 9,
+            "excess33Ms": 125.85020000000003,
+            "over50": 4,
+            "maxMs": 64.3046,
+            "slow33OverlappingSafepointGt3": 0
+          },
+          "high1": {
+            "n": 754,
+            "p50Ms": 8.392900000000001,
+            "p99Ms": 16.77544200000002,
+            "fps1pctLow": 52.7535367949325,
+            "slow33": 0,
+            "excess33Ms": 0,
+            "over50": 0,
+            "maxMs": 21.5725,
+            "slow33OverlappingSafepointGt3": 0
+          },
+          "down2": {
+            "n": 2037,
+            "p50Ms": 8.4127,
+            "p99Ms": 15.696047999999985,
+            "fps1pctLow": 48.710708724575035,
+            "slow33": 1,
+            "excess33Ms": 0.2996000000000052,
+            "over50": 0,
+            "maxMs": 33.5996,
+            "slow33OverlappingSafepointGt3": 0
+          },
+          "low2": {
+            "n": 2067,
+            "p50Ms": 8.7639,
+            "p99Ms": 22.581451999999953,
+            "fps1pctLow": 38.967176833605144,
+            "slow33": 1,
+            "excess33Ms": 0.15290000000000248,
+            "over50": 0,
+            "maxMs": 33.4529,
+            "slow33OverlappingSafepointGt3": 0
+          },
+          "up2": {
+            "n": 1938,
+            "p50Ms": 8.6541,
+            "p99Ms": 24.154067999999988,
+            "fps1pctLow": 31.251850695533378,
+            "slow33": 5,
+            "excess33Ms": 67.45320000000001,
+            "over50": 2,
+            "maxMs": 57.1714,
+            "slow33OverlappingSafepointGt3": 1
+          },
+          "high2": {
+            "n": 751,
+            "p50Ms": 8.4008,
+            "p99Ms": 15.52065,
+            "fps1pctLow": 35.33987238772081,
+            "slow33": 2,
+            "excess33Ms": 48.06530000000001,
+            "over50": 1,
+            "maxMs": 76.3146,
+            "slow33OverlappingSafepointGt3": 0
+          }
+        },
+        "server": {
+          "tps": 20,
+          "msptMean": 13.503963874755382,
+          "msptP99": 90.47315800000004
+        },
+        "lowServer": {
+          "tps": 20,
+          "msptMean": 15.582050658682634,
+          "msptP99": 83.68768799999997
+        },
+        "clockOffsetChangeMs": -0.57705,
+        "lowArrivals": [
+          {
+            "phase": "low1",
+            "perSecond": {
+              "0": 60,
+              "1": 61,
+              "2": 38,
+              "3": 45,
+              "4": 35,
+              "5": 17,
+              "6": 29,
+              "7": 22,
+              "8": 17,
+              "9": 17,
+              "10": 17,
+              "11": 34,
+              "12": 17,
+              "13": 17,
+              "14": 23,
+              "15": 28,
+              "16": 17,
+              "17": 17,
+              "18": 17,
+              "19": 23
+            },
+            "seconds": 19.895493,
+            "meanPerSecond": 27.694714576813958
+          },
+          {
+            "phase": "low2",
+            "perSecond": {
+              "0": 51,
+              "1": 72,
+              "2": 36,
+              "3": 37,
+              "4": 35,
+              "5": 34,
+              "6": 26,
+              "7": 17,
+              "8": 17,
+              "9": 23,
+              "10": 28,
+              "11": 17,
+              "12": 17,
+              "13": 29,
+              "14": 22,
+              "15": 17,
+              "16": 17,
+              "17": 17,
+              "18": 34,
+              "19": 17
+            },
+            "seconds": 19.9486102,
+            "meanPerSecond": 28.22251747643051
+          }
+        ],
+        "frontMissingMean": 0,
+        "frontMissingSum": 0,
+        "frontSamples": 799,
+        "landing": {
+          "stopped": true,
+          "restored13Seconds": 3.7061562,
+          "consecutiveGt50Pairs": 0,
+          "touchdownMissing3": 0,
+          "beforeTouchdownMissing3": 0,
+          "border14PaddingMissingAtEnd": 33
+        }
+      }
+    }
+  ]
+}
