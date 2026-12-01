@@ -29,18 +29,40 @@ public final class CrewRackTarget {
         this.level=level;this.ship=ship;this.entity=entity;this.original=original;
         this.local=entity==null || entity.getContraption()==null || original==null?original:original.subtract(entity.getContraption().anchor);
     }
-    private BlockState state() {
+    public BlockState state() {
         if(!VsPhysics.isLiveLevel(level) || ship==null || original==null) return null;
         if(entity==null) {
             var at=VsPhysics.shipAt(level,original);if(at==null || VsPhysics.shipId(at)!=VsPhysics.shipId(ship)) return null;
             return ExistingBlockEntities.blockState(level,original);
         }
         if(entity.level()!=level || entity.isRemoved() || entity.getContraption()==null) return null;
+        if(!entity.getContraption().anchor.offset(local).equals(original))return null;
         var info=entity.getContraption().getBlocks().get(local);return info==null?null:info.state();
     }
-    private BlockEntity block() {
+    public BlockEntity block() {
         var be=entity==null?ExistingBlockEntities.get(level,original):ContraptionSnapshots.get(entity,local,BlockEntity.class);
         return be!=null && !be.isRemoved()?be:null;
+    }
+    public BlockPos position() { return original; }
+    public BlockPos local() { return local; }
+    public AbstractContraptionEntity entity() { return entity; }
+    public CrewOpticalFrame opticalFrame() { return CrewOpticalGeometry.frame(level,original,entity,local,state(),1,false); }
+    public LaserPodRackScan.Slot opticalSlot() {
+        var state=state();if(state==null || state.hasBlockEntity()&&block()==null) return null;
+        return LaserPodRackScan.classify(state,original,block());
+    }
+    public boolean optical() {
+        var slot=opticalSlot();return slot!=null && (LaserPodRackScan.isOpticalSeekerKind(slot.kind())
+            || LaserPodRackScan.isLaserSeekerKind(slot.kind()) || LaserPodRackScan.isDualModeBombKind(slot.kind()) || slot.kind()==9);
+    }
+    /** Flush the same BE into the exact actor/block snapshot after changing a native seeker preset. */
+    public void changed() {
+        var be=block();if(be==null) return;
+        if(entity==null) { be.setChanged();level.sendBlockUpdated(original,be.getBlockState(),be.getBlockState(),3); }
+        else {
+            var c=entity.getContraption();var nbt=be.saveWithFullMetadata();var info=new StructureBlockInfo(local,state(),nbt);entity.setBlock(local,info);
+            var actor=c.getActorAt(local);if(actor!=null) { actor.setLeft(info);if(actor.getRight()!=null) actor.getRight().blockEntityData=nbt.copy(); }
+        }
     }
     /** Physical capabilities, not the broad historical PG task whitelist (which also includes ARM/TV). */
     public static boolean gps(BlockState state,BlockEntity be) {
@@ -63,21 +85,18 @@ public final class CrewRackTarget {
         Vec3 point=be==null?(fallback!=null&&fallback.dimension().equals(dimension)?fallback.point():null):read(be.getPersistentData(),dimension);
         return new CrewWeaponTarget(true,point,be instanceof FleetLauncherBlockEntity fleet&&fleet.busy());
     }
-    public CrewWeaponTools tools() { var t=target();return t.supported()?new CrewWeaponTools(CrewWeaponTools.GPS,t.point()==null?0:CrewWeaponTools.GPS):CrewWeaponTools.NONE; }
+    public CrewWeaponTools tools() { var t=target();return new CrewWeaponTools((t.supported()?CrewWeaponTools.GPS:0)|(optical()?CrewWeaponTools.OPTICAL:0),t.point()==null?0:CrewWeaponTools.GPS); }
     public void target(Vec3 point) {
         if(point!=null && !CrewWeaponTarget.valid(point) || !target().supported()) return;
         var be=block();if(be instanceof FleetLauncherBlockEntity fleet && fleet.busy()) return;
         if(be==null) { CrewGun.rackCoordinate(level,ship,original,point);return; }
         write(be.getPersistentData(),level.dimension().location().toString(),point);
-        if(entity==null) { be.setChanged();level.sendBlockUpdated(original,be.getBlockState(),be.getBlockState(),3); }
-        else {
-            var c=entity.getContraption();var nbt=be.saveWithFullMetadata();var info=new StructureBlockInfo(local,state(),nbt);entity.setBlock(local,info);
-            var actor=c.getActorAt(local);if(actor!=null) { actor.setLeft(info);if(actor.getRight()!=null) actor.getRight().blockEntityData=nbt.copy(); }
-        }
+        changed();
         // If this address previously had a palette-only rack, do not revive its older program after a swap.
         CrewGun.rackCoordinate(level,ship,original,null);
     }
     public boolean fire(ServerPlayer operator,BooleanSupplier nativeFire) {
+        if(com.yourname.radaraddon.eo.OpticalWeaponService.launching(level,original)) return nativeFire.getAsBoolean();
         if(!validProgram()) return false;
         var target=target();return CrewRackRadarLaunch.fire(level,ship,original,operator,radarRole(),
             ()->CrewRackGps.fire(level,original,operator,target.point(),nativeFire));

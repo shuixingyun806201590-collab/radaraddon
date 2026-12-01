@@ -26,20 +26,28 @@ public final class OpticalWeaponService {
     private OpticalWeaponService() {}
 
     private static BlockEntity rackEntity(ServerLevel level,BlockPos rack) {
+        var crew=com.yourname.radaraddon.crew.CrewOpticalStations.get(level,rack);
+        if(crew!=null) return crew.mount().block();
         BlockEntity carried=EoWingmanStations.rackEntity(level,rack);
         return carried!=null?carried:level.isLoaded(rack)?level.getExistingBlockEntity(rack):null;
     }
     private static CompoundTag rackData(ServerLevel level,BlockPos rack) {
+        var crew=com.yourname.radaraddon.crew.CrewOpticalStations.get(level,rack);
+        if(crew!=null) return crew.rackData();
         CompoundTag carried=EoWingmanStations.rackData(level,rack);
         if(carried!=null)return carried;
         if(!level.isLoaded(rack))return null;
         BlockEntity be=level.getExistingBlockEntity(rack);return be==null?null:be.getPersistentData();
     }
     public static Vec3 rackOrigin(ServerLevel level,BlockPos rack) {
+        var crew=com.yourname.radaraddon.crew.CrewOpticalStations.get(level,rack);
+        if(crew!=null) return crew.eoOrigin();
         Vec3 carried=EoWingmanStations.rackOrigin(level,rack);
         return carried!=null?carried:com.yourname.radaraddon.bread.procedures.RackVsLaunch.opticalOrigin(level,rack);
     }
     public static Vec3 rackDirection(ServerLevel level,BlockPos rack) {
+        var crew=com.yourname.radaraddon.crew.CrewOpticalStations.get(level,rack);
+        if(crew!=null) { var frame=crew.mount().opticalFrame();return frame==null?null:frame.forward(); }
         Vec3 carried=EoWingmanStations.rackDirection(level,rack);
         return carried!=null?carried:com.yourname.radaraddon.bread.procedures.RackVsLaunch.seekerBoresight(level,rack.getX(),rack.getY(),rack.getZ());
     }
@@ -49,7 +57,8 @@ public final class OpticalWeaponService {
             return WeaponSeekerMode.VISIBLE;
         BlockEntity be = rackEntity(level,rack);
         CompoundTag data = rackData(level,rack);
-        var carriedState=EoWingmanStations.rackState(level,rack);
+        var crew=com.yourname.radaraddon.crew.CrewOpticalStations.get(level,rack);
+        var carriedState=crew==null?EoWingmanStations.rackState(level,rack):crew.mount().state();
         var slot = LaserPodRackScan.classify(level, carriedState==null?level.getBlockState(rack):carriedState, rack, be);
         // Mixed laser racks are palette-only blocks. Physical capability must not depend on a BE.
         if (data != null && data.contains(NBT_PRESET)) {
@@ -75,6 +84,8 @@ public final class OpticalWeaponService {
         if (level == null || rack == null || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) return null;
         CompoundTag data=rackData(level,rack);
         if (data == null || mode(level, rack) != WeaponSeekerMode.GPS) return null;
+        var crew=com.yourname.radaraddon.crew.CrewOpticalStations.get(level,rack);
+        if(crew!=null)return crew.savedGpsAim();
         return coordinates(data);
     }
     private static Vec3 coordinates(CompoundTag n) {
@@ -111,6 +122,18 @@ public final class OpticalWeaponService {
         preset.putString("mode", context.mode().name()); preset.putInt("code", context.laserCode());
         preset.putInt("config", context.configVersion());
         data.put(NBT_PRESET, preset); if(be!=null&&be.getLevel()==level)be.setChanged();
+        var crew=com.yourname.radaraddon.crew.CrewOpticalStations.get(level,rack);if(crew!=null)crew.mount().changed();
+    }
+    /** The native exact-rack optical contract is authoritative over an older saved GPS program. */
+    public static boolean launching(ServerLevel level,BlockPos rack) {
+        var scope=LAUNCH.get();return scope!=null && scope.level==level && scope.rack.equals(rack) && validContext(level,scope.context);
+    }
+    /** A native launcher may serialize then restore within this request. Match its UUID and immutable contract. */
+    public static void committedSpawn(ServerLevel level,BlockPos rack,Entity entity) {
+        var scope=LAUNCH.get();
+        if(scope==null || scope.level!=level || !scope.rack.equals(rack) || scope.spawned==null || entity==null || entity.level()!=level
+            || !scope.spawned.getUUID().equals(entity.getUUID()) || !scope.context.equals(flightContext(entity)))return;
+        if(level.getEntity(entity.getUUID())==entity || MunitionRuntime.live(entity)!=null)scope.spawned=entity;
     }
     public static Entity fire(ServerLevel level, BlockPos rack, WeaponLaunchContext context) {
         return fireUsing(level, rack, context, () -> LaserPodRackScan.fire(level, rack));
@@ -148,6 +171,7 @@ public final class OpticalWeaponService {
         if (c.podCue()) return validContext(level, c);
         Vec3 origin = rackOrigin(level,rack);
         Vec3 axis = rackDirection(level,rack);
+        if(origin==null || axis==null) return false;
         long skip = EoWingmanStations.rackState(level,rack)!=null?0L
                 :com.yourname.radaraddon.vs2.VsPhysics.shipId(com.yourname.radaraddon.vs2.VsPhysics.shipAt(level, rack));
         var observation = OpticalVisibilityService.observe(level, origin, c.target(), c.mode().channel(), skip);
@@ -172,7 +196,7 @@ public final class OpticalWeaponService {
         if (e == null || !(e.level() instanceof ServerLevel level) || rack == null || owns(e)) return;
         OpticalLaunchScope scope = LAUNCH.get();
         if (scope == null || scope.level != level || !scope.rack.equals(rack) || scope.spawned != null) return;
-        bind(e, scope.context); scope.spawned = e;
+        bind(e, scope.context);com.yourname.radaraddon.crew.CrewOpticalStations.mark(level,rack,e);scope.spawned = e;
     }
     /** Returns false before spawn when a fresh imaging weapon has no independently acquired target. */
     public static boolean defaultAgmBeforeSpawn(Entity e, BlockPos rack) {

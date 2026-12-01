@@ -761,6 +761,11 @@ public final class LaserPodClientController {
     private static float[] computeShipBaseAngles(float partialTick) {
         float[] out = new float[]{0f, 0f};
         if (activePodPos == null || mc.level == null) return out;
+        if(com.yourname.radaraddon.crew.client.CrewOpticalClient.active()) {
+            var frame=com.yourname.radaraddon.crew.client.CrewOpticalClient.frame(partialTick);if(frame==null)return out;
+            out[0]=(float)Math.toDegrees(Math.atan2(-frame.forward().x,frame.forward().z));
+            out[1]=(float)Math.toDegrees(Math.asin(Mth.clamp(-frame.forward().y,-1,1)));return out;
+        }
         if (wingmanEntityId != 0 && wingmanLocalPod != null) {
             Entity e = mc.level.getEntity(wingmanEntityId);
             if (e instanceof AbstractContraptionEntity ace
@@ -807,6 +812,10 @@ public final class LaserPodClientController {
 
     private static void refreshMountBasis(float partialTick) {
         if (activePodPos == null || mc.level == null) return;
+        if(com.yourname.radaraddon.crew.client.CrewOpticalClient.active()) {
+            var frame=com.yourname.radaraddon.crew.client.CrewOpticalClient.frame(partialTick);if(frame==null)return;
+            mountForward=frame.forward();mountUp=frame.up();mountRight=mountUp.cross(mountForward).normalize();return;
+        }
         BlockState state = mc.level.getBlockState(activePodPos);
         AbstractContraptionEntity ace = null;
         if (wingmanEntityId != 0 && wingmanLocalPod != null
@@ -849,7 +858,11 @@ public final class LaserPodClientController {
         Object ship = null;
         AbstractContraptionEntity wingmanAce = null;
         boolean onWingman = false;
-        if (wingmanEntityId != 0 && wingmanLocalPod != null) {
+        if(com.yourname.radaraddon.crew.client.CrewOpticalClient.active()) {
+            var frame=com.yourname.radaraddon.crew.client.CrewOpticalClient.frame(partialTick);if(frame==null)return;
+            // The shared exact-cell geometry supplies the actual seeker tip even when its world cell is air.
+            state=mc.level.getBlockState(activePodPos);mountPos=frame.origin();
+        } else if (wingmanEntityId != 0 && wingmanLocalPod != null) {
             Entity e = mc.level.getEntity(wingmanEntityId);
             if (e instanceof AbstractContraptionEntity ace && ace.getContraption() != null) {
                 var info = ace.getContraption().getBlocks().get(wingmanLocalPod);
@@ -995,6 +1008,9 @@ public final class LaserPodClientController {
     /** II 型镜头在光学头；旧吊舱沿瞄准短推出。 */
     private static Vec3 computeTipPos(BlockState state, Vec3 mountPos, Object ship, Vec3 look,
                                       AbstractContraptionEntity ace, float partialTick) {
+        if(com.yourname.radaraddon.crew.client.CrewOpticalClient.active()) {
+            var frame=com.yourname.radaraddon.crew.client.CrewOpticalClient.frame(partialTick);return frame==null?mountPos:frame.origin();
+        }
         Vec3 mount = mountPos;
         if (ace == null && state != null && !(state.getBlock() instanceof LaserTargetingPodBlock)
                 && mc.level != null && activePodPos != null) {
@@ -1035,6 +1051,7 @@ public final class LaserPodClientController {
     }
 
     public static boolean isRackView() {
+        if(com.yourname.radaraddon.crew.client.CrewOpticalClient.active())return true;
         return wingmanEntityId == 0 && activePodPos != null && mc.level != null
                 && !(mc.level.getBlockState(activePodPos).getBlock() instanceof LaserTargetingPodBlock);
     }

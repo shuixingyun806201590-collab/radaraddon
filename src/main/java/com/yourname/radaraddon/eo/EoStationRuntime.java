@@ -94,6 +94,7 @@ public final class EoStationRuntime {
             case CONFIG -> {
                 if(p.mode()<0||p.mode()>=WeaponSeekerMode.values().length||p.code()<1||p.code()>9999||p.group()<0||p.group()>9999)break;
                 BlockPos rack=pod.eoSelectedRack();
+                if(rack!=null && !com.yourname.radaraddon.crew.CrewOpticalStations.configurationAllowed(level,rack,pod,player)) { reason="车组正在操作该武器，配置未更改";break; }
                 if(rack!=null)OpticalWeaponService.configure(level,rack,WeaponSeekerMode.values()[p.mode()]);
                 code=p.code();group=p.group();
                 if(p.source()==null||p.source().equals(sourceId))selectedSource=sourceId;

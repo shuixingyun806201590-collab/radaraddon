@@ -44,6 +44,7 @@ public final class CrewFleetBackend implements CrewGunBackend {
     public double aimErrorDeg(ServerLevel level,Object ship) { return Double.NaN; }
     private CrewRackTarget gps(ServerLevel level,Object ship) { return new CrewRackTarget(level,ship,null,position); }
     public CrewWeaponTools tools(ServerLevel level,Object ship) { return gps(level,ship).tools(); }
+    public CrewRackTarget optical(ServerLevel level,Object ship) { return gps(level,ship); }
     public CrewWeaponTarget target(ServerLevel level,Object ship) { return gps(level,ship).target(); }
     public void target(ServerLevel level,Object ship,Vec3 point) { if(!firePending(level,ship)) gps(level,ship).target(point); }
     public int[] rounds(ServerLevel level,Object ship,long tick) { var f=launcher(level,ship);return new int[]{f==null?0:f.ammo(),0,0}; }

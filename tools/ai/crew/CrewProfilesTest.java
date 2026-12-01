@@ -47,7 +47,7 @@ public final class CrewProfilesTest {
         group.profile(null,null,CrewWeaponProfile.HIGH);
         ok(first.mode==2&&first.writes==1&&second.writes==0&&group.profile(null,null).selected()==2,"group changes only physical primary");
         ok(CrewGunBackend.NONE.profile(null,null).equals(CrewWeaponProfile.NONE),"other weapon families expose no invented modes");
-        ok(new CrewWeaponTools(-1,-1).supported()==63&&new CrewWeaponTools(32,0).supports(32),"new capability survives actual list mask");
+        ok(new CrewWeaponTools(-1,-1).supported()==127&&new CrewWeaponTools(32,0).supports(32),"profile capability survives optical list mask");
         for(var guide:OrdinanceKind.values()) for(int choice=0;choice<5;choice++) {
             boolean allowed=choice!=3||guide==OrdinanceKind.GUIDE_ARH||guide==OrdinanceKind.GUIDE_SARH;
             ok(((OrdinanceFirePlan.profiles(guide)&(1<<choice))!=0)==allowed,"SAM requires physical radar guidance");

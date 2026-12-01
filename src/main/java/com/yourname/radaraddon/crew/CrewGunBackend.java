@@ -22,6 +22,8 @@ public interface CrewGunBackend {
     default boolean simpleAmmo(ServerLevel level,Object ship) { return false; }
     default CrewWeaponTools tools(ServerLevel level,Object ship) { return CrewWeaponTools.NONE; }
     default void tool(ServerLevel level,Object ship,int action) {}
+    default com.yourname.radaraddon.crew.backend.CrewRackTarget optical(ServerLevel level,Object ship) { return null; }
+    default CrewGunBackend primaryWeapon() { return this; }
     default CrewWeaponTarget target(ServerLevel level,Object ship) { return CrewWeaponTarget.NONE; }
     default void target(ServerLevel level,Object ship,Vec3 point) {}
     default CrewWeaponProfile profile(ServerLevel level,Object ship) { return CrewWeaponProfile.NONE; }

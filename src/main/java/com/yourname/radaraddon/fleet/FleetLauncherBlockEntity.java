@@ -216,6 +216,8 @@ public class FleetLauncherBlockEntity extends BlockEntity implements com.yournam
   mask=FleetMagazine.commit(mask,pendingCell,true);selected=(pendingCell+1)%kind().cells;pendingCell=-1;pending=new CompoundTag();
   finishCrew(true);
   setCount(ace,local);
+  OpticalWeaponService.committedSpawn(sl,original,arrow);
+  com.yourname.radaraddon.crew.CrewOpticalStations.launched(sl,original,arrow);
   if(kind().exactHandoff())SamRadarLink.spawned(sl,arrow,original);
   if(kind().standardRack()&&kind()!=FleetLauncherKind.O25){
    BlockState empty=MountableWeaponRack.copyFacing(getBlockState(),com.yourname.radaraddon.bread.init.MianbaosModernwarfareModBlocks.RACK.get().defaultBlockState());

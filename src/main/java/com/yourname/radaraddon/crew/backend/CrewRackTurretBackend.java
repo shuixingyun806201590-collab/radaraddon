@@ -66,6 +66,7 @@ public final class CrewRackTurretBackend implements CrewGunBackend {
         return null;
     }
     public CrewWeaponTools tools(ServerLevel l,Object ship) { var gps=gps(l,ship);return gps==null?CrewWeaponTools.NONE:gps.tools(); }
+    public CrewRackTarget optical(ServerLevel l,Object ship) { return gps(l,ship); }
     public CrewWeaponTarget target(ServerLevel l,Object ship) { var gps=gps(l,ship);return gps==null?CrewWeaponTarget.NONE:gps.target(); }
     public void target(ServerLevel l,Object ship,Vec3 point) { var gps=gps(l,ship);if(gps!=null && !firePending(l,ship)) gps.target(point); }
     public BlockPos heldMount(ServerLevel l,Object ship) { var r=pick(l,ship); return r==null?null:fixedRack==null?r.getBlockPos():fixedRack; }

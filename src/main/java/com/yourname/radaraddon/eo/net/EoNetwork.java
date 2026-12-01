@@ -8,7 +8,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
 
 public final class EoNetwork {
     /** 6 (EO-R1): EoTvIntentPacket is now the only MITL channel (also non-EO chase-camera rounds). */
-    public static final String VERSION="8"; // 8: unguided rack kind 48 (S25O)
+    public static final String VERSION="9"; // 9: selected crew rack authority and exact carried optics
     private static final SimpleChannel CHANNEL=NetworkRegistry.newSimpleChannel(new ResourceLocation("radaraddon","optical"),
             ()->VERSION,VERSION::equals,VERSION::equals);
     private static boolean registered;

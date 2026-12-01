@@ -20,13 +20,14 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
 /** In-memory adapter for a loaded rack's seeker. Never installed/saved as a world block entity. */
-public final class EoRackDevice extends LaserTargetingPodBlockEntity {
+public class EoRackDevice extends LaserTargetingPodBlockEntity {
     private UUID viewer;
     private float headYaw, headPitch;
     private long lastFire = Long.MIN_VALUE;
     public EoRackDevice(ServerLevel level, BlockPos rack) {
         super(rack, displayState(level, rack)); setLevel(level);
     }
+    protected EoRackDevice(ServerLevel level,BlockPos rack,BlockState display) { super(rack,display);setLevel(level); }
     private static BlockState displayState(ServerLevel level, BlockPos rack) {
         Direction facing = RackVsLaunch.facing(level.getBlockState(rack));
         if (facing.getAxis() == Direction.Axis.Y) facing = Direction.NORTH;
@@ -56,6 +57,7 @@ public final class EoRackDevice extends LaserTargetingPodBlockEntity {
     @Override public boolean eoCanIlluminate() { return false; }
     @Override public boolean eoCanUse(ServerPlayer player) {
         if (player == null || player.level() != level || !usable()) return false;
+        if(level instanceof ServerLevel server && com.yourname.radaraddon.crew.CrewGun.crewOwnsMount(server,worldPosition)) return false;
         double distance = player.position().distanceToSqr(eoOrigin());
         if (distance <= MAX_USE_DIST * MAX_USE_DIST) return true;
         if (distance > MAX_USE_DIST_SAME_SHIP * MAX_USE_DIST_SAME_SHIP) return false;

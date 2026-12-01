@@ -32,7 +32,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
  * Changing a packet's fields / ids / meaning on either side raises the protocol. Top-level.
  */
 public final class CrewNetwork {
-    private static final String PROTOCOL = "16"; // target S2C 15 carries launch-preparation lock; next free id remains 18
+    private static final String PROTOCOL = "17"; // selected physical EO view and capability bit 64; next free id 19
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation("radaraddon", "crew"), () -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals);
     private static boolean ready;
@@ -78,6 +78,8 @@ public final class CrewNetwork {
                 CrewWeaponProfilePacket::handle, java.util.Optional.of(NetworkDirection.PLAY_TO_SERVER));
         CHANNEL.registerMessage(17, CrewWeaponProfileStatePacket.class, CrewWeaponProfileStatePacket::encode, CrewWeaponProfileStatePacket::decode,
                 CrewWeaponProfileStatePacket::handle, java.util.Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(18, CrewOpticalEnterPacket.class, CrewOpticalEnterPacket::encode, CrewOpticalEnterPacket::decode,
+                CrewOpticalEnterPacket::handle, java.util.Optional.of(NetworkDirection.PLAY_TO_CLIENT));
     }
 
     public static void sendToServer(Object pkt) {

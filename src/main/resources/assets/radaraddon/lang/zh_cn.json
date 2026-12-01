@@ -3757,6 +3757,8 @@
   "crew.radaraddon.modular_missile": "原尺寸拼接导弹",
   "crew.radaraddon.gun_why.16": "燃料未加满",
   "crew.radaraddon.weapon_tool.32": "飞行模式",
+  "crew.radaraddon.weapon_tool.64": "光电导引头",
+  "crew.radaraddon.optical_sync": "挂架位置尚未同步，请稍后再打开光电视图",
   "crew.radaraddon.profile_title": "导弹飞行模式",
   "crew.radaraddon.profile_wait": "正在读取导弹模式…",
   "crew.radaraddon.profile_unavailable": "此武器暂不支持切换飞行模式",

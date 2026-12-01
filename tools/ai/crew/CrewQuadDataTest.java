@@ -69,7 +69,7 @@ public final class CrewQuadDataTest {
         var sync=new QuadSyncPacket(17,UUID.randomUUID(),new BlockPos(-4,7,3),nbt);
         var buffer=new FriendlyByteBuf(Unpooled.buffer());QuadSyncPacket.encode(sync,buffer);var decoded=QuadSyncPacket.decode(buffer);
         ok(decoded.equals(sync)&&!buffer.isReadable(),"actual NBT and source UUID update wire");buffer.release();
-        ok(new CrewWeaponTools(-1,-1).equals(new CrewWeaponTools(63,63)),"tool wire supports GPS/profile and masks future bits");
+        ok(new CrewWeaponTools(-1,-1).equals(new CrewWeaponTools(127,127)),"tool wire supports GPS/profile/optical and masks future bits");
         ok(CrewGunRules.R_NO_TARGET==14&&CrewGunRules.R_INCOMPLETE==15,"appended reason meanings");
         System.out.println("PASS "+checks+" production quad wire/geometry/GPS dispatch checks");
     }

@@ -274,11 +274,13 @@ public final class CrewGunView {
         if (e.phase != TickEvent.Phase.END) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null) {
+            CrewOpticalClient.reset();
             active = false;
             manual = false;
             return;
         }
         boolean seated = mc.player.getVehicle() instanceof CrewSeatEntity;
+        if(CrewOpticalClient.tick())return;
         if(!mc.options.keyAttack.isDown()) attackBlocked=false;
         boolean radarPress=false;
         while(CrewGunKeys.RADAR.consumeClick()) radarPress=true;
@@ -467,6 +469,14 @@ public final class CrewGunView {
         }
         if (key != null && mc.player != null) mc.player.displayClientMessage(Component.translatable(key), true);
         RadarAddonMod.LOGGER.info("[CREW] gun sight closed{}", key == null ? "" : " (" + key + ")");
+    }
+    static void beginOptical() {
+        var mc=Minecraft.getInstance();close(mc,null);if(third)setThird(mc,false);
+        held=0;manual=false;attackBlocked=true;sendLase=false;sendDump=false;
+    }
+    static void opticalInput(boolean view,float yaw,float pitch,long epoch) {
+        var mc=Minecraft.getInstance();if(mc.player==null||mc.getConnection()==null)return;
+        CrewNetwork.sendToServer(new CrewGunPacket(++seq,view,yaw,pitch,fireSeq,ammoSeq,false,false,false,false,false,epoch));
     }
 
     private static void send(Minecraft mc, boolean view) {

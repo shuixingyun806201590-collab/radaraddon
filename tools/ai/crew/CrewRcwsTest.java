@@ -38,7 +38,13 @@ public final class CrewRcwsTest {
             var b=new FriendlyByteBuf(Unpooled.buffer());CrewWeaponListPacket.encode(page,b);
             ok(CrewWeaponListPacket.decode(b).equals(page) && !b.isReadable(),"actual tool capabilities/state/epoch page roundtrip");b.release();
         }
-        ok(new CrewWeaponTools(-1,-1).equals(new CrewWeaponTools(63,63)),"unknown capability bits masked; crew15 adds profile bit 32");
+        ok(new CrewWeaponTools(-1,-1).equals(new CrewWeaponTools(127,127)),"unknown capability bits masked; crew17 adds optical bit 64");
+        ok(new CrewWeaponTools(64,0).supports(64)&&!new CrewWeaponTools(-1,-1).supports(128),"optical advertised; unknown future action refused");
+        for(int entity:new int[]{0,7,Integer.MAX_VALUE}) {
+            var p=new CrewOpticalEnterPacket(456,Long.MAX_VALUE,new BlockPos(28000000,64,-28000000),entity,BlockPos.ZERO);
+            var b=new FriendlyByteBuf(Unpooled.buffer());CrewOpticalEnterPacket.encode(p,b);
+            ok(CrewOpticalEnterPacket.decode(b).equals(p)&&!b.isReadable(),"real optical source codec including local ZERO");b.release();
+        }
         for(int action=0;action<256;action++) for(long epoch:new long[]{0,1,Long.MAX_VALUE}) {
             var p=new CrewWeaponToolPacket(0x123456789ABCL,epoch,action);var b=new FriendlyByteBuf(Unpooled.buffer());
             CrewWeaponToolPacket.encode(p,b);ok(CrewWeaponToolPacket.decode(b).equals(p) && !b.isReadable(),"real operation request codec");b.release();

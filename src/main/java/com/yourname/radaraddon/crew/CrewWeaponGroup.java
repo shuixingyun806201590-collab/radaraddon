@@ -16,6 +16,8 @@ public final class CrewWeaponGroup implements CrewGunBackend {
         this.weapons=List.copyOf(weapons);this.sequential=sequential;
     }
     private CrewGunBackend primary() { return weapons.get(0); }
+    public CrewGunBackend primaryWeapon() { return primary().primaryWeapon(); }
+    public com.yourname.radaraddon.crew.backend.CrewRackTarget optical(ServerLevel l,Object s) { return primary().optical(l,s); }
     public boolean present(ServerLevel l,Object s) { return weapons.stream().anyMatch(w->w.present(l,s)); }
     public boolean directCrewControl() { return true; }
     public boolean automaticFire() { return weapons.stream().allMatch(CrewGunBackend::automaticFire); }

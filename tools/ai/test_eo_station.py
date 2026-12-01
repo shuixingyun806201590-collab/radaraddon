@@ -18,6 +18,8 @@ def main():
         sources[path+'.java'] = 'package '+package.replace('/', '.')+';\n'+body
 
     base = 'com/yourname/radaraddon/'
+    stub(base+'crew/CrewOpticalStations', '''public class CrewOpticalStations {
+      public static boolean configurationAllowed(Object level,Object rack,Object pod,Object player){return true;}}''')
     stub('net/minecraft/util/Mth', 'public class Mth {public static int clamp(int n,int lo,int hi){return Math.max(lo,Math.min(hi,n));}}')
     stub('net/minecraft/server/level/ServerLevel', '''public class ServerLevel {
       public long time;public long getGameTime(){return time;}public ServerLevel getServer(){return this;}

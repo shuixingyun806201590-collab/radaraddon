@@ -38,9 +38,12 @@ S[B+'crew.CrewGun']=S[B+'crew.CrewGun'].replace('public static void register', '
  public static void rackCoordinate(net.minecraft.server.level.ServerLevel l,Object s,net.minecraft.core.BlockPos p,net.minecraft.world.phys.Vec3 v){if(v==null)programs.remove(p);else programs.put(p,new CrewRackCoordinate(l.dimension().location(),v));}
  public static void register''')
 S[B+'LaserPodRackScan']=S[B+'LaserPodRackScan'].replace('public record Slot(int count){}','''public record Slot(int count,byte kind){public Slot(int n){this(n,(byte)5);}}
+ public static boolean isOpticalSeekerKind(byte k){return false;}public static boolean isLaserSeekerKind(byte k){return false;}public static boolean isDualModeBombKind(byte k){return false;}
  public static Slot classify(BlockState s,BlockPos p,net.minecraft.world.level.block.entity.BlockEntity be){return s!=null&&!s.isAir()&&s.getBlock().supported?new Slot(s.ammo,s.kind):null;}''')
 S[B+'fleet.FleetLauncherBlock']='''public class FleetLauncherBlock extends net.minecraft.world.level.block.Block {
  public final FleetLauncherKind kind;public FleetLauncherBlock(FleetLauncherKind k){super(true,true);kind=k;}}'''
+S[B+'crew.CrewOpticalGeometry']='''public class CrewOpticalGeometry {
+ public static CrewOpticalFrame frame(Object l,Object p,Object e,Object local,Object state,float partial,boolean render){return null;}}'''
 S[B+'fleet.FleetLauncherBlockEntity']='''public class FleetLauncherBlockEntity extends net.minecraft.world.level.block.entity.BlockEntity {
  public boolean pending;public FleetLauncherBlockEntity(net.minecraft.core.BlockPos p,net.minecraft.world.level.block.state.BlockState s){super(p,s);}
  public boolean busy(){return pending;}}'''
@@ -48,6 +51,7 @@ S[B+'munitions.heavy.HeavyBombRackBlock']='''public class HeavyBombRackBlock ext
  public final HeavyBombType type;public HeavyBombRackBlock(HeavyBombType t){super(true,false);type=t;}}'''
 S[B+'airborne.PendingPgBind']='''public class PendingPgBind {public static boolean active;public static boolean active(){return active;}}'''
 S[B+'eo.OpticalWeaponService']='''public class OpticalWeaponService {
+ public static boolean launching(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p){return false;}
  public static final String NBT_PRESET="radaraddon_eo_preset";
  public record Context(WeaponSeekerMode mode,net.minecraft.world.phys.Vec3 aim){}
  public static final java.util.Map<net.minecraft.world.entity.Entity,Context> contexts=new java.util.HashMap<>();

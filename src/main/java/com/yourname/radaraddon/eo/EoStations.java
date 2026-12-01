@@ -30,6 +30,7 @@ public final class EoStations {
     }
     public static void handle(ServerPlayer player,EoIntentPacket p){
         ServerLevel level=player.serverLevel();if(!VS2ReflectionHelper.isLiveMinecraftLevel(level))return;
+        if(com.yourname.radaraddon.crew.CrewOpticalStations.handle(player,p))return;
         if(p.action()==EoAction.ENTER){
             Map<BlockPos,LaserTargetingPodBlockEntity> devices=WORLDS.getOrDefault(level,Map.of());
             LaserTargetingPodBlockEntity selected=devices.values().stream().filter(d->!d.isRemoved()&&d.eoCanUse(player)

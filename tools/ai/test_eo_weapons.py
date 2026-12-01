@@ -113,6 +113,17 @@ stub(P+'MissileDynamics', '''public class MissileDynamics {public static double 
 stub(P+'flight/MunitionKinematics', '''public class MunitionKinematics {public static net.minecraft.world.phys.Vec3 worldPos(net.minecraft.world.entity.Entity e){return e.position();}public static net.minecraft.world.phys.Vec3 worldDelta(net.minecraft.world.entity.Entity e){return e.getDeltaMovement();}}''')
 stub(P+'ai/tac/TacSense', '''public class TacSense {public static TacV v(net.minecraft.world.phys.Vec3 v){return new TacV(v.x,v.y,v.z);}}''')
 stub(P+'ai/tac/HeliAgmAim', '''public class HeliAgmAim {public static TacV direction(TacV p,TacV v,TacV target,TacV tv,double g){return target.sub(p).unit();}}''')
+# Crew selection is absent in the standalone EO regression. The bridge is executed by test_crew_optical.py.
+stub(P+'crew/CrewOpticalStations', '''public class CrewOpticalStations {
+ public static CrewOpticalDevice get(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p){return null;}
+ public static void mark(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p,net.minecraft.world.entity.Entity e){}
+}''')
+stub(P+'crew/CrewOpticalDevice', '''public class CrewOpticalDevice {
+ public CrewOpticalDevice mount(){return this;} public net.minecraft.world.level.block.entity.BlockEntity block(){return null;}
+ public net.minecraft.nbt.CompoundTag rackData(){return null;}public net.minecraft.world.phys.Vec3 eoOrigin(){return null;}
+ public CrewOpticalDevice opticalFrame(){return this;}public net.minecraft.world.phys.Vec3 forward(){return null;}
+ public Object state(){return null;}public void changed(){}public net.minecraft.world.phys.Vec3 savedGpsAim(){return null;}
+}''')
 HARNESS = r'''package com.yourname.radaraddon.eo;
 import java.util.*;import net.minecraft.nbt.*;import net.minecraft.core.*;import net.minecraft.world.phys.*;import net.minecraft.server.level.*;import net.minecraft.world.entity.*;import net.minecraft.world.level.block.entity.*;import com.yourname.radaraddon.flight.*;
 public class EoWeaponChecks {

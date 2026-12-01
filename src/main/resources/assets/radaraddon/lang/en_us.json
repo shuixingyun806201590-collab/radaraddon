@@ -3696,6 +3696,8 @@
   "crew.radaraddon.modular_missile": "Full-size modular missile",
   "crew.radaraddon.gun_why.16": "Fuel incomplete",
   "crew.radaraddon.weapon_tool.32": "Flight mode",
+  "crew.radaraddon.weapon_tool.64": "Optical seeker",
+  "crew.radaraddon.optical_sync": "Mount position is still syncing. Open the optical view again shortly.",
   "crew.radaraddon.profile_title": "Missile flight mode",
   "crew.radaraddon.profile_wait": "Reading missile mode...",
   "crew.radaraddon.profile_unavailable": "Flight modes are unavailable for this weapon",

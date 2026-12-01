@@ -16,14 +16,14 @@ public final class CrewWeaponToolsScreen extends Screen {
     public CrewWeaponToolsScreen(long ship) { super(Component.translatable("crew.radaraddon.weapon_tools"));this.ship=ship;data=CrewWeaponsClient.list(); }
     @Override protected void init() {
         panelWidth=Math.min(340,width-24);left=(width-panelWidth)/2;top=Math.max(2,(height-236)/2);buttons.clear();
-        int i=0;for(int action:new int[]{CrewWeaponTools.LOCK,CrewWeaponTools.LASER,CrewWeaponTools.STABILIZER,CrewWeaponTools.PROXIMITY,CrewWeaponTools.GPS,CrewWeaponTools.PROFILE}) {
-            int row=Math.min(i,4),buttonWidth=i<4?panelWidth-16:(panelWidth-20)/2;
+        int i=0;for(int action:new int[]{CrewWeaponTools.LOCK,CrewWeaponTools.LASER,CrewWeaponTools.STABILIZER,CrewWeaponTools.PROXIMITY,CrewWeaponTools.GPS,CrewWeaponTools.PROFILE,CrewWeaponTools.OPTICAL}) {
+            int row=i==6?5:Math.min(i,4),buttonWidth=i==4||i==5?(panelWidth-20)/2:panelWidth-16;
             int x=left+8+(i==5?buttonWidth+4:0);i++;
             buttons.put(action,addRenderableWidget(Button.builder(Component.empty(),b->{
                 if(action==CrewWeaponTools.GPS && data!=null) minecraft.setScreen(new CrewWeaponTargetScreen(ship,data.epoch(),data.selectedName()));
                 else if(action==CrewWeaponTools.PROFILE && data!=null) minecraft.setScreen(new CrewWeaponProfileScreen(ship,data.epoch(),data.selectedName()));
-                else CrewWeaponsClient.tool(action);
-            }).bounds(x,top+48+row*28,buttonWidth,22).build()));
+                else { CrewWeaponsClient.tool(action);if(action==CrewWeaponTools.OPTICAL)minecraft.setScreen(null); }
+            }).bounds(x,top+44+row*24,buttonWidth,22).build()));
         }
         addRenderableWidget(Button.builder(Component.translatable("gui.back"),b->onClose()).bounds(left+8,top+206,panelWidth-16,20).build());
         refresh();CrewWeaponsClient.request(CrewWeaponPacket.QUERY,"",data==null?0:data.page());
@@ -35,7 +35,7 @@ public final class CrewWeaponToolsScreen extends Screen {
             int action=entry.getKey();var button=entry.getValue();
             button.active=data!=null && status!=null && CrewDesignateRules.holds(status.state) && data.epoch()==status.weaponEpoch && data.tools().supports(action);
             var name=Component.translatable("crew.radaraddon.weapon_tool."+action);
-            button.setMessage(action==CrewWeaponTools.GPS || action==CrewWeaponTools.PROFILE?name:
+            button.setMessage(action==CrewWeaponTools.GPS || action==CrewWeaponTools.PROFILE || action==CrewWeaponTools.OPTICAL?name:
                 Component.translatable("crew.radaraddon.weapon_tool_state",name,Component.translatable(data!=null && data.tools().on(action)?"options.on":"options.off")));
         }
     }

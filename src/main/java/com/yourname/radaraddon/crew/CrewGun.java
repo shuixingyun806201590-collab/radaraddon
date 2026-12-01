@@ -182,7 +182,25 @@ public final class CrewGun {
             player.displayClientMessage(Component.translatable("crew.radaraddon.weapon_busy"),true);return;
         }
         if(s.backend.owner(s.level,ship)>CrewGunRules.OWNER_AI || !s.backend.tools(s.level,ship).supports(request.action())) return;
-        s.backend.tool(s.level,ship,request.action());s.weaponDirty=true;
+        if(request.action()==CrewWeaponTools.OPTICAL) {
+            var primary=s.backend.primaryWeapon();CrewOpticalStations.open(player,request.ship(),s.weaponEpoch,primary,primary.optical(s.level,ship));
+        } else s.backend.tool(s.level,ship,request.action());
+        s.weaponDirty=true;
+    }
+
+    /** Exact selected mount and weapon epoch; an EO view is still bound to a real crew seat. */
+    public static boolean opticalAccess(ServerPlayer p,long vehicle,long epoch,BlockPos mount) {
+        if(p==null || !p.isAlive() || p.isSpectator() || !VsPhysics.isLiveLevel(p.serverLevel())
+            || !(p.getVehicle() instanceof CrewSeatEntity seat) || seat.seatPos()==null
+            || (seat.seatRole()!=CrewSeatAssign.ROLE_GUNNER && seat.seatRole()!=CrewSeatAssign.ROLE_COMMANDER))return false;
+        var level=p.serverLevel();var ship=VsPhysics.shipAt(level,seat.seatPos());var s=SESSIONS.get(vehicle);
+        if(!level.hasChunkAt(seat.seatPos()) || !(level.getBlockState(seat.seatPos()).getBlock() instanceof CrewSeatBlock block)
+            || (block.role()!=CrewSeatAssign.ROLE_GUNNER && block.role()!=CrewSeatAssign.ROLE_COMMANDER))return false;
+        if(ship==null || VsPhysics.shipId(ship)!=vehicle || s==null || s.level!=level || s.weaponEpoch!=epoch
+            || !s.taking || !CrewDesignateRules.holds(s.lastState) || CrewCampaignUnits.campaignUnit(level,vehicle)
+            || s.backend.owner(level,ship)>CrewGunRules.OWNER_AI || !s.backend.present(level,ship))return false;
+        if(s.controller!=null && s.active && !s.controller.equals(p.getUUID()))return false;
+        return mount!=null && mount.equals(s.backend.primaryWeapon().heldMount(level,ship));
     }
 
     /** Coordinate input belongs to the current physical weapon, including the primary member of a group. */
@@ -784,6 +802,10 @@ public final class CrewGun {
         ServerLevel level = ctl.level();
         Object ship = ctl.ship();
         // the ammo key: switch the next round only to a kind aboard
+        if(CrewOpticalStations.controls(ctl.player(),shipId,s.weaponEpoch)) {
+            s.fireSeen=in.fireSeq();s.ammoSeen=in.ammoSeq();s.pendingSince=Long.MIN_VALUE;
+            return b.readout(level,ship).reason();
+        }
         if (CrewGunRules.pressed(s.ammoSeen, in.ammoSeq())) {
             s.ammoSeen = in.ammoSeq();
             boolean next = CrewGunRules.ammoToggle(s.wantHe, rounds[0], rounds[1]);

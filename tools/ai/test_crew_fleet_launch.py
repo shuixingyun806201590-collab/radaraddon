@@ -85,6 +85,7 @@ stub(P+'campaign/CampaignBases','''public class CampaignBases {
  public static boolean authorized(net.minecraft.server.level.ServerLevel l,Object n){return l.authorized;}
 }''')
 stub(P+'eo/OpticalWeaponService','''public class OpticalWeaponService {
+ public static void committedSpawn(Object l,Object p,Object e){}
  public static boolean canLaunchInfrared(net.minecraft.server.level.ServerLevel l,Object p){return l.ir;}
  public static boolean owns(Object e){return false;}public static void bindBeforeSpawn(Object e,Object p){}
 }''')
@@ -94,6 +95,7 @@ stub(P+'crew/CrewRadarLaunch','''public class CrewRadarLaunch {
  public static boolean stamp(Object l,Object a,Object op,Object pos,Object r){return op==null||cue;}
  public static boolean valid(Object l,Object n){return live;}
 }''')
+stub(P+'crew/CrewOpticalStations','''public class CrewOpticalStations {public static boolean launched(Object l,Object p,Object e){return false;}}''')
 stub(P+'antimissile/AmLaunch','public class AmLaunch {public static net.minecraft.world.entity.Entity lockFor(net.minecraft.server.level.ServerLevel l,Object p,Object v,Object e){return l.threat?l.player:null;}}')
 stub(P+'aps/ApsInterceptorGuidance','public class ApsInterceptorGuidance{public static void tagLock(Object a,Object b){}}')
 stub(P+'fleet/FleetLauncherBlock','public class FleetLauncherBlock{public static final Object FACING=new Object();}')
