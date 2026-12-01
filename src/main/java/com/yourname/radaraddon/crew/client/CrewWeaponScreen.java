@@ -27,6 +27,8 @@ public final class CrewWeaponScreen extends Screen {
     private void rebuild() {
         clearWidgets();panelWidth=Math.min(460,width-24);left=(width-panelWidth)/2;top=Math.max(6,(height-228)/2);
         int page=data==null?0:data.page();
+        addRenderableWidget(Button.builder(Component.translatable("crew.radaraddon.radar_contacts"),
+            b->minecraft.setScreen(new CrewRadarScreen(ship))).bounds(left+panelWidth-70,top+4,65,18).build());
         if(data!=null) for(int i=0;i<data.entries().size();i++) {
             var row=data.entries().get(i);
             String label=(row.active()?"> ":"")+(page*CrewWeaponListPacket.PAGE_SIZE+i+1)+". "+row.name().getString();
@@ -59,7 +61,7 @@ public final class CrewWeaponScreen extends Screen {
         renderBackground(g);
         g.fill(left,top,left+panelWidth,top+228,0xF0202826);
         var heading=data==null?title:Component.translatable("crew.radaraddon.weapon_list_group",CrewWeaponsClient.groupName(data.groupInfo()));
-        g.drawCenteredString(font,Component.literal(font.plainSubstrByWidth(heading.getString(),panelWidth-12)),left+panelWidth/2,top+8,0xD7E3D8);
+        g.drawString(font,Component.literal(font.plainSubstrByWidth(heading.getString(),panelWidth-82)),left+6,top+8,0xD7E3D8,false);
         if(data==null || data.entries().isEmpty()) g.drawCenteredString(font,Component.translatable(data==null?"crew.radaraddon.weapon_wait":"crew.radaraddon.weapon_none"),width/2,top+88,0xA5ADA9);
         if(data!=null) g.drawCenteredString(font,Component.translatable("crew.radaraddon.weapon_page",data.page()+1,CrewWeaponListPacket.page(Integer.MAX_VALUE,data.total())+1,data.total()),width/2,top+187,0xA5ADA9);
         super.render(g,mouseX,mouseY,partial);

@@ -89,6 +89,11 @@ stub(P+'eo/OpticalWeaponService','''public class OpticalWeaponService {
  public static boolean owns(Object e){return false;}public static void bindBeforeSpawn(Object e,Object p){}
 }''')
 stub(P+'airborne/PendingPgBind','public class PendingPgBind {public static long peekShipId(){return 0;}public static net.minecraft.world.phys.Vec3 peekAim(){return null;}}')
+stub(P+'crew/CrewRadarLaunch','''public class CrewRadarLaunch {
+ public static boolean cue=true,live=true;
+ public static boolean stamp(Object l,Object a,Object op,Object pos,Object r){return op==null||cue;}
+ public static boolean valid(Object l,Object n){return live;}
+}''')
 stub(P+'antimissile/AmLaunch','public class AmLaunch {public static net.minecraft.world.entity.Entity lockFor(net.minecraft.server.level.ServerLevel l,Object p,Object v,Object e){return l.threat?l.player:null;}}')
 stub(P+'aps/ApsInterceptorGuidance','public class ApsInterceptorGuidance{public static void tagLock(Object a,Object b){}}')
 stub(P+'fleet/FleetLauncherBlock','public class FleetLauncherBlock{public static final Object FACING=new Object();}')
@@ -177,8 +182,19 @@ public class NativeLaunchProbe {
   l.live=false;ok(be.requestCrew(null,P,P,l.player).state()==2,"fake level refused");l.live=true;
   l.campaign=true;ok(be.requestCrew(null,P,P,l.player).state()==2,"campaign launcher not stolen");l.campaign=false;
   l.create=false;ok(be.requestCrew(null,P,P,l.player).state()==2,"null projectile refuses receipt");l.create=true;
+  com.yourname.radaraddon.crew.CrewRadarLaunch.cue=false;
+  ok(be.requestCrew(null,P,P,l.player).state()==2&&!be.busy()&&be.ammo()==2,"radar cue rejection keeps ammunition and idle lid");
+  com.yourname.radaraddon.crew.CrewRadarLaunch.cue=true;
   var active=be.requestCrew(null,P,P,l.player);ok(be.requestCrew(null,P,P,l.player).state()==2&&active.state()==0,"second trigger cannot replace first receipt");
   l.load=false;run(be,null);ok(active.state()==2&&be.ammo()==2,"deserialize failure returns no shot and spends no ammo");
+  for(var kind:FleetLauncherKind.values()) if(kind.round.airDefense()&&kind.openTicks>0) for(boolean mounted:new boolean[]{false,true}) {
+   var radarWorld=world();var radarBe=new FleetLauncherBlockEntity(radarWorld,kind);var ace=mounted?new AbstractContraptionEntity(radarWorld):null;
+   var ticket=radarBe.requestCrew(ace,P,P,radarWorld.player);ok(ticket.state()==0,"radar cue starts real delayed sequence");
+   radarWorld.tick++;radarBe.advance(ace,P,P);
+   com.yourname.radaraddon.crew.CrewRadarLaunch.live=false;run(radarBe,ace);
+   ok(ticket.state()==2&&!radarBe.busy()&&radarBe.ammo()==kind.cells&&radarWorld.attempts==0,"lost cue cancels lid without spawning or spending a cell");
+   com.yourname.radaraddon.crew.CrewRadarLaunch.live=true;
+  }
   l=world();be=new FleetLauncherBlockEntity(l,FleetLauncherKind.KH38MT_RACK);l.ir=false;
   ok(be.requestCrew(null,P,P,l.player).state()==2&&l.spawned==0,"original IR lock gate preserved");
   l=world();be=new FleetLauncherBlockEntity(l,FleetLauncherKind.SEA_SPARROW_QUAD);l.threat=false;

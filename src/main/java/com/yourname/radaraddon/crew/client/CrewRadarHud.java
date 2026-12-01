@@ -26,5 +26,13 @@ public final class CrewRadarHud {
         int x=g.guiWidth()-mc.font.width(text)-10;
         g.fill(x-4,8,g.guiWidth()-6,23,0xD0212827);
         g.drawString(mc.font,text,x,11,on?0xFF91C6A1:0xFFADB3B0,false);
+        var f=CrewRadarClient.frame();
+        Component detail=f==null?Component.translatable("crew.radaraddon.weapon_wait"):
+            Component.translatable("crew.radaraddon.radar_hud",Component.translatable("crew.radaraddon.radar_state."+f.state()),
+                f.total(),Component.translatable("crew.radaraddon.radar_phase."+f.phase()));
+        String line=mc.font.plainSubstrByWidth(detail.getString(),Math.max(80,g.guiWidth()/2-20));
+        g.drawString(mc.font,line,g.guiWidth()-mc.font.width(line)-10,27,0xC3D6C6,false);
+        var hint=Component.translatable("crew.radaraddon.radar_panel_hint",CrewGunKeys.RADAR.getTranslatedKeyMessage());
+        g.drawString(mc.font,hint,g.guiWidth()-mc.font.width(hint)-10,39,0x9DA9A4,false);
     }
 }

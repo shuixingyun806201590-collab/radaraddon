@@ -145,6 +145,7 @@ public class FleetLauncherBlockEntity extends BlockEntity implements com.yournam
   }
   if(getPersistentData().hasUUID("NavalLoader"))arrow.setOwner(sl.getPlayerByUUID(getPersistentData().getUUID("NavalLoader")));
   if(operator!=null)arrow.setOwner(operator);
+  if(!com.yourname.radaraddon.crew.CrewRadarLaunch.stamp(sl,arrow,operator,original,kind().round))return false;
   if(kind().exactHandoff())SamRadarScope.bind(arrow);
   pending=new CompoundTag();arrow.save(pending);pendingCell=cell;remaining=kind().openTicks;
   launched[cell]=level.getGameTime();changed(ace,local);
@@ -164,6 +165,7 @@ public class FleetLauncherBlockEntity extends BlockEntity implements com.yournam
   // CBC's native tick and Create's movement actor can both visit the same BE in one tick.
   if(advancedSequence==pending&&advancedAt==level.getGameTime())return;
   advancedSequence=pending;advancedAt=level.getGameTime();
+  if(!com.yourname.radaraddon.crew.CrewRadarLaunch.valid(sl,pending)){cancel(ace,local);return;}
   if(pending.getCompound("ForgeData").getLong("CampaignSource")!=0 && !com.yourname.radaraddon.campaign.CampaignBases.authorized(sl,pending)){cancel(ace,local);return;}
   if(kind().ejectsCap()&&(capGone&(1<<pendingCell))==0&&!ejectCap(pendingCell,ace,local,original))return;
   if(remaining>0){

@@ -451,6 +451,7 @@ public final class CrewGun {
         DUMP_PRESS.retainAll(seated);
         LASE_RESEND.retainAll(seated);
         DES_TICK.keySet().retainAll(seated);
+        CrewRadar.retain(byShip.keySet());
         for (Map.Entry<Long, List<CrewGunCand>> en : byShip.entrySet()) step(en.getKey(), en.getValue(), now);
         SESSIONS.entrySet().removeIf(en -> {
             if (byShip.containsKey(en.getKey())) return false;
@@ -467,6 +468,7 @@ public final class CrewGun {
     private static void step(long shipId, List<CrewGunCand> cands, long now) {
         CrewGunSession s = SESSIONS.computeIfAbsent(shipId, k -> new CrewGunSession());
         CrewGunCand any = cands.get(0);
+        CrewRadar.tick(any.level(),any.ship(),cands);
         s.level = any.level();
         s.ship = any.ship();
         // who has an open, fresh sight on this ship
@@ -878,6 +880,7 @@ public final class CrewGun {
 
     /** The ship was deleted / pooled: its session goes (nothing left to release), the back end forgets it. */
     public static void shipGone(long shipId) {
+        CrewRadar.forget(shipId);
         var gone=SESSIONS.remove(shipId);
         if(gone!=null) gone.weapons.forget(shipId);
         BOOK.shipGone(shipId);                                                // CREW-P3S exit 2
@@ -886,6 +889,7 @@ public final class CrewGun {
     }
 
     public static void clear() {
+        CrewRadar.clear();
         SESSIONS.forEach((id,s)->s.weapons.forget(id));
         SESSIONS.clear();
         INTENTS.clear();

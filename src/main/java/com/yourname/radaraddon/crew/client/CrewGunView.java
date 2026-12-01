@@ -282,8 +282,10 @@ public final class CrewGunView {
         if(!mc.options.keyAttack.isDown()) attackBlocked=false;
         boolean radarPress=false;
         while(CrewGunKeys.RADAR.consumeClick()) radarPress=true;
-        if(radarPress && seated && mc.screen==null && statusFresh() && (last.controls & CrewGunStatusPacket.C_RADAR)!=0)
-            com.yourname.radaraddon.crew.CrewNetwork.sendToServer(new com.yourname.radaraddon.crew.CrewRadarPacket(last.shipId));
+        if(radarPress && seated && mc.screen==null && statusFresh() && (last.controls & CrewGunStatusPacket.C_RADAR)!=0) {
+            if(net.minecraft.client.gui.screens.Screen.hasControlDown()) mc.setScreen(new CrewRadarScreen(last.shipId));
+            else com.yourname.radaraddon.crew.CrewNetwork.sendToServer(new com.yourname.radaraddon.crew.CrewRadarPacket(last.shipId));
+        }
         if (!seated) {
             if (active) close(mc, null);
             if (third) setThird(mc, false);

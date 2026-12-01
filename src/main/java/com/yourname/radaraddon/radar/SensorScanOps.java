@@ -40,6 +40,21 @@ public final class SensorScanOps {
 
     private SensorScanOps() {}
 
+    /** Vehicle seats use a real unbound dish. STT retains its actual beam; the requested id cannot turn the query. */
+    public static RadarFrame vehicleFrame(ServerLevel sl,ScanContext ctx,long target) {
+        if(!SensorCore.enabled() || ctx==null || !ctx.physicalAntenna || !ctx.feedOk) return RadarFrame.empty();
+        SensorPlatform.ingest(sl,ctx.origin,ctx.maxRange);
+        RadarQuery q=queryFrom(ctx,sl,target==0?RadarQueryMode.RWS:RadarQueryMode.STT);
+        q.focusId=target;
+        if(target!=0) q.halfAzDeg=ctx.physicalHalfDeg;
+        q.rayBudget=24;
+        q.overlay=overlays(sl,ctx,ctx.origin,ctx.maxRange);
+        RadarFrame frame=SensorCore.query(q);
+        com.yourname.radaraddon.campaign.CampaignIntel.observe(sl,ctx.origin,ctx.ownShipId,frame);
+        for(var pulse:frame.illuminates) SensorIlluminateIndex.publish(sl,pulse);
+        return frame;
+    }
+
     public static boolean fillSearch(RadarSetHost be, ServerLevel sl, BlockPos pos, ScanContext ctx) {
         if (!SensorCore.enabled() || be == null || sl == null || ctx == null) return false;
         Vec3 origin = ctx.origin;
