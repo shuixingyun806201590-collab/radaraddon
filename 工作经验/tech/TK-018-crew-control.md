@@ -5,6 +5,7 @@
 - 固定车体和炮塔/高低机共享原组装发射事务；后者复用座圈租约与伺服，出生点读实际源姿态。生成失败不扣件。BE 局部坐标、block/actor NBT 与客户端库存更新见[四联装经验](../lessons/quad-moving-inventory.md)。
 - `U → 武器操作 → GPS` 写当前实际弹位，组仅首件；完整 GPS 段才支持，世界原点是合法显式目标。14=C2S/15=S2C，GPS 能力 bit16，原因14/15表示缺目标/拼接不完整。校验存活、实体与物理座位职位、本车/本维度、当前武器编号、占用者、战役和每刻频率。屏幕显示服务端确认值。
 - `quad` 独立协议1仅 S2C 构件库存；主通道不追加。仅 GitHub，游戏、多人、存档/蓝图镜像与绕轴旋转、实际弹翼动画仍待验，完整平台 active。最终候选与验证见[平台卡](../../docs/ai/tasks/2026-12-01-vehicle-combat-platform.md)。
+- 源码 `256ea6632`，候选 `C07F9BC2`；clean reobf/seal、9388生产数据、1308构件/26后端/31服务边界及7反例、原回归通过。[证据](../../docs/ai/evidence/crew-quad-20261201/validation.json)，执行者自查；NOT DEPLOYED，实机与独立审查 NOT RUN。
 
 ## 2026-12-01：车组实体雷达（历史协议 12）
 - `CrewRadar` 用已装炮塔的真实天线、馈源、碟面，经 `ScanContext.forEcs` / `SensorScanOps.vehicleFrame` 走原 RF/遮挡/杂波/干扰查询；选目标不能直接读任意船号位置。多天线逐个选用，已绑定控制台的天线不抢占；目标分页不限制总量。
