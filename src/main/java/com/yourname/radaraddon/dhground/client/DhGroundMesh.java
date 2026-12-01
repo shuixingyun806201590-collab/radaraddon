@@ -2436,6 +2436,12 @@ public final class DhGroundMesh {
 					c.getSource().sendSuccess(()->Component.literal(r),false);
 					return 1;
 				})))
+			.then(Commands.literal("heap").executes(c -> {
+				c.getSource().sendSuccess(()->Component.literal("[DhGround] heap report: one full collection first, the game may pause a moment"),false);
+				String r=DhGroundHeapReport.write();
+				c.getSource().sendSuccess(()->Component.literal(r),false);
+				return 1;
+			}))
 			.then(Commands.literal("resetstats").executes(c -> {
 				DhGroundFrameClock.reset();
 				for (int dt = 0; dt < DhGroundTile.TIERS; dt++) { DhGroundMeshColours.WATER_TEXELS.set(dt, 0); DhGroundMeshColours.UNKNOWN_TEXELS.set(dt, 0); DhGroundMeshColours.GUESSED_TEXELS.set(dt, 0); }
