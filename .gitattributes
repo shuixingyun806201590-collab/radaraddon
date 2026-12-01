@@ -2,6 +2,7 @@
 src/main/resources/assets/radaraddon/clouds/*.rgba8 binary
 # Preserve exported benchmark bytes so SHA256SUMS works across Windows/Linux clones.
 docs/ai/evidence/clouds-20261201/** -text
+docs/ai/evidence/clouds-20261201/user-toggle-1312/** whitespace=blank-at-eol,space-before-tab,cr-at-eol
 # Preserve CHUNK-R1 evidence and the exact measured launch/scoring input bytes.
 docs/ai/evidence/chunk-r1-20261201/** -text whitespace=blank-at-eol,space-before-tab,cr-at-eol
 tools/ai/chunk-r1/run.py -text whitespace=blank-at-eol,space-before-tab,cr-at-eol
