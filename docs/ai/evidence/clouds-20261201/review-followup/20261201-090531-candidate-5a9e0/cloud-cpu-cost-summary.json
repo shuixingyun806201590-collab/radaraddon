@@ -1,0 +1,1432 @@
+{
+  "run": "20261201-090531-candidate-5a9e0",
+  "diagnosticOnly": true,
+  "scopes": {
+    "stateSave": {
+      "all": {
+        "n": 5860,
+        "medianMs": 0.0063,
+        "p95Ms": 0.0116,
+        "p99Ms": 0.0178,
+        "maxMs": 0.2662
+      },
+      "lowSpeed": {
+        "n": 2924,
+        "medianMs": 0.0069,
+        "p95Ms": 0.0125,
+        "p99Ms": 0.0202,
+        "maxMs": 0.2662
+      }
+    },
+    "stateRestore": {
+      "all": {
+        "n": 5860,
+        "medianMs": 0.0033,
+        "p95Ms": 0.0056,
+        "p99Ms": 0.0081,
+        "maxMs": 0.0861
+      },
+      "lowSpeed": {
+        "n": 2924,
+        "medianMs": 0.0034,
+        "p95Ms": 0.006,
+        "p99Ms": 0.0087,
+        "maxMs": 0.0861
+      }
+    },
+    "depthCopy": {
+      "all": {
+        "n": 5860,
+        "medianMs": 0.0307,
+        "p95Ms": 0.0556,
+        "p99Ms": 0.0759,
+        "maxMs": 0.2178
+      },
+      "lowSpeed": {
+        "n": 2924,
+        "medianMs": 0.0335,
+        "p95Ms": 0.0591,
+        "p99Ms": 0.0809,
+        "maxMs": 0.158
+      }
+    },
+    "captureHandler": {
+      "all": {
+        "n": 5860,
+        "medianMs": 0.0327,
+        "p95Ms": 0.0622,
+        "p99Ms": 0.0842,
+        "maxMs": 0.2306
+      },
+      "lowSpeed": {
+        "n": 2924,
+        "medianMs": 0.036,
+        "p95Ms": 0.0662,
+        "p99Ms": 0.0928,
+        "maxMs": 0.1792
+      }
+    },
+    "drawHandler": {
+      "all": {
+        "n": 5860,
+        "medianMs": 0.0724,
+        "p95Ms": 0.1333,
+        "p99Ms": 0.181,
+        "maxMs": 0.6427
+      },
+      "lowSpeed": {
+        "n": 2924,
+        "medianMs": 0.0779,
+        "p95Ms": 0.1429,
+        "p99Ms": 0.1949,
+        "maxMs": 0.6427
+      }
+    },
+    "embUpdateChunks": {
+      "all": {
+        "n": 5860,
+        "medianMs": 0.0129,
+        "p95Ms": 0.0378,
+        "p99Ms": 0.0724,
+        "maxMs": 0.8142
+      },
+      "lowSpeed": {
+        "n": 2924,
+        "medianMs": 0.0164,
+        "p95Ms": 0.0442,
+        "p99Ms": 0.0977,
+        "maxMs": 0.8142
+      }
+    },
+    "embUploadChunks": {
+      "all": {
+        "n": 5860,
+        "medianMs": 0.0005,
+        "p95Ms": 0.0019,
+        "p99Ms": 0.0038,
+        "maxMs": 0.2507
+      },
+      "lowSpeed": {
+        "n": 2924,
+        "medianMs": 0.0005,
+        "p95Ms": 0.0022,
+        "p99Ms": 0.0041,
+        "maxMs": 0.2507
+      }
+    },
+    "embProcessBuildResults": {
+      "all": {
+        "n": 2,
+        "medianMs": 0.18165,
+        "p95Ms": 0.22,
+        "p99Ms": 0.22,
+        "maxMs": 0.22
+      },
+      "lowSpeed": {
+        "n": 2,
+        "medianMs": 0.18165,
+        "p95Ms": 0.22,
+        "p99Ms": 0.22,
+        "maxMs": 0.22
+      }
+    },
+    "farMeshUpload": {
+      "all": {
+        "n": 5860,
+        "medianMs": 0.0136,
+        "p95Ms": 0.3141,
+        "p99Ms": 1.4341,
+        "maxMs": 22.1748
+      },
+      "lowSpeed": {
+        "n": 2924,
+        "medianMs": 0.0149,
+        "p95Ms": 0.0992,
+        "p99Ms": 0.3995,
+        "maxMs": 1.4627
+      }
+    },
+    "clientTick": {
+      "all": {
+        "n": 1214,
+        "medianMs": 2.5147500000000003,
+        "p95Ms": 6.6725,
+        "p99Ms": 10.5965,
+        "maxMs": 16.6883
+      },
+      "lowSpeed": {
+        "n": 641,
+        "medianMs": 2.7439,
+        "p95Ms": 7.3476,
+        "p99Ms": 10.6493,
+        "maxMs": 16.6883
+      }
+    },
+    "mainTasks": {
+      "all": {
+        "n": 5860,
+        "medianMs": 0.0007,
+        "p95Ms": 2.4877,
+        "p99Ms": 3.5821,
+        "maxMs": 7.7182
+      },
+      "lowSpeed": {
+        "n": 2924,
+        "medianMs": 0.0034,
+        "p95Ms": 2.8126,
+        "p99Ms": 3.8523,
+        "maxMs": 7.7182
+      }
+    },
+    "present": {
+      "all": {
+        "n": 5860,
+        "medianMs": 0.41625,
+        "p95Ms": 0.7581,
+        "p99Ms": 1.0771,
+        "maxMs": 1.9723
+      },
+      "lowSpeed": {
+        "n": 2924,
+        "medianMs": 0.4519,
+        "p95Ms": 0.8153,
+        "p99Ms": 1.1267,
+        "maxMs": 1.9723
+      }
+    },
+    "chunkPacket": {
+      "all": {
+        "n": 2094,
+        "medianMs": 0.0794,
+        "p95Ms": 0.363,
+        "p99Ms": 0.7326,
+        "maxMs": 2.1502
+      },
+      "lowSpeed": {
+        "n": 1779,
+        "medianMs": 0.0791,
+        "p95Ms": 0.3573,
+        "p99Ms": 0.7253,
+        "maxMs": 2.1502
+      }
+    },
+    "gameRender": {
+      "all": {
+        "n": 5860,
+        "medianMs": 5.386900000000001,
+        "p95Ms": 12.5786,
+        "p99Ms": 17.8046,
+        "maxMs": 54.1675
+      },
+      "lowSpeed": {
+        "n": 2924,
+        "medianMs": 5.988849999999999,
+        "p95Ms": 13.8001,
+        "p99Ms": 18.82,
+        "maxMs": 41.11
+      }
+    },
+    "fpsLimit": {
+      "all": {
+        "n": 5860,
+        "medianMs": 0.7122999999999999,
+        "p95Ms": 4.4982,
+        "p99Ms": 5.1392,
+        "maxMs": 6.3164
+      },
+      "lowSpeed": {
+        "n": 2924,
+        "medianMs": 0.0015,
+        "p95Ms": 3.7607,
+        "p99Ms": 4.7103,
+        "maxMs": 6.3164
+      }
+    }
+  },
+  "slowestOnePercent": [
+    {
+      "nano": 170381515300500,
+      "frameMs": 62.4852,
+      "phase": "high1",
+      "costMs": {
+        "farMeshUpload": 0.1351,
+        "embUpdateChunks": 0.0145,
+        "embUploadChunks": 0.0006,
+        "depthCopy": 0.0699,
+        "captureHandler": 0.0765,
+        "stateSave": 0.0088,
+        "stateRestore": 0.0042,
+        "drawHandler": 0.152,
+        "gameRender": 54.1675,
+        "present": 0.4439,
+        "fpsLimit": 0.0019,
+        "mainTasks": 0.0198,
+        "clientTick": 6.6117
+      }
+    },
+    {
+      "nano": 170393613999300,
+      "frameMs": 59.712,
+      "phase": "low2",
+      "costMs": {
+        "farMeshUpload": 0.2852,
+        "embUpdateChunks": 0.0819,
+        "embUploadChunks": 0.0105,
+        "depthCopy": 0.0894,
+        "captureHandler": 0.1053,
+        "stateSave": 0.0255,
+        "stateRestore": 0.01,
+        "drawHandler": 0.2704,
+        "gameRender": 35.5368,
+        "present": 0.8769,
+        "fpsLimit": 0.0039,
+        "mainTasks": 4.6623,
+        "clientTick": 15.8245
+      }
+    },
+    {
+      "nano": 170384670697300,
+      "frameMs": 57.4973,
+      "phase": "high1",
+      "costMs": {
+        "farMeshUpload": 0.0478,
+        "embUpdateChunks": 0.0405,
+        "embUploadChunks": 0.0047,
+        "depthCopy": 0.0429,
+        "captureHandler": 0.0525,
+        "stateSave": 0.0156,
+        "stateRestore": 0.0056,
+        "drawHandler": 0.1248,
+        "gameRender": 13.4911,
+        "present": 0.629,
+        "fpsLimit": 0.0005,
+        "mainTasks": 0.0883,
+        "clientTick": 4.0974
+      }
+    },
+    {
+      "nano": 170370612978200,
+      "frameMs": 53.163,
+      "phase": "low1",
+      "costMs": {
+        "farMeshUpload": 0.014,
+        "embUpdateChunks": 0.0376,
+        "embUploadChunks": 0.0005,
+        "depthCopy": 0.033,
+        "captureHandler": 0.0346,
+        "stateSave": 0.0055,
+        "stateRestore": 0.0031,
+        "drawHandler": 0.0753,
+        "gameRender": 41.11,
+        "present": 0.4943,
+        "fpsLimit": 0.0025,
+        "chunkPacket": 0.9441,
+        "mainTasks": 1.0976,
+        "clientTick": 6.6856
+      }
+    },
+    {
+      "nano": 170413411659200,
+      "frameMs": 49.9355,
+      "phase": "high2",
+      "costMs": {
+        "farMeshUpload": 0.0071,
+        "embUpdateChunks": 0.0088,
+        "embUploadChunks": 0.0007,
+        "depthCopy": 0.0302,
+        "captureHandler": 0.0321,
+        "stateSave": 0.0065,
+        "stateRestore": 0.003,
+        "drawHandler": 0.0656,
+        "gameRender": 4.1409,
+        "present": 0.3322,
+        "fpsLimit": 3.3912,
+        "mainTasks": 0.0006,
+        "clientTick": 3.323
+      }
+    },
+    {
+      "nano": 170365034704200,
+      "frameMs": 47.76,
+      "phase": "low1",
+      "costMs": {
+        "farMeshUpload": 0.1231,
+        "embUpdateChunks": 0.093,
+        "embUploadChunks": 0.005,
+        "depthCopy": 0.0773,
+        "captureHandler": 0.0876,
+        "stateSave": 0.0149,
+        "stateRestore": 0.0041,
+        "drawHandler": 0.1389,
+        "gameRender": 26.09,
+        "present": 0.8615,
+        "fpsLimit": 0.0029,
+        "mainTasks": 0.0006,
+        "clientTick": 10.7029
+      }
+    },
+    {
+      "nano": 170369048761600,
+      "frameMs": 43.4889,
+      "phase": "low1",
+      "costMs": {
+        "farMeshUpload": 0.0128,
+        "embUpdateChunks": 0.0187,
+        "embUploadChunks": 0.0002,
+        "depthCopy": 0.0628,
+        "captureHandler": 0.0752,
+        "stateSave": 0.0097,
+        "stateRestore": 0.0038,
+        "drawHandler": 0.1541,
+        "gameRender": 28.7177,
+        "present": 0.665,
+        "fpsLimit": 0.0069,
+        "mainTasks": 3.2544,
+        "clientTick": 8.0181
+      }
+    },
+    {
+      "nano": 170364986944200,
+      "frameMs": 40.0813,
+      "phase": "low1",
+      "costMs": {
+        "farMeshUpload": 0.0191,
+        "embUpdateChunks": 0.0316,
+        "embUploadChunks": 0.0005,
+        "depthCopy": 0.1048,
+        "captureHandler": 0.1425,
+        "stateSave": 0.0228,
+        "stateRestore": 0.0081,
+        "drawHandler": 0.2606,
+        "gameRender": 25.0531,
+        "present": 0.7195,
+        "fpsLimit": 0.0034,
+        "chunkPacket": 1.2197,
+        "mainTasks": 4.8766
+      }
+    },
+    {
+      "nano": 170411256653600,
+      "frameMs": 39.9235,
+      "phase": "high2",
+      "costMs": {
+        "farMeshUpload": 0.0589,
+        "embUpdateChunks": 0.1629,
+        "embUploadChunks": 0.008,
+        "depthCopy": 0.0735,
+        "captureHandler": 0.0926,
+        "stateSave": 0.0294,
+        "stateRestore": 0.0031,
+        "drawHandler": 0.2094,
+        "gameRender": 23.882,
+        "present": 1.7129,
+        "fpsLimit": 0.0057,
+        "mainTasks": 0.1555,
+        "clientTick": 11.0735
+      }
+    },
+    {
+      "nano": 170403660392900,
+      "frameMs": 38.7564,
+      "phase": "low2",
+      "costMs": {
+        "farMeshUpload": 0.1531,
+        "embUpdateChunks": 0.0525,
+        "embUploadChunks": 0.0046,
+        "depthCopy": 0.0588,
+        "captureHandler": 0.0674,
+        "stateSave": 0.0206,
+        "stateRestore": 0.0033,
+        "drawHandler": 0.1346,
+        "gameRender": 19.4112,
+        "present": 0.6513,
+        "fpsLimit": 0.0033,
+        "mainTasks": 0.0003,
+        "clientTick": 8.2843
+      }
+    },
+    {
+      "nano": 170363943764100,
+      "frameMs": 38.3183,
+      "phase": "low1",
+      "costMs": {
+        "farMeshUpload": 0.0146,
+        "embUpdateChunks": 0.028,
+        "embUploadChunks": 0.0007,
+        "depthCopy": 0.0826,
+        "captureHandler": 0.099,
+        "stateSave": 0.0101,
+        "stateRestore": 0.0057,
+        "drawHandler": 0.1467,
+        "gameRender": 27.6245,
+        "present": 0.6192,
+        "fpsLimit": 0.0033,
+        "mainTasks": 0.1156,
+        "clientTick": 7.9046
+      }
+    },
+    {
+      "nano": 170366649632400,
+      "frameMs": 38.2559,
+      "phase": "low1",
+      "costMs": {
+        "farMeshUpload": 0.0194,
+        "embUpdateChunks": 0.0178,
+        "embUploadChunks": 0.0004,
+        "depthCopy": 0.0512,
+        "captureHandler": 0.0694,
+        "stateSave": 0.0089,
+        "stateRestore": 0.0034,
+        "drawHandler": 0.1224,
+        "gameRender": 23.9815,
+        "present": 0.6686,
+        "fpsLimit": 0.0031,
+        "mainTasks": 0.0282,
+        "clientTick": 11.2213
+      }
+    },
+    {
+      "nano": 170376363550300,
+      "frameMs": 37.1104,
+      "phase": "up1",
+      "costMs": {
+        "farMeshUpload": 0.0238,
+        "embUpdateChunks": 0.0518,
+        "embUploadChunks": 0.0026,
+        "depthCopy": 0.1086,
+        "captureHandler": 0.1294,
+        "stateSave": 0.0147,
+        "stateRestore": 0.0055,
+        "drawHandler": 0.2256,
+        "gameRender": 28.4154,
+        "present": 0.6834,
+        "fpsLimit": 0.0023,
+        "mainTasks": 0.0008,
+        "clientTick": 5.878
+      }
+    },
+    {
+      "nano": 170394620010000,
+      "frameMs": 37.0235,
+      "phase": "low2",
+      "costMs": {
+        "farMeshUpload": 0.029,
+        "embUpdateChunks": 0.0133,
+        "embUploadChunks": 0.0006,
+        "depthCopy": 0.0687,
+        "captureHandler": 0.0887,
+        "stateSave": 0.0226,
+        "stateRestore": 0.0076,
+        "drawHandler": 0.1693,
+        "gameRender": 20.3476,
+        "present": 0.6087,
+        "fpsLimit": 0.0028,
+        "mainTasks": 0.001,
+        "clientTick": 13.6968
+      }
+    },
+    {
+      "nano": 170393908621000,
+      "frameMs": 36.5949,
+      "phase": "low2",
+      "costMs": {
+        "farMeshUpload": 0.1868,
+        "embUpdateChunks": 0.0666,
+        "embUploadChunks": 0.0047,
+        "depthCopy": 0.0625,
+        "captureHandler": 0.0737,
+        "stateSave": 0.0197,
+        "stateRestore": 0.0083,
+        "drawHandler": 0.1733,
+        "gameRender": 21.4055,
+        "present": 1.2416,
+        "fpsLimit": 0.0099,
+        "mainTasks": 0.2108,
+        "clientTick": 10.5965
+      }
+    },
+    {
+      "nano": 170402810908600,
+      "frameMs": 35.5782,
+      "phase": "low2",
+      "costMs": {
+        "farMeshUpload": 0.2034,
+        "embUpdateChunks": 0.0442,
+        "embUploadChunks": 0.0031,
+        "depthCopy": 0.0484,
+        "captureHandler": 0.0585,
+        "stateSave": 0.0165,
+        "stateRestore": 0.0033,
+        "drawHandler": 0.1505,
+        "gameRender": 23.744,
+        "present": 0.837,
+        "fpsLimit": 0.0004,
+        "mainTasks": 0.0023,
+        "clientTick": 7.7357
+      }
+    },
+    {
+      "nano": 170384156537100,
+      "frameMs": 35.0511,
+      "phase": "high1",
+      "costMs": {
+        "farMeshUpload": 0.4886,
+        "embUpdateChunks": 0.0089,
+        "embUploadChunks": 0.0012,
+        "depthCopy": 0.026,
+        "captureHandler": 0.0278,
+        "stateSave": 0.0051,
+        "stateRestore": 0.0033,
+        "drawHandler": 0.0633,
+        "gameRender": 4.7741,
+        "present": 0.3269,
+        "fpsLimit": 3.3986,
+        "mainTasks": 0.0003,
+        "clientTick": 2.0268
+      }
+    },
+    {
+      "nano": 170365880016200,
+      "frameMs": 34.1831,
+      "phase": "low1",
+      "costMs": {
+        "farMeshUpload": 0.1341,
+        "embUpdateChunks": 0.0674,
+        "embUploadChunks": 0.0029,
+        "depthCopy": 0.0994,
+        "captureHandler": 0.1302,
+        "stateSave": 0.046,
+        "stateRestore": 0.0081,
+        "drawHandler": 0.2678,
+        "gameRender": 28.6905,
+        "present": 0.7337,
+        "fpsLimit": 0.0055,
+        "mainTasks": 3.1111
+      }
+    },
+    {
+      "nano": 170406650418300,
+      "frameMs": 34.1378,
+      "phase": "up2",
+      "costMs": {
+        "farMeshUpload": 0.0855,
+        "embUpdateChunks": 0.0615,
+        "embUploadChunks": 0.0036,
+        "depthCopy": 0.0542,
+        "captureHandler": 0.0644,
+        "stateSave": 0.0216,
+        "stateRestore": 0.0049,
+        "drawHandler": 0.143,
+        "gameRender": 21.2697,
+        "present": 0.5437,
+        "fpsLimit": 0.0004,
+        "mainTasks": 0.1498,
+        "clientTick": 6.5251
+      }
+    },
+    {
+      "nano": 170368024075100,
+      "frameMs": 33.9095,
+      "phase": "low1",
+      "costMs": {
+        "farMeshUpload": 1.1222,
+        "embUpdateChunks": 0.038,
+        "embUploadChunks": 0.0002,
+        "depthCopy": 0.0713,
+        "captureHandler": 0.1792,
+        "stateSave": 0.0096,
+        "stateRestore": 0.0065,
+        "drawHandler": 0.6427,
+        "gameRender": 26.6905,
+        "present": 0.7214,
+        "fpsLimit": 0.0073,
+        "mainTasks": 3.3805
+      }
+    },
+    {
+      "nano": 170383814038300,
+      "frameMs": 33.3367,
+      "phase": "high1",
+      "costMs": {
+        "farMeshUpload": 0.0074,
+        "embUpdateChunks": 0.0051,
+        "embUploadChunks": 0.0004,
+        "depthCopy": 0.0196,
+        "captureHandler": 0.0205,
+        "stateSave": 0.0037,
+        "stateRestore": 0.0029,
+        "drawHandler": 0.0496,
+        "gameRender": 2.6139,
+        "present": 0.2285,
+        "fpsLimit": 5.1204,
+        "mainTasks": 0.076,
+        "clientTick": 1.7227
+      }
+    },
+    {
+      "nano": 170377393095600,
+      "frameMs": 32.7304,
+      "phase": "up1",
+      "costMs": {
+        "farMeshUpload": 0.0767,
+        "embUpdateChunks": 0.0466,
+        "embUploadChunks": 0.0034,
+        "depthCopy": 0.0672,
+        "captureHandler": 0.0823,
+        "stateSave": 0.012,
+        "stateRestore": 0.0039,
+        "drawHandler": 0.1362,
+        "gameRender": 21.481,
+        "present": 0.3887,
+        "fpsLimit": 0.0027,
+        "mainTasks": 0.0559,
+        "clientTick": 7.6764
+      }
+    },
+    {
+      "nano": 170400659717000,
+      "frameMs": 32.5966,
+      "phase": "low2",
+      "costMs": {
+        "farMeshUpload": 0.1064,
+        "embUpdateChunks": 0.1244,
+        "embUploadChunks": 0.0098,
+        "depthCopy": 0.068,
+        "captureHandler": 0.0794,
+        "stateSave": 0.0212,
+        "stateRestore": 0.0041,
+        "drawHandler": 0.1417,
+        "gameRender": 17.3178,
+        "present": 0.4643,
+        "fpsLimit": 0.0007,
+        "mainTasks": 0.0001,
+        "clientTick": 7.7698
+      }
+    },
+    {
+      "nano": 170415746959700,
+      "frameMs": 32.552,
+      "phase": "high2",
+      "costMs": {
+        "farMeshUpload": 22.1748,
+        "embUpdateChunks": 0.015,
+        "embUploadChunks": 0.0011,
+        "depthCopy": 0.0417,
+        "captureHandler": 0.0444,
+        "stateSave": 0.0081,
+        "stateRestore": 0.0029,
+        "drawHandler": 0.0915,
+        "gameRender": 28.4376,
+        "present": 0.5627,
+        "fpsLimit": 0.0005,
+        "mainTasks": 0.0004,
+        "clientTick": 2.7971
+      }
+    },
+    {
+      "nano": 170369908097700,
+      "frameMs": 32.5175,
+      "phase": "low1",
+      "costMs": {
+        "farMeshUpload": 0.0171,
+        "embUpdateChunks": 0.0289,
+        "embUploadChunks": 0.0004,
+        "depthCopy": 0.0422,
+        "captureHandler": 0.0472,
+        "stateSave": 0.0079,
+        "stateRestore": 0.0041,
+        "drawHandler": 0.1026,
+        "gameRender": 7.8852,
+        "present": 0.6335,
+        "fpsLimit": 0.0068,
+        "mainTasks": 0.0009,
+        "clientTick": 16.6883
+      }
+    },
+    {
+      "nano": 170367282800300,
+      "frameMs": 32.4412,
+      "phase": "low1",
+      "costMs": {
+        "farMeshUpload": 0.1566,
+        "embUpdateChunks": 0.0955,
+        "embUploadChunks": 0.0032,
+        "depthCopy": 0.0568,
+        "captureHandler": 0.0774,
+        "stateSave": 0.0127,
+        "stateRestore": 0.0034,
+        "drawHandler": 0.1164,
+        "gameRender": 26.5911,
+        "present": 0.6316,
+        "fpsLimit": 0.0027,
+        "mainTasks": 2.9164
+      }
+    },
+    {
+      "nano": 170363809126100,
+      "frameMs": 32.1508,
+      "phase": "low1",
+      "costMs": {
+        "farMeshUpload": 0.1154,
+        "embUpdateChunks": 0.1369,
+        "embUploadChunks": 0.0041,
+        "depthCopy": 0.0694,
+        "captureHandler": 0.0928,
+        "stateSave": 0.0119,
+        "stateRestore": 0.0045,
+        "drawHandler": 0.1282,
+        "gameRender": 19.6079,
+        "present": 0.5399,
+        "fpsLimit": 0.0007,
+        "mainTasks": 0.0003,
+        "clientTick": 9.7917
+      }
+    },
+    {
+      "nano": 170407096006500,
+      "frameMs": 31.8022,
+      "phase": "up2",
+      "costMs": {
+        "farMeshUpload": 0.0969,
+        "embUpdateChunks": 0.0612,
+        "embUploadChunks": 0.0041,
+        "depthCopy": 0.0442,
+        "captureHandler": 0.0532,
+        "stateSave": 0.0253,
+        "stateRestore": 0.0036,
+        "drawHandler": 0.1337,
+        "gameRender": 19.8282,
+        "present": 0.5459,
+        "fpsLimit": 0.0007,
+        "mainTasks": 0.0003,
+        "clientTick": 8.8791
+      }
+    },
+    {
+      "nano": 170364715168000,
+      "frameMs": 31.6973,
+      "phase": "low1",
+      "costMs": {
+        "farMeshUpload": 0.1009,
+        "embUpdateChunks": 0.0655,
+        "embUploadChunks": 0.0044,
+        "depthCopy": 0.0515,
+        "captureHandler": 0.0672,
+        "stateSave": 0.0097,
+        "stateRestore": 0.0036,
+        "drawHandler": 0.1045,
+        "gameRender": 24.8588,
+        "present": 0.5662,
+        "fpsLimit": 0.0007,
+        "mainTasks": 0.201,
+        "clientTick": 3.9349
+      }
+    },
+    {
+      "nano": 170386202394300,
+      "frameMs": 31.6899,
+      "phase": "high1",
+      "costMs": {
+        "farMeshUpload": 0.0054,
+        "embUpdateChunks": 0.0076,
+        "embUploadChunks": 0.0004,
+        "depthCopy": 0.0249,
+        "captureHandler": 0.0262,
+        "stateSave": 0.005,
+        "stateRestore": 0.0038,
+        "drawHandler": 0.0629,
+        "gameRender": 3.8787,
+        "present": 0.309,
+        "fpsLimit": 4.2023,
+        "mainTasks": 0.0002,
+        "clientTick": 2.4993
+      }
+    },
+    {
+      "nano": 170415254697500,
+      "frameMs": 31.1452,
+      "phase": "high2",
+      "costMs": {
+        "farMeshUpload": 0.0147,
+        "embUpdateChunks": 0.01,
+        "embUploadChunks": 0.0009,
+        "depthCopy": 0.0346,
+        "captureHandler": 0.0366,
+        "stateSave": 0.0076,
+        "stateRestore": 0.0031,
+        "drawHandler": 0.0748,
+        "gameRender": 27.8591,
+        "present": 0.43,
+        "fpsLimit": 0.0016,
+        "mainTasks": 0.0002,
+        "clientTick": 2.0794
+      }
+    },
+    {
+      "nano": 170371704578500,
+      "frameMs": 30.8501,
+      "phase": "low1",
+      "costMs": {
+        "farMeshUpload": 0.0224,
+        "embUpdateChunks": 0.0698,
+        "embUploadChunks": 0.0007,
+        "depthCopy": 0.0468,
+        "captureHandler": 0.0494,
+        "stateSave": 0.011,
+        "stateRestore": 0.0046,
+        "drawHandler": 0.1161,
+        "gameRender": 8.6271,
+        "present": 0.7409,
+        "fpsLimit": 0.0035,
+        "mainTasks": 0.0007,
+        "clientTick": 10.6425
+      }
+    },
+    {
+      "nano": 170364448104500,
+      "frameMs": 30.7321,
+      "phase": "low1",
+      "costMs": {
+        "farMeshUpload": 0.1065,
+        "embUpdateChunks": 0.1609,
+        "embUploadChunks": 0.0022,
+        "depthCopy": 0.0794,
+        "captureHandler": 0.1108,
+        "stateSave": 0.014,
+        "stateRestore": 0.0047,
+        "drawHandler": 0.1637,
+        "gameRender": 19.6762,
+        "present": 0.5793,
+        "fpsLimit": 0.0011,
+        "mainTasks": 0.0006,
+        "clientTick": 8.6392
+      }
+    },
+    {
+      "nano": 170373495807500,
+      "frameMs": 30.3353,
+      "phase": "low1",
+      "costMs": {
+        "farMeshUpload": 0.0692,
+        "embUpdateChunks": 0.0489,
+        "embUploadChunks": 0.0031,
+        "depthCopy": 0.0488,
+        "captureHandler": 0.0595,
+        "stateSave": 0.0083,
+        "stateRestore": 0.0037,
+        "drawHandler": 0.1323,
+        "gameRender": 18.82,
+        "present": 0.5249,
+        "fpsLimit": 0.0006,
+        "chunkPacket": 0.5394,
+        "mainTasks": 0.549,
+        "clientTick": 4.6825
+      }
+    },
+    {
+      "nano": 170377047126000,
+      "frameMs": 29.7313,
+      "phase": "up1",
+      "costMs": {
+        "farMeshUpload": 0.0472,
+        "embUpdateChunks": 0.0361,
+        "embUploadChunks": 0.0018,
+        "depthCopy": 0.0589,
+        "captureHandler": 0.0637,
+        "stateSave": 0.0094,
+        "stateRestore": 0.0039,
+        "drawHandler": 0.1019,
+        "gameRender": 20.6801,
+        "present": 0.6362,
+        "fpsLimit": 0.0024,
+        "mainTasks": 0.0026,
+        "clientTick": 2.7823
+      }
+    },
+    {
+      "nano": 170367804098000,
+      "frameMs": 29.1769,
+      "phase": "low1",
+      "costMs": {
+        "farMeshUpload": 0.0217,
+        "embUpdateChunks": 0.0518,
+        "embUploadChunks": 0.0004,
+        "depthCopy": 0.0494,
+        "captureHandler": 0.0663,
+        "stateSave": 0.0085,
+        "stateRestore": 0.0037,
+        "drawHandler": 0.1238,
+        "gameRender": 17.1525,
+        "present": 0.9239,
+        "fpsLimit": 0.0031,
+        "mainTasks": 0.0005,
+        "clientTick": 7.69
+      }
+    },
+    {
+      "nano": 170407759234800,
+      "frameMs": 29.099,
+      "phase": "up2",
+      "costMs": {
+        "farMeshUpload": 0.0148,
+        "embUpdateChunks": 0.021,
+        "embUploadChunks": 0.0006,
+        "depthCopy": 0.0364,
+        "captureHandler": 0.0381,
+        "stateSave": 0.0078,
+        "stateRestore": 0.0028,
+        "drawHandler": 0.0692,
+        "gameRender": 11.6516,
+        "present": 0.6548,
+        "fpsLimit": 0.0059,
+        "mainTasks": 0.0007,
+        "clientTick": 10.4509
+      }
+    },
+    {
+      "nano": 170409510530100,
+      "frameMs": 28.9245,
+      "phase": "up2",
+      "costMs": {
+        "farMeshUpload": 0.0771,
+        "embUpdateChunks": 0.0485,
+        "embUploadChunks": 0.0032,
+        "depthCopy": 0.0451,
+        "captureHandler": 0.0563,
+        "stateSave": 0.0142,
+        "stateRestore": 0.0035,
+        "drawHandler": 0.1432,
+        "gameRender": 18.1875,
+        "present": 0.492,
+        "fpsLimit": 0.0008,
+        "mainTasks": 0.0004,
+        "clientTick": 7.8181
+      }
+    },
+    {
+      "nano": 170375710016200,
+      "frameMs": 28.8871,
+      "phase": "low1",
+      "costMs": {
+        "farMeshUpload": 0.1048,
+        "embUpdateChunks": 0.274,
+        "embUploadChunks": 0.0029,
+        "depthCopy": 0.0443,
+        "captureHandler": 0.0556,
+        "stateSave": 0.0104,
+        "stateRestore": 0.004,
+        "drawHandler": 0.1226,
+        "gameRender": 19.1366,
+        "present": 0.4449,
+        "fpsLimit": 0.0023,
+        "mainTasks": 0.0007,
+        "clientTick": 6.9866
+      }
+    },
+    {
+      "nano": 170380607342800,
+      "frameMs": 28.8076,
+      "phase": "high1",
+      "costMs": {
+        "farMeshUpload": 0.1279,
+        "embUpdateChunks": 0.007,
+        "embUploadChunks": 0.0006,
+        "depthCopy": 0.0395,
+        "captureHandler": 0.0414,
+        "stateSave": 0.0115,
+        "stateRestore": 0.0036,
+        "drawHandler": 0.0925,
+        "gameRender": 16.3657,
+        "present": 0.6677,
+        "fpsLimit": 0.0005,
+        "mainTasks": 0.0005,
+        "clientTick": 3.3578
+      }
+    },
+    {
+      "nano": 170372584333200,
+      "frameMs": 28.805,
+      "phase": "low1",
+      "costMs": {
+        "farMeshUpload": 0.1355,
+        "embUpdateChunks": 0.0639,
+        "embUploadChunks": 0.0061,
+        "depthCopy": 0.0591,
+        "captureHandler": 0.0745,
+        "stateSave": 0.0098,
+        "stateRestore": 0.0051,
+        "drawHandler": 0.1368,
+        "gameRender": 20.264,
+        "present": 0.6011,
+        "fpsLimit": 0.003,
+        "mainTasks": 2.2854
+      }
+    },
+    {
+      "nano": 170381198278000,
+      "frameMs": 28.4374,
+      "phase": "high1",
+      "costMs": {
+        "farMeshUpload": 0.0155,
+        "embUpdateChunks": 0.0387,
+        "embUploadChunks": 0.0028,
+        "depthCopy": 0.067,
+        "captureHandler": 0.0787,
+        "stateSave": 0.0082,
+        "stateRestore": 0.0036,
+        "drawHandler": 0.1279,
+        "gameRender": 19.2768,
+        "present": 0.551,
+        "fpsLimit": 0.0024,
+        "mainTasks": 0.0737,
+        "clientTick": 6.507
+      }
+    },
+    {
+      "nano": 170365624761700,
+      "frameMs": 28.3909,
+      "phase": "low1",
+      "costMs": {
+        "farMeshUpload": 0.016,
+        "embUpdateChunks": 0.4232,
+        "embUploadChunks": 0.0139,
+        "depthCopy": 0.0616,
+        "captureHandler": 0.0812,
+        "stateSave": 0.0134,
+        "stateRestore": 0.0051,
+        "drawHandler": 0.1545,
+        "gameRender": 21.35,
+        "present": 0.6731,
+        "fpsLimit": 0.0036,
+        "chunkPacket": 1.0076,
+        "mainTasks": 4.4532
+      }
+    },
+    {
+      "nano": 170370641298300,
+      "frameMs": 28.3201,
+      "phase": "low1",
+      "costMs": {
+        "farMeshUpload": 0.0928,
+        "embUpdateChunks": 0.0522,
+        "embUploadChunks": 0.0021,
+        "depthCopy": 0.0509,
+        "captureHandler": 0.0607,
+        "stateSave": 0.0083,
+        "stateRestore": 0.0031,
+        "drawHandler": 0.1102,
+        "gameRender": 17.7588,
+        "present": 0.7845,
+        "fpsLimit": 0.0011,
+        "mainTasks": 2.7177,
+        "clientTick": 3.0669
+      }
+    },
+    {
+      "nano": 170362850529600,
+      "frameMs": 28.2328,
+      "phase": "low1",
+      "costMs": {
+        "farMeshUpload": 0.0143,
+        "embUpdateChunks": 0.0458,
+        "embUploadChunks": 0.0009,
+        "depthCopy": 0.0429,
+        "captureHandler": 0.0478,
+        "stateSave": 0.009,
+        "stateRestore": 0.0045,
+        "drawHandler": 0.1195,
+        "gameRender": 11.3821,
+        "present": 0.8644,
+        "fpsLimit": 0.0042,
+        "mainTasks": 0.0002,
+        "clientTick": 10.4881
+      }
+    },
+    {
+      "nano": 170369935877900,
+      "frameMs": 27.7802,
+      "phase": "low1",
+      "costMs": {
+        "farMeshUpload": 0.1068,
+        "embUpdateChunks": 0.1404,
+        "embUploadChunks": 0.0063,
+        "depthCopy": 0.0664,
+        "captureHandler": 0.084,
+        "stateSave": 0.0121,
+        "stateRestore": 0.0042,
+        "drawHandler": 0.1466,
+        "gameRender": 20.9797,
+        "present": 0.575,
+        "fpsLimit": 0.0004,
+        "mainTasks": 3.7761
+      }
+    },
+    {
+      "nano": 170408397769900,
+      "frameMs": 27.7712,
+      "phase": "up2",
+      "costMs": {
+        "farMeshUpload": 0.0097,
+        "embUpdateChunks": 0.0148,
+        "embUploadChunks": 0.0004,
+        "depthCopy": 0.0499,
+        "captureHandler": 0.0644,
+        "stateSave": 0.0284,
+        "stateRestore": 0.0041,
+        "drawHandler": 0.1908,
+        "gameRender": 11.3435,
+        "present": 0.726,
+        "fpsLimit": 0.0029,
+        "mainTasks": 0.1116,
+        "clientTick": 11.666
+      }
+    },
+    {
+      "nano": 170368051780200,
+      "frameMs": 27.7051,
+      "phase": "low1",
+      "costMs": {
+        "farMeshUpload": 1.054,
+        "embUpdateChunks": 0.0949,
+        "embUploadChunks": 0.0031,
+        "depthCopy": 0.0693,
+        "captureHandler": 0.0785,
+        "stateSave": 0.0127,
+        "stateRestore": 0.0052,
+        "drawHandler": 0.1609,
+        "gameRender": 16.8902,
+        "present": 0.6376,
+        "fpsLimit": 0.0007,
+        "chunkPacket": 0.7948,
+        "mainTasks": 0.9607,
+        "clientTick": 6.7084
+      }
+    },
+    {
+      "nano": 170401256492800,
+      "frameMs": 27.5338,
+      "phase": "low2",
+      "costMs": {
+        "farMeshUpload": 0.0851,
+        "embUpdateChunks": 0.0517,
+        "embUploadChunks": 0.003,
+        "depthCopy": 0.05,
+        "captureHandler": 0.0626,
+        "stateSave": 0.02,
+        "stateRestore": 0.0052,
+        "drawHandler": 0.1442,
+        "gameRender": 17.5673,
+        "present": 0.5375,
+        "fpsLimit": 0.0008,
+        "chunkPacket": 0.6137999999999999,
+        "mainTasks": 0.639,
+        "clientTick": 6.2048
+      }
+    },
+    {
+      "nano": 170371596992400,
+      "frameMs": 27.4433,
+      "phase": "low1",
+      "costMs": {
+        "farMeshUpload": 0.018,
+        "embUpdateChunks": 0.0262,
+        "embUploadChunks": 0.0012,
+        "depthCopy": 0.0373,
+        "captureHandler": 0.0397,
+        "stateSave": 0.0066,
+        "stateRestore": 0.0032,
+        "drawHandler": 0.0817,
+        "gameRender": 14.492,
+        "present": 0.6704,
+        "fpsLimit": 0.0014,
+        "mainTasks": 0.0002,
+        "clientTick": 8.3584
+      }
+    },
+    {
+      "nano": 170398992722900,
+      "frameMs": 27.2639,
+      "phase": "low2",
+      "costMs": {
+        "farMeshUpload": 0.0948,
+        "embUpdateChunks": 0.0551,
+        "embUploadChunks": 0.0031,
+        "depthCopy": 0.043,
+        "captureHandler": 0.0518,
+        "stateSave": 0.0652,
+        "stateRestore": 0.0062,
+        "drawHandler": 0.2462,
+        "gameRender": 16.0925,
+        "present": 0.7328,
+        "fpsLimit": 0.0008,
+        "mainTasks": 0.0257,
+        "clientTick": 8.2986
+      }
+    },
+    {
+      "nano": 170365061942100,
+      "frameMs": 27.2379,
+      "phase": "low1",
+      "costMs": {
+        "farMeshUpload": 0.0194,
+        "embUpdateChunks": 0.028,
+        "embUploadChunks": 0.0004,
+        "depthCopy": 0.0671,
+        "captureHandler": 0.0736,
+        "stateSave": 0.0094,
+        "stateRestore": 0.0053,
+        "drawHandler": 0.1378,
+        "gameRender": 17.5531,
+        "present": 0.7182,
+        "fpsLimit": 0.0008,
+        "mainTasks": 3.2643,
+        "clientTick": 3.3414
+      }
+    },
+    {
+      "nano": 170373723304000,
+      "frameMs": 27.2063,
+      "phase": "low1",
+      "costMs": {
+        "farMeshUpload": 0.0169,
+        "embUpdateChunks": 0.0194,
+        "embUploadChunks": 0.0006,
+        "depthCopy": 0.0432,
+        "captureHandler": 0.0524,
+        "stateSave": 0.0081,
+        "stateRestore": 0.0035,
+        "drawHandler": 0.1153,
+        "gameRender": 19.9858,
+        "present": 0.6409,
+        "fpsLimit": 0.0053,
+        "mainTasks": 2.1628
+      }
+    },
+    {
+      "nano": 170377203102800,
+      "frameMs": 27.0738,
+      "phase": "up1",
+      "costMs": {
+        "farMeshUpload": 0.5723,
+        "embUpdateChunks": 0.0266,
+        "embUploadChunks": 0.0008,
+        "depthCopy": 0.0468,
+        "captureHandler": 0.0505,
+        "stateSave": 0.0064,
+        "stateRestore": 0.0037,
+        "drawHandler": 0.0974,
+        "gameRender": 18.9242,
+        "present": 0.5028,
+        "fpsLimit": 0.0006,
+        "chunkPacket": 1.0149,
+        "mainTasks": 1.0818,
+        "clientTick": 2.5536
+      }
+    },
+    {
+      "nano": 170366345232300,
+      "frameMs": 26.8192,
+      "phase": "low1",
+      "costMs": {
+        "farMeshUpload": 0.024,
+        "embUpdateChunks": 0.03,
+        "embUploadChunks": 0.0007,
+        "depthCopy": 0.0633,
+        "captureHandler": 0.0685,
+        "stateSave": 0.0112,
+        "stateRestore": 0.0628,
+        "drawHandler": 0.4559,
+        "gameRender": 14.9205,
+        "present": 0.611,
+        "fpsLimit": 0.0027,
+        "mainTasks": 0.0002,
+        "clientTick": 8.6952
+      }
+    },
+    {
+      "nano": 170357145512400,
+      "frameMs": 26.7691,
+      "phase": "down1",
+      "costMs": {
+        "farMeshUpload": 0.0174,
+        "embUpdateChunks": 0.0175,
+        "embUploadChunks": 0.0004,
+        "depthCopy": 0.0572,
+        "captureHandler": 0.0756,
+        "stateSave": 0.0084,
+        "stateRestore": 0.0035,
+        "drawHandler": 0.1132,
+        "gameRender": 15.9324,
+        "present": 0.4795,
+        "fpsLimit": 0.0029,
+        "mainTasks": 0.1131,
+        "clientTick": 8.063
+      }
+    },
+    {
+      "nano": 170372555528200,
+      "frameMs": 26.7681,
+      "phase": "low1",
+      "costMs": {
+        "farMeshUpload": 0.0333,
+        "embUpdateChunks": 0.0408,
+        "embUploadChunks": 0.0011,
+        "depthCopy": 0.1031,
+        "captureHandler": 0.1154,
+        "stateSave": 0.0145,
+        "stateRestore": 0.0043,
+        "drawHandler": 0.2009,
+        "gameRender": 12.9453,
+        "present": 0.7161,
+        "fpsLimit": 0.0009,
+        "mainTasks": 0.0505,
+        "clientTick": 9.8302
+      }
+    },
+    {
+      "nano": 170368830228900,
+      "frameMs": 26.0992,
+      "phase": "low1",
+      "costMs": {
+        "farMeshUpload": 0.1627,
+        "embUpdateChunks": 0.0877,
+        "embUploadChunks": 0.0032,
+        "depthCopy": 0.0636,
+        "captureHandler": 0.0786,
+        "stateSave": 0.0125,
+        "stateRestore": 0.0051,
+        "drawHandler": 0.1676,
+        "gameRender": 22.9369,
+        "present": 0.7743,
+        "fpsLimit": 0.0046,
+        "mainTasks": 0.0004
+      }
+    },
+    {
+      "nano": 170377118160200,
+      "frameMs": 26.0947,
+      "phase": "up1",
+      "costMs": {
+        "farMeshUpload": 0.0173,
+        "embUpdateChunks": 0.0178,
+        "embUploadChunks": 0.0009,
+        "depthCopy": 0.041,
+        "captureHandler": 0.0436,
+        "stateSave": 0.0054,
+        "stateRestore": 0.0047,
+        "drawHandler": 0.0813,
+        "gameRender": 18.7034,
+        "present": 1.415,
+        "fpsLimit": 0.0049,
+        "mainTasks": 2.7281
+      }
+    }
+  ],
+  "measuredFrames": {
+    "n": 5860,
+    "medianMs": 8.97315,
+    "p95Ms": 17.9324,
+    "p99Ms": 26.0947,
+    "maxMs": 62.4852
+  }
+}

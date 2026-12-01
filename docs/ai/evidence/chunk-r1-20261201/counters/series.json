@@ -1,0 +1,426 @@
+{
+  "created": "2026-12-01T12:30:26.653752",
+  "files": {
+    "baseline-179b4c7cc.jar": "f243313817a9a63a9f0d9e4b30a1ebdd72e1763a2776094c7de4387463b0c2b7",
+    "candidate-b5815e93e.jar": "48af90efbb6c4b3cb1d1aa8979b3975d66af5846ea7f42a7e5f10b525478443f",
+    "counter-probe.jar": "139836881335d31c647a5cf1d20b2d4b0b65198f998ca8ceea0db3850657efaf",
+    "run.py": "d3f7fdab5259a8e5910d0d3f201ce3f7ce6cbc77c01289f9fb88cbce2dd451a8",
+    "launch.py": "2389baca924f87ab2fe80d60ac084cbb6171e47b2082f5c03a9dcea0dd3983a4"
+  },
+  "runs": [
+    {
+      "label": "candidate",
+      "run": "candidate",
+      "settings": {
+        "role": "candidate",
+        "seed": 742011,
+        "probe": "139836881335d31c647a5cf1d20b2d4b0b65198f998ca8ceea0db3850657efaf",
+        "jarSha256": "48af90efbb6c4b3cb1d1aa8979b3975d66af5846ea7f42a7e5f10b525478443f",
+        "diagnostics": "none",
+        "templateSha256": "8799d65b99d28d9fcad407b0300e67dffd4587958c006dc56413b6a805b0382e",
+        "planeSha256": "77eb87bd2db58352258d1a674660c0ba58c30dd35d280054c0b69de6959795a2",
+        "heapMB": 10547,
+        "jfr": "off",
+        "viewDistance": 13,
+        "distant": 256,
+        "seedInputFiles": [
+          "level.dat"
+        ],
+        "modCount": 136,
+        "safepointLogging": true,
+        "optionsSha256": "14b66711bff57d521d5358eebcffd2d8273f884ab910e67721f256e02d3666ff",
+        "dhConfigSha256": "b5b335c2a41752d8c299a89c7d22ce40e72ad937aefeead34c473806af88caeb",
+        "riderConfigSha256": "7f9faddfe3d0544f14814aaae465f83390d0dea1416845998884b330d48c4450",
+        "options": {
+          "renderDistance": "13",
+          "simulationDistance": "6",
+          "enableVsync": "true",
+          "maxFps": "120",
+          "graphicsMode": "1",
+          "resourcePacks": "[\"vanilla\",\"pfm-asset-resources\",\"mod_resources\",\"programmer_art\",\"create:legacy_copper\"]"
+        },
+        "adaptiveFlightRadius": "true",
+        "chunkPhotos": "true",
+        "transitionDiagnostics": false,
+        "entityWitness": "false",
+        "groundCase": "true",
+        "diagnosticLookDown": false,
+        "renderWidth": 1600,
+        "renderHeight": 900,
+        "cloudDisabled": "false",
+        "cloudPhotos": "false",
+        "gcProfile": "production",
+        "runtimeProfile": "production",
+        "javaExe": "<production Java 21 executable; see javaSha256>",
+        "javaSha256": "0afb1170b83c156dfdb7f54bb34c9b058064175c329a5d80b782bcc9dbaa2164",
+        "javaVersion": "openjdk version \"21.0.7\" 2025-04-15 LTS\nOpenJDK Runtime Environment Microsoft-11369940 (build 21.0.7+6-LTS)\nOpenJDK 64-Bit Server VM Microsoft-11369940 (build 21.0.7+6-LTS, mixed mode)\n",
+        "companionSha": null,
+        "regime": "cold",
+        "terrainProvenance": "new seed 8799d65b99d28d9fcad407b0300e67dffd4587958c006dc56413b6a805b0382e",
+        "sparkBackgroundProfiler": false
+      },
+      "launchExit": 0,
+      "sourceRunId": "20261201-123028-candidate-a457e",
+      "summary": {
+        "ground": {
+          "samples": 49,
+          "networkPlayers": [
+            2
+          ],
+          "worldPlayerEntities": [
+            4
+          ],
+          "allConnected": true,
+          "expected13": [
+            661
+          ],
+          "missing13Max": 0,
+          "nativeExpected": [
+            705
+          ],
+          "nativeMissingMin": 44,
+          "nativeMissingMax": 44,
+          "deliveredFirst": 697,
+          "deliveredLast": 697,
+          "forgottenFirst": 32,
+          "forgottenLast": 32,
+          "retainedFirst": 681,
+          "retainedLast": 681,
+          "states": [
+            "flight terrain radius 13/13 target=13 flying=false high=false agl=1.0 meshCoverage=false known=661 sent=661 queue=0 externalQueue=22 held=0 unload=0 delivered=661 peakPaced=0"
+          ]
+        },
+        "pilotArrivals": {
+          "down1": {
+            "firstTick": 1208,
+            "lastTick": 1543,
+            "firstArrivals": 741,
+            "lastArrivals": 879,
+            "arrivalsDelta": 138
+          },
+          "low1": {
+            "firstTick": 1544,
+            "lastTick": 1800,
+            "firstArrivals": 885,
+            "lastArrivals": 1402,
+            "arrivalsDelta": 517
+          },
+          "up1": {
+            "firstTick": 1801,
+            "lastTick": 2072,
+            "firstArrivals": 1408,
+            "lastArrivals": 1626,
+            "arrivalsDelta": 218
+          },
+          "high1": {
+            "firstTick": 2073,
+            "lastTick": 2195,
+            "firstArrivals": 1626,
+            "lastArrivals": 1697,
+            "arrivalsDelta": 71
+          }
+        },
+        "enemy": {
+          "errors": [],
+          "prepared": [
+            "PREPARED phase=low1 aircraft=7 key=default-noxes staticHull=8 lead=600.0 fixedNorth=14800.0",
+            "PREPARED phase=high1 aircraft=9 key=default-noxes staticHull=10 lead=900.0 fixedNorth=17400.0"
+          ],
+          "activated": [
+            "ACTIVATE phase=low1 tick=1544 aircraft=7 carrierMps=25.19705382060701",
+            "ACTIVATE phase=high1 tick=2073 aircraft=9 carrierMps=212.65601327928997"
+          ],
+          "screens": [
+            "SCREEN low1-7-radarfalse-far tick=1546 nano=182743119327600 distance=595.2699858287946 nativeClientShip=true radar=false",
+            "SCREEN low1-8-radartrue-far tick=1546 nano=182743352241700 distance=580.8315424544104 nativeClientShip=true radar=true",
+            "SCREEN low1-7-radarfalse-near tick=1667 nano=182749724991600 distance=397.2998411835664 nativeClientShip=true radar=false",
+            "SCREEN low1-8-radartrue-near tick=1708 nano=182752054429000 distance=399.80453565719114 nativeClientShip=true radar=true",
+            "SCREEN high1-9-radarfalse-far tick=2077 nano=182783216256900 distance=850.4676129102324 nativeClientShip=true radar=false",
+            "SCREEN high1-10-radartrue-far tick=2077 nano=182783370619700 distance=836.0306343340602 nativeClientShip=true radar=true",
+            "SCREEN high1-9-radarfalse-near tick=2117 nano=182785234603700 distance=395.1521483563715 nativeClientShip=true radar=false",
+            "SCREEN high1-10-radartrue-near tick=2120 nano=182785454847800 distance=388.1387973190934 nativeClientShip=true radar=true"
+          ],
+          "fireRequests": [],
+          "roundsWithRequestedTarget": {},
+          "note": "A request and sampled projectile do not prove impact, damage, or clear onscreen visibility. Inspect original screenshots and logs."
+        }
+      }
+    },
+    {
+      "label": "base",
+      "run": "base",
+      "settings": {
+        "role": "base",
+        "seed": 742011,
+        "probe": "139836881335d31c647a5cf1d20b2d4b0b65198f998ca8ceea0db3850657efaf",
+        "jarSha256": "f243313817a9a63a9f0d9e4b30a1ebdd72e1763a2776094c7de4387463b0c2b7",
+        "diagnostics": "none",
+        "templateSha256": "8799d65b99d28d9fcad407b0300e67dffd4587958c006dc56413b6a805b0382e",
+        "planeSha256": "77eb87bd2db58352258d1a674660c0ba58c30dd35d280054c0b69de6959795a2",
+        "heapMB": 10547,
+        "jfr": "off",
+        "viewDistance": 13,
+        "distant": 256,
+        "seedInputFiles": [
+          "level.dat"
+        ],
+        "modCount": 136,
+        "safepointLogging": true,
+        "optionsSha256": "14b66711bff57d521d5358eebcffd2d8273f884ab910e67721f256e02d3666ff",
+        "dhConfigSha256": "b5b335c2a41752d8c299a89c7d22ce40e72ad937aefeead34c473806af88caeb",
+        "riderConfigSha256": "1630da977d5aa47c2fec09fe59baf294fb20031d0bcdba3a026f7ebfeccf9e4f",
+        "options": {
+          "renderDistance": "13",
+          "simulationDistance": "6",
+          "enableVsync": "true",
+          "maxFps": "120",
+          "graphicsMode": "1",
+          "resourcePacks": "[\"vanilla\",\"pfm-asset-resources\",\"mod_resources\",\"programmer_art\",\"create:legacy_copper\"]"
+        },
+        "adaptiveFlightRadius": "false",
+        "chunkPhotos": "true",
+        "transitionDiagnostics": false,
+        "entityWitness": "false",
+        "groundCase": "true",
+        "diagnosticLookDown": false,
+        "renderWidth": 1600,
+        "renderHeight": 900,
+        "cloudDisabled": "false",
+        "cloudPhotos": "false",
+        "gcProfile": "production",
+        "runtimeProfile": "production",
+        "javaExe": "<production Java 21 executable; see javaSha256>",
+        "javaSha256": "0afb1170b83c156dfdb7f54bb34c9b058064175c329a5d80b782bcc9dbaa2164",
+        "javaVersion": "openjdk version \"21.0.7\" 2025-04-15 LTS\nOpenJDK Runtime Environment Microsoft-11369940 (build 21.0.7+6-LTS)\nOpenJDK 64-Bit Server VM Microsoft-11369940 (build 21.0.7+6-LTS, mixed mode)\n",
+        "companionSha": null,
+        "regime": "cold",
+        "terrainProvenance": "new seed 8799d65b99d28d9fcad407b0300e67dffd4587958c006dc56413b6a805b0382e",
+        "sparkBackgroundProfiler": false
+      },
+      "launchExit": 0,
+      "sourceRunId": "20261201-123542-base-183ae",
+      "summary": {
+        "ground": {
+          "samples": 36,
+          "networkPlayers": [
+            2
+          ],
+          "worldPlayerEntities": [
+            4
+          ],
+          "allConnected": true,
+          "expected13": [
+            661
+          ],
+          "missing13Max": 0,
+          "nativeExpected": [
+            705
+          ],
+          "nativeMissingMin": 44,
+          "nativeMissingMax": 44,
+          "deliveredFirst": 697,
+          "deliveredLast": 697,
+          "forgottenFirst": 32,
+          "forgottenLast": 32,
+          "retainedFirst": 681,
+          "retainedLast": 681,
+          "states": [
+            "baseline13"
+          ]
+        },
+        "pilotArrivals": {
+          "down1": {
+            "firstTick": 1233,
+            "lastTick": 1576,
+            "firstArrivals": 747,
+            "lastArrivals": 893,
+            "arrivalsDelta": 146
+          },
+          "low1": {
+            "firstTick": 1577,
+            "lastTick": 1784,
+            "firstArrivals": 893,
+            "lastArrivals": 1767,
+            "arrivalsDelta": 874
+          },
+          "up1": {
+            "firstTick": 1785,
+            "lastTick": 1906,
+            "firstArrivals": 1770,
+            "lastArrivals": 2449,
+            "arrivalsDelta": 679
+          },
+          "high1": {
+            "firstTick": 1907,
+            "lastTick": 1950,
+            "firstArrivals": 2449,
+            "lastArrivals": 2548,
+            "arrivalsDelta": 99
+          }
+        },
+        "enemy": {
+          "errors": [],
+          "prepared": [
+            "PREPARED phase=low1 aircraft=7 key=default-noxes staticHull=8 lead=600.0 fixedNorth=14800.0",
+            "PREPARED phase=high1 aircraft=9 key=default-noxes staticHull=10 lead=900.0 fixedNorth=17400.0"
+          ],
+          "activated": [
+            "ACTIVATE phase=low1 tick=1577 aircraft=7 carrierMps=22.70869657782862",
+            "ACTIVATE phase=high1 tick=1907 aircraft=9 carrierMps=213.71403637113718"
+          ],
+          "screens": [
+            "SCREEN low1-7-radarfalse-far tick=1577 nano=183057119823900 distance=598.5742484375986 nativeClientShip=true radar=false",
+            "SCREEN low1-8-radartrue-far tick=1577 nano=183057382407200 distance=584.0832369641795 nativeClientShip=true radar=true",
+            "SCREEN low1-7-radarfalse-near tick=1704 nano=183066067369100 distance=397.9743140496038 nativeClientShip=true radar=false",
+            "SCREEN low1-8-radartrue-near tick=1707 nano=183066421111900 distance=396.18447569881516 nativeClientShip=true radar=true",
+            "SCREEN high1-9-radarfalse-far tick=1907 nano=183097253129300 distance=842.0183885610971 nativeClientShip=true radar=false",
+            "SCREEN high1-10-radartrue-far tick=1907 nano=183097433863700 distance=827.5158778227125 nativeClientShip=true radar=true",
+            "SCREEN high1-9-radarfalse-near tick=1918 nano=183099476080800 distance=374.6105080624165 nativeClientShip=true radar=false",
+            "SCREEN high1-10-radartrue-near tick=1920 nano=183099722899400 distance=271.468363373534 nativeClientShip=true radar=true"
+          ],
+          "fireRequests": [],
+          "roundsWithRequestedTarget": {},
+          "note": "A request and sampled projectile do not prove impact, damage, or clear onscreen visibility. Inspect original screenshots and logs."
+        }
+      }
+    },
+    {
+      "label": "off",
+      "run": "off",
+      "settings": {
+        "role": "candidate",
+        "seed": 742011,
+        "probe": "139836881335d31c647a5cf1d20b2d4b0b65198f998ca8ceea0db3850657efaf",
+        "jarSha256": "48af90efbb6c4b3cb1d1aa8979b3975d66af5846ea7f42a7e5f10b525478443f",
+        "diagnostics": "none",
+        "templateSha256": "8799d65b99d28d9fcad407b0300e67dffd4587958c006dc56413b6a805b0382e",
+        "planeSha256": "77eb87bd2db58352258d1a674660c0ba58c30dd35d280054c0b69de6959795a2",
+        "heapMB": 10547,
+        "jfr": "off",
+        "viewDistance": 13,
+        "distant": 256,
+        "seedInputFiles": [
+          "level.dat"
+        ],
+        "modCount": 136,
+        "safepointLogging": true,
+        "optionsSha256": "14b66711bff57d521d5358eebcffd2d8273f884ab910e67721f256e02d3666ff",
+        "dhConfigSha256": "b5b335c2a41752d8c299a89c7d22ce40e72ad937aefeead34c473806af88caeb",
+        "riderConfigSha256": "1630da977d5aa47c2fec09fe59baf294fb20031d0bcdba3a026f7ebfeccf9e4f",
+        "options": {
+          "renderDistance": "13",
+          "simulationDistance": "6",
+          "enableVsync": "true",
+          "maxFps": "120",
+          "graphicsMode": "1",
+          "resourcePacks": "[\"vanilla\",\"pfm-asset-resources\",\"mod_resources\",\"programmer_art\",\"create:legacy_copper\"]"
+        },
+        "adaptiveFlightRadius": "false",
+        "chunkPhotos": "true",
+        "transitionDiagnostics": false,
+        "entityWitness": "false",
+        "groundCase": "true",
+        "diagnosticLookDown": false,
+        "renderWidth": 1600,
+        "renderHeight": 900,
+        "cloudDisabled": "false",
+        "cloudPhotos": "false",
+        "gcProfile": "production",
+        "runtimeProfile": "production",
+        "javaExe": "<production Java 21 executable; see javaSha256>",
+        "javaSha256": "0afb1170b83c156dfdb7f54bb34c9b058064175c329a5d80b782bcc9dbaa2164",
+        "javaVersion": "openjdk version \"21.0.7\" 2025-04-15 LTS\nOpenJDK Runtime Environment Microsoft-11369940 (build 21.0.7+6-LTS)\nOpenJDK 64-Bit Server VM Microsoft-11369940 (build 21.0.7+6-LTS, mixed mode)\n",
+        "companionSha": null,
+        "regime": "cold",
+        "terrainProvenance": "new seed 8799d65b99d28d9fcad407b0300e67dffd4587958c006dc56413b6a805b0382e",
+        "sparkBackgroundProfiler": false
+      },
+      "launchExit": 0,
+      "sourceRunId": "20261201-124056-candidate-d448a",
+      "summary": {
+        "ground": {
+          "samples": 48,
+          "networkPlayers": [
+            2
+          ],
+          "worldPlayerEntities": [
+            4
+          ],
+          "allConnected": true,
+          "expected13": [
+            661
+          ],
+          "missing13Max": 0,
+          "nativeExpected": [
+            705
+          ],
+          "nativeMissingMin": 44,
+          "nativeMissingMax": 44,
+          "deliveredFirst": 697,
+          "deliveredLast": 697,
+          "forgottenFirst": 32,
+          "forgottenLast": 32,
+          "retainedFirst": 681,
+          "retainedLast": 681,
+          "states": [
+            "flight terrain radius: inactive"
+          ]
+        },
+        "pilotArrivals": {
+          "down1": {
+            "firstTick": 1287,
+            "lastTick": 1638,
+            "firstArrivals": 758,
+            "lastArrivals": 910,
+            "arrivalsDelta": 152
+          },
+          "low1": {
+            "firstTick": 1639,
+            "lastTick": 1841,
+            "firstArrivals": 917,
+            "lastArrivals": 1687,
+            "arrivalsDelta": 770
+          },
+          "up1": {
+            "firstTick": 1842,
+            "lastTick": 2133,
+            "firstArrivals": 1692,
+            "lastArrivals": 2166,
+            "arrivalsDelta": 474
+          },
+          "high1": {
+            "firstTick": 2134,
+            "lastTick": 2254,
+            "firstArrivals": 2166,
+            "lastArrivals": 2235,
+            "arrivalsDelta": 69
+          }
+        },
+        "enemy": {
+          "errors": [],
+          "prepared": [
+            "PREPARED phase=low1 aircraft=7 key=default-noxes staticHull=8 lead=600.0 fixedNorth=14800.0",
+            "PREPARED phase=high1 aircraft=9 key=default-noxes staticHull=10 lead=900.0 fixedNorth=17400.0"
+          ],
+          "activated": [
+            "ACTIVATE phase=low1 tick=1639 aircraft=7 carrierMps=22.89077203646556",
+            "ACTIVATE phase=high1 tick=2134 aircraft=9 carrierMps=213.7079320354682"
+          ],
+          "screens": [
+            "SCREEN low1-7-radarfalse-far tick=1642 nano=183373293779300 distance=584.280109739558 nativeClientShip=true radar=false",
+            "SCREEN low1-8-radartrue-far tick=1642 nano=183373546275400 distance=569.7925079949614 nativeClientShip=true radar=true",
+            "SCREEN low1-8-radartrue-near tick=1764 nano=183381945077600 distance=399.3007364071278 nativeClientShip=true radar=true",
+            "SCREEN low1-7-radarfalse-near tick=1772 nano=183382584559900 distance=397.44847885547705 nativeClientShip=true radar=false",
+            "SCREEN high1-9-radarfalse-far tick=2138 nano=183412328013100 distance=853.4731402912118 nativeClientShip=true radar=false",
+            "SCREEN high1-10-radartrue-far tick=2138 nano=183412520221400 distance=839.0435235071282 nativeClientShip=true radar=true",
+            "SCREEN high1-9-radarfalse-near tick=2177 nano=183414338219500 distance=396.38820582318596 nativeClientShip=true radar=false",
+            "SCREEN high1-10-radartrue-near tick=2184 nano=183414600653300 distance=362.8383769039883 nativeClientShip=true radar=true"
+          ],
+          "fireRequests": [],
+          "roundsWithRequestedTarget": {},
+          "note": "A request and sampled projectile do not prove impact, damage, or clear onscreen visibility. Inspect original screenshots and logs."
+        }
+      }
+    }
+  ]
+}

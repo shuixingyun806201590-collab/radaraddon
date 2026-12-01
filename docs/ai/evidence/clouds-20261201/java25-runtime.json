@@ -1,0 +1,8 @@
+{
+  "release": "jdk-25.0.5.1+2",
+  "archive": "D:\\CodexBuilds\\runtimes\\OpenJDK25U-jre_x64_windows_hotspot_25.0.5.1_2.zip",
+  "archiveSha256": "3260a1b9899f30ac80d737daafc053042c525249f52d066101fbf81d78d73f25",
+  "java": "D:\\CodexBuilds\\runtimes\\jdk-25.0.5.1+2-jre\\bin\\java.exe",
+  "javaSha256": "d412ea875f8d8441db42c15dfacb52d95e76ceaee72d58f4ef81c7a9e5836707",
+  "version": "openjdk version \"25.0.5.1\" 2026-11-17 LTS\nOpenJDK Runtime Environment Temurin-25.0.5.1+2 (build 25.0.5.1+2-LTS)\nOpenJDK 64-Bit Server VM Temurin-25.0.5.1+2 (build 25.0.5.1+2-LTS, mixed mode, sharing)\n"
+}

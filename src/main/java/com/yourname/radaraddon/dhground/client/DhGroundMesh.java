@@ -908,7 +908,7 @@ public final class DhGroundMesh {
 		shader.safeGetUniform("FarAo").set(DhGroundConfig.meshArtAo() ? 1f : 0f);
 		shader.safeGetUniform("FarOptics").set(DhGroundConfig.meshWaterOptics() ? 1f : 0f);
 		// (the loaded square about the camera's chunk, for the sunset light's way in past its edge (edgeW))
-		int rdNow = Minecraft.getInstance().options.getEffectiveRenderDistance();
+		int rdNow = DhGroundFlightRadius.effective();
 		double scx = (Math.floor(cam.x / 16) + 0.5) * 16, scz = (Math.floor(cam.z / 16) + 0.5) * 16;
 		shader.safeGetUniform("FarVanillaSquare").set((rdNow + 0.5f) * 16f, (float) (scx - cam.x), (float) (scz - cam.z), 0f);
 		// (the stutter / water session's water (6b049d1ab): the vanilla sky's own colour now, and the sun or moon always)
@@ -926,7 +926,7 @@ public final class DhGroundMesh {
 		// (cloud shadows, Fable E: 6 blocks a second east, 3.6 south; the place wrapped at the pattern's period, 64 x 3000 blocks;
 		// 16% dark at most, none in rain)
 		double drift = (level.getGameTime() + e.getPartialTick()) / 20.0, period = 64 * 3000.0;
-		float shadow = art && DhGroundConfig.meshArtCloudShadows() ? 0.18f * (1 - level.getRainLevel(e.getPartialTick())) : 0f;
+		float shadow = art && DhGroundConfig.cloudsEnabled() && DhGroundConfig.meshArtCloudShadows() && !com.yourname.radaraddon.dhground.client.cloud.CumulusRenderer.active() ? 0.18f * (1 - level.getRainLevel(e.getPartialTick())) : 0f;
 		double driftX = cam.x + 6 * drift, driftZ = cam.z + 3.6 * drift;
 		CLOUD_X = (float) ((driftX % period + period) % period);
 		CLOUD_Z = (float) ((driftZ % period + period) % period);
@@ -941,19 +941,21 @@ public final class DhGroundMesh {
 			double sx = -Math.sin(th), sy = Math.cos(th);
 			float w = (float) DhGroundMeshSky.smooth(0.12, 0.35, sy);
 			// (meshClouds off: w -1, the shadows as the freeze has them (AIRC review 11-25))
-			if (!DhGroundConfig.meshClouds()) shader.safeGetUniform("FarCloudSun").set(0f, 0f, 0f, -1f);
+			if (!(DhGroundConfig.meshClouds() && !com.yourname.radaraddon.dhground.client.cloud.CumulusRenderer.active())) shader.safeGetUniform("FarCloudSun").set(0f, 0f, 0f, -1f);
 			else shader.safeGetUniform("FarCloudSun").set(sy > 0.05 ? (float) (sx / sy) : 0f, 0f, (float) (DhGroundConfig.meshCloudY() - level.getSeaLevel()), w);
 		}
 		// (PL-025 §8 ⑨: the made-up planet's curve, none low down, all from 5000 over the sea)
 		double overSea = cam.y - level.getSeaLevel(), bend = DhGroundConfig.meshCurvature() ? DhGroundMeshSky.smooth(500, 5000, overSea) : 0, planet = DhGroundHighAir.visualRadius(DhGroundConfig.meshPlanetKm() * 1000.0, overSea);
-		shader.safeGetUniform("FarCurve").set((float) (bend / (2 * planet)));
+		drawCurve = (float) (bend / (2 * planet));
+		shader.safeGetUniform("FarCurve").set(drawCurve);
 		// (unified composite, AIRC 11-25 (1): decided here, before anything is drawn. Within what vanilla and DH draw the mesh is
 		// compared with their geometry, which does not bend: on composite frames the curve starts only past that reach (curveFrom),
 		// the horizon's dip worked out for that shape (dipFor; with no offset exactly the old value). Legacy frames as before)
 		boolean compNow = !afterPack && DhGroundComposite.decide(true, true) == DhGroundComposite.NONE;
 		boolean packPrime = afterPack && DhGroundConfig.meshComposite() && DhGroundComposite.packPrime && DhGroundComposite.primeReady();
 		double curveFrom = (compNow || packPrime) && bend > 0 ? curveFrom(e.getPartialTick()) : 0;
-		shader.safeGetUniform("FarCurveFrom").set((float) curveFrom);
+		drawCurveFrom = (float) curveFrom;
+		shader.safeGetUniform("FarCurveFrom").set(drawCurveFrom);
 		DhGroundMeshClouds.curveFrom = curveFrom;
 		double dipNow = dipFor(overSea, bend, planet, curveFrom);
 		if (highSky > 0f && bend > 0 && overSea > 0) {
@@ -966,7 +968,7 @@ public final class DhGroundMesh {
 		var airPackSun=afterPack?DhGroundPackSun.direction(level):null;
 		shader.safeGetUniform("FarAirSun").set(airPackSun==null?(float)-Math.sin(airSunAngle):airPackSun.x,
 		    airPackSun==null?(float)Math.cos(airSunAngle):airPackSun.y,airPackSun==null?0f:airPackSun.z);
-		float outerCloudReach = art && DhGroundConfig.meshClouds() && skyMatch > 0f && bend > 0 ? (float)reach : 0f;
+		float outerCloudReach = art && (DhGroundConfig.meshClouds() && !com.yourname.radaraddon.dhground.client.cloud.CumulusRenderer.active()) && skyMatch > 0f && bend > 0 ? (float)reach : 0f;
 		if (NO_OUTER_CLOUDS) outerCloudReach = 0f;
 		Vec3 cloudLight = level.getCloudColor(e.getPartialTick());
 		float aboveCloud = (float)Math.max(0,cam.y-DhGroundConfig.meshCloudY());
@@ -1055,7 +1057,7 @@ public final class DhGroundMesh {
 		// far edge; Fable 11-24 b, ⑨'s band of air taken into it)
 		if (art) DhGroundMeshSky.hazeBand(camView, proj, dipNow, BAND, BAND_BASE, sunSideX, reach * 0.5, 1f - highSky);
 		// (⑩: the far cloud layer, after the mesh, against its depth)
-		if (art && DhGroundConfig.meshClouds()) DhGroundMeshClouds.draw(camView, proj, cam.x, cam.y, cam.z, DhGroundConfig.meshCloudY(), bend / (2 * planet), reach, fog, HAZE, hazeL, (level.getGameTime() + e.getPartialTick()) / 20.0, level.getRainLevel(e.getPartialTick()));
+		if (art && (DhGroundConfig.meshClouds() && !com.yourname.radaraddon.dhground.client.cloud.CumulusRenderer.active())) DhGroundMeshClouds.draw(camView, proj, cam.x, cam.y, cam.z, DhGroundConfig.meshCloudY(), bend / (2 * planet), reach, fog, HAZE, hazeL, (level.getGameTime() + e.getPartialTick()) / 20.0, level.getRainLevel(e.getPartialTick()));
 		if (afterPack) {
 			double dip = dipNow;
 			DhGroundMeshAfterPack.end(camView, camProj, dip, fog, bend / (2 * planet), curveFrom);
@@ -1077,6 +1079,11 @@ public final class DhGroundMesh {
 
 	/** The live tiers drawn (one matrix kept, set anew each tier: no allocation a tier a frame); the parts drawn. */
 	private static final boolean TIER_BATCH=!Boolean.getBoolean("radar.farmesh.opt.noTierBatch");
+	private static final boolean PART_CULL=!Boolean.getBoolean("radar.farmesh.opt.noPartCull");
+	private static final org.joml.FrustumIntersection PART_FRUSTUM = new org.joml.FrustumIntersection();
+	private static final Matrix4f PART_CLIP = new Matrix4f();
+	private static float drawCurve, drawCurveFrom;
+	private static long culledParts;
 	private static int framePartDraws, frameShaderApplies, lastPartDraws, lastShaderApplies;
 	private static int frameDryWaterSkips, lastDryWaterSkips;
 	private static final boolean WATER_PART_CULL = !Boolean.getBoolean("radar.farmesh.opt.noWaterPartCull");
@@ -1104,6 +1111,10 @@ public final class DhGroundMesh {
 			if (parts.isEmpty()) continue;
 			double[] o = ORIGIN[t];
 			Matrix4f mv = MV.set(camView).translate((float) (o[0] - cam.x), (float) (o[1] - cam.y), (float) (o[2] - cam.z));
+			boolean cull = PART_CULL && !afterPack;
+			// A very distant far plane can round to a zero normal. Unnormalized
+			// planes preserve its always-inside inequality instead of creating NaNs.
+			if (cull) PART_FRUSTUM.set(PART_CLIP.set(proj).mul(mv), false);
 			shader.safeGetUniform("FarOrigin").set((float) (o[0] - cam.x), (float) (o[1] - cam.y), (float) (o[2] - cam.z));
 			shader.safeGetUniform("FarFade").set((float) fadeClock(), (float) LIVE_AT[t], (float) DhGroundConfig.meshFadeSeconds());
 			if (DhGroundMeshBuild.debug == 2 && white != null) {
@@ -1114,6 +1125,7 @@ public final class DhGroundMesh {
 			if (!TIER_BATCH || LIVE[t].size()<=1) {
 				for (DhGroundMeshPart part : parts) {
 					if (waterOnly && !part.hasWater) { frameDryWaterSkips++; continue; }
+					if (cull && part.bounds != null && !part.bounds.visible(PART_FRUSTUM, (float)(o[0]-cam.x), (float)(o[2]-cam.z), drawCurve, drawCurveFrom)) { culledParts++; continue; }
 					part.buffer.bind();
 					if (afterPack) DhGroundMeshAfterPack.draw(part.buffer, mv, proj, shader);
 					else part.buffer.drawWithShader(mv, proj, shader);
@@ -1135,6 +1147,7 @@ public final class DhGroundMesh {
 					frameShaderApplies++;
 					for(DhGroundMeshPart part:parts) {
 						if (waterOnly && !part.hasWater) { frameDryWaterSkips++; continue; }
+						if (cull && part.bounds != null && !part.bounds.visible(PART_FRUSTUM, (float)(o[0]-cam.x), (float)(o[2]-cam.z), drawCurve, drawCurveFrom)) { culledParts++; continue; }
 						part.buffer.bind();
 						part.buffer.draw();
 						drawn++;
@@ -1180,7 +1193,7 @@ public final class DhGroundMesh {
 		shader.safeGetUniform("FarDh").set(1f, dhReady ? DhGroundMeshDh.near : 0f, DhGroundMeshDh.far, 0.002f);
 		// (vanilla: the loaded square about the camera's chunk, render distance chunks each way; its planes from this frame's projection)
 		Minecraft mc = Minecraft.getInstance();
-		int rd = mc.options.getEffectiveRenderDistance();
+		int rd = DhGroundFlightRadius.effective();
 		double cx = (Math.floor(dhCam.x / 16) + 0.5) * 16, cz = (Math.floor(dhCam.z / 16) + 0.5) * 16;
 		shader.safeGetUniform("FarVanillaSquare").set((rd + 0.5f) * 16f, (float) (cx - dhCam.x), (float) (cz - dhCam.z), 0f);
 		Matrix4f vp = e.getProjectionMatrix();
@@ -1283,7 +1296,7 @@ public final class DhGroundMesh {
 			// reliable proof of visible ground. Keep per-pixel depth ownership
 			// but do not force a zero-depth exclusion over that square.
 			float loadedHalf = !water && DhGroundComposite.loadedYield && compHighSky < 0.99f
-				? mc.options.getEffectiveRenderDistance() * 16f : 0f;
+				? DhGroundFlightRadius.effective() * 16f : 0f;
 			COMP_VIEW.transformDirection(COMP_EAST.set(1, 0, 0));
 			DhGroundComposite.prime(sceneDepth, m32 / (m22 - 1f), m32 / (m22 + 1f), vp.m00(), vp.m11(), dh ? DhGroundMeshDh.depthTex : 0, DhGroundMeshDh.near, DhGroundMeshDh.far, compNear, compFar, COMP_UP.x, COMP_UP.y, COMP_UP.z, water, COMP_EAST.x, COMP_EAST.y, COMP_EAST.z, loadedHalf);
 			if (!water) DhGroundComposite.ownerPass(0, sceneDepth, m32 / (m22 - 1f), m32 / (m22 + 1f), dh ? DhGroundMeshDh.depthTex : 0, DhGroundMeshDh.near, DhGroundMeshDh.far);
@@ -1305,7 +1318,7 @@ public final class DhGroundMesh {
 				// (the band over the mesh's far edge and the far clouds: our depth has the scene's in it now, so a nearer hill of
 				// vanilla's or DH's stands in front of them as one of ours does)
 				DhGroundMeshSky.hazeBand(COMP_VIEW, COMP_PROJ, compDip, BAND, BAND_BASE, sunSideX, compReach * 0.5, DhGroundConfig.meshSky() && mc.level != null && mc.level.dimension() == net.minecraft.world.level.Level.OVERWORLD ? 1f - compHighSky : 1f);
-				if (DhGroundConfig.meshClouds()) DhGroundMeshClouds.draw(COMP_VIEW, COMP_PROJ, compCam.x, compCam.y, compCam.z, DhGroundConfig.meshCloudY(), compCurve, compReach, COMP_FOG, HAZE, compHazeL, compTime, compRain);
+				if ((DhGroundConfig.meshClouds() && !com.yourname.radaraddon.dhground.client.cloud.CumulusRenderer.active())) DhGroundMeshClouds.draw(COMP_VIEW, COMP_PROJ, compCam.x, compCam.y, compCam.z, DhGroundConfig.meshCloudY(), compCurve, compReach, COMP_FOG, HAZE, compHazeL, compTime, compRain);
 			}
 			if (water) DhGroundComposite.ownerOverlay();
 			DhGroundComposite.gpuEnd(pass);
@@ -1717,13 +1730,17 @@ public final class DhGroundMesh {
 					publishReady(g, new Object[] {t, null, origin, 0, g, System.nanoTime() - t0, bb, parts, keys, gk, 0L, byKey, true, part == parts - 1});
 				} else {
 					long hash;
-					try { hash = DhGroundMeshPart.hash(done.vertexBuffer()); }
+					DhGroundPartBounds bounds;
+					try {
+						hash = DhGroundMeshPart.hash(done.vertexBuffer());
+						bounds = DhGroundPartBounds.read(done.vertexBuffer(), DhGroundMeshShader.FORMAT.getVertexSize());
+					}
 					catch (RuntimeException ex) {
 						done.release();
 						FREE.add(bb);
 						throw ex;
 					}
-					publishReady(g, new Object[] {t, done, origin, quads, g, System.nanoTime() - t0, bb, parts, keys, gk, hash, byKey, waterWritten[0], part == parts - 1});
+					publishReady(g, new Object[] {t, done, origin, quads, g, System.nanoTime() - t0, bb, parts, keys, gk, hash, byKey, waterWritten[0], part == parts - 1, bounds});
 				}
 			}
 			DhGroundFrameClock.workerAllocated(al);
@@ -2023,7 +2040,7 @@ public final class DhGroundMesh {
 					STEP_MOST[1] = Math.max(STEP_MOST[1], p2 - p1);
 					STEP_MOST[2] = Math.max(STEP_MOST[2], p3 - p2);
 					STEP_MOST[3] = Math.max(STEP_MOST[3], (long) vertexCount);
-					STAGING[t].add(new DhGroundMeshPart(vb, (Integer) r[3], (Long) r[9], (Long) r[10], (Boolean) r[12]));
+					STAGING[t].add(new DhGroundMeshPart(vb, (Integer) r[3], (Long) r[9], (Long) r[10], (Boolean) r[12], r.length > 14 ? (DhGroundPartBounds)r[14] : null));
 				} catch (RuntimeException failure) {
 					if (vb != null) closeRetiredBuffer(vb);
 					// Before upload we own the CPU buffer. After a successful
@@ -2356,6 +2373,11 @@ public final class DhGroundMesh {
 			})))
 			// (unified composite: force a legacy reason for its test (none: lift it); the top-face bias on / off; the bias)
 			.then(Commands.literal("composite")
+				.then(Commands.literal("gpu").then(Commands.argument("on", com.mojang.brigadier.arguments.BoolArgumentType.bool()).executes(c -> {
+					DhGroundComposite.gpuTiming = com.mojang.brigadier.arguments.BoolArgumentType.getBool(c, "on");
+					c.getSource().sendSuccess(() -> Component.literal("[DhGround] GPU 分段计时" + (DhGroundComposite.gpuTiming ? "已开启" : "已关闭")), false);
+					return 1;
+				})))
 				.then(Commands.literal("force").then(Commands.argument("reason", com.mojang.brigadier.arguments.StringArgumentType.word()).executes(c -> {
 					String r = com.mojang.brigadier.arguments.StringArgumentType.getString(c, "reason");
 					boolean known = DhGroundComposite.force(r);
@@ -2492,7 +2514,7 @@ public final class DhGroundMesh {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.gameRenderer == null || mc.gameRenderer.getMainCamera() == null) return new double[] {1, 0, 1, 0};
 		Vec3 c = mc.gameRenderer.getMainCamera().getPosition();
-		int rd = mc.options.getEffectiveRenderDistance(), cx = (int) Math.floor(c.x / 16), cz = (int) Math.floor(c.z / 16);
+		int rd = DhGroundFlightRadius.effective(), cx = (int) Math.floor(c.x / 16), cz = (int) Math.floor(c.z / 16);
 		return new double[] {(cx - rd) * 16.0, (cx + rd + 1) * 16.0, (cz - rd) * 16.0, (cz + rd + 1) * 16.0};
 	}
 

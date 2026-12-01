@@ -1,0 +1,18 @@
+
+> Task :reobfJar
+Picked up JAVA_TOOL_OPTIONS: -Xmx1024m
+
+> Task :compileSealtoolJava UP-TO-DATE
+> Task :processSealtoolResources NO-SOURCE
+> Task :sealtoolClasses UP-TO-DATE
+
+> Task :sealCores
+seal [<worktree>\build\libs\early-warning-0.1.6.9.jar]
+Picked up JAVA_TOOL_OPTIONS: -Xmx1024m
+Early Warning sealed kernel r key=<redacted>
+Early Warning sealed kernel p key=<redacted>
+Early Warning sealed kernel f key=<redacted>
+sealed <worktree>\build\libs\early-warning-0.1.6.9.jar
+
+BUILD SUCCESSFUL in 2m 19s
+12 actionable tasks: 9 executed, 3 up-to-date

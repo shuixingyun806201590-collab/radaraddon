@@ -1,0 +1,321 @@
+package com.yourname.radaraddon.dhground.client.cloud;
+
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.logging.LogUtils;
+import com.yourname.radaraddon.client.ParticleWaterDepth;
+import com.yourname.radaraddon.client.ShaderPipelineCompat;
+import com.yourname.radaraddon.dhground.DhGroundConfig;
+import com.yourname.radaraddon.dhground.client.FarFxDepth;
+import com.yourname.radaraddon.dhground.client.DhGroundComposite;
+import java.nio.ByteBuffer;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.RenderLevelStageEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import org.joml.Matrix4f;
+import org.lwjgl.BufferUtils;
+import static org.lwjgl.opengl.GL33C.*;
+
+/** Frame-rate cumulus. No world scanning, chunk requests or server simulation. */
+@Mod.EventBusSubscriber(modid = "radaraddon", value = Dist.CLIENT)
+public final class CumulusRenderer {
+    private static final CloudGlState STATE = new CloudGlState();
+    private static final Matrix4f INVERSE_PROJECTION = new Matrix4f(), INVERSE_VIEW = new Matrix4f();
+    private static final Matrix4f PREVIOUS = new Matrix4f(), CURRENT = new Matrix4f();
+    private static final Matrix4f PREVIOUS_INVERSE = new Matrix4f();
+    private static final int[] PHASES = {0, 3, 1, 2};
+    private static final int MAX_CLOUD_WIDTH = 960, MAX_CLOUD_HEIGHT = 600;
+    private static final int[] TARGETS = new int[2], COLORS = new int[2], META = new int[2];
+    private static CloudProgram march, resolve, composite;
+    private static ClientLevel world;
+    private static int noise, shape, vao, depthTarget, sceneDepth, width, height, halfWidth, halfHeight, frame, write;
+    private static int traceTarget, traceColor, traceMeta;
+    private static boolean validHistory, failed, frameActive, sceneReady;
+    private static double previousX, previousY, previousZ, previousTime;
+    private static long drawn;
+    private static float skyR, skyG, skyB;
+
+    private CumulusRenderer() {}
+    public static boolean active() { return frameActive && march != null && !failed; }
+    public static long renderedFrames() { return drawn; }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void begin(RenderLevelStageEvent event) {
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_SKY || ParticleWaterDepth.skipFrame()
+                || ShaderPipelineCompat.shadowPass()) return;
+        sceneReady = false;
+        float[] sky = RenderSystem.getShaderFogColor();
+        skyR = sky[0]; skyG = sky[1]; skyB = sky[2];
+        var level = Minecraft.getInstance().level;
+        frameActive = level != null && level.dimension() == Level.OVERWORLD
+                && DhGroundConfig.volumeClouds() && !ShaderPipelineCompat.packInUse() && !failed;
+        if (!frameActive) { validHistory = false; return; }
+        if (world != level) { world = level; validHistory = false; }
+        if (march != null) { FarFxDepth.request(); return; }
+        STATE.save();
+        try {
+            if (march == null) {
+                march = new CloudProgram("cumulus.frag");
+                resolve = new CloudProgram("resolve.frag");
+                composite = new CloudProgram("composite.frag");
+                vao = glGenVertexArrays();
+                createNoise();
+                LogUtils.getLogger().info("[Cumulus] GPU clouds initialized");
+            }
+            FarFxDepth.request();
+        } catch (Exception error) {
+            failed = true; frameActive = false;
+            LogUtils.getLogger().error("[Cumulus] initialization failed", error);
+        } finally { STATE.restore(); }
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void render(RenderLevelStageEvent event) {
+        if (!active() || ParticleWaterDepth.skipFrame() || ShaderPipelineCompat.shadowPass()) return;
+        var mc = Minecraft.getInstance();
+        if (world != mc.level || mc.level == null) { validHistory = false; return; }
+        var main = mc.getMainRenderTarget();
+        if (main.width < 2 || main.height < 2) return;
+        // AFTER_LEVEL has already left the world's camera stack, and depth may be cleared for the hand.
+        // Capture both from the same world's final stage, then composite after the level.
+        if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_WEATHER) {
+            try {
+                if (width != main.width || height != main.height) {
+                    STATE.save();
+                    try { resize(main.width, main.height); }
+                    finally { STATE.restore(); }
+                }
+                DhGroundComposite.gpuBegin(DhGroundComposite.CLOUD_DEPTH);
+                copySceneDepth(main.frameBufferId);
+                DhGroundComposite.gpuEnd(DhGroundComposite.CLOUD_DEPTH);
+                INVERSE_PROJECTION.set(event.getProjectionMatrix()).invert();
+                INVERSE_VIEW.set(event.getPoseStack().last().pose()).invert();
+                CURRENT.set(event.getProjectionMatrix()).mul(event.getPoseStack().last().pose());
+                FarFxDepth.captureCloudFallback(event.getPartialTick());
+                sceneReady = true;
+            } catch (RuntimeException error) {
+                failed = true; frameActive = false; sceneReady = false;
+                LogUtils.getLogger().error("[Cumulus] scene capture failed", error);
+            }
+            return;
+        }
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL || !sceneReady) return;
+        STATE.save();
+        try {
+            glDisable(GL_SCISSOR_TEST); glDisable(GL_DEPTH_TEST); glDepthMask(false); glDisable(GL_CULL_FACE); glDisable(GL_BLEND);
+            glBindVertexArray(vao);
+            glBindFramebuffer(GL_FRAMEBUFFER, traceTarget);
+            glViewport(0, 0, halfWidth / 2, halfHeight / 2);
+            Vec3 camera = event.getCamera().getPosition();
+            double time = (mc.level.getGameTime() + event.getPartialTick()) / 20.0;
+            double dt = time - previousTime;
+            double movement = Math.sqrt(square(camera.x - previousX) + square(camera.y - previousY)
+                    + square(camera.z - previousZ));
+            if (dt < 0 || dt > 0.5 || movement > 128) validHistory = false;
+            int phase = PHASES[frame & 3];
+            march.use();
+            depthInputs(march);
+            bindTexture(2, GL_TEXTURE_3D, noise);
+            bindTexture(5, GL_TEXTURE_3D, shape);
+            march.integer("Shape", 5);
+            march.integer("SunSamples", 5);
+            march.vector("SkyLight", skyR, skyG, skyB);
+            march.integer("Noise", 2);
+            march.matrix("InverseView", INVERSE_VIEW);
+            march.vector("Camera", (float) camera.x, (float) camera.y, (float) camera.z);
+            march.scalar("SeaLevel", mc.level.getSeaLevel());
+            march.scalar("Time", (float) time);
+            march.pair("SampleOffset", phase & 1, phase >> 1);
+            march.scalar("Frame", frame++ & 1023);
+            double sunAngle = mc.level.getSunAngle(event.getPartialTick());
+            march.vector("Sun", (float) (-Math.sin(sunAngle) / Math.sqrt(1.04)), (float) (Math.cos(sunAngle) / Math.sqrt(1.04)), (float) (0.2 / Math.sqrt(1.04)));
+            Vec3 light = mc.level.getCloudColor(event.getPartialTick());
+            march.vector("CloudLight", (float) light.x, (float) light.y, (float) light.z);
+            DhGroundComposite.gpuBegin(DhGroundComposite.CLOUD_MARCH);
+            glDrawArrays(GL_TRIANGLES, 0, 3);
+            DhGroundComposite.gpuEnd(DhGroundComposite.CLOUD_MARCH);
+
+            // Compact 2x2 interleaving keeps the expensive marcher in fully active GPU quads.
+            // A separate inexpensive pass reprojects history and fills disocclusions from fresh samples.
+            glBindFramebuffer(GL_FRAMEBUFFER, TARGETS[write]);
+            glViewport(0, 0, halfWidth, halfHeight);
+            resolve.use(); depthInputs(resolve);
+            bindTexture(2, GL_TEXTURE_2D, traceColor); bindTexture(3, GL_TEXTURE_2D, traceMeta);
+            bindTexture(4, GL_TEXTURE_2D, COLORS[1 - write]); bindTexture(5, GL_TEXTURE_2D, META[1 - write]);
+            resolve.integer("Fresh", 2); resolve.integer("FreshMeta", 3);
+            resolve.integer("History", 4); resolve.integer("HistoryMeta", 5);
+            resolve.integer("HistoryValid", validHistory ? 1 : 0);
+            resolve.pair("SampleOffset", phase & 1, phase >> 1);
+            resolve.matrix("InverseView", INVERSE_VIEW);
+            resolve.matrix("PreviousViewProjection", PREVIOUS);
+            resolve.matrix("PreviousInverseViewProjection", PREVIOUS_INVERSE);
+            resolve.matrix("CurrentViewProjection", CURRENT);
+            resolve.vector("CameraDelta", (float)(camera.x - previousX), (float)(camera.y - previousY),
+                    (float)(camera.z - previousZ));
+            resolve.scalar("WindDelta", (float)dt);
+            DhGroundComposite.gpuBegin(DhGroundComposite.CLOUD_RESOLVE);
+            glDrawArrays(GL_TRIANGLES, 0, 3);
+            DhGroundComposite.gpuEnd(DhGroundComposite.CLOUD_RESOLVE);
+
+            glBindFramebuffer(GL_FRAMEBUFFER, main.frameBufferId);
+            glViewport(0, 0, width, height);
+            composite.use();
+            depthInputs(composite);
+            bindTexture(2, GL_TEXTURE_2D, COLORS[write]); bindTexture(3, GL_TEXTURE_2D, META[write]);
+            composite.integer("Cloud", 2); composite.integer("Metadata", 3);
+            glEnable(GL_BLEND); glBlendEquationSeparate(GL_FUNC_ADD, GL_FUNC_ADD);
+            glBlendFuncSeparate(GL_ONE, GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ONE);
+            DhGroundComposite.gpuBegin(DhGroundComposite.CLOUD_COMPOSITE);
+            glDrawArrays(GL_TRIANGLES, 0, 3);
+            DhGroundComposite.gpuEnd(DhGroundComposite.CLOUD_COMPOSITE);
+            previousX = camera.x; previousY = camera.y; previousZ = camera.z; previousTime = time;
+            PREVIOUS.set(CURRENT); PREVIOUS_INVERSE.set(CURRENT).invert();
+            validHistory = true; write = 1 - write; drawn++;
+        } catch (RuntimeException error) {
+            failed = true; frameActive = false; validHistory = false;
+            LogUtils.getLogger().error("[Cumulus] render failed", error);
+        } finally { STATE.restore(); }
+    }
+    @SubscribeEvent
+    public static void logout(net.minecraftforge.client.event.ClientPlayerNetworkEvent.LoggingOut event) {
+        reload();
+    }
+    private static double square(double value) { return value * value; }
+    private static void depthInputs(CloudProgram shader) {
+        bindTexture(0, GL_TEXTURE_2D, sceneDepth);
+        int far = FarFxDepth.texture();
+        bindTexture(1, GL_TEXTURE_2D, far != 0 ? far : sceneDepth);
+        shader.integer("SceneDepth", 0); shader.integer("FarDepth", 1);
+        shader.integer("HasFar", far != 0 ? 1 : 0);
+        shader.pair("FarPlanes", FarFxDepth.nearPlane(), FarFxDepth.farPlane());
+        shader.pair("Resolution", halfWidth, halfHeight);
+        shader.matrix("InverseProjection", INVERSE_PROJECTION);
+    }
+    private static void bindTexture(int unit, int type, int texture) {
+        glActiveTexture(GL_TEXTURE0 + unit); glBindTexture(type, texture);
+    }
+    /** A depth copy touches only the read framebuffer and unit-zero 2D binding.
+     * Avoid saving/restoring six texture units, samplers and all draw state twice per frame. */
+    private static void copySceneDepth(int framebuffer) {
+        int oldRead = glGetInteger(GL_READ_FRAMEBUFFER_BINDING);
+        int oldActive = glGetInteger(GL_ACTIVE_TEXTURE);
+        glActiveTexture(GL_TEXTURE0);
+        int oldTexture = glGetInteger(GL_TEXTURE_BINDING_2D);
+        try {
+            glBindFramebuffer(GL_READ_FRAMEBUFFER, framebuffer);
+            glBindTexture(GL_TEXTURE_2D, sceneDepth);
+            glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 0, 0, width, height);
+        } finally {
+            glBindFramebuffer(GL_READ_FRAMEBUFFER, oldRead);
+            glBindTexture(GL_TEXTURE_2D, oldTexture);
+            glActiveTexture(oldActive);
+        }
+    }
+    private static void createNoise() throws java.io.IOException {
+        ByteBuffer bytes = BufferUtils.createByteBuffer(32 * 32 * 32 * 4);
+        int random = 0x61c88647;
+        while (bytes.hasRemaining()) {
+            random ^= random << 13; random ^= random >>> 17; random ^= random << 5;
+            bytes.put((byte) (random >>> 24));
+        }
+        bytes.flip(); noise = glGenTextures();
+        bindTexture(2, GL_TEXTURE_3D, noise);
+        glTexImage3D(GL_TEXTURE_3D, 0, GL_RGBA8, 32, 32, 32, 0, GL_RGBA, GL_UNSIGNED_BYTE, bytes);
+        glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+        glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+        glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_WRAP_R, GL_REPEAT);
+        byte[] data;
+        try (var stream = Minecraft.getInstance().getResourceManager().open(
+                new net.minecraft.resources.ResourceLocation("radaraddon", "clouds/shape128.rgba8"))) {
+            data = stream.readAllBytes();
+        }
+        if (data.length != 128 * 128 * 128 * 4) throw new java.io.IOException("Invalid cloud shape volume");
+        ByteBuffer field = BufferUtils.createByteBuffer(data.length).put(data);
+        field.flip(); shape = glGenTextures(); bindTexture(5, GL_TEXTURE_3D, shape);
+        glTexImage3D(GL_TEXTURE_3D, 0, GL_RGBA8, 128, 128, 128, 0, GL_RGBA, GL_UNSIGNED_BYTE, field);
+        glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+        glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+        glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+        glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_WRAP_R, GL_REPEAT);
+        glGenerateMipmap(GL_TEXTURE_3D);
+    }
+    private static int texture(int format, int components, int w, int h, int filter) {
+        int id = glGenTextures();
+        bindTexture(0, GL_TEXTURE_2D, id);
+        glTexImage2D(GL_TEXTURE_2D, 0, format, w, h, 0, components, GL_FLOAT, (ByteBuffer) null);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, filter);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, filter);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        return id;
+    }
+    private static void resize(int w, int h) {
+        releaseTargets();
+        width = w; height = h;
+        double scale = Math.min(0.5, Math.min(MAX_CLOUD_WIDTH / (double)w, MAX_CLOUD_HEIGHT / (double)h));
+        // Even sizes give every history texel exactly one fresh sample in four frames.
+        halfWidth = Math.max(2, (int)(w * scale) / 2 * 2);
+        halfHeight = Math.max(2, (int)(h * scale) / 2 * 2);
+        depthTarget = glGenFramebuffers();
+        glBindFramebuffer(GL_FRAMEBUFFER, depthTarget);
+        sceneDepth = texture(GL_DEPTH_COMPONENT24, GL_DEPTH_COMPONENT, w, h, GL_NEAREST);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, sceneDepth, 0);
+        glDrawBuffer(GL_NONE); glReadBuffer(GL_NONE); checkFramebuffer();
+        for (int i = 0; i < 2; i++) {
+            TARGETS[i] = glGenFramebuffers();
+            glBindFramebuffer(GL_FRAMEBUFFER, TARGETS[i]);
+            COLORS[i] = texture(GL_RGBA16F, GL_RGBA, halfWidth, halfHeight, GL_LINEAR);
+            META[i] = texture(GL_RGBA32F, GL_RGBA, halfWidth, halfHeight, GL_NEAREST);
+            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, COLORS[i], 0);
+            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT1, GL_TEXTURE_2D, META[i], 0);
+            glDrawBuffers(new int[]{GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1}); checkFramebuffer();
+        }
+        traceTarget = glGenFramebuffers(); glBindFramebuffer(GL_FRAMEBUFFER, traceTarget);
+        traceColor = texture(GL_RGBA16F, GL_RGBA, halfWidth / 2, halfHeight / 2, GL_NEAREST);
+        traceMeta = texture(GL_RG32F, GL_RG, halfWidth / 2, halfHeight / 2, GL_NEAREST);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, traceColor, 0);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT1, GL_TEXTURE_2D, traceMeta, 0);
+        glDrawBuffers(new int[]{GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1}); checkFramebuffer();
+    }
+    private static void checkFramebuffer() {
+        int status = glCheckFramebufferStatus(GL_FRAMEBUFFER);
+        if (status != GL_FRAMEBUFFER_COMPLETE) throw new IllegalStateException("Cloud framebuffer " + status);
+    }
+    private static void releaseTargets() {
+        validHistory = false;
+        for (int i = 0; i < 2; i++) {
+            if (TARGETS[i] != 0) glDeleteFramebuffers(TARGETS[i]);
+            if (COLORS[i] != 0) glDeleteTextures(COLORS[i]);
+            if (META[i] != 0) glDeleteTextures(META[i]);
+            TARGETS[i] = COLORS[i] = META[i] = 0;
+        }
+        if (depthTarget != 0) glDeleteFramebuffers(depthTarget);
+        if (sceneDepth != 0) glDeleteTextures(sceneDepth);
+        if (traceTarget != 0) glDeleteFramebuffers(traceTarget);
+        if (traceColor != 0) glDeleteTextures(traceColor);
+        if (traceMeta != 0) glDeleteTextures(traceMeta);
+        traceTarget = traceColor = traceMeta = 0;
+        depthTarget = sceneDepth = width = height = 0;
+    }
+    public static void reload() {
+        RenderSystem.recordRenderCall(() -> {
+            releaseTargets();
+            if (march != null) march.close();
+            if (resolve != null) resolve.close();
+            if (composite != null) composite.close();
+            if (noise != 0) glDeleteTextures(noise);
+            if (shape != 0) glDeleteTextures(shape);
+            if (vao != 0) glDeleteVertexArrays(vao);
+            march = resolve = composite = null; noise = shape = vao = 0;
+            failed = false; frameActive = false; world = null;
+        });
+    }
+}

@@ -1,0 +1,1 @@
+Functional scene only: approach, down1, low1, up1, high1. END means scene completed, not acceptance passed. Check enemy/ground evidence separately.

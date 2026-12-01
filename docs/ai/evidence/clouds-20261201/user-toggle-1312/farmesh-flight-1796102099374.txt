@@ -1,0 +1,40 @@
+
+== FM2-0 frame times (AFTER_SKY sampling intervals; monotonic clock, not GPU) ==
+frames 2222 over 31.8 s; mean 14.30 ms (69.9 fps); median 13.98; P95 18.30; P99 24.46; P99.9 60.25; most 193.93 ms
+1% low 23.7 fps, 0.1% low 6.4 fps (1000 / the mean of the slowest 1% / 0.1% frames' ms); lowest whole-second fps 59.7
+spikes: >33 ms 7, >50 ms 3, >100 ms 2; longest run of frames over 33 ms 194 ms
+Sampling quality: single flip/poll 2222, multiple calls 0, incomplete/invalid 0. All-interval rates above are not necessarily actual FPS.
+Single-call intervals: mean rate 69.93 Hz, P99 24.46 ms, slowest 1% rate 23.73 Hz, max 193.93 ms, >100 ms 2
+Tail CSV: stage offsets are relative to AFTER_SKY, flip/poll are overlapping durations, CPU is render-thread CPU time; blanks mean missing hooks. AFTER_LEVEL LOWEST is not a guarantee of no subsequent listeners.
+slowest 20 (t s from start, whole ms | sky>solid(incl. DH) solid>transl transl>end, ms | this mod: tick, tiles come, render stage, rings, asks, drawn tiles handed over, colours put in, parts uploaded, tiers swapped, composite ground pass, composite water pass, true columns taken and laid in, true columns' colour steps ms | GC n/ms | server tick ms | mesh):
+     22.56   193.9 | 2.7 0.7 0.6 end 190.0 | 0.43 0.00 1.01 0.00 0.11 0.00 0.00 0.00 0.00 0.33 0.40 0.32 0.01 | 0/0 | 6.1 | on
+     16.49   120.5 | 3.7 1.3 0.7 end 115.0 | 0.30 0.00 1.32 0.00 0.07 0.00 0.04 0.00 0.00 0.51 0.49 0.23 0.06 | 0/0 | 8.3 | on
+     24.11    60.3 | 4.8 1.1 0.7 end 53.7 | 0.04 0.00 2.29 0.00 0.00 0.00 0.06 0.81 0.00 0.45 0.47 0.04 0.22 | 0/0 | 6.5 | on
+     24.05    35.3 | 3.6 0.9 0.6 end 30.2 | 0.12 0.00 1.25 0.00 0.07 0.02 0.04 0.00 0.00 0.37 0.41 0.05 0.20 | 0/0 | 6.1 | on
+     18.63    34.0 | 4.1 1.2 0.5 end 28.2 | 0.18 0.00 1.27 0.00 0.00 0.01 0.06 0.00 0.00 0.46 0.38 0.18 0.12 | 0/0 | 6.5 | on
+     27.57    33.4 | 4.6 21.6 0.7 end 6.5 | 0.12 0.00 1.57 0.00 0.08 0.00 0.09 0.00 0.00 0.47 0.49 0.04 0.29 | 0/0 | 8.0 | on
+     24.81    33.4 | 3.0 0.8 0.6 end 29.0 | 0.06 0.00 1.07 0.00 0.00 0.00 0.00 0.01 0.10 0.35 0.42 0.06 0.01 | 0/0 | 6.7 | on
+     18.71    31.2 | 7.0 2.3 0.9 end 21.0 | 0.10 0.00 2.94 0.00 0.00 0.00 0.18 0.38 0.34 0.64 0.48 0.08 0.35 | 1/147 | 5.8 | on
+     27.18    30.5 | 4.1 0.8 0.6 end 25.0 | 0.14 0.00 1.04 0.00 0.07 0.00 0.03 0.00 0.00 0.35 0.44 0.06 0.05 | 0/0 | 9.2 | on
+     16.44    30.2 | 3.1 1.0 0.5 end 25.6 | 0.00 0.00 1.01 0.00 0.00 0.00 0.03 0.00 0.00 0.44 0.33 0.00 0.05 | 0/0 | 4.8 | on
+     17.12    30.0 | 4.6 1.0 0.5 end 23.9 | 0.02 0.00 1.59 0.00 0.00 0.00 0.10 0.01 0.00 0.37 0.38 0.01 0.53 | 0/0 | 5.3 | on
+     13.58    30.0 | 2.4 0.7 0.5 end 26.3 | 0.18 0.00 0.85 0.00 0.07 0.00 0.00 0.00 0.00 0.29 0.39 0.09 0.01 | 0/0 | 7.7 | on
+     18.60    28.3 | 3.5 1.0 0.7 end 23.1 | 0.00 0.00 1.41 0.00 0.00 0.00 0.04 0.00 0.00 0.53 0.51 0.00 0.09 | 0/0 | 7.3 | on
+     28.12    28.2 | 3.7 18.2 0.7 end 5.6 | 0.04 0.00 0.99 0.00 0.00 0.00 0.00 0.00 0.00 0.33 0.48 0.03 0.01 | 0/0 | 7.5 | on
+     28.37    27.4 | 3.4 16.9 0.5 end 6.5 | 0.13 0.00 0.86 0.00 0.07 0.01 0.00 0.00 0.00 0.30 0.37 0.06 0.01 | 0/0 | 6.2 | on
+     21.32    26.9 | 3.4 16.7 0.7 end 6.1 | 0.03 0.00 1.18 0.00 0.00 0.00 0.00 0.13 0.00 0.34 0.49 0.03 0.01 | 0/0 | 8.5 | on
+     23.58    26.6 | 2.6 0.7 0.5 end 22.8 | 0.10 0.00 0.91 0.00 0.06 0.00 0.02 0.00 0.00 0.30 0.36 0.03 0.06 | 0/0 | 7.1 | on
+     21.98    26.5 | 4.7 3.0 1.3 end 17.5 | 1.59 0.00 2.11 1.14 0.08 0.00 0.04 0.00 0.00 0.84 0.69 0.34 0.16 | 1/0 | 6.6 | on
+     17.46    25.7 | 3.2 1.0 0.5 end 21.0 | 0.00 0.00 0.94 0.00 0.00 0.00 0.00 0.00 0.00 0.38 0.33 0.00 0.02 | 0/0 | 4.3 | on
+     18.66    25.2 | 4.2 1.4 0.8 end 18.9 | 0.14 0.00 2.15 0.00 0.07 0.00 0.15 0.00 0.00 0.60 0.58 0.07 0.58 | 0/0 | 6.5 | on
+
+== Local seated third-person render observations ==
+back: complete=0 noPre=0 preNoPost=0 postObserved=0 canceledPreObserved=0 entityLookupMismatch=0
+  stored player chunk endpoints loaded/unloaded/changed: 0/0/0; noPre: 0/0/0
+  camera chunk endpoints loaded/unloaded/changed: 0/0/0; noPre: 0/0/0
+  first 0 noPre window times (seconds from trace start):
+front: complete=0 noPre=0 preNoPost=0 postObserved=0 canceledPreObserved=0 entityLookupMismatch=0
+  stored player chunk endpoints loaded/unloaded/changed: 0/0/0; noPre: 0/0/0
+  camera chunk endpoints loaded/unloaded/changed: 0/0/0; noPre: 0/0/0
+  first 0 noPre window times (seconds from trace start):
+Incomplete/ambiguous windows: 0; counts are event observations, not proof of pixels or final cancellation. Chunk observations are endpoint lookups only, not continuous tracking. Stored player coordinates may be shipyard coordinates; camera position is not necessarily the seat position.

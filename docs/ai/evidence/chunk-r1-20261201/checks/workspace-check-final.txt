@@ -1,0 +1,11 @@
+AGENTS.md: 3394/4096 bytes, 32/45 lines
+AGENTS_HANDOFF.md: 10167/10240 bytes, 58/100 lines
+工作经验/INDEX.md: 10724/10240 bytes, 61/100 lines
+OK ai sense guard
+DH reflection: NOT RUN (no DH jar: set DH_JAR or run tools/ai/farmesh/dhcheck/reflect_check.py --fetch)
+FAIL budget exceeded 工作经验/INDEX.md
+FAIL lesson >5 KiB 工作经验\lessons\airc-hydrostatics.md owner=unknown date=2026-11-15
+FAIL lesson >5 KiB 工作经验\lessons\vs-overspeed-no-new-chunks.md owner=unknown date=2026-11-18
+FAIL lesson >5 KiB 工作经验\lessons\walker-any-build.md owner=unknown date=2026-11-17
+FAIL lesson >5 KiB 工作经验\lessons\walker-pitch-jump.md owner=unknown date=2026-11-17
+check=FAIL; historical archives excluded from budgets and link checks

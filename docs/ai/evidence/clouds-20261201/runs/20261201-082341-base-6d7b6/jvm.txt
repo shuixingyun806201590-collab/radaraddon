@@ -1,0 +1,26 @@
+-XX:-OmitStackTraceInFastThrow
+-XX:+UseZGC
+-XX:+ZGenerational
+-Xmn1582m
+-Dfile.encoding=UTF-8
+-XX:HeapDumpPath=MojangTricksIntelDriversForPerformance_javaw.exe_minecraft.exe.heapdump
+-Djava.library.path=D:\CodexBuilds\radar-bench-1129\isolated-flight-instance\forge-natives
+-Djna.tmpdir=D:\CodexBuilds\radar-bench-1129\cloud-1201\runs\20261201-082341-base-6d7b6\game\tmp
+-Dorg.lwjgl.system.SharedLibraryExtractPath=D:\CodexBuilds\radar-bench-1129\isolated-flight-instance\forge-natives
+-Dio.netty.native.workdir=D:\CodexBuilds\radar-bench-1129\cloud-1201\runs\20261201-082341-base-6d7b6\game\tmp
+-Dminecraft.launcher.brand=hse-bench
+-Dminecraft.launcher.version=1
+-Djava.net.preferIPv6Addresses=system
+-DignoreList=bootstraplauncher,securejarhandler,asm-commons,asm-util,asm-analysis,asm-tree,asm,JarJarFileSystems,client-extra,fmlcore,javafmllanguage,lowcodelanguage,mclanguage,forge-,大冒险海权论V2.3 海猴V1.0.jar
+-DmergeModules=jna-5.10.0.jar,jna-platform-5.10.0.jar
+-DlibraryDirectory=C:/Users/3k9s/Desktop/mcmc/.minecraft/libraries
+--module-path=C:/Users/3k9s/Desktop/mcmc/.minecraft/libraries/cpw/mods/bootstraplauncher/1.1.2/bootstraplauncher-1.1.2.jar;C:/Users/3k9s/Desktop/mcmc/.minecraft/libraries/cpw/mods/securejarhandler/2.1.10/securejarhandler-2.1.10.jar;C:/Users/3k9s/Desktop/mcmc/.minecraft/libraries/org/ow2/asm/asm-commons/9.7.1/asm-commons-9.7.1.jar;C:/Users/3k9s/Desktop/mcmc/.minecraft/libraries/org/ow2/asm/asm-util/9.7.1/asm-util-9.7.1.jar;C:/Users/3k9s/Desktop/mcmc/.minecraft/libraries/org/ow2/asm/asm-analysis/9.7.1/asm-analysis-9.7.1.jar;C:/Users/3k9s/Desktop/mcmc/.minecraft/libraries/org/ow2/asm/asm-tree/9.7.1/asm-tree-9.7.1.jar;C:/Users/3k9s/Desktop/mcmc/.minecraft/libraries/org/ow2/asm/asm/9.7.1/asm-9.7.1.jar;C:/Users/3k9s/Desktop/mcmc/.minecraft/libraries/net/minecraftforge/JarJarFileSystems/0.3.19/JarJarFileSystems-0.3.19.jar
+--add-modules=ALL-MODULE-PATH
+--add-opens=java.base/java.util.jar=cpw.mods.securejarhandler
+--add-opens=java.base/java.lang.invoke=cpw.mods.securejarhandler
+--add-exports=java.base/sun.security.util=cpw.mods.securejarhandler
+--add-exports=jdk.naming.dns/com.sun.jndi.dns=java.naming
+-Dradar.clouds.disabled=true
+-Dcloud.photos=false
+-XX:ReservedCodeCacheSize=512m
+-XX:CompilerThreadPriority=0

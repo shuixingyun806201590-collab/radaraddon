@@ -1,0 +1,22 @@
+{
+  "passed": false,
+  "checks": {
+    "meanFpsImproved": false,
+    "onePercentLowImproved": false,
+    "lowAltitudeNotRegressed": true,
+    "everyCandidateLowAtLeast30": true,
+    "longFramesNotRegressed": true,
+    "p99NotRegressed": false,
+    "tpsPreserved": true,
+    "renderAndRoutePassed": true
+  },
+  "candidate": {
+    "sourceCommit": "4cb20715b",
+    "source": "D:\\CodexBuilds\\radar-chunk-r1-1201\\build\\libs\\early-warning-0.1.6.9.jar",
+    "frozen": "D:\\CodexBuilds\\radar-bench-1129\\render-gpu-1201\\candidate-4cb20715b.jar",
+    "sha256": "c7a313f7920549443362e5d0fb61357e194ed4eef10bcd935b3d7655e6913781",
+    "bytes": 108329865,
+    "sealed": true
+  },
+  "scope": "Three fixed 13/256 1600x900 route pairs; production DH=68 remains unchanged"
+}

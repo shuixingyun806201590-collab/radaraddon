@@ -1,0 +1,17 @@
+END
+server samples 1539, client frames 7041, approach fresh unloaded fast ticks 195
+down1 boundary3MinMps=20.92
+down1 ticks=71 realMps=28.49..210.00 fresh=71 cold=71 gate={'1': 71} frames=306 mounted=306 frameP95=19.35 frameMax=43.01 frameOver50=0 msptP95=23.20 msptMax=144.08 sampled=yes
+low1 ticks=320 realMps=20.00..26.57 fresh=320 cold=1 gate={'1': 26, '0': 294} frames=1416 mounted=1416 frameP95=19.43 frameMax=39.51 frameOver50=0 msptP95=36.75 msptMax=93.27 sampled=yes
+up1 ticks=82 realMps=20.00..202.84 fresh=82 cold=19 gate={'0': 33, '1': 49} frames=423 mounted=423 frameP95=14.80 frameMax=38.23 frameOver50=0 msptP95=43.77 msptMax=59.11 sampled=yes
+high1 ticks=134 realMps=205.26..210.00 fresh=134 cold=134 gate={'1': 134} frames=744 mounted=744 frameP95=12.00 frameMax=40.26 frameOver50=0 msptP95=15.33 msptMax=41.26 sampled=yes
+gate 1->0 worldTick=535 phase=low1 actual=20.0000 north=3538.6931 endNano=169773527945200
+gate 0->1 worldTick=862 phase=up1 actual=94.7609 north=3930.1378 endNano=169790045824100
+down2 boundary3MinMps=20.66
+down2 ticks=71 realMps=28.56..210.00 fresh=71 cold=71 gate={'1': 71} frames=403 mounted=403 frameP95=11.65 frameMax=18.91 frameOver50=0 msptP95=13.17 msptMax=186.53 sampled=yes
+low2 ticks=318 realMps=20.00..25.58 fresh=318 cold=0 gate={'1': 27, '0': 291} frames=1649 mounted=1649 frameP95=14.90 frameMax=35.42 frameOver50=0 msptP95=49.02 msptMax=107.09 sampled=yes
+up2 ticks=83 realMps=20.00..202.96 fresh=83 cold=18 gate={'0': 32, '1': 51} frames=429 mounted=429 frameP95=13.84 frameMax=47.20 frameOver50=0 msptP95=40.90 msptMax=64.75 sampled=yes
+high2 ticks=134 realMps=204.79..210.00 fresh=134 cold=134 gate={'1': 134} frames=744 mounted=744 frameP95=12.14 frameMax=53.75 frameOver50=1 msptP95=16.12 msptMax=32.16 sampled=yes
+gate 1->0 worldTick=1143 phase=low2 actual=20.0000 north=6141.6845 endNano=169804017532400
+gate 0->1 worldTick=1466 phase=up2 actual=90.7011 north=6527.7666 endNano=169820332496400
+ROUTE_QUALIFIED=True

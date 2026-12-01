@@ -1,0 +1,10 @@
+actualWidth=2560
+actualHeight=1600
+historyWidth=960
+historyHeight=600
+changedSize=0
+frames=13638
+meanPartDraws=148.16395365889426
+meanShaderApplies=14.547734271887373
+culled=3877475
+composite: composite; frames by way: composite=25473; composite midframe failures 0; loaded yield off; shader-pack prime off; way switches (last 1 of 1): 16:01:33.332 start->composite; GPU timing on; G cpu avg 0.244 max 13.640 ms, gpu last 0.938 avg 0.740 max 17.920 ms (25471); W cpu avg 0.269 max 3.124 ms, gpu last 0.542 avg 0.713 max 1.893 ms (25471); cloud depth cpu avg 0.000 max 0.000 ms, gpu last 0.049 avg 0.041 max 0.565 ms (25473); cloud march cpu avg 0.000 max 0.000 ms, gpu last 0.465 avg 0.501 max 107.565 ms (25473); cloud composite cpu avg 0.000 max 0.000 ms, gpu last 0.232 avg 0.229 max 1.027 ms (25472); cloud resolve cpu avg 0.000 max 0.000 ms, gpu last 0.086 avg 0.093 max 0.763 ms (25473); 0 releases; with a shader pack the real sea bed under the pack's own water is not drawn (the composite is after the pack's water)

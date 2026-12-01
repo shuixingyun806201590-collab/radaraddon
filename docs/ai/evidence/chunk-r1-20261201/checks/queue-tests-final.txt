@@ -1,0 +1,9 @@
+KEY x=-5 z=123456 x2=-2147483648 z2=2147483647 asLong=true
+ORDER first=103,-47;97,-53;104,-50; rest=100,-45;100,-56;106,-44;110,-50; dup=true size=7 empty=0
+CAP took=4096 size=4096 refused=true again=true
+MODEL bad=0 size=396
+SPREAD before=false fast=true after4=true timeOnly=true ticksOnly=true both=false idleOwed=false idleEmpty=true
+AHEAD take=1,0,-1 phantom=false n=365 out=0 order=true first=11,0 diagOut=0 diagN=429 still=0 small=0
+REVIEW beTake=0 drained=1000 inOrder=true again=0 back=10,-1
+
+PASS chunk_send_spread 24 passed, 0 failed

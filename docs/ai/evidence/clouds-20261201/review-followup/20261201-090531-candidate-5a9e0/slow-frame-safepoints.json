@@ -1,0 +1,66 @@
+[
+  {
+    "frameMs": 62.4852,
+    "phase": "high1",
+    "events": [
+      {
+        "start": 1796087316515.1577,
+        "end": 1796087316560.0,
+        "ms": 44.8422,
+        "cause": "ZRelocateStartYoung"
+      }
+    ]
+  },
+  {
+    "frameMs": 59.712,
+    "phase": "low2",
+    "events": []
+  },
+  {
+    "frameMs": 57.4973,
+    "phase": "high1",
+    "events": []
+  },
+  {
+    "frameMs": 53.163,
+    "phase": "low1",
+    "events": [
+      {
+        "start": 1796087305621.9373,
+        "end": 1796087305653.0,
+        "ms": 31.0627,
+        "cause": "ZMarkStartYoung"
+      }
+    ]
+  },
+  {
+    "frameMs": 49.9355,
+    "phase": "high2",
+    "events": []
+  },
+  {
+    "frameMs": 47.76,
+    "phase": "low1",
+    "events": []
+  },
+  {
+    "frameMs": 43.4889,
+    "phase": "low1",
+    "events": []
+  },
+  {
+    "frameMs": 40.0813,
+    "phase": "low1",
+    "events": []
+  },
+  {
+    "frameMs": 39.9235,
+    "phase": "high2",
+    "events": []
+  },
+  {
+    "frameMs": 38.7564,
+    "phase": "low2",
+    "events": []
+  }
+]

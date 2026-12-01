@@ -467,7 +467,10 @@ public final class DhGroundComposite {
 	static boolean packPrime;
 
 	// ---- GPU time: GL_TIMESTAMP pairs per pass, a ring of frames, read when available
-	static final int PASS_G = 0, PASS_W = 1, PASSES = 2, RING = 4;
+	static final int PASS_G = 0, PASS_W = 1, PASSES = 6, RING = 4;
+	public static final int CLOUD_DEPTH = 2, CLOUD_MARCH = 3, CLOUD_COMPOSITE = 4;
+	public static final int CLOUD_RESOLVE = 5;
+	static boolean gpuTiming = Boolean.getBoolean("radar.farmesh.gpuTiming");
 	private static final int[][] Q = new int[PASSES][RING * 2];
 	private static final boolean[][] PENDING = new boolean[PASSES][RING];
 	private static final int[] SLOT = new int[PASSES];
@@ -475,7 +478,8 @@ public final class DhGroundComposite {
 	private static final long[] GPU_N = new long[PASSES], CPU_N = new long[PASSES];
 	private static final double[] CPU_MOST = new double[PASSES], CPU_SUM = new double[PASSES];
 
-	static void gpuBegin(int pass) {
+	public static void gpuBegin(int pass) {
+		if (!gpuTiming) return;
 		harvest(pass);
 		int s = SLOT[pass];
 		if (PENDING[pass][s]) return; // still not read back: this frame not timed (never waited for)
@@ -483,7 +487,8 @@ public final class DhGroundComposite {
 		GL33.glQueryCounter(Q[pass][s * 2], GL33.GL_TIMESTAMP);
 	}
 
-	static void gpuEnd(int pass) {
+	public static void gpuEnd(int pass) {
+		if (!gpuTiming) return;
 		int s = SLOT[pass];
 		if (PENDING[pass][s] || Q[pass][0] == 0) {
 			SLOT[pass] = (s + 1) % RING;
@@ -543,7 +548,8 @@ public final class DhGroundComposite {
 				b.append(' ').append(t.format(java.time.Instant.ofEpochMilli(w[0]))).append(' ').append(w[1] < 0 ? "start" : w[1] == 0 ? "composite" : FORCE_NAMES[(int) Math.min(w[1], FORCE_NAMES.length - 1)]).append("->").append(w[2] == 0 ? "composite" : FORCE_NAMES[(int) Math.min(w[2], FORCE_NAMES.length - 1)]);
 			}
 		}
-		String[] names = {"G", "W"};
+		b.append("; GPU timing ").append(gpuTiming ? "on" : "off (manual only; cached samples below)");
+		String[] names = {"G", "W", "cloud depth", "cloud march", "cloud composite", "cloud resolve"};
 		for (int p = 0; p < PASSES; p++)
 			b.append(String.format(Locale.ROOT, "; %s cpu avg %.3f max %.3f ms, gpu last %.3f avg %.3f max %.3f ms (%d)", names[p], CPU_N[p] == 0 ? 0 : CPU_SUM[p] / CPU_N[p], CPU_MOST[p], GPU_LAST[p], GPU_N[p] == 0 ? 0 : GPU_SUM[p] / GPU_N[p], GPU_MOST[p], GPU_N[p]));
 		b.append("; ").append(releases).append(" releases");
@@ -555,7 +561,9 @@ public final class DhGroundComposite {
 	static long releases;
 
 	static void release() {
-		if (fbo == 0 && depthTexture == 0 && program == 0 && Q[PASS_G][0] == 0 && Q[PASS_W][0] == 0) return;
+		boolean queries = false;
+		for (int p = 0; p < PASSES; p++) queries |= Q[p][0] != 0;
+		if (fbo == 0 && depthTexture == 0 && program == 0 && !queries) return;
 		if (fbo != 0) GL30.glDeleteFramebuffers(fbo);
 		if (depthTexture != 0) GL11.glDeleteTextures(depthTexture);
 		fbo = depthTexture = 0;

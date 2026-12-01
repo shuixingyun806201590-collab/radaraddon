@@ -9,6 +9,7 @@ import net.minecraftforge.common.ForgeConfigSpec;
 public final class DhGroundConfig {
 	public static final String FILE = "radaraddon-dhground.toml";
 	public static final ForgeConfigSpec SPEC;
+	private static final ForgeConfigSpec.BooleanValue VOLUME_CLOUDS;
 	private static final ForgeConfigSpec.BooleanValue MESH_CURVATURE, MESH_SKY, PREFETCH_AHEAD, MESH_TEXTURE_SLOTS, VERIFY_COLUMN_CACHE, SERVER_ON, CLIENT_ON, CLIENT_LOG, MESH, MESH_DETAIL, HORIZON_DISK, MESH_HOLE_LOG;
 	public static final int DEFAULT_PLANET_KM = 5000;
 	private static final ForgeConfigSpec.BooleanValue MESH_PLANET_3000_MIGRATED, MESH_PLANET_5000_MIGRATED;
@@ -49,7 +50,7 @@ public final class DhGroundConfig {
 		FINE_SIDE_KM = b.comment("DH-B2-P2: the finest tier reaches this many km to either side.").defineInRange("fineSideKm", 0.3, 0.05, 1.0);
 		FAR_KM = b.comment("DH-B2-P2: the coarse tier (tiles of 512 blocks, cells of 64) reaches this many km ahead; the tier between (256, cells of 32) half as far. The server answers that far whatever rangeBlocks says.").defineInRange("farKm", 7.0, 2.0, 12.0);
 		SIDE_KM = b.comment("DH-B2-P2: the coarse tier reaches this many km to either side; the tier between half as far. (3.0, not 3.5: over real land the boxes came to 31 700 at 3.5, over the 27 000 they may be; PL-025 7c says the coarse tier gives way first.)").defineInRange("sideKm", 3.0, 1.0, 6.0);
-		MESH = b.comment("FAR-MESH (PL-025 7d, a sample): the rough ground drawn by this mod itself as one sloped surface in rings about the camera, far out (meshKm), behind everything else (Distant Horizons and real chunks are drawn over it); instead of the boxes Distant Horizons draws. Off by default; /radar_farmesh on|off|status.").define("mesh", false);
+		MESH = b.comment("FAR-MESH (PL-025 7d, a sample): the rough ground drawn by this mod itself as one sloped surface in rings about the camera, far out (meshKm), behind everything else (Distant Horizons and real chunks are drawn over it); instead of the boxes Distant Horizons draws. On by default; /radar_farmesh on|off|status.").define("mesh", true);
 		MESH_KM = b.comment("FAR-MESH: km out to which the rings reach (the server answers that far).").defineInRange("meshKm", 64, 4, 128);
 		MESH_CELLS = b.comment("FAR-MESH: each tier's ring reaches this many of its own cells from the camera.").defineInRange("meshCells", 48, 16, 256);
 		HORIZON_DISK = b.comment("A sea-coloured disk at sea level far out, fading into the sky's colour, drawn right after the sky (everything else is drawn over it): the dark lower half of the vanilla sky no longer shows below the horizon past the far terrain (user 11-23). With the boxes and with the mesh.").define("horizonDisk", true);
@@ -78,6 +79,7 @@ public final class DhGroundConfig {
 		MESH_ART_LIGHT = b.comment("FAR-MESH meshArt (Fable 11-24 item 2, not yet seen in a game): the land lit by the frame's own sun or moon and the sky's light (dark at night, warm low sun), not a sun fixed in the south-east.").define("meshArtLight", false);
 		MESH_CLOUDS = b.comment("FAR-MESH ⑩: a far cloud layer of our own past vanilla's clouds out to the mesh's edge (a made-up pattern, drifting, gone into the haze far off). Vanilla's clouds untouched. On by default from 0.1.6.9 (user 11-25), not yet verified in a full game. Only with meshArt, without a shader pack.").define("meshClouds", true);
 		MESH_CLOUD_Y = b.comment("FAR-MESH ⑩: the far cloud layer's height (vanilla's clouds are at 192).").defineInRange("meshCloudY", 192, 0, 2000);
+		VOLUME_CLOUDS = b.comment("Client volumetric cumulus and cloud flight, on the standard rendering pipeline.").define("volumetricClouds", true);
 		MESH_SHADER_WEATHER_TONE = b.comment("FAR-MESH with a shader pack (0.1.6.9): the mesh's brightness and saturation brought to the pack's terrain by the hour and the weather (measured against BSL 8.4.02.2: more saturation in the sunset's glow, brighter at night and in rain, less saturation in rain). false: meshShaderBrightness / meshShaderSaturation alone.").define("meshShaderWeatherTone", true);
 		MESH_SHADER_HAZE = b.comment("FAR-MESH with a shader pack (0.1.6.9): how far at the most the mesh goes into the pack's own haze by distance (the curve of BSL's distance fog; 0 none, 1 as the pack's terrain would: nearly all haze past 4 km). Needs meshShaderClouds = blend and meshShaderWeatherTone.").defineInRange("meshShaderHaze", 0.8, 0.0, 1.0);
 		MESH_SHADER_EDGE_BLUR = b.comment("FAR-MESH with a shader pack (0.1.6.9): how wide the border between the pack's terrain and the mesh is blurred on the mesh's side (a Gaussian), as a part of the screen's height; 0 none.").defineInRange("meshShaderEdgeBlur", 0.10, 0.0, 0.25);
@@ -130,7 +132,7 @@ public final class DhGroundConfig {
 	}
 
 	public static boolean mesh() {
-		return on(MESH, false);
+		return on(MESH, true);
 	}
 
 	/** /radar_farmesh: switched and written back to the file. */
@@ -281,7 +283,17 @@ public final class DhGroundConfig {
 	}
 
 	public static boolean meshClouds() {
-		return on(MESH_CLOUDS, true);
+		return cloudsEnabled() && on(MESH_CLOUDS, true);
+	}
+
+    public static boolean cloudsEnabled() { return on(VOLUME_CLOUDS, true); }
+    public static void setClouds(boolean enabled) {
+        VOLUME_CLOUDS.set(enabled);
+        VOLUME_CLOUDS.save();
+    }
+
+	public static boolean volumeClouds() {
+		return cloudsEnabled() && !Boolean.getBoolean("radar.clouds.disabled");
 	}
 
 	public static int meshCloudY() {

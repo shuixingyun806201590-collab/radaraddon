@@ -1,0 +1,10 @@
+{
+  "checkedAt": "2026-12-01T15:08:04.281966+08:00",
+  "deployed": false,
+  "reason": "No stable frame-rate improvement in all three pairs; performance acceptance failed.",
+  "productionSha256": "48af90efbb6c4b3cb1d1aa8979b3975d66af5846ea7f42a7e5f10b525478443f",
+  "productionViewDistance": 13,
+  "productionDhRadius": 68,
+  "gameStarted": false,
+  "benchReleased": true
+}

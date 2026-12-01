@@ -1,0 +1,9 @@
+UI_HMD_CLICK: native cockpit HMD button; target feed remains native
+SCREEN low1-7-radarfalse-far tick=1577 nano=183057119823900 distance=598.5742484375986 nativeClientShip=true radar=false
+SCREEN low1-8-radartrue-far tick=1577 nano=183057382407200 distance=584.0832369641795 nativeClientShip=true radar=true
+SCREEN low1-7-radarfalse-near tick=1704 nano=183066067369100 distance=397.9743140496038 nativeClientShip=true radar=false
+SCREEN low1-8-radartrue-near tick=1707 nano=183066421111900 distance=396.18447569881516 nativeClientShip=true radar=true
+SCREEN high1-9-radarfalse-far tick=1907 nano=183097253129300 distance=842.0183885610971 nativeClientShip=true radar=false
+SCREEN high1-10-radartrue-far tick=1907 nano=183097433863700 distance=827.5158778227125 nativeClientShip=true radar=true
+SCREEN high1-9-radarfalse-near tick=1918 nano=183099476080800 distance=374.6105080624165 nativeClientShip=true radar=false
+SCREEN high1-10-radartrue-near tick=1920 nano=183099722899400 distance=271.468363373534 nativeClientShip=true radar=true

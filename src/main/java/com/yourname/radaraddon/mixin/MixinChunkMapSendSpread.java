@@ -23,9 +23,12 @@ public abstract class MixinChunkMapSendSpread {
 		"m_183754_(Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/world/level/ChunkPos;Lorg/apache/commons/lang3/mutable/MutableObject;ZZ)V"}, at = @At("HEAD"), cancellable = true, remap = false, require = 0)
 	private void radaraddon$spreadSends(ServerPlayer player, ChunkPos pos, MutableObject<ClientboundLevelChunkWithLightPacket> packet, boolean wasLoaded, boolean load, CallbackInfo ci) {
 		if (load && !wasLoaded) {
-			if (ChunkSendSpread.defer((ChunkMap) (Object) this, player, pos.x, pos.z)) ci.cancel();
+			if (!com.yourname.radaraddon.world.FlightChunkRadius.manages(player)
+                    && ChunkSendSpread.defer((ChunkMap) (Object) this, player, pos.x, pos.z)) ci.cancel();
 		} else if (!load && wasLoaded) {
-			if (ChunkSendSpread.forget((ChunkMap) (Object) this, player, pos.x, pos.z)) ci.cancel();
+			boolean held = ChunkSendSpread.forget((ChunkMap) (Object) this, player, pos.x, pos.z);
+            com.yourname.radaraddon.world.FlightChunkRadius.forgotten(player, pos);
+            if (held) ci.cancel();
 		}
 	}
 

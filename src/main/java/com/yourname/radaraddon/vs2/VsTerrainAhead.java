@@ -489,6 +489,8 @@ public final class VsTerrainAhead {
 		src.sendSuccess(() -> Component.literal(String.format(Locale.ROOT, "[VsAhead] no new chunks while fast %s (from %.0f m/s): %s", VsAheadConfig.noNewChunks() ? "on" : "off", VsAheadConfig.noNewSpeed(), demand == null ? "nothing held back in this world yet" : demand)), false);
 		src.sendSuccess(() -> Component.literal("[VsAhead] " + com.yourname.radaraddon.world.FastPlayerPlace.status() + (VsAheadConfig.coarsePlace() ? "" : " (switched off)")), false);
 		src.sendSuccess(() -> Component.literal("[VsAhead] " + com.yourname.radaraddon.world.ChunkSendSpread.status() + (VsAheadConfig.spreadSends() ? "" : " (switched off)")), false);
+        if (src.getEntity() instanceof net.minecraft.server.level.ServerPlayer player)
+            src.sendSuccess(() -> Component.literal("[CHUNK-R1] " + com.yourname.radaraddon.world.FlightChunkRadius.status(player)), false);
 		src.sendSuccess(() -> Component.literal("[VsAhead] " + com.yourname.radaraddon.world.ChunkSendAhead.status() + (VsAheadConfig.sendAhead() ? "" : " (switched off)")), false);
 		for (Map.Entry<ResourceKey<Level>, VsAheadWorld> en : WORLDS.entrySet()) {
 			VsAheadWorld w = en.getValue();

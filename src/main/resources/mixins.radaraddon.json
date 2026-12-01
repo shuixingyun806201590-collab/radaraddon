@@ -189,6 +189,7 @@
         "create.MixinFlapDisplaySectionCycleLock"
     ],
     "client": [
+        "client.MixinCumulusVanillaClouds",
         "xaero.MixinXaeroEmptyMapPage",
         "dh.MixinDhOptifinePresence",
         "MixinTransientChunkFreeAudit",

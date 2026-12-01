@@ -1,0 +1,7 @@
+﻿round,clouds,low,p95,median,max,over50,over50PerMinute,tps,run
+1,off,31.0662,17.969,8.8663,63.0518,3,2.968,19.9997,D:\CodexBuilds\radar-bench-1129\cloud-1201\runs\20261201-070913-base-76dfb
+1,on,31.0802,16.3375,8.7653,80.5978,2,1.9802,20.0003,D:\CodexBuilds\radar-bench-1129\cloud-1201\runs\20261201-071304-candidate-c531d
+2,off,31.9873,16.1653,8.7812,51.0039,1,0.9879,20.0004,D:\CodexBuilds\radar-bench-1129\cloud-1201\runs\20261201-072029-base-6fc8c
+2,on,33.2189,16.482,8.7918,62.5028,2,1.9771,20.0,D:\CodexBuilds\radar-bench-1129\cloud-1201\runs\20261201-071647-candidate-38224
+3,off,28.885,18.0302,8.8271,63.2467,1,0.99,20.0006,D:\CodexBuilds\radar-bench-1129\cloud-1201\runs\20261201-072417-base-e02ea
+3,on,23.3162,16.5103,8.746,497.6491,4,3.9575,19.9995,D:\CodexBuilds\radar-bench-1129\cloud-1201\runs\20261201-072809-candidate-1a01a

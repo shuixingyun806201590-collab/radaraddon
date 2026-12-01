@@ -1,0 +1,24 @@
+{
+  "time": "2026-12-01T12:52:30.9581048+08:00",
+  "authorization": "User explicitly requested direct replacement after receiving failed/partial acceptance results.",
+  "sourceCommit": "b5815e93e9022570085b7f422a8d5d025da26764",
+  "evidenceCommit": "6cb48817ffa6dcf01434125d0185d8299c03daf6",
+  "oldSha256": "54877AF35B5E59E81A40E746730A57CD5742B4DDD4D872E7E3A720B9A04C8522",
+  "installedSha256": "48AF90EFBB6C4B3CB1D1AA8979B3975D66AF5846EA7F42A7E5F10B525478443F",
+  "bytes": 108326510,
+  "unchangedConfigHashes": {
+    "config/DistantHorizons.toml": "B5B335C2A41752D8C299A89C7D22CE40E72AD937AEFEEAD34C473806AF88CAEB",
+    "config/radaraddon-vsahead.toml": "7E43D715BA5B0EE260D10EB03567EFB9BAF1F97AA3AC2944F4022DBF71F5BE4A",
+    "options.txt": "14B66711BFF57D521D5358EEBCFFD2D8273F884AB910E67721F256E02D3666FF"
+  },
+  "gameWasClosed": true,
+  "gameStarted": false,
+  "dedicatedServerDeployed": false,
+  "acceptancePassed": false,
+  "target": "大冒险海权论V2.3 海猴V1.0/mods/early-warning-0.1.6.9.jar",
+  "backupDirectory": "20261201-125143-chunk-r1",
+  "protocols": {
+    "main": "380",
+    "dh_ground": "10"
+  }
+}

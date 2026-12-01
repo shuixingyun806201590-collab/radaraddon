@@ -1,0 +1,10 @@
+{
+  "mainChannelClassIdentical": true,
+  "sealedCores": [
+    "assets/radaraddon/seal/r.dat",
+    "assets/radaraddon/seal/p.dat",
+    "assets/radaraddon/seal/f.dat"
+  ],
+  "productionJarSha256": "54877af35b5e59e81a40e746730a57cd5742b4ddd4d872e7e3a720b9a04c8522",
+  "candidateSha256": "48af90efbb6c4b3cb1d1aa8979b3975d66af5846ea7f42a7e5f10b525478443f"
+}

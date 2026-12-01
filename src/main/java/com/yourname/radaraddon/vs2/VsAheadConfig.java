@@ -11,6 +11,9 @@ public final class VsAheadConfig {
 	private static final ForgeConfigSpec.DoubleValue ON_SPEED, SECONDS, MAX_AHEAD, RIDER_SPEED, NO_NEW_SPEED;
 	private static final ForgeConfigSpec.IntValue PER_TICK, THREADS, KEEP_TICKS, MARGIN, SEND_PER_TICK, AHEAD_RADIUS, AHEAD_PER_TICK;
 	private static final ForgeConfigSpec.ConfigValue<java.util.List<? extends String>> YIELD_TO;
+    private static final ForgeConfigSpec.BooleanValue ADAPTIVE;
+    private static final ForgeConfigSpec.IntValue RADIUS_HIGH, RADIUS_LOW, EXPAND_TICKS, RESTORE_TICKS;
+    private static final ForgeConfigSpec.DoubleValue HEIGHT_HIGH, HEIGHT_BAND, FLIGHT_SLOW, SPEED_BAND;
 
 	static {
 		ForgeConfigSpec.Builder b = new ForgeConfigSpec.Builder();
@@ -33,6 +36,15 @@ public final class VsAheadConfig {
 		AHEAD = b.comment("VSPEED-3b: a player too fast for new chunks (and for 5 s after) is sent the chunks the server has loaded already ahead of its view, so that its client has them before they come into its render distance; vanilla's own send of them is then spared. Only chunks already loaded; render distance and view distance stay as they are.").define("sendChunksAhead", true);
 		AHEAD_RADIUS = b.comment("The client of such a player keeps chunks this far (its cache radius, in chunks); at least vanilla's view distance + 2.").defineInRange("aheadRadius", 24, 4, 64);
 		AHEAD_PER_TICK = b.comment("Chunks sent ahead to each such player a tick at the most.").defineInRange("aheadPerTick", 8, 1, 64);
+        ADAPTIVE = b.comment("CHUNK-R1: per-player terrain radius during flight; entity tracking, server view distance and tickets stay unchanged. FAR-MESH fills the outer terrain. Yields to yieldToMods and opt off.").define("adaptiveFlightRadius", true);
+        RADIUS_HIGH = b.defineInRange("radiusHigh", 5, 2, 32);
+        RADIUS_LOW = b.defineInRange("radiusLow", 7, 2, 32);
+        EXPAND_TICKS = b.defineInRange("expandEveryTicks", 10, 1, 200);
+        RESTORE_TICKS = b.defineInRange("restoreAfterSlowTicks", 60, 1, 1200);
+        HEIGHT_HIGH = b.defineInRange("flightHighAboveGround", 600.0, 32.0, 16000.0);
+        HEIGHT_BAND = b.defineInRange("flightHeightHysteresis", 50.0, 0.0, 500.0);
+        FLIGHT_SLOW = b.defineInRange("flightSlowSpeed", 10.0, 1.0, 100.0);
+        SPEED_BAND = b.defineInRange("flightSpeedHysteresis", 2.0, 0.0, 20.0);
 		YIELD_TO = b.comment("Mod ids of mods that pace chunk sending themselves (\"chunksending\" is the mod Chunk Sending, read from its mods.toml). With one of them loaded, spreadChunkSends stands aside wholly.").defineList("yieldToMods", java.util.List.of("chunksending"), o -> o instanceof String);
 		WEAPONS_FREE = b.comment("HSE-FLY-1: first-party tagged game entities may tick without loaded chunks. Restart to apply; requires complete Mixin hook audit.").define("weaponsFlyWithoutChunks", true);
 		WEAPONS_TICKET_UNEXPLORED = b.comment("Keep legacy asynchronous weapon tickets for unexplored launch chunks. Restart to apply.").define("weaponsTicketUnexplored", true);
@@ -56,6 +68,19 @@ public final class VsAheadConfig {
 	public static boolean forcedOff() {
 		return forcedOff;
 	}
+
+    public static boolean adaptiveFlightRadius() {
+        if (forcedOff) return false;
+        try { return ADAPTIVE.get(); } catch (IllegalStateException e) { return true; }
+    }
+    public static int radiusHigh() { try { return RADIUS_HIGH.get(); } catch (IllegalStateException e) { return 5; } }
+    public static int radiusLow() { try { return RADIUS_LOW.get(); } catch (IllegalStateException e) { return 7; } }
+    public static int expandEveryTicks() { try { return EXPAND_TICKS.get(); } catch (IllegalStateException e) { return 10; } }
+    public static int restoreAfterSlowTicks() { try { return RESTORE_TICKS.get(); } catch (IllegalStateException e) { return 60; } }
+    public static double flightHighAboveGround() { try { return HEIGHT_HIGH.get(); } catch (IllegalStateException e) { return 600; } }
+    public static double flightHeightHysteresis() { try { return HEIGHT_BAND.get(); } catch (IllegalStateException e) { return 50; } }
+    public static double flightSlowSpeed() { try { return FLIGHT_SLOW.get(); } catch (IllegalStateException e) { return 10; } }
+    public static double flightSpeedHysteresis() { try { return SPEED_BAND.get(); } catch (IllegalStateException e) { return 2; } }
 
 	/** VSPEED-3: chunks to fast players a few a tick (ChunkSendSpread). Off with the A/B switch too. */
 	public static boolean spreadSends() {

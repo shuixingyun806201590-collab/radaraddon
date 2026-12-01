@@ -1,0 +1,839 @@
+{
+  "run": "20261201-085546-candidate-215ec",
+  "diagnosticOnly": true,
+  "scopes": {
+    "stateSave": {
+      "all": {
+        "n": 6114,
+        "medianMs": 0.0061,
+        "p95Ms": 0.0112,
+        "p99Ms": 0.019,
+        "maxMs": 0.2112
+      },
+      "lowSpeed": {
+        "n": 3065,
+        "medianMs": 0.0066,
+        "p95Ms": 0.012,
+        "p99Ms": 0.0217,
+        "maxMs": 0.2112
+      }
+    },
+    "stateRestore": {
+      "all": {
+        "n": 6114,
+        "medianMs": 0.0031,
+        "p95Ms": 0.0054,
+        "p99Ms": 0.0077,
+        "maxMs": 0.0852
+      },
+      "lowSpeed": {
+        "n": 3065,
+        "medianMs": 0.0032,
+        "p95Ms": 0.0058,
+        "p99Ms": 0.0088,
+        "maxMs": 0.0852
+      }
+    },
+    "depthCopy": {
+      "all": {
+        "n": 6114,
+        "medianMs": 0.0286,
+        "p95Ms": 0.051,
+        "p99Ms": 0.07,
+        "maxMs": 0.1963
+      },
+      "lowSpeed": {
+        "n": 3065,
+        "medianMs": 0.0311,
+        "p95Ms": 0.0538,
+        "p99Ms": 0.076,
+        "maxMs": 0.1963
+      }
+    },
+    "captureHandler": {
+      "all": {
+        "n": 6114,
+        "medianMs": 0.0308,
+        "p95Ms": 0.0566,
+        "p99Ms": 0.0793,
+        "maxMs": 0.2093
+      },
+      "lowSpeed": {
+        "n": 3065,
+        "medianMs": 0.0335,
+        "p95Ms": 0.0598,
+        "p99Ms": 0.0864,
+        "maxMs": 0.2093
+      }
+    },
+    "drawHandler": {
+      "all": {
+        "n": 6114,
+        "medianMs": 0.0678,
+        "p95Ms": 0.1228,
+        "p99Ms": 0.1732,
+        "maxMs": 0.5017
+      },
+      "lowSpeed": {
+        "n": 3065,
+        "medianMs": 0.073,
+        "p95Ms": 0.1322,
+        "p99Ms": 0.1944,
+        "maxMs": 0.5017
+      }
+    }
+  },
+  "slowestOnePercent": [
+    {
+      "nano": 169826936537800,
+      "frameMs": 53.7548,
+      "phase": "high2",
+      "costMs": {
+        "depthCopy": 0.0239,
+        "captureHandler": 0.0252,
+        "stateSave": 0.0054,
+        "stateRestore": 0.0027,
+        "drawHandler": 0.0558
+      }
+    },
+    {
+      "nano": 169825381669100,
+      "frameMs": 49.1791,
+      "phase": "high2",
+      "costMs": {
+        "depthCopy": 0.0219,
+        "captureHandler": 0.0229,
+        "stateSave": 0.0051,
+        "stateRestore": 0.0028,
+        "drawHandler": 0.0545
+      }
+    },
+    {
+      "nano": 169820630348100,
+      "frameMs": 47.2003,
+      "phase": "up2",
+      "costMs": {
+        "depthCopy": 0.0525,
+        "captureHandler": 0.0647,
+        "stateSave": 0.0174,
+        "stateRestore": 0.0033,
+        "drawHandler": 0.1303
+      }
+    },
+    {
+      "nano": 169769496786700,
+      "frameMs": 43.0075,
+      "phase": "down1",
+      "costMs": {
+        "depthCopy": 0.0733,
+        "captureHandler": 0.0916,
+        "stateSave": 0.0135,
+        "stateRestore": 0.0039,
+        "drawHandler": 0.146
+      }
+    },
+    {
+      "nano": 169796180641300,
+      "frameMs": 40.2648,
+      "phase": "high1",
+      "costMs": {
+        "depthCopy": 0.0191,
+        "captureHandler": 0.0201,
+        "stateSave": 0.0034,
+        "stateRestore": 0.0025,
+        "drawHandler": 0.046
+      }
+    },
+    {
+      "nano": 169779366552900,
+      "frameMs": 39.5073,
+      "phase": "low1",
+      "costMs": {
+        "depthCopy": 0.0697,
+        "captureHandler": 0.0865,
+        "stateSave": 0.0118,
+        "stateRestore": 0.0029,
+        "drawHandler": 0.1461
+      }
+    },
+    {
+      "nano": 169782421180700,
+      "frameMs": 38.898,
+      "phase": "low1",
+      "costMs": {
+        "depthCopy": 0.0564,
+        "captureHandler": 0.0662,
+        "stateSave": 0.0097,
+        "stateRestore": 0.005,
+        "drawHandler": 0.1287
+      }
+    },
+    {
+      "nano": 169789024096500,
+      "frameMs": 38.227,
+      "phase": "up1",
+      "costMs": {
+        "depthCopy": 0.0462,
+        "captureHandler": 0.0574,
+        "stateSave": 0.0098,
+        "stateRestore": 0.0039,
+        "drawHandler": 0.118
+      }
+    },
+    {
+      "nano": 169778809541100,
+      "frameMs": 38.1879,
+      "phase": "low1",
+      "costMs": {
+        "depthCopy": 0.0915,
+        "captureHandler": 0.1084,
+        "stateSave": 0.0228,
+        "stateRestore": 0.0064,
+        "drawHandler": 0.2549
+      }
+    },
+    {
+      "nano": 169789269185500,
+      "frameMs": 37.9065,
+      "phase": "up1",
+      "costMs": {
+        "depthCopy": 0.0567,
+        "captureHandler": 0.0676,
+        "stateSave": 0.0137,
+        "stateRestore": 0.0035,
+        "drawHandler": 0.1356
+      }
+    },
+    {
+      "nano": 169769534189800,
+      "frameMs": 37.4031,
+      "phase": "down1",
+      "costMs": {
+        "depthCopy": 0.0761,
+        "captureHandler": 0.083,
+        "stateSave": 0.0114,
+        "stateRestore": 0.0035,
+        "drawHandler": 0.1495
+      }
+    },
+    {
+      "nano": 169783268820600,
+      "frameMs": 36.9258,
+      "phase": "low1",
+      "costMs": {
+        "depthCopy": 0.0521,
+        "captureHandler": 0.0652,
+        "stateSave": 0.0079,
+        "stateRestore": 0.0051,
+        "drawHandler": 0.1311
+      }
+    },
+    {
+      "nano": 169781733472600,
+      "frameMs": 35.5868,
+      "phase": "low1",
+      "costMs": {
+        "depthCopy": 0.0556,
+        "captureHandler": 0.0641,
+        "stateSave": 0.0111,
+        "stateRestore": 0.0036,
+        "drawHandler": 0.1312
+      }
+    },
+    {
+      "nano": 169819719314800,
+      "frameMs": 35.5457,
+      "phase": "up2",
+      "costMs": {
+        "depthCopy": 0.0513,
+        "captureHandler": 0.0635,
+        "stateSave": 0.0201,
+        "stateRestore": 0.0038,
+        "drawHandler": 0.1435
+      }
+    },
+    {
+      "nano": 169810328349500,
+      "frameMs": 35.4224,
+      "phase": "low2",
+      "costMs": {
+        "depthCopy": 0.0791,
+        "captureHandler": 0.097,
+        "stateSave": 0.0288,
+        "stateRestore": 0.0074,
+        "drawHandler": 0.2296
+      }
+    },
+    {
+      "nano": 169780115914100,
+      "frameMs": 34.3098,
+      "phase": "low1",
+      "costMs": {
+        "depthCopy": 0.0582,
+        "captureHandler": 0.0691,
+        "stateSave": 0.0128,
+        "stateRestore": 0.0089,
+        "drawHandler": 0.2623
+      }
+    },
+    {
+      "nano": 169783520153400,
+      "frameMs": 34.2999,
+      "phase": "low1",
+      "costMs": {
+        "depthCopy": 0.0523,
+        "captureHandler": 0.0659,
+        "stateSave": 0.0132,
+        "stateRestore": 0.004,
+        "drawHandler": 0.2018
+      }
+    },
+    {
+      "nano": 169780933204400,
+      "frameMs": 33.4765,
+      "phase": "low1",
+      "costMs": {
+        "depthCopy": 0.0706,
+        "captureHandler": 0.0864,
+        "stateSave": 0.0122,
+        "stateRestore": 0.0043,
+        "drawHandler": 0.214
+      }
+    },
+    {
+      "nano": 169780966411100,
+      "frameMs": 33.2067,
+      "phase": "low1",
+      "costMs": {
+        "depthCopy": 0.0462,
+        "captureHandler": 0.0488,
+        "stateSave": 0.0061,
+        "stateRestore": 0.0032,
+        "drawHandler": 0.084
+      }
+    },
+    {
+      "nano": 169811522138600,
+      "frameMs": 33.1386,
+      "phase": "low2",
+      "costMs": {
+        "depthCopy": 0.0586,
+        "captureHandler": 0.0714,
+        "stateSave": 0.0217,
+        "stateRestore": 0.0052,
+        "drawHandler": 0.1696
+      }
+    },
+    {
+      "nano": 169782926147000,
+      "frameMs": 33.0008,
+      "phase": "low1",
+      "costMs": {
+        "depthCopy": 0.0499,
+        "captureHandler": 0.0616,
+        "stateSave": 0.0138,
+        "stateRestore": 0.0047,
+        "drawHandler": 0.1428
+      }
+    },
+    {
+      "nano": 169782663511600,
+      "frameMs": 32.9606,
+      "phase": "low1",
+      "costMs": {
+        "depthCopy": 0.037,
+        "captureHandler": 0.0416,
+        "stateSave": 0.0052,
+        "stateRestore": 0.0029,
+        "drawHandler": 0.0694
+      }
+    },
+    {
+      "nano": 169790212587200,
+      "frameMs": 32.9163,
+      "phase": "up1",
+      "costMs": {
+        "depthCopy": 0.0606,
+        "captureHandler": 0.0713,
+        "stateSave": 0.0105,
+        "stateRestore": 0.0038,
+        "drawHandler": 0.1272
+      }
+    },
+    {
+      "nano": 169808376573200,
+      "frameMs": 32.868,
+      "phase": "low2",
+      "costMs": {
+        "depthCopy": 0.0471,
+        "captureHandler": 0.0565,
+        "stateSave": 0.0229,
+        "stateRestore": 0.0053,
+        "drawHandler": 0.1646
+      }
+    },
+    {
+      "nano": 169815562945000,
+      "frameMs": 31.8168,
+      "phase": "low2",
+      "costMs": {
+        "depthCopy": 0.0432,
+        "captureHandler": 0.0481,
+        "stateSave": 0.0091,
+        "stateRestore": 0.003,
+        "drawHandler": 0.0882
+      }
+    },
+    {
+      "nano": 169780761967700,
+      "frameMs": 31.8074,
+      "phase": "low1",
+      "costMs": {
+        "depthCopy": 0.0531,
+        "captureHandler": 0.0655,
+        "stateSave": 0.0118,
+        "stateRestore": 0.0035,
+        "drawHandler": 0.1292
+      }
+    },
+    {
+      "nano": 169810967481800,
+      "frameMs": 31.0028,
+      "phase": "low2",
+      "costMs": {
+        "depthCopy": 0.0478,
+        "captureHandler": 0.0625,
+        "stateSave": 0.0225,
+        "stateRestore": 0.0039,
+        "drawHandler": 0.1736
+      }
+    },
+    {
+      "nano": 169775507525200,
+      "frameMs": 30.9603,
+      "phase": "low1",
+      "costMs": {
+        "depthCopy": 0.0545,
+        "captureHandler": 0.0653,
+        "stateSave": 0.0113,
+        "stateRestore": 0.0036,
+        "drawHandler": 0.1288
+      }
+    },
+    {
+      "nano": 169818627297800,
+      "frameMs": 30.9247,
+      "phase": "up2",
+      "costMs": {
+        "depthCopy": 0.0561,
+        "captureHandler": 0.0656,
+        "stateSave": 0.0229,
+        "stateRestore": 0.0055,
+        "drawHandler": 0.1667
+      }
+    },
+    {
+      "nano": 169808923708000,
+      "frameMs": 30.0667,
+      "phase": "low2",
+      "costMs": {
+        "depthCopy": 0.0579,
+        "captureHandler": 0.0683,
+        "stateSave": 0.0155,
+        "stateRestore": 0.0034,
+        "drawHandler": 0.1332
+      }
+    },
+    {
+      "nano": 169793840104000,
+      "frameMs": 29.6507,
+      "phase": "high1",
+      "costMs": {
+        "depthCopy": 0.0493,
+        "captureHandler": 0.0544,
+        "stateSave": 0.008,
+        "stateRestore": 0.0038,
+        "drawHandler": 0.0816
+      }
+    },
+    {
+      "nano": 169785607070500,
+      "frameMs": 29.0969,
+      "phase": "low1",
+      "costMs": {
+        "depthCopy": 0.0601,
+        "captureHandler": 0.0706,
+        "stateSave": 0.0114,
+        "stateRestore": 0.0051,
+        "drawHandler": 0.1441
+      }
+    },
+    {
+      "nano": 169769563227800,
+      "frameMs": 29.038,
+      "phase": "down1",
+      "costMs": {
+        "depthCopy": 0.0582,
+        "captureHandler": 0.0661,
+        "stateSave": 0.0082,
+        "stateRestore": 0.0031,
+        "drawHandler": 0.0937
+      }
+    },
+    {
+      "nano": 169781697885800,
+      "frameMs": 28.8787,
+      "phase": "low1",
+      "costMs": {
+        "depthCopy": 0.0755,
+        "captureHandler": 0.0816,
+        "stateSave": 0.0132,
+        "stateRestore": 0.0055,
+        "drawHandler": 0.1358
+      }
+    },
+    {
+      "nano": 169773713758700,
+      "frameMs": 28.4931,
+      "phase": "low1",
+      "costMs": {
+        "depthCopy": 0.1036,
+        "captureHandler": 0.1473,
+        "stateSave": 0.0115,
+        "stateRestore": 0.0074,
+        "drawHandler": 0.1673
+      }
+    },
+    {
+      "nano": 169777332833000,
+      "frameMs": 28.4268,
+      "phase": "low1",
+      "costMs": {
+        "depthCopy": 0.0496,
+        "captureHandler": 0.0644,
+        "stateSave": 0.009,
+        "stateRestore": 0.0034,
+        "drawHandler": 0.1323
+      }
+    },
+    {
+      "nano": 169787116933000,
+      "frameMs": 28.2326,
+      "phase": "low1",
+      "costMs": {
+        "depthCopy": 0.0388,
+        "captureHandler": 0.0414,
+        "stateSave": 0.0088,
+        "stateRestore": 0.0033,
+        "drawHandler": 0.0976
+      }
+    },
+    {
+      "nano": 169769066330900,
+      "frameMs": 27.7872,
+      "phase": "down1",
+      "costMs": {
+        "depthCopy": 0.0458,
+        "captureHandler": 0.0589,
+        "stateSave": 0.0116,
+        "stateRestore": 0.0031,
+        "drawHandler": 0.1129
+      }
+    },
+    {
+      "nano": 169807110330000,
+      "frameMs": 27.5085,
+      "phase": "low2",
+      "costMs": {
+        "depthCopy": 0.057,
+        "captureHandler": 0.0694,
+        "stateSave": 0.0226,
+        "stateRestore": 0.008,
+        "drawHandler": 0.1479
+      }
+    },
+    {
+      "nano": 169812818962500,
+      "frameMs": 27.2928,
+      "phase": "low2",
+      "costMs": {
+        "depthCopy": 0.0423,
+        "captureHandler": 0.0509,
+        "stateSave": 0.0166,
+        "stateRestore": 0.0031,
+        "drawHandler": 0.1277
+      }
+    },
+    {
+      "nano": 169823684493300,
+      "frameMs": 27.077,
+      "phase": "high2",
+      "costMs": {
+        "depthCopy": 0.1486,
+        "captureHandler": 0.1573,
+        "stateSave": 0.0293,
+        "stateRestore": 0.0041,
+        "drawHandler": 0.2596
+      }
+    },
+    {
+      "nano": 169826420264500,
+      "frameMs": 26.7858,
+      "phase": "high2",
+      "costMs": {
+        "depthCopy": 0.0338,
+        "captureHandler": 0.0357,
+        "stateSave": 0.0084,
+        "stateRestore": 0.0022,
+        "drawHandler": 0.0743
+      }
+    },
+    {
+      "nano": 169779116543100,
+      "frameMs": 26.741,
+      "phase": "low1",
+      "costMs": {
+        "depthCopy": 0.0486,
+        "captureHandler": 0.0578,
+        "stateSave": 0.0081,
+        "stateRestore": 0.004,
+        "drawHandler": 0.1435
+      }
+    },
+    {
+      "nano": 169816216716100,
+      "frameMs": 26.5644,
+      "phase": "low2",
+      "costMs": {
+        "depthCopy": 0.0483,
+        "captureHandler": 0.0622,
+        "stateSave": 0.0216,
+        "stateRestore": 0.0029,
+        "drawHandler": 0.1632
+      }
+    },
+    {
+      "nano": 169797118580300,
+      "frameMs": 26.1927,
+      "phase": "high1",
+      "costMs": {
+        "depthCopy": 0.0307,
+        "captureHandler": 0.0322,
+        "stateSave": 0.0071,
+        "stateRestore": 0.0039,
+        "drawHandler": 0.07
+      }
+    },
+    {
+      "nano": 169805963362000,
+      "frameMs": 25.9815,
+      "phase": "low2",
+      "costMs": {
+        "depthCopy": 0.0512,
+        "captureHandler": 0.0605,
+        "stateSave": 0.0098,
+        "stateRestore": 0.0036,
+        "drawHandler": 0.1141
+      }
+    },
+    {
+      "nano": 169829076771100,
+      "frameMs": 25.9459,
+      "phase": "high2",
+      "costMs": {
+        "depthCopy": 0.022,
+        "captureHandler": 0.0235,
+        "stateSave": 0.005,
+        "stateRestore": 0.0025,
+        "drawHandler": 0.0623
+      }
+    },
+    {
+      "nano": 169816972007200,
+      "frameMs": 25.9413,
+      "phase": "low2",
+      "costMs": {
+        "depthCopy": 0.0389,
+        "captureHandler": 0.0493,
+        "stateSave": 0.0183,
+        "stateRestore": 0.0041,
+        "drawHandler": 0.1199
+      }
+    },
+    {
+      "nano": 169776470201500,
+      "frameMs": 25.9205,
+      "phase": "low1",
+      "costMs": {
+        "depthCopy": 0.0574,
+        "captureHandler": 0.0726,
+        "stateSave": 0.0132,
+        "stateRestore": 0.0046,
+        "drawHandler": 0.1412
+      }
+    },
+    {
+      "nano": 169817767991300,
+      "frameMs": 25.7594,
+      "phase": "low2",
+      "costMs": {
+        "depthCopy": 0.0446,
+        "captureHandler": 0.0567,
+        "stateSave": 0.0232,
+        "stateRestore": 0.0044,
+        "drawHandler": 0.1365
+      }
+    },
+    {
+      "nano": 169784513469000,
+      "frameMs": 25.5842,
+      "phase": "low1",
+      "costMs": {
+        "depthCopy": 0.0293,
+        "captureHandler": 0.0331,
+        "stateSave": 0.0055,
+        "stateRestore": 0.0266,
+        "drawHandler": 0.4497
+      }
+    },
+    {
+      "nano": 169783545735800,
+      "frameMs": 25.5824,
+      "phase": "low1",
+      "costMs": {
+        "depthCopy": 0.0472,
+        "captureHandler": 0.0529,
+        "stateSave": 0.0059,
+        "stateRestore": 0.0035,
+        "drawHandler": 0.0872
+      }
+    },
+    {
+      "nano": 169777358386500,
+      "frameMs": 25.5535,
+      "phase": "low1",
+      "costMs": {
+        "depthCopy": 0.0448,
+        "captureHandler": 0.0493,
+        "stateSave": 0.0072,
+        "stateRestore": 0.0042,
+        "drawHandler": 0.1034
+      }
+    },
+    {
+      "nano": 169781377755900,
+      "frameMs": 25.5111,
+      "phase": "low1",
+      "costMs": {
+        "depthCopy": 0.0483,
+        "captureHandler": 0.059,
+        "stateSave": 0.0083,
+        "stateRestore": 0.0036,
+        "drawHandler": 0.1509
+      }
+    },
+    {
+      "nano": 169772566261300,
+      "frameMs": 25.2054,
+      "phase": "low1",
+      "costMs": {
+        "depthCopy": 0.0475,
+        "captureHandler": 0.0514,
+        "stateSave": 0.0058,
+        "stateRestore": 0.0034,
+        "drawHandler": 0.0805
+      }
+    },
+    {
+      "nano": 169789231279000,
+      "frameMs": 25.1012,
+      "phase": "up1",
+      "costMs": {
+        "depthCopy": 0.0599,
+        "captureHandler": 0.0678,
+        "stateSave": 0.0108,
+        "stateRestore": 0.0066,
+        "drawHandler": 0.1656
+      }
+    },
+    {
+      "nano": 169782076529400,
+      "frameMs": 24.8887,
+      "phase": "low1",
+      "costMs": {
+        "depthCopy": 0.1075,
+        "captureHandler": 0.1334,
+        "stateSave": 0.0116,
+        "stateRestore": 0.004,
+        "drawHandler": 0.1336
+      }
+    },
+    {
+      "nano": 169815531128200,
+      "frameMs": 24.7853,
+      "phase": "low2",
+      "costMs": {
+        "depthCopy": 0.063,
+        "captureHandler": 0.076,
+        "stateSave": 0.0223,
+        "stateRestore": 0.0092,
+        "drawHandler": 0.2507
+      }
+    },
+    {
+      "nano": 169774165547700,
+      "frameMs": 24.6793,
+      "phase": "low1",
+      "costMs": {
+        "depthCopy": 0.0622,
+        "captureHandler": 0.0671,
+        "stateSave": 0.0083,
+        "stateRestore": 0.0051,
+        "drawHandler": 0.1161
+      }
+    },
+    {
+      "nano": 169776858118700,
+      "frameMs": 24.4143,
+      "phase": "low1",
+      "costMs": {
+        "depthCopy": 0.0646,
+        "captureHandler": 0.0792,
+        "stateSave": 0.0094,
+        "stateRestore": 0.0039,
+        "drawHandler": 0.1313
+      }
+    },
+    {
+      "nano": 169811263233300,
+      "frameMs": 24.4116,
+      "phase": "low2",
+      "costMs": {
+        "depthCopy": 0.1555,
+        "captureHandler": 0.1651,
+        "stateSave": 0.0232,
+        "stateRestore": 0.0055,
+        "drawHandler": 0.1509
+      }
+    },
+    {
+      "nano": 169806558017900,
+      "frameMs": 24.2818,
+      "phase": "low2",
+      "costMs": {
+        "depthCopy": 0.0515,
+        "captureHandler": 0.0637,
+        "stateSave": 0.0242,
+        "stateRestore": 0.0097,
+        "drawHandler": 0.158
+      }
+    }
+  ],
+  "measuredFrames": {
+    "n": 6114,
+    "medianMs": 8.707049999999999,
+    "p95Ms": 16.0282,
+    "p99Ms": 24.2818,
+    "maxMs": 53.7548
+  }
+}

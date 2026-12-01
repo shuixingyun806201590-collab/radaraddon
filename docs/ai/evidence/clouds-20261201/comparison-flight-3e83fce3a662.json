@@ -1,0 +1,1748 @@
+[
+  {
+    "run": "D:\\CodexBuilds\\radar-bench-1129\\cloud-1201\\runs\\20261201-062108-base-24966",
+    "clouds": false,
+    "photos": false,
+    "resolution": [
+      1600,
+      900
+    ],
+    "frames": {
+      "n": 6181,
+      "totalMs": 60641.9187,
+      "medianMs": 8.6981,
+      "p95Ms": 15.8881,
+      "worstMs": 57.8702,
+      "fps1pctLow": 34.0858,
+      "thresholdsMs": {
+        "16.67": {
+          "count": 252,
+          "fraction": 0.0408,
+          "perMinute": 249.3325
+        },
+        "33.0": {
+          "count": 9,
+          "fraction": 0.0015,
+          "perMinute": 8.9047
+        },
+        "50.0": {
+          "count": 1,
+          "fraction": 0.0002,
+          "perMinute": 0.9894
+        }
+      }
+    },
+    "server": {
+      "n": 1213,
+      "workTotalMs": 14504.4239,
+      "worstMs": 256.7802,
+      "over50": 20,
+      "over200": 2,
+      "over500": 0,
+      "tpsIntervals": 1212,
+      "elapsedGapMs": 60599.7188,
+      "tps": 20.0001
+    },
+    "settings": {
+      "role": "base",
+      "seed": 742011,
+      "probe": "4004367192d6ea98c174dcccacf4935f8cc8ccaa940ddbc7589baa4602328b09",
+      "jarSha256": "3e83fce3a662404a27bdf12d356394e8752953142d7886c68eaa2153a98d0d08",
+      "templateSha256": "8799d65b99d28d9fcad407b0300e67dffd4587958c006dc56413b6a805b0382e",
+      "planeSha256": "77eb87bd2db58352258d1a674660c0ba58c30dd35d280054c0b69de6959795a2",
+      "heapMB": 10547,
+      "jfr": "off",
+      "privateDesktop": "HseFlight_c06ab5ab8ed6429d9f81d4ec9f024966",
+      "viewDistance": 13,
+      "distant": 256,
+      "seedInputFiles": [
+        "level.dat"
+      ],
+      "modCount": 136,
+      "optionsSha256": "14b66711bff57d521d5358eebcffd2d8273f884ab910e67721f256e02d3666ff",
+      "dhConfigSha256": "b5b335c2a41752d8c299a89c7d22ce40e72ad937aefeead34c473806af88caeb",
+      "riderConfigSha256": "7e43d715ba5b0ee260d10eb03567efb9baf1f97aa3ac2944f4022dbf71f5be4a",
+      "options": {
+        "renderDistance": "13",
+        "simulationDistance": "6",
+        "enableVsync": "true",
+        "maxFps": "120",
+        "graphicsMode": "1",
+        "resourcePacks": "[\"vanilla\",\"pfm-asset-resources\",\"mod_resources\",\"programmer_art\",\"create:legacy_copper\"]"
+      },
+      "diagnosticLookDown": false,
+      "renderWidth": 1600,
+      "renderHeight": 900,
+      "cloudDisabled": "true",
+      "cloudPhotos": "false",
+      "companionSha": null,
+      "regime": "cold",
+      "terrainProvenance": "new seed 8799d65b99d28d9fcad407b0300e67dffd4587958c006dc56413b6a805b0382e",
+      "sparkBackgroundProfiler": false
+    },
+    "session": "result=END\nseed=742011\nstartWorldTick=33\nepochMillis=1796077397326\nmonoNanos=160462268679500\nepochBracketNanos=3200\nendEpochMillis=1796077483013\nendMonoNanos=160547956198550\nendEpochBracketNanos=900\nrows=1531\nframes=7090\napproachFreshFastTicks=196\nmeasuredFreshUnloadedTicks=454\n",
+    "cloudState": "active=false frames=0 width=1600 height=900 glError=0\n",
+    "routeQualified": true,
+    "height": [
+      329.9231,
+      330.0786
+    ],
+    "phases": {
+      "down1": {
+        "n": 330,
+        "totalMs": 3490.9422,
+        "medianMs": 9.1473,
+        "p95Ms": 17.043,
+        "worstMs": 28.7607,
+        "fps1pctLow": 36.6163,
+        "thresholdsMs": {
+          "16.67": {
+            "count": 19,
+            "fraction": 0.0576,
+            "perMinute": 326.5594
+          },
+          "33.0": {
+            "count": 0,
+            "fraction": 0.0,
+            "perMinute": 0.0
+          },
+          "50.0": {
+            "count": 0,
+            "fraction": 0.0,
+            "perMinute": 0.0
+          }
+        }
+      },
+      "down2": {
+        "n": 407,
+        "totalMs": 3598.9463,
+        "medianMs": 8.3854,
+        "p95Ms": 11.4586,
+        "worstMs": 46.9926,
+        "fps1pctLow": 42.7831,
+        "thresholdsMs": {
+          "16.67": {
+            "count": 3,
+            "fraction": 0.0074,
+            "perMinute": 50.0146
+          },
+          "33.0": {
+            "count": 1,
+            "fraction": 0.0025,
+            "perMinute": 16.6715
+          },
+          "50.0": {
+            "count": 0,
+            "fraction": 0.0,
+            "perMinute": 0.0
+          }
+        }
+      },
+      "high1": {
+        "n": 745,
+        "totalMs": 6648.6773,
+        "medianMs": 8.3911,
+        "p95Ms": 11.741,
+        "worstMs": 57.8702,
+        "fps1pctLow": 36.4225,
+        "thresholdsMs": {
+          "16.67": {
+            "count": 9,
+            "fraction": 0.0121,
+            "perMinute": 81.2192
+          },
+          "33.0": {
+            "count": 1,
+            "fraction": 0.0013,
+            "perMinute": 9.0244
+          },
+          "50.0": {
+            "count": 1,
+            "fraction": 0.0013,
+            "perMinute": 9.0244
+          }
+        }
+      },
+      "high2": {
+        "n": 745,
+        "totalMs": 6698.5794,
+        "medianMs": 8.355,
+        "p95Ms": 11.9269,
+        "worstMs": 35.756,
+        "fps1pctLow": 33.4655,
+        "thresholdsMs": {
+          "16.67": {
+            "count": 14,
+            "fraction": 0.0188,
+            "perMinute": 125.3997
+          },
+          "33.0": {
+            "count": 3,
+            "fraction": 0.004,
+            "perMinute": 26.8714
+          },
+          "50.0": {
+            "count": 0,
+            "fraction": 0.0,
+            "perMinute": 0.0
+          }
+        }
+      },
+      "low1": {
+        "n": 1450,
+        "totalMs": 15997.273,
+        "medianMs": 9.689,
+        "p95Ms": 18.9791,
+        "worstMs": 38.6069,
+        "fps1pctLow": 33.1749,
+        "thresholdsMs": {
+          "16.67": {
+            "count": 129,
+            "fraction": 0.089,
+            "perMinute": 483.8325
+          },
+          "33.0": {
+            "count": 2,
+            "fraction": 0.0014,
+            "perMinute": 7.5013
+          },
+          "50.0": {
+            "count": 0,
+            "fraction": 0.0,
+            "perMinute": 0.0
+          }
+        }
+      },
+      "low2": {
+        "n": 1657,
+        "totalMs": 16025.3409,
+        "medianMs": 8.6903,
+        "p95Ms": 15.1778,
+        "worstMs": 32.4264,
+        "fps1pctLow": 36.4309,
+        "thresholdsMs": {
+          "16.67": {
+            "count": 51,
+            "fraction": 0.0308,
+            "perMinute": 190.9476
+          },
+          "33.0": {
+            "count": 0,
+            "fraction": 0.0,
+            "perMinute": 0.0
+          },
+          "50.0": {
+            "count": 0,
+            "fraction": 0.0,
+            "perMinute": 0.0
+          }
+        }
+      },
+      "up1": {
+        "n": 432,
+        "totalMs": 4106.2988,
+        "medianMs": 8.6717,
+        "p95Ms": 13.8989,
+        "worstMs": 30.8382,
+        "fps1pctLow": 40.1546,
+        "thresholdsMs": {
+          "16.67": {
+            "count": 9,
+            "fraction": 0.0208,
+            "perMinute": 131.5053
+          },
+          "33.0": {
+            "count": 0,
+            "fraction": 0.0,
+            "perMinute": 0.0
+          },
+          "50.0": {
+            "count": 0,
+            "fraction": 0.0,
+            "perMinute": 0.0
+          }
+        }
+      },
+      "up2": {
+        "n": 415,
+        "totalMs": 4075.8608,
+        "medianMs": 8.7491,
+        "p95Ms": 15.996,
+        "worstMs": 35.6614,
+        "fps1pctLow": 32.3173,
+        "thresholdsMs": {
+          "16.67": {
+            "count": 18,
+            "fraction": 0.0434,
+            "perMinute": 264.9747
+          },
+          "33.0": {
+            "count": 2,
+            "fraction": 0.0048,
+            "perMinute": 29.4416
+          },
+          "50.0": {
+            "count": 0,
+            "fraction": 0.0,
+            "perMinute": 0.0
+          }
+        }
+      }
+    }
+  },
+  {
+    "run": "D:\\CodexBuilds\\radar-bench-1129\\cloud-1201\\runs\\20261201-062452-candidate-b2e87",
+    "clouds": true,
+    "photos": false,
+    "resolution": [
+      1600,
+      900
+    ],
+    "frames": {
+      "n": 5887,
+      "totalMs": 60345.1709,
+      "medianMs": 8.8419,
+      "p95Ms": 17.3099,
+      "worstMs": 531.8344,
+      "fps1pctLow": 23.41,
+      "thresholdsMs": {
+        "16.67": {
+          "count": 320,
+          "fraction": 0.0544,
+          "perMinute": 318.1696
+        },
+        "33.0": {
+          "count": 30,
+          "fraction": 0.0051,
+          "perMinute": 29.8284
+        },
+        "50.0": {
+          "count": 5,
+          "fraction": 0.0008,
+          "perMinute": 4.9714
+        }
+      }
+    },
+    "server": {
+      "n": 1207,
+      "workTotalMs": 15872.1237,
+      "worstMs": 460.6329,
+      "over50": 27,
+      "over200": 3,
+      "over500": 0,
+      "tpsIntervals": 1206,
+      "elapsedGapMs": 60299.6032,
+      "tps": 20.0001
+    },
+    "settings": {
+      "role": "candidate",
+      "seed": 742011,
+      "probe": "4004367192d6ea98c174dcccacf4935f8cc8ccaa940ddbc7589baa4602328b09",
+      "jarSha256": "3e83fce3a662404a27bdf12d356394e8752953142d7886c68eaa2153a98d0d08",
+      "templateSha256": "8799d65b99d28d9fcad407b0300e67dffd4587958c006dc56413b6a805b0382e",
+      "planeSha256": "77eb87bd2db58352258d1a674660c0ba58c30dd35d280054c0b69de6959795a2",
+      "heapMB": 10547,
+      "jfr": "off",
+      "privateDesktop": "HseFlight_eb8f9d9ee45d421ab94f43f5d60b2e87",
+      "viewDistance": 13,
+      "distant": 256,
+      "seedInputFiles": [
+        "level.dat"
+      ],
+      "modCount": 136,
+      "optionsSha256": "14b66711bff57d521d5358eebcffd2d8273f884ab910e67721f256e02d3666ff",
+      "dhConfigSha256": "b5b335c2a41752d8c299a89c7d22ce40e72ad937aefeead34c473806af88caeb",
+      "riderConfigSha256": "7e43d715ba5b0ee260d10eb03567efb9baf1f97aa3ac2944f4022dbf71f5be4a",
+      "options": {
+        "renderDistance": "13",
+        "simulationDistance": "6",
+        "enableVsync": "true",
+        "maxFps": "120",
+        "graphicsMode": "1",
+        "resourcePacks": "[\"vanilla\",\"pfm-asset-resources\",\"mod_resources\",\"programmer_art\",\"create:legacy_copper\"]"
+      },
+      "diagnosticLookDown": false,
+      "renderWidth": 1600,
+      "renderHeight": 900,
+      "cloudDisabled": "false",
+      "cloudPhotos": "false",
+      "companionSha": null,
+      "regime": "cold",
+      "terrainProvenance": "new seed 8799d65b99d28d9fcad407b0300e67dffd4587958c006dc56413b6a805b0382e",
+      "sparkBackgroundProfiler": false
+    },
+    "session": "result=END\nseed=742011\nstartWorldTick=33\nepochMillis=1796077623050\nmonoNanos=160687993393900\nepochBracketNanos=2000\nendEpochMillis=1796077708924\nendMonoNanos=160773866585250\nendEpochBracketNanos=500\nrows=1529\nframes=6687\napproachFreshFastTicks=198\nmeasuredFreshUnloadedTicks=442\n",
+    "cloudState": "active=true frames=6705 width=1600 height=900 glError=0\n",
+    "routeQualified": true,
+    "height": [
+      329.9231,
+      330.0786
+    ],
+    "phases": {
+      "down1": {
+        "n": 330,
+        "totalMs": 3428.1933,
+        "medianMs": 9.0435,
+        "p95Ms": 17.7038,
+        "worstMs": 53.1291,
+        "fps1pctLow": 32.7406,
+        "thresholdsMs": {
+          "16.67": {
+            "count": 20,
+            "fraction": 0.0606,
+            "perMinute": 350.0386
+          },
+          "33.0": {
+            "count": 1,
+            "fraction": 0.003,
+            "perMinute": 17.5019
+          },
+          "50.0": {
+            "count": 1,
+            "fraction": 0.003,
+            "perMinute": 17.5019
+          }
+        }
+      },
+      "down2": {
+        "n": 404,
+        "totalMs": 3559.9751,
+        "medianMs": 8.3869,
+        "p95Ms": 11.6056,
+        "worstMs": 26.8781,
+        "fps1pctLow": 49.9019,
+        "thresholdsMs": {
+          "16.67": {
+            "count": 3,
+            "fraction": 0.0074,
+            "perMinute": 50.5622
+          },
+          "33.0": {
+            "count": 0,
+            "fraction": 0.0,
+            "perMinute": 0.0
+          },
+          "50.0": {
+            "count": 0,
+            "fraction": 0.0,
+            "perMinute": 0.0
+          }
+        }
+      },
+      "high1": {
+        "n": 703,
+        "totalMs": 6692.0437,
+        "medianMs": 8.4907,
+        "p95Ms": 15.3932,
+        "worstMs": 59.8495,
+        "fps1pctLow": 26.0653,
+        "thresholdsMs": {
+          "16.67": {
+            "count": 31,
+            "fraction": 0.0441,
+            "perMinute": 277.942
+          },
+          "33.0": {
+            "count": 6,
+            "fraction": 0.0085,
+            "perMinute": 53.7952
+          },
+          "50.0": {
+            "count": 1,
+            "fraction": 0.0014,
+            "perMinute": 8.9659
+          }
+        }
+      },
+      "high2": {
+        "n": 729,
+        "totalMs": 6654.658,
+        "medianMs": 8.4411,
+        "p95Ms": 12.7658,
+        "worstMs": 37.6306,
+        "fps1pctLow": 32.9464,
+        "thresholdsMs": {
+          "16.67": {
+            "count": 18,
+            "fraction": 0.0247,
+            "perMinute": 162.2923
+          },
+          "33.0": {
+            "count": 3,
+            "fraction": 0.0041,
+            "perMinute": 27.0487
+          },
+          "50.0": {
+            "count": 0,
+            "fraction": 0.0,
+            "perMinute": 0.0
+          }
+        }
+      },
+      "low1": {
+        "n": 1258,
+        "totalMs": 15765.1547,
+        "medianMs": 10.9778,
+        "p95Ms": 20.5792,
+        "worstMs": 531.8344,
+        "fps1pctLow": 12.4043,
+        "thresholdsMs": {
+          "16.67": {
+            "count": 153,
+            "fraction": 0.1216,
+            "perMinute": 582.2969
+          },
+          "33.0": {
+            "count": 16,
+            "fraction": 0.0127,
+            "perMinute": 60.8938
+          },
+          "50.0": {
+            "count": 3,
+            "fraction": 0.0024,
+            "perMinute": 11.4176
+          }
+        }
+      },
+      "low2": {
+        "n": 1620,
+        "totalMs": 16035.6134,
+        "medianMs": 8.846,
+        "p95Ms": 16.1579,
+        "worstMs": 35.9204,
+        "fps1pctLow": 35.9871,
+        "thresholdsMs": {
+          "16.67": {
+            "count": 67,
+            "fraction": 0.0414,
+            "perMinute": 250.692
+          },
+          "33.0": {
+            "count": 2,
+            "fraction": 0.0012,
+            "perMinute": 7.4833
+          },
+          "50.0": {
+            "count": 0,
+            "fraction": 0.0,
+            "perMinute": 0.0
+          }
+        }
+      },
+      "up1": {
+        "n": 415,
+        "totalMs": 4106.2379,
+        "medianMs": 8.7179,
+        "p95Ms": 15.3998,
+        "worstMs": 33.903,
+        "fps1pctLow": 33.4591,
+        "thresholdsMs": {
+          "16.67": {
+            "count": 16,
+            "fraction": 0.0386,
+            "perMinute": 233.7906
+          },
+          "33.0": {
+            "count": 2,
+            "fraction": 0.0048,
+            "perMinute": 29.2238
+          },
+          "50.0": {
+            "count": 0,
+            "fraction": 0.0,
+            "perMinute": 0.0
+          }
+        }
+      },
+      "up2": {
+        "n": 428,
+        "totalMs": 4103.2948,
+        "medianMs": 8.6334,
+        "p95Ms": 15.306,
+        "worstMs": 22.8837,
+        "fps1pctLow": 46.9943,
+        "thresholdsMs": {
+          "16.67": {
+            "count": 12,
+            "fraction": 0.028,
+            "perMinute": 175.4687
+          },
+          "33.0": {
+            "count": 0,
+            "fraction": 0.0,
+            "perMinute": 0.0
+          },
+          "50.0": {
+            "count": 0,
+            "fraction": 0.0,
+            "perMinute": 0.0
+          }
+        }
+      }
+    }
+  },
+  {
+    "run": "D:\\CodexBuilds\\radar-bench-1129\\cloud-1201\\runs\\20261201-062835-candidate-a9fba",
+    "clouds": true,
+    "photos": false,
+    "resolution": [
+      1600,
+      900
+    ],
+    "frames": {
+      "n": 5965,
+      "totalMs": 60705.9304,
+      "medianMs": 8.7644,
+      "p95Ms": 17.2694,
+      "worstMs": 335.5149,
+      "fps1pctLow": 24.6463,
+      "thresholdsMs": {
+        "16.67": {
+          "count": 338,
+          "fraction": 0.0567,
+          "perMinute": 334.0695
+        },
+        "33.0": {
+          "count": 32,
+          "fraction": 0.0054,
+          "perMinute": 31.6279
+        },
+        "50.0": {
+          "count": 3,
+          "fraction": 0.0005,
+          "perMinute": 2.9651
+        }
+      }
+    },
+    "server": {
+      "n": 1214,
+      "workTotalMs": 15217.2977,
+      "worstMs": 201.2906,
+      "over50": 24,
+      "over200": 1,
+      "over500": 0,
+      "tpsIntervals": 1213,
+      "elapsedGapMs": 60650.0807,
+      "tps": 20.0
+    },
+    "settings": {
+      "role": "candidate",
+      "seed": 742011,
+      "probe": "4004367192d6ea98c174dcccacf4935f8cc8ccaa940ddbc7589baa4602328b09",
+      "jarSha256": "3e83fce3a662404a27bdf12d356394e8752953142d7886c68eaa2153a98d0d08",
+      "templateSha256": "8799d65b99d28d9fcad407b0300e67dffd4587958c006dc56413b6a805b0382e",
+      "planeSha256": "77eb87bd2db58352258d1a674660c0ba58c30dd35d280054c0b69de6959795a2",
+      "heapMB": 10547,
+      "jfr": "off",
+      "privateDesktop": "HseFlight_94495e604560431aad402cb6cbfa9fba",
+      "viewDistance": 13,
+      "distant": 256,
+      "seedInputFiles": [
+        "level.dat"
+      ],
+      "modCount": 136,
+      "optionsSha256": "14b66711bff57d521d5358eebcffd2d8273f884ab910e67721f256e02d3666ff",
+      "dhConfigSha256": "b5b335c2a41752d8c299a89c7d22ce40e72ad937aefeead34c473806af88caeb",
+      "riderConfigSha256": "7e43d715ba5b0ee260d10eb03567efb9baf1f97aa3ac2944f4022dbf71f5be4a",
+      "options": {
+        "renderDistance": "13",
+        "simulationDistance": "6",
+        "enableVsync": "true",
+        "maxFps": "120",
+        "graphicsMode": "1",
+        "resourcePacks": "[\"vanilla\",\"pfm-asset-resources\",\"mod_resources\",\"programmer_art\",\"create:legacy_copper\"]"
+      },
+      "diagnosticLookDown": false,
+      "renderWidth": 1600,
+      "renderHeight": 900,
+      "cloudDisabled": "false",
+      "cloudPhotos": "false",
+      "companionSha": null,
+      "regime": "cold",
+      "terrainProvenance": "new seed 8799d65b99d28d9fcad407b0300e67dffd4587958c006dc56413b6a805b0382e",
+      "sparkBackgroundProfiler": false
+    },
+    "session": "result=END\nseed=742011\nstartWorldTick=34\nepochMillis=1796077848232\nmonoNanos=160913174895300\nepochBracketNanos=2400\nendEpochMillis=1796077934978\nendMonoNanos=160999920455150\nendEpochBracketNanos=900\nrows=1543\nframes=6907\napproachFreshFastTicks=195\nmeasuredFreshUnloadedTicks=456\n",
+    "cloudState": "active=true frames=6944 width=1600 height=900 glError=0\n",
+    "routeQualified": true,
+    "height": [
+      329.9231,
+      330.0784
+    ],
+    "phases": {
+      "down1": {
+        "n": 312,
+        "totalMs": 3606.4215,
+        "medianMs": 10.8679,
+        "p95Ms": 18.5159,
+        "worstMs": 26.4226,
+        "fps1pctLow": 40.2751,
+        "thresholdsMs": {
+          "16.67": {
+            "count": 33,
+            "fraction": 0.1058,
+            "perMinute": 549.0207
+          },
+          "33.0": {
+            "count": 0,
+            "fraction": 0.0,
+            "perMinute": 0.0
+          },
+          "50.0": {
+            "count": 0,
+            "fraction": 0.0,
+            "perMinute": 0.0
+          }
+        }
+      },
+      "down2": {
+        "n": 412,
+        "totalMs": 3545.814,
+        "medianMs": 8.3692,
+        "p95Ms": 11.156,
+        "worstMs": 15.5327,
+        "fps1pctLow": 72.3101,
+        "thresholdsMs": {
+          "16.67": {
+            "count": 0,
+            "fraction": 0.0,
+            "perMinute": 0.0
+          },
+          "33.0": {
+            "count": 0,
+            "fraction": 0.0,
+            "perMinute": 0.0
+          },
+          "50.0": {
+            "count": 0,
+            "fraction": 0.0,
+            "perMinute": 0.0
+          }
+        }
+      },
+      "high1": {
+        "n": 696,
+        "totalMs": 6637.4333,
+        "medianMs": 8.4459,
+        "p95Ms": 15.7534,
+        "worstMs": 49.5316,
+        "fps1pctLow": 24.7295,
+        "thresholdsMs": {
+          "16.67": {
+            "count": 29,
+            "fraction": 0.0417,
+            "perMinute": 262.1495
+          },
+          "33.0": {
+            "count": 6,
+            "fraction": 0.0086,
+            "perMinute": 54.2378
+          },
+          "50.0": {
+            "count": 0,
+            "fraction": 0.0,
+            "perMinute": 0.0
+          }
+        }
+      },
+      "high2": {
+        "n": 743,
+        "totalMs": 6655.0426,
+        "medianMs": 8.407,
+        "p95Ms": 11.584,
+        "worstMs": 48.6922,
+        "fps1pctLow": 37.6811,
+        "thresholdsMs": {
+          "16.67": {
+            "count": 11,
+            "fraction": 0.0148,
+            "perMinute": 99.1729
+          },
+          "33.0": {
+            "count": 1,
+            "fraction": 0.0013,
+            "perMinute": 9.0157
+          },
+          "50.0": {
+            "count": 0,
+            "fraction": 0.0,
+            "perMinute": 0.0
+          }
+        }
+      },
+      "low1": {
+        "n": 1283,
+        "totalMs": 15943.711,
+        "medianMs": 10.434,
+        "p95Ms": 23.4847,
+        "worstMs": 335.5149,
+        "fps1pctLow": 14.8255,
+        "thresholdsMs": {
+          "16.67": {
+            "count": 180,
+            "fraction": 0.1403,
+            "perMinute": 677.3831
+          },
+          "33.0": {
+            "count": 22,
+            "fraction": 0.0171,
+            "perMinute": 82.7913
+          },
+          "50.0": {
+            "count": 3,
+            "fraction": 0.0023,
+            "perMinute": 11.2897
+          }
+        }
+      },
+      "low2": {
+        "n": 1660,
+        "totalMs": 16026.1113,
+        "medianMs": 8.7479,
+        "p95Ms": 14.7077,
+        "worstMs": 46.3913,
+        "fps1pctLow": 36.7044,
+        "thresholdsMs": {
+          "16.67": {
+            "count": 54,
+            "fraction": 0.0325,
+            "perMinute": 202.1701
+          },
+          "33.0": {
+            "count": 2,
+            "fraction": 0.0012,
+            "perMinute": 7.4878
+          },
+          "50.0": {
+            "count": 0,
+            "fraction": 0.0,
+            "perMinute": 0.0
+          }
+        }
+      },
+      "up1": {
+        "n": 414,
+        "totalMs": 4167.5005,
+        "medianMs": 8.7466,
+        "p95Ms": 17.219,
+        "worstMs": 35.1192,
+        "fps1pctLow": 35.4797,
+        "thresholdsMs": {
+          "16.67": {
+            "count": 23,
+            "fraction": 0.0556,
+            "perMinute": 331.1337
+          },
+          "33.0": {
+            "count": 1,
+            "fraction": 0.0024,
+            "perMinute": 14.3971
+          },
+          "50.0": {
+            "count": 0,
+            "fraction": 0.0,
+            "perMinute": 0.0
+          }
+        }
+      },
+      "up2": {
+        "n": 445,
+        "totalMs": 4123.8962,
+        "medianMs": 8.4983,
+        "p95Ms": 13.7763,
+        "worstMs": 29.6181,
+        "fps1pctLow": 41.1988,
+        "thresholdsMs": {
+          "16.67": {
+            "count": 8,
+            "fraction": 0.018,
+            "perMinute": 116.3948
+          },
+          "33.0": {
+            "count": 0,
+            "fraction": 0.0,
+            "perMinute": 0.0
+          },
+          "50.0": {
+            "count": 0,
+            "fraction": 0.0,
+            "perMinute": 0.0
+          }
+        }
+      }
+    }
+  },
+  {
+    "run": "D:\\CodexBuilds\\radar-bench-1129\\cloud-1201\\runs\\20261201-063223-base-e27c4",
+    "clouds": false,
+    "photos": false,
+    "resolution": [
+      1600,
+      900
+    ],
+    "frames": {
+      "n": 6005,
+      "totalMs": 60647.6119,
+      "medianMs": 8.7803,
+      "p95Ms": 16.9235,
+      "worstMs": 92.1436,
+      "fps1pctLow": 31.3993,
+      "thresholdsMs": {
+        "16.67": {
+          "count": 316,
+          "fraction": 0.0526,
+          "perMinute": 312.6257
+        },
+        "33.0": {
+          "count": 18,
+          "fraction": 0.003,
+          "perMinute": 17.8078
+        },
+        "50.0": {
+          "count": 2,
+          "fraction": 0.0003,
+          "perMinute": 1.9786
+        }
+      }
+    },
+    "server": {
+      "n": 1213,
+      "workTotalMs": 15876.6015,
+      "worstMs": 264.5401,
+      "over50": 28,
+      "over200": 2,
+      "over500": 0,
+      "tpsIntervals": 1212,
+      "elapsedGapMs": 60600.9338,
+      "tps": 19.9997
+    },
+    "settings": {
+      "role": "base",
+      "seed": 742011,
+      "probe": "4004367192d6ea98c174dcccacf4935f8cc8ccaa940ddbc7589baa4602328b09",
+      "jarSha256": "3e83fce3a662404a27bdf12d356394e8752953142d7886c68eaa2153a98d0d08",
+      "templateSha256": "8799d65b99d28d9fcad407b0300e67dffd4587958c006dc56413b6a805b0382e",
+      "planeSha256": "77eb87bd2db58352258d1a674660c0ba58c30dd35d280054c0b69de6959795a2",
+      "heapMB": 10547,
+      "jfr": "off",
+      "privateDesktop": "HseFlight_c1868abe32f04b66b04f1890450e27c4",
+      "viewDistance": 13,
+      "distant": 256,
+      "seedInputFiles": [
+        "level.dat"
+      ],
+      "modCount": 136,
+      "optionsSha256": "14b66711bff57d521d5358eebcffd2d8273f884ab910e67721f256e02d3666ff",
+      "dhConfigSha256": "b5b335c2a41752d8c299a89c7d22ce40e72ad937aefeead34c473806af88caeb",
+      "riderConfigSha256": "7e43d715ba5b0ee260d10eb03567efb9baf1f97aa3ac2944f4022dbf71f5be4a",
+      "options": {
+        "renderDistance": "13",
+        "simulationDistance": "6",
+        "enableVsync": "true",
+        "maxFps": "120",
+        "graphicsMode": "1",
+        "resourcePacks": "[\"vanilla\",\"pfm-asset-resources\",\"mod_resources\",\"programmer_art\",\"create:legacy_copper\"]"
+      },
+      "diagnosticLookDown": false,
+      "renderWidth": 1600,
+      "renderHeight": 900,
+      "cloudDisabled": "true",
+      "cloudPhotos": "false",
+      "companionSha": null,
+      "regime": "cold",
+      "terrainProvenance": "new seed 8799d65b99d28d9fcad407b0300e67dffd4587958c006dc56413b6a805b0382e",
+      "sparkBackgroundProfiler": false
+    },
+    "session": "result=END\nseed=742011\nstartWorldTick=33\nepochMillis=1796078076888\nmonoNanos=161141830826050\nepochBracketNanos=2700\nendEpochMillis=1796078162866\nendMonoNanos=161227808920300\nendEpochBracketNanos=400\nrows=1528\nframes=6976\napproachFreshFastTicks=195\nmeasuredFreshUnloadedTicks=450\n",
+    "cloudState": "active=false frames=0 width=1600 height=900 glError=0\n",
+    "routeQualified": true,
+    "height": [
+      329.923,
+      330.0786
+    ],
+    "phases": {
+      "down1": {
+        "n": 317,
+        "totalMs": 3519.6014,
+        "medianMs": 10.4999,
+        "p95Ms": 17.7213,
+        "worstMs": 33.8052,
+        "fps1pctLow": 38.9832,
+        "thresholdsMs": {
+          "16.67": {
+            "count": 23,
+            "fraction": 0.0726,
+            "perMinute": 392.0899
+          },
+          "33.0": {
+            "count": 1,
+            "fraction": 0.0032,
+            "perMinute": 17.0474
+          },
+          "50.0": {
+            "count": 0,
+            "fraction": 0.0,
+            "perMinute": 0.0
+          }
+        }
+      },
+      "down2": {
+        "n": 404,
+        "totalMs": 3548.833,
+        "medianMs": 8.3843,
+        "p95Ms": 11.9895,
+        "worstMs": 17.6996,
+        "fps1pctLow": 62.7519,
+        "thresholdsMs": {
+          "16.67": {
+            "count": 2,
+            "fraction": 0.005,
+            "perMinute": 33.8139
+          },
+          "33.0": {
+            "count": 0,
+            "fraction": 0.0,
+            "perMinute": 0.0
+          },
+          "50.0": {
+            "count": 0,
+            "fraction": 0.0,
+            "perMinute": 0.0
+          }
+        }
+      },
+      "high1": {
+        "n": 707,
+        "totalMs": 6657.8951,
+        "medianMs": 8.4629,
+        "p95Ms": 14.7781,
+        "worstMs": 42.0995,
+        "fps1pctLow": 33.8164,
+        "thresholdsMs": {
+          "16.67": {
+            "count": 26,
+            "fraction": 0.0368,
+            "perMinute": 234.3083
+          },
+          "33.0": {
+            "count": 2,
+            "fraction": 0.0028,
+            "perMinute": 18.0237
+          },
+          "50.0": {
+            "count": 0,
+            "fraction": 0.0,
+            "perMinute": 0.0
+          }
+        }
+      },
+      "high2": {
+        "n": 747,
+        "totalMs": 6703.098,
+        "medianMs": 8.4481,
+        "p95Ms": 12.031,
+        "worstMs": 53.7526,
+        "fps1pctLow": 38.7765,
+        "thresholdsMs": {
+          "16.67": {
+            "count": 10,
+            "fraction": 0.0134,
+            "perMinute": 89.5109
+          },
+          "33.0": {
+            "count": 1,
+            "fraction": 0.0013,
+            "perMinute": 8.9511
+          },
+          "50.0": {
+            "count": 1,
+            "fraction": 0.0013,
+            "perMinute": 8.9511
+          }
+        }
+      },
+      "low1": {
+        "n": 1350,
+        "totalMs": 16028.5367,
+        "medianMs": 10.5134,
+        "p95Ms": 20.6805,
+        "worstMs": 92.1436,
+        "fps1pctLow": 25.1931,
+        "thresholdsMs": {
+          "16.67": {
+            "count": 168,
+            "fraction": 0.1244,
+            "perMinute": 628.8784
+          },
+          "33.0": {
+            "count": 10,
+            "fraction": 0.0074,
+            "perMinute": 37.4332
+          },
+          "50.0": {
+            "count": 1,
+            "fraction": 0.0007,
+            "perMinute": 3.7433
+          }
+        }
+      },
+      "low2": {
+        "n": 1681,
+        "totalMs": 16018.9112,
+        "medianMs": 8.6653,
+        "p95Ms": 13.8499,
+        "worstMs": 40.1149,
+        "fps1pctLow": 37.739,
+        "thresholdsMs": {
+          "16.67": {
+            "count": 41,
+            "fraction": 0.0244,
+            "perMinute": 153.5685
+          },
+          "33.0": {
+            "count": 1,
+            "fraction": 0.0006,
+            "perMinute": 3.7456
+          },
+          "50.0": {
+            "count": 0,
+            "fraction": 0.0,
+            "perMinute": 0.0
+          }
+        }
+      },
+      "up1": {
+        "n": 374,
+        "totalMs": 4093.8789,
+        "medianMs": 9.3338,
+        "p95Ms": 18.7752,
+        "worstMs": 37.6799,
+        "fps1pctLow": 31.3981,
+        "thresholdsMs": {
+          "16.67": {
+            "count": 34,
+            "fraction": 0.0909,
+            "perMinute": 498.3049
+          },
+          "33.0": {
+            "count": 2,
+            "fraction": 0.0053,
+            "perMinute": 29.3121
+          },
+          "50.0": {
+            "count": 0,
+            "fraction": 0.0,
+            "perMinute": 0.0
+          }
+        }
+      },
+      "up2": {
+        "n": 425,
+        "totalMs": 4076.8576,
+        "medianMs": 8.6855,
+        "p95Ms": 14.5523,
+        "worstMs": 38.6687,
+        "fps1pctLow": 39.1588,
+        "thresholdsMs": {
+          "16.67": {
+            "count": 12,
+            "fraction": 0.0282,
+            "perMinute": 176.6066
+          },
+          "33.0": {
+            "count": 1,
+            "fraction": 0.0024,
+            "perMinute": 14.7172
+          },
+          "50.0": {
+            "count": 0,
+            "fraction": 0.0,
+            "perMinute": 0.0
+          }
+        }
+      }
+    }
+  },
+  {
+    "run": "D:\\CodexBuilds\\radar-bench-1129\\cloud-1201\\runs\\20261201-063614-base-8bfae",
+    "clouds": false,
+    "photos": false,
+    "resolution": [
+      1600,
+      900
+    ],
+    "frames": {
+      "n": 6189,
+      "totalMs": 60698.4636,
+      "medianMs": 8.6585,
+      "p95Ms": 15.5852,
+      "worstMs": 97.824,
+      "fps1pctLow": 28.7612,
+      "thresholdsMs": {
+        "16.67": {
+          "count": 237,
+          "fraction": 0.0383,
+          "perMinute": 234.2728
+        },
+        "33.0": {
+          "count": 22,
+          "fraction": 0.0036,
+          "perMinute": 21.7468
+        },
+        "50.0": {
+          "count": 6,
+          "fraction": 0.001,
+          "perMinute": 5.931
+        }
+      }
+    },
+    "server": {
+      "n": 1214,
+      "workTotalMs": 15320.5171,
+      "worstMs": 225.2033,
+      "over50": 34,
+      "over200": 2,
+      "over500": 0,
+      "tpsIntervals": 1213,
+      "elapsedGapMs": 60649.4709,
+      "tps": 20.0002
+    },
+    "settings": {
+      "role": "base",
+      "seed": 742011,
+      "probe": "4004367192d6ea98c174dcccacf4935f8cc8ccaa940ddbc7589baa4602328b09",
+      "jarSha256": "3e83fce3a662404a27bdf12d356394e8752953142d7886c68eaa2153a98d0d08",
+      "templateSha256": "8799d65b99d28d9fcad407b0300e67dffd4587958c006dc56413b6a805b0382e",
+      "planeSha256": "77eb87bd2db58352258d1a674660c0ba58c30dd35d280054c0b69de6959795a2",
+      "heapMB": 10547,
+      "jfr": "off",
+      "privateDesktop": "HseFlight_5a00654d122e4141ac5c0d004b58bfae",
+      "viewDistance": 13,
+      "distant": 256,
+      "seedInputFiles": [
+        "level.dat"
+      ],
+      "modCount": 136,
+      "optionsSha256": "14b66711bff57d521d5358eebcffd2d8273f884ab910e67721f256e02d3666ff",
+      "dhConfigSha256": "b5b335c2a41752d8c299a89c7d22ce40e72ad937aefeead34c473806af88caeb",
+      "riderConfigSha256": "7e43d715ba5b0ee260d10eb03567efb9baf1f97aa3ac2944f4022dbf71f5be4a",
+      "options": {
+        "renderDistance": "13",
+        "simulationDistance": "6",
+        "enableVsync": "true",
+        "maxFps": "120",
+        "graphicsMode": "1",
+        "resourcePacks": "[\"vanilla\",\"pfm-asset-resources\",\"mod_resources\",\"programmer_art\",\"create:legacy_copper\"]"
+      },
+      "diagnosticLookDown": false,
+      "renderWidth": 1600,
+      "renderHeight": 900,
+      "cloudDisabled": "true",
+      "cloudPhotos": "false",
+      "companionSha": null,
+      "regime": "cold",
+      "terrainProvenance": "new seed 8799d65b99d28d9fcad407b0300e67dffd4587958c006dc56413b6a805b0382e",
+      "sparkBackgroundProfiler": false
+    },
+    "session": "result=END\nseed=742011\nstartWorldTick=33\nepochMillis=1796078305033\nmonoNanos=161369975565000\nepochBracketNanos=2400\nendEpochMillis=1796078391278\nendMonoNanos=161456220627300\nendEpochBracketNanos=800\nrows=1532\nframes=7139\napproachFreshFastTicks=195\nmeasuredFreshUnloadedTicks=432\n",
+    "cloudState": "active=false frames=0 width=1600 height=900 glError=0\n",
+    "routeQualified": true,
+    "height": [
+      329.9231,
+      330.0783
+    ],
+    "phases": {
+      "down1": {
+        "n": 341,
+        "totalMs": 3540.2604,
+        "medianMs": 9.0791,
+        "p95Ms": 16.0068,
+        "worstMs": 26.5247,
+        "fps1pctLow": 46.3336,
+        "thresholdsMs": {
+          "16.67": {
+            "count": 10,
+            "fraction": 0.0293,
+            "perMinute": 169.4791
+          },
+          "33.0": {
+            "count": 0,
+            "fraction": 0.0,
+            "perMinute": 0.0
+          },
+          "50.0": {
+            "count": 0,
+            "fraction": 0.0,
+            "perMinute": 0.0
+          }
+        }
+      },
+      "down2": {
+        "n": 411,
+        "totalMs": 3559.0894,
+        "medianMs": 8.3629,
+        "p95Ms": 11.201,
+        "worstMs": 19.958,
+        "fps1pctLow": 65.8966,
+        "thresholdsMs": {
+          "16.67": {
+            "count": 1,
+            "fraction": 0.0024,
+            "perMinute": 16.8582
+          },
+          "33.0": {
+            "count": 0,
+            "fraction": 0.0,
+            "perMinute": 0.0
+          },
+          "50.0": {
+            "count": 0,
+            "fraction": 0.0,
+            "perMinute": 0.0
+          }
+        }
+      },
+      "high1": {
+        "n": 723,
+        "totalMs": 6647.5798,
+        "medianMs": 8.501,
+        "p95Ms": 12.0719,
+        "worstMs": 50.8587,
+        "fps1pctLow": 28.1444,
+        "thresholdsMs": {
+          "16.67": {
+            "count": 14,
+            "fraction": 0.0194,
+            "perMinute": 126.3618
+          },
+          "33.0": {
+            "count": 4,
+            "fraction": 0.0055,
+            "perMinute": 36.1034
+          },
+          "50.0": {
+            "count": 1,
+            "fraction": 0.0014,
+            "perMinute": 9.0258
+          }
+        }
+      },
+      "high2": {
+        "n": 751,
+        "totalMs": 6649.2631,
+        "medianMs": 8.3641,
+        "p95Ms": 11.5474,
+        "worstMs": 66.9659,
+        "fps1pctLow": 41.157,
+        "thresholdsMs": {
+          "16.67": {
+            "count": 6,
+            "fraction": 0.008,
+            "perMinute": 54.1413
+          },
+          "33.0": {
+            "count": 1,
+            "fraction": 0.0013,
+            "perMinute": 9.0236
+          },
+          "50.0": {
+            "count": 1,
+            "fraction": 0.0013,
+            "perMinute": 9.0236
+          }
+        }
+      },
+      "low1": {
+        "n": 1389,
+        "totalMs": 16016.1439,
+        "medianMs": 9.9633,
+        "p95Ms": 20.4653,
+        "worstMs": 97.824,
+        "fps1pctLow": 21.469,
+        "thresholdsMs": {
+          "16.67": {
+            "count": 144,
+            "fraction": 0.1037,
+            "perMinute": 539.4557
+          },
+          "33.0": {
+            "count": 13,
+            "fraction": 0.0094,
+            "perMinute": 48.7009
+          },
+          "50.0": {
+            "count": 3,
+            "fraction": 0.0022,
+            "perMinute": 11.2387
+          }
+        }
+      },
+      "low2": {
+        "n": 1720,
+        "totalMs": 15993.804,
+        "medianMs": 8.5376,
+        "p95Ms": 13.1389,
+        "worstMs": 75.8701,
+        "fps1pctLow": 36.02,
+        "thresholdsMs": {
+          "16.67": {
+            "count": 32,
+            "fraction": 0.0186,
+            "perMinute": 120.0465
+          },
+          "33.0": {
+            "count": 2,
+            "fraction": 0.0012,
+            "perMinute": 7.5029
+          },
+          "50.0": {
+            "count": 1,
+            "fraction": 0.0006,
+            "perMinute": 3.7515
+          }
+        }
+      },
+      "up1": {
+        "n": 392,
+        "totalMs": 4146.1542,
+        "medianMs": 9.269,
+        "p95Ms": 17.6572,
+        "worstMs": 36.2899,
+        "fps1pctLow": 30.8264,
+        "thresholdsMs": {
+          "16.67": {
+            "count": 25,
+            "fraction": 0.0638,
+            "perMinute": 361.781
+          },
+          "33.0": {
+            "count": 2,
+            "fraction": 0.0051,
+            "perMinute": 28.9425
+          },
+          "50.0": {
+            "count": 0,
+            "fraction": 0.0,
+            "perMinute": 0.0
+          }
+        }
+      },
+      "up2": {
+        "n": 462,
+        "totalMs": 4146.1688,
+        "medianMs": 8.4912,
+        "p95Ms": 11.9965,
+        "worstMs": 24.6718,
+        "fps1pctLow": 46.6347,
+        "thresholdsMs": {
+          "16.67": {
+            "count": 5,
+            "fraction": 0.0108,
+            "perMinute": 72.356
+          },
+          "33.0": {
+            "count": 0,
+            "fraction": 0.0,
+            "perMinute": 0.0
+          },
+          "50.0": {
+            "count": 0,
+            "fraction": 0.0,
+            "perMinute": 0.0
+          }
+        }
+      }
+    }
+  },
+  {
+    "run": "D:\\CodexBuilds\\radar-bench-1129\\cloud-1201\\runs\\20261201-063958-candidate-40e85",
+    "clouds": true,
+    "photos": false,
+    "resolution": [
+      1600,
+      900
+    ],
+    "frames": {
+      "n": 6020,
+      "totalMs": 60698.1937,
+      "medianMs": 8.7457,
+      "p95Ms": 17.0576,
+      "worstMs": 158.8522,
+      "fps1pctLow": 26.1585,
+      "thresholdsMs": {
+        "16.67": {
+          "count": 327,
+          "fraction": 0.0543,
+          "perMinute": 323.2386
+        },
+        "33.0": {
+          "count": 31,
+          "fraction": 0.0051,
+          "perMinute": 30.6434
+        },
+        "50.0": {
+          "count": 6,
+          "fraction": 0.001,
+          "perMinute": 5.931
+        }
+      }
+    },
+    "server": {
+      "n": 1214,
+      "workTotalMs": 16003.0114,
+      "worstMs": 168.7229,
+      "over50": 38,
+      "over200": 0,
+      "over500": 0,
+      "tpsIntervals": 1213,
+      "elapsedGapMs": 60652.2448,
+      "tps": 19.9993
+    },
+    "settings": {
+      "role": "candidate",
+      "seed": 742011,
+      "probe": "4004367192d6ea98c174dcccacf4935f8cc8ccaa940ddbc7589baa4602328b09",
+      "jarSha256": "3e83fce3a662404a27bdf12d356394e8752953142d7886c68eaa2153a98d0d08",
+      "templateSha256": "8799d65b99d28d9fcad407b0300e67dffd4587958c006dc56413b6a805b0382e",
+      "planeSha256": "77eb87bd2db58352258d1a674660c0ba58c30dd35d280054c0b69de6959795a2",
+      "heapMB": 10547,
+      "jfr": "off",
+      "privateDesktop": "HseFlight_083f79ccdd1542b7b3817ac95cc40e85",
+      "viewDistance": 13,
+      "distant": 256,
+      "seedInputFiles": [
+        "level.dat"
+      ],
+      "modCount": 136,
+      "optionsSha256": "14b66711bff57d521d5358eebcffd2d8273f884ab910e67721f256e02d3666ff",
+      "dhConfigSha256": "b5b335c2a41752d8c299a89c7d22ce40e72ad937aefeead34c473806af88caeb",
+      "riderConfigSha256": "7e43d715ba5b0ee260d10eb03567efb9baf1f97aa3ac2944f4022dbf71f5be4a",
+      "options": {
+        "renderDistance": "13",
+        "simulationDistance": "6",
+        "enableVsync": "true",
+        "maxFps": "120",
+        "graphicsMode": "1",
+        "resourcePacks": "[\"vanilla\",\"pfm-asset-resources\",\"mod_resources\",\"programmer_art\",\"create:legacy_copper\"]"
+      },
+      "diagnosticLookDown": false,
+      "renderWidth": 1600,
+      "renderHeight": 900,
+      "cloudDisabled": "false",
+      "cloudPhotos": "false",
+      "companionSha": null,
+      "regime": "cold",
+      "terrainProvenance": "new seed 8799d65b99d28d9fcad407b0300e67dffd4587958c006dc56413b6a805b0382e",
+      "sparkBackgroundProfiler": false
+    },
+    "session": "result=END\nseed=742011\nstartWorldTick=34\nepochMillis=1796078529831\nmonoNanos=161594773291250\nepochBracketNanos=2300\nendEpochMillis=1796078616254\nendMonoNanos=161681197150850\nendEpochBracketNanos=900\nrows=1540\nframes=6886\napproachFreshFastTicks=195\nmeasuredFreshUnloadedTicks=462\n",
+    "cloudState": "active=true frames=6917 width=1600 height=900 glError=0\n",
+    "routeQualified": true,
+    "height": [
+      329.9231,
+      330.0782
+    ],
+    "phases": {
+      "down1": {
+        "n": 346,
+        "totalMs": 3546.5464,
+        "medianMs": 9.2603,
+        "p95Ms": 15.1141,
+        "worstMs": 35.5873,
+        "fps1pctLow": 41.0695,
+        "thresholdsMs": {
+          "16.67": {
+            "count": 11,
+            "fraction": 0.0318,
+            "perMinute": 186.0965
+          },
+          "33.0": {
+            "count": 1,
+            "fraction": 0.0029,
+            "perMinute": 16.9179
+          },
+          "50.0": {
+            "count": 0,
+            "fraction": 0.0,
+            "perMinute": 0.0
+          }
+        }
+      },
+      "down2": {
+        "n": 403,
+        "totalMs": 3546.6275,
+        "medianMs": 8.3776,
+        "p95Ms": 11.3397,
+        "worstMs": 38.2105,
+        "fps1pctLow": 44.9343,
+        "thresholdsMs": {
+          "16.67": {
+            "count": 4,
+            "fraction": 0.0099,
+            "perMinute": 67.6699
+          },
+          "33.0": {
+            "count": 1,
+            "fraction": 0.0025,
+            "perMinute": 16.9175
+          },
+          "50.0": {
+            "count": 0,
+            "fraction": 0.0,
+            "perMinute": 0.0
+          }
+        }
+      },
+      "high1": {
+        "n": 733,
+        "totalMs": 6652.9261,
+        "medianMs": 8.4368,
+        "p95Ms": 12.7021,
+        "worstMs": 40.1262,
+        "fps1pctLow": 36.3066,
+        "thresholdsMs": {
+          "16.67": {
+            "count": 16,
+            "fraction": 0.0218,
+            "perMinute": 144.2974
+          },
+          "33.0": {
+            "count": 2,
+            "fraction": 0.0027,
+            "perMinute": 18.0372
+          },
+          "50.0": {
+            "count": 0,
+            "fraction": 0.0,
+            "perMinute": 0.0
+          }
+        }
+      },
+      "high2": {
+        "n": 730,
+        "totalMs": 6701.5594,
+        "medianMs": 8.4962,
+        "p95Ms": 13.5459,
+        "worstMs": 50.9543,
+        "fps1pctLow": 31.0932,
+        "thresholdsMs": {
+          "16.67": {
+            "count": 17,
+            "fraction": 0.0233,
+            "perMinute": 152.2034
+          },
+          "33.0": {
+            "count": 3,
+            "fraction": 0.0041,
+            "perMinute": 26.8594
+          },
+          "50.0": {
+            "count": 1,
+            "fraction": 0.0014,
+            "perMinute": 8.9531
+          }
+        }
+      },
+      "low1": {
+        "n": 1244,
+        "totalMs": 15996.5873,
+        "medianMs": 10.9939,
+        "p95Ms": 23.6363,
+        "worstMs": 158.8522,
+        "fps1pctLow": 16.6055,
+        "thresholdsMs": {
+          "16.67": {
+            "count": 210,
+            "fraction": 0.1688,
+            "perMinute": 787.668
+          },
+          "33.0": {
+            "count": 24,
+            "fraction": 0.0193,
+            "perMinute": 90.0192
+          },
+          "50.0": {
+            "count": 5,
+            "fraction": 0.004,
+            "perMinute": 18.754
+          }
+        }
+      },
+      "low2": {
+        "n": 1703,
+        "totalMs": 16013.9805,
+        "medianMs": 8.6326,
+        "p95Ms": 13.5164,
+        "worstMs": 32.8212,
+        "fps1pctLow": 41.736,
+        "thresholdsMs": {
+          "16.67": {
+            "count": 40,
+            "fraction": 0.0235,
+            "perMinute": 149.869
+          },
+          "33.0": {
+            "count": 0,
+            "fraction": 0.0,
+            "perMinute": 0.0
+          },
+          "50.0": {
+            "count": 0,
+            "fraction": 0.0,
+            "perMinute": 0.0
+          }
+        }
+      },
+      "up1": {
+        "n": 416,
+        "totalMs": 4151.6479,
+        "medianMs": 8.719,
+        "p95Ms": 17.4788,
+        "worstMs": 29.854,
+        "fps1pctLow": 40.3567,
+        "thresholdsMs": {
+          "16.67": {
+            "count": 24,
+            "fraction": 0.0577,
+            "perMinute": 346.8502
+          },
+          "33.0": {
+            "count": 0,
+            "fraction": 0.0,
+            "perMinute": 0.0
+          },
+          "50.0": {
+            "count": 0,
+            "fraction": 0.0,
+            "perMinute": 0.0
+          }
+        }
+      },
+      "up2": {
+        "n": 445,
+        "totalMs": 4088.3186,
+        "medianMs": 8.4794,
+        "p95Ms": 13.048,
+        "worstMs": 26.9106,
+        "fps1pctLow": 46.761,
+        "thresholdsMs": {
+          "16.67": {
+            "count": 5,
+            "fraction": 0.0112,
+            "perMinute": 73.3798
+          },
+          "33.0": {
+            "count": 0,
+            "fraction": 0.0,
+            "perMinute": 0.0
+          },
+          "50.0": {
+            "count": 0,
+            "fraction": 0.0,
+            "perMinute": 0.0
+          }
+        }
+      }
+    }
+  }
+]

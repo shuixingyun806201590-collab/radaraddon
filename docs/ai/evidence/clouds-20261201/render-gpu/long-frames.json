@@ -1,0 +1,12 @@
+{
+  "base": {
+    "count": 14,
+    "overlapCount": 0,
+    "overlapAtLeastHalfCount": 0
+  },
+  "candidate": {
+    "count": 11,
+    "overlapCount": 1,
+    "overlapAtLeastHalfCount": 0
+  }
+}

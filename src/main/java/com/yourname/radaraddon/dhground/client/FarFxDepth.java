@@ -38,6 +38,16 @@ public final class FarFxDepth {
     }
     public static void request() { demand = 3; }
 
+    /** Clouds remain depth-tested against DH when the independent mesh switch is off. */
+    public static void captureCloudFallback(float partial) {
+        if (depth == 0 && !DhGroundMesh.on() && DhGroundMeshDh.ready(partial))
+            publish(DhGroundMeshDh.depthTex, DhGroundMeshDh.near, DhGroundMeshDh.far);
+    }
+
+    public static int texture() { return available() ? depth : 0; }
+    public static float nearPlane() { return near; }
+    public static float farPlane() { return far; }
+
     /** Legacy terrain is drawn to the main target and then clears its depth. Only copy for visible effects. */
     static void keepLegacyDepth(float n, float f) {
         if (demand == 0 || !enabled()) return;

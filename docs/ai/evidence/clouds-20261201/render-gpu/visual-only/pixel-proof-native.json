@@ -1,0 +1,66 @@
+[
+  {
+    "screenY": 828,
+    "pixels": 596,
+    "meanAlpha": 0.0,
+    "rejected": 0,
+    "sceneMin": 902.9295484864342,
+    "sceneMax": 1368.6468012664418
+  },
+  {
+    "screenY": 0,
+    "pixels": 447,
+    "meanAlpha": 0.49621266180456397,
+    "rejected": 0,
+    "sceneMin": 14000.0,
+    "sceneMax": 14000.0
+  },
+  {
+    "screenY": 827,
+    "pixels": 283,
+    "meanAlpha": 0.0,
+    "rejected": 0,
+    "sceneMin": 975.8443581504907,
+    "sceneMax": 1370.068438217954
+  },
+  {
+    "screenY": 499,
+    "pixels": 266,
+    "meanAlpha": 0.0,
+    "rejected": 0,
+    "sceneMin": 5.671538927166794,
+    "sceneMax": 10.844936002856262
+  },
+  {
+    "screenY": 687,
+    "pixels": 194,
+    "meanAlpha": 0.0,
+    "rejected": 0,
+    "sceneMin": 1213.520999394714,
+    "sceneMax": 1454.8616678600094
+  },
+  {
+    "screenY": 829,
+    "pixels": 164,
+    "meanAlpha": 0.0,
+    "rejected": 0,
+    "sceneMin": 1053.4812965253195,
+    "sceneMax": 1369.5365272662643
+  },
+  {
+    "screenY": 659,
+    "pixels": 112,
+    "meanAlpha": 0.0,
+    "rejected": 0,
+    "sceneMin": 1283.9499213952079,
+    "sceneMax": 2214.3672269595318
+  },
+  {
+    "screenY": 649,
+    "pixels": 91,
+    "meanAlpha": 0.0,
+    "rejected": 0,
+    "sceneMin": 1309.9854857753055,
+    "sceneMax": 2254.676932033718
+  }
+]

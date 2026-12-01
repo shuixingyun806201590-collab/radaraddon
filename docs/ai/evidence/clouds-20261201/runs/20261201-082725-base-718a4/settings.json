@@ -1,0 +1,40 @@
+{
+  "role": "base",
+  "seed": 742011,
+  "probe": "4004367192d6ea98c174dcccacf4935f8cc8ccaa940ddbc7589baa4602328b09",
+  "jarSha256": "94c1ef2b988c89e232f28a5eea0ad4247c4c70f2dee0d2dce30a5a1fabdb3cdd",
+  "diagnostics": "none",
+  "templateSha256": "8799d65b99d28d9fcad407b0300e67dffd4587958c006dc56413b6a805b0382e",
+  "planeSha256": "77eb87bd2db58352258d1a674660c0ba58c30dd35d280054c0b69de6959795a2",
+  "heapMB": 10547,
+  "jfr": "off",
+  "privateDesktop": "HseFlight_e71e30190e31461e891d2b7aa21718a4",
+  "viewDistance": 13,
+  "distant": 256,
+  "seedInputFiles": [
+    "level.dat"
+  ],
+  "modCount": 136,
+  "safepointLogging": true,
+  "optionsSha256": "14b66711bff57d521d5358eebcffd2d8273f884ab910e67721f256e02d3666ff",
+  "dhConfigSha256": "b5b335c2a41752d8c299a89c7d22ce40e72ad937aefeead34c473806af88caeb",
+  "riderConfigSha256": "7e43d715ba5b0ee260d10eb03567efb9baf1f97aa3ac2944f4022dbf71f5be4a",
+  "options": {
+    "renderDistance": "13",
+    "simulationDistance": "6",
+    "enableVsync": "true",
+    "maxFps": "120",
+    "graphicsMode": "1",
+    "resourcePacks": "[\"vanilla\",\"pfm-asset-resources\",\"mod_resources\",\"programmer_art\",\"create:legacy_copper\"]"
+  },
+  "diagnosticLookDown": false,
+  "renderWidth": 1600,
+  "renderHeight": 900,
+  "cloudDisabled": "true",
+  "cloudPhotos": "false",
+  "gcProfile": "production",
+  "companionSha": null,
+  "regime": "cold",
+  "terrainProvenance": "new seed 8799d65b99d28d9fcad407b0300e67dffd4587958c006dc56413b6a805b0382e",
+  "sparkBackgroundProfiler": false
+}
