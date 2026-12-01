@@ -31,7 +31,12 @@ public final class CrewCombatHud {
         var g=event.getGuiGraphics();var s=CrewGunView.status();var list=CrewWeaponsClient.list();
         var keys=Component.translatable("crew.radaraddon.weapon_keys",CrewGunKeys.WEAPONS.getTranslatedKeyMessage(),CrewGunKeys.NEXT_WEAPON.getTranslatedKeyMessage());
         if(!CrewGunView.statusFresh() || s==null || s.shipId!=ship()) {
-            panel(g,List.of(new CrewCombatLine(Component.translatable("crew.radaraddon.weapon_wait"),CrewCombatPanel.WAIT),new CrewCombatLine(keys,CrewCombatPanel.DIM)),false);return;
+            CrewCombatCards.waiting(g,keys);return;
+        }
+        if(list==null || list.ship()!=s.shipId || list.epoch()!=s.weaponEpoch) { CrewCombatCards.waiting(g,keys);return; }
+        if(g.guiWidth()>=300 && g.guiHeight()>=224) {
+            CrewCombatCards.weapon(g,s,list,Minecraft.getInstance().level.getGameTime());
+            CrewCombatCards.sensors(g,s,list,CrewRadarClient.frame(),CrewIrClient.state(),CrewArmClient.state());return;
         }
         panel(g,CrewCombatPanel.weapon(s,list,keys),false);
         panel(g,CrewCombatPanel.sensors(s,list,CrewRadarClient.frame(),CrewIrClient.state(),CrewArmClient.state(),
@@ -59,7 +64,7 @@ public final class CrewCombatHud {
     private static String clip(net.minecraft.client.gui.Font font,String text,int width) {
         return font.width(text)<=width?text:font.plainSubstrByWidth(text,Math.max(0,width-font.width("…")))+"…";
     }
-    /** Scope-specific zero/range/aim-mode footer stays below the numeric ammo tiles. */
+    /** Scope-specific zero/range/aim-mode footer stays at the lower edge, below the combat cards. */
     static void footer(GuiGraphics g,Component text,int line) {
         var mc=Minecraft.getInstance();int max=Math.max(0,(g.guiWidth()-20)/2);
         g.drawString(mc.font,mc.font.plainSubstrByWidth(text.getString(),max),6,g.guiHeight()-12-line*(mc.font.lineHeight+3),CrewCombatPanel.DIM,false);

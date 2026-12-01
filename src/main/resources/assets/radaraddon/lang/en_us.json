@@ -3776,5 +3776,17 @@
   "crew.radaraddon.combat.control.8": "Commander control",
   "crew.radaraddon.combat.charges": "Charges %s",
   "crew.radaraddon.combat.radar_state": "%s · %s",
-  "crew.radaraddon.combat.tracks": "Measured tracks %s"
+  "crew.radaraddon.combat.tracks": "Measured tracks %s",
+  "crew.radaraddon.visual.sequence": "SEQ %s/%s",
+  "crew.radaraddon.visual.salvo": "ALL %s/%s",
+  "crew.radaraddon.visual.single": "SINGLE",
+  "crew.radaraddon.visual.loaded": "LD",
+  "crew.radaraddon.visual.aimed": "AIM",
+  "crew.radaraddon.visual.motion": "RUN",
+  "crew.radaraddon.visual.ready": "RDY",
+  "crew.radaraddon.visual.primary_ammo": "PRIMARY AMMO",
+  "crew.radaraddon.visual.ammo": "AMMO",
+  "crew.radaraddon.visual.radar": "RADAR",
+  "crew.radaraddon.visual.ir": "IR",
+  "crew.radaraddon.visual.arm": "ARM"
 }

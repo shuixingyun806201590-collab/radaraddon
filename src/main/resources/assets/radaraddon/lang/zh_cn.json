@@ -3837,5 +3837,17 @@
   "crew.radaraddon.combat.control.8": "车长操纵",
   "crew.radaraddon.combat.charges": "药筒 %s",
   "crew.radaraddon.combat.radar_state": "%s · %s",
-  "crew.radaraddon.combat.tracks": "有效航迹 %s"
+  "crew.radaraddon.combat.tracks": "有效航迹 %s",
+  "crew.radaraddon.visual.sequence": "轮射 %s/%s",
+  "crew.radaraddon.visual.salvo": "齐射 %s/%s",
+  "crew.radaraddon.visual.single": "单武器",
+  "crew.radaraddon.visual.loaded": "装填",
+  "crew.radaraddon.visual.aimed": "瞄准",
+  "crew.radaraddon.visual.motion": "动作",
+  "crew.radaraddon.visual.ready": "就绪",
+  "crew.radaraddon.visual.primary_ammo": "首件弹药",
+  "crew.radaraddon.visual.ammo": "备弹",
+  "crew.radaraddon.visual.radar": "雷达",
+  "crew.radaraddon.visual.ir": "红外",
+  "crew.radaraddon.visual.arm": "反辐射"
 }
