@@ -1,0 +1,482 @@
+[
+  {
+    "role": "on-fixed",
+    "vsync": true,
+    "qualified": true,
+    "warmupSeconds": 60.0613424,
+    "overall": {
+      "n": 13684,
+      "p50Ms": 8.4225,
+      "p99Ms": 22.308554000000004,
+      "fps1pctLow": 32.616498096113105,
+      "slow33": 24,
+      "excess33Ms": 482.55910000000006,
+      "over50": 9,
+      "maxMs": 128.9331,
+      "slow33OverlappingSafepointGt3": 0,
+      "averageFps": 106.95160374668413
+    },
+    "low": {
+      "n": 4166,
+      "p50Ms": 8.51155,
+      "p99Ms": 21.902995000000033,
+      "fps1pctLow": 38.98377467452492,
+      "slow33": 2,
+      "excess33Ms": 5.223200000000006,
+      "over50": 0,
+      "maxMs": 36.756,
+      "slow33OverlappingSafepointGt3": 0,
+      "averageFps": 104.1003581826952
+    },
+    "secondTransition": {
+      "n": 6999,
+      "p50Ms": 8.4159,
+      "p99Ms": 19.95346599999998,
+      "fps1pctLow": 40.81503187304146,
+      "slow33": 6,
+      "excess33Ms": 30.725200000000015,
+      "over50": 1,
+      "maxMs": 51.9949,
+      "slow33OverlappingSafepointGt3": 0,
+      "averageFps": 109.45620902684746
+    },
+    "secondLow": {
+      "n": 2155,
+      "p50Ms": 8.4742,
+      "p99Ms": 19.619254000000005,
+      "fps1pctLow": 46.309881307774205,
+      "slow33": 0,
+      "excess33Ms": 0,
+      "over50": 0,
+      "maxMs": 25.444,
+      "slow33OverlappingSafepointGt3": 0,
+      "averageFps": 107.50840067150695
+    },
+    "phases": {
+      "down1": {
+        "n": 2057,
+        "p50Ms": 8.3619,
+        "p99Ms": 16.744812000000003,
+        "fps1pctLow": 46.334653135477005,
+        "slow33": 1,
+        "excess33Ms": 13.802600000000005,
+        "over50": 0,
+        "maxMs": 47.1026,
+        "slow33OverlappingSafepointGt3": 0,
+        "averageFps": 113.08167209695998
+      },
+      "low1": {
+        "n": 2011,
+        "p50Ms": 8.5614,
+        "p99Ms": 24.417580000000036,
+        "fps1pctLow": 35.39949510205843,
+        "slow33": 2,
+        "excess33Ms": 5.223200000000006,
+        "over50": 0,
+        "maxMs": 36.756,
+        "slow33OverlappingSafepointGt3": 0,
+        "averageFps": 100.68023290166529
+      },
+      "up1": {
+        "n": 1846,
+        "p50Ms": 8.5383,
+        "p99Ms": 30.48229499999993,
+        "fps1pctLow": 17.95313306266938,
+        "slow33": 14,
+        "excess33Ms": 432.00890000000004,
+        "over50": 8,
+        "maxMs": 128.9331,
+        "slow33OverlappingSafepointGt3": 0,
+        "averageFps": 96.47291671805617
+      },
+      "high1": {
+        "n": 771,
+        "p50Ms": 8.3527,
+        "p99Ms": 15.908649999999996,
+        "fps1pctLow": 51.9836979123347,
+        "slow33": 1,
+        "excess33Ms": 0.7992000000000061,
+        "over50": 0,
+        "maxMs": 34.0992,
+        "slow33OverlappingSafepointGt3": 0,
+        "averageFps": 115.02459460059038
+      },
+      "down2": {
+        "n": 2090,
+        "p50Ms": 8.35595,
+        "p99Ms": 15.298802000000006,
+        "fps1pctLow": 56.418641363891105,
+        "slow33": 0,
+        "excess33Ms": 0,
+        "over50": 0,
+        "maxMs": 28.4221,
+        "slow33OverlappingSafepointGt3": 0,
+        "averageFps": 115.15798620551686
+      },
+      "low2": {
+        "n": 2155,
+        "p50Ms": 8.4742,
+        "p99Ms": 19.619254000000005,
+        "fps1pctLow": 46.309881307774205,
+        "slow33": 0,
+        "excess33Ms": 0,
+        "over50": 0,
+        "maxMs": 25.444,
+        "slow33OverlappingSafepointGt3": 0,
+        "averageFps": 107.50840067150695
+      },
+      "up2": {
+        "n": 1980,
+        "p50Ms": 8.4862,
+        "p99Ms": 24.370559,
+        "fps1pctLow": 33.564142755011964,
+        "slow33": 5,
+        "excess33Ms": 27.683200000000014,
+        "over50": 1,
+        "maxMs": 51.9949,
+        "slow33OverlappingSafepointGt3": 0,
+        "averageFps": 103.9030122265141
+      },
+      "high2": {
+        "n": 774,
+        "p50Ms": 8.36515,
+        "p99Ms": 13.369859999999996,
+        "fps1pctLow": 57.48637932099963,
+        "slow33": 1,
+        "excess33Ms": 3.0420000000000016,
+        "over50": 0,
+        "maxMs": 36.342,
+        "slow33OverlappingSafepointGt3": 0,
+        "averageFps": 115.63937195510067
+      }
+    },
+    "server": {
+      "tps": 19.999879891260793,
+      "msptMean": 12.100277647518562,
+      "msptP99": 83.47738600000032
+    },
+    "maxServerTickMs": 865.8356,
+    "slowest": [
+      {
+        "nano": "200854974504300",
+        "serverTick": "2341",
+        "routeTick": "977",
+        "phase": "up1",
+        "thirdPersonMounted": "1",
+        "frameMs": "128.93310"
+      },
+      {
+        "nano": "200854708961000",
+        "serverTick": "2337",
+        "routeTick": "973",
+        "phase": "up1",
+        "thirdPersonMounted": "1",
+        "frameMs": "114.00450"
+      },
+      {
+        "nano": "200854845571200",
+        "serverTick": "2339",
+        "routeTick": "975",
+        "phase": "up1",
+        "thirdPersonMounted": "1",
+        "frameMs": "104.27340"
+      },
+      {
+        "nano": "200855167004600",
+        "serverTick": "2346",
+        "routeTick": "982",
+        "phase": "up1",
+        "thirdPersonMounted": "1",
+        "frameMs": "75.90050"
+      },
+      {
+        "nano": "200855246617300",
+        "serverTick": "2349",
+        "routeTick": "985",
+        "phase": "up1",
+        "thirdPersonMounted": "1",
+        "frameMs": "61.58140"
+      },
+      {
+        "nano": "200855034648900",
+        "serverTick": "2345",
+        "routeTick": "981",
+        "phase": "up1",
+        "thirdPersonMounted": "1",
+        "frameMs": "60.14460"
+      },
+      {
+        "nano": "200853614490700",
+        "serverTick": "2317",
+        "routeTick": "953",
+        "phase": "up1",
+        "thirdPersonMounted": "1",
+        "frameMs": "59.02020"
+      },
+      {
+        "nano": "200917095035000",
+        "serverTick": "3586",
+        "routeTick": "2222",
+        "phase": "up2",
+        "thirdPersonMounted": "1",
+        "frameMs": "51.99490"
+      },
+      {
+        "nano": "200853087929700",
+        "serverTick": "2295",
+        "routeTick": "931",
+        "phase": "up1",
+        "thirdPersonMounted": "1",
+        "frameMs": "50.56410"
+      },
+      {
+        "nano": "200817765475700",
+        "serverTick": "1600",
+        "routeTick": "236",
+        "phase": "down1",
+        "thirdPersonMounted": "1",
+        "frameMs": "47.10260"
+      }
+    ]
+  },
+  {
+    "role": "off-fixed",
+    "vsync": false,
+    "qualified": true,
+    "warmupSeconds": 60.0133705,
+    "overall": {
+      "n": 12405,
+      "p50Ms": 8.6965,
+      "p99Ms": 28.62411999999985,
+      "fps1pctLow": 27.838186642792635,
+      "slow33": 64,
+      "excess33Ms": 498.54620000000017,
+      "over50": 6,
+      "maxMs": 117.1484,
+      "slow33OverlappingSafepointGt3": 1,
+      "averageFps": 97.03082067198388
+    },
+    "low": {
+      "n": 3562,
+      "p50Ms": 9.611699999999999,
+      "p99Ms": 29.901076999999976,
+      "fps1pctLow": 29.45700672135251,
+      "slow33": 17,
+      "excess33Ms": 59.94840000000005,
+      "over50": 0,
+      "maxMs": 44.332,
+      "slow33OverlappingSafepointGt3": 0,
+      "averageFps": 89.19015050382181
+    },
+    "secondTransition": {
+      "n": 6153,
+      "p50Ms": 8.7203,
+      "p99Ms": 28.69936399999999,
+      "fps1pctLow": 27.388126460874933,
+      "slow33": 31,
+      "excess33Ms": 276.1090000000001,
+      "over50": 3,
+      "maxMs": 117.1484,
+      "slow33OverlappingSafepointGt3": 0,
+      "averageFps": 96.29750281043394
+    },
+    "secondLow": {
+      "n": 1753,
+      "p50Ms": 9.4928,
+      "p99Ms": 30.494196000000006,
+      "fps1pctLow": 28.956769634258308,
+      "slow33": 9,
+      "excess33Ms": 35.601600000000026,
+      "over50": 0,
+      "maxMs": 44.332,
+      "slow33OverlappingSafepointGt3": 0,
+      "averageFps": 87.70227450220567
+    },
+    "phases": {
+      "down1": {
+        "n": 2079,
+        "p50Ms": 8.378,
+        "p99Ms": 15.820299999999968,
+        "fps1pctLow": 52.326446259369234,
+        "slow33": 0,
+        "excess33Ms": 0,
+        "over50": 0,
+        "maxMs": 31.4515,
+        "slow33OverlappingSafepointGt3": 0,
+        "averageFps": 113.91060407565894
+      },
+      "low1": {
+        "n": 1809,
+        "p50Ms": 9.7035,
+        "p99Ms": 28.36460000000002,
+        "fps1pctLow": 30.38351512003647,
+        "slow33": 8,
+        "excess33Ms": 24.346800000000023,
+        "over50": 0,
+        "maxMs": 41.0714,
+        "slow33OverlappingSafepointGt3": 0,
+        "averageFps": 90.68093623349648
+      },
+      "up1": {
+        "n": 1679,
+        "p50Ms": 9.1377,
+        "p99Ms": 37.29935000000002,
+        "fps1pctLow": 22.613491794494973,
+        "slow33": 25,
+        "excess33Ms": 198.09040000000007,
+        "over50": 3,
+        "maxMs": 63.244,
+        "slow33OverlappingSafepointGt3": 1,
+        "averageFps": 87.87112505740015
+      },
+      "high1": {
+        "n": 685,
+        "p50Ms": 8.5092,
+        "p99Ms": 24.382623999999964,
+        "fps1pctLow": 36.711797703309934,
+        "slow33": 0,
+        "excess33Ms": 0,
+        "over50": 0,
+        "maxMs": 29.9596,
+        "slow33OverlappingSafepointGt3": 0,
+        "averageFps": 103.12398221522297
+      },
+      "down2": {
+        "n": 1919,
+        "p50Ms": 8.5041,
+        "p99Ms": 23.42452999999998,
+        "fps1pctLow": 36.47605556689353,
+        "slow33": 4,
+        "excess33Ms": 8.473200000000013,
+        "over50": 0,
+        "maxMs": 37.8152,
+        "slow33OverlappingSafepointGt3": 0,
+        "averageFps": 105.66753524389487
+      },
+      "low2": {
+        "n": 1753,
+        "p50Ms": 9.4928,
+        "p99Ms": 30.494196000000006,
+        "fps1pctLow": 28.956769634258308,
+        "slow33": 9,
+        "excess33Ms": 35.601600000000026,
+        "over50": 0,
+        "maxMs": 44.332,
+        "slow33OverlappingSafepointGt3": 0,
+        "averageFps": 87.70227450220567
+      },
+      "up2": {
+        "n": 1719,
+        "p50Ms": 8.925,
+        "p99Ms": 32.574348,
+        "fps1pctLow": 21.878345943566266,
+        "slow33": 17,
+        "excess33Ms": 224.04950000000005,
+        "over50": 3,
+        "maxMs": 117.1484,
+        "slow33OverlappingSafepointGt3": 0,
+        "averageFps": 89.99149132805292
+      },
+      "high2": {
+        "n": 762,
+        "p50Ms": 8.388649999999998,
+        "p99Ms": 14.898863999999996,
+        "fps1pctLow": 51.88868320791406,
+        "slow33": 1,
+        "excess33Ms": 7.984700000000004,
+        "over50": 0,
+        "maxMs": 41.2847,
+        "slow33OverlappingSafepointGt3": 0,
+        "averageFps": 114.67063441107126
+      }
+    },
+    "server": {
+      "tps": 19.374063901531304,
+      "msptMean": 14.90786633023819,
+      "msptP99": 95.85670799999984
+    },
+    "maxServerTickMs": 1344.1312,
+    "slowest": [
+      {
+        "nano": "201483957129700",
+        "serverTick": "3387",
+        "routeTick": "2053",
+        "phase": "up2",
+        "thirdPersonMounted": "1",
+        "frameMs": "117.14840"
+      },
+      {
+        "nano": "201427804172500",
+        "serverTick": "2317",
+        "routeTick": "983",
+        "phase": "up1",
+        "thirdPersonMounted": "1",
+        "frameMs": "63.24400"
+      },
+      {
+        "nano": "201483149831000",
+        "serverTick": "3380",
+        "routeTick": "2046",
+        "phase": "up2",
+        "thirdPersonMounted": "1",
+        "frameMs": "60.90410"
+      },
+      {
+        "nano": "201429852888000",
+        "serverTick": "2359",
+        "routeTick": "1025",
+        "phase": "up1",
+        "thirdPersonMounted": "1",
+        "frameMs": "54.96430"
+      },
+      {
+        "nano": "201425189449700",
+        "serverTick": "2265",
+        "routeTick": "931",
+        "phase": "up1",
+        "thirdPersonMounted": "1",
+        "frameMs": "54.51260"
+      },
+      {
+        "nano": "201482920786300",
+        "serverTick": "3376",
+        "routeTick": "2042",
+        "phase": "up2",
+        "thirdPersonMounted": "1",
+        "frameMs": "51.43690"
+      },
+      {
+        "nano": "201427949262900",
+        "serverTick": "2320",
+        "routeTick": "986",
+        "phase": "up1",
+        "thirdPersonMounted": "1",
+        "frameMs": "47.73690"
+      },
+      {
+        "nano": "201491546558900",
+        "serverTick": "3512",
+        "routeTick": "2178",
+        "phase": "up2",
+        "thirdPersonMounted": "1",
+        "frameMs": "47.71530"
+      },
+      {
+        "nano": "201428096027300",
+        "serverTick": "2323",
+        "routeTick": "989",
+        "phase": "up1",
+        "thirdPersonMounted": "1",
+        "frameMs": "47.34990"
+      },
+      {
+        "nano": "201483687271900",
+        "serverTick": "3385",
+        "routeTick": "2051",
+        "phase": "up2",
+        "thirdPersonMounted": "1",
+        "frameMs": "47.16690"
+      }
+    ]
+  }
+]

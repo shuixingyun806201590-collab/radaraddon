@@ -1,0 +1,5206 @@
+[
+  {
+    "role": "on-fixed",
+    "diagnosticNotPerformanceScore": false,
+    "probe": "f0ffb1cb351c58f52e109ec38766862f078c3f7a15dfbcfd514fa348b10041f1",
+    "samplerHeader": "sampling=off",
+    "samples": [],
+    "allocationStallsDuringMeasuredRoute": [
+      {
+        "logLine": 661,
+        "utc": "2026-12-01T09:36:28.141+0000",
+        "thread": "C2ME worker #3",
+        "stallMs": 29.907,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 50.5641
+      },
+      {
+        "logLine": 662,
+        "utc": "2026-12-01T09:36:28.141+0000",
+        "thread": "C2ME worker #4",
+        "stallMs": 29.51,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 50.5641
+      },
+      {
+        "logLine": 663,
+        "utc": "2026-12-01T09:36:28.141+0000",
+        "thread": "Render thread",
+        "stallMs": 27.415,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 50.5641
+      },
+      {
+        "logLine": 664,
+        "utc": "2026-12-01T09:36:28.141+0000",
+        "thread": "DH-World Gen Thread[3]",
+        "stallMs": 28.928,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 50.5641
+      },
+      {
+        "logLine": 665,
+        "utc": "2026-12-01T09:36:28.141+0000",
+        "thread": "DH-World Gen Thread[1]",
+        "stallMs": 14.715,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 50.5641
+      },
+      {
+        "logLine": 666,
+        "utc": "2026-12-01T09:36:28.141+0000",
+        "thread": "C2ME worker #2",
+        "stallMs": 32.35,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 50.5641
+      },
+      {
+        "logLine": 667,
+        "utc": "2026-12-01T09:36:28.141+0000",
+        "thread": "Server thread",
+        "stallMs": 26.787,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 50.5641
+      },
+      {
+        "logLine": 668,
+        "utc": "2026-12-01T09:36:28.141+0000",
+        "thread": "minecraft_overworld - Light",
+        "stallMs": 34.928,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 50.5641
+      },
+      {
+        "logLine": 669,
+        "utc": "2026-12-01T09:36:28.141+0000",
+        "thread": "DH-World Gen Thread[2]",
+        "stallMs": 32.103,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 50.5641
+      },
+      {
+        "logLine": 670,
+        "utc": "2026-12-01T09:36:28.141+0000",
+        "thread": "C2ME worker #1",
+        "stallMs": 30.229,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 50.5641
+      },
+      {
+        "logLine": 671,
+        "utc": "2026-12-01T09:36:28.141+0000",
+        "thread": "C2ME worker #5",
+        "stallMs": 29.644,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 50.5641
+      },
+      {
+        "logLine": 672,
+        "utc": "2026-12-01T09:36:28.152+0000",
+        "thread": "C2ME worker #4",
+        "stallMs": 0.004,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 42.0338
+      },
+      {
+        "logLine": 681,
+        "utc": "2026-12-01T09:36:28.642+0000",
+        "thread": "DH-World Gen Thread[0]",
+        "stallMs": 23.387,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 59.0202
+      },
+      {
+        "logLine": 682,
+        "utc": "2026-12-01T09:36:28.642+0000",
+        "thread": "Flywheel 6",
+        "stallMs": 26.706,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 59.0202
+      },
+      {
+        "logLine": 683,
+        "utc": "2026-12-01T09:36:28.642+0000",
+        "thread": "DH-Update Propagator Thread[2]",
+        "stallMs": 14.121,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 59.0202
+      },
+      {
+        "logLine": 684,
+        "utc": "2026-12-01T09:36:28.642+0000",
+        "thread": "DH-Update Propagate Queue [minecraft:the_nether] Thread[0]",
+        "stallMs": 15.221,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 59.0202
+      },
+      {
+        "logLine": 685,
+        "utc": "2026-12-01T09:36:28.642+0000",
+        "thread": "C2ME worker #5",
+        "stallMs": 37.2,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 59.0202
+      },
+      {
+        "logLine": 686,
+        "utc": "2026-12-01T09:36:28.642+0000",
+        "thread": "C2ME worker #1",
+        "stallMs": 36.987,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 59.0202
+      },
+      {
+        "logLine": 687,
+        "utc": "2026-12-01T09:36:28.642+0000",
+        "thread": "C2ME worker #3",
+        "stallMs": 36.853,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 59.0202
+      },
+      {
+        "logLine": 688,
+        "utc": "2026-12-01T09:36:28.642+0000",
+        "thread": "DH-World Gen Thread[2]",
+        "stallMs": 36.05,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 59.0202
+      },
+      {
+        "logLine": 689,
+        "utc": "2026-12-01T09:36:28.642+0000",
+        "thread": "C2ME worker #2",
+        "stallMs": 34.834,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 59.0202
+      },
+      {
+        "logLine": 690,
+        "utc": "2026-12-01T09:36:28.642+0000",
+        "thread": "C2ME worker #4",
+        "stallMs": 34.465,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 59.0202
+      },
+      {
+        "logLine": 691,
+        "utc": "2026-12-01T09:36:28.642+0000",
+        "thread": "DH-Update Propagate Queue [radaraddon:arena_sea] Thread[0]",
+        "stallMs": 32.826,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 59.0202
+      },
+      {
+        "logLine": 692,
+        "utc": "2026-12-01T09:36:28.642+0000",
+        "thread": "DefaultDispatcher-worker-9",
+        "stallMs": 32.293,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 59.0202
+      },
+      {
+        "logLine": 693,
+        "utc": "2026-12-01T09:36:28.642+0000",
+        "thread": "DefaultDispatcher-worker-4",
+        "stallMs": 32.261,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 59.0202
+      },
+      {
+        "logLine": 694,
+        "utc": "2026-12-01T09:36:28.642+0000",
+        "thread": "Server thread",
+        "stallMs": 28.878,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 59.0202
+      },
+      {
+        "logLine": 695,
+        "utc": "2026-12-01T09:36:28.642+0000",
+        "thread": "radaraddon-dh-ground-truth-disk",
+        "stallMs": 29.777,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 59.0202
+      },
+      {
+        "logLine": 696,
+        "utc": "2026-12-01T09:36:28.642+0000",
+        "thread": "DH-World Gen Thread[1]",
+        "stallMs": 28.523,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 59.0202
+      },
+      {
+        "logLine": 700,
+        "utc": "2026-12-01T09:36:28.656+0000",
+        "thread": "C2ME worker #4",
+        "stallMs": 5.943,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 59.0202
+      },
+      {
+        "logLine": 701,
+        "utc": "2026-12-01T09:36:28.656+0000",
+        "thread": "C2ME worker #2",
+        "stallMs": 5.602,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 59.0202
+      },
+      {
+        "logLine": 702,
+        "utc": "2026-12-01T09:36:28.656+0000",
+        "thread": "C2ME worker #1",
+        "stallMs": 6.519,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 59.0202
+      },
+      {
+        "logLine": 703,
+        "utc": "2026-12-01T09:36:28.656+0000",
+        "thread": "C2ME worker #3",
+        "stallMs": 4.166,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 59.0202
+      },
+      {
+        "logLine": 704,
+        "utc": "2026-12-01T09:36:28.656+0000",
+        "thread": "C2ME worker #5",
+        "stallMs": 3.856,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 59.0202
+      },
+      {
+        "logLine": 709,
+        "utc": "2026-12-01T09:36:28.938+0000",
+        "thread": "DH-World Gen Thread[3]",
+        "stallMs": 0.345,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 8.8667
+      },
+      {
+        "logLine": 712,
+        "utc": "2026-12-01T09:36:29.414+0000",
+        "thread": "DH-Update Propagator Thread[1]",
+        "stallMs": 18.027,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 13.0951
+      },
+      {
+        "logLine": 713,
+        "utc": "2026-12-01T09:36:29.414+0000",
+        "thread": "DH-Update Propagator Thread[2]",
+        "stallMs": 20.334,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 13.0951
+      },
+      {
+        "logLine": 714,
+        "utc": "2026-12-01T09:36:29.414+0000",
+        "thread": "DH-Update Propagator Thread[0]",
+        "stallMs": 16.003,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 13.0951
+      },
+      {
+        "logLine": 715,
+        "utc": "2026-12-01T09:36:29.414+0000",
+        "thread": "Server thread",
+        "stallMs": 13.285,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 11.7543
+      },
+      {
+        "logLine": 716,
+        "utc": "2026-12-01T09:36:29.414+0000",
+        "thread": "DH-Update Propagator Thread[3]",
+        "stallMs": 7.649,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 11.7543
+      },
+      {
+        "logLine": 717,
+        "utc": "2026-12-01T09:36:29.414+0000",
+        "thread": "AsyncParticleTicker-3",
+        "stallMs": 3.479,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 10.741
+      },
+      {
+        "logLine": 720,
+        "utc": "2026-12-01T09:36:29.716+0000",
+        "thread": "C2ME worker #1",
+        "stallMs": 45.131,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 114.0045
+      },
+      {
+        "logLine": 721,
+        "utc": "2026-12-01T09:36:29.716+0000",
+        "thread": "DH-ClientTickTimer",
+        "stallMs": 25.031,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 114.0045
+      },
+      {
+        "logLine": 722,
+        "utc": "2026-12-01T09:36:29.716+0000",
+        "thread": "C2ME worker #3",
+        "stallMs": 77.265,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 114.0045
+      },
+      {
+        "logLine": 723,
+        "utc": "2026-12-01T09:36:29.716+0000",
+        "thread": "DH-Update Propagator Thread[1]",
+        "stallMs": 78.478,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 114.0045
+      },
+      {
+        "logLine": 724,
+        "utc": "2026-12-01T09:36:29.716+0000",
+        "thread": "Server thread",
+        "stallMs": 77.1,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 114.0045
+      },
+      {
+        "logLine": 725,
+        "utc": "2026-12-01T09:36:29.716+0000",
+        "thread": "minecraft_overworld - Light",
+        "stallMs": 76.782,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 114.0045
+      },
+      {
+        "logLine": 726,
+        "utc": "2026-12-01T09:36:29.716+0000",
+        "thread": "C2ME worker #5",
+        "stallMs": 73.592,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 114.0045
+      },
+      {
+        "logLine": 727,
+        "utc": "2026-12-01T09:36:29.716+0000",
+        "thread": "DH-World Gen Thread[3]",
+        "stallMs": 72.128,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 114.0045
+      },
+      {
+        "logLine": 728,
+        "utc": "2026-12-01T09:36:29.716+0000",
+        "thread": "DH-Update Propagator Thread[3]",
+        "stallMs": 69.05,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 114.0045
+      },
+      {
+        "logLine": 729,
+        "utc": "2026-12-01T09:36:29.716+0000",
+        "thread": "DH-Update Propagate Queue [minecraft:the_nether] Thread[0]",
+        "stallMs": 69.77,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 114.0045
+      },
+      {
+        "logLine": 730,
+        "utc": "2026-12-01T09:36:29.716+0000",
+        "thread": "Render thread",
+        "stallMs": 63.747,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 114.0045
+      },
+      {
+        "logLine": 731,
+        "utc": "2026-12-01T09:36:29.716+0000",
+        "thread": "DH-World Gen Thread[0]",
+        "stallMs": 58.924,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 114.0045
+      },
+      {
+        "logLine": 732,
+        "utc": "2026-12-01T09:36:29.716+0000",
+        "thread": "Physics thread",
+        "stallMs": 55.784,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 114.0045
+      },
+      {
+        "logLine": 733,
+        "utc": "2026-12-01T09:36:29.716+0000",
+        "thread": "C2ME worker #2",
+        "stallMs": 51.081,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 114.0045
+      },
+      {
+        "logLine": 734,
+        "utc": "2026-12-01T09:36:29.716+0000",
+        "thread": "C2ME worker #4",
+        "stallMs": 49.691,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 114.0045
+      },
+      {
+        "logLine": 737,
+        "utc": "2026-12-01T09:36:29.863+0000",
+        "thread": "C2ME worker #2",
+        "stallMs": 79.434,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 104.2734
+      },
+      {
+        "logLine": 738,
+        "utc": "2026-12-01T09:36:29.863+0000",
+        "thread": "radaraddon-gps-seed",
+        "stallMs": 76.98,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 104.2734
+      },
+      {
+        "logLine": 739,
+        "utc": "2026-12-01T09:36:29.863+0000",
+        "thread": "Server thread",
+        "stallMs": 78.047,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 104.2734
+      },
+      {
+        "logLine": 740,
+        "utc": "2026-12-01T09:36:29.863+0000",
+        "thread": "DH-World Gen Queue Thread[0]",
+        "stallMs": 76.576,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 104.2734
+      },
+      {
+        "logLine": 741,
+        "utc": "2026-12-01T09:36:29.863+0000",
+        "thread": "DH-Update Propagator Thread[0]",
+        "stallMs": 73.051,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 104.2734
+      },
+      {
+        "logLine": 742,
+        "utc": "2026-12-01T09:36:29.863+0000",
+        "thread": "C2ME worker #5",
+        "stallMs": 80.376,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 104.2734
+      },
+      {
+        "logLine": 743,
+        "utc": "2026-12-01T09:36:29.863+0000",
+        "thread": "C2ME worker #4",
+        "stallMs": 80.19,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 104.2734
+      },
+      {
+        "logLine": 744,
+        "utc": "2026-12-01T09:36:29.863+0000",
+        "thread": "C2ME worker #3",
+        "stallMs": 79.904,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 104.2734
+      },
+      {
+        "logLine": 745,
+        "utc": "2026-12-01T09:36:29.863+0000",
+        "thread": "C2ME worker #1",
+        "stallMs": 79.643,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 104.2734
+      },
+      {
+        "logLine": 746,
+        "utc": "2026-12-01T09:36:29.863+0000",
+        "thread": "minecraft_overworld - Light",
+        "stallMs": 79.607,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 104.2734
+      },
+      {
+        "logLine": 747,
+        "utc": "2026-12-01T09:36:29.877+0000",
+        "thread": "AsyncParticleTicker-4",
+        "stallMs": 77.882,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 104.2734
+      },
+      {
+        "logLine": 748,
+        "utc": "2026-12-01T09:36:29.877+0000",
+        "thread": "DefaultDispatcher-worker-1",
+        "stallMs": 65.906,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 104.2734
+      },
+      {
+        "logLine": 749,
+        "utc": "2026-12-01T09:36:29.877+0000",
+        "thread": "Sound engine",
+        "stallMs": 81.743,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 104.2734
+      },
+      {
+        "logLine": 750,
+        "utc": "2026-12-01T09:36:29.877+0000",
+        "thread": "C2ME worker #1",
+        "stallMs": 6.894,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 104.2734
+      },
+      {
+        "logLine": 751,
+        "utc": "2026-12-01T09:36:29.877+0000",
+        "thread": "C2ME worker #3",
+        "stallMs": 7.042,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 104.2734
+      },
+      {
+        "logLine": 752,
+        "utc": "2026-12-01T09:36:29.877+0000",
+        "thread": "C2ME worker #2",
+        "stallMs": 6.748,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 104.2734
+      },
+      {
+        "logLine": 753,
+        "utc": "2026-12-01T09:36:29.877+0000",
+        "thread": "C2ME worker #5",
+        "stallMs": 6.586,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 104.2734
+      },
+      {
+        "logLine": 754,
+        "utc": "2026-12-01T09:36:29.877+0000",
+        "thread": "C2ME worker #4",
+        "stallMs": 6.503,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 104.2734
+      },
+      {
+        "logLine": 755,
+        "utc": "2026-12-01T09:36:29.877+0000",
+        "thread": "DH-Update Propagator Thread[0]",
+        "stallMs": 0.114,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 104.2734
+      },
+      {
+        "logLine": 756,
+        "utc": "2026-12-01T09:36:29.877+0000",
+        "thread": "radaraddon-gps-seed",
+        "stallMs": 5.112,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 104.2734
+      },
+      {
+        "logLine": 759,
+        "utc": "2026-12-01T09:36:29.879+0000",
+        "thread": "radaraddon-gps-io",
+        "stallMs": 86.86,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 104.2734
+      },
+      {
+        "logLine": 761,
+        "utc": "2026-12-01T09:36:29.880+0000",
+        "thread": "DH-World Gen Thread[3]",
+        "stallMs": 70.064,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 104.2734
+      },
+      {
+        "logLine": 764,
+        "utc": "2026-12-01T09:36:29.883+0000",
+        "thread": "DH-World Gen Thread[0]",
+        "stallMs": 80.389,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 104.2734
+      },
+      {
+        "logLine": 765,
+        "utc": "2026-12-01T09:36:29.883+0000",
+        "thread": "DH-LOD Builder Thread[0]",
+        "stallMs": 84.736,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 104.2734
+      },
+      {
+        "logLine": 769,
+        "utc": "2026-12-01T09:36:30.028+0000",
+        "thread": "Physics thread",
+        "stallMs": 100.041,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 128.9331
+      },
+      {
+        "logLine": 770,
+        "utc": "2026-12-01T09:36:30.028+0000",
+        "thread": "DH-Update Propagator Thread[2]",
+        "stallMs": 99.421,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 128.9331
+      },
+      {
+        "logLine": 771,
+        "utc": "2026-12-01T09:36:30.028+0000",
+        "thread": "AsyncParticleTicker-5",
+        "stallMs": 96.651,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 128.9331
+      },
+      {
+        "logLine": 772,
+        "utc": "2026-12-01T09:36:30.028+0000",
+        "thread": "c2me_sched",
+        "stallMs": 98.351,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 128.9331
+      },
+      {
+        "logLine": 773,
+        "utc": "2026-12-01T09:36:30.028+0000",
+        "thread": "DH-Request Module Ticker [minecraft:overworld] Thread[0]",
+        "stallMs": 94.808,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 128.9331
+      },
+      {
+        "logLine": 774,
+        "utc": "2026-12-01T09:36:30.040+0000",
+        "thread": "radaraddon-gps-seed",
+        "stallMs": 106.617,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 128.9331
+      },
+      {
+        "logLine": 775,
+        "utc": "2026-12-01T09:36:30.040+0000",
+        "thread": "radaraddon-gps-io",
+        "stallMs": 101.55,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 128.9331
+      },
+      {
+        "logLine": 776,
+        "utc": "2026-12-01T09:36:30.040+0000",
+        "thread": "Server thread",
+        "stallMs": 97.609,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 128.9331
+      },
+      {
+        "logLine": 777,
+        "utc": "2026-12-01T09:36:30.040+0000",
+        "thread": "DH-ClientTickTimer",
+        "stallMs": 49.733,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 128.9331
+      },
+      {
+        "logLine": 778,
+        "utc": "2026-12-01T09:36:30.040+0000",
+        "thread": "C2ME worker #3",
+        "stallMs": 22.71,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 128.9331
+      },
+      {
+        "logLine": 779,
+        "utc": "2026-12-01T09:36:30.040+0000",
+        "thread": "ControlCraft-ControlChairClientInput",
+        "stallMs": 101.008,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 128.9331
+      },
+      {
+        "logLine": 780,
+        "utc": "2026-12-01T09:36:30.040+0000",
+        "thread": "C2ME worker #5",
+        "stallMs": 21.675,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 128.9331
+      },
+      {
+        "logLine": 781,
+        "utc": "2026-12-01T09:36:30.040+0000",
+        "thread": "C2ME worker #2",
+        "stallMs": 22.647,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 128.9331
+      },
+      {
+        "logLine": 782,
+        "utc": "2026-12-01T09:36:30.040+0000",
+        "thread": "C2ME worker #4",
+        "stallMs": 22.626,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 128.9331
+      },
+      {
+        "logLine": 783,
+        "utc": "2026-12-01T09:36:30.040+0000",
+        "thread": "DH-Update Propagate Queue [radaraddon:activity] Thread[0]",
+        "stallMs": 44.903,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 128.9331
+      },
+      {
+        "logLine": 784,
+        "utc": "2026-12-01T09:36:30.040+0000",
+        "thread": "C2ME worker #1",
+        "stallMs": 21.359,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 128.9331
+      },
+      {
+        "logLine": 785,
+        "utc": "2026-12-01T09:36:30.040+0000",
+        "thread": "Thread-44",
+        "stallMs": 19.948,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 128.9331
+      },
+      {
+        "logLine": 786,
+        "utc": "2026-12-01T09:36:30.041+0000",
+        "thread": "DH-Update Propagator Thread[1]",
+        "stallMs": 12.801,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 128.9331
+      },
+      {
+        "logLine": 787,
+        "utc": "2026-12-01T09:36:30.041+0000",
+        "thread": "DefaultDispatcher-worker-12",
+        "stallMs": 11.1,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 128.9331
+      },
+      {
+        "logLine": 788,
+        "utc": "2026-12-01T09:36:30.041+0000",
+        "thread": "DefaultDispatcher-worker-8",
+        "stallMs": 11.112,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 128.9331
+      },
+      {
+        "logLine": 789,
+        "utc": "2026-12-01T09:36:30.041+0000",
+        "thread": "DefaultDispatcher-worker-2",
+        "stallMs": 11.114,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 128.9331
+      },
+      {
+        "logLine": 790,
+        "utc": "2026-12-01T09:36:30.041+0000",
+        "thread": "DefaultDispatcher-worker-19",
+        "stallMs": 11.115,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 128.9331
+      },
+      {
+        "logLine": 791,
+        "utc": "2026-12-01T09:36:30.041+0000",
+        "thread": "DefaultDispatcher-worker-18",
+        "stallMs": 11.128,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 128.9331
+      },
+      {
+        "logLine": 792,
+        "utc": "2026-12-01T09:36:30.041+0000",
+        "thread": "DH-Update Propagator Thread[0]",
+        "stallMs": 11.598,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 128.9331
+      },
+      {
+        "logLine": 794,
+        "utc": "2026-12-01T09:36:30.041+0000",
+        "thread": "DH-Update Propagate Queue [radaraddon:industry] Thread[0]",
+        "stallMs": 4.666,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 60.1446
+      },
+      {
+        "logLine": 795,
+        "utc": "2026-12-01T09:36:30.041+0000",
+        "thread": "AsyncParticleTicker-3",
+        "stallMs": 8.179,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 60.1446
+      },
+      {
+        "logLine": 796,
+        "utc": "2026-12-01T09:36:30.041+0000",
+        "thread": "Thread-0",
+        "stallMs": 2.587,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 60.1446
+      },
+      {
+        "logLine": 799,
+        "utc": "2026-12-01T09:36:30.042+0000",
+        "thread": "DH-Update Propagator Thread[3]",
+        "stallMs": 12.618,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 128.9331
+      },
+      {
+        "logLine": 800,
+        "utc": "2026-12-01T09:36:30.042+0000",
+        "thread": "DH-World Gen Queue Thread[0]",
+        "stallMs": 14.011,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 128.9331
+      },
+      {
+        "logLine": 802,
+        "utc": "2026-12-01T09:36:30.042+0000",
+        "thread": "DH-World Gen Thread[0]",
+        "stallMs": 75.966,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 128.9331
+      },
+      {
+        "logLine": 804,
+        "utc": "2026-12-01T09:36:30.044+0000",
+        "thread": "DH-World Gen Thread[3]",
+        "stallMs": 76.337,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 128.9331
+      },
+      {
+        "logLine": 807,
+        "utc": "2026-12-01T09:36:30.222+0000",
+        "thread": "C2ME worker #3",
+        "stallMs": 46.06,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 75.9005
+      },
+      {
+        "logLine": 808,
+        "utc": "2026-12-01T09:36:30.222+0000",
+        "thread": "DH-ClientTickTimer",
+        "stallMs": 30.176,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 75.9005
+      },
+      {
+        "logLine": 809,
+        "utc": "2026-12-01T09:36:30.222+0000",
+        "thread": "C2ME worker #4",
+        "stallMs": 49.821,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 75.9005
+      },
+      {
+        "logLine": 810,
+        "utc": "2026-12-01T09:36:30.222+0000",
+        "thread": "spark-monitoring-thread",
+        "stallMs": 1.183,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 75.9005
+      },
+      {
+        "logLine": 811,
+        "utc": "2026-12-01T09:36:30.222+0000",
+        "thread": "Common-Cleaner",
+        "stallMs": 2.288,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 75.9005
+      },
+      {
+        "logLine": 812,
+        "utc": "2026-12-01T09:36:30.222+0000",
+        "thread": "C2ME worker #5",
+        "stallMs": 44.457,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 75.9005
+      },
+      {
+        "logLine": 813,
+        "utc": "2026-12-01T09:36:30.222+0000",
+        "thread": "DH-Beacon Culling Thread[0]",
+        "stallMs": 8.205,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 75.9005
+      },
+      {
+        "logLine": 814,
+        "utc": "2026-12-01T09:36:30.222+0000",
+        "thread": "DefaultDispatcher-worker-9",
+        "stallMs": 92.659,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 75.9005
+      },
+      {
+        "logLine": 815,
+        "utc": "2026-12-01T09:36:30.222+0000",
+        "thread": "DefaultDispatcher-worker-13",
+        "stallMs": 92.658,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 75.9005
+      },
+      {
+        "logLine": 816,
+        "utc": "2026-12-01T09:36:30.222+0000",
+        "thread": "radaraddon-gps-seed",
+        "stallMs": 90.804,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 75.9005
+      },
+      {
+        "logLine": 817,
+        "utc": "2026-12-01T09:36:30.222+0000",
+        "thread": "DH-Update Propagator Thread[2]",
+        "stallMs": 80.375,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 75.9005
+      },
+      {
+        "logLine": 818,
+        "utc": "2026-12-01T09:36:30.222+0000",
+        "thread": "Server thread",
+        "stallMs": 69.236,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 75.9005
+      },
+      {
+        "logLine": 819,
+        "utc": "2026-12-01T09:36:30.222+0000",
+        "thread": "DH-Update Propagator Thread[3]",
+        "stallMs": 75.195,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 75.9005
+      },
+      {
+        "logLine": 820,
+        "utc": "2026-12-01T09:36:30.222+0000",
+        "thread": "C2ME worker #2",
+        "stallMs": 67.845,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 75.9005
+      },
+      {
+        "logLine": 821,
+        "utc": "2026-12-01T09:36:30.222+0000",
+        "thread": "C2ME worker #1",
+        "stallMs": 62.879,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 75.9005
+      },
+      {
+        "logLine": 822,
+        "utc": "2026-12-01T09:36:30.222+0000",
+        "thread": "Render thread",
+        "stallMs": 64.146,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 75.9005
+      },
+      {
+        "logLine": 823,
+        "utc": "2026-12-01T09:36:30.222+0000",
+        "thread": "DH-World Gen Thread[3]",
+        "stallMs": 62.895,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 75.9005
+      },
+      {
+        "logLine": 824,
+        "utc": "2026-12-01T09:36:30.222+0000",
+        "thread": "DH-World Gen Thread[0]",
+        "stallMs": 58.724,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 75.9005
+      }
+    ],
+    "slowestFrames": [
+      {
+        "nano": "200854974504300",
+        "serverTick": "2341",
+        "routeTick": "977",
+        "phase": "up1",
+        "thirdPersonMounted": "1",
+        "frameMs": "128.93310"
+      },
+      {
+        "nano": "200854708961000",
+        "serverTick": "2337",
+        "routeTick": "973",
+        "phase": "up1",
+        "thirdPersonMounted": "1",
+        "frameMs": "114.00450"
+      },
+      {
+        "nano": "200854845571200",
+        "serverTick": "2339",
+        "routeTick": "975",
+        "phase": "up1",
+        "thirdPersonMounted": "1",
+        "frameMs": "104.27340"
+      },
+      {
+        "nano": "200855167004600",
+        "serverTick": "2346",
+        "routeTick": "982",
+        "phase": "up1",
+        "thirdPersonMounted": "1",
+        "frameMs": "75.90050"
+      },
+      {
+        "nano": "200855246617300",
+        "serverTick": "2349",
+        "routeTick": "985",
+        "phase": "up1",
+        "thirdPersonMounted": "1",
+        "frameMs": "61.58140"
+      },
+      {
+        "nano": "200855034648900",
+        "serverTick": "2345",
+        "routeTick": "981",
+        "phase": "up1",
+        "thirdPersonMounted": "1",
+        "frameMs": "60.14460"
+      },
+      {
+        "nano": "200853614490700",
+        "serverTick": "2317",
+        "routeTick": "953",
+        "phase": "up1",
+        "thirdPersonMounted": "1",
+        "frameMs": "59.02020"
+      },
+      {
+        "nano": "200917095035000",
+        "serverTick": "3586",
+        "routeTick": "2222",
+        "phase": "up2",
+        "thirdPersonMounted": "1",
+        "frameMs": "51.99490"
+      },
+      {
+        "nano": "200853087929700",
+        "serverTick": "2295",
+        "routeTick": "931",
+        "phase": "up1",
+        "thirdPersonMounted": "1",
+        "frameMs": "50.56410"
+      },
+      {
+        "nano": "200817765475700",
+        "serverTick": "1600",
+        "routeTick": "236",
+        "phase": "down1",
+        "thirdPersonMounted": "1",
+        "frameMs": "47.10260"
+      },
+      {
+        "nano": "200857813545900",
+        "serverTick": "2401",
+        "routeTick": "1037",
+        "phase": "up1",
+        "thirdPersonMounted": "1",
+        "frameMs": "46.11710"
+      },
+      {
+        "nano": "200855669149900",
+        "serverTick": "2358",
+        "routeTick": "994",
+        "phase": "up1",
+        "thirdPersonMounted": "1",
+        "frameMs": "44.21420"
+      }
+    ],
+    "slowestServerTicks": [
+      {
+        "worldTick": "1635",
+        "phase": "down1",
+        "workMs": 865.8356
+      },
+      {
+        "worldTick": "2916",
+        "phase": "down2",
+        "workMs": 853.6403
+      },
+      {
+        "worldTick": "1694",
+        "phase": "down1",
+        "workMs": 271.3139
+      },
+      {
+        "worldTick": "1701",
+        "phase": "down1",
+        "workMs": 179.8523
+      },
+      {
+        "worldTick": "3475",
+        "phase": "up2",
+        "workMs": 174.0826
+      },
+      {
+        "worldTick": "2295",
+        "phase": "up1",
+        "workMs": 152.5838
+      },
+      {
+        "worldTick": "3025",
+        "phase": "low2",
+        "workMs": 147.908
+      },
+      {
+        "worldTick": "2962",
+        "phase": "down2",
+        "workMs": 123.1387
+      }
+    ]
+  },
+  {
+    "role": "off-fixed",
+    "diagnosticNotPerformanceScore": false,
+    "probe": "f0ffb1cb351c58f52e109ec38766862f078c3f7a15dfbcfd514fa348b10041f1",
+    "samplerHeader": "sampling=off",
+    "samples": [],
+    "allocationStallsDuringMeasuredRoute": [
+      {
+        "logLine": 1057,
+        "utc": "2026-12-01T09:46:57.946+0000",
+        "thread": "DH-World Gen Thread[0]",
+        "stallMs": 16.204,
+        "phases": [
+          "up2"
+        ],
+        "maxOverlappingFrameMs": 51.4369
+      },
+      {
+        "logLine": 1058,
+        "utc": "2026-12-01T09:46:57.946+0000",
+        "thread": "C2ME worker #2",
+        "stallMs": 17.626,
+        "phases": [
+          "up2"
+        ],
+        "maxOverlappingFrameMs": 51.4369
+      },
+      {
+        "logLine": 1059,
+        "utc": "2026-12-01T09:46:57.946+0000",
+        "thread": "C2ME worker #4",
+        "stallMs": 19.888,
+        "phases": [
+          "up2"
+        ],
+        "maxOverlappingFrameMs": 51.4369
+      },
+      {
+        "logLine": 1060,
+        "utc": "2026-12-01T09:46:57.946+0000",
+        "thread": "DefaultDispatcher-worker-14",
+        "stallMs": 13.119,
+        "phases": [
+          "up2"
+        ],
+        "maxOverlappingFrameMs": 51.4369
+      },
+      {
+        "logLine": 1061,
+        "utc": "2026-12-01T09:46:57.946+0000",
+        "thread": "Worker-Main-15",
+        "stallMs": 22.741,
+        "phases": [
+          "up2"
+        ],
+        "maxOverlappingFrameMs": 51.4369
+      },
+      {
+        "logLine": 1062,
+        "utc": "2026-12-01T09:46:57.946+0000",
+        "thread": "DH-Render Loader Thread[3]",
+        "stallMs": 15.995,
+        "phases": [
+          "up2"
+        ],
+        "maxOverlappingFrameMs": 51.4369
+      },
+      {
+        "logLine": 1063,
+        "utc": "2026-12-01T09:46:57.946+0000",
+        "thread": "C2ME worker #5",
+        "stallMs": 20.735,
+        "phases": [
+          "up2"
+        ],
+        "maxOverlappingFrameMs": 51.4369
+      },
+      {
+        "logLine": 1064,
+        "utc": "2026-12-01T09:46:57.946+0000",
+        "thread": "Server thread",
+        "stallMs": 20.492,
+        "phases": [
+          "up2"
+        ],
+        "maxOverlappingFrameMs": 51.4369
+      },
+      {
+        "logLine": 1065,
+        "utc": "2026-12-01T09:46:57.946+0000",
+        "thread": "DH-Render Loader Thread[0]",
+        "stallMs": 20.234,
+        "phases": [
+          "up2"
+        ],
+        "maxOverlappingFrameMs": 51.4369
+      },
+      {
+        "logLine": 1066,
+        "utc": "2026-12-01T09:46:57.946+0000",
+        "thread": "Render thread",
+        "stallMs": 19.307,
+        "phases": [
+          "up2"
+        ],
+        "maxOverlappingFrameMs": 51.4369
+      },
+      {
+        "logLine": 1069,
+        "utc": "2026-12-01T09:46:58.186+0000",
+        "thread": "DH-Render Loader Thread[3]",
+        "stallMs": 24.389,
+        "phases": [
+          "up2"
+        ],
+        "maxOverlappingFrameMs": 60.9041
+      },
+      {
+        "logLine": 1070,
+        "utc": "2026-12-01T09:46:58.186+0000",
+        "thread": "C2ME worker #1",
+        "stallMs": 27.918,
+        "phases": [
+          "up2"
+        ],
+        "maxOverlappingFrameMs": 60.9041
+      },
+      {
+        "logLine": 1071,
+        "utc": "2026-12-01T09:46:58.186+0000",
+        "thread": "DH-Render Loader Thread[2]",
+        "stallMs": 22.558,
+        "phases": [
+          "up2"
+        ],
+        "maxOverlappingFrameMs": 60.9041
+      },
+      {
+        "logLine": 1072,
+        "utc": "2026-12-01T09:46:58.186+0000",
+        "thread": "DH-World Gen Thread[2]",
+        "stallMs": 28.105,
+        "phases": [
+          "up2"
+        ],
+        "maxOverlappingFrameMs": 60.9041
+      },
+      {
+        "logLine": 1073,
+        "utc": "2026-12-01T09:46:58.186+0000",
+        "thread": "DH-Render Loader Thread[0]",
+        "stallMs": 31.825,
+        "phases": [
+          "up2"
+        ],
+        "maxOverlappingFrameMs": 60.9041
+      },
+      {
+        "logLine": 1074,
+        "utc": "2026-12-01T09:46:58.186+0000",
+        "thread": "Render thread",
+        "stallMs": 32.592,
+        "phases": [
+          "up2"
+        ],
+        "maxOverlappingFrameMs": 60.9041
+      },
+      {
+        "logLine": 1075,
+        "utc": "2026-12-01T09:46:58.186+0000",
+        "thread": "Physics thread",
+        "stallMs": 19.788,
+        "phases": [
+          "up2"
+        ],
+        "maxOverlappingFrameMs": 60.9041
+      },
+      {
+        "logLine": 1076,
+        "utc": "2026-12-01T09:46:58.186+0000",
+        "thread": "Server thread",
+        "stallMs": 32.757,
+        "phases": [
+          "up2"
+        ],
+        "maxOverlappingFrameMs": 60.9041
+      },
+      {
+        "logLine": 1079,
+        "utc": "2026-12-01T09:46:58.418+0000",
+        "thread": "DH-World Gen Thread[2]",
+        "stallMs": 16.913,
+        "phases": [
+          "up2"
+        ],
+        "maxOverlappingFrameMs": 23.9381
+      },
+      {
+        "logLine": 1080,
+        "utc": "2026-12-01T09:46:58.418+0000",
+        "thread": "C2ME worker #1",
+        "stallMs": 9.073,
+        "phases": [
+          "up2"
+        ],
+        "maxOverlappingFrameMs": 20.133
+      },
+      {
+        "logLine": 1081,
+        "utc": "2026-12-01T09:46:58.418+0000",
+        "thread": "Server thread",
+        "stallMs": 23.496,
+        "phases": [
+          "up2"
+        ],
+        "maxOverlappingFrameMs": 23.9381
+      },
+      {
+        "logLine": 1082,
+        "utc": "2026-12-01T09:46:58.418+0000",
+        "thread": "radaraddon-dh-ground-truth-disk",
+        "stallMs": 10.431,
+        "phases": [
+          "up2"
+        ],
+        "maxOverlappingFrameMs": 20.133
+      },
+      {
+        "logLine": 1083,
+        "utc": "2026-12-01T09:46:58.418+0000",
+        "thread": "C2ME worker #5",
+        "stallMs": 4.912,
+        "phases": [
+          "up2"
+        ],
+        "maxOverlappingFrameMs": 20.133
+      },
+      {
+        "logLine": 1084,
+        "utc": "2026-12-01T09:46:58.418+0000",
+        "thread": "pool-19-thread-1",
+        "stallMs": 25.576,
+        "phases": [
+          "up2"
+        ],
+        "maxOverlappingFrameMs": 23.9381
+      },
+      {
+        "logLine": 1085,
+        "utc": "2026-12-01T09:46:58.418+0000",
+        "thread": "DH-World Gen Thread[0]",
+        "stallMs": 23.537,
+        "phases": [
+          "up2"
+        ],
+        "maxOverlappingFrameMs": 23.9381
+      },
+      {
+        "logLine": 1088,
+        "utc": "2026-12-01T09:46:58.716+0000",
+        "thread": "C2ME worker #4",
+        "stallMs": 8.822,
+        "phases": [
+          "up2"
+        ],
+        "maxOverlappingFrameMs": 47.1669
+      },
+      {
+        "logLine": 1089,
+        "utc": "2026-12-01T09:46:58.716+0000",
+        "thread": "Physics thread",
+        "stallMs": 15.524,
+        "phases": [
+          "up2"
+        ],
+        "maxOverlappingFrameMs": 47.1669
+      },
+      {
+        "logLine": 1090,
+        "utc": "2026-12-01T09:46:58.716+0000",
+        "thread": "C2ME worker #2",
+        "stallMs": 12.437,
+        "phases": [
+          "up2"
+        ],
+        "maxOverlappingFrameMs": 47.1669
+      },
+      {
+        "logLine": 1091,
+        "utc": "2026-12-01T09:46:58.716+0000",
+        "thread": "DH-World Gen Thread[2]",
+        "stallMs": 7.846,
+        "phases": [
+          "up2"
+        ],
+        "maxOverlappingFrameMs": 47.1669
+      },
+      {
+        "logLine": 1092,
+        "utc": "2026-12-01T09:46:58.716+0000",
+        "thread": "Thread-44",
+        "stallMs": 6.965,
+        "phases": [
+          "up2"
+        ],
+        "maxOverlappingFrameMs": 47.1669
+      },
+      {
+        "logLine": 1093,
+        "utc": "2026-12-01T09:46:58.716+0000",
+        "thread": "C2ME worker #3",
+        "stallMs": 23.314,
+        "phases": [
+          "up2"
+        ],
+        "maxOverlappingFrameMs": 47.1669
+      },
+      {
+        "logLine": 1094,
+        "utc": "2026-12-01T09:46:58.717+0000",
+        "thread": "C2ME worker #5",
+        "stallMs": 21.21,
+        "phases": [
+          "up2"
+        ],
+        "maxOverlappingFrameMs": 47.1669
+      },
+      {
+        "logLine": 1095,
+        "utc": "2026-12-01T09:46:58.717+0000",
+        "thread": "DH-World Gen Thread[1]",
+        "stallMs": 18.898,
+        "phases": [
+          "up2"
+        ],
+        "maxOverlappingFrameMs": 47.1669
+      },
+      {
+        "logLine": 1096,
+        "utc": "2026-12-01T09:46:58.717+0000",
+        "thread": "Server thread",
+        "stallMs": 18.506,
+        "phases": [
+          "up2"
+        ],
+        "maxOverlappingFrameMs": 47.1669
+      },
+      {
+        "logLine": 1097,
+        "utc": "2026-12-01T09:46:58.717+0000",
+        "thread": "Flywheel 6",
+        "stallMs": 17.393,
+        "phases": [
+          "up2"
+        ],
+        "maxOverlappingFrameMs": 47.1669
+      },
+      {
+        "logLine": 1098,
+        "utc": "2026-12-01T09:46:58.717+0000",
+        "thread": "minecraft_overworld - Light",
+        "stallMs": 16.021,
+        "phases": [
+          "up2"
+        ],
+        "maxOverlappingFrameMs": 47.1669
+      },
+      {
+        "logLine": 1101,
+        "utc": "2026-12-01T09:46:58.980+0000",
+        "thread": "DH-Update Propagate Queue [minecraft:the_nether] Thread[0]",
+        "stallMs": 70.395,
+        "phases": [
+          "up2"
+        ],
+        "maxOverlappingFrameMs": 117.1484
+      },
+      {
+        "logLine": 1102,
+        "utc": "2026-12-01T09:46:58.980+0000",
+        "thread": "Thread-44",
+        "stallMs": 61.271,
+        "phases": [
+          "up2"
+        ],
+        "maxOverlappingFrameMs": 117.1484
+      },
+      {
+        "logLine": 1103,
+        "utc": "2026-12-01T09:46:58.980+0000",
+        "thread": "DefaultDispatcher-worker-17",
+        "stallMs": 94.83,
+        "phases": [
+          "up2"
+        ],
+        "maxOverlappingFrameMs": 117.1484
+      },
+      {
+        "logLine": 1104,
+        "utc": "2026-12-01T09:46:58.980+0000",
+        "thread": "pool-19-thread-1",
+        "stallMs": 59.773,
+        "phases": [
+          "up2"
+        ],
+        "maxOverlappingFrameMs": 117.1484
+      },
+      {
+        "logLine": 1105,
+        "utc": "2026-12-01T09:46:58.980+0000",
+        "thread": "Render thread",
+        "stallMs": 80.999,
+        "phases": [
+          "up2"
+        ],
+        "maxOverlappingFrameMs": 117.1484
+      },
+      {
+        "logLine": 1106,
+        "utc": "2026-12-01T09:46:58.980+0000",
+        "thread": "DH-World Gen Thread[2]",
+        "stallMs": 97.144,
+        "phases": [
+          "up2"
+        ],
+        "maxOverlappingFrameMs": 117.1484
+      },
+      {
+        "logLine": 1107,
+        "utc": "2026-12-01T09:46:58.980+0000",
+        "thread": "DH-World Gen Thread[1]",
+        "stallMs": 96.151,
+        "phases": [
+          "up2"
+        ],
+        "maxOverlappingFrameMs": 117.1484
+      },
+      {
+        "logLine": 1108,
+        "utc": "2026-12-01T09:46:58.980+0000",
+        "thread": "DH-World Gen Thread[3]",
+        "stallMs": 84.272,
+        "phases": [
+          "up2"
+        ],
+        "maxOverlappingFrameMs": 117.1484
+      },
+      {
+        "logLine": 1109,
+        "utc": "2026-12-01T09:46:58.980+0000",
+        "thread": "DefaultDispatcher-worker-4",
+        "stallMs": 94.835,
+        "phases": [
+          "up2"
+        ],
+        "maxOverlappingFrameMs": 117.1484
+      },
+      {
+        "logLine": 1110,
+        "utc": "2026-12-01T09:46:58.980+0000",
+        "thread": "DH-World Gen Thread[0]",
+        "stallMs": 80.167,
+        "phases": [
+          "up2"
+        ],
+        "maxOverlappingFrameMs": 117.1484
+      },
+      {
+        "logLine": 1111,
+        "utc": "2026-12-01T09:46:58.980+0000",
+        "thread": "Worker-Main-25",
+        "stallMs": 99.273,
+        "phases": [
+          "up2"
+        ],
+        "maxOverlappingFrameMs": 117.1484
+      },
+      {
+        "logLine": 1112,
+        "utc": "2026-12-01T09:46:58.980+0000",
+        "thread": "DH-ClientTickTimer",
+        "stallMs": 57.288,
+        "phases": [
+          "up2"
+        ],
+        "maxOverlappingFrameMs": 117.1484
+      },
+      {
+        "logLine": 1113,
+        "utc": "2026-12-01T09:46:58.980+0000",
+        "thread": "Server thread",
+        "stallMs": 97.289,
+        "phases": [
+          "up2"
+        ],
+        "maxOverlappingFrameMs": 117.1484
+      },
+      {
+        "logLine": 1182,
+        "utc": "2026-12-01T09:47:06.838+0000",
+        "thread": "C2ME worker #2",
+        "stallMs": 3.181,
+        "phases": [
+          "up2"
+        ],
+        "maxOverlappingFrameMs": 18.5297
+      },
+      {
+        "logLine": 1183,
+        "utc": "2026-12-01T09:47:06.838+0000",
+        "thread": "C2ME worker #1",
+        "stallMs": 2.519,
+        "phases": [
+          "up2"
+        ],
+        "maxOverlappingFrameMs": 18.5297
+      },
+      {
+        "logLine": 1184,
+        "utc": "2026-12-01T09:47:06.838+0000",
+        "thread": "C2ME worker #4",
+        "stallMs": 2.383,
+        "phases": [
+          "up2"
+        ],
+        "maxOverlappingFrameMs": 18.5297
+      },
+      {
+        "logLine": 1185,
+        "utc": "2026-12-01T09:47:06.847+0000",
+        "thread": "C2ME worker #1",
+        "stallMs": 0.03,
+        "phases": [
+          "up2"
+        ],
+        "maxOverlappingFrameMs": 18.5297
+      },
+      {
+        "logLine": 1224,
+        "utc": "2026-12-01T09:47:14.551+0000",
+        "thread": "DH-World Gen Thread[0]",
+        "stallMs": 25.823,
+        "phases": [
+          "up2"
+        ],
+        "maxOverlappingFrameMs": 9.8127
+      },
+      {
+        "logLine": 1225,
+        "utc": "2026-12-01T09:47:14.551+0000",
+        "thread": "DH-World Gen Thread[2]",
+        "stallMs": 25.963,
+        "phases": [
+          "up2"
+        ],
+        "maxOverlappingFrameMs": 9.8127
+      },
+      {
+        "logLine": 1226,
+        "utc": "2026-12-01T09:47:14.551+0000",
+        "thread": "DH-World Gen Thread[1]",
+        "stallMs": 26.521,
+        "phases": [
+          "up2"
+        ],
+        "maxOverlappingFrameMs": 9.8127
+      },
+      {
+        "logLine": 1227,
+        "utc": "2026-12-01T09:47:14.551+0000",
+        "thread": "DH-World Gen Thread[3]",
+        "stallMs": 25.394,
+        "phases": [
+          "up2"
+        ],
+        "maxOverlappingFrameMs": 9.8127
+      },
+      {
+        "logLine": 1228,
+        "utc": "2026-12-01T09:47:14.551+0000",
+        "thread": "DefaultDispatcher-worker-18",
+        "stallMs": 4.996,
+        "phases": [
+          "up2"
+        ],
+        "maxOverlappingFrameMs": 9.0086
+      }
+    ],
+    "slowestFrames": [
+      {
+        "nano": "201483957129700",
+        "serverTick": "3387",
+        "routeTick": "2053",
+        "phase": "up2",
+        "thirdPersonMounted": "1",
+        "frameMs": "117.14840"
+      },
+      {
+        "nano": "201427804172500",
+        "serverTick": "2317",
+        "routeTick": "983",
+        "phase": "up1",
+        "thirdPersonMounted": "1",
+        "frameMs": "63.24400"
+      },
+      {
+        "nano": "201483149831000",
+        "serverTick": "3380",
+        "routeTick": "2046",
+        "phase": "up2",
+        "thirdPersonMounted": "1",
+        "frameMs": "60.90410"
+      },
+      {
+        "nano": "201429852888000",
+        "serverTick": "2359",
+        "routeTick": "1025",
+        "phase": "up1",
+        "thirdPersonMounted": "1",
+        "frameMs": "54.96430"
+      },
+      {
+        "nano": "201425189449700",
+        "serverTick": "2265",
+        "routeTick": "931",
+        "phase": "up1",
+        "thirdPersonMounted": "1",
+        "frameMs": "54.51260"
+      },
+      {
+        "nano": "201482920786300",
+        "serverTick": "3376",
+        "routeTick": "2042",
+        "phase": "up2",
+        "thirdPersonMounted": "1",
+        "frameMs": "51.43690"
+      },
+      {
+        "nano": "201427949262900",
+        "serverTick": "2320",
+        "routeTick": "986",
+        "phase": "up1",
+        "thirdPersonMounted": "1",
+        "frameMs": "47.73690"
+      },
+      {
+        "nano": "201491546558900",
+        "serverTick": "3512",
+        "routeTick": "2178",
+        "phase": "up2",
+        "thirdPersonMounted": "1",
+        "frameMs": "47.71530"
+      },
+      {
+        "nano": "201428096027300",
+        "serverTick": "2323",
+        "routeTick": "989",
+        "phase": "up1",
+        "thirdPersonMounted": "1",
+        "frameMs": "47.34990"
+      },
+      {
+        "nano": "201483687271900",
+        "serverTick": "3385",
+        "routeTick": "2051",
+        "phase": "up2",
+        "thirdPersonMounted": "1",
+        "frameMs": "47.16690"
+      },
+      {
+        "nano": "201424831380500",
+        "serverTick": "2257",
+        "routeTick": "923",
+        "phase": "up1",
+        "thirdPersonMounted": "1",
+        "frameMs": "46.62870"
+      },
+      {
+        "nano": "201427850599300",
+        "serverTick": "2318",
+        "routeTick": "984",
+        "phase": "up1",
+        "thirdPersonMounted": "1",
+        "frameMs": "46.42680"
+      }
+    ],
+    "slowestServerTicks": [
+      {
+        "worldTick": "2896",
+        "phase": "down2",
+        "workMs": 1344.1312
+      },
+      {
+        "worldTick": "1614",
+        "phase": "down1",
+        "workMs": 368.7271
+      },
+      {
+        "worldTick": "3004",
+        "phase": "low2",
+        "workMs": 282.3549
+      },
+      {
+        "worldTick": "2284",
+        "phase": "up1",
+        "workMs": 257.1038
+      },
+      {
+        "worldTick": "2988",
+        "phase": "low2",
+        "workMs": 246.2407
+      },
+      {
+        "worldTick": "1671",
+        "phase": "down1",
+        "workMs": 228.9774
+      },
+      {
+        "worldTick": "3405",
+        "phase": "up2",
+        "workMs": 206.1208
+      },
+      {
+        "worldTick": "1675",
+        "phase": "down1",
+        "workMs": 204.6254
+      }
+    ]
+  },
+  {
+    "role": "diagnostic",
+    "diagnosticNotPerformanceScore": true,
+    "probe": "578b5d672c527d798d9dd0d1fb5710872413220941e76fa4ad6e3dff9634820a",
+    "samplerHeader": "observational=true thresholdMs=200 maxSamples=128 maxPerInterval=8 attempts=104 samples=104 maxCaptureMs=373.9353 maxSamplerLagMs=375.1606",
+    "samples": [
+      {
+        "mono": "201912974466700",
+        "t": "272.126394",
+        "frameStart": "201912557656000",
+        "tickStart": "201912687652600",
+        "frameAgeMs": "416.801",
+        "serverAgeMs": "0.000",
+        "captureMs": "5.083",
+        "samplerLagMs": "237.112",
+        "frameUnchanged": "true",
+        "tickUnchanged": "false",
+        "renderCpuNs": "151734375000",
+        "serverCpuNs": "104984375000",
+        "phase": "down2",
+        "routeTick": "1283",
+        "worldTick": "2623",
+        "north": "18841.778700775543",
+        "actualMps": "209.1109925910402",
+        "renderTop": "jdk.jfr@21.0.7/jdk.jfr.internal.JVM.retransformClasses(Native Method)",
+        "serverTop": "java.base@21.0.7/java.util.concurrent.ConcurrentLinkedQueue$Itr.<init>(ConcurrentLinkedQueue.java:761)"
+      },
+      {
+        "mono": "201913032711100",
+        "t": "272.184638",
+        "frameStart": "201912557656000",
+        "tickStart": "201912978356300",
+        "frameAgeMs": "475.053",
+        "serverAgeMs": "54.353",
+        "captureMs": "4.626",
+        "samplerLagMs": "33.252",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "151781250000",
+        "serverCpuNs": "105015625000",
+        "phase": "down2",
+        "routeTick": "1283",
+        "worldTick": "2623",
+        "north": "18841.778700775543",
+        "actualMps": "209.1109925910402",
+        "renderTop": "java.base@21.0.7/java.util.HashMap.hash(HashMap.java:338)",
+        "serverTop": "TRANSFORMER/minecraft@1.20.1/net.minecraft.world.level.CollisionGetter.m_285729_(CollisionGetter.java:101)"
+      },
+      {
+        "mono": "201913064343400",
+        "t": "272.216270",
+        "frameStart": "201912557656000",
+        "tickStart": "201912978356300",
+        "frameAgeMs": "506.684",
+        "serverAgeMs": "85.984",
+        "captureMs": "4.806",
+        "samplerLagMs": "6.631",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "151812500000",
+        "serverCpuNs": "105031250000",
+        "phase": "down2",
+        "routeTick": "1283",
+        "worldTick": "2623",
+        "north": "18841.778700775543",
+        "actualMps": "209.1109925910402",
+        "renderTop": "java.base@21.0.7/java.util.ArrayList$Itr.<init>(ArrayList.java:1041)",
+        "serverTop": "MC-BOOTSTRAP/com.google.common@31.1-jre/com.google.common.collect.UnmodifiableIterator.<init>(UnmodifiableIterator.java:38)"
+      },
+      {
+        "mono": "201913095576200",
+        "t": "272.247503",
+        "frameStart": "201912557656000",
+        "tickStart": "201912978356300",
+        "frameAgeMs": "537.917",
+        "serverAgeMs": "117.217",
+        "captureMs": "8.428",
+        "samplerLagMs": "6.232",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "151828125000",
+        "serverCpuNs": "105046875000",
+        "phase": "down2",
+        "routeTick": "1283",
+        "worldTick": "2623",
+        "north": "18841.778700775543",
+        "actualMps": "209.1109925910402",
+        "renderTop": "jdk.jfr@21.0.7/jdk.jfr.internal.JVM.beginRecording(Native Method)",
+        "serverTop": "java.base@21.0.7/java.util.concurrent.CompletableFuture.getNow(CompletableFuture.java:2134)"
+      },
+      {
+        "mono": "201913129641600",
+        "t": "272.281569",
+        "frameStart": "201912557656000",
+        "tickStart": "201912978356300",
+        "frameAgeMs": "571.982",
+        "serverAgeMs": "151.282",
+        "captureMs": "6.698",
+        "samplerLagMs": "9.065",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "151828125000",
+        "serverCpuNs": "105078125000",
+        "phase": "down2",
+        "routeTick": "1283",
+        "worldTick": "2623",
+        "north": "18841.778700775543",
+        "actualMps": "209.1109925910402",
+        "renderTop": "jdk.jfr@21.0.7/jdk.jfr.internal.JVMUpcalls.onRetransform(JVMUpcalls.java:75)",
+        "serverTop": "TRANSFORMER/minecraft@1.20.1/net.minecraft.world.entity.Entity.radaraddon$support(Entity.java:24113)"
+      },
+      {
+        "mono": "201913162990500",
+        "t": "272.314917",
+        "frameStart": "201912557656000",
+        "tickStart": "201913156377900",
+        "frameAgeMs": "605.331",
+        "serverAgeMs": "6.609",
+        "captureMs": "6.169",
+        "samplerLagMs": "8.349",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "151828125000",
+        "serverCpuNs": "105093750000",
+        "phase": "down2",
+        "routeTick": "1284",
+        "worldTick": "2624",
+        "north": "18852.21882034607",
+        "actualMps": "208.61373618979104",
+        "renderTop": "jdk.jfr@21.0.7/jdk.jfr.internal.JVM.retransformClasses(Native Method)",
+        "serverTop": "java.base@21.0.7/java.util.Optional.orElse(Optional.java:350)"
+      },
+      {
+        "mono": "201913366781600",
+        "t": "272.518709",
+        "frameStart": "201912557656000",
+        "tickStart": "201913156377900",
+        "frameAgeMs": "809.121",
+        "serverAgeMs": "210.399",
+        "captureMs": "4.400",
+        "samplerLagMs": "178.789",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "151843750000",
+        "serverCpuNs": "105109375000",
+        "phase": "down2",
+        "routeTick": "1284",
+        "worldTick": "2624",
+        "north": "18852.21882034607",
+        "actualMps": "208.61373618979104",
+        "renderTop": "TRANSFORMER/oculus@1.8.0/net.irisshaders.iris.pipeline.PipelineManager.getPipelineNullable(PipelineManager.java:52)",
+        "serverTop": "TRANSFORMER/minecraft@1.20.1/net.minecraft.world.entity.Entity.m_20256_(Entity.java:3188)"
+      },
+      {
+        "mono": "201913398309100",
+        "t": "272.550236",
+        "frameStart": "201912557656000",
+        "tickStart": "201913156377900",
+        "frameAgeMs": "840.650",
+        "serverAgeMs": "241.929",
+        "captureMs": "3.658",
+        "samplerLagMs": "6.530",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "151859375000",
+        "serverCpuNs": "105109375000",
+        "phase": "down2",
+        "routeTick": "1284",
+        "worldTick": "2624",
+        "north": "18852.21882034607",
+        "actualMps": "208.61373618979104",
+        "renderTop": "java.base@21.0.7/java.lang.StackTraceElement.initStackTraceElements(Native Method)",
+        "serverTop": "TRANSFORMER/immersiveengineering@1.20.1-10.1.0-171/blusunrize.immersiveengineering.api.wires.GlobalWireNetwork.getNetwork(GlobalWireNetwork.java:86)"
+      },
+      {
+        "mono": "201914243527500",
+        "t": "273.395454",
+        "frameStart": "201914020722800",
+        "tickStart": "201914173999500",
+        "frameAgeMs": "222.801",
+        "serverAgeMs": "69.525",
+        "captureMs": "4.864",
+        "samplerLagMs": "0.872",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "152406250000",
+        "serverCpuNs": "105703125000",
+        "phase": "down2",
+        "routeTick": "1289",
+        "worldTick": "2629",
+        "north": "19076.458634668223",
+        "actualMps": "205.9019732511498",
+        "renderTop": "java.base@21.0.7/java.lang.StringLatin1.indexOf(StringLatin1.java:236)",
+        "serverTop": "TRANSFORMER/minecraft@1.20.1/net.minecraft.server.MinecraftServer.m_6304_(MinecraftServer.java:1286)"
+      },
+      {
+        "mono": "201914274603600",
+        "t": "273.426531",
+        "frameStart": "201914020722800",
+        "tickStart": "201914264430800",
+        "frameAgeMs": "253.875",
+        "serverAgeMs": "10.167",
+        "captureMs": "3.210",
+        "samplerLagMs": "6.074",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "152421875000",
+        "serverCpuNs": "105718750000",
+        "phase": "down2",
+        "routeTick": "1290",
+        "worldTick": "2630",
+        "north": "19107.323075548273",
+        "actualMps": "206.1389660580674",
+        "renderTop": "java.base@21.0.7/java.lang.invoke.MethodType.form(MethodType.java:166)",
+        "serverTop": "TRANSFORMER/minecraft@1.20.1/net.minecraft.client.Options.m_232018_(Options.java:579)"
+      },
+      {
+        "mono": "201914304142400",
+        "t": "273.456069",
+        "frameStart": "201914020722800",
+        "tickStart": "201914264430800",
+        "frameAgeMs": "283.413",
+        "serverAgeMs": "39.705",
+        "captureMs": "4.073",
+        "samplerLagMs": "4.539",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "152437500000",
+        "serverCpuNs": "105750000000",
+        "phase": "down2",
+        "routeTick": "1290",
+        "worldTick": "2630",
+        "north": "19107.323075548273",
+        "actualMps": "206.1389660580674",
+        "renderTop": "java.base@21.0.7/java.lang.invoke.BoundMethodHandle$Species_L.speciesData(BoundMethodHandle.java:217)",
+        "serverTop": "TRANSFORMER/minecraft@1.20.1/net.minecraft.world.entity.ai.goal.WrappedGoal.m_7620_(WrappedGoal.java:79)"
+      },
+      {
+        "mono": "201914333210400",
+        "t": "273.485137",
+        "frameStart": "201914020722800",
+        "tickStart": "201914264430800",
+        "frameAgeMs": "312.484",
+        "serverAgeMs": "68.776",
+        "captureMs": "2.730",
+        "samplerLagMs": "4.071",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "152468750000",
+        "serverCpuNs": "105781250000",
+        "phase": "down2",
+        "routeTick": "1290",
+        "worldTick": "2630",
+        "north": "19107.323075548273",
+        "actualMps": "206.1389660580674",
+        "renderTop": "TRANSFORMER/embeddium@0.3.31+mc1.20.1/net.caffeinemc.mods.sodium.api.util.ColorMixer.mix(ColorMixer.java:38)",
+        "serverTop": "java.base@21.0.7/jdk.internal.misc.Unsafe.compareAndSetInt(Native Method)"
+      },
+      {
+        "mono": "201914363017100",
+        "t": "273.514944",
+        "frameStart": "201914020722800",
+        "tickStart": "201914264430800",
+        "frameAgeMs": "342.291",
+        "serverAgeMs": "0.000",
+        "captureMs": "3.068",
+        "samplerLagMs": "4.807",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "152484375000",
+        "serverCpuNs": "105812500000",
+        "phase": "down2",
+        "routeTick": "1291",
+        "worldTick": "2631",
+        "north": "19124.476537591694",
+        "actualMps": "205.99116925119645",
+        "renderTop": "TRANSFORMER/minecraft@1.20.1/com.mojang.blaze3d.platform.NativeImage.m_84982_(NativeImage.java:176)",
+        "serverTop": "TRANSFORMER/minecraft@1.20.1/net.minecraft.server.level.DistanceManager$FixedPlayerDistanceChunkTracker.m_6172_(DistanceManager.java:418)"
+      },
+      {
+        "mono": "201914392576200",
+        "t": "273.544503",
+        "frameStart": "201914020722800",
+        "tickStart": "201914392469000",
+        "frameAgeMs": "371.850",
+        "serverAgeMs": "0.104",
+        "captureMs": "6.228",
+        "samplerLagMs": "4.558",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "152515625000",
+        "serverCpuNs": "105828125000",
+        "phase": "down2",
+        "routeTick": "1291",
+        "worldTick": "2631",
+        "north": "19124.476537591694",
+        "actualMps": "205.99116925119645",
+        "renderTop": "TRANSFORMER/embeddium@0.3.31+mc1.20.1/net.caffeinemc.mods.sodium.api.util.ColorMixer.mix(ColorMixer.java:38)",
+        "serverTop": "java.base@21.0.7/java.lang.invoke.MethodHandle.type(MethodHandle.java:468)"
+      },
+      {
+        "mono": "201914424649500",
+        "t": "273.576576",
+        "frameStart": "201914020722800",
+        "tickStart": "201914392469000",
+        "frameAgeMs": "403.923",
+        "serverAgeMs": "32.177",
+        "captureMs": "3.196",
+        "samplerLagMs": "7.073",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "152546875000",
+        "serverCpuNs": "105843750000",
+        "phase": "down2",
+        "routeTick": "1291",
+        "worldTick": "2631",
+        "north": "19124.476537591694",
+        "actualMps": "205.99116925119645",
+        "renderTop": "java.base@21.0.7/jdk.internal.misc.Unsafe.getInt(Native Method)",
+        "serverTop": "java.base@21.0.7/java.lang.invoke.DirectMethodHandle.constructorMethod(DirectMethodHandle.java:494)"
+      },
+      {
+        "mono": "201914453730200",
+        "t": "273.605657",
+        "frameStart": "201914020722800",
+        "tickStart": "201914392469000",
+        "frameAgeMs": "433.004",
+        "serverAgeMs": "61.258",
+        "captureMs": "5.074",
+        "samplerLagMs": "4.081",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "152562500000",
+        "serverCpuNs": "105875000000",
+        "phase": "down2",
+        "routeTick": "1291",
+        "worldTick": "2631",
+        "north": "19124.476537591694",
+        "actualMps": "205.99116925119645",
+        "renderTop": "TRANSFORMER/minecraft@1.20.1/net.minecraft.world.level.EntityGetter.m_6443_(EntityGetter.java:27)",
+        "serverTop": "MC-BOOTSTRAP/com.google.common@31.1-jre/com.google.common.cache.LocalCache.rehash(LocalCache.java:1662)"
+      },
+      {
+        "mono": "201914893559300",
+        "t": "274.045486",
+        "frameStart": "201914692476400",
+        "tickStart": "201914885563500",
+        "frameAgeMs": "201.079",
+        "serverAgeMs": "7.992",
+        "captureMs": "5.188",
+        "samplerLagMs": "0.743",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "152875000000",
+        "serverCpuNs": "106218750000",
+        "phase": "down2",
+        "routeTick": "1296",
+        "worldTick": "2636",
+        "north": "19227.017129593594",
+        "actualMps": "204.3055711117535",
+        "renderTop": "TRANSFORMER/valkyrienskies@2.3.0-beta.10/org.valkyrienskies.core.impl.collision.o$a.a(Unknown Source)",
+        "serverTop": "java.base@21.0.7/jdk.internal.reflect.MethodHandleFieldAccessorImpl.isStatic(MethodHandleFieldAccessorImpl.java:55)"
+      },
+      {
+        "mono": "201914925637300",
+        "t": "274.077564",
+        "frameStart": "201914692476400",
+        "tickStart": "201914885563500",
+        "frameAgeMs": "233.155",
+        "serverAgeMs": "40.068",
+        "captureMs": "3.799",
+        "samplerLagMs": "7.077",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "152906250000",
+        "serverCpuNs": "106250000000",
+        "phase": "down2",
+        "routeTick": "1296",
+        "worldTick": "2636",
+        "north": "19227.017129593594",
+        "actualMps": "204.3055711117535",
+        "renderTop": "TRANSFORMER/embeddium@0.3.31+mc1.20.1/net.caffeinemc.mods.sodium.api.util.ColorMixer.mix(ColorMixer.java:38)",
+        "serverTop": "TRANSFORMER/minecraft@1.20.1/net.minecraft.world.entity.Mob.m_21564_(Mob.java:520)"
+      },
+      {
+        "mono": "201914956793800",
+        "t": "274.108721",
+        "frameStart": "201914692476400",
+        "tickStart": "201914885563500",
+        "frameAgeMs": "264.313",
+        "serverAgeMs": "71.226",
+        "captureMs": "6.155",
+        "samplerLagMs": "6.158",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "152937500000",
+        "serverCpuNs": "106281250000",
+        "phase": "down2",
+        "routeTick": "1296",
+        "worldTick": "2636",
+        "north": "19227.017129593594",
+        "actualMps": "204.3055711117535",
+        "renderTop": "TRANSFORMER/minecraft@1.20.1/net.minecraft.world.level.entity.TransientEntitySectionManager.m_157645_(TransientEntitySectionManager.java:59)",
+        "serverTop": "TRANSFORMER/util.cf6990a85d@1.1.0+cf6990a85d/org.valkyrienskies.core.util.VectorConversionsKt.horizontalLength(VectorConversions.kt:43)"
+      },
+      {
+        "mono": "201914989519400",
+        "t": "274.141446",
+        "frameStart": "201914692476400",
+        "tickStart": "201914971752900",
+        "frameAgeMs": "297.039",
+        "serverAgeMs": "17.763",
+        "captureMs": "5.335",
+        "samplerLagMs": "7.726",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "152968750000",
+        "serverCpuNs": "106312500000",
+        "phase": "down2",
+        "routeTick": "1297",
+        "worldTick": "2637",
+        "north": "19250.819849357074",
+        "actualMps": "203.90820987811037",
+        "renderTop": "java.base@21.0.7/jdk.internal.misc.Unsafe.getInt(Native Method)",
+        "serverTop": "TRANSFORMER/minecraft@1.20.1/net.minecraft.core.BlockPos.m_274561_(BlockPos.java:90)"
+      },
+      {
+        "mono": "201915022512700",
+        "t": "274.174440",
+        "frameStart": "201914692476400",
+        "tickStart": "201914971752900",
+        "frameAgeMs": "330.033",
+        "serverAgeMs": "50.756",
+        "captureMs": "3.231",
+        "samplerLagMs": "7.993",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "152984375000",
+        "serverCpuNs": "106328125000",
+        "phase": "down2",
+        "routeTick": "1297",
+        "worldTick": "2637",
+        "north": "19250.819849357074",
+        "actualMps": "203.90820987811037",
+        "renderTop": "TRANSFORMER/embeddium@0.3.31+mc1.20.1/net.caffeinemc.mods.sodium.api.util.ColorMixer.mix(ColorMixer.java:38)",
+        "serverTop": "java.base@21.0.7/java.util.concurrent.CompletableFuture.getNow(CompletableFuture.java:2134)"
+      },
+      {
+        "mono": "201915051753500",
+        "t": "274.203680",
+        "frameStart": "201914692476400",
+        "tickStart": "201914971752900",
+        "frameAgeMs": "359.274",
+        "serverAgeMs": "0.000",
+        "captureMs": "5.997",
+        "samplerLagMs": "4.241",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "153000000000",
+        "serverCpuNs": "106343750000",
+        "phase": "down2",
+        "routeTick": "1298",
+        "worldTick": "2638",
+        "north": "19267.765504354236",
+        "actualMps": "203.11999726948875",
+        "renderTop": "java.base@21.0.7/jdk.internal.misc.Unsafe.getInt(Native Method)",
+        "serverTop": "TRANSFORMER/minecraft@1.20.1/net.minecraft.server.level.ServerPlayer.m_284548_(ServerPlayer.java:1238)"
+      },
+      {
+        "mono": "201915083509200",
+        "t": "274.235436",
+        "frameStart": "201914692476400",
+        "tickStart": "201915057926500",
+        "frameAgeMs": "391.030",
+        "serverAgeMs": "25.579",
+        "captureMs": "3.933",
+        "samplerLagMs": "6.756",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "153031250000",
+        "serverCpuNs": "106359375000",
+        "phase": "down2",
+        "routeTick": "1298",
+        "worldTick": "2638",
+        "north": "19267.765504354236",
+        "actualMps": "203.11999726948875",
+        "renderTop": "java.base@21.0.7/java.lang.invoke.DirectMethodHandle.internalMemberName(DirectMethodHandle.java:327)",
+        "serverTop": "TRANSFORMER/canary@0.3.3/com.abdelaziz.canary.common.util.lock.NullLock.unlock(NullLock.java:34)"
+      },
+      {
+        "mono": "201915113041400",
+        "t": "274.264968",
+        "frameStart": "201914692476400",
+        "tickStart": "201915057926500",
+        "frameAgeMs": "420.561",
+        "serverAgeMs": "55.111",
+        "captureMs": "4.329",
+        "samplerLagMs": "4.532",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "153062500000",
+        "serverCpuNs": "106375000000",
+        "phase": "down2",
+        "routeTick": "1298",
+        "worldTick": "2638",
+        "north": "19267.765504354236",
+        "actualMps": "203.11999726948875",
+        "renderTop": "java.base@21.0.7/jdk.internal.misc.Unsafe.getInt(Native Method)",
+        "serverTop": "MC-BOOTSTRAP/it.unimi.dsi.fastutil@8.5.9/it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap$MapEntry.getValue(Long2ObjectOpenHashMap.java:563)"
+      },
+      {
+        "mono": "201915501479000",
+        "t": "274.653406",
+        "frameStart": "201915282181100",
+        "tickStart": "201915438753800",
+        "frameAgeMs": "219.295",
+        "serverAgeMs": "62.722",
+        "captureMs": "4.018",
+        "samplerLagMs": "0.551",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "153359375000",
+        "serverCpuNs": "106640625000",
+        "phase": "down2",
+        "routeTick": "1303",
+        "worldTick": "2643",
+        "north": "19361.304924457636",
+        "actualMps": "197.35687294459822",
+        "renderTop": "TRANSFORMER/embeddium@0.3.31+mc1.20.1/net.caffeinemc.mods.sodium.api.util.ColorMixer.mix(ColorMixer.java:38)",
+        "serverTop": "TRANSFORMER/radaraddon@0.1.6.9/com.yourname.radaraddon.dhground.DhGroundAsker.sentSnapshot(DhGroundAsker.java:23)"
+      },
+      {
+        "mono": "201915532420000",
+        "t": "274.684347",
+        "frameStart": "201915282181100",
+        "tickStart": "201915438753800",
+        "frameAgeMs": "250.235",
+        "serverAgeMs": "0.000",
+        "captureMs": "2.827",
+        "samplerLagMs": "5.940",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "153390625000",
+        "serverCpuNs": "106671875000",
+        "phase": "down2",
+        "routeTick": "1303",
+        "worldTick": "2643",
+        "north": "19361.304924457636",
+        "actualMps": "197.35687294459822",
+        "renderTop": "java.base@21.0.7/java.util.ArrayList.indexOfRange(ArrayList.java:298)",
+        "serverTop": "TRANSFORMER/minecraft@1.20.1/net.minecraft.util.profiling.metrics.profiling.InactiveMetricsRecorder.m_142610_(InactiveMetricsRecorder.java:28)"
+      },
+      {
+        "mono": "201915560497500",
+        "t": "274.712424",
+        "frameStart": "201915282181100",
+        "tickStart": "201915536815300",
+        "frameAgeMs": "278.313",
+        "serverAgeMs": "23.679",
+        "captureMs": "4.847",
+        "samplerLagMs": "3.078",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "153421875000",
+        "serverCpuNs": "106671875000",
+        "phase": "down2",
+        "routeTick": "1303",
+        "worldTick": "2643",
+        "north": "19361.304924457636",
+        "actualMps": "197.35687294459822",
+        "renderTop": "java.base@21.0.7/jdk.internal.misc.Unsafe.getInt(Native Method)",
+        "serverTop": "TRANSFORMER/minecraft@1.20.1/net.minecraft.world.item.ItemStack.m_41619_(ItemStack.java:192)"
+      },
+      {
+        "mono": "201915590770900",
+        "t": "274.742698",
+        "frameStart": "201915282181100",
+        "tickStart": "201915536815300",
+        "frameAgeMs": "308.584",
+        "serverAgeMs": "53.950",
+        "captureMs": "4.503",
+        "samplerLagMs": "5.271",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "153437500000",
+        "serverCpuNs": "106687500000",
+        "phase": "down2",
+        "routeTick": "1303",
+        "worldTick": "2643",
+        "north": "19361.304924457636",
+        "actualMps": "197.35687294459822",
+        "renderTop": "java.base@21.0.7/jdk.internal.misc.Unsafe.getInt(Native Method)",
+        "serverTop": "TRANSFORMER/vscontrolcraft@2.25.6/com.verr1.controlcraft.content.valkyrienskies.attachments.ExpirableControlContext.<init>(ExpirableControlContext.java:15)"
+      },
+      {
+        "mono": "201915621853300",
+        "t": "274.773780",
+        "frameStart": "201915282181100",
+        "tickStart": "201915536815300",
+        "frameAgeMs": "339.668",
+        "serverAgeMs": "85.034",
+        "captureMs": "5.222",
+        "samplerLagMs": "6.084",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "153468750000",
+        "serverCpuNs": "106703125000",
+        "phase": "down2",
+        "routeTick": "1303",
+        "worldTick": "2643",
+        "north": "19361.304924457636",
+        "actualMps": "197.35687294459822",
+        "renderTop": "java.base@21.0.7/jdk.internal.misc.Unsafe.putInt(Native Method)",
+        "serverTop": "MC-BOOTSTRAP/org.joml@1.10.5/org.joml.Vector3d.dot(Vector3d.java:2077)"
+      },
+      {
+        "mono": "201915653963200",
+        "t": "274.805890",
+        "frameStart": "201915282181100",
+        "tickStart": "201915645333800",
+        "frameAgeMs": "371.777",
+        "serverAgeMs": "8.625",
+        "captureMs": "3.756",
+        "samplerLagMs": "7.109",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "153500000000",
+        "serverCpuNs": "106703125000",
+        "phase": "down2",
+        "routeTick": "1304",
+        "worldTick": "2644",
+        "north": "19374.42306126347",
+        "actualMps": "196.23748881863906",
+        "renderTop": "TRANSFORMER/radaraddon@0.1.6.9/com.yourname.radaraddon.munition.terrain.AmmoChunkLeases.onTick(AmmoChunkLeases.java:331)",
+        "serverTop": "TRANSFORMER/create@0.5.1.j/com.simibubi.create.content.equipment.armor.DivingHelmetItem.getWornItem(DivingHelmetItem.java:66)"
+      },
+      {
+        "mono": "201915683523400",
+        "t": "274.835450",
+        "frameStart": "201915282181100",
+        "tickStart": "201915645333800",
+        "frameAgeMs": "401.338",
+        "serverAgeMs": "38.185",
+        "captureMs": "3.024",
+        "samplerLagMs": "4.560",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "153531250000",
+        "serverCpuNs": "106734375000",
+        "phase": "down2",
+        "routeTick": "1304",
+        "worldTick": "2644",
+        "north": "19374.42306126347",
+        "actualMps": "196.23748881863906",
+        "renderTop": "java.base@21.0.7/jdk.internal.misc.Unsafe.getInt(Native Method)",
+        "serverTop": "TRANSFORMER/minecraft@1.20.1/net.minecraft.world.phys.Vec3.m_82526_(Vec3.java:76)"
+      },
+      {
+        "mono": "201915713043400",
+        "t": "274.864970",
+        "frameStart": "201915282181100",
+        "tickStart": "201915645333800",
+        "frameAgeMs": "430.860",
+        "serverAgeMs": "67.707",
+        "captureMs": "2.827",
+        "samplerLagMs": "4.522",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "153562500000",
+        "serverCpuNs": "106750000000",
+        "phase": "down2",
+        "routeTick": "1304",
+        "worldTick": "2644",
+        "north": "19374.42306126347",
+        "actualMps": "196.23748881863906",
+        "renderTop": "java.base@21.0.7/jdk.internal.misc.Unsafe.putInt(Native Method)",
+        "serverTop": "java.base@21.0.7/java.lang.invoke.LambdaFormEditor.filterReturnForm(LambdaFormEditor.java:940)"
+      },
+      {
+        "mono": "201916046173400",
+        "t": "275.198100",
+        "frameStart": "201915837786200",
+        "tickStart": "201915984634400",
+        "frameAgeMs": "208.384",
+        "serverAgeMs": "61.535",
+        "captureMs": "5.958",
+        "samplerLagMs": "0.572",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "153843750000",
+        "serverCpuNs": "106968750000",
+        "phase": "down2",
+        "routeTick": "1309",
+        "worldTick": "2649",
+        "north": "19454.41299710285",
+        "actualMps": "187.8243299374824",
+        "renderTop": "java.base@21.0.7/jdk.internal.misc.Unsafe.putInt(Native Method)",
+        "serverTop": "TRANSFORMER/radaraddon@0.1.6.9/com.yourname.radaraddon.vs2.VsShipCache$CachedShip.pos(VsShipCache.java:186)"
+      },
+      {
+        "mono": "201916078241100",
+        "t": "275.230168",
+        "frameStart": "201915837786200",
+        "tickStart": "201915984634400",
+        "frameAgeMs": "240.451",
+        "serverAgeMs": "93.603",
+        "captureMs": "4.927",
+        "samplerLagMs": "7.068",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "153859375000",
+        "serverCpuNs": "107000000000",
+        "phase": "down2",
+        "routeTick": "1309",
+        "worldTick": "2649",
+        "north": "19454.41299710285",
+        "actualMps": "187.8243299374824",
+        "renderTop": "TRANSFORMER/valkyrienskies@2.3.0-beta.10/org.valkyrienskies.mod.common.VSGameUtilsKt.getShipObjectWorld(VSGameUtilsKt.java:115)",
+        "serverTop": "java.base@21.0.7/java.lang.invoke.BoundMethodHandle.rebind(BoundMethodHandle.java:93)"
+      },
+      {
+        "mono": "201916109830800",
+        "t": "275.261758",
+        "frameStart": "201915837786200",
+        "tickStart": "201915984634400",
+        "frameAgeMs": "272.040",
+        "serverAgeMs": "0.000",
+        "captureMs": "9.078",
+        "samplerLagMs": "6.588",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "153890625000",
+        "serverCpuNs": "107000000000",
+        "phase": "down2",
+        "routeTick": "1310",
+        "worldTick": "2650",
+        "north": "19466.869174279578",
+        "actualMps": "186.1990155157464",
+        "renderTop": "java.base@21.0.7/jdk.internal.misc.Unsafe.getInt(Native Method)",
+        "serverTop": "java.base@21.0.7/jdk.internal.misc.Unsafe.getIntVolatile(Native Method)"
+      },
+      {
+        "mono": "201916145651700",
+        "t": "275.297579",
+        "frameStart": "201915837786200",
+        "tickStart": "201916121035300",
+        "frameAgeMs": "307.862",
+        "serverAgeMs": "24.613",
+        "captureMs": "4.101",
+        "samplerLagMs": "10.822",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "153921875000",
+        "serverCpuNs": "107046875000",
+        "phase": "down2",
+        "routeTick": "1310",
+        "worldTick": "2650",
+        "north": "19466.869174279578",
+        "actualMps": "186.1990155157464",
+        "renderTop": "TRANSFORMER/embeddium@0.3.31+mc1.20.1/net.caffeinemc.mods.sodium.api.util.ColorMixer.mix(ColorMixer.java:38)",
+        "serverTop": "java.base@21.0.7/java.util.EnumMap.containsKey(EnumMap.java:222)"
+      },
+      {
+        "mono": "201916175705800",
+        "t": "275.327633",
+        "frameStart": "201915837786200",
+        "tickStart": "201916121035300",
+        "frameAgeMs": "337.914",
+        "serverAgeMs": "54.664",
+        "captureMs": "3.645",
+        "samplerLagMs": "5.052",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "153953125000",
+        "serverCpuNs": "107062500000",
+        "phase": "down2",
+        "routeTick": "1310",
+        "worldTick": "2650",
+        "north": "19466.869174279578",
+        "actualMps": "186.1990155157464",
+        "renderTop": "LAYER PLUGIN/thedarkcolour.kotlinforforge@4.11.0-all/kotlin.jvm.internal.Intrinsics.checkNotNullParameter(Intrinsics.java:133)",
+        "serverTop": "MC-BOOTSTRAP/org.spongepowered.mixin/org.spongepowered.asm.mixin.injection.callback.CallbackInfo.<init>(CallbackInfo.java:64)"
+      },
+      {
+        "mono": "201916205771200",
+        "t": "275.357698",
+        "frameStart": "201915837786200",
+        "tickStart": "201916121035300",
+        "frameAgeMs": "367.982",
+        "serverAgeMs": "0.000",
+        "captureMs": "5.549",
+        "samplerLagMs": "5.069",
+        "frameUnchanged": "true",
+        "tickUnchanged": "false",
+        "renderCpuNs": "153968750000",
+        "serverCpuNs": "107093750000",
+        "phase": "down2",
+        "routeTick": "1311",
+        "worldTick": "2651",
+        "north": "19485.34436156046",
+        "actualMps": "183.39515459519723",
+        "renderTop": "java.base@21.0.7/jdk.internal.misc.Unsafe.putInt(Native Method)",
+        "serverTop": "java.base@21.0.7/java.lang.invoke.LambdaForm.uncustomize(LambdaForm.java:476)"
+      },
+      {
+        "mono": "201916238418600",
+        "t": "275.390346",
+        "frameStart": "201915837786200",
+        "tickStart": "201916206258400",
+        "frameAgeMs": "400.627",
+        "serverAgeMs": "32.155",
+        "captureMs": "6.876",
+        "samplerLagMs": "7.645",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "153968750000",
+        "serverCpuNs": "107125000000",
+        "phase": "down2",
+        "routeTick": "1311",
+        "worldTick": "2651",
+        "north": "19485.34436156046",
+        "actualMps": "183.39515459519723",
+        "renderTop": "MC-BOOTSTRAP/org.lwjgl.opengl@3.3.1+7/org.lwjgl.opengl.GL11C.nglTexSubImage2D(Native Method)",
+        "serverTop": "MC-BOOTSTRAP/it.unimi.dsi.fastutil@8.5.9/it.unimi.dsi.fastutil.longs.LongAVLTreeSet.locateKey(LongAVLTreeSet.java:244)"
+      },
+      {
+        "mono": "201916271948800",
+        "t": "275.423876",
+        "frameStart": "201915837786200",
+        "tickStart": "201916206258400",
+        "frameAgeMs": "434.158",
+        "serverAgeMs": "0.000",
+        "captureMs": "6.420",
+        "samplerLagMs": "8.531",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "154000000000",
+        "serverCpuNs": "107140625000",
+        "phase": "down2",
+        "routeTick": "1312",
+        "worldTick": "2652",
+        "north": "19506.52174319988",
+        "actualMps": "179.86645368364563",
+        "renderTop": "MC-BOOTSTRAP/org.joml@1.10.5/org.joml.Vector3d.<init>(Vector3d.java:63)",
+        "serverTop": "java.base@21.0.7/java.util.LinkedHashMap$LinkedEntryIterator.next(LinkedHashMap.java:1058)"
+      },
+      {
+        "mono": "201916660551800",
+        "t": "275.812479",
+        "frameStart": "201916443647200",
+        "tickStart": "201916640702300",
+        "frameAgeMs": "216.901",
+        "serverAgeMs": "19.846",
+        "captureMs": "7.627",
+        "samplerLagMs": "0.775",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "154281250000",
+        "serverCpuNs": "107453125000",
+        "phase": "down2",
+        "routeTick": "1318",
+        "worldTick": "2658",
+        "north": "19574.095575647203",
+        "actualMps": "172.86567780367383",
+        "renderTop": "TRANSFORMER/embeddium@0.3.31+mc1.20.1/net.caffeinemc.mods.sodium.api.util.ColorMixer.mix(ColorMixer.java:38)",
+        "serverTop": "TRANSFORMER/minecraft@1.20.1/net.minecraft.server.level.ChunkMap.redirect$dic000$securitycraft$getCameraSectionPos(ChunkMap.java:17399)"
+      },
+      {
+        "mono": "201916693781600",
+        "t": "275.845709",
+        "frameStart": "201916443647200",
+        "tickStart": "201916686264500",
+        "frameAgeMs": "250.131",
+        "serverAgeMs": "7.514",
+        "captureMs": "4.401",
+        "samplerLagMs": "8.231",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "154312500000",
+        "serverCpuNs": "107468750000",
+        "phase": "down2",
+        "routeTick": "1319",
+        "worldTick": "2659",
+        "north": "19582.714767748726",
+        "actualMps": "172.16396862666772",
+        "renderTop": "TRANSFORMER/embeddium@0.3.31+mc1.20.1/net.caffeinemc.mods.sodium.api.util.ColorMixer.mix(ColorMixer.java:38)",
+        "serverTop": "TRANSFORMER/minecraft@1.20.1/net.minecraft.world.entity.ai.goal.GoalSelector.m_25373_(GoalSelector.java:84)"
+      },
+      {
+        "mono": "201916724625200",
+        "t": "275.876552",
+        "frameStart": "201916443647200",
+        "tickStart": "201916686264500",
+        "frameAgeMs": "280.975",
+        "serverAgeMs": "38.358",
+        "captureMs": "4.058",
+        "samplerLagMs": "5.843",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "154343750000",
+        "serverCpuNs": "107484375000",
+        "phase": "down2",
+        "routeTick": "1319",
+        "worldTick": "2659",
+        "north": "19582.714767748726",
+        "actualMps": "172.16396862666772",
+        "renderTop": "MC-BOOTSTRAP/org.lwjgl@3.3.1+7/org.lwjgl.system.MemoryUtil.memGetInt(MemoryUtil.java:1890)",
+        "serverTop": "java.base@21.0.7/sun.nio.fs.WindowsPath.isEmpty(WindowsPath.java:318)"
+      },
+      {
+        "mono": "201916753893700",
+        "t": "275.905821",
+        "frameStart": "201916443647200",
+        "tickStart": "201916753150400",
+        "frameAgeMs": "310.243",
+        "serverAgeMs": "0.740",
+        "captureMs": "5.142",
+        "samplerLagMs": "4.268",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "154359375000",
+        "serverCpuNs": "107484375000",
+        "phase": "down2",
+        "routeTick": "1320",
+        "worldTick": "2660",
+        "north": "19591.306680490507",
+        "actualMps": "171.56436917478226",
+        "renderTop": "java.base@21.0.7/jdk.internal.misc.Unsafe.getInt(Native Method)",
+        "serverTop": "TRANSFORMER/radaraddon@0.1.6.9/com.yourname.radaraddon.parachute.NpcParachutes.onLevelTick(NpcParachutes.java:184)"
+      },
+      {
+        "mono": "201916784445500",
+        "t": "275.936372",
+        "frameStart": "201916443647200",
+        "tickStart": "201916753150400",
+        "frameAgeMs": "340.793",
+        "serverAgeMs": "31.290",
+        "captureMs": "6.228",
+        "samplerLagMs": "5.550",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "154390625000",
+        "serverCpuNs": "107515625000",
+        "phase": "down2",
+        "routeTick": "1320",
+        "worldTick": "2660",
+        "north": "19591.306680490507",
+        "actualMps": "171.56436917478226",
+        "renderTop": "java.base@21.0.7/java.lang.invoke.MethodHandle.type(MethodHandle.java:468)",
+        "serverTop": "TRANSFORMER/radaraddon@0.1.6.9/com.yourname.radaraddon.airc.game.AircServerEvents.onLevelTick(AircServerEvents.java:31)"
+      },
+      {
+        "mono": "201916816514300",
+        "t": "275.968441",
+        "frameStart": "201916443647200",
+        "tickStart": "201916799064600",
+        "frameAgeMs": "372.862",
+        "serverAgeMs": "17.445",
+        "captureMs": "4.900",
+        "samplerLagMs": "7.069",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "154421875000",
+        "serverCpuNs": "107546875000",
+        "phase": "down2",
+        "routeTick": "1321",
+        "worldTick": "2661",
+        "north": "19602.707611431993",
+        "actualMps": "170.5493774880529",
+        "renderTop": "java.base@21.0.7/jdk.internal.misc.Unsafe.getInt(Native Method)",
+        "serverTop": "TRANSFORMER/radaraddon@0.1.6.9/com.yourname.radaraddon.vs2.VS2ReflectionHelper.aabbTooBigForVsGetEntities(VS2ReflectionHelper.java:1985)"
+      },
+      {
+        "mono": "201916849553100",
+        "t": "276.001480",
+        "frameStart": "201916443647200",
+        "tickStart": "201916842275900",
+        "frameAgeMs": "405.903",
+        "serverAgeMs": "7.274",
+        "captureMs": "3.391",
+        "samplerLagMs": "8.041",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "154453125000",
+        "serverCpuNs": "107578125000",
+        "phase": "down2",
+        "routeTick": "1322",
+        "worldTick": "2662",
+        "north": "19611.208470112113",
+        "actualMps": "169.65273719581273",
+        "renderTop": "java.base@21.0.7/jdk.internal.misc.Unsafe.putInt(Native Method)",
+        "serverTop": "java.base@21.0.7/java.lang.invoke.LambdaForm$MH/0x00000000804ed400.guard(LambdaForm$MH)"
+      },
+      {
+        "mono": "201916880150100",
+        "t": "276.032077",
+        "frameStart": "201916443647200",
+        "tickStart": "201916842275900",
+        "frameAgeMs": "436.499",
+        "serverAgeMs": "0.000",
+        "captureMs": "4.475",
+        "samplerLagMs": "5.597",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "154484375000",
+        "serverCpuNs": "107609375000",
+        "phase": "down2",
+        "routeTick": "1323",
+        "worldTick": "2663",
+        "north": "19616.851605633987",
+        "actualMps": "169.26098842782528",
+        "renderTop": "TRANSFORMER/embeddium@0.3.31+mc1.20.1/net.caffeinemc.mods.sodium.api.util.ColorMixer.mix(ColorMixer.java:38)",
+        "serverTop": "TRANSFORMER/minecraft@1.20.1/net.minecraft.server.level.ChunkTracker.m_6357_(ChunkTracker.java:49)"
+      },
+      {
+        "mono": "201917164937200",
+        "t": "276.316864",
+        "frameStart": "201916961082800",
+        "tickStart": "201917125941000",
+        "frameAgeMs": "203.852",
+        "serverAgeMs": "0.000",
+        "captureMs": "3.387",
+        "samplerLagMs": "0.198",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "154703125000",
+        "serverCpuNs": "107812500000",
+        "phase": "down2",
+        "routeTick": "1330",
+        "worldTick": "2670",
+        "north": "19664.286446632046",
+        "actualMps": "165.68937158905393",
+        "renderTop": "java.base@21.0.7/java.util.ArrayList$Itr.hasNext(ArrayList.java:1044)",
+        "serverTop": "java.base@21.0.7/sun.nio.ch.IOUtil.write1(Native Method)"
+      },
+      {
+        "mono": "201917194474100",
+        "t": "276.346401",
+        "frameStart": "201916961082800",
+        "tickStart": "201917168392500",
+        "frameAgeMs": "233.386",
+        "serverAgeMs": "26.076",
+        "captureMs": "3.513",
+        "samplerLagMs": "4.534",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "154734375000",
+        "serverCpuNs": "107828125000",
+        "phase": "down2",
+        "routeTick": "1330",
+        "worldTick": "2670",
+        "north": "19664.286446632046",
+        "actualMps": "165.68937158905393",
+        "renderTop": "MC-BOOTSTRAP/org.lwjgl@3.3.1+7/org.lwjgl.system.MemoryUtil.memPutInt(MemoryUtil.java:1908)",
+        "serverTop": "java.base@21.0.7/java.util.Optional.get(Optional.java:145)"
+      },
+      {
+        "mono": "201917224175900",
+        "t": "276.376103",
+        "frameStart": "201916961082800",
+        "tickStart": "201917206657000",
+        "frameAgeMs": "263.090",
+        "serverAgeMs": "17.516",
+        "captureMs": "3.932",
+        "samplerLagMs": "4.704",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "154765625000",
+        "serverCpuNs": "107859375000",
+        "phase": "down2",
+        "routeTick": "1331",
+        "worldTick": "2671",
+        "north": "19672.56026771273",
+        "actualMps": "165.27750521505763",
+        "renderTop": "TRANSFORMER/valkyrienskies@2.3.0-beta.10/org.valkyrienskies.core.apigame.collision.ConvexPolygonc.computeCenterPos(ConvexPolygonc.kt:50)",
+        "serverTop": "java.base@21.0.7/java.util.ArrayList$Itr.next(ArrayList.java:1049)"
+      },
+      {
+        "mono": "201917254065900",
+        "t": "276.405993",
+        "frameStart": "201916961082800",
+        "tickStart": "201917248216900",
+        "frameAgeMs": "292.980",
+        "serverAgeMs": "5.846",
+        "captureMs": "3.429",
+        "samplerLagMs": "4.890",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "154781250000",
+        "serverCpuNs": "107890625000",
+        "phase": "down2",
+        "routeTick": "1332",
+        "worldTick": "2672",
+        "north": "19678.060450092496",
+        "actualMps": "164.88575447292365",
+        "renderTop": "java.base@21.0.7/jdk.internal.util.ArraysSupport.signedHashCode(ArraysSupport.java:216)",
+        "serverTop": "java.base@21.0.7/java.util.stream.ReferencePipeline.forEachWithCancel(ReferencePipeline.java:129)"
+      },
+      {
+        "mono": "201917283612900",
+        "t": "276.435540",
+        "frameStart": "201916961082800",
+        "tickStart": "201917282664000",
+        "frameAgeMs": "322.524",
+        "serverAgeMs": "0.942",
+        "captureMs": "6.512",
+        "samplerLagMs": "4.544",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "154796875000",
+        "serverCpuNs": "107921875000",
+        "phase": "down2",
+        "routeTick": "1333",
+        "worldTick": "2673",
+        "north": "19686.28712825426",
+        "actualMps": "164.33531944313543",
+        "renderTop": "TRANSFORMER/valkyrienskies@2.3.0-beta.10/org.valkyrienskies.core.apigame.collision.ConvexPolygonc.computeCenterPos(ConvexPolygonc.kt:50)",
+        "serverTop": "TRANSFORMER/minecraft@1.20.1/net.minecraft.world.level.storage.PrimaryLevelData.m_5470_(PrimaryLevelData.java:364)"
+      },
+      {
+        "mono": "201926598571700",
+        "t": "285.750499",
+        "frameStart": "201926567207600",
+        "tickStart": "201926392828800",
+        "frameAgeMs": "31.361",
+        "serverAgeMs": "205.740",
+        "captureMs": "161.487",
+        "samplerLagMs": "0.724",
+        "frameUnchanged": "false",
+        "tickUnchanged": "true",
+        "renderCpuNs": "163015625000",
+        "serverCpuNs": "113828125000",
+        "phase": "down2",
+        "routeTick": "1516",
+        "worldTick": "2856",
+        "north": "20783.111596075963",
+        "actualMps": "72.85147038269746",
+        "renderTop": "java.base@21.0.7/java.math.BigInteger.square(BigInteger.java:2206)",
+        "serverTop": "java.base@21.0.7/jdk.internal.misc.Unsafe.park(Native Method)"
+      },
+      {
+        "mono": "201927269664400",
+        "t": "286.421591",
+        "frameStart": "201927259322300",
+        "tickStart": "201926392828800",
+        "frameAgeMs": "10.338",
+        "serverAgeMs": "876.831",
+        "captureMs": "373.935",
+        "samplerLagMs": "0.648",
+        "frameUnchanged": "false",
+        "tickUnchanged": "true",
+        "renderCpuNs": "163656250000",
+        "serverCpuNs": "113828125000",
+        "phase": "down2",
+        "routeTick": "1516",
+        "worldTick": "2856",
+        "north": "20783.111596075963",
+        "actualMps": "72.85147038269746",
+        "renderTop": "java.base@21.0.7/java.nio.DirectByteBuffer.ix(DirectByteBuffer.java:329)",
+        "serverTop": "java.base@21.0.7/jdk.internal.misc.Unsafe.park(Native Method)"
+      },
+      {
+        "mono": "201928153471500",
+        "t": "287.305398",
+        "frameStart": "201928148012300",
+        "tickStart": "201926392828800",
+        "frameAgeMs": "5.456",
+        "serverAgeMs": "1760.639",
+        "captureMs": "129.926",
+        "samplerLagMs": "0.568",
+        "frameUnchanged": "false",
+        "tickUnchanged": "true",
+        "renderCpuNs": "164484375000",
+        "serverCpuNs": "113843750000",
+        "phase": "down2",
+        "routeTick": "1516",
+        "worldTick": "2856",
+        "north": "20783.111596075963",
+        "actualMps": "72.85147038269746",
+        "renderTop": "java.base@21.0.7/java.util.ArrayDeque.add(ArrayDeque.java:493)",
+        "serverTop": "java.base@21.0.7/jdk.internal.misc.Unsafe.park(Native Method)"
+      },
+      {
+        "mono": "201928791226600",
+        "t": "287.943154",
+        "frameStart": "201928771492600",
+        "tickStart": "201926392828800",
+        "frameAgeMs": "19.731",
+        "serverAgeMs": "2398.395",
+        "captureMs": "9.506",
+        "samplerLagMs": "0.851",
+        "frameUnchanged": "false",
+        "tickUnchanged": "true",
+        "renderCpuNs": "165078125000",
+        "serverCpuNs": "113843750000",
+        "phase": "down2",
+        "routeTick": "1516",
+        "worldTick": "2856",
+        "north": "20783.111596075963",
+        "actualMps": "72.85147038269746",
+        "renderTop": "MC-BOOTSTRAP/net.minecraftforge.eventbus/net.minecraftforge.eventbus.ASMEventHandler.invoke(ASMEventHandler.java:69)",
+        "serverTop": "java.base@21.0.7/jdk.internal.misc.Unsafe.park(Native Method)"
+      },
+      {
+        "mono": "201928828780600",
+        "t": "287.980708",
+        "frameStart": "201928819198900",
+        "tickStart": "201926392828800",
+        "frameAgeMs": "9.578",
+        "serverAgeMs": "2435.948",
+        "captureMs": "102.701",
+        "samplerLagMs": "12.553",
+        "frameUnchanged": "false",
+        "tickUnchanged": "true",
+        "renderCpuNs": "165093750000",
+        "serverCpuNs": "113843750000",
+        "phase": "down2",
+        "routeTick": "1516",
+        "worldTick": "2856",
+        "north": "20783.111596075963",
+        "actualMps": "72.85147038269746",
+        "renderTop": "MC-BOOTSTRAP/org.lwjgl.opengl@3.3.1+7/org.lwjgl.opengl.GL20C.glUniform1f(Native Method)",
+        "serverTop": "java.base@21.0.7/jdk.internal.misc.Unsafe.park(Native Method)"
+      },
+      {
+        "mono": "201929438011500",
+        "t": "288.589938",
+        "frameStart": "201929422483100",
+        "tickStart": "201926392828800",
+        "frameAgeMs": "15.524",
+        "serverAgeMs": "3045.178",
+        "captureMs": "51.087",
+        "samplerLagMs": "0.211",
+        "frameUnchanged": "false",
+        "tickUnchanged": "true",
+        "renderCpuNs": "165703125000",
+        "serverCpuNs": "113859375000",
+        "phase": "down2",
+        "routeTick": "1516",
+        "worldTick": "2856",
+        "north": "20783.111596075963",
+        "actualMps": "72.85147038269746",
+        "renderTop": "TRANSFORMER/minecraft@1.20.1/net.minecraft.world.phys.shapes.VoxelShape.m_83220_(VoxelShape.java:151)",
+        "serverTop": "java.base@21.0.7/jdk.internal.misc.Unsafe.park(Native Method)"
+      },
+      {
+        "mono": "201929996981500",
+        "t": "289.148908",
+        "frameStart": "201929995404400",
+        "tickStart": "201926392828800",
+        "frameAgeMs": "1.570",
+        "serverAgeMs": "3604.145",
+        "captureMs": "197.617",
+        "samplerLagMs": "0.239",
+        "frameUnchanged": "false",
+        "tickUnchanged": "true",
+        "renderCpuNs": "166234375000",
+        "serverCpuNs": "113921875000",
+        "phase": "down2",
+        "routeTick": "1516",
+        "worldTick": "2856",
+        "north": "20783.111596075963",
+        "actualMps": "72.85147038269746",
+        "renderTop": "java.base@21.0.7/java.util.concurrent.ConcurrentLinkedQueue.toArrayInternal(ConcurrentLinkedQueue.java:636)",
+        "serverTop": "java.base@21.0.7/jdk.internal.misc.Unsafe.park(Native Method)"
+      },
+      {
+        "mono": "201930713160000",
+        "t": "289.865087",
+        "frameStart": "201930700888500",
+        "tickStart": "201926392828800",
+        "frameAgeMs": "12.265",
+        "serverAgeMs": "4320.325",
+        "captureMs": "306.126",
+        "samplerLagMs": "0.568",
+        "frameUnchanged": "false",
+        "tickUnchanged": "true",
+        "renderCpuNs": "166921875000",
+        "serverCpuNs": "113921875000",
+        "phase": "down2",
+        "routeTick": "1516",
+        "worldTick": "2856",
+        "north": "20783.111596075963",
+        "actualMps": "72.85147038269746",
+        "renderTop": "TRANSFORMER/oculus@1.8.0/net.irisshaders.iris.Iris.getPipelineManager(Iris.java:644)",
+        "serverTop": "java.base@21.0.7/jdk.internal.misc.Unsafe.park(Native Method)"
+      },
+      {
+        "mono": "201937809895500",
+        "t": "296.961822",
+        "frameStart": "201937804387700",
+        "tickStart": "201937586873900",
+        "frameAgeMs": "5.504",
+        "serverAgeMs": "223.018",
+        "captureMs": "7.448",
+        "samplerLagMs": "0.025",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "173515625000",
+        "serverCpuNs": "114343750000",
+        "phase": "low2",
+        "routeTick": "1527",
+        "worldTick": "2867",
+        "north": "21143.07085447381",
+        "actualMps": "19.00681242754229",
+        "renderTop": "MC-BOOTSTRAP/org.lwjgl.opengl@3.3.1+7/org.lwjgl.opengl.GL20C.nglUniformMatrix4fv(Native Method)",
+        "serverTop": "java.base@21.0.7/jdk.internal.misc.Unsafe.park(Native Method)"
+      },
+      {
+        "mono": "201937843433600",
+        "t": "296.995361",
+        "frameStart": "201937839603800",
+        "tickStart": "201937586873900",
+        "frameAgeMs": "3.826",
+        "serverAgeMs": "256.556",
+        "captureMs": "3.663",
+        "samplerLagMs": "8.539",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "173531250000",
+        "serverCpuNs": "114343750000",
+        "phase": "low2",
+        "routeTick": "1527",
+        "worldTick": "2867",
+        "north": "21143.07085447381",
+        "actualMps": "19.00681242754229",
+        "renderTop": "MC-BOOTSTRAP/org.lwjgl.opengl@3.3.1+7/org.lwjgl.opengl.GL13C.glActiveTexture(Native Method)",
+        "serverTop": "java.base@21.0.7/jdk.internal.misc.Unsafe.park(Native Method)"
+      },
+      {
+        "mono": "201937871980200",
+        "t": "297.023907",
+        "frameStart": "201937867608700",
+        "tickStart": "201937586873900",
+        "frameAgeMs": "4.368",
+        "serverAgeMs": "285.103",
+        "captureMs": "5.709",
+        "samplerLagMs": "3.547",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "173546875000",
+        "serverCpuNs": "114343750000",
+        "phase": "low2",
+        "routeTick": "1527",
+        "worldTick": "2867",
+        "north": "21143.07085447381",
+        "actualMps": "19.00681242754229",
+        "renderTop": "MC-BOOTSTRAP/org.lwjgl.opengl@3.3.1+7/org.lwjgl.opengl.GL30C.glBindFramebuffer(Native Method)",
+        "serverTop": "java.base@21.0.7/jdk.internal.misc.Unsafe.park(Native Method)"
+      },
+      {
+        "mono": "201937903097100",
+        "t": "297.055024",
+        "frameStart": "201937898104700",
+        "tickStart": "201937586873900",
+        "frameAgeMs": "4.987",
+        "serverAgeMs": "316.218",
+        "captureMs": "6.382",
+        "samplerLagMs": "6.115",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "173578125000",
+        "serverCpuNs": "114343750000",
+        "phase": "low2",
+        "routeTick": "1527",
+        "worldTick": "2867",
+        "north": "21143.07085447381",
+        "actualMps": "19.00681242754229",
+        "renderTop": "TRANSFORMER/create@0.5.1.j/com.simibubi.create.foundation.utility.animation.LerpedFloat$$Lambda/0x000000008220fbd8.interpolate(Unknown Source)",
+        "serverTop": "java.base@21.0.7/jdk.internal.misc.Unsafe.park(Native Method)"
+      },
+      {
+        "mono": "201937934650200",
+        "t": "297.086577",
+        "frameStart": "201937923630700",
+        "tickStart": "201937586873900",
+        "frameAgeMs": "11.016",
+        "serverAgeMs": "347.773",
+        "captureMs": "3.525",
+        "samplerLagMs": "6.554",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "173593750000",
+        "serverCpuNs": "114343750000",
+        "phase": "low2",
+        "routeTick": "1527",
+        "worldTick": "2867",
+        "north": "21143.07085447381",
+        "actualMps": "19.00681242754229",
+        "renderTop": "java.base@21.0.7/java.util.Arrays$ArrayList.get(Arrays.java:4266)",
+        "serverTop": "java.base@21.0.7/jdk.internal.misc.Unsafe.park(Native Method)"
+      },
+      {
+        "mono": "201937963213600",
+        "t": "297.115141",
+        "frameStart": "201937959278800",
+        "tickStart": "201937586873900",
+        "frameAgeMs": "3.928",
+        "serverAgeMs": "376.333",
+        "captureMs": "6.888",
+        "samplerLagMs": "3.561",
+        "frameUnchanged": "false",
+        "tickUnchanged": "true",
+        "renderCpuNs": "173625000000",
+        "serverCpuNs": "114343750000",
+        "phase": "low2",
+        "routeTick": "1527",
+        "worldTick": "2867",
+        "north": "21143.07085447381",
+        "actualMps": "19.00681242754229",
+        "renderTop": "MC-BOOTSTRAP/org.lwjgl.opengl@3.3.1+7/org.lwjgl.opengl.GL45C.glCopyNamedBufferSubData(Native Method)",
+        "serverTop": "java.base@21.0.7/jdk.internal.misc.Unsafe.park(Native Method)"
+      },
+      {
+        "mono": "201937995984800",
+        "t": "297.147912",
+        "frameStart": "201937983014400",
+        "tickStart": "201937586873900",
+        "frameAgeMs": "12.967",
+        "serverAgeMs": "409.107",
+        "captureMs": "4.989",
+        "samplerLagMs": "7.774",
+        "frameUnchanged": "false",
+        "tickUnchanged": "true",
+        "renderCpuNs": "173656250000",
+        "serverCpuNs": "114343750000",
+        "phase": "low2",
+        "routeTick": "1527",
+        "worldTick": "2867",
+        "north": "21143.07085447381",
+        "actualMps": "19.00681242754229",
+        "renderTop": "MC-BOOTSTRAP/org.lwjgl.opengl@3.3.1+7/org.lwjgl.opengl.GL11C.nglTexSubImage2D(Native Method)",
+        "serverTop": "java.base@21.0.7/jdk.internal.misc.Unsafe.park(Native Method)"
+      },
+      {
+        "mono": "201938026357100",
+        "t": "297.178284",
+        "frameStart": "201938019811600",
+        "tickStart": "201937586873900",
+        "frameAgeMs": "6.542",
+        "serverAgeMs": "439.479",
+        "captureMs": "3.014",
+        "samplerLagMs": "5.372",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "173687500000",
+        "serverCpuNs": "114343750000",
+        "phase": "low2",
+        "routeTick": "1527",
+        "worldTick": "2867",
+        "north": "21143.07085447381",
+        "actualMps": "19.00681242754229",
+        "renderTop": "TRANSFORMER/minecraft@1.20.1/com.mojang.blaze3d.vertex.VertexBuffer.m_166876_(VertexBuffer.java)",
+        "serverTop": "java.base@21.0.7/jdk.internal.misc.Unsafe.park(Native Method)"
+      },
+      {
+        "mono": "201942702284300",
+        "t": "301.854211",
+        "frameStart": "201942698128700",
+        "tickStart": "201942497611400",
+        "frameAgeMs": "4.150",
+        "serverAgeMs": "204.667",
+        "captureMs": "3.920",
+        "samplerLagMs": "0.243",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "177781250000",
+        "serverCpuNs": "114468750000",
+        "phase": "low2",
+        "routeTick": "1530",
+        "worldTick": "2870",
+        "north": "21245.79074757566",
+        "actualMps": "19.999999983619166",
+        "renderTop": "MC-BOOTSTRAP/org.lwjgl.opengl@3.3.1+7/org.lwjgl.opengl.GL20C.glUniform1f(Native Method)",
+        "serverTop": "java.base@21.0.7/jdk.internal.misc.Unsafe.park(Native Method)"
+      },
+      {
+        "mono": "201942735350700",
+        "t": "301.887278",
+        "frameStart": "201942726993500",
+        "tickStart": "201942497611400",
+        "frameAgeMs": "8.354",
+        "serverAgeMs": "237.736",
+        "captureMs": "3.949",
+        "samplerLagMs": "8.069",
+        "frameUnchanged": "false",
+        "tickUnchanged": "true",
+        "renderCpuNs": "177812500000",
+        "serverCpuNs": "114468750000",
+        "phase": "low2",
+        "routeTick": "1530",
+        "worldTick": "2870",
+        "north": "21245.79074757566",
+        "actualMps": "19.999999983619166",
+        "renderTop": "MC-BOOTSTRAP/org.lwjgl.opengl@3.3.1+7/org.lwjgl.opengl.GL11C.nglTexSubImage2D(Native Method)",
+        "serverTop": "java.base@21.0.7/jdk.internal.misc.Unsafe.park(Native Method)"
+      },
+      {
+        "mono": "201942766031900",
+        "t": "301.917959",
+        "frameStart": "201942765215100",
+        "tickStart": "201942497611400",
+        "frameAgeMs": "0.811",
+        "serverAgeMs": "268.415",
+        "captureMs": "3.608",
+        "samplerLagMs": "5.679",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "177843750000",
+        "serverCpuNs": "114468750000",
+        "phase": "low2",
+        "routeTick": "1530",
+        "worldTick": "2870",
+        "north": "21245.79074757566",
+        "actualMps": "19.999999983619166",
+        "renderTop": "MC-BOOTSTRAP/org.lwjgl.opengl@3.3.1+7/org.lwjgl.opengl.GL11C.nglDrawElements(Native Method)",
+        "serverTop": "java.base@21.0.7/jdk.internal.misc.Unsafe.park(Native Method)"
+      },
+      {
+        "mono": "201942795596900",
+        "t": "301.947524",
+        "frameStart": "201942789676200",
+        "tickStart": "201942497611400",
+        "frameAgeMs": "5.917",
+        "serverAgeMs": "297.982",
+        "captureMs": "3.285",
+        "samplerLagMs": "4.567",
+        "frameUnchanged": "false",
+        "tickUnchanged": "true",
+        "renderCpuNs": "177859375000",
+        "serverCpuNs": "114468750000",
+        "phase": "low2",
+        "routeTick": "1530",
+        "worldTick": "2870",
+        "north": "21245.79074757566",
+        "actualMps": "19.999999983619166",
+        "renderTop": "TRANSFORMER/minecraft@1.20.1/net.minecraft.core.NonNullList.get(NonNullList.java:47)",
+        "serverTop": "java.base@21.0.7/jdk.internal.misc.Unsafe.park(Native Method)"
+      },
+      {
+        "mono": "201942824159600",
+        "t": "301.976087",
+        "frameStart": "201942823871400",
+        "tickStart": "201942497611400",
+        "frameAgeMs": "0.283",
+        "serverAgeMs": "326.543",
+        "captureMs": "4.010",
+        "samplerLagMs": "3.561",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "177875000000",
+        "serverCpuNs": "114468750000",
+        "phase": "low2",
+        "routeTick": "1530",
+        "worldTick": "2870",
+        "north": "21245.79074757566",
+        "actualMps": "19.999999983619166",
+        "renderTop": "java.base@21.0.7/java.util.HashMap$HashIterator.nextNode(HashMap.java:1609)",
+        "serverTop": "java.base@21.0.7/jdk.internal.misc.Unsafe.park(Native Method)"
+      },
+      {
+        "mono": "201942853373000",
+        "t": "302.005300",
+        "frameStart": "201942850045600",
+        "tickStart": "201942497611400",
+        "frameAgeMs": "3.324",
+        "serverAgeMs": "355.759",
+        "captureMs": "3.693",
+        "samplerLagMs": "4.216",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "177906250000",
+        "serverCpuNs": "114468750000",
+        "phase": "low2",
+        "routeTick": "1530",
+        "worldTick": "2870",
+        "north": "21245.79074757566",
+        "actualMps": "19.999999983619166",
+        "renderTop": "java.base@21.0.7/java.util.HashMap.getNode(HashMap.java:578)",
+        "serverTop": "java.base@21.0.7/jdk.internal.misc.Unsafe.park(Native Method)"
+      },
+      {
+        "mono": "201942882938100",
+        "t": "302.034865",
+        "frameStart": "201942881262800",
+        "tickStart": "201942497611400",
+        "frameAgeMs": "1.672",
+        "serverAgeMs": "385.323",
+        "captureMs": "3.242",
+        "samplerLagMs": "4.565",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "177937500000",
+        "serverCpuNs": "114468750000",
+        "phase": "low2",
+        "routeTick": "1530",
+        "worldTick": "2870",
+        "north": "21245.79074757566",
+        "actualMps": "19.999999983619166",
+        "renderTop": "MC-BOOTSTRAP/org.lwjgl.opengl@3.3.1+7/org.lwjgl.opengl.GL20C.nglVertexAttribPointer(Native Method)",
+        "serverTop": "java.base@21.0.7/jdk.internal.misc.Unsafe.park(Native Method)"
+      },
+      {
+        "mono": "201942911000300",
+        "t": "302.062927",
+        "frameStart": "201942909116300",
+        "tickStart": "201942497611400",
+        "frameAgeMs": "1.880",
+        "serverAgeMs": "413.385",
+        "captureMs": "7.565",
+        "samplerLagMs": "3.061",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "177968750000",
+        "serverCpuNs": "114468750000",
+        "phase": "low2",
+        "routeTick": "1530",
+        "worldTick": "2870",
+        "north": "21245.79074757566",
+        "actualMps": "19.999999983619166",
+        "renderTop": "java.base@21.0.7/jdk.internal.misc.Unsafe.allocateInstance(Native Method)",
+        "serverTop": "java.base@21.0.7/jdk.internal.misc.Unsafe.park(Native Method)"
+      },
+      {
+        "mono": "201943731415200",
+        "t": "302.883342",
+        "frameStart": "201943713969900",
+        "tickStart": "201943512309400",
+        "frameAgeMs": "17.442",
+        "serverAgeMs": "219.102",
+        "captureMs": "4.086",
+        "samplerLagMs": "0.828",
+        "frameUnchanged": "false",
+        "tickUnchanged": "true",
+        "renderCpuNs": "178609375000",
+        "serverCpuNs": "114500000000",
+        "phase": "low2",
+        "routeTick": "1531",
+        "worldTick": "2871",
+        "north": "21245.79074757566",
+        "actualMps": "19.999999983619166",
+        "renderTop": "TRANSFORMER/radaraddon@0.1.6.9/com.yourname.radaraddon.dhground.DhGroundConfig.meshWithShaders(DhGroundConfig.java:220)",
+        "serverTop": "java.base@21.0.7/jdk.internal.misc.Unsafe.park(Native Method)"
+      },
+      {
+        "mono": "201943760947500",
+        "t": "302.912874",
+        "frameStart": "201943759815200",
+        "tickStart": "201943512309400",
+        "frameAgeMs": "1.127",
+        "serverAgeMs": "248.633",
+        "captureMs": "4.959",
+        "samplerLagMs": "4.530",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "178625000000",
+        "serverCpuNs": "114500000000",
+        "phase": "low2",
+        "routeTick": "1531",
+        "worldTick": "2871",
+        "north": "21245.79074757566",
+        "actualMps": "19.999999983619166",
+        "renderTop": "TRANSFORMER/radaraddon@0.1.6.9/com.yourname.radaraddon.dhground.client.DhGroundMeshTruth.colourStep(DhGroundMeshTruth.java:286)",
+        "serverTop": "java.base@21.0.7/jdk.internal.misc.Unsafe.park(Native Method)"
+      },
+      {
+        "mono": "201943791061000",
+        "t": "302.942988",
+        "frameStart": "201943783345700",
+        "tickStart": "201943512309400",
+        "frameAgeMs": "7.709",
+        "serverAgeMs": "278.745",
+        "captureMs": "7.488",
+        "samplerLagMs": "5.112",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "178656250000",
+        "serverCpuNs": "114500000000",
+        "phase": "low2",
+        "routeTick": "1531",
+        "worldTick": "2871",
+        "north": "21245.79074757566",
+        "actualMps": "19.999999983619166",
+        "renderTop": "MC-BOOTSTRAP/org.lwjgl.opengl@3.3.1+7/org.lwjgl.opengl.GL11C.glColorMask(Native Method)",
+        "serverTop": "java.base@21.0.7/jdk.internal.misc.Unsafe.park(Native Method)"
+      },
+      {
+        "mono": "201943823644200",
+        "t": "302.975571",
+        "frameStart": "201943815417400",
+        "tickStart": "201943512309400",
+        "frameAgeMs": "8.223",
+        "serverAgeMs": "311.331",
+        "captureMs": "6.088",
+        "samplerLagMs": "7.586",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "178671875000",
+        "serverCpuNs": "114500000000",
+        "phase": "low2",
+        "routeTick": "1531",
+        "worldTick": "2871",
+        "north": "21245.79074757566",
+        "actualMps": "19.999999983619166",
+        "renderTop": "java.base@21.0.7/java.lang.reflect.Array.getLength(Native Method)",
+        "serverTop": "java.base@21.0.7/jdk.internal.misc.Unsafe.park(Native Method)"
+      },
+      {
+        "mono": "201943853646700",
+        "t": "303.005574",
+        "frameStart": "201943851115100",
+        "tickStart": "201943512309400",
+        "frameAgeMs": "2.528",
+        "serverAgeMs": "341.333",
+        "captureMs": "5.042",
+        "samplerLagMs": "5.002",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "178703125000",
+        "serverCpuNs": "114500000000",
+        "phase": "low2",
+        "routeTick": "1531",
+        "worldTick": "2871",
+        "north": "21245.79074757566",
+        "actualMps": "19.999999983619166",
+        "renderTop": "java.base@21.0.7/jdk.internal.misc.Unsafe.allocateInstance(Native Method)",
+        "serverTop": "java.base@21.0.7/jdk.internal.misc.Unsafe.park(Native Method)"
+      },
+      {
+        "mono": "201943884203600",
+        "t": "303.036131",
+        "frameStart": "201943873707600",
+        "tickStart": "201943512309400",
+        "frameAgeMs": "10.492",
+        "serverAgeMs": "371.890",
+        "captureMs": "4.562",
+        "samplerLagMs": "5.557",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "178734375000",
+        "serverCpuNs": "114500000000",
+        "phase": "low2",
+        "routeTick": "1531",
+        "worldTick": "2871",
+        "north": "21245.79074757566",
+        "actualMps": "19.999999983619166",
+        "renderTop": "TRANSFORMER/valkyrienskies@2.3.0-beta.10/org.valkyrienskies.core.impl.collision.o$a.a(Unknown Source)",
+        "serverTop": "java.base@21.0.7/jdk.internal.misc.Unsafe.park(Native Method)"
+      },
+      {
+        "mono": "201943915749700",
+        "t": "303.067677",
+        "frameStart": "201943910802300",
+        "tickStart": "201943512309400",
+        "frameAgeMs": "4.942",
+        "serverAgeMs": "403.435",
+        "captureMs": "4.319",
+        "samplerLagMs": "6.545",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "178750000000",
+        "serverCpuNs": "114500000000",
+        "phase": "low2",
+        "routeTick": "1531",
+        "worldTick": "2871",
+        "north": "21245.79074757566",
+        "actualMps": "19.999999983619166",
+        "renderTop": "MC-BOOTSTRAP/org.lwjgl.opengl@3.3.1+7/org.lwjgl.opengl.GL30C.glBindFramebuffer(Native Method)",
+        "serverTop": "java.base@21.0.7/jdk.internal.misc.Unsafe.park(Native Method)"
+      },
+      {
+        "mono": "201943945461800",
+        "t": "303.097389",
+        "frameStart": "201943943637000",
+        "tickStart": "201943512309400",
+        "frameAgeMs": "1.821",
+        "serverAgeMs": "433.148",
+        "captureMs": "4.909",
+        "samplerLagMs": "4.714",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "178781250000",
+        "serverCpuNs": "114500000000",
+        "phase": "low2",
+        "routeTick": "1531",
+        "worldTick": "2871",
+        "north": "21245.79074757566",
+        "actualMps": "19.999999983619166",
+        "renderTop": "MC-BOOTSTRAP/org.lwjgl.opengl@3.3.1+7/org.lwjgl.opengl.GL20C.glUseProgram(Native Method)",
+        "serverTop": "java.base@21.0.7/jdk.internal.misc.Unsafe.park(Native Method)"
+      },
+      {
+        "mono": "201949346912300",
+        "t": "308.498839",
+        "frameStart": "201949341560200",
+        "tickStart": "201949143228400",
+        "frameAgeMs": "5.349",
+        "serverAgeMs": "203.681",
+        "captureMs": "3.996",
+        "samplerLagMs": "0.180",
+        "frameUnchanged": "false",
+        "tickUnchanged": "true",
+        "renderCpuNs": "183453125000",
+        "serverCpuNs": "118000000000",
+        "phase": "low2",
+        "routeTick": "1673",
+        "worldTick": "3013",
+        "north": "21382.45543270965",
+        "actualMps": "19.999998807907104",
+        "renderTop": "MC-BOOTSTRAP/org.lwjgl@3.3.1+7/org.lwjgl.system.JNI.invokePV(Native Method)",
+        "serverTop": "MC-BOOTSTRAP/it.unimi.dsi.fastutil@8.5.9/it.unimi.dsi.fastutil.shorts.Short2ObjectOpenHashMap.computeIfAbsent(Short2ObjectOpenHashMap.java:445)"
+      },
+      {
+        "mono": "201949376038400",
+        "t": "308.527965",
+        "frameStart": "201949367257700",
+        "tickStart": "201949143228400",
+        "frameAgeMs": "8.777",
+        "serverAgeMs": "232.807",
+        "captureMs": "7.676",
+        "samplerLagMs": "4.126",
+        "frameUnchanged": "false",
+        "tickUnchanged": "true",
+        "renderCpuNs": "183484375000",
+        "serverCpuNs": "118031250000",
+        "phase": "low2",
+        "routeTick": "1673",
+        "worldTick": "3013",
+        "north": "21382.45543270965",
+        "actualMps": "19.999998807907104",
+        "renderTop": "TRANSFORMER/minecraft@1.20.1/net.minecraft.network.syncher.SynchedEntityData.m_135370_(SynchedEntityData.java:120)",
+        "serverTop": "TRANSFORMER/minecraft@1.20.1/net.minecraft.world.level.material.WaterFluid.m_5613_(WaterFluid.java:37)"
+      },
+      {
+        "mono": "201949408116600",
+        "t": "308.560044",
+        "frameStart": "201949406689700",
+        "tickStart": "201949143228400",
+        "frameAgeMs": "1.423",
+        "serverAgeMs": "264.884",
+        "captureMs": "3.276",
+        "samplerLagMs": "7.078",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "183515625000",
+        "serverCpuNs": "118046875000",
+        "phase": "low2",
+        "routeTick": "1673",
+        "worldTick": "3013",
+        "north": "21382.45543270965",
+        "actualMps": "19.999998807907104",
+        "renderTop": "MC-BOOTSTRAP/org.lwjgl.opengl@3.3.1+7/org.lwjgl.opengl.GL20C.nglUniformMatrix4fv(Native Method)",
+        "serverTop": "java.base@21.0.7/jdk.internal.misc.Unsafe.allocateInstance(Native Method)"
+      },
+      {
+        "mono": "201949437168600",
+        "t": "308.589096",
+        "frameStart": "201949434359000",
+        "tickStart": "201949143228400",
+        "frameAgeMs": "2.804",
+        "serverAgeMs": "293.935",
+        "captureMs": "5.720",
+        "samplerLagMs": "4.051",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "183531250000",
+        "serverCpuNs": "118078125000",
+        "phase": "low2",
+        "routeTick": "1673",
+        "worldTick": "3013",
+        "north": "21382.45543270965",
+        "actualMps": "19.999998807907104",
+        "renderTop": "java.base@21.0.7/jdk.internal.reflect.Reflection.getCallerClass(Native Method)",
+        "serverTop": "TRANSFORMER/minecraft@1.20.1/net.minecraft.world.level.material.FlowingFluid.m_76035_(FlowingFluid.java:157)"
+      },
+      {
+        "mono": "201949467230400",
+        "t": "308.619157",
+        "frameStart": "201949462673800",
+        "tickStart": "201949143228400",
+        "frameAgeMs": "4.553",
+        "serverAgeMs": "323.999",
+        "captureMs": "5.108",
+        "samplerLagMs": "5.064",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "183546875000",
+        "serverCpuNs": "118093750000",
+        "phase": "low2",
+        "routeTick": "1673",
+        "worldTick": "3013",
+        "north": "21382.45543270965",
+        "actualMps": "19.999998807907104",
+        "renderTop": "TRANSFORMER/minecraft@1.20.1/net.minecraft.world.entity.Entity.m_5647_(Entity.java:2232)",
+        "serverTop": "TRANSFORMER/minecraft@1.20.1/net.minecraft.world.level.material.FlowingFluid.m_76079_(FlowingFluid.java:340)"
+      },
+      {
+        "mono": "201949498183100",
+        "t": "308.650110",
+        "frameStart": "201949493827900",
+        "tickStart": "201949143228400",
+        "frameAgeMs": "4.351",
+        "serverAgeMs": "354.951",
+        "captureMs": "5.468",
+        "samplerLagMs": "5.952",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "183562500000",
+        "serverCpuNs": "118109375000",
+        "phase": "low2",
+        "routeTick": "1673",
+        "worldTick": "3013",
+        "north": "21382.45543270965",
+        "actualMps": "19.999998807907104",
+        "renderTop": "java.base@21.0.7/jdk.internal.reflect.Reflection.getCallerClass(Native Method)",
+        "serverTop": "TRANSFORMER/minecraft@1.20.1/net.minecraft.world.level.material.FluidState.m_76170_(FluidState.java:38)"
+      },
+      {
+        "mono": "201949528820500",
+        "t": "308.680747",
+        "frameStart": "201949522277000",
+        "tickStart": "201949143228400",
+        "frameAgeMs": "6.540",
+        "serverAgeMs": "385.588",
+        "captureMs": "4.357",
+        "samplerLagMs": "5.638",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "183562500000",
+        "serverCpuNs": "118125000000",
+        "phase": "low2",
+        "routeTick": "1673",
+        "worldTick": "3013",
+        "north": "21382.45543270965",
+        "actualMps": "19.999998807907104",
+        "renderTop": "java.base@21.0.7/java.lang.System.getProperty(System.java:963)",
+        "serverTop": "TRANSFORMER/minecraft@1.20.1/net.minecraft.world.level.material.FlowingFluid.m_76014_(FlowingFluid.java:133)"
+      },
+      {
+        "mono": "201949558705900",
+        "t": "308.710633",
+        "frameStart": "201949558141100",
+        "tickStart": "201949143228400",
+        "frameAgeMs": "0.561",
+        "serverAgeMs": "415.474",
+        "captureMs": "3.467",
+        "samplerLagMs": "4.886",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "183578125000",
+        "serverCpuNs": "118140625000",
+        "phase": "low2",
+        "routeTick": "1673",
+        "worldTick": "3013",
+        "north": "21382.45543270965",
+        "actualMps": "19.999998807907104",
+        "renderTop": "TRANSFORMER/radaraddon@0.1.6.9/com.yourname.radaraddon.vs2.VsPhysics.inverseBasis(VsPhysics.java:309)",
+        "serverTop": "MC-BOOTSTRAP/com.google.common@31.1-jre/com.google.common.collect.Iterators.forArray(Iterators.java:1058)"
+      },
+      {
+        "mono": "201950527208300",
+        "t": "309.679135",
+        "frameStart": "201950517253500",
+        "tickStart": "201950313467500",
+        "frameAgeMs": "9.952",
+        "serverAgeMs": "213.738",
+        "captureMs": "2.362",
+        "samplerLagMs": "0.711",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "184390625000",
+        "serverCpuNs": "118937500000",
+        "phase": "up2",
+        "routeTick": "1678",
+        "worldTick": "3018",
+        "north": "21406.79190089568",
+        "actualMps": "20.055138543248177",
+        "renderTop": "TRANSFORMER/valkyrienskies@2.3.0-beta.10/org.valkyrienskies.mod.common.VSGameUtilsKt.toWorldCoordinates(VSGameUtilsKt.java:393)",
+        "serverTop": "TRANSFORMER/radaraddon@0.1.6.9/com.yourname.radaraddon.vs2.VsDenseTerrainFast.readRaw(VsDenseTerrainFast.java:150)"
+      },
+      {
+        "mono": "201954473537200",
+        "t": "313.625464",
+        "frameStart": "201954270426700",
+        "tickStart": "201954421814700",
+        "frameAgeMs": "203.107",
+        "serverAgeMs": "51.719",
+        "captureMs": "1.786",
+        "samplerLagMs": "0.770",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "187218750000",
+        "serverCpuNs": "121890625000",
+        "phase": "up2",
+        "routeTick": "1739",
+        "worldTick": "3079",
+        "north": "21574.691808564537",
+        "actualMps": "61.117763872098585",
+        "renderTop": "TRANSFORMER/oculus@1.8.0/net.irisshaders.iris.compat.dh.LodRendererEvents$3.beforeClear(LodRendererEvents.java:101)",
+        "serverTop": "TRANSFORMER/minecraft@1.20.1/net.minecraft.world.level.material.FlowingFluid.m_76014_(FlowingFluid.java:133)"
+      },
+      {
+        "mono": "201954501066100",
+        "t": "313.652993",
+        "frameStart": "201954270426700",
+        "tickStart": "201954421814700",
+        "frameAgeMs": "230.635",
+        "serverAgeMs": "79.247",
+        "captureMs": "1.163",
+        "samplerLagMs": "2.529",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "187218750000",
+        "serverCpuNs": "121921875000",
+        "phase": "up2",
+        "routeTick": "1739",
+        "worldTick": "3079",
+        "north": "21574.691808564537",
+        "actualMps": "61.117763872098585",
+        "renderTop": "TRANSFORMER/distanthorizons@2.4.5-b/com.seibel.distanthorizons.api.methods.events.abstractEvents.DhApiBeforeGenericObjectRenderEvent.fireEvent(DhApiBeforeGenericObjectRenderEvent.java:48)",
+        "serverTop": "TRANSFORMER/minecraft@1.20.1/net.minecraft.world.level.material.FluidState.m_76186_(FluidState.java:58)"
+      },
+      {
+        "mono": "201954527106400",
+        "t": "313.679033",
+        "frameStart": "201954270426700",
+        "tickStart": "201954421814700",
+        "frameAgeMs": "256.674",
+        "serverAgeMs": "105.286",
+        "captureMs": "3.809",
+        "samplerLagMs": "1.039",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "187234375000",
+        "serverCpuNs": "121937500000",
+        "phase": "up2",
+        "routeTick": "1739",
+        "worldTick": "3079",
+        "north": "21574.691808564537",
+        "actualMps": "61.117763872098585",
+        "renderTop": "TRANSFORMER/oculus@1.8.0/net.irisshaders.iris.pathways.HandRenderer.renderSolid(HandRenderer.java:80)",
+        "serverTop": "TRANSFORMER/minecraft@1.20.1/net.minecraft.world.level.material.FlowingFluid.m_76079_(FlowingFluid.java:350)"
+      },
+      {
+        "mono": "201954555335900",
+        "t": "313.707263",
+        "frameStart": "201954270426700",
+        "tickStart": "201954421814700",
+        "frameAgeMs": "284.901",
+        "serverAgeMs": "133.513",
+        "captureMs": "2.526",
+        "samplerLagMs": "3.227",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "187250000000",
+        "serverCpuNs": "121968750000",
+        "phase": "up2",
+        "routeTick": "1739",
+        "worldTick": "3079",
+        "north": "21574.691808564537",
+        "actualMps": "61.117763872098585",
+        "renderTop": "TRANSFORMER/radaraddon@0.1.6.9/com.yourname.radaraddon.client.display.__FeedCaptureGlState_onRenderTickStart_RenderTickEvent.invoke(.dynamic)",
+        "serverTop": "TRANSFORMER/radaraddon@0.1.6.9/com.yourname.radaraddon.world.FluidFaceKeys.key(FluidFaceKeys.java:23)"
+      },
+      {
+        "mono": "201954582536800",
+        "t": "313.734464",
+        "frameStart": "201954270426700",
+        "tickStart": "201954421814700",
+        "frameAgeMs": "312.107",
+        "serverAgeMs": "160.719",
+        "captureMs": "1.511",
+        "samplerLagMs": "2.206",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "187281250000",
+        "serverCpuNs": "122000000000",
+        "phase": "up2",
+        "routeTick": "1739",
+        "worldTick": "3079",
+        "north": "21574.691808564537",
+        "actualMps": "61.117763872098585",
+        "renderTop": "TRANSFORMER/minecraft@1.20.1/net.minecraft.world.phys.shapes.Shapes.m_83157_(Shapes.java:160)",
+        "serverTop": "java.base@21.0.7/java.util.concurrent.ForkJoinTask.compareAndSetForkJoinTaskTag(ForkJoinTask.java:1359)"
+      },
+      {
+        "mono": "201954642633400",
+        "t": "313.794560",
+        "frameStart": "201954590450600",
+        "tickStart": "201954421814700",
+        "frameAgeMs": "52.180",
+        "serverAgeMs": "220.816",
+        "captureMs": "4.294",
+        "samplerLagMs": "0.554",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "187281250000",
+        "serverCpuNs": "122062500000",
+        "phase": "up2",
+        "routeTick": "1739",
+        "worldTick": "3079",
+        "north": "21574.691808564537",
+        "actualMps": "61.117763872098585",
+        "renderTop": "java.base@21.0.7/java.lang.ClassLoader.defineClass1(Native Method)",
+        "serverTop": "TRANSFORMER/radaraddon@0.1.6.9/com.yourname.radaraddon.world.FluidFaceKeys.recent(FluidFaceKeys.java:28)"
+      },
+      {
+        "mono": "201954672342200",
+        "t": "313.824269",
+        "frameStart": "201954661384000",
+        "tickStart": "201954421814700",
+        "frameAgeMs": "10.954",
+        "serverAgeMs": "250.524",
+        "captureMs": "1.761",
+        "samplerLagMs": "4.708",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "187296875000",
+        "serverCpuNs": "122078125000",
+        "phase": "up2",
+        "routeTick": "1739",
+        "worldTick": "3079",
+        "north": "21574.691808564537",
+        "actualMps": "61.117763872098585",
+        "renderTop": "MC-BOOTSTRAP/org.lwjgl.opengl@3.3.1+7/org.lwjgl.opengl.GL11C.glBindTexture(Native Method)",
+        "serverTop": "TRANSFORMER/radaraddon@0.1.6.9/com.yourname.radaraddon.world.FluidFaceKeys.recent(FluidFaceKeys.java:28)"
+      },
+      {
+        "mono": "201954698885700",
+        "t": "313.850813",
+        "frameStart": "201954692149100",
+        "tickStart": "201954421814700",
+        "frameAgeMs": "6.734",
+        "serverAgeMs": "277.068",
+        "captureMs": "3.748",
+        "samplerLagMs": "1.545",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "187328125000",
+        "serverCpuNs": "122093750000",
+        "phase": "up2",
+        "routeTick": "1739",
+        "worldTick": "3079",
+        "north": "21574.691808564537",
+        "actualMps": "61.117763872098585",
+        "renderTop": "MC-BOOTSTRAP/org.lwjgl.opengl@3.3.1+7/org.lwjgl.opengl.GL20C.glUniform4f(Native Method)",
+        "serverTop": "TRANSFORMER/radaraddon@0.1.6.9/com.yourname.radaraddon.vs2.VsDenseTerrainFast.readRaw(VsDenseTerrainFast.java:149)"
+      },
+      {
+        "mono": "201954727938600",
+        "t": "313.879866",
+        "frameStart": "201954711056100",
+        "tickStart": "201954421814700",
+        "frameAgeMs": "16.878",
+        "serverAgeMs": "306.120",
+        "captureMs": "3.431",
+        "samplerLagMs": "4.052",
+        "frameUnchanged": "false",
+        "tickUnchanged": "true",
+        "renderCpuNs": "187359375000",
+        "serverCpuNs": "122125000000",
+        "phase": "up2",
+        "routeTick": "1739",
+        "worldTick": "3079",
+        "north": "21574.691808564537",
+        "actualMps": "61.117763872098585",
+        "renderTop": "TRANSFORMER/create@0.5.1.j/com.simibubi.create.foundation.placement.IPlacementHelper.matchesItem(IPlacementHelper.java:161)",
+        "serverTop": "TRANSFORMER/radaraddon@0.1.6.9/com.yourname.radaraddon.vs2.VsDenseTerrainFast.readRaw(VsDenseTerrainFast.java:149)"
+      },
+      {
+        "mono": "201958974948300",
+        "t": "318.126875",
+        "frameStart": "201958908080100",
+        "tickStart": "201958766707700",
+        "frameAgeMs": "66.865",
+        "serverAgeMs": "208.237",
+        "captureMs": "55.312",
+        "samplerLagMs": "0.694",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "190671875000",
+        "serverCpuNs": "125171875000",
+        "phase": "up2",
+        "routeTick": "1874",
+        "worldTick": "3214",
+        "north": "21942.551116417068",
+        "actualMps": "107.46472347848824",
+        "renderTop": "TRANSFORMER/minecraft@1.20.1/net.minecraft.client.renderer.texture.SpriteContents$InterpolationData.m_245152_(SpriteContents.java:579)",
+        "serverTop": "TRANSFORMER/radaraddon@0.1.6.9/com.yourname.radaraddon.vs2.VsDenseTerrainFast.readRaw(VsDenseTerrainFast.java:149)"
+      }
+    ],
+    "allocationStallsDuringMeasuredRoute": [
+      {
+        "logLine": 15548,
+        "utc": "2026-12-01T09:53:52.605+0000",
+        "thread": "Server thread",
+        "stallMs": 30.301,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 70.8367
+      },
+      {
+        "logLine": 15549,
+        "utc": "2026-12-01T09:53:52.605+0000",
+        "thread": "DH-World Gen Thread[3]",
+        "stallMs": 36.575,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 70.8367
+      },
+      {
+        "logLine": 15550,
+        "utc": "2026-12-01T09:53:52.605+0000",
+        "thread": "DH-World Gen Thread[0]",
+        "stallMs": 23.606,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 70.8367
+      },
+      {
+        "logLine": 15551,
+        "utc": "2026-12-01T09:53:52.605+0000",
+        "thread": "DH-Update Propagator Thread[2]",
+        "stallMs": 27.233,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 70.8367
+      },
+      {
+        "logLine": 15552,
+        "utc": "2026-12-01T09:53:52.605+0000",
+        "thread": "DH-World Gen Thread[2]",
+        "stallMs": 50.867,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 70.8367
+      },
+      {
+        "logLine": 15553,
+        "utc": "2026-12-01T09:53:52.605+0000",
+        "thread": "C2ME worker #4",
+        "stallMs": 52.371,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 70.8367
+      },
+      {
+        "logLine": 15554,
+        "utc": "2026-12-01T09:53:52.605+0000",
+        "thread": "C2ME worker #3",
+        "stallMs": 51.795,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 70.8367
+      },
+      {
+        "logLine": 15555,
+        "utc": "2026-12-01T09:53:52.605+0000",
+        "thread": "DH-Update Propagate Queue [minecraft:the_end] Thread[0]",
+        "stallMs": 36.994,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 70.8367
+      },
+      {
+        "logLine": 15556,
+        "utc": "2026-12-01T09:53:52.605+0000",
+        "thread": "Render thread",
+        "stallMs": 52.842,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 70.8367
+      },
+      {
+        "logLine": 15557,
+        "utc": "2026-12-01T09:53:52.605+0000",
+        "thread": "C2ME worker #1",
+        "stallMs": 53.829,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 70.8367
+      },
+      {
+        "logLine": 15558,
+        "utc": "2026-12-01T09:53:52.605+0000",
+        "thread": "C2ME worker #5",
+        "stallMs": 53.424,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 70.8367
+      },
+      {
+        "logLine": 15559,
+        "utc": "2026-12-01T09:53:52.605+0000",
+        "thread": "C2ME worker #2",
+        "stallMs": 54.134,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 70.8367
+      },
+      {
+        "logLine": 15618,
+        "utc": "2026-12-01T09:53:52.766+0000",
+        "thread": "pool-19-thread-1",
+        "stallMs": 34.765,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 88.7338
+      },
+      {
+        "logLine": 15619,
+        "utc": "2026-12-01T09:53:52.766+0000",
+        "thread": "DH-World Gen Thread[3]",
+        "stallMs": 22.257,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 88.7338
+      },
+      {
+        "logLine": 15620,
+        "utc": "2026-12-01T09:53:52.766+0000",
+        "thread": "Server thread",
+        "stallMs": 19.353,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 88.7338
+      },
+      {
+        "logLine": 15621,
+        "utc": "2026-12-01T09:53:52.766+0000",
+        "thread": "DH-World Gen Thread[0]",
+        "stallMs": 27.767,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 88.7338
+      },
+      {
+        "logLine": 15622,
+        "utc": "2026-12-01T09:53:52.766+0000",
+        "thread": "C2ME worker #5",
+        "stallMs": 3.602,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 88.7338
+      },
+      {
+        "logLine": 15623,
+        "utc": "2026-12-01T09:53:52.766+0000",
+        "thread": "DH-World Gen Thread[2]",
+        "stallMs": 65.444,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 88.7338
+      },
+      {
+        "logLine": 15624,
+        "utc": "2026-12-01T09:53:52.766+0000",
+        "thread": "radaraddon-gps-seed",
+        "stallMs": 64.27,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 88.7338
+      },
+      {
+        "logLine": 15625,
+        "utc": "2026-12-01T09:53:52.766+0000",
+        "thread": "radaraddon-far-mesh",
+        "stallMs": 61.146,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 88.7338
+      },
+      {
+        "logLine": 15626,
+        "utc": "2026-12-01T09:53:52.766+0000",
+        "thread": "Flywheel 0",
+        "stallMs": 59.471,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 88.7338
+      },
+      {
+        "logLine": 15627,
+        "utc": "2026-12-01T09:53:52.766+0000",
+        "thread": "radaraddon-gps-io",
+        "stallMs": 54.187,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 88.7338
+      },
+      {
+        "logLine": 15628,
+        "utc": "2026-12-01T09:53:52.766+0000",
+        "thread": "C2ME worker #1",
+        "stallMs": 52.256,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 88.7338
+      },
+      {
+        "logLine": 15629,
+        "utc": "2026-12-01T09:53:52.766+0000",
+        "thread": "DefaultDispatcher-worker-29",
+        "stallMs": 39.089,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 88.7338
+      },
+      {
+        "logLine": 15630,
+        "utc": "2026-12-01T09:53:52.766+0000",
+        "thread": "DH-Update Propagator Thread[2]",
+        "stallMs": 51.297,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 88.7338
+      },
+      {
+        "logLine": 16123,
+        "utc": "2026-12-01T09:53:56.841+0000",
+        "thread": "C2ME Storage #2",
+        "stallMs": 17.133,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 63.4255
+      },
+      {
+        "logLine": 16124,
+        "utc": "2026-12-01T09:53:56.841+0000",
+        "thread": "Render thread",
+        "stallMs": 23.687,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 63.4255
+      },
+      {
+        "logLine": 16125,
+        "utc": "2026-12-01T09:53:56.841+0000",
+        "thread": "C2ME worker #5",
+        "stallMs": 13.453,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 63.4255
+      },
+      {
+        "logLine": 16126,
+        "utc": "2026-12-01T09:53:56.841+0000",
+        "thread": "DH-Update Propagator Thread[0]",
+        "stallMs": 10.116,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 63.4255
+      },
+      {
+        "logLine": 16127,
+        "utc": "2026-12-01T09:53:56.841+0000",
+        "thread": "C2ME worker #4",
+        "stallMs": 8.345,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 63.4255
+      },
+      {
+        "logLine": 16128,
+        "utc": "2026-12-01T09:53:56.841+0000",
+        "thread": "DefaultDispatcher-worker-27",
+        "stallMs": 26.841,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 63.4255
+      },
+      {
+        "logLine": 16129,
+        "utc": "2026-12-01T09:53:56.841+0000",
+        "thread": "DH-World Gen Thread[1]",
+        "stallMs": 23.854,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 63.4255
+      },
+      {
+        "logLine": 16350,
+        "utc": "2026-12-01T09:53:58.554+0000",
+        "thread": "Render thread",
+        "stallMs": 4.193,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 14.0145
+      },
+      {
+        "logLine": 16409,
+        "utc": "2026-12-01T09:53:59.041+0000",
+        "thread": "DH-Update Propagate Queue [minecraft:overworld] Thread[0]",
+        "stallMs": 10.259,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 12.0961
+      },
+      {
+        "logLine": 16410,
+        "utc": "2026-12-01T09:53:59.041+0000",
+        "thread": "DH-World Gen Thread[2]",
+        "stallMs": 17.846,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 12.0961
+      },
+      {
+        "logLine": 16411,
+        "utc": "2026-12-01T09:53:59.041+0000",
+        "thread": "DH-Render Loader Thread[2]",
+        "stallMs": 16.764,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 12.0961
+      },
+      {
+        "logLine": 16412,
+        "utc": "2026-12-01T09:53:59.041+0000",
+        "thread": "DH-World Gen Thread[0]",
+        "stallMs": 15.397,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 12.0961
+      },
+      {
+        "logLine": 16413,
+        "utc": "2026-12-01T09:53:59.041+0000",
+        "thread": "DH-Render Loader Thread[1]",
+        "stallMs": 8.133,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 12.0961
+      },
+      {
+        "logLine": 16477,
+        "utc": "2026-12-01T09:53:59.499+0000",
+        "thread": "DH-World Gen Thread[1]",
+        "stallMs": 119.628,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 162.9733
+      },
+      {
+        "logLine": 16478,
+        "utc": "2026-12-01T09:53:59.499+0000",
+        "thread": "pool-19-thread-1",
+        "stallMs": 68.834,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 162.9733
+      },
+      {
+        "logLine": 16479,
+        "utc": "2026-12-01T09:53:59.499+0000",
+        "thread": "DH-Update Propagate Queue [minecraft:the_end] Thread[0]",
+        "stallMs": 104.383,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 162.9733
+      },
+      {
+        "logLine": 16480,
+        "utc": "2026-12-01T09:53:59.499+0000",
+        "thread": "Server thread",
+        "stallMs": 98.513,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 162.9733
+      },
+      {
+        "logLine": 16481,
+        "utc": "2026-12-01T09:53:59.499+0000",
+        "thread": "DH-Update Propagate Queue [radaraddon:industry] Thread[0]",
+        "stallMs": 55.824,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 162.9733
+      },
+      {
+        "logLine": 16482,
+        "utc": "2026-12-01T09:53:59.499+0000",
+        "thread": "Thread-44",
+        "stallMs": 63.328,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 162.9733
+      },
+      {
+        "logLine": 16483,
+        "utc": "2026-12-01T09:53:59.499+0000",
+        "thread": "spark-monitoring-thread",
+        "stallMs": 141.881,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 162.9733
+      },
+      {
+        "logLine": 16484,
+        "utc": "2026-12-01T09:53:59.499+0000",
+        "thread": "DH-World Gen Thread[3]",
+        "stallMs": 121.737,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 162.9733
+      },
+      {
+        "logLine": 16485,
+        "utc": "2026-12-01T09:53:59.499+0000",
+        "thread": "DH-World Gen Thread[2]",
+        "stallMs": 123.447,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 162.9733
+      },
+      {
+        "logLine": 16486,
+        "utc": "2026-12-01T09:53:59.499+0000",
+        "thread": "DH-World Gen Thread[0]",
+        "stallMs": 135.396,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 162.9733
+      },
+      {
+        "logLine": 16487,
+        "utc": "2026-12-01T09:53:59.499+0000",
+        "thread": "Render thread",
+        "stallMs": 129.383,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 162.9733
+      },
+      {
+        "logLine": 16488,
+        "utc": "2026-12-01T09:53:59.499+0000",
+        "thread": "DefaultDispatcher-worker-25",
+        "stallMs": 132.691,
+        "phases": [
+          "up1"
+        ],
+        "maxOverlappingFrameMs": 162.9733
+      }
+    ],
+    "slowestFrames": [
+      {
+        "nano": "201913343405600",
+        "serverTick": "2624",
+        "routeTick": "1284",
+        "phase": "down2",
+        "thirdPersonMounted": "1",
+        "frameMs": "794.06960"
+      },
+      {
+        "nano": "201914020727400",
+        "serverTick": "2627",
+        "routeTick": "1287",
+        "phase": "down2",
+        "thirdPersonMounted": "1",
+        "frameMs": "677.32180"
+      },
+      {
+        "nano": "201914692481000",
+        "serverTick": "2634",
+        "routeTick": "1294",
+        "phase": "down2",
+        "thirdPersonMounted": "1",
+        "frameMs": "671.75360"
+      },
+      {
+        "nano": "201916443651900",
+        "serverTick": "2654",
+        "routeTick": "1314",
+        "phase": "down2",
+        "thirdPersonMounted": "1",
+        "frameMs": "605.85840"
+      },
+      {
+        "nano": "201915282186600",
+        "serverTick": "2640",
+        "routeTick": "1300",
+        "phase": "down2",
+        "thirdPersonMounted": "1",
+        "frameMs": "589.70560"
+      },
+      {
+        "nano": "201915837793500",
+        "serverTick": "2646",
+        "routeTick": "1306",
+        "phase": "down2",
+        "thirdPersonMounted": "1",
+        "frameMs": "555.60690"
+      },
+      {
+        "nano": "201916961087000",
+        "serverTick": "2664",
+        "routeTick": "1324",
+        "phase": "down2",
+        "thirdPersonMounted": "1",
+        "frameMs": "517.43510"
+      },
+      {
+        "nano": "201917296443100",
+        "serverTick": "2673",
+        "routeTick": "1333",
+        "phase": "down2",
+        "thirdPersonMounted": "1",
+        "frameMs": "335.35610"
+      },
+      {
+        "nano": "201954590452300",
+        "serverTick": "3079",
+        "routeTick": "1739",
+        "phase": "up2",
+        "thirdPersonMounted": "1",
+        "frameMs": "320.02410"
+      },
+      {
+        "nano": "201917495134000",
+        "serverTick": "2678",
+        "routeTick": "1338",
+        "phase": "down2",
+        "thirdPersonMounted": "1",
+        "frameMs": "198.69090"
+      },
+      {
+        "nano": "201904475094700",
+        "serverTick": "2458",
+        "routeTick": "1118",
+        "phase": "up1",
+        "thirdPersonMounted": "1",
+        "frameMs": "162.97330"
+      },
+      {
+        "nano": "201923217360400",
+        "serverTick": "2793",
+        "routeTick": "1453",
+        "phase": "down2",
+        "thirdPersonMounted": "1",
+        "frameMs": "132.02540"
+      }
+    ],
+    "slowestServerTicks": [
+      {
+        "worldTick": "2857",
+        "phase": "down2",
+        "workMs": 10794.0143
+      },
+      {
+        "worldTick": "2868",
+        "phase": "low2",
+        "workMs": 4802.2332
+      },
+      {
+        "worldTick": "2871",
+        "phase": "low2",
+        "workMs": 999.3031
+      },
+      {
+        "worldTick": "3014",
+        "phase": "low2",
+        "workMs": 518.17
+      },
+      {
+        "worldTick": "2872",
+        "phase": "low2",
+        "workMs": 451.9072
+      },
+      {
+        "worldTick": "3216",
+        "phase": "up2",
+        "workMs": 409.6638
+      },
+      {
+        "worldTick": "3080",
+        "phase": "up2",
+        "workMs": 327.2217
+      },
+      {
+        "worldTick": "2625",
+        "phase": "down2",
+        "workMs": 320.3716
+      }
+    ]
+  },
+  {
+    "role": "diagnostic-prewarm",
+    "diagnosticNotPerformanceScore": true,
+    "probe": "f3a33154a43681bbd9f633f25cc6852d12aefbed6e43c0b1c8a517631b40735d",
+    "samplerHeader": "observational=true thresholdMs=200 pollMs=50 maxSamples=128 maxPerInterval=2 attempts=3 samples=3 maxCaptureMs=2.386 maxSamplerLagMs=29.1929",
+    "samples": [
+      {
+        "mono": "202622890223600",
+        "t": "296.300858",
+        "frameStart": "202622884532000",
+        "tickStart": "202622642537400",
+        "frameAgeMs": "5.678",
+        "serverAgeMs": "247.672",
+        "captureMs": "2.386",
+        "samplerLagMs": "0.814",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "149093750000",
+        "serverCpuNs": "107296875000",
+        "phase": "down2",
+        "routeTick": "1545",
+        "worldTick": "2894",
+        "north": "20763.141480056176",
+        "actualMps": "75.57687914639496",
+        "renderTop": "MC-BOOTSTRAP/org.lwjgl@3.3.1+7/org.lwjgl.system.JNI.invokeV(Native Method)",
+        "serverTop": "java.base@21.0.7/jdk.internal.misc.Unsafe.park(Native Method)"
+      },
+      {
+        "mono": "202623149181300",
+        "t": "296.559816",
+        "frameStart": "202623139301900",
+        "tickStart": "202622642537400",
+        "frameAgeMs": "9.871",
+        "serverAgeMs": "506.636",
+        "captureMs": "0.886",
+        "samplerLagMs": "0.087",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "149296875000",
+        "serverCpuNs": "107296875000",
+        "phase": "down2",
+        "routeTick": "1545",
+        "worldTick": "2894",
+        "north": "20763.141480056176",
+        "actualMps": "75.57687914639496",
+        "renderTop": "MC-BOOTSTRAP/net.minecraftforge.eventbus/net.minecraftforge.eventbus.ASMEventHandler.invoke(ASMEventHandler.java:73)",
+        "serverTop": "java.base@21.0.7/jdk.internal.misc.Unsafe.park(Native Method)"
+      },
+      {
+        "mono": "202658255932000",
+        "t": "331.666566",
+        "frameStart": "202658253736500",
+        "tickStart": "202658042454100",
+        "frameAgeMs": "2.191",
+        "serverAgeMs": "213.473",
+        "captureMs": "1.724",
+        "samplerLagMs": "0.543",
+        "frameUnchanged": "true",
+        "tickUnchanged": "true",
+        "renderCpuNs": "177296875000",
+        "serverCpuNs": "129031250000",
+        "phase": "up2",
+        "routeTick": "2253",
+        "worldTick": "3602",
+        "north": "22169.482795205815",
+        "actualMps": "127.31571863671665",
+        "renderTop": "MC-BOOTSTRAP/org.lwjgl.opengl@3.3.1+7/org.lwjgl.opengl.GL11C.nglDrawElements(Native Method)",
+        "serverTop": "java.base@21.0.7/jdk.internal.misc.Unsafe.park(Native Method)"
+      }
+    ],
+    "allocationStallsDuringMeasuredRoute": [],
+    "slowestFrames": [
+      {
+        "nano": "202624964157900",
+        "serverTick": "2939",
+        "routeTick": "1590",
+        "phase": "down2",
+        "thirdPersonMounted": "1",
+        "frameMs": "88.36790"
+      },
+      {
+        "nano": "202659529875300",
+        "serverTick": "3632",
+        "routeTick": "2283",
+        "phase": "up2",
+        "thirdPersonMounted": "1",
+        "frameMs": "69.99850"
+      },
+      {
+        "nano": "202592617579300",
+        "serverTick": "2294",
+        "routeTick": "945",
+        "phase": "up1",
+        "thirdPersonMounted": "1",
+        "frameMs": "69.21820"
+      },
+      {
+        "nano": "202592054446900",
+        "serverTick": "2283",
+        "routeTick": "934",
+        "phase": "up1",
+        "thirdPersonMounted": "1",
+        "frameMs": "53.30650"
+      },
+      {
+        "nano": "202592485415300",
+        "serverTick": "2291",
+        "routeTick": "942",
+        "phase": "up1",
+        "thirdPersonMounted": "1",
+        "frameMs": "49.32880"
+      },
+      {
+        "nano": "202592275111000",
+        "serverTick": "2287",
+        "routeTick": "938",
+        "phase": "up1",
+        "thirdPersonMounted": "1",
+        "frameMs": "45.93640"
+      },
+      {
+        "nano": "202594628641300",
+        "serverTick": "2334",
+        "routeTick": "985",
+        "phase": "up1",
+        "thirdPersonMounted": "1",
+        "frameMs": "39.15790"
+      },
+      {
+        "nano": "202593855060000",
+        "serverTick": "2318",
+        "routeTick": "969",
+        "phase": "up1",
+        "thirdPersonMounted": "1",
+        "frameMs": "39.12570"
+      },
+      {
+        "nano": "202591616961000",
+        "serverTick": "2274",
+        "routeTick": "925",
+        "phase": "up1",
+        "thirdPersonMounted": "1",
+        "frameMs": "38.88310"
+      },
+      {
+        "nano": "202589105259900",
+        "serverTick": "2195",
+        "routeTick": "846",
+        "phase": "up1",
+        "thirdPersonMounted": "1",
+        "frameMs": "38.60120"
+      },
+      {
+        "nano": "202590719812900",
+        "serverTick": "2250",
+        "routeTick": "901",
+        "phase": "up1",
+        "thirdPersonMounted": "1",
+        "frameMs": "38.34710"
+      },
+      {
+        "nano": "202592312847800",
+        "serverTick": "2288",
+        "routeTick": "939",
+        "phase": "up1",
+        "thirdPersonMounted": "1",
+        "frameMs": "37.73680"
+      }
+    ],
+    "slowestServerTicks": [
+      {
+        "worldTick": "1615",
+        "phase": "down1",
+        "workMs": 1164.2177
+      },
+      {
+        "worldTick": "2895",
+        "phase": "down2",
+        "workMs": 1049.2035
+      },
+      {
+        "worldTick": "3603",
+        "phase": "up2",
+        "workMs": 403.7795
+      },
+      {
+        "worldTick": "2176",
+        "phase": "up1",
+        "workMs": 284.0204
+      },
+      {
+        "worldTick": "2962",
+        "phase": "down2",
+        "workMs": 186.8105
+      },
+      {
+        "worldTick": "1685",
+        "phase": "down1",
+        "workMs": 172.2002
+      },
+      {
+        "worldTick": "3455",
+        "phase": "up2",
+        "workMs": 158.0288
+      },
+      {
+        "worldTick": "2303",
+        "phase": "up1",
+        "workMs": 155.5505
+      }
+    ]
+  }
+]

@@ -1,0 +1,12 @@
+{
+  "PID": 26516,
+  "Java": "C:\\Users\\3k9s\\AppData\\Roaming\\.minecraft\\runtime\\java-runtime-delta\\bin\\java.exe",
+  "HeapFlags": [
+    "-Xmx10240m"
+  ],
+  "ExpectedProfile": true,
+  "PclWrapper": true,
+  "QuickPlay": true,
+  "ZGC": true,
+  "GenZGC": true
+}
