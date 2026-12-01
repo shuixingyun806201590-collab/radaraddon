@@ -39,3 +39,6 @@ b7b8212ec847 / 3e83fce3a662完整封存。R7 061702-candidate-23fbc实飞END、G
 
 10ms警告轮5fb77复现low1两帧455.076/462.930ms，与391.216/434.268ms安全点等待重叠；警告列出Render/DH/C2ME线程，尚不能判定其为根因而非等待的受影响者。详细GC轮73d99 END合格但未复现>80ms，gc*=debug记录过多（313707行），不作性能证据；改为仅gc+phases/task与safepoint debug继续区分GC内部准备与Java线程同步。OpenJDK21在通知Java线程前先同步ZGC relocation/STS，不能仅凭Reaching时间断言Java循环不轮询。Oracle JDK23的JDK-8322630说明ICBufferFull并发卸载存在延迟问题，此处尚未证明同因，不贸然升级运行环境。
 CloudGlState改为复用一个直接IntBuffer存viewport，避免LWJGL堆数组接口的GetIntArrayElements复制；尚待编译/运行。核实3.3.1 JNI源码该路径不是GetPrimitiveArrayCritical，不能把此微优化宣称为半秒停顿修复。其他云形、光照、分辨率和13/256不变。
+
+5961d4b8fe07 reobf/seal通过，02dd0789895986a4b146651a71d4c7406301e5af90ee92864864d90c7993606b。轻量阶段诊断b89bf只复现93.267ms，其中54.706ms发生在Java线程同步阶段，不能代替之前半秒样本。调度诊断b3e6f固定ConcGCThreads=4/关闭动态，实际ZYoung=3、ZOld=1（JVM现场回读及GC日志确认），low27.767/max81.927/TPS20.001；不是4个老年代线程。正在单独试验明确3+3，不改变正式启动参数；不把诊断当发布数据。
+进一步缩小云深度捕获的状态事务：固定尺寸每帧仅保存/恢复read framebuffer、活动纹理单元和0号2D绑定；尺寸改变仍走完整事务。深度复制、世界矩阵、云步数/分辨率/光照均不变。待完整封存、实际遮挡和开关回验；该优化不宣称已解决安全点长停顿。

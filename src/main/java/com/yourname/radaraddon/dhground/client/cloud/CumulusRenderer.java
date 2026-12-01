@@ -78,13 +78,13 @@ public final class CumulusRenderer {
         // AFTER_LEVEL has already left the world's camera stack, and depth may be cleared for the hand.
         // Capture both from the same world's final stage, then composite after the level.
         if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_WEATHER) {
-            STATE.save();
             try {
-                if (width != main.width || height != main.height) resize(main.width, main.height);
-                glDisable(GL_SCISSOR_TEST);
-                glBindFramebuffer(GL_READ_FRAMEBUFFER, main.frameBufferId);
-                bindTexture(0, GL_TEXTURE_2D, sceneDepth);
-                glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 0, 0, width, height);
+                if (width != main.width || height != main.height) {
+                    STATE.save();
+                    try { resize(main.width, main.height); }
+                    finally { STATE.restore(); }
+                }
+                copySceneDepth(main.frameBufferId);
                 INVERSE_PROJECTION.set(event.getProjectionMatrix()).invert();
                 INVERSE_VIEW.set(event.getPoseStack().last().pose()).invert();
                 CURRENT.set(event.getProjectionMatrix()).mul(event.getPoseStack().last().pose());
@@ -93,7 +93,7 @@ public final class CumulusRenderer {
             } catch (RuntimeException error) {
                 failed = true; frameActive = false; sceneReady = false;
                 LogUtils.getLogger().error("[Cumulus] scene capture failed", error);
-            } finally { STATE.restore(); }
+            }
             return;
         }
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL || !sceneReady) return;
@@ -165,6 +165,23 @@ public final class CumulusRenderer {
     }
     private static void bindTexture(int unit, int type, int texture) {
         glActiveTexture(GL_TEXTURE0 + unit); glBindTexture(type, texture);
+    }
+    /** A depth copy touches only the read framebuffer and unit-zero 2D binding.
+     * Avoid saving/restoring six texture units, samplers and all draw state twice per frame. */
+    private static void copySceneDepth(int framebuffer) {
+        int oldRead = glGetInteger(GL_READ_FRAMEBUFFER_BINDING);
+        int oldActive = glGetInteger(GL_ACTIVE_TEXTURE);
+        glActiveTexture(GL_TEXTURE0);
+        int oldTexture = glGetInteger(GL_TEXTURE_BINDING_2D);
+        try {
+            glBindFramebuffer(GL_READ_FRAMEBUFFER, framebuffer);
+            glBindTexture(GL_TEXTURE_2D, sceneDepth);
+            glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 0, 0, width, height);
+        } finally {
+            glBindFramebuffer(GL_READ_FRAMEBUFFER, oldRead);
+            glBindTexture(GL_TEXTURE_2D, oldTexture);
+            glActiveTexture(oldActive);
+        }
     }
     private static void createNoise() throws java.io.IOException {
         ByteBuffer bytes = BufferUtils.createByteBuffer(32 * 32 * 32 * 4);
