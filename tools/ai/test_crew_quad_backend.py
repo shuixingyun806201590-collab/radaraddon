@@ -46,6 +46,8 @@ public class QuadBackendTest {
    var m=new QuadMount(level,rotate?moving:null,pos);for(int slot=0;slot<4;slot++)m.part(slot,parts[i]);
   }
   var provider=new CrewQuadBackend();TurretGunPort.ring=new TurretRingBlockEntity();CrewRackTurretBackend.nodes=List.of(moving);
+  net.minecraft.world.level.block.entity.BlockEntity.loader=(p,s,n)->{var f=new QuadFrameEntity(p,s);f.load(n);return f;};
+  moving.c.presentBlockEntities.clear();
   var mounts=provider.weapons(level,1);ok(mounts.size()==8,"four fixed + four moving physical lanes");
   var distinct=new HashSet<String>();for(var m:mounts)ok(distinct.add(m.id()),"independent lane address");
   var fixed0=mounts.stream().filter(m->m.position().equals(fixed)&&m.id().startsWith("quad_lane_0/")).findFirst().orElseThrow().backend();
@@ -81,7 +83,7 @@ def main():
             pkg,simple=name.rsplit('.',1);p=Path(tmp)/(simple+'.java');p.write_text('package '+pkg+';\n'+body,encoding='utf-8');sources.append(str(p))
         src=ROOT/'src/main/java/com/yourname/radaraddon'
         sources += [str(src/'quad'/f'{n}.java') for n in PRODUCTION]
-        sources += [str(src/'crew/backend/CrewQuadBackend.java'),str(src/'turret/TurretLease.java')]
+        sources += [str(src/'crew/backend/CrewQuadBackend.java'),str(src/'turret/TurretLease.java'),str(src/'contraption/ContraptionSnapshots.java')]
         r=subprocess.run(['javac','-encoding','UTF-8','-cp',cp,'-d',tmp,*sources],capture_output=True,text=True,encoding='utf-8');assert not r.returncode,r.stderr
         r=subprocess.run(['java','-cp',tmp+os.pathsep+cp,BASE+'crew.backend.QuadBackendTest'],capture_output=True,text=True,encoding='utf-8');print(r.stdout,end='');assert not r.returncode,r.stderr
 

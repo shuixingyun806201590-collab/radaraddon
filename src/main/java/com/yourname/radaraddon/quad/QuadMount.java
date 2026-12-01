@@ -21,8 +21,9 @@ public record QuadMount(ServerLevel level, AbstractContraptionEntity entity, Blo
         var c=entity.getContraption();
         if(entity.isRemoved() || entity.level()!=level || c==null || c.anchor==null) return null;
         var info=c.getBlocks().get(pos);
-        if(info==null || !(info.state().getBlock() instanceof QuadFrameBlock)
-            || !(c.presentBlockEntities.get(pos) instanceof QuadFrameEntity f)) return null;
+        if(info==null || !(info.state().getBlock() instanceof QuadFrameBlock)) return null;
+        var f=com.yourname.radaraddon.contraption.ContraptionSnapshots.get(entity,pos,QuadFrameEntity.class);
+        if(f==null) return null;
         f.setBlockState(info.state());return f;
     }
     public Vec3 worldPoint(Vec3 local) {

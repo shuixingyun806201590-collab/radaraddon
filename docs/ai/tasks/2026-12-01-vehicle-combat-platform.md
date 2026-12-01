@@ -126,6 +126,8 @@
 - 发射使用 `OrdinanceBuild` 的实际油量、装药、发动机参数和布局；原导引/战斗部实体继续执行。`tryFireExact` 共享原 seating/剖面/IFF/音效/飞行初始化辅助，只在 addFreshEntity 成功后清选中完整弹体，构件局部 ZERO 也正常清除，actor/BE 一并移除。固定架不伪造电机；炮塔用原租约/高低机，CBC/TEL 用原 TAOV 速率律、极性与实际选中弹轴；原玩家/TAOV/战役占用优先，车组持有时旧红石/FCR入口让出。
 - `U → 武器操作 → GPS` 可写实际制导段，继承现有服务端座位/武器 epoch/本车/占用校验；移动源只写 BE persistent data 与 block/actor 快照，不写世界局部格。GPS 世界原点有效。主动/半主动模块在装有车组雷达且未编程 GPS 时须有新鲜锁定，以原 SAM 剖面发射；激光/ECM及原物理继续原机制。这轮车组选择界面提供 AUTO/GPS 和雷达 SAM；LOW/HIGH/ALBM 的原生入口保留，但尚未新增车组剖面切换 UI，不能宣称全剖面操作已完成。
 - crew 协议 14，原因 16=燃料未加满；仍 16 个包 id 0..15，无新增主通道包。quad1、main380/251、ext15、rcws3 保持。
-- 专项生产源码事务 1550 + 6 反例、车组后端 24、CBC/TEL 桥 69 均通过；原 531 车组规则/分层/协议检查通过。专项替换了 MC/Create/VS/控制权/雷达/实体生成边界，只证明执行的生产扫描、数据、权限分派与提交规则，不能替代 Forge、原飞行核、真实旋转/座位/联机。
+- 专项生产源码事务 1553 + 7 反例、车组后端 24、CBC/TEL 桥 69 均通过；原 531 车组规则/分层/协议检查通过。专项替换了 MC/Create/VS/控制权/雷达/实体生成边界，只证明执行的生产扫描、数据、权限分派与提交规则，不能替代 Forge、原飞行核、真实旋转/座位/联机。
 - 测试修订记录：首轮夹具缺少 org Nullable、沿用四联装伪类导致重复类，均修夹具；坐标反例一度存活，原因是期望值也调用被测 worldPoint，改为独立计算姿态后拦截；TEL 首弹在夹具中恰与控制器同位导致占用断言不成立，改为真实可分离的位置。未为通过测试放宽生产断言。
 - 待最终 clean-source 封存、编译类回归、证据和主动合线。未部署、未启游戏；独立审查与实机均未运行。后续仍含旧 Procedure 武器族、剖面操作、更多传感/战斗反馈、全部平台实机验收。
+
+- 最终自查发现并补修：Create 0.5.1.j 的 `Contraption.readBlocksCompound` 服务端只读 block NBT，不填全 `presentBlockEntities`（所用依赖 javap 的 lambda$readBlocksCompound$14，45..53 bytecode 明确 server return）；`CranePartContraption` 的 fill/read 也不重建所有 BE。因此只用已填满 BE 的夹具不足。新增 `ContraptionSnapshots` 从原快照恢复指定类型，无 NBT/类型不匹配不造默认库存；原尺寸发射前要求必要发动机/油箱/制导数据齐备，四联装发现遍历 block 快照恢复帧。补测原尺寸 NBT-only/缺快照、四联装空框重载及仅快照发现。此修正替代首个 b3e7e2b37 候选，最终包必须来自后续修正源码。

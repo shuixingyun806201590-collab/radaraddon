@@ -114,7 +114,7 @@ public final class CrewOrdinanceBackend implements CrewGunBackend {
     public double maxRange(ServerLevel level,Object ship) { var m=mount(level,ship);var layout=m==null?null:m.layout();return layout==null?0:m.build(layout).rangeM; }
     public CrewGunReadout readout(ServerLevel level,Object ship) {
         var m=mount(level,ship);if(m==null) return CrewGunReadout.NONE;
-        var layout=m.layout();if(layout==null) return new CrewGunReadout(false,false,false,CrewGunRules.R_INCOMPLETE);
+        var layout=m.layout();if(layout==null || !m.completeData(layout)) return new CrewGunReadout(false,false,false,CrewGunRules.R_INCOMPLETE);
         if(!m.build(layout).fuelReady) return new CrewGunReadout(false,true,false,CrewGunRules.R_FUEL);
         if(needsLock(level,ship,m,layout) && CrewRadar.locked(level,VsPhysics.shipId(ship))==null) return new CrewGunReadout(false,true,false,CrewGunRules.R_NO_LOCK);
         boolean laid=ring==null && controller==null || aimErrorDeg(level,ship)<3;

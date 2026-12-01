@@ -40,7 +40,7 @@ S.update({
  public <T>T getValue(Key<T> k){return null;}public static class Key<T>{} }''',
 'net.minecraft.world.level.block.FaceAttachedHorizontalDirectionalBlock':'public class FaceAttachedHorizontalDirectionalBlock {public static final Object FACE=new Object();}',
 'net.minecraft.world.level.block.HorizontalDirectionalBlock':'public class HorizontalDirectionalBlock {public static final Object FACING=new Object();}',
-'net.minecraft.util.Mth':'public class Mth {public static int clamp(int x,int a,int b){return Math.max(a,Math.min(b,x));}}',
+'net.minecraft.util.Mth':'public class Mth {public static float clamp(float x,float a,float b){return Math.max(a,Math.min(b,x));}public static int clamp(int x,int a,int b){return Math.max(a,Math.min(b,x));}}',
 B+'world.ExistingBlockEntities':'''public class ExistingBlockEntities {public static net.minecraft.world.level.block.entity.BlockEntity get(net.minecraft.world.level.Level l,net.minecraft.core.BlockPos p){return l.hasChunkAt(p)?l.cells.get(p):null;}}''',
 B+'vs2.VsPhysics':'''import net.minecraft.world.phys.Vec3;public class VsPhysics {
  public static boolean ship;public static Object shipAt(Object l,Object p){return ship?new Object():null;}
@@ -58,7 +58,7 @@ B+'ordnance.OrdinanceBallisticPylonBlock':'public class OrdinanceBallisticPylonB
 B+'ordnance.OrdinanceCoreBlockEntity':'''public class OrdinanceCoreBlockEntity extends net.minecraft.world.level.block.entity.BlockEntity {
  public OrdinanceCoreBlockEntity(net.minecraft.core.BlockPos p,net.minecraft.world.level.block.state.BlockState s){super(null,p,s);} }''',
 B+'ordnance.OrdinanceTankBlockEntity':'''public class OrdinanceTankBlockEntity extends OrdinanceCoreBlockEntity {
- public static final int LEGACY_HE=10000;public int quota=10000,fuel=10000,he=10000;
+ public static final int LEGACY_HE=5000;public int quota=10000,fuel=10000,he=10000;
  public OrdinanceTankBlockEntity(net.minecraft.core.BlockPos p,net.minecraft.world.level.block.state.BlockState s){super(p,s);}
  public int dieselQuota(){return quota;}public int dieselFilled(){return fuel;}public int heQuota(){return he;} }''',
 B+'ordnance.OrdinanceEngineBlockEntity':'''public class OrdinanceEngineBlockEntity extends OrdinanceCoreBlockEntity {
@@ -73,7 +73,7 @@ B+'ordnance.OrdinanceMissileEntity':'''public class OrdinanceMissileEntity {
  public OrdinanceMissileEntity(Object t,Object l){}public void setOwner(Object o){owner=o;}public void setLayout(byte[] b){kinds=b;}
  public void setLegacyMask(int n){mask=n;}public void setSilent(boolean x){}public void setBaseDamage(int x){}public void setKnockback(int x){}public void setNoGravity(boolean x){}public void setCritArrow(boolean x){}
  public net.minecraft.nbt.CompoundTag getPersistentData(){return data;}public void setEngineLit(boolean x){lit=x;} }''',
-B+'munitions.TaovHeBlast':'public class TaovHeBlast {public static final String NBT_AI_HE="hePower";}',
+B+'munitions.TaovHeBlast':'public class TaovHeBlast {public static final float MAX_SHELL_POWER=100;public static final String NBT_AI_HE="hePower";}',
 B+'BreadMissileVsSafety':'public class BreadMissileVsSafety {public static final String NBT_MUZZLE_DX="mx",NBT_MUZZLE_DY="my",NBT_MUZZLE_DZ="mz";}',
 B+'ordnance.OrdinanceLook':'public class OrdinanceLook {public static int maskFromStates(java.util.function.Function<net.minecraft.core.BlockPos,net.minecraft.world.level.block.state.BlockState> at,java.util.List<net.minecraft.core.BlockPos> ps){return ps.size();}}',
 B+'diag.RadarDiagGate':'public class RadarDiagGate {public static boolean on(){return false;}}',
@@ -107,7 +107,9 @@ import javax.annotation.Nullable;import net.minecraft.core.BlockPos;import net.m
 import net.minecraft.nbt.CompoundTag;import net.minecraft.world.entity.projectile.AbstractArrow;import com.yourname.radaraddon.*;
 import com.yourname.radaraddon.munitions.TaovHeBlast;import com.yourname.radaraddon.bread.cannon.ContraptionRackAccess;
 public class OrdinanceLaunch {
- public static float hePowerFromYield(int h,int f){return 14+h/10000f*8+f*6;}public static float hePowerFromYield(int h){return hePowerFromYield(h,0);}
+ public static final float HE_BASE=14,HE_PER_CHARGE=8,HE_PER_FILLER=6;
+ %POWER%
+ public static float hePowerFromYield(int h){return hePowerFromYield(h,0);}
  static boolean busy;static boolean beginFire(Object l){if(busy)return false;busy=true;return true;}static void endFire(Object l){busy=false;}
  static Vec3 samPitchOver(Object l,Vec3 c,Vec3 a,Object p){return a;}static Vec3 pinSpawnOnRail(Object l,Vec3 c){return c;}
  static void seatOnRail(OrdinanceMissileEntity m,Object l,Object h,Vec3 p,Vec3 a){m.spawn=p;m.axis=a;}static Vec3 padOf(Object m,Vec3 p,Vec3 a){return p;}
@@ -117,6 +119,7 @@ public class OrdinanceLaunch {
  static void stampIff(Object l,Object m){}static void pinYardAfterBreak(Object l,Object p){}static void reassertWorldSpawn(Object l,Object m,Object p){}
  %METHOD%
 }'''
+SHIM=SHIM.replace('%POWER%',method((ROOT/'ordnance/OrdinanceLaunch.java').read_text(encoding='utf-8'),'public static float hePowerFromYield(int heUnits, int fillers)')).replace('import javax.annotation.Nullable;','import javax.annotation.Nullable;import net.minecraft.util.Mth;')
 
 HARNESS='''package com.yourname.radaraddon.ordnance;
 import net.minecraft.core.*;import net.minecraft.server.level.*;import net.minecraft.world.phys.Vec3;
@@ -137,7 +140,7 @@ public class OrdinanceTest {
   var expected=new Vec3(1,2,3);if(moving)expected=new Vec3(17,32,41);if(ship)expected=new Vec3(1000-expected.y,2000+expected.x,expected.z+3000);
   same(m.worldPoint(new Vec3(1,2,3)),expected,"independently calculated moving/ship pose");
   var layout=m.layout();ok(layout!=null&&layout.fromTail.size()==5,"six directions classify exact stack");ok(layout.noseKind()==nose,"actual warhead preserved");
-  var b=m.build(layout);ok(b.fuelReady&&b.dieselFilled==10000&&b.rangeM==12000&&b.hePower()==28&&b.midAccel==2&&b.termAccel==3,"native fuel/payload/engine snapshot");
+  var b=m.build(layout);ok(b.fuelReady&&b.dieselFilled==10000&&b.rangeM==12000&&b.hePower()==36&&b.midAccel==2&&b.termAccel==3,"native fuel/payload/engine snapshot");
   var tank=(OrdinanceTankBlockEntity)m.block(BlockPos.ZERO.relative(dir));tank.fuel=9999;
   ok(!OrdinanceLaunch.tryFireExact(m,null,null)&&l.admissions==0&&m.present(),"fuel incomplete cannot spawn or consume");tank.fuel=10000;
   m.target(Vec3.ZERO);same(m.target(),Vec3.ZERO,"program real origin");ok(m.programmable(),"core offers GPS");
@@ -157,6 +160,16 @@ public class OrdinanceTest {
  VsPhysics.ship=false;CannonScopeAttachments.ship=false;
  var l=new ServerLevel();var m=add(l,null,BlockPos.ZERO,Direction.EAST,OrdinanceKind.NOSE);l.unloaded=new BlockPos(4,0,0);
  ok(m.layout()==null&&l.unloadedReads==0,"loaded-only scan cannot acquire neighbour chunks");l.unloaded=null;l.live=false;ok(m.layout()==null,"FakeLevel rejected");
+ var reload=new ServerLevel();var source=new AbstractContraptionEntity(reload);var saved=add(reload,source,BlockPos.ZERO,Direction.SOUTH,OrdinanceKind.NOSE);
+ source.c.presentBlockEntities.clear();BlockEntity.loader=(p,s,n)->{
+   BlockEntity be=s.getBlock() instanceof OrdinancePartBlock part&&part.kind()==OrdinanceKind.MOTOR?new OrdinanceEngineBlockEntity(p,s):s.getBlock() instanceof OrdinancePartBlock part&&part.kind()==OrdinanceKind.CHARGE?new OrdinanceTankBlockEntity(p,s):new OrdinanceCoreBlockEntity(p,s);
+   if(be instanceof OrdinanceTankBlockEntity tank)tank.fuel=1234;
+   be.getPersistentData().putAll(n.getCompound("ForgeData"));return be;};
+ ok(saved.completeData(saved.layout()),"server NBT-only structure restores actual required BEs");
+ ok(saved.build(saved.layout()).dieselFilled==1234&&!OrdinanceLaunch.tryFireExact(saved,null,null),"snapshot fuel cannot become legacy quota-free fallback");
+ source.c.presentBlockEntities.clear();var core=saved.layout().corePos();var info=source.c.blocks.get(core);source.c.blocks.put(core,new StructureBlockInfo(core,info.state(),null));
+ BlockEntity.loader=null;
+ ok(!saved.completeData(saved.layout())&&!OrdinanceLaunch.tryFireExact(saved,null,null),"missing saved required BE rejects shot instead of inventing defaults");
  System.out.println("PASS "+checks+" production exact scan/build/mount/launch checks (explicit platform/spawn doubles)");
  }
 }'''
@@ -175,6 +188,7 @@ def run(mutation=None):
             name,old,new=mutation;assert old in files[name],old;files[name]=files[name].replace(old,new,1)
         for name,body in files.items():
             p=work/(name+'.java');p.write_text(body,encoding='utf-8');sources.append(str(p))
+        sources.append(str(ROOT/'contraption/ContraptionSnapshots.java'))
         build=subprocess.run([javac,'-encoding','UTF-8','-d',str(work),*sources],capture_output=True,text=True,encoding='utf-8')
         if build.returncode:raise RuntimeError(build.stderr)
         return subprocess.run([java,'-cp',str(work),B+'ordnance.OrdinanceTest'],capture_output=True,text=True,encoding='utf-8')
@@ -185,11 +199,12 @@ def main():
     mutations=[
         ('OrdinanceLaunch','if (!level.addFreshEntity(missile)) return false;','level.addFreshEntity(missile);'),
         ('OrdinanceLaunch','if (!build.fuelReady) return false;',''),
-        ('OrdinanceMount','for(var pos:layout.fromTail) {','for(var pos:layout.fromTail) { if(pos.equals(BlockPos.ZERO)) continue;'),
+        ('OrdinanceMount','void consume(OrdinanceLayout layout) {\n        for(var pos:layout.fromTail) {','void consume(OrdinanceLayout layout) {\n        for(var pos:layout.fromTail) { if(pos.equals(BlockPos.ZERO)) continue;'),
         ('OrdinanceMount','entity.toGlobalVector(pos,1)','pos'),
         ('OrdinanceScan','level.hasChunkAt(p)\n\t\t\t\t?','true\n\t\t\t\t?'),
         ('OrdinanceScan','if (info == null || info.state() == null || OrdinanceKind.of(info.state()) == null) return null;',
          'if (info == null || info.state() == null || OrdinanceKind.of(info.state()) == null) return scanContraption(contraption,null);'),
+        ('OrdinanceLaunch',' || !mount.completeData(layout)',''),
     ]
     for mutation in mutations:
         r=run(mutation);assert r.returncode!=0,mutation

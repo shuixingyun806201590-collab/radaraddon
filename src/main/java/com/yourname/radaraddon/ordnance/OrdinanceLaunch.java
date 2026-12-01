@@ -236,7 +236,7 @@ public final class OrdinanceLaunch {
 			@Nullable net.minecraft.server.level.ServerPlayer operator) {
 		if (mount == null || !mount.live() || plan != null && plan.gps != null && !OrdinanceMount.finite(plan.gps)) return false;
 		var layout = mount.layout();
-		if (layout == null || layout.length() < 3) return false;
+		if (layout == null || layout.length() < 3 || !mount.completeData(layout)) return false;
 		var build = mount.build(layout);
 		if (!build.fuelReady) return false;
 		var center = mount.worldPoint(layout.yardCenter);

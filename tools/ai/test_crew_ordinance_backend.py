@@ -90,7 +90,7 @@ def main():
         for name,body in files.items():
             p=work/(name+'.java');p.write_text(body,encoding='utf-8');sources.append(str(p))
         sources += [str(ROOT/f'ordnance/{n}.java') for n in ['OrdinanceScan','OrdinanceLayout','OrdinanceBuild','OrdinanceMount','OrdinanceFirePlan']]
-        sources += [str(ROOT/n) for n in ['crew/backend/CrewOrdinanceBackend.java','turret/TurretLease.java','ai/ground/gun/GroundGunHold.java']]
+        sources += [str(ROOT/n) for n in ['crew/backend/CrewOrdinanceBackend.java','turret/TurretLease.java','ai/ground/gun/GroundGunHold.java','contraption/ContraptionSnapshots.java']]
         r=subprocess.run(['javac','-encoding','UTF-8','-cp',cp,'-d',tmp,*sources],capture_output=True,text=True,encoding='utf-8');assert not r.returncode,r.stderr
         r=subprocess.run(['java','-cp',tmp+os.pathsep+cp,B+'ordnance.OrdinanceBackendTest'],capture_output=True,text=True,encoding='utf-8');print(r.stdout,end='');assert not r.returncode,r.stderr
 

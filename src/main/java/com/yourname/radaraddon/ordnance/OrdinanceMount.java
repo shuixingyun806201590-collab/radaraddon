@@ -29,7 +29,12 @@ public record OrdinanceMount(ServerLevel level, AbstractContraptionEntity entity
     }
     public BlockEntity block(BlockPos pos) {
         if(!live()) return null;
-        return entity==null?ExistingBlockEntities.get(level,pos):entity.getContraption().presentBlockEntities.get(pos);
+        if(entity==null) return ExistingBlockEntities.get(level,pos);
+        var kind=OrdinanceKind.of(state(pos));
+        if(kind==OrdinanceKind.MOTOR) return com.yourname.radaraddon.contraption.ContraptionSnapshots.get(entity,pos,OrdinanceEngineBlockEntity.class);
+        if(kind==OrdinanceKind.CHARGE) return com.yourname.radaraddon.contraption.ContraptionSnapshots.get(entity,pos,OrdinanceTankBlockEntity.class);
+        if(kind!=null && kind.isSeeker()) return com.yourname.radaraddon.contraption.ContraptionSnapshots.get(entity,pos,OrdinanceCoreBlockEntity.class);
+        return null;
     }
     public boolean present() { return live() && OrdinanceKind.of(state(engine))==OrdinanceKind.MOTOR; }
     public OrdinanceLayout layout() {
@@ -38,7 +43,18 @@ public record OrdinanceMount(ServerLevel level, AbstractContraptionEntity entity
         return layout!=null && !layout.fromTail.isEmpty() && engine.equals(layout.fromTail.get(0))?layout:null;
     }
     public OrdinanceBuild build(OrdinanceLayout layout) {
+        if(entity!=null && layout!=null) for(var pos:layout.fromTail) block(pos);
         return entity==null?OrdinanceBuild.from(level,layout):OrdinanceBuild.fromContraption(entity.getContraption(),layout);
+    }
+    public boolean completeData(OrdinanceLayout layout) {
+        if(layout==null) return false;
+        for(var pos:layout.fromTail) {
+            var kind=OrdinanceKind.of(state(pos));
+            if(kind==OrdinanceKind.MOTOR && !(block(pos) instanceof OrdinanceEngineBlockEntity)
+                || kind==OrdinanceKind.CHARGE && !(block(pos) instanceof OrdinanceTankBlockEntity)
+                || kind!=null && kind.isSeeker() && !(block(pos) instanceof OrdinanceCoreBlockEntity)) return false;
+        }
+        return true;
     }
     public Vec3 worldPoint(Vec3 pos) {
         if(!live()) return null;

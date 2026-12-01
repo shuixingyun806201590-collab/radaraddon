@@ -13,4 +13,6 @@
 - 原 `scanContraption` 在 seed 失效时会找第一导引段；`tryFireMounted` 也自行选第一枚。车组绑定必须走 exact seed + 发动机地址；`OrdinanceMount` 不跨世界/构件、不回落邻弹。原入口保留兼容，车组入口单独限定对象。
 - 构件局部 ZERO 不一定是不可消耗的支架；自定义粘胶炮塔可把发动机放在锚点。只清布局内的真实部件，不能通用地跳过 ZERO。生成拒绝不扣件；接受后清相应 block/BE/actor，其他弹体保留。
 - GPS 用已有制导段，block/actor 快照用于追踪与拆装；车组页面读服务端确认值。本阶段没有新增渲染库存，不能把原 quad 的包直接套用不同 BE。
-- `test_crew_ordinance.py` 的 1550 检查与6反例包括原尺寸扫描/燃料/精确提交、世界误读边界、ZERO与姿态。姿态期望值必须独立计算：使用同一 worldPoint 同时生成实值和期望会放过未变换反例。后端24及原伺服桥69通过；真实 Create 拆装/客户端同步/VS 运动发射仍待验。
+- `test_crew_ordinance.py` 的 1553 检查与7反例包括原尺寸扫描/燃料/精确提交、世界误读边界、ZERO与姿态。姿态期望值必须独立计算：使用同一 worldPoint 同时生成实值和期望会放过未变换反例。后端24及原伺服桥69通过；真实 Create 拆装/客户端同步/VS 运动发射仍待验。
+
+- 真实依赖追加核实：Create 0.5.1.j 服务端 `readBlocksCompound` 在生成 block 信息后返回，`presentBlockEntities` 不保证完整；不能让仅 NBT 的燃料落入“无 BE 的旧装药默认值”。`ContraptionSnapshots` 用原 NBT 恢复所需类型，无有效快照拒绝，车组四联装也从 blocks 发现恢复。夹具必须覆盖清空 BE 缓存后的状态。

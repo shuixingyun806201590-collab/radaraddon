@@ -58,6 +58,9 @@ STUBS['net.minecraft.world.phys.Vec3']=STUBS['net.minecraft.world.phys.Vec3'].re
 STUBS['net.minecraft.nbt.CompoundTag']=STUBS['net.minecraft.nbt.CompoundTag'].replace('public void putDouble', 'public CompoundTag copy(){var t=new CompoundTag();t.putAll(this);return t;}public void putDouble')
 STUBS['net.minecraft.nbt.CompoundTag']=STUBS['net.minecraft.nbt.CompoundTag'].replace('(CompoundTag)get(s)','(CompoundTag)getOrDefault(s,new CompoundTag())')
 STUBS['net.minecraft.world.level.block.entity.BlockEntity']=STUBS['net.minecraft.world.level.block.entity.BlockEntity'].replace('public BlockPos getBlockPos()', 'public boolean isRemoved(){return false;}public CompoundTag saveWithFullMetadata(){return saveWithoutMetadata();}public BlockPos getBlockPos()')
+STUBS['net.minecraft.world.level.block.entity.BlockEntity']=STUBS['net.minecraft.world.level.block.entity.BlockEntity'].replace('protected BlockPos worldPosition;', '''public interface Loader {BlockEntity load(BlockPos p,BlockState s,CompoundTag n);}
+ public static Loader loader;public static BlockEntity loadStatic(BlockPos p,BlockState s,CompoundTag n){return loader==null?null:loader.load(p,s,n);}
+ public void setLevel(ServerLevel l){level=l;}protected BlockPos worldPosition;''')
 
 HARNESS='''import net.minecraft.core.*;import net.minecraft.world.phys.Vec3;import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.state.BlockState;import com.simibubi.create.content.contraptions.*;
@@ -112,6 +115,8 @@ public class QuadMountTest {
    }
    ok(frames[0].launcher()&&QuadAssembly.scan(mount,0).parts().isEmpty(),"empty lane persists without ghost ammunition");
    var clone=new QuadFrameEntity(origin,state(face));clone.load(c.blocks.get(origin).nbt());ok(clone.launcher()&&clone.part(0)==null,"empty mount survives real snapshot roundtrip");
+   net.minecraft.world.level.block.entity.BlockEntity.loader=(p,s,n)->{var f=new QuadFrameEntity(p,s);f.load(n);return f;};
+   c.presentBlockEntities.clear();ok(mount.frame()!=null&&mount.frame().launcher()&&mount.frame().part(0)==null,"server NBT-only reload restores empty engine address without inventing ammunition");
    ok(l.writes==0&&OrdinanceLaunch.shots==shots+4,"exact four shots and no world mutation");
    // The neighbouring world cannot complete a truncated contraption lane.
    for(int row=0;row<6;row++)new QuadMount(l,entity,origin.relative(face,row)).part(0,parts[row]);
@@ -137,6 +142,7 @@ def run(mutation=None):
                 assert mutation[1] in body,mutation[0]
                 body=body.replace(mutation[1],mutation[2],1)
             out=work/f'{name}.java';out.write_text(body,encoding='utf-8');sources.append(str(out))
+        sources.append(str(ROOT/'src/main/java/com/yourname/radaraddon/contraption/ContraptionSnapshots.java'))
         build=subprocess.run([javac,'-encoding','UTF-8','-d',str(work),*sources],capture_output=True,text=True,encoding='utf-8')
         if build.returncode: raise RuntimeError(build.stderr)
         return subprocess.run([java,'-cp',str(work),BASE+'quad.QuadMountTest'],capture_output=True,text=True,encoding='utf-8')

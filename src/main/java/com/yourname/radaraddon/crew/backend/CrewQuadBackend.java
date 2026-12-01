@@ -30,9 +30,10 @@ public final class CrewQuadBackend implements CrewGunBackend {
         for(var ring:TurretGunPort.all(level,ship)) for(var source:CrewRackTurretBackend.sources(ring)) {
             if(source.isRemoved() || source.level()!=level) continue;
             var c=source.getContraption();if(c==null) continue;
-            for(var en:c.presentBlockEntities.entrySet()) if(en.getValue() instanceof QuadFrameEntity frame && frame.launcher()
-                && c.getBlocks().get(en.getKey())!=null && c.getBlocks().get(en.getKey()).state().getBlock() instanceof QuadFrameBlock)
-                add(out,ring.getBlockPos(),c.anchor.offset(en.getKey()));
+            for(var en:c.getBlocks().entrySet()) if(en.getValue().state().getBlock() instanceof QuadFrameBlock) {
+                var frame=new QuadMount(level,source,en.getKey()).frame();
+                if(frame!=null && frame.launcher()) add(out,ring.getBlockPos(),c.anchor.offset(en.getKey()));
+            }
         }
         out.sort(Comparator.comparing(CrewWeaponMount::position).thenComparing(m->m.id()));return out;
     }
