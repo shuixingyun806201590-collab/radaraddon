@@ -2,6 +2,7 @@ package com.yourname.radaraddon.crew.client;
 
 import com.simibubi.create.content.contraptions.AbstractContraptionEntity;
 import com.yourname.radaraddon.client.LaserPodClientController;
+import com.yourname.radaraddon.client.MissileChaseCamController;
 import com.yourname.radaraddon.crew.*;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import net.minecraft.client.Minecraft;
@@ -10,9 +11,36 @@ import net.minecraft.network.chat.Component;
 /** Crew authority remains live while the existing EO camera and controls own mouse input. */
 public final class CrewOpticalClient {
     private static CrewOpticalEnterPacket entry;
+    private static net.minecraft.world.level.Level flightWorld;
+    private static long flightShip=-1;
     private CrewOpticalClient() {}
-    public static void reset() { entry=null; }
+    public static void reset() { entry=null;flightWorld=null;flightShip=-1; }
     public static boolean active() { return entry!=null && LaserPodClientController.isActive && entry.position().equals(LaserPodClientController.activePodPos); }
+    /** Ordinary crew hotkeys yield to either physical EO or an in-flight/no-signal camera. */
+    public static boolean inputOwned() { return LaserPodClientController.isActive || MissileChaseCamController.isActive(); }
+    private static long seatedShip() {
+        var mc=Minecraft.getInstance();
+        if(mc.level==null || mc.player==null || !mc.player.isAlive() || mc.player.isSpectator()
+            || !(mc.player.getVehicle() instanceof CrewSeatEntity seat) || seat.seatCell()==null
+            || (seat.seatRole()!=CrewSeatAssign.ROLE_GUNNER && seat.seatRole()!=CrewSeatAssign.ROLE_COMMANDER))return -1;
+        var ship=VsPhysics.shipAt(mc.level,seat.seatCell());return ship==null?-1:VsPhysics.shipId(ship);
+    }
+    /** Called before the native chase captures its return camera; never creates a launch or a lock. */
+    public static void flightEntered() {
+        flightShip=seatedShip();flightWorld=flightShip<0?null:Minecraft.getInstance().level;
+        if(flightShip>=0)CrewGunView.beginOptical();
+    }
+    public static boolean flightTick() {
+        if(!MissileChaseCamController.isActive()) { flightWorld=null;flightShip=-1;return false; }
+        if(flightShip<0)return false;
+        var mc=Minecraft.getInstance();var status=CrewGunView.status();
+        if(mc.level!=flightWorld || seatedShip()!=flightShip) {
+            MissileChaseCamController.exit();flightWorld=null;flightShip=-1;
+        }
+        // The missile view does not lay or fire the turret. The other seat can take over normally.
+        if(status!=null)CrewGunView.opticalInput(false,0,0,status.weaponEpoch);
+        return true;
+    }
     public static void enter(CrewOpticalEnterPacket packet) {
         var mc=Minecraft.getInstance();var status=CrewGunView.status();
         if(mc.level==null || mc.player==null || !(mc.player.getVehicle() instanceof CrewSeatEntity)

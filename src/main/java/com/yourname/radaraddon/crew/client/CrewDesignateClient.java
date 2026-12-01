@@ -43,7 +43,7 @@ public final class CrewDesignateClient {
 
     /** The commander's override is held this tick (his aim circle is drawn; the turret follows it). */
     public static boolean overriding() {
-        return override;
+        return override && !CrewOpticalClient.inputOwned();
     }
 
     /** The player sits in a commander's seat on a ship. */
@@ -59,7 +59,7 @@ public final class CrewDesignateClient {
         boolean press = false;
         while (CrewGunKeys.DESIGNATE.consumeClick()) press = true;
         boolean cmd = mc.level != null && mc.screen == null && commander(mc);
-        boolean optical=CrewOpticalClient.active();
+        boolean optical=CrewOpticalClient.inputOwned();
         boolean hold = cmd && !optical && mc.options.keyUse.isDown();
         if (hold != override) RadarAddonMod.LOGGER.info("[CREW] commander override {}", hold ? "held" : "released");
         if (override && !hold && cmd) {                          // user 11-24: letting go of the override ends it (the gun goes back)

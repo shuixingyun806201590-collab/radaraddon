@@ -22,7 +22,7 @@ stub('net/minecraftforge/event/TickEvent','public class TickEvent {public enum P
 stub('net/minecraftforge/client/event/ClientPlayerNetworkEvent','public class ClientPlayerNetworkEvent {public static class LoggingOut {}}')
 stub('net/minecraftforge/client/event/RenderGuiEvent','public class RenderGuiEvent {public record Post(net.minecraft.client.gui.GuiGraphics graphics){public net.minecraft.client.gui.GuiGraphics getGuiGraphics(){return graphics;}}}')
 stub(P+'crew/client/CrewGunView','public class CrewGunView {public static final Status STATUS=new Status();public static Status status(){return STATUS;}public static class Status{public long weaponEpoch=8;}}')
-stub(P+'crew/client/CrewOpticalClient','public class CrewOpticalClient {public static boolean open;public static boolean active(){return open;}}')
+stub(P+'crew/client/CrewOpticalClient','public class CrewOpticalClient {public static boolean open;public static boolean active(){return open;}public static boolean inputOwned(){return open||com.yourname.radaraddon.client.LaserPodClientController.isActive;}}')
 stub(P+'client/LaserPodClientController','public class LaserPodClientController {public static boolean isActive;}')
 stub(P+'crew/client/CrewWeaponsClient','''public class CrewWeaponsClient {
  public static long vehicle=1;public static int sent,action;public static long ship(){return vehicle;}public static void tool(int a){sent++;action=a;}

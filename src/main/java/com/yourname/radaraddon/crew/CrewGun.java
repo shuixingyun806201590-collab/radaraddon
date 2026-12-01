@@ -338,7 +338,7 @@ public final class CrewGun {
     }
 
     public static void selectAmmo(ServerPlayer p, long expectedShip, int choice) {
-        if (choice < 0 || choice > 1 || !p.isAlive() || p.isSpectator()
+        if (choice < 0 || choice > 1 || !p.isAlive() || p.isSpectator() || com.yourname.radaraddon.MissileChaseChunkSupport.isChasingPlayer(p)
                 || !(p.getVehicle() instanceof CrewSeatEntity seat) || seat.seatPos() == null
                 || (seat.seatRole() != CrewSeatAssign.ROLE_GUNNER && seat.seatRole() != CrewSeatAssign.ROLE_COMMANDER)) return;
         Object ship = VsPhysics.shipAt(p.serverLevel(), seat.seatPos());
@@ -527,6 +527,7 @@ public final class CrewGun {
             }
             return;
         }
+        if(com.yourname.radaraddon.MissileChaseChunkSupport.isChasingPlayer(p))return;
         boolean present = s != null && s.backend != CrewGunBackend.NONE && s.level != null && s.ship != null;
         int owner = present ? s.backend.owner(s.level, s.ship) : CrewGunRules.OWNER_FREE;
         // user 11-24: the state as it would be with him designating (an empty gunner's seat: the commander takes the gun)
@@ -621,7 +622,8 @@ public final class CrewGun {
         List<CrewGunCand> viewers = new ArrayList<>();
         for (CrewGunCand c : cands) {
             CrewGunLast l = INTENTS.get(c.player().getUUID());
-            if (l != null && l.shipId() == shipId && l.intent().view() && now - l.at() <= CrewGunRules.INTENT_FRESH) viewers.add(c);
+            if (l != null && l.shipId() == shipId && l.intent().view() && now - l.at() <= CrewGunRules.INTENT_FRESH
+                && !com.yourname.radaraddon.MissileChaseChunkSupport.isChasingPlayer(c.player())) viewers.add(c);
         }
         @Nullable CrewGunCand ctl = null;
         if (!viewers.isEmpty()) {
@@ -857,7 +859,7 @@ public final class CrewGun {
         ServerLevel level = ctl.level();
         Object ship = ctl.ship();
         // the ammo key: switch the next round only to a kind aboard
-        if(CrewOpticalStations.controls(ctl.player(),shipId,s.weaponEpoch)) {
+        if(CrewOpticalStations.controls(ctl.player(),shipId,s.weaponEpoch) || com.yourname.radaraddon.MissileChaseChunkSupport.isChasingPlayer(ctl.player())) {
             s.fireSeen=in.fireSeq();s.ammoSeen=in.ammoSeq();s.pendingSince=Long.MIN_VALUE;
             return b.readout(level,ship).reason();
         }

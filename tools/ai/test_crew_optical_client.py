@@ -8,7 +8,7 @@ from test_crew_optical import S as BASE, JAVA, P
 from test_crew_fixed_native import method
 
 S={k:v for k,v in BASE.items() if k.startswith(('net/','com/simibubi/')) or k in [P+x+'.java' for x in (
-    'crew/CrewSeatEntity','crew/CrewNetwork','network/SafeClientDispatch','vs2/VsPhysics',
+    'crew/CrewSeatEntity','crew/CrewSeatAssign','crew/CrewNetwork','network/SafeClientDispatch','vs2/VsPhysics',
     'bread/procedures/RackVsLaunch','bread/procedures/RackLaunchSpawn','fleet/FleetLauncherBlock','fleet/FleetLauncherKind','fleet/Kh38Mount')]}
 def stub(path,body):S[path+'.java']='package '+path.rsplit('/',1)[0].replace('/','.')+';\n'+body
 stub('com/simibubi/create/content/contraptions/Contraption','''public class Contraption {
@@ -18,6 +18,8 @@ stub('com/simibubi/create/content/contraptions/Contraption','''public class Cont
 S['com/simibubi/create/content/contraptions/AbstractContraptionEntity.java']=S['com/simibubi/create/content/contraptions/AbstractContraptionEntity.java'].replace('public Object getContraption(){return missing?null:this;}', 'public final Contraption c=new Contraption();public Contraption getContraption(){return missing?null:c;}')
 S['net/minecraft/server/level/ServerLevel.java']=S['net/minecraft/server/level/ServerLevel.java'].replace('public Entity getEntity(UUID id)', 'public final Map<Integer,Object> byId=new HashMap<>();public Object getEntity(int id){return byId.get(id);} public Entity getEntity(UUID id)')
 S['net/minecraft/server/level/ServerPlayer.java']=S['net/minecraft/server/level/ServerPlayer.java'].replace('public boolean isAlive()', 'public int messages;public void displayClientMessage(net.minecraft.network.chat.Component c,boolean action){messages++;} public boolean isAlive()')
+S[P+'crew/CrewSeatEntity.java']=S[P+'crew/CrewSeatEntity.java'].replace('{}','{public net.minecraft.core.BlockPos seatCell(){return seatPos;}}')
+stub(P+'client/MissileChaseCamController','public class MissileChaseCamController {public static boolean active;public static int exits;public static boolean isActive(){return active;}public static void exit(){active=false;exits++;}}')
 stub('net/minecraft/network/chat/Component','public class Component {public static Component translatable(String s){return new Component();}}')
 stub('net/minecraft/client/Minecraft','''public class Minecraft {
  public static final Minecraft INSTANCE=new Minecraft();public static Minecraft getInstance(){return INSTANCE;}
@@ -99,6 +101,21 @@ public class OpticalClientTest {
   CrewOpticalClient.enter(packet);mc.level.ship=2;ok(CrewOpticalClient.tick()&&!CrewOpticalClient.active(),"other vehicle closes");mc.level.ship=1;
   mc.level.states.put(p,state);CrewOpticalClient.enter(new CrewOpticalEnterPacket(1,8,p,0,p));ok(CrewOpticalClient.active()&&CrewOpticalClient.frame(1)!=null,"fixed physical source works");
   CrewOpticalClient.reset();ok(!CrewOpticalClient.active()&&!CrewOpticalClient.tick(),"disconnect clears old source identity");
+  int closed=CrewGunView.closed;CrewOpticalClient.flightEntered();MissileChaseCamController.active=true;
+  ok(CrewGunView.closed==closed+1&&CrewOpticalClient.inputOwned(),"crew sight yields before native chase captures return camera");
+  CrewGunView.status.weaponEpoch=19;LaserPodClientController.isActive=false;
+  ok(CrewOpticalClient.flightTick()&&!CrewGunView.view&&CrewGunView.epoch==19,"in-flight heartbeat releases turret despite spent rack epoch");
+  CrewGunKeys.NEXT_WEAPON.down=true;int requests=CrewWeaponKeyProbe.requests;CrewWeaponKeyProbe.tick(event);
+  ok(CrewWeaponKeyProbe.requests==requests,"in-flight N cannot change weapon after rack closed");
+  CrewGunKeys.DESIGNATE.clicks=1;int sent=CrewNetwork.sent;CrewDesignateProbe.tick(event);
+  ok(CrewNetwork.sent==sent,"in-flight G cannot designate turret");
+  mc.level=new ServerLevel();ok(CrewOpticalClient.flightTick()&&!MissileChaseCamController.active,"same ship id in another world ends chase");
+  CrewWeaponKeyProbe.tick(event);ok(CrewWeaponKeyProbe.requests==requests,"held flight N not replayed after exit");
+  CrewOpticalClient.flightEntered();MissileChaseCamController.active=true;mc.player.seat=null;
+  ok(CrewOpticalClient.flightTick()&&!MissileChaseCamController.active,"leaving crew seat ends chase");
+  CrewOpticalClient.flightEntered();MissileChaseCamController.active=true;
+  ok(!CrewOpticalClient.flightTick()&&MissileChaseCamController.active,"ordinary non-crew native chase remains supported");
+  MissileChaseCamController.active=false;CrewOpticalClient.reset();
   System.out.println("PASS "+checks+" actual crew optical client ownership/source/heartbeat checks (camera transport fixture)");
  }
 }'''
@@ -114,14 +131,14 @@ def main():
         r=subprocess.run([javac,'-encoding','UTF-8','-d',str(out/'classes'),*paths],capture_output=True,text=True,encoding='utf-8');assert not r.returncode,r.stderr
         run=[java,'-cp',str(out/'classes'),'com.yourname.radaraddon.crew.client.OpticalClientTest']
         r=subprocess.run(run,capture_output=True,text=True,encoding='utf-8');print(r.stdout,end='');assert not r.returncode,r.stderr
-        for old in ['if(!ace.getContraption().anchor.offset(entry.local()).equals(entry.position()))return null;', ' || status.weaponEpoch!=entry.epoch()']:
+        for old in ['if(!ace.getContraption().anchor.offset(entry.local()).equals(entry.position()))return null;', ' || status.weaponEpoch!=entry.epoch()', 'mc.level!=flightWorld || ', ' || MissileChaseCamController.isActive()']:
             name='crew/client/CrewOpticalClient';f=out/(P+name+'.java');assert old in files[name];f.write_text(files[name].replace(old,'',1),encoding='utf-8')
             r=subprocess.run([javac,'-encoding','UTF-8','-cp',str(out/'classes'),'-d',str(out/'classes'),str(f)],capture_output=True,text=True,encoding='utf-8');assert not r.returncode,r.stderr
             r=subprocess.run(run,capture_output=True,text=True,encoding='utf-8');assert r.returncode and 'AssertionError' in r.stderr,(old,r.stdout,r.stderr);print('KILLED',old)
             f.write_text(files[name],encoding='utf-8')
             r=subprocess.run([javac,'-encoding','UTF-8','-cp',str(out/'classes'),'-d',str(out/'classes'),str(f)],capture_output=True,text=True,encoding='utf-8');assert not r.returncode,r.stderr
         path=P+'crew/client/CrewWeaponKeyProbe.java';probe=out/path
-        old=' && !CrewOpticalClient.active()';assert old in S[path];probe.write_text(S[path].replace(old,'',1),encoding='utf-8')
+        old=' && !CrewOpticalClient.inputOwned()';assert old in S[path];probe.write_text(S[path].replace(old,'',1),encoding='utf-8')
         r=subprocess.run([javac,'-encoding','UTF-8','-cp',str(out/'classes'),'-d',str(out/'classes'),str(probe)],capture_output=True,text=True,encoding='utf-8');assert not r.returncode,r.stderr
         r=subprocess.run(run,capture_output=True,text=True,encoding='utf-8');assert r.returncode and 'thermal N cannot switch crew weapon' in r.stderr,r.stderr
         print('KILLED actual CrewWeaponsClient tick: thermal N also changes weapon')
@@ -136,7 +153,8 @@ def main():
     view=(JAVA/(P+'crew/client/CrewGunView.java')).read_text(encoding='utf-8')
     assert 'if(CrewOpticalClient.tick()) { opticalKeys(mc);return; }' in view and 'CrewOpticalClient.reset();' in view
     assert view.index('while(CrewGunKeys.RADAR.consumeClick())')<view.index('if(CrewOpticalClient.tick())')
-    assert 'if(CrewOpticalClient.active())return null;' in (JAVA/(P+'crew/client/CrewAmmoHud.java')).read_text(encoding='utf-8')
+    assert 'if(CrewOpticalClient.inputOwned())return null;' in (JAVA/(P+'crew/client/CrewAmmoHud.java')).read_text(encoding='utf-8')
+    assert view.index('if(CrewOpticalClient.flightTick())')<view.index('if(CrewOpticalClient.tick())')
     assert 'fireSeq,ammoSeq,false,false,false,false,false' in view
     screen=(JAVA/(P+'crew/client/CrewWeaponToolsScreen.java')).read_text(encoding='utf-8')
     assert 'CrewWeaponTools.OPTICAL' in screen and 'CrewWeaponsClient.tool(action)' in screen

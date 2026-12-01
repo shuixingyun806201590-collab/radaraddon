@@ -21,7 +21,7 @@ public final class CrewArmClient {
     private static long received;
     private static boolean down;
     private CrewArmClient() {}
-    private static boolean optical(){return CrewOpticalClient.active()||com.yourname.radaraddon.client.LaserPodClientController.isActive;}
+    private static boolean optical(){return CrewOpticalClient.inputOwned();}
     public static CrewArmStatePacket state() {
         var mc=Minecraft.getInstance();var status=CrewGunView.status();
         return state!=null&&mc.level!=null&&mc.level==world&&status!=null&&state.ship()==CrewWeaponsClient.ship()

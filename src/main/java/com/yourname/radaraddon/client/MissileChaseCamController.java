@@ -285,6 +285,7 @@ public final class MissileChaseCamController {
     }
 
     private static void beginSession(boolean mitl) {
+        com.yourname.radaraddon.crew.client.CrewOpticalClient.flightEntered();
         previousCameraType = LaserPodClientController.isActive()
                 ? LaserPodClientController.getReturnCameraType() : mc.options.getCameraType();
         EoMouseInput.BUFFER.clear(); EO_SLEW.clear(); eoFrameNanos = 0L;

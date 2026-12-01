@@ -20,7 +20,7 @@ public final class CrewAmmoHud {
     private CrewAmmoHud() {}
 
     private static CrewGunStatusPacket current(Minecraft mc) {
-        if(CrewOpticalClient.active())return null;
+        if(CrewOpticalClient.inputOwned())return null;
         if (mc.player == null || mc.level == null || mc.player.isSpectator() || !mc.player.isAlive()
                 || !(mc.player.getVehicle() instanceof CrewSeatEntity seat) || seat.seatCell() == null
                 || (seat.seatRole() != CrewSeatAssign.ROLE_GUNNER && seat.seatRole() != CrewSeatAssign.ROLE_COMMANDER)

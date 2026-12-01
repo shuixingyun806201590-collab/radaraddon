@@ -592,7 +592,7 @@ public final class ClientPacketHooks {
    public static void exitLaserPod(ExitLaserPodPacket pkt) {
       // A closed rack-seeker session must not leave the cockpit tile "controlling" with dead keys.
       if (com.yourname.radaraddon.client.eo.RackSeekerTile.onServerExit(pkt.pos)) return;
-      LaserPodClientController.forceExitFromServer();
+      if(pkt.pos!=null && pkt.pos.equals(LaserPodClientController.activePodPos))LaserPodClientController.forceExitFromServer();
    }
 
    public static void laserPodSync(LaserPodSyncPacket pkt) {

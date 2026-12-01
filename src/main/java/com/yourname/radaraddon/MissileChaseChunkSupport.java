@@ -44,43 +44,30 @@ public final class MissileChaseChunkSupport {
     /** 跟飞最大水平距离（防滥用） */
     private static final double MAX_RANGE = 8192.0;
 
-    private static final class Session {
-        int entityId;
-        ChunkPos ticketPos;
-        long lastClientPulse;
-        long lastStateSend;
-        int missTicks;
-        boolean hasPose;
-        double lastX, lastY, lastZ;
-        float lastYaw, lastPitch;
-        boolean hasAim;
-        double aimDx, aimDy, aimDz;
-
-        Session(int entityId, long now, double x, double y, double z) {
-            this.entityId = entityId;
-            this.lastClientPulse = now;
-            this.lastStateSend = 0L;
-            this.lastX = x;
-            this.lastY = y;
-            this.lastZ = z;
-        }
-    }
-
-    private static final Map<UUID, Session> SESSIONS = new ConcurrentHashMap<>();
+    private static final Map<UUID, MissileChaseSession> SESSIONS = new ConcurrentHashMap<>();
 
     private MissileChaseChunkSupport() {}
 
+    /** Authoritative input ownership; a leftover player NBT flag is not a live chase session. */
+    public static boolean isChasingPlayer(ServerPlayer player) {
+        if(player==null || !player.isAlive() || player.isSpectator()
+            || !com.yourname.radaraddon.vs2.VsPhysics.isLiveLevel(player.serverLevel()))return false;
+        var s=SESSIONS.get(player.getUUID());long now=player.serverLevel().getGameTime();
+        return s!=null && s.level==player.serverLevel() && now>=s.lastClientPulse && now-s.lastClientPulse<=STALE_TICKS;
+    }
+
     public static void start(ServerLevel level, ServerPlayer player, int entityId) {
+        if (player == null) return;
         start(level, player, entityId, player.getX(), player.getY(), player.getZ());
     }
 
     public static void start(ServerLevel level, ServerPlayer player, int entityId,
                              double x, double y, double z) {
-        if (level == null || player == null) return;
+        if (!com.yourname.radaraddon.vs2.VsPhysics.isLiveLevel(level) || player == null || player.serverLevel()!=level || !player.isAlive() || player.isSpectator()) return;
         long now = level.getGameTime();
-        Session prev = SESSIONS.put(player.getUUID(), new Session(entityId, now, x, y, z));
+        MissileChaseSession prev = SESSIONS.put(player.getUUID(), new MissileChaseSession(level, entityId, now, x, y, z));
         if (prev != null && prev.ticketPos != null) {
-            dropChaseTicket(level, prev.ticketPos);
+            dropChaseTicket(prev.level, prev.ticketPos);
         }
         player.getPersistentData().putBoolean("missile_chase_cam", true);
         player.getPersistentData().putInt("missile_chase_eid", entityId);
@@ -97,9 +84,9 @@ public final class MissileChaseChunkSupport {
 
     public static void clientPulse(ServerLevel level, ServerPlayer player, int entityId,
                                    double x, double y, double z) {
-        if (level == null || player == null) return;
-        Session s = SESSIONS.get(player.getUUID());
-        if (s == null) {
+        if (!com.yourname.radaraddon.vs2.VsPhysics.isLiveLevel(level) || player == null || player.serverLevel()!=level || !player.isAlive() || player.isSpectator()) return;
+        MissileChaseSession s = SESSIONS.get(player.getUUID());
+        if (s == null || s.level != level) {
             if (entityId < 0) return;
             start(level, player, entityId, x, y, z);
             return;
@@ -111,7 +98,7 @@ public final class MissileChaseChunkSupport {
 
     public static void setSessionAim(java.util.UUID playerId, double dx, double dy, double dz) {
         if (playerId == null) return;
-        Session s = SESSIONS.get(playerId);
+        MissileChaseSession s = SESSIONS.get(playerId);
         if (s == null) return;
         s.hasAim = true;
         s.aimDx = dx;
@@ -124,8 +111,8 @@ public final class MissileChaseChunkSupport {
         if (level == null || entityId < 0 || SESSIONS.isEmpty()) return;
         for (var it = SESSIONS.entrySet().iterator(); it.hasNext(); ) {
             var en = it.next();
-            Session s = en.getValue();
-            if (s.entityId != entityId) continue;
+            MissileChaseSession s = en.getValue();
+            if (s.level != level || s.entityId != entityId) continue;
             ServerPlayer player = level.getServer().getPlayerList().getPlayer(en.getKey());
             if (player != null) {
                 RadarAddonNetwork.sendToClient(player, MissileChaseStatePacket.dead());
@@ -141,7 +128,7 @@ public final class MissileChaseChunkSupport {
 
     public static boolean isChasingEntity(int entityId) {
         if (entityId < 0 || SESSIONS.isEmpty()) return false;
-        for (Session s : SESSIONS.values()) {
+        for (MissileChaseSession s : SESSIONS.values()) {
             if (s.entityId == entityId) return true;
         }
         return false;
@@ -149,9 +136,9 @@ public final class MissileChaseChunkSupport {
 
     public static void release(ServerLevel level, UUID playerId) {
         if (playerId == null) return;
-        Session s = SESSIONS.remove(playerId);
-        if (level != null && s != null && s.ticketPos != null) {
-                dropChaseTicket(level, s.ticketPos);
+        MissileChaseSession s = SESSIONS.remove(playerId);
+        if (s != null && s.ticketPos != null) {
+                dropChaseTicket(s.level, s.ticketPos);
         }
         if (level != null) {
             ServerPlayer sp = level.getServer().getPlayerList().getPlayer(playerId);
@@ -166,30 +153,43 @@ public final class MissileChaseChunkSupport {
         if (level == null) return;
         for (var it = SESSIONS.entrySet().iterator(); it.hasNext(); ) {
             var e = it.next();
-            Session s = e.getValue();
+            MissileChaseSession s = e.getValue();
+            if (s.level != level) continue;
             if (s.ticketPos != null) {
                 dropChaseTicket(level, s.ticketPos);
+            }
+            var player=level.getServer().getPlayerList().getPlayer(e.getKey());
+            if(player!=null) {
+                player.getPersistentData().putBoolean("missile_chase_cam",false);
+                player.getPersistentData().remove("missile_chase_eid");
+                RadarAddonNetwork.sendToClient(player,MissileChaseStatePacket.dead());
             }
             it.remove();
         }
     }
 
     public static void tickLevel(ServerLevel level) {
-        if (level == null || SESSIONS.isEmpty()) return;
+        if (!com.yourname.radaraddon.vs2.VsPhysics.isLiveLevel(level) || SESSIONS.isEmpty()) return;
         long now = level.getGameTime();
-        Iterator<Map.Entry<UUID, Session>> it = SESSIONS.entrySet().iterator();
+        Iterator<Map.Entry<UUID, MissileChaseSession>> it = SESSIONS.entrySet().iterator();
         while (it.hasNext()) {
-            Map.Entry<UUID, Session> en = it.next();
+            Map.Entry<UUID, MissileChaseSession> en = it.next();
+            if (en.getValue().level != level) continue;
             ServerPlayer player = level.getServer().getPlayerList().getPlayer(en.getKey());
-            if (player == null || player.level() != level) {
+            if (player == null || player.level() != level || !player.isAlive() || player.isSpectator()) {
                 if (en.getValue().ticketPos != null) {
                     dropChaseTicket(level, en.getValue().ticketPos);
+                }
+                if(player!=null) {
+                    player.getPersistentData().putBoolean("missile_chase_cam",false);
+                    player.getPersistentData().remove("missile_chase_eid");
+                    RadarAddonNetwork.sendToClient(player,MissileChaseStatePacket.dead());
                 }
                 it.remove();
                 continue;
             }
-            Session s = en.getValue();
-            if (now - s.lastClientPulse > STALE_TICKS) {
+            MissileChaseSession s = en.getValue();
+            if (now < s.lastClientPulse || now - s.lastClientPulse > STALE_TICKS) {
                 if (s.ticketPos != null) {
                     dropChaseTicket(level, s.ticketPos);
                 }
@@ -203,7 +203,7 @@ public final class MissileChaseChunkSupport {
         }
     }
 
-    private static void tickOne(ServerLevel level, ServerPlayer player, Session s, boolean forceState) {
+    private static void tickOne(ServerLevel level, ServerPlayer player, MissileChaseSession s, boolean forceState) {
         if (s == null) return;
         Entity e = level.getEntity(s.entityId);
         boolean live = e != null && e.isAlive() && !e.isRemoved();
@@ -265,7 +265,7 @@ public final class MissileChaseChunkSupport {
         }
     }
 
-    private static void holdTicket(ServerLevel level, Session s, double x, double y, double z) {
+    private static void holdTicket(ServerLevel level, MissileChaseSession s, double x, double y, double z) {
         Vec3 world = VS2ReflectionHelper.worldPosForFlightTicket(level, x, y, z);
         if (world == null) return;
         if (Math.abs(world.x) > 8.0e6 || Math.abs(world.z) > 8.0e6) return;

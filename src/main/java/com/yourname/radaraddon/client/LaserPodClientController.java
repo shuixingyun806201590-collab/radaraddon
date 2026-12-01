@@ -587,6 +587,7 @@ public final class LaserPodClientController {
     }
 
     private static void finishExit() {
+        boolean seekerOwnsView=MissileChaseCamController.isActive();
         EoClientSession.end();
         isActive = false;
         preCueAimPending = false;
@@ -603,25 +604,27 @@ public final class LaserPodClientController {
         stabInit = false;
         VIEW_ROLL.reset();
         lookRoll = 0f;
-        com.yourname.radaraddon.client.hmd.HudWorldProjector.setViewRoll(0f);
+        if(!seekerOwnsView)com.yourname.radaraddon.client.hmd.HudWorldProjector.setViewRoll(0f);
         if (cameraEntity != null) {
             cameraEntity.discard();
             cameraEntity = null;
         }
         if (mc.player != null) {
-            mc.setCameraEntity(mc.player);
-            if (savedCameraType != null) mc.options.setCameraType(savedCameraType);
             mc.player.getPersistentData().putBoolean("laser_pod_mode", false);
-            if (hasBodyLook) {
-                mc.player.setYRot(bodyYaw);
-                mc.player.setXRot(bodyPitch);
+            if(!seekerOwnsView) {
+                mc.setCameraEntity(mc.player);
+                if (savedCameraType != null) mc.options.setCameraType(savedCameraType);
+                if (hasBodyLook) {
+                    mc.player.setYRot(bodyYaw);
+                    mc.player.setXRot(bodyPitch);
+                }
             }
         }
         mouseSlewing = false;
         stabIdleFrames = 0;
         pendingStabYaw = 0f;
         pendingStabPitch = 0f;
-        EoMouseInput.BUFFER.clear();
+        if(!seekerOwnsView)EoMouseInput.BUFFER.clear();
         lastRenderNanos = 0L;
         needsStabRecapture = false;
         hasBodyLook = false;
@@ -638,9 +641,9 @@ public final class LaserPodClientController {
         LaserPodTrackClient.clear();
         if (flirMode) {
             flirMode = false;
-            LaserPodFlirEffects.onFlirChanged(false);
+            if(!seekerOwnsView)LaserPodFlirEffects.onFlirChanged(false);
         }
-        restoreVanillaMouse();
+        if(!seekerOwnsView)restoreVanillaMouse();
     }
 
     /** 强制把 GLFW 光标回调交回原版 MouseHandler，避免嵌套钩子丢原回调导致视角锁死。 */

@@ -283,10 +283,12 @@ public final class CrewGunView {
         if(!mc.options.keyAttack.isDown()) attackBlocked=false;
         boolean radarPress=false;
         while(CrewGunKeys.RADAR.consumeClick()) radarPress=true;
-        if(radarPress && seated && mc.screen==null && statusFresh() && (last.controls & CrewGunStatusPacket.C_RADAR)!=0) {
+        if(radarPress && seated && mc.screen==null && !com.yourname.radaraddon.client.MissileChaseCamController.isActive()
+            && statusFresh() && (last.controls & CrewGunStatusPacket.C_RADAR)!=0) {
             if(net.minecraft.client.gui.screens.Screen.hasControlDown()) mc.setScreen(new CrewRadarScreen(last.shipId));
             else com.yourname.radaraddon.crew.CrewNetwork.sendToServer(new com.yourname.radaraddon.crew.CrewRadarPacket(last.shipId));
         }
+        if(CrewOpticalClient.flightTick()) { opticalKeys(mc);return; }
         if(CrewOpticalClient.tick()) { opticalKeys(mc);return; }
         if (!seated) {
             if (active) close(mc, null);
