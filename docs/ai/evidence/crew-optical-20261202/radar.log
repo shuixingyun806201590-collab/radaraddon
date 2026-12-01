@@ -1,0 +1,8 @@
+2026-12-02 00:36:56,228 main WARN Advanced terminal features are not available in this environment
+PASS 70 production rack radar/cue/memory/adapter/receipt checks (explicit world/crew/assignment boundaries)
+KILLED CrewRackRadarLaunch MissileGuidanceSystem.releaseToBreadGps(entity);
+KILLED CrewRackRadarLaunch if(!prepare(scope,entity)) return false;
+KILLED CrewRadarLaunch s.epoch==cue.getLong("Epoch")
+KILLED CrewRackRadarLaunch if(!accepted) {
+KILLED CrewRackTarget case 14,17,20 ->
+KILLED CrewFixedRackBackend if(loaded && !gps(level,ship).radarReady())

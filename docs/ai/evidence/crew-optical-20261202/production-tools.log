@@ -1,0 +1,9 @@
+Picked up JAVA_TOOL_OPTIONS: -Dfile.encoding=UTF-8 -Duser.language=en -Duser.country=US
+Note: SpongePowered MIXIN Annotation Processor Version=0.8.5
+Note: Supported obfuscation types: ObfuscationServiceMCP supports [searge,notch]
+Picked up JAVA_TOOL_OPTIONS: -Dfile.encoding=UTF-8 -Duser.language=en -Duser.country=US
+2026-12-02 00:40:45,363 main WARN Advanced terminal features are not available in this environment
+PASS 58549 production RCWS servo, shared-channel, tool routing and wire checks
+Picked up JAVA_TOOL_OPTIONS: -Dfile.encoding=UTF-8 -Duser.language=en -Duser.country=US
+2026-12-02 00:40:46,311 main WARN Advanced terminal features are not available in this environment
+PASS 11152 actual production flight-choice / packet / primary dispatch checks

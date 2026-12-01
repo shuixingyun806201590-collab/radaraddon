@@ -1,0 +1,55 @@
+Picked up JAVA_TOOL_OPTIONS: -Dfile.encoding=UTF-8 -Duser.language=en -Duser.country=US
+Picked up JAVA_TOOL_OPTIONS: -Dfile.encoding=UTF-8 -Duser.language=en -Duser.country=US
+Picked up JAVA_TOOL_OPTIONS: -Dfile.encoding=UTF-8 -Duser.language=en -Duser.country=US
+Picked up JAVA_TOOL_OPTIONS: -Dfile.encoding=UTF-8 -Duser.language=en -Duser.country=US
+Picked up JAVA_TOOL_OPTIONS: -Dfile.encoding=UTF-8 -Duser.language=en -Duser.country=US
+Picked up JAVA_TOOL_OPTIONS: -Dfile.encoding=UTF-8 -Duser.language=en -Duser.country=US
+Picked up JAVA_TOOL_OPTIONS: -Dfile.encoding=UTF-8 -Duser.language=en -Duser.country=US
+Picked up JAVA_TOOL_OPTIONS: -Dfile.encoding=UTF-8 -Duser.language=en -Duser.country=US
+Picked up JAVA_TOOL_OPTIONS: -Dfile.encoding=UTF-8 -Duser.language=en -Duser.country=US
+Picked up JAVA_TOOL_OPTIONS: -Dfile.encoding=UTF-8 -Duser.language=en -Duser.country=US
+Picked up JAVA_TOOL_OPTIONS: -Dfile.encoding=UTF-8 -Duser.language=en -Duser.country=US
+Picked up JAVA_TOOL_OPTIONS: -Dfile.encoding=UTF-8 -Duser.language=en -Duser.country=US
+tgp cues: 5 checks passed
+tgp config: 5 checks passed
+tgp laserSeconds: 6 checks passed
+tgp aimWorld: 4 checks passed
+待生产修复: still emits AIM at EoClientSession.java:36, RackSeekerTile.java:123/131, DroneStationTgpKeys.java:106
+tgp packets: 11 checks passed
+tgp follow: 3 checks passed
+demo: cues repeat
+Picked up JAVA_TOOL_OPTIONS: -Dfile.encoding=UTF-8 -Duser.language=en -Duser.country=US
+Exception in thread "main" java.lang.AssertionError: TRACKING does not repeat
+	at CuesProbe.check(CuesProbe.java:5)
+	at CuesProbe.main(CuesProbe.java:12)
+
+demo: config does not save
+Picked up JAVA_TOOL_OPTIONS: -Dfile.encoding=UTF-8 -Duser.language=en -Duser.country=US
+Exception in thread "main" java.lang.AssertionError: reload full/black
+	at ConfigProbe.check(ConfigProbe.java:5)
+	at ConfigProbe.main(ConfigProbe.java:16)
+
+demo: laser seconds not cleared
+Picked up JAVA_TOOL_OPTIONS: -Dfile.encoding=UTF-8 -Duser.language=en -Duser.country=US
+Exception in thread "main" java.lang.AssertionError: second on starts at 0
+	at LaserProbe.check(LaserProbe.java:3)
+	at LaserProbe.main(LaserProbe.java:23)
+
+demo: sendAimWorld emits AIM
+Picked up JAVA_TOOL_OPTIONS: -Dfile.encoding=UTF-8 -Duser.language=en -Duser.country=US
+Exception in thread "main" java.lang.AssertionError: held point is AIM_WORLD
+	at AimProbe.check(AimProbe.java:5)
+	at AimProbe.main(AimProbe.java:13)
+
+demo: encode drops point
+Picked up JAVA_TOOL_OPTIONS: -Dfile.encoding=UTF-8 -Duser.language=en -Duser.country=US
+Exception in thread "main" java.lang.NullPointerException: Cannot read field "z" because the return value of "com.yourname.radaraddon.eo.net.EoIntentPacket.point()" is null
+	at PacketProbe.main(PacketProbe.java:16)
+
+demo: MEMORY sticks to live
+Picked up JAVA_TOOL_OPTIONS: -Dfile.encoding=UTF-8 -Duser.language=en -Duser.country=US
+Exception in thread "main" java.lang.AssertionError: MEMORY does not snap to live entity
+	at FollowProbe.check(FollowProbe.java:7)
+	at FollowProbe.main(FollowProbe.java:17)
+
+EO TGP client: B1-6 passed; six broken-production demos failed as required

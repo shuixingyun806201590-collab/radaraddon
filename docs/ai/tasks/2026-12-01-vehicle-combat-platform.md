@@ -1,6 +1,6 @@
 # 自定义战车作战平台
 
-## 第十二阶段当前占用：车组光电操作与准确挂架来源
+## 第十二阶段：车组光电操作与准确挂架来源
 - 基线 `ac950da9d`，本会话 owner/构建，仅 GitHub，不部署、不启动游戏。范围 crew 光电会话/入口/权限、固定/Fleet/构件来源、原 EO rack/runtime 路由与客户端相机必要桥接；不改 IR-R2 热源捕获或导弹气动所有权。
 - 已读光电观测经验并核实原 EoRackDevice / EoStationRuntime / OpticalWeaponService：真实服务器观测与不可变发射合同可复用，不能用 crew 雷达代替成像锁定。现 EoRackDevice/OpticalWeaponService 只有世界格和僚机来源，车组高低机必须补精确 source/局部坐标/世界变换，不能靠附近构件搜索。
 - 目标：U 武器操作打开选中实物导引头；枪炮手/车长同车、epoch、单控制者、离座/换武器失效；保留原可见光/成像红外/电视/激光接收硬件能力。导引头没有照射器，不能凭空增加激光发射功能。组内光电操作只作用首件。
@@ -14,6 +14,8 @@
 - [可复用经验](../../../工作经验/lessons/2026-12-02-crew-optical.md)。仅 GitHub，不部署、不启动游戏。
 - 回归最终通过：GPS106 + 5反例，雷达交接70 + 6，固定架38 + 5，Fleet原函数5766 + 3及GPS冻结106 + 1，车组规则531；真实 NBT/Create/包16490、配置21208、quad9388、RCWS/工具/光电包58549、飞行模式11152。真实数据检查不等于 Minecraft/VS 运行。compileJava 通过，142 既有警告；最后界面行距调整由 clean-source reobf 构建覆盖。workspace check 仍原6项失败，无本阶段新增。
 - 封存后键位追查发现 N 同时是 EO 热像和车组下一武器：在光电视图内抑制后者，保留 held edge 消费，退出不会补切；U 菜单与 Y 雷达仍可操作，普通武器 HUD 在 EO 内隐藏避免叠字。进一步检查车长 G/右键，只释放旧 override，不发新指向；V/R 队列、M1 键沿和普通开火缓存清理，数字弹种键/其 HUD 让出。实际 CrewWeaponsClient.tick、CrewDesignateClient.tick、opticalKeys 边界台及反例覆盖。中间 a23ff5088/98c633f50 候选不交付，最终候选按下面提交重新封存。
+- 最终源码 `83a5626b80b3faf7e12e904f0072bc94f57435e8`，clean-source `reobfJar --offline` / `sealCores` 通过，142 既有警告。核实包内提交、dirty=false、r/p/f 齐全，无明文 Work.class；新客户端/服务端桥接类与 crew17/eo9 正确。候选 `C:/Users/3k9s/.codex/build-cache/radar-import-1201/candidates/crew-optical-83a5626b8.jar`，SHA-256 `b042c015fe81a80d5c8867a8c0891dad3b408f401c178fbbf9f413e09fbd8328`，101153436 bytes。
+- [结构化交付证据与安全日志](../evidence/crew-optical-20261202/validation.json)。仅 GitHub，未部署；真正的 VS/渲染/多人/机械伺服/在途 TV、换空架生命周期和独立审查均待验。完整战车平台继续 active，不以本阶段离线通过代替整体验收。
 
 ## 第十一阶段：旧雷达空空/垂发弹的车组锁定交接
 - 基线 `0736dae21`；本会话 owner/构建，仅 GitHub、不部署不启游戏。范围：crew 雷达发射范围与状态、CrewRackTarget、固定/构件后端、RackNativeFire 准入及必要原入口，专项验证。已查 TK-018/022 与第十阶段精确来源/原生库存约束，仍走 VsPhysics、loaded-only 和原生飞行。

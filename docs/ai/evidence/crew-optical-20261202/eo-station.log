@@ -1,0 +1,45 @@
+Picked up JAVA_TOOL_OPTIONS: -Dfile.encoding=UTF-8 -Duser.language=en -Duser.country=US
+Picked up JAVA_TOOL_OPTIONS: -Dfile.encoding=UTF-8 -Duser.language=en -Duser.country=US
+EO production station assertions: 51 passed
+Picked up JAVA_TOOL_OPTIONS: -Dfile.encoding=UTF-8 -Duser.language=en -Duser.country=US
+Picked up JAVA_TOOL_OPTIONS: -Dfile.encoding=UTF-8 -Duser.language=en -Duser.country=US
+Picked up JAVA_TOOL_OPTIONS: -Dfile.encoding=UTF-8 -Duser.language=en -Duser.country=US
+Picked up JAVA_TOOL_OPTIONS: -Dfile.encoding=UTF-8 -Duser.language=en -Duser.country=US
+Picked up JAVA_TOOL_OPTIONS: -Dfile.encoding=UTF-8 -Duser.language=en -Duser.country=US
+Picked up JAVA_TOOL_OPTIONS: -Dfile.encoding=UTF-8 -Duser.language=en -Duser.country=US
+demo: worldAim drops point
+Picked up JAVA_TOOL_OPTIONS: -Dfile.encoding=UTF-8 -Duser.language=en -Duser.country=US
+Exception in thread "main" java.lang.AssertionError: sight point becomes a direction from the server's optics
+	at StationProbe.ok(StationProbe.java:6)
+	at StationProbe.main(StationProbe.java:47)
+
+demo: gate 16 rays
+Picked up JAVA_TOOL_OPTIONS: -Dfile.encoding=UTF-8 -Duser.language=en -Duser.country=US
+Exception in thread "main" java.lang.AssertionError: capture gate is 1+8x2 rays
+	at StationProbe.ok(StationProbe.java:6)
+	at StationProbe.main(StationProbe.java:60)
+
+demo: confirm on tick 3
+Picked up JAVA_TOOL_OPTIONS: -Dfile.encoding=UTF-8 -Duser.language=en -Duser.country=US
+Exception in thread "main" java.lang.AssertionError: confirmed on the second observation, not the first
+	at StationProbe.ok(StationProbe.java:6)
+	at StationProbe.main(StationProbe.java:70)
+
+demo: memory 45 ticks
+Picked up JAVA_TOOL_OPTIONS: -Dfile.encoding=UTF-8 -Duser.language=en -Duser.country=US
+Exception in thread "main" java.lang.AssertionError: tick 59 still MEMORY
+	at StationProbe.ok(StationProbe.java:6)
+	at StationProbe.main(StationProbe.java:31)
+
+demo: TV rack line not checked
+Picked up JAVA_TOOL_OPTIONS: -Dfile.encoding=UTF-8 -Duser.language=en -Duser.country=US
+Exception in thread "main" java.lang.AssertionError: in the rack's field but rack TV blocked: pod cue, not a seeker lock
+	at StationProbe.ok(StationProbe.java:6)
+	at StationProbe.main(StationProbe.java:83)
+
+demo: TV ignores the track
+Picked up JAVA_TOOL_OPTIONS: -Dfile.encoding=UTF-8 -Duser.language=en -Duser.country=US
+Exception in thread "main" java.lang.AssertionError: TV with a clear rack line carries the target
+	at StationProbe.ok(StationProbe.java:6)
+	at StationProbe.main(StationProbe.java:80)
+
