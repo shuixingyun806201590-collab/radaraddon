@@ -280,7 +280,6 @@ public final class CrewGunView {
             return;
         }
         boolean seated = mc.player.getVehicle() instanceof CrewSeatEntity;
-        if(CrewOpticalClient.tick())return;
         if(!mc.options.keyAttack.isDown()) attackBlocked=false;
         boolean radarPress=false;
         while(CrewGunKeys.RADAR.consumeClick()) radarPress=true;
@@ -288,6 +287,7 @@ public final class CrewGunView {
             if(net.minecraft.client.gui.screens.Screen.hasControlDown()) mc.setScreen(new CrewRadarScreen(last.shipId));
             else com.yourname.radaraddon.crew.CrewNetwork.sendToServer(new com.yourname.radaraddon.crew.CrewRadarPacket(last.shipId));
         }
+        if(CrewOpticalClient.tick())return;
         if (!seated) {
             if (active) close(mc, null);
             if (third) setThird(mc, false);

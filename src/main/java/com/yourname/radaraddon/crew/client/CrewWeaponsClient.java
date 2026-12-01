@@ -63,13 +63,14 @@ public final class CrewWeaponsClient {
         if(ship<0) { list=null;requestedShip=-1;return; }
         if(list!=null && list.ship()!=ship) list=null;
         if(mc.screen==null && open) { mc.setScreen(new CrewWeaponScreen(ship));return; }
-        if(mc.screen==null && next) { request(CrewWeaponPacket.NEXT,"",list==null?0:list.page());return; }
+        // N belongs to the thermal channel while the EO camera owns input; still consume its held edge.
+        if(mc.screen==null && next && !CrewOpticalClient.active()) { request(CrewWeaponPacket.NEXT,"",list==null?0:list.page());return; }
         if(requestedShip!=ship || list==null && mc.level.getGameTime()-requestedAt>=20)
             request(CrewWeaponPacket.QUERY,"",0);
     }
     @SubscribeEvent public static void render(RenderGuiEvent.Post e) {
         var mc=Minecraft.getInstance();
-        if(mc.screen!=null || mc.options.hideGui || ship()<0 || list==null) return;
+        if(mc.screen!=null || mc.options.hideGui || CrewOpticalClient.active() || ship()<0 || list==null) return;
         var g=e.getGuiGraphics();
         Component name=list.grouped()?Component.translatable("crew.radaraddon.weapon_group_hud",groupName(list.groupInfo()),list.groupCount(),list.selectedName()):list.selectedName();
         Component hint=Component.translatable("crew.radaraddon.weapon_keys",CrewGunKeys.WEAPONS.getTranslatedKeyMessage(),CrewGunKeys.NEXT_WEAPON.getTranslatedKeyMessage());

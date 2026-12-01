@@ -11,12 +11,12 @@
 - 服务端选定确切 mount，冻结车体、武器 epoch、操作者、构件实体和局部地址；局部 ZERO 有效。运行适配器放真实 ServerLevel，不改变原构件 BE 的 FakeLevel。原实体消失、地址不符、离座、换车/武器、另一个控制者或超时均失效。
 - 共用 CrewOpticalGeometry：Create 位姿和 VS 变换后得到实际光学原点、前向、上向；用官方船坞标识判断坐标空间，不能用坐标绝对值。基准点确定空间，三个方向采样一致处理；客户端用 render 变换，服务器用物理变换。
 - 保留 EoStationRuntime 的实际观测和 WeaponLaunchContext。源硬件支持什么才可发什么；导引头继承无照射器能力。CONFIG 限原设备/操作者，待发冻结；其他吊舱不能改被车组占用的挂架。BE 预设仍保存原 NBT/actor 快照；无 BE 的导引模式只在此次会话内保存，GPS 点读取既有车组坐标。
-- 普通炮手输入让出光电视图；继续心跳和机械瞄准，普通 fire/ammo 序号只消费不再触发。原 backend/工厂/准入/库存/动画和 Fleet receipt 继续拥有发射事务。
+- 普通炮手输入让出光电视图；继续心跳和机械瞄准，普通 fire/ammo 序号只消费不再触发。N 在 EO 内只切热像，保持键沿更新避免退出后补切武器；U 菜单和 Y 雷达仍可用。原 backend/工厂/准入/库存/动画和 Fleet receipt 继续拥有发射事务。
 - 同步 scope 若收到原生恢复实体，只能在已实际准入、原 UUID 和不可变合同均一致后改指向。延迟出弹在原格库存提交后通知；按维度、来源、合同操作者验证，写一次性标记，避免重复飞行/视角通知。不搜索附近弹体。
 
 ## 证据与复验
 - `test_crew_optical.py`：实际权限方法、会话、适配器、光电合同、准确对象/延迟通知、姿态和 codec；93 项、5 个故障注入。
-- `test_crew_optical_client.py`：实际客户端桥接、local ZERO、原格为空、迟到/丢来源包、心跳和输入退出；14 项、2 个故障注入。
+- `test_crew_optical_client.py`：实际客户端桥接、local ZERO、原格为空、迟到/丢来源包、心跳、原武器键处理和输入退出；18 项、3 个故障注入。
 - 原 EO station、weapons、camera/TGP，GPS/雷达/固定架/Fleet/车组规则回归；真实 FriendlyByteBuf/NBT 数据检查另列平台卡。世界、VS、注册、传输和生成边界明确为替身，不据此声称实机镜头或飞行通过。
 - GPS 故障注入最初命中新增的重复 flush 片段而非旧 setter，改为共用 changed()；未删弱断言。另一次测试与 Gradle 同时访问 build/classes 导致缺类，后续将编译和依赖产物的测试串行；不要误判为生产缺类。
 
