@@ -169,13 +169,13 @@ public final class DhGroundComposite {
 	}
 
 	// ---- the depth prime: the scene's depth, less the bias, into the mesh's own depth (far_cover.glsl farLimitZ)
-	private static int program, vao, uMc, uDh, uScene, uBias, uProj, uUp, uYield, uGap;
+	private static int program, vao, uMc, uDh, uScene, uBias, uProj, uUp, uYield, uGap, uDhYield;
 	private static boolean programBroken;
 	private static String programError = "";
 	private static final String PRIME_VSH = "#version 150\nvoid main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.0-1.0,0.0,1.0);}\n";
 	private static final String PRIME_MAIN = """
 			uniform sampler2D Mc; uniform sampler2D Dh;
-			uniform vec4 FarScene; uniform vec4 FarBias; uniform vec4 FarProj; uniform vec4 FarUp; uniform vec4 FarYield;
+			uniform vec4 FarScene; uniform vec4 FarBias; uniform vec4 FarProj; uniform vec4 FarUp; uniform vec4 FarYield; uniform float FarDhYield;
 			void main() {
 			    // loaded yield (pass G, AIRC 11-25): where vanilla's own ground is inside the loaded square (half side FarYield.w,
 			    // horizontally about the camera; FarYield.xyz the world's east in eye space) the mesh gives way whatever its height:
@@ -191,6 +191,19 @@ public final class DhGroundComposite {
 			                gl_FragDepth = 0.0;
 			                return;
 			            }
+			        }
+			    }
+			    // DH yield (user 12-02 "如果DH已经画了这个区域的话就不要画我们的网格了"): where Distant Horizons drew anything
+			    // the mesh gives way whatever its height - the mesh's heights are the generator's, DH's are what was built (a
+			    // levelled airfield showed the mesh's hills over its runway). The mesh fills only where DH has nothing.
+			    if (FarDhYield > 0.5 && FarScene.z > 0.0) {
+			        ivec2 p = ivec2(gl_FragCoord.xy);
+			        ivec2 ms = textureSize(Mc, 0), ds = textureSize(Dh, 0);
+			        vec2 uv = (vec2(clamp(p, ivec2(0), ms - 1)) + 0.5) / vec2(ms);
+			        float dd = texelFetch(Dh, clamp(ivec2(uv * vec2(ds)), ivec2(0), ds - 1), 0).r;
+			        if (dd < 1.0 - FarEmptyGap) {
+			            gl_FragDepth = 0.0;
+			            return;
 			        }
 			    }
 			    float z = farLimitZ(Mc, Dh, ivec2(gl_FragCoord.xy), FarScene, FarBias, FarProj, FarUp);
@@ -233,6 +246,7 @@ public final class DhGroundComposite {
 		uUp = org.lwjgl.opengl.GL20.glGetUniformLocation(p, "FarUp");
 		uYield = org.lwjgl.opengl.GL20.glGetUniformLocation(p, "FarYield");
 		uGap = org.lwjgl.opengl.GL20.glGetUniformLocation(p, "FarEmptyGap");
+		uDhYield = org.lwjgl.opengl.GL20.glGetUniformLocation(p, "FarDhYield");
 		return true;
 	}
 
@@ -294,6 +308,7 @@ public final class DhGroundComposite {
 		org.lwjgl.opengl.GL20.glUniform4f(uUp, upX, upY, upZ, water ? (float) waterClear : 0f);
 		org.lwjgl.opengl.GL20.glUniform4f(uYield, eastX, eastY, eastZ, loadedHalf);
 		org.lwjgl.opengl.GL20.glUniform1f(uGap, emptyGap);
+		org.lwjgl.opengl.GL20.glUniform1f(uDhYield, com.yourname.radaraddon.dhground.DhGroundConfig.meshYieldToDh() ? 1f : 0f);
 		GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, 3);
 		if (dhCompare != GL11.GL_NONE) GL11.glTexParameteri(GL11.GL_TEXTURE_2D, org.lwjgl.opengl.GL14.GL_TEXTURE_COMPARE_MODE, dhCompare);
 		com.mojang.blaze3d.platform.GlStateManager._activeTexture(org.lwjgl.opengl.GL13.GL_TEXTURE0);

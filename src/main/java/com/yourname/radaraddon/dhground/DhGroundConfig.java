@@ -16,7 +16,7 @@ public final class DhGroundConfig {
 	private static final ForgeConfigSpec.IntValue MESH_KM, MESH_CELLS, MESH_PLANET_KM, MESH_CLOUD_Y, MESH_DISK_MB;
 	private static final ForgeConfigSpec.IntValue PER_SECOND, THREADS, RANGE, MIN_SPEED, HALF, AHEAD, CONFIG_VERSION;
 	private static final ForgeConfigSpec.ConfigValue<String> MESH_WITH_SHADERS, MESH_SHADER_CLOUDS;
-	private static final ForgeConfigSpec.BooleanValue MESH_SHADER_DIAG, MESH_ART, MESH_ART_SKY, MESH_ART_CLOUD_SHADOWS, MESH_CLOUDS, MESH_TRUTH, MESH_FINAL_DENSITY, MESH_FINAL_DENSITY_COAST, MESH_TRUTH_HEIGHTS, MESH_ADAPTIVE, MESH_DH_DATA, MESH_SHADER_WEATHER_TONE, MESH_SHARED_CLIMATE, MESH_BIOME_LATTICE4, MESH_CLIMATE_LERP, MESH_CLIMATE_CHECK, MESH_CORNER_CURVE, MESH_ART_LIGHT, MESH_DH_COVER, MESH_COMPOSITE, MESH_ART_AO, MESH_WATER_OPTICS, MESH_PUT_QUOTA, MESH_BATCH_UPLOAD;
+	private static final ForgeConfigSpec.BooleanValue MESH_SHADER_DIAG, MESH_ART, MESH_ART_SKY, MESH_ART_CLOUD_SHADOWS, MESH_CLOUDS, MESH_TRUTH, MESH_FINAL_DENSITY, MESH_FINAL_DENSITY_COAST, MESH_TRUTH_HEIGHTS, MESH_ADAPTIVE, MESH_DH_DATA, MESH_SHADER_WEATHER_TONE, MESH_SHARED_CLIMATE, MESH_BIOME_LATTICE4, MESH_CLIMATE_LERP, MESH_CLIMATE_CHECK, MESH_CORNER_CURVE, MESH_ART_LIGHT, MESH_DH_COVER, MESH_COMPOSITE, MESH_ART_AO, MESH_WATER_OPTICS, MESH_PUT_QUOTA, MESH_BATCH_UPLOAD, MESH_YIELD_DH;
 	private static final ForgeConfigSpec.DoubleValue MESH_SHADER_BRIGHTNESS, MESH_SHADER_SATURATION, MESH_SHADER_CONTRAST, MESH_SHADER_WARMTH, MESH_SHADER_SUN, MESH_SHADER_SKY, MESH_SHADER_FLOOR, MESH_SHADER_HAZE, MESH_SHADER_EDGE_BLUR;
 	private static final ForgeConfigSpec.DoubleValue FAR_KM, SIDE_KM, FINE_KM, FINE_SIDE_KM, MESH_FADE_SECONDS;
 
@@ -72,6 +72,7 @@ public final class DhGroundConfig {
 		MESH_ART_CLOUD_SHADOWS = b.comment("FAR-MESH meshArt (Fable 11-24 E): soft shadows of clouds, 2-4 km, drifting slowly, on the far ground (a made-up pattern, not the sky's clouds); none in rain. Only with meshArt, without a shader pack.").define("meshArtCloudShadows", true);
 		MESH_DH_COVER = b.comment("FAR-MESH with Distant Horizons (Fable 11-24 (2)): after the solid blocks the mesh drawn again where DH's sections show their walls under our ground (DH's own depth compared), so those walls are covered; DH's terrain over ours and vanilla's blocks are left as they are. Only while DH draws with a depth texture.").define("meshDhCover", true);
 		MESH_COMPOSITE = b.comment("FAR-MESH unified depth composite (11-25): the mesh's ground drawn after vanilla's solid/cutout layers and Distant Horizons, its water after vanilla's translucent layer, each pixel kept only where it is nearer than vanilla's and DH's depth; false: the old single pass after the sky. On by default from 0.1.6.9 (user 11-25; verified on the full-client bench standing still and for each fallback, not yet in fast flight); /radar_farmesh status says which way each frame went and why.").define("meshComposite", true);
+		MESH_YIELD_DH = b.comment("FAR-MESH composite (user 12-02): where Distant Horizons drew anything the mesh gives way whatever its height (its heights are the generator's; DH shows what was built, e.g. a levelled airfield). false: the mesh is kept wherever it is nearer than DH.").define("meshYieldToDh", true);
 		MESH_PUT_QUOTA = b.comment("FAR-MESH (11-25): tiles put into the textures by a quota of time a second (as many as come, the backlog in about 2 s), wanted tiles before stand-ins; the frame's cap kept (2 ms under 50 ms frames, else max(4 ms, 2 % of the frame), 20 ms at most). false: as before, a fixed time a frame and in the order they came.").define("meshPutQuota", true);
 		MESH_BATCH_UPLOAD = b.comment("FAR-MESH (11-25): the tiles put in a frame sent to the GPU together at its end, one upload for blocks near each other in a row of the texture, not up to ten a tile (slow drivers pay a lot an upload). false: each tile's at once, as before.").define("meshBatchUpload", true);
 		MESH_ART_AO = b.comment("FAR-MESH: valleys darker by the ground's curvature (ambient occlusion). On by default from 0.1.6.9 (user 11-25); not yet verified in a full game.").define("meshArtAo", true);
@@ -268,6 +269,10 @@ public final class DhGroundConfig {
 
 	public static boolean meshWaterOptics() {
 		return on(MESH_WATER_OPTICS, true);
+	}
+
+	public static boolean meshYieldToDh() {
+		return on(MESH_YIELD_DH, true);
 	}
 
 	public static boolean meshComposite() {
