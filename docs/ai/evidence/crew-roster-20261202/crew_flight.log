@@ -1,0 +1,9 @@
+PASS 33 native world/ticket/crew-input checks; explicit engine and backend boundaries
+KILLED if (en.getValue().level != level) continue;
+KILLED s.level != level || s.entityId != entityId
+KILLED if (s.level != level) continue;
+KILLED dropChaseTicket(prev.level, prev.ticketPos);
+KILLED  && now-s.lastClientPulse<=STALE_TICKS
+KILLED  || com.yourname.radaraddon.MissileChaseChunkSupport.isChasingPlayer(ctl.player())
+KILLED  || com.yourname.radaraddon.MissileChaseChunkSupport.isChasingPlayer(p)
+KILLED && !com.yourname.radaraddon.MissileChaseChunkSupport.isChasingPlayer(c.player())

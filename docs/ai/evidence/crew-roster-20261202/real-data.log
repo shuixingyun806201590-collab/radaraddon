@@ -1,0 +1,6 @@
+Picked up JAVA_TOOL_OPTIONS: -Xmx512m -Dfile.encoding=UTF-8 -Duser.language=en -Duser.country=US
+Note: SpongePowered MIXIN Annotation Processor Version=0.8.5
+Note: Supported obfuscation types: ObfuscationServiceMCP supports [searge,notch]
+Picked up JAVA_TOOL_OPTIONS: -Xmx512m -Dfile.encoding=UTF-8 -Duser.language=en -Duser.country=US
+2026-12-02 04:24:10,662 main WARN Advanced terminal features are not available in this environment
+PASS 365 production packet/real compressed NBT checks

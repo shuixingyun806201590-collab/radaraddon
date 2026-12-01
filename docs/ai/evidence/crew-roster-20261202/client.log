@@ -1,0 +1,9 @@
+zh_cn PASS 52 actual crew client/screen checks; explicit native-camera/font/widget boundaries
+en_us PASS 52 actual crew client/screen checks; explicit native-camera/font/widget boundaries
+KILLED !pending()||mc.level!=requestWorld||
+KILLED p.request()!=watchRequest||
+KILLED p.request()!=entry.request()||
+KILLED !p.id().equals(entry.id())||
+KILLED if(watchRequest!=0&&!pending())watchRequest=0;
+KILLED watchRequest=0;
+        }

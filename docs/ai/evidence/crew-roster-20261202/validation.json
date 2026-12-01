@@ -1,0 +1,116 @@
+{
+  "source": "879615b73218463aea167f52f10bab6bdb9d93cf",
+  "baseline": "aaedbfe94bb35b7346575498c242d81b9895be43",
+  "artifact": "C:\\Users\\3k9s\\.codex\\build-cache\\radar-import-1201\\candidates\\crew-roster-879615b73.jar",
+  "sha256": "334df99dd6663ba543eac5341af2fdb7bc2aebcd1a43d9eb0fe367973ecfd8a0",
+  "bytes": 101268159,
+  "dirty": false,
+  "protocols": {
+    "main": "380",
+    "mainRegistrations": 251,
+    "crew": "23",
+    "crewIds": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27
+    ],
+    "eo": "9",
+    "quad": "1",
+    "ext": "15",
+    "rcws": "3"
+  },
+  "build": {
+    "compileJava": "PASS in clean reobf build",
+    "reobfJar": "PASS",
+    "sealCores": "PASS",
+    "compilerWarnings": 142,
+    "rpfPresent": true,
+    "plainWorkClassesAbsent": true
+  },
+  "tests": {
+    "crew_roster": {
+      "checks": 33,
+      "mutantsKilled": 7
+    },
+    "crew_flight": {
+      "checks": 33,
+      "mutantsKilled": 8
+    },
+    "crew_flight_camera": {
+      "checks": 18,
+      "mutantsKilled": 5
+    },
+    "crew_optical_client": {
+      "checks": 31,
+      "mutantsKilled": 6
+    },
+    "rosterClient": {
+      "checksPerLanguage": 52,
+      "languages": [
+        "zh_cn",
+        "en_us"
+      ],
+      "mutantsKilled": 6
+    },
+    "crewHud": {
+      "checksPerLanguage": 88,
+      "languages": [
+        "zh_cn",
+        "en_us"
+      ],
+      "mutantsKilled": 13
+    },
+    "crewRules": 531,
+    "realCompiledPacketsAndCompressedNbt": 365
+  },
+  "preview": {
+    "generator": "tools/ai/preview_crew_roster.py",
+    "images": [
+      "roster-320.png",
+      "roster-426.png",
+      "roster-640.png"
+    ],
+    "actualShippingDrawMethods": true,
+    "fontWidgetBackground": "explicit substitutes, not game screenshots"
+  },
+  "boundaries": [
+    "Actual service/origins/seat/native ticket classes with explicit engine/VS/index fixtures.",
+    "Actual new client/screen/icons with explicit font/widgets/native camera boundary; original native camera entry/exit methods are separately executed.",
+    "Real compiled packet codec and compressed NbtIo, no world fixture."
+  ],
+  "selfReview": "implementer self-check only",
+  "independentReview": "NOT RUN",
+  "minecraftClientServer": "NOT RUN",
+  "deployment": "NOT DEPLOYED; GitHub only",
+  "workspaceCheck": "same 6 baseline failure categories; index remains over budget",
+  "remaining": [
+    "Damage/hit/repair feedback and further weapon coordination",
+    "Real game/multiplayer/Create/VS/flight and full-platform acceptance"
+  ],
+  "goal": "active"
+}

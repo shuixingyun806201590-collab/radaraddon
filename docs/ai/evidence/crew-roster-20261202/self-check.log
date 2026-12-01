@@ -1,0 +1,11 @@
+Implementer self-check only, NOT independent review.
+PASS server directory uses the existing live index and actual native/logical UUID resolve; six records per page, no vehicle population cap; unsupported/range entries are labelled, not given invented cameras.
+PASS physical seat/block/role, world, provenance and persistent retirement generation; loaded-only seat access; lifecycle callbacks clear requests and rotate retired ship generations.
+PASS optional exact native camera uses world kinematics/viewer, original temporary tickets/range/grace/timeout, and refuses manual aim. Exact UUID rebinds after representation ID changes.
+PASS entry, pulse, stop and pose correlation; closing a pending page cancels accepted server view, old generic pose cannot disturb exact view, heartbeat never recreates missing exact session.
+PASS original personal MITL directory and ordinary native modes remain; changing the same UUID from steering to observation rebinds mode, new exact request cannot reuse old binding.
+PASS actual client/screen/icons at 320/426/640 GUI widths in Chinese/English; displayed UUID buttons, disabled unsupported/stale/range rows, closed-page/timeout/world/nonce/UUID rejection. Preview uses explicit font/widget/background substitutes.
+PASS real compiled packet serialization, malformed counts/finite data validation and 257 ship generation records through real compressed NbtIo.
+PASS clean compile/reobf/seal, source commit and dirty=false, r/p/f present, plain Work classes absent. crew23 ids0..27; main380/251 eo9 quad1 ext15 rcws3 unchanged.
+BOUNDARIES engine/world/VS/index/graphics/native-camera transport are explicit doubles; original native ticket and camera methods are separately executed. No game or multiplayer acceptance implied.
+NOT RUN Minecraft client/server, VS/multiplayer/flight, independent review. NOT DEPLOYED; GitHub only. Full platform goal remains active.

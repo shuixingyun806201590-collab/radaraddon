@@ -1,0 +1,9 @@
+PASS new-join/lifecycle/correlated camera bridge source contracts
+PASS 33 actual roster/origin/seat/native exact-session checks; explicit engine/index boundaries
+KILLED current.equals(n.getUUID(GEN))
+KILLED current.equals(INITIAL) && source(e)==ship
+KILLED CrewFlightOrigins.belongs(level,e,ship)
+KILLED now<snap.tick() || now-snap.tick()>20
+KILLED block.role()!=seat.seatRole() ||
+KILLED ActiveMissileIndex.resolve(level,s.exactId)
+KILLED s.flightRequest!=request

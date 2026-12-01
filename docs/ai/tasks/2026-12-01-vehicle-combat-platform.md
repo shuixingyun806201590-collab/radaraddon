@@ -1,6 +1,6 @@
 # 自定义战车作战平台
 
-## 第十八阶段：本车在途弹药目录与准确跟随（源码已实现，封存中）
+## 第十八阶段：本车在途弹药目录与准确跟随（源码已实现，实机待验）
 - 基线 feature/integrate `aaedbfe94`；本会话 owner/构建，仅 GitHub，不部署、不启游戏。范围 crew 目录/物理席位权限/独立协议及图形页面、原 MissileChase 会话的可选UUID来源、原发射来源的生命周期代次标记、专项与封存。完整平台goal active。
 - 已核实原 MitlFlightRoster 为本地12项/4分钟、近距补录，不能代表整车在途目录。ActiveMissileIndex有按维度的实弹索引，resolve兼容logical；原跟飞仅按entityId查ServerLevel，不能稳定跟随逻辑表示且坐车距离直接取玩家坐标不适合船坞。
 - 必交：U内新增分页在途卡片，服务器只列本车真实来源且已存在的弹药；分页不封顶总量。确认UUID后进入原跟随视角，不把可观察改为可线控。原12项个人MITL目录保留，车组目录/前后切弹独立；客户端不靠附近实体推断发射归属或死亡。
@@ -13,6 +13,9 @@
 - 客户端图形页/原相机桥使用世界+请求号+UUID。测试修复零号响应误收、查询复活超时 watch、相同 UUID 短路沿用线控模式。关闭页面会取消尚未确认的跟随；旧停止和旧无身份位姿不能干扰当前准确视角。服务端心跳不重建过期会话。
 - 服务端专项 **33+7** 故障注入；新客户端/图形页中英文各 **52+6**；原相机 **18+5**，原世界/临时票/车组输入 **33+8**，光电客户端 **31+6**，HUD每语言 **88+13**、车组 **531** 和协议/分层通过。后缀为故障注入总数，不按语言翻倍。实际菜单预览320×240、426×240、640×360已查看；字体/按钮边界为明确替身，图片不是实机。
 - [经验](../../../工作经验/lessons/2026-12-02-crew-roster.md)。最终真实 codec/NBT 与clean-source封存、身份/哈希另附交付证据。Minecraft/多人/VS飞行、独立审查 NOT RUN，当前未部署；损伤/命中/修复反馈及完整平台实机验收仍未完成，goal active。
+
+- 最终生产源码 `879615b73218463aea167f52f10bab6bdb9d93cf`；clean-source `reobfJar --offline --no-daemon` 含 compileJava / sealCores 通过，142条既有警告。真实新包/压缩 NBT **365** 项通过，含257条退休船号代次；包内提交正确、dirty=false、r/p/f齐全、无三个Work.class及新增类型/双语/协议均已核验。
+- 候选 `crew-roster-879615b73.jar`；SHA-256 `334df99dd6663ba543eac5341af2fdb7bc2aebcd1a43d9eb0fe367973ecfd8a0`，101268159字节。[结构化证据及安全日志](../evidence/crew-roster-20261202/validation.json)、[常规图形页](../evidence/crew-roster-20261202/roster-640.png)、[最小图形页](../evidence/crew-roster-20261202/roster-320.png)。按用户既有授权同时推feature和integrate，GitHub only；未来安装须双端同crew23包全退再进。当前未部署/未启游戏，workspace仍是原6类失败，未改他人内容遮掩。
 
 ## 第十七阶段：图形化车组战斗 HUD（源码已实现，实机待验）
 - 基线 feature/integrate `4a663086b`；本会话执行/构建，仅 GitHub、不部署、不启游戏。范围 crew 状态包/原生待发位、客户端武器/雷达/IR/ARM/弹种/炮镜 HUD、本地化与专项。原瞄准、导引、发射工厂和伤害逻辑保持。
