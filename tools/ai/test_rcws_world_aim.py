@@ -43,6 +43,9 @@ REAL = [
     'rcws/RcwsAimFrame.java',
     'rcws/RcwsGroundFrame.java',
     'rcws/RcwsShipFrame.java',
+    'rcws/RcwsTurretFrame.java',
+    'rcws/RcwsCrewServo.java',
+    'rcws/RcwsCrewControl.java',
     'rcws/RcwsAimProbe.java',
     'rcws/RcwsAimSolver.java',
     'rcws/RcwsAimState.java',
@@ -55,6 +58,19 @@ REAL = [
 ]
 
 STUBS = {
+    P + 'vs2/VsPhysics.java': '''package com.yourname.radaraddon.vs2;
+public final class VsPhysics {public static boolean isLiveLevel(Object level){return level instanceof net.minecraft.server.level.ServerLevel;}}
+''',
+    # This historical fake-VS harness exercises ship transforms, not a real turret ring. Keep its non-turret boundary explicit.
+    P + 'turret/TurretFrames.java': '''package com.yourname.radaraddon.turret;
+import net.minecraft.core.BlockPos;import net.minecraft.world.level.Level;import net.minecraft.world.phys.Vec3;
+public final class TurretFrames {
+ public static Object ringAt(Level l,BlockPos p){return null;}
+ public static Vec3 point(Level l,BlockPos p,Vec3 v,float t){return v;}
+ public static Vec3 direction(Level l,BlockPos p,Vec3 v,float t){return v;}
+ public static Vec3 directionToBuilt(Level l,BlockPos p,Vec3 v,float t){return v;}
+}
+''',
     'org/jetbrains/annotations/Nullable.java': '''package org.jetbrains.annotations;
 import java.lang.annotation.*;
 @Retention(RetentionPolicy.CLASS) @Target({ElementType.METHOD,ElementType.FIELD,ElementType.PARAMETER,ElementType.LOCAL_VARIABLE,ElementType.TYPE_USE})
@@ -205,6 +221,7 @@ public class ServerPlayer {
  private final java.util.UUID id; private final Vec3 pos; private final net.minecraft.world.level.Level level;
  public ServerPlayer(java.util.UUID id,Vec3 pos,net.minecraft.world.level.Level level){this.id=id;this.pos=pos;this.level=level;}
  public net.minecraft.world.level.Level level(){return level;}
+ public boolean isAlive(){return true;}
  public java.util.UUID getUUID(){return id;}
  public Vec3 position(){return pos;}
  public net.minecraft.core.BlockPos blockPosition(){return net.minecraft.core.BlockPos.containing(pos.x,pos.y,pos.z);}
@@ -343,6 +360,7 @@ public class CannonTurretBlock extends net.minecraft.world.level.block.Block {
 public class RcwsStationMenu extends net.minecraft.world.inventory.AbstractContainerMenu {
  private final net.minecraft.core.BlockPos pos;
  public RcwsStationMenu(net.minecraft.core.BlockPos p){pos=p;}
+ public boolean controls(RcwsStationBlockEntity station){return pos.equals(station.getBlockPos());}
  public net.minecraft.core.BlockPos pos(){return pos;}
  public boolean stillValid(Object player){return true;}
 }
@@ -513,6 +531,7 @@ public class RcwsWorldAimChecks {
     if(only.equals("all")||only.equals("lock")) lock();
     if(only.equals("all")||only.equals("full")) refuseWhenFull();
     if(only.equals("all")||only.equals("packet")) packet();
+    if(only.equals("all")||only.equals("crew")) crew();
     System.out.println("rcws world aim: "+n+" checks passed ("+only+")");
   }
 
@@ -540,6 +559,27 @@ public class RcwsWorldAimChecks {
   static Vec3 eye(RcwsStationBlockEntity st,FakeShip s){return s.toWorld(RcwsMountPose.optic(st.getBlockPos(),st.getBlockState(),st.yaw(),st.pitch()));}
   static Vec3 sight(RcwsStationBlockEntity st,FakeShip s){return s.dir(RcwsMountPose.look(st.yaw(),st.pitch())).normalize();}
   static float[] worldYawPitch(Vec3 dir){return RcwsAimSolver.yawPitch(v(dir),0F);}
+
+  // Real crew bridge + real station/solver; only world, ship pose and ray boundaries are fixtures.
+  static void crew(){
+    reset();var level=new ServerLevel("minecraft:overworld");
+    var B=ship(2,YARD_B,new Vec3(100,70,-50));B.rot(67,12,8);
+    var st=heavyAt(AT_B,level);RcwsCrewControl.begin(st,level);
+    var target=new Vec3(150,66,-20);
+    for(int i=0;i<160;i++){
+      level.gameTime++;RcwsCrewControl.service(st);float yaw=st.yaw(),pitch=st.pitch();
+      check(RcwsCrewControl.aim(st,level,target,level.gameTime),"crew accepts a finite target in world coordinates");
+      check(Math.abs(RcwsAimSolver.wrap(st.yaw()-yaw))<=RcwsCrewServo.YAW_PER_TICK+.01F
+          && Math.abs(st.pitch()-pitch)<=RcwsCrewServo.PITCH_PER_TICK+.01F,"real station follows rate-limited local servo");
+      float afterYaw=st.yaw(),afterPitch=st.pitch();
+      check(!RcwsCrewControl.aim(st,level,target.add(0,40,0),level.gameTime)
+          && st.yaw()==afterYaw && st.pitch()==afterPitch,"second weapon channel cannot steer same station twice in a tick");
+    }
+    check(angle(st.worldLook(),target.subtract(st.worldMuzzle()))<.05,"crew bridge converges on rolled/pitched own ship target");
+    check(!RcwsCrewControl.aim(st,level,new Vec3(Double.NaN,0,0),++level.gameTime),"crew bridge refuses invalid target");
+    st.toggleLaser(level);check(st.lasing(),"original laser enabled");RcwsCrewControl.end(st,level);
+    check(!st.lasing()&&st.lockShip()==0,"release clears old designation and illumination");
+  }
 
   // ---- pure solver / state ----
   static void pure(){
@@ -890,9 +930,9 @@ def source_checks():
        == ['RcwsActionPacket', 'RequestEnterCannonTurretPacket', 'RcwsShotPacket', 'RcwsImpactPacket'],
        'rcws channel ids unchanged; no new packet')
     main = read('network/RadarAddonNetwork.java')
-    ok('PROTOCOL_VERSION = "376"' in main, 'current integration main channel protocol (376, ART-INT-1 kind 79 after AIR-GND-1)')
+    ok('PROTOCOL_VERSION = "380"' in main, 'integration main channel protocol 380 (verified at crew RCWS baseline 3f0bb2290; unchanged by crew tools)')
     ok(len(re.findall(r'\.registerMessage\(\s*id\+\+', main)) == 251, 'current integration main channel has 251 literal registrations')
-    ok(re.search(r'PROTOCOL\s*=\s*"(8|9|10|11|12|13)"', read('network/ExtNetwork.java')), 'current integration ext channel (8 SH-4 / 9 RLV-5 / 10 RLV-6 / 11 PL-011 boom / 12 luff / 13 hoist)')
+    ok(re.search(r'PROTOCOL\s*=\s*"15"', read('network/ExtNetwork.java')), 'integration ext channel 15 (UUID rack visual; unchanged by crew tools)')
     be = read('rcws/RcwsStationBlockEntity.java')
     ok('riderShip' not in be and 'owner.level()' not in be and 'owner.blockPosition()' not in be,
        'station BE never resolves the operator ship')

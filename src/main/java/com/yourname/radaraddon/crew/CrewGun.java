@@ -159,11 +159,30 @@ public final class CrewGun {
                 entries.add(new CrewWeaponOption(m.id(),m.name(),m.position().subtract(c.seat()),active.contains(m.id()),selection.group().contains(m.id())));
             }
             CrewNetwork.CHANNEL.send(PacketDistributor.PLAYER.with(c::player),new CrewWeaponListPacket(shipId,mounts.size(),page,
-                primary,name,selection.grouped(),selection.group().size(),entries,info));
+                primary,name,selection.grouped(),selection.group().size(),entries,info,s.weaponEpoch,s.backend.tools(s.level,s.ship)));
         }
         s.weaponPages.keySet().retainAll(viewers);
         s.weaponRequestAt.keySet().retainAll(viewers);
         s.weaponDirty=false;
+    }
+
+    /** Tools act on the currently held weapon (the first member for a group), never on a client-supplied block. */
+    public static void weaponTool(ServerPlayer player,CrewWeaponToolPacket request) {
+        if(!player.isAlive() || player.isSpectator() || !VsPhysics.isLiveLevel(player.serverLevel())
+            || !(player.getVehicle() instanceof CrewSeatEntity seat) || seat.seatPos()==null
+            || (seat.seatRole()!=CrewSeatAssign.ROLE_GUNNER && seat.seatRole()!=CrewSeatAssign.ROLE_COMMANDER)) return;
+        var ship=VsPhysics.shipAt(player.serverLevel(),seat.seatPos());
+        if(ship==null || VsPhysics.shipId(ship)!=request.ship()) return;
+        var s=SESSIONS.get(request.ship());long now=player.serverLevel().getGameTime();
+        if(s==null || s.level!=player.serverLevel() || !s.taking || !CrewDesignateRules.holds(s.lastState)
+            || s.weaponEpoch!=request.epoch() || s.weaponRequestAt.getOrDefault(player.getUUID(),Long.MIN_VALUE)==now
+            || CrewCampaignUnits.campaignUnit(s.level,request.ship())) return;
+        s.weaponRequestAt.put(player.getUUID(),now);
+        if(s.controller!=null && !s.controller.equals(player.getUUID()) && s.active) {
+            player.displayClientMessage(Component.translatable("crew.radaraddon.weapon_busy"),true);return;
+        }
+        if(s.backend.owner(s.level,ship)>CrewGunRules.OWNER_AI || !s.backend.tools(s.level,ship).supports(request.action())) return;
+        s.backend.tool(s.level,ship,request.action());s.weaponDirty=true;
     }
 
     /** Number-key selection: authority is the player's current seat, never a client-supplied block position. */
@@ -900,6 +919,13 @@ public final class CrewGun {
         var s=SESSIONS.get(VsPhysics.shipId(ship));
         return s!=null && s.taking && CrewDesignateRules.holds(s.lastState) && s.level!=null && s.ship!=null
             && s.backend.ownsMount(s.level,s.ship,mountYard);
+    }
+
+    /** Current real gunner/commander for projectile attribution, after ordinary seat and mount ownership checks. */
+    @Nullable public static ServerPlayer mountOperator(ServerLevel level,BlockPos mountYard) {
+        if(!crewHolds(level,mountYard)) return null;
+        var ship=VsPhysics.shipAt(level,mountYard);var s=ship==null?null:SESSIONS.get(VsPhysics.shipId(ship));
+        return s==null || s.level!=level || s.controller==null?null:level.getServer().getPlayerList().getPlayer(s.controller);
     }
 
     /** Tests / debug: the state of a ship's gun session, or -1. */

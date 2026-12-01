@@ -83,6 +83,7 @@ stub("com.yourname.radaraddon.fleet.FleetLauncherBlockEntity", '''public class F
 stub("com.yourname.radaraddon.fleet.FleetRackKinds", "public class FleetRackKinds {public static String tag(int k){return \"SM6\";}public static float maxRange(int k){return 9000f;}public static float minRange(int k){return 600f;}public static double speedBpt(int k){return 7.5;}}")
 stub("com.yourname.radaraddon.airborne.PendingPgBind", "public class PendingPgBind {public static boolean active;public static long ship;public static void begin(net.minecraft.world.phys.Vec3 a,long s){active=true;ship=s;}public static void end(){active=false;}}")
 stub("com.yourname.radaraddon.rcws.RcwsStationMenu", "public class RcwsStationMenu extends net.minecraft.world.inventory.AbstractContainerMenu {public net.minecraft.core.BlockPos pos(){return net.minecraft.core.BlockPos.ZERO;}}")
+stub("com.yourname.radaraddon.crew.CrewGun", "public class CrewGun {public static boolean held;public static boolean crewOwnsMount(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p){return held;}}")
 stub("com.yourname.radaraddon.rcws.RcwsAimSolver", "public class RcwsAimSolver {public static float[] yawPitch(RcwsBallistics.Vec3d d,float keep){return new float[]{(float)Math.toDegrees(Math.atan2(-d.x(),d.z())),0f};}}")
 stub("com.yourname.radaraddon.rcws.RcwsStationBlockEntity", '''public class RcwsStationBlockEntity extends net.minecraft.world.level.block.entity.BlockEntity {public int shots;public float yaw;
  public RcwsStationBlockEntity(net.minecraft.core.BlockPos p,net.minecraft.world.level.Level l){super(p,l);}
@@ -158,6 +159,9 @@ public class BoundarySmoke {
   w.guns(EcsGunPolicy.RELEASE,List.of());req(CiwsGunControl.last.equals("release"),"release");
   w.guns(EcsGunPolicy.DISPATCH,List.of(msl));req(CiwsGunControl.last.equals("dispatch"),"dispatch");
   var drone=new EcsTrackView(Ecs2Station.airId(42),EcsThreatClass.DRONE,40,150,10,true,true,10,1,1,0,true,false,false,42,0,70,150,0,0,0);
+  com.yourname.radaraddon.crew.CrewGun.held=true;
+  w.rcws(shooters.get(3),drone,0);req(station.shots==0,"crew-held RCWS is unavailable to ECS auto fire");
+  com.yourname.radaraddon.crew.CrewGun.held=false;
   w.rcws(shooters.get(3),drone,0);w.rcws(shooters.get(3),drone,1);req(station.shots>=1,"RCWS aims at the lead point then fires");
   var mem=new EcsRadarMemory();var ctx=new com.yourname.radaraddon.radar.ScanContext();
   req(EcsAirContacts.observe(l,ctx,0,mem,100,8)==1&&mem.snapshot(100).size()==1&&mem.snapshot(100).get(0).id().equals(Ecs2Station.airId(42)),"only the hostile AI aircraft becomes a measured air track");

@@ -3622,6 +3622,15 @@
   "crew.radaraddon.weapon_group_page": "%s · %s / %s",
   "crew.radaraddon.weapon_group_members": "%s available / %s saved weapons",
   "crew.radaraddon.weapon_group_saved": "Changes save to the vehicle",
+  "crew.radaraddon.weapon_rcws_missile": "%s · Missiles",
+  "crew.radaraddon.weapon_tools_short": "Controls",
+  "crew.radaraddon.weapon_tools": "Selected weapon controls",
+  "crew.radaraddon.weapon_tools_primary": "First group member only; fire key unchanged",
+  "crew.radaraddon.weapon_tool_state": "%s: %s",
+  "crew.radaraddon.weapon_tool.1": "Lock along barrel / release",
+  "crew.radaraddon.weapon_tool.2": "Laser illumination",
+  "crew.radaraddon.weapon_tool.4": "Stabilizer",
+  "crew.radaraddon.weapon_tool.8": "Cannon proximity fuse",
   "crew.radaraddon.weapon_keys": "[%s] Weapons  [%s] Next",
   "crew.radaraddon.weapon_page": "Page %s / %s · %s weapons"
 }

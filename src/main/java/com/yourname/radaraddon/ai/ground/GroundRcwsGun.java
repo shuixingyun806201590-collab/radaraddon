@@ -92,11 +92,8 @@ public final class GroundRcwsGun implements GroundGunPort {
 
 	/** A player has this station's screen open: manual control owns it. */
 	boolean occupied(RcwsStationBlockEntity st) {
-		if (level.getServer() == null) return false;
-		for (ServerPlayer p : level.getServer().getPlayerList().getPlayers()) {
-			if (p.containerMenu instanceof RcwsStationMenu menu && menu.pos().equals(st.getBlockPos())) return true;
-		}
-		return false;
+		return com.yourname.radaraddon.rcws.RcwsCrewControl.manual(st)
+			|| st.getLevel() instanceof ServerLevel yard && com.yourname.radaraddon.crew.CrewGun.crewOwnsMount(yard,st.getBlockPos());
 	}
 
 	private static RcwsBallistics.Vec3d v3(double x, double y, double z) {

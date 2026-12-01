@@ -47,11 +47,18 @@ stub(P+'deadlystrike/DsLaunchContext','public class DsLaunchContext {public stat
 stub(P+'deadlystrike/DsTaovGuns', 'public class DsTaovGuns {public static boolean supports(net.minecraft.world.level.block.entity.BlockEntity b){return false;}public static net.minecraft.world.level.block.entity.BlockEntity magazine(net.minecraft.world.level.block.entity.BlockEntity b){return null;}public static int ammunition(net.minecraft.world.level.block.entity.BlockEntity b){return 0;}public static int fire(net.minecraft.world.level.block.entity.BlockEntity b,Object ship,long host,net.minecraft.world.phys.Vec3 aim){return 0;}}')
 stub(P+'bench/BenchAcmGate','public class BenchAcmGate {public static boolean hold;public static boolean holdWeapons(long h){return hold;}}')
 stub(P+'rcws/RcwsStationMenu','public record RcwsStationMenu(net.minecraft.core.BlockPos pos) {}')
+stub(P+'crew/CrewGun','public class CrewGun {public static boolean held;public static boolean crewOwnsMount(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p){return held;}}')
 stub(P+'rcws/RcwsRoundService',"""public class RcwsRoundService {
  public static boolean room=true;public static int emitted;
  public static boolean canAccept(net.minecraft.server.level.ServerLevel l){return room;}
  public static boolean launch(net.minecraft.server.level.ServerLevel l,net.minecraft.world.phys.Vec3 f,net.minecraft.world.phys.Vec3 d,boolean mg,boolean prox,long h,java.util.UUID owner,long station){
   if(!l.admit)return false;emitted++;com.yourname.radaraddon.deadlystrike.learn.DsLearnTrace.bind(java.util.UUID.randomUUID(),"rcws", "NONE");return true;}
+}""")
+# Current heavy stations call the CBC boundary. Its success/failure is controlled by the same admission fixture.
+stub(P+'rcws/GunPodCbc',"""public class GunPodCbc {
+ public enum Result {FIRED,BLOCKED,UNAVAILABLE}
+ public static Result fire(net.minecraft.server.level.ServerLevel l,net.minecraft.world.phys.Vec3 f,net.minecraft.world.phys.Vec3 d,int belt,boolean prox,long ship,net.minecraft.server.level.ServerPlayer p){return l.admit?Result.FIRED:Result.UNAVAILABLE;}
+ public static net.minecraft.world.phys.Vec3 shipVelPerTick(Object ship,net.minecraft.world.phys.Vec3 p){return net.minecraft.world.phys.Vec3.ZERO;}
 }""")
 stub(P+'bread/init/MianbaosModernwarfareModSounds',"""public class MianbaosModernwarfareModSounds {
  public static class Sound {public Object get(){return null;}}
@@ -59,10 +66,10 @@ stub(P+'bread/init/MianbaosModernwarfareModSounds',"""public class MianbaosModer
 }""")
 fire=method((SRC/'rcws/RcwsStationBlockEntity.java').read_text(encoding='utf-8'),'public void fireGun(')
 stub(P+'rcws/RcwsStationBlockEntity',"""import net.minecraft.server.level.*;import net.minecraft.world.phys.Vec3;import javax.annotation.Nullable;
-import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
+import com.yourname.radaraddon.vs2.VS2ReflectionHelper;import com.yourname.radaraddon.RadarAddonMod;
 public class RcwsStationBlockEntity extends net.minecraft.world.level.block.entity.BlockEntity {
  public ServerLevel level;public int gunAmmo;public boolean aligned=true,heavy=true,prox;
- private long nextGun;private static final int CANNON_INTERVAL=10,MG_INTERVAL=2;
+ private long nextGun;private int belt;private static final int CANNON_INTERVAL=10,MG_INTERVAL=2;
  public RcwsStationBlockEntity(ServerLevel l,int stock){level=l;gunAmmo=stock;}
  public int gunAmmo(){return gunAmmo;}public boolean heavy(){return heavy;}public net.minecraft.world.level.Level getLevel(){return level;}
  public net.minecraft.core.BlockPos getBlockPos(){return net.minecraft.core.BlockPos.ZERO;}
@@ -95,7 +102,10 @@ public class MountedGunProbe {
   ck(DsMountedGuns.fire(l,l,7,new Vec3(100,0,0))==0,"unreachable mount angles do not shoot");
   l.station.aligned=true;var player=new ServerPlayer();player.containerMenu=new RcwsStationMenu(net.minecraft.core.BlockPos.ZERO);l.players.add(player);
   ck(DsMountedGuns.fire(l,l,7,new Vec3(100,0,0))==0,"manual operator retains station");l.players.clear();
-  ck(DsMountedGuns.fire(l,l,7,new Vec3(201,0,0))==0,"cannon range follows actual ballistic spec");
+  com.yourname.radaraddon.crew.CrewGun.held=true;
+  ck(DsMountedGuns.fire(l,l,7,new Vec3(100,0,0))==0&&l.station.gunAmmo==1,"crew-held station is not aimed or fired by ACM");
+  com.yourname.radaraddon.crew.CrewGun.held=false;
+  ck(DsMountedGuns.fire(l,l,7,new Vec3(GunPodBallistics.RANGE+1,0,0))==0,"cannon range follows actual ballistic spec");
   l.station.heavy=false;ck(DsMountedGuns.fire(l,l,7,new Vec3(81,0,0))==0,"MG does not inherit cannon range");
   l.station.heavy=true;ck(DsMountedGuns.fire(l,l,7,new Vec3(100,0,0))==1&&l.station.gunAmmo==0,"last physical round consumed");
   l.tick+=10;ck(DsMountedGuns.fire(l,l,7,new Vec3(100,0,0))==0,"empty inventory cannot regenerate");
@@ -107,8 +117,8 @@ public class MountedGunProbe {
 def run(old=False):
  files=dict(S)
  files.pop(P+"deadlystrike/DsTaovGuns.java",None)
- files[P+"RadarAddonMod.java"]="package com.yourname.radaraddon;public class RadarAddonMod {public static final Log LOGGER=new Log();public static class Log {public void warn(String s,Object...a){}}}"
- for rel in ['deadlystrike/DsMountedGuns.java','deadlystrike/DsPhysicalGunProvider.java','ai/AiNoseGun.java','rcws/RcwsBallistics.java']:
+ files[P+"RadarAddonMod.java"]="package com.yourname.radaraddon;public class RadarAddonMod {public static final Log LOGGER=new Log();public static class Log {public void warn(String s,Object...a){}public void info(String s){}}}"
+ for rel in ['deadlystrike/DsMountedGuns.java','deadlystrike/DsPhysicalGunProvider.java','ai/AiNoseGun.java','rcws/RcwsBallistics.java','rcws/GunPodBallistics.java','rcws/RcwsPerf.java']:
   files[P+rel]=(SRC/rel).read_text(encoding='utf-8')
  for p in (SRC/'deadlystrike/learn').glob('*.java'):files[P+'deadlystrike/learn/'+p.name]=p.read_text(encoding='utf-8')
  if old:files[P+'ai/AiNoseGun.java']=subprocess.check_output(['git','show','e7dd2a0e:src/main/java/'+P+'ai/AiNoseGun.java'],cwd=ROOT).decode('utf-8')

@@ -10,10 +10,13 @@ import java.util.function.Supplier;
 
 /** Bounded wire page, independent of the total number of mounts on the vehicle. */
 public record CrewWeaponListPacket(long ship,int total,int page,String selected,Component selectedName,
-                                   boolean grouped,int groupCount,List<CrewWeaponOption> entries,CrewWeaponGroupInfo groupInfo) {
+                                   boolean grouped,int groupCount,List<CrewWeaponOption> entries,CrewWeaponGroupInfo groupInfo,long epoch,CrewWeaponTools tools) {
     public static final int PAGE_SIZE=8;
     public CrewWeaponListPacket(long ship,int total,int page,String selected,Component name,boolean grouped,int count,List<CrewWeaponOption> entries) {
-        this(ship,total,page,selected,name,grouped,count,entries,CrewWeaponGroupInfo.EMPTY);
+        this(ship,total,page,selected,name,grouped,count,entries,CrewWeaponGroupInfo.EMPTY,0,CrewWeaponTools.NONE);
+    }
+    public CrewWeaponListPacket(long ship,int total,int page,String selected,Component name,boolean grouped,int count,List<CrewWeaponOption> entries,CrewWeaponGroupInfo groupInfo) {
+        this(ship,total,page,selected,name,grouped,count,entries,groupInfo,0,CrewWeaponTools.NONE);
     }
     public CrewWeaponListPacket {
         entries=List.copyOf(entries);
@@ -34,6 +37,7 @@ public record CrewWeaponListPacket(long ship,int total,int page,String selected,
         }
         var g=p.groupInfo;b.writeUtf(g.id(),64);b.writeUtf(g.name(),64);b.writeVarInt(g.index());b.writeVarInt(g.total());
         b.writeVarInt(g.members());b.writeVarInt(g.available());b.writeBoolean(g.sequential());b.writeLong(g.revision());
+        b.writeLong(p.epoch);b.writeByte(p.tools.supported());b.writeByte(p.tools.enabled());
     }
     public static CrewWeaponListPacket decode(FriendlyByteBuf b) {
         long ship=b.readLong();int total=b.readVarInt(),page=b.readVarInt();
@@ -43,7 +47,7 @@ public record CrewWeaponListPacket(long ship,int total,int page,String selected,
         var entries=new ArrayList<CrewWeaponOption>(n);
         for(int i=0;i<n;i++) entries.add(new CrewWeaponOption(b.readUtf(CrewWeaponPacket.MAX_ID),b.readComponent(),b.readBlockPos(),b.readBoolean(),b.readBoolean()));
         var group=new CrewWeaponGroupInfo(b.readUtf(64),b.readUtf(64),b.readVarInt(),b.readVarInt(),b.readVarInt(),b.readVarInt(),b.readBoolean(),b.readLong());
-        return new CrewWeaponListPacket(ship,total,page,selected,name,grouped,groupCount,entries,group);
+        return new CrewWeaponListPacket(ship,total,page,selected,name,grouped,groupCount,entries,group,b.readLong(),new CrewWeaponTools(b.readUnsignedByte(),b.readUnsignedByte()));
     }
     public static void handle(CrewWeaponListPacket p,Supplier<NetworkEvent.Context> ctx) {
         var c=ctx.get();

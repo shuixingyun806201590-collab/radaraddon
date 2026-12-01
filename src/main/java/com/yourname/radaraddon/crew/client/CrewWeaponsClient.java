@@ -44,6 +44,13 @@ public final class CrewWeaponsClient {
         list=packet;
         if(Minecraft.getInstance().screen instanceof CrewWeaponScreen screen) screen.update(packet);
         if(Minecraft.getInstance().screen instanceof CrewWeaponGroupsScreen screen) screen.update(packet);
+        if(Minecraft.getInstance().screen instanceof CrewWeaponToolsScreen screen) screen.update(packet);
+    }
+    public static void tool(int action) {
+        long ship=ship();var status=CrewGunView.status();
+        if(list==null || ship<0 || list.ship()!=ship || status==null || !CrewDesignateRules.holds(status.state)
+            || status.weaponEpoch!=list.epoch() || !list.tools().supports(action)) return;
+        CrewNetwork.sendToServer(new CrewWeaponToolPacket(ship,list.epoch(),action));
     }
     @SubscribeEvent public static void tick(TickEvent.ClientTickEvent e) {
         if(e.phase!=TickEvent.Phase.END) return;

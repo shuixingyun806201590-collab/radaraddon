@@ -32,6 +32,7 @@ public final class EcsRcwsShooter implements EcsShooter {
     }
 
     public static boolean operated(ServerLevel level, BlockPos pos) {
+        if(com.yourname.radaraddon.crew.CrewGun.crewOwnsMount(level,pos)) return true;
         for (ServerPlayer p : level.players()) {
             if (p.containerMenu instanceof RcwsStationMenu m && pos.equals(m.pos())) return true;
         }

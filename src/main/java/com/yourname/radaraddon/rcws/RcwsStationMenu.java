@@ -33,6 +33,10 @@ public class RcwsStationMenu extends AbstractContainerMenu {
     public BlockPos pos() {
         return pos;
     }
+    /** Identity, dimension and real menu validity matter: a same-coordinate station elsewhere is not occupied. */
+    public boolean controls(RcwsStationBlockEntity station) {
+        return owner.isAlive() && pos.equals(station.getBlockPos()) && stationOf(owner)==station && stillValid(owner);
+    }
 
     public BlockPos scopePos() {
         return scope;

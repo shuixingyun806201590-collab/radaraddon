@@ -3683,6 +3683,15 @@
   "crew.radaraddon.weapon_group_page": "%s · %s / %s",
   "crew.radaraddon.weapon_group_members": "可用 %s / 已保存 %s 件武器",
   "crew.radaraddon.weapon_group_saved": "更改自动保存到车辆",
+  "crew.radaraddon.weapon_rcws_missile": "%s · 导弹",
+  "crew.radaraddon.weapon_tools_short": "武器操作",
+  "crew.radaraddon.weapon_tools": "当前武器操作",
+  "crew.radaraddon.weapon_tools_primary": "武器组仅操作首件成员；开火键保持不变",
+  "crew.radaraddon.weapon_tool_state": "%s：%s",
+  "crew.radaraddon.weapon_tool.1": "沿炮口锁定 / 解除",
+  "crew.radaraddon.weapon_tool.2": "激光照射",
+  "crew.radaraddon.weapon_tool.4": "稳定器",
+  "crew.radaraddon.weapon_tool.8": "机炮近炸",
   "crew.radaraddon.weapon_keys": "[%s] 武器  [%s] 下一件",
   "crew.radaraddon.weapon_page": "%s / %s 页 · 共 %s 件"
 }

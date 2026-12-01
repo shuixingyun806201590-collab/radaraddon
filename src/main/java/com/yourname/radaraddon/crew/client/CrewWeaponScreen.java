@@ -43,9 +43,12 @@ public final class CrewWeaponScreen extends Screen {
         var next=addRenderableWidget(Button.builder(Component.literal(">"),b->CrewWeaponsClient.request(CrewWeaponPacket.QUERY,"",page+1)).bounds(left+panelWidth-29,y,24,18).build());
         next.active=data!=null && page<CrewWeaponListPacket.page(Integer.MAX_VALUE,data.total());
         var group=addRenderableWidget(Button.builder(Component.translatable("crew.radaraddon.weapon_use_group",data==null?0:data.groupCount()),
-            b->CrewWeaponsClient.request(CrewWeaponPacket.USE_GROUP,"",page)).bounds(left+5,top+204,panelWidth-126,18).build());
+            b->CrewWeaponsClient.request(CrewWeaponPacket.USE_GROUP,"",page)).bounds(left+5,top+204,panelWidth-188,18).build());
         group.active=data!=null && data.groupInfo().members()>0;
         group.setTooltip(Tooltip.create(Component.translatable("crew.radaraddon.weapon_group_help")));
+        var tools=addRenderableWidget(Button.builder(Component.translatable("crew.radaraddon.weapon_tools_short"),
+            b->minecraft.setScreen(new CrewWeaponToolsScreen(ship))).bounds(left+panelWidth-178,top+204,58,18).build());
+        tools.active=data!=null && data.tools().supported()!=0;
         addRenderableWidget(Button.builder(Component.translatable("crew.radaraddon.weapon_groups"),
             b->minecraft.setScreen(new CrewWeaponGroupsScreen(ship))).bounds(left+panelWidth-116,top+204,58,18).build());
         addRenderableWidget(Button.builder(Component.translatable("gui.done"),b->onClose()).bounds(left+panelWidth-54,top+204,49,18).build());

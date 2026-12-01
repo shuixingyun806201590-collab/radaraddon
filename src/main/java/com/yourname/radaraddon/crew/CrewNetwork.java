@@ -22,11 +22,12 @@ import net.minecraftforge.network.simple.SimpleChannel;
  * Protocol 6 (CREW-DES-1, user 11-24 GHPC-style commander designation): 6 = {@link CrewDesignatePacket} (C2S, appended last);
  * {@link CrewGunStatusPacket} gains the designated point at its end (flag + x, y, z). Both sides must run the same jar.
  * Protocol 7: 7 = CrewAmmoSelectPacket; status gains ammoSelection and flag 128 locks selection from the first ram until firing.
- * Protocol 8: vehicle radar power (C2S id 8), status control flags for rack turrets and radar. Protocol 9: weapon selection C2S id 9 / bounded list S2C id 10; explicit fire-mode flags. Next free id: 11.
+ * Protocol 8: vehicle radar power (C2S id 8), status control flags for rack turrets and radar. Protocol 9: weapon selection C2S id 9 / bounded list S2C id 10; explicit fire-mode flags.
+ * Protocol 10: persistent named groups and revision. Protocol 11: weapon tools C2S id 11; id 10 carries tool capabilities/state and epoch. Next free id: 12.
  * Changing a packet's fields / ids / meaning on either side raises the protocol. Top-level.
  */
 public final class CrewNetwork {
-    private static final String PROTOCOL = "10"; // ids 9/10: persistent named groups, revision guard and salvo/sequential mode
+    private static final String PROTOCOL = "11"; // id 11 weapon tools, id 10 confirmed capability/state bits and weapon epoch
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation("radaraddon", "crew"), () -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals);
     private static boolean ready;
@@ -58,6 +59,8 @@ public final class CrewNetwork {
                 CrewWeaponPacket::handle, java.util.Optional.of(NetworkDirection.PLAY_TO_SERVER));
         CHANNEL.registerMessage(10, CrewWeaponListPacket.class, CrewWeaponListPacket::encode, CrewWeaponListPacket::decode,
                 CrewWeaponListPacket::handle, java.util.Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(11, CrewWeaponToolPacket.class, CrewWeaponToolPacket::encode, CrewWeaponToolPacket::decode,
+                CrewWeaponToolPacket::handle, java.util.Optional.of(NetworkDirection.PLAY_TO_SERVER));
     }
 
     public static void sendToServer(Object pkt) {

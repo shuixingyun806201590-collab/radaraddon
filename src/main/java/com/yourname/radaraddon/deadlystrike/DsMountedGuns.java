@@ -104,7 +104,8 @@ public final class DsMountedGuns {
             if (!(block instanceof RcwsStationBlockEntity station)) continue;
             if (station.gunAmmo() <= 0 || !(station.getLevel() instanceof ServerLevel yard)) continue;
             // Manual control retains ownership of the station.
-            boolean occupied = level.getServer().getPlayerList().getPlayers().stream().anyMatch(p ->
+            boolean occupied = com.yourname.radaraddon.crew.CrewGun.crewOwnsMount(yard,station.getBlockPos())
+                || level.getServer().getPlayerList().getPlayers().stream().anyMatch(p ->
                     p.containerMenu instanceof RcwsStationMenu menu && menu.pos().equals(station.getBlockPos()));
             if (occupied) continue;
             Vec3 muzzle = station.worldMuzzle();

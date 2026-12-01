@@ -20,6 +20,8 @@ public interface CrewGunBackend {
     default boolean automaticFire() { return false; }
     default boolean automaticFire(ServerLevel level,Object ship) { return automaticFire(); }
     default boolean simpleAmmo(ServerLevel level,Object ship) { return false; }
+    default CrewWeaponTools tools(ServerLevel level,Object ship) { return CrewWeaponTools.NONE; }
+    default void tool(ServerLevel level,Object ship,int action) {}
     /** Providers override this to expose every physical mount. Legacy backends retain a single compatible entry. */
     default java.util.List<CrewWeaponMount> weapons(ServerLevel level,Object ship) {
         if(!present(level,ship)) return java.util.List.of();

@@ -79,6 +79,10 @@ public class RcwsStationBlockEntity extends BlockEntity {
     private boolean lockPrev;
     /** Server-owned aim (R2). Transient: not saved, not synced. */
     private final RcwsAimState aimState = new RcwsAimState();
+    private final RcwsCrewServo crewServo=new RcwsCrewServo();
+    boolean claimCrewAimTick(long tick) { return crewServo.claim(tick); }
+    void resetCrewAim() { crewServo.reset();aimState.lockChanged(); }
+    public Vec3 crewLockPoint(ServerLevel level) { return lockWorldPoint(level); }
     /** Client only: the last server angles seen in a block sync (the screen previews over yaw/pitch). */
     private float netYaw;
     private float netPitch;

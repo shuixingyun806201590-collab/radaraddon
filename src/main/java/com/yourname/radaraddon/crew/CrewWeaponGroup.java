@@ -21,6 +21,8 @@ public final class CrewWeaponGroup implements CrewGunBackend {
     public boolean automaticFire() { return weapons.stream().allMatch(CrewGunBackend::automaticFire); }
     public boolean automaticFire(ServerLevel l,Object s) { return weapons.stream().allMatch(w->w.automaticFire(l,s)); }
     public boolean simpleAmmo(ServerLevel l,Object s) { return primary().simpleAmmo(l,s); }
+    public CrewWeaponTools tools(ServerLevel l,Object s) { return primary().tools(l,s); }
+    public void tool(ServerLevel l,Object s,int action) { primary().tool(l,s,action); }
     public int owner(ServerLevel l,Object s) {
         int owner=CrewGunRules.OWNER_FREE;
         for(var w:weapons) if(w.present(l,s)) owner=Math.max(owner,w.owner(l,s));
