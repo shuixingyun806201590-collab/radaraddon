@@ -1516,8 +1516,8 @@ public class CrewChecks {
         ok(CrewAutoloaderRules.openYields(true) && !CrewAutoloaderRules.openYields(false) && !CrewAutoloaderRules.ringMayStart(true) && CrewAutoloaderRules.ringMayStart(false),
                 "OPEN bind: an open carousel gives way to a turret's own; a turret's carousel waits while an open one serves the gun");
         // 3 one kind per carousel; old mixed data still chosen
-        ok(!CrewAutoloaderRules.accepts(3, true) && CrewAutoloaderRules.accepts(3, false) && !CrewAutoloaderRules.accepts(4, false) && CrewAutoloaderRules.accepts(4, true),
-                "OPEN split: the 3x3 refuses big rounds, the 4x4 standard ones");
+        ok(CrewAutoloaderRules.accepts(3, true) && CrewAutoloaderRules.accepts(3, false) && !CrewAutoloaderRules.accepts(4, false) && CrewAutoloaderRules.accepts(4, true),
+                "OPEN split (user 12-02): the 3x3 takes every round, the 4x4 big ones only");
         double[] degs = new double[16];
         for (int u = 0; u < 16; u++) degs[u] = CrewAutoloaderGeom.cassetteDeg(u, 1);
         boolean[] w = new boolean[16]; w[6] = true; w[14] = true;

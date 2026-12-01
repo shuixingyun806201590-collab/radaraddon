@@ -510,9 +510,13 @@ public final class CrewAutoloaderRules {
         return big ? (int) Math.round(RAM_TICKS * SLOW_BIG) : RAM_TICKS;
     }
 
-    /** Card 3.5: the 3 x 3 takes standard rounds only, the 4 x 4 big ones only (rounds already aboard stay usable). */
+    /**
+     * Which rounds a carousel takes. LOADER-OPEN-1 3.5 split them by cross-section, but every CBC big-cannon shell is
+     * exactly 10 px and so "big": the 3 x 3 took no CBC shell at all (user 12-02: "crew_autoloader 以前是可以装大炮炮弹的").
+     * Now the 3 x 3 takes every round as before the split (a big one 2 of its 16 units); the 4 x 4 stays big rounds only.
+     */
     public static boolean accepts(int size, boolean big) {
-        return size >= LARGE ? big : !big;
+        return size >= LARGE ? big : true;
     }
 
     /** Card 3.3: the owner of the gun's elevation from what is read (one level, the highest). */
