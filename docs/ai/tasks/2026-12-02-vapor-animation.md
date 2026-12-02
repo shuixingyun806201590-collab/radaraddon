@@ -1,9 +1,9 @@
 # VAPOR 动画连续性：凝结云低帧感
 
-- 状态：源码修复、独立审查及隔离回归完成，待推送；完整构建、BSL/原版实机与显卡帧时未运行。
+- 状态：源码修复、独立审查及隔离回归已推送；完整构建、BSL/原版实机与显卡帧时未运行。
 - 来源：用户 2026-12-02：“凝结云的那个动画效果感觉动画帧数很低”。本轮承接用户的渲染排错要求。
 - 执行/构建负责人：GPT；独立代码与历史审查：本轮 `vapor_temporal_audit` / `vapor_history`；验证：`vapor_temporal_test`。本环境没有既定 Windows Forge 离线构建与部署目标，构建/部署必须如实记为 NOT_RUN。
-- 基线：`fix/farmesh-dh-ownership-cloud-20261202@326c9886df110071e23f0116ba58d47fc8674c26`；源码提交：待完成回归后登记。同一隔离分支继续；整合线不变。
+- 基线：`fix/farmesh-dh-ownership-cloud-20261202@326c9886df110071e23f0116ba58d47fc8674c26`；源码提交：`5b1b763416f290c3ef697189ab0c8b7e3fa9a036`。同一隔离分支继续；整合线不变。
 - 范围：`client/vapor/VaporClient.java`、`VaporPuffs.java`、`VaporPreviewMesh.java`；本卡、专用回归工具/证据、经验索引及自己的交接行。
 - 前序：[气动凝结云](2026-11-23-vapor3d-aero-condensation.md)、[VAPOR-2](2026-11-23-vapor2-sheet-vortex-look.md)。[本轮地形/天空云](2026-12-02-farmesh-dh-cloud.md)已另行交付，海面覆盖仍阻塞；本卡是独立的飞机凝结云系统。
 
@@ -64,4 +64,4 @@
 
 ### 源码交付
 
-本轮源码提交待最终远端核对后写入；父提交固定为 `326c9886df110071e23f0116ba58d47fc8674c26`。
+本轮源码提交：`fix/farmesh-dh-ownership-cloud-20261202@5b1b763416f290c3ef697189ab0c8b7e3fa9a036`；父提交为 `326c9886df110071e23f0116ba58d47fc8674c26`。16 个预期文件路径及 Git blob 已逐项与远端提交核对。后续状态提交只更新本卡及自己的交接行；完整构建、jar 和部署仍为 NOT_RUN。
