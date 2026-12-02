@@ -12,10 +12,78 @@ uniform float WindDelta;
 uniform int HistoryValid;
 const vec3 WIND = vec3(6.0, 0.0, 1.8);
 
+bool previousUV(vec3 point, out vec2 at) {
+    vec4 clip = PreviousViewProjection * vec4(point, 1.0);
+    if (!(clip.w > 0.0)) return false;
+    at = clip.xy / clip.w * 0.5 + 0.5;
+    vec2 margin = 0.5 / Resolution;
+    return all(greaterThanEqual(at, margin)) && all(lessThanEqual(at, 1.0 - margin));
+}
+bool usableHistory(vec4 meta) {
+    return meta.w >= 0.5 && meta.z >= 0.0 && meta.z < 4.0
+            && meta.x > 0.0 && meta.y > 0.0
+            && all(lessThan(abs(meta), vec4(1.0e20)));
+}
+vec3 historyPoint(vec2 at, float distance) {
+    vec4 farPoint = PreviousInverseViewProjection * vec4(at * 2.0 - 1.0, 1.0, 1.0);
+    return normalize(farPoint.xyz / farPoint.w) * distance - CameraDelta - WIND * WindDelta;
+}
+bool readHistory(vec2 at, float expected, float clearRange, out vec4 value, out vec4 meta) {
+    // Validate the same four texels that supply bilinear colour. A nearest
+    // metadata lookup must not certify a neighbour's invalid/occluded colour.
+    ivec2 extent = textureSize(History, 0);
+    vec2 cell = at * vec2(extent) - 0.5, blend = fract(cell);
+    ivec2 origin = ivec2(floor(cell));
+    vec4 sum = vec4(0.0);
+    float total = 0.0, opacity = 0.0, moment = 0.0, age = 0.0, scene = 1.0e20;
+    for (int y = 0; y < 2; ++y) for (int x = 0; x < 2; ++x) {
+        ivec2 pixel = origin + ivec2(x, y);
+        if (any(lessThan(pixel, ivec2(0))) || any(greaterThanEqual(pixel, extent))) continue;
+        float w = (x == 0 ? 1.0 - blend.x : blend.x) * (y == 0 ? 1.0 - blend.y : blend.y);
+        // Sub-quantization footprint noise must not import a neighbour's age.
+        if (w <= 0.00001) continue;
+        vec4 sampleMeta = texelFetch(HistoryMeta, pixel, 0);
+        vec4 sampleValue = texelFetch(History, pixel, 0);
+        if (!usableHistory(sampleMeta) || !all(lessThan(abs(sampleValue), vec4(1.0e20)))
+                || sampleValue.a < 0.0 || sampleValue.a > 1.0) continue;
+        if (sampleValue.a > 0.00001) {
+            if (sampleMeta.y < sampleMeta.x + 2.0
+                    || (expected > 0.0 && abs(sampleMeta.x - expected) > max(35.0, expected * 0.08))) continue;
+            float mass = w * sampleValue.a;
+            opacity += mass; moment += sampleMeta.x * mass;
+        } else if (sampleMeta.y < clearRange - 1.0) {
+            // Clear in front of an old occluder cannot certify the longer ray
+            // exposed this frame, even when the projection seed is much nearer.
+            continue;
+        } else {
+            // Use one opacity classification for individual taps and the gather.
+            // Half-float residue from a nearly-unit weight is still clear history.
+            sampleValue = vec4(0.0);
+        }
+        // Age follows the same footprint as colour. A tiny old neighbour must
+        // not expire an otherwise newly measured ray. Expired taps were rejected
+        // above; only a new selected measurement resets the resulting age to zero.
+        age += w * sampleMeta.z; scene = min(scene, sampleMeta.y);
+        sum += sampleValue * w; total += w;
+    }
+    if (total <= 0.00001) return false;
+    value = sum / total;
+    bool hasCloud = value.a > 0.00001;
+    if (!hasCloud && scene < clearRange - 1.0) return false;
+    if (!hasCloud) value = vec4(0.0);
+    float confidence = total > 0.99999 ? 1.0 : clamp(total, 0.0, 1.0);
+    // Retain the valid footprint weight as confidence. A vanishing valid tap
+    // must not be renormalized into a full-strength cloud beside rejected taps.
+    // Zero is an explicit absence of a cloud depth, not a cloud on the far plane.
+    meta = vec4(hasCloud ? moment / opacity : 0.0, scene, age / total, confidence);
+    return true;
+}
+
 void main() {
     vec3 eyeRay = cloudEyeRay(uv);
     vec3 ray = normalize(mat3(InverseView) * eyeRay);
     float scene = cloudSceneDistance(uv, eyeRay);
+    float clearRange = min(REACH, length(ray * scene + CameraDelta + WIND * WindDelta));
     ivec2 pixel = ivec2(gl_FragCoord.xy), extent = textureSize(Fresh, 0);
     vec2 cell = (vec2(pixel) - SampleOffset) * 0.5;
     ivec2 origin = ivec2(floor(cell + 0.5));
@@ -40,44 +108,81 @@ void main() {
     float mean = opacity > 0.00001 ? moment / opacity : scene;
     fresh = total > 0.00001 ? fresh / total : vec4(0.0);
     bool selected = all(equal(pixel & ivec2(1), ivec2(SampleOffset)));
+    vec2 exactDepth = vec2(0.0);
+    if (selected) {
+        exactDepth = texelFetch(FreshMeta, pixel / 2, 0).rg;
+        selected = abs(exactDepth.y - scene) < max(1.0, scene * 0.012) * 4.0;
+    }
     lo = min(lo, fresh); hi = max(hi, fresh);
-    cloud = fresh;
+    // A selected texel is an actual measurement of this ray, including clear sky.
+    // Preserve it even when history is missing or rejected; neighbouring rays are
+    // only a reconstruction for the other three phases.
+    vec4 measured = selected ? texelFetch(Fresh, pixel / 2, 0) : fresh;
+    float measuredMean = selected ? exactDepth.x : mean;
+    cloud = measured;
     // No matching trace is an unresolved pixel, not a measured clear-sky ray.
     // The display compositor must retrace it instead of accepting a fog-shaped hole.
-    metadata = vec4(mean, scene, 0.0, total > 0.00001 ? 1.0 : 0.0);
-    if (HistoryValid == 0 || metadata.w < 0.5 || hi.a < 0.002) return;
+    // Spatial estimates are usable for display, but are not new temporal evidence.
+    // Only a measured phase or carried, unexpired history can seed the next frame.
+    metadata = vec4(measuredMean, scene, selected ? 0.0 : 4.0,
+            selected || total > 0.00001 ? 1.0 : 0.0);
+    if (HistoryValid == 0 || metadata.w < 0.5 || (selected && measured.a < 0.002)) return;
+
+    // An unselected ray has not been measured. Its neighbours cannot establish
+    // either its cloud depth or that it is clear. Prefer actual history for the
+    // depth seed, then recheck geometry and age at the resulting projected pixel.
+    float historyMean = measuredMean;
+    if (!selected) {
+        vec2 seedUV;
+        if (!previousUV(ray * measuredMean + CameraDelta + WIND * WindDelta, seedUV)) return;
+        vec4 seedMeta, seedValue;
+        if (!readHistory(seedUV, 0.0, clearRange, seedValue, seedMeta)) return;
+        if (seedMeta.x > 0.0) {
+            historyMean = dot(historyPoint(seedUV, seedMeta.x), ray);
+            if (!(historyMean > 0.0 && historyMean < scene - 2.0)) return;
+        } else {
+            // Empty history has no cloud position. Use the candidate distance or
+            // shared visible range only as a projection plane; it contributes no
+            // opacity/depth moment. Keep its real age across empty phases too.
+            historyMean = min(measuredMean, min(scene, seedMeta.y));
+            if (!(historyMean > 0.0)) return;
+        }
+    }
 
     // World-space wind has the opposite sign to the density coordinates' drift.
     // Convert this frame's cloud point to the previous camera's relative space.
-    vec3 previousPoint = ray * mean + CameraDelta + WIND * WindDelta;
-    vec4 clip = PreviousViewProjection * vec4(previousPoint, 1.0);
-    if (clip.w <= 0.0) return;
-    vec2 oldUV = clip.xy / clip.w * 0.5 + 0.5;
-    vec2 margin = 0.5 / Resolution;
-    if (any(lessThan(oldUV, margin)) || any(greaterThan(oldUV, 1.0 - margin))) return;
-    vec4 oldMeta = texture(HistoryMeta, oldUV);
+    vec3 previousPoint = ray * historyMean + CameraDelta + WIND * WindDelta;
+    vec2 oldUV;
+    if (!previousUV(previousPoint, oldUV)) return;
     float expected = length(previousPoint);
-    if (oldMeta.w < 0.5 || oldMeta.z >= 4.0
-            || abs(oldMeta.x - expected) > max(35.0, mean * 0.08)
-            || oldMeta.y < expected + 2.0 || scene < mean + 2.0) return;
+    vec4 oldMeta, old;
+    if (!readHistory(oldUV, expected, clearRange, old, oldMeta)) return;
+    bool clearHistory = oldMeta.x <= 0.0;
+    if ((!clearHistory && abs(oldMeta.x - expected) > max(35.0, historyMean * 0.08))
+            || oldMeta.y < expected + (clearHistory ? -1.0 : 2.0)
+            || scene < historyMean + (clearHistory ? -1.0 : 2.0)) return;
 
     // Verify the old ray-depth really lands at this pixel; stale motion estimates must
     // not drag a cloud across the screen during fast translation or a camera turn.
-    vec4 oldFar = PreviousInverseViewProjection * vec4(oldUV * 2.0 - 1.0, 1.0, 1.0);
-    vec3 oldPoint = normalize(oldFar.xyz / oldFar.w) * oldMeta.x;
-    vec3 currentPoint = oldPoint - CameraDelta - WIND * WindDelta;
+    vec3 currentPoint = historyPoint(oldUV, clearHistory ? expected : oldMeta.x);
     vec4 currentClip = CurrentViewProjection * vec4(currentPoint, 1.0);
     if (currentClip.w <= 0.0) return;
     vec2 currentUV = currentClip.xy / currentClip.w * 0.5 + 0.5;
     if (length((currentUV - uv) * Resolution) > 1.5) return;
     float currentMean = dot(currentPoint, ray);
-    if (currentMean <= 0.0 || currentMean >= scene - 2.0) return;
-    vec4 old = clamp(texture(History, oldUV), max(vec4(0.0), lo - 0.025), min(vec4(1.0), hi + 0.025));
-    float retain = selected ? 0.75 : 1.0;
-    vec4 measured = selected ? texelFetch(Fresh, pixel / 2, 0) : fresh;
-    float measuredMean = selected ? texelFetch(FreshMeta, pixel / 2, 0).r : mean;
+    if (currentMean <= 0.0 || currentMean >= scene + (clearHistory ? 1.0 : -2.0)) return;
+    // Neighbouring unselected rays cannot cap a measured cloud or revive clear
+    // history. A selected ray provides the fresh colour/depth evidence to clamp.
+    if (selected)
+        old = clamp(old, max(vec4(0.0), lo - 0.025), min(vec4(1.0), hi + 0.025));
+    float retain = (selected ? 0.75 : 1.0) * oldMeta.w;
     cloud = mix(measured, old, retain);
-    metadata.x = mix(measuredMean, currentMean, retain);
+    // Transparent fallback carries no cloud at its scene distance. Lower history
+    // confidence fades colour, not the depth of the cloud that still contributes.
+    float freshMass = (1.0 - retain) * measured.a, oldMass = retain * old.a;
+    float mass = freshMass + oldMass;
+    metadata.x = mass > 0.00001
+            ? (measuredMean * freshMass + currentMean * oldMass) / mass : measuredMean;
     metadata.z = selected ? 0.0 : oldMeta.z + 1.0;
 }
 

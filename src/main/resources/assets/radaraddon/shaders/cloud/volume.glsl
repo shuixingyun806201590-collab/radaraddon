@@ -2,7 +2,9 @@
 uniform sampler3D Noise, Shape;
 uniform mat4 InverseView;
 uniform vec3 Camera, Sun, CloudLight, SkyLight;
-uniform float Time, SeaLevel;
+uniform float SeaLevel;
+uniform vec2 WeatherPhase, PatchLargePhase, PatchSmallPhase;
+uniform vec2 BodyPhase, StormBodyPhase, DetailPhase, StormDetailPhase;
 uniform int SunSamples;
 const vec3 WIND = vec3(6.0, 0.0, 1.8);
 
@@ -12,7 +14,7 @@ vec4 smoothNoise(vec3 p) {
 }
 // A continuous world-space weather field. Regions drift with the same wind as the cloud volume.
 vec4 weatherAt(vec3 p) {
-    vec4 field = smoothNoise(vec3((p.xz + WIND.xz * Time) / 96000.0, 0.17));
+    vec4 field = smoothNoise(vec3(p.xz / 96000.0 + WeatherPhase, 0.17));
     return vec4(field.rg, smoothstep(0.62, 0.80, field.r), field.b);
 }
 float cloudBody(vec3 q, vec3 scale, float h, float cover, float patch, bool storm, bool detail) {
@@ -28,13 +30,16 @@ float cloudBody(vec3 q, vec3 scale, float h, float cover, float patch, bool stor
     float envelope = bottom * top;
     if (envelope <= 1.0 - coverage) return 0.0;
     q.xz += h * vec2(140.0, 45.0);
-    vec4 shape = textureLod(Shape, q / scale, 0.0);
+    vec2 bodyPhase = storm ? StormBodyPhase : BodyPhase;
+    vec4 shape = textureLod(Shape, q / scale + vec3(bodyPhase.x, 0.0, bodyPhase.y), 0.0);
     float cellular = dot(shape.gba, vec3(0.625, 0.25, 0.125));
     float body = (shape.r + 1.0 - cellular) / (2.0 - cellular);
     body *= envelope;
     float d = max(0.0, (body - 1.0 + coverage) / max(coverage, 0.001));
     if (detail && d > 0.0) {
-        vec3 small = textureLod(Shape, q / (storm ? 1800.0 : 900.0), 0.0).gba;
+        vec2 detailPhase = storm ? StormDetailPhase : DetailPhase;
+        vec3 small = textureLod(Shape, q / (storm ? 1800.0 : 900.0)
+                + vec3(detailPhase.x, 0.0, detailPhase.y), 0.0).gba;
         float fine = dot(small, vec3(0.625, 0.25, 0.125));
         // The stored cells are inverted distances: erode between feature points to retain billows.
         float erosion = mix(fine, 1.0 - fine, smoothstep(0.02, 0.18, h)) * 0.45;
@@ -43,7 +48,7 @@ float cloudBody(vec3 q, vec3 scale, float h, float cover, float patch, bool stor
     return d * 3.0;
 }
 float density(vec3 p, vec4 weather, bool detail) {
-    vec3 q = p + WIND * Time;
+    vec3 q = p;
     float d = 0.0;
     float base = 180.0 + weather.w * 140.0;
     float h = (p.y - base) / 950.0;
@@ -55,8 +60,8 @@ float density(vec3 p, vec4 weather, bool detail) {
     if (ordinary || thunder) {
         // The two overlapping cloud layers use the same unwarped regional patch.
         // Sample it once per density query, including all five sunlight queries.
-        float patch = smoothNoise(vec3(q.xz / 48000.0, 0.41)).r * 0.7
-                    + smoothNoise(vec3(q.xz / 20000.0, 0.61)).g * 0.3;
+        float patch = smoothNoise(vec3(q.xz / 48000.0 + PatchLargePhase, 0.41)).r * 0.7
+                    + smoothNoise(vec3(q.xz / 20000.0 + PatchSmallPhase, 0.61)).g * 0.3;
         if (ordinary)
             d = cloudBody(q, vec3(8000.0, 5000.0, 8000.0), h, cover, patch, false, detail);
         if (thunder)

@@ -36,7 +36,8 @@ public final class CumulusRenderer {
     private static int noise, shape, vao, depthTarget, sceneDepth, width, height, halfWidth, halfHeight, frame, write;
     private static int traceTarget, traceColor, traceMeta;
     private static boolean validHistory, failed, frameActive, sceneReady;
-    private static double previousX, previousY, previousZ, previousTime;
+    private static double previousX, previousY, previousZ, previousPartialTick;
+    private static long previousGameTime;
     private static long drawn;
     private static float skyR, skyG, skyB;
 
@@ -110,14 +111,19 @@ public final class CumulusRenderer {
         try {
             glDisable(GL_SCISSOR_TEST); glDisable(GL_DEPTH_TEST); glDepthMask(false); glDisable(GL_CULL_FACE); glDisable(GL_BLEND);
             glBindVertexArray(vao);
-            glBindFramebuffer(GL_FRAMEBUFFER, traceTarget);
-            glViewport(0, 0, halfWidth / 2, halfHeight / 2);
             Vec3 camera = event.getCamera().getPosition();
-            double time = (mc.level.getGameTime() + event.getPartialTick()) / 20.0;
-            double dt = time - previousTime;
+            long gameTime = mc.level.getGameTime();
+            double partialTick = event.getPartialTick();
+            double dt = CloudMotion.deltaSeconds(gameTime, partialTick, previousGameTime, previousPartialTick);
             double movement = Math.sqrt(square(camera.x - previousX) + square(camera.y - previousY)
                     + square(camera.z - previousZ));
             if (dt < 0 || dt > 0.5 || movement > 128) validHistory = false;
+            boolean fullRefresh = !validHistory;
+            // A cut has no complete image to reproject. Refill the existing capped
+            // history target once; subsequent frames return to quarter-size traces.
+            glBindFramebuffer(GL_FRAMEBUFFER, fullRefresh ? TARGETS[write] : traceTarget);
+            glViewport(0, 0, fullRefresh ? halfWidth : halfWidth / 2,
+                    fullRefresh ? halfHeight : halfHeight / 2);
             int phase = PHASES[frame & 3];
             int traceFrame = frame++ & 1023;
             double sunAngle = mc.level.getSunAngle(event.getPartialTick());
@@ -125,34 +131,37 @@ public final class CumulusRenderer {
             float seaLevel = mc.level.getSeaLevel();
             march.use();
             depthInputs(march);
-            volumeInputs(march, camera, time, seaLevel, sunAngle, light);
+            volumeInputs(march, camera, gameTime, partialTick, seaLevel, sunAngle, light);
             march.pair("SampleOffset", phase & 1, phase >> 1);
-            march.scalar("Frame", traceFrame);
+            march.integer("FullResolution", fullRefresh ? 1 : 0);
+            march.scalar("Frame", fullRefresh ? 0 : traceFrame);
             DhGroundComposite.gpuBegin(DhGroundComposite.CLOUD_MARCH);
             glDrawArrays(GL_TRIANGLES, 0, 3);
             DhGroundComposite.gpuEnd(DhGroundComposite.CLOUD_MARCH);
 
             // Compact 2x2 interleaving keeps the expensive marcher in fully active GPU quads.
             // A separate inexpensive pass reprojects history and fills disocclusions from fresh samples.
-            glBindFramebuffer(GL_FRAMEBUFFER, TARGETS[write]);
-            glViewport(0, 0, halfWidth, halfHeight);
-            resolve.use(); depthInputs(resolve);
-            bindTexture(2, GL_TEXTURE_2D, traceColor); bindTexture(3, GL_TEXTURE_2D, traceMeta);
-            bindTexture(4, GL_TEXTURE_2D, COLORS[1 - write]); bindTexture(5, GL_TEXTURE_2D, META[1 - write]);
-            resolve.integer("Fresh", 2); resolve.integer("FreshMeta", 3);
-            resolve.integer("History", 4); resolve.integer("HistoryMeta", 5);
-            resolve.integer("HistoryValid", validHistory ? 1 : 0);
-            resolve.pair("SampleOffset", phase & 1, phase >> 1);
-            resolve.matrix("InverseView", INVERSE_VIEW);
-            resolve.matrix("PreviousViewProjection", PREVIOUS);
-            resolve.matrix("PreviousInverseViewProjection", PREVIOUS_INVERSE);
-            resolve.matrix("CurrentViewProjection", CURRENT);
-            resolve.vector("CameraDelta", (float)(camera.x - previousX), (float)(camera.y - previousY),
-                    (float)(camera.z - previousZ));
-            resolve.scalar("WindDelta", (float)dt);
-            DhGroundComposite.gpuBegin(DhGroundComposite.CLOUD_RESOLVE);
-            glDrawArrays(GL_TRIANGLES, 0, 3);
-            DhGroundComposite.gpuEnd(DhGroundComposite.CLOUD_RESOLVE);
+            if (!fullRefresh) {
+                glBindFramebuffer(GL_FRAMEBUFFER, TARGETS[write]);
+                glViewport(0, 0, halfWidth, halfHeight);
+                resolve.use(); depthInputs(resolve);
+                bindTexture(2, GL_TEXTURE_2D, traceColor); bindTexture(3, GL_TEXTURE_2D, traceMeta);
+                bindTexture(4, GL_TEXTURE_2D, COLORS[1 - write]); bindTexture(5, GL_TEXTURE_2D, META[1 - write]);
+                resolve.integer("Fresh", 2); resolve.integer("FreshMeta", 3);
+                resolve.integer("History", 4); resolve.integer("HistoryMeta", 5);
+                resolve.integer("HistoryValid", validHistory ? 1 : 0);
+                resolve.pair("SampleOffset", phase & 1, phase >> 1);
+                resolve.matrix("InverseView", INVERSE_VIEW);
+                resolve.matrix("PreviousViewProjection", PREVIOUS);
+                resolve.matrix("PreviousInverseViewProjection", PREVIOUS_INVERSE);
+                resolve.matrix("CurrentViewProjection", CURRENT);
+                resolve.vector("CameraDelta", (float)(camera.x - previousX), (float)(camera.y - previousY),
+                        (float)(camera.z - previousZ));
+                resolve.scalar("WindDelta", (float)dt);
+                DhGroundComposite.gpuBegin(DhGroundComposite.CLOUD_RESOLVE);
+                glDrawArrays(GL_TRIANGLES, 0, 3);
+                DhGroundComposite.gpuEnd(DhGroundComposite.CLOUD_RESOLVE);
+            }
 
             glBindFramebuffer(GL_FRAMEBUFFER, main.frameBufferId);
             glViewport(0, 0, width, height);
@@ -160,7 +169,7 @@ public final class CumulusRenderer {
             depthInputs(composite);
             // Unsupported silhouette pixels use the same volume and frame inputs as
             // the interleaved trace. Only those pixels execute the expensive rescue.
-            volumeInputs(composite, camera, time, seaLevel, sunAngle, light);
+            volumeInputs(composite, camera, gameTime, partialTick, seaLevel, sunAngle, light);
             bindTexture(2, GL_TEXTURE_2D, COLORS[write]); bindTexture(3, GL_TEXTURE_2D, META[write]);
             composite.integer("Cloud", 2); composite.integer("Metadata", 3);
             glEnable(GL_BLEND); glBlendEquationSeparate(GL_FUNC_ADD, GL_FUNC_ADD);
@@ -168,7 +177,8 @@ public final class CumulusRenderer {
             DhGroundComposite.gpuBegin(DhGroundComposite.CLOUD_COMPOSITE);
             glDrawArrays(GL_TRIANGLES, 0, 3);
             DhGroundComposite.gpuEnd(DhGroundComposite.CLOUD_COMPOSITE);
-            previousX = camera.x; previousY = camera.y; previousZ = camera.z; previousTime = time;
+            previousX = camera.x; previousY = camera.y; previousZ = camera.z;
+            previousGameTime = gameTime; previousPartialTick = partialTick;
             PREVIOUS.set(CURRENT); PREVIOUS_INVERSE.set(CURRENT).invert();
             validHistory = true; write = 1 - write; drawn++;
         } catch (RuntimeException error) {
@@ -195,7 +205,8 @@ public final class CumulusRenderer {
         shader.pair("Resolution", halfWidth, halfHeight);
         shader.matrix("InverseProjection", INVERSE_PROJECTION);
     }
-    private static void volumeInputs(CloudProgram shader, Vec3 camera, double time, float seaLevel, double sunAngle, Vec3 light) {
+    private static void volumeInputs(CloudProgram shader, Vec3 camera, long gameTime, double partialTick,
+                                     float seaLevel, double sunAngle, Vec3 light) {
         // Units 2/3 belong to the compositor's resolved colour/metadata. Units 4/5
         // are no longer reading history once resolve has finished.
         bindTexture(4, GL_TEXTURE_3D, noise);
@@ -203,12 +214,27 @@ public final class CumulusRenderer {
         shader.integer("Noise", 4); shader.integer("Shape", 5);
         shader.integer("SunSamples", 5);
         shader.matrix("InverseView", INVERSE_VIEW);
-        shader.vector("Camera", (float)camera.x, (float)camera.y, (float)camera.z);
-        shader.scalar("Time", (float)time); shader.scalar("SeaLevel", seaLevel);
+        // Horizontal density coordinates are camera-relative. Each periodic field
+        // receives its world/wind phase in double precision before the float upload;
+        // absolute world age and distant coordinates never enter the GPU advection sum.
+        shader.vector("Camera", 0.0f, (float)camera.y, 0.0f);
+        windPhase(shader, "WeatherPhase", camera, gameTime, partialTick, 96000);
+        windPhase(shader, "PatchLargePhase", camera, gameTime, partialTick, 48000);
+        windPhase(shader, "PatchSmallPhase", camera, gameTime, partialTick, 20000);
+        windPhase(shader, "BodyPhase", camera, gameTime, partialTick, 8000);
+        windPhase(shader, "StormBodyPhase", camera, gameTime, partialTick, 10000);
+        windPhase(shader, "DetailPhase", camera, gameTime, partialTick, 900);
+        windPhase(shader, "StormDetailPhase", camera, gameTime, partialTick, 1800);
+        shader.scalar("SeaLevel", seaLevel);
         shader.vector("Sun", (float)(-Math.sin(sunAngle) / Math.sqrt(1.04)),
                 (float)(Math.cos(sunAngle) / Math.sqrt(1.04)), (float)(0.2 / Math.sqrt(1.04)));
         shader.vector("CloudLight", (float)light.x, (float)light.y, (float)light.z);
         shader.vector("SkyLight", skyR, skyG, skyB);
+    }
+    private static void windPhase(CloudProgram shader, String name, Vec3 camera,
+                                  long gameTime, double partialTick, int period) {
+        shader.pair(name, CloudMotion.phaseX(gameTime, partialTick, camera.x, period),
+                CloudMotion.phaseZ(gameTime, partialTick, camera.z, period));
     }
     private static void bindTexture(int unit, int type, int texture) {
         glActiveTexture(GL_TEXTURE0 + unit); glBindTexture(type, texture);

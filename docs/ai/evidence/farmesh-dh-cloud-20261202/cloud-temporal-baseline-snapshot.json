@@ -1,0 +1,93 @@
+{
+  "repository": "shuixingyun806201590-collab/radaraddon",
+  "baseline_commit": "effad2b5df2b8f35e99afb62cdcb63b95b95f25b",
+  "scope": "Pre-temporal-fix cloud source snapshot, after the first fog/depth fix and near-flight delivery; not the original df5 jar. Seven files match upstream bytes. Three unchanged support files contain one extra terminal LF in the local snapshot; all tested bytes are independently hashed.",
+  "files": [
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudGlState.java",
+      "snapshot_sha256": "16dc6cda3d99b75382be6d67406c7e99d5793f92bb6936b172bbcc95d9976ffb",
+      "snapshot_git_sha": "ce9b71a00ec45060a25b4421b45954e3a4accb3b",
+      "upstream_git_sha": "a03a0b2bf73d308a213b7f64cce0e8275590ce23",
+      "snapshot_bytes": 2908,
+      "exact_bytes_match": false,
+      "only_extra_final_lf": true,
+      "upstream_bytes": 2907
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudProgram.java",
+      "snapshot_sha256": "ccfdf45eb6c8809925c58fd785f286f3e7985a17165eb77ff0094d32b4f4b4de",
+      "snapshot_git_sha": "476945b67aa584099a8de9b07b6734cc2fd73eca",
+      "upstream_git_sha": "476945b67aa584099a8de9b07b6734cc2fd73eca",
+      "snapshot_bytes": 3999,
+      "exact_bytes_match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudReload.java",
+      "snapshot_sha256": "efd190925e4146a8b74d05c2168c91d41bdc6ad1d0c4e3f01c7b2e41614bd86b",
+      "snapshot_git_sha": "266e5a9f1b0db34e261e4497ca15b475e1d19a8f",
+      "upstream_git_sha": "120e035e0412e1d21049d8bcf943fc53fb0a174b",
+      "snapshot_bytes": 730,
+      "exact_bytes_match": false,
+      "only_extra_final_lf": true,
+      "upstream_bytes": 729
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CumulusRenderer.java",
+      "snapshot_sha256": "c6a334ae8229596daf8d60b95263e820e6d2dc1f4898b1df31e7bd7c6b6dd05c",
+      "snapshot_git_sha": "2c04544b1faaced78c8b5063d79f8b4aba3c1b29",
+      "upstream_git_sha": "2c04544b1faaced78c8b5063d79f8b4aba3c1b29",
+      "snapshot_bytes": 19485,
+      "exact_bytes_match": true
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/composite.frag",
+      "snapshot_sha256": "22542f6e79d38e21251af1c0a104345c2b670d70df96b95b868f36cdd1a1fce2",
+      "snapshot_git_sha": "f32a0258548158a9e0479d53036dabda69d9733b",
+      "upstream_git_sha": "f32a0258548158a9e0479d53036dabda69d9733b",
+      "snapshot_bytes": 1683,
+      "exact_bytes_match": true
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/cumulus.frag",
+      "snapshot_sha256": "0d08e29865d4eeaa501a61880e05a9d2cbaf585147d5c1b447275fbc5e4f3049",
+      "snapshot_git_sha": "ae01028c42339986299f72f424679f3897eb2054",
+      "upstream_git_sha": "ae01028c42339986299f72f424679f3897eb2054",
+      "snapshot_bytes": 551,
+      "exact_bytes_match": true
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/cumulus.vert",
+      "snapshot_sha256": "1a31361d24782911dc4ae9f322465650350c7ed782db3e1515a56659ed30b9bc",
+      "snapshot_git_sha": "b73493925608793141df0ab0134a6eec2860555e",
+      "upstream_git_sha": "bf3bbc9f9363a6eff962c6cfd2c578627c152e56",
+      "snapshot_bytes": 169,
+      "exact_bytes_match": false,
+      "only_extra_final_lf": true,
+      "upstream_bytes": 168
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/depth.glsl",
+      "snapshot_sha256": "b703f50e375a12749b47b611465072559e73aa1bc8197277bb4e8cd8881f0ce9",
+      "snapshot_git_sha": "13a01cbbc90f9ecfaeccda1658ec114119503f3e",
+      "upstream_git_sha": "13a01cbbc90f9ecfaeccda1658ec114119503f3e",
+      "snapshot_bytes": 2273,
+      "exact_bytes_match": true
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/resolve.frag",
+      "snapshot_sha256": "1c6684f0cb9c1a44a494deab4ea11495d6658bcbc2fd8b39da3d288fb4bf0a69",
+      "snapshot_git_sha": "b643300c319c27973d8a18bdd520fc1bba76fcc4",
+      "upstream_git_sha": "b643300c319c27973d8a18bdd520fc1bba76fcc4",
+      "snapshot_bytes": 4367,
+      "exact_bytes_match": true
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/volume.glsl",
+      "snapshot_sha256": "2e06fce1278d96337b2b94e0f4faca94db912a6a3fc59f69c4dc2aac72ec6399",
+      "snapshot_git_sha": "1cd26b1b0eb9ff75af5077527d0293e9228ae14b",
+      "upstream_git_sha": "1cd26b1b0eb9ff75af5077527d0293e9228ae14b",
+      "snapshot_bytes": 7846,
+      "exact_bytes_match": true
+    }
+  ]
+}

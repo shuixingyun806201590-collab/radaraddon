@@ -15,6 +15,11 @@ this stage. The historical reports and final near reports are retained in the
 [evidence directory](../../../docs/ai/evidence/farmesh-dh-cloud-20261202/README.md),
 with hashes identifying the production bytes exercised by each run.
 
+The later cloud-time and temporal-recovery investigation has its own baseline
+and evidence section below: 16,906 Java assertions, 21 temporal contracts and
+the 13 existing fog checks pass on the final candidate. These additional results
+do not close the water blocker or replace game and performance acceptance.
+
 From the repository root:
 
 ```sh
@@ -187,7 +192,7 @@ Real Forge compilation, Mixin transformation, vanilla/Embeddium/DH pass timing,
 the user's game and server world, and frame-time / FPS measurements have not
 been run. Official ABI inspection and API fixtures do not replace those gates.
 
-## Baseline source selection
+## Near/water baseline source selection
 
 `near_flight_wiring_probe.py --compare-baseline` and
 `water_prime_probe.py --baseline` default to the fixed revision
@@ -214,6 +219,9 @@ records the comparison against the four original upstream files: local Mesh,
 Composite, FarMesh fragment and `far_cover.glsl` each have one additional final
 LF and no other code differences after trimming final newlines. The reports
 retain hashes of the exact bytes that were actually tested.
+The later cloud-temporal comparison uses a separate `effad2b5...` checkout via
+`--root`, as documented below; the near/water `--baseline-ref` default does not
+select that cloud baseline.
 
 ## Production Java include loader
 
@@ -229,13 +237,180 @@ retains `jdk.compiler` but lacks `ct.sym`; the command uses Java 17 language and
 class-file targets on its JDK 21 runtime. This does not certify all Minecraft /
 Forge / LWJGL binary compatibility or build the mod jar.
 
+## Cloud time, temporal reconstruction and recovery
+
+The final evidence entry point is
+[cloud-temporal-verification-index.json](../../../docs/ai/evidence/farmesh-dh-cloud-20261202/cloud-temporal-verification-index.json).
+It records exact tested source hashes, report hashes, comparisons and limits.
+The cloud baseline is **`effad2b5df2b8f35e99afb62cdcb63b95b95f25b`**, after the
+earlier terrain/fog and near-flight work. This is not the original `df5...` jar
+or a run of an entire historical game installation.
+[cloud-temporal-baseline-snapshot.json](../../../docs/ai/evidence/farmesh-dh-cloud-20261202/cloud-temporal-baseline-snapshot.json)
+records seven byte-identical cloud files and three unchanged support files
+(`CloudGlState.java`, `CloudReload.java`, `cumulus.vert`) with one extra final LF
+in the local snapshot. Reports retain the actual tested hashes; the same support
+file newline qualification applies to the candidate snapshots.
+
+### Commands and evidence layers
+
+From the current repository root:
+
+```sh
+python tools/ai/farmesh_cloud_regression/cloud_motion_probe.py --report /tmp/cloud-motion-final.json --summary
+python tools/ai/farmesh_cloud_regression/cloud_temporal_probe.py --layer final --phase-fixture /tmp/cloud-motion-final.json --routing-fixture /tmp/cloud-motion-final.json --report /tmp/cloud-temporal-release-final.json
+python tools/ai/farmesh_cloud_regression/cloud_temporal_probe.py --layer recovery --phase-fixture /tmp/cloud-motion-final.json --routing-fixture /tmp/cloud-motion-final.json --report /tmp/cloud-temporal-release-recovery.json
+python tools/ai/farmesh_cloud_regression/cloud_temporal_probe.py --layer clock --phase-fixture /tmp/cloud-motion-final.json --report /tmp/cloud-temporal-clock.json
+python tools/ai/farmesh_cloud_regression/run.py --report /tmp/cloud-fog-regression-release-final.json
+```
+
+The Java probe compiles the production `CloudMotion` class and verbatim extracted
+`volumeInputs`, `windPhase` and `AFTER_LEVEL` draw body. Its GL/API boundaries
+record real uniform and draw-routing decisions. Those records drive the final
+GPU sequences' phase, march dimensions, `FullResolution`, `Frame` and resolve
+bypass. Fixed-jitter controls explicitly override only the normal march jitter;
+the advancing-`Frame` and actual time-flow sequences are separate.
+
+The temporal probe keeps two kinds of evidence distinct. Analytic resolve
+contracts deliberately inject known alpha, depth and stale/invalid history.
+The physical sequences obtain every fresh color, opacity and mean distance from
+the production volume integrator, using controlled normalized 3D
+weather/shape textures. The full-ray reference enters the same integrator and
+uses the same display upsampler. These are not captured world images or the
+game's packaged shape-volume bytes.
+
+To reproduce the old cloud behavior with the current test runner, point `--root`
+at a separate checkout of the pinned `effad2b5...` commit:
+
+```sh
+python tools/ai/farmesh_cloud_regression/cloud_temporal_probe.py --root /path/to/effad-checkout --layer both --expect-baseline-guards --phase-fixture /tmp/cloud-motion-final.json --report /tmp/cloud-temporal-baseline.json
+python tools/ai/farmesh_cloud_regression/cloud_temporal_probe.py --root /path/to/effad-checkout --layer advection --phase-fixture /tmp/cloud-motion-final.json --report /tmp/cloud-temporal-baseline-advection.json
+python tools/ai/farmesh_cloud_regression/cloud_temporal_probe.py --root /path/to/effad-checkout --layer clock --phase-fixture /tmp/cloud-motion-final.json --report /tmp/cloud-temporal-baseline-clock-volume.json
+```
+
+That baseline retains compact trace plus resolve, including after history loss;
+the probe does not apply the new dense-recovery route to a shader without its
+`FullResolution` ABI. `--expect-baseline-guards` requires exactly the six named
+original contract failures; compile errors, exceptions or other failures are
+not accepted as their reproduction. A successful process gate means the named
+contracts, finite outputs and requested routing checks passed. Quantitative
+motion measurements still need interpretation; exit status is not visual
+acceptance of every scene.
+
+An archived GPU recovery run can be checked against the actual Java draw body
+without repeating its GL work:
+
+```sh
+python tools/ai/farmesh_cloud_regression/cloud_temporal_probe.py --verify-routing-report /tmp/cloud-temporal-recovery-gpu.json --routing-fixture /tmp/cloud-motion-final.json --report /tmp/cloud-temporal-recovery-with-Java-routing.json
+```
+
+This is how the retained recovery report received its final Java routing check;
+the original GPU report is preserved and hashed as
+[cloud-temporal-candidate06-recovery.json](../../../docs/ai/evidence/farmesh-dh-cloud-20261202/cloud-temporal-candidate06-recovery.json).
+The derived release report keeps that execution's original probe hash. The
+later harness added Java route verification; it did not repeat or relabel the
+earlier GPU execution.
+
+| Final evidence | Result | Report |
+| --- | --- | --- |
+| Production clock/phase methods and actual extracted draw body | 16,906 / 16,906 Java assertions | [cloud-motion-final.json](../../../docs/ai/evidence/farmesh-dh-cloud-20261202/cloud-motion-final.json) |
+| Temporal repair contracts | Candidate 21 / 21; baseline 15 pass / 6 named failures | [cloud-temporal-release-final.json](../../../docs/ai/evidence/farmesh-dh-cloud-20261202/cloud-temporal-release-final.json), [cloud-temporal-final-baseline.json](../../../docs/ai/evidence/farmesh-dh-cloud-20261202/cloud-temporal-final-baseline.json) |
+| Three normal motion sequences, actual Java to native GL | 672 routing-field comparisons match | [cloud-temporal-release-final.json](../../../docs/ai/evidence/farmesh-dh-cloud-20261202/cloud-temporal-release-final.json) |
+| Five history-loss/recovery sequences | 1,120 routing-field comparisons match | [cloud-temporal-release-recovery.json](../../../docs/ai/evidence/farmesh-dh-cloud-20261202/cloud-temporal-release-recovery.json) |
+| Existing terrain-silhouette/fog protections on final cloud source | 13 / 13 pass | [cloud-fog-regression-release-final.json](../../../docs/ai/evidence/farmesh-dh-cloud-20261202/cloud-fog-regression-release-final.json) |
+
+The 21 contracts include selected measured-clear behavior, history loss, valid
+unselected cloud carry, invalid/expired/nonfinite history, foreground occlusion,
+reprojection bounds, opacity-weighted depth, short old clear ranges and
+sub-quantization false cloud values. The original fog runner now advances
+`Frame` as 0, 1, 2, 3 independently of phase order 0, 3, 1, 2; its direct reference
+also supports both the original `vec2` and final `vec4` march metadata outputs.
+Historical reports are not rewritten to pretend those earlier runs used the
+updated harness.
+
+### Normal motion measurements
+
+These are alpha values in the range 0–1, measured over a reference-edge region
+including two pixels of adjacent clear space, after 12 warmup frames. The
+history target is 64×32 and the display target 128×64. The reference itself is
+a finite-step numerical volume integration, not an analytic ground truth.
+
+| Sequence | Maximum display alpha step: baseline → final | Mean alpha error against reference: baseline → final | P95 error-step magnitude: baseline → final |
+| --- | --- | --- | --- |
+| Fixed camera, advancing production `Frame` jitter | 0.23002 → 0.02279 | 0.04982 → 0.001853 | 0.06345 → 0.01059 |
+| Actual Java time flow and advancing `Frame` | 0.18322 → 0.10116 | 0.05055 → 0.003496 | 0.06282 → 0.01138 |
+| Camera moves 2 blocks/frame, fixed-jitter isolation control | 0.28164 → 0.23417 | 0.05281 → 0.016692 | 0.06268 → 0.02288 |
+
+The index retains the full comparisons and phase-error statistics. Each run's
+worst-pixel coordinates are selected independently: those individual curves
+must not be presented as a comparison of one fixed ray.
+
+### Recovery and clock evidence
+
+Each recovery sequence has 32 frames. The complete-history march happens on
+the following frames, then normal frames return to compact trace plus resolve:
+
+| Sequence | Complete-history frames |
+| --- | --- |
+| First frame, then normal history | 0 |
+| History invalid every frame | 0 through 31 |
+| History invalid every fourth frame | 0, 4, 8, 12, 16, 20, 24, 28 |
+| One reset, then resume | 0, 12 |
+| Consecutive invalid frames, then resume | 0, 12, 13, 14 |
+
+Every complete-history frame matches the independent same-volume direct trace
+in RGBA with maximum component error **0**, and publishes age **0** / validity
+**1**. For these fixed-scene, fixed-jitter recovery controls, display alpha error
+and temporal change are also **0**. The actual Java fixture verifies the target,
+viewport, phase, frame input, resolve bypass and successful history/write-state
+updates at its declared boundary.
+
+The independent direct-volume clock diagnosis bypasses resolve entirely. At
+`2^24` world ticks, the old absolute float-time path produces **26 identical
+whole-alpha-image intervals out of 31**; CPU periodic phases produce **0**. The
+young-world control has **0** stopped intervals under either version. See
+[cloud-temporal-baseline-clock-volume.json](../../../docs/ai/evidence/farmesh-dh-cloud-20261202/cloud-temporal-baseline-clock-volume.json)
+and
+[cloud-temporal-candidate02-clock-volume.json](../../../docs/ai/evidence/farmesh-dh-cloud-20261202/cloud-temporal-candidate02-clock-volume.json).
+The `candidate02` filename identifies a retained **clock-component** run, not
+acceptance of that rejected temporal resolver. The final index confirms exact
+unchanged hashes for `volume.glsl`, `depth.glsl`, `CloudMotion.java` and the
+extracted `volumeInputs` / `windPhase` methods, so that component evidence was
+reused without another GPU run.
+
+Rejected temporal iterations, including 02 and 04b, remain documented in
+[task card §12](../../../docs/ai/tasks/2026-12-02-farmesh-dh-cloud.md).
+They exposed real-volume failures despite narrower contracts passing and are
+not counted as accepted final candidates.
+
+### Temporal acceptance limits
+
+Global history-loss recovery does not make every locally disoccluded pixel a
+new full trace. Local rejected history still has a sparse current neighborhood
+until its measured phase; temporary reconstruction error, smoothing or grain
+in such moving regions is not ruled out. The direct integrator can itself jump
+at sampling thresholds. The measured improvements do not establish perfectly
+continuous clouds for every camera path, terrain silhouette or weather field.
+
+History age is a footprint-weighted observation age, not the maximum age of
+every surviving color contribution. Expired input taps are rejected; unselected
+carry increments age and an actual measured phase resets it. The Java fixture
+executes the extracted draw body, not outer Forge event gating, target resize /
+depth capture, real matrix math, Mixin application or catch/finally behavior.
+
+A complete recovery frame traces four times as many rays as the normal compact
+trace at the existing capped history resolution. This is not a claim of four
+times total frame cost; persistent invalidation may raise rendering cost and
+has not been timed on hardware. Full Forge/build, live game/server visuals and
+performance acceptance remain outstanding. The separate opaque-DH-seabed /
+water-surface ownership issue remains blocked.
+
 ## Read-only diagnosis of sparse DH water holes
 
 ```sh
 python tools/ai/farmesh_cloud_regression/water_prime_probe.py --baseline --report /tmp/farmesh-water-prime-diagnosis.json
 ```
 
-`--baseline` reads the fixed original revision described above; it does not
+`--baseline` reads `df5ab3729173cb34676942138a212cd703271ef0`; it does not
 switch branches or change production files. The probe
 extracts the actual Java `PRIME_MAIN`, combines it with the actual `far_cover.glsl`,
 writes a real depth attachment, and then executes the actual FarMesh fragment

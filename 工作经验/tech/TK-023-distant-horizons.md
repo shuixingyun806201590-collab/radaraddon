@@ -60,5 +60,5 @@
 - 容器台架：`tools/ai/vspeed2/dhground/README.md`。日志行：`[DhCompanion] looking after…`、`[DhGround] Distant Horizons found…`；命令 `/radar_dh`、`/radar_dhground`、`/radar_dhground_client`。
 
 ## 复发记录
-- 2026-12-02：机场旧山、雾轮廓及高速近区；[根因/约束](../lessons/fm-dh-fog.md)、[任务](../../docs/ai/tasks/2026-12-02-farmesh-dh-cloud.md)。空间归属不等于像素深度/section 外框，raw near 不等于实际投影。高速同时放开两道名义半径禁画，真实 vanilla/DH 列仍让位，原版编译槽须核对绝对 origin。近区 Java/GLSL 已隔离验证；opaque 海床误删水面等独立阻塞使整体重开，整包/实机未验。
+- 2026-12-02：机场旧山、雾轮廓、高速近区与云闪烁；[根因/约束](../lessons/fm-dh-fog.md)、[任务](../../docs/ai/tasks/2026-12-02-farmesh-dh-cloud.md)。归属不等于像素深度/section 外框，raw near 不等于实际投影。高速放开两道名义近距禁画，真实列仍让位，原版编译槽核对绝对 origin。云需区分实测与缺测、统一历史足迹/平均年龄、用周期相位避免老世界 float 时间跳变，并在历史失效时完整恢复内部云图。近区/云 Java 与 GLSL 已隔离验证；opaque 海床误删水面等阻塞使整体仍重开，整包/实机未验。
 

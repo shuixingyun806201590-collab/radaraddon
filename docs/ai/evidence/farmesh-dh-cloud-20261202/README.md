@@ -1,6 +1,8 @@
 # FM-DH-CLOUD verification evidence
 
-Baseline: `integrate-20261014@df5ab3729173cb34676942138a212cd703271ef0`.
+Historical terrain/fog and near/water baseline:
+`integrate-20261014@df5ab3729173cb34676942138a212cd703271ef0`.
+Later cloud-temporal baseline: `effad2b5df2b8f35e99afb62cdcb63b95b95f25b`.
 Reports preserve hashes of the production files actually exercised. Earlier
 reports are historical evidence; the final near reports below cover the later
 near-flight integration. A passing isolated suite does not imply that every
@@ -122,6 +124,145 @@ file has one extra final LF; there are no other code differences after trimming
 final newlines. Reports retain hashes of the actual tested bytes rather than
 claiming byte-for-byte identity with upstream.
 
+## Final cloud-time, temporal and recovery evidence
+
+Start with
+[cloud-temporal-verification-index.json](cloud-temporal-verification-index.json)
+for exact production hashes, archived report hashes, comparisons and remaining
+limits. This round's baseline is the pre-temporal-fix
+`effad2b5df2b8f35e99afb62cdcb63b95b95f25b` source, which already includes the
+earlier fog/depth and near-flight changes. It is not the original `df5...` jar
+and does not represent running an entire old game installation.
+
+[cloud-temporal-baseline-snapshot.json](cloud-temporal-baseline-snapshot.json)
+records seven cloud files matching that upstream commit byte-for-byte. Three
+unchanged support files (`CloudGlState.java`, `CloudReload.java`, `cumulus.vert`)
+have one extra final LF in the local snapshot; there are no code differences.
+The same newline qualification applies to the candidate support files. Every
+report preserves the hashes of its actual tested bytes.
+
+| Final verification | Result | Evidence |
+| --- | --- | --- |
+| Actual production clock/phase methods and extracted `AFTER_LEVEL` draw body | 16,906 / 16,906 Java assertions | [cloud-motion-final.json](cloud-motion-final.json) |
+| Native-GL temporal contracts | Candidate 21 / 21; baseline 15 pass / 6 named failures | [cloud-temporal-release-final.json](cloud-temporal-release-final.json), [cloud-temporal-final-baseline.json](cloud-temporal-final-baseline.json) |
+| Normal `Frame`, actual time flow and camera motion | 3 sequences; all 672 actual-Java-to-GL routing fields match | [cloud-temporal-release-final.json](cloud-temporal-release-final.json) |
+| History-loss and recovery | 5 sequences; all 1,120 routing fields match | [cloud-temporal-release-recovery.json](cloud-temporal-release-recovery.json) |
+| Existing terrain/fog protections on final cloud source | 13 / 13 pass | [cloud-fog-regression-release-final.json](cloud-fog-regression-release-final.json) |
+
+The Java probe compiles production `CloudMotion` and verbatim extracted
+`volumeInputs`, `windPhase` and the complete `AFTER_LEVEL` try-body drawing code.
+The final motion GL runs consume its actual phase/uniform and route records.
+The five earlier recovery GPU sequences were matched to the same final Java
+source afterward, without rerunning unchanged GL work. Fixed-jitter controls
+explicitly override normal march jitter; advancing `Frame` is tested separately.
+The original GPU source report is
+[cloud-temporal-candidate06-recovery.json](cloud-temporal-candidate06-recovery.json).
+The derived release report retains its original probe hash; the later harness
+only added Java route verification, so that hash is not replaced by the newer
+verifier's source hash.
+
+The analytic contracts can deliberately inject invalid or stale history. The
+physical sequences instead obtain all fresh color, opacity and mean distance
+from the production volume integrator with controlled normalized 3D textures.
+Their reference enters the same integrator and display upsampler. Neither kind
+of fixture is a captured user-world image or the game's packaged shape bytes.
+
+### Commands
+
+From the repository root:
+
+```sh
+python tools/ai/farmesh_cloud_regression/cloud_motion_probe.py --report /tmp/cloud-motion-final.json --summary
+python tools/ai/farmesh_cloud_regression/cloud_temporal_probe.py --layer final --phase-fixture /tmp/cloud-motion-final.json --routing-fixture /tmp/cloud-motion-final.json --report /tmp/cloud-temporal-release-final.json
+python tools/ai/farmesh_cloud_regression/cloud_temporal_probe.py --layer recovery --phase-fixture /tmp/cloud-motion-final.json --routing-fixture /tmp/cloud-motion-final.json --report /tmp/cloud-temporal-release-recovery.json
+python tools/ai/farmesh_cloud_regression/cloud_temporal_probe.py --layer clock --phase-fixture /tmp/cloud-motion-final.json --report /tmp/cloud-temporal-clock.json
+python tools/ai/farmesh_cloud_regression/run.py --report /tmp/cloud-fog-regression-release-final.json
+```
+
+The [test README](../../../../tools/ai/farmesh_cloud_regression/README.md) also
+gives baseline and saved-report routing-verification commands. The temporal
+baseline is selected by `--root /path/to/effad-checkout`; it retains its original
+compact-trace-plus-resolve route, not the candidate's new `FullResolution`
+recovery path. `--expect-baseline-guards` requires the exact six named failures,
+not an arbitrary compile error or exception. Process success verifies contracts,
+finite outputs and requested routing checks; it does not automatically accept
+all quantitative motion or game visuals.
+
+### Three normal motion comparisons
+
+The table reports alpha on a 64×32 history / 128×64 display fixture, after
+12 warmup frames, over the reference-edge region and adjacent clear pixels.
+Alpha is in the range 0–1. The same numerical integrator supplies the reference;
+it can have sampling-threshold changes of its own.
+
+| Sequence | Maximum display alpha step: baseline → final | Mean alpha error: baseline → final | P95 error-step magnitude: baseline → final |
+| --- | --- | --- | --- |
+| Fixed camera, advancing production `Frame` | 0.23002 → 0.02279 | 0.04982 → 0.001853 | 0.06345 → 0.01059 |
+| Actual Java time flow and advancing `Frame` | 0.18322 → 0.10116 | 0.05055 → 0.003496 | 0.06282 → 0.01138 |
+| Camera moves 2 blocks/frame, fixed-jitter control | 0.28164 → 0.23417 | 0.05281 → 0.016692 | 0.06268 → 0.02288 |
+
+The index retains phase-error statistics and the original comparison reports,
+including [cloud-temporal-baseline.json](cloud-temporal-baseline.json) and
+[cloud-temporal-baseline-advection.json](cloud-temporal-baseline-advection.json).
+Worst-pixel coordinates are chosen independently in each run; those curves
+must not be represented as measurements of one identical ray.
+
+### Five recovery sequences
+
+Each sequence contains 32 frames. Full-history trace frames are:
+
+| Sequence | Full-history frames |
+| --- | --- |
+| First frame, then normal history | 0 |
+| History invalid every frame | 0 through 31 |
+| History invalid every fourth frame | 0, 4, 8, 12, 16, 20, 24, 28 |
+| One reset, then resume | 0, 12 |
+| Consecutive invalid frames, then resume | 0, 12, 13, 14 |
+
+Every full frame matches the same-volume direct trace with maximum RGBA error
+**0**, writes age **0** / validity **1**, and skips resolve. The fixed-scene,
+fixed-jitter recovery controls have display alpha error and temporal change
+**0**. Normal frames return to compact tracing. The archived Java comparison
+checks full/compact selection, viewport, phase, frame input and resolve bypass;
+the Java fixture additionally checks target and successful history/write-state
+updates. This is not a live Forge event-loop run.
+
+### Clock component evidence and rejected iterations
+
+[cloud-temporal-baseline-clock-volume.json](cloud-temporal-baseline-clock-volume.json)
+and [cloud-temporal-candidate02-clock-volume.json](cloud-temporal-candidate02-clock-volume.json)
+run direct production volume traces without temporal resolve. At `2^24` world
+ticks, the old float-time path stops for **26 of 31** consecutive whole-alpha-image
+intervals; periodic CPU phases stop for **0**. The young-world control stops for
+**0** intervals under either version.
+
+The older `candidate02` report is retained component evidence, not acceptance
+of the rejected 02 temporal resolver. The final index verifies unchanged exact
+hashes for `volume.glsl`, `depth.glsl`, `CloudMotion.java` and the extracted
+`volumeInputs` / `windPhase` methods. That component result was reused without
+a redundant run and is not relabeled as a new final-Renderer test. Rejected 02
+and 04b temporal results and the reasons for further changes remain in
+[task card §12](../../tasks/2026-12-02-farmesh-dh-cloud.md).
+
+### Boundaries of this acceptance
+
+Global history-loss recovery does not supply a new dense measurement for every
+locally disoccluded pixel. Sparse local reconstruction can still produce
+temporary smoothing, grain or error until the relevant measured phase. These
+fixtures do not establish perfectly continuous clouds along every camera path,
+silhouette and weather field, or acceptance of the user's screenshots.
+
+The carried age is a footprint-weighted observation age, not a strict maximum
+age for every surviving color contribution. Expired input taps are still
+rejected; unselected carry increments age and an actual measured phase resets
+it. The Java fixture does not execute outer event gating, resize/depth capture,
+real matrix math, Mixin application or catch/finally behavior.
+
+A global recovery frame traces four times the ray count of a compact frame at
+the existing capped history resolution. Total frame cost and repeated-reset
+cost have not been measured on hardware. No FPS improvement, full game
+acceptance or resolution of the separate water blocker follows from this suite.
+
 ## Water mechanism diagnosis: still blocked
 
 ```sh
@@ -139,8 +280,8 @@ does not undo depth written in the ground pass.
 This is a successful reproduction of a mechanism, **not eight passing fix
 regressions**. It does not identify every screenshot pixel's cause and does not
 resolve the separate opaque-coverage-versus-water-surface ownership defect.
-The historical 27/27 mask report and final near-flight checks cannot close this
-water blocker.
+The historical 27/27 mask report, final near-flight checks and cloud-temporal
+checks cannot close this water blocker.
 
 ## Not run
 
@@ -155,6 +296,7 @@ water blocker.
 
 No FPS improvement or complete in-game visual fix is claimed from software GL.
 Exact cloud-ray repair may add cost where many display pixels lack valid support.
+Complete-history recovery also increases ray count on globally invalid frames.
 Use the existing GPU timing diagnostics on the same flight and settings for that
 measurement. Unsupported DH binary layouts hold approximate terrain explicitly
 instead of inventing spatial ownership.

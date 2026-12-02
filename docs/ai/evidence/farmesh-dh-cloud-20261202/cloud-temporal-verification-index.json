@@ -1,0 +1,294 @@
+{
+  "kind": "final_cloud_temporal_verification_index",
+  "baseline_upstream_ref": "effad2b5df2b8f35e99afb62cdcb63b95b95f25b",
+  "baseline_scope": "Pre-temporal-fix source already includes the earlier terrain/fog repairs. Three unchanged supporting files differ from the upstream commit only by one final LF; tested hashes remain in each report.",
+  "candidate_source_sha256": {
+    "src/main/resources/assets/radaraddon/shaders/cloud/composite.frag": "22542f6e79d38e21251af1c0a104345c2b670d70df96b95b868f36cdd1a1fce2",
+    "src/main/resources/assets/radaraddon/shaders/cloud/cumulus.frag": "eb46dd4102d43a7bb84d3a20628626ef553f71272f38ab928f09355a079981d5",
+    "src/main/resources/assets/radaraddon/shaders/cloud/cumulus.vert": "1a31361d24782911dc4ae9f322465650350c7ed782db3e1515a56659ed30b9bc",
+    "src/main/resources/assets/radaraddon/shaders/cloud/depth.glsl": "b703f50e375a12749b47b611465072559e73aa1bc8197277bb4e8cd8881f0ce9",
+    "src/main/resources/assets/radaraddon/shaders/cloud/resolve.frag": "ddca15873146c48913a8b2cef0bcdad3fbc53062051d3ffe651e9b0c5bcdb29b",
+    "src/main/resources/assets/radaraddon/shaders/cloud/volume.glsl": "2ef5659eef59217efa867127c19978ce9864f3a6b43b15537c969b8170c203df",
+    "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudGlState.java": "16dc6cda3d99b75382be6d67406c7e99d5793f92bb6936b172bbcc95d9976ffb",
+    "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudMotion.java": "10efb0500d9bb6ca7b5d0e587c0fc4ed59164b0ea7257f853356e280a7c7e0a1",
+    "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudProgram.java": "ccfdf45eb6c8809925c58fd785f286f3e7985a17165eb77ff0094d32b4f4b4de",
+    "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudReload.java": "efd190925e4146a8b74d05c2168c91d41bdc6ad1d0c4e3f01c7b2e41614bd86b",
+    "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CumulusRenderer.java": "baa4c3a28ef15a451d726cf185310c127817471e2283905c4bb49a9be6c19395"
+  },
+  "environment": {
+    "renderer": "llvmpipe (LLVM 19.1.7, 256 bits)",
+    "GL_version": "4.5 (Core Profile) Mesa 25.0.7-2+deb13u1",
+    "history_size": [
+      64,
+      32
+    ],
+    "display_size": [
+      128,
+      64
+    ]
+  },
+  "repair_guards": {
+    "candidate_passed": 21,
+    "candidate_failed": 0,
+    "baseline_passed": 15,
+    "baseline_named_failures": [
+      "selected_measured_clear_clears_old_cloud",
+      "selected_measured_clear_survives_invalid_history",
+      "selected_current_trace_is_default_after_history_loss",
+      "unselected_empty_neighborhood_keeps_valid_cloud",
+      "partial_history_support_does_not_push_cloud_mean_to_scene",
+      "roundoff_clear_history_does_not_revive_neighbor_cloud"
+    ]
+  },
+  "existing_fog_protection": {
+    "passed": 13,
+    "failed": 0
+  },
+  "actual_Java_fixture": {
+    "checks": 16906,
+    "failed_checks": 0,
+    "renderer_sha256": "baa4c3a28ef15a451d726cf185310c127817471e2283905c4bb49a9be6c19395",
+    "extracted_body_sha256": "b6f31ffc3780774ce96b103bf927eba2b79807596f8a8b6aa31205cff5dc9f53"
+  },
+  "moving_sequence_route_verification": {
+    "passed": true,
+    "matched_sequences": 3,
+    "field_comparisons": 672,
+    "mismatches": [],
+    "declared_fixed_jitter_control_frames": 31,
+    "actual_Java_checks": 16906,
+    "actual_Java_failed_checks": 0,
+    "renderer_sha256": "baa4c3a28ef15a451d726cf185310c127817471e2283905c4bb49a9be6c19395",
+    "extracted_body_sha256": "b6f31ffc3780774ce96b103bf927eba2b79807596f8a8b6aa31205cff5dc9f53",
+    "fixture_sha256": "25829b9feb2e6784e39b521041a303b2e22a3b1fd7edacb893dccb5f503d5b22",
+    "scope": "verbatim AFTER_LEVEL try body and phase/square declarations; external inputs and GL calls are fixtures; outer event gating, resize/depth capture, matrix math and catch/finally are not executed"
+  },
+  "recovery_route_verification": {
+    "passed": true,
+    "matched_sequences": 5,
+    "field_comparisons": 1120,
+    "mismatches": [],
+    "declared_fixed_jitter_control_frames": 113,
+    "actual_Java_checks": 16906,
+    "actual_Java_failed_checks": 0,
+    "renderer_sha256": "baa4c3a28ef15a451d726cf185310c127817471e2283905c4bb49a9be6c19395",
+    "extracted_body_sha256": "b6f31ffc3780774ce96b103bf927eba2b79807596f8a8b6aa31205cff5dc9f53",
+    "fixture_sha256": "25829b9feb2e6784e39b521041a303b2e22a3b1fd7edacb893dccb5f503d5b22",
+    "scope": "verbatim AFTER_LEVEL try body and phase/square declarations; external inputs and GL calls are fixtures; outer event gating, resize/depth capture, matrix math and catch/finally are not executed"
+  },
+  "normal_motion_comparisons": [
+    {
+      "scenario": "volume_static_production_frame_jitter",
+      "baseline": {
+        "max_history_alpha_step": 0.2300189733505249,
+        "max_reference_alpha_step": 0.10640329122543335,
+        "mean_edge_absolute_error": 0.049818191677331924,
+        "p95_error_step": 0.06344898790121078,
+        "max_four_phase_mean_error_range": 0.18580949306488037
+      },
+      "candidate": {
+        "max_history_alpha_step": 0.022788166999816895,
+        "max_reference_alpha_step": 0.10640329122543335,
+        "mean_edge_absolute_error": 0.00185278186108917,
+        "p95_error_step": 0.01058765035122633,
+        "max_four_phase_mean_error_range": 0.03831474855542183
+      }
+    },
+    {
+      "scenario": "volume_Java_time_flow_production_jitter",
+      "baseline": {
+        "max_history_alpha_step": 0.1832229495048523,
+        "max_reference_alpha_step": 0.2300780564546585,
+        "mean_edge_absolute_error": 0.05055335536599159,
+        "p95_error_step": 0.0628214180469513,
+        "max_four_phase_mean_error_range": 0.18561524152755737
+      },
+      "candidate": {
+        "max_history_alpha_step": 0.10116278380155563,
+        "max_reference_alpha_step": 0.2300780564546585,
+        "mean_edge_absolute_error": 0.0034962354693561792,
+        "p95_error_step": 0.011384272947907448,
+        "max_four_phase_mean_error_range": 0.10834578424692154
+      }
+    },
+    {
+      "scenario": "volume_continuous_camera_fixed_jitter",
+      "baseline": {
+        "max_history_alpha_step": 0.28164413571357727,
+        "max_reference_alpha_step": 0.29204511642456055,
+        "mean_edge_absolute_error": 0.05281011015176773,
+        "p95_error_step": 0.06267984956502914,
+        "max_four_phase_mean_error_range": 0.12196464836597443
+      },
+      "candidate": {
+        "max_history_alpha_step": 0.23417484760284424,
+        "max_reference_alpha_step": 0.29204511642456055,
+        "mean_edge_absolute_error": 0.016692493110895157,
+        "p95_error_step": 0.022879034280776978,
+        "max_four_phase_mean_error_range": 0.08128419518470764
+      }
+    }
+  ],
+  "recovery_sequences": [
+    {
+      "scenario": "volume_recovery_normal",
+      "full_refresh_frames": [
+        0
+      ],
+      "full_trace_reference_error": 0.0,
+      "metadata_passed": true,
+      "display_max_alpha_step": 0.0,
+      "display_alpha_MAE": 0.0
+    },
+    {
+      "scenario": "volume_recovery_always_invalid",
+      "full_refresh_frames": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31
+      ],
+      "full_trace_reference_error": 0.0,
+      "metadata_passed": true,
+      "display_max_alpha_step": 0.0,
+      "display_alpha_MAE": 0.0
+    },
+    {
+      "scenario": "volume_recovery_invalidate_every_four",
+      "full_refresh_frames": [
+        0,
+        4,
+        8,
+        12,
+        16,
+        20,
+        24,
+        28
+      ],
+      "full_trace_reference_error": 0.0,
+      "metadata_passed": true,
+      "display_max_alpha_step": 0.0,
+      "display_alpha_MAE": 0.0
+    },
+    {
+      "scenario": "volume_recovery_reset_resume",
+      "full_refresh_frames": [
+        0,
+        12
+      ],
+      "full_trace_reference_error": 0.0,
+      "metadata_passed": true,
+      "display_max_alpha_step": 0.0,
+      "display_alpha_MAE": 0.0
+    },
+    {
+      "scenario": "volume_recovery_multiple_invalid_then_resume",
+      "full_refresh_frames": [
+        0,
+        12,
+        13,
+        14
+      ],
+      "full_trace_reference_error": 0.0,
+      "metadata_passed": true,
+      "display_max_alpha_step": 0.0,
+      "display_alpha_MAE": 0.0
+    }
+  ],
+  "clock_comparison": {
+    "scope": "Reuses the direct-volume diagnosis: independent of temporal resolve or dense recovery; exact invariant functions below were verified unchanged, no redundant GPU rerun.",
+    "unchanged_clock_and_volume_checks": {
+      "src/main/resources/assets/radaraddon/shaders/cloud/volume.glsl": true,
+      "src/main/resources/assets/radaraddon/shaders/cloud/depth.glsl": true,
+      "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudMotion.java": true,
+      "volumeInputs": true,
+      "windPhase": true
+    },
+    "old_world_2p24": {
+      "frame_intervals": 31,
+      "baseline_identical_alpha_intervals": 26,
+      "candidate_identical_alpha_intervals": 0
+    },
+    "young_world": {
+      "baseline_identical_alpha_intervals": 0,
+      "candidate_identical_alpha_intervals": 0
+    }
+  },
+  "report_index": {
+    "cloud-temporal-release-final.json": {
+      "path": "/workspace/scratch/07e15255bc97/cloud-temporal-release-final.json",
+      "sha256": "95fa953976343da980b2e48191d84683650ab047309f1fcf99a5e4cdd9a8adb4"
+    },
+    "cloud-temporal-release-recovery.json": {
+      "path": "/workspace/scratch/07e15255bc97/cloud-temporal-release-recovery.json",
+      "sha256": "3bd9ad25ab535014d457ae04349b6905d1e6631fe69788b787ad9079afc9a9ea"
+    },
+    "cloud-fog-regression-release-final.json": {
+      "path": "/workspace/scratch/07e15255bc97/cloud-fog-regression-release-final.json",
+      "sha256": "8cb04ffe1ba53f9eb095323cc0667c190bae44b01225e4ff63f6061709affb94"
+    },
+    "cloud-motion-final.json": {
+      "path": "/workspace/scratch/07e15255bc97/cloud-motion-final.json",
+      "sha256": "25829b9feb2e6784e39b521041a303b2e22a3b1fd7edacb893dccb5f503d5b22"
+    },
+    "cloud-temporal-baseline.json": {
+      "path": "/workspace/scratch/07e15255bc97/cloud-temporal-baseline.json",
+      "sha256": "ce02e2063538867af585ab45d9894ff00c00795b6601ae7ffbc8b222758f84ef"
+    },
+    "cloud-temporal-baseline-advection.json": {
+      "path": "/workspace/scratch/07e15255bc97/cloud-temporal-baseline-advection.json",
+      "sha256": "6a7817cd7909ca6c2d95d63bf6ab316d7d02072f795c5b38417fb1e5771365a2"
+    },
+    "cloud-temporal-baseline-clock-volume.json": {
+      "path": "/workspace/scratch/07e15255bc97/cloud-temporal-baseline-clock-volume.json",
+      "sha256": "8f1fda79ac751fdf50eb847c2398682e0a1ca30253b97325c7a4e9eb677b07c7"
+    },
+    "cloud-temporal-candidate02-clock-volume.json": {
+      "path": "/workspace/scratch/07e15255bc97/cloud-temporal-candidate02-clock-volume.json",
+      "sha256": "682a92965651b0c4a459c6765b97e3c320a9556e0fdad7b6e40f4bc94b32271c"
+    },
+    "cloud-temporal-final-baseline.json": {
+      "path": "/workspace/scratch/07e15255bc97/cloud-temporal-final-baseline.json",
+      "sha256": "c2882443c4043c37e8ab2bb608d4fc3fe3c805f649d70a0ebe6805cfc45990a8"
+    }
+  },
+  "limits": [
+    "No complete Forge build, live Mixin application, actual DH/Forge/Oculus event timing, user-world screenshot acceptance, deployment, or hardware performance measurement.",
+    "Native GPU inputs are controlled 3D weather/shape textures. Actual volume GLSL creates every physical-test opacity and distance; these textures are not the game packaged shape bytes.",
+    "Repair contracts separately inject analytic/stale/invalid inputs and are not presented as captured physical cloud evidence.",
+    "Direct full-ray reference uses the same finite-step production integrator and can itself change abruptly at sampling thresholds. Temporal checks do not prove all camera moves or all cloud edges are visually continuous.",
+    "Recovery uses full history resolution only after invalidation: four times as many march rays as the compact trace for that frame. Repeated invalidation may raise cost; no FPS claim is made.",
+    "Ages now represent footprint-weighted observation age, not a strict maximum age of every surviving color contribution. Each expired input tap is still rejected; unselected carry increments age and a measured phase resets it.",
+    "Some paired sequence metrics use fixed jitter to isolate camera/phase behavior; production advancing Frame and actual time-flow sequences are separate. Worst-pixel positions are selected independently and are not compared as one fixed ray.",
+    "The water-surface / opaque DH seabed ownership blocker belongs to the separate terrain task and is not resolved by these cloud tests."
+  ],
+  "source_provenance": "See cloud-temporal-baseline-snapshot.json. The same three unchanged support files have the one-terminal-LF local snapshot difference in both baseline and candidate reports; changed production files match the tested bytes."
+}

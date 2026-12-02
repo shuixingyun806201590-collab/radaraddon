@@ -144,13 +144,16 @@ def execute(root):
     if "vec4 traceCloud(" in sources["cumulus"]:
         # Independent full-resolution entry point into the unchanged volume physics.
         # The compositor fallback must return the same result for the same exact ray.
-        direct_source = sources["cumulus"].split("void main()", 1)[0] + """
+        direct_prefix = sources["cumulus"].split("void main()", 1)[0]
+        direct_source = direct_prefix + """
 void main() {
     float mean, scene;
     cloud = traceCloud(uv, floor(gl_FragCoord.xy), 0.0, mean, scene);
-    metadata = vec2(mean, scene);
+    metadata = REFERENCE_METADATA;
 }
 """
+        direct_source = direct_source.replace("REFERENCE_METADATA", "vec4(mean, scene, 0.0, 1.0)"
+                                              if "out vec4 metadata;" in direct_prefix else "vec2(mean, scene)")
         direct_program = gl.program(vertex, direct_source, "exact-ray reference")
         exact, _ = gl.draw(direct_program, w, h,
             {"SceneDepth": clear_scene, "FarDepth": clear_scene, "DhDepth": clear_scene,
@@ -166,12 +169,12 @@ void main() {
         phase_scene[:, w//2:w//2+2] = depth_for(400., .05, 1024.)
         previous_color, previous_meta = np.zeros_like(color), np.zeros_like(metadata)
         phase_minima, phase_finite = [], True
-        for phase in (0, 3, 1, 2):
+        for frame_index, phase in enumerate((0, 3, 1, 2)):
             offset = (float(phase & 1), float(phase >> 1))
             traced, traced_meta = gl.draw(programs["cumulus"], cw//2, ch//2,
                 {"SceneDepth": phase_scene, "FarDepth": clear_scene, "DhDepth": clear_scene,
                  "Noise": noise, "Shape": shape},
-                {**common, "SampleOffset": offset, "Frame": float(phase)}, outputs=2)
+                {**common, "SampleOffset": offset, "Frame": float(frame_index)}, outputs=2)
             reconstructed, reconstructed_meta = gl.draw(programs["resolve"], cw, ch,
                 {"SceneDepth": phase_scene, "FarDepth": clear_scene, "DhDepth": clear_scene,
                  "Fresh": traced, "FreshMeta": traced_meta[..., :2],
