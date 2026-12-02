@@ -61,3 +61,5 @@
 - `替身区块 BE为null Create眼部查水`→[替身区块](lessons/rider-gate-empty-chunk-be.md)；运行待验
 - 高速弹药：跟踪交接、远爆裁剪、回显分配见[弹药运行边界](lessons/munition-runtime.md)。
 - 高速变速、DH 区块包装分配、GPS 地图列和 1% low 的实包校验见[高速地形分配](lessons/high-speed-terrain-allocation.md)。
+
+- [Terrain accessor SRG/refmap startup failure](lessons/2026-12-02-terrain-accessor-runtime.md)
