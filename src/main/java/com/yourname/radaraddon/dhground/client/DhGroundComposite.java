@@ -193,17 +193,23 @@ public final class DhGroundComposite {
 			            }
 			        }
 			    }
-			    // DH yield (user 12-02 "如果DH已经画了这个区域的话就不要画我们的网格了"): where Distant Horizons drew anything
-			    // the mesh gives way whatever its height - the mesh's heights are the generator's, DH's are what was built (a
-			    // levelled airfield showed the mesh's hills over its runway). The mesh fills only where DH has nothing.
+			    // DH yield (user 12-02 "如果DH已经画了这个区域的话就不要画我们的网格了"): where Distant Horizons' ground is what
+			    // the pixel shows - DH nearer than vanilla there, on a level top face - the mesh gives way whatever its height
+			    // (its heights are the generator's, DH's what was built: a levelled airfield). DH's section walls (not a top
+			    // face) are left to the depth test, so the mesh still covers them (the same day's report: walls showed again).
 			    if (FarDhYield > 0.5 && FarScene.z > 0.0) {
 			        ivec2 p = ivec2(gl_FragCoord.xy);
 			        ivec2 ms = textureSize(Mc, 0), ds = textureSize(Dh, 0);
 			        vec2 uv = (vec2(clamp(p, ivec2(0), ms - 1)) + 0.5) / vec2(ms);
 			        float dd = texelFetch(Dh, clamp(ivec2(uv * vec2(ds)), ivec2(0), ds - 1), 0).r;
+			        float vd = texelFetch(Mc, clamp(p, ivec2(0), ms - 1), 0).r;
 			        if (dd < 1.0 - FarEmptyGap) {
-			            gl_FragDepth = 0.0;
-			            return;
+			            float zd = farLinear(dd, FarScene.z, FarScene.w);
+			            bool dhOwns = vd >= 1.0 - FarEmptyGap || zd < farLinear(vd, FarScene.x, FarScene.y);
+			            if (dhOwns && farTopFace(Mc, Dh, p, zd, FarScene, FarProj, FarUp.xyz)) {
+			                gl_FragDepth = 0.0;
+			                return;
+			            }
 			        }
 			    }
 			    float z = farLimitZ(Mc, Dh, ivec2(gl_FragCoord.xy), FarScene, FarBias, FarProj, FarUp);
@@ -477,7 +483,8 @@ public final class DhGroundComposite {
 	/** The water pass: how far (blocks, vertically) the mesh's water must lie over what the scene has (vanilla's water 0.16 under it). */
 	static double waterClear = 0.5;
 	/** Pass G: the mesh gives way to vanilla's ground anywhere in the loaded square (no distance test there); off: by distance. */
-	static boolean loadedYield;
+	/** User 12-02 (mesh water and hills over a runway built on the sea, seen level from the ground): on by default. */
+	static boolean loadedYield = true;
 	/** With a shader pack (meshWithShaders after): the same prime there (off: the pack's sky pixels only, as before; bench D 11-25 b8402: primed, no mesh drawn, cause open). */
 	static boolean packPrime;
 
