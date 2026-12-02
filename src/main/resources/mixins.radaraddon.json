@@ -191,8 +191,6 @@
     ],
     "client": [
         "client.MixinCumulusVanillaClouds",
-        "client.LevelRendererTerrainAccess",
-        "client.ViewAreaTerrainAccess",
         "xaero.MixinXaeroEmptyMapPage",
         "dh.MixinDhOptifinePresence",
         "dh.MixinDhTerrainOwnership",

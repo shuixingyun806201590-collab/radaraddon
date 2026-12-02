@@ -1,9 +1,8 @@
 package com.yourname.radaraddon.dhground.client;
 
 import com.yourname.radaraddon.RadarAddonMod;
-import com.yourname.radaraddon.mixin.client.LevelRendererTerrainAccess;
-import com.yourname.radaraddon.mixin.client.ViewAreaTerrainAccess;
 import java.lang.reflect.Method;
+import java.lang.reflect.Field;
 import java.util.Arrays;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -38,7 +37,9 @@ public final class DhGroundNearCoverage {
     private static final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
     private static ClientLevel world;
     private static LevelRenderer renderer;
-    private static ViewAreaTerrainAccess view;
+    private static ViewArea view;
+    private static Field terrainViewField;
+    private static Method terrainChunkMethod;
     private static Class<?> rendererType;
     private static Method sodiumRenderer;
     private static boolean sodium;
@@ -203,19 +204,28 @@ public final class DhGroundNearCoverage {
             view = null;
             return true;
         }
-        if (!(renderer instanceof LevelRendererTerrainAccess access))
-            return unavailable("vanilla renderer has no terrain lookup bridge");
-        ViewArea currentView = access.radaraddon$getTerrainViewArea();
-        if (!(currentView instanceof ViewAreaTerrainAccess lookup))
-            return unavailable("vanilla renderer has no current terrain view");
-        view = lookup;
+        // Resolve once, in both production SRG and development namespaces. No accessor refmap required.
+        if (terrainViewField == null) {
+            try { terrainViewField = LevelRenderer.class.getDeclaredField("f_109469_"); }
+            catch (NoSuchFieldException dev) { terrainViewField = LevelRenderer.class.getDeclaredField("viewArea"); }
+            terrainViewField.setAccessible(true);
+        }
+        if (terrainChunkMethod == null) {
+            try { terrainChunkMethod = ViewArea.class.getDeclaredMethod("m_110866_", BlockPos.class); }
+            catch (NoSuchMethodException dev) {
+                terrainChunkMethod = ViewArea.class.getDeclaredMethod("getRenderChunkAt", BlockPos.class);
+            }
+            terrainChunkMethod.setAccessible(true);
+        }
+        view = (ViewArea) terrainViewField.get(renderer);
+        if (view == null) return unavailable("vanilla renderer has no current terrain view");
         return true;
     }
 
-    private static boolean compiledAt(int x, int sy, int z) {
+    private static boolean compiledAt(int x, int sy, int z) throws ReflectiveOperationException {
         pos.set(x << 4, sy << 4, z << 4);
         if (sodium) return renderer.isChunkCompiled(pos);
-        ChunkRenderDispatcher.RenderChunk section = view.radaraddon$getTerrainRenderChunk(pos);
+        ChunkRenderDispatcher.RenderChunk section = (ChunkRenderDispatcher.RenderChunk) terrainChunkMethod.invoke(view, pos);
         // Vanilla's public isChunkCompiled only indexes a modulo slot. Confirm the slot's world origin first.
         return section != null && pos.equals(section.getOrigin())
                 && section.getCompiledChunk() != ChunkRenderDispatcher.CompiledChunk.UNCOMPILED;
