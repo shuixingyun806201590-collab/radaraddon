@@ -1,9 +1,10 @@
 # FM-DH-CLOUD：实际 DH 区块归属与体积雾边缘
 
-- 状态：代码/隔离验证完成，准备推送；整包与实机待验。用户直接要求 GPT 接手反复修复失败的问题。
+- 状态：代码/隔离验证完成，已推送隔离分支；整包与实机待验。用户直接要求 GPT 接手反复修复失败的问题。
 - 执行：GPT-6 Astra Pro；独立审查/验证：本会话 coverage、cloud、shader 子代理交叉审查，不冒称外部模型已审。
 - 基线/源码提交：`integrate-20261014@df5ab3729173cb34676942138a212cd703271ef0`。
 - 隔离分支：`fix/farmesh-dh-ownership-cloud-20261202`；本地为相关文件快照，不是完整可构建工作树。
+- 源码修复提交：`fix/farmesh-dh-ownership-cloud-20261202@bd7eb7a94acd9421e42b02f578870761ae81b0b1`；完整远端父提交为上述整合基线，46 个预期路径已逐项核对。
 - 构建负责人：本会话负责源码/GPU/Java 生产模块台架；整包仍须 Windows 构建负责人执行 `reobfJar --offline` + sealCores。
 - 部署：无 Windows 游戏/既定部署目录访问，不能声称编译或部署游戏包；不改当前整合线。
 - Owner：`DhGroundDhCoverage*`、`DhGroundDhFootprint*`、对应 DH optional mixin、`DhGroundMesh*` 覆盖绑定、`DhGroundGlState`、`cloud/` 深度/体积合成、对应 GLSL、回归工具。共享文件仅追加 mixin 注册/守卫与本条交接。
@@ -35,7 +36,7 @@ DH 已实际绘制的地面区块内，粗网格即使高于被铲平的地形�
 7. GitHub 隔离分支可审查；不把台架结果写成整包/游戏验证，不改验收项以消除失败。
 
 ## 5 自检
-- [ ] 已推送隔离分支，远端 HEAD 核对。
+- [x] 已推送隔离分支，远端源码 HEAD / 父提交 / 46 个变更路径核对。
 - [x] 生产模块台架结果与旧版失败证据写入仓库。
 - [x] 交叉代码审查完成并修复阻塞项。
 - [x] 无协议/存档/注册变化，帧/世界状态清理完成。
@@ -57,4 +58,4 @@ DH 已实际绘制的地面区块内，粗网格即使高于被铲平的地形�
 - 运行截图未给 jar 提交标识；本次基线是 GitHub 最新整合线，不能推断截图运行的代码版本。
 
 ## 8 审查结论
-独立 shader 验证者确认修复 GL 原生上传失败未抛异常、进入 draw 前 active-unit 真实值/缓存不同步；最终 117 项通过。独立 cloud 审查者确认 raw near 与实际投影不同这一阻塞，coverage 实现者已修并验证 raw128→actual7.5；depth/geometry 99+101 通过。root 复核实际 Mixins 与官方 jar 指令顺序、JSON 注册、GL 状态保护及报告源码哈希。没有剩余已知代码阻塞项；验收 6 的完整实机与验收 7 的远端推送分别待对应动作，不记 PASS。
+独立 shader 验证者确认修复 GL 原生上传失败未抛异常、进入 draw 前 active-unit 真实值/缓存不同步；最终 117 项通过。独立 cloud 审查者确认 raw near 与实际投影不同这一阻塞，coverage 实现者已修并验证 raw128→actual7.5；depth/geometry 99+101 通过。root 复核实际 Mixins 与官方 jar 指令顺序、JSON 注册、GL 状态保护及报告源码哈希。没有剩余已知代码阻塞项；验收 1–5 的隔离证据及 7 的远端交付已完成，验收 6 的完整实机仍为 NOT_RUN，不记 PASS。
