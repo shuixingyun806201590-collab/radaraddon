@@ -43,18 +43,52 @@ public final class TurretAssembler {
 
 	public static TurretAssembly assemble(ServerLevel level, BlockPos ring) {
         List<com.simibubi.create.content.contraptions.bearing.MechanicalBearingBlockEntity> started = List.of();
+        // User 12-02: an elevation hub assembled before the ring had already taken its box and racks away, so the ring found
+        // one block and no hub ("先右键俯仰轴，再组装炮塔环": the missiles never became the turret's). Such hubs near the ring
+        // are put down first; the normal order then takes them as the turret's children. One not in this turret goes back up.
+        List<TurretElevationBlockEntity> settled = settleHubs(level, ring);
         try {
             TurretSearchContraption preflight = new TurretSearchContraption(ring);
-            if (preflight.search(level)) started = TurretBearings.prepare(level, ring, preflight.worldPositions());
+            List<BlockPos> cells = List.of();
+            if (preflight.search(level)) { cells = preflight.worldPositions(); started = TurretBearings.prepare(level, ring, cells); }
             TurretAssembly result = assembleBody(level, ring);
-            if (!result.ok()) TurretBearings.rollback(started);
+            if (!result.ok()) { TurretBearings.rollback(started); restoreHubs(settled, List.of()); }
+            else restoreHubs(settled, cells);
             return result;
         } catch (AssemblyException | IllegalArgumentException ex) {
             TurretBearings.rollback(started);
+            restoreHubs(settled, List.of());
             return TurretAssembly.failed(Component.literal(ex.getMessage() == null ? "Invalid turret bearing structure" : ex.getMessage()));
         } catch (RuntimeException ex) {
             TurretBearings.rollback(started);
+            restoreHubs(settled, List.of());
             throw ex;
+        }
+    }
+
+    /** Hubs searched for about the ring: this far sideways, this high over it (a turret's box with racks on it fits). */
+    static final int HUB_REACH = 8, HUB_HEIGHT = 12;
+
+    /** Running elevation hubs near the ring that belong to no turret yet: disassembled (their blocks back in place). */
+    private static List<TurretElevationBlockEntity> settleHubs(ServerLevel level, BlockPos ring) {
+        List<TurretElevationBlockEntity> out = new ArrayList<>();
+        for (BlockPos p : BlockPos.betweenClosed(ring.offset(-HUB_REACH, 1, -HUB_REACH), ring.offset(HUB_REACH, HUB_HEIGHT, HUB_REACH))) {
+            if (!level.isLoaded(p) || !(level.getBlockEntity(p) instanceof TurretElevationBlockEntity hub) || !hub.isRunning()) continue;
+            if (TurretFrames.ringAt(level, p) != null) continue;           // already some turret's child: left alone
+            hub.disassemble();
+            if (!hub.isRunning()) {
+                out.add(hub);
+                LOG.info("[turret] ring {}: elevation hub {} was assembled on its own; put down to join the turret", ring.toShortString(), p.toShortString());
+            }
+        }
+        return out;
+    }
+
+    /** Hubs put down by {@link #settleHubs} that did not become this turret's children: assembled again as they were. */
+    private static void restoreHubs(List<TurretElevationBlockEntity> settled, List<BlockPos> turretCells) {
+        for (TurretElevationBlockEntity hub : settled) {
+            if (hub.isRemoved() || hub.isRunning() || turretCells.contains(hub.getBlockPos())) continue;
+            hub.assemble();
         }
     }
 
