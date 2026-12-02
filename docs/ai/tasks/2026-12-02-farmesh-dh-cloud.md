@@ -40,7 +40,7 @@ DH 已实际绘制的地面区块内，粗网格即使高于被铲平的地形�
 - [x] 生产模块台架结果与旧版失败证据写入仓库。
 - [x] 交叉代码审查完成并修复阻塞项。
 - [x] 无协议/存档/注册变化，帧/世界状态清理完成。
-- [ ] 整包 `reobfJar --offline` + sealCores（本环境尚不可执行）。
+- [x] 整包 `reobfJar --offline` + sealCores：Windows 构建负责人完成，见下方本地部署记录。
 - [ ] 原场景游戏验证/部署（无目标环境，待实机）。
 
 ## 6 结果
@@ -59,3 +59,11 @@ DH 已实际绘制的地面区块内，粗网格即使高于被铲平的地形�
 
 ## 8 审查结论
 独立 shader 验证者确认修复 GL 原生上传失败未抛异常、进入 draw 前 active-unit 真实值/缓存不同步；最终 117 项通过。独立 cloud 审查者确认 raw near 与实际投影不同这一阻塞，coverage 实现者已修并验证 raw128→actual7.5；depth/geometry 99+101 通过。root 复核实际 Mixins 与官方 jar 指令顺序、JSON 注册、GL 状态保护及报告源码哈希。没有剩余已知代码阻塞项；验收 1–5 的隔离证据及 7 的远端交付已完成，验收 6 的完整实机仍为 NOT_RUN，不记 PASS。
+
+## 9 Windows 构建与海猴部署（2026-12-02）
+
+- 用户明确要求构建替换。上游 bd7eb7a94 + 文档34247b2e1；实际源码 `96ce83fadd8ac5723a8158277d34443942ae4409`，仅额外附加沿用的 DhGroundHeapReport final变量捕获编译修复。
+- 完整reobfJar/sealCores成功；封存资源/无明文核心、CRC、clean身份、cloud/depth.glsl与volume.glsl打包核对通过。
+- 0.1.7.0包 108848239 字节，SHA-256 `21F5B1A4A8EFB4F364C9993CA8931804DBF0206D6F690631133D4D1FCBB66AE3`，已替换海猴。
+- 旧107B7FA8备份D:/CodexBuilds/releases/0.1.7.0-20261202-bd7eb7a9/previous；父目录保存新包、build.log/build.json/deployment.json。复制哈希一致，画质/启动配置未改。
+- 未启动游戏、未重复隔离测试；实机场景、DH/Oculus回调、显卡性能仍为NOT_RUN。只完成构建和部署，不能改判验收6通过；其他包/专服未部署。
