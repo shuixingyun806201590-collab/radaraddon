@@ -1,0 +1,44 @@
+{
+  "upstream_repository": "shuixingyun806201590-collab/radaraddon",
+  "upstream_ref": "df5ab3729173cb34676942138a212cd703271ef0",
+  "local_snapshot_ref": "31212c16da85e7d28b8cf23a0ebfbd655d03b592",
+  "verification": "Fetched the four original files at the fixed upstream commit and compared with the local HEAD used by the explicit baseline-ref probes. The local snapshot has one additional final LF in each file; no code differences after trimming final newlines. Reports retain hashes of the actual tested bytes. The local snapshot commit is not an upstream commit.",
+  "files": [
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundMesh.java",
+      "local_characters": 140713,
+      "upstream_characters": 140712,
+      "identical": false,
+      "normalized_identical": true,
+      "local_cr_count": 0,
+      "upstream_cr_count": 0
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundComposite.java",
+      "local_characters": 32568,
+      "upstream_characters": 32567,
+      "identical": false,
+      "normalized_identical": true,
+      "local_cr_count": 0,
+      "upstream_cr_count": 0
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/core/far_mesh.fsh",
+      "local_characters": 47791,
+      "upstream_characters": 47790,
+      "identical": false,
+      "normalized_identical": true,
+      "local_cr_count": 0,
+      "upstream_cr_count": 0
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/include/far_cover.glsl",
+      "local_characters": 6785,
+      "upstream_characters": 6784,
+      "identical": false,
+      "normalized_identical": true,
+      "local_cr_count": 0,
+      "upstream_cr_count": 0
+    }
+  ]
+}

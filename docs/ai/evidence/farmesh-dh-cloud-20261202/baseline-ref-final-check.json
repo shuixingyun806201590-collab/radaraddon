@@ -1,0 +1,19 @@
+{
+  "default_baseline_ref": "df5ab3729173cb34676942138a212cd703271ef0",
+  "invalid_ref_checks": [
+    {
+      "script": "water_prime_probe.py",
+      "missing_ref_rejected": true,
+      "returncode": 1
+    },
+    {
+      "script": "near_flight_wiring_probe.py",
+      "missing_ref_rejected": true,
+      "returncode": 1
+    }
+  ],
+  "water_baseline_predictions_observed": true,
+  "water_measurement_count": 8,
+  "water_baseline_ref": "HEAD",
+  "water_baseline_commit": "31212c16da85e7d28b8cf23a0ebfbd655d03b592"
+}

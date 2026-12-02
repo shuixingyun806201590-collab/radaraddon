@@ -1,0 +1,26 @@
+{
+  "checks": 159,
+  "passed": 159,
+  "failed": 0,
+  "gpu_fixture_rectangles": [
+    -496,
+    0,
+    16,
+    0,
+    0,
+    16,
+    384,
+    0,
+    16,
+    512,
+    0,
+    16
+  ],
+  "scope": "production_near_sampler_atlas_and_access_interfaces_Java17_language_with_stateful_MC_Forge_Mixin_boundary_fixtures",
+  "production_sha256": {
+    "DhGroundNearCoverage.java": "3df8c51e2556afa7f4f5591dfdbca3b714c49780177ae97aa1d7323e8f33b435",
+    "DhGroundDhCoverageAtlas.java": "6910fc85f7a19b7d53bd00a1b3e7d2fea49bf03afb5cd4b11051ac6c9c3cd8d1",
+    "LevelRendererTerrainAccess.java": "102bbfe55e4cd25b951506b7f9d29e29bdd3560e8862b5f30e1880e7312531d3",
+    "ViewAreaTerrainAccess.java": "c28308841d1be22ebe3766e85d749e213b983a1ca0e2e8f4efea35e3a7e6dc4f"
+  }
+}

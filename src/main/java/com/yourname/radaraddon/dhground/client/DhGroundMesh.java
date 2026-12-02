@@ -187,6 +187,9 @@ public final class DhGroundMesh {
 	private static final boolean FLIGHT_GUARD = Boolean.getBoolean("radar.farmesh.opt.flightGuard")
 		&& !Boolean.getBoolean("radar.farmesh.opt.noFlightGuard");
 	private static boolean lowCruise, cruisePressure;
+	/** Visibility policy is independent of optional request/upload pacing. */
+	private static final DhGroundNearBackfill NEAR_BACKFILL = new DhGroundNearBackfill();
+	private static boolean nearBackfillFrame;
 	private static long requestHeld, duplicateAnswers, cruisePacedFrames, buildHeld, flushSlow, flushMaxNs;
 	private static int cruiseBuildLane, peakColourPending;
 	private static int colourPending() { return COLOURING.size(); }
@@ -289,6 +292,7 @@ public final class DhGroundMesh {
 			}
 			return;
 		}
+		NEAR_BACKFILL.update(level, mc.getCameraEntity(), cam.x, cam.y, cam.z, now, DhGroundFlightRadius.active());
 		tick++;
 		lowCruise = FLIGHT_GUARD && DhGroundUploadPacer.lowCruise(cam.y-level.getSeaLevel(), Math.hypot(wayX,wayZ),lowCruise);
 		cruisePressure = DhGroundUploadPacer.cruisePressure(lowCruise,DhGroundFrameClock.lastWhole(),DhGroundFrameClock.wholeMedian(),colourPending());
@@ -850,6 +854,9 @@ public final class DhGroundMesh {
 			return;
 		}
 		Vec3 cam = e.getCamera().getPosition();
+		// One policy snapshot for this draw and its later G/W passes. A flight
+		// update cannot turn the nominal-radius mask back on between the passes.
+		latchNearBackfill();
 		arrive(cam);
 		// (AIRC review 11-23: the state as it was found is put back afterwards)
 		boolean wasDepthTest = GL11.glIsEnabled(GL11.GL_DEPTH_TEST), wasBlend = GL11.glIsEnabled(GL11.GL_BLEND), wasMask = GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK), wasCull = GL11.glIsEnabled(GL11.GL_CULL_FACE);
@@ -910,7 +917,7 @@ public final class DhGroundMesh {
 		// (the loaded square about the camera's chunk, for the sunset light's way in past its edge (edgeW))
 		int rdNow = DhGroundFlightRadius.effective();
 		double scx = (Math.floor(cam.x / 16) + 0.5) * 16, scz = (Math.floor(cam.z / 16) + 0.5) * 16;
-		shader.safeGetUniform("FarVanillaSquare").set((rdNow + 0.5f) * 16f, (float) (scx - cam.x), (float) (scz - cam.z), DhGroundConfig.meshYieldLoaded() ? 1f : 0f);
+		shader.safeGetUniform("FarVanillaSquare").set((rdNow + 0.5f) * 16f, (float) (scx - cam.x), (float) (scz - cam.z), useNearRadiusExclusion(DhGroundConfig.meshYieldLoaded()) ? 1f : 0f);
 		// (the stutter / water session's water (6b049d1ab): the vanilla sky's own colour now, and the sun or moon always)
 		Vec3 skyTop = level.getSkyColor(cam, e.getPartialTick());
 		shader.safeGetUniform("FarSkyTop").set((float) skyTop.x, (float) skyTop.y, (float) skyTop.z);
@@ -1261,6 +1268,15 @@ public final class DhGroundMesh {
 	private static final DhGroundGlState COMP_STATE = new DhGroundGlState();
 	private static final org.joml.Vector3f COMP_UP = new org.joml.Vector3f(), COMP_EAST = new org.joml.Vector3f();
 
+	private static void latchNearBackfill() {
+		nearBackfillFrame = NEAR_BACKFILL.active();
+	}
+
+	/** Only the guessed radius is relaxed. Proven world-column coverage stays active. */
+	private static boolean useNearRadiusExclusion(boolean configured) {
+		return configured && !nearBackfillFrame;
+	}
+
 	/**
 	 * Unified composite, pass G (water false, after vanilla's cutout layer: the ground and the sea bed) or W (after its
 	 * translucent layer: the water's face, then the haze band and the far clouds). Into our frame buffer (the main colour, our
@@ -1312,7 +1328,9 @@ public final class DhGroundMesh {
 			// At extreme altitude, vanilla's apparent loaded square is not
 			// reliable proof of visible ground. Keep per-pixel depth ownership
 			// but do not force a zero-depth exclusion over that square.
-			float loadedHalf = !water && DhGroundComposite.loadedYield && compHighSky < 0.99f
+			// Fast near backfill also disables this radius-only zero-depth path;
+			// disabling only FarVanillaSquare would leave G's zero depth in W.
+			float loadedHalf = !water && useNearRadiusExclusion(DhGroundComposite.loadedYield) && compHighSky < 0.99f
 				? DhGroundFlightRadius.effective() * 16f : 0f;
 			COMP_VIEW.transformDirection(COMP_EAST.set(1, 0, 0));
 			DhGroundComposite.prime(sceneDepth, m32 / (m22 - 1f), m32 / (m22 + 1f), vp.m00(), vp.m11(), dh ? DhGroundMeshDh.depthTex : 0, DhGroundMeshDh.near, DhGroundMeshDh.far, compNear, compFar, COMP_UP.x, COMP_UP.y, COMP_UP.z, water, COMP_EAST.x, COMP_EAST.y, COMP_EAST.z, loadedHalf);
@@ -2286,6 +2304,8 @@ public final class DhGroundMesh {
 		worldAsked = worldAnswered = 0;
 		lastCam = null;
 		wayX = wayZ = 0;
+		NEAR_BACKFILL.reset();
+		nearBackfillFrame = false;
 		landingUntil=recoveryUntil=0; uploadLane=0; uploadPressure=false; pressuredFrames=0;
 		flushEstimateNs=0; colourNsThisFrame=0; putCost=comeRate=0;
 		COLOURED_IN.set(0); cameSecondAt=System.nanoTime();
@@ -2509,6 +2529,8 @@ public final class DhGroundMesh {
 			+ (!DhGroundConfig.meshAdaptive() ? "" : String.format(Locale.ROOT, "; adaptive cells drawn by a template %d (%.1f%% of the cells built), tiles with fine samples %d of %d",
 				DhGroundMeshBuild.SPLIT_CELLS.get(), DhGroundMeshBuild.CELLS.get() == 0 ? 0 : 100.0 * DhGroundMeshBuild.SPLIT_CELLS.get() / DhGroundMeshBuild.CELLS.get(), fineTiles(), HAVE.size()))
 			+ (DhGroundConfig.meshTruthHeights() ? "; " + DhGroundMeshTruth.status() + "; " + DhGroundL1Feed.status() : "")
+			+ String.format(Locale.ROOT, "; near backfill %s (camera %.1f blocks/s, server flight/recovery %s); %s",
+				nearBackfillFrame ? "on" : "off", NEAR_BACKFILL.speed(), DhGroundFlightRadius.active(), DhGroundNearCoverage.status())
 			+ DhGroundFrameClock.status() + DhGroundMacroLod.status();
 	}
 

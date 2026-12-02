@@ -14,7 +14,7 @@ import org.lwjgl.opengl.GL15;
 import org.lwjgl.opengl.GL21;
 import org.lwjgl.opengl.GL30;
 
-/** Render-thread, one reusable integer texture for exact current-frame DH world ownership. */
+/** Render-thread, one reusable integer texture for DH and compiled vanilla world ownership. */
 final class DhGroundDhCoverageTexture {
     static final int UNIT = 6;
     private static final DhGroundDhCoverageAtlas atlas = new DhGroundDhCoverageAtlas();
@@ -49,6 +49,7 @@ final class DhGroundDhCoverageTexture {
     /** The fog disk shares far_mesh, but is background rather than owned terrain. */
     static boolean bindBackground(ShaderInstance shader) {
         shader.safeGetUniform("FarDhCoverageLevels").set(0);
+        shader.safeGetUniform("FarNearOrigin").set(0f, 0f, 0f);
         try {
             if (!allocated) {
                 maxSize = GL11.glGetInteger(GL11.GL_MAX_TEXTURE_SIZE);
@@ -70,20 +71,26 @@ final class DhGroundDhCoverageTexture {
         shader.safeGetUniform("FarDhCoverageLevels").set(-1);
         ClientLevel current = Minecraft.getInstance().level;
         if (world != current) { atlas.invalidate(); world = current; }
+        boolean nearReady = DhGroundNearCoverage.sample(camera);
+        // Success retires the small bitmap; unknown vanilla coverage holds only its finite near square.
+        DhGroundNearCoverage.bind(shader, camera);
         boolean required = DhGroundMeshDh.ownershipRequired();
         if (required && !DhGroundDhCoverage.ready()) {
             state = "waiting for current DH ownership; far terrain held";
             return false;
         }
         try {
-            int count = required ? DhGroundDhCoverage.count() : 0;
+            int dhCount = required ? DhGroundDhCoverage.count() : 0;
+            int nearCount = DhGroundNearCoverage.count();
+            int count = dhCount + nearCount;
             if (count > DhGroundDhCoverageAtlas.MAX_RECTANGLES) throw new IllegalStateException("DH ownership rectangle capacity: " + count);
             if (rectangles.length < count * 3) rectangles = new int[count * 3];
-            for (int i = 0; i < count; i++) {
+            for (int i = 0; i < dhCount; i++) {
                 rectangles[i * 3] = DhGroundDhCoverage.minX(i);
                 rectangles[i * 3 + 1] = DhGroundDhCoverage.minZ(i);
                 rectangles[i * 3 + 2] = DhGroundDhCoverage.width(i);
             }
+            DhGroundNearCoverage.copyRectangles(rectangles, dhCount * 3);
             if (maxSize == 0) maxSize = GL11.glGetInteger(GL11.GL_MAX_TEXTURE_SIZE);
             boolean changed = atlas.update(rectangles, count, maxSize);
             if (!allocated || changed) upload();
@@ -92,7 +99,9 @@ final class DhGroundDhCoverageTexture {
             shader.safeGetUniform("FarDhCoverageCameraCell").set(cx, cz);
             shader.safeGetUniform("FarDhCoverageCameraFraction").set((float) (camera.x - cx * 16.0), (float) (camera.z - cz * 16.0));
             shader.safeGetUniform("FarDhCoverageLevels").set(atlas.levels());
-            state = required ? count + " rectangles / " + atlas.levels() + " atlas levels" : "DH rendering inactive";
+            state = (required ? dhCount + " DH rectangles" : "DH rendering inactive") + "; "
+                    + nearCount + " vanilla rectangles / " + atlas.levels() + " shared atlas levels"
+                    + (nearReady ? "" : "; local near hold: " + DhGroundNearCoverage.status());
             lastFailure = null;
             return true;
         } catch (RuntimeException ex) {

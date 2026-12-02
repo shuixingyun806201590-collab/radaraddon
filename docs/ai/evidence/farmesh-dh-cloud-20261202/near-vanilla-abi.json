@@ -1,0 +1,88 @@
+{
+  "minecraft_version": "1.20.1",
+  "evidence": "Official Mojang artifacts downloaded from version_manifest_v2.json and SHA1-verified; mapped declarations and javap bytecode inspected. No Forge/Mixin game launch claimed.",
+  "artifacts": [
+    {
+      "name": "minecraft-client-1.20.1.jar",
+      "url": "https://piston-data.mojang.com/v1/objects/0c3ec587af28e5a785c0b4a7b8a30f9a8f78f838/client.jar",
+      "sha1": "0c3ec587af28e5a785c0b4a7b8a30f9a8f78f838",
+      "bytes": 23028853
+    },
+    {
+      "name": "minecraft-client-1.20.1-mappings.txt",
+      "url": "https://piston-data.mojang.com/v1/objects/6c48521eed01fe2e8ecdadbd5ae348415f3c47da/client.txt",
+      "sha1": "6c48521eed01fe2e8ecdadbd5ae348415f3c47da",
+      "bytes": 8001795
+    }
+  ],
+  "members": [
+    {
+      "mapped": "ChunkAccess#getHeight(Heightmap.Types,int,int):int",
+      "official": "ddx.a(Ldhk$a;II)I",
+      "access": "public",
+      "mapping_lines": "182:190",
+      "verified_behavior": "Gets the heightmap, potentially primes it if absent, returns Heightmap.getFirstAvailable(x&15,z&15)-1. The caller must not subtract one again."
+    },
+    {
+      "mapped": "ChunkAccess#getOrCreateHeightmapUnprimed(Heightmap.Types):Heightmap",
+      "official": "ddx.a(Ldhk$a;)Ldhk;",
+      "access": "public",
+      "mapping_lines": "174:174",
+      "verified_behavior": "Map.computeIfAbsent; sampler first checks hasPrimedHeightmap to avoid constructing missing data."
+    },
+    {
+      "mapped": "ChunkAccess#hasPrimedHeightmap(Heightmap.Types):boolean",
+      "official": "ddx.b(Ldhk$a;)Z",
+      "access": "public",
+      "mapping_lines": "178:178",
+      "verified_behavior": "Returns whether map.get(type) is non-null. This alone does not prove 256 nonempty columns."
+    },
+    {
+      "mapped": "Heightmap#getRawData():long[]",
+      "official": "dhk.a()[J",
+      "access": "public",
+      "mapping_lines": "184:184",
+      "verified_behavior": "Returns existing BitStorage raw long[] directly; exact Arrays.equals against a retained clone detects changes without reflection or full column decoding."
+    },
+    {
+      "mapped": "LevelRenderer#viewArea",
+      "official": "fjv.D:Lfkl;",
+      "access_route": "LevelRendererTerrainAccess @Accessor(\"viewArea\")",
+      "verified_behavior": "Renderer-owned ViewArea; alternate terrain renderers may leave a dummy vanilla area."
+    },
+    {
+      "mapped": "LevelRenderer#isChunkCompiled(BlockPos):boolean",
+      "official": "fjv.a(Lgu;)Z",
+      "access": "public",
+      "mapping_lines": "3329:3330",
+      "verified_behavior": "Calls ViewArea.getRenderChunkAt; checks non-null and compiled reference != UNCOMPILED; does not compare requested world origin."
+    },
+    {
+      "mapped": "ViewArea#getRenderChunkAt(BlockPos):ChunkRenderDispatcher.RenderChunk",
+      "official": "fkl.a(Lgu;)Lfmp$c;",
+      "access": "protected",
+      "mapping_lines": "102:113",
+      "access_route": "ViewAreaTerrainAccess @Invoker(\"getRenderChunkAt\")",
+      "verified_behavior": "Rejects out-of-range Y; wraps X/Z by floorMod with grid dimensions; returns a slot without validating its world origin."
+    },
+    {
+      "mapped": "ChunkRenderDispatcher.RenderChunk#getOrigin():BlockPos",
+      "official": "fmp$c.f()Lgu;",
+      "access": "public",
+      "mapping_lines": "363:363",
+      "verified_behavior": "Caller compares this actual slot origin to the requested full world block XYZ before trusting compiled state."
+    },
+    {
+      "mapped": "ChunkRenderDispatcher.RenderChunk#getCompiledChunk():CompiledChunk",
+      "official": "fmp$c.d()Lfmp$b;",
+      "access": "public",
+      "mapping_lines": "348:348",
+      "verified_behavior": "Usable with CompiledChunk.UNCOMPILED sentinel after origin validation; this proves compiled surface sections, not per-pixel visibility."
+    }
+  ],
+  "limits": [
+    "Native Mixin application and full Forge compilation not executed here.",
+    "Embeddium 0.3.31 uses a separately verified absolute-coordinate isChunkCompiled overwrite; see companion Embeddium ABI evidence.",
+    "Near coverage still uses full 256-column WORLD_SURFACE proof and conservatively rejects missing surfaces."
+  ]
+}

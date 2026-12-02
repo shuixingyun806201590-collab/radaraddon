@@ -1,0 +1,2505 @@
+{
+  "candidate": {
+    "checks": 53,
+    "failed_checks": 0,
+    "failures": [],
+    "cases": {
+      "slow_initial": {
+        "near_backfill": false,
+        "motion_active": false,
+        "speed": 0.0,
+        "camera": [
+          0.0,
+          64.0,
+          0.0
+        ],
+        "square": [
+          520.0,
+          8.0,
+          8.0,
+          1.0
+        ],
+        "loaded_half_ground": 512.0,
+        "loaded_half_water": 0.0
+      },
+      "configured_off": {
+        "near_backfill": false,
+        "motion_active": false,
+        "speed": 0.0,
+        "camera": [
+          0.0,
+          64.0,
+          0.0
+        ],
+        "square": [
+          520.0,
+          8.0,
+          8.0,
+          0.0
+        ],
+        "loaded_half_ground": 0.0,
+        "loaded_half_water": 0.0
+      },
+      "fast_horizontal": {
+        "near_backfill": true,
+        "motion_active": true,
+        "speed": 13.0,
+        "camera": [
+          0.65,
+          64.0,
+          0.0
+        ],
+        "square": [
+          520.0,
+          7.35,
+          8.0,
+          0.0
+        ],
+        "loaded_half_ground": 0.0,
+        "loaded_half_water": 0.0
+      },
+      "slow_hold": {
+        "near_backfill": true,
+        "motion_active": true,
+        "speed": 0.0,
+        "camera": [
+          0.65,
+          64.0,
+          0.0
+        ],
+        "square": [
+          520.0,
+          7.35,
+          8.0,
+          0.0
+        ],
+        "loaded_half_ground": 0.0,
+        "loaded_half_water": 0.0
+      },
+      "stopped_after_hold": {
+        "near_backfill": false,
+        "motion_active": false,
+        "speed": 0.0,
+        "camera": [
+          0.65,
+          64.0,
+          0.0
+        ],
+        "square": [
+          520.0,
+          7.35,
+          8.0,
+          1.0
+        ],
+        "loaded_half_ground": 512.0,
+        "loaded_half_water": 0.0
+      },
+      "fast_vertical": {
+        "near_backfill": true,
+        "motion_active": true,
+        "speed": 13.000000000000114,
+        "camera": [
+          0.0,
+          64.65,
+          0.0
+        ],
+        "square": [
+          520.0,
+          8.0,
+          8.0,
+          0.0
+        ],
+        "loaded_half_ground": 0.0,
+        "loaded_half_water": 0.0
+      },
+      "server_fast": {
+        "near_backfill": true,
+        "motion_active": true,
+        "speed": 0.0,
+        "camera": [
+          0.0,
+          64.0,
+          0.0
+        ],
+        "square": [
+          520.0,
+          8.0,
+          8.0,
+          0.0
+        ],
+        "loaded_half_ground": 0.0,
+        "loaded_half_water": 0.0
+      },
+      "fast_latch_after_server_stops": {
+        "near_backfill": true,
+        "motion_active": false,
+        "speed": 0.0,
+        "camera": [
+          0.0,
+          64.0,
+          0.0
+        ],
+        "square": [
+          520.0,
+          8.0,
+          8.0,
+          0.0
+        ],
+        "loaded_half_ground": 0.0,
+        "loaded_half_water": 0.0
+      },
+      "next_frame_after_server_stops": {
+        "near_backfill": false,
+        "motion_active": false,
+        "speed": 0.0,
+        "camera": [
+          0.0,
+          64.0,
+          0.0
+        ],
+        "square": [
+          520.0,
+          8.0,
+          8.0,
+          1.0
+        ],
+        "loaded_half_ground": 512.0,
+        "loaded_half_water": 0.0
+      },
+      "slow_latch_after_server_starts": {
+        "near_backfill": false,
+        "motion_active": true,
+        "speed": 0.0,
+        "camera": [
+          0.0,
+          64.0,
+          0.0
+        ],
+        "square": [
+          520.0,
+          8.0,
+          8.0,
+          1.0
+        ],
+        "loaded_half_ground": 512.0,
+        "loaded_half_water": 0.0
+      },
+      "next_frame_after_server_starts": {
+        "near_backfill": true,
+        "motion_active": true,
+        "speed": 0.0,
+        "camera": [
+          0.0,
+          64.0,
+          0.0
+        ],
+        "square": [
+          520.0,
+          8.0,
+          8.0,
+          0.0
+        ],
+        "loaded_half_ground": 0.0,
+        "loaded_half_water": 0.0
+      },
+      "world_reset": {
+        "near_backfill": false,
+        "motion_active": false,
+        "speed": 0.0,
+        "camera": [
+          10000.0,
+          64.0,
+          -10000.0
+        ],
+        "square": [
+          520.0,
+          8.0,
+          8.0,
+          1.0
+        ],
+        "loaded_half_ground": 512.0,
+        "loaded_half_water": 0.0
+      },
+      "camera_entity_reset": {
+        "near_backfill": false,
+        "motion_active": false,
+        "speed": 0.0,
+        "camera": [
+          10000.0,
+          64.0,
+          -10000.0
+        ],
+        "square": [
+          520.0,
+          8.0,
+          8.0,
+          1.0
+        ],
+        "loaded_half_ground": 512.0,
+        "loaded_half_water": 0.0
+      }
+    },
+    "kind": "actual_near_flight_state_and_extracted_Mesh_routing",
+    "baseline_mesh_routing": false,
+    "scope": "real_motion_class_and_actual_tick_latch_predicate_uniform_reset_statements_with_narrow_environment_fixtures",
+    "routing_invariants": {
+      "tick_uses_real_motion_update": true,
+      "only_tick_updates_motion": true,
+      "motion_update_is_before_ten_tick_ring_gate": true,
+      "only_primary_render_latches_mode": true,
+      "render_latches_after_camera_before_square": true,
+      "composite_does_not_relatch_or_resample": true,
+      "square_uses_shared_predicate": true,
+      "prime_uses_shared_predicate": true,
+      "forget_resets_motion_and_frame": true
+    },
+    "source_sha256": {
+      "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundMesh.java": "ff0b551ce1c16af20fd6ab8e7fddab39c727dfae8a4b9ac823e87c437f5eba45",
+      "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundNearBackfill.java": "06cb44764b4aae62e2eafa017d00eeec99c140b20082fba25f5223455fa237a9"
+    },
+    "extracted_routing_sha256": "1bbec16364c97f5fd1137e9559b7ac3371cec4758b6f716284c868c3411c8d44"
+  },
+  "baseline": {
+    "checks": 53,
+    "failed_checks": 18,
+    "failures": [
+      "fast_horizontal frame mode",
+      "fast_horizontal square mode",
+      "fast_horizontal ground prime mode",
+      "slow_hold frame mode",
+      "slow_hold square mode",
+      "slow_hold ground prime mode",
+      "fast_vertical frame mode",
+      "fast_vertical square mode",
+      "fast_vertical ground prime mode",
+      "server_fast frame mode",
+      "server_fast square mode",
+      "server_fast ground prime mode",
+      "fast_latch_after_server_stops frame mode",
+      "fast_latch_after_server_stops square mode",
+      "fast_latch_after_server_stops ground prime mode",
+      "next_frame_after_server_starts frame mode",
+      "next_frame_after_server_starts square mode",
+      "next_frame_after_server_starts ground prime mode"
+    ],
+    "cases": {
+      "slow_initial": {
+        "near_backfill": false,
+        "motion_active": false,
+        "speed": 0.0,
+        "camera": [
+          0.0,
+          64.0,
+          0.0
+        ],
+        "square": [
+          520.0,
+          8.0,
+          8.0,
+          1.0
+        ],
+        "loaded_half_ground": 512.0,
+        "loaded_half_water": 0.0
+      },
+      "configured_off": {
+        "near_backfill": false,
+        "motion_active": false,
+        "speed": 0.0,
+        "camera": [
+          0.0,
+          64.0,
+          0.0
+        ],
+        "square": [
+          520.0,
+          8.0,
+          8.0,
+          0.0
+        ],
+        "loaded_half_ground": 0.0,
+        "loaded_half_water": 0.0
+      },
+      "fast_horizontal": {
+        "near_backfill": false,
+        "motion_active": false,
+        "speed": 0.0,
+        "camera": [
+          0.65,
+          64.0,
+          0.0
+        ],
+        "square": [
+          520.0,
+          7.35,
+          8.0,
+          1.0
+        ],
+        "loaded_half_ground": 512.0,
+        "loaded_half_water": 0.0
+      },
+      "slow_hold": {
+        "near_backfill": false,
+        "motion_active": false,
+        "speed": 0.0,
+        "camera": [
+          0.65,
+          64.0,
+          0.0
+        ],
+        "square": [
+          520.0,
+          7.35,
+          8.0,
+          1.0
+        ],
+        "loaded_half_ground": 512.0,
+        "loaded_half_water": 0.0
+      },
+      "stopped_after_hold": {
+        "near_backfill": false,
+        "motion_active": false,
+        "speed": 0.0,
+        "camera": [
+          0.65,
+          64.0,
+          0.0
+        ],
+        "square": [
+          520.0,
+          7.35,
+          8.0,
+          1.0
+        ],
+        "loaded_half_ground": 512.0,
+        "loaded_half_water": 0.0
+      },
+      "fast_vertical": {
+        "near_backfill": false,
+        "motion_active": false,
+        "speed": 0.0,
+        "camera": [
+          0.0,
+          64.65,
+          0.0
+        ],
+        "square": [
+          520.0,
+          8.0,
+          8.0,
+          1.0
+        ],
+        "loaded_half_ground": 512.0,
+        "loaded_half_water": 0.0
+      },
+      "server_fast": {
+        "near_backfill": false,
+        "motion_active": false,
+        "speed": 0.0,
+        "camera": [
+          0.0,
+          64.0,
+          0.0
+        ],
+        "square": [
+          520.0,
+          8.0,
+          8.0,
+          1.0
+        ],
+        "loaded_half_ground": 512.0,
+        "loaded_half_water": 0.0
+      },
+      "fast_latch_after_server_stops": {
+        "near_backfill": false,
+        "motion_active": false,
+        "speed": 0.0,
+        "camera": [
+          0.0,
+          64.0,
+          0.0
+        ],
+        "square": [
+          520.0,
+          8.0,
+          8.0,
+          1.0
+        ],
+        "loaded_half_ground": 512.0,
+        "loaded_half_water": 0.0
+      },
+      "next_frame_after_server_stops": {
+        "near_backfill": false,
+        "motion_active": false,
+        "speed": 0.0,
+        "camera": [
+          0.0,
+          64.0,
+          0.0
+        ],
+        "square": [
+          520.0,
+          8.0,
+          8.0,
+          1.0
+        ],
+        "loaded_half_ground": 512.0,
+        "loaded_half_water": 0.0
+      },
+      "slow_latch_after_server_starts": {
+        "near_backfill": false,
+        "motion_active": false,
+        "speed": 0.0,
+        "camera": [
+          0.0,
+          64.0,
+          0.0
+        ],
+        "square": [
+          520.0,
+          8.0,
+          8.0,
+          1.0
+        ],
+        "loaded_half_ground": 512.0,
+        "loaded_half_water": 0.0
+      },
+      "next_frame_after_server_starts": {
+        "near_backfill": false,
+        "motion_active": false,
+        "speed": 0.0,
+        "camera": [
+          0.0,
+          64.0,
+          0.0
+        ],
+        "square": [
+          520.0,
+          8.0,
+          8.0,
+          1.0
+        ],
+        "loaded_half_ground": 512.0,
+        "loaded_half_water": 0.0
+      },
+      "world_reset": {
+        "near_backfill": false,
+        "motion_active": false,
+        "speed": 0.0,
+        "camera": [
+          10000.0,
+          64.0,
+          -10000.0
+        ],
+        "square": [
+          520.0,
+          8.0,
+          8.0,
+          1.0
+        ],
+        "loaded_half_ground": 512.0,
+        "loaded_half_water": 0.0
+      },
+      "camera_entity_reset": {
+        "near_backfill": false,
+        "motion_active": false,
+        "speed": 0.0,
+        "camera": [
+          10000.0,
+          64.0,
+          -10000.0
+        ],
+        "square": [
+          520.0,
+          8.0,
+          8.0,
+          1.0
+        ],
+        "loaded_half_ground": 512.0,
+        "loaded_half_water": 0.0
+      }
+    },
+    "kind": "actual_near_flight_state_and_extracted_Mesh_routing",
+    "baseline_mesh_routing": true,
+    "scope": "real_motion_class_and_actual_tick_latch_predicate_uniform_reset_statements_with_narrow_environment_fixtures",
+    "routing_invariants": {
+      "tick_uses_real_motion_update": false,
+      "only_tick_updates_motion": false,
+      "motion_update_is_before_ten_tick_ring_gate": false,
+      "only_primary_render_latches_mode": false,
+      "render_latches_after_camera_before_square": false,
+      "composite_does_not_relatch_or_resample": true,
+      "square_uses_shared_predicate": false,
+      "prime_uses_shared_predicate": false,
+      "forget_resets_motion_and_frame": false
+    },
+    "source_sha256": {
+      "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundMesh.java": "3f827c733fce274fb3498ce03a13e000975f3350507af8ebc29cb52cb8938237",
+      "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundNearBackfill.java": "06cb44764b4aae62e2eafa017d00eeec99c140b20082fba25f5223455fa237a9"
+    },
+    "extracted_routing_sha256": "b54969fb7d1c4e7500303c22b8b4e06e989c706d9e30a27ab58dab22aea2e391",
+    "baseline_ref": "HEAD",
+    "baseline_commit": "31212c16da85e7d28b8cf23a0ebfbd655d03b592",
+    "comparison_scope": "only_Mesh_routing_is_replaced_by_committed_old_source;_current_motion_class_is_present_but_old_routing_has_no_update_hook"
+  },
+  "candidate_gpu": {
+    "kind": "near_flight_actual_Java_to_real_GL_acceptance",
+    "scope": "actual_motion_and_Mesh_routing_emit_uniforms_for_complete_production_shaders;_coverage_geometry_is_controlled_fixture",
+    "baseline_mesh_routing": false,
+    "java_wiring_checks": 53,
+    "java_wiring_failed_checks": 0,
+    "java_source_sha256": {
+      "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundMesh.java": "ff0b551ce1c16af20fd6ab8e7fddab39c727dfae8a4b9ac823e87c437f5eba45",
+      "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundNearBackfill.java": "06cb44764b4aae62e2eafa017d00eeec99c140b20082fba25f5223455fa237a9"
+    },
+    "near_coverage_producer": {
+      "checks": 159,
+      "passed": 159,
+      "failed": 0,
+      "gpu_fixture_rectangles": [
+        -496,
+        0,
+        16,
+        0,
+        0,
+        16,
+        384,
+        0,
+        16,
+        512,
+        0,
+        16
+      ],
+      "scope": "production_near_sampler_atlas_and_access_interfaces_Java17_language_with_stateful_MC_Forge_Mixin_boundary_fixtures",
+      "production_sha256": {
+        "DhGroundNearCoverage.java": "3df8c51e2556afa7f4f5591dfdbca3b714c49780177ae97aa1d7323e8f33b435",
+        "DhGroundDhCoverageAtlas.java": "6910fc85f7a19b7d53bd00a1b3e7d2fea49bf03afb5cd4b11051ac6c9c3cd8d1",
+        "LevelRendererTerrainAccess.java": "102bbfe55e4cd25b951506b7f9d29e29bdd3560e8862b5f30e1880e7312531d3",
+        "ViewAreaTerrainAccess.java": "c28308841d1be22ebe3766e85d749e213b983a1ca0e2e8f4efea35e3a7e6dc4f"
+      }
+    },
+    "renderer": "llvmpipe (LLVM 19.1.7, 256 bits)",
+    "version": "4.5 (Core Profile) Mesa 25.0.7-2+deb13u1",
+    "tests": [
+      {
+        "name": "slow_initial_unknown_near_ground",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "slow_initial",
+        "coverage_fixture_source": "none",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "slow_initial_unknown_near_water",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "slow_initial",
+        "coverage_fixture_source": "none",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "configured_off_unknown_near_ground",
+        "passed": true,
+        "expected_alpha": 1.0,
+        "actual_alpha": 1.0,
+        "policy_case": "configured_off",
+        "coverage_fixture_source": "none",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "configured_off_unknown_near_water",
+        "passed": true,
+        "expected_alpha": 1.0,
+        "actual_alpha": 1.0,
+        "policy_case": "configured_off",
+        "coverage_fixture_source": "none",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "fast_horizontal_unknown_near_ground",
+        "passed": true,
+        "expected_alpha": 1.0,
+        "actual_alpha": 1.0,
+        "policy_case": "fast_horizontal",
+        "coverage_fixture_source": "none",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "fast_horizontal_unknown_near_water",
+        "passed": true,
+        "expected_alpha": 1.0,
+        "actual_alpha": 1.0,
+        "policy_case": "fast_horizontal",
+        "coverage_fixture_source": "none",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "fast_vertical_unknown_near_ground",
+        "passed": true,
+        "expected_alpha": 1.0,
+        "actual_alpha": 1.0,
+        "policy_case": "fast_vertical",
+        "coverage_fixture_source": "none",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "fast_vertical_unknown_near_water",
+        "passed": true,
+        "expected_alpha": 1.0,
+        "actual_alpha": 1.0,
+        "policy_case": "fast_vertical",
+        "coverage_fixture_source": "none",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "server_fast_unknown_near_ground",
+        "passed": true,
+        "expected_alpha": 1.0,
+        "actual_alpha": 1.0,
+        "policy_case": "server_fast",
+        "coverage_fixture_source": "none",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "server_fast_unknown_near_water",
+        "passed": true,
+        "expected_alpha": 1.0,
+        "actual_alpha": 1.0,
+        "policy_case": "server_fast",
+        "coverage_fixture_source": "none",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "slow_hold_unknown_near_ground",
+        "passed": true,
+        "expected_alpha": 1.0,
+        "actual_alpha": 1.0,
+        "policy_case": "slow_hold",
+        "coverage_fixture_source": "none",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "slow_hold_unknown_near_water",
+        "passed": true,
+        "expected_alpha": 1.0,
+        "actual_alpha": 1.0,
+        "policy_case": "slow_hold",
+        "coverage_fixture_source": "none",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "stopped_after_hold_unknown_near_ground",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "stopped_after_hold",
+        "coverage_fixture_source": "none",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "stopped_after_hold_unknown_near_water",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "stopped_after_hold",
+        "coverage_fixture_source": "none",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "fast_latch_after_server_stops_unknown_near_ground",
+        "passed": true,
+        "expected_alpha": 1.0,
+        "actual_alpha": 1.0,
+        "policy_case": "fast_latch_after_server_stops",
+        "coverage_fixture_source": "none",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "fast_latch_after_server_stops_unknown_near_water",
+        "passed": true,
+        "expected_alpha": 1.0,
+        "actual_alpha": 1.0,
+        "policy_case": "fast_latch_after_server_stops",
+        "coverage_fixture_source": "none",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "next_frame_after_server_stops_unknown_near_ground",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "next_frame_after_server_stops",
+        "coverage_fixture_source": "none",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "next_frame_after_server_stops_unknown_near_water",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "next_frame_after_server_stops",
+        "coverage_fixture_source": "none",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "slow_latch_after_server_starts_unknown_near_ground",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "slow_latch_after_server_starts",
+        "coverage_fixture_source": "none",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "slow_latch_after_server_starts_unknown_near_water",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "slow_latch_after_server_starts",
+        "coverage_fixture_source": "none",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "next_frame_after_server_starts_unknown_near_ground",
+        "passed": true,
+        "expected_alpha": 1.0,
+        "actual_alpha": 1.0,
+        "policy_case": "next_frame_after_server_starts",
+        "coverage_fixture_source": "none",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "next_frame_after_server_starts_unknown_near_water",
+        "passed": true,
+        "expected_alpha": 1.0,
+        "actual_alpha": 1.0,
+        "policy_case": "next_frame_after_server_starts",
+        "coverage_fixture_source": "none",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "world_reset_unknown_near_ground",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "world_reset",
+        "coverage_fixture_source": "none",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "world_reset_unknown_near_water",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "world_reset",
+        "coverage_fixture_source": "none",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "camera_entity_reset_unknown_near_ground",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "camera_entity_reset",
+        "coverage_fixture_source": "none",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "camera_entity_reset_unknown_near_water",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "camera_entity_reset",
+        "coverage_fixture_source": "none",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "slow_initial_actual_vanilla_atlas_inside_16_hides_old_hill",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "slow_initial",
+        "coverage_fixture_source": "vanilla_ground",
+        "route": "composite",
+        "coverage_from_production_near_sampler": true
+      },
+      {
+        "name": "slow_initial_actual_vanilla_atlas_outer_24_hides_old_hill",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "slow_initial",
+        "coverage_fixture_source": "vanilla_ground",
+        "route": "composite",
+        "coverage_from_production_near_sampler": true
+      },
+      {
+        "name": "slow_initial_actual_vanilla_atlas_outer_negative_31_hides_old_hill",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "slow_initial",
+        "coverage_fixture_source": "vanilla_ground",
+        "route": "composite",
+        "coverage_from_production_near_sampler": true
+      },
+      {
+        "name": "slow_initial_actual_vanilla_atlas_outer_positive_32_hides_old_hill",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "slow_initial",
+        "coverage_fixture_source": "vanilla_ground",
+        "route": "composite",
+        "coverage_from_production_near_sampler": true
+      },
+      {
+        "name": "slow_initial_actual_DH_atlas_hides_old_hill",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "slow_initial",
+        "coverage_fixture_source": "DH_ground",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "fast_horizontal_actual_vanilla_atlas_inside_16_hides_old_hill",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "fast_horizontal",
+        "coverage_fixture_source": "vanilla_ground",
+        "route": "composite",
+        "coverage_from_production_near_sampler": true
+      },
+      {
+        "name": "fast_horizontal_actual_vanilla_atlas_outer_24_hides_old_hill",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "fast_horizontal",
+        "coverage_fixture_source": "vanilla_ground",
+        "route": "composite",
+        "coverage_from_production_near_sampler": true
+      },
+      {
+        "name": "fast_horizontal_actual_vanilla_atlas_outer_negative_31_hides_old_hill",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "fast_horizontal",
+        "coverage_fixture_source": "vanilla_ground",
+        "route": "composite",
+        "coverage_from_production_near_sampler": true
+      },
+      {
+        "name": "fast_horizontal_actual_vanilla_atlas_outer_positive_32_hides_old_hill",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "fast_horizontal",
+        "coverage_fixture_source": "vanilla_ground",
+        "route": "composite",
+        "coverage_from_production_near_sampler": true
+      },
+      {
+        "name": "fast_horizontal_actual_DH_atlas_hides_old_hill",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "fast_horizontal",
+        "coverage_fixture_source": "DH_ground",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "fast_actual_vanilla_atlas_does_not_claim_missing_neighbor",
+        "passed": true,
+        "expected_alpha": 1.0,
+        "actual_alpha": 1.0,
+        "policy_case": "fast_horizontal",
+        "coverage_fixture_source": "vanilla_ground",
+        "route": "composite",
+        "coverage_from_production_near_sampler": true
+      },
+      {
+        "name": "actual_near_sampler_unloaded_column_remains_unowned",
+        "passed": true,
+        "expected_alpha": 1.0,
+        "actual_alpha": 1.0,
+        "policy_case": "configured_off",
+        "coverage_fixture_source": "vanilla_ground",
+        "route": "composite",
+        "coverage_from_production_near_sampler": true
+      },
+      {
+        "name": "fast_actual_DH_atlas_does_not_claim_missing_neighbor",
+        "passed": true,
+        "expected_alpha": 1.0,
+        "actual_alpha": 1.0,
+        "policy_case": "fast_horizontal",
+        "coverage_fixture_source": "DH_ground",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "unavailable_capture_is_distinct_from_valid_empty_atlas",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "fast_horizontal",
+        "coverage_fixture_source": "none",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "fast_negative_owned_atlas_column_still_hidden",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "fast_horizontal",
+        "coverage_fixture_source": "atlas_boundary_fixture",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "fast_negative_atlas_column_upper_boundary_is_unowned",
+        "passed": true,
+        "expected_alpha": 1.0,
+        "actual_alpha": 1.0,
+        "policy_case": "fast_horizontal",
+        "coverage_fixture_source": "atlas_boundary_fixture",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "fast_outer_32_atlas_last_interior_is_hidden",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "fast_horizontal",
+        "coverage_fixture_source": "atlas_boundary_fixture",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "fast_fixture_extent_at_32_is_unowned",
+        "passed": true,
+        "expected_alpha": 1.0,
+        "actual_alpha": 1.0,
+        "policy_case": "fast_horizontal",
+        "coverage_fixture_source": "atlas_boundary_fixture",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "slow_square_last_interior_point_stays_hidden",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "slow_initial",
+        "coverage_fixture_source": "none",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "slow_square_half_open_outer_boundary_stays_visible",
+        "passed": true,
+        "expected_alpha": 1.0,
+        "actual_alpha": 1.0,
+        "policy_case": "slow_initial",
+        "coverage_fixture_source": "none",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "near_failure_composite_ground_inside_held",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "configured_off",
+        "coverage_fixture_source": "near_lookup_failure",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "near_failure_composite_ground_outside_kept",
+        "passed": true,
+        "expected_alpha": 1.0,
+        "actual_alpha": 1.0,
+        "policy_case": "configured_off",
+        "coverage_fixture_source": "near_lookup_failure",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "near_failure_composite_ground_valid_DH_outside_still_owns",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "configured_off",
+        "coverage_fixture_source": "near_lookup_failure_plus_valid_DH",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "near_failure_composite_ground_DH_missing_neighbor_still_draws",
+        "passed": true,
+        "expected_alpha": 1.0,
+        "actual_alpha": 1.0,
+        "policy_case": "configured_off",
+        "coverage_fixture_source": "near_lookup_failure_plus_valid_DH",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "near_failure_composite_water_inside_held",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "configured_off",
+        "coverage_fixture_source": "near_lookup_failure",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "near_failure_composite_water_outside_kept",
+        "passed": true,
+        "expected_alpha": 1.0,
+        "actual_alpha": 1.0,
+        "policy_case": "configured_off",
+        "coverage_fixture_source": "near_lookup_failure",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "near_failure_composite_water_valid_DH_outside_still_owns",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "configured_off",
+        "coverage_fixture_source": "near_lookup_failure_plus_valid_DH",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "near_failure_composite_water_DH_missing_neighbor_still_draws",
+        "passed": true,
+        "expected_alpha": 1.0,
+        "actual_alpha": 1.0,
+        "policy_case": "configured_off",
+        "coverage_fixture_source": "near_lookup_failure_plus_valid_DH",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "near_failure_legacy_ground_inside_held",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "configured_off",
+        "coverage_fixture_source": "near_lookup_failure",
+        "route": "legacy",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "near_failure_legacy_ground_outside_kept",
+        "passed": true,
+        "expected_alpha": 1.0,
+        "actual_alpha": 1.0,
+        "policy_case": "configured_off",
+        "coverage_fixture_source": "near_lookup_failure",
+        "route": "legacy",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "near_failure_legacy_ground_valid_DH_outside_still_owns",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "configured_off",
+        "coverage_fixture_source": "near_lookup_failure_plus_valid_DH",
+        "route": "legacy",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "near_failure_legacy_ground_DH_missing_neighbor_still_draws",
+        "passed": true,
+        "expected_alpha": 1.0,
+        "actual_alpha": 1.0,
+        "policy_case": "configured_off",
+        "coverage_fixture_source": "near_lookup_failure_plus_valid_DH",
+        "route": "legacy",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "near_failure_legacy_water_inside_held",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "configured_off",
+        "coverage_fixture_source": "near_lookup_failure",
+        "route": "legacy",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "near_failure_legacy_water_outside_kept",
+        "passed": true,
+        "expected_alpha": 1.0,
+        "actual_alpha": 1.0,
+        "policy_case": "configured_off",
+        "coverage_fixture_source": "near_lookup_failure",
+        "route": "legacy",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "near_failure_legacy_water_valid_DH_outside_still_owns",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "configured_off",
+        "coverage_fixture_source": "near_lookup_failure_plus_valid_DH",
+        "route": "legacy",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "near_failure_legacy_water_DH_missing_neighbor_still_draws",
+        "passed": true,
+        "expected_alpha": 1.0,
+        "actual_alpha": 1.0,
+        "policy_case": "configured_off",
+        "coverage_fixture_source": "near_lookup_failure_plus_valid_DH",
+        "route": "legacy",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "near_failure_pack_ground_inside_held",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "configured_off",
+        "coverage_fixture_source": "near_lookup_failure",
+        "route": "pack",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "near_failure_pack_ground_outside_kept",
+        "passed": true,
+        "expected_alpha": 1.0,
+        "actual_alpha": 1.0,
+        "policy_case": "configured_off",
+        "coverage_fixture_source": "near_lookup_failure",
+        "route": "pack",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "near_failure_pack_ground_valid_DH_outside_still_owns",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "configured_off",
+        "coverage_fixture_source": "near_lookup_failure_plus_valid_DH",
+        "route": "pack",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "near_failure_pack_ground_DH_missing_neighbor_still_draws",
+        "passed": true,
+        "expected_alpha": 1.0,
+        "actual_alpha": 1.0,
+        "policy_case": "configured_off",
+        "coverage_fixture_source": "near_lookup_failure_plus_valid_DH",
+        "route": "pack",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "near_failure_pack_water_inside_held",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "configured_off",
+        "coverage_fixture_source": "near_lookup_failure",
+        "route": "pack",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "near_failure_pack_water_outside_kept",
+        "passed": true,
+        "expected_alpha": 1.0,
+        "actual_alpha": 1.0,
+        "policy_case": "configured_off",
+        "coverage_fixture_source": "near_lookup_failure",
+        "route": "pack",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "near_failure_pack_water_valid_DH_outside_still_owns",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "configured_off",
+        "coverage_fixture_source": "near_lookup_failure_plus_valid_DH",
+        "route": "pack",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "near_failure_pack_water_DH_missing_neighbor_still_draws",
+        "passed": true,
+        "expected_alpha": 1.0,
+        "actual_alpha": 1.0,
+        "policy_case": "configured_off",
+        "coverage_fixture_source": "near_lookup_failure_plus_valid_DH",
+        "route": "pack",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "near_failure_ground_negative_minimum_inclusive",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "configured_off",
+        "coverage_fixture_source": "near_lookup_failure",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "near_failure_ground_negative_x_minimum_minus_epsilon",
+        "passed": true,
+        "expected_alpha": 1.0,
+        "actual_alpha": 1.0,
+        "policy_case": "configured_off",
+        "coverage_fixture_source": "near_lookup_failure",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "near_failure_ground_negative_z_minimum_minus_epsilon",
+        "passed": true,
+        "expected_alpha": 1.0,
+        "actual_alpha": 1.0,
+        "policy_case": "configured_off",
+        "coverage_fixture_source": "near_lookup_failure",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "near_failure_ground_last_interior_corner",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "configured_off",
+        "coverage_fixture_source": "near_lookup_failure",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "near_failure_ground_x_maximum_exclusive",
+        "passed": true,
+        "expected_alpha": 1.0,
+        "actual_alpha": 1.0,
+        "policy_case": "configured_off",
+        "coverage_fixture_source": "near_lookup_failure",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "near_failure_ground_z_maximum_exclusive",
+        "passed": true,
+        "expected_alpha": 1.0,
+        "actual_alpha": 1.0,
+        "policy_case": "configured_off",
+        "coverage_fixture_source": "near_lookup_failure",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "near_failure_ground_no_DH_inside_held",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "configured_off",
+        "coverage_fixture_source": "near_lookup_failure",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "near_failure_ground_no_DH_outside_kept",
+        "passed": true,
+        "expected_alpha": 1.0,
+        "actual_alpha": 1.0,
+        "policy_case": "configured_off",
+        "coverage_fixture_source": "near_lookup_failure",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "near_failure_water_negative_minimum_inclusive",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "configured_off",
+        "coverage_fixture_source": "near_lookup_failure",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "near_failure_water_negative_x_minimum_minus_epsilon",
+        "passed": true,
+        "expected_alpha": 1.0,
+        "actual_alpha": 1.0,
+        "policy_case": "configured_off",
+        "coverage_fixture_source": "near_lookup_failure",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "near_failure_water_negative_z_minimum_minus_epsilon",
+        "passed": true,
+        "expected_alpha": 1.0,
+        "actual_alpha": 1.0,
+        "policy_case": "configured_off",
+        "coverage_fixture_source": "near_lookup_failure",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "near_failure_water_last_interior_corner",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "configured_off",
+        "coverage_fixture_source": "near_lookup_failure",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "near_failure_water_x_maximum_exclusive",
+        "passed": true,
+        "expected_alpha": 1.0,
+        "actual_alpha": 1.0,
+        "policy_case": "configured_off",
+        "coverage_fixture_source": "near_lookup_failure",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "near_failure_water_z_maximum_exclusive",
+        "passed": true,
+        "expected_alpha": 1.0,
+        "actual_alpha": 1.0,
+        "policy_case": "configured_off",
+        "coverage_fixture_source": "near_lookup_failure",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "near_failure_water_no_DH_inside_held",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "configured_off",
+        "coverage_fixture_source": "near_lookup_failure",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "near_failure_water_no_DH_outside_kept",
+        "passed": true,
+        "expected_alpha": 1.0,
+        "actual_alpha": 1.0,
+        "policy_case": "configured_off",
+        "coverage_fixture_source": "near_lookup_failure",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "fast_sky_has_no_fabricated_column_owner",
+        "passed": true,
+        "center_alpha": 1.0,
+        "minimum_neighbor_alpha": 1.0,
+        "center_primed_depth": 1.0
+      },
+      {
+        "name": "fast_near_object_occludes_only_its_own_pixel",
+        "passed": true,
+        "center_alpha": 0.0,
+        "minimum_neighbor_alpha": 1.0,
+        "center_primed_depth": 0.9898548722267151
+      },
+      {
+        "name": "fast_aircraft_pixel_does_not_erase_nearer_terrain",
+        "passed": true,
+        "center_alpha": 1.0,
+        "minimum_neighbor_alpha": 1.0,
+        "center_primed_depth": 0.9898548722267151
+      }
+    ],
+    "old_route_control": {
+      "name": "old_loaded_radius_zero_still_rejects_foreground_after_square_disabled",
+      "center_primed_depth": 0.0,
+      "foreground_alpha": 0.0
+    },
+    "passed": 89,
+    "failed": 0,
+    "historical_bit_contract": {
+      "tests": [
+        {
+          "name": "historical_bit_negative_column",
+          "passed": true,
+          "expected_alpha": 0.0,
+          "actual_alpha": 0.0,
+          "policy_case": "server_fast",
+          "coverage_fixture_source": "historical_legacy_bits",
+          "route": "composite",
+          "coverage_from_production_near_sampler": false
+        },
+        {
+          "name": "historical_bit_negative_boundary",
+          "passed": true,
+          "expected_alpha": 1.0,
+          "actual_alpha": 1.0,
+          "policy_case": "server_fast",
+          "coverage_fixture_source": "historical_legacy_bits",
+          "route": "composite",
+          "coverage_from_production_near_sampler": false
+        },
+        {
+          "name": "historical_bit31_last_row",
+          "passed": true,
+          "expected_alpha": 0.0,
+          "actual_alpha": 0.0,
+          "policy_case": "server_fast",
+          "coverage_fixture_source": "historical_legacy_bits",
+          "route": "composite",
+          "coverage_from_production_near_sampler": false
+        },
+        {
+          "name": "historical_bit_outer_boundary",
+          "passed": true,
+          "expected_alpha": 1.0,
+          "actual_alpha": 1.0,
+          "policy_case": "server_fast",
+          "coverage_fixture_source": "historical_legacy_bits",
+          "route": "composite",
+          "coverage_from_production_near_sampler": false
+        }
+      ],
+      "passed": 4,
+      "failed": 0
+    },
+    "source_sha256": {
+      "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundComposite.java": "aa64a54255167e3e0055aee9d060c7c20418543e1b4b8c191acb92be5d70282d",
+      "src/main/resources/assets/radaraddon/shaders/include/far_cover.glsl": "9d29245a0dd27b8eccfd76463625390fcd76a87ef2a5b1d7cf3b58a5a19132ed",
+      "src/main/resources/assets/radaraddon/shaders/core/far_mesh.fsh": "b321b16297806a37fb5d5491ae9d2f6ee7a8bc8e40dbbbc7dd1d7e0e8af5998d"
+    }
+  },
+  "baseline_wiring_gpu": {
+    "kind": "near_flight_actual_Java_to_real_GL_acceptance",
+    "scope": "actual_motion_and_Mesh_routing_emit_uniforms_for_complete_production_shaders;_coverage_geometry_is_controlled_fixture",
+    "baseline_mesh_routing": true,
+    "java_wiring_checks": 53,
+    "java_wiring_failed_checks": 18,
+    "java_source_sha256": {
+      "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundMesh.java": "3f827c733fce274fb3498ce03a13e000975f3350507af8ebc29cb52cb8938237",
+      "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundNearBackfill.java": "06cb44764b4aae62e2eafa017d00eeec99c140b20082fba25f5223455fa237a9"
+    },
+    "near_coverage_producer": {
+      "checks": 159,
+      "passed": 159,
+      "failed": 0,
+      "gpu_fixture_rectangles": [
+        -496,
+        0,
+        16,
+        0,
+        0,
+        16,
+        384,
+        0,
+        16,
+        512,
+        0,
+        16
+      ],
+      "scope": "production_near_sampler_atlas_and_access_interfaces_Java17_language_with_stateful_MC_Forge_Mixin_boundary_fixtures",
+      "production_sha256": {
+        "DhGroundNearCoverage.java": "3df8c51e2556afa7f4f5591dfdbca3b714c49780177ae97aa1d7323e8f33b435",
+        "DhGroundDhCoverageAtlas.java": "6910fc85f7a19b7d53bd00a1b3e7d2fea49bf03afb5cd4b11051ac6c9c3cd8d1",
+        "LevelRendererTerrainAccess.java": "102bbfe55e4cd25b951506b7f9d29e29bdd3560e8862b5f30e1880e7312531d3",
+        "ViewAreaTerrainAccess.java": "c28308841d1be22ebe3766e85d749e213b983a1ca0e2e8f4efea35e3a7e6dc4f"
+      }
+    },
+    "renderer": "llvmpipe (LLVM 19.1.7, 256 bits)",
+    "version": "4.5 (Core Profile) Mesa 25.0.7-2+deb13u1",
+    "tests": [
+      {
+        "name": "slow_initial_unknown_near_ground",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "slow_initial",
+        "coverage_fixture_source": "none",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "slow_initial_unknown_near_water",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "slow_initial",
+        "coverage_fixture_source": "none",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "configured_off_unknown_near_ground",
+        "passed": true,
+        "expected_alpha": 1.0,
+        "actual_alpha": 1.0,
+        "policy_case": "configured_off",
+        "coverage_fixture_source": "none",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "configured_off_unknown_near_water",
+        "passed": true,
+        "expected_alpha": 1.0,
+        "actual_alpha": 1.0,
+        "policy_case": "configured_off",
+        "coverage_fixture_source": "none",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "fast_horizontal_unknown_near_ground",
+        "passed": false,
+        "expected_alpha": 1.0,
+        "actual_alpha": 0.0,
+        "policy_case": "fast_horizontal",
+        "coverage_fixture_source": "none",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "fast_horizontal_unknown_near_water",
+        "passed": false,
+        "expected_alpha": 1.0,
+        "actual_alpha": 0.0,
+        "policy_case": "fast_horizontal",
+        "coverage_fixture_source": "none",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "fast_vertical_unknown_near_ground",
+        "passed": false,
+        "expected_alpha": 1.0,
+        "actual_alpha": 0.0,
+        "policy_case": "fast_vertical",
+        "coverage_fixture_source": "none",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "fast_vertical_unknown_near_water",
+        "passed": false,
+        "expected_alpha": 1.0,
+        "actual_alpha": 0.0,
+        "policy_case": "fast_vertical",
+        "coverage_fixture_source": "none",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "server_fast_unknown_near_ground",
+        "passed": false,
+        "expected_alpha": 1.0,
+        "actual_alpha": 0.0,
+        "policy_case": "server_fast",
+        "coverage_fixture_source": "none",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "server_fast_unknown_near_water",
+        "passed": false,
+        "expected_alpha": 1.0,
+        "actual_alpha": 0.0,
+        "policy_case": "server_fast",
+        "coverage_fixture_source": "none",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "slow_hold_unknown_near_ground",
+        "passed": false,
+        "expected_alpha": 1.0,
+        "actual_alpha": 0.0,
+        "policy_case": "slow_hold",
+        "coverage_fixture_source": "none",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "slow_hold_unknown_near_water",
+        "passed": false,
+        "expected_alpha": 1.0,
+        "actual_alpha": 0.0,
+        "policy_case": "slow_hold",
+        "coverage_fixture_source": "none",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "stopped_after_hold_unknown_near_ground",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "stopped_after_hold",
+        "coverage_fixture_source": "none",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "stopped_after_hold_unknown_near_water",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "stopped_after_hold",
+        "coverage_fixture_source": "none",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "fast_latch_after_server_stops_unknown_near_ground",
+        "passed": false,
+        "expected_alpha": 1.0,
+        "actual_alpha": 0.0,
+        "policy_case": "fast_latch_after_server_stops",
+        "coverage_fixture_source": "none",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "fast_latch_after_server_stops_unknown_near_water",
+        "passed": false,
+        "expected_alpha": 1.0,
+        "actual_alpha": 0.0,
+        "policy_case": "fast_latch_after_server_stops",
+        "coverage_fixture_source": "none",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "next_frame_after_server_stops_unknown_near_ground",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "next_frame_after_server_stops",
+        "coverage_fixture_source": "none",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "next_frame_after_server_stops_unknown_near_water",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "next_frame_after_server_stops",
+        "coverage_fixture_source": "none",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "slow_latch_after_server_starts_unknown_near_ground",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "slow_latch_after_server_starts",
+        "coverage_fixture_source": "none",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "slow_latch_after_server_starts_unknown_near_water",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "slow_latch_after_server_starts",
+        "coverage_fixture_source": "none",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "next_frame_after_server_starts_unknown_near_ground",
+        "passed": false,
+        "expected_alpha": 1.0,
+        "actual_alpha": 0.0,
+        "policy_case": "next_frame_after_server_starts",
+        "coverage_fixture_source": "none",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "next_frame_after_server_starts_unknown_near_water",
+        "passed": false,
+        "expected_alpha": 1.0,
+        "actual_alpha": 0.0,
+        "policy_case": "next_frame_after_server_starts",
+        "coverage_fixture_source": "none",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "world_reset_unknown_near_ground",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "world_reset",
+        "coverage_fixture_source": "none",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "world_reset_unknown_near_water",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "world_reset",
+        "coverage_fixture_source": "none",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "camera_entity_reset_unknown_near_ground",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "camera_entity_reset",
+        "coverage_fixture_source": "none",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "camera_entity_reset_unknown_near_water",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "camera_entity_reset",
+        "coverage_fixture_source": "none",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "slow_initial_actual_vanilla_atlas_inside_16_hides_old_hill",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "slow_initial",
+        "coverage_fixture_source": "vanilla_ground",
+        "route": "composite",
+        "coverage_from_production_near_sampler": true
+      },
+      {
+        "name": "slow_initial_actual_vanilla_atlas_outer_24_hides_old_hill",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "slow_initial",
+        "coverage_fixture_source": "vanilla_ground",
+        "route": "composite",
+        "coverage_from_production_near_sampler": true
+      },
+      {
+        "name": "slow_initial_actual_vanilla_atlas_outer_negative_31_hides_old_hill",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "slow_initial",
+        "coverage_fixture_source": "vanilla_ground",
+        "route": "composite",
+        "coverage_from_production_near_sampler": true
+      },
+      {
+        "name": "slow_initial_actual_vanilla_atlas_outer_positive_32_hides_old_hill",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "slow_initial",
+        "coverage_fixture_source": "vanilla_ground",
+        "route": "composite",
+        "coverage_from_production_near_sampler": true
+      },
+      {
+        "name": "slow_initial_actual_DH_atlas_hides_old_hill",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "slow_initial",
+        "coverage_fixture_source": "DH_ground",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "fast_horizontal_actual_vanilla_atlas_inside_16_hides_old_hill",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "fast_horizontal",
+        "coverage_fixture_source": "vanilla_ground",
+        "route": "composite",
+        "coverage_from_production_near_sampler": true
+      },
+      {
+        "name": "fast_horizontal_actual_vanilla_atlas_outer_24_hides_old_hill",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "fast_horizontal",
+        "coverage_fixture_source": "vanilla_ground",
+        "route": "composite",
+        "coverage_from_production_near_sampler": true
+      },
+      {
+        "name": "fast_horizontal_actual_vanilla_atlas_outer_negative_31_hides_old_hill",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "fast_horizontal",
+        "coverage_fixture_source": "vanilla_ground",
+        "route": "composite",
+        "coverage_from_production_near_sampler": true
+      },
+      {
+        "name": "fast_horizontal_actual_vanilla_atlas_outer_positive_32_hides_old_hill",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "fast_horizontal",
+        "coverage_fixture_source": "vanilla_ground",
+        "route": "composite",
+        "coverage_from_production_near_sampler": true
+      },
+      {
+        "name": "fast_horizontal_actual_DH_atlas_hides_old_hill",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "fast_horizontal",
+        "coverage_fixture_source": "DH_ground",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "fast_actual_vanilla_atlas_does_not_claim_missing_neighbor",
+        "passed": false,
+        "expected_alpha": 1.0,
+        "actual_alpha": 0.0,
+        "policy_case": "fast_horizontal",
+        "coverage_fixture_source": "vanilla_ground",
+        "route": "composite",
+        "coverage_from_production_near_sampler": true
+      },
+      {
+        "name": "actual_near_sampler_unloaded_column_remains_unowned",
+        "passed": true,
+        "expected_alpha": 1.0,
+        "actual_alpha": 1.0,
+        "policy_case": "configured_off",
+        "coverage_fixture_source": "vanilla_ground",
+        "route": "composite",
+        "coverage_from_production_near_sampler": true
+      },
+      {
+        "name": "fast_actual_DH_atlas_does_not_claim_missing_neighbor",
+        "passed": false,
+        "expected_alpha": 1.0,
+        "actual_alpha": 0.0,
+        "policy_case": "fast_horizontal",
+        "coverage_fixture_source": "DH_ground",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "unavailable_capture_is_distinct_from_valid_empty_atlas",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "fast_horizontal",
+        "coverage_fixture_source": "none",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "fast_negative_owned_atlas_column_still_hidden",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "fast_horizontal",
+        "coverage_fixture_source": "atlas_boundary_fixture",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "fast_negative_atlas_column_upper_boundary_is_unowned",
+        "passed": false,
+        "expected_alpha": 1.0,
+        "actual_alpha": 0.0,
+        "policy_case": "fast_horizontal",
+        "coverage_fixture_source": "atlas_boundary_fixture",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "fast_outer_32_atlas_last_interior_is_hidden",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "fast_horizontal",
+        "coverage_fixture_source": "atlas_boundary_fixture",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "fast_fixture_extent_at_32_is_unowned",
+        "passed": true,
+        "expected_alpha": 1.0,
+        "actual_alpha": 1.0,
+        "policy_case": "fast_horizontal",
+        "coverage_fixture_source": "atlas_boundary_fixture",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "slow_square_last_interior_point_stays_hidden",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "slow_initial",
+        "coverage_fixture_source": "none",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "slow_square_half_open_outer_boundary_stays_visible",
+        "passed": true,
+        "expected_alpha": 1.0,
+        "actual_alpha": 1.0,
+        "policy_case": "slow_initial",
+        "coverage_fixture_source": "none",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "near_failure_composite_ground_inside_held",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "configured_off",
+        "coverage_fixture_source": "near_lookup_failure",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "near_failure_composite_ground_outside_kept",
+        "passed": true,
+        "expected_alpha": 1.0,
+        "actual_alpha": 1.0,
+        "policy_case": "configured_off",
+        "coverage_fixture_source": "near_lookup_failure",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "near_failure_composite_ground_valid_DH_outside_still_owns",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "configured_off",
+        "coverage_fixture_source": "near_lookup_failure_plus_valid_DH",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "near_failure_composite_ground_DH_missing_neighbor_still_draws",
+        "passed": true,
+        "expected_alpha": 1.0,
+        "actual_alpha": 1.0,
+        "policy_case": "configured_off",
+        "coverage_fixture_source": "near_lookup_failure_plus_valid_DH",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "near_failure_composite_water_inside_held",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "configured_off",
+        "coverage_fixture_source": "near_lookup_failure",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "near_failure_composite_water_outside_kept",
+        "passed": true,
+        "expected_alpha": 1.0,
+        "actual_alpha": 1.0,
+        "policy_case": "configured_off",
+        "coverage_fixture_source": "near_lookup_failure",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "near_failure_composite_water_valid_DH_outside_still_owns",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "configured_off",
+        "coverage_fixture_source": "near_lookup_failure_plus_valid_DH",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "near_failure_composite_water_DH_missing_neighbor_still_draws",
+        "passed": true,
+        "expected_alpha": 1.0,
+        "actual_alpha": 1.0,
+        "policy_case": "configured_off",
+        "coverage_fixture_source": "near_lookup_failure_plus_valid_DH",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "near_failure_legacy_ground_inside_held",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "configured_off",
+        "coverage_fixture_source": "near_lookup_failure",
+        "route": "legacy",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "near_failure_legacy_ground_outside_kept",
+        "passed": true,
+        "expected_alpha": 1.0,
+        "actual_alpha": 1.0,
+        "policy_case": "configured_off",
+        "coverage_fixture_source": "near_lookup_failure",
+        "route": "legacy",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "near_failure_legacy_ground_valid_DH_outside_still_owns",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "configured_off",
+        "coverage_fixture_source": "near_lookup_failure_plus_valid_DH",
+        "route": "legacy",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "near_failure_legacy_ground_DH_missing_neighbor_still_draws",
+        "passed": true,
+        "expected_alpha": 1.0,
+        "actual_alpha": 1.0,
+        "policy_case": "configured_off",
+        "coverage_fixture_source": "near_lookup_failure_plus_valid_DH",
+        "route": "legacy",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "near_failure_legacy_water_inside_held",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "configured_off",
+        "coverage_fixture_source": "near_lookup_failure",
+        "route": "legacy",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "near_failure_legacy_water_outside_kept",
+        "passed": true,
+        "expected_alpha": 1.0,
+        "actual_alpha": 1.0,
+        "policy_case": "configured_off",
+        "coverage_fixture_source": "near_lookup_failure",
+        "route": "legacy",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "near_failure_legacy_water_valid_DH_outside_still_owns",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "configured_off",
+        "coverage_fixture_source": "near_lookup_failure_plus_valid_DH",
+        "route": "legacy",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "near_failure_legacy_water_DH_missing_neighbor_still_draws",
+        "passed": true,
+        "expected_alpha": 1.0,
+        "actual_alpha": 1.0,
+        "policy_case": "configured_off",
+        "coverage_fixture_source": "near_lookup_failure_plus_valid_DH",
+        "route": "legacy",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "near_failure_pack_ground_inside_held",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "configured_off",
+        "coverage_fixture_source": "near_lookup_failure",
+        "route": "pack",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "near_failure_pack_ground_outside_kept",
+        "passed": true,
+        "expected_alpha": 1.0,
+        "actual_alpha": 1.0,
+        "policy_case": "configured_off",
+        "coverage_fixture_source": "near_lookup_failure",
+        "route": "pack",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "near_failure_pack_ground_valid_DH_outside_still_owns",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "configured_off",
+        "coverage_fixture_source": "near_lookup_failure_plus_valid_DH",
+        "route": "pack",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "near_failure_pack_ground_DH_missing_neighbor_still_draws",
+        "passed": true,
+        "expected_alpha": 1.0,
+        "actual_alpha": 1.0,
+        "policy_case": "configured_off",
+        "coverage_fixture_source": "near_lookup_failure_plus_valid_DH",
+        "route": "pack",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "near_failure_pack_water_inside_held",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "configured_off",
+        "coverage_fixture_source": "near_lookup_failure",
+        "route": "pack",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "near_failure_pack_water_outside_kept",
+        "passed": true,
+        "expected_alpha": 1.0,
+        "actual_alpha": 1.0,
+        "policy_case": "configured_off",
+        "coverage_fixture_source": "near_lookup_failure",
+        "route": "pack",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "near_failure_pack_water_valid_DH_outside_still_owns",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "configured_off",
+        "coverage_fixture_source": "near_lookup_failure_plus_valid_DH",
+        "route": "pack",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "near_failure_pack_water_DH_missing_neighbor_still_draws",
+        "passed": true,
+        "expected_alpha": 1.0,
+        "actual_alpha": 1.0,
+        "policy_case": "configured_off",
+        "coverage_fixture_source": "near_lookup_failure_plus_valid_DH",
+        "route": "pack",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "near_failure_ground_negative_minimum_inclusive",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "configured_off",
+        "coverage_fixture_source": "near_lookup_failure",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "near_failure_ground_negative_x_minimum_minus_epsilon",
+        "passed": true,
+        "expected_alpha": 1.0,
+        "actual_alpha": 1.0,
+        "policy_case": "configured_off",
+        "coverage_fixture_source": "near_lookup_failure",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "near_failure_ground_negative_z_minimum_minus_epsilon",
+        "passed": true,
+        "expected_alpha": 1.0,
+        "actual_alpha": 1.0,
+        "policy_case": "configured_off",
+        "coverage_fixture_source": "near_lookup_failure",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "near_failure_ground_last_interior_corner",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "configured_off",
+        "coverage_fixture_source": "near_lookup_failure",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "near_failure_ground_x_maximum_exclusive",
+        "passed": true,
+        "expected_alpha": 1.0,
+        "actual_alpha": 1.0,
+        "policy_case": "configured_off",
+        "coverage_fixture_source": "near_lookup_failure",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "near_failure_ground_z_maximum_exclusive",
+        "passed": true,
+        "expected_alpha": 1.0,
+        "actual_alpha": 1.0,
+        "policy_case": "configured_off",
+        "coverage_fixture_source": "near_lookup_failure",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "near_failure_ground_no_DH_inside_held",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "configured_off",
+        "coverage_fixture_source": "near_lookup_failure",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "near_failure_ground_no_DH_outside_kept",
+        "passed": true,
+        "expected_alpha": 1.0,
+        "actual_alpha": 1.0,
+        "policy_case": "configured_off",
+        "coverage_fixture_source": "near_lookup_failure",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "near_failure_water_negative_minimum_inclusive",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "configured_off",
+        "coverage_fixture_source": "near_lookup_failure",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "near_failure_water_negative_x_minimum_minus_epsilon",
+        "passed": true,
+        "expected_alpha": 1.0,
+        "actual_alpha": 1.0,
+        "policy_case": "configured_off",
+        "coverage_fixture_source": "near_lookup_failure",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "near_failure_water_negative_z_minimum_minus_epsilon",
+        "passed": true,
+        "expected_alpha": 1.0,
+        "actual_alpha": 1.0,
+        "policy_case": "configured_off",
+        "coverage_fixture_source": "near_lookup_failure",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "near_failure_water_last_interior_corner",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "configured_off",
+        "coverage_fixture_source": "near_lookup_failure",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "near_failure_water_x_maximum_exclusive",
+        "passed": true,
+        "expected_alpha": 1.0,
+        "actual_alpha": 1.0,
+        "policy_case": "configured_off",
+        "coverage_fixture_source": "near_lookup_failure",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "near_failure_water_z_maximum_exclusive",
+        "passed": true,
+        "expected_alpha": 1.0,
+        "actual_alpha": 1.0,
+        "policy_case": "configured_off",
+        "coverage_fixture_source": "near_lookup_failure",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "near_failure_water_no_DH_inside_held",
+        "passed": true,
+        "expected_alpha": 0.0,
+        "actual_alpha": 0.0,
+        "policy_case": "configured_off",
+        "coverage_fixture_source": "near_lookup_failure",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "near_failure_water_no_DH_outside_kept",
+        "passed": true,
+        "expected_alpha": 1.0,
+        "actual_alpha": 1.0,
+        "policy_case": "configured_off",
+        "coverage_fixture_source": "near_lookup_failure",
+        "route": "composite",
+        "coverage_from_production_near_sampler": false
+      },
+      {
+        "name": "fast_sky_has_no_fabricated_column_owner",
+        "passed": false,
+        "center_alpha": 0.0,
+        "minimum_neighbor_alpha": 0.0,
+        "center_primed_depth": 1.0
+      },
+      {
+        "name": "fast_near_object_occludes_only_its_own_pixel",
+        "passed": false,
+        "center_alpha": 0.0,
+        "minimum_neighbor_alpha": 0.0,
+        "center_primed_depth": 0.0
+      },
+      {
+        "name": "fast_aircraft_pixel_does_not_erase_nearer_terrain",
+        "passed": false,
+        "center_alpha": 0.0,
+        "minimum_neighbor_alpha": 0.0,
+        "center_primed_depth": 0.0
+      }
+    ],
+    "old_route_control": {
+      "name": "old_loaded_radius_zero_still_rejects_foreground_after_square_disabled",
+      "center_primed_depth": 0.0,
+      "foreground_alpha": 0.0
+    },
+    "passed": 71,
+    "failed": 18,
+    "historical_bit_contract": {
+      "tests": [
+        {
+          "name": "historical_bit_negative_column",
+          "passed": true,
+          "expected_alpha": 0.0,
+          "actual_alpha": 0.0,
+          "policy_case": "server_fast",
+          "coverage_fixture_source": "historical_legacy_bits",
+          "route": "composite",
+          "coverage_from_production_near_sampler": false
+        },
+        {
+          "name": "historical_bit_negative_boundary",
+          "passed": false,
+          "expected_alpha": 1.0,
+          "actual_alpha": 0.0,
+          "policy_case": "server_fast",
+          "coverage_fixture_source": "historical_legacy_bits",
+          "route": "composite",
+          "coverage_from_production_near_sampler": false
+        },
+        {
+          "name": "historical_bit31_last_row",
+          "passed": true,
+          "expected_alpha": 0.0,
+          "actual_alpha": 0.0,
+          "policy_case": "server_fast",
+          "coverage_fixture_source": "historical_legacy_bits",
+          "route": "composite",
+          "coverage_from_production_near_sampler": false
+        },
+        {
+          "name": "historical_bit_outer_boundary",
+          "passed": false,
+          "expected_alpha": 1.0,
+          "actual_alpha": 0.0,
+          "policy_case": "server_fast",
+          "coverage_fixture_source": "historical_legacy_bits",
+          "route": "composite",
+          "coverage_from_production_near_sampler": false
+        }
+      ],
+      "passed": 2,
+      "failed": 2
+    },
+    "source_sha256": {
+      "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundComposite.java": "aa64a54255167e3e0055aee9d060c7c20418543e1b4b8c191acb92be5d70282d",
+      "src/main/resources/assets/radaraddon/shaders/include/far_cover.glsl": "9d29245a0dd27b8eccfd76463625390fcd76a87ef2a5b1d7cf3b58a5a19132ed",
+      "src/main/resources/assets/radaraddon/shaders/core/far_mesh.fsh": "b321b16297806a37fb5d5491ae9d2f6ee7a8bc8e40dbbbc7dd1d7e0e8af5998d"
+    }
+  },
+  "expected_comparison_observed": true
+}

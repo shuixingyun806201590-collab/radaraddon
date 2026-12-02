@@ -1,0 +1,10 @@
+{
+  "kind": "production_java_near_backfill_state_machine",
+  "assertions": 156,
+  "status": "PASS",
+  "scope": "Actual production dependency-free class, compiled with Java source/target 17 and executed on JDK 21; no Minecraft runtime.",
+  "observed_output": "156 production near-backfill checks passed",
+  "source_sha256": {
+    "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundNearBackfill.java": "06cb44764b4aae62e2eafa017d00eeec99c140b20082fba25f5223455fa237a9"
+  }
+}

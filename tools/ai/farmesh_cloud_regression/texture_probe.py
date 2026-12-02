@@ -57,6 +57,7 @@ public final class ShaderInstance {
         public void set(int value) { ints = new int[]{value}; }
         public void set(int x, int z) { ints = new int[]{x,z}; }
         public void set(float x, float z) { floats = new float[]{x,z}; }
+        public void set(float x, float y, float z) { floats = new float[]{x,y,z}; }
     }
 }
 ''',
@@ -78,6 +79,20 @@ final class DhGroundDhCoverage {
     static int minX(int i) { return rectangles[3*i]; }
     static int minZ(int i) { return rectangles[3*i+1]; }
     static int width(int i) { return rectangles[3*i+2]; }
+}
+''',
+    PACKAGE + "/DhGroundNearCoverage.java": r'''
+package com.yourname.radaraddon.dhground.client;
+final class DhGroundNearCoverage {
+    static boolean valid = true;
+    static int[] rectangles = new int[0];
+    static boolean sample(net.minecraft.world.phys.Vec3 camera) { return valid; }
+    static void bind(net.minecraft.client.renderer.ShaderInstance shader, net.minecraft.world.phys.Vec3 camera) {
+        shader.safeGetUniform("FarNearOrigin").set(0f,0f,valid ? 0f : -1040f);
+    }
+    static int count() { return valid ? rectangles.length / 3 : 0; }
+    static void copyRectangles(int[] target,int offset) { System.arraycopy(rectangles,0,target,offset,count()*3); }
+    static String status() { return "fixture near coverage"; }
 }
 ''',
     "org/lwjgl/BufferUtils.java": r'''
@@ -294,6 +309,35 @@ public final class TextureProbe {
         check(levels()==1 && Fixture.uploads==before+2, "retry uploads before publishing again");
         check(guardedBind(false) && Fixture.uploads==before+2, "successful retry then caches normally");
     }
+    static boolean covers(int worldChunkX,int worldChunkZ) {
+        int[] p=Fixture.data;int stride=Fixture.width;
+        for(int h=0;h<levels();h++) {
+            int at=h*4, dx=worldChunkX-p[at], dz=worldChunkZ-p[at+1];
+            if(dx<0||dz<0)continue;
+            int x=dx>>p[at+2],z=dz>>p[at+2],meta=(stride+h)*4;
+            if(x<p[meta]&&z<p[meta+1]&&p[((p[at+3]+z)*stride+x)*4]!=0)return true;
+        }
+        return false;
+    }
+    static void nearUnion() {
+        DhGroundNearCoverage.valid=true;
+        DhGroundNearCoverage.rectangles=new int[]{-496,0,16,384,0,16,512,0,16};
+        DhGroundMeshDh.required=false;
+        check(guardedBind(false), "vanilla-only coverage uses existing integer sampler");
+        check(covers(-31,0)&&covers(24,0)&&covers(32,0)&&!covers(1,0), "near outer-ring rectangles are uploaded without inventing adjacent ownership");
+        check(shader.safeGetUniform("FarNearOrigin").floats[2]==0f, "normal shared atlas disables old near bitmap");
+        DhGroundMeshDh.required=true;DhGroundDhCoverage.frame=true;DhGroundDhCoverage.proof=true;
+        DhGroundDhCoverage.rectangles=new int[]{0,0,64};
+        check(guardedBind(false), "DH and vanilla ownership share one upload");
+        check(covers(2,2)&&covers(-31,0)&&covers(32,0), "union preserves both independent owners");
+        DhGroundNearCoverage.valid=false;
+        check(guardedBind(false), "unknown vanilla coverage does not globally stop distant mesh");
+        check(covers(2,2)&&!covers(32,0)&&shader.safeGetUniform("FarNearOrigin").floats[2]<0f,
+              "unknown near state uses finite local hold and is not published as verified ownership");
+        DhGroundDhCoverage.proof=false;
+        check(!guardedBind(false)&&levels()==-1, "local near fallback cannot bypass unknown DH ownership");
+        DhGroundNearCoverage.valid=true;DhGroundNearCoverage.rectangles=new int[0];DhGroundDhCoverage.proof=true;
+    }
     static void actualDrawWrapper() {
         Fixture.resetBindings(false);
         // A shader pack may change the real active unit without updating the
@@ -308,6 +352,7 @@ public final class TextureProbe {
     public static void main(String[] args) {
         backgroundFirst();
         frameCases();
+        nearUnion();
         errorRetry();
         actualDrawWrapper();
         System.out.println("{\"checks\":"+checks+",\"passed\":"+checks+",\"failed\":0,\"upload_calls\":"+Fixture.uploads+"}");

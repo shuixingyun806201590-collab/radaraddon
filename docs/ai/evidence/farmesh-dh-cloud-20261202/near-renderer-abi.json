@@ -1,0 +1,178 @@
+{
+  "kind": "official_embeddium_near_renderer_abi",
+  "verified_on": "2026-12-02",
+  "scope": "Read-only inspection of an official published jar; not a live Forge/Mixin integration or in-game render test.",
+  "artifact": {
+    "version": "0.3.31+mc1.20.1",
+    "modrinth_version_id": "UTbfe5d1",
+    "release_url": "https://modrinth.com/mod/embeddium/version/UTbfe5d1",
+    "metadata_url": "https://api.modrinth.com/v2/version/UTbfe5d1",
+    "artifact_url": "https://cdn.modrinth.com/data/sk9rgfiA/versions/UTbfe5d1/embeddium-0.3.31%2Bmc1.20.1.jar",
+    "local_path": "/workspace/scratch/07e15255bc97/dh-reference/embeddium-0.3.31+mc1.20.1.jar",
+    "sha512": "ffbf2da4685260a4d5c14c621708bd20722563f084f042d3dfb0a7b87f048e39299648c854a93939129da0d23a15a91ec628560d601e76074b08e275f6e132e9",
+    "official_sha512": "ffbf2da4685260a4d5c14c621708bd20722563f084f042d3dfb0a7b87f048e39299648c854a93939129da0d23a15a91ec628560d601e76074b08e275f6e132e9",
+    "sha512_matches_official": true,
+    "sha256": "eed3d1325f2acc2fd4e69bb495e5ccb91d962126ac5330f0582ebc2a3daf47fb"
+  },
+  "class_sha256": {
+    "me/jellysquid/mods/sodium/mixin/core/render/world/WorldRendererMixin.class": "1d4f024bbb6785569f3d89990c4e92c9c8464f2f8db232e863f6785cd49fd97d",
+    "me/jellysquid/mods/sodium/client/render/SodiumWorldRenderer.class": "4b59009854bad0a64757dbb26183bf9db3794fb7aca65e41a6bb9f4cb32ddc74",
+    "me/jellysquid/mods/sodium/client/render/chunk/RenderSectionManager.class": "05ca30161a603d8e17ae44377ce8b2e112947ca75083c37186af10d20ec92bde",
+    "me/jellysquid/mods/sodium/client/render/chunk/RenderSection.class": "2883fe1c7fc85fd36a176a1d54b936452fec43b4695d49ec72fb3f1804ab01e6",
+    "me/jellysquid/mods/sodium/client/world/WorldRendererExtended.class": "9e4aa0080629a437800bc8170ab175df96d6e513eac006ec6bd288e695181b2e"
+  },
+  "resource_sha256": {
+    "embeddium.mixins.json": "4013932f66148c233b05a65921f35eb73630c79208dab932a905332b06c3ebb0",
+    "embeddium-refmap.json": "abcff015a68ac945af74ea4d7acce1dace420a9c3f4fd93d6988383d6fd09c45"
+  },
+  "disassembly_sha256": {
+    "/workspace/scratch/07e15255bc97/dh-reference/Embeddium031-WorldRendererMixin.javap": "f55dc88add845596919899fd666bb359bdbc0130231781f3a57084d49cd471ad",
+    "/workspace/scratch/07e15255bc97/dh-reference/Embeddium031-SodiumWorldRenderer.javap": "91ab47bf764eb5a2c45bd86dda4e2b4ba5091abd9ff407286c16e86b74d76b2f",
+    "/workspace/scratch/07e15255bc97/dh-reference/Embeddium031-RenderSectionManager.javap": "d84cf38641f75a8dda22eed365c9402d5b2eabf6437cdbd1f96c3d8ce1d3edf5",
+    "/workspace/scratch/07e15255bc97/dh-reference/Embeddium031-RenderSection.javap": "12c464671a215b0bdb8958c777cc4f1ea48d5a63c44a5eca87872a715a0447f8"
+  },
+  "call_chain": [
+    {
+      "class": "me.jellysquid.mods.sodium.mixin.core.render.world.WorldRendererMixin",
+      "method": "m_202430_(net.minecraft.core.BlockPos)",
+      "mojang_name": "LevelRenderer.isChunkCompiled(BlockPos)",
+      "descriptor": "(Lnet/minecraft/core/BlockPos;)Z",
+      "annotation": "org.spongepowered.asm.mixin.Overwrite",
+      "mixin_target": "net.minecraft.client.renderer.LevelRenderer",
+      "source_line_table": 210,
+      "finding": "Reads BlockPos XYZ; arithmetic right-shifts each coordinate by 4; calls this.renderer.isSectionReady(x,y,z). No vanilla ViewArea lookup.",
+      "evidence": {
+        "javap_file": "/workspace/scratch/07e15255bc97/dh-reference/Embeddium031-WorldRendererMixin.javap",
+        "lines": [
+          896,
+          925
+        ]
+      }
+    },
+    {
+      "class": "me.jellysquid.mods.sodium.client.render.SodiumWorldRenderer",
+      "method": "isSectionReady(int,int,int)",
+      "descriptor": "(III)Z",
+      "access": "public",
+      "finding": "Directly invokes renderSectionManager.isSectionBuilt(x,y,z). It has no null guard for an uninitialized manager.",
+      "evidence": {
+        "javap_file": "/workspace/scratch/07e15255bc97/dh-reference/Embeddium031-SodiumWorldRenderer.javap",
+        "lines": [
+          1277,
+          1285
+        ]
+      }
+    },
+    {
+      "class": "me.jellysquid.mods.sodium.client.render.chunk.RenderSectionManager",
+      "method": "isSectionBuilt(int,int,int)",
+      "descriptor": "(III)Z",
+      "access": "public",
+      "finding": "Looks up the absolute section; returns section != null && section.isBuilt().",
+      "evidence": {
+        "javap_file": "/workspace/scratch/07e15255bc97/dh-reference/Embeddium031-RenderSectionManager.javap",
+        "lines": [
+          1948,
+          1965
+        ]
+      }
+    },
+    {
+      "class": "me.jellysquid.mods.sodium.client.render.chunk.RenderSectionManager",
+      "method": "getRenderSection(int,int,int)",
+      "descriptor": "(III)Lme/jellysquid/mods/sodium/client/render/chunk/RenderSection;",
+      "access": "private",
+      "finding": "Uses sectionByPosition.get(SectionPos.asLong(x,y,z)); packed absolute coordinates, not modulo indexing.",
+      "evidence": {
+        "javap_file": "/workspace/scratch/07e15255bc97/dh-reference/Embeddium031-RenderSectionManager.javap",
+        "lines": [
+          1537,
+          1548
+        ]
+      }
+    },
+    {
+      "class": "me.jellysquid.mods.sodium.client.render.chunk.RenderSection",
+      "method": "isBuilt()",
+      "descriptor": "()Z",
+      "access": "public",
+      "finding": "Returns the built flag. A successful empty-section build can also set this true; this alone is not proof of a nonempty terrain column.",
+      "evidence": {
+        "javap_file": "/workspace/scratch/07e15255bc97/dh-reference/Embeddium031-RenderSection.javap",
+        "lines": [
+          501,
+          505
+        ]
+      }
+    }
+  ],
+  "runtime_detection": {
+    "method": "sodium$getWorldRenderer()",
+    "interface": "me.jellysquid.mods.sodium.client.world.WorldRendererExtended",
+    "evidence": {
+      "javap_file": "/workspace/scratch/07e15255bc97/dh-reference/Embeddium031-WorldRendererMixin.javap",
+      "lines": [
+        420,
+        432
+      ]
+    },
+    "finding": "Public instance getter on the already initialized LevelRenderer class; returns its SodiumWorldRenderer object.",
+    "recommended_minimal_strategy": "At runtime only, reflect on mc.levelRenderer.getClass().getMethod(\"sodium$getWorldRenderer\"). Cache the method for that renderer class. For this recognized backend with a nonnull getter result, call the existing LevelRenderer.isChunkCompiled(BlockPos) directly for absolute section readiness. Vanilla uses the separate ViewArea origin check. Do not Class.forName a Mixin target during plugin initialization.",
+    "unknown_cases": [
+      "Getter exists but returns null: no claim.",
+      "Getter invocation or isChunkCompiled throws because the backend is not initialized: no claim.",
+      "Unknown replacement backend: no claim unless separately verified."
+    ]
+  },
+  "vanilla_view_area_caveat": {
+    "method": "nullifyBuiltChunkStorage(net.minecraft.client.Options)",
+    "annotation": "@Redirect(method=\"allChanged()V\", at=@At(value=\"INVOKE\", target=\"Lnet/minecraft/client/Options;getEffectiveRenderDistance()I\", ordinal=1))",
+    "source_line_table": 82,
+    "finding": "Returns 0 for the vanilla built-chunk storage render-distance allocation. Embeddium retains only a dummy vanilla grid rather than using it as the actual terrain backend. A mandatory vanilla-origin validation would reject most legitimate Embeddium sections.",
+    "evidence": {
+      "javap_file": "/workspace/scratch/07e15255bc97/dh-reference/Embeddium031-WorldRendererMixin.javap",
+      "lines": [
+        434,
+        458
+      ]
+    }
+  },
+  "supporting_semantics": [
+    {
+      "finding": "The normal completed-build path uploads region meshes before updating section info/built state.",
+      "evidence": {
+        "javap_file": "/workspace/scratch/07e15255bc97/dh-reference/Embeddium031-RenderSectionManager.javap",
+        "lines": [
+          880,
+          911
+        ]
+      }
+    },
+    {
+      "finding": "New empty sections use BuiltSectionInfo.EMPTY and are immediately built; nonempty sections queue INITIAL_BUILD. Complete nonempty WORLD_SURFACE evidence remains necessary alongside compiled readiness.",
+      "evidence": {
+        "javap_file": "/workspace/scratch/07e15255bc97/dh-reference/Embeddium031-RenderSectionManager.javap",
+        "lines": [
+          535,
+          613
+        ]
+      }
+    },
+    {
+      "finding": "setRenderState marks built=true and stores flags; isBuilt does not prove visible faces, water ownership, or that no later rebuild is pending.",
+      "evidence": {
+        "javap_file": "/workspace/scratch/07e15255bc97/dh-reference/Embeddium031-RenderSection.javap",
+        "lines": [
+          235,
+          280
+        ]
+      }
+    }
+  ],
+  "test_requirements_sent_to_coverage": [
+    "Recognized Embeddium getter returns null => unknown / no column claim.",
+    "Recognized Embeddium backend throws during initialization => unknown / no column claim.",
+    "Existing empty built sections cannot alone mark a WORLD_SURFACE-empty chunk owned."
+  ],
+  "unresolved_scope": "Does not address the old sea-grid / DH opaque-depth blocker and does not claim that blocker is fixed."
+}

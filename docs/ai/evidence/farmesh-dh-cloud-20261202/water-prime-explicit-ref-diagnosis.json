@@ -1,0 +1,82 @@
+{
+  "kind": "read_only_DH_pixel_yield_water_hole_diagnosis",
+  "baseline_snapshot": true,
+  "scope": "actual_prime_depth_writes_then_actual_far_mesh_fragment_with_spatial_masks_disabled",
+  "renderer": "llvmpipe (LLVM 19.1.7, 256 bits)",
+  "version": "4.5 (Core Profile) Mesa 25.0.7-2+deb13u1",
+  "measurements": [
+    {
+      "name": "all_sky_water_control",
+      "observed_as_predicted": true,
+      "probe_depth_before_water": 1.0,
+      "water_alpha": 1.0,
+      "zero_primed_pixels": 0,
+      "finite": true
+    },
+    {
+      "name": "continuous_vertical_DH_wall_control",
+      "observed_as_predicted": true,
+      "probe_depth_before_water": 0.9990078806877136,
+      "water_alpha": 1.0,
+      "zero_primed_pixels": 45,
+      "finite": true
+    },
+    {
+      "name": "sparse_vertical_DH_wall_yield_on",
+      "observed_as_predicted": true,
+      "probe_depth_before_water": 0.0,
+      "water_alpha": 0.0,
+      "zero_primed_pixels": 9,
+      "finite": true
+    },
+    {
+      "name": "sparse_vertical_DH_wall_yield_off_control",
+      "observed_as_predicted": true,
+      "probe_depth_before_water": 0.9990078806877136,
+      "water_alpha": 1.0,
+      "zero_primed_pixels": 5,
+      "finite": true
+    },
+    {
+      "name": "isolated_DH_depth_yield_on",
+      "observed_as_predicted": true,
+      "probe_depth_before_water": 0.0,
+      "water_alpha": 0.0,
+      "zero_primed_pixels": 1,
+      "finite": true
+    },
+    {
+      "name": "horizontal_DH_seabed_yield_on",
+      "observed_as_predicted": true,
+      "probe_depth_before_water": 0.0,
+      "water_alpha": 0.0,
+      "zero_primed_pixels": 25,
+      "finite": true
+    },
+    {
+      "name": "horizontal_DH_seabed_yield_off_control",
+      "observed_as_predicted": true,
+      "probe_depth_before_water": 0.9990682005882263,
+      "water_alpha": 1.0,
+      "zero_primed_pixels": 0,
+      "finite": true
+    },
+    {
+      "name": "disabling_only_water_yield_retains_ground_zero",
+      "observed_as_predicted": true,
+      "probe_depth_before_water": 0.0,
+      "water_alpha": 0.0,
+      "zero_primed_pixels": 25,
+      "finite": true
+    }
+  ],
+  "all_predictions_observed": true,
+  "source_sha256": {
+    "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundComposite.java": "c9b30b3f4fcf575b82fbc848ed5942a358a872ffddaa3562e1301fd527525f4b",
+    "src/main/resources/assets/radaraddon/shaders/include/far_cover.glsl": "9d29245a0dd27b8eccfd76463625390fcd76a87ef2a5b1d7cf3b58a5a19132ed",
+    "src/main/resources/assets/radaraddon/shaders/core/far_mesh.fsh": "c09b5d2c26a5442f8c52e942b38c08a863f8d8cafafaaa3ca6ff35973c35f3ea"
+  },
+  "assembled_prime_shader_sha256": "16fb9a7d909a771df99c8003f8fa51c34b54f45eaa4ed0cca763bd9472dfa84e",
+  "baseline_ref": "HEAD",
+  "baseline_commit": "31212c16da85e7d28b8cf23a0ebfbd655d03b592"
+}

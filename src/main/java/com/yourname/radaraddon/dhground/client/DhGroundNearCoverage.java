@@ -1,89 +1,291 @@
 package com.yourname.radaraddon.dhground.client;
 
+import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.mixin.client.LevelRendererTerrainAccess;
+import com.yourname.radaraddon.mixin.client.ViewAreaTerrainAccess;
+import java.lang.reflect.Method;
 import java.util.Arrays;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.ShaderInstance;
+import net.minecraft.client.renderer.ViewArea;
+import net.minecraft.client.renderer.chunk.ChunkRenderDispatcher;
 import net.minecraft.core.BlockPos;
-import net.minecraft.util.Mth;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
 
-/** World columns where real surface geometry can replace the approximate terrain, even against the sky. */
-final class DhGroundNearCoverage {
-    private static final int SIZE = 32;
-    private static final int[] rows = new int[SIZE];
-    private static final LevelChunk[] chunks = new LevelChunk[SIZE * SIZE];
-    private static final boolean[] ready = new boolean[SIZE * SIZE];
-    private static final String[] groups = {"FarNear0", "FarNear1", "FarNear2", "FarNear3",
-            "FarNear4", "FarNear5", "FarNear6", "FarNear7"};
+/** Actual, compiled vanilla surface columns, shared by the ground and water passes. */
+@Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, value = Dist.CLIENT)
+public final class DhGroundNearCoverage {
+    private static final int MAX_RADIUS = 32, SIDE = MAX_RADIUS * 2 + 1, SLOTS = SIDE * SIDE;
+    private static final int FULL_SCANS_PER_FRAME = 128, PREFIX_SIDE = SIDE + 1;
+    private static final LevelChunk[] chunks = new LevelChunk[SLOTS];
+    private static final int[] chunkX = new int[SLOTS], chunkZ = new int[SLOTS];
+    private static final long[][] heights = new long[SLOTS][];
+    private static final int[][] sections = new int[SLOTS][];
+    private static final int[] scanX = new int[SLOTS], scanZ = new int[SLOTS];
+    private static final boolean[] owned = new boolean[SLOTS];
+    private static final int[] prefix = new int[PREFIX_SIDE * PREFIX_SIDE];
+    private static final int[] rectangles = new int[SLOTS * 3], sectionScratch = new int[256];
+    private static final int[] EMPTY_SECTIONS = new int[0];
     private static final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
     private static ClientLevel world;
-    private static int left, north, cameraY, radius;
-    private static long sampled = Long.MIN_VALUE;
+    private static LevelRenderer renderer;
+    private static ViewAreaTerrainAccess view;
+    private static Class<?> rendererType;
+    private static Method sodiumRenderer;
+    private static boolean sodium;
+    private static double holdWorldX, holdWorldZ;
+    private static float holdSide;
+    private static long frame, sampledFrame = Long.MIN_VALUE;
+    private static int left, north, diameter, radius, centreX, centreZ, cameraSection;
+    private static int count, ownedColumns, pendingColumns, fullScans;
+    private static boolean supported;
+    private static String state = "not sampled";
+
+    static {
+        int at = 0;
+        // New/changed columns under the camera are proved first, then the surrounding square rings.
+        for (int r = 0; r <= MAX_RADIUS; r++) for (int z = -r; z <= r; z++) for (int x = -r; x <= r; x++) {
+            if (Math.max(Math.abs(x), Math.abs(z)) != r) continue;
+            scanX[at] = x; scanZ[at++] = z;
+        }
+    }
 
     private DhGroundNearCoverage() {}
 
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void renderTick(TickEvent.RenderTickEvent event) {
+        if (event.phase == TickEvent.Phase.START) frame++;
+    }
+
     static void reset() {
-        world = null;
+        world = null; renderer = null; view = null;
+        clearCache();
+        count = 0; holdSide = 0; sampledFrame = Long.MIN_VALUE; supported = false;
+        state = "reset";
+    }
+
+    private static void clearCache() {
         Arrays.fill(chunks, null);
-        sampled = Long.MIN_VALUE;
+        Arrays.fill(heights, null);
+        Arrays.fill(sections, null);
     }
 
+    /** The former 32x32 bitmap is retired; both owners now use the same integer atlas. */
     static void bind(ShaderInstance shader, Vec3 camera) {
+        if (!supported && holdSide > 0 && camera != null && Double.isFinite(camera.x) && Double.isFinite(camera.z)) {
+            // Negative z is a bounded unknown-near hold, NOT a claim of compiled terrain ownership.
+            shader.safeGetUniform("FarNearOrigin").set((float) (holdWorldX - camera.x),
+                    (float) (holdWorldZ - camera.z), -holdSide);
+        } else shader.safeGetUniform("FarNearOrigin").set(0f, 0f, 0f);
+    }
+
+    /** No chunk loading, DB reads, GL queries, or blocking synchronization. Render thread only. */
+    static boolean sample(Vec3 camera) {
         Minecraft mc = Minecraft.getInstance();
-        ClientLevel level = mc.level;
-        if (level == null) return;
-        int cx = Mth.floor(camera.x) >> 4, cz = Mth.floor(camera.z) >> 4;
-        int rd = Math.min(16, DhGroundFlightRadius.effective());
-        long tick = level.getGameTime();
-        int cy = Mth.floor(camera.y) >> 4;
-        boolean moved = left != cx - 16 || north != cz - 16 || cy != cameraY || rd != radius || level != world;
-        if (moved || tick != sampled) {
-            if (world != level || cameraY != cy || radius != rd) Arrays.fill(chunks, null);
-            left = cx - 16; north = cz - 16; cameraY = cy; radius = rd; sampled = tick; world = level;
-            // Reuse overlap when flying across a chunk boundary. At rest rotate four slices.
-            for (int z = moved ? 0 : (int) (tick & 3); z < SIZE; z += moved ? 1 : 4) {
-                int bits = 0, dz = z - 16;
-                for (int x = 0; x < SIZE; x++) {
-                    int dx = x - 16;
-                    if (dx * dx + dz * dz > rd * rd) continue;
-                    LevelChunk chunk = level.getChunkSource().getChunkNow(left + x, north + z);
-                    int slot = ((left + x) & 31) + (((north + z) & 31) << 5);
-                    if (chunk == null || chunk.isEmpty()) { chunks[slot] = null; continue; }
-                    if (chunk != chunks[slot] || ((north + z - tick) & 3) == 0 || !moved) {
-                        chunks[slot] = chunk;
-                        ready[slot] = surfaceReady(mc, chunk, left + x, north + z, cy, mc.options.getEffectiveRenderDistance());
-                    }
-                    if (ready[slot]) bits |= 1 << x;
-                }
-                rows[z] = bits;
-            }
+        ClientLevel current = mc.level;
+        int rd = mc.options.getEffectiveRenderDistance();
+        if (current == null || mc.levelRenderer == null || camera == null
+                || !Double.isFinite(camera.x) || !Double.isFinite(camera.y) || !Double.isFinite(camera.z)) {
+            holdSide = 0;
+            return unavailable("no current vanilla view");
         }
-        shader.safeGetUniform("FarNearOrigin").set((float) (left * 16.0 - camera.x),
-                (float) (north * 16.0 - camera.z), 1f);
-        for (int i = 0; i < groups.length; i++) {
-            int n = i * 4;
-            shader.safeGetUniform(groups[i]).set(rows[n], rows[n + 1], rows[n + 2], rows[n + 3]);
+        double fx = Math.floor(camera.x / 16.0), fz = Math.floor(camera.z / 16.0), fy = Math.floor(camera.y / 16.0);
+        if (fx < Integer.MIN_VALUE / 16 || fz < Integer.MIN_VALUE / 16
+                || fx > (Integer.MAX_VALUE - 16) / 16 || fz > (Integer.MAX_VALUE - 16) / 16
+                || fy < Integer.MIN_VALUE || fy > Integer.MAX_VALUE) {
+            holdSide = 0;
+            return unavailable("vanilla view coordinates outside supported block range");
+        }
+        int cx = (int) fx, cz = (int) fz, cy = (int) fy;
+        if (world != current || renderer != mc.levelRenderer) {
+            clearCache(); world = current; renderer = mc.levelRenderer;
+            sampledFrame = Long.MIN_VALUE;
+        }
+        if (sampledFrame == frame && centreX == cx && centreZ == cz && cameraSection == cy && radius == rd)
+            return supported;
+        sampledFrame = frame; centreX = cx; centreZ = cz; cameraSection = cy; radius = rd;
+        // Even an unsupported renderer/distance only holds a finite near square; distant mesh can still draw.
+        int holdRadius = Math.max(1, Math.min(rd, 1024));
+        holdWorldX = (fx - holdRadius) * 16.0; holdWorldZ = (fz - holdRadius) * 16.0;
+        holdSide = (holdRadius * 2 + 1) * 16f;
+        if (rd < 1 || rd > MAX_RADIUS) {
+            clearCache();
+            return unavailable("vanilla view distance " + rd + " unsupported (supported 1.." + MAX_RADIUS
+                    + "); conservative near hold radius " + holdRadius);
+        }
+        if (fx - rd < Integer.MIN_VALUE / 16 || fz - rd < Integer.MIN_VALUE / 16
+                || fx + rd > (Integer.MAX_VALUE - 16) / 16 || fz + rd > (Integer.MAX_VALUE - 16) / 16)
+            return unavailable("vanilla view bounds outside supported block range");
+        int newLeft = cx - rd, newNorth = cz - rd, newDiameter = rd * 2 + 1;
+        if (left != newLeft || north != newNorth || diameter != newDiameter) {
+            // Slots outside the live window are never queried below. Release their chunks now,
+            // including when a smaller view moves without cycling through all 65x65 slots.
+            for (int i = 0; i < SLOTS; i++) if (chunks[i] != null
+                    && (chunkX[i] < newLeft || chunkX[i] >= newLeft + newDiameter
+                    || chunkZ[i] < newNorth || chunkZ[i] >= newNorth + newDiameter)) clear(i);
+        }
+        left = newLeft; north = newNorth; diameter = newDiameter;
+        count = ownedColumns = pendingColumns = fullScans = 0;
+        Arrays.fill(owned, false);
+        try {
+            if (!rendererReady()) return false;
+            // Cached columns only compare the small packed heightmap and their required compiled sections.
+            // At most 128 changed/new heightmaps decode all 256 surface columns in one frame.
+            int candidates = diameter * diameter;
+            for (int i = 0; i < candidates; i++) {
+                int x = cx + scanX[i], z = cz + scanZ[i];
+                int slot = Math.floorMod(x, SIDE) + Math.floorMod(z, SIDE) * SIDE;
+                LevelChunk chunk = current.getChunkSource().getChunkNow(x, z);
+                if (chunk == null || chunk.isEmpty()) { clear(slot); continue; }
+                if (chunks[slot] != chunk || chunkX[slot] != x || chunkZ[slot] != z) {
+                    clear(slot); chunks[slot] = chunk; chunkX[slot] = x; chunkZ[slot] = z;
+                }
+                // These public 1.20.1 APIs read an existing map. Do not create or prime a missing one.
+                if (!chunk.hasPrimedHeightmap(Heightmap.Types.WORLD_SURFACE)) { clearProof(slot); continue; }
+                Heightmap map = chunk.getOrCreateHeightmapUnprimed(Heightmap.Types.WORLD_SURFACE);
+                long[] raw = map.getRawData();
+                if (raw == null || raw.length == 0 || raw.length > 256) { clearProof(slot); continue; }
+                if (!Arrays.equals(raw, heights[slot])) {
+                    // A height change on the SAME chunk object immediately revokes its previous ownership.
+                    clearProof(slot);
+                    if (fullScans == FULL_SCANS_PER_FRAME) { pendingColumns++; continue; }
+                    fullScans++;
+                    sections[slot] = surfaceSections(chunk);
+                    heights[slot] = raw.clone();
+                }
+                int[] needed = sections[slot];
+                if (needed == null || needed.length == 0) continue;
+                boolean compiled = true;
+                for (int sy : needed) {
+                    // Retain the conservative vertical visibility bound; high-altitude clipped ground is not ownership.
+                    if (Math.abs((long) cy - sy) > rd || !compiledAt(x, sy, z)) {
+                        compiled = false; break;
+                    }
+                }
+                if (compiled) {
+                    owned[(z - north) * SIDE + x - left] = true;
+                    ownedColumns++;
+                }
+            }
+            compress();
+            supported = true;
+            state = (sodium ? "Embeddium" : "vanilla") + " " + ownedColumns + " compiled columns / " + count + " rectangles; "
+                    + pendingColumns + " awaiting full surface proof; " + fullScans + " heightmaps scanned; radius " + rd;
+            return true;
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError ex) {
+            // A failed sampler may never leave last frame's positive ownership visible to the atlas.
+            clearCache();
+            return unavailable("vanilla surface proof unavailable: " + ex.getClass().getSimpleName());
         }
     }
 
-    private static boolean surfaceReady(Minecraft mc, LevelChunk chunk, int cx, int cz, int cy, int rd) {
-        int low = Integer.MAX_VALUE, high = Integer.MIN_VALUE;
-        for (int i = 0; i < 5; i++) {
-            int x = i == 4 ? 8 : (i & 1) * 15, z = i == 4 ? 8 : (i >> 1) * 15;
-            int y = chunk.getHeight(Heightmap.Types.WORLD_SURFACE, x, z);
-            if (y < chunk.getMinBuildHeight()) return false;
-            int sectionY = y >> 4;
-            // A single out-of-range surface sample already excludes the whole column.
-            if (cy - sectionY > rd || sectionY - cy > rd) return false;
-            low = Math.min(low, sectionY);
-            high = Math.max(high, sectionY);
+    private static boolean rendererReady() throws ReflectiveOperationException {
+        if (rendererType != renderer.getClass()) {
+            rendererType = renderer.getClass();
+            try { sodiumRenderer = rendererType.getMethod("sodium$getWorldRenderer"); }
+            catch (NoSuchMethodException vanilla) { sodiumRenderer = null; }
         }
-        for (int sy = low; sy <= high; sy++) {
-            if (!mc.levelRenderer.isChunkCompiled(pos.set(cx << 4, sy << 4, cz << 4))) return false;
+        sodium = sodiumRenderer != null;
+        if (sodium) {
+            // Verified on official Embeddium 0.3.31: the overwritten public isChunkCompiled
+            // uses sectionByPosition.get(SectionPos.asLong(x,y,z)), without vanilla's modulo alias.
+            if (sodiumRenderer.invoke(renderer) == null)
+                return unavailable("Embeddium terrain renderer not initialized");
+            view = null;
+            return true;
         }
+        if (!(renderer instanceof LevelRendererTerrainAccess access))
+            return unavailable("vanilla renderer has no terrain lookup bridge");
+        ViewArea currentView = access.radaraddon$getTerrainViewArea();
+        if (!(currentView instanceof ViewAreaTerrainAccess lookup))
+            return unavailable("vanilla renderer has no current terrain view");
+        view = lookup;
         return true;
     }
+
+    private static boolean compiledAt(int x, int sy, int z) {
+        pos.set(x << 4, sy << 4, z << 4);
+        if (sodium) return renderer.isChunkCompiled(pos);
+        ChunkRenderDispatcher.RenderChunk section = view.radaraddon$getTerrainRenderChunk(pos);
+        // Vanilla's public isChunkCompiled only indexes a modulo slot. Confirm the slot's world origin first.
+        return section != null && pos.equals(section.getOrigin())
+                && section.getCompiledChunk() != ChunkRenderDispatcher.CompiledChunk.UNCOMPILED;
+    }
+
+    private static void clear(int slot) {
+        chunks[slot] = null;
+        clearProof(slot);
+    }
+
+    private static void clearProof(int slot) {
+        heights[slot] = null; sections[slot] = null;
+    }
+
+    /** Every one of the 256 X/Z columns must have a surface; only its occupied section needs compilation. */
+    private static int[] surfaceSections(LevelChunk chunk) {
+        int n = 0;
+        for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
+            // Official 1.20.1 ChunkAccess#getHeight already returns getFirstAvailable() - 1.
+            int y = chunk.getHeight(Heightmap.Types.WORLD_SURFACE, x, z);
+            if (y < chunk.getMinBuildHeight() || y >= chunk.getMaxBuildHeight()) return EMPTY_SECTIONS;
+            sectionScratch[n++] = y >> 4;
+        }
+        Arrays.sort(sectionScratch, 0, n);
+        int unique = 0;
+        for (int i = 0; i < n; i++) if (unique == 0 || sectionScratch[i] != sectionScratch[unique - 1])
+            sectionScratch[unique++] = sectionScratch[i];
+        return Arrays.copyOf(sectionScratch, unique);
+    }
+
+    private static void compress() {
+        Arrays.fill(prefix, 0);
+        for (int z = 0; z < diameter; z++) {
+            int row = 0;
+            for (int x = 0; x < diameter; x++) {
+                if (owned[z * SIDE + x]) row++;
+                prefix[(z + 1) * PREFIX_SIDE + x + 1] = prefix[z * PREFIX_SIDE + x + 1] + row;
+            }
+        }
+        // A view at most 65 columns wide intersects at most four globally aligned 128-column roots.
+        int x0 = Math.floorDiv(left, 128) * 128, z0 = Math.floorDiv(north, 128) * 128;
+        for (int z = z0; z < north + diameter; z += 128)
+            for (int x = x0; x < left + diameter; x += 128) collect(x, z, 128);
+    }
+
+    private static void collect(int x, int z, int width) {
+        int x0 = Math.max(x, left), z0 = Math.max(z, north);
+        int x1 = Math.min(x + width, left + diameter), z1 = Math.min(z + width, north + diameter);
+        if (x0 >= x1 || z0 >= z1) return;
+        int lx = x0 - left, lz = z0 - north, rx = x1 - left, rz = z1 - north;
+        int present = prefix[rz * PREFIX_SIDE + rx] - prefix[lz * PREFIX_SIDE + rx]
+                - prefix[rz * PREFIX_SIDE + lx] + prefix[lz * PREFIX_SIDE + lx];
+        if (present == 0) return;
+        if (x0 == x && z0 == z && x1 - x == width && z1 - z == width && present == width * width) {
+            int at = count++ * 3;
+            rectangles[at] = x * 16; rectangles[at + 1] = z * 16; rectangles[at + 2] = width * 16;
+            return;
+        }
+        int half = width >> 1;
+        collect(x, z, half); collect(x + half, z, half);
+        collect(x, z + half, half); collect(x + half, z + half, half);
+    }
+
+    private static boolean unavailable(String reason) {
+        count = ownedColumns = pendingColumns = fullScans = 0;
+        supported = false; state = reason;
+        return false;
+    }
+
+    static int count() { return supported ? count : 0; }
+    static void copyRectangles(int[] target, int offset) { System.arraycopy(rectangles, 0, target, offset, count() * 3); }
+    static String status() { return state; }
 }

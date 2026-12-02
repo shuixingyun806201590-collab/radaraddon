@@ -433,7 +433,12 @@ void main() {
         ivec2 at = delta >> h.z;
         if (all(lessThan(at, size)) && texelFetch(FarDhCoverage, ivec2(at.x, at.y + h.w), 0).r != 0) discard;
     }
-    vec2 cell = (relXZ - FarNearOrigin.xy) * (1.0 / 16.0);
+    // If the vanilla lookup is unavailable, keep only its finite near region out
+    // of the approximation. A failed near lookup must not hide the whole far mesh.
+    vec2 nearLocal = relXZ - FarNearOrigin.xy;
+    if (FarNearOrigin.z < 0.0 && all(greaterThanEqual(nearLocal, vec2(0.0)))
+            && all(lessThan(nearLocal, vec2(-FarNearOrigin.z)))) discard;
+    vec2 cell = nearLocal * (1.0 / 16.0);
     if (FarNearOrigin.z > 0.5 && all(greaterThanEqual(cell, vec2(0.0))) && all(lessThan(cell, vec2(32.0)))) {
         ivec2 c = ivec2(cell);
         ivec4 bits = c.y < 16
@@ -442,7 +447,8 @@ void main() {
         if (((uint(bits[c.y & 3]) >> uint(c.x)) & 1u) != 0u) discard;
     }
     // (user 12-02, a hill dug out into a runway: the mesh still drew it against the sky, level from the ground) in the composite
-    // passes the mesh draws nothing inside vanilla's loaded square, less a chunk at its edge (FarVanillaSquare.w 1: on)
+    // passes the mesh draws nothing inside vanilla's loaded square, less a chunk at its edge (FarVanillaSquare.w 1: on).
+    // Fast-flight backfill turns off only this guessed radius; the actual world-column atlas above still applies.
     if (FarPass > 0.5 && FarVanillaSquare.w > 0.5 && FarVanillaSquare.x > 24.0) {
         vec2 q = abs(relXZ - FarVanillaSquare.yz);
         if (max(q.x, q.y) < FarVanillaSquare.x - 16.0) discard;
