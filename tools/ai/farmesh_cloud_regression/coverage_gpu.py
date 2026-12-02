@@ -24,7 +24,7 @@ def atlas(gl, levels):
         h, w = cells.shape
         data[0, i] = (*level["minimum"], level["shift"], row)
         data[1, i] = (w, h, 0, 0)
-        data[row:row+h, :w, 0] = cells
+        data[row:row+h, :w, level.get("channel", 0)] = cells
         row += h
     return gl.texture_int(data)
 
@@ -42,7 +42,7 @@ def execute(root):
         pixel = render_probe(gl, program, xz, water=water,
             textures={"UnusedCoverageUnit4": np.zeros((1, 1), np.float32),
                       "UnusedCoverageUnit5": np.zeros((1, 1), np.float32), "FarDhCoverage": texture},
-            uniforms={"FarDhCoverageLevels": level_count,
+            uniforms={"FarDhCoverageLevels": level_count, "FarDhOwnershipRadius": 1000000.,
                       "FarDhCoverageCameraCell": tuple(map(int, camera)),
                       "FarDhCoverageCameraFraction": tuple(map(float, fraction)), **(extra or {})})
         expected = 0.0 if hidden else 1.0
@@ -92,6 +92,22 @@ def execute(root):
     check("zero_levels_preserves_water", (1., 1.), False, level_count=0, water=True)
     check("missing_active_dh_coverage_fails_closed_for_ground", (10000., 10000.), True, level_count=-1)
     check("missing_active_dh_coverage_fails_closed_for_water", (-10000., -10000.), True, level_count=-1, water=True)
+    # Same stored coverage, only the live DH option changes. Both land and water
+    # must return outside the cap; vanilla proof must survive that same change.
+    broad = atlas(gl, [{"minimum": (-128, -128), "shift": 8, "cells": [[1]]}])
+    local = atlas(gl, [{"minimum": (-128, -128), "shift": 8, "cells": [[1]], "channel": 1}])
+    for water in (False, True):
+        for distance, hidden in ((1087.9, True), (1088., False), (1200., False)):
+            check(f"radius68_{distance}_water{water}", (distance, 0.), hidden,
+                  water=water, texture=broad, extra={"FarDhOwnershipRadius": 68.*16.})
+        check(f"reduce_radius_releases_old_coverage_water{water}", (1200., 0.), False,
+              water=water, texture=broad, extra={"FarDhOwnershipRadius": 32.*16.})
+        check(f"increase_radius_claims_existing_coverage_water{water}", (1200., 0.), True,
+              water=water, texture=broad, extra={"FarDhOwnershipRadius": 128.*16.})
+        check(f"vanilla_proof_not_limited_by_dh_water{water}", (1200., 0.), True,
+              water=water, texture=local, extra={"FarDhOwnershipRadius": 16.})
+        check(f"unknown_radius_does_not_hide_water{water}", (1., 0.), False,
+              water=water, texture=broad, extra={"FarDhOwnershipRadius": 0.})
     return {"kind": "isolated_production_fragment_DH_ownership_GPU_regression",
             "renderer": gl.renderer, "version": gl.version, "tests": results,
             "source_sha256": hashlib.sha256(fragment_file.read_bytes()).hexdigest(),

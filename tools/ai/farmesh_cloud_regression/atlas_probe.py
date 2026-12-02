@@ -38,6 +38,9 @@ public final class AtlasProbe {
     // Read the documented RGBA32I texture contract. All arithmetic remains
     // integer, as in GLSL, but no Java production key-packing helper is reused.
     private static boolean covered(DhGroundDhCoverageAtlas a, long x, long z) {
+        return coveredChannel(a, x, z, 0);
+    }
+    private static boolean coveredChannel(DhGroundDhCoverageAtlas a, long x, long z, int channel) {
         long cellX = Math.floorDiv(x, 16), cellZ = Math.floorDiv(z, 16);
         int[] p = a.pixels();
         for (int level = 0; level < a.levels(); level++) {
@@ -46,7 +49,7 @@ public final class AtlasProbe {
             if (dx < 0 || dz < 0) continue;
             long cx = dx >> p[h + 2], cz = dz >> p[h + 2];
             if (cx >= p[d] || cz >= p[d + 1]) continue;
-            if (p[((p[h + 3] + (int) cz) * a.width() + (int) cx) * 4] != 0) return true;
+            if (p[((p[h + 3] + (int) cz) * a.width() + (int) cx) * 4 + channel] != 0) return true;
         }
         return false;
     }
@@ -204,6 +207,17 @@ public final class AtlasProbe {
     }
 
     public static void main(String[] args) {
+        DhGroundDhCoverageAtlas mixed = new DhGroundDhCoverageAtlas();
+        int[] identical = {0,0,16, 0,0,16};
+        mixed.update(identical, 2, 4096, 1);
+        check(coveredChannel(mixed, 1, 1, 0), "overlap retains DH proof");
+        check(coveredChannel(mixed, 1, 1, 1), "overlap retains vanilla proof");
+        check(mixed.update(identical, 2, 4096, 0), "owner change invalidates atlas even when geometry unchanged");
+        check(!coveredChannel(mixed, 1, 1, 0), "old DH proof removed");
+        check(coveredChannel(mixed, 1, 1, 1), "vanilla proof retained after owner change");
+        mixed.update(new int[]{-32,-16,16, 16,0,16}, 2, 4096, 1);
+        check(coveredChannel(mixed,-31,-1,0) && !coveredChannel(mixed,-31,-1,1), "negative DH provenance");
+        check(!coveredChannel(mixed,17,1,0) && coveredChannel(mixed,17,1,1), "positive vanilla provenance");
         fixedCases();
         randomizedCases();
         System.out.println("{\"checks\":" + checks + ",\"passed\":" + checks

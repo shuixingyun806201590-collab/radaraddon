@@ -19,6 +19,12 @@ final class DhGroundDhCoverageAtlas {
 
     /** Return true only when texels changed. Inputs are (min block X, min block Z, width). */
     boolean update(int[] rectangles, int count, int maxTextureSize) {
+        return update(rectangles, count, maxTextureSize, count);
+    }
+
+    /** Keep DH and vanilla proofs distinct so a DH range cap never removes real vanilla ownership. */
+    boolean update(int[] rectangles, int count, int maxTextureSize, int dhCount) {
+        if (dhCount < 0 || dhCount > count) throw new IllegalArgumentException("Invalid DH rectangle count");
         if (count < 0 || count > MAX_RECTANGLES || (long) count * 3 > rectangles.length)
             throw new IllegalArgumentException("DH ownership rectangle capacity: " + count);
         if (maxTextureSize < MAX_LEVELS) throw new IllegalArgumentException("DH ownership texture limit: " + maxTextureSize);
@@ -29,7 +35,7 @@ final class DhGroundDhCoverageAtlas {
                     || (long) x + size > Integer.MAX_VALUE || (long) z + size > Integer.MAX_VALUE)
                 throw new IllegalArgumentException("Invalid DH ownership rectangle: " + x + "," + z + "/" + size);
             pending[i] = (((long) (x >> 4) & CELL_MASK) << 33)
-                    | (((long) (z >> 4) & CELL_MASK) << 5) | (Integer.numberOfTrailingZeros(size) - 4);
+                    | (((long) (z >> 4) & CELL_MASK) << 5) | (Integer.numberOfTrailingZeros(size) - 4) | (i < dhCount ? 0L : (1L << 61));
         }
         Arrays.sort(pending, 0, count);
         int unique = 0;
@@ -70,7 +76,7 @@ final class DhGroundDhCoverageAtlas {
         for (int i = 0; i < unique; i++) {
             long key = pending[i]; int level = (int) (key & 31);
             int cx = (x(key) - minimumX[level]) >> level, cz = (z(key) - minimumZ[level]) >> level;
-            pixels[((offset[level] + cz) * nextWidth + cx) * 4] = 1;
+            pixels[((offset[level] + cz) * nextWidth + cx) * 4 + ((key & (1L << 61)) == 0 ? 0 : 1)] = 1;
         }
         long[] old = previous; previous = pending; pending = old;
         previousCount = unique; width = nextWidth; height = nextHeight; levels = nextLevels;

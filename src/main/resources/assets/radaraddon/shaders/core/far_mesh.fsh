@@ -45,6 +45,7 @@ uniform ivec4 FarNear0, FarNear1, FarNear2, FarNear3, FarNear4, FarNear5, FarNea
 // Actual uploaded DH world-column ownership. Depth cannot represent the air above a levelled hill.
 uniform isampler2D FarDhCoverage;
 uniform int FarDhCoverageLevels;
+uniform float FarDhOwnershipRadius;
 uniform ivec2 FarDhCoverageCameraCell;
 uniform vec2 FarDhCoverageCameraFraction;
 uniform vec2 FarVanillaPlanes;
@@ -431,7 +432,11 @@ void main() {
         ivec2 delta = worldCell - h.xy;
         if (any(lessThan(delta, ivec2(0)))) continue;
         ivec2 at = delta >> h.z;
-        if (all(lessThan(at, size)) && texelFetch(FarDhCoverage, ivec2(at.x, at.y + h.w), 0).r != 0) discard;
+        if (all(lessThan(at, size))) {
+            ivec2 owners = texelFetch(FarDhCoverage, ivec2(at.x, at.y + h.w), 0).rg;
+            if (owners.y != 0 || (owners.x != 0 && FarDhOwnershipRadius > 0.0
+                    && dot(relXZ, relXZ) < FarDhOwnershipRadius * FarDhOwnershipRadius)) discard;
+        }
     }
     // If the vanilla lookup is unavailable, keep only its finite near region out
     // of the approximation. A failed near lookup must not hide the whole far mesh.
