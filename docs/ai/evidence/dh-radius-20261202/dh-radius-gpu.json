@@ -1,0 +1,256 @@
+{
+  "kind": "isolated_production_fragment_DH_ownership_GPU_regression",
+  "renderer": "llvmpipe (LLVM 20.1.2, 256 bits)",
+  "version": "4.5 (Core Profile) Mesa 25.2.8-0ubuntu0.24.04.5",
+  "tests": [
+    {
+      "name": "dh_column_hides_ground_even_with_sky_depth",
+      "passed": true,
+      "expected_alpha": 0.0,
+      "actual_alpha": 0.0
+    },
+    {
+      "name": "dh_column_hides_water_even_with_sky_depth",
+      "passed": true,
+      "expected_alpha": 0.0,
+      "actual_alpha": 0.0
+    },
+    {
+      "name": "missing_neighbor_remains_visible",
+      "passed": true,
+      "expected_alpha": 1.0,
+      "actual_alpha": 1.0
+    },
+    {
+      "name": "last_subpixel_inside_16_block_cell_is_hidden",
+      "passed": true,
+      "expected_alpha": 0.0,
+      "actual_alpha": 0.0
+    },
+    {
+      "name": "exact_16_block_boundary_uses_next_cell",
+      "passed": true,
+      "expected_alpha": 1.0,
+      "actual_alpha": 1.0
+    },
+    {
+      "name": "exact_32_block_extent_is_outside",
+      "passed": true,
+      "expected_alpha": 1.0,
+      "actual_alpha": 1.0
+    },
+    {
+      "name": "negative_epsilon_is_not_truncated_into_positive_cell",
+      "passed": true,
+      "expected_alpha": 1.0,
+      "actual_alpha": 1.0
+    },
+    {
+      "name": "ground_legacy_path_obeys_same_ownership",
+      "passed": true,
+      "expected_alpha": 0.0,
+      "actual_alpha": 0.0
+    },
+    {
+      "name": "ground_shaderpack_path_obeys_same_ownership",
+      "passed": true,
+      "expected_alpha": 0.0,
+      "actual_alpha": 0.0
+    },
+    {
+      "name": "water_legacy_path_obeys_same_ownership",
+      "passed": true,
+      "expected_alpha": 0.0,
+      "actual_alpha": 0.0
+    },
+    {
+      "name": "negative_world_cell_is_hidden",
+      "passed": true,
+      "expected_alpha": 0.0,
+      "actual_alpha": 0.0
+    },
+    {
+      "name": "negative_world_minimum_is_inclusive",
+      "passed": true,
+      "expected_alpha": 0.0,
+      "actual_alpha": 0.0
+    },
+    {
+      "name": "negative_world_minimum_minus_epsilon_is_outside",
+      "passed": true,
+      "expected_alpha": 1.0,
+      "actual_alpha": 1.0
+    },
+    {
+      "name": "negative_world_maximum_is_exclusive",
+      "passed": true,
+      "expected_alpha": 1.0,
+      "actual_alpha": 1.0
+    },
+    {
+      "name": "negative_camera_fraction_keeps_same_world_column",
+      "passed": true,
+      "expected_alpha": 0.0,
+      "actual_alpha": 0.0
+    },
+    {
+      "name": "negative_camera_crossing_zero_reaches_unowned_column",
+      "passed": true,
+      "expected_alpha": 1.0,
+      "actual_alpha": 1.0
+    },
+    {
+      "name": "far_world_origin_preserves_fractional_position",
+      "passed": true,
+      "expected_alpha": 0.0,
+      "actual_alpha": 0.0
+    },
+    {
+      "name": "far_world_origin_preserves_16_block_boundary",
+      "passed": true,
+      "expected_alpha": 1.0,
+      "actual_alpha": 1.0
+    },
+    {
+      "name": "coarse_lod_covers_last_base_cell",
+      "passed": true,
+      "expected_alpha": 0.0,
+      "actual_alpha": 0.0
+    },
+    {
+      "name": "coarse_lod_boundary_preserves_missing_neighbor",
+      "passed": true,
+      "expected_alpha": 1.0,
+      "actual_alpha": 1.0
+    },
+    {
+      "name": "overlapping_lods_form_union",
+      "passed": true,
+      "expected_alpha": 0.0,
+      "actual_alpha": 0.0
+    },
+    {
+      "name": "later_lod_can_own_a_fine_missing_cell",
+      "passed": true,
+      "expected_alpha": 0.0,
+      "actual_alpha": 0.0
+    },
+    {
+      "name": "no_lod_owns_negative_gap",
+      "passed": true,
+      "expected_alpha": 1.0,
+      "actual_alpha": 1.0
+    },
+    {
+      "name": "zero_levels_preserves_terrain",
+      "passed": true,
+      "expected_alpha": 1.0,
+      "actual_alpha": 1.0
+    },
+    {
+      "name": "zero_levels_preserves_water",
+      "passed": true,
+      "expected_alpha": 1.0,
+      "actual_alpha": 1.0
+    },
+    {
+      "name": "missing_active_dh_coverage_fails_closed_for_ground",
+      "passed": true,
+      "expected_alpha": 0.0,
+      "actual_alpha": 0.0
+    },
+    {
+      "name": "missing_active_dh_coverage_fails_closed_for_water",
+      "passed": true,
+      "expected_alpha": 0.0,
+      "actual_alpha": 0.0
+    },
+    {
+      "name": "radius68_1087.9_waterFalse",
+      "passed": true,
+      "expected_alpha": 0.0,
+      "actual_alpha": 0.0
+    },
+    {
+      "name": "radius68_1088.0_waterFalse",
+      "passed": true,
+      "expected_alpha": 1.0,
+      "actual_alpha": 1.0
+    },
+    {
+      "name": "radius68_1200.0_waterFalse",
+      "passed": true,
+      "expected_alpha": 1.0,
+      "actual_alpha": 1.0
+    },
+    {
+      "name": "reduce_radius_releases_old_coverage_waterFalse",
+      "passed": true,
+      "expected_alpha": 1.0,
+      "actual_alpha": 1.0
+    },
+    {
+      "name": "increase_radius_claims_existing_coverage_waterFalse",
+      "passed": true,
+      "expected_alpha": 0.0,
+      "actual_alpha": 0.0
+    },
+    {
+      "name": "vanilla_proof_not_limited_by_dh_waterFalse",
+      "passed": true,
+      "expected_alpha": 0.0,
+      "actual_alpha": 0.0
+    },
+    {
+      "name": "unknown_radius_does_not_hide_waterFalse",
+      "passed": true,
+      "expected_alpha": 1.0,
+      "actual_alpha": 1.0
+    },
+    {
+      "name": "radius68_1087.9_waterTrue",
+      "passed": true,
+      "expected_alpha": 0.0,
+      "actual_alpha": 0.0
+    },
+    {
+      "name": "radius68_1088.0_waterTrue",
+      "passed": true,
+      "expected_alpha": 1.0,
+      "actual_alpha": 1.0
+    },
+    {
+      "name": "radius68_1200.0_waterTrue",
+      "passed": true,
+      "expected_alpha": 1.0,
+      "actual_alpha": 1.0
+    },
+    {
+      "name": "reduce_radius_releases_old_coverage_waterTrue",
+      "passed": true,
+      "expected_alpha": 1.0,
+      "actual_alpha": 1.0
+    },
+    {
+      "name": "increase_radius_claims_existing_coverage_waterTrue",
+      "passed": true,
+      "expected_alpha": 0.0,
+      "actual_alpha": 0.0
+    },
+    {
+      "name": "vanilla_proof_not_limited_by_dh_waterTrue",
+      "passed": true,
+      "expected_alpha": 0.0,
+      "actual_alpha": 0.0
+    },
+    {
+      "name": "unknown_radius_does_not_hide_waterTrue",
+      "passed": true,
+      "expected_alpha": 1.0,
+      "actual_alpha": 1.0
+    }
+  ],
+  "source_sha256": "b225101d1b63d79d277e72a456aeb13cbe4d722a45a6a62a47fdcfcd0dafe477",
+  "passed": 41,
+  "failed": 0
+}
