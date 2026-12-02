@@ -119,24 +119,15 @@ public final class CumulusRenderer {
                     + square(camera.z - previousZ));
             if (dt < 0 || dt > 0.5 || movement > 128) validHistory = false;
             int phase = PHASES[frame & 3];
+            int traceFrame = frame++ & 1023;
+            double sunAngle = mc.level.getSunAngle(event.getPartialTick());
+            Vec3 light = mc.level.getCloudColor(event.getPartialTick());
+            float seaLevel = mc.level.getSeaLevel();
             march.use();
             depthInputs(march);
-            bindTexture(2, GL_TEXTURE_3D, noise);
-            bindTexture(5, GL_TEXTURE_3D, shape);
-            march.integer("Shape", 5);
-            march.integer("SunSamples", 5);
-            march.vector("SkyLight", skyR, skyG, skyB);
-            march.integer("Noise", 2);
-            march.matrix("InverseView", INVERSE_VIEW);
-            march.vector("Camera", (float) camera.x, (float) camera.y, (float) camera.z);
-            march.scalar("SeaLevel", mc.level.getSeaLevel());
-            march.scalar("Time", (float) time);
+            volumeInputs(march, camera, time, seaLevel, sunAngle, light);
             march.pair("SampleOffset", phase & 1, phase >> 1);
-            march.scalar("Frame", frame++ & 1023);
-            double sunAngle = mc.level.getSunAngle(event.getPartialTick());
-            march.vector("Sun", (float) (-Math.sin(sunAngle) / Math.sqrt(1.04)), (float) (Math.cos(sunAngle) / Math.sqrt(1.04)), (float) (0.2 / Math.sqrt(1.04)));
-            Vec3 light = mc.level.getCloudColor(event.getPartialTick());
-            march.vector("CloudLight", (float) light.x, (float) light.y, (float) light.z);
+            march.scalar("Frame", traceFrame);
             DhGroundComposite.gpuBegin(DhGroundComposite.CLOUD_MARCH);
             glDrawArrays(GL_TRIANGLES, 0, 3);
             DhGroundComposite.gpuEnd(DhGroundComposite.CLOUD_MARCH);
@@ -167,6 +158,9 @@ public final class CumulusRenderer {
             glViewport(0, 0, width, height);
             composite.use();
             depthInputs(composite);
+            // Unsupported silhouette pixels use the same volume and frame inputs as
+            // the interleaved trace. Only those pixels execute the expensive rescue.
+            volumeInputs(composite, camera, time, seaLevel, sunAngle, light);
             bindTexture(2, GL_TEXTURE_2D, COLORS[write]); bindTexture(3, GL_TEXTURE_2D, META[write]);
             composite.integer("Cloud", 2); composite.integer("Metadata", 3);
             glEnable(GL_BLEND); glBlendEquationSeparate(GL_FUNC_ADD, GL_FUNC_ADD);
@@ -200,6 +194,21 @@ public final class CumulusRenderer {
         shader.pair("DhPlanes", FarFxDepth.dhNear(), FarFxDepth.dhFar());
         shader.pair("Resolution", halfWidth, halfHeight);
         shader.matrix("InverseProjection", INVERSE_PROJECTION);
+    }
+    private static void volumeInputs(CloudProgram shader, Vec3 camera, double time, float seaLevel, double sunAngle, Vec3 light) {
+        // Units 2/3 belong to the compositor's resolved colour/metadata. Units 4/5
+        // are no longer reading history once resolve has finished.
+        bindTexture(4, GL_TEXTURE_3D, noise);
+        bindTexture(5, GL_TEXTURE_3D, shape);
+        shader.integer("Noise", 4); shader.integer("Shape", 5);
+        shader.integer("SunSamples", 5);
+        shader.matrix("InverseView", INVERSE_VIEW);
+        shader.vector("Camera", (float)camera.x, (float)camera.y, (float)camera.z);
+        shader.scalar("Time", (float)time); shader.scalar("SeaLevel", seaLevel);
+        shader.vector("Sun", (float)(-Math.sin(sunAngle) / Math.sqrt(1.04)),
+                (float)(Math.cos(sunAngle) / Math.sqrt(1.04)), (float)(0.2 / Math.sqrt(1.04)));
+        shader.vector("CloudLight", (float)light.x, (float)light.y, (float)light.z);
+        shader.vector("SkyLight", skyR, skyG, skyB);
     }
     private static void bindTexture(int unit, int type, int texture) {
         glActiveTexture(GL_TEXTURE0 + unit); glBindTexture(type, texture);
@@ -324,3 +333,4 @@ public final class CumulusRenderer {
         });
     }
 }
+

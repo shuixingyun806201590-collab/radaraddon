@@ -1,0 +1,10 @@
+{
+  "checks": 384467,
+  "passed": 384467,
+  "failed": 0,
+  "world_union_queries": 380442,
+  "datasets": 172,
+  "capacity_or_input_rejections": 14,
+  "scope": "actual_dependency_free_Atlas_Java17_language_target_on_JDK21_with_world_rectangle_union_oracle",
+  "production_sha256": "6910fc85f7a19b7d53bd00a1b3e7d2fea49bf03afb5cd4b11051ac6c9c3cd8d1"
+}

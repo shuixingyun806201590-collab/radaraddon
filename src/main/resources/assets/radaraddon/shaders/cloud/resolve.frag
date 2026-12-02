@@ -2,38 +2,20 @@
 in vec2 uv;
 layout(location=0) out vec4 cloud;
 layout(location=1) out vec4 metadata;
-uniform sampler2D Fresh, FreshMeta, History, HistoryMeta, SceneDepth, FarDepth, DhDepth;
-uniform mat4 InverseProjection, InverseView, PreviousViewProjection;
+#include "depth.glsl"
+uniform sampler2D Fresh, FreshMeta, History, HistoryMeta;
+uniform mat4 InverseView, PreviousViewProjection;
 uniform mat4 PreviousInverseViewProjection, CurrentViewProjection;
-uniform vec2 Resolution, SampleOffset, FarPlanes, DhPlanes;
+uniform vec2 Resolution, SampleOffset;
 uniform vec3 CameraDelta;
 uniform float WindDelta;
-uniform int HistoryValid, HasFar, HasDh;
-const float REACH = 14000.0;
+uniform int HistoryValid;
 const vec3 WIND = vec3(6.0, 0.0, 1.8);
 
-float radialDepth(vec2 at, vec3 eyeRay) {
-    float z = texture(SceneDepth, at).r;
-    vec4 p = InverseProjection * vec4(at * 2.0 - 1.0, z * 2.0 - 1.0, 1.0);
-    float d = z >= 0.9999999 ? 1e7 : -p.z / p.w;
-    if (HasFar != 0) {
-        float f = texture(FarDepth, at).r;
-        if (f > 0.0 && f < 1.0)
-            d = min(d, FarPlanes.x * FarPlanes.y / (FarPlanes.y - f * (FarPlanes.y - FarPlanes.x)));
-    }
-    if (HasDh != 0) {   // Distant Horizons' terrain (user 12-02)
-        float h = texture(DhDepth, at).r;
-        if (h > 0.0 && h < 1.0)
-            d = min(d, DhPlanes.x * DhPlanes.y / (DhPlanes.y - h * (DhPlanes.y - DhPlanes.x)));
-    }
-    return min(REACH, max(d, 0.0) / max(-eyeRay.z, 0.0001));
-}
-
 void main() {
-    vec4 eye = InverseProjection * vec4(uv * 2.0 - 1.0, 1.0, 1.0);
-    vec3 eyeRay = normalize(eye.xyz / eye.w);
+    vec3 eyeRay = cloudEyeRay(uv);
     vec3 ray = normalize(mat3(InverseView) * eyeRay);
-    float scene = radialDepth(uv, eyeRay);
+    float scene = cloudSceneDistance(uv, eyeRay);
     ivec2 pixel = ivec2(gl_FragCoord.xy), extent = textureSize(Fresh, 0);
     vec2 cell = (vec2(pixel) - SampleOffset) * 0.5;
     ivec2 origin = ivec2(floor(cell + 0.5));
@@ -60,8 +42,10 @@ void main() {
     bool selected = all(equal(pixel & ivec2(1), ivec2(SampleOffset)));
     lo = min(lo, fresh); hi = max(hi, fresh);
     cloud = fresh;
-    metadata = vec4(mean, scene, 0.0, 1.0);
-    if (HistoryValid == 0 || total <= 0.00001 || hi.a < 0.002) return;
+    // No matching trace is an unresolved pixel, not a measured clear-sky ray.
+    // The display compositor must retrace it instead of accepting a fog-shaped hole.
+    metadata = vec4(mean, scene, 0.0, total > 0.00001 ? 1.0 : 0.0);
+    if (HistoryValid == 0 || metadata.w < 0.5 || hi.a < 0.002) return;
 
     // World-space wind has the opposite sign to the density coordinates' drift.
     // Convert this frame's cloud point to the previous camera's relative space.
@@ -96,3 +80,4 @@ void main() {
     metadata.x = mix(measuredMean, currentMean, retain);
     metadata.z = selected ? 0.0 : oldMeta.z + 1.0;
 }
+

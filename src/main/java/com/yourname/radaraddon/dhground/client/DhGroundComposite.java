@@ -73,9 +73,14 @@ public final class DhGroundComposite {
 	/** AIRC 11-25 a: a pass failing after the frame was decided for the composite (the mesh missing that frame): a bug, 0 in normal play. */
 	static long midframeFailures;
 
+	/** Active DH ownership is only known after its pass, so it requires the deferred mesh path. */
+	static boolean requested() {
+		return com.yourname.radaraddon.dhground.DhGroundConfig.meshComposite() || DhGroundMeshDh.ownershipRequired();
+	}
+
 	private static int decide0(boolean on, boolean shaderOk) {
 		if (forced > 0) return forced;
-		if (!on || !com.yourname.radaraddon.dhground.DhGroundConfig.meshComposite()) return OFF;
+		if (!on || !requested()) return OFF;
 		if (holdLeft > 0) {
 			holdLeft--;
 			return FAILED;
@@ -555,6 +560,7 @@ public final class DhGroundComposite {
 
 	static String status() {
 		StringBuilder b = new StringBuilder("composite: ").append(REASONS[way]);
+		if (way == NONE && !com.yourname.radaraddon.dhground.DhGroundConfig.meshComposite()) b.append(" (required for current DH ownership)");
 		if (forced > 0) b.append(" [forced ").append(FORCE_NAMES[forced]).append(']');
 		if (way == NONE && fabulousWater) b.append("; Fabulous: the water pass against the translucent target's depth (").append(fabulousNoTarget).append(" frames without it)");
 		if (way != NONE || lastLegacy != OFF) b.append("; last legacy reason: ").append(REASONS[lastLegacy]);
@@ -609,3 +615,4 @@ public final class DhGroundComposite {
 		releases++;
 	}
 }
+

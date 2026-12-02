@@ -60,4 +60,5 @@
 - 容器台架：`tools/ai/vspeed2/dhground/README.md`。日志行：`[DhCompanion] looking after…`、`[DhGround] Distant Horizons found…`；命令 `/radar_dh`、`/radar_dhground`、`/radar_dhground_client`。
 
 ## 复发记录
-（无）
+- 2026-12-02：机场旧山穿入 DH 区块与雾轮廓缺失；[根因/约束](../lessons/fm-dh-fog.md)、[任务](../../docs/ai/tasks/2026-12-02-farmesh-dh-cloud.md)。空间归属不能由屏幕深度或非空 section 外框替代；DH 两版 raw near 字段也不能替代实际投影 near。生产 GLSL/Java 台架已验，整包与实机待验。
+

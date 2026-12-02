@@ -4,7 +4,10 @@ import java.io.IOException;
 import java.nio.FloatBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
+import java.util.regex.Pattern;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
 import org.joml.Matrix4f;
@@ -12,6 +15,7 @@ import org.lwjgl.BufferUtils;
 import static org.lwjgl.opengl.GL33C.*;
 
 final class CloudProgram implements AutoCloseable {
+    private static final Pattern INCLUDE = Pattern.compile("\\s*#include\\s+\"([A-Za-z0-9_./-]+)\"\\s*");
     final int id;
     private final Map<String, Integer> locations = new HashMap<>();
     private final FloatBuffer matrixBuffer = BufferUtils.createFloatBuffer(16);
@@ -35,11 +39,7 @@ final class CloudProgram implements AutoCloseable {
         }
     }
     private static int compile(String file, int type) throws IOException {
-        String text;
-        var resource = new ResourceLocation("radaraddon", "shaders/cloud/" + file);
-        try (var stream = Minecraft.getInstance().getResourceManager().open(resource)) {
-            text = new String(stream.readAllBytes(), StandardCharsets.UTF_8);
-        }
+        String text = source(file, new HashSet<>());
         int shader = glCreateShader(type);
         glShaderSource(shader, text); glCompileShader(shader);
         if (glGetShaderi(shader, GL_COMPILE_STATUS) == GL_FALSE) {
@@ -48,6 +48,25 @@ final class CloudProgram implements AutoCloseable {
             throw new IOException(file + ": " + error);
         }
         return shader;
+    }
+    /** Local resource includes keep the normal and edge-rescue integrators identical. */
+    private static String source(String file, Set<String> stack) throws IOException {
+        if (file.startsWith("/") || file.contains("..") || stack.size() >= 8 || !stack.add(file))
+            throw new IOException("Invalid or recursive cloud shader include: " + file);
+        try {
+            String text;
+            var resource = new ResourceLocation("radaraddon", "shaders/cloud/" + file);
+            try (var stream = Minecraft.getInstance().getResourceManager().open(resource)) {
+                text = new String(stream.readAllBytes(), StandardCharsets.UTF_8);
+            }
+            StringBuilder expanded = new StringBuilder();
+            for (String line : text.split("\\R")) {
+                var include = INCLUDE.matcher(line);
+                if (include.matches()) expanded.append(source(include.group(1), stack));
+                else expanded.append(line).append('\n');
+            }
+            return expanded.toString();
+        } finally { stack.remove(file); }
     }
     private int location(String name) {
         Integer existing = locations.get(name);
@@ -66,3 +85,4 @@ final class CloudProgram implements AutoCloseable {
     }
     @Override public void close() { glDeleteProgram(id); }
 }
+

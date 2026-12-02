@@ -42,6 +42,11 @@ uniform sampler2D McDepth;
 uniform vec4 FarVanillaSquare;
 uniform vec3 FarNearOrigin;
 uniform ivec4 FarNear0, FarNear1, FarNear2, FarNear3, FarNear4, FarNear5, FarNear6, FarNear7;
+// Actual uploaded DH world-column ownership. Depth cannot represent the air above a levelled hill.
+uniform isampler2D FarDhCoverage;
+uniform int FarDhCoverageLevels;
+uniform ivec2 FarDhCoverageCameraCell;
+uniform vec2 FarDhCoverageCameraFraction;
 uniform vec2 FarVanillaPlanes;
 in vec2 relXZ;
 uniform vec2 FarHaze;
@@ -417,6 +422,17 @@ vec3 edgeSky(vec3 fog) {
     return mix(fog,c,FarSkyParams.y * atmosphereOpacity(elev,FarSkyParams.x,sun.y));
 }
 void main() {
+    if (FarDhCoverageLevels < 0) discard;
+    // Keep the large world origin integer; only the small camera-relative remainder is floating point.
+    ivec2 worldCell = FarDhCoverageCameraCell + ivec2(floor((relXZ + FarDhCoverageCameraFraction) / 16.0));
+    for (int level = 0; level < FarDhCoverageLevels && level < 27; level++) {
+        ivec4 h = texelFetch(FarDhCoverage, ivec2(level, 0), 0);
+        ivec2 size = texelFetch(FarDhCoverage, ivec2(level, 1), 0).xy;
+        ivec2 delta = worldCell - h.xy;
+        if (any(lessThan(delta, ivec2(0)))) continue;
+        ivec2 at = delta >> h.z;
+        if (all(lessThan(at, size)) && texelFetch(FarDhCoverage, ivec2(at.x, at.y + h.w), 0).r != 0) discard;
+    }
     vec2 cell = (relXZ - FarNearOrigin.xy) * (1.0 / 16.0);
     if (FarNearOrigin.z > 0.5 && all(greaterThanEqual(cell, vec2(0.0))) && all(lessThan(cell, vec2(32.0)))) {
         ivec2 c = ivec2(cell);
@@ -781,3 +797,4 @@ void main() {
     vec3 haze = FarFogColor.rgb * mix(vec3(1.0), vec3(0.95, 1.0, 1.12), 0.25 * (1.0 - s));
     fragColor = vec4(mix(ground, haze, s), 1.0);
 }
+

@@ -244,7 +244,7 @@ public final class DhGroundMesh {
 		// (unified composite: its frame buffer, prime program and queries let go when not drawn: the mesh off, the composite off,
 		// a pack in use, no world or one without open ground (leaving, another dimension); each enter / leave counted, S1)
 		ClientLevel cl = Minecraft.getInstance().level;
-		if (!(DhGroundConfig.mesh() && DhGroundConfig.meshComposite() && !shaderPack() && cl != null && groundWorld(cl))) DhGroundComposite.release();
+		if (!(DhGroundConfig.mesh() && DhGroundComposite.requested() && !shaderPack() && cl != null && groundWorld(cl))) DhGroundComposite.release();
 		if (now && !fellBack) {
 			fellBack = true;
 			forget();
@@ -1090,11 +1090,26 @@ public final class DhGroundMesh {
 	private static final boolean WATER_PART_CACHE = !Boolean.getBoolean("radar.farmesh.opt.noWaterPartCache");
 	@SuppressWarnings("unchecked")
 	private static final java.util.List<DhGroundMeshPart>[] WATER_LIVE = new java.util.List[DhGroundTile.TIERS];
+	private static final int[] TIER_OWNERSHIP_BINDING = new int[4], DISK_OWNERSHIP_BINDING = new int[4];
 	private static int drawTiers(ShaderInstance shader, Matrix4f camView, Matrix4f proj, Vec3 cam, boolean afterPack) {
 		return drawTiers(shader, camView, proj, cam, afterPack, false);
 	}
 
 	private static int drawTiers(ShaderInstance shader, Matrix4f camView, Matrix4f proj, Vec3 cam, boolean afterPack, boolean waterPass) {
+		// ShaderInstance binds the ownership texture at unit 6. Restore both the real GL binding and
+		// the game's cache, including the legacy path which has no outer DhGroundGlState transaction.
+		DhGroundDhCoverageTexture.saveBinding(TIER_OWNERSHIP_BINDING);
+		try {
+			if (!DhGroundDhCoverageTexture.bind(shader, cam)) return 0;
+			org.lwjgl.opengl.GL13.glActiveTexture(TIER_OWNERSHIP_BINDING[0]);
+			com.mojang.blaze3d.platform.GlStateManager._activeTexture(TIER_OWNERSHIP_BINDING[0]);
+			return drawOwnedTiers(shader, camView, proj, cam, afterPack, waterPass);
+		} finally {
+			DhGroundDhCoverageTexture.restoreBinding(TIER_OWNERSHIP_BINDING);
+		}
+	}
+
+	private static int drawOwnedTiers(ShaderInstance shader, Matrix4f camView, Matrix4f proj, Vec3 cam, boolean afterPack, boolean waterPass) {
 		DhGroundNearCoverage.bind(shader, cam);
 		boolean waterOnly = WATER_PART_CULL && waterPass;
 		int drawn = 0;
@@ -1219,7 +1234,9 @@ public final class DhGroundMesh {
 	 */
 	static double curveFrom(float partial) {
 		double v = Minecraft.getInstance().options.getEffectiveRenderDistance() * 16.0 * Math.sqrt(2);
-		return DhGroundMeshDh.ready(partial) ? Math.max(v, DhGroundMeshDh.far) : v;
+		// Geometry is prepared before DH draws. Its configured reach may guide curvature,
+		// but cannot stand in for this frame's depth texture or actual world ownership.
+		return Math.max(v, DhGroundMeshDh.geometryReach());
 	}
 
 	/**
@@ -1526,6 +1543,11 @@ public final class DhGroundMesh {
 	/** The fog disk (see onRender): 2000 km about the camera at sea level, made once. */
 	private static void drawDisk(RenderLevelStageEvent e, Vec3 cam, ShaderInstance shader, ClientLevel on) {
 		shader.safeGetUniform("FarNearOrigin").set(0f, 0f, 0f);
+		DhGroundDhCoverageTexture.saveBinding(DISK_OWNERSHIP_BINDING);
+		try {
+		if (!DhGroundDhCoverageTexture.bindBackground(shader)) return;
+		org.lwjgl.opengl.GL13.glActiveTexture(DISK_OWNERSHIP_BINDING[0]);
+		com.mojang.blaze3d.platform.GlStateManager._activeTexture(DISK_OWNERSHIP_BINDING[0]);
 		if (disk == null) {
 			BufferBuilder bb = new BufferBuilder(1 << 12);
 			bb.begin(VertexFormat.Mode.TRIANGLES, DhGroundMeshShader.FORMAT);
@@ -1563,6 +1585,9 @@ public final class DhGroundMesh {
 		disk.bind();
 		disk.drawWithShader(mv, proj, shader);
 		VertexBuffer.unbind();
+		} finally {
+			DhGroundDhCoverageTexture.restoreBinding(DISK_OWNERSHIP_BINDING);
+		}
 	}
 
 	/**
@@ -2295,6 +2320,7 @@ public final class DhGroundMesh {
 		// Defensive final drain; world teardown itself does not pool buffers.
 		drainRetired();
 		DhGroundNearCoverage.reset();
+		DhGroundDhCoverageTexture.reset();
 		level = null;
 	}
 
@@ -2569,3 +2595,4 @@ public final class DhGroundMesh {
 		return colourer;
 	}
 }
+

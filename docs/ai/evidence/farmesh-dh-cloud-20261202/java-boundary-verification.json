@@ -1,0 +1,30 @@
+{
+  "baseline": "integrate-20261014@df5ab3729173cb34676942138a212cd703271ef0",
+  "recorded_at_utc": "2026-12-02T01:33:46.081741+00:00",
+  "scope": "Production Java compiled and executed with explicit external API fixtures; official DH position ABI additionally exercised. Not a Forge build or in-game Mixin transformation.",
+  "results": {
+    "coverage_collector_and_hooks_fixture": 58,
+    "real_DH_3_2_position_ABI": 12,
+    "real_DH_2_4_5_position_ABI": 12,
+    "depth_and_geometry_legacy_API_fixture": 99,
+    "depth_and_geometry_modern_API_fixture": 101,
+    "cloud_include_loader_fixture": 15
+  },
+  "passed": 297,
+  "failed": 0,
+  "reported_by": "Independent coverage_audit, cloud_render_research, shader_verification workers; counts preserved from their completed tool runs.",
+  "production_sha256": {
+    "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundDhCoverage.java": "e5abbc9a1213642dd685a1f50350adb361ba982244768488d0fc44419f56415e",
+    "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundDhFootprint.java": "3cd654154d7368e01c8307942c08d9e06b1467e047fd1439eefa7b9d8c82e982",
+    "src/main/java/com/yourname/radaraddon/mixin/dh/MixinDhTerrainOwnership.java": "8f5a7dfe560e4ff214e966ab75d50e43919819e3bd8c8fa056fb60f0a100f6df",
+    "src/main/java/com/yourname/radaraddon/mixin/dh/MixinDhOpaqueFootprint.java": "cc00578a755a5007d32f2c132a78627a73009372dbb70a12c5d5ce7bf7465a07",
+    "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundMeshDh.java": "3403dfa73e8226d7fef206208534592c44627e7b58ff7f89463bf8df55a30307",
+    "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudProgram.java": "ccfdf45eb6c8809925c58fd785f286f3e7985a17165eb77ff0094d32b4f4b4de"
+  },
+  "not_run": [
+    "Full Forge reobfJar --offline with sealCores",
+    "Minecraft runtime Mixin application",
+    "User airfield visual acceptance",
+    "Hardware GPU timing and Windows deployment"
+  ]
+}

@@ -1,0 +1,147 @@
+package com.yourname.radaraddon.dhground.client;
+
+import com.yourname.radaraddon.RadarAddonMod;
+import java.nio.IntBuffer;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.ShaderInstance;
+import net.minecraft.world.phys.Vec3;
+import org.lwjgl.BufferUtils;
+import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL12;
+import org.lwjgl.opengl.GL13;
+import org.lwjgl.opengl.GL15;
+import org.lwjgl.opengl.GL21;
+import org.lwjgl.opengl.GL30;
+
+/** Render-thread, one reusable integer texture for exact current-frame DH world ownership. */
+final class DhGroundDhCoverageTexture {
+    static final int UNIT = 6;
+    private static final DhGroundDhCoverageAtlas atlas = new DhGroundDhCoverageAtlas();
+    private static int[] rectangles = new int[0];
+    private static IntBuffer upload;
+    private static int texture, maxSize;
+    private static boolean allocated;
+    private static ClientLevel world;
+    private static String state = "not sampled", lastFailure;
+
+    private DhGroundDhCoverageTexture() {}
+
+    static void saveBinding(int[] saved) {
+        saved[0] = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+        GL13.glActiveTexture(GL13.GL_TEXTURE0 + UNIT);
+        saved[1] = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        saved[2] = org.lwjgl.opengl.GL.getCapabilities().OpenGL33 ? 1 : 0;
+        saved[3] = saved[2] != 0 ? GL30.glGetIntegeri(org.lwjgl.opengl.GL33.GL_SAMPLER_BINDING, UNIT) : 0;
+        if (saved[2] != 0) org.lwjgl.opengl.GL33.glBindSampler(UNIT, 0);
+    }
+
+    static void restoreBinding(int[] saved) {
+        GL13.glActiveTexture(GL13.GL_TEXTURE0 + UNIT);
+        GL11.glBindTexture(GL11.GL_TEXTURE_2D, saved[1]);
+        com.mojang.blaze3d.platform.GlStateManager._activeTexture(GL13.GL_TEXTURE0 + UNIT);
+        com.mojang.blaze3d.platform.GlStateManager._bindTexture(saved[1]);
+        if (saved[2] != 0) org.lwjgl.opengl.GL33.glBindSampler(UNIT, saved[3]);
+        GL13.glActiveTexture(saved[0]);
+        com.mojang.blaze3d.platform.GlStateManager._activeTexture(saved[0]);
+    }
+
+    /** The fog disk shares far_mesh, but is background rather than owned terrain. */
+    static boolean bindBackground(ShaderInstance shader) {
+        shader.safeGetUniform("FarDhCoverageLevels").set(0);
+        try {
+            if (!allocated) {
+                maxSize = GL11.glGetInteger(GL11.GL_MAX_TEXTURE_SIZE);
+                atlas.update(new int[0], 0, maxSize);
+                upload();
+            }
+            // Even an unexecuted integer texture fetch needs a distinct sampler unit;
+            // leaving this uniform at its initial zero conflicts with floating Sampler0.
+            shader.setSampler("FarDhCoverage", texture);
+            return true;
+        } catch (RuntimeException ex) {
+            unavailable(ex);
+            return false;
+        }
+    }
+
+    /** False deliberately draws no approximate terrain while an active DH renderer has unknown ownership. */
+    static boolean bind(ShaderInstance shader, Vec3 camera) {
+        shader.safeGetUniform("FarDhCoverageLevels").set(-1);
+        ClientLevel current = Minecraft.getInstance().level;
+        if (world != current) { atlas.invalidate(); world = current; }
+        boolean required = DhGroundMeshDh.ownershipRequired();
+        if (required && !DhGroundDhCoverage.ready()) {
+            state = "waiting for current DH ownership; far terrain held";
+            return false;
+        }
+        try {
+            int count = required ? DhGroundDhCoverage.count() : 0;
+            if (count > DhGroundDhCoverageAtlas.MAX_RECTANGLES) throw new IllegalStateException("DH ownership rectangle capacity: " + count);
+            if (rectangles.length < count * 3) rectangles = new int[count * 3];
+            for (int i = 0; i < count; i++) {
+                rectangles[i * 3] = DhGroundDhCoverage.minX(i);
+                rectangles[i * 3 + 1] = DhGroundDhCoverage.minZ(i);
+                rectangles[i * 3 + 2] = DhGroundDhCoverage.width(i);
+            }
+            if (maxSize == 0) maxSize = GL11.glGetInteger(GL11.GL_MAX_TEXTURE_SIZE);
+            boolean changed = atlas.update(rectangles, count, maxSize);
+            if (!allocated || changed) upload();
+            int cx = (int) Math.floor(camera.x / 16.0), cz = (int) Math.floor(camera.z / 16.0);
+            shader.setSampler("FarDhCoverage", texture);
+            shader.safeGetUniform("FarDhCoverageCameraCell").set(cx, cz);
+            shader.safeGetUniform("FarDhCoverageCameraFraction").set((float) (camera.x - cx * 16.0), (float) (camera.z - cz * 16.0));
+            shader.safeGetUniform("FarDhCoverageLevels").set(atlas.levels());
+            state = required ? count + " rectangles / " + atlas.levels() + " atlas levels" : "DH rendering inactive";
+            lastFailure = null;
+            return true;
+        } catch (RuntimeException ex) {
+            unavailable(ex);
+            return false;
+        }
+    }
+
+    private static void unavailable(RuntimeException ex) {
+        atlas.invalidate();
+        state = "DH ownership atlas unavailable; far terrain held: " + ex.getMessage();
+        if (!state.equals(lastFailure)) RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH: {}", state, ex);
+        lastFailure = state;
+    }
+
+    private static void upload() {
+        allocated = false;
+        int count = atlas.width() * atlas.height() * 4;
+        if (upload == null || upload.capacity() < count) upload = BufferUtils.createIntBuffer(count);
+        upload.clear(); upload.put(atlas.pixels(), 0, count); upload.flip();
+        int oldTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        int oldPbo = GL11.glGetInteger(GL21.GL_PIXEL_UNPACK_BUFFER_BINDING);
+        int rowLength = GL11.glGetInteger(GL11.GL_UNPACK_ROW_LENGTH), skipRows = GL11.glGetInteger(GL11.GL_UNPACK_SKIP_ROWS);
+        int skipPixels = GL11.glGetInteger(GL11.GL_UNPACK_SKIP_PIXELS), swap = GL11.glGetInteger(GL11.GL_UNPACK_SWAP_BYTES);
+        try {
+            GL15.glBindBuffer(GL21.GL_PIXEL_UNPACK_BUFFER, 0);
+            GL11.glPixelStorei(GL11.GL_UNPACK_ROW_LENGTH, 0); GL11.glPixelStorei(GL11.GL_UNPACK_SKIP_ROWS, 0);
+            GL11.glPixelStorei(GL11.GL_UNPACK_SKIP_PIXELS, 0); GL11.glPixelStorei(GL11.GL_UNPACK_SWAP_BYTES, 0);
+            if (texture == 0) texture = GL11.glGenTextures();
+            if (texture == 0) throw new IllegalStateException("DH ownership texture allocation failed");
+            GL11.glBindTexture(GL11.GL_TEXTURE_2D, texture);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL12.GL_TEXTURE_MAX_LEVEL, 0);
+            GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL30.GL_RGBA32I, atlas.width(), atlas.height(), 0,
+                    GL30.GL_RGBA_INTEGER, GL11.GL_INT, upload);
+            int error = GL11.glGetError();
+            if (error != GL11.GL_NO_ERROR) throw new IllegalStateException("GL error during DH ownership upload: " + error);
+            allocated = true;
+        } finally {
+            GL11.glBindTexture(GL11.GL_TEXTURE_2D, oldTexture);
+            GL11.glPixelStorei(GL11.GL_UNPACK_ROW_LENGTH, rowLength); GL11.glPixelStorei(GL11.GL_UNPACK_SKIP_ROWS, skipRows);
+            GL11.glPixelStorei(GL11.GL_UNPACK_SKIP_PIXELS, skipPixels); GL11.glPixelStorei(GL11.GL_UNPACK_SWAP_BYTES, swap);
+            GL15.glBindBuffer(GL21.GL_PIXEL_UNPACK_BUFFER, oldPbo);
+        }
+    }
+
+    static void reset() { world = null; atlas.invalidate(); state = "reset"; }
+    static String status() { return state; }
+}

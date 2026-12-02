@@ -26,9 +26,30 @@
     },
     {
       "name": "MacroMap"
+    },
+    {
+      "name": "FarDhCoverage"
     }
   ],
   "uniforms": [
+    {
+      "name": "FarDhCoverageLevels",
+      "type": "int",
+      "count": 1,
+      "values": [0]
+    },
+    {
+      "name": "FarDhCoverageCameraCell",
+      "type": "int",
+      "count": 2,
+      "values": [0, 0]
+    },
+    {
+      "name": "FarDhCoverageCameraFraction",
+      "type": "float",
+      "count": 2,
+      "values": [0, 0]
+    },
     {
       "name": "CloudMacroOffset",
       "type": "float",
@@ -455,3 +476,4 @@
     }
   ]
 }
+

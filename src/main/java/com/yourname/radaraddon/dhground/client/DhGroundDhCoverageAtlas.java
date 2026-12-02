@@ -1,0 +1,87 @@
+package com.yourname.radaraddon.dhground.client;
+
+import java.util.Arrays;
+
+/** Exact union of aligned, power-of-two world rectangles; no Minecraft or GL dependency. */
+final class DhGroundDhCoverageAtlas {
+    static final int MAX_LEVELS = 27; // widths 16 .. 2^30 blocks
+    static final int MAX_TEXELS = 1 << 20;
+    static final int MAX_RECTANGLES = 262144;
+    private static final long CELL_MASK = (1L << 28) - 1;
+    private long[] previous = new long[0], pending = new long[0];
+    private int previousCount = -1;
+    private final int[] minimumX = new int[MAX_LEVELS], minimumZ = new int[MAX_LEVELS];
+    private final int[] maximumX = new int[MAX_LEVELS], maximumZ = new int[MAX_LEVELS];
+    private final int[] columns = new int[MAX_LEVELS], rows = new int[MAX_LEVELS], offset = new int[MAX_LEVELS];
+    private final boolean[] used = new boolean[MAX_LEVELS];
+    private int[] pixels = new int[8];
+    private int width = 1, height = 2, levels;
+
+    /** Return true only when texels changed. Inputs are (min block X, min block Z, width). */
+    boolean update(int[] rectangles, int count, int maxTextureSize) {
+        if (count < 0 || count > MAX_RECTANGLES || (long) count * 3 > rectangles.length)
+            throw new IllegalArgumentException("DH ownership rectangle capacity: " + count);
+        if (maxTextureSize < MAX_LEVELS) throw new IllegalArgumentException("DH ownership texture limit: " + maxTextureSize);
+        if (pending.length < count) pending = new long[count];
+        for (int i = 0; i < count; i++) {
+            int x = rectangles[i * 3], z = rectangles[i * 3 + 1], size = rectangles[i * 3 + 2];
+            if (size < 16 || (size & (size - 1)) != 0 || Math.floorMod(x, size) != 0 || Math.floorMod(z, size) != 0
+                    || (long) x + size > Integer.MAX_VALUE || (long) z + size > Integer.MAX_VALUE)
+                throw new IllegalArgumentException("Invalid DH ownership rectangle: " + x + "," + z + "/" + size);
+            pending[i] = (((long) (x >> 4) & CELL_MASK) << 33)
+                    | (((long) (z >> 4) & CELL_MASK) << 5) | (Integer.numberOfTrailingZeros(size) - 4);
+        }
+        Arrays.sort(pending, 0, count);
+        int unique = 0;
+        for (int i = 0; i < count; i++) if (unique == 0 || pending[i] != pending[unique - 1]) pending[unique++] = pending[i];
+        if (unique == previousCount && Arrays.equals(pending, 0, unique, previous, 0, unique)) return false;
+        Arrays.fill(used, false);
+        Arrays.fill(minimumX, Integer.MAX_VALUE); Arrays.fill(minimumZ, Integer.MAX_VALUE);
+        Arrays.fill(maximumX, Integer.MIN_VALUE); Arrays.fill(maximumZ, Integer.MIN_VALUE);
+        int nextLevels = 0;
+        for (int i = 0; i < unique; i++) {
+            long key = pending[i]; int level = (int) (key & 31), x = x(key), z = z(key);
+            if (!used[level]) { used[level] = true; nextLevels++; }
+            minimumX[level] = Math.min(minimumX[level], x); minimumZ[level] = Math.min(minimumZ[level], z);
+            maximumX[level] = Math.max(maximumX[level], x); maximumZ[level] = Math.max(maximumZ[level], z);
+        }
+        int nextWidth = Math.max(1, nextLevels), nextHeight = 2;
+        for (int level = 0; level < MAX_LEVELS; level++) if (used[level]) {
+            columns[level] = ((maximumX[level] - minimumX[level]) >> level) + 1;
+            rows[level] = ((maximumZ[level] - minimumZ[level]) >> level) + 1;
+            if (columns[level] > maxTextureSize || rows[level] > maxTextureSize - nextHeight)
+                throw new IllegalArgumentException("DH ownership atlas extent exceeds GPU limit");
+            offset[level] = nextHeight;
+            nextWidth = Math.max(nextWidth, columns[level]); nextHeight += rows[level];
+        }
+        long texels = (long) nextWidth * nextHeight;
+        if (texels > MAX_TEXELS) throw new IllegalArgumentException("DH ownership atlas capacity: " + texels + " texels");
+        int values = (int) texels * 4;
+        if (pixels.length < values) pixels = new int[values];
+        else Arrays.fill(pixels, 0, values, 0);
+        int header = 0;
+        for (int level = 0; level < MAX_LEVELS; level++) if (used[level]) {
+            int at = header * 4;
+            pixels[at] = minimumX[level]; pixels[at + 1] = minimumZ[level];
+            pixels[at + 2] = level; pixels[at + 3] = offset[level];
+            at = (nextWidth + header++) * 4;
+            pixels[at] = columns[level]; pixels[at + 1] = rows[level];
+        }
+        for (int i = 0; i < unique; i++) {
+            long key = pending[i]; int level = (int) (key & 31);
+            int cx = (x(key) - minimumX[level]) >> level, cz = (z(key) - minimumZ[level]) >> level;
+            pixels[((offset[level] + cz) * nextWidth + cx) * 4] = 1;
+        }
+        long[] old = previous; previous = pending; pending = old;
+        previousCount = unique; width = nextWidth; height = nextHeight; levels = nextLevels;
+        return true;
+    }
+
+    private static int x(long key) { return ((int) ((key >>> 33) & CELL_MASK) << 4) >> 4; }
+    private static int z(long key) { return ((int) ((key >>> 5) & CELL_MASK) << 4) >> 4; }
+    void invalidate() { previousCount = -1; }
+    int width() { return width; }
+    int height() { return height; }
+    int levels() { return levels; }
+    int[] pixels() { return pixels; }
+}

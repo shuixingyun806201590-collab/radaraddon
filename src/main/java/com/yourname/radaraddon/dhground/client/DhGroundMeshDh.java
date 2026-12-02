@@ -15,18 +15,24 @@ import org.lwjgl.opengl.GL30;
  * its own texture) the mesh is drawn once more, into the frame's colour with a depth of its own, its fragments kept only
  * where DH drew something farther off than the mesh's surface there and no vanilla block is (far_mesh.fsh, FarDh): DH's
  * walls under our ground are covered, DH's own terrain over it and nearer than it kept, vanilla's untouched. DH is reached
- * by reflection only (its API's depth texture, its own near and far planes, RenderUtil as 2.4.5 has it); anything not
- * found: no second pass, said once.
+ * by reflection only. Projection planes come from the current opaque pass observed by DhGroundDhCoverage, not
+ * version-specific RenderUtil methods. Without that observation no old texture is treated as this frame's terrain.
  */
 public final class DhGroundMeshDh {
 	private DhGroundMeshDh() {
 	}
 
-	private static boolean looked, broken, framebufferBroken;
+	private static boolean warned, framebufferBroken;
 	private static String framebufferState = "";
 	private static Object proxy;
-	private static Method depthId, nearOf, overrideOf, farOf;
-	private static Field success, payload;
+	private static Method depthId;
+	private static Field renderProxy, success, payload;
+	private static Class<?> resultType;
+	private static Field configs;
+	private static Method graphicsConfig, renderingEnabled, configValue;
+	private static boolean configWarned;
+	private static Method geometryFar;
+	private static boolean geometryWarned;
 	private static int fbo, depthRb, fboColour = -1, fboW, fboH;
 	/** This frame's DH depth texture and DH's planes (valid after {@link #ready}). */
 	static int depthTex;
@@ -34,32 +40,120 @@ public final class DhGroundMeshDh {
 	public static long passes, skipped;
 	static String state = "no DH";
 
+	/** Missing frame ownership must fail closed, except when the user explicitly disabled DH rendering. */
+	static boolean ownershipRequired() {
+		if (!net.minecraftforge.fml.ModList.get().isLoaded("distanthorizons")) return false;
+		try {
+			if (configs == null) {
+				ClassLoader l = DhGroundMeshDh.class.getClassLoader();
+				// Invoke public API interfaces, not a possibly non-public adapter class.
+				Method graphics = Class.forName("com.seibel.distanthorizons.api.interfaces.config.IDhApiConfig", false, l).getMethod("graphics");
+				Method enabled = Class.forName("com.seibel.distanthorizons.api.interfaces.config.client.IDhApiGraphicsConfig", false, l).getMethod("renderingEnabled");
+				Method value = Class.forName("com.seibel.distanthorizons.api.interfaces.config.IDhApiConfigValue", false, l).getMethod("getValue");
+				Field delayed = Class.forName("com.seibel.distanthorizons.api.DhApi$Delayed", true, l).getField("configs");
+				graphicsConfig = graphics; renderingEnabled = enabled; configValue = value; configs = delayed;
+			}
+			Object config = configs.get(null);
+			if (config == null) return true;
+			Object graphics = graphicsConfig.invoke(config);
+			if (graphics == null) return true;
+			Object setting = renderingEnabled.invoke(graphics);
+			if (setting == null) return true;
+			Object enabled = configValue.invoke(setting);
+			configWarned = false;
+			// Null, an unknown value, or incomplete setup is not explicit permission
+			// for approximate terrain to fill the actual DH-owned world footprint.
+			return !Boolean.FALSE.equals(enabled);
+		} catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+			if (!configWarned) {
+				configWarned = true;
+				RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH: cannot read DH rendering setting ({}); keeping section ownership guard", e.toString());
+			}
+			return true;
+		}
+	}
+
+	/**
+	 * Geometric curve boundary, needed at AFTER_SKY before DH draws this frame.
+	 * This estimate is never authority to sample a depth texture or claim world ownership.
+	 */
+	static float geometryReach() {
+		if (!ownershipRequired()) return 0f;
+		if (DhGroundDhCoverage.hasFrame()) {
+			float captured = DhGroundDhCoverage.farPlane();
+			if (Float.isFinite(captured) && captured > 0f) return captured;
+		}
+		try {
+			if (geometryFar == null) {
+				ClassLoader l = DhGroundMeshDh.class.getClassLoader();
+				geometryFar = Class.forName("com.seibel.distanthorizons.core.util.RenderUtil", true, l)
+						.getMethod("getFarClipPlaneDistanceInBlocks");
+			}
+			// This unchanged method name returns int in 2.4.5 and float in 3.2.
+			Object value = geometryFar.invoke(null);
+			float reach = value instanceof Number number ? number.floatValue() : 0f;
+			if (!Float.isFinite(reach) || reach <= 0f) throw new IllegalStateException("invalid DH geometric reach: " + value);
+			geometryWarned = false;
+			return reach;
+		} catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+			if (!geometryWarned) {
+				geometryWarned = true;
+				RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH: DH geometric reach unavailable ({}); curve starts beyond vanilla reach, depth readiness is unchanged", e.toString());
+			}
+			return 0f;
+		}
+	}
+
 	/** DH there and drawing with a depth texture of its own: the second pass is to be drawn this frame. */
 	static boolean ready(float partial) {
-		if (broken || !net.minecraftforge.fml.ModList.get().isLoaded("distanthorizons")) return false;
+		// The API can retain a valid texture name while DH is disabled, before its
+		// current pass, or after a world switch. Never leave those old values public.
+		depthTex = 0;
+		near = far = 0f;
+		if (!net.minecraftforge.fml.ModList.get().isLoaded("distanthorizons")) {
+			state = "no DH";
+			return false;
+		}
+		if (!ownershipRequired()) {
+			state = "DH rendering explicitly disabled";
+			return false;
+		}
+		if (!DhGroundDhCoverage.hasFrame()) {
+			state = "awaiting this camera's opaque DH pass";
+			return false;
+		}
+		float n = DhGroundDhCoverage.nearPlane(), f = DhGroundDhCoverage.farPlane();
+		if (!(Float.isFinite(n) && Float.isFinite(f) && n > 0f && f > n)) {
+			state = "DH pass has no valid projection planes";
+			return false;
+		}
 		try {
-			if (!looked) {
-				looked = true;
+			if (renderProxy == null) {
 				ClassLoader l = DhGroundMeshDh.class.getClassLoader();
-				proxy = Class.forName("com.seibel.distanthorizons.api.DhApi$Delayed", true, l).getField("renderProxy").get(null);
-				if (proxy == null) {
-					looked = false;
-					return false;
-				}
-				depthId = proxy.getClass().getMethod("getDhDepthTextureId");
-				Class<?> util = Class.forName("com.seibel.distanthorizons.core.util.RenderUtil", true, l);
-				nearOf = util.getMethod("getNearClipPlaneDistanceInBlocks", float.class);
-				overrideOf = util.getMethod("getHeightBasedNearClipOverride");
-				farOf = util.getMethod("getFarClipPlaneDistanceInBlocks");
+				renderProxy = Class.forName("com.seibel.distanthorizons.api.DhApi$Delayed", true, l).getField("renderProxy");
+			}
+			Object current = renderProxy.get(null);
+			if (current == null) {
+				state = "DH render proxy not initialized yet";
+				return false;
+			}
+			if (proxy != current || depthId == null) {
+				Method method = current.getClass().getMethod("getDhDepthTextureId");
+				proxy = current;
+				depthId = method;
 			}
 			Object r = depthId.invoke(proxy);
 			int id;
 			if (r instanceof Integer i) id = i;
 			else {
-				if (r == null) return false;
-				if (success == null) {
+				if (r == null) {
+					state = "DH there, no depth texture now";
+					return false;
+				}
+				if (resultType != r.getClass()) {
 					success = r.getClass().getField("success");
 					payload = r.getClass().getField("payload");
+					resultType = r.getClass();
 				}
 				if (!success.getBoolean(r) || !(payload.get(r) instanceof Integer i)) {
 					state = "DH there, no depth texture now";
@@ -71,18 +165,24 @@ public final class DhGroundMeshDh {
 				state = "DH there, no depth texture now";
 				return false;
 			}
-			// (RenderUtil.createLodProjectionMatrix, DH 2.4.5: near, at most 7.5 where the height override is -1; far by its distance)
-			float n = (Float) nearOf.invoke(null, partial);
-			if ((Float) overrideOf.invoke(null) == -1f) n = Math.min(n, 7.5f);
 			depthTex = id;
-			near = Math.max(0.01f, n);
-			far = Math.max(near + 1, ((Integer) farOf.invoke(null)).floatValue());
-			state = "DH's walls under the mesh covered (second pass)";
+			near = n;
+			far = f;
+			warned = false;
+			state = "current opaque DH depth and projection available";
 			return true;
 		} catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
-			broken = true;
+			// Late initialization and renderer replacement must be recoverable.
+			// In particular, missing old RenderUtil methods cannot disable all later frames.
+			proxy = null;
+			depthId = null;
+			resultType = null;
+			success = payload = null;
 			state = "DH's depth not to be had: " + e;
-			RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH: Distant Horizons' depth not to be had ({}); its sections are drawn over the mesh as they are", e.toString());
+			if (!warned) {
+				warned = true;
+				RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH: Distant Horizons' current depth unavailable ({}); depth comparison skipped until it is available", e.toString());
+			}
 			return false;
 		}
 	}
@@ -177,6 +277,8 @@ public final class DhGroundMeshDh {
 	}
 
 	static String status() {
-		return state + " (" + passes + " passes)" + (framebufferBroken ? "; " + framebufferState : "");
+		return state + " (" + passes + " passes)" + (framebufferBroken ? "; " + framebufferState : "")
+			+ "; ownership " + DhGroundDhCoverage.status() + "; atlas " + DhGroundDhCoverageTexture.status();
 	}
 }
+

@@ -45,6 +45,25 @@ public class RadarMixinPlugin implements IMixinConfigPlugin {
             return matchesResource(targetClassName.replace('.', '/') + ".class",
                     "7c6597d331aaa7cabb8e51836a0228d9fef1b2db98526b6b41b514a63553a0bf");
         }
+        if (mixinClassName.endsWith(".MixinDhTerrainOwnership")) {
+            // Official 1.20.1 DH 3.2.0-b / 2.4.5-b draw exits inspected from their actual jars.
+            String resource = targetClassName.replace('.', '/') + ".class";
+            boolean compatible = matchesResource(resource, "b9e82f978336302f2b42fc5245435b35e022b8c4bffee1ae52799cf3333e1c67")
+                    || matchesResource(resource, "576168fc326591e452685e5e27a91e915899a901885ce7ea1e914ba157c6d73e");
+            if (!compatible && resourcePresent(resource)) System.err.println("[RadarAddon] Unsupported DH terrain pass; FarMesh waits for verified world ownership");
+            return compatible;
+        }
+        if (mixinClassName.endsWith(".MixinDhOpaqueFootprint")) {
+            // The legacy local-variable injection and packed vertex layout must not guess on an unknown build.
+            String resource = targetClassName.replace('.', '/') + ".class";
+            String builder = "com/seibel/distanthorizons/core/dataObjects/render/bufferBuilding/LodQuadBuilder.class";
+            boolean compatible = (matchesResource(resource, "6cfacd363fdf04cbf6b2bfd44024ad119fc8d4468163cd739ae3f095db858687")
+                    && matchesResource(builder, "6c5da4439cc6e52e4acc9ea7af45800ba8a2aa41711936e40599f53548fe3529"))
+                    || (matchesResource(resource, "88a69ca06f800cc2989b4c03edf666b25a649f283c39e9f9b3d72243c64ce8ae")
+                    && matchesResource(builder, "e39ca737527147547f409010f4f5dd8841fcaa03dafbd3d4e2563b39a3b164c9"));
+            if (!compatible && resourcePresent(resource)) System.err.println("[RadarAddon] Unsupported DH opaque buffer layout; FarMesh waits for verified world ownership");
+            return compatible;
+        }
         if (mixinClassName.endsWith(".MixinCanaryRiderWorldHeight")) {
             return resourcePresent("com/abdelaziz/canary/mixin/world/inline_block_access/LevelMixin.class");
         }

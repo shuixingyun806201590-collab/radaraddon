@@ -193,6 +193,8 @@
         "client.MixinCumulusVanillaClouds",
         "xaero.MixinXaeroEmptyMapPage",
         "dh.MixinDhOptifinePresence",
+        "dh.MixinDhTerrainOwnership",
+        "dh.MixinDhOpaqueFootprint",
         "MixinTransientChunkFreeAudit",
         "client.MixinCameraAircDry",
         "client.MixinParticleEngineAircDry",

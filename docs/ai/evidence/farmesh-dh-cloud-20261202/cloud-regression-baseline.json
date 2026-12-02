@@ -1,0 +1,77 @@
+{
+  "kind": "isolated_synthetic_OpenGL_regression",
+  "renderer": "llvmpipe (LLVM 19.1.7, 256 bits)",
+  "version": "4.5 (Core Profile) Mesa 25.0.7-2+deb13u1",
+  "production_root": "/workspace/scratch/07e15255bc97/shader-baseline",
+  "tests": [
+    {
+      "name": "compile_link_cumulus",
+      "passed": true
+    },
+    {
+      "name": "compile_link_resolve",
+      "passed": true
+    },
+    {
+      "name": "compile_link_composite",
+      "passed": true
+    },
+    {
+      "name": "compile_link_far_mesh",
+      "passed": true
+    },
+    {
+      "name": "foreground_fog_survives_unsampled_silhouette",
+      "passed": false,
+      "silhouette_min_alpha": 0.0,
+      "background_min_alpha": 0.5999999642372131,
+      "finite": true
+    },
+    {
+      "name": "physical_low_fog_exists_before_edge_occluder",
+      "passed": true,
+      "exact_trace_min_alpha": 0.12085521221160889,
+      "exact_trace_max_alpha": 0.8700778484344482,
+      "finite": true
+    },
+    {
+      "name": "unsupported_resolve_is_not_published_as_valid",
+      "passed": false,
+      "unsupported_max_validity": 1.0,
+      "unsupported_min_alpha": 0.0,
+      "finite": true
+    },
+    {
+      "name": "terrain_beyond_cloud_reach_matches_sky",
+      "passed": true,
+      "max_component_delta": 0.0
+    },
+    {
+      "name": "near_surface_still_stops_background_fog",
+      "passed": true,
+      "max_alpha": 0.0,
+      "finite": true
+    },
+    {
+      "name": "valid_empty_fog_remains_empty",
+      "passed": true,
+      "max_component": 0.0
+    },
+    {
+      "name": "invalid_black_samples_trigger_exact_reconstruction",
+      "passed": false,
+      "min_alpha": 0.0,
+      "finite": true
+    }
+  ],
+  "source_sha256": {
+    "src/main/resources/assets/radaraddon/shaders/cloud/composite.frag": "321d9f762c7d3cb058ca0e43466f9ef801ac7e2c7672405cd7dacb8be8c5c0bd",
+    "src/main/resources/assets/radaraddon/shaders/cloud/cumulus.frag": "9e2c97911c69339efa462db2f4a3293538d78299369ac509592c3cc7e94ee2ca",
+    "src/main/resources/assets/radaraddon/shaders/cloud/cumulus.vert": "1a31361d24782911dc4ae9f322465650350c7ed782db3e1515a56659ed30b9bc",
+    "src/main/resources/assets/radaraddon/shaders/cloud/resolve.frag": "0ac468f12322c05715265caad1851dbcef8d9b4f0d9093992ad9d078dbd71eb8",
+    "src/main/resources/assets/radaraddon/shaders/core/far_mesh.fsh": "c09b5d2c26a5442f8c52e942b38c08a863f8d8cafafaaa3ca6ff35973c35f3ea",
+    "src/main/resources/assets/radaraddon/shaders/core/far_mesh.vsh": "bd47e46acd7ba04f0901f0f65849a1ea405b9ce0d90227ecd0c0d7ff9f3242c3"
+  },
+  "passed": 8,
+  "failed": 3
+}

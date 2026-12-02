@@ -1,0 +1,18 @@
+{
+  "3.2.0": {
+    "jar_sha1": "5667440fdca4d4543c345c9ba6fda2dda64928ca",
+    "class_sha256": {
+      "com/seibel/distanthorizons/core/render/renderer/LodRenderer.class": "b9e82f978336302f2b42fc5245435b35e022b8c4bffee1ae52799cf3333e1c67",
+      "com/seibel/distanthorizons/core/dataObjects/render/bufferBuilding/LodBufferContainer.class": "6cfacd363fdf04cbf6b2bfd44024ad119fc8d4468163cd739ae3f095db858687",
+      "com/seibel/distanthorizons/core/dataObjects/render/bufferBuilding/LodQuadBuilder.class": "6c5da4439cc6e52e4acc9ea7af45800ba8a2aa41711936e40599f53548fe3529"
+    }
+  },
+  "2.4.5": {
+    "jar_sha1": "ce3814dd5971edda4d04c3a42ef0df5c6cf8e10d",
+    "class_sha256": {
+      "com/seibel/distanthorizons/core/render/renderer/LodRenderer.class": "576168fc326591e452685e5e27a91e915899a901885ce7ea1e914ba157c6d73e",
+      "com/seibel/distanthorizons/core/dataObjects/render/bufferBuilding/LodBufferContainer.class": "88a69ca06f800cc2989b4c03edf666b25a649f283c39e9f9b3d72243c64ce8ae",
+      "com/seibel/distanthorizons/core/dataObjects/render/bufferBuilding/LodQuadBuilder.class": "e39ca737527147547f409010f4f5dd8841fcaa03dafbd3d4e2563b39a3b164c9"
+    }
+  }
+}

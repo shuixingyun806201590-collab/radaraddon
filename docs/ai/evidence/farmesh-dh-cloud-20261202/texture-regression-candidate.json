@@ -1,0 +1,12 @@
+{
+  "checks": 117,
+  "passed": 117,
+  "failed": 0,
+  "upload_calls": 6,
+  "scope": "actual_Atlas_and_Texture_plus_extracted_draw_wrapper_Java17_language_target_on_JDK21_with_stateful_GL_and_MC_API_fixtures",
+  "production_sha256": {
+    "DhGroundDhCoverageAtlas.java": "6910fc85f7a19b7d53bd00a1b3e7d2fea49bf03afb5cd4b11051ac6c9c3cd8d1",
+    "DhGroundDhCoverageTexture.java": "19456ea1b97e00012fec3929bc29221784666f58805e4ff50ff4e32c3e27a311",
+    "DhGroundMesh.java": "271ebf8eede28a6b20bdb51fa5d262b710b1ed73870c73e3b8ebad9ebff2eed1"
+  }
+}
