@@ -9,6 +9,7 @@ import org.spongepowered.asm.mixin.gen.Invoker;
 /** The caller must compare the returned slot's origin with the requested section. */
 @Mixin(ViewArea.class)
 public interface ViewAreaTerrainAccess {
-    @Invoker("getRenderChunkAt")
+    // Keep the invoker on the same production namespace as the terrain accessor.
+    @Invoker(value = "m_110866_", remap = false)
     ChunkRenderDispatcher.RenderChunk radaraddon$getTerrainRenderChunk(BlockPos origin);
 }
