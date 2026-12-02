@@ -3,7 +3,7 @@
 - 用户 2026-12-02 直接授权继续实现；明确满意当前天空云层外观，保持天空云层的形状、颜色、光照和参数。
 - 执行/构建负责人：GPT；场与过渡：`vapor_field`；独立检查：`vapor_review`；隔离验证：`vapor_verify`。本轮直接授权优先于旧模型分工。
 - 远端基线：`fix/farmesh-dh-ownership-cloud-20261202@43292f226968c7e1a8085063f03af41c365a267d`；39 个凝结云 Java/Shader 文件已按 Git blob 核对。当前环境为局部源码快照，不冒称完整 Git/Forge 环境。
-- 状态：源码实现、独立审查和隔离验证完成，提交交付中；源码提交待远端核对后记录。没有 Windows 构建依赖与既定游戏目标；完整 `reobfJar --offline`、`sealCores`、部署、BSL/Oculus 实机及硬件帧时为 NOT_RUN。
+- 状态：源码实现、独立审查和隔离验证完成；源码提交 `32d2e4d4775ad55b641dcb636b68831e2f0daa75` 已推送原修复分支，父提交、tree、40条变更路径及40个blob全部与交付清单一致。没有 Windows 构建依赖与既定游戏目标；完整 `reobfJar --offline`、`sealCores`、部署、BSL/Oculus 实机及硬件帧时为 NOT_RUN。
 - 范围：`client/vapor` 中连续云场、过渡、材质、网格、现有入口与模式说明；本卡、专用回归工具/证据及自己的交接行。保留天空 `dhground/client/cloud`、天空 shader/体积纹理、地形/DH、服务端/网络/存档。
 
 ## 本阶段固定交付与验收
@@ -65,5 +65,6 @@
 - [验证工具](../../../tools/ai/vapor_cloud_regression/README.md)
 - [最终证据与输入指纹](../evidence/vapor-continuous-cloud-20261202/README.md)
 - [追加经验](../../../工作经验/lessons/vapor-animation.md)
-- 源码提交与远端路径/blob核对结果在提交后补充。
+- [源码提交 32d2e4d4](https://github.com/shuixingyun806201590-collab/radaraddon/commit/32d2e4d4775ad55b641dcb636b68831e2f0daa75)：父提交为上述基线，tree为`d8ea79a73b215fc2592168a91f4f1af8bcf2a1c6`；40条变更路径与明确清单完全相等，逐文件远端blob40/40一致。生产改动仅11个`client/vapor`文件，其余为工具、证据、本卡、经验及自己的交接行。原分支使用expected SHA进行非强制快进，并回读确认指向该源码提交。
+- 本次交付状态补充仅修改本卡及自己的交接行，生产源码与已核对证据保持不变。
 
