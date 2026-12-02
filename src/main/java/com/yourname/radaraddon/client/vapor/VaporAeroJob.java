@@ -11,8 +11,15 @@ public final class VaporAeroJob implements Callable<VaporAeroResult> {
 	private final double[] ex, ey, ez;
 	private final long mainKey;
 	private final int mainVersion;
+	private final boolean buildShells;
 
 	public VaporAeroJob(VaporWing wing, double speed, double load, double[] ex, double[] ey, double[] ez, long mainKey, int mainVersion) {
+		this(wing, speed, load, ex, ey, ez, mainKey, mainVersion, true);
+	}
+
+	/** Only the explicit iso-shell mesh mode needs marching tetrahedra; volume, slices and continuous cloud do not. */
+	public VaporAeroJob(VaporWing wing, double speed, double load, double[] ex, double[] ey, double[] ez, long mainKey,
+			int mainVersion, boolean buildShells) {
 		this.wing = wing;
 		this.speed = speed;
 		this.load = load;
@@ -21,6 +28,7 @@ public final class VaporAeroJob implements Callable<VaporAeroResult> {
 		this.ez = ez;
 		this.mainKey = mainKey;
 		this.mainVersion = mainVersion;
+		this.buildShells = buildShells;
 	}
 
 	/**
@@ -139,9 +147,10 @@ public final class VaporAeroJob implements Callable<VaporAeroResult> {
 		long t0 = System.nanoTime();
 		VaporField f = VaporAero.field(wing, speed, load, 0);
 		VaporMesh[] shells = new VaporMesh[ISO.length];
-		if (f.total() > 0) for (int i = 0; i < ISO.length; i++) shells[i] = VaporTets.extract(f, ISO[i], MAX_TRIANGLES / ISO.length);
-		VaporAeroResult r = new VaporAeroResult(f, shells, ex, ey, ez, (System.nanoTime() - t0) / 1e6, mainKey, mainVersion);
+		if (buildShells && f.total() > 0) for (int i = 0; i < ISO.length; i++) shells[i] = VaporTets.extract(f, ISO[i], MAX_TRIANGLES / ISO.length);
+		VaporAeroResult r = new VaporAeroResult(f, shells, ex, ey, ez, 0, mainKey, mainVersion);
 		emission(f, r, wing);
-		return r;
+		VaporCloudField visual = VaporCloudField.build(wing, strength(f));
+		return r.completed(visual, (System.nanoTime() - t0) / 1e6);
 	}
 }

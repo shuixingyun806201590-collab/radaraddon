@@ -7,6 +7,8 @@ package com.yourname.radaraddon.client.vapor;
  */
 public final class VaporAeroResult {
 	public final VaporField field;
+	/** Continuous F-15-style visual envelope; separate from the physical cooling field. Read-only after publication. */
+	public final VaporCloudField cloudField;
 	public final VaporMesh[] shells;
 	public final double[] ex, ey, ez;
 	public final double millis;
@@ -23,7 +25,13 @@ public final class VaporAeroResult {
 	public float emitYMin, emitYMax;
 
 	public VaporAeroResult(VaporField field, VaporMesh[] shells, double[] ex, double[] ey, double[] ez, double millis, long mainKey, int mainVersion) {
+		this(field, shells, ex, ey, ez, millis, mainKey, mainVersion, VaporCloudField.empty());
+	}
+
+	public VaporAeroResult(VaporField field, VaporMesh[] shells, double[] ex, double[] ey, double[] ez, double millis,
+			long mainKey, int mainVersion, VaporCloudField cloudField) {
 		this.field = field;
+		this.cloudField = cloudField == null ? VaporCloudField.empty() : cloudField;
 		this.shells = shells;
 		this.ex = ex;
 		this.ey = ey;
@@ -31,5 +39,18 @@ public final class VaporAeroResult {
 		this.millis = millis;
 		this.mainKey = mainKey;
 		this.mainVersion = mainVersion;
+	}
+
+	/** Worker-only completion: preserve the legacy emission arrays, then publish the visual field and complete job timing. */
+	VaporAeroResult completed(VaporCloudField visual, double totalMillis) {
+		VaporAeroResult out = new VaporAeroResult(field, shells, ex, ey, ez, totalMillis, mainKey, mainVersion, visual);
+		out.emitPoints = emitPoints;
+		out.emitCumulative = emitCumulative;
+		out.emitOver = emitOver;
+		out.emitSpacing = emitSpacing;
+		out.strength = strength;
+		out.emitYMin = emitYMin;
+		out.emitYMax = emitYMax;
+		return out;
 	}
 }

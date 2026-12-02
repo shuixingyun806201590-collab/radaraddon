@@ -49,6 +49,9 @@ public final class VaporClient {
 	private static final List<VaporCandidate> CANDIDATES = new ArrayList<>();
 	private static final List<Entity> ENTITIES = new ArrayList<>();
 	private static final ImmediateMeshGuard MESH = ImmediateMeshGuard.worldColor("vapor", 65536);
+	private static final ImmediateMeshGuard CLOUD_MESH = ImmediateMeshGuard.worldColor("vaporCloud", 262144);
+	private static final VaporCloudGlState CLOUD_GL = new VaporCloudGlState();
+	private static final List<VaporAircraft> CLOUDS = new ArrayList<>();
 	private static final ImmediateMeshGuard DEBUG_MESH = new ImmediateMeshGuard("vaporDebug", 65536);
 	private static final double DEBUG_RANGE = 192, DT = .05, JOIN = 1.5;
 	/** VAPOR-3D: ticks between aero jobs per aircraft; tip-vortex point life (s; the physics ends the tube sooner). */
@@ -56,6 +59,8 @@ public final class VaporClient {
 	private static final float TUBE_LIFE = 4f;
 	/** VAPOR-3D review 3D-2: iso-shell triangles drawn per frame, all aircraft together. */
 	private static final int TRIANGLE_BUDGET = 60_000;
+	/** Continuous volume: independent cap. Default 12 aircraft retain 20k each; unlike puffs, empty cells emit no geometry. */
+	private static final int CLOUD_TRIANGLE_BUDGET = 240_000;
 	/** VAPOR-2 distances (blocks): full sheet and puffs, one-layer sheet, tip vortices. */
 	private static final double NEAR = 160, SHEET_RANGE = 600, TIP_RANGE = 1500;
 	/** VAPOR-2: sheet opacity seen from inside the aircraft. */
@@ -85,6 +90,7 @@ public final class VaporClient {
 		}
 		if (world == null || mc.isPaused() || !VsPhysics.isLiveLevel(world)) return;
 		long now = world.getGameTime();
+		for (VaporAircraft a : AIRCRAFT.values()) a.previousVis = a.vis;
 		Vec3 cam = mc.gameRenderer.getMainCamera().getPosition();
 		double speedOn = VaporConfig.speedOn();
 		CANDIDATES.clear();
@@ -169,12 +175,15 @@ public final class VaporClient {
 				// Dropped from the nearest set or gone: let the effect decay, forget it once nothing is left.
 				VaporCondition.step(a.state, 1, 0, a.state.clearance, a.state.heightAboveSea, a.overworld, speedOn, VaporConfig.altitudeFade(), DT);
 				a.active = false;
+				a.vis = VaporCondition.smooth(a.vis, 0, DT);
+				a.cloud.fadeOut(now - 1.0);
 				for (VaporTrail t : a.trails) t.prune(now);
 				if (!a.visible() || now - a.seenTick > 200) {
 					VaporVolume.release(a.id); // review 3D-4
 					VaporSlices.release(a.id);
 					if (a.pending != null) a.pending.cancel(false);
 					VaporPuffs.drop(a.slot);
+					a.cloud.clear();
 					it.remove();
 				}
 			}
@@ -412,10 +421,10 @@ public final class VaporClient {
 		if (model) {
 			aero(a, c, now);
 			VaporAeroResult r = a.aero;
-			if (mode() == MODE_PUFFS) {
+			if (mode() == MODE_PARTICLES) {
 				// sheet: puffs; tips: the VAPOR-2 ribbon below (user 11-24 preferred it to puff ropes)
 				puffs(a, now);
-			} else for (int side = 0; side < 2; side++) {
+			} else if (mode() != MODE_PUFFS) for (int side = 0; side < 2; side++) {
 				VaporTrail t = a.trails[side];
 				t.prune(now);
 				if (r == null || a.tipPart[side] == null || a.vis <= .02) continue;
@@ -424,7 +433,7 @@ public final class VaporClient {
 				if (VaporAero.tubeRadius(gamma, core, 0) <= 0) continue;
 				t.push(tipAt[side][0], tipAt[side][1], tipAt[side][2], now, TUBE_LIFE, (float) a.vis, (float) gamma, (float) core);
 			}
-			if (mode() != MODE_PUFFS) return;
+			if (mode() != MODE_PUFFS && mode() != MODE_PARTICLES) return;
 		}
 		float tip = (float) a.state.tip;
 		for (int side = 0; side < 2; side++) {
@@ -444,6 +453,7 @@ public final class VaporClient {
 		if (a.pending != null && a.pending.isDone()) {
 			try {
 				a.aero = a.pending.get();
+				a.cloud.accept(a.aero, now - 1.0);
 				aeroMillis += a.aero.millis;
 				aeroJobs++;
 			} catch (Exception ex) {
@@ -451,6 +461,7 @@ public final class VaporClient {
 			}
 			a.pending = null;
 		}
+		if (a.vis <= .01 || a.nSmooth < 1.2) a.cloud.fadeOut(now - 1.0);
 		if (a.pending != null || now - a.aeroTick < AERO_TICKS || a.vis <= .01 || a.nSmooth < 1.2) return;
 		VaporPart main = a.main;
 		if (main == null || !main.frameOk) return;
@@ -484,7 +495,7 @@ public final class VaporClient {
 			}
 		}
 		a.aeroTick = now;
-		a.pending = VaporAeroWorker.submit(new VaporAeroJob(wing, c.speed(), a.nSmooth, ex, ey, ez, main.key, main.scan.version));
+		a.pending = VaporAeroWorker.submit(new VaporAeroJob(wing, c.speed(), a.nSmooth, ex, ey, ez, main.key, main.scan.version, mode() == MODE_MESH));
 	}
 
 	/**
@@ -641,7 +652,8 @@ public final class VaporClient {
 		out[2] = lx * ez[0] + ly * ez[1] + lz * ez[2];
 	}
 
-	static final int MODE_FLAT = 0, MODE_MESH = 1, MODE_VOLUME = 2, MODE_HYBRID = 3, MODE_PUFFS = 4;
+	// Keep the saved 'puffs' selector as the default compatibility entry; 'particles' explicitly selects the old look.
+	static final int MODE_FLAT = 0, MODE_MESH = 1, MODE_VOLUME = 2, MODE_HYBRID = 3, MODE_PUFFS = 4, MODE_PARTICLES = 5;
 	/** Hybrid: the textured surface sheet's share on top of the volume. */
 	static final float HYBRID_SURFACE = .55f;
 
@@ -665,7 +677,8 @@ public final class VaporClient {
 	static int mode() {
 		if (modeOverride >= 0) return modeOverride;
 		String m = VaporConfig.renderMode();
-		return "flat".equals(m) ? MODE_FLAT : "volume".equals(m) ? MODE_VOLUME : "hybrid".equals(m) ? MODE_HYBRID : "mesh".equals(m) ? MODE_MESH : MODE_PUFFS;
+		return "flat".equals(m) ? MODE_FLAT : "volume".equals(m) ? MODE_VOLUME : "hybrid".equals(m) ? MODE_HYBRID : "mesh".equals(m) ? MODE_MESH
+				: "particles".equals(m) ? MODE_PARTICLES : MODE_PUFFS;
 	}
 
 	@SubscribeEvent
@@ -683,6 +696,10 @@ public final class VaporClient {
 		float gain = (float) VaporConfig.intensity();
 		int mode = mode();
 		if (mode == MODE_PUFFS) {
+			clouds(e, mc, cam, partial, now - 1.0, mat, pack, gain);
+			if (!AIRCRAFT.isEmpty()) ribbons(mc, cam, partial, now, mat, pack, gain);
+		}
+		if (mode == MODE_PARTICLES) {
 			Vector3f r = new Vector3f(1, 0, 0).rotate(e.getCamera().rotation()), u = new Vector3f(0, 1, 0).rotate(e.getCamera().rotation());
 			// puffs riding with an aircraft are placed through the same VS render transform the ship is drawn with
 			VaporPuffs.clearFrames();
@@ -692,7 +709,7 @@ public final class VaporClient {
 			VaporPuffs.draw(mat, cam, new Vec3(r.x, r.y, r.z), new Vec3(u.x, u.y, u.z), now - 1.0, pack, gain);
 			if (!AIRCRAFT.isEmpty()) ribbons(mc, cam, partial, now, mat, pack, gain);
 		}
-		if (!AIRCRAFT.isEmpty() && mode != MODE_FLAT && mode != MODE_PUFFS) model(e, mc, cam, partial, now, mat, pack, gain);
+		if (!AIRCRAFT.isEmpty() && mode != MODE_FLAT && mode != MODE_PUFFS && mode != MODE_PARTICLES) model(e, mc, cam, partial, now, mat, pack, gain);
 		boolean hybrid = mode == MODE_HYBRID;
 		// hybrid no longer paints the textured sheet on the wing (it read as a stained wing, user 11-24)
 		if (!AIRCRAFT.isEmpty() && mode == MODE_FLAT && MESH.tryEnter()) {
@@ -785,6 +802,53 @@ public final class VaporClient {
 	private static long drawNanos;
 	private static int drawFrames;
 	private static long drawReport;
+
+	/** Default continuous cloud. View-aligned density slices share the same world-color path with and without shader packs. */
+	private static void clouds(RenderLevelStageEvent e, Minecraft mc, Vec3 cam, float partial, double shownTick, Matrix4f mat, boolean pack, float gain) {
+		CLOUDS.clear();
+		for (VaporAircraft a : AIRCRAFT.values()) {
+			if (current(a) == null || a.cloud.result() != a.aero || !a.cloud.visible(shownTick)) continue;
+			if (Math.max(a.previousVis, a.vis) <= .001 || cam.distanceToSqr(a.centre[0], a.centre[1], a.centre[2]) >= SHEET_RANGE * SHEET_RANGE) continue;
+			CLOUDS.add(a);
+		}
+		if (CLOUDS.isEmpty() || !CLOUD_MESH.tryEnter()) return;
+		int limit = VaporConfig.maxAircraft();
+		// Quotas are tied to the existing configured aircraft limit, not to how many clouds happen to be visible this
+		// frame. Another aircraft beginning to condense must not rephase the current aircraft's sampling lattice.
+		CLOUDS.sort((a, b) -> Double.compare(cam.distanceToSqr(a.centre[0], a.centre[1], a.centre[2]), cam.distanceToSqr(b.centre[0], b.centre[1], b.centre[2])));
+		while (CLOUDS.size() > limit) CLOUDS.remove(CLOUDS.size() - 1);
+		CLOUDS.sort((a, b) -> Double.compare(cam.distanceToSqr(b.centre[0], b.centre[1], b.centre[2]), cam.distanceToSqr(a.centre[0], a.centre[1], a.centre[2])));
+		CLOUD_GL.save();
+		try {
+			CLOUD_GL.prepare();
+			RenderSystem.setShaderColor(1, 1, 1, 1);
+			RenderSystem.setShader(GameRenderer::getPositionColorShader);
+			var out = CLOUD_MESH.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+			Vector3f cr = new Vector3f(1, 0, 0).rotate(e.getCamera().rotation()), cu = new Vector3f(0, 1, 0).rotate(e.getCamera().rotation());
+			Vec3 right = new Vec3(cr.x, cr.y, cr.z), up = new Vec3(cu.x, cu.y, cu.z);
+			Object riding = mc.player == null ? null : VsPhysics.entityShip(mc.player);
+			long ridingId = riding == null ? 0 : VsPhysics.shipId(riding);
+			int share = Math.min(VaporCloudMesh.MAX_TRIANGLES, CLOUD_TRIANGLE_BUDGET / limit);
+			for (int i = 0; i < CLOUDS.size(); i++) {
+				VaporAircraft a = CLOUDS.get(i);
+				if (!VaporFrames.frame(a.main, true, partial, RF)) continue;
+				double d = Math.sqrt(cam.distanceToSqr(a.centre[0], a.centre[1], a.centre[2]));
+				double farFade = Math.max(0, Math.min(1, (SHEET_RANGE - d) / 100));
+				farFade = farFade * farFade * (3 - 2 * farFade);
+				float visibility = (float) (a.previousVis + (a.vis - a.previousVis) * Math.max(0, Math.min(1, partial)));
+				float opacity = gain * visibility * (float) farFade * (rides(a, ridingId) ? COCKPIT : 1f) * (pack ? VaporPuffs.PACK_ALPHA : 1f);
+				VaporCloudMesh.draw(out, mat, cam, right, up, RF, a.cloud, shownTick, opacity,
+						light(a, partial) * (pack ? VaporPuffs.PACK_BRIGHT : 1f), share,
+						pack ? VaporPuffs.PACK_R : .97f, pack ? VaporPuffs.PACK_G : .98f);
+			}
+			CLOUD_MESH.drawIfBuilding();
+		} finally {
+			CLOUD_MESH.discardQuiet();
+			CLOUD_GL.restore();
+			CLOUD_MESH.exit();
+			CLOUDS.clear();
+		}
+	}
 
 	/**
 	 * VAPOR-3D draw: mesh mode (iso-shells) or volume mode (ray-marched field; under a shader pack or without the shader it
@@ -957,6 +1021,7 @@ public final class VaporClient {
 		SCANS.clear();
 		PARTS.clear();
 		AIRCRAFT.clear();
+		CLOUDS.clear();
 		CANDIDATES.clear();
 		ENTITIES.clear();
 		pinned = 0;

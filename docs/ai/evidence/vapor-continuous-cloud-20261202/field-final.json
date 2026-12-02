@@ -1,0 +1,363 @@
+{
+  "checks": [
+    {
+      "name": "zero_preserves_geometry",
+      "pass": true,
+      "detail": {
+        "zero_mass": 0.0,
+        "medium_mass": 13.586480676837034,
+        "full_mass": 62.51796082770549
+      }
+    },
+    {
+      "name": "strength_grows_integrated_cloud",
+      "pass": true,
+      "detail": {
+        "medium": 13.586480676837034,
+        "full": 62.51796082770549
+      }
+    },
+    {
+      "name": "field_finite_bounded_zero_border",
+      "pass": true,
+      "detail": {
+        "dimensions": [
+          57,
+          14,
+          79
+        ],
+        "points": 63042,
+        "max_density": 0.6751441955566406
+      }
+    },
+    {
+      "name": "density_integral_matches_samples",
+      "pass": true,
+      "detail": 62.51796082770549
+    },
+    {
+      "name": "full_cloud_is_connected",
+      "pass": true,
+      "detail": 1
+    },
+    {
+      "name": "fuselage_gap_bridged",
+      "pass": true,
+      "detail": {
+        "line": "x=-1 y=.65 z=-4..4",
+        "minimum_density": 0.518925666809082
+      }
+    },
+    {
+      "name": "outside_air_is_clear",
+      "pass": true,
+      "detail": "outside and nonfinite coordinates"
+    },
+    {
+      "name": "deterministic_field",
+      "pass": true,
+      "detail": 63042
+    },
+    {
+      "name": "published_field_independent_of_input_mutation",
+      "pass": true,
+      "detail": "wing snapshot changed after build"
+    },
+    {
+      "name": "size_budget_without_aircraft_limit",
+      "pass": true,
+      "detail": [
+        {
+          "scale": 0.01,
+          "dimensions": [
+            6,
+            4,
+            7
+          ],
+          "points": 168,
+          "total": 7.041694283725521e-05
+        },
+        {
+          "scale": 0.1,
+          "dimensions": [
+            29,
+            9,
+            39
+          ],
+          "points": 10179,
+          "total": 0.06250680956601773
+        },
+        {
+          "scale": 1.0,
+          "dimensions": [
+            57,
+            14,
+            79
+          ],
+          "points": 63042,
+          "total": 62.51796082770549
+        },
+        {
+          "scale": 8.0,
+          "dimensions": [
+            57,
+            14,
+            79
+          ],
+          "points": 63042,
+          "total": 32009.19594378521
+        },
+        {
+          "scale": 1000.0,
+          "dimensions": [
+            57,
+            14,
+            79
+          ],
+          "points": 63042,
+          "total": 62517960827.70549
+        }
+      ]
+    },
+    {
+      "name": "null_and_empty_wings_clear",
+      "pass": true,
+      "detail": "empty inputs"
+    },
+    {
+      "name": "nonfinite_strength_clear",
+      "pass": true,
+      "detail": "NaN and positive infinity"
+    },
+    {
+      "name": "invalid_strips_filtered",
+      "pass": true,
+      "detail": 61.444203165653626
+    },
+    {
+      "name": "optional_shells_preserve_physics_and_cloud",
+      "pass": true,
+      "detail": {
+        "legacy_has_shells": true,
+        "cloud_only_has_no_shells": true
+      }
+    },
+    {
+      "name": "ceil_boundary_rounding_keeps_cloud",
+      "pass": true,
+      "detail": {
+        "first_dimensions": [
+          53,
+          13,
+          79
+        ],
+        "next_dimensions": [
+          53,
+          13,
+          79
+        ],
+        "before": 0.5248796,
+        "after": 0.5248796
+      }
+    },
+    {
+      "name": "world_transform_roundtrip_keeps_cloud",
+      "pass": true,
+      "detail": {
+        "before": 0.52490884,
+        "after": 0.52490884,
+        "same_grid": true
+      }
+    },
+    {
+      "name": "probe_points_nonempty",
+      "pass": true,
+      "detail": 1006
+    },
+    {
+      "name": "first_field_starts_clear",
+      "pass": true,
+      "detail": "no initial full-strength pop"
+    },
+    {
+      "name": "first_field_gradual_then_exact",
+      "pass": true,
+      "detail": {
+        "middle_mass": 120.19875343609601,
+        "target_mass": 240.39750687219203,
+        "end_max_error": 0.0
+      }
+    },
+    {
+      "name": "same_grid_update_no_instant_jump",
+      "pass": true,
+      "detail": 0.0
+    },
+    {
+      "name": "same_grid_update_reaches_target",
+      "pass": true,
+      "detail": 0.0
+    },
+    {
+      "name": "interrupted_fade_starts_at_displayed_field",
+      "pass": true,
+      "detail": 0.0
+    },
+    {
+      "name": "interrupted_fade_reaches_new_target",
+      "pass": true,
+      "detail": 0.0
+    },
+    {
+      "name": "zero_target_fades_instead_of_disappearing",
+      "pass": true,
+      "detail": {
+        "before_mass": 52.206835107026116,
+        "half_mass": 26.103417553513058,
+        "end_mass": 0.0
+      }
+    },
+    {
+      "name": "completed_zero_target_invisible",
+      "pass": true,
+      "detail": false
+    },
+    {
+      "name": "same_result_does_not_restart_fade",
+      "pass": true,
+      "detail": {
+        "repeat_error": 0.0,
+        "finish_error": 0.0
+      }
+    },
+    {
+      "name": "explicit_fade_starts_at_visible_field",
+      "pass": true,
+      "detail": 0.0
+    },
+    {
+      "name": "repeated_fade_and_old_result_do_not_restart",
+      "pass": true,
+      "detail": {
+        "repeat_difference": 0.0,
+        "end_mass": 0.0
+      }
+    },
+    {
+      "name": "new_result_recovers_after_fade",
+      "pass": true,
+      "detail": 0.0
+    },
+    {
+      "name": "safe_reset_identity",
+      "pass": true,
+      "detail": {
+        "initial_mass": 0.0,
+        "correct_result": true
+      }
+    },
+    {
+      "name": "safe_reset_scan_version",
+      "pass": true,
+      "detail": {
+        "initial_mass": 0.0,
+        "correct_result": true
+      }
+    },
+    {
+      "name": "safe_reset_axes",
+      "pass": true,
+      "detail": {
+        "initial_mass": 0.0,
+        "correct_result": true
+      }
+    },
+    {
+      "name": "safe_reset_grid",
+      "pass": true,
+      "detail": {
+        "initial_mass": 0.0,
+        "correct_result": true
+      }
+    },
+    {
+      "name": "transition_every_render_frame_1000_60",
+      "pass": true,
+      "detail": {
+        "frames": 13,
+        "distinct_density": 13
+      }
+    },
+    {
+      "name": "transition_every_render_frame_1000_144",
+      "pass": true,
+      "detail": {
+        "frames": 29,
+        "distinct_density": 29
+      }
+    },
+    {
+      "name": "transition_every_render_frame_16777216_60",
+      "pass": true,
+      "detail": {
+        "frames": 13,
+        "distinct_density": 13
+      }
+    },
+    {
+      "name": "transition_every_render_frame_16777216_144",
+      "pass": true,
+      "detail": {
+        "frames": 29,
+        "distinct_density": 29
+      }
+    },
+    {
+      "name": "transition_every_render_frame_4294967296_60",
+      "pass": true,
+      "detail": {
+        "frames": 13,
+        "distinct_density": 13
+      }
+    },
+    {
+      "name": "transition_every_render_frame_4294967296_144",
+      "pass": true,
+      "detail": {
+        "frames": 29,
+        "distinct_density": 29
+      }
+    },
+    {
+      "name": "paused_frame_repeat_exact",
+      "pass": true,
+      "detail": 0.0
+    },
+    {
+      "name": "invalid_nonorthogonal_axes_clear",
+      "pass": true,
+      "detail": "duplicated chord/span direction"
+    },
+    {
+      "name": "clear_releases_cloud_state",
+      "pass": true,
+      "detail": "after clear"
+    }
+  ],
+  "passed": 42,
+  "failed": 0,
+  "pass": true,
+  "source_sha256": {
+    "src/main/java/com/yourname/radaraddon/client/vapor/VaporAero.java": "bb7625731dfec81e7ffbd63c2ee5f3d71ae7bbaef9ff67c5eb74101dd6d4d1bf",
+    "src/main/java/com/yourname/radaraddon/client/vapor/VaporAeroJob.java": "c00d8fe62bda7d9260113512318831238c75050f8234fa97979e6fc796726893",
+    "src/main/java/com/yourname/radaraddon/client/vapor/VaporAeroResult.java": "3f01d9385e081e7478b89e55e2bc4003642fd13268c009b24bf7b188982f8780",
+    "src/main/java/com/yourname/radaraddon/client/vapor/VaporField.java": "856163e9a53c739ed9aae4dce74ec80ff01f701e95e751048f879f0fdc446193",
+    "src/main/java/com/yourname/radaraddon/client/vapor/VaporWing.java": "da5530be5fb7628bf267b88df6aadb832a11a7b87fd26871e3dae07c82579cce",
+    "src/main/java/com/yourname/radaraddon/client/vapor/VaporMesh.java": "2592b556ab4762cb56d138083fc0b1234bdf1074117e9afebcc6e467fbdccbf0",
+    "src/main/java/com/yourname/radaraddon/client/vapor/VaporTets.java": "d65c64ad1ba3d1e4b1e4a7400e611c71e91c99bc5ebacebc2ce6aef4b906151e",
+    "src/main/java/com/yourname/radaraddon/client/vapor/VaporCloudField.java": "5f63bcdcb16b5f3533002029237b80e71801e7ced73ae5a4b2affd9462c6f7f1",
+    "src/main/java/com/yourname/radaraddon/client/vapor/VaporCloudState.java": "d77202543a2398f002951cd76017366c2b45c0917932f45ed00370abc3caab25"
+  },
+  "tool_sha256": "0c8e3db360d2fda69ff3ef2eb6b273ce91445c2c6cff8a5f2ec722c9e78057f3",
+  "scope": "Unmodified production pure-Java field and transition classes; no Minecraft, Forge, rendering driver or game frame-time assertions."
+}

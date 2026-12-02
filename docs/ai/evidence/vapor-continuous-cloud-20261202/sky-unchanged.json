@@ -1,0 +1,168 @@
+{
+  "scope": "Compared all local pinned-snapshot sky/cloud and DH sources/resources against this candidate. No rendering or performance claim.",
+  "files": [
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundConfig.java",
+      "sha256": "3ba719243e1039ec1b195f8ca4e1a2e45721c63c5a07566f10336314ceb9cbd7",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundServer.java",
+      "sha256": "be684f8b7578785e654be9f3f5e5e41a1266c4886f16ec41bbf845532f31b2c1",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundSurfaceRule.java",
+      "sha256": "6cf325148913311c73793d47ec3c2b745b192eafd267d48f94b107d083bba31d",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundComposite.java",
+      "sha256": "aa64a54255167e3e0055aee9d060c7c20418543e1b4b8c191acb92be5d70282d",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundDhCoverage.java",
+      "sha256": "e5abbc9a1213642dd685a1f50350adb361ba982244768488d0fc44419f56415e",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundDhCoverageAtlas.java",
+      "sha256": "6910fc85f7a19b7d53bd00a1b3e7d2fea49bf03afb5cd4b11051ac6c9c3cd8d1",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundDhCoverageTexture.java",
+      "sha256": "ac5997582e0dc95e91fd16036ca6eb340c0556f049386a9d545d6097506aa169",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundDhFootprint.java",
+      "sha256": "3cd654154d7368e01c8307942c08d9e06b1467e047fd1439eefa7b9d8c82e982",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundDhTerrain.java",
+      "sha256": "bdd6dd031729a7908d78e7eff69b5af8bc8b93eb77df9fed6dab499d8414635f",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundFlightRadius.java",
+      "sha256": "2c7f2f8da7089cc25db0e928682a1230be7d1f40eac33f84cd9a0347e7e6c73d",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundGlState.java",
+      "sha256": "fbdef8f8fac2cfd405c787b3d79ceda0e26086b681adb51bcb793e2de36a49d3",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundL1Feed.java",
+      "sha256": "24c15811b99d83aaefe8f2da050c0c2bf1917237adc60e435c312dea6eb4c904",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundMesh.java",
+      "sha256": "ff0b551ce1c16af20fd6ab8e7fddab39c727dfae8a4b9ac823e87c437f5eba45",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundMeshAfterPack.java",
+      "sha256": "df24f52efef1c90265b441692cab40e020dd8ee9999e8238a067e37c4f7b4f68",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundMeshBuild.java",
+      "sha256": "d1154d4e31a1fc81ad0d4ae8d2ae9e5f367eebfa97c6217963eaf879e755e4f5",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundMeshDh.java",
+      "sha256": "3403dfa73e8226d7fef206208534592c44627e7b58ff7f89463bf8df55a30307",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundMeshSky.java",
+      "sha256": "8b6e67297eb4321b33a80465635beccf7d3c4fe4751962e97b56e01346e15496",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundNearBackfill.java",
+      "sha256": "06cb44764b4aae62e2eafa017d00eeec99c140b20082fba25f5223455fa237a9",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundNearCoverage.java",
+      "sha256": "3df8c51e2556afa7f4f5591dfdbca3b714c49780177ae97aa1d7323e8f33b435",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/FarFxDepth.java",
+      "sha256": "a97a7b2151a0250f3f7465681f61c2b78236aced7342ba90cd33a8f3856655a3",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudGlState.java",
+      "sha256": "16dc6cda3d99b75382be6d67406c7e99d5793f92bb6936b172bbcc95d9976ffb",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudMotion.java",
+      "sha256": "10efb0500d9bb6ca7b5d0e587c0fc4ed59164b0ea7257f853356e280a7c7e0a1",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudProgram.java",
+      "sha256": "ccfdf45eb6c8809925c58fd785f286f3e7985a17165eb77ff0094d32b4f4b4de",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudReload.java",
+      "sha256": "efd190925e4146a8b74d05c2168c91d41bdc6ad1d0c4e3f01c7b2e41614bd86b",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CumulusRenderer.java",
+      "sha256": "baa4c3a28ef15a451d726cf185310c127817471e2283905c4bb49a9be6c19395",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/composite.frag",
+      "sha256": "22542f6e79d38e21251af1c0a104345c2b670d70df96b95b868f36cdd1a1fce2",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/cumulus.frag",
+      "sha256": "eb46dd4102d43a7bb84d3a20628626ef553f71272f38ab928f09355a079981d5",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/cumulus.vert",
+      "sha256": "1a31361d24782911dc4ae9f322465650350c7ed782db3e1515a56659ed30b9bc",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/depth.glsl",
+      "sha256": "b703f50e375a12749b47b611465072559e73aa1bc8197277bb4e8cd8881f0ce9",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/resolve.frag",
+      "sha256": "ddca15873146c48913a8b2cef0bcdad3fbc53062051d3ffe651e9b0c5bcdb29b",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/volume.glsl",
+      "sha256": "2ef5659eef59217efa867127c19978ce9864f3a6b43b15537c969b8170c203df",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/clouds/shape128.rgba8",
+      "sha256": "af5cd13bf0408f6b8e69f2d849fd9c17ce9ca5be508e2af8c7b2f9de62cfb803",
+      "unchanged": true
+    }
+  ],
+  "count": 32,
+  "changed": [],
+  "pass": true
+}

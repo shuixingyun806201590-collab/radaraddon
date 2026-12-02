@@ -27,7 +27,9 @@ public final class VaporAircraft {
 	/** Multi-part aircraft: chord and span of the main ship exchanged (card §7). */
 	boolean swapped;
 	/** VAPOR-3D: smoothed load factor fed to the aero model, smoothed visibility (speed gate x altitude x airborne). */
-	double nSmooth = 1, vis;
+	double nSmooth = 1, vis, previousVis;
+	/** Visual-only interpolation of worker results. Kept in this aircraft's local aero frame. */
+	final VaporCloudState cloud = new VaporCloudState();
 	/** VAPOR-P: offset of this aircraft's patch noise, so two aircraft do not leave identical streaks. */
 	final double seed = Math.random() * 1000;
 	/** The last finished aero job, the one in flight, and when it was asked for. */

@@ -1,0 +1,85 @@
+{
+  "base_commit": "43292f226968c7e1a8085063f03af41c365a267d",
+  "base_tree": "7a9c02b6550a7015404b30b3f9df6c5bb6d9ae3d",
+  "selected_mesh_report": "mesh-final.json",
+  "selected_per_aircraft_budget": 20000,
+  "configured_default_aircraft": 12,
+  "global_cloud_triangle_cap": 240000,
+  "retained_iso_shell_triangle_cap": 60000,
+  "report_source_hash_mismatches": [],
+  "all_report_sources_match": true,
+  "evidence": {
+    "field-final.json": {
+      "bytes": 8881,
+      "sha256": "0464abdc9131da7632cc4ce95fa57cae146793b6d5a3324f00c9c281f5aa13ea"
+    },
+    "glstate-final.json": {
+      "bytes": 269013,
+      "sha256": "e903c88ac09316c306b6e99ff7105e559fbdcad2e9a41a172e75bd57b2831b97"
+    },
+    "mesh-final.json": {
+      "bytes": 111109,
+      "sha256": "8254a00ddf58315952964ff471f371a48dff9330936152eeffaf5839dd53612b"
+    },
+    "animation-final.json": {
+      "bytes": 42611,
+      "sha256": "87d35313d2a4cb1b5517829d8d5f41815ca1b4dcc6271c83be6af53f19c5afa3"
+    },
+    "uv-final.json": {
+      "bytes": 8691,
+      "sha256": "331c03c1b66cdbe1e28d358108d1d486a5d3f9602197b9468b93e983dc6e839d"
+    },
+    "syntax-final.json": {
+      "bytes": 11145,
+      "sha256": "de6b74062d34b8a8785d85f768a4a73b0d12d6bf0e15bd464bf393491bbab5fb"
+    },
+    "sky-unchanged.json": {
+      "bytes": 6983,
+      "sha256": "55301fa25c13339bfd7948eea1df510792f092e7f3bbe370665e04966478ebf0"
+    },
+    "baseline-puffs.json": {
+      "bytes": 52776,
+      "sha256": "4275d8af0d16cb6dc536aae89017077c219c21ca501deead862bd34cb4279c24"
+    },
+    "baseline-source-manifest.json": {
+      "bytes": 6936,
+      "sha256": "05e4249da091546023d99ae009c08e02092da2c3216167840bc8711ca80aee9e"
+    },
+    "rejected-angle-grid.json": {
+      "bytes": 102157,
+      "sha256": "25cf0067b97a6b7fea16b881da6f984453d372d1cbb2a3503b3b0d06030a6cae"
+    },
+    "rejected-angle-grid.png": {
+      "bytes": 68963,
+      "sha256": "853a72bab0ac37ba1f81f5bfd60f13ea6271afb2359960b082c4ce86a493dd67"
+    },
+    "intermediate-fixed-grid-20k.json": {
+      "bytes": 108197,
+      "sha256": "b4ab123bd51df39a7e4fb3f25650711e9ddcf6a88aa2ec012cfbc213908a6bcc"
+    },
+    "rejected-scale-fixture.json": {
+      "bytes": 110699,
+      "sha256": "130c494640980f38224b58ed6cbf9a71aae0c46af453624a5c56e9d57c3a051d"
+    },
+    "low-detail-5000.json": {
+      "bytes": 110696,
+      "sha256": "d29870a848f54f4a27a83a5918d020cf8c98988917405d3e1f6178eaec43448a"
+    },
+    "low-detail-5000.png": {
+      "bytes": 77258,
+      "sha256": "3943e44cff068b10ee82aecb79e7d8edddddfa16ccef70dab0d009de928b1979"
+    },
+    "baseline-puffs.png": {
+      "bytes": 85093,
+      "sha256": "a7422564460dce127b8e81965ce6d6f48df8b876f606c7610488a69ddb8bc18d"
+    },
+    "candidate-20000.png": {
+      "bytes": 80730,
+      "sha256": "21b042839c35ef9769129615f39a5b5a81a9b6de21e160f495e9aebd7476590a"
+    },
+    "mesh_probe.executed.py": {
+      "bytes": 25967,
+      "sha256": "d49d3977495056c3f8e9343d45f1e115a88beea32b3092decbd45fcb54f86842"
+    }
+  }
+}
