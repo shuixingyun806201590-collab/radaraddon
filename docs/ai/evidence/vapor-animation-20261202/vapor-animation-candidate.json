@@ -1,0 +1,1457 @@
+{
+  "checks": 73,
+  "passed": 73,
+  "failed": 0,
+  "contracts": [
+    {
+      "name": "clock_1000_60",
+      "pass": true,
+      "detail": {
+        "game_time": 1000,
+        "display_fps": 60,
+        "samples": 61,
+        "distinct_now": 61,
+        "distinct_shown": 61,
+        "repeated_now_intervals": 0,
+        "repeated_shown_intervals": 0,
+        "backwards": 0,
+        "bad_one_tick_offset": 0,
+        "max_tick_step": 0.3333333432674408,
+        "max_absolute_oracle_error": 0.0
+      }
+    },
+    {
+      "name": "clock_1000_144",
+      "pass": true,
+      "detail": {
+        "game_time": 1000,
+        "display_fps": 144,
+        "samples": 145,
+        "distinct_now": 145,
+        "distinct_shown": 145,
+        "repeated_now_intervals": 0,
+        "repeated_shown_intervals": 0,
+        "backwards": 0,
+        "bad_one_tick_offset": 0,
+        "max_tick_step": 0.13888892531394958,
+        "max_absolute_oracle_error": 0.0
+      }
+    },
+    {
+      "name": "clock_1048576_60",
+      "pass": true,
+      "detail": {
+        "game_time": 1048576,
+        "display_fps": 60,
+        "samples": 61,
+        "distinct_now": 61,
+        "distinct_shown": 61,
+        "repeated_now_intervals": 0,
+        "repeated_shown_intervals": 0,
+        "backwards": 0,
+        "bad_one_tick_offset": 0,
+        "max_tick_step": 0.3333333432674408,
+        "max_absolute_oracle_error": 0.0
+      }
+    },
+    {
+      "name": "clock_1048576_144",
+      "pass": true,
+      "detail": {
+        "game_time": 1048576,
+        "display_fps": 144,
+        "samples": 145,
+        "distinct_now": 145,
+        "distinct_shown": 145,
+        "repeated_now_intervals": 0,
+        "repeated_shown_intervals": 0,
+        "backwards": 0,
+        "bad_one_tick_offset": 0,
+        "max_tick_step": 0.13888892531394958,
+        "max_absolute_oracle_error": 0.0
+      }
+    },
+    {
+      "name": "clock_4194304_60",
+      "pass": true,
+      "detail": {
+        "game_time": 4194304,
+        "display_fps": 60,
+        "samples": 61,
+        "distinct_now": 61,
+        "distinct_shown": 61,
+        "repeated_now_intervals": 0,
+        "repeated_shown_intervals": 0,
+        "backwards": 0,
+        "bad_one_tick_offset": 0,
+        "max_tick_step": 0.3333333432674408,
+        "max_absolute_oracle_error": 0.0
+      }
+    },
+    {
+      "name": "clock_4194304_144",
+      "pass": true,
+      "detail": {
+        "game_time": 4194304,
+        "display_fps": 144,
+        "samples": 145,
+        "distinct_now": 145,
+        "distinct_shown": 145,
+        "repeated_now_intervals": 0,
+        "repeated_shown_intervals": 0,
+        "backwards": 0,
+        "bad_one_tick_offset": 0,
+        "max_tick_step": 0.13888892531394958,
+        "max_absolute_oracle_error": 0.0
+      }
+    },
+    {
+      "name": "clock_8388608_60",
+      "pass": true,
+      "detail": {
+        "game_time": 8388608,
+        "display_fps": 60,
+        "samples": 61,
+        "distinct_now": 61,
+        "distinct_shown": 61,
+        "repeated_now_intervals": 0,
+        "repeated_shown_intervals": 0,
+        "backwards": 0,
+        "bad_one_tick_offset": 0,
+        "max_tick_step": 0.3333333432674408,
+        "max_absolute_oracle_error": 0.0
+      }
+    },
+    {
+      "name": "clock_8388608_144",
+      "pass": true,
+      "detail": {
+        "game_time": 8388608,
+        "display_fps": 144,
+        "samples": 145,
+        "distinct_now": 145,
+        "distinct_shown": 145,
+        "repeated_now_intervals": 0,
+        "repeated_shown_intervals": 0,
+        "backwards": 0,
+        "bad_one_tick_offset": 0,
+        "max_tick_step": 0.13888892531394958,
+        "max_absolute_oracle_error": 0.0
+      }
+    },
+    {
+      "name": "clock_16777216_60",
+      "pass": true,
+      "detail": {
+        "game_time": 16777216,
+        "display_fps": 60,
+        "samples": 61,
+        "distinct_now": 61,
+        "distinct_shown": 61,
+        "repeated_now_intervals": 0,
+        "repeated_shown_intervals": 0,
+        "backwards": 0,
+        "bad_one_tick_offset": 0,
+        "max_tick_step": 0.3333333432674408,
+        "max_absolute_oracle_error": 0.0
+      }
+    },
+    {
+      "name": "clock_16777216_144",
+      "pass": true,
+      "detail": {
+        "game_time": 16777216,
+        "display_fps": 144,
+        "samples": 145,
+        "distinct_now": 145,
+        "distinct_shown": 145,
+        "repeated_now_intervals": 0,
+        "repeated_shown_intervals": 0,
+        "backwards": 0,
+        "bad_one_tick_offset": 0,
+        "max_tick_step": 0.13888892531394958,
+        "max_absolute_oracle_error": 0.0
+      }
+    },
+    {
+      "name": "clock_134217728_60",
+      "pass": true,
+      "detail": {
+        "game_time": 134217728,
+        "display_fps": 60,
+        "samples": 61,
+        "distinct_now": 61,
+        "distinct_shown": 61,
+        "repeated_now_intervals": 0,
+        "repeated_shown_intervals": 0,
+        "backwards": 0,
+        "bad_one_tick_offset": 0,
+        "max_tick_step": 0.3333333432674408,
+        "max_absolute_oracle_error": 0.0
+      }
+    },
+    {
+      "name": "clock_134217728_144",
+      "pass": true,
+      "detail": {
+        "game_time": 134217728,
+        "display_fps": 144,
+        "samples": 145,
+        "distinct_now": 145,
+        "distinct_shown": 145,
+        "repeated_now_intervals": 0,
+        "repeated_shown_intervals": 0,
+        "backwards": 0,
+        "bad_one_tick_offset": 0,
+        "max_tick_step": 0.13888892531394958,
+        "max_absolute_oracle_error": 0.0
+      }
+    },
+    {
+      "name": "clock_4294967296_60",
+      "pass": true,
+      "detail": {
+        "game_time": 4294967296,
+        "display_fps": 60,
+        "samples": 61,
+        "distinct_now": 61,
+        "distinct_shown": 61,
+        "repeated_now_intervals": 0,
+        "repeated_shown_intervals": 0,
+        "backwards": 0,
+        "bad_one_tick_offset": 0,
+        "max_tick_step": 0.33333396911621094,
+        "max_absolute_oracle_error": 0.0
+      }
+    },
+    {
+      "name": "clock_4294967296_144",
+      "pass": true,
+      "detail": {
+        "game_time": 4294967296,
+        "display_fps": 144,
+        "samples": 145,
+        "distinct_now": 145,
+        "distinct_shown": 145,
+        "repeated_now_intervals": 0,
+        "repeated_shown_intervals": 0,
+        "backwards": 0,
+        "bad_one_tick_offset": 0,
+        "max_tick_step": 0.13888931274414062,
+        "max_absolute_oracle_error": 0.0
+      }
+    },
+    {
+      "name": "puff_motion_1000_60_false_false",
+      "pass": true,
+      "detail": {
+        "game_time": 1000,
+        "display_fps": 60,
+        "shader_pack_fan": false,
+        "riding_frame": false,
+        "repeated_local_motion_intervals": 0,
+        "max_position_error_blocks": 3.8146972514141453e-07,
+        "max_local_step_blocks": 0.10000038146972656,
+        "max_alpha_byte_step": 3,
+        "wrong_vertex_counts": 0
+      }
+    },
+    {
+      "name": "puff_motion_1000_60_false_true",
+      "pass": true,
+      "detail": {
+        "game_time": 1000,
+        "display_fps": 60,
+        "shader_pack_fan": false,
+        "riding_frame": true,
+        "repeated_local_motion_intervals": 0,
+        "max_position_error_blocks": 1.5318393709051747e-06,
+        "max_local_step_blocks": 0.10000228881835938,
+        "max_alpha_byte_step": 3,
+        "wrong_vertex_counts": 0
+      }
+    },
+    {
+      "name": "puff_motion_1000_60_true_false",
+      "pass": true,
+      "detail": {
+        "game_time": 1000,
+        "display_fps": 60,
+        "shader_pack_fan": true,
+        "riding_frame": false,
+        "repeated_local_motion_intervals": 0,
+        "max_position_error_blocks": 3.8743019104003906e-07,
+        "max_local_step_blocks": 0.10000038146972656,
+        "max_alpha_byte_step": 2,
+        "wrong_vertex_counts": 0
+      }
+    },
+    {
+      "name": "puff_motion_1000_60_true_true",
+      "pass": true,
+      "detail": {
+        "game_time": 1000,
+        "display_fps": 60,
+        "shader_pack_fan": true,
+        "riding_frame": true,
+        "repeated_local_motion_intervals": 0,
+        "max_position_error_blocks": 1.5318393709051747e-06,
+        "max_local_step_blocks": 0.10000228881835938,
+        "max_alpha_byte_step": 2,
+        "wrong_vertex_counts": 0
+      }
+    },
+    {
+      "name": "puff_motion_1000_144_false_false",
+      "pass": true,
+      "detail": {
+        "game_time": 1000,
+        "display_fps": 144,
+        "shader_pack_fan": false,
+        "riding_frame": false,
+        "repeated_local_motion_intervals": 0,
+        "max_position_error_blocks": 4.172325134277344e-07,
+        "max_local_step_blocks": 0.04166746139526367,
+        "max_alpha_byte_step": 1,
+        "wrong_vertex_counts": 0
+      }
+    },
+    {
+      "name": "puff_motion_1000_144_false_true",
+      "pass": true,
+      "detail": {
+        "game_time": 1000,
+        "display_fps": 144,
+        "shader_pack_fan": false,
+        "riding_frame": true,
+        "repeated_local_motion_intervals": 0,
+        "max_position_error_blocks": 1.5318393709051747e-06,
+        "max_local_step_blocks": 0.041667938232421875,
+        "max_alpha_byte_step": 1,
+        "wrong_vertex_counts": 0
+      }
+    },
+    {
+      "name": "puff_motion_1000_144_true_false",
+      "pass": true,
+      "detail": {
+        "game_time": 1000,
+        "display_fps": 144,
+        "shader_pack_fan": true,
+        "riding_frame": false,
+        "repeated_local_motion_intervals": 0,
+        "max_position_error_blocks": 3.8743019104003906e-07,
+        "max_local_step_blocks": 0.04166698455810547,
+        "max_alpha_byte_step": 1,
+        "wrong_vertex_counts": 0
+      }
+    },
+    {
+      "name": "puff_motion_1000_144_true_true",
+      "pass": true,
+      "detail": {
+        "game_time": 1000,
+        "display_fps": 144,
+        "shader_pack_fan": true,
+        "riding_frame": true,
+        "repeated_local_motion_intervals": 0,
+        "max_position_error_blocks": 1.5318393709051747e-06,
+        "max_local_step_blocks": 0.041667938232421875,
+        "max_alpha_byte_step": 1,
+        "wrong_vertex_counts": 0
+      }
+    },
+    {
+      "name": "puff_motion_8388608_60_false_false",
+      "pass": true,
+      "detail": {
+        "game_time": 8388608,
+        "display_fps": 60,
+        "shader_pack_fan": false,
+        "riding_frame": false,
+        "repeated_local_motion_intervals": 0,
+        "max_position_error_blocks": 3.8146972514141453e-07,
+        "max_local_step_blocks": 0.10000038146972656,
+        "max_alpha_byte_step": 3,
+        "wrong_vertex_counts": 0
+      }
+    },
+    {
+      "name": "puff_motion_8388608_60_false_true",
+      "pass": true,
+      "detail": {
+        "game_time": 8388608,
+        "display_fps": 60,
+        "shader_pack_fan": false,
+        "riding_frame": true,
+        "repeated_local_motion_intervals": 0,
+        "max_position_error_blocks": 1.5318393709051747e-06,
+        "max_local_step_blocks": 0.10000228881835938,
+        "max_alpha_byte_step": 3,
+        "wrong_vertex_counts": 0
+      }
+    },
+    {
+      "name": "puff_motion_8388608_60_true_false",
+      "pass": true,
+      "detail": {
+        "game_time": 8388608,
+        "display_fps": 60,
+        "shader_pack_fan": true,
+        "riding_frame": false,
+        "repeated_local_motion_intervals": 0,
+        "max_position_error_blocks": 3.8743019104003906e-07,
+        "max_local_step_blocks": 0.10000038146972656,
+        "max_alpha_byte_step": 2,
+        "wrong_vertex_counts": 0
+      }
+    },
+    {
+      "name": "puff_motion_8388608_60_true_true",
+      "pass": true,
+      "detail": {
+        "game_time": 8388608,
+        "display_fps": 60,
+        "shader_pack_fan": true,
+        "riding_frame": true,
+        "repeated_local_motion_intervals": 0,
+        "max_position_error_blocks": 1.5318393709051747e-06,
+        "max_local_step_blocks": 0.10000228881835938,
+        "max_alpha_byte_step": 2,
+        "wrong_vertex_counts": 0
+      }
+    },
+    {
+      "name": "puff_motion_8388608_144_false_false",
+      "pass": true,
+      "detail": {
+        "game_time": 8388608,
+        "display_fps": 144,
+        "shader_pack_fan": false,
+        "riding_frame": false,
+        "repeated_local_motion_intervals": 0,
+        "max_position_error_blocks": 4.172325134277344e-07,
+        "max_local_step_blocks": 0.04166746139526367,
+        "max_alpha_byte_step": 1,
+        "wrong_vertex_counts": 0
+      }
+    },
+    {
+      "name": "puff_motion_8388608_144_false_true",
+      "pass": true,
+      "detail": {
+        "game_time": 8388608,
+        "display_fps": 144,
+        "shader_pack_fan": false,
+        "riding_frame": true,
+        "repeated_local_motion_intervals": 0,
+        "max_position_error_blocks": 1.5318393709051747e-06,
+        "max_local_step_blocks": 0.041667938232421875,
+        "max_alpha_byte_step": 1,
+        "wrong_vertex_counts": 0
+      }
+    },
+    {
+      "name": "puff_motion_8388608_144_true_false",
+      "pass": true,
+      "detail": {
+        "game_time": 8388608,
+        "display_fps": 144,
+        "shader_pack_fan": true,
+        "riding_frame": false,
+        "repeated_local_motion_intervals": 0,
+        "max_position_error_blocks": 3.8743019104003906e-07,
+        "max_local_step_blocks": 0.04166698455810547,
+        "max_alpha_byte_step": 1,
+        "wrong_vertex_counts": 0
+      }
+    },
+    {
+      "name": "puff_motion_8388608_144_true_true",
+      "pass": true,
+      "detail": {
+        "game_time": 8388608,
+        "display_fps": 144,
+        "shader_pack_fan": true,
+        "riding_frame": true,
+        "repeated_local_motion_intervals": 0,
+        "max_position_error_blocks": 1.5318393709051747e-06,
+        "max_local_step_blocks": 0.041667938232421875,
+        "max_alpha_byte_step": 1,
+        "wrong_vertex_counts": 0
+      }
+    },
+    {
+      "name": "puff_motion_16777216_60_false_false",
+      "pass": true,
+      "detail": {
+        "game_time": 16777216,
+        "display_fps": 60,
+        "shader_pack_fan": false,
+        "riding_frame": false,
+        "repeated_local_motion_intervals": 0,
+        "max_position_error_blocks": 3.8146972514141453e-07,
+        "max_local_step_blocks": 0.10000038146972656,
+        "max_alpha_byte_step": 3,
+        "wrong_vertex_counts": 0
+      }
+    },
+    {
+      "name": "puff_motion_16777216_60_false_true",
+      "pass": true,
+      "detail": {
+        "game_time": 16777216,
+        "display_fps": 60,
+        "shader_pack_fan": false,
+        "riding_frame": true,
+        "repeated_local_motion_intervals": 0,
+        "max_position_error_blocks": 1.5318393709051747e-06,
+        "max_local_step_blocks": 0.10000228881835938,
+        "max_alpha_byte_step": 3,
+        "wrong_vertex_counts": 0
+      }
+    },
+    {
+      "name": "puff_motion_16777216_60_true_false",
+      "pass": true,
+      "detail": {
+        "game_time": 16777216,
+        "display_fps": 60,
+        "shader_pack_fan": true,
+        "riding_frame": false,
+        "repeated_local_motion_intervals": 0,
+        "max_position_error_blocks": 3.8743019104003906e-07,
+        "max_local_step_blocks": 0.10000038146972656,
+        "max_alpha_byte_step": 2,
+        "wrong_vertex_counts": 0
+      }
+    },
+    {
+      "name": "puff_motion_16777216_60_true_true",
+      "pass": true,
+      "detail": {
+        "game_time": 16777216,
+        "display_fps": 60,
+        "shader_pack_fan": true,
+        "riding_frame": true,
+        "repeated_local_motion_intervals": 0,
+        "max_position_error_blocks": 1.5318393709051747e-06,
+        "max_local_step_blocks": 0.10000228881835938,
+        "max_alpha_byte_step": 2,
+        "wrong_vertex_counts": 0
+      }
+    },
+    {
+      "name": "puff_motion_16777216_144_false_false",
+      "pass": true,
+      "detail": {
+        "game_time": 16777216,
+        "display_fps": 144,
+        "shader_pack_fan": false,
+        "riding_frame": false,
+        "repeated_local_motion_intervals": 0,
+        "max_position_error_blocks": 4.172325134277344e-07,
+        "max_local_step_blocks": 0.04166746139526367,
+        "max_alpha_byte_step": 1,
+        "wrong_vertex_counts": 0
+      }
+    },
+    {
+      "name": "puff_motion_16777216_144_false_true",
+      "pass": true,
+      "detail": {
+        "game_time": 16777216,
+        "display_fps": 144,
+        "shader_pack_fan": false,
+        "riding_frame": true,
+        "repeated_local_motion_intervals": 0,
+        "max_position_error_blocks": 1.5318393709051747e-06,
+        "max_local_step_blocks": 0.041667938232421875,
+        "max_alpha_byte_step": 1,
+        "wrong_vertex_counts": 0
+      }
+    },
+    {
+      "name": "puff_motion_16777216_144_true_false",
+      "pass": true,
+      "detail": {
+        "game_time": 16777216,
+        "display_fps": 144,
+        "shader_pack_fan": true,
+        "riding_frame": false,
+        "repeated_local_motion_intervals": 0,
+        "max_position_error_blocks": 3.8743019104003906e-07,
+        "max_local_step_blocks": 0.04166698455810547,
+        "max_alpha_byte_step": 1,
+        "wrong_vertex_counts": 0
+      }
+    },
+    {
+      "name": "puff_motion_16777216_144_true_true",
+      "pass": true,
+      "detail": {
+        "game_time": 16777216,
+        "display_fps": 144,
+        "shader_pack_fan": true,
+        "riding_frame": true,
+        "repeated_local_motion_intervals": 0,
+        "max_position_error_blocks": 1.5318393709051747e-06,
+        "max_local_step_blocks": 0.041667938232421875,
+        "max_alpha_byte_step": 1,
+        "wrong_vertex_counts": 0
+      }
+    },
+    {
+      "name": "puff_motion_134217728_60_false_false",
+      "pass": true,
+      "detail": {
+        "game_time": 134217728,
+        "display_fps": 60,
+        "shader_pack_fan": false,
+        "riding_frame": false,
+        "repeated_local_motion_intervals": 0,
+        "max_position_error_blocks": 3.8146972514141453e-07,
+        "max_local_step_blocks": 0.10000038146972656,
+        "max_alpha_byte_step": 3,
+        "wrong_vertex_counts": 0
+      }
+    },
+    {
+      "name": "puff_motion_134217728_60_false_true",
+      "pass": true,
+      "detail": {
+        "game_time": 134217728,
+        "display_fps": 60,
+        "shader_pack_fan": false,
+        "riding_frame": true,
+        "repeated_local_motion_intervals": 0,
+        "max_position_error_blocks": 1.5318393709051747e-06,
+        "max_local_step_blocks": 0.10000228881835938,
+        "max_alpha_byte_step": 3,
+        "wrong_vertex_counts": 0
+      }
+    },
+    {
+      "name": "puff_motion_134217728_60_true_false",
+      "pass": true,
+      "detail": {
+        "game_time": 134217728,
+        "display_fps": 60,
+        "shader_pack_fan": true,
+        "riding_frame": false,
+        "repeated_local_motion_intervals": 0,
+        "max_position_error_blocks": 3.8743019104003906e-07,
+        "max_local_step_blocks": 0.10000038146972656,
+        "max_alpha_byte_step": 2,
+        "wrong_vertex_counts": 0
+      }
+    },
+    {
+      "name": "puff_motion_134217728_60_true_true",
+      "pass": true,
+      "detail": {
+        "game_time": 134217728,
+        "display_fps": 60,
+        "shader_pack_fan": true,
+        "riding_frame": true,
+        "repeated_local_motion_intervals": 0,
+        "max_position_error_blocks": 1.5318393709051747e-06,
+        "max_local_step_blocks": 0.10000228881835938,
+        "max_alpha_byte_step": 2,
+        "wrong_vertex_counts": 0
+      }
+    },
+    {
+      "name": "puff_motion_134217728_144_false_false",
+      "pass": true,
+      "detail": {
+        "game_time": 134217728,
+        "display_fps": 144,
+        "shader_pack_fan": false,
+        "riding_frame": false,
+        "repeated_local_motion_intervals": 0,
+        "max_position_error_blocks": 4.172325134277344e-07,
+        "max_local_step_blocks": 0.04166746139526367,
+        "max_alpha_byte_step": 1,
+        "wrong_vertex_counts": 0
+      }
+    },
+    {
+      "name": "puff_motion_134217728_144_false_true",
+      "pass": true,
+      "detail": {
+        "game_time": 134217728,
+        "display_fps": 144,
+        "shader_pack_fan": false,
+        "riding_frame": true,
+        "repeated_local_motion_intervals": 0,
+        "max_position_error_blocks": 1.5318393709051747e-06,
+        "max_local_step_blocks": 0.041667938232421875,
+        "max_alpha_byte_step": 1,
+        "wrong_vertex_counts": 0
+      }
+    },
+    {
+      "name": "puff_motion_134217728_144_true_false",
+      "pass": true,
+      "detail": {
+        "game_time": 134217728,
+        "display_fps": 144,
+        "shader_pack_fan": true,
+        "riding_frame": false,
+        "repeated_local_motion_intervals": 0,
+        "max_position_error_blocks": 3.8743019104003906e-07,
+        "max_local_step_blocks": 0.04166698455810547,
+        "max_alpha_byte_step": 1,
+        "wrong_vertex_counts": 0
+      }
+    },
+    {
+      "name": "puff_motion_134217728_144_true_true",
+      "pass": true,
+      "detail": {
+        "game_time": 134217728,
+        "display_fps": 144,
+        "shader_pack_fan": true,
+        "riding_frame": true,
+        "repeated_local_motion_intervals": 0,
+        "max_position_error_blocks": 1.5318393709051747e-06,
+        "max_local_step_blocks": 0.041667938232421875,
+        "max_alpha_byte_step": 1,
+        "wrong_vertex_counts": 0
+      }
+    },
+    {
+      "name": "prebirth_hidden_false",
+      "pass": true,
+      "detail": "actual draw at age<0"
+    },
+    {
+      "name": "birth_zero_opacity_false",
+      "pass": true,
+      "detail": "actual draw at age=0"
+    },
+    {
+      "name": "postbirth_visible_false",
+      "pass": true,
+      "detail": "actual draw at age=0.2s"
+    },
+    {
+      "name": "life_end_hidden_false",
+      "pass": true,
+      "detail": "actual draw at age=life"
+    },
+    {
+      "name": "after_life_hidden_false",
+      "pass": true,
+      "detail": "actual draw after life"
+    },
+    {
+      "name": "missing_owner_frame_hidden_false",
+      "pass": true,
+      "detail": "unset owner frame skips puff"
+    },
+    {
+      "name": "prebirth_hidden_true",
+      "pass": true,
+      "detail": "actual draw at age<0"
+    },
+    {
+      "name": "birth_zero_opacity_true",
+      "pass": true,
+      "detail": "actual draw at age=0"
+    },
+    {
+      "name": "postbirth_visible_true",
+      "pass": true,
+      "detail": "actual draw at age=0.2s"
+    },
+    {
+      "name": "life_end_hidden_true",
+      "pass": true,
+      "detail": "actual draw at age=life"
+    },
+    {
+      "name": "after_life_hidden_true",
+      "pass": true,
+      "detail": "actual draw after life"
+    },
+    {
+      "name": "missing_owner_frame_hidden_true",
+      "pass": true,
+      "detail": "unset owner frame skips puff"
+    },
+    {
+      "name": "subtick_birth_gate_1000",
+      "pass": true,
+      "detail": {
+        "before_birth_hidden": true,
+        "after_birth_visible": true
+      }
+    },
+    {
+      "name": "prune_interpolated_window_1000",
+      "pass": true,
+      "detail": {
+        "retained_at_start": 1,
+        "removed_next_tick": 0
+      }
+    },
+    {
+      "name": "ribbon_lifetime_1000",
+      "pass": true,
+      "detail": {
+        "before_expiry": 1,
+        "after_expiry": 0
+      }
+    },
+    {
+      "name": "subtick_birth_gate_16777224",
+      "pass": true,
+      "detail": {
+        "before_birth_hidden": true,
+        "after_birth_visible": true
+      }
+    },
+    {
+      "name": "prune_interpolated_window_16777224",
+      "pass": true,
+      "detail": {
+        "retained_at_start": 1,
+        "removed_next_tick": 0
+      }
+    },
+    {
+      "name": "ribbon_lifetime_16777224",
+      "pass": true,
+      "detail": {
+        "before_expiry": 1,
+        "after_expiry": 0
+      }
+    },
+    {
+      "name": "swap_remove_survivor_pose_false",
+      "pass": true,
+      "detail": {
+        "max_vertex_or_attribute_change": 0.0,
+        "remaining": 1
+      }
+    },
+    {
+      "name": "clear_restarts_pose_sequence_false",
+      "pass": true,
+      "detail": "identical first puff after different earlier counts"
+    },
+    {
+      "name": "paused_identical_partial_1000_false",
+      "pass": true,
+      "detail": "same clock and pose inputs retain identical vertices"
+    },
+    {
+      "name": "paused_identical_partial_16777216_false",
+      "pass": true,
+      "detail": "same clock and pose inputs retain identical vertices"
+    },
+    {
+      "name": "swap_remove_survivor_pose_true",
+      "pass": true,
+      "detail": {
+        "max_vertex_or_attribute_change": 0.0,
+        "remaining": 1
+      }
+    },
+    {
+      "name": "clear_restarts_pose_sequence_true",
+      "pass": true,
+      "detail": "identical first puff after different earlier counts"
+    },
+    {
+      "name": "paused_identical_partial_1000_true",
+      "pass": true,
+      "detail": "same clock and pose inputs retain identical vertices"
+    },
+    {
+      "name": "paused_identical_partial_16777216_true",
+      "pass": true,
+      "detail": "same clock and pose inputs retain identical vertices"
+    },
+    {
+      "name": "pose_does_not_consume_emission_rng",
+      "pass": true,
+      "detail": "serialize Random state before/after non-full adds"
+    }
+  ],
+  "clock_sequences": [
+    {
+      "game_time": 1000,
+      "display_fps": 60,
+      "samples": 61,
+      "distinct_now": 61,
+      "distinct_shown": 61,
+      "repeated_now_intervals": 0,
+      "repeated_shown_intervals": 0,
+      "backwards": 0,
+      "bad_one_tick_offset": 0,
+      "max_tick_step": 0.3333333432674408,
+      "max_absolute_oracle_error": 0.0
+    },
+    {
+      "game_time": 1000,
+      "display_fps": 144,
+      "samples": 145,
+      "distinct_now": 145,
+      "distinct_shown": 145,
+      "repeated_now_intervals": 0,
+      "repeated_shown_intervals": 0,
+      "backwards": 0,
+      "bad_one_tick_offset": 0,
+      "max_tick_step": 0.13888892531394958,
+      "max_absolute_oracle_error": 0.0
+    },
+    {
+      "game_time": 1048576,
+      "display_fps": 60,
+      "samples": 61,
+      "distinct_now": 61,
+      "distinct_shown": 61,
+      "repeated_now_intervals": 0,
+      "repeated_shown_intervals": 0,
+      "backwards": 0,
+      "bad_one_tick_offset": 0,
+      "max_tick_step": 0.3333333432674408,
+      "max_absolute_oracle_error": 0.0
+    },
+    {
+      "game_time": 1048576,
+      "display_fps": 144,
+      "samples": 145,
+      "distinct_now": 145,
+      "distinct_shown": 145,
+      "repeated_now_intervals": 0,
+      "repeated_shown_intervals": 0,
+      "backwards": 0,
+      "bad_one_tick_offset": 0,
+      "max_tick_step": 0.13888892531394958,
+      "max_absolute_oracle_error": 0.0
+    },
+    {
+      "game_time": 4194304,
+      "display_fps": 60,
+      "samples": 61,
+      "distinct_now": 61,
+      "distinct_shown": 61,
+      "repeated_now_intervals": 0,
+      "repeated_shown_intervals": 0,
+      "backwards": 0,
+      "bad_one_tick_offset": 0,
+      "max_tick_step": 0.3333333432674408,
+      "max_absolute_oracle_error": 0.0
+    },
+    {
+      "game_time": 4194304,
+      "display_fps": 144,
+      "samples": 145,
+      "distinct_now": 145,
+      "distinct_shown": 145,
+      "repeated_now_intervals": 0,
+      "repeated_shown_intervals": 0,
+      "backwards": 0,
+      "bad_one_tick_offset": 0,
+      "max_tick_step": 0.13888892531394958,
+      "max_absolute_oracle_error": 0.0
+    },
+    {
+      "game_time": 8388608,
+      "display_fps": 60,
+      "samples": 61,
+      "distinct_now": 61,
+      "distinct_shown": 61,
+      "repeated_now_intervals": 0,
+      "repeated_shown_intervals": 0,
+      "backwards": 0,
+      "bad_one_tick_offset": 0,
+      "max_tick_step": 0.3333333432674408,
+      "max_absolute_oracle_error": 0.0
+    },
+    {
+      "game_time": 8388608,
+      "display_fps": 144,
+      "samples": 145,
+      "distinct_now": 145,
+      "distinct_shown": 145,
+      "repeated_now_intervals": 0,
+      "repeated_shown_intervals": 0,
+      "backwards": 0,
+      "bad_one_tick_offset": 0,
+      "max_tick_step": 0.13888892531394958,
+      "max_absolute_oracle_error": 0.0
+    },
+    {
+      "game_time": 16777216,
+      "display_fps": 60,
+      "samples": 61,
+      "distinct_now": 61,
+      "distinct_shown": 61,
+      "repeated_now_intervals": 0,
+      "repeated_shown_intervals": 0,
+      "backwards": 0,
+      "bad_one_tick_offset": 0,
+      "max_tick_step": 0.3333333432674408,
+      "max_absolute_oracle_error": 0.0
+    },
+    {
+      "game_time": 16777216,
+      "display_fps": 144,
+      "samples": 145,
+      "distinct_now": 145,
+      "distinct_shown": 145,
+      "repeated_now_intervals": 0,
+      "repeated_shown_intervals": 0,
+      "backwards": 0,
+      "bad_one_tick_offset": 0,
+      "max_tick_step": 0.13888892531394958,
+      "max_absolute_oracle_error": 0.0
+    },
+    {
+      "game_time": 134217728,
+      "display_fps": 60,
+      "samples": 61,
+      "distinct_now": 61,
+      "distinct_shown": 61,
+      "repeated_now_intervals": 0,
+      "repeated_shown_intervals": 0,
+      "backwards": 0,
+      "bad_one_tick_offset": 0,
+      "max_tick_step": 0.3333333432674408,
+      "max_absolute_oracle_error": 0.0
+    },
+    {
+      "game_time": 134217728,
+      "display_fps": 144,
+      "samples": 145,
+      "distinct_now": 145,
+      "distinct_shown": 145,
+      "repeated_now_intervals": 0,
+      "repeated_shown_intervals": 0,
+      "backwards": 0,
+      "bad_one_tick_offset": 0,
+      "max_tick_step": 0.13888892531394958,
+      "max_absolute_oracle_error": 0.0
+    },
+    {
+      "game_time": 4294967296,
+      "display_fps": 60,
+      "samples": 61,
+      "distinct_now": 61,
+      "distinct_shown": 61,
+      "repeated_now_intervals": 0,
+      "repeated_shown_intervals": 0,
+      "backwards": 0,
+      "bad_one_tick_offset": 0,
+      "max_tick_step": 0.33333396911621094,
+      "max_absolute_oracle_error": 0.0
+    },
+    {
+      "game_time": 4294967296,
+      "display_fps": 144,
+      "samples": 145,
+      "distinct_now": 145,
+      "distinct_shown": 145,
+      "repeated_now_intervals": 0,
+      "repeated_shown_intervals": 0,
+      "backwards": 0,
+      "bad_one_tick_offset": 0,
+      "max_tick_step": 0.13888931274414062,
+      "max_absolute_oracle_error": 0.0
+    }
+  ],
+  "puff_motion_sequences": [
+    {
+      "game_time": 1000,
+      "display_fps": 60,
+      "shader_pack_fan": false,
+      "riding_frame": false,
+      "repeated_local_motion_intervals": 0,
+      "max_position_error_blocks": 3.8146972514141453e-07,
+      "max_local_step_blocks": 0.10000038146972656,
+      "max_alpha_byte_step": 3,
+      "wrong_vertex_counts": 0
+    },
+    {
+      "game_time": 1000,
+      "display_fps": 60,
+      "shader_pack_fan": false,
+      "riding_frame": true,
+      "repeated_local_motion_intervals": 0,
+      "max_position_error_blocks": 1.5318393709051747e-06,
+      "max_local_step_blocks": 0.10000228881835938,
+      "max_alpha_byte_step": 3,
+      "wrong_vertex_counts": 0
+    },
+    {
+      "game_time": 1000,
+      "display_fps": 60,
+      "shader_pack_fan": true,
+      "riding_frame": false,
+      "repeated_local_motion_intervals": 0,
+      "max_position_error_blocks": 3.8743019104003906e-07,
+      "max_local_step_blocks": 0.10000038146972656,
+      "max_alpha_byte_step": 2,
+      "wrong_vertex_counts": 0
+    },
+    {
+      "game_time": 1000,
+      "display_fps": 60,
+      "shader_pack_fan": true,
+      "riding_frame": true,
+      "repeated_local_motion_intervals": 0,
+      "max_position_error_blocks": 1.5318393709051747e-06,
+      "max_local_step_blocks": 0.10000228881835938,
+      "max_alpha_byte_step": 2,
+      "wrong_vertex_counts": 0
+    },
+    {
+      "game_time": 1000,
+      "display_fps": 144,
+      "shader_pack_fan": false,
+      "riding_frame": false,
+      "repeated_local_motion_intervals": 0,
+      "max_position_error_blocks": 4.172325134277344e-07,
+      "max_local_step_blocks": 0.04166746139526367,
+      "max_alpha_byte_step": 1,
+      "wrong_vertex_counts": 0
+    },
+    {
+      "game_time": 1000,
+      "display_fps": 144,
+      "shader_pack_fan": false,
+      "riding_frame": true,
+      "repeated_local_motion_intervals": 0,
+      "max_position_error_blocks": 1.5318393709051747e-06,
+      "max_local_step_blocks": 0.041667938232421875,
+      "max_alpha_byte_step": 1,
+      "wrong_vertex_counts": 0
+    },
+    {
+      "game_time": 1000,
+      "display_fps": 144,
+      "shader_pack_fan": true,
+      "riding_frame": false,
+      "repeated_local_motion_intervals": 0,
+      "max_position_error_blocks": 3.8743019104003906e-07,
+      "max_local_step_blocks": 0.04166698455810547,
+      "max_alpha_byte_step": 1,
+      "wrong_vertex_counts": 0
+    },
+    {
+      "game_time": 1000,
+      "display_fps": 144,
+      "shader_pack_fan": true,
+      "riding_frame": true,
+      "repeated_local_motion_intervals": 0,
+      "max_position_error_blocks": 1.5318393709051747e-06,
+      "max_local_step_blocks": 0.041667938232421875,
+      "max_alpha_byte_step": 1,
+      "wrong_vertex_counts": 0
+    },
+    {
+      "game_time": 8388608,
+      "display_fps": 60,
+      "shader_pack_fan": false,
+      "riding_frame": false,
+      "repeated_local_motion_intervals": 0,
+      "max_position_error_blocks": 3.8146972514141453e-07,
+      "max_local_step_blocks": 0.10000038146972656,
+      "max_alpha_byte_step": 3,
+      "wrong_vertex_counts": 0
+    },
+    {
+      "game_time": 8388608,
+      "display_fps": 60,
+      "shader_pack_fan": false,
+      "riding_frame": true,
+      "repeated_local_motion_intervals": 0,
+      "max_position_error_blocks": 1.5318393709051747e-06,
+      "max_local_step_blocks": 0.10000228881835938,
+      "max_alpha_byte_step": 3,
+      "wrong_vertex_counts": 0
+    },
+    {
+      "game_time": 8388608,
+      "display_fps": 60,
+      "shader_pack_fan": true,
+      "riding_frame": false,
+      "repeated_local_motion_intervals": 0,
+      "max_position_error_blocks": 3.8743019104003906e-07,
+      "max_local_step_blocks": 0.10000038146972656,
+      "max_alpha_byte_step": 2,
+      "wrong_vertex_counts": 0
+    },
+    {
+      "game_time": 8388608,
+      "display_fps": 60,
+      "shader_pack_fan": true,
+      "riding_frame": true,
+      "repeated_local_motion_intervals": 0,
+      "max_position_error_blocks": 1.5318393709051747e-06,
+      "max_local_step_blocks": 0.10000228881835938,
+      "max_alpha_byte_step": 2,
+      "wrong_vertex_counts": 0
+    },
+    {
+      "game_time": 8388608,
+      "display_fps": 144,
+      "shader_pack_fan": false,
+      "riding_frame": false,
+      "repeated_local_motion_intervals": 0,
+      "max_position_error_blocks": 4.172325134277344e-07,
+      "max_local_step_blocks": 0.04166746139526367,
+      "max_alpha_byte_step": 1,
+      "wrong_vertex_counts": 0
+    },
+    {
+      "game_time": 8388608,
+      "display_fps": 144,
+      "shader_pack_fan": false,
+      "riding_frame": true,
+      "repeated_local_motion_intervals": 0,
+      "max_position_error_blocks": 1.5318393709051747e-06,
+      "max_local_step_blocks": 0.041667938232421875,
+      "max_alpha_byte_step": 1,
+      "wrong_vertex_counts": 0
+    },
+    {
+      "game_time": 8388608,
+      "display_fps": 144,
+      "shader_pack_fan": true,
+      "riding_frame": false,
+      "repeated_local_motion_intervals": 0,
+      "max_position_error_blocks": 3.8743019104003906e-07,
+      "max_local_step_blocks": 0.04166698455810547,
+      "max_alpha_byte_step": 1,
+      "wrong_vertex_counts": 0
+    },
+    {
+      "game_time": 8388608,
+      "display_fps": 144,
+      "shader_pack_fan": true,
+      "riding_frame": true,
+      "repeated_local_motion_intervals": 0,
+      "max_position_error_blocks": 1.5318393709051747e-06,
+      "max_local_step_blocks": 0.041667938232421875,
+      "max_alpha_byte_step": 1,
+      "wrong_vertex_counts": 0
+    },
+    {
+      "game_time": 16777216,
+      "display_fps": 60,
+      "shader_pack_fan": false,
+      "riding_frame": false,
+      "repeated_local_motion_intervals": 0,
+      "max_position_error_blocks": 3.8146972514141453e-07,
+      "max_local_step_blocks": 0.10000038146972656,
+      "max_alpha_byte_step": 3,
+      "wrong_vertex_counts": 0
+    },
+    {
+      "game_time": 16777216,
+      "display_fps": 60,
+      "shader_pack_fan": false,
+      "riding_frame": true,
+      "repeated_local_motion_intervals": 0,
+      "max_position_error_blocks": 1.5318393709051747e-06,
+      "max_local_step_blocks": 0.10000228881835938,
+      "max_alpha_byte_step": 3,
+      "wrong_vertex_counts": 0
+    },
+    {
+      "game_time": 16777216,
+      "display_fps": 60,
+      "shader_pack_fan": true,
+      "riding_frame": false,
+      "repeated_local_motion_intervals": 0,
+      "max_position_error_blocks": 3.8743019104003906e-07,
+      "max_local_step_blocks": 0.10000038146972656,
+      "max_alpha_byte_step": 2,
+      "wrong_vertex_counts": 0
+    },
+    {
+      "game_time": 16777216,
+      "display_fps": 60,
+      "shader_pack_fan": true,
+      "riding_frame": true,
+      "repeated_local_motion_intervals": 0,
+      "max_position_error_blocks": 1.5318393709051747e-06,
+      "max_local_step_blocks": 0.10000228881835938,
+      "max_alpha_byte_step": 2,
+      "wrong_vertex_counts": 0
+    },
+    {
+      "game_time": 16777216,
+      "display_fps": 144,
+      "shader_pack_fan": false,
+      "riding_frame": false,
+      "repeated_local_motion_intervals": 0,
+      "max_position_error_blocks": 4.172325134277344e-07,
+      "max_local_step_blocks": 0.04166746139526367,
+      "max_alpha_byte_step": 1,
+      "wrong_vertex_counts": 0
+    },
+    {
+      "game_time": 16777216,
+      "display_fps": 144,
+      "shader_pack_fan": false,
+      "riding_frame": true,
+      "repeated_local_motion_intervals": 0,
+      "max_position_error_blocks": 1.5318393709051747e-06,
+      "max_local_step_blocks": 0.041667938232421875,
+      "max_alpha_byte_step": 1,
+      "wrong_vertex_counts": 0
+    },
+    {
+      "game_time": 16777216,
+      "display_fps": 144,
+      "shader_pack_fan": true,
+      "riding_frame": false,
+      "repeated_local_motion_intervals": 0,
+      "max_position_error_blocks": 3.8743019104003906e-07,
+      "max_local_step_blocks": 0.04166698455810547,
+      "max_alpha_byte_step": 1,
+      "wrong_vertex_counts": 0
+    },
+    {
+      "game_time": 16777216,
+      "display_fps": 144,
+      "shader_pack_fan": true,
+      "riding_frame": true,
+      "repeated_local_motion_intervals": 0,
+      "max_position_error_blocks": 1.5318393709051747e-06,
+      "max_local_step_blocks": 0.041667938232421875,
+      "max_alpha_byte_step": 1,
+      "wrong_vertex_counts": 0
+    },
+    {
+      "game_time": 134217728,
+      "display_fps": 60,
+      "shader_pack_fan": false,
+      "riding_frame": false,
+      "repeated_local_motion_intervals": 0,
+      "max_position_error_blocks": 3.8146972514141453e-07,
+      "max_local_step_blocks": 0.10000038146972656,
+      "max_alpha_byte_step": 3,
+      "wrong_vertex_counts": 0
+    },
+    {
+      "game_time": 134217728,
+      "display_fps": 60,
+      "shader_pack_fan": false,
+      "riding_frame": true,
+      "repeated_local_motion_intervals": 0,
+      "max_position_error_blocks": 1.5318393709051747e-06,
+      "max_local_step_blocks": 0.10000228881835938,
+      "max_alpha_byte_step": 3,
+      "wrong_vertex_counts": 0
+    },
+    {
+      "game_time": 134217728,
+      "display_fps": 60,
+      "shader_pack_fan": true,
+      "riding_frame": false,
+      "repeated_local_motion_intervals": 0,
+      "max_position_error_blocks": 3.8743019104003906e-07,
+      "max_local_step_blocks": 0.10000038146972656,
+      "max_alpha_byte_step": 2,
+      "wrong_vertex_counts": 0
+    },
+    {
+      "game_time": 134217728,
+      "display_fps": 60,
+      "shader_pack_fan": true,
+      "riding_frame": true,
+      "repeated_local_motion_intervals": 0,
+      "max_position_error_blocks": 1.5318393709051747e-06,
+      "max_local_step_blocks": 0.10000228881835938,
+      "max_alpha_byte_step": 2,
+      "wrong_vertex_counts": 0
+    },
+    {
+      "game_time": 134217728,
+      "display_fps": 144,
+      "shader_pack_fan": false,
+      "riding_frame": false,
+      "repeated_local_motion_intervals": 0,
+      "max_position_error_blocks": 4.172325134277344e-07,
+      "max_local_step_blocks": 0.04166746139526367,
+      "max_alpha_byte_step": 1,
+      "wrong_vertex_counts": 0
+    },
+    {
+      "game_time": 134217728,
+      "display_fps": 144,
+      "shader_pack_fan": false,
+      "riding_frame": true,
+      "repeated_local_motion_intervals": 0,
+      "max_position_error_blocks": 1.5318393709051747e-06,
+      "max_local_step_blocks": 0.041667938232421875,
+      "max_alpha_byte_step": 1,
+      "wrong_vertex_counts": 0
+    },
+    {
+      "game_time": 134217728,
+      "display_fps": 144,
+      "shader_pack_fan": true,
+      "riding_frame": false,
+      "repeated_local_motion_intervals": 0,
+      "max_position_error_blocks": 3.8743019104003906e-07,
+      "max_local_step_blocks": 0.04166698455810547,
+      "max_alpha_byte_step": 1,
+      "wrong_vertex_counts": 0
+    },
+    {
+      "game_time": 134217728,
+      "display_fps": 144,
+      "shader_pack_fan": true,
+      "riding_frame": true,
+      "repeated_local_motion_intervals": 0,
+      "max_position_error_blocks": 1.5318393709051747e-06,
+      "max_local_step_blocks": 0.041667938232421875,
+      "max_alpha_byte_step": 1,
+      "wrong_vertex_counts": 0
+    }
+  ],
+  "java_stdout_diagnostics": [],
+  "scope": "Actual production VaporPuffs and VaporTrail compiled for Java 17; exact VaporClient render-time/prune expressions extracted. External APIs only record vertices.",
+  "not_run": [
+    "Full Forge build/reobfJar/sealCores",
+    "Actual Minecraft tick/render event dispatch",
+    "Real VS frame interpolation",
+    "GPU rendering/texture sampling/BSL",
+    "Game-world footage and FPS"
+  ],
+  "source_hashes": {
+    "src/main/java/com/yourname/radaraddon/client/vapor/VaporClient.java": {
+      "sha256": "bd1ea02717eea053bb6630c9a6558d2972129c7c41fee5a2bf8a693734435238",
+      "git_blob": "1a2cdf8d513b3f609ab82376b30b6ba11b0a61fc"
+    },
+    "src/main/java/com/yourname/radaraddon/client/vapor/VaporPuffs.java": {
+      "sha256": "acf0b0dbdd75a2c0fd48cf4f354b0bfd4ed85b176a93ef390a74f0f9e7c1ba57",
+      "git_blob": "007e814020ecc3484b3b37087f3cfd755b4c76f2"
+    },
+    "src/main/java/com/yourname/radaraddon/client/vapor/VaporTrail.java": {
+      "sha256": "e3d8600fafda6d9ab08f7aa4725e8969794c0fd2a6c47734d10054991a37ac7a",
+      "git_blob": "3e1c1f809377490ca7e3356265e5ef5840bc8513"
+    }
+  },
+  "extracted_expressions": {
+    "render_now": "world.getGameTime() + (double) partial",
+    "puff_shown_tick": "now - 1.0",
+    "puff_prune_tick": "now - 1"
+  },
+  "tool_sha256": "9d2a5cc98c58cdb78b03830d98cb857bf2d33bcf721fba2e3825db53190b4ed1",
+  "expect_baseline": false,
+  "process_gate_passed": true,
+  "baseline_expected_failures": [],
+  "baseline_witnesses": [],
+  "baseline_missing_failures": [],
+  "baseline_unexpected_failures": []
+}

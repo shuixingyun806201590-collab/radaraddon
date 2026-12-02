@@ -676,7 +676,8 @@ public final class VaporClient {
 		if (mc.level != world) return;
 		Vec3 cam = e.getCamera().getPosition();
 		float partial = e.getPartialTick();
-		double now = world.getGameTime() + partial;
+		// Promote before addition: long + float otherwise rounds away partial ticks in long-running worlds.
+		double now = world.getGameTime() + (double) partial;
 		Matrix4f mat = e.getPoseStack().last().pose();
 		boolean pack = ShaderPipelineCompat.packInUse();
 		float gain = (float) VaporConfig.intensity();
@@ -688,7 +689,7 @@ public final class VaporClient {
 			for (VaporAircraft a : AIRCRAFT.values())
 				if (a.slot >= 0 && a.main != null) VaporPuffs.frame(a.slot, VaporFrames.frame(a.main, true, partial, RF) ? RF : null);
 			// the aircraft is drawn interpolated between the last two ticks: show puffs born by then
-			VaporPuffs.draw(mat, cam, new Vec3(r.x, r.y, r.z), new Vec3(u.x, u.y, u.z), world.getGameTime() - 1 + partial, pack, gain);
+			VaporPuffs.draw(mat, cam, new Vec3(r.x, r.y, r.z), new Vec3(u.x, u.y, u.z), now - 1.0, pack, gain);
 			if (!AIRCRAFT.isEmpty()) ribbons(mc, cam, partial, now, mat, pack, gain);
 		}
 		if (!AIRCRAFT.isEmpty() && mode != MODE_FLAT && mode != MODE_PUFFS) model(e, mc, cam, partial, now, mat, pack, gain);
@@ -811,7 +812,7 @@ public final class VaporClient {
 				VaporAeroResult r = current(a);
 				if (r == null || a.vis <= .005 || !VaporFrames.frame(a.main, true, partial, RF)) continue;
 				float vis = (float) a.vis * gain * (rides(a, ridingId) ? COCKPIT : 1f) * (hybrid ? flicker(a, now) : 1f);
-				VaporVolume.draw(r, RF, cam, mat, vis, light(a, partial), a.id, (float) (now / 20.0), hybrid ? 1f : 0f);
+				VaporVolume.draw(r, RF, cam, mat, vis, light(a, partial), a.id, (float) (now / 20.0 % 1000.0), hybrid ? 1f : 0f);
 			}
 		}
 		if (!MESH.tryEnter()) return;

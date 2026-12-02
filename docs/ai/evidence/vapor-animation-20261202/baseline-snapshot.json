@@ -1,0 +1,230 @@
+{
+  "repository": "shuixingyun806201590-collab/radaraddon",
+  "ref": "326c9886df110071e23f0116ba58d47fc8674c26",
+  "tree": "5df7d008f228f2f14ec0a5606505301d4a7c4693",
+  "files": [
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/vapor/VaporAero.java",
+      "sha": "0e1509d551599cb5a96a192e2c24abb58d2e2719",
+      "sha256": "bb7625731dfec81e7ffbd63c2ee5f3d71ae7bbaef9ff67c5eb74101dd6d4d1bf",
+      "bytes": 16293
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/vapor/VaporAeroJob.java",
+      "sha": "b319533a4db2690ae13e7d2c4e928c62fbf67cee",
+      "sha256": "c91b4c6316a3b6b37b98b131b7ec2de06c232c9fd2a427b1652d9e064fc6ac92",
+      "bytes": 6415
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/vapor/VaporAeroResult.java",
+      "sha": "c55d6612ba2b06cb6808841d3c2b8ba1ad0dc622",
+      "sha256": "a5fb3109c7111cb3d02ae61acc80afee5de4e5bdf5bf0d059a8ec4919cafd7c2",
+      "bytes": 1644
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/vapor/VaporAeroWorker.java",
+      "sha": "28dda272c80221f493ee31e03b1101a9f4976ab0",
+      "sha256": "fb5695c5031451b4d613396455c4b38aa009a68a2b9aacc0c4ab07683d51f1c8",
+      "bytes": 699
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/vapor/VaporAircraft.java",
+      "sha": "14a729c62b8ce24ede6135029e6be01374ef803e",
+      "sha256": "a1a9087f1bdba28215cafeae14daaa937d379283167f2738a7717d5713fe43bc",
+      "bytes": 2647
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/vapor/VaporAltitude.java",
+      "sha": "e545db0da86805cf07810b608b328ff9cd75e7b7",
+      "sha256": "18e25d06f0524e5919062174277dc1dcd5a2770c0456689a4a04ac7ac5519c72",
+      "bytes": 1073
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/vapor/VaporCandidate.java",
+      "sha": "4cd7238a5b597c908549a8a8a7ab1e50a68ce70b",
+      "sha256": "54cd03aa586b9521a5b54d69c7ceeff5bc10614844f50931714e92dbc2e4d0c1",
+      "bytes": 438
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/vapor/VaporClient.java",
+      "sha": "efe01928bc2a06f8f5b45d046ae9e6107cae1e25",
+      "sha256": "9ea4847fe95ee49c5a3be9a07284fc89403a830768669dd471fec2cbc89d8bde",
+      "bytes": 44665
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/vapor/VaporCondition.java",
+      "sha": "c4adaf65d93b23eeb128f291df845608ebfc14a6",
+      "sha256": "d1a8055588c010d8d07ea4bb84f9171b59c2f50b3ef6630821e7bf43633b7750",
+      "bytes": 3303
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/vapor/VaporConfig.java",
+      "sha": "aa0ec541eef25a5890d74bfed96da190654177be",
+      "sha256": "4f0ad5ecc72b310a6132383628c668d77daeb3c26a90250f58c805441b6374cb",
+      "bytes": 2988
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/vapor/VaporContraptions.java",
+      "sha": "6f8651b2be5b831c643cfda3290fc8aa9f0b1633",
+      "sha256": "e838c9d94150ada85692666e1512e6aa1875fc97d3117e951b35ae2ce06eeaa7",
+      "bytes": 5599
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/vapor/VaporDebugCommands.java",
+      "sha": "34ba5e005684cae7e72429e765915f6d9e8cecf4",
+      "sha256": "73d91ffe907fd5f30d5122da7bb57be25ee2cd492ed2cbf39c1e43fdd66bf532",
+      "bytes": 8151
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/vapor/VaporField.java",
+      "sha": "ae605aace1843d72d43ca22be48e5203216f2b2d",
+      "sha256": "856163e9a53c739ed9aae4dce74ec80ff01f701e95e751048f879f0fdc446193",
+      "bytes": 1665
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/vapor/VaporFrames.java",
+      "sha": "14d6e7db5ffe9961a8acc492e646cc0b945d7c2c",
+      "sha256": "c56a9e6af288bf406d552b80a5e0cd044f3e5ed8da47c673cace2e546d5b67e7",
+      "bytes": 1729
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/vapor/VaporMesh.java",
+      "sha": "13bd1cf8b64915a104089e5d0b70f01ca3759c8c",
+      "sha256": "2592b556ab4762cb56d138083fc0b1234bdf1074117e9afebcc6e467fbdccbf0",
+      "bytes": 1030
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/vapor/VaporPart.java",
+      "sha": "db0f634aec6b6f4a33fec5671a10d905bf717fa1",
+      "sha256": "ed5267521b500251c4d01ef205ad644471c7573129e9f7831047d9853a0a23a4",
+      "bytes": 1849
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/vapor/VaporPreviewMesh.java",
+      "sha": "f93dfbe093ffb3a880db20aa70e0e8efb3a27289",
+      "sha256": "547dddf66198264d4fd122da591ae06575a81be19d82741c5c75c24dd0805688",
+      "bytes": 13994
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/vapor/VaporPuffs.java",
+      "sha": "d1ef6e3ecf633bdc8e5a8b04eccb23d2f34f6d26",
+      "sha256": "3a4434cb5c7817536e09f553f87da401d766823b0eeccdddbc4d8bd91d911bb7",
+      "bytes": 13703
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/vapor/VaporShaders.java",
+      "sha": "96415a9b9bbfcb1030921276d841325f3e5c6712",
+      "sha256": "7e6edf4422ce6acbe97247c3249f449d5396b7dc62b5ee68d62effbf263c7f47",
+      "bytes": 1109
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/vapor/VaporSliceTexture.java",
+      "sha": "651538912a82609a12fbb77a9913ba6ca7d3bc55",
+      "sha256": "bd6e5e659f4d401a998820bb319ce628f9d7b7ee495a182f52deb654664c599f",
+      "bytes": 1967
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/vapor/VaporSlices.java",
+      "sha": "8a4a70c669c6525d06fd6b75845e7903019fab86",
+      "sha256": "0d83bd54df3bdea3c0dd0ff01d0138546006d72a18419a464507e09ddbc72664",
+      "bytes": 6690
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/vapor/VaporSolid.java",
+      "sha": "8159e8de1d4600e61dec9d7f7c8a41b681015793",
+      "sha256": "8f7d0db118401fac4bbdf32578498665781dc558e665dacfbc3839afe017f8d4",
+      "bytes": 8299
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/vapor/VaporState.java",
+      "sha": "b3b898a07ab7b2e2a54d17c0f6546e32f8c0bae7",
+      "sha256": "4c96ede420e78c891d1f203e70113a448764e9210a077779c7624cebc4a6e9c7",
+      "bytes": 635
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/vapor/VaporTets.java",
+      "sha": "3a23339fca9bc327a36d8bd95fcdc92364a896bb",
+      "sha256": "d65c64ad1ba3d1e4b1e4a7400e611c71e91c99bc5ebacebc2ce6aef4b906151e",
+      "bytes": 3247
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/vapor/VaporTrail.java",
+      "sha": "3e1c1f809377490ca7e3356265e5ef5840bc8513",
+      "sha256": "e3d8600fafda6d9ab08f7aa4725e8969794c0fd2a6c47734d10054991a37ac7a",
+      "bytes": 1538
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/vapor/VaporVolume.java",
+      "sha": "ef538f383ded1d2fd8e97fad49f6222ffb84d4e4",
+      "sha256": "1d99486b0235583f15806cbbb51d51434d6a69a7373149d90b60bc017449a56a",
+      "bytes": 6785
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/vapor/VaporVolumeTexture.java",
+      "sha": "fd94db9dd77efd9d49fca7d50c0b9670390510f8",
+      "sha256": "9711aa39485b5da20aa849e9475108c7840cd39d9730f6e8c264a95508e5dc4d",
+      "bytes": 1461
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/vapor/VaporWing.java",
+      "sha": "0f9242919a75d7b5196f061d50c79635a3289c22",
+      "sha256": "da5530be5fb7628bf267b88df6aadb832a11a7b87fd26871e3dae07c82579cce",
+      "bytes": 1241
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/vapor/WingExtract.java",
+      "sha": "faee91a8d49b51794c85ab70dba4c7ae0b370b24",
+      "sha256": "1bab18f680c4185a2dc9c0a232737ee3b29ac30cf438fdd2b7da1f1a21d54d38",
+      "bytes": 11238
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/vapor/WingGeometry.java",
+      "sha": "ce2e5f90a199d1f1401582b03896dfec63aedbde",
+      "sha256": "8b6664cd9e0f33ffdf55fbd9d3ed4149ec57fbfefb345c2b8ffd20a42b8e5111",
+      "bytes": 1631
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/vapor/WingGrid.java",
+      "sha": "abecc76e3277cd8918b4170138b081c680c0e01f",
+      "sha256": "48271ff61ac1e3c6359bee9befa3516abc81d8b87e56946cca72870687f7c1fe",
+      "bytes": 4204
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/vapor/WingPanel.java",
+      "sha": "8958f49e60421c37e23394f3d6dbe4bd062aa862",
+      "sha256": "3bd307d57d4f17a4d19df2db085c7a5fd5c345458068457c6f3dde487dfacfdb",
+      "bytes": 806
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/vapor/WingScan.java",
+      "sha": "da2805db1aa31c78069b436442b6a12538b80f08",
+      "sha256": "6dbd72ba89445a3ee340c883c64d94abf976fb130dec7ded3fe57d6f5bc42dd4",
+      "bytes": 7324
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/vapor/WingScanEntry.java",
+      "sha": "a2f1225c96305e7af0d43cbae3f58dd587768a7b",
+      "sha256": "e30d73492a6482d8a2ab5da9ea84ae735737bcb90a9cf6846ce5e31bdc7f41f4",
+      "bytes": 1419
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/vapor/WingStrip.java",
+      "sha": "342734e38f3600abf3a1d13d6a1bf22d96c61d0a",
+      "sha256": "66c069604cc6cbfe94e7f98e9534998f41587241a53dd4e7f4899a93a8974b50",
+      "bytes": 1332
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/vapor/WingTip.java",
+      "sha": "b4cf649cbcc95d70f898cff119ce5435493e998a",
+      "sha256": "4f3196a819ef7073c3cae99ded9d7a7d88b1e9864cbd9310baac7acdbac435d8",
+      "bytes": 981
+    },
+    {
+      "path": "docs/ai/tasks/2026-11-23-vapor2-sheet-vortex-look.md",
+      "sha": "8a8d2fe4079c0f2ddefdc9d380a006766f63e5d8",
+      "sha256": "0769b65559241d71b3622d30bd79ef46fd0d611e8c6d5e85ef2058542ba125eb",
+      "bytes": 4567
+    }
+  ],
+  "scope": "Exact downloaded UTF-8 bytes checked against GitHub git-blob SHA1. A partial source snapshot, not a complete build checkout."
+}

@@ -98,7 +98,9 @@ public final class VaporPreviewMesh {
 				float t = count <= 1 ? .5f : si / (float) (count - 1);
 				float spanFade = .6f + .4f * (float) Math.sin(Math.PI * (.12f + .76f * t));
 				for (int layer = 0; layer < layers; layer++) {
-					float layerAlpha = LAYER_ALPHA[layer], flow = (float) (time * (.9 + .45 * layer)), vOff = layer * .37f;
+					// One integer UV shift for the whole layer preserves repeat sampling and small frame-to-frame motion.
+					double flowPhase = time * (.9 + .45 * layer);
+					float layerAlpha = LAYER_ALPHA[layer], flow = (float) (flowPhase - Math.floor(flowPhase)), vOff = layer * .37f;
 					for (int k = 0; k < SHEET_STEPS; k++) {
 						float f0 = k / (float) SHEET_STEPS, f1 = (k + 1) / (float) SHEET_STEPS;
 						float c0 = lead + (end - lead) * f0, c1 = lead + (end - lead) * f1;
@@ -204,6 +206,8 @@ public final class VaporPreviewMesh {
 	void trail(VaporTrail t, WingPanel head, WingGeometry g, int nose, double now, float gain) {
 		int n = t.count + (head != null ? 1 : 0);
 		if (n < 2) return;
+		// Share an integer origin across the whole ribbon; fract-ing each point separately would create UV seams.
+		double vOrigin = Math.floor(now * .05);
 		float prevWidth = 0, prevAlpha = 0, prevV = 0;
 		double px = 0, py = 0, pz = 0;
 		for (int k = 0; k < n; k++) {
@@ -215,14 +219,15 @@ public final class VaporPreviewMesh {
 				int i = t.at(0);
 				width = .2f;
 				alpha = TRAIL_ALPHA * t.alpha[i] * gain * .6f;
-				v = (float) (now * .05);
+				v = (float) (now * .05 - vOrigin);
 			} else {
 				int i = t.at(k - (head != null ? 1 : 0));
 				float age = (float) Math.max(0, (now - t.time[i]) / 20.0), f = Math.min(1f, age / t.life[i]);
 				width = .25f + 1.15f * (float) Math.sqrt(f);
 				alpha = TRAIL_ALPHA * t.alpha[i] * gain * (float) Math.pow(1 - f, 1.2);
-				v = (float) (t.time[i] * .05);
-				double wob = Math.sin(t.time[i] * .9 + k * .4) * .12 * f;
+				v = (float) (t.time[i] * .05 - vOrigin);
+				// Continuous age, not the point's changing list index: appending a new tip must not move old points.
+				double wob = Math.sin(t.time[i] * .9 + (Math.max(0, now - t.time[i]) + 1) * .4) * .12 * f;
 				x = t.x[i] - cam.x + wob; y = t.y[i] - cam.y + wob * .6; z = t.z[i] - cam.z - wob * .4;
 			}
 			double dist = Math.sqrt(x * x + y * y + z * z);

@@ -4,7 +4,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
-- DH/GPT: [卡](docs/ai/tasks/2026-12-02-farmesh-dh-cloud.md)；高速/云已推，海面阻塞。
+- 渲染/GPT: [卡](docs/ai/tasks/2026-12-02-vapor-animation.md)；凝结云待推；地形/云已推、海面阻塞。
 - [HSE 三卡整合](docs/ai/tasks/2026-11-27-hse-integration.md)；海猴已装 7D270F25，13/256，spark 手动。27 轮实飞仍有慢帧。
 - PBL / Claude：[物理基准](docs/ai/tasks/2026-11-20-pbl-physics-benchmark.md) `feat/pbl`，独立 `pbl/`，不进 radaraddon 构建、不部署。
 - [GPT/BSL](docs/ai/tasks/bsl84.md)

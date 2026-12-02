@@ -33,6 +33,9 @@ final class VaporPuffs {
 	private static final float[] ex = new float[CAP], ey = new float[CAP], ez = new float[CAP];
 	private static final double[] birth = new double[CAP];
 	private static final float[] life = new float[CAP], size0 = new float[CAP], size1 = new float[CAP], alpha = new float[CAP], light = new float[CAP];
+	/** Stable for a puff's whole life, including swap-remove; does not consume the emission random stream. */
+	private static final float[] rotation = new float[CAP];
+	private static int rotationSequence;
 	private static final byte[] kind = new byte[CAP];
 	/**
 	 * Owner slot of a puff riding with an aircraft, -1 = in the air. User 11-24: vapour fixed in the world slid back over the wing
@@ -50,8 +53,8 @@ final class VaporPuffs {
 	static final int SLOTS = 64;
 	/**
 	 * Under a shader pack (user 11-24 BSL recording: the cloud tuned without a pack became a glowing, opaque white ball): BSL
-	 * lights and blooms the vapour, so it is drawn darker, more transparent and with half the puffs (a little larger to keep the
-	 * coverage).
+	 * lights and blooms the vapour. The later cloud-shape correction restored all puffs; these scales tune their colour,
+	 * opacity and size, without skipping alternating array slots.
 	 */
 	static final float PACK_BRIGHT = .8f, PACK_ALPHA = .85f, PACK_SIZE = .9f;
 	/** Under a pack, red / green relative to blue: BSL lights the vapour with its warm sun, which turned it yellow; vapour stays white. */
@@ -70,7 +73,7 @@ final class VaporPuffs {
 	/** Debug (`/radar_vapor here`): puffs drawn last frame, and of those riding with an aircraft. */
 	static int drawn, drawnRiding;
 
-	static void clear() { count = 0; }
+	static void clear() { count = 0; last = -1; rotationSequence = 0; drawn = drawnRiding = 0; }
 
 	static Random rng() { return RNG; }
 
@@ -87,6 +90,7 @@ final class VaporPuffs {
 	static void add(double px, double py, double pz, float dvx, float dvy, float dvz, float sx, float sy, float sz, double birthTick,
 			float lifeSeconds, float s0, float s1, float a, float lit, int k, int slot) {
 		int i = count < CAP ? count++ : RNG.nextInt(CAP);
+		rotation[i] = (float) (((rotationSequence++ & 0xffff) * 2.399) % 6.283);
 		owner[i] = (byte) slot;
 		shade[i] = .6f;
 		last = i;
@@ -102,6 +106,7 @@ final class VaporPuffs {
 			x[i] = x[last]; y[i] = y[last]; z[i] = z[last]; vx[i] = vx[last]; vy[i] = vy[last]; vz[i] = vz[last];
 			ex[i] = ex[last]; ey[i] = ey[last]; ez[i] = ez[last];
 			birth[i] = birth[last]; life[i] = life[last]; size0[i] = size0[last]; size1[i] = size1[last];
+			rotation[i] = rotation[last];
 			alpha[i] = alpha[last]; light[i] = light[last]; kind[i] = kind[last]; owner[i] = owner[last]; shade[i] = shade[last];
 			i--;
 		}
@@ -194,8 +199,8 @@ final class VaporPuffs {
 					double cx = fy * qz - fz * qy, cy = fz * qx - fx * qz, cz = fx * qy - fy * qx, cl = Math.sqrt(cx * cx + cy * cy + cz * cz);
 					bx = cx / cl * s; by = cy / cl * s; bz = cz / cl * s;
 				} else {
-					// a small turn per puff so the texture does not line up
-					double ang = (i * 2.399) % 6.283, c = Math.cos(ang) * s, sn = Math.sin(ang) * s;
+					// A puff keeps its turn when another puff dies and this one moves to its array slot.
+					double ang = rotation[i], c = Math.cos(ang) * s, sn = Math.sin(ang) * s;
 					ax = rx * c + ux * sn; ay = ry * c + uy * sn; az = rz * c + uz * sn;
 					bx = ux * c - rx * sn; by = uy * c - ry * sn; bz = uz * c - rz * sn;
 				}

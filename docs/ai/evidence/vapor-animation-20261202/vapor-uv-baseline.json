@@ -1,0 +1,366 @@
+{
+  "groups": {
+    "sheet_vertex_count": {
+      "checks": 1,
+      "failed": 0,
+      "max_error": 0.0,
+      "examples": []
+    },
+    "sheet_geometry_unchanged": {
+      "checks": 1944,
+      "failed": 0,
+      "max_error": 0.0,
+      "examples": []
+    },
+    "sheet_u_unchanged": {
+      "checks": 648,
+      "failed": 0,
+      "max_error": 0.0,
+      "examples": []
+    },
+    "sheet_repeat_sample_equivalence": {
+      "checks": 648,
+      "failed": 288,
+      "max_error": 0.4680667519569397,
+      "examples": [
+        "time=419430.52300000004 layer=0 vertex=0",
+        "time=419430.52300000004 layer=0 vertex=1",
+        "time=419430.52300000004 layer=0 vertex=2",
+        "time=419430.52300000004 layer=0 vertex=3"
+      ]
+    },
+    "sheet_bounded_v": {
+      "checks": 648,
+      "failed": 288,
+      "max_error": 193273536.0,
+      "examples": [
+        "time=419430.52300000004 v=-377487.47",
+        "time=419430.52300000004 v=-377487.47",
+        "time=419430.52300000004 v=-377487.12",
+        "time=419430.52300000004 v=-377487.12"
+      ]
+    },
+    "sheet_quad_gradient_preserved": {
+      "checks": 162,
+      "failed": 72,
+      "max_error": 0.6666667461395264,
+      "examples": [
+        "time=419430.52300000004 quad=0 actual=0.34375 expected=0.3333333432674408",
+        "time=419430.52300000004 quad=1 actual=0.3125 expected=0.3333333432674408",
+        "time=419430.52300000004 quad=2 actual=0.34375 expected=0.3333333134651184",
+        "time=419430.52300000004 quad=3 actual=0.34375 expected=0.3333333730697632"
+      ]
+    },
+    "sheet_render_frame_motion": {
+      "checks": 2448,
+      "failed": 2448,
+      "max_error": 0.49375,
+      "examples": [
+        "fps=60 tick=8388608 frame=1 layer=0 actual=0.0 expected=0.015000000000000001",
+        "fps=60 tick=8388608 frame=1 layer=1 actual=0.0 expected=0.022500000000000003",
+        "fps=60 tick=8388608 frame=1 layer=2 actual=0.0 expected=0.030000000000000002",
+        "fps=60 tick=8388608 frame=2 layer=0 actual=0.0 expected=0.015000000000000001"
+      ]
+    },
+    "sheet_pack_count_unchanged": {
+      "checks": 1,
+      "failed": 0,
+      "max_error": 0.0,
+      "examples": []
+    },
+    "sheet_pack_geometry_unchanged": {
+      "checks": 156,
+      "failed": 0,
+      "max_error": 0.0,
+      "examples": []
+    },
+    "sheet_pack_alpha_unchanged": {
+      "checks": 52,
+      "failed": 0,
+      "max_error": 0.0,
+      "examples": []
+    },
+    "ribbon_vertex_count": {
+      "checks": 5,
+      "failed": 0,
+      "max_error": 0.0,
+      "examples": []
+    },
+    "ribbon_edge_gradient_preserved": {
+      "checks": 15,
+      "failed": 12,
+      "max_error": 0.05,
+      "examples": [
+        "tick=8388608 segment=0 actual=0.0 expected=-0.009999999962747098",
+        "tick=8388608 segment=1 actual=-0.0625 expected=-0.05",
+        "tick=8388608 segment=2 actual=-0.03125 expected=-0.05",
+        "tick=16777216 segment=0 actual=0.0 expected=-0.009999999962747098"
+      ]
+    },
+    "ribbon_bounded_v": {
+      "checks": 15,
+      "failed": 12,
+      "max_error": 107374180.0,
+      "examples": [
+        "tick=8388608 segment=0",
+        "tick=8388608 segment=1",
+        "tick=8388608 segment=2",
+        "tick=16777216 segment=0"
+      ]
+    },
+    "ribbon_interpolated_repeat_sample": {
+      "checks": 75,
+      "failed": 52,
+      "max_error": 0.6187445756310335,
+      "examples": [
+        "tick=8388608 segment=0 mix=0.0 actual=0.3 expected=0.3415877741013431",
+        "tick=8388608 segment=0 mix=0.25 actual=0.3 expected=0.3316431049058829",
+        "tick=8388608 segment=0 mix=0.5 actual=0.3 expected=0.32139554990253977",
+        "tick=8388608 segment=0 mix=0.75 actual=0.3 expected=0.31084709023795737"
+      ]
+    },
+    "ribbon_origin_wrap_preserves_stored_sample": {
+      "checks": 15,
+      "failed": 0,
+      "max_error": 0.0,
+      "examples": []
+    },
+    "ribbon_cross_period_no_seam": {
+      "checks": 1,
+      "failed": 0,
+      "max_error": 1.1920928952302567e-08,
+      "examples": []
+    },
+    "ribbon_head_toggle_keeps_survivor": {
+      "checks": 6,
+      "failed": 6,
+      "max_error": 0.0003675888874568045,
+      "examples": [
+        "colour=false axis=0 actual=0.00134099496062845 expected=9.734060731716454E-4",
+        "colour=false axis=1 actual=2.0008046627044678 expected=2.000584125518799",
+        "colour=false axis=2 actual=-20.00053596496582 expected=-20.000389099121094",
+        "colour=true axis=0 actual=0.00134099496062845 expected=9.734060731716454E-4"
+      ]
+    },
+    "ribbon_new_point_keeps_survivor": {
+      "checks": 6,
+      "failed": 6,
+      "max_error": 0.0005212683754507452,
+      "examples": [
+        "colour=false axis=0 actual=4.521376977209002E-4 expected=9.734060731716454E-4",
+        "colour=false axis=1 actual=2.0002713203430176 expected=2.000584125518799",
+        "colour=false axis=2 actual=-20.000181198120117 expected=-20.000389099121094",
+        "colour=true axis=0 actual=4.521376977209002E-4 expected=9.734060731716454E-4"
+      ]
+    },
+    "ribbon_wob_continuous_phase_rate": {
+      "checks": 4,
+      "failed": 4,
+      "max_error": 0.1000000264131378,
+      "examples": [
+        "now=0.5 actual=0.0 expected=0.1",
+        "now=0.75 actual=2.6413137788061647E-8 expected=0.1",
+        "now=1.0 actual=-2.6413137788061647E-8 expected=0.1",
+        "now=1.25 actual=-5.217554999159546E-9 expected=0.1"
+      ]
+    },
+    "ribbon_integer_anchor_phase_unchanged": {
+      "checks": 20,
+      "failed": 0,
+      "max_error": 8.839252281511722e-10,
+      "examples": []
+    },
+    "volume_mod_before_float": {
+      "checks": 36,
+      "failed": 19,
+      "max_error": 999.999,
+      "examples": [
+        "period=838 phase=0.1 actual=0.125 expected=0.1",
+        "period=838 phase=0.333 actual=0.3125 expected=0.333",
+        "period=838 phase=999.9 actual=999.875 expected=999.9",
+        "period=838 phase=999.999 actual=0.0 expected=999.999"
+      ]
+    },
+    "volume_render_frame_motion": {
+      "checks": 816,
+      "failed": 816,
+      "max_error": 0.4930555555555556,
+      "examples": [
+        "fps=60 tick=8388608 frame=1 actual=0.0 expected=0.016666666666666666",
+        "fps=60 tick=8388608 frame=2 actual=0.03125 expected=0.016666666666666666",
+        "fps=60 tick=8388608 frame=3 actual=0.0 expected=0.016666666666666666",
+        "fps=60 tick=8388608 frame=4 actual=0.03125 expected=0.016666666666666666"
+      ]
+    }
+  },
+  "checks": 7722,
+  "failed": 4023,
+  "metrics": [
+    {
+      "kind": "sheet_motion",
+      "fps": 60,
+      "base_tick": 8388608,
+      "frozen_layer_intervals": 103,
+      "max_phase_step_error": 0.039999999999999994
+    },
+    {
+      "kind": "sheet_motion",
+      "fps": 60,
+      "base_tick": 16777216,
+      "frozen_layer_intervals": 142,
+      "max_phase_step_error": 0.1025
+    },
+    {
+      "kind": "sheet_motion",
+      "fps": 60,
+      "base_tick": 134217728,
+      "frozen_layer_intervals": 179,
+      "max_phase_step_error": 0.485
+    },
+    {
+      "kind": "sheet_motion",
+      "fps": 60,
+      "base_tick": 2147483648,
+      "frozen_layer_intervals": 180,
+      "max_phase_step_error": 0.030000000000000002
+    },
+    {
+      "kind": "sheet_motion",
+      "fps": 144,
+      "base_tick": 8388608,
+      "frozen_layer_intervals": 355,
+      "max_phase_step_error": 0.053125
+    },
+    {
+      "kind": "sheet_motion",
+      "fps": 144,
+      "base_tick": 16777216,
+      "frozen_layer_intervals": 394,
+      "max_phase_step_error": 0.115625
+    },
+    {
+      "kind": "sheet_motion",
+      "fps": 144,
+      "base_tick": 134217728,
+      "frozen_layer_intervals": 431,
+      "max_phase_step_error": 0.49375
+    },
+    {
+      "kind": "sheet_motion",
+      "fps": 144,
+      "base_tick": 2147483648,
+      "frozen_layer_intervals": 432,
+      "max_phase_step_error": 0.0125
+    },
+    {
+      "kind": "volume_motion",
+      "fps": 60,
+      "base_tick": 8388608,
+      "frozen_intervals": 28,
+      "max_seconds_step_error": 0.016666666666666666
+    },
+    {
+      "kind": "volume_motion",
+      "fps": 60,
+      "base_tick": 16777216,
+      "frozen_intervals": 44,
+      "max_seconds_step_error": 0.04583333333333334
+    },
+    {
+      "kind": "volume_motion",
+      "fps": 60,
+      "base_tick": 134217728,
+      "frozen_intervals": 58,
+      "max_seconds_step_error": 0.48333333333333334
+    },
+    {
+      "kind": "volume_motion",
+      "fps": 60,
+      "base_tick": 2147483648,
+      "frozen_intervals": 60,
+      "max_seconds_step_error": 0.016666666666666666
+    },
+    {
+      "kind": "volume_motion",
+      "fps": 144,
+      "base_tick": 8388608,
+      "frozen_intervals": 112,
+      "max_seconds_step_error": 0.024305555555555556
+    },
+    {
+      "kind": "volume_motion",
+      "fps": 144,
+      "base_tick": 16777216,
+      "frozen_intervals": 128,
+      "max_seconds_step_error": 0.05555555555555555
+    },
+    {
+      "kind": "volume_motion",
+      "fps": 144,
+      "base_tick": 134217728,
+      "frozen_intervals": 142,
+      "max_seconds_step_error": 0.4930555555555556
+    },
+    {
+      "kind": "volume_motion",
+      "fps": 144,
+      "base_tick": 2147483648,
+      "frozen_intervals": 144,
+      "max_seconds_step_error": 0.006944444444444444
+    }
+  ],
+  "scope": "Unmodified Java production PreviewMesh/Trail/Wing geometry; identity-matrix recording vertex fixtures; extracted actual volume caller and uniform expressions.",
+  "not_run": [
+    "full Forge/sealCores build",
+    "OpenGL shader execution or compilation",
+    "game/BSL runtime",
+    "hardware frame-time measurement"
+  ],
+  "volume_existing_limit": "The pre-existing Seconds % 1000 clock wrap is retained. The procedural shader noise is not proven periodic at that boundary.",
+  "repeat_sampler_assumption": "vapor_noise is the existing tileable repeating texture; the probe checks periodic samples and interpolated UV gradients, not resource loading.",
+  "source_root": "/workspace/scratch/07e15255bc97/vapor-baseline",
+  "source_sha256": {
+    "src/main/java/com/yourname/radaraddon/client/vapor/VaporPreviewMesh.java": "547dddf66198264d4fd122da591ae06575a81be19d82741c5c75c24dd0805688",
+    "src/main/java/com/yourname/radaraddon/client/vapor/VaporTrail.java": "e3d8600fafda6d9ab08f7aa4725e8969794c0fd2a6c47734d10054991a37ac7a",
+    "src/main/java/com/yourname/radaraddon/client/vapor/WingGeometry.java": "8b6664cd9e0f33ffdf55fbd9d3ed4149ec57fbfefb345c2b8ffd20a42b8e5111",
+    "src/main/java/com/yourname/radaraddon/client/vapor/WingPanel.java": "3bd307d57d4f17a4d19df2db085c7a5fd5c345458068457c6f3dde487dfacfdb",
+    "src/main/java/com/yourname/radaraddon/client/vapor/WingStrip.java": "66c069604cc6cbfe94e7f98e9534998f41587241a53dd4e7f4899a93a8974b50",
+    "src/main/java/com/yourname/radaraddon/client/vapor/WingTip.java": "4f3196a819ef7073c3cae99ded9d7a7d88b1e9864cbd9310baac7acdbac435d8",
+    "src/main/java/com/yourname/radaraddon/client/vapor/VaporClient.java": "9ea4847fe95ee49c5a3be9a07284fc89403a830768669dd471fec2cbc89d8bde",
+    "src/main/java/com/yourname/radaraddon/client/vapor/VaporVolume.java": "1d99486b0235583f15806cbbb51d51434d6a69a7373149d90b60bc017449a56a",
+    "src/main/java/com/yourname/radaraddon/client/vapor/VaporPuffs.java": "3a4434cb5c7817536e09f553f87da401d766823b0eeccdddbc4d8bd91d911bb7"
+  },
+  "extracted_volume_caller_argument": "(float) (now / 20.0)",
+  "extracted_volume_uniform_expression": "seconds % 1000f",
+  "probe_sha256": "1cd9cf81b1b22019a3ecc2fbb94099329caacbe71aa2b35fff66d5f9fdc0ee99",
+  "failed_groups": [
+    "ribbon_bounded_v",
+    "ribbon_edge_gradient_preserved",
+    "ribbon_head_toggle_keeps_survivor",
+    "ribbon_interpolated_repeat_sample",
+    "ribbon_new_point_keeps_survivor",
+    "ribbon_wob_continuous_phase_rate",
+    "sheet_bounded_v",
+    "sheet_quad_gradient_preserved",
+    "sheet_render_frame_motion",
+    "sheet_repeat_sample_equivalence",
+    "volume_mod_before_float",
+    "volume_render_frame_motion"
+  ],
+  "mode": "baseline_counterexample",
+  "process_gate": true,
+  "expected_baseline_failure_groups": [
+    "ribbon_bounded_v",
+    "ribbon_edge_gradient_preserved",
+    "ribbon_head_toggle_keeps_survivor",
+    "ribbon_interpolated_repeat_sample",
+    "ribbon_new_point_keeps_survivor",
+    "ribbon_wob_continuous_phase_rate",
+    "sheet_bounded_v",
+    "sheet_quad_gradient_preserved",
+    "sheet_render_frame_motion",
+    "sheet_repeat_sample_equivalence",
+    "volume_mod_before_float",
+    "volume_render_frame_motion"
+  ]
+}

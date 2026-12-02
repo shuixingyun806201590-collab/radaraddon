@@ -1,0 +1,293 @@
+{
+  "groups": {
+    "sheet_vertex_count": {
+      "checks": 1,
+      "failed": 0,
+      "max_error": 0.0,
+      "examples": []
+    },
+    "sheet_geometry_unchanged": {
+      "checks": 1944,
+      "failed": 0,
+      "max_error": 0.0,
+      "examples": []
+    },
+    "sheet_u_unchanged": {
+      "checks": 648,
+      "failed": 0,
+      "max_error": 0.0,
+      "examples": []
+    },
+    "sheet_repeat_sample_equivalence": {
+      "checks": 648,
+      "failed": 0,
+      "max_error": 1.9073486345888568e-07,
+      "examples": []
+    },
+    "sheet_bounded_v": {
+      "checks": 648,
+      "failed": 0,
+      "max_error": 0.0,
+      "examples": []
+    },
+    "sheet_quad_gradient_preserved": {
+      "checks": 162,
+      "failed": 0,
+      "max_error": 2.384185791015625e-07,
+      "examples": []
+    },
+    "sheet_render_frame_motion": {
+      "checks": 2448,
+      "failed": 0,
+      "max_error": 9.059906005623453e-08,
+      "examples": []
+    },
+    "sheet_pack_count_unchanged": {
+      "checks": 1,
+      "failed": 0,
+      "max_error": 0.0,
+      "examples": []
+    },
+    "sheet_pack_geometry_unchanged": {
+      "checks": 156,
+      "failed": 0,
+      "max_error": 0.0,
+      "examples": []
+    },
+    "sheet_pack_alpha_unchanged": {
+      "checks": 52,
+      "failed": 0,
+      "max_error": 0.0,
+      "examples": []
+    },
+    "ribbon_vertex_count": {
+      "checks": 5,
+      "failed": 0,
+      "max_error": 0.0,
+      "examples": []
+    },
+    "ribbon_edge_gradient_preserved": {
+      "checks": 15,
+      "failed": 0,
+      "max_error": 2.980232241545089e-09,
+      "examples": []
+    },
+    "ribbon_bounded_v": {
+      "checks": 15,
+      "failed": 0,
+      "max_error": 0.0,
+      "examples": []
+    },
+    "ribbon_interpolated_repeat_sample": {
+      "checks": 75,
+      "failed": 0,
+      "max_error": 5.192140875576179e-08,
+      "examples": []
+    },
+    "ribbon_origin_wrap_preserves_stored_sample": {
+      "checks": 15,
+      "failed": 0,
+      "max_error": 2.9802322387695312e-08,
+      "examples": []
+    },
+    "ribbon_cross_period_no_seam": {
+      "checks": 1,
+      "failed": 0,
+      "max_error": 7.450580569168253e-10,
+      "examples": []
+    },
+    "ribbon_head_toggle_keeps_survivor": {
+      "checks": 6,
+      "failed": 0,
+      "max_error": 0.0,
+      "examples": []
+    },
+    "ribbon_new_point_keeps_survivor": {
+      "checks": 6,
+      "failed": 0,
+      "max_error": 0.0,
+      "examples": []
+    },
+    "ribbon_wob_continuous_phase_rate": {
+      "checks": 4,
+      "failed": 0,
+      "max_error": 7.500764029333418e-08,
+      "examples": []
+    },
+    "ribbon_integer_anchor_phase_unchanged": {
+      "checks": 20,
+      "failed": 0,
+      "max_error": 8.839252281511722e-10,
+      "examples": []
+    },
+    "volume_mod_before_float": {
+      "checks": 36,
+      "failed": 0,
+      "max_error": 2.4414062522737368e-05,
+      "examples": []
+    },
+    "volume_render_frame_motion": {
+      "checks": 816,
+      "failed": 0,
+      "max_error": 5.6966145833333565e-05,
+      "examples": []
+    }
+  },
+  "checks": 7722,
+  "failed": 0,
+  "metrics": [
+    {
+      "kind": "sheet_motion",
+      "fps": 60,
+      "base_tick": 8388608,
+      "frozen_layer_intervals": 0,
+      "max_phase_step_error": 4.529953002811726e-08
+    },
+    {
+      "kind": "sheet_motion",
+      "fps": 60,
+      "base_tick": 16777216,
+      "frozen_layer_intervals": 0,
+      "max_phase_step_error": 4.529953002811726e-08
+    },
+    {
+      "kind": "sheet_motion",
+      "fps": 60,
+      "base_tick": 134217728,
+      "frozen_layer_intervals": 0,
+      "max_phase_step_error": 4.529953002811726e-08
+    },
+    {
+      "kind": "sheet_motion",
+      "fps": 60,
+      "base_tick": 2147483648,
+      "frozen_layer_intervals": 0,
+      "max_phase_step_error": 9.059906005623453e-08
+    },
+    {
+      "kind": "sheet_motion",
+      "fps": 144,
+      "base_tick": 8388608,
+      "frozen_layer_intervals": 0,
+      "max_phase_step_error": 4.768371581961861e-08
+    },
+    {
+      "kind": "sheet_motion",
+      "fps": 144,
+      "base_tick": 16777216,
+      "frozen_layer_intervals": 0,
+      "max_phase_step_error": 4.768371581961861e-08
+    },
+    {
+      "kind": "sheet_motion",
+      "fps": 144,
+      "base_tick": 134217728,
+      "frozen_layer_intervals": 0,
+      "max_phase_step_error": 4.768371581961861e-08
+    },
+    {
+      "kind": "sheet_motion",
+      "fps": 144,
+      "base_tick": 2147483648,
+      "frozen_layer_intervals": 0,
+      "max_phase_step_error": 7.152557373116264e-08
+    },
+    {
+      "kind": "volume_motion",
+      "fps": 60,
+      "base_tick": 8388608,
+      "frozen_intervals": 0,
+      "max_seconds_step_error": 2.6448567708333565e-05
+    },
+    {
+      "kind": "volume_motion",
+      "fps": 60,
+      "base_tick": 16777216,
+      "frozen_intervals": 0,
+      "max_seconds_step_error": 5.6966145833333565e-05
+    },
+    {
+      "kind": "volume_motion",
+      "fps": 60,
+      "base_tick": 134217728,
+      "frozen_intervals": 0,
+      "max_seconds_step_error": 5.6966145833333565e-05
+    },
+    {
+      "kind": "volume_motion",
+      "fps": 60,
+      "base_tick": 2147483648,
+      "frozen_intervals": 0,
+      "max_seconds_step_error": 1.1189778645833565e-05
+    },
+    {
+      "kind": "volume_motion",
+      "fps": 144,
+      "base_tick": 8388608,
+      "frozen_intervals": 0,
+      "max_seconds_step_error": 1.695421006944406e-05
+    },
+    {
+      "kind": "volume_motion",
+      "fps": 144,
+      "base_tick": 16777216,
+      "frozen_intervals": 0,
+      "max_seconds_step_error": 4.747178819444406e-05
+    },
+    {
+      "kind": "volume_motion",
+      "fps": 144,
+      "base_tick": 134217728,
+      "frozen_intervals": 0,
+      "max_seconds_step_error": 4.747178819444406e-05
+    },
+    {
+      "kind": "volume_motion",
+      "fps": 144,
+      "base_tick": 2147483648,
+      "frozen_intervals": 0,
+      "max_seconds_step_error": 1.3563368055555941e-05
+    }
+  ],
+  "scope": "Unmodified Java production PreviewMesh/Trail/Wing geometry; identity-matrix recording vertex fixtures; extracted actual volume caller and uniform expressions.",
+  "not_run": [
+    "full Forge/sealCores build",
+    "OpenGL shader execution or compilation",
+    "game/BSL runtime",
+    "hardware frame-time measurement"
+  ],
+  "volume_existing_limit": "The pre-existing Seconds % 1000 clock wrap is retained. The procedural shader noise is not proven periodic at that boundary.",
+  "repeat_sampler_assumption": "vapor_noise is the existing tileable repeating texture; the probe checks periodic samples and interpolated UV gradients, not resource loading.",
+  "source_root": "/workspace/scratch/07e15255bc97/radaraddon",
+  "source_sha256": {
+    "src/main/java/com/yourname/radaraddon/client/vapor/VaporPreviewMesh.java": "5dcf2aa1cc3967a64b9142fdeccf33216d35c5cd92d569488cd606d612aa1bf2",
+    "src/main/java/com/yourname/radaraddon/client/vapor/VaporTrail.java": "e3d8600fafda6d9ab08f7aa4725e8969794c0fd2a6c47734d10054991a37ac7a",
+    "src/main/java/com/yourname/radaraddon/client/vapor/WingGeometry.java": "8b6664cd9e0f33ffdf55fbd9d3ed4149ec57fbfefb345c2b8ffd20a42b8e5111",
+    "src/main/java/com/yourname/radaraddon/client/vapor/WingPanel.java": "3bd307d57d4f17a4d19df2db085c7a5fd5c345458068457c6f3dde487dfacfdb",
+    "src/main/java/com/yourname/radaraddon/client/vapor/WingStrip.java": "66c069604cc6cbfe94e7f98e9534998f41587241a53dd4e7f4899a93a8974b50",
+    "src/main/java/com/yourname/radaraddon/client/vapor/WingTip.java": "4f3196a819ef7073c3cae99ded9d7a7d88b1e9864cbd9310baac7acdbac435d8",
+    "src/main/java/com/yourname/radaraddon/client/vapor/VaporClient.java": "bd1ea02717eea053bb6630c9a6558d2972129c7c41fee5a2bf8a693734435238",
+    "src/main/java/com/yourname/radaraddon/client/vapor/VaporVolume.java": "1d99486b0235583f15806cbbb51d51434d6a69a7373149d90b60bc017449a56a",
+    "src/main/java/com/yourname/radaraddon/client/vapor/VaporPuffs.java": "acf0b0dbdd75a2c0fd48cf4f354b0bfd4ed85b176a93ef390a74f0f9e7c1ba57"
+  },
+  "extracted_volume_caller_argument": "(float) (now / 20.0 % 1000.0)",
+  "extracted_volume_uniform_expression": "seconds % 1000f",
+  "probe_sha256": "1cd9cf81b1b22019a3ecc2fbb94099329caacbe71aa2b35fff66d5f9fdc0ee99",
+  "failed_groups": [],
+  "mode": "candidate",
+  "process_gate": true,
+  "expected_baseline_failure_groups": [
+    "ribbon_bounded_v",
+    "ribbon_edge_gradient_preserved",
+    "ribbon_head_toggle_keeps_survivor",
+    "ribbon_interpolated_repeat_sample",
+    "ribbon_new_point_keeps_survivor",
+    "ribbon_wob_continuous_phase_rate",
+    "sheet_bounded_v",
+    "sheet_quad_gradient_preserved",
+    "sheet_render_frame_motion",
+    "sheet_repeat_sample_equivalence",
+    "volume_mod_before_float",
+    "volume_render_frame_motion"
+  ]
+}
