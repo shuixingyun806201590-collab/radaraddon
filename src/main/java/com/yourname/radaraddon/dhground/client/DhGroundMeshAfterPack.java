@@ -658,7 +658,7 @@ public final class DhGroundMeshAfterPack {
 			    org.lwjgl.opengl.GL33.glBindSampler(10,0);
 			}
 			boolean macroActive=macroSamplerSupported && overworld && highSky>0f && curve>0 && highHeight>8000
-			    && DhGroundConfig.meshTruthHeights() && DhGroundL1Feed.dhDataNow()
+			    && DhGroundConfig.meshTruthHeights() && DhGroundL1Feed.macroNow()
 			    && net.minecraftforge.fml.ModList.get().isLoaded("distanthorizons");
 			var macroSnapshot=macroActive?DhGroundMacroLod.snapshot():null;
 			int macroId=DhGroundMacroLod.prepare(macroSnapshot,geoCam.x,geoCam.z,meshReach,overworld?lv.getSeaLevel():0,macroActive);

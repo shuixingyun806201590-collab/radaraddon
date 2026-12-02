@@ -910,7 +910,7 @@ public final class DhGroundMesh {
 		// (the loaded square about the camera's chunk, for the sunset light's way in past its edge (edgeW))
 		int rdNow = DhGroundFlightRadius.effective();
 		double scx = (Math.floor(cam.x / 16) + 0.5) * 16, scz = (Math.floor(cam.z / 16) + 0.5) * 16;
-		shader.safeGetUniform("FarVanillaSquare").set((rdNow + 0.5f) * 16f, (float) (scx - cam.x), (float) (scz - cam.z), 0f);
+		shader.safeGetUniform("FarVanillaSquare").set((rdNow + 0.5f) * 16f, (float) (scx - cam.x), (float) (scz - cam.z), DhGroundConfig.meshYieldLoaded() ? 1f : 0f);
 		// (the stutter / water session's water (6b049d1ab): the vanilla sky's own colour now, and the sun or moon always)
 		Vec3 skyTop = level.getSkyColor(cam, e.getPartialTick());
 		shader.safeGetUniform("FarSkyTop").set((float) skyTop.x, (float) skyTop.y, (float) skyTop.z);
@@ -973,7 +973,7 @@ public final class DhGroundMesh {
 		Vec3 cloudLight = level.getCloudColor(e.getPartialTick());
 		float aboveCloud = (float)Math.max(0,cam.y-DhGroundConfig.meshCloudY());
 		DhGroundMeshSky.outerClouds(shader,CLOUD_X,CLOUD_Z,aboveCloud,outerCloudReach,cloudLight);
-		boolean macroActive=DhGroundConfig.meshTruthHeights() && DhGroundL1Feed.dhDataNow()
+		boolean macroActive=DhGroundConfig.meshTruthHeights() && DhGroundL1Feed.macroNow()
 			&& net.minecraftforge.fml.ModList.get().isLoaded("distanthorizons") && !afterPack && skyMatch>0f && bend>0 && overSea>8000;
 		var macroSnapshot=macroActive?DhGroundMacroLod.snapshot():null;
 		float geoOn=level.dimension()==net.minecraft.world.level.Level.OVERWORLD && !Boolean.getBoolean("radar.farmesh.opt.noProceduralPlanet")

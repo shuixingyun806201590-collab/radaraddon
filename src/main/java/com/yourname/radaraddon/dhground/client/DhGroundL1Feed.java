@@ -17,15 +17,28 @@ import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
  */
 public final class DhGroundL1Feed {
 	/**
-	 * Whether DH's data goes into the mesh now: meshDhData, and in single player, or on a server only with
-	 * meshDhDataOnServers (user 12-02: on a server DH has only what this client saw; its columns over the server's tiles
-	 * were grey patches over the sea). Render / client thread.
+	 * Whether DH's data goes into the mesh now: meshDhData. On a server (user 12-02) only near the camera ({@link #reach}):
+	 * DH there has what this client saw close up (a levelled hill is level), while far off its data is patchy and coarse
+	 * (grey patches over the sea when it was used everywhere). Render / client thread.
 	 */
 	public static boolean dhDataNow() {
-		if (!DhGroundConfig.meshDhData()) return false;
-		var mc = net.minecraft.client.Minecraft.getInstance();
-		return mc.hasSingleplayerServer() || DhGroundConfig.meshDhDataOnServers();
+		return DhGroundConfig.meshDhData() && (reach() != 0);
 	}
+
+	/** Blocks each way from the camera within which DH's columns are read: -1 everywhere (single player, or meshDhDataOnServers). */
+	public static int reach() {
+		var mc = net.minecraft.client.Minecraft.getInstance();
+		if (mc.hasSingleplayerServer() || DhGroundConfig.meshDhDataOnServers()) return -1;
+		return DhGroundConfig.meshDhDataServerReach();
+	}
+
+	/** The macro layer from DH: only where DH's data is read everywhere. */
+	public static boolean macroNow() {
+		return dhDataNow() && reach() < 0;
+	}
+
+	/** This pass's reach (set on the render thread at tick, read by the worker): -1 everywhere. */
+	private static volatile int passReach = -1;
 
 	private DhGroundL1Feed() {
 	}
@@ -57,6 +70,7 @@ public final class DhGroundL1Feed {
 
 	/** Client tick (meshTruthHeights and meshDhData on, the mesh drawn): a pass started when none is running. */
 	static void tick(String dimension, int world, double camX, double camZ, int loadedBlocks, boolean pressure, boolean macro, boolean limited) {
+		passReach = reach();
 		if (pressure) { suspend(); pressureSkips++; return; }
 		paused = false;
 		if (busy || !DhGroundDhTerrain.available() || DhGroundMeshTruth.backlog() > HOLD_AT) return;
@@ -116,7 +130,7 @@ public final class DhGroundL1Feed {
 		Object cache = DhGroundDhTerrain.cache();
 		int did = 0;
 		try {
-			if (macro && DhGroundMacroLod.ENABLED) {
+			if (macro && passReach < 0 && DhGroundMacroLod.ENABLED) {
 				DhGroundMacroLod.Probe probe;
 				synchronized (PUBLISH_GATE) {
 					probe = cancelled(ticket, serial) ? null : DhGroundMacroLod.next(ticket,cx,cz,System.nanoTime());
@@ -150,6 +164,9 @@ public final class DhGroundL1Feed {
 							if (cancelled(ticket, serial) || System.nanoTime() - t0 > budget) return;
 							int x = bx + i * half, z = bz + j * half;
 							if ((Math.floorMod(x, cell) == 0) != (Math.floorMod(z, cell) == 0)) continue;
+							// (on a server: only near the camera, where DH has what was seen close up; user 12-02)
+							int lim = passReach;
+							if (lim > 0 && (Math.abs(x - cx) > lim || Math.abs(z - cz) > lim)) continue;
 							// (inside the loaded chunks the server's true columns come: L0, better than these)
 							if (Math.abs(x - cx) < loadedBlocks && Math.abs(z - cz) < loadedBlocks) continue;
 							long key = (long) x << 32 | z & 0xFFFFFFFFL, now = System.nanoTime();
@@ -235,6 +252,6 @@ public final class DhGroundL1Feed {
 
 	static String status() {
 		return String.format(java.util.Locale.ROOT, "Distant Horizons' data (L1): %s; columns read %d, found %d, offered %d, passes %d (%.0f ms each, %.0f ms at most), stopped/refused %d, read errors %d, pressure skips %d, slow reads %d, max read %.1f ms, abandoned %d, limited passes %d, recovery passes %d, rejected passes %d",
-			!dhDataNow() ? (DhGroundConfig.meshDhData() ? "off on a server (meshDhDataOnServers)" : "off (meshDhData)") : DhGroundDhTerrain.available() ? "on" : "not there", read, found, offered, passes, passes == 0 ? 0 : passNanos / 1e6 / passes, passMost / 1e6, refused, DhGroundDhTerrain.surfaceErrors, pressureSkips, slowReads, readMostNs / 1e6, abandoned, limitedPasses, recoveryPasses, rejectedPasses);
+			!dhDataNow() ? "off (meshDhData, or a server reach of 0)" : reach() > 0 ? "on a server within " + reach() + " blocks (meshDhDataServerReach)" : DhGroundDhTerrain.available() ? "on" : "not there", read, found, offered, passes, passes == 0 ? 0 : passNanos / 1e6 / passes, passMost / 1e6, refused, DhGroundDhTerrain.surfaceErrors, pressureSkips, slowReads, readMostNs / 1e6, abandoned, limitedPasses, recoveryPasses, rejectedPasses);
 	}
 }

@@ -425,6 +425,12 @@ void main() {
             : (c.y < 24 ? (c.y < 20 ? FarNear4 : FarNear5) : (c.y < 28 ? FarNear6 : FarNear7));
         if (((uint(bits[c.y & 3]) >> uint(c.x)) & 1u) != 0u) discard;
     }
+    // (user 12-02, a hill dug out into a runway: the mesh still drew it against the sky, level from the ground) in the composite
+    // passes the mesh draws nothing inside vanilla's loaded square, less a chunk at its edge (FarVanillaSquare.w 1: on)
+    if (FarPass > 0.5 && FarVanillaSquare.w > 0.5 && FarVanillaSquare.x > 24.0) {
+        vec2 q = abs(relXZ - FarVanillaSquare.yz);
+        if (max(q.x, q.y) < FarVanillaSquare.x - 16.0) discard;
+    }
     // vertex alpha: 0.5 and up ground (band weight over the rest), under 0.5 the water's flat face (user 11-23: a tilted sea)
     bool water = vertexColor.a < 0.5;
     if (FarPass > 0.5 && (FarPass < 1.5) == water) discard;
