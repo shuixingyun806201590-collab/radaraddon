@@ -1,0 +1,1036 @@
+{
+  "reviewer": "/root/r3_composite",
+  "review_scope": "Independent review of history archive wrapper/manifest and task-card reporting; no self-review of authored composite archive.",
+  "repository": "shuixingyun806201590-collab/radaraddon",
+  "base": "c088a4948d2b110c7bb6b8157166c9f70d392167",
+  "source": "191d75873bedff79f08163b22162e679e792282d",
+  "review_head": "435a076a049b55866e7c71546992b8d4665605fb",
+  "verdict": "PASS_WITH_SCOPE_LIMITS",
+  "blocking_findings": [],
+  "checks": [
+    {
+      "name": "remote_readback:435a076a:tools/ai/farmesh_cloud_regression/cloud_history_reuse_probe.py",
+      "passed": true
+    },
+    {
+      "name": "remote_readback:435a076a:tools/ai/farmesh_cloud_regression/fixtures/cloud_history_r3/manifest.json",
+      "passed": true
+    },
+    {
+      "name": "remote_readback:435a076a:tools/ai/farmesh_cloud_regression/fixtures/cloud_history_r3/README.md",
+      "passed": true
+    },
+    {
+      "name": "remote_readback:435a076a:tools/ai/farmesh_cloud_regression/fixtures/cloud_history_r3/resolve-array-cache.frag.txt",
+      "passed": true
+    },
+    {
+      "name": "remote_readback:435a076a:tools/ai/farmesh_cloud_regression/fixtures/cloud_history_r3/resolve-aggregate.frag.txt",
+      "passed": true
+    },
+    {
+      "name": "remote_readback:435a076a:tools/ai/farmesh_cloud_regression/fixtures/cloud_history_r3/array-cache-probe.py.txt",
+      "passed": true
+    },
+    {
+      "name": "remote_readback:435a076a:tools/ai/farmesh_cloud_regression/fixtures/cloud_history_r3/aggregate-probe.py.txt",
+      "passed": true
+    },
+    {
+      "name": "remote_readback:435a076a:tools/ai/farmesh_cloud_regression/fixtures/cloud_history_r3/array-cache-result.json",
+      "passed": true
+    },
+    {
+      "name": "remote_readback:435a076a:tools/ai/farmesh_cloud_regression/fixtures/cloud_history_r3/aggregate-result.json",
+      "passed": true
+    },
+    {
+      "name": "remote_readback:435a076a:docs/ai/tasks/2026-12-03-normal-render-work-r3.md",
+      "passed": true
+    },
+    {
+      "name": "remote_readback:435a076a:tools/ai/farmesh_cloud_regression/gl_harness.py",
+      "passed": true
+    },
+    {
+      "name": "remote_readback:435a076a:tools/ai/farmesh_cloud_regression/cloud_temporal_probe.py",
+      "passed": true
+    },
+    {
+      "name": "remote_readback:435a076a:src/main/resources/assets/radaraddon/shaders/cloud/resolve.frag",
+      "passed": true
+    },
+    {
+      "name": "remote_readback:435a076a:src/main/resources/assets/radaraddon/shaders/cloud/composite.frag",
+      "passed": true
+    },
+    {
+      "name": "remote_readback:c088a494:src/main/resources/assets/radaraddon/shaders/cloud/resolve.frag",
+      "passed": true
+    },
+    {
+      "name": "remote_readback:c088a494:src/main/resources/assets/radaraddon/shaders/cloud/composite.frag",
+      "passed": true
+    },
+    {
+      "name": "remote_readback:c088a494:src/main/resources/assets/radaraddon/shaders/cloud/depth.glsl",
+      "passed": true
+    },
+    {
+      "name": "remote_readback:c088a494:src/main/resources/assets/radaraddon/shaders/cloud/cumulus.vert",
+      "passed": true
+    },
+    {
+      "name": "remote_readback:c088a494:tools/ai/farmesh_cloud_regression/gl_harness.py",
+      "passed": true
+    },
+    {
+      "name": "remote_readback:c088a494:tools/ai/farmesh_cloud_regression/cloud_temporal_probe.py",
+      "passed": true
+    },
+    {
+      "name": "base_merge_base_exact",
+      "passed": true
+    },
+    {
+      "name": "source_to_review_head_only_task_card",
+      "passed": true
+    },
+    {
+      "name": "no_production_paths_changed",
+      "passed": true
+    },
+    {
+      "name": "production_restored:resolve.frag",
+      "passed": true
+    },
+    {
+      "name": "production_restored:composite.frag",
+      "passed": true
+    },
+    {
+      "name": "history_manifest_fixed_commit",
+      "passed": true
+    },
+    {
+      "name": "baseline_manifest:resolve.frag",
+      "passed": true
+    },
+    {
+      "name": "baseline_manifest:depth.glsl",
+      "passed": true
+    },
+    {
+      "name": "baseline_manifest:cumulus.vert",
+      "passed": true
+    },
+    {
+      "name": "pinned_harness:gl_harness.py",
+      "passed": true
+    },
+    {
+      "name": "pinned_harness:cloud_temporal_probe.py",
+      "passed": true
+    },
+    {
+      "name": "archive_integrity:resolve-array-cache.frag.txt",
+      "passed": true
+    },
+    {
+      "name": "archive_integrity:array-cache-probe.py.txt",
+      "passed": true
+    },
+    {
+      "name": "archive_integrity:array-cache-result.json",
+      "passed": true
+    },
+    {
+      "name": "archive_integrity:resolve-aggregate.frag.txt",
+      "passed": true
+    },
+    {
+      "name": "archive_integrity:aggregate-probe.py.txt",
+      "passed": true
+    },
+    {
+      "name": "archive_integrity:aggregate-result.json",
+      "passed": true
+    },
+    {
+      "name": "staging:array-cache:archived_shader_exact",
+      "passed": true
+    },
+    {
+      "name": "staging:array-cache:not_restored_production",
+      "passed": true
+    },
+    {
+      "name": "staging:array-cache:depth.glsl",
+      "passed": true
+    },
+    {
+      "name": "staging:array-cache:cumulus.vert",
+      "passed": true
+    },
+    {
+      "name": "import:array-cache:actual_saved_module",
+      "passed": true
+    },
+    {
+      "name": "import:array-cache:fixed_harness_module",
+      "passed": true
+    },
+    {
+      "name": "staging:array-cache:cleaned_without_production_write",
+      "passed": true
+    },
+    {
+      "name": "staging:aggregate:archived_shader_exact",
+      "passed": true
+    },
+    {
+      "name": "staging:aggregate:not_restored_production",
+      "passed": true
+    },
+    {
+      "name": "staging:aggregate:depth.glsl",
+      "passed": true
+    },
+    {
+      "name": "staging:aggregate:cumulus.vert",
+      "passed": true
+    },
+    {
+      "name": "import:aggregate:actual_saved_module",
+      "passed": true
+    },
+    {
+      "name": "import:aggregate:fixed_harness_module",
+      "passed": true
+    },
+    {
+      "name": "staging:aggregate:cleaned_without_production_write",
+      "passed": true
+    },
+    {
+      "name": "no_GL_or_native_library_initialization",
+      "passed": true,
+      "attempts": []
+    },
+    {
+      "name": "report:array-cache:declared_assertions_match",
+      "passed": true
+    },
+    {
+      "name": "report:array-cache:shader_hash_links",
+      "passed": true
+    },
+    {
+      "name": "report:array-cache:old_code_negative",
+      "passed": true
+    },
+    {
+      "name": "report:array-cache:recorded_output_error_zero",
+      "passed": true
+    },
+    {
+      "name": "report:array-cache:timing_ratio:0.0",
+      "passed": true
+    },
+    {
+      "name": "report:array-cache:timing_ratio:40.0",
+      "passed": true
+    },
+    {
+      "name": "report:aggregate:declared_assertions_match",
+      "passed": true
+    },
+    {
+      "name": "report:aggregate:shader_hash_links",
+      "passed": true
+    },
+    {
+      "name": "report:aggregate:old_code_negative",
+      "passed": true
+    },
+    {
+      "name": "report:aggregate:recorded_output_error_zero",
+      "passed": true
+    },
+    {
+      "name": "report:aggregate:timing_ratio:0.0",
+      "passed": true
+    },
+    {
+      "name": "report:aggregate:timing_ratio:40.0",
+      "passed": true
+    },
+    {
+      "name": "task_card:all_cloud_candidates_withdrawn",
+      "passed": true,
+      "line_numbers": [
+        3
+      ]
+    },
+    {
+      "name": "task_card:cost_acceptance_unchecked",
+      "passed": true,
+      "line_numbers": [
+        38
+      ]
+    },
+    {
+      "name": "task_card:cost_acceptance_partially_completed",
+      "passed": true,
+      "line_numbers": [
+        39
+      ]
+    },
+    {
+      "name": "task_card:official_instance_not_changed",
+      "passed": true,
+      "line_numbers": [
+        56
+      ]
+    },
+    {
+      "name": "task_card:deployment_not_done",
+      "passed": true,
+      "line_numbers": [
+        75
+      ]
+    },
+    {
+      "name": "task_card:full_game_acceptance_unchecked",
+      "passed": true,
+      "line_numbers": [
+        42
+      ]
+    },
+    {
+      "name": "task_card:production_shaders_restored",
+      "passed": true,
+      "line_numbers": [
+        60
+      ]
+    },
+    {
+      "name": "task_card:historical_GL_not_counted_as_rerun",
+      "passed": true,
+      "line_numbers": [
+        70
+      ]
+    }
+  ],
+  "passed_checks": 72,
+  "failed_checks": [],
+  "remote_readbacks": [
+    {
+      "path": "tools/ai/farmesh_cloud_regression/cloud_history_reuse_probe.py",
+      "ref": "435a076a049b55866e7c71546992b8d4665605fb",
+      "snapshot": "/workspace/scratch/76929706c1a5/r3-formal-archive-remote/head/tools/ai/farmesh_cloud_regression/cloud_history_reuse_probe.py",
+      "git_blob_sha": "e6109180ba68f83435720ab21d4a95c0604e11ac",
+      "bytes": 3999,
+      "sha256": "8ff4c242f398f457374dafe261ce05a32fd566ccbfd14218fedc406edaec4030",
+      "local_path": "/workspace/scratch/76929706c1a5/radaraddon-normal-render-r3/tools/ai/farmesh_cloud_regression/cloud_history_reuse_probe.py",
+      "local_byte_equal": true,
+      "git_blob_sha_verified": true
+    },
+    {
+      "path": "tools/ai/farmesh_cloud_regression/fixtures/cloud_history_r3/manifest.json",
+      "ref": "435a076a049b55866e7c71546992b8d4665605fb",
+      "snapshot": "/workspace/scratch/76929706c1a5/r3-formal-archive-remote/head/tools/ai/farmesh_cloud_regression/fixtures/cloud_history_r3/manifest.json",
+      "git_blob_sha": "0139639f014ce36321d49beb73bcf08df14d398b",
+      "bytes": 3502,
+      "sha256": "5ff4022aa3363c413614bae46ce8e5a863f63b2bbff446e272a8e65470a3d382",
+      "local_path": "/workspace/scratch/76929706c1a5/radaraddon-normal-render-r3/tools/ai/farmesh_cloud_regression/fixtures/cloud_history_r3/manifest.json",
+      "local_byte_equal": true,
+      "git_blob_sha_verified": true
+    },
+    {
+      "path": "tools/ai/farmesh_cloud_regression/fixtures/cloud_history_r3/README.md",
+      "ref": "435a076a049b55866e7c71546992b8d4665605fb",
+      "snapshot": "/workspace/scratch/76929706c1a5/r3-formal-archive-remote/head/tools/ai/farmesh_cloud_regression/fixtures/cloud_history_r3/README.md",
+      "git_blob_sha": "b6c20b5bbc452b1a5fdbe5f982af2ac0d4d6fb01",
+      "bytes": 3530,
+      "sha256": "742da2a985a00cd2a77ef0eab10847f386da775358a0fda23db062d25bde21ae",
+      "local_path": "/workspace/scratch/76929706c1a5/radaraddon-normal-render-r3/tools/ai/farmesh_cloud_regression/fixtures/cloud_history_r3/README.md",
+      "local_byte_equal": true,
+      "git_blob_sha_verified": true
+    },
+    {
+      "path": "tools/ai/farmesh_cloud_regression/fixtures/cloud_history_r3/resolve-array-cache.frag.txt",
+      "ref": "435a076a049b55866e7c71546992b8d4665605fb",
+      "snapshot": "/workspace/scratch/76929706c1a5/r3-formal-archive-remote/head/tools/ai/farmesh_cloud_regression/fixtures/cloud_history_r3/resolve-array-cache.frag.txt",
+      "git_blob_sha": "6f5e809b5e7a301e84282cee27b95405902b2bfc",
+      "bytes": 12756,
+      "sha256": "16e5545a79c6eb18056608fde004b73e3dc1668cc007c5daf0fb1945e9b5ef9f",
+      "local_path": "/workspace/scratch/76929706c1a5/radaraddon-normal-render-r3/tools/ai/farmesh_cloud_regression/fixtures/cloud_history_r3/resolve-array-cache.frag.txt",
+      "local_byte_equal": true,
+      "git_blob_sha_verified": true
+    },
+    {
+      "path": "tools/ai/farmesh_cloud_regression/fixtures/cloud_history_r3/resolve-aggregate.frag.txt",
+      "ref": "435a076a049b55866e7c71546992b8d4665605fb",
+      "snapshot": "/workspace/scratch/76929706c1a5/r3-formal-archive-remote/head/tools/ai/farmesh_cloud_regression/fixtures/cloud_history_r3/resolve-aggregate.frag.txt",
+      "git_blob_sha": "407f6dd1835a31d74d5ecfa850e6afabcab6e3cd",
+      "bytes": 12669,
+      "sha256": "1ae586e1df69d99cf4b704ec1f2cc922539b986238b554c0dfb9f837c900ae9f",
+      "local_path": "/workspace/scratch/76929706c1a5/radaraddon-normal-render-r3/tools/ai/farmesh_cloud_regression/fixtures/cloud_history_r3/resolve-aggregate.frag.txt",
+      "local_byte_equal": true,
+      "git_blob_sha_verified": true
+    },
+    {
+      "path": "tools/ai/farmesh_cloud_regression/fixtures/cloud_history_r3/array-cache-probe.py.txt",
+      "ref": "435a076a049b55866e7c71546992b8d4665605fb",
+      "snapshot": "/workspace/scratch/76929706c1a5/r3-formal-archive-remote/head/tools/ai/farmesh_cloud_regression/fixtures/cloud_history_r3/array-cache-probe.py.txt",
+      "git_blob_sha": "3d0a2d9bda3ee6c182d443599db8c5f13268754b",
+      "bytes": 14799,
+      "sha256": "1bc691bd22a1c5b74f930a836a4e432605ff01c6624ad3fdbaf1f305a95931d5",
+      "local_path": "/workspace/scratch/76929706c1a5/radaraddon-normal-render-r3/tools/ai/farmesh_cloud_regression/fixtures/cloud_history_r3/array-cache-probe.py.txt",
+      "local_byte_equal": true,
+      "git_blob_sha_verified": true
+    },
+    {
+      "path": "tools/ai/farmesh_cloud_regression/fixtures/cloud_history_r3/aggregate-probe.py.txt",
+      "ref": "435a076a049b55866e7c71546992b8d4665605fb",
+      "snapshot": "/workspace/scratch/76929706c1a5/r3-formal-archive-remote/head/tools/ai/farmesh_cloud_regression/fixtures/cloud_history_r3/aggregate-probe.py.txt",
+      "git_blob_sha": "50ba7d88954570d9295cf8b602ce809dc8183b83",
+      "bytes": 16881,
+      "sha256": "4fec6b0c4563c25f97be84740a3c44a021b5da7328a195aa4c8b83092f9352b7",
+      "local_path": "/workspace/scratch/76929706c1a5/radaraddon-normal-render-r3/tools/ai/farmesh_cloud_regression/fixtures/cloud_history_r3/aggregate-probe.py.txt",
+      "local_byte_equal": true,
+      "git_blob_sha_verified": true
+    },
+    {
+      "path": "tools/ai/farmesh_cloud_regression/fixtures/cloud_history_r3/array-cache-result.json",
+      "ref": "435a076a049b55866e7c71546992b8d4665605fb",
+      "snapshot": "/workspace/scratch/76929706c1a5/r3-formal-archive-remote/head/tools/ai/farmesh_cloud_regression/fixtures/cloud_history_r3/array-cache-result.json",
+      "git_blob_sha": "8170edbcd05cb6bad5c4897fbb65798bd1c179b9",
+      "bytes": 73807,
+      "sha256": "169dc3e61dae38a07b64bfe2a842754f91f159622448e15b5f0180c05a8ce990",
+      "local_path": "/workspace/scratch/76929706c1a5/radaraddon-normal-render-r3/tools/ai/farmesh_cloud_regression/fixtures/cloud_history_r3/array-cache-result.json",
+      "local_byte_equal": true,
+      "git_blob_sha_verified": true
+    },
+    {
+      "path": "tools/ai/farmesh_cloud_regression/fixtures/cloud_history_r3/aggregate-result.json",
+      "ref": "435a076a049b55866e7c71546992b8d4665605fb",
+      "snapshot": "/workspace/scratch/76929706c1a5/r3-formal-archive-remote/head/tools/ai/farmesh_cloud_regression/fixtures/cloud_history_r3/aggregate-result.json",
+      "git_blob_sha": "92ae2cfa89a963f4f880a690f05b4418c6dc1d7d",
+      "bytes": 85210,
+      "sha256": "04000d9c7dcff3798f114ea800ada0b50692c4234b5be0d7be2f5ccf311c9f71",
+      "local_path": "/workspace/scratch/76929706c1a5/radaraddon-normal-render-r3/tools/ai/farmesh_cloud_regression/fixtures/cloud_history_r3/aggregate-result.json",
+      "local_byte_equal": true,
+      "git_blob_sha_verified": true
+    },
+    {
+      "path": "docs/ai/tasks/2026-12-03-normal-render-work-r3.md",
+      "ref": "435a076a049b55866e7c71546992b8d4665605fb",
+      "snapshot": "/workspace/scratch/76929706c1a5/r3-formal-archive-remote/head/docs/ai/tasks/2026-12-03-normal-render-work-r3.md",
+      "git_blob_sha": "e506a8eb7cfe96c994ba0244415c9f35ff53ba78",
+      "bytes": 10964,
+      "sha256": "ff62546d08cbc1fe051f43fdb69769cc2bfaf6d993bdb3f6a9f6f3d36cd7de1c",
+      "local_path": "/workspace/scratch/76929706c1a5/radaraddon-normal-render-r3/docs/ai/tasks/2026-12-03-normal-render-work-r3.md",
+      "local_byte_equal": true,
+      "git_blob_sha_verified": true
+    },
+    {
+      "path": "tools/ai/farmesh_cloud_regression/gl_harness.py",
+      "ref": "435a076a049b55866e7c71546992b8d4665605fb",
+      "snapshot": "/workspace/scratch/76929706c1a5/r3-formal-archive-remote/head/tools/ai/farmesh_cloud_regression/gl_harness.py",
+      "git_blob_sha": "4ea8f42710da089b905e448d6cd59344a63c197d",
+      "bytes": 13315,
+      "sha256": "c4d5d47c4cb407c84f84865f17f03a247b43b8fb2ed470afadabbfbde588ea80",
+      "local_path": "/workspace/scratch/76929706c1a5/radaraddon-normal-render-r3/tools/ai/farmesh_cloud_regression/gl_harness.py",
+      "local_byte_equal": true,
+      "git_blob_sha_verified": true
+    },
+    {
+      "path": "tools/ai/farmesh_cloud_regression/cloud_temporal_probe.py",
+      "ref": "435a076a049b55866e7c71546992b8d4665605fb",
+      "snapshot": "/workspace/scratch/76929706c1a5/r3-formal-archive-remote/head/tools/ai/farmesh_cloud_regression/cloud_temporal_probe.py",
+      "git_blob_sha": "ccd874dadc595dbca6d4e81974eca6c8e96185a8",
+      "bytes": 46337,
+      "sha256": "fa027d7e942310d2cdd9fbc1fa7f7df351741f5bfb1d63889e3f3b701c7f1e7b",
+      "local_path": "/workspace/scratch/76929706c1a5/radaraddon-normal-render-r3/tools/ai/farmesh_cloud_regression/cloud_temporal_probe.py",
+      "local_byte_equal": true,
+      "git_blob_sha_verified": true
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/resolve.frag",
+      "ref": "435a076a049b55866e7c71546992b8d4665605fb",
+      "snapshot": "/workspace/scratch/76929706c1a5/r3-formal-archive-remote/head/src/main/resources/assets/radaraddon/shaders/cloud/resolve.frag",
+      "git_blob_sha": "83efdee1b3e37907c96a04b4a38656b2b73e3e14",
+      "bytes": 11385,
+      "sha256": "f596b7773cf27135b6d6e431e8979337025ef98bc9aa325f49d9c147e900d461",
+      "local_path": "/workspace/scratch/76929706c1a5/radaraddon-normal-render-r3/src/main/resources/assets/radaraddon/shaders/cloud/resolve.frag",
+      "local_byte_equal": true,
+      "git_blob_sha_verified": true
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/composite.frag",
+      "ref": "435a076a049b55866e7c71546992b8d4665605fb",
+      "snapshot": "/workspace/scratch/76929706c1a5/r3-formal-archive-remote/head/src/main/resources/assets/radaraddon/shaders/cloud/composite.frag",
+      "git_blob_sha": "83c965c1bb3de6b78cb6df2ec4c5e6ca71835d28",
+      "bytes": 4203,
+      "sha256": "1930d2ffad639824a51cf89eaf906c17619fb1a85d513ce9703b735b0b701369",
+      "local_path": "/workspace/scratch/76929706c1a5/radaraddon-normal-render-r3/src/main/resources/assets/radaraddon/shaders/cloud/composite.frag",
+      "local_byte_equal": true,
+      "git_blob_sha_verified": true
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/resolve.frag",
+      "ref": "c088a4948d2b110c7bb6b8157166c9f70d392167",
+      "snapshot": "/workspace/scratch/76929706c1a5/r3-formal-archive-remote/base/src/main/resources/assets/radaraddon/shaders/cloud/resolve.frag",
+      "git_blob_sha": "83efdee1b3e37907c96a04b4a38656b2b73e3e14",
+      "bytes": 11385,
+      "sha256": "f596b7773cf27135b6d6e431e8979337025ef98bc9aa325f49d9c147e900d461",
+      "local_path": "/workspace/scratch/76929706c1a5/radaraddon-normal-render-r3-baseline/src/main/resources/assets/radaraddon/shaders/cloud/resolve.frag",
+      "local_byte_equal": true,
+      "git_blob_sha_verified": true
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/composite.frag",
+      "ref": "c088a4948d2b110c7bb6b8157166c9f70d392167",
+      "snapshot": "/workspace/scratch/76929706c1a5/r3-formal-archive-remote/base/src/main/resources/assets/radaraddon/shaders/cloud/composite.frag",
+      "git_blob_sha": "83c965c1bb3de6b78cb6df2ec4c5e6ca71835d28",
+      "bytes": 4203,
+      "sha256": "1930d2ffad639824a51cf89eaf906c17619fb1a85d513ce9703b735b0b701369",
+      "local_path": "/workspace/scratch/76929706c1a5/radaraddon-normal-render-r3-baseline/src/main/resources/assets/radaraddon/shaders/cloud/composite.frag",
+      "local_byte_equal": true,
+      "git_blob_sha_verified": true
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/depth.glsl",
+      "ref": "c088a4948d2b110c7bb6b8157166c9f70d392167",
+      "snapshot": "/workspace/scratch/76929706c1a5/r3-formal-archive-remote/base/src/main/resources/assets/radaraddon/shaders/cloud/depth.glsl",
+      "git_blob_sha": "13a01cbbc90f9ecfaeccda1658ec114119503f3e",
+      "bytes": 2273,
+      "sha256": "b703f50e375a12749b47b611465072559e73aa1bc8197277bb4e8cd8881f0ce9",
+      "local_path": "/workspace/scratch/76929706c1a5/radaraddon-normal-render-r3-baseline/src/main/resources/assets/radaraddon/shaders/cloud/depth.glsl",
+      "local_byte_equal": true,
+      "git_blob_sha_verified": true
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/cumulus.vert",
+      "ref": "c088a4948d2b110c7bb6b8157166c9f70d392167",
+      "snapshot": "/workspace/scratch/76929706c1a5/r3-formal-archive-remote/base/src/main/resources/assets/radaraddon/shaders/cloud/cumulus.vert",
+      "git_blob_sha": "bf3bbc9f9363a6eff962c6cfd2c578627c152e56",
+      "bytes": 168,
+      "sha256": "f4ba1109ac9179d56d05f02d2f1852b7b251394d8e4c36aec1ffe9a1462af119",
+      "local_path": "/workspace/scratch/76929706c1a5/radaraddon-normal-render-r3-baseline/src/main/resources/assets/radaraddon/shaders/cloud/cumulus.vert",
+      "local_byte_equal": true,
+      "git_blob_sha_verified": true
+    },
+    {
+      "path": "tools/ai/farmesh_cloud_regression/gl_harness.py",
+      "ref": "c088a4948d2b110c7bb6b8157166c9f70d392167",
+      "snapshot": "/workspace/scratch/76929706c1a5/r3-formal-archive-remote/base/tools/ai/farmesh_cloud_regression/gl_harness.py",
+      "git_blob_sha": "4ea8f42710da089b905e448d6cd59344a63c197d",
+      "bytes": 13315,
+      "sha256": "c4d5d47c4cb407c84f84865f17f03a247b43b8fb2ed470afadabbfbde588ea80",
+      "local_path": "/workspace/scratch/76929706c1a5/radaraddon-normal-render-r3-baseline/tools/ai/farmesh_cloud_regression/gl_harness.py",
+      "local_byte_equal": true,
+      "git_blob_sha_verified": true
+    },
+    {
+      "path": "tools/ai/farmesh_cloud_regression/cloud_temporal_probe.py",
+      "ref": "c088a4948d2b110c7bb6b8157166c9f70d392167",
+      "snapshot": "/workspace/scratch/76929706c1a5/r3-formal-archive-remote/base/tools/ai/farmesh_cloud_regression/cloud_temporal_probe.py",
+      "git_blob_sha": "ccd874dadc595dbca6d4e81974eca6c8e96185a8",
+      "bytes": 46337,
+      "sha256": "fa027d7e942310d2cdd9fbc1fa7f7df351741f5bfb1d63889e3f3b701c7f1e7b",
+      "local_path": "/workspace/scratch/76929706c1a5/radaraddon-normal-render-r3-baseline/tools/ai/farmesh_cloud_regression/cloud_temporal_probe.py",
+      "local_byte_equal": true,
+      "git_blob_sha_verified": true
+    }
+  ],
+  "graph": {
+    "base_to_head": {
+      "repository_full_name": "shuixingyun806201590-collab/radaraddon",
+      "base": "c088a4948d2b110c7bb6b8157166c9f70d392167",
+      "head": "435a076a049b55866e7c71546992b8d4665605fb",
+      "status": "ahead",
+      "ahead_by": 2,
+      "behind_by": 0,
+      "total_commits": 2,
+      "too_large": null,
+      "base_commit": {
+        "sha": "c088a4948d2b110c7bb6b8157166c9f70d392167",
+        "url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/commits/c088a4948d2b110c7bb6b8157166c9f70d392167",
+        "html_url": "https://github.com/shuixingyun806201590-collab/radaraddon/commit/c088a4948d2b110c7bb6b8157166c9f70d392167"
+      },
+      "merge_base_commit": {
+        "sha": "c088a4948d2b110c7bb6b8157166c9f70d392167",
+        "url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/commits/c088a4948d2b110c7bb6b8157166c9f70d392167",
+        "html_url": "https://github.com/shuixingyun806201590-collab/radaraddon/commit/c088a4948d2b110c7bb6b8157166c9f70d392167"
+      },
+      "files": [
+        {
+          "filename": "AGENTS_HANDOFF.md",
+          "status": "modified",
+          "additions": 1,
+          "deletions": 1,
+          "changes": 2,
+          "previous_filename": null
+        },
+        {
+          "filename": "docs/ai/evidence/normal-render-r3-20261203/README.md",
+          "status": "added",
+          "additions": 46,
+          "deletions": 0,
+          "changes": 46,
+          "previous_filename": null
+        },
+        {
+          "filename": "docs/ai/evidence/normal-render-r3-20261203/source-manifest.json",
+          "status": "added",
+          "additions": 361,
+          "deletions": 0,
+          "changes": 361,
+          "previous_filename": null
+        },
+        {
+          "filename": "docs/ai/evidence/normal-render-r3-20261203/upload-author.json",
+          "status": "added",
+          "additions": 27,
+          "deletions": 0,
+          "changes": 27,
+          "previous_filename": null
+        },
+        {
+          "filename": "docs/ai/evidence/normal-render-r3-20261203/upload-independent.json",
+          "status": "added",
+          "additions": 32,
+          "deletions": 0,
+          "changes": 32,
+          "previous_filename": null
+        },
+        {
+          "filename": "docs/ai/evidence/normal-render-r3-20261203/upload-independent.log",
+          "status": "added",
+          "additions": 25,
+          "deletions": 0,
+          "changes": 25,
+          "previous_filename": null
+        },
+        {
+          "filename": "docs/ai/evidence/normal-render-r3-20261203/upload-invocation-error.log",
+          "status": "added",
+          "additions": 19,
+          "deletions": 0,
+          "changes": 19,
+          "previous_filename": null
+        },
+        {
+          "filename": "docs/ai/evidence/normal-render-r3-20261203/workspace-check.log",
+          "status": "added",
+          "additions": 252,
+          "deletions": 0,
+          "changes": 252,
+          "previous_filename": null
+        },
+        {
+          "filename": "docs/ai/tasks/2026-12-03-normal-render-work-r3.md",
+          "status": "added",
+          "additions": 104,
+          "deletions": 0,
+          "changes": 104,
+          "previous_filename": null
+        },
+        {
+          "filename": "tools/ai/apply_farmesh_upload_compat.py",
+          "status": "added",
+          "additions": 259,
+          "deletions": 0,
+          "changes": 259,
+          "previous_filename": null
+        },
+        {
+          "filename": "tools/ai/farmesh_cloud_regression/cloud_composite_work_probe.py",
+          "status": "added",
+          "additions": 105,
+          "deletions": 0,
+          "changes": 105,
+          "previous_filename": null
+        },
+        {
+          "filename": "tools/ai/farmesh_cloud_regression/cloud_history_reuse_probe.py",
+          "status": "added",
+          "additions": 97,
+          "deletions": 0,
+          "changes": 97,
+          "previous_filename": null
+        },
+        {
+          "filename": "tools/ai/farmesh_cloud_regression/fixtures/cloud_composite_r3/README.md",
+          "status": "added",
+          "additions": 111,
+          "deletions": 0,
+          "changes": 111,
+          "previous_filename": null
+        },
+        {
+          "filename": "tools/ai/farmesh_cloud_regression/fixtures/cloud_composite_r3/baseline-composite.frag.txt",
+          "status": "added",
+          "additions": 93,
+          "deletions": 0,
+          "changes": 93,
+          "previous_filename": null
+        },
+        {
+          "filename": "tools/ai/farmesh_cloud_regression/fixtures/cloud_composite_r3/candidate-a-results.json",
+          "status": "added",
+          "additions": 3209,
+          "deletions": 0,
+          "changes": 3209,
+          "previous_filename": null
+        },
+        {
+          "filename": "tools/ai/farmesh_cloud_regression/fixtures/cloud_composite_r3/candidate-a.frag.txt",
+          "status": "added",
+          "additions": 104,
+          "deletions": 0,
+          "changes": 104,
+          "previous_filename": null
+        },
+        {
+          "filename": "tools/ai/farmesh_cloud_regression/fixtures/cloud_composite_r3/candidate-b-three-way.json",
+          "status": "added",
+          "additions": 3394,
+          "deletions": 0,
+          "changes": 3394,
+          "previous_filename": null
+        },
+        {
+          "filename": "tools/ai/farmesh_cloud_regression/fixtures/cloud_composite_r3/candidate-b.frag.txt",
+          "status": "added",
+          "additions": 106,
+          "deletions": 0,
+          "changes": 106,
+          "previous_filename": null
+        },
+        {
+          "filename": "tools/ai/farmesh_cloud_regression/fixtures/cloud_composite_r3/manifest.json",
+          "status": "added",
+          "additions": 63,
+          "deletions": 0,
+          "changes": 63,
+          "previous_filename": null
+        },
+        {
+          "filename": "tools/ai/farmesh_cloud_regression/fixtures/cloud_composite_r3/three-way-probe.py.txt",
+          "status": "added",
+          "additions": 310,
+          "deletions": 0,
+          "changes": 310,
+          "previous_filename": null
+        },
+        {
+          "filename": "tools/ai/farmesh_cloud_regression/fixtures/cloud_history_r3/README.md",
+          "status": "added",
+          "additions": 38,
+          "deletions": 0,
+          "changes": 38,
+          "previous_filename": null
+        },
+        {
+          "filename": "tools/ai/farmesh_cloud_regression/fixtures/cloud_history_r3/aggregate-probe.py.txt",
+          "status": "added",
+          "additions": 282,
+          "deletions": 0,
+          "changes": 282,
+          "previous_filename": null
+        },
+        {
+          "filename": "tools/ai/farmesh_cloud_regression/fixtures/cloud_history_r3/aggregate-result.json",
+          "status": "added",
+          "additions": 4253,
+          "deletions": 0,
+          "changes": 4253,
+          "previous_filename": null
+        },
+        {
+          "filename": "tools/ai/farmesh_cloud_regression/fixtures/cloud_history_r3/array-cache-probe.py.txt",
+          "status": "added",
+          "additions": 252,
+          "deletions": 0,
+          "changes": 252,
+          "previous_filename": null
+        },
+        {
+          "filename": "tools/ai/farmesh_cloud_regression/fixtures/cloud_history_r3/array-cache-result.json",
+          "status": "added",
+          "additions": 3705,
+          "deletions": 0,
+          "changes": 3705,
+          "previous_filename": null
+        },
+        {
+          "filename": "tools/ai/farmesh_cloud_regression/fixtures/cloud_history_r3/manifest.json",
+          "status": "added",
+          "additions": 81,
+          "deletions": 0,
+          "changes": 81,
+          "previous_filename": null
+        },
+        {
+          "filename": "tools/ai/farmesh_cloud_regression/fixtures/cloud_history_r3/resolve-aggregate.frag.txt",
+          "status": "added",
+          "additions": 234,
+          "deletions": 0,
+          "changes": 234,
+          "previous_filename": null
+        },
+        {
+          "filename": "tools/ai/farmesh_cloud_regression/fixtures/cloud_history_r3/resolve-array-cache.frag.txt",
+          "status": "added",
+          "additions": 244,
+          "deletions": 0,
+          "changes": 244,
+          "previous_filename": null
+        },
+        {
+          "filename": "tools/ai/test_farmesh_upload_compat.py",
+          "status": "added",
+          "additions": 243,
+          "deletions": 0,
+          "changes": 243,
+          "previous_filename": null
+        },
+        {
+          "filename": "工作经验/INDEX.md",
+          "status": "modified",
+          "additions": 1,
+          "deletions": 1,
+          "changes": 2,
+          "previous_filename": null
+        },
+        {
+          "filename": "工作经验/lessons/cloud-composite-work.md",
+          "status": "modified",
+          "additions": 6,
+          "deletions": 0,
+          "changes": 6,
+          "previous_filename": null
+        },
+        {
+          "filename": "工作经验/lessons/weather-buffer-upload-compat.md",
+          "status": "modified",
+          "additions": 4,
+          "deletions": 0,
+          "changes": 4,
+          "previous_filename": null
+        }
+      ]
+    },
+    "source_to_head": {
+      "repository_full_name": "shuixingyun806201590-collab/radaraddon",
+      "base": "191d75873bedff79f08163b22162e679e792282d",
+      "head": "435a076a049b55866e7c71546992b8d4665605fb",
+      "status": "ahead",
+      "ahead_by": 1,
+      "behind_by": 0,
+      "total_commits": 1,
+      "too_large": null,
+      "base_commit": {
+        "sha": "191d75873bedff79f08163b22162e679e792282d",
+        "url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/commits/191d75873bedff79f08163b22162e679e792282d",
+        "html_url": "https://github.com/shuixingyun806201590-collab/radaraddon/commit/191d75873bedff79f08163b22162e679e792282d"
+      },
+      "merge_base_commit": {
+        "sha": "191d75873bedff79f08163b22162e679e792282d",
+        "url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/commits/191d75873bedff79f08163b22162e679e792282d",
+        "html_url": "https://github.com/shuixingyun806201590-collab/radaraddon/commit/191d75873bedff79f08163b22162e679e792282d"
+      },
+      "files": [
+        {
+          "filename": "docs/ai/tasks/2026-12-03-normal-render-work-r3.md",
+          "status": "modified",
+          "additions": 5,
+          "deletions": 3,
+          "changes": 8,
+          "previous_filename": null
+        }
+      ]
+    }
+  },
+  "production_restore": {
+    "resolve.frag": {
+      "sha256": "f596b7773cf27135b6d6e431e8979337025ef98bc9aa325f49d9c147e900d461",
+      "git_blob_sha": "83efdee1b3e37907c96a04b4a38656b2b73e3e14",
+      "byte_identical_to_pinned_base": true
+    },
+    "composite.frag": {
+      "sha256": "1930d2ffad639824a51cf89eaf906c17619fb1a85d513ce9703b735b0b701369",
+      "git_blob_sha": "83c965c1bb3de6b78cb6df2ec4c5e6ca71835d28",
+      "byte_identical_to_pinned_base": true
+    }
+  },
+  "staging_and_import": [
+    {
+      "candidate": "array-cache",
+      "status": "REJECTED_NOT_PRODUCTION",
+      "shader_sha256": "16e5545a79c6eb18056608fde004b73e3dc1668cc007c5daf0fb1945e9b5ef9f",
+      "probe_sha256": "1bc691bd22a1c5b74f930a836a4e432605ff01c6624ad3fdbaf1f305a95931d5",
+      "staging_executed": true,
+      "import_executed": true,
+      "execute_called": false,
+      "temporary_directory": "/tmp/r3-formal-history-stage-_wwkb6we",
+      "temporary_directory_removed": true
+    },
+    {
+      "candidate": "aggregate",
+      "status": "EXPERIMENTAL_REJECTED_PENDING_TARGET_GPU_BENEFIT",
+      "shader_sha256": "1ae586e1df69d99cf4b704ec1f2cc922539b986238b554c0dfb9f837c900ae9f",
+      "probe_sha256": "4fec6b0c4563c25f97be84740a3c44a021b5da7328a195aa4c8b83092f9352b7",
+      "staging_executed": true,
+      "import_executed": true,
+      "execute_called": false,
+      "temporary_directory": "/tmp/r3-formal-history-stage-4kgs6zl1",
+      "temporary_directory_removed": true
+    }
+  ],
+  "historical_reports": [
+    {
+      "candidate": "array-cache",
+      "report": "array-cache-result.json",
+      "assertions_recorded_not_rerun": 362,
+      "max_recorded_component_error": 0.0,
+      "source_sha256": {
+        "baseline": "f596b7773cf27135b6d6e431e8979337025ef98bc9aa325f49d9c147e900d461",
+        "candidate": "16e5545a79c6eb18056608fde004b73e3dc1668cc007c5daf0fb1945e9b5ef9f"
+      },
+      "storage": {
+        "Fresh": "RGBA16F / LINEAR",
+        "History": "RGBA16F / LINEAR",
+        "FreshMeta": "RG32F / NEAREST",
+        "HistoryMeta": "RGBA32F / NEAREST",
+        "output_colour": "RGBA16F",
+        "output_metadata": "RGBA32F"
+      },
+      "cost_ratios_recomputed_from_raw_samples": [
+        {
+          "camera_delta_x": 0.0,
+          "ratio": 1.68214810419969
+        },
+        {
+          "camera_delta_x": 40.0,
+          "ratio": 1.3747710123247237
+        }
+      ],
+      "old_code_negative": {
+        "same_footprint_baseline_reads": [
+          8.0,
+          8.0
+        ],
+        "candidate_required_reads": [
+          4,
+          4
+        ],
+        "old_code_fails_reuse_contract": true
+      },
+      "historical_probe_hash_embedded": false
+    },
+    {
+      "candidate": "aggregate",
+      "report": "aggregate-result.json",
+      "assertions_recorded_not_rerun": 415,
+      "max_recorded_component_error": 0.0,
+      "source_sha256": {
+        "baseline": "f596b7773cf27135b6d6e431e8979337025ef98bc9aa325f49d9c147e900d461",
+        "candidate": "1ae586e1df69d99cf4b704ec1f2cc922539b986238b554c0dfb9f837c900ae9f"
+      },
+      "storage": {
+        "Fresh": "RGBA16F / LINEAR",
+        "History": "RGBA16F / LINEAR",
+        "FreshMeta": "RG32F / NEAREST",
+        "HistoryMeta": "RGBA32F / NEAREST",
+        "output_colour": "RGBA16F",
+        "output_metadata": "RGBA32F"
+      },
+      "cost_ratios_recomputed_from_raw_samples": [
+        {
+          "camera_delta_x": 0.0,
+          "ratio": 1.0127728594610432
+        },
+        {
+          "camera_delta_x": 40.0,
+          "ratio": 0.9664944676933369
+        }
+      ],
+      "old_code_negative": {
+        "same_coordinates_baseline_reads": [
+          8.0,
+          8.0
+        ],
+        "candidate_required_reads": [
+          4,
+          4
+        ],
+        "old_code_fails_reuse_contract": true
+      },
+      "historical_probe_hash_embedded": false
+    }
+  ],
+  "task_card_claims": {
+    "all_cloud_candidates_withdrawn": [
+      {
+        "line": 3,
+        "text": "- 状态：工具与实验已推送，待正式远端审查与合线；云候选未证明净收益，全部撤回生产，仅交付工具和可复现实验。没有游戏环境访问，不把合线当部署或实机性能通过。"
+      }
+    ],
+    "cost_acceptance_unchecked": [
+      {
+        "line": 38,
+        "text": "- [ ] 实际无仪器版本的分段/合并成本对照，包括不受益路径；记录回退/撤回，不把软件比例当硬件涨帧。"
+      }
+    ],
+    "cost_acceptance_partially_completed": [
+      {
+        "line": 39,
+        "text": "  - 部分完成：各候选的完整未插桩 pass 和不受益路径已测；单项即未达净收益要求并全部撤回，没有把两个已拒候选同时启用再测组合链路，也没有整帧或硬件性能验收。"
+      }
+    ],
+    "official_instance_not_changed": [
+      {
+        "line": 56,
+        "text": "| IF 离线工具 | 作者与 root 各自实际运行同一 20 项，均通过 | 应用/恢复用临时实例和合成 JAR 元数据；配置格式取自真实 R7 归档。正式实例未改。 |"
+      }
+    ],
+    "deployment_not_done": [
+      {
+        "line": 75,
+        "text": "通过本阶段可用检查后按用户既有授权直接合线；仅工具/证据/文档交付，按 AGENTS 的工具变更规则不构建游戏 jar。实际包与配置尚未修改，没有再次请求合线许可。"
+      }
+    ],
+    "full_game_acceptance_unchecked": [
+      {
+        "line": 42,
+        "text": "- [ ] Windows Forge 构建、封存、正式配置应用/包部署、同场景平均帧/1% low/p99/>50ms 与视觉验证。"
+      }
+    ],
+    "production_shaders_restored": [
+      {
+        "line": 60,
+        "text": "最终 `composite.frag`、`resolve.frag` 恢复固定基线原字节。本轮不新增生产云/HUD/Java 改动；既有 R1/R2 优化继续保留。失败 shader、当时探针、原始报告和重跑入口分别在 [合成归档](../../../tools/ai/farmesh_cloud_regression/fixtures/cloud_composite_r3/) 与 [历史归档](../../../tools/ai/farmesh_cloud_regression/fixtures/cloud_history_r3/)。入口必须显式选择归档候选，在临时树重放，不修改当前生产源码。"
+      }
+    ],
+    "historical_GL_not_counted_as_rerun": [
+      {
+        "line": 70,
+        "text": "5. 旧 R1/R2、19,232 项 Java motion 等是历史证据。Java motion 输入的三个生产源哈希与 c088 完全相同，核验了可复用性；本轮未重新运行这些旧检查，不计入本轮通过数。最终生产 shader 还原后不为凑数重复全套旧回归。"
+      }
+    ]
+  },
+  "GL_executed": false,
+  "native_library_load_attempts": [],
+  "source_or_repository_files_modified": false,
+  "limits": [
+    "362/415 historical GL assertions were not rerun during this review; actual execution covered temporary staging and module import only.",
+    "Original JSON reports embed shader hashes but not a probe checksum; declared probe/report association was checked against the frozen manifest, not treated as a newly recorded execution attestation.",
+    "This is an archive/tool-delivery review, not approval of withdrawn runtime optimizations or game/target-GPU performance.",
+    "Authored composite archive and IF tool implementation were outside this independent subreview."
+  ]
+}

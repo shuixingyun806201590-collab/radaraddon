@@ -13,6 +13,10 @@
 | [upload-independent.json](upload-independent.json) / [日志](upload-independent.log) | root 独立运行 20 项；真实归档配置与未变 motion 输入的哈希 |
 | [upload-invocation-error.log](upload-invocation-error.log) | 首次错误使用包式 unittest 的导入失败；没有执行测试，不计通过 |
 | [source-manifest.json](source-manifest.json) | 生产恢复、源文件与既有探针的逐字节比较，交付文件 Git blob/SHA256 |
+| [正式 IF 审查](formal-if-review.json) / [日志](formal-if-review.log) | 远端独立快照实际运行 20/20；非作者结论与输入来源 |
+| [正式 history 归档审查](formal-archive-review.json) / [日志](formal-archive-review.log) | 72 项本次字节、关联、临时组装与装载核验；没有 GL 执行 |
+| [正式 composite 入口审查](formal-composite-review.json) | root 非作者执行临时组装/导入及拒绝控制，停止于 GL 之前 |
+| [合前核对](premerge-verification.json) / [合后核对](postmerge-verification.json) | 远端交付、review head、同树合并、完整 src 子树与关键文件读回 |
 | [合成实验归档](../../../../tools/ai/farmesh_cloud_regression/fixtures/cloud_composite_r3/) | A/B 原始 shader、两轮原始报告、三方轮原 probe、哈希与重放方法 |
 | [历史实验归档](../../../../tools/ai/farmesh_cloud_regression/fixtures/cloud_history_r3/) | 两版原始 shader、各自原 probe、362/415 项原始报告、哈希与重放方法 |
 
@@ -44,3 +48,5 @@ python tools/ai/test_farmesh_upload_compat.py
 覆盖默认 dry run、仅一个顶层布尔 token 改动、BOM/CRLF/Unicode/格式保持、嵌套与转义键、精确版本与副本数、备份、原子替换失败、并发修改拒绝、逐字节恢复、恢复不覆盖后改配置。`--game-closed` 是操作者确认，工具明确回执 `processes_checked=false`。
 
 真实 Windows Forge 构建、reobf/seal、游戏配置应用、游戏包部署、当前实机平均帧/1% low/p99/>50ms：**NOT_RUN**。因最终只改工具与文档，遵照 AGENTS 不重建游戏 JAR。已有 R1/R2 和 motion 检查是历史结果，本轮只核验未变输入，不计新通过数。
+
+PR24 已合入整合线，合并提交 `7bbb3c5778c681e607fdd9b8e5ff96d18369c103`。审查 head、合并预览和实际合并的文件树完全相同，后续只补发布记录。GitHub 没有 status/check-run，未宣称 CI 通过；工作区部分检出的 FAIL 与旧预算问题保持原始记录。

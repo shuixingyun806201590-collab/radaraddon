@@ -1,0 +1,93 @@
+Reviewer: /root/r3_history (IF non-author)
+Repository: shuixingyun806201590-collab/radaraddon
+Base: c088a4948d2b110c7bb6b8157166c9f70d392167
+Source: 191d75873bedff79f08163b22162e679e792282d
+Review head: 435a076a049b55866e7c71546992b8d4665605fb
+UTC start: 2026-12-03T10:08:51.871407+00:00
+CWD: /workspace/scratch/76929706c1a5/r3-formal-if-remote
+Command: python tools/ai/test_farmesh_upload_compat.py
+Runtime: Python 3.12.16
+Return code: 0
+Elapsed seconds: 0.440090
+
+STDOUT:
+
+STDERR:
+test_already_disabled_is_noop_without_backup (__main__.UploadCompatTests.test_already_disabled_is_noop_without_backup) ... ok
+test_apply_requires_explicit_offline_assertion (__main__.UploadCompatTests.test_apply_requires_explicit_offline_assertion) ... ok
+test_archived_config_apply_backup_and_exact_restore (__main__.UploadCompatTests.test_archived_config_apply_backup_and_exact_restore) ... ok
+test_atomic_write_rejects_changed_input_and_cleans_stage (__main__.UploadCompatTests.test_atomic_write_rejects_changed_input_and_cleans_stage) ... ok
+test_corrupt_jar_is_not_silently_skipped (__main__.UploadCompatTests.test_corrupt_jar_is_not_silently_skipped) ... ok
+test_default_cli_dry_run_is_entirely_read_only (__main__.UploadCompatTests.test_default_cli_dry_run_is_entirely_read_only) ... ok
+test_failed_replace_keeps_original_and_backup (__main__.UploadCompatTests.test_failed_replace_keeps_original_and_backup) ... ok
+test_invalid_json_and_non_boolean_configs_are_rejected (__main__.UploadCompatTests.test_invalid_json_and_non_boolean_configs_are_rejected) ... ok
+test_linked_config_is_rejected (__main__.UploadCompatTests.test_linked_config_is_rejected) ... ok
+test_manifest_version_placeholder_and_folded_line (__main__.UploadCompatTests.test_manifest_version_placeholder_and_folded_line) ... ok
+test_missing_and_duplicate_if_are_rejected (__main__.UploadCompatTests.test_missing_and_duplicate_if_are_rejected) ... ok
+test_nested_key_string_literal_and_escaped_top_level_key (__main__.UploadCompatTests.test_nested_key_string_literal_and_escaped_top_level_key) ... ok
+test_placeholder_needs_unambiguous_manifest_version (__main__.UploadCompatTests.test_placeholder_needs_unambiguous_manifest_version) ... ok
+test_renamed_if_is_identified_by_metadata (__main__.UploadCompatTests.test_renamed_if_is_identified_by_metadata) ... ok
+test_restore_refuses_backup_from_another_instance (__main__.UploadCompatTests.test_restore_refuses_backup_from_another_instance) ... ok
+test_restore_refuses_corrupt_backup (__main__.UploadCompatTests.test_restore_refuses_corrupt_backup) ... ok
+test_restore_refuses_subsequent_config_edit (__main__.UploadCompatTests.test_restore_refuses_subsequent_config_edit) ... ok
+test_restore_revalidates_installed_version (__main__.UploadCompatTests.test_restore_revalidates_installed_version) ... ok
+test_token_edit_preserves_crlf_bom_unicode_and_other_values (__main__.UploadCompatTests.test_token_edit_preserves_crlf_bom_unicode_and_other_values) ... ok
+test_unsupported_versions_and_loader_are_rejected (__main__.UploadCompatTests.test_unsupported_versions_and_loader_are_rejected) ... ok
+
+----------------------------------------------------------------------
+Ran 20 tests in 0.321s
+
+OK
+
+BASELINE ABSENCE CONTROL (not a behavioral regression):
+CWD: /workspace/scratch/76929706c1a5/radaraddon-normal-render-r3-baseline
+Command: python tools/ai/test_farmesh_upload_compat.py
+Return code: 2
+python: can't open file '/workspace/scratch/76929706c1a5/radaraddon-normal-render-r3-baseline/tools/ai/test_farmesh_upload_compat.py': [Errno 2] No such file or directory
+
+FINAL IF NON-AUTHOR SUBREVIEW: PASS; 0 blockers; 20/20 tests, no skips.
+完成: 远端交付与固定基线
+  remote compare c088→435a076: merge-base c088, ahead 2, behind 0
+  source 191d758→435a076: only task-card documentation changed
+  7 remote files independently decoded and Git blob verified
+完成: 默认只读及离线写入声明
+  apply_farmesh_upload_compat.py:180-186,214-219,244-247
+  test_default_cli_dry_run_is_entirely_read_only: config and directory file snapshots equal
+  test_apply_requires_explicit_offline_assertion: missing --game-closed rejected without mutation
+  receipt processes_checked=false; no claim to inspect running processes
+完成: 精确版本与真实元数据格式门
+  apply_farmesh_upload_compat.py:94-143
+  test_renamed_if_is_identified_by_metadata
+  test_manifest_version_placeholder_and_folded_line
+  test_unsupported_versions_and_loader_are_rejected
+  test_missing_and_duplicate_if_are_rejected
+  test_placeholder_needs_unambiguous_manifest_version
+  test_corrupt_jar_is_not_silently_skipped
+完成: 只改顶层一个布尔字段并保持其他字节
+  apply_farmesh_upload_compat.py:45-91
+  test_token_edit_preserves_crlf_bom_unicode_and_other_values
+  test_nested_key_string_literal_and_escaped_top_level_key
+  test_invalid_json_and_non_boolean_configs_are_rejected
+完成: 备份可验证、重复应用幂等
+  apply_farmesh_upload_compat.py:219-236
+  test_archived_config_apply_backup_and_exact_restore: original backup bytes and hash match
+  test_already_disabled_is_noop_without_backup: no changed files or backup created
+完成: 原子失败与输入变化保护
+  apply_farmesh_upload_compat.py:155-170,228-235
+  test_failed_replace_keeps_original_and_backup: mocked PermissionError leaves original and exact backup, cleans staging
+  test_atomic_write_rejects_changed_input_and_cleans_stage
+  test_linked_config_is_rejected
+完成: 恢复只作用于本实例且不覆盖后来编辑
+  apply_farmesh_upload_compat.py:194-211
+  test_archived_config_apply_backup_and_exact_restore: exact-byte round trip
+  test_restore_refuses_subsequent_config_edit
+  test_restore_refuses_corrupt_backup
+  test_restore_refuses_backup_from_another_instance
+  test_restore_revalidates_installed_version
+完成: 实跑与旧代码反查诚实标注
+  python tools/ai/test_farmesh_upload_compat.py: 20 tests passed, zero skipped, exit 0
+  remote compare identifies tool and suite as added; baseline command fails because entry is absent, zero old assertions; not claimed as old behavioral regression
+LIMIT: This is the IF tool non-author subreview, not approval of all unchecked task-card requirements.
+LIMIT: Tests used temporary instances, the remote archived real-format JSON, and synthetic Forge JAR metadata.
+LIMIT: No official game config application, Minecraft process, target GPU, GL or Windows Forge build was run.
+LIMIT: Merge-tree preview and merged-tree review are delegated to the parent root reviewer and not claimed by this subreview.

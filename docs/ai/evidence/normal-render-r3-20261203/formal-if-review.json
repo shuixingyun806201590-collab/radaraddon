@@ -1,0 +1,511 @@
+{
+  "reviewer": "/root/r3_history; IF tool non-author",
+  "repository": "shuixingyun806201590-collab/radaraddon",
+  "base": "c088a4948d2b110c7bb6b8157166c9f70d392167",
+  "source": "191d75873bedff79f08163b22162e679e792282d",
+  "review_head": "435a076a049b55866e7c71546992b8d4665605fb",
+  "status": "PASS_NON_AUTHOR_IF_SUBREVIEW",
+  "remote_files": [
+    {
+      "path": "docs/ai/REVIEW.md",
+      "sha256": "4232410c1240a7ec22c854bf9e1099036fa2134b70803b7c7483d6c1f94816b7",
+      "git_blob_sha": "2de36e6a3de741f714e4dbaf397925018620f489",
+      "bytes": 2511,
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/435a076a049b55866e7c71546992b8d4665605fb/docs/ai/REVIEW.md"
+    },
+    {
+      "path": "docs/ai/tasks/2026-12-03-normal-render-work-r3.md",
+      "sha256": "ff62546d08cbc1fe051f43fdb69769cc2bfaf6d993bdb3f6a9f6f3d36cd7de1c",
+      "git_blob_sha": "e506a8eb7cfe96c994ba0244415c9f35ff53ba78",
+      "bytes": 10964,
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/435a076a049b55866e7c71546992b8d4665605fb/docs/ai/tasks/2026-12-03-normal-render-work-r3.md"
+    },
+    {
+      "path": "tools/ai/apply_farmesh_upload_compat.py",
+      "sha256": "dabb6f20941c68f3cd9ad073bf04be0f5d81b2ffcf37e71188667cb55d71fc19",
+      "git_blob_sha": "a6b2796d06e70dd607b270b5a34052449ddda553",
+      "bytes": 11466,
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/435a076a049b55866e7c71546992b8d4665605fb/tools/ai/apply_farmesh_upload_compat.py"
+    },
+    {
+      "path": "tools/ai/test_farmesh_upload_compat.py",
+      "sha256": "c7392482814261767e182d7f7eda5917407e7d26cbb7b5e6c37ae31c90a3aef7",
+      "git_blob_sha": "a8299dcce00eac040251cffeef89a7048ac64ec7",
+      "bytes": 11860,
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/435a076a049b55866e7c71546992b8d4665605fb/tools/ai/test_farmesh_upload_compat.py"
+    },
+    {
+      "path": "docs/ai/evidence/normal-render-r3-20261203/README.md",
+      "sha256": "3111953ec3ce4d19c92daed0cabfdf32b7d4b8b028c4e19d096e07315cb034dc",
+      "git_blob_sha": "43bc74d6c75a37861cf061f3c6976ef7cc61f790",
+      "bytes": 4258,
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/435a076a049b55866e7c71546992b8d4665605fb/docs/ai/evidence/normal-render-r3-20261203/README.md"
+    },
+    {
+      "path": "docs/ai/evidence/weather-20261203/rain-if-upload-off-r7/immediatelyfast.json",
+      "sha256": "eb8ae0fff00594e22e0a873150352e9f5fa81f0b45dfab16e754f648d5e1cc22",
+      "git_blob_sha": "8b8af6ac7d1bd678a268ee3b52d2157983c02604",
+      "bytes": 1143,
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/435a076a049b55866e7c71546992b8d4665605fb/docs/ai/evidence/weather-20261203/rain-if-upload-off-r7/immediatelyfast.json"
+    },
+    {
+      "path": "工作经验/lessons/weather-buffer-upload-compat.md",
+      "sha256": "0eb79c58fb0b7bf995966739de401a7714f54ccd6087540d2519e95fcc5c732f",
+      "git_blob_sha": "205e85452f9d3664fe9476ea3996bfe666c1a475",
+      "bytes": 3647,
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/435a076a049b55866e7c71546992b8d4665605fb/%E5%B7%A5%E4%BD%9C%E7%BB%8F%E9%AA%8C/lessons/weather-buffer-upload-compat.md"
+    }
+  ],
+  "remote_compare": {
+    "repository_full_name": "shuixingyun806201590-collab/radaraddon",
+    "base": "c088a4948d2b110c7bb6b8157166c9f70d392167",
+    "head": "435a076a049b55866e7c71546992b8d4665605fb",
+    "status": "ahead",
+    "ahead_by": 2,
+    "behind_by": 0,
+    "total_commits": 2,
+    "too_large": null,
+    "base_commit": {
+      "sha": "c088a4948d2b110c7bb6b8157166c9f70d392167",
+      "url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/commits/c088a4948d2b110c7bb6b8157166c9f70d392167",
+      "html_url": "https://github.com/shuixingyun806201590-collab/radaraddon/commit/c088a4948d2b110c7bb6b8157166c9f70d392167"
+    },
+    "merge_base_commit": {
+      "sha": "c088a4948d2b110c7bb6b8157166c9f70d392167",
+      "url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/commits/c088a4948d2b110c7bb6b8157166c9f70d392167",
+      "html_url": "https://github.com/shuixingyun806201590-collab/radaraddon/commit/c088a4948d2b110c7bb6b8157166c9f70d392167"
+    },
+    "files": [
+      {
+        "filename": "AGENTS_HANDOFF.md",
+        "status": "modified",
+        "additions": 1,
+        "deletions": 1,
+        "changes": 2,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/normal-render-r3-20261203/README.md",
+        "status": "added",
+        "additions": 46,
+        "deletions": 0,
+        "changes": 46,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/normal-render-r3-20261203/source-manifest.json",
+        "status": "added",
+        "additions": 361,
+        "deletions": 0,
+        "changes": 361,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/normal-render-r3-20261203/upload-author.json",
+        "status": "added",
+        "additions": 27,
+        "deletions": 0,
+        "changes": 27,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/normal-render-r3-20261203/upload-independent.json",
+        "status": "added",
+        "additions": 32,
+        "deletions": 0,
+        "changes": 32,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/normal-render-r3-20261203/upload-independent.log",
+        "status": "added",
+        "additions": 25,
+        "deletions": 0,
+        "changes": 25,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/normal-render-r3-20261203/upload-invocation-error.log",
+        "status": "added",
+        "additions": 19,
+        "deletions": 0,
+        "changes": 19,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/normal-render-r3-20261203/workspace-check.log",
+        "status": "added",
+        "additions": 252,
+        "deletions": 0,
+        "changes": 252,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/tasks/2026-12-03-normal-render-work-r3.md",
+        "status": "added",
+        "additions": 104,
+        "deletions": 0,
+        "changes": 104,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/apply_farmesh_upload_compat.py",
+        "status": "added",
+        "additions": 259,
+        "deletions": 0,
+        "changes": 259,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/farmesh_cloud_regression/cloud_composite_work_probe.py",
+        "status": "added",
+        "additions": 105,
+        "deletions": 0,
+        "changes": 105,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/farmesh_cloud_regression/cloud_history_reuse_probe.py",
+        "status": "added",
+        "additions": 97,
+        "deletions": 0,
+        "changes": 97,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/farmesh_cloud_regression/fixtures/cloud_composite_r3/README.md",
+        "status": "added",
+        "additions": 111,
+        "deletions": 0,
+        "changes": 111,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/farmesh_cloud_regression/fixtures/cloud_composite_r3/baseline-composite.frag.txt",
+        "status": "added",
+        "additions": 93,
+        "deletions": 0,
+        "changes": 93,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/farmesh_cloud_regression/fixtures/cloud_composite_r3/candidate-a-results.json",
+        "status": "added",
+        "additions": 3209,
+        "deletions": 0,
+        "changes": 3209,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/farmesh_cloud_regression/fixtures/cloud_composite_r3/candidate-a.frag.txt",
+        "status": "added",
+        "additions": 104,
+        "deletions": 0,
+        "changes": 104,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/farmesh_cloud_regression/fixtures/cloud_composite_r3/candidate-b-three-way.json",
+        "status": "added",
+        "additions": 3394,
+        "deletions": 0,
+        "changes": 3394,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/farmesh_cloud_regression/fixtures/cloud_composite_r3/candidate-b.frag.txt",
+        "status": "added",
+        "additions": 106,
+        "deletions": 0,
+        "changes": 106,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/farmesh_cloud_regression/fixtures/cloud_composite_r3/manifest.json",
+        "status": "added",
+        "additions": 63,
+        "deletions": 0,
+        "changes": 63,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/farmesh_cloud_regression/fixtures/cloud_composite_r3/three-way-probe.py.txt",
+        "status": "added",
+        "additions": 310,
+        "deletions": 0,
+        "changes": 310,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/farmesh_cloud_regression/fixtures/cloud_history_r3/README.md",
+        "status": "added",
+        "additions": 38,
+        "deletions": 0,
+        "changes": 38,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/farmesh_cloud_regression/fixtures/cloud_history_r3/aggregate-probe.py.txt",
+        "status": "added",
+        "additions": 282,
+        "deletions": 0,
+        "changes": 282,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/farmesh_cloud_regression/fixtures/cloud_history_r3/aggregate-result.json",
+        "status": "added",
+        "additions": 4253,
+        "deletions": 0,
+        "changes": 4253,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/farmesh_cloud_regression/fixtures/cloud_history_r3/array-cache-probe.py.txt",
+        "status": "added",
+        "additions": 252,
+        "deletions": 0,
+        "changes": 252,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/farmesh_cloud_regression/fixtures/cloud_history_r3/array-cache-result.json",
+        "status": "added",
+        "additions": 3705,
+        "deletions": 0,
+        "changes": 3705,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/farmesh_cloud_regression/fixtures/cloud_history_r3/manifest.json",
+        "status": "added",
+        "additions": 81,
+        "deletions": 0,
+        "changes": 81,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/farmesh_cloud_regression/fixtures/cloud_history_r3/resolve-aggregate.frag.txt",
+        "status": "added",
+        "additions": 234,
+        "deletions": 0,
+        "changes": 234,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/farmesh_cloud_regression/fixtures/cloud_history_r3/resolve-array-cache.frag.txt",
+        "status": "added",
+        "additions": 244,
+        "deletions": 0,
+        "changes": 244,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/test_farmesh_upload_compat.py",
+        "status": "added",
+        "additions": 243,
+        "deletions": 0,
+        "changes": 243,
+        "previous_filename": null
+      },
+      {
+        "filename": "工作经验/INDEX.md",
+        "status": "modified",
+        "additions": 1,
+        "deletions": 1,
+        "changes": 2,
+        "previous_filename": null
+      },
+      {
+        "filename": "工作经验/lessons/cloud-composite-work.md",
+        "status": "modified",
+        "additions": 6,
+        "deletions": 0,
+        "changes": 6,
+        "previous_filename": null
+      },
+      {
+        "filename": "工作经验/lessons/weather-buffer-upload-compat.md",
+        "status": "modified",
+        "additions": 4,
+        "deletions": 0,
+        "changes": 4,
+        "previous_filename": null
+      }
+    ]
+  },
+  "source_to_review_delta": {
+    "repository_full_name": "shuixingyun806201590-collab/radaraddon",
+    "base": "191d75873bedff79f08163b22162e679e792282d",
+    "head": "435a076a049b55866e7c71546992b8d4665605fb",
+    "status": "ahead",
+    "ahead_by": 1,
+    "behind_by": 0,
+    "total_commits": 1,
+    "too_large": null,
+    "base_commit": {
+      "sha": "191d75873bedff79f08163b22162e679e792282d",
+      "url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/commits/191d75873bedff79f08163b22162e679e792282d",
+      "html_url": "https://github.com/shuixingyun806201590-collab/radaraddon/commit/191d75873bedff79f08163b22162e679e792282d"
+    },
+    "merge_base_commit": {
+      "sha": "191d75873bedff79f08163b22162e679e792282d",
+      "url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/commits/191d75873bedff79f08163b22162e679e792282d",
+      "html_url": "https://github.com/shuixingyun806201590-collab/radaraddon/commit/191d75873bedff79f08163b22162e679e792282d"
+    },
+    "files": [
+      {
+        "filename": "docs/ai/tasks/2026-12-03-normal-render-work-r3.md",
+        "status": "modified",
+        "additions": 5,
+        "deletions": 3,
+        "changes": 8,
+        "previous_filename": null
+      }
+    ]
+  },
+  "formal_instance_modified": false,
+  "gl_run": false,
+  "execution": {
+    "command": "python tools/ai/test_farmesh_upload_compat.py",
+    "cwd": "/workspace/scratch/76929706c1a5/r3-formal-if-remote",
+    "started_at_utc": "2026-12-03T10:08:51.871407+00:00",
+    "runtime": "Python 3.12.16",
+    "return_code": 0,
+    "tests_run": 20,
+    "unittest_seconds": 0.321,
+    "elapsed_seconds": 0.440090013000372,
+    "passed": true,
+    "log": "/workspace/scratch/76929706c1a5/r3-formal-if-review.log",
+    "test_names": [
+      "test_already_disabled_is_noop_without_backup",
+      "test_apply_requires_explicit_offline_assertion",
+      "test_archived_config_apply_backup_and_exact_restore",
+      "test_atomic_write_rejects_changed_input_and_cleans_stage",
+      "test_corrupt_jar_is_not_silently_skipped",
+      "test_default_cli_dry_run_is_entirely_read_only",
+      "test_failed_replace_keeps_original_and_backup",
+      "test_invalid_json_and_non_boolean_configs_are_rejected",
+      "test_linked_config_is_rejected",
+      "test_manifest_version_placeholder_and_folded_line",
+      "test_missing_and_duplicate_if_are_rejected",
+      "test_nested_key_string_literal_and_escaped_top_level_key",
+      "test_placeholder_needs_unambiguous_manifest_version",
+      "test_renamed_if_is_identified_by_metadata",
+      "test_restore_refuses_backup_from_another_instance",
+      "test_restore_refuses_corrupt_backup",
+      "test_restore_refuses_subsequent_config_edit",
+      "test_restore_revalidates_installed_version",
+      "test_token_edit_preserves_crlf_bom_unicode_and_other_values",
+      "test_unsupported_versions_and_loader_are_rejected"
+    ],
+    "log_sha256": "7c02c035f6fc5900c77ff93e02e1dafa3753527e5b725e5d6cc5928f219b9756"
+  },
+  "old_code_control": {
+    "command": "python tools/ai/test_farmesh_upload_compat.py",
+    "cwd": "/workspace/scratch/76929706c1a5/radaraddon-normal-render-r3-baseline",
+    "return_code": 2,
+    "stdout": "",
+    "stderr": "python: can't open file '/workspace/scratch/76929706c1a5/radaraddon-normal-render-r3-baseline/tools/ai/test_farmesh_upload_compat.py': [Errno 2] No such file or directory\n",
+    "assertions_executed": 0,
+    "meaning": "This is a net-new tool and test. Remote compare marks both added; pinned baseline invocation fails because the test entry does not exist. This is an absence control, not a behavioral regression on an old implementation."
+  },
+  "acceptance": [
+    {
+      "requirement": "远端交付与固定基线",
+      "result": "完成",
+      "evidence": [
+        "remote compare c088→435a076: merge-base c088, ahead 2, behind 0",
+        "source 191d758→435a076: only task-card documentation changed",
+        "7 remote files independently decoded and Git blob verified"
+      ]
+    },
+    {
+      "requirement": "默认只读及离线写入声明",
+      "result": "完成",
+      "evidence": [
+        "apply_farmesh_upload_compat.py:180-186,214-219,244-247",
+        "test_default_cli_dry_run_is_entirely_read_only: config and directory file snapshots equal",
+        "test_apply_requires_explicit_offline_assertion: missing --game-closed rejected without mutation",
+        "receipt processes_checked=false; no claim to inspect running processes"
+      ]
+    },
+    {
+      "requirement": "精确版本与真实元数据格式门",
+      "result": "完成",
+      "evidence": [
+        "apply_farmesh_upload_compat.py:94-143",
+        "test_renamed_if_is_identified_by_metadata",
+        "test_manifest_version_placeholder_and_folded_line",
+        "test_unsupported_versions_and_loader_are_rejected",
+        "test_missing_and_duplicate_if_are_rejected",
+        "test_placeholder_needs_unambiguous_manifest_version",
+        "test_corrupt_jar_is_not_silently_skipped"
+      ]
+    },
+    {
+      "requirement": "只改顶层一个布尔字段并保持其他字节",
+      "result": "完成",
+      "evidence": [
+        "apply_farmesh_upload_compat.py:45-91",
+        "test_token_edit_preserves_crlf_bom_unicode_and_other_values",
+        "test_nested_key_string_literal_and_escaped_top_level_key",
+        "test_invalid_json_and_non_boolean_configs_are_rejected"
+      ]
+    },
+    {
+      "requirement": "备份可验证、重复应用幂等",
+      "result": "完成",
+      "evidence": [
+        "apply_farmesh_upload_compat.py:219-236",
+        "test_archived_config_apply_backup_and_exact_restore: original backup bytes and hash match",
+        "test_already_disabled_is_noop_without_backup: no changed files or backup created"
+      ]
+    },
+    {
+      "requirement": "原子失败与输入变化保护",
+      "result": "完成",
+      "evidence": [
+        "apply_farmesh_upload_compat.py:155-170,228-235",
+        "test_failed_replace_keeps_original_and_backup: mocked PermissionError leaves original and exact backup, cleans staging",
+        "test_atomic_write_rejects_changed_input_and_cleans_stage",
+        "test_linked_config_is_rejected"
+      ]
+    },
+    {
+      "requirement": "恢复只作用于本实例且不覆盖后来编辑",
+      "result": "完成",
+      "evidence": [
+        "apply_farmesh_upload_compat.py:194-211",
+        "test_archived_config_apply_backup_and_exact_restore: exact-byte round trip",
+        "test_restore_refuses_subsequent_config_edit",
+        "test_restore_refuses_corrupt_backup",
+        "test_restore_refuses_backup_from_another_instance",
+        "test_restore_revalidates_installed_version"
+      ]
+    },
+    {
+      "requirement": "实跑与旧代码反查诚实标注",
+      "result": "完成",
+      "evidence": [
+        "python tools/ai/test_farmesh_upload_compat.py: 20 tests passed, zero skipped, exit 0",
+        "remote compare identifies tool and suite as added; baseline command fails because entry is absent, zero old assertions; not claimed as old behavioral regression"
+      ]
+    }
+  ],
+  "findings": [],
+  "blockers": [],
+  "mandatory_review_categories": {
+    "economy_saves_network_vs_coordinates": "No game production code changed; no economy, world-save, protocol or coordinate behavior introduced. Client JSON only changes the specified top-level boolean token.",
+    "static_state_and_tick_io": "Offline CLI does file IO; not registered in game ticks, no running uploader or VBO operations, no global game state.",
+    "exceptions": "Expected validation/IO failures exit nonzero; staging cleanup runs in finally; replace failure is independently exercised. No blanket exception suppression.",
+    "invariants": "Unknown IF versions and ambiguous copies rejected; operator offline assertion required for writes; no game process detection claimed; no official instance accessed."
+  },
+  "limits": [
+    "This is the IF tool non-author subreview, not approval of all unchecked task-card requirements.",
+    "Tests used temporary instances, the remote archived real-format JSON, and synthetic Forge JAR metadata.",
+    "No official game config application, Minecraft process, target GPU, GL or Windows Forge build was run.",
+    "Merge-tree preview and merged-tree review are delegated to the parent root reviewer and not claimed by this subreview."
+  ],
+  "remote_inputs_unchanged_after_review": true
+}

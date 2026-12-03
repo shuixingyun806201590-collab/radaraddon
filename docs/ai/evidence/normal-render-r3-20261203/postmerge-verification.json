@@ -1,0 +1,71 @@
+{
+  "kind": "postmerge_verification",
+  "repository": "shuixingyun806201590-collab/radaraddon",
+  "pull_request": 24,
+  "source_commit": "191d75873bedff79f08163b22162e679e792282d",
+  "review_head": "435a076a049b55866e7c71546992b8d4665605fb",
+  "merge_commit": "7bbb3c5778c681e607fdd9b8e5ff96d18369c103",
+  "reviewed_tree": "7b4e36d8762832f45742571bac49a322a7d1ed43",
+  "merged_tree": "7b4e36d8762832f45742571bac49a322a7d1ed43",
+  "trees_match": true,
+  "parents": [
+    "c088a4948d2b110c7bb6b8157166c9f70d392167",
+    "435a076a049b55866e7c71546992b8d4665605fb"
+  ],
+  "src_tree": "5f6b78b7eb0eca78b6a3a654c51b86453376e691",
+  "entire_src_preserved_from_base": true,
+  "key_file_readback": [
+    {
+      "path": "tools/ai/apply_farmesh_upload_compat.py",
+      "git_blob_sha": "a6b2796d06e70dd607b270b5a34052449ddda553",
+      "equals_local_frozen_manifest": true
+    },
+    {
+      "path": "tools/ai/test_farmesh_upload_compat.py",
+      "git_blob_sha": "a8299dcce00eac040251cffeef89a7048ac64ec7",
+      "equals_local_frozen_manifest": true
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/composite.frag",
+      "git_blob_sha": "83c965c1bb3de6b78cb6df2ec4c5e6ca71835d28",
+      "equals_local_frozen_manifest": true
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/resolve.frag",
+      "git_blob_sha": "83efdee1b3e37907c96a04b4a38656b2b73e3e14",
+      "equals_local_frozen_manifest": true
+    }
+  ],
+  "ci_statuses_count": 0,
+  "ci_check_runs_count": 0,
+  "ci_pass_claimed": false,
+  "formal_reviews": {
+    "if_tool": {
+      "reviewer": "r3_history",
+      "remote_snapshot": true,
+      "tests_run": 20,
+      "passed": 20,
+      "skipped": 0,
+      "report": "formal-if-review.json"
+    },
+    "history_archive": {
+      "reviewer": "r3_composite",
+      "readback_files": 20,
+      "checks_passed": 72,
+      "GL_executed": false,
+      "report": "formal-archive-review.json"
+    },
+    "composite_dispatcher": {
+      "reviewer": "root",
+      "staged_candidates": 2,
+      "negative_controls": 2,
+      "GL_executed": false,
+      "report": "formal-composite-review.json"
+    }
+  },
+  "scope": "Tool/evidence approval only. Source and original experimental data are unchanged by subsequent publication records.",
+  "cloud_production_optimizations_added": 0,
+  "game_config_applied": false,
+  "game_package_deployed": false,
+  "target_gpu_or_game_fps_tested": false
+}

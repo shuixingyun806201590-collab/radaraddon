@@ -1,0 +1,37 @@
+{
+  "reviewer": "root, non-author of composite archive dispatcher",
+  "review_head": "435a076a049b55866e7c71546992b8d4665605fb",
+  "kind": "archive_dispatch_staging_only_no_GL_run",
+  "checks": [
+    {
+      "candidate": "a",
+      "original_probe_imported": true,
+      "temporary_shader_verified": true,
+      "includes_expanded": true,
+      "GL_initialized": false,
+      "temp_removed_on_exit": true,
+      "production_unchanged": true,
+      "shader_sha256": "48153dc404be17771a183122f6e99663a1f631af9018c96229fbf15770b2f190"
+    },
+    {
+      "candidate": "b",
+      "original_probe_imported": true,
+      "temporary_shader_verified": true,
+      "includes_expanded": true,
+      "GL_initialized": false,
+      "temp_removed_on_exit": true,
+      "production_unchanged": true,
+      "shader_sha256": "9c4808ea71aadd38b03eeb0f7367749c27be6436a2731ba3a3b472f24a007df8"
+    }
+  ],
+  "negative_checks": {
+    "missing_candidate_rejected_before_GL": true,
+    "returncode": 2,
+    "harness_drift_rejected_before_GL": true
+  },
+  "passed": true,
+  "limitations": [
+    "Stops at execute boundary before GL initialization; does not repeat experimental pixel or cost tests.",
+    "Original experiment results remain the archived reports; no synthetic pass counts are counted as new GL evidence."
+  ]
+}
