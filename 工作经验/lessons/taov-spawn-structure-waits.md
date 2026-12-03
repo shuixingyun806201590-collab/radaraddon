@@ -11,3 +11,8 @@ TAOV 的保护结构查询使用 StructureManager.getStructureWithPieceAt。中�
 请求必须有待处理数、每 tick 数和寿命上限，否则随机候选不断变化会把同步尖峰变成后台生成洪峰。本补丁每世界 2 新请求/tick、32 待处理、200 tick 超时，不重复续期。预算拒绝仍不可刷。
 
 测试运行真实 Mixin 方法体，旧中心检查在“中心已加载、结构起点未加载”失败；新补丁通过标签筛选、负坐标、重复/过期/回拨、跨世界、预算耗尽等情况。受控世界不是游戏织入，也不证明刷船 TPS；AISchematic 单次建船仍可能很重。
+
+## 同次刷机的其他路径（12-03）
+原生采样还命中 AIPool.create1Block 的 VS 组装、AISchematic.repairFullChunk 的 getChunkBlocking；保护结构就绪并不代表这两处不会等块。池预热错峰也不等于拆开单次组装。
+
+TaovAiBridge.forceTeleportTo 曾自行构造 ShipTeleportDataImpl，将 minecraft:overworld 传入要求 VS 维度编号的接口；实机出现 destLevel=null 后走回退。原有 VS2ShipOps 统一路径已处理 minecraft:dimension:minecraft:overworld。桥接改走 VsPhysics.teleportPose，保留完整姿态，拒绝/异常时不再重复写姿态。18项方法体接线检查及旧代码反例通过；新桥接运行待验。该异常不证明存档维度损坏，也没有证据说明它解释数秒组装或 FPS 降低。

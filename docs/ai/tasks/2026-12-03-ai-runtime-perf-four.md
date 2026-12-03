@@ -133,3 +133,11 @@
 - 本轮 manifest.fps_comparison_valid=false；保留 [裁剪计数与限制](../evidence/2026-12-03-ai-cull-8g/manifest.json)、逐阶段计数、JFR小型窗口记录。大JFR/CSV/截图/GC日志保存在 build/ai-perf-live/run-cull-8g（CSV在game/）；不隐瞒无效性能数据。
 - 已把 launcher 默认改为核实的15360MiB，可用物理内存必须至少 heap+2048MiB；仅测试程序，不修改用户启动设置。当前机器31.2GiB，测试结束后一次采样可用17289MiB，略低于17408MiB安全门。15GB对照尚未运行；重新检查可用内存后从新一次性种子世界开始（不得复用缺块读档），不再编译整包。
 - 候选 jar eb43c35eb56f 已构建封存并用于上述隔离运行，正式游戏未部署。源代码修复和绘制正确性有证据，FPS收益仍未证明；四项总体目标继续，不标完成。
+
+### 刷机传送路径补正（12-03，本轮）
+- owner 追加 arena/TaovAiBridge.forceTeleportTo：实测 destLevel=null 的直接调用传入 Minecraft 注册键，绕过既有 VS 维度编号处理。改用 VsPhysics.teleportPose；保留 TAOV 池查询、完整姿态与空输入保护，失败记录堆栈，不在异常后再次用不含姿态的路径传送。
+- 这修正已观察到的错误/回退路径，不声称解决 AISchematic 或 create1Block 的同步等待，也不声称带来 FPS 收益。源码专项与运行状态后续记录；当前已封存候选 eb43 尚不含此改动。
+- 15GB 复测准备：仅隔离 ai-perf-disposable 世界移到 ai-perf-disposable-cull-8g-archive，新建种子世界及 run/manifest；候选/probe 哈希一致。启动前可用内存18023MiB，二次门检时不足17408MiB，客户端未启动；再查为15822/15915MiB。未降低门槛或关闭用户进程，保留新准备目录待内存稳定。
+- 定向检查：test_taov_teleport.py 提取真实 forceTeleportTo 方法，18项通过（目标维度/池船/位置/完整姿态透传、空值、不存在的池项、拒绝及异常不二次传送）；c34668f01 旧代码反例失败于绕过统一传送接口。为接口接线替身测试，不冒充真实 VS 跨维运行；没有再整包构建。
+- 测试脚本第一次生成时 Python 外层三引号与内层冲突，未生成文件也未运行检查；改为 PowerShell 原文写文件后上述检查完成。正式源码不受失败写入影响。
+- 新池船 create1Block 与 AISchematic.repairFullChunk 的同步等待还需分阶段准备方案；TAOV 同步返回值和池状态不能直接改为后台线程调用，也不能把未加载块当空气跳过。既有 CampaignPoolWarm 仅错峰建立3个空闲槽，未拆开单次重工作。
