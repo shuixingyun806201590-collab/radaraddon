@@ -1,0 +1,27 @@
+{
+  "cases": 128,
+  "worst": {
+    "row": [
+      0.048100833,
+      0.2998186,
+      0.38143474,
+      0.6756770748095077,
+      0.8322904926967212,
+      0.686209461876182,
+      0.22784207569812906,
+      0.9029034869094005
+    ],
+    "actual": [
+      0.675676703453064,
+      0.8322904109954834,
+      0.2278393656015396,
+      0.6862092614173889
+    ]
+  },
+  "format": "RGBA16F",
+  "maximum_error": 2.7100965894477635e-06,
+  "tolerance": 5e-05,
+  "compiled_cloud_programs": 3,
+  "renderer": "llvmpipe (LLVM 20.1.2, 256 bits)",
+  "scope": "GL_RGBA16F interpolation and production GLSL field vs Java; not Minecraft visual/performance acceptance"
+}

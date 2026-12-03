@@ -2,7 +2,7 @@
 uniform sampler3D Noise, Shape;
 uniform mat4 InverseView;
 uniform vec3 Camera, Sun, CloudLight, SkyLight;
-uniform float SeaLevel;
+uniform float SeaLevel, WeatherEvolution;
 uniform vec2 WeatherPhase, PatchLargePhase, PatchSmallPhase;
 uniform vec2 BodyPhase, StormBodyPhase, DetailPhase, StormDetailPhase;
 uniform int SunSamples;
@@ -14,7 +14,7 @@ vec4 smoothNoise(vec3 p) {
 }
 // A continuous world-space weather field. Regions drift with the same wind as the cloud volume.
 vec4 weatherAt(vec3 p) {
-    vec4 field = smoothNoise(vec3(p.xz / 96000.0 + WeatherPhase, 0.17));
+    vec4 field = smoothNoise(vec3(p.xz / 96000.0 + WeatherPhase, 0.17 + WeatherEvolution));
     return vec4(field.rg, smoothstep(0.62, 0.80, field.r), field.b);
 }
 float cloudBody(vec3 q, vec3 scale, float h, float cover, float patch, bool storm, bool detail) {

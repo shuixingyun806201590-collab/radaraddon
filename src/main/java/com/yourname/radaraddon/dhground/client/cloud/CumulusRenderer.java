@@ -8,6 +8,8 @@ import com.yourname.radaraddon.dhground.DhGroundConfig;
 import com.yourname.radaraddon.dhground.client.FarFxDepth;
 import com.yourname.radaraddon.dhground.client.DhGroundComposite;
 import java.nio.ByteBuffer;
+import com.yourname.radaraddon.weather.WeatherNoise;
+import com.yourname.radaraddon.weather.WeatherMotion;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.level.Level;
@@ -225,6 +227,7 @@ public final class CumulusRenderer {
         windPhase(shader, "StormBodyPhase", camera, gameTime, partialTick, 10000);
         windPhase(shader, "DetailPhase", camera, gameTime, partialTick, 900);
         windPhase(shader, "StormDetailPhase", camera, gameTime, partialTick, 1800);
+        shader.scalar("WeatherEvolution", WeatherMotion.evolution(gameTime, partialTick));
         shader.scalar("SeaLevel", seaLevel);
         shader.vector("Sun", (float)(-Math.sin(sunAngle) / Math.sqrt(1.04)),
                 (float)(Math.cos(sunAngle) / Math.sqrt(1.04)), (float)(0.2 / Math.sqrt(1.04)));
@@ -257,15 +260,11 @@ public final class CumulusRenderer {
         }
     }
     private static void createNoise() throws java.io.IOException {
-        ByteBuffer bytes = BufferUtils.createByteBuffer(32 * 32 * 32 * 4);
-        int random = 0x61c88647;
-        while (bytes.hasRemaining()) {
-            random ^= random << 13; random ^= random >>> 17; random ^= random << 5;
-            bytes.put((byte) (random >>> 24));
-        }
+        java.nio.FloatBuffer bytes = BufferUtils.createFloatBuffer(WeatherNoise.BYTE_COUNT);
+        WeatherNoise.upload(bytes);
         bytes.flip(); noise = glGenTextures();
         bindTexture(2, GL_TEXTURE_3D, noise);
-        glTexImage3D(GL_TEXTURE_3D, 0, GL_RGBA8, 32, 32, 32, 0, GL_RGBA, GL_UNSIGNED_BYTE, bytes);
+        glTexImage3D(GL_TEXTURE_3D, 0, GL_RGBA16F, 32, 32, 32, 0, GL_RGBA, GL_FLOAT, bytes);
         glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
         glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
         glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_WRAP_S, GL_REPEAT);

@@ -53,6 +53,7 @@ def draw_body(source):
 JAVA = r'''
 package com.yourname.radaraddon.dhground.client.cloud;
 
+import com.yourname.radaraddon.weather.WeatherMotion;
 import java.math.*;
 import java.util.*;
 
@@ -534,6 +535,7 @@ def execute(root=ROOT):
         sources = temporary / PACKAGE
         sources.mkdir(parents=True)
         (sources / motion.name).write_bytes(motion_bytes)
+        (sources / "WeatherMotion.java").write_bytes((root / "src/main/java/com/yourname/radaraddon/weather/WeatherMotion.java").read_bytes())
         (sources / "CloudMotionProbe.java").write_text(java)
         classes = temporary / "classes"
         subprocess.run(["java", "-XX:-UsePerfData", "-m", "jdk.compiler/com.sun.tools.javac.Main",
@@ -554,7 +556,8 @@ def execute(root=ROOT):
     report.update({
         "kind": "actual_CloudMotion_numeric_and_extracted_renderer_uniform_recovery_regression",
         "source_sha256": {MOTION: hashlib.sha256(motion_bytes).hexdigest(),
-                          RENDERER: hashlib.sha256(renderer_bytes).hexdigest()},
+                          RENDERER: hashlib.sha256(renderer_bytes).hexdigest(),
+                          "src/main/java/com/yourname/radaraddon/weather/WeatherMotion.java": hashlib.sha256((root / "src/main/java/com/yourname/radaraddon/weather/WeatherMotion.java").read_bytes()).hexdigest()},
         "probe_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
         "extracted_methods_sha256": {name: hashlib.sha256(text.encode()).hexdigest() for name, text in parts.items()},
         "phase_error_tolerance_cycles": 2**-24,
