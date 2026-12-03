@@ -14,21 +14,16 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.ClipContext;
-import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.registries.ForgeRegistries;
 
-import com.yourname.radaraddon.IffRegistry;
 import com.yourname.radaraddon.bread.entity.Portableantitankrockettanshe2Entity;
 import com.yourname.radaraddon.bread.entity.PortableantitankrockettansheEntity;
 import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModEntities;
 import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModItems;
-import com.yourname.radaraddon.bread.procedures.RackVsLaunch;
-import com.yourname.radaraddon.item.LaserPointerOps;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 
 /**
@@ -110,14 +105,18 @@ public final class BreadRpgFire {
 		Vec3 look = player.getLookAngle();
 		Vec3 eye = player.getEyePosition();
 		Vec3 muzzleEnd = eye.add(look.scale(BreadRpgRules.MUZZLE_CLEAR));
-		if (server.clip(new ClipContext(eye, muzzleEnd, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player)).getType() != HitResult.Type.MISS) {
+		Vec3 muzzleRoot = eye.add(0, -0.25, 0);
+		Vec3 from = muzzleRoot.add(look.scale(BreadRpgRules.MUZZLE_CLEAR));
+		// Check the eye line and the real lower muzzle path. Include the end surface without moving the spawn;
+		// an eye-clear slab/wall top must not let the rocket appear inside or beyond a solid block.
+		if (muzzleBlocked(server, eye, muzzleEnd) || muzzleBlocked(server, eye, muzzleRoot)
+				|| muzzleBlocked(server, muzzleRoot, from)) {
 			player.displayClientMessage(Component.translatable("message.radaraddon.portable_rpg.too_close"), true);
 			return false;
 		}
 		AbstractArrow rocket = load == BreadRpgLoad.HEAT
 				? new PortableantitankrockettansheEntity(MianbaosModernwarfareModEntities.PORTABLEANTITANKROCKETTANSHE.get(), player, server)
 				: new Portableantitankrockettanshe2Entity(MianbaosModernwarfareModEntities.PORTABLEANTITANKROCKETTANSHE_2.get(), player, server);
-		Vec3 from = eye.add(0, -0.25, 0).add(look.scale(BreadRpgRules.MUZZLE_CLEAR));
 		rocket.setPos(from.x, from.y, from.z);
 		rocket.setOwner(player);
 		rocket.shoot(look.x, look.y, look.z, BreadRpgRules.SPEED, server.random.nextFloat() * BreadRpgRules.MAX_SPREAD);
@@ -125,19 +124,7 @@ public final class BreadRpgFire {
 		rocket.setSilent(true);
 		rocket.setCritArrow(false);
 		rocket.pickup = AbstractArrow.Pickup.DISALLOWED;
-		BlockPos feet = player.blockPosition();
-		RackVsLaunch.stampShipVelocityBeforeSpawn(rocket, server, feet);
-		Object ship = VS2ReflectionHelper.getShipManagingPos(server, feet);
-		if (ship != null) {
-			long sid = VS2ReflectionHelper.getShipId(ship);
-			if (sid != 0L) {
-				rocket.getPersistentData().putLong("launch_ship", sid);
-				int iff = IffRegistry.get(server, sid);
-				if (iff != 0) {
-					rocket.getPersistentData().putInt(LaserPointerOps.NBT_LAUNCH_IFF, iff);
-				}
-			}
-		}
+		BreadRpgFlight.prepare(rocket, player);
 		if (!server.addFreshEntity(rocket)) {
 			player.displayClientMessage(Component.translatable("message.radaraddon.portable_rpg.spawn_failed"), true);
 			return false;
@@ -153,6 +140,12 @@ public final class BreadRpgFire {
 		return true;
 	}
 
+	private static boolean muzzleBlocked(ServerLevel level, Vec3 from, Vec3 to) {
+		Vec3 segment = to.subtract(from);
+		Vec3 end = segment.lengthSqr() > 1.0e-12 ? to.add(segment.normalize().scale(1.0e-6)) : to;
+		return BreadRpgCollision.clipBlocks(level, from, end, null, false) != null;
+	}
+
 	static void play(ServerLevel level, BlockPos pos, String id, float volume) {
 		SoundEvent sound = ForgeRegistries.SOUND_EVENTS.getValue(new ResourceLocation("radaraddon", id));
 		if (sound != null) {
@@ -160,3 +153,4 @@ public final class BreadRpgFire {
 		}
 	}
 }
+

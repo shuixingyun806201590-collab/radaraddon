@@ -65,6 +65,14 @@ public final class VsPhysics {
       return VsEntityShip.of(entity);
    }
 
+   /** Exact VS riding association, without the position/AABB fallbacks used by entityShip. */
+   @Nullable
+   public static Object mountedShip(net.minecraft.world.entity.Entity entity) {
+      if (entity == null || !isLiveLevel(entity.level())) return null;
+      Object ship = VsMountedShip.of(entity);
+      return ship != null && shipId(ship) > 0 && !knownElsewhere(entity.level(), ship) ? ship : null;
+   }
+
    /** World origin for visual packets. A Create seat can retain a shipyard position while the rider crosses regions. */
    public static Vec3 viewerPosition(net.minecraft.world.entity.player.Player viewer) {
       var seat = viewer.getVehicle();
@@ -837,3 +845,4 @@ public final class VsPhysics {
       }
    }
 }
+

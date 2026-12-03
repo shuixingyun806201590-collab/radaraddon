@@ -15,8 +15,9 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.HitResult;
 
-import com.yourname.radaraddon.BreadMissileVsSafety;
+import com.yourname.radaraddon.bread.rpg.BreadRpgCollision;
 import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModEntities;
 import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModItems;
 import com.yourname.radaraddon.bread.rpg.BreadRpgLoad;
@@ -61,30 +62,28 @@ public class PortableantitankrockettansheEntity extends AbstractArrow implements
 
 	@Override
 	protected void onHitEntity(EntityHitResult hit) {
-		if (BreadMissileVsSafety.skipLaunchHit(this, hit)) {
-			return;
-		}
-		BreadRpgRocketOps.terminal(this, LOAD, null);
+		BreadRpgRocketOps.impact(this, LOAD, hit);
 	}
 
 	@Override
 	protected void onHitBlock(BlockHitResult hit) {
-		if (BreadMissileVsSafety.skipLaunchHit(this, hit)) {
-			return;
-		}
-		super.onHitBlock(hit);
-		BreadRpgRocketOps.terminal(this, LOAD, hit);
+		BreadRpgRocketOps.impact(this, LOAD, hit);
 	}
 
 	@Override
 	public void tick() {
-		super.tick();
-		BreadRpgRocketOps.tick(this, LOAD, this.inGround);
-		if (this.inGround && this.isAlive()) {
-			if (BreadMissileVsSafety.skipLaunchInGround(this)) {
-				return;
-			}
-			this.discard();
+		if (!this.isAlive()) return;
+		// RPG owns collision from the first tick; the arrow parent only advances/animates the flight.
+		// This also handles a loaded round whose old rack-launch state still has noclip set.
+		this.inGround = false;
+		this.setNoPhysics(true);
+		HitResult hit = BreadRpgCollision.sweepWithEvents(this, this::canHitEntity);
+		if (hit != null) {
+			this.onHit(hit);
 		}
+		if (!this.isAlive()) return;
+		super.tick();
+		BreadRpgRocketOps.tick(this, LOAD, false);
 	}
 }
+

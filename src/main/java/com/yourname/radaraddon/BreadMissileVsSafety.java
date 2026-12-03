@@ -1,5 +1,6 @@
 package com.yourname.radaraddon;
 
+import com.yourname.radaraddon.bread.rpg.BreadRpgFlight;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import com.yourname.radaraddon.vs2.VsShipCache;
 import com.yourname.radaraddon.vs2.WorldShipRayClip;
@@ -111,7 +112,8 @@ public final class BreadMissileVsSafety {
 		// whenever it is 0 stamped the TARGET as the launch ship once the round stood in the target's shipyard (an
 		// AbstractArrow hit moves it there), and isOwnShipBlast then cancelled the hit (logs 11-01: 65 blasts, "hits on AI
 		// ships break nothing"). A ground launch stays 0 for good.
-		if (first && !nbt.getBoolean(NBT_CTX_LATE) && nbt.getLong(NBT_LAUNCH_SHIP) == 0L) {
+		// Handheld RPGs stamp their carrier at launch; a target hull must never become their launch ship.
+		if (first && !BreadRpgFlight.isRocket(entity) && !nbt.getBoolean(NBT_CTX_LATE) && nbt.getLong(NBT_LAUNCH_SHIP) == 0L) {
 			Object ship = VS2ReflectionHelper.getShipManagingPos(entity.level(), BlockPos.containing(entity.position()));
 			long id = ship != null ? VS2ReflectionHelper.getShipId(ship) : 0L;
 			if (id != 0L) nbt.putLong(NBT_LAUNCH_SHIP, id);
@@ -226,6 +228,7 @@ public final class BreadMissileVsSafety {
 
 	public static void onClientJoin(Entity entity) {
 		if (entity == null || entity.level() == null || !entity.level().isClientSide()) return;
+		if (BreadRpgFlight.isRocket(entity)) return;
 		if (!isMunition(entity)) return;
 		rememberLaunchContext(entity);
 		CLIENT_NOCLIP.put(entity.getUUID(), entity);
@@ -242,6 +245,12 @@ public final class BreadMissileVsSafety {
 		while (it.hasNext()) {
 			Entity ent = it.next().getValue();
 			if (ent == null || !ent.isAlive() || ent.level() != level) {
+				it.remove();
+				continue;
+			}
+			// RPG flight owns its arrow movement flag; this pool must neither enable nor disable it.
+			if (BreadRpgFlight.isRocket(ent)) {
+				ent.getPersistentData().remove(NBT_NOCLIP);
 				it.remove();
 				continue;
 			}
@@ -278,6 +287,7 @@ public final class BreadMissileVsSafety {
 		if (entity == null) {
 			return true;
 		}
+		if (BreadRpgFlight.isRocket(entity)) return true;
 		if (entity instanceof com.yourname.radaraddon.fleet.S25RocketEntity) return true;
 		String n = entity.getClass().getSimpleName().toLowerCase();
 		if (n.contains("rocketstanshewu")) {
@@ -364,6 +374,7 @@ public final class BreadMissileVsSafety {
 	 */
 	public static void markLaunchNoclip(Entity entity) {
 		if (entity == null || entity.level().isClientSide() || isFlameProjectile(entity) || isDecoyProjectile(entity)) return;
+		if (BreadRpgFlight.isRocket(entity)) return;
 		rememberLaunchContext(entity);
 		entity.getPersistentData().putBoolean(NBT_NOCLIP, true);
 		if (entity instanceof AbstractArrow arrow) {
@@ -384,6 +395,11 @@ public final class BreadMissileVsSafety {
 			if (!e.getValue().equals(level.dimension())) continue;
 			Entity ent = level.getEntity(e.getKey());
 			if (ent == null || !ent.isAlive()) {
+				it.remove();
+				continue;
+			}
+			if (BreadRpgFlight.isRocket(ent)) {
+				ent.getPersistentData().remove(NBT_NOCLIP);
 				it.remove();
 				continue;
 			}
@@ -489,6 +505,8 @@ public final class BreadMissileVsSafety {
 
 	private static void applyLaunchInertia(Entity entity, boolean immediate, boolean barrelBoost) {
 		if (entity == null || entity.level().isClientSide()) return;
+		// RPG launch prepares its platform velocity itself; never shift its already checked flight segment.
+		if (BreadRpgFlight.isRocket(entity)) return;
 		if (!isRadaraddonEntity(entity)) return;
 		CompoundTag nbt = entity.getPersistentData();
 		if (nbt.getBoolean(NBT_INERTIA)) return;
@@ -693,6 +711,7 @@ public final class BreadMissileVsSafety {
 	/** 出膛 noclip：短窗口，或还嵌在发射舰方块里。垂发按出管距离，不要 24 tick 就关（陆基会嵌进地、客户端 discard）。 */
 	public static boolean wantsLaunchNoclip(Entity entity) {
 		if (entity == null) return false;
+		if (BreadRpgFlight.isRocket(entity)) return false;
 		if (aabbPassActive(entity)) return true;
 		if (isVlsLike(entity) && stillInVlsTube(entity)) return true;
 		if (isPodRocket(entity)) {
@@ -839,6 +858,7 @@ public final class BreadMissileVsSafety {
 	 */
 	public static void beginAabbPass(Entity projectile, long shipId) {
 		if (projectile == null || projectile.level() == null) return;
+		if (BreadRpgFlight.isRocket(projectile)) return;
 		CompoundTag nbt = projectile.getPersistentData();
 		nbt.putLong(NBT_AABB_PASS_UNTIL, projectile.level().getGameTime() + 12L);
 		if (shipId != 0L) nbt.putLong(NBT_AABB_SHIP, shipId);
@@ -1074,6 +1094,7 @@ public final class BreadMissileVsSafety {
 		if (projectile == null || hit == null) return false;
 		Level level = projectile.level();
 		if (level == null) return false;
+		if (BreadRpgFlight.isRocket(projectile)) return BreadRpgFlight.ignoreImpact(projectile, hit);
 		rememberLaunchContext(projectile);
 
 		if (isOwnShipHit(projectile, hit)) return true;
@@ -1202,6 +1223,7 @@ public final class BreadMissileVsSafety {
 
 	public static boolean isOwnShipHit(Entity projectile, HitResult hit) {
 		if (projectile == null || hit == null || projectile.level() == null) return false;
+		if (BreadRpgFlight.isRocket(projectile)) return BreadRpgFlight.ignoreImpact(projectile, hit);
 		rememberLaunchContext(projectile);
 		Level level = projectile.level();
 		long launch = launchShipId(projectile);
@@ -1408,3 +1430,4 @@ public final class BreadMissileVsSafety {
 		return ship != null ? VS2ReflectionHelper.getShipId(ship) : 0L;
 	}
 }
+
