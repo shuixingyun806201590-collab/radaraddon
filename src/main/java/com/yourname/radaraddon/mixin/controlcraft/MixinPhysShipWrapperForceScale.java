@@ -15,7 +15,11 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import com.yourname.radaraddon.vs2.PhysicsLoad;
 
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
 import java.lang.reflect.Method;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * 控制学施力：削峰 + 每船施力账本 + Java 侧纳秒采样。
@@ -28,6 +32,14 @@ public abstract class MixinPhysShipWrapperForceScale {
     private static volatile Method radar$getId;
     @Unique
     private static volatile boolean radar$noGetId;
+
+    /** No new implementation-class link in ControlCraft's transformed class; physics reads an expiring test lease. */
+    @Unique
+    private static volatile MethodHandle radar$testFlightLease;
+    @Unique
+    private static volatile boolean radar$testFlightLookupDone;
+    @Unique
+    private static final AtomicBoolean radar$testFlightBridgeWarned = new AtomicBoolean();
 
     @Inject(method = "applyInvariantForce", at = @At("HEAD"), remap = false)
     private void radar$forceHead(Vector3dc force, CallbackInfo ci) {
@@ -132,6 +144,47 @@ public abstract class MixinPhysShipWrapperForceScale {
         return scale(v, false);
     }
 
+    @Unique
+    private static boolean radar$hasTestFlightLease(long shipId) {
+        if (shipId <= 0) return false;
+        if (!radar$testFlightLookupDone) radar$resolveTestFlightLease();
+        MethodHandle lease = radar$testFlightLease;
+        if (lease == null) return false;
+        try {
+            return (boolean) lease.invokeExact(shipId);
+        } catch (Throwable failure) {
+            radar$testFlightLease = null;
+            radar$reportTestFlightBridgeFailure(failure);
+            return false;
+        }
+    }
+
+    @Unique
+    private static void radar$resolveTestFlightLease() {
+        synchronized (PhysShipWrapper.class) {
+            if (radar$testFlightLookupDone) return;
+            try {
+                Class<?> facade = Class.forName("com.yourname.radaraddon.vs2.VsPhysics", false,
+                        PhysShipWrapper.class.getClassLoader());
+                radar$testFlightLease = MethodHandles.publicLookup().findStatic(facade, "testFlightActive",
+                        MethodType.methodType(boolean.class, long.class));
+            } catch (ReflectiveOperationException | LinkageError | RuntimeException failure) {
+                radar$reportTestFlightBridgeFailure(failure);
+            } finally {
+                radar$testFlightLookupDone = true;
+            }
+        }
+    }
+
+    @Unique
+    private static void radar$reportTestFlightBridgeFailure(Throwable failure) {
+        if (radar$testFlightBridgeWarned.compareAndSet(false, true)) {
+            org.slf4j.LoggerFactory.getLogger("radaraddon").warn(
+                    "[RadarFly] ControlCraft test-flight lease bridge failed; normal ControlCraft forces remain enabled",
+                    failure);
+        }
+    }
+
     /** Torque is N·m, not N: the per-mass runaway cap is for forces only (big ships lost all turning torque). */
     private Vector3dc scale(Vector3dc v, boolean torque) {
         if (v == null) return new Vector3d();
@@ -166,6 +219,10 @@ public abstract class MixinPhysShipWrapperForceScale {
             return new Vector3d();
         }
         long id = shipId();
+        // An explicit /radar_fly lease temporarily owns this hull's drive. Covers anchors, jets, props, flaps and
+        // spatial controllers using this wrapper; expiration/off immediately restores their original force path.
+        // Kinematic constraints and setStatic/setPoseVel do not use this path and are never rewritten here.
+        if (radar$hasTestFlightLease(id)) return new Vector3d();
         // 控制学推力同样唤醒自动冻船，避免「推进器转、船不动」。
         // 这里在 VS 物理线程：ensureAwakeForControl 只排队，服务端 tick 再真正解冻/清 static
         if (id > 0 && v.lengthSquared() > 1.0) {

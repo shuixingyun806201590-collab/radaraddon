@@ -65,6 +65,28 @@ public final class VsPhysics {
       return VsEntityShip.of(entity);
    }
 
+   /** Test-control authority must come from the current seat, never deck contact or a nearby world AABB. */
+   @Nullable
+   public static Object seatedShip(net.minecraft.world.entity.Entity rider) {
+      if (rider == null || !isLiveLevel(rider.level())) return null;
+      net.minecraft.world.entity.Entity passenger = rider;
+      // Guard malformed mount cycles. Normal Create/VS seats take one edge; nested contraptions may take several.
+      for (int depth = 0; depth < 32; depth++) {
+         net.minecraft.world.entity.Entity seat = passenger.getVehicle();
+         if (seat == null || seat.isRemoved() || seat.level() != rider.level()) return null;
+         Object ship = VsMountedShip.of(passenger);
+         if (ship == null && isShipyardBlock(rider.level(), seat.blockPosition())) {
+            ship = shipAt(rider.level(), seat.blockPosition());
+         }
+         if (ship != null) {
+            Object loaded = loadedShipById(rider.level(), shipId(ship));
+            if (loaded != null && isShipInDimension(rider.level(), loaded)) return loaded;
+         }
+         passenger = seat;
+      }
+      return null;
+   }
+
    /** World origin for visual packets. A Create seat can retain a shipyard position while the rider crosses regions. */
    public static Vec3 viewerPosition(net.minecraft.world.entity.player.Player viewer) {
       var seat = viewer.getVehicle();
@@ -574,6 +596,7 @@ public final class VsPhysics {
     * cancelled and spin damped, every physics step, until {@link #cruiseStop}. False: the ship is not loaded.
     */
    public static boolean cruise(@Nullable Object ship, double vx, double vz) {
+      if (testFlightActive(shipId(ship))) return false;
       VsCruiseInducer f = VsCruiseInducer.getOrCreate(ship);
       if (f == null) return false;
       f.set(vx, vz);
@@ -593,6 +616,47 @@ public final class VsPhysics {
       f.stop();
       return true;
    }
+
+   /** A test must capture a real pose, never rotation()'s historical identity fallback. */
+   @Nullable
+   public static org.joml.Quaterniond testFlightRotation(@Nullable Object ship) {
+      Object rotation = ship == null ? null : VS2ShipOps.currentRotation(ship);
+      if (!(rotation instanceof org.joml.Quaterniondc q)) return null;
+      double[] normalized = com.yourname.radaraddon.testflight.TestFlightMath.normalizeQuaternion(
+            new double[]{q.x(), q.y(), q.z(), q.w()});
+      return normalized == null ? null : new org.joml.Quaterniond(normalized[0], normalized[1], normalized[2], normalized[3]);
+   }
+
+   /** Seated test pilot: velocity in world m/s, fixed body-to-world attitude, optional world hover anchor. */
+   public static boolean testFlight(@Nullable Object ship, long token, Vec3 velocity,
+         org.joml.Quaterniondc attitude, @Nullable Vec3 holdPosition) {
+      long id = shipId(ship);
+      if (ship == null || id <= 0 || token <= 0 || isStaticHeld(id) || cruiseStepsPerSecond(ship) >= 0) return false;
+      if (!wake(ship) || isStaticNow(ship)) return false;
+      VsTestFlightInducer controller = VsTestFlightInducer.getOrCreate(ship);
+      return controller != null && controller.command(id, token, velocity, attitude, holdPosition);
+   }
+
+   /** Only the matching session may release its controller; never clears another rider's newer lease. */
+   public static boolean testFlightStop(@Nullable Object ship, long token) {
+      VsTestFlightInducer controller = VsTestFlightInducer.peek(ship);
+      return controller != null && controller.stop(token);
+   }
+
+   /** Physics-thread-safe, bounded-lifetime check used by the opt-in ControlCraft compatibility gate. */
+   public static boolean testFlightActive(long shipId) { return VsTestFlightInducer.active(shipId); }
+
+   public static String testFlightError(@Nullable Object ship, long token) {
+      long id = shipId(ship);
+      if (ship == null || id <= 0) return "未找到已加载的 VS 船体";
+      if (isStaticHeld(id) || isStaticNow(ship)) return "船体被固定，请先解除固定或运动学控制";
+      if (cruiseStepsPerSecond(ship) >= 0) return "此船正在定向巡航，请先执行 /radar_cruise stop";
+      VsTestFlightInducer controller = VsTestFlightInducer.peek(ship);
+      return controller == null ? "无法连接 VS 测试控制器" : controller.error(token);
+   }
+
+   /** Server stop / world switch: no test lease or native-control suppression survives. */
+   public static void clearTestFlights() { VsTestFlightInducer.clear(); }
 
    /**
     * TURRET-P5: the share of an active turret's weight said under `key` (a ring's or a trunnion's position as a long) weighs
