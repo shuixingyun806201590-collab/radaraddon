@@ -36,6 +36,15 @@ public class RadarMixinPlugin implements IMixinConfigPlugin {
             String resource = "loaderCommon/forge/com/seibel/distanthorizons/common/wrappers/worldGeneration/mimicObject/DhLitWorldGenRegion.class";
             return matchesResource(resource, "1f3519edfb9fb334980694b52f653732a6d459f5dbca9acd1915283f0d7454d8");
         }
+        if (mixinClassName.endsWith(".MixinXaeroUploadBenchmark")
+                || mixinClassName.endsWith(".MixinXaeroTextureUploader")) {
+            // Both halves require the inspected WorldMap 1.38.8 bytecode; unknown versions keep their own timing.
+            return !Boolean.getBoolean("radar.perf.disableAsyncMapUpload")
+                    && matchesResource("xaero/map/graphics/TextureUploader.class",
+                    "da65a87cf2881ece8147bd12caaf6e92b08b60ba2f8a62f45421f1ca15df3b7a")
+                    && matchesResource("xaero/map/graphics/TextureUploadBenchmark.class",
+                    "c8079e1e10aa6c3ddbffc5d9b6059018121c599a7b33de4b30038c75fce43904");
+        }
         if (mixinClassName.endsWith(".MixinXaeroEmptyMapPage")) {
             return resourcePresent("com/llamalad7/mixinextras/injector/ModifyExpressionValue.class")
                     && matchesResource(targetClassName.replace('.', '/') + ".class",

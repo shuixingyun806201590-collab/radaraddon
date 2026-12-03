@@ -206,3 +206,8 @@ R6完整reobf/seal 2m48s成功；33b5f00f908a、dirty=false，SHA e92e91d31b7d7f
 140728正常END2400tick、2508采样帧。35次栈尝试，0丢弃、0超过5ms，最慢抓栈0.4375ms；11次在Xaero WorldMap1.38.8 TextureUploader.uploadTextures:118的glFinish，23次在DhGroundMesh.drawOwnedTiers:1174的glDrawElements，1次在原粒子drawElements。按同System.nanoTime对齐采样窗口的20个>50ms帧，3个对应Xaero glFinish，17个对应网格drawElements，全部有栈见证。不能把native draw栈直接解释为Java遍历慢或显卡故障。
 实际包javap确认：TextureUploader在未完成上传类型测速时，批前glFinish，再pre/run/post；TextureUploadBenchmark.post又glFinish再计时累加，finish后才不再阻塞测速。下一步可替换为有界异步GPU时间戳测量，保留实际上传、完成状态/预算以及失败回退；尚未写这处修复。OpenGL同步语义来源 https://wikis.khronos.org/opengl/Implicit_Synchronization 。
 本轮新增UTC/nano锚点：采样首尾54秒内未记录Allocation Stall，53个安全点total最大3.1042ms、合计11.7653ms（非所有线程同时停顿时间）。先前R6两轮的启动资源加载有分配等待，但结束于JVM约42秒；不能移用为本次游戏中卡顿根因。证据rain-stacks-r6。台架正常退出、正式B7FC未动；天气整体/专服/声音听感仍未验收。
+
+### R7 地图上传异步测速候选
+本阶段 owner 仍为本工作区 Codex；范围仅 client/perf/MapUpload*、NativeMapUploadQueries、mixin/xaero 两个测速 Mixin、RadarMixinPlugin 配对哈希门控和注册。实际 WorldMap 1.38.8 的七类目标是 512/512/512/256/256/256/256。保留 request.run、回池、原默认/上限预算，不改地图内容和更新频率。
+替换测速同步等待为16对时间戳、最多4个活动实例；只在 uploadTextures HEAD 收割已就绪的两个端点，不能在循环中间改变 finished 使 pre/post 失配。队列满只漏采样，不漏上传、不伪造完成；成本取提交CPU时间+GPU区间，可能重叠所以偏保守，原预算上限仍生效。完成/退出释放查询，重进可恢复；未知字节码/不支持/异常回原逻辑，系统属性 radar.perf.disableAsyncMapUpload 可完整回退。外部 Mixin 只用 Object/MethodHandle 跨自身实现边界。
+针对性107项状态检查和NVIDIA真实GL1111项通过：未就绪不读取、只一个端点就绪不读取、类型目标不超采、队列/实例上限、退出遗弃在途样本、重进、异线程拒绝、查询与删除异常回退、真实上传像素完全保留、删除在途时间戳GL错误0。原14xx抓栈只证明一部分慢帧在强制测速，尚不能承诺整体low收益；完整构建、Mixin实机应用和同场景结果待验。证据 map-timer-r7。正式包未替换。

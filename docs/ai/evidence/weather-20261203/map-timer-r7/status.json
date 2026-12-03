@@ -1,0 +1,16 @@
+{
+  "scope": "Xaero WorldMap 1.38.8 upload calibration only",
+  "checks": {
+    "state": 107,
+    "native_gpu": 1111
+  },
+  "capacity_pairs": 16,
+  "max_live_states": 4,
+  "supported_class_sha256": {
+    "TextureUploader": "da65a87cf2881ece8147bd12caaf6e92b08b60ba2f8a62f45421f1ca15df3b7a",
+    "TextureUploadBenchmark": "c8079e1e10aa6c3ddbffc5d9b6059018121c599a7b33de4b30038c75fce43904"
+  },
+  "real_game": "NOT_RUN",
+  "performance": "NOT_RUN",
+  "deployed": false
+}

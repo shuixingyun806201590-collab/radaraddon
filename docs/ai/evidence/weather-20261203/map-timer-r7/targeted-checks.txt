@@ -1,0 +1,27 @@
+[RadarAddon] asynchronous map upload calibration active (16 slots)
+[RadarAddon] map upload calibration released samples=14 deferred=4
+[RadarAddon] asynchronous map upload calibration active (16 slots)
+[RadarAddon] map upload calibration released samples=0 deferred=0
+[RadarAddon] asynchronous map upload calibration active (16 slots)
+[RadarAddon] map upload calibration released samples=1 deferred=0
+[RadarAddon] asynchronous map upload calibration active (16 slots)
+[RadarAddon] asynchronous map upload calibration active (16 slots)
+[RadarAddon] asynchronous map upload calibration active (16 slots)
+[RadarAddon] asynchronous map upload calibration active (16 slots)
+[RadarAddon] map upload calibration released samples=0 deferred=0
+[RadarAddon] map upload calibration released samples=0 deferred=0
+[RadarAddon] map upload calibration released samples=0 deferred=0
+[RadarAddon] map upload calibration released samples=0 deferred=0
+[RadarAddon] asynchronous map upload calibration active (16 slots)
+[RadarAddon] map upload calibration released samples=0 deferred=0
+[RadarAddon] asynchronous map upload calibration active (16 slots)
+[RadarAddon] map upload calibration released samples=0 deferred=0
+PASS 107 map calibration state checks
+[RadarAddon] map upload calibration fallback: java.lang.IllegalStateException: injected timestamp failure
+[RadarAddon] map timestamp release failed: java.lang.IllegalStateException: injected deletion failure
+
+[RadarAddon] asynchronous map upload calibration active (16 slots)
+[RadarAddon] map upload calibration released samples=28 deferred=0
+[RadarAddon] asynchronous map upload calibration active (16 slots)
+[RadarAddon] map upload calibration released samples=0 deferred=0
+PASS 1111 native map query checks; NVIDIA GeForce RTX 5060 Laptop GPU/PCIe/SSE2

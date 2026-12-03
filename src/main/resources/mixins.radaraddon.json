@@ -195,6 +195,8 @@
         "client.MixinCumulusVanillaClouds",
         "client.MixinRegionalPrecipitation",
         "xaero.MixinXaeroEmptyMapPage",
+    "xaero.MixinXaeroUploadBenchmark",
+    "xaero.MixinXaeroTextureUploader",
         "dh.MixinDhOptifinePresence",
         "dh.MixinDhTerrainOwnership",
         "dh.MixinDhOpaqueFootprint",
