@@ -1,11 +1,12 @@
 # AR-U1 机载雷达可靠性、退化航迹、蓝宝石-23与N001
 
-- 状态：源码实现与离线验证完成，远端交付中；完整构建和游戏运行待验。用户直接要求本会话实现，覆盖旧分工建议。
+- 状态：源码实现与离线验证完成，已推送并经远端95文件核验；PR #18交付整合。完整构建和游戏运行待验。用户直接要求本会话实现，覆盖旧分工建议。
 - 来源：用户报告 AESA 经常看不到敌人；2026-12-03 要求受干扰/诱饵/丢失/弱回波目标框闪烁、落后、停留，其他按前述诊断建议修改；追加已确认尺寸的 Sapfir-23 V1.2 模型接入，参数由本会话决定。
 - 后续用户明确“再看看，还提交了N001”：在同一授权实现中追加N001 V1.0，保留已完成的Sapfir与AESA可靠性工作。
 - 执行：GPT 本会话；并行：航迹纯规则、客户端观测显示、Sapfir 资源接入。审查：独立子任务交叉审查，主任务核对生产接线。
-- 基线：integrate-20261014@c22af195df7057c101ba764daa1e101fa82dceb8；分支 feat/airborne-reliability-sapfir23-20261203。
-- 源码提交：推送后以独立证据提交回填。构建：本环境完成 Java 行为/网络边界回归；完整 Forge/reobf/seal 与既定 Windows 部署须在具备本机依赖的环境执行，未代称完成。
+- 开发基线：integrate-20261014@c22af195df7057c101ba764daa1e101fa82dceb8；交付/合并基线：integrate-20261014@79cd1308a57e32e3a4251cf77337ae743fbe3d4e。新增上游提交只有美术及交接，游戏源码未变。
+- 源码提交：feat/airborne-reliability-sapfir23-20261203@ac36b9ad8b615510cab418c6cdea260274b21673；[PR #18](https://github.com/shuixingyun806201590-collab/radaraddon/pull/18)。本次证据回填仅改文档，不改已验证的生产代码。
+- 构建负责人：按项目既定发布流程，由具备D:/5及本机依赖的Windows构建会话执行。本会话负责源码与Java行为/网络边界离线验证，无法访问该环境；完整Forge/reobf/seal与既定部署未执行。
 - 技术索引已查：无对应现成专卡；遵守网络容量、顶层类、只读已加载实体、观测不得用隐蔽实时坐标补点等约束。
 - 文件范围：root 管机载 BE/协议/接线验证与交付；kernel 子任务管 Track/Quality/Profile、ScanContext/Raster/Schedule、ScanOps/内核 trace、完整包回归；UI 子任务管机载客户端显示/选择/缓存及诊断命令；Sapfir 子任务管新增块/BE/原生 BB renderer、注册行/资源。共享文件仅改本任务所需行。
 
@@ -58,7 +59,7 @@
 
 ## 5 自检
 
-- [ ] GitHub提交与远端复核待回填。
+- [x] GitHub源码提交ac36b9ad8b615510cab418c6cdea260274b21673已推；独立审查逐个远端blob核对95/95一致，2张PNG包括在内，0错误/0差异；清单及父树证据见下文。
 - [x] Java行为、网络边界、资源校验实际执行；见下表及tools/ai/airborne_reliability_regression。
 - [x] 独立交叉审查完成，本次发现的ready误报、重访宽限、ESM续龄、三处显示/点选投影差异均已修正。
 - [ ] 完整Forge编译/reobf/seal：未运行，当前环境无完整checkout/libs/Windows目标。
@@ -84,7 +85,7 @@
 
 ## 6 结果
 
-已完成原始资产接入、独立型号性能、扫描调度、观测退化、HUD/PPI/点选、网络观测元数据及主动诊断。只上传本任务增量；远端当前HEAD重取和文件树校验见最终证据提交。资源源档仍在art/sapfir23/v1.2与art/n001/v1.0，不修改美术作者交付。
+已完成原始资产接入、独立型号性能、扫描调度、观测退化、HUD/PPI/点选、网络观测元数据及主动诊断。只上传本任务95文件增量；远端compare相对79cd恰好95文件，无额外、缺失或删除。固定源码清单见[source-manifest.json](../evidence/ar-u1-20261203/source-manifest.json)，其中哈希对应ac36源码提交，后续任务卡证据回填不改变该源码快照。资源源档仍在art/sapfir23/v1.2与art/n001/v1.0；整个art根树与父提交一致，包含同期新增Zhuk-ME，不修改美术作者交付。
 
 操作：安装/绑定“蓝宝石-23机载雷达”或“N001倒卡雷达”至机载控制台；控制台显示实际型号/就绪/搜索硬上限。恢复搜索按钮同时恢复服务端TWS/AUTO/本型号默认空域并清理客户端显示筛选。FCR远端画面未知来源型号时显示WSO DATA，不猜型号。诊断为OP2 `/radar_airborne trace <id>`，20秒、每秒一条、`status/off`；客户端 `/radar_contact x y z id` 只读已收到的画面。
 
@@ -96,4 +97,8 @@
 
 ## 8 审查
 
-kernel/UI/Sapfir子任务交叉检查了对方的BE主链与显示投影，root实际复跑生产Track/Kernel/Wire/完整Packet/资源/适配器与BE方法探针。已核实并修正：非扫描tick不能仅因有天线就覆盖crew/feed失效；mixed切换同步已有槽宽限但不续龄；断天线立刻COAST/FROZEN；真实发送wire后再记录trace；FCR先筛有效目标再cap48防止null编码崩溃。原始模型字节与运行派生确认，未改共享BBMesh。待源码推送后补远端提交一致性，完整构建/实机仍不在本次通过范围内。
+kernel/UI/Sapfir子任务交叉检查了对方的BE主链与显示投影，root实际复跑生产Track/Kernel/Wire/完整Packet/资源/适配器与BE方法探针。已核实并修正：非扫描tick不能仅因有天线就覆盖crew/feed失效；mixed切换同步已有槽宽限但不续龄；断天线立刻COAST/FROZEN；真实发送wire后再记录trace；FCR先筛有效目标再cap48防止null编码崩溃。原始模型字节与运行派生确认，未改共享BBMesh。
+
+逐项结论：验收1–3源码与离线行为完成（track/kernel）；4–6源码与离线适配/接线完成（ui/contact_adapter/raster/server_glue），真实GPU及实飞待验；7主/FCR真实编解码离线完成（wire/packet），真实双端联机待验；8和12资产/注册/参数及Windows换行离线完成（sapfir/n001），游戏加载摆放待验；9诊断边界离线完成（diagnostics/kernel/server_glue），实机指令待验；10完成，真实c22旧生产Track类4个反例确实失败、新类通过；11未做，完整保留运行待验清单。没有把运行验收写成离线PASS。
+
+独立远端核验：源码提交ac36唯一父提交79cd，树83acb36b83e60bd370da26755e4f4cc03ef27647；95/95远端blob与本地固定清单一致，0读取错误、0差异。整个art根树81de1773614d74517e5d6b3fa95cd4b4cc4471b3和.gitignore与父提交一致；交接去掉唯一AR-U1新增行即等于父提交。[完整远端记录](../evidence/ar-u1-20261203/remote-verification.json)由独立审查子任务只读取得。PR #18只带本任务增量，完整构建/实机仍不在本次通过范围内。
