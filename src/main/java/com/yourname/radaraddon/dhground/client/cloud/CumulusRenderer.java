@@ -159,6 +159,7 @@ public final class CumulusRenderer {
                 resolve.integer("Fresh", 2); resolve.integer("FreshMeta", 3);
                 resolve.integer("History", 4); resolve.integer("HistoryMeta", 5);
                 resolve.integer("HistoryValid", validHistory ? 1 : 0);
+                resolve.scalar("WeatherHistoryRetain", CloudWeatherUniforms.historyRetain(gameTime,partialTick));
                 resolve.pair("SampleOffset", phase & 1, phase >> 1);
                 resolve.matrix("InverseView", INVERSE_VIEW);
                 resolve.matrix("PreviousViewProjection", PREVIOUS);
@@ -234,6 +235,7 @@ public final class CumulusRenderer {
         bindTexture(5, GL_TEXTURE_3D, shape);
         shader.integer("Noise", 4); shader.integer("Shape", 5);
         shader.integer("SunSamples", 5);
+        CloudWeatherUniforms.bind(shader,camera,gameTime,partialTick);
         shader.matrix("InverseView", INVERSE_VIEW);
         // Horizontal density coordinates are camera-relative. Each periodic field
         // receives its world/wind phase in double precision before the float upload;

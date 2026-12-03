@@ -1,0 +1,17 @@
+{
+  "checks": 16906,
+  "failed_checks": 0,
+  "groups": {
+    "exact_absolute_rational_reference": 2860,
+    "periodicity_and_boundary_continuity": 154,
+    "accurate_tick_delta_and_long_limits": 28,
+    "subframe_motion_matches_real_clock": 4340,
+    "original_formula_counterexamples": 9,
+    "invalid_input_contract": 14,
+    "actual_renderer_uniform_uploads": 4466,
+    "actual_renderer_recovery_routing": 4565,
+    "actual_renderer_cut_boundaries_and_commit": 466,
+    "renderer_routing_text_checks": 4
+  },
+  "scope": "real helper plus verbatim volumeInputs/windPhase and AFTER_LEVEL try body compiled as Java 17 with recorded external calls; no full renderer, Forge build, event ordering, matrix accuracy, or game performance claim"
+}

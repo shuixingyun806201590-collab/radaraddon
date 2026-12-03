@@ -79,6 +79,7 @@ bool readHistory(vec2 at, float expected, float clearRange, out vec4 value, out 
     return true;
 }
 
+uniform float WeatherHistoryRetain = 1.0;
 void main() {
     vec3 eyeRay = cloudEyeRay(uv);
     vec3 ray = normalize(mat3(InverseView) * eyeRay);
@@ -175,7 +176,7 @@ void main() {
     // history. A selected ray provides the fresh colour/depth evidence to clamp.
     if (selected)
         old = clamp(old, max(vec4(0.0), lo - 0.025), min(vec4(1.0), hi + 0.025));
-    float retain = (selected ? 0.75 : 1.0) * oldMeta.w;
+    float retain = (selected ? 0.75 * WeatherHistoryRetain : 1.0) * oldMeta.w;
     cloud = mix(measured, old, retain);
     // Transparent fallback carries no cloud at its scene distance. Lower history
     // confidence fades colour, not the depth of the cloud that still contributes.

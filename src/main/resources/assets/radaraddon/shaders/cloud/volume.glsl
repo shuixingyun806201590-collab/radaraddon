@@ -6,6 +6,7 @@ uniform float SeaLevel, WeatherEvolution;
 uniform vec2 WeatherPhase, PatchLargePhase, PatchSmallPhase;
 uniform vec2 BodyPhase, StormBodyPhase, DetailPhase, StormDetailPhase;
 uniform int SunSamples;
+#include "disturbance.glsl"
 const vec3 WIND = vec3(6.0, 0.0, 1.8);
 
 vec4 smoothNoise(vec3 p) {
@@ -73,7 +74,7 @@ float density(vec3 p, vec4 weather, bool detail) {
         float mist = humid * 0.085 * smoothstep(0.0, 0.12, fh) * (1.0 - smoothstep(0.25, 1.0, fh));
         d = max(d, mist);
     }
-    return clamp(d, 0.0, 1.0);
+    return clamp(d * impulseAt(p).x, 0.0, 1.0);
 }
 float phase(float cosine, float g) {
     return (1.0 - g*g) / pow(1.0 + g*g - 2.0*g*cosine, 1.5);
@@ -97,6 +98,7 @@ vec3 cloudLighting(vec3 point, vec4 weather, float d, float scatter, float dista
     float powder = mix(0.65, 1.2, 1.0 - exp(-d * 20.0));
     vec3 illumination = ambient + vec3(1.0, 0.97, 0.90) * sunlight * powder;
     vec3 light = CloudLight * pow(1.0 - exp(-illumination * 1.5), vec3(1.0 / 2.2));
+    light += vec3(1.0,0.86,0.66) * impulseAt(point).y;
     return mix(light, SkyLight, 1.0 - exp(-distance * 0.00007));
 }
 // The fallback traces this same volume at the actual display pixel. It never guesses

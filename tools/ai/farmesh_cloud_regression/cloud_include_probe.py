@@ -75,6 +75,7 @@ public final class GL33C {
     public static void glUniform2f(int p,float x,float y){}
     public static void glUniform2i(int p,int x,int y){}
     public static void glUniform3f(int p,float x,float y,float z){}
+    public static void glUniform4f(int p,float x,float y,float z,float w){}
     public static void glUniformMatrix4fv(int p,boolean t,java.nio.FloatBuffer b){}
 }
 """,

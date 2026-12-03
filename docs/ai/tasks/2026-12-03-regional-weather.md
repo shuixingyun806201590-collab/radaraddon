@@ -21,7 +21,7 @@ volume.glsl 的weatherAt已经是随风的区域噪声，但Java没有共同采�
 
 ## 当前阶段
 
-进行中：共享天气场与GPU云演化已接入；距离相关透明特效合成已实现并通过本地编译与数值验证，尚未实机验收。核爆扰动、完整降雨、闪电尚未实现；未实机测性能，不能声称已改善。代码不部署到正式包，待集中完成。
+进行中：共享天气场与GPU云演化已接入；距离相关透明特效合成已实现并通过本地编译与数值验证，尚未实机验收。核爆扰动与有界服务器同步已实现并通过专项检查；完整降雨、闪电尚未实现；未实机测性能，不能声称已改善。代码不部署到正式包，待集中完成。
 
 
 ## 第一阶段实际结果
@@ -57,3 +57,19 @@ volume.glsl 的weatherAt已经是随风的区域噪声，但Java没有共同采�
 技术参考（方法选择依据，不作为本实现通过证据）：
 - Epic Volumetric Fog：https://dev.epicgames.com/documentation/en-us/unreal-engine/volumetric-fog-in-unreal-engine
 - NVIDIA GPU Gems 39：https://developer.nvidia.com/gpugems/gpugems/part-vi-beyond-triangles/chapter-39-volume-rendering-techniques
+
+
+## 第三阶段：服务端统一核爆扰动（本地候选）
+
+- 新通道 `radaraddon:regional_weather` v1，不改主武器通道/DH包布局。握手要求双端同版本；后续正式部署需要服务器与客户端都更新，当前仅本地源码候选。
+- 主世界每维度最多8个天气事件，服务端爆点/出生tick/强度固定，90秒恢复。核爆时本tick合并发送完整快照，平时每100tick校准；登录、重生、换维度同步完整快照。全维度同一有界列表，避免原武器特效4km广播范围造成远方云扰动缺失。服务器重启不持久化这90秒临时演出，已有伤害/地形逻辑不变。
+- `WeatherClientState`等待匹配的客户端维度再接收；换世界/退出清空。云和扰动继续使用原版服务端同步的gameTime，未引入墙钟或逐客户端随机数；网络传输延迟/暂停仍需多人实测确认。
+- GPU和Java共同的扰动函数：快速云内闪光、340m/s扩散的凝结前沿、内部云量下降、55–90秒平滑回填；三维有界，超范围或过期严格恒等。形状/颜色/强度是候选美术参数，未宣称物理模拟或最终观感。
+- 云主体、边缘重算、透明前缀都收到同一组camera-relative事件；没有事件时跳过循环。最多8个事件的循环会增加核爆期间的shader成本，必须在实机单发/多发性能轮量测。前3秒降低新测像素的旧历史权重，避免闪光久拖；没有扩大正常射线步数或强制逐帧全分辨率重算。
+- `compileJava --offline` BUILD SUCCESSFUL，1m11s，146警告（同上）；源码专项3793项通过，覆盖容量、过期、晚加入、古老世界时间、非法数据和编解码。100000次×8事件Java采样分配0字节。协议夹具最大快照414字节（ResourceLocation夹具采用UTF长度；实际Forge编码长度待运行核对）。
+- 真实GL按768个Java输出点验证0..8个事件、年龄/距离边界，最大误差3.49533e-7（阈值2e-5）。本批修改后透明前缀50项、时间输入16906项、include15项通过。不是多人实机或帧率通过证据。
+- 证据：`docs/ai/evidence/weather-20261203/disturbance-test.log`、`disturbance-gpu.json`、`motion-disturbance-summary.json`；工具`test_weather_disturbance.py`与`weather_disturbance_probe.py`。
+
+后续仍需：区域降雨/雪画面和声音、室内/水下/未知区块处理、局部雨的游戏判定、雷暴闪电、更多云型，以及全套实机视觉和同航线性能验收；最终reobf/seal和正式部署尚未做。正式海猴仍为B7FC9A18。此阶段不构成目标完成。
+
+文档检查：本分支现存交接/INDEX超预算及多个历史lesson超5KiB，未清理其他任务；新增核爆云经验独立成短文。此次链接检查无新增错误。

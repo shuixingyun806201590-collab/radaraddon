@@ -1,0 +1,8 @@
+{
+  "checks": 768,
+  "failed": 0,
+  "maximum_error": 3.4953253802427753e-07,
+  "tolerance": 2e-05,
+  "renderer": "llvmpipe (LLVM 20.1.2, 256 bits)",
+  "scope": "production Java / GLSL same shared impulses, 0..8 simultaneous, ages and boundaries; not Minecraft performance or multiplayer acceptance"
+}

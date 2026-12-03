@@ -81,6 +81,7 @@ public final class WeaponSpectacle {
 		if (DEDUPE.size() > 256) {
 			DEDUPE.entrySet().removeIf(e -> tick - e.getValue() > 4L);
 		}
+		if (kind == NUKE) com.yourname.radaraddon.weather.server.RegionalWeatherServer.nuclear(sl, x, y, z, power);
 		double range = rangeOf(kind);
 		double r2 = range * range;
 		Vec3 at = new Vec3(x, y, z);
@@ -112,6 +113,7 @@ public final class WeaponSpectacle {
 	/** 纯演出（火球 + 远距爆音 + 冲击环）：不伤人、不击退、不破块，不去重。战役部件殉爆用。 */
 	public static void visualOnly(ServerLevel sl, double x, double y, double z, byte kind, float power) {
 		if (sl == null || !Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z)) return;
+		if (kind == NUKE) com.yourname.radaraddon.weather.server.RegionalWeatherServer.nuclear(sl, x, y, z, power);
 		double range = rangeOf(kind);
 		Vec3 at = new Vec3(x, y, z);
 		NukeSpectaclePacket pkt = new NukeSpectaclePacket(x, y, z, kind);

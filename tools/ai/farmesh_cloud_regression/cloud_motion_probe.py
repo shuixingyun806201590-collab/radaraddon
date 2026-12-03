@@ -461,6 +461,7 @@ final class Vec3 {
     final double x,y,z;
     Vec3(double x,double y,double z){this.x=x;this.y=y;this.z=z;}
 }
+final class CloudWeatherUniforms {static void bind(CloudProgram s,Vec3 c,long t,double p){}static float historyRetain(long t,double p){return 1;}}
 final class CloudPrefixVolume {static CloudProgram prepare(int w,int h){return null;}static void dispatch(MatrixFixture inverse,int scene){}}
 class CloudProgram {
     final Map<String,Object> uniforms=new LinkedHashMap<>();Object matrix;final String name;
