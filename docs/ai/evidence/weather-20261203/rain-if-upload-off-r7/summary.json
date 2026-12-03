@@ -1,0 +1,20 @@
+{
+  "result": "PERF_FINISHED",
+  "exitCode": 0,
+  "probe": "1d2051e0b52696cf2a44f01f490ea8534210fcfd8b374e221451fd5e7982fda6",
+  "scope": "diagnostic-only one-setting intervention; same D7AFE candidate and buffer/driver probe as 145235",
+  "fastBufferUpload": false,
+  "migrationWarnings": 0,
+  "qualifiedSlowFrames": 0,
+  "originalRainMaxMs": 33.743,
+  "regionalRainMaxMs": 26.474,
+  "vertexUsage": 35044,
+  "controlCallbackObserved": true,
+  "rawSha256": {
+    "console.log": "7c5acb789b8bd42f51605c0e5bfdaf4ca3141c4f27e8ae749619788adc79635e",
+    "latest.log": "cd346c4edd5fe56274d8e3cf8fb3e6b8e0d44ef73200f12c5470b481205fdc91",
+    "bench-gc.log": "39ec076a159ae05dafbd5123d1918ed6a7869cd5d59e3b5522005402ddb35a82",
+    "bench-safepoint.log": "bcf07930b9fdf107dc575664964fda62b9a4982e131937c3550cd66c64508250"
+  },
+  "interpretation": "supports upload-path compatibility as the cause of observed migration stalls; underlying NVIDIA placement policy remains unknown; no uninstrumented FPS acceptance yet"
+}

@@ -89,6 +89,15 @@ def worker(args,run):
 
     for folder in ('config','defaultconfigs','kubejs'):
         if (INSTALL/folder).is_dir():shutil.copytree(INSTALL/folder,game/folder)
+    # Explicit diagnostic-only compatibility A/B. Never edits the installed pack.
+    if os.environ.get('WEATHER_IF_FAST_UPLOAD') is not None:
+        assert os.environ['WEATHER_IF_FAST_UPLOAD'] == 'off'
+        config_path=game/'config/immediatelyfast.json'
+        config=json.loads(config_path.read_text(encoding='utf8'))
+        assert config['fast_buffer_upload'] is True
+        config['fast_buffer_upload']=False
+        config_path.write_text(json.dumps(config,indent=2)+'\n',encoding='utf8')
+        (run/'compatibility-ab.json').write_text(json.dumps({'scope':'disposable game config only','mod':'ImmediatelyFast 1.2.18','fast_buffer_upload':False,'formalPackModified':False},indent=2)+'\n',encoding='utf8')
     spark_config=game/'config/spark/config.json'
     spark=json.loads(spark_config.read_text(encoding='utf8'))
     if args.manual_spark:

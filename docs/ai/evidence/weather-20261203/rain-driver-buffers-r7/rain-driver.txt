@@ -1,0 +1,117 @@
+KHR_debug observational messages, not FPS acceptance; absence in a non-debug context does not disprove driver recompilation.
+contextFlags=1 synchronous=true previousCallback=true messages=23
+DEBUG nano=364024777310400 source=33354 type=33360 id=200312 severity=33387 message=isolated callback control sample
+DEBUG nano=364059954120700 source=33350 type=33360 id=131186 severity=37191 message=Buffer performance warning: Buffer object 612 (bound to GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (0), GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (1), GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (2), GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (3), and GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (5), usage hint is GL_DYNAMIC_DRAW) is being copied/moved from VIDEO memory to HOST memory.
+DRIVER_STACK nano=364059954167500 thread=Render thread captureMs=0.1867
+ at java.base/java.lang.Thread.getStackTrace(Thread.java:2451)
+ at TRANSFORMER/hsebenchprobe@1.0/rainperf.RainDriverWatch.invoke(RainDriverWatch.java:24)
+ at MC-BOOTSTRAP/org.lwjgl.opengl@3.3.1+7/org.lwjgl.opengl.GLDebugMessageCallbackI.callback(GLDebugMessageCallbackI.java:46)
+ at MC-BOOTSTRAP/org.lwjgl.opengl@3.3.1+7/org.lwjgl.opengl.GL11C.nglDrawElements(Native Method)
+ at MC-BOOTSTRAP/org.lwjgl.opengl@3.3.1+7/org.lwjgl.opengl.GL11C.glDrawElements(GL11C.java:543)
+ at TRANSFORMER/minecraft@1.20.1/com.mojang.blaze3d.platform.GlStateManager.redirect$zno000$iris$modify(GlStateManager.java:2335)
+ at TRANSFORMER/minecraft@1.20.1/com.mojang.blaze3d.platform.GlStateManager._drawElements(GlStateManager.java:718)
+ at TRANSFORMER/minecraft@1.20.1/com.mojang.blaze3d.systems.RenderSystem.drawElements(RenderSystem.java:783)
+ at TRANSFORMER/minecraft@1.20.1/com.mojang.blaze3d.vertex.VertexBuffer.m_166882_(VertexBuffer.java:109)
+ at TRANSFORMER/radaraddon@0.1.7.0/com.yourname.radaraddon.dhground.client.DhGroundMesh.drawOwnedTiers(DhGroundMesh.java:1174)
+ at TRANSFORMER/radaraddon@0.1.7.0/com.yourname.radaraddon.dhground.client.DhGroundMesh.drawTiers(DhGroundMesh.java:1113)
+ at TRANSFORMER/radaraddon@0.1.7.0/com.yourname.radaraddon.dhground.client.DhGroundMesh.compositePass(DhGroundMesh.java:1349)
+ at TRANSFORMER/radaraddon@0.1.7.0/com.yourname.radaraddon.dhground.client.DhGroundMesh.render(DhGroundMesh.java:802)
+ at TRANSFORMER/radaraddon@0.1.7.0/com.yourname.radaraddon.dhground.client.DhGroundMesh.onRender(DhGroundMesh.java:757)
+ at TRANSFORMER/radaraddon@0.1.7.0/com.yourname.radaraddon.dhground.client.__DhGroundMesh_onRender_RenderLevelStageEvent.invoke(.dynamic)
+ at MC-BOOTSTRAP/net.minecraftforge.eventbus/net.minecraftforge.eventbus.ASMEventHandler.invoke(ASMEventHandler.java:73)
+ at MC-BOOTSTRAP/net.minecraftforge.eventbus/net.minecraftforge.eventbus.EventBus.post(EventBus.java:315)
+ at MC-BOOTSTRAP/net.minecraftforge.eventbus/net.minecraftforge.eventbus.EventBus.post(EventBus.java:296)
+ at TRANSFORMER/forge@47.3.32/net.minecraftforge.client.ForgeHooksClient.dispatchRenderStage(ForgeHooksClient.java:289)
+ at TRANSFORMER/forge@47.3.32/net.minecraftforge.client.ForgeHooksClient.dispatchRenderStage(ForgeHooksClient.java:297)
+ at TRANSFORMER/minecraft@1.20.1/net.minecraft.client.renderer.LevelRenderer.m_172993_(LevelRenderer.java:20709)
+ at TRANSFORMER/minecraft@1.20.1/net.minecraft.client.renderer.LevelRenderer.m_109599_(LevelRenderer.java:1170)
+
+DEBUG nano=364061651057900 source=33350 type=33360 id=131186 severity=37191 message=Buffer performance warning: Buffer object 450 (bound to GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (0), GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (1), GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (2), GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (3), and GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (5), usage hint is GL_DYNAMIC_DRAW) is being copied/moved from VIDEO memory to HOST memory.
+DRIVER_STACK nano=364061651097000 thread=Render thread captureMs=0.1461
+ at java.base/java.lang.Thread.getStackTrace(Thread.java:2451)
+ at TRANSFORMER/hsebenchprobe@1.0/rainperf.RainDriverWatch.invoke(RainDriverWatch.java:24)
+ at MC-BOOTSTRAP/org.lwjgl.opengl@3.3.1+7/org.lwjgl.opengl.GLDebugMessageCallbackI.callback(GLDebugMessageCallbackI.java:46)
+ at MC-BOOTSTRAP/org.lwjgl.opengl@3.3.1+7/org.lwjgl.opengl.GL11C.nglDrawElements(Native Method)
+ at MC-BOOTSTRAP/org.lwjgl.opengl@3.3.1+7/org.lwjgl.opengl.GL11C.glDrawElements(GL11C.java:543)
+ at TRANSFORMER/minecraft@1.20.1/com.mojang.blaze3d.platform.GlStateManager.redirect$zno000$iris$modify(GlStateManager.java:2335)
+ at TRANSFORMER/minecraft@1.20.1/com.mojang.blaze3d.platform.GlStateManager._drawElements(GlStateManager.java:718)
+ at TRANSFORMER/minecraft@1.20.1/com.mojang.blaze3d.systems.RenderSystem.drawElements(RenderSystem.java:783)
+ at TRANSFORMER/minecraft@1.20.1/com.mojang.blaze3d.vertex.VertexBuffer.m_166882_(VertexBuffer.java:109)
+ at TRANSFORMER/radaraddon@0.1.7.0/com.yourname.radaraddon.dhground.client.DhGroundMesh.drawOwnedTiers(DhGroundMesh.java:1174)
+ at TRANSFORMER/radaraddon@0.1.7.0/com.yourname.radaraddon.dhground.client.DhGroundMesh.drawTiers(DhGroundMesh.java:1113)
+ at TRANSFORMER/radaraddon@0.1.7.0/com.yourname.radaraddon.dhground.client.DhGroundMesh.compositePass(DhGroundMesh.java:1349)
+ at TRANSFORMER/radaraddon@0.1.7.0/com.yourname.radaraddon.dhground.client.DhGroundMesh.render(DhGroundMesh.java:802)
+ at TRANSFORMER/radaraddon@0.1.7.0/com.yourname.radaraddon.dhground.client.DhGroundMesh.onRender(DhGroundMesh.java:757)
+ at TRANSFORMER/radaraddon@0.1.7.0/com.yourname.radaraddon.dhground.client.__DhGroundMesh_onRender_RenderLevelStageEvent.invoke(.dynamic)
+ at MC-BOOTSTRAP/net.minecraftforge.eventbus/net.minecraftforge.eventbus.ASMEventHandler.invoke(ASMEventHandler.java:73)
+ at MC-BOOTSTRAP/net.minecraftforge.eventbus/net.minecraftforge.eventbus.EventBus.post(EventBus.java:315)
+ at MC-BOOTSTRAP/net.minecraftforge.eventbus/net.minecraftforge.eventbus.EventBus.post(EventBus.java:296)
+ at TRANSFORMER/forge@47.3.32/net.minecraftforge.client.ForgeHooksClient.dispatchRenderStage(ForgeHooksClient.java:289)
+ at TRANSFORMER/forge@47.3.32/net.minecraftforge.client.ForgeHooksClient.dispatchRenderStage(ForgeHooksClient.java:297)
+ at TRANSFORMER/minecraft@1.20.1/net.minecraft.client.renderer.LevelRenderer.m_172993_(LevelRenderer.java:20709)
+ at TRANSFORMER/minecraft@1.20.1/net.minecraft.client.renderer.LevelRenderer.m_109599_(LevelRenderer.java:1170)
+
+DEBUG nano=364070065413100 source=33350 type=33360 id=131186 severity=37191 message=Buffer performance warning: Buffer object 523 (bound to GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (0), GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (1), GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (2), GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (3), and GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (5), usage hint is GL_DYNAMIC_DRAW) is being copied/moved from VIDEO memory to HOST memory.
+DRIVER_STACK nano=364070065490800 thread=Render thread captureMs=0.3346
+ at java.base/java.lang.Thread.getStackTrace(Thread.java:2451)
+ at TRANSFORMER/hsebenchprobe@1.0/rainperf.RainDriverWatch.invoke(RainDriverWatch.java:24)
+ at MC-BOOTSTRAP/org.lwjgl.opengl@3.3.1+7/org.lwjgl.opengl.GLDebugMessageCallbackI.callback(GLDebugMessageCallbackI.java:46)
+ at MC-BOOTSTRAP/org.lwjgl.opengl@3.3.1+7/org.lwjgl.opengl.GL11C.nglDrawElements(Native Method)
+ at MC-BOOTSTRAP/org.lwjgl.opengl@3.3.1+7/org.lwjgl.opengl.GL11C.glDrawElements(GL11C.java:543)
+ at TRANSFORMER/minecraft@1.20.1/com.mojang.blaze3d.platform.GlStateManager.redirect$zno000$iris$modify(GlStateManager.java:2335)
+ at TRANSFORMER/minecraft@1.20.1/com.mojang.blaze3d.platform.GlStateManager._drawElements(GlStateManager.java:718)
+ at TRANSFORMER/minecraft@1.20.1/com.mojang.blaze3d.systems.RenderSystem.drawElements(RenderSystem.java:783)
+ at TRANSFORMER/minecraft@1.20.1/com.mojang.blaze3d.vertex.VertexBuffer.m_166882_(VertexBuffer.java:109)
+ at TRANSFORMER/radaraddon@0.1.7.0/com.yourname.radaraddon.dhground.client.DhGroundMesh.drawOwnedTiers(DhGroundMesh.java:1174)
+ at TRANSFORMER/radaraddon@0.1.7.0/com.yourname.radaraddon.dhground.client.DhGroundMesh.drawTiers(DhGroundMesh.java:1113)
+ at TRANSFORMER/radaraddon@0.1.7.0/com.yourname.radaraddon.dhground.client.DhGroundMesh.compositePass(DhGroundMesh.java:1349)
+ at TRANSFORMER/radaraddon@0.1.7.0/com.yourname.radaraddon.dhground.client.DhGroundMesh.render(DhGroundMesh.java:802)
+ at TRANSFORMER/radaraddon@0.1.7.0/com.yourname.radaraddon.dhground.client.DhGroundMesh.onRender(DhGroundMesh.java:757)
+ at TRANSFORMER/radaraddon@0.1.7.0/com.yourname.radaraddon.dhground.client.__DhGroundMesh_onRender_RenderLevelStageEvent.invoke(.dynamic)
+ at MC-BOOTSTRAP/net.minecraftforge.eventbus/net.minecraftforge.eventbus.ASMEventHandler.invoke(ASMEventHandler.java:73)
+ at MC-BOOTSTRAP/net.minecraftforge.eventbus/net.minecraftforge.eventbus.EventBus.post(EventBus.java:315)
+ at MC-BOOTSTRAP/net.minecraftforge.eventbus/net.minecraftforge.eventbus.EventBus.post(EventBus.java:296)
+ at TRANSFORMER/forge@47.3.32/net.minecraftforge.client.ForgeHooksClient.dispatchRenderStage(ForgeHooksClient.java:289)
+ at TRANSFORMER/forge@47.3.32/net.minecraftforge.client.ForgeHooksClient.dispatchRenderStage(ForgeHooksClient.java:297)
+ at TRANSFORMER/minecraft@1.20.1/net.minecraft.client.renderer.LevelRenderer.m_172993_(LevelRenderer.java:20709)
+ at TRANSFORMER/minecraft@1.20.1/net.minecraft.client.renderer.LevelRenderer.m_109599_(LevelRenderer.java:1170)
+
+DEBUG nano=364070171379300 source=33350 type=33360 id=131186 severity=37191 message=Buffer performance warning: Buffer object 751 (bound to GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (0), GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (1), GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (2), GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (3), and GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (5), usage hint is GL_DYNAMIC_DRAW) is being copied/moved from VIDEO memory to HOST memory.
+DRIVER_STACK nano=364070171427500 thread=Render thread captureMs=0.2001
+ at java.base/java.lang.Thread.getStackTrace(Thread.java:2451)
+ at TRANSFORMER/hsebenchprobe@1.0/rainperf.RainDriverWatch.invoke(RainDriverWatch.java:24)
+ at MC-BOOTSTRAP/org.lwjgl.opengl@3.3.1+7/org.lwjgl.opengl.GLDebugMessageCallbackI.callback(GLDebugMessageCallbackI.java:46)
+ at MC-BOOTSTRAP/org.lwjgl.opengl@3.3.1+7/org.lwjgl.opengl.GL11C.nglDrawElements(Native Method)
+ at MC-BOOTSTRAP/org.lwjgl.opengl@3.3.1+7/org.lwjgl.opengl.GL11C.glDrawElements(GL11C.java:543)
+ at TRANSFORMER/minecraft@1.20.1/com.mojang.blaze3d.platform.GlStateManager.redirect$zno000$iris$modify(GlStateManager.java:2335)
+ at TRANSFORMER/minecraft@1.20.1/com.mojang.blaze3d.platform.GlStateManager._drawElements(GlStateManager.java:718)
+ at TRANSFORMER/minecraft@1.20.1/com.mojang.blaze3d.systems.RenderSystem.drawElements(RenderSystem.java:783)
+ at TRANSFORMER/minecraft@1.20.1/com.mojang.blaze3d.vertex.VertexBuffer.m_166882_(VertexBuffer.java:109)
+ at TRANSFORMER/radaraddon@0.1.7.0/com.yourname.radaraddon.dhground.client.DhGroundMesh.drawOwnedTiers(DhGroundMesh.java:1174)
+ at TRANSFORMER/radaraddon@0.1.7.0/com.yourname.radaraddon.dhground.client.DhGroundMesh.drawTiers(DhGroundMesh.java:1113)
+ at TRANSFORMER/radaraddon@0.1.7.0/com.yourname.radaraddon.dhground.client.DhGroundMesh.compositePass(DhGroundMesh.java:1349)
+ at TRANSFORMER/radaraddon@0.1.7.0/com.yourname.radaraddon.dhground.client.DhGroundMesh.render(DhGroundMesh.java:802)
+ at TRANSFORMER/radaraddon@0.1.7.0/com.yourname.radaraddon.dhground.client.DhGroundMesh.onRender(DhGroundMesh.java:757)
+ at TRANSFORMER/radaraddon@0.1.7.0/com.yourname.radaraddon.dhground.client.__DhGroundMesh_onRender_RenderLevelStageEvent.invoke(.dynamic)
+ at MC-BOOTSTRAP/net.minecraftforge.eventbus/net.minecraftforge.eventbus.ASMEventHandler.invoke(ASMEventHandler.java:73)
+ at MC-BOOTSTRAP/net.minecraftforge.eventbus/net.minecraftforge.eventbus.EventBus.post(EventBus.java:315)
+ at MC-BOOTSTRAP/net.minecraftforge.eventbus/net.minecraftforge.eventbus.EventBus.post(EventBus.java:296)
+ at TRANSFORMER/forge@47.3.32/net.minecraftforge.client.ForgeHooksClient.dispatchRenderStage(ForgeHooksClient.java:289)
+ at TRANSFORMER/forge@47.3.32/net.minecraftforge.client.ForgeHooksClient.dispatchRenderStage(ForgeHooksClient.java:297)
+ at TRANSFORMER/minecraft@1.20.1/net.minecraft.client.renderer.LevelRenderer.m_172993_(LevelRenderer.java:20709)
+ at TRANSFORMER/minecraft@1.20.1/net.minecraft.client.renderer.LevelRenderer.m_109599_(LevelRenderer.java:1170)
+
+DEBUG nano=364070218135300 source=33350 type=33360 id=131186 severity=37191 message=Buffer performance warning: Buffer object 850 (bound to GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (0), GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (1), GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (2), GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (3), and GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (5), usage hint is GL_DYNAMIC_DRAW) is being copied/moved from VIDEO memory to HOST memory.
+DEBUG nano=364071444451300 source=33350 type=33360 id=131186 severity=37191 message=Buffer performance warning: Buffer object 823 (bound to GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (0), GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (1), GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (2), GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (3), and GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (5), usage hint is GL_DYNAMIC_DRAW) is being copied/moved from VIDEO memory to HOST memory.
+DEBUG nano=364075765275500 source=33350 type=33360 id=131186 severity=37191 message=Buffer performance warning: Buffer object 800 (bound to GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (0), GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (1), GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (2), GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (3), and GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (5), usage hint is GL_DYNAMIC_DRAW) is being copied/moved from VIDEO memory to HOST memory.
+DEBUG nano=364077261152100 source=33350 type=33360 id=131186 severity=37191 message=Buffer performance warning: Buffer object 353 (bound to GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (0), GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (1), GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (2), GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (3), and GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (5), usage hint is GL_DYNAMIC_DRAW) is being copied/moved from VIDEO memory to HOST memory.
+DEBUG nano=364077301940300 source=33350 type=33360 id=131186 severity=37191 message=Buffer performance warning: Buffer object 464 (bound to GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (0), GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (1), GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (2), GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (3), and GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (5), usage hint is GL_DYNAMIC_DRAW) is being copied/moved from VIDEO memory to HOST memory.
+DEBUG nano=364077352289200 source=33350 type=33360 id=131186 severity=37191 message=Buffer performance warning: Buffer object 521 (bound to GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (0), GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (1), GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (2), GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (3), and GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (5), usage hint is GL_DYNAMIC_DRAW) is being copied/moved from VIDEO memory to HOST memory.
+DEBUG nano=364077564898700 source=33350 type=33360 id=131186 severity=37191 message=Buffer performance warning: Buffer object 798 (bound to GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (0), GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (1), GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (2), GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (3), and GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (5), usage hint is GL_DYNAMIC_DRAW) is being copied/moved from VIDEO memory to HOST memory.
+DEBUG nano=364077610868600 source=33350 type=33360 id=131186 severity=37191 message=Buffer performance warning: Buffer object 627 (bound to GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (0), GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (1), GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (2), GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (3), and GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (5), usage hint is GL_DYNAMIC_DRAW) is being copied/moved from VIDEO memory to HOST memory.
+DEBUG nano=364078652337800 source=33350 type=33360 id=131186 severity=37191 message=Buffer performance warning: Buffer object 529 (bound to GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (0), GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (1), GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (2), GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (3), and GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (5), usage hint is GL_DYNAMIC_DRAW) is being copied/moved from VIDEO memory to HOST memory.
+DEBUG nano=364081558060000 source=33350 type=33360 id=131186 severity=37191 message=Buffer performance warning: Buffer object 631 (bound to GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (0), GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (1), GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (2), GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (3), and GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (5), usage hint is GL_DYNAMIC_DRAW) is being copied/moved from VIDEO memory to HOST memory.
+DEBUG nano=364081599673300 source=33350 type=33360 id=131186 severity=37191 message=Buffer performance warning: Buffer object 681 (bound to GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (0), GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (1), GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (2), GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (3), and GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (5), usage hint is GL_DYNAMIC_DRAW) is being copied/moved from VIDEO memory to HOST memory.
+DEBUG nano=364084452092000 source=33350 type=33360 id=131186 severity=37191 message=Buffer performance warning: Buffer object 665 (bound to GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (0), GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (1), GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (2), GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (3), and GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (5), usage hint is GL_DYNAMIC_DRAW) is being copied/moved from VIDEO memory to HOST memory.
+DEBUG nano=364085883881100 source=33350 type=33360 id=131186 severity=37191 message=Buffer performance warning: Buffer object 353 (bound to GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (0), GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (1), GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (2), GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (3), and GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (5), usage hint is GL_DYNAMIC_DRAW) is being copied/moved from VIDEO memory to HOST memory.
+DEBUG nano=364087368040500 source=33350 type=33360 id=131186 severity=37191 message=Buffer performance warning: Buffer object 833 (bound to GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (0), GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (1), GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (2), GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (3), and GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING_ARB (5), usage hint is GL_DYNAMIC_DRAW) is being copied/moved from VIDEO memory to HOST memory.

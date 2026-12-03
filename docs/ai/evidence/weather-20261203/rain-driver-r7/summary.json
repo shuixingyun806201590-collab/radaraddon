@@ -1,0 +1,83 @@
+{
+  "result": "PERF_FINISHED",
+  "exitCode": 0,
+  "probe": "02eba7a889aefad7542a95aab862450096c4900969dc15b495e3448fcd988617",
+  "scope": "diagnostic only; GPU time intervals include possible GPU idle",
+  "gpuGroundMaxMs": 4.833952,
+  "driverBufferMigrationEvents": 14,
+  "qualifiedSlowFrames": [
+    {
+      "phase": 1,
+      "wholeMs": 53.864,
+      "migrationBuffers": [
+        351
+      ]
+    },
+    {
+      "phase": 1,
+      "wholeMs": 54.703,
+      "migrationBuffers": [
+        913
+      ]
+    },
+    {
+      "phase": 1,
+      "wholeMs": 52.438,
+      "migrationBuffers": [
+        595
+      ]
+    },
+    {
+      "phase": 1,
+      "wholeMs": 50.393,
+      "migrationBuffers": [
+        667
+      ]
+    },
+    {
+      "phase": 1,
+      "wholeMs": 54.197,
+      "migrationBuffers": [
+        381
+      ]
+    },
+    {
+      "phase": 1,
+      "wholeMs": 57.612,
+      "migrationBuffers": [
+        363
+      ]
+    },
+    {
+      "phase": 1,
+      "wholeMs": 53.206,
+      "migrationBuffers": [
+        411,
+        408,
+        404
+      ]
+    },
+    {
+      "phase": 1,
+      "wholeMs": 52.916,
+      "migrationBuffers": [
+        726,
+        737
+      ]
+    },
+    {
+      "phase": 1,
+      "wholeMs": 53.172,
+      "migrationBuffers": [
+        484
+      ]
+    }
+  ],
+  "rawSha256": {
+    "console.log": "840437c2ca1c2e41beef6ca8164bf30b2d0f1afbd88f1dfbbead20999973877f",
+    "latest.log": "672eb6f5dff2c44addcad43dfe5bdfb8d3cc7799ef445a5a3146625382866a04",
+    "bench-gc.log": "697e4c7292018b61ee2d8468cd039c3570f513f4b6725f0947a5555e6d1d0076",
+    "bench-safepoint.log": "c71331c5557b5d50c934f19c4505c6e12ac7fa8586467d54963182d32598407f"
+  },
+  "unresolved": "buffer ownership and why driver moved VIDEO to HOST; own mesh constructor requests STATIC but messages report DYNAMIC, so do not assume buffers are ours"
+}

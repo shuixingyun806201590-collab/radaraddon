@@ -1,0 +1,42 @@
+{
+  "result": "PERF_FINISHED",
+  "exitCode": 0,
+  "run": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261203-150622-candidate-93527",
+  "candidate": "d7afe29c998a04bed4f74901c2524ec1ed06a933554cc9bdabf16450b11ff85a",
+  "probe": "2fb4e8ae900167d69c15343d3efa1ecdbbc016520deb911d7f769b25b8d24ed5",
+  "frames": 6748,
+  "scope": "same warmed world/weather and R7 candidate; vanilla near rain plus curtain OFF vs regional near rain plus curtain ON; both IF fast_buffer_upload false. No extra stack/GPU/JFR diagnostics; production asynchronous map calibration remains enabled. Not full flight route.",
+  "qualified": true,
+  "regionalLow": [
+    32.14001906438798,
+    35.66215104585201,
+    28.235254256111638
+  ],
+  "regionalOver50": [
+    0,
+    0,
+    1
+  ],
+  "regionalMaxMs": [
+    39.874,
+    29.3583,
+    50.9145
+  ],
+  "vanillaLow": [
+    25.835654236272223,
+    22.235338826135823,
+    29.9401421707651
+  ],
+  "medianLowGainPercent": 24.40180059100141,
+  "medianAverageGainPercent": -0.6942453735679255,
+  "regionalOver33Total": 7,
+  "vanillaOver33Total": 57,
+  "allRegionalLowAtLeast30": false,
+  "deployed": false,
+  "rawSha256": {
+    "console.log": "35408aaa98c52841cc9d877c12a9a46b2a1df581aeba52f6b77f8c39842473f4",
+    "latest.log": "c283561597d4c234c71d3c511e8eb1546860ed1c39c697b4f28fe9ff861c7cb6",
+    "bench-gc.log": "b9a363efe7e28f149add4d1b8570bec9881d04a3606c5a7a880047956140ef34",
+    "bench-safepoint.log": "a472698929e86904c88ee40c206c3d8cdb2cfbd7749737ace268dd931f6c3f4c"
+  }
+}

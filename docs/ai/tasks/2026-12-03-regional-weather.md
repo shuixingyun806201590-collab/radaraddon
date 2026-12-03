@@ -211,3 +211,18 @@ R6完整reobf/seal 2m48s成功；33b5f00f908a、dirty=false，SHA e92e91d31b7d7f
 本阶段 owner 仍为本工作区 Codex；范围仅 client/perf/MapUpload*、NativeMapUploadQueries、mixin/xaero 两个测速 Mixin、RadarMixinPlugin 配对哈希门控和注册。实际 WorldMap 1.38.8 的七类目标是 512/512/512/256/256/256/256。保留 request.run、回池、原默认/上限预算，不改地图内容和更新频率。
 替换测速同步等待为16对时间戳、最多4个活动实例；只在 uploadTextures HEAD 收割已就绪的两个端点，不能在循环中间改变 finished 使 pre/post 失配。队列满只漏采样，不漏上传、不伪造完成；成本取提交CPU时间+GPU区间，可能重叠所以偏保守，原预算上限仍生效。完成/退出释放查询，重进可恢复；未知字节码/不支持/异常回原逻辑，系统属性 radar.perf.disableAsyncMapUpload 可完整回退。外部 Mixin 只用 Object/MethodHandle 跨自身实现边界。
 针对性107项状态检查和NVIDIA真实GL1111项通过：未就绪不读取、只一个端点就绪不读取、类型目标不超采、队列/实例上限、退出遗弃在途样本、重进、异线程拒绝、查询与删除异常回退、真实上传像素完全保留、删除在途时间戳GL错误0。原14xx抓栈只证明一部分慢帧在强制测速，尚不能承诺整体low收益；完整构建、Mixin实机应用和同场景结果待验。证据 map-timer-r7。正式包未替换。
+
+R7完整reobf/seal成功2m48s；2614d5cb538f、dirty=false，封存D7AFE29C998A（candidate-r7.json有完整SHA），CRC/三核/无Work.class通过。143515同一aac7aac9栈探针实机正常PERF_FINISHED、2515帧、退出0，13/DH64/2560×1600保持。stdout（console.log而非latest.log）确认异步测速启用、退出时144真实样本/0队列漏采并释放；无桥接回退。16次栈采样最慢0.3252ms，全部有效；原雨测量窗口0帧>50ms、最大31.775ms，新雨14帧>50ms、最大58.309ms，14帧全部是网格drawElements，Xaero glFinish不再出现。之前同探针R6为3测速+17网格慢帧；两轮有天气阶段和自然时序差异，不能据总数20→14声称30%性能提升。这轮是诊断，不放行整体天气。启动第三方错误以及暖场结束前AsyncParticles负alpha告警原样保留。
+下一步只加隔离探针，收集KHR_debug驱动性能消息和已有各pass异步GPU时间；不改生产包、不重跑已过雨型全套。来源：https://registry.khronos.org/OpenGL/extensions/KHR/KHR_debug.txt ，调试组用于恢复过滤状态；非debug上下文没有驱动消息不能证明没有内部编译。自检首次把push/pop组同ID误计成两个性能消息，导致断言失败；修正只计PERFORMANCE后11项真实GL通过。Shell最初未阻止后续启动，已立即提交正常停止请求；确认仅测试误判且探针代码未变后，在进入采样前撤销尚未执行的停止请求，沿用144352同一实例，避免再启动一轮。实际结果待回收，不把这次自检失败写成产品缺陷。
+
+144352沿用该实例完成正常END、2347帧、退出0。KHR_debug记录15条（1条主动控制样本+14条驱动131186）：缓冲从VIDEO memory搬到HOST memory，usage=DYNAMIC_DRAW；没有本轮shader-recompiled消息，但非debug位上下文不能据缺少日志排除内部编译。9个合格>50ms帧全部同钟匹配这些搬迁消息、且栈在网格drawElements；原雨0、新雨9，后者最长57.612ms。GPU地面pass最大4.833952ms，云步进8.006592、合成6.78448、雨0.038624；查询本身扰动时序，不作FPS验收。自有网格源码构造STATIC，故不能直接说警告里的DYNAMIC缓冲就是本网格，也不能盲改usage常量。下一次诊断集中加所属缓冲ID/真实usage和NVX内存计数来核对所有权，不重复构建生产包。证据rain-driver-r7，源探针快照已存。
+
+145235缓冲所有权诊断正常END2356帧、退出0。18条VIDEO→HOST警告全部命中本网格LIVE/STAGING/POOL的缓冲ID；快照采于段边界/结束，所以POOL归属不等于事发当时归属。前4条同步回调栈直接来自本网格drawElements。每次235个VertexBuffer，总已分配约43.7MB；Java usage=STATIC，实际顶点GL usage=35048，而索引35044。已查当前ImmediatelyFast1.2.18字节码：fast_buffer_upload会用glNamedBufferStorage替代STATIC glBufferData；不可把35048误作本模组源码误写DYNAMIC。NVX可用显存约4.38–4.52GiB，eviction计数17003/evictedKB46163164全程未变。12个>50ms帧=旧雨3、新雨9；旧雨3的栈不属于网格，须另判。证据rain-driver-buffers-r7。
+150007以同D7AFE/同探针再跑一次，只在一次性副本把ImmediatelyFast fast_buffer_upload=false，其余优化、画质和正式配置不动；compatibility-ab.json记录干预。验证上传兼容路径，尚不能提前归因或把关优化当作已验收修复。启动脚本补明确失败退出，避免前轮自检失败后Shell仍启动的控制流问题。
+
+150007关闭隔离副本IF快速上传后正常END2418帧、退出0。同D7AFE/同缓冲与驱动探针：所有本网格顶点实际usage恢复35044，驱动主动控制消息在、VIDEO→HOST警告0；原雨/新雨合格>50ms均0，最长33.743/26.474ms。与145235开启时新雨9帧/61.930ms及18条迁移相比，支持上传路径兼容问题；还未解释NVIDIA内部存储选择，不把一次诊断当正式帧率验收。IF其他优化不变，不减画质，不直接覆盖用户配置。
+150622同封存D7AFE与关闭上传的隔离配置，使用原2fb4e8ae无抓栈/GPU查询探针，一次集中三对ABBAAB旧雨/新雨，等待统计；正式B7FC、原IF=true均不动。本轮不重复构建生产包。
+
+150622无额外抓栈/GPU/JFR诊断三对正常END4800tick、6748帧、退出0；原2fb4e8ae探针、同世界/重复天气时钟，13/DH64/2560×1600未改。六段雨强0.9999998、256雨列、各阶段门控匹配且GL=0。新雨low32.14/35.66/28.24，>50ms0/0/1、最长39.874/29.358/50.9145ms；旧雨low25.84/22.24/29.94，>50ms1/1/0。中位low25.84→32.14（+24.4%），平均47.41→47.08（-0.69%）；>33.333ms总57→7。低帧尾部明显改善、平均未提高，仍2/3达到30，**不能宣布所有场景稳定30或天气最终验收通过**。两侧皆IF上传关闭，属于同轮雨渲染对照；不把和此前不同时间轮次的差异全归于单项开关。证据rain-r7-warmed-if-off。
+正式B7FC/IF=true仍未动，测试客户端正常退出。既定方向保留R7地图异步测速及已验证上传兼容规避；不要再重复已过的雨型/缓冲单测。剩余稀发50.9145ms此轮无栈，未知具体根因；启动GC分配等待早于游戏窗口，不能套用。下一阶段仍需完整航线、实际核武器云前/云中/云后及专服重连；不把固定雨点的三对成绩当完整高速飞行验收。
+技术补充：ARB_buffer_storage表6.3明确BufferStorage的BUFFER_USAGE查询值为DYNAMIC_DRAW；该值本身不是错误或迁移原因。来源https://registry.khronos.org/OpenGL/extensions/ARB/ARB_buffer_storage.txt 。

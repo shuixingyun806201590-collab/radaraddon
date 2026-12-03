@@ -1,0 +1,20 @@
+STABLE_RAIN x=-15000 z=-16500 min600Ticks=1.0 resetGameClock=100000
+COMMAND 0 fill -15008 112 -16508 -14992 129 -16492 minecraft:air
+COMMAND 289 fill -15008 111 -16508 -14992 111 -16492 minecraft:stone
+COMMAND 289 fillbiome -15032 112 -16532 -14968 115 -16468 minecraft:plains
+CLOCK_ANCHOR nano=362994032143800 utcMillis=1796279924688
+TRACE_START [DhGround] frame trace started; fly normally, then /radar_farmesh trace stop
+TRACE_ORIGIN nano=362994036026100
+SERVER_PHASE 0 gameTime=100000
+CLIENT_PHASE 0 new=false viewport=2560x1600
+DRAW phase=0 rainColumns=256 snowColumns=0 wet=true
+RAIN_GATE phase=0 enabled=0 history=false gl=0
+WITNESS phase=0 tick=100120 rain=0.9999998 active=false
+WITNESS phase=0 tick=100497 rain=0.9999998 active=false
+SERVER_PHASE 1 gameTime=100000
+CLIENT_PHASE 1 new=true viewport=2560x1600
+DRAW phase=1 rainColumns=256 snowColumns=0 wet=true
+RAIN_GATE phase=1 enabled=1 history=true gl=0
+WITNESS phase=1 tick=100403 rain=0.9999998 active=true
+END ticks=2400
+TRACE_STOP [DhGround] saved farmesh-flight-1796279987689.txt and farmesh-flight-1796279987689-frames.csv (3297 frames)

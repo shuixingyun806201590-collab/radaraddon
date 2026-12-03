@@ -1,0 +1,126 @@
+{
+  "scope": "Bounded diagnostic stacks; not uninstrumented performance acceptance. Native draw location does not identify GPU/driver cause.",
+  "captureHeader": "Observational stacks; threshold25ms; may perturb timing; a final in-flight capture may be omitted.\nattempts=16 discarded=0 expensive=0 maxCaptureMs=0.3252",
+  "captured": {
+    "particleDrawElements": 1,
+    "meshDrawElements": 15
+  },
+  "qualifiedSlowFrames": 14,
+  "joinedCounts": {
+    "meshDrawElements": 14
+  },
+  "frames": [
+    {
+      "phase": 1,
+      "startMs": 39117.259,
+      "wholeMs": 56.154,
+      "witness": [
+        "meshDrawElements"
+      ]
+    },
+    {
+      "phase": 1,
+      "startMs": 43519.272,
+      "wholeMs": 51.459,
+      "witness": [
+        "meshDrawElements"
+      ]
+    },
+    {
+      "phase": 1,
+      "startMs": 46120.47,
+      "wholeMs": 53.598,
+      "witness": [
+        "meshDrawElements"
+      ]
+    },
+    {
+      "phase": 1,
+      "startMs": 47416.688,
+      "wholeMs": 53.63,
+      "witness": [
+        "meshDrawElements"
+      ]
+    },
+    {
+      "phase": 1,
+      "startMs": 47573.35,
+      "wholeMs": 53.359,
+      "witness": [
+        "meshDrawElements"
+      ]
+    },
+    {
+      "phase": 1,
+      "startMs": 49220.046,
+      "wholeMs": 55.952,
+      "witness": [
+        "meshDrawElements"
+      ]
+    },
+    {
+      "phase": 1,
+      "startMs": 50490.409,
+      "wholeMs": 58.309,
+      "witness": [
+        "meshDrawElements"
+      ]
+    },
+    {
+      "phase": 1,
+      "startMs": 51987.663,
+      "wholeMs": 51.18,
+      "witness": [
+        "meshDrawElements"
+      ]
+    },
+    {
+      "phase": 1,
+      "startMs": 53333.802,
+      "wholeMs": 53.193,
+      "witness": [
+        "meshDrawElements"
+      ]
+    },
+    {
+      "phase": 1,
+      "startMs": 53431.68,
+      "wholeMs": 54.943,
+      "witness": [
+        "meshDrawElements"
+      ]
+    },
+    {
+      "phase": 1,
+      "startMs": 53627.745,
+      "wholeMs": 51.163,
+      "witness": [
+        "meshDrawElements"
+      ]
+    },
+    {
+      "phase": 1,
+      "startMs": 56222.489,
+      "wholeMs": 54.157,
+      "witness": [
+        "meshDrawElements"
+      ]
+    },
+    {
+      "phase": 1,
+      "startMs": 59238.922,
+      "wholeMs": 54.89,
+      "witness": [
+        "meshDrawElements"
+      ]
+    },
+    {
+      "phase": 1,
+      "startMs": 62034.241,
+      "wholeMs": 52.911,
+      "witness": [
+        "meshDrawElements"
+      ]
+    }
+  ]
+}

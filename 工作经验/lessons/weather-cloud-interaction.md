@@ -24,4 +24,4 @@
 - JFR热栈不等于长帧根因：R5的137.05ms帧仅0.505ms用于覆盖扫描，每帧两调用只扫描一次。勿盲目延迟覆盖制造洞。R5远雨幕在对照两侧均开，R6加入门控后须重标比较范围。
 - samplerBuffer与sampler2D须用不同槽，HasFar/CloudPrefixReady=0也不能混用。缓冲更新须验旧排队绘制、绑定恢复、释放重建；NVIDIA71495项和Mesa逐像素等价过，不代表传输等待已减少。
 
-- R6同钟对齐20个>50ms帧：3个Xaero上传测速glFinish，17个网格glDrawElements。native提交等待不等于Java算法慢。Xaero批前/单项后同步用于测速；拟改异步计时，须保留上传/预算，不可伪造结果。证据rain-stacks-r6，未修。
+- R6的20个慢帧：3个地图测速glFinish、17个网格drawElements。R7有界异步时间戳实机144样本，测速等待消失；仍14个网格慢帧，不能宣称整体达标。收割只在上传循环前，避免finished中途改变破坏pre/post配对；保留上传/预算、就绪检查和退出释放。见map-timer-r7；后续[上传兼容卡顿](weather-buffer-upload-compat.md)。

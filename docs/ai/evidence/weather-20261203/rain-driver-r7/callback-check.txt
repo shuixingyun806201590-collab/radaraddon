@@ -1,0 +1,6 @@
+PASS 11 native diagnostic callback checks
+KHR_debug observational messages, not FPS acceptance; absence in a non-debug context does not disprove driver recompilation.
+contextFlags=0 synchronous=true previousCallback=true messages=2
+DEBUG nano=363368522986800 source=33354 type=33360 id=200312 severity=33387 message=isolated callback control sample
+DEBUG nano=363368535051200 source=33354 type=33360 id=200313 severity=37191 message=native diagnostic check
+

@@ -1,0 +1,3 @@
+KHR_debug observational messages, not FPS acceptance; absence in a non-debug context does not disprove driver recompilation.
+contextFlags=1 synchronous=true previousCallback=true messages=1
+DEBUG nano=364487895754500 source=33354 type=33360 id=200312 severity=33387 message=isolated callback control sample

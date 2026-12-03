@@ -1,0 +1,87 @@
+{
+  "scope": "Bounded diagnostic stacks; not uninstrumented performance acceptance. Native draw location does not identify GPU/driver cause.",
+  "captureHeader": "Observational stacks; threshold25ms; may perturb timing; a final in-flight capture may be omitted.\nattempts=15 discarded=2 expensive=0 maxCaptureMs=2.1302",
+  "captured": {
+    "particleDrawElements": 1,
+    "meshDrawElements": 11,
+    "other": 1
+  },
+  "qualifiedSlowFrames": 9,
+  "joinedCounts": {
+    "meshDrawElements": 9
+  },
+  "frames": [
+    {
+      "phase": 1,
+      "startMs": 44345.063,
+      "wholeMs": 53.864,
+      "witness": [
+        "meshDrawElements"
+      ]
+    },
+    {
+      "phase": 1,
+      "startMs": 45454.061,
+      "wholeMs": 54.703,
+      "witness": [
+        "meshDrawElements"
+      ]
+    },
+    {
+      "phase": 1,
+      "startMs": 45755.822,
+      "wholeMs": 52.438,
+      "witness": [
+        "meshDrawElements"
+      ]
+    },
+    {
+      "phase": 1,
+      "startMs": 47147.54,
+      "wholeMs": 50.393,
+      "witness": [
+        "meshDrawElements"
+      ]
+    },
+    {
+      "phase": 1,
+      "startMs": 48373.19,
+      "wholeMs": 54.197,
+      "witness": [
+        "meshDrawElements"
+      ]
+    },
+    {
+      "phase": 1,
+      "startMs": 49646.654,
+      "wholeMs": 57.612,
+      "witness": [
+        "meshDrawElements"
+      ]
+    },
+    {
+      "phase": 1,
+      "startMs": 51055.851,
+      "wholeMs": 53.206,
+      "witness": [
+        "meshDrawElements"
+      ]
+    },
+    {
+      "phase": 1,
+      "startMs": 52458.001,
+      "wholeMs": 52.916,
+      "witness": [
+        "meshDrawElements"
+      ]
+    },
+    {
+      "phase": 1,
+      "startMs": 54240.715,
+      "wholeMs": 53.172,
+      "witness": [
+        "meshDrawElements"
+      ]
+    }
+  ]
+}

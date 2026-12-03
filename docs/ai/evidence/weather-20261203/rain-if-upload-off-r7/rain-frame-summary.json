@@ -1,0 +1,23 @@
+{
+  "scope": "diagnostic event stage observations, not performance acceptance or exact vanilla method boundaries; flip/poll overlap tail intervals; latest server tick is not a causally matched server span; CPU timers may be coarse",
+  "trace": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261203-150007-candidate-8f6db\\game\\farmesh-flight-1796281481574-frames.csv",
+  "originNano": 364487906269000,
+  "excluded": "warmup/boundary-overlapping rows, plus production recorder excludes gaps>=2sec",
+  "phases": {
+    "0": {
+      "frames": 1225,
+      "maxMs": 33.743,
+      "over50ms": 0,
+      "flipMaxMs": 14.327,
+      "pollMaxMs": 0.858
+    },
+    "1": {
+      "frames": 1191,
+      "maxMs": 26.474,
+      "over50ms": 0,
+      "flipMaxMs": 16.001,
+      "pollMaxMs": 0.854
+    }
+  },
+  "over50ms": []
+}

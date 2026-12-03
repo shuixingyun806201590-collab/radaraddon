@@ -1,0 +1,198 @@
+{
+  "result": "PERF_FINISHED",
+  "exitCode": 0,
+  "probe": "1d2051e0b52696cf2a44f01f490ea8534210fcfd8b374e221451fd5e7982fda6",
+  "scope": "diagnostic only; ownership snapshots are boundary/final not event-time; record moved pool/live membership as observed later",
+  "events": [
+    {
+      "nano": 364059954120700,
+      "buffer": 612,
+      "observedOwner": "LIVE:0"
+    },
+    {
+      "nano": 364061651057900,
+      "buffer": 450,
+      "observedOwner": "POOL"
+    },
+    {
+      "nano": 364070065413100,
+      "buffer": 523,
+      "observedOwner": "STAGING:1"
+    },
+    {
+      "nano": 364070171379300,
+      "buffer": 751,
+      "observedOwner": "LIVE:1"
+    },
+    {
+      "nano": 364070218135300,
+      "buffer": 850,
+      "observedOwner": "POOL"
+    },
+    {
+      "nano": 364071444451300,
+      "buffer": 823,
+      "observedOwner": "LIVE:1"
+    },
+    {
+      "nano": 364075765275500,
+      "buffer": 800,
+      "observedOwner": "POOL"
+    },
+    {
+      "nano": 364077261152100,
+      "buffer": 353,
+      "observedOwner": "LIVE:1"
+    },
+    {
+      "nano": 364077301940300,
+      "buffer": 464,
+      "observedOwner": "POOL"
+    },
+    {
+      "nano": 364077352289200,
+      "buffer": 521,
+      "observedOwner": "LIVE:1"
+    },
+    {
+      "nano": 364077564898700,
+      "buffer": 798,
+      "observedOwner": "POOL"
+    },
+    {
+      "nano": 364077610868600,
+      "buffer": 627,
+      "observedOwner": "POOL"
+    },
+    {
+      "nano": 364078652337800,
+      "buffer": 529,
+      "observedOwner": "POOL"
+    },
+    {
+      "nano": 364081558060000,
+      "buffer": 631,
+      "observedOwner": "POOL"
+    },
+    {
+      "nano": 364081599673300,
+      "buffer": 681,
+      "observedOwner": "LIVE:1"
+    },
+    {
+      "nano": 364084452092000,
+      "buffer": 665,
+      "observedOwner": "LIVE:1"
+    },
+    {
+      "nano": 364085883881100,
+      "buffer": 353,
+      "observedOwner": "LIVE:1"
+    },
+    {
+      "nano": 364087368040500,
+      "buffer": 833,
+      "observedOwner": "LIVE:1"
+    }
+  ],
+  "qualifiedSlowFrames": [
+    {
+      "phase": 0,
+      "wholeMs": 51.537,
+      "migrationBuffers": []
+    },
+    {
+      "phase": 0,
+      "wholeMs": 52.042,
+      "migrationBuffers": []
+    },
+    {
+      "phase": 0,
+      "wholeMs": 57.96,
+      "migrationBuffers": []
+    },
+    {
+      "phase": 1,
+      "wholeMs": 57.519,
+      "migrationBuffers": [
+        523
+      ]
+    },
+    {
+      "phase": 1,
+      "wholeMs": 61.93,
+      "migrationBuffers": [
+        751,
+        850
+      ]
+    },
+    {
+      "phase": 1,
+      "wholeMs": 52.128,
+      "migrationBuffers": [
+        823
+      ]
+    },
+    {
+      "phase": 1,
+      "wholeMs": 57.202,
+      "migrationBuffers": [
+        800
+      ]
+    },
+    {
+      "phase": 1,
+      "wholeMs": 51.279,
+      "migrationBuffers": [
+        521
+      ]
+    },
+    {
+      "phase": 1,
+      "wholeMs": 55.724,
+      "migrationBuffers": [
+        798,
+        627
+      ]
+    },
+    {
+      "phase": 1,
+      "wholeMs": 55.759,
+      "migrationBuffers": [
+        529
+      ]
+    },
+    {
+      "phase": 1,
+      "wholeMs": 54.532,
+      "migrationBuffers": [
+        665
+      ]
+    },
+    {
+      "phase": 1,
+      "wholeMs": 53.838,
+      "migrationBuffers": [
+        833
+      ]
+    }
+  ],
+  "vramSnapshots": [
+    "VRAM boundary-before-0 dedicatedKB,totalAvailableKB,currentAvailableKB,evictionCount,evictedKB=8346624,8346624,4591740,17003,46163164,",
+    "VRAM boundary-before-1 dedicatedKB,totalAvailableKB,currentAvailableKB,evictionCount,evictedKB=8346624,8346624,4679224,17003,46163164,",
+    "VRAM final dedicatedKB,totalAvailableKB,currentAvailableKB,evictionCount,evictedKB=8346624,8346624,4739128,17003,46163164,"
+  ],
+  "rawSha256": {
+    "console.log": "9f4d5371d1533a8dd6b1fc599f64fc4dda4160f5f2c07a93e2248247b3c101f4",
+    "latest.log": "4cc657c521f970e7db518098ebb8ec10a1c47250909de3ce57beb860a74386e8",
+    "bench-gc.log": "dd38cae3f3398d479e12323225a4f161e2cd5ae938b719412a795b2dedefc606",
+    "bench-safepoint.log": "a764ec67c5e5fe7f39c892e272ce002ec945e13b67067a52c6e3ecb35cbcdba9"
+  },
+  "findings": [
+    "All 18 driver VIDEO-to-HOST warnings identify our mesh buffer ids from LIVE/STAGING/POOL snapshots",
+    "Four synchronous driver stacks lead directly from native drawElements to our mesh rendering",
+    "Java VertexBuffer usage STATIC; GL vertex usage DYNAMIC, corresponding to installed ImmediatelyFast immutable storage path",
+    "No global VRAM exhaustion observed (current available 4.38-4.52GiB); NVX eviction counters unchanged",
+    "Compatibility A/B without IF fast_buffer_upload is next; not yet causal proof against IF"
+  ]
+}

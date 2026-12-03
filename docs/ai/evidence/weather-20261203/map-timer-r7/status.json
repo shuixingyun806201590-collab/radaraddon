@@ -10,7 +10,30 @@
     "TextureUploader": "da65a87cf2881ece8147bd12caaf6e92b08b60ba2f8a62f45421f1ca15df3b7a",
     "TextureUploadBenchmark": "c8079e1e10aa6c3ddbffc5d9b6059018121c599a7b33de4b30038c75fce43904"
   },
-  "real_game": "NOT_RUN",
-  "performance": "NOT_RUN",
-  "deployed": false
+  "real_game": "PERF_FINISHED; normal exit 0",
+  "performance": "DIAGNOSTIC_ONLY; regional phase still 14 over50ms; final gate NOT_PASSED",
+  "deployed": false,
+  "candidate": {
+    "path": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\weather-d7afe29c998a.jar",
+    "sha256": "d7afe29c998a04bed4f74901c2524ec1ed06a933554cc9bdabf16450b11ff85a",
+    "identity": "version=0.1.7.0\ncommit=2614d5cb538f\ndirty=false\nbuilt=2026-12-03T06:32:57.159267500Z\nseal=aes-gcm\nsealKey=c1cd4be4\n",
+    "crc": "PASS",
+    "sealedCores": 3,
+    "status": "NOT_DEPLOYED"
+  },
+  "run": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261203-143515-candidate-de233",
+  "querySamples": 144,
+  "skippedSamples": 0,
+  "qualifiedSlowFrames": 14,
+  "qualifiedSlowStacks": {
+    "meshDrawElements": 14,
+    "xaeroGlFinish": 0
+  },
+  "rawSha256": {
+    "console.log": "e69c26bb9ba3799ba6f4b9642596accef64c6893a79dc21b9651b56aadaca0e7",
+    "latest.log": "f67e69ea3edddf0849d8bf40cc8d6d50f034510b095fc5ce5031e0e4c5c133c4",
+    "bench-gc.log": "7c6b29118302160eeecd88816079c2e4348bd4e8969ca345d7cbc744810f4ce1",
+    "bench-safepoint.log": "2f55f84bf291d2b13229de8dd4713bd83a879a6eed73ab8816900cf5be5e5c11",
+    "weather-r7-build.log": "547a1755eacedeac8adb2eba17261813f96fc9362b7e8aa722881e4835022cc3"
+  }
 }

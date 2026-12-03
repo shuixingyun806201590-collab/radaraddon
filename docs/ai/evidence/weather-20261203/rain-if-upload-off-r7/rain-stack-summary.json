@@ -1,0 +1,10 @@
+{
+  "scope": "Bounded diagnostic stacks; not uninstrumented performance acceptance. Native draw location does not identify GPU/driver cause.",
+  "captureHeader": "Observational stacks; threshold25ms; may perturb timing; a final in-flight capture may be omitted.\nattempts=1 discarded=0 expensive=0 maxCaptureMs=0.3368",
+  "captured": {
+    "other": 1
+  },
+  "qualifiedSlowFrames": 0,
+  "joinedCounts": {},
+  "frames": []
+}
