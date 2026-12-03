@@ -1,0 +1,18 @@
+{
+  "cube_model_units": [
+    16,
+    16,
+    16
+  ],
+  "model_units_per_block": 16,
+  "shared_floor_y": 0.55,
+  "model_assets_unchanged_sha256": {
+    "N011M-Bars.bbmodel": "acc093d02d8f389065883b60edbf92e109ca60bac617930bb3522fcc38dc4e97",
+    "N011M-Bars.glb": "f75c2efe2d9cb23771fe799029d53e759ed38df9ac0fbfde294ef3ebd4c34f26",
+    "bars-atlas.png": "8c72ffa391089e059433d51487e6cab4b75e0bcba5c095e57ad38fb3ccde8a1a",
+    "model-data.json": "1e529415fccec7bc8a57c6201a35d8d6676bb17b6ce90c49c8ac0a73d8b54a7a"
+  },
+  "texture_source": "Local Minecraft client: grass_block_top, grass_block_side, grass_block_side_overlay, dirt",
+  "scope": "Preview-only; reference cube and floor are not in BBMODEL or GLB",
+  "browser_interaction": "Not run: local file navigation previously blocked"
+}

@@ -1,0 +1,39 @@
+{
+  "source_ref": "a26e75e6b3ab0937be37748824fd3b57ca472ced",
+  "radars": [
+    {
+      "id": "zhuk_me", "directory": "art/zhukme/v1.0", "revision": "V1.0",
+      "model": "Zhuk-ME.bbmodel", "atlas": "zhukme-atlas.png",
+      "model_sha256": "b85a72904fbdcb62239626230af5e6c6d31c12c163d9f875f88351f9d20ecb75",
+      "atlas_sha256": "06bfb2bededee03fd71e2044bb5b6feeabc00d03649a9544e079bb5b6f90301f",
+      "meshes": 113, "triangles": 364, "quads": 862,
+      "bounds": [[-7.437629, 0.55, -11.34], [7.437629, 15.787629, 12.66]]
+    },
+    {
+      "id": "n011m_bars", "directory": "art/bars/v1.0", "revision": "V1.0",
+      "model": "N011M-Bars.bbmodel", "atlas": "bars-atlas.png",
+      "model_sha256": "acc093d02d8f389065883b60edbf92e109ca60bac617930bb3522fcc38dc4e97",
+      "atlas_sha256": "8c72ffa391089e059433d51487e6cab4b75e0bcba5c095e57ad38fb3ccde8a1a",
+      "meshes": 134, "triangles": 56, "quads": 1006,
+      "bounds": [[-7.453968, 0.55, -12.0], [7.453968, 15.753968, 12.0]]
+    },
+    {
+      "id": "n035_irbis", "directory": "art/irbis/v1.0", "revision": "V1.0",
+      "model": "N035-Irbis.bbmodel", "atlas": "irbis-atlas.png",
+      "model_sha256": "3bca771c3412058a047fda1da12424318df3770d6deb77446ecf29180ed0c980",
+      "atlas_sha256": "abffaba98e851c1943312b23051dc719c601676d7e94f4d5dcd1c1383cf3cd6d",
+      "meshes": 104, "triangles": 208, "quads": 950,
+      "bounds": [[-7.453968, 0.55, -12.0], [7.453968, 15.753968, 12.0]]
+    },
+    {
+      "id": "n036_byelka", "directory": "art/byelka/v1.1", "revision": "V1.1",
+      "model": "N036-Byelka.bbmodel", "atlas": "byelka-atlas.png",
+      "model_sha256": "ae4e11b8a9d0f4f915cbab939bb97c42d27e313521a01a8c87ba42ba237a99f5",
+      "atlas_sha256": "1abf3fb6fcd797a064bf576b064d04da068182017b6b5c3c85a384176ef96ec6",
+      "meshes": 83, "triangles": 152, "quads": 648,
+      "bounds": [[-7.503007, 0.55, -12.0], [7.503007, 15.907695, 12.0]],
+      "baseline_sha256": "bf05925ac3ec73332db9cf900861d632520a75c947636234dd1c48fc407ace23",
+      "revision_validation_sha256": "f4e564e1c15504ba28b7e216b7cf19c6c8655e49061d4d38c144460d89d1886b"
+    }
+  ]
+}

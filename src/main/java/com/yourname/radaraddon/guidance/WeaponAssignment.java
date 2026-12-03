@@ -33,7 +33,7 @@ public final class WeaponAssignment {
 
     @Nullable
     public static WeaponLockHit findNearestLock(ServerLevel level, Vec3 origin) {
-        if (level == null || origin == null) return null;
+        if (level == null || origin == null || !com.yourname.radaraddon.vs2.VS2ReflectionHelper.isLiveMinecraftLevel(level)) return null;
         // EO pods no longer hand their track to nearby launches (EO-R1): only fire-control radars within LOCK_RANGE.
         double best = Double.MAX_VALUE;
         WeaponLockHit hit = null;
@@ -46,7 +46,7 @@ public final class WeaponAssignment {
             double d = origin.distanceToSqr(wp);
             if (d >= LOCK_RANGE_SQ || d >= best) continue;
 
-            BlockEntity be = level.getBlockEntity(bpos);
+            BlockEntity be = com.yourname.radaraddon.world.ExistingBlockEntities.get(level, bpos);
             GuidanceMode mode = GuidanceMode.PROPORTIONAL;
             BlockPos armEmitter = null;
             TrackFileSource src = TrackFileSource.TRACKING_RADAR;
@@ -64,7 +64,9 @@ public final class WeaponAssignment {
                     }
                 }
             } else if (be instanceof AirborneRadarBlockEntity ar) {
-                if (ar.isPowered() && ar.getLockedShipIds().contains(shipId)) {
+                var observation = ar.getRadarObservation(shipId);
+                if (ar.isRfReady() && ar.getRadarLockedShipIds().contains(shipId)
+                        && observation != null && observation.stable()) {
                     valid = true;
                     mode = ar.getGuidanceMode();
                     src = TrackFileSource.AIRBORNE_RADAR;
@@ -129,11 +131,18 @@ public final class WeaponAssignment {
         if (level == null || missile == null || hit == null || hit.shipId() == 0L) return 0L;
         if (com.yourname.radaraddon.eo.OpticalWeaponService.owns(missile)) return 0L;
 
+        boolean useArm = hit.armEmitter() != null && AntiRadiationHelper.isArmCapable(missile);
+        var observation = useArm ? null : RadarGuidanceLink.bindLaunch(level, missile, hit);
+        if (!useArm && RadarGuidanceLink.bound(missile) && (observation == null || !observation.stable())) return 0L;
+
         Vec3 pos = Vec3.ZERO;
         Vec3 vel = Vec3.ZERO;
         double dx = 10, dy = 10, dz = 10;
-        var cached = VsShipCache.get(level, hit.shipId());
-        if (cached.isPresent()) {
+        var cached = observation == null ? VsShipCache.get(level, hit.shipId()) : java.util.Optional.<VsShipCache.CachedShip>empty();
+        if (observation != null) {
+            pos = RadarGuidanceLink.position(observation);
+            vel = RadarGuidanceLink.velocity(observation);
+        } else if (cached.isPresent()) {
             pos = cached.get().predictedPos(level.getGameTime());
             vel = cached.get().vel();
             dx = cached.get().dx();
@@ -147,7 +156,6 @@ public final class WeaponAssignment {
 
         boolean radiating = hit.armEmitter() != null
                 && EmitterWatch.isRadiating(level, hit.armEmitter());
-        boolean useArm = hit.armEmitter() != null && AntiRadiationHelper.isArmCapable(missile);
         TrackFileSnap track = TrackFile.upsertShip(level, hit.shipId(), hit.source(),
                 pos, vel, dx, dy, dz, useArm ? hit.armEmitter() : null,
                 useArm && (radiating || hit.armEmitter() != null),
@@ -158,6 +166,7 @@ public final class WeaponAssignment {
                 track.trackId(), hit.shipId(), hit.mode(),
                 useArm, useArm ? hit.armEmitter() : null, hit.laserIllum());
         GuidanceContract.applyToEntity(missile, spec);
+        if (observation != null) RadarGuidanceLink.writeAim(missile, observation);
         AamKind kind = AamKind.fromEntity(missile);
         if (kind.isAam()) {
             kind.tag(missile);
@@ -167,7 +176,8 @@ public final class WeaponAssignment {
     }
 
     public static long assignFromRadarNear(ServerLevel level, Entity missile) {
-        WeaponLockHit hit = findNearestLock(level, missile.position());
+        WeaponLockHit hit = RadarGuidanceLink.pendingLaunch();
+        if (hit == null) hit = findNearestLock(level, missile.position());
         if (hit == null) {
             hit = findPlayerLock(level, missile, 10.0);
         }

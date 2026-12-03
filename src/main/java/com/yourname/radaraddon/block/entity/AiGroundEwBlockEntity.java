@@ -17,7 +17,7 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * AI 地面干扰站：无 FE。玩家锁本舰时对玩家雷达致盲 20s，随后冷却 300s。
+ * AI 地面干扰站：原设计无 FE。发射 20s 后冷却 300s；统一 RF 按真实噪声，旧接收机仍支持脚本致盲。
  */
 public class AiGroundEwBlockEntity extends BlockEntity {
     private int jamLeft;
@@ -38,37 +38,55 @@ public class AiGroundEwBlockEntity extends BlockEntity {
         if (jamLeft > 0) jamLeft--;
         if (coolLeft > 0) coolLeft--;
         if (jamLeft <= 0) jamVictimShip = 0L;
+        publishSource(sl);
+        if (jamLeft > 0 && jamVictimShip != 0L) {
+            AiGroundEwIndex.markJam(sl, jamVictimShip, null, jamLeft);
+        }
+    }
+
+    private void publishSource(ServerLevel sl) {
         long ship = 0L;
         if (VS2ReflectionHelper.isVS2Present()) {
             Object s = VS2ReflectionHelper.getShipManagingPos(sl, worldPosition);
             if (s != null) ship = VS2ReflectionHelper.getShipId(s);
         }
         Vec3 world = VsShipCache.getBlockWorldPos(sl, worldPosition);
-        AiGroundEwIndex.upsert(sl, worldPosition, world, ship);
-        if (jamLeft > 0 && jamVictimShip != 0L) {
-            AiGroundEwIndex.markJam(sl, jamVictimShip, null, jamLeft);
-        }
+        AiGroundEwIndex.upsert(sl, worldPosition, world, ship, jamLeft > 0);
+    }
+
+    /** This existing AI station has no FE store; jamLeft is its actual active emission lifecycle. */
+    public boolean triggerNoise(ServerLevel sl) {
+        if (sl == null || (jamLeft <= 0 && coolLeft > 0)) return false;
+        if (jamLeft <= 0) beginTransmission(0L);
+        publishSource(sl);
+        return true;
     }
 
     public boolean triggerJam(ServerLevel sl, long victimShipId, @Nullable Player actor) {
         if (sl == null) return false;
         if (jamLeft > 0) {
             AiGroundEwIndex.markJam(sl, victimShipId, actor, jamLeft);
+            publishSource(sl);
             if (actor != null) {
                 actor.displayClientMessage(Component.literal("§c雷达被干扰"), true);
             }
             return true;
         }
         if (coolLeft > 0) return false;
-        jamLeft = AiGroundEwIndex.JAM_TICKS;
-        coolLeft = AiGroundEwIndex.JAM_TICKS + AiGroundEwIndex.COOL_TICKS;
-        jamVictimShip = victimShipId;
+        beginTransmission(victimShipId);
         AiGroundEwIndex.markJam(sl, victimShipId, actor, jamLeft);
-        setChanged();
+        publishSource(sl);
         if (actor != null) {
             actor.displayClientMessage(Component.literal("§c雷达被干扰"), true);
         }
         return true;
+    }
+
+    private void beginTransmission(long victimShipId) {
+        jamLeft = AiGroundEwIndex.JAM_TICKS;
+        coolLeft = AiGroundEwIndex.JAM_TICKS + AiGroundEwIndex.COOL_TICKS;
+        jamVictimShip = victimShipId;
+        setChanged();
     }
 
     @Override

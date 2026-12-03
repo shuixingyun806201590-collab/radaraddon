@@ -1,0 +1,20 @@
+{
+  "status": "PASS",
+  "mutants": [
+    {
+      "mutant": "deck_contact_is_a_seat",
+      "killed": true,
+      "assertion": "Exception in thread \"main\" java.lang.AssertionError: riding an unrelated entity on deck is not a seat association"
+    },
+    {
+      "mutant": "renew_expired_lease",
+      "killed": true,
+      "assertion": "Exception in thread \"main\" java.lang.AssertionError: expired TTL"
+    },
+    {
+      "mutant": "ignore_seat_identity",
+      "killed": true,
+      "assertion": "Exception in thread \"main\" java.lang.AssertionError: seat switch"
+    }
+  ]
+}

@@ -1,0 +1,241 @@
+{
+  "source_commit": "747e7e3628fa0d3afb0dc04904c5ef55b5520697",
+  "sources": [
+    "https://github.com/shuixingyun806201590-collab/radaraddon/blob/747e7e3628fa0d3afb0dc04904c5ef55b5520697/docs/ai/evidence/aam-altitude-20261202/pn-grid/summary.json",
+    "https://github.com/shuixingyun806201590-collab/radaraddon/blob/747e7e3628fa0d3afb0dc04904c5ef55b5520697/docs/ai/evidence/aam-altitude-20261202/pn-production/summary.json",
+    "https://github.com/shuixingyun806201590-collab/radaraddon/blob/747e7e3628fa0d3afb0dc04904c5ef55b5520697/docs/ai/evidence/aam-altitude-20261202/pn-production/manifest.json"
+  ],
+  "selection": "Same-height 300 m/s carrier and target, head-on, production caps; not a live effective range or kill probability.",
+  "results": [
+    {
+      "series": "pn-grid",
+      "weapon": "FAR",
+      "height_m": 200,
+      "max_sampled_contact_m": null,
+      "contacts": 0,
+      "sampled_max_m": 24000
+    },
+    {
+      "series": "pn-grid",
+      "weapon": "FAR",
+      "height_m": 500,
+      "max_sampled_contact_m": null,
+      "contacts": 0,
+      "sampled_max_m": 24000
+    },
+    {
+      "series": "pn-grid",
+      "weapon": "FAR",
+      "height_m": 1000,
+      "max_sampled_contact_m": null,
+      "contacts": 0,
+      "sampled_max_m": 24000
+    },
+    {
+      "series": "pn-grid",
+      "weapon": "FAR",
+      "height_m": 2000,
+      "max_sampled_contact_m": null,
+      "contacts": 0,
+      "sampled_max_m": 24000
+    },
+    {
+      "series": "pn-grid",
+      "weapon": "FAR",
+      "height_m": 4000,
+      "max_sampled_contact_m": null,
+      "contacts": 0,
+      "sampled_max_m": 24000
+    },
+    {
+      "series": "pn-grid",
+      "weapon": "FAR",
+      "height_m": 6000,
+      "max_sampled_contact_m": null,
+      "contacts": 0,
+      "sampled_max_m": 24000
+    },
+    {
+      "series": "pn-grid",
+      "weapon": "AIM54",
+      "height_m": 200,
+      "max_sampled_contact_m": 17000,
+      "contacts": 17,
+      "sampled_max_m": 24000
+    },
+    {
+      "series": "pn-grid",
+      "weapon": "AIM54",
+      "height_m": 500,
+      "max_sampled_contact_m": 17000,
+      "contacts": 17,
+      "sampled_max_m": 24000
+    },
+    {
+      "series": "pn-grid",
+      "weapon": "AIM54",
+      "height_m": 1000,
+      "max_sampled_contact_m": 16000,
+      "contacts": 16,
+      "sampled_max_m": 24000
+    },
+    {
+      "series": "pn-grid",
+      "weapon": "AIM54",
+      "height_m": 2000,
+      "max_sampled_contact_m": 16000,
+      "contacts": 16,
+      "sampled_max_m": 24000
+    },
+    {
+      "series": "pn-grid",
+      "weapon": "AIM54",
+      "height_m": 4000,
+      "max_sampled_contact_m": 16000,
+      "contacts": 16,
+      "sampled_max_m": 24000
+    },
+    {
+      "series": "pn-grid",
+      "weapon": "AIM54",
+      "height_m": 6000,
+      "max_sampled_contact_m": 16000,
+      "contacts": 16,
+      "sampled_max_m": 24000
+    },
+    {
+      "series": "pn-grid",
+      "weapon": "R37M",
+      "height_m": 200,
+      "max_sampled_contact_m": 20000,
+      "contacts": 20,
+      "sampled_max_m": 24000
+    },
+    {
+      "series": "pn-grid",
+      "weapon": "R37M",
+      "height_m": 500,
+      "max_sampled_contact_m": 19000,
+      "contacts": 19,
+      "sampled_max_m": 24000
+    },
+    {
+      "series": "pn-grid",
+      "weapon": "R37M",
+      "height_m": 1000,
+      "max_sampled_contact_m": 19000,
+      "contacts": 19,
+      "sampled_max_m": 24000
+    },
+    {
+      "series": "pn-grid",
+      "weapon": "R37M",
+      "height_m": 2000,
+      "max_sampled_contact_m": 19000,
+      "contacts": 19,
+      "sampled_max_m": 24000
+    },
+    {
+      "series": "pn-grid",
+      "weapon": "R37M",
+      "height_m": 4000,
+      "max_sampled_contact_m": 19000,
+      "contacts": 19,
+      "sampled_max_m": 24000
+    },
+    {
+      "series": "pn-grid",
+      "weapon": "R37M",
+      "height_m": 6000,
+      "max_sampled_contact_m": 19000,
+      "contacts": 19,
+      "sampled_max_m": 24000
+    },
+    {
+      "series": "pn-production",
+      "weapon": "FAR",
+      "height_m": 200,
+      "max_sampled_contact_m": null,
+      "contacts": 0,
+      "sampled_max_m": 59000
+    },
+    {
+      "series": "pn-production",
+      "weapon": "FAR",
+      "height_m": 1000,
+      "max_sampled_contact_m": null,
+      "contacts": 0,
+      "sampled_max_m": 59000
+    },
+    {
+      "series": "pn-production",
+      "weapon": "FAR",
+      "height_m": 4000,
+      "max_sampled_contact_m": null,
+      "contacts": 0,
+      "sampled_max_m": 59000
+    },
+    {
+      "series": "pn-production",
+      "weapon": "AIM54",
+      "height_m": 200,
+      "max_sampled_contact_m": 17000,
+      "contacts": 9,
+      "sampled_max_m": 59000
+    },
+    {
+      "series": "pn-production",
+      "weapon": "AIM54",
+      "height_m": 1000,
+      "max_sampled_contact_m": 15000,
+      "contacts": 8,
+      "sampled_max_m": 59000
+    },
+    {
+      "series": "pn-production",
+      "weapon": "AIM54",
+      "height_m": 4000,
+      "max_sampled_contact_m": 15000,
+      "contacts": 8,
+      "sampled_max_m": 59000
+    },
+    {
+      "series": "pn-production",
+      "weapon": "R37M",
+      "height_m": 200,
+      "max_sampled_contact_m": 19000,
+      "contacts": 10,
+      "sampled_max_m": 59000
+    },
+    {
+      "series": "pn-production",
+      "weapon": "R37M",
+      "height_m": 1000,
+      "max_sampled_contact_m": 19000,
+      "contacts": 10,
+      "sampled_max_m": 59000
+    },
+    {
+      "series": "pn-production",
+      "weapon": "R37M",
+      "height_m": 4000,
+      "max_sampled_contact_m": 19000,
+      "contacts": 10,
+      "sampled_max_m": 59000
+    }
+  ],
+  "evidence_limits": [
+    "20 TPS; clear air; target perfectly observed every tick; no terrain/VS/chunk/network/seeker/EW",
+    "target break acceleration=0.0 m/s^2; horizontal 90-degree break initiated at closing-time <=4 s, diagnostic scenario not measured aircraft capability",
+    "horizontal launch at carrier speed + 1.17 blocks/tick; powered flight starts immediately; carrier speed stack retained",
+    "production profiles and WORLD_DEFAULT speed/acceleration; actual save not read",
+    "generic FAR uses production PROPORTIONAL+interception hint+SeekerGLimit.clamp; named rounds use FleetAimCommand+interception",
+    "one entity air-drag application (0.99) per tick; values other than .99 are diagnostic only; external gravity 0.05 blocks/tick squared when coasting",
+    "one burnout drag application per coast tick; exact extracted production coast-cap and turnScale functions",
+    "3 m swept relative-motion geometric contact, not warhead damage or probability; guidance=production",
+    "production schedule calls MissileSeekerRuntime; named rounds retain command on skipped updates, generic FAR holds velocity",
+    "range cap checked with production MunitionFlightBudget; uncapped mode is diagnostic only, 120-second bounded horizon",
+    "no initial loft or optimized trajectory; no acquisition delays; range/energy extrema require live-route cross-check"
+  ],
+  "decision": "The tables cannot determine a final radar altitude multiplier. H=1+(max-1)*h/(scale+h), with max=1.5 and scale=2000m, is an explicitly provisional engineering candidate. No claim of joint radar/missile live calibration."
+}

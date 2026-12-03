@@ -98,6 +98,17 @@ public final class WingmanContactRegistry {
 		return out;
 	}
 
+	/** Snapshot of already registered contacts in this level; never queries or loads chunks. */
+	public static List<WingmanContact> all(ServerLevel sl) {
+		List<WingmanContact> out = new ArrayList<>();
+		if (sl == null) return out;
+		ResourceLocation dim = sl.dimension().location();
+		for (WingmanContact c : BY_ID.values()) {
+			if (c != null && c.dim != null && c.dim.equals(dim)) out.add(c);
+		}
+		return out;
+	}
+
 	@Nullable
 	public static LoyalWingmanEntity nearest(ServerLevel sl, Vec3 origin, double radius) {
 		if (sl == null || origin == null || radius <= 0) return null;

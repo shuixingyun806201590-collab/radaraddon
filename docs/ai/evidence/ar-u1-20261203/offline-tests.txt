@@ -1,0 +1,97 @@
+# AR-U1 offline verification — 2026-12-03
+Source assets: Sapfir V1.2 @708275b; N001 V1.0 @58b3fdd.
+Java compiler module: JDK21 -source17 -target17. Explicit API fixtures are not Forge ABI verification.
+Full Forge/reobf/seal/GPU/game/deployment: NOT_RUN (no full checkout/libs/Gradle/Windows target).
+
+## track_probe.py
+Command: python tools/ai/airborne_reliability_regression/track_probe.py --baseline-root /workspace/scratch/8e6baac250dc/radaraddon-review
+Exit: 0
+PASS legacy-compatible observation and coast contract
+[0.001s][warning][perf,memops] Cannot use file /tmp/hsperfdata_agent/48 because it is locked by another process (errno = 11)
+PASS 106 observation/loss/profile assertions
+PASS class flags AirborneTrackFile: major 61, public final top-level
+PASS class flags AirborneTrackSlot: major 61, public final top-level
+PASS class flags AirborneTrackQuality: major 61, public final top-level
+PASS class flags AirborneRadarProfile: major 61, public final top-level
+PASS old-code negative control (checkout): jam creates/leaks/renews, coasting stays linear (4 failures reproduced)
+
+## raster_probe.py
+Command: python tools/ai/airborne_reliability_regression/raster_probe.py --baseline-root /workspace/scratch/8e6baac250dc/radaraddon-review
+Exit: 0
+[0.002s][warning][perf,memops] Cannot use file /tmp/hsperfdata_agent/30 because it is locked by another process (errno = 11)
+PASS 346 production-raster/schedule assertions; mixed search bars [0, 1, 2, 3]; 4 search + 2 track / 60 ticks
+PASS current and c22 old raster API fingerprints identical: legacy-raster-fingerprint=1575485753
+PASS AirborneScanRaster: Java 17 top-level class, no emitted inner classes
+PASS AirborneScanSchedule: Java 17 top-level class, no emitted inner classes
+
+## kernel_probe.py
+Command: python tools/ai/airborne_reliability_regression/kernel_probe.py 
+Exit: 0
+ACCEPTED id=42 tick=100 input=true gate=accepted R=1000.0 az=0.0 el=0.0 sigma=48.0000 snr=283.5864 threshold=0.8500 pd=1.000 pass=true span=true list=true stage=kernel typeFilter=false track=false sent=false
+AZ_REJECTED id=42 tick=100 input=true gate=az R=1000.0 az=0.0 el=0.0 sigma=NaN snr=NaN threshold=NaN pd=NaN pass=false span=false list=false stage=kernel typeFilter=false track=false sent=false
+WEAK_BUT_LISTED id=42 tick=100 input=true gate=weak R=1000.0 az=0.0 el=0.0 sigma=48.0000 snr=0.4342 threshold=0.8500 pd=0.400 pass=false span=true list=true stage=kernel typeFilter=false track=false sent=false
+PASS 26 real-kernel trace assertions; no MC stubs; sealed-loader fallback stub unused
+PASS class flags RadarDetectionTrace: major 61, public final top-level
+PASS class flags RadarQuery: major 61, public final top-level
+PASS class flags RadarKernelWork: major 61, public final top-level
+
+## ui_probe.py
+Command: python tools/ai/airborne_reliability_regression/ui_probe.py 
+Exit: 0
+PASS 372 contact display assertions
+PASS Java parser: 12 source files (syntax only)
+
+## contact_adapter_probe.py
+Command: python tools/ai/airborne_reliability_regression/contact_adapter_probe.py 
+Exit: 0
+PASS 51 contact adapter/window assertions (Minecraft boundary stubs)
+
+## diagnostics_probe.py
+Command: python tools/ai/airborne_reliability_regression/diagnostics_probe.py 
+Exit: 0
+[0.001s][warning][perf,memops] Cannot use file /tmp/hsperfdata_agent/30 because it is locked by another process (errno = 11)
+PASS 28 diagnostic lifecycle assertions (Minecraft boundary stubs)
+PASS Java parser: 2 source files (syntax only)
+
+## wire_probe.py
+Command: python tools/ai/airborne_reliability_regression/wire_probe.py 
+Exit: 0
+PASS 294 production scan-wire roundtrip/count/quantisation/truncation assertions
+NOT_RUN whole AirborneRadarDataPacket/FCR roundtrip, real Netty/Forge ABI and live multiplayer
+
+## packet_probe.py
+Command: python tools/ai/airborne_reliability_regression/packet_probe.py 
+Exit: 0
+PASS 17241 complete production cockpit/FCR codec assertions: contact filter/caps + scan/observation tails
+BOUNDARIES MC/Netty/Forge and pylon payload are fixtures; full packet + scan/sensor/EW codecs are production source
+NOT_RUN real Forge networking, Netty ABI, weapon-pylon codec and live multiplayer
+
+## server_glue_probe.py
+Command: python tools/ai/airborne_reliability_regression/server_glue_probe.py 
+Exit: 0
+PASS 62 extracted-production server wiring assertions (API fixtures, not Forge ABI)
+PASS Java parser: 130 source files (syntax only)
+
+## sapfir_probe.py
+Command: python tools/ai/airborne_reliability_regression/sapfir_probe.py 
+Exit: 0
+[0.001s][warning][perf,memops] Cannot use file /tmp/hsperfdata_agent/31 because it is locked by another process (errno = 11)
+PASS 76 Sapfir boundary/classification assertions (explicit API fixtures)
+PASS source extension/registry/native-item/creative/build-gate contracts
+PASS JSON links, four facings, bilingual keys, recipe/unlock, self-drop and pickaxe tag
+PASS approved V1.2 source/hash/exact derivation: 91 meshes, 1600 visible triangles, unchanged PNG 256x256, UV bounds
+PASS Sapfir real Git core.autocrlf=true checkout: model/receipt SHA preserved by -text; removed-rule control reproduces both CRLF/hash changes; 0 protected source files preserved
+NOT_RUN real Forge/GeckoLib ABI, Gradle execution, GPU pose/UV inspection and game runtime
+RESULT PASS: offline code/wiring/assets checks only; runtime remains NOT_RUN
+
+## n001_probe.py
+Command: python tools/ai/airborne_reliability_regression/n001_probe.py 
+Exit: 0
+PASS 76 N001 boundary/classification assertions (explicit API fixtures)
+PASS source extension/registry/native-item/creative/build-gate contracts
+PASS N001 registry/native-item/creative/six-file packaging gate; Sapfir source contracts retained
+PASS N001 JSON links/four facings/bilingual keys/upgrade recipe/unlock/self-drop/tool tag
+PASS approved N001 V1.0 source/approval/SHA/exact derivation: 78 meshes, 1552 visible triangles, unchanged 256x256 atlas/UVs
+PASS N001 real Git core.autocrlf=true checkout: model/receipt SHA preserved by -text; removed-rule control reproduces both CRLF/hash changes; 7 protected source files preserved
+NOT_RUN real Forge/GeckoLib ABI, Gradle execution, GPU pose/UV inspection and game runtime
+RESULT PASS: N001 offline code/wiring/assets only; runtime remains NOT_RUN

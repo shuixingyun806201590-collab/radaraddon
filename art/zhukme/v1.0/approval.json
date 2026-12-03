@@ -1,0 +1,27 @@
+{
+  "date": "2026-12-03",
+  "accepted_revision": "V1.0",
+  "accepted_asset_hashes": {
+    "Zhuk-ME.bbmodel": "b85a72904fbdcb62239626230af5e6c6d31c12c163d9f875f88351f9d20ecb75",
+    "Zhuk-ME.glb": "258289381dd1d09fc6eae797a88f68bedf4238417e0b36550b05e0017878a530",
+    "zhukme-atlas.png": "06bfb2bededee03fd71e2044bb5b6feeabc00d03649a9544e079bb5b6f90301f",
+    "model-data.json": "618103912451d9e0c1acf191d9ed3e09cca4d63f907c85169cec61aa5c135dce",
+    "viewer-template.html": "724202a60cc0ec8a1e87b591e35b064a6d1740a250bb10bfcb9c5b86d38b68c3",
+    "Zhuk-ME模型预览.html": "8983669cd6aa7c70ac058659e7ca78bebe985c52eb4052c30d1106575b3d6808",
+    "Zhuk-ME方块尺度参照.html": "60d69e84acf22a6e3ee07672469674d3e9592a6eabdbf6b9a18522c353339953",
+    "Zhuk-ME-views.png": "cc149765b0919c3e77baca14deecab3f2cb611aa1b94e10e9195ebd6fa8e27ad",
+    "material-swatches.png": "9b0ae5518461cd3b478f2c4e1100bd1f0f399b520dd6f8d60567b5a1c204914e",
+    "scale-preview-atlas.png": "776a23f549f0e9c18c0b88e988c70ef196d7322b313cfe1da462f0b5de8687e6",
+    "scale-scene.json": "14e0e63b7bbf9e425ed253879229e3ecae742ea7092a5e4fe2897b312598da90",
+    "preview-face.png": "6f9dbae44312baa5d60481b4e61c6f0fff23cc2c0a05b46c4f092380cade2680",
+    "preview-front.png": "48fdd975a22e3b24c3b2a5f04f35579a7b30f64e250d421ac40659f5526c111f",
+    "preview-gray.png": "3c888700a360a6269c2d69d7a558419453882516f4666671cd06db5a11667db5",
+    "preview-rear.png": "9f7292e3c093a1c4a133e2c66d170acad0c2cfbe186faa91222058bb0d88bf76",
+    "preview-side.png": "6717e15b31ed663b450c950314f5eafa90135e937efe35767044d75d5720e9eb",
+    "preview-top.png": "3d784fc5f895c3aaa1dcfabec476fb08c41b340ede9586119d1f2c5521fabcf9",
+    "scale-reference-front.png": "9bbdac46307ef9d3f18b2bd5feb673b86b80b6ae168fc0a8f38905ccb34fc77d",
+    "scale-reference-top.png": "76aef6124bc218698c417bfaa3fcac6aaaffb70deb459154f7c609ef8a4363cb",
+    "scale-reference.png": "f8090ead36a256e463502da225e0084756199f7b7405f2dff35edcbf51161cea"
+  },
+  "scope": "Geometry, UVs, texture, preview images and HTML unchanged from user-approved local delivery."
+}

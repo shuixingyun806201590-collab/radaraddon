@@ -10,10 +10,18 @@ public final class AiGroundEwSpot {
     public final BlockPos pos;
     public final Vec3 world;
     public final long shipId;
+    public final boolean noiseActive;
+    public final long updatedTick;
 
     public AiGroundEwSpot(BlockPos pos, Vec3 world, long shipId) {
+        this(pos, world, shipId, false, Long.MIN_VALUE);
+    }
+
+    public AiGroundEwSpot(BlockPos pos, Vec3 world, long shipId, boolean noiseActive, long updatedTick) {
         this.pos = pos == null ? BlockPos.ZERO : pos.immutable();
         this.world = world == null ? Vec3.ZERO : world;
         this.shipId = shipId;
+        this.noiseActive = noiseActive;
+        this.updatedTick = updatedTick;
     }
 }

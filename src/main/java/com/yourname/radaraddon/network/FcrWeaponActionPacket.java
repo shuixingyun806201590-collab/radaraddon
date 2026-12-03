@@ -469,6 +469,13 @@ public class FcrWeaponActionPacket {
     }
 
     public static Entity tagNearby(ServerLevel sl, BlockPos rackPos, long targetShipId) {
+        return tagNearby(sl, rackPos, targetShipId, null);
+    }
+
+    /** Airborne caller supplies its exact radar; legacy ship/ground fire-control keeps the three-argument path. */
+    public static Entity tagNearby(ServerLevel sl, BlockPos rackPos, long targetShipId, BlockPos airborneRadarPos) {
+        // RF handoff must use PendingPgBind's actual spawn. A nearby or later unrelated round is not that shot.
+        if (airborneRadarPos != null) return null;
         // 船上挂架坐标是船坞格：必须用世界坐标搜弹，否则 AABB 落在船坞远处
         Vec3 rackW = com.yourname.radaraddon.bread.procedures.RackVsLaunch.rackWorldCenter(sl, rackPos);
         AABB box = new AABB(rackW, rackW).inflate(16.0);
@@ -533,6 +540,15 @@ public class FcrWeaponActionPacket {
             }
         }
         return best;
+    }
+
+    public static Entity bindAirborneEntity(ServerLevel level, Entity missile, long target, BlockPos radarPos) {
+        if (level == null || missile == null || !missile.isAlive() || target == 0L || radarPos == null) return null;
+        var observation = com.yourname.radaraddon.guidance.RadarGuidanceLink.bindAirborneLaunch(level, missile, radarPos, target);
+        // A source lost during native spawn retains only its measured memory; it cannot fall back to ship truth.
+        missile.getPersistentData().putLong("target_ship", target);
+        if (observation != null && observation.usable()) MissileGuidanceSystem.register(missile, target);
+        return missile;
     }
 
     /** 集束只飞 GPS/区域：火控锁舰时把当时船位写成坐标，不进 MGS。 */

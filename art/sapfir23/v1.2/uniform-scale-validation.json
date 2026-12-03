@@ -1,0 +1,17 @@
+{
+  "factor": 0.5811138014527846,
+  "block_dimensions_width_height_length": [
+    0.922658,
+    0.940748,
+    1.5
+  ],
+  "all_vertices_uniformly_scaled": true,
+  "topology_uv_texture_preserved": true,
+  "bbmodel_pivots_scaled": true,
+  "glb_position_scaled_normals_uv_preserved": true,
+  "reference_cube_still_one_block": true,
+  "same_floor": true,
+  "preview_js_syntax": true,
+  "texture_sha256": "02e9a41b2c4560721db271b399720b4c3cd0be19734e8212df094193a4c937f8",
+  "in_game": false
+}

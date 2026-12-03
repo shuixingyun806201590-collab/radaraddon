@@ -158,6 +158,8 @@ public final class SensorFeedCache {
         public List<AirborneRadarTarget> targets = new ArrayList<>();
         public List<Long> lockedShipIds = new ArrayList<>();
         public long primaryLockedId;
+        /** Explicit non-RF head-track contact, populated only by an actual server HMS picture. */
+        public long hmsLockId;
         public List<AirborneMissileTrack> missiles = new ArrayList<>();
         public boolean powered = true;
         public AirborneRadarBlockEntity.AirborneMode mode = AirborneRadarBlockEntity.AirborneMode.TWS;
@@ -182,7 +184,7 @@ public final class SensorFeedCache {
         public List<com.yourname.radaraddon.network.AirbornePylonSnap> pylons = new ArrayList<>();
         public boolean hasEsm;
         public List<AirborneEsmPlotSnap> esmPlots = new ArrayList<>();
-        /** 客户端量程（米），GUI 2/4/8 km；墙屏默认 8 km。不进协议。 */
+        /** 客户端显示缩放（米），默认 8 km；不代表探测/锁定上限，也不请求加载世界。 */
         public double displayRange = AirbornePpiGeom.DEFAULT_RANGE;
         public String channelShortName = "";
         public boolean aesa;
@@ -196,6 +198,8 @@ public final class SensorFeedCache {
         public com.yourname.radaraddon.ew.EwPodSnap ew = com.yourname.radaraddon.ew.EwPodSnap.EMPTY;
         public long generation;
         public long updatedAtMs;
+        /** Only radar/FCR target-list packets renew observations; ESM/status updates do not. */
+        public long observationUpdatedAtMs;
         /** 机载雷达数据包写入。火控包不算，避免雷达面板误绑到火控画面。 */
         public boolean fromRadar;
 
@@ -419,6 +423,7 @@ public final class SensorFeedCache {
         f.scrScanEl = pkt.scrScanEl;
         f.scanAuto = pkt.scanAuto;
         f.scan = pkt.scan != null ? pkt.scan : com.yourname.radaraddon.network.AirborneScanWire.EMPTY;
+        f.displayRange = AirborneDisplayRange.snap(f.displayRange, 0.0);
         f.antennaAngle = pkt.antennaAngle;
         f.burnThrough = pkt.burnThrough;
         f.candidates = new ArrayList<>(pkt.candidates != null ? pkt.candidates : List.of());
@@ -448,6 +453,8 @@ public final class SensorFeedCache {
         f.fromRadar = true;
         f.generation++;
         f.updatedAtMs = System.currentTimeMillis();
+        f.observationUpdatedAtMs = f.updatedAtMs;
+        AirborneContactView.applyHmsObservation(f);
     }
 
     /** 最近几秒内真正的机载雷达包。面板坐标和方块坐标不一致时，用它把画面接上。 */
@@ -474,7 +481,23 @@ public final class SensorFeedCache {
 
     public static void putAirborneFromFcr(com.yourname.radaraddon.network.AirborneFcrDataPacket pkt) {
         if (pkt == null || pkt.pos == null) return;
-        AirborneFeed f = AIRBORNE.computeIfAbsent(pkt.pos.immutable(), AirborneFeed::new);
+        AirborneFeed f = AIRBORNE.compute(pkt.pos.immutable(), (pos, previous) -> {
+            if (previous == null) return new AirborneFeed(pos);
+            if (!previous.fromRadar && pos.equals(previous.pos)) return previous;
+            // A temporary display alias must not let a WSO packet overwrite the source radar's feed.
+            AirborneFeed own = new AirborneFeed(pos);
+            own.displayRange = previous.displayRange;
+            return own;
+        });
+        f.fromRadar = false;
+        f.hmsLockId = 0L;
+        f.aesa = false;
+        f.scan = com.yourname.radaraddon.network.AirborneScanWire.EMPTY;
+        f.scrScanAngle = 0f;
+        f.scrScanEl = 0f;
+        f.scanAuto = false;
+        f.antennaAngle = 0.0;
+        f.displayRange = AirborneDisplayRange.snap(f.displayRange, 0);
         f.radarPos = worldPosOf(pkt.pos);
         f.targets = new ArrayList<>(pkt.targets != null ? pkt.targets : List.of());
         f.lockedShipIds = pkt.slaveLock != 0L ? new ArrayList<>(List.of(pkt.slaveLock)) : new ArrayList<>();
@@ -493,6 +516,7 @@ public final class SensorFeedCache {
         f.ew = pkt.ew != null ? pkt.ew : com.yourname.radaraddon.ew.EwPodSnap.EMPTY;
         f.generation++;
         f.updatedAtMs = System.currentTimeMillis();
+        f.observationUpdatedAtMs = f.updatedAtMs;
     }
 
     public static void putAirborneEsm(com.yourname.radaraddon.network.AirborneEsmPlotPacket pkt) {

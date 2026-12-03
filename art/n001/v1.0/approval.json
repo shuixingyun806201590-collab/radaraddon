@@ -1,0 +1,27 @@
+{
+  "date": "2026-12-03",
+  "accepted_revision": "V1.0",
+  "accepted_asset_hashes": {
+    "N001.bbmodel": "4fe9658fa4bed4a9530518287a6cf4b9945425afc3ebbb30359f76cc58986708",
+    "N001.glb": "fd41c122e8357f3ec7df943528c88c5ddd3d085e777691e060e903cbc5adeade",
+    "n001-atlas.png": "bbe7a37b646fbc7ca7ecbd6f83f1727c22a388bf42f2f192deff24e3cc835443",
+    "model-data.json": "86887a1f242d0b24e995209933bb543efd8478ec112c0632fbc6f4622193d2bf",
+    "viewer-template.html": "279bac08b7c8617a47c9bda274cdc3a65e0e5da654b81c1d2902831ce37a9429",
+    "N001模型预览.html": "a08980d2db57508076afb7a4f8bf25cfd65847140b2a1a924ae713867aa59b77",
+    "N001方块尺度参照.html": "8cbe500bf462cdd80715d4e56ebff57383be80bd901ebaf6887ca918a509b066",
+    "N001-views.png": "960904ac03fce9e274dc4f8995c224042d7b0e910214bba32e28bbffccee8cf1",
+    "material-swatches.png": "fe27d97e3f8ce36f7b3fb1e711ef015b538c14eda81889d9b5c1adcf3add16be",
+    "scale-preview-atlas.png": "1a59c94adb4065297599f8562c01af215185e33f7b8fd0658473e2f43e6b6fa9",
+    "scale-scene.json": "7998c2eed77b2a0bb6f2b8e7557b2aa6dd24685ebd05f7bef0307ddc4e59aca8",
+    "preview-face.png": "04991bd611e48e69d35abe86e77f7fbfc06fff0042763889178258035971359b",
+    "preview-front.png": "e1a7f29676fe94ba47e0b35fc1b9ba01191c1b1cd9d54c89862c125f9d75c302",
+    "preview-gray.png": "89afb2418bdd901455a7ccd5a957cdd625163e45abfd13a04fa7605cc0758a89",
+    "preview-rear.png": "94c68c747344cd2e1047d207c2deda62efd3faa90816879e423cdde7c3563616",
+    "preview-side.png": "19c066dcdceb1ad3a2ccb4e233231ea56343bc5262e8173a3ea69b36d4308f25",
+    "preview-top.png": "3c91993704c813844e3ab2a443dc50dcadc48d35bb1b2576510a5ff212499769",
+    "scale-reference-front.png": "d5c7ee16e71d6b87404593355e8020c444f06d382566c815b3173b30b1f38e31",
+    "scale-reference-top.png": "2aa8c786abcf52a6e56c44a86d7de1533435a7e35366e6a62a68d8c2ee8364c2",
+    "scale-reference.png": "b750ca37b5d948409e0a635785180e317306c994e37edfe971e1879fe4c9e15e"
+  },
+  "scope": "Geometry, UVs, texture, preview images and HTML unchanged from user-approved local delivery."
+}

@@ -1,0 +1,36 @@
+{
+  "asset": "zhuk_me",
+  "revision": "V1.0",
+  "source_ref": "a26e75e6b3ab0937be37748824fd3b57ca472ced",
+  "source_path": "art/zhukme/v1.0/Zhuk-ME.bbmodel",
+  "source_sha256": "b85a72904fbdcb62239626230af5e6c6d31c12c163d9f875f88351f9d20ecb75",
+  "approval_sha256": "72be6022710cf783028bbc8a96ce4630707f194178710058a06a32c115ff14d5",
+  "runtime_model_sha256": "3fd86bfae9da43fc72f9046663aeeebc1bf07c6ccc0ef0e7ef636b6cb69f258f",
+  "texture_sha256": "06bfb2bededee03fd71e2044bb5b6feeabc00d03649a9544e079bb5b6f90301f",
+  "mesh_count": 113,
+  "source_triangles": 364,
+  "source_quads": 862,
+  "visible_triangles": 2088,
+  "bounds_model_units": [
+    [
+      -7.437629,
+      0.55,
+      -11.34
+    ],
+    [
+      7.437629,
+      15.787629,
+      12.66
+    ]
+  ],
+  "dimensions_blocks_xyz": [
+    0.929703625,
+    0.9523518125,
+    1.5
+  ],
+  "position_uv_pivot_rotation_changes": false,
+  "runtime_adaptation": [
+    "Triangle tail vertices repeated for the quad draw API",
+    "Byte-identical atlas bound with explicit 256-pixel UV dimensions"
+  ]
+}

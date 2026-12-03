@@ -80,6 +80,7 @@ public class SetAirborneModePacket {
             case "PARK" -> 11;
             case "CAT" -> 12;
             case "WPN" -> 13;
+            case "RESET_SEARCH" -> 14;
             default -> -1;
         };
     }
@@ -100,6 +101,7 @@ public class SetAirborneModePacket {
             case 11 -> "PARK";
             case 12 -> "CAT";
             case 13 -> "WPN";
+            case 14 -> "RESET_SEARCH";
             default -> "";
         };
     }
@@ -128,6 +130,11 @@ public class SetAirborneModePacket {
                 }
                 if (be instanceof AirborneRadarBlockEntity radar
                         && be.getLevel() instanceof net.minecraft.server.level.ServerLevel sl) {
+                    if ("RESET_SEARCH".equals(pkt.mode)) {
+                        radar.resetSearch(sl);
+                        if (!pkt.quiet) sender.sendSystemMessage(Component.literal("§a已恢复本型号默认宽域搜索"));
+                        return;
+                    }
                     if ("SCAN_AUTO".equals(pkt.mode) || "SCAN_MAN".equals(pkt.mode)) {
                         radar.setScanAuto("SCAN_AUTO".equals(pkt.mode), sl);
                         return;

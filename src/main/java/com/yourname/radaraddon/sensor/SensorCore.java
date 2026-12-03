@@ -2,7 +2,8 @@ package com.yourname.radaraddon.sensor;
 
 /**
  * MIT sensor core entry. Zero Minecraft types.
- * Feature flag: {@code -Dradaraddon.sensorCore=false} falls back to legacy scan.
+ * Feature flag: {@code -Dradaraddon.sensorCore=false} disables kernel observations.
+ * Legacy receivers may use their own fallback; unified airborne receivers retain bounded memory only.
  * This package can be split into a standalone jar later (P3); it is not vendored SimLib.
  */
 public final class SensorCore {

@@ -1,0 +1,24 @@
+{
+  "probe": "track_probe",
+  "command": [
+    "python",
+    "tools/ai/airborne_reliability_regression/track_probe.py"
+  ],
+  "started_utc": "2026-12-03T06:33:57.513850+00:00",
+  "exit_code": 0,
+  "seconds": 4.545,
+  "probe_sha256": "cdad9a707a735d2a1c6daac894fe534f9dce0abcf8e194b08ed9e3449d9f4d96",
+  "log": "docs/ai/evidence/ar-u3/regression/track_probe.txt",
+  "log_sha256": "c2b69cb9dd3d465bc5c5c96b4a901ba2aea1b33226fe7f784c9fd72a29bbdad0",
+  "summary": [
+    "PASS legacy-compatible observation and coast contract",
+    "PASS 106 observation/loss/profile assertions",
+    "PASS class flags AirborneTrackFile: major 61, public final top-level",
+    "PASS class flags AirborneTrackSlot: major 61, public final top-level",
+    "PASS class flags AirborneTrackQuality: major 61, public final top-level",
+    "PASS class flags AirborneRadarProfile: major 61, public final top-level",
+    "PASS class flags AirborneCaptureState: major 61, public final top-level",
+    "PASS class flags RadarObservation: major 61, public final top-level",
+    "PASS old-code negative control (fixture): jam creates/leaks/renews, coasting stays linear (4 failures reproduced)"
+  ]
+}

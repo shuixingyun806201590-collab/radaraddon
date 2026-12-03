@@ -1,0 +1,59 @@
+{
+  "parts": 134,
+  "triangles": 2068,
+  "atlas": [
+    256,
+    256
+  ],
+  "bounds_model_units": [
+    [
+      -7.453968,
+      0.55,
+      -12.0
+    ],
+    [
+      7.453968,
+      15.753968,
+      12.0
+    ]
+  ],
+  "block_dimensions": [
+    0.932,
+    0.95,
+    1.5
+  ],
+  "offline_checks": {
+    "finite_coordinates": true,
+    "nondegenerate_triangles": true,
+    "closed_individual_meshes": true,
+    "positive_signed_volumes": true,
+    "uv_in_bounds": true,
+    "consistent_winding": true,
+    "bbmodel_references_and_embedded_texture": true,
+    "glb_structure_and_embedded_texture": true,
+    "viewer_js_syntax": true,
+    "bbmodel_vertices_uv_match_source": true,
+    "glb_vertices_uv_match_source": true,
+    "both_viewers_embed_correct_data": true,
+    "both_viewer_js_syntax": true,
+    "reference_cube_is_one_block": true
+  },
+  "pending": [
+    "Blockbench roundtrip",
+    "in-game rendering",
+    "Browser interaction test: local file navigation blocked by browser security policy"
+  ],
+  "note": "Intentional mechanical joins exist; geometric checks do not prove absence of all intersections. Display stand and radar internals are not replicated.",
+  "coplanar_same_facing_overlaps": [],
+  "visual_review": "Six actual mesh renders generated; front/rear/side/gray contact sheet inspected by author. Not independent review or in-game evidence.",
+  "user_visual_approval": {
+    "date": "2026-12-03",
+    "quote": "可以，就这个，把Bars雷达的模型资源也推上GitHub并合线吧。",
+    "includes": [
+      "appearance",
+      "size",
+      "resource upload",
+      "integration branch"
+    ]
+  }
+}

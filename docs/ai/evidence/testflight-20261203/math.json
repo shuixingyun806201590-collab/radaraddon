@@ -1,0 +1,27 @@
+{
+  "assertions": 37352,
+  "groups": [
+    "direction-speed-units-and-extreme-normalization",
+    "vector-feedback-caps-and-gravity-feed-forward",
+    "velocity-climb-descent-brake-reversal-at-20-60-120hz",
+    "hover-position-recovery-with-initial-momentum",
+    "quaternion-shortest-arc-sign-equivalence-and-half-turns",
+    "world-space-attitude-error-250-arbitrary-frames",
+    "bounded-attitude-recovery-near-180deg-at-20-60-120hz",
+    "full-body-inertia-known-offdiagonal-anisotropic-and-250-frames",
+    "invalid-inputs-fail-closed-without-nan-forces",
+    "captured-attitude-excludes-body-mounted-look-feedback"
+  ],
+  "status": "PASS",
+  "kind": "production Java numerical regression",
+  "source": "src/main/java/com/yourname/radaraddon/testflight/TestFlightMath.java",
+  "source_sha256": "348923fa4ffe3e0e2f988435eeb3056d3f6eb6f9c4fb50a7efc2c5f56d87233c",
+  "java_language_target": 17,
+  "compiler_notes": "warning: [options] system modules path not set in conjunction with -source 17\n1 warning",
+  "not_verified": [
+    "Full Gradle/reobfJar/sealCores",
+    "Java 17 platform ABI",
+    "Actual VS physics engine",
+    "Minecraft client/dedicated server"
+  ]
+}

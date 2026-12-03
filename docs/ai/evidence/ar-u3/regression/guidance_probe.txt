@@ -1,0 +1,7 @@
+[0.001s][warning][perf,memops] Cannot use file /tmp/hsperfdata_agent/6 because it is locked by another process (errno = 11)
+warning: [options] system modules path not set in conjunction with -source 17
+1 warning
+PASS 119 production guidance/AI observation assertions; full classes + explicit real-method adapters
+[0.001s][warning][perf,memops] Cannot use file /tmp/hsperfdata_agent/50 because it is locked by another process (errno = 11)
+PASS Java syntax: 54 production files (not Forge ABI)
+PASS production call-site guards; LIMIT: fixture/method-adapter boundary, no full Forge build/game flight

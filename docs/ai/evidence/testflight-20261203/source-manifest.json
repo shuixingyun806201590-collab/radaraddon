@@ -1,0 +1,26 @@
+{
+  "base_branch": "integrate-20261014",
+  "base_commit": "a26e75e6b3ab0937be37748824fd3b57ca472ced",
+  "feature_branch": "feat/test-pilot-look-20261203",
+  "source_sha256": {
+    "src/main/java/com/yourname/radaraddon/mixin/controlcraft/MixinPhysShipWrapperForceScale.java": "d37bdb523d6a86d4249374f306178392ec5418e9e4362615355c4eb721aa489c",
+    "src/main/java/com/yourname/radaraddon/testflight/TestFlightCommands.java": "19aee0fec4701b5920b0ea770deff9a3e66257de6766a633b9f67a100888000b",
+    "src/main/java/com/yourname/radaraddon/testflight/TestFlightEvents.java": "6f15d94fcb0741652d52a4d244098da8d00aabef2143adaa3d67508e07b85500",
+    "src/main/java/com/yourname/radaraddon/testflight/TestFlightMath.java": "348923fa4ffe3e0e2f988435eeb3056d3f6eb6f9c4fb50a7efc2c5f56d87233c",
+    "src/main/java/com/yourname/radaraddon/testflight/TestFlightSession.java": "44e04a4864a989d6b52fcc9629591c6a501993d7defd74d4c7bf51b1f7e35340",
+    "src/main/java/com/yourname/radaraddon/testflight/TestFlightSessions.java": "f45df57d99be9057de97eb7aba74a7f038d0b941072205b593b66bc5a4b0d422",
+    "src/main/java/com/yourname/radaraddon/vs2/VsPhysics.java": "d60cc223784313d58dda75e46ab5be747a204e205592bb6efc20dfd4122a9d26",
+    "src/main/java/com/yourname/radaraddon/vs2/VsTestFlightInducer.java": "f1043d34155865baffc83c9d6f57887839f9bc055fa56ae63dc7ad980a995d95",
+    "src/main/java/com/yourname/radaraddon/vs2/VsTestFlightInertia.java": "f92ceead7fc0485ebcbca835513097e4baa9229786e921885e1e7691cca95174",
+    "src/main/java/com/yourname/radaraddon/vs2/VsTestFlightTarget.java": "91d703c6b200c14c03bf8ac1aaf29d9c1a912ae745ef1c809fc8b0db8230ab03"
+  },
+  "validation": {
+    "numerical_assertions": 37352,
+    "session_assertions": 161,
+    "physics_checks": 202,
+    "mutations_detected": 5,
+    "full_gradle": "BLOCKED",
+    "game_runtime": "NOT_RUN",
+    "deployed": false
+  }
+}

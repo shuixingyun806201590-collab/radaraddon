@@ -4,6 +4,7 @@ import com.yourname.radaraddon.block.entity.AirborneMissileTrack;
 import com.yourname.radaraddon.block.entity.AirborneRadarTarget;
 import com.yourname.radaraddon.client.hmd.AirborneHmdHud;
 import com.yourname.radaraddon.client.hmd.HmdSymbology;
+import com.yourname.radaraddon.radar.AirborneCaptureState;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -24,6 +25,7 @@ public final class AirborneScopeMarks {
     public static final int SELECT = 3;
     public static final int SOFT = 4;
     public static final int LOCK = 5;
+    public static final int DEGRADED = 6;
 
     private AirborneScopeMarks() {}
 
@@ -31,10 +33,13 @@ public final class AirborneScopeMarks {
                            boolean selected, boolean cue) {
         if (t == null) return SKIP;
         if (t.iffFriend()) return FRIEND;
-        if (t.jammed()) return SKIP;
-        if (t.shipId() != 0L && t.shipId() == primary) return LOCK;
-        if (locked != null && t.shipId() != 0L && locked.contains(t.shipId())) return SOFT;
-        if (selected || cue) return SELECT;
+        if (t.shipId() == 0L) return SKIP; // Suppression snow is not a target.
+        if (t.captureState() >= AirborneCaptureState.MEMORY || t.captureState() < 0
+                || AirborneContactStyle.degraded(t.trackState(), t.quality(), t.jammed())) return DEGRADED;
+        boolean requested = t.shipId() == primary || locked != null && locked.contains(t.shipId());
+        if (t.captureState() == AirborneCaptureState.TRACKING && t.shipId() == primary) return LOCK;
+        if (t.captureState() == AirborneCaptureState.TRACKING && requested) return SOFT;
+        if (selected || cue || requested) return SELECT;
         return BAR;
     }
 
@@ -45,7 +50,17 @@ public final class AirborneScopeMarks {
 
     public static int kind(AirborneRadarTarget t, long primary, List<Long> locked,
                            boolean selected, boolean cue, boolean eo) {
+        return kind(t, primary, locked, selected, cue, eo, true);
+    }
+
+    public static int kind(AirborneRadarTarget t, long primary, List<Long> locked,
+                           boolean selected, boolean cue, boolean eo, boolean stableDisplay) {
+        if (eo && t != null && t.shipId() != 0L) {
+            if (t.iffFriend()) return FRIEND;
+            return t.shipId() == primary ? LOCK : SOFT;
+        }
         int k = kind(t, primary, locked, selected, cue);
+        if (!stableDisplay && (k == LOCK || k == SOFT)) return SELECT;
         if (eo && (k == BAR || k == SELECT)) return SOFT;
         return k;
     }
@@ -96,6 +111,10 @@ public final class AirborneScopeMarks {
                 c.vLine(px + 4, py - 2, py + 2, argb);
             }
             case SOFT -> corners(c, px, py, 5, argb);
+            case DEGRADED -> {
+                corners(c, px, py, 5, argb);
+                c.fill(px, py, px + 1, py + 1, argb);
+            }
             case LOCK -> box(c, px, py, 5, argb);
             default -> c.hLine(px - 3, px + 3, py, argb);
         }
@@ -162,6 +181,10 @@ public final class AirborneScopeMarks {
                 HmdSymbology.vLine(g, px + 8, py - 5, py + 5, col);
             }
             case SOFT -> HmdSymbology.drawBox(g, px, py, 6, col, true);
+            case DEGRADED -> {
+                HmdSymbology.drawBox(g, px, py, 7, col, true);
+                g.fill(px, py, px + 1, py + 1, col);
+            }
             case LOCK -> HmdSymbology.drawBox(g, px, py, 6, col, false);
             default -> HmdSymbology.hLine(g, px - 5, px + 6, py, col);
         }

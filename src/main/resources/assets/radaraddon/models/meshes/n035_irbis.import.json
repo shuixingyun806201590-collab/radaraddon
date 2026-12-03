@@ -1,0 +1,36 @@
+{
+  "asset": "n035_irbis",
+  "revision": "V1.0",
+  "source_ref": "a26e75e6b3ab0937be37748824fd3b57ca472ced",
+  "source_path": "art/irbis/v1.0/N035-Irbis.bbmodel",
+  "source_sha256": "3bca771c3412058a047fda1da12424318df3770d6deb77446ecf29180ed0c980",
+  "approval_sha256": "fee8b1f08865fff8367ab96e521ad89c229658ddce347f6d07c24511b74a31ea",
+  "runtime_model_sha256": "2ebfcb8a54950478eb43ad3ed37dfd7892e31700573f043a2c492f7af1ffdf6c",
+  "texture_sha256": "abffaba98e851c1943312b23051dc719c601676d7e94f4d5dcd1c1383cf3cd6d",
+  "mesh_count": 104,
+  "source_triangles": 208,
+  "source_quads": 950,
+  "visible_triangles": 2108,
+  "bounds_model_units": [
+    [
+      -7.453968,
+      0.55,
+      -12.0
+    ],
+    [
+      7.453968,
+      15.753968,
+      12.0
+    ]
+  ],
+  "dimensions_blocks_xyz": [
+    0.931746,
+    0.950248,
+    1.5
+  ],
+  "position_uv_pivot_rotation_changes": false,
+  "runtime_adaptation": [
+    "Triangle tail vertices repeated for the quad draw API",
+    "Byte-identical atlas bound with explicit 256-pixel UV dimensions"
+  ]
+}

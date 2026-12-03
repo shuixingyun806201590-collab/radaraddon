@@ -1,0 +1,22 @@
+{
+  "probe": "maneuver_probe",
+  "command": [
+    "python",
+    "tools/ai/airborne_reliability_regression/maneuver_probe.py",
+    "--baseline-track-file",
+    "tools/ai/airborne_reliability_regression/fixtures/pre-association/AirborneTrackFile.java"
+  ],
+  "started_utc": "2026-12-03T06:33:42.799858+00:00",
+  "exit_code": 0,
+  "seconds": 5.274,
+  "probe_sha256": "be5c37fb7d35ac1b5d8a0df0b834f90aa342ee9f1535e0eb8dfcb39b5bd291a9",
+  "log": "docs/ai/evidence/ar-u3/regression/maneuver_probe.txt",
+  "log_sha256": "4f998f74263c74d0141b55ace52cee1add87bc1da793593429011880f74244a1",
+  "summary": [
+    "PASS 419 production kernel-to-track maneuver/weak/outlier/memory assertions",
+    "PASS 146 explicitly mutated low-process-noise ablation assertions",
+    "OLD_TRACK_SHA256 659b06c087e468717de802a5efe00b9deb503b45d4bbd946aa6d32219c79f764",
+    "PASS 124 actual frozen-source negative-control assertions",
+    "NOT_RUN live Forge/VS maneuvering; finite ideal geometry isolates the real production association"
+  ]
+}

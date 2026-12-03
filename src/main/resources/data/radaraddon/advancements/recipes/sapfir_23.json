@@ -1,0 +1,17 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_antenna": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [ { "items": [ "radaraddon:radar_antenna" ] } ]
+      }
+    },
+    "has_the_recipe": {
+      "trigger": "minecraft:recipe_unlocked",
+      "conditions": { "recipe": "radaraddon:sapfir_23" }
+    }
+  },
+  "requirements": [ [ "has_antenna", "has_the_recipe" ] ],
+  "rewards": { "recipes": [ "radaraddon:sapfir_23" ] }
+}

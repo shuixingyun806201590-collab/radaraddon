@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "IFI",
+    "CAC",
+    "IRI"
+  ],
+  "key": {
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "F": {
+      "item": "radaraddon:radar_feed"
+    },
+    "C": {
+      "item": "minecraft:quartz"
+    },
+    "A": {
+      "item": "radaraddon:zhuk_me"
+    },
+    "R": {
+      "item": "minecraft:redstone_block"
+    }
+  },
+  "result": {
+    "item": "radaraddon:n011m_bars",
+    "count": 1
+  }
+}

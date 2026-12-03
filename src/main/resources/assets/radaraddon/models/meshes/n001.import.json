@@ -1,0 +1,37 @@
+{
+  "asset": "N001",
+  "revision": "V1.0",
+  "source_ref": "58b3fdd762ad66119d04e55312feb39722cf6785",
+  "source_path": "art/n001/v1.0/N001.bbmodel",
+  "source_sha256": "4fe9658fa4bed4a9530518287a6cf4b9945425afc3ebbb30359f76cc58986708",
+  "approval_sha256": "d5610936e38075978c7ee89173ad9319c563dd37b50c33d82d9f8d18b5c5b5bf",
+  "runtime_model_sha256": "28936ac63171905949e3da414d5c0931e0ce135263175187582d4a616b1b3c70",
+  "texture_sha256": "bbe7a37b646fbc7ca7ecbd6f83f1727c22a388bf42f2f192deff24e3cc835443",
+  "mesh_count": 78,
+  "source_triangles": 80,
+  "source_quads": 736,
+  "visible_triangles": 1552,
+  "bounds_model_units": [
+    [
+      -7.503007,
+      0.55,
+      -12.0
+    ],
+    [
+      7.503007,
+      15.653007,
+      12.0
+    ]
+  ],
+  "dimensions_blocks_xyz": [
+    0.937875875,
+    0.9439379375,
+    1.5
+  ],
+  "position_uv_pivot_rotation_changes": false,
+  "runtime_adaptation": [
+    "80 triangle faces use an identical final vertex for the quad-only draw API",
+    "texture path points to the byte-identical packaged atlas",
+    "free-model uv_width and uv_height explicitly use the approved 256-pixel atlas"
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "probe": "receiver_adapter_probe",
+  "command": [
+    "python",
+    "tools/ai/airborne_reliability_regression/receiver_adapter_probe.py"
+  ],
+  "started_utc": "2026-12-03T06:40:03.922926+00:00",
+  "exit_code": 0,
+  "seconds": 3.049,
+  "probe_sha256": "13d424ef5fd9661ec16b7b07f8d3a3c9984ad6db36707d72e834bd6b6b61c606",
+  "log": "docs/ai/evidence/ar-u3/regression/receiver_adapter_probe.txt",
+  "log_sha256": "3c7c41b0825943ca878b2410573b755b4f2cf0914ae90054bb5bab0836d1a5f2",
+  "summary": [
+    "PASS 195 real receiver/query/kernel/window assertions; complete ScanContext and explicit MC/VS boundary fixtures",
+    "PASS full production receiver constructors/routing, 6 actual query methods, live kernel calibration; LIMIT: explicit MC/VS/BE fixtures, not Forge/game ABI"
+  ]
+}

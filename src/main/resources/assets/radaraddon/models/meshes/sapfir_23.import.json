@@ -1,0 +1,36 @@
+{
+  "asset": "Sapfir-23",
+  "revision": "V1.2",
+  "source_ref": "708275b1081f2e387ccfd6fca804fb55eab8f028",
+  "source_path": "art/sapfir23/v1.2/Sapfir-23.bbmodel",
+  "source_sha256": "7bb8ac954f9ef457c0a49871ac33eacb6bec5a5ffda10a4a05c7b756cb79797c",
+  "runtime_model_sha256": "d37af6f4bd61e01426761bd1d8ffc9772a013a0b3b0be72a32ba4f08f7623f94",
+  "texture_sha256": "02e9a41b2c4560721db271b399720b4c3cd0be19734e8212df094193a4c937f8",
+  "mesh_count": 91,
+  "source_triangles": 64,
+  "source_quads": 768,
+  "visible_triangles": 1600,
+  "bounds_model_units": [
+    [
+      -7.38126392251816,
+      0.4648910411622277,
+      -11.157384987893463
+    ],
+    [
+      7.38126392251816,
+      15.516857142857145,
+      12.84261501210654
+    ]
+  ],
+  "dimensions_blocks_xyz": [
+    0.92265799031477,
+    0.9407478813559323,
+    1.5000000000000002
+  ],
+  "position_uv_pivot_rotation_changes": false,
+  "runtime_adaptation": [
+    "64 triangle faces use an identical final vertex for the quad-only draw API",
+    "texture path points to the byte-identical packaged atlas",
+    "free-model uv_width and uv_height explicitly use the approved 256-pixel atlas"
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "probe": "ui_probe",
+  "command": [
+    "python",
+    "tools/ai/airborne_reliability_regression/ui_probe.py"
+  ],
+  "started_utc": "2026-12-03T06:33:57.524993+00:00",
+  "exit_code": 0,
+  "seconds": 2.801,
+  "probe_sha256": "a81e659c501530eb716114334bdd03060dd2a8c124579514192130085bfff4a6",
+  "log": "docs/ai/evidence/ar-u3/regression/ui_probe.txt",
+  "log_sha256": "ea8960d66c31bf9c6bb269d13f8d0cc50e93efdbb6c521be99b44290535b2a23",
+  "summary": [
+    "PASS 1170 contact display assertions",
+    "PASS Java parser: 15 source files (syntax only)"
+  ]
+}

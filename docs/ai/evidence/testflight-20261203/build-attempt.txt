@@ -1,0 +1,6 @@
+Scope: pinned source subset; no local Forge/VS/ControlCraft dependency jars, Gradle distribution, seal key or Windows deployment directories.
+Command: bash gradlew reobfJar --offline
+Exit: 1
+Error: Could not find or load main class org.gradle.wrapper.GradleWrapperMain
+Caused by: java.lang.ClassNotFoundException: org.gradle.wrapper.GradleWrapperMain
+Outcome: BLOCKED in this execution environment. This does not diagnose a defect in the full upstream project. No deployable jar was produced and no game directory was modified.

@@ -53,6 +53,11 @@ import com.yourname.radaraddon.block.TorpedoNetBlock;
 import com.yourname.radaraddon.block.CannonScopeBlock;
 import com.yourname.radaraddon.block.PeriscopeBlock;
 import com.yourname.radaraddon.block.AesaArrayBlock;
+import com.yourname.radaraddon.block.Sapfir23Block;
+import com.yourname.radaraddon.block.N001Block;
+import com.yourname.radaraddon.block.AirborneRadarHardware;
+import com.yourname.radaraddon.block.TieredAirborneRadarBlock;
+import com.yourname.radaraddon.block.entity.TieredAirborneRadarBlockEntity;
 import com.yourname.radaraddon.block.RadarAntennaBlock;
 import com.yourname.radaraddon.block.RadarFeedBlock;
 import com.yourname.radaraddon.block.RouteBoardBlock;
@@ -105,6 +110,8 @@ import com.yourname.radaraddon.block.entity.MissileWarningBlockEntity;
 import com.yourname.radaraddon.block.entity.CannonScopeBlockEntity;
 import com.yourname.radaraddon.block.entity.PeriscopeBlockEntity;
 import com.yourname.radaraddon.block.entity.AesaArrayBlockEntity;
+import com.yourname.radaraddon.block.entity.Sapfir23BlockEntity;
+import com.yourname.radaraddon.block.entity.N001BlockEntity;
 import com.yourname.radaraddon.block.entity.RadarAntennaBlockEntity;
 import com.yourname.radaraddon.block.entity.RunwayBlockEntity;
 import com.yourname.radaraddon.block.entity.SearchRadarBlockEntity;
@@ -1529,6 +1536,100 @@ public class RadarAddonMod {
                AesaArrayBlockEntity::new, new Block[]{(Block)AESA_ARRAY_BLOCK.get()}
             )
             .build(null)
+   );
+   public static final RegistryObject<Block> SAPFIR_23_BLOCK = BLOCKS.register(
+      "sapfir_23",
+      () -> new Sapfir23Block(Properties.of().mapColor(MapColor.COLOR_GREEN).strength(2.5F).sound(SoundType.METAL)
+            .noOcclusion().requiresCorrectToolForDrops())
+   );
+   public static final RegistryObject<Item> SAPFIR_23_ITEM = ITEMS.register(
+      "sapfir_23", () -> new com.yourname.radaraddon.item.Sapfir23BlockItem((Block)SAPFIR_23_BLOCK.get(), new net.minecraft.world.item.Item.Properties())
+   );
+   public static final RegistryObject<BlockEntityType<Sapfir23BlockEntity>> SAPFIR_23_ENTITY = BLOCK_ENTITIES.register(
+      "sapfir_23",
+      () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(
+               Sapfir23BlockEntity::new, new Block[]{(Block)SAPFIR_23_BLOCK.get()}
+            )
+            .build(null)
+   );
+   public static final RegistryObject<Block> N001_BLOCK = BLOCKS.register(
+      "n001",
+      () -> new N001Block(Properties.of().mapColor(MapColor.COLOR_GREEN).strength(2.5F).sound(SoundType.METAL)
+            .noOcclusion().requiresCorrectToolForDrops())
+   );
+   public static final RegistryObject<Item> N001_ITEM = ITEMS.register(
+      "n001", () -> new com.yourname.radaraddon.item.N001BlockItem((Block)N001_BLOCK.get(), new net.minecraft.world.item.Item.Properties())
+   );
+   public static final RegistryObject<BlockEntityType<N001BlockEntity>> N001_ENTITY = BLOCK_ENTITIES.register(
+      "n001",
+      () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(
+               N001BlockEntity::new, new Block[]{(Block)N001_BLOCK.get()}
+            )
+            .build(null)
+   );
+   public static final RegistryObject<Block> ZHUK_ME_BLOCK = BLOCKS.register(
+      "zhuk_me",
+      () -> new TieredAirborneRadarBlock(Properties.of().mapColor(MapColor.COLOR_GREEN).strength(2.5F).sound(SoundType.METAL)
+            .noOcclusion().requiresCorrectToolForDrops(), AirborneRadarHardware.ZHUK_ME, () -> RadarAddonMod.ZHUK_ME_ENTITY.get())
+   );
+   public static final RegistryObject<Item> ZHUK_ME_ITEM = ITEMS.register(
+      "zhuk_me", () -> new com.yourname.radaraddon.item.TieredAirborneRadarBlockItem((Block)ZHUK_ME_BLOCK.get(),
+            new net.minecraft.world.item.Item.Properties(), AirborneRadarHardware.ZHUK_ME)
+   );
+   public static final RegistryObject<BlockEntityType<TieredAirborneRadarBlockEntity>> ZHUK_ME_ENTITY = BLOCK_ENTITIES.register(
+      "zhuk_me",
+      () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(
+               (pos, state) -> new TieredAirborneRadarBlockEntity(RadarAddonMod.ZHUK_ME_ENTITY.get(), pos, state, AirborneRadarHardware.ZHUK_ME),
+               new Block[]{(Block)ZHUK_ME_BLOCK.get()}
+            ).build(null)
+   );
+   public static final RegistryObject<Block> N011M_BARS_BLOCK = BLOCKS.register(
+      "n011m_bars",
+      () -> new TieredAirborneRadarBlock(Properties.of().mapColor(MapColor.COLOR_GREEN).strength(2.5F).sound(SoundType.METAL)
+            .noOcclusion().requiresCorrectToolForDrops(), AirborneRadarHardware.N011M_BARS, () -> RadarAddonMod.N011M_BARS_ENTITY.get())
+   );
+   public static final RegistryObject<Item> N011M_BARS_ITEM = ITEMS.register(
+      "n011m_bars", () -> new com.yourname.radaraddon.item.TieredAirborneRadarBlockItem((Block)N011M_BARS_BLOCK.get(),
+            new net.minecraft.world.item.Item.Properties(), AirborneRadarHardware.N011M_BARS)
+   );
+   public static final RegistryObject<BlockEntityType<TieredAirborneRadarBlockEntity>> N011M_BARS_ENTITY = BLOCK_ENTITIES.register(
+      "n011m_bars",
+      () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(
+               (pos, state) -> new TieredAirborneRadarBlockEntity(RadarAddonMod.N011M_BARS_ENTITY.get(), pos, state, AirborneRadarHardware.N011M_BARS),
+               new Block[]{(Block)N011M_BARS_BLOCK.get()}
+            ).build(null)
+   );
+   public static final RegistryObject<Block> N035_IRBIS_BLOCK = BLOCKS.register(
+      "n035_irbis",
+      () -> new TieredAirborneRadarBlock(Properties.of().mapColor(MapColor.COLOR_GREEN).strength(2.5F).sound(SoundType.METAL)
+            .noOcclusion().requiresCorrectToolForDrops(), AirborneRadarHardware.N035_IRBIS, () -> RadarAddonMod.N035_IRBIS_ENTITY.get())
+   );
+   public static final RegistryObject<Item> N035_IRBIS_ITEM = ITEMS.register(
+      "n035_irbis", () -> new com.yourname.radaraddon.item.TieredAirborneRadarBlockItem((Block)N035_IRBIS_BLOCK.get(),
+            new net.minecraft.world.item.Item.Properties(), AirborneRadarHardware.N035_IRBIS)
+   );
+   public static final RegistryObject<BlockEntityType<TieredAirborneRadarBlockEntity>> N035_IRBIS_ENTITY = BLOCK_ENTITIES.register(
+      "n035_irbis",
+      () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(
+               (pos, state) -> new TieredAirborneRadarBlockEntity(RadarAddonMod.N035_IRBIS_ENTITY.get(), pos, state, AirborneRadarHardware.N035_IRBIS),
+               new Block[]{(Block)N035_IRBIS_BLOCK.get()}
+            ).build(null)
+   );
+   public static final RegistryObject<Block> N036_BYELKA_BLOCK = BLOCKS.register(
+      "n036_byelka",
+      () -> new TieredAirborneRadarBlock(Properties.of().mapColor(MapColor.COLOR_GREEN).strength(2.5F).sound(SoundType.METAL)
+            .noOcclusion().requiresCorrectToolForDrops(), AirborneRadarHardware.N036_BYELKA, () -> RadarAddonMod.N036_BYELKA_ENTITY.get())
+   );
+   public static final RegistryObject<Item> N036_BYELKA_ITEM = ITEMS.register(
+      "n036_byelka", () -> new com.yourname.radaraddon.item.TieredAirborneRadarBlockItem((Block)N036_BYELKA_BLOCK.get(),
+            new net.minecraft.world.item.Item.Properties(), AirborneRadarHardware.N036_BYELKA)
+   );
+   public static final RegistryObject<BlockEntityType<TieredAirborneRadarBlockEntity>> N036_BYELKA_ENTITY = BLOCK_ENTITIES.register(
+      "n036_byelka",
+      () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(
+               (pos, state) -> new TieredAirborneRadarBlockEntity(RadarAddonMod.N036_BYELKA_ENTITY.get(), pos, state, AirborneRadarHardware.N036_BYELKA),
+               new Block[]{(Block)N036_BYELKA_BLOCK.get()}
+            ).build(null)
    );
    public static final RegistryObject<Block> SONAR_BLOCK = BLOCKS.register(
       "sonar", () -> new SonarBlock(Properties.of().mapColor(MapColor.COLOR_CYAN).strength(2.0F).sound(SoundType.METAL).noOcclusion().requiresCorrectToolForDrops())

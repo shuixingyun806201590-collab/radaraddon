@@ -1,0 +1,17 @@
+{
+  "probe": "wire_probe",
+  "command": [
+    "python",
+    "tools/ai/airborne_reliability_regression/wire_probe.py"
+  ],
+  "started_utc": "2026-12-03T06:33:57.521647+00:00",
+  "exit_code": 0,
+  "seconds": 2.444,
+  "probe_sha256": "ec4d516e61bc5a82780b0a7a4118d7dd8ba82453e17f40d1064780c10cc2c46f",
+  "log": "docs/ai/evidence/ar-u3/regression/wire_probe.txt",
+  "log_sha256": "3ed216e04fd4f43c08a9f178cc0c112b112bc8629bbe8543f9d6886673fe7d20",
+  "summary": [
+    "PASS 792 production scan-wire roundtrip/count/quantisation/truncation assertions",
+    "NOT_RUN whole AirborneRadarDataPacket/FCR roundtrip, real Netty/Forge ABI and live multiplayer"
+  ]
+}

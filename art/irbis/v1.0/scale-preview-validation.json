@@ -1,0 +1,18 @@
+{
+  "cube_model_units": [
+    16,
+    16,
+    16
+  ],
+  "model_units_per_block": 16,
+  "shared_floor_y": 0.55,
+  "model_assets_unchanged_sha256": {
+    "N035-Irbis.bbmodel": "3bca771c3412058a047fda1da12424318df3770d6deb77446ecf29180ed0c980",
+    "N035-Irbis.glb": "62ed9420dd741b2fed6b6e13c98d1df089f19bc29c0cb7a7ef692fc33a138334",
+    "irbis-atlas.png": "abffaba98e851c1943312b23051dc719c601676d7e94f4d5dcd1c1383cf3cd6d",
+    "model-data.json": "d8aaa007e07c5590ccbd7bba5db8cd78ececd94b375d4de8fd10e8720f1093ba"
+  },
+  "texture_source": "Local Minecraft client: grass_block_top, grass_block_side, grass_block_side_overlay, dirt",
+  "scope": "Preview-only; reference cube and floor are not in BBMODEL or GLB",
+  "browser_interaction": "Not run: local file navigation previously blocked"
+}

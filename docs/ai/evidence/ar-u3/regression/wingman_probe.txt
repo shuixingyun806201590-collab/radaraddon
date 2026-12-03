@@ -1,0 +1,8 @@
+[0.001s][warning][perf,memops] Cannot use file /tmp/hsperfdata_agent/6 because it is locked by another process (errno = 11)
+warning: [options] system modules path not set in conjunction with -source 17
+1 warning
+[0.001s][warning][perf,memops] Cannot use file /tmp/hsperfdata_agent/32 because it is locked by another process (errno = 11)
+PASS 56 actual wingman scan/external-BE/launch/navigation assertions; native creation/MC boundary fixtures
+[0.001s][warning][perf,memops] Cannot use file /tmp/hsperfdata_agent/50 because it is locked by another process (errno = 11)
+PASS Java syntax: 6 production files (not Forge ABI)
+PASS actual wingman consumer methods; LIMIT: explicit world/native creation fixtures, no Forge/in-game trial

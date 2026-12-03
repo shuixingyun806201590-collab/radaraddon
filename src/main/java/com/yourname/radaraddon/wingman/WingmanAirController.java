@@ -382,7 +382,7 @@ public final class WingmanAirController {
 			return;
 		}
 		if (!(entity.level() instanceof net.minecraft.server.level.ServerLevel sl)) return;
-		Vec3 pos = WingmanOps.shipWorld(sl, entity.lockShipId);
+		Vec3 pos = WingmanSensorTick.navigationPosition(sl, entity, entity.lockShipId);
 		if (pos == null) return;
 		entity.setGps(new Vec3(pos.x, entity.cruiseAltOr(pos.y + 16.0), pos.z));
 	}

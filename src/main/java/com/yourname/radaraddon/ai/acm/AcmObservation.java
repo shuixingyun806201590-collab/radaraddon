@@ -1,5 +1,7 @@
 package com.yourname.radaraddon.ai.acm;
 
+import com.yourname.radaraddon.radar.RadarObservation;
+
 /**
  * One sensor report about an enemy aircraft. Velocity / nose are NaN when the sensor cannot give them.
  * Immutable top-level class.
@@ -23,9 +25,16 @@ public final class AcmObservation {
 	public final double sigma;
 	public final int source;
 	public final long tick;
+	/** Radar estimates already refer to evaluationTick; tick still means the real measurement time. */
+	public final RadarObservation radarObservation;
 
 	public AcmObservation(long shipId, double x, double y, double z, double vx, double vy, double vz,
 			double nx, double ny, double nz, double sigma, int source, long tick) {
+		this(shipId, x, y, z, vx, vy, vz, nx, ny, nz, sigma, source, tick, null);
+	}
+
+	private AcmObservation(long shipId, double x, double y, double z, double vx, double vy, double vz,
+			double nx, double ny, double nz, double sigma, int source, long tick, RadarObservation radarObservation) {
 		this.shipId = shipId;
 		this.x = x;
 		this.y = y;
@@ -39,6 +48,16 @@ public final class AcmObservation {
 		this.sigma = sigma;
 		this.source = source;
 		this.tick = tick;
+		this.radarObservation = radarObservation;
+	}
+
+	/** No second noise sample and no retimestamping of a remembered radar contact. */
+	public static AcmObservation radar(RadarObservation observation) {
+		if (observation == null || !observation.usable()) return null;
+		return new AcmObservation(observation.targetId, observation.x, observation.y, observation.z,
+				observation.vx / 20.0, observation.vy / 20.0, observation.vz / 20.0,
+				Double.NaN, Double.NaN, Double.NaN, observation.positionErrorMeters,
+				RADAR, observation.measurementTick, observation);
 	}
 
 	public boolean hasVelocity() {

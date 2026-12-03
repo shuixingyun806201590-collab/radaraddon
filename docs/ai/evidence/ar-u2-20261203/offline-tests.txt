@@ -1,0 +1,161 @@
+AR-U2 offline checks — fixed source cache at integration a26e75e6 plus the AR-U2 delta.
+13 distinct probe suites; 15 recorded commands include the real old C2S comparison and independent asset negative controls.
+API fixtures and syntax checks are explicitly distinguished from full Forge/Netty ABI and live game validation.
+Full Forge/reobf/seal, GPU rendering, multiplayer and deployment: NOT_RUN.
+
+COMMAND: python tools/ai/airborne_reliability_regression/track_probe.py --baseline-root /workspace/scratch/8e6baac250dc/radaraddon-review
+EXIT: 0
+PASS legacy-compatible observation and coast contract
+PASS 106 observation/loss/profile assertions
+PASS class flags AirborneTrackFile: major 61, public final top-level
+PASS class flags AirborneTrackSlot: major 61, public final top-level
+PASS class flags AirborneTrackQuality: major 61, public final top-level
+PASS class flags AirborneRadarProfile: major 61, public final top-level
+PASS old-code negative control (checkout): jam creates/leaks/renews, coasting stays linear (4 failures reproduced)
+
+COMMAND: python tools/ai/airborne_reliability_regression/raster_probe.py --baseline-root /workspace/scratch/8e6baac250dc/radaraddon-review
+EXIT: 0
+PASS 3203 production-raster/schedule assertions; mixed search bars [0, 1, 2, 3]; 4 search + 2 track / 60 ticks
+PASS current and supplied baseline old raster API fingerprints identical: legacy-raster-fingerprint=1575485753
+PASS AirborneScanRaster: Java 17 top-level class, no emitted inner classes
+PASS AirborneScanSchedule: Java 17 top-level class, no emitted inner classes
+
+COMMAND: python tools/ai/airborne_reliability_regression/kernel_probe.py
+EXIT: 0
+ACCEPTED id=42 tick=100 input=true gate=accepted R=1000.0 az=0.0 el=0.0 sigma=48.0000 snr=283.5864 threshold=0.8500 pd=1.000 pass=true span=true list=true stage=kernel typeFilter=false track=false sent=false
+AZ_REJECTED id=42 tick=100 input=true gate=az R=1000.0 az=0.0 el=0.0 sigma=NaN snr=NaN threshold=NaN pd=NaN pass=false span=false list=false stage=kernel typeFilter=false track=false sent=false
+WEAK_BUT_LISTED id=42 tick=100 input=true gate=weak R=1000.0 az=0.0 el=0.0 sigma=48.0000 snr=0.4342 threshold=0.8500 pd=0.400 pass=false span=true list=true stage=kernel typeFilter=false track=false sent=false
+PASS 26 real-kernel trace assertions; no MC stubs; sealed-loader fallback stub unused
+PASS class flags RadarDetectionTrace: major 61, public final top-level
+PASS class flags RadarQuery: major 61, public final top-level
+PASS class flags RadarKernelWork: major 61, public final top-level
+
+COMMAND: python tools/ai/airborne_reliability_regression/ui_probe.py
+EXIT: 0
+PASS 873 contact display assertions
+PASS Java parser: 15 source files (syntax only)
+
+COMMAND: python tools/ai/airborne_reliability_regression/contact_adapter_probe.py
+EXIT: 0
+PASS 143 contact adapter/window assertions (Minecraft boundary stubs)
+
+COMMAND: python tools/ai/airborne_reliability_regression/diagnostics_probe.py
+EXIT: 0
+PASS 28 diagnostic lifecycle assertions (Minecraft boundary stubs)
+PASS Java parser: 2 source files (syntax only)
+
+COMMAND: python tools/ai/airborne_reliability_regression/wire_probe.py
+EXIT: 0
+PASS 302 production scan-wire roundtrip/count/quantisation/truncation assertions
+NOT_RUN whole AirborneRadarDataPacket/FCR roundtrip, real Netty/Forge ABI and live multiplayer
+
+COMMAND: python tools/ai/airborne_reliability_regression/packet_probe.py --cue-baseline-ref HEAD
+EXIT: 0
+PASS real a26 legacy C2S codec: twelve valid candidates -> 8; all existing fields and end sentinel aligned (6 assertions)
+PASS real current C2S codec: twelve valid candidates -> 12; all existing fields and end sentinel aligned (6 assertions)
+PASS actual a26e75e6b3ab0937be37748824fd3b57ca472ced C2S source blob 0eedb6f85c186b0ac351fc6b6d119af520472101
+BOUNDARIES MC/Netty/Forge, IR handler services and pylon payload are fixtures; full cockpit/FCR/cues + scan/sensor/EW codecs are production source
+NOT_RUN real Forge networking, Netty ABI, weapon-pylon codec and live multiplayer
+
+COMMAND: python tools/ai/airborne_reliability_regression/server_glue_probe.py
+EXIT: 0
+PASS 123 extracted-production server wiring assertions (API fixtures, not Forge ABI)
+[0.001s][warning][perf,memops] Cannot use file /tmp/hsperfdata_agent/49 because it is locked by another process (errno = 11)
+PASS Java parser: 141 source files (syntax only)
+
+COMMAND: python tools/ai/airborne_reliability_regression/sapfir_probe.py
+EXIT: 0
+PASS 76 Sapfir boundary/classification assertions (explicit API fixtures)
+PASS source extension/registry/native-item/creative/build-gate contracts
+PASS JSON links, four facings, bilingual keys, recipe/unlock, self-drop and pickaxe tag
+PASS approved V1.2 source/hash/exact derivation: 91 meshes, 1600 visible triangles, unchanged PNG 256x256, UV bounds
+PASS Sapfir real Git core.autocrlf=true checkout: model/receipt SHA preserved by -text; removed-rule control reproduces both CRLF/hash changes; 0 protected source files preserved
+NOT_RUN real Forge/GeckoLib ABI, Gradle execution, GPU pose/UV inspection and game runtime
+RESULT PASS: offline code/wiring/assets checks only; runtime remains NOT_RUN
+
+COMMAND: python tools/ai/airborne_reliability_regression/n001_probe.py
+EXIT: 0
+[0.001s][warning][perf,memops] Cannot use file /tmp/hsperfdata_agent/31 because it is locked by another process (errno = 11)
+PASS 76 N001 boundary/classification assertions (explicit API fixtures)
+PASS source extension/registry/native-item/creative/build-gate contracts
+PASS N001 registry/native-item/creative/six-file packaging gate; Sapfir source contracts retained
+PASS N001 JSON links/four facings/bilingual keys/upgrade recipe/unlock/self-drop/tool tag
+PASS approved N001 V1.0 source/approval/SHA/exact derivation: 78 meshes, 1552 visible triangles, unchanged 256x256 atlas/UVs
+PASS N001 real Git core.autocrlf=true checkout: model/receipt SHA preserved by -text; removed-rule control reproduces both CRLF/hash changes; 7 protected source files preserved
+NOT_RUN real Forge/GeckoLib ABI, Gradle execution, GPU pose/UV inspection and game runtime
+RESULT PASS: N001 offline code/wiring/assets only; runtime remains NOT_RUN
+
+COMMAND: python tools/ai/airborne_reliability_regression/tier_probe.py --baseline-root /workspace/scratch/8e6baac250dc/radaraddon
+EXIT: 0
+PASS N036 actual raster: narrow/default/max = 8/32/48 ticks
+IDEAL BARS id=42 tick=100 input=true gate=accepted R=10000.0 az=0.0 el=0.0 sigma=48.0000 snr=15.7548 threshold=0.8500 pd=1.000 pass=true span=true list=true stage=kernel typeFilter=false track=false sent=false
+IDEAL BARS id=42 tick=100 input=true gate=accepted R=12000.0 az=0.0 el=0.0 sigma=48.0000 snr=5.6625 threshold=0.8500 pd=0.999 pass=true span=true list=true stage=kernel typeFilter=false track=false sent=false
+IDEAL N035 id=42 tick=100 input=true gate=accepted R=14000.0 az=0.0 el=0.0 sigma=48.0000 snr=3.3224 threshold=0.8500 pd=0.980 pass=true span=true list=true stage=kernel typeFilter=false track=false sent=false
+IDEAL N036 id=42 tick=100 input=true gate=accepted R=14000.0 az=0.0 el=0.0 sigma=48.0000 snr=4.0891 threshold=0.8500 pd=0.992 pass=true span=true list=true stage=kernel typeFilter=false track=false sent=false
+IDEAL N035 id=42 tick=100 input=true gate=accepted R=16000.0 az=0.0 el=0.0 sigma=48.0000 snr=3.9065 threshold=0.8500 pd=0.990 pass=true span=true list=true stage=kernel typeFilter=false track=false sent=false
+IDEAL N036 id=42 tick=100 input=true gate=accepted R=16000.0 az=0.0 el=0.0 sigma=48.0000 snr=4.8080 threshold=0.8500 pd=0.997 pass=true span=true list=true stage=kernel typeFilter=false track=false sent=false
+LOW_ALTITUDE_LIMIT N036 id=42 tick=100 input=true gate=weak R=14000.0 az=0.0 el=0.0 sigma=48.0000 snr=0.0065 threshold=0.8500 pd=0.008 pass=false span=false list=false stage=kernel typeFilter=false track=false sent=false
+SNR_AT_3KM_ALT100 AESA=1.825094026970635 BARS=1.6223058017516756 N035=2.636246927846473 N036=3.244611603503351
+PASS 156 actual profile/kernel assertions; no MC or physics stubs; no guaranteed range claim
+PASS actual a26e75e6b3ab0937be37748824fd3b57ca472ced source hashes and old 1-4 overload fingerprints identical
+old-fit-1=81871710e874de722a1a94ee6fac7a61d1f4423a11bc1cda3d74808003b6bdbf
+old-fit-2=82f9389178f5d2ed61263e7e23994d4b693368e66d3234a18c8802d962a8616d
+old-fit-3=063b85d60c1f08feef284d9a0d66bfad07d262b8e7f8f56dea82d4c8aac68b09
+old-fit-4=37bee8045394e706528d7db7a66cc8de2ca03d647913e73b097dee1e496e708d
+PASS negative control: real a26 raster fails N036 timing (16/64/96 instead of 8/32/48)
+PASS radar/propagation/angle/altitude formulas are byte-identical to the baseline sources
+PASS AirborneRadarProfile: Java 17 top-level class, no emitted inner classes
+PASS AirborneScanRaster: Java 17 top-level class, no emitted inner classes
+PASS AirborneScanSchedule: Java 17 top-level class, no emitted inner classes
+
+COMMAND: python tools/ai/airborne_reliability_regression/tier_asset_probe.py
+EXIT: 0
+PASS 306 production tier hardware/registry/factory/item/mount/reload assertions (explicit API fixtures)
+PASS four hardware resource/creative/lang/loot/tool links and upgrade chain with existing registered ingredients
+PASS zhuk_me real Git core.autocrlf=true checkout: model/receipt SHA preserved by -text; removed-rule control reproduces both CRLF/hash changes; 7 protected source files preserved
+PASS n011m_bars real Git core.autocrlf=true checkout: model/receipt SHA preserved by -text; removed-rule control reproduces both CRLF/hash changes; 7 protected source files preserved
+PASS n035_irbis real Git core.autocrlf=true checkout: model/receipt SHA preserved by -text; removed-rule control reproduces both CRLF/hash changes; 7 protected source files preserved
+PASS n036_byelka real Git core.autocrlf=true checkout: model/receipt SHA preserved by -text; removed-rule control reproduces both CRLF/hash changes; 9 protected source files preserved
+PASS 434 meshes/7712 visible triangles, exact source and runtime hashes/PNG/UV, N036 3 changed +80 unchanged meshes and 8% front-only height
+NOT_RUN complete Forge/GeckoLib ABI, Gradle task execution, actual GPU render and game runtime
+RESULT PASS: production hardware boundary and approved asset checks only
+
+COMMAND: python tools/ai/airborne_reliability_regression/packet_probe.py
+EXIT: 0
+PASS 29499 complete production cockpit/FCR/HUD-cues codec assertions: contacts, profiles 0-8, cue cap and tails
+BOUNDARIES MC/Netty/Forge, IR handler services and pylon payload are fixtures; full cockpit/FCR/cues + scan/sensor/EW codecs are production source
+NOT_RUN real Forge networking, Netty ABI, weapon-pylon codec and live multiplayer
+
+COMMAND: python - <<'PY'
+from pathlib import Path
+import tempfile,shutil,subprocess,sys,importlib.util,json
+root=Path('/workspace/scratch/8e6baac250dc/radaraddon-ar2')
+spec=importlib.util.spec_from_file_location('tier_import',root/'tools/ai/import_airborne_tier_art.py')
+m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
+with tempfile.TemporaryDirectory(prefix='ar-u2-negative-') as temp:
+ p=Path(temp)
+ copy=p/'missing'
+ shutil.copytree(root,copy,ignore=shutil.ignore_patterns('.git','__pycache__'))
+ (copy/'src/main/resources/assets/radaraddon/models/meshes/n036_byelka.bbmodel').unlink()
+ r=subprocess.run([sys.executable,str(root/'tools/ai/airborne_reliability_regression/tier_asset_probe.py'),'--root',str(copy)],text=True,capture_output=True)
+ assert r.returncode==2 and 'BLOCKED' in r.stdout,(r.returncode,r.stdout,r.stderr)
+ print('PASS actual tier_asset_probe missing-N036 negative: exit2/BLOCKED')
+ source=root/'art/byelka/v1.1'; mutant=p/'rear-mutant'; mutant.mkdir()
+ for name in ['baseline-model-v1.0.json','revision-validation.json','model-data.json']:
+  shutil.copyfile(source/name,mutant/name)
+ data=json.loads((mutant/'model-data.json').read_bytes())
+ changed={'aesa_front_plate','gold_perimeter','array_silver_shell'}
+ rear=next(x for x in data['meshes'] if x['n'] not in changed and max(v[2] for v in x['v'])>0)
+ rear['v'][0][1]+=0.125
+ (mutant/'model-data.json').write_text(json.dumps(data))
+ byelka=next(x for x in m.specification(root)['radars'] if x['id']=='n036_byelka')
+ try:
+  m.verify_byelka_revision(mutant,byelka)
+ except AssertionError:
+  print('PASS actual V1.1 revision checker rejects an unapproved rear-mesh Y edit: '+rear['n'])
+ else:
+  raise AssertionError('Modified rear escaped source preservation check')
+PY
+EXIT: 0
+PASS actual tier_asset_probe missing-N036 negative: exit2/BLOCKED
+PASS actual V1.1 revision checker rejects an unapproved rear-mesh Y edit: cabinet_lower

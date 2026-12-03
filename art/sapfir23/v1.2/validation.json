@@ -1,0 +1,61 @@
+{
+  "parts": 91,
+  "triangles": 1600,
+  "atlas": [
+    256,
+    256
+  ],
+  "bounds_model_units": [
+    [
+      -7.38126392251816,
+      0.4648910411622277,
+      -11.157384987893463
+    ],
+    [
+      7.38126392251816,
+      15.516857142857145,
+      12.84261501210654
+    ]
+  ],
+  "block_dimensions": [
+    0.922658,
+    0.940748,
+    1.5
+  ],
+  "offline_checks": {
+    "finite_coordinates": true,
+    "nondegenerate_triangles": true,
+    "closed_individual_meshes": true,
+    "positive_signed_volumes": true,
+    "uv_in_bounds": true,
+    "consistent_winding": true,
+    "bbmodel_references_and_embedded_texture": true,
+    "glb_structure_and_embedded_texture": true,
+    "viewer_js_syntax": true
+  },
+  "pending": [
+    "Blockbench roundtrip",
+    "in-game rendering",
+    "Browser interaction test: local file navigation blocked by browser security policy"
+  ],
+  "note": "Intentional mechanical joins exist; geometric checks do not prove absence of all intersections. Display stand and radar internals are not replicated.",
+  "revision": "V1.2",
+  "uniform_scale": {
+    "factor": 0.5811138014527846,
+    "previous_block_dimensions": [
+      1.587740625,
+      1.6188703125,
+      2.58125
+    ],
+    "target_length_blocks": 1.5,
+    "texture_sha256": "02e9a41b2c4560721db271b399720b4c3cd0be19734e8212df094193a4c937f8",
+    "uv_changed": false,
+    "topology_changed": false
+  },
+  "coplanar_same_facing_overlaps": [],
+  "visual_review": "Six actual mesh renders generated; front/rear/side/gray contact sheet inspected by author. Not independent review or in-game evidence.",
+  "user_visual_and_size_approval": {
+    "date": "2026-12-03",
+    "statement": "可以，就这个大小 把资源推上github 准备做下一个雷达"
+  }
+}

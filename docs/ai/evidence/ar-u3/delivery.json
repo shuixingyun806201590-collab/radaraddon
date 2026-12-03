@@ -1,0 +1,63 @@
+{
+  "schema": 1,
+  "task": "AR-U3",
+  "date": "2026-12-03",
+  "repository": "shuixingyun806201590-collab/radaraddon",
+  "integration_branch": "integrate-20261014",
+  "pull_request": "https://github.com/shuixingyun806201590-collab/radaraddon/pull/20",
+  "baseline_commit": "14b1107c2d7bab465b9202f602215f97015b8dd8",
+  "baseline_tree": "b3ce92d6cea3d178c63319dc8c6b60d5b778121c",
+  "source_commit": "7c69ae7a4094394df702652eaa27173c2bfb05aa",
+  "source_tree": "7293fae66778cad529fa00e2f6d8914a56772390",
+  "source_stage_files": 122,
+  "source_stage_manifest": "source-manifest.json",
+  "source_stage_raw_content_verification": "remote-verification.json",
+  "source_stage_test_merge": {
+    "commit": "82e8c561320cd4aa9305478b55c1cfb9cc5423eb",
+    "tree": "7293fae66778cad529fa00e2f6d8914a56772390",
+    "parents": [
+      "14b1107c2d7bab465b9202f602215f97015b8dd8",
+      "7c69ae7a4094394df702652eaa27173c2bfb05aa"
+    ]
+  },
+  "preserved_subtrees": {
+    "art": "275f0a41206f3beb306fa45ebcea6151a8181f16",
+    "src/main/resources": "2745eaa39ab5658042decbe99f16137c88fa0986"
+  },
+  "frozen_functional_trees": {
+    "src": "87222206651f0ef72c1f1b560927dd97bea2334d",
+    "tools": "31c61819c8a554e5c8eef6abddf4c8ac412818f7"
+  },
+  "protocol": 383,
+  "verification": {
+    "scoped_offline_suites": "PASS: 14",
+    "source_path_set_and_raw_blob_bytes": "PASS: 122/122",
+    "unrelated_root_entries": "PASS: 17 unchanged",
+    "source_test_merge_tree": "PASS: exactly equal to source tree",
+    "hosted_statuses": 0,
+    "hosted_check_runs": 0,
+    "hosted_ci": "NO_CHECKS_REPORTED; not CI PASS"
+  },
+  "evidence_followup": {
+    "changes_only": [
+      "docs/ai/tasks/ar-u3.md",
+      "docs/ai/reports/2026-12-03-airborne-unified.md",
+      "docs/ai/evidence/ar-u3/remote-verification.json",
+      "docs/ai/evidence/ar-u3/review-ui.md",
+      "docs/ai/evidence/ar-u3/delivery.json"
+    ],
+    "production_or_probe_changes": false,
+    "final_commit_and_merge_record": "PR #20 records the evidence commit, final raw-file verification, test-merge tree and actual integration merge."
+  },
+  "not_run": [
+    "Complete Forge dependency/ABI compilation",
+    "reobf/seal",
+    "GPU/model/HUD game rendering",
+    "live flight and actual seeker handoff",
+    "native missile creation/collision/fuze integration",
+    "dedicated-server/multiplayer performance",
+    "JAR packaging/deployment",
+    "final altitude/AAM effective attack-envelope calibration"
+  ],
+  "limits": "Production algorithms and selected real caller methods run with explicit MC/Forge/VS/native-creation boundary fixtures. The source-stage manifest hashes remain pinned to the source commit; later documentation-only changes are listed here. No uploaded JAR or in-game validation is claimed."
+}
