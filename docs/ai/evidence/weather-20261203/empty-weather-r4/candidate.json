@@ -1,0 +1,11 @@
+{
+  "path": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\weather-f8087936f120.jar",
+  "sha256": "f8087936f12047cfc4b9e125cc1a9fa6a5992460e8a22686ee2bd3da6622f07e",
+  "identity": "version=0.1.7.0\ncommit=043b37578237\ndirty=false\nbuilt=2026-12-03T04:22:56.749466900Z\nseal=aes-gcm\nsealKey=c1cd4be4\n",
+  "crc": "PASS",
+  "sealedCores": 3,
+  "workClassesAbsent": true,
+  "buildLog": "build/weather-r4-build.log",
+  "status": "CANDIDATE_NOT_DEPLOYED",
+  "checks": "empty weather 50 and cloud prefix 50 PASS; Minecraft performance still not accepted"
+}
