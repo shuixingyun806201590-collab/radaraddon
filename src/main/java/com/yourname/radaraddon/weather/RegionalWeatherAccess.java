@@ -39,7 +39,7 @@ public final class RegionalWeatherAccess {
  }
  public static boolean precipitationAt(Level level,BlockPos pos){
   var weather=SAMPLE.get();sample(level,0,pos.getX(),pos.getZ(),weather);
-  return weather.rain>.2 && pos.getY()<=RegionalWeatherField.precipitationTop(weather);
+  return weather.rain>RegionalWeatherField.PRECIPITATION_THRESHOLD && pos.getY()<=RegionalWeatherField.precipitationTop(weather);
  }
  public static boolean stormingAt(Level level,BlockPos pos){
   if(!rainingAt(level,pos))return false;
@@ -48,7 +48,7 @@ public final class RegionalWeatherAccess {
  public static boolean rainingAt(Level level,BlockPos pos){
   LevelChunk chunk=loaded(level,pos.getX(),pos.getZ());if(chunk==null)return false;
   var weather=SAMPLE.get();sample(level,0,pos.getX(),pos.getZ(),weather);
-  if(weather.rain<=.2 || pos.getY()>RegionalWeatherField.precipitationTop(weather) || pos.getY()<chunk.getHeight(Heightmap.Types.MOTION_BLOCKING,pos.getX()&15,pos.getZ()&15)+1)return false;
+  if(weather.rain<=RegionalWeatherField.PRECIPITATION_THRESHOLD || pos.getY()>RegionalWeatherField.precipitationTop(weather) || pos.getY()<chunk.getHeight(Heightmap.Types.MOTION_BLOCKING,pos.getX()&15,pos.getZ()&15)+1)return false;
   return chunk.getNoiseBiome(pos.getX()>>2,pos.getY()>>2,pos.getZ()>>2).value().getPrecipitationAt(pos)==Biome.Precipitation.RAIN;
  }
 }

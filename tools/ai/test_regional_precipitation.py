@@ -27,6 +27,22 @@ public static void main(String[] args)throws Exception{
  WeatherSample weather=new WeatherSample();int wetX=0,wetZ=0;boolean found=false;
  for(int i=0;i<10000;i++){int x=i*113-500000,z=i*47-250000;RegionalWeatherField.sample(1000,0,x,z,weather);if(weather.rain>.8){wetX=x;wetZ=z;found=true;break;}}
  ok(found,"wet region fixture found");ServerLevel server=new ServerLevel();BlockPos open=new BlockPos(wetX,70,wetZ);
+ int drizzleX=0,drizzleZ=0,dryX=0,dryZ=0;boolean drizzleFound=false,dryFound=false;
+ for(int i=0;i<10000&&(!drizzleFound||!dryFound);i++){int xx=i*113-500000,zz=i*47-250000;RegionalWeatherField.sample(1000,0,xx,zz,weather);
+  if(!drizzleFound&&weather.rain>.12&&weather.rain<.18){drizzleX=xx;drizzleZ=zz;drizzleFound=true;}
+  if(!dryFound&&weather.rain<.001){dryX=xx;dryZ=zz;dryFound=true;}}
+ ok(drizzleFound&&dryFound,"natural drizzle and clear fixtures found");
+ BlockPos drizzle=new BlockPos(drizzleX,70,drizzleZ),dry=new BlockPos(dryX,70,dryZ);
+ ClientLevel rainClient=new ClientLevel();RegionalWeatherAccess.bindClient(rainClient,true);PrecipitationCache drizzleCache=new PrecipitationCache();
+ for(int t=0;t<8;t++){rainClient.time=1000+t;drizzleCache.update(rainClient,drizzleX,70,drizzleZ);}
+ ok(drizzleCache.wet()&&drizzleCache.soundGain(drizzleX,70,drizzleZ)>0,"natural drizzle is visible and audible");
+ ok(RegionalWeatherAccess.rainingAt(server,drizzle),"visible drizzle counts as local rain");
+ ok(RegionalWeatherAccess.precipitationAt(server,drizzle),"drizzle surface precipitation enabled");
+ server.chunks.chunk.roof=90;ok(!RegionalWeatherAccess.rainingAt(server,drizzle),"drizzle remains blocked by roof");server.chunks.chunk.roof=63;
+ server.chunks.chunk.biome.type=Biome.Precipitation.SNOW;ok(!RegionalWeatherAccess.rainingAt(server,drizzle),"light snow is not rain");server.chunks.chunk.biome.type=Biome.Precipitation.RAIN;
+ server.chunks.missing=true;ok(!RegionalWeatherAccess.rainingAt(server,drizzle),"drizzle never creates missing chunk");server.chunks.missing=false;
+ ok(!RegionalWeatherAccess.rainingAt(server,dry)&&!RegionalWeatherAccess.precipitationAt(server,dry),"clear region has no precipitation");
+ RegionalWeatherAccess.bindClient(null,false);
  ok(RegionalWeatherAccess.enabled(server),"server enabled");ok(RegionalWeatherAccess.rainingAt(server,open),"loaded exposed rain");
  server.chunks.chunk.roof=90;ok(!RegionalWeatherAccess.rainingAt(server,open),"roof blocks rain");server.chunks.chunk.roof=63;
  ok(RegionalWeatherAccess.precipitationAt(server,new BlockPos(wetX,400,wetZ)),"mountain precipitation inside cloud body");

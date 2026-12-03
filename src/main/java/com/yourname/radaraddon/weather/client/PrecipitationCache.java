@@ -45,7 +45,7 @@ public final class PrecipitationCache {
   // Shader centres are confined to eyeY +/- 48m. A column with no overlap
   // cannot emit a visible quad; skip the entire draw/prefix request if none overlap.
   // Keep a conservative margin: never cull a partially visible vertical interval.
-  wet=false;for(int i=0;i<256;i++)if(valid[i] && Math.abs(data[i*4+1])>.01
+  wet=false;for(int i=0;i<256;i++)if(valid[i] && Math.abs(data[i*4+1])>RegionalWeatherField.PRECIPITATION_THRESHOLD
     && y+48.0>=data[i*4]+1.5 && y-48.0<=data[i*4+2]){wet=true;break;}
   if(changed)revision++;
  }

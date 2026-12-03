@@ -2,6 +2,8 @@ package com.yourname.radaraddon.weather;
 
 /** Deterministic, bounded regional weather. Precipitation and cloud density share the same field. */
 public final class RegionalWeatherField {
+    /** Shared visible precipitation floor: light drizzle must also count in local game rules. */
+    public static final double PRECIPITATION_THRESHOLD = .01;
     private RegionalWeatherField() {}
     public static double smooth(double lo, double hi, double value) {
         double x = Math.max(0, Math.min(1, (value - lo) / (hi - lo)));

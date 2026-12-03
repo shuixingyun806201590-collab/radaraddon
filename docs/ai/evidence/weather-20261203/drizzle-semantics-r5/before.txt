@@ -1,0 +1,3 @@
+Exception in thread "main" java.lang.AssertionError: visible drizzle counts as local rain
+	at RainProbe.ok(RainProbe.java:5)
+	at RainProbe.main(RainProbe.java:19)

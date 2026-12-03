@@ -1,0 +1,3 @@
+Exception in thread "main" java.lang.AssertionError: sound-engine reload repairs detached voice
+	at com.yourname.radaraddon.weather.client.RainAudioProbe.ok(RainAudioProbe.java:4)
+	at com.yourname.radaraddon.weather.client.RainAudioProbe.main(RainAudioProbe.java:9)
