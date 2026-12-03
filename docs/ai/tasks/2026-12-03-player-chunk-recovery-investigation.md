@@ -30,6 +30,6 @@ Fix requirements: only currently sendable terrain debt should block the next rin
 
 运行待验：真实 Chunk Sending 4.1 专用服两玩家，一人长时间高速飞行再回到地面/下座椅，另一人旁观；恢复原视距、无永久洞、无突发全圈发送。复现时记录状态字段和双端版本。无受影响玩家日志，不能断言这两处缺陷解释全部截图；先前 DH 海面破洞仍为独立未验问题。
 
-构建与部署：进行中；远端服务器没有自动部署入口。
+构建与部署：reobfJar --offline 与 sealCores 全部成功，CRC/三核心封存/clean构建身份通过。发行构建5d7116dfcbc9，包含源码868d2e55c；SHA256 B7FC9A189F1A6318AD8E3F7773897B14E89CF129DF947A21AA152AEE31D5C562。已确认MC不在运行，备份旧包0F09B63D并替换海猴客户端。归档 D:/CodexBuilds/releases/0.1.7.0-20261203-player-recovery，旧包在previous。专用服未部署；多人服必须同包更新服务端并重启后复测。未启动游戏，未改配置/存档。
 
 文档检查：workspace.py check 未通过，现有交接/经验索引超预算，另有4篇既有经验超过5KiB；DH reflection 未设置DH_JAR而未运行。本轮不整理其他会话文档，修复文件自身 diff --check 通过。
