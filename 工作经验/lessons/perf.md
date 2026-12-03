@@ -9,6 +9,8 @@ INDEX 预算满，性能条目集中在这里；每篇自带检索词。
 - `chunksFor 走栈 holder 列表 飞机地高预取 GPS dirtyCount getDouble`→[11-03](spark1103b.md)
 - `PhysTPS 掉帧 战役舰 OUT_OF_RANGE 回池 换船号 反射 getLevel SRG`→[舰船回池](perf-ship-phys-pool.md)
 
+- `TAOV刷船 保护结构 中心FULL仍等邻区块`→[结构查询](taov-spawn-structure-waits.md)
+
 ## 高速 VS 飞机减速回填区块、加速掉低帧（Forge 47.3.32 / Windows）
 
 同一种子每轮从只含 `level.dat` 的世界开始。实测载机进入未生成区后再变速，记录真速度、乘骑状态、区块是否驻留、视野票交还数，以及每个服务端 tick 和每个渲染帧的单调时钟。按时间对齐 JFR；一帧可能读到上一拍的耗时，不能从相同帧记录的次数推 TPS。过渡要连同紧接着的匀速段一起看，避免把卡顿提前或推迟一拍算作改善。

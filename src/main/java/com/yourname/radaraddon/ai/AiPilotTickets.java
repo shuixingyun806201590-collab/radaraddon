@@ -13,7 +13,7 @@ import net.minecraft.server.level.ServerPlayer;
  * <p>
  * For our own hulls only (AiFarKeep.holdsChunksFor: campaign / raid / arena / our pilots, and our follow ticket held right
  * now) ChunkMap.skipPlayer answers true for that pilot, the path vanilla uses for spectators that do not generate chunks.
- * The hull keeps its chunks through AiFarKeep's follow, lead and terrain tickets. TAOV's wild AI keep theirs. Vanilla's
+ * Physical hulls keep their chunks through AiFarKeep's follow, lead and terrain tickets; campaign static shells need no terrain tickets. TAOV's wild AI keep theirs. Vanilla's
  * move() re-asks every tick and moves the pilot in or out of the ticket map when the answer changes.
  * Effects: no natural spawning near our AI pilots, and no view-distance block / entity ticking round them beyond our tickets.
  * Off with -Dradaraddon.aiPilotTickets=true (pilots load chunks as before). Top-level (chunk path).
@@ -40,7 +40,12 @@ public final class AiPilotTickets {
         if (c != known) return false;
         if (!(player.level() instanceof ServerLevel sl) || !VS2ReflectionHelper.isLiveMinecraftLevel(sl)) return false;
         long id = owner(player);
-        if (id <= 0L || !AiFarKeep.holdsChunksFor(sl, id)) return false;
+        if (id <= 0L) return false;
+        // A campaign shell intentionally releases its physics/follow tickets. Requiring a follow ticket
+        // here gave its fake pilot the entire view-distance square back, defeating the shell's purpose.
+        // The campaign lookup is dimension-scoped; physical hulls still require the original ownership/lease gate.
+        if (!AiFarKeep.holdsChunksFor(sl, id)
+                && !com.yourname.radaraddon.campaign.CampaignShell.isShell(sl, id)) return false;
         count();
         return true;
     }
