@@ -1,0 +1,23 @@
+{
+  "run": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261203-104018-candidate-4d49d",
+  "jarSha256": "d6bcd59f86c3cd6e7c8c34519a6d9724127baa24cecb2dbe0dbe6ed8b5d52230",
+  "ticks": 1250,
+  "seconds": 72.9106064,
+  "glSamples": 16,
+  "glErrors": 0,
+  "cloudFramesLastPhoto": 4037,
+  "nativeQueuedPeak": 3522,
+  "cameraPitchWitness": [
+    12,
+    48,
+    54
+  ],
+  "visualObservations": [
+    "Above-cloud native fire/smoke remains visible",
+    "In-cloud fire is strongly attenuated by intervening cloud; local flash illuminates cloud",
+    "Behind thick-cloud new fire is not distinct through foreground cloud; previous upper explosion remains partly at top of frame"
+  ],
+  "scope": "Fixed noon, one dense storm station, 3 visualOnly explosions. No block damage, no real weapon delivery, no optical flow video, no performance or audio acceptance. Old particles retained; weather disturbance reset between cases.",
+  "performanceAccepted": false,
+  "audioAccepted": false
+}

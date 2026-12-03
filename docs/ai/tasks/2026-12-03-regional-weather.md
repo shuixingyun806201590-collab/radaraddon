@@ -122,3 +122,14 @@ volume.glsl 的weatherAt已经是随风的区域噪声，但Java没有共同采�
 - 技术依据：https://wikis.khronos.org/opengl/GLAPI/glPixelStore 和 https://wikis.khronos.org/opengl/GLAPI/glTexSubImage2D 。
 
 上传修复版完整重混淆/封存2m43s通过，`d62d88db248f`，dirty=false，SHA-256 `d6bcd59f86c3cd6e7c8c34519a6d9724127baa24cecb2dbe0dbe6ed8b5d52230`；CRC和三核封存通过。隔离复测启动在weather-1203/runs/20261203-102519-candidate-6ec7a，正式包仍B7FC9A18。
+
+
+上传修复实机复跑：`102519-candidate-6ec7a` 正常END/保存退出，1050tick、61.70s，10次截图GL错误码均0，3087个云绘制帧（最后截图时），近/远各一次visualOnly核爆；天气同步ready=true。雨上传前真实捕获`UNPACK_ROW_LENGTH=1152`，skipPixels=144/684、skipRows=72，PBO=0，说明先前缺少布局隔离的风险在这套整合包确实存在。该轮不再崩溃；不等于长期稳定验收。
+
+图片观察：雨幕、厚雷暴云和核爆后的局部光照变化已显示，最浓云内几乎全黑，远爆在雾中不可辨，不足以判定所有遮挡组合通过。模板从晨间开始，下一轮固定正午、增加云上/云中/云后独立爆点和原生粒子通道计数；各案例间重置测试天气扰动，避免前一爆清云干扰遮挡判断。正式尚未替换、未取得性能A/B，不能用截图FPS HUD作为结果。
+
+证据`evidence/weather-20261203/realgame-upload-fixed/`：weather/session/settings、三张原始截图和范围说明。后台静音驱动不构成雨声/雷声听感验收。
+
+正午三爆复跑103234正常END（1250tick/72.92秒），原生粒子通道逐帧最大3522粒子、GL样本均0；但只修改服务端pitch未改变本地相机，云内/云后截图仍指向第一爆点，**视觉验收无效**，不能标通过。修正测试为客户端tick锁定目标角度并记录真实pitch/yaw，再跑独立同场景。生产jar不变。三对性能工具已准备，关闭transition额外诊断和截图，实际13/DH64/2560×1600，同探针同模板，尚未取得A/B结果。
+
+相机修正复跑104018：1250tick/72.91s正常END；16截图GL均0，最后4037云帧，真实pitch12/48/54。云上原生火光可见；云中火光强衰减、闪光照亮邻近云体；厚云后新爆点不再清晰穿透，旧云上爆炸仍在画面上沿。证据`realgame-layering/`。仅固定正午一个浓雷暴区、三次visualOnly；不能替代多天气/真实投弹/声音/长期稳定及帧率验收。正式包未动。

@@ -1,0 +1,16 @@
+{
+  "scope": "visual smoke, not performance or complete artistic acceptance",
+  "endTicks": 1050,
+  "elapsedSeconds": 61.6951773,
+  "glErrorSamples": 10,
+  "glErrors": 0,
+  "nucesVisualOnly": 2,
+  "notes": [
+    "normal save/exit completed",
+    "inherited unpack row length 1152 and pixel/row offsets observed",
+    "screenshot calls contaminate timings; do not derive FPS from HUD",
+    "launcher legacy cloudPhotos=false did not describe new probe; probe captures fixed diagnostic images",
+    "most dense storm interior obscures distant blasts; all front/inside/behind cases remain unaccepted",
+    "silent output driver: audio listening not tested"
+  ]
+}

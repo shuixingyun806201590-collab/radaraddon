@@ -1,0 +1,56 @@
+START
+STORM station=-16500.0,160,19500.0 score=1.0
+scene-0-61 nativeTracked=0 nativeQueuedThisFrame=0 dayTime=6028
+scene-0-61 priorUnpack=[4, 0, 0, 0, 0, 0, 0, 0] priorPbo=0
+scene-0-61 cloud=true cloudFrames=12 weatherReady=true gl=0
+scene-1-150 nativeTracked=0 nativeQueuedThisFrame=0 dayTime=6127
+scene-1-150 priorUnpack=[4, 1152, 0, 0, 36, 0, 0, 0] priorPbo=0
+scene-1-150 cloud=true cloudFrames=93 weatherReady=true gl=0
+scene-2-281 nativeTracked=0 nativeQueuedThisFrame=0 dayTime=6260
+scene-2-281 priorUnpack=[4, 0, 0, 0, 0, 0, 0, 0] priorPbo=0
+scene-2-281 cloud=true cloudFrames=222 weatherReady=true gl=0
+scene-3-400 nativeTracked=0 nativeQueuedThisFrame=0 dayTime=6379
+scene-3-400 priorUnpack=[4, 0, 0, 0, 0, 0, 0, 0] priorPbo=0
+scene-3-400 cloud=true cloudFrames=512 weatherReady=true gl=0
+scene-4-490 nativeTracked=0 nativeQueuedThisFrame=0 dayTime=6470
+scene-4-490 priorUnpack=[4, 0, 0, 0, 0, 0, 0, 0] priorPbo=0
+scene-4-490 cloud=true cloudFrames=839 weatherReady=true gl=0
+NUKE above cloud
+scene-5-510 nativeTracked=1362 nativeQueuedThisFrame=1362 dayTime=6490
+scene-5-510 priorUnpack=[4, 0, 0, 0, 0, 0, 0, 0] priorPbo=0
+scene-5-510 cloud=true cloudFrames=865 weatherReady=true gl=0
+scene-6-530 nativeTracked=1362 nativeQueuedThisFrame=1362 dayTime=6509
+scene-6-530 priorUnpack=[4, 0, 0, 0, 0, 0, 0, 0] priorPbo=0
+scene-6-530 cloud=true cloudFrames=889 weatherReady=true gl=0
+scene-7-590 nativeTracked=1362 nativeQueuedThisFrame=1135 dayTime=6570
+scene-7-590 priorUnpack=[4, 0, 0, 0, 0, 0, 0, 0] priorPbo=0
+scene-7-590 cloud=true cloudFrames=1039 weatherReady=true gl=0
+RESET weather impulse for independent visibility case
+scene-8-680 nativeTracked=1362 nativeQueuedThisFrame=1080 dayTime=6660
+scene-8-680 priorUnpack=[4, 0, 0, 0, 0, 0, 0, 0] priorPbo=0
+scene-8-680 cloud=true cloudFrames=1248 weatherReady=true gl=0
+NUKE in cloud
+scene-9-710 nativeTracked=2724 nativeQueuedThisFrame=2442 dayTime=6690
+scene-9-710 priorUnpack=[4, 0, 0, 0, 0, 0, 0, 0] priorPbo=0
+scene-9-710 cloud=true cloudFrames=1333 weatherReady=true gl=0
+scene-10-740 nativeTracked=2724 nativeQueuedThisFrame=2442 dayTime=6720
+scene-10-740 priorUnpack=[4, 0, 0, 0, 0, 0, 0, 0] priorPbo=0
+scene-10-740 cloud=true cloudFrames=1432 weatherReady=true gl=0
+scene-11-800 nativeTracked=2724 nativeQueuedThisFrame=2160 dayTime=6779
+scene-11-800 priorUnpack=[4, 0, 0, 0, 0, 0, 0, 0] priorPbo=0
+scene-11-800 cloud=true cloudFrames=1641 weatherReady=true gl=0
+RESET weather impulse for independent visibility case
+NUKE behind cloud
+scene-12-910 nativeTracked=4086 nativeQueuedThisFrame=3522 dayTime=6889
+scene-12-910 priorUnpack=[4, 0, 0, 0, 0, 0, 0, 0] priorPbo=0
+scene-12-910 cloud=true cloudFrames=2112 weatherReady=true gl=0
+scene-13-940 nativeTracked=4086 nativeQueuedThisFrame=3522 dayTime=6920
+scene-13-940 priorUnpack=[4, 0, 0, 0, 0, 0, 0, 0] priorPbo=0
+scene-13-940 cloud=true cloudFrames=2199 weatherReady=true gl=0
+scene-14-1050 nativeTracked=4086 nativeQueuedThisFrame=3072 dayTime=7030
+scene-14-1050 priorUnpack=[4, 0, 0, 0, 0, 0, 0, 0] priorPbo=0
+scene-14-1050 cloud=true cloudFrames=2659 weatherReady=true gl=0
+scene-15-1200 nativeTracked=4086 nativeQueuedThisFrame=2595 dayTime=7180
+scene-15-1200 priorUnpack=[4, 0, 0, 0, 0, 0, 0, 0] priorPbo=0
+scene-15-1200 cloud=true cloudFrames=3311 weatherReady=true gl=0
+END ticks=1250 seconds=72.9228873

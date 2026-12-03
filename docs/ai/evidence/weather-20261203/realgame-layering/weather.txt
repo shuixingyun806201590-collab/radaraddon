@@ -1,0 +1,72 @@
+START
+STORM station=-16500.0,160,19500.0 score=1.0
+scene-0-60 cameraPitch=-8.0 cameraYaw=0.0
+scene-0-60 nativeTracked=0 nativeQueuedThisFrame=0 dayTime=6040
+scene-0-60 priorUnpack=[4, 1152, 0, 0, 0, 0, 0, 0] priorPbo=0
+scene-0-60 cloud=true cloudFrames=28 weatherReady=true gl=0
+scene-1-150 cameraPitch=-8.0 cameraYaw=0.0
+scene-1-150 nativeTracked=0 nativeQueuedThisFrame=0 dayTime=6130
+scene-1-150 priorUnpack=[4, 1152, 0, 432, 36, 0, 0, 0] priorPbo=0
+scene-1-150 cloud=true cloudFrames=151 weatherReady=true gl=0
+scene-2-280 cameraPitch=-8.0 cameraYaw=0.0
+scene-2-280 nativeTracked=0 nativeQueuedThisFrame=0 dayTime=6260
+scene-2-280 priorUnpack=[4, 1152, 0, 326, 0, 0, 0, 0] priorPbo=0
+scene-2-280 cloud=true cloudFrames=318 weatherReady=true gl=0
+scene-3-400 cameraPitch=12.0 cameraYaw=0.0
+scene-3-400 nativeTracked=0 nativeQueuedThisFrame=0 dayTime=6380
+scene-3-400 priorUnpack=[4, 0, 0, 0, 0, 0, 0, 0] priorPbo=0
+scene-3-400 cloud=true cloudFrames=756 weatherReady=true gl=0
+scene-4-490 cameraPitch=12.0 cameraYaw=0.0
+scene-4-490 nativeTracked=0 nativeQueuedThisFrame=0 dayTime=6469
+scene-4-490 priorUnpack=[4, 0, 0, 0, 0, 0, 0, 0] priorPbo=0
+scene-4-490 cloud=true cloudFrames=1145 weatherReady=true gl=0
+NUKE above cloud
+scene-5-510 cameraPitch=12.0 cameraYaw=0.0
+scene-5-510 nativeTracked=1362 nativeQueuedThisFrame=1362 dayTime=6490
+scene-5-510 priorUnpack=[4, 0, 0, 0, 0, 0, 0, 0] priorPbo=0
+scene-5-510 cloud=true cloudFrames=1198 weatherReady=true gl=0
+scene-6-530 cameraPitch=12.0 cameraYaw=0.0
+scene-6-530 nativeTracked=1362 nativeQueuedThisFrame=1362 dayTime=6510
+scene-6-530 priorUnpack=[4, 0, 0, 0, 0, 0, 0, 0] priorPbo=0
+scene-6-530 cloud=true cloudFrames=1252 weatherReady=true gl=0
+scene-7-590 cameraPitch=12.0 cameraYaw=0.0
+scene-7-590 nativeTracked=1362 nativeQueuedThisFrame=1081 dayTime=6570
+scene-7-590 priorUnpack=[4, 0, 0, 0, 0, 0, 0, 0] priorPbo=0
+scene-7-590 cloud=true cloudFrames=1513 weatherReady=true gl=0
+RESET weather impulse for independent visibility case
+scene-8-680 cameraPitch=48.0 cameraYaw=0.0
+scene-8-680 nativeTracked=1362 nativeQueuedThisFrame=1080 dayTime=6659
+scene-8-680 priorUnpack=[4, 0, 0, 0, 0, 0, 0, 0] priorPbo=0
+scene-8-680 cloud=true cloudFrames=1950 weatherReady=true gl=0
+NUKE in cloud
+scene-9-710 cameraPitch=48.0 cameraYaw=0.0
+scene-9-710 nativeTracked=2724 nativeQueuedThisFrame=2442 dayTime=6690
+scene-9-710 priorUnpack=[4, 0, 0, 0, 0, 0, 0, 0] priorPbo=0
+scene-9-710 cloud=true cloudFrames=2064 weatherReady=true gl=0
+scene-10-740 cameraPitch=48.0 cameraYaw=0.0
+scene-10-740 nativeTracked=2724 nativeQueuedThisFrame=2442 dayTime=6719
+scene-10-740 priorUnpack=[4, 0, 0, 0, 0, 0, 0, 0] priorPbo=0
+scene-10-740 cloud=true cloudFrames=2177 weatherReady=true gl=0
+scene-11-800 cameraPitch=48.0 cameraYaw=0.0
+scene-11-800 nativeTracked=2724 nativeQueuedThisFrame=2160 dayTime=6779
+scene-11-800 priorUnpack=[4, 0, 0, 0, 0, 0, 0, 0] priorPbo=0
+scene-11-800 cloud=true cloudFrames=2441 weatherReady=true gl=0
+RESET weather impulse for independent visibility case
+NUKE behind cloud
+scene-12-910 cameraPitch=54.0 cameraYaw=0.0
+scene-12-910 nativeTracked=4086 nativeQueuedThisFrame=3522 dayTime=6890
+scene-12-910 priorUnpack=[4, 0, 0, 0, 0, 0, 0, 0] priorPbo=0
+scene-12-910 cloud=true cloudFrames=2917 weatherReady=true gl=0
+scene-13-940 cameraPitch=54.0 cameraYaw=0.0
+scene-13-940 nativeTracked=4086 nativeQueuedThisFrame=3418 dayTime=6920
+scene-13-940 priorUnpack=[4, 0, 0, 0, 0, 0, 0, 0] priorPbo=0
+scene-13-940 cloud=true cloudFrames=3009 weatherReady=true gl=0
+scene-14-1050 cameraPitch=54.0 cameraYaw=0.0
+scene-14-1050 nativeTracked=4086 nativeQueuedThisFrame=3072 dayTime=7030
+scene-14-1050 priorUnpack=[4, 0, 0, 0, 0, 0, 0, 0] priorPbo=0
+scene-14-1050 cloud=true cloudFrames=3442 weatherReady=true gl=0
+scene-15-1200 cameraPitch=54.0 cameraYaw=0.0
+scene-15-1200 nativeTracked=4086 nativeQueuedThisFrame=2557 dayTime=7180
+scene-15-1200 priorUnpack=[4, 0, 0, 0, 0, 0, 0, 0] priorPbo=0
+scene-15-1200 cloud=true cloudFrames=4037 weatherReady=true gl=0
+END ticks=1250 seconds=72.9106064
