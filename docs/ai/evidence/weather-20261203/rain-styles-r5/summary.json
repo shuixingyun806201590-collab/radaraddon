@@ -1,0 +1,102 @@
+{
+  "run": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261203-124319-candidate-b64ac",
+  "candidate": {
+    "path": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\weather-83106e24a33e.jar",
+    "sha256": "83106e24a33e2b619804c738280fb53272846660cbf3d0bed486e0dbe23292ea",
+    "identity": "version=0.1.7.0\ncommit=727590ee24bc\ndirty=false\nbuilt=2026-12-03T04:40:15.528362100Z\nseal=aes-gcm\nsealKey=c1cd4be4\n",
+    "crc": "PASS",
+    "sealedCores": 3,
+    "status": "NOT_DEPLOYED"
+  },
+  "result": "STYLES_FINISHED",
+  "photos": [
+    {
+      "style": "drizzle",
+      "photo": 0,
+      "age": 350,
+      "rainLevel": 0.14166307,
+      "meanColumnRain": 0.14170009398367256,
+      "rainColumns": 256,
+      "snowColumns": 0,
+      "active": true,
+      "wet": true,
+      "ready": true,
+      "gl": 0
+    },
+    {
+      "style": "drizzle",
+      "photo": 1,
+      "age": 451,
+      "rainLevel": 0.14252509,
+      "meanColumnRain": 0.14254125964362174,
+      "rainColumns": 256,
+      "snowColumns": 0,
+      "active": true,
+      "wet": true,
+      "ready": true,
+      "gl": 0
+    },
+    {
+      "style": "moderate",
+      "photo": 2,
+      "age": 849,
+      "rainLevel": 0.50308925,
+      "meanColumnRain": 0.5033701153006405,
+      "rainColumns": 256,
+      "snowColumns": 0,
+      "active": true,
+      "wet": true,
+      "ready": true,
+      "gl": 0
+    },
+    {
+      "style": "moderate",
+      "photo": 3,
+      "age": 949,
+      "rainLevel": 0.5158406,
+      "meanColumnRain": 0.5160971698351204,
+      "rainColumns": 256,
+      "snowColumns": 0,
+      "active": true,
+      "wet": true,
+      "ready": true,
+      "gl": 0
+    },
+    {
+      "style": "heavy",
+      "photo": 4,
+      "age": 1347,
+      "rainLevel": 0.9965416,
+      "meanColumnRain": 0.9965275749564171,
+      "rainColumns": 256,
+      "snowColumns": 0,
+      "active": true,
+      "wet": true,
+      "ready": true,
+      "gl": 0
+    },
+    {
+      "style": "heavy",
+      "photo": 5,
+      "age": 1446,
+      "rainLevel": 0.99801093,
+      "meanColumnRain": 0.9979818644933403,
+      "rainColumns": 256,
+      "snowColumns": 0,
+      "active": true,
+      "wet": true,
+      "ready": true,
+      "gl": 0
+    }
+  ],
+  "serverRainChecks": 6,
+  "engineRecovery": true,
+  "limits": [
+    "Static screenshots prove appearance at sampled times, not motion smoothness or rain-quality preference.",
+    "Silent background OpenAL: engine recovery observed, actual audible quality unverified.",
+    "No FPS acceptance: screenshots/setup/teleports; HUD FPS not used as performance result.",
+    "Multiplayer, dimension/reconnect and final paired flight performance remain pending.",
+    "Existing distant mesh seams visible in this cold disposable scene."
+  ],
+  "review": "Drizzle very subtle against bright sky; moderate has visible thin streaks; heavy has denser longer streaks, dark cloud wall and stronger distant extinction."
+}

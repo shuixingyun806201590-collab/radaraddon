@@ -1,0 +1,2 @@
+result=STYLES_FINISHED
+photos=6

@@ -1,0 +1,30 @@
+REGION drizzle x=16500 z=21000 target=0.15 maxRainError=0.010838508561508503
+COMMAND result=0 fill 16492 100 20992 16508 117 21008 minecraft:air
+COMMAND result=289 fill 16492 99 20992 16508 99 21008 minecraft:stone
+COMMAND result=289 fillbiome 16468 100 20968 16532 103 21032 minecraft:plains
+PLATFORM y=100
+SERVER_RAIN style=drizzle wet=true age=320
+drizzle-0 age=350 rainLevel=0.14166307 meanColumnRain=0.14170009398367256 rainColumns=256 snowColumns=0 active=true wet=true ready=true gl=0
+AUDIO detached engine source at=381
+AUDIO recovered=true at=420
+SERVER_RAIN style=drizzle wet=true age=440
+drizzle-1 age=451 rainLevel=0.14252509 meanColumnRain=0.14254125964362174 rainColumns=256 snowColumns=0 active=true wet=true ready=true gl=0
+REGION moderate x=22500 z=16500 target=0.5 maxRainError=0.01890791378186074
+COMMAND result=0 fill 22492 100 16492 22508 117 16508 minecraft:air
+COMMAND result=289 fill 22492 99 16492 22508 99 16508 minecraft:stone
+COMMAND result=289 fillbiome 22468 100 16468 22532 103 16532 minecraft:plains
+PLATFORM y=100
+SERVER_RAIN style=moderate wet=true age=820
+moderate-2 age=849 rainLevel=0.50308925 meanColumnRain=0.5033701153006405 rainColumns=256 snowColumns=0 active=true wet=true ready=true gl=0
+SERVER_RAIN style=moderate wet=true age=940
+moderate-3 age=949 rainLevel=0.5158406 meanColumnRain=0.5160971698351204 rainColumns=256 snowColumns=0 active=true wet=true ready=true gl=0
+REGION heavy x=9000 z=16500 target=0.98 maxRainError=0.01839733859558379
+COMMAND result=0 fill 8992 100 16492 9008 117 16508 minecraft:air
+COMMAND result=289 fill 8992 99 16492 9008 99 16508 minecraft:stone
+COMMAND result=289 fillbiome 8968 100 16468 9032 103 16532 minecraft:plains
+PLATFORM y=100
+SERVER_RAIN style=heavy wet=true age=1320
+heavy-4 age=1347 rainLevel=0.9965416 meanColumnRain=0.9965275749564171 rainColumns=256 snowColumns=0 active=true wet=true ready=true gl=0
+SERVER_RAIN style=heavy wet=true age=1440
+heavy-5 age=1446 rainLevel=0.99801093 meanColumnRain=0.9979818644933403 rainColumns=256 snowColumns=0 active=true wet=true ready=true gl=0
+END all three natural rain regions
