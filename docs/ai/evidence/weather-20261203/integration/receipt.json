@@ -1,0 +1,17 @@
+{
+  "source": "ab64eb83757d",
+  "branch": "integrate-regional-weather-20261203",
+  "jar": "D:\\CodexBuilds\\releases\\0.1.7.0-20261203-regional-weather-integrated\\early-warning-0.1.7.0.jar",
+  "sha256": "546745b1d9ce593eb9beb50a41e5e1b6f33398ed199ad82638ba60ee521f34c5",
+  "identity": "version=0.1.7.0\ncommit=ab64eb83757d\ndirty=false\nbuilt=2026-12-03T07:30:46.329104300Z\nseal=aes-gcm\nsealKey=c1cd4be4\n",
+  "zipCrc": "PASS",
+  "sealedCores": [
+    "assets/radaraddon/seal/f.dat",
+    "assets/radaraddon/seal/r.dat",
+    "assets/radaraddon/seal/p.dat"
+  ],
+  "workClassesAbsent": true,
+  "fullBuild": "PASS 3m16s",
+  "deployed": false,
+  "runtimeValidation": "Existing R7 evidence only; merged jar not launched; real nuke/full route/multiplayer/audio pending"
+}
