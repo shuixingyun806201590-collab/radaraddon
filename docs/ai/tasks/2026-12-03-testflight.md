@@ -1,11 +1,11 @@
 # FLY-TEST 坐垫准星测试飞行
 
-- 状态：源码完成，离线验证通过；完整构建、客户端与专用服待验。
+- 状态：已合入整合线，离线验证通过；完整构建、客户端与专用服待验。
 - 来源：用户 2026-12-03 直接要求 GPT 阅读 EW/依赖，制作坐在 VS 坐垫上朝准星飞行的通用测试指令。
 - 执行：GPT 6 Astra，本会话；用户本轮直接授权优先于历史模型分工。
 - 独立复核：GPT 子会话 `pilot_math`（数学/物理与权限），`vs_control_research`（依赖/兼容），`pilot_commands`（会话与命令台架）；不是主实现者自填外部模型验收。
 - 基线：`integrate-20261014@a26e75e6b3ab0937be37748824fd3b57ca472ced`；分支 `feat/test-pilot-look-20261203`。
-- 构建负责人：既定本机 Grok 4.6；当前云端无 Windows 游戏目标、本地依赖 jars 与封存密钥。源码提交在本卡交付记录中补齐。
+- 构建负责人：既定本机 Grok 4.6；当前云端无 Windows 游戏目标、本地依赖 jars 与封存密钥。源码提交：`417ef2b15eb64a4d7efd38ce89dc5d394b3bd34f`（已合入 `integrate-20261014`）。
 - owner：`testflight/*`、`vs2/VsTestFlight*`；共享仅 `VsPhysics` 新门面/巡航互斥、`MixinPhysShipWrapperForceScale` 的显式租约门。
 - 技术卡已查：TK-004（坐垫/船坞坐标）、TK-006（真实单位/单一持杆）、`.cursor/rules/vs-physics.mdc`。
 
@@ -49,11 +49,11 @@
 - 物理适配器/CC 门/真实 seatedShip 台架：202 项通过，逐字抽取 10 个门面方法；两个物理变异被捕获，三个会话变异被捕获。
 - 证据：[数学](../evidence/testflight-20261203/math.json)、[会话](../evidence/testflight-20261203/sessions.json)、[物理](../evidence/testflight-20261203/physics.json)、[来源](../evidence/testflight-20261203/dependency-sources.md)、[构建阻塞](../evidence/testflight-20261203/build-attempt.txt)。
 - 首次完整构建尝试：`bash gradlew reobfJar --offline`，缺 `org.gradle.wrapper.GradleWrapperMain`；当前工作区是从固定远端提交取得的范围快照，无 Gradle distribution、Forge/Minecraft/VS/CC 等本机依赖、封存密钥、目标游戏目录。完整包构建与部署 BLOCKED；不产出伪可用 jar。
-- 原有共享文件/远端分支会在推送前重新核对，保留并行工作。
+- 已核对整合线仍为固定基线，完整远端 tree 为基础只写 22 个明确文件，保留全部其他资源与并行分支；原交接文件未改。
 
 ## 6 交付记录
 
-源码提交：待本轮 GitHub 写入后补齐。实现和台架脚本已完成，完整 Forge 构建/封存/部署与客户端、专用服实机待本机执行。没有修改 Registry、网络或存档，不需要重新导入蓝图。部署完成后双端更换同一 jar、完全退出再启动。
+源码提交：[417ef2b15eb6](https://github.com/shuixingyun806201590-collab/radaraddon/commit/417ef2b15eb64a4d7efd38ce89dc5d394b3bd34f)，已推送功能分支，并在核对整合线未变化后 fast-forward 合入 `integrate-20261014`。实现和台架脚本已完成，完整 Forge 构建/封存/部署与客户端、专用服实机待本机执行。没有修改 Registry、网络或存档，不需要重新导入蓝图。部署完成后双端更换同一 jar、完全退出再启动。
 
 原 `AGENTS_HANDOFF.md` 已为 10,237 字节，保留其所有未完成事项。本卡完整登记 owner、共享范围与待验内容，不删除他人记录腾空间。
 
