@@ -1,0 +1,33 @@
+{
+  "provenance": "User-supplied screenshot from another main session; raw record link/data not received.",
+  "attachment_name": "image(4).png",
+  "attachment_sha256": "8ecbb70f7d902c5cf9713db4d9af3851555826a2117604d7440d402a39208424",
+  "reported_scenario": "background flight route; review round valid-frame average",
+  "frame_ms": 12.24,
+  "intervals_ms": {
+    "scene": 6.06,
+    "pre_render_logic_preparation": 2.19,
+    "gui_hud": 1.9,
+    "post_render_map_submission_frame_limit": 1.89,
+    "other_approx": 0.2
+  },
+  "included_subintervals_ms": {
+    "far_mesh_within_scene": 1.7,
+    "near_checks_plus_sky_gradient": 0.45
+  },
+  "slow_frames": {
+    "over_50_ms_count": 11,
+    "maximum_ms": 90.8,
+    "maximum_frame_pre_render_ms": 57.5
+  },
+  "clock_and_scope": "Raw timing boundaries, frame records, sample count and correlated stacks are unavailable.",
+  "not_claimed": [
+    "Not an R2 before/after result",
+    "Not foreground rain/battle performance",
+    "FarMesh 1.70 is not additional to scene 6.06",
+    "HUD 1.90 is not attributed to the special HUD methods changed here",
+    "57.5 ms wait is not identified or fixed by this patch",
+    "Post-render 1.89 includes possible submission/frame-limit waiting"
+  ],
+  "official_package_status": "Screenshot says official package unchanged and test game exited; this session also has not deployed."
+}

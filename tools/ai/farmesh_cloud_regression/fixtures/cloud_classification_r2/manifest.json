@@ -1,0 +1,23 @@
+{
+  "baseline_commit": "94f750f27b5191a3020efe2dfa7c7beefad350cd",
+  "status": "rejected experimental classifier; never enabled in shipped production source",
+  "sha256": {
+    "CloudGlState.java.txt": "41c018ead291bd99b989a26dcf84c8aec2303a459f25b98691998b4eace9861b",
+    "CumulusRenderer.java.txt": "fa2ef244dd55343f981edaab2ae4a1e461cdd6111bfc066f8c2cb4515c367549",
+    "README.md": "e59e1e0c4ca44b7b44bc5e7110549ba1699008de8890068544500a54b49c3db3",
+    "archived-reproduction.json": "c973524a998141100abbce5ec70fac83bb35d79be53a3da4b61b2ccdaaf720e8",
+    "classify.frag": "282a348df7c199553406bf65bb122bb194b1e9f7efdbadd3f9bb269053d2c15e",
+    "composite.frag": "a69ddf38b1fbcc61c6c10c6dc92cfe4a9c6710d474fb7ec89052035496f916ff",
+    "cumulus.vert": "f4ba1109ac9179d56d05f02d2f1852b7b251394d8e4c36aec1ffe9a1462af119",
+    "depth.glsl": "b703f50e375a12749b47b611465072559e73aa1bc8197277bb4e8cd8881f0ce9",
+    "disturbance.glsl": "cdf907dec1e0471cc3cd109706b258db801fbb0ac94431a950d295ee3db19caf",
+    "initial-total-cost.json": "9ea0991449d42730782aa70ea8eedcfbffe5065e6e3954da4b66160677dac6c8",
+    "software-query-diagnostic.json": "cb34a21b1fd9e0023660df5aa6f4c4f80c1f028d4d0b78fbe03c6131ae5c44c7",
+    "storm_light.glsl": "5cd27626fd05d9569313bbc5828d409115982cd2ff4574f314dd6e506f3f7805",
+    "volume.glsl": "77a40c6164be67ce63b7e249c671d595ca012bb39e42cb4215709cc2b937d7f8"
+  },
+  "probe": {
+    "path": "tools/ai/farmesh_cloud_regression/cloud_classification_probe.py",
+    "sha256": "2c7361a2eae0a67223d1550b77bbcf42e253e454eebaa9d1a5b0318cd0efb5df"
+  }
+}

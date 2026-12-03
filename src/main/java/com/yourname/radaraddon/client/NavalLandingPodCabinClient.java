@@ -92,7 +92,11 @@ public final class NavalLandingPodCabinClient {
 	}
 
 	public static int phase() {
-		NavalLandingPodProjectile p = pod();
+		return phase(pod());
+	}
+
+	/** Reuse an already resolved pod during the same HUD/camera callback. */
+	public static int phase(@Nullable NavalLandingPodProjectile p) {
 		if (p == null) {
 			return PHASE_FLY;
 		}
@@ -256,10 +260,10 @@ public final class NavalLandingPodCabinClient {
 
 	@SubscribeEvent(priority = EventPriority.HIGH)
 	public static void hideCrosshair(RenderGuiOverlayEvent.Pre event) {
-		if (!inside()) {
+		if (event.getOverlay() != VanillaGuiOverlay.CROSSHAIR.type()) {
 			return;
 		}
-		if (event.getOverlay() == VanillaGuiOverlay.CROSSHAIR.type()) {
+		if (inside()) {
 			event.setCanceled(true);
 		}
 	}

@@ -15,6 +15,10 @@ void main() {
     float mean, scene;
     cloud = traceCloud(sampleUV, samplePixel, Frame, mean, scene);
     // Compact targets retain RG; a complete recovery writes valid history directly.
-    metadata = vec4(mean, scene, 0.0, 1.0);
+    // Validity 2 certifies an exactly zero premultiplied sample, including its RGB.
+    // Validity 1 stays the legacy possibly-cloudy sample; 0 remains unresolved.
+    // Do not threshold faint fog/rain into clear or change the measured distance.
+    metadata = vec4(mean, scene, 0.0, all(equal(cloud, vec4(0.0))) ? 2.0 : 1.0);
 }
+
 

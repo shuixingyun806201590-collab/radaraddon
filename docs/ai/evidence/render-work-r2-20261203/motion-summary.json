@@ -1,0 +1,87 @@
+{
+  "current": {
+    "checks": 19232,
+    "failed_checks": 0,
+    "groups": {
+      "exact_absolute_rational_reference": 3268,
+      "periodicity_and_boundary_continuity": 176,
+      "accurate_tick_delta_and_long_limits": 28,
+      "subframe_motion_matches_real_clock": 4960,
+      "original_formula_counterexamples": 9,
+      "invalid_input_contract": 14,
+      "actual_renderer_uniform_uploads": 5236,
+      "actual_renderer_recovery_routing": 4885,
+      "actual_renderer_cut_boundaries_and_commit": 498,
+      "actual_renderer_precipitation_history": 154,
+      "renderer_routing_text_checks": 4
+    },
+    "failures": [],
+    "source_sha256": {
+      "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudMotion.java": "571243fb9742037c75f2e14b7d296028df47149b007eadffe482bb9a1d9da1b3",
+      "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CumulusRenderer.java": "1f54e7338c2ea3e906da3320aec7acb9b1fed6cdcefcd9890d4e062cdf48576a",
+      "src/main/java/com/yourname/radaraddon/weather/WeatherMotion.java": "30ff8620a121a62fc18aa65aa4f43afa143b396d00cf9e653dba68931df5f3c9"
+    },
+    "probe_sha256": "ecb9b2fb237aa68c16d8e5e200f055edd9ddbd2edb0345e60252b3c887b460d7",
+    "extracted_methods_sha256": {
+      "volumeInputs": "4a60c34238cd010b061302324712a2c2ac0656a342408418516dc599a7a2f347",
+      "windPhase": "4c89e3c7b9866b2d7df9d46b7f41cd555c501051e817fb4e1a073281d0514a3c",
+      "afterLevelDrawBody": "84049daa15416b5a19594ecdc8c8ebd30509782996300144d1c4faf2a7abcb1c",
+      "phaseDeclaration": "81c334f565add537962f4baa9302488be519a8486e2b61c9e4d4d8cc63b616cc",
+      "square": "e87746db743449cf93c223daf720fcad7968e7e6c5b5234464eb2cc0834e3d1f"
+    },
+    "full_fixture_sha256": "01455500fd0bd782487aca4fdba82054574e3b2a5207771a59925c5240b3e919",
+    "full_fixture_bytes": 395025,
+    "scope": "real helper plus verbatim volumeInputs/windPhase and AFTER_LEVEL try body compiled as Java 17 with recorded external calls; no full renderer, Forge build, event ordering, matrix accuracy, or game performance claim",
+    "limits": [
+      "periodic horizontal coordinates only; world-space height is preserved",
+      "finite double camera inputs cannot recover precision already absent from the source camera coordinate",
+      "phase accuracy is bounded by normalized float uploads; circular comparisons account for repeat seams",
+      "integer wind model is 6 and 1.8 blocks/second at 20 TPS; period/rate changes require updating the contract"
+    ],
+    "full_fixture": "Regenerate using the README command; the full per-frame JSON is not duplicated here."
+  },
+  "baseline": {
+    "checks": 19232,
+    "failed_checks": 0,
+    "groups": {
+      "exact_absolute_rational_reference": 3268,
+      "periodicity_and_boundary_continuity": 176,
+      "accurate_tick_delta_and_long_limits": 28,
+      "subframe_motion_matches_real_clock": 4960,
+      "original_formula_counterexamples": 9,
+      "invalid_input_contract": 14,
+      "actual_renderer_uniform_uploads": 5236,
+      "actual_renderer_recovery_routing": 4885,
+      "actual_renderer_cut_boundaries_and_commit": 498,
+      "actual_renderer_precipitation_history": 154,
+      "renderer_routing_text_checks": 4
+    },
+    "failures": [],
+    "source_sha256": {
+      "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudMotion.java": "571243fb9742037c75f2e14b7d296028df47149b007eadffe482bb9a1d9da1b3",
+      "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CumulusRenderer.java": "953a0e1f77b8b84b1301f4f122877f8e8d939df9e4f0890170d74131156d9fd0",
+      "src/main/java/com/yourname/radaraddon/weather/WeatherMotion.java": "30ff8620a121a62fc18aa65aa4f43afa143b396d00cf9e653dba68931df5f3c9"
+    },
+    "probe_sha256": "ecb9b2fb237aa68c16d8e5e200f055edd9ddbd2edb0345e60252b3c887b460d7",
+    "extracted_methods_sha256": {
+      "volumeInputs": "4a60c34238cd010b061302324712a2c2ac0656a342408418516dc599a7a2f347",
+      "windPhase": "4c89e3c7b9866b2d7df9d46b7f41cd555c501051e817fb4e1a073281d0514a3c",
+      "afterLevelDrawBody": "84049daa15416b5a19594ecdc8c8ebd30509782996300144d1c4faf2a7abcb1c",
+      "phaseDeclaration": "81c334f565add537962f4baa9302488be519a8486e2b61c9e4d4d8cc63b616cc",
+      "square": "e87746db743449cf93c223daf720fcad7968e7e6c5b5234464eb2cc0834e3d1f"
+    },
+    "full_fixture_sha256": "e650eacf41806a1b21c86b4d373a92be00e893d3a8d4ceee960d76692db9a882",
+    "full_fixture_bytes": 395025,
+    "scope": "real helper plus verbatim volumeInputs/windPhase and AFTER_LEVEL try body compiled as Java 17 with recorded external calls; no full renderer, Forge build, event ordering, matrix accuracy, or game performance claim",
+    "limits": [
+      "periodic horizontal coordinates only; world-space height is preserved",
+      "finite double camera inputs cannot recover precision already absent from the source camera coordinate",
+      "phase accuracy is bounded by normalized float uploads; circular comparisons account for repeat seams",
+      "integer wind model is 6 and 1.8 blocks/second at 20 TPS; period/rate changes require updating the contract"
+    ],
+    "full_fixture": "Regenerate using the README command; the full per-frame JSON is not duplicated here."
+  },
+  "input_scenarios_equal": true,
+  "extracted_methods_equal": true,
+  "draw_routes_equal": true
+}

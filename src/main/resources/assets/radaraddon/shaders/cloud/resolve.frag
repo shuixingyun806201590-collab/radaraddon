@@ -43,8 +43,11 @@ bool readHistory(vec2 at, float expected, float clearRange, out vec4 value, out 
         // Sub-quantization footprint noise must not import a neighbour's age.
         if (w <= 0.00001) continue;
         vec4 sampleMeta = texelFetch(HistoryMeta, pixel, 0);
-        vec4 sampleValue = texelFetch(History, pixel, 0);
-        if (!usableHistory(sampleMeta) || !all(lessThan(abs(sampleValue), vec4(1.0e20)))
+        // Reject expired/invalid evidence before reading its colour. Certified
+        // transparent history still participates in age, range and confidence.
+        if (!usableHistory(sampleMeta)) continue;
+        vec4 sampleValue = sampleMeta.w == 2.0 ? vec4(0.0) : texelFetch(History, pixel, 0);
+        if (!all(lessThan(abs(sampleValue), vec4(1.0e20)))
                 || sampleValue.a < 0.0 || sampleValue.a > 1.0) continue;
         if (sampleValue.a > 0.00001) {
             if (sampleMeta.y < sampleMeta.x + 2.0
@@ -86,6 +89,25 @@ void main() {
     float scene = cloudSceneDistance(uv, eyeRay);
     float clearRange = min(REACH, length(ray * scene + CameraDelta + WIND * WindDelta));
     ivec2 pixel = ivec2(gl_FragCoord.xy), extent = textureSize(Fresh, 0);
+    bool selected = all(equal(pixel & ivec2(1), ivec2(SampleOffset)));
+    vec2 exactDepth = vec2(0.0);
+    vec4 selectedValue = vec4(0.0);
+    if (selected) {
+        exactDepth = texelFetch(FreshMeta, pixel / 2, 0).rg;
+        selected = abs(exactDepth.y - scene) < max(1.0, scene * 0.012) * 4.0;
+        if (selected) {
+            selectedValue = texelFetch(Fresh, pixel / 2, 0);
+            // This branch already returned the exact measurement after building
+            // nine unused neighbours. Clear observations and history loss need
+            // no clamp neighbourhood and must never resurrect an old cloud.
+            if (HistoryValid == 0 || selectedValue.a < 0.002) {
+                cloud = selectedValue;
+                metadata = vec4(exactDepth.x, scene, 0.0,
+                        all(equal(cloud, vec4(0.0))) ? 2.0 : 1.0);
+                return;
+            }
+        }
+    }
     vec2 cell = (vec2(pixel) - SampleOffset) * 0.5;
     ivec2 origin = ivec2(floor(cell + 0.5));
     vec4 fresh = vec4(0.0), lo = vec4(1.0), hi = vec4(0.0);
@@ -108,17 +130,11 @@ void main() {
     }
     float mean = opacity > 0.00001 ? moment / opacity : scene;
     fresh = total > 0.00001 ? fresh / total : vec4(0.0);
-    bool selected = all(equal(pixel & ivec2(1), ivec2(SampleOffset)));
-    vec2 exactDepth = vec2(0.0);
-    if (selected) {
-        exactDepth = texelFetch(FreshMeta, pixel / 2, 0).rg;
-        selected = abs(exactDepth.y - scene) < max(1.0, scene * 0.012) * 4.0;
-    }
     lo = min(lo, fresh); hi = max(hi, fresh);
     // A selected texel is an actual measurement of this ray, including clear sky.
     // Preserve it even when history is missing or rejected; neighbouring rays are
     // only a reconstruction for the other three phases.
-    vec4 measured = selected ? texelFetch(Fresh, pixel / 2, 0) : fresh;
+    vec4 measured = selected ? selectedValue : fresh;
     float measuredMean = selected ? exactDepth.x : mean;
     cloud = measured;
     // No matching trace is an unresolved pixel, not a measured clear-sky ray.
@@ -127,6 +143,7 @@ void main() {
     // Only a measured phase or carried, unexpired history can seed the next frame.
     metadata = vec4(measuredMean, scene, selected ? 0.0 : 4.0,
             selected || total > 0.00001 ? 1.0 : 0.0);
+    if (metadata.w >= 0.5 && all(equal(cloud, vec4(0.0)))) metadata.w = 2.0;
     if (HistoryValid == 0 || metadata.w < 0.5 || (selected && measured.a < 0.002)) return;
 
     // An unselected ray has not been measured. Its neighbours cannot establish
@@ -185,5 +202,9 @@ void main() {
     metadata.x = mass > 0.00001
             ? (measuredMean * freshMass + currentMean * oldMass) / mass : measuredMean;
     metadata.z = selected ? 0.0 : oldMeta.z + 1.0;
+    // Recompute after history mixing: a spatial clear estimate can acquire a
+    // real historical cloud, and clear history can remove the spatial estimate.
+    metadata.w = all(equal(cloud, vec4(0.0))) ? 2.0 : 1.0;
 }
+
 

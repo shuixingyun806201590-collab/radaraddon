@@ -53,7 +53,7 @@ def execute(root):
     metadata[...] = [60, 14000, 0, 1]
     output = gl.draw(programs["composite"], w, h,
         {"SceneDepth": scene, "FarDepth": np.ones_like(scene), "DhDepth": np.ones_like(scene),
-         "Cloud": color, "Metadata": metadata, "Noise": noise, "Shape": shape},
+         "Cloud": gl.texture(color, linear=True), "Metadata": metadata, "Noise": noise, "Shape": shape},
         {"InverseProjection": inverse, "Resolution": (float(cw), float(ch)),
          "HasFar": 0, "HasDh": 0, "FarPlanes": (.05, 100000.), "DhPlanes": (7.5, 12000.),
          **volume_uniforms})
@@ -109,7 +109,7 @@ def execute(root):
               **volume_uniforms}
     clear_scene = np.ones((h, w), np.float32)
     common_textures = {"SceneDepth": clear_scene, "FarDepth": clear_scene, "DhDepth": clear_scene,
-                       "Cloud": color, "Metadata": metadata, "Noise": noise, "Shape": shape}
+                       "Cloud": gl.texture(color, linear=True), "Metadata": metadata, "Noise": noise, "Shape": shape}
     sky = gl.draw(programs["composite"], w, h, common_textures, common)
     distant = gl.draw(programs["composite"], w, h,
         {**common_textures, "FarDepth": np.full_like(clear_scene, depth_for(20000., 1., 80000.))},
@@ -125,7 +125,7 @@ def execute(root):
                     "max_alpha": float(np.max(near[..., 3])), "finite": bool(np.all(np.isfinite(near)))})
 
     clear = gl.draw(programs["composite"], w, h,
-        {**common_textures, "Cloud": np.zeros_like(color)}, common)
+        {**common_textures, "Cloud": gl.texture(np.zeros_like(color), linear=True)}, common)
     results.append({"name": "valid_empty_fog_remains_empty",
                     "passed": bool(np.max(np.abs(clear)) == 0.),
                     "max_component": float(np.max(np.abs(clear)))})
@@ -135,7 +135,7 @@ def execute(root):
     bad_metadata = metadata.copy()
     bad_metadata[..., 3] = 0.
     repaired = gl.draw(programs["composite"], w, h,
-        {**common_textures, "Cloud": np.zeros_like(color), "Metadata": bad_metadata}, common)
+        {**common_textures, "Cloud": gl.texture(np.zeros_like(color), linear=True), "Metadata": bad_metadata}, common)
     bad_region = repaired[8:24, 24:40, 3]
     results.append({"name": "invalid_black_samples_trigger_exact_reconstruction",
                     "passed": bool(np.min(bad_region) > .01),
@@ -184,7 +184,8 @@ void main() {
                  "PreviousInverseViewProjection": inverse, "CurrentViewProjection": projection,
                  "CameraDelta": (0., 0., 0.), "WindDelta": 0.}, outputs=2)
             finished = gl.draw(programs["composite"], w, h,
-                {**common_textures, "SceneDepth": phase_scene, "Cloud": reconstructed,
+                # Match CumulusRenderer.COLORS: the display filter is GL_LINEAR.
+                {**common_textures, "SceneDepth": phase_scene, "Cloud": gl.texture(reconstructed, linear=True),
                  "Metadata": reconstructed_meta}, common)
             phase_minima.append(float(np.min(finished[8:24, w//2:w//2+2, 3])))
             phase_finite &= bool(np.all(np.isfinite(finished)))
@@ -230,3 +231,4 @@ def main():
 
 if __name__ == "__main__":
     sys.exit(main())
+

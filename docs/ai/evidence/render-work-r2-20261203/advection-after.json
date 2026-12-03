@@ -1,0 +1,796 @@
+{
+  "kind": "read_only_cloud_temporal_mechanism_diagnosis",
+  "renderer": "llvmpipe (LLVM 19.1.7, 256 bits)",
+  "version": "4.5 (Core Profile) Mesa 25.0.7-2+deb13u1",
+  "production_root": "/workspace/scratch/76929706c1a5/radaraddon",
+  "history_resolution": [
+    64,
+    32
+  ],
+  "display_resolution": [
+    128,
+    64
+  ],
+  "production_formats": "native RGBA16F fresh/resolve colour; full-precision metadata; LINEAR history colour / NEAREST metadata",
+  "probe_sha256": "fa027d7e942310d2cdd9fbc1fa7f7df351741f5bfb1d63889e3f3b701c7f1e7b",
+  "contract_results": [],
+  "actual_volume_results": [
+    {
+      "name": "volume_Java_time_flow_production_jitter",
+      "history_mode": "normal",
+      "camera_step_blocks": 0.0,
+      "jitter": "Frame advances each frame",
+      "motion_scenario": "time_flow",
+      "evidence_layer": "actual_production_volume_with_controlled_3D_textures",
+      "warmup_frames": 12,
+      "excluded_viewport_border_pixels": 2,
+      "edge_pixels": 472,
+      "edge_mask": "Nontrivial reference alpha plus its two-pixel neighborhood, including truly clear contour pixels",
+      "finite": true,
+      "max_edge_temporal_error_range": 0.597015380859375,
+      "mean_edge_absolute_error": 0.0041976263746619225,
+      "max_error_step": 0.59423828125,
+      "p95_error_step": 0.0068359375,
+      "max_four_phase_mean_error_range": 0.3203125,
+      "max_history_alpha_step": 0.29604339599609375,
+      "max_reference_alpha_step": 0.59619140625,
+      "largest_error_range_pixel_xy": [
+        27,
+        19
+      ],
+      "pixel_selection": "Each run chooses its own maximum error-range pixel; curves from different runs are not necessarily the same ray.",
+      "pixel_output_alpha": [
+        0.0,
+        0.0168609619140625,
+        0.0170440673828125,
+        0.017974853515625,
+        0.019012451171875,
+        0.0,
+        0.002410888671875,
+        0.00481414794921875,
+        0.007213592529296875,
+        0.132568359375,
+        0.1324462890625,
+        0.133056640625,
+        0.1337890625,
+        0.0,
+        0.00240325927734375,
+        0.00479888916015625,
+        0.007190704345703125,
+        0.2113037109375,
+        0.2110595703125,
+        0.2115478515625,
+        0.212158203125,
+        0.0,
+        0.002399444580078125,
+        0.004791259765625,
+        0.00717926025390625,
+        0.30322265625,
+        0.302734375,
+        0.302978515625,
+        0.30322265625,
+        0.290771484375,
+        0.29052734375,
+        0.290771484375
+      ],
+      "pixel_reference_alpha": [
+        0.0,
+        0.0670166015625,
+        0.0,
+        0.0,
+        0.1004638671875,
+        0.0,
+        0.08380126953125,
+        0.1434326171875,
+        0.0,
+        0.132568359375,
+        0.0,
+        0.0,
+        0.18212890625,
+        0.0,
+        0.1634521484375,
+        0.210693359375,
+        0.0,
+        0.2113037109375,
+        0.0,
+        0.1932373046875,
+        0.266845703125,
+        0.0,
+        0.2393798828125,
+        0.299072265625,
+        0.221923828125,
+        0.30322265625,
+        0.0,
+        0.279052734375,
+        0.3759765625,
+        0.25439453125,
+        0.340087890625,
+        0.398193359375
+      ],
+      "unselected_nonexpired_carried_age_fraction": 1.0,
+      "unselected_age_four_fraction": 0.0,
+      "history_age_observation_limit": "Age four can be carried history reaching its budget or candidate spatial fallback; these fractions are not an instrumented history-acceptance counter.",
+      "metadata_age_max": 4.0,
+      "metadata_age_at_least_four_count": 2370,
+      "invalid_metadata_count": 0,
+      "all_metadata_finite": true,
+      "pixel_metadata_age": [
+        0.0,
+        0.0,
+        1.0000877380371094,
+        2.0,
+        2.999912738800049,
+        0.0,
+        1.0051867961883545,
+        2.0099596977233887,
+        3.004966974258423,
+        0.0,
+        1.0,
+        1.9999141693115234,
+        2.9999141693115234,
+        0.0,
+        1.0051831007003784,
+        2.0099520683288574,
+        3.0049631595611572,
+        0.0,
+        1.0,
+        1.9999141693115234,
+        2.9999141693115234,
+        0.0,
+        1.0051831007003784,
+        2.0099520683288574,
+        3.0049631595611572,
+        0.0,
+        1.0,
+        1.9999141693115234,
+        2.9999141693115234,
+        0.0,
+        1.0,
+        1.9999141693115234
+      ],
+      "pixel_selected": [
+        false,
+        true,
+        false,
+        false,
+        false,
+        true,
+        false,
+        false,
+        false,
+        true,
+        false,
+        false,
+        false,
+        true,
+        false,
+        false,
+        false,
+        true,
+        false,
+        false,
+        false,
+        true,
+        false,
+        false,
+        false,
+        true,
+        false,
+        false,
+        false,
+        true,
+        false,
+        false
+      ],
+      "display_composite": {
+        "warmup_frames": 12,
+        "excluded_viewport_border_pixels": 2,
+        "edge_pixels": 1872,
+        "edge_mask": "Nontrivial reference alpha plus its two-pixel neighborhood, including truly clear contour pixels",
+        "finite": true,
+        "max_edge_temporal_error_range": 0.22060564160346985,
+        "mean_edge_absolute_error": 0.003468588460236788,
+        "max_error_step": 0.22125929594039917,
+        "p95_error_step": 0.010893523693084717,
+        "max_four_phase_mean_error_range": 0.1083458736538887,
+        "max_history_alpha_step": 0.10116276144981384,
+        "max_reference_alpha_step": 0.2300785779953003,
+        "largest_error_range_pixel_xy": [
+          89,
+          18
+        ],
+        "pixel_selection": "Each run chooses its own maximum error-range pixel; curves from different runs are not necessarily the same ray.",
+        "pixel_output_alpha": [
+          0.41359540820121765,
+          0.41267210245132446,
+          0.4117010533809662,
+          0.40982186794281006,
+          0.36999714374542236,
+          0.3690575063228607,
+          0.3681839406490326,
+          0.3638807535171509,
+          0.37128376960754395,
+          0.3704734742641449,
+          0.3696979880332947,
+          0.3664086163043976,
+          0.35758933424949646,
+          0.3568021357059479,
+          0.35600394010543823,
+          0.350703626871109,
+          0.3564437925815582,
+          0.35563912987709045,
+          0.35497036576271057,
+          0.35019099712371826,
+          0.34318238496780396,
+          0.342395156621933,
+          0.34168741106987,
+          0.33539000153541565,
+          0.33970504999160767,
+          0.33890900015830994,
+          0.33824875950813293,
+          0.33164989948272705,
+          0.32604068517684937,
+          0.32522597908973694,
+          0.32450318336486816,
+          0.3175410032272339
+        ],
+        "pixel_reference_alpha": [
+          0.41359540820121765,
+          0.40931403636932373,
+          0.3639475703239441,
+          0.4059899151325226,
+          0.36753594875335693,
+          0.39651694893836975,
+          0.39250069856643677,
+          0.35532698035240173,
+          0.3918965756893158,
+          0.3581897020339966,
+          0.3481784462928772,
+          0.3801156282424927,
+          0.15003705024719238,
+          0.36985549330711365,
+          0.3468342125415802,
+          0.33945438265800476,
+          0.3642255961894989,
+          0.3403058350086212,
+          0.35556063055992126,
+          0.35512763261795044,
+          0.14911054074764252,
+          0.3446120321750641,
+          0.32830655574798584,
+          0.32209253311157227,
+          0.33446964621543884,
+          0.14864909648895264,
+          0.32939642667770386,
+          0.3118837773799896,
+          0.14886577427387238,
+          0.3219773769378662,
+          0.31247860193252563,
+          0.3016226291656494
+        ]
+      },
+      "routing_scenario": "normal",
+      "routing_records": [
+        {
+          "frame": 0,
+          "phase": 0,
+          "history_valid": false,
+          "full_resolution": true,
+          "march_frame": 0,
+          "diagnostic_jitter_frame": 0.0,
+          "march_size": [
+            64,
+            32
+          ],
+          "resolve_executed": false
+        },
+        {
+          "frame": 1,
+          "phase": 3,
+          "history_valid": true,
+          "full_resolution": false,
+          "march_frame": 1,
+          "diagnostic_jitter_frame": 1.0,
+          "march_size": [
+            32,
+            16
+          ],
+          "resolve_executed": true
+        },
+        {
+          "frame": 2,
+          "phase": 1,
+          "history_valid": true,
+          "full_resolution": false,
+          "march_frame": 2,
+          "diagnostic_jitter_frame": 2.0,
+          "march_size": [
+            32,
+            16
+          ],
+          "resolve_executed": true
+        },
+        {
+          "frame": 3,
+          "phase": 2,
+          "history_valid": true,
+          "full_resolution": false,
+          "march_frame": 3,
+          "diagnostic_jitter_frame": 3.0,
+          "march_size": [
+            32,
+            16
+          ],
+          "resolve_executed": true
+        },
+        {
+          "frame": 4,
+          "phase": 0,
+          "history_valid": true,
+          "full_resolution": false,
+          "march_frame": 4,
+          "diagnostic_jitter_frame": 4.0,
+          "march_size": [
+            32,
+            16
+          ],
+          "resolve_executed": true
+        },
+        {
+          "frame": 5,
+          "phase": 3,
+          "history_valid": true,
+          "full_resolution": false,
+          "march_frame": 5,
+          "diagnostic_jitter_frame": 5.0,
+          "march_size": [
+            32,
+            16
+          ],
+          "resolve_executed": true
+        },
+        {
+          "frame": 6,
+          "phase": 1,
+          "history_valid": true,
+          "full_resolution": false,
+          "march_frame": 6,
+          "diagnostic_jitter_frame": 6.0,
+          "march_size": [
+            32,
+            16
+          ],
+          "resolve_executed": true
+        },
+        {
+          "frame": 7,
+          "phase": 2,
+          "history_valid": true,
+          "full_resolution": false,
+          "march_frame": 7,
+          "diagnostic_jitter_frame": 7.0,
+          "march_size": [
+            32,
+            16
+          ],
+          "resolve_executed": true
+        },
+        {
+          "frame": 8,
+          "phase": 0,
+          "history_valid": true,
+          "full_resolution": false,
+          "march_frame": 8,
+          "diagnostic_jitter_frame": 8.0,
+          "march_size": [
+            32,
+            16
+          ],
+          "resolve_executed": true
+        },
+        {
+          "frame": 9,
+          "phase": 3,
+          "history_valid": true,
+          "full_resolution": false,
+          "march_frame": 9,
+          "diagnostic_jitter_frame": 9.0,
+          "march_size": [
+            32,
+            16
+          ],
+          "resolve_executed": true
+        },
+        {
+          "frame": 10,
+          "phase": 1,
+          "history_valid": true,
+          "full_resolution": false,
+          "march_frame": 10,
+          "diagnostic_jitter_frame": 10.0,
+          "march_size": [
+            32,
+            16
+          ],
+          "resolve_executed": true
+        },
+        {
+          "frame": 11,
+          "phase": 2,
+          "history_valid": true,
+          "full_resolution": false,
+          "march_frame": 11,
+          "diagnostic_jitter_frame": 11.0,
+          "march_size": [
+            32,
+            16
+          ],
+          "resolve_executed": true
+        },
+        {
+          "frame": 12,
+          "phase": 0,
+          "history_valid": true,
+          "full_resolution": false,
+          "march_frame": 12,
+          "diagnostic_jitter_frame": 12.0,
+          "march_size": [
+            32,
+            16
+          ],
+          "resolve_executed": true
+        },
+        {
+          "frame": 13,
+          "phase": 3,
+          "history_valid": true,
+          "full_resolution": false,
+          "march_frame": 13,
+          "diagnostic_jitter_frame": 13.0,
+          "march_size": [
+            32,
+            16
+          ],
+          "resolve_executed": true
+        },
+        {
+          "frame": 14,
+          "phase": 1,
+          "history_valid": true,
+          "full_resolution": false,
+          "march_frame": 14,
+          "diagnostic_jitter_frame": 14.0,
+          "march_size": [
+            32,
+            16
+          ],
+          "resolve_executed": true
+        },
+        {
+          "frame": 15,
+          "phase": 2,
+          "history_valid": true,
+          "full_resolution": false,
+          "march_frame": 15,
+          "diagnostic_jitter_frame": 15.0,
+          "march_size": [
+            32,
+            16
+          ],
+          "resolve_executed": true
+        },
+        {
+          "frame": 16,
+          "phase": 0,
+          "history_valid": true,
+          "full_resolution": false,
+          "march_frame": 16,
+          "diagnostic_jitter_frame": 16.0,
+          "march_size": [
+            32,
+            16
+          ],
+          "resolve_executed": true
+        },
+        {
+          "frame": 17,
+          "phase": 3,
+          "history_valid": true,
+          "full_resolution": false,
+          "march_frame": 17,
+          "diagnostic_jitter_frame": 17.0,
+          "march_size": [
+            32,
+            16
+          ],
+          "resolve_executed": true
+        },
+        {
+          "frame": 18,
+          "phase": 1,
+          "history_valid": true,
+          "full_resolution": false,
+          "march_frame": 18,
+          "diagnostic_jitter_frame": 18.0,
+          "march_size": [
+            32,
+            16
+          ],
+          "resolve_executed": true
+        },
+        {
+          "frame": 19,
+          "phase": 2,
+          "history_valid": true,
+          "full_resolution": false,
+          "march_frame": 19,
+          "diagnostic_jitter_frame": 19.0,
+          "march_size": [
+            32,
+            16
+          ],
+          "resolve_executed": true
+        },
+        {
+          "frame": 20,
+          "phase": 0,
+          "history_valid": true,
+          "full_resolution": false,
+          "march_frame": 20,
+          "diagnostic_jitter_frame": 20.0,
+          "march_size": [
+            32,
+            16
+          ],
+          "resolve_executed": true
+        },
+        {
+          "frame": 21,
+          "phase": 3,
+          "history_valid": true,
+          "full_resolution": false,
+          "march_frame": 21,
+          "diagnostic_jitter_frame": 21.0,
+          "march_size": [
+            32,
+            16
+          ],
+          "resolve_executed": true
+        },
+        {
+          "frame": 22,
+          "phase": 1,
+          "history_valid": true,
+          "full_resolution": false,
+          "march_frame": 22,
+          "diagnostic_jitter_frame": 22.0,
+          "march_size": [
+            32,
+            16
+          ],
+          "resolve_executed": true
+        },
+        {
+          "frame": 23,
+          "phase": 2,
+          "history_valid": true,
+          "full_resolution": false,
+          "march_frame": 23,
+          "diagnostic_jitter_frame": 23.0,
+          "march_size": [
+            32,
+            16
+          ],
+          "resolve_executed": true
+        },
+        {
+          "frame": 24,
+          "phase": 0,
+          "history_valid": true,
+          "full_resolution": false,
+          "march_frame": 24,
+          "diagnostic_jitter_frame": 24.0,
+          "march_size": [
+            32,
+            16
+          ],
+          "resolve_executed": true
+        },
+        {
+          "frame": 25,
+          "phase": 3,
+          "history_valid": true,
+          "full_resolution": false,
+          "march_frame": 25,
+          "diagnostic_jitter_frame": 25.0,
+          "march_size": [
+            32,
+            16
+          ],
+          "resolve_executed": true
+        },
+        {
+          "frame": 26,
+          "phase": 1,
+          "history_valid": true,
+          "full_resolution": false,
+          "march_frame": 26,
+          "diagnostic_jitter_frame": 26.0,
+          "march_size": [
+            32,
+            16
+          ],
+          "resolve_executed": true
+        },
+        {
+          "frame": 27,
+          "phase": 2,
+          "history_valid": true,
+          "full_resolution": false,
+          "march_frame": 27,
+          "diagnostic_jitter_frame": 27.0,
+          "march_size": [
+            32,
+            16
+          ],
+          "resolve_executed": true
+        },
+        {
+          "frame": 28,
+          "phase": 0,
+          "history_valid": true,
+          "full_resolution": false,
+          "march_frame": 28,
+          "diagnostic_jitter_frame": 28.0,
+          "march_size": [
+            32,
+            16
+          ],
+          "resolve_executed": true
+        },
+        {
+          "frame": 29,
+          "phase": 3,
+          "history_valid": true,
+          "full_resolution": false,
+          "march_frame": 29,
+          "diagnostic_jitter_frame": 29.0,
+          "march_size": [
+            32,
+            16
+          ],
+          "resolve_executed": true
+        },
+        {
+          "frame": 30,
+          "phase": 1,
+          "history_valid": true,
+          "full_resolution": false,
+          "march_frame": 30,
+          "diagnostic_jitter_frame": 30.0,
+          "march_size": [
+            32,
+            16
+          ],
+          "resolve_executed": true
+        },
+        {
+          "frame": 31,
+          "phase": 2,
+          "history_valid": true,
+          "full_resolution": false,
+          "march_frame": 31,
+          "diagnostic_jitter_frame": 31.0,
+          "march_size": [
+            32,
+            16
+          ],
+          "resolve_executed": true
+        }
+      ],
+      "routing_scope": "Actual extracted-Java draw-body records drive FullResolution, viewport, phase, Frame and resolve bypass; fixed-jitter controls explicitly override only the normal march Frame.",
+      "recovery": {
+        "supported_by_production_ABI": true,
+        "full_refresh_frames": [
+          0
+        ],
+        "max_full_refresh_reference_component_error": 0.0,
+        "metadata": [
+          {
+            "frame": 0,
+            "minimum_validity": 1.0,
+            "maximum_age": 0.0
+          }
+        ],
+        "passed": true
+      },
+      "per_frame_max_reference_component_error": [
+        0.0,
+        0.2193603515625,
+        0.20947265625,
+        0.1318359375,
+        0.175537109375,
+        0.18798828125,
+        0.474365234375,
+        0.1390380859375,
+        0.131103515625,
+        0.176513671875,
+        0.1324462890625,
+        0.4091796875,
+        0.61474609375,
+        0.1519775390625,
+        0.2249755859375,
+        0.20589447021484375,
+        0.102630615234375,
+        0.14501953125,
+        0.2110595703125,
+        0.3623046875,
+        0.5751953125,
+        0.1136474609375,
+        0.23698043823242188,
+        0.294281005859375,
+        0.3662109375,
+        0.5498046875,
+        0.302734375,
+        0.322509765625,
+        0.52734375,
+        0.10565185546875,
+        0.150390625,
+        0.107421875
+      ],
+      "physical_scope": "Unmodified volume.glsl makes colour, opacity and mean distance from a smooth normalized 3D shape fixture; dry ordinary cloud at camera Y640, sky depth, same production sunlight sample count. No alpha contour or cloud mean is manufactured for this evidence layer."
+    }
+  ],
+  "clock_volume_results": [],
+  "repair_contracts": null,
+  "motion_producer": {
+    "path": "/workspace/scratch/76929706c1a5/r2-motion-final.json",
+    "checks": 19232,
+    "failed_checks": 0,
+    "source_sha256": {
+      "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudMotion.java": "571243fb9742037c75f2e14b7d296028df47149b007eadffe482bb9a1d9da1b3",
+      "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CumulusRenderer.java": "1f54e7338c2ea3e906da3320aec7acb9b1fed6cdcefcd9890d4e062cdf48576a",
+      "src/main/java/com/yourname/radaraddon/weather/WeatherMotion.java": "30ff8620a121a62fc18aa65aa4f43afa143b396d00cf9e653dba68931df5f3c9"
+    },
+    "report_sha256": "01455500fd0bd782487aca4fdba82054574e3b2a5207771a59925c5240b3e919"
+  },
+  "source_sha256": {
+    "src/main/resources/assets/radaraddon/shaders/cloud/composite.frag": "1930d2ffad639824a51cf89eaf906c17619fb1a85d513ce9703b735b0b701369",
+    "src/main/resources/assets/radaraddon/shaders/cloud/cumulus.frag": "e04b07558edd47339f6600c7a9d5e0e5e36df1a603ab25990ec2649b40efb834",
+    "src/main/resources/assets/radaraddon/shaders/cloud/cumulus.vert": "f4ba1109ac9179d56d05f02d2f1852b7b251394d8e4c36aec1ffe9a1462af119",
+    "src/main/resources/assets/radaraddon/shaders/cloud/depth.glsl": "b703f50e375a12749b47b611465072559e73aa1bc8197277bb4e8cd8881f0ce9",
+    "src/main/resources/assets/radaraddon/shaders/cloud/disturbance.glsl": "cdf907dec1e0471cc3cd109706b258db801fbb0ac94431a950d295ee3db19caf",
+    "src/main/resources/assets/radaraddon/shaders/cloud/lightning.frag": "5235a261ea705c9b35b3499b816dc2376e678c6ffeca9de50cd06f9075d1b250",
+    "src/main/resources/assets/radaraddon/shaders/cloud/lightning.vert": "3357726ee01f45fcbc6fc117a7e25b7325cae60c3aa615d67bf3d6519945a481",
+    "src/main/resources/assets/radaraddon/shaders/cloud/precipitation.frag": "ef457a3a3e029afd8732efcf479e53d6274e8baa2df924e348b6c065e60b3eeb",
+    "src/main/resources/assets/radaraddon/shaders/cloud/precipitation.vert": "9c57194e8f55369437bc01b97770f31ff7e179d6f59c2e9262bf14460c1cfd88",
+    "src/main/resources/assets/radaraddon/shaders/cloud/prefix.comp": "7979d63116e56168e03b4eca91fbf066a1c1fd8487d66a6d41d3574498e18bb2",
+    "src/main/resources/assets/radaraddon/shaders/cloud/resolve.frag": "f596b7773cf27135b6d6e431e8979337025ef98bc9aa325f49d9c147e900d461",
+    "src/main/resources/assets/radaraddon/shaders/cloud/storm_light.glsl": "5cd27626fd05d9569313bbc5828d409115982cd2ff4574f314dd6e506f3f7805",
+    "src/main/resources/assets/radaraddon/shaders/cloud/volume.glsl": "77a40c6164be67ce63b7e249c671d595ca012bb39e42cb4215709cc2b937d7f8",
+    "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudGlState.java": "b540edac5250510a98d763fae64205c9ba1d7ada2155d5af062210532cfb6411",
+    "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudMotion.java": "571243fb9742037c75f2e14b7d296028df47149b007eadffe482bb9a1d9da1b3",
+    "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudPixelUnpack.java": "f6232762a203fc4b8c85d607ff3c6006bc011125c08fa3f029e188be4ca480b0",
+    "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudPrefixVolume.java": "10fcbbfa634776b991273a45beb5a9504be4dccf7b290deedbf677c6cdf335af",
+    "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudProgram.java": "2d7d99223ea7bf1fa2acde3b4224c67fb1bd27b857ce83c1b64d8522d13521a5",
+    "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudReload.java": "9e0e9d1a9898b38650abb1d6ce5c8061e6794902acc29e6a8c1b2864648a8c81",
+    "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudWeatherUniforms.java": "921246c8f096bab48c42257d61462f844ebc3929db3a0ae554a1fbad72f8c6d5",
+    "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CumulusRenderer.java": "1f54e7338c2ea3e906da3320aec7acb9b1fed6cdcefcd9890d4e062cdf48576a",
+    "src/main/java/com/yourname/radaraddon/dhground/client/cloud/RainColumnStream.java": "739a476e837eb4b413e21158b5ac530bac9a1bde2cbc0afd5473f76bbf5b56b8",
+    "src/main/java/com/yourname/radaraddon/dhground/client/cloud/RegionalPrecipitationRenderer.java": "dc9b4b04b364f91339aab73331c6f5769dda7e3cf097300ccb2f6afd83f144b9",
+    "src/main/java/com/yourname/radaraddon/dhground/client/cloud/StormBoltVisibility.java": "7be83b4ae174a7ae67c74efde0a3f47f816e77078dafcd85c3acac7c0fca746f",
+    "src/main/java/com/yourname/radaraddon/dhground/client/cloud/StormWeatherVisual.java": "068e1a1e91bfb145d24bfbae6d97e5ae567252b2149bd6f87fa068b1858500fa"
+  },
+  "limits": [
+    "Mechanism diagnosis, not a fix-pass suite or identification of the user's screenshot cause.",
+    "The analytic contract deliberately controls alpha and can inject unresolved/stale history; it is not volume evidence.",
+    "Actual-volume tests use controlled normalized shape/weather textures, not the game's generated texture bytes.",
+    "No Forge/Mixin/game integration, real server clock sequence, resolution-cap benchmark or hardware timing is exercised."
+  ],
+  "process_gate": {
+    "kind": "named_repair_contracts_and_finite_outputs_only_not_visual_acceptance",
+    "expected_original_guard_failures": false,
+    "guard_result": true,
+    "finite": true
+  }
+}

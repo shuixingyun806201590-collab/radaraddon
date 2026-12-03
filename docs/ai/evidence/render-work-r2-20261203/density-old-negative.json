@@ -1,0 +1,915 @@
+{
+  "kind": "native_production_cloud_density_equivalence",
+  "renderer": "llvmpipe (LLVM 19.1.7, 256 bits)",
+  "gl_version": "4.5 (Core Profile) Mesa 25.0.7-2+deb13u1",
+  "passed": 26,
+  "failed": 10,
+  "tests": [
+    {
+      "name": "baseline_production_functions_compile_link",
+      "passed": true
+    },
+    {
+      "name": "candidate_production_functions_compile_link",
+      "passed": true
+    },
+    {
+      "name": "envelope_rejections_are_exactly_empty_at_maximum_shape",
+      "passed": true,
+      "inputs": 141376,
+      "rejected": 0,
+      "false_rejections": 0,
+      "maximum_rejected_density": null
+    },
+    {
+      "name": "envelope_gate_rejects_empty_layers_without_rejecting_all",
+      "passed": false,
+      "rejected": 0,
+      "retained_positive": 82961
+    },
+    {
+      "name": "float_neighbours_of_both_layer_boundaries_retain_original_path",
+      "passed": true,
+      "inputs": 12800,
+      "rejected": 0
+    },
+    {
+      "name": "density_pattern_sea_63_production_equivalence",
+      "passed": true,
+      "max_component_error": 0.0,
+      "finite": true,
+      "pixels": 16384
+    },
+    {
+      "name": "density_maximum_sea_63_production_equivalence",
+      "passed": true,
+      "max_component_error": 0.0,
+      "finite": true,
+      "pixels": 16384
+    },
+    {
+      "name": "density_pattern_sea_-40_production_equivalence",
+      "passed": true,
+      "max_component_error": 0.0,
+      "finite": true,
+      "pixels": 16384
+    },
+    {
+      "name": "density_maximum_sea_-40_production_equivalence",
+      "passed": true,
+      "max_component_error": 0.0,
+      "finite": true,
+      "pixels": 16384
+    },
+    {
+      "name": "density_pattern_sea_4000_production_equivalence",
+      "passed": true,
+      "max_component_error": 0.0,
+      "finite": true,
+      "pixels": 16384
+    },
+    {
+      "name": "density_maximum_sea_4000_production_equivalence",
+      "passed": true,
+      "max_component_error": 0.0,
+      "finite": true,
+      "pixels": 16384
+    },
+    {
+      "name": "lighting_primary_and_five_shadow_samples_production_equivalence",
+      "passed": true,
+      "max_component_error": 0.0,
+      "finite": true,
+      "pixels": 2048
+    },
+    {
+      "name": "ordinary_lower_empty_production_equivalence",
+      "passed": true,
+      "max_component_error": 0.0,
+      "finite": true,
+      "pixels": 1
+    },
+    {
+      "name": "ordinary_lower_empty_skips_two_patch_queries",
+      "passed": false,
+      "baseline": 2.0,
+      "candidate": 2.0
+    },
+    {
+      "name": "ordinary_lower_empty_zero_density_skips_multiplicative_impulse",
+      "passed": false,
+      "baseline": 1.0,
+      "candidate": 1.0
+    },
+    {
+      "name": "ordinary_upper_empty_production_equivalence",
+      "passed": true,
+      "max_component_error": 0.0,
+      "finite": true,
+      "pixels": 1
+    },
+    {
+      "name": "ordinary_upper_empty_skips_two_patch_queries",
+      "passed": false,
+      "baseline": 2.0,
+      "candidate": 2.0
+    },
+    {
+      "name": "ordinary_upper_empty_zero_density_skips_multiplicative_impulse",
+      "passed": false,
+      "baseline": 1.0,
+      "candidate": 1.0
+    },
+    {
+      "name": "storm_lower_empty_production_equivalence",
+      "passed": true,
+      "max_component_error": 0.0,
+      "finite": true,
+      "pixels": 1
+    },
+    {
+      "name": "storm_lower_empty_skips_two_patch_queries",
+      "passed": false,
+      "baseline": 2.0,
+      "candidate": 2.0
+    },
+    {
+      "name": "storm_lower_empty_zero_density_skips_multiplicative_impulse",
+      "passed": false,
+      "baseline": 1.0,
+      "candidate": 1.0
+    },
+    {
+      "name": "storm_top_retains_overlapping_cirrus_production_equivalence",
+      "passed": true,
+      "max_component_error": 0.0,
+      "finite": true,
+      "pixels": 1
+    },
+    {
+      "name": "empty_storm_gate_does_not_remove_positive_cirrus",
+      "passed": true,
+      "density": 0.0015600002370774746
+    },
+    {
+      "name": "storm_top_skips_patch_but_keeps_other_layer_shape",
+      "passed": false,
+      "baseline": [
+        2.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "candidate": [
+        2.0,
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "shadow_empty_layers_production_equivalence",
+      "passed": true,
+      "max_component_error": 0.0,
+      "finite": true,
+      "pixels": 1
+    },
+    {
+      "name": "shadow_loop_retains_all_five_density_queries",
+      "passed": true,
+      "baseline": 6.0,
+      "candidate": 6.0
+    },
+    {
+      "name": "shadow_loop_reduces_patch_queries_without_fewer_samples",
+      "passed": false,
+      "baseline": 10.0,
+      "candidate": 10.0
+    },
+    {
+      "name": "full_trace_ordinary_unchanged",
+      "passed": true,
+      "colour_error": 0.0,
+      "metadata_error": 0.0,
+      "finite": true,
+      "max_alpha": 0.9890590310096741
+    },
+    {
+      "name": "full_trace_storm_unchanged",
+      "passed": true,
+      "colour_error": 0.0,
+      "metadata_error": 0.0,
+      "finite": true,
+      "max_alpha": 0.9890613555908203
+    },
+    {
+      "name": "full_trace_stratus_unchanged",
+      "passed": true,
+      "colour_error": 0.0,
+      "metadata_error": 0.0,
+      "finite": true,
+      "max_alpha": 0.9890590310096741
+    },
+    {
+      "name": "full_trace_cirrus_unchanged",
+      "passed": true,
+      "colour_error": 0.0,
+      "metadata_error": 0.0,
+      "finite": true,
+      "max_alpha": 0.9991188645362854
+    },
+    {
+      "name": "full_trace_low_fog_unchanged",
+      "passed": true,
+      "colour_error": 0.0,
+      "metadata_error": 0.0,
+      "finite": true,
+      "max_alpha": 0.9976285696029663
+    },
+    {
+      "name": "full_trace_rain_unchanged",
+      "passed": true,
+      "colour_error": 0.0,
+      "metadata_error": 0.0,
+      "finite": true,
+      "max_alpha": 0.9970532059669495
+    },
+    {
+      "name": "full_trace_impulses_unchanged",
+      "passed": true,
+      "colour_error": 0.0,
+      "metadata_error": 0.0,
+      "finite": true,
+      "max_alpha": 0.986437976360321
+    },
+    {
+      "name": "negative_control_detects_overaggressive_layer_gate",
+      "passed": false,
+      "reason": "candidate gate absent"
+    },
+    {
+      "name": "tested_density_dependencies_unchanged_during_run",
+      "passed": true
+    }
+  ],
+  "comparisons": [
+    {
+      "name": "density_pattern_sea_63",
+      "max_component_error": 0.0,
+      "nonzero_pixels": 648
+    },
+    {
+      "name": "density_maximum_sea_63",
+      "max_component_error": 0.0,
+      "nonzero_pixels": 5337
+    },
+    {
+      "name": "density_pattern_sea_-40",
+      "max_component_error": 0.0,
+      "nonzero_pixels": 606
+    },
+    {
+      "name": "density_maximum_sea_-40",
+      "max_component_error": 0.0,
+      "nonzero_pixels": 5295
+    },
+    {
+      "name": "density_pattern_sea_4000",
+      "max_component_error": 0.0,
+      "nonzero_pixels": 631
+    },
+    {
+      "name": "density_maximum_sea_4000",
+      "max_component_error": 0.0,
+      "nonzero_pixels": 5320
+    },
+    {
+      "name": "lighting_primary_and_five_shadow_samples",
+      "max_component_error": 0.0,
+      "nonzero_pixels": 687
+    },
+    {
+      "name": "ordinary_lower_empty",
+      "max_component_error": 0.0,
+      "nonzero_pixels": 0
+    },
+    {
+      "name": "ordinary_upper_empty",
+      "max_component_error": 0.0,
+      "nonzero_pixels": 0
+    },
+    {
+      "name": "storm_lower_empty",
+      "max_component_error": 0.0,
+      "nonzero_pixels": 0
+    },
+    {
+      "name": "storm_top_retains_overlapping_cirrus",
+      "max_component_error": 0.0,
+      "nonzero_pixels": 1
+    },
+    {
+      "name": "shadow_empty_layers",
+      "max_component_error": 0.0,
+      "nonzero_pixels": 1
+    },
+    {
+      "name": "full_trace_ordinary",
+      "max_component_error": 0.0,
+      "max_metadata_error": 0.0
+    },
+    {
+      "name": "full_trace_storm",
+      "max_component_error": 0.0,
+      "max_metadata_error": 0.0
+    },
+    {
+      "name": "full_trace_stratus",
+      "max_component_error": 0.0,
+      "max_metadata_error": 0.0
+    },
+    {
+      "name": "full_trace_cirrus",
+      "max_component_error": 0.0,
+      "max_metadata_error": 0.0
+    },
+    {
+      "name": "full_trace_low_fog",
+      "max_component_error": 0.0,
+      "max_metadata_error": 0.0
+    },
+    {
+      "name": "full_trace_rain",
+      "max_component_error": 0.0,
+      "max_metadata_error": 0.0
+    },
+    {
+      "name": "full_trace_impulses",
+      "max_component_error": 0.0,
+      "max_metadata_error": 0.0
+    }
+  ],
+  "logical_call_witnesses": [
+    {
+      "name": "density_pattern_sea_63",
+      "scope": "instrumented logical calls, not hardware instructions or timing",
+      "baseline": {
+        "noise_queries": {
+          "sum": 10596,
+          "values": [
+            0.0,
+            2.0
+          ]
+        },
+        "shape_queries": {
+          "sum": 6953,
+          "values": [
+            0.0,
+            1.0,
+            2.0,
+            3.0,
+            4.0
+          ]
+        },
+        "impulse_queries": {
+          "sum": 12532,
+          "values": [
+            0.0,
+            1.0
+          ]
+        },
+        "density_queries": {
+          "sum": 16384,
+          "values": [
+            1.0
+          ]
+        }
+      },
+      "candidate": {
+        "noise_queries": {
+          "sum": 10596,
+          "values": [
+            0.0,
+            2.0
+          ]
+        },
+        "shape_queries": {
+          "sum": 6953,
+          "values": [
+            0.0,
+            1.0,
+            2.0,
+            3.0,
+            4.0
+          ]
+        },
+        "impulse_queries": {
+          "sum": 12532,
+          "values": [
+            0.0,
+            1.0
+          ]
+        },
+        "density_queries": {
+          "sum": 16384,
+          "values": [
+            1.0
+          ]
+        }
+      }
+    },
+    {
+      "name": "density_maximum_sea_63",
+      "scope": "instrumented logical calls, not hardware instructions or timing",
+      "baseline": {
+        "noise_queries": {
+          "sum": 10596,
+          "values": [
+            0.0,
+            2.0
+          ]
+        },
+        "shape_queries": {
+          "sum": 9061,
+          "values": [
+            0.0,
+            1.0,
+            2.0,
+            3.0,
+            4.0,
+            5.0
+          ]
+        },
+        "impulse_queries": {
+          "sum": 12532,
+          "values": [
+            0.0,
+            1.0
+          ]
+        },
+        "density_queries": {
+          "sum": 16384,
+          "values": [
+            1.0
+          ]
+        }
+      },
+      "candidate": {
+        "noise_queries": {
+          "sum": 10596,
+          "values": [
+            0.0,
+            2.0
+          ]
+        },
+        "shape_queries": {
+          "sum": 9061,
+          "values": [
+            0.0,
+            1.0,
+            2.0,
+            3.0,
+            4.0,
+            5.0
+          ]
+        },
+        "impulse_queries": {
+          "sum": 12532,
+          "values": [
+            0.0,
+            1.0
+          ]
+        },
+        "density_queries": {
+          "sum": 16384,
+          "values": [
+            1.0
+          ]
+        }
+      }
+    },
+    {
+      "name": "lighting_primary_and_five_shadow_samples",
+      "scope": "instrumented logical calls, not hardware instructions or timing",
+      "baseline": {
+        "noise_queries": {
+          "sum": 6626,
+          "values": [
+            0.0,
+            2.0,
+            4.0,
+            6.0,
+            8.0,
+            10.0,
+            12.0
+          ]
+        },
+        "shape_queries": {
+          "sum": 6781,
+          "values": [
+            0.0,
+            1.0,
+            2.0,
+            3.0,
+            4.0,
+            5.0,
+            6.0,
+            7.0,
+            8.0,
+            9.0,
+            10.0,
+            11.0,
+            12.0,
+            13.0,
+            14.0,
+            15.0,
+            16.0,
+            17.0,
+            18.0,
+            19.0,
+            20.0,
+            21.0,
+            23.0,
+            25.0
+          ]
+        },
+        "impulse_queries": {
+          "sum": 5302,
+          "values": [
+            0.0,
+            1.0,
+            3.0,
+            4.0,
+            5.0,
+            6.0,
+            7.0
+          ]
+        },
+        "density_queries": {
+          "sum": 5313,
+          "values": [
+            1.0,
+            6.0
+          ]
+        }
+      },
+      "candidate": {
+        "noise_queries": {
+          "sum": 6626,
+          "values": [
+            0.0,
+            2.0,
+            4.0,
+            6.0,
+            8.0,
+            10.0,
+            12.0
+          ]
+        },
+        "shape_queries": {
+          "sum": 6781,
+          "values": [
+            0.0,
+            1.0,
+            2.0,
+            3.0,
+            4.0,
+            5.0,
+            6.0,
+            7.0,
+            8.0,
+            9.0,
+            10.0,
+            11.0,
+            12.0,
+            13.0,
+            14.0,
+            15.0,
+            16.0,
+            17.0,
+            18.0,
+            19.0,
+            20.0,
+            21.0,
+            23.0,
+            25.0
+          ]
+        },
+        "impulse_queries": {
+          "sum": 5302,
+          "values": [
+            0.0,
+            1.0,
+            3.0,
+            4.0,
+            5.0,
+            6.0,
+            7.0
+          ]
+        },
+        "density_queries": {
+          "sum": 5313,
+          "values": [
+            1.0,
+            6.0
+          ]
+        }
+      }
+    },
+    {
+      "name": "ordinary_lower_empty",
+      "scope": "instrumented logical calls, not hardware instructions or timing",
+      "baseline": {
+        "noise_queries": {
+          "sum": 2,
+          "values": [
+            2.0
+          ]
+        },
+        "shape_queries": {
+          "sum": 0,
+          "values": [
+            0.0
+          ]
+        },
+        "impulse_queries": {
+          "sum": 1,
+          "values": [
+            1.0
+          ]
+        },
+        "density_queries": {
+          "sum": 1,
+          "values": [
+            1.0
+          ]
+        }
+      },
+      "candidate": {
+        "noise_queries": {
+          "sum": 2,
+          "values": [
+            2.0
+          ]
+        },
+        "shape_queries": {
+          "sum": 0,
+          "values": [
+            0.0
+          ]
+        },
+        "impulse_queries": {
+          "sum": 1,
+          "values": [
+            1.0
+          ]
+        },
+        "density_queries": {
+          "sum": 1,
+          "values": [
+            1.0
+          ]
+        }
+      }
+    },
+    {
+      "name": "ordinary_upper_empty",
+      "scope": "instrumented logical calls, not hardware instructions or timing",
+      "baseline": {
+        "noise_queries": {
+          "sum": 2,
+          "values": [
+            2.0
+          ]
+        },
+        "shape_queries": {
+          "sum": 0,
+          "values": [
+            0.0
+          ]
+        },
+        "impulse_queries": {
+          "sum": 1,
+          "values": [
+            1.0
+          ]
+        },
+        "density_queries": {
+          "sum": 1,
+          "values": [
+            1.0
+          ]
+        }
+      },
+      "candidate": {
+        "noise_queries": {
+          "sum": 2,
+          "values": [
+            2.0
+          ]
+        },
+        "shape_queries": {
+          "sum": 0,
+          "values": [
+            0.0
+          ]
+        },
+        "impulse_queries": {
+          "sum": 1,
+          "values": [
+            1.0
+          ]
+        },
+        "density_queries": {
+          "sum": 1,
+          "values": [
+            1.0
+          ]
+        }
+      }
+    },
+    {
+      "name": "storm_lower_empty",
+      "scope": "instrumented logical calls, not hardware instructions or timing",
+      "baseline": {
+        "noise_queries": {
+          "sum": 2,
+          "values": [
+            2.0
+          ]
+        },
+        "shape_queries": {
+          "sum": 0,
+          "values": [
+            0.0
+          ]
+        },
+        "impulse_queries": {
+          "sum": 1,
+          "values": [
+            1.0
+          ]
+        },
+        "density_queries": {
+          "sum": 1,
+          "values": [
+            1.0
+          ]
+        }
+      },
+      "candidate": {
+        "noise_queries": {
+          "sum": 2,
+          "values": [
+            2.0
+          ]
+        },
+        "shape_queries": {
+          "sum": 0,
+          "values": [
+            0.0
+          ]
+        },
+        "impulse_queries": {
+          "sum": 1,
+          "values": [
+            1.0
+          ]
+        },
+        "density_queries": {
+          "sum": 1,
+          "values": [
+            1.0
+          ]
+        }
+      }
+    },
+    {
+      "name": "storm_top_retains_overlapping_cirrus",
+      "scope": "instrumented logical calls, not hardware instructions or timing",
+      "baseline": {
+        "noise_queries": {
+          "sum": 2,
+          "values": [
+            2.0
+          ]
+        },
+        "shape_queries": {
+          "sum": 1,
+          "values": [
+            1.0
+          ]
+        },
+        "impulse_queries": {
+          "sum": 1,
+          "values": [
+            1.0
+          ]
+        },
+        "density_queries": {
+          "sum": 1,
+          "values": [
+            1.0
+          ]
+        }
+      },
+      "candidate": {
+        "noise_queries": {
+          "sum": 2,
+          "values": [
+            2.0
+          ]
+        },
+        "shape_queries": {
+          "sum": 1,
+          "values": [
+            1.0
+          ]
+        },
+        "impulse_queries": {
+          "sum": 1,
+          "values": [
+            1.0
+          ]
+        },
+        "density_queries": {
+          "sum": 1,
+          "values": [
+            1.0
+          ]
+        }
+      }
+    },
+    {
+      "name": "shadow_empty_layers",
+      "scope": "instrumented logical calls, not hardware instructions or timing",
+      "baseline": {
+        "noise_queries": {
+          "sum": 10,
+          "values": [
+            10.0
+          ]
+        },
+        "shape_queries": {
+          "sum": 8,
+          "values": [
+            8.0
+          ]
+        },
+        "impulse_queries": {
+          "sum": 7,
+          "values": [
+            7.0
+          ]
+        },
+        "density_queries": {
+          "sum": 6,
+          "values": [
+            6.0
+          ]
+        }
+      },
+      "candidate": {
+        "noise_queries": {
+          "sum": 10,
+          "values": [
+            10.0
+          ]
+        },
+        "shape_queries": {
+          "sum": 8,
+          "values": [
+            8.0
+          ]
+        },
+        "impulse_queries": {
+          "sum": 7,
+          "values": [
+            7.0
+          ]
+        },
+        "density_queries": {
+          "sum": 6,
+          "values": [
+            6.0
+          ]
+        }
+      }
+    }
+  ],
+  "source_sha256": {
+    "src/main/resources/assets/radaraddon/shaders/cloud/volume.glsl": "f50bfee6aa474ff1b2616d753103bb321c295fc1c0477501acfb8dc19c0df924",
+    "src/main/resources/assets/radaraddon/shaders/cloud/depth.glsl": "b703f50e375a12749b47b611465072559e73aa1bc8197277bb4e8cd8881f0ce9",
+    "src/main/resources/assets/radaraddon/shaders/cloud/disturbance.glsl": "cdf907dec1e0471cc3cd109706b258db801fbb0ac94431a950d295ee3db19caf",
+    "src/main/resources/assets/radaraddon/shaders/cloud/storm_light.glsl": "5cd27626fd05d9569313bbc5828d409115982cd2ff4574f314dd6e506f3f7805",
+    "src/main/resources/assets/radaraddon/shaders/cloud/cumulus.frag": "e04b07558edd47339f6600c7a9d5e0e5e36df1a603ab25990ec2649b40efb834",
+    "src/main/resources/assets/radaraddon/shaders/cloud/cumulus.vert": "f4ba1109ac9179d56d05f02d2f1852b7b251394d8e4c36aec1ffe9a1462af119"
+  },
+  "probe_sha256": "ab542467216710fda6c11acc75ac785c2af1269744e822ab40b8e19426ea405d",
+  "bound": "ordinary c<=.34*cover; storm c<=.32*cover and c^e<=1-e+e*c for c in[0,1], e in[.65,1]; .0001 envelope guard retains float boundary cases",
+  "limits": [
+    "Controlled textures, not captured game weather assets or artistic acceptance.",
+    "Software native GL correctness; not player GPU time, FPS or Forge integration.",
+    "Logical call counts do not prove compiled instructions or physical texture transactions."
+  ]
+}

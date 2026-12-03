@@ -27,6 +27,22 @@ bool weatherAlongSegment(vec3 origin,vec3 ray,float distance){
  return min(origin.y,endY)<=bounds.y && max(origin.y,endY)>=bounds.x;
 }
 float normalizedShape(vec4 shape){float cells=dot(shape.gba,vec3(.625,.25,.125));return (shape.r+1.0-cells)/(2.0-cells);}
+bool cloudBodyCouldContribute(float h, float cover, bool storm) {
+    // Before fetching patch noise, use an upper bound on every possible patch.
+    // Ordinary coverage <= .34*cover. For storms c <= .32*cover and 0<e<=1:
+    // c^e <= 1-e+e*c on [0,1] (the concave power's tangent at c=1).
+    // This bound needs no pow and deliberately remains loose near the anvil.
+    float maximumCoverage = cover * (storm ? 0.32 : 0.34);
+    if (storm) {
+        float exponent = mix(1.0, 0.65, smoothstep(0.65, 0.88, h));
+        maximumCoverage = (1.0 - exponent) + exponent * maximumCoverage;
+    }
+    float envelope = smoothstep(0.0, 0.10, h)
+            * (1.0 - smoothstep(storm ? 0.72 : 0.62, 1.0, h));
+    // Keep a wide float guard around equality; those samples use the original
+    // patch/pow path. A non-finite comparison also conservatively retains it.
+    return !(envelope + 0.0001 < 1.0 - maximumCoverage);
+}
 float cloudBody(vec3 q, vec3 scale, float h, float cover, float patchAmount, bool storm, bool detail) {
     // Perlin-Worley retains connected large forms; FBM erodes their edges, not isolated spheres.
     // Channel semantics follow TileableVolumeNoise (see bundled MIT notice).
@@ -69,6 +85,8 @@ float density(vec3 p, vec4 weather, bool detail) {
     float sh = (p.y - (120.0 + weather.w * 220.0)) / 2800.0;
     bool ordinary = h > 0.0 && h < 1.0 && cover > 0.001;
     bool thunder = storm > 0.001 && sh > 0.0 && sh < 1.0;
+    if (ordinary) ordinary = cloudBodyCouldContribute(h, cover, false);
+    if (thunder) thunder = cloudBodyCouldContribute(sh, storm, true);
     if (ordinary || thunder) {
         // The two overlapping cloud layers use the same unwarped regional patchAmount.
         // Sample it once per density query, including all five sunlight queries.
@@ -111,6 +129,9 @@ float density(vec3 p, vec4 weather, bool detail) {
         float mist = humid * 0.085 * smoothstep(0.0, 0.12, fh) * (1.0 - smoothstep(0.25, 1.0, fh));
         d = max(d, mist);
     }
+    // Weather impulses multiply existing density by a finite positive factor;
+    // they cannot create cloud where every authored layer is exactly empty.
+    if (d == 0.0) return 0.0;
     return clamp(d * impulseAt(p).x, 0.0, 1.0);
 }
 // Rain curtains use cheap single-scattering extinction, not five cloud shadow probes per rain sample.
@@ -154,12 +175,7 @@ vec3 cloudLighting(vec3 point, vec4 weather, float d, float scatter, float dista
 }
 // The fallback traces this same volume at the actual display pixel. It never guesses
 // a foreground cloud from a low-resolution mean distance.
-vec4 traceCloud(vec2 sampleUV, vec2 samplePixel, float jitterFrame, out float mean, out float scene) {
-    vec3 eyeRay = cloudEyeRay(sampleUV);
-    vec3 ray = normalize(mat3(InverseView) * eyeRay);
-    // All terrain beyond the integration range is equivalent to sky. Keep metadata in ray
-    // distance too, so a thin distant horizon does not reject every upsampling neighbour.
-    scene = cloudSceneDistance(sampleUV, eyeRay);
+vec4 traceCloudPrepared(vec3 ray, float scene, vec2 samplePixel, float jitterFrame, out float mean) {
     float limit = scene;
     float vertical = abs(ray.y) < 0.00001 ? (ray.y < 0.0 ? -0.00001 : 0.00001) : ray.y;
     float a = (min(SeaLevel - 12.0, 110.0) - Camera.y) / vertical, b = (3410.0 - Camera.y) / vertical;
@@ -208,3 +224,15 @@ vec4 traceCloud(vec2 sampleUV, vec2 samplePixel, float jitterFrame, out float me
     mean = weight > 0.001 ? moment / weight : max(start, 1.0);
     return vec4(sum, 1.0 - trans);
 }
+
+vec4 traceCloud(vec2 sampleUV, vec2 samplePixel, float jitterFrame, out float mean, out float scene) {
+    vec3 eyeRay = cloudEyeRay(sampleUV);
+    vec3 ray = normalize(mat3(InverseView) * eyeRay);
+    // All terrain beyond the integration range is equivalent to sky. Keep metadata in ray
+    // distance too, so a thin distant horizon does not reject every upsampling neighbour.
+    // The compositor already has this distance; its rescue calls the prepared entry
+    // directly instead of reading the three depth sources and inverting the ray again.
+    scene = cloudSceneDistance(sampleUV, eyeRay);
+    return traceCloudPrepared(ray, scene, samplePixel, jitterFrame, mean);
+}
+

@@ -1,0 +1,604 @@
+{
+  "source_commit": "c945b5982648f32d7b26fc3337516ea9a948bd01",
+  "baseline_commit": "94f750f27b5191a3020efe2dfa7c7beefad350cd",
+  "branch": "integrate-cloud-composite-20261203",
+  "source_tree": "df4d331b03d0cb39f686a4ab8316be2fdeeefe01",
+  "source_remote_readback": {
+    "matched_files": 24,
+    "exact_content_and_git_blob": true,
+    "merge_base_matches_baseline": true
+  },
+  "production_files": [
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/volume.glsl",
+      "size": 13763,
+      "sha256": "77a40c6164be67ce63b7e249c671d595ca012bb39e42cb4215709cc2b937d7f8",
+      "git_blob": "ce8651b27b2c658213cc06c9608cda76990d3de9",
+      "baseline_blob": "ac50342c3f6b4bf7bd6e6002375c98ae785ada1a"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CumulusRenderer.java",
+      "size": 25196,
+      "sha256": "1f54e7338c2ea3e906da3320aec7acb9b1fed6cdcefcd9890d4e062cdf48576a",
+      "git_blob": "8cfb6f97d6a5c69ade72dd3ce7aa26320b77851e",
+      "baseline_blob": "49bee59a0cb9cdd08ef72cee996ddc0ec40c44e8"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/CarrierTacticalHud.java",
+      "size": 45571,
+      "sha256": "f8fff6462ad49438daeacdacdad6b935d15431335453f5f8c8a4b4a807e82cb0",
+      "git_blob": "976686dc569b8b94be2b435f221f94636ac81323",
+      "baseline_blob": "f19576eb218f1271ce9bde3852f6af47b4445bd0"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/PeriscopeHudRenderer.java",
+      "size": 15675,
+      "sha256": "3f544abccea20e76cb0f50246de87d4b39f91ad22a780d2fe17939ec91734894",
+      "git_blob": "78214e69dd92643c28cde787409aeda4024d6158",
+      "baseline_blob": "f60646c187ccda9d49a66137379133d5be5bb584"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/NavalLandingPodCabinHud.java",
+      "size": 5675,
+      "sha256": "2dce41dab1a541f937469486b5afa3c134bfff0974ea8aff991eae2fe9cc923a",
+      "git_blob": "c63815534dd230f0f8ed0a6a11e37153486e9f6b",
+      "baseline_blob": "5a0c73316c447160ac734fddae2ab5fe0f8dd7ac"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/NavalLandingPodCabinClient.java",
+      "size": 11653,
+      "sha256": "1f764df90e63ed9f51a13c8ba88ca71fbe4096f217682e53b47bfdd29bdd90b7",
+      "git_blob": "cef9be273f10c9378160d10f0cde3284d67e45da",
+      "baseline_blob": "981ba0a8e9cbf0a7508e7af30b14b154248bce3c"
+    }
+  ],
+  "new_probe_files": [
+    {
+      "path": "tools/ai/farmesh_cloud_regression/cloud_classification_probe.py",
+      "size": 20207,
+      "sha256": "2c7361a2eae0a67223d1550b77bbcf42e253e454eebaa9d1a5b0318cd0efb5df",
+      "git_blob": "4ff0ba1fc04dcdbd9441b1cdbe79dcd0a9478741",
+      "baseline_blob": null
+    },
+    {
+      "path": "tools/ai/farmesh_cloud_regression/cloud_density_probe.py",
+      "size": 18483,
+      "sha256": "ab542467216710fda6c11acc75ac785c2af1269744e822ab40b8e19426ea405d",
+      "git_blob": "e28dc745c3d3a201c3cbaeb094dd6647bde10ff2",
+      "baseline_blob": null
+    },
+    {
+      "path": "tools/ai/farmesh_cloud_regression/cloud_resources_probe.py",
+      "size": 20303,
+      "sha256": "205aebcedf3bc82a2b51bb6895373543161a9d80346da41bdcd633607beb722d",
+      "git_blob": "12c4283197119186c12f4a9a5eda6f2609498dee",
+      "baseline_blob": null
+    },
+    {
+      "path": "tools/ai/test_hud_render_cost.py",
+      "size": 43992,
+      "sha256": "e86bd4b08be472c61f44abd0655c49a441b95f3bb2932f6e6a7a0ae5c4270a1c",
+      "git_blob": "35eb56c41a334c87600c136a03f176f135c4b761",
+      "baseline_blob": null
+    }
+  ],
+  "archived_experiment_files": [
+    {
+      "path": "tools/ai/farmesh_cloud_regression/fixtures/cloud_classification_r2/CloudGlState.java.txt",
+      "size": 2947,
+      "sha256": "41c018ead291bd99b989a26dcf84c8aec2303a459f25b98691998b4eace9861b",
+      "git_blob": "ac541a7178b05e7f4c02a42995ab9368ab91a3a9",
+      "baseline_blob": null
+    },
+    {
+      "path": "tools/ai/farmesh_cloud_regression/fixtures/cloud_classification_r2/CumulusRenderer.java.txt",
+      "size": 27046,
+      "sha256": "fa2ef244dd55343f981edaab2ae4a1e461cdd6111bfc066f8c2cb4515c367549",
+      "git_blob": "aaeb3c415d8e923e28ec017934600932b5caf887",
+      "baseline_blob": null
+    },
+    {
+      "path": "tools/ai/farmesh_cloud_regression/fixtures/cloud_classification_r2/README.md",
+      "size": 3628,
+      "sha256": "e59e1e0c4ca44b7b44bc5e7110549ba1699008de8890068544500a54b49c3db3",
+      "git_blob": "d79176c0d99002867bee29b93826297563bc17c5",
+      "baseline_blob": null
+    },
+    {
+      "path": "tools/ai/farmesh_cloud_regression/fixtures/cloud_classification_r2/archived-reproduction.json",
+      "size": 25949,
+      "sha256": "c973524a998141100abbce5ec70fac83bb35d79be53a3da4b61b2ccdaaf720e8",
+      "git_blob": "9cd5ffe6f28b0a5ca0e6197f674fee133607a65c",
+      "baseline_blob": null
+    },
+    {
+      "path": "tools/ai/farmesh_cloud_regression/fixtures/cloud_classification_r2/classify.frag",
+      "size": 1051,
+      "sha256": "282a348df7c199553406bf65bb122bb194b1e9f7efdbadd3f9bb269053d2c15e",
+      "git_blob": "77bc437be1d08104a44a868fcdb3c11654271ccd",
+      "baseline_blob": null
+    },
+    {
+      "path": "tools/ai/farmesh_cloud_regression/fixtures/cloud_classification_r2/composite.frag",
+      "size": 3923,
+      "sha256": "a69ddf38b1fbcc61c6c10c6dc92cfe4a9c6710d474fb7ec89052035496f916ff",
+      "git_blob": "0e5db71796be9c338d90cb052ef54d3f37a9dfeb",
+      "baseline_blob": null
+    },
+    {
+      "path": "tools/ai/farmesh_cloud_regression/fixtures/cloud_classification_r2/cumulus.vert",
+      "size": 168,
+      "sha256": "f4ba1109ac9179d56d05f02d2f1852b7b251394d8e4c36aec1ffe9a1462af119",
+      "git_blob": "bf3bbc9f9363a6eff962c6cfd2c578627c152e56",
+      "baseline_blob": null
+    },
+    {
+      "path": "tools/ai/farmesh_cloud_regression/fixtures/cloud_classification_r2/depth.glsl",
+      "size": 2273,
+      "sha256": "b703f50e375a12749b47b611465072559e73aa1bc8197277bb4e8cd8881f0ce9",
+      "git_blob": "13a01cbbc90f9ecfaeccda1658ec114119503f3e",
+      "baseline_blob": null
+    },
+    {
+      "path": "tools/ai/farmesh_cloud_regression/fixtures/cloud_classification_r2/disturbance.glsl",
+      "size": 1124,
+      "sha256": "cdf907dec1e0471cc3cd109706b258db801fbb0ac94431a950d295ee3db19caf",
+      "git_blob": "b06ce9f731048aa9b92fd15d00f697560cffea46",
+      "baseline_blob": null
+    },
+    {
+      "path": "tools/ai/farmesh_cloud_regression/fixtures/cloud_classification_r2/initial-total-cost.json",
+      "size": 24171,
+      "sha256": "9ea0991449d42730782aa70ea8eedcfbffe5065e6e3954da4b66160677dac6c8",
+      "git_blob": "280ffff87997cc2a4bf6fb8d5ccaf7ca818be620",
+      "baseline_blob": null
+    },
+    {
+      "path": "tools/ai/farmesh_cloud_regression/fixtures/cloud_classification_r2/manifest.json",
+      "size": 1569,
+      "sha256": "b59aa1511ebe496116f0979cbb7ea3a7d6f4f493c2a528fd442b886eca33337a",
+      "git_blob": "90b25220b4b61fcbe04e0326639f6d85cd476a92",
+      "baseline_blob": null
+    },
+    {
+      "path": "tools/ai/farmesh_cloud_regression/fixtures/cloud_classification_r2/software-query-diagnostic.json",
+      "size": 16865,
+      "sha256": "cb34a21b1fd9e0023660df5aa6f4c4f80c1f028d4d0b78fbe03c6131ae5c44c7",
+      "git_blob": "21e6b5d8bb6c900e25da9686b002fe963ded2de5",
+      "baseline_blob": null
+    },
+    {
+      "path": "tools/ai/farmesh_cloud_regression/fixtures/cloud_classification_r2/storm_light.glsl",
+      "size": 405,
+      "sha256": "5cd27626fd05d9569313bbc5828d409115982cd2ff4574f314dd6e506f3f7805",
+      "git_blob": "207e4f6d95f9dd20deef13bc91219484715464a1",
+      "baseline_blob": null
+    },
+    {
+      "path": "tools/ai/farmesh_cloud_regression/fixtures/cloud_classification_r2/volume.glsl",
+      "size": 13763,
+      "sha256": "77a40c6164be67ce63b7e249c671d595ca012bb39e42cb4215709cc2b937d7f8",
+      "git_blob": "ce8651b27b2c658213cc06c9608cda76990d3de9",
+      "baseline_blob": null
+    }
+  ],
+  "final_production_source_fingerprints_checked_against_reports": [
+    "src/main/java/com/yourname/radaraddon/client/CarrierTacticalController.java",
+    "src/main/java/com/yourname/radaraddon/client/CarrierTacticalHud.java",
+    "src/main/java/com/yourname/radaraddon/client/NavalLandingPodCabinClient.java",
+    "src/main/java/com/yourname/radaraddon/client/NavalLandingPodCabinHud.java",
+    "src/main/java/com/yourname/radaraddon/client/PeriscopeClientController.java",
+    "src/main/java/com/yourname/radaraddon/client/PeriscopeHudRenderer.java",
+    "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudGlState.java",
+    "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudMotion.java",
+    "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudPixelUnpack.java",
+    "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudPrefixVolume.java",
+    "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudProgram.java",
+    "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudReload.java",
+    "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudWeatherUniforms.java",
+    "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CumulusRenderer.java",
+    "src/main/java/com/yourname/radaraddon/dhground/client/cloud/RainColumnStream.java",
+    "src/main/java/com/yourname/radaraddon/dhground/client/cloud/RegionalPrecipitationRenderer.java",
+    "src/main/java/com/yourname/radaraddon/dhground/client/cloud/StormBoltVisibility.java",
+    "src/main/java/com/yourname/radaraddon/dhground/client/cloud/StormWeatherVisual.java",
+    "src/main/java/com/yourname/radaraddon/weather/WeatherMotion.java",
+    "src/main/resources/assets/radaraddon/shaders/cloud/composite.frag",
+    "src/main/resources/assets/radaraddon/shaders/cloud/cumulus.frag",
+    "src/main/resources/assets/radaraddon/shaders/cloud/cumulus.vert",
+    "src/main/resources/assets/radaraddon/shaders/cloud/depth.glsl",
+    "src/main/resources/assets/radaraddon/shaders/cloud/disturbance.glsl",
+    "src/main/resources/assets/radaraddon/shaders/cloud/lightning.frag",
+    "src/main/resources/assets/radaraddon/shaders/cloud/lightning.vert",
+    "src/main/resources/assets/radaraddon/shaders/cloud/precipitation.frag",
+    "src/main/resources/assets/radaraddon/shaders/cloud/precipitation.vert",
+    "src/main/resources/assets/radaraddon/shaders/cloud/prefix.comp",
+    "src/main/resources/assets/radaraddon/shaders/cloud/resolve.frag",
+    "src/main/resources/assets/radaraddon/shaders/cloud/storm_light.glsl",
+    "src/main/resources/assets/radaraddon/shaders/cloud/volume.glsl",
+    "src/main/resources/assets/radaraddon/shaders/core/far_mesh.fsh",
+    "src/main/resources/assets/radaraddon/shaders/core/far_mesh.vsh"
+  ],
+  "results": {
+    "density": {
+      "passed": 36,
+      "failed": 0,
+      "max_component_error": 0.0,
+      "bounds": [
+        {
+          "name": "envelope_rejections_are_exactly_empty_at_maximum_shape",
+          "passed": true,
+          "inputs": 141376,
+          "rejected": 38648,
+          "false_rejections": 0,
+          "maximum_rejected_density": 0.0
+        },
+        {
+          "name": "float_neighbours_of_both_layer_boundaries_retain_original_path",
+          "passed": true,
+          "inputs": 12800,
+          "rejected": 0
+        }
+      ]
+    },
+    "hud": {
+      "passed": 500,
+      "failed": 0,
+      "scenarios": 39,
+      "visual_limit": "Removing duplicate alpha-blended HUD passes can change accumulated opacity; equality checks cover each original pass, not the twice-composited framebuffer."
+    },
+    "resources": {
+      "passed": 848,
+      "failed": 0,
+      "groups": {
+        "resize_and_reuse": 195,
+        "allocation_failure_cleanup": 63,
+        "full_state_restore": 576,
+        "deferred_reload": 14
+      },
+      "scope": "Production resize/texture/release/reload/bind methods and complete CloudGlState/CloudPixelUnpack compiled as Java 17; recorded GL and render queue boundaries. Not full Forge or native driver validation."
+    },
+    "motion": {
+      "passed": 19232,
+      "failed": 0
+    },
+    "composite_R1_regression": {
+      "passed": 61,
+      "failed": 0,
+      "comparison_baseline": "131bedad24363021bdcfd088a5d2f9dbbe66dd27",
+      "max_component_error": 1.0728836059570312e-06
+    },
+    "depth": {
+      "passed": 13,
+      "failed": 0
+    },
+    "prefix": {
+      "passed": 50,
+      "failed": 0
+    },
+    "temporal_guards": {
+      "passed": 21,
+      "failed": 0
+    },
+    "routing": {
+      "passed": true,
+      "matched_sequences": 5,
+      "field_comparisons": 1120,
+      "mismatches": [],
+      "declared_fixed_jitter_control_frames": 86,
+      "actual_Java_checks": 19232,
+      "actual_Java_failed_checks": 0,
+      "renderer_sha256": "1f54e7338c2ea3e906da3320aec7acb9b1fed6cdcefcd9890d4e062cdf48576a",
+      "extracted_body_sha256": "84049daa15416b5a19594ecdc8c8ebd30509782996300144d1c4faf2a7abcb1c",
+      "fixture_sha256": "01455500fd0bd782487aca4fdba82054574e3b2a5207771a59925c5240b3e919",
+      "scope": "verbatim AFTER_LEVEL try body and phase/square declarations; external inputs and GL calls are fixtures; outer event gating, resize/depth capture, matrix math and catch/finally are not executed"
+    },
+    "advection_paired": {
+      "complete_result_equal": true,
+      "baseline_display_max_alpha_step": 0.10116276144981384,
+      "current_display_max_alpha_step": 0.10116276144981384,
+      "difference": 0.0,
+      "scope": "Controlled normalized textures and matching per-revision Java uniforms; not visual acceptance."
+    }
+  },
+  "negative_controls": {
+    "density_old": {
+      "passed": 26,
+      "failed": 10,
+      "expected_exit": 1,
+      "exact_failed_names": [
+        "envelope_gate_rejects_empty_layers_without_rejecting_all",
+        "ordinary_lower_empty_skips_two_patch_queries",
+        "ordinary_lower_empty_zero_density_skips_multiplicative_impulse",
+        "ordinary_upper_empty_skips_two_patch_queries",
+        "ordinary_upper_empty_zero_density_skips_multiplicative_impulse",
+        "storm_lower_empty_skips_two_patch_queries",
+        "storm_lower_empty_zero_density_skips_multiplicative_impulse",
+        "storm_top_skips_patch_but_keeps_other_layer_shape",
+        "shadow_loop_reduces_patch_queries_without_fewer_samples",
+        "negative_control_detects_overaggressive_layer_gate"
+      ]
+    },
+    "hud_old": {
+      "constraints": 195,
+      "failed": 110,
+      "expected_exit": 1,
+      "exact_failed_names": [
+        "idle: pod Pre queries only on crosshair while player exists",
+        "idle: HUD resolves at most one pod per GUI pass",
+        "idle_hidden: pod Pre queries only on crosshair while player exists",
+        "idle_hidden: HUD resolves at most one pod per GUI pass",
+        "idle_hidden: invisible pod HUD performs no lookup or drawing",
+        "idle_third: pod Pre queries only on crosshair while player exists",
+        "idle_third: HUD resolves at most one pod per GUI pass",
+        "idle_third: invisible pod HUD performs no lookup or drawing",
+        "no_options: pod Pre queries only on crosshair while player exists",
+        "no_options: HUD resolves at most one pod per GUI pass",
+        "no_options: invisible pod HUD performs no lookup or drawing",
+        "carrier_active: pod Pre queries only on crosshair while player exists",
+        "carrier_active: carrier at most once per GUI pass",
+        "carrier_active: HUD resolves at most one pod per GUI pass",
+        "carrier_populated: pod Pre queries only on crosshair while player exists",
+        "carrier_populated: carrier at most once per GUI pass",
+        "carrier_populated: HUD resolves at most one pod per GUI pass",
+        "carrier_debug_on: pod Pre queries only on crosshair while player exists",
+        "carrier_debug_on: carrier at most once per GUI pass",
+        "carrier_debug_on: HUD resolves at most one pod per GUI pass",
+        "carrier_screen: pod Pre queries only on crosshair while player exists",
+        "carrier_screen: HUD resolves at most one pod per GUI pass",
+        "carrier_hidden: pod Pre queries only on crosshair while player exists",
+        "carrier_hidden: carrier at most once per GUI pass",
+        "carrier_hidden: HUD resolves at most one pod per GUI pass",
+        "carrier_third: pod Pre queries only on crosshair while player exists",
+        "carrier_third: carrier at most once per GUI pass",
+        "carrier_third: HUD resolves at most one pod per GUI pass",
+        "carrier_all_overlay_canceled: pod Pre queries only on crosshair while player exists",
+        "carrier_lifecycle: pod Pre queries only on crosshair while player exists",
+        "carrier_lifecycle: carrier at most once per GUI pass",
+        "carrier_lifecycle: HUD resolves at most one pod per GUI pass",
+        "periscope_active: pod Pre queries only on crosshair while player exists",
+        "periscope_active: periscope at most once per GUI pass",
+        "periscope_active: HUD resolves at most one pod per GUI pass",
+        "periscope_debug_on: pod Pre queries only on crosshair while player exists",
+        "periscope_debug_on: periscope at most once per GUI pass",
+        "periscope_debug_on: HUD resolves at most one pod per GUI pass",
+        "periscope_hidden: pod Pre queries only on crosshair while player exists",
+        "periscope_hidden: periscope at most once per GUI pass",
+        "periscope_hidden: HUD resolves at most one pod per GUI pass",
+        "periscope_third: pod Pre queries only on crosshair while player exists",
+        "periscope_third: periscope at most once per GUI pass",
+        "periscope_third: HUD resolves at most one pod per GUI pass",
+        "periscope_enter_start: pod Pre queries only on crosshair while player exists",
+        "periscope_enter_start: periscope at most once per GUI pass",
+        "periscope_enter_start: HUD resolves at most one pod per GUI pass",
+        "periscope_enter_middle: pod Pre queries only on crosshair while player exists",
+        "periscope_enter_middle: periscope at most once per GUI pass",
+        "periscope_enter_middle: HUD resolves at most one pod per GUI pass",
+        "periscope_enter_late: pod Pre queries only on crosshair while player exists",
+        "periscope_enter_late: periscope at most once per GUI pass",
+        "periscope_enter_late: HUD resolves at most one pod per GUI pass",
+        "periscope_exit_middle: pod Pre queries only on crosshair while player exists",
+        "periscope_exit_middle: periscope at most once per GUI pass",
+        "periscope_exit_middle: HUD resolves at most one pod per GUI pass",
+        "periscope_exit_end: pod Pre queries only on crosshair while player exists",
+        "periscope_exit_end: periscope at most once per GUI pass",
+        "periscope_exit_end: HUD resolves at most one pod per GUI pass",
+        "periscope_all_overlay_canceled: pod Pre queries only on crosshair while player exists",
+        "periscope_lifecycle: pod Pre queries only on crosshair while player exists",
+        "periscope_lifecycle: periscope at most once per GUI pass",
+        "periscope_lifecycle: HUD resolves at most one pod per GUI pass",
+        "pod_flying: pod Pre queries only on crosshair while player exists",
+        "pod_flying: HUD resolves at most one pod per GUI pass",
+        "pod_cradled: pod Pre queries only on crosshair while player exists",
+        "pod_cradled: HUD resolves at most one pod per GUI pass",
+        "pod_landed: pod Pre queries only on crosshair while player exists",
+        "pod_landed: HUD resolves at most one pod per GUI pass",
+        "pod_ttl_warning: pod Pre queries only on crosshair while player exists",
+        "pod_ttl_warning: HUD resolves at most one pod per GUI pass",
+        "pod_hidden: pod Pre queries only on crosshair while player exists",
+        "pod_hidden: HUD resolves at most one pod per GUI pass",
+        "pod_hidden: invisible pod HUD performs no lookup or drawing",
+        "pod_third_back: pod Pre queries only on crosshair while player exists",
+        "pod_third_back: HUD resolves at most one pod per GUI pass",
+        "pod_third_back: invisible pod HUD performs no lookup or drawing",
+        "pod_third_front: pod Pre queries only on crosshair while player exists",
+        "pod_third_front: HUD resolves at most one pod per GUI pass",
+        "pod_third_front: invisible pod HUD performs no lookup or drawing",
+        "pod_all_overlay_canceled: pod Pre queries only on crosshair while player exists",
+        "pod_wrong_vehicle: pod Pre queries only on crosshair while player exists",
+        "pod_wrong_vehicle: HUD resolves at most one pod per GUI pass",
+        "pod_lifecycle: pod Pre queries only on crosshair while player exists",
+        "pod_lifecycle: HUD resolves at most one pod per GUI pass",
+        "pod_small_window: pod Pre queries only on crosshair while player exists",
+        "pod_small_window: HUD resolves at most one pod per GUI pass",
+        "carrier_active: one independent full-GUI Post drawing",
+        "carrier_debug_on: one independent full-GUI Post drawing",
+        "carrier_hidden: one independent full-GUI Post drawing",
+        "carrier_third: one independent full-GUI Post drawing",
+        "carrier_all_overlay_canceled: one independent full-GUI Post drawing",
+        "carrier: exit/cleared world/re-entry do not retain a frame cache",
+        "periscope_active: one independent full-GUI Post drawing",
+        "periscope_debug_on: one independent full-GUI Post drawing",
+        "periscope_hidden: one independent full-GUI Post drawing",
+        "periscope_third: one independent full-GUI Post drawing",
+        "periscope_all_overlay_canceled: one independent full-GUI Post drawing",
+        "periscope: exit/cleared world/re-entry do not retain a frame cache",
+        "periscope_enter_start: transition is rendered once",
+        "periscope_enter_middle: transition is rendered once",
+        "periscope_enter_late: transition is rendered once",
+        "periscope_exit_middle: transition is rendered once",
+        "periscope_exit_end: transition is rendered once",
+        "pod_flying: use resolved pod for phase and instruments",
+        "pod_cradled: use resolved pod for phase and instruments",
+        "pod_landed: use resolved pod for phase and instruments",
+        "pod_ttl_warning: use resolved pod for phase and instruments",
+        "pod_small_window: use resolved pod for phase and instruments",
+        "pod lifecycle: new entity/world, camera change, dismount and re-entry invalidate naturally"
+      ]
+    },
+    "resources_old": {
+      "checks": 848,
+      "failed": 46,
+      "expected_exit": 1,
+      "exact_failed_names": [
+        "resize_and_reuse: resize invalidates both inputs",
+        "resize_and_reuse: resize invalidates both inputs",
+        "resize_and_reuse: resize invalidates both inputs",
+        "resize_and_reuse: resize invalidates both inputs",
+        "resize_and_reuse: resize invalidates both inputs",
+        "resize_and_reuse: resize invalidates both inputs",
+        "resize_and_reuse: resize invalidates both inputs",
+        "resize_and_reuse: release all extents cleared",
+        "resize_and_reuse: release old history and scene invalidated",
+        "resize_and_reuse: idempotent release all extents cleared",
+        "resize_and_reuse: idempotent release old history and scene invalidated",
+        "allocation_failure_cleanup: upload 1 all texture/FBO handles released",
+        "allocation_failure_cleanup: upload 1 all extents cleared",
+        "allocation_failure_cleanup: retry after upload failure 1",
+        "allocation_failure_cleanup: upload 2 all texture/FBO handles released",
+        "allocation_failure_cleanup: upload 2 all extents cleared",
+        "allocation_failure_cleanup: retry after upload failure 2",
+        "allocation_failure_cleanup: upload 3 all texture/FBO handles released",
+        "allocation_failure_cleanup: upload 3 all extents cleared",
+        "allocation_failure_cleanup: retry after upload failure 3",
+        "allocation_failure_cleanup: upload 4 all texture/FBO handles released",
+        "allocation_failure_cleanup: upload 4 all extents cleared",
+        "allocation_failure_cleanup: retry after upload failure 4",
+        "allocation_failure_cleanup: upload 5 all texture/FBO handles released",
+        "allocation_failure_cleanup: upload 5 all extents cleared",
+        "allocation_failure_cleanup: retry after upload failure 5",
+        "allocation_failure_cleanup: upload 6 all texture/FBO handles released",
+        "allocation_failure_cleanup: upload 6 all extents cleared",
+        "allocation_failure_cleanup: retry after upload failure 6",
+        "allocation_failure_cleanup: upload 7 all texture/FBO handles released",
+        "allocation_failure_cleanup: upload 7 all extents cleared",
+        "allocation_failure_cleanup: retry after upload failure 7",
+        "allocation_failure_cleanup: FBO 1 all texture/FBO handles released",
+        "allocation_failure_cleanup: FBO 1 all extents cleared",
+        "allocation_failure_cleanup: FBO 2 all texture/FBO handles released",
+        "allocation_failure_cleanup: FBO 2 all extents cleared",
+        "allocation_failure_cleanup: FBO 3 all texture/FBO handles released",
+        "allocation_failure_cleanup: FBO 3 all extents cleared",
+        "allocation_failure_cleanup: FBO 4 all texture/FBO handles released",
+        "allocation_failure_cleanup: FBO 4 all extents cleared",
+        "allocation_failure_cleanup: allocation Error all texture/FBO handles released",
+        "allocation_failure_cleanup: allocation Error all extents cleared",
+        "deferred_reload: reload all extents cleared",
+        "deferred_reload: reload old history and scene invalidated",
+        "deferred_reload: repeated reload all extents cleared",
+        "deferred_reload: repeated reload old history and scene invalidated"
+      ]
+    }
+  },
+  "rejected_classification": {
+    "production_enabled_or_allocated": false,
+    "passed_image_checks": 62,
+    "failed_image_checks": 0,
+    "paired_total_cost_ratios_cloud_clear_mixed_contour": [
+      1.3341,
+      1.2369,
+      2.0137,
+      2.0213
+    ],
+    "archived_report": "tools/ai/farmesh_cloud_regression/fixtures/cloud_classification_r2/archived-reproduction.json",
+    "archived_report_sha256": "c973524a998141100abbce5ec70fac83bb35d79be53a3da4b61b2ccdaaf720e8",
+    "decision": "Rejected because total classifier+composite software cost regressed; no hardware FPS inference.",
+    "invalid_performance_evidence": "Software GL elapsed-query inconsistent with finish-based total time; retained only for diagnosis.",
+    "obsolete_experiment_checks_not_counted_as_final": {
+      "resources": 975,
+      "motion": 20865
+    }
+  },
+  "official_event_reference": {
+    "repo": "MinecraftForge/MinecraftForge",
+    "commit": "c974df523e776da36f436433e8623307d433f381",
+    "ForgeGui_blob": "e21b196d54f59234c8b6c3658a30c5be790d0961",
+    "RenderGuiEvent_blob": "3c853e082ce354d3ec4494a3aeae021dc07fecd1",
+    "local_probe_dispatch": "Fixture follows official order; no actual Forge EventBus execution."
+  },
+  "validation_adjustments": [
+    "Remote Git blob comparison caught one extra hydration newline in each HUD/dependency copy; removed and HUD positive/negative evidence regenerated.",
+    "Baseline advection first rejected current-revision Java fixture hash. Generated the actual baseline fixture; input and extracted method equality verified without weakening guard."
+  ],
+  "independent_review": {
+    "density": [
+      "root",
+      "composite_opt"
+    ],
+    "hud": [
+      "root",
+      "cloud_review",
+      "composite_opt"
+    ],
+    "resource_cleanup": [
+      "root",
+      "cloud_review"
+    ],
+    "blocking_findings": 0
+  },
+  "not_run": [
+    "Forge full build reobfJar --offline including sealCores",
+    "JAR deployment",
+    "Player GPU performance and paired in-game total frame timings",
+    "Real Forge EventBus/other-mod HUD ordering and single-opacity visual acceptance",
+    "Game GPU driver reload/resize/failure integration"
+  ],
+  "unresolved_diagnostic": "Raw record for 57.5 ms pre-render wait is missing; no attribution or fix claimed.",
+  "reports": {
+    "advection-after.json": {
+      "sha256": "4bb2359b4073eb657d6fbe1ad58e3ade7ca80f7c0a799677a6dadbdcb7661970",
+      "bytes": 24692
+    },
+    "advection-before.json": {
+      "sha256": "03cc5f00632b6f913459f6fe8c2e4348e8b4f97ec0f4fb0110f0ebc22762f4bf",
+      "bytes": 24707
+    },
+    "composite.json": {
+      "sha256": "21d2e6baf6f273c53c00317615e933125245fc82c45da1b48df384b048d08753",
+      "bytes": 29514
+    },
+    "density-old-negative.json": {
+      "sha256": "b3b3779c3aa98a72ddb1f1f170eb5cba65016aeee6c36a5740142623e1b9551d",
+      "bytes": 20253
+    },
+    "density.json": {
+      "sha256": "99f775440c3c3f9bab65bcf9bf9694b551c00697ff403cd2a0ac94d074fdaf96",
+      "bytes": 20262
+    },
+    "depth.json": {
+      "sha256": "7ec32e4b070ddc81aef1dba4d25ec6761f7159651e7b66815534a00e71c5c879",
+      "bytes": 4280
+    },
+    "hud-old-negative.json": {
+      "sha256": "b70662058be3a93a8bc427ca4848b7ad2ba4c585d9ea5a94104a6296a6f7b2e5",
+      "bytes": 69151
+    },
+    "hud.json": {
+      "sha256": "86b6d5d49d9b61e4826d9d45013c734fcec13e806571cfb417e8705b1fdff3e5",
+      "bytes": 151392
+    },
+    "input-diagnostic.json": {
+      "sha256": "741e8b6f479c1b86a795e122a5cc9c3561729dc2b37b40c4a65217dc0f831531",
+      "bytes": 1366
+    },
+    "motion-summary.json": {
+      "sha256": "8ff60fcc8c0fe867949bc3979416a53333582c4e86564a5880775bf89ad87416",
+      "bytes": 5293
+    },
+    "prefix.json": {
+      "sha256": "cd806690ee1bb50cb7f88171c2b422be63fabcdad74edffd9b13613c47c0432a",
+      "bytes": 1034
+    },
+    "resources-old-negative.json": {
+      "sha256": "90ab99a1bdb1d5ff37aad1d38a62189a632c2252bcc573e02a863e8b260e0d45",
+      "bytes": 4563
+    },
+    "resources.json": {
+      "sha256": "149dd3478712cef9f40fc61b57c576ac5ad0cae7b847c449c332dccbb77ca3a5",
+      "bytes": 1512
+    },
+    "temporal.json": {
+      "sha256": "f50e70d73b5e09ba8e237507f2c8026e965ac6cde6bb0f64c866d6def3e85604",
+      "bytes": 135905
+    }
+  }
+}

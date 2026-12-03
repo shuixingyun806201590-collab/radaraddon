@@ -14,7 +14,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
-import net.minecraftforge.client.event.RenderGuiOverlayEvent;
+import net.minecraftforge.client.event.RenderGuiEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
@@ -162,7 +162,8 @@ public final class CarrierTacticalHud {
     }
 
     @SubscribeEvent
-    public static void onOverlay(RenderGuiOverlayEvent.Post event) {
+    public static void onOverlay(RenderGuiEvent.Post event) {
+        // One complete HUD per GUI pass; the controller cancels most vanilla overlays.
         if (!CarrierTacticalController.active) return;
         if (mc.screen != null) return;
 

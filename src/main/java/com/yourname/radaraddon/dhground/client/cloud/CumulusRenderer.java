@@ -322,41 +322,57 @@ public final class CumulusRenderer {
     }
     private static int texture(int format, int components, int w, int h, int filter) {
         int id = glGenTextures();
-        bindTexture(0, GL_TEXTURE_2D, id);
-        UNPACK.begin();try{glTexImage2D(GL_TEXTURE_2D, 0, format, w, h, 0, components, GL_FLOAT, (ByteBuffer) null);}finally{UNPACK.restore();}
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, filter);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, filter);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-        return id;
+        try {
+            bindTexture(0, GL_TEXTURE_2D, id);
+            UNPACK.begin();
+            try { glTexImage2D(GL_TEXTURE_2D, 0, format, w, h, 0, components, GL_FLOAT, (ByteBuffer) null); }
+            finally { UNPACK.restore(); }
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, filter);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, filter);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+            return id;
+        } catch (RuntimeException | Error error) {
+            // The caller has not received this handle yet; releaseTargets cannot
+            // see it if allocation/upload fails before the assignment completes.
+            glDeleteTextures(id);
+            throw error;
+        }
     }
     private static void resize(int w, int h) {
         releaseTargets();
-        width = w; height = h;
-        double scale = Math.min(0.5, Math.min(MAX_CLOUD_WIDTH / (double)w, MAX_CLOUD_HEIGHT / (double)h));
-        // Even sizes give every history texel exactly one fresh sample in four frames.
-        halfWidth = Math.max(2, (int)(w * scale) / 2 * 2);
-        halfHeight = Math.max(2, (int)(h * scale) / 2 * 2);
-        depthTarget = glGenFramebuffers();
-        glBindFramebuffer(GL_FRAMEBUFFER, depthTarget);
-        sceneDepth = texture(GL_DEPTH_COMPONENT24, GL_DEPTH_COMPONENT, w, h, GL_NEAREST);
-        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, sceneDepth, 0);
-        glDrawBuffer(GL_NONE); glReadBuffer(GL_NONE); checkFramebuffer();
-        for (int i = 0; i < 2; i++) {
-            TARGETS[i] = glGenFramebuffers();
-            glBindFramebuffer(GL_FRAMEBUFFER, TARGETS[i]);
-            COLORS[i] = texture(GL_RGBA16F, GL_RGBA, halfWidth, halfHeight, GL_LINEAR);
-            META[i] = texture(GL_RGBA32F, GL_RGBA, halfWidth, halfHeight, GL_NEAREST);
-            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, COLORS[i], 0);
-            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT1, GL_TEXTURE_2D, META[i], 0);
+        try {
+            width = w; height = h;
+            double scale = Math.min(0.5, Math.min(MAX_CLOUD_WIDTH / (double)w, MAX_CLOUD_HEIGHT / (double)h));
+            // Even sizes give every history texel exactly one fresh sample in four frames.
+            halfWidth = Math.max(2, (int)(w * scale) / 2 * 2);
+            halfHeight = Math.max(2, (int)(h * scale) / 2 * 2);
+            depthTarget = glGenFramebuffers();
+            glBindFramebuffer(GL_FRAMEBUFFER, depthTarget);
+            sceneDepth = texture(GL_DEPTH_COMPONENT24, GL_DEPTH_COMPONENT, w, h, GL_NEAREST);
+            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, sceneDepth, 0);
+            glDrawBuffer(GL_NONE); glReadBuffer(GL_NONE); checkFramebuffer();
+            for (int i = 0; i < 2; i++) {
+                TARGETS[i] = glGenFramebuffers();
+                glBindFramebuffer(GL_FRAMEBUFFER, TARGETS[i]);
+                COLORS[i] = texture(GL_RGBA16F, GL_RGBA, halfWidth, halfHeight, GL_LINEAR);
+                META[i] = texture(GL_RGBA32F, GL_RGBA, halfWidth, halfHeight, GL_NEAREST);
+                glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, COLORS[i], 0);
+                glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT1, GL_TEXTURE_2D, META[i], 0);
+                glDrawBuffers(new int[]{GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1}); checkFramebuffer();
+            }
+            traceTarget = glGenFramebuffers(); glBindFramebuffer(GL_FRAMEBUFFER, traceTarget);
+            traceColor = texture(GL_RGBA16F, GL_RGBA, halfWidth / 2, halfHeight / 2, GL_NEAREST);
+            traceMeta = texture(GL_RG32F, GL_RG, halfWidth / 2, halfHeight / 2, GL_NEAREST);
+            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, traceColor, 0);
+            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT1, GL_TEXTURE_2D, traceMeta, 0);
             glDrawBuffers(new int[]{GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1}); checkFramebuffer();
+        } catch (RuntimeException | Error error) {
+            // Resize is transactional: an incomplete target set is not retained
+            // until a later resource reload, and the next attempt starts cleanly.
+            releaseTargets();
+            throw error;
         }
-        traceTarget = glGenFramebuffers(); glBindFramebuffer(GL_FRAMEBUFFER, traceTarget);
-        traceColor = texture(GL_RGBA16F, GL_RGBA, halfWidth / 2, halfHeight / 2, GL_NEAREST);
-        traceMeta = texture(GL_RG32F, GL_RG, halfWidth / 2, halfHeight / 2, GL_NEAREST);
-        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, traceColor, 0);
-        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT1, GL_TEXTURE_2D, traceMeta, 0);
-        glDrawBuffers(new int[]{GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1}); checkFramebuffer();
     }
     private static void checkFramebuffer() {
         int status = glCheckFramebufferStatus(GL_FRAMEBUFFER);
@@ -364,6 +380,7 @@ public final class CumulusRenderer {
     }
     private static void releaseTargets() {
         validHistory = false;
+        sceneReady = false;
         for (int i = 0; i < 2; i++) {
             if (TARGETS[i] != 0) glDeleteFramebuffers(TARGETS[i]);
             if (COLORS[i] != 0) glDeleteTextures(COLORS[i]);
@@ -376,7 +393,7 @@ public final class CumulusRenderer {
         if (traceColor != 0) glDeleteTextures(traceColor);
         if (traceMeta != 0) glDeleteTextures(traceMeta);
         traceTarget = traceColor = traceMeta = 0;
-        depthTarget = sceneDepth = width = height = 0;
+        depthTarget = sceneDepth = width = height = halfWidth = halfHeight = 0;
     }
     public static void reload() {
         RenderSystem.recordRenderCall(() -> {

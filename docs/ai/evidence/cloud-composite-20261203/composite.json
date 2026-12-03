@@ -1,0 +1,1156 @@
+{
+  "kind": "native_OpenGL_cloud_composite_equivalence",
+  "renderer": "llvmpipe (LLVM 19.1.7, 256 bits)",
+  "version": "4.5 (Core Profile) Mesa 25.0.7-2+deb13u1",
+  "baseline_shader_directory": "/workspace/scratch/76929706c1a5/cloud-baseline",
+  "production_root": "/workspace/scratch/76929706c1a5/radaraddon",
+  "formats": "Cloud RGBA16F/LINEAR/CLAMP_TO_EDGE; metadata RGBA32F/NEAREST/CLAMP_TO_EDGE",
+  "source_sha256": {
+    "composite.frag": "1930d2ffad639824a51cf89eaf906c17619fb1a85d513ce9703b735b0b701369",
+    "cumulus.frag": "e04b07558edd47339f6600c7a9d5e0e5e36df1a603ab25990ec2649b40efb834",
+    "cumulus.vert": "f4ba1109ac9179d56d05f02d2f1852b7b251394d8e4c36aec1ffe9a1462af119",
+    "depth.glsl": "b703f50e375a12749b47b611465072559e73aa1bc8197277bb4e8cd8881f0ce9",
+    "disturbance.glsl": "cdf907dec1e0471cc3cd109706b258db801fbb0ac94431a950d295ee3db19caf",
+    "lightning.frag": "5235a261ea705c9b35b3499b816dc2376e678c6ffeca9de50cd06f9075d1b250",
+    "lightning.vert": "3357726ee01f45fcbc6fc117a7e25b7325cae60c3aa615d67bf3d6519945a481",
+    "precipitation.frag": "ef457a3a3e029afd8732efcf479e53d6274e8baa2df924e348b6c065e60b3eeb",
+    "precipitation.vert": "9c57194e8f55369437bc01b97770f31ff7e179d6f59c2e9262bf14460c1cfd88",
+    "prefix.comp": "7979d63116e56168e03b4eca91fbf066a1c1fd8487d66a6d41d3574498e18bb2",
+    "resolve.frag": "f596b7773cf27135b6d6e431e8979337025ef98bc9aa325f49d9c147e900d461",
+    "storm_light.glsl": "5cd27626fd05d9569313bbc5828d409115982cd2ff4574f314dd6e506f3f7805",
+    "volume.glsl": "f50bfee6aa474ff1b2616d753103bb321c295fc1c0477501acfb8dc19c0df924"
+  },
+  "baseline_sha256": {
+    "composite.frag": "22542f6e79d38e21251af1c0a104345c2b670d70df96b95b868f36cdd1a1fce2",
+    "cumulus.frag": "eb46dd4102d43a7bb84d3a20628626ef553f71272f38ab928f09355a079981d5",
+    "cumulus.vert": "f4ba1109ac9179d56d05f02d2f1852b7b251394d8e4c36aec1ffe9a1462af119",
+    "depth.glsl": "b703f50e375a12749b47b611465072559e73aa1bc8197277bb4e8cd8881f0ce9",
+    "disturbance.glsl": "cdf907dec1e0471cc3cd109706b258db801fbb0ac94431a950d295ee3db19caf",
+    "lightning.frag": "5235a261ea705c9b35b3499b816dc2376e678c6ffeca9de50cd06f9075d1b250",
+    "lightning.vert": "3357726ee01f45fcbc6fc117a7e25b7325cae60c3aa615d67bf3d6519945a481",
+    "precipitation.frag": "ef457a3a3e029afd8732efcf479e53d6274e8baa2df924e348b6c065e60b3eeb",
+    "precipitation.vert": "9c57194e8f55369437bc01b97770f31ff7e179d6f59c2e9262bf14460c1cfd88",
+    "prefix.comp": "7979d63116e56168e03b4eca91fbf066a1c1fd8487d66a6d41d3574498e18bb2",
+    "resolve.frag": "a12c3a42f9a0c08f2275f629fbc843e7347ba373b4645646685098835ca087dc",
+    "storm_light.glsl": "5cd27626fd05d9569313bbc5828d409115982cd2ff4574f314dd6e506f3f7805",
+    "volume.glsl": "09b41c7b2ed7306a2152fb9fc6f4e187fb650fbc3a4ed13dc38eb37a22f89ca8"
+  },
+  "probe_sha256": "e6cd32fc72aad9000138ce9bda3e943a5b1629decde50ba5660f3ad5dffa6322",
+  "tests": [
+    {
+      "name": "baseline_compile_link_cumulus",
+      "passed": true
+    },
+    {
+      "name": "baseline_compile_link_resolve",
+      "passed": true
+    },
+    {
+      "name": "baseline_compile_link_composite",
+      "passed": true
+    },
+    {
+      "name": "candidate_compile_link_cumulus",
+      "passed": true
+    },
+    {
+      "name": "candidate_compile_link_resolve",
+      "passed": true
+    },
+    {
+      "name": "candidate_compile_link_composite",
+      "passed": true
+    },
+    {
+      "name": "homogeneous_random_0_pinned_shader_equivalence",
+      "passed": true,
+      "max_component_error": 2.384185791015625e-07,
+      "tolerance": 3e-06,
+      "finite": true
+    },
+    {
+      "name": "homogeneous_random_0_independent_nine_tap_reference",
+      "passed": true,
+      "supported_pixels": 187,
+      "max_component_error": 1.1920928977282585e-07,
+      "tolerance": 3e-06
+    },
+    {
+      "name": "homogeneous_random_1_pinned_shader_equivalence",
+      "passed": true,
+      "max_component_error": 1.7881393432617188e-07,
+      "tolerance": 3e-06,
+      "finite": true
+    },
+    {
+      "name": "homogeneous_random_1_independent_nine_tap_reference",
+      "passed": true,
+      "supported_pixels": 391,
+      "max_component_error": 1.6563845461892157e-07,
+      "tolerance": 3e-06
+    },
+    {
+      "name": "homogeneous_random_2_pinned_shader_equivalence",
+      "passed": true,
+      "max_component_error": 2.384185791015625e-07,
+      "tolerance": 3e-06,
+      "finite": true
+    },
+    {
+      "name": "homogeneous_random_2_independent_nine_tap_reference",
+      "passed": true,
+      "supported_pixels": 399,
+      "max_component_error": 1.8926416123221657e-07,
+      "tolerance": 3e-06
+    },
+    {
+      "name": "homogeneous_random_3_pinned_shader_equivalence",
+      "passed": true,
+      "max_component_error": 3.8743019104003906e-07,
+      "tolerance": 3e-06,
+      "finite": true
+    },
+    {
+      "name": "homogeneous_random_3_independent_nine_tap_reference",
+      "passed": true,
+      "supported_pixels": 713,
+      "max_component_error": 3.944120407495255e-07,
+      "tolerance": 3e-06
+    },
+    {
+      "name": "homogeneous_random_4_pinned_shader_equivalence",
+      "passed": true,
+      "max_component_error": 6.556510925292969e-07,
+      "tolerance": 3e-06,
+      "finite": true
+    },
+    {
+      "name": "homogeneous_random_4_independent_nine_tap_reference",
+      "passed": true,
+      "supported_pixels": 2183,
+      "max_component_error": 7.397160998179331e-07,
+      "tolerance": 3e-06
+    },
+    {
+      "name": "homogeneous_random_5_pinned_shader_equivalence",
+      "passed": true,
+      "max_component_error": 4.172325134277344e-07,
+      "tolerance": 3e-06,
+      "finite": true
+    },
+    {
+      "name": "homogeneous_random_5_independent_nine_tap_reference",
+      "passed": true,
+      "supported_pixels": 187,
+      "max_component_error": 3.816201715745038e-07,
+      "tolerance": 3e-06
+    },
+    {
+      "name": "homogeneous_random_6_pinned_shader_equivalence",
+      "passed": true,
+      "max_component_error": 7.748603820800781e-07,
+      "tolerance": 3e-06,
+      "finite": true
+    },
+    {
+      "name": "homogeneous_random_6_independent_nine_tap_reference",
+      "passed": true,
+      "supported_pixels": 63,
+      "max_component_error": 7.108598584215642e-07,
+      "tolerance": 3e-06
+    },
+    {
+      "name": "high_contrast_checkerboard_pinned_shader_equivalence",
+      "passed": true,
+      "max_component_error": 1.0728836059570312e-06,
+      "tolerance": 3e-06,
+      "finite": true
+    },
+    {
+      "name": "high_contrast_checkerboard_independent_nine_tap_reference",
+      "passed": true,
+      "supported_pixels": 1363,
+      "max_component_error": 1.6674682102868488e-06,
+      "tolerance": 3e-06
+    },
+    {
+      "name": "negative_control_detects_nearest_sampler_mismatch",
+      "passed": true,
+      "wrong_filter_error": 0.48969194293022156,
+      "baseline_filter_error": 0.0
+    },
+    {
+      "name": "faint_legacy_colour_survives_pinned_shader_equivalence",
+      "passed": true,
+      "max_component_error": 2.2737367544323206e-13,
+      "tolerance": 3e-06,
+      "finite": true
+    },
+    {
+      "name": "faint_legacy_colour_survives_independent_nine_tap_reference",
+      "passed": true,
+      "supported_pixels": 1363,
+      "max_component_error": 2.2737367544323206e-13,
+      "tolerance": 3e-06
+    },
+    {
+      "name": "faint_alpha_not_erased",
+      "passed": true,
+      "min_alpha": 9.536741458759934e-07
+    },
+    {
+      "name": "certified_empty_supported_pinned_shader_equivalence",
+      "passed": true,
+      "max_component_error": 0.0,
+      "tolerance": 3e-06,
+      "finite": true
+    },
+    {
+      "name": "certified_empty_supported_independent_nine_tap_reference",
+      "passed": true,
+      "supported_pixels": 1363,
+      "max_component_error": 0.0,
+      "tolerance": 3e-06
+    },
+    {
+      "name": "certified_empty_is_exact_zero",
+      "passed": true
+    },
+    {
+      "name": "mixed_certified_empty_keeps_normalization_pinned_shader_equivalence",
+      "passed": true,
+      "max_component_error": 2.384185791015625e-07,
+      "tolerance": 3e-06,
+      "finite": true
+    },
+    {
+      "name": "mixed_certified_empty_keeps_normalization_independent_nine_tap_reference",
+      "passed": true,
+      "supported_pixels": 1363,
+      "max_component_error": 6.680521777990833e-07,
+      "tolerance": 3e-06
+    },
+    {
+      "name": "mixed_geometry_and_invalid_metadata_pinned_shader_equivalence",
+      "passed": true,
+      "max_component_error": 2.384185791015625e-07,
+      "tolerance": 3e-06,
+      "finite": true
+    },
+    {
+      "name": "mixed_geometry_and_invalid_metadata_independent_nine_tap_reference",
+      "passed": true,
+      "supported_pixels": 1363,
+      "max_component_error": 1.1394486994498187e-06,
+      "tolerance": 3e-06
+    },
+    {
+      "name": "homogeneous_weight_cutoff_12_pinned_shader_equivalence",
+      "passed": true,
+      "max_component_error": 1.0132789611816406e-06,
+      "tolerance": 3e-06,
+      "finite": true
+    },
+    {
+      "name": "homogeneous_weight_cutoff_12.4_pinned_shader_equivalence",
+      "passed": true,
+      "max_component_error": 1.0132789611816406e-06,
+      "tolerance": 3e-06,
+      "finite": true
+    },
+    {
+      "name": "homogeneous_weight_cutoff_13_pinned_shader_equivalence",
+      "passed": true,
+      "max_component_error": 0.0,
+      "tolerance": 3e-06,
+      "finite": true
+    },
+    {
+      "name": "homogeneous_weight_cutoff_40_pinned_shader_equivalence",
+      "passed": true,
+      "max_component_error": 0.0,
+      "tolerance": 3e-06,
+      "finite": true
+    },
+    {
+      "name": "certified_clear_old_surface_reveals_fog_pinned_shader_equivalence",
+      "passed": true,
+      "max_component_error": 0.0,
+      "tolerance": 3e-06,
+      "finite": true
+    },
+    {
+      "name": "old_clear_range_cannot_remove_new_fog",
+      "passed": true
+    },
+    {
+      "name": "all_invalid_retraces_actual_volume_pinned_shader_equivalence",
+      "passed": true,
+      "max_component_error": 0.0,
+      "tolerance": 3e-06,
+      "finite": true
+    },
+    {
+      "name": "fallback_contains_physical_fog",
+      "passed": true
+    },
+    {
+      "name": "prepared_rescue_equals_direct_trace_entry",
+      "passed": true,
+      "max_component_error": 0.0
+    },
+    {
+      "name": "one_display_pixel_silhouette_preserves_fog_pinned_shader_equivalence",
+      "passed": true,
+      "max_component_error": 1.0728836059570312e-06,
+      "tolerance": 3e-06,
+      "finite": true
+    },
+    {
+      "name": "scene_surface_clips_rescue_pinned_shader_equivalence",
+      "passed": true,
+      "max_component_error": 0.0,
+      "tolerance": 3e-06,
+      "finite": true
+    },
+    {
+      "name": "near_scene_surface_stops_background_fog",
+      "passed": true,
+      "max_alpha": 0.00044733285903930664
+    },
+    {
+      "name": "far_surface_clips_rescue_pinned_shader_equivalence",
+      "passed": true,
+      "max_component_error": 0.0,
+      "tolerance": 3e-06,
+      "finite": true
+    },
+    {
+      "name": "dh_surface_clips_rescue_pinned_shader_equivalence",
+      "passed": true,
+      "max_component_error": 0.0,
+      "tolerance": 3e-06,
+      "finite": true
+    },
+    {
+      "name": "nearest_of_all_three_surfaces_pinned_shader_equivalence",
+      "passed": true,
+      "max_component_error": 0.0,
+      "tolerance": 3e-06,
+      "finite": true
+    },
+    {
+      "name": "excluded_far_and_dh_markers_pinned_shader_equivalence",
+      "passed": true,
+      "max_component_error": 1.0728836059570312e-06,
+      "tolerance": 3e-06,
+      "finite": true
+    },
+    {
+      "name": "excluded_far_and_dh_markers_independent_nine_tap_reference",
+      "passed": true,
+      "supported_pixels": 1363,
+      "max_component_error": 1.6674682102868488e-06,
+      "tolerance": 3e-06
+    },
+    {
+      "name": "terrain_beyond_cloud_reach_pinned_shader_equivalence",
+      "passed": true,
+      "max_component_error": 1.0728836059570312e-06,
+      "tolerance": 3e-06,
+      "finite": true
+    },
+    {
+      "name": "terrain_beyond_cloud_reach_independent_nine_tap_reference",
+      "passed": true,
+      "supported_pixels": 1363,
+      "max_component_error": 1.6674682102868488e-06,
+      "tolerance": 3e-06
+    },
+    {
+      "name": "resolve_certification_exact_empty",
+      "passed": true,
+      "observed_validity": [
+        2.0
+      ]
+    },
+    {
+      "name": "resolve_certification_faint_alpha",
+      "passed": true,
+      "observed_validity": [
+        1.0
+      ]
+    },
+    {
+      "name": "resolve_certification_zero_alpha_nonzero_rgb",
+      "passed": true,
+      "observed_validity": [
+        1.0
+      ]
+    },
+    {
+      "name": "dense_recovery_certifies_exact_empty",
+      "passed": true,
+      "observed_validity": [
+        2.0
+      ]
+    },
+    {
+      "name": "homogeneous_logical_colour_calls_nine_to_four",
+      "passed": true
+    },
+    {
+      "name": "certified_empty_logical_colour_calls_nine_to_zero",
+      "passed": true
+    },
+    {
+      "name": "rescue_reuses_all_three_depth_reads",
+      "passed": true
+    },
+    {
+      "name": "production_sources_unchanged_during_probe",
+      "passed": true
+    },
+    {
+      "name": "pinned_baseline_unchanged_during_probe",
+      "passed": true
+    }
+  ],
+  "image_comparisons": [
+    {
+      "name": "homogeneous_random_0",
+      "history_size": [
+        1,
+        1
+      ],
+      "display_size": [
+        17,
+        11
+      ],
+      "max_component_error": 2.384185791015625e-07,
+      "mean_component_error": 3.9085666259097707e-08,
+      "alpha_min": 0.6005858182907104,
+      "alpha_max": 0.6005859971046448,
+      "oracle_max_error": 1.1920928977282585e-07,
+      "unsupported_pixels": 0
+    },
+    {
+      "name": "homogeneous_random_1",
+      "history_size": [
+        2,
+        3
+      ],
+      "display_size": [
+        23,
+        17
+      ],
+      "max_component_error": 1.7881393432617188e-07,
+      "mean_component_error": 2.3533162973876642e-08,
+      "alpha_min": 0.08408129215240479,
+      "alpha_max": 0.6856057643890381,
+      "oracle_max_error": 1.6563845461892157e-07,
+      "unsupported_pixels": 0
+    },
+    {
+      "name": "homogeneous_random_2",
+      "history_size": [
+        3,
+        2
+      ],
+      "display_size": [
+        21,
+        19
+      ],
+      "max_component_error": 2.384185791015625e-07,
+      "mean_component_error": 2.7615230990818418e-08,
+      "alpha_min": 0.16741172969341278,
+      "alpha_max": 0.882195770740509,
+      "oracle_max_error": 1.8926416123221657e-07,
+      "unsupported_pixels": 0
+    },
+    {
+      "name": "homogeneous_random_3",
+      "history_size": [
+        7,
+        5
+      ],
+      "display_size": [
+        31,
+        23
+      ],
+      "max_component_error": 3.8743019104003906e-07,
+      "mean_component_error": 4.144516196902259e-08,
+      "alpha_min": 0.13737966120243073,
+      "alpha_max": 0.7312980890274048,
+      "oracle_max_error": 3.944120407495255e-07,
+      "unsupported_pixels": 0
+    },
+    {
+      "name": "homogeneous_random_4",
+      "history_size": [
+        13,
+        8
+      ],
+      "display_size": [
+        59,
+        37
+      ],
+      "max_component_error": 6.556510925292969e-07,
+      "mean_component_error": 6.554369491595935e-08,
+      "alpha_min": 0.1615527719259262,
+      "alpha_max": 0.9246477484703064,
+      "oracle_max_error": 7.397160998179331e-07,
+      "unsupported_pixels": 0
+    },
+    {
+      "name": "homogeneous_random_5",
+      "history_size": [
+        17,
+        11
+      ],
+      "display_size": [
+        17,
+        11
+      ],
+      "max_component_error": 4.172325134277344e-07,
+      "mean_component_error": 6.118838768998103e-08,
+      "alpha_min": 0.07759947329759598,
+      "alpha_max": 0.9430773854255676,
+      "oracle_max_error": 3.816201715745038e-07,
+      "unsupported_pixels": 0
+    },
+    {
+      "name": "homogeneous_random_6",
+      "history_size": [
+        17,
+        11
+      ],
+      "display_size": [
+        9,
+        7
+      ],
+      "max_component_error": 7.748603820800781e-07,
+      "mean_component_error": 7.840849036711006e-08,
+      "alpha_min": 0.17898127436637878,
+      "alpha_max": 0.754815936088562,
+      "oracle_max_error": 7.108598584215642e-07,
+      "unsupported_pixels": 0
+    },
+    {
+      "name": "high_contrast_checkerboard",
+      "history_size": [
+        13,
+        7
+      ],
+      "display_size": [
+        47,
+        29
+      ],
+      "max_component_error": 1.0728836059570312e-06,
+      "mean_component_error": 1.173104280383086e-07,
+      "alpha_min": 0.9999998211860657,
+      "alpha_max": 1.000000238418579,
+      "oracle_max_error": 1.6674682102868488e-06,
+      "unsupported_pixels": 0
+    },
+    {
+      "name": "faint_legacy_colour_survives",
+      "history_size": [
+        13,
+        7
+      ],
+      "display_size": [
+        47,
+        29
+      ],
+      "max_component_error": 2.2737367544323206e-13,
+      "mean_component_error": 2.300922988382123e-14,
+      "alpha_min": 9.536741458759934e-07,
+      "alpha_max": 9.536745437799254e-07,
+      "oracle_max_error": 2.2737367544323206e-13,
+      "unsupported_pixels": 0
+    },
+    {
+      "name": "certified_empty_supported",
+      "history_size": [
+        13,
+        7
+      ],
+      "display_size": [
+        47,
+        29
+      ],
+      "max_component_error": 0.0,
+      "mean_component_error": 0.0,
+      "alpha_min": 0.0,
+      "alpha_max": 0.0,
+      "oracle_max_error": 0.0,
+      "unsupported_pixels": 0
+    },
+    {
+      "name": "mixed_certified_empty_keeps_normalization",
+      "history_size": [
+        13,
+        7
+      ],
+      "display_size": [
+        47,
+        29
+      ],
+      "max_component_error": 2.384185791015625e-07,
+      "mean_component_error": 2.5006404058558473e-08,
+      "alpha_min": 0.09509295225143433,
+      "alpha_max": 0.9346126317977905,
+      "oracle_max_error": 6.680521777990833e-07,
+      "unsupported_pixels": 0
+    },
+    {
+      "name": "mixed_geometry_and_invalid_metadata",
+      "history_size": [
+        13,
+        7
+      ],
+      "display_size": [
+        47,
+        29
+      ],
+      "max_component_error": 2.384185791015625e-07,
+      "mean_component_error": 2.0014851997984806e-08,
+      "alpha_min": 0.002491482300683856,
+      "alpha_max": 1.0,
+      "oracle_max_error": 1.1394486994498187e-06,
+      "unsupported_pixels": 0
+    },
+    {
+      "name": "homogeneous_weight_cutoff_12",
+      "history_size": [
+        13,
+        7
+      ],
+      "display_size": [
+        47,
+        29
+      ],
+      "max_component_error": 1.0132789611816406e-06,
+      "mean_component_error": 1.2798203385955276e-07,
+      "alpha_min": 0.9999998211860657,
+      "alpha_max": 1.000000238418579
+    },
+    {
+      "name": "homogeneous_weight_cutoff_12.4",
+      "history_size": [
+        13,
+        7
+      ],
+      "display_size": [
+        47,
+        29
+      ],
+      "max_component_error": 1.0132789611816406e-06,
+      "mean_component_error": 1.2777226743310166e-07,
+      "alpha_min": 0.13396745920181274,
+      "alpha_max": 1.000000238418579
+    },
+    {
+      "name": "homogeneous_weight_cutoff_13",
+      "history_size": [
+        13,
+        7
+      ],
+      "display_size": [
+        47,
+        29
+      ],
+      "max_component_error": 0.0,
+      "mean_component_error": 0.0,
+      "alpha_min": 0.05241793394088745,
+      "alpha_max": 0.9858188033103943
+    },
+    {
+      "name": "homogeneous_weight_cutoff_40",
+      "history_size": [
+        13,
+        7
+      ],
+      "display_size": [
+        47,
+        29
+      ],
+      "max_component_error": 0.0,
+      "mean_component_error": 0.0,
+      "alpha_min": 0.05241793394088745,
+      "alpha_max": 0.9858188033103943
+    },
+    {
+      "name": "certified_clear_old_surface_reveals_fog",
+      "history_size": [
+        13,
+        7
+      ],
+      "display_size": [
+        47,
+        29
+      ],
+      "max_component_error": 0.0,
+      "mean_component_error": 0.0,
+      "alpha_min": 0.05241793394088745,
+      "alpha_max": 0.9858188033103943
+    },
+    {
+      "name": "all_invalid_retraces_actual_volume",
+      "history_size": [
+        13,
+        7
+      ],
+      "display_size": [
+        32,
+        16
+      ],
+      "max_component_error": 0.0,
+      "mean_component_error": 0.0,
+      "alpha_min": 0.051128923892974854,
+      "alpha_max": 0.9858851432800293
+    },
+    {
+      "name": "one_display_pixel_silhouette_preserves_fog",
+      "history_size": [
+        13,
+        7
+      ],
+      "display_size": [
+        47,
+        29
+      ],
+      "max_component_error": 1.0728836059570312e-06,
+      "mean_component_error": 1.1553866130498136e-07,
+      "alpha_min": 0.05456775426864624,
+      "alpha_max": 1.000000238418579
+    },
+    {
+      "name": "scene_surface_clips_rescue",
+      "history_size": [
+        13,
+        7
+      ],
+      "display_size": [
+        47,
+        29
+      ],
+      "max_component_error": 0.0,
+      "mean_component_error": 0.0,
+      "alpha_min": 0.0003050565719604492,
+      "alpha_max": 0.00044733285903930664
+    },
+    {
+      "name": "far_surface_clips_rescue",
+      "history_size": [
+        13,
+        7
+      ],
+      "display_size": [
+        47,
+        29
+      ],
+      "max_component_error": 0.0,
+      "mean_component_error": 0.0,
+      "alpha_min": 0.03696393966674805,
+      "alpha_max": 0.05806255340576172
+    },
+    {
+      "name": "dh_surface_clips_rescue",
+      "history_size": [
+        13,
+        7
+      ],
+      "display_size": [
+        47,
+        29
+      ],
+      "max_component_error": 0.0,
+      "mean_component_error": 0.0,
+      "alpha_min": 0.03696393966674805,
+      "alpha_max": 0.05806249380111694
+    },
+    {
+      "name": "nearest_of_all_three_surfaces",
+      "history_size": [
+        13,
+        7
+      ],
+      "display_size": [
+        47,
+        29
+      ],
+      "max_component_error": 0.0,
+      "mean_component_error": 0.0,
+      "alpha_min": 0.05241793394088745,
+      "alpha_max": 0.17049503326416016
+    },
+    {
+      "name": "excluded_far_and_dh_markers",
+      "history_size": [
+        13,
+        7
+      ],
+      "display_size": [
+        47,
+        29
+      ],
+      "max_component_error": 1.0728836059570312e-06,
+      "mean_component_error": 1.173104280383086e-07,
+      "alpha_min": 0.9999998211860657,
+      "alpha_max": 1.000000238418579,
+      "oracle_max_error": 1.6674682102868488e-06,
+      "unsupported_pixels": 0
+    },
+    {
+      "name": "terrain_beyond_cloud_reach",
+      "history_size": [
+        13,
+        7
+      ],
+      "display_size": [
+        47,
+        29
+      ],
+      "max_component_error": 1.0728836059570312e-06,
+      "mean_component_error": 1.173104280383086e-07,
+      "alpha_min": 0.9999998211860657,
+      "alpha_max": 1.000000238418579,
+      "oracle_max_error": 1.6674682102868488e-06,
+      "unsupported_pixels": 0
+    }
+  ],
+  "logical_call_witnesses": [
+    {
+      "name": "homogeneous_random_3",
+      "scope": "instrumented logical source calls; not physical GPU transactions or timing",
+      "baseline": {
+        "colour_calls": [
+          9.0
+        ],
+        "depth_calls": [
+          1.0
+        ],
+        "metadata_calls": [
+          9.0
+        ],
+        "trace_calls": [
+          0.0
+        ]
+      },
+      "candidate": {
+        "colour_calls": [
+          4.0
+        ],
+        "depth_calls": [
+          1.0
+        ],
+        "metadata_calls": [
+          9.0
+        ],
+        "trace_calls": [
+          0.0
+        ]
+      }
+    },
+    {
+      "name": "certified_empty_supported",
+      "scope": "instrumented logical source calls; not physical GPU transactions or timing",
+      "baseline": {
+        "colour_calls": [
+          9.0
+        ],
+        "depth_calls": [
+          1.0
+        ],
+        "metadata_calls": [
+          9.0
+        ],
+        "trace_calls": [
+          0.0
+        ]
+      },
+      "candidate": {
+        "colour_calls": [
+          0.0
+        ],
+        "depth_calls": [
+          1.0
+        ],
+        "metadata_calls": [
+          9.0
+        ],
+        "trace_calls": [
+          0.0
+        ]
+      }
+    },
+    {
+      "name": "mixed_certified_empty_keeps_normalization",
+      "scope": "instrumented logical source calls; not physical GPU transactions or timing",
+      "baseline": {
+        "colour_calls": [
+          9.0
+        ],
+        "depth_calls": [
+          1.0
+        ],
+        "metadata_calls": [
+          9.0
+        ],
+        "trace_calls": [
+          0.0
+        ]
+      },
+      "candidate": {
+        "colour_calls": [
+          4.0,
+          5.0,
+          6.0
+        ],
+        "depth_calls": [
+          1.0
+        ],
+        "metadata_calls": [
+          9.0
+        ],
+        "trace_calls": [
+          0.0
+        ]
+      }
+    },
+    {
+      "name": "homogeneous_weight_cutoff_13",
+      "scope": "instrumented logical source calls; not physical GPU transactions or timing",
+      "baseline": {
+        "colour_calls": [
+          9.0
+        ],
+        "depth_calls": [
+          2.0
+        ],
+        "metadata_calls": [
+          9.0
+        ],
+        "trace_calls": [
+          1.0
+        ]
+      },
+      "candidate": {
+        "colour_calls": [
+          0.0
+        ],
+        "depth_calls": [
+          1.0
+        ],
+        "metadata_calls": [
+          9.0
+        ],
+        "trace_calls": [
+          1.0
+        ]
+      }
+    },
+    {
+      "name": "certified_clear_old_surface_reveals_fog",
+      "scope": "instrumented logical source calls; not physical GPU transactions or timing",
+      "baseline": {
+        "colour_calls": [
+          9.0
+        ],
+        "depth_calls": [
+          2.0
+        ],
+        "metadata_calls": [
+          9.0
+        ],
+        "trace_calls": [
+          1.0
+        ]
+      },
+      "candidate": {
+        "colour_calls": [
+          0.0
+        ],
+        "depth_calls": [
+          1.0
+        ],
+        "metadata_calls": [
+          9.0
+        ],
+        "trace_calls": [
+          1.0
+        ]
+      }
+    },
+    {
+      "name": "all_invalid_retraces_actual_volume",
+      "scope": "instrumented logical source calls; not physical GPU transactions or timing",
+      "baseline": {
+        "colour_calls": [
+          0.0
+        ],
+        "depth_calls": [
+          2.0
+        ],
+        "metadata_calls": [
+          9.0
+        ],
+        "trace_calls": [
+          1.0
+        ]
+      },
+      "candidate": {
+        "colour_calls": [
+          0.0
+        ],
+        "depth_calls": [
+          1.0
+        ],
+        "metadata_calls": [
+          9.0
+        ],
+        "trace_calls": [
+          1.0
+        ]
+      }
+    },
+    {
+      "name": "scene_surface_clips_rescue",
+      "scope": "instrumented logical source calls; not physical GPU transactions or timing",
+      "baseline": {
+        "colour_calls": [
+          0.0
+        ],
+        "depth_calls": [
+          2.0
+        ],
+        "metadata_calls": [
+          9.0
+        ],
+        "trace_calls": [
+          1.0
+        ]
+      },
+      "candidate": {
+        "colour_calls": [
+          0.0
+        ],
+        "depth_calls": [
+          1.0
+        ],
+        "metadata_calls": [
+          9.0
+        ],
+        "trace_calls": [
+          1.0
+        ]
+      }
+    },
+    {
+      "name": "far_surface_clips_rescue",
+      "scope": "instrumented logical source calls; not physical GPU transactions or timing",
+      "baseline": {
+        "colour_calls": [
+          0.0
+        ],
+        "depth_calls": [
+          4.0
+        ],
+        "metadata_calls": [
+          9.0
+        ],
+        "trace_calls": [
+          1.0
+        ]
+      },
+      "candidate": {
+        "colour_calls": [
+          0.0
+        ],
+        "depth_calls": [
+          2.0
+        ],
+        "metadata_calls": [
+          9.0
+        ],
+        "trace_calls": [
+          1.0
+        ]
+      }
+    },
+    {
+      "name": "dh_surface_clips_rescue",
+      "scope": "instrumented logical source calls; not physical GPU transactions or timing",
+      "baseline": {
+        "colour_calls": [
+          0.0
+        ],
+        "depth_calls": [
+          4.0
+        ],
+        "metadata_calls": [
+          9.0
+        ],
+        "trace_calls": [
+          1.0
+        ]
+      },
+      "candidate": {
+        "colour_calls": [
+          0.0
+        ],
+        "depth_calls": [
+          2.0
+        ],
+        "metadata_calls": [
+          9.0
+        ],
+        "trace_calls": [
+          1.0
+        ]
+      }
+    },
+    {
+      "name": "nearest_of_all_three_surfaces",
+      "scope": "instrumented logical source calls; not physical GPU transactions or timing",
+      "baseline": {
+        "colour_calls": [
+          0.0
+        ],
+        "depth_calls": [
+          6.0
+        ],
+        "metadata_calls": [
+          9.0
+        ],
+        "trace_calls": [
+          1.0
+        ]
+      },
+      "candidate": {
+        "colour_calls": [
+          0.0
+        ],
+        "depth_calls": [
+          3.0
+        ],
+        "metadata_calls": [
+          9.0
+        ],
+        "trace_calls": [
+          1.0
+        ]
+      }
+    }
+  ],
+  "passed": 61,
+  "failed": 0,
+  "limits": [
+    "Native production shaders execute on Mesa with controlled textures, not a Minecraft game.",
+    "A/B image checks include independent numerical spatial filtering, but are not all-world visual acceptance.",
+    "Instrumented derivatives count logical source calls; compiler lowering and physical GPU transactions may differ.",
+    "No user-GPU frame time, Forge integration, deployment or FPS claim is made."
+  ]
+}
