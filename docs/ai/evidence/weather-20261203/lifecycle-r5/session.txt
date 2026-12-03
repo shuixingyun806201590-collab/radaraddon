@@ -1,0 +1,5 @@
+result=LIFECYCLE_FINISHED
+initial=true
+nether=true
+returned=true
+rejoined=true

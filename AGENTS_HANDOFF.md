@@ -4,7 +4,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
-- 区域天气 / Codex：独占 radar-claude-1202，feat/regional-weather-20261203；R5@727590ee24bc封存83106E24，毛毛雨/中雨/大雨实机6图正常END，六次服务端降雨与雨声音源恢复通过；1724+12专项过。D6/R2性能仍未过，声音听感/多人/重连/最终航线待验，正式B7FC未部署天气。R4磁盘满失败已归档，已清理旧台架模组副本，新增磁盘下限。证据rain-styles-r5；GitHub证据上传授权仍待回复。完整范围见[天气卡](docs/ai/tasks/2026-12-03-regional-weather.md)。
+- 区域天气 / Codex：独占radar-claude-1202，feat/regional-weather-20261203；R5@727590ee24bc封存83106E24，三雨型/判雨/音源恢复已验。125949维度+正常重进END：原核爆时间保留、下界/菜单清雨雷、重进无旧事件。性能未过；专服多人/听感/最终航线待验，正式B7FC未部署天气。证据lifecycle-r5、rain-styles-r5；GitHub证据上传待授权。[天气卡](docs/ai/tasks/2026-12-03-regional-weather.md)。
 - 区块恢复 / Codex：独占 D:/CodexBuilds/radar-claude-1202；world/FlightChunkRadius、FlightChunkSendingBridge、FlightRadiusState、FlightChunkPlayer。修未来圈队列互等及繁忙服永久不扩圈；44项专项与reobf/seal通过；海猴已备份替换B7FC9A18（5d7116dfcbc9）；[记录](docs/ai/tasks/2026-12-03-player-chunk-recovery-investigation.md)，专服实机待验。
 - 渲染/GPT：[凝结云](docs/ai/tasks/2026-12-02-vapor-continuous-cloud.md) 源码已推；未构建/部署；海面阻塞。
 - [HSE 三卡整合](docs/ai/tasks/2026-11-27-hse-integration.md)；海猴已装 7D270F25，13/256，spark 手动。27 轮实飞仍有慢帧。

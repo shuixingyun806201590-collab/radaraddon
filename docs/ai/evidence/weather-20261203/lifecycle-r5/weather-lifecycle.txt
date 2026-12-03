@@ -1,0 +1,18 @@
+START main dimension
+EVENTS born=100080 count=2
+AUDIO_WITNESS main-before queuedThunder=1 rainSource=true
+WITNESS main-before dimension=minecraft:overworld ready=true enabled=true events=2 clientTick=100202 serverBorn=100080 rainActive=true
+COMMAND result=1 execute in minecraft:the_nether run teleport HseBench 0 120 0
+AUDIO_WITNESS nether queuedThunder=0 rainSource=false
+WITNESS nether dimension=minecraft:the_nether ready=true enabled=false events=0 clientTick=100500 serverBorn=100080 rainActive=false
+COMMAND result=1 execute in minecraft:overworld run teleport HseBench -15000 160 -16500
+AUDIO_WITNESS main-return queuedThunder=0 rainSource=true
+WITNESS main-return dimension=minecraft:overworld ready=true enabled=true events=2 clientTick=100800 serverBorn=100080 rainActive=true
+REQUEST normal save/disconnect
+DISCONNECTED normal menu path
+MENU cleared weather/audio
+REOPEN requested isolated world
+AUDIO_WITNESS reopen-fresh-server queuedThunder=0 rainSource=true
+WITNESS reopen-fresh-server dimension=minecraft:overworld ready=true enabled=true events=0 clientTick=101102 serverBorn=100080 rainActive=true
+REJOIN no stale transient events; full server restart, not persistent-server late join
+END normal reload and dimensions

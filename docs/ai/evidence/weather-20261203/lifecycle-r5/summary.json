@@ -1,0 +1,54 @@
+{
+  "run": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261203-125949-candidate-ce4d1",
+  "result": "LIFECYCLE_FINISHED",
+  "exitCode": 0,
+  "candidate": "83106e24a33e2b619804c738280fb53272846660cbf3d0bed486e0dbe23292ea",
+  "probe": "4be2a28f6496e619e2f75bf1a1662dd0e961bba5c8611b1562b5b5c03581c645",
+  "settings": {
+    "vanilla": 13,
+    "DH": 64,
+    "resolution": [
+      2560,
+      1600
+    ]
+  },
+  "witnesses": {
+    "overworldBefore": {
+      "events": 2,
+      "birth": 100080,
+      "rain": true,
+      "queuedThunder": 1
+    },
+    "nether": {
+      "events": 0,
+      "rain": false,
+      "rainSource": false,
+      "queuedThunder": 0
+    },
+    "overworldReturn": {
+      "events": 2,
+      "birth": 100080,
+      "rain": true
+    },
+    "menu": {
+      "ready": false,
+      "events": 0,
+      "rainSource": false
+    },
+    "reopen": {
+      "events": 0,
+      "rain": true,
+      "rainSource": true
+    }
+  },
+  "limits": [
+    "Integrated-server full restart is not persistent-server reconnect/late join",
+    "No audible acceptance: background null audio driver",
+    "No FPS acceptance from this lifecycle run",
+    "Weather-only injected nuclear events, no weapon/damage acceptance",
+    "Existing pack recipe/model errors remain in unfiltered log"
+  ],
+  "formalUnchanged": "B7FC9A189F1A6318AD8E3F7773897B14E89CF129DF947A21AA152AEE31D5C562",
+  "rawLogSha256": "727f8ca8a3a4b319d6d541b982716733da0677011e703d6543d68561a9bfcd25",
+  "rawLog": "latest.log.gz (byte-preserving compression)"
+}
