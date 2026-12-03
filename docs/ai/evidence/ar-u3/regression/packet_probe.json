@@ -1,0 +1,17 @@
+{
+  "probe": "packet_probe",
+  "command": [
+    "python",
+    "tools/ai/airborne_reliability_regression/packet_probe.py"
+  ],
+  "started_utc": "2026-12-03T06:33:57.519367+00:00",
+  "exit_code": 0,
+  "seconds": 2.99,
+  "probe_sha256": "f25295d83a738b07ce751853ab727ee417e8dda1b59cbc2343c55e5c95a45568",
+  "log": "docs/ai/evidence/ar-u3/regression/packet_probe.txt",
+  "log_sha256": "a8713c58a148b8977ec36c3063b7df01c3df84305151048bd92d3f465e85fc3d",
+  "summary": [
+    "PASS 37219 complete production cockpit/FCR/HUD-cues codec assertions: contacts, profiles 0-8, cue cap and tails",
+    "NOT_RUN real Forge networking, Netty ABI, weapon-pylon codec and live multiplayer"
+  ]
+}

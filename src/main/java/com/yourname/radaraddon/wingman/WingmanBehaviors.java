@@ -73,12 +73,8 @@ public final class WingmanBehaviors {
 			Vec3 c = home.add(e.stationForward().scale(ISR_STANDOFF));
 			return WingmanOrbit.aim(e, c, 8.0, WingmanOrbit.ISR_HEIGHT + e.slotIndex * 2.0);
 		}
-		var opt = VsShipCache.get(sl, lock);
-		if (opt.isEmpty()) {
-			VsShipCache.update(sl);
-			opt = VsShipCache.get(sl, lock);
-		}
-		if (opt.isEmpty()) {
+		Vec3 tgt = WingmanSensorTick.navigationPosition(sl, e, lock);
+		if (tgt == null) {
 			if (e.reacqTicks > 80) {
 				e.setBehavior(WingmanBehaviorKind.ESCORT);
 				e.setMode(WingmanMode.FOLLOW);
@@ -92,7 +88,6 @@ public final class WingmanBehaviors {
 			WingmanOrbit.invalidate(e);
 			e.orbitLockId = lock;
 		}
-		Vec3 tgt = opt.get().pos();
 		return WingmanOrbit.aim(e, tgt, WingmanOrbit.ISR_RADIUS,
 				WingmanOrbit.ISR_HEIGHT + e.slotIndex * 2.0);
 	}
@@ -110,13 +105,12 @@ public final class WingmanBehaviors {
 	}
 
 	private static boolean inWez(LoyalWingmanEntity e, ServerLevel sl) {
-		var opt = VsShipCache.get(sl, e.lockShipId);
-		if (opt.isEmpty()) {
-			VsShipCache.update(sl);
-			opt = VsShipCache.get(sl, e.lockShipId);
-		}
-		if (opt.isEmpty()) return false;
-		Vec3 tgt = opt.get().pos();
+		var observation = WingmanSensorTick.observation(e, e.lockShipId);
+		if (observation == null || observation.friend) return false;
+		LaserPodRackScan.Slot ready = firstReady(e);
+		if (ready != null && WingmanOps.radarSeekerKind(ready.kind())
+				&& WingmanSensorTick.stableObservation(e, e.lockShipId) == null) return false;
+		Vec3 tgt = new Vec3(observation.x, observation.y, observation.z);
 		Vec3 here = e.position();
 		Vec3 to = tgt.subtract(here);
 		double dist = to.length();

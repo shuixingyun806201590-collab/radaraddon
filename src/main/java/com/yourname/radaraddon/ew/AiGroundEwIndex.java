@@ -15,11 +15,13 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.common.util.FakePlayer;
 
 import java.util.Map;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * AI 地面干扰：玩家锁 AI 船时对玩家雷达致盲 20s，随后站冷却 300s。
+ * AI 地面站：捕获请求触发 20s 发射，随后冷却 300s。统一 RF 从真实源算噪声；旧接收机保留脚本致盲。
  */
 public final class AiGroundEwIndex {
     public static final int JAM_TICKS = 400;
@@ -32,10 +34,42 @@ public final class AiGroundEwIndex {
     private AiGroundEwIndex() {}
 
     public static void upsert(ServerLevel sl, BlockPos pos, Vec3 world, long shipId) {
+        upsert(sl, pos, world, shipId, false);
+    }
+
+    public static void upsert(ServerLevel sl, BlockPos pos, Vec3 world, long shipId, boolean noiseActive) {
         if (sl == null || pos == null || world == null) return;
         if (!VS2ReflectionHelper.isLiveMinecraftLevel(sl)) return;
         Map<Long, AiGroundEwSpot> map = BY_DIM.computeIfAbsent(sl.dimension(), k -> new ConcurrentHashMap<>());
-        map.put(pos.asLong(), new AiGroundEwSpot(pos, world, shipId));
+        map.put(pos.asLong(), new AiGroundEwSpot(pos, world, shipId, noiseActive, sl.getGameTime()));
+    }
+
+    /** Actual station emissions only. Victim blind timers are deliberately not consulted. */
+    public static List<AiGroundEwSpot> noiseSources(ServerLevel sl) {
+        if (sl == null) return List.of();
+        Map<Long, AiGroundEwSpot> map = BY_DIM.get(sl.dimension());
+        if (map == null || map.isEmpty()) return List.of();
+        long now = sl.getGameTime();
+        List<AiGroundEwSpot> out = new ArrayList<>();
+        for (AiGroundEwSpot spot : map.values()) {
+            long age = now - spot.updatedTick;
+            if (spot.noiseActive && age >= 0 && age <= com.yourname.radaraddon.sensor.RadarEmitterModel.SOURCE_MAX_AGE_TICKS) out.add(spot);
+        }
+        return out;
+    }
+
+    /** Same station trigger/cooldown, with no scripted lock veto or per-victim blind timer. */
+    public static void activateNoiseForLock(ServerLevel sl, long victimShipId, long targetShipId) {
+        if (sl == null || targetShipId == 0L || victimShipId == targetShipId) return;
+        if (!VS2ReflectionHelper.isLiveMinecraftLevel(sl)) return;
+        if ((victimShipId != 0L && AiCombatMass.isTaovAi(victimShipId)) || !AiCombatMass.isTaovAi(targetShipId)) return;
+        Map<Long, AiGroundEwSpot> map = BY_DIM.get(sl.dimension());
+        if (map == null) return;
+        for (AiGroundEwSpot spot : map.values()) {
+            if (spot.shipId != targetShipId) continue;
+            BlockEntity be = ExistingBlockEntities.get(sl, spot.pos);
+            if (be instanceof AiGroundEwBlockEntity station) station.triggerNoise(sl);
+        }
     }
 
     public static void remove(ServerLevel sl, BlockPos pos) {

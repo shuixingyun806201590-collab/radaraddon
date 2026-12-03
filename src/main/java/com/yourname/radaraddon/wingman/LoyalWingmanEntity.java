@@ -84,6 +84,10 @@ public class LoyalWingmanEntity extends OrientedContraptionEntity {
 	public float landPitch0;
 	public float landBank0;
 	public List<AirborneRadarTarget> lastSearch = List.of();
+	public transient long lastRadarScanGameTime = Long.MIN_VALUE;
+	public transient Level lastRadarScanLevel;
+	public transient com.yourname.radaraddon.block.entity.AesaArrayBlockEntity lastRadarAntenna;
+	public transient long radarAntennaBindingKey;
 	public int crashTicks;
 	public float structureHp = 48f;
 	public int forceLandTicks;
@@ -387,12 +391,7 @@ public class LoyalWingmanEntity extends OrientedContraptionEntity {
 	public Vec3 followAnchor() {
 		if (this.podProfile == WingmanPodProfile.LOYAL && this.lockShipId != 0L
 				&& this.level() instanceof ServerLevel sl) {
-			Object ship = VS2ReflectionHelper.getShipById(sl, this.lockShipId);
-			Vec3 p = ship != null ? VS2ReflectionHelper.getShipPos(ship) : null;
-			if (p == null) {
-				var cached = VsShipCache.get(sl, this.lockShipId);
-				if (cached.isPresent()) p = cached.get().pos();
-			}
+			Vec3 p = WingmanSensorTick.navigationPosition(sl, this, this.lockShipId);
 			if (p != null) {
 				this.lastLeadWorld = p;
 				return p;
@@ -411,6 +410,11 @@ public class LoyalWingmanEntity extends OrientedContraptionEntity {
 
 	public Vec3 loyalLeadForward() {
 		if (this.lockShipId != 0L && this.level() instanceof ServerLevel sl) {
+			if (!WingmanSensorTick.friendlyShip(sl, this, this.lockShipId)) {
+				var observation = WingmanSensorTick.observation(this, this.lockShipId);
+				Vec3 velocity = observation == null ? Vec3.ZERO : new Vec3(observation.vx, 0, observation.vz);
+				return velocity.horizontalDistanceSqr() > 1.0e-6 ? velocity.normalize() : stationForward();
+			}
 			Object ship = VS2ReflectionHelper.getShipById(sl, this.lockShipId);
 			if (ship != null) {
 				Vec3 f = VS2ReflectionHelper.getShipForward(ship);
@@ -428,6 +432,10 @@ public class LoyalWingmanEntity extends OrientedContraptionEntity {
 
 	public Vec3 loyalLeadVel() {
 		if (this.lockShipId != 0L && this.level() instanceof ServerLevel sl) {
+			if (!WingmanSensorTick.friendlyShip(sl, this, this.lockShipId)) {
+				var observation = WingmanSensorTick.observation(this, this.lockShipId);
+				return observation == null ? Vec3.ZERO : new Vec3(observation.vx, observation.vy, observation.vz);
+			}
 			Object ship = VS2ReflectionHelper.getShipById(sl, this.lockShipId);
 			if (ship != null) {
 				Vec3 v = VS2ReflectionHelper.getShipVelocity(ship);

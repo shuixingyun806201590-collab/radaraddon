@@ -4,6 +4,8 @@ package com.yourname.radaraddon.sensor;
 public final class RadarQuery {
     public long dimKey;
     public double ox, oy, oz;
+    /** Receiver world velocity in m/s; the unified path evaluates relative Doppler. */
+    public double observerVx, observerVy, observerVz;
     public double headingDeg;
     /** Boresight elevation, +up, from the VS / feed / AESA vector (not world-flat). */
     public double pitchDeg;
@@ -20,6 +22,8 @@ public final class RadarQuery {
     public double lambda = 0.10;
     public double gain = 28;
     public int rayBudget = 48;
+    /** Unified path only: zero is unlimited; bounds expensive body/path evaluation per actual query. */
+    public int targetBudget;
     public long ownId;
     /** 本机机体全部 id（主船 + 附属船），见 {@link AirframeGraph}。空时只排除 {@link #ownId}。 */
     public long[] ownIds = AirframeGraph.NONE;
@@ -50,6 +54,17 @@ public final class RadarQuery {
     public boolean jamForcedBlind;
     /** 相干积累/信号处理增益（线性乘 SNR）。机载 PD/AESA 用，其余 1。 */
     public double procGain = 1.0;
+    /** Zero retains legacy calibration. Positive values are a reference, never a range gate. */
+    public double referenceRangeM;
+    public double referenceSigmaM2 = 48.0;
+    public double referenceProcGain = 900.0;
+    /** Higher values reduce measured position / velocity uncertainty, without adding signal power. */
+    public double measurementPrecision = 1.0;
+    /** Stable receiver identity for temporally correlated measurement error; ownId is the fallback. */
+    public long measurementKey;
+    /** Provisional, tunable altitude curve. Not a fitted or live-validated missile envelope. */
+    public double altitudeMaxMultiplier = 1.5;
+    public double altitudeScaleMeters = 2000.0;
     /** 多重 PRF 解模糊：不折叠距离、无盲速；零多普勒凹口只在下视主瓣杂波里生效。 */
     public boolean multiPrf;
     /** ALT-1：机载观测者的 HUD 高度（米），见 {@link RadarAltitudeGain}。NaN = 非机载雷达，不加高度增益。 */
@@ -67,6 +82,9 @@ public final class RadarQuery {
         q.ox = ox;
         q.oy = oy;
         q.oz = oz;
+        q.observerVx = observerVx;
+        q.observerVy = observerVy;
+        q.observerVz = observerVz;
         q.headingDeg = headingDeg;
         q.pitchDeg = pitchDeg;
         q.halfAzDeg = halfAzDeg;
@@ -78,6 +96,7 @@ public final class RadarQuery {
         q.lambda = lambda;
         q.gain = gain;
         q.rayBudget = rayBudget;
+        q.targetBudget = targetBudget;
         q.ownId = ownId;
         q.ownIds = ownIds;
         q.seaLevel = seaLevel;
@@ -100,6 +119,13 @@ public final class RadarQuery {
         q.jamOwnIff = jamOwnIff;
         q.jamForcedBlind = jamForcedBlind;
         q.procGain = procGain;
+        q.referenceRangeM = referenceRangeM;
+        q.referenceSigmaM2 = referenceSigmaM2;
+        q.referenceProcGain = referenceProcGain;
+        q.measurementPrecision = measurementPrecision;
+        q.measurementKey = measurementKey;
+        q.altitudeMaxMultiplier = altitudeMaxMultiplier;
+        q.altitudeScaleMeters = altitudeScaleMeters;
         q.multiPrf = multiPrf;
         q.altObsM = altObsM;
         q.trace = trace;

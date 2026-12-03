@@ -1,0 +1,981 @@
+{
+  "schema": 1,
+  "baseline_commit": "14b1107c2d7bab465b9202f602215f97015b8dd8",
+  "baseline_tree": "b3ce92d6cea3d178c63319dc8c6b60d5b778121c",
+  "feature_branch": "feat/airborne-radar-unified-20261203",
+  "scope": "Exact source-stage changed files; raw UTF-8 bytes. Manifest excludes itself to avoid a recursive hash. Later evidence-only updates are recorded separately.",
+  "excludes": [
+    "docs/ai/evidence/ar-u3/source-manifest.json"
+  ],
+  "file_count": 121,
+  "files": [
+    {
+      "path": "AGENTS_HANDOFF.md",
+      "mode": "100644",
+      "bytes": 10239,
+      "git_blob_sha": "abce0275f8d16440632361c72d61b326fba01e2e",
+      "sha256": "4462ad18487325fce122734cfeb8aaf91146a57cf5e1619c9a128fb314d46bc1",
+      "baseline_blob": "a7ee7422609c527431bdbe7b371b8b3bc044b27d"
+    },
+    {
+      "path": "docs/ai/evidence/ar-u3/README.md",
+      "mode": "100644",
+      "bytes": 4175,
+      "git_blob_sha": "e9bfc1213e51020377d7d4fa6c4a0189b1747b03",
+      "sha256": "e1fcec32c98fec82910ecd1383e08de667d739def7d82f20f0de2949930054bf",
+      "baseline_blob": null
+    },
+    {
+      "path": "docs/ai/evidence/ar-u3/regression/contact_adapter_probe.json",
+      "mode": "100644",
+      "bytes": 574,
+      "git_blob_sha": "9b7d5862618686fd7fcbd9d2d8bddbd9d9155db0",
+      "sha256": "78620bd29084010237d1ac6d4525feb1b995ae0cf97675b2daa9e84ff0f21636",
+      "baseline_blob": null
+    },
+    {
+      "path": "docs/ai/evidence/ar-u3/regression/contact_adapter_probe.txt",
+      "mode": "100644",
+      "bytes": 70,
+      "git_blob_sha": "bfcac076c035e7071e7a959197f145248b1a7506",
+      "sha256": "44f02ff8923767965ef7e3ac18571d43c26303dd40ee7b001bef1a88d0ea2b6f",
+      "baseline_blob": null
+    },
+    {
+      "path": "docs/ai/evidence/ar-u3/regression/guidance_probe.json",
+      "mode": "100644",
+      "bytes": 758,
+      "git_blob_sha": "2cb2bf17f2360daf69191d83116d8041e4727623",
+      "sha256": "4ea237b056e3752b031a9f346276133511d563c736ebe85d32d432a31103b493",
+      "baseline_blob": null
+    },
+    {
+      "path": "docs/ai/evidence/ar-u3/regression/guidance_probe.txt",
+      "mode": "100644",
+      "bytes": 598,
+      "git_blob_sha": "28baff23116bde1d715d6c9ddafffcf788b997c4",
+      "sha256": "ddd8fd8a717feda0b0d1ec636cdbf87edadb668129cd8b47319e52c06a9eefbf",
+      "baseline_blob": null
+    },
+    {
+      "path": "docs/ai/evidence/ar-u3/regression/kernel_probe.json",
+      "mode": "100644",
+      "bytes": 784,
+      "git_blob_sha": "37a9981de1f77aebec7fb8beacfb8cf101acb447",
+      "sha256": "fb511def50d0336b8593da22cfd87b9d5cdbe2ad626753b18dd0a35bf3e2d5e4",
+      "baseline_blob": null
+    },
+    {
+      "path": "docs/ai/evidence/ar-u3/regression/kernel_probe.txt",
+      "mode": "100644",
+      "bytes": 1130,
+      "git_blob_sha": "27438016bc63a3cc0aba7b4393dcc6e2d20cf9f4",
+      "sha256": "28e33ad009da638d36c7a8914dc672b2987aa6c7d2061c255b2550582786a7e5",
+      "baseline_blob": null
+    },
+    {
+      "path": "docs/ai/evidence/ar-u3/regression/maneuver_probe.json",
+      "mode": "100644",
+      "bytes": 1016,
+      "git_blob_sha": "58c2be8a9bd148d5712de62851ef5da89c279d21",
+      "sha256": "eca5ab283ac5264ce6d7d4c0c91ac81e36b6e58b53e4b6bdc216b1b0554812d3",
+      "baseline_blob": null
+    },
+    {
+      "path": "docs/ai/evidence/ar-u3/regression/maneuver_probe.txt",
+      "mode": "100644",
+      "bytes": 2342,
+      "git_blob_sha": "d60e3410b32842f104fcfab6877ff85ef90d0b14",
+      "sha256": "4f998f74263c74d0141b55ace52cee1add87bc1da793593429011880f74244a1",
+      "baseline_blob": null
+    },
+    {
+      "path": "docs/ai/evidence/ar-u3/regression/observation_probe.json",
+      "mode": "100644",
+      "bytes": 664,
+      "git_blob_sha": "86b85cfe9e5c85047558166267f4600b3bb231e4",
+      "sha256": "6ecf6bc07dbc1492739bdc6c75865ace9145b9749aeae28dd2218f0763578e62",
+      "baseline_blob": null
+    },
+    {
+      "path": "docs/ai/evidence/ar-u3/regression/observation_probe.txt",
+      "mode": "100644",
+      "bytes": 165,
+      "git_blob_sha": "4ffd484bc32fd017063f8d9dbb9a1ba22352a664",
+      "sha256": "25d34d9ff4c93553b66de9220b647cf158297a8e834b9be3d4571bbc7c00c56b",
+      "baseline_blob": null
+    },
+    {
+      "path": "docs/ai/evidence/ar-u3/regression/packet_probe.json",
+      "mode": "100644",
+      "bytes": 677,
+      "git_blob_sha": "8b0aa07dce700f4b774b64d75fa90078b2b55b87",
+      "sha256": "5ea6f9b83021440789a8bea87aed0138bfb50e1e860ce9a5a3dd69efc37b103a",
+      "baseline_blob": null
+    },
+    {
+      "path": "docs/ai/evidence/ar-u3/regression/packet_probe.txt",
+      "mode": "100644",
+      "bytes": 341,
+      "git_blob_sha": "255b00b44507773fc5c3e9c3321d03fce202745b",
+      "sha256": "a8713c58a148b8977ec36c3063b7df01c3df84305151048bd92d3f465e85fc3d",
+      "baseline_blob": null
+    },
+    {
+      "path": "docs/ai/evidence/ar-u3/regression/receiver_adapter_probe.json",
+      "mode": "100644",
+      "bytes": 782,
+      "git_blob_sha": "b22a877a759fe3a81e463b9023238ec7f2a2d131",
+      "sha256": "fe195c614cb91d384f4e5b0427555ae12c95bdd87f08e9ad28eeb250f0390e97",
+      "baseline_blob": null
+    },
+    {
+      "path": "docs/ai/evidence/ar-u3/regression/receiver_adapter_probe.txt",
+      "mode": "100644",
+      "bytes": 1165,
+      "git_blob_sha": "a6245a37cf71265331498b029364191bd8921190",
+      "sha256": "3c7c41b0825943ca878b2410573b755b4f2cf0914ae90054bb5bab0836d1a5f2",
+      "baseline_blob": null
+    },
+    {
+      "path": "docs/ai/evidence/ar-u3/regression/server_glue_probe.json",
+      "mode": "100644",
+      "bytes": 633,
+      "git_blob_sha": "becf287edd2eaaf1c22d0493c68a9504bc7b17bb",
+      "sha256": "13e7f9846acf57b505154059a765838cff2b350f085fc5c5d307a10e97840e9b",
+      "baseline_blob": null
+    },
+    {
+      "path": "docs/ai/evidence/ar-u3/regression/server_glue_probe.txt",
+      "mode": "100644",
+      "bytes": 134,
+      "git_blob_sha": "6c1b51ef2895ce25820d0da188c2faff3e945844",
+      "sha256": "5dbd9ac7f2bff882e99422c7d474cfc1772aea342f0f7eab3bc4d30faa268d37",
+      "baseline_blob": null
+    },
+    {
+      "path": "docs/ai/evidence/ar-u3/regression/source_pipeline_probe.json",
+      "mode": "100644",
+      "bytes": 609,
+      "git_blob_sha": "97b8fee3b7f052961bdd4206a65a287932afc357",
+      "sha256": "d8d0b96cf683959f096798d4a056ed0a95e80c93f3db8351056c68c4b2f704aa",
+      "baseline_blob": null
+    },
+    {
+      "path": "docs/ai/evidence/ar-u3/regression/source_pipeline_probe.txt",
+      "mode": "100644",
+      "bytes": 242,
+      "git_blob_sha": "ce44f44cf933144d9323390863489ea35a1f2295",
+      "sha256": "67b86fee0120c4b3543ba5198394b6d4ddafab38f7672a355a2552be3bfc9d68",
+      "baseline_blob": null
+    },
+    {
+      "path": "docs/ai/evidence/ar-u3/regression/track_probe.json",
+      "mode": "100644",
+      "bytes": 1165,
+      "git_blob_sha": "53c4c93c5abff6e62b93437b7585551dc45c0a9f",
+      "sha256": "ea711a3360c8c1c66cda5554a738ce01c37e3bfd963c88bac74154e2b72cf8c1",
+      "baseline_blob": null
+    },
+    {
+      "path": "docs/ai/evidence/ar-u3/regression/track_probe.txt",
+      "mode": "100644",
+      "bytes": 635,
+      "git_blob_sha": "b0ccaa60b7acaa13f7a8dab30f3d33f2c7333764",
+      "sha256": "c2b69cb9dd3d465bc5c5c96b4a901ba2aea1b33226fe7f784c9fd72a29bbdad0",
+      "baseline_blob": null
+    },
+    {
+      "path": "docs/ai/evidence/ar-u3/regression/ui_probe.json",
+      "mode": "100644",
+      "bytes": 557,
+      "git_blob_sha": "d41bfb5c6b5a32eb3a4c628697aef3562ca26a0a",
+      "sha256": "37928c325a31d44aeb4fccd80403114a6791db53f081596225ed9e5482c7514e",
+      "baseline_blob": null
+    },
+    {
+      "path": "docs/ai/evidence/ar-u3/regression/ui_probe.txt",
+      "mode": "100644",
+      "bytes": 85,
+      "git_blob_sha": "e7b586609477130ed0a7962fc6a706c24deed0c3",
+      "sha256": "ea8960d66c31bf9c6bb269d13f8d0cc50e93efdbb6c521be99b44290535b2a23",
+      "baseline_blob": null
+    },
+    {
+      "path": "docs/ai/evidence/ar-u3/regression/unified_kernel_probe.json",
+      "mode": "100644",
+      "bytes": 1073,
+      "git_blob_sha": "20d04153fd9a4b03adf41f744ff6c08763bb2dab",
+      "sha256": "4ed4bfe331cb9e3e3b7866dce9ba7e698435512b86bb25b670743161897e5f97",
+      "baseline_blob": null
+    },
+    {
+      "path": "docs/ai/evidence/ar-u3/regression/unified_kernel_probe.txt",
+      "mode": "100644",
+      "bytes": 718,
+      "git_blob_sha": "9a74d6533fc49a37f9d2cbd398f1ebbe2025b8a8",
+      "sha256": "25eb0493114348c24726f2af0f72ae2d0acd33842d1bde970c3d198a8f8fd2df",
+      "baseline_blob": null
+    },
+    {
+      "path": "docs/ai/evidence/ar-u3/regression/wingman_probe.json",
+      "mode": "100644",
+      "bytes": 763,
+      "git_blob_sha": "9ead1b6a9567fc9011419675be452bae63e9772f",
+      "sha256": "28b52031aa48021247526ca90480576a282846e94f216bff898d5d3e05be6d28",
+      "baseline_blob": null
+    },
+    {
+      "path": "docs/ai/evidence/ar-u3/regression/wingman_probe.txt",
+      "mode": "100644",
+      "bytes": 731,
+      "git_blob_sha": "236e4972d1912c0a67605bdc0ea4f01e28886b36",
+      "sha256": "eeb297679426b450a81c9cbd0bed3c05c15642c01850312f93962acd06bcae97",
+      "baseline_blob": null
+    },
+    {
+      "path": "docs/ai/evidence/ar-u3/regression/wire_probe.json",
+      "mode": "100644",
+      "bytes": 654,
+      "git_blob_sha": "f3def5cd0f70a101617fd0e245f0c6d778002d77",
+      "sha256": "c12edc43241d160a4e2982c957c396dd564777ee679c1f33894e764ca6de350e",
+      "baseline_blob": null
+    },
+    {
+      "path": "docs/ai/evidence/ar-u3/regression/wire_probe.txt",
+      "mode": "100644",
+      "bytes": 176,
+      "git_blob_sha": "501bf288630518284ff7c9daa84786db85a62c8c",
+      "sha256": "3ed216e04fd4f43c08a9f178cc0c112b112bc8629bbe8543f9d6886673fe7d20",
+      "baseline_blob": null
+    },
+    {
+      "path": "docs/ai/evidence/ar-u3/review-kernel.md",
+      "mode": "100644",
+      "bytes": 4763,
+      "git_blob_sha": "77e22ddac4d9a5c5a17044929f90efe3c9900004",
+      "sha256": "9262bb152df0466db523bd17c41aa2882a8488b0088e66fbc191e45a5691d53b",
+      "baseline_blob": null
+    },
+    {
+      "path": "docs/ai/evidence/ar-u3/test-results.json",
+      "mode": "100644",
+      "bytes": 13720,
+      "git_blob_sha": "5b39d4ff4a76482936b0fe38bfffbfbd775ca11c",
+      "sha256": "409aafe711281625936f2c327969f70b1571cdee6eef78e128f54b1dee5bbdbb",
+      "baseline_blob": null
+    },
+    {
+      "path": "docs/ai/reports/2026-12-03-airborne-unified.md",
+      "mode": "100644",
+      "bytes": 11833,
+      "git_blob_sha": "310d74c999dca64b4feca473e18c073255fd9fc8",
+      "sha256": "42d1e25609481908ba3f3c897a00b7ac13c7c59b8d0b528780ce5169aaf5d794",
+      "baseline_blob": null
+    },
+    {
+      "path": "docs/ai/tasks/ar-u3.md",
+      "mode": "100644",
+      "bytes": 9695,
+      "git_blob_sha": "4148c710425339e44c6e531999d4cdc197069980",
+      "sha256": "ae81d93cdc400b3abf90b931d39957f2866006ea29f1d2e87df97c5c0c2fa8f8",
+      "baseline_blob": null
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/MissileGuidanceSystem.java",
+      "mode": "100644",
+      "bytes": 90678,
+      "git_blob_sha": "a9b0971288aaf6c1fbc6eb44f4449635c72f081b",
+      "sha256": "892e50334568cd57fdc6bff39ddb9660e01f4a26adc0e1caea815db25d70943a",
+      "baseline_blob": "4abf6ee8e6ee4a63744b11e7c45709ed3c979cfd"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ServerEvents.java",
+      "mode": "100644",
+      "bytes": 39486,
+      "git_blob_sha": "cc0f6383007e134c05005f7b2462873d0c2f76c0",
+      "sha256": "596c4d96a1b893178446ece089e274131ac47167267f992f1c90be9f907e8912",
+      "baseline_blob": "1d49d3ffb24d80791c0b5b218f492799a1a87521"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ai/acm/AcmBrain.java",
+      "mode": "100644",
+      "bytes": 20172,
+      "git_blob_sha": "a7106d25bed3c5cbc5125746f67a9ca3e7bf40a9",
+      "sha256": "1344cf4604b3143fd5a423316d5f232eac8a82fd4c3da8d34aadaa22daf83908",
+      "baseline_blob": "e4f04d875c6adff8010be4ef4c91bc069bda9896"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ai/acm/AcmObservation.java",
+      "mode": "100644",
+      "bytes": 2485,
+      "git_blob_sha": "62d19a59586851f03b768c8e67f1e17f592476c2",
+      "sha256": "c9ad8116a3f90905350ec85924616efb2dd49df57372bf009fb770aaf165dfbc",
+      "baseline_blob": "c6e770347a8b74e93a9759cf397d65e428fe6516"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ai/acm/AcmPilot.java",
+      "mode": "100644",
+      "bytes": 14096,
+      "git_blob_sha": "7c43f1211fff12b7d14da8c29160fb7308e12529",
+      "sha256": "3b307a9debaa3ed6b18e9ee64b94a10b34ab78f13d6d65de11e2bac6b0913688",
+      "baseline_blob": "b9f65f025ae9f661f4aa829275c4c5013d41584a"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ai/acm/AcmRadar.java",
+      "mode": "100644",
+      "bytes": 11249,
+      "git_blob_sha": "f82fb4b978eef39b4bcdcb46bd230251d990c897",
+      "sha256": "0c82ab1c2d70d8469e3a328ee2070e802554c541817c3bc6f75c277f1a66ebd8",
+      "baseline_blob": "bd9dd28b50d6944493fbf077db7f8ff3352f7642"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ai/acm/AcmRadarPicture.java",
+      "mode": "100644",
+      "bytes": 3682,
+      "git_blob_sha": "13a9071f716c80d0c88c7ee126db5e21effcc04a",
+      "sha256": "9a49cf64ac8b87e04d0fc60bf63ce4fa9c8cd604c502e356f6d321a72fb93377",
+      "baseline_blob": null
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ai/acm/AcmTrack.java",
+      "mode": "100644",
+      "bytes": 4508,
+      "git_blob_sha": "126f4d2bd89034a57a9829cc65a2af7d72fb9c79",
+      "sha256": "85ec3a9e99e7aa68100b92c0ce8acd792e4c568135dd5c0e925cfb6c28a7db83",
+      "baseline_blob": "1ee0eaa8ad57f24d6df02d8f848503f477251acf"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/block/entity/AiGroundEwBlockEntity.java",
+      "mode": "100644",
+      "bytes": 4252,
+      "git_blob_sha": "904dba3cf2e4b73442851cbb1c3beec062124814",
+      "sha256": "db4dbb83a6627b2dbcbadd16f023644877671ea76e51544f85841d5d53942f00",
+      "baseline_blob": "f20fbcde47ee77f70279d261b7374a9f2473f663"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/block/entity/AirborneRadarBlockEntity.java",
+      "mode": "100644",
+      "bytes": 125824,
+      "git_blob_sha": "d2de7518e655f3bc4c15179a19cde6ca5771b97b",
+      "sha256": "8d5e6ce7c283448a1d5fcfa65e7415264801b9fee0de3fabdfee168d3e620885",
+      "baseline_blob": "0aa99b9787b94f0a458583cb604457483ff437a5"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/block/entity/AirborneRadarTarget.java",
+      "mode": "100644",
+      "bytes": 5871,
+      "git_blob_sha": "23d4c607df023f69101e54f02d92df0ce853b919",
+      "sha256": "2522aa647484bca2a26d57be9e8182c87f097be370e8af1314555f3fbc11450c",
+      "baseline_blob": "ab129e9565c215131dfafee47adf7b5db1f9da59"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/display/AirborneContactStyle.java",
+      "mode": "100644",
+      "bytes": 7291,
+      "git_blob_sha": "2ccbf96bc27d2a364d9ec702f352be2a8a060c54",
+      "sha256": "ed7d88bb8dd39e272aaa2ea53a9a41fe424d81eb998df7cc35c5932dca913a0e",
+      "baseline_blob": "ea0bf3f92943bc6e78b4aac43ac76796fb44b5d7"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/display/AirborneContactView.java",
+      "mode": "100644",
+      "bytes": 10681,
+      "git_blob_sha": "42cd74dcfea8ca8fab1599926770e77d03d24f72",
+      "sha256": "f0aeca7ef4f7c3a0969a10db21571e0b2f1b49577091c7c6f75ee675a6abd63c",
+      "baseline_blob": "8cc323691781f3669fe54dc69f1eb2d5dd8b3438"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/display/AirborneDisplayRange.java",
+      "mode": "100644",
+      "bytes": 4195,
+      "git_blob_sha": "a63bf9915cabcc73b70564802bad7fe72c931fd9",
+      "sha256": "4ea8ee9d3b2d50987e15007e0c7e7bc2de2d68cc79ad8e3d1e50af65494110e3",
+      "baseline_blob": "6a01a15f7178ffdf917bbb1d164b80e2144a1322"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/display/AirborneHudControls.java",
+      "mode": "100644",
+      "bytes": 1865,
+      "git_blob_sha": "8cbb771b2ef5b89ed711a1984ab9326c5570ce64",
+      "sha256": "9aa70aa55f7b19098dc31df5ab0cb2e5563aac8533e42805ae95693162ce91ff",
+      "baseline_blob": "2eacb371fffadbf40507850828edd4a46bbb901a"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/display/AirbornePpiGeom.java",
+      "mode": "100644",
+      "bytes": 9333,
+      "git_blob_sha": "49cb34be2a2a280f95050c828b528ff8b7198f78",
+      "sha256": "6b19f5fa266db1b5d9b79397ab7ccc16c4c3b6199d89687981dec7c60336b923",
+      "baseline_blob": "4e0b7606dedd90469fb254fd884a676d6aabacc5"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/display/AirbornePpiPainter.java",
+      "mode": "100644",
+      "bytes": 33857,
+      "git_blob_sha": "a3bb498741f83ee7153fe7a928dbfc0d93e5762d",
+      "sha256": "c438bb57d0afedf4e6eb0d898111410969a5ba776b4c68049a372db0c4ccc1ef",
+      "baseline_blob": "c38ba8c142e93d27050a8fe2ecd8826588883384"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/display/AirborneScopeMarks.java",
+      "mode": "100644",
+      "bytes": 10146,
+      "git_blob_sha": "ff5177f570df2ced7599244d56572cbe19bc85ba",
+      "sha256": "3348c784cadeb7223a3541006d26231a2a412693f35e9d9290df7b7830fc30d3",
+      "baseline_blob": "2fc69897e4d4a819708509b400cd7f91af090738"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/display/SensorFeedCache.java",
+      "mode": "100644",
+      "bytes": 32433,
+      "git_blob_sha": "3d3cc9b2aaf8188badefc18c67ff650053be9eaa",
+      "sha256": "c2ad7d116eae441bb1e271b86a7564c5a33f825a8b25852ab61dfebf48be5726",
+      "baseline_blob": "9e428cc841024686da3c30083eb1e2cdea3b6cdc"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/hmd/AirborneHmdHud.java",
+      "mode": "100644",
+      "bytes": 57075,
+      "git_blob_sha": "aff9fd6fa5317ab5ce617a3f4d70537c42224bbf",
+      "sha256": "727adf5ac1bf8988cfa6b5760e38f8078515f34f3538001b0ce02289603ba5ec",
+      "baseline_blob": "016bca678786631c16cbc0441a116a786ea23f04"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/hmd/HudRadarScope.java",
+      "mode": "100644",
+      "bytes": 86576,
+      "git_blob_sha": "f3a1f269fc84578234f0278266b995f65f20aab4",
+      "sha256": "4e0b8c97403e0d33f36f95f1c2e03f89bce8bdd570d6e841a3a6d7c5a2dbf0bb",
+      "baseline_blob": "60b1d174fd305adba7b623bff3108e9a09007d88"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/screen/AirborneRadarScreen.java",
+      "mode": "100644",
+      "bytes": 60080,
+      "git_blob_sha": "574f61d08b927109c6b5e6b7a0c42b7fa3e0d23a",
+      "sha256": "6502b77b9417bcea46cc5f45ff14acdb7edb2ca4f9817fef784f5a437d9a5af6",
+      "baseline_blob": "37517a0c9ed08aacdb9ac69a20d957e45d3418af"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ew/AiGroundEwIndex.java",
+      "mode": "100644",
+      "bytes": 7314,
+      "git_blob_sha": "a592ee5cc15fbd9e7e6756be5e0c2c5b048966c2",
+      "sha256": "ca40c786044bd0e23dc7af6b1104e78afdd8cc1cf0a3b951d3941b915dc0486b",
+      "baseline_blob": "28d0babb08cae6676ae2bbada7e4f57cbb0180eb"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ew/AiGroundEwSpot.java",
+      "mode": "100644",
+      "bytes": 891,
+      "git_blob_sha": "1a5c6928b8ed75aabb6137e68403c68adabc5ad7",
+      "sha256": "756e6c26eede80c6b92e079aba948dcd8cb436a7b382a85e7e82323b9a866a1b",
+      "baseline_blob": "92f8c8e0267e579a2a53c9c611111c5bd5ba69dc"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/guidance/MissileSeekerRuntime.java",
+      "mode": "100644",
+      "bytes": 4459,
+      "git_blob_sha": "13692ac163c4f3ff55eb224d0f45d5554a60dbbb",
+      "sha256": "148609812face8025e37b019821dcc45a2d24c0a686a206a592a6eac6c646512",
+      "baseline_blob": "95e60c9de47206e3c45d34a1044ec685f1116f41"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/guidance/RadarGuidanceLink.java",
+      "mode": "100644",
+      "bytes": 14204,
+      "git_blob_sha": "3b3390bfb0dd95e5552b77c67f4ee84613d885cc",
+      "sha256": "682dd5eeaa0d6faa76e504704ff7fc4fc9eff1099972975f81d181dddd7a66c3",
+      "baseline_blob": null
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/guidance/SeekerBrain.java",
+      "mode": "100644",
+      "bytes": 26821,
+      "git_blob_sha": "5f1ca2278dea0cd2b204d1b4a84dbf7536f52f5b",
+      "sha256": "bc13d084a7de6653251bbe4357850df03da0475000694125a68b17b3bbfcc3fb",
+      "baseline_blob": "131f733588ded94eb3d1300a1f0d03a258932e4d"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/guidance/WeaponAssignment.java",
+      "mode": "100644",
+      "bytes": 8591,
+      "git_blob_sha": "00c9b683aa590529f4cd5f6eb06c0700f2f3a4f0",
+      "sha256": "e85ddd24fea7b290f4fc09b1df440c680d95df60fd90e7636553b37ac29de895",
+      "baseline_blob": "bd7f041a85aee16311002ec569296717703aeac8"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/guidance/aam/AamSeekerLogic.java",
+      "mode": "100644",
+      "bytes": 17773,
+      "git_blob_sha": "174fbddb6af799a0285a45f420f53e957a79efb0",
+      "sha256": "e9e890385c6eaa1b50708fd7605b01f84b49e990e2568cea2231a863188d0bab",
+      "baseline_blob": "4aeab4864e1e231cbb0b27c5c34d8ac039c4af43"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/guidance/aam/SeekerTrackError.java",
+      "mode": "100644",
+      "bytes": 4219,
+      "git_blob_sha": "4226b82ee46d1d625138e83084eb6d676abbd4ae",
+      "sha256": "b63bfc10abad4de4a7da2c960e58fa76fca49365ec4a1d32111aa7f2fc2b67f7",
+      "baseline_blob": "665b35abd1a3160e1761972e809eb13eec1dfc3b"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/network/AirborneFcrDataPacket.java",
+      "mode": "100644",
+      "bytes": 10092,
+      "git_blob_sha": "c891ff1f50d1c0c7e116275a7eeabaa39f2f4c59",
+      "sha256": "db36a3223d6061788e67a96b2a7dfd16cd9ff2083cf7853a54999fd4d4445ec8",
+      "baseline_blob": "32499c07296a706b1eee425a729a41849d27d903"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/network/AirborneRackFirePacket.java",
+      "mode": "100644",
+      "bytes": 29124,
+      "git_blob_sha": "a879b6040bbc1ef99327ceab8108a60271c96224",
+      "sha256": "bd6bba3d5c38f1358503da269e455785eaeec84cfa3e5607d50876cb379f84aa",
+      "baseline_blob": "4c3824399dc4be5f7e2556f1ce9bde38414dafe6"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/network/AirborneRadarDataPacket.java",
+      "mode": "100644",
+      "bytes": 40349,
+      "git_blob_sha": "179bf34749e257fb78ecf10760f3c0fe60d5ca98",
+      "sha256": "01c2e6307aea7caf132855c4a9895dbba64fcc24afa2b45584e9c2ca1e7ba39e",
+      "baseline_blob": "98395803ff3c886bd84cd08f7567304fb3b7e03a"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/network/AirborneScanWire.java",
+      "mode": "100644",
+      "bytes": 10865,
+      "git_blob_sha": "74d4a8caf058868691a19726f618cd1e9eb21fb0",
+      "sha256": "585fa9210eb315c804b225a406904d1104a69363f8e40255b7ca99bee5c15aca",
+      "baseline_blob": "0aa80911d0cc932f055f28a117d6933a412d19bd"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/network/FcrWeaponActionPacket.java",
+      "mode": "100644",
+      "bytes": 35172,
+      "git_blob_sha": "6bee36a08dde72448e946db3007af0ffe87d97cc",
+      "sha256": "138a1db9238bbaee86a7a821e2f1c5125c03488df09427201ae3cae4174daf81",
+      "baseline_blob": "d3907ac84fcb397176cc2d01237a8baf2ab3a103"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/network/RadarAddonNetwork.java",
+      "mode": "100644",
+      "bytes": 48636,
+      "git_blob_sha": "9955bfe4324684062519375f4b3e93bf538c39dc",
+      "sha256": "a605bed4bc8dd4309a6fc21ecb6d825774ea4ab3d10b35b5171a45c8af37c12e",
+      "baseline_blob": "18538bee66fe2b4bf6e93fc2145211f8b689357e"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/radar/AirborneCaptureState.java",
+      "mode": "100644",
+      "bytes": 1322,
+      "git_blob_sha": "adb9f8b14bf3359b4da4257c445a4fb6f6bf7af1",
+      "sha256": "de9c996d02ecdd2495c6d553aee74c911007e44c893620ab4b3b41d5dd6c5e1d",
+      "baseline_blob": null
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/radar/AirborneRadarProfile.java",
+      "mode": "100644",
+      "bytes": 4944,
+      "git_blob_sha": "dee358f09b35fbe7441a072e5f3563abd99f50ad",
+      "sha256": "1fc02e94abae1537cc56e09e7f3f305ce7509b0836028244af96f8d30d00e015",
+      "baseline_blob": "fbafb0ffcf52e95921c7b5c002cf10c9ff8f5cc7"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/radar/AirborneTrackFile.java",
+      "mode": "100644",
+      "bytes": 16602,
+      "git_blob_sha": "a880404c8aea0604b67c9772559975063a692b2a",
+      "sha256": "b16dd94d352f26444b42ef2d9c8acfebd4c2f2037688a8ce970e0070c9c7883f",
+      "baseline_blob": "028a94f72283573ac488f4a523322f0a7fee05aa"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/radar/AirborneTrackSlot.java",
+      "mode": "100644",
+      "bytes": 3152,
+      "git_blob_sha": "1f566429914eb9053571ae4fa6136246778cde3a",
+      "sha256": "c5fef64d03160645ad588bc3cb4b14bad4fe890025de95455317eec8e61fbd17",
+      "baseline_blob": "c6f08955ca8d21f40534468216253451c0c88f86"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/radar/EchoBake.java",
+      "mode": "100644",
+      "bytes": 23435,
+      "git_blob_sha": "2be598a396149059d84f8f256e0456e0674db356",
+      "sha256": "f390a36a0ea5e546e15c0b957ba9dbea032569251b6b3a1e935b7bca0d455dfa",
+      "baseline_blob": "110f7b2b1b0ed689d9f13762d63dc82495507c34"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/radar/RadarObservation.java",
+      "mode": "100644",
+      "bytes": 5174,
+      "git_blob_sha": "e858ef585426681797a0a601a29a05019e41911c",
+      "sha256": "a6d630e3a9a9643a63c6f2fd20c4680f6ebb327a78e31acaf4923c98b8405cb9",
+      "baseline_blob": null
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/radar/RadarQueryWindow.java",
+      "mode": "100644",
+      "bytes": 2726,
+      "git_blob_sha": "5079c0a02c61aa1fc45bd419623c0932e3466107",
+      "sha256": "f7670e65c8c6172bbde8cab438a403cc056218be6acea61ed93560622b7d9a0f",
+      "baseline_blob": null
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/radar/ScanContext.java",
+      "mode": "100644",
+      "bytes": 31717,
+      "git_blob_sha": "f7a4189a8c3dc2bbcf7bc5da87e45d83ad61adb1",
+      "sha256": "fcc8576ac5e0c76f30da0b350688420c38cf9908256dd8e27cb1107b307d8aa7",
+      "baseline_blob": "f66fad3ba0afb0ae2b2649ca7b37fbf77fb616dd"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/radar/SensorPlatform.java",
+      "mode": "100644",
+      "bytes": 17719,
+      "git_blob_sha": "06f14f66dbe6dd9d880ddbac7ba664054a80f63e",
+      "sha256": "3c01f121d1188d1c69f4b5bf7803076a8c2a4a7193edd23a682a76361bf5932e",
+      "baseline_blob": "99d0d678e127e9389643f61aaf9a5e6b0b47d56b"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/radar/SensorScanOps.java",
+      "mode": "100644",
+      "bytes": 31420,
+      "git_blob_sha": "3b622a268cd301384d2ff7fc77583524c4ba3d48",
+      "sha256": "1bb344de6c539e8e4d2cc6851e6a4585e94ee24619f3414e59afb9a22406d772",
+      "baseline_blob": "cd8c1e1ad03bac836b133cc7dec6dd71258c1fa9"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/sensor/AirborneAltitudeModel.java",
+      "mode": "100644",
+      "bytes": 1658,
+      "git_blob_sha": "9dc738638ba14468bf056d98e7a6fa894afaa89f",
+      "sha256": "646ba87daa574d7be5c1a47cdf288eaa13c4dd70b67762478d9ddcdf1fa82dea",
+      "baseline_blob": null
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/sensor/EchoRingCache.java",
+      "mode": "100644",
+      "bytes": 3661,
+      "git_blob_sha": "ce2bc473291710b4c1e737603e97b924df5d7a0e",
+      "sha256": "5ece87622e1323fe163481bbe44c2c4ff4a22378906d8d2f73f07cdf7add70ed",
+      "baseline_blob": "90ee87fe8afab9a109bc25482f652a32610ff414"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/sensor/RadarDetectionTrace.java",
+      "mode": "100644",
+      "bytes": 2512,
+      "git_blob_sha": "36153dfbf619c597c583d185da7fd429c5049718",
+      "sha256": "3ffbec4dd54cdca395acf0becf8904db054931d9261bb9c95f524f7ffbef1fdb",
+      "baseline_blob": "a3f97e9e3952a439badab207d07089544d7aef7b"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/sensor/RadarEmitterModel.java",
+      "mode": "100644",
+      "bytes": 1849,
+      "git_blob_sha": "9fe88451be48f3af30463edd6a37401bca85422e",
+      "sha256": "d96a3642ddf36a430f397ef8be56a29f36db64d73b0f66c1214614a465238aa5",
+      "baseline_blob": null
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/sensor/RadarJamRules.java",
+      "mode": "100644",
+      "bytes": 1390,
+      "git_blob_sha": "3a1d7d9d486c936b95851241c7f617ed12213b81",
+      "sha256": "cd4608e3c91fc90c9850b05cf0282279c533e27170e6fcd96832ddb64932e3c5",
+      "baseline_blob": "4150675ac61c9d1d41f28ef0d9b298002fd66382"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/sensor/RadarJamVerdict.java",
+      "mode": "100644",
+      "bytes": 1192,
+      "git_blob_sha": "d87a325ac3b9015805b50f2fc14ca2dc0f2b5ff0",
+      "sha256": "5e606065bb010b9c7875a5f8ae2f8211262e4f39fc83b2c5b136e892e4e339ae",
+      "baseline_blob": "b89fe2546997edacf47d822433ab9a30de5e7e13"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/sensor/RadarKernelWork.java",
+      "mode": "100644",
+      "bytes": 39962,
+      "git_blob_sha": "e37012741fee2bc1f7bc0d2903d54c80213387df",
+      "sha256": "e033e2c909e40fa549987ba8313ad6e87b31ab0e3b273d236257975444199836",
+      "baseline_blob": "a9c003d6b27b26032875b687d7b9a53ca29a57ce"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/sensor/RadarMeasurementError.java",
+      "mode": "100644",
+      "bytes": 2037,
+      "git_blob_sha": "4d9887118eec6b4f6a2fd3ed8dbec7ceb74d13b0",
+      "sha256": "331a494534d44552bfabd2f39b99ea64165b6c028ebaa6b65e61d11be0f2303c",
+      "baseline_blob": null
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/sensor/RadarNoiseModel.java",
+      "mode": "100644",
+      "bytes": 5214,
+      "git_blob_sha": "843e7e2f6dc0ecc055c4636465c7b21f22c7b7b5",
+      "sha256": "387cc45c6b1e3a09056937d529314f271bb42f9a29884fd67d3357447fd68810",
+      "baseline_blob": null
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/sensor/RadarQuery.java",
+      "mode": "100644",
+      "bytes": 5713,
+      "git_blob_sha": "4e68e1809ec44a34bd23e361ae3a906a71dad3cf",
+      "sha256": "b5d4ba9c4da9db523870a0e4f4d99d307a44a3f7cf351bdcea330e0847d308c7",
+      "baseline_blob": "87c05de0fa558eeed7d2ab9fc587467f54f25144"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/sensor/RadarSignalModel.java",
+      "mode": "100644",
+      "bytes": 1549,
+      "git_blob_sha": "2212a8fb1fcd2074fda77637b1c8ba5610bd644f",
+      "sha256": "acbd58beec8b682a0388dd6e90d6db6bf4a699485f993ead7b036b87d76f184c",
+      "baseline_blob": null
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/sensor/RadarSpan.java",
+      "mode": "100644",
+      "bytes": 5255,
+      "git_blob_sha": "f1a2e90c0f4a93617e8b9144736c32acc034513d",
+      "sha256": "3e5a9dc3fb54fd99886949f1b288d07206c0ca7f36fc9398cb3a2210806a614e",
+      "baseline_blob": "cc53cdb9edd4f47e69799b054cdd16da7ca9cb70"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/sensor/RadarTargetBudget.java",
+      "mode": "100644",
+      "bytes": 708,
+      "git_blob_sha": "6f5f3879214ecefd43522ea23d9cd9b9976e01f0",
+      "sha256": "065fe0f9324c39656ebf3d8b8f1603b6a5a55e6fd0f01007a9d5444628e4292d",
+      "baseline_blob": null
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/sensor/SensorCore.java",
+      "mode": "100644",
+      "bytes": 2611,
+      "git_blob_sha": "9d3d7e3ba6503299f9bb04bacd84dc9ea7b5a677",
+      "sha256": "d21b5432c72d56cad880409b6938de7902c8d49ac9cb45751c22771caa59875c",
+      "baseline_blob": "4af1958a443a873a35ec214bec41cb232ca0727c"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/sensor/SensorJamSource.java",
+      "mode": "100644",
+      "bytes": 4281,
+      "git_blob_sha": "d5b8dd899ec21d6a183a5ad7526fcbbd1fd51c6a",
+      "sha256": "f6febe83ca370be8196a1059e369f4efb43249c3217d32083310ec576d062b86",
+      "baseline_blob": "5b5c7d0ce75a30ad5ad144a9711e9e0a0f4eb15e"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/sensor/SensorQuality.java",
+      "mode": "100644",
+      "bytes": 3150,
+      "git_blob_sha": "e21f473e14507ff06850c1983904332b41307a98",
+      "sha256": "c76d074c0bd5a514425178b50e27d31033c004b8ef209d0cfcddbdd389b835bc",
+      "baseline_blob": "0e985397b0578b9fcc8743275524350f1e0967a6"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/vs2/ShipEchoProjector.java",
+      "mode": "100644",
+      "bytes": 13471,
+      "git_blob_sha": "c4cf065a665073b98e1c032f6ce1c14656454db3",
+      "sha256": "89b7fa761b3083842a39430d20f670b1da43d76039a3fc2930fe4685b1b37bdf",
+      "baseline_blob": "e9940185c46bd8a25d63604cc7bb387a3d54bc50"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/wingman/DroneStationBlockEntity.java",
+      "mode": "100644",
+      "bytes": 12561,
+      "git_blob_sha": "a870a88ab92e3ae6b4c7a0302b6b0e865fb6beb9",
+      "sha256": "875f16eb5bf2b41838b5e7cf9e8bd9ae245309c8a23d763ce6adf2aada75591f",
+      "baseline_blob": "9fea9bf1292057ad9eb423f6b2ef96ee6ea05681"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/wingman/LoyalWingmanEntity.java",
+      "mode": "100644",
+      "bytes": 33729,
+      "git_blob_sha": "9baff44f5c44a711faf02f85d4c17ecf9ced2346",
+      "sha256": "c5ffe59102de085ed74acbb504fb7fe8c6ffc8272fd6bc7aa58cd9f7a9367b03",
+      "baseline_blob": "176ca6d4ecbd1b052935e27b61315c0b7c44c815"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/wingman/WingmanAirController.java",
+      "mode": "100644",
+      "bytes": 14716,
+      "git_blob_sha": "9a4f3d92f4129ad3cb2a14b11da7140218fbb24a",
+      "sha256": "ca7c4f78659e0a357b10854cd7f1a74362f34cf12ede2404eeacb9ecaf87aeb6",
+      "baseline_blob": "f7ce728d6c9af3c82e05056a751fc3cbe1a97e93"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/wingman/WingmanBehaviors.java",
+      "mode": "100644",
+      "bytes": 6338,
+      "git_blob_sha": "8e897d49b4749957432f019f8e485b6f0dd55e4f",
+      "sha256": "64494243ab63e2b98788744aabce9489120a827174e71e1001606f378d824656",
+      "baseline_blob": "ecb8a6e01e20971ecb667f93ef4fc8e213cee875"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/wingman/WingmanContactRegistry.java",
+      "mode": "100644",
+      "bytes": 7002,
+      "git_blob_sha": "cb1593d13f01cdfde4e136f3651fa2db35b3ff8d",
+      "sha256": "71241da13746c7fadcbf7d9bf463fbcb14c5be89820598a8fe08379827560ef1",
+      "baseline_blob": "37a14d732289ccd45ad560e6355456170d0bfeeb"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/wingman/WingmanOps.java",
+      "mode": "100644",
+      "bytes": 42254,
+      "git_blob_sha": "a7b35df29504c092263faf3283144d356254ab82",
+      "sha256": "129ab6350bab8339c7ed3a98b88a729656da1921d2f11473d644fddbae710706",
+      "baseline_blob": "8ba32a3f382fb71454302e7f8dcc737dbb046030"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/wingman/WingmanSensorTick.java",
+      "mode": "100644",
+      "bytes": 8344,
+      "git_blob_sha": "f30140192bdc8b8735fb928a628cd9a4818df739",
+      "sha256": "be4fe1393e976785599a7d4af16da009e27d5d579702ad7e9601bf50b181a4fc",
+      "baseline_blob": "dd9b426457ceeac8ab5a1fcec5b7549bea575a08"
+    },
+    {
+      "path": "tools/ai/airborne_reliability_regression/altitude_evidence.json",
+      "mode": "100644",
+      "bytes": 7184,
+      "git_blob_sha": "cf282e1d0e0ea6754c06157eb690bb15a45e76d6",
+      "sha256": "b34f371c6ac16fe2e9b6653842088b76e9d855db32c920f2b4540e73adb605f6",
+      "baseline_blob": null
+    },
+    {
+      "path": "tools/ai/airborne_reliability_regression/contact_adapter_probe.py",
+      "mode": "100644",
+      "bytes": 36205,
+      "git_blob_sha": "263b6198233d19094c419fc9e7cfce92b29d02ea",
+      "sha256": "be92b2b2c4e79192fee2fb9f1b09b66d7843618614c003d2d40708c84973fdb7",
+      "baseline_blob": "ea6a7e8afec0eaa081eaeb5b13ebdd288fa09d58"
+    },
+    {
+      "path": "tools/ai/airborne_reliability_regression/fixtures/pre-association/AirborneTrackFile.java",
+      "mode": "100644",
+      "bytes": 15403,
+      "git_blob_sha": "65d8b6e137374884afbf3896eb41782482e1f9f8",
+      "sha256": "659b06c087e468717de802a5efe00b9deb503b45d4bbd946aa6d32219c79f764",
+      "baseline_blob": null
+    },
+    {
+      "path": "tools/ai/airborne_reliability_regression/fixtures/pre-association/README.md",
+      "mode": "100644",
+      "bytes": 1253,
+      "git_blob_sha": "33deced31ff0411e7d23f49fd19332425e44318a",
+      "sha256": "c36e1be89684fc9b1bbf9f0e0c9b8bc8e62f17fba3a994b2bbbf99facb30e262",
+      "baseline_blob": null
+    },
+    {
+      "path": "tools/ai/airborne_reliability_regression/guidance_probe.py",
+      "mode": "100644",
+      "bytes": 53205,
+      "git_blob_sha": "59ea9a2b28f26250becc410ad22605660dca1d12",
+      "sha256": "58903754d0de00713c74d3f54cc440dff32534be005690f9ca7e866d9d5ea9d5",
+      "baseline_blob": null
+    },
+    {
+      "path": "tools/ai/airborne_reliability_regression/kernel_probe.py",
+      "mode": "100644",
+      "bytes": 9438,
+      "git_blob_sha": "79c8cdeca45cbb17ea3cbfc87c986de6d4af40ae",
+      "sha256": "f1a91c7f710ed7a30bdde7b8f339f396e9b8f61a1ee23a5fa40ba8f592c13f14",
+      "baseline_blob": "8f19f6bf94db809c80f728d7214da523f773a195"
+    },
+    {
+      "path": "tools/ai/airborne_reliability_regression/maneuver_probe.py",
+      "mode": "100644",
+      "bytes": 10459,
+      "git_blob_sha": "b5d6d69f0761d341eb9f6d4575fc788e429103e7",
+      "sha256": "be5c37fb7d35ac1b5d8a0df0b834f90aa342ee9f1535e0eb8dfcb39b5bd291a9",
+      "baseline_blob": null
+    },
+    {
+      "path": "tools/ai/airborne_reliability_regression/observation_probe.py",
+      "mode": "100644",
+      "bytes": 18908,
+      "git_blob_sha": "9e867bee2a0b2efc71394a085ab7fe23d0600518",
+      "sha256": "e9d0861d43115cc7e9eec2fe868556a31b1299baffd571dd53df1e2490a0b04f",
+      "baseline_blob": null
+    },
+    {
+      "path": "tools/ai/airborne_reliability_regression/packet_probe.py",
+      "mode": "100644",
+      "bytes": 36997,
+      "git_blob_sha": "3638ef8c13b0c155c8a607dba2a0fa3f704e1006",
+      "sha256": "f25295d83a738b07ce751853ab727ee417e8dda1b59cbc2343c55e5c95a45568",
+      "baseline_blob": "a92f3b6ff3ad5b6e64b995f79738b29393b5fd46"
+    },
+    {
+      "path": "tools/ai/airborne_reliability_regression/receiver_adapter_probe.py",
+      "mode": "100644",
+      "bytes": 27977,
+      "git_blob_sha": "82bf80ce44e28fd5203369fa5ee51be92018c9ce",
+      "sha256": "13d424ef5fd9661ec16b7b07f8d3a3c9984ad6db36707d72e834bd6b6b61c606",
+      "baseline_blob": null
+    },
+    {
+      "path": "tools/ai/airborne_reliability_regression/server_glue_probe.py",
+      "mode": "100644",
+      "bytes": 33485,
+      "git_blob_sha": "aa6fb865d896bc33e7dbf4b0c87dcd0e8fea0b1b",
+      "sha256": "1fd0062bf1518835de7fcd0741f1f0f19d8c07cbb638910d838346edf057a025",
+      "baseline_blob": "5b63de5dcb0487dd97af9c067bd4db0711f96152"
+    },
+    {
+      "path": "tools/ai/airborne_reliability_regression/source_pipeline_probe.py",
+      "mode": "100644",
+      "bytes": 30923,
+      "git_blob_sha": "7394fd134f2dfb9779719e5fb4b7f5c9c3f5f027",
+      "sha256": "fbda85318c562b67d4b2f63350b8c70c597134a6d0ea0ab5a30c91bb7e89e241",
+      "baseline_blob": null
+    },
+    {
+      "path": "tools/ai/airborne_reliability_regression/track_probe.py",
+      "mode": "100644",
+      "bytes": 17247,
+      "git_blob_sha": "5811451d12f26d5ca5236b7d02827f60eed9773c",
+      "sha256": "cdad9a707a735d2a1c6daac894fe534f9dce0abcf8e194b08ed9e3449d9f4d96",
+      "baseline_blob": "84eccd1f95ab9b4f134580f372e7c986e9d67590"
+    },
+    {
+      "path": "tools/ai/airborne_reliability_regression/ui_probe.py",
+      "mode": "100644",
+      "bytes": 22166,
+      "git_blob_sha": "eb883bfa7cb0197f790c9bd9a10e6613aa01eebb",
+      "sha256": "a81e659c501530eb716114334bdd03060dd2a8c124579514192130085bfff4a6",
+      "baseline_blob": "1a2807b4c802af5a969eff6bcdafe4ea8e490ba0"
+    },
+    {
+      "path": "tools/ai/airborne_reliability_regression/unified_kernel_probe.py",
+      "mode": "100644",
+      "bytes": 25404,
+      "git_blob_sha": "b0fa1e7e4eb2f130952167dd95696f4ca112070d",
+      "sha256": "75d019f72a570c90181c22c2bfb84e129bc4deaa570f47d77b0aa991c06a97c1",
+      "baseline_blob": null
+    },
+    {
+      "path": "tools/ai/airborne_reliability_regression/wingman_probe.py",
+      "mode": "100644",
+      "bytes": 36611,
+      "git_blob_sha": "97a390c46b3b6e5352f998b6dfb6f85afec40cd8",
+      "sha256": "aa166300ca4929f254df7eac0bdc47fffa96778d8273a9576992febc99bcb35f",
+      "baseline_blob": null
+    },
+    {
+      "path": "tools/ai/airborne_reliability_regression/wire_probe.py",
+      "mode": "100644",
+      "bytes": 16919,
+      "git_blob_sha": "28c3f7f07cfd2a24c9831d88b9b2fda2878a69be",
+      "sha256": "ec4d516e61bc5a82780b0a7a4118d7dd8ba82453e17f40d1064780c10cc2c46f",
+      "baseline_blob": "018664a43c27f3c9871b9eb53c548131ce567a8e"
+    }
+  ]
+}

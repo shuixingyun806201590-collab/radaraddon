@@ -66,10 +66,13 @@ import net.minecraft.world.phys.Vec3;
 import com.yourname.radaraddon.radar.*;
 import com.yourname.radaraddon.network.*;
 import com.yourname.radaraddon.vs2.VsShipCache;
+import com.yourname.radaraddon.DataLinkRegistry;import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.RadarRegistry;import net.minecraft.world.entity.player.Player;import net.minecraft.server.level.ServerPlayer;import net.minecraft.network.chat.Component;
 public class AirborneRadarBlockEntity {
  public enum AirborneMode {TWS,SCR,STT,HMS}
  private AirborneMode mode=AirborneMode.TWS;
  private boolean powered=true,rfReady=true,scanAuto=true,scanVolumeConfigured,manualCueHeld,trackDwell,lockPainted,eoAim,profileKnown;
+ private boolean externalReceiver;private long externalReceiverTick=Long.MIN_VALUE,externalOwnShipId;private int externalRevisitTicks=20;private Vec3 externalRadarOrigin;
  private AirborneRadarProfile radarProfile=AirborneRadarProfile.AESA;
  private static final int IFF_SEARCH_RANGE=8000;
  private final AirborneTrackFile trackFile=new AirborneTrackFile();
@@ -78,7 +81,8 @@ public class AirborneRadarBlockEntity {
  private final List<AirborneRadarTarget> searchResults=new ArrayList<>();
  private final List<Long> candidateShipIds=new ArrayList<>(),lockedShipIds=new ArrayList<>();
  private float scanAzHalf=60,scanElHalf=20,scrScanAngle,scrScanEl,userAzWorld,userElWorld,volAzWorld,volElWorld,volAzHalfEff,volElHalfEff;
- private int paintSerial,iffCode,threatDirection,missileThreatDir,changes,sends;
+ private int paintSerial,iffCode,threatDirection,missileThreatDir,changes,sends; private float lastScanHeading;
+ private final Map<Long,Boolean> burnByTarget=new HashMap<>();
  private boolean isLocked,missileThreatActive,headTrackEnabled;
  private BlockPos worldPosition=new BlockPos(),linkedLaserPod;
  private Level level=new ServerLevel();
@@ -87,7 +91,10 @@ public class AirborneRadarBlockEntity {
  private com.yourname.radaraddon.sensor.RadarFrame lastSensorFrame;
  private com.yourname.radaraddon.sensor.RadarJamVerdict lastJam=com.yourname.radaraddon.sensor.RadarJamVerdict.NONE;
  private void setChanged(){changes++;} private void syncToClients(ServerLevel sl){sends++;}
- private void publishLocks(ServerLevel sl){} private void removeLockInternal(long id){}
+ private final Map<Long,Integer> missCounts=new HashMap<>();private int eoLosMiss;private UUID eoLockPlayer;
+ private void withdrawEoSupport(ServerLevel sl){}
+ private void broadcastBlock(ServerLevel sl){}private void removeCandidate(long id){candidateShipIds.remove(id);}
+ private long getPrimaryRadarLockId(){return lockedShipIds.isEmpty()?0L:lockedShipIds.get(0);}
  private Vec3 airborneOrigin(ServerLevel sl){return Vec3.ZERO;} private Vec3 noseDir(ServerLevel sl){return new Vec3(1,0,0);}
  private void replaceContact(AirborneRadarTarget t){searchResults.removeIf(x->x.shipId()==t.shipId());searchResults.add(t);}
  private com.yourname.radaraddon.sensor.RadarJamVerdict getLastJam(){return lastJam;}
@@ -109,11 +116,11 @@ TESTS = r"""
   AirborneRadarBlockEntity b=new AirborneRadarBlockEntity(); ServerLevel sl=(ServerLevel)b.level;
   b.applyRadarProfile(AirborneRadarProfile.SAPFIR_23);
   near(b.scanAzHalf,45,"new Sapfir default width");near(b.scanElHalf,15,"new Sapfir default height");
-  check(b.getMaxCandidates()==2,"Sapfir actual BE candidates");near(b.lockRange(),2000,"Sapfir actual BE lock range");
+  check(b.getMaxCandidates()==2,"Sapfir actual BE candidates");near(b.lockRange(),40000,"Sapfir query window is not an acquisition limit");
   b.setScanVolume(60,30,sl);near(b.scanAzHalf,45,"server clamps az");near(b.scanElHalf,20,"server clamps el");
   b.applyRadarProfile(AirborneRadarProfile.N001);b.resetSearch(sl);
   near(b.scanAzHalf,60,"N001 reset width");near(b.scanElHalf,20,"N001 reset height");
-  check(b.getMaxCandidates()==4,"N001 server candidate cap");near(b.lockRange(),3300,"N001 server lock range");
+  check(b.getMaxCandidates()==4,"N001 server candidate cap");near(b.lockRange(),40000,"N001 query window not old fixed lock range");
   b.setScanVolume(60,30,sl);near(b.scanElHalf,25,"N001 server maximum elevation");
   Set<Integer> n001Bars=new HashSet<>();
   for(long t=0;t<75;t+=15)n001Bars.add((int)Math.round(ScanContext.pitchOf(b.rasterContext(sl,new ScanContext(),t).beamDir)));
@@ -170,7 +177,7 @@ TESTS = r"""
   for(AirborneRadarProfile fit:added){
    b.applyRadarProfile(fit);b.resetSearch(sl);b.setCues(requested,sl);
    check(b.candidateShipIds.size()==fit.candidates,"actual BE server cue cap "+fit.name);
-   near(b.lockRange(),fit.lockRange,"actual BE new lock range "+fit.name);
+   near(b.lockRange(),40000,"actual BE uses loaded query envelope "+fit.name);
    b.lockedShipIds.add(42L);b.scanCue.tick(0,42,true,true,25,0);
    check(b.interleavedSearch()==fit.interleavedTws,"actual BE mixed capability "+fit.name);
    b.setScanVolume(60,fit.maxElHalf,sl);
@@ -195,19 +202,8 @@ TESTS = r"""
   b.mode=AirborneMode.TWS;
 
   VsShipCache.cache.clear();com.yourname.radaraddon.carrier.GhostAircraftRegistry.cache.clear();
-  VsShipCache.cache.add(new VsShipCache.CachedShip(501,new Vec3(10000,0,0),Vec3.ZERO));
-  VsShipCache.cache.add(new VsShipCache.CachedShip(502,new Vec3(14000,0,0),Vec3.ZERO));
-  com.yourname.radaraddon.carrier.GhostAircraftRegistry.cache.add(new com.yourname.radaraddon.carrier.GhostAircraftRegistry.Ghost(-601,501,new Vec3(10000,0,0),Vec3.ZERO));
-  com.yourname.radaraddon.carrier.GhostAircraftRegistry.cache.add(new com.yourname.radaraddon.carrier.GhostAircraftRegistry.Ghost(-602,502,new Vec3(14000,0,0),Vec3.ZERO));
-  ScanContext farContext=new ScanContext();farContext.maxRange=12000;
-  check(b.scanLegacy(sl,farContext).size()==2,"actual legacy block includes 10km ship and ghost with Bars range");
-  near(VsShipCache.lastRadius,12000,"legacy cache query receives effective Bars range");
-  near(com.yourname.radaraddon.carrier.GhostAircraftRegistry.lastRadius,12000,"legacy ghost query receives Bars range");
-  farContext.maxRange=16000;
-  check(b.scanLegacy(sl,farContext).size()==4,"actual legacy block includes 14km ship and ghost with upper fit range");
-  farContext.maxRange=8000;check(b.scanLegacy(sl,farContext).isEmpty(),"legacy old fit stays at 8km");
-  VsShipCache.cache.clear();com.yourname.radaraddon.carrier.GhostAircraftRegistry.cache.clear();
-
+  ScanContext farContext=new ScanContext();
+  b.rfReady=true;
   b.trackFile.clear();b.searchResults.clear();sl.setGameTime(1000);b.powered=true;
   b.observeFresh(List.of(new AirborneRadarTarget(700,new Vec3(10000,0,0),new Vec3(100,0,0),10000,false,true)),1000);
   b.rebuildSearchResults(Vec3.ZERO,1000);
@@ -228,6 +224,54 @@ TESTS = r"""
   sl.setGameTime(1200);b.advanceTrackPicture(sl);
   check(b.searchResults.size()==1&&b.searchResults.get(0).shipId()==801,"near cooperative IFF survives no RF dwell");
   b.powered=false;b.refreshIffFriends(sl,farContext);check(b.searchResults.isEmpty(),"power off clears cooperative IFF");
+  VsShipCache.cache.clear();
+  b.powered=true;b.rfReady=true;b.mode=AirborneMode.STT;b.eoLockId=0;
+  b.trackFile.clear();b.searchResults.clear();b.lockedShipIds.clear();b.applyRadarProfile(AirborneRadarProfile.AESA);
+  b.observeFresh(List.of(new AirborneRadarTarget(42,new Vec3(24000,0,0),Vec3.ZERO,24000,false,false)),2000);
+  check(b.inLockRange(sl,42),"visible 24km measurement can request capture beyond old limit");
+  check(!b.inLockRange(sl,999),"unknown id cannot request capture from global truth");
+  com.yourname.radaraddon.ew.AiGroundEwIndex.calls=0;
+  b.lock(999,sl,null);check(b.lockedShipIds.isEmpty(),"actual lock entry rejects unobserved truth id");
+  check(com.yourname.radaraddon.ew.AiGroundEwIndex.calls==0,"unobserved id cannot trigger an EW station");
+  b.lock(42,sl,null);check(b.lockedShipIds.contains(42L),"actual lock entry accepts 24km measured candidate");
+  check(RadarRegistry.published.isEmpty(),"acquisition is not published as tracking");
+  check(com.yourname.radaraddon.ew.AiGroundEwIndex.calls==1,"valid RF capture notifies actual EW emitter without rejecting lock");
+  check(!b.hasSettledRadarLock(42)&&!b.isPrimaryLockStable(),"newly selected target is not stable");
+  b.observeFresh(List.of(new AirborneRadarTarget(42,new Vec3(24000,0,0),Vec3.ZERO,24000,false,false)),2010);
+  check(b.hasSettledRadarLock(42)&&b.isPrimaryLockStable(),"stable only after required real samples and elapsed ticks");
+  check(RadarRegistry.published.equals(List.of(42L)),"actual stable capture publishes one tracking id");
+  b.rebuildSearchResults(Vec3.ZERO,2010);
+  check(b.searchResults.get(0).captureState()==2,"actual BE picture carries stable observation state");
+  sl.setGameTime(2011);com.yourname.radaraddon.radar.SensorScanOps.fail=true;b.performScan(sl,new BlockPos());
+  check(!b.isPrimaryLockStable(),"kernel failure withdraws stable lock rather than reading hidden world");
+  check(RadarRegistry.published.isEmpty(),"measurement failure withdraws registry authority immediately");
+  check(b.getRadarObservation(42).captureState==AirborneCaptureState.MEMORY,"failed receiver retains explicit memory");
+  com.yourname.radaraddon.radar.SensorScanOps.fail=false;
+  b.rfReady=false;check(!b.inLockRange(sl,42),"powered but missing feed cannot request capture");
+  check(!b.hasSettledRadarLock(42),"missing receiver cannot authorize weapons");
+  sl.setGameTime(2170);b.advanceTrackPicture(sl);check(b.searchResults.isEmpty(),"receiver failure cannot renew memory TTL");
+  b.lockedShipIds.add(42L);b.eoLockId=77;b.mode=AirborneMode.TWS;b.setMode(AirborneMode.HMS,sl);
+  check(b.lockedShipIds.isEmpty()&&b.eoLockId==77,"RF to HMS requires a fresh head-aim observation and preserves EO");
+  b.lockedShipIds.add(43L);b.setMode(AirborneMode.TWS,sl);
+  check(b.lockedShipIds.isEmpty(),"HMS to RF cannot convert optical truth into a radar lock");
+  b.rfReady=true;b.eoLockId=0;sl.setGameTime(3000);
+  b.observeFresh(List.of(new AirborneRadarTarget(42,new Vec3(7000,0,0),new Vec3(100,0,0),7000,false,false)),3000);
+  ScanContext external=new ScanContext();external.measurementKey=90001;
+  b.ingestExternalRadarFrame(com.yourname.radaraddon.radar.SensorScanOps.frame,external,AirborneRadarProfile.AESA,42,20,true);
+  check(b.isRfReady()&&!b.hasSettledRadarLock(42),"assembly receiver starts capture from actual raw sample");
+  check(RadarRegistry.published.isEmpty(),"assembly local BlockPos cannot register global lock");
+  sl.setGameTime(3020);
+  var sampled=com.yourname.radaraddon.radar.SensorScanOps.frame;var old=sampled.spans.get(0);
+  sampled.spans=List.of(new com.yourname.radaraddon.sensor.RadarSpan(42,0,0,7100,7100,1,1,7100,0,0,100,0,0,
+    12,4,12,576,"probe",false,true,false,1,48,10,0,false,0,0,3020));
+  b.ingestExternalRadarFrame(sampled,external,AirborneRadarProfile.AESA,42,20,true);
+  check(b.hasSettledRadarLock(42),"assembly capture confirms on real second sample");
+  check(b.searchResults.get(0).captureState()==2,"assembly HUD uses shared capture state");
+  sl.setGameTime(3051);check(!b.isRfReady()&&!b.hasSettledRadarLock(42),"missing assembly heartbeat withdraws launch authority");
+  b.ingestExternalRadarFrame(null,external,AirborneRadarProfile.AESA,42,20,false);
+  check(b.getRadarObservation(42).captureState==AirborneCaptureState.MEMORY,"assembly power loss keeps bounded measured memory");
+  sl.setGameTime(3200);b.ingestExternalRadarFrame(null,null,null,42,20,false);
+  check(b.searchResults.isEmpty()&&b.lockedShipIds.isEmpty(),"expired assembly observation cannot force a lock id");
   System.out.println("PASS "+checks+" extracted-production server wiring assertions (API fixtures, not Forge ABI)");
  }
 }
@@ -241,7 +285,16 @@ def main():
     src = root / "src/main/java/com/yourname/radaraddon"
     be = (src / "block/entity/AirborneRadarBlockEntity.java").read_text()
     names = ("public AirborneRadarProfile getRadarProfile(", "public boolean isRfReady(",
-             "public Vec3 getObservedTargetPosition(", "private void applyRadarProfile(",
+             "public Vec3 getObservedTargetPosition(", "public RadarObservation getRadarObservation(",
+             "public RadarObservation getPrimaryRadarObservation(", "public boolean isPrimaryLockStable(",
+             "public boolean hasSettledRadarLock(", "private boolean inLockRange(",
+             "private void acceptMeasuredFrame(", "public void ingestExternalRadarFrame(", "public void forceLockId(",
+             "public void unlockAll(ServerLevel level)", "public void lock(long shipId, ServerLevel level)",
+             "public void lock(long shipId, ServerLevel level, Player actor)",
+             "private void applyLock(long shipId, ServerLevel level, Player actor, boolean radarGate)",
+             "public void unlock(long shipId, ServerLevel level)", "private void removeLockInternal(",
+             "private List<Long> stableRadarLocks(", "private void publishLocks(",
+             "public void setMode(AirborneMode mode, ServerLevel level)", "private void applyRadarProfile(",
              "private boolean interleavedSearch(", "private void rebuildSearchResults(",
              "private void advanceTrackPicture(", "private void degradeTracks(", "private void decoyBreak(",
              "private int rasterStagger(", "private ScanContext rasterContext(", "public int getMaxCandidates(",
@@ -250,8 +303,10 @@ def main():
              "private AirborneRadarDataPacket buildPacket(", "private List<com.yourname.radaraddon.sensor.RadarSpan> packetSpans(")
     methods = "\n".join(method(be, name) for name in names)
     scan = method(be, "private void performScan(")
-    observation = scan[scan.index("long primary = lockedShipIds."):scan.index("        trackFile.prune(now);")]
-    legacy = method(scan, "if (!usedCore)")
+    assert "legacy scan" not in scan and "VsShipCache.queryAround" not in scan, "RF scan failure must not return world truth"
+    scanops = (src / "radar/SensorScanOps.java").read_text()
+    toair = method(scanops, "public static List<AirborneRadarTarget> toAirborne(RadarFrame frame, Vec3 origin, RadarJamVerdict jam)")
+    obsstate = method(scanops, "private static int observationState(")
     context = (src / "radar/ScanContext.java").read_text()
     math = "\n".join(method(context, marker) for marker in (
         "public static Vec3 steer(", "public static Vec3 headingToDir(",
@@ -259,9 +314,19 @@ def main():
         "public static double pitchOf(", "public static double normalizeAngle("))
     fixtures = {
         "com.yourname.radaraddon.block.entity.AirborneRadarBlockEntity": HEADER + methods
-            + "\nprivate void observeFresh(List<AirborneRadarTarget> fresh,long now){" + observation + "}\n"
-            + "private List<AirborneRadarTarget> scanLegacy(ServerLevel level,ScanContext ctx){boolean usedCore=false;Vec3 radarPos=ctx.origin;long now=level.getGameTime(),myShipId=ctx.ownShipId;List<AirborneRadarTarget> fresh=new ArrayList<>();"
-            + legacy + "return fresh;}\n" + TESTS,
+            + scan + r"""
+ private void observeFresh(List<AirborneRadarTarget> fresh,long now){
+  ((ServerLevel)level).setGameTime(now);
+  var f=new com.yourname.radaraddon.sensor.RadarFrame();f.spans=new ArrayList<>();
+  for(var t:fresh){
+   var p=t.pos();var v=t.vel();float q=t.quality();
+   f.spans.add(new com.yourname.radaraddon.sensor.RadarSpan(t.shipId(),0,0,(float)t.distance(),(float)t.distance(),1,1,
+     p.x,p.y,p.z,v.x,v.y,v.z,12,4,12,576,"probe",t.iffFriend(),true,false,q,
+     48,-Math.log(Math.max(1e-6,1-q)),0,false,0,0,now));
+  }
+  com.yourname.radaraddon.radar.SensorScanOps.frame=f;performScan((ServerLevel)level,worldPosition);
+ }
+""" + TESTS,
         "net.minecraft.world.phys.Vec3": VECTOR,
         "net.minecraft.network.FriendlyByteBuf": BUFFER,
         "net.minecraft.core.BlockPos": "package net.minecraft.core; public final class BlockPos {public int hashCode(){return 0;}}",
@@ -271,22 +336,32 @@ def main():
         "com.yourname.radaraddon.block.entity.AesaArrayBlockEntity": "package com.yourname.radaraddon.block.entity;import net.minecraft.world.phys.Vec3;public class AesaArrayBlockEntity {public Vec3 boresightWorld(){return new Vec3(1,0,0);}public double headingDeg(){return 0;}}",
         "com.yourname.radaraddon.block.entity.AirborneMissileTrack": "package com.yourname.radaraddon.block.entity;public final class AirborneMissileTrack {}",
         "com.yourname.radaraddon.radar.AntennaIndex": "package com.yourname.radaraddon.radar;import net.minecraft.server.level.ServerLevel;import net.minecraft.core.BlockPos;import com.yourname.radaraddon.block.entity.AesaArrayBlockEntity;public final class AntennaIndex {public static AesaArrayBlockEntity findAesaForConsole(ServerLevel sl,BlockPos pos){return new AesaArrayBlockEntity();}}",
-        "com.yourname.radaraddon.radar.ScanContext": "package com.yourname.radaraddon.radar;import net.minecraft.world.phys.Vec3;import net.minecraft.util.Mth;public final class ScanContext {public double headingDeg,maxRange=8000;public long ownShipId=1;public Vec3 beamDir,origin=Vec3.ZERO;public boolean isOwn(long id){return id==ownShipId;}public boolean targetVisible(Vec3 p){return true;}public boolean inSector(Vec3 p){return true;}public boolean rfDetect(Vec3 p){return p.distanceTo(origin)<=maxRange;} public ScanContext withBeam(Vec3 b,double az,double el){ScanContext c=new ScanContext();c.beamDir=b;return c;} public static long ownShipId(net.minecraft.server.level.ServerLevel sl,net.minecraft.core.BlockPos p){return 1;}\n" + math + "}",
-        "com.yourname.radaraddon.radar.SensorScanOps": "package com.yourname.radaraddon.radar;public final class SensorScanOps {public static void ensureSuppressedContact(java.util.List<com.yourname.radaraddon.block.entity.AirborneRadarTarget> ts,net.minecraft.world.phys.Vec3 p,com.yourname.radaraddon.sensor.RadarJamVerdict jam){}}",
+        "com.yourname.radaraddon.radar.ScanContext": "package com.yourname.radaraddon.radar;import net.minecraft.world.phys.Vec3;import net.minecraft.util.Mth;public final class ScanContext {public double headingDeg,maxRange=40000;public boolean dishBound=true,feedOk=true;public long measurementKey=101;public long ownShipId=1;public Vec3 beamDir,origin=Vec3.ZERO;public boolean isOwn(long id){return id==ownShipId;}public boolean targetVisible(Vec3 p){return true;}public boolean inSector(Vec3 p){return true;}public boolean rfDetect(Vec3 p){return p.distanceTo(origin)<=maxRange;} public ScanContext withBeam(Vec3 b,double az,double el){ScanContext c=new ScanContext();c.beamDir=b;return c;} public static long ownShipId(net.minecraft.server.level.ServerLevel sl,net.minecraft.core.BlockPos p){return 1;}public static ScanContext forAirborne(com.yourname.radaraddon.block.entity.AirborneRadarBlockEntity b,net.minecraft.server.level.ServerLevel sl,net.minecraft.core.BlockPos p){return new ScanContext();}\n" + math + "}",
+        "com.yourname.radaraddon.radar.SensorScanOps": "package com.yourname.radaraddon.radar;import java.util.*;import net.minecraft.world.phys.Vec3;import com.yourname.radaraddon.sensor.*;import com.yourname.radaraddon.block.entity.*;public final class SensorScanOps {public static boolean fail;public static RadarFrame frame;public static RadarFrame[] fillAirborneDwell(AirborneRadarBlockEntity b,net.minecraft.server.level.ServerLevel sl,ScanContext c){return fail?null:new RadarFrame[]{frame,frame};}public static void ensureSuppressedContact(List<AirborneRadarTarget> ts,Vec3 p,RadarJamVerdict jam){}"+toair+obsstate+"}",
+        "com.yourname.radaraddon.sensor.SensorCore": "package com.yourname.radaraddon.sensor;public class SensorCore {public static boolean enabled(){return true;}}",
+        "com.yourname.radaraddon.radar.RadarQueryWindow": "package com.yourname.radaraddon.radar;public class RadarQueryWindow {public static double forReceiver(net.minecraft.server.level.ServerLevel sl,net.minecraft.world.phys.Vec3 p,double ref){return 40000;}}",
+        "com.yourname.radaraddon.DataLinkRegistry": "package com.yourname.radaraddon;public class DataLinkRegistry {public static void unregister(Object l,Object p){}}",
+        "com.yourname.radaraddon.RadarAddonMod": "package com.yourname.radaraddon;public class RadarAddonMod {public static final RadarAddonMod LOGGER=new RadarAddonMod();public void warn(String s,Throwable t){}}",
         "com.yourname.radaraddon.radar.AirborneRadarDiagnostics": "package com.yourname.radaraddon.radar;public final class AirborneRadarDiagnostics {public static void afterScan(com.yourname.radaraddon.block.entity.AirborneRadarBlockEntity be,net.minecraft.server.level.ServerLevel sl){}}",
-        "com.yourname.radaraddon.sensor.RadarFrame": "package com.yourname.radaraddon.sensor;public final class RadarFrame {public java.util.List<RadarSpan> spans;public java.util.List<Object> clutter;public SensorQuality quality;}",
+        "com.yourname.radaraddon.sensor.RadarFrame": "package com.yourname.radaraddon.sensor;public final class RadarFrame {public java.util.List<RadarSpan> spans=java.util.List.of();public java.util.List<Object> clutter;public SensorQuality quality;public RadarJamVerdict jam=RadarJamVerdict.NONE;public RadarSpan spanOf(long id){return spans.stream().filter(s->s.shipId==id).findFirst().orElse(null);}}",
         "com.yourname.radaraddon.sensor.SensorQuality": "package com.yourname.radaraddon.sensor;public final class SensorQuality {public boolean budgetExhausted,lookDown,raining,ducting,thunderNoise;}",
         "com.yourname.radaraddon.sensor.RadarJamVerdict": "package com.yourname.radaraddon.sensor;public enum RadarJamVerdict {NONE,SUPPRESSED}",
         "com.yourname.radaraddon.sensor.RadarJamRules": "package com.yourname.radaraddon.sensor;public final class RadarJamRules {public static boolean suppressed(RadarJamVerdict j){return j==RadarJamVerdict.SUPPRESSED;}}",
         "com.yourname.radaraddon.vs2.VsShipCache": "package com.yourname.radaraddon.vs2;import java.util.*;import net.minecraft.world.phys.Vec3;public final class VsShipCache {public static final List<CachedShip> cache=new ArrayList<>();public static double lastRadius;public record CachedShip(long id,Vec3 pos,Vec3 vel){public Vec3 predictedPos(long now){return pos;}}public static List<CachedShip> queryAround(net.minecraft.server.level.ServerLevel sl,Vec3 p,double radius,double unused){lastRadius=radius;return cache.stream().filter(s->s.pos().distanceTo(p)<=radius).toList();}public static Optional<VsShipCache> get(net.minecraft.server.level.ServerLevel sl,long id){throw new AssertionError(\"RF requested live ship\");}public Vec3 vel(){return Vec3.ZERO;}}",
         "com.yourname.radaraddon.carrier.GhostAircraftRegistry": "package com.yourname.radaraddon.carrier;import java.util.*;import net.minecraft.world.phys.Vec3;public final class GhostAircraftRegistry {public static final List<Ghost> cache=new ArrayList<>();public static double lastRadius;public record Ghost(long id,long hostShipId,Vec3 pos,Vec3 vel){}public static List<Ghost> inRange(net.minecraft.server.level.ServerLevel sl,Vec3 p,double radius){lastRadius=radius;return cache.stream().filter(g->g.pos().distanceTo(p)<=radius).toList();}}",
         "com.yourname.radaraddon.network.AirborneRadarDataPacket": "package com.yourname.radaraddon.network;import java.util.*;import net.minecraft.world.phys.Vec3;import com.yourname.radaraddon.block.entity.AirborneRadarTarget;public final class AirborneRadarDataPacket {public AirborneScanWire scan;public float scrScanEl;public boolean scanAuto;public Vec3 targetPos,targetVel;public List<AirborneRadarTarget> targets;@SuppressWarnings(\"unchecked\") public AirborneRadarDataPacket(Object... a){targets=(List<AirborneRadarTarget>)a[2];targetPos=(Vec3)a[6];targetVel=(Vec3)a[7];}}",
+        "com.yourname.radaraddon.RadarRegistry": "package com.yourname.radaraddon;public class RadarRegistry {public static java.util.List<Long> published=java.util.List.of();public static void unregisterTracking(Object l,Object p){published=java.util.List.of();}public static void syncLocks(Object l,Object p,java.util.List<Long> ids,long primary){published=java.util.List.copyOf(ids);}}",
+        "com.yourname.radaraddon.radar.OwnAirframe": "package com.yourname.radaraddon.radar;public class OwnAirframe {public static boolean isOwn(Object l,long own,long target){return own==target;}}",
+        "net.minecraft.world.entity.player.Player": "package net.minecraft.world.entity.player;public class Player {}",
+        "net.minecraft.server.level.ServerPlayer": "package net.minecraft.server.level;public class ServerPlayer extends net.minecraft.world.entity.player.Player {public void displayClientMessage(Object c,boolean b){}}",
+        "net.minecraft.network.chat.Component": "package net.minecraft.network.chat;public class Component {public static Component literal(String text){return new Component();}}",
+        "com.yourname.radaraddon.ew.AiGroundEwIndex": "package com.yourname.radaraddon.ew;public class AiGroundEwIndex {public static int calls;public static void activateNoiseForLock(net.minecraft.server.level.ServerLevel l,long receiver,long target){calls++;}}",
         "ClientSyntaxProbe": PARSER,
     }
     production = [src / path for path in (
         "radar/AirborneRadarProfile.java", "radar/AirborneTrackFile.java", "radar/AirborneTrackSlot.java",
-        "radar/AirborneTrackQuality.java", "radar/AirborneScanCue.java", "radar/AirborneScanRaster.java",
-        "radar/AirborneScanSchedule.java", "block/entity/AirborneRadarTarget.java",
+        "radar/AirborneTrackQuality.java", "radar/AirborneCaptureState.java", "radar/RadarObservation.java", "radar/AirborneScanCue.java", "radar/AirborneScanRaster.java",
+        "radar/AirborneScanSchedule.java", "radar/EoHeadAimRules.java", "block/entity/AirborneRadarTarget.java",
         "network/AirborneScanWire.java", "sensor/RadarSpan.java")]
     with tempfile.TemporaryDirectory(prefix="airborne-server-glue-") as tmp:
         out = compile_probe(Path(tmp), production, {name.rsplit('.', 1)[-1]: code for name, code in fixtures.items()})

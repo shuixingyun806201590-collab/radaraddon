@@ -176,14 +176,17 @@ public final class AirbornePpiPainter {
 
             boolean selected = t.shipId() == SensorDisplayClientInteract.selectedShipId;
             boolean eo = AirborneScopeMarks.eo(f.scan.eoLockId, t);
-            int mark = AirborneScopeMarks.kind(t, f.primaryLockedId, f.lockedShipIds, selected, false, eo);
+            int mark = AirborneScopeMarks.kind(t, f.primaryLockedId, f.lockedShipIds, selected, false,
+                    eo || AirborneContactView.hms(t, f),
+                    AirborneContactView.stable(t, f));
             if (mark == AirborneScopeMarks.SKIP) continue;
             int col = mark == AirborneScopeMarks.FRIEND ? C_FRIEND : C_LOCKED;
             if (mark == AirborneScopeMarks.BAR || mark == AirborneScopeMarks.SELECT) col = C_CYAN;
             if (degraded) col = C_DEGRADED;
             col = AirborneContactView.pixelColor(col, confidenceAlpha);
             AirborneScopeMarks.pixel(c, px, py, mark, col);
-            if (degraded) PpiText.drawTiny(c, AirborneContactView.label(t, f), px + 7, py + 8, col);
+            if (degraded || selected || t.shipId() == f.primaryLockedId)
+                PpiText.drawTiny(c, AirborneContactView.label(t, f), px + 7, py + 8, col);
             if (eo) PpiText.drawTiny(c, "EO", px + 7, py + 2, col);
             if (AirborneScopeMarks.inertialOn(f.missiles, t.shipId())) {
                 AirborneScopeMarks.pixelIog(c, px, py, col);
@@ -231,9 +234,7 @@ public final class AirbornePpiPainter {
 
         if (!hudGlass) PpiFx.drawCrt(c, pad, scope, now, C_ACCENT);
         if (!hudGlass) c.fill(pad, pad, pad + scope, pad + hudH, 0xAA040810);
-        String air = AirborneRadarProfile.shortLabelOf(f.scan.profileId) + " " + f.mode.name()
-                + (f.scan.rfReady ? (f.primaryLockedId != 0L ? " TRK" : " SRCH") : " NO ANT");
-        if (!f.fromRadar && f.scan.profileId == 0) air = "WSO " + f.mode.name() + " DATA";
+        String air = AirborneContactView.shortStatus(f);
         if (f.thunderNoise) air += " STORM";
         else if (f.raining) air += " RAIN";
         else if (f.ducting) air += " DUCT";
@@ -396,7 +397,9 @@ public final class AirbornePpiPainter {
             if (Math.abs(PpiFx.wrapDeg(disp - nose)) > fovHalf + 1f) continue;
             boolean selected = t.shipId() == SensorDisplayClientInteract.selectedShipId;
             boolean eo = AirborneScopeMarks.eo(f.scan.eoLockId, t);
-            int mark = AirborneScopeMarks.kind(t, f.primaryLockedId, f.lockedShipIds, selected, false, eo);
+            int mark = AirborneScopeMarks.kind(t, f.primaryLockedId, f.lockedShipIds, selected, false,
+                    eo || AirborneContactView.hms(t, f),
+                    AirborneContactView.stable(t, f));
             if (mark == AirborneScopeMarks.SKIP) continue;
             contactN++;
             int col = mark == AirborneScopeMarks.FRIEND ? C_FRIEND : C_LOCKED;
@@ -404,7 +407,8 @@ public final class AirbornePpiPainter {
             if (degraded) col = C_DEGRADED;
             col = AirborneContactView.pixelColor(col, confidenceAlpha);
             AirborneScopeMarks.pixel(c, px, py, mark, col);
-            if (degraded) PpiText.drawTiny(c, AirborneContactView.label(t, f), px + 7, py + 8, col);
+            if (degraded || selected || t.shipId() == f.primaryLockedId)
+                PpiText.drawTiny(c, AirborneContactView.label(t, f), px + 7, py + 8, col);
             if (eo) PpiText.drawTiny(c, "EO", px + 7, py + 2, col);
             if (AirborneScopeMarks.inertialOn(f.missiles, t.shipId())) {
                 AirborneScopeMarks.pixelIog(c, px, py, col);
@@ -447,9 +451,7 @@ public final class AirbornePpiPainter {
         if (!hudGlass) PpiFx.drawCrt(c, pad, scope, now, C_ACCENT);
         int hudH = PpiText.lineHeight() + 6;
         if (!hudGlass) c.fill(pad, pad, pad + scope, pad + hudH, 0xAA040810);
-        String status = !f.fromRadar && f.scan.profileId == 0 ? "WSO " + f.mode.name() + " DATA"
-                : AirborneRadarProfile.shortLabelOf(f.scan.profileId) + " " + f.mode.name()
-                + (f.scan.rfReady ? (f.primaryLockedId != 0L ? " TRK" : " SRCH") : " NO ANT");
+        String status = AirborneContactView.shortStatus(f);
         PpiText.draw(c, status, pad + 4, pad + 3, C_ACCENT);
         String rngLab = range >= 1000 ? String.format("%.0fKM", range / 1000.0) : String.format("%.0fM", range);
         PpiText.draw(c, rngLab, pad + scope - PpiText.measure(rngLab) - 4, pad + 3, C_TEXT);

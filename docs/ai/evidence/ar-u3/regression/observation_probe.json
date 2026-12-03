@@ -1,0 +1,17 @@
+{
+  "probe": "observation_probe",
+  "command": [
+    "python",
+    "tools/ai/airborne_reliability_regression/observation_probe.py"
+  ],
+  "started_utc": "2026-12-03T06:33:57.519622+00:00",
+  "exit_code": 0,
+  "seconds": 1.904,
+  "probe_sha256": "e9d0861d43115cc7e9eec2fe868556a31b1299baffd571dd53df1e2490a0b04f",
+  "log": "docs/ai/evidence/ar-u3/regression/observation_probe.txt",
+  "log_sha256": "25d34d9ff4c93553b66de9220b647cf158297a8e834b9be3d4571bbc7c00c56b",
+  "summary": [
+    "PASS 365 production receiver observation/capture/uncertainty/provenance assertions",
+    "NOT_RUN live query/BE/weapon integration; Target Vec3 is a value-only API fixture"
+  ]
+}

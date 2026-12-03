@@ -1,74 +1,94 @@
 package com.yourname.radaraddon.client.display;
 
-import com.yourname.radaraddon.radar.AirborneRadarProfile;
-
+import java.util.ArrayList;
 import java.util.List;
 
-/** Local display controls; these ranges do not change the radar's RF search limit. */
+/** Local display scaling only. Choosing a large scale never queries or loads the world. */
 public final class AirborneDisplayRange {
     public static final int DEFAULT_METERS = 8000;
-    private static final List<Integer> LEGACY = List.of(2000, 4000, 8000);
-    private static final List<Integer> MEDIUM = List.of(2000, 4000, 8000, 12000);
-    private static final List<Integer> LONG = List.of(2000, 4000, 8000, 12000, 16000);
+    private static final List<Integer> BASE = List.of(2000, 4000, 8000, 10000, 20000, 40000);
+    private static final List<List<Integer>> SCALES = buildScales();
 
     private AirborneDisplayRange() {}
 
-    public static List<Integer> steps(int profileId) {
-        double cap = AirborneRadarProfile.fromId(profileId).searchCap;
-        return cap >= 16000 ? LONG : cap >= 12000 ? MEDIUM : LEGACY;
+    private static List<List<Integer>> buildScales() {
+        List<List<Integer>> scales = new ArrayList<>();
+        List<Integer> values = new ArrayList<>(BASE);
+        scales.add(BASE);
+        int last = values.get(values.size() - 1);
+        while (last < Integer.MAX_VALUE) {
+            // The final bound is integer representation, not a radar capability or query-radius gate.
+            last = last > Integer.MAX_VALUE / 2 ? Integer.MAX_VALUE : last * 2;
+            values.add(last);
+            scales.add(List.copyOf(values));
+        }
+        return List.copyOf(scales);
     }
 
-    public static int maximum(int profileId) {
-        List<Integer> values = steps(profileId);
+    /** Query-window or already-received observation extent; it is not a guaranteed detection radius. */
+    public static List<Integer> steps(double extentMeters) {
+        double wanted = finiteExtent(extentMeters);
+        for (List<Integer> values : SCALES) {
+            if (values.get(values.size() - 1) >= wanted) return values;
+        }
+        return SCALES.get(SCALES.size() - 1);
+    }
+
+    private static double finiteExtent(double extentMeters) {
+        return Double.isFinite(extentMeters) ? Math.max(0.0, extentMeters) : 0.0;
+    }
+
+    public static int maximum(double extentMeters) {
+        List<Integer> values = steps(extentMeters);
         return values.get(values.size() - 1);
     }
 
-    /** Keep the old 3 km / 7 km snap thresholds for the original three settings. */
-    public static int snap(double meters, int profileId) {
+    /** Preserve the old near controls; larger legacy scales round outward instead of clipping contacts. */
+    public static int snap(double meters, double extentMeters) {
         if (!Double.isFinite(meters) || meters <= 1) return DEFAULT_METERS;
-        int maximum = maximum(profileId);
-        if (maximum >= 16000 && meters >= 14000) return 16000;
-        if (maximum >= 12000 && meters >= 10000) return 12000;
-        if (meters >= 7000) return 8000;
-        if (meters >= 3000) return 4000;
-        return 2000;
+        if (meters < 3000) return 2000;
+        if (meters < 7000) return 4000;
+        if (meters <= 8000) return 8000;
+        for (int value : steps(Math.max(meters, finiteExtent(extentMeters)))) if (value >= meters) return value;
+        return Integer.MAX_VALUE;
     }
 
-    public static int cycle(double current, int profileId, int direction) {
-        List<Integer> values = steps(profileId);
-        int index = values.indexOf(snap(current, profileId));
+    public static int cycle(double current, double extentMeters, int direction) {
+        int selected = snap(current, extentMeters);
+        List<Integer> values = steps(Math.max(selected, finiteExtent(extentMeters)));
+        int index = values.indexOf(selected);
         return values.get(Math.floorMod(index + Integer.signum(direction), values.size()));
     }
 
     /** The third compact key chooses 8 km from a near setting, then cycles the far settings. */
-    public static int cycleFar(double current, int profileId) {
-        int selected = snap(current, profileId);
-        return selected < DEFAULT_METERS || selected >= maximum(profileId) ? DEFAULT_METERS : selected + 4000;
+    public static int cycleFar(double current, double extentMeters) {
+        int selected = snap(current, extentMeters);
+        if (selected < DEFAULT_METERS) return DEFAULT_METERS;
+        List<Integer> values = steps(Math.max(selected, finiteExtent(extentMeters)));
+        int next = values.indexOf(selected) + 1;
+        return next >= values.size() ? DEFAULT_METERS : values.get(next);
     }
 
-    public static boolean farSelected(double current, int profileId) {
-        return snap(current, profileId) >= DEFAULT_METERS;
+    public static boolean farSelected(double current, double extentMeters) {
+        return snap(current, extentMeters) >= DEFAULT_METERS;
     }
 
-    public static String farLabel(double current, int profileId, boolean showCycleHint) {
-        int meters = Math.max(DEFAULT_METERS, snap(current, profileId));
-        return Integer.toString(meters / 1000)
-                + (showCycleHint && maximum(profileId) > DEFAULT_METERS ? "+" : "");
+    public static String farLabel(double current, double extentMeters, boolean showCycleHint) {
+        int meters = Math.max(DEFAULT_METERS, snap(current, extentMeters));
+        return Integer.toString(meters / 1000) + (showCycleHint ? "+" : "");
     }
 
-    public static String label(double current, int profileId) {
-        return (snap(current, profileId) / 1000) + "KM";
+    public static String label(double current, double extentMeters) {
+        return (snap(current, extentMeters) / 1000) + "KM";
     }
 
-    public static String farTooltip(int profileId) {
-        StringBuilder text = new StringBuilder(maximum(profileId) > DEFAULT_METERS
-                ? "再次点击切换远程量程。" : "显示量程 8 km。");
-        text.append("本型号可用档位：");
-        List<Integer> values = steps(profileId);
+    public static String farTooltip(double extentMeters) {
+        StringBuilder text = new StringBuilder("再次点击切换远程显示量程。当前档位：");
+        List<Integer> values = steps(extentMeters);
         for (int i = 0; i < values.size(); i++) {
             if (i > 0) text.append(" / ");
             text.append(values.get(i) / 1000);
         }
-        return text.append(" km").toString();
+        return text.append(" km。仅改变显示缩放，不代表保证探测距离。").toString();
     }
 }

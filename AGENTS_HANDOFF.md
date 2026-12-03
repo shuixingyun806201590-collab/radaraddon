@@ -4,7 +4,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
-- [AR-U1/2](docs/ai/tasks/ar-u2.md)；待构建/实机。
+- [AR-U1-3](docs/ai/tasks/ar-u3.md)；待构建/实机。
 - [S23](art/sapfir23/v1.2/)[N001](art/n001/v1.0/)[ME](art/zhukme/v1.0/)
 - [HSE 三卡整合](docs/ai/tasks/2026-11-27-hse-integration.md)；海猴已装 7D270F25，13/256，spark 手动。27 轮实飞仍有慢帧。
 - PBL / Claude：[物理基准](docs/ai/tasks/2026-11-20-pbl-physics-benchmark.md) `feat/pbl`，独立 `pbl/`，不进 radaraddon 构建、不部署。

@@ -1,0 +1,18 @@
+{
+  "probe": "wingman_probe",
+  "command": [
+    "python",
+    "tools/ai/airborne_reliability_regression/wingman_probe.py"
+  ],
+  "started_utc": "2026-12-03T06:40:03.909688+00:00",
+  "exit_code": 0,
+  "seconds": 3.532,
+  "probe_sha256": "aa166300ca4929f254df7eac0bdc47fffa96778d8273a9576992febc99bcb35f",
+  "log": "docs/ai/evidence/ar-u3/regression/wingman_probe.txt",
+  "log_sha256": "eeb297679426b450a81c9cbd0bed3c05c15642c01850312f93962acd06bcae97",
+  "summary": [
+    "PASS 56 actual wingman scan/external-BE/launch/navigation assertions; native creation/MC boundary fixtures",
+    "PASS Java syntax: 6 production files (not Forge ABI)",
+    "PASS actual wingman consumer methods; LIMIT: explicit world/native creation fixtures, no Forge/in-game trial"
+  ]
+}

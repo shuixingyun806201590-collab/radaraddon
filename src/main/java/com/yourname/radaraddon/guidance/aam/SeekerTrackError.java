@@ -34,6 +34,8 @@ public final class SeekerTrackError {
                 || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) {
             return trueAim;
         }
+        // Unified radar measurements already contain correlated position/velocity error and bounded coast.
+        if (com.yourname.radaraddon.guidance.RadarGuidanceLink.managed(missile)) return trueAim;
         double dist = missile.position().distanceTo(trueAim);
         double rangeFrac = Mth.clamp(dist / Math.max(80.0, profile.seekerRange()), 0.0, 1.5);
         double sigma = 0.06 + 0.55 * rangeFrac * rangeFrac;

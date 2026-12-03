@@ -120,9 +120,11 @@ public final class SeekerBrain {
         }
         Vec3 tgtVel = Vec3.ZERO;
         long sid = nbt.getLong("target_ship");
+        RadarGuidanceLink.ensureBound(sl, missile, sid, true);
+        boolean measuredRf = RadarGuidanceLink.managed(missile);
         long tid = nbt.getLong(TrackFile.NBT_TRACK_ID);
-        TrackFileSnap track = tid != 0L ? TrackFile.get(sl, tid).orElse(null) : null;
-        if (track == null && sid != 0L) {
+        TrackFileSnap track = !measuredRf && tid != 0L ? TrackFile.get(sl, tid).orElse(null) : null;
+        if (!measuredRf && track == null && sid != 0L) {
             track = TrackFile.byShip(sl, sid).orElse(null);
         }
         if (track != null) {
@@ -131,6 +133,14 @@ public final class SeekerBrain {
             haveAim = true;
             if (tid == 0L) {
                 nbt.putLong(TrackFile.NBT_TRACK_ID, track.trackId());
+            }
+        }
+        if (measuredRf) {
+            var observation = RadarGuidanceLink.effective(sl, missile, sid);
+            haveAim = observation != null && observation.usable();
+            if (haveAim) {
+                tgt = RadarGuidanceLink.position(observation);
+                tgtVel = RadarGuidanceLink.velocity(observation);
             }
         }
         if (!haveAim && guide == OrdinanceKind.GUIDE_ARH) {
@@ -146,7 +156,7 @@ public final class SeekerBrain {
             }
             return;
         }
-        if (sid != 0L) {
+        if (sid != 0L && !RadarGuidanceLink.managed(missile)) {
             tgt = ShipAimSelector.resolve(sl, missile, sid, tgt);
             tgtVel = ShipAimSelector.pointVelocity(sl, missile, sid, tgtVel);
         }
@@ -174,7 +184,10 @@ public final class SeekerBrain {
             return;
         }
         if (tgt != null && r.outcome() == AamSeekerOutcome.OK) {
-            if (r.searchInflate() > 0) {
+            var observation = RadarGuidanceLink.effective(sl, missile, sid);
+            if (RadarGuidanceLink.managed(missile) && observation != null && observation.usable()) {
+                tgt = RadarGuidanceLink.position(observation);
+            } else if (r.searchInflate() > 0) {
                 tgt = AamSeekerLogic.inflateAim(tgt, missile, r.searchInflate(), sl);
             }
             tgt = SeekerTrackError.apply(sl, missile, tgt, profile, r);
@@ -369,45 +382,24 @@ public final class SeekerBrain {
         }
         double cone = profile != null ? profile.seekerHalfConeDeg() : 16.0;
         long skip = com.yourname.radaraddon.BreadMissileVsSafety.launchShipId(missile);
-        double best = 22000.0 * 22000.0;
+        Vec3 worldPos = com.yourname.radaraddon.flight.MunitionKinematics.worldPos(missile);
+        Vec3 worldVel = com.yourname.radaraddon.flight.MunitionKinematics.worldDelta(missile).scale(20.0);
+        var frame = com.yourname.radaraddon.radar.SensorScanOps.seekerFrame(sl, missile, worldPos,
+                worldVel, dir, cone, profile == null ? 400.0 : profile.seekerRange(), 0L);
+        double best = Double.POSITIVE_INFINITY;
         long pick = 0L;
-        Vec3 pickPos = null;
-        for (var ship : com.yourname.radaraddon.vs2.VsShipCache.queryAround(sl, missile.position(), 22000.0,
-                Double.NEGATIVE_INFINITY)) {
-            if (ship == null || ship.id() <= 0L || ship.id() == skip || ship.pos() == null) {
-                continue;
-            }
-            Vec3 to = ship.pos().subtract(missile.position());
-            double d2 = to.lengthSqr();
-            if (d2 < 1.0 || d2 > best) {
-                continue;
-            }
-            double ang = Math.toDegrees(Math.acos(Mth.clamp(dir.dot(to.normalize()), -1.0, 1.0)));
-            if (ang > cone) {
-                continue;
-            }
-            best = d2;
-            pick = ship.id();
-            pickPos = ship.pos();
+        for (var span : frame.spans) {
+            if (span == null || span.friend || span.shipId == 0L || span.shipId == skip
+                    || (!span.pdPass && span.pd < 0.28f)) continue;
+            double distance = span.distance(worldPos.x, worldPos.y, worldPos.z);
+            if (distance < best) { best = distance; pick = span.shipId; }
         }
-        if (pick == 0L) {
-            for (var c : com.yourname.radaraddon.wingman.WingmanContactRegistry.inRange(sl, missile.position(), 22000.0)) {
-                if (c == null || c.id == 0L || c.id == skip || c.pos == null) continue;
-                Vec3 to = c.pos.subtract(missile.position());
-                double d2 = to.lengthSqr();
-                if (d2 < 1.0 || d2 > best) continue;
-                double ang = Math.toDegrees(Math.acos(Mth.clamp(dir.dot(to.normalize()), -1.0, 1.0)));
-                if (ang > cone) continue;
-                best = d2;
-                pick = c.id;
-                pickPos = c.pos;
-            }
-        }
-        if (pick == 0L || pickPos == null) {
-            return false;
-        }
+        if (pick == 0L) return false;
+        var observation = RadarGuidanceLink.observeSeeker(sl, missile, pick, frame);
+        if (observation == null || !observation.usable()) return false;
+        MissileSeekerRuntime.get(missile.getUUID()).lastSeekerQueryTick = sl.getGameTime();
         nbt.putLong("target_ship", pick);
-        writeAim(nbt, pickPos);
+        RadarGuidanceLink.writeAim(missile, observation);
         return true;
     }
 
@@ -440,6 +432,12 @@ public final class SeekerBrain {
         boolean stt = pulse != null && (pulse.kind == IlluminateKind.SARH || pulse.kind == IlluminateKind.TRACK
                 || pulse.kind == IlluminateKind.PITBULL);
         boolean pb = pulse != null && pulse.kind == IlluminateKind.PITBULL;
+        if (RadarGuidanceLink.managed(missile)) {
+            var platform = RadarGuidanceLink.platform(level, missile, sid);
+            var seeker = rt.seekerTracks.observation(sid, level.getGameTime());
+            stt = platform != null && platform.stable();
+            pb = rt.seekerActive && seeker != null && seeker.stable();
+        }
         if (profile != null && (profile.isIr() || phase != null && phase.forceTerminal())) {
             pb = pb || (raw != null && raw.outcome() == AamSeekerOutcome.OK && raw.datalinkFresh());
         }
@@ -499,6 +497,10 @@ public final class SeekerBrain {
         }
         rt.lastTrackPushTick = gt;
         long sid = contract != null ? contract.shipId() : missile.getPersistentData().getLong("target_ship");
+        if (RadarGuidanceLink.managed(missile)) {
+            RadarGuidanceLink.writeAim(missile, RadarGuidanceLink.effective(level, missile, sid));
+            return;
+        }
         TrackFile.byShip(level, sid).ifPresent(t -> {
             Vec3 p = t.predictedPos(gt);
             CompoundTag nbt = missile.getPersistentData();

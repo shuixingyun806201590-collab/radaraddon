@@ -15,6 +15,16 @@ public final class AirborneHudControls {
         return compactModes(width) ? 1 : 4;
     }
 
+    /** Long display scales use the existing header's mode-cycle control if the row is too narrow. */
+    public static int modeKeyCount(int width, int farTextWidth) {
+        if (width >= 184 && 142 + farWidth(farTextWidth) + GAP <= unlockX(width)) return 4;
+        return 66 + farWidth(farTextWidth) + GAP <= unlockX(width) ? 1 : 0;
+    }
+
+    public static int modeKeyWidthForCount(int count, int index) {
+        return count == 1 ? 28 : index == 3 ? 26 : 24;
+    }
+
     public static int modeKeyWidth(int width, int index) {
         return compactModes(width) ? 28 : index == 3 ? 26 : 24;
     }
@@ -22,6 +32,12 @@ public final class AirborneHudControls {
     public static int farX(int width) {
         int x = 4;
         for (int i = 0; i < modeKeyCount(width); i++) x += modeKeyWidth(width, i) + GAP;
+        return x + 2 * (NEAR_KEY_WIDTH + GAP);
+    }
+
+    public static int farX(int width, int farTextWidth) {
+        int x = 4, count = modeKeyCount(width, farTextWidth);
+        for (int i = 0; i < count; i++) x += modeKeyWidthForCount(count, i) + GAP;
         return x + 2 * (NEAR_KEY_WIDTH + GAP);
     }
 

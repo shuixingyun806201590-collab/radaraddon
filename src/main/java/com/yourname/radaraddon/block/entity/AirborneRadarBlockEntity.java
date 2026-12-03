@@ -23,6 +23,8 @@ import com.yourname.radaraddon.radar.AirborneScanRaster;
 import com.yourname.radaraddon.radar.AirborneTrackFile;
 import com.yourname.radaraddon.radar.AirborneTrackSlot;
 import com.yourname.radaraddon.radar.AirborneTrackQuality;
+import com.yourname.radaraddon.radar.RadarObservation;
+import com.yourname.radaraddon.radar.AirborneCaptureState;
 import com.yourname.radaraddon.radar.AirborneRadarProfile;
 import com.yourname.radaraddon.radar.AirborneScanSchedule;
 import com.yourname.radaraddon.radar.AirborneRadarDiagnostics;
@@ -174,23 +176,12 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
     private final transient Map<Long, Boolean> burnByTarget = new HashMap<>();
     private transient com.yourname.radaraddon.sensor.RadarJamVerdict lastJam =
             com.yourname.radaraddon.sensor.RadarJamVerdict.NONE;
-    private final Map<Long, Integer> lockSettles = new HashMap<>();
     private double antennaAngle = 0;
     public static final double HMS_RANGE = 500.0;
     private static final double HMS_LOCK_COS = 0.9781; // ~12°
-    /** 上锁距离 = 战斗机探测距离的 90%（AESA 约 5 km、机械 PD 约 3 km，见 sensor.AirborneRf）。 */
-    public static final double AESA_LOCK_RANGE = 4500.0;
-    public static final double MECH_LOCK_RANGE = 2700.0;
-    /** 已上的锁放宽到这个倍数才因超距掉锁，免得在门限附近反复丢锁。 */
-    private static final double LOCK_HOLD_MUL = 1.15;
-    private static final double LOCK_FOV = 15.0;
-    private static final double BURN_THROUGH_FOV = 30.0;
-    private static final double BURN_THROUGH_DIST = 100.0;
-    private static final int SETTLE_DURATION = 100;
-    /** 已点名的锁：坐标短暂丢失不要立刻拆（约 10s @ 5 tick）。 */
-    private static final int POS_COAST_MISS = 40;
-    /** 超距才拆锁。 */
-    private static final int RANGE_MISS = 10;
+    /** Compatibility constants for old callers; no airborne acquisition or hold gate uses them. */
+    @Deprecated public static final double AESA_LOCK_RANGE = 4500.0;
+    @Deprecated public static final double MECH_LOCK_RANGE = 2700.0;
 
     /** 玩家设的扫描中心方位（世界方位）。锁定跟踪不改它，脱锁后扫描回到这里。 */
     private float scrScanAngle = 0.0f;
@@ -252,8 +243,14 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
     /** 本 tick 的射频块是 AESA 阵面（tick 里随 rfBlockOf 刷新）。 */
     private boolean aesaBound;
     private transient boolean rfReady;
+    private transient boolean externalReceiver;
+    private transient long externalReceiverTick = Long.MIN_VALUE, externalOwnShipId;
+    private transient int externalRevisitTicks = 20;
+    private transient Vec3 externalRadarOrigin;
     private transient boolean profileKnown;
     private transient AirborneRadarProfile radarProfile = AirborneRadarProfile.MECHANICAL_PD;
+    /** Transient instance identity prevents a replacement/unloaded receiver inheriting in-flight datalinks. */
+    private final transient long radarReceiverKey = java.util.concurrent.ThreadLocalRandom.current().nextLong(1L, Long.MAX_VALUE);
 
     public AirborneRadarBlockEntity(BlockPos pos, BlockState state) {
         super(RadarAddonMod.AIRBORNE_RADAR_ENTITY.get(), pos, state);
@@ -263,7 +260,14 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
 
     public AirborneRadarProfile getRadarProfile() { return radarProfile; }
 
-    public boolean isRfReady() { return powered && rfReady; }
+    public boolean isRfReady() {
+        if (!externalReceiver) return powered && rfReady;
+        if (!rfReady || level == null || externalReceiverTick == Long.MIN_VALUE) return false;
+        long age = level.getGameTime() - externalReceiverTick;
+        return age >= 0L && age <= Math.min(60, externalRevisitTicks + 10);
+    }
+
+    public long getRadarReceiverKey() { return radarReceiverKey; }
 
     /** Only the observation file may steer a lost RF track. External wingman pictures remain supported. */
     @Nullable
@@ -280,12 +284,31 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
         return null;
     }
 
+    /** The sole RF state returned to HUD, AI and weapon guidance. Receiver loss preserves only memory. */
+    @Nullable
+    public RadarObservation getRadarObservation(long id) {
+        long now = level != null ? level.getGameTime() : 0L;
+        RadarObservation observation = trackFile.observation(id, now);
+        if (observation == null) return null;
+        return isRfReady() && mode != AirborneMode.HMS ? observation : observation.memoryAt(now);
+    }
+
+    @Nullable
+    public RadarObservation getPrimaryRadarObservation() { return getRadarObservation(getPrimaryRadarLockId()); }
+
+    public boolean isPrimaryLockStable() {
+        RadarObservation observation = getPrimaryRadarObservation();
+        return observation != null && observation.stable();
+    }
+
     private void applyRadarProfile(AirborneRadarProfile fit) {
         if (fit == null) fit = AirborneRadarProfile.MECHANICAL_PD;
         float az = !scanVolumeConfigured ? fit.defaultAzHalf : Math.min(scanAzHalf, fit.maxAzHalf);
         float el = !scanVolumeConfigured ? fit.defaultElHalf : Math.min(scanElHalf, fit.maxElHalf);
         boolean changed = radarProfile != fit || az != scanAzHalf || el != scanElHalf;
+        if (radarProfile != fit) trackFile.loseObservations();
         radarProfile = fit;
+        trackFile.setCapturePolicy(fit.captureSamples, fit.captureMinTicks);
         profileKnown = true;
         scanAzHalf = az;
         scanElHalf = el;
@@ -336,6 +359,13 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
     }
 
     public void setAntennaBind(@Nullable BlockPos dish, boolean exclusive) {
+        if (!java.util.Objects.equals(this.boundAnt, dish)) {
+            trackFile.clear();
+            searchResults.clear();
+            burnByTarget.clear();
+            rfReady = false;
+            if (level instanceof ServerLevel sl) unlockAll(sl);
+        }
         this.boundAnt = dish == null ? null : dish.immutable();
         this.antennaExclusive = dish != null && exclusive;
         setChanged();
@@ -347,7 +377,7 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
             return;
         }
         long sid = ScanContext.ownShipId(sl, worldPosition);
-        DataLinkRegistry.register(sl, worldPosition, EoHeadAimRules.radiated(lockedShipIds, eoLockId), java.util.Set.of(),
+        DataLinkRegistry.register(sl, worldPosition, stableRadarLocks(), java.util.Set.of(),
                 DataLinkRegistry.Kind.AIRBORNE, sid, effectiveCallsign(),
                 com.yourname.radaraddon.IffRegistry.get(sl, sid));
     }
@@ -425,7 +455,8 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
     public List<Long> getRadarLockedShipIds() { return EoHeadAimRules.radiated(lockedShipIds, eoLockId); }
     /** Confirmed RF lock only, after its acquisition interval. EO and candidates are separate. */
     public boolean hasSettledRadarLock(long shipId) {
-        return lockedShipIds.contains(shipId) && lockSettles.getOrDefault(shipId,0)<=0;
+        RadarObservation observation = getRadarObservation(shipId);
+        return lockedShipIds.contains(shipId) && observation != null && observation.stable();
     }
     public long getPrimaryRadarLockId() { return lockedShipIds.isEmpty() ? 0L : lockedShipIds.get(0); }
     public boolean isEoAim() { return eoAim; }
@@ -458,18 +489,8 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
     }
 
     public boolean isBurnThroughActive() {
-        if (lockedShipIds.isEmpty() || !(level instanceof ServerLevel sl)) return false;
-        Vec3 radarPos = VsShipCache.getRadarWorldPos(sl, worldPosition);
-        for (long id : lockedShipIds) {
-            var opt = VsShipCache.get(sl, id);
-            if (opt.isPresent()) {
-                double d = opt.get().pos().distanceTo(radarPos);
-                if (com.yourname.radaraddon.ew.EwBurnThrough.epGst(d, 0, com.yourname.radaraddon.ew.EwBurnThrough.man39(opt.get().vel())) < 0.28f) {
-                    return true;
-                }
-            }
-        }
-        return false;
+        long id = getPrimaryRadarLockId();
+        return id != 0L && hasSettledRadarLock(id) && burnByTarget.getOrDefault(id, false);
     }
 
     public static void tick(Level level, BlockPos pos, BlockState state, AirborneRadarBlockEntity e) {
@@ -511,7 +532,7 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
             e.trackDwell = false;
             com.yourname.radaraddon.guidance.RadiatingEmitterIndex.remove(sl, pos);
             DataLinkRegistry.unregister(sl, pos);
-            if (!e.lockedShipIds.isEmpty()) e.unlockAll(sl);
+            if (e.mode != AirborneMode.HMS && !e.lockedShipIds.isEmpty()) e.unlockAll(sl);
             e.driveAntenna(sl);
             e.advanceTrackPicture(sl);
             if (e.tickCounter % 20 == 0) {
@@ -522,6 +543,7 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
             }
             if (e.tickCounter % 40 == 0) e.refreshLinkedLaserPod(sl);
             e.scanCue.reset();
+            if (e.mode == AirborneMode.HMS && !e.lockedShipIds.isEmpty() && e.tickCounter % 5 == 0) e.updateTracking(sl, pos);
             if (e.tickCounter % 5 == 0) e.tickEoLock(sl);
             if (e.tickCounter % 20 == 0) e.maybeSyncToClients(sl, e.tickCounter % 40 == 0);
             if (e.tickCounter % 20 == 0) e.cleanupHeadTrack(sl);
@@ -536,14 +558,14 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
             e.degradeTracks(sl.getGameTime());
         }
         if (com.yourname.radaraddon.sensor.RadarJamRules.lockState(e.getLastJam())
-                == com.yourname.radaraddon.sensor.JamLockState.BLIND && !e.lockedShipIds.isEmpty()) {
+                == com.yourname.radaraddon.sensor.JamLockState.BLIND && e.mode != AirborneMode.HMS && !e.lockedShipIds.isEmpty()) {
             e.unlockAll(sl);
         }
         if (e.rfReady) {
             com.yourname.radaraddon.guidance.RadiatingEmitterIndex.upsert(sl, pos, sid,
                     com.yourname.radaraddon.guidance.RadiatingEmitterKind.AIRBORNE, true, rf);
         } else {
-            if (!e.lockedShipIds.isEmpty()) e.unlockAll(sl);
+            if (e.mode != AirborneMode.HMS && !e.lockedShipIds.isEmpty()) e.unlockAll(sl);
             e.scanCue.reset();
             e.volAzWorld = Float.NaN;
             e.trackDwell = false;
@@ -611,10 +633,12 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
 
     private void performScan(ServerLevel level, BlockPos pos) {
         if (!powered) return;
+        externalReceiver = false;
         ScanContext base = ScanContext.forAirborne(this, level, pos);
+        trackFile.setSourceKey(base.measurementKey);
+        trackFile.setCapturePolicy(radarProfile.captureSamples, radarProfile.captureMinTicks);
         lastScanHeading = (float) base.headingDeg;
         Vec3 radarPos = base.origin;
-        long myShipId = base.ownShipId;
         if (!base.dishBound || !base.feedOk) {
             if (rfReady) trackFile.loseObservations();
             rfReady = false;
@@ -626,84 +650,102 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
             return;
         }
         long now = level.getGameTime();
-        rfReady = base.dishBound && base.feedOk;
+        rfReady = true;
         int frameTicks = AirborneScanRaster.frameTicks(scanAzHalf, scanElHalf, radarProfile.dwellTicks);
         trackFile.setRevisitTicks(interleavedSearch()
                 ? AirborneScanSchedule.mixedFrameTicks(frameTicks, radarProfile.dwellTicks) : frameTicks);
-        // AR-1: TWS / SCR look only into this dwell's raster cell; STT keeps its stare on the lock.
         ScanContext ctx = mode == AirborneMode.STT ? base : rasterContext(level, base, now);
-        List<AirborneRadarTarget> fresh = new ArrayList<>();
-
-        boolean usedCore = false;
+        com.yourname.radaraddon.sensor.RadarFrame raw = null;
         if (com.yourname.radaraddon.sensor.SensorCore.enabled()) {
             try {
                 var frames = com.yourname.radaraddon.radar.SensorScanOps.fillAirborneDwell(this, level, ctx);
-                if (frames != null) {
-                    var raw = frames[0];
-                    lastJam = raw.jam != null ? raw.jam : com.yourname.radaraddon.sensor.RadarJamVerdict.NONE;
-                    fresh.addAll(com.yourname.radaraddon.radar.SensorScanOps.toAirborne(raw, radarPos, lastJam));
-                    usedCore = true;
-                }
+                if (frames != null) raw = frames[0];
             } catch (Throwable t) {
-                RadarAddonMod.LOGGER.warn("[sensor] airborne core failed, legacy scan", t);
+                RadarAddonMod.LOGGER.warn("[sensor] airborne measurement failed; retaining observation memory", t);
             }
         }
-
-        if (!usedCore) {
+        if (raw == null) {
             lastSensorFrame = null;
-            boolean jammed = com.yourname.radaraddon.sensor.RadarJamRules.suppressed(getLastJam());
-            for (VsShipCache.CachedShip ship : VsShipCache.queryAround(level, radarPos, ctx.maxRange, Double.NEGATIVE_INFINITY)) {
-                long id = ship.id();
-                if (id <= 0 || ctx.isOwn(id)) continue;
-                if (!radarAccepts(level, id)) continue; // AIR-GND-1
-                Vec3 shipPos = ship.predictedPos(now);
-                if (!ctx.targetVisible(shipPos)) continue;
-                if (!ctx.inSector(shipPos)) continue;
-                if (!ctx.rfDetect(shipPos)) continue;
-
-                double dist = shipPos.distanceTo(radarPos);
-                fresh.add(new AirborneRadarTarget(id, shipPos, ship.vel() != null ? ship.vel() : Vec3.ZERO, dist, jammed,
-                        isIffFriend(level, myShipId, id)));
-            }
-
-            for (var g : com.yourname.radaraddon.carrier.GhostAircraftRegistry.inRange(level, radarPos, ctx.maxRange)) {
-                if (ctx.isOwn(g.hostShipId())) continue;
-                if (!ctx.targetVisible(g.pos())) continue;
-                if (!ctx.inSector(g.pos())) continue;
-                if (!ctx.rfDetect(g.pos())) continue;
-                double dist = g.pos().distanceTo(radarPos);
-                fresh.add(new AirborneRadarTarget(g.id(), g.pos(), g.vel(), dist, jammed,
-                        isIffFriend(level, myShipId, g.hostShipId())));
-            }
-        }
-        long primary = lockedShipIds.isEmpty() ? 0L : lockedShipIds.get(0);
-        for (AirborneRadarTarget t : fresh) {
-            if (t == null || t.shipId() == 0L || t.pos() == null) continue;
-            Vec3 v = t.vel() != null ? t.vel() : Vec3.ZERO;
-            boolean suppressed = t.jammed() || decoyHoldUntil.getOrDefault(t.shipId(), 0L) > now;
-            trackFile.observe(t.shipId(), t.pos().x, t.pos().y, t.pos().z, v.x, v.y, v.z,
-                    now, suppressed, t.iffFriend(), t.quality());
-            // Keep the existing list/lock acceptance threshold. Weak returns still do not renew memory TTL.
-            if (t.shipId() == primary && !suppressed && trackFile.get(t.shipId()) != null) lockPainted = true;
-            if (!t.iffFriend() && !suppressed) paintSerial++;
+            trackFile.loseObservations();
+        } else {
+            acceptMeasuredFrame(raw, radarPos, now);
         }
         trackFile.prune(now);
         rebuildSearchResults(radarPos, now);
         refreshIffFriends(level, base);
-        com.yourname.radaraddon.radar.SensorScanOps.ensureSuppressedContact(searchResults, radarPos, getLastJam());
+        publishLocks(level);
         AirborneRadarDiagnostics.afterScan(this, level);
+        setChanged();
+    }
+
+    private void acceptMeasuredFrame(com.yourname.radaraddon.sensor.RadarFrame raw, Vec3 radarPos, long now) {
+            lastJam = raw.jam != null ? raw.jam : com.yourname.radaraddon.sensor.RadarJamVerdict.NONE;
+            long primary = getPrimaryRadarLockId();
+            for (AirborneRadarTarget t : com.yourname.radaraddon.radar.SensorScanOps.toAirborne(raw, radarPos, lastJam)) {
+                if (t == null || t.shipId() == 0L || t.pos() == null || t.measurementTick == Long.MIN_VALUE
+                        || t.measurementTick > now || now - t.measurementTick > 5L) continue;
+                Vec3 v = t.vel() != null ? t.vel() : Vec3.ZERO;
+                boolean suppressed = t.jammed() || decoyHoldUntil.getOrDefault(t.shipId(), 0L) > now;
+                boolean reliable = trackFile.observe(t.shipId(), t.pos().x, t.pos().y, t.pos().z, v.x, v.y, v.z,
+                        t.measurementTick, suppressed, t.iffFriend(), t.quality(), t.echoMargin,
+                        t.positionErrorMeters(), t.velocityErrorMps());
+                RadarObservation observation = trackFile.observation(t.shipId(), now);
+                var span = raw.spanOf(t.shipId());
+                burnByTarget.put(t.shipId(), observation != null && observation.stable()
+                        && span != null && span.jamNoise > 0.0 && span.burnRecovered);
+                if (t.shipId() == primary && reliable) lockPainted = true;
+                if (!t.iffFriend() && !suppressed) paintSerial++;
+            }
+    }
+
+    /** Assembly receivers publish raw measurements, never a supplied true-position contact list. */
+    public void ingestExternalRadarFrame(com.yourname.radaraddon.sensor.RadarFrame raw, ScanContext ctx,
+                                          AirborneRadarProfile fit, long requestedId, int revisitTicks,
+                                          boolean operational) {
+        if (!(level instanceof ServerLevel sl)) return;
+        long now = sl.getGameTime();
+        externalReceiver = true;
+        externalReceiverTick = now;
+        externalRevisitTicks = Math.max(1, Math.min(120, revisitTicks));
+        if (ctx != null) {
+            externalOwnShipId = ctx.ownShipId;
+            externalRadarOrigin = ctx.origin;
+            trackFile.setSourceKey(ctx.measurementKey);
+        }
+        if (fit != null) applyRadarProfile(fit);
+        trackFile.setRevisitTicks(externalRevisitTicks);
+        trackFile.setCapturePolicy(radarProfile.captureSamples, radarProfile.captureMinTicks);
+        rfReady = operational && ctx != null && ctx.dishBound && ctx.feedOk && raw != null;
+        lastSensorFrame = rfReady ? raw : null;
+        if (rfReady) acceptMeasuredFrame(raw, ctx.origin, now);
+        else trackFile.loseObservations();
+        trackFile.prune(now);
+        forceLockId(requestedId);
+        if (externalRadarOrigin != null) rebuildSearchResults(externalRadarOrigin, now);
+        candidateShipIds.clear();
+        for (AirborneRadarTarget target : searchResults) {
+            if (target.shipId() != 0L && !target.iffFriend()
+                    && !isIffFriend(sl, externalOwnShipId, target.shipId())) candidateShipIds.add(target.shipId());
+            if (candidateShipIds.size() >= getMaxCandidates()) break;
+        }
+        // No Registry/DataLink entry at a contraption-local BlockPos. Actual query pulses carry illumination.
         setChanged();
     }
 
     /** 雷达画面 = 航迹档：刚照到的是实点，没再照到的按速度外推并带记忆龄（HUD 渐隐）。 */
     private void rebuildSearchResults(Vec3 radarPos, long now) {
         searchResults.clear();
-        for (AirborneTrackSlot s : trackFile.slots()) {
-            double[] p = AirborneTrackFile.extrapolate(s, now);
-            Vec3 at = new Vec3(p[0], p[1], p[2]);
-            searchResults.add(new AirborneRadarTarget(s.id, at, new Vec3(s.vx, s.vy, s.vz), at.distanceTo(radarPos),
-                    s.jammed, s.friend, trackFile.age(s.id, now),
-                    AirborneTrackQuality.confidence(s, now), AirborneTrackQuality.state(s, now)));
+        for (AirborneTrackSlot slot : trackFile.slots()) {
+            RadarObservation observation = trackFile.observation(slot.id, now);
+            if (observation != null && (!isRfReady() || mode == AirborneMode.HMS)) observation = observation.memoryAt(now);
+            if (observation == null || !observation.usable()) continue;
+            Vec3 at = new Vec3(observation.x, observation.y, observation.z);
+            Vec3 velocity = new Vec3(observation.vx, observation.vy, observation.vz);
+            searchResults.add(new AirborneRadarTarget(slot.id, at, velocity, at.distanceTo(radarPos),
+                    observation.jammed, observation.friend, observation.ageTicks, observation.quality,
+                    AirborneTrackQuality.state(slot, now), observation.captureState, observation.captureProgress,
+                    observation.positionErrorMeters, observation.velocityErrorMps, observation.echoMargin,
+                    observation.measurementTick));
         }
     }
 
@@ -820,12 +862,11 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
             return;
         }
         long now = sl.getGameTime();
-        boolean painted = lockPainted || passiveTrack(sl, id);
+        boolean painted = lockPainted;
         lockPainted = false;
         Vec3 tp = null;
         double[] ex = trackFile.extrapolate(id, now);
         if (ex != null) tp = new Vec3(ex[0], ex[1], ex[2]);
-        else if (passiveTrack(sl, id)) tp = getTargetWorldPos(sl, id);
         Vec3 origin = airborneOrigin(sl);
         float az = Float.NaN;
         float el = Float.NaN;
@@ -838,11 +879,6 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
             unlock(id, sl);
         }
         if (!scanAuto) scanCue.hold();
-    }
-
-    /** 被动/虚拟航迹（标定的辐射源）没有回波可照，不按“没照到”拆锁。 */
-    private boolean passiveTrack(ServerLevel sl, long id) {
-        return VsShipCache.get(sl, id).isEmpty() && VirtualTargetRegistry.get(sl, id).isPresent();
     }
 
     // === AR-1 光电头瞄 ===
@@ -1110,6 +1146,10 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
 
     /** 还有目标船或坐标锁才算在指引。脱锁清掉 target_ship 之后返回 null。 */
     private static Vec3 resolveAim(ServerLevel level, Entity ent, long aim) {
+        if (com.yourname.radaraddon.guidance.RadarGuidanceLink.managed(ent)) {
+            return com.yourname.radaraddon.guidance.RadarGuidanceLink.position(
+                    com.yourname.radaraddon.guidance.RadarGuidanceLink.effective(level, ent, aim));
+        }
         if (aim != 0L && level != null) {
             var ship = VsShipCache.get(level, aim);
             if (ship.isPresent() && ship.get().pos() != null) {
@@ -1128,6 +1168,12 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
     }
 
     private static boolean seekerActive(ServerLevel level, Entity ent, long aim) {
+        if (com.yourname.radaraddon.guidance.RadarGuidanceLink.managed(ent)) {
+            if (level == null) return false;
+            var runtime = com.yourname.radaraddon.guidance.MissileSeekerRuntime.get(ent.getUUID());
+            var observed = runtime.seekerTracks.observation(aim, level.getGameTime());
+            return runtime.seekerActive && observed != null && observed.stable();
+        }
         if (aim == 0L || level == null) return false;
         var ship = VsShipCache.get(level, aim);
         if (ship.isEmpty() || ship.get().pos() == null) return false;
@@ -1144,168 +1190,43 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
     private void updateTracking(ServerLevel level, BlockPos pos) {
         ScanContext ctx = ScanContext.forAirborne(this, level, pos);
         Vec3 radarPos = ctx.origin;
-        Iterator<Long> it = lockedShipIds.iterator();
         boolean changed = false;
-
+        Iterator<Long> it = lockedShipIds.iterator();
         while (it.hasNext()) {
             long shipId = it.next();
-            if (!radarAccepts(level, shipId)) {
-                // AIR-GND-1: AAM selected and the target landed / is a ground or surface unit (ARM emitter sources are kept).
-                removeLockInternal(shipId);
-                it.remove();
-                changed = true;
-                publishLocks(level);
-                continue;
-            }
-            if (ctx.isOwn(shipId) || isIffFriend(level, ctx.ownShipId, shipId)) {
-                // AR-2: a locked ship that is (now) a friend — codes changed, or it joined the TAOV side — drops.
-                removeLockInternal(shipId);
-                it.remove();
-                changed = true;
-                publishLocks(level);
-                continue;
-            }
-            Vec3 targetPos = null;
-            Vec3 targetVel = Vec3.ZERO;
-
-            var realOpt = VsShipCache.get(level, shipId);
-            if (realOpt.isPresent()) {
-                targetPos = realOpt.get().predictedPos(level.getGameTime());
-                targetVel = realOpt.get().vel() != null ? realOpt.get().vel() : Vec3.ZERO;
-            } else {
-                var virOpt = VirtualTargetRegistry.get(level, shipId);
-                if (virOpt.isPresent()) targetPos = virOpt.get().worldPos();
-                else {
-                    var ghostOpt = com.yourname.radaraddon.carrier.GhostAircraftRegistry.get(level, shipId);
-                    if (ghostOpt.isPresent()) {
-                        targetPos = ghostOpt.get().pos();
-                        targetVel = ghostOpt.get().vel();
-                    }
-                }
-            }
-
-            if (targetPos != null && realOpt.isPresent()) {
-                Vec3 decoy = com.yourname.radaraddon.ew.EwPodIndex.decoyAim(
-                        level, shipId, radarPos, targetPos, targetVel);
-                if (decoy != null) targetPos = decoy;
-            }
-
-            if (targetPos == null) {
-                for (AirborneRadarTarget shown : searchResults) {
-                    if (shown == null || shown.shipId() != shipId || shown.pos() == null) continue;
-                    targetPos = shown.pos();
-                    targetVel = shown.vel() != null ? shown.vel() : Vec3.ZERO;
-                    break;
-                }
-            }
-
-            if (targetPos == null && VS2ReflectionHelper.isVS2Present()) {
-                Object live = VS2ReflectionHelper.getShipById(level, shipId);
-                if (live != null) {
-                    targetPos = VS2ReflectionHelper.getShipPosFromShipyard(live);
-                    if (targetPos == null) targetPos = VS2ReflectionHelper.getShipPos(live);
-                }
-            }
-
-            if (targetPos == null) {
-                int miss = missCounts.getOrDefault(shipId, 0) + 1;
-                missCounts.put(shipId, miss);
-                if (miss >= POS_COAST_MISS) {
-                    boolean wasPrimary = !lockedShipIds.isEmpty() && lockedShipIds.get(0) == shipId;
-                    removeLockInternal(shipId);
-                    it.remove(); changed = true;
-                    publishLocks(level);
-                }
-                continue;
-            }
-
-            if (DecoyBreakLock.tryBreakRadar(level, targetPos, 5)) {
-                decoyBreak(shipId, level.getGameTime());
-                removeLockInternal(shipId);
-                it.remove();
-                changed = true;
-                publishLocks(level);
-                continue;
-            }
-
-            Vec3 toTarget = targetPos.subtract(radarPos);
-            double dist = toTarget.length();
-
+            boolean remove = !radarAccepts(level, shipId) || ctx.isOwn(shipId)
+                    || isIffFriend(level, ctx.ownShipId, shipId);
             if (mode == AirborneMode.HMS) {
-                Vec3 origin = hmsOrigin(level, radarPos);
-                if (targetPos.distanceTo(origin) > HMS_RANGE) {
-                    removeLockInternal(shipId);
-                    it.remove();
-                    changed = true;
-                    publishLocks(level);
-                } else {
-                    missCounts.put(shipId, 0);
+                Vec3 target = getTargetWorldPos(level, shipId);
+                remove |= target == null || target.distanceTo(hmsOrigin(level, radarPos)) > HMS_RANGE;
+            } else {
+                RadarObservation observation = getRadarObservation(shipId);
+                remove |= observation == null || !observation.usable();
+                if (!remove && observation != null) {
+                    Vec3 estimated = new Vec3(observation.x, observation.y, observation.z);
+                    if (DecoyBreakLock.tryBreakRadar(level, estimated, 5)) {
+                        decoyBreak(shipId, level.getGameTime());
+                    }
+                    // Losing quality withdraws illumination/launch authority immediately; bounded memory may reacquire.
+                    if (!observation.stable()) burnByTarget.put(shipId, false);
                 }
-                continue;
             }
-
-            double maxRange = lockRange() * LOCK_HOLD_MUL;
-
-            // 已点名的锁不走 kernelSees/射频遮挡拆锁：SCAN 波束扫走、TWS 瞬时漏回波
-            // 大约 2.5–5s 就会 miss≥10。1.5.0beta 起点名锁只认超距/干扰/诱饵。
-            if (dist > maxRange || !ctx.targetVisible(targetPos)) {
-                int miss = missCounts.getOrDefault(shipId, 0) + 1;
-                missCounts.put(shipId, miss);
-                if (miss < RANGE_MISS) continue;
-                boolean wasPrimary = !lockedShipIds.isEmpty() && lockedShipIds.get(0) == shipId;
+            if (remove) {
                 removeLockInternal(shipId);
-                it.remove(); changed = true;
-                publishLocks(level);
-                continue;
+                it.remove();
+                changed = true;
             }
-
-            boolean targetBurn = com.yourname.radaraddon.ew.EwBurnThrough.lockBurn(radarPos, targetPos, targetVel);
-            burnByTarget.put(shipId, targetBurn);
-            com.yourname.radaraddon.sensor.JamLockState jamState =
-                    com.yourname.radaraddon.sensor.RadarJamRules.lockState(lastJam);
-            if (jamState == com.yourname.radaraddon.sensor.JamLockState.BEAM) {
-                int miss = missCounts.getOrDefault(shipId, 0) + 1;
-                missCounts.put(shipId, miss);
-                if (miss >= 12) {
-                    boolean wasPrimary = !lockedShipIds.isEmpty() && lockedShipIds.get(0) == shipId;
-                    removeLockInternal(shipId);
-                    it.remove(); changed = true;
-                    publishLocks(level);
-                }
-                continue;
-            }
-
-            if (jamState == com.yourname.radaraddon.sensor.JamLockState.DOME) {
-                int miss = missCounts.getOrDefault(shipId, 0) + (targetBurn ? 1 : 2);
-                missCounts.put(shipId, miss);
-                if (miss >= 12) {
-                    boolean wasPrimary = !lockedShipIds.isEmpty() && lockedShipIds.get(0) == shipId;
-                    removeLockInternal(shipId);
-                    it.remove(); changed = true;
-                    publishLocks(level);
-                }
-                continue;
-            }
-
-            int settle = lockSettles.getOrDefault(shipId, 0);
-            if (settle > 0) {
-                lockSettles.put(shipId, settle - 1);
-                continue;
-            }
-
-            missCounts.put(shipId, 0);
         }
-
         if (!lockedShipIds.isEmpty()) {
             Vec3 observed = getObservedTargetPosition(lockedShipIds.get(0));
             if (observed != null) {
-                Vec3 toTarget = observed.subtract(radarPos);
-                double targetBearing = Math.toDegrees(Math.atan2(toTarget.z, toTarget.x));
-                double diff = normalizeAngle(targetBearing - antennaAngle);
+                Vec3 to = observed.subtract(radarPos);
+                double bearing = Math.toDegrees(Math.atan2(to.z, to.x));
+                double diff = normalizeAngle(bearing - antennaAngle);
                 antennaAngle += Math.signum(diff) * Math.min(Math.abs(diff), 5.0);
             }
         }
-
+        publishLocks(level);
         if (changed) {
             setChanged();
             syncToClients(level);
@@ -1314,7 +1235,7 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
 
     private void removeLockInternal(long shipId) {
         missCounts.remove(shipId);
-        lockSettles.remove(shipId);
+        trackFile.releaseCapture(shipId);
         burnByTarget.remove(shipId);
     }
 
@@ -1323,7 +1244,9 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
     }
 
     private void refreshJam(ServerLevel level, BlockPos pos) {
+        externalReceiver = false;
         ScanContext ctx = ScanContext.forAirborne(this, level, pos);
+        trackFile.setSourceKey(ctx.measurementKey);
         boolean ready = ctx.dishBound && ctx.feedOk;
         if (rfReady && !ready) trackFile.loseObservations();
         rfReady = ready;
@@ -1343,8 +1266,11 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
         return aesaBound;
     }
 
+    /** Computational window for compatibility callers; never authorizes acquisition. */
     public double lockRange() {
-        return radarProfile.lockRange;
+        return level instanceof ServerLevel sl
+                ? com.yourname.radaraddon.radar.RadarQueryWindow.forReceiver(sl, airborneOrigin(sl), 10_000.0)
+                : 40_000.0;
     }
 
     // === TWS?????????????????===
@@ -1431,12 +1357,10 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
         return lockedShipIds.contains(id);
     }
 
-    /** Real ships only (virtual / ghost tracks come from the search picture): within the radar's lock range. */
+    /** A visible measured contact can be requested; only subsequent observations grant stable capture. */
     private boolean inLockRange(ServerLevel level, long shipId) {
-        var ship = VsShipCache.get(level, shipId);
-        if (ship.isEmpty()) return true;
-        double reach = lockRange();
-        return ship.get().predictedPos(level.getGameTime()).distanceToSqr(airborneOrigin(level)) <= reach * reach;
+        RadarObservation observation = getRadarObservation(shipId);
+        return isRfReady() && observation != null && observation.usable() && !observation.friend;
     }
 
     /** HUD 黄框表：只换候选，已锁绿框不动。 */
@@ -1457,10 +1381,7 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
         syncToClients(level);
     }
 
-    /**
-     * 1.5.0beta：天线在雷达自己的世界上就上锁，没有世界坐标也上锁。
-     * 不再用射频遮挡把已经点名的目标挡掉。
-     */
+    /** Request capture of a measured contact, including bounded memory used for reacquisition. */
     public void lock(long shipId, ServerLevel level) {
         lock(shipId, level, null);
     }
@@ -1468,21 +1389,8 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
     public void lock(long shipId, ServerLevel level, Player actor) {
         if (shipId == 0L) return;
         ServerLevel home = this.level instanceof ServerLevel sl ? sl : level;
-        if (home == null) return;
-        Vec3 tp = getTargetWorldPos(home, shipId);
-        if (tp != null && tp.distanceTo(airborneOrigin(home)) > lockRange()) return;
-        if (AntennaIndex.rfBlockOf(home, this.worldPosition) != null) {
-            // Still within lock range (user 10-21: one VS ship re-locked at any distance; the track loop then
-            // dropped it after RANGE_MISS and the next press locked it again).
-            if (inLockRange(home, shipId)) applyLock(shipId, home, actor, true);
-            return;
-        }
-        for (AirborneRadarTarget t : searchResults) {
-            if (t != null && t.shipId() == shipId) {
-                applyLock(shipId, home, actor, true);
-                return;
-            }
-        }
+        if (home == null || !inLockRange(home, shipId)) return;
+        applyLock(shipId, home, actor, true);
     }
 
     /** 头瞄 HMS：不走雷达探测/天线，500 格内准星锥即可锁。 */
@@ -1501,7 +1409,7 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
     }
 
     private void applyLock(long shipId, ServerLevel level) {
-        applyLock(shipId, level, null);
+        applyLock(shipId, level, null, true);
     }
 
     private void applyLock(long shipId, ServerLevel level, Player actor) {
@@ -1527,20 +1435,16 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
             }
             return;
         }
-        if (com.yourname.radaraddon.ew.AiGroundEwIndex.tryJamLock(level, own, shipId, actor)) {
-            return;
-        }
-        if (radarGate) {
-            refreshJam(level, worldPosition);
-            if (com.yourname.radaraddon.sensor.RadarJamRules.suppressed(getLastJam())) return;
-        }
+        if (radarGate && (!inLockRange(level, shipId)
+                || !trackFile.requestCapture(shipId, level.getGameTime()))) return;
+        if (radarGate) com.yourname.radaraddon.ew.AiGroundEwIndex.activateNoiseForLock(level, own, shipId);
         for (long id : new ArrayList<>(lockedShipIds)) {
             if (id != shipId) unlock(id, level);
         }
         if (!lockedShipIds.contains(shipId)) {
             lockedShipIds.add(shipId);
             missCounts.put(shipId, 0);
-            lockSettles.put(shipId, SETTLE_DURATION);
+            burnByTarget.put(shipId, false);
             // One primary target: a radar lock replaces the EO head-aim lock.
             if (eoLockId != 0L) withdrawEoSupport(level);
             eoLockId = 0L;
@@ -1582,16 +1486,8 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
 
     // === ??????????????===
     private double getShipDistance(ServerLevel level, long shipId) {
-        Vec3 radarPos = VsShipCache.getRadarWorldPos(level, this.worldPosition);
-        var opt = VsShipCache.get(level, shipId);
-        if (opt.isPresent()) return opt.get().pos().distanceTo(radarPos);
-        var virOpt = VirtualTargetRegistry.get(level, shipId);
-        if (virOpt.isPresent()) return virOpt.get().worldPos().distanceTo(radarPos);
-        var ghostOpt = com.yourname.radaraddon.carrier.GhostAircraftRegistry.get(level, shipId);
-        if (ghostOpt.isPresent()) return ghostOpt.get().pos().distanceTo(radarPos);
-        var wm = com.yourname.radaraddon.radar.RadarContactResolve.pos(level, shipId);
-        if (wm != null) return wm.distanceTo(radarPos);
-        return -1.0;
+        Vec3 observed = getObservedTargetPosition(shipId);
+        return observed != null ? observed.distanceTo(airborneOrigin(level)) : -1.0;
     }
 
     private Vec3 getTargetWorldPos(ServerLevel level, long shipId) {
@@ -1634,12 +1530,8 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
         if (!airGate() || com.yourname.radaraddon.radar.AirTargetCheck.isAir(level, targetId)) {
             lock(targetId, level); // pre-AIR-GND-1 path
         } else {
-            // AAM selected: a ground / ship emitter is not in the air picture that lock() checks; lock it directly, inside the
-            // same lock range (the IFF / own / jam gates of applyLock still apply).
-            Vec3 srcPos = getTargetWorldPos(level, targetId);
-            if (srcPos != null && srcPos.distanceTo(airborneOrigin(level)) <= lockRange()) {
-                applyLock(targetId, level, null, true);
-            }
+            // An ESM bearing alone is not a measured RF track. A known active echo may request capture.
+            if (inLockRange(level, targetId)) applyLock(targetId, level, null, true);
         }
 
         publishLink(level);
@@ -1660,6 +1552,13 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
         AirborneMode oldMode = this.mode;
         this.mode = mode;
         int maxSize = 1;
+
+        // A mode switch is not a head-aim observation, nor an RF reacquisition.
+        if (oldMode == AirborneMode.HMS || mode == AirborneMode.HMS) {
+            for (long id : lockedShipIds) removeLockInternal(id);
+            lockedShipIds.clear();
+            scanCue.reset();
+        }
 
         if (mode == AirborneMode.HMS) {
             searchResults.clear();
@@ -1690,13 +1589,21 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
         broadcastBlock(level);
     }
     /** 雷达登记只放会照射目标的雷达锁；光电头瞄锁不进（不触发对方 RWR）。 */
-    private void publishLocks(ServerLevel level) {
-        List<Long> radiated = EoHeadAimRules.radiated(lockedShipIds, eoLockId);
-        if (radiated.isEmpty()) {
-            RadarRegistry.unregisterTracking(level, worldPosition);
-        } else {
-            RadarRegistry.syncLocks(level, worldPosition, radiated, radiated.get(0));
+    private List<Long> stableRadarLocks() {
+        List<Long> stable = new ArrayList<>();
+        if (mode != AirborneMode.HMS) {
+            for (long id : EoHeadAimRules.radiated(lockedShipIds, eoLockId)) {
+                if (hasSettledRadarLock(id)) stable.add(id);
+            }
         }
+        return stable;
+    }
+
+    private void publishLocks(ServerLevel level) {
+        if (externalReceiver) return;
+        List<Long> radiated = stableRadarLocks();
+        if (radiated.isEmpty()) RadarRegistry.unregisterTracking(level, worldPosition);
+        else RadarRegistry.syncLocks(level, worldPosition, radiated, radiated.get(0));
     }
 
     public void setScrScanAngle(float angle, ServerLevel level) {
@@ -1817,7 +1724,7 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
         );
         if (effect == null) return;
 
-        for (long shipId : EoHeadAimRules.radiated(lockedShipIds, eoLockId)) {
+        for (long shipId : stableRadarLocks()) {
             long myId = getMyShipId(level, worldPosition);
             if (myId != 0L && IffRegistry.isFriend(level, myId, shipId)) continue;
             VsShipCache.get(level, shipId).ifPresent(ship -> {
@@ -1868,6 +1775,8 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
             if (t != null && !t.iffFriend()) {
                 h = 31 * h + t.memoryAge() / 5;
                 h = 31 * h + t.trackState();
+                h = 31 * h + t.captureState();
+                h = 31 * h + Math.round(t.captureProgress() * 20f);
                 h = 31 * h + Math.round(t.quality() * 20f);
             }
         }
@@ -2096,7 +2005,15 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
         double dist = 0;
         boolean burnThrough = false;
         long primaryLocked = getPrimaryLockedShipId();
-        if (primaryLocked != 0) {
+        if (primaryLocked != 0 && primaryLocked != eoLockId && mode != AirborneMode.HMS) {
+            RadarObservation observation = getRadarObservation(primaryLocked);
+            if (observation != null && observation.usable()) {
+                tPos = new Vec3(observation.x, observation.y, observation.z);
+                tVel = new Vec3(observation.vx, observation.vy, observation.vz);
+                dist = tPos.distanceTo(radarPos);
+                burnThrough = observation.stable() && burnByTarget.getOrDefault(primaryLocked, false);
+            }
+        } else if (primaryLocked != 0) {
             var opt = VsShipCache.get(level, primaryLocked);
             if (opt.isPresent()) {
                 tPos = opt.get().pos();
@@ -2135,6 +2052,7 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
     }
 
     private Vec3 airborneOrigin(ServerLevel level) {
+        if (externalReceiver && externalRadarOrigin != null) return externalRadarOrigin;
         AesaArrayBlockEntity aesa = AntennaIndex.findAesaForConsole(level, worldPosition);
         return aesa != null ? aesa.worldCenter() : VsShipCache.getRadarWorldPos(level, worldPosition);
     }
@@ -2173,10 +2091,7 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
             for (AirborneRadarTarget t : targets) {
                 if (t == null || t.shipId() != primaryLocked || t.pos() == null) continue;
                 tPos = t.pos();
-                double rate = t.memoryAge() <= AirborneTrackQuality.COAST_FAST_TICKS ? 1.0
-                        : Math.max(0.0, (AirborneTrackQuality.COAST_STOP_TICKS - t.memoryAge())
-                        / (double) (AirborneTrackQuality.COAST_STOP_TICKS - AirborneTrackQuality.COAST_FAST_TICKS));
-                tVel = t.vel() != null ? t.vel().scale(rate) : Vec3.ZERO;
+                tVel = t.vel() != null ? t.vel() : Vec3.ZERO;
                 dist = tPos.distanceTo(radarPos);
                 break;
             }
@@ -2208,7 +2123,7 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
                 raster ? volAzWorld : Float.NaN, volElWorld, volAzHalfEff, volElHalfEff,
                 scanAzHalf, scanElHalf, rasterStagger(), raster && trackDwell, eoAim, eoLockId,
                 this.level instanceof ServerLevel own ? ownIff(own, ScanContext.ownShipId(own, worldPosition)) : iffCode,
-                profileKnown ? radarProfile.id : 0, isRfReady(), raster && interleavedSearch(), userAzWorld, userElWorld);
+                profileKnown ? radarProfile.id : 0, isRfReady(), raster && interleavedSearch(), userAzWorld, userElWorld, 0f);
         return pkt;
     }
 
@@ -2349,7 +2264,15 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
         double dist = 0;
         boolean burnThrough = false;
         long primaryLocked = getPrimaryLockedShipId();
-        if (primaryLocked != 0) {
+        if (primaryLocked != 0 && primaryLocked != eoLockId && mode != AirborneMode.HMS) {
+            RadarObservation observation = getRadarObservation(primaryLocked);
+            if (observation != null && observation.usable()) {
+                tPos = new Vec3(observation.x, observation.y, observation.z);
+                tVel = new Vec3(observation.vx, observation.vy, observation.vz);
+                dist = tPos.distanceTo(radarPos);
+                burnThrough = observation.stable() && burnByTarget.getOrDefault(primaryLocked, false);
+            }
+        } else if (primaryLocked != 0) {
             var opt = VsShipCache.get(sl, primaryLocked);
             if (opt.isPresent()) {
                 tPos = opt.get().pos();
@@ -2470,19 +2393,14 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
     public boolean isPowered() { return powered; }
     public List<AirborneRadarTarget> getSearchResults() { return new ArrayList<>(searchResults); }
 
-    /** 僚机组装件不走世界 tick：由实体扫描后写入。 */
+    /** Compatibility for old assembly adapters. Untimestamped position lists are not RF observations. */
+    @Deprecated
     public void ingestExternalSearch(List<AirborneRadarTarget> hits) {
-        searchResults.clear();
-        if (hits != null && !hits.isEmpty()) {
-            searchResults.addAll(hits);
-        }
+        trackFile.loseObservations();
+        if (level instanceof ServerLevel sl && externalRadarOrigin != null) {
+            rebuildSearchResults(externalRadarOrigin, sl.getGameTime());
+        } else searchResults.clear();
         candidateShipIds.clear();
-        searchResults.removeIf(t -> t == null || isOwnAirframe(t.shipId()));
-        for (AirborneRadarTarget t : searchResults) {
-            if (t.shipId() != 0L && !t.iffFriend()) {
-                candidateShipIds.add(t.shipId());
-            }
-        }
         setChanged();
     }
 
@@ -2493,18 +2411,35 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
     }
 
     public void forceLockId(long shipId) {
-        if (shipId != 0L && level instanceof ServerLevel sl) {
-            long own = ScanContext.ownShipId(sl, worldPosition);
-            if (com.yourname.radaraddon.radar.OwnAirframe.isOwn(sl, own, shipId)) return;
-            if (isIffFriend(sl, own, shipId)) return;
-            if (com.yourname.radaraddon.ew.AiGroundEwIndex.tryJamLock(sl, own, shipId, null)) {
-                return;
-            }
+        if (!(level instanceof ServerLevel sl)) return;
+        if (!externalReceiver) {
+            if (shipId == 0L) unlockAll(sl);
+            else lock(shipId, sl);
+            return;
         }
+        if (shipId == 0L) {
+            for (long old : lockedShipIds) removeLockInternal(old);
+            lockedShipIds.clear();
+            setChanged();
+            return;
+        }
+        boolean newlyRequested = !lockedShipIds.contains(shipId);
+        if (newlyRequested) {
+            for (long old : lockedShipIds) removeLockInternal(old);
+            lockedShipIds.clear();
+        }
+        RadarObservation observation = getRadarObservation(shipId);
+        if (observation == null || !observation.usable()) {
+            if (lockedShipIds.remove(shipId)) removeLockInternal(shipId);
+            return;
+        }
+        if (!isRfReady() || observation.friend || isIffFriend(sl, externalOwnShipId, shipId)
+                || com.yourname.radaraddon.radar.OwnAirframe.isOwn(sl, externalOwnShipId, shipId)) return;
+        if (!trackFile.requestCapture(shipId, sl.getGameTime())) return;
+        for (long old : lockedShipIds) if (old != shipId) removeLockInternal(old);
         lockedShipIds.clear();
-        if (shipId != 0L) {
-            lockedShipIds.add(shipId);
-        }
+        lockedShipIds.add(shipId);
+        if (newlyRequested) com.yourname.radaraddon.ew.AiGroundEwIndex.activateNoiseForLock(sl, externalOwnShipId, shipId);
         setChanged();
     }
     public List<AirborneMissileTrack> getMissileTracks() { return new ArrayList<>(missileTracks); }

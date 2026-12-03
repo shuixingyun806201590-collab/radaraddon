@@ -1,0 +1,17 @@
+{
+  "probe": "server_glue_probe",
+  "command": [
+    "python",
+    "tools/ai/airborne_reliability_regression/server_glue_probe.py"
+  ],
+  "started_utc": "2026-12-03T06:40:03.895832+00:00",
+  "exit_code": 0,
+  "seconds": 3.658,
+  "probe_sha256": "1fd0062bf1518835de7fcd0741f1f0f19d8c07cbb638910d838346edf057a025",
+  "log": "docs/ai/evidence/ar-u3/regression/server_glue_probe.txt",
+  "log_sha256": "5dbd9ac7f2bff882e99422c7d474cfc1772aea342f0f7eab3bc4d30faa268d37",
+  "summary": [
+    "PASS 144 extracted-production server wiring assertions (API fixtures, not Forge ABI)",
+    "PASS Java parser: 216 source files (syntax only)"
+  ]
+}

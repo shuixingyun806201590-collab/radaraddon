@@ -35,8 +35,23 @@ public final class EchoRingCache {
                               double rx, double ry, double rz,
                               float bowX, float bowZ, float upX, float upY, float upZ,
                               double lambda) {
+        return sample(shipId, sx, sy, sz, rx, ry, rz, bowX, bowZ, upX, upY, upZ, lambda, false);
+    }
+
+    /** Unified receiver: every complete structural ring counts, including ordinary uncoated ships. */
+    public static float sigmaAny(long shipId, double sx, double sy, double sz,
+                                 double rx, double ry, double rz,
+                                 float bowX, float bowZ, float upX, float upY, float upZ,
+                                 double lambda) {
+        return sample(shipId, sx, sy, sz, rx, ry, rz, bowX, bowZ, upX, upY, upZ, lambda, true);
+    }
+
+    private static float sample(long shipId, double sx, double sy, double sz,
+                                double rx, double ry, double rz,
+                                float bowX, float bowZ, float upX, float upY, float upZ,
+                                double lambda, boolean allStructures) {
         EchoRing ring = RINGS.get(shipId);
-        if (ring == null || !ring.complete || !ring.radar) return -1f;
+        if (ring == null || !ring.complete || (!allStructures && !ring.radar)) return -1f;
         double tx = rx - sx, ty = ry - sy, tz = rz - sz;
         double len = Math.sqrt(tx * tx + ty * ty + tz * tz);
         if (len < 1.0) return -1f;

@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.client.display;
 
 import com.yourname.radaraddon.radar.AirborneTrackQuality;
+import com.yourname.radaraddon.radar.AirborneCaptureState;
 
 import java.util.List;
 
@@ -11,6 +12,8 @@ public final class AirborneContactStyle {
     public static final int COAST = 2;
     public static final int FROZEN = 3;
     public static final double MAX_FRAME_EXTRAP_SECONDS = 0.35;
+    /** Conservative display expiry; server capture state itself is never synthesized here. */
+    public static final int STABLE_DISPLAY_MAX_AGE_TICKS = 60;
 
     private AirborneContactStyle() {}
 
@@ -22,29 +25,44 @@ public final class AirborneContactStyle {
         return Math.max(0, observationAge) + Math.max(0L, elapsedMillis) / 50.0;
     }
 
+    public static boolean freshForStable(int observationAge, long elapsedMillis) {
+        return ageTicks(observationAge, elapsedMillis) <= STABLE_DISPLAY_MAX_AGE_TICKS;
+    }
+
     public static boolean degraded(int state, float quality, boolean jammed) {
         return state != LIVE || quality(quality) < AirborneTrackQuality.RELIABLE_MIN || jammed;
     }
 
-    /** Position is already estimated at packet time: only add a bounded inter-packet interval. */
+    /** Position and instantaneous velocity are already estimated at packet time; do not coast twice. */
     public static double extrapolationSeconds(int state, int observationAge, long elapsedMillis) {
         if (state >= FROZEN || state < LIVE) return 0.0;
         double seconds = Math.min(MAX_FRAME_EXTRAP_SECONDS, Math.max(0L, elapsedMillis) / 1000.0);
         double age = Math.max(0, observationAge);
+        if (age >= AirborneTrackQuality.COAST_STOP_TICKS) return 0.0;
+        double velocityScale = age <= AirborneTrackQuality.COAST_FAST_TICKS ? 1.0
+                : (AirborneTrackQuality.COAST_STOP_TICKS - age)
+                / (AirborneTrackQuality.COAST_STOP_TICKS - (double) AirborneTrackQuality.COAST_FAST_TICKS);
         return Math.max(0.0, AirborneTrackQuality.coastSeconds(age + seconds * 20.0)
-                - AirborneTrackQuality.coastSeconds(age));
+                - AirborneTrackQuality.coastSeconds(age)) / velocityScale;
     }
 
     /** Degraded contacts blink without snapping off; all stale contacts eventually fade to zero. */
     public static float opacity(long id, int state, float quality, boolean jammed, int observationAge,
                                 long elapsedMillis, long nowMillis, int fadeStartTicks, int memoryTicks) {
+        return opacity(id, state, quality, jammed, observationAge, elapsedMillis, nowMillis,
+                fadeStartTicks, memoryTicks, false);
+    }
+
+    public static float opacity(long id, int state, float quality, boolean jammed, int observationAge,
+                                long elapsedMillis, long nowMillis, int fadeStartTicks, int memoryTicks,
+                                boolean captureDegraded) {
         double age = ageTicks(observationAge, elapsedMillis);
         if (memoryTicks <= 0 || age >= memoryTicks) return 0f;
         double fadeStart = Math.min(Math.max(0, fadeStartTicks), memoryTicks - 1);
         double fade = age <= fadeStart ? 1.0 : (memoryTicks - age) / (memoryTicks - fadeStart);
         float q = quality(quality);
         double strength = 0.45 + 0.55 * q;
-        if (degraded(state, q, jammed)) {
+        if (captureDegraded || degraded(state, q, jammed)) {
             long phase = Math.floorMod(nowMillis / 230L + Math.floorMod(id, 7L), 4L);
             strength *= phase < 2 ? 1.0 : 0.3;
             if (state >= FROZEN) strength *= 0.7;
@@ -60,7 +78,20 @@ public final class AirborneContactStyle {
     }
 
     public static boolean selectable(int state, float quality, double ageTicks, int memoryTicks) {
-        return state >= LIVE && state < FROZEN && quality(quality) > 0f && ageTicks < memoryTicks;
+        // A visible memory plot is a valid reacquisition request, never proof of a stable lock.
+        return state >= LIVE && state <= FROZEN && Double.isFinite(ageTicks)
+                && ageTicks >= 0 && ageTicks < memoryTicks;
+    }
+
+    /** Server capture state is separate from the motion/visual degradation state above. */
+    public static String captureLabel(int state, float progress) {
+        return switch (state) {
+            case AirborneCaptureState.CANDIDATE -> "CAND";
+            case AirborneCaptureState.ACQUIRING -> "ACQ " + Math.round(quality(progress) * 100f) + "%";
+            case AirborneCaptureState.TRACKING -> "TRACK";
+            case AirborneCaptureState.MEMORY -> "MEM";
+            default -> "LOST";
+        };
     }
 
     public static float relativeAz(float worldAz, float centerAz) {

@@ -1,0 +1,12 @@
+[0.001s][warning][perf,memops] Cannot use file /tmp/hsperfdata_agent/6 because it is locked by another process (errno = 11)
+warning: [options] system modules path not set in conjunction with -source 17
+/tmp/radar-receiver-adapter-y_l8mek1/src/com/yourname/radaraddon/sensor/RadarKernelWork.java:550: warning: [dep-ann] deprecated item is not annotated with @Deprecated
+    static boolean terrainBlocks(SensorHeightGrid g, RadarQuery q, double tx, double ty, double tz) {
+                   ^
+/tmp/radar-receiver-adapter-y_l8mek1/src/com/yourname/radaraddon/radar/RadarAperture.java:85: warning: [dep-ann] deprecated item is not annotated with @Deprecated
+    public static double range(RadarBand band, int aperture, int displayCap) {
+                         ^
+3 warnings
+[0.001s][warning][perf,memops] Cannot use file /tmp/hsperfdata_agent/32 because it is locked by another process (errno = 11)
+PASS 195 real receiver/query/kernel/window assertions; complete ScanContext and explicit MC/VS boundary fixtures
+PASS full production receiver constructors/routing, 6 actual query methods, live kernel calibration; LIMIT: explicit MC/VS/BE fixtures, not Forge/game ABI

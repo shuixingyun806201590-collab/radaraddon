@@ -113,7 +113,8 @@ public class AirborneRadarScreen extends AbstractContainerScreen<AirborneRadarMe
     private static final int TRK_LH = 11;
 
     private double rangeMeters = AirborneDisplayRange.DEFAULT_METERS;
-    private int rangeTooltipProfile = Integer.MIN_VALUE;
+    private int rangeTooltipMaximum = Integer.MIN_VALUE;
+    private int rangeTooltipMeters = Integer.MIN_VALUE;
     private int selectedIndex = -1;
     private int scrollOffset = 0;
     private long iffFlashUntil;
@@ -148,7 +149,8 @@ public class AirborneRadarScreen extends AbstractContainerScreen<AirborneRadarMe
 
     @Override
     protected void init() {
-        rangeTooltipProfile = Integer.MIN_VALUE;
+        rangeTooltipMaximum = Integer.MIN_VALUE;
+        rangeTooltipMeters = Integer.MIN_VALUE;
         int[] wh = RadarGuiTheme.fitWindow(this.width, this.height, 0.96f, 640, 380);
         this.imageWidth = wh[0];
         this.imageHeight = wh[1];
@@ -310,13 +312,13 @@ public class AirborneRadarScreen extends AbstractContainerScreen<AirborneRadarMe
         Button b = new RadarGuiTheme.DdiSoftKey(x, y, 20, 18, Component.literal(lab),
                 btn -> {
                     int next = meters == AirborneDisplayRange.DEFAULT_METERS
-                            ? AirborneDisplayRange.cycleFar(rangeMeters, rangeProfileId()) : meters;
+                            ? AirborneDisplayRange.cycleFar(rangeMeters, rangeExtent()) : meters;
                     HudRadarScope.setRange(menu.getBlockPos(), next);
                     rangeMeters = HudRadarScope.hudRangeMeters();
                     syncButtonLabels();
                 },
                 () -> meters == AirborneDisplayRange.DEFAULT_METERS
-                        ? AirborneDisplayRange.farSelected(rangeMeters, rangeProfileId())
+                        ? AirborneDisplayRange.farSelected(rangeMeters, rangeExtent())
                         : Math.abs(rangeMeters - meters) < 50);
         this.addRenderableWidget(b);
         return b;
@@ -393,10 +395,8 @@ public class AirborneRadarScreen extends AbstractContainerScreen<AirborneRadarMe
                 this.leftPos + 8, this.topPos + 4, RadarWorkstationUi.MIL_PHOS, false);
         SensorFeedCache.AirborneFeed statusFeed = SensorFeedCache.getAirborne(menu.getBlockPos());
         String radarStatus = AirborneContactView.status(statusFeed);
-        if (statusFeed != null && statusFeed.scan != null && statusFeed.scan.profileId != 0) {
-            double searchCap = com.yourname.radaraddon.radar.AirborneRadarProfile.fromId(statusFeed.scan.profileId).searchCap;
-            radarStatus += String.format(java.util.Locale.ROOT, "  射频搜索上限 %.0f km", searchCap / 1000.0);
-        }
+        if (statusFeed != null && statusFeed.scan != null && statusFeed.scan.profileId != 0)
+            radarStatus += "  10 km 参考 / 显示 " + rangeLabel();
         g.drawString(this.font, this.font.plainSubstrByWidth(radarStatus, Math.max(60, this.imageWidth - 90)),
                 this.leftPos + 78, this.topPos + 19, RadarWorkstationUi.MIL_PHOS, false);
         if (iff != null) iff.draw(g, this.font, currentIffCode());
@@ -516,7 +516,7 @@ public class AirborneRadarScreen extends AbstractContainerScreen<AirborneRadarMe
         double s = R / useRange;
         int[] xy = new int[2];
         if (primaryLockedId != 0 && targetPos.lengthSqr() > 1 && targetDistance > 1
-                && !AirborneContactView.degraded(findTarget(primaryLockedId), feed)) {
+                && AirborneContactView.stable(findTarget(primaryLockedId), feed)) {
             double ms = Math.max(40.0, targetVel.length() * 2.5 + 30.0);
             Vec3 lead = MissileGuidanceSystem.computeInterceptPoint(radarPos, ms, targetPos, targetVel);
             AirbornePpiGeom.toPixels(lead.x - radarPos.x, lead.z - radarPos.z, ownHdg, s, cx, cy, xy);
@@ -577,7 +577,8 @@ public class AirborneRadarScreen extends AbstractContainerScreen<AirborneRadarMe
             int py = cy - (int) (el * (s / 2 - 8) / (float) elHalf);
             int mark = com.yourname.radaraddon.client.display.AirborneScopeMarks.kind(
                     t, primaryLockedId, lockedShipIds, false, candidates.contains(t.shipId()),
-                    com.yourname.radaraddon.client.display.AirborneScopeMarks.eo(eoLockId, t));
+                    com.yourname.radaraddon.client.display.AirborneScopeMarks.eo(eoLockId, t) || AirborneContactView.hms(t, feed),
+                    AirborneContactView.stable(t, feed));
             if (mark == com.yourname.radaraddon.client.display.AirborneScopeMarks.SKIP) continue;
             int col = mark == com.yourname.radaraddon.client.display.AirborneScopeMarks.FRIEND
                     ? RadarWorkstationUi.MIL_FRIEND : RadarWorkstationUi.MIL_PHOS;
@@ -585,7 +586,8 @@ public class AirborneRadarScreen extends AbstractContainerScreen<AirborneRadarMe
             col = HmdSymbology.withAlpha(col, confidenceAlpha);
             com.yourname.radaraddon.client.display.AirborneScopeMarks.gui(g, px, py, mark, col);
             String state = AirborneContactView.label(t, feed);
-            if (!state.isEmpty()) g.drawString(this.font, state, px + 8, py + 7, col, false);
+            if (AirborneContactView.degraded(t, feed) || t.shipId() == primaryLockedId || candidates.contains(t.shipId()))
+                g.drawString(this.font, state, px + 8, py + 7, col, false);
             if (com.yourname.radaraddon.client.display.AirborneScopeMarks.inertialOn(missiles, t.shipId())) {
                 com.yourname.radaraddon.client.display.AirborneScopeMarks.guiIog(g, px, py, col);
             }
@@ -633,13 +635,16 @@ public class AirborneRadarScreen extends AbstractContainerScreen<AirborneRadarMe
     private void drawAttkMain(GuiGraphics g) {
         int x0 = ppiX, y0 = ppiY, w = ppiSize;
         int barY = y0 + 8;
+        double scale = displayedRange();
+        String scaleLabel = String.format(java.util.Locale.ROOT, "%.1f km", scale / 1000.0);
         g.fill(x0, y0, x0 + w, y0 + 36, 0xFF050C08);
-        g.drawString(this.font, "R 0                    7 km", x0 + 6, barY, RadarWorkstationUi.MIL_MUTED, false);
+        g.drawString(this.font, "R 0", x0 + 6, barY, RadarWorkstationUi.MIL_MUTED, false);
+        g.drawString(this.font, scaleLabel, x0 + w - this.font.width(scaleLabel) - 6, barY, RadarWorkstationUi.MIL_MUTED, false);
         int bx = x0 + 8, bw = w - 16, by = barY + 12;
         g.fill(bx, by, bx + bw, by + 8, 0xFF0A1810);
         g.fill(bx, by, bx + bw, by + 1, RadarWorkstationUi.MIL_PHOS_DIM);
-        double d = Math.max(0, Math.min(7000, primaryLockedId != 0 ? targetDistance : 0));
-        float target01 = (float) (d / 7000.0);
+        double d = Math.max(0, Math.min(scale, primaryLockedId != 0 ? targetDistance : 0));
+        float target01 = (float) (d / scale);
         attkBar01 += (target01 - attkBar01) * 0.18f;
         int mark = bx + (int) (bw * attkBar01);
         g.fill(bx, by, bx + (int) (bw * attkBar01), by + 8, 0xAA3CFF6A);
@@ -648,9 +653,9 @@ public class AirborneRadarScreen extends AbstractContainerScreen<AirborneRadarMe
                 ? lastReceivedRadarWorldPos : Vec3.atCenterOf(menu.getBlockPos());
         int vc = primaryLockedId != 0
                 ? (int) Math.round(AirborneHmdHud.closingMs(origin, ownVel(), targetPos, targetVel)) : 0;
-        String line = primaryLockedId == 0 ? "NO LOCK"
+        String line = primaryLockedId == 0 ? "NO CONTACT"
                 : String.format("VC %+d  %s  %s", vc,
-                targetDistance < 7000 ? "IN RNG" : "OUT",
+                AirborneContactView.label(findTarget(primaryLockedId), SensorFeedCache.getAirborne(menu.getBlockPos())),
                 burnThrough ? "BT" : "");
         g.drawString(this.font, line, x0 + 6, by + 12, RadarWorkstationUi.MIL_TEXT, false);
         int sub = ppiSize - 44;
@@ -681,16 +686,18 @@ public class AirborneRadarScreen extends AbstractContainerScreen<AirborneRadarMe
             RadarGuiTheme.drawChip(g, this.font, "BT", lx + 40, ly, RadarWorkstationUi.MIL_AMBER);
         }
         int bx = attkX + 4, bw = attkW - 10, by = ly + 14;
+        double scale = displayedRange();
         g.fill(bx, by, bx + bw, by + 6, 0xFF0A1810);
         g.fill(bx, by, bx + bw, by + 1, RadarWorkstationUi.MIL_PHOS_DIM);
-        double d = Math.max(0, Math.min(7000, primaryLockedId != 0 ? targetDistance : 0));
-        float target01 = (float) (d / 7000.0);
+        double d = Math.max(0, Math.min(scale, primaryLockedId != 0 ? targetDistance : 0));
+        float target01 = (float) (d / scale);
         attkBar01 += (target01 - attkBar01) * 0.18f;
         int mark = bx + Math.max(1, (int) (bw * attkBar01));
         g.fill(bx, by, mark, by + 6, 0xAA3CFF6A);
         g.fill(mark - 1, by - 1, mark + 1, by + 7, RadarWorkstationUi.MIL_AMBER);
         g.drawString(this.font, "0", bx, by + 8, RadarWorkstationUi.MIL_MUTED, false);
-        g.drawString(this.font, "7KM", bx + bw - 18, by + 8, RadarWorkstationUi.MIL_MUTED, false);
+        String scaleLabel = String.format(java.util.Locale.ROOT, "%.1fKM", scale / 1000.0);
+        g.drawString(this.font, scaleLabel, bx + bw - this.font.width(scaleLabel), by + 8, RadarWorkstationUi.MIL_MUTED, false);
         int needleX = bx + (int) (bw * (HmdSymbology.wrap360((float) antennaAngle) / 360f));
         g.fill(needleX, by - 2, needleX + 1, by + 8, RadarWorkstationUi.MIL_AMBER);
         ly = by + 18;
@@ -698,13 +705,15 @@ public class AirborneRadarScreen extends AbstractContainerScreen<AirborneRadarMe
             Vec3 origin = lastReceivedRadarWorldPos.lengthSqr() > 0
                     ? lastReceivedRadarWorldPos : Vec3.atCenterOf(menu.getBlockPos());
             int vc = (int) Math.round(AirborneHmdHud.closingMs(origin, ownVel(), targetPos, targetVel));
-            g.drawString(this.font, String.format("R %.1f  VC %+d  LEAD+", targetDistance / 1000.0, vc),
+            g.drawString(this.font, String.format("R %.1f  VC %+d", targetDistance / 1000.0, vc),
                     lx, ly, RadarWorkstationUi.MIL_AMBER, false);
             ly += 11;
-            g.drawString(this.font, targetDistance < 7000 ? "IN RNG" : "OUT RNG", lx, ly,
-                    targetDistance < 7000 ? RadarWorkstationUi.MIL_PHOS : RadarWorkstationUi.MIL_WARN, false);
+            SensorFeedCache.AirborneFeed feed = SensorFeedCache.getAirborne(menu.getBlockPos());
+            AirborneRadarTarget target = findTarget(primaryLockedId);
+            g.drawString(this.font, AirborneContactView.label(target, feed), lx, ly,
+                    AirborneContactView.stable(target, feed) ? RadarWorkstationUi.MIL_PHOS : RadarWorkstationUi.MIL_WARN, false);
         } else {
-            g.drawString(this.font, "NO LOCK", lx, ly, RadarWorkstationUi.MIL_MUTED, false);
+            g.drawString(this.font, "NO CONTACT", lx, ly, RadarWorkstationUi.MIL_MUTED, false);
         }
         String ch = channelShortName.isEmpty() ? "NO CH" : channelShortName;
         g.drawString(this.font, ch, attkX + attkW - font.width(ch) - 4, attkY + attkH - 12,
@@ -872,11 +881,16 @@ public class AirborneRadarScreen extends AbstractContainerScreen<AirborneRadarMe
     }
 
     private String rangeLabel() {
-        return AirborneDisplayRange.label(rangeMeters, rangeProfileId());
+        return AirborneDisplayRange.label(rangeMeters, rangeExtent());
     }
 
-    private int rangeProfileId() {
-        return AirborneContactView.profileId(SensorFeedCache.getAirborne(menu.getBlockPos()));
+    private double displayedRange() {
+        SensorFeedCache.AirborneFeed feed = SensorFeedCache.getAirborne(menu.getBlockPos());
+        return Math.max(1.0, feed != null ? AirbornePpiGeom.rangeMeters(feed) : rangeMeters);
+    }
+
+    private double rangeExtent() {
+        return Math.max(rangeMeters, AirborneContactView.rangeExtent(SensorFeedCache.getAirborne(menu.getBlockPos())));
     }
 
     private void syncButtonLabels() {
@@ -884,12 +898,19 @@ public class AirborneRadarScreen extends AbstractContainerScreen<AirborneRadarMe
             modeButton.setMessage(Component.literal(mode.name()));
         }
         if (range8 != null) {
-            int profileId = rangeProfileId();
-            String label = AirborneDisplayRange.farLabel(rangeMeters, profileId, true);
+            double extent = rangeExtent();
+            int maximum = AirborneDisplayRange.maximum(extent);
+            String label = AirborneDisplayRange.farLabel(rangeMeters, extent, true);
+            if (this.font.width(label) > range8.getWidth() - 2)
+                label = AirborneDisplayRange.farLabel(rangeMeters, extent, false);
+            if (this.font.width(label) > range8.getWidth() - 2) label = "R+";
             if (!range8.getMessage().getString().equals(label)) range8.setMessage(Component.literal(label));
-            if (rangeTooltipProfile != profileId) {
-                range8.setTooltip(Tooltip.create(Component.literal(AirborneDisplayRange.farTooltip(profileId))));
-                rangeTooltipProfile = profileId;
+            int selectedMeters = AirborneDisplayRange.snap(rangeMeters, extent);
+            if (rangeTooltipMaximum != maximum || rangeTooltipMeters != selectedMeters) {
+                range8.setTooltip(Tooltip.create(Component.literal("当前显示 " + rangeLabel() + "。"
+                        + AirborneDisplayRange.farTooltip(extent))));
+                rangeTooltipMaximum = maximum;
+                rangeTooltipMeters = selectedMeters;
             }
         }
         if (guidanceButton != null) {
@@ -1151,7 +1172,7 @@ public class AirborneRadarScreen extends AbstractContainerScreen<AirborneRadarMe
     private void hydrateFromCache() {
         SensorFeedCache.AirborneFeed f = SensorFeedCache.getAirborne(menu.getBlockPos());
         if (f == null) return;
-        rangeMeters = AirborneDisplayRange.snap(f.displayRange, AirborneContactView.profileId(f));
+        rangeMeters = AirborneDisplayRange.snap(f.displayRange, AirborneContactView.rangeExtent(f));
         f.displayRange = rangeMeters;
         powerKnown = true;
         lastReceivedRadarWorldPos = f.radarPos;

@@ -1,10 +1,11 @@
 package com.yourname.radaraddon.guidance.aam;
 
 import com.yourname.radaraddon.AamDropSafe;
-import com.yourname.radaraddon.JammingRegistry;
 import com.yourname.radaraddon.RadarRegistry;
 import com.yourname.radaraddon.guidance.SeekerBrain;
 import com.yourname.radaraddon.guidance.GuidanceContractSpec;
+import com.yourname.radaraddon.guidance.RadarGuidanceLink;
+import com.yourname.radaraddon.radar.RadarObservation;
 import com.yourname.radaraddon.radar.SensorIlluminateIndex;
 import com.yourname.radaraddon.sensor.IlluminateKind;
 import com.yourname.radaraddon.sensor.IlluminatePulse;
@@ -88,24 +89,17 @@ public final class AamSeekerLogic {
         }
         double dist = pos.distanceTo(targetPos);
 
-        // 数据链：ARH 远距 — 本机仍锁则更新准；脱锁则惯性 + 末段搜索膨胀
-        boolean illuminated = shipId != 0 && isStillIlluminated(level, shipId, missile);
+        // The datalink belongs to the exact launch receiver; its remembered plot is never a new sample.
+        RadarObservation platform = RadarGuidanceLink.platform(level, missile, shipId);
+        boolean linked = RadarGuidanceLink.bound(missile);
+        boolean illuminated = linked ? platform != null && platform.stable()
+                : shipId != 0 && isStillIlluminated(level, shipId, missile);
         boolean arh = profile.kind() == AamKind.ARH_FOX3_FAR
                 || (profile.isRadar() && !profile.requiresIllumination());
-        double searchInflate = 0;
-        if (arh && !illuminated) {
-            searchInflate = 18.0 + Math.min(40.0, dist * 0.04);
-        }
-
-        boolean jammed = shipId != 0 && JammingRegistry.isJamming(level, shipId, pos, profile.seekerRange());
-        Vec3 plat = illuminatorOrigin(level, shipId);
-        Vec3 midObserver = plat != null ? plat : pos;
-        float platSnr = com.yourname.radaraddon.radar.SearchEchoQuality.ofAir(
-                midObserver, targetPos, targetVel, midObserver.distanceTo(targetPos), jammed, level).snr();
-        platSnr *= com.yourname.radaraddon.radar.RadarWaveQuality.lockEchoMul(level, shipId);
-        if (platSnr < com.yourname.radaraddon.radar.SearchEchoQuality.GUIDE_MIN) {
-            searchInflate += (com.yourname.radaraddon.radar.SearchEchoQuality.GUIDE_MIN - platSnr) * 48.0;
-        }
+        double searchInflate = platform != null && !platform.stable()
+                ? Math.min(80.0, platform.positionErrorMeters) : 0.0;
+        if (arh && !illuminated && searchInflate == 0.0) searchInflate = 18.0 + Math.min(40.0, dist * 0.04);
+        boolean ownTrackStable = false;
 
         int age = missile.tickCount;
         boolean staggerOk = AamSalvoCoordinator.staggerReady(missile, age);
@@ -115,13 +109,13 @@ public final class AamSeekerLogic {
                 || (staggerOk && (dist <= profile.pitbullRange() + searchInflate * 0.5 || phase.forceTerminal()));
 
         if (!pitbull && arh) {
-            // 中制导：数据链要平台探测率够；不够则惯导（弹上雷达还没开）
-            boolean datalink = illuminated && platSnr >= com.yourname.radaraddon.radar.SearchEchoQuality.GUIDE_MIN * 0.55f;
-            return datalink ? AamSeekerResult.ok() : AamSeekerResult.okInertial(searchInflate);
+            if (linked && platform == null) return AamSeekerResult.lost();
+            return illuminated ? AamSeekerResult.ok() : AamSeekerResult.okInertial(searchInflate);
         }
-
-        if (dist > profile.seekerRange() + searchInflate && pitbull) {
-            return AamSeekerResult.lost();
+        if (profile.requiresIllumination() && !illuminated) {
+            com.yourname.radaraddon.guidance.MissileSeekerRuntime.get(missile.getUUID()).seekerTracks.loseObservations();
+            return linked && platform != null && platform.usable()
+                    ? AamSeekerResult.okInertial(Math.max(searchInflate, 16.0)) : AamSeekerResult.lost();
         }
 
         if (pitbull) {
@@ -156,42 +150,38 @@ public final class AamSeekerLogic {
                         && rt.memoryTicks >= profile.memoryHoldTicks();
                 if (!coast) {
                     double cone = profile.seekerHalfConeDeg() + (searchInflate > 0 ? 4.0 : 0);
-                    boolean seen = com.yourname.radaraddon.radar.SensorScanOps.pitbullSees(
-                            level, pos, dir, cone, profile.seekerRange(), shipId, missile);
-                    if (!seen) {
-                        return AamSeekerResult.okInertial(Math.max(searchInflate, 16.0));
+                    long now = level.getGameTime();
+                    RadarObservation observation;
+                    if (rt.lastSeekerQueryTick < 0L || now < rt.lastSeekerQueryTick
+                            || now - rt.lastSeekerQueryTick >= com.yourname.radaraddon.guidance.MissileSeekerRuntime.MID_PERIOD) {
+                        var frame = com.yourname.radaraddon.radar.SensorScanOps.seekerFrame(
+                                level, missile, pos, vel.scale(20.0), dir, cone, profile.seekerRange(), shipId);
+                        rt.lastSeekerQueryTick = now;
+                        observation = RadarGuidanceLink.observeSeeker(level, missile, shipId, frame);
+                    } else {
+                        observation = rt.seekerTracks.observation(shipId, now);
                     }
+                    ownTrackStable = observation != null && observation.stable();
+                    SeekerBrain.noteRf(missile, ownTrackStable);
+                    if (!ownTrackStable) {
+                        // No truth fallback: preserve only this receiver's measured coast or the platform's estimate.
+                        if (observation == null && linked && platform == null) return AamSeekerResult.lost();
+                        double error = observation == null ? 16.0 : Math.min(80.0, observation.positionErrorMeters);
+                        return AamSeekerResult.okInertial(Math.max(searchInflate, error));
+                    }
+                    targetPos = RadarGuidanceLink.position(observation);
+                    targetVel = RadarGuidanceLink.velocity(observation);
                 }
-            }
-        }
 
-        if (profile.requiresIllumination() && !illuminated) {
-            return AamSeekerResult.lost();
+            }
         }
 
         // 红外弹（IR_FOX2 与双模 AA_IR_RADAR）全部由 guidance/ir 导引头接管（IR-R1/R2），这里只剩雷达弹。
 
-        // —— 雷达：窄陷波 + 箔条诱偏（合一诱饵当箔条）+ ECM ——
+        // Chaff deception is distinct from the kernel's Doppler and noise-jamming terms.
         if (profile.isRadar() && pitbull) {
-            Vec3 los = targetPos.subtract(pos);
-            boolean pureNotch = false;
-            if (los.lengthSqr() > 1e-6 && targetVel != null && targetVel.lengthSqr() > 0.04) {
-                Vec3 losN = los.normalize();
-                double closing = -targetVel.dot(losN);
-                double beamAng = angleDeg(targetVel, losN);
-                // 纯横飞：闭合极小 且 速度几乎垂直于视线（80–100°）
-                pureNotch = Math.abs(closing) <= NOTCH_CLOSING_MAX
-                        && Math.abs(beamAng - 90.0) <= NOTCH_BEAM_TOL_DEG;
-            }
-            int hold = missile.getPersistentData().getInt("aam_notch_hold");
-            if (pureNotch) {
-                hold++;
-            } else {
-                hold = 0;
-            }
-            missile.getPersistentData().putInt("aam_notch_hold", hold);
-            boolean notchReady = hold >= NOTCH_HOLD_TICKS;
-
+            // Noise jamming and Doppler loss are already in the one receiver-target RF margin.
+            // Chaff/spoof selection remains a separate deception process.
             List<CountermeasureDecoy> chaffs = CountermeasureCloud.inSeeker(
                     level, pos, dir, targetPos, profile.seekerHalfConeDeg() + 6.0,
                     profile.seekerRange(), CountermeasureCloud.TYPE_CHAFF);
@@ -215,35 +205,8 @@ public final class AamSeekerLogic {
                 CountermeasureCloud.commit(missile, chaffPick.id());
                 return AamSeekerResult.seduced(chaffPick.pos());
             }
-            double pNotch = notchReady ? profile.notchLoseChance() * 1.6 : 0;
-            double pEcm = 0;
-            if (shipId != 0 && profile.ecmLoseChance() > 0
-                    && JammingRegistry.isJamming(level, shipId, pos, profile.seekerRange())) {
-                pEcm = profile.ecmLoseChance();
-            }
-            double pLose = StackedSeduceChance.combine(pNotch, pEcm);
-            if (pLose > 0 && level.random.nextDouble() < pLose) {
-                return AamSeekerResult.lost();
-            }
         }
 
-        // 雷达回波抽样。
-        {
-            Vec3 seekerFrom = (arh && pitbull) ? pos : (plat != null ? plat : pos);
-            com.yourname.radaraddon.radar.SearchEchoQuality.Echo seekEcho =
-                    com.yourname.radaraddon.radar.SearchEchoQuality.ofAir(
-                            seekerFrom, targetPos, targetVel, seekerFrom.distanceTo(targetPos), jammed, level);
-            double pDet = com.yourname.radaraddon.radar.SearchEchoQuality.breakChance(seekEcho.snr(), arh);
-            if (seekEcho.maneuver()) {
-                pDet = Math.max(pDet, arh ? 0.045 : 0.09);
-            }
-            if (pDet > 0 && level.random.nextDouble() < pDet) {
-                if (arh) {
-                    return AamSeekerResult.okInertial(Math.max(searchInflate, 28.0));
-                }
-                return AamSeekerResult.lost();
-            }
-        }
 
         Vec3 toOpen = targetPos.subtract(pos);
         if (toOpen.lengthSqr() > 1e-6 && vel.lengthSqr() > 1e-8 && dist > 8.0) {
@@ -259,7 +222,7 @@ public final class AamSeekerLogic {
             }
         }
 
-        return illuminated || !arh ? AamSeekerResult.ok() : AamSeekerResult.okInertial(searchInflate);
+        return ownTrackStable || illuminated || !arh ? AamSeekerResult.ok() : AamSeekerResult.okInertial(searchInflate);
     }
 
     /** 太阳方向（世界空间，白天朝上偏南简化）。 */
@@ -280,6 +243,10 @@ public final class AamSeekerLogic {
      * （{@link com.yourname.radaraddon.guidance.EoGuidanceSupport}，不发射频）。
      */
     public static boolean isStillIlluminated(ServerLevel level, long shipId, @Nullable Entity missile) {
+        if (RadarGuidanceLink.bound(missile)) {
+            RadarObservation observation = RadarGuidanceLink.platform(level, missile, shipId);
+            return observation != null && observation.stable();
+        }
         if (isStillIlluminated(level, shipId)) return true;
         if (shipId == 0 || level == null || missile == null) return false;
         return com.yourname.radaraddon.guidance.EoGuidanceSupport.supports(level.dimension().location().toString(),

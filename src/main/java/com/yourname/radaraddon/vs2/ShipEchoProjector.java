@@ -25,6 +25,11 @@ public final class ShipEchoProjector {
 
     private static final Map<Long, EchoMap> CACHE = new ConcurrentHashMap<>();
     private static final Map<Long, Job> JOBS = new ConcurrentHashMap<>();
+    private static final Map<Long, Long> BUILT_TICK = new ConcurrentHashMap<>();
+    private static final Map<Long, Long> RETRY_TICK = new ConcurrentHashMap<>();
+    private static final long REFRESH_TICKS = 200L;
+    /** Sampling is server-main-thread only. Unknown chunks never become an empty structural map. */
+    private static boolean sampleUnknown;
 
     private ShipEchoProjector() {}
 
@@ -101,6 +106,8 @@ public final class ShipEchoProjector {
     public static void clear(long shipId) {
         CACHE.remove(shipId);
         JOBS.remove(shipId);
+        BUILT_TICK.remove(shipId);
+        RETRY_TICK.remove(shipId);
     }
 
     /**
@@ -119,6 +126,9 @@ public final class ShipEchoProjector {
 
     public static void tick(ServerLevel worldLevel, long shipId) {
         if (shipId <= 0 || !VS2ReflectionHelper.isVS2Present()) return;
+        long now = worldLevel.getGameTime();
+        Long retry = RETRY_TICK.get(shipId);
+        if (retry != null && now < retry) return;
         // 合成回波（幽灵机）勿被船坞采样覆盖
         EchoMap existing = CACHE.get(shipId);
         if (existing != null && existing.fingerprint == -1 && existing.complete && existing.hasBits()) {
@@ -142,7 +152,9 @@ public final class ShipEchoProjector {
         int fp = fingerprint(yardAabb);
 
         EchoMap cached = CACHE.get(shipId);
-        if (cached != null && cached.complete && cached.fingerprint == fp && cached.hasBits()) {
+        Long built = BUILT_TICK.get(shipId);
+        boolean refresh = cached != null && cached.complete && cached.fingerprint == fp && cached.hasBits();
+        if (refresh && built != null && now >= built && now - built < REFRESH_TICKS) {
             JOBS.remove(shipId);
             return;
         }
@@ -161,8 +173,14 @@ public final class ShipEchoProjector {
         if (yard == null) return;
 
         int end = Math.min(GRID_W, job.nextCol + COLS_PER_TICK);
+        sampleUnknown = false;
         for (int col = job.nextCol; col < end; col++) {
             sampleColumn(yard, job, col);
+        }
+        if (sampleUnknown) {
+            JOBS.remove(shipId);
+            RETRY_TICK.put(shipId, now + 40L);
+            return;
         }
         job.nextCol = end;
 
@@ -172,8 +190,13 @@ public final class ShipEchoProjector {
                 Arrays.copyOf(job.side, BYTE_LEN),
                 Arrays.copyOf(job.top, BYTE_LEN),
                 done, progress, job.dx, job.dy, job.dz);
-        CACHE.put(shipId, map);
-        if (done) JOBS.remove(shipId);
+        // A periodic resample keeps the last complete display until replacement is complete.
+        if (done || !refresh) CACHE.put(shipId, map);
+        if (done) {
+            JOBS.remove(shipId);
+            BUILT_TICK.put(shipId, now);
+            RETRY_TICK.remove(shipId);
+        }
     }
 
     private static void sampleColumn(ServerLevel yard, Job job, int col) {
@@ -265,7 +288,7 @@ public final class ShipEchoProjector {
     private static boolean isSolid(ServerLevel yard, int x, int y, int z) {
         if (y < yard.getMinBuildHeight() || y >= yard.getMaxBuildHeight()) return false;
         BlockPos pos = new BlockPos(x, y, z);
-        // 不要用 isLoaded 提前拒绝：shipyard claim 块可能刚被访问
+        if (!yard.hasChunkAt(pos)) { sampleUnknown = true; return false; }
         BlockState state = yard.getBlockState(pos);
         if (state.isAir()) return false;
         if (!state.getFluidState().isEmpty() && !state.blocksMotion()

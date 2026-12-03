@@ -1,0 +1,13 @@
+PASS 233 production unified-kernel assertions; actual snapshots, no MC/physics stubs
+CONTROL failures=0
+PASS 13 public final top-level production class flags, Java 17
+LEGACY scenarios=144 inBeam=72 sha256=4854cf68eab0b1707a81043b4426c0fe067f50ad0703d23e2f4d1b0c5aa4cacb
+PASS actual old-Work legacy fingerprint equality
+NEGATIVE old_work_does_not_have_shared_reference
+NEGATIVE old_work_emits_exact_truth
+NEGATIVE old_work_refreshes_stale_sources
+NEGATIVE old_work_grants_velocity_hdn_immunity
+NEGATIVE old_work_uses_625x_altitude_snr
+NEGATIVE old_cached_ring_bypasses_terrain
+CONTROL failures=6
+PASS actual old-Work negative controls; old source sha256=26c4f235ae646d4b2875d6c6d82b996d723de0fa0573ce8d81079de508081f8b

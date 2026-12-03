@@ -1,0 +1,16 @@
+{
+  "probe": "contact_adapter_probe",
+  "command": [
+    "python",
+    "tools/ai/airborne_reliability_regression/contact_adapter_probe.py"
+  ],
+  "started_utc": "2026-12-03T06:33:57.521905+00:00",
+  "exit_code": 0,
+  "seconds": 2.618,
+  "probe_sha256": "be92b2b2c4e79192fee2fb9f1b09b66d7843618614c003d2d40708c84973fdb7",
+  "log": "docs/ai/evidence/ar-u3/regression/contact_adapter_probe.txt",
+  "log_sha256": "44f02ff8923767965ef7e3ac18571d43c26303dd40ee7b001bef1a88d0ea2b6f",
+  "summary": [
+    "PASS 268 contact adapter/window assertions (Minecraft boundary stubs)"
+  ]
+}

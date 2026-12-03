@@ -1,16 +1,12 @@
 package com.yourname.radaraddon.wingman;
 
 import com.yourname.radaraddon.IffRegistry;
-import com.yourname.radaraddon.JammingRegistry;
-import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.block.entity.AesaArrayBlockEntity;
 import com.yourname.radaraddon.block.entity.AirborneRadarBlockEntity;
 import com.yourname.radaraddon.block.entity.AirborneRadarTarget;
 import com.yourname.radaraddon.carrier.CarrierSteer;
-import com.yourname.radaraddon.carrier.GhostAircraftRegistry;
 import com.yourname.radaraddon.radar.ScanContext;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
-import com.yourname.radaraddon.vs2.VsShipCache;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.Vec3;
@@ -20,10 +16,11 @@ import java.util.Comparator;
 import java.util.List;
 
 /**
- * 组装件上的机载雷达不走世界 tick。从僚机实体位置扫船：机头扇区，按距最多 16。
+ * Assembly radar queries use the shared measurement model; displayed contacts come from its track file.
  */
 public final class WingmanSensorTick {
 
+	/** Standard-target reference distance of this compact receiver, never a detection cap. */
 	public static final double RANGE = 4000.0;
 	public static final float AZ_HALF = 55f;
 	public static final float EL_HALF = 18f;
@@ -32,102 +29,111 @@ public final class WingmanSensorTick {
 	private WingmanSensorTick() {}
 
 	public static List<AirborneRadarTarget> scan(ServerLevel sl, LoyalWingmanEntity wm) {
-		List<AirborneRadarTarget> raw = new ArrayList<>();
-		if (sl == null || wm == null) return raw;
-		if (!hasAesa(wm)) {
+		if (sl == null || wm == null) return List.of();
+		if (wm.lastRadarScanLevel == sl && wm.lastRadarScanGameTime == sl.getGameTime()) {
+			wm.lastSearch = picture(wm);
+			return wm.lastSearch;
+		}
+		wm.lastRadarScanLevel = sl;
+		wm.lastRadarScanGameTime = sl.getGameTime();
+		AirborneRadarBlockEntity radar = radarOn(wm);
+		if (radar == null) {
 			wm.lastSearch = List.of();
 			return wm.lastSearch;
 		}
-		VsShipCache.update(sl);
-		Vec3 origin = wm.position();
-		long own = ownShip(sl, wm);
-		AirborneRadarBlockEntity radar = radarOn(wm);
-		if (radar != null && com.yourname.radaraddon.sensor.SensorCore.enabled()) {
+		AesaArrayBlockEntity antenna = antennaOn(wm);
+		if (wm.lastRadarAntenna != antenna) {
+			wm.lastRadarAntenna = antenna;
+			wm.radarAntennaBindingKey = java.util.concurrent.ThreadLocalRandom.current().nextLong(1L, Long.MAX_VALUE);
+		}
+		var fit = antenna == null ? null : antenna.radarProfile();
+		ScanContext ctx = fit == null ? null : ScanContext.forWingman(sl, wm, ownShip(sl, wm),
+				wm.position(), fit, antenna.getBlockPos(), radar.getRadarReceiverKey() ^ wm.radarAntennaBindingKey);
+		boolean operational = ctx != null && WingmanPower.canFly(wm) && !wm.isCrashing()
+				&& com.yourname.radaraddon.sensor.SensorCore.enabled();
+		com.yourname.radaraddon.sensor.RadarFrame raw = null;
+		if (operational) {
 			try {
-				ScanContext ctx = ScanContext.forWingman(sl, wm, own, origin);
-				var frame = com.yourname.radaraddon.radar.SensorScanOps.fillAirborne(radar, sl, ctx);
-				if (frame != null) {
-					raw.addAll(com.yourname.radaraddon.radar.SensorScanOps.toAirborne(
-							frame, origin, sl, RANGE, own));
-					raw.sort(Comparator.comparingDouble(AirborneRadarTarget::distance));
-					List<AirborneRadarTarget> out = raw.size() <= MAX_CONTACTS
-							? raw : new ArrayList<>(raw.subList(0, MAX_CONTACTS));
-					wm.lastSearch = out;
-					radar.ingestExternalSearch(out);
-					if (wm.lockShipId != 0L) {
-						radar.forceLockId(wm.lockShipId);
-					}
-					java.util.List<Long> ids = radar.getLockedShipIds();
-					com.yourname.radaraddon.observer.ReplayCombatHooks.wingman(sl,wm.getUUID(),origin,radar,out);
-					if (ids.isEmpty() && wm.lockShipId != 0L) {
-						ids = java.util.List.of(wm.lockShipId);
-					}
-					BlockPos key = wm.stationBlock();
-					if (key == null || key.equals(BlockPos.ZERO)) {
-						key = wm.blockPosition();
-					}
-					if (!ids.isEmpty()) {
-						com.yourname.radaraddon.RadarRegistry.syncLocks(sl, key, ids, ids.get(0));
-					}
-					return out;
-				}
-			} catch (Throwable ignored) {
+				var frames = com.yourname.radaraddon.radar.SensorScanOps.fillAirborneDwell(radar, sl, ctx, false);
+				if (frames != null && frames.length > 0) raw = frames[0];
+			} catch (RuntimeException failedQuery) {
+				operational = false;
 			}
 		}
-		long now = sl.getGameTime();
-		boolean airJam = com.yourname.radaraddon.ew.GroundEwIndex.isAirJammed(sl, origin, own);
-		for (VsShipCache.CachedShip ship : VsShipCache.queryAround(sl, origin, RANGE, Double.NEGATIVE_INFINITY)) {
-			long id = ship.id();
-			if (id == own || id <= 0L) continue;
-			Vec3 shipPos = ship.predictedPos(now);
-			double dist = shipPos.distanceTo(origin);
-			if (dist > RANGE) continue;
-			if (!inNoseSector(wm, origin, shipPos)) continue;
-			boolean jammed = airJam || JammingRegistry.isJamming(sl, id, origin, RANGE);
-			raw.add(new AirborneRadarTarget(id, shipPos, ship.vel() != null ? ship.vel() : Vec3.ZERO,
-					dist, jammed, IffRegistry.isFriend(sl, own, id)));
-		}
-		for (var g : GhostAircraftRegistry.inRange(sl, origin, RANGE)) {
-			if (own != 0L && g.hostShipId() == own) continue;
-			if (!inNoseSector(wm, origin, g.pos())) continue;
-			double dist = g.pos().distanceTo(origin);
-			boolean jammed = airJam || JammingRegistry.isJamming(sl, g.id(), origin, RANGE);
-			raw.add(new AirborneRadarTarget(g.id(), g.pos(), g.vel(), dist, jammed,
-					IffRegistry.isFriend(sl, own, g.hostShipId())));
-		}
-		long selfId = WingmanContactRegistry.idOf(wm.getUUID());
-		for (var c : WingmanContactRegistry.inRange(sl, origin, RANGE)) {
-			if (c.id == selfId) continue;
-			if (own != 0L && c.hostShipId == own) continue;
-			if (!inNoseSector(wm, origin, c.pos)) continue;
-			double dist = c.pos.distanceTo(origin);
-			boolean jammed = airJam || JammingRegistry.isJamming(sl, c.id, origin, RANGE);
-			raw.add(new AirborneRadarTarget(c.id, c.pos, c.vel, dist, jammed,
-					IffRegistry.isFriend(sl, own, c.hostShipId)));
-		}
-		raw.sort(Comparator.comparingDouble(AirborneRadarTarget::distance));
-		List<AirborneRadarTarget> out = raw.size() <= MAX_CONTACTS ? raw : new ArrayList<>(raw.subList(0, MAX_CONTACTS));
+		long requested = wm.lockShipId != 0L ? wm.lockShipId : radar.getPrimaryRadarLockId();
+		radar.ingestExternalRadarFrame(raw, ctx, fit, requested, 20, operational);
+		// Only the receiver's estimated track picture is exposed. A failed/disabled query has no truth fallback.
+		List<AirborneRadarTarget> out = picture(wm);
 		wm.lastSearch = out;
-		if (radar == null) radar = radarOn(wm);
-		if (radar != null) {
-			radar.ingestExternalSearch(out);
-			if (wm.lockShipId != 0L) {
-				radar.forceLockId(wm.lockShipId);
-			}
-			java.util.List<Long> ids = radar.getLockedShipIds();
-			com.yourname.radaraddon.observer.ReplayCombatHooks.wingman(sl,wm.getUUID(),origin,radar,out);
-			if (ids.isEmpty() && wm.lockShipId != 0L) {
-				ids = java.util.List.of(wm.lockShipId);
-			}
-			BlockPos key = wm.stationBlock();
-			if (key == null || key.equals(BlockPos.ZERO)) {
-				key = wm.blockPosition();
-			}
-			if (!ids.isEmpty()) {
-				com.yourname.radaraddon.RadarRegistry.syncLocks(sl, key, ids, ids.get(0));
-			}
-		}
+		com.yourname.radaraddon.observer.ReplayCombatHooks.wingman(sl, wm.getUUID(), wm.position(), radar, out);
 		return out;
+	}
+
+	/** A single exact carried receiver, never another wingman's station or a nearby world radar. */
+	public static com.yourname.radaraddon.radar.RadarObservation observation(LoyalWingmanEntity wm, long target) {
+		AirborneRadarBlockEntity radar = radarOn(wm);
+		var observation = radar == null || target == 0L ? null : radar.getRadarObservation(target);
+		AesaArrayBlockEntity antenna = antennaOn(wm);
+		if (observation != null && (!wm.isAlive() || !WingmanPower.canFly(wm) || wm.isCrashing()
+				|| !com.yourname.radaraddon.sensor.SensorCore.enabled() || antenna == null
+				|| antenna != wm.lastRadarAntenna || antenna.radarProfile() != radar.getRadarProfile())) {
+			// A loss edge must revoke capture, so restoring power before the next dwell cannot resurrect it.
+			if (radar.isRfReady()) radar.ingestExternalRadarFrame(null, null, null,
+					radar.getPrimaryRadarLockId(), 20, false);
+			observation = radar.getRadarObservation(target);
+			if (observation != null) observation = observation.memoryAt(wm.level().getGameTime());
+		}
+		return observation != null && observation.usable() ? observation : null;
+	}
+
+	public static com.yourname.radaraddon.radar.RadarObservation stableObservation(LoyalWingmanEntity wm, long target) {
+		AirborneRadarBlockEntity radar = radarOn(wm);
+		var observation = observation(wm, target);
+		return radar != null && radar.isRfReady() && radar.getPrimaryRadarLockId() == target
+				&& observation != null && observation.stable() && !observation.friend
+				&& wm.level() instanceof ServerLevel sl && !friendlyShip(sl, wm, target) ? observation : null;
+	}
+
+	/** Re-evaluate age/heartbeat for every consumer, including station packets between scan ticks. */
+	public static List<AirborneRadarTarget> picture(LoyalWingmanEntity wm) {
+		AirborneRadarBlockEntity radar = radarOn(wm);
+		if (radar == null) return List.of();
+		List<AirborneRadarTarget> out = new ArrayList<>();
+		for (AirborneRadarTarget target : radar.getSearchResults()) {
+			var o = observation(wm, target.shipId());
+			if (o == null) continue;
+			Vec3 pos = new Vec3(o.x, o.y, o.z);
+			int state = com.yourname.radaraddon.radar.AirborneTrackQuality.state(o.sampleQuality,
+					o.reliableTick != Long.MIN_VALUE, o.jammed || !o.fresh(), o.ageTicks, o.observationAgeTicks, o.revisitTicks);
+			out.add(new AirborneRadarTarget(o.targetId, pos, new Vec3(o.vx, o.vy, o.vz),
+					pos.distanceTo(wm.position()), o.jammed, o.friend, o.ageTicks, o.quality, state,
+					o.captureState, o.captureProgress, o.positionErrorMeters, o.velocityErrorMps,
+					o.echoMargin, o.measurementTick));
+		}
+		out.sort(Comparator.comparingDouble(AirborneRadarTarget::distance));
+		return out.size() <= MAX_CONTACTS ? out : new ArrayList<>(out.subList(0, MAX_CONTACTS));
+	}
+
+	/** Friendly formation/navigation retains its own cooperative position source. */
+	public static boolean friendlyShip(ServerLevel sl, LoyalWingmanEntity wm, long target) {
+		if (sl == null || wm == null || target == 0L) return false;
+		long own = ownShip(sl, wm);
+		return target == own || IffRegistry.isFriend(sl, own, target)
+				|| wm.stationIff != 0 && wm.stationIff == IffRegistry.get(sl, target);
+	}
+
+	public static Vec3 navigationPosition(ServerLevel sl, LoyalWingmanEntity wm, long target) {
+		if (friendlyShip(sl, wm, target)) return WingmanOps.shipWorld(sl, target);
+		var observation = observation(wm, target);
+		return observation == null ? null : new Vec3(observation.x, observation.y, observation.z);
+	}
+
+	private static AesaArrayBlockEntity antennaOn(LoyalWingmanEntity wm) {
+		if (wm == null || wm.getContraption() == null || wm.getContraption().presentBlockEntities == null) return null;
+		for (var be : wm.getContraption().presentBlockEntities.values()) {
+			if (be instanceof AesaArrayBlockEntity antenna) return antenna;
+		}
+		return null;
 	}
 
 	public static boolean inNoseSector(LoyalWingmanEntity wm, Vec3 origin, Vec3 tgt) {
@@ -145,7 +151,7 @@ public final class WingmanSensorTick {
 	}
 
 	public static AirborneRadarBlockEntity radarOn(LoyalWingmanEntity wm) {
-		if (wm == null || wm.getContraption() == null) return null;
+		if (wm == null || wm.getContraption() == null || wm.getContraption().presentBlockEntities == null) return null;
 		for (var be : wm.getContraption().presentBlockEntities.values()) {
 			if (be instanceof AirborneRadarBlockEntity r) {
 				if (r.getLevel() != wm.level()) {
@@ -157,21 +163,9 @@ public final class WingmanSensorTick {
 		return null;
 	}
 
-	/** 站台 GPS 探 VS 必须机体上有 {@code radaraddon:aesa_array}。只读组装件，不 {@code getBlockEntity}。 */
+	/** All carried airborne array models supply their actual hardware profile. */
 	public static boolean hasAesa(LoyalWingmanEntity wm) {
-		if (wm == null || wm.getContraption() == null) return false;
-		var c = wm.getContraption();
-		if (c.presentBlockEntities != null) {
-			for (var be : c.presentBlockEntities.values()) {
-				if (be instanceof AesaArrayBlockEntity) return true;
-			}
-		}
-		if (c.getBlocks() == null || c.getBlocks().isEmpty()) return false;
-		var aesa = RadarAddonMod.AESA_ARRAY_BLOCK.get();
-		for (var info : c.getBlocks().values()) {
-			if (info != null && info.state() != null && info.state().is(aesa)) return true;
-		}
-		return false;
+		return antennaOn(wm) != null;
 	}
 
 	private static long ownShip(ServerLevel sl, LoyalWingmanEntity wm) {
