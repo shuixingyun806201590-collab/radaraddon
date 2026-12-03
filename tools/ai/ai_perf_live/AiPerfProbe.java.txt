@@ -1,0 +1,106 @@
+package aiperf;
+
+import java.nio.file.*;
+import java.lang.reflect.Method;
+import java.util.*;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import com.yourname.radaraddon.vs2.VsPhysics;
+import com.yourname.radaraddon.arena.TaovAiBridge;
+import jdk.jfr.Recording;
+import jdk.jfr.Configuration;
+
+/** Test-only: real TAOV NOXES hulls held in a fixed pose to isolate multi-hull client cost.
+ * AI and block entities remain registered. This is NOT the flying-combat acceptance run. */
+@Mod("aiperfprobe")
+public class AiPerfProbe {
+    static final Path OUT=Path.of(System.getProperty("aiperf.output"));
+    static final int[] COUNTS={0,1,4,8};
+    static volatile long[] ids=new long[0];
+    static volatile int stage=-1, request=-1, acknowledged=-1;
+    static volatile boolean finished,failed;
+    static volatile long sampleAt;
+    static long worldAt,stageAt,nextSpawn;
+    static int index;
+    static Recording recording;
+    static Method startTrace,stopTrace;
+    static String current;
+    public AiPerfProbe(){MinecraftForge.EVENT_BUS.register(AiPerfProbe.class);}
+    static synchronized void log(String s){try{Files.writeString(OUT.resolve("probe.log"),System.currentTimeMillis()+" "+s+"\n",StandardOpenOption.CREATE,StandardOpenOption.APPEND);}catch(Exception e){throw new RuntimeException(e);}}
+    static void command(MinecraftServer server,String command){server.m_129892_().m_230957_(server.m_129893_(),command);}
+    static void fail(Throwable t){failed=true;log("FAIL "+t);try{var w=new java.io.PrintWriter(OUT.resolve("error.txt").toFile());t.printStackTrace(w);w.close();}catch(Exception e){}}
+    @SubscribeEvent public static void server(TickEvent.ServerTickEvent e){
+        if(e.phase!=TickEvent.Phase.END||finished||failed)return;
+        var server=e.getServer();var level=server.m_129783_();if(level.m_6907_().isEmpty())return;
+        long now=System.nanoTime();
+        try{
+            if(worldAt==0){
+                worldAt=now;
+                if(!TaovAiBridge.isSchematicLoaded("default-noxes-FOX3"))throw new IllegalStateException("NOXES blueprint unavailable; keys="+TaovAiBridge.listLoadedKeys());
+                var field=Class.forName("com.verr1.taov.workers.ShipGenerator").getDeclaredField("shouldGenerateAI");field.setAccessible(true);if(field.getBoolean(null))throw new IllegalStateException("isolated shouldGenerateAI config must be false before startup");
+                command(server,"gamerule doMobSpawning false");command(server,"gamerule doDaylightCycle false");command(server,"gamerule doWeatherCycle false");
+                command(server,"time set noon");command(server,"weather clear");command(server,"gamemode spectator AiPerfBench");command(server,"tp AiPerfBench 0 260 0 0 12");
+                log("SETUP blueprint=default-noxes-FOX3 poses=held naturalTAOV=false renderer=installed settings=unchanged");
+                return;
+            }
+            if(now-worldAt<90_000_000_000L)return;
+            if(index>=COUNTS.length*2){finished=true;return;}
+            int wanted=COUNTS[index/2];
+            if(ids.length<wanted){
+                if(now<nextSpawn)return;
+                int n=ids.length;Vec3 p=new Vec3((n%4-1.5)*24,240,80+(n/4)*32);String[] error=new String[1];
+                long before=System.nanoTime();long id=TaovAiBridge.spawn(level,"default-noxes-FOX3",p,error);
+                if(id<=0)throw new IllegalStateException("spawn rejected: "+Arrays.toString(error));
+                Object ship=VsPhysics.shipById(level,id);if(ship==null)throw new IllegalStateException("spawn returned no hull");
+                VsPhysics.setStatic(ship,true);long[] copy=Arrays.copyOf(ids,n+1);copy[n]=id;ids=copy;
+                log("SPAWN id="+id+" count="+ids.length+" milliseconds="+(System.nanoTime()-before)/1e6);
+                nextSpawn=now+2_000_000_000L;stageAt=0;return;
+            }
+            if(stageAt==0){
+                stageAt=now;command(server,"tp AiPerfBench 0 260 0 "+(index%2==0?"0":"180")+" 12");
+                log("SETTLE count="+wanted+" view="+(index%2==0?"front":"back"));return;
+            }
+            if(now-stageAt<20_000_000_000L)return;
+            if(stage!=index){stage=index;request=index;return;}
+            if(request==-2){
+                if(acknowledged==-2){index++;stageAt=0;stage=-1;request=-1;acknowledged=-1;}
+                return;
+            }
+            if(acknowledged!=index||now-sampleAt<22_000_000_000L)return;
+            request=-2;
+        }catch(Throwable t){fail(t);}
+    }
+    @SubscribeEvent public static void client(TickEvent.ClientTickEvent e){
+        if(e.phase!=TickEvent.Phase.END)return;
+        var mc=Minecraft.m_91087_();if(mc.f_91073_==null||mc.f_91074_==null)return;
+        try{
+            if(finished||failed){
+                if(recording!=null){recording.stop();recording.dump(OUT.resolve("client.jfr"));recording.close();recording=null;}
+                log(failed?"EXIT_FAILED":"END stages=8 controlledHullCounts=0,1,4,8 held-pose-only");mc.m_91395_();return;
+            }
+            if(request>=0&&acknowledged!=request){
+                int loaded=0;for(long id:ids){Object ship=VsPhysics.shipById(mc.f_91073_,id);if(ship!=null)loaded++;}
+                if(loaded!=ids.length)return;
+                current="n"+COUNTS[request/2]+"-"+(request%2==0?"front":"back");
+                if(startTrace==null){
+                    ClassLoader cl=net.minecraftforge.fml.ModList.get().getModContainerById("radaraddon").orElseThrow().getMod().getClass().getClassLoader();
+                    Class<?> trace=Class.forName("com.yourname.radaraddon.dhground.client.DhGroundFrameTrace",true,cl);
+                    startTrace=trace.getDeclaredMethod("startManual");stopTrace=trace.getDeclaredMethod("stopManual");startTrace.setAccessible(true);stopTrace.setAccessible(true);
+                    recording=new Recording(Configuration.getConfiguration("profile"));recording.start();
+                }
+                String result=String.valueOf(startTrace.invoke(null));if(!result.contains("frame trace started"))throw new IllegalStateException(result);
+                log("START "+current+" clientHulls="+loaded+" allClientShips="+VsPhysics.allShips(mc.f_91073_).size()+" nano="+System.nanoTime());
+                Screenshot.m_92295_(mc.f_91069_,"ai-perf-"+current+".png",mc.m_91385_(),message->{});
+                sampleAt=System.nanoTime();acknowledged=request;
+            }else if(request==-2&&acknowledged!=-2){
+                log("STOP "+current+" "+stopTrace.invoke(null));acknowledged=-2;
+            }
+        }catch(Throwable t){fail(t);}
+    }
+}

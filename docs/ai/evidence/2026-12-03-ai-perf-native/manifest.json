@@ -1,0 +1,21 @@
+{
+  "baseline": "b7fc9a189f1a6318ad8e3f7773897b14e89cf129df947a21aa152aee31d5c562",
+  "probe": "2313a7cb03e63b9a507572be45b11941fb8a6bfd2ed3adb58866d7d48641c44b",
+  "modCount": 135,
+  "seedFixture": "8799d65b99d28d9fcad407b0300e67dffd4587958c006dc56413b6a805b0382e",
+  "window": [
+    1280,
+    720
+  ],
+  "settings": "copied unchanged; isolated spectator viewpoint; native graphics",
+  "mode": "real TAOV noxes-FOX3 hulls held static; not flight-combat acceptance",
+  "preparation": "reused disposable fixture after setup-only failure; no measurement or hull spawn occurred",
+  "isolatedOverrides": [
+    "TAOV shouldGenerateAI=false",
+    "spectator test observer",
+    "doMobSpawning=false",
+    "fixed noon and clear weather"
+  ],
+  "schematic": "production default-noxes-FOX3.nbt plus vehicle definition; ai_config copied",
+  "blueprintKey": "default-noxes-FOX3"
+}

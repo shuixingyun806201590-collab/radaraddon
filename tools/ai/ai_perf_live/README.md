@@ -1,0 +1,22 @@
+# 本机 AI 船体数量与帧耗时台架
+
+本台架使用当前正式 jar 与整合包，复制至 build/ai-perf-live/game；不部署候选、不修改正式配置、不读取用户存档。世界来自既有 seed-742011.dat 一次性种子夹具。测试模块独立编译，不触发整包构建。
+
+- 固定真实 TAOV default:noxes-FOX3 船体姿态，控制 0/1/4/8 个，每档看向与背向，共八段。
+- 这是静态船体显示/客户端成本对照，AI/方块实体仍注册，但不等同于高速动态空战，也不证明服务器性能已优化。
+- 图形设置原样复制，1280×720 窗口，本机 OpenGL；禁止把窗口试验的 FPS 当成用户全屏数值。
+- 隔离配置 shouldGenerateAI=false，观察者 spectator，关闭自然生物生成，固定正午晴天。只传送 AiPerfBench，不使用 @a 传送假玩家。
+- 世界进入后预热 90 秒；每段额外稳定 20 秒，实际客户端船数就绪后记录至少 22 秒。截图与本来就存在的帧追踪、JFR一起记录。
+- 请同时看计分截图、clientHulls、帧数、CPU/GC/服务器采样和完整 END。正常 JVM 退出不等于测试通过；若 FAIL/阶段不全则不得报完整结果。
+
+入口 build_probe.py；run_probe.py --stage（新目录）、--run（确认无其他游戏及可用内存后启动）；analyze_frames.py。
+
+首次准备失败：TAOV shouldGenerateAI 是 static final，不能启动后反射设置。已归档 run-setup-failed，改在隔离配置中启动前关闭；该次无计分数据。基线和探针哈希写入每次 run/manifest.json。
+
+第二次缺少外置 AI 蓝图，仅产生空场记录后失败，归档 run-blueprint-failed。隔离环境必须复制实际 default-noxes-FOX3.nbt 与定义，以及 ai_config；不能只复制模组 jar 就假定自定义飞机存在。
+
+补正：实查 ArenaAiCatalog.splitKey 使用 namespace-name，不接受 namespace:name。此前“蓝图未加载”报错的直接原因是测试接口键写成 default:noxes-FOX3；补文件本身没有解决。已改为 default-noxes-FOX3，并在计时预热前验证 isSchematicLoaded。第三次同样只有空场记录，归档 run-key-failed；第四次使用正确键，结果待采样。不得把失败轮当成飞机数量证据。
+
+分析顺序：analyze_frames.py、extract_jfr.py、analyze_jfr.py、analyze_spawn_jfr.py。extract_jfr 使用 JDK RecordingFile 流式筛选阶段，最大堆256MB；不要将全程所有线程停顿展开JSON（本整合包会产生GB级中间文件）。只有受控窗口、线程与选定事件进入 window-events.jsonl。
+
+第四次已成功完成8段；证据见 docs/ai/evidence/2026-12-03-ai-perf-native。当前测试世界已包含8架飞机，不可直接作为下一轮0架基线。若要再测，应显式归档运行目录和一次性测试世界后，从种子夹具建立新世界；不要清理用户存档。启动器拒绝已有 probe.log，防止追加混淆。

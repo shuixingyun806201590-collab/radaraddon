@@ -97,3 +97,17 @@
 - tools/ai/ai_perf_live 使用正式 6419 包、完整隔离整合包、RTX 5060 Laptop 原生 OpenGL、1280×720；0/1/4/8 个真实 NOXES 船体固定姿态，看向/背向各 22 秒。不同于实际飞行空战/物理验收。
 - 第一次准备因 TAOV static final 开关不可反射赋值失败；改为启动前只改隔离配置。第二次只完成空场，因没有复制 ai_schematics 蓝图而中断；已保留 run-setup-failed / run-blueprint-failed，均不得算完整数量对照。
 - 第三次补齐实际 default-noxes-FOX3.nbt、定义 JSON 与 ai_config，正在运行；完成数据另记。测试未读取用户存档、未替换生产 jar。
+
+补正：实查 ArenaAiCatalog.splitKey 使用 namespace-name，不接受 namespace:name。此前“蓝图未加载”报错的直接原因是测试接口键写成 default:noxes-FOX3；补文件本身没有解决。已改为 default-noxes-FOX3，并在计时预热前验证 isSchematicLoaded。第三次同样只有空场记录，归档 run-key-failed；第四次使用正确键，结果待采样。不得把失败轮当成飞机数量证据。
+
+### 原生实机数量对照结果（第四次已完成，正式包基线）
+- END stages=8，客户端正常退出 0。固定姿态真实 NOXES，客户端与总船数逐段确为 0/1/4/8；已人工核对 n1/n4/n8 正面及背面截图。图形 1280×720、原设置含 120 FPS 上限、RTX 5060 Laptop。截图存在动态云、视野背景差别；只能同方向看趋势，不是独立重复统计。
+- 看向飞机：1架 113.6 FPS / 1% low 41.9 / 渲染CPU 6.91ms；4架106.6 / 35.5 / 8.25ms；8架100.1 / 23.2 / 9.27ms。8架有4帧>50ms，最大205.0ms。初始0架正面82.8受仍在预热的影响，不拿它计算优化收益。
+- 背向：1架110.5 FPS，4架105.3，8架110.6；相对平稳不等于零客户端开销。采样栈明确出现 ControlCraft JetRudderRenderer.renderSafe、CompactFlapRenderer.renderSafe -> Create SuperByteBuffer.renderInto。包含这些渲染器的22秒CPU样本：1架正/背喷口3/5、襟翼6/12；8架正/背喷口44/46、襟翼41/54。背向仍处理这些模型，列为首要客户端修复候选，尚未修改其渲染路径。
+- 服务端每帧读取的最近tick耗时均值：1架正/背6.67/6.54ms，8架16.21/14.25ms；仅为重复采样，不换算TPS。静态机体不代表真实高速飞行/交战物理预算。
+- 8次直接 TaovAiBridge.spawn 调用耗时(ms)：3054.5、371.5、448.9、1028.9、372.5、3473.4、4439.5、4504.8。此路径含缺池位时新建槽，不冒充完整 Campaign materialize 时长。
+- JFR 在刷机中采到 AISchematic.repairFullChunk / repairAt、AIPool.repairAI；后段有 ServerChunkCache.getChunkBlocking 的等待、ShipAssemblyKt.createNewShipWithBlocks 和调度队列锁。已记录GC暂停最多约2ms，不能解释数秒尖峰。等待事件有采样阈值、CPU样本稀疏，尚不能完整分配这4.5秒或宣称已找到唯一根因。
+- forceTeleportTo 有 destLevel=null 警告，现有 catch 回退；客户端船体最终显示。该警告另列调用路径问题，不凭它声称是FPS主因。
+- 证据：[原生结果目录](../evidence/2026-12-03-ai-perf-native/probe-events.txt)、frame-summary.json、spawn-summary.json、jfr-summary.json、window-events.jsonl.gz 与哈希。原始JFR/逐帧CSV/截图保留 build/ai-perf-live；未把大型原始数据提交。
+- JFR全量JSON输出曾膨胀，已停止本次分析进程并删除仅两份中间JSON；改为JDK RecordingFile流式读取、256MB堆、按测量窗口保留5841条，原始JFR保留。没有重跑游戏来弥补分析工具问题。
+- 当前结论：高速额外区块请求修复专项通过；客户端和刷机确有可测成本，修复尚未完成。未替换用户正式jar、未宣称FPS改善，下一步针对离屏部件绘制和刷机主线程等待改动。

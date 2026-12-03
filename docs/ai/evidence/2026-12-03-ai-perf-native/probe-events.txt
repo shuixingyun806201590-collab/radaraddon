@@ -1,0 +1,34 @@
+1796259821277 SETUP blueprint=default-noxes-FOX3 poses=held naturalTAOV=false renderer=installed settings=unchanged
+1796259911273 SETTLE count=0 view=front
+1796259932309 START n0-front clientHulls=0 allClientShips=0 nano=343001631164100
+1796259954589 STOP n0-front [DhGround] saved farmesh-flight-1796259954497.txt and farmesh-flight-1796259954497-frames.csv (1821 frames)
+1796259954681 SETTLE count=0 view=back
+1796259974748 START n0-back clientHulls=0 allClientShips=0 nano=343044092899800
+1796259996879 STOP n0-back [DhGround] saved farmesh-flight-1796259996802.txt and farmesh-flight-1796259996802-frames.csv (2586 frames)
+1796260000044 SPAWN id=24 count=1 milliseconds=3054.4638
+1796260000229 SETTLE count=1 view=front
+1796260020303 START n1-front clientHulls=1 allClientShips=1 nano=343089647307400
+1796260042404 STOP n1-front [DhGround] saved farmesh-flight-1796260042354.txt and farmesh-flight-1796260042354-frames.csv (2504 frames)
+1796260042475 SETTLE count=1 view=back
+1796260062553 START n1-back clientHulls=1 allClientShips=1 nano=343131897435400
+1796260084634 STOP n1-back [DhGround] saved farmesh-flight-1796260084596.txt and farmesh-flight-1796260084596-frames.csv (2435 frames)
+1796260085098 SPAWN id=25 count=2 milliseconds=371.5297
+1796260087179 SPAWN id=26 count=3 milliseconds=448.8604
+1796260089827 SPAWN id=27 count=4 milliseconds=1028.9424
+1796260090823 SETTLE count=4 view=front
+1796260110855 START n4-front clientHulls=4 allClientShips=4 nano=343180199284300
+1796260132965 STOP n4-front [DhGround] saved farmesh-flight-1796260132903.txt and farmesh-flight-1796260132903-frames.csv (2348 frames)
+1796260133040 SETTLE count=4 view=back
+1796260153101 START n4-back clientHulls=4 allClientShips=4 nano=343222445138000
+1796260175188 STOP n4-back [DhGround] saved farmesh-flight-1796260175148.txt and farmesh-flight-1796260175148-frames.csv (2320 frames)
+1796260175662 SPAWN id=28 count=5 milliseconds=372.4916
+1796260180796 SPAWN id=29 count=6 milliseconds=3473.3805
+1796260185288 SPAWN id=30 count=7 milliseconds=4439.5224
+1796260189986 SPAWN id=31 count=8 milliseconds=4504.7652
+1796260190132 SETTLE count=8 view=front
+1796260210147 START n8-front clientHulls=8 allClientShips=8 nano=343279491413700
+1796260232259 STOP n8-front [DhGround] saved farmesh-flight-1796260232197.txt and farmesh-flight-1796260232197-frames.csv (2206 frames)
+1796260232334 SETTLE count=8 view=back
+1796260252404 START n8-back clientHulls=8 allClientShips=8 nano=343321748060400
+1796260274493 STOP n8-back [DhGround] saved farmesh-flight-1796260274452.txt and farmesh-flight-1796260274452-frames.csv (2437 frames)
+1796260274796 END stages=8 controlledHullCounts=0,1,4,8 held-pose-only

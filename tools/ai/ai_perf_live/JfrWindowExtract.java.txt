@@ -1,0 +1,31 @@
+import jdk.jfr.consumer.*;
+import java.nio.file.*;
+import java.util.*;
+import java.util.regex.*;
+import java.io.*;
+/** Read bounded records from JFR; never expand the whole recording to JSON. */
+public class JfrWindowExtract {
+ record Window(String label,double begin,double end){}
+ static String quote(String s){s=String.valueOf(s);return "\""+s.replace("\\","\\\\").replace("\"","\\\"").replace("\n","\\n").replace("\r","\\r")+"\"";}
+ public static void main(String[] args)throws Exception{
+  Path dir=Path.of(args[0]);List<Window>windows=new ArrayList<>();Map<String,Double>start=new HashMap<>();
+  Pattern phase=Pattern.compile("(\\d+) (START|STOP) (n\\d+-(?:front|back)) .*");
+  Pattern spawn=Pattern.compile("(\\d+) SPAWN id=(\\d+) count=(\\d+) milliseconds=([\\d.]+)");
+  for(String line:Files.readAllLines(dir.resolve("probe.log"))){var m=phase.matcher(line);if(m.matches()){double at=Double.parseDouble(m.group(1))/1000;if(m.group(2).equals("START"))start.put(m.group(3),at);else if(start.containsKey(m.group(3)))windows.add(new Window(m.group(3),start.get(m.group(3)),at));}m=spawn.matcher(line);if(m.matches()){double end=Double.parseDouble(m.group(1))/1000;windows.add(new Window("spawn"+m.group(3),end-Double.parseDouble(m.group(4))/1000,end));}}
+  Set<String> kinds=Set.of("jdk.ExecutionSample","jdk.NativeMethodSample","jdk.ThreadPark","jdk.JavaMonitorEnter","jdk.JavaMonitorWait","jdk.GCPhasePause");int kept=0;
+  try(var file=new RecordingFile(dir.resolve("client.jfr"));var out=Files.newBufferedWriter(dir.resolve("window-events.jsonl"))){while(file.hasMoreEvents()){
+   var e=file.readEvent();String type=e.getEventType().getName();if(!kinds.contains(type))continue;
+   boolean sample=type.endsWith("Sample"),gc=type.equals("jdk.GCPhasePause");
+   RecordedThread thread=e.hasField("sampledThread")?e.getThread("sampledThread"):(e.hasField("eventThread")?e.getThread("eventThread"):null);
+   String tn=thread==null?"unknown":String.valueOf(thread.getJavaName());
+   if(!gc&&!Set.of("Render thread","Server thread","Physics thread").contains(tn))continue;
+   double at=e.getStartTime().getEpochSecond()+e.getStartTime().getNano()/1e9,duration=e.getDuration().toNanos()/1e6;
+   for(var w:windows){boolean spawning=w.label.startsWith("spawn");if(!sample&&!gc&&(!spawning||!tn.equals("Server thread")))continue;
+    double overlap=sample?(at>=w.begin&&at<=w.end?1:0):Math.max(0,Math.min(at+duration/1000,w.end)-Math.max(at,w.begin));
+    if(overlap<=0)continue;
+    List<String>frames=new ArrayList<>();if(e.getStackTrace()!=null)for(var f:e.getStackTrace().getFrames()){var method=f.getMethod();frames.add(quote(method.getType().getName()+"."+method.getName()));if(frames.size()>=32)break;}
+    out.write("{\"phase\":"+quote(w.label)+",\"event\":"+quote(type)+",\"thread\":"+quote(tn)+",\"start\":"+at+",\"duration_ms\":"+duration+",\"overlap_ms\":"+(sample?0:overlap*1000)+",\"stack\":["+String.join(",",frames)+"]}\n");kept++;
+   }
+  }}System.out.println("Extracted "+kept+" bounded window records");
+ }
+}
