@@ -1,0 +1,67 @@
+{
+  "status": "MERGED_SOURCE_ONLY",
+  "repository": "shuixingyun806201590-collab/radaraddon",
+  "pr_url": "https://github.com/shuixingyun806201590-collab/radaraddon/pull/25",
+  "target_branch": "integrate-20261014",
+  "baseline": "e52c57610489900b770c9147ffafee49d3c2769d",
+  "source_tool_commit": "f5d2df67b35a0a5b705df02aaa854e97b2b42f4b",
+  "independent_review_head": "1c87e5fc4f0c6d9a1cdbffdd9a4a9622451a2fe7",
+  "final_pr_head": "e46fc03b05f1607cc8aec010af119d073f4625a7",
+  "premerge": {
+    "head": "e46fc03b05f1607cc8aec010af119d073f4625a7",
+    "base": "e52c57610489900b770c9147ffafee49d3c2769d",
+    "preview_sha": "8dfe1aa33e6d146eeeaefcce73f26aba52d8b702",
+    "preview_tree": "b54c71df360845fe350fc1e3a003958c12ac2207",
+    "parents": [
+      "e52c57610489900b770c9147ffafee49d3c2769d",
+      "e46fc03b05f1607cc8aec010af119d073f4625a7"
+    ],
+    "source_tools_same_as_review_head": true,
+    "review_head": "1c87e5fc4f0c6d9a1cdbffdd9a4a9622451a2fe7",
+    "checks": {
+      "status_contexts": 0,
+      "check_runs": 0,
+      "ci_pass_claim": false
+    },
+    "exact_tree_verified": true
+  },
+  "actual_merge": {
+    "merge_commit": "a78898c9593134e2ccb8ebc932797212e6cfef69",
+    "tree": "b54c71df360845fe350fc1e3a003958c12ac2207",
+    "parents": [
+      "e52c57610489900b770c9147ffafee49d3c2769d",
+      "e46fc03b05f1607cc8aec010af119d073f4625a7"
+    ],
+    "integration_ref_readback": "a78898c9593134e2ccb8ebc932797212e6cfef69",
+    "pr_merged": true,
+    "merged_at": "2026-12-03T11:57:39Z",
+    "production_two_files_exact_readback": true
+  },
+  "source_tools_unchanged_after_review": true,
+  "followup_scope": [
+    "AGENTS_HANDOFF.md (own line only)",
+    "docs/ai/tasks/2026-12-03-render-memory-pressure-r4.md",
+    "docs/ai/evidence/render-memory-r4-20261203/merge-receipt.json"
+  ],
+  "verification": {
+    "exact_pixel_equivalence": true,
+    "real_allocation_saved_bytes_per_warm_call": 25664,
+    "independent_remote_probe_exit": 0,
+    "source_acceptance_1_to_7": "PASS",
+    "full_game_acceptance_8": "NOT_RUN",
+    "project_wide_workspace_check": "FAIL in partial workspace with baseline failures; not PASS",
+    "github_ci": "0 contexts / 0 check-runs; no CI pass claim"
+  },
+  "not_run": [
+    "Full Forge reobfJar / sealCores build",
+    "Java17 API surface verification",
+    "GPU upload and visual acceptance",
+    "Formal instance deployment",
+    "Repeated real-game route FPS/1% low/p99/>50ms acceptance"
+  ],
+  "unresolved": [
+    "Dominant allocation/retention sources behind the near-full heap",
+    "Cause of the 177ms and 122ms frames without Render stacks"
+  ],
+  "formal_package_or_settings_modified": false
+}

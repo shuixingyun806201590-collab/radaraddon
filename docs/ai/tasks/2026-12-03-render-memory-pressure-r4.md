@@ -1,6 +1,6 @@
 # 普通游玩 R4：颜色临时数组复用与分配取证
 
-- 状态：源码/工具已推，远端非作者审查通过，待最终合并核验；未部署，未宣称低帧或 177ms 长帧已经解决。
+- 状态：已通过 PR #25 合入 `integrate-20261014`，实际合并树及生产读回核验通过；未部署，未宣称低帧或 177ms 长帧已经解决。
 - 用户目标：普通游玩卡顿继续优化；先前“你做的直接合线就行”授权继续有效。本次输入为最新实机复测截图，已读取其原始报告和压缩日志。
 - 固定生产基线：`integrate-20261014@e52c57610489900b770c9147ffafee49d3c2769d`。
 - 实机证据固定于 `verify/render-integrated-20261203@24d316be202c06217e532e66437f297ad5e6adc8`，该验证分支是 e52 的文档/测试子提交，不擅自把它的工作树当生产分支。
@@ -8,6 +8,7 @@
 - 审查：root 审生产与测试；生产作者独立审测试，测试作者独立审生产；诊断工具由非作者复核。正式审查固定真实远端提交后执行。
 - 构建负责人：root 核验本环境独立编译；完整 Windows Forge 构建与实例验收因环境不可访问，明确 NOT_RUN，不把 e52 实测构建移作本轮成绩。
 - 源码/工具提交：`perf/render-memory-pressure-r4-20261203@f5d2df67b35a0a5b705df02aaa854e97b2b42f4b`；后续审查/交付记录仅改文档，生产/工具冻结 hash 见证据。
+- 合并提交：`a78898c9593134e2ccb8ebc932797212e6cfef69`（PR #25）；后续交付记录仅修改本卡、合并收据与自己的交接条目。
 - 环境：Linux JDK21 可运行独立 Java，完整 Windows Forge/正式游戏实例不可访问；合线不等于构建部署或实机收益。
 
 ## 1 本阶段必交项
@@ -99,7 +100,7 @@
 
 完成固定可用检查后直接合线，无需重新请求用户授权。只修改自己交接条目；合入源码、构建产物、实际实例应用分别记录。完整 Windows 运行环境不可访问时明确 NOT_RUN。
 
-PR：[#25](https://github.com/shuixingyun806201590-collab/radaraddon/pull/25)。本会话未替换正式包或游戏配置，未创建可部署的 Forge jar。源码变化不涉及网络字段、存档键或蓝图数据。
+PR：[#25](https://github.com/shuixingyun806201590-collab/radaraddon/pull/25) 已合入 `integrate-20261014`，[合并提交](https://github.com/shuixingyun806201590-collab/radaraddon/commit/a78898c9593134e2ccb8ebc932797212e6cfef69)。本会话未替换正式包或游戏配置，未创建可部署的 Forge jar。源码变化不涉及网络字段、存档键或蓝图数据。
 
 主会话接续：
 
@@ -117,4 +118,6 @@ root 已作为非生产作者审查真实 diff 与所有权；r4_alloc_audit 已
 
 首次 GitHub 合并预览 `230a7d8f501e845c9a82e35e78df7752f6244bc2` 的 tree 为 `9e3fc308eade30a18f68e4032e6632eae3124434`，与固定审查 HEAD 完全一致；审查者独立 compare 也为零文件差异。因此本次远端实际测试覆盖该精确合并树中的相关生产/探针范围。使用服务端合并预览作树核验，**没有声称在部分工作区运行了完整本地 git merge-tree**。GitHub status contexts/check-runs 均为 0，不能称 CI 通过。
 
-本段及审查收据为文档跟进，生产/工具字节不改；root 在合并前后继续核对最终 head、差异范围、preview/merged tree 与基线，结果另补交付收据。
+审查后的 `e46fc03b05f1607cc8aec010af119d073f4625a7` 只有 7 份文档/证据变化，生产/工具不改，逐文件远端读回一致。最终合并预览 `8dfe1aa33e6d146eeeaefcce73f26aba52d8b702` 与 PR head 的 tree 均为 `b54c71df360845fe350fc1e3a003958c12ac2207`，父级是 e52 与最终 PR head；合并前 integration ref 仍为 e52。合并 API 使用 expected_head_sha 锁定该 PR head。
+
+实际合并提交 `a78898c9593134e2ccb8ebc932797212e6cfef69` 的 tree 与最终预览完全相同、父级正确；GitHub PR 状态 merged=true，整合线 ref 已读回该提交，两份生产源码也再次逐字读回一致。[交付收据](../evidence/render-memory-r4-20261203/merge-receipt.json) 记录实际 hash 与未验项。至此源码交付/审查/合线完成；第 8 项仍 NOT_RUN，实机收益不外推。
