@@ -58,9 +58,9 @@ import java.math.*;
 import java.util.*;
 
 public final class CloudMotionProbe {
-    private static final int[] PERIODS = {96000,48000,20000,8000,10000,900,1800};
+    private static final int[] PERIODS = {96000,48000,20000,8000,10000,900,1800,24000};
     private static final String[] NAMES = {"WeatherPhase","PatchLargePhase","PatchSmallPhase",
-            "BodyPhase","StormBodyPhase","DetailPhase","StormDetailPhase"};
+            "BodyPhase","StormBodyPhase","DetailPhase","StormDetailPhase","StratusPhase"};
     private static final double PHASE_ERROR = 0x1.0p-24;
     private static final Map<String,Integer> groups = new LinkedHashMap<>();
     private static final List<String> failures = new ArrayList<>();
@@ -277,7 +277,10 @@ public final class CloudMotionProbe {
         check(Arrays.equals(bindings.get(4),new int[]{GL_TEXTURE_3D,noise})&&
                 Arrays.equals(bindings.get(5),new int[]{GL_TEXTURE_3D,shape}),"actual volume texture bindings");
         int phaseCount=0;for(String key:output.uniforms.keySet())if(key.endsWith("Phase"))phaseCount++;
-        check(phaseCount==7,"exactly seven independent texture periods");
+        check(phaseCount==9,"exactly nine independent texture phases");
+        float[] cirrus=(float[])output.uniforms.get("CirrusPhase");
+        check(circular(cirrus[0],reference(ticks,partial,camera.x,28000,30))<=PHASE_ERROR,"cirrus X stretched period");
+        check(circular(cirrus[1],reference(ticks,partial,camera.z,6000,9))<=PHASE_ERROR,"cirrus Z stretched period");
         for(int i=0;i<PERIODS.length;i++){
             float[] phase=(float[])output.uniforms.get(NAMES[i]);
             check(phase!=null&&phase.length==2,"actual producer emitted "+NAMES[i]);
@@ -461,6 +464,7 @@ final class Vec3 {
     final double x,y,z;
     Vec3(double x,double y,double z){this.x=x;this.y=y;this.z=z;}
 }
+final class StormWeatherVisual {static CloudProgram program(){return null;}static void draw(MatrixFixture v,MatrixFixture iv,Vec3 c,long t,double p,int w,int h){}}
 final class RegionalPrecipitationRenderer {static CloudProgram drawProgram(){return null;}static void draw(MatrixFixture v,MatrixFixture iv,Vec3 c,long t,double p,int w,int h){}}
 final class CloudWeatherUniforms {static void bind(CloudProgram s,Vec3 c,long t,double p){}static float historyRetain(long t,double p){return 1;}}
 final class CloudPrefixVolume {static CloudProgram prepare(int w,int h){return null;}static void dispatch(MatrixFixture inverse,int scene){}}

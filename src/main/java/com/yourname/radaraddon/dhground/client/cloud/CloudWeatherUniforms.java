@@ -20,8 +20,10 @@ final class CloudWeatherUniforms {
             shader.pair(SHAPES[count],event.radius(),event.strength());count++;
         }
         shader.integer("ImpulseCount",count);
+        StormWeatherVisual.bind(shader,camera,tick,partial);
     }
     static float historyRetain(long tick,double partial){
+        if(StormWeatherVisual.flashing())return .15f;
         var timeline=WeatherClientState.timeline();
         for(int i=0;i<timeline.size();i++){double age=timeline.get(i).age(tick,partial);if(age>=0&&age<3)return .15f;}
         return 1;

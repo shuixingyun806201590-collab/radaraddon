@@ -2,7 +2,7 @@ package com.yourname.radaraddon.weather.server;
 
 import com.yourname.radaraddon.weather.net.WeatherNetwork;
 import com.yourname.radaraddon.weather.net.WeatherSnapshotPacket;
-import java.util.WeakHashMap;
+import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
@@ -17,9 +17,10 @@ import net.minecraftforge.network.PacketDistributor;
 /** O(players + 8) every five seconds, and one coalesced snapshot per explosion tick. No chunk access. */
 @Mod.EventBusSubscriber(modid="radaraddon")
 public final class RegionalWeatherServer {
-    private static final WeakHashMap<ServerLevel,WeatherServerState> STATES=new WeakHashMap<>();
+    private static final ConcurrentHashMap<ServerLevel,WeatherServerState> STATES=new ConcurrentHashMap<>();
     private RegionalWeatherServer(){}
     private static WeatherServerState state(ServerLevel level){return STATES.computeIfAbsent(level,l->new WeatherServerState());}
+    public static com.yourname.radaraddon.weather.WeatherTimeline timeline(ServerLevel level){var state=STATES.get(level);return state==null?null:state.timeline;}
     public static void nuclear(ServerLevel level,double x,double y,double z,float power){
         if(level.dimension()!=Level.OVERWORLD || !Float.isFinite(power)
                 || !Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z)

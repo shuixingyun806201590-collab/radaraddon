@@ -47,7 +47,7 @@ public final class PrecipitationCache {
  }
  private void read(ClientLevel level,int cx,int cz,int slot,double eyeY){
   double x=PrecipitationLayout.x(cx,cz),z=PrecipitationLayout.z(cx,cz);int bx=(int)Math.floor(x),bz=(int)Math.floor(z);
-  RegionalWeatherField.sample(level.getGameTime(),0,x,z,sample);
+  RegionalWeatherAccess.sample(level,0,x,z,sample);
   var chunk=RegionalWeatherAccess.loaded(level,bx,bz);
   int roof=level.getMinBuildHeight();float amount=(float)sample.rain;
   if(chunk!=null){roof=chunk.getHeight(Heightmap.Types.MOTION_BLOCKING,bx&15,bz&15)+1;

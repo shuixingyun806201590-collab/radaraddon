@@ -3,6 +3,7 @@ from pathlib import Path
 import subprocess,tempfile,shutil
 ROOT=Path(__file__).resolve().parents[2]
 STUBS={
+'com/yourname/radaraddon/weather/server/RegionalWeatherServer.java':r'package com.yourname.radaraddon.weather.server;public final class RegionalWeatherServer{public static com.yourname.radaraddon.weather.WeatherTimeline events;public static com.yourname.radaraddon.weather.WeatherTimeline timeline(net.minecraft.server.level.ServerLevel level){return events;}}',
 'net/minecraft/core/BlockPos.java':r'package net.minecraft.core; public class BlockPos{protected int x,y,z;public BlockPos(int x,int y,int z){this.x=x;this.y=y;this.z=z;}public int getX(){return x;}public int getY(){return y;}public int getZ(){return z;}public static class MutableBlockPos extends BlockPos{public MutableBlockPos(){super(0,0,0);}public void set(int x,int y,int z){this.x=x;this.y=y;this.z=z;}}}',
 'net/minecraft/world/level/biome/Biome.java':r'package net.minecraft.world.level.biome; import net.minecraft.core.BlockPos;public class Biome{public enum Precipitation{NONE,RAIN,SNOW}public Precipitation type=Precipitation.RAIN;public Precipitation getPrecipitationAt(BlockPos p){return type;}public Biome value(){return this;}}',
 'net/minecraft/world/level/levelgen/Heightmap.java':r'package net.minecraft.world.level.levelgen;public final class Heightmap{public enum Types{MOTION_BLOCKING}}',
@@ -33,7 +34,9 @@ public static void main(String[] args)throws Exception{
  server.chunks.chunk.biome.type=Biome.Precipitation.NONE;ok(!RegionalWeatherAccess.rainingAt(server,open),"dry biome");server.chunks.chunk.biome.type=Biome.Precipitation.RAIN;
  server.chunks.missing=true;ok(!RegionalWeatherAccess.rainingAt(server,open),"unknown chunk not rainy/no load");server.chunks.missing=false;
  ok(!RegionalWeatherAccess.rainingAt(server,new BlockPos(wetX,4000,wetZ)),"above precipitation top dry");server.live=false;ok(!RegionalWeatherAccess.enabled(server),"fake server disabled");
- server.live=true;WeatherConfig.enabled=false;ok(!RegionalWeatherAccess.enabled(server),"server switch");WeatherConfig.enabled=true;
+ server.live=true;var events=new WeatherTimeline();events.add(800,wetX,63,wetZ,36);com.yourname.radaraddon.weather.server.RegionalWeatherServer.events=events;
+ WeatherSample base=new WeatherSample(),after=new WeatherSample();RegionalWeatherField.sample(1000,0,wetX,wetZ,base);RegionalWeatherAccess.sample(server,0,wetX,wetZ,after);ok(after.rain<base.rain*.5,"nuclear clearing reduces rain at source");
+ com.yourname.radaraddon.weather.server.RegionalWeatherServer.events=null;WeatherConfig.enabled=false;ok(!RegionalWeatherAccess.enabled(server),"server switch");WeatherConfig.enabled=true;
  ClientLevel client=new ClientLevel();ok(!RegionalWeatherAccess.enabled(client),"unsynchronised client fallback");RegionalWeatherAccess.bindClient(client,true);ok(RegionalWeatherAccess.enabled(client),"snapshot enables client");
  PrecipitationCache cache=new PrecipitationCache();
  for(int tick=0;tick<8;tick++){client.time=1000+tick;int before=client.chunks.reads;for(int frame=0;frame<20;frame++)cache.update(client,wetX,70,wetZ);ok(client.chunks.reads-before<=64,"per tick budget across many frames");}

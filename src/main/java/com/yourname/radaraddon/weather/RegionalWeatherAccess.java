@@ -12,10 +12,18 @@ import net.minecraft.world.level.levelgen.Heightmap;
 public final class RegionalWeatherAccess {
  private static volatile Level clientWorld;
  private static volatile boolean clientEnabled;
+ private static volatile WeatherTimeline clientTimeline;
+ private static final ThreadLocal<WeatherImpulseSample> IMPULSE=ThreadLocal.withInitial(WeatherImpulseSample::new);
  private static float rainBefore,rainNow,thunderBefore,thunderNow;
  private static final ThreadLocal<WeatherSample> SAMPLE=ThreadLocal.withInitial(WeatherSample::new);
  private RegionalWeatherAccess(){}
  public static void bindClient(Level level,boolean enabled){clientEnabled=false;if(clientWorld!=level){rainBefore=rainNow=thunderBefore=thunderNow=0;}clientWorld=level;clientEnabled=enabled;}
+ public static void bindTimeline(WeatherTimeline timeline){clientTimeline=timeline;}
+ public static void sample(Level level,double partial,double x,double z,WeatherSample out){
+  RegionalWeatherField.sample(level.getGameTime(),partial,x,z,out);
+  WeatherTimeline timeline=level==clientWorld?clientTimeline:level instanceof ServerLevel server?com.yourname.radaraddon.weather.server.RegionalWeatherServer.timeline(server):null;
+  if(timeline!=null&&timeline.size()>0){var effect=IMPULSE.get();timeline.sample(level.getGameTime(),partial,x,out.cloudBase+300,z,effect);out.rain*=Math.min(1,effect.densityScale);}
+ }
  public static boolean enabled(Level level){
   if(level==null || level.dimension()!=Level.OVERWORLD)return false;
   if(level.isClientSide())return level==clientWorld&&clientEnabled;
@@ -30,7 +38,7 @@ public final class RegionalWeatherAccess {
   return null;
  }
  public static boolean precipitationAt(Level level,BlockPos pos){
-  var weather=SAMPLE.get();RegionalWeatherField.sample(level.getGameTime(),0,pos.getX(),pos.getZ(),weather);
+  var weather=SAMPLE.get();sample(level,0,pos.getX(),pos.getZ(),weather);
   return weather.rain>.2 && pos.getY()<=RegionalWeatherField.precipitationTop(weather);
  }
  public static boolean stormingAt(Level level,BlockPos pos){
@@ -39,7 +47,7 @@ public final class RegionalWeatherAccess {
  }
  public static boolean rainingAt(Level level,BlockPos pos){
   LevelChunk chunk=loaded(level,pos.getX(),pos.getZ());if(chunk==null)return false;
-  var weather=SAMPLE.get();RegionalWeatherField.sample(level.getGameTime(),0,pos.getX(),pos.getZ(),weather);
+  var weather=SAMPLE.get();sample(level,0,pos.getX(),pos.getZ(),weather);
   if(weather.rain<=.2 || pos.getY()>RegionalWeatherField.precipitationTop(weather) || pos.getY()<chunk.getHeight(Heightmap.Types.MOTION_BLOCKING,pos.getX()&15,pos.getZ()&15)+1)return false;
   return chunk.getNoiseBiome(pos.getX()>>2,pos.getY()>>2,pos.getZ()>>2).value().getPrecipitationAt(pos)==Biome.Precipitation.RAIN;
  }

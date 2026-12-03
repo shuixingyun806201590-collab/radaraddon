@@ -28,9 +28,12 @@ void main() {
             vec3 point=Camera+ray*distance;
             vec4 weather=weatherAt(point);
             float d=density(point,weather,true)*(1.0-smoothstep(REACH*0.65,REACH,distance));
-            if(d>0.002){
-                vec3 light=cloudLighting(point,weather,d,scatter,distance);
-                float alpha=1.0-exp(-d*stepSize*0.06);
+            float rain=rainExtinction(point,weather,distance)*(1.0-smoothstep(REACH*.65,REACH,distance));
+            if(d>0.002 || rain>.000001){
+                float cloudK=d>.002?d*.06:0.0,extinction=cloudK+rain;
+                vec3 cloudLight=cloudK>0.0?cloudLighting(point,weather,d,scatter,distance):vec3(0);
+                vec3 light=(cloudK*cloudLight+rain*rainLighting())/extinction;
+                float alpha=1.0-exp(-extinction*stepSize);
                 sum+=trans*alpha*light;trans*=1.0-alpha;
             }
             t+=stepSize;++work;

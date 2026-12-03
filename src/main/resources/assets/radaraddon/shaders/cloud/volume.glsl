@@ -4,9 +4,10 @@ uniform mat4 InverseView;
 uniform vec3 Camera, Sun, CloudLight, SkyLight;
 uniform float SeaLevel, WeatherEvolution;
 uniform vec2 WeatherPhase, PatchLargePhase, PatchSmallPhase;
-uniform vec2 BodyPhase, StormBodyPhase, DetailPhase, StormDetailPhase;
+uniform vec2 BodyPhase, StormBodyPhase, DetailPhase, StormDetailPhase, StratusPhase, CirrusPhase;
 uniform int SunSamples;
 #include "disturbance.glsl"
+#include "storm_light.glsl"
 const vec3 WIND = vec3(6.0, 0.0, 1.8);
 
 vec4 smoothNoise(vec3 p) {
@@ -18,6 +19,7 @@ vec4 weatherAt(vec3 p) {
     vec4 field = smoothNoise(vec3(p.xz / 96000.0 + WeatherPhase, 0.17 + WeatherEvolution));
     return vec4(field.rg, smoothstep(0.62, 0.80, field.r), field.b);
 }
+float normalizedShape(vec4 shape){float cells=dot(shape.gba,vec3(.625,.25,.125));return (shape.r+1.0-cells)/(2.0-cells);}
 float cloudBody(vec3 q, vec3 scale, float h, float cover, float patchAmount, bool storm, bool detail) {
     // Perlin-Worley retains connected large forms; FBM erodes their edges, not isolated spheres.
     // Channel semantics follow TileableVolumeNoise (see bundled MIT notice).
@@ -53,7 +55,8 @@ float density(vec3 p, vec4 weather, bool detail) {
     float d = 0.0;
     float base = 180.0 + weather.w * 140.0;
     float h = (p.y - base) / 950.0;
-    float cover = smoothstep(0.28, 0.62, weather.x);
+    float sheet = smoothstep(.52,.82,weather.y)*(1.0-smoothstep(.35,.65,weather.w))*(1.0-weather.z);
+    float cover = smoothstep(0.28, 0.62, weather.x)*(1.0-.55*sheet);
     float storm = weather.z;
     float sh = (p.y - (120.0 + weather.w * 220.0)) / 2800.0;
     bool ordinary = h > 0.0 && h < 1.0 && cover > 0.001;
@@ -68,6 +71,32 @@ float density(vec3 p, vec4 weather, bool detail) {
         if (thunder)
             d = max(d, cloudBody(q, vec3(10000.0, 8000.0, 10000.0), sh, storm, patchAmount, true, detail));
     }
+    // Broad humid layers and high wind-stretched ice filaments occupy separate altitude bands.
+    // They add no texture fetches outside those bands, including sunlight queries.
+    if(sheet>.001 && p.y>base+90.0 && p.y<base+560.0){
+        vec4 layer=textureLod(Shape,p/vec3(24000.0,1800.0,24000.0)+vec3(StratusPhase.x,0,StratusPhase.y),0.0);
+        float floorY=base+120.0+layer.r*95.0;
+        float sh=(p.y-floorY)/(150.0+weather.y*150.0);
+        float envelope=smoothstep(0.0,.18,sh)*(1.0-smoothstep(.55,1.0,sh));
+        float body=smoothstep(.82,.95,normalizedShape(layer));
+        d=max(d,sheet*body*envelope*.55);
+    }
+    float ch=(p.y-(2920.0+weather.w*100.0))/320.0;
+    if(ch>0.0 && ch<1.0){
+        float ice=(1.0-weather.z*.85)*smoothstep(.35,.70,weather.y)*(1.0-smoothstep(.70,.95,weather.x));
+        if(ice>.001){
+            vec4 strand=textureLod(Shape,p/vec3(28000.0,1600.0,6000.0)+vec3(CirrusPhase.x,0,CirrusPhase.y),0.0);
+            float fibers=smoothstep(.91,.97,normalizedShape(strand));
+            d=max(d,ice*fibers*smoothstep(0.0,.15,ch)*(1.0-smoothstep(.6,1.0,ch))*.10);
+        }
+    }
+    // Anvil spreads horizontally at the upper storm band; the existing rising body remains below it.
+    float ah=(p.y-2250.0)/650.0;
+    if(storm>.15 && ah>0.0 && ah<1.0){
+        vec4 anvil=textureLod(Shape,p/vec3(10000.0,9000.0,10000.0)+vec3(StormBodyPhase.x,0,StormBodyPhase.y),0.0);
+        float spread=smoothstep(.84,.96,normalizedShape(anvil));
+        d=max(d,storm*spread*smoothstep(0.0,.18,ah)*(1.0-smoothstep(.55,1.0,ah))*.65);
+    }
     float fh = (p.y - (SeaLevel - 12.0)) / 112.0;
     if (fh > 0.0 && fh < 1.0) {
         float humid = smoothstep(0.62, 0.82, weather.y) * (1.0 - storm * 0.7);
@@ -76,6 +105,18 @@ float density(vec3 p, vec4 weather, bool detail) {
     }
     return clamp(d * impulseAt(p).x, 0.0, 1.0);
 }
+// Rain curtains use cheap single-scattering extinction, not five cloud shadow probes per rain sample.
+float rainExtinction(vec3 p,vec4 weather,float distance){
+    float rain=smoothstep(.49,.72,weather.x)*smoothstep(.38,.66,weather.y);
+    if(rain<.01 || p.y<SeaLevel-12.0)return 0.0;
+    float base=180.0+weather.w*140.0,top=base+600.0+weather.z*1800.0;
+    if(p.y>=top)return 0.0;
+    float source=min(1.0,impulseAt(vec3(p.x,base+300.0,p.z)).x);
+    float below=1.0-smoothstep(base,top,p.y);
+    // The near instanced rain owns the first metres; indoors the scene surface ends before this volume starts.
+    return rain*source*below*smoothstep(60.0,140.0,distance)*mix(.00012,.00035,weather.z);
+}
+vec3 rainLighting(){return mix(CloudLight*vec3(.38,.44,.52),SkyLight,.45);}
 float phase(float cosine, float g) {
     return (1.0 - g*g) / pow(1.0 + g*g - 2.0*g*cosine, 1.5);
 }
@@ -98,7 +139,7 @@ vec3 cloudLighting(vec3 point, vec4 weather, float d, float scatter, float dista
     float powder = mix(0.65, 1.2, 1.0 - exp(-d * 20.0));
     vec3 illumination = ambient + vec3(1.0, 0.97, 0.90) * sunlight * powder;
     vec3 light = CloudLight * pow(1.0 - exp(-illumination * 1.5), vec3(1.0 / 2.2));
-    light += vec3(1.0,0.86,0.66) * impulseAt(point).y;
+    light += vec3(1.0,0.86,0.66) * impulseAt(point).y + stormLighting(point);
     return mix(light, SkyLight, 1.0 - exp(-distance * 0.00007));
 }
 // The fallback traces this same volume at the actual display pixel. It never guesses
@@ -138,10 +179,14 @@ vec4 traceCloud(vec2 sampleUV, vec2 samplePixel, float jitterFrame, out float me
         // Discover with coarse steps, then revisit that interval at fine spacing. This keeps
         // the first illuminated edge sharp instead of hiding coarse integration with blur.
         if (searching && d > 0.002) { searching = false; emptySteps = 0; continue; }
-        if (d > 0.002) {
-            emptySteps = 0;
-            vec3 light = cloudLighting(point, weather, d, scatter, sampleT);
-            float alpha = 1.0 - exp(-d * stepSize * 0.06);
+        float rain=rainExtinction(point,weather,sampleT)*(1.0-smoothstep(REACH*.65,REACH,sampleT));
+        if (d > 0.002 || rain > 0.000001) {
+            float cloudK=d>.002?d*.06:0.0;
+            if(cloudK>0.0)emptySteps=0;else if(++emptySteps>=6)searching=true;
+            float extinction=cloudK+rain;
+            vec3 cloudLight=cloudK>0.0?cloudLighting(point,weather,d,scatter,sampleT):vec3(0);
+            vec3 light=(cloudK*cloudLight+rain*rainLighting())/extinction;
+            float alpha = 1.0 - exp(-extinction * stepSize);
             float contribution = trans * alpha;
             sum += contribution * light;
             moment += contribution * sampleT;

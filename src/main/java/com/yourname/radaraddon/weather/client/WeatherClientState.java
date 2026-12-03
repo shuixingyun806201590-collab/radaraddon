@@ -24,15 +24,15 @@ public final class WeatherClientState {
         var level=Minecraft.getInstance().level;
         if(world!=level){TIMELINE.clear();synchronised=false;world=level;com.yourname.radaraddon.weather.RegionalWeatherAccess.bindClient(level,false);}
         if(level!=null && pending!=null && pending.dimension().equals(level.dimension().location())){
-            TIMELINE.replace(pending.impulses());com.yourname.radaraddon.weather.RegionalWeatherAccess.bindClient(level,pending.regional());pending=null;synchronised=true;
+            TIMELINE.replace(pending.impulses());com.yourname.radaraddon.weather.RegionalWeatherAccess.bindTimeline(TIMELINE);com.yourname.radaraddon.weather.RegionalWeatherAccess.bindClient(level,pending.regional());pending=null;synchronised=true;
         }
     }
     public static WeatherTimeline timeline(){refresh();return TIMELINE;}
     public static boolean ready(){refresh();return synchronised;}
     @SubscribeEvent public static void tick(TickEvent.ClientTickEvent event){if(event.phase==TickEvent.Phase.END){refresh();
         var mc=Minecraft.getInstance();if(world!=null&&synchronised){var eye=mc.gameRenderer.getMainCamera().getPosition();
-            com.yourname.radaraddon.weather.RegionalWeatherField.sample(world.getGameTime(),0,eye.x,eye.z,LOCAL);
+            com.yourname.radaraddon.weather.RegionalWeatherAccess.sample(world,0,eye.x,eye.z,LOCAL);
             float rain=eye.y>com.yourname.radaraddon.weather.RegionalWeatherField.precipitationTop(LOCAL)?0:(float)LOCAL.rain;
             com.yourname.radaraddon.weather.RegionalWeatherAccess.clientAtmosphere(rain,(float)(LOCAL.storm*rain));}}}
-    @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut event){world=null;pending=null;synchronised=false;TIMELINE.clear();com.yourname.radaraddon.weather.RegionalWeatherAccess.bindClient(null,false);}
+    @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut event){world=null;pending=null;synchronised=false;TIMELINE.clear();com.yourname.radaraddon.weather.RegionalWeatherAccess.bindClient(null,false);com.yourname.radaraddon.weather.RegionalWeatherAccess.bindTimeline(null);}
 }

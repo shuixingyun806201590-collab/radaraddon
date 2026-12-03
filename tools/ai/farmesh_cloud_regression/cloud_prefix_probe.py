@@ -27,7 +27,7 @@ gl.program((SH/'core/far_fx_particle.vsh').read_text(),particle,'production part
 width,height,slices=8,4,64
 proj=perspective(near=.05,far=30000,aspect=2);inverse=np.linalg.inv(proj)
 distances=16*(np.exp(np.arange(slices)/63*np.log(1+14000/16))-1)
-old_density=function(source,'density');old_light=function(source,'cloudLighting')
+old_density=function(source,'density');old_light=function(source,'cloudLighting');old_rain=function(source,'rainExtinction')
 programs={
  'clear':'return 0.0;',
  'uniform':'return 0.006;',
@@ -40,7 +40,7 @@ results={}
 for case,density in programs.items():
  reach=float(case.removeprefix("uniform")) if case.startswith("uniform") and case!="uniform" else 14000.
  distances=16*(np.exp(np.arange(slices)/63*np.log(1+reach/16))-1)
- fixture=source.replace(old_density,'float density(vec3 p,vec4 weather,bool detail){'+density+'}').replace(old_light,'vec3 cloudLighting(vec3 point,vec4 weather,float d,float scatter,float distance){return vec3(.2,.5,.8);}')
+ fixture=source.replace(old_rain,'float rainExtinction(vec3 p,vec4 weather,float distance){return 0.0;}').replace(old_density,'float density(vec3 p,vec4 weather,bool detail){'+density+'}').replace(old_light,'vec3 cloudLighting(vec3 point,vec4 weather,float d,float scatter,float distance){return vec3(.2,.5,.8);}')
  p=compute(fixture,case);target=C.c_uint();gl.glGenTextures(1,C.byref(target));gl.glBindTexture(0x0DE1,target.value)
  gl.glTexImage2D(0x0DE1,0,0x881A,width,height*slices,0,0x1908,0x1406,None)
  for parameter in (0x2801,0x2800):gl.glTexParameteri(0x0DE1,parameter,0x2601)

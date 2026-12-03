@@ -62,7 +62,7 @@ public final class CumulusRenderer {
                 && DhGroundConfig.volumeClouds() && !ShaderPipelineCompat.packInUse() && !failed;
         if (!frameActive) { validHistory = false; return; }
         if (world != level) { world = level; validHistory = false; }
-        if (march != null) { FarFxDepth.request(); RegionalPrecipitationRenderer.prepare(event); return; }
+        if (march != null) { FarFxDepth.request(); RegionalPrecipitationRenderer.prepare(event); StormWeatherVisual.prepare(event); return; }
         STATE.save();
         try {
             if (march == null) {
@@ -78,7 +78,7 @@ public final class CumulusRenderer {
             failed = true; frameActive = false;
             LogUtils.getLogger().error("[Cumulus] initialization failed", error);
         } finally { STATE.restore(); }
-        RegionalPrecipitationRenderer.prepare(event);
+        RegionalPrecipitationRenderer.prepare(event); StormWeatherVisual.prepare(event);
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
@@ -197,6 +197,8 @@ public final class CumulusRenderer {
             DhGroundComposite.gpuBegin(DhGroundComposite.CLOUD_COMPOSITE);
             glDrawArrays(GL_TRIANGLES, 0, 3);
             DhGroundComposite.gpuEnd(DhGroundComposite.CLOUD_COMPOSITE);
+            CloudProgram lightning=StormWeatherVisual.program();
+            if(lightning!=null){lightning.use();depthInputs(lightning);StormWeatherVisual.draw(CURRENT,INVERSE_VIEW,camera,gameTime,partialTick,width,height);}
             CloudProgram precipitation=RegionalPrecipitationRenderer.drawProgram();
             if(precipitation!=null){precipitation.use();depthInputs(precipitation);
                 RegionalPrecipitationRenderer.draw(CURRENT,INVERSE_VIEW,camera,gameTime,partialTick,width,height);}
@@ -249,6 +251,8 @@ public final class CumulusRenderer {
         windPhase(shader, "WeatherPhase", camera, gameTime, partialTick, 96000);
         windPhase(shader, "PatchLargePhase", camera, gameTime, partialTick, 48000);
         windPhase(shader, "PatchSmallPhase", camera, gameTime, partialTick, 20000);
+        windPhase(shader, "StratusPhase", camera, gameTime, partialTick, 24000);
+        shader.pair("CirrusPhase",CloudMotion.phaseX(gameTime,partialTick,camera.x,28000),CloudMotion.phaseZ(gameTime,partialTick,camera.z,6000));
         windPhase(shader, "BodyPhase", camera, gameTime, partialTick, 8000);
         windPhase(shader, "StormBodyPhase", camera, gameTime, partialTick, 10000);
         windPhase(shader, "DetailPhase", camera, gameTime, partialTick, 900);
@@ -375,6 +379,7 @@ public final class CumulusRenderer {
             releaseTargets();
             CloudPrefixVolume.release();
             RegionalPrecipitationRenderer.release();
+            StormWeatherVisual.release();
             com.yourname.radaraddon.client.WeatherParticlePass.beginFrame();
             if (march != null) march.close();
             if (resolve != null) resolve.close();
