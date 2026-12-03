@@ -169,3 +169,12 @@
 - 修正探针后的第二轮在预热阶段退出1，尚无飞机生成；hs_err_pid25464.log 直接记录 native malloc 1286976 bytes失败（C2编译线程），物理空闲575MiB，系统提交/页面后备空闲923MiB。游戏峰值物理驻留18567MiB。不得归为已证明的AI业务回归，也不能把这轮视为验收。
 - 原启动门仅看 heap+2048MiB，未覆盖本包原生开销与系统提交额度。现检查物理余量 heap+5120MiB 和提交余量 heap+8192MiB，失败不启动；无更改系统分页文件/用户启动配置。
 - 记录保存在 build/ai-perf-live/run-flight-15g-native-memory-failed；失败世界也只在隔离目录归档。第三轮明确用10547MiB仅验票/运动/直接purge，不测FPS收益；启动时物理18961、提交空闲21463MiB，两项门通过。15GB真实配置性能对照仍待资源足够，不能混算。
+
+### 八机运动的新实机问题与本轮追加范围
+- 10547MiB轮生成8架并得到8个真实假驾驶员，全部采样pilotViewEntries=0；八机未稳定满足高速资格，后续速度失稳，未完成回收阶段，不得判flight-check通过。记录Server线程一次落后59658ms，PhysTPS15.0；JFR含Server/Render/Physics的ZAllocationStall，最长约285ms，低堆配置仍不能代表15GB性能。
+- 已正常关闭本任务窗口，保存23.8MB client-partial.jfr及256MB流式热点摘要。物理/巡航与原AI施力可能竞争，尚未证明唯一根因；不把表观低TPS只归咎物理。
+- JFR确认另一条同步入口：ServerLevel.tickChunk -> VS Addition getBiomeInWorldSpace -> LevelReader.getNoiseBiome -> ServerChunkCache.getChunkBlocking。实查vs_addition_continue 0.0.10.4字节码会把船坞坐标变换到世界坐标；原版getNoiseBiome明确BIOMES/create=false，null会走getUncachedNoiseBiome生成器。
+- 本会话新增范围：world/AiShipBiomeReads、mixin/perf/MixinAiShipBiomeScope、MixinAiShipBiomeNoWait及注册。只在我方AI船体的tickChunk作用域，未FULL的可空BIOMES读取不等待，走原生成器回退；create=true/普通块/真人及野生船维持原样，scope用finally恢复。当前实现待新专项与实机，不宣称解决整段59秒。
+
+- 新 helper 17项定向检查通过：未就绪BIOMES走生成器、已FULL/编辑后生物群系保持、required/结构/普通块不受影响、维度与线程隔离、嵌套异常恢复。旧无门控行为及错误拦截required两种回归均被捕获。仍需实际Mixin接入验证。
+- 诊断小证据落盘 docs/ai/evidence/2026-12-03-ai-flight-diagnostic；23.8MB原始JFR留隔离run。TAOV气动力与测试巡航同时施力是试验混杂因素，新增测试jar专用Mixin只对明确标记的8艘fixture取消AIAirForceInducer.consume，AI网络/假玩家/VS真实物理仍运行；正式jar不含此Mixin。巡航改用模型前向Z轴，反向仍是受控运动而非真实战术转弯。新测试记录取消次数与实际biomeNoWait计数；未运行不能报通过。

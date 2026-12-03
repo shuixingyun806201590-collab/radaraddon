@@ -1,0 +1,24 @@
+package aiperf.mixin;
+
+import java.util.concurrent.atomic.AtomicLong;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Coerce;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+/** Test jar only: prevent two flight controllers fighting on the eight explicit disposable hulls.
+ * Vanilla/VS physics, block entities, AI network and pilot remain active; not a combat benchmark. */
+@Mixin(targets="com.verr1.taov.foundation.vs.attachments.AIAirForceInducer",remap=false)
+public abstract class ControlledAirForce {
+    @Unique private static final AtomicLong radar$benchSuppressed=new AtomicLong();
+    @Unique public static long radar$benchSuppressedCount(){return radar$benchSuppressed.get();}
+    @Inject(method="consume(Lorg/valkyrienskies/core/api/ships/PhysShip;Lkotlin/jvm/functions/Function1;Lcom/verr1/taov/foundation/vs/contexts/LogicalAir;)V",at=@At("HEAD"),cancellable=true,require=1,remap=false)
+    private void radar$controlledOnly(@Coerce Object ship,@Coerce Object lookup,@Coerce Object context,CallbackInfo ci)throws ReflectiveOperationException {
+        if(!"flight-check".equals(System.getProperty("aiperf.mode")))return;
+        var method=ship.getClass().getMethod("getId");method.setAccessible(true);long id=((Number)method.invoke(ship)).longValue();
+        if(!Boolean.getBoolean("aiperf.controlledHull."+id))return;
+        radar$benchSuppressed.incrementAndGet();ci.cancel();
+    }
+}

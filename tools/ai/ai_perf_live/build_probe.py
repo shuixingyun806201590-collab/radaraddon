@@ -17,11 +17,13 @@ for artifact in ['forge','fmlcore','javafmllanguage']:
 out=ROOT/'build/ai-perf-live/probe.jar';out.parent.mkdir(parents=True,exist_ok=True)
 with tempfile.TemporaryDirectory() as tmp:
  p=Path(tmp);sources=[]
- for name in ['AiPerfProbe','AiFlightProbe']:
+ for name in ['AiPerfProbe','AiFlightProbe','ControlledAirForce']:
   src=p/(name+'.java');src.write_text(Path(__file__).with_name(name+'.java.txt').read_text(encoding='utf-8-sig'),encoding='utf-8');sources.append(str(src))
  subprocess.run(['javac','-J-Xmx256m','--release','17','-proc:none','-encoding','UTF-8','-cp',os.pathsep.join(map(str,cp)),'-d',str(p/'classes'),*sources],check=True,creationflags=subprocess.BELOW_NORMAL_PRIORITY_CLASS if os.name=='nt' else 0)
  with zipfile.ZipFile(out,'w',zipfile.ZIP_DEFLATED) as z:
   for cls in (p/'classes').rglob('*.class'):z.write(cls,cls.relative_to(p/'classes'))
   z.writestr('META-INF/mods.toml','modLoader="javafml"\nloaderVersion="[47,48)"\nlicense="Test only"\n[[mods]]\nmodId="aiperfprobe"\nversion="1"\ndisplayName="Isolated AI performance probe"\n')
+  z.writestr('META-INF/MANIFEST.MF','Manifest-Version: 1.0\nMixinConfigs: aiperf.mixins.json\n\n')
+  z.writestr('aiperf.mixins.json',json.dumps({'required':True,'minVersion':'0.8','package':'aiperf.mixin','compatibilityLevel':'JAVA_17','mixins':['ControlledAirForce']}))
   z.writestr('pack.mcmeta','{"pack":{"pack_format":15,"description":"AI performance test only"}}')
 print('built isolated probe',out)

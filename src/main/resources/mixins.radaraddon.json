@@ -12,6 +12,8 @@
         "create.MixinContraptionEyeFluid",
         "engineersdecor.MixinDecorLadderCheck",
         "MixinServerChunkCacheRiderNoWait",
+        "perf.MixinAiShipBiomeScope",
+        "perf.MixinAiShipBiomeNoWait",
         "MixinEntityRiderNoSyncChunk",
         "MixinRiderWorldBlockCollisions",
         "MixinCanaryRiderWorldHeight",

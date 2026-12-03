@@ -39,3 +39,5 @@ build_probe.py只编译测试探针，Javac堆256MB、Windows下较低优先级�
 12-03原生flight首轮发现同刻船查询快照：spawn成功返回后VS加载表可能尚未注册，getAllShips仍是该tick的缓存；日志后续VSR已见该船。两个驱动改为池接口先固定船体，再等待后续tick可查（最多10秒）；不会重复spawn、不会将null视为成功。直接purge仍逐船检查uncached ABSENT，最终总船数在下一次采样检查，避免同刻旧快照假失败。该轮FAIL已保留，不冒充高速已测。
 
 15GB第二轮出现原生内存不足退出（非Java堆OOM，尚无AI出生），旧 heap+2GB 物理门不够。启动器改为同时要求物理空闲>=heap+5120MiB、系统提交空闲>=heap+8192MiB，并输出实际门检值。10547MiB可用于明确标注的功能测试；不得把该配置数据当15GB帧率对照。已失败轮保留为 run-flight-15g-native-memory-failed，不无条件重复重启。
+
+受控飞行补正：原10547MiB诊断同时运行测试巡航和TAOV气动力控制，未达到稳定高速，不是有效性能对照。测试jar现含ControlledAirForce Mixin，仅在flight-check且船ID被显式fixture标记时取消TAOV气动力consume；原生VS运动、方块实体、AI网络/驾驶员仍在。记录实际取消次数、AiShipBiomeReads.skippedCount，require=1不允许静默缺钩。该工具绝不复制到正式游戏；验证票/回收而非自主飞控/空战性能。

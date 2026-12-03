@@ -1,0 +1,22 @@
+{
+  "mode": "flight-check",
+  "sourceCommit": "36e8f06d5",
+  "jarSha256": "dbd0160b52c628895d5cd60b92998495dab82749faf74499317c8196869ca970",
+  "probeSha256": "7d0a1ec63ec966c3f3a2852039aeaf5cafd8369d9fe5e3e8009063cbcb98c395",
+  "heapMiB": 10547,
+  "window": [
+    1280,
+    720
+  ],
+  "fixture": "fresh seed-only disposable; eight real NOXES; no user save",
+  "scope": "controlled 200m/s cruise, owned pilot view tickets, slow fallback and direct purge; not autonomous campaign or FPS comparison",
+  "seedFixture": "8799d65b99d28d9fcad407b0300e67dffd4587958c006dc56413b6a805b0382e",
+  "fps_comparison_valid": false,
+  "status": "stopped-after-diagnostic-capture",
+  "complete": false,
+  "probeChange": "await native hull registration and refreshed post-purge ship list",
+  "probeSourceCommit": "fce9b110a",
+  "limitation": "reduced heap for functional-only native ticket/purge checks; not a 15GB FPS comparison",
+  "fastFlightAccepted": false,
+  "reason": "no sustained eligible flight; simultaneous test cruise and native TAOV air-force control; observed biome blocking and allocation stalls; direct purge not reached"
+}

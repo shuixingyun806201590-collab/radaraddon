@@ -1,0 +1,109 @@
+Compiled from "MixinServerLevel.java"
+public abstract class io.github.xiewuzhiying.vs_addition.mixin.minecraft.MixinServerLevel {
+  public io.github.xiewuzhiying.vs_addition.mixin.minecraft.MixinServerLevel();
+    Code:
+       0: aload_0
+       1: invokespecial #12                 // Method java/lang/Object."<init>":()V
+       4: return
+
+  private boolean inclShips(net.minecraft.core.BlockPos, net.minecraft.core.Position, double, com.llamalad7.mixinextras.injector.wrapoperation.Operation<java.lang.Boolean>);
+    Code:
+       0: aload_0
+       1: checkcast     #31                 // class net/minecraft/server/level/ServerLevel
+       4: aload_1
+       5: aload_2
+       6: invokestatic  #37                 // Method io/github/xiewuzhiying/vs_addition/util/ConversionUtilsKt.squaredDistanceBetweenInclShips:(Lnet/minecraft/world/level/Level;Ljava/lang/Object;Ljava/lang/Object;)D
+       9: dload_3
+      10: invokestatic  #43                 // Method net/minecraft/util/Mth.m_144952_:(D)D
+      13: dcmpg
+      14: ifge          21
+      17: iconst_1
+      18: goto          22
+      21: iconst_0
+      22: ireturn
+
+  private void tickChunk(net.minecraft.world.level.chunk.LevelChunk, int, org.spongepowered.asm.mixin.injection.callback.CallbackInfo, com.llamalad7.mixinextras.sugar.ref.LocalBooleanRef);
+    Code:
+       0: aload_1
+       1: checkcast     #59                 // class io/github/xiewuzhiying/vs_addition/mixinducks/minecraft/LevelChunkMixinDuck
+       4: invokeinterface #63,  1           // InterfaceMethod io/github/xiewuzhiying/vs_addition/mixinducks/minecraft/LevelChunkMixinDuck.getIsInShipyard:()Ljava/util/Optional;
+       9: astore        5
+      11: aload         5
+      13: invokevirtual #69                 // Method java/util/Optional.isEmpty:()Z
+      16: ifeq          65
+      19: aload_0
+      20: checkcast     #31                 // class net/minecraft/server/level/ServerLevel
+      23: aload_1
+      24: invokevirtual #75                 // Method net/minecraft/world/level/chunk/LevelChunk.m_7697_:()Lnet/minecraft/world/level/ChunkPos;
+      27: getfield      #81                 // Field net/minecraft/world/level/ChunkPos.f_45578_:I
+      30: aload_1
+      31: invokevirtual #75                 // Method net/minecraft/world/level/chunk/LevelChunk.m_7697_:()Lnet/minecraft/world/level/ChunkPos;
+      34: getfield      #84                 // Field net/minecraft/world/level/ChunkPos.f_45579_:I
+      37: invokestatic  #89                 // Method org/valkyrienskies/mod/common/VSGameUtilsKt.isChunkInShipyard:(Lnet/minecraft/world/level/Level;II)Z
+      40: istore        6
+      42: aload_1
+      43: checkcast     #59                 // class io/github/xiewuzhiying/vs_addition/mixinducks/minecraft/LevelChunkMixinDuck
+      46: iload         6
+      48: invokeinterface #93,  2           // InterfaceMethod io/github/xiewuzhiying/vs_addition/mixinducks/minecraft/LevelChunkMixinDuck.setIsInShipyard:(Z)V
+      53: aload         4
+      55: iload         6
+      57: invokeinterface #98,  2           // InterfaceMethod com/llamalad7/mixinextras/sugar/ref/LocalBooleanRef.set:(Z)V
+      62: goto          83
+      65: aload         4
+      67: aload         5
+      69: invokevirtual #102                // Method java/util/Optional.get:()Ljava/lang/Object;
+      72: checkcast     #104                // class java/lang/Boolean
+      75: invokevirtual #107                // Method java/lang/Boolean.booleanValue:()Z
+      78: invokeinterface #98,  2           // InterfaceMethod com/llamalad7/mixinextras/sugar/ref/LocalBooleanRef.set:(Z)V
+      83: return
+
+  private net.minecraft.core.Holder<net.minecraft.world.level.biome.Biome> getBiomeInWorldSpace(net.minecraft.server.level.ServerLevel, net.minecraft.core.BlockPos, com.llamalad7.mixinextras.injector.wrapoperation.Operation<net.minecraft.core.Holder<net.minecraft.world.level.biome.Biome>>, com.llamalad7.mixinextras.sugar.ref.LocalBooleanRef);
+    Code:
+       0: aload         4
+       2: invokeinterface #122,  1          // InterfaceMethod com/llamalad7/mixinextras/sugar/ref/LocalBooleanRef.get:()Z
+       7: ifeq          74
+      10: aload_1
+      11: aload_2
+      12: invokestatic  #126                // Method org/valkyrienskies/mod/common/VSGameUtilsKt.getShipManagingPos:(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;)Lorg/valkyrienskies/core/api/ships/ServerShip;
+      15: astore        5
+      17: aload         5
+      19: ifnull        74
+      22: aload_2
+      23: invokestatic  #130                // Method io/github/xiewuzhiying/vs_addition/util/ConversionUtilsKt.getCenterJOMLD:(Lnet/minecraft/core/Vec3i;)Lorg/joml/Vector3d;
+      26: astore        6
+      28: aload         5
+      30: invokeinterface #136,  1          // InterfaceMethod org/valkyrienskies/core/api/ships/ServerShip.getTransform:()Lorg/valkyrienskies/core/api/ships/properties/ShipTransform;
+      35: invokeinterface #142,  1          // InterfaceMethod org/valkyrienskies/core/api/ships/properties/ShipTransform.getShipToWorld:()Lorg/joml/Matrix4dc;
+      40: aload         6
+      42: invokeinterface #148,  2          // InterfaceMethod org/joml/Matrix4dc.transformPosition:(Lorg/joml/Vector3d;)Lorg/joml/Vector3d;
+      47: pop
+      48: aload_3
+      49: iconst_2
+      50: anewarray     #4                  // class java/lang/Object
+      53: dup
+      54: iconst_0
+      55: aload_1
+      56: aastore
+      57: dup
+      58: iconst_1
+      59: aload         6
+      61: invokestatic  #152                // Method io/github/xiewuzhiying/vs_addition/util/ConversionUtilsKt.getToBlockPos:(Lorg/joml/Vector3dc;)Lnet/minecraft/core/BlockPos;
+      64: aastore
+      65: invokeinterface #158,  2          // InterfaceMethod com/llamalad7/mixinextras/injector/wrapoperation/Operation.call:([Ljava/lang/Object;)Ljava/lang/Object;
+      70: checkcast     #160                // class net/minecraft/core/Holder
+      73: areturn
+      74: aload_3
+      75: iconst_2
+      76: anewarray     #4                  // class java/lang/Object
+      79: dup
+      80: iconst_0
+      81: aload_1
+      82: aastore
+      83: dup
+      84: iconst_1
+      85: aload_2
+      86: aastore
+      87: invokeinterface #158,  2          // InterfaceMethod com/llamalad7/mixinextras/injector/wrapoperation/Operation.call:([Ljava/lang/Object;)Ljava/lang/Object;
+      92: checkcast     #160                // class net/minecraft/core/Holder
+      95: areturn
+}

@@ -1,0 +1,5 @@
+[0312月2026 12:25:38.041] [Server thread/WARN] [net.minecraft.server.MinecraftServer/]: Can't keep up! Is the server overloaded? Running 2020ms or 40 ticks behind
+[0312月2026 12:26:15.882] [Server thread/WARN] [net.minecraft.server.MinecraftServer/]: Can't keep up! Is the server overloaded? Running 2261ms or 45 ticks behind
+[0312月2026 12:27:02.781] [Server thread/INFO] [radaraddon/]: [vsphys] PhysTPS 15.0 (light sampler, 7647 voxel chunks): suspects #6 ai_6 m100t box770 F9048 y424 d1194; #7 ai_7 m100t box770 F3696 y350 d2254; #8 ai_8 m100t box770 F9048 y483 d1208; #9 ai_9 m100t box770 F9048 y457 d1386; #10 ai_10 m100t box770 F9048 y519 d1035
+[0312月2026 12:27:30.549] [Server thread/WARN] [net.minecraft.server.MinecraftServer/]: Can't keep up! Is the server overloaded? Running 59658ms or 1193 ticks behind
+[0312月2026 12:28:02.445] [Server thread/WARN] [net.minecraft.server.MinecraftServer/]: Can't keep up! Is the server overloaded? Running 16923ms or 338 ticks behind

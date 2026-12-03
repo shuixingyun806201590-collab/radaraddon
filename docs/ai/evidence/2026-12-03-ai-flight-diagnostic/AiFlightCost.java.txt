@@ -1,0 +1,23 @@
+import jdk.jfr.consumer.*;
+import java.nio.file.*;
+import java.util.*;
+public class AiFlightCost {
+ record Slow(double ms,String thread,String type,String stack){}
+ public static void main(String[] args)throws Exception{
+  Map<String,Long> samples=new HashMap<>(),alloc=new HashMap<>();Map<String,Double> waits=new HashMap<>();List<Slow> slow=new ArrayList<>();Map<String,Long> counts=new TreeMap<>();
+  try(var r=new RecordingFile(Path.of(args[0]))){while(r.hasMoreEvents()){
+   var e=r.readEvent();String type=e.getEventType().getName();
+   if(!Set.of("jdk.ExecutionSample","jdk.NativeMethodSample","jdk.ThreadPark","jdk.JavaMonitorEnter","jdk.ZAllocationStall","jdk.GCPhasePause").contains(type))continue;
+   var t=e.hasField("sampledThread")?e.getThread("sampledThread"):(e.hasField("eventThread")?e.getThread("eventThread"):null);String name=t==null?"unknown":Objects.toString(t.getJavaName(),"unnamed");
+   if(!Set.of("Server thread","Render thread","Physics thread").contains(name)&&!type.equals("jdk.GCPhasePause"))continue;
+   counts.merge(name+" "+type,1L,Long::sum);StringBuilder st=new StringBuilder();int n=0;
+   if(e.getStackTrace()!=null)for(var f:e.getStackTrace().getFrames()){if(n++==24)break;var m=f.getMethod();st.append(m.getType().getName()).append('.').append(m.getName()).append(" <- ");}
+   String key=name+" "+type+" "+st;double ms=e.getDuration().toNanos()/1e6;
+   if(type.endsWith("Sample"))samples.merge(key,1L,Long::sum);
+   else {waits.merge(key,ms,Double::sum);if(ms>10){slow.add(new Slow(ms,name,type,st.toString()));slow.sort(Comparator.comparingDouble(Slow::ms).reversed());if(slow.size()>15)slow.remove(slow.size()-1);}}
+  }}
+  System.out.println("EVENT_COUNTS "+counts);System.out.println("TOP_CPU_SAMPLE_STACKS (counts, not wall-clock percent)");samples.entrySet().stream().sorted(Map.Entry.<String,Long>comparingByValue().reversed()).limit(18).forEach(x->System.out.println(x.getValue()+" "+x.getKey()));
+  System.out.println("TOP_AGGREGATE_WAIT_STACKS (may overlap; not added to frame time)");waits.entrySet().stream().sorted(Map.Entry.<String,Double>comparingByValue().reversed()).limit(12).forEach(x->System.out.println(x.getValue()+" ms "+x.getKey()));
+  System.out.println("LONGEST_EVENTS");for(var x:slow)System.out.println(x.ms+" ms "+x.thread+" "+x.type+" "+x.stack);
+ }
+}

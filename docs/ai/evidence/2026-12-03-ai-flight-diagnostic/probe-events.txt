@@ -1,0 +1,58 @@
+1796271845824 SETUP mode=flight-check hulls=8 controlled-cruise=200m/s naturalTAOV=false player=stationary
+1796271937062 SPAWN id=6 count=1 milliseconds=1050.2259 readyWaitMs=163.558
+1796271939226 SPAWN id=7 count=2 milliseconds=281.9851 readyWaitMs=34.2482
+1796271941653 SPAWN id=8 count=3 milliseconds=405.1489 readyWaitMs=15.0062
+1796271944006 SPAWN id=9 count=4 milliseconds=298.4622 readyWaitMs=23.7311
+1796271946389 SPAWN id=10 count=5 milliseconds=374.1579 readyWaitMs=28.9434
+1796271948732 SPAWN id=11 count=6 milliseconds=317.8029 readyWaitMs=28.71
+1796271951105 SPAWN id=12 count=7 milliseconds=337.8853 readyWaitMs=25.1854
+1796271953443 SPAWN id=13 count=8 milliseconds=302.8812 readyWaitMs=45.9009
+1796271974657 FLIGHT_START warmTickets=62
+1796271980624 FLIGHT_SAMPLE phase=1 elapsedTicks=14 minSpeed=0.0 maxSpeed=63.17246944615475 carried=2 follow=6 lead=6 terrain=215 pilotViewEntries=0 livePilots=8 eligible=false
+1796272000367 FLIGHT_SAMPLE phase=1 elapsedTicks=34 minSpeed=55.678743310920126 maxSpeed=188.84171913598246 carried=8 follow=6 lead=6 terrain=314 pilotViewEntries=0 livePilots=8 eligible=false
+1796272007623 FLIGHT_SAMPLE phase=1 elapsedTicks=54 minSpeed=39.814549654629126 maxSpeed=192.72115007671147 carried=8 follow=6 lead=6 terrain=314 pilotViewEntries=0 livePilots=8 eligible=false
+1796272010151 FLIGHT_SAMPLE phase=1 elapsedTicks=74 minSpeed=0.0 maxSpeed=193.4466654032645 carried=8 follow=6 lead=6 terrain=224 pilotViewEntries=0 livePilots=8 eligible=false
+1796272021959 FLIGHT_SAMPLE phase=1 elapsedTicks=94 minSpeed=43.01965143254299 maxSpeed=154.63216124204178 carried=7 follow=7 lead=6 terrain=137 pilotViewEntries=0 livePilots=8 eligible=false
+1796272026987 FLIGHT_SAMPLE phase=1 elapsedTicks=114 minSpeed=14.944767785938653 maxSpeed=199.9999999604188 carried=7 follow=3 lead=2 terrain=185 pilotViewEntries=0 livePilots=8 eligible=false
+1796272030828 FLIGHT_SAMPLE phase=1 elapsedTicks=134 minSpeed=0.0 maxSpeed=199.9999999604188 carried=6 follow=4 lead=2 terrain=233 pilotViewEntries=0 livePilots=8 eligible=false
+1796272035123 FLIGHT_SAMPLE phase=1 elapsedTicks=154 minSpeed=40.00000001862645 maxSpeed=199.9999999604188 carried=5 follow=6 lead=5 terrain=383 pilotViewEntries=0 livePilots=8 eligible=false
+1796272041773 FLIGHT_SAMPLE phase=1 elapsedTicks=174 minSpeed=44.52421474786614 maxSpeed=199.99999996391125 carried=7 follow=4 lead=2 terrain=354 pilotViewEntries=0 livePilots=8 eligible=false
+1796272043277 FLIGHT_SAMPLE phase=1 elapsedTicks=194 minSpeed=0.0 maxSpeed=199.99999996391125 carried=7 follow=4 lead=2 terrain=314 pilotViewEntries=0 livePilots=8 eligible=false
+1796272044755 FLIGHT_SAMPLE phase=1 elapsedTicks=214 minSpeed=0.0 maxSpeed=199.9999999604188 carried=7 follow=4 lead=2 terrain=194 pilotViewEntries=0 livePilots=8 eligible=false
+1796272045619 FLIGHT_SAMPLE phase=1 elapsedTicks=234 minSpeed=0.0 maxSpeed=199.99999979452696 carried=6 follow=4 lead=3 terrain=53 pilotViewEntries=0 livePilots=8 eligible=false
+1796272046277 FLIGHT_SAMPLE phase=1 elapsedTicks=254 minSpeed=0.0 maxSpeed=0.0 carried=4 follow=4 lead=1 terrain=65 pilotViewEntries=0 livePilots=8 eligible=false
+1796272048830 FLIGHT_SAMPLE phase=1 elapsedTicks=274 minSpeed=0.0 maxSpeed=5.000000002328306 carried=2 follow=6 lead=0 terrain=83 pilotViewEntries=0 livePilots=8 eligible=false
+1796272049981 FLIGHT_SAMPLE phase=1 elapsedTicks=294 minSpeed=0.0 maxSpeed=0.0 carried=1 follow=7 lead=0 terrain=86 pilotViewEntries=0 livePilots=8 eligible=false
+1796272051088 FLIGHT_SAMPLE phase=1 elapsedTicks=314 minSpeed=0.0 maxSpeed=0.0 carried=1 follow=7 lead=0 terrain=72 pilotViewEntries=0 livePilots=8 eligible=false
+1796272056541 FLIGHT_SAMPLE phase=1 elapsedTicks=334 minSpeed=0.0 maxSpeed=66.84028517816972 carried=0 follow=8 lead=1 terrain=101 pilotViewEntries=0 livePilots=8 eligible=false
+1796272057267 FLIGHT_SAMPLE phase=1 elapsedTicks=354 minSpeed=0.0 maxSpeed=72.55130649743579 carried=0 follow=8 lead=1 terrain=101 pilotViewEntries=0 livePilots=8 eligible=false
+1796272064339 FLIGHT_SAMPLE phase=1 elapsedTicks=374 minSpeed=0.0 maxSpeed=86.63136692237397 carried=0 follow=8 lead=1 terrain=165 pilotViewEntries=0 livePilots=8 eligible=false
+1796272064878 FLIGHT_SAMPLE phase=1 elapsedTicks=394 minSpeed=0.0 maxSpeed=95.77376896644067 carried=0 follow=8 lead=1 terrain=158 pilotViewEntries=0 livePilots=8 eligible=false
+1796272074044 FLIGHT_SAMPLE phase=1 elapsedTicks=414 minSpeed=0.0 maxSpeed=159.31445660638096 carried=1 follow=8 lead=1 terrain=152 pilotViewEntries=0 livePilots=8 eligible=false
+1796272074928 FLIGHT_SAMPLE phase=1 elapsedTicks=434 minSpeed=0.0 maxSpeed=52.172738819717424 carried=1 follow=8 lead=1 terrain=94 pilotViewEntries=0 livePilots=8 eligible=false
+1796272075511 FLIGHT_SAMPLE phase=1 elapsedTicks=454 minSpeed=0.0 maxSpeed=63.724284095889786 carried=1 follow=8 lead=1 terrain=85 pilotViewEntries=0 livePilots=8 eligible=false
+1796272076125 FLIGHT_SAMPLE phase=1 elapsedTicks=474 minSpeed=0.0 maxSpeed=71.99760838081161 carried=0 follow=9 lead=1 terrain=95 pilotViewEntries=0 livePilots=8 eligible=false
+1796272077036 FLIGHT_SAMPLE phase=1 elapsedTicks=494 minSpeed=0.0 maxSpeed=73.31102792491806 carried=0 follow=8 lead=1 terrain=115 pilotViewEntries=0 livePilots=8 eligible=false
+1796272078012 FLIGHT_SAMPLE phase=1 elapsedTicks=514 minSpeed=0.0 maxSpeed=73.37471568947439 carried=0 follow=8 lead=1 terrain=123 pilotViewEntries=0 livePilots=8 eligible=false
+1796272079143 FLIGHT_SAMPLE phase=1 elapsedTicks=534 minSpeed=0.0 maxSpeed=0.0 carried=0 follow=8 lead=0 terrain=135 pilotViewEntries=0 livePilots=8 eligible=false
+1796272080125 FLIGHT_SAMPLE phase=1 elapsedTicks=554 minSpeed=0.0 maxSpeed=0.0 carried=0 follow=8 lead=0 terrain=121 pilotViewEntries=0 livePilots=8 eligible=false
+1796272080722 FLIGHT_SAMPLE phase=1 elapsedTicks=574 minSpeed=0.0 maxSpeed=0.0 carried=0 follow=8 lead=0 terrain=109 pilotViewEntries=0 livePilots=8 eligible=false
+1796272082313 FLIGHT_SAMPLE phase=1 elapsedTicks=594 minSpeed=0.0 maxSpeed=0.0 carried=0 follow=8 lead=0 terrain=72 pilotViewEntries=0 livePilots=8 eligible=false
+1796272082398 FLIGHT_REVERSE keeps fixture within 8km lifecycle range
+1796272082991 FLIGHT_SAMPLE phase=1 elapsedTicks=614 minSpeed=0.0 maxSpeed=0.0 carried=0 follow=8 lead=0 terrain=72 pilotViewEntries=0 livePilots=8 eligible=false
+1796272083998 FLIGHT_SAMPLE phase=1 elapsedTicks=634 minSpeed=0.0 maxSpeed=0.0 carried=0 follow=8 lead=0 terrain=72 pilotViewEntries=0 livePilots=8 eligible=false
+1796272084987 FLIGHT_SAMPLE phase=1 elapsedTicks=654 minSpeed=0.0 maxSpeed=0.0 carried=0 follow=8 lead=0 terrain=72 pilotViewEntries=0 livePilots=8 eligible=false
+1796272085992 FLIGHT_SAMPLE phase=1 elapsedTicks=674 minSpeed=0.0 maxSpeed=0.0 carried=0 follow=8 lead=0 terrain=72 pilotViewEntries=0 livePilots=8 eligible=false
+1796272086991 FLIGHT_SAMPLE phase=1 elapsedTicks=694 minSpeed=0.0 maxSpeed=0.0 carried=0 follow=8 lead=0 terrain=72 pilotViewEntries=0 livePilots=8 eligible=false
+1796272087981 FLIGHT_SAMPLE phase=1 elapsedTicks=714 minSpeed=0.0 maxSpeed=0.0 carried=0 follow=8 lead=0 terrain=72 pilotViewEntries=0 livePilots=8 eligible=false
+1796272088989 FLIGHT_SAMPLE phase=1 elapsedTicks=734 minSpeed=0.0 maxSpeed=0.0 carried=0 follow=8 lead=0 terrain=72 pilotViewEntries=0 livePilots=8 eligible=false
+1796272089993 FLIGHT_SAMPLE phase=1 elapsedTicks=754 minSpeed=0.0 maxSpeed=0.0 carried=0 follow=8 lead=0 terrain=72 pilotViewEntries=0 livePilots=8 eligible=false
+1796272090980 FLIGHT_SAMPLE phase=1 elapsedTicks=774 minSpeed=0.0 maxSpeed=0.0 carried=0 follow=8 lead=0 terrain=72 pilotViewEntries=0 livePilots=8 eligible=false
+1796272091979 FLIGHT_SAMPLE phase=1 elapsedTicks=794 minSpeed=0.0 maxSpeed=0.0 carried=0 follow=8 lead=0 terrain=72 pilotViewEntries=0 livePilots=8 eligible=false
+1796272092980 FLIGHT_SAMPLE phase=1 elapsedTicks=814 minSpeed=0.0 maxSpeed=0.0 carried=0 follow=8 lead=0 terrain=72 pilotViewEntries=0 livePilots=8 eligible=false
+1796272093980 FLIGHT_SAMPLE phase=1 elapsedTicks=834 minSpeed=0.0 maxSpeed=0.0 carried=0 follow=8 lead=0 terrain=72 pilotViewEntries=0 livePilots=8 eligible=false
+1796272094989 FLIGHT_SAMPLE phase=1 elapsedTicks=854 minSpeed=0.0 maxSpeed=0.0 carried=0 follow=8 lead=0 terrain=72 pilotViewEntries=0 livePilots=8 eligible=false
+1796272095976 FLIGHT_SAMPLE phase=1 elapsedTicks=874 minSpeed=0.0 maxSpeed=0.0 carried=0 follow=8 lead=0 terrain=72 pilotViewEntries=0 livePilots=8 eligible=false
+1796272096977 FLIGHT_SAMPLE phase=1 elapsedTicks=894 minSpeed=0.0 maxSpeed=0.0 carried=0 follow=8 lead=0 terrain=72 pilotViewEntries=0 livePilots=8 eligible=false
+1796272097979 FLIGHT_SAMPLE phase=1 elapsedTicks=914 minSpeed=0.0 maxSpeed=0.0 carried=0 follow=8 lead=0 terrain=72 pilotViewEntries=0 livePilots=8 eligible=false
+1796272098980 FLIGHT_SAMPLE phase=1 elapsedTicks=934 minSpeed=0.0 maxSpeed=0.0 carried=0 follow=8 lead=0 terrain=72 pilotViewEntries=0 livePilots=8 eligible=false
