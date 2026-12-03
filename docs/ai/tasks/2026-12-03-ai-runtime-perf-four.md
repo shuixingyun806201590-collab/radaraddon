@@ -164,3 +164,8 @@
 - 天气降雨诊断 result=PERF_FINISHED、游戏退出后开始一次合并构建。36e8f06d5014 reobfJar/sealCores 成功3m5s，dirty=false，jar SHA256 dbd0160b52c628895d5cd60b92998495dab82749faf74499317c8196869ca970，包含传送和回收重试修复。仅隔离台架替换，正式未部署。
 - 首轮15GB flight-check进入真实世界，第三架出生返回ID8，同刻查询为null，探针FAIL并正常退出。日志下一刻VSR已发送船8的区块；源码确认getAllShips使用gameTime快照，getShipById加载表未出现时回落快照。此轮未进入高速，不算通过。
 - 只修测试探针：生成后通过TAOV池接口固定船体，后续tick等待可查询（10秒超时仍FAIL），不再同刻强断言；两个驱动共享此规则。删除后总船表检查延后到下一次采样，真实uncached ABSENT断言保留。轻量探针真实依赖编译成功，未重构建游戏包。
+
+### 15GB 实测的环境失败与后续边界
+- 修正探针后的第二轮在预热阶段退出1，尚无飞机生成；hs_err_pid25464.log 直接记录 native malloc 1286976 bytes失败（C2编译线程），物理空闲575MiB，系统提交/页面后备空闲923MiB。游戏峰值物理驻留18567MiB。不得归为已证明的AI业务回归，也不能把这轮视为验收。
+- 原启动门仅看 heap+2048MiB，未覆盖本包原生开销与系统提交额度。现检查物理余量 heap+5120MiB 和提交余量 heap+8192MiB，失败不启动；无更改系统分页文件/用户启动配置。
+- 记录保存在 build/ai-perf-live/run-flight-15g-native-memory-failed；失败世界也只在隔离目录归档。第三轮明确用10547MiB仅验票/运动/直接purge，不测FPS收益；启动时物理18961、提交空闲21463MiB，两项门通过。15GB真实配置性能对照仍待资源足够，不能混算。

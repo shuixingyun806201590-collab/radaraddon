@@ -38,8 +38,13 @@ def run(mode='count-baseline',hull_ids='',heap_mib=15360):
   ids=[int(x) for x in hull_ids.split(',') if x]
   if len(ids)!=8 or len(set(ids))!=8 or min(ids)<=0:raise ValueError('cull-ab requires eight distinct fixture hull ids')
  if (OUT/"probe.log").exists():raise RuntimeError("Existing measurement: archive the run explicitly; never append or overwrite evidence")
- check=subprocess.run(['powershell.exe','-NoProfile','-Command',"$g=Get-CimInstance Win32_Process -Filter \"Name='javaw.exe' or Name='java.exe'\" | Where-Object {$_.CommandLine -match 'BootstrapLauncher|cpw.mods.modlauncher.Launcher'};if($g){exit 9};$m=Get-CimInstance Win32_PerfFormattedData_PerfOS_Memory;if(!$m -or $m.AvailableMBytes -lt __MIN_AVAILABLE__){exit 8}".replace("__MIN_AVAILABLE__",str(heap_mib+2048))],capture_output=True,creationflags=subprocess.CREATE_NO_WINDOW)
- if check.returncode:raise RuntimeError('Existing game or insufficient available memory; no new client launched')
+ # Native 15GB run exhausted OS commit despite the old heap+2GB physical check.
+ # Check both physical headroom and commit capacity; never shrink the gate to force a launch.
+ gate="$g=Get-CimInstance Win32_Process -Filter \"Name='javaw.exe' or Name='java.exe'\" | Where-Object {$_.CommandLine -match 'BootstrapLauncher|cpw.mods.modlauncher.Launcher'};if($g){exit 9};$m=Get-CimInstance Win32_PerfFormattedData_PerfOS_Memory;if(!$m){exit 8};$freeCommit=[math]::Floor(($m.CommitLimit-$m.CommittedBytes)/1MB);@{availableMiB=[int]$m.AvailableMBytes;commitFreeMiB=$freeCommit;requiredPhysicalMiB=__PHYSICAL__;requiredCommitMiB=__COMMIT__}|ConvertTo-Json -Compress;if($m.AvailableMBytes -lt __PHYSICAL__ -or $freeCommit -lt __COMMIT__){exit 8}"
+ gate=gate.replace('__PHYSICAL__',str(heap_mib+5120)).replace('__COMMIT__',str(heap_mib+8192))
+ check=subprocess.run(['powershell.exe','-NoProfile','-Command',gate],capture_output=True,creationflags=subprocess.CREATE_NO_WINDOW)
+ if check.stdout:print('MEMORY_GATE',check.stdout.decode('utf-8',errors='replace').strip(),flush=True)
+ if check.returncode:raise RuntimeError('Existing game or insufficient physical/commit headroom; no new client launched')
  cfg=json.loads((OLD/'isolated-launch.json').read_text(encoding='utf8'))
  native=GAME/'forge-natives';tmp=GAME/'tmp';redirect={'-Djava.library.path':native,'-Djna.tmpdir':tmp,'-Dorg.lwjgl.system.SharedLibraryExtractPath':native,'-Dio.netty.native.workdir':tmp}
  jvm=[opt.split('=',1)[0]+'='+str(redirect[opt.split('=',1)[0]]) if opt.split('=',1)[0] in redirect else opt for opt in cfg['jvm']]
