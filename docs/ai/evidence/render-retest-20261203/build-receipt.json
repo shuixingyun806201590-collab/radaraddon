@@ -1,0 +1,7 @@
+{
+  "sourceCommit": "e52c57610489900b770c9147ffafee49d3c2769d",
+  "sha256": "5672a17165ef6468ddf8fed70bc72db0da23fb1c500b5c4d5609f0afac80d21d",
+  "buildProperties": "version=0.1.7.0\ncommit=e52c57610489\ndirty=false\nbuilt=2026-12-03T10:43:44.672932400Z\nseal=aes-gcm\nsealKey=c1cd4be4\n",
+  "jar": "D:\\CodexBuilds\\releases\\0.1.7.0-20261203-render-e52c5761\\early-warning-0.1.7.0.jar",
+  "deployed": false
+}

@@ -1,0 +1,19 @@
+{
+  "kind": "farmesh-if-upload-compat-v1",
+  "action": "disable_fast_buffer_upload",
+  "dry_run": false,
+  "would_change": true,
+  "changed": true,
+  "game_dir": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261203-185355-candidate-054c4\\game",
+  "config": "config/immediatelyfast.json",
+  "immediatelyfast": {
+    "version": "1.2.18+1.20.4",
+    "jar": "ImmediatelyFast-Forge-1.2.18+1.20.4.jar",
+    "jar_sha256": "e38c2a718dda7881004baca3359538f27d7266e854d714e73edbd9d963bd131b"
+  },
+  "before_sha256": "a9192ef0a7d0ba3eb05a8a7a33b1f001d55c433ee01d9c670c8f9c3fcac0640c",
+  "after_sha256": "eb8ae0fff00594e22e0a873150352e9f5fa81f0b45dfab16e754f648d5e1cc22",
+  "offline_asserted": true,
+  "processes_checked": false,
+  "backup_dir": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261203-185355-candidate-054c4\\game\\radaraddon-backups\\if-upload-f45e13e20265407398c9d62d931a4757"
+}

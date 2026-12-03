@@ -1,0 +1,876 @@
+{
+  "run": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261203-190152-candidate-94c6c",
+  "settings": {
+    "role": "candidate",
+    "seed": 742011,
+    "probe": "7985d294c574df2a9df2d1ee57dcd305a939178abe4de21b0f358ef30ff8edf5",
+    "jarSha256": "546745b1d9ce593eb9beb50a41e5e1b6f33398ed199ad82638ba60ee521f34c5",
+    "diagnostics": "whole-frame-cpu-gpu-native+jfr",
+    "templateSha256": "8799d65b99d28d9fcad407b0300e67dffd4587958c006dc56413b6a805b0382e",
+    "planeSha256": "77eb87bd2db58352258d1a674660c0ba58c30dd35d280054c0b69de6959795a2",
+    "heapMB": 10547,
+    "jfr": "profile-from-probe",
+    "privateDesktop": "HseFlight_c952fc32e088487a89303a5df8194c6c",
+    "viewDistance": 13,
+    "distant": 64,
+    "seedInputFiles": [
+      "level.dat"
+    ],
+    "modCount": 136,
+    "safepointLogging": true,
+    "optionsSha256": "23bfe569cba6fd88cfb491436c616f36603e757133fac3162c9651ceb7822aff",
+    "dhConfigSha256": "9a7c741c7b41e4e9ea505050cacaf392498c025629632e700dfb33b0bd985405",
+    "riderConfigSha256": "26834297088013735f36263365a645d3990ef81f9a98a1910c211cd3fbd9976e",
+    "options": {
+      "renderDistance": "13",
+      "simulationDistance": "6",
+      "enableVsync": "true",
+      "maxFps": "120",
+      "graphicsMode": "1",
+      "resourcePacks": "[\"vanilla\",\"pfm-asset-resources\",\"mod_resources\",\"programmer_art\",\"create:legacy_copper\"]"
+    },
+    "chunkPhotos": "false",
+    "entityWitness": "false",
+    "groundCase": "false",
+    "transitionDiagnostics": false,
+    "diagnosticLookDown": false,
+    "renderWidth": 2560,
+    "renderHeight": 1600,
+    "cloudDisabled": "false",
+    "cloudPhotos": "false",
+    "gcProfile": "production",
+    "runtimeProfile": "production",
+    "javaExe": "C:\\Users\\3k9s\\AppData\\Roaming\\.minecraft\\runtime\\java-runtime-delta\\bin\\java.exe",
+    "javaSha256": "0afb1170b83c156dfdb7f54bb34c9b058064175c329a5d80b782bcc9dbaa2164",
+    "javaVersion": "openjdk version \"21.0.7\" 2025-04-15 LTS\nOpenJDK Runtime Environment Microsoft-11369940 (build 21.0.7+6-LTS)\nOpenJDK 64-Bit Server VM Microsoft-11369940 (build 21.0.7+6-LTS, mixed mode)\n",
+    "companionSha": null,
+    "regime": "cold",
+    "terrainProvenance": "new seed 8799d65b99d28d9fcad407b0300e67dffd4587958c006dc56413b6a805b0382e",
+    "sparkBackgroundProfiler": false
+  },
+  "session": "result=END\nseed=742011\nstartWorldTick=33\nepochMillis=1796295877203\nmonoNanos=378946547423050\nepochBracketNanos=2300\nendEpochMillis=1796296130038\nendMonoNanos=379199382697950\nendEpochBracketNanos=1300\nrows=4571\nframes=16205\napproachFreshFastTicks=1095\nmeasuredFreshUnloadedTicks=1703\n",
+  "flight": {
+    "frames": 9414,
+    "meanMs": 13.45249243679626,
+    "fps": 74.335667141111,
+    "low": 19.60269019891902,
+    "over50": 34,
+    "maxMs": 106.5399,
+    "outsideMeanMs": 0.3072083492670491,
+    "renderCpuMeanMs": 11.971863713618015,
+    "p99Ms": 39.4325,
+    "over33_333": 172
+  },
+  "perPhase": {
+    "flight": {
+      "frames": 9414,
+      "meanMs": 13.45249243679626,
+      "fps": 74.335667141111,
+      "low": 19.60269019891902,
+      "over50": 34,
+      "maxMs": 106.5399,
+      "outsideMeanMs": 0.3072083492670491,
+      "renderCpuMeanMs": 11.971863713618015,
+      "p99Ms": 39.4325,
+      "over33_333": 172
+    },
+    "0": {
+      "frames": 4147,
+      "meanMs": 14.140014154810707,
+      "fps": 70.72128705470783,
+      "low": 4.233226254211203,
+      "over50": 65,
+      "maxMs": 1479.6583,
+      "outsideMeanMs": 0.12012182300458163,
+      "renderCpuMeanMs": 12.056908608632746
+    },
+    "1": {
+      "frames": 1684,
+      "meanMs": 10.684900118764846,
+      "fps": 93.59001852004192,
+      "low": 28.83908924799021,
+      "over50": 1,
+      "maxMs": 74.1641,
+      "outsideMeanMs": 0.14956923990498813,
+      "renderCpuMeanMs": 9.31561757719715
+    },
+    "2": {
+      "frames": 1189,
+      "meanMs": 16.854971152228764,
+      "fps": 59.32967733782019,
+      "low": 16.107434440057254,
+      "over50": 6,
+      "maxMs": 106.5399,
+      "outsideMeanMs": 0.37865012615643395,
+      "renderCpuMeanMs": 14.586837678721615
+    },
+    "3": {
+      "frames": 1392,
+      "meanMs": 13.635735057471264,
+      "fps": 73.33671384675974,
+      "low": 18.069298081337397,
+      "over50": 9,
+      "maxMs": 68.8764,
+      "outsideMeanMs": 0.47861954022988507,
+      "renderCpuMeanMs": 11.819773706896552
+    },
+    "4": {
+      "frames": 597,
+      "meanMs": 11.286132328308208,
+      "fps": 88.60431287800611,
+      "low": 40.20081647858268,
+      "over50": 0,
+      "maxMs": 26.7127,
+      "outsideMeanMs": 0.15048492462311558,
+      "renderCpuMeanMs": 10.285804020100503
+    },
+    "5": {
+      "frames": 1340,
+      "meanMs": 12.786463059701493,
+      "fps": 78.20771039894949,
+      "low": 22.909065084326635,
+      "over50": 3,
+      "maxMs": 54.1185,
+      "outsideMeanMs": 0.2120010447761194,
+      "renderCpuMeanMs": 11.788712686567164
+    },
+    "6": {
+      "frames": 1210,
+      "meanMs": 16.55679611570248,
+      "fps": 60.39815873867041,
+      "low": 20.01430252849921,
+      "over50": 4,
+      "maxMs": 66.8172,
+      "outsideMeanMs": 0.4137990082644628,
+      "renderCpuMeanMs": 15.315082644628099
+    },
+    "7": {
+      "frames": 1423,
+      "meanMs": 13.370631201686578,
+      "fps": 74.79078473676392,
+      "low": 16.548073975186053,
+      "over50": 11,
+      "maxMs": 98.6724,
+      "outsideMeanMs": 0.3807471539002108,
+      "renderCpuMeanMs": 11.705024595924105
+    },
+    "8": {
+      "frames": 579,
+      "meanMs": 11.563169430051813,
+      "fps": 86.48147949826583,
+      "low": 28.37973025066397,
+      "over50": 0,
+      "maxMs": 46.1526,
+      "outsideMeanMs": 0.1853376511226252,
+      "renderCpuMeanMs": 10.52461139896373
+    },
+    "9": {
+      "frames": 2637,
+      "meanMs": 19.736037846037163,
+      "fps": 50.66873137359695,
+      "low": 10.70406418252031,
+      "over50": 116,
+      "maxMs": 289.5439,
+      "outsideMeanMs": 0.2456328403488813,
+      "renderCpuMeanMs": 17.722554038680318
+    }
+  },
+  "stages": {
+    "wholeRun": {
+      "wall": 13.145895988112928,
+      "renderThreadCpu": 11.9733071534706,
+      "gpuElapsed": null
+    },
+    "gameRender": {
+      "wall": 8.718446858416472,
+      "renderThreadCpu": 7.845667055826788,
+      "gpuElapsed": 5.040495945670628
+    },
+    "beforeRender": {
+      "wall": 2.6535635215453195,
+      "renderThreadCpu": 2.4278284865209083,
+      "gpuElapsed": null
+    },
+    "afterRender": {
+      "wall": 1.7738856081511354,
+      "renderThreadCpu": 1.6998116111229038,
+      "gpuElapsed": null
+    },
+    "flip": {
+      "wall": 0.71508464232647,
+      "renderThreadCpu": 0.7844008703035449,
+      "gpuElapsed": 0.08634296774193549
+    },
+    "swap": {
+      "wall": 0.6624859053279558,
+      "renderThreadCpu": 0.7396253449373806,
+      "gpuElapsed": 0.08493132767402377
+    },
+    "poll": {
+      "wall": 0.041191997452770114,
+      "renderThreadCpu": 0.03648376140946721,
+      "gpuElapsed": null
+    },
+    "fpsLimit": {
+      "wall": 0.3962302695818297,
+      "renderThreadCpu": 0.21226915729144555,
+      "gpuElapsed": null
+    },
+    "prepareSky": {
+      "wall": 1.3510879006580343,
+      "renderThreadCpu": 1.0115952027170452,
+      "gpuElapsed": 0.6862736162988116
+    },
+    "opaqueTerrain": {
+      "wall": 1.595110433029081,
+      "renderThreadCpu": 1.2188893016344726,
+      "gpuElapsed": 0.3907303089983022
+    },
+    "cutoutMipped": {
+      "wall": 0.038018722139673104,
+      "renderThreadCpu": 0.04311717257482488,
+      "gpuElapsed": 0.000777358234295416
+    },
+    "cutout": {
+      "wall": 0.8008776374442793,
+      "renderThreadCpu": 0.7313335809806835,
+      "gpuElapsed": 0.9416338336162989
+    },
+    "entities": {
+      "wall": 0.5940402356187646,
+      "renderThreadCpu": 0.5737900658034387,
+      "gpuElapsed": 0.01756258064516129
+    },
+    "blockEntities": {
+      "wall": 0.5727787518573552,
+      "renderThreadCpu": 0.5671566546380811,
+      "gpuElapsed": 0.026136882852292022
+    },
+    "translucent": {
+      "wall": 0.9594144449161537,
+      "renderThreadCpu": 0.935310974315432,
+      "gpuElapsed": 0.9179128828522919
+    },
+    "tripwire": {
+      "wall": 0.05039348333687115,
+      "renderThreadCpu": 0.04311717257482488,
+      "gpuElapsed": 0.0007106689303904924
+    },
+    "particles": {
+      "wall": 0.19335417108894076,
+      "renderThreadCpu": 0.1907105710040331,
+      "gpuElapsed": 0.025771382003395585
+    },
+    "weather": {
+      "wall": 0.03370746126087879,
+      "renderThreadCpu": 0.05306728932286139,
+      "gpuElapsed": 0.00070076740237691
+    },
+    "lateLevel": {
+      "wall": 0.10468774145616641,
+      "renderThreadCpu": 0.09452610910634685,
+      "gpuElapsed": 0.04764688624787776
+    },
+    "afterLevel": {
+      "wall": 2.424975875610274,
+      "renderThreadCpu": 2.3830529611547444,
+      "gpuElapsed": 1.9846387775891343
+    },
+    "preSwap": {
+      "wall": 0.6550764381235407,
+      "renderThreadCpu": 0.6998248779452345,
+      "gpuElapsed": 0.06478717826825128
+    }
+  },
+  "scopes": {
+    "nearCoverage": {
+      "n": 9422,
+      "meanMs": 0.26170354489492675,
+      "p50Ms": 0.23725000000000002,
+      "p99Ms": 0.6119,
+      "maxMs": 3.7288
+    },
+    "skyTint": {
+      "n": 9422,
+      "meanMs": 0.21966910422415623,
+      "p50Ms": 0.1947,
+      "p99Ms": 0.5015,
+      "maxMs": 1.8407
+    },
+    "xaeroProcess": {
+      "n": 9422,
+      "meanMs": 0.5068721715134791,
+      "p50Ms": 0.1609,
+      "p99Ms": 5.0265,
+      "maxMs": 28.9252
+    },
+    "xaeroVram": {
+      "n": 9422,
+      "meanMs": 0.06855385268520484,
+      "p50Ms": 0.0673,
+      "p99Ms": 0.1172,
+      "maxMs": 0.2984
+    },
+    "createBuffer": {
+      "n": 9422,
+      "meanMs": 0.10917864572277648,
+      "p50Ms": 0.1001,
+      "p99Ms": 0.237,
+      "maxMs": 0.4985
+    },
+    "gui": {
+      "n": 9422,
+      "meanMs": 2.044580587985566,
+      "p50Ms": 1.8627500000000001,
+      "p99Ms": 5.7536,
+      "maxMs": 48.4752
+    },
+    "clientTick": {
+      "n": 9422,
+      "meanMs": 1.175914731479516,
+      "p50Ms": 0.0,
+      "p99Ms": 10.0838,
+      "maxMs": 25.2701
+    },
+    "cloudWhole": {
+      "n": 9422,
+      "meanMs": 0.31464483124601994,
+      "p50Ms": 0.2866,
+      "p99Ms": 0.6847,
+      "maxMs": 6.2986
+    },
+    "meshWhole": {
+      "n": 9422,
+      "meanMs": 1.9148296858416471,
+      "p50Ms": 1.7386,
+      "p99Ms": 4.693,
+      "maxMs": 29.335
+    }
+  },
+  "gpuAllSession": {
+    "G": {
+      "meanMs": 0.852,
+      "samples": 16205
+    },
+    "W": {
+      "meanMs": 0.834,
+      "samples": 16206
+    },
+    "cloud depth": {
+      "meanMs": 0.047,
+      "samples": 16206
+    },
+    "cloud march": {
+      "meanMs": 1.037,
+      "samples": 16206
+    },
+    "cloud composite": {
+      "meanMs": 0.49,
+      "samples": 16205
+    },
+    "cloud resolve": {
+      "meanMs": 0.174,
+      "samples": 15923
+    },
+    "cloud effect prefix": {
+      "meanMs": 0.341,
+      "samples": 990
+    },
+    "regional precipitation": {
+      "meanMs": 0.006,
+      "samples": 803
+    },
+    "regional lightning": {
+      "meanMs": 0.002,
+      "samples": 186
+    }
+  },
+  "server": {
+    "measuredTicks": 2437,
+    "durationSeconds": 126.7126456,
+    "effectiveTps": 19.232492451408497,
+    "meanMs": 19.945976610586786,
+    "maxMs": 2754.223,
+    "over50": 120
+  },
+  "probeSummary": "utcMillis=1796295889716 nano=378959059421600 frames=16208 gpuEvery=4 ringSkipped=0 pending=0 duplicateMarkers=0 stackAttempts=0 stackDiscarded=0 maxCaptureMs=0.0 gl=0",
+  "ifFastUpload": true,
+  "slowFrames": [
+    {
+      "row": 6597,
+      "phase": 2,
+      "ms": 106.5399,
+      "segments": {
+        "pre": 3.7092,
+        "render": 100.279,
+        "post": 2.1351,
+        "terrain": 92.0655,
+        "limit": 0.0017
+      },
+      "utcBegin": 1796295980921,
+      "utcEnd": 1796295981027
+    },
+    {
+      "row": 12310,
+      "phase": 7,
+      "ms": 98.6724,
+      "segments": {
+        "pre": 6.6602,
+        "render": 90.8395,
+        "post": 1.0098,
+        "terrain": 38.1822,
+        "limit": 0.0015
+      },
+      "utcBegin": 1796296062773,
+      "utcEnd": 1796296062871
+    },
+    {
+      "row": 6278,
+      "phase": 2,
+      "ms": 90.6482,
+      "segments": {
+        "pre": 4.9419,
+        "render": 84.1417,
+        "post": 1.4963,
+        "terrain": 77.6062,
+        "limit": 0.0014
+      },
+      "utcBegin": 1796295975784,
+      "utcEnd": 1796295975874
+    },
+    {
+      "row": 6951,
+      "phase": 2,
+      "ms": 84.9837,
+      "segments": {
+        "pre": 10.3285,
+        "render": 50.8262,
+        "post": 19.3243,
+        "terrain": 43.3905,
+        "limit": 0.0021
+      },
+      "utcBegin": 1796295986201,
+      "utcEnd": 1796295986286
+    },
+    {
+      "row": 12301,
+      "phase": 7,
+      "ms": 79.931,
+      "segments": {
+        "pre": 25.1115,
+        "render": 53.1897,
+        "post": 1.4566,
+        "terrain": 36.455,
+        "limit": 0.0017
+      },
+      "utcBegin": 1796296062361,
+      "utcEnd": 1796296062441
+    },
+    {
+      "row": 12299,
+      "phase": 7,
+      "ms": 75.1281,
+      "segments": {
+        "pre": 16.4073,
+        "render": 54.6949,
+        "post": 1.3161,
+        "terrain": 47.5985,
+        "limit": 0.0019
+      },
+      "utcBegin": 1796296062242,
+      "utcEnd": 1796296062317
+    },
+    {
+      "row": 5693,
+      "phase": 1,
+      "ms": 74.1641,
+      "segments": {
+        "pre": 5.0024,
+        "render": 67.7104,
+        "post": 1.3379,
+        "terrain": 56.9599,
+        "limit": 0.0021
+      },
+      "utcBegin": 1796295965617,
+      "utcEnd": 1796295965691
+    },
+    {
+      "row": 6952,
+      "phase": 2,
+      "ms": 72.2076,
+      "segments": {
+        "pre": 8.9595,
+        "render": 57.6027,
+        "post": 4.5986,
+        "terrain": 41.7419,
+        "limit": 0.0026
+      },
+      "utcBegin": 1796295986286,
+      "utcEnd": 1796295986358
+    },
+    {
+      "row": 7392,
+      "phase": 3,
+      "ms": 68.8764,
+      "segments": {
+        "pre": 13.9133,
+        "render": 41.223,
+        "post": 1.2884,
+        "terrain": 29.2696,
+        "limit": 0.0022
+      },
+      "utcBegin": 1796295993557,
+      "utcEnd": 1796295993626
+    },
+    {
+      "row": 12761,
+      "phase": 7,
+      "ms": 68.2702,
+      "segments": {
+        "pre": 0.3796,
+        "render": 8.4575,
+        "post": 0.9955,
+        "terrain": 0.9777,
+        "limit": 0.002
+      },
+      "utcBegin": 1796296067437,
+      "utcEnd": 1796296067505
+    },
+    {
+      "row": 6239,
+      "phase": 2,
+      "ms": 68.2541,
+      "segments": {
+        "pre": 23.2292,
+        "render": 38.2287,
+        "post": 6.5153,
+        "terrain": 17.4407,
+        "limit": 0.0025
+      },
+      "utcBegin": 1796295974743,
+      "utcEnd": 1796295974811
+    },
+    {
+      "row": 10648,
+      "phase": 6,
+      "ms": 66.8172,
+      "segments": {
+        "pre": 5.0521,
+        "render": 60.6365,
+        "post": 1.0442,
+        "terrain": 52.7284,
+        "limit": 0.002
+      },
+      "utcBegin": 1796296035421,
+      "utcEnd": 1796296035488
+    },
+    {
+      "row": 7452,
+      "phase": 3,
+      "ms": 66.0721,
+      "segments": {
+        "pre": 5.579,
+        "render": 56.2456,
+        "post": 3.1199,
+        "terrain": 42.1283,
+        "limit": 0.0017
+      },
+      "utcBegin": 1796295994617,
+      "utcEnd": 1796295994683
+    },
+    {
+      "row": 7490,
+      "phase": 3,
+      "ms": 65.033,
+      "segments": {
+        "pre": 5.0821,
+        "render": 58.2037,
+        "post": 1.5167,
+        "terrain": 41.2306,
+        "limit": 0.0019
+      },
+      "utcBegin": 1796295995392,
+      "utcEnd": 1796295995457
+    },
+    {
+      "row": 12306,
+      "phase": 7,
+      "ms": 62.2224,
+      "segments": {
+        "pre": 3.8894,
+        "render": 49.0311,
+        "post": 1.2641,
+        "terrain": 34.7417,
+        "limit": 0.0017
+      },
+      "utcBegin": 1796296062588,
+      "utcEnd": 1796296062650
+    },
+    {
+      "row": 7368,
+      "phase": 3,
+      "ms": 60.2677,
+      "segments": {
+        "pre": 4.374,
+        "render": 52.3806,
+        "post": 2.2456,
+        "terrain": 39.5034,
+        "limit": 0.0019
+      },
+      "utcBegin": 1796295993158,
+      "utcEnd": 1796295993218
+    },
+    {
+      "row": 11709,
+      "phase": 7,
+      "ms": 59.0492,
+      "segments": {
+        "pre": 26.1199,
+        "render": 28.7407,
+        "post": 2.8853,
+        "terrain": 3.4714,
+        "limit": 0.0026
+      },
+      "utcBegin": 1796296053045,
+      "utcEnd": 1796296053104
+    },
+    {
+      "row": 11279,
+      "phase": 6,
+      "ms": 58.1761,
+      "segments": {
+        "pre": 15.6772,
+        "render": 36.7845,
+        "post": 5.3229,
+        "terrain": 12.2079,
+        "limit": 0.0032
+      },
+      "utcBegin": 1796296045751,
+      "utcEnd": 1796296045809
+    },
+    {
+      "row": 11886,
+      "phase": 7,
+      "ms": 57.3723,
+      "segments": {
+        "pre": 20.9754,
+        "render": 25.9458,
+        "post": 10.2058,
+        "terrain": 3.62,
+        "limit": 0.0028
+      },
+      "utcBegin": 1796296056001,
+      "utcEnd": 1796296056059
+    },
+    {
+      "row": 7792,
+      "phase": 3,
+      "ms": 56.9253,
+      "segments": {
+        "pre": 3.6854,
+        "render": 5.8477,
+        "post": 0.699,
+        "terrain": 0.6845,
+        "limit": 0.0015
+      },
+      "utcBegin": 1796296000245,
+      "utcEnd": 1796296000302
+    },
+    {
+      "row": 7453,
+      "phase": 3,
+      "ms": 56.7249,
+      "segments": {
+        "pre": 15.7442,
+        "render": 30.7466,
+        "post": 2.6052,
+        "terrain": 22.3232,
+        "limit": 0.0016
+      },
+      "utcBegin": 1796295994683,
+      "utcEnd": 1796295994740
+    },
+    {
+      "row": 6377,
+      "phase": 2,
+      "ms": 56.3321,
+      "segments": {
+        "pre": 11.564,
+        "render": 38.3116,
+        "post": 6.0983,
+        "terrain": 16.6859,
+        "limit": 0.0019
+      },
+      "utcBegin": 1796295977597,
+      "utcEnd": 1796295977653
+    },
+    {
+      "row": 7294,
+      "phase": 3,
+      "ms": 56.0725,
+      "segments": {
+        "pre": 15.4312,
+        "render": 35.4471,
+        "post": 5.0016,
+        "terrain": 18.1148,
+        "limit": 0.0025
+      },
+      "utcBegin": 1796295991934,
+      "utcEnd": 1796295991990
+    },
+    {
+      "row": 11706,
+      "phase": 7,
+      "ms": 55.9824,
+      "segments": {
+        "pre": 23.3331,
+        "render": 10.8876,
+        "post": 7.3226,
+        "terrain": 2.1617,
+        "limit": 0.0031
+      },
+      "utcBegin": 1796296052933,
+      "utcEnd": 1796296052989
+    },
+    {
+      "row": 11842,
+      "phase": 7,
+      "ms": 55.5903,
+      "segments": {
+        "pre": 5.1703,
+        "render": 42.3643,
+        "post": 7.6801,
+        "terrain": 22.0602,
+        "limit": 0.0022
+      },
+      "utcBegin": 1796296055160,
+      "utcEnd": 1796296055215
+    },
+    {
+      "row": 12295,
+      "phase": 7,
+      "ms": 54.6648,
+      "segments": {
+        "pre": 4.3541,
+        "render": 48.3549,
+        "post": 0.9761,
+        "terrain": 37.4104,
+        "limit": 0.0018
+      },
+      "utcBegin": 1796296062083,
+      "utcEnd": 1796296062137
+    },
+    {
+      "row": 9464,
+      "phase": 5,
+      "ms": 54.1185,
+      "segments": {
+        "pre": 26.9287,
+        "render": 25.9726,
+        "post": 1.1101,
+        "terrain": 6.8153,
+        "limit": 0.0025
+      },
+      "utcBegin": 1796296018605,
+      "utcEnd": 1796296018659
+    },
+    {
+      "row": 7728,
+      "phase": 3,
+      "ms": 53.1888,
+      "segments": {
+        "pre": 4.1452,
+        "render": 47.4273,
+        "post": 0.8827,
+        "terrain": 13.2368,
+        "limit": 0.0017
+      },
+      "utcBegin": 1796295999174,
+      "utcEnd": 1796295999227
+    },
+    {
+      "row": 8103,
+      "phase": 3,
+      "ms": 53.1222,
+      "segments": {
+        "pre": 2.3985,
+        "render": 6.4818,
+        "post": 0.6597,
+        "terrain": 0.8466,
+        "limit": 0.0016
+      },
+      "utcBegin": 1796296003455,
+      "utcEnd": 1796296003508
+    },
+    {
+      "row": 12303,
+      "phase": 7,
+      "ms": 52.9779,
+      "segments": {
+        "pre": 3.614,
+        "render": 46.8873,
+        "post": 0.8764,
+        "terrain": 40.9867,
+        "limit": 0.0014
+      },
+      "utcBegin": 1796296062475,
+      "utcEnd": 1796296062528
+    },
+    {
+      "row": 10199,
+      "phase": 5,
+      "ms": 52.6803,
+      "segments": {
+        "pre": 21.681,
+        "render": 29.0999,
+        "post": 1.5696,
+        "terrain": 3.0255,
+        "limit": 0.0035
+      },
+      "utcBegin": 1796296027399,
+      "utcEnd": 1796296027452
+    },
+    {
+      "row": 11399,
+      "phase": 6,
+      "ms": 52.0308,
+      "segments": {
+        "pre": 16.2253,
+        "render": 28.9649,
+        "post": 6.354,
+        "terrain": 9.4746,
+        "limit": 0.003
+      },
+      "utcBegin": 1796296048311,
+      "utcEnd": 1796296048363
+    },
+    {
+      "row": 11121,
+      "phase": 6,
+      "ms": 51.619,
+      "segments": {
+        "pre": 33.9465,
+        "render": 10.4724,
+        "post": 2.7793,
+        "terrain": 1.5599,
+        "limit": 0.0022
+      },
+      "utcBegin": 1796296042373,
+      "utcEnd": 1796296042425
+    },
+    {
+      "row": 10282,
+      "phase": 5,
+      "ms": 50.5468,
+      "segments": {
+        "pre": 16.7386,
+        "render": 30.9037,
+        "post": 1.3818,
+        "terrain": 11.327,
+        "limit": 0.0029
+      },
+      "utcBegin": 1796296029249,
+      "utcEnd": 1796296029300
+    }
+  ]
+}

@@ -1,0 +1,408 @@
+[
+  {
+    "row": 6314,
+    "phase": 2,
+    "ms": 177.1232,
+    "segments": {
+      "pre": 32.9741,
+      "render": 139.1376,
+      "post": 4.7494,
+      "terrain": 110.2837,
+      "limit": 0.0024
+    },
+    "utcBegin": 1796295498596,
+    "utcEnd": 1796295498773
+  },
+  {
+    "row": 6706,
+    "phase": 2,
+    "ms": 122.2153,
+    "segments": {
+      "pre": 0.124,
+      "render": 10.2885,
+      "post": 111.019,
+      "terrain": 1.4899,
+      "limit": 0.0012
+    },
+    "utcBegin": 1796295506279,
+    "utcEnd": 1796295506402
+  },
+  {
+    "row": 6721,
+    "phase": 2,
+    "ms": 88.7084,
+    "segments": {
+      "pre": 11.2432,
+      "render": 23.6954,
+      "post": 53.5127,
+      "terrain": 8.1385,
+      "limit": 0.0037
+    },
+    "utcBegin": 1796295506871,
+    "utcEnd": 1796295506960
+  },
+  {
+    "row": 10689,
+    "phase": 6,
+    "ms": 71.9312,
+    "segments": {
+      "pre": 10.4907,
+      "render": 55.3599,
+      "post": 0.955,
+      "terrain": 39.2164,
+      "limit": 0.002
+    },
+    "utcBegin": 1796295560651,
+    "utcEnd": 1796295560723
+  },
+  {
+    "row": 12494,
+    "phase": 7,
+    "ms": 67.207,
+    "segments": {
+      "pre": 0.2953,
+      "render": 65.8943,
+      "post": 0.8279,
+      "terrain": 58.3579,
+      "limit": 0.0014
+    },
+    "utcBegin": 1796295590782,
+    "utcEnd": 1796295590849
+  },
+  {
+    "row": 6718,
+    "phase": 2,
+    "ms": 66.5204,
+    "segments": {
+      "pre": 13.0318,
+      "render": 42.5694,
+      "post": 10.5686,
+      "terrain": 14.6626,
+      "limit": 0.0025
+    },
+    "utcBegin": 1796295506723,
+    "utcEnd": 1796295506790
+  },
+  {
+    "row": 7741,
+    "phase": 3,
+    "ms": 66.4123,
+    "segments": {
+      "pre": 3.374,
+      "render": 58.0001,
+      "post": 0.7347,
+      "terrain": 0.904,
+      "limit": 0.0012
+    },
+    "utcBegin": 1796295525448,
+    "utcEnd": 1796295525515
+  },
+  {
+    "row": 8915,
+    "phase": 4,
+    "ms": 65.1958,
+    "segments": {
+      "pre": 4.0981,
+      "render": 59.7845,
+      "post": 1.2396,
+      "terrain": 50.6679,
+      "limit": 0.0015
+    },
+    "utcBegin": 1796295538205,
+    "utcEnd": 1796295538270
+  },
+  {
+    "row": 11095,
+    "phase": 6,
+    "ms": 64.4487,
+    "segments": {
+      "pre": 17.9199,
+      "render": 42.5242,
+      "post": 3.1641,
+      "terrain": 20.316,
+      "limit": 0.0018
+    },
+    "utcBegin": 1796295568188,
+    "utcEnd": 1796295568252
+  },
+  {
+    "row": 11018,
+    "phase": 6,
+    "ms": 63.0712,
+    "segments": {
+      "pre": 28.4644,
+      "render": 30.1507,
+      "post": 4.2424,
+      "terrain": 4.3216,
+      "limit": 0.0022
+    },
+    "utcBegin": 1796295566101,
+    "utcEnd": 1796295566164
+  },
+  {
+    "row": 6956,
+    "phase": 2,
+    "ms": 62.3776,
+    "segments": {
+      "pre": 4.2491,
+      "render": 54.8515,
+      "post": 2.8869,
+      "terrain": 32.7674,
+      "limit": 0.0014
+    },
+    "utcBegin": 1796295511459,
+    "utcEnd": 1796295511522
+  },
+  {
+    "row": 6315,
+    "phase": 2,
+    "ms": 60.9236,
+    "segments": {
+      "pre": 31.8403,
+      "render": 24.295,
+      "post": 4.6436,
+      "terrain": 8.727,
+      "limit": 0.0023
+    },
+    "utcBegin": 1796295498773,
+    "utcEnd": 1796295498834
+  },
+  {
+    "row": 11094,
+    "phase": 6,
+    "ms": 60.792,
+    "segments": {
+      "pre": 21.3448,
+      "render": 35.5519,
+      "post": 3.7784,
+      "terrain": 9.652,
+      "limit": 0.0029
+    },
+    "utcBegin": 1796295568127,
+    "utcEnd": 1796295568188
+  },
+  {
+    "row": 6345,
+    "phase": 2,
+    "ms": 60.4492,
+    "segments": {
+      "pre": 5.3449,
+      "render": 47.7643,
+      "post": 7.1193,
+      "terrain": 34.8929,
+      "limit": 0.003
+    },
+    "utcBegin": 1796295499553,
+    "utcEnd": 1796295499613
+  },
+  {
+    "row": 6313,
+    "phase": 2,
+    "ms": 60.2561,
+    "segments": {
+      "pre": 13.4103,
+      "render": 40.566,
+      "post": 5.9541,
+      "terrain": 18.358,
+      "limit": 0.0024
+    },
+    "utcBegin": 1796295498536,
+    "utcEnd": 1796295498596
+  },
+  {
+    "row": 11262,
+    "phase": 6,
+    "ms": 60.0645,
+    "segments": {
+      "pre": 17.7314,
+      "render": 33.7254,
+      "post": 8.4161,
+      "terrain": 15.7653,
+      "limit": 0.003
+    },
+    "utcBegin": 1796295571807,
+    "utcEnd": 1796295571867
+  },
+  {
+    "row": 11692,
+    "phase": 7,
+    "ms": 59.3662,
+    "segments": {
+      "pre": 8.465,
+      "render": 34.7261,
+      "post": 2.9192,
+      "terrain": 24.9164,
+      "limit": 0.0015
+    },
+    "utcBegin": 1796295578418,
+    "utcEnd": 1796295578477
+  },
+  {
+    "row": 6431,
+    "phase": 2,
+    "ms": 57.5208,
+    "segments": {
+      "pre": 24.3201,
+      "render": 28.9851,
+      "post": 4.1187,
+      "terrain": 11.4941,
+      "limit": 0.0017
+    },
+    "utcBegin": 1796295501748,
+    "utcEnd": 1796295501805
+  },
+  {
+    "row": 6774,
+    "phase": 2,
+    "ms": 57.4226,
+    "segments": {
+      "pre": 19.6429,
+      "render": 34.5178,
+      "post": 3.1492,
+      "terrain": 8.6382,
+      "limit": 0.0016
+    },
+    "utcBegin": 1796295508309,
+    "utcEnd": 1796295508367
+  },
+  {
+    "row": 11050,
+    "phase": 6,
+    "ms": 56.1495,
+    "segments": {
+      "pre": 11.1779,
+      "render": 34.0688,
+      "post": 10.4328,
+      "terrain": 5.0824,
+      "limit": 0.0029
+    },
+    "utcBegin": 1796295566941,
+    "utcEnd": 1796295566997
+  },
+  {
+    "row": 11933,
+    "phase": 7,
+    "ms": 55.9164,
+    "segments": {
+      "pre": 5.7113,
+      "render": 41.243,
+      "post": 8.8438,
+      "terrain": 6.3378,
+      "limit": 0.0016
+    },
+    "utcBegin": 1796295582455,
+    "utcEnd": 1796295582510
+  },
+  {
+    "row": 11035,
+    "phase": 6,
+    "ms": 55.6772,
+    "segments": {
+      "pre": 20.9509,
+      "render": 26.9565,
+      "post": 5.4721,
+      "terrain": 5.2817,
+      "limit": 0.0031
+    },
+    "utcBegin": 1796295566524,
+    "utcEnd": 1796295566579
+  },
+  {
+    "row": 7331,
+    "phase": 3,
+    "ms": 53.5318,
+    "segments": {
+      "pre": 18.1043,
+      "render": 30.8927,
+      "post": 4.198,
+      "terrain": 3.8618,
+      "limit": 0.0024
+    },
+    "utcBegin": 1796295518606,
+    "utcEnd": 1796295518659
+  },
+  {
+    "row": 7491,
+    "phase": 3,
+    "ms": 53.5298,
+    "segments": {
+      "pre": 4.232,
+      "render": 42.257,
+      "post": 6.7829,
+      "terrain": 22.5767,
+      "limit": 0.0035
+    },
+    "utcBegin": 1796295521594,
+    "utcEnd": 1796295521647
+  },
+  {
+    "row": 11250,
+    "phase": 6,
+    "ms": 53.0351,
+    "segments": {
+      "pre": 14.7649,
+      "render": 37.1393,
+      "post": 1.0386,
+      "terrain": 26.7553,
+      "limit": 0.0018
+    },
+    "utcBegin": 1796295571468,
+    "utcEnd": 1796295571521
+  },
+  {
+    "row": 12317,
+    "phase": 7,
+    "ms": 52.4693,
+    "segments": {
+      "pre": 8.6011,
+      "render": 41.7001,
+      "post": 2.0024,
+      "terrain": 2.3954,
+      "limit": 0.0024
+    },
+    "utcBegin": 1796295588577,
+    "utcEnd": 1796295588630
+  },
+  {
+    "row": 6412,
+    "phase": 2,
+    "ms": 52.0632,
+    "segments": {
+      "pre": 19.2968,
+      "render": 29.7467,
+      "post": 2.7199,
+      "terrain": 6.0675,
+      "limit": 0.0021
+    },
+    "utcBegin": 1796295501213,
+    "utcEnd": 1796295501265
+  },
+  {
+    "row": 6722,
+    "phase": 2,
+    "ms": 51.9419,
+    "segments": {
+      "pre": 29.735,
+      "render": 20.3455,
+      "post": 1.7519,
+      "terrain": 4.2764,
+      "limit": 0.002
+    },
+    "utcBegin": 1796295506960,
+    "utcEnd": 1796295507012
+  },
+  {
+    "row": 10406,
+    "phase": 5,
+    "ms": 51.8403,
+    "segments": {
+      "pre": 21.1924,
+      "render": 28.746,
+      "post": 1.596,
+      "terrain": 3.0698,
+      "limit": 0.0024
+    },
+    "utcBegin": 1796295556366,
+    "utcEnd": 1796295556418
+  }
+]

@@ -1,0 +1,1632 @@
+{
+  "run": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261203-184612-candidate-dc584",
+  "settings": {
+    "role": "candidate",
+    "seed": 742011,
+    "probe": "7985d294c574df2a9df2d1ee57dcd305a939178abe4de21b0f358ef30ff8edf5",
+    "jarSha256": "5672a17165ef6468ddf8fed70bc72db0da23fb1c500b5c4d5609f0afac80d21d",
+    "diagnostics": "whole-frame-cpu-gpu-native+jfr",
+    "templateSha256": "8799d65b99d28d9fcad407b0300e67dffd4587958c006dc56413b6a805b0382e",
+    "planeSha256": "77eb87bd2db58352258d1a674660c0ba58c30dd35d280054c0b69de6959795a2",
+    "heapMB": 10547,
+    "jfr": "profile-from-probe",
+    "privateDesktop": "HseFlight_df27b5155b6046cf8322481af7edc584",
+    "viewDistance": 13,
+    "distant": 64,
+    "seedInputFiles": [
+      "level.dat"
+    ],
+    "modCount": 136,
+    "safepointLogging": true,
+    "optionsSha256": "23bfe569cba6fd88cfb491436c616f36603e757133fac3162c9651ceb7822aff",
+    "dhConfigSha256": "9a7c741c7b41e4e9ea505050cacaf392498c025629632e700dfb33b0bd985405",
+    "riderConfigSha256": "26834297088013735f36263365a645d3990ef81f9a98a1910c211cd3fbd9976e",
+    "options": {
+      "renderDistance": "13",
+      "simulationDistance": "6",
+      "enableVsync": "true",
+      "maxFps": "120",
+      "graphicsMode": "1",
+      "resourcePacks": "[\"vanilla\",\"pfm-asset-resources\",\"mod_resources\",\"programmer_art\",\"create:legacy_copper\"]"
+    },
+    "chunkPhotos": "false",
+    "entityWitness": "false",
+    "groundCase": "false",
+    "transitionDiagnostics": false,
+    "diagnosticLookDown": false,
+    "renderWidth": 2560,
+    "renderHeight": 1600,
+    "cloudDisabled": "false",
+    "cloudPhotos": "false",
+    "gcProfile": "production",
+    "runtimeProfile": "production",
+    "javaExe": "C:\\Users\\3k9s\\AppData\\Roaming\\.minecraft\\runtime\\java-runtime-delta\\bin\\java.exe",
+    "javaSha256": "0afb1170b83c156dfdb7f54bb34c9b058064175c329a5d80b782bcc9dbaa2164",
+    "javaVersion": "openjdk version \"21.0.7\" 2025-04-15 LTS\nOpenJDK Runtime Environment Microsoft-11369940 (build 21.0.7+6-LTS)\nOpenJDK 64-Bit Server VM Microsoft-11369940 (build 21.0.7+6-LTS, mixed mode)\n",
+    "companionSha": null,
+    "regime": "cold",
+    "terrainProvenance": "new seed 8799d65b99d28d9fcad407b0300e67dffd4587958c006dc56413b6a805b0382e",
+    "sparkBackgroundProfiler": false
+  },
+  "session": "result=END\nseed=742011\nstartWorldTick=33\nepochMillis=1796294935568\nmonoNanos=378004912325300\nepochBracketNanos=2200\nendEpochMillis=1796295190886\nendMonoNanos=378260230251000\nendEpochBracketNanos=1600\nrows=4484\nframes=15502\napproachFreshFastTicks=1080\nmeasuredFreshUnloadedTicks=1731\n",
+  "flight": {
+    "frames": 8809,
+    "meanMs": 14.463719105460324,
+    "fps": 69.13851082896662,
+    "low": 16.141343323216763,
+    "over50": 88,
+    "maxMs": 105.4579,
+    "outsideMeanMs": 0.2359981496197071,
+    "renderCpuMeanMs": 12.382577477579748,
+    "p99Ms": 49.5043,
+    "over33_333": 386
+  },
+  "perPhase": {
+    "flight": {
+      "frames": 8809,
+      "meanMs": 14.463719105460324,
+      "fps": 69.13851082896662,
+      "low": 16.141343323216763,
+      "over50": 88,
+      "maxMs": 105.4579,
+      "outsideMeanMs": 0.2359981496197071,
+      "renderCpuMeanMs": 12.382577477579748,
+      "p99Ms": 49.5043,
+      "over33_333": 386
+    },
+    "0": {
+      "frames": 3982,
+      "meanMs": 14.738450301356103,
+      "fps": 67.8497385785525,
+      "low": 4.331351837323175,
+      "over50": 98,
+      "maxMs": 1793.6259,
+      "outsideMeanMs": 0.1133082370668006,
+      "renderCpuMeanMs": 12.285754645906579
+    },
+    "1": {
+      "frames": 1594,
+      "meanMs": 11.074616185696362,
+      "fps": 90.29658303567844,
+      "low": 19.582091247404914,
+      "over50": 7,
+      "maxMs": 105.4579,
+      "outsideMeanMs": 0.13566963613550814,
+      "renderCpuMeanMs": 9.341671894604769
+    },
+    "2": {
+      "frames": 877,
+      "meanMs": 23.021300342075257,
+      "fps": 43.43803282789954,
+      "low": 14.998032758036569,
+      "over50": 20,
+      "maxMs": 88.5267,
+      "outsideMeanMs": 0.32116761687571266,
+      "renderCpuMeanMs": 20.292901938426454
+    },
+    "3": {
+      "frames": 1320,
+      "meanMs": 14.273502424242425,
+      "fps": 70.05988931641461,
+      "low": 15.573979573390877,
+      "over50": 11,
+      "maxMs": 93.5289,
+      "outsideMeanMs": 0.3404187121212121,
+      "renderCpuMeanMs": 11.91998106060606
+    },
+    "4": {
+      "frames": 677,
+      "meanMs": 9.887222156573117,
+      "fps": 101.14064235273511,
+      "low": 38.60948491637737,
+      "over50": 0,
+      "maxMs": 29.7961,
+      "outsideMeanMs": 0.10636100443131462,
+      "renderCpuMeanMs": 8.193316100443132
+    },
+    "5": {
+      "frames": 1218,
+      "meanMs": 15.007531280788177,
+      "fps": 66.63321110515662,
+      "low": 15.222407571297657,
+      "over50": 19,
+      "maxMs": 96.0622,
+      "outsideMeanMs": 0.2048433497536946,
+      "renderCpuMeanMs": 13.123460591133005
+    },
+    "6": {
+      "frames": 1046,
+      "meanMs": 19.08154933078394,
+      "fps": 52.406645952313575,
+      "low": 15.332910237937494,
+      "over50": 20,
+      "maxMs": 78.3447,
+      "outsideMeanMs": 0.33926166347992354,
+      "renderCpuMeanMs": 17.372729445506693
+    },
+    "7": {
+      "frames": 1404,
+      "meanMs": 13.61401168091168,
+      "fps": 73.45373453749187,
+      "low": 17.654137094025465,
+      "over50": 10,
+      "maxMs": 85.9591,
+      "outsideMeanMs": 0.2596224358974359,
+      "renderCpuMeanMs": 11.162304131054132
+    },
+    "8": {
+      "frames": 673,
+      "meanMs": 9.927287221396732,
+      "fps": 100.7324536601152,
+      "low": 27.70140105771864,
+      "over50": 1,
+      "maxMs": 68.2616,
+      "outsideMeanMs": 0.1348445765230312,
+      "renderCpuMeanMs": 7.847325408618127
+    },
+    "9": {
+      "frames": 2704,
+      "meanMs": 20.21175920857988,
+      "fps": 49.47614849752913,
+      "low": 10.373095805246015,
+      "over50": 134,
+      "maxMs": 259.4871,
+      "outsideMeanMs": 0.23069563609467456,
+      "renderCpuMeanMs": 18.161751109467456
+    }
+  },
+  "stages": {
+    "wholeRun": {
+      "wall": 14.22894675059544,
+      "renderThreadCpu": 12.385519451060452,
+      "gpuElapsed": null
+    },
+    "gameRender": {
+      "wall": 8.758654962005219,
+      "renderThreadCpu": 7.877183282295565,
+      "gpuElapsed": 5.237694911070781
+    },
+    "beforeRender": {
+      "wall": 3.023692355676534,
+      "renderThreadCpu": 2.6546727911988204,
+      "gpuElapsed": null
+    },
+    "afterRender": {
+      "wall": 2.4465994329136893,
+      "renderThreadCpu": 1.8536633775660656,
+      "gpuElapsed": null
+    },
+    "flip": {
+      "wall": 0.6507888964500397,
+      "renderThreadCpu": 0.7655665192242259,
+      "gpuElapsed": 0.11325697277676951
+    },
+    "swap": {
+      "wall": 0.6007519224225928,
+      "renderThreadCpu": 0.7194907564931382,
+      "gpuElapsed": 0.11181585480943738
+    },
+    "poll": {
+      "wall": 0.037895020982193495,
+      "renderThreadCpu": 0.03544289440852898,
+      "gpuElapsed": null
+    },
+    "fpsLimit": {
+      "wall": 1.125830373142792,
+      "renderThreadCpu": 0.4111375751389362,
+      "gpuElapsed": null
+    },
+    "prepareSky": {
+      "wall": 1.4216957695361234,
+      "renderThreadCpu": 1.0987297266643983,
+      "gpuElapsed": 0.7923234845735028
+    },
+    "opaqueTerrain": {
+      "wall": 1.6815805375978223,
+      "renderThreadCpu": 1.2883492117500284,
+      "gpuElapsed": 0.48118953176043555
+    },
+    "cutoutMipped": {
+      "wall": 0.039033809685834184,
+      "renderThreadCpu": 0.042531473290234774,
+      "gpuElapsed": 0.000758257713248639
+    },
+    "cutout": {
+      "wall": 0.8191585800158784,
+      "renderThreadCpu": 0.8311358738800045,
+      "gpuElapsed": 0.8686027731397459
+    },
+    "entities": {
+      "wall": 0.5901799478280595,
+      "renderThreadCpu": 0.6131620732675513,
+      "gpuElapsed": 0.017777655172413795
+    },
+    "blockEntities": {
+      "wall": 0.5528329477146421,
+      "renderThreadCpu": 0.48733979811727346,
+      "gpuElapsed": 0.024968058076225045
+    },
+    "translucent": {
+      "wall": 0.9063717250765567,
+      "renderThreadCpu": 0.8612623341272542,
+      "gpuElapsed": 0.9043343157894737
+    },
+    "tripwire": {
+      "wall": 0.049892049449926285,
+      "renderThreadCpu": 0.03189860496767608,
+      "gpuElapsed": 0.0007257059891107078
+    },
+    "particles": {
+      "wall": 0.18635869343314054,
+      "renderThreadCpu": 0.1878473403652036,
+      "gpuElapsed": 0.020368682395644284
+    },
+    "weather": {
+      "wall": 0.03153966201655892,
+      "renderThreadCpu": 0.03544289440852898,
+      "gpuElapsed": 0.0007195063520871144
+    },
+    "lateLevel": {
+      "wall": 0.10142889871838494,
+      "renderThreadCpu": 0.08683509130089599,
+      "gpuElapsed": 0.04721370598911071
+    },
+    "afterLevel": {
+      "wall": 2.37858234093229,
+      "renderThreadCpu": 2.3126488601565156,
+      "gpuElapsed": 2.0787132341197823
+    },
+    "preSwap": {
+      "wall": 0.6617171600317568,
+      "renderThreadCpu": 0.6716428490416242,
+      "gpuElapsed": 0.06902776043557168
+    }
+  },
+  "scopes": {
+    "nearCoverage": {
+      "n": 8817,
+      "meanMs": 0.30019119882046047,
+      "p50Ms": 0.2546,
+      "p99Ms": 0.8414,
+      "maxMs": 3.308
+    },
+    "skyTint": {
+      "n": 8817,
+      "meanMs": 0.20197350572757172,
+      "p50Ms": 0.1656,
+      "p99Ms": 0.5683,
+      "maxMs": 1.7368
+    },
+    "xaeroProcess": {
+      "n": 8817,
+      "meanMs": 0.5098046614494726,
+      "p50Ms": 0.1457,
+      "p99Ms": 5.2915,
+      "maxMs": 36.0485
+    },
+    "xaeroVram": {
+      "n": 8817,
+      "meanMs": 0.06490778042418056,
+      "p50Ms": 0.061,
+      "p99Ms": 0.1335,
+      "maxMs": 0.647
+    },
+    "createBuffer": {
+      "n": 8817,
+      "meanMs": 0.1115255869343314,
+      "p50Ms": 0.0952,
+      "p99Ms": 0.2914,
+      "maxMs": 1.2932
+    },
+    "gui": {
+      "n": 8817,
+      "meanMs": 2.0154542247930136,
+      "p50Ms": 1.667,
+      "p99Ms": 7.2059,
+      "maxMs": 31.1452
+    },
+    "clientTick": {
+      "n": 8817,
+      "meanMs": 1.4424776227741862,
+      "p50Ms": 0.0,
+      "p99Ms": 13.8084,
+      "maxMs": 36.6998
+    },
+    "cloudWhole": {
+      "n": 8817,
+      "meanMs": 0.28711593512532607,
+      "p50Ms": 0.2488,
+      "p99Ms": 0.7606,
+      "maxMs": 2.3034
+    },
+    "meshWhole": {
+      "n": 8817,
+      "meanMs": 1.8762604854258818,
+      "p50Ms": 1.5581,
+      "p99Ms": 5.4831,
+      "maxMs": 45.5847
+    }
+  },
+  "gpuAllSession": {
+    "G": {
+      "meanMs": 0.897,
+      "samples": 15502
+    },
+    "W": {
+      "meanMs": 0.867,
+      "samples": 15503
+    },
+    "cloud depth": {
+      "meanMs": 0.048,
+      "samples": 15503
+    },
+    "cloud march": {
+      "meanMs": 1.087,
+      "samples": 15503
+    },
+    "cloud composite": {
+      "meanMs": 0.589,
+      "samples": 15502
+    },
+    "cloud resolve": {
+      "meanMs": 0.229,
+      "samples": 14960
+    },
+    "cloud effect prefix": {
+      "meanMs": 0.341,
+      "samples": 852
+    },
+    "regional precipitation": {
+      "meanMs": 0.007,
+      "samples": 658
+    },
+    "regional lightning": {
+      "meanMs": 0.002,
+      "samples": 193
+    }
+  },
+  "server": {
+    "measuredTicks": 2369,
+    "durationSeconds": 127.511837,
+    "effectiveTps": 18.578667327959522,
+    "meanMs": 21.44913955255382,
+    "maxMs": 2423.2286,
+    "over50": 130
+  },
+  "probeSummary": "utcMillis=1796294947166 nano=378016510016800 frames=15505 gpuEvery=4 ringSkipped=0 pending=1 duplicateMarkers=0 stackAttempts=0 stackDiscarded=0 maxCaptureMs=0.0 gl=0",
+  "ifFastUpload": true,
+  "slowFrames": [
+    {
+      "row": 4913,
+      "phase": 1,
+      "ms": 105.4579,
+      "segments": {
+        "pre": 16.2875,
+        "render": 86.5433,
+        "post": 2.0003,
+        "terrain": 72.8205,
+        "limit": 0.0024
+      },
+      "utcBegin": 1796295016345,
+      "utcEnd": 1796295016451
+    },
+    {
+      "row": 9337,
+      "phase": 5,
+      "ms": 96.0622,
+      "segments": {
+        "pre": 50.6658,
+        "render": 40.8791,
+        "post": 3.9986,
+        "terrain": 5.0516,
+        "limit": 0.0041
+      },
+      "utcBegin": 1796295082304,
+      "utcEnd": 1796295082400
+    },
+    {
+      "row": 7063,
+      "phase": 3,
+      "ms": 93.5289,
+      "segments": {
+        "pre": 4.1115,
+        "render": 86.273,
+        "post": 1.4954,
+        "terrain": 71.3751,
+        "limit": 0.0019
+      },
+      "utcBegin": 1796295056659,
+      "utcEnd": 1796295056752
+    },
+    {
+      "row": 6304,
+      "phase": 2,
+      "ms": 88.5267,
+      "segments": {
+        "pre": 17.7512,
+        "render": 60.2167,
+        "post": 10.1213,
+        "terrain": 49.6899,
+        "limit": 0.0025
+      },
+      "utcBegin": 1796295041364,
+      "utcEnd": 1796295041453
+    },
+    {
+      "row": 7067,
+      "phase": 3,
+      "ms": 86.7274,
+      "segments": {
+        "pre": 22.8551,
+        "render": 56.0541,
+        "post": 2.4723,
+        "terrain": 33.2306,
+        "limit": 0.0019
+      },
+      "utcBegin": 1796295056885,
+      "utcEnd": 1796295056971
+    },
+    {
+      "row": 11047,
+      "phase": 7,
+      "ms": 85.9591,
+      "segments": {
+        "pre": 6.4382,
+        "render": 76.2314,
+        "post": 3.0259,
+        "terrain": 59.8161,
+        "limit": 0.0027
+      },
+      "utcBegin": 1796295116523,
+      "utcEnd": 1796295116609
+    },
+    {
+      "row": 7059,
+      "phase": 3,
+      "ms": 83.5835,
+      "segments": {
+        "pre": 25.3413,
+        "render": 41.2034,
+        "post": 1.0025,
+        "terrain": 21.8207,
+        "limit": 0.0016
+      },
+      "utcBegin": 1796295056483,
+      "utcEnd": 1796295056567
+    },
+    {
+      "row": 10223,
+      "phase": 6,
+      "ms": 78.3447,
+      "segments": {
+        "pre": 20.1169,
+        "render": 55.4209,
+        "post": 2.0435,
+        "terrain": 3.2927,
+        "limit": 0.0023
+      },
+      "utcBegin": 1796295099565,
+      "utcEnd": 1796295099643
+    },
+    {
+      "row": 10232,
+      "phase": 6,
+      "ms": 78.3389,
+      "segments": {
+        "pre": 14.3854,
+        "render": 53.9924,
+        "post": 8.7721,
+        "terrain": 25.4755,
+        "limit": 0.0017
+      },
+      "utcBegin": 1796295100008,
+      "utcEnd": 1796295100087
+    },
+    {
+      "row": 4915,
+      "phase": 1,
+      "ms": 77.905,
+      "segments": {
+        "pre": 12.2035,
+        "render": 60.016,
+        "post": 1.0374,
+        "terrain": 44.6417,
+        "limit": 0.0019
+      },
+      "utcBegin": 1796295016504,
+      "utcEnd": 1796295016582
+    },
+    {
+      "row": 6303,
+      "phase": 2,
+      "ms": 76.6673,
+      "segments": {
+        "pre": 24.848,
+        "render": 34.4633,
+        "post": 9.7988,
+        "terrain": 12.345,
+        "limit": 0.0021
+      },
+      "utcBegin": 1796295041287,
+      "utcEnd": 1796295041364
+    },
+    {
+      "row": 6795,
+      "phase": 3,
+      "ms": 76.5162,
+      "segments": {
+        "pre": 7.5625,
+        "render": 66.8186,
+        "post": 1.6151,
+        "terrain": 49.3453,
+        "limit": 0.0015
+      },
+      "utcBegin": 1796295051848,
+      "utcEnd": 1796295051925
+    },
+    {
+      "row": 9324,
+      "phase": 5,
+      "ms": 76.1852,
+      "segments": {
+        "pre": 31.7766,
+        "render": 41.9816,
+        "post": 2.3018,
+        "terrain": 9.6479,
+        "limit": 0.0028
+      },
+      "utcBegin": 1796295081819,
+      "utcEnd": 1796295081895
+    },
+    {
+      "row": 6538,
+      "phase": 3,
+      "ms": 75.5396,
+      "segments": {
+        "pre": 16.354,
+        "render": 51.4283,
+        "post": 7.6725,
+        "terrain": 21.2871,
+        "limit": 0.0016
+      },
+      "utcBegin": 1796295046880,
+      "utcEnd": 1796295046955
+    },
+    {
+      "row": 5987,
+      "phase": 2,
+      "ms": 75.0637,
+      "segments": {
+        "pre": 20.5152,
+        "render": 23.6911,
+        "post": 30.7412,
+        "terrain": 3.8568,
+        "limit": 0.0023
+      },
+      "utcBegin": 1796295033543,
+      "utcEnd": 1796295033618
+    },
+    {
+      "row": 9338,
+      "phase": 5,
+      "ms": 71.7715,
+      "segments": {
+        "pre": 45.1222,
+        "render": 22.4803,
+        "post": 3.9824,
+        "terrain": 1.9154,
+        "limit": 0.004
+      },
+      "utcBegin": 1796295082400,
+      "utcEnd": 1796295082471
+    },
+    {
+      "row": 4912,
+      "phase": 1,
+      "ms": 70.3312,
+      "segments": {
+        "pre": 5.3476,
+        "render": 60.7806,
+        "post": 2.4298,
+        "terrain": 50.9308,
+        "limit": 0.0039
+      },
+      "utcBegin": 1796295016275,
+      "utcEnd": 1796295016345
+    },
+    {
+      "row": 10925,
+      "phase": 7,
+      "ms": 69.9988,
+      "segments": {
+        "pre": 8.8177,
+        "render": 55.9292,
+        "post": 4.3635,
+        "terrain": 31.5538,
+        "limit": 0.0032
+      },
+      "utcBegin": 1796295113685,
+      "utcEnd": 1796295113755
+    },
+    {
+      "row": 10233,
+      "phase": 6,
+      "ms": 69.2755,
+      "segments": {
+        "pre": 33.3895,
+        "render": 29.4909,
+        "post": 6.2317,
+        "terrain": 13.837,
+        "limit": 0.0029
+      },
+      "utcBegin": 1796295100087,
+      "utcEnd": 1796295100156
+    },
+    {
+      "row": 11164,
+      "phase": 7,
+      "ms": 68.924,
+      "segments": {
+        "pre": 8.1903,
+        "render": 56.6397,
+        "post": 1.8523,
+        "terrain": 39.0142,
+        "limit": 0.0019
+      },
+      "utcBegin": 1796295118551,
+      "utcEnd": 1796295118620
+    },
+    {
+      "row": 9488,
+      "phase": 5,
+      "ms": 68.4016,
+      "segments": {
+        "pre": 29.2066,
+        "render": 36.8029,
+        "post": 2.2184,
+        "terrain": 4.5738,
+        "limit": 0.0039
+      },
+      "utcBegin": 1796295085370,
+      "utcEnd": 1796295085438
+    },
+    {
+      "row": 12634,
+      "phase": 8,
+      "ms": 68.2616,
+      "segments": {
+        "pre": 5.5492,
+        "render": 61.6334,
+        "post": 0.9924,
+        "terrain": 55.2527,
+        "limit": 0.0014
+      },
+      "utcBegin": 1796295133236,
+      "utcEnd": 1796295133304
+    },
+    {
+      "row": 10220,
+      "phase": 6,
+      "ms": 67.059,
+      "segments": {
+        "pre": 28.7396,
+        "render": 31.9912,
+        "post": 2.7145,
+        "terrain": 1.9719,
+        "limit": 0.0031
+      },
+      "utcBegin": 1796295099434,
+      "utcEnd": 1796295099501
+    },
+    {
+      "row": 10219,
+      "phase": 6,
+      "ms": 66.3984,
+      "segments": {
+        "pre": 21.9645,
+        "render": 39.4483,
+        "post": 1.9432,
+        "terrain": 3.8798,
+        "limit": 0.0037
+      },
+      "utcBegin": 1796295099367,
+      "utcEnd": 1796295099434
+    },
+    {
+      "row": 9336,
+      "phase": 5,
+      "ms": 64.3648,
+      "segments": {
+        "pre": 24.1269,
+        "render": 34.4084,
+        "post": 4.9612,
+        "terrain": 12.5819,
+        "limit": 0.0056
+      },
+      "utcBegin": 1796295082239,
+      "utcEnd": 1796295082304
+    },
+    {
+      "row": 6143,
+      "phase": 2,
+      "ms": 63.3815,
+      "segments": {
+        "pre": 21.1229,
+        "render": 39.3556,
+        "post": 2.7021,
+        "terrain": 11.8252,
+        "limit": 0.0024
+      },
+      "utcBegin": 1796295037427,
+      "utcEnd": 1796295037490
+    },
+    {
+      "row": 11074,
+      "phase": 7,
+      "ms": 62.4433,
+      "segments": {
+        "pre": 0.1393,
+        "render": 61.0903,
+        "post": 0.9088,
+        "terrain": 0.7212,
+        "limit": 0.0012
+      },
+      "utcBegin": 1796295117002,
+      "utcEnd": 1796295117065
+    },
+    {
+      "row": 10249,
+      "phase": 6,
+      "ms": 62.2899,
+      "segments": {
+        "pre": 11.0591,
+        "render": 49.1215,
+        "post": 1.8006,
+        "terrain": 16.0176,
+        "limit": 0.0036
+      },
+      "utcBegin": 1796295100791,
+      "utcEnd": 1796295100854
+    },
+    {
+      "row": 9198,
+      "phase": 5,
+      "ms": 61.9324,
+      "segments": {
+        "pre": 0.6922,
+        "render": 58.1484,
+        "post": 2.8816,
+        "terrain": 0.8958,
+        "limit": 0.0023
+      },
+      "utcBegin": 1796295078449,
+      "utcEnd": 1796295078511
+    },
+    {
+      "row": 9282,
+      "phase": 5,
+      "ms": 61.7671,
+      "segments": {
+        "pre": 22.9035,
+        "render": 36.5553,
+        "post": 1.8961,
+        "terrain": 20.194,
+        "limit": 0.0035
+      },
+      "utcBegin": 1796295080374,
+      "utcEnd": 1796295080436
+    },
+    {
+      "row": 6869,
+      "phase": 3,
+      "ms": 61.6944,
+      "segments": {
+        "pre": 25.7779,
+        "render": 34.5859,
+        "post": 1.1753,
+        "terrain": 14.7395,
+        "limit": 0.0026
+      },
+      "utcBegin": 1796295053366,
+      "utcEnd": 1796295053428
+    },
+    {
+      "row": 5996,
+      "phase": 2,
+      "ms": 61.6221,
+      "segments": {
+        "pre": 15.2237,
+        "render": 38.7819,
+        "post": 6.057,
+        "terrain": 9.4592,
+        "limit": 0.0035
+      },
+      "utcBegin": 1796295033871,
+      "utcEnd": 1796295033933
+    },
+    {
+      "row": 6320,
+      "phase": 2,
+      "ms": 61.5869,
+      "segments": {
+        "pre": 22.8333,
+        "render": 31.5711,
+        "post": 6.5062,
+        "terrain": 10.0631,
+        "limit": 0.0031
+      },
+      "utcBegin": 1796295041988,
+      "utcEnd": 1796295042050
+    },
+    {
+      "row": 10267,
+      "phase": 6,
+      "ms": 61.4295,
+      "segments": {
+        "pre": 29.9379,
+        "render": 25.7275,
+        "post": 5.62,
+        "terrain": 2.9288,
+        "limit": 0.0025
+      },
+      "utcBegin": 1796295101368,
+      "utcEnd": 1796295101429
+    },
+    {
+      "row": 10242,
+      "phase": 6,
+      "ms": 60.7643,
+      "segments": {
+        "pre": 15.3577,
+        "render": 38.1778,
+        "post": 6.7921,
+        "terrain": 12.2821,
+        "limit": 0.003
+      },
+      "utcBegin": 1796295100475,
+      "utcEnd": 1796295100536
+    },
+    {
+      "row": 9339,
+      "phase": 5,
+      "ms": 59.9678,
+      "segments": {
+        "pre": 34.5949,
+        "render": 19.7152,
+        "post": 5.0299,
+        "terrain": 1.8347,
+        "limit": 0.0061
+      },
+      "utcBegin": 1796295082471,
+      "utcEnd": 1796295082531
+    },
+    {
+      "row": 9648,
+      "phase": 5,
+      "ms": 59.8864,
+      "segments": {
+        "pre": 25.1317,
+        "render": 32.9584,
+        "post": 1.633,
+        "terrain": 7.9791,
+        "limit": 0.0035
+      },
+      "utcBegin": 1796295088616,
+      "utcEnd": 1796295088676
+    },
+    {
+      "row": 10347,
+      "phase": 6,
+      "ms": 59.8678,
+      "segments": {
+        "pre": 6.5125,
+        "render": 45.0415,
+        "post": 3.8453,
+        "terrain": 29.1193,
+        "limit": 0.0017
+      },
+      "utcBegin": 1796295103138,
+      "utcEnd": 1796295103198
+    },
+    {
+      "row": 5997,
+      "phase": 2,
+      "ms": 59.824,
+      "segments": {
+        "pre": 21.8239,
+        "render": 32.8653,
+        "post": 4.9399,
+        "terrain": 16.9681,
+        "limit": 0.0034
+      },
+      "utcBegin": 1796295033933,
+      "utcEnd": 1796295033993
+    },
+    {
+      "row": 10934,
+      "phase": 7,
+      "ms": 59.204,
+      "segments": {
+        "pre": 26.3436,
+        "render": 29.6671,
+        "post": 3.0948,
+        "terrain": 9.2907,
+        "limit": 0.0019
+      },
+      "utcBegin": 1796295114086,
+      "utcEnd": 1796295114146
+    },
+    {
+      "row": 7068,
+      "phase": 3,
+      "ms": 58.8912,
+      "segments": {
+        "pre": 28.7739,
+        "render": 27.7391,
+        "post": 1.4671,
+        "terrain": 7.3382,
+        "limit": 0.0012
+      },
+      "utcBegin": 1796295056971,
+      "utcEnd": 1796295057030
+    },
+    {
+      "row": 9217,
+      "phase": 5,
+      "ms": 58.791,
+      "segments": {
+        "pre": 19.7032,
+        "render": 34.9127,
+        "post": 2.2709,
+        "terrain": 4.0091,
+        "limit": 0.0033
+      },
+      "utcBegin": 1796295078829,
+      "utcEnd": 1796295078888
+    },
+    {
+      "row": 9319,
+      "phase": 5,
+      "ms": 58.737,
+      "segments": {
+        "pre": 23.9238,
+        "render": 31.9205,
+        "post": 2.0711,
+        "terrain": 14.9907,
+        "limit": 0.0042
+      },
+      "utcBegin": 1796295081586,
+      "utcEnd": 1796295081644
+    },
+    {
+      "row": 9335,
+      "phase": 5,
+      "ms": 58.5199,
+      "segments": {
+        "pre": 26.4254,
+        "render": 27.5816,
+        "post": 3.6721,
+        "terrain": 6.8232,
+        "limit": 0.0055
+      },
+      "utcBegin": 1796295082181,
+      "utcEnd": 1796295082239
+    },
+    {
+      "row": 9313,
+      "phase": 5,
+      "ms": 57.6173,
+      "segments": {
+        "pre": 24.2721,
+        "render": 29.4061,
+        "post": 2.4592,
+        "terrain": 10.1439,
+        "limit": 0.0039
+      },
+      "utcBegin": 1796295081300,
+      "utcEnd": 1796295081358
+    },
+    {
+      "row": 10058,
+      "phase": 6,
+      "ms": 56.9442,
+      "segments": {
+        "pre": 22.4892,
+        "render": 30.2989,
+        "post": 4.0387,
+        "terrain": 6.327,
+        "limit": 0.0027
+      },
+      "utcBegin": 1796295096028,
+      "utcEnd": 1796295096085
+    },
+    {
+      "row": 9312,
+      "phase": 5,
+      "ms": 56.9289,
+      "segments": {
+        "pre": 5.7588,
+        "render": 48.2527,
+        "post": 2.4019,
+        "terrain": 28.44,
+        "limit": 0.0042
+      },
+      "utcBegin": 1796295081243,
+      "utcEnd": 1796295081300
+    },
+    {
+      "row": 6089,
+      "phase": 2,
+      "ms": 56.7101,
+      "segments": {
+        "pre": 5.0854,
+        "render": 13.9253,
+        "post": 37.0886,
+        "terrain": 2.3388,
+        "limit": 0.0024
+      },
+      "utcBegin": 1796295036233,
+      "utcEnd": 1796295036290
+    },
+    {
+      "row": 10105,
+      "phase": 6,
+      "ms": 56.6989,
+      "segments": {
+        "pre": 25.9858,
+        "render": 28.2454,
+        "post": 2.2477,
+        "terrain": 3.7887,
+        "limit": 0.0034
+      },
+      "utcBegin": 1796295097270,
+      "utcEnd": 1796295097327
+    },
+    {
+      "row": 6316,
+      "phase": 2,
+      "ms": 56.6964,
+      "segments": {
+        "pre": 16.0388,
+        "render": 37.5575,
+        "post": 2.9907,
+        "terrain": 26.5146,
+        "limit": 0.0022
+      },
+      "utcBegin": 1796295041822,
+      "utcEnd": 1796295041879
+    },
+    {
+      "row": 5946,
+      "phase": 2,
+      "ms": 56.2784,
+      "segments": {
+        "pre": 14.9593,
+        "render": 38.8562,
+        "post": 2.2099,
+        "terrain": 4.7899,
+        "limit": 0.0031
+      },
+      "utcBegin": 1796295032544,
+      "utcEnd": 1796295032600
+    },
+    {
+      "row": 10229,
+      "phase": 6,
+      "ms": 56.1105,
+      "segments": {
+        "pre": 4.9382,
+        "render": 33.7693,
+        "post": 16.9957,
+        "terrain": 12.7275,
+        "limit": 0.0025
+      },
+      "utcBegin": 1796295099855,
+      "utcEnd": 1796295099911
+    },
+    {
+      "row": 7057,
+      "phase": 3,
+      "ms": 55.525,
+      "segments": {
+        "pre": 6.1886,
+        "render": 47.5983,
+        "post": 1.0804,
+        "terrain": 38.3375,
+        "limit": 0.0021
+      },
+      "utcBegin": 1796295056372,
+      "utcEnd": 1796295056428
+    },
+    {
+      "row": 7058,
+      "phase": 3,
+      "ms": 55.4744,
+      "segments": {
+        "pre": 10.195,
+        "render": 41.2963,
+        "post": 1.4852,
+        "terrain": 29.6298,
+        "limit": 0.0019
+      },
+      "utcBegin": 1796295056428,
+      "utcEnd": 1796295056483
+    },
+    {
+      "row": 6047,
+      "phase": 2,
+      "ms": 55.3887,
+      "segments": {
+        "pre": 14.0287,
+        "render": 39.5115,
+        "post": 1.5758,
+        "terrain": 27.8158,
+        "limit": 0.0025
+      },
+      "utcBegin": 1796295035068,
+      "utcEnd": 1796295035123
+    },
+    {
+      "row": 4916,
+      "phase": 1,
+      "ms": 55.3511,
+      "segments": {
+        "pre": 18.1349,
+        "render": 35.1356,
+        "post": 1.1301,
+        "terrain": 22.8358,
+        "limit": 0.0012
+      },
+      "utcBegin": 1796295016582,
+      "utcEnd": 1796295016637
+    },
+    {
+      "row": 9473,
+      "phase": 5,
+      "ms": 55.253,
+      "segments": {
+        "pre": 9.9146,
+        "render": 39.6418,
+        "post": 5.368,
+        "terrain": 4.8628,
+        "limit": 0.0052
+      },
+      "utcBegin": 1796295084903,
+      "utcEnd": 1796295084959
+    },
+    {
+      "row": 6229,
+      "phase": 2,
+      "ms": 55.1576,
+      "segments": {
+        "pre": 11.0976,
+        "render": 38.2555,
+        "post": 5.5776,
+        "terrain": 14.6599,
+        "limit": 0.0035
+      },
+      "utcBegin": 1796295039465,
+      "utcEnd": 1796295039520
+    },
+    {
+      "row": 7064,
+      "phase": 3,
+      "ms": 55.0926,
+      "segments": {
+        "pre": 15.6099,
+        "render": 37.7701,
+        "post": 1.0515,
+        "terrain": 27.648,
+        "limit": 0.0015
+      },
+      "utcBegin": 1796295056752,
+      "utcEnd": 1796295056807
+    },
+    {
+      "row": 5774,
+      "phase": 2,
+      "ms": 54.9644,
+      "segments": {
+        "pre": 22.2715,
+        "render": 30.8848,
+        "post": 1.5086,
+        "terrain": 7.2718,
+        "limit": 0.0022
+      },
+      "utcBegin": 1796295029066,
+      "utcEnd": 1796295029120
+    },
+    {
+      "row": 8980,
+      "phase": 5,
+      "ms": 54.7045,
+      "segments": {
+        "pre": 15.1893,
+        "render": 33.9073,
+        "post": 5.0743,
+        "terrain": 6.7539,
+        "limit": 0.0075
+      },
+      "utcBegin": 1796295076275,
+      "utcEnd": 1796295076329
+    },
+    {
+      "row": 10245,
+      "phase": 6,
+      "ms": 54.5233,
+      "segments": {
+        "pre": 14.776,
+        "render": 33.594,
+        "post": 5.9101,
+        "terrain": 17.5125,
+        "limit": 0.0036
+      },
+      "utcBegin": 1796295100633,
+      "utcEnd": 1796295100688
+    },
+    {
+      "row": 5918,
+      "phase": 2,
+      "ms": 54.3945,
+      "segments": {
+        "pre": 19.9539,
+        "render": 32.5777,
+        "post": 1.4728,
+        "terrain": 3.0159,
+        "limit": 0.0034
+      },
+      "utcBegin": 1796295031820,
+      "utcEnd": 1796295031875
+    },
+    {
+      "row": 5995,
+      "phase": 2,
+      "ms": 54.3382,
+      "segments": {
+        "pre": 19.9917,
+        "render": 27.6026,
+        "post": 5.038,
+        "terrain": 11.5639,
+        "limit": 0.0031
+      },
+      "utcBegin": 1796295033817,
+      "utcEnd": 1796295033871
+    },
+    {
+      "row": 9320,
+      "phase": 5,
+      "ms": 54.0918,
+      "segments": {
+        "pre": 24.7717,
+        "render": 27.1821,
+        "post": 1.9749,
+        "terrain": 9.7941,
+        "limit": 0.0035
+      },
+      "utcBegin": 1796295081644,
+      "utcEnd": 1796295081699
+    },
+    {
+      "row": 6292,
+      "phase": 2,
+      "ms": 54.0864,
+      "segments": {
+        "pre": 5.5999,
+        "render": 42.0438,
+        "post": 4.5357,
+        "terrain": 18.0579,
+        "limit": 0.0028
+      },
+      "utcBegin": 1796295040903,
+      "utcEnd": 1796295040957
+    },
+    {
+      "row": 10254,
+      "phase": 6,
+      "ms": 53.9021,
+      "segments": {
+        "pre": 6.2004,
+        "render": 40.7894,
+        "post": 6.7971,
+        "terrain": 2.5846,
+        "limit": 0.0021
+      },
+      "utcBegin": 1796295100973,
+      "utcEnd": 1796295101027
+    },
+    {
+      "row": 6240,
+      "phase": 2,
+      "ms": 53.4228,
+      "segments": {
+        "pre": 23.2538,
+        "render": 24.738,
+        "post": 5.3297,
+        "terrain": 3.6127,
+        "limit": 0.0025
+      },
+      "utcBegin": 1796295039821,
+      "utcEnd": 1796295039874
+    },
+    {
+      "row": 9844,
+      "phase": 6,
+      "ms": 53.3419,
+      "segments": {
+        "pre": 22.975,
+        "render": 27.6328,
+        "post": 2.2033,
+        "terrain": 4.3512,
+        "limit": 0.0034
+      },
+      "utcBegin": 1796295092271,
+      "utcEnd": 1796295092324
+    },
+    {
+      "row": 4914,
+      "phase": 1,
+      "ms": 53.0961,
+      "segments": {
+        "pre": 21.0948,
+        "render": 30.3428,
+        "post": 1.5262,
+        "terrain": 17.7451,
+        "limit": 0.0029
+      },
+      "utcBegin": 1796295016451,
+      "utcEnd": 1796295016504
+    },
+    {
+      "row": 10231,
+      "phase": 6,
+      "ms": 53.0808,
+      "segments": {
+        "pre": 16.392,
+        "render": 31.1529,
+        "post": 5.3932,
+        "terrain": 19.1845,
+        "limit": 0.0029
+      },
+      "utcBegin": 1796295099955,
+      "utcEnd": 1796295100008
+    },
+    {
+      "row": 11165,
+      "phase": 7,
+      "ms": 52.9395,
+      "segments": {
+        "pre": 21.247,
+        "render": 30.7451,
+        "post": 0.8623,
+        "terrain": 23.5399,
+        "limit": 0.0015
+      },
+      "utcBegin": 1796295118620,
+      "utcEnd": 1796295118673
+    },
+    {
+      "row": 10146,
+      "phase": 6,
+      "ms": 52.9064,
+      "segments": {
+        "pre": 23.0058,
+        "render": 24.7324,
+        "post": 5.0619,
+        "terrain": 3.8412,
+        "limit": 0.0026
+      },
+      "utcBegin": 1796295098276,
+      "utcEnd": 1796295098329
+    },
+    {
+      "row": 10226,
+      "phase": 6,
+      "ms": 52.8542,
+      "segments": {
+        "pre": 12.7407,
+        "render": 33.4649,
+        "post": 6.2557,
+        "terrain": 18.6517,
+        "limit": 0.0028
+      },
+      "utcBegin": 1796295099724,
+      "utcEnd": 1796295099777
+    },
+    {
+      "row": 11075,
+      "phase": 7,
+      "ms": 52.5237,
+      "segments": {
+        "pre": 38.666,
+        "render": 13.0597,
+        "post": 0.7304,
+        "terrain": 2.8676,
+        "limit": 0.0012
+      },
+      "utcBegin": 1796295117065,
+      "utcEnd": 1796295117117
+    },
+    {
+      "row": 10730,
+      "phase": 7,
+      "ms": 52.4829,
+      "segments": {
+        "pre": 18.5253,
+        "render": 29.7651,
+        "post": 3.9936,
+        "terrain": 4.658,
+        "limit": 0.0023
+      },
+      "utcBegin": 1796295109385,
+      "utcEnd": 1796295109437
+    },
+    {
+      "row": 5374,
+      "phase": 1,
+      "ms": 52.4759,
+      "segments": {
+        "pre": 9.0629,
+        "render": 40.4085,
+        "post": 2.7337,
+        "terrain": 6.716,
+        "limit": 0.003
+      },
+      "utcBegin": 1796295021536,
+      "utcEnd": 1796295021589
+    },
+    {
+      "row": 9348,
+      "phase": 5,
+      "ms": 52.4141,
+      "segments": {
+        "pre": 23.8697,
+        "render": 26.3503,
+        "post": 2.0222,
+        "terrain": 4.5382,
+        "limit": 0.005
+      },
+      "utcBegin": 1796295082847,
+      "utcEnd": 1796295082900
+    },
+    {
+      "row": 6306,
+      "phase": 2,
+      "ms": 52.4013,
+      "segments": {
+        "pre": 9.2204,
+        "render": 38.2155,
+        "post": 4.5106,
+        "terrain": 28.5946,
+        "limit": 0.0024
+      },
+      "utcBegin": 1796295041491,
+      "utcEnd": 1796295041543
+    },
+    {
+      "row": 6075,
+      "phase": 2,
+      "ms": 52.2368,
+      "segments": {
+        "pre": 9.4622,
+        "render": 39.0984,
+        "post": 3.407,
+        "terrain": 5.1069,
+        "limit": 0.0029
+      },
+      "utcBegin": 1796295035854,
+      "utcEnd": 1796295035907
+    },
+    {
+      "row": 10914,
+      "phase": 7,
+      "ms": 51.9731,
+      "segments": {
+        "pre": 22.4478,
+        "render": 26.3393,
+        "post": 3.0616,
+        "terrain": 3.3091,
+        "limit": 0.0023
+      },
+      "utcBegin": 1796295113369,
+      "utcEnd": 1796295113421
+    },
+    {
+      "row": 6790,
+      "phase": 3,
+      "ms": 51.8431,
+      "segments": {
+        "pre": 17.5146,
+        "render": 21.5742,
+        "post": 3.2534,
+        "terrain": 11.6318,
+        "limit": 0.0021
+      },
+      "utcBegin": 1796295051669,
+      "utcEnd": 1796295051721
+    },
+    {
+      "row": 11286,
+      "phase": 7,
+      "ms": 51.7498,
+      "segments": {
+        "pre": 4.4978,
+        "render": 45.4409,
+        "post": 1.6361,
+        "terrain": 34.0278,
+        "limit": 0.0023
+      },
+      "utcBegin": 1796295120504,
+      "utcEnd": 1796295120556
+    },
+    {
+      "row": 5576,
+      "phase": 1,
+      "ms": 51.2383,
+      "segments": {
+        "pre": 19.2633,
+        "render": 30.2914,
+        "post": 1.5577,
+        "terrain": 4.4035,
+        "limit": 0.003
+      },
+      "utcBegin": 1796295025037,
+      "utcEnd": 1796295025088
+    },
+    {
+      "row": 6128,
+      "phase": 2,
+      "ms": 51.183,
+      "segments": {
+        "pre": 11.8252,
+        "render": 10.9583,
+        "post": 28.2904,
+        "terrain": 1.5589,
+        "limit": 0.0021
+      },
+      "utcBegin": 1796295037066,
+      "utcEnd": 1796295037117
+    },
+    {
+      "row": 10033,
+      "phase": 6,
+      "ms": 50.968,
+      "segments": {
+        "pre": 7.1749,
+        "render": 38.0113,
+        "post": 5.3873,
+        "terrain": 4.1096,
+        "limit": 0.004
+      },
+      "utcBegin": 1796295095344,
+      "utcEnd": 1796295095395
+    },
+    {
+      "row": 9318,
+      "phase": 5,
+      "ms": 50.9117,
+      "segments": {
+        "pre": 21.5741,
+        "render": 23.9766,
+        "post": 5.1313,
+        "terrain": 6.7309,
+        "limit": 0.0046
+      },
+      "utcBegin": 1796295081535,
+      "utcEnd": 1796295081586
+    },
+    {
+      "row": 10017,
+      "phase": 6,
+      "ms": 50.2182,
+      "segments": {
+        "pre": 7.8865,
+        "render": 34.6111,
+        "post": 7.375,
+        "terrain": 6.1665,
+        "limit": 0.0047
+      },
+      "utcBegin": 1796295094899,
+      "utcEnd": 1796295094949
+    }
+  ]
+}
