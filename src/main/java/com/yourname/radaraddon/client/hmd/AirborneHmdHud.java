@@ -27,6 +27,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
+import java.util.Locale;
 
 /**
  * F-35 密度虚拟 HUD：分层画在面罩上。仅客户端。
@@ -61,6 +62,8 @@ public final class AirborneHmdHud {
         int sh = mc.getWindow().getGuiScaledHeight();
         int cx = sw / 2;
         int cy = sh / 2;
+        boolean editLayout = com.yourname.radaraddon.client.screen.HudScaleScreen.isOpen(mc);
+        boolean detailed = altUi || editLayout;
         float alpha = ambientAlpha(mc);
         HmdSymbology.applyHudPalette();
         HudLayoutEditor.clearBoxes();
@@ -72,8 +75,9 @@ public final class AirborneHmdHud {
         HudRadarScope.tickCues(mc, radarPos, false);
         boolean live = feed != null && feed.powered;
         boolean stt = modeOf(feed) == AirborneRadarBlockEntity.AirborneMode.STT;
-        boolean locked = AirborneContactView.stable(AirborneContactView.primary(feed), feed)
-                || AirborneContactView.hms(AirborneContactView.primary(feed), feed);
+        AirborneRadarTarget primaryContact = AirborneContactView.primary(feed);
+        boolean locked = AirborneContactView.stable(primaryContact, feed)
+                || AirborneContactView.hms(primaryContact, feed);
 
         int arm = Math.max(6, Math.round(14 * HudLayoutPrefs.cross()));
         // AR-1: EO head-aim replaces the cross with a four-corner box (and owns F); the HMS gate is not drawn then.
@@ -96,7 +100,7 @@ public final class AirborneHmdHud {
 
         boolean hms = modeOf(feed) == AirborneRadarBlockEntity.AirborneMode.HMS;
         int gate = hmsGateHalf();
-        if (!eoAim && (hms || com.yourname.radaraddon.client.screen.HudScaleScreen.isOpen(mc))) {
+        if (!eoAim && (hms || editLayout)) {
             long inGate = hms ? pickHmsShip(mc, radarPos, cx, cy, gate) : 0;
             int gcol = HmdSymbology.withAlpha(HudLayoutPrefs.colorOf(HudLayoutPrefs.Piece.HMSGATE),
                     alpha * (inGate != 0 ? 1f : 0.72f));
@@ -132,20 +136,18 @@ public final class AirborneHmdHud {
             CcipHud.draw(g, font, mc, radarPos, cx, cy, sw, sh, alpha);
         }
 
-        AirborneHmdTdResult td = new AirborneHmdTdResult();
         if (live) {
-            td = drawTargets(g, font, mc, feed, cx, cy, sw, sh, alpha, rej, flashWhite);
-            if (rej < REJ_2) {
+            AirborneHmdTdResult td = drawTargets(g, font, mc, feed, cx, cy, sw, sh, alpha, rej, flashWhite, detailed);
+            if (rej < REJ_2 && detailed) {
                 drawCaptureCue(g, font, feed, cx, cy, td, alpha);
             }
         }
-        if (rej < REJ_2) {
+        if (detailed) {
             drawTargetInfo(g, font, mc, feed, alpha);
         }
-        int[] mouse = {mx, my};
         if (rej < REJ_2) {
             int prevR = HmdSymbology.pushPhos(HudLayoutPrefs.colorOf(HudLayoutPrefs.Piece.RADAR));
-            HudRadarScope.render(g, font, mc, radarPos, feed, alpha, altUi, mouse[0], mouse[1]);
+            HudRadarScope.render(g, font, mc, radarPos, feed, alpha, altUi, mx, my, detailed);
             HmdSymbology.PHOS = prevR;
             HudRadarLayout rl = HudRadarScope.lastLayout();
             if (rl != null) {
@@ -154,7 +156,7 @@ public final class AirborneHmdHud {
             BlockPos mapFcr = mapFcrPos();
             if (mapFcr != null) {
                 int prevM = HmdSymbology.pushPhos(HudLayoutPrefs.colorOf(HudLayoutPrefs.Piece.WSOMAP));
-                HudFcrMapPanel.render(g, font, mc, mapFcr, alpha, altUi, false, mouse[0], mouse[1]);
+                HudFcrMapPanel.render(g, font, mc, mapFcr, alpha, altUi, false, mx, my);
                 HmdSymbology.PHOS = prevM;
                 HudFcrMapLayout ml = HudFcrMapPanel.lastLayout();
                 if (ml != null) {
@@ -162,7 +164,7 @@ public final class AirborneHmdHud {
                 }
             }
             int prevS = HmdSymbology.pushPhos(HudLayoutPrefs.colorOf(HudLayoutPrefs.Piece.STORES));
-            HudStoresBar.render(g, font, mc, radarPos, feed, alpha, altUi, mouse[0], mouse[1]);
+            HudStoresBar.render(g, font, mc, radarPos, feed, alpha, altUi, mx, my);
             HmdSymbology.PHOS = prevS;
             HudStoresLayout sl = HudStoresBar.lastLayout();
             if (sl != null) {
@@ -174,9 +176,9 @@ public final class AirborneHmdHud {
                 EwHudStrip.draw(g, font, feed.ew, ex, ey, alpha);
             }
         }
+        drawRwrRing(g, font, mc, feed, radarPos, cx, cy, sw, sh, alpha, live, editLayout);
         if (rej == REJ_NORM) {
-            drawRwrRing(g, font, mc, feed, radarPos, cx, cy, sw, sh, alpha, live);
-            drawFooter(g, font, mc, feed, cx, sh, alpha, rej, altUi);
+            drawFooter(g, font, mc, feed, cx, sh, alpha, rej, altUi, detailed);
             AirborneFcrHud.drawPilotOverlay(g, mc, sw, sh, alpha);
             CrewLookHud.drawVisor(g, font, mc, cx, cy, sw, sh, alpha, false);
         }
@@ -191,7 +193,7 @@ public final class AirborneHmdHud {
             HmdSymbology.drawCircle(g, cx, cy, rr, col, 8);
             HmdSymbology.textScaled(g, font, "HMD GO", cx - 28, cy - 40, col, 1.5f);
         }
-        if (com.yourname.radaraddon.client.screen.HudScaleScreen.isOpen(mc)) {
+        if (editLayout) {
             HudLayoutEditor.drawOverlay(g, font, mx, my);
         }
         drawHudToggle(g, font, sw, sh, alpha, rej, altUi, mx, my);
@@ -208,12 +210,9 @@ public final class AirborneHmdHud {
 
     public static void drawHudToggle(GuiGraphics g, Font font, int sw, int sh, float alpha, int rej,
                                       boolean altUi, int mx, int my) {
-        String lab = switch (rej) {
-            case REJ_2 -> "HUD";
-            case REJ_1 -> "REJ1";
-            default -> "NORM";
-        };
-        int w = Math.max(28, font.width(lab) + 8);
+        String lab = font.plainSubstrByWidth(AirborneHudText.view(rej), Math.max(0, sw - 24));
+        int labWidth = font.width(lab);
+        int w = Math.max(28, labWidth + 8);
         int h = 12;
         int x = 8;
         int y = sh - 14;
@@ -230,7 +229,7 @@ public final class AirborneHmdHud {
         int fill = hover ? 0xAA3CFF6A : (rej != REJ_NORM ? 0x88301808 : 0x44020810);
         g.fill(x, y, x + w, y + h, fill);
         int col = HmdSymbology.withAlpha(hover ? 0xFF041208 : HmdSymbology.PHOS, alpha);
-        HmdSymbology.text(g, font, lab, x + Math.max(2, (w - font.width(lab)) / 2), y + 2, col);
+        HmdSymbology.text(g, font, lab, x + Math.max(2, (w - labWidth) / 2), y + 2, col);
     }
 
     private static float ambientAlpha(Minecraft mc) {
@@ -453,17 +452,18 @@ public final class AirborneHmdHud {
 
     private static AirborneHmdTdResult drawTargets(GuiGraphics g, Font font, Minecraft mc,
                                         SensorFeedCache.AirborneFeed feed,
-                                        int cx, int cy, int sw, int sh, float alpha, int rej, boolean cueFlash) {
+                                        int cx, int cy, int sw, int sh, float alpha, int rej, boolean cueFlash,
+                                        boolean detailed) {
         AirborneHmdTdResult primary = new AirborneHmdTdResult();
         if (feed == null) return primary;
         boolean hms = modeOf(feed) == AirborneRadarBlockEntity.AirborneMode.HMS;
-        HashSet<Long> seen = new HashSet<>();
+        boolean eoSeen = false;
         Vec3 camPos = com.yourname.radaraddon.client.ControlCraftCameraCompat.eyePos(mc);
         Vec3 look = com.yourname.radaraddon.client.ControlCraftCameraCompat.lookVec(mc);
         Vec3 ownPos = feed.radarPos != null && feed.radarPos.lengthSqr() > 1 ? feed.radarPos : camPos;
-        Vec3 ownVel = ownVelocity(mc, feed.pos);
         Vec3 nose = shipForward(mc, feed.pos);
         long coneClosest = closestInCone(feed, camPos, look);
+        float ownHeading = Float.NaN;
         int iffDrawn = 0;
 
         long eoLock = feed.scan != null ? feed.scan.eoLockId : 0L;
@@ -487,18 +487,19 @@ public final class AirborneHmdHud {
                     primary.dist = t.distance();
                     primary.inAse = hp.onScreen && Math.hypot(hp.x - cx, hp.y - cy) <= aseRadius(t.distance(), feed);
                 }
-                seen.add(t.shipId());
+                eoSeen = true;
                 continue;
             }
             boolean isCue = HudRadarScope.isCue(t.shipId());
             boolean isSel = t.shipId() == HudRadarScope.selectedShipId;
+            boolean current = isSel || t.shipId() == feed.primaryLockedId;
             boolean friend = t.iffFriend();
             boolean wso = t.shipId() == com.yourname.radaraddon.client.CrewBusClient.wsoCue;
             boolean searchContact = !requested && !friend && !isCue && !isSel && !wso;
             if (hms) {
                 if (!friend && !requested && !wso) continue;
             } else {
-                if (rej == REJ_1 && !requested && !friend && !isCue && !wso) continue;
+                if (rej == REJ_1 && !requested && !isSel && !friend && !isCue && !wso) continue;
                 if (rej == REJ_2 && !requested && !isSel && !friend && !wso) continue;
             }
 
@@ -513,7 +514,6 @@ public final class AirborneHmdHud {
                 if (iffDrawn >= MAX_IFF_VISOR) continue;
                 iffDrawn++;
                 paintIffFriend(g, font, guiX, guiY, cx, cy, t.distance(), onScreen, alpha);
-                seen.add(t.shipId());
                 continue;
             }
 
@@ -543,28 +543,32 @@ public final class AirborneHmdHud {
                     HmdSymbology.drawTdBox(g, guiX, guiY, half, col, false, friend);
                 }
                 if (degraded) {
-                    HmdSymbology.text(g, font, AirborneContactView.label(t, feed), guiX + half + 2, guiY - 4, col);
+                    drawTargetLabel(g, font, AirborneHudText.contact(AirborneContactView.label(t, feed)),
+                            guiX + half + 2, guiY - 4, sw, col);
                 }
-                if (rej < REJ_2 && !searchContact) {
-                    double rKm = t.distance() / 1000.0;
-                    int vc = (int) Math.round(closingMs(ownPos, ownVel, t.pos(), t.vel()));
-                    HmdSymbology.textCentered(g, font, String.format("R %.1f", rKm), guiX, guiY + half + 2, col);
-                    HmdSymbology.textCentered(g, font, String.format("VC %+d", vc), guiX, guiY + half + 11, col);
-                    if (friend) {
-                        HmdSymbology.text(g, font, "FND", guiX + half + 2, guiY - 4, col);
-                    } else if (degraded) {
+                if ((rej < REJ_2 || current) && !searchContact) {
+                    // Default readouts belong to the current world target. Alt details
+                    // own R/VC/HDG/ASP/ALT/ID in one panel instead of duplicating them.
+                    if (!detailed && current) {
+                        String range = AirborneHudText.text("target_range",
+                                String.format(Locale.ROOT, "%.1f", t.distance() / 1000.0));
+                        range = font.plainSubstrByWidth(range, Math.max(0, sw - 4));
+                        int halfText = (font.width(range) + 1) / 2;
+                        int rangeX = Mth.clamp(guiX, halfText + 2, Math.max(halfText + 2, sw - halfText - 2));
+                        HmdSymbology.textCentered(g, font, range, rangeX, guiY + half + 2, col);
+                    }
+                    if (degraded) {
                         // The observation state above replaces a false steady lock/cue label.
-                    } else {
-                        HmdSymbology.text(g, font, AirborneContactView.label(t, feed), guiX + half + 2, guiY - 4, col);
+                    } else if (current || detailed) {
+                        drawTargetLabel(g, font, AirborneHudText.contact(AirborneContactView.label(t, feed)),
+                                guiX + half + 2, guiY - 4, sw, col);
                     }
                     float tgtHdg = velHeading(t.vel());
                     if (!Float.isNaN(tgtHdg) && (isCue || isLocked)) {
-                        float ownHdg = acHeading(mc, feed.pos);
-                        float rel = HmdSymbology.wrap180(tgtHdg - ownHdg);
+                        if (Float.isNaN(ownHeading)) ownHeading = acHeading(mc, feed.pos);
+                        float rel = HmdSymbology.wrap180(tgtHdg - ownHeading);
                         HmdSymbology.lineRot(g, guiX, guiY, rel,
                                 guiX, guiY - half - 2, guiX, guiY - half - 10, col);
-                        HmdSymbology.text(g, font, String.format("%03.0f", (double) Math.round(tgtHdg)),
-                                guiX + half + 2, guiY + 6, col);
                     }
                     if (nose != null && t.pos().subtract(ownPos).dot(nose) < 0) {
                         HmdSymbology.text(g, font, "MASK", guiX + half + 2, guiY + 16,
@@ -577,7 +581,7 @@ public final class AirborneHmdHud {
                         }
                     }
                 }
-            } else if (rej < REJ_2 && !searchContact) {
+            } else if ((rej < REJ_2 || current) && !searchContact) {
                 int dx = guiX - cx, dy = guiY - cy;
                 HmdSymbology.drawCaret(g, guiX, guiY, dx, dy, col);
                 float rel = relBearing(lookYaw(look), t.pos().subtract(camPos));
@@ -595,12 +599,11 @@ public final class AirborneHmdHud {
                 primary.dist = t.distance();
                 primary.inAse = onScreen && Math.hypot(guiX - cx, guiY - cy) <= aseRadius(t.distance(), feed);
             }
-            seen.add(t.shipId());
         }
         }
         long lid = feed.primaryLockedId;
         // An absent RF observation is not permission to recover a live client ship position.
-        if (lid != 0 && lid == eoLock && !seen.contains(lid)) {
+        if (lid != 0 && lid == eoLock && !eoSeen) {
             Vec3 pin = visorPin(mc, lid, feed.targetPos, feed.targetVel, feed.updatedAtMs);
             if (pin != null) {
                 AirborneHmdHudPos hp = projectHud(mc, pin, cx, cy, sw, sh);
@@ -609,7 +612,7 @@ public final class AirborneHmdHud {
                 if (hp.onScreen) {
                     HmdSymbology.drawTdBox(g, hp.x, hp.y, half, col, true, false);
                     HmdSymbology.text(g, font, "LOK", hp.x + half + 2, hp.y - 4, col);
-                } else if (rej < REJ_2) {
+                } else {
                     HmdSymbology.drawCaret(g, hp.x, hp.y, hp.x - cx, hp.y - cy, col);
                 }
                 primary.x = hp.x;
@@ -623,50 +626,93 @@ public final class AirborneHmdHud {
         return primary;
     }
 
+    private static void drawTargetLabel(GuiGraphics g, Font font, String label,
+                                        int x, int y, int screenWidth, int color) {
+        String shown = font.plainSubstrByWidth(label, Math.max(0, screenWidth - 4));
+        int tx = Mth.clamp(x, 2, Math.max(2, screenWidth - font.width(shown) - 2));
+        HmdSymbology.text(g, font, shown, tx, y, color);
+    }
+
     private static void drawTargetInfo(GuiGraphics g, Font font, Minecraft mc,
                                        SensorFeedCache.AirborneFeed feed, float alpha) {
+        AirborneRadarTarget target = null;
+        AirborneRadarTarget primary = null;
+        long id = feed != null ? (HudRadarScope.selectedShipId != 0
+                ? HudRadarScope.selectedShipId : feed.primaryLockedId) : 0;
+        if (id != 0 && feed.targets != null) {
+            for (AirborneRadarTarget cand : feed.targets) {
+                if (cand.shipId() == feed.primaryLockedId) primary = cand;
+                if (cand.shipId() == id) {
+                    target = cand;
+                    break;
+                }
+            }
+        }
+        if (target == null && primary != null) {
+            target = primary;
+            id = primary.shipId();
+        }
+        String[] lines = target != null ? targetInfoLines(mc, feed, target, id) : new String[0];
+        int textWidth = 44;
+        for (String line : lines) textWidth = Math.max(textWidth, font.width(line));
+        int sw = mc.getWindow().getGuiScaledWidth();
+        int sh = mc.getWindow().getGuiScaledHeight();
+        float is = Math.max(0.1f, HudLayoutPrefs.info());
+        int bw = Math.min(Math.max(48, (int) Math.ceil((textWidth + 4) * is)), Math.max(1, sw - 4));
+        int bh = Math.min(Math.max(40, (int) Math.ceil(70 * is)), Math.max(1, sh - 4));
         HudRadarLayout radar = HudRadarScope.lastLayout();
-        int x = radar != null ? Math.max(8, radar.x - 78) : 8;
-        int y = radar != null ? radar.y + 4 : 40;
+        int x = 8;
+        int y = 40;
         if (HudLayoutPrefs.placed(HudLayoutPrefs.Piece.INFO)) {
             x = HudLayoutPrefs.posX(HudLayoutPrefs.Piece.INFO);
             y = HudLayoutPrefs.posY(HudLayoutPrefs.Piece.INFO);
-        }
-        float is = HudLayoutPrefs.info();
-        int bw = Math.max(48, Math.round(78 * is));
-        int bh = Math.max(40, Math.round(70 * is));
-        HudLayoutEditor.record(HudLayoutPrefs.Piece.INFO, x, y, bw, bh);
-        if (feed == null || feed.targets == null || feed.targets.isEmpty()) return;
-        long id = HudRadarScope.selectedShipId != 0 ? HudRadarScope.selectedShipId : feed.primaryLockedId;
-        if (id == 0) return;
-        AirborneRadarTarget t = null;
-        for (AirborneRadarTarget cand : feed.targets) {
-            if (cand.shipId() == id) {
-                t = cand;
-                break;
+        } else if (radar != null) {
+            int left = Math.max(0, radar.x - 8);
+            int right = Math.max(0, sw - radar.x - radar.w - 8);
+            int above = Math.max(0, radar.y - 8);
+            int below = Math.max(0, sh - radar.y - radar.h - 8);
+            // Prefer a side panel. A narrow or user-moved scope can instead
+            // leave room above/below; truncate to the actual free rectangle.
+            if (left >= Math.min(bw, 48) || (left >= right && above < 40 && below < 40)) {
+                bw = Math.min(bw, Math.max(1, left));
+                x = radar.x - bw - 6;
+                y = radar.y + 4;
+            } else if (right >= Math.min(bw, 48) || (right > left && above < 40 && below < 40)) {
+                bw = Math.min(bw, Math.max(1, right));
+                x = radar.x + radar.w + 6;
+                y = radar.y + 4;
+            } else if (above >= below) {
+                bh = Math.min(bh, Math.max(1, above));
+                x = radar.x;
+                y = radar.y - bh - 6;
+            } else {
+                bh = Math.min(bh, Math.max(1, below));
+                x = radar.x;
+                y = radar.y + radar.h + 6;
             }
         }
-        if (t == null) return;
+        x = Mth.clamp(x, 2, Math.max(2, sw - bw - 2));
+        y = Mth.clamp(y, 2, Math.max(2, sh - bh - 2));
+        HudLayoutEditor.record(HudLayoutPrefs.Piece.INFO, x, y, bw, bh);
+        if (target == null) return;
+        int maxWidth = Math.max(0, (int) Math.floor(bw / is) - 2);
+        int maxHeight = Math.max(0, (int) Math.floor(bh / is));
         int prev = HmdSymbology.pushPhos(HudLayoutPrefs.colorOf(HudLayoutPrefs.Piece.INFO));
         if (Math.abs(is - 1f) > 0.01f) {
             var pose = g.pose();
             pose.pushPose();
             pose.translate(x, y, 0);
             pose.scale(is, is, 1f);
-            drawTargetInfoLines(g, font, mc, feed, t, id, 0, 0, alpha);
+            drawTargetInfoLines(g, font, feed, target, lines, 0, 0, maxWidth, maxHeight, alpha);
             pose.popPose();
         } else {
-            drawTargetInfoLines(g, font, mc, feed, t, id, x, y, alpha);
+            drawTargetInfoLines(g, font, feed, target, lines, x, y, maxWidth, maxHeight, alpha);
         }
         HmdSymbology.PHOS = prev;
     }
 
-    private static void drawTargetInfoLines(GuiGraphics g, Font font, Minecraft mc,
-                                            SensorFeedCache.AirborneFeed feed,
-                                            AirborneRadarTarget t, long id,
-                                            int x, int y, float alpha) {
-        int col = HmdSymbology.withAlpha(HmdSymbology.PHOS, alpha);
-        int dim = HmdSymbology.withAlpha(HmdSymbology.PHOS, alpha * 0.7f);
+    private static String[] targetInfoLines(Minecraft mc, SensorFeedCache.AirborneFeed feed,
+                                            AirborneRadarTarget t, long id) {
         Vec3 ownPos = feed.radarPos != null && feed.radarPos.lengthSqr() > 1
                 ? feed.radarPos : (mc.player != null ? mc.player.position() : t.pos());
         Vec3 ownVel = ownVelocity(mc, feed.pos);
@@ -675,18 +721,28 @@ public final class AirborneHmdHud {
         int vc = (int) Math.round(closingMs(ownPos, ownVel, t.pos(), t.vel()));
         String aspLab = Float.isNaN(asp) ? "---"
                 : (asp < 60 ? "HOT" : (asp > 120 ? "TAIL" : "BEAM"));
-        String observationState = AirborneContactView.label(t, feed);
-        HmdSymbology.text(g, font, observationState, x, y,
-                AirborneContactView.stable(t, feed) || AirborneContactView.hms(t, feed)
-                        ? col : HmdSymbology.withAlpha(HmdSymbology.AMBER, alpha));
-        HmdSymbology.text(g, font, String.format("R  %.1fkm", t.distance() / 1000.0), x, y + 10, dim);
-        HmdSymbology.text(g, font, Float.isNaN(hdg) ? "HDG ---"
-                : String.format("HDG %03.0f", (double) Math.round(hdg)), x, y + 20, dim);
-        HmdSymbology.text(g, font, Float.isNaN(asp) ? "ASP ---"
-                : String.format("ASP %03.0f %s", (double) Math.round(asp), aspLab), x, y + 30, dim);
-        HmdSymbology.text(g, font, String.format("ALT %04.0f", t.pos().y), x, y + 40, dim);
-        HmdSymbology.text(g, font, String.format("VC  %+d", vc), x, y + 50, dim);
-        HmdSymbology.text(g, font, String.format("#%d", id % 10000), x, y + 60, dim);
+        return new String[] {
+                AirborneHudText.contact(AirborneContactView.label(t, feed)),
+                String.format(Locale.ROOT, "R  %.1fkm", t.distance() / 1000.0),
+                Float.isNaN(hdg) ? "HDG ---" : String.format(Locale.ROOT, "HDG %03.0f", (double) Math.round(hdg)),
+                Float.isNaN(asp) ? "ASP ---" : String.format(Locale.ROOT, "ASP %03.0f %s", (double) Math.round(asp), aspLab),
+                String.format(Locale.ROOT, "ALT %04.0f", t.pos().y),
+                String.format(Locale.ROOT, "VC  %+d", vc),
+                String.format(Locale.ROOT, "#%d", id % 10000)
+        };
+    }
+
+    private static void drawTargetInfoLines(GuiGraphics g, Font font,
+                                            SensorFeedCache.AirborneFeed feed, AirborneRadarTarget target,
+                                            String[] lines, int x, int y, int maxWidth, int maxHeight, float alpha) {
+        int col = HmdSymbology.withAlpha(HmdSymbology.PHOS, alpha);
+        int dim = HmdSymbology.withAlpha(HmdSymbology.PHOS, alpha * 0.7f);
+        int state = AirborneContactView.stable(target, feed) || AirborneContactView.hms(target, feed)
+                ? col : HmdSymbology.withAlpha(HmdSymbology.AMBER, alpha);
+        for (int i = 0; i < lines.length && i * 10 + font.lineHeight <= maxHeight; i++) {
+            HmdSymbology.text(g, font, font.plainSubstrByWidth(lines[i], maxWidth),
+                    x, y + i * 10, i == 0 ? state : dim);
+        }
     }
 
     private static void drawCaptureCue(GuiGraphics g, Font font, SensorFeedCache.AirborneFeed feed,
@@ -697,10 +753,11 @@ public final class AirborneHmdHud {
         int col = HmdSymbology.withAlpha(hot ? HmdSymbology.PHOS : HmdSymbology.DIM, alpha * (hot ? 1f : 0.55f));
         HmdSymbology.drawCircle(g, cx, cy, r, col, 12);
         // The radar can report a stable observation; missile launch qualification belongs to fire control.
-        String label = feed.scan != null && feed.scan.eoLockId != 0L ? "EO"
-                : AirborneContactView.hms(AirborneContactView.primary(feed), feed) ? "HMS LOK" : "TRACK";
-        HmdSymbology.text(g, font, label,
-                cx + r + 4, cy - 4, HmdSymbology.withAlpha(HmdSymbology.PHOS, alpha));
+        String source = feed.scan != null && feed.scan.eoLockId != 0L ? "EO "
+                : AirborneContactView.hms(AirborneContactView.primary(feed), feed) ? "HMS " : "";
+        String label = source + AirborneHudText.text("tracking_reference");
+        drawTargetLabel(g, font, label, cx + r + 4, cy - 4, Math.max(1, cx * 2),
+                HmdSymbology.withAlpha(HmdSymbology.PHOS, alpha));
     }
 
     private static int aseRadius(double dist, SensorFeedCache.AirborneFeed feed) {
@@ -710,7 +767,14 @@ public final class AirborneHmdHud {
 
     private static void drawRwrRing(GuiGraphics g, Font font, Minecraft mc,
                                     SensorFeedCache.AirborneFeed feed, BlockPos radarPos,
-                                    int cx, int cy, int sw, int sh, float alpha, boolean live) {
+                                    int cx, int cy, int sw, int sh, float alpha, boolean live, boolean editLayout) {
+        boolean powered = feed != null && live;
+        boolean bearing = powered && ((feed.illuminated || !feed.missileThreatActive) && feed.threatDirection >= 0
+                || feed.missileThreatActive && feed.missileThreatDir >= 0);
+        boolean missiles = powered && feed.missiles != null && !feed.missiles.isEmpty();
+        // No ambient ring without an actual drawable indication. The editor
+        // may still preview its placement, but must not fabricate an alert.
+        if (!editLayout && !bearing && !missiles) return;
         int r = Math.max(24, Math.round(Math.min(sw, sh) * 0.30f * HudLayoutPrefs.rwr()));
         int rcx = cx;
         int rcy = cy;
@@ -729,11 +793,11 @@ public final class AirborneHmdHud {
             int y1 = rcy - (int) ((r - 6) * Math.cos(Math.toRadians(a)));
             HmdSymbology.line(g, x0, y0, x1, y1, tickCol);
         }
-        if (feed == null || !live) {
+        if (!powered) {
             HmdSymbology.PHOS = prev;
             return;
         }
-        float own = acHeadingPpi(mc, radarPos);
+        float own = bearing ? acHeadingPpi(mc, radarPos) : 0f;
         if (feed.illuminated && feed.threatDirection >= 0) {
             float rel = relSector(feed.threatDirection, own);
             int col = HmdSymbology.withAlpha(HmdSymbology.AMBER, alpha);
@@ -775,50 +839,60 @@ public final class AirborneHmdHud {
 
     private static void drawFooter(GuiGraphics g, Font font, Minecraft mc,
                                    SensorFeedCache.AirborneFeed feed, int cx, int sh, float alpha, int rej,
-                                   boolean altUi) {
-        String mode = feed != null ? feed.mode.name() : "---";
-        String key = "F=LCK";
-        try {
-            key = com.yourname.radaraddon.client.KeyBindings.HUD_CUE_LOCK.getTranslatedKeyMessage().getString() + "=LCK";
-        } catch (Exception ignored) {}
-        boolean slv = AirborneContactView.stable(AirborneContactView.primary(feed), feed);
-        String guid = feed != null ? GuidanceMode.fromString(feed.guidanceMode).shortLabel() : "PN";
-        String aam = AirborneContactView.hms(AirborneContactView.primary(feed), feed) ? "AAM HMS" : slv ? "AAM SLV" : "AAM";
-        String rejS = rej == REJ_2 ? "REJ2" : (rej == REJ_1 ? "REJ1" : "NORM");
-        String ptr = altUi ? "拖角" : "Alt";
-        String eo = "T=EO";
-        try {
-            eo = com.yourname.radaraddon.client.KeyBindings.HUD_EO.getTranslatedKeyMessage().getString() + "=EO";
-        } catch (Exception ignored) {}
-        String sto = ",.=STO";
-        try {
-            sto = com.yourname.radaraddon.client.KeyBindings.HUD_STORE_PREV.getTranslatedKeyMessage().getString()
-                    + "/" + com.yourname.radaraddon.client.KeyBindings.HUD_STORE_NEXT.getTranslatedKeyMessage().getString()
-                    + "=STO";
-        } catch (Exception ignored) {}
-        String fireHint = "X";
-        try {
-            if (HudRadarScope.selectedStoreIsAam(feed != null ? feed.pos : null)
-                    || AamWarmupClient.isWarm()) {
-                fireHint = AamWarmupClient.isLocked() ? "SPC=FIRE" : "X/SPC=WRM";
-            }
-        } catch (Exception ignored) {}
-        String line = String.format("%s  %s  %s  []SCN  %s  %s  Z  K  G/Y  %s  %s  %s  %s",
-                mode, key, eo, sto, fireHint, ptr, aam, guid, rejS);
+                                   boolean altUi, boolean detailed) {
+        int sw = mc.getWindow().getGuiScaledWidth();
         int x = 8;
         HudRadarLayout radar = HudRadarScope.lastLayout();
         HudStoresLayout stores = HudStoresBar.lastLayout();
-        int maxW = radar != null ? Math.max(80, radar.x - 12) : 400;
-        if (font.width(line) > maxW) {
-            line = String.format("%s  %s  X/%s", mode, key, rejS);
-        }
         int fy = sh - 12;
         if (stores != null) fy = Math.min(fy, stores.y - 10);
-        if (HudLayoutPrefs.placed(HudLayoutPrefs.Piece.FOOTER)) {
+        boolean placed = HudLayoutPrefs.placed(HudLayoutPrefs.Piece.FOOTER);
+        if (placed) {
             x = HudLayoutPrefs.posX(HudLayoutPrefs.Piece.FOOTER);
             fy = HudLayoutPrefs.posY(HudLayoutPrefs.Piece.FOOTER);
         }
-        int fw = Math.max(48, font.width(line) + 4);
+        x = Mth.clamp(x, 2, Math.max(2, sw - 4));
+        fy = Mth.clamp(fy, 2, Math.max(2, sh - 12));
+        int maxW = Math.max(0, sw - x - 2);
+        if (!placed && radar != null) maxW = Math.min(maxW, Math.max(0, radar.x - x - 4));
+        String line = AirborneHudText.text("details_hint");
+        if (detailed) {
+            String mode = feed != null ? feed.mode.name() : "---";
+            String key = "F=LCK";
+            try {
+                key = com.yourname.radaraddon.client.KeyBindings.HUD_CUE_LOCK.getTranslatedKeyMessage().getString() + "=LCK";
+            } catch (Exception ignored) {}
+            AirborneRadarTarget primary = AirborneContactView.primary(feed);
+            boolean slv = AirborneContactView.stable(primary, feed);
+            String guid = feed != null ? GuidanceMode.fromString(feed.guidanceMode).shortLabel() : "PN";
+            String aam = AirborneContactView.hms(primary, feed) ? "AAM HMS" : slv ? "AAM SLV" : "AAM";
+            String rejS = AirborneHudText.view(rej);
+            String ptr = altUi ? "拖角" : "Alt";
+            String eo = "T=EO";
+            try {
+                eo = com.yourname.radaraddon.client.KeyBindings.HUD_EO.getTranslatedKeyMessage().getString() + "=EO";
+            } catch (Exception ignored) {}
+            String sto = ",.=STO";
+            try {
+                sto = com.yourname.radaraddon.client.KeyBindings.HUD_STORE_PREV.getTranslatedKeyMessage().getString()
+                        + "/" + com.yourname.radaraddon.client.KeyBindings.HUD_STORE_NEXT.getTranslatedKeyMessage().getString()
+                        + "=STO";
+            } catch (Exception ignored) {}
+            String fireHint = "X";
+            try {
+                if (HudRadarScope.selectedStoreIsAam(feed != null ? feed.pos : null)
+                        || AamWarmupClient.isWarm()) {
+                    fireHint = AamWarmupClient.isLocked() ? "SPC=FIRE" : "X/SPC=WRM";
+                }
+            } catch (Exception ignored) {}
+            line = String.format("%s  %s  %s  []SCN  %s  %s  Z  K  G/Y  %s  %s  %s  %s",
+                    mode, key, eo, sto, fireHint, ptr, aam, guid, rejS);
+            if (font.width(line) > maxW) {
+                line = String.format("%s  %s  X/%s", mode, key, rejS);
+            }
+        }
+        line = font.plainSubstrByWidth(line, maxW);
+        int fw = Math.min(Math.max(4, font.width(line) + 4), Math.max(1, sw - x));
         int fh = 12;
         HudLayoutEditor.record(HudLayoutPrefs.Piece.FOOTER, x, fy, fw, fh);
         int prev = HmdSymbology.pushPhos(HudLayoutPrefs.colorOf(HudLayoutPrefs.Piece.FOOTER));

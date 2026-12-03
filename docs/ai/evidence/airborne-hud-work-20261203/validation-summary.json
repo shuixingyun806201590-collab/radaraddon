@@ -1,0 +1,94 @@
+{
+  "status": "offline_validation_passed_checkpoint_not_merged_or_deployed",
+  "base_commit": "e8bb60ac0e7cd770bd9ce2492b473f6e6201b8c1",
+  "current_root": "/workspace/scratch/76929706c1a5/radaraddon-airborne-hud",
+  "baseline_root": "/workspace/scratch/76929706c1a5/radaraddon-airborne-hud-baseline",
+  "scenarios_per_build": 179,
+  "new_contract": {
+    "assertions": 554,
+    "passed": 554,
+    "failed": 0,
+    "failures": []
+  },
+  "compatibility": {
+    "assertions": 112,
+    "passed": 112,
+    "failed": 0,
+    "failures": []
+  },
+  "required_negative_control": {
+    "passed": true,
+    "required_failures": [
+      "closing_work_v1_f0_n128",
+      "current_candidate_retained_r1",
+      "default_single_range_r0",
+      "java:scope_no_scan",
+      "offscreen_selected_caret_r2",
+      "rwr_kept_rwr_missile_r2"
+    ],
+    "observed_failures": [
+      "closing_work_v1_f0_n128",
+      "current_candidate_retained_r1",
+      "default_single_range_r0",
+      "java:scope_no_scan",
+      "offscreen_selected_caret_r2",
+      "rwr_kept_rwr_missile_r2"
+    ]
+  },
+  "original_probes": {
+    "ui_probe.py": {
+      "unchanged_from_baseline": true,
+      "sha256": "a81e659c501530eb716114334bdd03060dd2a8c124579514192130085bfff4a6"
+    },
+    "contact_adapter_probe.py": {
+      "unchanged_from_baseline": true,
+      "sha256": "be92b2b2c4e79192fee2fb9f1b09b66d7843618614c003d2d40708c84973fdb7"
+    },
+    "track_probe.py": {
+      "unchanged_from_baseline": true,
+      "sha256": "cdad9a707a735d2a1c6daac894fe534f9dce0abcf8e194b08ed9e3449d9f4d96"
+    }
+  },
+  "extracted_method_bodies_per_build": {
+    "new": 72,
+    "baseline": 68
+  },
+  "sha256": {
+    "hud-render-results.json": "626b25aa81c353bcea950782b940ad4768eee6b466f4cd199de9d4158bcc78eb",
+    "hud-render.log": "4c058e48f8afedcfc581dfdaed542bac4b97798a90baeea44997e690aba2024c",
+    "ui-probe.log": "ea8960d66c31bf9c6bb269d13f8d0cc50e93efdbb6c521be99b44290535b2a23",
+    "contact-adapter-probe.log": "44f02ff8923767965ef7e3ac18571d43c26303dd40ee7b001bef1a88d0ea2b6f",
+    "baseline-ui-probe.log": "ea8960d66c31bf9c6bb269d13f8d0cc50e93efdbb6c521be99b44290535b2a23",
+    "baseline-contact-adapter-probe.log": "44f02ff8923767965ef7e3ac18571d43c26303dd40ee7b001bef1a88d0ea2b6f",
+    "hud-render-results.json.gz": "068465d4696295efa3c8fadbbfd196b6c3e6ef90a6bfbcafa7439bbeaf4e1140"
+  },
+  "probe_sha256": "b6bf9e7216ff2ab28e9cd9d5535cccef3f4b7fe2e7de1b69bc549863a250834c",
+  "unverified": [
+    "Normal gameplay path with these specialized HUDs disabled",
+    "Full Forge build and game startup",
+    "Actual GPU time, frame time, FPS, frame pacing",
+    "Minecraft font metrics, projection and scaled pose rendering"
+  ],
+  "branch": "checkpoint/airborne-hud-20261203",
+  "compressed_evidence": {
+    "archive": "hud-render-results.json.gz",
+    "uncompressed_sha256": "626b25aa81c353bcea950782b940ad4768eee6b466f4cd199de9d4158bcc78eb",
+    "uncompressed_bytes": 3609724,
+    "compressed_bytes": 112384,
+    "round_trip_bytes_equal": true
+  },
+  "language_validation": {
+    "en_us": {
+      "original_keys": 3827,
+      "new_keys": 33,
+      "all_original_key_values_preserved": true,
+      "sha256": "968c7417757dce65031d56d4c731a2e7b614b15c09f0b4d79e839d847463ff7c"
+    },
+    "zh_cn": {
+      "original_keys": 3888,
+      "new_keys": 33,
+      "all_original_key_values_preserved": true,
+      "sha256": "b7b33a32fd985b4e6d48e6c88492dd47d08c75d0c2eac85e744cc4dd25dea570"
+    }
+  }
+}
