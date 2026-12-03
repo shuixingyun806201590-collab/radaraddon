@@ -1,12 +1,12 @@
 # AR-U3 统一机载参考距离、观测火控与电子战
 
-- 状态：源码实施与14项离线回归完成，等待本轮固定远端逐blob和合并验收；完整Forge构建、封存、实机、联合弹药包线标定和部署另列，不以离线替代。
+- 状态：源码实施、14项离线回归、独立122文件远端原始内容核验及源码试合并树验收完成；整合记录以[PR #20](https://github.com/shuixingyun806201590-collab/radaraddon/pull/20)为准。完整Forge构建、封存、实机、联合弹药包线标定和部署另列，不以离线替代。
 - 授权：用户2026-12-03指出前轮漏接12-02雷达规格，经查证后明确“那就直接开始对齐”。用户先前允许本会话制定型号数值与机制；本卡承接已确认规则，不再沿用AR-U2固定距离表为最终方案。
 - 执行/架构：GPT本会话；kernel代理负责纯雷达方程/Query/Span/型号与EW判据；guidance代理负责真实中制导/主动接收机/AI观测接线；UI代理负责捕获状态、动态显示量程与ScanWire；kernel代理同时负责摄取/结构缓存和EW源；root负责BE、TrackFile、观测合同、主包/协议、整合与证据。独立交叉审查由非实现者执行。
 - 构建负责人：具备D:/5完整依赖的本机环境；当前源码缓存没有完整Forge/VS/游戏目录，未执行不得记录完成。
 - 基线：integrate-20261014@14b1107c2d7bab465b9202f602215f97015b8dd8；隔离分支feat/airborne-radar-unified-20261203。
 - 固定规格：[12-02机载雷达](https://github.com/shuixingyun806201590-collab/radaraddon/blob/747e7e3628fa0d3afb0dc04904c5ef55b5520697/docs/ai/plans/2026-12-02-airborne-radar-model.md)、[高度/弹药](https://github.com/shuixingyun806201590-collab/radaraddon/blob/747e7e3628fa0d3afb0dc04904c5ef55b5520697/docs/ai/plans/2026-12-02-aam-altitude-envelope.md)、[AAM-ALT状态](https://github.com/shuixingyun806201590-collab/radaraddon/blob/747e7e3628fa0d3afb0dc04904c5ef55b5520697/docs/ai/tasks/2026-12-02-aam-altitude-calibration.md)。该分支无生产代码变更，保持原任务的未完成标定；不将其全部探针/气动试验混合成已验游戏参数。
-- 源码提交：完成后回填；主协议383，无新增包号。资产/注册ID/既有NBT不改；RF导引新增可选来源键，见实施报告。
+- 源码提交：`7c69ae7a4094394df702652eaa27173c2bfb05aa`，tree `7293fae66778cad529fa00e2f6d8914a56772390`；主协议383，无新增包号。资产/注册ID/既有NBT不改；RF导引新增可选来源键，见实施报告。后续提交只补证据和交接，不改生产或探针。
 
 ## 1 目标与阶段边界
 
@@ -51,8 +51,8 @@
 
 - [x] 核心/回波/干扰与预算的实际生产源码回归。
 - [x] 观测/捕获/BE/武器/AI真实调用者边界与负控。
-- [x] UI/包/状态/旧路径验证；资源目录本轮无修改，远端保留性随第4项确认。
-- [ ] 独立审查、远端逐blob、合并tree一致。
+- [x] UI/包/状态/旧路径验证；art/resources子树远端确认未改。
+- [x] 独立审查、122文件远端逐blob、源码试合并tree一致；最终证据提交与合入结果见PR记录。
 - [ ] 完整Forge编译/reobf/seal及实机/多人/部署。
 - [ ] 最终AAM有效攻击包线与高度联合标定。
 
@@ -68,4 +68,4 @@
 
 ## 8 审查
 
-UI代理独立检查观测/机动修正和文档证据；kernel代理交叉检查外部BE/wingman接收源、失效与FCR调用；导引代理独立复跑来源/结构回归。发现的首可靠样本计时、弱样本污染关联、僚机瞬时失效/重复query/FCR缓存边界已修正。远端blob/树验收待证据提交回填。任何BLOCKED/NOT_RUN不得记PASS。
+UI代理独立检查观测/机动修正和文档证据；kernel代理交叉检查外部BE/wingman接收源、失效与FCR调用；导引代理独立复跑来源/结构回归。发现的首可靠样本计时、弱样本污染关联、僚机瞬时失效/重复query/FCR缓存边界已修正。独立远端验收确认122条路径、原始UTF-8正文、Git blob/SHA-256、大小、mode和旧基线全部匹配；17个无关根条目和art/resources子树未变。源提交的试合并`82e8c561320cd4aa9305478b55c1cfb9cc5423eb`与已验source tree一致。见[远端验收](../evidence/ar-u3/remote-verification.json)、[UI审查](../evidence/ar-u3/review-ui.md)和[内核审查](../evidence/ar-u3/review-kernel.md)。GitHub没有hosted检查结果，不记录CI通过。任何BLOCKED/NOT_RUN不得记PASS。

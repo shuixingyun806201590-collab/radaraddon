@@ -2,7 +2,9 @@
 
 ## 交付状态与依据
 
-本轮承接用户 2026-12-03 的“直接开始对齐”，以 `integrate-20261014@14b1107c2d7bab465b9202f602215f97015b8dd8` 为源码基线。实施分支 `feat/airborne-radar-unified-20261203`。提交、独立远端核验和合并结果由本轮证据提交回填。
+本轮承接用户 2026-12-03 的“直接开始对齐”，以 `integrate-20261014@14b1107c2d7bab465b9202f602215f97015b8dd8` 为源码基线。实施分支 `feat/airborne-radar-unified-20261203`，固定源码 `7c69ae7a4094394df702652eaa27173c2bfb05aa`，tree `7293fae66778cad529fa00e2f6d8914a56772390`。整合记录为[PR #20](https://github.com/shuixingyun806201590-collab/radaraddon/pull/20)；后续只补充证据与交接文件。
+
+独立核验覆盖全部 122 个源阶段变更文件，远端路径、原始正文、大小、Git blob/SHA-256、mode 和本地预期全部一致；art 和游戏 resources 子树未改。源阶段试合并 tree 与源码 tree 完全一致。见[验收记录](../evidence/ar-u3/remote-verification.json)及[交付记录](../evidence/ar-u3/delivery.json)。GitHub 当次没有 hosted CI 检查，不能把合并无冲突称为 CI 或完整构建通过。
 
 采用 [12-02 已确认雷达规格](https://github.com/shuixingyun806201590-collab/radaraddon/blob/747e7e3628fa0d3afb0dc04904c5ef55b5520697/docs/ai/plans/2026-12-02-airborne-radar-model.md)。该分支当时只有计划、探针与证据，未改生产雷达代码。AR-U3 是生产实现，不把先前的文件上传或讨论记作功能已部署。
 
