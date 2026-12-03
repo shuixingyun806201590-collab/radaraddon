@@ -12,7 +12,7 @@ import com.yourname.radaraddon.weather.*;
 public final class RainStyles {
  static final Path OUT=Path.of(System.getProperty("transition.out"));
  static final double[] TARGET={.15,.5,.98};static final String[] NAME={"drizzle","moderate","heavy"};
- static volatile int age;static volatile boolean done;static int x,z,y=100,photo;static boolean saved,sized;static String result="STYLES_FINISHED";
+ static volatile int age;static volatile boolean done;static int x,z,y=100,photo;static boolean saved,sized,audioDropped,audioChecked;static Object oldSound;static String result="STYLES_FINISHED";
  static void log(String s){try{Files.writeString(OUT.resolve("rain-styles.txt"),s+"\n",StandardOpenOption.CREATE,StandardOpenOption.APPEND);}catch(Exception e){throw new RuntimeException(e);}}
  static void cmd(net.minecraft.server.level.ServerLevel l,String s){log("COMMAND result="+l.m_7654_().m_129892_().m_230957_(l.m_7654_().m_129893_(),s)+" "+s);}
  @SubscribeEvent public static void server(TickEvent.ServerTickEvent e){if(e.phase!=TickEvent.Phase.END||done)return;var l=e.getServer().m_129783_();if(l.m_6907_().isEmpty())return;var p=l.m_6907_().get(0);
@@ -26,6 +26,7 @@ public final class RainStyles {
     cmd(l,"fill "+(x-8)+" "+y+" "+(z-8)+" "+(x+8)+" "+(y+17)+" "+(z+8)+" minecraft:air");cmd(l,"fill "+(x-8)+" "+(y-1)+" "+(z-8)+" "+(x+8)+" "+(y-1)+" "+(z+8)+" minecraft:stone");
     cmd(l,"fillbiome "+(x-32)+" "+y+" "+(z-32)+" "+(x+32)+" "+(y+3)+" "+(z+32)+" minecraft:plains");p.m_6021_(x,y+1,z);log("PLATFORM y="+y);
    }
+   if(age>=20&&phase<3&&(within==300||within==420)){boolean wet=l.m_46758_(new net.minecraft.core.BlockPos(x,y+2,z));log("SERVER_RAIN style="+NAME[phase]+" wet="+wet+" age="+age);if(!wet)throw new IllegalStateException("visible rain not accepted by local game rules");}
    if(age==1520){done=true;log("END all three natural rain regions");}
   }catch(Throwable ex){result="ERROR";log("SERVER_ERROR "+ex);done=true;}
  }
@@ -33,6 +34,8 @@ public final class RainStyles {
  @SubscribeEvent public static void client(TickEvent.ClientTickEvent e){if(e.phase!=TickEvent.Phase.END)return;var mc=Minecraft.m_91087_();try{
   if(age>=30&&!sized){sized=true;long w=org.lwjgl.glfw.GLFW.glfwGetCurrentContext();org.lwjgl.glfw.GLFW.glfwSetWindowAttrib(w,org.lwjgl.glfw.GLFW.GLFW_DECORATED,0);org.lwjgl.glfw.GLFW.glfwSetWindowSize(w,2560,1600);org.lwjgl.glfw.GLFW.glfwSetWindowPos(w,0,0);}
   if(mc.f_91074_!=null){mc.f_91074_.m_146922_(0);mc.f_91074_.m_146926_((age-20)%500>=380?12:-8);}
+  if(age>=380&&!audioDropped){audioDropped=true;var c=Class.forName("com.yourname.radaraddon.weather.client.RegionalRainAudio");oldSound=field(c,null,"sound");if(oldSound==null)throw new IllegalStateException("rain source absent before recovery fixture");mc.m_91106_().m_120399_((net.minecraft.client.resources.sounds.SoundInstance)oldSound);log("AUDIO detached engine source at="+age);}
+  if(age>=420&&!audioChecked){audioChecked=true;var c=Class.forName("com.yourname.radaraddon.weather.client.RegionalRainAudio");Object next=field(c,null,"sound");boolean recovered=next!=null&&next!=oldSound&&mc.m_91106_().m_120403_((net.minecraft.client.resources.sounds.SoundInstance)next);log("AUDIO recovered="+recovered+" at="+age);if(!recovered)throw new IllegalStateException("rain engine source did not recover");}
   if(Files.exists(OUT.resolve("stop.request"))){result="STOPPED";done=true;}
   if(done&&!saved){saved=true;Files.writeString(OUT.resolve("session.txt"),"result="+result+"\nphotos="+photo+"\n");mc.m_91395_();}
  }catch(Throwable ex){result="ERROR";log("CLIENT_ERROR "+ex);done=true;}}

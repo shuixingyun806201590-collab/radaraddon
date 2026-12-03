@@ -1,0 +1,2 @@
+result=ERROR
+photos=4

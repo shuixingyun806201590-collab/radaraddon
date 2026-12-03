@@ -1,0 +1,17 @@
+{
+  "run": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261203-123004-candidate-e4e1f",
+  "candidate": "f8087936f120",
+  "result": "ERROR",
+  "reason": "disk full while writing heavy-4.png",
+  "validPhotos": 4,
+  "scope": "natural drizzle and moderate rain observed, all four GL samples zero; not heavy-rain acceptance or performance/animation/audio acceptance",
+  "drizzleRain": [
+    0.14162955,
+    0.14252509
+  ],
+  "moderateRain": [
+    0.50308925,
+    0.5158406
+  ],
+  "review": "Drizzle extremely subtle against bright sky; moderate streaks visible against cloud. Background distant mesh seams also visible; not counted as weather acceptance."
+}

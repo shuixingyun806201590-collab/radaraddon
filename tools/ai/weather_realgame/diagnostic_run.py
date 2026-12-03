@@ -37,6 +37,7 @@ def paths():
     return cfg,base,probe,options.replace('pauseOnLostFocus:true','pauseOnLostFocus:false')
 
 def physically_available(heap):
+    if shutil.disk_usage(HERE).free < 4 * 1024**3:raise RuntimeError('Preflight: fewer than 4 GiB free on isolated-test disk')
     check="""$ErrorActionPreference='Stop'
 $m = Get-CimInstance Win32_PerfFormattedData_PerfOS_Memory
 $mc = Get-CimInstance Win32_Process -Filter "Name='javaw.exe' OR Name='java.exe'" | Where-Object {$_.CommandLine -match 'BootstrapLauncher|cpw.mods.modlauncher.Launcher'}
