@@ -13,7 +13,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(targets="com.verr1.taov.foundation.vs.attachments.AIAirForceInducer",remap=false)
 public abstract class ControlledAirForce {
     @Unique private static final AtomicLong radar$benchSuppressed=new AtomicLong();
-    @Unique public static long radar$benchSuppressedCount(){return radar$benchSuppressed.get();}
+    @Unique private static long radar$benchSuppressedCount(){return radar$benchSuppressed.get();}
     @Inject(method="consume(Lorg/valkyrienskies/core/api/ships/PhysShip;Lkotlin/jvm/functions/Function1;Lcom/verr1/taov/foundation/vs/contexts/LogicalAir;)V",at=@At("HEAD"),cancellable=true,require=1,remap=false)
     private void radar$controlledOnly(@Coerce Object ship,@Coerce Object lookup,@Coerce Object context,CallbackInfo ci)throws ReflectiveOperationException {
         if(!"flight-check".equals(System.getProperty("aiperf.mode")))return;

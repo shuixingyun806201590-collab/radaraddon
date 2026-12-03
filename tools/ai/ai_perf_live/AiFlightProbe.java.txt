@@ -84,7 +84,7 @@ public final class AiFlightProbe {
                 worldAt=now;
                 if(!VsPhysics.allShips(level).isEmpty())throw new IllegalStateException("flight check needs a fresh empty fixture world");
                 if(!TaovAiBridge.isSchematicLoaded("default-noxes-FOX3"))throw new IllegalStateException("NOXES blueprint unavailable");
-                forceSuppressed=Class.forName("com.verr1.taov.foundation.vs.attachments.AIAirForceInducer").getMethod("radar$benchSuppressedCount");
+                forceSuppressed=Class.forName("com.verr1.taov.foundation.vs.attachments.AIAirForceInducer").getDeclaredMethod("radar$benchSuppressedCount");forceSuppressed.setAccessible(true);
                 ClassLoader radarLoader=net.minecraftforge.fml.ModList.get().getModContainerById("radaraddon").orElseThrow().getMod().getClass().getClassLoader();
                 biomeSkipped=Class.forName("com.yourname.radaraddon.world.AiShipBiomeReads",true,radarLoader).getMethod("skippedCount");
                 presence=VsPhysics.class.getMethod("shipPresence",MinecraftServer.class,long.class); // requires the new candidate
