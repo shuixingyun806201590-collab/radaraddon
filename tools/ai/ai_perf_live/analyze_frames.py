@@ -6,7 +6,8 @@ BASE=ROOT/'build/ai-perf-live';GAME=BASE/'game';OUT=BASE/'run'
 def quant(v,q):return sorted(v)[max(0,min(len(v)-1,math.ceil(len(v)*q)-1))] if v else None
 def analyze():
  text=(OUT/'probe.log').read_text(encoding='utf-8')
- result={'complete':'END stages=8' in text,'mode':'held real TAOV hulls; not flying combat','runs':[]}
+ metadata=json.loads((OUT/'manifest.json').read_text(encoding='utf8'))
+ result={'fps_comparison_valid':metadata.get('fps_comparison_valid'),'heapMiB':metadata.get('heapMiB'),'experiment':metadata.get('mode','count-baseline'),'complete':'END stages=8' in text,'mode':'held real TAOV hulls; not flying combat','runs':[]}
  for line in text.splitlines():
   m=re.search(r'STOP (n\d+-(?:front|back)) .*?saved (farmesh-flight-\d+)\.txt',line)
   if not m:continue
@@ -25,6 +26,10 @@ def analyze():
   for k in ('render_thread_cpu_ms','server_tick_ms','flip_ms','poll_ms','gc_ms','heap_used_mb'):
    vals=[v for v in numeric.get(k,[]) if v>=0]
    if vals:item[k]={'mean':statistics.mean(vals),'p95':quant(vals,.95),'max':max(vals)}
+  if metadata.get('mode')=='cull-ab':
+   item['culling_enabled']=int(label.split('-')[0][1:]) in (1,2)
+   count=re.search(r'CULL '+re.escape(label)+r' considered=(\d+) rejected=(\d+)',text)
+   if count:item['considered']=int(count[1]);item['rejected']=int(count[2])
   result['runs'].append(item)
  (OUT/'frame-summary.json').write_text(json.dumps(result,indent=2),encoding='utf-8')
  for x in result['runs']:print(x['label'],'frames',x['frames'],'mean/1%low',round(x['mean_fps'],1),round(x['low1_fps'],1),'p95ms',round(x['p95_ms'],2),'CPUms',round(x.get('render_thread_cpu_ms',{}).get('mean',-1),2))

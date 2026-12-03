@@ -20,3 +20,9 @@
 分析顺序：analyze_frames.py、extract_jfr.py、analyze_jfr.py、analyze_spawn_jfr.py。extract_jfr 使用 JDK RecordingFile 流式筛选阶段，最大堆256MB；不要将全程所有线程停顿展开JSON（本整合包会产生GB级中间文件）。只有受控窗口、线程与选定事件进入 window-events.jsonl。
 
 第四次已成功完成8段；证据见 docs/ai/evidence/2026-12-03-ai-perf-native。当前测试世界已包含8架飞机，不可直接作为下一轮0架基线。若要再测，应显式归档运行目录和一次性测试世界后，从种子夹具建立新世界；不要清理用户存档。启动器拒绝已有 probe.log，防止追加混淆。
+
+候选开关对照模式：先确认上轮正常结束且测试世界仅含该8架机体，显式归档 run 与截图，替换隔离 mods 内已封存候选与新探针，记录 manifest；运行 `run_probe.py --run --mode cull-ab --hull-ids 24,25,26,27,28,29,30,31`（ID必须来自该夹具实测，不能用于用户存档）。每轮不再新造飞机；n0/n1/n2/n3分别为关/开/开/关，每轮正/背各一段，所有阶段都是8架。启动会校验恰好8艘及每个ID；CULL记录实际考虑/剔除次数。记录原jar、探针哈希与设置，不能拿 count-baseline 标签语义解释此模式。
+
+读档复用限制：船数据存在不保证船体区块恢复。一次复用夹具出现客户端8艘但 VSR sections=0、considered=0，已判无效。推荐全新一次性种子世界执行 `--run --mode cull-ab`（不传 hull-ids），台架会先生成8架并保持同进程比较；开启段若没有实际目标部件提交即失败。不要以这种失败轮的帧率宣布优化收益。
+
+内存条件修正：原生探索及第一轮有效机体ABBA用8GB，后来确认当前包 PCL LatestLaunch 实际15GB。8GB轮出现渲染线程ZGC分配等待，manifest标记 fps_comparison_valid=false；只能证明裁剪接线/视觉，不能宣称FPS提升。launcher现默认 `--heap-mib 15360`，启动前要求可用内存>=heap+2048MiB。JFR提取保留ZAllocationStall，GC MXBean并发回收时间不能当作全部停顿。

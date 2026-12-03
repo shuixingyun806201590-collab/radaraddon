@@ -1,0 +1,369 @@
+{
+  "experiment": "cull-ab",
+  "complete": true,
+  "mode": "held real TAOV hulls; not flying combat",
+  "runs": [
+    {
+      "label": "n0-front",
+      "file": "D:\\CodexBuilds\\radar-ai-perf-1203\\build\\ai-perf-live\\game\\farmesh-flight-1796262354150-frames.csv",
+      "frames": 221,
+      "seconds": 16.944927,
+      "mean_fps": 13.042251524600843,
+      "low1_fps": 1.2676220593280927,
+      "p95_ms": 215.722,
+      "p99_ms": 616.236,
+      "max_ms": 969.065,
+      "over50": 80,
+      "render_thread_cpu_ms": {
+        "mean": 61.43947963800905,
+        "p95": 156.25,
+        "max": 671.875
+      },
+      "server_tick_ms": {
+        "mean": 64.56510407239819,
+        "p95": 144.284,
+        "max": 738.359
+      },
+      "flip_ms": {
+        "mean": 0.9031176470588236,
+        "p95": 1.836,
+        "max": 2.9
+      },
+      "poll_ms": {
+        "mean": 0.07228054298642533,
+        "p95": 0.274,
+        "max": 1.105
+      },
+      "gc_ms": {
+        "mean": 53.64705882352941,
+        "p95": 96.0,
+        "max": 5490.0
+      },
+      "heap_used_mb": {
+        "mean": 7976.009049773756,
+        "p95": 8178.0,
+        "max": 8192.0
+      },
+      "culling_enabled": false,
+      "considered": 0,
+      "rejected": 0
+    },
+    {
+      "label": "n0-back",
+      "file": "D:\\CodexBuilds\\radar-ai-perf-1203\\build\\ai-perf-live\\game\\farmesh-flight-1796262396671-frames.csv",
+      "frames": 571,
+      "seconds": 17.061428,
+      "mean_fps": 33.4673041435922,
+      "low1_fps": 2.915600650178945,
+      "p95_ms": 92.912,
+      "p99_ms": 203.479,
+      "max_ms": 491.516,
+      "over50": 47,
+      "render_thread_cpu_ms": {
+        "mean": 21.371497373029772,
+        "p95": 46.875,
+        "max": 125.0
+      },
+      "server_tick_ms": {
+        "mean": 33.38328546409807,
+        "p95": 80.664,
+        "max": 451.226
+      },
+      "flip_ms": {
+        "mean": 0.9825604203152364,
+        "p95": 1.794,
+        "max": 55.797
+      },
+      "poll_ms": {
+        "mean": 0.05452014010507881,
+        "p95": 0.269,
+        "max": 0.719
+      },
+      "gc_ms": {
+        "mean": 42.898423817863396,
+        "p95": 115.0,
+        "max": 7479.0
+      },
+      "heap_used_mb": {
+        "mean": 7960.0,
+        "p95": 8190.0,
+        "max": 8192.0
+      },
+      "culling_enabled": false,
+      "considered": 0,
+      "rejected": 0
+    },
+    {
+      "label": "n1-front",
+      "file": "D:\\CodexBuilds\\radar-ai-perf-1203\\build\\ai-perf-live\\game\\farmesh-flight-1796262438949-frames.csv",
+      "frames": 1316,
+      "seconds": 22.030881,
+      "mean_fps": 59.734333819877655,
+      "low1_fps": 4.022232603413037,
+      "p95_ms": 37.979,
+      "p99_ms": 119.12,
+      "max_ms": 946.263,
+      "over50": 60,
+      "render_thread_cpu_ms": {
+        "mean": 12.134308510638299,
+        "p95": 31.25,
+        "max": 93.75
+      },
+      "server_tick_ms": {
+        "mean": 23.30323480243161,
+        "p95": 53.38,
+        "max": 166.179
+      },
+      "flip_ms": {
+        "mean": 0.6318844984802432,
+        "p95": 1.114,
+        "max": 3.688
+      },
+      "poll_ms": {
+        "mean": 0.025848784194528875,
+        "p95": 0.041,
+        "max": 0.909
+      },
+      "gc_ms": {
+        "mean": 19.382978723404257,
+        "p95": 76.0,
+        "max": 3880.0
+      },
+      "heap_used_mb": {
+        "mean": 8035.945288753799,
+        "p95": 8186.0,
+        "max": 8192.0
+      },
+      "culling_enabled": true,
+      "considered": 115896,
+      "rejected": 0
+    },
+    {
+      "label": "n1-back",
+      "file": "D:\\CodexBuilds\\radar-ai-perf-1203\\build\\ai-perf-live\\game\\farmesh-flight-1796262481944-frames.csv",
+      "frames": 1222,
+      "seconds": 16.829409,
+      "mean_fps": 72.61098711190631,
+      "low1_fps": 6.360694431260954,
+      "p95_ms": 24.38,
+      "p99_ms": 95.352,
+      "max_ms": 607.593,
+      "over50": 44,
+      "render_thread_cpu_ms": {
+        "mean": 10.241918985270049,
+        "p95": 15.625,
+        "max": 62.5
+      },
+      "server_tick_ms": {
+        "mean": 20.651801963993453,
+        "p95": 38.177,
+        "max": 128.714
+      },
+      "flip_ms": {
+        "mean": 0.5741194762684124,
+        "p95": 1.002,
+        "max": 2.301
+      },
+      "poll_ms": {
+        "mean": 0.021995908346972178,
+        "p95": 0.031,
+        "max": 0.678
+      },
+      "gc_ms": {
+        "mean": 15.976268412438625,
+        "p95": 51.0,
+        "max": 5578.0
+      },
+      "heap_used_mb": {
+        "mean": 7945.762684124386,
+        "p95": 8182.0,
+        "max": 8192.0
+      },
+      "culling_enabled": true,
+      "considered": 107800,
+      "rejected": 107800
+    },
+    {
+      "label": "n2-front",
+      "file": "D:\\CodexBuilds\\radar-ai-perf-1203\\build\\ai-perf-live\\game\\farmesh-flight-1796262524090-frames.csv",
+      "frames": 1184,
+      "seconds": 22.029569,
+      "mean_fps": 53.74594482533907,
+      "low1_fps": 2.6237801062368566,
+      "p95_ms": 57.838,
+      "p99_ms": 131.758,
+      "max_ms": 1301.306,
+      "over50": 63,
+      "render_thread_cpu_ms": {
+        "mean": 12.259818412162161,
+        "p95": 31.25,
+        "max": 93.75
+      },
+      "server_tick_ms": {
+        "mean": 23.048440033783784,
+        "p95": 44.193,
+        "max": 411.635
+      },
+      "flip_ms": {
+        "mean": 0.6323631756756757,
+        "p95": 1.113,
+        "max": 3.484
+      },
+      "poll_ms": {
+        "mean": 0.024347972972972972,
+        "p95": 0.034,
+        "max": 0.847
+      },
+      "gc_ms": {
+        "mean": 23.89864864864865,
+        "p95": 62.0,
+        "max": 4119.0
+      },
+      "heap_used_mb": {
+        "mean": 8056.966216216216,
+        "p95": 8184.0,
+        "max": 8192.0
+      },
+      "culling_enabled": true,
+      "considered": 104280,
+      "rejected": 0
+    },
+    {
+      "label": "n2-back",
+      "file": "D:\\CodexBuilds\\radar-ai-perf-1203\\build\\ai-perf-live\\game\\farmesh-flight-1796262566701-frames.csv",
+      "frames": 1262,
+      "seconds": 21.992461,
+      "mean_fps": 57.383300577411504,
+      "low1_fps": 3.272733223151315,
+      "p95_ms": 41.436,
+      "p99_ms": 127.856,
+      "max_ms": 1355.476,
+      "over50": 60,
+      "render_thread_cpu_ms": {
+        "mean": 11.774465134706814,
+        "p95": 31.25,
+        "max": 93.75
+      },
+      "server_tick_ms": {
+        "mean": 30.638143423137876,
+        "p95": 37.367,
+        "max": 3145.37
+      },
+      "flip_ms": {
+        "mean": 0.6318359746434231,
+        "p95": 1.092,
+        "max": 3.245
+      },
+      "poll_ms": {
+        "mean": 0.024508716323296355,
+        "p95": 0.047,
+        "max": 0.461
+      },
+      "gc_ms": {
+        "mean": 24.415213946117273,
+        "p95": 67.0,
+        "max": 5295.0
+      },
+      "heap_used_mb": {
+        "mean": 8023.405705229794,
+        "p95": 8186.0,
+        "max": 8192.0
+      },
+      "culling_enabled": true,
+      "considered": 111144,
+      "rejected": 111144
+    },
+    {
+      "label": "n3-front",
+      "file": "D:\\CodexBuilds\\radar-ai-perf-1203\\build\\ai-perf-live\\game\\farmesh-flight-1796262608889-frames.csv",
+      "frames": 2052,
+      "seconds": 19.35807,
+      "mean_fps": 106.00230291552825,
+      "low1_fps": 16.936467278745216,
+      "p95_ms": 12.399,
+      "p99_ms": 33.031,
+      "max_ms": 130.043,
+      "over50": 15,
+      "render_thread_cpu_ms": {
+        "mean": 7.3860867446393765,
+        "p95": 15.625,
+        "max": 31.25
+      },
+      "server_tick_ms": {
+        "mean": 15.05604873294347,
+        "p95": 27.598,
+        "max": 162.453
+      },
+      "flip_ms": {
+        "mean": 0.4199059454191033,
+        "p95": 0.661,
+        "max": 2.44
+      },
+      "poll_ms": {
+        "mean": 0.01421101364522417,
+        "p95": 0.017,
+        "max": 0.447
+      },
+      "gc_ms": {
+        "mean": 2.716374269005848,
+        "p95": 0.0,
+        "max": 3516.0
+      },
+      "heap_used_mb": {
+        "mean": 7953.37134502924,
+        "p95": 8172.0,
+        "max": 8192.0
+      },
+      "culling_enabled": false,
+      "considered": 0,
+      "rejected": 0
+    },
+    {
+      "label": "n3-back",
+      "file": "D:\\CodexBuilds\\radar-ai-perf-1203\\build\\ai-perf-live\\game\\farmesh-flight-1796262651135-frames.csv",
+      "frames": 2427,
+      "seconds": 22.019600999999998,
+      "mean_fps": 110.21998082526564,
+      "low1_fps": 18.978083350223827,
+      "p95_ms": 10.712,
+      "p99_ms": 21.235,
+      "max_ms": 80.829,
+      "over50": 16,
+      "render_thread_cpu_ms": {
+        "mean": 5.916512154923774,
+        "p95": 15.625,
+        "max": 31.25
+      },
+      "server_tick_ms": {
+        "mean": 4.908462711166049,
+        "p95": 8.195,
+        "max": 72.714
+      },
+      "flip_ms": {
+        "mean": 0.4055817882159044,
+        "p95": 0.694,
+        "max": 2.659
+      },
+      "poll_ms": {
+        "mean": 0.015666254635352286,
+        "p95": 0.028,
+        "max": 0.412
+      },
+      "gc_ms": {
+        "mean": 0.5937371240214256,
+        "p95": 0.0,
+        "max": 94.0
+      },
+      "heap_used_mb": {
+        "mean": 8087.110012360939,
+        "p95": 8186.0,
+        "max": 8192.0
+      },
+      "culling_enabled": false,
+      "considered": 0,
+      "rejected": 0
+    }
+  ],
+  "fps_comparison_valid": false,
+  "heapMiB": 8192
+}

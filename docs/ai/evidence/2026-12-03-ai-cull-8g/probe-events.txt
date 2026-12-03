@@ -1,0 +1,59 @@
+1796262202402 SETUP blueprint=default-noxes-FOX3 poses=held naturalTAOV=false mode=cull-ab-eight-held
+1796262293416 SPAWN id=6 count=1 milliseconds=1008.7039
+1796262295214 SPAWN id=7 count=2 milliseconds=714.2601
+1796262297797 SPAWN id=8 count=3 milliseconds=1254.5653
+1796262299821 SPAWN id=9 count=4 milliseconds=1212.125
+1796262302725 SPAWN id=10 count=5 milliseconds=2114.8118
+1796262304398 SPAWN id=11 count=6 milliseconds=1549.7974
+1796262307363 SPAWN id=12 count=7 milliseconds=2381.0395
+1796262309631 SPAWN id=13 count=8 milliseconds=2211.4937
+1796262309807 SETTLE count=8 view=front
+1796262309813 MODE stage=0 culling=false
+1796262331084 START n0-front clientHulls=8 allClientShips=8 nano=345400392610100
+1796262354254 STOP n0-front [DhGround] saved farmesh-flight-1796262354150.txt and farmesh-flight-1796262354150-frames.csv (221 frames)
+1796262354285 CULL n0-front considered=0 rejected=0
+1796262354351 SETTLE count=8 view=back
+1796262354354 MODE stage=1 culling=false
+1796262374452 START n0-back clientHulls=8 allClientShips=8 nano=345443795496800
+1796262396732 STOP n0-back [DhGround] saved farmesh-flight-1796262396671.txt and farmesh-flight-1796262396671-frames.csv (571 frames)
+1796262396733 CULL n0-back considered=0 rejected=0
+1796262396772 SETTLE count=8 view=front
+1796262396780 MODE stage=2 culling=true
+1796262416836 START n1-front clientHulls=8 allClientShips=8 nano=345486179423700
+1796262438992 STOP n1-front [DhGround] saved farmesh-flight-1796262438949.txt and farmesh-flight-1796262438949-frames.csv (1316 frames)
+1796262438992 CULL n1-front considered=115896 rejected=0
+1796262439012 SETTLE count=8 view=back
+1796262439029 MODE stage=3 culling=true
+1796262459884 START n1-back clientHulls=8 allClientShips=8 nano=345529227552500
+1796262481967 STOP n1-back [DhGround] saved farmesh-flight-1796262481944.txt and farmesh-flight-1796262481944-frames.csv (1222 frames)
+1796262481967 CULL n1-back considered=107800 rejected=107800
+1796262481996 SETTLE count=8 view=front
+1796262482053 MODE stage=4 culling=true
+1796262502043 START n2-front clientHulls=8 allClientShips=8 nano=345571386488400
+1796262524137 STOP n2-front [DhGround] saved farmesh-flight-1796262524090.txt and farmesh-flight-1796262524090-frames.csv (1184 frames)
+1796262524137 CULL n2-front considered=104280 rejected=0
+1796262524203 SETTLE count=8 view=back
+1796262524238 MODE stage=5 culling=true
+1796262544571 START n2-back clientHulls=8 allClientShips=8 nano=345613915227900
+1796262566750 STOP n2-back [DhGround] saved farmesh-flight-1796262566701.txt and farmesh-flight-1796262566701-frames.csv (1262 frames)
+1796262566750 CULL n2-back considered=111144 rejected=111144
+1796262566786 SETTLE count=8 view=front
+1796262566793 MODE stage=6 culling=false
+1796262586834 START n3-front clientHulls=8 allClientShips=8 nano=345656178494000
+1796262608930 STOP n3-front [DhGround] saved farmesh-flight-1796262608889.txt and farmesh-flight-1796262608889-frames.csv (2052 frames)
+1796262608930 CULL n3-front considered=0 rejected=0
+1796262609023 SETTLE count=8 view=back
+1796262609045 MODE stage=7 culling=false
+1796262629097 START n3-back clientHulls=8 allClientShips=8 nano=345698440443800
+1796262653979 STOP n3-back [DhGround] saved farmesh-flight-1796262651135.txt and farmesh-flight-1796262651135-frames.csv (2427 frames)
+1796262653979 CULL n3-back considered=0 rejected=0
+1796262654322 END stages=8 mode=cull-ab-eight-held held-pose-only
+1796262654825 END stages=8 mode=cull-ab-eight-held held-pose-only
+1796262654828 END stages=8 mode=cull-ab-eight-held held-pose-only
+1796262654830 END stages=8 mode=cull-ab-eight-held held-pose-only
+1796262654832 END stages=8 mode=cull-ab-eight-held held-pose-only
+1796262654833 END stages=8 mode=cull-ab-eight-held held-pose-only
+1796262654835 END stages=8 mode=cull-ab-eight-held held-pose-only
+1796262654837 END stages=8 mode=cull-ab-eight-held held-pose-only
+1796262654839 END stages=8 mode=cull-ab-eight-held held-pose-only
+1796262654840 END stages=8 mode=cull-ab-eight-held held-pose-only

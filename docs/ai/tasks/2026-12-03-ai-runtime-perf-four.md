@@ -118,3 +118,18 @@
 - 喷口半径10覆盖当前 CC2.25.6最长6.8格尾焰；襟翼界限按4+abs(width)+abs(offset)包住旋转/倾斜/偏置。未知类、异常尺寸、虚拟世界、阴影通道原样绘制。完全离开同一个裁剪平面才剔除，边界相交保留。
 - 实际 JOML1.10.5 与真实 helper 20018 检查通过，包括2万种变换对独立 FrustumIntersection 的保守性、正/背/近距、当前全局矩阵、动态宽度/偏置、开关与阴影回退。还不是运行接线或视觉验收。
 - 接下来只集中构建本批一次，隔离环境同8架机体用开关 ABBA 对照；不先部署。
+
+### 第二批构建与对照准备
+- eb43c35eb56f（含 Campaign 高速租约、AiFarKeep 零新增高速票、离屏部件裁剪）reobfJar / sealCores 成功，3m24s；build.properties dirty=false，built=2026-12-03T01:28:30.812636400Z。只复制到隔离游戏，正式目标未部署。
+- 第一次启动 Gradle 因 PowerShell 未引用 -D 参数而将其拆成任务名，9秒配置阶段失败，未编译；加引号后完成上述集中构建。没有反复整包构建。
+- 八机读档对照无效：VS客户端船数据计数8，但截图正面无机体，VSR报告 missingChunks / sections=0；开启裁剪阶段 considered=0。关闭裁剪同样缺失，不能把空场帧率当收益。已正常 CloseMainWindow，Java退出0，台架完成校验正确报失败；存档/记录仅在隔离目录内归档为 run-cull-reload-invalid 与 ai-perf-disposable-count-archive。
+- 该归档 vs_ship_data.dat 中维度仍为 minecraft:dimension:minecraft:overworld，不能把 forceTeleport 的 destLevel 警告直接推断成存档维度损坏。机体块未恢复原因另待查。
+- 改为新一次性种子世界现场生成8架，再同进程关闭/开启/开启/关闭，保留每段正/背视角；不再用读档后的船数作为可绘制证明。开启段 considered=0 立即判失败。当前新对照运行中，结果未出。
+
+### 八机同进程开关结果：裁剪行为通过，FPS比较作废（8GB堆）
+- 完成8阶段，客户端正常退出0。ON两次正面考虑115896 / 104280次，剔除均0；背面考虑107800 / 111144次，全部剔除。正面截图可见8架真实机体，无 helper 警告；说明新接线实际执行、背向重复部件绘制被消除。精确计数以证据 JSON 为准。
+- 这一轮存在严重 ZGC allocation stall，非纯绘制负载；日志已出现渲染线程43/91.5/210.6/123.5ms分配等待。JFR提取增加 jdk.ZAllocationStall，不能把 GC MXBean 的并发回收总时间误读成停顿时间。
+- 只抽取当前整合包 PCL/LatestLaunch.bat 的堆参数、核对文件内包含当前包名（未输出认证命令），证实用户实际 -Xmx15360m；台架原来硬写 -Xmx8192m。原生0/1/4/8热点探索与本轮均非用户15GB配置，不能将8GB压力归因到用户实际环境，不能把随时间恢复的FPS算裁剪收益。
+- 本轮 manifest.fps_comparison_valid=false；保留 [裁剪计数与限制](../evidence/2026-12-03-ai-cull-8g/manifest.json)、逐阶段计数、JFR小型窗口记录。大JFR/CSV/截图/GC日志保存在 build/ai-perf-live/run-cull-8g（CSV在game/）；不隐瞒无效性能数据。
+- 已把 launcher 默认改为核实的15360MiB，可用物理内存必须至少 heap+2048MiB；仅测试程序，不修改用户启动设置。当前机器31.2GiB，测试结束后一次采样可用17289MiB，略低于17408MiB安全门。15GB对照尚未运行；重新检查可用内存后从新一次性种子世界开始（不得复用缺块读档），不再编译整包。
+- 候选 jar eb43c35eb56f 已构建封存并用于上述隔离运行，正式游戏未部署。源代码修复和绘制正确性有证据，FPS收益仍未证明；四项总体目标继续，不标完成。

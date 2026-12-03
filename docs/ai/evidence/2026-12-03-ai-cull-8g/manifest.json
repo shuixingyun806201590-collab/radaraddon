@@ -1,0 +1,27 @@
+{
+  "mode": "cull-ab",
+  "hulls": 8,
+  "order": [
+    "off-front",
+    "off-back",
+    "on-front",
+    "on-back",
+    "on-front",
+    "on-back",
+    "off-front",
+    "off-back"
+  ],
+  "labels": "n0=off, n1=on, n2=on, n3=off; all eight hulls",
+  "jarSha256": "cdf139710205050a520c34ddadafe7a11aa0a02b50cdc78b5d019df2d6df69ec",
+  "probeSha256": "d08ad6faa6e351367782d31b9be8d5fb62c2297c8630c1823cd68a86bbf474ef",
+  "window": [
+    1280,
+    720
+  ],
+  "sourceCommit": "eb43c35eb",
+  "settings": "unchanged copied settings; same existing fixture world; held hulls",
+  "fixture": "fresh seed-only test world; eight hulls spawned once in same process",
+  "heapMiB": 8192,
+  "fps_comparison_valid": false,
+  "limitation": "severe allocation stalls; heap lower than verified user LatestLaunch.bat -Xmx15360m; use only visual/culling-count verification"
+}

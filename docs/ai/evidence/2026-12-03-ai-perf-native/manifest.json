@@ -17,5 +17,8 @@
     "fixed noon and clear weather"
   ],
   "schematic": "production default-noxes-FOX3.nbt plus vehicle definition; ai_config copied",
-  "blueprintKey": "default-noxes-FOX3"
+  "blueprintKey": "default-noxes-FOX3",
+  "heapMiB": 8192,
+  "laterVerifiedUserHeapMiB": 15360,
+  "limitation": "Hotspot discovery at 8GiB, not a reproduction of the current user 15GiB launch settings"
 }

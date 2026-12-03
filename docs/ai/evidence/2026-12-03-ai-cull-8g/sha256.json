@@ -1,0 +1,7 @@
+{
+  "frame-summary.json": "dd64d6ecd9e76b40203d1dc885aea655759863a088f517b041f732f6ca261f6f",
+  "jfr-summary.json": "2473d2b06431d8a9acfa60f3ab526c5315843711a827d7dbe4d0e7eaa1b7797d",
+  "manifest.json": "44abe7570bee215273785e345cde0e48bed5f1deb073784426cd6b402ad00f48",
+  "probe-events.txt": "3768ba91aa17d325cb73c4259ab020aa72a60580eea3324802e81a3747c813b4",
+  "window-events.jsonl.gz": "c5997b02bab5e283581317657beda42ac76d7bce13f1b8363ae756f6cd10790c"
+}
