@@ -84,7 +84,7 @@ def run(source):
 if __name__=='__main__':
  parser=argparse.ArgumentParser();parser.add_argument('--baseline',action='store_true');args=parser.parse_args()
  source=(ROOT/REL).read_text(encoding='utf-8')
- if args.baseline:source=subprocess.check_output(['git','show','HEAD:'+REL],cwd=ROOT).decode('utf-8')
+ if args.baseline:source=subprocess.check_output(['git','show','cf9c5b88b:'+REL],cwd=ROOT).decode('utf-8')
  result=run(source)
  print(result.stdout+result.stderr,end='')
  if args.baseline:

@@ -651,6 +651,14 @@ public final class CampaignBodies {
     /** Inside the representation lease (radius 3 = fully loaded), with a chunk to spare for its border. */
     static final int SPAWN_READY=2;
     private static void lease(ServerLevel l,CampaignUnit u){
+        // A materializing hull still needs its small spawn area. Once an aircraft is live and carried by
+        // the no-new-chunks physics path, this separate representation lease must not generate a moving
+        // radius-3 area behind AiFarKeep's gate. Release only this purpose, never weapon/collision leases.
+        if(u.live()&&(u.kind==CampaignKind.FIGHTER||u.kind==CampaignKind.BOMBER||u.kind==CampaignKind.HELI)
+                &&VsPhysics.tooFastForChunks(l,u.shipId)){
+            com.yourname.radaraddon.munition.terrain.AmmoChunkLeases.release(l,u.id,com.yourname.radaraddon.munition.terrain.LeasePurpose.REPRESENTATION);
+            return;
+        }
         var cp=new net.minecraft.world.level.ChunkPos(BlockPos.containing(u.pos));
         com.yourname.radaraddon.munition.terrain.AmmoChunkLeases.retain(l,u.id,com.yourname.radaraddon.munition.terrain.LeasePurpose.REPRESENTATION,Set.of(cp.toLong()));
         com.yourname.radaraddon.munition.terrain.AmmoChunkLeases.request(l,u.id,cp,com.yourname.radaraddon.munition.terrain.LeasePurpose.REPRESENTATION,3);

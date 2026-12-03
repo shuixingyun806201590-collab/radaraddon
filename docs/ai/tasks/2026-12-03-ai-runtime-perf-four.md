@@ -63,3 +63,25 @@
 - 只运行对应检查；未重复完整 GPS/武器/飞行包络检查。整包合并构建只在本批代码稳定后进行一次。
 - 当前交接原文件为 10239 bytes，保持所有他人条目不动；本卡登记本轮 owner 和范围。
 - 仍需实际游戏中：2–4/8 架、相同航线/视距的票普查与线程采样；首次/重复刷船时间；xgetl 至少十分钟回收记录；静态壳进入/退出及真人/野生 AI 正常行为。
+
+## 用户追加方向：出生小范围加载，飞行不扩区块；多个 AI 掉客户端 FPS
+- 用户明确：多几个 AI 后本地 FPS 下降、转镜头也卡；先说单人，后补充感觉单人/多人都会。以两种环境都可能发生处理，不再只测服务器 TPS。
+- 配置实读：terrainAhead=true、onSpeed=24、noNewChunksWhileFast=true、noNewChunksSpeed=100；enableShaders=false、shipFaceCulling=true。仅配置状态，尚无本次场景实测。
+- 当前 VsTerrainAhead 扫描所有已加载动态 VS 船，包括 AI；AiFarKeep 在 carries=true 时仍允许加载已存盘区块。它不是“完全不加载”。出生后立即切换独立 AI 飞行区块策略的完整方案尚未完成，不能把改阈值当成完成。
+- 又确认 CampaignBodies.schedule 每秒对非静态 LIVE 单位 lease，而 lease 无高速门；REPRESENTATION 的半径 3 请求可绕过 AiFarKeep 的限制。
+- 已补最小漏口：仅 LIVE 的 FIGHTER/BOMBER/HELI 在 VsPhysics.tooFastForChunks 确认保护有效时 release(..., REPRESENTATION)，其余保持原样。MATERIALIZING 出生阶段、小范围准备、非飞机单位、失去高速保护时回退及武器碰撞租约保留。
+- test_campaign_fast_flight_lease：旧源码反例失败；实际 lease 方法体 25 场景通过，移除 LIVE 判断的变异失败。初次变异误替换了源文件更早处的 if，已限定到真实 lease 方法后重验通过；未放松断言。
+- 新租约改动是第一批编译结束后追加，**源码专项通过，尚未包含在下述 jar**；遵守用户不每次构建，下一批稳定后再合并打包。
+
+### 第一批构建结果
+- f539542e9 两处修复（静态壳假玩家、保护结构引用）：reobfJar --offline / sealCores 通过，9m47s；145 个既有警告。
+- build/libs/early-warning-0.1.7.0.jar：SHA256 7ab4274123082c7318a1a5f635f6e4d86b32bf6138676190fd6f5f8296229fe4；build.properties commit=f539542e9db5，dirty=true。
+- dirty 原因核对：在后来 lease 改动前，AGENTS_HANDOFF 工作副本因本会话恢复方式产生换行标记；文本 git diff 为空。已用 git restore 恢复。保留真实 dirty=true，不改写元数据、不冒充干净交付包。
+- seal f/r/p 均在，CampaignBodiesWork/CampaignRuntimeWork/CampaignCombatWork 不在。日志 build/ai-runtime-perf-build.log。构建会话 12760 已正常退出 0。
+- 未部署、未上传；此 jar 不包含新租约修复，仅作第一批编译证据，不作完整目标交付。
+
+### 客户端 FPS 下一步
+- 已确认旧 SHIPFPS-1 剔面代码存在且配置开启，不能把过去的修复重复算成新收益。
+- 源码候选：AesaArrayGeoRenderer 同时 shouldRenderOffScreen=true、shouldRender=true；部分机载 BER 也不做离屏筛选。船体绘制、Flywheel/部件、客户端更新和 GC 都需实际采样，不能仅凭这些返回值判定主因，也不能直接改成 false 导致船坞坐标误剔。
+- 现有安装版已有 /radar_farmesh trace start、trace start stacks、trace stop，输出逐帧 CSV、渲染阶段、GC、内置服务器耗时；可结合客户端 JFR 看渲染线程、服务端线程和等待。正常帧对照不用 stacks，另一次短采样取栈，避免采样影响帧数结论。
+- 下一次现场：固定位置/视距/设置，1→4→8 个同型 AI，对照看向/背向 AI；分别记录正常帧时与线程栈。没有复现进程时不声称完成 FPS 优化，也不拿服务器吞吐代替客户端体验。
