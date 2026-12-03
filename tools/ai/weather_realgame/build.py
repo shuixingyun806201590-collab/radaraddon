@@ -15,5 +15,6 @@ modId="hsebenchprobe"
 version="1.0"
 displayName="Isolated Weather Acceptance"
 ''')
+ z.writestr('pack.mcmeta','{"pack":{"pack_format":15,"description":"Isolated weather acceptance"}}')
  for f in classes.rglob('*.class'):z.write(f,f.relative_to(classes).as_posix())
 print('Weather probe compiled')

@@ -26,6 +26,7 @@ import static org.lwjgl.opengl.GL33C.*;
 /** Frame-rate cumulus. No world scanning, chunk requests or server simulation. */
 @Mod.EventBusSubscriber(modid = "radaraddon", value = Dist.CLIENT)
 public final class CumulusRenderer {
+ private static final CloudPixelUnpack UNPACK=new CloudPixelUnpack();
     private static final CloudGlState STATE = new CloudGlState();
     private static final Matrix4f INVERSE_PROJECTION = new Matrix4f(), INVERSE_VIEW = new Matrix4f();
     private static final Matrix4f PREVIOUS = new Matrix4f(), CURRENT = new Matrix4f();
@@ -294,7 +295,7 @@ public final class CumulusRenderer {
         WeatherNoise.upload(bytes);
         bytes.flip(); noise = glGenTextures();
         bindTexture(2, GL_TEXTURE_3D, noise);
-        glTexImage3D(GL_TEXTURE_3D, 0, GL_RGBA16F, 32, 32, 32, 0, GL_RGBA, GL_FLOAT, bytes);
+        UNPACK.begin();try{glTexImage3D(GL_TEXTURE_3D, 0, GL_RGBA16F, 32, 32, 32, 0, GL_RGBA, GL_FLOAT, bytes);}finally{UNPACK.restore();}
         glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
         glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
         glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_WRAP_S, GL_REPEAT);
@@ -308,7 +309,7 @@ public final class CumulusRenderer {
         if (data.length != 128 * 128 * 128 * 4) throw new java.io.IOException("Invalid cloud shape volume");
         ByteBuffer field = BufferUtils.createByteBuffer(data.length).put(data);
         field.flip(); shape = glGenTextures(); bindTexture(5, GL_TEXTURE_3D, shape);
-        glTexImage3D(GL_TEXTURE_3D, 0, GL_RGBA8, 128, 128, 128, 0, GL_RGBA, GL_UNSIGNED_BYTE, field);
+        UNPACK.begin();try{glTexImage3D(GL_TEXTURE_3D, 0, GL_RGBA8, 128, 128, 128, 0, GL_RGBA, GL_UNSIGNED_BYTE, field);}finally{UNPACK.restore();}
         glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
         glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
         glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_WRAP_S, GL_REPEAT);
@@ -319,7 +320,7 @@ public final class CumulusRenderer {
     private static int texture(int format, int components, int w, int h, int filter) {
         int id = glGenTextures();
         bindTexture(0, GL_TEXTURE_2D, id);
-        glTexImage2D(GL_TEXTURE_2D, 0, format, w, h, 0, components, GL_FLOAT, (ByteBuffer) null);
+        UNPACK.begin();try{glTexImage2D(GL_TEXTURE_2D, 0, format, w, h, 0, components, GL_FLOAT, (ByteBuffer) null);}finally{UNPACK.restore();}
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, filter);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, filter);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);

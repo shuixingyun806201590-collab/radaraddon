@@ -9,6 +9,7 @@ import static org.lwjgl.opengl.GL43C.*;
 
 /** On-demand camera-ray prefixes for transparent effects, never a mean-depth cloud mask. */
 public final class CloudPrefixVolume {
+ private static final CloudPixelUnpack UNPACK=new CloudPixelUnpack();
     private static final int SLICES = 64;
     private static final Matrix4f inverseProjection = new Matrix4f();
     private static CloudProgram program;
@@ -32,7 +33,7 @@ public final class CloudPrefixVolume {
         glBindTexture(GL_TEXTURE_2D, texture);
         if (width != w || height != h) {
             width = w; height = h;
-            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, width, height * SLICES, 0, GL_RGBA, GL_FLOAT, (ByteBuffer)null);
+            UNPACK.begin();try{glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, width, height * SLICES, 0, GL_RGBA, GL_FLOAT, (ByteBuffer)null);}finally{UNPACK.restore();}
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);

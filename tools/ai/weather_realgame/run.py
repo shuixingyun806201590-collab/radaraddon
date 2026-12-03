@@ -73,6 +73,7 @@ def worker(args,run):
     staged=sorted((INSTALL/'mods').glob('*.jar'))
     names=[]
     for src in staged:
+        if src.name=='[简单登录] SimpleLogin-1.20.1-1.0.2-all.jar':continue # Offline disposable world only; production mod untouched.
         if src.name.lower().startswith('early-warning-') or 'hse-bench-probe' in src.name.lower():continue
         immutable(src,mods/src.name);names.append(src.name)
     assert len(names)>50

@@ -41,5 +41,5 @@ public final class WeatherBench {
   }catch(Throwable ex){log("FRAME_ERROR "+ex);finished=true;}
  }
  static boolean saved;
- @SubscribeEvent public static void client(TickEvent.ClientTickEvent e){if(e.phase!=TickEvent.Phase.END||!finished||saved)return;saved=true;try{Files.writeString(OUT.resolve("session.txt"),"result=SMOKE_FINISHED\n");}catch(Exception ex){throw new RuntimeException(ex);}Minecraft.m_91087_().m_91395_();}
+ @SubscribeEvent public static void client(TickEvent.ClientTickEvent e){if(e.phase!=TickEvent.Phase.END)return;if(Files.exists(OUT.resolve("stop.request")))finished=true;if(!finished||saved)return;saved=true;try{Files.writeString(OUT.resolve("session.txt"),"result=SMOKE_FINISHED\n");}catch(Exception ex){throw new RuntimeException(ex);}Minecraft.m_91087_().m_91395_();}
 }

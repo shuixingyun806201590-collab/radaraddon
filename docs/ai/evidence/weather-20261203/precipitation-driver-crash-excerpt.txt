@@ -1,0 +1,38 @@
+Current thread (0x000001dd2b3c4910):  JavaThread "Render thread"        [_thread_in_native, id=48552, stack(0x000000750d500000,0x000000750d600000) (1024K)]
+
+Stack: [0x000000750d500000,0x000000750d600000],  sp=0x000000750d5fcad8,  free space=1010k
+Native frames: (J=compiled Java code, j=interpreted, Vv=VM code, C=native code)
+C  [nvoglv64.dll+0xb77610]
+
+Java frames: (J=compiled Java code, j=interpreted, Vv=VM code)
+J 32065  org.lwjgl.opengl.GL11C.nglTexSubImage2D(IIIIIIIIJ)V org.lwjgl.opengl@3.3.1+7 (0 bytes) @ 0x000001dd3fd1474d [0x000001dd3fd146c0+0x000000000000008d]
+j  org.lwjgl.opengl.GL11C.glTexSubImage2D(IIIIIIIILjava/nio/FloatBuffer;)V+17 org.lwjgl.opengl@3.3.1+7
+j  com.yourname.radaraddon.dhground.client.cloud.RegionalPrecipitationRenderer.draw(Lorg/joml/Matrix4f;Lorg/joml/Matrix4f;Lnet/minecraft/world/phys/Vec3;JDII)V+82 radaraddon@0.1.7.0
+j  com.yourname.radaraddon.dhground.client.cloud.CumulusRenderer.render(Lnet/minecraftforge/client/event/RenderLevelStageEvent;)V+1250 radaraddon@0.1.7.0
+j  com.yourname.radaraddon.dhground.client.cloud.__CumulusRenderer_render_RenderLevelStageEvent.invoke(Lnet/minecraftforge/eventbus/api/Event;)V+5 radaraddon@0.1.7.0
+J 37243 c2 net.minecraftforge.eventbus.ASMEventHandler.invoke(Lnet/minecraftforge/eventbus/api/Event;)V net.minecraftforge.eventbus (67 bytes) @ 0x000001dd41b6e86c [0x000001dd41b6e7c0+0x00000000000000ac]
+J 56452 c2 net.minecraftforge.eventbus.EventBus.post(Lnet/minecraftforge/eventbus/api/Event;)Z net.minecraftforge.eventbus (11 bytes) @ 0x000001dd426ccfc8 [0x000001dd426cce20+0x00000000000001a8]
+j  net.minecraftforge.client.ForgeHooksClient.dispatchRenderStage(Lnet/minecraftforge/client/event/RenderLevelStageEvent$Stage;Lnet/minecraft/client/renderer/LevelRenderer;Lcom/mojang/blaze3d/vertex/PoseStack;Lorg/joml/Matrix4f;ILnet/minecraft/client/Camera;Lnet/minecraft/client/renderer/culling/Frustum;)V+48 forge@47.3.32
+j  net.minecraft.client.renderer.GameRenderer.m_109089_(FJLcom/mojang/blaze3d/vertex/PoseStack;)V+888 minecraft@1.20.1
+j  net.minecraft.client.renderer.GameRenderer.m_109093_(FJZ)V+278 minecraft@1.20.1
+J 62401 c1 net.minecraft.client.Minecraft.m_91383_(Z)V minecraft@1.20.1 (1304 bytes) @ 0x000001dd31e31a5c [0x000001dd31e2e9a0+0x00000000000030bc]
+j  net.minecraft.client.Minecraft.m_91374_()V+138 minecraft@1.20.1
+j  net.minecraft.client.main.Main.main([Ljava/lang/String;)V+1579 minecraft@1.20.1
+j  java.lang.invoke.LambdaForm$DMH+0x00000000800c1400.invokeStatic(Ljava/lang/Object;Ljava/lang/Object;)V+10 java.base@21.0.7
+j  java.lang.invoke.LambdaForm$MH+0x000000008049c800.invoke(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;+33 java.base@21.0.7
+J 9530 c1 jdk.internal.reflect.DirectMethodHandleAccessor.invoke(Ljava/lang/Object;[Ljava/lang/Object;)Ljava/lang/Object; java.base@21.0.7 (92 bytes) @ 0x000001dd303e7a6c [0x000001dd303e64a0+0x00000000000015cc]
+J 9554 c1 java.lang.reflect.Method.invoke(Ljava/lang/Object;[Ljava/lang/Object;)Ljava/lang/Object; java.base@21.0.7 (108 bytes) @ 0x000001dd3033de54 [0x000001dd3033d940+0x0000000000000514]
+j  net.minecraftforge.fml.loading.targets.CommonLaunchHandler.runTarget(Ljava/lang/String;[Ljava/lang/String;Ljava/lang/ModuleLayer;)V+39 fmlloader@1.20.1-47.3.32
+j  net.minecraftforge.fml.loading.targets.CommonLaunchHandler.clientService([Ljava/lang/String;Ljava/lang/ModuleLayer;)V+5 fmlloader@1.20.1-47.3.32
+j  net.minecraftforge.fml.loading.targets.CommonClientLaunchHandler.lambda$makeService$0([Ljava/lang/String;Ljava/lang/ModuleLayer;)V+3 fmlloader@1.20.1-47.3.32
+j  net.minecraftforge.fml.loading.targets.CommonClientLaunchHandler$$Lambda+0x00000000807093e8.run()V+12 fmlloader@1.20.1-47.3.32
+j  cpw.mods.modlauncher.LaunchServiceHandlerDecorator.launch([Ljava/lang/String;Ljava/lang/ModuleLayer;)V+11 cpw.mods.modlauncher@10.0.9
+j  cpw.mods.modlauncher.LaunchServiceHandler.launch(Ljava/lang/String;[Ljava/lang/String;Ljava/lang/ModuleLayer;Lcpw/mods/modlauncher/TransformingClassLoader;Lcpw/mods/modlauncher/LaunchPluginHandler;)V+58 cpw.mods.modlauncher@10.0.9
+j  cpw.mods.modlauncher.LaunchServiceHandler.launch(Lcpw/mods/modlauncher/ArgumentHandler;Ljava/lang/ModuleLayer;Lcpw/mods/modlauncher/TransformingClassLoader;Lcpw/mods/modlauncher/LaunchPluginHandler;)V+21 cpw.mods.modlauncher@10.0.9
+j  cpw.mods.modlauncher.Launcher.run([Ljava/lang/String;)V+307 cpw.mods.modlauncher@10.0.9
+j  cpw.mods.modlauncher.Launcher.main([Ljava/lang/String;)V+78 cpw.mods.modlauncher@10.0.9
+j  cpw.mods.modlauncher.BootstrapLaunchConsumer.accept([Ljava/lang/String;)V+1 cpw.mods.modlauncher@10.0.9
+j  cpw.mods.modlauncher.BootstrapLaunchConsumer.accept(Ljava/lang/Object;)V+5 cpw.mods.modlauncher@10.0.9
+j  cpw.mods.bootstraplauncher.BootstrapLauncher.main([Ljava/lang/String;)V+515 cpw.mods.bootstraplauncher@1.1.2
+v  ~StubRoutines::call_stub 0x000001dd3f3b10d9
+

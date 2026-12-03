@@ -8,7 +8,7 @@ public final class WeatherTimeline {
     private volatile WeatherImpulse[] published=EMPTY;
     private int size;
     private long nextId=1;
-    public int size(){return size;}
+    public int size(){return published.length;}
     public WeatherImpulse get(int index){if(index<0||index>=size)throw new IndexOutOfBoundsException(index);return entries[index];}
     public void clear(){java.util.Arrays.fill(entries,null);size=0;published=EMPTY;}
     public void expire(long tick){

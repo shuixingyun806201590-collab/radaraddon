@@ -110,3 +110,13 @@ volume.glsl 的weatherAt已经是随风的区域噪声，但Java没有共同采�
 
 
 第五阶段整包结果：`reobfJar --offline` 与 `sealCores` 成功（3m35s）；候选提交 `2cd0274c54dd`，dirty=false，SHA-256 `8c5045aa8bd4f8b731ce65b1659dc3abc914c9c2d2735a9d0c5e2fd51bba21c7`。CRC、三个封存数据与Work.class移除通过。隔离天气世界已启动，实际海猴当前为13区块/DH64，测试使用当前配置，没有改变用户设置。实机结果待回收，不能部署结案。
+
+
+### 首轮实机发现与修正
+
+- 台架前两次停在SimpleLogin初始提示/探针缺失pack.mcmeta警告页，均通过探针正常退出，没有进入世界，不算通过；仅隔离副本排除SimpleLogin，正式客户端未动。补齐探针pack.mcmeta和文件式正常退出请求。
+- 第三次实际进入世界，Forge47.3.32成功应用天气路径，NVIDIA GL4.6云初始化，服务器选中雷暴区(-16500,160,19500)。未完成照片/核爆前，在`RegionalPrecipitationRenderer.draw -> glTexSubImage2D`出现`nvoglv64.dll`访问越界，候选8C5045AA判失败，不能部署。
+- 发现明确缺陷：直接上传4KiB雨列FloatBuffer却未隔离全局UNPACK行宽/偏移/PBO。Minecraft图集等上传可留下非默认状态，驱动会按错误跨度读内存。崩溃日志没有事先捕获这些GL值，不能宣称已测得当时的具体值；修复及复跑用于验证该解释。
+- 新CloudPixelUnpack在上传前保存并清空行宽/图像高/各级跳过、字节交换、位序及PBO，上传后finally恢复。雨列、天气噪声/云形及云图集分配均覆盖，固定复用状态数组，正常渲染不为每帧创建guard对象。事件size读取使用已发布数组长度。
+- 实际RTX5060 Laptop / 驱动591.86独立GL检查3106项通过：污染上述状态、PBO绑定、重复上传、异常退出时完整恢复、逐个Float数据回读一致。3793事件/协议检查继续通过。这里只验证上传机制，不是Minecraft场景/帧率验收；待封存重建及同场景重跑。
+- 技术依据：https://wikis.khronos.org/opengl/GLAPI/glPixelStore 和 https://wikis.khronos.org/opengl/GLAPI/glTexSubImage2D 。
