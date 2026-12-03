@@ -1,0 +1,448 @@
+{
+  "schema_version": 2,
+  "status": "FORMAL_REMOTE_REVIEW_COMPLETE",
+  "reviewer": "/root/r4_colour_tests",
+  "production_author": "/root/r4_alloc_audit",
+  "independence": {
+    "production_author": false,
+    "probe_author": true,
+    "probe_independently_reviewed_by": "/root/r4_alloc_audit",
+    "note": "Reviewer did not author either production class. Reviewer authored the frozen CPU probe, which was separately reviewed by the production author and root. This formal production review independently retrieved fixed GitHub files and actually reran the complete probe from a new directory."
+  },
+  "repository": "shuixingyun806201590-collab/radaraddon",
+  "baseline": {
+    "branch": "integrate-20261014",
+    "commit": "e52c57610489900b770c9147ffafee49d3c2769d"
+  },
+  "production_scope": [
+    "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundMeshColours.java",
+    "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundColourScratch.java"
+  ],
+  "source_verdict": "NO_SOURCE_BLOCKER_FOUND_WITHIN_REVIEWED_SCOPE",
+  "formal_remote_gate": {
+    "status": "PASS_FOR_FIXED_HEAD_AND_IDENTICAL_PREVIEW_TREE",
+    "head": "1c87e5fc4f0c6d9a1cdbffdd9a4a9622451a2fe7",
+    "source_commit": "f5d2df67b35a0a5b705df02aaa854e97b2b42f4b",
+    "merge_base": "e52c57610489900b770c9147ffafee49d3c2769d",
+    "ahead_by": 2,
+    "behind_by": 0,
+    "changed_paths": 53,
+    "production_paths": [
+      "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundColourScratch.java",
+      "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundMeshColours.java"
+    ],
+    "remote_files_downloaded_and_blob_verified": 36,
+    "source_and_probe_match_frozen_hashes": true,
+    "unchanged_actual_helpers_match_baseline": true,
+    "preview_commit": "230a7d8f501e845c9a82e35e78df7752f6244bc2",
+    "preview_tree_sha_reported_by_root": "9e3fc308eade30a18f68e4032e6632eae3124434",
+    "preview_zero_file_diff_independently_retrieved": true,
+    "merge_tree_test_coverage": "The exact review HEAD and first preview tree have zero file differences. The fresh HEAD regression therefore covers that exact source/probe merge tree.",
+    "final_preview_recheck": "Root will recheck final head, doc-only follow-up changes, preview and merged tree immediately before/after merge. New production/probe bytes invalidate this fixed-head approval."
+  },
+  "findings": [],
+  "source_checks": [
+    {
+      "id": "complete-diff",
+      "status": "PASS_SOURCE_REVIEW",
+      "evidence": [
+        "DhGroundMeshColours.java:223-266",
+        "DhGroundMeshColours.java:278-368",
+        "DhGroundColourScratch.java:1-22"
+      ],
+      "conclusion": "Only temporary-array storage and depthKnown delegation changed. The entire depth filling/median algorithm, pixel colour/shade/depth-alpha computation, constants, iteration order, output layout and GPU upload methods are preserved."
+    },
+    {
+      "id": "full-overwrite",
+      "status": "PASS_SOURCE_REVIEW",
+      "evidence": [
+        "DhGroundMeshColours.java:289-295",
+        "DhGroundMeshColours.java:300-309"
+      ],
+      "conclusion": "All SIDE*SIDE depth, bedDepth, and isWater positions are assigned on each complete call before consumption. A prior failed call cannot provide unassigned values to the next valid complete call."
+    },
+    {
+      "id": "near-prefix",
+      "status": "PASS_SOURCE_REVIEW",
+      "evidence": [
+        "DhGroundMeshColours.java:235-254"
+      ],
+      "conclusion": "For each search radius n starts at zero, only positive original known depths are written to near[0,n), sorting uses [0,n), and the median read is guarded by n>0. Filled negative depths are not reused as neighbours. A stale suffix is never consumed."
+    },
+    {
+      "id": "four-argument-compatibility",
+      "status": "PASS_SOURCE_REVIEW",
+      "evidence": [
+        "DhGroundMeshColours.java:223-227"
+      ],
+      "conclusion": "The original package-visible four-argument depthKnown allocates new double[side*side] and delegates to an identical loop body. Its arbitrary valid side behaviour is preserved; only pixels calls the private five-argument path."
+    },
+    {
+      "id": "scratch-isolation-and-retention",
+      "status": "PASS_SOURCE_REVIEW",
+      "evidence": [
+        "DhGroundColourScratch.java:9-21",
+        "DhGroundMesh.java:497",
+        "DhGroundMesh.java:536-542",
+        "DhGroundMesh.java:2610-2617"
+      ],
+      "conclusion": "ThreadLocal.withInitial creates one fixed holder per calling thread, containing only three double[1024] and one boolean[1024]. No tile, registry, biome, world, output, GPU object or cache map is retained. Primitive payload is 25600 bytes per caller, excluding headers; the current shared colour pool has 1-3 workers. It is not a global three-instance guarantee."
+    },
+    {
+      "id": "current-callgraph-not-reentrant",
+      "status": "PASS_SOURCE_REVIEW_WITH_STATED_PRECONDITION",
+      "evidence": [
+        "DhGroundMesh.java:542-555",
+        "DhGroundMesh.java:2590-2599",
+        "DhGroundMeshColours.java:181-183",
+        "DhGroundLook.java:34-73"
+      ],
+      "conclusion": "Both reviewed production dispatch paths submit non-recursive jobs to the same colour pool. The concrete LOOKS map is a ConcurrentHashMap and its mapping callback is DhGroundLook.of, which has no path to pixels in the reviewed actual helper graph. The in-class legacy put wrapper calls pixels synchronously but does not recurse; current external put callers use the int[] overload. TLS reuse assumes no future synchronous re-entry into pixels on the same thread."
+    },
+    {
+      "id": "output-ownership",
+      "status": "PASS_SOURCE_REVIEW",
+      "evidence": [
+        "DhGroundMeshColours.java:278-280",
+        "DhGroundMeshColours.java:368",
+        "DhGroundMesh.java:549-555",
+        "DhGroundMesh.java:609-652",
+        "DhGroundMesh.java:2594-2606",
+        "DhGroundMeshTruth.java:297-326",
+        "DhGroundMeshBlend.java:11-23"
+      ],
+      "conclusion": "Every successful pixels call still returns a fresh int[2048]. Only this output, never scratch, crosses COLOURED/TO_PUT or RECOLOURED and can remain held by DhGroundMeshBlend.to across frames. Worker reuse therefore cannot mutate a queued or blending prior result."
+    },
+    {
+      "id": "queue-publication",
+      "status": "PASS_SOURCE_REVIEW",
+      "evidence": [
+        "DhGroundCountedQueue.java:11-23",
+        "DhGroundMeshTruth.java:58",
+        "DhGroundMesh.java:549-556",
+        "DhGroundMeshTruth.java:297-301"
+      ],
+      "conclusion": "COLOURED wraps ConcurrentLinkedQueue; RECOLOURED is ConcurrentLinkedQueue. Existing completion/generation/null-result checks and all queue publication/consumption code are unchanged."
+    },
+    {
+      "id": "failure-and-world-change",
+      "status": "PASS_SOURCE_REVIEW",
+      "evidence": [
+        "DhGroundMesh.java:550-555",
+        "DhGroundMesh.java:2595-2600",
+        "DhGroundMesh.java:2290-2350",
+        "DhGroundMeshTruth.java:333-339"
+      ],
+      "conclusion": "No new catch, exception swallowing, callback, I/O, blocking operation or world retention was introduced. Existing failure results and generation cancellation remain. Primitive scratch can survive world changes with persistent worker threads without retaining a world; complete overwrite/prefix discipline prevents cross-world value contamination."
+    },
+    {
+      "id": "scope-and-project-type-rule",
+      "status": "PASS_SOURCE_REVIEW",
+      "evidence": [
+        "DhGroundColourScratch.java:9",
+        "production.diff"
+      ],
+      "conclusion": "The holder is a top-level package-private final class. No network/protocol/registry/NBT/save/physics/ship-coordinate, HUD, shader, configuration, GC setting, LOD or server-generation change appears in the reviewed production diff."
+    }
+  ],
+  "tk023": {
+    "general_invariants": [
+      {
+        "ids": [
+          1,
+          2,
+          3,
+          4,
+          8,
+          10
+        ],
+        "status": "UNAFFECTED_BY_DIFF",
+        "reason": "No DH API/dependency/config/database/handle/watchdog access changed and no new external access was added."
+      },
+      {
+        "ids": [
+          5,
+          6,
+          7
+        ],
+        "status": "PRESERVED_BY_DIFF",
+        "reason": "Client remains responsible for colour; server height, generation, quota, channel and void handling are unchanged. Actual height helpers are byte-identical and NONE fixtures retain the same output."
+      },
+      {
+        "ids": [
+          9
+        ],
+        "status": "PRESERVED_BY_DIFF",
+        "reason": "World generation cancellation and removal/queue clearing code are unchanged; new retained fields are primitive arrays only."
+      }
+    ],
+    "farmesh_invariants": [
+      {
+        "id": 1,
+        "status": "PRESERVED_BY_DIFF",
+        "reason": "No tile request, retirement, upload/draw coverage or parent/child replacement transition changed."
+      },
+      {
+        "id": 2,
+        "status": "PRESERVED_BY_DIFF_AND_OUTPUT_OWNERSHIP",
+        "reason": "Atlas slot ownership, UVs and release methods are unchanged. Queued pixel outputs remain independently owned arrays."
+      },
+      {
+        "id": 3,
+        "status": "PRESERVED_BY_FULL_PIXEL_EQUALITY",
+        "reason": "water/waterFace, geometry, real bed heights, shore treatment and depthAlpha algorithms remain unchanged."
+      },
+      {
+        "id": 4,
+        "status": "PRESERVED_BY_ACTUAL_HELPER_EQUIVALENCE",
+        "reason": "Colour sampling continues through the exact unchanged DhGroundColours.height/DhGroundMeshMath geometry helpers."
+      },
+      {
+        "id": 5,
+        "status": "UNAFFECTED_BY_DIFF",
+        "reason": "No column cache or generator tree edits."
+      },
+      {
+        "id": 6,
+        "status": "UNAFFECTED_BY_DIFF",
+        "reason": "No vertex placement, LOD transition, shader light floor or fog near-plane edits."
+      },
+      {
+        "id": 7,
+        "status": "UNAFFECTED_BY_DIFF",
+        "reason": "No camera/velocity trust validation edits."
+      }
+    ]
+  },
+  "acceptance_mapping": [
+    {
+      "number": 1,
+      "item": "Actual production classes/helpers compile with explicit boundary stubs",
+      "status": "PASS",
+      "scope": "9 complete original classes plus candidate scratch, fresh remote files; Java 17 source/bytecode only. Full Forge and Java 17 API are excluded.",
+      "evidence": "colour-remote-results.json: compiled; raw compile commands/warnings in colour-remote-results.log"
+    },
+    {
+      "number": 2,
+      "item": "Complete 2048-pixel exact baseline/candidate equivalence",
+      "status": "PASS",
+      "evidence": "352 serial cases; 3468936-byte full output/depth/counter equality, SHA256 f1b3a246ff59d3d71c51148aaf970f3cc961a1d45e3ed2203bf111dd78d9904b"
+    },
+    {
+      "number": 3,
+      "item": "Different tiles, retained outputs, three threads, exceptions",
+      "status": "PASS",
+      "evidence": "288 synchronized worker calls, 640 delayed output checks, 12 exception recoveries; no output alias or scratch contamination"
+    },
+    {
+      "number": 4,
+      "item": "Four-argument depth helper and bounded primitive-only scratch",
+      "status": "PASS",
+      "evidence": "82 cases including side33/64, original side/tail/mask behaviour; source and reflection field/identity checks"
+    },
+    {
+      "number": 5,
+      "item": "Real warm allocation reduction, old negative control, full cost limits",
+      "status": "PASS",
+      "evidence": "Fresh ThreadMXBean measurement: 24 batches per version, all old batches fail 32768B budget, all new pass; each profile median saves25664B. Full method timing and limits retained."
+    },
+    {
+      "number": 6,
+      "item": "JDK21 JFR settings and actual fixture/reader validation",
+      "status": "PASS",
+      "verification_mode": "Existing independent non-author subreview confirmed from fixed remote evidence; not newly executed by this production reviewer.",
+      "evidence": "Remote root-memory-review.json status PASS_LOCAL_FIXTURE_AND_READER plus root-memory-verification.txt; root freshly recorded/read JDK21 fixture, reproduced10 exports, missing event data remains NA. Actual Windows/game capture remains NOT_RUN."
+    },
+    {
+      "number": 7,
+      "item": "Independent remote review, logs/hashes, GitHub readback, baseline/scope/merge tree",
+      "status": "PASS",
+      "scope": "Fixed review HEAD B and first exact merge preview; final doc-only follow-up/merge recheck remains root responsibility.",
+      "evidence": "colour-remote-receipt.json: 36 blobs; e52 merge-base;53 changed paths;exactly2 production files;A-to-B docs only;B-to-preview zero changed files;fresh independent probe exit0"
+    },
+    {
+      "number": 8,
+      "item": "Full Forge reobf/seal, deployment, repeated real route and visuals",
+      "status": "NOT_RUN",
+      "evidence": "Full Windows Forge and actual game environment unavailable; no formal instance modification or FPS claim made."
+    }
+  ],
+  "measurement_limits": [
+    "Measured 25664 B/call reduction includes four array headers; theoretical payload reduction is 25600 B/call.",
+    "These fixture complete-method allocations fall approximately 50%; remaining allocations still exist.",
+    "Full-method timing distributions overlap and vary by scenario. No CPU/FPS/1%low/p99/long-frame fix conclusion.",
+    "No measured real pixels call rate, total process allocation share, largest retainer, or proof this code caused the 52/55/177ms events.",
+    "Scratch is non-reentrant by current audited production callgraph; future same-thread recursive calls require a new lifetime/lease design."
+  ],
+  "not_run": [
+    "Full Forge reobfJar/sealCores build",
+    "Java 17 API surface (--release 17 unavailable; source/target 17 and class major61 checked)",
+    "GPU texture upload/render/visual comparison",
+    "Formal game deployment",
+    "Repeated real-game route/FPS/low/p99/>50ms validation"
+  ],
+  "prior_probe_report": "/workspace/scratch/76929706c1a5/r4-colour-results.json",
+  "prior_probe_report_sha256": "f599d34a98bc36ea480f6daf8ae1e8e0ad3af1a53059bc86a6745ac33b9f528c",
+  "probe_review": "/workspace/scratch/76929706c1a5/r4-evidence/alloc-audit/probe-review.json",
+  "reviewed_production_sha256": {
+    "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundMeshColours.java": "5f4d99189d8b0bfb5aba395a0df73fb8193ca7f02a13a5e2c49f9a438bf696d3",
+    "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundColourScratch.java": "3fe66be1f53f77b11ecb94cdfb912a7dca12c90c9fd52d60ec65aca6f9cae302"
+  },
+  "reviewed_support_sha256": {
+    "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundMesh.java": "ff0b551ce1c16af20fd6ab8e7fddab39c727dfae8a4b9ac823e87c437f5eba45",
+    "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundMeshTruth.java": "9e416af5f9d5457d20dac8c83b2a25f9737e0ec576c3d1fb117d0f991314df0d",
+    "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundLook.java": "ffd38aa138204b9af15693b1d866927876f7cc1d733ca855277013c3ae9d85c2",
+    "工作经验/tech/TK-023-distant-horizons.md": "2d521a9e756f0243be9d154b91525da3848217df6e4f48989c304aeb90918bc5",
+    "docs/ai/REVIEW.md": "4232410c1240a7ec22c854bf9e1099036fa2134b70803b7c7483d6c1f94816b7"
+  },
+  "review_head": "1c87e5fc4f0c6d9a1cdbffdd9a4a9622451a2fe7",
+  "source_commit": "f5d2df67b35a0a5b705df02aaa854e97b2b42f4b",
+  "verdict": "APPROVE_AUTHORIZED_SOURCE_MERGE_WITH_EXPLICIT_NOT_RUN_LIMITS",
+  "approve_source_merge": true,
+  "independent_run": {
+    "status": "PASS",
+    "exit_code": 0,
+    "directory": "/workspace/scratch/76929706c1a5/r4-evidence/colour-remote-review",
+    "command": "python3 -B tools/ai/farmesh_colour_regression/run.py --baseline-root /workspace/scratch/76929706c1a5/r4-evidence/colour-remote-review/baseline --candidate-root /workspace/scratch/76929706c1a5/r4-evidence/colour-remote-review/candidate --work-dir /workspace/scratch/76929706c1a5/r4-evidence/colour-remote-review/runtime --output /workspace/scratch/76929706c1a5/r4-evidence/colour-remote-results.json --source-target-17",
+    "functional": {
+      "pass": true,
+      "results": {
+        "baseline": {
+          "kind": "functional",
+          "serial_cases": 352,
+          "thread_calls": 288,
+          "pixel_comparisons": 2056192,
+          "retained_output_checks": 640,
+          "exception_recoveries": 12,
+          "depth_cases": 82,
+          "checks": 2240
+        },
+        "candidate": {
+          "kind": "functional",
+          "serial_cases": 352,
+          "thread_calls": 288,
+          "pixel_comparisons": 2056192,
+          "retained_output_checks": 640,
+          "exception_recoveries": 12,
+          "depth_cases": 82,
+          "checks": 7516
+        }
+      },
+      "exact_output_bytes": 3468936,
+      "exact_output_sha256": "f1b3a246ff59d3d71c51148aaf970f3cc961a1d45e3ed2203bf111dd78d9904b",
+      "comparison": "all serial output ints, recovery output ints, depth raw doubles, and atomic depth counters; workers checked against serial full arrays"
+    },
+    "allocation_summary": {
+      "land": {
+        "baseline_bytes_per_call": 51168.0,
+        "candidate_bytes_per_call": 25504.0,
+        "actual_bytes_saved_per_call": 25664.0,
+        "saved_percent": 50.15634771732332,
+        "baseline_ns_per_call_median": 742455.2383000001,
+        "candidate_ns_per_call_median": 821490.4375,
+        "baseline_ns_per_call_range": [
+          664217.5156,
+          889124.7695
+        ],
+        "candidate_ns_per_call_range": [
+          715352.457,
+          976134.9688
+        ]
+      },
+      "known_water": {
+        "baseline_bytes_per_call": 51248.0,
+        "candidate_bytes_per_call": 25584.0,
+        "actual_bytes_saved_per_call": 25664.0,
+        "saved_percent": 50.07805182641274,
+        "baseline_ns_per_call_median": 610248.58595,
+        "candidate_ns_per_call_median": 559420.7715,
+        "baseline_ns_per_call_range": [
+          569715.25,
+          675735.0742
+        ],
+        "candidate_ns_per_call_range": [
+          523375.043,
+          736336.7734
+        ]
+      },
+      "unknown_water": {
+        "baseline_bytes_per_call": 51200.0,
+        "candidate_bytes_per_call": 25536.0,
+        "actual_bytes_saved_per_call": 25664.0,
+        "saved_percent": 50.125,
+        "baseline_ns_per_call_median": 4676034.3926,
+        "candidate_ns_per_call_median": 4555324.587850001,
+        "baseline_ns_per_call_range": [
+          4432312.7227,
+          4860636.7734
+        ],
+        "candidate_ns_per_call_range": [
+          4423331.5625,
+          4743945.957
+        ]
+      },
+      "coarse_art": {
+        "baseline_bytes_per_call": 51424.0,
+        "candidate_bytes_per_call": 25760.0,
+        "actual_bytes_saved_per_call": 25664.0,
+        "saved_percent": 49.90665836963286,
+        "baseline_ns_per_call_median": 3812832.4316499997,
+        "candidate_ns_per_call_median": 3603314.8866999997,
+        "baseline_ns_per_call_range": [
+          3585123.7969,
+          4111394.4492
+        ],
+        "candidate_ns_per_call_range": [
+          3539884.2109,
+          3855015.5703
+        ]
+      }
+    },
+    "budget_bytes_per_call": 32768,
+    "all_old_batches_reject_new_budget": true,
+    "all_candidate_batches_meet_budget": true,
+    "all_24_measured_checksums_match": true,
+    "compiler_flags": [
+      "-source",
+      "17",
+      "-target",
+      "17"
+    ],
+    "classfile_major": 61,
+    "java17_api_surface": "NOT_RUN",
+    "observed_cpu_fps_conclusion": "No CPU/FPS/low/p99 or long-frame fix is established. Complete-method times are retained as synthetic executor diagnostics only."
+  },
+  "project_wide_workspace_check": {
+    "status": "FAIL_IN_EXISTING_PARTIAL_WORKSPACE",
+    "freshly_executed_by_this_reviewer": false,
+    "evidence": "Fixed remote task card and archived root check record exit1 for pre-existing/missing checkout links, guard scripts/DH jar, and baseline handoff over10KiB. This is not recorded as PASS. Root separately checked new document links; no new production blocker identified."
+  },
+  "ci": {
+    "status": "NO_CI_PASS_CLAIM",
+    "note": "Root reported zero status contexts/check-runs. A clean merge preview is not CI validation."
+  },
+  "evidence_files": {
+    "colour-remote-receipt.json": {
+      "path": "/workspace/scratch/76929706c1a5/r4-evidence/colour-remote-receipt.json",
+      "sha256": "d7b710b14b7ba73e82b721af786b45300222a200b5b39f0c9be94dc4fe285353",
+      "bytes": 36898
+    },
+    "colour-remote-results.json": {
+      "path": "/workspace/scratch/76929706c1a5/r4-evidence/colour-remote-results.json",
+      "sha256": "81ed66ca8d915cb9df472fe980ae154b10afed9f7addd3afd6b77dc1805f6f54",
+      "bytes": 25447
+    },
+    "colour-remote-results.log": {
+      "path": "/workspace/scratch/76929706c1a5/r4-evidence/colour-remote-results.log",
+      "sha256": "806e9e064ed674562a2eba17efb1b682b64f30aa8e6ae1f31139609425c6b27f",
+      "bytes": 18986
+    },
+    "colour-remote-production.diff": {
+      "path": "/workspace/scratch/76929706c1a5/r4-evidence/colour-remote-production.diff",
+      "sha256": "2fdee33367ddcb3bf46e3c2afdbe8977cd29bf4f9c40f6d8173e339a0a86bf5d",
+      "bytes": 2181
+    }
+  },
+  "no_new_source_findings": true,
+  "merge_conclusion_zh": "可在用户既有授权下合并本次源码；审查批准范围为固定生产/探针字节及已验证的相同合并树。整包构建、正式部署、Java17 API、GPU与实机收益均继续NOT_RUN，不得称低帧或177ms长帧已解决。"
+}

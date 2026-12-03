@@ -1,6 +1,6 @@
 # 普通游玩 R4：颜色临时数组复用与分配取证
 
-- 状态：源码/工具已推，本地分项通过，待远端非作者审查与合线；未部署，未宣称低帧或 177ms 长帧已经解决。
+- 状态：源码/工具已推，远端非作者审查通过，待最终合并核验；未部署，未宣称低帧或 177ms 长帧已经解决。
 - 用户目标：普通游玩卡顿继续优化；先前“你做的直接合线就行”授权继续有效。本次输入为最新实机复测截图，已读取其原始报告和压缩日志。
 - 固定生产基线：`integrate-20261014@e52c57610489900b770c9147ffafee49d3c2769d`。
 - 实机证据固定于 `verify/render-integrated-20261203@24d316be202c06217e532e66437f297ad5e6adc8`，该验证分支是 e52 的文档/测试子提交，不擅自把它的工作树当生产分支。
@@ -48,7 +48,7 @@
 - [x] 原四参 depthKnown 任意 side 保持；生产 scratch 仅纯原始数组且有界，无世界对象保留。
 - [x] 实际 ThreadMXBean 预热后分配字节下降；旧代码准确不能满足新预算；记录完整方法成本与局限，不推导 FPS。
 - [x] JFR 配置按 JDK21 真实元数据校验，实际小型录制/读取验证；估算权重、线程计数、并发 GC 与暂停分别说明。
-- [ ] 独立远端审查、原始日志/哈希、GitHub 读回、基线/差异范围/合并树核对。
+- [x] 独立远端审查、原始日志/哈希、GitHub 读回、基线/差异范围/合并树核对。
 - [ ] 完整 Forge reobf/seal、正式实例部署、同航线无额外诊断的多轮平均帧/low/p99/>50ms 与视觉验证。
 
 ## 5 源码、测试和结果
@@ -99,8 +99,22 @@
 
 完成固定可用检查后直接合线，无需重新请求用户授权。只修改自己交接条目；合入源码、构建产物、实际实例应用分别记录。完整 Windows 运行环境不可访问时明确 NOT_RUN。
 
+PR：[#25](https://github.com/shuixingyun806201590-collab/radaraddon/pull/25)。本会话未替换正式包或游戏配置，未创建可部署的 Forge jar。源码变化不涉及网络字段、存档键或蓝图数据。
+
+主会话接续：
+
+1. 从最终 `integrate-20261014` 构建，按 AGENTS_DEV_ENV 执行完整 `reobfJar --offline` 并确认 `sealCores`、jar 内源码标识及 SHA256；先保留既有产物，关闭对应测试进程后再换包。
+2. 比较 e52 与本轮源码时，双方用相同 IF 设置、其余模组、种子/新世界规则、航线、分辨率/视距和预热，至少三组对照并交错运行顺序。兼容设置本身不得混进代码差异。记录平均帧/FPS、1% low、p99、>50ms 数和最长帧，同时核对海岸/海床/冰水和 LOD 视觉。
+3. 正常 FPS 验收轮不启用本轮额外分配配置。另开短诊断轮，先在实际 Microsoft21.0.7 上验 metadata，再采集同航线的分配/线程/GC/安全点数据；保留原 frame CSV、GC/safepoint 日志和记录范围。按时间关联，继续查主要分配来源及 177ms 帧的 Render 证据，不通过改堆大小/画质替代本轮代码验收。
+
 ## 8 独立审查
 
 root 已作为非生产作者审查真实 diff 与所有权；r4_alloc_audit 已作为非测试作者核对冻结探针、48 条实际测量记录与原始输出，结论见 probe-review.json。root 已非作者实跑固定 JFR fixture/reader，并复现作者原始导出。原始实机证据已经由 r4_trace 核验 Git blob，root 对照读取了任务卡、GC/safepoint 原文和冻结记录器事件配置。
 
-正式远端生产审查与合并树核验待完成，当前不能将第 4 段第 7/8 项记为 PASS。
+正式远端审查由非生产作者 r4_colour_tests 执行：[审查报告](../evidence/render-memory-r4-20261203/colour-production-formal-review.json)。固定审查 HEAD `1c87e5fc4f0c6d9a1cdbffdd9a4a9622451a2fe7`，独立取回 36 份远端文件并逐一验证 Git blob，在全新副本重新编译/运行完整探针，exit 0；[原始日志](../evidence/render-memory-r4-20261203/colour-remote-results.log)、[结果](../evidence/render-memory-r4-20261203/colour-remote-results.json)、[远端收据](../evidence/render-memory-r4-20261203/colour-remote-receipt.json) 随提交保留。
+
+远端复验再次得到同一完整输出 hash 和每调用 25,664 B 的分配下降；CPU 时间仍不作提升结论。第 4 段 1–7 项通过，第 8 项 **NOT_RUN**。审查结论为 `APPROVE_AUTHORIZED_SOURCE_MERGE_WITH_EXPLICIT_NOT_RUN_LIMITS`，没有源级阻断。
+
+首次 GitHub 合并预览 `230a7d8f501e845c9a82e35e78df7752f6244bc2` 的 tree 为 `9e3fc308eade30a18f68e4032e6632eae3124434`，与固定审查 HEAD 完全一致；审查者独立 compare 也为零文件差异。因此本次远端实际测试覆盖该精确合并树中的相关生产/探针范围。使用服务端合并预览作树核验，**没有声称在部分工作区运行了完整本地 git merge-tree**。GitHub status contexts/check-runs 均为 0，不能称 CI 通过。
+
+本段及审查收据为文档跟进，生产/工具字节不改；root 在合并前后继续核对最终 head、差异范围、preview/merged tree 与基线，结果另补交付收据。

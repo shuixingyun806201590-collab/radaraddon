@@ -1,0 +1,46 @@
+--- e52/src/main/java/com/yourname/radaraddon/dhground/client/DhGroundMeshColours.java
++++ 1c87/src/main/java/com/yourname/radaraddon/dhground/client/DhGroundMeshColours.java
+@@ -221,8 +221,11 @@
+ 
+ 	/** `depth` (blocks, 0 not known) at the water texels (`isWater`) of a side x side tile, the unknown ones filled. */
+ 	static void depthKnown(double[] depth, boolean[] isWater, int side, int tier) {
++		depthKnown(depth, isWater, side, tier, new double[side * side]);
++	}
++
++	private static void depthKnown(double[] depth, boolean[] isWater, int side, int tier, double[] near) {
+ 		int waterN = 0, unknownN = 0, guessed = 0;
+-		double[] near = new double[side * side];
+ 		for (int k = 0; k < side * side; k++) {
+ 			if (!isWater[k]) continue;
+ 			waterN++;
+@@ -281,7 +284,8 @@
+ 		// (r10, Fable: r3's average within the tile broke at tile edges, squares on the sea: the depth now from the ground's
+ 		// height as the mesh draws it (its corners shared with the tiles about), 3 x 3 a sample, by 8 blocks a band, fractional)
+ 		// (water 11-24: the depth is the vanilla water's too (its bed's light), with art or without)
+-		double[] depth = new double[side * side];
++		DhGroundColourScratch scratch = DhGroundColourScratch.get();
++		double[] depth = scratch.depth;
+ 		{
+ 			for (int a = 0; a < side; a++) for (int b = 0; b < side; b++) {
+ 				double sum = 0;
+@@ -290,9 +294,9 @@
+ 			}
+ 		}
+ 		// (WATER-1: the bed's depth in blocks at the water texels, unknown ones filled from the tile's known ones)
+-		double[] bedDepth = new double[side * side];
++		double[] bedDepth = scratch.bedDepth;
+ 		{
+-			boolean[] isWater = new boolean[side * side];
++			boolean[] isWater = scratch.isWater;
+ 			for (int k = 0; k < side * side; k++) {
+ 				isWater[k] = (t.colours != null ? DhGroundColours.kind(t.colours[k]) : DhGroundColours.GROUND) >= DhGroundColours.WATER;
+ 				bedDepth[k] = depth[k] * 8;
+@@ -302,7 +306,7 @@
+ 					if (h < t.sea + 1) bedDepth[k] = Math.max(0.5, t.sea - h);
+ 				}
+ 			}
+-			depthKnown(bedDepth, isWater, side, t.tier);
++			depthKnown(bedDepth, isWater, side, t.tier, scratch.near);
+ 		}
+ 		for (int si = 0; si < side; si++) {
+ 			for (int sj = 0; sj < side; sj++) {

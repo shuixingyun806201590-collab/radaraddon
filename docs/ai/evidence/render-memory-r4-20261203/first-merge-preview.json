@@ -1,0 +1,13 @@
+{
+  "preview_commit": "230a7d8f501e845c9a82e35e78df7752f6244bc2",
+  "tree": "9e3fc308eade30a18f68e4032e6632eae3124434",
+  "parents": [
+    "e52c57610489900b770c9147ffafee49d3c2769d",
+    "1c87e5fc4f0c6d9a1cdbffdd9a4a9622451a2fe7"
+  ],
+  "expected_tree": "9e3fc308eade30a18f68e4032e6632eae3124434",
+  "tree_matches": true,
+  "method": "GitHub server-generated merge preview; API-only partial workspace has no full local merge-tree checkout",
+  "ci_status_contexts": 0,
+  "ci_check_runs": 0
+}

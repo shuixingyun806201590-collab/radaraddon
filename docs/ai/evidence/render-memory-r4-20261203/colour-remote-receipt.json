@@ -1,0 +1,856 @@
+{
+  "manifest": [
+    {
+      "label": "baseline",
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundMeshColours.java",
+      "ref": "e52c57610489900b770c9147ffafee49d3c2769d",
+      "git_blob_sha": "294fb1beeae10612462b92bf82117f905588baaa",
+      "display_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/e52c57610489900b770c9147ffafee49d3c2769d/src/main/java/com/yourname/radaraddon/dhground/client/DhGroundMeshColours.java",
+      "sha256": "bc2b36149ddfb1010911104f155c0c0f086abb31f978380a6a4847fe8bb06a3b",
+      "bytes": 32445
+    },
+    {
+      "label": "baseline",
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundTile.java",
+      "ref": "e52c57610489900b770c9147ffafee49d3c2769d",
+      "git_blob_sha": "03b21b5127931b580ca99a905dfa6e5164e0d17f",
+      "display_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/e52c57610489900b770c9147ffafee49d3c2769d/src/main/java/com/yourname/radaraddon/dhground/DhGroundTile.java",
+      "sha256": "72feb216214bc9b8150dbdd2fcb5c81e1615667ed2702bafe9c7756a4f4825b0",
+      "bytes": 12516
+    },
+    {
+      "label": "baseline",
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundColours.java",
+      "ref": "e52c57610489900b770c9147ffafee49d3c2769d",
+      "git_blob_sha": "f56fa833bc4cf0c44da19443a4615f52777844ac",
+      "display_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/e52c57610489900b770c9147ffafee49d3c2769d/src/main/java/com/yourname/radaraddon/dhground/DhGroundColours.java",
+      "sha256": "7b040039b84ed050e59e9c20c1f25583854dc9fc262e5e04d300155d00046244",
+      "bytes": 14703
+    },
+    {
+      "label": "baseline",
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundMeshMath.java",
+      "ref": "e52c57610489900b770c9147ffafee49d3c2769d",
+      "git_blob_sha": "2483e93319c8cea56fbea62a9c86f39a70c1681e",
+      "display_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/e52c57610489900b770c9147ffafee49d3c2769d/src/main/java/com/yourname/radaraddon/dhground/DhGroundMeshMath.java",
+      "sha256": "2037262b07b152bca047261aec160c6a7e64baa0557300c7d6dff5c8ac26a049",
+      "bytes": 13217
+    },
+    {
+      "label": "baseline",
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundFine.java",
+      "ref": "e52c57610489900b770c9147ffafee49d3c2769d",
+      "git_blob_sha": "a78a0f10045194bc4d7b5012223693d262573a1c",
+      "display_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/e52c57610489900b770c9147ffafee49d3c2769d/src/main/java/com/yourname/radaraddon/dhground/DhGroundFine.java",
+      "sha256": "1999f306a0f55f69e777cab06317e46092ee542ba390fcf437b5948760ac99da",
+      "bytes": 7406
+    },
+    {
+      "label": "baseline",
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundSplit.java",
+      "ref": "e52c57610489900b770c9147ffafee49d3c2769d",
+      "git_blob_sha": "adcd14bf3eb02db5d24b5370d13e3aaccbc5a7a5",
+      "display_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/e52c57610489900b770c9147ffafee49d3c2769d/src/main/java/com/yourname/radaraddon/dhground/DhGroundSplit.java",
+      "sha256": "c5baf22980c498730451b9ac49c2187b0a06f6d2633105cc420b9c811d311953",
+      "bytes": 11396
+    },
+    {
+      "label": "baseline",
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundLook.java",
+      "ref": "e52c57610489900b770c9147ffafee49d3c2769d",
+      "git_blob_sha": "5ea75e35bdb0669530a921a4c37dfeb14a83c067",
+      "display_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/e52c57610489900b770c9147ffafee49d3c2769d/src/main/java/com/yourname/radaraddon/dhground/client/DhGroundLook.java",
+      "sha256": "ffd38aa138204b9af15693b1d866927876f7cc1d733ca855277013c3ae9d85c2",
+      "bytes": 7103
+    },
+    {
+      "label": "baseline",
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundPalette.java",
+      "ref": "e52c57610489900b770c9147ffafee49d3c2769d",
+      "git_blob_sha": "6f864e0803657bf35d6ce6a1d2e5491efddc8d94",
+      "display_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/e52c57610489900b770c9147ffafee49d3c2769d/src/main/java/com/yourname/radaraddon/dhground/client/DhGroundPalette.java",
+      "sha256": "6516c92d34c56558c46922b54b6cb96cbcf41531540e8fc05f25bdaaa580bd49",
+      "bytes": 9532
+    },
+    {
+      "label": "baseline",
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundAtlasSlots.java",
+      "ref": "e52c57610489900b770c9147ffafee49d3c2769d",
+      "git_blob_sha": "3a78acac4cbeb6eee8d5e1828d336d6678e0c954",
+      "display_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/e52c57610489900b770c9147ffafee49d3c2769d/src/main/java/com/yourname/radaraddon/dhground/client/DhGroundAtlasSlots.java",
+      "sha256": "9e7f6cb4a4b85dd7f244dc1e88c9ef5bc18eec61a350fa6a89816c81642e4d02",
+      "bytes": 1138
+    },
+    {
+      "label": "candidate",
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundMeshColours.java",
+      "ref": "1c87e5fc4f0c6d9a1cdbffdd9a4a9622451a2fe7",
+      "git_blob_sha": "51aecd14d848b060c8c96e7575d2fc0b1893da2f",
+      "display_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/1c87e5fc4f0c6d9a1cdbffdd9a4a9622451a2fe7/src/main/java/com/yourname/radaraddon/dhground/client/DhGroundMeshColours.java",
+      "sha256": "5f4d99189d8b0bfb5aba395a0df73fb8193ca7f02a13a5e2c49f9a438bf696d3",
+      "bytes": 32628
+    },
+    {
+      "label": "candidate",
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundTile.java",
+      "ref": "1c87e5fc4f0c6d9a1cdbffdd9a4a9622451a2fe7",
+      "git_blob_sha": "03b21b5127931b580ca99a905dfa6e5164e0d17f",
+      "display_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/1c87e5fc4f0c6d9a1cdbffdd9a4a9622451a2fe7/src/main/java/com/yourname/radaraddon/dhground/DhGroundTile.java",
+      "sha256": "72feb216214bc9b8150dbdd2fcb5c81e1615667ed2702bafe9c7756a4f4825b0",
+      "bytes": 12516
+    },
+    {
+      "label": "candidate",
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundColours.java",
+      "ref": "1c87e5fc4f0c6d9a1cdbffdd9a4a9622451a2fe7",
+      "git_blob_sha": "f56fa833bc4cf0c44da19443a4615f52777844ac",
+      "display_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/1c87e5fc4f0c6d9a1cdbffdd9a4a9622451a2fe7/src/main/java/com/yourname/radaraddon/dhground/DhGroundColours.java",
+      "sha256": "7b040039b84ed050e59e9c20c1f25583854dc9fc262e5e04d300155d00046244",
+      "bytes": 14703
+    },
+    {
+      "label": "candidate",
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundMeshMath.java",
+      "ref": "1c87e5fc4f0c6d9a1cdbffdd9a4a9622451a2fe7",
+      "git_blob_sha": "2483e93319c8cea56fbea62a9c86f39a70c1681e",
+      "display_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/1c87e5fc4f0c6d9a1cdbffdd9a4a9622451a2fe7/src/main/java/com/yourname/radaraddon/dhground/DhGroundMeshMath.java",
+      "sha256": "2037262b07b152bca047261aec160c6a7e64baa0557300c7d6dff5c8ac26a049",
+      "bytes": 13217
+    },
+    {
+      "label": "candidate",
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundFine.java",
+      "ref": "1c87e5fc4f0c6d9a1cdbffdd9a4a9622451a2fe7",
+      "git_blob_sha": "a78a0f10045194bc4d7b5012223693d262573a1c",
+      "display_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/1c87e5fc4f0c6d9a1cdbffdd9a4a9622451a2fe7/src/main/java/com/yourname/radaraddon/dhground/DhGroundFine.java",
+      "sha256": "1999f306a0f55f69e777cab06317e46092ee542ba390fcf437b5948760ac99da",
+      "bytes": 7406
+    },
+    {
+      "label": "candidate",
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundSplit.java",
+      "ref": "1c87e5fc4f0c6d9a1cdbffdd9a4a9622451a2fe7",
+      "git_blob_sha": "adcd14bf3eb02db5d24b5370d13e3aaccbc5a7a5",
+      "display_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/1c87e5fc4f0c6d9a1cdbffdd9a4a9622451a2fe7/src/main/java/com/yourname/radaraddon/dhground/DhGroundSplit.java",
+      "sha256": "c5baf22980c498730451b9ac49c2187b0a06f6d2633105cc420b9c811d311953",
+      "bytes": 11396
+    },
+    {
+      "label": "candidate",
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundLook.java",
+      "ref": "1c87e5fc4f0c6d9a1cdbffdd9a4a9622451a2fe7",
+      "git_blob_sha": "5ea75e35bdb0669530a921a4c37dfeb14a83c067",
+      "display_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/1c87e5fc4f0c6d9a1cdbffdd9a4a9622451a2fe7/src/main/java/com/yourname/radaraddon/dhground/client/DhGroundLook.java",
+      "sha256": "ffd38aa138204b9af15693b1d866927876f7cc1d733ca855277013c3ae9d85c2",
+      "bytes": 7103
+    },
+    {
+      "label": "candidate",
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundPalette.java",
+      "ref": "1c87e5fc4f0c6d9a1cdbffdd9a4a9622451a2fe7",
+      "git_blob_sha": "6f864e0803657bf35d6ce6a1d2e5491efddc8d94",
+      "display_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/1c87e5fc4f0c6d9a1cdbffdd9a4a9622451a2fe7/src/main/java/com/yourname/radaraddon/dhground/client/DhGroundPalette.java",
+      "sha256": "6516c92d34c56558c46922b54b6cb96cbcf41531540e8fc05f25bdaaa580bd49",
+      "bytes": 9532
+    },
+    {
+      "label": "candidate",
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundAtlasSlots.java",
+      "ref": "1c87e5fc4f0c6d9a1cdbffdd9a4a9622451a2fe7",
+      "git_blob_sha": "3a78acac4cbeb6eee8d5e1828d336d6678e0c954",
+      "display_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/1c87e5fc4f0c6d9a1cdbffdd9a4a9622451a2fe7/src/main/java/com/yourname/radaraddon/dhground/client/DhGroundAtlasSlots.java",
+      "sha256": "9e7f6cb4a4b85dd7f244dc1e88c9ef5bc18eec61a350fa6a89816c81642e4d02",
+      "bytes": 1138
+    },
+    {
+      "label": "candidate",
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundColourScratch.java",
+      "ref": "1c87e5fc4f0c6d9a1cdbffdd9a4a9622451a2fe7",
+      "git_blob_sha": "5ef2abf10facd173cd6e7654c57b1375a0a22a59",
+      "display_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/1c87e5fc4f0c6d9a1cdbffdd9a4a9622451a2fe7/src/main/java/com/yourname/radaraddon/dhground/client/DhGroundColourScratch.java",
+      "sha256": "3fe66be1f53f77b11ecb94cdfb912a7dca12c90c9fd52d60ec65aca6f9cae302",
+      "bytes": 937
+    },
+    {
+      "label": "candidate",
+      "path": "tools/ai/farmesh_colour_regression/ColourProbe.java",
+      "ref": "1c87e5fc4f0c6d9a1cdbffdd9a4a9622451a2fe7",
+      "git_blob_sha": "f09554175847502fea392e6282ac86a2bf478cd3",
+      "display_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/1c87e5fc4f0c6d9a1cdbffdd9a4a9622451a2fe7/tools/ai/farmesh_colour_regression/ColourProbe.java",
+      "sha256": "c7e9c6b5fd77055827f3afd1ca5016de2db228f10fa15588b02c0a54e82af7bf",
+      "bytes": 14783
+    },
+    {
+      "label": "candidate",
+      "path": "tools/ai/farmesh_colour_regression/boundary_stubs.py",
+      "ref": "1c87e5fc4f0c6d9a1cdbffdd9a4a9622451a2fe7",
+      "git_blob_sha": "14766c771c13c317a18b63e985ed6d7a37a541cb",
+      "display_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/1c87e5fc4f0c6d9a1cdbffdd9a4a9622451a2fe7/tools/ai/farmesh_colour_regression/boundary_stubs.py",
+      "sha256": "c97f43d036edf95c3a63fc4ae0f3da0c72e72cbd0d2c6bd9eff269e33c0044b1",
+      "bytes": 4726
+    },
+    {
+      "label": "candidate",
+      "path": "tools/ai/farmesh_colour_regression/run.py",
+      "ref": "1c87e5fc4f0c6d9a1cdbffdd9a4a9622451a2fe7",
+      "git_blob_sha": "69441401cc58bab800c2166ab51a780fe22ffbe3",
+      "display_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/1c87e5fc4f0c6d9a1cdbffdd9a4a9622451a2fe7/tools/ai/farmesh_colour_regression/run.py",
+      "sha256": "263456bbdd9bfccb076e979eb5e07a1399b0c21d6f4af640fc04a0f28132dd5c",
+      "bytes": 11298
+    },
+    {
+      "label": "candidate",
+      "path": "tools/ai/farmesh_colour_regression/README.md",
+      "ref": "1c87e5fc4f0c6d9a1cdbffdd9a4a9622451a2fe7",
+      "git_blob_sha": "0baf7f20ce8c5e62e4f164df51e7954b7b461025",
+      "display_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/1c87e5fc4f0c6d9a1cdbffdd9a4a9622451a2fe7/tools/ai/farmesh_colour_regression/README.md",
+      "sha256": "beccec0b222f70de221cdb40140e164b9579a8425cce6f6f2ac69c16bf62d05e",
+      "bytes": 4275
+    },
+    {
+      "label": "candidate",
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundMesh.java",
+      "ref": "1c87e5fc4f0c6d9a1cdbffdd9a4a9622451a2fe7",
+      "git_blob_sha": "1544c4ecd0ddb6da9728d9602bd29d1023cb0268",
+      "display_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/1c87e5fc4f0c6d9a1cdbffdd9a4a9622451a2fe7/src/main/java/com/yourname/radaraddon/dhground/client/DhGroundMesh.java",
+      "sha256": "ff0b551ce1c16af20fd6ab8e7fddab39c727dfae8a4b9ac823e87c437f5eba45",
+      "bytes": 143492
+    },
+    {
+      "label": "candidate",
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundMeshTruth.java",
+      "ref": "1c87e5fc4f0c6d9a1cdbffdd9a4a9622451a2fe7",
+      "git_blob_sha": "b83a55d33e95fad0256ca907935d8ce6540cd7d4",
+      "display_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/1c87e5fc4f0c6d9a1cdbffdd9a4a9622451a2fe7/src/main/java/com/yourname/radaraddon/dhground/client/DhGroundMeshTruth.java",
+      "sha256": "9e416af5f9d5457d20dac8c83b2a25f9737e0ec576c3d1fb117d0f991314df0d",
+      "bytes": 14989
+    },
+    {
+      "label": "candidate",
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundMeshBlend.java",
+      "ref": "1c87e5fc4f0c6d9a1cdbffdd9a4a9622451a2fe7",
+      "git_blob_sha": "9ec0dc3e5392e314296e201817d19b3de18a5570",
+      "display_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/1c87e5fc4f0c6d9a1cdbffdd9a4a9622451a2fe7/src/main/java/com/yourname/radaraddon/dhground/client/DhGroundMeshBlend.java",
+      "sha256": "27115ca999daf5a94de0848771f1f605027693eb693d8e9549407c238359dea1",
+      "bytes": 1670
+    },
+    {
+      "label": "candidate",
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundCountedQueue.java",
+      "ref": "1c87e5fc4f0c6d9a1cdbffdd9a4a9622451a2fe7",
+      "git_blob_sha": "beaeda2ead1dc71d890827ec6a3eef45bb859c26",
+      "display_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/1c87e5fc4f0c6d9a1cdbffdd9a4a9622451a2fe7/src/main/java/com/yourname/radaraddon/dhground/client/DhGroundCountedQueue.java",
+      "sha256": "15d5edfbe6d04cfaa31b0e826f771136fb1f37cd629d4c0247db9f717f2ff7c0",
+      "bytes": 1161
+    },
+    {
+      "label": "candidate",
+      "path": "build.gradle",
+      "ref": "1c87e5fc4f0c6d9a1cdbffdd9a4a9622451a2fe7",
+      "git_blob_sha": "08de501eabb81318498a8ae994d33f02fd3e388c",
+      "display_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/1c87e5fc4f0c6d9a1cdbffdd9a4a9622451a2fe7/build.gradle",
+      "sha256": "2cc8c4bb0b42970059617b1bbabed6360d3b0342bd2066f6302e18069ca5b20e",
+      "bytes": 15890
+    },
+    {
+      "label": "candidate",
+      "path": "AGENTS.md",
+      "ref": "1c87e5fc4f0c6d9a1cdbffdd9a4a9622451a2fe7",
+      "git_blob_sha": "6801a33317e7fcbab83e79104583a37722c3d466",
+      "display_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/1c87e5fc4f0c6d9a1cdbffdd9a4a9622451a2fe7/AGENTS.md",
+      "sha256": "f3480f8cbc051f0a2cf0fb9d230390bdbac5be7e686568d4e536569158201ee2",
+      "bytes": 3362
+    },
+    {
+      "label": "candidate",
+      "path": "docs/ai/REVIEW.md",
+      "ref": "1c87e5fc4f0c6d9a1cdbffdd9a4a9622451a2fe7",
+      "git_blob_sha": "2de36e6a3de741f714e4dbaf397925018620f489",
+      "display_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/1c87e5fc4f0c6d9a1cdbffdd9a4a9622451a2fe7/docs/ai/REVIEW.md",
+      "sha256": "4232410c1240a7ec22c854bf9e1099036fa2134b70803b7c7483d6c1f94816b7",
+      "bytes": 2511
+    },
+    {
+      "label": "candidate",
+      "path": "工作经验/tech/TK-023-distant-horizons.md",
+      "ref": "1c87e5fc4f0c6d9a1cdbffdd9a4a9622451a2fe7",
+      "git_blob_sha": "6e1a9fa54e8209857de313d5d4172d56bc847881",
+      "display_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/1c87e5fc4f0c6d9a1cdbffdd9a4a9622451a2fe7/%E5%B7%A5%E4%BD%9C%E7%BB%8F%E9%AA%8C/tech/TK-023-distant-horizons.md",
+      "sha256": "2d521a9e756f0243be9d154b91525da3848217df6e4f48989c304aeb90918bc5",
+      "bytes": 9002
+    },
+    {
+      "label": "candidate",
+      "path": "docs/ai/tasks/2026-12-03-render-memory-pressure-r4.md",
+      "ref": "1c87e5fc4f0c6d9a1cdbffdd9a4a9622451a2fe7",
+      "git_blob_sha": "a1a3d65749c7be2dd39dd634c1bcde0d48d6decc",
+      "display_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/1c87e5fc4f0c6d9a1cdbffdd9a4a9622451a2fe7/docs/ai/tasks/2026-12-03-render-memory-pressure-r4.md",
+      "sha256": "ea071cdda4e44eb0c535f02d9b1ffe7b4cfcc8b2a7b647664bad39030e9a72f9",
+      "bytes": 12455
+    },
+    {
+      "label": "candidate",
+      "path": "docs/ai/evidence/render-memory-r4-20261203/probe-review.json",
+      "ref": "1c87e5fc4f0c6d9a1cdbffdd9a4a9622451a2fe7",
+      "git_blob_sha": "9c93850795897326144017b480f7c579f608a22b",
+      "display_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/1c87e5fc4f0c6d9a1cdbffdd9a4a9622451a2fe7/docs/ai/evidence/render-memory-r4-20261203/probe-review.json",
+      "sha256": "5c5031e7dcc990f73235e97d8cc76424add497a164013fe2f6722e264ee60d6f",
+      "bytes": 3957
+    },
+    {
+      "label": "candidate",
+      "path": "docs/ai/evidence/render-memory-r4-20261203/root-memory-review.json",
+      "ref": "1c87e5fc4f0c6d9a1cdbffdd9a4a9622451a2fe7",
+      "git_blob_sha": "25f7d6739d539acf783f98776f2be6f815b12a7d",
+      "display_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/1c87e5fc4f0c6d9a1cdbffdd9a4a9622451a2fe7/docs/ai/evidence/render-memory-r4-20261203/root-memory-review.json",
+      "sha256": "30b336e1287a4874855833bcbd796e550f85d1e3d9e130e380452e76f9c23c34",
+      "bytes": 1974
+    },
+    {
+      "label": "candidate",
+      "path": "docs/ai/evidence/render-memory-r4-20261203/root-memory-verification.txt",
+      "ref": "1c87e5fc4f0c6d9a1cdbffdd9a4a9622451a2fe7",
+      "git_blob_sha": "5a5cd7a439923e0ac0734d04f1d3abbe9272f42b",
+      "display_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/1c87e5fc4f0c6d9a1cdbffdd9a4a9622451a2fe7/docs/ai/evidence/render-memory-r4-20261203/root-memory-verification.txt",
+      "sha256": "db56617336b5898d7cc88ede1678afd66b2d4a77c6fa64947bac3848a099ac4e",
+      "bytes": 3319
+    },
+    {
+      "label": "candidate",
+      "path": "docs/ai/evidence/render-memory-r4-20261203/colour-results.json",
+      "ref": "1c87e5fc4f0c6d9a1cdbffdd9a4a9622451a2fe7",
+      "git_blob_sha": "56bc666fd879fef7d22c2e09af08f8f1d670ad28",
+      "display_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/1c87e5fc4f0c6d9a1cdbffdd9a4a9622451a2fe7/docs/ai/evidence/render-memory-r4-20261203/colour-results.json",
+      "sha256": "f599d34a98bc36ea480f6daf8ae1e8e0ad3af1a53059bc86a6745ac33b9f528c",
+      "bytes": 25401
+    }
+  ],
+  "compare": {
+    "repository_full_name": "shuixingyun806201590-collab/radaraddon",
+    "base": "e52c57610489900b770c9147ffafee49d3c2769d",
+    "head": "1c87e5fc4f0c6d9a1cdbffdd9a4a9622451a2fe7",
+    "status": "ahead",
+    "ahead_by": 2,
+    "behind_by": 0,
+    "total_commits": 2,
+    "too_large": null,
+    "base_commit": {
+      "sha": "e52c57610489900b770c9147ffafee49d3c2769d",
+      "url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/commits/e52c57610489900b770c9147ffafee49d3c2769d",
+      "html_url": "https://github.com/shuixingyun806201590-collab/radaraddon/commit/e52c57610489900b770c9147ffafee49d3c2769d"
+    },
+    "merge_base_commit": {
+      "sha": "e52c57610489900b770c9147ffafee49d3c2769d",
+      "url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/commits/e52c57610489900b770c9147ffafee49d3c2769d",
+      "html_url": "https://github.com/shuixingyun806201590-collab/radaraddon/commit/e52c57610489900b770c9147ffafee49d3c2769d"
+    },
+    "files": [
+      {
+        "filename": "AGENTS_HANDOFF.md",
+        "status": "modified",
+        "additions": 1,
+        "deletions": 1,
+        "changes": 2,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/render-memory-r4-20261203/allocation-source-audit.md",
+        "status": "added",
+        "additions": 87,
+        "deletions": 0,
+        "changes": 87,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/render-memory-r4-20261203/baseline-source-manifest.json",
+        "status": "added",
+        "additions": 114,
+        "deletions": 0,
+        "changes": 114,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/render-memory-r4-20261203/colour-results.json",
+        "status": "added",
+        "additions": 736,
+        "deletions": 0,
+        "changes": 736,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/render-memory-r4-20261203/colour-results.log",
+        "status": "added",
+        "additions": 72,
+        "deletions": 0,
+        "changes": 72,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/render-memory-r4-20261203/memory-pressure-files.json",
+        "status": "added",
+        "additions": 112,
+        "deletions": 0,
+        "changes": 112,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/render-memory-r4-20261203/probe-review.json",
+        "status": "added",
+        "additions": 119,
+        "deletions": 0,
+        "changes": 119,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/render-memory-r4-20261203/probe-source-verification.json",
+        "status": "added",
+        "additions": 62,
+        "deletions": 0,
+        "changes": 62,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/render-memory-r4-20261203/production-freeze.json",
+        "status": "added",
+        "additions": 17,
+        "deletions": 0,
+        "changes": 17,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/render-memory-r4-20261203/production.diff",
+        "status": "added",
+        "additions": 71,
+        "deletions": 0,
+        "changes": 71,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/render-memory-r4-20261203/remote-publication.json",
+        "status": "added",
+        "additions": 437,
+        "deletions": 0,
+        "changes": 437,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/render-memory-r4-20261203/root-memory-fixture.jfr.gz",
+        "status": "added",
+        "additions": 0,
+        "deletions": 0,
+        "changes": 0,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/render-memory-r4-20261203/root-memory-missing-summary.txt",
+        "status": "added",
+        "additions": 36,
+        "deletions": 0,
+        "changes": 36,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/render-memory-r4-20261203/root-memory-requested-settings.tsv",
+        "status": "added",
+        "additions": 38,
+        "deletions": 0,
+        "changes": 38,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/render-memory-r4-20261203/root-memory-review.json",
+        "status": "added",
+        "additions": 47,
+        "deletions": 0,
+        "changes": 47,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/render-memory-r4-20261203/root-memory-summary.txt",
+        "status": "added",
+        "additions": 36,
+        "deletions": 0,
+        "changes": 36,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/render-memory-r4-20261203/root-memory-verification.txt",
+        "status": "added",
+        "additions": 65,
+        "deletions": 0,
+        "changes": 65,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/render-memory-r4-20261203/root-source-review.md",
+        "status": "added",
+        "additions": 23,
+        "deletions": 0,
+        "changes": 23,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/render-memory-r4-20261203/scoped-doc-check.json",
+        "status": "added",
+        "additions": 58,
+        "deletions": 0,
+        "changes": 58,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/render-memory-r4-20261203/trace-analysis.json",
+        "status": "added",
+        "additions": 953,
+        "deletions": 0,
+        "changes": 953,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/render-memory-r4-20261203/trace-download-verification.json",
+        "status": "added",
+        "additions": 181,
+        "deletions": 0,
+        "changes": 181,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/render-memory-r4-20261203/workspace-check.log",
+        "status": "added",
+        "additions": 251,
+        "deletions": 0,
+        "changes": 251,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/tasks/2026-12-03-render-memory-pressure-r4.md",
+        "status": "added",
+        "additions": 106,
+        "deletions": 0,
+        "changes": 106,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundColourScratch.java",
+        "status": "added",
+        "additions": 22,
+        "deletions": 0,
+        "changes": 22,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundMeshColours.java",
+        "status": "modified",
+        "additions": 9,
+        "deletions": 5,
+        "changes": 14,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/farmesh_colour_regression/ColourProbe.java",
+        "status": "added",
+        "additions": 235,
+        "deletions": 0,
+        "changes": 235,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/farmesh_colour_regression/README.md",
+        "status": "added",
+        "additions": 76,
+        "deletions": 0,
+        "changes": 76,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/farmesh_colour_regression/boundary_stubs.py",
+        "status": "added",
+        "additions": 111,
+        "deletions": 0,
+        "changes": 111,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/farmesh_colour_regression/run.py",
+        "status": "added",
+        "additions": 180,
+        "deletions": 0,
+        "changes": 180,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/memory_pressure/MemoryPressureRead.java",
+        "status": "added",
+        "additions": 294,
+        "deletions": 0,
+        "changes": 294,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/memory_pressure/README.md",
+        "status": "added",
+        "additions": 104,
+        "deletions": 0,
+        "changes": 104,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/memory_pressure/VerifyMemoryPressure.java",
+        "status": "added",
+        "additions": 182,
+        "deletions": 0,
+        "changes": 182,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/memory_pressure/memory-pressure.jfc",
+        "status": "added",
+        "additions": 60,
+        "deletions": 0,
+        "changes": 60,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/memory_pressure/validation/export/active-settings.tsv",
+        "status": "added",
+        "additions": 34,
+        "deletions": 0,
+        "changes": 34,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/memory_pressure/validation/export/allocation-stalls.tsv",
+        "status": "added",
+        "additions": 1,
+        "deletions": 0,
+        "changes": 1,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/memory_pressure/validation/export/allocations-by-stack.tsv",
+        "status": "added",
+        "additions": 5,
+        "deletions": 0,
+        "changes": 5,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/memory_pressure/validation/export/allocations-by-thread.tsv",
+        "status": "added",
+        "additions": 5,
+        "deletions": 0,
+        "changes": 5,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/memory_pressure/validation/export/allocations-by-type.tsv",
+        "status": "added",
+        "additions": 5,
+        "deletions": 0,
+        "changes": 5,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/memory_pressure/validation/export/gc-configuration.tsv",
+        "status": "added",
+        "additions": 15,
+        "deletions": 0,
+        "changes": 15,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/memory_pressure/validation/export/summary.txt",
+        "status": "added",
+        "additions": 36,
+        "deletions": 0,
+        "changes": 36,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/memory_pressure/validation/export/thread-allocation-deltas.tsv",
+        "status": "added",
+        "additions": 17,
+        "deletions": 0,
+        "changes": 17,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/memory_pressure/validation/export/thread-allocation-points.tsv",
+        "status": "added",
+        "additions": 73,
+        "deletions": 0,
+        "changes": 73,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/memory_pressure/validation/export/timeline.tsv",
+        "status": "added",
+        "additions": 99,
+        "deletions": 0,
+        "changes": 99,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/memory_pressure/validation/fixture.jfr.gz",
+        "status": "added",
+        "additions": 0,
+        "deletions": 0,
+        "changes": 0,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/memory_pressure/validation/metadata.txt",
+        "status": "added",
+        "additions": 208,
+        "deletions": 0,
+        "changes": 208,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/memory_pressure/validation/missing-event-summary.txt",
+        "status": "added",
+        "additions": 36,
+        "deletions": 0,
+        "changes": 36,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/memory_pressure/validation/reader-crosscheck.json",
+        "status": "added",
+        "additions": 22,
+        "deletions": 0,
+        "changes": 22,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/memory_pressure/validation/receipt.json",
+        "status": "added",
+        "additions": 34,
+        "deletions": 0,
+        "changes": 34,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/memory_pressure/validation/requested-settings.tsv",
+        "status": "added",
+        "additions": 38,
+        "deletions": 0,
+        "changes": 38,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/memory_pressure/validation/verification.txt",
+        "status": "added",
+        "additions": 65,
+        "deletions": 0,
+        "changes": 65,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/memory_pressure/validation/window-summary.txt",
+        "status": "added",
+        "additions": 36,
+        "deletions": 0,
+        "changes": 36,
+        "previous_filename": null
+      },
+      {
+        "filename": "工作经验/INDEX.md",
+        "status": "modified",
+        "additions": 1,
+        "deletions": 0,
+        "changes": 1,
+        "previous_filename": null
+      },
+      {
+        "filename": "工作经验/lessons/farmesh-colour-scratch.md",
+        "status": "added",
+        "additions": 23,
+        "deletions": 0,
+        "changes": 23,
+        "previous_filename": null
+      }
+    ]
+  },
+  "compare_a_to_b": {
+    "repository_full_name": "shuixingyun806201590-collab/radaraddon",
+    "base": "f5d2df67b35a0a5b705df02aaa854e97b2b42f4b",
+    "head": "1c87e5fc4f0c6d9a1cdbffdd9a4a9622451a2fe7",
+    "status": "ahead",
+    "ahead_by": 1,
+    "behind_by": 0,
+    "total_commits": 1,
+    "too_large": null,
+    "base_commit": {
+      "sha": "f5d2df67b35a0a5b705df02aaa854e97b2b42f4b",
+      "url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/commits/f5d2df67b35a0a5b705df02aaa854e97b2b42f4b",
+      "html_url": "https://github.com/shuixingyun806201590-collab/radaraddon/commit/f5d2df67b35a0a5b705df02aaa854e97b2b42f4b"
+    },
+    "merge_base_commit": {
+      "sha": "f5d2df67b35a0a5b705df02aaa854e97b2b42f4b",
+      "url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/commits/f5d2df67b35a0a5b705df02aaa854e97b2b42f4b",
+      "html_url": "https://github.com/shuixingyun806201590-collab/radaraddon/commit/f5d2df67b35a0a5b705df02aaa854e97b2b42f4b"
+    },
+    "files": [
+      {
+        "filename": "docs/ai/evidence/render-memory-r4-20261203/remote-publication.json",
+        "status": "added",
+        "additions": 437,
+        "deletions": 0,
+        "changes": 437,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/tasks/2026-12-03-render-memory-pressure-r4.md",
+        "status": "modified",
+        "additions": 7,
+        "deletions": 3,
+        "changes": 10,
+        "previous_filename": null
+      }
+    ]
+  },
+  "blob_verification": "PASS_ALL_36",
+  "reviewer": "/root/r4_colour_tests",
+  "independent_root": "/workspace/scratch/76929706c1a5/r4-evidence/colour-remote-review",
+  "production_scope": [
+    "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundColourScratch.java",
+    "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundMeshColours.java"
+  ],
+  "total_changed_files": 53,
+  "review_head": "1c87e5fc4f0c6d9a1cdbffdd9a4a9622451a2fe7",
+  "source_commit": "f5d2df67b35a0a5b705df02aaa854e97b2b42f4b",
+  "frozen_source_and_probe_hashes_match": {
+    "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundMeshColours.java": "5f4d99189d8b0bfb5aba395a0df73fb8193ca7f02a13a5e2c49f9a438bf696d3",
+    "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundColourScratch.java": "3fe66be1f53f77b11ecb94cdfb912a7dca12c90c9fd52d60ec65aca6f9cae302",
+    "tools/ai/farmesh_colour_regression/ColourProbe.java": "c7e9c6b5fd77055827f3afd1ca5016de2db228f10fa15588b02c0a54e82af7bf",
+    "tools/ai/farmesh_colour_regression/run.py": "263456bbdd9bfccb076e979eb5e07a1399b0c21d6f4af640fc04a0f28132dd5c",
+    "tools/ai/farmesh_colour_regression/boundary_stubs.py": "c97f43d036edf95c3a63fc4ae0f3da0c72e72cbd0d2c6bd9eff269e33c0044b1"
+  },
+  "preview_compare": {
+    "repository_full_name": "shuixingyun806201590-collab/radaraddon",
+    "base": "1c87e5fc4f0c6d9a1cdbffdd9a4a9622451a2fe7",
+    "head": "230a7d8f501e845c9a82e35e78df7752f6244bc2",
+    "status": "ahead",
+    "ahead_by": 1,
+    "behind_by": 0,
+    "total_commits": 1,
+    "too_large": null,
+    "base_commit": {
+      "sha": "1c87e5fc4f0c6d9a1cdbffdd9a4a9622451a2fe7",
+      "url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/commits/1c87e5fc4f0c6d9a1cdbffdd9a4a9622451a2fe7",
+      "html_url": "https://github.com/shuixingyun806201590-collab/radaraddon/commit/1c87e5fc4f0c6d9a1cdbffdd9a4a9622451a2fe7"
+    },
+    "merge_base_commit": {
+      "sha": "1c87e5fc4f0c6d9a1cdbffdd9a4a9622451a2fe7",
+      "url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/commits/1c87e5fc4f0c6d9a1cdbffdd9a4a9622451a2fe7",
+      "html_url": "https://github.com/shuixingyun806201590-collab/radaraddon/commit/1c87e5fc4f0c6d9a1cdbffdd9a4a9622451a2fe7"
+    },
+    "files": []
+  },
+  "preview_tree": {
+    "commit": "230a7d8f501e845c9a82e35e78df7752f6244bc2",
+    "tree_sha_reported_by_root": "9e3fc308eade30a18f68e4032e6632eae3124434",
+    "tree_equality_independently_verified_by_zero_file_compare": true,
+    "final_preview_recheck_owner": "/root"
+  }
+}
