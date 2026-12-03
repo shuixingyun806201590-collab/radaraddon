@@ -1,0 +1,479 @@
+{
+  "baseline": "integrate-20261014@131bedad24363021bdcfd088a5d2f9dbbe66dd27",
+  "source_commit": "711585b20efeee4d22d5949fccbf9c7646b1afcd",
+  "candidate_branch": "integrate-cloud-composite-20261203",
+  "renderer": "llvmpipe (LLVM 19.1.7, 256 bits)",
+  "gl_version": "4.5 (Core Profile) Mesa 25.0.7-2+deb13u1",
+  "source_manifest": {
+    "src/main/resources/assets/radaraddon/shaders/cloud/composite.frag": {
+      "bytes": 4203,
+      "sha256": "1930d2ffad639824a51cf89eaf906c17619fb1a85d513ce9703b735b0b701369",
+      "git_blob_sha": "83c965c1bb3de6b78cb6df2ec4c5e6ca71835d28"
+    },
+    "src/main/resources/assets/radaraddon/shaders/cloud/cumulus.frag": {
+      "bytes": 1017,
+      "sha256": "e04b07558edd47339f6600c7a9d5e0e5e36df1a603ab25990ec2649b40efb834",
+      "git_blob_sha": "67a4245f161227b8e5dadd08d680f2c93a039c43"
+    },
+    "src/main/resources/assets/radaraddon/shaders/cloud/resolve.frag": {
+      "bytes": 11385,
+      "sha256": "f596b7773cf27135b6d6e431e8979337025ef98bc9aa325f49d9c147e900d461",
+      "git_blob_sha": "83efdee1b3e37907c96a04b4a38656b2b73e3e14"
+    },
+    "src/main/resources/assets/radaraddon/shaders/cloud/volume.glsl": {
+      "bytes": 12516,
+      "sha256": "f50bfee6aa474ff1b2616d753103bb321c295fc1c0477501acfb8dc19c0df924",
+      "git_blob_sha": "ac50342c3f6b4bf7bd6e6002375c98ae785ada1a"
+    },
+    "tools/ai/farmesh_cloud_regression/cloud_composite_probe.py": {
+      "bytes": 21128,
+      "sha256": "e6cd32fc72aad9000138ce9bda3e943a5b1629decde50ba5660f3ad5dffa6322",
+      "git_blob_sha": "2a2bdfb042d21fa0b32cd8415ffb1a9ede23fd8b"
+    },
+    "tools/ai/farmesh_cloud_regression/cloud_motion_probe.py": {
+      "bytes": 41282,
+      "sha256": "ecb9b2fb237aa68c16d8e5e200f055edd9ddbd2edb0345e60252b3c887b460d7",
+      "git_blob_sha": "55ea0a4062a5ad5b5671edbf129af5cf4e7cc36a"
+    },
+    "tools/ai/farmesh_cloud_regression/cloud_temporal_probe.py": {
+      "bytes": 46337,
+      "sha256": "fa027d7e942310d2cdd9fbc1fa7f7df351741f5bfb1d63889e3f3b701c7f1e7b",
+      "git_blob_sha": "ccd874dadc595dbca6d4e81974eca6c8e96185a8"
+    },
+    "tools/ai/farmesh_cloud_regression/run.py": {
+      "bytes": 13724,
+      "sha256": "01b97252fececa6910f3615821e9f288a9e706de4de282d70717e36ebda3dbeb",
+      "git_blob_sha": "ba20367941ee8329e0ff714552692aa79c56b2fc"
+    }
+  },
+  "composite": {
+    "passed": 61,
+    "failed": 0,
+    "max_component_error": 1.0728836059570312e-06,
+    "logical_call_witnesses": [
+      {
+        "name": "homogeneous_random_3",
+        "scope": "instrumented logical source calls; not physical GPU transactions or timing",
+        "baseline": {
+          "colour_calls": [
+            9.0
+          ],
+          "depth_calls": [
+            1.0
+          ],
+          "metadata_calls": [
+            9.0
+          ],
+          "trace_calls": [
+            0.0
+          ]
+        },
+        "candidate": {
+          "colour_calls": [
+            4.0
+          ],
+          "depth_calls": [
+            1.0
+          ],
+          "metadata_calls": [
+            9.0
+          ],
+          "trace_calls": [
+            0.0
+          ]
+        }
+      },
+      {
+        "name": "certified_empty_supported",
+        "scope": "instrumented logical source calls; not physical GPU transactions or timing",
+        "baseline": {
+          "colour_calls": [
+            9.0
+          ],
+          "depth_calls": [
+            1.0
+          ],
+          "metadata_calls": [
+            9.0
+          ],
+          "trace_calls": [
+            0.0
+          ]
+        },
+        "candidate": {
+          "colour_calls": [
+            0.0
+          ],
+          "depth_calls": [
+            1.0
+          ],
+          "metadata_calls": [
+            9.0
+          ],
+          "trace_calls": [
+            0.0
+          ]
+        }
+      },
+      {
+        "name": "mixed_certified_empty_keeps_normalization",
+        "scope": "instrumented logical source calls; not physical GPU transactions or timing",
+        "baseline": {
+          "colour_calls": [
+            9.0
+          ],
+          "depth_calls": [
+            1.0
+          ],
+          "metadata_calls": [
+            9.0
+          ],
+          "trace_calls": [
+            0.0
+          ]
+        },
+        "candidate": {
+          "colour_calls": [
+            4.0,
+            5.0,
+            6.0
+          ],
+          "depth_calls": [
+            1.0
+          ],
+          "metadata_calls": [
+            9.0
+          ],
+          "trace_calls": [
+            0.0
+          ]
+        }
+      },
+      {
+        "name": "homogeneous_weight_cutoff_13",
+        "scope": "instrumented logical source calls; not physical GPU transactions or timing",
+        "baseline": {
+          "colour_calls": [
+            9.0
+          ],
+          "depth_calls": [
+            2.0
+          ],
+          "metadata_calls": [
+            9.0
+          ],
+          "trace_calls": [
+            1.0
+          ]
+        },
+        "candidate": {
+          "colour_calls": [
+            0.0
+          ],
+          "depth_calls": [
+            1.0
+          ],
+          "metadata_calls": [
+            9.0
+          ],
+          "trace_calls": [
+            1.0
+          ]
+        }
+      },
+      {
+        "name": "certified_clear_old_surface_reveals_fog",
+        "scope": "instrumented logical source calls; not physical GPU transactions or timing",
+        "baseline": {
+          "colour_calls": [
+            9.0
+          ],
+          "depth_calls": [
+            2.0
+          ],
+          "metadata_calls": [
+            9.0
+          ],
+          "trace_calls": [
+            1.0
+          ]
+        },
+        "candidate": {
+          "colour_calls": [
+            0.0
+          ],
+          "depth_calls": [
+            1.0
+          ],
+          "metadata_calls": [
+            9.0
+          ],
+          "trace_calls": [
+            1.0
+          ]
+        }
+      },
+      {
+        "name": "all_invalid_retraces_actual_volume",
+        "scope": "instrumented logical source calls; not physical GPU transactions or timing",
+        "baseline": {
+          "colour_calls": [
+            0.0
+          ],
+          "depth_calls": [
+            2.0
+          ],
+          "metadata_calls": [
+            9.0
+          ],
+          "trace_calls": [
+            1.0
+          ]
+        },
+        "candidate": {
+          "colour_calls": [
+            0.0
+          ],
+          "depth_calls": [
+            1.0
+          ],
+          "metadata_calls": [
+            9.0
+          ],
+          "trace_calls": [
+            1.0
+          ]
+        }
+      },
+      {
+        "name": "scene_surface_clips_rescue",
+        "scope": "instrumented logical source calls; not physical GPU transactions or timing",
+        "baseline": {
+          "colour_calls": [
+            0.0
+          ],
+          "depth_calls": [
+            2.0
+          ],
+          "metadata_calls": [
+            9.0
+          ],
+          "trace_calls": [
+            1.0
+          ]
+        },
+        "candidate": {
+          "colour_calls": [
+            0.0
+          ],
+          "depth_calls": [
+            1.0
+          ],
+          "metadata_calls": [
+            9.0
+          ],
+          "trace_calls": [
+            1.0
+          ]
+        }
+      },
+      {
+        "name": "far_surface_clips_rescue",
+        "scope": "instrumented logical source calls; not physical GPU transactions or timing",
+        "baseline": {
+          "colour_calls": [
+            0.0
+          ],
+          "depth_calls": [
+            4.0
+          ],
+          "metadata_calls": [
+            9.0
+          ],
+          "trace_calls": [
+            1.0
+          ]
+        },
+        "candidate": {
+          "colour_calls": [
+            0.0
+          ],
+          "depth_calls": [
+            2.0
+          ],
+          "metadata_calls": [
+            9.0
+          ],
+          "trace_calls": [
+            1.0
+          ]
+        }
+      },
+      {
+        "name": "dh_surface_clips_rescue",
+        "scope": "instrumented logical source calls; not physical GPU transactions or timing",
+        "baseline": {
+          "colour_calls": [
+            0.0
+          ],
+          "depth_calls": [
+            4.0
+          ],
+          "metadata_calls": [
+            9.0
+          ],
+          "trace_calls": [
+            1.0
+          ]
+        },
+        "candidate": {
+          "colour_calls": [
+            0.0
+          ],
+          "depth_calls": [
+            2.0
+          ],
+          "metadata_calls": [
+            9.0
+          ],
+          "trace_calls": [
+            1.0
+          ]
+        }
+      },
+      {
+        "name": "nearest_of_all_three_surfaces",
+        "scope": "instrumented logical source calls; not physical GPU transactions or timing",
+        "baseline": {
+          "colour_calls": [
+            0.0
+          ],
+          "depth_calls": [
+            6.0
+          ],
+          "metadata_calls": [
+            9.0
+          ],
+          "trace_calls": [
+            1.0
+          ]
+        },
+        "candidate": {
+          "colour_calls": [
+            0.0
+          ],
+          "depth_calls": [
+            3.0
+          ],
+          "metadata_calls": [
+            9.0
+          ],
+          "trace_calls": [
+            1.0
+          ]
+        }
+      }
+    ]
+  },
+  "depth": {
+    "passed": 13,
+    "failed": 0
+  },
+  "prefix": {
+    "checks": 50,
+    "failed": 0
+  },
+  "temporal": {
+    "guards_passed": 21,
+    "guards_failed": 0,
+    "process_gate": {
+      "kind": "named_repair_contracts_and_finite_outputs_only_not_visual_acceptance",
+      "expected_original_guard_failures": false,
+      "guard_result": true,
+      "finite": true
+    },
+    "routing_verification": {
+      "passed": true,
+      "matched_sequences": 5,
+      "field_comparisons": 1120,
+      "mismatches": [],
+      "declared_fixed_jitter_control_frames": 86,
+      "actual_Java_checks": 19232,
+      "actual_Java_failed_checks": 0,
+      "renderer_sha256": "953a0e1f77b8b84b1301f4f122877f8e8d939df9e4f0890170d74131156d9fd0",
+      "extracted_body_sha256": "84049daa15416b5a19594ecdc8c8ebd30509782996300144d1c4faf2a7abcb1c",
+      "fixture_sha256": "e650eacf41806a1b21c86b4d373a92be00e893d3a8d4ceee960d76692db9a882",
+      "scope": "verbatim AFTER_LEVEL try body and phase/square declarations; external inputs and GL calls are fixtures; outer event gating, resize/depth capture, matrix math and catch/finally are not executed"
+    }
+  },
+  "motion": {
+    "checks": 19232,
+    "failed_checks": 0,
+    "groups": {
+      "exact_absolute_rational_reference": 3268,
+      "periodicity_and_boundary_continuity": 176,
+      "accurate_tick_delta_and_long_limits": 28,
+      "subframe_motion_matches_real_clock": 4960,
+      "original_formula_counterexamples": 9,
+      "invalid_input_contract": 14,
+      "actual_renderer_uniform_uploads": 5236,
+      "actual_renderer_recovery_routing": 4885,
+      "actual_renderer_cut_boundaries_and_commit": 498,
+      "actual_renderer_precipitation_history": 154,
+      "renderer_routing_text_checks": 4
+    }
+  },
+  "old_code_negative_control": {
+    "passed": 55,
+    "expected_failed": 6,
+    "exact_expected_failure_set": [
+      "certified_empty_logical_colour_calls_nine_to_zero",
+      "dense_recovery_certifies_exact_empty",
+      "homogeneous_logical_colour_calls_nine_to_four",
+      "negative_control_detects_nearest_sampler_mismatch",
+      "rescue_reuses_all_three_depth_reads",
+      "resolve_certification_exact_empty"
+    ]
+  },
+  "advection_display_comparison": {
+    "max_edge_temporal_error_range": {
+      "baseline": 0.22060517966747284,
+      "candidate": 0.22060564160346985,
+      "delta": 4.6193599700927734e-07
+    },
+    "mean_edge_absolute_error": {
+      "baseline": 0.0034685845021158457,
+      "candidate": 0.003468588460236788,
+      "delta": 3.958120942115784e-09
+    },
+    "max_error_step": {
+      "baseline": 0.22125880420207977,
+      "candidate": 0.22125929594039917,
+      "delta": 4.917383193969727e-07
+    },
+    "p95_error_step": {
+      "baseline": 0.01089352834969759,
+      "candidate": 0.010893523693084717,
+      "delta": -4.6566128730773926e-09
+    },
+    "max_history_alpha_step": {
+      "baseline": 0.10116278380155563,
+      "candidate": 0.10116276144981384,
+      "delta": -2.2351741790771484e-08
+    },
+    "max_four_phase_mean_error_range": {
+      "baseline": 0.10834578424692154,
+      "candidate": 0.1083458736538887,
+      "delta": 8.940696716308594e-08
+    }
+  },
+  "advection_display_comparison_tolerance": 3e-06,
+  "forge_build": "not_run; no user Windows checkout, Gradle dependency cache or game instance available",
+  "deployment": "not_deployed",
+  "limits": [
+    "Actual production GLSL with controlled textures, not captured Minecraft weather assets.",
+    "Logical shader calls are not physical texture transactions or GPU time.",
+    "llvmpipe timings are exploratory shared-CPU software render timings, not user-GPU or Minecraft FPS.",
+    "Full Forge reobfJar/sealCores and paired in-game performance/visual checks remain required."
+  ]
+}
