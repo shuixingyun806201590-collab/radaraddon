@@ -1,0 +1,361 @@
+{
+  "baseline_commit": "c088a4948d2b110c7bb6b8157166c9f70d392167",
+  "scope": "Frozen code, archives and raw evidence; task/handoff/status documentation can receive later publication records. This file does not hash itself.",
+  "production_cloud_files": {
+    "src/main/resources/assets/radaraddon/shaders/cloud/composite.frag": {
+      "bytes": 4203,
+      "sha256": "1930d2ffad639824a51cf89eaf906c17619fb1a85d513ce9703b735b0b701369",
+      "git_blob_sha": "83c965c1bb3de6b78cb6df2ec4c5e6ca71835d28",
+      "equals_baseline_bytes": true
+    },
+    "src/main/resources/assets/radaraddon/shaders/cloud/cumulus.frag": {
+      "bytes": 1017,
+      "sha256": "e04b07558edd47339f6600c7a9d5e0e5e36df1a603ab25990ec2649b40efb834",
+      "git_blob_sha": "67a4245f161227b8e5dadd08d680f2c93a039c43",
+      "equals_baseline_bytes": true
+    },
+    "src/main/resources/assets/radaraddon/shaders/cloud/cumulus.vert": {
+      "bytes": 168,
+      "sha256": "f4ba1109ac9179d56d05f02d2f1852b7b251394d8e4c36aec1ffe9a1462af119",
+      "git_blob_sha": "bf3bbc9f9363a6eff962c6cfd2c578627c152e56",
+      "equals_baseline_bytes": true
+    },
+    "src/main/resources/assets/radaraddon/shaders/cloud/depth.glsl": {
+      "bytes": 2273,
+      "sha256": "b703f50e375a12749b47b611465072559e73aa1bc8197277bb4e8cd8881f0ce9",
+      "git_blob_sha": "13a01cbbc90f9ecfaeccda1658ec114119503f3e",
+      "equals_baseline_bytes": true
+    },
+    "src/main/resources/assets/radaraddon/shaders/cloud/disturbance.glsl": {
+      "bytes": 1124,
+      "sha256": "cdf907dec1e0471cc3cd109706b258db801fbb0ac94431a950d295ee3db19caf",
+      "git_blob_sha": "b06ce9f731048aa9b92fd15d00f697560cffea46",
+      "equals_baseline_bytes": true
+    },
+    "src/main/resources/assets/radaraddon/shaders/cloud/lightning.frag": {
+      "bytes": 552,
+      "sha256": "5235a261ea705c9b35b3499b816dc2376e678c6ffeca9de50cd06f9075d1b250",
+      "git_blob_sha": "3421def344d9db2b0c81a54d3aac94c4dc9a4d32",
+      "equals_baseline_bytes": true
+    },
+    "src/main/resources/assets/radaraddon/shaders/cloud/lightning.vert": {
+      "bytes": 1885,
+      "sha256": "3357726ee01f45fcbc6fc117a7e25b7325cae60c3aa615d67bf3d6519945a481",
+      "git_blob_sha": "403c7f016fb026090c78fb399b35ea1b20050526",
+      "equals_baseline_bytes": true
+    },
+    "src/main/resources/assets/radaraddon/shaders/cloud/precipitation.frag": {
+      "bytes": 707,
+      "sha256": "ef457a3a3e029afd8732efcf479e53d6274e8baa2df924e348b6c065e60b3eeb",
+      "git_blob_sha": "f953ec10dd157f538eae31f6a1b856c0f3a5324b",
+      "equals_baseline_bytes": true
+    },
+    "src/main/resources/assets/radaraddon/shaders/cloud/precipitation.vert": {
+      "bytes": 2532,
+      "sha256": "9c57194e8f55369437bc01b97770f31ff7e179d6f59c2e9262bf14460c1cfd88",
+      "git_blob_sha": "b83e7d4f64c748762c4c0690b3eab6819bb89380",
+      "equals_baseline_bytes": true
+    },
+    "src/main/resources/assets/radaraddon/shaders/cloud/prefix.comp": {
+      "bytes": 2512,
+      "sha256": "7979d63116e56168e03b4eca91fbf066a1c1fd8487d66a6d41d3574498e18bb2",
+      "git_blob_sha": "7bba403d2e1e147901f44da2ad786288d6c6a009",
+      "equals_baseline_bytes": true
+    },
+    "src/main/resources/assets/radaraddon/shaders/cloud/resolve.frag": {
+      "bytes": 11385,
+      "sha256": "f596b7773cf27135b6d6e431e8979337025ef98bc9aa325f49d9c147e900d461",
+      "git_blob_sha": "83efdee1b3e37907c96a04b4a38656b2b73e3e14",
+      "equals_baseline_bytes": true
+    },
+    "src/main/resources/assets/radaraddon/shaders/cloud/storm_light.glsl": {
+      "bytes": 405,
+      "sha256": "5cd27626fd05d9569313bbc5828d409115982cd2ff4574f314dd6e506f3f7805",
+      "git_blob_sha": "207e4f6d95f9dd20deef13bc91219484715464a1",
+      "equals_baseline_bytes": true
+    },
+    "src/main/resources/assets/radaraddon/shaders/cloud/volume.glsl": {
+      "bytes": 13763,
+      "sha256": "77a40c6164be67ce63b7e249c671d595ca012bb39e42cb4215709cc2b937d7f8",
+      "git_blob_sha": "ce8651b27b2c658213cc06c9608cda76990d3de9",
+      "equals_baseline_bytes": true
+    },
+    "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudGlState.java": {
+      "bytes": 2907,
+      "sha256": "b540edac5250510a98d763fae64205c9ba1d7ada2155d5af062210532cfb6411",
+      "git_blob_sha": "a03a0b2bf73d308a213b7f64cce0e8275590ce23",
+      "equals_baseline_bytes": true
+    },
+    "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudMotion.java": {
+      "bytes": 840,
+      "sha256": "571243fb9742037c75f2e14b7d296028df47149b007eadffe482bb9a1d9da1b3",
+      "git_blob_sha": "c6887d5e85a217c8a9ad0c8fdcf0517ca6cc7617",
+      "equals_baseline_bytes": true
+    },
+    "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudPixelUnpack.java": {
+      "bytes": 1082,
+      "sha256": "f6232762a203fc4b8c85d607ff3c6006bc011125c08fa3f029e188be4ca480b0",
+      "git_blob_sha": "d6b732b5b11eed48d4f2e65046f6bcfa17a35f1f",
+      "equals_baseline_bytes": true
+    },
+    "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudPrefixVolume.java": {
+      "bytes": 4386,
+      "sha256": "10fcbbfa634776b991273a45beb5a9504be4dccf7b290deedbf677c6cdf335af",
+      "git_blob_sha": "c23cf0a155cd90bdde5f1294388bc20016c32723",
+      "equals_baseline_bytes": true
+    },
+    "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudProgram.java": {
+      "bytes": 5089,
+      "sha256": "2d7d99223ea7bf1fa2acde3b4224c67fb1bd27b857ce83c1b64d8522d13521a5",
+      "git_blob_sha": "cfd4a89f4cdcf8ae5a623cc92b6ff12ddd6c2e18",
+      "equals_baseline_bytes": true
+    },
+    "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudReload.java": {
+      "bytes": 729,
+      "sha256": "9e0e9d1a9898b38650abb1d6ce5c8061e6794902acc29e6a8c1b2864648a8c81",
+      "git_blob_sha": "120e035e0412e1d21049d8bcf943fc53fb0a174b",
+      "equals_baseline_bytes": true
+    },
+    "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudWeatherUniforms.java": {
+      "bytes": 1828,
+      "sha256": "921246c8f096bab48c42257d61462f844ebc3929db3a0ae554a1fbad72f8c6d5",
+      "git_blob_sha": "9e93e0065ba8b13a85e03f04f85352154aff7ef0",
+      "equals_baseline_bytes": true
+    },
+    "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CumulusRenderer.java": {
+      "bytes": 25196,
+      "sha256": "1f54e7338c2ea3e906da3320aec7acb9b1fed6cdcefcd9890d4e062cdf48576a",
+      "git_blob_sha": "8cfb6f97d6a5c69ade72dd3ce7aa26320b77851e",
+      "equals_baseline_bytes": true
+    },
+    "src/main/java/com/yourname/radaraddon/dhground/client/cloud/RainColumnStream.java": {
+      "bytes": 1347,
+      "sha256": "739a476e837eb4b413e21158b5ac530bac9a1bde2cbc0afd5473f76bbf5b56b8",
+      "git_blob_sha": "017b4aea9fa8df10f27e37ce2626c2ff694bd3be",
+      "equals_baseline_bytes": true
+    },
+    "src/main/java/com/yourname/radaraddon/dhground/client/cloud/RegionalPrecipitationRenderer.java": {
+      "bytes": 3939,
+      "sha256": "dc9b4b04b364f91339aab73331c6f5769dda7e3cf097300ccb2f6afd83f144b9",
+      "git_blob_sha": "6cb72142f6130e5c3811bc8f7918c788acb04b81",
+      "equals_baseline_bytes": true
+    },
+    "src/main/java/com/yourname/radaraddon/dhground/client/cloud/StormBoltVisibility.java": {
+      "bytes": 1225,
+      "sha256": "7be83b4ae174a7ae67c74efde0a3f47f816e77078dafcd85c3acac7c0fca746f",
+      "git_blob_sha": "4e2146fc790115b6afb67db987e48466a2a45c35",
+      "equals_baseline_bytes": true
+    },
+    "src/main/java/com/yourname/radaraddon/dhground/client/cloud/StormWeatherVisual.java": {
+      "bytes": 3822,
+      "sha256": "068e1a1e91bfb145d24bfbae6d97e5ae567252b2149bd6f87fa068b1858500fa",
+      "git_blob_sha": "6aa2629a7d838f730ea24f9eec44940e3e463c8a",
+      "equals_baseline_bytes": true
+    }
+  },
+  "existing_regression_files_unchanged": {
+    "tools/ai/farmesh_cloud_regression/cloud_classification_probe.py": {
+      "bytes": 20207,
+      "sha256": "2c7361a2eae0a67223d1550b77bbcf42e253e454eebaa9d1a5b0318cd0efb5df",
+      "git_blob_sha": "4ff0ba1fc04dcdbd9441b1cdbe79dcd0a9478741"
+    },
+    "tools/ai/farmesh_cloud_regression/cloud_composite_probe.py": {
+      "bytes": 21128,
+      "sha256": "e6cd32fc72aad9000138ce9bda3e943a5b1629decde50ba5660f3ad5dffa6322",
+      "git_blob_sha": "2a2bdfb042d21fa0b32cd8415ffb1a9ede23fd8b"
+    },
+    "tools/ai/farmesh_cloud_regression/cloud_density_probe.py": {
+      "bytes": 18483,
+      "sha256": "ab542467216710fda6c11acc75ac785c2af1269744e822ab40b8e19426ea405d",
+      "git_blob_sha": "e28dc745c3d3a201c3cbaeb094dd6647bde10ff2"
+    },
+    "tools/ai/farmesh_cloud_regression/cloud_motion_probe.py": {
+      "bytes": 41282,
+      "sha256": "ecb9b2fb237aa68c16d8e5e200f055edd9ddbd2edb0345e60252b3c887b460d7",
+      "git_blob_sha": "55ea0a4062a5ad5b5671edbf129af5cf4e7cc36a"
+    },
+    "tools/ai/farmesh_cloud_regression/cloud_prefix_probe.py": {
+      "bytes": 6840,
+      "sha256": "f9e4c6d64a71469c138fa41392be513dd8d90c88e0f0617574c30de5f206bb80",
+      "git_blob_sha": "1a58bb593ad055b4d3adf9d91bcf5f672d5ee597"
+    },
+    "tools/ai/farmesh_cloud_regression/cloud_resources_probe.py": {
+      "bytes": 20303,
+      "sha256": "205aebcedf3bc82a2b51bb6895373543161a9d80346da41bdcd633607beb722d",
+      "git_blob_sha": "12c4283197119186c12f4a9a5eda6f2609498dee"
+    },
+    "tools/ai/farmesh_cloud_regression/cloud_temporal_probe.py": {
+      "bytes": 46337,
+      "sha256": "fa027d7e942310d2cdd9fbc1fa7f7df351741f5bfb1d63889e3f3b701c7f1e7b",
+      "git_blob_sha": "ccd874dadc595dbca6d4e81974eca6c8e96185a8"
+    },
+    "tools/ai/farmesh_cloud_regression/gl_harness.py": {
+      "bytes": 13315,
+      "sha256": "c4d5d47c4cb407c84f84865f17f03a247b43b8fb2ed470afadabbfbde588ea80",
+      "git_blob_sha": "4ea8f42710da089b905e448d6cd59344a63c197d"
+    },
+    "tools/ai/farmesh_cloud_regression/run.py": {
+      "bytes": 13724,
+      "sha256": "01b97252fececa6910f3615821e9f288a9e706de4de282d70717e36ebda3dbeb",
+      "git_blob_sha": "ba20367941ee8329e0ff714552692aa79c56b2fc"
+    },
+    "tools/ai/farmesh_cloud_regression/weather_disturbance_probe.py": {
+      "bytes": 1454,
+      "sha256": "7ff1aa3422d43397116354651951ccdede0ceb66f1bfbe1ac721926089c12b06",
+      "git_blob_sha": "9f561139f48197495d49443ba022a32c23bf1fc6"
+    },
+    "tools/ai/farmesh_cloud_regression/weather_empty_probe.py": {
+      "bytes": 5150,
+      "sha256": "0441d4901da6af50b8e22b067d480c7c5cade01a878f14c92e22e5193725f8a4",
+      "git_blob_sha": "bd4702a3e2a0701fb406fc170366e87b5e8562b4"
+    },
+    "tools/ai/farmesh_cloud_regression/weather_field_probe.py": {
+      "bytes": 2384,
+      "sha256": "26b38e464c4dc0f8fff50d21d5d28502e36993ddf594f5545dac63dc13d535e9",
+      "git_blob_sha": "253ae669a63c930832f931812e915fc27c8f55ce"
+    }
+  },
+  "delivered_code_archives_and_raw_evidence": {
+    "docs/ai/evidence/normal-render-r3-20261203/upload-author.json": {
+      "bytes": 3992,
+      "sha256": "cfea45da702250327de72461702bdf9bf989e602cca0c03dcf08f8005bc81677",
+      "git_blob_sha": "769749ddd176cbe84474760336301aa8d3b42d35"
+    },
+    "docs/ai/evidence/normal-render-r3-20261203/upload-independent.json": {
+      "bytes": 1802,
+      "sha256": "556634382a237a1c9b6464a9b8f206d45f3bf83c22c25408f32592a634b6c5fa",
+      "git_blob_sha": "0edc821b06053279e7975e4388d0cb72709898ae"
+    },
+    "docs/ai/evidence/normal-render-r3-20261203/upload-independent.log": {
+      "bytes": 2715,
+      "sha256": "7c6a88d5fc0c7e29bcc2487320222843429068f44d5d632c89c889d7f18e25f8",
+      "git_blob_sha": "ebb3951c7e696851dad2ba2644b2f275fef09ace"
+    },
+    "docs/ai/evidence/normal-render-r3-20261203/upload-invocation-error.log": {
+      "bytes": 1003,
+      "sha256": "e9759a0f87bb3a895ef297eb9a4f0661961b0a8d6374dccd1472685c9a2da598",
+      "git_blob_sha": "819baa3ee59cf60b7afa50d8c9060b625e796d51"
+    },
+    "docs/ai/evidence/normal-render-r3-20261203/workspace-check.log": {
+      "bytes": 19337,
+      "sha256": "054035b4fe6f1ec298d6791d52514e3b00db4f06196491f867f4cc5113b3beb4",
+      "git_blob_sha": "d2da3fcc384c95bdd96ba27bdb02800bbfb57bc5"
+    },
+    "tools/ai/apply_farmesh_upload_compat.py": {
+      "bytes": 11466,
+      "sha256": "dabb6f20941c68f3cd9ad073bf04be0f5d81b2ffcf37e71188667cb55d71fc19",
+      "git_blob_sha": "a6b2796d06e70dd607b270b5a34052449ddda553"
+    },
+    "tools/ai/farmesh_cloud_regression/cloud_composite_work_probe.py": {
+      "bytes": 4926,
+      "sha256": "b9537cfb0e366754ec918b8bb97a05c6dee1f646e10b0336af5d98dca402a872",
+      "git_blob_sha": "41084796a63afa8a442692594b1df9de1777920f"
+    },
+    "tools/ai/farmesh_cloud_regression/cloud_history_reuse_probe.py": {
+      "bytes": 3999,
+      "sha256": "8ff4c242f398f457374dafe261ce05a32fd566ccbfd14218fedc406edaec4030",
+      "git_blob_sha": "e6109180ba68f83435720ab21d4a95c0604e11ac"
+    },
+    "tools/ai/farmesh_cloud_regression/fixtures/cloud_composite_r3/README.md": {
+      "bytes": 6395,
+      "sha256": "75caff1ea5898a9a410d4421c4e0df2b348167abf4d07bee5ae30530f9724876",
+      "git_blob_sha": "6c476f74de628385abb0d3b05274558a2b3de466"
+    },
+    "tools/ai/farmesh_cloud_regression/fixtures/cloud_composite_r3/baseline-composite.frag.txt": {
+      "bytes": 4203,
+      "sha256": "1930d2ffad639824a51cf89eaf906c17619fb1a85d513ce9703b735b0b701369",
+      "git_blob_sha": "83c965c1bb3de6b78cb6df2ec4c5e6ca71835d28"
+    },
+    "tools/ai/farmesh_cloud_regression/fixtures/cloud_composite_r3/candidate-a-results.json": {
+      "bytes": 68457,
+      "sha256": "367fd53d078a384769e58eeb37f8a7754d0f4531c7bda13bb46b310a5dfa26b1",
+      "git_blob_sha": "56a3714261315d25389122a8bd86431145c10f5d"
+    },
+    "tools/ai/farmesh_cloud_regression/fixtures/cloud_composite_r3/candidate-a.frag.txt": {
+      "bytes": 4796,
+      "sha256": "48153dc404be17771a183122f6e99663a1f631af9018c96229fbf15770b2f190",
+      "git_blob_sha": "94e5cc2f3045cbcad0b699264262517d5f0daf31"
+    },
+    "tools/ai/farmesh_cloud_regression/fixtures/cloud_composite_r3/candidate-b-three-way.json": {
+      "bytes": 72456,
+      "sha256": "2a9c33d59e4c32fd11fa0964a2040dc8302b951a4bbe67e03fb719a91a209561",
+      "git_blob_sha": "5fe5ee37397126ca7643c1e5398657839d4440e9"
+    },
+    "tools/ai/farmesh_cloud_regression/fixtures/cloud_composite_r3/candidate-b.frag.txt": {
+      "bytes": 4860,
+      "sha256": "9c4808ea71aadd38b03eeb0f7367749c27be6436a2731ba3a3b472f24a007df8",
+      "git_blob_sha": "0b9e5a85dbe88860d02d3b078d871d2df11ab65e"
+    },
+    "tools/ai/farmesh_cloud_regression/fixtures/cloud_composite_r3/manifest.json": {
+      "bytes": 3663,
+      "sha256": "5977368de6d8695fe90c02e6c7bcc8de89733502754e7eba985dd04fb0dcf505",
+      "git_blob_sha": "c9eef413171610c18ac3652b1ff6428711b0bdab"
+    },
+    "tools/ai/farmesh_cloud_regression/fixtures/cloud_composite_r3/three-way-probe.py.txt": {
+      "bytes": 19715,
+      "sha256": "281b83121791af8170a86e3f2255a7f752786ca297fa6e5064c7f17cc50f1034",
+      "git_blob_sha": "fbc106b5613c4d1927c969e066f7321563cda2a9"
+    },
+    "tools/ai/farmesh_cloud_regression/fixtures/cloud_history_r3/README.md": {
+      "bytes": 3530,
+      "sha256": "742da2a985a00cd2a77ef0eab10847f386da775358a0fda23db062d25bde21ae",
+      "git_blob_sha": "b6c20b5bbc452b1a5fdbe5f982af2ac0d4d6fb01"
+    },
+    "tools/ai/farmesh_cloud_regression/fixtures/cloud_history_r3/aggregate-probe.py.txt": {
+      "bytes": 16881,
+      "sha256": "4fec6b0c4563c25f97be84740a3c44a021b5da7328a195aa4c8b83092f9352b7",
+      "git_blob_sha": "50ba7d88954570d9295cf8b602ce809dc8183b83"
+    },
+    "tools/ai/farmesh_cloud_regression/fixtures/cloud_history_r3/aggregate-result.json": {
+      "bytes": 85210,
+      "sha256": "04000d9c7dcff3798f114ea800ada0b50692c4234b5be0d7be2f5ccf311c9f71",
+      "git_blob_sha": "92ae2cfa89a963f4f880a690f05b4418c6dc1d7d"
+    },
+    "tools/ai/farmesh_cloud_regression/fixtures/cloud_history_r3/array-cache-probe.py.txt": {
+      "bytes": 14799,
+      "sha256": "1bc691bd22a1c5b74f930a836a4e432605ff01c6624ad3fdbaf1f305a95931d5",
+      "git_blob_sha": "3d0a2d9bda3ee6c182d443599db8c5f13268754b"
+    },
+    "tools/ai/farmesh_cloud_regression/fixtures/cloud_history_r3/array-cache-result.json": {
+      "bytes": 73807,
+      "sha256": "169dc3e61dae38a07b64bfe2a842754f91f159622448e15b5f0180c05a8ce990",
+      "git_blob_sha": "8170edbcd05cb6bad5c4897fbb65798bd1c179b9"
+    },
+    "tools/ai/farmesh_cloud_regression/fixtures/cloud_history_r3/manifest.json": {
+      "bytes": 3502,
+      "sha256": "5ff4022aa3363c413614bae46ce8e5a863f63b2bbff446e272a8e65470a3d382",
+      "git_blob_sha": "0139639f014ce36321d49beb73bcf08df14d398b"
+    },
+    "tools/ai/farmesh_cloud_regression/fixtures/cloud_history_r3/resolve-aggregate.frag.txt": {
+      "bytes": 12669,
+      "sha256": "1ae586e1df69d99cf4b704ec1f2cc922539b986238b554c0dfb9f837c900ae9f",
+      "git_blob_sha": "407f6dd1835a31d74d5ecfa850e6afabcab6e3cd"
+    },
+    "tools/ai/farmesh_cloud_regression/fixtures/cloud_history_r3/resolve-array-cache.frag.txt": {
+      "bytes": 12756,
+      "sha256": "16e5545a79c6eb18056608fde004b73e3dc1668cc007c5daf0fb1945e9b5ef9f",
+      "git_blob_sha": "6f5e809b5e7a301e84282cee27b95405902b2bfc"
+    },
+    "tools/ai/test_farmesh_upload_compat.py": {
+      "bytes": 11860,
+      "sha256": "c7392482814261767e182d7f7eda5917407e7d26cbb7b5e6c37ae31c90a3aef7",
+      "git_blob_sha": "a8299dcce00eac040251cffeef89a7048ac64ec7"
+    }
+  },
+  "runtime_changes": false,
+  "formal_game_config_applied": false,
+  "workspace_check": {
+    "returncode": 1,
+    "log": "workspace-check.log",
+    "preexisting_handoff_budget_bytes": 11574,
+    "current_handoff_budget_bytes": 11547,
+    "limit": 10240,
+    "broken_link_reports_in_partial_checkout": 243,
+    "missing_helpers": [
+      "tools/ai/check_ai_sense_guard.py",
+      "tools/ai/farmesh/dhcheck/reflect_check.py"
+    ],
+    "passed": false,
+    "note": "Partial source hydration; not a repository-wide pass. The legacy helper prints no-DH-jar for exit 2, but the actual reflection helper itself is not present here."
+  }
+}

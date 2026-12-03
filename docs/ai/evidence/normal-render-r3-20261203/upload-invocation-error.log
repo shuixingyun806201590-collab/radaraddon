@@ -1,0 +1,19 @@
+test_farmesh_upload_compat (unittest.loader._FailedTest.test_farmesh_upload_compat) ... ERROR
+
+======================================================================
+ERROR: test_farmesh_upload_compat (unittest.loader._FailedTest.test_farmesh_upload_compat)
+----------------------------------------------------------------------
+ImportError: Failed to import test module: test_farmesh_upload_compat
+Traceback (most recent call last):
+  File "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/unittest/loader.py", line 137, in loadTestsFromName
+    module = __import__(module_name)
+             ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/76929706c1a5/radaraddon-normal-render-r3/tools/ai/test_farmesh_upload_compat.py", line 18, in <module>
+    import apply_farmesh_upload_compat as compat
+ModuleNotFoundError: No module named 'apply_farmesh_upload_compat'
+
+
+----------------------------------------------------------------------
+Ran 1 test in 0.000s
+
+FAILED (errors=1)

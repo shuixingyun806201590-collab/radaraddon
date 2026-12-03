@@ -1,0 +1,25 @@
+test_already_disabled_is_noop_without_backup (__main__.UploadCompatTests.test_already_disabled_is_noop_without_backup) ... ok
+test_apply_requires_explicit_offline_assertion (__main__.UploadCompatTests.test_apply_requires_explicit_offline_assertion) ... ok
+test_archived_config_apply_backup_and_exact_restore (__main__.UploadCompatTests.test_archived_config_apply_backup_and_exact_restore) ... ok
+test_atomic_write_rejects_changed_input_and_cleans_stage (__main__.UploadCompatTests.test_atomic_write_rejects_changed_input_and_cleans_stage) ... ok
+test_corrupt_jar_is_not_silently_skipped (__main__.UploadCompatTests.test_corrupt_jar_is_not_silently_skipped) ... ok
+test_default_cli_dry_run_is_entirely_read_only (__main__.UploadCompatTests.test_default_cli_dry_run_is_entirely_read_only) ... ok
+test_failed_replace_keeps_original_and_backup (__main__.UploadCompatTests.test_failed_replace_keeps_original_and_backup) ... ok
+test_invalid_json_and_non_boolean_configs_are_rejected (__main__.UploadCompatTests.test_invalid_json_and_non_boolean_configs_are_rejected) ... ok
+test_linked_config_is_rejected (__main__.UploadCompatTests.test_linked_config_is_rejected) ... ok
+test_manifest_version_placeholder_and_folded_line (__main__.UploadCompatTests.test_manifest_version_placeholder_and_folded_line) ... ok
+test_missing_and_duplicate_if_are_rejected (__main__.UploadCompatTests.test_missing_and_duplicate_if_are_rejected) ... ok
+test_nested_key_string_literal_and_escaped_top_level_key (__main__.UploadCompatTests.test_nested_key_string_literal_and_escaped_top_level_key) ... ok
+test_placeholder_needs_unambiguous_manifest_version (__main__.UploadCompatTests.test_placeholder_needs_unambiguous_manifest_version) ... ok
+test_renamed_if_is_identified_by_metadata (__main__.UploadCompatTests.test_renamed_if_is_identified_by_metadata) ... ok
+test_restore_refuses_backup_from_another_instance (__main__.UploadCompatTests.test_restore_refuses_backup_from_another_instance) ... ok
+test_restore_refuses_corrupt_backup (__main__.UploadCompatTests.test_restore_refuses_corrupt_backup) ... ok
+test_restore_refuses_subsequent_config_edit (__main__.UploadCompatTests.test_restore_refuses_subsequent_config_edit) ... ok
+test_restore_revalidates_installed_version (__main__.UploadCompatTests.test_restore_revalidates_installed_version) ... ok
+test_token_edit_preserves_crlf_bom_unicode_and_other_values (__main__.UploadCompatTests.test_token_edit_preserves_crlf_bom_unicode_and_other_values) ... ok
+test_unsupported_versions_and_loader_are_rejected (__main__.UploadCompatTests.test_unsupported_versions_and_loader_are_rejected) ... ok
+
+----------------------------------------------------------------------
+Ran 20 tests in 0.371s
+
+OK
