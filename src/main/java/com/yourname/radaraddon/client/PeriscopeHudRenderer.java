@@ -10,7 +10,7 @@ import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.util.Mth;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
-import net.minecraftforge.client.event.RenderGuiOverlayEvent;
+import net.minecraftforge.client.event.RenderGuiEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 
 /**
@@ -28,7 +28,8 @@ public class PeriscopeHudRenderer {
     private static final int TEXT_LIGHT = 0xFFECECEC;
 
     @SubscribeEvent
-    public static void onRenderGui(RenderGuiOverlayEvent.Post event) {
+    public static void onRenderGui(RenderGuiEvent.Post event) {
+        // Keep optics/transitions independent of canceled overlays and draw them once.
         if (PeriscopeClientController.isTransitioning()) {
             if (PeriscopeClientController.isEntering()) drawEnter(event.getGuiGraphics());
             else drawExit(event.getGuiGraphics());

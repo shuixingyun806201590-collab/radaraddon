@@ -26,9 +26,6 @@ public final class NavalLandingPodCabinHud {
 
 	@SubscribeEvent
 	public static void onOverlay(RenderGuiOverlayEvent.Post event) {
-		if (!NavalLandingPodCabinClient.inside()) {
-			return;
-		}
 		if (event.getOverlay() != VanillaGuiOverlay.HOTBAR.type()) {
 			return;
 		}
@@ -50,7 +47,7 @@ public final class NavalLandingPodCabinHud {
 		float cy = h * 0.5f;
 		Matrix4f mat = g.pose().last().pose();
 		VertexConsumer vc = GuiShaderSafeMesh.quads(g);
-		int phase = NavalLandingPodCabinClient.phase();
+		int phase = NavalLandingPodCabinClient.phase(pod);
 		float dark = phase == NavalLandingPodCabinClient.PHASE_TUBE ? 0.40f : 0.22f;
 		panel(vc, mat, 0, 0, w, 26, 0.02f, 0.02f, 0.02f, dark);
 		panel(vc, mat, 0, h - 30, w, h, 0.02f, 0.02f, 0.02f, dark);
