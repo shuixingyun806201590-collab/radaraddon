@@ -1,0 +1,1927 @@
+{
+  "schema_version": 1,
+  "task": "AR-U2",
+  "result": "PASS",
+  "reviewer": "independent assets/UI review agent /root/radar_docs_review",
+  "verified_at_utc": "2026-12-03 05:06:50 UTC",
+  "repository": "shuixingyun806201590-collab/radaraddon",
+  "method": "For every frozen manifest path, independently traverse the exact remote Git commit tree and compare authoritative blob SHA-1, byte size, object type and file mode against locally recomputed raw-byte Git blob hashes. Compare exact changed-path sets and per-path upstream hashes. Whole art preservation is established by identical complete subtree object IDs. This is a source identity/preservation verification, not a Forge build or runtime test.",
+  "source_baseline": {
+    "tested_source_commit": "a26e75e6b3ab0937be37748824fd3b57ca472ced",
+    "tested_source_tree": "ae5ae7d34c18cf4e1092f5ebce1647216114057a",
+    "delivery_parent_commit": "74d662aa82ee2e858adb5c987749c45195b54633",
+    "delivery_parent_tree": "6cb36624c54c693d85f06d9d244762acc5ddccd1",
+    "source_commit": "a0b3b229e7d68fc06e1a2c687479cf0d154db745",
+    "source_tree": "c34be38b2a7351a12894c630afd6d33a7215ae56",
+    "observed_source_parents": [
+      "74d662aa82ee2e858adb5c987749c45195b54633"
+    ],
+    "expected_source_commit": "a0b3b229e7d68fc06e1a2c687479cf0d154db745",
+    "expected_source_tree": "c34be38b2a7351a12894c630afd6d33a7215ae56",
+    "branch_as_published": "feat/airborne-radar-tiers-20261203"
+  },
+  "frozen_manifest": {
+    "path": "/workspace/scratch/8e6baac250dc/tier-delivery-manifest.json",
+    "sha256": "a0c8e31d45c48d3f8fdd0401af8ceb0b4fd69c3599a51b8c2364da2767d2b6f0",
+    "bytes": 22712,
+    "entries": 86,
+    "local_files_rehashed": 86,
+    "duplicates": 0
+  },
+  "source_delta_compare": {
+    "base": "74d662aa82ee2e858adb5c987749c45195b54633",
+    "head": "a0b3b229e7d68fc06e1a2c687479cf0d154db745",
+    "status": "ahead",
+    "ahead_by": 1,
+    "behind_by": 0,
+    "total_commits": 1,
+    "merge_base": "74d662aa82ee2e858adb5c987749c45195b54633",
+    "file_count": 86,
+    "status_counts": {
+      "modified": 33,
+      "added": 53
+    },
+    "exact_manifest_set_match": true,
+    "missing_paths": [],
+    "unexpected_paths": [],
+    "api_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/compare/74d662aa82ee2e858adb5c987749c45195b54633...a0b3b229e7d68fc06e1a2c687479cf0d154db745"
+  },
+  "counts": {
+    "manifest_files": 86,
+    "verified_manifest_blobs": 86,
+    "text_files": 82,
+    "png_files": 4,
+    "upstream_trial_paths": 22,
+    "preserved_upstream_trial_blobs": 22,
+    "remote_tree_reads": 68,
+    "differences": 0
+  },
+  "manifest_blob_checks": [
+    {
+      "path": "AGENTS_HANDOFF.md",
+      "change": "modified",
+      "expected_blob_sha": "a7ee7422609c527431bdbe7b371b8b3bc044b27d",
+      "observed_blob_sha": "a7ee7422609c527431bdbe7b371b8b3bc044b27d",
+      "expected_bytes": 10239,
+      "observed_bytes": 10239,
+      "observed_mode": "100644",
+      "local_sha256": "c3c98abbd4c905538cbef9e8e6b62101f874067db2f2564c7db3ae942b92f1ca",
+      "expected_sha256": "c3c98abbd4c905538cbef9e8e6b62101f874067db2f2564c7db3ae942b92f1ca",
+      "binary": false,
+      "parent_directory_tree_sha": "c34be38b2a7351a12894c630afd6d33a7215ae56",
+      "result": "PASS"
+    },
+    {
+      "path": "build.gradle",
+      "change": "modified",
+      "expected_blob_sha": "08de501eabb81318498a8ae994d33f02fd3e388c",
+      "observed_blob_sha": "08de501eabb81318498a8ae994d33f02fd3e388c",
+      "expected_bytes": 15890,
+      "observed_bytes": 15890,
+      "observed_mode": "100644",
+      "local_sha256": "2cc8c4bb0b42970059617b1bbabed6360d3b0342bd2066f6302e18069ca5b20e",
+      "expected_sha256": "2cc8c4bb0b42970059617b1bbabed6360d3b0342bd2066f6302e18069ca5b20e",
+      "binary": false,
+      "parent_directory_tree_sha": "c34be38b2a7351a12894c630afd6d33a7215ae56",
+      "result": "PASS"
+    },
+    {
+      "path": "docs/ai/evidence/ar-u2-20261203/offline-tests.txt",
+      "change": "added",
+      "expected_blob_sha": "96a8c06b0dba28a01f765a22a08c3d071fe27b50",
+      "observed_blob_sha": "96a8c06b0dba28a01f765a22a08c3d071fe27b50",
+      "expected_bytes": 12534,
+      "observed_bytes": 12534,
+      "observed_mode": "100644",
+      "local_sha256": "6df391ccba8d91dad6f10b46ebb4ae90388a837ccb6b6eeadf2e40ef78898eba",
+      "expected_sha256": "6df391ccba8d91dad6f10b46ebb4ae90388a837ccb6b6eeadf2e40ef78898eba",
+      "binary": false,
+      "parent_directory_tree_sha": "b79bbab2e4c1bd7f315651ed274eb7e0fe7b2d7a",
+      "result": "PASS"
+    },
+    {
+      "path": "docs/ai/tasks/ar-u2.md",
+      "change": "added",
+      "expected_blob_sha": "4fddf584ccf1e0b0c89795c295ca8fd243141f0f",
+      "observed_blob_sha": "4fddf584ccf1e0b0c89795c295ca8fd243141f0f",
+      "expected_bytes": 13437,
+      "observed_bytes": 13437,
+      "observed_mode": "100644",
+      "local_sha256": "d7c9b5f54efb077c2369500d379f5a71b931d970b49a709c8eb341d70299b3e9",
+      "expected_sha256": "d7c9b5f54efb077c2369500d379f5a71b931d970b49a709c8eb341d70299b3e9",
+      "binary": false,
+      "parent_directory_tree_sha": "b0ce19490c25c87c7fe8676ba451f65259472f0d",
+      "result": "PASS"
+    },
+    {
+      "path": "gradle/airborne-tier-assets.gradle",
+      "change": "added",
+      "expected_blob_sha": "0f7ea908caab6580d60e2f70df1a960a1beba828",
+      "observed_blob_sha": "0f7ea908caab6580d60e2f70df1a960a1beba828",
+      "expected_bytes": 3546,
+      "observed_bytes": 3546,
+      "observed_mode": "100644",
+      "local_sha256": "f0a25d9cff7704defe84242172eb74a4d3268740180c44d0791a25454e9bbb50",
+      "expected_sha256": "f0a25d9cff7704defe84242172eb74a4d3268740180c44d0791a25454e9bbb50",
+      "binary": false,
+      "parent_directory_tree_sha": "3e5072a41ac633e7fae3fee31459a155e1344e2d",
+      "result": "PASS"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/RadarAddonClientEvents.java",
+      "change": "modified",
+      "expected_blob_sha": "0b3e9228c05173bc8371c4f562cd70adb979646b",
+      "observed_blob_sha": "0b3e9228c05173bc8371c4f562cd70adb979646b",
+      "expected_bytes": 2267,
+      "observed_bytes": 2267,
+      "observed_mode": "100644",
+      "local_sha256": "84017ed37d0fbc3b1699226383621010b3f04a854060f35f441b45b039429e78",
+      "expected_sha256": "84017ed37d0fbc3b1699226383621010b3f04a854060f35f441b45b039429e78",
+      "binary": false,
+      "parent_directory_tree_sha": "79587a82b65fd02b456d49d5e6a9a91ee7bbbd1c",
+      "result": "PASS"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/RadarAddonCreativeTabs.java",
+      "change": "modified",
+      "expected_blob_sha": "45de46b75560cb1f96ac15c0d109c6b9ae81ca08",
+      "observed_blob_sha": "45de46b75560cb1f96ac15c0d109c6b9ae81ca08",
+      "expected_bytes": 18804,
+      "observed_bytes": 18804,
+      "observed_mode": "100644",
+      "local_sha256": "ec0d5a605826fefa82ef49660d22051b566c6eda78da10ef7b6191fdc81e807e",
+      "expected_sha256": "ec0d5a605826fefa82ef49660d22051b566c6eda78da10ef7b6191fdc81e807e",
+      "binary": false,
+      "parent_directory_tree_sha": "79587a82b65fd02b456d49d5e6a9a91ee7bbbd1c",
+      "result": "PASS"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/RadarAddonMod.java",
+      "change": "modified",
+      "expected_blob_sha": "0f0482b9e46695a66896e3efd42f4d5487bd17f8",
+      "observed_blob_sha": "0f0482b9e46695a66896e3efd42f4d5487bd17f8",
+      "expected_bytes": 193059,
+      "observed_bytes": 193059,
+      "observed_mode": "100644",
+      "local_sha256": "1bf3cf24d97c2c6d85f5fe87ee4f7e7e2ddd4b9f78d92a86ab2f7c39202b4c49",
+      "expected_sha256": "1bf3cf24d97c2c6d85f5fe87ee4f7e7e2ddd4b9f78d92a86ab2f7c39202b4c49",
+      "binary": false,
+      "parent_directory_tree_sha": "79587a82b65fd02b456d49d5e6a9a91ee7bbbd1c",
+      "result": "PASS"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/block/AirborneRadarHardware.java",
+      "change": "added",
+      "expected_blob_sha": "22cc666fd9c4fa338315619cb39967b037434252",
+      "observed_blob_sha": "22cc666fd9c4fa338315619cb39967b037434252",
+      "expected_bytes": 1729,
+      "observed_bytes": 1729,
+      "observed_mode": "100644",
+      "local_sha256": "b07e9d0961df0b954d7947d1a81182cb5d7fc0469ae3fb93f2c6ec42ff3794b3",
+      "expected_sha256": "b07e9d0961df0b954d7947d1a81182cb5d7fc0469ae3fb93f2c6ec42ff3794b3",
+      "binary": false,
+      "parent_directory_tree_sha": "4d1749cd6aae97298e89a03bad8e212fa1901375",
+      "result": "PASS"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/block/TieredAirborneRadarBlock.java",
+      "change": "added",
+      "expected_blob_sha": "59883be6d68d55bb822797ba7d95fcd42f0f3639",
+      "observed_blob_sha": "59883be6d68d55bb822797ba7d95fcd42f0f3639",
+      "expected_bytes": 3231,
+      "observed_bytes": 3231,
+      "observed_mode": "100644",
+      "local_sha256": "ce826f1b9004a844ef3516e89028ed7252f78f47eaa393852fe8eef52478807a",
+      "expected_sha256": "ce826f1b9004a844ef3516e89028ed7252f78f47eaa393852fe8eef52478807a",
+      "binary": false,
+      "parent_directory_tree_sha": "4d1749cd6aae97298e89a03bad8e212fa1901375",
+      "result": "PASS"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/block/entity/AirborneRadarBlockEntity.java",
+      "change": "modified",
+      "expected_blob_sha": "0aa99b9787b94f0a458583cb604457483ff437a5",
+      "observed_blob_sha": "0aa99b9787b94f0a458583cb604457483ff437a5",
+      "expected_bytes": 127082,
+      "observed_bytes": 127082,
+      "observed_mode": "100644",
+      "local_sha256": "dca89987f58346db04dbc15dad70a28e1f0b27b5063ea381c8c41e06a8f30753",
+      "expected_sha256": "dca89987f58346db04dbc15dad70a28e1f0b27b5063ea381c8c41e06a8f30753",
+      "binary": false,
+      "parent_directory_tree_sha": "5c2cdcfb66d7d573e7cbc59ce015a6f812b59646",
+      "result": "PASS"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/block/entity/TieredAirborneRadarBlockEntity.java",
+      "change": "added",
+      "expected_blob_sha": "13102ba1c753e199cddf5d423bb82624849362ab",
+      "observed_blob_sha": "13102ba1c753e199cddf5d423bb82624849362ab",
+      "expected_bytes": 1224,
+      "observed_bytes": 1224,
+      "observed_mode": "100644",
+      "local_sha256": "5a09ee76dafc998ef0c75e15d9cef131208a686551d1dc6848229fe9f97414fe",
+      "expected_sha256": "5a09ee76dafc998ef0c75e15d9cef131208a686551d1dc6848229fe9f97414fe",
+      "binary": false,
+      "parent_directory_tree_sha": "5c2cdcfb66d7d573e7cbc59ce015a6f812b59646",
+      "result": "PASS"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/TieredAirborneRadarItemClient.java",
+      "change": "added",
+      "expected_blob_sha": "cd37629cd47d3d0f1636eb383c8c685a3336810c",
+      "observed_blob_sha": "cd37629cd47d3d0f1636eb383c8c685a3336810c",
+      "expected_bytes": 517,
+      "observed_bytes": 517,
+      "observed_mode": "100644",
+      "local_sha256": "57f7a27dc66d96b5fb47a9c30e95255e739f5a34a1008df2d57a105caf552f51",
+      "expected_sha256": "57f7a27dc66d96b5fb47a9c30e95255e739f5a34a1008df2d57a105caf552f51",
+      "binary": false,
+      "parent_directory_tree_sha": "131dd2eb31e58999989d9b9a12fe511ca39c20fe",
+      "result": "PASS"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/TieredAirborneRadarItemRenderer.java",
+      "change": "added",
+      "expected_blob_sha": "a7d48bc65fe362dcb6dd5b2e870e0f4417aa5f73",
+      "observed_blob_sha": "a7d48bc65fe362dcb6dd5b2e870e0f4417aa5f73",
+      "expected_bytes": 1103,
+      "observed_bytes": 1103,
+      "observed_mode": "100644",
+      "local_sha256": "6102fbb58f638cea43d0d15ec8d776229295ccf8e0776714903e7d6ac5305f20",
+      "expected_sha256": "6102fbb58f638cea43d0d15ec8d776229295ccf8e0776714903e7d6ac5305f20",
+      "binary": false,
+      "parent_directory_tree_sha": "131dd2eb31e58999989d9b9a12fe511ca39c20fe",
+      "result": "PASS"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/TieredAirborneRadarModels.java",
+      "change": "added",
+      "expected_blob_sha": "bfdea5a6856bbe15f2e8cdc0b05d6ff74731355c",
+      "observed_blob_sha": "bfdea5a6856bbe15f2e8cdc0b05d6ff74731355c",
+      "expected_bytes": 3177,
+      "observed_bytes": 3177,
+      "observed_mode": "100644",
+      "local_sha256": "05dcded54415c8d9899a939a9eafb4f34b2a43e349d9ddacb8403000f36ebb5b",
+      "expected_sha256": "05dcded54415c8d9899a939a9eafb4f34b2a43e349d9ddacb8403000f36ebb5b",
+      "binary": false,
+      "parent_directory_tree_sha": "131dd2eb31e58999989d9b9a12fe511ca39c20fe",
+      "result": "PASS"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/TieredAirborneRadarRenderer.java",
+      "change": "added",
+      "expected_blob_sha": "430b54a07b64be196042466d024de6c17367d486",
+      "observed_blob_sha": "430b54a07b64be196042466d024de6c17367d486",
+      "expected_bytes": 1392,
+      "observed_bytes": 1392,
+      "observed_mode": "100644",
+      "local_sha256": "dadfd9e2ecf3ec7240274477efe1f01032aa289c1a4319c327eea8ab64d83ae2",
+      "expected_sha256": "dadfd9e2ecf3ec7240274477efe1f01032aa289c1a4319c327eea8ab64d83ae2",
+      "binary": false,
+      "parent_directory_tree_sha": "131dd2eb31e58999989d9b9a12fe511ca39c20fe",
+      "result": "PASS"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/display/AirborneContactStyle.java",
+      "change": "modified",
+      "expected_blob_sha": "ea0bf3f92943bc6e78b4aac43ac76796fb44b5d7",
+      "observed_blob_sha": "ea0bf3f92943bc6e78b4aac43ac76796fb44b5d7",
+      "expected_bytes": 5459,
+      "observed_bytes": 5459,
+      "observed_mode": "100644",
+      "local_sha256": "3762f35e779f486dd463ade26caa0285c8562347d1cc43ce8a270393a45e11bc",
+      "expected_sha256": "3762f35e779f486dd463ade26caa0285c8562347d1cc43ce8a270393a45e11bc",
+      "binary": false,
+      "parent_directory_tree_sha": "f44d969e0c6744edf4a4dbc919809ca3ad750e4d",
+      "result": "PASS"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/display/AirborneContactView.java",
+      "change": "modified",
+      "expected_blob_sha": "8cc323691781f3669fe54dc69f1eb2d5dd8b3438",
+      "observed_blob_sha": "8cc323691781f3669fe54dc69f1eb2d5dd8b3438",
+      "expected_bytes": 4480,
+      "observed_bytes": 4480,
+      "observed_mode": "100644",
+      "local_sha256": "afee87c8cc076a29f08e2e4cb84c5a4bc39b365d1881f1496fdecc3e9e5409a5",
+      "expected_sha256": "afee87c8cc076a29f08e2e4cb84c5a4bc39b365d1881f1496fdecc3e9e5409a5",
+      "binary": false,
+      "parent_directory_tree_sha": "f44d969e0c6744edf4a4dbc919809ca3ad750e4d",
+      "result": "PASS"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/display/AirborneDisplayRange.java",
+      "change": "added",
+      "expected_blob_sha": "6a01a15f7178ffdf917bbb1d164b80e2144a1322",
+      "observed_blob_sha": "6a01a15f7178ffdf917bbb1d164b80e2144a1322",
+      "expected_bytes": 3146,
+      "observed_bytes": 3146,
+      "observed_mode": "100644",
+      "local_sha256": "7e9d8612c952739749dbab51e8f73cdf9b60167fc2d28d89b113c702772cccfd",
+      "expected_sha256": "7e9d8612c952739749dbab51e8f73cdf9b60167fc2d28d89b113c702772cccfd",
+      "binary": false,
+      "parent_directory_tree_sha": "f44d969e0c6744edf4a4dbc919809ca3ad750e4d",
+      "result": "PASS"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/display/AirborneHudControls.java",
+      "change": "added",
+      "expected_blob_sha": "2eacb371fffadbf40507850828edd4a46bbb901a",
+      "observed_blob_sha": "2eacb371fffadbf40507850828edd4a46bbb901a",
+      "expected_bytes": 1136,
+      "observed_bytes": 1136,
+      "observed_mode": "100644",
+      "local_sha256": "68eb58ade93d1d7da52bf6a285d3296cf562c658125a73ae5692132d2a1735ff",
+      "expected_sha256": "68eb58ade93d1d7da52bf6a285d3296cf562c658125a73ae5692132d2a1735ff",
+      "binary": false,
+      "parent_directory_tree_sha": "f44d969e0c6744edf4a4dbc919809ca3ad750e4d",
+      "result": "PASS"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/display/AirbornePpiGeom.java",
+      "change": "modified",
+      "expected_blob_sha": "4e0b7606dedd90469fb254fd884a676d6aabacc5",
+      "observed_blob_sha": "4e0b7606dedd90469fb254fd884a676d6aabacc5",
+      "expected_bytes": 9281,
+      "observed_bytes": 9281,
+      "observed_mode": "100644",
+      "local_sha256": "150d7200a59b56b13637e20039e296e04c20bac605d792f895e0260930e8f057",
+      "expected_sha256": "150d7200a59b56b13637e20039e296e04c20bac605d792f895e0260930e8f057",
+      "binary": false,
+      "parent_directory_tree_sha": "f44d969e0c6744edf4a4dbc919809ca3ad750e4d",
+      "result": "PASS"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/display/SensorFeedCache.java",
+      "change": "modified",
+      "expected_blob_sha": "9e428cc841024686da3c30083eb1e2cdea3b6cdc",
+      "observed_blob_sha": "9e428cc841024686da3c30083eb1e2cdea3b6cdc",
+      "expected_bytes": 32222,
+      "observed_bytes": 32222,
+      "observed_mode": "100644",
+      "local_sha256": "1de62a02cef321d0721e0b9858128115a4896374086421539046a415acb7bec0",
+      "expected_sha256": "1de62a02cef321d0721e0b9858128115a4896374086421539046a415acb7bec0",
+      "binary": false,
+      "parent_directory_tree_sha": "f44d969e0c6744edf4a4dbc919809ca3ad750e4d",
+      "result": "PASS"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/hmd/HudRadarScope.java",
+      "change": "modified",
+      "expected_blob_sha": "60b1d174fd305adba7b623bff3108e9a09007d88",
+      "observed_blob_sha": "60b1d174fd305adba7b623bff3108e9a09007d88",
+      "expected_bytes": 85808,
+      "observed_bytes": 85808,
+      "observed_mode": "100644",
+      "local_sha256": "6d9ad3e76e4d5d23caee0deb7d13bb77ca05ff1a4a0c41b597e77bd6111fdc34",
+      "expected_sha256": "6d9ad3e76e4d5d23caee0deb7d13bb77ca05ff1a4a0c41b597e77bd6111fdc34",
+      "binary": false,
+      "parent_directory_tree_sha": "169ac81730c9efc1c795ef28d9064e21e9d2323d",
+      "result": "PASS"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/screen/AirborneRadarScreen.java",
+      "change": "modified",
+      "expected_blob_sha": "37517a0c9ed08aacdb9ac69a20d957e45d3418af",
+      "observed_blob_sha": "37517a0c9ed08aacdb9ac69a20d957e45d3418af",
+      "expected_bytes": 58556,
+      "observed_bytes": 58556,
+      "observed_mode": "100644",
+      "local_sha256": "8f7a12a0ee8ed96628ec65a5bd8dbf0d5db4001397aac4beff58d5c58d782dac",
+      "expected_sha256": "8f7a12a0ee8ed96628ec65a5bd8dbf0d5db4001397aac4beff58d5c58d782dac",
+      "binary": false,
+      "parent_directory_tree_sha": "d5a45b5fef0c88679477dcecd7d856dba7399e6d",
+      "result": "PASS"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/screen/HeadTrackRenderer.java",
+      "change": "modified",
+      "expected_blob_sha": "d0a5b7482695df6c3fc5ab1b088f3a6776c9a76d",
+      "observed_blob_sha": "d0a5b7482695df6c3fc5ab1b088f3a6776c9a76d",
+      "expected_bytes": 33166,
+      "observed_bytes": 33166,
+      "observed_mode": "100644",
+      "local_sha256": "55deda15c75a21098f058fe8d1ee65d7b07d3da941fc360bb4d49fbcc4d281c8",
+      "expected_sha256": "55deda15c75a21098f058fe8d1ee65d7b07d3da941fc360bb4d49fbcc4d281c8",
+      "binary": false,
+      "parent_directory_tree_sha": "d5a45b5fef0c88679477dcecd7d856dba7399e6d",
+      "result": "PASS"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ctab/CreativeSubTabRules.java",
+      "change": "modified",
+      "expected_blob_sha": "10d992373815a08f2eef431da7d5e2c07995564c",
+      "observed_blob_sha": "10d992373815a08f2eef431da7d5e2c07995564c",
+      "expected_bytes": 16170,
+      "observed_bytes": 16170,
+      "observed_mode": "100644",
+      "local_sha256": "fe6d6e1c3e0001953810fdd6943ae3ead43debb1215f010872ccc545e0bed377",
+      "expected_sha256": "fe6d6e1c3e0001953810fdd6943ae3ead43debb1215f010872ccc545e0bed377",
+      "binary": false,
+      "parent_directory_tree_sha": "cdfbc99d7da94addf9c53af10cfd268ce953e2db",
+      "result": "PASS"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/item/TieredAirborneRadarBlockItem.java",
+      "change": "added",
+      "expected_blob_sha": "a1a45b6b711f22851b6213237a163450fd455870",
+      "observed_blob_sha": "a1a45b6b711f22851b6213237a163450fd455870",
+      "expected_bytes": 1075,
+      "observed_bytes": 1075,
+      "observed_mode": "100644",
+      "local_sha256": "5a5c5952c0e478742a9675c4a2454355b6b814e07bfe0e450f56782728b57ed2",
+      "expected_sha256": "5a5c5952c0e478742a9675c4a2454355b6b814e07bfe0e450f56782728b57ed2",
+      "binary": false,
+      "parent_directory_tree_sha": "5e9fa55b8e2b33a88cfed18305afd3e35e375c18",
+      "result": "PASS"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/network/AirborneScanWire.java",
+      "change": "modified",
+      "expected_blob_sha": "0aa80911d0cc932f055f28a117d6933a412d19bd",
+      "observed_blob_sha": "0aa80911d0cc932f055f28a117d6933a412d19bd",
+      "expected_bytes": 7436,
+      "observed_bytes": 7436,
+      "observed_mode": "100644",
+      "local_sha256": "38c14556d37ff64045bd7c1bed89bc9c438673c12a43f60228fcc57f1c00eff2",
+      "expected_sha256": "38c14556d37ff64045bd7c1bed89bc9c438673c12a43f60228fcc57f1c00eff2",
+      "binary": false,
+      "parent_directory_tree_sha": "c20ce041295ebd14b774eb7f77ea1babe4e30635",
+      "result": "PASS"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/network/RadarAddonNetwork.java",
+      "change": "modified",
+      "expected_blob_sha": "18538bee66fe2b4bf6e93fc2145211f8b689357e",
+      "observed_blob_sha": "18538bee66fe2b4bf6e93fc2145211f8b689357e",
+      "expected_bytes": 48536,
+      "observed_bytes": 48536,
+      "observed_mode": "100644",
+      "local_sha256": "37d3c4eb2dcec7a832d47063619e0968e8cf39dabd4bdbf29ea9bd005f26329a",
+      "expected_sha256": "37d3c4eb2dcec7a832d47063619e0968e8cf39dabd4bdbf29ea9bd005f26329a",
+      "binary": false,
+      "parent_directory_tree_sha": "c20ce041295ebd14b774eb7f77ea1babe4e30635",
+      "result": "PASS"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/network/SetHudCuesPacket.java",
+      "change": "modified",
+      "expected_blob_sha": "a1be7276515a6ed6bfacafa9dd68740ad4f3f007",
+      "observed_blob_sha": "a1be7276515a6ed6bfacafa9dd68740ad4f3f007",
+      "expected_bytes": 8269,
+      "observed_bytes": 8269,
+      "observed_mode": "100644",
+      "local_sha256": "9e7e3617b39717bcca7271e245437cd942b8180746246d2149e0f48e67580914",
+      "expected_sha256": "9e7e3617b39717bcca7271e245437cd942b8180746246d2149e0f48e67580914",
+      "binary": false,
+      "parent_directory_tree_sha": "c20ce041295ebd14b774eb7f77ea1babe4e30635",
+      "result": "PASS"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/radar/AirborneRadarProfile.java",
+      "change": "modified",
+      "expected_blob_sha": "fbafb0ffcf52e95921c7b5c002cf10c9ff8f5cc7",
+      "observed_blob_sha": "fbafb0ffcf52e95921c7b5c002cf10c9ff8f5cc7",
+      "expected_bytes": 4325,
+      "observed_bytes": 4325,
+      "observed_mode": "100644",
+      "local_sha256": "a024fbc8400d11a050101c8c94327ad9b0c4408f334d1d3e9032592a1e453bd1",
+      "expected_sha256": "a024fbc8400d11a050101c8c94327ad9b0c4408f334d1d3e9032592a1e453bd1",
+      "binary": false,
+      "parent_directory_tree_sha": "933b04d852452014dd9e3fac82dd425744ae5e2f",
+      "result": "PASS"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/radar/AirborneScanRaster.java",
+      "change": "modified",
+      "expected_blob_sha": "48dc487828781041bc980fea63d36a09704f7dc6",
+      "observed_blob_sha": "48dc487828781041bc980fea63d36a09704f7dc6",
+      "expected_bytes": 8724,
+      "observed_bytes": 8724,
+      "observed_mode": "100644",
+      "local_sha256": "d665dc07ed1b5cf604e53fd5b384f2179d9c1a4e03f4408deb816dba217b95a1",
+      "expected_sha256": "d665dc07ed1b5cf604e53fd5b384f2179d9c1a4e03f4408deb816dba217b95a1",
+      "binary": false,
+      "parent_directory_tree_sha": "933b04d852452014dd9e3fac82dd425744ae5e2f",
+      "result": "PASS"
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/blockstates/n011m_bars.json",
+      "change": "added",
+      "expected_blob_sha": "4f4bcd6f2ffbed52fb6169c1542fa2b4ea6cc6f3",
+      "observed_blob_sha": "4f4bcd6f2ffbed52fb6169c1542fa2b4ea6cc6f3",
+      "expected_bytes": 364,
+      "observed_bytes": 364,
+      "observed_mode": "100644",
+      "local_sha256": "09e6109e7d26e2bd59e13ea577303bf3fc5d813645e3b9ada6428f4380e33129",
+      "expected_sha256": "09e6109e7d26e2bd59e13ea577303bf3fc5d813645e3b9ada6428f4380e33129",
+      "binary": false,
+      "parent_directory_tree_sha": "7fb3cb23d3a8e2c2a50ef30e40c02f0d9f2edf08",
+      "result": "PASS"
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/blockstates/n035_irbis.json",
+      "change": "added",
+      "expected_blob_sha": "e932b9266a1e40597605f3cceebd0781eb5f844e",
+      "observed_blob_sha": "e932b9266a1e40597605f3cceebd0781eb5f844e",
+      "expected_bytes": 364,
+      "observed_bytes": 364,
+      "observed_mode": "100644",
+      "local_sha256": "12f21ac7bd0bb2c80c231ad85c4212a892bbe8e774a613f22ce3eaf390e490d0",
+      "expected_sha256": "12f21ac7bd0bb2c80c231ad85c4212a892bbe8e774a613f22ce3eaf390e490d0",
+      "binary": false,
+      "parent_directory_tree_sha": "7fb3cb23d3a8e2c2a50ef30e40c02f0d9f2edf08",
+      "result": "PASS"
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/blockstates/n036_byelka.json",
+      "change": "added",
+      "expected_blob_sha": "9162834c8a1da607f413332f0384a959bdb3fc32",
+      "observed_blob_sha": "9162834c8a1da607f413332f0384a959bdb3fc32",
+      "expected_bytes": 368,
+      "observed_bytes": 368,
+      "observed_mode": "100644",
+      "local_sha256": "8a45d0c7e02e218aaed4944f3085e5ad51f355e8323976b855dcbd8bf7294b2c",
+      "expected_sha256": "8a45d0c7e02e218aaed4944f3085e5ad51f355e8323976b855dcbd8bf7294b2c",
+      "binary": false,
+      "parent_directory_tree_sha": "7fb3cb23d3a8e2c2a50ef30e40c02f0d9f2edf08",
+      "result": "PASS"
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/blockstates/zhuk_me.json",
+      "change": "added",
+      "expected_blob_sha": "c84d03af2fce7be07b2fc7dc3a4d71edbb7df490",
+      "observed_blob_sha": "c84d03af2fce7be07b2fc7dc3a4d71edbb7df490",
+      "expected_bytes": 352,
+      "observed_bytes": 352,
+      "observed_mode": "100644",
+      "local_sha256": "8d2a30290f5ce4edb7eaad4adc45a8ada00d052dbda8b7f218ac55fdfed7242a",
+      "expected_sha256": "8d2a30290f5ce4edb7eaad4adc45a8ada00d052dbda8b7f218ac55fdfed7242a",
+      "binary": false,
+      "parent_directory_tree_sha": "7fb3cb23d3a8e2c2a50ef30e40c02f0d9f2edf08",
+      "result": "PASS"
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/lang/en_us.json",
+      "change": "modified",
+      "expected_blob_sha": "63379d90a5bdf2a861a7ab2d74c5257df17e751b",
+      "observed_blob_sha": "63379d90a5bdf2a861a7ab2d74c5257df17e751b",
+      "expected_bytes": 304923,
+      "observed_bytes": 304923,
+      "observed_mode": "100644",
+      "local_sha256": "d2a902acf7698ad2e1127c1ea33a2b93a51b0e6ff4154e02248589b6d0d278c1",
+      "expected_sha256": "d2a902acf7698ad2e1127c1ea33a2b93a51b0e6ff4154e02248589b6d0d278c1",
+      "binary": false,
+      "parent_directory_tree_sha": "5d89db7231c9985cfd2f923e9322302c6131b69b",
+      "result": "PASS"
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/lang/zh_cn.json",
+      "change": "modified",
+      "expected_blob_sha": "a1f5692e40e0557be137afcb6a76507ebe4e2464",
+      "observed_blob_sha": "a1f5692e40e0557be137afcb6a76507ebe4e2464",
+      "expected_bytes": 305421,
+      "observed_bytes": 305421,
+      "observed_mode": "100644",
+      "local_sha256": "9ae929c080da9fa4fcad7aa9b593538e142d1a8ff0097eb9c8f34b14391df5ca",
+      "expected_sha256": "9ae929c080da9fa4fcad7aa9b593538e142d1a8ff0097eb9c8f34b14391df5ca",
+      "binary": false,
+      "parent_directory_tree_sha": "5d89db7231c9985cfd2f923e9322302c6131b69b",
+      "result": "PASS"
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/models/block/n011m_bars.json",
+      "change": "added",
+      "expected_blob_sha": "a24179a68c7fae73d31ce616c3632ee6e8805a05",
+      "observed_blob_sha": "a24179a68c7fae73d31ce616c3632ee6e8805a05",
+      "expected_bytes": 97,
+      "observed_bytes": 97,
+      "observed_mode": "100644",
+      "local_sha256": "784eb605e78354618451162862f7b2a71a3cb6992cf6da89ba86cfddd96134f9",
+      "expected_sha256": "784eb605e78354618451162862f7b2a71a3cb6992cf6da89ba86cfddd96134f9",
+      "binary": false,
+      "parent_directory_tree_sha": "7c026f660771f5357e2e9fa8cc0f60b690a491b5",
+      "result": "PASS"
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/models/block/n035_irbis.json",
+      "change": "added",
+      "expected_blob_sha": "29426255574381c8614bd9df848040b098bb2861",
+      "observed_blob_sha": "29426255574381c8614bd9df848040b098bb2861",
+      "expected_bytes": 97,
+      "observed_bytes": 97,
+      "observed_mode": "100644",
+      "local_sha256": "b694e1a856f01f9934284e44a12ce5f3dfc2e47257421d59cda042db9ef698e9",
+      "expected_sha256": "b694e1a856f01f9934284e44a12ce5f3dfc2e47257421d59cda042db9ef698e9",
+      "binary": false,
+      "parent_directory_tree_sha": "7c026f660771f5357e2e9fa8cc0f60b690a491b5",
+      "result": "PASS"
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/models/block/n036_byelka.json",
+      "change": "added",
+      "expected_blob_sha": "10f31e4ef2aebdc64fec9394de7452a529b0cb4a",
+      "observed_blob_sha": "10f31e4ef2aebdc64fec9394de7452a529b0cb4a",
+      "expected_bytes": 98,
+      "observed_bytes": 98,
+      "observed_mode": "100644",
+      "local_sha256": "02bf39b93a49577a332467cbc4e5035c8f07198aa934cf7b4dee1f71ac07017e",
+      "expected_sha256": "02bf39b93a49577a332467cbc4e5035c8f07198aa934cf7b4dee1f71ac07017e",
+      "binary": false,
+      "parent_directory_tree_sha": "7c026f660771f5357e2e9fa8cc0f60b690a491b5",
+      "result": "PASS"
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/models/block/zhuk_me.json",
+      "change": "added",
+      "expected_blob_sha": "9efac43b59277ec0ce845e75fc030acae9dffb56",
+      "observed_blob_sha": "9efac43b59277ec0ce845e75fc030acae9dffb56",
+      "expected_bytes": 94,
+      "observed_bytes": 94,
+      "observed_mode": "100644",
+      "local_sha256": "3082d02dd6192b912fb9154539d55a60ad893947cfa2c404dfb31b0aa7202a4c",
+      "expected_sha256": "3082d02dd6192b912fb9154539d55a60ad893947cfa2c404dfb31b0aa7202a4c",
+      "binary": false,
+      "parent_directory_tree_sha": "7c026f660771f5357e2e9fa8cc0f60b690a491b5",
+      "result": "PASS"
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/models/item/n011m_bars.json",
+      "change": "added",
+      "expected_blob_sha": "54d6b20bebad413ac583d3efcaf0a7241c8a8e3f",
+      "observed_blob_sha": "54d6b20bebad413ac583d3efcaf0a7241c8a8e3f",
+      "expected_bytes": 1493,
+      "observed_bytes": 1493,
+      "observed_mode": "100644",
+      "local_sha256": "eb00be225c3be42485e3bedb190be62c16577c966895f488a56b7762faaa2c6b",
+      "expected_sha256": "eb00be225c3be42485e3bedb190be62c16577c966895f488a56b7762faaa2c6b",
+      "binary": false,
+      "parent_directory_tree_sha": "0b0271d40e3d0b5d62ae1a65827548cbfab94066",
+      "result": "PASS"
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/models/item/n035_irbis.json",
+      "change": "added",
+      "expected_blob_sha": "54d6b20bebad413ac583d3efcaf0a7241c8a8e3f",
+      "observed_blob_sha": "54d6b20bebad413ac583d3efcaf0a7241c8a8e3f",
+      "expected_bytes": 1493,
+      "observed_bytes": 1493,
+      "observed_mode": "100644",
+      "local_sha256": "eb00be225c3be42485e3bedb190be62c16577c966895f488a56b7762faaa2c6b",
+      "expected_sha256": "eb00be225c3be42485e3bedb190be62c16577c966895f488a56b7762faaa2c6b",
+      "binary": false,
+      "parent_directory_tree_sha": "0b0271d40e3d0b5d62ae1a65827548cbfab94066",
+      "result": "PASS"
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/models/item/n036_byelka.json",
+      "change": "added",
+      "expected_blob_sha": "54d6b20bebad413ac583d3efcaf0a7241c8a8e3f",
+      "observed_blob_sha": "54d6b20bebad413ac583d3efcaf0a7241c8a8e3f",
+      "expected_bytes": 1493,
+      "observed_bytes": 1493,
+      "observed_mode": "100644",
+      "local_sha256": "eb00be225c3be42485e3bedb190be62c16577c966895f488a56b7762faaa2c6b",
+      "expected_sha256": "eb00be225c3be42485e3bedb190be62c16577c966895f488a56b7762faaa2c6b",
+      "binary": false,
+      "parent_directory_tree_sha": "0b0271d40e3d0b5d62ae1a65827548cbfab94066",
+      "result": "PASS"
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/models/item/zhuk_me.json",
+      "change": "added",
+      "expected_blob_sha": "54d6b20bebad413ac583d3efcaf0a7241c8a8e3f",
+      "observed_blob_sha": "54d6b20bebad413ac583d3efcaf0a7241c8a8e3f",
+      "expected_bytes": 1493,
+      "observed_bytes": 1493,
+      "observed_mode": "100644",
+      "local_sha256": "eb00be225c3be42485e3bedb190be62c16577c966895f488a56b7762faaa2c6b",
+      "expected_sha256": "eb00be225c3be42485e3bedb190be62c16577c966895f488a56b7762faaa2c6b",
+      "binary": false,
+      "parent_directory_tree_sha": "0b0271d40e3d0b5d62ae1a65827548cbfab94066",
+      "result": "PASS"
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/models/meshes/.gitattributes",
+      "change": "modified",
+      "expected_blob_sha": "042ef78560f2abb9ef5cad224690766f0e734eb0",
+      "observed_blob_sha": "042ef78560f2abb9ef5cad224690766f0e734eb0",
+      "expected_bytes": 395,
+      "observed_bytes": 395,
+      "observed_mode": "100644",
+      "local_sha256": "476ba5886368bf06f936d49aebdd19639a1fda12037b25de9f738aaa5114e95a",
+      "expected_sha256": "476ba5886368bf06f936d49aebdd19639a1fda12037b25de9f738aaa5114e95a",
+      "binary": false,
+      "parent_directory_tree_sha": "1a5f5160deb2ad45eb203980b46ec79e90105bef",
+      "result": "PASS"
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/models/meshes/n011m_bars.bbmodel",
+      "change": "added",
+      "expected_blob_sha": "91c898c93764c017c548247b1ba37bdfdc49c8bc",
+      "observed_blob_sha": "91c898c93764c017c548247b1ba37bdfdc49c8bc",
+      "expected_bytes": 661396,
+      "observed_bytes": 661396,
+      "observed_mode": "100644",
+      "local_sha256": "cd8339b1317d88dce7a2da7f15a4405b7bbb4eaafd66f8b40175cc0bbf28d8f6",
+      "expected_sha256": "cd8339b1317d88dce7a2da7f15a4405b7bbb4eaafd66f8b40175cc0bbf28d8f6",
+      "binary": false,
+      "parent_directory_tree_sha": "1a5f5160deb2ad45eb203980b46ec79e90105bef",
+      "result": "PASS"
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/models/meshes/n011m_bars.import.json",
+      "change": "added",
+      "expected_blob_sha": "ac95e3dd23b196f26cfa77e2dab69ae844d7229e",
+      "observed_blob_sha": "ac95e3dd23b196f26cfa77e2dab69ae844d7229e",
+      "expected_bytes": 1042,
+      "observed_bytes": 1042,
+      "observed_mode": "100644",
+      "local_sha256": "3a9e104bd93965ce9114e73b284c79516756b6f3ede1686823bbdb133adc136f",
+      "expected_sha256": "3a9e104bd93965ce9114e73b284c79516756b6f3ede1686823bbdb133adc136f",
+      "binary": false,
+      "parent_directory_tree_sha": "1a5f5160deb2ad45eb203980b46ec79e90105bef",
+      "result": "PASS"
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/models/meshes/n035_irbis.bbmodel",
+      "change": "added",
+      "expected_blob_sha": "e787e770a78d82c510603529e8cc81467356782c",
+      "observed_blob_sha": "e787e770a78d82c510603529e8cc81467356782c",
+      "expected_bytes": 692307,
+      "observed_bytes": 692307,
+      "observed_mode": "100644",
+      "local_sha256": "2ebfcb8a54950478eb43ad3ed37dfd7892e31700573f043a2c492f7af1ffdf6c",
+      "expected_sha256": "2ebfcb8a54950478eb43ad3ed37dfd7892e31700573f043a2c492f7af1ffdf6c",
+      "binary": false,
+      "parent_directory_tree_sha": "1a5f5160deb2ad45eb203980b46ec79e90105bef",
+      "result": "PASS"
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/models/meshes/n035_irbis.import.json",
+      "change": "added",
+      "expected_blob_sha": "da1050d3a4ae8bace23cc1f339e8e9a2bb0309bb",
+      "observed_blob_sha": "da1050d3a4ae8bace23cc1f339e8e9a2bb0309bb",
+      "expected_bytes": 1043,
+      "observed_bytes": 1043,
+      "observed_mode": "100644",
+      "local_sha256": "380c5864b1b39f1a0b4a87d11b23eecd154bbd59d154a305f4c14e8e1efa97fe",
+      "expected_sha256": "380c5864b1b39f1a0b4a87d11b23eecd154bbd59d154a305f4c14e8e1efa97fe",
+      "binary": false,
+      "parent_directory_tree_sha": "1a5f5160deb2ad45eb203980b46ec79e90105bef",
+      "result": "PASS"
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/models/meshes/n036_byelka.bbmodel",
+      "change": "added",
+      "expected_blob_sha": "89c403d37f068880d33067e356e059f0997a5fa1",
+      "observed_blob_sha": "89c403d37f068880d33067e356e059f0997a5fa1",
+      "expected_bytes": 485503,
+      "observed_bytes": 485503,
+      "observed_mode": "100644",
+      "local_sha256": "9daf950ea6e701456a9bb02a49bedab0a7efef0d458c5ca0ea8e3ff0f4755fc8",
+      "expected_sha256": "9daf950ea6e701456a9bb02a49bedab0a7efef0d458c5ca0ea8e3ff0f4755fc8",
+      "binary": false,
+      "parent_directory_tree_sha": "1a5f5160deb2ad45eb203980b46ec79e90105bef",
+      "result": "PASS"
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/models/meshes/n036_byelka.import.json",
+      "change": "added",
+      "expected_blob_sha": "0de0cfa1121382ff08e163f07606c63739710fb7",
+      "observed_blob_sha": "0de0cfa1121382ff08e163f07606c63739710fb7",
+      "expected_bytes": 1371,
+      "observed_bytes": 1371,
+      "observed_mode": "100644",
+      "local_sha256": "b758819e024144ebf03f4684f03bb46a076c5c4602d43ad40f895b477218ada9",
+      "expected_sha256": "b758819e024144ebf03f4684f03bb46a076c5c4602d43ad40f895b477218ada9",
+      "binary": false,
+      "parent_directory_tree_sha": "1a5f5160deb2ad45eb203980b46ec79e90105bef",
+      "result": "PASS"
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/models/meshes/zhuk_me.bbmodel",
+      "change": "added",
+      "expected_blob_sha": "665906ecae3f9e562ab143990931e2014e1e6973",
+      "observed_blob_sha": "665906ecae3f9e562ab143990931e2014e1e6973",
+      "expected_bytes": 714078,
+      "observed_bytes": 714078,
+      "observed_mode": "100644",
+      "local_sha256": "3fd86bfae9da43fc72f9046663aeeebc1bf07c6ccc0ef0e7ef636b6cb69f258f",
+      "expected_sha256": "3fd86bfae9da43fc72f9046663aeeebc1bf07c6ccc0ef0e7ef636b6cb69f258f",
+      "binary": false,
+      "parent_directory_tree_sha": "1a5f5160deb2ad45eb203980b46ec79e90105bef",
+      "result": "PASS"
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/models/meshes/zhuk_me.import.json",
+      "change": "added",
+      "expected_blob_sha": "a02ba725a75ceaa4ffa48aefef13ea5e715dabdc",
+      "observed_blob_sha": "a02ba725a75ceaa4ffa48aefef13ea5e715dabdc",
+      "expected_bytes": 1047,
+      "observed_bytes": 1047,
+      "observed_mode": "100644",
+      "local_sha256": "f74095b46401a9642b782b6d2f0312f3bd423a900e7e9ca82ffda7794b549091",
+      "expected_sha256": "f74095b46401a9642b782b6d2f0312f3bd423a900e7e9ca82ffda7794b549091",
+      "binary": false,
+      "parent_directory_tree_sha": "1a5f5160deb2ad45eb203980b46ec79e90105bef",
+      "result": "PASS"
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/textures/block/n011m_bars.png",
+      "change": "added",
+      "expected_blob_sha": "9d6f6ad7fd77f8b4408fec1884579be3521c5eea",
+      "observed_blob_sha": "9d6f6ad7fd77f8b4408fec1884579be3521c5eea",
+      "expected_bytes": 6905,
+      "observed_bytes": 6905,
+      "observed_mode": "100644",
+      "local_sha256": "8c72ffa391089e059433d51487e6cab4b75e0bcba5c095e57ad38fb3ccde8a1a",
+      "expected_sha256": "8c72ffa391089e059433d51487e6cab4b75e0bcba5c095e57ad38fb3ccde8a1a",
+      "binary": true,
+      "parent_directory_tree_sha": "5fe179fd8d6d50bc1fcd9c27d8500d85604a2c9d",
+      "result": "PASS"
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/textures/block/n035_irbis.png",
+      "change": "added",
+      "expected_blob_sha": "2e5ed85dd7ec452f48c418835013411dad66e2d4",
+      "observed_blob_sha": "2e5ed85dd7ec452f48c418835013411dad66e2d4",
+      "expected_bytes": 6974,
+      "observed_bytes": 6974,
+      "observed_mode": "100644",
+      "local_sha256": "abffaba98e851c1943312b23051dc719c601676d7e94f4d5dcd1c1383cf3cd6d",
+      "expected_sha256": "abffaba98e851c1943312b23051dc719c601676d7e94f4d5dcd1c1383cf3cd6d",
+      "binary": true,
+      "parent_directory_tree_sha": "5fe179fd8d6d50bc1fcd9c27d8500d85604a2c9d",
+      "result": "PASS"
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/textures/block/n036_byelka.png",
+      "change": "added",
+      "expected_blob_sha": "4163b2361c102d1ad11b426e5d23ce6cad603487",
+      "observed_blob_sha": "4163b2361c102d1ad11b426e5d23ce6cad603487",
+      "expected_bytes": 6479,
+      "observed_bytes": 6479,
+      "observed_mode": "100644",
+      "local_sha256": "1abf3fb6fcd797a064bf576b064d04da068182017b6b5c3c85a384176ef96ec6",
+      "expected_sha256": "1abf3fb6fcd797a064bf576b064d04da068182017b6b5c3c85a384176ef96ec6",
+      "binary": true,
+      "parent_directory_tree_sha": "5fe179fd8d6d50bc1fcd9c27d8500d85604a2c9d",
+      "result": "PASS"
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/textures/block/zhuk_me.png",
+      "change": "added",
+      "expected_blob_sha": "5b02397325c4152ad9325aeef774a628e79a89f2",
+      "observed_blob_sha": "5b02397325c4152ad9325aeef774a628e79a89f2",
+      "expected_bytes": 6532,
+      "observed_bytes": 6532,
+      "observed_mode": "100644",
+      "local_sha256": "06bfb2bededee03fd71e2044bb5b6feeabc00d03649a9544e079bb5b6f90301f",
+      "expected_sha256": "06bfb2bededee03fd71e2044bb5b6feeabc00d03649a9544e079bb5b6f90301f",
+      "binary": true,
+      "parent_directory_tree_sha": "5fe179fd8d6d50bc1fcd9c27d8500d85604a2c9d",
+      "result": "PASS"
+    },
+    {
+      "path": "src/main/resources/data/minecraft/tags/blocks/mineable/pickaxe.json",
+      "change": "modified",
+      "expected_blob_sha": "ae06fa83f791eecc0343e67e6e47664815cff870",
+      "observed_blob_sha": "ae06fa83f791eecc0343e67e6e47664815cff870",
+      "expected_bytes": 7759,
+      "observed_bytes": 7759,
+      "observed_mode": "100644",
+      "local_sha256": "af5074a05443f0e98c17632d6d722d63db6eb49544c7dc194990962d5e61458e",
+      "expected_sha256": "af5074a05443f0e98c17632d6d722d63db6eb49544c7dc194990962d5e61458e",
+      "binary": false,
+      "parent_directory_tree_sha": "90a1b438a0a5bd3d4f43e33e37c2c5ce066b6c20",
+      "result": "PASS"
+    },
+    {
+      "path": "src/main/resources/data/radaraddon/advancements/recipes/n011m_bars.json",
+      "change": "added",
+      "expected_blob_sha": "4de1862a1bb9f89b5cb8fc0822929bea9500aaa3",
+      "observed_blob_sha": "4de1862a1bb9f89b5cb8fc0822929bea9500aaa3",
+      "expected_bytes": 609,
+      "observed_bytes": 609,
+      "observed_mode": "100644",
+      "local_sha256": "f9b0622ffed5643bea68c56a0fd2150374546c85e83caa3aa710c03def4318be",
+      "expected_sha256": "f9b0622ffed5643bea68c56a0fd2150374546c85e83caa3aa710c03def4318be",
+      "binary": false,
+      "parent_directory_tree_sha": "c150f50a6448a9afd97fbb852ef6471e78ef2b5e",
+      "result": "PASS"
+    },
+    {
+      "path": "src/main/resources/data/radaraddon/advancements/recipes/n035_irbis.json",
+      "change": "added",
+      "expected_blob_sha": "094799e05bcbe02c8b336edb8f16fa37cc34d1bb",
+      "observed_blob_sha": "094799e05bcbe02c8b336edb8f16fa37cc34d1bb",
+      "expected_bytes": 612,
+      "observed_bytes": 612,
+      "observed_mode": "100644",
+      "local_sha256": "c8bbb31f44ad27866ffa2d851beb52965f86b40a86924e9b7b2b5a4361071a1d",
+      "expected_sha256": "c8bbb31f44ad27866ffa2d851beb52965f86b40a86924e9b7b2b5a4361071a1d",
+      "binary": false,
+      "parent_directory_tree_sha": "c150f50a6448a9afd97fbb852ef6471e78ef2b5e",
+      "result": "PASS"
+    },
+    {
+      "path": "src/main/resources/data/radaraddon/advancements/recipes/n036_byelka.json",
+      "change": "added",
+      "expected_blob_sha": "79ef799a3465d5ddf4d005e6af6c5602758f0eb6",
+      "observed_blob_sha": "79ef799a3465d5ddf4d005e6af6c5602758f0eb6",
+      "expected_bytes": 614,
+      "observed_bytes": 614,
+      "observed_mode": "100644",
+      "local_sha256": "ba5dc110e2bce1fc6700885b561af8d8bc91999f380f69b4e8b03e1d8b065fd7",
+      "expected_sha256": "ba5dc110e2bce1fc6700885b561af8d8bc91999f380f69b4e8b03e1d8b065fd7",
+      "binary": false,
+      "parent_directory_tree_sha": "c150f50a6448a9afd97fbb852ef6471e78ef2b5e",
+      "result": "PASS"
+    },
+    {
+      "path": "src/main/resources/data/radaraddon/advancements/recipes/zhuk_me.json",
+      "change": "added",
+      "expected_blob_sha": "cc5b8a18b48784cd1734b7f3c5f0563c949b412b",
+      "observed_blob_sha": "cc5b8a18b48784cd1734b7f3c5f0563c949b412b",
+      "expected_bytes": 600,
+      "observed_bytes": 600,
+      "observed_mode": "100644",
+      "local_sha256": "0af3b26dd50e39d1581be150644e50f9dd714c330376c9b28512da8e3b0b1373",
+      "expected_sha256": "0af3b26dd50e39d1581be150644e50f9dd714c330376c9b28512da8e3b0b1373",
+      "binary": false,
+      "parent_directory_tree_sha": "c150f50a6448a9afd97fbb852ef6471e78ef2b5e",
+      "result": "PASS"
+    },
+    {
+      "path": "src/main/resources/data/radaraddon/loot_tables/blocks/n011m_bars.json",
+      "change": "added",
+      "expected_blob_sha": "95a0a322645691960824eaa0ebc8736b0fad652f",
+      "observed_blob_sha": "95a0a322645691960824eaa0ebc8736b0fad652f",
+      "expected_bytes": 391,
+      "observed_bytes": 391,
+      "observed_mode": "100644",
+      "local_sha256": "48bc966a156b9fd8d2996b44adde540e7a36e743135f5c09719968465b8fe19b",
+      "expected_sha256": "48bc966a156b9fd8d2996b44adde540e7a36e743135f5c09719968465b8fe19b",
+      "binary": false,
+      "parent_directory_tree_sha": "c0cc7e552f37b51b31b7fdcb08c3ca25c45b8e74",
+      "result": "PASS"
+    },
+    {
+      "path": "src/main/resources/data/radaraddon/loot_tables/blocks/n035_irbis.json",
+      "change": "added",
+      "expected_blob_sha": "44414980d88e56990b61e42784e1dd4c69a47165",
+      "observed_blob_sha": "44414980d88e56990b61e42784e1dd4c69a47165",
+      "expected_bytes": 391,
+      "observed_bytes": 391,
+      "observed_mode": "100644",
+      "local_sha256": "8a696c0f749ea1ad8565dfd7165e5497ea3e254080435bbade8523c51a11e518",
+      "expected_sha256": "8a696c0f749ea1ad8565dfd7165e5497ea3e254080435bbade8523c51a11e518",
+      "binary": false,
+      "parent_directory_tree_sha": "c0cc7e552f37b51b31b7fdcb08c3ca25c45b8e74",
+      "result": "PASS"
+    },
+    {
+      "path": "src/main/resources/data/radaraddon/loot_tables/blocks/n036_byelka.json",
+      "change": "added",
+      "expected_blob_sha": "82e121e40ca0dbdd648d75da254d652bb4c8de93",
+      "observed_blob_sha": "82e121e40ca0dbdd648d75da254d652bb4c8de93",
+      "expected_bytes": 393,
+      "observed_bytes": 393,
+      "observed_mode": "100644",
+      "local_sha256": "298cca2c4ed20db79370a9731d5cc7220ebf8420989ed75b406758eec8d06627",
+      "expected_sha256": "298cca2c4ed20db79370a9731d5cc7220ebf8420989ed75b406758eec8d06627",
+      "binary": false,
+      "parent_directory_tree_sha": "c0cc7e552f37b51b31b7fdcb08c3ca25c45b8e74",
+      "result": "PASS"
+    },
+    {
+      "path": "src/main/resources/data/radaraddon/loot_tables/blocks/zhuk_me.json",
+      "change": "added",
+      "expected_blob_sha": "def2c2e17e6b61eb92227aada87b3a408a3209d9",
+      "observed_blob_sha": "def2c2e17e6b61eb92227aada87b3a408a3209d9",
+      "expected_bytes": 385,
+      "observed_bytes": 385,
+      "observed_mode": "100644",
+      "local_sha256": "ee05628d38ab895c8945f0f70c336b2730fab4cd692e8f3544453081a5080781",
+      "expected_sha256": "ee05628d38ab895c8945f0f70c336b2730fab4cd692e8f3544453081a5080781",
+      "binary": false,
+      "parent_directory_tree_sha": "c0cc7e552f37b51b31b7fdcb08c3ca25c45b8e74",
+      "result": "PASS"
+    },
+    {
+      "path": "src/main/resources/data/radaraddon/recipes/n011m_bars.json",
+      "change": "added",
+      "expected_blob_sha": "93b1125adc3649510821c0e246e9906a41cf6394",
+      "observed_blob_sha": "93b1125adc3649510821c0e246e9906a41cf6394",
+      "expected_bytes": 480,
+      "observed_bytes": 480,
+      "observed_mode": "100644",
+      "local_sha256": "d5d2130c57c59fe0bcafa703652fb6ccfe395e6191d307de248a45af852c774b",
+      "expected_sha256": "d5d2130c57c59fe0bcafa703652fb6ccfe395e6191d307de248a45af852c774b",
+      "binary": false,
+      "parent_directory_tree_sha": "35dcc07a503035fc916e9c2dc766b70184838939",
+      "result": "PASS"
+    },
+    {
+      "path": "src/main/resources/data/radaraddon/recipes/n035_irbis.json",
+      "change": "added",
+      "expected_blob_sha": "57cbf3469f6ec1e83a8798107756780578f2bbd8",
+      "observed_blob_sha": "57cbf3469f6ec1e83a8798107756780578f2bbd8",
+      "expected_bytes": 487,
+      "observed_bytes": 487,
+      "observed_mode": "100644",
+      "local_sha256": "8df5f8f65ad21f584ba7248890dad93a524624ee276b44c35a3bcc5db9a63fe2",
+      "expected_sha256": "8df5f8f65ad21f584ba7248890dad93a524624ee276b44c35a3bcc5db9a63fe2",
+      "binary": false,
+      "parent_directory_tree_sha": "35dcc07a503035fc916e9c2dc766b70184838939",
+      "result": "PASS"
+    },
+    {
+      "path": "src/main/resources/data/radaraddon/recipes/n036_byelka.json",
+      "change": "added",
+      "expected_blob_sha": "ebbbb1396f89dbcb8196522ee02a1a5f742771f2",
+      "observed_blob_sha": "ebbbb1396f89dbcb8196522ee02a1a5f742771f2",
+      "expected_bytes": 485,
+      "observed_bytes": 485,
+      "observed_mode": "100644",
+      "local_sha256": "cc4d94cf3fbb4e94598abb2a583f30adb9c7e0d1d4e976da243e2e65ce5649a8",
+      "expected_sha256": "cc4d94cf3fbb4e94598abb2a583f30adb9c7e0d1d4e976da243e2e65ce5649a8",
+      "binary": false,
+      "parent_directory_tree_sha": "35dcc07a503035fc916e9c2dc766b70184838939",
+      "result": "PASS"
+    },
+    {
+      "path": "src/main/resources/data/radaraddon/recipes/zhuk_me.json",
+      "change": "added",
+      "expected_blob_sha": "6120923841308434231876102261605f0c2c7e78",
+      "observed_blob_sha": "6120923841308434231876102261605f0c2c7e78",
+      "expected_bytes": 474,
+      "observed_bytes": 474,
+      "observed_mode": "100644",
+      "local_sha256": "4e433f5b0379b419436a7b4a3dfce21e75d7a3fa6ae4107024b9bcb25274b8bf",
+      "expected_sha256": "4e433f5b0379b419436a7b4a3dfce21e75d7a3fa6ae4107024b9bcb25274b8bf",
+      "binary": false,
+      "parent_directory_tree_sha": "35dcc07a503035fc916e9c2dc766b70184838939",
+      "result": "PASS"
+    },
+    {
+      "path": "tools/ai/airborne-tier-assets.json",
+      "change": "added",
+      "expected_blob_sha": "1961adfc610fcdf3e2ca9bd102417a74c67a332d",
+      "observed_blob_sha": "1961adfc610fcdf3e2ca9bd102417a74c67a332d",
+      "expected_bytes": 2117,
+      "observed_bytes": 2117,
+      "observed_mode": "100644",
+      "local_sha256": "1b2eabed66a7db95c14bc1dc20b90013824c61f77cc56e5cbfabc959b4a1727f",
+      "expected_sha256": "1b2eabed66a7db95c14bc1dc20b90013824c61f77cc56e5cbfabc959b4a1727f",
+      "binary": false,
+      "parent_directory_tree_sha": "6f2d2a0564a4930bd451034a5ab02f8acf87f352",
+      "result": "PASS"
+    },
+    {
+      "path": "tools/ai/airborne_reliability_regression/contact_adapter_probe.py",
+      "change": "modified",
+      "expected_blob_sha": "ea6a7e8afec0eaa081eaeb5b13ebdd288fa09d58",
+      "observed_blob_sha": "ea6a7e8afec0eaa081eaeb5b13ebdd288fa09d58",
+      "expected_bytes": 23672,
+      "observed_bytes": 23672,
+      "observed_mode": "100644",
+      "local_sha256": "698e7e76f80f0ebaa2842f26897a160240a2b6d13fb37a6d28a10f6b80d38fc8",
+      "expected_sha256": "698e7e76f80f0ebaa2842f26897a160240a2b6d13fb37a6d28a10f6b80d38fc8",
+      "binary": false,
+      "parent_directory_tree_sha": "cf0abec0047b79abf21d8b1789c175dbd23e9b8f",
+      "result": "PASS"
+    },
+    {
+      "path": "tools/ai/airborne_reliability_regression/packet_probe.py",
+      "change": "modified",
+      "expected_blob_sha": "a92f3b6ff3ad5b6e64b995f79738b29393b5fd46",
+      "observed_blob_sha": "a92f3b6ff3ad5b6e64b995f79738b29393b5fd46",
+      "expected_bytes": 33758,
+      "observed_bytes": 33758,
+      "observed_mode": "100644",
+      "local_sha256": "839d752fb25926e5b8c1929fe6ad8064264904473265762a3d456a8af7fd9bf7",
+      "expected_sha256": "839d752fb25926e5b8c1929fe6ad8064264904473265762a3d456a8af7fd9bf7",
+      "binary": false,
+      "parent_directory_tree_sha": "cf0abec0047b79abf21d8b1789c175dbd23e9b8f",
+      "result": "PASS"
+    },
+    {
+      "path": "tools/ai/airborne_reliability_regression/raster_probe.py",
+      "change": "modified",
+      "expected_blob_sha": "af5c5cd506ef26c2d946857e2916129f80918b82",
+      "observed_blob_sha": "af5c5cd506ef26c2d946857e2916129f80918b82",
+      "expected_bytes": 11130,
+      "observed_bytes": 11130,
+      "observed_mode": "100644",
+      "local_sha256": "ba44a903d0588d1e5d095385d0bd774cb32349ec825c9a2cbe9a7e82e0083426",
+      "expected_sha256": "ba44a903d0588d1e5d095385d0bd774cb32349ec825c9a2cbe9a7e82e0083426",
+      "binary": false,
+      "parent_directory_tree_sha": "cf0abec0047b79abf21d8b1789c175dbd23e9b8f",
+      "result": "PASS"
+    },
+    {
+      "path": "tools/ai/airborne_reliability_regression/sapfir_probe.py",
+      "change": "modified",
+      "expected_blob_sha": "9c9fbb4d9f3baa2971b0a3b39bc07c7cfbd3d3e4",
+      "observed_blob_sha": "9c9fbb4d9f3baa2971b0a3b39bc07c7cfbd3d3e4",
+      "expected_bytes": 54608,
+      "observed_bytes": 54608,
+      "observed_mode": "100644",
+      "local_sha256": "b77a3d712b49ff89ab8a802b9d50b26d6b1ef2c8824c9c00806f0f09c8776939",
+      "expected_sha256": "b77a3d712b49ff89ab8a802b9d50b26d6b1ef2c8824c9c00806f0f09c8776939",
+      "binary": false,
+      "parent_directory_tree_sha": "cf0abec0047b79abf21d8b1789c175dbd23e9b8f",
+      "result": "PASS"
+    },
+    {
+      "path": "tools/ai/airborne_reliability_regression/server_glue_probe.py",
+      "change": "modified",
+      "expected_blob_sha": "5b63de5dcb0487dd97af9c067bd4db0711f96152",
+      "observed_blob_sha": "5b63de5dcb0487dd97af9c067bd4db0711f96152",
+      "expected_bytes": 24848,
+      "observed_bytes": 24848,
+      "observed_mode": "100644",
+      "local_sha256": "d1ceab78a1f47dd1750252938c55a589970c94bee90299ed6435fb8e8bdde078",
+      "expected_sha256": "d1ceab78a1f47dd1750252938c55a589970c94bee90299ed6435fb8e8bdde078",
+      "binary": false,
+      "parent_directory_tree_sha": "cf0abec0047b79abf21d8b1789c175dbd23e9b8f",
+      "result": "PASS"
+    },
+    {
+      "path": "tools/ai/airborne_reliability_regression/tier_asset_probe.py",
+      "change": "added",
+      "expected_blob_sha": "ba992e08f281ec61c566338013b05a4003c7ac0e",
+      "observed_blob_sha": "ba992e08f281ec61c566338013b05a4003c7ac0e",
+      "expected_bytes": 23934,
+      "observed_bytes": 23934,
+      "observed_mode": "100644",
+      "local_sha256": "9b1b38274d47bdc8a62f162800f9cba2a51c7e8393e30d9354b0472f5e8321c2",
+      "expected_sha256": "9b1b38274d47bdc8a62f162800f9cba2a51c7e8393e30d9354b0472f5e8321c2",
+      "binary": false,
+      "parent_directory_tree_sha": "cf0abec0047b79abf21d8b1789c175dbd23e9b8f",
+      "result": "PASS"
+    },
+    {
+      "path": "tools/ai/airborne_reliability_regression/tier_probe.py",
+      "change": "added",
+      "expected_blob_sha": "b7194ee1c3a6b95701742305087f6579a6a8f477",
+      "observed_blob_sha": "b7194ee1c3a6b95701742305087f6579a6a8f477",
+      "expected_bytes": 13844,
+      "observed_bytes": 13844,
+      "observed_mode": "100644",
+      "local_sha256": "fb495d7d3f0232042272be495a2daa364513ff9e81f53ec46a4a434cdd2ec915",
+      "expected_sha256": "fb495d7d3f0232042272be495a2daa364513ff9e81f53ec46a4a434cdd2ec915",
+      "binary": false,
+      "parent_directory_tree_sha": "cf0abec0047b79abf21d8b1789c175dbd23e9b8f",
+      "result": "PASS"
+    },
+    {
+      "path": "tools/ai/airborne_reliability_regression/track_probe.py",
+      "change": "modified",
+      "expected_blob_sha": "84eccd1f95ab9b4f134580f372e7c986e9d67590",
+      "observed_blob_sha": "84eccd1f95ab9b4f134580f372e7c986e9d67590",
+      "expected_bytes": 17192,
+      "observed_bytes": 17192,
+      "observed_mode": "100644",
+      "local_sha256": "118f37b41342cc5a99c1965043a719d4746b185ba9386edd79ab07caa75376b4",
+      "expected_sha256": "118f37b41342cc5a99c1965043a719d4746b185ba9386edd79ab07caa75376b4",
+      "binary": false,
+      "parent_directory_tree_sha": "cf0abec0047b79abf21d8b1789c175dbd23e9b8f",
+      "result": "PASS"
+    },
+    {
+      "path": "tools/ai/airborne_reliability_regression/ui_probe.py",
+      "change": "modified",
+      "expected_blob_sha": "1a2807b4c802af5a969eff6bcdafe4ea8e490ba0",
+      "observed_blob_sha": "1a2807b4c802af5a969eff6bcdafe4ea8e490ba0",
+      "expected_bytes": 18747,
+      "observed_bytes": 18747,
+      "observed_mode": "100644",
+      "local_sha256": "ef4642e690be381a8390a0d2060041029192316eb0c00f33445f3e4e6ee40a55",
+      "expected_sha256": "ef4642e690be381a8390a0d2060041029192316eb0c00f33445f3e4e6ee40a55",
+      "binary": false,
+      "parent_directory_tree_sha": "cf0abec0047b79abf21d8b1789c175dbd23e9b8f",
+      "result": "PASS"
+    },
+    {
+      "path": "tools/ai/airborne_reliability_regression/wire_probe.py",
+      "change": "modified",
+      "expected_blob_sha": "018664a43c27f3c9871b9eb53c548131ce567a8e",
+      "observed_blob_sha": "018664a43c27f3c9871b9eb53c548131ce567a8e",
+      "expected_bytes": 13151,
+      "observed_bytes": 13151,
+      "observed_mode": "100644",
+      "local_sha256": "8a2322ec2f96c9377e8a24ce7f1a4b8af58416e3632b317a82e02423d7307ac7",
+      "expected_sha256": "8a2322ec2f96c9377e8a24ce7f1a4b8af58416e3632b317a82e02423d7307ac7",
+      "binary": false,
+      "parent_directory_tree_sha": "cf0abec0047b79abf21d8b1789c175dbd23e9b8f",
+      "result": "PASS"
+    },
+    {
+      "path": "tools/ai/import_airborne_tier_art.py",
+      "change": "added",
+      "expected_blob_sha": "dd8863c4a3025e6f13dee966fe99ed80ad990007",
+      "observed_blob_sha": "dd8863c4a3025e6f13dee966fe99ed80ad990007",
+      "expected_bytes": 9208,
+      "observed_bytes": 9208,
+      "observed_mode": "100644",
+      "local_sha256": "88015d613f16f06cc6cba7733528703b11d17cad808a5c9f30223a51d988fea0",
+      "expected_sha256": "88015d613f16f06cc6cba7733528703b11d17cad808a5c9f30223a51d988fea0",
+      "binary": false,
+      "parent_directory_tree_sha": "6f2d2a0564a4930bd451034a5ab02f8acf87f352",
+      "result": "PASS"
+    },
+    {
+      "path": "工作经验/INDEX.md",
+      "change": "modified",
+      "expected_blob_sha": "4d4996c24eaa867e4541056a7586da88f27ac94a",
+      "observed_blob_sha": "4d4996c24eaa867e4541056a7586da88f27ac94a",
+      "expected_bytes": 6173,
+      "observed_bytes": 6173,
+      "observed_mode": "100644",
+      "local_sha256": "d50e87d6feef9a00738e7ca434247725dadd6bafea14abd836223e48da2f1eda",
+      "expected_sha256": "d50e87d6feef9a00738e7ca434247725dadd6bafea14abd836223e48da2f1eda",
+      "binary": false,
+      "parent_directory_tree_sha": "b402a2e66792b6a2de7dd8309d18596324111450",
+      "result": "PASS"
+    },
+    {
+      "path": "工作经验/lessons/airborne-observation-hud.md",
+      "change": "modified",
+      "expected_blob_sha": "1006c15edc7dcf83befa4e703a09322e56e380ec",
+      "observed_blob_sha": "1006c15edc7dcf83befa4e703a09322e56e380ec",
+      "expected_bytes": 4059,
+      "observed_bytes": 4059,
+      "observed_mode": "100644",
+      "local_sha256": "41aabce6a15458a826f24824565759e0302bae1cc5abd46653fce0915f4ccfaa",
+      "expected_sha256": "41aabce6a15458a826f24824565759e0302bae1cc5abd46653fce0915f4ccfaa",
+      "binary": false,
+      "parent_directory_tree_sha": "8a6489c7a74d89ab757be61947a1142a77dfaa0d",
+      "result": "PASS"
+    }
+  ],
+  "preservation": {
+    "art": {
+      "scope": "entire art/ subtree, including all versions and unrelated upstream assets",
+      "expected_tested_tree_sha": "275f0a41206f3beb306fa45ebcea6151a8181f16",
+      "observed_parent_tree_sha": "275f0a41206f3beb306fa45ebcea6151a8181f16",
+      "observed_source_tree_sha": "275f0a41206f3beb306fa45ebcea6151a8181f16",
+      "result": "PASS"
+    },
+    "gitignore": {
+      "expected_tested_blob_sha": "dbf6dac723e23c82e4965ff8cd6c3c1bc2a19181",
+      "observed_parent_blob_sha": "dbf6dac723e23c82e4965ff8cd6c3c1bc2a19181",
+      "observed_source_blob_sha": "dbf6dac723e23c82e4965ff8cd6c3c1bc2a19181",
+      "bytes": 1102,
+      "result": "PASS"
+    },
+    "upstream_trial": {
+      "base": "a26e75e6b3ab0937be37748824fd3b57ca472ced",
+      "head": "74d662aa82ee2e858adb5c987749c45195b54633",
+      "status": "ahead",
+      "ahead_by": 2,
+      "behind_by": 0,
+      "total_commits": 2,
+      "merge_base": "a26e75e6b3ab0937be37748824fd3b57ca472ced",
+      "file_count": 22,
+      "manifest_path_overlap": [],
+      "api_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/compare/a26e75e6b3ab0937be37748824fd3b57ca472ced...74d662aa82ee2e858adb5c987749c45195b54633",
+      "files": [
+        {
+          "path": "docs/ai/evidence/testflight-20261203/build-attempt.txt",
+          "upstream_change": "added",
+          "expected_parent_blob_sha": "d7e32f17001625b87e53bd243bcc4ca67090afdf",
+          "observed_source_blob_sha": "d7e32f17001625b87e53bd243bcc4ca67090afdf",
+          "expected_parent_bytes": 528,
+          "observed_source_bytes": 528,
+          "mode": "100644",
+          "result": "PASS"
+        },
+        {
+          "path": "docs/ai/evidence/testflight-20261203/dependency-sources.md",
+          "upstream_change": "added",
+          "expected_parent_blob_sha": "8e5678043e2280839ea50fafdd9a5cfaeec872e8",
+          "observed_source_blob_sha": "8e5678043e2280839ea50fafdd9a5cfaeec872e8",
+          "expected_parent_bytes": 10522,
+          "observed_source_bytes": 10522,
+          "mode": "100644",
+          "result": "PASS"
+        },
+        {
+          "path": "docs/ai/evidence/testflight-20261203/math.json",
+          "upstream_change": "added",
+          "expected_parent_blob_sha": "97b43114d76d12df4f882021ee59aa1709c95cb9",
+          "observed_source_blob_sha": "97b43114d76d12df4f882021ee59aa1709c95cb9",
+          "expected_parent_bytes": 1173,
+          "observed_source_bytes": 1173,
+          "mode": "100644",
+          "result": "PASS"
+        },
+        {
+          "path": "docs/ai/evidence/testflight-20261203/physics.json",
+          "upstream_change": "added",
+          "expected_parent_blob_sha": "bf5ce6a85f6018ec50194e3e0116fbc19a0b703b",
+          "observed_source_blob_sha": "bf5ce6a85f6018ec50194e3e0116fbc19a0b703b",
+          "expected_parent_bytes": 13746,
+          "observed_source_bytes": 13746,
+          "mode": "100644",
+          "result": "PASS"
+        },
+        {
+          "path": "docs/ai/evidence/testflight-20261203/session-mutations.json",
+          "upstream_change": "added",
+          "expected_parent_blob_sha": "cbc8a28f6faf6d738a91eded951a1e322e3bc33b",
+          "observed_source_blob_sha": "cbc8a28f6faf6d738a91eded951a1e322e3bc33b",
+          "expected_parent_bytes": 581,
+          "observed_source_bytes": 581,
+          "mode": "100644",
+          "result": "PASS"
+        },
+        {
+          "path": "docs/ai/evidence/testflight-20261203/sessions.json",
+          "upstream_change": "added",
+          "expected_parent_blob_sha": "b80379ad9f4958ee3118855a1691141dcd68ee65",
+          "observed_source_blob_sha": "b80379ad9f4958ee3118855a1691141dcd68ee65",
+          "expected_parent_bytes": 2576,
+          "observed_source_bytes": 2576,
+          "mode": "100644",
+          "result": "PASS"
+        },
+        {
+          "path": "docs/ai/evidence/testflight-20261203/source-manifest.json",
+          "upstream_change": "added",
+          "expected_parent_blob_sha": "8c08c7e6af272f00e8aa4a84b0f28bb139ef1fec",
+          "observed_source_blob_sha": "8c08c7e6af272f00e8aa4a84b0f28bb139ef1fec",
+          "expected_parent_bytes": 1867,
+          "observed_source_bytes": 1867,
+          "mode": "100644",
+          "result": "PASS"
+        },
+        {
+          "path": "docs/ai/tasks/2026-12-03-testflight.md",
+          "upstream_change": "added",
+          "expected_parent_blob_sha": "35bbdcdc1a2a5e5e7030daf6072837978ec6e637",
+          "observed_source_blob_sha": "35bbdcdc1a2a5e5e7030daf6072837978ec6e637",
+          "expected_parent_bytes": 7865,
+          "observed_source_bytes": 7865,
+          "mode": "100644",
+          "result": "PASS"
+        },
+        {
+          "path": "src/main/java/com/yourname/radaraddon/mixin/controlcraft/MixinPhysShipWrapperForceScale.java",
+          "upstream_change": "modified",
+          "expected_parent_blob_sha": "ae251a11b3b01aff0c131823601ef4f2704245b1",
+          "observed_source_blob_sha": "ae251a11b3b01aff0c131823601ef4f2704245b1",
+          "expected_parent_bytes": 10732,
+          "observed_source_bytes": 10732,
+          "mode": "100644",
+          "result": "PASS"
+        },
+        {
+          "path": "src/main/java/com/yourname/radaraddon/testflight/TestFlightCommands.java",
+          "upstream_change": "added",
+          "expected_parent_blob_sha": "2a1e0d72ca00ae070b0f800db390a67ce23c8ef6",
+          "observed_source_blob_sha": "2a1e0d72ca00ae070b0f800db390a67ce23c8ef6",
+          "expected_parent_bytes": 5401,
+          "observed_source_bytes": 5401,
+          "mode": "100644",
+          "result": "PASS"
+        },
+        {
+          "path": "src/main/java/com/yourname/radaraddon/testflight/TestFlightEvents.java",
+          "upstream_change": "added",
+          "expected_parent_blob_sha": "6d483efffd5ab5aee7e25cf99de98ce20bc301a7",
+          "observed_source_blob_sha": "6d483efffd5ab5aee7e25cf99de98ce20bc301a7",
+          "expected_parent_bytes": 1976,
+          "observed_source_bytes": 1976,
+          "mode": "100644",
+          "result": "PASS"
+        },
+        {
+          "path": "src/main/java/com/yourname/radaraddon/testflight/TestFlightMath.java",
+          "upstream_change": "added",
+          "expected_parent_blob_sha": "2a7e41b0065f222e4fbf4a630346f2e77684ccc5",
+          "observed_source_blob_sha": "2a7e41b0065f222e4fbf4a630346f2e77684ccc5",
+          "expected_parent_bytes": 8727,
+          "observed_source_bytes": 8727,
+          "mode": "100644",
+          "result": "PASS"
+        },
+        {
+          "path": "src/main/java/com/yourname/radaraddon/testflight/TestFlightSession.java",
+          "upstream_change": "added",
+          "expected_parent_blob_sha": "571b0206140698879ac535e88806691ddfa889d0",
+          "observed_source_blob_sha": "571b0206140698879ac535e88806691ddfa889d0",
+          "expected_parent_bytes": 1058,
+          "observed_source_bytes": 1058,
+          "mode": "100644",
+          "result": "PASS"
+        },
+        {
+          "path": "src/main/java/com/yourname/radaraddon/testflight/TestFlightSessions.java",
+          "upstream_change": "added",
+          "expected_parent_blob_sha": "45258171256e1870e1af2192fcfe5b48da38952b",
+          "observed_source_blob_sha": "45258171256e1870e1af2192fcfe5b48da38952b",
+          "expected_parent_bytes": 12858,
+          "observed_source_bytes": 12858,
+          "mode": "100644",
+          "result": "PASS"
+        },
+        {
+          "path": "src/main/java/com/yourname/radaraddon/vs2/VsPhysics.java",
+          "upstream_change": "modified",
+          "expected_parent_blob_sha": "698b4833aa07e57c110af8ff34198754ceaa72f6",
+          "observed_source_blob_sha": "698b4833aa07e57c110af8ff34198754ceaa72f6",
+          "expected_parent_bytes": 41987,
+          "observed_source_bytes": 41987,
+          "mode": "100644",
+          "result": "PASS"
+        },
+        {
+          "path": "src/main/java/com/yourname/radaraddon/vs2/VsTestFlightInducer.java",
+          "upstream_change": "added",
+          "expected_parent_blob_sha": "aeb52406c32cf542375993a68a12734b7e4c3bbe",
+          "observed_source_blob_sha": "aeb52406c32cf542375993a68a12734b7e4c3bbe",
+          "expected_parent_bytes": 11235,
+          "observed_source_bytes": 11235,
+          "mode": "100644",
+          "result": "PASS"
+        },
+        {
+          "path": "src/main/java/com/yourname/radaraddon/vs2/VsTestFlightInertia.java",
+          "upstream_change": "added",
+          "expected_parent_blob_sha": "f5d7f2e251c53760eff42503d98d16a400ecbdad",
+          "observed_source_blob_sha": "f5d7f2e251c53760eff42503d98d16a400ecbdad",
+          "expected_parent_bytes": 194,
+          "observed_source_bytes": 194,
+          "mode": "100644",
+          "result": "PASS"
+        },
+        {
+          "path": "src/main/java/com/yourname/radaraddon/vs2/VsTestFlightTarget.java",
+          "upstream_change": "added",
+          "expected_parent_blob_sha": "061a644dd551eb6a9f363cf65b02293eba160666",
+          "observed_source_blob_sha": "061a644dd551eb6a9f363cf65b02293eba160666",
+          "expected_parent_bytes": 500,
+          "observed_source_bytes": 500,
+          "mode": "100644",
+          "result": "PASS"
+        },
+        {
+          "path": "tools/ai/testflight_regression/README.md",
+          "upstream_change": "added",
+          "expected_parent_blob_sha": "47f454cba387f5d89b290f3097ed6d41c971b740",
+          "observed_source_blob_sha": "47f454cba387f5d89b290f3097ed6d41c971b740",
+          "expected_parent_bytes": 1895,
+          "observed_source_bytes": 1895,
+          "mode": "100644",
+          "result": "PASS"
+        },
+        {
+          "path": "tools/ai/testflight_regression/math_probe.py",
+          "upstream_change": "added",
+          "expected_parent_blob_sha": "984c604dbb8b0b22d0d74ee4ab248f2f9b853e33",
+          "observed_source_blob_sha": "984c604dbb8b0b22d0d74ee4ab248f2f9b853e33",
+          "expected_parent_bytes": 18385,
+          "observed_source_bytes": 18385,
+          "mode": "100644",
+          "result": "PASS"
+        },
+        {
+          "path": "tools/ai/testflight_regression/physics_probe.py",
+          "upstream_change": "added",
+          "expected_parent_blob_sha": "957faf298d5f887599ae9e19ccbe5ada12f34a18",
+          "observed_source_blob_sha": "957faf298d5f887599ae9e19ccbe5ada12f34a18",
+          "expected_parent_bytes": 42745,
+          "observed_source_bytes": 42745,
+          "mode": "100644",
+          "result": "PASS"
+        },
+        {
+          "path": "tools/ai/testflight_regression/session_probe.py",
+          "upstream_change": "added",
+          "expected_parent_blob_sha": "b3e83ec6fd5e5f17aaa360576aef323786b0ff19",
+          "observed_source_blob_sha": "b3e83ec6fd5e5f17aaa360576aef323786b0ff19",
+          "expected_parent_bytes": 30994,
+          "observed_source_bytes": 30994,
+          "mode": "100644",
+          "result": "PASS"
+        }
+      ]
+    },
+    "handoff": {
+      "path": "AGENTS_HANDOFF.md",
+      "parent_blob_sha": "3a57c3c04005ded795a241582c9001e9a5a35fef",
+      "source_blob_sha": "a7ee7422609c527431bdbe7b371b8b3bc044b27d",
+      "changed_line_count": 1,
+      "changed_lines": [
+        {
+          "line": 7,
+          "before": "- [AR-U1](docs/ai/tasks/ar-u1.md)；待构建/实机。",
+          "after": "- [AR-U1/2](docs/ai/tasks/ar-u2.md)；待构建/实机。"
+        }
+      ],
+      "result": "PASS"
+    }
+  },
+  "tree_evidence": {
+    "source_directory_trees": [
+      {
+        "path": "/",
+        "tree_sha": "c34be38b2a7351a12894c630afd6d33a7215ae56",
+        "api_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/trees/c34be38b2a7351a12894c630afd6d33a7215ae56"
+      },
+      {
+        "path": "gradle",
+        "tree_sha": "3e5072a41ac633e7fae3fee31459a155e1344e2d",
+        "api_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/trees/3e5072a41ac633e7fae3fee31459a155e1344e2d"
+      },
+      {
+        "path": "工作经验",
+        "tree_sha": "b402a2e66792b6a2de7dd8309d18596324111450",
+        "api_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/trees/b402a2e66792b6a2de7dd8309d18596324111450"
+      },
+      {
+        "path": "工作经验/lessons",
+        "tree_sha": "8a6489c7a74d89ab757be61947a1142a77dfaa0d",
+        "api_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/trees/8a6489c7a74d89ab757be61947a1142a77dfaa0d"
+      },
+      {
+        "path": "tools",
+        "tree_sha": "8460aaba6ae3466abe9b5ffdd6d4ac63ec7ea363",
+        "api_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/trees/8460aaba6ae3466abe9b5ffdd6d4ac63ec7ea363"
+      },
+      {
+        "path": "tools/ai",
+        "tree_sha": "6f2d2a0564a4930bd451034a5ab02f8acf87f352",
+        "api_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/trees/6f2d2a0564a4930bd451034a5ab02f8acf87f352"
+      },
+      {
+        "path": "tools/ai/testflight_regression",
+        "tree_sha": "060ef116970aab1bc6e7890aee88bd9e5249839b",
+        "api_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/trees/060ef116970aab1bc6e7890aee88bd9e5249839b"
+      },
+      {
+        "path": "tools/ai/airborne_reliability_regression",
+        "tree_sha": "cf0abec0047b79abf21d8b1789c175dbd23e9b8f",
+        "api_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/trees/cf0abec0047b79abf21d8b1789c175dbd23e9b8f"
+      },
+      {
+        "path": "docs",
+        "tree_sha": "358d62d7fe51031cecec4c9470371064b413e98f",
+        "api_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/trees/358d62d7fe51031cecec4c9470371064b413e98f"
+      },
+      {
+        "path": "docs/ai",
+        "tree_sha": "b4133f83c30ca2b651597d2311d4eab67f1b790f",
+        "api_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/trees/b4133f83c30ca2b651597d2311d4eab67f1b790f"
+      },
+      {
+        "path": "docs/ai/tasks",
+        "tree_sha": "b0ce19490c25c87c7fe8676ba451f65259472f0d",
+        "api_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/trees/b0ce19490c25c87c7fe8676ba451f65259472f0d"
+      },
+      {
+        "path": "docs/ai/evidence",
+        "tree_sha": "36fde35597e938e982f3d76dcbb87a2168933218",
+        "api_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/trees/36fde35597e938e982f3d76dcbb87a2168933218"
+      },
+      {
+        "path": "docs/ai/evidence/testflight-20261203",
+        "tree_sha": "ebcd67d524ce32d2753a970fa713e82453d9846b",
+        "api_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/trees/ebcd67d524ce32d2753a970fa713e82453d9846b"
+      },
+      {
+        "path": "docs/ai/evidence/ar-u2-20261203",
+        "tree_sha": "b79bbab2e4c1bd7f315651ed274eb7e0fe7b2d7a",
+        "api_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/trees/b79bbab2e4c1bd7f315651ed274eb7e0fe7b2d7a"
+      },
+      {
+        "path": "src",
+        "tree_sha": "4988e07f013229da616be705a15bc52b21098de8",
+        "api_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/trees/4988e07f013229da616be705a15bc52b21098de8"
+      },
+      {
+        "path": "src/main",
+        "tree_sha": "dac28e71038ceb946723067dc16c11934009b334",
+        "api_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/trees/dac28e71038ceb946723067dc16c11934009b334"
+      },
+      {
+        "path": "src/main/resources",
+        "tree_sha": "2745eaa39ab5658042decbe99f16137c88fa0986",
+        "api_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/trees/2745eaa39ab5658042decbe99f16137c88fa0986"
+      },
+      {
+        "path": "src/main/resources/assets",
+        "tree_sha": "58ad1aba6fc06fd18f1b2a7dcedf510eefbc0bd5",
+        "api_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/trees/58ad1aba6fc06fd18f1b2a7dcedf510eefbc0bd5"
+      },
+      {
+        "path": "src/main/resources/assets/radaraddon",
+        "tree_sha": "ce95550d607cead4b475347688d4ae0e7385b2b4",
+        "api_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/trees/ce95550d607cead4b475347688d4ae0e7385b2b4"
+      },
+      {
+        "path": "src/main/resources/assets/radaraddon/lang",
+        "tree_sha": "5d89db7231c9985cfd2f923e9322302c6131b69b",
+        "api_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/trees/5d89db7231c9985cfd2f923e9322302c6131b69b"
+      },
+      {
+        "path": "src/main/resources/data",
+        "tree_sha": "4fa587b57ff0e39e58ee328a6c601ceabe48658e",
+        "api_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/trees/4fa587b57ff0e39e58ee328a6c601ceabe48658e"
+      },
+      {
+        "path": "src/main/resources/data/radaraddon",
+        "tree_sha": "3752f011bb7afeda9ecdc7d6ee7ffba55a38aefd",
+        "api_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/trees/3752f011bb7afeda9ecdc7d6ee7ffba55a38aefd"
+      },
+      {
+        "path": "src/main/resources/data/radaraddon/recipes",
+        "tree_sha": "35dcc07a503035fc916e9c2dc766b70184838939",
+        "api_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/trees/35dcc07a503035fc916e9c2dc766b70184838939"
+      },
+      {
+        "path": "src/main/resources/assets/radaraddon/blockstates",
+        "tree_sha": "7fb3cb23d3a8e2c2a50ef30e40c02f0d9f2edf08",
+        "api_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/trees/7fb3cb23d3a8e2c2a50ef30e40c02f0d9f2edf08"
+      },
+      {
+        "path": "src/main/java",
+        "tree_sha": "79dba2aa609c842a4a6275e182a8e2eb84a7ca07",
+        "api_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/trees/79dba2aa609c842a4a6275e182a8e2eb84a7ca07"
+      },
+      {
+        "path": "src/main/java/com",
+        "tree_sha": "028f27a63bcce6345dc827fe8f437139823e326a",
+        "api_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/trees/028f27a63bcce6345dc827fe8f437139823e326a"
+      },
+      {
+        "path": "src/main/java/com/yourname",
+        "tree_sha": "81abea6dd132ce75a62b6cd5285e632398d9643d",
+        "api_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/trees/81abea6dd132ce75a62b6cd5285e632398d9643d"
+      },
+      {
+        "path": "src/main/java/com/yourname/radaraddon",
+        "tree_sha": "79587a82b65fd02b456d49d5e6a9a91ee7bbbd1c",
+        "api_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/trees/79587a82b65fd02b456d49d5e6a9a91ee7bbbd1c"
+      },
+      {
+        "path": "src/main/java/com/yourname/radaraddon/testflight",
+        "tree_sha": "33e20a8c509e4699f3f4e5fb05308f6c11a2da81",
+        "api_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/trees/33e20a8c509e4699f3f4e5fb05308f6c11a2da81"
+      },
+      {
+        "path": "src/main/java/com/yourname/radaraddon/vs2",
+        "tree_sha": "671ab7496509337019a65c318fbf14537e88e52e",
+        "api_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/trees/671ab7496509337019a65c318fbf14537e88e52e"
+      },
+      {
+        "path": "src/main/java/com/yourname/radaraddon/item",
+        "tree_sha": "5e9fa55b8e2b33a88cfed18305afd3e35e375c18",
+        "api_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/trees/5e9fa55b8e2b33a88cfed18305afd3e35e375c18"
+      },
+      {
+        "path": "src/main/java/com/yourname/radaraddon/ctab",
+        "tree_sha": "cdfbc99d7da94addf9c53af10cfd268ce953e2db",
+        "api_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/trees/cdfbc99d7da94addf9c53af10cfd268ce953e2db"
+      },
+      {
+        "path": "src/main/resources/data/radaraddon/advancements",
+        "tree_sha": "4d858a13b11468af96e00caf52215e8500c34401",
+        "api_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/trees/4d858a13b11468af96e00caf52215e8500c34401"
+      },
+      {
+        "path": "src/main/resources/data/radaraddon/advancements/recipes",
+        "tree_sha": "c150f50a6448a9afd97fbb852ef6471e78ef2b5e",
+        "api_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/trees/c150f50a6448a9afd97fbb852ef6471e78ef2b5e"
+      },
+      {
+        "path": "src/main/resources/assets/radaraddon/models",
+        "tree_sha": "fbeec4c53f444a3c80bf242653ff3f7c8caeadeb",
+        "api_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/trees/fbeec4c53f444a3c80bf242653ff3f7c8caeadeb"
+      },
+      {
+        "path": "src/main/resources/assets/radaraddon/models/meshes",
+        "tree_sha": "1a5f5160deb2ad45eb203980b46ec79e90105bef",
+        "api_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/trees/1a5f5160deb2ad45eb203980b46ec79e90105bef"
+      },
+      {
+        "path": "src/main/java/com/yourname/radaraddon/radar",
+        "tree_sha": "933b04d852452014dd9e3fac82dd425744ae5e2f",
+        "api_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/trees/933b04d852452014dd9e3fac82dd425744ae5e2f"
+      },
+      {
+        "path": "src/main/java/com/yourname/radaraddon/client",
+        "tree_sha": "131dd2eb31e58999989d9b9a12fe511ca39c20fe",
+        "api_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/trees/131dd2eb31e58999989d9b9a12fe511ca39c20fe"
+      },
+      {
+        "path": "src/main/java/com/yourname/radaraddon/block",
+        "tree_sha": "4d1749cd6aae97298e89a03bad8e212fa1901375",
+        "api_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/trees/4d1749cd6aae97298e89a03bad8e212fa1901375"
+      },
+      {
+        "path": "src/main/java/com/yourname/radaraddon/network",
+        "tree_sha": "c20ce041295ebd14b774eb7f77ea1babe4e30635",
+        "api_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/trees/c20ce041295ebd14b774eb7f77ea1babe4e30635"
+      },
+      {
+        "path": "src/main/resources/assets/radaraddon/textures",
+        "tree_sha": "3df9a7a4abbea09fa32e4c0a6fd8d84aec22bae9",
+        "api_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/trees/3df9a7a4abbea09fa32e4c0a6fd8d84aec22bae9"
+      },
+      {
+        "path": "src/main/resources/assets/radaraddon/textures/block",
+        "tree_sha": "5fe179fd8d6d50bc1fcd9c27d8500d85604a2c9d",
+        "api_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/trees/5fe179fd8d6d50bc1fcd9c27d8500d85604a2c9d"
+      },
+      {
+        "path": "src/main/resources/assets/radaraddon/models/item",
+        "tree_sha": "0b0271d40e3d0b5d62ae1a65827548cbfab94066",
+        "api_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/trees/0b0271d40e3d0b5d62ae1a65827548cbfab94066"
+      },
+      {
+        "path": "src/main/resources/assets/radaraddon/models/block",
+        "tree_sha": "7c026f660771f5357e2e9fa8cc0f60b690a491b5",
+        "api_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/trees/7c026f660771f5357e2e9fa8cc0f60b690a491b5"
+      },
+      {
+        "path": "src/main/resources/data/radaraddon/loot_tables",
+        "tree_sha": "6e813e1206858332f597dec0008e6baeb8c5daa8",
+        "api_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/trees/6e813e1206858332f597dec0008e6baeb8c5daa8"
+      },
+      {
+        "path": "src/main/resources/data/radaraddon/loot_tables/blocks",
+        "tree_sha": "c0cc7e552f37b51b31b7fdcb08c3ca25c45b8e74",
+        "api_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/trees/c0cc7e552f37b51b31b7fdcb08c3ca25c45b8e74"
+      },
+      {
+        "path": "src/main/java/com/yourname/radaraddon/mixin",
+        "tree_sha": "35d5ce452015f350f417c9f62de0c668beacf896",
+        "api_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/trees/35d5ce452015f350f417c9f62de0c668beacf896"
+      },
+      {
+        "path": "src/main/java/com/yourname/radaraddon/mixin/controlcraft",
+        "tree_sha": "37db3387c8661594f228116d51995d4791423e5e",
+        "api_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/trees/37db3387c8661594f228116d51995d4791423e5e"
+      },
+      {
+        "path": "src/main/resources/data/minecraft",
+        "tree_sha": "952c3c3b5a0f237dacb38835face65feb3ea1357",
+        "api_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/trees/952c3c3b5a0f237dacb38835face65feb3ea1357"
+      },
+      {
+        "path": "src/main/resources/data/minecraft/tags",
+        "tree_sha": "de457e8dfe388296a2afb515a8a89d4dfd229a9e",
+        "api_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/trees/de457e8dfe388296a2afb515a8a89d4dfd229a9e"
+      },
+      {
+        "path": "src/main/resources/data/minecraft/tags/blocks",
+        "tree_sha": "ad0e6b8329076a4d695be64cc9c2759f7dd4453b",
+        "api_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/trees/ad0e6b8329076a4d695be64cc9c2759f7dd4453b"
+      },
+      {
+        "path": "src/main/resources/data/minecraft/tags/blocks/mineable",
+        "tree_sha": "90a1b438a0a5bd3d4f43e33e37c2c5ce066b6c20",
+        "api_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/trees/90a1b438a0a5bd3d4f43e33e37c2c5ce066b6c20"
+      },
+      {
+        "path": "src/main/java/com/yourname/radaraddon/client/display",
+        "tree_sha": "f44d969e0c6744edf4a4dbc919809ca3ad750e4d",
+        "api_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/trees/f44d969e0c6744edf4a4dbc919809ca3ad750e4d"
+      },
+      {
+        "path": "src/main/java/com/yourname/radaraddon/client/screen",
+        "tree_sha": "d5a45b5fef0c88679477dcecd7d856dba7399e6d",
+        "api_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/trees/d5a45b5fef0c88679477dcecd7d856dba7399e6d"
+      },
+      {
+        "path": "src/main/java/com/yourname/radaraddon/client/hmd",
+        "tree_sha": "169ac81730c9efc1c795ef28d9064e21e9d2323d",
+        "api_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/trees/169ac81730c9efc1c795ef28d9064e21e9d2323d"
+      },
+      {
+        "path": "src/main/java/com/yourname/radaraddon/block/entity",
+        "tree_sha": "5c2cdcfb66d7d573e7cbc59ce015a6f812b59646",
+        "api_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/trees/5c2cdcfb66d7d573e7cbc59ce015a6f812b59646"
+      }
+    ],
+    "parent_directory_trees": [
+      {
+        "path": "/",
+        "tree_sha": "6cb36624c54c693d85f06d9d244762acc5ddccd1",
+        "api_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/trees/6cb36624c54c693d85f06d9d244762acc5ddccd1"
+      },
+      {
+        "path": "tools",
+        "tree_sha": "7465f26cef903750586988109838d447f61f4ee7",
+        "api_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/trees/7465f26cef903750586988109838d447f61f4ee7"
+      },
+      {
+        "path": "tools/ai",
+        "tree_sha": "f96cbc98e5a983f4c02291b0a6f2924896317c2e",
+        "api_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/trees/f96cbc98e5a983f4c02291b0a6f2924896317c2e"
+      },
+      {
+        "path": "tools/ai/testflight_regression",
+        "tree_sha": "060ef116970aab1bc6e7890aee88bd9e5249839b",
+        "api_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/trees/060ef116970aab1bc6e7890aee88bd9e5249839b"
+      },
+      {
+        "path": "docs",
+        "tree_sha": "dfbc9171533d0d9c1ab6a3d00bb47c1e37543c3c",
+        "api_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/trees/dfbc9171533d0d9c1ab6a3d00bb47c1e37543c3c"
+      },
+      {
+        "path": "docs/ai",
+        "tree_sha": "c5c2f1f96be14469338d20e5f0fd1c01c1711497",
+        "api_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/trees/c5c2f1f96be14469338d20e5f0fd1c01c1711497"
+      },
+      {
+        "path": "docs/ai/tasks",
+        "tree_sha": "4d063ea0c81c93fe69b2b65b6a02e6ef7024acde",
+        "api_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/trees/4d063ea0c81c93fe69b2b65b6a02e6ef7024acde"
+      },
+      {
+        "path": "docs/ai/evidence",
+        "tree_sha": "1a5353c9d3f7541a34a5da009071db18295b193a",
+        "api_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/trees/1a5353c9d3f7541a34a5da009071db18295b193a"
+      },
+      {
+        "path": "docs/ai/evidence/testflight-20261203",
+        "tree_sha": "ebcd67d524ce32d2753a970fa713e82453d9846b",
+        "api_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/trees/ebcd67d524ce32d2753a970fa713e82453d9846b"
+      },
+      {
+        "path": "src",
+        "tree_sha": "87ccc00c3fcb0c4bfff56c0ccd48e82b7c0527de",
+        "api_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/trees/87ccc00c3fcb0c4bfff56c0ccd48e82b7c0527de"
+      },
+      {
+        "path": "src/main",
+        "tree_sha": "a5267219f36a11571c1e0bbdde364bd15052f14c",
+        "api_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/trees/a5267219f36a11571c1e0bbdde364bd15052f14c"
+      },
+      {
+        "path": "src/main/java",
+        "tree_sha": "23fc062a87419ae67600f70ece47ca68799434d0",
+        "api_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/trees/23fc062a87419ae67600f70ece47ca68799434d0"
+      },
+      {
+        "path": "src/main/java/com",
+        "tree_sha": "7bf322e42939da58200543f2037179949df95086",
+        "api_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/trees/7bf322e42939da58200543f2037179949df95086"
+      },
+      {
+        "path": "src/main/java/com/yourname",
+        "tree_sha": "d4bd2605d0ac97c7966faa0a62092af589854986",
+        "api_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/trees/d4bd2605d0ac97c7966faa0a62092af589854986"
+      },
+      {
+        "path": "src/main/java/com/yourname/radaraddon",
+        "tree_sha": "482905527c59efc4466bfbae2fa75f833f9dd7a1",
+        "api_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/trees/482905527c59efc4466bfbae2fa75f833f9dd7a1"
+      },
+      {
+        "path": "src/main/java/com/yourname/radaraddon/testflight",
+        "tree_sha": "33e20a8c509e4699f3f4e5fb05308f6c11a2da81",
+        "api_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/trees/33e20a8c509e4699f3f4e5fb05308f6c11a2da81"
+      },
+      {
+        "path": "src/main/java/com/yourname/radaraddon/vs2",
+        "tree_sha": "671ab7496509337019a65c318fbf14537e88e52e",
+        "api_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/trees/671ab7496509337019a65c318fbf14537e88e52e"
+      },
+      {
+        "path": "src/main/java/com/yourname/radaraddon/mixin",
+        "tree_sha": "35d5ce452015f350f417c9f62de0c668beacf896",
+        "api_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/trees/35d5ce452015f350f417c9f62de0c668beacf896"
+      },
+      {
+        "path": "src/main/java/com/yourname/radaraddon/mixin/controlcraft",
+        "tree_sha": "37db3387c8661594f228116d51995d4791423e5e",
+        "api_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/trees/37db3387c8661594f228116d51995d4791423e5e"
+      }
+    ],
+    "tested_baseline_root_tree": {
+      "sha": "ae5ae7d34c18cf4e1092f5ebce1647216114057a",
+      "art_tree_sha": "275f0a41206f3beb306fa45ebcea6151a8181f16",
+      "gitignore_blob_sha": "dbf6dac723e23c82e4965ff8cd6c3c1bc2a19181"
+    },
+    "all_read_tree_responses_untruncated": true
+  },
+  "differences": [],
+  "scope_limits": [
+    "The subsequent source-manifest.json, remote-verification.json and task-card evidence update are outside this frozen 86-path source commit and require their own evidence-only follow-up verification.",
+    "No production file was edited and no regression was rerun during this remote identity check.",
+    "Full Forge/reobf/seal, actual GPU rendering, multiplayer, performance and deployment remain NOT_RUN."
+  ],
+  "source_urls": {
+    "commit": "https://github.com/shuixingyun806201590-collab/radaraddon/commit/a0b3b229e7d68fc06e1a2c687479cf0d154db745",
+    "parent": "https://github.com/shuixingyun806201590-collab/radaraddon/commit/74d662aa82ee2e858adb5c987749c45195b54633",
+    "tree": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/trees/c34be38b2a7351a12894c630afd6d33a7215ae56"
+  }
+}
