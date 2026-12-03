@@ -54,6 +54,8 @@ public final class RadarQuery {
     public boolean multiPrf;
     /** ALT-1：机载观测者的 HUD 高度（米），见 {@link RadarAltitudeGain}。NaN = 非机载雷达，不加高度增益。 */
     public double altObsM = Double.NaN;
+    /** Null in normal play. A developer trace follows one target through this actual query only. */
+    public RadarDetectionTrace trace;
 
     public boolean isOwn(long id) {
         return id != 0L && (id == ownId || AirframeGraph.contains(ownIds, id));
@@ -100,6 +102,7 @@ public final class RadarQuery {
         q.procGain = procGain;
         q.multiPrf = multiPrf;
         q.altObsM = altObsM;
+        q.trace = trace;
         return q;
     }
 }

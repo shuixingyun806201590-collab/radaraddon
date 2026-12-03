@@ -1,0 +1,52 @@
+import groovy.json.JsonSlurper
+
+// The feature branch must not produce a runnable jar without the approved art.
+// Geometry and texture are supplied by art/sapfir23/v1.2; no substitute is generated.
+tasks.register('verifySapfir23Assets') {
+    def assets = file('src/main/resources/assets/radaraddon')
+    def required = [
+                'models/meshes/sapfir_23.bbmodel',
+                'models/meshes/sapfir_23.import.json',
+                'textures/block/sapfir_23.png',
+                'blockstates/sapfir_23.json',
+                'models/block/sapfir_23.json',
+                'models/item/sapfir_23.json'
+    ]
+    inputs.files(required.collect { new File(assets, it) })
+    doLast {
+        def missing = required.findAll { !new File(assets, it).isFile() }
+        if (!missing.isEmpty()) {
+            throw new GradleException('Sapfir-23 V1.2 art is incomplete: ' + missing.join(', ') +
+                    '. Import the approved model and texture before building this feature; do not substitute placeholder art.')
+        }
+        def json = new JsonSlurper()
+        def modelFile = new File(assets, 'models/meshes/sapfir_23.bbmodel')
+        def textureFile = new File(assets, 'textures/block/sapfir_23.png')
+        def geometry = json.parse(modelFile, 'UTF-8')
+        def receipt = json.parse(new File(assets, 'models/meshes/sapfir_23.import.json'), 'UTF-8')
+        def sha256 = { File f -> java.security.MessageDigest.getInstance('SHA-256').digest(f.bytes).encodeHex().toString() }
+        if (receipt.revision != 'V1.2' || receipt.mesh_count != 91 || receipt.visible_triangles != 1600 ||
+                receipt.source_sha256 != '7bb8ac954f9ef457c0a49871ac33eacb6bec5a5ffda10a4a05c7b756cb79797c' ||
+                receipt.texture_sha256 != '02e9a41b2c4560721db271b399720b4c3cd0be19734e8212df094193a4c937f8' ||
+                sha256(modelFile) != receipt.runtime_model_sha256 || sha256(textureFile) != receipt.texture_sha256) {
+            throw new GradleException('Sapfir-23 V1.2 asset provenance mismatch. Run tools/ai/import_sapfir23_art.py --check.')
+        }
+        if (geometry.meta.model_format != 'free' || geometry.elements.size() != 91 ||
+                !geometry.elements.every { it.type == 'mesh' && it.faces.values().every { face -> face.vertices.size() == 4 } } ||
+                !geometry.textures.every { it.name == 'radaraddon:textures/block/sapfir_23.png' && it.uv_width == 256 && it.uv_height == 256 }) {
+            throw new GradleException('Sapfir-23 must preserve the approved free meshes and 256-pixel atlas binding.')
+        }
+        def texture = javax.imageio.ImageIO.read(textureFile)
+        if (texture == null || texture.width != 256 || texture.height != 256) {
+            throw new GradleException('Sapfir-23 texture must be the approved 256x256 atlas.')
+        }
+        ['blockstates/sapfir_23.json', 'models/block/sapfir_23.json', 'models/item/sapfir_23.json'].each {
+            json.parse(new File(assets, it), 'UTF-8')
+        }
+        logger.lifecycle('Sapfir-23 V1.2 assets verified: 91 meshes, 1600 visible triangles, {}x{} atlas', texture.width, texture.height)
+    }
+}
+
+tasks.named('processResources').configure {
+    dependsOn tasks.named('verifySapfir23Assets')
+}

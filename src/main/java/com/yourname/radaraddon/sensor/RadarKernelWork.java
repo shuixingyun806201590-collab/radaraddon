@@ -27,6 +27,7 @@ public final class RadarKernelWork {
     private RadarKernelWork() {}
 
     public static RadarFrame query(SensorSnapshot snap, RadarQuery q) {
+        if (q != null && q.trace != null) q.trace.reset(q.worldTick);
         if (snap == null || q == null) return RadarFrame.empty();
         int budget = Math.max(MIN_RAY_BUDGET, q.rayBudget);
         int azBins = ClutterSample.AZ_BINS;
@@ -81,10 +82,23 @@ public final class RadarKernelWork {
         int nBody = snap.bodies.length + extra.length;
         for (int bi = 0; bi < nBody; bi++) {
             SensorBody b = bi < snap.bodies.length ? snap.bodies[bi] : extra[bi - snap.bodies.length];
-            if (b == null || q.isOwn(b.id)) continue;
+            if (b == null) continue;
+            RadarDetectionTrace trace = q.trace != null && q.trace.targetId == b.id ? q.trace : null;
+            if (trace != null) {
+                trace.matched = true;
+                trace.reason = "input";
+                trace.stage = "kernel";
+            }
+            if (q.isOwn(b.id)) {
+                if (trace != null) trace.reason = "own";
+                continue;
+            }
             boolean iffFriend = b.friend || (q.ownIff != 0 && b.iffCode != 0 && q.ownIff == b.iffCode);
             if (q.focusId != 0 && (q.mode == RadarQueryMode.STT || q.mode == RadarQueryMode.PITBULL)
-                    && b.id != q.focusId) continue;
+                    && b.id != q.focusId) {
+                if (trace != null) trace.reason = "focus";
+                continue;
+            }
 
             double dt = SensorMath.clamp((q.worldTick - b.gameTime) / 20.0, 0, EXTRAPOLATE_S);
             double x = b.x + b.vx * dt;
@@ -92,11 +106,25 @@ public final class RadarKernelWork {
             double z = b.z + b.vz * dt;
             double dx = x - q.ox, dy = y - q.oy, dz = z - q.oz;
             double R = Math.sqrt(dx * dx + dy * dy + dz * dz);
-            if (R < q.minRange || R > q.maxRange) continue;
+            if (trace != null) {
+                trace.range = R;
+                trace.az = SensorMath.azDeg(dx, dz);
+                trace.el = SensorMath.elDeg(dx, dy, dz);
+            }
+            if (R < q.minRange || R > q.maxRange) {
+                if (trace != null) trace.reason = "range";
+                continue;
+            }
             double az = SensorMath.azDeg(dx, dz);
-            if (!SensorMath.inDwell(az, q)) continue;
+            if (!SensorMath.inDwell(az, q)) {
+                if (trace != null) trace.reason = "az";
+                continue;
+            }
             double el = SensorMath.elDeg(dx, dy, dz);
-            if (!SensorMath.inElevation(el, q)) continue;
+            if (!SensorMath.inElevation(el, q)) {
+                if (trace != null) trace.reason = "el";
+                continue;
+            }
 
             SensorFace[] faces = b.faces;
             double sigma = 0, wx = 0, wy = 0, wz = 0;
@@ -147,7 +175,11 @@ public final class RadarKernelWork {
                 visFaces++;
             }
             }
-            if (visFaces == 0 || sigma < 0.08) continue;
+            if (trace != null) trace.sigma = sigma;
+            if (visFaces == 0 || sigma < 0.08) {
+                if (trace != null) trace.reason = visFaces == 0 && anyMasked ? "terrain" : "noEcho";
+                continue;
+            }
             double cx = wx / sigma, cy = wy / sigma, cz = wz / sigma;
 
             double snrLin = K_EQ * q.peakPower * (q.gain * q.gain) * (q.lambda * q.lambda) * sigma
@@ -197,6 +229,14 @@ public final class RadarKernelWork {
             boolean over = snrLin >= thresh;
             double pd = 1.0 - Math.exp(-SensorMath.clamp(snrLin / Math.max(1e-6, thresh), 0, 8));
             boolean pass = iffFriend || (over && SensorMath.unit01(q.worldSeed, q.worldTick, b.id) < pd);
+            if (trace != null) {
+                trace.snr = snrLin;
+                trace.threshold = thresh;
+                trace.pd = pd;
+                trace.pdPass = pass;
+                trace.airborneAccepted = iffFriend || pass || (float) pd >= 0.28f;
+                trace.reason = pass ? "accepted" : "weak";
+            }
             if (!iffFriend && !over && pd < 0.10) continue;
 
             if (minAz > 180) {
@@ -214,6 +254,7 @@ public final class RadarKernelWork {
                     cx, cy, cz, b.vx, b.vy, b.vz, b.dx, b.dy, b.dz, b.volume, b.type,
                     iffFriend, pass, anyMasked || inShadow, (float) pd);
             spans.add(span);
+            if (trace != null) trace.hasSpan = true;
             if (!iffFriend) {
                 illum.add(new IlluminatePulse(b.id, q.ownId, kind, q.headingDeg, snr01, q.worldTick));
             }

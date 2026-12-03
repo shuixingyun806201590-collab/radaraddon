@@ -36,13 +36,67 @@ public final class AirbornePpiGeom {
             if (f.primaryLockedId != 0) {
                 for (var t : f.targets) {
                     if (t.shipId() == f.primaryLockedId) {
-                        return Math.max(500.0, Math.min(base, t.distance() * 2.0));
+                        return AirborneContactStyle.displayRange(base, true, true, t.distance());
                     }
                 }
             }
-            return Math.min(base, 2000.0);
         }
         return base;
+    }
+
+    /** Effective server scan window. Its centre may be steered away from the aircraft nose. */
+    public static float scanAzCenter(@Nullable SensorFeedCache.AirborneFeed f, float ownHeading) {
+        if (f == null) return ownHeading;
+        if (f.scan != null && f.scan.interleaved && Float.isFinite(f.scan.userAzWorld)) return f.scan.userAzWorld;
+        if (f.scan != null && Float.isFinite(f.scan.volAzWorld)) return f.scan.volAzWorld;
+        if (f.mode == AirborneRadarBlockEntity.AirborneMode.STT && f.primaryLockedId != 0L) {
+            Vec3 point = primaryObservation(f);
+            if (point != null && f.radarPos != null)
+                return (float) Math.toDegrees(Math.atan2(point.z - f.radarPos.z, point.x - f.radarPos.x));
+        }
+        return Float.isFinite(f.scrScanAngle) ? f.scrScanAngle : ownHeading;
+    }
+
+    public static float scanElCenter(@Nullable SensorFeedCache.AirborneFeed f) {
+        if (f == null) return 0f;
+        if (f.scan != null && f.scan.interleaved && Float.isFinite(f.scan.userElWorld)) return f.scan.userElWorld;
+        if (f.scan != null && Float.isFinite(f.scan.volAzWorld) && Float.isFinite(f.scan.volElWorld))
+            return f.scan.volElWorld;
+        if (f.mode == AirborneRadarBlockEntity.AirborneMode.STT && f.primaryLockedId != 0L && f.radarPos != null) {
+            Vec3 point = primaryObservation(f);
+            if (point != null) {
+                double dx = point.x - f.radarPos.x, dz = point.z - f.radarPos.z;
+                return (float) Math.toDegrees(Math.atan2(point.y - f.radarPos.y, Math.hypot(dx, dz)));
+            }
+        }
+        return f.scrScanEl;
+    }
+
+    @Nullable
+    private static Vec3 primaryObservation(SensorFeedCache.AirborneFeed f) {
+        if (f.targets != null) for (var target : f.targets)
+            if (target != null && target.shipId() == f.primaryLockedId) return target.pos();
+        return f.targetDistance > 0 ? f.targetPos : null;
+    }
+
+    public static int scanAzHalf(@Nullable SensorFeedCache.AirborneFeed f) {
+        if (f != null && f.scan != null && f.scan.interleaved)
+            return Math.max(5, Math.min(90, Math.round(f.scan.userAzHalf)));
+        if (f != null && f.scan != null && Float.isFinite(f.scan.volAzWorld))
+            return Math.max(5, Math.min(90, Math.round(f.scan.volAzHalf)));
+        if (f != null && f.mode == AirborneRadarBlockEntity.AirborneMode.STT && f.primaryLockedId != 0L) return 15;
+        float half = f != null && f.scan != null ? f.scan.userAzHalf : 60f;
+        return Math.max(5, Math.min(90, Math.round(half)));
+    }
+
+    public static int scanElHalf(@Nullable SensorFeedCache.AirborneFeed f) {
+        if (f != null && f.scan != null && f.scan.interleaved)
+            return Math.max(5, Math.min(60, Math.round(f.scan.userElHalf)));
+        if (f != null && f.scan != null && Float.isFinite(f.scan.volAzWorld))
+            return Math.max(5, Math.min(60, Math.round(f.scan.volElHalf)));
+        if (f != null && f.mode == AirborneRadarBlockEntity.AirborneMode.STT && f.primaryLockedId != 0L) return 15;
+        float half = f != null && f.scan != null ? f.scan.userElHalf : 20f;
+        return Math.max(5, Math.min(60, Math.round(half)));
     }
 
     public static void toPixels(double dx, double dz, float ownHdg, double scale, int cx, int cy, int[] out) {
@@ -72,6 +126,39 @@ public final class AirbornePpiGeom {
                 (float) (0.5 + rx / (2.0 * range)),
                 (float) (0.5 + rz / (2.0 * range))
         };
+    }
+
+    /** Exact painter origin/radius, before the texture is scaled into a GUI or wall assembly. */
+    public static int[] ppiOrigin(int canvasSize, boolean aesa) {
+        if (aesa) {
+            AesaFan fan = aesaFan(canvasSize);
+            return new int[]{fan.ox(), fan.oy(), fan.fanR()};
+        }
+        int pad = Math.max(4, canvasSize / 40);
+        int scope = canvasSize - pad * 2;
+        return new int[]{pad + scope / 2, pad + scope / 2, scope / 2 - 4};
+    }
+
+    public static float[] ppiUv(double dx, double dz, float ownHdg, double range, int canvasSize, boolean aesa) {
+        int[] origin = ppiOrigin(canvasSize, aesa);
+        int[] pixel = new int[2];
+        toPixels(dx, dz, ownHdg, origin[2] / Math.max(1.0, range), origin[0], origin[1], pixel);
+        return new float[]{pixel[0] / (float) canvasSize, pixel[1] / (float) canvasSize};
+    }
+
+    public static boolean inPpiSector(@Nullable SensorFeedCache.AirborneFeed f, double dx, double dz, float ownHdg) {
+        if (!isAesa(f)) return true;
+        float worldAz = (float) Math.toDegrees(Math.atan2(dz, dx));
+        return Math.abs(AirborneContactStyle.relativeAz(worldAz, scanAzCenter(f, ownHdg))) <= scanAzHalf(f) + 1f;
+    }
+
+    /** Shared by draw and pick: an unpainted retained STT/sector contact is not clickable. */
+    public static boolean inPpiView(@Nullable SensorFeedCache.AirborneFeed f, long id,
+                                     double dx, double dz, float ownHdg) {
+        if (f == null) return false;
+        if (f.mode == AirborneRadarBlockEntity.AirborneMode.STT && f.primaryLockedId != 0L && id != f.primaryLockedId)
+            return false;
+        return Math.hypot(dx, dz) <= rangeMeters(f) && inPpiSector(f, dx, dz, ownHdg);
     }
 
     /**

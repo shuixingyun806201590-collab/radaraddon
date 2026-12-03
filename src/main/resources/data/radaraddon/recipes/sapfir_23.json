@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "IFI",
+    "CAC",
+    "IRI"
+  ],
+  "key": {
+    "I": { "item": "minecraft:iron_ingot" },
+    "F": { "item": "radaraddon:radar_feed" },
+    "C": { "item": "minecraft:copper_ingot" },
+    "A": { "item": "radaraddon:radar_antenna" },
+    "R": { "item": "minecraft:comparator" }
+  },
+  "result": {
+    "item": "radaraddon:sapfir_23",
+    "count": 1
+  }
+}

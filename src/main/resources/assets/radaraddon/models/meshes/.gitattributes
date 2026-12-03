@@ -1,0 +1,5 @@
+# Runtime asset hashes must survive Windows checkouts just like the approved art source.
+sapfir_23.bbmodel -text
+sapfir_23.import.json -text
+n001.bbmodel -text
+n001.import.json -text

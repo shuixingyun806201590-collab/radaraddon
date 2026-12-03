@@ -6,6 +6,9 @@ import com.yourname.radaraddon.block.entity.AirborneRadarBlockEntity;
 import com.yourname.radaraddon.block.entity.AirborneRadarTarget;
 import com.yourname.radaraddon.block.entity.AirborneMissileTrack;
 import com.yourname.radaraddon.client.display.AirbornePpiGeom;
+import com.yourname.radaraddon.client.display.AirborneContactView;
+import com.yourname.radaraddon.client.display.AirborneContactStyle;
+import com.yourname.radaraddon.radar.AirborneRadarProfile;
 import com.yourname.radaraddon.client.display.PpiFx;
 import com.yourname.radaraddon.client.display.SensorFeedCache;
 import com.yourname.radaraddon.guidance.aam.AamProfile;
@@ -20,7 +23,7 @@ import com.yourname.radaraddon.network.RadarAddonNetwork;
 import com.yourname.radaraddon.network.SetAirborneChannelPacket;
 import com.yourname.radaraddon.network.SetAirborneModePacket;
 import com.yourname.radaraddon.radar.AirborneScanRaster;
-import com.yourname.radaraddon.radar.AirborneTrackFile;
+import com.yourname.radaraddon.radar.AirborneScanSchedule;
 import com.yourname.radaraddon.network.SetHudCuesPacket;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -80,13 +83,17 @@ public final class HudRadarScope {
     private static BlockPos dragPos;
     private static int dragStartX;
     private static int dragStartY;
+    private static float dragBaseAz;
+    private static float dragBaseEl;
+    private static int dragAzHalf;
+    private static int dragElHalf;
     private static float dragSentAz = 999f;
     private static float dragSentEl = 999f;
     private static long dragSentMs;
     private static boolean inFeed(SensorFeedCache.AirborneFeed feed, long shipId) {
         if (feed == null || feed.targets == null || shipId == 0) return false;
         for (var t : feed.targets) {
-            if (t.shipId() == shipId) return true;
+            if (t.shipId() == shipId) return AirborneContactView.selectable(t, feed);
         }
         return false;
     }
@@ -98,8 +105,6 @@ public final class HudRadarScope {
         }
         return false;
     }
-    /** 船号 → x,y,z,时间。离开这一帧扫描后还能淡一会儿。 */
-    private static final java.util.Map<Long, double[]> echoAge = new java.util.HashMap<>();
 
     private HudRadarScope() {}
 
@@ -138,9 +143,9 @@ public final class HudRadarScope {
             L.y = Mth.clamp(HudLayoutPrefs.posY(HudLayoutPrefs.Piece.WSOSLAVE), 0, Math.max(0, sh - L.h));
         }
         L.gx = L.x + 22;
-        L.gy = L.y + 18;
+        L.gy = L.y + 40;
         L.gw = Math.max(24, L.w - 28);
-        L.gh = Math.max(24, showButtons ? L.h - 52 : L.h - 24);
+        L.gh = Math.max(24, showButtons ? L.h - 74 : L.h - 46);
         last = L;
         return L;
     }
@@ -265,7 +270,7 @@ public final class HudRadarScope {
 
         AirborneRadarBlockEntity.AirborneMode mode = feed != null ? feed.mode : AirborneRadarBlockEntity.AirborneMode.TWS;
         int azHalf = azHalf(mode, feed);
-        int elHalf = elHalf(mode);
+        int elHalf = AirbornePpiGeom.scanElHalf(feed);
         double rangeM;
         if (feed != null) {
             feed.displayRange = hudRangeM;
@@ -273,23 +278,33 @@ public final class HudRadarScope {
         } else {
             rangeM = hudRangeM;
         }
-        String dl = feed != null && feed.channelShortName != null && !feed.channelShortName.isEmpty()
-                ? feed.channelShortName : "DL";
-        String leftHdr = String.format("%d°x%d° %s %s", azHalf * 2, elHalf * 2, mode.name(), dl);
+        String leftHdr = mode.name();
+        String hardware = AirborneContactView.status(feed);
+        if (feed != null && font.width(hardware) > L.w - 38) {
+            int profileId = feed.scan != null ? feed.scan.profileId : 0;
+            String model = AirborneRadarProfile.labelOf(profileId);
+            if (hardware.startsWith(model)) hardware = AirborneRadarProfile.shortLabelOf(profileId)
+                    + hardware.substring(model.length());
+        }
+        HmdSymbology.text(g, font, font.plainSubstrByWidth(hardware, Math.max(20, L.w - 38)),
+                L.x + 6, L.y + 4, HmdSymbology.withAlpha(HmdSymbology.PHOS, alpha));
+        HmdSymbology.text(g, font, "RST", L.x + L.w - 24, L.y + 4,
+                HmdSymbology.withAlpha(HmdSymbology.AMBER, alpha));
+        L.hits.add(new HudRadarHit("RESET_SEARCH", L.x + L.w - 28, L.y + 2, L.x + L.w - 3, L.y + 14, 0));
         String rightHdr = String.format("%.0f km", rangeM / 1000.0);
-        HmdSymbology.text(g, font, leftHdr, L.x + 6, L.y + 4,
+        HmdSymbology.text(g, font, leftHdr, L.x + 6, L.y + 16,
                 HmdSymbology.withAlpha(HmdSymbology.PHOS, alpha));
-        HmdSymbology.text(g, font, rightHdr, L.x + L.w - 8 - font.width(rightHdr), L.y + 4,
+        HmdSymbology.text(g, font, rightHdr, L.x + L.w - 8 - font.width(rightHdr), L.y + 16,
                 HmdSymbology.withAlpha(HmdSymbology.PHOS, alpha));
         String slew = feed != null && feed.scanAuto ? "AUTO" : "MAN";
         int slewW = font.width(slew);
         int slewX = L.x + (L.w - slewW) / 2;
         int slewCol = HmdSymbology.withAlpha(feed != null && feed.scanAuto
                 ? HmdSymbology.AMBER : HmdSymbology.PHOS, alpha);
-        HmdSymbology.text(g, font, slew, slewX, L.y + 4, slewCol);
-        L.hits.add(new HudRadarHit("SLEW", slewX - 3, L.y + 2, slewX + slewW + 3, L.y + 14, 0));
-        L.hits.add(new HudRadarHit("HDR_MODE", L.x + 4, L.y + 2, L.x + 8 + font.width(leftHdr), L.y + 14, 0));
-        L.hits.add(new HudRadarHit("HDR_RNG", L.x + L.w - 10 - font.width(rightHdr), L.y + 2, L.x + L.w - 2, L.y + 14, 0));
+        HmdSymbology.text(g, font, slew, slewX, L.y + 16, slewCol);
+        L.hits.add(new HudRadarHit("SLEW", slewX - 3, L.y + 14, slewX + slewW + 3, L.y + 26, 0));
+        L.hits.add(new HudRadarHit("HDR_MODE", L.x + 4, L.y + 14, L.x + 8 + font.width(leftHdr), L.y + 26, 0));
+        L.hits.add(new HudRadarHit("HDR_RNG", L.x + L.w - 10 - font.width(rightHdr), L.y + 14, L.x + L.w - 2, L.y + 26, 0));
 
         int muted = HmdSymbology.withAlpha(HmdSymbology.PHOS, alpha * 0.45f);
         HmdSymbology.text(g, font, "-" + azHalf + "°", L.gx, L.gy - 9, muted);
@@ -323,30 +338,34 @@ public final class HudRadarScope {
         HmdSymbology.hLine(g, L.gx, L.gx + L.gw - 1, L.gy + L.gh - 2, lim);
 
         float ownHdg = AirbornePpiGeom.ownHeadingDeg(mc.level, radarPos);
+        float displayAz = AirbornePpiGeom.scanAzCenter(feed, ownHdg);
+        float displayEl = AirbornePpiGeom.scanElCenter(feed);
         boolean raster = feed != null && feed.powered && feed.scan != null && !Float.isNaN(feed.scan.volAzWorld);
         if (raster) {
-            drawRaster(g, font, mc, L, feed, ownHdg, azHalf, elHalf, alpha);
-        } else {
-            float sweepAz = sweepAzimuth(feed, ownHdg, azHalf);
+            drawRaster(g, font, mc, L, feed, displayAz, displayEl, azHalf, elHalf, alpha);
+        } else if (feed != null && feed.powered && feed.scan != null && feed.scan.rfReady) {
+            float sweepAz = sweepAzimuth(feed, displayAz, azHalf);
             int sx = azToX(L, sweepAz, azHalf);
             int sweepCol = HmdSymbology.withAlpha(HmdSymbology.PHOS, alpha * 0.45f);
             g.fill(sx, L.gy, sx + 1, L.gy + L.gh, sweepCol);
         }
         if (feed != null) {
-            float scanAz = HmdSymbology.wrap180(feed.scrScanAngle - ownHdg);
+            float userAz = feed.scan != null && Float.isFinite(feed.scan.userAzWorld) ? feed.scan.userAzWorld : feed.scrScanAngle;
+            float scanAz = HmdSymbology.wrap180(userAz - displayAz);
             int scx = azToX(L, scanAz, azHalf);
             int scanCol = HmdSymbology.withAlpha(HmdSymbology.AMBER, alpha * 0.85f);
             g.fill(scx, L.gy, scx + 2, L.gy + L.gh, scanCol);
             g.fill(scx - 2, L.gy, scx + 4, L.gy + 3, scanCol);
             if (viewMode == 0) {
-                int ey = elToY(L, feed.scrScanEl, elHalf);
+                float userEl = feed.scan != null && Float.isFinite(feed.scan.userElWorld) ? feed.scan.userElWorld : feed.scrScanEl;
+                int ey = elToY(L, userEl - displayEl, elHalf);
                 g.fill(L.gx, ey, L.gx + L.gw, ey + 2, scanCol);
                 g.fill(L.gx, ey - 2, L.gx + 3, ey + 4, scanCol);
             }
         }
         float beam = mode == AirborneRadarBlockEntity.AirborneMode.STT ? 8f
                 : (mode == AirborneRadarBlockEntity.AirborneMode.SCR ? 25f : azHalf + 1f);
-        float scanRel = feed != null ? HmdSymbology.wrap180(feed.scrScanAngle - ownHdg) : 0f;
+        float scanRel = feed != null ? HmdSymbology.wrap180(feed.scrScanAngle - displayAz) : 0f;
         for (float azTick = -azHalf; azTick <= azHalf + 0.1f; azTick += 15f) {
             if ((mode == AirborneRadarBlockEntity.AirborneMode.SCR
                     || mode == AirborneRadarBlockEntity.AirborneMode.STT)
@@ -368,7 +387,7 @@ public final class HudRadarScope {
             int deadY = rangeToY(L, CombatRangeConfig.SEARCH_MIN_EFFECTIVE, rangeM);
             g.fill(L.gx, deadY, L.gx + L.gw, deadY + 1, lim);
         }
-        paintClutter(g, L, feed, ownHdg, azHalf, beam, scanRel, mode, rangeM);
+        paintClutter(g, L, feed, displayAz, azHalf, beam, scanRel, mode, rangeM);
         boolean radarOn = feed != null && feed.powered;
         if (!radarOn) {
             int off = HmdSymbology.withAlpha(HmdSymbology.AMBER, alpha);
@@ -394,16 +413,17 @@ public final class HudRadarScope {
                 ? feed.radarPos : AirborneHmdHud.radarWorldPos(mc.level, radarPos);
         boolean jamSnow = false;
         long nowMs = System.currentTimeMillis();
-        java.util.Set<Long> seen = new java.util.HashSet<>();
         Vec3 ownVel = com.yourname.radaraddon.client.display.AirborneScopeMarks.ownVel(mc.level, radarPos);
         double notchMs = AamSeekerLogic.NOTCH_CLOSING_MAX * 20.0;
         if (radarOn && feed != null && feed.targets != null) {
             for (AirborneRadarTarget t : feed.targets) {
                 if (t.distance() > rangeM + 50) continue;
-                if (t.jammed() && !t.iffFriend()) {
-                    jamSnow = true;
-                    continue;
-                }
+                if (t.jammed() && !t.iffFriend()) jamSnow = true;
+                if (t.shipId() == 0L && !t.iffFriend()) continue;
+                float confidenceAlpha = AirborneContactView.opacity(t, feed, nowMs);
+                if (confidenceAlpha <= 0.01f) continue;
+                Vec3 displayPos = AirborneContactView.position(t, feed, nowMs);
+                if (displayPos == null) continue;
                 if (mode == AirborneRadarBlockEntity.AirborneMode.STT
                         && feed.primaryLockedId != 0 && t.shipId() != feed.primaryLockedId) {
                     continue;
@@ -413,11 +433,11 @@ public final class HudRadarScope {
                 if (!eo && doppler == 1 && vc <= 0) continue;
                 if (!eo && doppler == 2 && Math.abs(vc) <= notchMs) continue;
                 if (!eo && viewMode == 1 && t.distance() < CombatRangeConfig.SEARCH_MIN_EFFECTIVE) continue;
-                double dx = t.pos().x - origin.x;
-                double dy = t.pos().y - origin.y;
-                double dz = t.pos().z - origin.z;
-                float az = HmdSymbology.wrap180(PpiFx.worldDirToPpiHeading(dx, dz) - ownHdg);
-                float el = (float) Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz)));
+                double dx = displayPos.x - origin.x;
+                double dy = displayPos.y - origin.y;
+                double dz = displayPos.z - origin.z;
+                float az = HmdSymbology.wrap180(PpiFx.worldDirToPpiHeading(dx, dz) - displayAz);
+                float el = (float) Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz))) - displayEl;
                 if (eo) el = Math.max(-elHalf, Math.min(elHalf, el));
                 if (Math.abs(az) > azHalf + 2) continue;
                 if (viewMode == 0 && Math.abs(el) > elHalf + 2) continue;
@@ -427,12 +447,6 @@ public final class HudRadarScope {
                 int triY = L.gy + 3;
                 g.fill(px, triY, px + 1, triY + 1, HmdSymbology.withAlpha(HmdSymbology.PHOS, alpha * 0.7f));
                 g.fill(px - 1, triY + 1, px + 2, triY + 2, HmdSymbology.withAlpha(HmdSymbology.PHOS, alpha * 0.7f));
-                seen.add(t.shipId());
-                double[] mem = echoAge.computeIfAbsent(t.shipId(), id -> new double[4]);
-                mem[0] = t.pos().x;
-                mem[1] = t.pos().y;
-                mem[2] = t.pos().z;
-                mem[3] = nowMs;
                 boolean cand = isCue(t.shipId());
                 boolean sel = t.shipId() == selectedShipId;
                 int mark = com.yourname.radaraddon.client.display.AirborneScopeMarks.kind(
@@ -446,20 +460,13 @@ public final class HudRadarScope {
                 } else {
                     col = HmdSymbology.withAlpha(HmdSymbology.PHOS, alpha);
                 }
-                if (mark != com.yourname.radaraddon.client.display.AirborneScopeMarks.FRIEND
-                        && mark != com.yourname.radaraddon.client.display.AirborneScopeMarks.LOCK) {
-                    // AR-1 track memory: unpainted since the last beam pass -> fades out as it ages.
-                    col = HmdSymbology.withAlpha(col, memoryFade(t, feed));
-                }
-                boolean steady = mark == com.yourname.radaraddon.client.display.AirborneScopeMarks.LOCK
-                        || mark == com.yourname.radaraddon.client.display.AirborneScopeMarks.SOFT;
-                if (!steady && mark != com.yourname.radaraddon.client.display.AirborneScopeMarks.FRIEND) {
-                    float pulse = com.yourname.radaraddon.radar.SearchEchoQuality.visorPulse(
-                            origin, t.pos(), t.vel(), t.distance(), t.jammed(), false,
-                            mc.level, System.currentTimeMillis(), t.shipId());
-                    col = HmdSymbology.withAlpha(col, 0.36f + 0.64f * pulse);
-                }
+                boolean degraded = AirborneContactView.degraded(t, feed);
+                if (degraded) col = HmdSymbology.AMBER;
+                col = HmdSymbology.withAlpha(col, alpha * confidenceAlpha);
                 com.yourname.radaraddon.client.display.AirborneScopeMarks.gui(g, px, py, mark, col);
+                if (degraded) {
+                    HmdSymbology.text(g, font, AirborneContactView.label(t, feed), px + 8, py + 7, col);
+                }
                 if (com.yourname.radaraddon.client.display.AirborneScopeMarks.inertialOn(feed.missiles, t.shipId())) {
                     com.yourname.radaraddon.client.display.AirborneScopeMarks.guiIog(g, px, py, col);
                 }
@@ -493,30 +500,8 @@ public final class HudRadarScope {
                 if (hook >= 0 && hook < 8) {
                     HmdSymbology.text(g, font, String.valueOf(hook + 1), px + 6, py - 5, col);
                 }
-                L.hits.add(new HudRadarHit("TGT", px - 8, py - 8, px + 8, py + 8, t.shipId()));
-            }
-            if (mode != AirborneRadarBlockEntity.AirborneMode.STT && viewMode == 0) {
-                var it = echoAge.entrySet().iterator();
-                while (it.hasNext()) {
-                    var e = it.next();
-                    if (seen.contains(e.getKey())) continue;
-                    double age = nowMs - e.getValue()[3];
-                    if (age > 1200 || age < 0) {
-                        it.remove();
-                        continue;
-                    }
-                    double dx = e.getValue()[0] - origin.x;
-                    double dy = e.getValue()[1] - origin.y;
-                    double dz = e.getValue()[2] - origin.z;
-                    float az = HmdSymbology.wrap180(PpiFx.worldDirToPpiHeading(dx, dz) - ownHdg);
-                    float el = (float) Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz)));
-                    if (Math.abs(az) > azHalf + 2 || Math.abs(el) > elHalf + 2) continue;
-                    int px = azToX(L, az, azHalf);
-                    int py = elToY(L, el, elHalf);
-                    int fade = HmdSymbology.withAlpha(HmdSymbology.PHOS, alpha * (float) (0.35 * (1.0 - age / 1200.0)));
-                    com.yourname.radaraddon.client.display.AirborneScopeMarks.gui(g, px, py,
-                            com.yourname.radaraddon.client.display.AirborneScopeMarks.BAR, fade);
-                }
+                if (AirborneContactView.selectable(t, feed))
+                    L.hits.add(new HudRadarHit("TGT", px - 8, py - 8, px + 8, py + 8, t.shipId()));
             }
         }
         if (jamSnow) {
@@ -541,8 +526,8 @@ public final class HudRadarScope {
                 double dx = m.pos().x - origin.x;
                 double dy = m.pos().y - origin.y;
                 double dz = m.pos().z - origin.z;
-                float az = HmdSymbology.wrap180(PpiFx.worldDirToPpiHeading(dx, dz) - ownHdg);
-                float el = (float) Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz)));
+                float az = HmdSymbology.wrap180(PpiFx.worldDirToPpiHeading(dx, dz) - displayAz);
+                float el = (float) Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz))) - displayEl;
                 if (Math.abs(az) > azHalf + 2) continue;
                 if (viewMode == 0 && Math.abs(el) > elHalf + 2) continue;
                 int px = azToX(L, az, azHalf);
@@ -555,8 +540,8 @@ public final class HudRadarScope {
                 double adx = m.aim().x - origin.x;
                 double ady = m.aim().y - origin.y;
                 double adz = m.aim().z - origin.z;
-                float aaz = Mth.clamp(HmdSymbology.wrap180(PpiFx.worldDirToPpiHeading(adx, adz) - ownHdg), -azHalf, azHalf);
-                float ael = Mth.clamp((float) Math.toDegrees(Math.atan2(ady, Math.hypot(adx, adz))), -elHalf, elHalf);
+                float aaz = Mth.clamp(HmdSymbology.wrap180(PpiFx.worldDirToPpiHeading(adx, adz) - displayAz), -azHalf, azHalf);
+                float ael = Mth.clamp((float) Math.toDegrees(Math.atan2(ady, Math.hypot(adx, adz))) - displayEl, -elHalf, elHalf);
                 int ax = azToX(L, aaz, azHalf);
                 int ay = elToY(L, ael, elHalf);
                 if (m.seekerActive()) HmdSymbology.line(g, px, py, ax, ay, col);
@@ -565,7 +550,7 @@ public final class HudRadarScope {
         }
 
         boolean selfWso = com.yourname.radaraddon.client.HeadTrackRenderer.activeFcrPos != null;
-        CrewLookHud.drawOnScope(g, font, L, ownHdg, azHalf, elHalf, alpha, selfWso);
+        CrewLookHud.drawOnScope(g, font, L, displayAz, azHalf, elHalf, alpha, selfWso);
 
         String src = !radarOn ? "OFF" : (doppler == 1 ? "HDN" : (doppler == 2 ? "MTI" : "PD"));
         if (radarOn && feed.lookDown) src = src + " LD";
@@ -688,6 +673,10 @@ public final class HudRadarScope {
         for (int i = L.hits.size() - 1; i >= 0; i--) {
             HudRadarHit h = L.hits.get(i);
             if (!h.contains(mx, my)) continue;
+            if ("RESET_SEARCH".equals(h.id())) {
+                resetSearch(radarPos);
+                return true;
+            }
             if (h.id().startsWith("MODE_")) {
                 String mode = h.id().substring(5);
                 float ang = feed != null ? feed.scrScanAngle : 0f;
@@ -836,6 +825,12 @@ public final class HudRadarScope {
             dragPos = radarPos;
             dragStartX = mx;
             dragStartY = my;
+            dragBaseAz = AirbornePpiGeom.scanAzCenter(feed, AirbornePpiGeom.ownHeadingDeg(mc.level, radarPos));
+            dragBaseEl = feed != null ? feed.scrScanEl : 0f;
+            if (feed != null && feed.scan != null && Float.isFinite(feed.scan.userElWorld))
+                dragBaseEl += AirbornePpiGeom.scanElCenter(feed) - feed.scan.userElWorld;
+            dragAzHalf = AirbornePpiGeom.scanAzHalf(feed);
+            dragElHalf = AirbornePpiGeom.scanElHalf(feed);
             return true;
         }
         return mx >= L.x && mx < L.x + L.w && my >= L.y && my < L.y + L.h;
@@ -857,14 +852,11 @@ public final class HudRadarScope {
         if (Math.abs(mx - dragStartX) < 4 && Math.abs(my - dragStartY) < 4) return;
         HudRadarLayout L = last;
         SensorFeedCache.AirborneFeed feed = SensorFeedCache.getAirborne(dragPos);
-        int half = azHalf(feed != null ? feed.mode : AirborneRadarBlockEntity.AirborneMode.TWS, feed);
-        float az = xToAz(L, mx, half);
-        int elHalf = elHalf(feed != null ? feed.mode : AirborneRadarBlockEntity.AirborneMode.TWS);
+        float az = xToAz(L, mx, dragAzHalf);
         float el = viewMode == 0
-                ? Mth.clamp(yToEl(L, my, elHalf), -25f, 25f)
+                ? Mth.clamp(dragBaseEl + yToEl(L, my, dragElHalf), -25f, 25f)
                 : (feed != null ? feed.scrScanEl : 0f);
-        float ownHdg = AirbornePpiGeom.ownHeadingDeg(mc.level, dragPos);
-        float world = HmdSymbology.wrap360(ownHdg + az);
+        float world = HmdSymbology.wrap360(dragBaseAz + az);
         long now = System.currentTimeMillis();
         boolean azMoved = Math.abs(HmdSymbology.wrap180(world - dragSentAz)) >= 1.5f;
         boolean elMoved = Math.abs(el - dragSentEl) >= 1f;
@@ -894,17 +886,12 @@ public final class HudRadarScope {
         SensorFeedCache.AirborneFeed feed = SensorFeedCache.getAirborne(radarPos);
         float az = feed != null && feed.scan != null ? feed.scan.userAzHalf : AirborneScanRaster.DEFAULT_AZ_HALF;
         float el = feed != null && feed.scan != null ? feed.scan.userElHalf : AirborneScanRaster.DEFAULT_EL_HALF;
-        if (azimuth) az = AirborneScanRaster.stepAzHalf(az, 0);
-        else el = AirborneScanRaster.stepElHalf(el, 0);
+        AirborneRadarProfile profile = AirborneRadarProfile.fromId(feed != null && feed.scan != null ? feed.scan.profileId : 0);
+        if (azimuth) az = AirborneContactStyle.cycleWithinProfile(az, AirborneScanRaster.stepAzHalf(az, 0),
+                AirborneScanRaster.AZ_HALF_MIN, profile.maxAzHalf);
+        else el = AirborneContactStyle.cycleWithinProfile(el, AirborneScanRaster.stepElHalf(el, 0),
+                AirborneScanRaster.EL_HALF_MIN, profile.maxElHalf);
         RadarAddonNetwork.INSTANCE.sendToServer(new SetAirborneModePacket(radarPos, "VOL", az, el, true));
-    }
-
-    /** 记忆点渐隐：包里的记忆龄 + 收包后过去的时间。刚照到 = 1。 */
-    private static float memoryFade(AirborneRadarTarget t, SensorFeedCache.AirborneFeed feed) {
-        double ageTicks = t.memoryAge() + Math.max(0L, System.currentTimeMillis() - feed.updatedAtMs) / 50.0;
-        if (ageTicks <= AirborneScanRaster.FRAME_TICKS_FULL * 0.5) return 1f;
-        double u = Mth.clamp(ageTicks / AirborneTrackFile.MEMORY_TICKS, 0.0, 1.0);
-        return (float) (1.0 - 0.75 * u);
     }
 
     /**
@@ -912,13 +899,16 @@ public final class HudRadarScope {
      * C 显示（方位×俯仰）画整框和波束格；B / V 显示只有方位，画两条边线和扫描线。
      */
     private static void drawRaster(GuiGraphics g, Font font, Minecraft mc, HudRadarLayout L,
-                                   SensorFeedCache.AirborneFeed feed, float ownHdg, int azHalf, int elHalf,
+                                   SensorFeedCache.AirborneFeed feed, float centerAz, float centerEl, int azHalf, int elHalf,
                                    float alpha) {
         var w = feed.scan;
-        float cAz = HmdSymbology.wrap180(w.volAzWorld - ownHdg);
-        // Server queries every 10 ticks; the sweep line is interpolated per frame so it moves continuously.
+        float cAz = HmdSymbology.wrap180(w.volAzWorld - centerAz);
+        // Use the same fit-specific dwell and interleaved search clock as the server.
         double tick = (mc.level != null ? mc.level.getGameTime() : 0L) + mc.getFrameTime();
-        float[] beam = AirborneScanRaster.beamAt(tick + w.stagger, w.volAzHalf, w.volElHalf);
+        int dwellTicks = AirborneRadarProfile.fromId(w.profileId).dwellTicks;
+        double beamTick = tick + w.stagger;
+        if (w.interleaved && !w.following) beamTick = AirborneScanSchedule.searchTick(beamTick, dwellTicks);
+        float[] beam = AirborneScanRaster.beamAt(beamTick, w.volAzHalf, w.volElHalf, dwellTicks);
         int bars = AirborneScanRaster.bars(w.volElHalf);
         int boxCol = HmdSymbology.withAlpha(w.following ? HmdSymbology.CUE : HmdSymbology.AMBER, alpha * 0.7f);
         int beamCol = HmdSymbology.withAlpha(HmdSymbology.PHOS, alpha * 0.85f);
@@ -926,15 +916,15 @@ public final class HudRadarScope {
         int x1 = azToX(L, cAz + w.volAzHalf, azHalf);
         int bx = azToX(L, cAz + beam[0], azHalf);
         if (viewMode == 0) {
-            int y0 = elToY(L, w.volElWorld + w.volElHalf, elHalf);
-            int y1 = elToY(L, w.volElWorld - w.volElHalf, elHalf);
+            int y0 = elToY(L, w.volElWorld - centerEl + w.volElHalf, elHalf);
+            int y1 = elToY(L, w.volElWorld - centerEl - w.volElHalf, elHalf);
             dashedH(g, x0, x1, y0, boxCol);
             dashedH(g, x0, x1, y1, boxCol);
             dashedV(g, x0, y0, y1, boxCol);
             dashedV(g, x1, y0, y1, boxCol);
             float barHalf = AirborneScanRaster.clampElHalf(w.volElHalf) / bars;
-            int by0 = elToY(L, w.volElWorld + beam[1] + barHalf, elHalf);
-            int by1 = elToY(L, w.volElWorld + beam[1] - barHalf, elHalf);
+            int by0 = elToY(L, w.volElWorld - centerEl + beam[1] + barHalf, elHalf);
+            int by1 = elToY(L, w.volElWorld - centerEl + beam[1] - barHalf, elHalf);
             g.fill(bx - 1, Math.min(by0, by1), bx + 2, Math.max(by0, by1) + 1, beamCol);
         } else {
             dashedV(g, x0, L.gy, L.gy + L.gh - 1, boxCol);
@@ -1094,7 +1084,7 @@ public final class HudRadarScope {
         List<AirborneRadarTarget> eligible = new ArrayList<>();
         if (feed.targets != null) {
             for (AirborneRadarTarget t : feed.targets) {
-                if (t.iffFriend() || t.shipId() == 0 || t.shipId() == locked) continue;
+                if (t.iffFriend() || t.shipId() == 0 || t.shipId() == locked || !AirborneContactView.selectable(t, feed)) continue;
                 eligible.add(t);
             }
         }
@@ -1104,14 +1094,14 @@ public final class HudRadarScope {
         }
         List<AirborneRadarTarget> ranked = new ArrayList<>();
         for (AirborneRadarTarget t : eligible) {
-            double dot = lookDot(mc, t, camPos, lookDir);
+            double dot = lookDot(mc, t, feed, camPos, lookDir);
             boolean held = cueIds.contains(t.shipId());
             float need = lone ? 0.0f : (held ? VIEW_KEEP_COS : VIEW_ENTER_COS);
             if (dot < need) continue;
             ranked.add(t);
         }
         ranked.sort(Comparator
-                .comparingDouble((AirborneRadarTarget t) -> -lookDot(mc, t, camPos, lookDir))
+                .comparingDouble((AirborneRadarTarget t) -> -lookDot(mc, t, feed, camPos, lookDir))
                 .thenComparingDouble(AirborneRadarTarget::distance));
         List<Long> next = new ArrayList<>();
         for (long id : cueIds) {
@@ -1147,13 +1137,14 @@ public final class HudRadarScope {
         RadarAddonNetwork.INSTANCE.sendToServer(new SetHudCuesPacket(radarPos, List.copyOf(cueIds)));
     }
 
-    /** 与服务端 AirborneRadarBlockEntity#getMaxCandidates 一致：AESA 8、机械 PD 4。 */
+    /** The hardware profile owns the cue limit: Sapfir 2, mechanical PD / N001 4, AESA 8. */
     private static int twsCueMax(SensorFeedCache.AirborneFeed feed) {
-        return feed != null && feed.aesa ? 8 : 4;
+        return AirborneRadarProfile.fromId(feed != null && feed.scan != null ? feed.scan.profileId : 0).candidates;
     }
 
-    private static double lookDot(Minecraft mc, AirborneRadarTarget t, Vec3 cam, Vec3 look) {
-        Vec3 pin = AirborneHmdHud.visorCenter(mc, t.shipId(), t.pos());
+    private static double lookDot(Minecraft mc, AirborneRadarTarget t, SensorFeedCache.AirborneFeed feed, Vec3 cam, Vec3 look) {
+        Vec3 pin = AirborneHmdHud.radarPin(mc, t, feed);
+        if (pin == null) return -1.0;
         Vec3 d = pin.subtract(cam);
         double len = d.length();
         if (len < 1e-6) return -1.0;
@@ -1176,7 +1167,9 @@ public final class HudRadarScope {
         for (AirborneRadarTarget t : feed.targets) {
             if (t.iffFriend() || t.shipId() == 0) continue;
             if (cuesOnly && t.shipId() != locked && !isCue(t.shipId())) continue;
-            Vec3 pin = AirborneHmdHud.visorPoint(mc, t.shipId(), t.pos());
+            if (!AirborneContactView.selectable(t, feed)) continue;
+            Vec3 pin = AirborneHmdHud.radarPin(mc, t, feed);
+            if (pin == null) continue;
             Vec3 d = pin.subtract(cam);
             double len = d.length();
             if (len < 1e-3) continue;
@@ -1436,6 +1429,65 @@ public final class HudRadarScope {
         RadarAddonNetwork.INSTANCE.sendToServer(new SetAirborneModePacket(radarPos, next.name(), ang, el, true));
     }
 
+    /** A visible escape from narrow/filtered views; the server resets its own scan settings. */
+    public static void resetSearch(BlockPos radarPos) {
+        if (radarPos == null) return;
+        setRange(radarPos, 8000);
+        viewMode = 1;
+        doppler = 0;
+        selectedShipId = 0L;
+        cueIds.clear();
+        lastSentCues.clear();
+        endDragScan();
+        SensorFeedCache.AirborneFeed feed = SensorFeedCache.getAirborne(radarPos);
+        if (feed != null) {
+            feed.mode = AirborneRadarBlockEntity.AirborneMode.TWS;
+            feed.scanAuto = true;
+        }
+        RadarAddonNetwork.INSTANCE.sendToServer(new SetAirborneModePacket(radarPos, "RESET_SEARCH", 0f, 0f, true));
+    }
+
+    /** Client-only diagnostics for developer commands; reports observations and display gates, never live target coordinates. */
+    public static String contactDiagnostic(BlockPos radarPos, long targetId) {
+        SensorFeedCache.AirborneFeed feed = SensorFeedCache.getAirborne(radarPos);
+        if (feed == null) return "airborne feed=missing";
+        Minecraft mc = Minecraft.getInstance();
+        float heading = AirbornePpiGeom.ownHeadingDeg(mc.level, radarPos);
+        float centerAz = AirbornePpiGeom.scanAzCenter(feed, heading);
+        float centerEl = AirbornePpiGeom.scanElCenter(feed);
+        String header = String.format(java.util.Locale.ROOT,
+                "airborne mode=%s rfReady=%s range=%.0f view=%d doppler=%d center=%.1f/%.1f half=%d/%d packetAge=%dms",
+                feed.mode, feed.scan != null && feed.scan.rfReady, AirbornePpiGeom.rangeMeters(feed),
+                viewMode, doppler, centerAz, centerEl, AirbornePpiGeom.scanAzHalf(feed),
+                AirbornePpiGeom.scanElHalf(feed), AirborneContactView.elapsed(feed, System.currentTimeMillis()));
+        if (feed.targets != null) for (AirborneRadarTarget target : feed.targets) {
+            if (target.shipId() != targetId) continue;
+            Vec3 p = AirborneContactView.position(target, feed);
+            Vec3 origin = feed.radarPos != null ? feed.radarPos : Vec3.ZERO;
+            if (p == null) return header + " target=" + targetId + " observation=invalid";
+            Vec3 d = p.subtract(origin);
+            float az = HmdSymbology.wrap180(PpiFx.worldDirToPpiHeading(d.x, d.z) - centerAz);
+            float el = (float) Math.toDegrees(Math.atan2(d.y, Math.hypot(d.x, d.z))) - centerEl;
+            double vc = AirborneHmdHud.closingMs(origin,
+                    com.yourname.radaraddon.client.display.AirborneScopeMarks.ownVel(mc.level, radarPos), p, target.vel());
+            boolean eo = AirborneContactView.eo(target, feed);
+            String gate = !feed.powered ? "power" : target.shipId() == 0L && !target.iffFriend() ? "snow"
+                    : AirborneContactView.opacity(target, feed, System.currentTimeMillis()) <= 0.01f ? "expired"
+                    : target.distance() > AirbornePpiGeom.rangeMeters(feed) + 50 ? "range"
+                    : feed.mode == AirborneRadarBlockEntity.AirborneMode.STT && feed.primaryLockedId != 0L
+                            && target.shipId() != feed.primaryLockedId ? "stt-secondary"
+                    : !eo && doppler == 1 && vc <= 0 ? "receding"
+                    : !eo && doppler == 2 && Math.abs(vc) <= AamSeekerLogic.NOTCH_CLOSING_MAX * 20.0 ? "velocity"
+                    : !eo && viewMode == 1 && target.distance() < CombatRangeConfig.SEARCH_MIN_EFFECTIVE ? "minimum-range"
+                    : Math.abs(az) > AirbornePpiGeom.scanAzHalf(feed) + 2 ? "azimuth"
+                    : !eo && viewMode == 0 && Math.abs(el) > AirbornePpiGeom.scanElHalf(feed) + 2 ? "elevation" : "shown";
+            return header + String.format(java.util.Locale.ROOT,
+                    " target=%d feed=yes state=%d age=%d q=%.3f jam=%s rel=%.1f/%.1f vc=%.1f gate=%s",
+                    targetId, target.trackState(), target.memoryAge(), target.quality(), target.jammed(), az, el, vc, gate);
+        }
+        return header + " target=" + targetId + " feed=no";
+    }
+
     public static void cycleRange(BlockPos radarPos) {
         int next = hudRangeM >= 7000 ? 2000 : (hudRangeM >= 3000 ? 8000 : 4000);
         setRange(radarPos, next);
@@ -1557,15 +1609,7 @@ public final class HudRadarScope {
     }
 
     private static int azHalf(AirborneRadarBlockEntity.AirborneMode mode, SensorFeedCache.AirborneFeed feed) {
-        if (mode == AirborneRadarBlockEntity.AirborneMode.STT) return 15;
-        if (mode == AirborneRadarBlockEntity.AirborneMode.SCR) return 20;
-        return AZ_HALF_TWS;
-    }
-
-    private static int elHalf(AirborneRadarBlockEntity.AirborneMode mode) {
-        if (mode == AirborneRadarBlockEntity.AirborneMode.STT) return 15;
-        if (mode == AirborneRadarBlockEntity.AirborneMode.SCR) return 10;
-        return EL_HALF_TWS;
+        return AirbornePpiGeom.scanAzHalf(feed);
     }
 
     private static float sweepAzimuth(SensorFeedCache.AirborneFeed feed, float ownHdg, int azHalf) {

@@ -196,6 +196,8 @@ public final class SensorFeedCache {
         public com.yourname.radaraddon.ew.EwPodSnap ew = com.yourname.radaraddon.ew.EwPodSnap.EMPTY;
         public long generation;
         public long updatedAtMs;
+        /** Only radar/FCR target-list packets renew observations; ESM/status updates do not. */
+        public long observationUpdatedAtMs;
         /** 机载雷达数据包写入。火控包不算，避免雷达面板误绑到火控画面。 */
         public boolean fromRadar;
 
@@ -448,6 +450,7 @@ public final class SensorFeedCache {
         f.fromRadar = true;
         f.generation++;
         f.updatedAtMs = System.currentTimeMillis();
+        f.observationUpdatedAtMs = f.updatedAtMs;
     }
 
     /** 最近几秒内真正的机载雷达包。面板坐标和方块坐标不一致时，用它把画面接上。 */
@@ -493,6 +496,7 @@ public final class SensorFeedCache {
         f.ew = pkt.ew != null ? pkt.ew : com.yourname.radaraddon.ew.EwPodSnap.EMPTY;
         f.generation++;
         f.updatedAtMs = System.currentTimeMillis();
+        f.observationUpdatedAtMs = f.updatedAtMs;
     }
 
     public static void putAirborneEsm(com.yourname.radaraddon.network.AirborneEsmPlotPacket pkt) {

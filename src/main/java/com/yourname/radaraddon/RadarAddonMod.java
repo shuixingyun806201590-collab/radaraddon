@@ -53,6 +53,8 @@ import com.yourname.radaraddon.block.TorpedoNetBlock;
 import com.yourname.radaraddon.block.CannonScopeBlock;
 import com.yourname.radaraddon.block.PeriscopeBlock;
 import com.yourname.radaraddon.block.AesaArrayBlock;
+import com.yourname.radaraddon.block.Sapfir23Block;
+import com.yourname.radaraddon.block.N001Block;
 import com.yourname.radaraddon.block.RadarAntennaBlock;
 import com.yourname.radaraddon.block.RadarFeedBlock;
 import com.yourname.radaraddon.block.RouteBoardBlock;
@@ -105,6 +107,8 @@ import com.yourname.radaraddon.block.entity.MissileWarningBlockEntity;
 import com.yourname.radaraddon.block.entity.CannonScopeBlockEntity;
 import com.yourname.radaraddon.block.entity.PeriscopeBlockEntity;
 import com.yourname.radaraddon.block.entity.AesaArrayBlockEntity;
+import com.yourname.radaraddon.block.entity.Sapfir23BlockEntity;
+import com.yourname.radaraddon.block.entity.N001BlockEntity;
 import com.yourname.radaraddon.block.entity.RadarAntennaBlockEntity;
 import com.yourname.radaraddon.block.entity.RunwayBlockEntity;
 import com.yourname.radaraddon.block.entity.SearchRadarBlockEntity;
@@ -1527,6 +1531,36 @@ public class RadarAddonMod {
       "aesa_array",
       () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(
                AesaArrayBlockEntity::new, new Block[]{(Block)AESA_ARRAY_BLOCK.get()}
+            )
+            .build(null)
+   );
+   public static final RegistryObject<Block> SAPFIR_23_BLOCK = BLOCKS.register(
+      "sapfir_23",
+      () -> new Sapfir23Block(Properties.of().mapColor(MapColor.COLOR_GREEN).strength(2.5F).sound(SoundType.METAL)
+            .noOcclusion().requiresCorrectToolForDrops())
+   );
+   public static final RegistryObject<Item> SAPFIR_23_ITEM = ITEMS.register(
+      "sapfir_23", () -> new com.yourname.radaraddon.item.Sapfir23BlockItem((Block)SAPFIR_23_BLOCK.get(), new net.minecraft.world.item.Item.Properties())
+   );
+   public static final RegistryObject<BlockEntityType<Sapfir23BlockEntity>> SAPFIR_23_ENTITY = BLOCK_ENTITIES.register(
+      "sapfir_23",
+      () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(
+               Sapfir23BlockEntity::new, new Block[]{(Block)SAPFIR_23_BLOCK.get()}
+            )
+            .build(null)
+   );
+   public static final RegistryObject<Block> N001_BLOCK = BLOCKS.register(
+      "n001",
+      () -> new N001Block(Properties.of().mapColor(MapColor.COLOR_GREEN).strength(2.5F).sound(SoundType.METAL)
+            .noOcclusion().requiresCorrectToolForDrops())
+   );
+   public static final RegistryObject<Item> N001_ITEM = ITEMS.register(
+      "n001", () -> new com.yourname.radaraddon.item.N001BlockItem((Block)N001_BLOCK.get(), new net.minecraft.world.item.Item.Properties())
+   );
+   public static final RegistryObject<BlockEntityType<N001BlockEntity>> N001_ENTITY = BLOCK_ENTITIES.register(
+      "n001",
+      () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(
+               N001BlockEntity::new, new Block[]{(Block)N001_BLOCK.get()}
             )
             .build(null)
    );

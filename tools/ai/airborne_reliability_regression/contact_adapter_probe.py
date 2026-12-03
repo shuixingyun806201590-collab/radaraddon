@@ -1,0 +1,202 @@
+#!/usr/bin/env python3
+"""Compile the real contact adapter/window geometry against small Minecraft boundary stubs.
+
+Targets the ESM timestamp regression and mixed-TWS/STT display-window contracts.
+This does not test Minecraft rendering or Forge event registration.
+"""
+from pathlib import Path
+import argparse
+import tempfile
+
+from track_probe import compile_probe, run
+
+STUBS = {
+    "org/jetbrains/annotations/Nullable.java": """
+package org.jetbrains.annotations; public @interface Nullable {}
+""",
+    "net/minecraft/core/BlockPos.java": """
+package net.minecraft.core; public record BlockPos(int x,int y,int z){}
+""",
+    "net/minecraft/world/level/Level.java": """
+package net.minecraft.world.level; public class Level {}
+""",
+    "net/minecraft/world/phys/Vec3.java": """
+package net.minecraft.world.phys;
+public class Vec3 {public static final Vec3 ZERO=new Vec3(0,0,0);public final double x,y,z;
+ public Vec3(double x,double y,double z){this.x=x;this.y=y;this.z=z;}
+ public Vec3 add(Vec3 v){return new Vec3(x+v.x,y+v.y,z+v.z);}
+ public Vec3 scale(double s){return new Vec3(x*s,y*s,z*s);}}
+""",
+    "net/minecraft/client/player/LocalPlayer.java": """
+package net.minecraft.client.player; public class LocalPlayer {public float getYRot(){return 0;}}
+""",
+    "net/minecraft/client/Minecraft.java": """
+package net.minecraft.client; import net.minecraft.client.player.LocalPlayer;
+public class Minecraft {public LocalPlayer player; public static Minecraft getInstance(){return new Minecraft();}}
+""",
+    "com/yourname/radaraddon/vs2/VS2ReflectionHelper.java": """
+package com.yourname.radaraddon.vs2;
+import net.minecraft.core.BlockPos;import net.minecraft.world.level.Level;import net.minecraft.world.phys.Vec3;
+public class VS2ReflectionHelper {
+ public static boolean isVS2Present(){return false;}
+ public static Object getShipManagingPos(Level l,BlockPos p){throw new AssertionError("target world lookup");}
+ public static Vec3 getShipForward(Object s){throw new AssertionError("target world lookup");}}
+""",
+    "com/yourname/radaraddon/client/display/PpiFx.java": """
+package com.yourname.radaraddon.client.display;
+public class PpiFx {public static float wrapDeg(float a){return (a%360+360)%360;}
+ public static float worldDirToPpiHeading(double x,double z){return wrapDeg((float)Math.toDegrees(Math.atan2(z,x)));}
+ public static float playerYawToPpiHeading(float yaw){return yaw+90;}}
+""",
+    "com/yourname/radaraddon/block/entity/AirborneRadarBlockEntity.java": """
+package com.yourname.radaraddon.block.entity;
+public class AirborneRadarBlockEntity {public enum AirborneMode{TWS,SCR,STT,HMS}}
+""",
+    "com/yourname/radaraddon/block/entity/AirborneRadarTarget.java": """
+package com.yourname.radaraddon.block.entity;import net.minecraft.world.phys.Vec3;
+public record AirborneRadarTarget(long shipId,Vec3 pos,Vec3 vel,double distance,boolean jammed,
+ boolean iffFriend,int memoryAge,float quality,int trackState){}
+""",
+    "com/yourname/radaraddon/network/AirborneScanWire.java": """
+package com.yourname.radaraddon.network;
+public class AirborneScanWire {public float volAzWorld=Float.NaN,volElWorld,volAzHalf=60,volElHalf=20;
+ public float userAzWorld=Float.NaN,userElWorld,userAzHalf=60,userElHalf=20;
+ public boolean interleaved,following,rfReady=true;public long eoLockId;public int profileId=2;}
+""",
+    "com/yourname/radaraddon/client/display/SensorFeedCache.java": """
+package com.yourname.radaraddon.client.display;
+import java.util.*;import net.minecraft.world.phys.Vec3;
+import com.yourname.radaraddon.block.entity.*;import com.yourname.radaraddon.network.AirborneScanWire;
+public class SensorFeedCache {public static class AirborneFeed {
+ public long updatedAtMs,observationUpdatedAtMs,primaryLockedId;public boolean powered=true,aesa=true,fromRadar;
+ public AirborneScanWire scan=new AirborneScanWire();public double antennaAngle,targetDistance,displayRange=8000;
+ public float scrScanAngle,scrScanEl;public Vec3 radarPos=Vec3.ZERO,targetPos;
+ public AirborneRadarBlockEntity.AirborneMode mode=AirborneRadarBlockEntity.AirborneMode.TWS;
+ public List<AirborneRadarTarget> targets=new ArrayList<>();}}
+""",
+}
+
+HARNESS = r"""
+import java.util.*;
+import com.yourname.radaraddon.client.display.*;
+import com.yourname.radaraddon.block.entity.*;
+import net.minecraft.world.phys.Vec3;
+public class ContactAdapterProbe {
+ private static int checks;
+ private static void check(boolean b,String n){checks++;if(!b)throw new AssertionError(n);}
+ private static void near(double a,double b,String n){check(Math.abs(a-b)<1e-6,n);}
+ public static void main(String[] args){
+  SensorFeedCache.AirborneFeed f=new SensorFeedCache.AirborneFeed();
+  f.fromRadar=true;
+  f.updatedAtMs=10000;f.observationUpdatedAtMs=1000;
+  near(AirborneContactView.elapsed(f,10000),9000,"unrelated fresh ESM packet does not renew RF observation");
+  AirborneRadarTarget target=new AirborneRadarTarget(7,new Vec3(100,20,50),new Vec3(40,0,0),120,false,false,0,1,0);
+  near(AirborneContactView.opacity(target,f,10000),0,"stale observation fades despite recent ESM timestamp");
+  near(AirborneContactView.position(target,f,10000).x,114,"old contact never moves beyond capped interpolation");
+  target=new AirborneRadarTarget(7,new Vec3(100,20,50),new Vec3(40,0,0),120,true,false,80,.4f,3);
+  near(AirborneContactView.position(target,f,10000).x,100,"frozen RF adapter ignores velocity");
+  check(AirborneContactView.degraded(target,f),"jammed enemy has degraded marker");
+  check(AirborneContactView.label(target,f).equals("LOST"),"frozen adapter labels lost");
+  f.scan.eoLockId=7;
+  check(!AirborneContactView.degraded(target,f),"EO keeps its independent presentation rules");
+  near(AirborneContactView.opacity(target,f,10000),1,"EO is not faded by the RF memory timer");
+  f.scan.eoLockId=0;
+  f.scan.interleaved=true;f.scan.userAzWorld=100;f.scan.userElWorld=32;
+  f.scan.userAzHalf=60;f.scan.userElHalf=20;
+  f.scan.volAzWorld=110;f.scan.volElWorld=42;f.scan.volAzHalf=15;f.scan.volElHalf=10;
+  f.scan.following=true;
+  near(AirbornePpiGeom.scanAzCenter(f,0),100,"mixed track dwell keeps broad search azimuth center");
+  near(AirbornePpiGeom.scanElCenter(f),32,"mixed track dwell keeps broad search world elevation");
+  near(AirbornePpiGeom.scanAzHalf(f),60,"mixed track dwell does not shrink display width");
+  near(AirbornePpiGeom.scanElHalf(f),20,"mixed track dwell does not shrink display height");
+  f.scan.following=false;f.scan.volAzWorld=100;f.scan.volElWorld=32;
+  near(AirbornePpiGeom.scanAzCenter(f,0),100,"search/track dwell switch does not jump display");
+  f.scan.interleaved=false;f.scan.volAzWorld=110;f.scan.volElWorld=42;
+  near(AirbornePpiGeom.scanAzCenter(f,0),110,"nonmixed window follows effective server scan center");
+  near(AirbornePpiGeom.scanElCenter(f),42,"climbing aircraft keeps world scan elevation");
+  near(AirbornePpiGeom.scanAzHalf(f),15,"nonmixed actual scan width");
+  f.scan.volAzWorld=Float.NaN;f.mode=AirborneRadarBlockEntity.AirborneMode.STT;
+  near(AirbornePpiGeom.rangeMeters(f),8000,"actual STT geometry without lock retains selected range");
+  f.primaryLockedId=7;f.targets=List.of(new AirborneRadarTarget(7,new Vec3(0,100,100),Vec3.ZERO,1500,false,false,0,1,0));
+  f.antennaAngle=0;
+  near(AirbornePpiGeom.scanAzCenter(f,0),90,"STT display follows observation rather than antenna boresight");
+  near(AirbornePpiGeom.scanElCenter(f),45,"STT display elevation follows observation");
+  near(AirbornePpiGeom.rangeMeters(f),3000,"existing STT acquired-target zoom retained");
+  near(AirbornePpiGeom.scanAzHalf(f),15,"STT locked narrow window retained");
+  check(!AirbornePpiGeom.inPpiView(f,8,0,100,0),"STT retained secondary is neither painted nor selectable");
+  check(AirbornePpiGeom.inPpiView(f,7,0,100,0),"STT primary remains in shared display/pick view");
+  f.mode=AirborneRadarBlockEntity.AirborneMode.TWS;f.scan.volAzWorld=0;f.scan.volAzHalf=10;
+  check(AirbornePpiGeom.inPpiView(f,8,100,10,0),"steered narrow fan keeps a target near its center");
+  check(!AirbornePpiGeom.inPpiView(f,8,100,30,0),"unpainted retained sector target cannot be selected");
+  check(!AirbornePpiGeom.inPpiView(f,8,9000,0,0),"range clipping shared by painting and picking");
+  f.scan.volAzWorld=90;
+  check(AirbornePpiGeom.inPpiSector(f,0,100,0),"clutter and target sector follows steered scan");
+  check(!AirbornePpiGeom.inPpiSector(f,100,0,0),"old nose sector does not leak clutter outside steered fan");
+  int[] fanOrigin=AirbornePpiGeom.ppiOrigin(512,true);
+  check(fanOrigin[0]==256 && fanOrigin[1]==482 && fanOrigin[2]==451,"wall AESA uses exact painter origin and radius");
+  float[] fanUv=AirbornePpiGeom.ppiUv(4000,0,0,8000,512,true);
+  near(fanUv[0],.5,"nose-axis target stays horizontally centered");
+  near(fanUv[1],257.0/512,"half-range wall AESA pick is at the drawn point");
+  float[] circleUv=AirbornePpiGeom.ppiUv(4000,0,0,8000,512,false);
+  near(circleUv[1],136.0/512,"mechanical PPI uses its own centered circle radius");
+  check(Math.abs(circleUv[1]-fanUv[1])>.2,"AESA cannot reuse the old circle pick projection");
+  f.fromRadar=false;f.scan.profileId=0;
+  check(AirborneContactView.status(f).equals("WSO DATA"),"remote WSO feed is not mislabeled as disconnected RF hardware");
+  f.powered=false;
+  check(AirborneContactView.status(f).equals("WSO OFF"),"WSO off state stays explicit");
+  // Production legacy aesa means a fixed nose-array mounting path, also used by Sapfir and N001.
+  // Hardware identity/candidate/dwell rules come from profileId, independently of this layout flag.
+  f.fromRadar=true;f.powered=true;f.aesa=true;f.primaryLockedId=0;
+  f.scan.profileId=4;f.scan.volAzWorld=115;f.scan.volElWorld=35;f.scan.volAzHalf=60;f.scan.volElHalf=25;
+  check(AirborneContactView.status(f).equals("N001 倒卡雷达 SEARCH"),"N001 model is shown through the actual status adapter");
+  near(AirbornePpiGeom.scanElHalf(f),25,"N001 final elevation setting survives the display adapter");
+  near(AirbornePpiGeom.scanElCenter(f),35,"N001 pitched scan window stays centered on the real scan axis");
+  double forwardX=3000*Math.cos(Math.toRadians(115)),forwardZ=3000*Math.sin(Math.toRadians(115));
+  float[] n001Uv=AirbornePpiGeom.ppiUv(forwardX,forwardZ,115,8000,512,f.aesa);
+  near(n001Uv[0],.5,"actual N001 fixed-nose layout centers a forward observation");
+  near(n001Uv[1],313.0/512,"actual N001 uses the painter's front-fan origin/radius");
+  check(AirbornePpiGeom.inPpiView(f,7,forwardX,forwardZ,115),"N001 forward target remains inside the actual fan");
+  check(!AirbornePpiGeom.inPpiView(f,7,3000,0,115),"N001 fixed-nose fan clips a retained out-of-sector target");
+  for(int fixedProfile:new int[]{2,3,4}){
+   f.scan.profileId=fixedProfile;
+   float[] fixedUv=AirbornePpiGeom.ppiUv(forwardX,forwardZ,115,8000,512,f.aesa);
+   near(fixedUv[0],n001Uv[0],"fixed nose radar model changes do not jump the target horizontally");
+   near(fixedUv[1],n001Uv[1],"fixed nose radar model changes do not jump the target vertically");
+  }
+  f.scan.profileId=4;
+  check(AirborneContactView.status(f).startsWith("N001 倒卡雷达"),"legacy aesa layout flag does not mislabel N001 as AESA");
+  f.scan.profileId=1;f.aesa=false;
+  float[] pdUv=AirbornePpiGeom.ppiUv(forwardX,forwardZ,115,8000,512,f.aesa);
+  near(pdUv[1],166.0/512,"ordinary antenna PD retains the separate false-flag circular layout");
+  check(Math.abs(pdUv[1]-n001Uv[1])>.2,"different antenna mounting layouts are not silently conflated");
+  System.out.println("PASS "+checks+" contact adapter/window assertions (Minecraft boundary stubs)");
+ }
+}
+"""
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[3])
+    args = parser.parse_args()
+    source = args.root / "src/main/java/com/yourname/radaraddon"
+    with tempfile.TemporaryDirectory(prefix="airborne-adapter-probe-") as tmp:
+        work = Path(tmp)
+        stubs = []
+        for name, text in STUBS.items():
+            path = work / "stubs" / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8")
+            stubs.append(path)
+        output = compile_probe(work, stubs + [
+            source / "radar/AirborneTrackSlot.java", source / "radar/AirborneTrackFile.java",
+            source / "radar/AirborneTrackQuality.java", source / "radar/AirborneRadarProfile.java",
+            source / "client/display/AirborneContactStyle.java",
+            source / "client/display/AirborneContactView.java",
+            source / "client/display/AirbornePpiGeom.java",
+        ], {"ContactAdapterProbe": HARNESS})
+        print(run(["java", "-cp", str(output), "ContactAdapterProbe"]).stdout.strip())
+
+
+if __name__ == "__main__":
+    main()

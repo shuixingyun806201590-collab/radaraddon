@@ -1,0 +1,52 @@
+import groovy.json.JsonSlurper
+
+// The feature branch must not produce a runnable jar without the approved art.
+// Geometry and texture are supplied by art/n001/v1.0; no substitute is generated.
+tasks.register('verifyN001Assets') {
+    def assets = file('src/main/resources/assets/radaraddon')
+    def required = [
+                'models/meshes/n001.bbmodel',
+                'models/meshes/n001.import.json',
+                'textures/block/n001.png',
+                'blockstates/n001.json',
+                'models/block/n001.json',
+                'models/item/n001.json'
+    ]
+    inputs.files(required.collect { new File(assets, it) })
+    doLast {
+        def missing = required.findAll { !new File(assets, it).isFile() }
+        if (!missing.isEmpty()) {
+            throw new GradleException('N001 V1.0 art is incomplete: ' + missing.join(', ') +
+                    '. Import the approved model and texture before building this feature; do not substitute placeholder art.')
+        }
+        def json = new JsonSlurper()
+        def modelFile = new File(assets, 'models/meshes/n001.bbmodel')
+        def textureFile = new File(assets, 'textures/block/n001.png')
+        def geometry = json.parse(modelFile, 'UTF-8')
+        def receipt = json.parse(new File(assets, 'models/meshes/n001.import.json'), 'UTF-8')
+        def sha256 = { File f -> java.security.MessageDigest.getInstance('SHA-256').digest(f.bytes).encodeHex().toString() }
+        if (receipt.revision != 'V1.0' || receipt.mesh_count != 78 || receipt.visible_triangles != 1552 ||
+                receipt.source_sha256 != '4fe9658fa4bed4a9530518287a6cf4b9945425afc3ebbb30359f76cc58986708' ||
+                receipt.texture_sha256 != 'bbe7a37b646fbc7ca7ecbd6f83f1727c22a388bf42f2f192deff24e3cc835443' ||
+                sha256(modelFile) != receipt.runtime_model_sha256 || sha256(textureFile) != receipt.texture_sha256) {
+            throw new GradleException('N001 V1.0 asset provenance mismatch. Run tools/ai/import_n001_art.py --check.')
+        }
+        if (geometry.meta.model_format != 'free' || geometry.elements.size() != 78 ||
+                !geometry.elements.every { it.type == 'mesh' && it.faces.values().every { face -> face.vertices.size() == 4 } } ||
+                !geometry.textures.every { it.name == 'radaraddon:textures/block/n001.png' && it.uv_width == 256 && it.uv_height == 256 }) {
+            throw new GradleException('N001 must preserve the approved free meshes and 256-pixel atlas binding.')
+        }
+        def texture = javax.imageio.ImageIO.read(textureFile)
+        if (texture == null || texture.width != 256 || texture.height != 256) {
+            throw new GradleException('N001 texture must be the approved 256x256 atlas.')
+        }
+        ['blockstates/n001.json', 'models/block/n001.json', 'models/item/n001.json'].each {
+            json.parse(new File(assets, it), 'UTF-8')
+        }
+        logger.lifecycle('N001 V1.0 assets verified: 78 meshes, 1552 visible triangles, {}x{} atlas', texture.width, texture.height)
+    }
+}
+
+tasks.named('processResources').configure {
+    dependsOn tasks.named('verifyN001Assets')
+}
