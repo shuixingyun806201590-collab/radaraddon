@@ -45,7 +45,7 @@ if __name__=='__main__':
     output=ROOT/'build/weather-tests';output.mkdir(parents=True,exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='weather-field-') as tmp:
         tmp=Path(tmp);probe=tmp/'WeatherProbe.java';probe.write_text(JAVA,encoding='utf8')
-        sources=list((ROOT/'src/main/java/com/yourname/radaraddon/weather').glob('*.java'))
+        sources=[p for p in (ROOT/'src/main/java/com/yourname/radaraddon/weather').glob('*.java') if p.name not in {'WeatherConfig.java','RegionalWeatherAccess.java'}]
         result=subprocess.run([shutil.which('javac'),'-encoding','UTF-8','-d',str(tmp),*[str(p) for p in sources],str(probe)],text=True,capture_output=True)
         assert result.returncode==0,result.stderr
         result=subprocess.run([shutil.which('java'),'-cp',str(tmp),'WeatherProbe',str(output)],text=True,capture_output=True)

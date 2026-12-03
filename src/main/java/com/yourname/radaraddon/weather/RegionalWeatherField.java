@@ -7,6 +7,8 @@ public final class RegionalWeatherField {
         double x = Math.max(0, Math.min(1, (value - lo) / (hi - lo)));
         return x * x * (3 - 2 * x);
     }
+    /** Rain forms within the cloud body, including mountain snow and flight through a storm. */
+    public static double precipitationTop(WeatherSample weather){return weather.cloudBase+600+weather.storm*1800;}
     public static void sample(long ticks, double partialTick, double x, double z, WeatherSample out) {
         double px = WeatherMotion.phaseX(ticks, partialTick, x, 96000);
         double pz = WeatherMotion.phaseZ(ticks, partialTick, z, 96000);

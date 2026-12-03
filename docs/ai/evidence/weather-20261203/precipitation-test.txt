@@ -1,0 +1,1 @@
+PASS 1711 precipitation checks; strict 64-column/tick bound including high speed and teleport; wet fixture=-494802,-247838

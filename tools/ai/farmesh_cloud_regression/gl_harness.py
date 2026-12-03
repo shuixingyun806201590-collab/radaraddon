@@ -260,4 +260,4 @@ def read_shader(path, stack=()):
         raise ValueError(f"Cyclic GLSL include: {path}")
     source = path.read_text()
     pattern = re.compile(r'^\s*#include\s+"([^"]+)"\s*$', re.MULTILINE)
-    return pattern.sub(lambda m: read_shader(path.parent / m.group(1), (*stack, path)), source)
+    return pattern.sub(lambda m: read_shader((path.parent.parent / "include/cloud_prefix.glsl" if m.group(1)=="shared/cloud_prefix.glsl" else path.parent / m.group(1)), (*stack, path)), source)

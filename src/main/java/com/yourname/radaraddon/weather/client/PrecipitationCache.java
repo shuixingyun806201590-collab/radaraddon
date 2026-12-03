@@ -1,0 +1,67 @@
+package com.yourname.radaraddon.weather.client;
+
+import com.yourname.radaraddon.weather.*;
+import java.nio.FloatBuffer;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.levelgen.Heightmap;
+import org.lwjgl.BufferUtils;
+
+/** 64 column reads/tick maximum; no world lookups in the draw. Cached points exactly match GPU columns. */
+public final class PrecipitationCache {
+ private final int[] cellX=new int[256],cellZ=new int[256];
+ private final boolean[] valid=new boolean[256];
+ private final float[] data=new float[1024];
+ private final WeatherSample sample=new WeatherSample();
+ private final BlockPos.MutableBlockPos pos=new BlockPos.MutableBlockPos();
+ private final FloatBuffer upload=BufferUtils.createFloatBuffer(1024);
+ private static final int[] ORDER=new int[256];
+ static{Integer[] values=new Integer[256];for(int i=0;i<256;i++)values[i]=i;
+  java.util.Arrays.sort(values,java.util.Comparator.comparingInt(i->{int x=i%16-8,z=i/16-8;return x*x+z*z;}));
+  for(int i=0;i<256;i++)ORDER[i]=values[i];}
+ private ClientLevel world;
+ private long tick=Long.MIN_VALUE;
+ private int remaining,refresh,originX,originZ,revision;
+ private boolean wet;
+ public int originX(){return originX;}public int originZ(){return originZ;}public int revision(){return revision;}public boolean wet(){return wet;}
+ public void clear(){java.util.Arrays.fill(valid,false);java.util.Arrays.fill(data,0);world=null;tick=Long.MIN_VALUE;revision++;wet=false;}
+ public void update(ClientLevel level,double x,double y,double z){
+  if(world!=level){clear();world=level;}
+  if(tick!=level.getGameTime()){tick=level.getGameTime();remaining=64;}
+  originX=Math.floorDiv((int)Math.floor(x),4)-8;originZ=Math.floorDiv((int)Math.floor(z),4)-8;
+  boolean changed=false;
+  for(int ordered:ORDER){int cx=originX+ordered%16,cz=originZ+ordered/16,slot=PrecipitationLayout.slot(cx,cz);
+   if(!valid[slot]||cellX[slot]!=cx||cellZ[slot]!=cz){
+    if(remaining>0){read(level,cx,cz,slot,y);remaining--;}
+    else {valid[slot]=false;data[slot*4+1]=0;}
+    changed=true;
+   }
+  }
+  // Once the new footprint is filled, rotate through old roof/biome samples without exceeding the same budget.
+  int refreshes=Math.min(16,remaining);
+  for(int i=0;i<refreshes;i++){int local=refresh++&255,cx=originX+local%16,cz=originZ+local/16;
+   read(level,cx,cz,PrecipitationLayout.slot(cx,cz),y);remaining--;changed=true;}
+  wet=false;for(int i=0;i<256;i++)if(Math.abs(data[i*4+1])>.01){wet=true;break;}
+  if(changed)revision++;
+ }
+ private void read(ClientLevel level,int cx,int cz,int slot,double eyeY){
+  double x=PrecipitationLayout.x(cx,cz),z=PrecipitationLayout.z(cx,cz);int bx=(int)Math.floor(x),bz=(int)Math.floor(z);
+  RegionalWeatherField.sample(level.getGameTime(),0,x,z,sample);
+  var chunk=RegionalWeatherAccess.loaded(level,bx,bz);
+  int roof=level.getMinBuildHeight();float amount=(float)sample.rain;
+  if(chunk!=null){roof=chunk.getHeight(Heightmap.Types.MOTION_BLOCKING,bx&15,bz&15)+1;
+   pos.set(bx,Math.max(roof,(int)Math.floor(eyeY)),bz);
+   var type=chunk.getNoiseBiome(bx>>2,pos.getY()>>2,bz>>2).value().getPrecipitationAt(pos);
+   if(type==Biome.Precipitation.NONE)amount=0;else if(type==Biome.Precipitation.SNOW)amount=-amount;
+  }
+  cellX[slot]=cx;cellZ[slot]=cz;valid[slot]=true;int at=slot*4;
+  data[at]=roof;data[at+1]=amount;data[at+2]=(float)RegionalWeatherField.precipitationTop(sample);data[at+3]=(float)sample.storm;
+ }
+ public FloatBuffer upload(){upload.clear();upload.put(data);upload.flip();return upload;}
+ public float soundGain(double x,double y,double z){
+  int cx=Math.floorDiv((int)Math.floor(x),4),cz=Math.floorDiv((int)Math.floor(z),4),slot=PrecipitationLayout.slot(cx,cz);
+  if(!valid[slot]||cellX[slot]!=cx||cellZ[slot]!=cz||y>data[slot*4+2])return 0;
+  return Math.max(0,data[slot*4+1])*(y<data[slot*4] ? .22f : .7f);
+ }
+}

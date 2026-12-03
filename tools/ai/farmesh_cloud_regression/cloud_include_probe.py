@@ -133,6 +133,8 @@ def main():
         resource_root = work / "resources"
         cloud_root = resource_root / "shaders/cloud"
         shutil.copytree(ROOT / "src/main/resources/assets/radaraddon/shaders/cloud", cloud_root)
+        (resource_root / "shaders/include").mkdir(parents=True)
+        shutil.copy2(ROOT / "src/main/resources/assets/radaraddon/shaders/include/cloud_prefix.glsl",resource_root / "shaders/include/cloud_prefix.glsl")
         (cloud_root / "cycle_a.glsl").write_text('#include "cycle_b.glsl"\n')
         (cloud_root / "cycle_b.glsl").write_text('#include "cycle_a.glsl"\n')
         classes = work / "classes"

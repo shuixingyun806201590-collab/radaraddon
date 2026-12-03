@@ -1,0 +1,11 @@
+{
+  "scope": "actual compile dependency Forge 47.2.0 tickChunk bytecode; five paired weather redirects have exactly one target each; not a runtime Mixin application proof",
+  "targets": {
+    "isRaining": 1,
+    "isThundering": 1,
+    "isRainingAt": 1,
+    "shouldSnow": 1,
+    "getPrecipitationAt": 1
+  },
+  "passed": true
+}

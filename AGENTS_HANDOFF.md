@@ -4,7 +4,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
-- 区域天气 / Codex：独占 radar-claude-1202，feat/regional-weather-20261203；占用cloud/weather/*/核爆云交互/后续降水；透明前缀9ea1bd6ba，核爆扰动与独立协议v1本地编译/专项过，实机待验。全目标与阶段见[天气卡](docs/ai/tasks/2026-12-03-regional-weather.md)；未部署。
+- 区域天气 / Codex：独占 radar-claude-1202，feat/regional-weather-20261203；占用cloud/weather/*/核爆云交互/后续降水；透明前缀9ea1bd6ba，核爆扰动/区域雨雪/局部雪雷判定本地编译及专项过；天气协议v2，实机/后续云型待做。全目标与阶段见[天气卡](docs/ai/tasks/2026-12-03-regional-weather.md)；未部署。
 - 区块恢复 / Codex：独占 D:/CodexBuilds/radar-claude-1202；world/FlightChunkRadius、FlightChunkSendingBridge、FlightRadiusState、FlightChunkPlayer。修未来圈队列互等及繁忙服永久不扩圈；44项专项与reobf/seal通过；海猴已备份替换B7FC9A18（5d7116dfcbc9）；[记录](docs/ai/tasks/2026-12-03-player-chunk-recovery-investigation.md)，专服实机待验。
 - 渲染/GPT：[凝结云](docs/ai/tasks/2026-12-02-vapor-continuous-cloud.md) 源码已推；未构建/部署；海面阻塞。
 - [HSE 三卡整合](docs/ai/tasks/2026-11-27-hse-integration.md)；海猴已装 7D270F25，13/256，spark 手动。27 轮实飞仍有慢帧。

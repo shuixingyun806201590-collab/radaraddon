@@ -52,6 +52,7 @@ public final class CumulusRenderer {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_SKY || ParticleWaterDepth.skipFrame()
                 || ShaderPipelineCompat.shadowPass()) return;
         sceneReady = false;
+        RegionalPrecipitationRenderer.begin();
         CloudPrefixVolume.beginFrame();
         com.yourname.radaraddon.client.WeatherParticlePass.beginFrame();
         float[] sky = RenderSystem.getShaderFogColor();
@@ -61,7 +62,7 @@ public final class CumulusRenderer {
                 && DhGroundConfig.volumeClouds() && !ShaderPipelineCompat.packInUse() && !failed;
         if (!frameActive) { validHistory = false; return; }
         if (world != level) { world = level; validHistory = false; }
-        if (march != null) { FarFxDepth.request(); return; }
+        if (march != null) { FarFxDepth.request(); RegionalPrecipitationRenderer.prepare(event); return; }
         STATE.save();
         try {
             if (march == null) {
@@ -77,6 +78,7 @@ public final class CumulusRenderer {
             failed = true; frameActive = false;
             LogUtils.getLogger().error("[Cumulus] initialization failed", error);
         } finally { STATE.restore(); }
+        RegionalPrecipitationRenderer.prepare(event);
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
@@ -195,6 +197,9 @@ public final class CumulusRenderer {
             DhGroundComposite.gpuBegin(DhGroundComposite.CLOUD_COMPOSITE);
             glDrawArrays(GL_TRIANGLES, 0, 3);
             DhGroundComposite.gpuEnd(DhGroundComposite.CLOUD_COMPOSITE);
+            CloudProgram precipitation=RegionalPrecipitationRenderer.drawProgram();
+            if(precipitation!=null){precipitation.use();depthInputs(precipitation);
+                RegionalPrecipitationRenderer.draw(CURRENT,INVERSE_VIEW,camera,gameTime,partialTick,width,height);}
             previousX = camera.x; previousY = camera.y; previousZ = camera.z;
             previousGameTime = gameTime; previousPartialTick = partialTick;
             PREVIOUS.set(CURRENT); PREVIOUS_INVERSE.set(CURRENT).invert();
@@ -369,6 +374,7 @@ public final class CumulusRenderer {
         RenderSystem.recordRenderCall(() -> {
             releaseTargets();
             CloudPrefixVolume.release();
+            RegionalPrecipitationRenderer.release();
             com.yourname.radaraddon.client.WeatherParticlePass.beginFrame();
             if (march != null) march.close();
             if (resolve != null) resolve.close();

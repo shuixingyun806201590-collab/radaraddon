@@ -10,6 +10,7 @@ public final class FriendlyByteBuf {
  final ByteArrayOutputStream bytes=new ByteArrayOutputStream();final DataOutputStream out=new DataOutputStream(bytes);DataInputStream in;
  public FriendlyByteBuf(){}public FriendlyByteBuf(byte[] b){in=new DataInputStream(new ByteArrayInputStream(b));}
  public byte[] bytes(){return bytes.toByteArray();}
+ public void writeBoolean(boolean v){writeByte(v?1:0);} public boolean readBoolean(){return readUnsignedByte()!=0;}
  public void writeByte(int v){try{out.writeByte(v);}catch(IOException e){throw new RuntimeException(e);}}
  public int readUnsignedByte(){try{return in.readUnsignedByte();}catch(IOException e){throw new RuntimeException(e);}}
  public void writeLong(long v){try{out.writeLong(v);}catch(IOException e){throw new RuntimeException(e);}}
@@ -62,7 +63,7 @@ public static void main(String[] args)throws Exception{
  var decoded=WeatherSnapshotPacket.decode(new FriendlyByteBuf(wire.bytes()));
  ok(java.util.Arrays.equals(packet.impulses(),decoded.impulses())&&packet.dimension().equals(decoded.dimension())&&packet.serverTick()==decoded.serverTick(),"codec round trip");
  ok(wire.bytes().length<512,"bounded snapshot bytes");
- var bad=new FriendlyByteBuf();bad.writeResourceLocation(dim);bad.writeLong(1100);bad.writeByte(255);
+ var bad=new FriendlyByteBuf();bad.writeResourceLocation(dim);bad.writeLong(1100);bad.writeBoolean(true);bad.writeByte(255);
  reject(()->WeatherSnapshotPacket.decode(new FriendlyByteBuf(bad.bytes())),"oversized count rejected before allocation");
  reject(()->new WeatherSnapshotPacket(dim,1100,new WeatherImpulse[9]),"oversized outbound rejected");
  reject(()->new WeatherSnapshotPacket(dim,1100,new WeatherImpulse[]{new WeatherImpulse(1,1200,0,0,0,1800,1)}),"future birth rejected");
@@ -91,7 +92,7 @@ if __name__=='__main__':
   for name,text in STUBS.items():
    p=td/name;p.parent.mkdir(parents=True,exist_ok=True);p.write_text(text,encoding='utf8')
   (td/'DisturbanceProbe.java').write_text(JAVA,encoding='utf8')
-  src=list((ROOT/'src/main/java/com/yourname/radaraddon/weather').glob('*.java'))+[ROOT/'src/main/java/com/yourname/radaraddon/weather/net/WeatherSnapshotPacket.java']+list(td.rglob('*.java'))
+  src=[p for p in (ROOT/'src/main/java/com/yourname/radaraddon/weather').glob('*.java') if p.name not in {'WeatherConfig.java','RegionalWeatherAccess.java'}]+[ROOT/'src/main/java/com/yourname/radaraddon/weather/net/WeatherSnapshotPacket.java']+list(td.rglob('*.java'))
   r=subprocess.run([shutil.which('javac'),'--release','17','-encoding','UTF-8','-d',str(td),*[str(p) for p in src]],capture_output=True,text=True);assert r.returncode==0,r.stderr
   r=subprocess.run([shutil.which('java'),'-cp',str(td),'DisturbanceProbe',str(out)],capture_output=True,text=True)
   (out/'disturbance-test.log').write_text(r.stdout+r.stderr,encoding='utf8');print(r.stdout+r.stderr,end='');assert r.returncode==0

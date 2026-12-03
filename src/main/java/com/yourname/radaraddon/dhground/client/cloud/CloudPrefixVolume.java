@@ -63,6 +63,12 @@ public final class CloudPrefixVolume {
         shader.safeGetUniform("CloudPrefixRange").set(reach);
         shader.safeGetUniform("CloudInverseProjection").set(inverseProjection);
     }
+    static void bind(CloudProgram shader) {
+        glActiveTexture(GL_TEXTURE3);glBindTexture(GL_TEXTURE_2D,ready?texture:0);
+        shader.integer("CloudPrefix",3);shader.integer("CloudSceneDepth",0);
+        shader.integer("CloudPrefixReady",ready?1:0);shader.pair("CloudPrefixSize",width,height);
+        shader.scalar("CloudPrefixRange",reach);shader.matrix("CloudInverseProjection",inverseProjection);
+    }
     static void release() {
         if(program!=null)program.close();program=null;
         if(texture!=0)glDeleteTextures(texture);

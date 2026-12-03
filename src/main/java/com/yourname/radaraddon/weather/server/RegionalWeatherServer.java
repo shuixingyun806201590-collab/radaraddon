@@ -28,7 +28,7 @@ public final class RegionalWeatherServer {
     }
     private static WeatherSnapshotPacket snapshot(ServerLevel level,WeatherServerState state){
         state.timeline.expire(level.getGameTime());
-        return new WeatherSnapshotPacket(level.dimension().location(),level.getGameTime(),state.timeline.snapshot());
+        return new WeatherSnapshotPacket(level.dimension().location(),level.getGameTime(),com.yourname.radaraddon.weather.RegionalWeatherAccess.enabled(level),state.timeline.snapshot());
     }
     private static void send(ServerPlayer player,WeatherSnapshotPacket packet){
         if(WeatherNetwork.CHANNEL.isRemotePresent(player.connection.connection))

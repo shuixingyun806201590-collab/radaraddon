@@ -33,8 +33,9 @@ final class CloudProgram implements AutoCloseable {
             glDeleteProgram(program); throw failure;
         } finally { glDeleteShader(shader); }
     }
-    CloudProgram(String fragment) throws IOException {
-        int vertex = compile("cumulus.vert", GL_VERTEX_SHADER);
+    CloudProgram(String fragment) throws IOException { this("cumulus.vert",fragment); }
+    CloudProgram(String vertexFile,String fragment) throws IOException {
+        int vertex = compile(vertexFile, GL_VERTEX_SHADER);
         int pixel = 0, program = 0;
         try {
             pixel = compile(fragment, GL_FRAGMENT_SHADER);
@@ -68,7 +69,7 @@ final class CloudProgram implements AutoCloseable {
             throw new IOException("Invalid or recursive cloud shader include: " + file);
         try {
             String text;
-            var resource = new ResourceLocation("radaraddon", "shaders/cloud/" + file);
+            var resource = new ResourceLocation("radaraddon", file.equals("shared/cloud_prefix.glsl") ? "shaders/include/cloud_prefix.glsl" : "shaders/cloud/" + file);
             try (var stream = Minecraft.getInstance().getResourceManager().open(resource)) {
                 text = new String(stream.readAllBytes(), StandardCharsets.UTF_8);
             }

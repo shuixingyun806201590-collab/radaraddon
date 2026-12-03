@@ -7,6 +7,8 @@
     "plugin": "com.yourname.radaraddon.mixin.RadarMixinPlugin",
     "mixins": [
         "MixinEntityChunkFree",
+        "MixinRegionalWeather",
+        "MixinRegionalWeatherChunk",
         "MixinServerLevelChunkFreeTick",
         "MixinEntityAircDry",
         "create.MixinContraptionEyeFluid",
@@ -191,6 +193,7 @@
     ],
     "client": [
         "client.MixinCumulusVanillaClouds",
+        "client.MixinRegionalPrecipitation",
         "xaero.MixinXaeroEmptyMapPage",
         "dh.MixinDhOptifinePresence",
         "dh.MixinDhTerrainOwnership",
