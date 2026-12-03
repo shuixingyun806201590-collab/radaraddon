@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.network;
 
 import com.yourname.radaraddon.block.entity.AirborneRadarBlockEntity;
+import com.yourname.radaraddon.radar.AirborneRadarProfile;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerLevel;
@@ -55,9 +56,10 @@ public class SetHudCuesPacket {
 
     public static void encode(SetHudCuesPacket pkt, FriendlyByteBuf buf) {
         buf.writeBlockPos(pkt.pos);
-        int n = Math.min(8, pkt.ids.size());
+        List<Long> ids = boundedIds(pkt.ids);
+        int n = ids.size();
         buf.writeByte(n);
-        for (int i = 0; i < n; i++) buf.writeLong(pkt.ids.get(i));
+        for (int i = 0; i < n; i++) buf.writeLong(ids.get(i));
         buf.writeBoolean(pkt.irObserve);
         buf.writeBlockPos(pkt.rack);
         buf.writeVarLong(pkt.request);
@@ -70,12 +72,27 @@ public class SetHudCuesPacket {
     public static SetHudCuesPacket decode(FriendlyByteBuf buf) {
         BlockPos pos = buf.readBlockPos();
         int n = buf.readUnsignedByte();
-        List<Long> ids = new ArrayList<>(n);
-        for (int i = 0; i < n; i++) ids.add(buf.readLong());
+        List<Long> ids = new ArrayList<>(Math.min(n, AirborneRadarProfile.MAX_CANDIDATES));
+        for (int i = 0; i < n; i++) {
+            long id = buf.readLong();
+            if (id != 0L && ids.size() < AirborneRadarProfile.MAX_CANDIDATES && !ids.contains(id)) ids.add(id);
+        }
         boolean ir = buf.readBoolean();
         BlockPos rack = buf.readBlockPos();
         return new SetHudCuesPacket(pos, ids, ir, rack, buf.readVarLong(), buf.readVarLong(),
                 buf.readVarInt(), buf.readVarInt(), buf.readUnsignedByte());
+    }
+
+    /** Wire capacity covers every fit; the server still applies the actual radar's smaller limit. */
+    private static List<Long> boundedIds(List<Long> source) {
+        List<Long> result = new ArrayList<>(AirborneRadarProfile.MAX_CANDIDATES);
+        if (source == null) return result;
+        for (Long id : source) {
+            if (id == null || id == 0L || result.contains(id)) continue;
+            result.add(id);
+            if (result.size() >= AirborneRadarProfile.MAX_CANDIDATES) break;
+        }
+        return result;
     }
 
     public static void handle(SetHudCuesPacket pkt, Supplier<NetworkEvent.Context> ctx) {

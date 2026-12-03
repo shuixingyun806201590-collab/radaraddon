@@ -10,6 +10,11 @@ import net.minecraft.world.phys.Vec3;
 public final class AirborneContactView {
     private AirborneContactView() {}
 
+    public static int profileId(SensorFeedCache.AirborneFeed feed) {
+        int id = feed != null && feed.scan != null ? feed.scan.profileId : 0;
+        return AirborneRadarProfile.isKnownId(id) ? id : 0;
+    }
+
     public static long elapsed(SensorFeedCache.AirborneFeed feed, long now) {
         if (feed == null) return 0L;
         long observedAt = feed.observationUpdatedAtMs > 0L ? feed.observationUpdatedAtMs : feed.updatedAtMs;
@@ -67,9 +72,9 @@ public final class AirborneContactView {
 
     public static String status(SensorFeedCache.AirborneFeed feed) {
         if (feed == null) return "NO SIGNAL";
-        if (!feed.fromRadar && (feed.scan == null || feed.scan.profileId == 0))
+        if (!feed.fromRadar && profileId(feed) == 0)
             return feed.powered ? "WSO DATA" : "WSO OFF";
-        String model = AirborneRadarProfile.labelOf(feed.scan != null ? feed.scan.profileId : 0);
+        String model = AirborneRadarProfile.labelOf(profileId(feed));
         if (!feed.powered) return model + " OFF";
         if (feed.scan == null || !feed.scan.rfReady) return model + " NO ANT";
         if (feed.scan.eoLockId != 0L) return model + " EO";

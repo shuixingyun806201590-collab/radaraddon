@@ -12,9 +12,12 @@ from track_probe import compile_probe, run
 
 BEHAVIOR = r"""
 import com.yourname.radaraddon.client.display.AirborneContactStyle;
+import com.yourname.radaraddon.client.display.AirborneDisplayRange;
+import com.yourname.radaraddon.client.display.AirborneHudControls;
 import com.yourname.radaraddon.radar.AirborneTrackQuality;
 import com.yourname.radaraddon.radar.AirborneRadarProfile;
 import com.yourname.radaraddon.radar.AirborneScanRaster;
+import com.yourname.radaraddon.radar.AirborneScanSchedule;
 public final class ContactDisplayProbe {
  private static int checks;
  private static void check(boolean ok,String name){checks++;if(!ok)throw new AssertionError(name);}
@@ -87,6 +90,126 @@ public final class ContactDisplayProbe {
   near(AirborneScanRaster.beamAt(14.9,60,20,n001.dwellTicks)[2],0,"N001 display remains in first bar before tick fifteen");
   near(AirborneScanRaster.beamAt(15,60,20,n001.dwellTicks)[2],1,"N001 display switches bar at tick fifteen");
   near(AirborneScanRaster.frameTicks(60,25,n001.dwellTicks),75,"N001 maximum-height display frame uses five 15-tick bars");
+  int[] candidates={6,8,10,12}, dwells={12,12,10,8};
+  String[] names={"ZHUK-ME","BARS","N035","N036"};
+  for(int id=5;id<=8;id++){
+   AirborneRadarProfile profile=AirborneRadarProfile.fromId(id);
+   check(AirborneRadarProfile.isKnownId(id)&&profile.id==id,"new UI profile is recognised "+id);
+   check(AirborneRadarProfile.shortLabelOf(id).equals(names[id-5]),"new PPI short model label "+id);
+   check(profile.candidates==candidates[id-5],"new HUD candidate budget "+id);
+   check(profile.dwellTicks==dwells[id-5],"new scan display dwell "+id);
+   near(AirborneScanRaster.beamAt(profile.dwellTicks*.5,60,20,profile.dwellTicks)[0],0,
+       "each new model reaches beam center at half its actual dwell "+id);
+   near(AirborneScanRaster.beamAt(profile.dwellTicks-.01,60,20,profile.dwellTicks)[2],0,
+       "each new model holds the first bar until its own dwell ends "+id);
+   near(AirborneScanRaster.beamAt(profile.dwellTicks,60,20,profile.dwellTicks)[2],1,
+       "each new model advances at its own dwell boundary "+id);
+   near(AirborneScanRaster.frameTicks(60,20,profile.dwellTicks),4*profile.dwellTicks,
+       "new scan display frame does not retain the legacy ten-tick floor "+id);
+   if(profile.interleavedTws){
+    double search=AirborneScanSchedule.searchTick(profile.dwellTicks*2.5,profile.dwellTicks);
+    near(search,profile.dwellTicks*2,"PESA/AESA tracking dwell pauses broad sweep clock "+id);
+    near(AirborneScanRaster.beamAt(search,60,20,profile.dwellTicks)[2],2,
+        "mixed display keeps the next search bar without skipping it "+id);
+   }
+  }
+  near(AirborneContactStyle.cycleWithinProfile(20,AirborneScanRaster.stepElHalf(20,0),5,
+      AirborneRadarProfile.ZHUK_ME.maxElHalf),25,"Zhuk reaches its nonstandard final elevation step");
+  near(AirborneContactStyle.cycleWithinProfile(25,AirborneScanRaster.stepElHalf(25,0),5,
+      AirborneRadarProfile.ZHUK_ME.maxElHalf),5,"Zhuk final elevation step wraps");
+  check(AirborneDisplayRange.DEFAULT_METERS==8000,"every model uses the same startup/reset range");
+  for(int profile=0;profile<=8;profile++){
+   java.util.List<Integer> expected=profile>=7?java.util.List.of(2000,4000,8000,12000,16000)
+       :profile==6?java.util.List.of(2000,4000,8000,12000):java.util.List.of(2000,4000,8000);
+   check(AirborneDisplayRange.steps(profile).equals(expected),"per-fit range options "+profile);
+   near(AirborneDisplayRange.snap(16000,profile),expected.get(expected.size()-1),"downgrade clips extended range "+profile);
+   near(AirborneDisplayRange.snap(4000,profile),4000,"hardware changes preserve manual near range "+profile);
+   near(AirborneDisplayRange.snap(8000,profile),8000,"reset eight stays available "+profile);
+   near(AirborneDisplayRange.cycleFar(2000,profile),8000,"third key enters far range from two "+profile);
+   near(AirborneDisplayRange.cycleFar(4000,profile),8000,"third key enters far range from four "+profile);
+   for(int i=0;i<expected.size();i++){
+    int selected=expected.get(i),next=expected.get((i+1)%expected.size());
+    int previous=expected.get(Math.floorMod(i-1,expected.size()));
+    near(AirborneDisplayRange.cycle(selected,profile,1),next,"header/scroll up range cycle "+profile+":"+selected);
+    near(AirborneDisplayRange.cycle(selected,profile,-1),previous,"reverse wheel cycle "+profile+":"+selected);
+    near(AirborneDisplayRange.cycle(selected,profile,0),selected,"zero step preserves range "+profile+":"+selected);
+    check(AirborneDisplayRange.label(selected,profile).equals(selected/1000+"KM"),"actual numeric range label "+profile+":"+selected);
+    check(AirborneDisplayRange.farSelected(selected,profile)==(selected>=8000),"third key selected state "+profile+":"+selected);
+    String far=(Math.max(8000,selected)/1000)+(profile>=6?"+":"");
+    check(AirborneDisplayRange.farLabel(selected,profile,true).equals(far),"third key label follows selected far range "+profile+":"+selected);
+   }
+   int far=8000;
+   for(int i=2;i<expected.size();i++){
+    int next=i+1<expected.size()?expected.get(i+1):8000;
+    far=AirborneDisplayRange.cycleFar(far,profile);
+    near(far,next,"compact far key visits every available step and wraps "+profile+":"+i);
+   }
+   String tooltip=AirborneDisplayRange.farTooltip(profile);
+   check(tooltip.contains("本型号可用档位：2 / 4 / 8"),"tooltip lists installed range choices "+profile);
+   check(tooltip.contains("再次点击切换远程量程")== (profile>=6),"only extended keys advertise repeated clicks "+profile);
+   check(tooltip.contains("16")== (profile>=7),"Bars and legacy tooltips do not advertise sixteen "+profile);
+  }
+  for(int invalid:new int[]{-1,9,255}){
+   near(AirborneDisplayRange.maximum(invalid),8000,"unknown fit keeps legacy display ceiling "+invalid);
+  }
+  near(AirborneDisplayRange.snap(2999,1),2000,"legacy lower threshold unchanged");
+  near(AirborneDisplayRange.snap(3000,1),4000,"legacy four-km threshold unchanged");
+  near(AirborneDisplayRange.snap(6999,1),4000,"legacy upper threshold unchanged");
+  near(AirborneDisplayRange.snap(7000,1),8000,"legacy eight-km threshold unchanged");
+  near(AirborneDisplayRange.snap(Double.NaN,8),8000,"invalid range returns default");
+  boolean immutable=false;
+  try{AirborneDisplayRange.steps(8).set(0,16000);}catch(UnsupportedOperationException expected){immutable=true;}
+  check(immutable&&AirborneDisplayRange.steps(8).get(0)==2000,"one UI cannot mutate another UI's range table");
+  for(int limit:new int[]{2,4,6,8,10,12}){
+   java.util.List<Long> cues=new java.util.ArrayList<>();
+   for(long id=1;id<=limit;id++)cues.add(id);
+   AirborneContactStyle.prioritizeCue(cues,900L,limit);
+   check(cues.size()==limit&&cues.get(0)==900L,"WSO handoff has priority without adding an extra HUD box "+limit);
+   check(!cues.contains((long)limit),"last ranked candidate yields to new WSO cue "+limit);
+   AirborneContactStyle.prioritizeCue(cues,900L,limit);
+   check(cues.size()==limit&&cues.get(0)==900L,"repeated WSO handoff does not duplicate candidate "+limit);
+   AirborneContactStyle.prioritizeCue(cues,0L,limit);
+   check(cues.size()==limit&&!cues.contains(0L),"missing WSO cue leaves bounded candidate list "+limit);
+  }
+  java.util.List<Long> fullCues=new java.util.ArrayList<>();for(long id=1;id<=12;id++)fullCues.add(id);
+  AirborneContactStyle.prioritizeCue(fullCues,0L,4);
+  check(fullCues.equals(java.util.List.of(1L,2L,3L,4L)),"candidate downgrade removes excess local boxes");
+  near(AirborneContactStyle.tableOffset(4,12,8),4,"twelve candidates retain their last visible page");
+  near(AirborneContactStyle.tableOffset(4,10,8),2,"ten candidates clamp to their last visible page");
+  near(AirborneContactStyle.tableOffset(4,4,8),0,"downgrade from twelve to four cannot strand the table below its rows");
+  near(AirborneContactStyle.tableOffset(4,0,8),0,"empty candidates reset scroll");
+  near(AirborneContactStyle.tableSelection(12L,fullCues),-1,"removed selected candidate clears selection");
+  near(AirborneContactStyle.tableSelection(3L,java.util.List.of(3L,1L,2L)),0,"reordered candidates preserve selection by ID");
+  near(AirborneContactStyle.tableSelection(0L,fullCues),-1,"unselected table remains unselected");
+  for(int row=0;row<8;row++){
+   int top=AirborneContactStyle.tableRowTop(100,row,11);
+   near(AirborneContactStyle.tableRowAt(top,100,11,8),row,"painted row top selects that row "+row);
+   near(AirborneContactStyle.tableRowAt(top+10,100,11,8),row,"painted row bottom pixel selects that row "+row);
+   near(AirborneContactStyle.tableRowAt(top+10.999,100,11,8),row,"fractional pointer stays in painted row "+row);
+   near(AirborneContactStyle.tableRowAt(top+11,100,11,8),row==7?-1:row+1,"half-open row border "+row);
+  }
+  near(AirborneContactStyle.tableRowAt(100,100,11,8),-1,"top table padding is not a target row");
+  near(AirborneContactStyle.tableRowAt(188,100,11,8),7,"eighth row bottom never selects unseen ninth candidate");
+  near(AirborneContactStyle.tableRowAt(189,100,11,8),-1,"bottom separator cannot select a ninth row");
+  near(AirborneContactStyle.tableRowAt(Double.NaN,100,11,8),-1,"invalid pointer cannot select a target");
+  for(int scroll:new int[]{0,2,4}){
+   near(AirborneContactStyle.tableRowAt(188,100,11,8)+scroll,7+scroll,"last visible candidate remains correct after scrolling "+scroll);
+   near(AirborneContactStyle.tableRowAt(189,100,11,8),-1,"no hidden next candidate at lower edge after scrolling "+scroll);
+  }
+  for(int width:new int[]{120,150,166,168,183,184,188,190,220,320}){
+   check(AirborneHudControls.compactModes(width)==(width<184),"mode-key compaction threshold "+width);
+   check(AirborneHudControls.modeKeyCount(width)==(width<184?1:4),"all modes keep either direct or cycle access "+width);
+   int x=4;
+   for(int i=0;i<AirborneHudControls.modeKeyCount(width);i++)x+=AirborneHudControls.modeKeyWidth(width,i)+AirborneHudControls.GAP;
+   x+=2*(AirborneHudControls.NEAR_KEY_WIDTH+AirborneHudControls.GAP);
+   near(x,AirborneHudControls.farX(width),"actual sequential key widths reach the tested far-key origin "+width);
+   for(int textWidth:new int[]{6,12,18}){
+    int shownWidth=AirborneHudControls.cycleHintFits(width,textWidth)?textWidth:Math.min(textWidth,12);
+    int farEnd=x+AirborneHudControls.farWidth(shownWidth),unlock=AirborneHudControls.unlockX(width);
+    check(farEnd+AirborneHudControls.GAP<=unlock,"far and ULK hitboxes never overlap at actual supported width "+width+":"+textWidth);
+    check(x>=0&&unlock+22<=width,"both key hitboxes stay inside the HUD "+width+":"+textWidth);
+   }
+  }
   near(AirborneContactStyle.quality(Float.NaN),0,"invalid quality is bounded");
   System.out.println("PASS "+checks+" contact display assertions");
  }
@@ -115,12 +238,14 @@ public final class ClientSyntaxProbe {
 """
 
 CLIENT_FILES = (
-    "display/AirborneContactStyle.java", "display/AirborneContactView.java",
+    "display/AirborneContactStyle.java", "display/AirborneContactView.java", "display/AirborneDisplayRange.java",
+    "display/AirborneHudControls.java",
     "display/AirbornePpiGeom.java", "display/AirborneScopeMarks.java",
     "display/AirbornePpiPainter.java", "display/SensorDisplayClientInteract.java",
     "display/SensorFeedCache.java", "display/AirborneContactCommands.java",
     "display/GuiPpiBlit.java",
     "hmd/HudRadarScope.java", "hmd/AirborneHmdHud.java", "screen/AirborneRadarScreen.java",
+    "screen/HeadTrackRenderer.java",
 )
 
 
@@ -135,7 +260,10 @@ def main():
             source / "radar/AirborneTrackQuality.java",
             source / "radar/AirborneRadarProfile.java",
             source / "radar/AirborneScanRaster.java",
+            source / "radar/AirborneScanSchedule.java",
             source / "client/display/AirborneContactStyle.java",
+            source / "client/display/AirborneDisplayRange.java",
+            source / "client/display/AirborneHudControls.java",
         ], {"ContactDisplayProbe": BEHAVIOR, "ClientSyntaxProbe": PARSER})
         print(run(["java", "-cp", str(output), "ContactDisplayProbe"]).stdout.strip())
         print(run(["java", "-cp", str(output), "ClientSyntaxProbe",

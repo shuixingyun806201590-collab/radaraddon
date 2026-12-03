@@ -8,6 +8,8 @@ import com.yourname.radaraddon.block.entity.AirborneMissileTrack;
 import com.yourname.radaraddon.client.display.AirbornePpiGeom;
 import com.yourname.radaraddon.client.display.AirborneContactView;
 import com.yourname.radaraddon.client.display.AirborneContactStyle;
+import com.yourname.radaraddon.client.display.AirborneDisplayRange;
+import com.yourname.radaraddon.client.display.AirborneHudControls;
 import com.yourname.radaraddon.radar.AirborneRadarProfile;
 import com.yourname.radaraddon.client.display.PpiFx;
 import com.yourname.radaraddon.client.display.SensorFeedCache;
@@ -29,6 +31,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -73,10 +76,10 @@ public final class HudRadarScope {
     private static long lastLockSentMs;
     /** 0 藏按钮，1 带字，2 只有框。 */
     private static int chrome = 1;
-    /** 0 方位×俯仰，1 方位×距离（2/4/8 km 量程），2 方位×闭合速度。默认距离镜，否则量程钮不改目标位置。 */
+    /** 0 方位×俯仰，1 方位×距离（型号决定量程档位），2 方位×闭合速度。默认距离镜。 */
     private static int viewMode = 1;
-    /** HUD 量程（米）。画面包重建 feed 时仍沿用。 */
-    private static int hudRangeM = 8000;
+    /** HUD 量程（米）；有 feed 时与控制台/墙屏共用其本地显示设置。 */
+    private static int hudRangeM = AirborneDisplayRange.DEFAULT_METERS;
     /** 0 全显，1 只留接近，2 丢掉陷波里的慢目标。 */
     private static int doppler;
     private static boolean dragScan;
@@ -268,6 +271,8 @@ public final class HudRadarScope {
         HmdSymbology.vLine(g, L.x + L.w - 1, L.y, L.y + L.h - 1, frame);
         HmdSymbology.vLine(g, L.x + L.w - 2, L.y, L.y + L.h - 1, frame);
 
+        int profileId = AirborneContactView.profileId(feed);
+        hudRangeM = AirborneDisplayRange.snap(feed != null ? feed.displayRange : hudRangeM, profileId);
         AirborneRadarBlockEntity.AirborneMode mode = feed != null ? feed.mode : AirborneRadarBlockEntity.AirborneMode.TWS;
         int azHalf = azHalf(mode, feed);
         int elHalf = AirbornePpiGeom.scanElHalf(feed);
@@ -281,7 +286,6 @@ public final class HudRadarScope {
         String leftHdr = mode.name();
         String hardware = AirborneContactView.status(feed);
         if (feed != null && font.width(hardware) > L.w - 38) {
-            int profileId = feed.scan != null ? feed.scan.profileId : 0;
             String model = AirborneRadarProfile.labelOf(profileId);
             if (hardware.startsWith(model)) hardware = AirborneRadarProfile.shortLabelOf(profileId)
                     + hardware.substring(model.length());
@@ -569,15 +573,29 @@ public final class HudRadarScope {
             boolean named = chrome == 1;
             int by = L.y + L.h - 34;
             int bx = L.x + 4;
-            bx = addBtn(g, font, L, bx, by, 24, named ? "TWS" : "", "MODE_TWS", mode == AirborneRadarBlockEntity.AirborneMode.TWS, mx, my, alpha);
-            bx = addBtn(g, font, L, bx, by, 24, named ? "SCR" : "", "MODE_SCR", mode == AirborneRadarBlockEntity.AirborneMode.SCR, mx, my, alpha);
-            bx = addBtn(g, font, L, bx, by, 24, named ? "STT" : "", "MODE_STT", mode == AirborneRadarBlockEntity.AirborneMode.STT, mx, my, alpha);
-            bx = addBtn(g, font, L, bx, by, 26, named ? "HMS" : "", "MODE_HMS", mode == AirborneRadarBlockEntity.AirborneMode.HMS, mx, my, alpha);
-            int km = rangeKm(hudRangeM);
-            bx = addBtn(g, font, L, bx, by, 14, "2", "RNG2", km == 2, mx, my, alpha);
-            bx = addBtn(g, font, L, bx, by, 14, "4", "RNG4", km == 4, mx, my, alpha);
-            bx = addBtn(g, font, L, bx, by, 14, "8", "RNG8", km == 8, mx, my, alpha);
-            addBtn(g, font, L, L.x + L.w - 26, by, 22, named ? "ULK" : "", "ULK", false, mx, my, alpha);
+            if (AirborneHudControls.compactModes(L.w)) {
+                bx = addBtn(g, font, L, bx, by, AirborneHudControls.modeKeyWidth(L.w, 0),
+                        named ? mode.name() : "", "HDR_MODE", true, mx, my, alpha);
+            } else {
+                AirborneRadarBlockEntity.AirborneMode[] choices = {
+                        AirborneRadarBlockEntity.AirborneMode.TWS, AirborneRadarBlockEntity.AirborneMode.SCR,
+                        AirborneRadarBlockEntity.AirborneMode.STT, AirborneRadarBlockEntity.AirborneMode.HMS};
+                for (int i = 0; i < choices.length; i++) {
+                    bx = addBtn(g, font, L, bx, by, AirborneHudControls.modeKeyWidth(L.w, i),
+                            named ? choices[i].name() : "", "MODE_" + choices[i].name(),
+                            mode == choices[i], mx, my, alpha);
+                }
+            }
+            bx = addBtn(g, font, L, bx, by, AirborneHudControls.NEAR_KEY_WIDTH, "2", "RNG2", hudRangeM == 2000, mx, my, alpha);
+            bx = addBtn(g, font, L, bx, by, AirborneHudControls.NEAR_KEY_WIDTH, "4", "RNG4", hudRangeM == 4000, mx, my, alpha);
+            String farLabel = AirborneDisplayRange.farLabel(hudRangeM, profileId, true);
+            if (!AirborneHudControls.cycleHintFits(L.w, font.width(farLabel))) {
+                farLabel = AirborneDisplayRange.farLabel(hudRangeM, profileId, false);
+            }
+            int farWidth = AirborneHudControls.farWidth(font.width(farLabel));
+            bx = addBtn(g, font, L, bx, by, farWidth, farLabel, "RNG8",
+                    AirborneDisplayRange.farSelected(hudRangeM, profileId), mx, my, alpha);
+            addBtn(g, font, L, L.x + AirborneHudControls.unlockX(L.w), by, 22, named ? "ULK" : "", "ULK", false, mx, my, alpha);
             // VW-1：起落架钮（本机有可收放起落架才画；放在 ULK 左边，放不下就不画，按键 ' 照样能用）
             int gear = HudGearClient.state(radarPos);
             if (gear != com.yourname.radaraddon.vehicle.wheel.LandingGearClientIndex.NONE && L.x + L.w - 50 >= bx) {
@@ -642,6 +660,17 @@ public final class HudRadarScope {
                 || com.yourname.radaraddon.client.screen.HudScaleScreen.isOpen(mc)) {
             drawResizeGrips(g, L, mx, my, alpha);
         }
+        if (bars) {
+            for (HudRadarHit hit : L.hits) {
+                if (!hit.contains(mx, my)) continue;
+                String tip = "RNG8".equals(hit.id()) ? AirborneDisplayRange.farTooltip(profileId)
+                        : "HDR_MODE".equals(hit.id()) && AirborneHudControls.compactModes(L.w)
+                        ? "点击循环雷达模式：TWS / SCR / STT / HMS" : null;
+                if (tip == null) continue;
+                g.renderTooltip(font, font.split(Component.literal(tip), Math.max(80, Math.min(260, sw - 12))), mx, my);
+                break;
+            }
+        }
     }
 
     private static void drawResizeGrips(GuiGraphics g, HudRadarLayout L, int mx, int my, float alpha) {
@@ -691,7 +720,8 @@ public final class HudRadarScope {
                 int meters = switch (h.id()) {
                     case "RNG2" -> 2000;
                     case "RNG4" -> 4000;
-                    default -> 8000;
+                    default -> AirborneDisplayRange.cycleFar(feed != null ? feed.displayRange : hudRangeM,
+                            AirborneContactView.profileId(feed));
                 };
                 setRange(radarPos, meters);
                 return true;
@@ -1121,9 +1151,8 @@ public final class HudRadarScope {
         cueIds.addAll(next);
         long wso = com.yourname.radaraddon.client.CrewBusClient.fresh()
                 ? com.yourname.radaraddon.client.CrewBusClient.wsoCue : 0L;
-        if (wso != 0L && wso != locked && !cueIds.contains(wso) && inFeed(feed, wso)) {
-            cueIds.add(0, wso);
-        }
+        long priorityCue = wso != 0L && wso != locked && inFeed(feed, wso) ? wso : 0L;
+        AirborneContactStyle.prioritizeCue(cueIds, priorityCue, max);
         if (selectedShipId != 0 && selectedShipId != locked && !inFeed(feed, selectedShipId)) selectedShipId = 0;
         if (!sync) return;
         if (cueSyncCooldown > 0) {
@@ -1137,7 +1166,7 @@ public final class HudRadarScope {
         RadarAddonNetwork.INSTANCE.sendToServer(new SetHudCuesPacket(radarPos, List.copyOf(cueIds)));
     }
 
-    /** The hardware profile owns the cue limit: Sapfir 2, mechanical PD / N001 4, AESA 8. */
+    /** The hardware profile owns the cue limit independently of the PPI mounting/layout flag. */
     private static int twsCueMax(SensorFeedCache.AirborneFeed feed) {
         return AirborneRadarProfile.fromId(feed != null && feed.scan != null ? feed.scan.profileId : 0).candidates;
     }
@@ -1432,7 +1461,7 @@ public final class HudRadarScope {
     /** A visible escape from narrow/filtered views; the server resets its own scan settings. */
     public static void resetSearch(BlockPos radarPos) {
         if (radarPos == null) return;
-        setRange(radarPos, 8000);
+        setRange(radarPos, AirborneDisplayRange.DEFAULT_METERS);
         viewMode = 1;
         doppler = 0;
         selectedShipId = 0L;
@@ -1489,7 +1518,13 @@ public final class HudRadarScope {
     }
 
     public static void cycleRange(BlockPos radarPos) {
-        int next = hudRangeM >= 7000 ? 2000 : (hudRangeM >= 3000 ? 8000 : 4000);
+        cycleRange(radarPos, 1);
+    }
+
+    public static void cycleRange(BlockPos radarPos, int direction) {
+        SensorFeedCache.AirborneFeed feed = SensorFeedCache.getAirborne(radarPos);
+        int next = AirborneDisplayRange.cycle(feed != null ? feed.displayRange : hudRangeM,
+                AirborneContactView.profileId(feed), direction);
         setRange(radarPos, next);
     }
 
@@ -1503,16 +1538,10 @@ public final class HudRadarScope {
     }
 
     public static void setRange(BlockPos radarPos, int meters) {
-        hudRangeM = snapRangeM(meters);
-        viewMode = 1;
         SensorFeedCache.AirborneFeed feed = SensorFeedCache.getAirborne(radarPos);
+        hudRangeM = AirborneDisplayRange.snap(meters, AirborneContactView.profileId(feed));
+        viewMode = 1;
         if (feed != null) feed.displayRange = hudRangeM;
-    }
-
-    private static int snapRangeM(double meters) {
-        if (meters >= 7000) return 8000;
-        if (meters >= 3000) return 4000;
-        return 2000;
     }
 
     private static int addBtn(GuiGraphics g, Font font, HudRadarLayout L, int x, int y, int w, String lab,
@@ -1525,7 +1554,7 @@ public final class HudRadarScope {
         int col = HmdSymbology.withAlpha(on ? 0xFF041208 : HmdSymbology.PHOS, alpha);
         HmdSymbology.text(g, font, lab, x + Math.max(1, (w - font.width(lab)) / 2), y + 3, col);
         L.hits.add(new HudRadarHit(id, x, y, x1, y1, 0));
-        return x1 + 2;
+        return x1 + AirborneHudControls.GAP;
     }
 
     private static int rangeToY(HudRadarLayout L, double dist, double rangeM) {
@@ -1640,9 +1669,4 @@ public final class HudRadarScope {
         return L.gy + (int) ((0.5f - t * 0.5f) * (L.gh - 1));
     }
 
-    private static int rangeKm(double meters) {
-        if (meters >= 7000) return 8;
-        if (meters >= 3000) return 4;
-        return 2;
-    }
 }

@@ -191,7 +191,7 @@ public final class TrackBehaviorProbe {
   require(AirborneRadarProfile.fromId(3)==AirborneRadarProfile.SAPFIR_23,"sapfir_profile_id");
   require(AirborneRadarProfile.fromId(4)==AirborneRadarProfile.N001,"n001_profile_id");
   require(AirborneRadarProfile.fromId(0)==AirborneRadarProfile.MECHANICAL_PD,"unknown_profile_fallback");
-  require(AirborneRadarProfile.fromId(5)==AirborneRadarProfile.MECHANICAL_PD
+  require(AirborneRadarProfile.fromId(AirborneRadarProfile.MAX_ID+1)==AirborneRadarProfile.MECHANICAL_PD
           && AirborneRadarProfile.fromId(255)==AirborneRadarProfile.MECHANICAL_PD,"invalid_profile_fallback");
   require(AirborneRadarProfile.labelOf(0).equals("未识别射频天线")
           && AirborneRadarProfile.shortLabelOf(0).equals("RF ?"),"unknown_profile_label_claimed_pd");

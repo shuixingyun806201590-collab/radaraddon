@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Compile the real contact adapter/window geometry against small Minecraft boundary stubs.
 
-Targets the ESM timestamp regression and mixed-TWS/STT display-window contracts.
+Targets ESM timestamps, mixed-TWS/STT windows and FCR feed transitions. The real
+AirborneFeed declaration and putAirborneFromFcr method are extracted unchanged;
+only their external packet/map/world boundaries are fixtures.
 This does not test Minecraft rendering or Forge event registration.
 """
 from pathlib import Path
@@ -15,7 +17,7 @@ STUBS = {
 package org.jetbrains.annotations; public @interface Nullable {}
 """,
     "net/minecraft/core/BlockPos.java": """
-package net.minecraft.core; public record BlockPos(int x,int y,int z){}
+package net.minecraft.core; public record BlockPos(int x,int y,int z){public BlockPos immutable(){return this;}}
 """,
     "net/minecraft/world/level/Level.java": """
 package net.minecraft.world.level; public class Level {}
@@ -61,18 +63,48 @@ public record AirborneRadarTarget(long shipId,Vec3 pos,Vec3 vel,double distance,
 package com.yourname.radaraddon.network;
 public class AirborneScanWire {public float volAzWorld=Float.NaN,volElWorld,volAzHalf=60,volElHalf=20;
  public float userAzWorld=Float.NaN,userElWorld,userAzHalf=60,userElHalf=20;
- public boolean interleaved,following,rfReady=true;public long eoLockId;public int profileId=2;}
+ public boolean interleaved,following,rfReady=true;public long eoLockId;public int profileId=2;
+ public static final AirborneScanWire EMPTY=new AirborneScanWire();static{EMPTY.profileId=0;EMPTY.rfReady=false;}}
+""",
+    "com/yourname/radaraddon/network/AirborneFcrDataPacket.java": """
+package com.yourname.radaraddon.network;
+import java.util.*;import net.minecraft.core.BlockPos;import com.yourname.radaraddon.block.entity.AirborneRadarTarget;
+public class AirborneFcrDataPacket {
+ public BlockPos pos;public boolean powered,headTrackEnabled,linkedEo;public long slaveLock,gpsShipId,wsoCue;
+ public List<AirborneRadarTarget> targets=List.of();public List<Long> cues=List.of();
+ public List<AirbornePylonSnap> pylons=List.of();public com.yourname.radaraddon.ew.EwPodSnap ew;
+}
+""",
+    "com/yourname/radaraddon/block/entity/AirborneMissileTrack.java": """
+package com.yourname.radaraddon.block.entity; public class AirborneMissileTrack {}
+""",
+    "com/yourname/radaraddon/network/AirbornePylonSnap.java": """
+package com.yourname.radaraddon.network; public class AirbornePylonSnap {}
+""",
+    "com/yourname/radaraddon/network/AirborneEsmPlotSnap.java": """
+package com.yourname.radaraddon.network; public class AirborneEsmPlotSnap {}
+""",
+    "com/yourname/radaraddon/sensor/RadarSpan.java": """
+package com.yourname.radaraddon.sensor; public class RadarSpan {}
+""",
+    "com/yourname/radaraddon/sensor/ClutterSample.java": """
+package com.yourname.radaraddon.sensor; public class ClutterSample {}
+""",
+    "com/yourname/radaraddon/ew/EwPodSnap.java": """
+package com.yourname.radaraddon.ew; public class EwPodSnap {public static final EwPodSnap EMPTY=new EwPodSnap();}
 """,
     "com/yourname/radaraddon/client/display/SensorFeedCache.java": """
 package com.yourname.radaraddon.client.display;
-import java.util.*;import net.minecraft.world.phys.Vec3;
-import com.yourname.radaraddon.block.entity.*;import com.yourname.radaraddon.network.AirborneScanWire;
-public class SensorFeedCache {public static class AirborneFeed {
- public long updatedAtMs,observationUpdatedAtMs,primaryLockedId;public boolean powered=true,aesa=true,fromRadar;
- public AirborneScanWire scan=new AirborneScanWire();public double antennaAngle,targetDistance,displayRange=8000;
- public float scrScanAngle,scrScanEl;public Vec3 radarPos=Vec3.ZERO,targetPos;
- public AirborneRadarBlockEntity.AirborneMode mode=AirborneRadarBlockEntity.AirborneMode.TWS;
- public List<AirborneRadarTarget> targets=new ArrayList<>();}}
+import java.util.*;import net.minecraft.world.phys.Vec3;import net.minecraft.core.BlockPos;
+import com.yourname.radaraddon.block.entity.*;import com.yourname.radaraddon.network.*;
+public class SensorFeedCache {
+ /*ACTUAL_FEED_DECLARATION*/
+ private static final Map<BlockPos,AirborneFeed> AIRBORNE=new HashMap<>();
+ public static void seed(BlockPos pos,AirborneFeed feed){AIRBORNE.put(pos,feed);}
+ public static AirborneFeed getAirborne(BlockPos pos){return AIRBORNE.get(pos);}
+ private static Vec3 worldPosOf(BlockPos pos){return new Vec3(pos.x(),pos.y(),pos.z());}
+ /*ACTUAL_FCR_UPDATE*/
+}
 """,
 }
 
@@ -80,14 +112,17 @@ HARNESS = r"""
 import java.util.*;
 import com.yourname.radaraddon.client.display.*;
 import com.yourname.radaraddon.block.entity.*;
+import com.yourname.radaraddon.radar.AirborneRadarProfile;
+import com.yourname.radaraddon.network.*;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
 public class ContactAdapterProbe {
  private static int checks;
  private static void check(boolean b,String n){checks++;if(!b)throw new AssertionError(n);}
  private static void near(double a,double b,String n){check(Math.abs(a-b)<1e-6,n);}
  public static void main(String[] args){
-  SensorFeedCache.AirborneFeed f=new SensorFeedCache.AirborneFeed();
-  f.fromRadar=true;
+  SensorFeedCache.AirborneFeed f=new SensorFeedCache.AirborneFeed(new BlockPos(1,2,3));
+  f.fromRadar=true;f.aesa=true;f.scan=new AirborneScanWire();
   f.updatedAtMs=10000;f.observationUpdatedAtMs=1000;
   near(AirborneContactView.elapsed(f,10000),9000,"unrelated fresh ESM packet does not renew RF observation");
   AirborneRadarTarget target=new AirborneRadarTarget(7,new Vec3(100,20,50),new Vec3(40,0,0),120,false,false,0,1,0);
@@ -157,7 +192,7 @@ public class ContactAdapterProbe {
   near(n001Uv[1],313.0/512,"actual N001 uses the painter's front-fan origin/radius");
   check(AirbornePpiGeom.inPpiView(f,7,forwardX,forwardZ,115),"N001 forward target remains inside the actual fan");
   check(!AirbornePpiGeom.inPpiView(f,7,3000,0,115),"N001 fixed-nose fan clips a retained out-of-sector target");
-  for(int fixedProfile:new int[]{2,3,4}){
+  for(int fixedProfile:new int[]{2,3,4,5,6,7,8}){
    f.scan.profileId=fixedProfile;
    float[] fixedUv=AirbornePpiGeom.ppiUv(forwardX,forwardZ,115,8000,512,f.aesa);
    near(fixedUv[0],n001Uv[0],"fixed nose radar model changes do not jump the target horizontally");
@@ -169,10 +204,121 @@ public class ContactAdapterProbe {
   float[] pdUv=AirbornePpiGeom.ppiUv(forwardX,forwardZ,115,8000,512,f.aesa);
   near(pdUv[1],166.0/512,"ordinary antenna PD retains the separate false-flag circular layout");
   check(Math.abs(pdUv[1]-n001Uv[1])>.2,"different antenna mounting layouts are not silently conflated");
+  f.aesa=true;f.scan.volAzWorld=0;f.scan.volElWorld=0;f.scan.volAzHalf=60;f.scan.volElHalf=20;
+  f.scan.userAzWorld=0;f.scan.userElWorld=0;f.scan.userAzHalf=60;f.scan.userElHalf=20;
+  f.updatedAtMs=f.observationUpdatedAtMs=10000;
+  AirborneRadarTarget weak=new AirborneRadarTarget(7,new Vec3(100,20,50),new Vec3(40,0,0),120,true,false,40,.4f,2);
+  AirborneRadarTarget frozen=new AirborneRadarTarget(7,new Vec3(100,20,50),new Vec3(40,0,0),120,true,false,100,.4f,3);
+  for(int id=5;id<=8;id++){
+   f.scan.profileId=id;f.scan.interleaved=false;f.displayRange=16000;
+   check(AirborneContactView.status(f).equals(AirborneRadarProfile.labelOf(id)+" SEARCH"),"actual new model status "+id);
+   int range=AirborneDisplayRange.maximum(id);
+   near(AirbornePpiGeom.rangeMeters(f),range,"PPI and wall share model-limited display range "+id);
+   check(AirbornePpiGeom.inPpiView(f,7,range*.9,0,0),"new model far observation can be drawn and picked "+id);
+   check(!AirbornePpiGeom.inPpiView(f,7,range+1,0,0),"new model clips beyond range for both draw and pick "+id);
+   // Avoid the half-pixel rounding tie at exactly 50% of the odd 451-pixel radius.
+   float[] plot=AirbornePpiGeom.ppiUv(range*.4,0,0,AirbornePpiGeom.rangeMeters(f),512,f.aesa);
+   float[] sameFraction=AirbornePpiGeom.ppiUv(3200,0,0,8000,512,f.aesa);
+   near(plot[1],sameFraction[1],"extended-range pick and painting keep the same normalized observation point "+id);
+   check(AirborneContactView.degraded(weak,f),"new hardware retains jammed weak marker "+id);
+   check(AirborneContactView.opacity(weak,f,10000)>0,"new hardware does not one-vote-hide degraded history "+id);
+   check(AirborneContactView.label(weak,f).equals("JAM COAST"),"new hardware retains coast label "+id);
+   near(AirborneContactView.position(frozen,f,10350).x,100,"new hardware never re-pins frozen history "+id);
+   near(AirborneContactView.opacity(frozen,f,13000),0,"new hardware still expires stale history "+id);
+   f.mode=AirborneRadarBlockEntity.AirborneMode.STT;
+   near(AirbornePpiGeom.rangeMeters(f),range,"empty STT preserves each model's extended display range "+id);
+   f.mode=AirborneRadarBlockEntity.AirborneMode.TWS;
+   if(AirborneRadarProfile.fromId(id).interleavedTws){
+    f.scan.interleaved=true;f.scan.following=true;f.scan.volAzWorld=10;f.scan.volElWorld=12;f.scan.volAzHalf=15;
+    near(AirbornePpiGeom.scanAzCenter(f,0),0,"PESA/AESA track dwell keeps broad window center "+id);
+    near(AirbornePpiGeom.scanAzHalf(f),60,"PESA/AESA track dwell keeps broad window extent "+id);
+    check(AirborneContactView.status(f).endsWith(" TWS TRK"),"tracking dwell status "+id);
+    f.scan.following=false;
+    check(AirborneContactView.status(f).endsWith(" TWS SEARCH"),"broad search dwell status "+id);
+    f.scan.interleaved=false;f.scan.volAzWorld=0;f.scan.volElWorld=0;f.scan.volAzHalf=60;
+   }
+  }
+  f.scan.profileId=4;f.displayRange=16000;
+  near(AirbornePpiGeom.rangeMeters(f),8000,"sixteen-km setting cannot survive downgrade to N001");
+  f.scan.profileId=6;
+  near(AirbornePpiGeom.rangeMeters(f),12000,"Bars cannot inherit sixteen-km display");
+  f.displayRange=4000;f.scan.profileId=8;
+  near(AirbornePpiGeom.rangeMeters(f),4000,"manual near setting survives hardware upgrade");
+  f.fromRadar=false;f.scan.profileId=0;f.displayRange=16000;
+  near(AirbornePpiGeom.rangeMeters(f),8000,"unknown WSO source retains eight-km ceiling");
+  check(AirborneContactView.status(f).equals("WSO DATA"),"WSO remains explicitly separate from a named RF fit");
+  f.fromRadar=true;f.scan.profileId=99;
+  check(AirborneContactView.profileId(f)==0,"adapter normalizes unknown hardware ids");
+  check(AirborneContactView.status(f).startsWith("未识别射频天线"),"unknown hardware does not masquerade as PD");
+  BlockPos radar=new BlockPos(30,60,90),seat=new BlockPos(31,60,90);
+  SensorFeedCache.AirborneFeed source=new SensorFeedCache.AirborneFeed(radar);
+  source.fromRadar=true;source.aesa=true;source.scan=new AirborneScanWire();source.scan.profileId=8;
+  source.scan.interleaved=true;source.scan.following=true;source.scan.eoLockId=999;
+  source.scrScanAngle=120;source.scrScanEl=18;source.scanAuto=true;source.antennaAngle=230;source.displayRange=16000;
+  source.burnThrough=true;source.threatDirection=45;source.budgetExhausted=true;
+  source.spans=List.of(new com.yourname.radaraddon.sensor.RadarSpan());
+  SensorFeedCache.seed(radar,source);SensorFeedCache.seed(seat,source);
+  AirborneFcrDataPacket packet=new AirborneFcrDataPacket();packet.pos=seat;packet.powered=true;
+  packet.headTrackEnabled=true;packet.linkedEo=true;packet.slaveLock=7;packet.wsoCue=8;
+  packet.targets=List.of(weak);packet.cues=List.of(7L);packet.pylons=List.of(new AirbornePylonSnap());
+  packet.ew=new com.yourname.radaraddon.ew.EwPodSnap();
+  SensorFeedCache.putAirborneFromFcr(packet);
+  SensorFeedCache.AirborneFeed wso=SensorFeedCache.getAirborne(seat);
+  check(wso!=source&&wso.pos.equals(seat),"actual FCR update detaches a temporary source-radar alias");
+  check(SensorFeedCache.getAirborne(radar)==source&&source.fromRadar&&source.scan.profileId==8,
+      "clearing WSO metadata never clears the source radar's real fit");
+  near(source.displayRange,16000,"source radar retains its selected sixteen-km range");
+  check(!wso.fromRadar&&!wso.aesa&&wso.scan==AirborneScanWire.EMPTY,
+      "actual FCR update resets source identity, fixed-nose geometry and scan wire");
+  near(wso.scrScanAngle,0,"WSO does not inherit a previous radar's scan azimuth");
+  near(wso.scrScanEl,0,"WSO does not inherit a previous radar's scan elevation");
+  near(wso.antennaAngle,0,"WSO has no guessed antenna heading");
+  check(!wso.scanAuto&&!wso.scan.interleaved&&!wso.scan.following&&!wso.scan.rfReady&&wso.scan.eoLockId==0,
+      "unknown WSO fit has no inherited RF scheduling/readiness/EO lock flags");
+  near(wso.displayRange,8000,"actual FCR update clamps inherited sixteen to eight");
+  near(AirborneDisplayRange.cycleFar(wso.displayRange,AirborneContactView.profileId(wso)),8000,
+      "WSO cannot reopen sixteen on the next range-key click");
+  check(AirborneContactView.status(wso).equals("WSO DATA"),"actual FCR cache update has unknown WSO status");
+  check(wso.spans.isEmpty()&&!wso.burnThrough&&wso.threatDirection==-1&&!wso.budgetExhausted,
+      "unprovided RF-only fields stay at fresh unknown defaults after alias separation");
+  check(wso.targets.equals(packet.targets)&&wso.targets!=packet.targets&&wso.primaryLockedId==7
+      &&wso.lockedShipIds.equals(List.of(7L)),"actual FCR target and primary-lock data still populate the cache");
+  check(wso.candidates.equals(List.of(8L,7L))&&wso.powered&&wso.headTrackEnabled&&wso.hasLinkedLaserPod,
+      "actual FCR cues, WSO priority and available system flags stay intact");
+  check(wso.pylons.equals(packet.pylons)&&wso.ew==packet.ew,"actual FCR payload keeps pylons and EW data");
+  check(wso.generation==1&&wso.updatedAtMs>0&&wso.observationUpdatedAtMs==wso.updatedAtMs,
+      "actual FCR target update renews observations exactly once");
+  wso.displayRange=4000;wso.hasEsm=true;wso.esmPlots=List.of(new AirborneEsmPlotSnap());
+  wso.scan=new AirborneScanWire();wso.scan.profileId=8;wso.aesa=true;wso.scrScanAngle=88;wso.scrScanEl=22;
+  wso.scanAuto=true;wso.antennaAngle=77;
+  SensorFeedCache.putAirborneFromFcr(packet);
+  check(SensorFeedCache.getAirborne(seat)==wso,"normal WSO updates retain their own cache object");
+  near(wso.displayRange,4000,"actual FCR refresh preserves a manually selected near range");
+  check(wso.scan==AirborneScanWire.EMPTY&&!wso.aesa&&!wso.fromRadar&&wso.scrScanAngle==0&&wso.scrScanEl==0
+      &&!wso.scanAuto&&wso.antennaAngle==0,"actual FCR refresh also clears stale RF fields on an existing WSO feed");
+  check(wso.hasEsm&&wso.esmPlots.size()==1&&wso.generation==2,
+      "independent WSO ESM data survives an ordinary FCR observation refresh");
+  SensorFeedCache.putAirborneFromFcr(null);
+  check(wso.generation==2,"null FCR update does not modify the feed");
   System.out.println("PASS "+checks+" contact adapter/window assertions (Minecraft boundary stubs)");
  }
 }
 """
+
+
+def java_block(source: str, marker: str) -> str:
+    """Extract the actual declaration/method, including its complete balanced body."""
+    start = source.index(marker)
+    opening = source.index("{", start)
+    depth = 0
+    for index in range(opening, len(source)):
+        if source[index] == "{":
+            depth += 1
+        elif source[index] == "}":
+            depth -= 1
+            if depth == 0:
+                return source[start:index + 1]
+    raise AssertionError("Unclosed actual Java body: " + marker)
 
 
 def main():
@@ -180,10 +326,16 @@ def main():
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[3])
     args = parser.parse_args()
     source = args.root / "src/main/java/com/yourname/radaraddon"
+    cache_source = (source / "client/display/SensorFeedCache.java").read_text(encoding="utf-8")
+    feed_declaration = java_block(cache_source, "public static final class AirborneFeed")
+    fcr_update = java_block(cache_source, "public static void putAirborneFromFcr(")
     with tempfile.TemporaryDirectory(prefix="airborne-adapter-probe-") as tmp:
         work = Path(tmp)
         stubs = []
         for name, text in STUBS.items():
+            if name.endswith("/SensorFeedCache.java"):
+                text = text.replace("/*ACTUAL_FEED_DECLARATION*/", feed_declaration)
+                text = text.replace("/*ACTUAL_FCR_UPDATE*/", fcr_update)
             path = work / "stubs" / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(text, encoding="utf-8")
@@ -192,6 +344,7 @@ def main():
             source / "radar/AirborneTrackSlot.java", source / "radar/AirborneTrackFile.java",
             source / "radar/AirborneTrackQuality.java", source / "radar/AirborneRadarProfile.java",
             source / "client/display/AirborneContactStyle.java",
+            source / "client/display/AirborneDisplayRange.java",
             source / "client/display/AirborneContactView.java",
             source / "client/display/AirbornePpiGeom.java",
         ], {"ContactAdapterProbe": HARNESS})

@@ -1,19 +1,24 @@
 #!/usr/bin/env python3
 """Execute the complete production cockpit/FCR packet codecs against explicit API fixtures.
 
-Both packet source files, AirborneScanWire, SensorFieldWire, EW payload, contacts,
-missiles and FCR arms are compiled unchanged. Minecraft/Netty/Forge APIs and the
-pylon payload are fixtures; no packet encode/decode method is rewritten or
+All three packet source files, AirborneScanWire, SensorFieldWire, EW payload, contacts,
+missiles and FCR arms are compiled unchanged. Minecraft/Netty/Forge APIs, IR
+handler services and the pylon payload are fixtures; no packet codec is rewritten or
 extracted. This validates body/tail field alignment, valid-contact filtering,
 caps and observation metadata, not real Netty/Forge ABI or game networking.
 """
 from __future__ import annotations
 
 import argparse
+import hashlib
+import subprocess
 import tempfile
 from pathlib import Path
 from track_probe import compile_probe, run
 from wire_probe import VECTOR
+
+BASELINE_CUES_BLOB = "0eedb6f85c186b0ac351fc6b6d119af520472101"
+BASELINE_CUES_REF = "a26e75e6b3ab0937be37748824fd3b57ca472ced"
 
 
 BUFFER = r"""
@@ -56,6 +61,9 @@ public final class FriendlyByteBuf {
  public FriendlyByteBuf writeVarInt(int v){while((v&~127)!=0){writeByte((v&127)|128);v>>>=7;}return writeByte(v);}
  public int readVarInt(){int v=0;for(int s=0;s<35;s+=7){int b=readUnsignedByte();v|=(b&127)<<s;if((b&128)==0)return v;}
   throw new IllegalArgumentException("VarInt too long");}
+ public FriendlyByteBuf writeVarLong(long v){while((v&~127L)!=0){writeByte((int)(v&127L)|128);v>>>=7;}return writeByte((int)v);}
+ public long readVarLong(){long v=0;for(int s=0;s<70;s+=7){int b=readUnsignedByte();v|=(long)(b&127)<<s;if((b&128)==0)return v;}
+  throw new IllegalArgumentException("VarLong too long");}
  public FriendlyByteBuf writeUtf(String s){return writeUtf(s,32767);}
  public FriendlyByteBuf writeUtf(String s,int max){byte[] b=s.getBytes(StandardCharsets.UTF_8);
   if(s.length()>max||b.length>max*3)throw new IllegalArgumentException("UTF cap");
@@ -91,6 +99,7 @@ FIXTURES = {
  package net.minecraftforge.network;
  public final class NetworkEvent {public static final class Context {
   public void enqueueWork(Runnable task){throw new AssertionError("network handler outside codec test");}
+  public net.minecraft.server.level.ServerPlayer getSender(){throw new AssertionError("server handler outside codec test");}
   public void setPacketHandled(boolean value){}
  }}
 """,
@@ -107,13 +116,127 @@ FIXTURES = {
 """,
 "com.yourname.radaraddon.block.entity.AirborneRadarBlockEntity": r"""
  package com.yourname.radaraddon.block.entity;
- public final class AirborneRadarBlockEntity {public enum AirborneMode {TWS,SCR,STT,HMS;
+ public final class AirborneRadarBlockEntity extends net.minecraft.world.level.block.entity.BlockEntity {
+  public void setCues(java.util.List<Long> ids,net.minecraft.server.level.ServerLevel level){throw new AssertionError("BE handler outside codec test");}
+  public enum AirborneMode {TWS,SCR,STT,HMS;
   public static AirborneMode parse(String text){return valueOf(text);}
  }}
 """,
 "com.yourname.radaraddon.ew.EwShipState": r"""
  package com.yourname.radaraddon.ew;
  public final class EwShipState {public static final byte FLAG_DF=1,FLAG_BEAM=2,FLAG_SPOOF=4,FLAG_HDN=8;}
+""",
+"net.minecraft.world.level.Level": r"""
+ package net.minecraft.world.level;
+ public class Level {public boolean isClientSide;}
+""",
+"net.minecraft.world.level.block.entity.BlockEntity": r"""
+ package net.minecraft.world.level.block.entity;
+ public class BlockEntity {public net.minecraft.world.level.Level getLevel(){throw new AssertionError("world access outside codec test");}}
+""",
+"net.minecraft.server.level.ServerLevel": r"""
+ package net.minecraft.server.level;
+ import net.minecraft.core.BlockPos;import net.minecraft.world.level.block.entity.BlockEntity;
+ public class ServerLevel extends net.minecraft.world.level.Level {
+  public Object getBlockState(BlockPos p){throw new AssertionError("world access outside codec test");}
+  public BlockEntity getBlockEntity(BlockPos p){throw new AssertionError("world access outside codec test");}
+  public long getGameTime(){throw new AssertionError("world access outside codec test");}
+ }
+""",
+"net.minecraft.server.level.ServerPlayer": r"""
+ package net.minecraft.server.level;
+ public class ServerPlayer {public Object containerMenu;
+  public net.minecraft.world.level.Level level(){throw new AssertionError("player access outside codec test");}}
+""",
+"com.yourname.radaraddon.world.ExistingBlockEntities": r"""
+ package com.yourname.radaraddon.world;
+ import net.minecraft.server.level.ServerPlayer;import net.minecraft.core.BlockPos;
+ import net.minecraft.world.level.block.entity.BlockEntity;
+ public class ExistingBlockEntities {
+  public static BlockEntity radarAction(ServerPlayer p,BlockPos at){throw new AssertionError("handler outside codec test");}
+  public static boolean radarActionNear(ServerPlayer p,BlockPos at,BlockEntity be){throw new AssertionError("handler outside codec test");}
+ }
+""",
+"com.yourname.radaraddon.network.NetworkGuards": r"""
+ package com.yourname.radaraddon.network;
+ public class NetworkGuards {public static final double DEFAULT_BLOCK_RANGE=64;
+  public static boolean requireNearBlock(net.minecraft.server.level.ServerPlayer p,net.minecraft.core.BlockPos at,double range){
+   throw new AssertionError("guard outside codec test");}}
+""",
+"com.yourname.radaraddon.menu.TrackingRadarMenu": r"""
+ package com.yourname.radaraddon.menu;
+ public class TrackingRadarMenu {
+  public net.minecraft.core.BlockPos getBlockPos(){throw new AssertionError("menu outside codec test");}
+  public boolean stillValid(net.minecraft.server.level.ServerPlayer p){throw new AssertionError("menu outside codec test");}}
+""",
+"com.yourname.radaraddon.LaserPodRackScan": r"""
+ package com.yourname.radaraddon;
+ public class LaserPodRackScan {
+  public static CueRackFixture classify(net.minecraft.server.level.ServerLevel l,Object state,net.minecraft.core.BlockPos p,
+   net.minecraft.world.level.block.entity.BlockEntity be){throw new AssertionError("rack outside codec test");}}
+""",
+"com.yourname.radaraddon.CueRackFixture": r"""
+ package com.yourname.radaraddon;
+ public class CueRackFixture {
+  public CueRackFixture selectedRail(int rail,int kind){throw new AssertionError("rack outside codec test");}
+  public int railKind(int rail){throw new AssertionError("rack outside codec test");}
+  public int kind(){throw new AssertionError("rack outside codec test");}}
+""",
+"com.yourname.radaraddon.bread.cannon.ContraptionRackAccess": r"""
+ package com.yourname.radaraddon.bread.cannon;
+ public class ContraptionRackAccess {
+  public static com.yourname.radaraddon.CueRackFixture classifyAt(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p){
+   throw new AssertionError("rack outside codec test");}}
+""",
+"com.yourname.radaraddon.fleet.FleetRackKinds": r"""
+ package com.yourname.radaraddon.fleet;
+ public class FleetRackKinds {public static int base(int kind){throw new AssertionError("rack outside codec test");}}
+""",
+"com.yourname.radaraddon.guidance.aam.IrLaunchCueService": r"""
+ package com.yourname.radaraddon.guidance.aam;
+ import net.minecraft.server.level.*;import net.minecraft.core.BlockPos;
+ public class IrLaunchCueService {
+  public static boolean racksAgree(ServerLevel l,BlockPos p,BlockPos r){throw new AssertionError("IR outside codec test");}
+  public static CueViewFixture observeView(ServerLevel l,ServerPlayer p,BlockPos seat,BlockPos rack,long cue,boolean permitted,int kind){
+   throw new AssertionError("IR outside codec test");}
+  public static void logGuard(ServerPlayer p,BlockPos r,String why){throw new AssertionError("IR outside codec test");}}
+""",
+"com.yourname.radaraddon.guidance.aam.CueViewFixture": r"""
+ package com.yourname.radaraddon.guidance.aam;
+ public class CueViewFixture {public int code;public CueTargetFixture cue;public Object detail;
+  public net.minecraft.world.phys.Vec3 axis;public boolean locked;public double signal;
+  public boolean captured(){throw new AssertionError("IR outside codec test");}}
+""",
+"com.yourname.radaraddon.guidance.aam.CueTargetFixture": r"""
+ package com.yourname.radaraddon.guidance.aam;
+ public class CueTargetFixture {public long shipOrZero(){throw new AssertionError("IR outside codec test");}}
+""",
+"com.yourname.radaraddon.guidance.aam.IrCaptureDetail": r"""
+ package com.yourname.radaraddon.guidance.aam;
+ public class IrCaptureDetail {public static Object guard(String why){throw new AssertionError("IR outside codec test");}}
+""",
+"com.yourname.radaraddon.guidance.aam.IrCaptureRules": r"""
+ package com.yourname.radaraddon.guidance.aam;public class IrCaptureRules {public static final int DENIED=1;}
+""",
+"com.yourname.radaraddon.network.RadarAddonNetwork": r"""
+ package com.yourname.radaraddon.network;
+ public class RadarAddonNetwork {public static void sendToClient(net.minecraft.server.level.ServerPlayer p,Object packet){
+  throw new AssertionError("network send outside codec test");}}
+""",
+"com.yourname.radaraddon.network.ExtNetwork": r"""
+ package com.yourname.radaraddon.network;
+ public class ExtNetwork {public static void sendToClient(net.minecraft.server.level.ServerPlayer p,Object packet){
+  throw new AssertionError("network send outside codec test");}}
+""",
+"com.yourname.radaraddon.network.HandoffAckPacket": r"""
+ package com.yourname.radaraddon.network;
+ public class HandoffAckPacket {public HandoffAckPacket(net.minecraft.core.BlockPos p,long ship,boolean capture,Object detail,
+  int code,net.minecraft.core.BlockPos rack,int seq,int epoch){throw new AssertionError("IR outside codec test");}}
+""",
+"com.yourname.radaraddon.network.IrSeekerHudPacket": r"""
+ package com.yourname.radaraddon.network;
+ public class IrSeekerHudPacket {public IrSeekerHudPacket(net.minecraft.core.BlockPos p,int seq,int epoch,float x,float y,float z,
+  boolean locked,int signal,int code){throw new AssertionError("IR outside codec test");}}
 """,
 # Pylons carry only a sentinel payload in this boundary test; their weapon/fleet
 # codec is not part of the airborne contact change and is not claimed tested.
@@ -136,6 +259,7 @@ import com.yourname.radaraddon.network.*;
 import com.yourname.radaraddon.block.entity.*;
 import com.yourname.radaraddon.ew.*;
 import com.yourname.radaraddon.sensor.*;
+import com.yourname.radaraddon.radar.AirborneRadarProfile;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.network.FriendlyByteBuf;
@@ -272,32 +396,88 @@ public final class AirbornePacketProbe {
   near(q.scan.userAzWorld,252.5,"invalid profile preserves user center");
   contacts(q.targets,ts,96,"invalid profile "+invalid);checkEw(q.ew);
  }
+ private static SetHudCuesPacket cues(List<Long> ids){
+  return new SetHudCuesPacket(new BlockPos(-91,127,64),ids,true,new BlockPos(82,-15,-73),
+    Long.MIN_VALUE+17,Long.MAX_VALUE-19,123456,654321,201);
+ }
+ private static void cueTail(SetHudCuesPacket p,SetHudCuesPacket q){
+  check(q.pos.equals(p.pos)&&q.rack.equals(p.rack),"C2S cue seat and rack survive the list");
+  check(q.irObserve==p.irObserve&&q.request==p.request&&q.cue==p.cue,"C2S cue IR flag and VarLong suffix aligned");
+  check(q.requestSeq==p.requestSeq&&q.sessionEpoch==p.sessionEpoch&&q.rail==p.rail,
+    "C2S cue request sequence/session/unsigned rail suffix aligned");
+ }
+ private static void checkCues(List<Long> source,List<Long> expected){
+  SetHudCuesPacket p=cues(source);FriendlyByteBuf out=new FriendlyByteBuf();
+  SetHudCuesPacket.encode(p,out);
+  check((out.bytes()[8]&255)==expected.size(),"production cue encoder declares the filtered count");
+  out.writeInt(0x12345678);
+  FriendlyByteBuf in=new FriendlyByteBuf(out.bytes());SetHudCuesPacket q=SetHudCuesPacket.decode(in);
+  check(q.ids.equals(expected),"production C2S cue list preserves valid order up to twelve");
+  cueTail(p,q);
+  check(in.readableBytes()==4&&in.readInt()==0x12345678&&in.readableBytes()==0,
+    "C2S cue roundtrip consumes exactly its own payload");
+ }
+ private static void checkCueCapacity(){
+  for(int count:new int[]{0,10,12,32}){
+   ArrayList<Long> source=new ArrayList<>();for(int i=0;i<count;i++)source.add(100L+i);
+   checkCues(source,source.subList(0,Math.min(12,count)));
+  }
+  ArrayList<Long> gaps=new ArrayList<>();gaps.add(null);gaps.add(0L);gaps.add(101L);gaps.add(101L);
+  for(long id=102;id<=130;id++){gaps.add(null);gaps.add(0L);gaps.add(id);gaps.add(id);}
+  checkCues(gaps,List.of(101L,102L,103L,104L,105L,106L,107L,108L,109L,110L,111L,112L));
+  checkCues(null,List.of());
+  SetHudCuesPacket p=cues(List.of());FriendlyByteBuf declared=new FriendlyByteBuf();
+  declared.writeBlockPos(p.pos).writeByte(255);
+  for(int i=0;i<255;i++)declared.writeLong(i==0||i==3?0L:i==1||i==2?111L:1000L+i);
+  declared.writeBoolean(p.irObserve).writeBlockPos(p.rack).writeVarLong(p.request).writeVarLong(p.cue)
+    .writeVarInt(p.requestSeq).writeVarInt(p.sessionEpoch).writeByte(p.rail).writeInt(0x24681357);
+  FriendlyByteBuf in=new FriendlyByteBuf(declared.bytes());SetHudCuesPacket q=SetHudCuesPacket.decode(in);
+  check(q.ids.equals(List.of(111L,1004L,1005L,1006L,1007L,1008L,1009L,1010L,1011L,1012L,1013L,1014L)),
+    "declared 255 cue decoder retains only the first twelve valid unique IDs");
+  cueTail(p,q);
+  check(in.readableBytes()==4&&in.readInt()==0x24681357&&in.readableBytes()==0,
+    "decoder consumes all 255 declared IDs before reading the suffix");
+  FriendlyByteBuf shortPacket=new FriendlyByteBuf();shortPacket.writeBlockPos(p.pos).writeByte(255).writeLong(1L);
+  boolean rejected=false;
+  try{SetHudCuesPacket.decode(new FriendlyByteBuf(shortPacket.bytes()));}catch(IndexOutOfBoundsException expected){rejected=true;}
+  check(rejected,"declared cue list truncation cannot be mistaken for a valid suffix");
+ }
  public static void main(String[] args){
+  if(args.length>0&&(args[0].equals("cue-capacity")||args[0].equals("cue-legacy"))){
+   ArrayList<Long> twelve=new ArrayList<>();for(long id=100;id<112;id++)twelve.add(id);
+   boolean old=args[0].equals("cue-legacy");
+   checkCues(twelve,old?twelve.subList(0,8):twelve);
+   System.out.println("PASS real "+(old?"a26 legacy":"current")+" C2S codec: twelve valid candidates -> "+(old?8:12)
+     +"; all existing fields and end sentinel aligned ("+checks+" assertions)");return;
+  }
   if(args.length>0&&args[0].equals("null-only")){
    List<AirborneRadarTarget> bad=targets(3,true);checkFcr(fcr(bad),bad);
    System.out.println("PASS FCR null filtering");return;
   }
   for(int count:new int[]{0,3,120})for(boolean gaps:new boolean[]{false,true}){
    List<AirborneRadarTarget> ts=targets(count,gaps);
-   for(int profile:new int[]{0,1,2,3,4}){
-    boolean ready=profile!=0,mixed=profile==2;checkRadar(radar(ts,profile,ready,mixed),ts,profile,ready,mixed);
+   for(int profile=0;profile<=AirborneRadarProfile.MAX_ID;profile++){
+    boolean ready=profile!=0,mixed=AirborneRadarProfile.fromId(profile).interleavedTws;
+    checkRadar(radar(ts,profile,ready,mixed),ts,profile,ready,mixed);
    }
    checkFcr(fcr(ts),ts);
   }
   // Do not let decode's production drain hide a missing scan-tail read.
   checkRadar(radar(targets(4,false),3,false,false),targets(4,false),3,false,false);
-  for(int invalid:new int[]{5,255}){
+  for(int invalid:new int[]{9,255}){
    checkRadar(radar(targets(3,true),invalid,true,false),targets(3,true),0,true,false);
    checkInvalidReceivedProfile(invalid);
   }
-  System.out.println("PASS "+checks+" complete production cockpit/FCR codec assertions: contact filter/caps + scan/observation tails");
+  checkCueCapacity();
+  System.out.println("PASS "+checks+" complete production cockpit/FCR/HUD-cues codec assertions: contacts, profiles 0-8, cue cap and tails");
  }
 }
 """
 
 PRODUCTION = [
  "network/AirborneRadarDataPacket.java", "network/AirborneFcrDataPacket.java",
- "network/AirborneScanWire.java", "network/SensorFieldWire.java", "network/SensorFieldParsed.java",
+ "network/AirborneScanWire.java", "network/SetHudCuesPacket.java", "radar/AirborneRadarProfile.java",
+ "network/SensorFieldWire.java", "network/SensorFieldParsed.java",
  "network/AirborneFcrArmSnap.java", "block/entity/AirborneRadarTarget.java",
  "block/entity/AirborneMissileTrack.java", "ew/EwPodSnap.java", "ew/EwMode.java", "GuidanceMode.java",
  "sensor/RadarFrame.java", "sensor/RadarSpan.java", "sensor/ClutterSample.java", "sensor/SensorQuality.java",
@@ -312,6 +492,7 @@ def main() -> int:
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[3])
     parser.add_argument("--expect-fcr-null-failure", action="store_true",
                         help="Record the real pre-fix FCR null dereference; fails if that codec no longer has it")
+    parser.add_argument("--cue-baseline-ref", help="Compare only current 12-cue capacity with the real a26 class from git show REF:path; strict blob hash check")
     args = parser.parse_args()
     base = args.root.resolve() / "src/main/java/com/yourname/radaraddon"
     with tempfile.TemporaryDirectory(prefix="airborne-packet-probe-") as temp:
@@ -322,16 +503,30 @@ def main() -> int:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(source, encoding="utf-8")
             sources.append(path)
-        output = compile_probe(work, sources, {"AirbornePacketProbe": HARNESS})
+        output = compile_probe(work / "current", sources.copy(), {"AirbornePacketProbe": HARNESS})
         command = ["java", "-cp", str(output), "AirbornePacketProbe"]
-        if args.expect_fcr_null_failure:
+        if args.cue_baseline_ref:
+            relative = "src/main/java/com/yourname/radaraddon/network/SetHudCuesPacket.java"
+            original = subprocess.check_output(["git", "-C", str(args.root.resolve()), "show",
+                                                args.cue_baseline_ref + ":" + relative])
+            blob = hashlib.sha1(b"blob " + str(len(original)).encode("ascii") + b"\0" + original).hexdigest()
+            assert blob == BASELINE_CUES_BLOB, f"Not the verified {BASELINE_CUES_REF} production cue class: {blob}"
+            old_source = work / "legacy-source" / relative
+            old_source.parent.mkdir(parents=True)
+            old_source.write_bytes(original)
+            legacy_sources = [old_source if path == base / "network/SetHudCuesPacket.java" else path for path in sources]
+            legacy = compile_probe(work / "legacy", legacy_sources, {"AirbornePacketProbe": HARNESS})
+            print(run(["java", "-cp", str(legacy), "AirbornePacketProbe", "cue-legacy"]).stdout.strip())
+            print(run(command + ["cue-capacity"]).stdout.strip())
+            print("PASS actual " + BASELINE_CUES_REF + " C2S source blob " + blob)
+        elif args.expect_fcr_null_failure:
             result = run(command + ["null-only"], check=False)
             assert result.returncode != 0 and "NullPointerException" in result.stderr, (
                 "expected real pre-fix null dereference was not reproduced\n" + result.stdout + result.stderr)
             print("PASS pre-fix negative control: real FCR encode throws NullPointerException on the first null contact")
         else:
             print(run(command).stdout.strip())
-    print("BOUNDARIES MC/Netty/Forge and pylon payload are fixtures; full packet + scan/sensor/EW codecs are production source")
+    print("BOUNDARIES MC/Netty/Forge, IR handler services and pylon payload are fixtures; full cockpit/FCR/cues + scan/sensor/EW codecs are production source")
     print("NOT_RUN real Forge networking, Netty ABI, weapon-pylon codec and live multiplayer")
     return 0
 

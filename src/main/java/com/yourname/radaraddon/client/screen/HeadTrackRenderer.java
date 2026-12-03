@@ -480,14 +480,7 @@ public class HeadTrackRenderer {
             return;
         }
         if (altCursor && HudRadarScope.contains(m[0], m[1])) {
-            int cur = HudRadarScope.hudRangeMeters();
-            int next;
-            if (event.getScrollDelta() > 0) {
-                next = cur >= 7000 ? 4000 : (cur >= 3000 ? 2000 : 8000);
-            } else {
-                next = cur < 3000 ? 4000 : (cur < 7000 ? 8000 : 2000);
-            }
-            HudRadarScope.setRange(seat, next);
+            HudRadarScope.cycleRange(seat, event.getScrollDelta() > 0 ? -1 : 1);
             if (event.isCancelable()) event.setCanceled(true);
             return;
         }
@@ -746,3 +739,4 @@ public class HeadTrackRenderer {
         return new int[]{mx, my};
     }
 }
+

@@ -87,7 +87,7 @@ public final class RasterScheduleProbe {
    require(covered,"nominal_search_volume_has_hole_at_"+az+"_"+el);
   }
 
-  for(int dwell:new int[]{10,20})for(int count:new int[]{1,2,3,4,6}){
+  for(int dwell:new int[]{8,10,12,15,20})for(int count:new int[]{1,2,3,4,5,6}){
    int frame=count*dwell,limit=AirborneScanSchedule.mixedFrameTicks(frame,dwell),worst=0;
    long[] seen=new long[count];Arrays.fill(seen,-1);
    for(long t=0;t<frame*12L;t+=dwell){
@@ -103,6 +103,41 @@ public final class RasterScheduleProbe {
   require(AirborneScanRaster.dwellStart(0,0),"invalid_dwell_should_not_divide_by_zero");
   require(AirborneRadarProfile.SAPFIR_23.dwellTicks==20 && AirborneRadarProfile.AESA.dwellTicks==10,
           "profile_schedule_contract");
+  int[] normalFrames={48,48,40,32},wideFrames={60,72,60,48};
+  for(int id=5;id<=8;id++){
+   AirborneRadarProfile fit=AirborneRadarProfile.fromId(id);
+   require(AirborneScanRaster.frameTicks(fit.defaultAzHalf,fit.defaultElHalf,fit.dwellTicks)==normalFrames[id-5],
+           "new_fit_default_frame_"+id);
+   require(AirborneScanRaster.frameTicks(fit.maxAzHalf,fit.maxElHalf,fit.dwellTicks)==wideFrames[id-5],
+           "new_fit_max_frame_"+id);
+   for(float[] volume:new float[][]{{10,5},{fit.defaultAzHalf,fit.defaultElHalf},{fit.maxAzHalf,fit.maxElHalf}}){
+    float az=volume[0],el=volume[1];int count=AirborneScanRaster.bars(el);
+    int frame=AirborneScanRaster.frameTicks(az,el,fit.dwellTicks);
+    int limit=fit.interleavedTws?AirborneScanSchedule.mixedFrameTicks(frame,fit.dwellTicks):frame;
+    List<float[]> fitCells=new ArrayList<>();List<Integer> fitBars=new ArrayList<>();int queries=0;
+    for(long t=0;t<limit && fitBars.size()<count;t++){
+     if(!AirborneScanRaster.dwellStart(t,fit.dwellTicks))continue;
+     queries++;
+     if(fit.interleavedTws && AirborneScanSchedule.trackDwell(t,fit.dwellTicks)){
+      near(AirborneScanSchedule.searchTick(t+.01,fit.dwellTicks),
+           AirborneScanSchedule.searchTick(t+fit.dwellTicks-.01,fit.dwellTicks),"new_fit_search_clock_moved_in_track");
+      continue;
+     }
+     double logical=fit.interleavedTws?AirborneScanSchedule.searchTick(t,fit.dwellTicks):t;
+     float[] cell=AirborneScanRaster.dwell((long)logical,az,el,fit.dwellTicks);
+     fitCells.add(cell);fitBars.add((int)cell[4]);
+     double render=fit.interleavedTws?AirborneScanSchedule.searchTick(t+.5,fit.dwellTicks):t+.5;
+     require(AirborneScanRaster.beamAt(render,az,el,fit.dwellTicks)[2]==cell[4],"new_fit_ui_query_bar_mismatch");
+    }
+    require(fitBars.size()==count && queries<=limit/fit.dwellTicks,"new_fit_frame_incomplete_or_exceeded_query_budget");
+    for(int bar=0;bar<count;bar++)require(fitBars.get(bar)==bar,"new_fit_search_bar_skipped_or_repeated");
+    for(float azOff=-az;azOff<=az;azOff+=5)for(float elOff=-el;elOff<=el;elOff+=5){
+     boolean hit=false;for(float[] cell:fitCells)hit|=AirborneScanRaster.covers(cell,azOff,elOff);
+     require(hit,"new_fit_volume_hole_"+id+"_"+azOff+"_"+elOff);
+    }
+   }
+  }
+  require(AirborneScanRaster.frameTicks(10,5,8)==8,"n036_narrow_volume_slower_than_default_aesa");
   System.out.println("PASS "+checks+" production-raster/schedule assertions; mixed search bars "+bars+"; 4 search + 2 track / 60 ticks");
  }
 }
@@ -148,7 +183,7 @@ def main() -> None:
             original = next(line for line in run(["java", "-cp", str(old), "LegacyRasterProbe"]).stdout.splitlines()
                             if line.startswith("legacy-raster-fingerprint="))
             assert fingerprint == original, f"old API behavior changed: {original} -> {fingerprint}"
-            print("PASS current and c22 old raster API fingerprints identical: " + fingerprint)
+            print("PASS current and supplied baseline old raster API fingerprints identical: " + fingerprint)
         else:
             print("SKIP original-checkout comparison; pass --baseline-root to enable it")
         for name in ("AirborneScanRaster", "AirborneScanSchedule"):

@@ -182,7 +182,7 @@ public final class SensorFeedCache {
         public List<com.yourname.radaraddon.network.AirbornePylonSnap> pylons = new ArrayList<>();
         public boolean hasEsm;
         public List<AirborneEsmPlotSnap> esmPlots = new ArrayList<>();
-        /** 客户端量程（米），GUI 2/4/8 km；墙屏默认 8 km。不进协议。 */
+        /** 客户端显示量程（米）；型号决定可用档位，默认 8 km。不进协议。 */
         public double displayRange = AirbornePpiGeom.DEFAULT_RANGE;
         public String channelShortName = "";
         public boolean aesa;
@@ -421,6 +421,7 @@ public final class SensorFeedCache {
         f.scrScanEl = pkt.scrScanEl;
         f.scanAuto = pkt.scanAuto;
         f.scan = pkt.scan != null ? pkt.scan : com.yourname.radaraddon.network.AirborneScanWire.EMPTY;
+        f.displayRange = AirborneDisplayRange.snap(f.displayRange, f.scan.profileId);
         f.antennaAngle = pkt.antennaAngle;
         f.burnThrough = pkt.burnThrough;
         f.candidates = new ArrayList<>(pkt.candidates != null ? pkt.candidates : List.of());
@@ -477,7 +478,22 @@ public final class SensorFeedCache {
 
     public static void putAirborneFromFcr(com.yourname.radaraddon.network.AirborneFcrDataPacket pkt) {
         if (pkt == null || pkt.pos == null) return;
-        AirborneFeed f = AIRBORNE.computeIfAbsent(pkt.pos.immutable(), AirborneFeed::new);
+        AirborneFeed f = AIRBORNE.compute(pkt.pos.immutable(), (pos, previous) -> {
+            if (previous == null) return new AirborneFeed(pos);
+            if (!previous.fromRadar && pos.equals(previous.pos)) return previous;
+            // A temporary display alias must not let a WSO packet overwrite the source radar's feed.
+            AirborneFeed own = new AirborneFeed(pos);
+            own.displayRange = previous.displayRange;
+            return own;
+        });
+        f.fromRadar = false;
+        f.aesa = false;
+        f.scan = com.yourname.radaraddon.network.AirborneScanWire.EMPTY;
+        f.scrScanAngle = 0f;
+        f.scrScanEl = 0f;
+        f.scanAuto = false;
+        f.antennaAngle = 0.0;
+        f.displayRange = AirborneDisplayRange.snap(f.displayRange, 0);
         f.radarPos = worldPosOf(pkt.pos);
         f.targets = new ArrayList<>(pkt.targets != null ? pkt.targets : List.of());
         f.lockedShipIds = pkt.slaveLock != 0L ? new ArrayList<>(List.of(pkt.slaveLock)) : new ArrayList<>();

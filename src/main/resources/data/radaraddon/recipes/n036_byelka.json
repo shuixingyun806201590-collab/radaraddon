@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "IFI",
+    "CAC",
+    "IRI"
+  ],
+  "key": {
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "F": {
+      "item": "radaraddon:aesa_array"
+    },
+    "C": {
+      "item": "minecraft:diamond"
+    },
+    "A": {
+      "item": "radaraddon:n035_irbis"
+    },
+    "R": {
+      "item": "minecraft:redstone_block"
+    }
+  },
+  "result": {
+    "item": "radaraddon:n036_byelka",
+    "count": 1
+  }
+}
