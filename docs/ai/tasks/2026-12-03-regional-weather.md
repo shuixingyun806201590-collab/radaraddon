@@ -120,3 +120,5 @@ volume.glsl 的weatherAt已经是随风的区域噪声，但Java没有共同采�
 - 新CloudPixelUnpack在上传前保存并清空行宽/图像高/各级跳过、字节交换、位序及PBO，上传后finally恢复。雨列、天气噪声/云形及云图集分配均覆盖，固定复用状态数组，正常渲染不为每帧创建guard对象。事件size读取使用已发布数组长度。
 - 实际RTX5060 Laptop / 驱动591.86独立GL检查3106项通过：污染上述状态、PBO绑定、重复上传、异常退出时完整恢复、逐个Float数据回读一致。3793事件/协议检查继续通过。这里只验证上传机制，不是Minecraft场景/帧率验收；待封存重建及同场景重跑。
 - 技术依据：https://wikis.khronos.org/opengl/GLAPI/glPixelStore 和 https://wikis.khronos.org/opengl/GLAPI/glTexSubImage2D 。
+
+上传修复版完整重混淆/封存2m43s通过，`d62d88db248f`，dirty=false，SHA-256 `d6bcd59f86c3cd6e7c8c34519a6d9724127baa24cecb2dbe0dbe6ed8b5d52230`；CRC和三核封存通过。隔离复测启动在weather-1203/runs/20261203-102519-candidate-6ec7a，正式包仍B7FC9A18。

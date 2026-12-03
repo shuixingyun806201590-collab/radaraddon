@@ -32,10 +32,13 @@ public final class WeatherBench {
  @SubscribeEvent public static void frame(TickEvent.RenderTickEvent e){
   if(e.phase!=TickEvent.Phase.END||age<1)return;var mc=Minecraft.m_91087_();if(mc.f_91073_==null||mc.f_91074_==null)return;
   try{
-   int[] marks={150,280,400,490,530,590,740,800,950};
+   int[] marks={60,150,280,400,490,530,590,740,800,950};
    if(photo<marks.length&&age>=marks[photo]){
     String name="scene-"+photo+"-"+age;photo++;
     try(var im=Screenshot.m_92279_(mc.m_91385_())){im.m_85066_(OUT.resolve(name+".png"));}
+    var rr=Class.forName("com.yourname.radaraddon.dhground.client.cloud.RegionalPrecipitationRenderer");
+    var uf=rr.getDeclaredField("UNPACK");uf.setAccessible(true);var unpack=uf.get(null);var vf=unpack.getClass().getDeclaredField("values");vf.setAccessible(true);var bf=unpack.getClass().getDeclaredField("buffer");bf.setAccessible(true);
+    log(name+" priorUnpack="+java.util.Arrays.toString((int[])vf.get(unpack))+" priorPbo="+bf.get(unpack));
     log(name+" cloud="+com.yourname.radaraddon.dhground.client.cloud.CumulusRenderer.active()+" cloudFrames="+com.yourname.radaraddon.dhground.client.cloud.CumulusRenderer.renderedFrames()+" weatherReady="+com.yourname.radaraddon.weather.client.WeatherClientState.ready()+" gl="+org.lwjgl.opengl.GL11.glGetError());
    }
   }catch(Throwable ex){log("FRAME_ERROR "+ex);finished=true;}
