@@ -15,6 +15,7 @@ final class FlightChunkPlayer {
     boolean landing, recovering;
     /** Chunks inside the current radius were still owed at the end of the last step. */
     boolean ringPending;
+    boolean recoveryDebt, recoveryBusy;
     boolean meshCoverage;
     boolean toldActive;
     int toldOriginal;

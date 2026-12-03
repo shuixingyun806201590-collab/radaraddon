@@ -73,7 +73,10 @@ final class FlightChunkSendingBridge {
             // entrySet is the original owner's complete map, not the per-tick selection returned by keySet.
             for (var entry : ((Map<?, ?>) pending.get(p)).entrySet()) {
                 ChunkPos pos = (ChunkPos) entry.getKey();
-                if (p.serverLevel().getChunkSource().getChunkNow(pos.x, pos.z) != null) ready++;
+                // keySet deliberately holds future rings. Counting those here would
+                // make expansion wait for packets that cannot be selected until expansion.
+                if (FlightChunkRadius.inCurrentTerrainRing(p, pos.x, pos.z)
+                        && p.serverLevel().getChunkSource().getChunkNow(pos.x, pos.z) != null) ready++;
             }
             return ready;
         } catch (IllegalAccessException ex) { return -1; }

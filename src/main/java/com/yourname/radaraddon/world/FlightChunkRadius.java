@@ -60,6 +60,13 @@ public final class FlightChunkRadius {
         return s == null || !s.active() || inRange(s, x, z, s.radius.effective);
     }
 
+    /** External remote/shipyard or future-ring debt is not debt of the ring being restored. */
+    static boolean inCurrentTerrainRing(ServerPlayer p, int x, int z) {
+        FlightChunkPlayer s = PLAYERS.get(p);
+        return s != null && s.world == p.serverLevel()
+                && inRange(s, x, z, Math.min(s.original, s.radius.effective));
+    }
+
     private static boolean inRange(FlightChunkPlayer s, int x, int z, int radius) {
         return ChunkMap.isChunkInRange(x, z, s.cx, s.cz, radius);
     }
@@ -130,10 +137,12 @@ public final class FlightChunkRadius {
         if (!Double.isFinite(s.agl) && at.y > p.serverLevel().getMaxBuildHeight() + VsAheadConfig.flightHighAboveGround() + VsAheadConfig.flightHeightHysteresis())
             s.agl = at.y - p.serverLevel().getMaxBuildHeight();
         boolean was = s.active();
+        s.recoveryDebt = holdExpand(p, s);
+        s.recoveryBusy = p.getServer() != null && p.getServer().getAverageTickTime() > BUSY_MSPT;
         s.radius.step(tick, enabled() && s.meshCoverage && !p.isSpectator(), ship != null && p.isPassenger(), speed, s.agl, view,
                 VsAheadConfig.radiusHigh(), VsAheadConfig.radiusLow(), VsAheadConfig.flightHighAboveGround(),
                 VsAheadConfig.flightHeightHysteresis(), VsAheadConfig.flightSlowSpeed(), VsAheadConfig.flightSpeedHysteresis(),
-                VsAheadConfig.restoreAfterSlowTicks(), VsAheadConfig.expandEveryTicks(), holdExpand(p, s));
+                VsAheadConfig.restoreAfterSlowTicks(), VsAheadConfig.expandEveryTicks(), s.recoveryDebt, s.recoveryBusy);
         s.recovering = was && !s.radius.flying;
         s.landing = false;
         if (s.radius.flying && s.vy < -0.5 && Double.isFinite(s.agl) && s.agl < 256) {
@@ -184,13 +193,12 @@ public final class FlightChunkRadius {
                 && (!ChunkSendSpread.otherMod() || FlightChunkSendingBridge.readyQueued(p) == 0)) s.recovering = false;
     }
 
-    /** Grow the radius only after the last ring is delivered and while the server keeps up (average tick under 40 ms). */
+    /** Queue debt is a hard gate; server load is a separate bounded pacing signal. */
     static final float BUSY_MSPT = 40f;
     private static boolean holdExpand(ServerPlayer p, FlightChunkPlayer s) {
         if (s.ringPending || ChunkSendSpread.owed(p) > 0) return true;
         if (ChunkSendSpread.otherMod() && FlightChunkSendingBridge.readyQueued(p) > 0) return true;
-        var server = p.getServer();
-        return server != null && server.getAverageTickTime() > BUSY_MSPT;
+        return false;
     }
 
     private static double ground(ServerPlayer p, double x, double z) {
@@ -210,6 +218,8 @@ public final class FlightChunkRadius {
         FlightChunkPlayer s = PLAYERS.get(p);
         return s == null ? "flight terrain radius: inactive" : "flight terrain radius " + s.radius.effective + "/" + s.original
                 + " target=" + s.radius.target + " flying=" + s.radius.flying + " high=" + s.radius.high + " agl=" + s.agl
+                + " recoveryDebt=" + s.recoveryDebt + " recoveryBusy=" + s.recoveryBusy
+                + " eligibleExternalQueue=" + (ChunkSendSpread.otherMod() ? FlightChunkSendingBridge.readyQueued(p) : 0)
                 + " meshCoverage=" + s.meshCoverage
                 + " known=" + s.known.size() + " sent=" + s.sent.size() + " queue=" + ChunkSendSpread.owed(p)
                 + " externalQueue=" + (ChunkSendSpread.otherMod() ? FlightChunkSendingBridge.queued(p) : 0)
