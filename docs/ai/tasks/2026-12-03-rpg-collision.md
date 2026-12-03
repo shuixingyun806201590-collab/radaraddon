@@ -1,12 +1,12 @@
 # RPG-COLLISION：手持 RPG 穿墙 / 穿 VS 船体
 
 - 来源：用户 2026-12-03 实测“RPG 发射后弹头会穿墙或者穿过 VS 实体”。本轮为独立缺陷修复，不续改旧 BREAD-B2A 的验收或伤害规格。
-- 状态：源码修复及生产 Java 边界回归完成；待 GitHub 交付与完整构建/实机。
+- 状态：源码修复及生产 Java 边界回归完成，已推 GitHub 修复分支；完整构建/实机待验。
 - 执行：GPT 6 Astra 当前会话；并行只读根因审查已完成，代码独立复核另记 §8。
 - 构建负责人：本会话做可用的生产 Java 离线回归；完整 `reobfJar --offline` + `sealCores` 与既定 Windows 部署由现有 Grok 4.6 构建环境承接。
 - 基线：`integrate-20261014@1397a4d95042e4c653f4c27c3319fa9c0c0ae82f`。
 - 交付父提交：`c22af195df7057c101ba764daa1e101fa82dceb8`；发布前对比确认其后续两次提交仅新增 PL-033 规划文档，与本修复无重叠，按最新树保留该文档。
-- 源码提交：工作分支 `fix/rpg-collision-20261203`，提交号交付时记录。工作区是该提交的已核对局部快照，不冒充完整 git clone。
+- 源码提交：`fix/rpg-collision-20261203@4bcf6a9588c9086c05d42e1e13d4d453231b1916`。工作区来自上述基线的已核对局部快照（非完整 git clone）；GitHub 提交在最新完整远端树上仅覆盖本任务 25 个文件，保留其他内容。
 - owner / 范围：`bread/rpg/BreadRpg{Collision,Flight,Fire,RocketOps}`、两个 `Portableantitankrockettanshe*Entity`；共享仅精确 RPG 路由豁免 `BreadMissileVsSafety`、`HullContactFuze`、`MixinAbstractArrowMunitionLife`，`WorldShipRayClip` 追加保留面的方块命中接口，以及 `VsPhysics.mountedShip` 封装既有精确骑乘关联。
 - 不动：伤害数值、`BreadRpgBlockBreak`、Registry ID / 网络协议 / NBT 格式、其他武器默认安全规则、云与 FarMesh。
 - 技术卡：TK-012 本舰保护、projectile-shipyard 经验；原 RPG 卡 3.2a 硬约束继续生效。
