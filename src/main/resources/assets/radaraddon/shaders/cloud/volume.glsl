@@ -5,7 +5,7 @@ uniform vec3 Camera, Sun, CloudLight, SkyLight;
 uniform float SeaLevel, WeatherEvolution;
 uniform vec2 WeatherPhase, PatchLargePhase, PatchSmallPhase;
 uniform vec2 BodyPhase, StormBodyPhase, DetailPhase, StormDetailPhase, StratusPhase, CirrusPhase;
-uniform int SunSamples;
+uniform int SunSamples, RainEnabled;
 #include "disturbance.glsl"
 #include "storm_light.glsl"
 const vec3 WIND = vec3(6.0, 0.0, 1.8);
@@ -115,6 +115,7 @@ float density(vec3 p, vec4 weather, bool detail) {
 }
 // Rain curtains use cheap single-scattering extinction, not five cloud shadow probes per rain sample.
 float rainExtinction(vec3 p,vec4 weather,float distance){
+    if(RainEnabled==0)return 0.0;
     if(distance<=60.0)return 0.0; // Near rain is exclusively the instanced pass; previous smoothstep was exactly zero.
     float rain=smoothstep(.49,.72,weather.x)*smoothstep(.38,.66,weather.y);
     if(rain<.01 || p.y<SeaLevel-12.0)return 0.0;

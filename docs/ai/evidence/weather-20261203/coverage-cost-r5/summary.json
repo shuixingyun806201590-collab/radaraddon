@@ -1,0 +1,40 @@
+{
+  "result": "PERF_FINISHED",
+  "exitCode": 0,
+  "run": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261203-131119-candidate-4d27d",
+  "settings": {
+    "vanilla": 13,
+    "DH": 64,
+    "width": 2560,
+    "height": 1600
+  },
+  "candidateSha256": "83106e24a33e2b619804c738280fb53272846660cbf3d0bed486e0dbe23292ea",
+  "probeSha256": "9ef8cff23e688c769f3a45720e93821179988f5efcd5896db3085ab65a01b0dc",
+  "rawLogAndJfrDecompressedSha256": {
+    "latest.log.gz": "c5e48fd3975e0c438b8007eaabbc60cd52b0bd75de6c053805c535070d38e401",
+    "weather-cost.jfr.gz": "bc714769eae3568ecda5bf1fac26a23a52629ce544e8e58376f08ee8c2cdf52a"
+  },
+  "regionalGpuMeanMs": {
+    "ground": 0.9299271506172856,
+    "water": 0.7397721679012339,
+    "cloudDepth": 0.04904527407407409,
+    "cloudMarch": 2.510014261728399,
+    "cloudComposite": 2.8135260641975295,
+    "cloudResolve": 0.22149132508143302,
+    "cloudPrefix": 0.2942915006180468,
+    "precipitation": 0.013962778739184192
+  },
+  "findings": [
+    "2549 measured frames; two near-coverage calls and exactly one uncached scan per frame",
+    "Original-rain worst frame137.0489ms contained0.5051ms near coverage; regional maximum32.0291ms contained0.4622ms",
+    "No evidence here that delaying near-coverage proof would solve observed long frames; retain immediate invalidation",
+    "Coarse JFR windows show DH generation continues through latter smoother half; no claim it caused the early hitch",
+    "42 recorded GC pauses total0.740ms, no recorded ZAllocationStall",
+    "JFR/GPU queries and injected wall timers enabled: not a controlled FPS improvement claim; warm/order effects remain"
+  ],
+  "warnings": [
+    "AsyncParticles negative alpha warning in original rain renderer; retained in raw log, no causal claim",
+    "AllTheLeaks listener cache ConcurrentModificationException during normal shutdown; process exit0 does not imply error-free session"
+  ],
+  "formalWeatherDeployed": false
+}

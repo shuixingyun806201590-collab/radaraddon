@@ -1,0 +1,102 @@
+{
+  "scope": "same candidate cloud/weather; vanilla precipitation versus regional renderer, six alternating fixed-position phases; identical repeated 600-tick weather, not old/new whole-mod flight or final user audio",
+  "qualified": true,
+  "phases": [
+    {
+      "phase": 0,
+      "newRain": false,
+      "qualified": true,
+      "frames": 1305,
+      "seconds": 23.9975837,
+      "rainMin": 0.9999998,
+      "rainMax": 0.9999998,
+      "avgFps": 54.38047498090402,
+      "onePercentLow": 30.08245170262379,
+      "over33ms": 3,
+      "over50ms": 2,
+      "maxMs": 57.198
+    },
+    {
+      "phase": 1,
+      "newRain": true,
+      "qualified": true,
+      "frames": 1286,
+      "seconds": 24.0410634,
+      "rainMin": 0.9999998,
+      "rainMax": 0.9999998,
+      "avgFps": 53.49181018340478,
+      "onePercentLow": 16.3265306122449,
+      "over33ms": 12,
+      "over50ms": 12,
+      "maxMs": 69.7907
+    },
+    {
+      "phase": 2,
+      "newRain": true,
+      "qualified": true,
+      "frames": 1272,
+      "seconds": 23.994063399999998,
+      "rainMin": 0.9999998,
+      "rainMax": 0.9999998,
+      "avgFps": 53.0131132353347,
+      "onePercentLow": 26.90590570142351,
+      "over33ms": 4,
+      "over50ms": 4,
+      "maxMs": 60.2932
+    },
+    {
+      "phase": 3,
+      "newRain": false,
+      "qualified": true,
+      "frames": 1286,
+      "seconds": 24.002516,
+      "rainMin": 0.9999998,
+      "rainMax": 0.9999998,
+      "avgFps": 53.577716602709486,
+      "onePercentLow": 43.147697555882075,
+      "over33ms": 0,
+      "over50ms": 0,
+      "maxMs": 25.1649
+    },
+    {
+      "phase": 4,
+      "newRain": false,
+      "qualified": true,
+      "frames": 1262,
+      "seconds": 24.0153424,
+      "rainMin": 0.9999998,
+      "rainMax": 0.9999998,
+      "avgFps": 52.5497400361862,
+      "onePercentLow": 29.846031212520273,
+      "over33ms": 4,
+      "over50ms": 2,
+      "maxMs": 61.5001
+    },
+    {
+      "phase": 5,
+      "newRain": true,
+      "qualified": true,
+      "frames": 1278,
+      "seconds": 23.997129,
+      "rainMin": 0.9999998,
+      "rainMax": 0.9999998,
+      "avgFps": 53.256370793356155,
+      "onePercentLow": 42.64139147388658,
+      "over33ms": 0,
+      "over50ms": 0,
+      "maxMs": 30.6216
+    }
+  ],
+  "medians": {
+    "vanilla": {
+      "avgFps": 53.577716602709486,
+      "onePercentLow": 30.08245170262379,
+      "over50ms": 2
+    },
+    "regional": {
+      "avgFps": 53.256370793356155,
+      "onePercentLow": 26.90590570142351,
+      "over50ms": 4
+    }
+  }
+}

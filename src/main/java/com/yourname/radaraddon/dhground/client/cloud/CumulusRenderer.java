@@ -38,7 +38,7 @@ public final class CumulusRenderer {
     private static ClientLevel world;
     private static int noise, shape, vao, depthTarget, sceneDepth, width, height, halfWidth, halfHeight, frame, write;
     private static int traceTarget, traceColor, traceMeta;
-    private static boolean validHistory, failed, frameActive, sceneReady;
+    private static boolean validHistory, failed, frameActive, sceneReady, previousPrecipitation;
     private static double previousX, previousY, previousZ, previousPartialTick;
     private static long previousGameTime;
     private static long drawn;
@@ -130,6 +130,8 @@ public final class CumulusRenderer {
             double movement = Math.sqrt(square(camera.x - previousX) + square(camera.y - previousY)
                     + square(camera.z - previousZ));
             if (dt < 0 || dt > 0.5 || movement > 128) validHistory = false;
+            boolean precipitationActive = RegionalPrecipitationRenderer.active();
+            if (previousPrecipitation != precipitationActive) validHistory = false;
             boolean fullRefresh = !validHistory;
             // A cut has no complete image to reproject. Refill the existing capped
             // history target once; subsequent frames return to quarter-size traces.
@@ -206,6 +208,7 @@ public final class CumulusRenderer {
             previousX = camera.x; previousY = camera.y; previousZ = camera.z;
             previousGameTime = gameTime; previousPartialTick = partialTick;
             PREVIOUS.set(CURRENT); PREVIOUS_INVERSE.set(CURRENT).invert();
+            previousPrecipitation = precipitationActive;
             validHistory = true; write = 1 - write; drawn++;
         } catch (Exception error) {
             failed = true; frameActive = false; validHistory = false;

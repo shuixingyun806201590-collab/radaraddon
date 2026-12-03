@@ -1,0 +1,7 @@
+startSeconds,endSeconds,samples,DHGenerationSamples,GPSSeedSamples,renderSamples,gcPauseNs,allocationStalls
+0,10,1406,488,141,55,78000,0
+10,20,2008,1213,83,37,158400,0
+20,30,2280,1363,113,39,146300,0
+30,40,2183,1405,93,22,116000,0
+40,50,2243,1492,72,28,130500,0
+50,60,2081,1365,62,27,110800,0

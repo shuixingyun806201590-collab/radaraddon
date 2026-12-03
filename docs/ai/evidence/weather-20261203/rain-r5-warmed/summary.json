@@ -1,0 +1,18 @@
+{
+  "result": "PERF_FINISHED",
+  "exitCode": 0,
+  "run": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261203-132027-candidate-e3eb8",
+  "rawLatestLogSha256": "8adb7c82ce84c83ca26669fb24c681e415a9678049d76bc58e483b4a0c8beb0f",
+  "candidateSha256": "83106e24a33e2b619804c738280fb53272846660cbf3d0bed486e0dbe23292ea",
+  "settings": "13 vanilla / DH64 / 2560x1600 / Vsync true / cap120",
+  "performancePassed": false,
+  "scope": "same R5 cloud/weather; near vanilla/regional precipitation ABBAAB; R5 far curtain stayed ON in BOTH arms; not complete-weather versus released-mod comparison",
+  "limitations": [
+    "No JFR/GPU queries/timing mixin",
+    "Warmed copied disposable world, no formal world changes",
+    "6 seconds warm + 24 seconds each phase, total7689 frames",
+    "All measured rain=.9999998, regional ownership matches; 256 rain columns /0 snow",
+    "Median low30.08245 ->26.90591; median >50ms2 ->4; not accepted"
+  ],
+  "formalWeatherDeployed": false
+}

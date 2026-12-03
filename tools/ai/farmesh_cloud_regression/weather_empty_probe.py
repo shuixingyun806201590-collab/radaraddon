@@ -28,7 +28,7 @@ def dispatch(p,height,reach,sea=63):
  gl.glUseProgram(p)
  for unit,(name,tex) in enumerate([('SceneDepth',scene),*textures.items()]):
   gl.glActiveTexture(0x84C0+unit);gl.glBindTexture(0x0DE1 if unit==0 else 0x806F,tex if unit==0 else tex[1]);gl.uniform(p,name,unit)
- for name,value in {'HasFar':0,'HasDh':0,'PrefixSize':(w,h),'PrefixReach':float(reach),'InverseProjection':inv,'InverseView':np.eye(4,dtype=np.float32),'Camera':[0.,float(height),0.],'SeaLevel':float(sea),'Sun':[0.,1.,0.],'SunSamples':5,'CloudLight':[1.,.9,.8],'SkyLight':[.2,.4,.7],'ImpulseCount':0,'StormCount':0}.items():gl.uniform(p,name,value)
+ for name,value in {'HasFar':0,'HasDh':0,'PrefixSize':(w,h),'PrefixReach':float(reach),'InverseProjection':inv,'InverseView':np.eye(4,dtype=np.float32),'Camera':[0.,float(height),0.],'SeaLevel':float(sea),'Sun':[0.,1.,0.],'SunSamples':5,'RainEnabled':1,'CloudLight':[1.,.9,.8],'SkyLight':[.2,.4,.7],'ImpulseCount':0,'StormCount':0}.items():gl.uniform(p,name,value)
  gl.glBindImageTexture(0,target.value,0,0,0,0x88B9,0x881A);gl.glDispatchCompute(1,1,1);gl.glMemoryBarrier(0x20|0x08);gl.glFinish()
  data=np.empty((slices,h,w,4),np.float32);gl.glBindTexture(0x0DE1,target.value);gl.glGetTexImage(0x0DE1,0,0x1908,0x1406,data.ctypes.data);ok(gl.glGetError()==0,'dispatch no GL error');return data
 cases={}
@@ -38,5 +38,16 @@ for name,height,reach,sea in [('above',5000,1000,63),('below',0,32,63),('rain_ne
  if name in ('above','below'):ok(before>0 and after==0,name+' all empty marching removed')
  if name=='cloud_crossing':ok(float(b[-1,:,:,3].min())<.99,'crossing fixture includes real cloud opacity')
  cases[name]={'maxRGBAError':error,'oldRaySteps':before,'newRaySteps':after}
-report={'checks':checks,'failed':0,'cases':cases,'renderer':gl.renderer,'scope':'frozen R3 versus new production compute, real authored shape/lighting, same steps on surviving rays; work counts are GPU witness, not Minecraft performance'}
+# Exercise the actual rain extinction function with a fully wet sample. The gate must
+# remove the far curtain without altering the enabled function or any near-rain shape.
+probe='#version 330 core\nout vec4 result;\n'+read_shader(SH/'depth.glsl')+read_shader(SH/'volume.glsl')+'\nvoid main(){result=vec4(rainExtinction(vec3(0,100,0),vec4(1,1,1,.5),500.)*1000.0);}'
+gate=gl.program(read_shader(SH/'cumulus.vert'),probe,'far rain ownership gate')
+gate_values=[]
+for enabled in (1,0,1):
+ value=gl.draw(gate,1,1,uniforms={'RainEnabled':enabled,'SeaLevel':63.,'ImpulseCount':0})[0,0,0]
+ gate_values.append(float(value))
+ok(gate_values[0]>0.1,'enabled far curtain has positive extinction')
+ok(gate_values[1]==0,'disabled far curtain absent')
+ok(gate_values[2]==gate_values[0],'reenabling restores identical curtain')
+report={'checks':checks,'failed':0,'cases':cases,'rain_gate':gate_values,'renderer':gl.renderer,'scope':'frozen R3 versus new production compute, real authored shape/lighting, same steps on surviving rays; work counts are GPU witness, not Minecraft performance'}
 (OUT/'weather-empty-gpu.json').write_text(json.dumps(report,indent=2));print(json.dumps(report))

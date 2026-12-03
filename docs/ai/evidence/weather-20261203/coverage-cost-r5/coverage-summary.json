@@ -1,0 +1,182 @@
+{
+  "purpose": "Wall-time attribution only; injected timers, GPU queries and JFR enabled; not FPS acceptance or pure CPU time",
+  "run": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261203-131119-candidate-4d27d",
+  "phases": [
+    {
+      "phase": 0,
+      "regional": false,
+      "frames": 1245,
+      "rainMin": 0.9999998,
+      "coverageMeanMs": 0.6165693172690763,
+      "coverageP99Ms": 1.7753,
+      "coverageMaxMs": 2.3013,
+      "scanMeanMs": 0.6161551807228915,
+      "coverageShareOfElapsedPercent": 3.1973447339804433,
+      "callsPerFrameMean": 2,
+      "scansPerFrameMean": 1,
+      "slowFrames": 36,
+      "slowCoverageMeanMs": 1.2767166666666667,
+      "slowCoverageMaxMs": 2.3013,
+      "worstFrames": [
+        {
+          "frameMs": 137.0489,
+          "coverageMs": 0.5051,
+          "scanMs": 0.5049,
+          "calls": 2,
+          "scans": 1
+        },
+        {
+          "frameMs": 77.4704,
+          "coverageMs": 1.1159,
+          "scanMs": 1.1152,
+          "calls": 2,
+          "scans": 1
+        },
+        {
+          "frameMs": 76.581,
+          "coverageMs": 0.9869,
+          "scanMs": 0.9863,
+          "calls": 2,
+          "scans": 1
+        },
+        {
+          "frameMs": 72.7684,
+          "coverageMs": 0.6122,
+          "scanMs": 0.6119,
+          "calls": 2,
+          "scans": 1
+        },
+        {
+          "frameMs": 65.7719,
+          "coverageMs": 0.9801,
+          "scanMs": 0.9775,
+          "calls": 2,
+          "scans": 1
+        },
+        {
+          "frameMs": 63.5524,
+          "coverageMs": 1.7458,
+          "scanMs": 1.7183,
+          "calls": 2,
+          "scans": 1
+        },
+        {
+          "frameMs": 63.3778,
+          "coverageMs": 1.8225,
+          "scanMs": 1.8186,
+          "calls": 2,
+          "scans": 1
+        },
+        {
+          "frameMs": 63.3297,
+          "coverageMs": 1.7994,
+          "scanMs": 1.7936,
+          "calls": 2,
+          "scans": 1
+        },
+        {
+          "frameMs": 63.2392,
+          "coverageMs": 2.3013,
+          "scanMs": 2.2979,
+          "calls": 2,
+          "scans": 1
+        },
+        {
+          "frameMs": 62.6217,
+          "coverageMs": 1.0443,
+          "scanMs": 1.0436,
+          "calls": 2,
+          "scans": 1
+        }
+      ]
+    },
+    {
+      "phase": 1,
+      "regional": true,
+      "frames": 1304,
+      "rainMin": 0.9999998,
+      "coverageMeanMs": 0.35225329754601226,
+      "coverageP99Ms": 0.6868,
+      "coverageMaxMs": 1.0784,
+      "scanMeanMs": 0.35208688650306746,
+      "coverageShareOfElapsedPercent": 1.913947136571109,
+      "callsPerFrameMean": 2,
+      "scansPerFrameMean": 1,
+      "slowFrames": 0,
+      "slowCoverageMeanMs": null,
+      "slowCoverageMaxMs": null,
+      "worstFrames": [
+        {
+          "frameMs": 32.0291,
+          "coverageMs": 0.4622,
+          "scanMs": 0.4621,
+          "calls": 2,
+          "scans": 1
+        },
+        {
+          "frameMs": 31.4005,
+          "coverageMs": 0.5885,
+          "scanMs": 0.5883,
+          "calls": 2,
+          "scans": 1
+        },
+        {
+          "frameMs": 31.0838,
+          "coverageMs": 0.4821,
+          "scanMs": 0.4816,
+          "calls": 2,
+          "scans": 1
+        },
+        {
+          "frameMs": 29.8007,
+          "coverageMs": 0.5665,
+          "scanMs": 0.5664,
+          "calls": 2,
+          "scans": 1
+        },
+        {
+          "frameMs": 29.7459,
+          "coverageMs": 0.5097,
+          "scanMs": 0.5095,
+          "calls": 2,
+          "scans": 1
+        },
+        {
+          "frameMs": 29.4724,
+          "coverageMs": 0.4155,
+          "scanMs": 0.4153,
+          "calls": 2,
+          "scans": 1
+        },
+        {
+          "frameMs": 29.2043,
+          "coverageMs": 0.4327,
+          "scanMs": 0.4326,
+          "calls": 2,
+          "scans": 1
+        },
+        {
+          "frameMs": 29.0843,
+          "coverageMs": 0.4429,
+          "scanMs": 0.4427,
+          "calls": 2,
+          "scans": 1
+        },
+        {
+          "frameMs": 28.2934,
+          "coverageMs": 0.4008,
+          "scanMs": 0.4005,
+          "calls": 2,
+          "scans": 1
+        },
+        {
+          "frameMs": 28.1429,
+          "coverageMs": 0.3853,
+          "scanMs": 0.3851,
+          "calls": 2,
+          "scans": 1
+        }
+      ]
+    }
+  ]
+}

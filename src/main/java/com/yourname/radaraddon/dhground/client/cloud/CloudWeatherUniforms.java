@@ -20,6 +20,7 @@ final class CloudWeatherUniforms {
             shader.pair(SHAPES[count],event.radius(),event.strength());count++;
         }
         shader.integer("ImpulseCount",count);
+        shader.integer("RainEnabled",RegionalPrecipitationRenderer.active()?1:0);
         StormWeatherVisual.bind(shader,camera,tick,partial);
     }
     static float historyRetain(long tick,double partial){

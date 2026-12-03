@@ -1,0 +1,1 @@
+PASS 71495 real GPU rain stream checks; NVIDIA GeForce RTX 5060 Laptop GPU/PCIe/SSE2 / 3.3.0 NVIDIA 591.86

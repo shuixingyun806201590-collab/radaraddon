@@ -1,0 +1,43 @@
+{
+  "checks": 53,
+  "failed": 0,
+  "cases": {
+    "above": {
+      "maxRGBAError": 0.0,
+      "oldRaySteps": 4448.0,
+      "newRaySteps": 0.0
+    },
+    "below": {
+      "maxRGBAError": 0.0,
+      "oldRaySteps": 2016.0,
+      "newRaySteps": 0.0
+    },
+    "rain_near": {
+      "maxRGBAError": 0.0,
+      "oldRaySteps": 2016.0,
+      "newRaySteps": 2016.0
+    },
+    "rain_lower_boundary": {
+      "maxRGBAError": 0.0,
+      "oldRaySteps": 2016.0,
+      "newRaySteps": 2016.0
+    },
+    "cloud_crossing": {
+      "maxRGBAError": 0.0,
+      "oldRaySteps": 11135.0,
+      "newRaySteps": 11135.0
+    },
+    "fog_high_sea": {
+      "maxRGBAError": 0.0,
+      "oldRaySteps": 2016.0,
+      "newRaySteps": 2016.0
+    }
+  },
+  "rain_gate": [
+    0.5075000524520874,
+    0.0,
+    0.5075000524520874
+  ],
+  "renderer": "llvmpipe (LLVM 20.1.2, 256 bits)",
+  "scope": "frozen R3 versus new production compute, real authored shape/lighting, same steps on surviving rays; work counts are GPU witness, not Minecraft performance"
+}

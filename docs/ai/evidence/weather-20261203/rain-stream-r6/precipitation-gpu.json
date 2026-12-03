@@ -1,0 +1,16 @@
+{
+  "checks": 27,
+  "failed": 0,
+  "pixels": {
+    "drizzle": 59,
+    "moderate": 678,
+    "rain": 2303,
+    "dry": 0,
+    "roof": 0,
+    "snow": 60,
+    "terrain": 0
+  },
+  "layout_max_error": 0.0,
+  "renderer": "llvmpipe (LLVM 20.1.2, 256 bits)",
+  "scope": "production instanced shaders, clear/rain/snow/roof/terrain fixtures and 1024 CPU/GPU cell layouts; not real-game visual or performance acceptance"
+}

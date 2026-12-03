@@ -1,0 +1,12 @@
+{
+  "scope": "native NVIDIA buffer lifetime/state tests plus Mesa production shader pixel equivalence; not actual game FPS",
+  "actualGpuStreamChecks": 71495,
+  "pixelChecks": 27,
+  "weatherGateAndEmptyChecks": 53,
+  "performanceHypothesis": "orphan a fixed 4KiB texture buffer instead of overwriting a 2D texture; old upload stall has NOT been measured, no claimed speedup",
+  "fixtureFailuresCorrected": [
+    "Buffer sampler and inactive 2D samplers originally shared unit0, GL_INVALID_OPERATION; separated test units, production Surface2/prefix3/depth0,1,6 already separate",
+    "Gate fragment initially omitted depth.glsl functions; completed fixture includes"
+  ],
+  "formalWeatherDeployed": false
+}
