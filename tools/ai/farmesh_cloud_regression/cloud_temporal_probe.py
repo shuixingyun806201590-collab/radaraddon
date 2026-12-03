@@ -408,13 +408,17 @@ void main() {
                                   "march_size": [trace_width, trace_height],
                                   "resolve_executed": resolve_executed})
             finished = self.gl.draw(self.programs["composite"], self.width * 2, self.height * 2,
-                                    {**self.depth, **field, "Cloud": result, "Metadata": result_meta}, values)
+                                    {**self.depth, **field,
+                                     "Cloud": self.gl.texture(result, linear=True), "Metadata": result_meta}, values)
             # Resolve-free control uses independently traced full-history-resolution
             # rays then the *same* production display upsampler, avoiding a change
             # in the display spatial filter between the two paths.
             direct_meta = reference_meta.copy(); direct_meta[..., 2] = 0.; direct_meta[..., 3] = 1.
+            # CumulusRenderer allocates COLORS with GL_LINEAR. Arrays passed directly
+            # to this harness default to NEAREST, which was hidden by texelFetch in
+            # the old compositor and is not the production upsampling contract.
             direct_finished = self.gl.draw(self.programs["composite"], self.width * 2, self.height * 2,
-                                           {**self.depth, **field, "Cloud": reference,
+                                           {**self.depth, **field, "Cloud": self.gl.texture(reference, linear=True),
                                             "Metadata": direct_meta}, values)
             outputs.append(result); references.append(reference); metadata.append(result_meta)
             composites.append(finished); composite_refs.append(direct_finished)
@@ -698,3 +702,4 @@ def main():
 
 if __name__ == "__main__":
     raise SystemExit(main())
+

@@ -81,7 +81,7 @@ public final class CloudMotionProbe {
     private static int[] currentViewport={0,0,0,0};
     private static long drawn,previousGameTime;
     private static double previousX,previousY,previousZ,previousPartialTick;
-    private static boolean validHistory;
+    private static boolean validHistory,previousPrecipitation;
     private static CloudProgram march,resolve,composite;
     static CloudProgram activeProgram;
     private static final List<DrawRecord> drawCalls=new ArrayList<>();
@@ -314,6 +314,7 @@ public final class CloudMotionProbe {
     }
     private static void resetRoutes(boolean history,int firstFrame,long ticks,float partial,Vec3 camera) {
         frame=firstFrame;write=0;drawn=0;validHistory=history;
+        previousPrecipitation=false;RegionalPrecipitationRenderer.enabled=false;
         previousGameTime=ticks;previousPartialTick=partial;
         previousX=camera.x;previousY=camera.y;previousZ=camera.z;
         failAtDraw=0;drawCalls.clear();bindings.clear();activeProgram=null;
@@ -364,6 +365,7 @@ public final class CloudMotionProbe {
         check(frame==frameBefore+1,label+" one sequence advance per rendered frame");
         check(previousGameTime==ticks&&previousPartialTick==(double)partial,label+" successful clock baseline commit");
         check(previousX==camera.x&&previousY==camera.y&&previousZ==camera.z,label+" successful camera baseline commit");
+        check(previousPrecipitation==RegionalPrecipitationRenderer.active(),label+" successful precipitation baseline commit");
         Map<String,Object> row=new LinkedHashMap<>();
         row.put("frame",frameBefore);row.put("phase",phase);row.put("sample_offset",offset);
         row.put("history_valid",incomingHistory);row.put("full_resolution",full);row.put("march_frame",marchFrame);
@@ -372,6 +374,8 @@ public final class CloudMotionProbe {
         row.put("history_valid_after",validHistory);row.put("draw_count",drawCalls.size());
         row.put("input_ticks",Long.toString(ticks));row.put("input_partial",partial);
         row.put("input_camera",new double[]{camera.x,camera.y,camera.z});
+        row.put("precipitation_active",RegionalPrecipitationRenderer.active());
+        row.put("precipitation_after",previousPrecipitation);
         return row;
     }
     private static List<Map<String,Object>> routeScenario(String name) {
@@ -412,6 +416,30 @@ public final class CloudMotionProbe {
         resetRoutes(true,1023,0,0,new Vec3(0,640,0));
         cases.put("jitter_sequence_last",routeFrame("jitter sequence last",0,0,new Vec3(0,640,0),false));
         cases.put("jitter_sequence_wrap",routeFrame("jitter sequence wrap",0,0,new Vec3(0,640,0),false));
+        // The actual draw body invalidates the entire history when distant
+        // precipitation ownership changes; unchanged rain must retain normal
+        // interleaving. The fixture controls only the external active() input.
+        group="actual_renderer_precipitation_history";
+        resetRoutes(true,0,100,0,new Vec3(0,640,0));
+        cases.put("rain_off_steady",routeFrame("rain off steady",100,.1f,new Vec3(0,640,0),false));
+        RegionalPrecipitationRenderer.enabled=true;
+        cases.put("rain_enabled",routeFrame("rain enabled",100,.2f,new Vec3(0,640,0),true));
+        cases.put("rain_on_steady",routeFrame("rain on steady",100,.3f,new Vec3(0,640,0),false));
+        RegionalPrecipitationRenderer.enabled=false;
+        cases.put("rain_disabled",routeFrame("rain disabled",100,.4f,new Vec3(0,640,0),true));
+        cases.put("rain_off_resumed",routeFrame("rain off resumed",100,.5f,new Vec3(0,640,0),false));
+        for(int failedPass=1;failedPass<=2;failedPass++){
+            resetRoutes(true,0,100,0,new Vec3(0,640,0));
+            RegionalPrecipitationRenderer.enabled=true;failAtDraw=failedPass;
+            try{
+                actualDrawBody(new RenderEvent(.25f,new Vec3(0,640,0)),new MinecraftFixture(100));
+                check(false,"rain-toggle failure reached successful commit");
+            }catch(IllegalStateException expected){
+                check(!previousPrecipitation,"failed rain-toggle draw cannot commit precipitation baseline");
+                check(write==0&&drawn==0,"failed rain-toggle draw cannot commit ping-pong target");
+            }
+        }
+        group="actual_renderer_cut_boundaries_and_commit";
         for(int failedPass=1;failedPass<=3;failedPass++){
             resetRoutes(true,0,100,0,new Vec3(0,640,0));failAtDraw=failedPass;
             try{
@@ -465,7 +493,7 @@ final class Vec3 {
     Vec3(double x,double y,double z){this.x=x;this.y=y;this.z=z;}
 }
 final class StormWeatherVisual {static CloudProgram program(){return null;}static void draw(MatrixFixture v,MatrixFixture iv,Vec3 c,long t,double p,int w,int h){}}
-final class RegionalPrecipitationRenderer {static CloudProgram drawProgram(){return null;}static void draw(MatrixFixture v,MatrixFixture iv,Vec3 c,long t,double p,int w,int h){}}
+final class RegionalPrecipitationRenderer {static boolean enabled;static boolean active(){return enabled;}static CloudProgram drawProgram(){return null;}static void draw(MatrixFixture v,MatrixFixture iv,Vec3 c,long t,double p,int w,int h){}}
 final class CloudWeatherUniforms {static void bind(CloudProgram s,Vec3 c,long t,double p){}static float historyRetain(long t,double p){return 1;}}
 final class CloudPrefixVolume {static CloudProgram prepare(int w,int h){return null;}static void dispatch(MatrixFixture inverse,int scene){}}
 class CloudProgram {
@@ -606,3 +634,4 @@ def main():
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
