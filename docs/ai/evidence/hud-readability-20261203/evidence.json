@@ -1,0 +1,925 @@
+{
+  "schema": 1,
+  "title": "机载头显与雷达小窗可读性：源码事实、历史离线结果与设计推论",
+  "review_date": "2026-12-03",
+  "review_timezone": "Asia/Shanghai",
+  "generated_utc": "2026-12-03T08:39:54.609631+00:00",
+  "reviewer": "/root/radar_ui_guidance_review",
+  "scope": {
+    "publication": "Documentation only; no HUD implementation change.",
+    "source_head": "131bedad24363021bdcfd088a5d2f9dbbe66dd27",
+    "source_commit_url": "https://github.com/shuixingyun806201590-collab/radaraddon/commit/131bedad24363021bdcfd088a5d2f9dbbe66dd27",
+    "surfaces": [
+      "AirborneHmdHud: head-mounted world overlay",
+      "HudRadarScope: embedded head-mounted radar scope"
+    ],
+    "excluded_surface": "AirborneRadarScreen block-console page is not counted as head-mounted HUD clutter.",
+    "new_regression_runs": 0,
+    "production_changes": 0,
+    "user_feedback_basis": "Qualitative feedback that the HUD feels complex; no participant count, controlled task result or numerical usability score was supplied.",
+    "identity_scope": "Only the two reviewed production files are asserted byte-identical to AR-U3. Historical AR-U3 suites are not claimed as new runs over every later change in source_head.",
+    "installed_player_jar_mapping": "UNKNOWN: no installed player JAR was matched to the observed source commit."
+  },
+  "evidence_categories": {
+    "OBSERVED_SOURCE": "Direct behavior or display predicate read from fixed-source methods; not measured player performance.",
+    "HISTORICAL_TEST_RESULT": "Previously recorded scoped offline results at the fixed AR-U3 source commit; not executed again and not usability experiments.",
+    "DESIGN_INFERENCE": "Reasoned design hypothesis linked to source facts; not implemented or empirically validated.",
+    "NOT_RUN": "Explicitly absent work or measurement; unavailable numerical outcomes remain UNKNOWN."
+  },
+  "source_files": [
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/hmd/AirborneHmdHud.java",
+      "observed_commit": "131bedad24363021bdcfd088a5d2f9dbbe66dd27",
+      "git_blob_sha": "aff9fd6fa5317ab5ce617a3f4d70537c42224bbf",
+      "sha256": "727adf5ac1bf8988cfa6b5760e38f8078515f34f3538001b0ce02289603ba5ec",
+      "bytes": 57075,
+      "matches_verified_ar_u3_commit": "7c69ae7a4094394df702652eaa27173c2bfb05aa",
+      "byte_identical_to_ar_u3": true,
+      "verification": "Fetched complete UTF-8 file by fixed commit and path; recomputed Git blob SHA-1/SHA-256/size and compared with the frozen AR-U3 manifest and local file. This is source identity verification, not a new regression run.",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/131bedad24363021bdcfd088a5d2f9dbbe66dd27/src/main/java/com/yourname/radaraddon/client/hmd/AirborneHmdHud.java"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/hmd/HudRadarScope.java",
+      "observed_commit": "131bedad24363021bdcfd088a5d2f9dbbe66dd27",
+      "git_blob_sha": "f3a1f269fc84578234f0278266b995f65f20aab4",
+      "sha256": "4e0b8c97403e0d33f36f95f1c2e03f89bce8bdd570d6e841a3a6d7c5a2dbf0bb",
+      "bytes": 86576,
+      "matches_verified_ar_u3_commit": "7c69ae7a4094394df702652eaa27173c2bfb05aa",
+      "byte_identical_to_ar_u3": true,
+      "verification": "Fetched complete UTF-8 file by fixed commit and path; recomputed Git blob SHA-1/SHA-256/size and compared with the frozen AR-U3 manifest and local file. This is source identity verification, not a new regression run.",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/131bedad24363021bdcfd088a5d2f9dbbe66dd27/src/main/java/com/yourname/radaraddon/client/hmd/HudRadarScope.java"
+    }
+  ],
+  "observations": [
+    {
+      "id": "S01",
+      "category": "OBSERVED_SOURCE",
+      "title": "两排操作按钮按交互状态展开，不能计作飞行时常驻按钮",
+      "display_condition": "AirborneHmdHud.render 向小窗传入 altUi；HudRadarScope.render 使用 bars = showButtons && chrome != 0。",
+      "observation": "模式/量程/ULK，以及 FIRE/ARM/EO/DL/HA/扫描/REJ/CTL 两排按钮在 bars 条件内；chrome=0 而 showButtons=true 时只显示 CTL。起落架/尾钩/弹射按钮另有装配、位置或状态条件。RST、模式、量程、AUTO/MAN 等头部文字在 bars 条件之外，不能与两排按钮一概而论。",
+      "references": [
+        {
+          "file": "src/main/java/com/yourname/radaraddon/client/hmd/AirborneHmdHud.java",
+          "method": "render",
+          "line_start": 146,
+          "line_end": 149,
+          "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/131bedad24363021bdcfd088a5d2f9dbbe66dd27/src/main/java/com/yourname/radaraddon/client/hmd/AirborneHmdHud.java#L146-L149"
+        },
+        {
+          "file": "src/main/java/com/yourname/radaraddon/client/hmd/HudRadarScope.java",
+          "method": "render",
+          "line_start": 253,
+          "line_end": 260,
+          "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/131bedad24363021bdcfd088a5d2f9dbbe66dd27/src/main/java/com/yourname/radaraddon/client/hmd/HudRadarScope.java#L253-L260"
+        },
+        {
+          "file": "src/main/java/com/yourname/radaraddon/client/hmd/HudRadarScope.java",
+          "method": "render",
+          "line_start": 294,
+          "line_end": 312,
+          "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/131bedad24363021bdcfd088a5d2f9dbbe66dd27/src/main/java/com/yourname/radaraddon/client/hmd/HudRadarScope.java#L294-L312"
+        },
+        {
+          "file": "src/main/java/com/yourname/radaraddon/client/hmd/HudRadarScope.java",
+          "method": "render",
+          "line_start": 574,
+          "line_end": 656,
+          "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/131bedad24363021bdcfd088a5d2f9dbbe66dd27/src/main/java/com/yourname/radaraddon/client/hmd/HudRadarScope.java#L574-L656"
+        }
+      ],
+      "qualification": "Source behavior under the stated conditions; no claim of measured on-screen crowding or user comprehension."
+    },
+    {
+      "id": "S02",
+      "category": "OBSERVED_SOURCE",
+      "title": "基础飞行显示与姿态梯的条件不同",
+      "display_condition": "头显已激活；EO 可替换中央准星。IAS/AGL 在 REJ2 返回语句之前绘制；航向带在其后。",
+      "observation": "IAS 与 AGL 两条仪表在三个 declutter 档位均保留；航向带在 REJ2 隐藏。姿态梯只在 REJ_NORM 且前视淡入系数大于0.02时绘制，lookingForward 另检查视线与机头方向。不能声称玩家向侧后方看时姿态梯仍完整常驻。",
+      "references": [
+        {
+          "file": "src/main/java/com/yourname/radaraddon/client/hmd/AirborneHmdHud.java",
+          "method": "render",
+          "line_start": 79,
+          "line_end": 124,
+          "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/131bedad24363021bdcfd088a5d2f9dbbe66dd27/src/main/java/com/yourname/radaraddon/client/hmd/AirborneHmdHud.java#L79-L124"
+        },
+        {
+          "file": "src/main/java/com/yourname/radaraddon/client/hmd/AirborneHmdHud.java",
+          "method": "drawOwnshipTapes",
+          "line_start": 245,
+          "line_end": 299,
+          "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/131bedad24363021bdcfd088a5d2f9dbbe66dd27/src/main/java/com/yourname/radaraddon/client/hmd/AirborneHmdHud.java#L245-L299"
+        },
+        {
+          "file": "src/main/java/com/yourname/radaraddon/client/hmd/AirborneHmdHud.java",
+          "method": "lookingForward",
+          "line_start": 312,
+          "line_end": 326,
+          "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/131bedad24363021bdcfd088a5d2f9dbbe66dd27/src/main/java/com/yourname/radaraddon/client/hmd/AirborneHmdHud.java#L312-L326"
+        }
+      ],
+      "qualification": "Source behavior under the stated conditions; no claim of measured on-screen crowding or user comprehension."
+    },
+    {
+      "id": "S03",
+      "category": "OBSERVED_SOURCE",
+      "title": "普通搜索接触已采用小标记，详细注记有条件",
+      "display_condition": "非 requested、非 friend、非 cue、非 selected、非 WSO 的目标被定义为 searchContact；还须通过目标有效性、透明度和投影条件。",
+      "observation": "正常未退化的屏内 searchContact 画小十字；R/VC 等目标框旁读数受 rej < REJ_2 && !searchContact 限制。退化目标可改画退化框及状态文字，不能把所有搜索接触描述成永远没有文字。友机另走 IFF 分支。",
+      "references": [
+        {
+          "file": "src/main/java/com/yourname/radaraddon/client/hmd/AirborneHmdHud.java",
+          "method": "drawTargets",
+          "line_start": 469,
+          "line_end": 517,
+          "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/131bedad24363021bdcfd088a5d2f9dbbe66dd27/src/main/java/com/yourname/radaraddon/client/hmd/AirborneHmdHud.java#L469-L517"
+        },
+        {
+          "file": "src/main/java/com/yourname/radaraddon/client/hmd/AirborneHmdHud.java",
+          "method": "drawTargets",
+          "line_start": 520,
+          "line_end": 579,
+          "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/131bedad24363021bdcfd088a5d2f9dbbe66dd27/src/main/java/com/yourname/radaraddon/client/hmd/AirborneHmdHud.java#L520-L579"
+        }
+      ],
+      "qualification": "Source behavior under the stated conditions; no claim of measured on-screen crowding or user comprehension."
+    },
+    {
+      "id": "S04",
+      "category": "OBSERVED_SOURCE",
+      "title": "七行目标信息卡只针对选中或主目标",
+      "display_condition": "drawTargetInfo 在无 feed/无目标列表、selectedShipId 与 primaryLockedId 均为0，或找不到对应目标时返回；调用方只在 rej < REJ_2 绘制。",
+      "observation": "卡片由状态、R、HDG、ASP、ALT、VC、编号七行组成。它不是每个搜索目标都有的常驻七行面板；有选中目标时选中目标优先于主目标。 ASP 是目标速度方向与目标指向本机方向的夹角，用于 HOT/TAIL/BEAM 分类，不是目标俯仰或滚转姿态。",
+      "references": [
+        {
+          "file": "src/main/java/com/yourname/radaraddon/client/hmd/AirborneHmdHud.java",
+          "method": "render",
+          "line_start": 142,
+          "line_end": 144,
+          "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/131bedad24363021bdcfd088a5d2f9dbbe66dd27/src/main/java/com/yourname/radaraddon/client/hmd/AirborneHmdHud.java#L142-L144"
+        },
+        {
+          "file": "src/main/java/com/yourname/radaraddon/client/hmd/AirborneHmdHud.java",
+          "method": "drawTargetInfo",
+          "line_start": 626,
+          "line_end": 649,
+          "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/131bedad24363021bdcfd088a5d2f9dbbe66dd27/src/main/java/com/yourname/radaraddon/client/hmd/AirborneHmdHud.java#L626-L649"
+        },
+        {
+          "file": "src/main/java/com/yourname/radaraddon/client/hmd/AirborneHmdHud.java",
+          "method": "drawTargetInfoLines",
+          "line_start": 664,
+          "line_end": 689,
+          "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/131bedad24363021bdcfd088a5d2f9dbbe66dd27/src/main/java/com/yourname/radaraddon/client/hmd/AirborneHmdHud.java#L664-L689"
+        },
+        {
+          "file": "src/main/java/com/yourname/radaraddon/client/hmd/AirborneHmdHud.java",
+          "method": "aspectDeg",
+          "line_start": 915,
+          "line_end": 920,
+          "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/131bedad24363021bdcfd088a5d2f9dbbe66dd27/src/main/java/com/yourname/radaraddon/client/hmd/AirborneHmdHud.java#L915-L920"
+        }
+      ],
+      "qualification": "Source behavior under the stated conditions; no claim of measured on-screen crowding or user comprehension."
+    },
+    {
+      "id": "S05",
+      "category": "OBSERVED_SOURCE",
+      "title": "同一个主目标的距离与闭合速度可以在三处同时出现",
+      "display_condition": "主目标同时是信息卡展示对象、在头显屏内且满足详细注记条件，并在雷达小窗显示范围/窗口内。",
+      "observation": "头显目标框旁画 R/VC，目标信息卡再次画 R/VC，小窗主目标 readout 再次画距离与 VC。源码支持最多三个位置重复同一类字段；不是所有场景都会同时出现三个读数。观测状态也会在框旁、卡片和小窗目标旁重复。",
+      "references": [
+        {
+          "file": "src/main/java/com/yourname/radaraddon/client/hmd/AirborneHmdHud.java",
+          "method": "drawTargets",
+          "line_start": 548,
+          "line_end": 558,
+          "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/131bedad24363021bdcfd088a5d2f9dbbe66dd27/src/main/java/com/yourname/radaraddon/client/hmd/AirborneHmdHud.java#L548-L558"
+        },
+        {
+          "file": "src/main/java/com/yourname/radaraddon/client/hmd/AirborneHmdHud.java",
+          "method": "drawTargetInfoLines",
+          "line_start": 678,
+          "line_end": 689,
+          "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/131bedad24363021bdcfd088a5d2f9dbbe66dd27/src/main/java/com/yourname/radaraddon/client/hmd/AirborneHmdHud.java#L678-L689"
+        },
+        {
+          "file": "src/main/java/com/yourname/radaraddon/client/hmd/HudRadarScope.java",
+          "method": "render",
+          "line_start": 473,
+          "line_end": 486,
+          "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/131bedad24363021bdcfd088a5d2f9dbbe66dd27/src/main/java/com/yourname/radaraddon/client/hmd/HudRadarScope.java#L473-L486"
+        }
+      ],
+      "qualification": "Source behavior under the stated conditions; no claim of measured on-screen crowding or user comprehension."
+    },
+    {
+      "id": "S06",
+      "category": "OBSERVED_SOURCE",
+      "title": "现有 REJ1 保留若干面板，却跳过本头显层的 RWR 与来袭符号",
+      "display_condition": "雷达小窗、目标卡、武器条及关联地图/EW调用以 rej < REJ_2 为条件；drawRwrRing 和页脚等以 rej == REJ_NORM 为条件。",
+      "observation": "REJ1 仍调用目标卡/小窗/武器条等显示，但 REJ1、REJ2 均不调用 drawRwrRing；该函数内的威胁方向弧、MSL及视野导弹符号也随之跳过。此事实只针对本头显层，不断言音效或其他界面完全没有告警；REJ1 小窗仍有自己的导弹标记。",
+      "references": [
+        {
+          "file": "src/main/java/com/yourname/radaraddon/client/hmd/AirborneHmdHud.java",
+          "method": "render",
+          "line_start": 142,
+          "line_end": 181,
+          "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/131bedad24363021bdcfd088a5d2f9dbbe66dd27/src/main/java/com/yourname/radaraddon/client/hmd/AirborneHmdHud.java#L142-L181"
+        },
+        {
+          "file": "src/main/java/com/yourname/radaraddon/client/hmd/AirborneHmdHud.java",
+          "method": "drawRwrRing",
+          "line_start": 737,
+          "line_end": 770,
+          "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/131bedad24363021bdcfd088a5d2f9dbbe66dd27/src/main/java/com/yourname/radaraddon/client/hmd/AirborneHmdHud.java#L737-L770"
+        },
+        {
+          "file": "src/main/java/com/yourname/radaraddon/client/hmd/HudRadarScope.java",
+          "method": "render",
+          "line_start": 527,
+          "line_end": 555,
+          "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/131bedad24363021bdcfd088a5d2f9dbbe66dd27/src/main/java/com/yourname/radaraddon/client/hmd/HudRadarScope.java#L527-L555"
+        }
+      ],
+      "qualification": "Source behavior under the stated conditions; no claim of measured on-screen crowding or user comprehension."
+    },
+    {
+      "id": "S07",
+      "category": "OBSERVED_SOURCE",
+      "title": "REJ1 与 REJ2 对仅选中目标的保留条件不单调",
+      "display_condition": "非 HMS 分支；目标仅 isSel=true，而 requested/friend/isCue/WSO 均为 false。",
+      "observation": "REJ1 的排除条件没有 isSel 例外，REJ2 的排除条件有 isSel 例外。因此仅选中的目标可能在 REJ1 被跳过，在 REJ2 被保留。这里只陈述本地绘制筛选，不推断服务端未探测到目标。",
+      "references": [
+        {
+          "file": "src/main/java/com/yourname/radaraddon/client/hmd/AirborneHmdHud.java",
+          "method": "drawTargets",
+          "line_start": 493,
+          "line_end": 503,
+          "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/131bedad24363021bdcfd088a5d2f9dbbe66dd27/src/main/java/com/yourname/radaraddon/client/hmd/AirborneHmdHud.java#L493-L503"
+        }
+      ],
+      "qualification": "Source behavior under the stated conditions; no claim of measured on-screen crowding or user comprehension."
+    },
+    {
+      "id": "S08",
+      "category": "OBSERVED_SOURCE",
+      "title": "安静时仍存在 RWR 基础刻度和页脚帮助，但真实警报是条件显示",
+      "display_condition": "REJ_NORM 调用 drawRwrRing 与 drawFooter。",
+      "observation": "RWR 函数先绘制16个方向刻度，再检查 feed/live；威胁弧、SRCH/AI/MSL 与导弹符号则检查实际字段。页脚尝试显示模式、键位、武器/导引信息；放不下时替换为短行，不能把完整长行视为任何分辨率都显示。",
+      "references": [
+        {
+          "file": "src/main/java/com/yourname/radaraddon/client/hmd/AirborneHmdHud.java",
+          "method": "render",
+          "line_start": 177,
+          "line_end": 181,
+          "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/131bedad24363021bdcfd088a5d2f9dbbe66dd27/src/main/java/com/yourname/radaraddon/client/hmd/AirborneHmdHud.java#L177-L181"
+        },
+        {
+          "file": "src/main/java/com/yourname/radaraddon/client/hmd/AirborneHmdHud.java",
+          "method": "drawRwrRing",
+          "line_start": 711,
+          "line_end": 770,
+          "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/131bedad24363021bdcfd088a5d2f9dbbe66dd27/src/main/java/com/yourname/radaraddon/client/hmd/AirborneHmdHud.java#L711-L770"
+        },
+        {
+          "file": "src/main/java/com/yourname/radaraddon/client/hmd/AirborneHmdHud.java",
+          "method": "drawFooter",
+          "line_start": 776,
+          "line_end": 813,
+          "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/131bedad24363021bdcfd088a5d2f9dbbe66dd27/src/main/java/com/yourname/radaraddon/client/hmd/AirborneHmdHud.java#L776-L813"
+        }
+      ],
+      "qualification": "Source behavior under the stated conditions; no claim of measured on-screen crowding or user comprehension."
+    },
+    {
+      "id": "S09",
+      "category": "OBSERVED_SOURCE",
+      "title": "实际缩写与去杂波按钮文案",
+      "display_condition": "drawHudToggle 无条件在 render 尾部调用；小窗显示时其视图及过滤器标签会绘制。",
+      "observation": "常驻去杂波按钮实际为 NORM / REJ1 / HUD（最后一个对应 REJ_2），并非统一的 FULL / REJ1 / REJ2 文案。小窗视图用 C/B/V 表示方位×俯仰、方位×距离、方位×闭合速度；底部过滤器用 PD/HDN/MTI 并可追加 LD/OVL。这里列出实际文案，不把玩家理解难度量化为已测分数。",
+      "references": [
+        {
+          "file": "src/main/java/com/yourname/radaraddon/client/hmd/AirborneHmdHud.java",
+          "method": "render",
+          "line_start": 194,
+          "line_end": 197,
+          "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/131bedad24363021bdcfd088a5d2f9dbbe66dd27/src/main/java/com/yourname/radaraddon/client/hmd/AirborneHmdHud.java#L194-L197"
+        },
+        {
+          "file": "src/main/java/com/yourname/radaraddon/client/hmd/AirborneHmdHud.java",
+          "method": "drawHudToggle",
+          "line_start": 209,
+          "line_end": 233,
+          "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/131bedad24363021bdcfd088a5d2f9dbbe66dd27/src/main/java/com/yourname/radaraddon/client/hmd/AirborneHmdHud.java#L209-L233"
+        },
+        {
+          "file": "src/main/java/com/yourname/radaraddon/client/hmd/HudRadarScope.java",
+          "method": "field declarations",
+          "line_start": 77,
+          "line_end": 84,
+          "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/131bedad24363021bdcfd088a5d2f9dbbe66dd27/src/main/java/com/yourname/radaraddon/client/hmd/HudRadarScope.java#L77-L84"
+        },
+        {
+          "file": "src/main/java/com/yourname/radaraddon/client/hmd/HudRadarScope.java",
+          "method": "render",
+          "line_start": 317,
+          "line_end": 331,
+          "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/131bedad24363021bdcfd088a5d2f9dbbe66dd27/src/main/java/com/yourname/radaraddon/client/hmd/HudRadarScope.java#L317-L331"
+        },
+        {
+          "file": "src/main/java/com/yourname/radaraddon/client/hmd/HudRadarScope.java",
+          "method": "render",
+          "line_start": 561,
+          "line_end": 565,
+          "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/131bedad24363021bdcfd088a5d2f9dbbe66dd27/src/main/java/com/yourname/radaraddon/client/hmd/HudRadarScope.java#L561-L565"
+        }
+      ],
+      "qualification": "Source behavior under the stated conditions; no claim of measured on-screen crowding or user comprehension."
+    },
+    {
+      "id": "S10",
+      "category": "OBSERVED_SOURCE",
+      "title": "中心捕获圈与小窗 IN/OUT 使用不同来源和含义",
+      "display_condition": "drawCaptureCue 需要 feed存在、td.locked 且距离>1；小窗 IN/OUT 需要所选武器范围>1且目标 stable。",
+      "observation": "中心圆显示 TRACK/EO/HMS LOK，半径由目标距离与当前显示量程的比例计算。小窗 IN/OUT 来自 selectedFly 对武器配置范围的比较，可能同时画武器参考线。代码未在这两处计算完整动态交战包线；此处只记录两套显示的计算来源；是否发生玩家误读不属于源码事实。",
+      "references": [
+        {
+          "file": "src/main/java/com/yourname/radaraddon/client/hmd/AirborneHmdHud.java",
+          "method": "drawCaptureCue",
+          "line_start": 692,
+          "line_end": 703,
+          "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/131bedad24363021bdcfd088a5d2f9dbbe66dd27/src/main/java/com/yourname/radaraddon/client/hmd/AirborneHmdHud.java#L692-L703"
+        },
+        {
+          "file": "src/main/java/com/yourname/radaraddon/client/hmd/AirborneHmdHud.java",
+          "method": "aseRadius",
+          "line_start": 706,
+          "line_end": 708,
+          "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/131bedad24363021bdcfd088a5d2f9dbbe66dd27/src/main/java/com/yourname/radaraddon/client/hmd/AirborneHmdHud.java#L706-L708"
+        },
+        {
+          "file": "src/main/java/com/yourname/radaraddon/client/hmd/HudRadarScope.java",
+          "method": "render",
+          "line_start": 491,
+          "line_end": 503,
+          "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/131bedad24363021bdcfd088a5d2f9dbbe66dd27/src/main/java/com/yourname/radaraddon/client/hmd/HudRadarScope.java#L491-L503"
+        },
+        {
+          "file": "src/main/java/com/yourname/radaraddon/client/hmd/HudRadarScope.java",
+          "method": "selectedFly",
+          "line_start": 1615,
+          "line_end": 1630,
+          "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/131bedad24363021bdcfd088a5d2f9dbbe66dd27/src/main/java/com/yourname/radaraddon/client/hmd/HudRadarScope.java#L1615-L1630"
+        }
+      ],
+      "qualification": "Source behavior under the stated conditions; no claim of measured on-screen crowding or user comprehension."
+    }
+  ],
+  "historical_tests": {
+    "category": "HISTORICAL_TEST_RESULT",
+    "source_commit": "7c69ae7a4094394df702652eaa27173c2bfb05aa",
+    "archive_path": "docs/ai/evidence/ar-u3/test-results.json",
+    "archive_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/7c69ae7a4094394df702652eaa27173c2bfb05aa/docs/ai/evidence/ar-u3/test-results.json",
+    "archive_sha256": "409aafe711281625936f2c327969f70b1571cdee6eef78e128f54b1dee5bbdbb",
+    "archive_git_blob_sha": "5b39d4ff4a76482936b0fe38bfffbfbd775ca11c",
+    "suite_count": 14,
+    "result_scope": "Actual production classes or actual method adapters; external MC/Forge/VS and native creation boundaries are explicit fixtures. Counts do not establish complete mod compatibility, gameplay balance, flight performance or multiplayer performance.",
+    "historical_status": "PASS_SCOPED_OFFLINE",
+    "executed_again_for_hud_readability": false,
+    "focused_counts": {
+      "ui_probe": 1170,
+      "contact_adapter_probe": 268,
+      "wire_probe": 792,
+      "packet_probe": 37219,
+      "observation_probe": 365,
+      "track_probe": 106
+    },
+    "records": [
+      {
+        "category": "HISTORICAL_TEST_RESULT",
+        "historical_source_commit": "7c69ae7a4094394df702652eaa27173c2bfb05aa",
+        "executed_in_this_review": false,
+        "usability_experiment": false,
+        "probe": "contact_adapter_probe",
+        "command": [
+          "python",
+          "tools/ai/airborne_reliability_regression/contact_adapter_probe.py"
+        ],
+        "started_utc": "2026-12-03T06:33:57.521905+00:00",
+        "exit_code": 0,
+        "seconds": 2.618,
+        "probe_sha256": "be92b2b2c4e79192fee2fb9f1b09b66d7843618614c003d2d40708c84973fdb7",
+        "log": "docs/ai/evidence/ar-u3/regression/contact_adapter_probe.txt",
+        "log_sha256": "44f02ff8923767965ef7e3ac18571d43c26303dd40ee7b001bef1a88d0ea2b6f",
+        "summary": [
+          "PASS 268 contact adapter/window assertions (Minecraft boundary stubs)"
+        ],
+        "production_assertions": 268,
+        "record_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/7c69ae7a4094394df702652eaa27173c2bfb05aa/docs/ai/evidence/ar-u3/regression/contact_adapter_probe.json",
+        "log_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/7c69ae7a4094394df702652eaa27173c2bfb05aa/docs/ai/evidence/ar-u3/regression/contact_adapter_probe.txt"
+      },
+      {
+        "category": "HISTORICAL_TEST_RESULT",
+        "historical_source_commit": "7c69ae7a4094394df702652eaa27173c2bfb05aa",
+        "executed_in_this_review": false,
+        "usability_experiment": false,
+        "probe": "guidance_probe",
+        "command": [
+          "python",
+          "tools/ai/airborne_reliability_regression/guidance_probe.py"
+        ],
+        "started_utc": "2026-12-03T06:40:03.914620+00:00",
+        "exit_code": 0,
+        "seconds": 3.605,
+        "probe_sha256": "58903754d0de00713c74d3f54cc440dff32534be005690f9ca7e866d9d5ea9d5",
+        "log": "docs/ai/evidence/ar-u3/regression/guidance_probe.txt",
+        "log_sha256": "ddd8fd8a717feda0b0d1ec636cdbf87edadb668129cd8b47319e52c06a9eefbf",
+        "summary": [
+          "PASS 119 production guidance/AI observation assertions; full classes + explicit real-method adapters",
+          "PASS Java syntax: 54 production files (not Forge ABI)",
+          "PASS production call-site guards; LIMIT: fixture/method-adapter boundary, no full Forge build/game flight"
+        ],
+        "production_assertions": 119,
+        "record_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/7c69ae7a4094394df702652eaa27173c2bfb05aa/docs/ai/evidence/ar-u3/regression/guidance_probe.json",
+        "log_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/7c69ae7a4094394df702652eaa27173c2bfb05aa/docs/ai/evidence/ar-u3/regression/guidance_probe.txt"
+      },
+      {
+        "category": "HISTORICAL_TEST_RESULT",
+        "historical_source_commit": "7c69ae7a4094394df702652eaa27173c2bfb05aa",
+        "executed_in_this_review": false,
+        "usability_experiment": false,
+        "probe": "kernel_probe",
+        "command": [
+          "python",
+          "tools/ai/airborne_reliability_regression/kernel_probe.py"
+        ],
+        "started_utc": "2026-12-03T06:33:42.762957+00:00",
+        "exit_code": 0,
+        "seconds": 3.562,
+        "probe_sha256": "f1a91c7f710ed7a30bdde7b8f339f396e9b8f61a1ee23a5fa40ba8f592c13f14",
+        "log": "docs/ai/evidence/ar-u3/regression/kernel_probe.txt",
+        "log_sha256": "28e33ad009da638d36c7a8914dc672b2987aa6c7d2061c255b2550582786a7e5",
+        "summary": [
+          "PASS 26 real-kernel trace assertions; no MC stubs; sealed-loader fallback stub unused",
+          "PASS class flags RadarDetectionTrace: major 61, public final top-level",
+          "PASS class flags RadarQuery: major 61, public final top-level",
+          "PASS class flags RadarKernelWork: major 61, public final top-level"
+        ],
+        "production_assertions": 26,
+        "record_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/7c69ae7a4094394df702652eaa27173c2bfb05aa/docs/ai/evidence/ar-u3/regression/kernel_probe.json",
+        "log_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/7c69ae7a4094394df702652eaa27173c2bfb05aa/docs/ai/evidence/ar-u3/regression/kernel_probe.txt"
+      },
+      {
+        "category": "HISTORICAL_TEST_RESULT",
+        "historical_source_commit": "7c69ae7a4094394df702652eaa27173c2bfb05aa",
+        "executed_in_this_review": false,
+        "usability_experiment": false,
+        "probe": "maneuver_probe",
+        "command": [
+          "python",
+          "tools/ai/airborne_reliability_regression/maneuver_probe.py",
+          "--baseline-track-file",
+          "tools/ai/airborne_reliability_regression/fixtures/pre-association/AirborneTrackFile.java"
+        ],
+        "started_utc": "2026-12-03T06:33:42.799858+00:00",
+        "exit_code": 0,
+        "seconds": 5.274,
+        "probe_sha256": "be5c37fb7d35ac1b5d8a0df0b834f90aa342ee9f1535e0eb8dfcb39b5bd291a9",
+        "log": "docs/ai/evidence/ar-u3/regression/maneuver_probe.txt",
+        "log_sha256": "4f998f74263c74d0141b55ace52cee1add87bc1da793593429011880f74244a1",
+        "summary": [
+          "PASS 419 production kernel-to-track maneuver/weak/outlier/memory assertions",
+          "PASS 146 explicitly mutated low-process-noise ablation assertions",
+          "OLD_TRACK_SHA256 659b06c087e468717de802a5efe00b9deb503b45d4bbd946aa6d32219c79f764",
+          "PASS 124 actual frozen-source negative-control assertions",
+          "NOT_RUN live Forge/VS maneuvering; finite ideal geometry isolates the real production association"
+        ],
+        "production_assertions": 419,
+        "record_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/7c69ae7a4094394df702652eaa27173c2bfb05aa/docs/ai/evidence/ar-u3/regression/maneuver_probe.json",
+        "log_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/7c69ae7a4094394df702652eaa27173c2bfb05aa/docs/ai/evidence/ar-u3/regression/maneuver_probe.txt"
+      },
+      {
+        "category": "HISTORICAL_TEST_RESULT",
+        "historical_source_commit": "7c69ae7a4094394df702652eaa27173c2bfb05aa",
+        "executed_in_this_review": false,
+        "usability_experiment": false,
+        "probe": "observation_probe",
+        "command": [
+          "python",
+          "tools/ai/airborne_reliability_regression/observation_probe.py"
+        ],
+        "started_utc": "2026-12-03T06:33:57.519622+00:00",
+        "exit_code": 0,
+        "seconds": 1.904,
+        "probe_sha256": "e9d0861d43115cc7e9eec2fe868556a31b1299baffd571dd53df1e2490a0b04f",
+        "log": "docs/ai/evidence/ar-u3/regression/observation_probe.txt",
+        "log_sha256": "25d34d9ff4c93553b66de9220b647cf158297a8e834b9be3d4571bbc7c00c56b",
+        "summary": [
+          "PASS 365 production receiver observation/capture/uncertainty/provenance assertions",
+          "NOT_RUN live query/BE/weapon integration; Target Vec3 is a value-only API fixture"
+        ],
+        "production_assertions": 365,
+        "record_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/7c69ae7a4094394df702652eaa27173c2bfb05aa/docs/ai/evidence/ar-u3/regression/observation_probe.json",
+        "log_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/7c69ae7a4094394df702652eaa27173c2bfb05aa/docs/ai/evidence/ar-u3/regression/observation_probe.txt"
+      },
+      {
+        "category": "HISTORICAL_TEST_RESULT",
+        "historical_source_commit": "7c69ae7a4094394df702652eaa27173c2bfb05aa",
+        "executed_in_this_review": false,
+        "usability_experiment": false,
+        "probe": "packet_probe",
+        "command": [
+          "python",
+          "tools/ai/airborne_reliability_regression/packet_probe.py"
+        ],
+        "started_utc": "2026-12-03T06:33:57.519367+00:00",
+        "exit_code": 0,
+        "seconds": 2.99,
+        "probe_sha256": "f25295d83a738b07ce751853ab727ee417e8dda1b59cbc2343c55e5c95a45568",
+        "log": "docs/ai/evidence/ar-u3/regression/packet_probe.txt",
+        "log_sha256": "a8713c58a148b8977ec36c3063b7df01c3df84305151048bd92d3f465e85fc3d",
+        "summary": [
+          "PASS 37219 complete production cockpit/FCR/HUD-cues codec assertions: contacts, profiles 0-8, cue cap and tails",
+          "NOT_RUN real Forge networking, Netty ABI, weapon-pylon codec and live multiplayer"
+        ],
+        "production_assertions": 37219,
+        "record_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/7c69ae7a4094394df702652eaa27173c2bfb05aa/docs/ai/evidence/ar-u3/regression/packet_probe.json",
+        "log_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/7c69ae7a4094394df702652eaa27173c2bfb05aa/docs/ai/evidence/ar-u3/regression/packet_probe.txt"
+      },
+      {
+        "category": "HISTORICAL_TEST_RESULT",
+        "historical_source_commit": "7c69ae7a4094394df702652eaa27173c2bfb05aa",
+        "executed_in_this_review": false,
+        "usability_experiment": false,
+        "probe": "receiver_adapter_probe",
+        "command": [
+          "python",
+          "tools/ai/airborne_reliability_regression/receiver_adapter_probe.py"
+        ],
+        "started_utc": "2026-12-03T06:40:03.922926+00:00",
+        "exit_code": 0,
+        "seconds": 3.049,
+        "probe_sha256": "13d424ef5fd9661ec16b7b07f8d3a3c9984ad6db36707d72e834bd6b6b61c606",
+        "log": "docs/ai/evidence/ar-u3/regression/receiver_adapter_probe.txt",
+        "log_sha256": "3c7c41b0825943ca878b2410573b755b4f2cf0914ae90054bb5bab0836d1a5f2",
+        "summary": [
+          "PASS 195 real receiver/query/kernel/window assertions; complete ScanContext and explicit MC/VS boundary fixtures",
+          "PASS full production receiver constructors/routing, 6 actual query methods, live kernel calibration; LIMIT: explicit MC/VS/BE fixtures, not Forge/game ABI"
+        ],
+        "production_assertions": 195,
+        "record_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/7c69ae7a4094394df702652eaa27173c2bfb05aa/docs/ai/evidence/ar-u3/regression/receiver_adapter_probe.json",
+        "log_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/7c69ae7a4094394df702652eaa27173c2bfb05aa/docs/ai/evidence/ar-u3/regression/receiver_adapter_probe.txt"
+      },
+      {
+        "category": "HISTORICAL_TEST_RESULT",
+        "historical_source_commit": "7c69ae7a4094394df702652eaa27173c2bfb05aa",
+        "executed_in_this_review": false,
+        "usability_experiment": false,
+        "probe": "server_glue_probe",
+        "command": [
+          "python",
+          "tools/ai/airborne_reliability_regression/server_glue_probe.py"
+        ],
+        "started_utc": "2026-12-03T06:40:03.895832+00:00",
+        "exit_code": 0,
+        "seconds": 3.658,
+        "probe_sha256": "1fd0062bf1518835de7fcd0741f1f0f19d8c07cbb638910d838346edf057a025",
+        "log": "docs/ai/evidence/ar-u3/regression/server_glue_probe.txt",
+        "log_sha256": "5dbd9ac7f2bff882e99422c7d474cfc1772aea342f0f7eab3bc4d30faa268d37",
+        "summary": [
+          "PASS 144 extracted-production server wiring assertions (API fixtures, not Forge ABI)",
+          "PASS Java parser: 216 source files (syntax only)"
+        ],
+        "production_assertions": 144,
+        "record_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/7c69ae7a4094394df702652eaa27173c2bfb05aa/docs/ai/evidence/ar-u3/regression/server_glue_probe.json",
+        "log_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/7c69ae7a4094394df702652eaa27173c2bfb05aa/docs/ai/evidence/ar-u3/regression/server_glue_probe.txt"
+      },
+      {
+        "category": "HISTORICAL_TEST_RESULT",
+        "historical_source_commit": "7c69ae7a4094394df702652eaa27173c2bfb05aa",
+        "executed_in_this_review": false,
+        "usability_experiment": false,
+        "probe": "source_pipeline_probe",
+        "command": [
+          "python",
+          "tools/ai/airborne_reliability_regression/source_pipeline_probe.py"
+        ],
+        "started_utc": "2026-12-03T06:33:42.752439+00:00",
+        "exit_code": 0,
+        "seconds": 2.705,
+        "probe_sha256": "fbda85318c562b67d4b2f63350b8c70c597134a6d0ea0ab5a30c91bb7e89e241",
+        "log": "docs/ai/evidence/ar-u3/regression/source_pipeline_probe.txt",
+        "log_sha256": "67b86fee0120c4b3543ba5198394b6d4ddafab38f7672a355a2552be3bfc9d68",
+        "summary": [
+          "PASS 55 full production source/structure pipeline assertions; explicit MC/VS/storage fixtures, not Forge"
+        ],
+        "production_assertions": 55,
+        "record_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/7c69ae7a4094394df702652eaa27173c2bfb05aa/docs/ai/evidence/ar-u3/regression/source_pipeline_probe.json",
+        "log_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/7c69ae7a4094394df702652eaa27173c2bfb05aa/docs/ai/evidence/ar-u3/regression/source_pipeline_probe.txt"
+      },
+      {
+        "category": "HISTORICAL_TEST_RESULT",
+        "historical_source_commit": "7c69ae7a4094394df702652eaa27173c2bfb05aa",
+        "executed_in_this_review": false,
+        "usability_experiment": false,
+        "probe": "track_probe",
+        "command": [
+          "python",
+          "tools/ai/airborne_reliability_regression/track_probe.py"
+        ],
+        "started_utc": "2026-12-03T06:33:57.513850+00:00",
+        "exit_code": 0,
+        "seconds": 4.545,
+        "probe_sha256": "cdad9a707a735d2a1c6daac894fe534f9dce0abcf8e194b08ed9e3449d9f4d96",
+        "log": "docs/ai/evidence/ar-u3/regression/track_probe.txt",
+        "log_sha256": "c2b69cb9dd3d465bc5c5c96b4a901ba2aea1b33226fe7f784c9fd72a29bbdad0",
+        "summary": [
+          "PASS legacy-compatible observation and coast contract",
+          "PASS 106 observation/loss/profile assertions",
+          "PASS class flags AirborneTrackFile: major 61, public final top-level",
+          "PASS class flags AirborneTrackSlot: major 61, public final top-level",
+          "PASS class flags AirborneTrackQuality: major 61, public final top-level",
+          "PASS class flags AirborneRadarProfile: major 61, public final top-level",
+          "PASS class flags AirborneCaptureState: major 61, public final top-level",
+          "PASS class flags RadarObservation: major 61, public final top-level",
+          "PASS old-code negative control (fixture): jam creates/leaks/renews, coasting stays linear (4 failures reproduced)"
+        ],
+        "production_assertions": 106,
+        "record_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/7c69ae7a4094394df702652eaa27173c2bfb05aa/docs/ai/evidence/ar-u3/regression/track_probe.json",
+        "log_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/7c69ae7a4094394df702652eaa27173c2bfb05aa/docs/ai/evidence/ar-u3/regression/track_probe.txt"
+      },
+      {
+        "category": "HISTORICAL_TEST_RESULT",
+        "historical_source_commit": "7c69ae7a4094394df702652eaa27173c2bfb05aa",
+        "executed_in_this_review": false,
+        "usability_experiment": false,
+        "probe": "ui_probe",
+        "command": [
+          "python",
+          "tools/ai/airborne_reliability_regression/ui_probe.py"
+        ],
+        "started_utc": "2026-12-03T06:33:57.524993+00:00",
+        "exit_code": 0,
+        "seconds": 2.801,
+        "probe_sha256": "a81e659c501530eb716114334bdd03060dd2a8c124579514192130085bfff4a6",
+        "log": "docs/ai/evidence/ar-u3/regression/ui_probe.txt",
+        "log_sha256": "ea8960d66c31bf9c6bb269d13f8d0cc50e93efdbb6c521be99b44290535b2a23",
+        "summary": [
+          "PASS 1170 contact display assertions",
+          "PASS Java parser: 15 source files (syntax only)"
+        ],
+        "production_assertions": 1170,
+        "record_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/7c69ae7a4094394df702652eaa27173c2bfb05aa/docs/ai/evidence/ar-u3/regression/ui_probe.json",
+        "log_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/7c69ae7a4094394df702652eaa27173c2bfb05aa/docs/ai/evidence/ar-u3/regression/ui_probe.txt"
+      },
+      {
+        "category": "HISTORICAL_TEST_RESULT",
+        "historical_source_commit": "7c69ae7a4094394df702652eaa27173c2bfb05aa",
+        "executed_in_this_review": false,
+        "usability_experiment": false,
+        "probe": "unified_kernel_probe",
+        "command": [
+          "python",
+          "tools/ai/airborne_reliability_regression/unified_kernel_probe.py",
+          "--baseline-ref",
+          "135caab6cca02e9718934a87e6c5e90535aebc57"
+        ],
+        "started_utc": "2026-12-03T06:33:42.759747+00:00",
+        "exit_code": 0,
+        "seconds": 7.85,
+        "probe_sha256": "75d019f72a570c90181c22c2bfb84e129bc4deaa570f47d77b0aa991c06a97c1",
+        "log": "docs/ai/evidence/ar-u3/regression/unified_kernel_probe.txt",
+        "log_sha256": "25eb0493114348c24726f2af0f72ae2d0acd33842d1bde970c3d198a8f8fd2df",
+        "summary": [
+          "PASS 233 production unified-kernel assertions; actual snapshots, no MC/physics stubs",
+          "CONTROL failures=0",
+          "PASS 13 public final top-level production class flags, Java 17",
+          "LEGACY scenarios=144 inBeam=72 sha256=4854cf68eab0b1707a81043b4426c0fe067f50ad0703d23e2f4d1b0c5aa4cacb",
+          "PASS actual old-Work legacy fingerprint equality",
+          "CONTROL failures=6",
+          "PASS actual old-Work negative controls; old source sha256=26c4f235ae646d4b2875d6c6d82b996d723de0fa0573ce8d81079de508081f8b"
+        ],
+        "production_assertions": 233,
+        "record_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/7c69ae7a4094394df702652eaa27173c2bfb05aa/docs/ai/evidence/ar-u3/regression/unified_kernel_probe.json",
+        "log_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/7c69ae7a4094394df702652eaa27173c2bfb05aa/docs/ai/evidence/ar-u3/regression/unified_kernel_probe.txt"
+      },
+      {
+        "category": "HISTORICAL_TEST_RESULT",
+        "historical_source_commit": "7c69ae7a4094394df702652eaa27173c2bfb05aa",
+        "executed_in_this_review": false,
+        "usability_experiment": false,
+        "probe": "wingman_probe",
+        "command": [
+          "python",
+          "tools/ai/airborne_reliability_regression/wingman_probe.py"
+        ],
+        "started_utc": "2026-12-03T06:40:03.909688+00:00",
+        "exit_code": 0,
+        "seconds": 3.532,
+        "probe_sha256": "aa166300ca4929f254df7eac0bdc47fffa96778d8273a9576992febc99bcb35f",
+        "log": "docs/ai/evidence/ar-u3/regression/wingman_probe.txt",
+        "log_sha256": "eeb297679426b450a81c9cbd0bed3c05c15642c01850312f93962acd06bcae97",
+        "summary": [
+          "PASS 56 actual wingman scan/external-BE/launch/navigation assertions; native creation/MC boundary fixtures",
+          "PASS Java syntax: 6 production files (not Forge ABI)",
+          "PASS actual wingman consumer methods; LIMIT: explicit world/native creation fixtures, no Forge/in-game trial"
+        ],
+        "production_assertions": 56,
+        "record_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/7c69ae7a4094394df702652eaa27173c2bfb05aa/docs/ai/evidence/ar-u3/regression/wingman_probe.json",
+        "log_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/7c69ae7a4094394df702652eaa27173c2bfb05aa/docs/ai/evidence/ar-u3/regression/wingman_probe.txt"
+      },
+      {
+        "category": "HISTORICAL_TEST_RESULT",
+        "historical_source_commit": "7c69ae7a4094394df702652eaa27173c2bfb05aa",
+        "executed_in_this_review": false,
+        "usability_experiment": false,
+        "probe": "wire_probe",
+        "command": [
+          "python",
+          "tools/ai/airborne_reliability_regression/wire_probe.py"
+        ],
+        "started_utc": "2026-12-03T06:33:57.521647+00:00",
+        "exit_code": 0,
+        "seconds": 2.444,
+        "probe_sha256": "ec4d516e61bc5a82780b0a7a4118d7dd8ba82453e17f40d1064780c10cc2c46f",
+        "log": "docs/ai/evidence/ar-u3/regression/wire_probe.txt",
+        "log_sha256": "3ed216e04fd4f43c08a9f178cc0c112b112bc8629bbe8543f9d6886673fe7d20",
+        "summary": [
+          "PASS 792 production scan-wire roundtrip/count/quantisation/truncation assertions",
+          "NOT_RUN whole AirborneRadarDataPacket/FCR roundtrip, real Netty/Forge ABI and live multiplayer"
+        ],
+        "production_assertions": 792,
+        "record_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/7c69ae7a4094394df702652eaa27173c2bfb05aa/docs/ai/evidence/ar-u3/regression/wire_probe.json",
+        "log_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/7c69ae7a4094394df702652eaa27173c2bfb05aa/docs/ai/evidence/ar-u3/regression/wire_probe.txt"
+      }
+    ],
+    "extra_controls": {
+      "legacy_work_scenarios": 144,
+      "legacy_in_beam_jam_scenarios": 72,
+      "actual_old_work_expected_failures": 6,
+      "actual_old_track_negative_control_assertions": 124,
+      "explicit_low_noise_ablation_assertions": 146,
+      "legacy_track_fixture_expected_failures": 4
+    },
+    "baseline_work_provenance": {
+      "local_executed_ref": "135caab6cca02e9718934a87e6c5e90535aebc57",
+      "reproduce_upstream_ref": "14b1107c2d7bab465b9202f602215f97015b8dd8",
+      "git_blob_sha": "a9c003d6b27b26032875b687d7b9a53ca29a57ce",
+      "sha256": "26c4f235ae646d4b2875d6c6d82b996d723de0fa0573ce8d81079de508081f8b"
+    },
+    "inherited_not_run": [
+      "full Forge dependency compilation",
+      "reobf and seal",
+      "live GPU/model/HUD rendering",
+      "in-game flight and seeker handoff",
+      "native missile creation/collision/fuze integration",
+      "dedicated server and multiplayer performance",
+      "JAR packaging and deployment",
+      "final radar-height and AAM attack-envelope joint calibration"
+    ],
+    "interpretation": "Assertion counts describe executable rules, state, projection, adapter, codec or sensor boundaries. They do not measure HUD readability, task completion time, player preference, frame rate, visual overlap or combat usability."
+  },
+  "design_inferences": [
+    {
+      "id": "D01",
+      "category": "DESIGN_INFERENCE",
+      "priority_order": 1,
+      "title": "集中主目标读数，减少重复",
+      "supported_by": [
+        "S04",
+        "S05"
+      ],
+      "proposal": "头显目标框默认保留状态和距离；VC、航向、目标角（ASP）、高度、编号集中到按需展开的详情区，小窗优先表达空间关系。",
+      "reasoning": "同类字段已有最多三个同时可见位置，合并可降低扫描多个区域的需要；减少多少阅读时间尚未知。",
+      "implementation_status": "NOT_IMPLEMENTED",
+      "usability_validation": "NOT_RUN"
+    },
+    {
+      "id": "D02",
+      "category": "DESIGN_INFERENCE",
+      "priority_order": 2,
+      "title": "按战斗重要性重定义去杂波档位",
+      "supported_by": [
+        "S03",
+        "S06",
+        "S07"
+      ],
+      "proposal": "明确完整/战斗/极简三档，保留关键威胁与当前选中/主目标；详细读数按档位隐藏，告警不随一般装饰一并隐藏。",
+      "reasoning": "现有 REJ1 的面板保留与告警隐藏、以及 selected 目标非单调筛选，支持重新划分层级；这不意味着本次已经改变行为。",
+      "implementation_status": "NOT_IMPLEMENTED",
+      "usability_validation": "NOT_RUN"
+    },
+    {
+      "id": "D03",
+      "category": "DESIGN_INFERENCE",
+      "priority_order": 3,
+      "title": "使安静时的刻度与帮助按需出现",
+      "supported_by": [
+        "S01",
+        "S08"
+      ],
+      "proposal": "安静时弱化 RWR 基础刻度，实际威胁时突出方向；完整键位帮助在交互或帮助层显示。",
+      "reasoning": "16个基础刻度与页脚属于可证的非事件信息；两排 Alt 操作按钮已是按需显示，不应错误地把删除它们当作主要常驻减负手段。",
+      "implementation_status": "NOT_IMPLEMENTED",
+      "usability_validation": "NOT_RUN"
+    },
+    {
+      "id": "D04",
+      "category": "DESIGN_INFERENCE",
+      "priority_order": 4,
+      "title": "统一档位及状态用词并提供释义",
+      "supported_by": [
+        "S01",
+        "S09"
+      ],
+      "proposal": "默认突出当前模式、显示量程、观测状态、关键异常；为 C/B/V、过滤器、REJ 提供统一命名或释义，保留型号/扫描细节的展开入口。",
+      "reasoning": "混合缩写可能增加学习成本，尤其 HUD 与 REJ2 不直接对应；没有证据量化这种成本或证明某种语言方案更好。",
+      "implementation_status": "NOT_IMPLEMENTED",
+      "usability_validation": "NOT_RUN"
+    },
+    {
+      "id": "D05",
+      "category": "DESIGN_INFERENCE",
+      "priority_order": 5,
+      "title": "区分捕获提示与武器范围提示",
+      "supported_by": [
+        "S10"
+      ],
+      "proposal": "将 TRACK 等状态主要贴近目标；评估移除或重新解释按显示量程缩放的中心圈，保留 IN/OUT 时明确武器参考性质。",
+      "reasoning": "不同来源的圆环与 IN/OUT 很容易在语义上被混同；这是由形状/字段用途提出的设计风险，还未通过玩家试验确认。",
+      "implementation_status": "NOT_IMPLEMENTED",
+      "usability_validation": "NOT_RUN"
+    }
+  ],
+  "not_run": [
+    {
+      "id": "N01",
+      "category": "NOT_RUN",
+      "activity": "New regression execution against source_head for this readability review",
+      "status": "NOT_RUN",
+      "result": "UNKNOWN",
+      "reason": "This publication reuses the 14 historical AR-U3 records without rerunning them."
+    },
+    {
+      "id": "N02",
+      "category": "NOT_RUN",
+      "activity": "In-game screenshots, GPU render inspection and resolution/UI-scale comparisons",
+      "status": "NOT_RUN",
+      "result": "UNKNOWN",
+      "reason": "No new screenshots or live rendering session were collected. Pixel overlap and occupied screen area are not measured."
+    },
+    {
+      "id": "N03",
+      "category": "NOT_RUN",
+      "activity": "Player usability trials, A/B comparison, task timing, error-rate or eye-tracking study",
+      "status": "NOT_RUN",
+      "result": "UNKNOWN",
+      "reason": "No controlled participants or quantitative study results are available."
+    },
+    {
+      "id": "N04",
+      "category": "NOT_RUN",
+      "activity": "Implementation of D01-D05 or a new HUD visual design",
+      "status": "NOT_IMPLEMENTED",
+      "result": "UNKNOWN",
+      "reason": "The request authorizes documentation publication, not HUD changes."
+    },
+    {
+      "id": "N05",
+      "category": "NOT_RUN",
+      "activity": "Full Forge/VS build and live multiplayer/flight performance validation",
+      "status": "NOT_RUN",
+      "result": "UNKNOWN",
+      "reason": "The historical probes use stated pure-code or boundary-fixture scopes; this review adds no build, gameplay or performance validation."
+    }
+  ],
+  "unknown_metrics": {
+    "readability_score": null,
+    "occluded_pixels": null,
+    "task_completion_seconds": null,
+    "player_error_rate": null,
+    "preferred_design_share": null,
+    "fps_change": null
+  },
+  "conclusion": {
+    "category": "DESIGN_INFERENCE",
+    "statement": "The source supports prioritizing duplicate readouts, clearer display layers and terminology as plausible causes of complexity. It does not establish how large the effect is for ordinary players or which redesign performs best.",
+    "supported_by": [
+      "S01",
+      "S04",
+      "S05",
+      "S06",
+      "S07",
+      "S09",
+      "S10"
+    ],
+    "avoid_claims": [
+      "Do not call the two Alt interaction button rows permanently visible.",
+      "Do not describe every search contact as a full detailed target card.",
+      "Do not conflate the block-console page with the head-mounted scope.",
+      "Do not present the 14 historical offline suites as new readability tests.",
+      "Do not claim proposed simplifications are already implemented or player-validated."
+    ]
+  }
+}
