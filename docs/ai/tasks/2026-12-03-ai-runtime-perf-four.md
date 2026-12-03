@@ -85,3 +85,15 @@
 - 源码候选：AesaArrayGeoRenderer 同时 shouldRenderOffScreen=true、shouldRender=true；部分机载 BER 也不做离屏筛选。船体绘制、Flywheel/部件、客户端更新和 GC 都需实际采样，不能仅凭这些返回值判定主因，也不能直接改成 false 导致船坞坐标误剔。
 - 现有安装版已有 /radar_farmesh trace start、trace start stacks、trace stop，输出逐帧 CSV、渲染阶段、GC、内置服务器耗时；可结合客户端 JFR 看渲染线程、服务端线程和等待。正常帧对照不用 stacks，另一次短采样取栈，避免采样影响帧数结论。
 - 下一次现场：固定位置/视距/设置，1→4→8 个同型 AI，对照看向/背向 AI；分别记录正常帧时与线程栈。没有复现进程时不声称完成 FPS 优化，也不拿服务器吞吐代替客户端体验。
+
+### 高速 AI 不再请求已存盘区块（12-03 追加）
+- AiFarKeep.pulse 在 VsPhysics.tooFastForChunks 确认物理地形保护有效后只更新逻辑归属，立即返回；不再请求 follow / lead / terrain，也不再查 ChunkDemand.saved。现有票按 60/80 tick 到期，不在切换时删除可能被其他 AI 共用的 ChunkPos 票。
+- 慢速/保护失效时走原有加载路径，出生准备仍保留。此改动是“高速期间无新增飞行票”，不是所有速度出生后永不加载，也不控制武器碰撞租约或真人视距票。
+- test_ai_terrain_tickets 29/0：完整实际类跑受控世界；含已存盘/未存盘/边界、共同位置切换不续票也不撤票、逻辑归属、TTL 排空、减速恢复、船坞与预算。修改前 e7719392f 复现已存盘仍请求/切换仍续票。旧移动票对照 81/80 →46/45 保持。
+- 台架修正：Windows 子进程文本编码明确；新增归属用例补齐 OURS 身份前提，反射兼容不含此 API 的旧 PERF-1 对照；局部变量重名已修。没有放松现行归属条件。
+- 源码专项通过，未再整包构建，未部署。
+
+### 本机客户端数量对照正在执行
+- tools/ai/ai_perf_live 使用正式 6419 包、完整隔离整合包、RTX 5060 Laptop 原生 OpenGL、1280×720；0/1/4/8 个真实 NOXES 船体固定姿态，看向/背向各 22 秒。不同于实际飞行空战/物理验收。
+- 第一次准备因 TAOV static final 开关不可反射赋值失败；改为启动前只改隔离配置。第二次只完成空场，因没有复制 ai_schematics 蓝图而中断；已保留 run-setup-failed / run-blueprint-failed，均不得算完整数量对照。
+- 第三次补齐实际 default-noxes-FOX3.nbt、定义 JSON 与 ai_config，正在运行；完成数据另记。测试未读取用户存档、未替换生产 jar。

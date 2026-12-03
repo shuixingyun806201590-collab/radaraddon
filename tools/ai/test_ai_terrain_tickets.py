@@ -145,6 +145,19 @@ public class TerrainProbe {
   boolean back=n.cache.held.keySet().stream().anyMatch(q->q.startsWith("radaraddon_ai_air "))&&terrain(n)>=9;
   com.yourname.radaraddon.world.ChunkDemand.savedBelowX=Integer.MIN_VALUE; com.yourname.radaraddon.vs2.VsPhysics.tooFast.clear();
   System.out.println("TOOFAST never="+never+" savedAhead="+sAhead+" savedFollow="+sFollow+" savedLead="+sLead+" edge="+edge+" edgeSeen="+(edgeSeen>0)+" back="+back);
+  // Fast transition must neither renew old tickets nor remove a ticket shared by a slow hull.
+  ServerLevel tr=new ServerLevel();AiFarKeep.pulse(tr,50L,8,120,8);AiFarKeep.pulse(tr,51L,8,120,8);
+  var snapshot=new java.util.HashMap<>(tr.cache.held);tr.time=40;
+  com.yourname.radaraddon.vs2.VsPhysics.tooFast.add(50L);AiFarKeep.pulse(tr,50L,8,120,8);
+  boolean unchanged=snapshot.equals(tr.cache.held),custody=false;
+  try {var custodyField=AiFarKeep.class.getDeclaredField("OURS");custodyField.setAccessible(true);((java.util.Map<Long,Long>)custodyField.get(null)).put(50L,tr.time);
+    custody=(Boolean)AiFarKeep.class.getMethod("holdsChunksFor",ServerLevel.class,long.class).invoke(null,tr,50L);
+  }catch(ReflectiveOperationException ignored){} // old PERF-1 baseline predates the custody API
+
+  tr.time=101;AiFarKeep.pulse(tr,50L,1000,120,8);tr.getChunkSource().purge();boolean expired=tr.cache.held.isEmpty();
+  com.yourname.radaraddon.vs2.VsPhysics.tooFast.remove(50L);tr.time=105;AiFarKeep.pulse(tr,50L,1000,120,8);
+  boolean fallback=!tr.cache.held.isEmpty();
+  System.out.println("FASTTRANS custody="+custody+" unchanged="+unchanged+" expired="+expired+" fallback="+fallback);
   // 7. release drops the hull's current tickets at once; chunks it passed expire on their own (60 ticks)
   AiFarKeep.release(l,1L); long now=l.cache.held.values().stream().filter(v->v==40L).count();
   l.time=101;l.getChunkSource().purge(); System.out.println("RELEASE now="+now+" later="+l.cache.held.size());
@@ -167,10 +180,10 @@ def run(farkeep_src, chunks_src):
         if chunks_src:
             (t / "src/com/yourname/radaraddon/ai/AiTerrainChunks.java").write_text(chunks_src, encoding="utf-8")
         r = subprocess.run([javac, "-encoding", "UTF-8", "-proc:none", "-d", str(t / "out")] + [str(x) for x in (t / "src").rglob("*.java")],
-                           capture_output=True, text=True)
+                           capture_output=True, text=True, encoding="utf-8", errors="replace")
         if r.returncode:
             return "COMPILE " + r.stderr[-1500:]
-        r = subprocess.run([java, "-cp", str(t / "out"), "com.yourname.radaraddon.ai.TerrainProbe"], capture_output=True, text=True)
+        r = subprocess.run([java, "-cp", str(t / "out"), "com.yourname.radaraddon.ai.TerrainProbe"], capture_output=True, text=True, encoding="utf-8", errors="replace")
         return (r.stdout + r.stderr).strip()
 
 
@@ -185,7 +198,7 @@ def field(out, line, key):
 
 if "--old" in sys.argv:
     old = subprocess.run(["git", "show", "32c03186:src/main/java/com/yourname/radaraddon/ai/AiFarKeep.java"], cwd=ROOT,
-                         capture_output=True, text=True).stdout
+                         capture_output=True, text=True, encoding="utf-8", errors="replace").stdout
     out = run(old, None)
     print(out)
     check(out is not None and field(out, "FIGHTER", "ahead150") == "true", "old code: the chunk 150 m ahead of a 200 m/s fighter is a ticket key")
@@ -207,13 +220,13 @@ else:
         check(field(out, "MOVES", "leadNear") == "true" and field(out, "MOVES", "leadSeen") == "true",
               "PERF-1: the lead ticket stays within one chunk of the lead point at every pulse")
         check(field(out, "TOOFAST", "never") == "0", "VSPEED-2: too fast over land never saved: no ticket of any kind")
-        check(field(out, "TOOFAST", "savedAhead") == "true" and field(out, "TOOFAST", "savedFollow") == "true" and field(out, "TOOFAST", "savedLead") == "true",
-              "VSPEED-2: too fast over saved land: follow, lead and the whole corridor as for any hull")
-        check(field(out, "TOOFAST", "edge") == "true" and field(out, "TOOFAST", "edgeSeen") == "true",
-              "VSPEED-2: too fast at the edge of saved land: tickets only where nothing would be generated (radius + 2 saved)")
+        check(field(out, "TOOFAST", "savedAhead") == "false" and field(out, "TOOFAST", "savedFollow") == "false" and field(out, "TOOFAST", "savedLead") == "false",
+              "AI-PERF: fast over saved land requests no follow, lead or corridor tickets")
+        check(field(out, "TOOFAST", "edge") == "true" and field(out, "TOOFAST", "edgeSeen") == "false",
+              "AI-PERF: fast at saved-land edge still requests no tickets")
         check(field(out, "TOOFAST", "back") == "true", "VSPEED-2: no longer too fast: tickets again at the next pulse")
         base = subprocess.run(["git", "show", "d80e5dcd:src/main/java/com/yourname/radaraddon/ai/AiFarKeep.java"], cwd=ROOT,
-                              capture_output=True, text=True).stdout
+                              capture_output=True, text=True, encoding="utf-8", errors="replace").stdout
         before = run(base, (SRC / "ai/AiTerrainChunks.java").read_text(encoding="utf-8")) if base else None
         if before is not None and not before.startswith("COMPILE"):
             f0, l0 = int(field(before, "MOVES", "follow") or 0), int(field(before, "MOVES", "lead") or 0)
@@ -225,8 +238,9 @@ else:
             check(False, "pre-PERF-1 AiFarKeep (d80e5dcd) runs for the move comparison")
 
     fk = (SRC / "ai/AiFarKeep.java").read_text(encoding="utf-8")
-    check("if (ask) sl.getChunkSource().addRegionTicket(TICKET, next, RADIUS, next, true);\n\t\t\tTICKETS.put(shipId, next);" in fk,
-          "VSPEED-2: the hull stays in TICKETS without a ticket (holdsChunksFor: its TAOV pilot gets no view tickets back)")
+    check(field(out, "FASTTRANS", "custody") == "true" and field(out, "FASTTRANS", "unchanged") == "true"
+          and field(out, "FASTTRANS", "expired") == "true" and field(out, "FASTTRANS", "fallback") == "true",
+          "fast transition: logical custody, no shared ticket removal/refresh, TTL drain, slow fallback")
     check('"radaraddon_ai_air_terrain"' in fk and "\t\t\t60\n" in fk, "terrain ticket type has a 60-tick lifespan (expires on its own)")
     check("addRegionTicket(TERRAIN_TICKET, c, TERRAIN_R, c, true)" in fk and "TERRAIN_R = 1" in fk, "terrain ticket: radius 1 per chunk")
     check("[AiTerrain]" not in fk and "SLOW_LOG" not in fk, "the [AiTerrain] slow probe is gone (10-25 cleanup: its lines showed turns, not missing terrain)")
