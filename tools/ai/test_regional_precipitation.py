@@ -40,7 +40,14 @@ public static void main(String[] args)throws Exception{
  ClientLevel client=new ClientLevel();ok(!RegionalWeatherAccess.enabled(client),"unsynchronised client fallback");RegionalWeatherAccess.bindClient(client,true);ok(RegionalWeatherAccess.enabled(client),"snapshot enables client");
  PrecipitationCache cache=new PrecipitationCache();
  for(int tick=0;tick<8;tick++){client.time=1000+tick;int before=client.chunks.reads;for(int frame=0;frame<20;frame++)cache.update(client,wetX,70,wetZ);ok(client.chunks.reads-before<=64,"per tick budget across many frames");}
- ok(cache.wet(),"wet columns");var data=cache.upload();for(int i=0;i<256;i++)ok(data.get(i*4)==64,"correct roof at warmed column");
+ ok(cache.wet(),"wet columns");
+ var limits=cache.upload();float highestTop=0;for(int i=0;i<256;i++)highestTop=Math.max(highestTop,limits.get(i*4+2));
+ cache.update(client,wetX,highestTop+49,wetZ);ok(!cache.wet(),"above every precipitation top skips draw and prefix");
+ cache.update(client,wetX,highestTop+46,wetZ);ok(cache.wet(),"partly visible precipitation top retained");
+ cache.update(client,wetX,0,wetZ);ok(!cache.wet(),"all column roofs above visible rain span skips draw and prefix");
+ cache.update(client,wetX,63,wetZ);ok(cache.wet(),"roof edge and outdoor upper rain remain visible");
+ cache.update(client,wetX,70,wetZ);
+ var data=cache.upload();for(int i=0;i<256;i++)ok(data.get(i*4)==64,"correct roof at warmed column");
  float outdoor=cache.soundGain(wetX,70,wetZ),indoor=cache.soundGain(wetX,60,wetZ);ok(outdoor>0&&indoor>0&&indoor<outdoor,"roof muffles sound");
  for(int tick=8;tick<80;tick++){client.time=1000+tick;int before=client.chunks.reads;
   for(int frame=0;frame<5;frame++)cache.update(client,wetX+tick*50+frame*8,70,wetZ-tick*21);

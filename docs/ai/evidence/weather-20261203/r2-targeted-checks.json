@@ -1,0 +1,11 @@
+{
+  "precipitationChecks": 1716,
+  "visibilityChecks": 10152,
+  "stormGLChecks": 27,
+  "scope": "Targeted production cache/geometry and Mesa GL checks; no full Forge R2 build or real-game R2 acceptance yet. First visibility fixture Math wildcard conflict fixed before PASS.",
+  "commands": [
+    "python tools/ai/test_regional_precipitation.py",
+    "python tools/ai/test_storm_visibility.py",
+    "wsl HseBench /usr/bin/python3 tools/ai/farmesh_cloud_regression/storm_visual_probe.py"
+  ]
+}

@@ -1,0 +1,19 @@
+D:\CodexBuilds\radar-bench-1129\weather-1203\runs\20261203-105346-candidate-f2423\ticks.csv
+down1 ticks=356 meanRain=0.00000 min=0.00000 max=0.00000 belowRainTop=0 entirelyAboveTop=90
+low1 ticks=394 meanRain=0.00000 min=0.00000 max=0.00000 belowRainTop=0 entirelyAboveTop=0
+up1 ticks=388 meanRain=0.00000 min=0.00000 max=0.00000 belowRainTop=0 entirelyAboveTop=54
+high1 ticks=135 meanRain=0.00000 min=0.00000 max=0.00000 belowRainTop=0 entirelyAboveTop=135
+down2 ticks=365 meanRain=0.00000 min=0.00000 max=0.00000 belowRainTop=0 entirelyAboveTop=80
+low2 ticks=373 meanRain=0.00001 min=0.00000 max=0.00081 belowRainTop=0 entirelyAboveTop=0
+up2 ticks=408 meanRain=0.08472 min=0.00099 max=0.38126 belowRainTop=358 entirelyAboveTop=10
+high2 ticks=134 meanRain=0.32387 min=0.02310 max=0.52617 belowRainTop=0 entirelyAboveTop=134
+D:\CodexBuilds\radar-bench-1129\weather-1203\runs\20261203-110052-candidate-0b70d\ticks.csv
+down1 ticks=363 meanRain=0.00000 min=0.00000 max=0.00000 belowRainTop=0 entirelyAboveTop=91
+low1 ticks=357 meanRain=0.00000 min=0.00000 max=0.00000 belowRainTop=0 entirelyAboveTop=0
+up1 ticks=383 meanRain=0.00000 min=0.00000 max=0.00000 belowRainTop=0 entirelyAboveTop=54
+high1 ticks=134 meanRain=0.00000 min=0.00000 max=0.00000 belowRainTop=0 entirelyAboveTop=134
+down2 ticks=359 meanRain=0.00000 min=0.00000 max=0.00000 belowRainTop=0 entirelyAboveTop=81
+low2 ticks=400 meanRain=0.00000 min=0.00000 max=0.00000 belowRainTop=0 entirelyAboveTop=0
+up2 ticks=382 meanRain=0.05009 min=0.00000 max=0.32223 belowRainTop=274 entirelyAboveTop=13
+high2 ticks=133 meanRain=0.34623 min=0.06725 max=0.52232 belowRainTop=0 entirelyAboveTop=133
+Scope: deterministic field reconstructed from server route samples; not proof of GPU draw, local biome or exact client camera.

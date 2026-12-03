@@ -42,7 +42,11 @@ public final class PrecipitationCache {
   int refreshes=Math.min(16,remaining);
   for(int i=0;i<refreshes;i++){int local=refresh++&255,cx=originX+local%16,cz=originZ+local/16;
    read(level,cx,cz,PrecipitationLayout.slot(cx,cz),y);remaining--;changed=true;}
-  wet=false;for(int i=0;i<256;i++)if(Math.abs(data[i*4+1])>.01){wet=true;break;}
+  // Shader centres are confined to eyeY +/- 48m. A column with no overlap
+  // cannot emit a visible quad; skip the entire draw/prefix request if none overlap.
+  // Keep a conservative margin: never cull a partially visible vertical interval.
+  wet=false;for(int i=0;i<256;i++)if(valid[i] && Math.abs(data[i*4+1])>.01
+    && y+48.0>=data[i*4]+1.5 && y-48.0<=data[i*4+2]){wet=true;break;}
   if(changed)revision++;
  }
  private void read(ClientLevel level,int cx,int cz,int slot,double eyeY){

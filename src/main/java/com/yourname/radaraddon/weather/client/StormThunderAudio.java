@@ -30,7 +30,8 @@ public final class StormThunderAudio {
  }
  @SubscribeEvent public static void tick(TickEvent.ClientTickEvent event){
   if(event.phase!=TickEvent.Phase.END)return;world();var mc=Minecraft.getInstance();if(mc.level==null)return;
-  if(!com.yourname.radaraddon.dhground.client.cloud.CumulusRenderer.active()||!WeatherClientState.ready()){java.util.Arrays.fill(queued,false);return;}
+  if(!com.yourname.radaraddon.dhground.client.cloud.CumulusRenderer.active()||!WeatherClientState.ready()
+    ||!com.yourname.radaraddon.weather.RegionalWeatherAccess.enabled(mc.level)){java.util.Arrays.fill(queued,false);return;}
   long now=mc.level.getGameTime();for(int i=0;i<8;i++)if(queued[i]&&now>=due[i]){
    queued[i]=false;if(now-due[i]>10)continue;
    mc.getSoundManager().play(new SimpleSoundInstance(SoundEvents.LIGHTNING_BOLT_THUNDER.getLocation(),SoundSource.WEATHER,

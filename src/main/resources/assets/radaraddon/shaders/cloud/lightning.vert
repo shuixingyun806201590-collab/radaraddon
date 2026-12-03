@@ -22,5 +22,8 @@ void main(){
  tex=CORNERS[gl_VertexID];float width=max(1.5,length((a+b)*.5)/max(Viewport.y,1.0)*.55);
  relativePoint=mix(a,b,tex.y*.5+.5)+right*tex.x*width*3.0;
  strength=StormOrigin[bolt].w*(segment<16?1.0:.55);
- vec4 clip=ViewProjection*vec4(relativePoint,1.0);axial=clip.w;gl_Position=clip;
+ vec4 clip=ViewProjection*vec4(relativePoint,1.0);axial=clip.w;
+ // Terrain visibility is resolved from scene/mesh/DH depth in the fragment shader.
+ // Do not let vanilla's short far plane remove distant regional lightning first.
+ clip.z=min(clip.z,clip.w);gl_Position=clip;
 }

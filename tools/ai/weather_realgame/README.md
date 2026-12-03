@@ -7,3 +7,7 @@
 当前视觉探针固定正午，客户端锁定并记录12/48/54度视角，三次visualOnly爆点分处云上/云内/云后。仅测试世界复位天气扰动，旧粒子继续存在。
 
 route_* 为三对13/DH64、2560×1600固定VS飞行线路；同一探针、两版jar、新世界模板，关截图及额外诊断，单次执行后检查END和设置一致性才进入下一轮。WeatherRouteWitness每秒记录区域降水接管/声音增益，用于区分路线是否实际经过降水区，不能把干燥路线称为雨性能验收。route-probe.jar由原cloud-temporal-1201/render-probe.jar追加该观察类和pack.mcmeta构成。
+
+实际第一批route-probe的可选WeatherRouteWitness在done后因active=false提前返回，weather-route.csv未落盘；同一冻结探针保留以维持六轮一致性，帧/tick主数据完整。RouteWeatherField只还原生产天气场，不冒充GPU或生物群系观测。
+
+WeatherBoundary为后续集中台架（已编译、未运行）：一次性世界的屋檐/水下/雪区/开关/重载/远雷清队列、标记受控的5km云上闪电；先截图和GPU诊断，然后关闭这些诊断，同一已加载雨区交替原版/新版各3段，每段6秒热身+24秒测帧，记录实际雨强/接管状态。保持13/DH64、实际2560×1600。其记录不是自动通过声明，必须核对原始结果。

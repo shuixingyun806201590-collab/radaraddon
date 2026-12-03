@@ -30,5 +30,19 @@ counts={}
 for name,depth in [('visible',1.),('terrain',float(depth_for(500,.05,30000)))]:
  image=gl.draw(q,512,256,textures={'SceneDepth':np.full((256,512,1),depth,np.float32)},uniforms=uniforms);ok(np.isfinite(image).all(),name+' bolt finite');counts[name]=int(np.count_nonzero(image[:,:,3]>.001))
 ok(counts['visible']>50,'branched lightning visible');ok(counts['terrain']==0,'near terrain occludes lightning')
+# Match the short projection used by an ordinary 13-chunk client. The previous
+# 30km fixture alone masked vanilla far-plane clipping before fragment occlusion.
+short=perspective(near=.05,far=256,aspect=2)
+uniforms.update(ViewProjection=short,InverseProjection=np.linalg.inv(short))
+for name,depth in [('short_far_visible',1.),('short_far_terrain',float(depth_for(100,.05,256)))]:
+ image=gl.draw(q,512,256,textures={'SceneDepth':np.full((256,512,1),depth,np.float32)},uniforms=uniforms)
+ ok(np.isfinite(image).all(),name+' finite');counts[name]=int(np.count_nonzero(image[:,:,3]>.001))
+ok(counts['short_far_visible']>50,'1500m lightning survives ordinary 256m projection far plane')
+ok(counts['short_far_terrain']==0,'short-far lightning still respects actual foreground terrain')
+old_vertex=read_shader(SH/'lightning.vert').replace('clip.z=min(clip.z,clip.w);','')
+old_program=gl.program(old_vertex,read_shader(SH/'lightning.frag'),'counterexample without far clamp')
+old_image=gl.draw(old_program,512,256,textures={'SceneDepth':np.ones((256,512,1),np.float32)},uniforms=uniforms)
+counts['old_short_far_visible']=int(np.count_nonzero(old_image[:,:,3]>.001))
+ok(counts['old_short_far_visible']==0,'old path reproduces loss of the 1500m bolt at normal far distance')
 report={'checks':checks,'failed':0,'morphology':results,'lightning_pixels':counts,'renderer':gl.renderer,'scope':'actual shipped shape texture and production GLSL; density/occlusion fixtures, not artistic approval or Minecraft performance'}
 (OUT/'storm-visual-gpu.json').write_text(json.dumps(report,indent=2));print(json.dumps(report))

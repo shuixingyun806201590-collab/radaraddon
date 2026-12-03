@@ -13,14 +13,19 @@ final class StormWeatherVisual {
  private static final String[] ORIGINS=new String[4],SHAPES=new String[4];
  static{for(int i=0;i<4;i++){EVENTS[i]=new StormFlash();ORIGINS[i]="StormOrigin["+i+"]";SHAPES[i]="StormShape["+i+"]";}}
  private static int count,cellX,cellZ;private static long lastTick=Long.MIN_VALUE;private static Object world;
- private static CloudProgram bolts;private static boolean failed;
+ private static final Matrix4f CLIP=new Matrix4f();
+ private static CloudProgram bolts;private static boolean failed,visibleBolts;
  private StormWeatherVisual(){}
  static void prepare(RenderLevelStageEvent event){
-  var mc=Minecraft.getInstance();if(!CumulusRenderer.active()||!WeatherClientState.ready()||!RegionalWeatherAccess.enabled(mc.level)){count=0;return;}
+  visibleBolts=false;var mc=Minecraft.getInstance();if(!CumulusRenderer.active()||!WeatherClientState.ready()||!RegionalWeatherAccess.enabled(mc.level)){count=0;return;}
   Vec3 eye=event.getCamera().getPosition();int x=(int)Math.floor(eye.x/6000),z=(int)Math.floor(eye.z/6000);long tick=mc.level.getGameTime();
   if(world!=mc.level||lastTick!=tick||x!=cellX||z!=cellZ){world=mc.level;lastTick=tick;cellX=x;cellZ=z;count=StormFlashField.fill(tick,eye.x,eye.z,EVENTS,WEATHER);}
+  if(count>0)CLIP.set(event.getProjectionMatrix()).mul(event.getPoseStack().last().pose());
   for(int i=0;i<count;i++){var flash=EVENTS[i];double range=Math.sqrt(flash.distanceSquared+(flash.y-eye.y)*(flash.y-eye.y));
-   CloudPrefixVolume.request(range+flash.span+500);StormThunderAudio.offer(flash,range,tick);}
+   // Below .001 intensity even the maximum 1.25 alpha multiplier cannot survive the .002 fragment cutoff.
+   if(!failed && flash.intensity(tick,event.getPartialTick())>=.001f && StormBoltVisibility.visible(CLIP,flash.x-eye.x,flash.y-eye.y,flash.z-eye.z,flash.span,mc.getMainRenderTarget().height)){
+    visibleBolts=true;CloudPrefixVolume.request(range+flash.span+500);}
+   StormThunderAudio.offer(flash,range,tick);}
  }
  static void bind(CloudProgram shader,Vec3 eye,long tick,double partial){
   shader.integer("StormCount",count);for(int i=0;i<count;i++){var e=EVENTS[i];
@@ -29,7 +34,7 @@ final class StormWeatherVisual {
  }
  static boolean flashing(){return count>0;}
  static CloudProgram program(){
-  if(count==0||failed||!CloudPrefixVolume.supported())return null;
+  if(count==0||!visibleBolts||failed||!CloudPrefixVolume.supported())return null;
   if(bolts==null)try{bolts=new CloudProgram("lightning.vert","lightning.frag");}
    catch(Exception e){failed=true;com.mojang.logging.LogUtils.getLogger().error("[RegionalWeather] lightning draw unavailable",e);}
   return bolts;
@@ -41,5 +46,5 @@ final class StormWeatherVisual {
   com.yourname.radaraddon.dhground.client.DhGroundComposite.gpuBegin(com.yourname.radaraddon.dhground.client.DhGroundComposite.LIGHTNING);
   try{glDrawArraysInstanced(GL_TRIANGLES,0,6,count*24);}finally{com.yourname.radaraddon.dhground.client.DhGroundComposite.gpuEnd(com.yourname.radaraddon.dhground.client.DhGroundComposite.LIGHTNING);}
  }
- static void release(){if(bolts!=null)bolts.close();bolts=null;failed=false;world=null;count=0;lastTick=Long.MIN_VALUE;}
+ static void release(){if(bolts!=null)bolts.close();bolts=null;failed=false;world=null;count=0;visibleBolts=false;lastTick=Long.MIN_VALUE;}
 }

@@ -1,0 +1,36 @@
+{
+  "base": {
+    "n": 3,
+    "medianAverage": 103.56310061922547,
+    "medianOverallLow": 33.746224263404294,
+    "medianLowAltitudeLow": 33.39868063521953,
+    "over50": [
+      17,
+      3,
+      2
+    ],
+    "maxFrame": [
+      90.5826,
+      79.5691,
+      125.0833
+    ]
+  },
+  "candidate": {
+    "n": 3,
+    "medianAverage": 82.67877876985506,
+    "medianOverallLow": 22.281018888292348,
+    "medianLowAltitudeLow": 19.957481693999917,
+    "over50": [
+      24,
+      9,
+      36
+    ],
+    "maxFrame": [
+      80.6723,
+      74.2886,
+      110.8126
+    ]
+  },
+  "accepted": false,
+  "scope": "Three frozen current-cloud baseline / regional-weather candidate pairs. Dry lower legs; not vanilla-rain performance evidence."
+}

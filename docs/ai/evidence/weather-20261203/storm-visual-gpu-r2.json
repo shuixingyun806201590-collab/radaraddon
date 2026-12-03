@@ -1,0 +1,35 @@
+{
+  "checks": 27,
+  "failed": 0,
+  "morphology": {
+    "stratus": {
+      "max": 0.3307662606239319,
+      "occupied": 7233,
+      "stddev": 0.11431753635406494
+    },
+    "cirrus": {
+      "max": 0.10000000149011612,
+      "occupied": 2780,
+      "stddev": 0.02769072912633419
+    },
+    "anvil": {
+      "max": 0.6499999761581421,
+      "occupied": 6675,
+      "stddev": 0.2226996123790741
+    },
+    "mist": {
+      "max": 0.08500000089406967,
+      "occupied": 8192,
+      "stddev": 0.0
+    }
+  },
+  "lightning_pixels": {
+    "visible": 511,
+    "terrain": 0,
+    "short_far_visible": 511,
+    "short_far_terrain": 0,
+    "old_short_far_visible": 0
+  },
+  "renderer": "llvmpipe (LLVM 20.1.2, 256 bits)",
+  "scope": "actual shipped shape texture and production GLSL; density/occlusion fixtures, not artistic approval or Minecraft performance"
+}
