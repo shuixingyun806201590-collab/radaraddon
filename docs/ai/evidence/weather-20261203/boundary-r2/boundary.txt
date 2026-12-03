@@ -1,0 +1,88 @@
+START isolated boundary cases
+STORM x=-16500 z=19500 score=1.0
+CLIENT GPU diagnostic=true
+COMMAND result=0 fill -16508 100 19492 -16492 117 19508 minecraft:air
+COMMAND result=289 fill -16508 99 19492 -16492 99 19508 minecraft:stone
+COMMAND result=175 fillbiome -16508 92 19492 -16492 116 19508 minecraft:plains
+OPEN platformY=100
+SERVER case=300 rainingAt=true regional=true
+boundary-300-300 gpuSum=[1216.6063359999994, 184.40278400000017, 31.363296000000005, 512.7506239999999, 513.6593599999998, 48.657408000000025, 93.27510399999994, 2.2273279999999986, 0.28892799999999974] gpuN=[279, 279, 279, 279, 279, 250, 279, 279, 19]
+boundary-300-300 projectionFar=831.4284
+boundary-300-300 viewport=2560x1600
+boundary-300-300 thunderPending=3 regional=true
+boundary-300-300 active=true gain=0.7 wet=true rainColumns=256 snowColumns=0 ready=true gl=0
+COMMAND result=289 fill -16508 106 19492 -16492 106 19508 minecraft:stone
+SERVER case=500 rainingAt=false regional=true
+boundary-500-500 gpuSum=[1764.549215999998, 524.558816, 54.95363200000003, 1228.2131839999995, 1487.563392, 136.56780800000004, 253.85804799999988, 5.424832, 0.28892799999999974] gpuN=[774, 774, 774, 774, 774, 715, 774, 774, 19]
+boundary-500-500 projectionFar=831.4284
+boundary-500-500 viewport=2560x1600
+boundary-500-500 thunderPending=3 regional=true
+boundary-500-500 active=true gain=0.22 wet=true rainColumns=256 snowColumns=0 ready=true gl=0
+COMMAND result=289 fill -16508 106 19492 -16492 106 19508 minecraft:air
+SERVER case=700 rainingAt=true regional=true
+boundary-700-700 gpuSum=[2510.7869119999987, 1018.3450240000003, 95.37689600000004, 2301.1273279999964, 2980.2324160000044, 277.96355200000016, 481.3104000000005, 9.545919999999983, 0.28892799999999974] gpuN=[1519, 1519, 1519, 1519, 1518, 1418, 1518, 1518, 19]
+boundary-700-700 projectionFar=831.4284
+boundary-700-700 viewport=2560x1600
+boundary-700-700 thunderPending=3 regional=true
+boundary-700-700 active=true gain=0.7 wet=true rainColumns=256 snowColumns=0 ready=true gl=0
+COMMAND result=405 fill -16504 100 19496 -16496 104 19504 minecraft:water
+SERVER case=900 rainingAt=false regional=true
+boundary-900-900 gpuSum=[3436.6812159999986, 1573.9004480000008, 139.06713600000026, 3215.4419519999933, 4752.871295999998, 439.4773120000002, 617.4455360000007, 11.370624000000019, 0.28892799999999974] gpuN=[2433, 2433, 2433, 2433, 2433, 2287, 2015, 2014, 19]
+boundary-900-900 projectionFar=831.42847
+boundary-900-900 viewport=2560x1600
+boundary-900-900 thunderPending=0 regional=true
+boundary-900-900 active=true gain=0.0 wet=true rainColumns=256 snowColumns=0 ready=true gl=0
+COMMAND result=405 fill -16504 100 19496 -16496 104 19504 minecraft:air
+COMMAND result=175 fillbiome -16508 92 19492 -16492 116 19508 minecraft:snowy_plains
+SERVER case=1200 rainingAt=false regional=true
+boundary-1200-1200 gpuSum=[4633.484895999995, 2307.5248960000044, 196.48982399999994, 3873.875935999993, 5728.812575999999, 638.4415360000013, 706.2716480000012, 17.13932800000006, 0.3132799999999994] gpuN=[3624, 3624, 3624, 3624, 3624, 3416, 2819, 2819, 52]
+boundary-1200-1200 projectionFar=831.4284
+boundary-1200-1200 viewport=2560x1600
+boundary-1200-1200 thunderPending=1 regional=true
+boundary-1200-1200 active=true gain=0.0 wet=true rainColumns=231 snowColumns=25 ready=true gl=0
+CLIENT precipitation=false
+boundary-1350-1350 gpuSum=[5192.3910399999895, 2686.920320000007, 224.717984, 4393.127071999989, 6184.650112000008, 736.2159360000016, 744.7914240000013, 19.442720000000058, 0.3132799999999994] gpuN=[4228, 4228, 4228, 4228, 4228, 3991, 3203, 3203, 52]
+boundary-1350-1350 projectionFar=831.4284
+boundary-1350-1350 viewport=2560x1600
+boundary-1350-1350 thunderPending=1 regional=true
+boundary-1350-1350 active=false gain=0.0 wet=true rainColumns=231 snowColumns=25 ready=true gl=0
+CLIENT cloud reload
+boundary-1450-1450 gpuSum=[5497.668767999981, 2895.690400000008, 240.58950399999998, 4686.042911999985, 6432.321088000019, 790.8011520000017, 744.7914240000013, 19.442720000000058, 0.3132799999999994] gpuN=[4558, 4558, 4558, 4558, 4558, 4302, 3203, 3203, 52]
+boundary-1450-1450 projectionFar=831.4284
+boundary-1450-1450 viewport=2560x1600
+boundary-1450-1450 thunderPending=0 regional=true
+boundary-1450-1450 active=false gain=0.0 wet=false rainColumns=0 snowColumns=0 ready=true gl=0
+CLIENT precipitation=true
+COMMAND result=175 fillbiome -16508 92 19492 -16492 116 19508 minecraft:plains
+CLIENT queued controlled distant thunder before server disable
+SERVER case=1650 rainingAt=false regional=true
+boundary-1650-1650 gpuSum=[6046.683647999985, 3273.875904000008, 265.6711679999995, 5163.742431999989, 6838.517888000016, 887.0692160000012, 744.7914240000013, 19.442720000000058, 0.3132799999999994] gpuN=[5166, 5166, 5166, 5166, 5166, 4878, 3203, 3203, 52]
+boundary-1650-1650 projectionFar=831.4284
+boundary-1650-1650 viewport=2560x1600
+boundary-1650-1650 thunderPending=1 regional=true
+boundary-1650-1650 active=true gain=0.0 wet=false rainColumns=0 snowColumns=0 ready=true gl=0
+SERVER regional=false
+boundary-1850-1850 gpuSum=[6629.029919999988, 3676.5567680000067, 292.61523200000033, 5628.670495999995, 7251.872704000014, 991.8582400000017, 744.7914240000013, 19.442720000000058, 0.3132799999999994] gpuN=[5811, 5811, 5811, 5811, 5811, 5486, 3203, 3203, 52]
+boundary-1850-1850 projectionFar=831.4284
+boundary-1850-1850 viewport=2560x1600
+boundary-1850-1850 thunderPending=0 regional=false
+boundary-1850-1850 active=false gain=0.0 wet=false rainColumns=0 snowColumns=0 ready=true gl=0
+SERVER regional=true
+boundary-2050-2050 gpuSum=[7183.648511999983, 4047.16697600001, 318.0068800000009, 6090.004415999992, 7627.921344000011, 1087.5292800000013, 763.7272320000012, 19.442720000000058, 0.9049279999999993] gpuN=[6417, 6417, 6417, 6417, 6417, 6066, 3222, 3203, 71]
+boundary-2050-2050 projectionFar=831.4284
+boundary-2050-2050 viewport=2560x1600
+boundary-2050-2050 thunderPending=1 regional=true
+boundary-2050-2050 active=true gain=0.0 wet=false rainColumns=0 snowColumns=0 ready=true gl=0
+boundary-2140-2140 gpuSum=[7377.37167999998, 4178.137344000013, 327.17446400000114, 6301.590687999988, 7732.253184000012, 1121.9227840000003, 847.8342720000007, 19.442720000000058, 1.011199999999998] gpuN=[6633, 6633, 6633, 6633, 6633, 6267, 3367, 3203, 216]
+boundary-2140-2140 projectionFar=831.4284
+boundary-2140-2140 viewport=2560x1600
+boundary-2140-2140 thunderPending=8 regional=true
+boundary-2140-2140 active=true gain=0.0 wet=false rainColumns=0 snowColumns=0 ready=true gl=0
+CLIENT clear controlled-bolt thunder before measured rain phases
+CLIENT GPU diagnostic=false
+CLIENT precipitation=false
+PERF_STAGE 0 newRain=false warmTicks=120 target2560x1600
+CLIENT GPU diagnostic=false
+CLIENT precipitation=true
+PERF_STAGE 1 newRain=true warmTicks=120 target2560x1600
+PERF frames=3375

@@ -1,0 +1,109 @@
+{
+  "scope": "same candidate cloud/weather; vanilla precipitation versus regional renderer, six alternating fixed-position phases; identical repeated 600-tick weather, not old/new whole-mod flight or final user audio",
+  "qualified": true,
+  "phases": [
+    {
+      "phase": 0,
+      "newRain": false,
+      "qualified": true,
+      "frames": 1267,
+      "seconds": 24.018547299999998,
+      "rainMin": 0.9999998,
+      "rainMax": 0.9999998,
+      "avgFps": 52.75090055092549,
+      "onePercentLow": 24.976320526885086,
+      "over33ms": 17,
+      "over50ms": 0,
+      "maxMs": 47.0046
+    },
+    {
+      "phase": 1,
+      "newRain": true,
+      "qualified": true,
+      "frames": 1012,
+      "seconds": 24.0097835,
+      "rainMin": 0.9999998,
+      "rainMax": 0.9999998,
+      "avgFps": 42.14948460489033,
+      "onePercentLow": 17.452962283355188,
+      "over33ms": 109,
+      "over50ms": 13,
+      "maxMs": 74.5772
+    },
+    {
+      "phase": 2,
+      "newRain": true,
+      "qualified": true,
+      "frames": 1007,
+      "seconds": 24.008705000000003,
+      "rainMin": 0.9999998,
+      "rainMax": 0.9999998,
+      "avgFps": 41.943120214105676,
+      "onePercentLow": 20.803208081630274,
+      "over33ms": 102,
+      "over50ms": 3,
+      "maxMs": 61.7199
+    },
+    {
+      "phase": 3,
+      "newRain": false,
+      "qualified": true,
+      "frames": 965,
+      "seconds": 24.0128821,
+      "rainMin": 0.9999998,
+      "rainMax": 0.9999998,
+      "avgFps": 40.1867629208907,
+      "onePercentLow": 17.844253570412086,
+      "over33ms": 120,
+      "over50ms": 6,
+      "maxMs": 92.1539
+    },
+    {
+      "phase": 4,
+      "newRain": false,
+      "qualified": true,
+      "frames": 730,
+      "seconds": 23.9920565,
+      "rainMin": 0.9999998,
+      "rainMax": 0.9999998,
+      "avgFps": 30.426737282816916,
+      "onePercentLow": 15.158195666916082,
+      "over33ms": 308,
+      "over50ms": 46,
+      "maxMs": 77.9502
+    },
+    {
+      "phase": 5,
+      "newRain": true,
+      "qualified": true,
+      "frames": 842,
+      "seconds": 24.009824599999998,
+      "rainMin": 0.9999998,
+      "rainMax": 0.9999998,
+      "avgFps": 35.068977555129656,
+      "onePercentLow": 14.61909224208632,
+      "over33ms": 202,
+      "over50ms": 23,
+      "maxMs": 87.0265
+    }
+  ],
+  "medians": {
+    "vanilla": {
+      "avgFps": 40.1867629208907,
+      "onePercentLow": 17.844253570412086,
+      "over50ms": 6
+    },
+    "regional": {
+      "avgFps": 41.943120214105676,
+      "onePercentLow": 17.452962283355188,
+      "over50ms": 13
+    }
+  },
+  "performanceAccepted": false,
+  "limitations": [
+    "Substantial run-order decline in both paths; no attribution to rainfall from pooled median.",
+    "No direct per-frame draw count/column precipitation type in this probe; rain field and ownership flags alone recorded.",
+    "ZGC cycle durations are concurrent collection durations, NOT frame-stop durations.",
+    "Regional renderer vR2 has two rain layers; new drizzle/heavy eight-layer changes not included."
+  ]
+}

@@ -56,7 +56,7 @@ public final class RegionalPrecipitationRenderer {
   glDisable(GL_DEPTH_TEST);glDepthMask(false);glDisable(GL_CULL_FACE);glEnable(GL_BLEND);
   glBlendFuncSeparate(GL_ONE,GL_ONE_MINUS_SRC_ALPHA,GL_ZERO,GL_ONE);
   DhGroundComposite.gpuBegin(DhGroundComposite.PRECIPITATION);
-  try{glDrawArraysInstanced(GL_TRIANGLES,0,6,512);}finally{DhGroundComposite.gpuEnd(DhGroundComposite.PRECIPITATION);}
+  try{glDrawArraysInstanced(GL_TRIANGLES,0,6,PrecipitationLayout.MAX_INSTANCES);}finally{DhGroundComposite.gpuEnd(DhGroundComposite.PRECIPITATION);}
  }
  static void release(){if(program!=null)program.close();if(surface!=0)glDeleteTextures(surface);program=null;surface=0;uploaded=-1;frame=false;failed=false;gain=0;CACHE.clear();}
 }

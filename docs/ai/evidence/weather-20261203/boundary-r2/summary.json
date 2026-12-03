@@ -1,0 +1,35 @@
+{
+  "jar": {
+    "sha256": "9dbc7246db993a619783a41a4814864705c8837b7a4e4914afe052ccb42b9041",
+    "jar": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\weather-9dbc7246db99.jar",
+    "identity": "version=0.1.7.0\ncommit=ee868aabc874\ndirty=false\nbuilt=2026-12-03T03:32:05.909618900Z\nseal=aes-gcm\nsealKey=c1cd4be4\n"
+  },
+  "run": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261203-113805-candidate-64d81",
+  "rainPerformanceQualified": false,
+  "reason": "Regional field became dry before performance phases. Stopped via stop.request; receipt BOUNDARY_FINISHED does not mean six phases completed.",
+  "partialFrames": 3375,
+  "recordedRainRange": [
+    4.2e-45,
+    0.3532311
+  ],
+  "boundary": {
+    "openServerRain": true,
+    "roofServerRain": false,
+    "openSoundTarget": 0.7,
+    "roofSoundTarget": 0.22,
+    "submergedSoundTarget": 0,
+    "snowColumns": 25,
+    "reloadReactivated": true,
+    "reloadWetRainNotProved": true,
+    "disabledServerClearedThunder": true,
+    "GLSamplesAllZero": true,
+    "farLightningControlledDistance": 5000,
+    "projectionFar": 831.4284,
+    "farLightningVisible": "faint small white bolt at image centre; not final art acceptance"
+  },
+  "limitations": [
+    "One client, fixed scene, silent audio driver",
+    "No subjective sound acceptance, multiplayer or final flight performance",
+    "Controlled flash is not a natural thunderstorm event"
+  ]
+}

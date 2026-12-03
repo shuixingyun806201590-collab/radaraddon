@@ -114,7 +114,7 @@ float rainExtinction(vec3 p,vec4 weather,float distance){
     float source=min(1.0,impulseAt(vec3(p.x,base+300.0,p.z)).x);
     float below=1.0-smoothstep(base,top,p.y);
     // The near instanced rain owns the first metres; indoors the scene surface ends before this volume starts.
-    return rain*source*below*smoothstep(60.0,140.0,distance)*mix(.00012,.00035,weather.z);
+    return rain*mix(.65,1.45,smoothstep(.20,.90,rain))*source*below*smoothstep(60.0,140.0,distance)*mix(.00012,.00035,weather.z);
 }
 vec3 rainLighting(){return mix(CloudLight*vec3(.38,.44,.52),SkyLight,.45);}
 float phase(float cosine, float g) {
