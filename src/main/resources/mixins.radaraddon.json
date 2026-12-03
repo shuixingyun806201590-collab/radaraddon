@@ -241,6 +241,7 @@
         "client.MixinClientLevelCallbacksLadderParts",
         "client.MixinHumanoidModelParachute",
         "client.MixinBlockEntityRenderDispatcherCrewSight",
+        "client.MixinBlockEntityRenderDispatcherPartCull",
         "create.MixinContraptionCrewSightHide",
         "create.MixinFlwShipLightCoordinates",
         "create.MixinFlywheelContraptionLightShader"

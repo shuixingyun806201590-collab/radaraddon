@@ -111,3 +111,10 @@
 - 证据：[原生结果目录](../evidence/2026-12-03-ai-perf-native/probe-events.txt)、frame-summary.json、spawn-summary.json、jfr-summary.json、window-events.jsonl.gz 与哈希。原始JFR/逐帧CSV/截图保留 build/ai-perf-live；未把大型原始数据提交。
 - JFR全量JSON输出曾膨胀，已停止本次分析进程并删除仅两份中间JSON；改为JDK RecordingFile流式读取、256MB堆、按测量窗口保留5841条，原始JFR保留。没有重跑游戏来弥补分析工具问题。
 - 当前结论：高速额外区块请求修复专项通过；客户端和刷机确有可测成本，修复尚未完成。未替换用户正式jar、未宣称FPS改善，下一步针对离屏部件绘制和刷机主线程等待改动。
+
+### 客户端离屏部件修复（12-03，实机对照待执行）
+- 本轮追加 owner 范围：client/embeddium/PartClipBounds、ShipPartCull；MixinBlockEntityRenderDispatcherPartCull；ShipRenderHealConfig 新 shipPartCulling 开关与 mixins.radaraddon.json 注册。保留其他会话条目。
+- 只处理实测命中的 CC JetRudderBlockEntity / CompactFlapBlockEntity。当前 projection × global model-view × 已带 VS 变换的 BE pose 进行齐次裁剪，不使用船坞坐标作世界剔除。
+- 喷口半径10覆盖当前 CC2.25.6最长6.8格尾焰；襟翼界限按4+abs(width)+abs(offset)包住旋转/倾斜/偏置。未知类、异常尺寸、虚拟世界、阴影通道原样绘制。完全离开同一个裁剪平面才剔除，边界相交保留。
+- 实际 JOML1.10.5 与真实 helper 20018 检查通过，包括2万种变换对独立 FrustumIntersection 的保守性、正/背/近距、当前全局矩阵、动态宽度/偏置、开关与阴影回退。还不是运行接线或视觉验收。
+- 接下来只集中构建本批一次，隔离环境同8架机体用开关 ABBA 对照；不先部署。
