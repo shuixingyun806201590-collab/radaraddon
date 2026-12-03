@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.network;
 
 import com.yourname.radaraddon.block.entity.AirborneRadarTarget;
+import com.yourname.radaraddon.radar.AirborneRadarProfile;
 import net.minecraft.network.FriendlyByteBuf;
 
 import java.util.List;
@@ -32,7 +33,7 @@ public final class AirborneScanWire {
     /** Actual RF fit and availability, independent of cockpit power. */
     public final int profileId;
     public final boolean rfReady;
-    /** AESA TWS is sharing dwell time between broad search and the followed track. */
+    /** The fitted radar is sharing dwell time between broad search and the followed track. */
     public final boolean interleaved;
     /** Broad search window stays stable while an interleaved dwell follows a track. */
     public final float userAzWorld;
@@ -75,7 +76,7 @@ public final class AirborneScanWire {
         this.eoAim = eoAim;
         this.eoLockId = eoLockId;
         this.ownIff = ownIff;
-        this.profileId = profileId >= 0 && profileId <= 4 ? profileId : 0;
+        this.profileId = AirborneRadarProfile.isKnownId(profileId) ? profileId : 0;
         this.rfReady = rfReady;
         this.interleaved = interleaved;
         this.userAzWorld = userAzWorld;

@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "radaraddon:block/n036_byelka"
+    },
+    "facing=east": {
+      "model": "radaraddon:block/n036_byelka",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "radaraddon:block/n036_byelka",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "radaraddon:block/n036_byelka",
+      "y": 270
+    }
+  }
+}

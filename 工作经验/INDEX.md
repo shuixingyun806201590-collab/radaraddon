@@ -3,7 +3,7 @@
 [模板](../docs/ai/templates/lesson.md)·[技术卡](tech/INDEX.md)
 
 ## 定位
-- `AESA漏点 干扰框冻结 TWS窄窗 ESM续龄 PPI点不中`→[机载观测](lessons/airborne-observation-hud.md)
+- `AESA漏点 干扰框冻结 TWS窄窗 ESM续龄 PPI点不中 型号/量程/候选扩展`→[机载观测](lessons/airborne-observation-hud.md)
 - `本车在途 回收串弹 同弹观察仍线控`→[来源与视角](lessons/2026-12-02-crew-roster.md)
 - 云矩阵/深度/远景裁剪→[云](lessons/volumetric-cloud-depth.md)
 - `Gradle commit=unknown GIT_CONFIG_VALUE_0`→[构建身份](lessons/windows-gradle-git-identity.md)

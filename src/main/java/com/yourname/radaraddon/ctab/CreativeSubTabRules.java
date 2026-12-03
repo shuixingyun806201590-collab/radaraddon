@@ -48,7 +48,7 @@ public final class CreativeSubTabRules {
 				"laseralermsystemshase");
 		explicit(CreativeSubTab.SHIPYARD, "company_hall", "industry_gate", "ammo_magazine", "missile_fueler",
 				"crew_roster", "route_board", "adventure_daily", "adventure_floater");
-		explicit(CreativeSubTab.SENSORS, "tracking_radar", "ew_pod", "laser_targeting_pod", "heli_ircm_pod", "sapfir_23", "n001");
+		explicit(CreativeSubTab.SENSORS, "tracking_radar", "ew_pod", "laser_targeting_pod", "heli_ircm_pod", "sapfir_23", "n001", "zhuk_me", "n011m_bars", "n035_irbis", "n036_byelka");
 		explicit(CreativeSubTab.VEHICLES, "emals_track", "landing_gear_pod", "naval_landing_pod");
 		explicit(CreativeSubTab.GUNS, "mortar", "beam_pd", "naval_built_up_chamber", "naval_screw_lock");
 		explicit(CreativeSubTab.MISSILES, "aim260a", "aim54c", "gbu57", "mk62_quickstrike", "p15_termit",
@@ -96,7 +96,7 @@ public final class CreativeSubTabRules {
 				"camo", "#deco", "flag", "air_force", "^white_", "poisoned", "figurine", "^symbol_");
 
 		// Sections (second level). First match wins; anything else in the category is MISC.
-		section(CreativeSubTab.SENSORS, "radar", "radar", "antenna", "radar_feed", "sonar", "#fcr", "^aesa", "sapfir_23", "n001");
+		section(CreativeSubTab.SENSORS, "radar", "radar", "antenna", "radar_feed", "sonar", "#fcr", "^aesa", "sapfir_23", "n001", "zhuk_me", "n011m_bars", "n035_irbis", "n036_byelka");
 		section(CreativeSubTab.SENSORS, "ew", "#esm", "#ew", "jammer", "warning", "ircm", "alerm");
 		section(CreativeSubTab.SENSORS, "eo", "electrooptical", "targeting", "rangefinder", "pointer", "designator", "recon", "bombsight");
 		section(CreativeSubTab.SENSORS, "console", "console", "display", "#hud", "terminal", "radio", "changer");

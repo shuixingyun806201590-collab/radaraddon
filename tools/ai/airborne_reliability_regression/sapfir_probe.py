@@ -46,6 +46,14 @@ PRODUCTION = (
     "client/N001ItemClient.java",
     "client/N001ItemRenderer.java",
     "item/N001BlockItem.java",
+    "block/AirborneRadarHardware.java",
+    "block/TieredAirborneRadarBlock.java",
+    "block/entity/TieredAirborneRadarBlockEntity.java",
+    "client/TieredAirborneRadarModels.java",
+    "client/TieredAirborneRadarRenderer.java",
+    "client/TieredAirborneRadarItemClient.java",
+    "client/TieredAirborneRadarItemRenderer.java",
+    "item/TieredAirborneRadarBlockItem.java",
     "radar/AirborneRadarProfile.java",
     "ctab/CreativeSubTab.java",
     "ctab/CreativeSubTabRules.java",
@@ -95,7 +103,13 @@ FIXTURES = {
         }""",
     "net.minecraft.world.item.ItemStack": """
         package net.minecraft.world.item;
-        public final class ItemStack { public static final ItemStack EMPTY=new ItemStack(); }""",
+        public final class ItemStack {
+            public static final ItemStack EMPTY=new ItemStack();
+            private final Item item;
+            public ItemStack(){item=null;}
+            public ItemStack(Item item){this.item=item;}
+            public Item getItem(){return item;}
+        }""",
     "net.minecraft.world.item.TooltipFlag": """
         package net.minecraft.world.item;
         public interface TooltipFlag {}""",
@@ -341,6 +355,10 @@ FIXTURES = {
             public static final RegistryObject<BlockEntityType<AesaArrayBlockEntity>> AESA_ARRAY_ENTITY=new RegistryObject<>(new BlockEntityType<>());
             public static final RegistryObject<BlockEntityType<Sapfir23BlockEntity>> SAPFIR_23_ENTITY=new RegistryObject<>(new BlockEntityType<>());
             public static final RegistryObject<BlockEntityType<N001BlockEntity>> N001_ENTITY=new RegistryObject<>(new BlockEntityType<>());
+            public static final RegistryObject<BlockEntityType<TieredAirborneRadarBlockEntity>> ZHUK_ME_ENTITY=new RegistryObject<>(new BlockEntityType<>());
+            public static final RegistryObject<BlockEntityType<TieredAirborneRadarBlockEntity>> N011M_BARS_ENTITY=new RegistryObject<>(new BlockEntityType<>());
+            public static final RegistryObject<BlockEntityType<TieredAirborneRadarBlockEntity>> N035_IRBIS_ENTITY=new RegistryObject<>(new BlockEntityType<>());
+            public static final RegistryObject<BlockEntityType<TieredAirborneRadarBlockEntity>> N036_BYELKA_ENTITY=new RegistryObject<>(new BlockEntityType<>());
             public static final RegistryObject<EntityType<Entity>> GUIDED_SHELL_ENTITY=new RegistryObject<>(new EntityType<>());
         }""",
     "net.minecraftforge.api.distmarker.Dist": """
@@ -657,12 +675,15 @@ def run(command: list[str], *, cwd: Path | None = None, env: dict[str, str] | No
 
 
 def compile_boundary(root: Path, java: str, harness_source: str = HARNESS,
-                     harness_class: str = "SapfirIntegrationProbe") -> None:
+                     harness_class: str = "SapfirIntegrationProbe", fixture_overrides: dict[str, str] | None = None) -> None:
     source = root / "src/main/java/com/yourname/radaraddon"
     with tempfile.TemporaryDirectory(prefix="sapfir-boundary-") as directory:
         temp = Path(directory)
         files = [source / name for name in PRODUCTION]
-        for name, content in FIXTURES.items():
+        fixtures = dict(FIXTURES)
+        if fixture_overrides:
+            fixtures.update(fixture_overrides)
+        for name, content in fixtures.items():
             file = temp / "fixture" / (name.replace(".", "/") + ".java")
             file.parent.mkdir(parents=True, exist_ok=True)
             file.write_text(content, encoding="utf-8")

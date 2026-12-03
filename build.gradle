@@ -416,3 +416,4 @@ processResources {
 
 apply from: 'gradle/sapfir23-assets.gradle'
 apply from: 'gradle/n001-assets.gradle'
+apply from: 'gradle/airborne-tier-assets.gradle'

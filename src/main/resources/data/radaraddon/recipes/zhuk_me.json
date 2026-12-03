@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "IFI",
+    "CAC",
+    "IRI"
+  ],
+  "key": {
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "F": {
+      "item": "radaraddon:radar_feed"
+    },
+    "C": {
+      "item": "minecraft:gold_ingot"
+    },
+    "A": {
+      "item": "radaraddon:n001"
+    },
+    "R": {
+      "item": "minecraft:comparator"
+    }
+  },
+  "result": {
+    "item": "radaraddon:zhuk_me",
+    "count": 1
+  }
+}

@@ -131,7 +131,8 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
         selectedWeapon = com.yourname.radaraddon.radar.AirTargetRule.clampWeapon(weaponClass);
     }
 
-    private static final int SEARCH_RANGE = 8000;
+    /** Cooperative IFF remains independent of the fitted radar's RF search range. */
+    private static final int IFF_SEARCH_RANGE = 8000;
     /** Legacy dish STT remains 1 s; integrated nose radars use their own profile dwell. */
     private static final int MECH_SCAN_INTERVAL = 20;
     private final List<AirborneRadarTarget> searchResults = new ArrayList<>();
@@ -293,7 +294,7 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
     }
 
     private boolean interleavedSearch() {
-        return mode == AirborneMode.TWS && radarProfile == AirborneRadarProfile.AESA
+        return mode == AirborneMode.TWS && radarProfile.interleavedTws
                 && scanAuto && scanCue.following() && !lockedShipIds.isEmpty();
     }
 
@@ -577,8 +578,8 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
         if (e.tickCounter % 40 == 0) e.refreshLinkedLaserPod(sl);
         e.tickLockFollow(sl);
         if (e.tickCounter % 5 == 0) e.tickEoLock(sl);
-        // ????+ ??????20tick / ?? 10tick??????????????40tick??
-        int syncEvery = e.lockedShipIds.isEmpty() && e.radarProfile != AirborneRadarProfile.AESA ? 20 : 10;
+        // Fast phased-array pictures keep the existing AESA 10-tick budget, including the 8-tick N036 scanner.
+        int syncEvery = e.lockedShipIds.isEmpty() && !e.radarProfile.interleavedTws ? 20 : 10;
         if (e.tickCounter % syncEvery == 0) e.maybeSyncToClients(sl, e.tickCounter % 40 == 0);
         if (e.tickCounter % 20 == 0) e.cleanupHeadTrack(sl);
     }
@@ -651,7 +652,7 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
         if (!usedCore) {
             lastSensorFrame = null;
             boolean jammed = com.yourname.radaraddon.sensor.RadarJamRules.suppressed(getLastJam());
-            for (VsShipCache.CachedShip ship : VsShipCache.queryAround(level, radarPos, SEARCH_RANGE, Double.NEGATIVE_INFINITY)) {
+            for (VsShipCache.CachedShip ship : VsShipCache.queryAround(level, radarPos, ctx.maxRange, Double.NEGATIVE_INFINITY)) {
                 long id = ship.id();
                 if (id <= 0 || ctx.isOwn(id)) continue;
                 if (!radarAccepts(level, id)) continue; // AIR-GND-1
@@ -665,7 +666,7 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
                         isIffFriend(level, myShipId, id)));
             }
 
-            for (var g : com.yourname.radaraddon.carrier.GhostAircraftRegistry.inRange(level, radarPos, SEARCH_RANGE)) {
+            for (var g : com.yourname.radaraddon.carrier.GhostAircraftRegistry.inRange(level, radarPos, ctx.maxRange)) {
                 if (ctx.isOwn(g.hostShipId())) continue;
                 if (!ctx.targetVisible(g.pos())) continue;
                 if (!ctx.inSector(g.pos())) continue;
@@ -710,12 +711,16 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
     private void advanceTrackPicture(ServerLevel sl) {
         long now = sl.getGameTime();
         decoyHoldUntil.entrySet().removeIf(e -> e.getValue() <= now);
+        Vec3 origin = airborneOrigin(sl);
         List<AirborneRadarTarget> friends = new ArrayList<>();
-        for (AirborneRadarTarget t : searchResults) if (t != null && t.iffFriend()) friends.add(t);
+        for (AirborneRadarTarget t : searchResults) {
+            if (t != null && t.iffFriend() && t.pos() != null
+                    && t.pos().distanceToSqr(origin) <= (double) IFF_SEARCH_RANGE * IFF_SEARCH_RANGE) friends.add(t);
+        }
         trackFile.prune(now);
-        rebuildSearchResults(airborneOrigin(sl), now);
+        rebuildSearchResults(origin, now);
         for (AirborneRadarTarget t : friends) replaceContact(t);
-        com.yourname.radaraddon.radar.SensorScanOps.ensureSuppressedContact(searchResults, airborneOrigin(sl), getLastJam());
+        com.yourname.radaraddon.radar.SensorScanOps.ensureSuppressedContact(searchResults, origin, getLastJam());
         AirborneRadarDiagnostics.afterScan(this, sl);
     }
 
@@ -1014,7 +1019,7 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
         Set<Long> live = new HashSet<>();
         Vec3 origin = ctx.origin;
         long myId = ctx.ownShipId;
-        for (VsShipCache.CachedShip ship : VsShipCache.queryAround(sl, origin, SEARCH_RANGE, Double.NEGATIVE_INFINITY)) {
+        for (VsShipCache.CachedShip ship : VsShipCache.queryAround(sl, origin, IFF_SEARCH_RANGE, Double.NEGATIVE_INFINITY)) {
             long id = ship.id();
             if (id <= 0 || ctx.isOwn(id)) continue;
             if (!isIffFriend(sl, myId, id)) continue;
@@ -1024,14 +1029,22 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
             replaceContact(new AirborneRadarTarget(id, ship.pos(), ship.vel() != null ? ship.vel() : Vec3.ZERO,
                     ship.pos().distanceTo(origin), false, true));
         }
-        for (var g : com.yourname.radaraddon.carrier.GhostAircraftRegistry.inRange(sl, origin, SEARCH_RANGE)) {
+        for (var g : com.yourname.radaraddon.carrier.GhostAircraftRegistry.inRange(sl, origin, IFF_SEARCH_RANGE)) {
             if (ctx.isOwn(g.hostShipId())) continue;
             if (!isIffFriend(sl, myId, g.hostShipId())) continue;
             if (!ctx.targetVisible(g.pos())) continue;
             live.add(g.id());
             replaceContact(new AirborneRadarTarget(g.id(), g.pos(), g.vel(), g.pos().distanceTo(origin), false, true));
         }
-        searchResults.removeIf(t -> t.iffFriend() && !live.contains(t.shipId()));
+        // A cooperative 8 km refresh must not erase an actually observed RF friend at 12/16 km.
+        // A raw IFF contact has no RF slot, so it still disappears when it leaves cooperative range.
+        long now = sl.getGameTime();
+        searchResults.removeIf(t -> {
+            if (!t.iffFriend() || live.contains(t.shipId())) return false;
+            AirborneTrackSlot slot = trackFile.get(t.shipId());
+            return t.pos().distanceToSqr(origin) <= (double) IFF_SEARCH_RANGE * IFF_SEARCH_RANGE
+                    || slot == null || !slot.friend || trackFile.age(t.shipId(), now) >= AirborneTrackFile.MEMORY_TICKS;
+        });
     }
 
     private void replaceContact(AirborneRadarTarget t) {
@@ -1320,7 +1333,7 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
         lastJam = com.yourname.radaraddon.radar.SensorScanOps.jamVerdict(level, q);
     }
 
-    /** TWS 边扫边跟的黄框数：AESA 8、机械 PD 4；其他模式 1。 */
+    /** TWS yellow-cue capacity belongs to the fitted radar; other modes retain one cue. */
     public int getMaxCandidates() {
         if (mode != AirborneMode.TWS) return 1;
         return radarProfile.candidates;

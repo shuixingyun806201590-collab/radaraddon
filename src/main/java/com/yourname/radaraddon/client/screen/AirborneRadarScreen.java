@@ -11,6 +11,8 @@ import com.yourname.radaraddon.client.HeadTrackRenderer;
 import com.yourname.radaraddon.client.KeyBindings;
 import com.yourname.radaraddon.client.display.AirbornePpiGeom;
 import com.yourname.radaraddon.client.display.AirborneContactView;
+import com.yourname.radaraddon.client.display.AirborneContactStyle;
+import com.yourname.radaraddon.client.display.AirborneDisplayRange;
 import com.yourname.radaraddon.client.display.GuiPpiBlit;
 import com.yourname.radaraddon.client.display.PpiFx;
 import com.yourname.radaraddon.client.display.SensorFeedCache;
@@ -37,6 +39,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
@@ -109,7 +112,8 @@ public class AirborneRadarScreen extends AbstractContainerScreen<AirborneRadarMe
     private static final int TRK_LINES = 8;
     private static final int TRK_LH = 11;
 
-    private double rangeMeters = 8000.0;
+    private double rangeMeters = AirborneDisplayRange.DEFAULT_METERS;
+    private int rangeTooltipProfile = Integer.MIN_VALUE;
     private int selectedIndex = -1;
     private int scrollOffset = 0;
     private long iffFlashUntil;
@@ -144,13 +148,14 @@ public class AirborneRadarScreen extends AbstractContainerScreen<AirborneRadarMe
 
     @Override
     protected void init() {
+        rangeTooltipProfile = Integer.MIN_VALUE;
         int[] wh = RadarGuiTheme.fitWindow(this.width, this.height, 0.96f, 640, 380);
         this.imageWidth = wh[0];
         this.imageHeight = wh[1];
         super.init();
         relayout();
         resetSearchButton = ddi(this.leftPos + 8, this.topPos + 16, 62, 14, "恢复搜索", btn -> {
-            rangeMeters = 8000.0;
+            rangeMeters = AirborneDisplayRange.DEFAULT_METERS;
             format = Format.PPI;
             selectedIndex = -1;
             HudRadarScope.resetSearch(menu.getBlockPos());
@@ -301,14 +306,18 @@ public class AirborneRadarScreen extends AbstractContainerScreen<AirborneRadarMe
         return b;
     }
 
-    private Button addRangeKey(int x, int y, double meters, String lab) {
+    private Button addRangeKey(int x, int y, int meters, String lab) {
         Button b = new RadarGuiTheme.DdiSoftKey(x, y, 20, 18, Component.literal(lab),
                 btn -> {
-                    rangeMeters = meters;
-                    SensorFeedCache.AirborneFeed feed = SensorFeedCache.getAirborne(menu.getBlockPos());
-                    if (feed != null) feed.displayRange = rangeMeters;
+                    int next = meters == AirborneDisplayRange.DEFAULT_METERS
+                            ? AirborneDisplayRange.cycleFar(rangeMeters, rangeProfileId()) : meters;
+                    HudRadarScope.setRange(menu.getBlockPos(), next);
+                    rangeMeters = HudRadarScope.hudRangeMeters();
+                    syncButtonLabels();
                 },
-                () -> Math.abs(rangeMeters - meters) < 50);
+                () -> meters == AirborneDisplayRange.DEFAULT_METERS
+                        ? AirborneDisplayRange.farSelected(rangeMeters, rangeProfileId())
+                        : Math.abs(rangeMeters - meters) < 50);
         this.addRenderableWidget(b);
         return b;
     }
@@ -363,6 +372,7 @@ public class AirborneRadarScreen extends AbstractContainerScreen<AirborneRadarMe
             }
         }
         hydrateFromCache();
+        syncButtonLabels();
         relayout();
         if (resetSearchButton != null) {
             resetSearchButton.setX(this.leftPos + 8);
@@ -398,7 +408,6 @@ public class AirborneRadarScreen extends AbstractContainerScreen<AirborneRadarMe
             RadarWorkstationUi.drawStandbyOverlay(g, this.font, this.leftPos + 4, this.topPos + 17,
                     this.imageWidth - 8, this.railY - this.topPos - 18, false, false, 0f, "RADAR STANDBY");
             super.render(g, mx, my, pt);
-            syncButtonLabels();
             return;
         }
         if (!VS2ReflectionHelper.isVS2Present()) {
@@ -422,7 +431,6 @@ public class AirborneRadarScreen extends AbstractContainerScreen<AirborneRadarMe
         drawRwr(g);
 
         super.render(g, mx, my, pt);
-        syncButtonLabels();
         if (System.currentTimeMillis() < iffFlashUntil) {
             HmdSymbology.textScaled(g, this.font, "IFF", this.leftPos + imageWidth / 2 - 18, this.topPos + 16,
                     RadarWorkstationUi.MIL_FRIEND, 2f);
@@ -709,7 +717,7 @@ public class AirborneRadarScreen extends AbstractContainerScreen<AirborneRadarMe
         int tableH = TRK_LINES * TRK_LH + 6;
         RadarGuiTheme.drawInsetPanel(g, trkX - 2, trkY, trkW + 2, tableH);
         for (int i = 0; i < TRK_LINES; i++) {
-            int rowY = trkY + 2 + i * TRK_LH;
+            int rowY = AirborneContactStyle.tableRowTop(trkY, i, TRK_LH) + 1;
             g.fill(trkX - 1, rowY + TRK_LH - 1, trkX + trkW, rowY + TRK_LH, 0x223CFF6A);
         }
         if (candidates.isEmpty()) {
@@ -727,7 +735,7 @@ public class AirborneRadarScreen extends AbstractContainerScreen<AirborneRadarMe
             if (idx >= candidates.size()) break;
             long shipId = candidates.get(idx);
             AirborneRadarTarget info = findTarget(shipId);
-            int rowY = trkY + 2 + i * TRK_LH;
+            int rowY = AirborneContactStyle.tableRowTop(trkY, i, TRK_LH) + 1;
             if (idx == selectedIndex) {
                 int glow = System.currentTimeMillis() < rowGlowUntil ? 0x663CFF6A : RadarGuiTheme.C_ROW_HOVER;
                 g.fill(trkX - 2, rowY - 1, trkX + trkW, rowY + TRK_LH - 1, glow);
@@ -864,14 +872,25 @@ public class AirborneRadarScreen extends AbstractContainerScreen<AirborneRadarMe
     }
 
     private String rangeLabel() {
-        if (rangeMeters >= 7000) return "8KM";
-        if (rangeMeters >= 3000) return "4KM";
-        return "2KM";
+        return AirborneDisplayRange.label(rangeMeters, rangeProfileId());
+    }
+
+    private int rangeProfileId() {
+        return AirborneContactView.profileId(SensorFeedCache.getAirborne(menu.getBlockPos()));
     }
 
     private void syncButtonLabels() {
         if (modeButton != null && !modeButton.getMessage().getString().equals(mode.name())) {
             modeButton.setMessage(Component.literal(mode.name()));
+        }
+        if (range8 != null) {
+            int profileId = rangeProfileId();
+            String label = AirborneDisplayRange.farLabel(rangeMeters, profileId, true);
+            if (!range8.getMessage().getString().equals(label)) range8.setMessage(Component.literal(label));
+            if (rangeTooltipProfile != profileId) {
+                range8.setTooltip(Tooltip.create(Component.literal(AirborneDisplayRange.farTooltip(profileId))));
+                rangeTooltipProfile = profileId;
+            }
         }
         if (guidanceButton != null) {
             String expected = guidanceMode.shortLabel();
@@ -982,8 +1001,8 @@ public class AirborneRadarScreen extends AbstractContainerScreen<AirborneRadarMe
             RadarAddonNetwork.INSTANCE.sendToServer(new LockAirborneTargetPacket(menu.getBlockPos(), 0L));
             return true;
         }
-        if (mx >= trkX && mx <= trkX + trkW && my >= trkY && my <= trkY + TRK_LINES * TRK_LH) {
-            int row = (int) ((my - trkY) / TRK_LH);
+        int row = AirborneContactStyle.tableRowAt(my, trkY, TRK_LH, TRK_LINES);
+        if (mx >= trkX && mx < trkX + trkW && row >= 0) {
             int idx = row + scrollOffset;
             if (idx >= 0 && idx < candidates.size()) {
                 selectedIndex = idx;
@@ -1132,6 +1151,8 @@ public class AirborneRadarScreen extends AbstractContainerScreen<AirborneRadarMe
     private void hydrateFromCache() {
         SensorFeedCache.AirborneFeed f = SensorFeedCache.getAirborne(menu.getBlockPos());
         if (f == null) return;
+        rangeMeters = AirborneDisplayRange.snap(f.displayRange, AirborneContactView.profileId(f));
+        f.displayRange = rangeMeters;
         powerKnown = true;
         lastReceivedRadarWorldPos = f.radarPos;
         targets = new ArrayList<>(f.targets);
@@ -1144,7 +1165,11 @@ public class AirborneRadarScreen extends AbstractContainerScreen<AirborneRadarMe
         scrScanEl = f.scrScanEl;
         scanAuto = f.scanAuto;
         burnThrough = f.burnThrough;
+        long selectedCandidate = selectedIndex >= 0 && selectedIndex < candidates.size()
+                ? candidates.get(selectedIndex) : 0L;
         candidates = new ArrayList<>(f.candidates);
+        scrollOffset = AirborneContactStyle.tableOffset(scrollOffset, candidates.size(), TRK_LINES);
+        selectedIndex = AirborneContactStyle.tableSelection(selectedCandidate, candidates);
         threatDirection = f.threatDirection;
         isLocked = f.illuminated;
         missileThreatDir = f.missileThreatDir;

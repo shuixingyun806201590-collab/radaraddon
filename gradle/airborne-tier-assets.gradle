@@ -1,0 +1,51 @@
+import groovy.json.JsonSlurper
+
+tasks.register('verifyAirborneTierAssets') {
+    def assets = file('src/main/resources/assets/radaraddon')
+    def specification = file('tools/ai/airborne-tier-assets.json')
+    def catalog = new JsonSlurper().parse(specification, 'UTF-8')
+    def required = catalog.radars.collectMany { radar ->
+        ["models/meshes/${radar.id}.bbmodel", "models/meshes/${radar.id}.import.json",
+         "textures/block/${radar.id}.png", "blockstates/${radar.id}.json",
+         "models/block/${radar.id}.json", "models/item/${radar.id}.json"]
+    }
+    inputs.file(specification)
+    inputs.files(required.collect { new File(assets, it.toString()) })
+    doLast {
+        def missing = required.findAll { !new File(assets, it.toString()).isFile() }
+        if (!missing.isEmpty()) throw new GradleException('Approved airborne radar assets missing: ' + missing.join(', '))
+        def json = new JsonSlurper()
+        def sha256 = { File f -> java.security.MessageDigest.getInstance('SHA-256').digest(f.bytes).encodeHex().toString() }
+        catalog.radars.each { radar ->
+            def modelFile = new File(assets, "models/meshes/${radar.id}.bbmodel")
+            def textureFile = new File(assets, "textures/block/${radar.id}.png")
+            def geometry = json.parse(modelFile, 'UTF-8')
+            def receipt = json.parse(new File(assets, "models/meshes/${radar.id}.import.json"), 'UTF-8')
+            if (receipt.asset != radar.id || receipt.revision != radar.revision || receipt.source_ref != catalog.source_ref ||
+                    receipt.source_sha256 != radar.model_sha256 || receipt.texture_sha256 != radar.atlas_sha256 ||
+                    receipt.mesh_count != radar.meshes || receipt.visible_triangles != radar.triangles + 2 * radar.quads ||
+                    sha256(modelFile) != receipt.runtime_model_sha256 || sha256(textureFile) != radar.atlas_sha256) {
+                throw new GradleException("${radar.id} asset provenance mismatch. Run tools/ai/import_airborne_tier_art.py --check.")
+            }
+            if (geometry.meta.model_format != 'free' || geometry.elements.size() != radar.meshes ||
+                    !geometry.elements.every { it.type == 'mesh' && it.faces.values().every { f -> f.vertices.size() == 4 } } ||
+                    !geometry.textures.every { it.name == "radaraddon:textures/block/${radar.id}.png" && it.uv_width == 256 && it.uv_height == 256 }) {
+                throw new GradleException("${radar.id} must preserve its approved free meshes and atlas mapping.")
+            }
+            def texture = javax.imageio.ImageIO.read(textureFile)
+            if (texture == null || texture.width != 256 || texture.height != 256) throw new GradleException("${radar.id} atlas must remain 256x256.")
+            if (radar.id == 'n036_byelka' && (receipt.approved_v1_1_revision_check?.exactly_unchanged_meshes != 80 ||
+                    receipt.approved_v1_1_revision_check?.all_xz_triangle_uvs_atlas_unchanged != true)) {
+                throw new GradleException('N036 requires the approved V1.1 front-height edit and unchanged rear.')
+            }
+            ["blockstates/${radar.id}.json", "models/block/${radar.id}.json", "models/item/${radar.id}.json"].each {
+                json.parse(new File(assets, it.toString()), 'UTF-8')
+            }
+        }
+        logger.lifecycle('Four approved airborne radar assets verified, including N036 V1.1.')
+    }
+}
+
+tasks.named('processResources').configure {
+    dependsOn tasks.named('verifyAirborneTierAssets')
+}

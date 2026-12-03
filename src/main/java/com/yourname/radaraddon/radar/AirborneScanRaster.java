@@ -15,7 +15,7 @@ public final class AirborneScanRaster {
     public static final int FRAME_TICKS_FULL = 40;
     public static final float FULL_AZ_HALF = 60f;
     public static final int FULL_BARS = 4;
-    /** 再小的空域一帧也不快于这个（tick）。 */
+    /** 默认节拍的最短帧长（tick）；显式更快的型号以自身驻留为下限。 */
     public static final int MIN_FRAME_TICKS = 10;
     /** 一次驻留（一次内核查询）覆盖的 tick 数。AR-1b：10 tick（与原 AESA 刷新节拍相同）。 */
     public static final int DWELL_TICKS = 10;
@@ -72,10 +72,12 @@ public final class AirborneScanRaster {
     public static int barTicks(float azHalf, int bars, int dwellTicks) {
         int dwell = Math.max(1, dwellTicks);
         int b = Math.max(1, bars);
-        double raw = FRAME_TICKS_FULL * (clampAzHalf(azHalf) / FULL_AZ_HALF) / FULL_BARS;
+        // Faster fits shorten a bar as well as its query interval; old 10/15/20-tick fits retain their timing.
+        double raw = Math.min(DWELL_TICKS, dwell) * (clampAzHalf(azHalf) / FULL_AZ_HALF);
         int bt = (int) Math.ceil(raw / dwell - 1e-6) * dwell;
         bt = Math.max(dwell, bt);
-        int minBar = (int) Math.ceil(MIN_FRAME_TICKS / ((double) b * dwell) - 1e-6) * dwell;
+        int minFrame = Math.min(MIN_FRAME_TICKS, dwell);
+        int minBar = (int) Math.ceil(minFrame / ((double) b * dwell) - 1e-6) * dwell;
         return Math.max(bt, minBar);
     }
 

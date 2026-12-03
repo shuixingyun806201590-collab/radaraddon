@@ -1,0 +1,47 @@
+{
+  "asset": "n036_byelka",
+  "revision": "V1.1",
+  "source_ref": "a26e75e6b3ab0937be37748824fd3b57ca472ced",
+  "source_path": "art/byelka/v1.1/N036-Byelka.bbmodel",
+  "source_sha256": "ae4e11b8a9d0f4f915cbab939bb97c42d27e313521a01a8c87ba42ba237a99f5",
+  "approval_sha256": "95902e4218b257aab118be926584227ab5209d13b7b909c858c260c3e431ae28",
+  "runtime_model_sha256": "9daf950ea6e701456a9bb02a49bedab0a7efef0d458c5ca0ea8e3ff0f4755fc8",
+  "texture_sha256": "1abf3fb6fcd797a064bf576b064d04da068182017b6b5c3c85a384176ef96ec6",
+  "mesh_count": 83,
+  "source_triangles": 152,
+  "source_quads": 648,
+  "visible_triangles": 1448,
+  "bounds_model_units": [
+    [
+      -7.503007,
+      0.55,
+      -12.0
+    ],
+    [
+      7.503007,
+      15.907695,
+      12.0
+    ]
+  ],
+  "dimensions_blocks_xyz": [
+    0.937875875,
+    0.9598559375,
+    1.5
+  ],
+  "position_uv_pivot_rotation_changes": false,
+  "runtime_adaptation": [
+    "Triangle tail vertices repeated for the quad draw API",
+    "Byte-identical atlas bound with explicit 256-pixel UV dimensions"
+  ],
+  "approved_v1_1_revision_check": {
+    "changed_meshes": [
+      "aesa_front_plate",
+      "gold_perimeter",
+      "array_silver_shell"
+    ],
+    "exactly_unchanged_meshes": 80,
+    "array_height_ratio": 1.0800000205394655,
+    "all_xz_triangle_uvs_atlas_unchanged": true,
+    "shell_rear_joint_unchanged": true
+  }
+}

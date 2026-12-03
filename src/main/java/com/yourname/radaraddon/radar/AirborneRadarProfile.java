@@ -2,18 +2,32 @@ package com.yourname.radaraddon.radar;
 
 /** Gameplay radar fits. These values describe this mod, not real-world guaranteed performance. */
 public final class AirborneRadarProfile {
+    public static final int MAX_ID = 8;
+    public static final int MAX_CANDIDATES = 12;
     public static final AirborneRadarProfile MECHANICAL_PD = new AirborneRadarProfile(
             1, "普通机载脉冲多普勒", 200.0, false, 8000.0, 2700.0, 4, 10,
-            60f, 30f, 60f, 20f);
+            60f, 30f, 60f, 20f, false);
     public static final AirborneRadarProfile AESA = new AirborneRadarProfile(
             2, "机载 AESA", 900.0, true, 8000.0, 4500.0, 8, 10,
-            60f, 30f, 60f, 20f);
+            60f, 30f, 60f, 20f, true);
     public static final AirborneRadarProfile SAPFIR_23 = new AirborneRadarProfile(
             3, "蓝宝石-23", 120.0, false, 6000.0, 2000.0, 2, 20,
-            45f, 20f, 45f, 15f);
+            45f, 20f, 45f, 15f, false);
     public static final AirborneRadarProfile N001 = new AirborneRadarProfile(
             4, "N001 倒卡雷达", 360.0, false, 8000.0, 3300.0, 4, 15,
-            60f, 25f, 60f, 20f);
+            60f, 25f, 60f, 20f, false);
+    public static final AirborneRadarProfile ZHUK_ME = new AirborneRadarProfile(
+            5, "Zhuk-ME 甲虫雷达", 520.0, false, 8000.0, 3800.0, 6, 12,
+            60f, 25f, 60f, 20f, false);
+    public static final AirborneRadarProfile N011M_BARS = new AirborneRadarProfile(
+            6, "N011M Bars 雷达", 800.0, true, 12000.0, 4800.0, 8, 12,
+            60f, 30f, 60f, 20f, true);
+    public static final AirborneRadarProfile N035_IRBIS = new AirborneRadarProfile(
+            7, "N035 雪豹雷达", 1300.0, true, 16000.0, 6000.0, 10, 10,
+            60f, 30f, 60f, 20f, true);
+    public static final AirborneRadarProfile N036_BYELKA = new AirborneRadarProfile(
+            8, "N036 松鼠雷达", 1600.0, true, 16000.0, 7000.0, 12, 8,
+            60f, 30f, 60f, 20f, true);
 
     public final int id;
     public final String name;
@@ -27,10 +41,13 @@ public final class AirborneRadarProfile {
     public final float maxElHalf;
     public final float defaultAzHalf;
     public final float defaultElHalf;
+    /** Shares the existing single query stream between broad search and its one followed track. */
+    public final boolean interleavedTws;
 
     private AirborneRadarProfile(int id, String name, double procGain, boolean multiPrf,
                                 double searchCap, double lockRange, int candidates, int dwellTicks,
-                                float maxAzHalf, float maxElHalf, float defaultAzHalf, float defaultElHalf) {
+                                float maxAzHalf, float maxElHalf, float defaultAzHalf, float defaultElHalf,
+                                boolean interleavedTws) {
         this.id = id;
         this.name = name;
         this.procGain = procGain;
@@ -43,12 +60,21 @@ public final class AirborneRadarProfile {
         this.maxElHalf = maxElHalf;
         this.defaultAzHalf = defaultAzHalf;
         this.defaultElHalf = defaultElHalf;
+        this.interleavedTws = interleavedTws;
+    }
+
+    public static boolean isKnownId(int id) {
+        return id >= MECHANICAL_PD.id && id <= MAX_ID;
     }
 
     public static AirborneRadarProfile fromId(int id) {
         if (id == AESA.id) return AESA;
         if (id == SAPFIR_23.id) return SAPFIR_23;
         if (id == N001.id) return N001;
+        if (id == ZHUK_ME.id) return ZHUK_ME;
+        if (id == N011M_BARS.id) return N011M_BARS;
+        if (id == N035_IRBIS.id) return N035_IRBIS;
+        if (id == N036_BYELKA.id) return N036_BYELKA;
         return MECHANICAL_PD;
     }
 
@@ -62,6 +88,10 @@ public final class AirborneRadarProfile {
         if (id == AESA.id) return "AESA";
         if (id == SAPFIR_23.id) return "SAPFIR-23";
         if (id == N001.id) return "N001";
+        if (id == ZHUK_ME.id) return "ZHUK-ME";
+        if (id == N011M_BARS.id) return "BARS";
+        if (id == N035_IRBIS.id) return "N035";
+        if (id == N036_BYELKA.id) return "N036";
         return "PD";
     }
 }

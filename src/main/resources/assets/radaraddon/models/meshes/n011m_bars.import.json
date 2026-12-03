@@ -1,0 +1,36 @@
+{
+  "asset": "n011m_bars",
+  "revision": "V1.0",
+  "source_ref": "a26e75e6b3ab0937be37748824fd3b57ca472ced",
+  "source_path": "art/bars/v1.0/N011M-Bars.bbmodel",
+  "source_sha256": "acc093d02d8f389065883b60edbf92e109ca60bac617930bb3522fcc38dc4e97",
+  "approval_sha256": "4cb7c86f4ccf711fde15bbcb6181916d45c278e0a4d22aed396f92523b07331e",
+  "runtime_model_sha256": "cd8339b1317d88dce7a2da7f15a4405b7bbb4eaafd66f8b40175cc0bbf28d8f6",
+  "texture_sha256": "8c72ffa391089e059433d51487e6cab4b75e0bcba5c095e57ad38fb3ccde8a1a",
+  "mesh_count": 134,
+  "source_triangles": 56,
+  "source_quads": 1006,
+  "visible_triangles": 2068,
+  "bounds_model_units": [
+    [
+      -7.453968,
+      0.55,
+      -12.0
+    ],
+    [
+      7.453968,
+      15.753968,
+      12.0
+    ]
+  ],
+  "dimensions_blocks_xyz": [
+    0.931746,
+    0.950248,
+    1.5
+  ],
+  "position_uv_pivot_rotation_changes": false,
+  "runtime_adaptation": [
+    "Triangle tail vertices repeated for the quad draw API",
+    "Byte-identical atlas bound with explicit 256-pixel UV dimensions"
+  ]
+}

@@ -2,6 +2,8 @@ package com.yourname.radaraddon.client.display;
 
 import com.yourname.radaraddon.radar.AirborneTrackQuality;
 
+import java.util.List;
+
 /** Pure presentation rules for measured radar contacts; never resolves a world entity. */
 public final class AirborneContactStyle {
     public static final int LIVE = 0;
@@ -78,5 +80,32 @@ public final class AirborneContactStyle {
     /** A profile's last allowed volume cycles to minimum instead of getting stuck at its clamp. */
     public static float cycleWithinProfile(float current, float nextStep, float minimum, float maximum) {
         return current >= maximum - 0.01f ? minimum : Math.min(maximum, nextStep);
+    }
+
+    /** Preserve a newly handed-off WSO cue at the front without exceeding the fitted radar's budget. */
+    public static void prioritizeCue(List<Long> cues, long priorityId, int limit) {
+        if (priorityId != 0L && !cues.contains(priorityId)) cues.add(0, priorityId);
+        int maximum = Math.max(0, limit);
+        if (cues.size() > maximum) cues.subList(maximum, cues.size()).clear();
+    }
+
+    public static int tableOffset(int current, int entries, int visibleRows) {
+        return Math.max(0, Math.min(current, Math.max(0, entries - Math.max(1, visibleRows))));
+    }
+
+    /** Keep selection by target identity when candidates reorder or a smaller fit prunes the list. */
+    public static int tableSelection(long selectedId, List<Long> candidates) {
+        return selectedId == 0L || candidates == null ? -1 : candidates.indexOf(selectedId);
+    }
+
+    public static int tableRowTop(int tableY, int row, int rowHeight) {
+        return tableY + 1 + row * rowHeight;
+    }
+
+    /** The painted row rectangle is half-open; its lower border cannot select an invisible next row. */
+    public static int tableRowAt(double y, int tableY, int rowHeight, int visibleRows) {
+        if (!Double.isFinite(y) || rowHeight <= 0 || visibleRows <= 0) return -1;
+        double relative = y - tableRowTop(tableY, 0, rowHeight);
+        return relative < 0 || relative >= (double) rowHeight * visibleRows ? -1 : (int) (relative / rowHeight);
     }
 }

@@ -13,7 +13,7 @@ import org.jetbrains.annotations.Nullable;
  */
 public final class AirbornePpiGeom {
 
-    public static final double DEFAULT_RANGE = 8000.0;
+    public static final double DEFAULT_RANGE = AirborneDisplayRange.DEFAULT_METERS;
 
     private AirbornePpiGeom() {}
 
@@ -31,7 +31,8 @@ public final class AirbornePpiGeom {
     }
 
     public static double rangeMeters(@Nullable SensorFeedCache.AirborneFeed f) {
-        double base = (f != null && f.displayRange > 1.0) ? f.displayRange : DEFAULT_RANGE;
+        double base = AirborneDisplayRange.snap(f != null ? f.displayRange : DEFAULT_RANGE,
+                AirborneContactView.profileId(f));
         if (f != null && f.mode == AirborneRadarBlockEntity.AirborneMode.STT) {
             if (f.primaryLockedId != 0) {
                 for (var t : f.targets) {

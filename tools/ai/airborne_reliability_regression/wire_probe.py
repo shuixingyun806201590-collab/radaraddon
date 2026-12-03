@@ -113,11 +113,11 @@ public final class AirborneWireProbe {
         AirborneScanWire empty=read(encode(null,null),null,null,null);
         require(Float.isNaN(empty.volAzWorld)&&empty.profileId==0&&!empty.rfReady&&!empty.interleaved,"empty wire");
         require(encode(null,List.of()).length==49,"empty tail size");
-        for(int profile:new int[]{0,1,2,3,4}){
+        for(int profile:new int[]{0,1,2,3,4,5,6,7,8}){
             AirborneScanWire decoded=read(encode(wire(profile,false),List.of()),null,null,null);
             require(decoded.profileId==profile,"all installed profile IDs survive wire "+profile);
         }
-        for(int invalid:new int[]{5,255}){
+        for(int invalid:new int[]{9,255}){
             AirborneScanWire constructed=read(encode(wire(invalid,false),List.of()),null,null,null);
             require(constructed.profileId==0,"invalid constructor profile stays unknown "+invalid);
             byte[] badProfile=encode(wire(4,true),List.of(target(0,83,.37f,2)));
@@ -193,7 +193,8 @@ def main() -> int:
     try:
         with tempfile.TemporaryDirectory(prefix="airborne-wire-") as directory:
             temp = Path(directory)
-            sources = [base / "network/AirborneScanWire.java", base / "block/entity/AirborneRadarTarget.java"]
+            sources = [base / "network/AirborneScanWire.java", base / "block/entity/AirborneRadarTarget.java",
+                       base / "radar/AirborneRadarProfile.java"]
             for name, source in (("net/minecraft/network/FriendlyByteBuf", BUFFER),
                                  ("net/minecraft/world/phys/Vec3", VECTOR),
                                  ("AirborneWireProbe", HARNESS)):
