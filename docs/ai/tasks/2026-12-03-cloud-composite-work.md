@@ -1,10 +1,11 @@
 # 云合成开销优化
 
-- 状态：源码已推、离线审查通过；整包构建、部署与实机收益待验。
+- 状态：已由 PR #22 合入 `integrate-20261014`，离线审查通过；整包构建、部署与实机收益待验。
 - 来源：用户要求先优化云，截图诊断约云体 2.24ms、合成 2.67ms、总云约 5.2ms；这些是输入证据，不是本轮复测。
 - 执行：GPT（用户本轮直接指定）；独立审查：cloud_review 子任务；合成实现与原生 GL 验证另由两个独立子任务交叉检查。
 - 基线：`integrate-20261014@131bedad24363021bdcfd088a5d2f9dbbe66dd27`。
 - 分支：`integrate-cloud-composite-20261203`；源码提交：`711585b20efeee4d22d5949fccbf9c7646b1afcd`。
+- 合线：2026-12-03 用户明确授权，R1 与 R2 一并通过 [PR #22](https://github.com/shuixingyun806201590-collab/radaraddon/pull/22) 合入；合并提交 `c55c882d8190aefe329580d0a593f192d4f9d8ca`。合并后的 `src`、`tools` 整树与已验候选一致，原测试结果沿用，未声称本次重新执行。
 - 范围：`shaders/cloud/{composite,cumulus,resolve}.frag`、`volume.glsl` 及对应离线探针；没有游戏 Java 改动。
 - 准入：GitHub 推送、原生 EGL/GLSL 和隔离 Java 检查可执行；本会话无法访问 Windows Forge 缓存、封存与游戏目录。
 - 技术卡：TK-023；经验：volumetric-cloud-depth、weather-cloud-interaction。网格/水面、物理、伤害与其他任务保持原范围。

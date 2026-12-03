@@ -1,8 +1,8 @@
 # 云与整帧重复工作优化 R2
 
-- 状态：源码已推，离线验证通过；整包构建、部署和实机收益待验。
+- 状态：已由 PR #22 合入 `integrate-20261014`，离线验证通过；整包构建、部署和实机收益待验。
 - 执行：GPT（用户本轮明确授权）；云体 owner `cloud_review`，分类 owner `composite_opt`，HUD/报告审查 owner `cloud_history`，主代理整合及交叉审查。
-- 基线：`integrate-cloud-composite-20261203@94f750f27b5191a3020efe2dfa7c7beefad350cd`；共享整合线核对仍为 `131bedad`。
+- 基线：`integrate-cloud-composite-20261203@94f750f27b5191a3020efe2dfa7c7beefad350cd`；本轮开工时共享整合线为 `131bedad`，后续合线记录见第 7 节。
 - 构建负责人：当前会话完成可用的原生 GLSL 与隔离 Java 验证；用户 Windows Forge 环境不可访问，不能声称已生成/部署 JAR。
 - 源码提交：`c945b5982648f32d7b26fc3337516ea9a948bd01`；上一轮源码 `711585b2`，证据 `94f750f2`。
 - 输入：用户要求按前轮建议继续云体更早判空、云合成邻域分类复用，同时处理新整帧诊断指出的其他开销。
@@ -74,3 +74,14 @@
 官方 Forge 1.20.1 事件顺序固定到 `c974df523e776da36f436433e8623307d433f381` 的 ForgeGui/RenderGuiEvent；全 GUI Pre 取消则全部停止，overlay Pre 取消不发该 overlay Post，最后全 GUI Post 一次。当前未发现确定的 flush 入口阻断；第三方 HUD/后处理兼容和半透明视觉仍须整包实机。无存档、网络、服务端或玩法机制更改。
 
 截图最慢帧 57.5 ms 的绘制前等待没有原始堆栈/逐帧对应，仍为未定位；地图、提交与限帧 1.89 ms 混合区间不能当作全可消除计算，远景 1.70 ms 不重复加到场景 6.06 ms。本轮不声称所有已报告瓶颈已解决。
+
+## 7 已合入共享整合线
+
+2026-12-03 用户明确要求“你做的直接合线就行”。已通过 [PR #22](https://github.com/shuixingyun806201590-collab/radaraddon/pull/22) 把 R1、R2 全部四个提交合入 `integrate-20261014`，合并提交 `c55c882d8190aefe329580d0a593f192d4f9d8ca`。
+
+- 合并前目标：`7ca00b5d49839b75092da506c900b6956f0fdab4`（PR #21）；候选：`10861451c459551f2362a251f6cc4ae3ea4f5027`。两个父提交均保留，未 squash 或强制覆盖。
+- 目标相对共同祖先只新增两份机载雷达 HUD 分析文件，与本轮 64 个改动路径无交集。合并前 GitHub 预览可合、无检查失败；独立 `merge_review` 只读审查未发现冲突。
+- 相对整合线，本次 R1+R2 合计九个生产文件（五个 Java、四个云 shader）；前文“六个生产文件”是 R2 相对 R1 的范围。
+- 合并后的整个 `src` 树为 `c0fde446e47707bce477e0da8cc60264ccc2b44c`，整个 `tools` 树为 `e4aece82491bed3837c539fa9703ee6fc9571260`，均与已验证候选逐项 Git tree 一致。合并没有改变测试对象，不重复执行已通过回归；沿用最终版本证据，不把原有测试记为本次新运行。
+- PR #21 的报告和证据原样保留：`docs/ai/reports/2026-12-03-airborne-hud-readability.md` 的 blob 为 `038ff9d3e3c541d19b4d1442e20976d55c229f6c`；`docs/ai/evidence/hud-readability-20261203/evidence.json` 为 `c500540943dd74a9664bdb2c02fea0c15a933e3f`。该报告的机载雷达 HUD 简化方案仍属其自身待实施范围。
+- 合线已完成；完整 Forge 构建、封存、游戏部署、实机性能及 HUD 叠加观感仍待验。本次没有游戏环境访问能力，未替换正式 JAR。
