@@ -1,0 +1,27 @@
+{
+  "date": "2026-12-03",
+  "accepted_revision": "V1.0",
+  "accepted_asset_hashes": {
+    "N011M-Bars.bbmodel": "acc093d02d8f389065883b60edbf92e109ca60bac617930bb3522fcc38dc4e97",
+    "N011M-Bars.glb": "f75c2efe2d9cb23771fe799029d53e759ed38df9ac0fbfde294ef3ebd4c34f26",
+    "bars-atlas.png": "8c72ffa391089e059433d51487e6cab4b75e0bcba5c095e57ad38fb3ccde8a1a",
+    "model-data.json": "1e529415fccec7bc8a57c6201a35d8d6676bb17b6ce90c49c8ac0a73d8b54a7a",
+    "viewer-template.html": "c0907df6c35ace9227075d96fe3e7aa5fc6d96abc0d709dd5d0394f465ac984f",
+    "N011M-Bars模型预览.html": "0e734d69db4ca282b6ca094f86af900b7bff5a1f9c3be7f596dab5c35db9f9d2",
+    "N011M-Bars方块尺度参照.html": "51a8895648078242840a992296e8bb8f5cb80a16d713a9a9e294b1b27ebe7ec3",
+    "N011M-Bars-views.png": "488308d27ce0b0390ea421ee770651a65eba826022c998747826e4a20c0ea30c",
+    "material-swatches.png": "26b0c5aea3d770172580d9f043450766dfe818b479066e10103aebb6ca033246",
+    "scale-preview-atlas.png": "35a19f8df7ba5432f19ceaab790f2c778fe6721c448651526097df9b7a7064c0",
+    "scale-scene.json": "402ba6531d2abf0141f18675f000605ee076389115493a51a2cdd44644ffa3df",
+    "preview-face.png": "d8f0f8010fec87f283888e1739af35296eb0db4242fa65490baee61bfb20d627",
+    "preview-front.png": "5efde9e7ac53f6dcb9949fc5b2e0141e9055e6d972217298ae5db17f11b691e9",
+    "preview-gray.png": "2af09289a0b7920e05d6d727a4dfb25d21ee58fa713ad928e96c84dcf4c421cc",
+    "preview-rear.png": "4a155d72a6a2e2769919340fb88de659d4efe0a58bc4b2f74f52b232b6878833",
+    "preview-side.png": "08bedf427e2f15ae29f9937e7f8fb12d807eb554f258c459950918203caefc11",
+    "preview-top.png": "2995853e6644984d9553af3a0b5942b8f1f7295a459cd93abe40025a07bb40a8",
+    "scale-reference-front.png": "ab44106de657c6c4e92682a2eb5b63074b89c92386a3966b4c761025c4829e2d",
+    "scale-reference-top.png": "ab985ea628b50fab46f0c6962146938d0123f34952c4cf3bf280a02bb9511b6c",
+    "scale-reference.png": "5320ebb8f8fcd6cb0e63c645568eceac3002bfdbafc951ddde140d9b8678310b"
+  },
+  "scope": "Geometry, UVs, texture, preview images and HTML unchanged from the approved local version."
+}
