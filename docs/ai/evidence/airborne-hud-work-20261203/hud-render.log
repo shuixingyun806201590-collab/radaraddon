@@ -1,0 +1,35 @@
+{
+  "validation": {
+    "assertions": 554,
+    "passed": 554,
+    "failed": 0,
+    "failures": []
+  },
+  "comparison": {
+    "assertions": 112,
+    "passed": 112,
+    "failed": 0,
+    "failures": []
+  },
+  "negative_control": {
+    "passed": true,
+    "required_failures": [
+      "closing_work_v1_f0_n128",
+      "current_candidate_retained_r1",
+      "default_single_range_r0",
+      "java:scope_no_scan",
+      "offscreen_selected_caret_r2",
+      "rwr_kept_rwr_missile_r2"
+    ],
+    "observed_failures": [
+      "closing_work_v1_f0_n128",
+      "current_candidate_retained_r1",
+      "default_single_range_r0",
+      "java:scope_no_scan",
+      "offscreen_selected_caret_r2",
+      "rwr_kept_rwr_missile_r2"
+    ]
+  },
+  "scenarios": 179,
+  "report": "/workspace/scratch/76929706c1a5/airborne-hud-offline-review/hud-render-results.json"
+}
