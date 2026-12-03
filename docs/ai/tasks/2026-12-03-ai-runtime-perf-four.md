@@ -178,3 +178,5 @@
 
 - 新 helper 17项定向检查通过：未就绪BIOMES走生成器、已FULL/编辑后生物群系保持、required/结构/普通块不受影响、维度与线程隔离、嵌套异常恢复。旧无门控行为及错误拦截required两种回归均被捕获。仍需实际Mixin接入验证。
 - 诊断小证据落盘 docs/ai/evidence/2026-12-03-ai-flight-diagnostic；23.8MB原始JFR留隔离run。TAOV气动力与测试巡航同时施力是试验混杂因素，新增测试jar专用Mixin只对明确标记的8艘fixture取消AIAirForceInducer.consume，AI网络/假玩家/VS真实物理仍运行；正式jar不含此Mixin。巡航改用模型前向Z轴，反向仍是受控运动而非真实战术转弯。新测试记录取消次数与实际biomeNoWait计数；未运行不能报通过。
+
+- 第四批a9a5d912be7e reobfJar/sealCores成功3m40s，dirty=false；jar SHA256 5f643b93dc9c623f71e452f5b1f7c128a5641f1fd8fec5f11cd1aa9e352f8d62，测试探针298c9e9640c4a1f0509272a30d5335222f7880310ed578b7bf1e938c17c0ce80。已准备全新一次性世界，仅隔离mods替换。天气R5 PID24408占用期间不并发启动AI。未部署正式包。

@@ -27,3 +27,4 @@ Embeddium 0.3.31 创建地表渲染区段需要中心及相邻八列的地形和
 AI 高速“只请求已存盘区块”仍会触发读取、票更新和区块运行，不等于不加载。AiFarKeep 的飞行票之外，还要核对 CampaignBodies 的 REPRESENTATION 租约。VS 高速地形保护有效后可停止新飞行票，保留逻辑归属以抑制假玩家视距票；ChunkPos 票可能共用，切换时停止续期、让旧票按 TTL 到期，勿直接撤掉其他单位仍用的票。出生准备和失去保护时回退另验。[12-03 四项性能卡](../../docs/ai/tasks/2026-12-03-ai-runtime-perf-four.md)
 
 多机掉帧要同时验证“部件是否还被绘制”和堆配置。VS 的船体部件可在背向镜头时仍进入 Create SuperByteBuffer；使用当前 projection × model-view × 已含 VS 变换的部件 pose，按尾焰/动态襟翼尺寸保守裁剪，不能直接拿船坞坐标剔除。实测正面不剔、背面十万余次调用消除；但8GB台架与用户15GB不同，ZGC allocation stall使FPS对照失效，不能把预热恢复当收益。[离屏修复与验证限制](../../docs/ai/tasks/2026-12-03-ai-runtime-perf-four.md)
+- `AI高速停票仍等块 VS Addition getBiomeInWorldSpace BIOMES可空回退`→[船体生物群系查询](ai-biome-sync-load.md)（调用链已证，补丁运行待验）

@@ -1,7 +1,7 @@
 # AI 性能修复独立审查（供另一会话接手）
 
 - 状态：planned；owner/reviewer：由用户转交的独立会话认领；构建负责人：原 AI 性能会话，审查方不重复打包。
-- 源码：fix/ai-runtime-perf-20261203 @ 1a8ecd4da；目录 D:/CodexBuilds/radar-ai-perf-1203；比较基线 cf9c5b88b。
+- 源码：fix/ai-runtime-perf-20261203 @ a9a5d912b；目录 D:/CodexBuilds/radar-ai-perf-1203；比较基线 cf9c5b88b。
 - 主卡：2026-12-03-ai-runtime-perf-four.md。先读 D:/5/AGENTS.md、AGENTS_HANDOFF.md 和本卡；不加载全部历史。
 - 原会话继续天气结束后的合并打包、15GB裁剪对照与 flight-check。此任务不启动 Minecraft，不占实测环境，不替换任何正式 jar。
 
@@ -14,6 +14,10 @@
 3. eb43c35eb：PartClipBounds、ShipPartCull、BER Mixin 的真实矩阵空间、尾焰/襟翼包围体、虚拟世界/阴影回退。不能用船坞坐标直接剔除。
 4. c486b387b、dc05c1ede：统一 VsPhysics 传送、池删除失败保留身份与重试；UNKNOWN 不等于 ABSENT；玩家/野生 AI/新持有者保护；SavedData 落盘顺序。
 5. 1a8ecd4da 的 AiFlightProbe：判据是否非空、真实票表/假驾驶员来源、受控巡航与真实战役调度边界。不要把探针直接 purge 当完整生命周期验收。
+
+6. a9a5d912b新增 AiShipBiomeReads 与两处Mixin：只限我方AI船体tickChunk内的BIOMES/create=false，null回退须与原版语义一致；不得影响必需读取/玩家/野生船，scope异常与跨线程不能泄露。新实机诊断见 docs/ai/evidence/2026-12-03-ai-flight-diagnostic；含内存与双控制器混杂，不能据此宣称全部卡顿根因已定。
+
+若已审完1a8ecd4da，只增量审查后续变化，不重复前面的已确认项。
 
 ## 执行约束
 - 只读原会话工作树；如要写报告，在自己从上述提交建立的隔离 worktree 中写，先登记自己的范围。不要改原会话正在打包的树。
