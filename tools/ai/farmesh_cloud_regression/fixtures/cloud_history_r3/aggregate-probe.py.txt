@@ -1,0 +1,282 @@
+#!/usr/bin/env python3
+"""Compare real cloud history GLSL on one native GL context.
+
+The pair probe calls the actual production history gather twice. Its derivative
+only records the logical texelFetch boundaries. Full resolve draws execute the
+unaltered production shader and compare both output attachments. Optional
+timing brackets preallocated draws with glFinish in the harness only; llvmpipe
+cost is a rejection signal, not Minecraft GPU time or a claimed FPS gain.
+"""
+from __future__ import annotations
+
+import argparse
+import ctypes as C
+import hashlib
+import json
+from pathlib import Path
+import time
+
+import numpy as np
+
+from gl_harness import perspective, read_shader
+from cloud_temporal_probe import TemporalGL
+
+
+ROOT = Path(__file__).resolve().parents[3]
+RELATIVE = Path("src/main/resources/assets/radaraddon/shaders/cloud")
+
+
+def colour_texture(gl, value):
+    """Production Fresh/History storage: RGBA16F, LINEAR, CLAMP_TO_EDGE."""
+    value = np.ascontiguousarray(value, dtype=np.float16).astype(np.float32)
+    texture = gl.texture(value, linear=True)
+    height, width, _ = value.shape
+    gl.glTexImage2D(0x0DE1, 0, 0x881A, width, height, 0,
+                   0x1908, 0x1406, value.ctypes.data)
+    return texture
+
+
+def instrument(source):
+    source = source.replace("#version 330 core", "#version 330 core\nint probeMeta=0,probeValue=0;", 1)
+    source = source.replace("texelFetch(HistoryMeta,", "probeMetaFetch(")
+    source = source.replace("texelFetch(History,", "probeValueFetch(")
+    helpers = """
+vec4 probeMetaFetch(ivec2 at,int lod){probeMeta++;return texelFetch(HistoryMeta,at,lod);}
+vec4 probeValueFetch(ivec2 at,int lod){probeValue++;return texelFetch(History,at,lod);}
+"""
+    source = source.replace("uniform sampler2D Fresh, FreshMeta, History, HistoryMeta;",
+                            "uniform sampler2D Fresh, FreshMeta, History, HistoryMeta;\n" + helpers, 1)
+    return source
+
+
+def pair_program(source):
+    source = instrument(source.split("uniform float WeatherHistoryRetain", 1)[0])
+    aggregate = "bool sameHistorySeed(" in source
+    first = "readHistory(FirstUV,0.0,ClearRange,v0,m0" + (",UseCache!=0,depthRange" if aggregate else "") + ")"
+    second = "readHistory(SecondUV,Expected,ClearRange,v1,m1" + (",false,unusedRange" if aggregate else "") + ")"
+    final_read = "bool second=" + second + ";"
+    if aggregate:
+        final_read = """bool second;
+ if(first && UseCache!=0 && sameHistorySeed(FirstUV,SecondUV,Expected,depthRange)){
+  v1=v0;m1=m0;second=true;
+ }else{second=SECOND_CALL;}""".replace("SECOND_CALL", second)
+    return source + """
+uniform vec2 FirstUV,SecondUV;
+uniform float Expected,ClearRange;
+uniform int UseCache;
+layout(location=2) out vec4 witness;
+layout(location=3) out vec4 seed;
+void main(){
+ vec4 v0=vec4(0),m0=vec4(0),v1=vec4(0),m1=vec4(0);
+ vec2 depthRange,unusedRange;
+ bool first=FIRST_CALL;
+ FINAL_READ
+ cloud=second?v1:vec4(-9);
+ metadata=second?m1:vec4(-9);
+ seed=first?m0:vec4(-9);
+ witness=vec4(probeMeta,probeValue,float(first),float(second));
+}
+""".replace("FIRST_CALL", first).replace("FINAL_READ", final_read)
+
+
+def execute(root, baseline, timing=False):
+    gl = TemporalGL()
+    folders = {"baseline": baseline / RELATIVE, "candidate": root / RELATIVE}
+    sources = {name: read_shader(path / "resolve.frag") for name, path in folders.items()}
+    hashes = {name: hashlib.sha256((path / "resolve.frag").read_bytes()).hexdigest()
+              for name, path in folders.items()}
+    vertex = (folders["candidate"] / "cumulus.vert").read_text()
+    programs = {name: gl.program(vertex, source, name + " complete resolve")
+                for name, source in sources.items()}
+    pairs = {name: gl.program(vertex, pair_program(source), name + " actual history pair")
+             for name, source in sources.items()}
+    counters = {name: gl.program(vertex, instrument(source).replace('void main()', 'void productionMain()',1)
+                                + '\nvoid main(){productionMain();cloud=vec4(probeMeta,probeValue,0,0);}\n',
+                                name + ' complete resolve logical reads') for name,source in sources.items()}
+    checks, records = [], []
+
+    def check(name, passed, **details):
+        checks.append({"name": name, "passed": bool(passed), **details})
+
+    def pair(name, colour, meta, first, second, expected=1000., clear=14000., cache=True):
+        textures = {"History": colour_texture(gl, colour), "HistoryMeta": meta}
+        uniforms = {"FirstUV": first, "SecondUV": second, "Expected": expected,
+                    "ClearRange": clear, "UseCache": int(cache)}
+        result = {version: gl.draw(program, 1, 1, textures, uniforms, outputs=4, half_colour=True)
+                  for version, program in pairs.items()}
+        differences = []
+        for attachment in (0, 1, 3):
+            before, after = result["baseline"][attachment], result["candidate"][attachment]
+            error = float(np.max(np.abs(before - after)))
+            differences.append(error)
+            check(name + "_attachment_" + str(attachment),
+                  np.allclose(before, after, rtol=2e-6, atol=2e-5, equal_nan=False), max_error=error)
+        counts = {version: result[version][2][0, 0].tolist() for version in result}
+        check(name + "_validity", counts["baseline"][2:] == counts["candidate"][2:])
+        check(name + "_does_not_add_texel_reads", all(a <= b for a, b in
+              zip(counts["candidate"][:2], counts["baseline"][:2])))
+        records.append({"name": name, "first_uv": list(first), "second_uv": list(second),
+                        "expected": expected, "clear_range": clear,
+                        "counts_meta_colour_seed_valid_final_valid": counts,
+                        "max_component_error": max(differences)})
+        return counts
+
+    rng = np.random.default_rng(2026120303)
+    colour = np.full((4, 4, 4), [.2, .3, .4, .5], np.float32)
+    meta = np.full((4, 4, 4), [1000., 14000., 1., 1.], np.float32)
+    uv = lambda x, y: ((x + .5) / 4., (y + .5) / 4.)
+    same = pair("same_coordinates_accepted_depth_range", colour, meta, uv(1.2, 1.7), uv(1.2, 1.7))
+    check("same_coordinates_reuse_verified_seed_aggregate", same["candidate"][:2] == [4., 4.],
+          baseline=same["baseline"][:2], candidate=same["candidate"][:2])
+    different_weights=pair("same_footprint_different_weights", colour, meta, uv(1.2, 1.7), uv(1.8, 1.1))
+    check("different_weights_require_original_second_read",different_weights['candidate'][:2]==different_weights['baseline'][:2])
+    pair("different_footprint", colour, meta, uv(.2, .7), uv(1.8, 1.1))
+    sparse = pair("first_exact_center_then_four_weights", colour, meta, uv(1., 1.), uv(1.3, 1.4))
+    check("missing_first_taps_are_fetched", sparse["candidate"][:2] == sparse['baseline'][:2])
+    pair("first_subquantization_weights_then_valid", colour, meta, uv(1.0000005, 1.0000005), uv(1.7, 1.8))
+    pair("second_subquantization_weights", colour, meta, uv(1.7, 1.8), uv(1.0000005, 1.0000005))
+    pair("left_bottom_texture_edge", colour, meta, uv(-.3, -.2), uv(-.1, -.7))
+    pair("right_top_texture_edge", colour, meta, uv(3.2, 3.4), uv(3.8, 3.1))
+    pair("uncached_selected_path", colour, meta, uv(1.2, 1.7), uv(1.8, 1.1), cache=False)
+    pair("different_expected_rejects_cached_cloud", colour, meta, uv(1.2, 1.7), uv(1.8, 1.1), expected=2000.)
+    pair("same_coordinates_later_depth_rejects", colour, meta, uv(1.2, 1.7), uv(1.2, 1.7), expected=2000.)
+    neighbour=np.nextafter(np.float32(uv(1.2,1.7)[0]),np.float32(1.))
+    pair("one_ulp_uv_change_requires_second_read",colour,meta,uv(1.2,1.7),(float(neighbour),uv(1.2,1.7)[1]))
+    for state in ("expired", "invalid", "clear", "clear_occluded", "bad_colour", "nan_meta", "mixed"):
+        c, m = colour.copy(), meta.copy()
+        if state == "expired": m[1, 1, 2] = 4.
+        elif state == "invalid": m[1, 1, 3] = 0.
+        elif state == "clear": m[..., 3] = 2.
+        elif state == "clear_occluded": m[..., 3] = 2.; m[..., 1] = 2000.
+        elif state == "bad_colour": c[1, 1, 3] = -1.; c[2, 2, 0] = np.inf
+        elif state == "nan_meta": m[1, 2, 2] = np.nan
+        else:
+            m[1, 1] = [1000., 14000., 3.9, 2.]
+            m[1, 2] = [1300., 14000., .2, 1.]
+            m[2, 1] = [999., 999.5, 0., 1.]
+            m[2, 2] = [1000., 14000., 4., 1.]
+        pair(state, c, m, uv(1.2, 1.7), uv(1.8, 1.1))
+        pair(state+'_same_coordinates',c,m,uv(1.2,1.7),uv(1.2,1.7))
+    for i in range(32):
+        c = rng.random((4, 4, 4), dtype=np.float32)
+        c[..., :3] *= c[..., 3:4]
+        m = np.stack((rng.uniform(930., 1070., (4, 4)), rng.uniform(1100., 16000., (4, 4)),
+                      rng.choice([0., .5, 3.99, 4.], (4, 4)), rng.choice([0., 1., 2.], (4, 4))), axis=-1).astype(np.float32)
+        first = tuple(rng.uniform(.25, .72, 2)); second = tuple(rng.uniform(.25, .72, 2))
+        pair("random_" + str(i), c, m, first, second, expected=float(rng.uniform(950., 1050.)))
+
+    width, height = 64, 32
+    projection = perspective(aspect=width / height)
+    inverse = np.linalg.inv(projection)
+    y, x = np.mgrid[:height, :width]
+    distance = (1000 * np.sqrt(1 + (((x+.5)/width*2-1)/projection[0,0])**2
+                                  + (((y+.5)/height*2-1)/projection[1,1])**2)).astype(np.float32)
+    alpha = (.5 + .35 * np.sin(x*.14) * np.cos(y*.21)).astype(np.float32)
+    full_colour = alpha[...,None] * np.array([.7,.8,.9,1.], np.float32)
+    full_meta = np.stack((distance, np.full_like(distance,14000.), np.zeros_like(distance),np.ones_like(distance)),axis=-1)
+    sky = np.ones((height,width),np.float32)
+    common = {"InverseProjection": inverse,"InverseView":np.eye(4),
+              "PreviousViewProjection":projection,"PreviousInverseViewProjection":inverse,
+              "CurrentViewProjection":projection,"Resolution":(float(width),float(height)),
+              "HasFar":0,"HasDh":0,"FarPlanes":(.05,100000.),"DhPlanes":(7.5,12000.),
+              "WindDelta":0.,"HistoryValid":1,"WeatherHistoryRetain":1.}
+    textures0 = {"SceneDepth":sky,"FarDepth":sky,"DhDepth":sky}
+    full_records = []
+    full_witness = []
+    for phase in range(4):
+        for move in (0., .05, 2., 40., 300.):
+            for age in (0.,3.5,4.):
+                history_meta = full_meta.copy(); history_meta[...,2] = age
+                fresh = full_colour[(phase>>1)::2,(phase&1)::2]
+                fresh_meta = full_meta[(phase>>1)::2,(phase&1)::2,:2]
+                textures = {**textures0,"Fresh":colour_texture(gl,fresh),"FreshMeta":fresh_meta,
+                            "History":colour_texture(gl,full_colour),"HistoryMeta":history_meta}
+                uniforms = {**common,"SampleOffset":(float(phase&1),float(phase>>1)),"CameraDelta":(move,0.,0.)}
+                images = {name:gl.draw(program,width,height,textures,uniforms,outputs=2,half_colour=True)
+                          for name,program in programs.items()}
+                errors=[]
+                for i in range(2):
+                    error=float(np.max(np.abs(images['candidate'][i]-images['baseline'][i])));errors.append(error)
+                    check(f"full_resolve_phase{phase}_move{move}_age{age}_attachment{i}",
+                          np.allclose(images['candidate'][i],images['baseline'][i],rtol=2e-6,atol=2e-5),max_error=error)
+                full_records.append({"phase":phase,"camera_delta_x":move,"age":age,"max_errors":errors})
+                if phase==0 and age==0. and move in (0.,40.):
+                    values={name:gl.draw(program,width,height,textures,uniforms,outputs=2,half_colour=True)[0]
+                            for name,program in counters.items()}
+                    item={'phase':phase,'camera_delta_x':move}
+                    for name,drawn in values.items():
+                        item[name]={'metadata_reads':float(drawn[...,0].sum()),'colour_reads':float(drawn[...,1].sum())}
+                    check(f'complete_resolve_no_extra_reads_move{move}',
+                          np.all(values['candidate'][...,:2]<=values['baseline'][...,:2]))
+                    full_witness.append(item)
+
+    costs=[]
+    if timing:
+        # All attachments, textures and uniforms are initialized outside timing.
+        # The exact complete production program is drawn; no counter derivative.
+        w,h=512,256
+        timed_colour=np.repeat(np.repeat(full_colour,8,axis=0),8,axis=1)
+        timed_meta=np.repeat(np.repeat(full_meta,8,axis=0),8,axis=1)
+        timed_sky=np.ones((h,w),np.float32)
+        textures = {"SceneDepth":timed_sky,"FarDepth":timed_sky,"DhDepth":timed_sky,
+                    "Fresh":timed_colour[::2,::2],"FreshMeta":timed_meta[::2,::2,:2],
+                    "History":timed_colour,"HistoryMeta":timed_meta}
+        handles={name:(colour_texture(gl,data) if name in ('Fresh','History') else gl.texture(data))
+                 for name,data in textures.items()}
+        framebuffer=C.c_uint();gl.glGenFramebuffers(1,C.byref(framebuffer));gl.glBindFramebuffer(0x8D40,framebuffer.value)
+        for i in range(2):
+            blank=np.zeros((h,w,4),np.float32)
+            target=colour_texture(gl,blank) if i==0 else gl.texture(blank)
+            gl.glFramebufferTexture2D(0x8D40,0x8CE0+i,0x0DE1,target,0)
+        attachments=(C.c_uint*2)(0x8CE0,0x8CE1);gl.glDrawBuffers(2,attachments)
+        if gl.glCheckFramebufferStatus(0x8D40)!=0x8CD5: raise AssertionError('timing framebuffer')
+        gl.glViewport(0,0,w,h)
+        for move in (0.,40.):
+            uniform={**common,"Resolution":(float(w),float(h)),"SampleOffset":(0.,0.),"CameraDelta":(move,0.,0.)}
+            # Dense ordinary storage dimensions match the output in the timing case.
+            for name,program in programs.items():
+                gl.glUseProgram(program)
+                for unit,(key,texture) in enumerate(handles.items()):
+                    gl.glActiveTexture(0x84C0+unit);gl.glBindTexture(0x0DE1,texture);gl.uniform(program,key,unit)
+                for key,value in uniform.items():gl.uniform(program,key,value)
+                for _ in range(4):gl.glDrawArrays(0x0004,0,3)
+                gl.glFinish()
+            measured={name:[] for name in programs}
+            for name in (['baseline','candidate','candidate','baseline']*4):
+                gl.glUseProgram(programs[name]);gl.glFinish();start=time.perf_counter_ns()
+                for _ in range(8):gl.glDrawArrays(0x0004,0,3)
+                gl.glFinish();measured[name].append((time.perf_counter_ns()-start)/8e6)
+            ratio=float(np.median(measured['candidate'])/np.median(measured['baseline']))
+            costs.append({'camera_delta_x':move,'width':w,'height':h,'ms_per_draw':measured,
+                          'median_candidate_over_baseline':ratio,'scope':'software full-pass finish bracket; not target-GPU performance'})
+    failed=[x for x in checks if not x['passed']]
+    for name,path in folders.items():
+        if hashlib.sha256((path/'resolve.frag').read_bytes()).hexdigest()!=hashes[name]:raise AssertionError('source changed during run')
+    return {'passed':not failed,'checks':checks,'assertions':len(checks),'failed_checks':failed,
+            'gl_version':gl.version,'renderer':gl.renderer,'source_sha256':hashes,
+            'storage':{'Fresh':'RGBA16F / LINEAR','History':'RGBA16F / LINEAR',
+                       'FreshMeta':'RG32F / NEAREST','HistoryMeta':'RGBA32F / NEAREST',
+                       'output_colour':'RGBA16F','output_metadata':'RGBA32F'},
+            'pair_cases':records,'full_resolve_cases':full_records,'full_resolve_read_witness':full_witness,'timing':costs,
+            'negative_control':{'same_coordinates_baseline_reads':same['baseline'][:2],
+                                'candidate_required_reads':[4,4],
+                                'old_code_fails_reuse_contract':same['baseline'][:2]!=[4.,4.]},
+            'limits':['Synthetic inputs, not captured gameplay; no GPU/FPS claim.',
+                      'Counters count logical GLSL texelFetch calls, not cache misses or hardware transactions.',
+                      'Timing uses software GL; target GPU register/occupancy effects remain unverified.']}
+
+
+def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--root',type=Path,default=ROOT)
+    parser.add_argument('--baseline',type=Path,required=True)
+    parser.add_argument('--report',type=Path)
+    parser.add_argument('--timing',action='store_true')
+    args=parser.parse_args();result=execute(args.root.resolve(),args.baseline.resolve(),args.timing)
+    if args.report:
+        args.report.parent.mkdir(parents=True,exist_ok=True);args.report.write_text(json.dumps(result,indent=2)+'\n')
+    print(json.dumps({k:result[k] for k in ['passed','assertions','failed_checks','negative_control','timing']},indent=2))
+    if not result['passed']:raise SystemExit(1)
+
+
+if __name__=='__main__':main()

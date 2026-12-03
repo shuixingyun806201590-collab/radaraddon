@@ -1,0 +1,310 @@
+#!/usr/bin/env python3
+"""Execute old/new production cloud compositors and count optional filter work.
+
+The same-pass early clear result is accepted only with a lower bound on an
+existing centre tap's support. Real production includes and native OpenGL run
+unchanged for image checks. A separate derivative counts source exp/texture/ray
+entries; those are not machine instructions, transactions, milliseconds or FPS.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import time
+
+import numpy as np
+
+from gl_harness import GL, depth_for, perspective, read_shader
+from cloud_composite_probe import gaussian_reference, half_colour
+
+
+ROOT = Path(__file__).resolve().parents[3]
+
+
+def counted(source):
+    """Keep actual branch decisions, wrapping only observable operation entries."""
+    source = source.replace("exp(", "probeExp(")
+    source = source.replace("textureLod(Cloud,", "probeLinear(")
+    source = source.replace("texelFetch(Cloud,", "probeNearest(")
+    source = source.replace("texelFetch(Metadata,", "probeMetadata(")
+    helpers = """
+int probeExponents=0, probeColours=0, probeMetas=0, probeRays=0;
+float probeExp(float x){probeExponents++;return exp(x);}
+vec2 probeExp(vec2 x){probeExponents+=2;return exp(x);}
+vec3 probeExp(vec3 x){probeExponents+=3;return exp(x);}
+vec4 probeExp(vec4 x){probeExponents+=4;return exp(x);}
+"""
+    source = source.replace("#version 330 core", "#version 330 core\n" + helpers, 1)
+    readers = """
+vec4 probeLinear(vec2 p,float lod){probeColours++;return textureLod(Cloud,p,lod);}
+vec4 probeNearest(ivec2 p,int lod){probeColours++;return texelFetch(Cloud,p,lod);}
+vec4 probeMetadata(ivec2 p,int lod){probeMetas++;return texelFetch(Metadata,p,lod);}
+"""
+    source = source.replace("uniform sampler2D Cloud, Metadata;", "uniform sampler2D Cloud, Metadata;\n" + readers, 1)
+    source, n = re.subn(r"(vec4 traceCloudPrepared\([^{};]*\)\s*\{)", r"\1\nprobeRays++;", source, count=1)
+    if n != 1:
+        raise AssertionError("Missing actual traceCloudPrepared entry")
+    source = source.replace("void main()", "void productionMain()", 1)
+    return source + "\nvoid main(){productionMain();result=vec4(probeExponents,probeColours,probeMetas,probeRays);}\n"
+
+
+def execute(root, baseline, timing=False, alternative=None):
+    cloud = Path("src/main/resources/assets/radaraddon/shaders/cloud")
+    candidate = root / cloud
+    original = baseline / cloud
+    fingerprint = lambda p: hashlib.sha256(p.read_bytes()).hexdigest()
+    names = ["composite.frag", "cumulus.vert", "depth.glsl", "volume.glsl", "disturbance.glsl", "storm_light.glsl"]
+    fingerprints = {version: {name: fingerprint(folder / name) for name in names}
+                    for version, folder in (("baseline", original), ("candidate", candidate))}
+    gl = GL()
+    vertex = (candidate / "cumulus.vert").read_text()
+    sources = {version: read_shader(folder / "composite.frag")
+               for version, folder in (("baseline", original), ("candidate", candidate))}
+    programs = {v: gl.program(vertex, s, v + " unchanged compositor") for v, s in sources.items()}
+    counters = {v: gl.program(vertex, counted(s), v + " operation witness") for v, s in sources.items()}
+    checks, cases = [], []
+
+    def check(name, passed, **details):
+        checks.append({"name": name, "passed": bool(passed), **details})
+
+    noise = gl.texture3d(np.full((4, 4, 4, 4), [.4, .95, .5, .5], np.float32))
+    shape = gl.texture3d(np.zeros((4, 4, 4, 4), np.float32))
+    common = {"InverseView": np.eye(4), "Camera": (0., 64., 0.), "SeaLevel": 63.,
+              "Sun": (0., 1., 0.), "CloudLight": (.95, .98, 1.), "SkyLight": (.6, .65, .7),
+              "SunSamples": 5, "RainEnabled": 0, "ImpulseCount": 0, "StormCount": 0,
+              "HasFar": 0, "HasDh": 0, "FarPlanes": (1., 80000.), "DhPlanes": (7.5, 12000.)}
+
+    def run(name, colour, meta, width, height, *, scene=None, far=None, dh=None,
+            uniforms=None, oracle=False, require_fast=None, require_ray=None):
+        ch, cw, _ = colour.shape
+        texture, quantized = half_colour(gl, colour)
+        clear = np.ones((height, width), np.float32)
+        inputs = {"Cloud": texture, "Metadata": gl.texture(meta), "Noise": noise, "Shape": shape,
+                  "SceneDepth": gl.texture(clear if scene is None else scene),
+                  "FarDepth": gl.texture(clear if far is None else far),
+                  "DhDepth": gl.texture(clear if dh is None else dh)}
+        uni = {**common, "InverseProjection": np.linalg.inv(perspective(aspect=width / height)),
+               "Resolution": (float(cw), float(ch)), **(uniforms or {})}
+        images = {v: gl.draw(p, width, height, inputs, uni) for v, p in programs.items()}
+        witnesses = {v: gl.draw(p, width, height, inputs, uni) for v, p in counters.items()}
+        error = float(np.max(np.abs(images["candidate"] - images["baseline"])))
+        check(name + ":production_output", all(np.isfinite(a).all() for a in images.values()) and error <= 3e-6,
+              max_component_error=error, tolerance=3e-6)
+        check(name + ":colour_metadata_ray_calls_preserved",
+              np.array_equal(witnesses["candidate"][..., 1:], witnesses["baseline"][..., 1:]))
+        baseline_exp, candidate_exp = witnesses["baseline"][..., 0], witnesses["candidate"][..., 0]
+        check(name + ":no_additional_exponents", np.all(candidate_exp <= baseline_exp))
+        fast = candidate_exp == 0
+        if require_fast is True:
+            check(name + ":clear_work_removed", np.all(fast) and np.all(baseline_exp == 7)
+                  and np.count_nonzero(images["candidate"]) == 0)
+        elif require_fast is False:
+            check(name + ":exact_path_retained", not fast.any())
+        if require_ray is not None:
+            check(name + ":ray_path", np.all(witnesses["candidate"][..., 3] == require_ray))
+        reference_error = None
+        if oracle:
+            reference, support = gaussian_reference(quantized, meta, width, height)
+            supported = support > .00001
+            reference_error = float(np.max(np.abs(images["candidate"][supported] - reference[supported])))
+            check(name + ":independent_spatial_reference", supported.any() and reference_error <= 3e-6,
+                  max_component_error=reference_error, supported_pixels=int(supported.sum()))
+        cases.append({"name": name, "display_size": [width, height], "history_size": [cw, ch],
+                      "max_component_error": error, "oracle_max_component_error": reference_error,
+                      "fast_pixels": int(fast.sum()), "pixels": width * height,
+                      "work": {v: {label: sorted(float(n) for n in np.unique(value[..., i]))
+                                    for i, label in enumerate(("exponent_components", "colour_calls", "metadata_calls", "ray_calls"))}
+                               for v, value in witnesses.items()}})
+        return images, witnesses
+
+    rng = np.random.default_rng(20261203)
+    for i, (cw, ch, w, h) in enumerate(((1, 1, 17, 11), (2, 3, 23, 17), (3, 2, 21, 19),
+            (13, 7, 47, 29), (17, 11, 17, 11), (17, 11, 9, 7))):
+        zero = np.zeros((ch, cw, 4), np.float32)
+        certified = np.full_like(zero, [0., 14000., 0., 2.])
+        run(f"clear_odd_clamped_{i}", zero, certified, w, h, oracle=True, require_fast=True, require_ray=0)
+
+    ch, cw, w, h = 7, 13, 47, 29
+    zero = np.zeros((ch, cw, 4), np.float32)
+    certified = np.full_like(zero, [0., 14000., 0., 2.])
+    run("clear_supported", zero, certified, w, h, oracle=True, require_fast=True)
+    # Float neighbours on both sides of the conservative depth bound. The
+    # fallback side must still use its original seven exponents and cutoff.
+    boundary = np.float32(14000. - 168.)
+    for label, z, fast in (("inside", np.nextafter(boundary, np.float32(np.inf)), True),
+                           ("equal", boundary, True),
+                           ("outside", np.nextafter(boundary, np.float32(-np.inf)), False)):
+        data = certified.copy(); data[..., 1] = z
+        run("clear_fast_depth_bound_" + label, zero, data, w, h, oracle=True, require_fast=fast, require_ray=0)
+    # Actual old support cutoff, with adjacent representable metadata values.
+    spatial = (1. + 2. * np.exp(-1.2)) ** 2
+    cutoff = np.float32(14000. - 168. * np.log(spatial / .00001))
+    zs = [cutoff]
+    left = right = cutoff
+    for _ in range(5):
+        left = np.nextafter(left, np.float32(-np.inf)); right = np.nextafter(right, np.float32(np.inf))
+        zs.extend((left, right))
+    cutoff_rays = []
+    for i, z in enumerate(sorted(zs)):
+        meta = np.array([[[0., z, 0., 2.]]], np.float32)
+        _, seen = run(f"original_cutoff_float_neighbour_{i}", np.zeros((1, 1, 4), np.float32), meta,
+                      1, 1, require_fast=False)
+        cutoff_rays.append(int(seen["candidate"][0, 0, 3]))
+    check("old_cutoff_neighbours_cover_both_branches", set(cutoff_rays) == {0, 1}, ray_calls=cutoff_rays)
+
+    colour = rng.random((ch, cw, 4), dtype=np.float32); colour[..., :3] *= colour[..., 3:4]
+    ordinary = certified.copy(); ordinary[..., 0] = 60.; ordinary[..., 3] = 1.
+    run("cloud_supported", colour, ordinary, w, h, oracle=True, require_fast=False)
+    faint = np.full_like(colour, [2**-21, 2**-22, 2**-23, 2**-20])
+    rendered, _ = run("legacy_faint_cloud", faint, ordinary, w, h, oracle=True, require_fast=False)
+    check("legacy_faint_alpha_is_preserved", np.min(rendered["candidate"][..., 3]) > 0.)
+    mixed = certified.copy(); yy, xx = np.mgrid[:ch, :cw]; mixed[..., 1] -= (xx % 3) * 60.
+    run("mixed_depth_clear", zero, mixed, w, h, oracle=True)
+    mixed[(xx + yy) % 3 == 0, 3] = 1.
+    mixed_colour = colour.copy(); mixed_colour[mixed[..., 3] == 2.] = 0.
+    run("mixed_depth_and_colour", mixed_colour, mixed, w, h, oracle=True)
+    invalid = certified.copy(); invalid[(xx + yy) % 4 == 0, 3] = 0.
+    run("invalid_neighbour", zero, invalid, w, h)
+    invalid[..., 3] = 0.
+    run("all_invalid", zero, invalid, 16, 8, require_fast=False, require_ray=1)
+    for label, depth in (("old_near_clear", 400.), ("nan_depth", np.nan), ("infinite_depth", np.inf)):
+        meta = certified.copy(); meta[..., 1] = depth
+        rendered, _ = run(label, zero, meta, 16, 8, require_fast=False, require_ray=1)
+        check(label + ":unsupported_clear_does_not_hide_fog", np.max(rendered["candidate"][..., 3]) > .01)
+    # A mismatching clear neighbour must not inherit the first tap's certificate.
+    for channel, value in ((1, np.nan), (3, np.nan), (3, np.float32(1.9999999))):
+        meta = certified.copy(); meta[3, 6, channel] = value
+        run(f"one_bad_certificate_{channel}_{value}", zero, meta, w, h)
+    for source in ("scene", "far", "dh"):
+        plane = np.ones((h, w), np.float32)
+        near, far_plane = {"scene": (.05, 1024.), "far": (1., 80000.), "dh": (7.5, 12000.)}[source]
+        plane[:, w // 2] = depth_for(400., near, far_plane)
+        images, seen = run(source + "_one_pixel_silhouette", zero, certified, w, h,
+            **{source: plane}, uniforms={"HasFar": int(source == "far"), "HasDh": int(source == "dh")})
+        check(source + ":silhouette_keeps_rescue", np.all(seen["candidate"][:, w // 2, 3] == 1)
+              and np.all(seen["candidate"][:, :w // 2, 0] == 0))
+
+    # Independent double-precision support bound across all centre offsets and
+    # both accepted depth endpoints. It is not used to produce shader output.
+    offsets = np.concatenate((np.linspace(-.5, .5, 257),
+                              np.nextafter(np.array([-.5, .5], np.float32), np.float32(0)).astype(float)))
+    support = np.exp(-1.2 * (offsets[:, None] ** 2 + offsets[None, :] ** 2) - 1.)
+    check("independent_centre_tap_lower_bound", support.min() > .20 and support.min() > .00001,
+          offset_pairs=int(support.size), minimum_support=float(support.min()), original_cutoff=.00001)
+    # These are old-code negatives of this round, not failures of its previous
+    # already-valid display contract.
+    clear = next(c for c in cases if c["name"] == "clear_supported")
+    negative = {"baseline_exponents": clear["work"]["baseline"]["exponent_components"],
+                "candidate_exponents": clear["work"]["candidate"]["exponent_components"],
+                "old_fails_zero_exp_contract": clear["work"]["baseline"]["exponent_components"] != [0.],
+                "candidate_meets_zero_exp_contract": clear["work"]["candidate"]["exponent_components"] == [0.]}
+    check("old_code_negative_control", negative["old_fails_zero_exp_contract"] and negative["candidate_meets_zero_exp_contract"])
+
+    timings = []
+    alternative_sha256 = None
+    if timing:
+        # Allocation, uniforms, reads and compilation are outside the measured
+        # region. Alternate order each pair and finish each identical batch.
+        # This is llvmpipe wall time, not a user-GPU or Minecraft timing claim.
+        tw, th, batches, draws = 512, 288, 6, 12
+        cost_programs = dict(programs)
+        if alternative is not None:
+            alternative_sha256 = fingerprint(alternative)
+            archived = alternative.read_text()
+            expanded = re.sub(r'^\s*#include\s+"([^"]+)"\s*$',
+                              lambda m: read_shader(candidate / m.group(1)), archived, flags=re.MULTILINE)
+            cost_programs["alternative"] = gl.program(vertex, expanded, "archived same-round alternative")
+        orders = (("baseline", "candidate"), ("candidate", "baseline"))
+        if alternative is not None:
+            import itertools
+            orders = tuple(itertools.permutations(cost_programs))
+        for name in ("clear_supported", "cloud_supported", "mixed_depth_and_colour", "scene_one_pixel_silhouette"):
+            ty, tx = np.mgrid[:th // 2, :tw // 2]
+            tc = np.zeros((th // 2, tw // 2, 4), np.float32)
+            tm = np.full_like(tc, [0., 14000., 0., 2.])
+            if name in ("cloud_supported", "mixed_depth_and_colour"):
+                tc[..., 3] = .35 + .3 * np.sin(tx * .03) ** 2
+                tc[..., :3] = tc[..., 3:4] * [.7, .8, .9]
+                tm[..., 0] = 60.; tm[..., 3] = 1.
+                if name == "mixed_depth_and_colour":
+                    tm[..., 1] -= (tx % 3) * 60.
+                    tm[(tx + ty) % 3 == 0, 3] = 2.
+                    tc[tm[..., 3] == 2.] = 0.
+            td = np.ones((th, tw), np.float32)
+            if name == "scene_one_pixel_silhouette":
+                td[:, tw // 2] = depth_for(400., .05, 1024.)
+            tex_colour, _ = half_colour(gl, tc)
+            textures = {"Cloud": tex_colour, "Metadata": gl.texture(tm), "Noise": noise, "Shape": shape,
+                        "SceneDepth": gl.texture(td), "FarDepth": gl.texture(np.ones_like(td)),
+                        "DhDepth": gl.texture(np.ones_like(td))}
+            uni = {**common, "InverseProjection": np.linalg.inv(perspective(aspect=tw / th)),
+                   "Resolution": (float(tw // 2), float(th // 2))}
+            outputs = {}
+            for v in cost_programs:
+                outputs[v] = gl.draw(cost_programs[v], tw, th, textures, uni)
+                for _ in range(3): gl.glDrawArrays(0x0004, 0, 3)
+                gl.glFinish()
+            error = float(np.max(np.abs(outputs["candidate"] - outputs["baseline"])))
+            check("timing_fixture_" + name + ":same_output", error <= 3e-6, max_component_error=error)
+            if alternative is not None:
+                error = float(np.max(np.abs(outputs["alternative"] - outputs["baseline"])))
+                check("timing_fixture_" + name + ":alternative_same_output", error <= 3e-6, max_component_error=error)
+            samples = {v: [] for v in cost_programs}
+            for pair in range(batches):
+                for v in orders[pair % len(orders)]:
+                    gl.glUseProgram(cost_programs[v]); gl.glFinish()
+                    start = time.perf_counter_ns()
+                    for _ in range(draws): gl.glDrawArrays(0x0004, 0, 3)
+                    gl.glFinish()
+                    samples[v].append((time.perf_counter_ns() - start) / draws / 1e6)
+            ratio = float(np.median(np.asarray(samples["candidate"]) / samples["baseline"]))
+            timings.append({"name": name, "size": [tw, th], "draws_per_batch": draws,
+                            "cloud_and_metadata_size": [tw // 2, th // 2],
+                            "formats": "Cloud RGBA16F LINEAR, metadata RGBA32F NEAREST, scene/far/DH R32F NEAREST, synthetic noise/shape RGBA32F 3D LINEAR, output RGBA32F fixture (not a game backbuffer)",
+                            "LP_NUM_THREADS": os.environ.get("LP_NUM_THREADS"),
+                            "ms_per_draw": samples, "median_paired_candidate_over_baseline": ratio,
+                            "median_paired_alternative_over_baseline": None if alternative is None else
+                                float(np.median(np.asarray(samples["alternative"]) / samples["baseline"])),
+                            "draw_order": [list(orders[i % len(orders)]) for i in range(batches)],
+                            "scope": "software-renderer completed-draw batch wall time, not game frame time"})
+    for version, folder in (("baseline", original), ("candidate", candidate)):
+        check(version + ":inputs_unchanged", fingerprints[version] == {name: fingerprint(folder / name) for name in names})
+    return {"kind": "native_GL_composite_clear_work", "renderer": gl.renderer, "version": gl.version,
+            "root": str(root), "baseline": str(baseline), "source_sha256": fingerprints,
+            "probe_sha256": fingerprint(Path(__file__)), "checks": checks, "cases": cases,
+            "timing_alternative_shader_sha256": alternative_sha256,
+            "negative_control": negative, "timing": timings,
+            "passed": sum(t["passed"] for t in checks), "failed": sum(not t["passed"] for t in checks),
+            "limits": ["Native production GLSL with controlled textures; no Forge or full game execution.",
+                       "Exponent counters count scalar components at source entry, not physical SFU instructions.",
+                       "No additional pass, changed sampling grid, relaxed cutoff or history lifetime.",
+                       "Software-renderer timing is a regression screen, not expected user GPU/FPS improvement."]}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--root", type=Path, default=ROOT)
+    parser.add_argument("--baseline", type=Path, required=True)
+    parser.add_argument("--report", type=Path)
+    parser.add_argument("--timing", action="store_true")
+    parser.add_argument("--alternative-composite", type=Path,
+                        help="Optional archived shader for the same timing round; current includes are unchanged")
+    args = parser.parse_args()
+    result = execute(args.root.resolve(), args.baseline.resolve(), args.timing,
+                     args.alternative_composite.resolve() if args.alternative_composite else None)
+    if args.report:
+        args.report.parent.mkdir(parents=True, exist_ok=True)
+        args.report.write_text(json.dumps(result, indent=2, allow_nan=False) + "\n")
+    print(json.dumps({"passed": result["passed"], "failed": result["failed"], "renderer": result["renderer"],
+                      "max_component_error": max(c["max_component_error"] for c in result["cases"]),
+                      "failures": [c for c in result["checks"] if not c["passed"]],
+                      "timing": result["timing"]}, allow_nan=False))
+    return int(result["failed"] != 0)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

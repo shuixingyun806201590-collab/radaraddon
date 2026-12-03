@@ -1,0 +1,63 @@
+{
+  "status": "rejected_not_production",
+  "baseline_commit": "c088a4948d2b110c7bb6b8157166c9f70d392167",
+  "baseline_source_sha256": {
+    "composite.frag": "1930d2ffad639824a51cf89eaf906c17619fb1a85d513ce9703b735b0b701369",
+    "cumulus.vert": "f4ba1109ac9179d56d05f02d2f1852b7b251394d8e4c36aec1ffe9a1462af119",
+    "depth.glsl": "b703f50e375a12749b47b611465072559e73aa1bc8197277bb4e8cd8881f0ce9",
+    "volume.glsl": "77a40c6164be67ce63b7e249c671d595ca012bb39e42cb4215709cc2b937d7f8",
+    "disturbance.glsl": "cdf907dec1e0471cc3cd109706b258db801fbb0ac94431a950d295ee3db19caf",
+    "storm_light.glsl": "5cd27626fd05d9569313bbc5828d409115982cd2ff4574f314dd6e506f3f7805"
+  },
+  "archive_sha256": {
+    "README.md": "75caff1ea5898a9a410d4421c4e0df2b348167abf4d07bee5ae30530f9724876",
+    "baseline-composite.frag.txt": "1930d2ffad639824a51cf89eaf906c17619fb1a85d513ce9703b735b0b701369",
+    "candidate-a-results.json": "367fd53d078a384769e58eeb37f8a7754d0f4531c7bda13bb46b310a5dfa26b1",
+    "candidate-a.frag.txt": "48153dc404be17771a183122f6e99663a1f631af9018c96229fbf15770b2f190",
+    "candidate-b-three-way.json": "2a9c33d59e4c32fd11fa0964a2040dc8302b951a4bbe67e03fb719a91a209561",
+    "candidate-b.frag.txt": "9c4808ea71aadd38b03eeb0f7367749c27be6436a2731ba3a3b472f24a007df8",
+    "three-way-probe.py.txt": "281b83121791af8170a86e3f2255a7f752786ca297fa6e5064c7f17cc50f1034"
+  },
+  "harness_sha256": {
+    "gl_harness.py": "c4d5d47c4cb407c84f84865f17f03a247b43b8fb2ed470afadabbfbde588ea80",
+    "cloud_composite_probe.py": "e6cd32fc72aad9000138ce9bda3e943a5b1629decde50ba5660f3ad5dffa6322"
+  },
+  "probe_snapshot": "three-way-probe.py.txt",
+  "entrypoint": {
+    "path": "tools/ai/farmesh_cloud_regression/cloud_composite_work_probe.py",
+    "sha256": "b9537cfb0e366754ec918b8bb97a05c6dee1f646e10b0336af5d98dca402a872",
+    "explicit_candidate_required": true
+  },
+  "production": {
+    "path": "src/main/resources/assets/radaraddon/shaders/cloud/composite.frag",
+    "sha256": "1930d2ffad639824a51cf89eaf906c17619fb1a85d513ce9703b735b0b701369",
+    "restored_to_baseline_bytes": true
+  },
+  "historical_reports": {
+    "candidate-a-results.json": {
+      "passed": 178,
+      "failed": 0,
+      "probe_sha256": "b530035ecb51d2d7d6354be908d886f59c9aae6ea7dba95cba6b3ff97eb9542d",
+      "exact_probe_snapshot_retained": false,
+      "candidate": "A",
+      "candidate_shader_sha256": "48153dc404be17771a183122f6e99663a1f631af9018c96229fbf15770b2f190"
+    },
+    "candidate-b-three-way.json": {
+      "passed": 182,
+      "failed": 0,
+      "probe_sha256": "281b83121791af8170a86e3f2255a7f752786ca297fa6e5064c7f17cc50f1034",
+      "exact_probe_snapshot_retained": true,
+      "candidate": "B",
+      "alternative": "A",
+      "candidate_shader_sha256": "9c4808ea71aadd38b03eeb0f7367749c27be6436a2731ba3a3b472f24a007df8",
+      "alternative_shader_sha256": "48153dc404be17771a183122f6e99663a1f631af9018c96229fbf15770b2f190"
+    }
+  },
+  "decision": "Both A and B rejected: certified-clear source work decreases, but ordinary cloudy full-pass software timings regress in both runs and mixed regions regress in the second run. No measured scene weights or target-GPU net benefit supports default activation.",
+  "limits": [
+    "Software completed-draw wall time only; not Forge, player FPS, or target-GPU performance.",
+    "RGBA32F output fixture is not a game backbuffer.",
+    "The first run retained its raw report and exact shader but not its earlier probe source revision. The preserved later probe can run the same A-only fixture.",
+    "Wrapper freeze was checked statically and with --help only; no extra GL execution after the two completed rounds."
+  ]
+}

@@ -1,0 +1,81 @@
+{
+  "status": "EXPERIMENTAL_REJECTED_PENDING_TARGET_GPU_BENEFIT",
+  "reason": "Both history candidates were withdrawn: array cache regressed software full-pass cost; strict aggregate reuse did not establish net benefit. Production resolve is restored to pinned c088 bytes.",
+  "files": {
+    "resolve-array-cache.frag.txt": {
+      "source": "/workspace/scratch/76929706c1a5/radaraddon-normal-render-r3/src/main/resources/assets/radaraddon/shaders/cloud/resolve.frag",
+      "sha256": "16e5545a79c6eb18056608fde004b73e3dc1668cc007c5daf0fb1945e9b5ef9f",
+      "bytes": 12756
+    },
+    "array-cache-probe.py.txt": {
+      "source": "/workspace/scratch/76929706c1a5/radaraddon-normal-render-r3/tools/ai/farmesh_cloud_regression/cloud_history_reuse_probe.py",
+      "sha256": "1bc691bd22a1c5b74f930a836a4e432605ff01c6624ad3fdbaf1f305a95931d5",
+      "bytes": 14799
+    },
+    "array-cache-result.json": {
+      "source": "/workspace/scratch/76929706c1a5/r3-history-half.json",
+      "sha256": "169dc3e61dae38a07b64bfe2a842754f91f159622448e15b5f0180c05a8ce990",
+      "bytes": 73807
+    },
+    "resolve-aggregate.frag.txt": {
+      "source": "/workspace/scratch/76929706c1a5/radaraddon-normal-render-r3/src/main/resources/assets/radaraddon/shaders/cloud/resolve.frag",
+      "sha256": "1ae586e1df69d99cf4b704ec1f2cc922539b986238b554c0dfb9f837c900ae9f",
+      "bytes": 12669
+    },
+    "aggregate-probe.py.txt": {
+      "source": "/workspace/scratch/76929706c1a5/radaraddon-normal-render-r3/tools/ai/farmesh_cloud_regression/cloud_history_reuse_probe.py",
+      "sha256": "4fec6b0c4563c25f97be84740a3c44a021b5da7328a195aa4c8b83092f9352b7",
+      "bytes": 16881
+    },
+    "aggregate-result.json": {
+      "source": "/workspace/scratch/76929706c1a5/r3-history-aggregate.json",
+      "sha256": "04000d9c7dcff3798f114ea800ada0b50692c4234b5be0d7be2f5ccf311c9f71",
+      "bytes": 85210
+    }
+  },
+  "baseline": {
+    "commit": "c088a4948d2b110c7bb6b8157166c9f70d392167",
+    "files": {
+      "resolve.frag": {
+        "sha256": "f596b7773cf27135b6d6e431e8979337025ef98bc9aa325f49d9c147e900d461",
+        "bytes": 11385
+      },
+      "depth.glsl": {
+        "sha256": "b703f50e375a12749b47b611465072559e73aa1bc8197277bb4e8cd8881f0ce9",
+        "bytes": 2273
+      },
+      "cumulus.vert": {
+        "sha256": "f4ba1109ac9179d56d05f02d2f1852b7b251394d8e4c36aec1ffe9a1462af119",
+        "bytes": 168
+      }
+    }
+  },
+  "harnesses": {
+    "gl_harness.py": {
+      "sha256": "c4d5d47c4cb407c84f84865f17f03a247b43b8fb2ed470afadabbfbde588ea80",
+      "bytes": 13315
+    },
+    "cloud_temporal_probe.py": {
+      "sha256": "fa027d7e942310d2cdd9fbc1fa7f7df351741f5bfb1d63889e3f3b701c7f1e7b",
+      "bytes": 46337
+    }
+  },
+  "candidates": {
+    "array-cache": {
+      "shader": "resolve-array-cache.frag.txt",
+      "probe": "array-cache-probe.py.txt",
+      "report": "array-cache-result.json",
+      "status": "REJECTED_NOT_PRODUCTION",
+      "assertions": 362,
+      "reason": "Software full-pass median candidate/baseline 1.6821 static and 1.3748 at delta40."
+    },
+    "aggregate": {
+      "shader": "resolve-aggregate.frag.txt",
+      "probe": "aggregate-probe.py.txt",
+      "report": "aggregate-result.json",
+      "status": "EXPERIMENTAL_REJECTED_PENDING_TARGET_GPU_BENEFIT",
+      "assertions": 415,
+      "reason": "Software median candidate/baseline 1.0127728594610432 static and 0.9664944676933369 at delta40; static reads reduced but no established cost benefit, moving case has no reuse."
+    }
+  }
+}

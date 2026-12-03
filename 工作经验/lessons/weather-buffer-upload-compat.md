@@ -18,3 +18,7 @@
 当前诊断带抓栈/驱动消息/GPU时间戳，不是正式FPS成绩。150622无额外诊断三对：新雨low32.14/35.66/28.24、>50ms0/0/1；旧雨25.84/22.24/29.94。中位low+24.4%，平均-0.69%，仍未3/3过30；正式B7FC未动。完整航线/多人/听感仍待验。
 
 原始记录：[任务卡](../../docs/ai/tasks/2026-12-03-regional-weather.md)；证据docs/ai/evidence/weather-20261203/{map-timer-r7,rain-driver-r7,rain-driver-buffers-r7,rain-if-upload-off-r7}。主入口仍为INDEX中的云雨经验。
+
+## R3 可执行规避工具
+
+[工具](../../tools/ai/apply_farmesh_upload_compat.py) 读取实际 Forge JAR 元数据，仅接受日志确认的完整版本 `1.2.18+1.20.4`。默认 dry run；`--apply --game-closed` 在操作者确认游戏退出后只替换该顶层布尔 token，保留其他配置字节，先备份和哈希再原子写入；`--restore` 校验当前状态，拒绝覆盖后来编辑。已关闭该项时不写入。20 项临时实例回归已过，JAR 元数据是合成 fixture；不冒称实际安装 JAR 已测、进程已探测或正式配置已改。命令与本轮验证见 [R3 卡](../../docs/ai/tasks/2026-12-03-normal-render-work-r3.md)。

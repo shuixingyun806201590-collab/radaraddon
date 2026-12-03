@@ -1,0 +1,32 @@
+{
+  "kind": "independent_tool_test_and_unchanged_motion_input_verification",
+  "base_commit": "c088a4948d2b110c7bb6b8157166c9f70d392167",
+  "test_command": "python tools/ai/test_farmesh_upload_compat.py",
+  "test_returncode": 0,
+  "test_count": 20,
+  "test_log": "upload-independent.log",
+  "incorrect_initial_invocation": {
+    "command": "python -m unittest -v tools.ai.test_farmesh_upload_compat",
+    "returncode": 1,
+    "reason": "Direct-script import contract; invoked as a package in error. No test was executed. Correct documented command then passed.",
+    "log": "upload-invocation-error.log"
+  },
+  "sha256": {
+    "tools/ai/apply_farmesh_upload_compat.py": "dabb6f20941c68f3cd9ad073bf04be0f5d81b2ffcf37e71188667cb55d71fc19",
+    "tools/ai/test_farmesh_upload_compat.py": "c7392482814261767e182d7f7eda5917407e7d26cbb7b5e6c37ae31c90a3aef7",
+    "docs/ai/evidence/weather-20261203/rain-if-upload-off-r7/immediatelyfast.json": "eb8ae0fff00594e22e0a873150352e9f5fa81f0b45dfab16e754f648d5e1cc22"
+  },
+  "actual_game_instance_modified": false,
+  "actual_game_or_target_gpu_tested": false,
+  "historical_motion_input": {
+    "new_run": false,
+    "sha256": "01455500fd0bd782487aca4fdba82054574e3b2a5207771a59925c5240b3e919",
+    "historical_check_count": 19232,
+    "all_three_source_hashes_unchanged": true,
+    "source_sha256": {
+      "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudMotion.java": "571243fb9742037c75f2e14b7d296028df47149b007eadffe482bb9a1d9da1b3",
+      "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CumulusRenderer.java": "1f54e7338c2ea3e906da3320aec7acb9b1fed6cdcefcd9890d4e062cdf48576a",
+      "src/main/java/com/yourname/radaraddon/weather/WeatherMotion.java": "30ff8620a121a62fc18aa65aa4f43afa143b396d00cf9e653dba68931df5f3c9"
+    }
+  }
+}
