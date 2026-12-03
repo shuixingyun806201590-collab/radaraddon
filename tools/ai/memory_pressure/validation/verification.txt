@@ -1,0 +1,65 @@
+fixture_status=PASS
+scope=isolated JDK 21 fixture; one explicit System.gc(); no game JVM; no heap or collector flags
+allocation_sample_weight_bytes_estimate=372522720
+allocation_samples_with_stack=405
+not_a_game_benchmark=true
+ZAllocationStall absence does not validate a stall path.
+event	jdk.ActiveSetting	360	OBSERVED
+event	jdk.DataLoss	0	NOT_OBSERVED
+event	jdk.ExecuteVMOperation	11	OBSERVED
+event	jdk.GCConfiguration	1	OBSERVED
+event	jdk.GCHeapConfiguration	1	OBSERVED
+event	jdk.GCHeapSummary	20	OBSERVED
+event	jdk.GCPhaseConcurrent	0	NOT_OBSERVED
+event	jdk.GCPhasePause	10	OBSERVED
+event	jdk.GarbageCollection	10	OBSERVED
+event	jdk.JVMInformation	0	NOT_OBSERVED
+event	jdk.ObjectAllocationInNewTLAB	0	NOT_OBSERVED
+event	jdk.ObjectAllocationOutsideTLAB	0	NOT_OBSERVED
+event	jdk.ObjectAllocationSample	405	OBSERVED
+event	jdk.OldObjectSample	0	NOT_OBSERVED
+event	jdk.SafepointBegin	12	OBSERVED
+event	jdk.SafepointCleanup	12	OBSERVED
+event	jdk.SafepointEnd	11	OBSERVED
+event	jdk.SafepointStateSynchronization	12	OBSERVED
+event	jdk.ThreadAllocationStatistics	72	OBSERVED
+event	jdk.ZAllocationStall	0	NOT_OBSERVED
+thread_counters	fixture-byte-allocator	[47197440, 98590208, 145787648, 197180416, 209766432]
+thread_counters	fixture-long-allocator	[24129024, 49307136, 74419680, 100187904, 104908864]
+effective_setting	jdk.ActiveSetting#enabled	true
+effective_setting	jdk.ActiveSetting#stackTrace	false
+effective_setting	jdk.ActiveSetting#threshold	0 ms
+effective_setting	jdk.DataLoss#enabled	true
+effective_setting	jdk.ExecuteVMOperation#enabled	true
+effective_setting	jdk.ExecuteVMOperation#threshold	0 ms
+effective_setting	jdk.GCConfiguration#enabled	true
+effective_setting	jdk.GCConfiguration#period	beginChunk
+effective_setting	jdk.GCHeapConfiguration#enabled	true
+effective_setting	jdk.GCHeapConfiguration#period	beginChunk
+effective_setting	jdk.GCHeapSummary#enabled	true
+effective_setting	jdk.GCPhaseConcurrent#enabled	true
+effective_setting	jdk.GCPhaseConcurrent#threshold	0 ms
+effective_setting	jdk.GCPhasePause#enabled	true
+effective_setting	jdk.GCPhasePause#threshold	0 ms
+effective_setting	jdk.GarbageCollection#enabled	true
+effective_setting	jdk.GarbageCollection#threshold	0 ms
+effective_setting	jdk.JVMInformation#enabled	false
+effective_setting	jdk.ObjectAllocationInNewTLAB#enabled	false
+effective_setting	jdk.ObjectAllocationOutsideTLAB#enabled	false
+effective_setting	jdk.ObjectAllocationSample#enabled	true
+effective_setting	jdk.ObjectAllocationSample#stackTrace	true
+effective_setting	jdk.ObjectAllocationSample#throttle	100/s
+effective_setting	jdk.OldObjectSample#enabled	false
+effective_setting	jdk.SafepointBegin#enabled	true
+effective_setting	jdk.SafepointBegin#threshold	0 ms
+effective_setting	jdk.SafepointCleanup#enabled	true
+effective_setting	jdk.SafepointCleanup#threshold	0 ms
+effective_setting	jdk.SafepointEnd#enabled	true
+effective_setting	jdk.SafepointEnd#threshold	0 ms
+effective_setting	jdk.SafepointStateSynchronization#enabled	true
+effective_setting	jdk.SafepointStateSynchronization#threshold	0 ms
+effective_setting	jdk.ThreadAllocationStatistics#enabled	true
+effective_setting	jdk.ThreadAllocationStatistics#period	1 s
+effective_setting	jdk.ZAllocationStall#enabled	true
+effective_setting	jdk.ZAllocationStall#stackTrace	true
+effective_setting	jdk.ZAllocationStall#threshold	0 ms

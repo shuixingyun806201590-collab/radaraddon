@@ -1,0 +1,5 @@
+sample_weight_bytes_estimate	sample_events	truncated_stack_events	thread
+208652016	216	0	java:26 fixture-byte-allocator
+104712096	187	0	java:27 fixture-long-allocator
+59124736	1	0	java:1 main
+33872	1	0	java:24 JFR Periodic Tasks

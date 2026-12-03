@@ -1,0 +1,22 @@
+{
+  "reference": "JDK21 official jfr print --json, independently parsed with Python",
+  "event_count_exported_by_reference": 565,
+  "allocation_samples": 405,
+  "sample_weight_bytes_estimate": 372522720,
+  "checks": {
+    "allocations-by-thread.tsv": true,
+    "allocations-by-type.tsv": true,
+    "stack_weight_total": true,
+    "all_thread_counter_deltas": true,
+    "vm_operation_safe_ids_have_begin": true,
+    "window_allocation_sample_count_and_weight": true,
+    "missing_allocation_events_are_NA_not_zero": true
+  },
+  "fixture_is_game_benchmark": false,
+  "window": {
+    "from_epoch_ms": "1796297888200",
+    "to_epoch_ms": "1796297889700",
+    "sample_events": 140,
+    "sample_weight_bytes_estimate": 111119728
+  }
+}

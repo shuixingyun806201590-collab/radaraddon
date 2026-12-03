@@ -1,0 +1,119 @@
+{
+  "review_pass": true,
+  "reviewer": "r4_alloc_audit (production implementer reviewing independently authored tests, not an independent review of its own production patch)",
+  "review_scope": "Probe source + source provenance + frozen run results; no additional benchmark rerun",
+  "test_source_sha256": {
+    "ColourProbe.java": "c7e9c6b5fd77055827f3afd1ca5016de2db228f10fa15588b02c0a54e82af7bf",
+    "run.py": "263456bbdd9bfccb076e979eb5e07a1399b0c21d6f4af640fc04a0f28132dd5c",
+    "boundary_stubs.py": "c97f43d036edf95c3a63fc4ae0f3da0c72e72cbd0d2c6bd9eff269e33c0044b1"
+  },
+  "report_sha256": "f599d34a98bc36ea480f6daf8ae1e8e0ad3af1a53059bc86a6745ac33b9f528c",
+  "rawlog_sha256": "310bebd32675afce7944db0a27445e33ff62f3a89709444c5e5abf899c256482",
+  "source_verification": "probe-source-verification.json",
+  "full_output_bytes": 3468936,
+  "full_output_sha256": "f1b3a246ff59d3d71c51148aaf970f3cc961a1d45e3ed2203bf111dd78d9904b",
+  "functional": {
+    "baseline": {
+      "kind": "functional",
+      "serial_cases": 352,
+      "thread_calls": 288,
+      "pixel_comparisons": 2056192,
+      "retained_output_checks": 640,
+      "exception_recoveries": 12,
+      "depth_cases": 82,
+      "checks": 2240
+    },
+    "candidate": {
+      "kind": "functional",
+      "serial_cases": 352,
+      "thread_calls": 288,
+      "pixel_comparisons": 2056192,
+      "retained_output_checks": 640,
+      "exception_recoveries": 12,
+      "depth_cases": 82,
+      "checks": 7516
+    }
+  },
+  "independent_raw_row_reconstruction": true,
+  "benchmark_checksums_match": true,
+  "allocation": [
+    {
+      "profile": "land",
+      "baseline_bytes_per_call": 51168.0,
+      "candidate_bytes_per_call": 25504.0,
+      "actual_saving": 25664.0,
+      "baseline_ns_median": 732396.8262,
+      "candidate_ns_median": 753502.2676,
+      "baseline_bytes_per_call_range": [
+        51168.0,
+        51168.625
+      ],
+      "candidate_bytes_per_call_range": [
+        25504.0,
+        25504.625
+      ]
+    },
+    {
+      "profile": "known_water",
+      "baseline_bytes_per_call": 51248.0,
+      "candidate_bytes_per_call": 25584.0,
+      "actual_saving": 25664.0,
+      "baseline_ns_median": 576959.21875,
+      "candidate_ns_median": 531565.3379,
+      "baseline_bytes_per_call_range": [
+        51248.0,
+        51248.0
+      ],
+      "candidate_bytes_per_call_range": [
+        25584.0,
+        25584.0
+      ]
+    },
+    {
+      "profile": "unknown_water",
+      "baseline_bytes_per_call": 51200.0,
+      "candidate_bytes_per_call": 25536.0,
+      "actual_saving": 25664.0,
+      "baseline_ns_median": 4297025.802750001,
+      "candidate_ns_median": 4334284.0547,
+      "baseline_bytes_per_call_range": [
+        51200.0,
+        51200.0
+      ],
+      "candidate_bytes_per_call_range": [
+        25536.0,
+        25536.0
+      ]
+    },
+    {
+      "profile": "coarse_art",
+      "baseline_bytes_per_call": 51424.0,
+      "candidate_bytes_per_call": 25760.0,
+      "actual_saving": 25664.0,
+      "baseline_ns_median": 3502609.20115,
+      "candidate_ns_median": 3551654.9277,
+      "baseline_bytes_per_call_range": [
+        51424.0,
+        51424.0
+      ],
+      "candidate_bytes_per_call_range": [
+        25760.0,
+        25760.0
+      ]
+    }
+  ],
+  "limitations": [
+    "Full Forge/reobfuscated build",
+    "GPU texture upload or rendering",
+    "Player replay/FPS",
+    "Global heap retention diagnosis",
+    "Java 17 API surface verification (--release 17 unavailable in the executor JDK)"
+  ],
+  "findings_closed": [
+    "Concurrent checks counter now AtomicLong",
+    "Bounded concurrency barriers",
+    "Clean generated classes and verify major 61",
+    "Completed measurement rows retained in failed report"
+  ],
+  "conclusion": "Frozen probe is suitable to validate equal colour results and reduced warm CPU heap allocation for its synthetic fixtures. No live FPS, 1% low, ZGC stall, global heap retainer, full Forge build, GPU or deployment claim follows."
+}

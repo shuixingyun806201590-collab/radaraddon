@@ -1,0 +1,953 @@
+{
+  "kind": "read_only_retest_trace_cross_check",
+  "repository": "shuixingyun806201590-collab/radaraddon",
+  "branch": "verify/render-integrated-20261203",
+  "evidence_commit": "24d316be202c06217e532e66437f297ad5e6adc8",
+  "tested_production_commit": "e52c57610489900b770c9147ffafee49d3c2769d",
+  "report_path": "docs/ai/tasks/2026-12-03-render-integrated-retest.md",
+  "formal_game_modified": false,
+  "jfr_type": "jdk.ZAllocationStall",
+  "jvm": {
+    "version": "Microsoft OpenJDK 21.0.7+6-LTS",
+    "heap_mib": 10547,
+    "collector": "generational ZGC",
+    "flags_confirmed_by_route_assertions": [
+      "-XX:+UseZGC",
+      "-XX:+ZGenerational",
+      "-Xmx10547m"
+    ],
+    "full_jvm_txt_remote": false,
+    "xms_and_ergonomic_gc_threads": "not established from the archived files"
+  },
+  "frames": [
+    {
+      "run": "candidate-original",
+      "row": 11047,
+      "phase": 7,
+      "ms": 85.9591,
+      "segments": {
+        "pre": 6.4382,
+        "render": 76.2314,
+        "post": 3.0259,
+        "terrain": 59.8161,
+        "limit": 0.0027
+      },
+      "utcBegin": 1796295116523,
+      "utcEnd": 1796295116609,
+      "events": [
+        {
+          "kind": "jdk.ZAllocationStall",
+          "thread": "Server thread",
+          "start_epoch_millis": 1796295116583,
+          "duration_ms": 6.4056,
+          "stack": [
+            "  org.valkyrienskies.physics_api.voxel.updates.DenseVoxelShapeUpdate.<init>",
+            "  org.valkyrienskies.core.impl.shadow.zX.<init>",
+            "  org.valkyrienskies.core.impl.program.VSCoreImpl.newDenseTerrainUpdateBuilder",
+            "  org.valkyrienskies.core.impl.program.VSCoreClientImpl.newDenseTerrainUpdateBuilder",
+            "  com.yourname.radaraddon.vs2.VsDenseTerrainFast.build",
+            "  org.valkyrienskies.mod.common.VSGameUtilsKt.handler$gba000$radaraddon$denseFast",
+            "  org.valkyrienskies.mod.common.VSGameUtilsKt.toDenseVoxelUpdate",
+            "  net.minecraft.server.level.ServerLevel.vs$loadChunk",
+            "  net.minecraft.server.level.ServerLevel.handler$cmc000$postTick",
+            "  net.minecraft.server.level.ServerLevel.m_8793_",
+            "  net.minecraft.server.MinecraftServer.m_5703_",
+            "  net.minecraft.server.MinecraftServer.m_5705_"
+          ],
+          "end_epoch_millis_approx": 1796295116589.4055
+        },
+        {
+          "kind": "jdk.GCPhasePause",
+          "thread": "null",
+          "start_epoch_millis": 1796295116585,
+          "duration_ms": 0.0254,
+          "stack": [],
+          "end_epoch_millis_approx": 1796295116585.0254
+        },
+        {
+          "kind": "jdk.GCPhasePause",
+          "thread": "null",
+          "start_epoch_millis": 1796295116598,
+          "duration_ms": 0.0179,
+          "stack": [],
+          "end_epoch_millis_approx": 1796295116598.0178
+        },
+        {
+          "kind": "jdk.ZAllocationStall",
+          "thread": "Render thread",
+          "start_epoch_millis": 1796295116534,
+          "duration_ms": 55.5734,
+          "stack": [
+            "  com.seibel.distanthorizons.core.util.math.Mat4f.copy",
+            "  com.seibel.distanthorizons.core.util.math.Mat4f.copy",
+            "  com.seibel.distanthorizons.api.methods.events.sharedParameterObjects.DhApiRenderParam.<init>",
+            "  com.seibel.distanthorizons.api.methods.events.sharedParameterObjects.DhApiRenderParam.copy",
+            "  com.seibel.distanthorizons.api.methods.events.sharedParameterObjects.DhApiRenderParam.copy",
+            "  com.seibel.distanthorizons.coreapi.DependencyInjection.ApiEventInjector.fireAllEvents",
+            "  com.seibel.distanthorizons.core.render.renderer.LodRenderer.renderLodPass",
+            "  com.seibel.distanthorizons.core.render.renderer.LodRenderer.render",
+            "  com.seibel.distanthorizons.core.api.internal.ClientApi.renderLodLayer",
+            "  com.seibel.distanthorizons.core.api.internal.ClientApi.renderLods",
+            "  net.minecraft.client.renderer.LevelRenderer.handler$fef000$renderChunkLayer",
+            "  net.minecraft.client.renderer.LevelRenderer.m_172993_"
+          ],
+          "end_epoch_millis_approx": 1796295116589.5735
+        },
+        {
+          "kind": "jdk.ExecutionSample",
+          "thread": "Render thread",
+          "start_epoch_millis": 1796295116529,
+          "duration_ms": 0.0,
+          "stack": [
+            "  java.math.BigInteger.add",
+            "  java.math.BigInteger.add",
+            "  java.math.BigDecimal.add",
+            "  java.math.BigDecimal.add",
+            "  me.lucko.spark.common.util.RollingAverage.add",
+            "  me.lucko.spark.common.monitor.tick.SparkTickStatistics.onTick",
+            "  me.lucko.spark.common.tick.AbstractTickReporter.onTick",
+            "  me.lucko.spark.common.tick.SimpleTickReporter.onEnd",
+            "  me.lucko.spark.forge.ForgeTickReporter.onTick",
+            "  me.lucko.spark.forge.__ForgeTickReporter_onTick_TickEvent.invoke",
+            "  net.minecraftforge.eventbus.ASMEventHandler.invoke",
+            "  net.minecraftforge.eventbus.EventBus$$Lambda+0x0000000080f66320.320283845.invoke"
+          ],
+          "end_epoch_millis_approx": 1796295116529.0
+        },
+        {
+          "kind": "jdk.ExecutionSample",
+          "thread": "Server thread",
+          "start_epoch_millis": 1796295116530,
+          "duration_ms": 0.0,
+          "stack": [
+            "  it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap.find",
+            "  it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap.put",
+            "  com.yourname.radaraddon.vs2.VsTerrainAhead.ask",
+            "  com.yourname.radaraddon.vs2.VsTerrainAhead.onLevelTick",
+            "  com.yourname.radaraddon.vs2.__VsTerrainAhead_onLevelTick_LevelTickEvent.invoke",
+            "  net.minecraftforge.eventbus.ASMEventHandler.invoke",
+            "  net.minecraftforge.eventbus.EventBus$$Lambda+0x0000000080f66320.320283845.invoke",
+            "  net.minecraftforge.eventbus.EventBus.post",
+            "  net.minecraftforge.eventbus.EventBus.post",
+            "  net.minecraftforge.event.ForgeEventFactory.onPostLevelTick",
+            "  net.minecraft.server.MinecraftServer.m_5703_",
+            "  net.minecraft.server.MinecraftServer.m_5705_",
+            ""
+          ],
+          "end_epoch_millis_approx": 1796295116530.0
+        }
+      ],
+      "nearby_gc": [
+        {
+          "line": 653,
+          "text": "[2026-12-03T10:51:56.121+0000][338.924s][info][gc] GC(220) Minor Collection (Allocation Rate)"
+        },
+        {
+          "line": 654,
+          "text": "[2026-12-03T10:51:56.299+0000][339.103s][info][gc] GC(220) Minor Collection (Allocation Rate) 10316M(98%)->10188M(97%) 0.179s"
+        },
+        {
+          "line": 655,
+          "text": "[2026-12-03T10:51:56.417+0000][339.220s][info][gc] GC(221) Minor Collection (Allocation Rate)"
+        },
+        {
+          "line": 656,
+          "text": "[2026-12-03T10:51:56.590+0000][339.393s][info][gc] Allocation Stall (minecraft_overworld - Light) 20.800ms"
+        },
+        {
+          "line": 657,
+          "text": "[2026-12-03T10:51:56.590+0000][339.393s][info][gc] Allocation Stall (DH-World Gen Thread[3]) 7.802ms"
+        },
+        {
+          "line": 658,
+          "text": "[2026-12-03T10:51:56.590+0000][339.393s][info][gc] Allocation Stall (DH-World Gen Thread[0]) 25.218ms"
+        },
+        {
+          "line": 659,
+          "text": "[2026-12-03T10:51:56.590+0000][339.393s][info][gc] Allocation Stall (Server thread) 7.070ms"
+        },
+        {
+          "line": 660,
+          "text": "[2026-12-03T10:51:56.590+0000][339.393s][info][gc] Allocation Stall (C2ME worker #4) 57.260ms"
+        },
+        {
+          "line": 661,
+          "text": "[2026-12-03T10:51:56.590+0000][339.393s][info][gc] Allocation Stall (DefaultDispatcher-worker-12) 31.061ms"
+        },
+        {
+          "line": 662,
+          "text": "[2026-12-03T10:51:56.590+0000][339.393s][info][gc] Allocation Stall (C2ME worker #3) 54.332ms"
+        },
+        {
+          "line": 663,
+          "text": "[2026-12-03T10:51:56.590+0000][339.393s][info][gc] Allocation Stall (Render thread) 56.199ms"
+        },
+        {
+          "line": 664,
+          "text": "[2026-12-03T10:51:56.590+0000][339.393s][info][gc] Allocation Stall (C2ME Storage #1) 32.884ms"
+        },
+        {
+          "line": 665,
+          "text": "[2026-12-03T10:51:56.590+0000][339.393s][info][gc] Allocation Stall (DH-World Gen Thread[1]) 36.502ms"
+        },
+        {
+          "line": 666,
+          "text": "[2026-12-03T10:51:56.590+0000][339.393s][info][gc] Allocation Stall (radaraddon-gps-seed) 20.563ms"
+        },
+        {
+          "line": 667,
+          "text": "[2026-12-03T10:51:56.590+0000][339.393s][info][gc] Allocation Stall (C2ME worker #2) 32.601ms"
+        },
+        {
+          "line": 668,
+          "text": "[2026-12-03T10:51:56.590+0000][339.393s][info][gc] Allocation Stall (C2ME worker #1) 35.291ms"
+        },
+        {
+          "line": 669,
+          "text": "[2026-12-03T10:51:56.590+0000][339.393s][info][gc] Allocation Stall (DH-Update Propagator Thread[3]) 15.072ms"
+        },
+        {
+          "line": 670,
+          "text": "[2026-12-03T10:51:56.600+0000][339.403s][info][gc] Relocation Stall (C2ME Storage #2) 1.404ms"
+        },
+        {
+          "line": 671,
+          "text": "[2026-12-03T10:51:56.600+0000][339.403s][info][gc] Relocation Stall (C2ME worker #3) 1.610ms"
+        },
+        {
+          "line": 672,
+          "text": "[2026-12-03T10:51:56.601+0000][339.404s][info][gc] Relocation Stall (C2ME Storage #3) 2.764ms"
+        },
+        {
+          "line": 673,
+          "text": "[2026-12-03T10:51:56.603+0000][339.406s][info][gc] Relocation Stall (C2ME worker #3) 2.141ms"
+        },
+        {
+          "line": 674,
+          "text": "[2026-12-03T10:51:56.603+0000][339.406s][info][gc] Relocation Stall (c2me_sched) 2.684ms"
+        },
+        {
+          "line": 675,
+          "text": "[2026-12-03T10:51:56.603+0000][339.406s][info][gc] Relocation Stall (C2ME worker #5) 4.082ms"
+        },
+        {
+          "line": 676,
+          "text": "[2026-12-03T10:51:56.630+0000][339.433s][info][gc] GC(221) Minor Collection (Allocation Rate) 10342M(98%)->10292M(98%) 0.213s"
+        },
+        {
+          "line": 677,
+          "text": "[2026-12-03T10:51:56.714+0000][339.517s][info][gc] GC(222) Minor Collection (Allocation Rate)"
+        },
+        {
+          "line": 678,
+          "text": "[2026-12-03T10:51:57.056+0000][339.859s][info][gc] Allocation Stall (DH-LOD Builder Thread[2]) 59.031ms"
+        },
+        {
+          "line": 679,
+          "text": "[2026-12-03T10:51:57.056+0000][339.859s][info][gc] Allocation Stall (DH-World Gen Thread[1]) 18.235ms"
+        },
+        {
+          "line": 680,
+          "text": "[2026-12-03T10:51:57.056+0000][339.859s][info][gc] Allocation Stall (C2ME worker #5) 53.081ms"
+        },
+        {
+          "line": 681,
+          "text": "[2026-12-03T10:51:57.056+0000][339.859s][info][gc] Allocation Stall (DH-World Gen Thread[0]) 21.525ms"
+        },
+        {
+          "line": 682,
+          "text": "[2026-12-03T10:51:57.056+0000][339.859s][info][gc] Allocation Stall (Render thread) 52.432ms"
+        },
+        {
+          "line": 683,
+          "text": "[2026-12-03T10:51:57.056+0000][339.859s][info][gc] Allocation Stall (Server thread) 38.558ms"
+        },
+        {
+          "line": 684,
+          "text": "[2026-12-03T10:51:57.056+0000][339.859s][info][gc] Allocation Stall (C2ME worker #4) 72.171ms"
+        },
+        {
+          "line": 685,
+          "text": "[2026-12-03T10:51:57.056+0000][339.859s][info][gc] Allocation Stall (C2ME worker #1) 69.962ms"
+        },
+        {
+          "line": 686,
+          "text": "[2026-12-03T10:51:57.056+0000][339.859s][info][gc] Allocation Stall (DH-World Gen Thread[3]) 66.346ms"
+        },
+        {
+          "line": 687,
+          "text": "[2026-12-03T10:51:57.056+0000][339.859s][info][gc] Allocation Stall (C2ME worker #3) 59.133ms"
+        },
+        {
+          "line": 688,
+          "text": "[2026-12-03T10:51:57.056+0000][339.859s][info][gc] Allocation Stall (C2ME worker #2) 66.588ms"
+        },
+        {
+          "line": 689,
+          "text": "[2026-12-03T10:51:57.103+0000][339.906s][info][gc] GC(222) Minor Collection (Allocation Rate) 10342M(98%)->10134M(96%) 0.389s"
+        },
+        {
+          "line": 690,
+          "text": "[2026-12-03T10:51:57.171+0000][339.974s][info][gc] GC(223) Minor Collection (Allocation Rate)"
+        },
+        {
+          "line": 691,
+          "text": "[2026-12-03T10:51:57.434+0000][340.237s][info][gc] GC(223) Minor Collection (Allocation Rate) 10304M(98%)->9100M(86%) 0.263s"
+        },
+        {
+          "line": 692,
+          "text": "[2026-12-03T10:51:57.463+0000][340.266s][info][gc] GC(157) Major Collection (Allocation Rate) 9284M(88%)->9112M(86%) 36.179s"
+        },
+        {
+          "line": 693,
+          "text": "[2026-12-03T10:51:57.579+0000][340.382s][info][gc] GC(224) Major Collection (Allocation Rate)"
+        },
+        {
+          "line": 694,
+          "text": "[2026-12-03T10:51:57.825+0000][340.628s][info][gc] GC(225) Minor Collection (Allocation Rate)"
+        }
+      ],
+      "nearby_safepoints": [
+        {
+          "line": 1067,
+          "text": "[2026-12-03T10:51:56.122+0000][338.925s][info][safepoint] Safepoint \"ZMarkStartYoung\", Time since last: 225576800 ns, Reaching safepoint: 573700 ns, Cleanup: 11000 ns, At safepoint: 110900 ns, Total: 695600 ns"
+        },
+        {
+          "line": 1068,
+          "text": "[2026-12-03T10:51:56.257+0000][339.060s][info][safepoint] Safepoint \"ZMarkEndYoung\", Time since last: 134826600 ns, Reaching safepoint: 95600 ns, Cleanup: 7200 ns, At safepoint: 80200 ns, Total: 183000 ns"
+        },
+        {
+          "line": 1069,
+          "text": "[2026-12-03T10:51:56.258+0000][339.061s][info][safepoint] Safepoint \"ZMarkEndYoung\", Time since last: 1223100 ns, Reaching safepoint: 85900 ns, Cleanup: 8800 ns, At safepoint: 106800 ns, Total: 201500 ns"
+        },
+        {
+          "line": 1070,
+          "text": "[2026-12-03T10:51:56.275+0000][339.078s][info][safepoint] Safepoint \"ZRelocateStartYoung\", Time since last: 16750600 ns, Reaching safepoint: 86200 ns, Cleanup: 12900 ns, At safepoint: 60800 ns, Total: 159900 ns"
+        },
+        {
+          "line": 1071,
+          "text": "[2026-12-03T10:51:56.417+0000][339.220s][info][safepoint] Safepoint \"ZMarkStartYoung\", Time since last: 141652500 ns, Reaching safepoint: 122900 ns, Cleanup: 25500 ns, At safepoint: 125300 ns, Total: 273700 ns"
+        },
+        {
+          "line": 1072,
+          "text": "[2026-12-03T10:51:56.585+0000][339.388s][info][safepoint] Safepoint \"ZMarkEndYoung\", Time since last: 166752800 ns, Reaching safepoint: 986400 ns, Cleanup: 22900 ns, At safepoint: 93600 ns, Total: 1102900 ns"
+        },
+        {
+          "line": 1073,
+          "text": "[2026-12-03T10:51:56.598+0000][339.401s][info][safepoint] Safepoint \"ZRelocateStartYoung\", Time since last: 11537800 ns, Reaching safepoint: 1699400 ns, Cleanup: 7600 ns, At safepoint: 186800 ns, Total: 1893800 ns"
+        },
+        {
+          "line": 1074,
+          "text": "[2026-12-03T10:51:56.714+0000][339.517s][info][safepoint] Safepoint \"ZMarkStartYoung\", Time since last: 115529700 ns, Reaching safepoint: 152600 ns, Cleanup: 9900 ns, At safepoint: 103600 ns, Total: 266100 ns"
+        },
+        {
+          "line": 1075,
+          "text": "[2026-12-03T10:51:56.785+0000][339.589s][info][safepoint] Safepoint \"ZMarkEndOld\", Time since last: 14235900 ns, Reaching safepoint: 57457100 ns, Cleanup: 7100 ns, At safepoint: 135500 ns, Total: 57599700 ns"
+        },
+        {
+          "line": 1076,
+          "text": "[2026-12-03T10:51:56.787+0000][339.591s][info][safepoint] Safepoint \"ZMarkEndOld\", Time since last: 1376700 ns, Reaching safepoint: 73900 ns, Cleanup: 3700 ns, At safepoint: 115800 ns, Total: 193400 ns"
+        },
+        {
+          "line": 1077,
+          "text": "[2026-12-03T10:51:57.053+0000][339.856s][info][safepoint] Safepoint \"ZMarkEndYoung\", Time since last: 112167800 ns, Reaching safepoint: 153201600 ns, Cleanup: 85700 ns, At safepoint: 28100 ns, Total: 153315400 ns"
+        },
+        {
+          "line": 1078,
+          "text": "[2026-12-03T10:51:57.065+0000][339.868s][info][safepoint] Safepoint \"ZRelocateStartYoung\", Time since last: 9937900 ns, Reaching safepoint: 1697300 ns, Cleanup: 3700 ns, At safepoint: 35900 ns, Total: 1736900 ns"
+        },
+        {
+          "line": 1079,
+          "text": "[2026-12-03T10:51:57.085+0000][339.888s][info][safepoint] Safepoint \"CleanClassLoaderDataMetaspaces\", Time since last: 739700 ns, Reaching safepoint: 2327100 ns, Cleanup: 1654000 ns, At safepoint: 15651000 ns, Total: 19632100 ns"
+        },
+        {
+          "line": 1080,
+          "text": "[2026-12-03T10:51:57.171+0000][339.974s][info][safepoint] Safepoint \"ZRelocateStartOld\", Time since last: 85640900 ns, Reaching safepoint: 49700 ns, Cleanup: 6100 ns, At safepoint: 83500 ns, Total: 139300 ns"
+        },
+        {
+          "line": 1081,
+          "text": "[2026-12-03T10:51:57.171+0000][339.974s][info][safepoint] Safepoint \"ZMarkStartYoung\", Time since last: 253200 ns, Reaching safepoint: 150600 ns, Cleanup: 4400 ns, At safepoint: 57300 ns, Total: 212300 ns"
+        },
+        {
+          "line": 1082,
+          "text": "[2026-12-03T10:51:57.363+0000][340.166s][info][safepoint] Safepoint \"ZMarkEndYoung\", Time since last: 191631900 ns, Reaching safepoint: 156300 ns, Cleanup: 6500 ns, At safepoint: 71000 ns, Total: 233800 ns"
+        },
+        {
+          "line": 1083,
+          "text": "[2026-12-03T10:51:57.397+0000][340.200s][info][safepoint] Safepoint \"ZRelocateStartYoung\", Time since last: 33040800 ns, Reaching safepoint: 593400 ns, Cleanup: 9000 ns, At safepoint: 62400 ns, Total: 664800 ns"
+        },
+        {
+          "line": 1084,
+          "text": "[2026-12-03T10:51:57.579+0000][340.382s][info][safepoint] Safepoint \"ZMarkStartYoungAndOld\", Time since last: 182168800 ns, Reaching safepoint: 56000 ns, Cleanup: 6100 ns, At safepoint: 70300 ns, Total: 132400 ns"
+        },
+        {
+          "line": 1085,
+          "text": "[2026-12-03T10:51:57.682+0000][340.486s][info][safepoint] Safepoint \"ZMarkEndYoung\", Time since last: 103311500 ns, Reaching safepoint: 40200 ns, Cleanup: 11000 ns, At safepoint: 63900 ns, Total: 115100 ns"
+        },
+        {
+          "line": 1086,
+          "text": "[2026-12-03T10:51:57.692+0000][340.495s][info][safepoint] Safepoint \"ZRelocateStartYoung\", Time since last: 9493600 ns, Reaching safepoint: 59200 ns, Cleanup: 8000 ns, At safepoint: 63800 ns, Total: 131000 ns"
+        },
+        {
+          "line": 1087,
+          "text": "[2026-12-03T10:51:57.825+0000][340.628s][info][safepoint] Safepoint \"ZMarkStartYoung\", Time since last: 132417600 ns, Reaching safepoint: 153300 ns, Cleanup: 16700 ns, At safepoint: 80100 ns, Total: 250100 ns"
+        }
+      ],
+      "render_event_count": 2,
+      "jfr_export_stack_limit": 12
+    },
+    {
+      "run": "candidate-original",
+      "row": 11074,
+      "phase": 7,
+      "ms": 62.4433,
+      "segments": {
+        "pre": 0.1393,
+        "render": 61.0903,
+        "post": 0.9088,
+        "terrain": 0.7212,
+        "limit": 0.0012
+      },
+      "utcBegin": 1796295117002,
+      "utcEnd": 1796295117065,
+      "events": [
+        {
+          "kind": "jdk.ZAllocationStall",
+          "thread": "Server thread",
+          "start_epoch_millis": 1796295117017,
+          "duration_ms": 38.5045,
+          "stack": [
+            "  it.unimi.dsi.fastutil.objects.Object2ObjectArrayMap.<init>",
+            "  net.minecraft.world.entity.Entity.mddccb59$lambda$afterFluidStateUpdate$2$2",
+            "  net.minecraft.world.entity.Entity$$Lambda+0x0000000084270c98.781807181.accept",
+            "  org.valkyrienskies.mod.common.VSGameUtilsKt.transformFromWorldToNearbyShipsAndWorld",
+            "  net.minecraft.world.entity.Entity.handler$cpp000$afterFluidStateUpdate",
+            "  net.minecraft.world.entity.Entity.updateFluidHeightAndDoFluidPushing$mixinextras$wrapped$613",
+            "  net.minecraft.world.entity.Entity.mixinextras$bridge$updateFluidHeightAndDoFluidPushing$mixinextras$wrapped$613$614",
+            "  net.minecraft.world.entity.Entity$$Lambda+0x0000000084270a80.1176861857.call",
+            "  net.minecraft.world.entity.Entity.wrapMethod$eof000$onUpdateFluidHeightAndDoFluidPushing",
+            "  net.minecraft.world.entity.Entity.updateFluidHeightAndDoFluidPushing",
+            "  net.minecraft.world.entity.Entity.m_204031_",
+            "  net.minecraft.world.entity.Entity.lambda$updateInWaterStateAndDoWaterCurrentPushing$8"
+          ],
+          "end_epoch_millis_approx": 1796295117055.5044
+        },
+        {
+          "kind": "jdk.GCPhasePause",
+          "thread": "null",
+          "start_epoch_millis": 1796295117053,
+          "duration_ms": 0.0224,
+          "stack": [],
+          "end_epoch_millis_approx": 1796295117053.0225
+        },
+        {
+          "kind": "jdk.GCPhasePause",
+          "thread": "null",
+          "start_epoch_millis": 1796295117065,
+          "duration_ms": 0.0132,
+          "stack": [],
+          "end_epoch_millis_approx": 1796295117065.0132
+        },
+        {
+          "kind": "jdk.ZAllocationStall",
+          "thread": "Render thread",
+          "start_epoch_millis": 1796295117003,
+          "duration_ms": 52.381,
+          "stack": [
+            "  org.valkyrienskies.core.impl.game.ships.QueryableShipDataImpl.getIntersecting",
+            "  org.valkyrienskies.mod.common.VSGameUtilsKt.transformToNearbyShipsAndWorld",
+            "  net.minecraft.client.Camera.wrapOperation$cne000$getFluidInCamera",
+            "  net.minecraft.client.Camera.m_167685_$mixinextras$wrapped$49",
+            "  net.minecraft.client.Camera.mixinextras$bridge$m_167685_$mixinextras$wrapped$49$50",
+            "  net.minecraft.client.Camera$$Lambda+0x00000000846da580.1591288032.call",
+            "  net.minecraft.client.Camera.wrapMethod$fbp000$inclFakeAirPocket",
+            "  net.minecraft.client.Camera.m_167685_",
+            "  net.minecraft.client.renderer.LevelRenderer.m_202423_",
+            "  net.minecraft.client.renderer.LevelRenderer.m_109599_",
+            "  net.minecraft.client.renderer.GameRenderer.m_109089_",
+            "  net.minecraft.client.renderer.GameRenderer.m_109093_",
+            ""
+          ],
+          "end_epoch_millis_approx": 1796295117055.381
+        }
+      ],
+      "nearby_gc": [
+        {
+          "line": 653,
+          "text": "[2026-12-03T10:51:56.121+0000][338.924s][info][gc] GC(220) Minor Collection (Allocation Rate)"
+        },
+        {
+          "line": 654,
+          "text": "[2026-12-03T10:51:56.299+0000][339.103s][info][gc] GC(220) Minor Collection (Allocation Rate) 10316M(98%)->10188M(97%) 0.179s"
+        },
+        {
+          "line": 655,
+          "text": "[2026-12-03T10:51:56.417+0000][339.220s][info][gc] GC(221) Minor Collection (Allocation Rate)"
+        },
+        {
+          "line": 656,
+          "text": "[2026-12-03T10:51:56.590+0000][339.393s][info][gc] Allocation Stall (minecraft_overworld - Light) 20.800ms"
+        },
+        {
+          "line": 657,
+          "text": "[2026-12-03T10:51:56.590+0000][339.393s][info][gc] Allocation Stall (DH-World Gen Thread[3]) 7.802ms"
+        },
+        {
+          "line": 658,
+          "text": "[2026-12-03T10:51:56.590+0000][339.393s][info][gc] Allocation Stall (DH-World Gen Thread[0]) 25.218ms"
+        },
+        {
+          "line": 659,
+          "text": "[2026-12-03T10:51:56.590+0000][339.393s][info][gc] Allocation Stall (Server thread) 7.070ms"
+        },
+        {
+          "line": 660,
+          "text": "[2026-12-03T10:51:56.590+0000][339.393s][info][gc] Allocation Stall (C2ME worker #4) 57.260ms"
+        },
+        {
+          "line": 661,
+          "text": "[2026-12-03T10:51:56.590+0000][339.393s][info][gc] Allocation Stall (DefaultDispatcher-worker-12) 31.061ms"
+        },
+        {
+          "line": 662,
+          "text": "[2026-12-03T10:51:56.590+0000][339.393s][info][gc] Allocation Stall (C2ME worker #3) 54.332ms"
+        },
+        {
+          "line": 663,
+          "text": "[2026-12-03T10:51:56.590+0000][339.393s][info][gc] Allocation Stall (Render thread) 56.199ms"
+        },
+        {
+          "line": 664,
+          "text": "[2026-12-03T10:51:56.590+0000][339.393s][info][gc] Allocation Stall (C2ME Storage #1) 32.884ms"
+        },
+        {
+          "line": 665,
+          "text": "[2026-12-03T10:51:56.590+0000][339.393s][info][gc] Allocation Stall (DH-World Gen Thread[1]) 36.502ms"
+        },
+        {
+          "line": 666,
+          "text": "[2026-12-03T10:51:56.590+0000][339.393s][info][gc] Allocation Stall (radaraddon-gps-seed) 20.563ms"
+        },
+        {
+          "line": 667,
+          "text": "[2026-12-03T10:51:56.590+0000][339.393s][info][gc] Allocation Stall (C2ME worker #2) 32.601ms"
+        },
+        {
+          "line": 668,
+          "text": "[2026-12-03T10:51:56.590+0000][339.393s][info][gc] Allocation Stall (C2ME worker #1) 35.291ms"
+        },
+        {
+          "line": 669,
+          "text": "[2026-12-03T10:51:56.590+0000][339.393s][info][gc] Allocation Stall (DH-Update Propagator Thread[3]) 15.072ms"
+        },
+        {
+          "line": 670,
+          "text": "[2026-12-03T10:51:56.600+0000][339.403s][info][gc] Relocation Stall (C2ME Storage #2) 1.404ms"
+        },
+        {
+          "line": 671,
+          "text": "[2026-12-03T10:51:56.600+0000][339.403s][info][gc] Relocation Stall (C2ME worker #3) 1.610ms"
+        },
+        {
+          "line": 672,
+          "text": "[2026-12-03T10:51:56.601+0000][339.404s][info][gc] Relocation Stall (C2ME Storage #3) 2.764ms"
+        },
+        {
+          "line": 673,
+          "text": "[2026-12-03T10:51:56.603+0000][339.406s][info][gc] Relocation Stall (C2ME worker #3) 2.141ms"
+        },
+        {
+          "line": 674,
+          "text": "[2026-12-03T10:51:56.603+0000][339.406s][info][gc] Relocation Stall (c2me_sched) 2.684ms"
+        },
+        {
+          "line": 675,
+          "text": "[2026-12-03T10:51:56.603+0000][339.406s][info][gc] Relocation Stall (C2ME worker #5) 4.082ms"
+        },
+        {
+          "line": 676,
+          "text": "[2026-12-03T10:51:56.630+0000][339.433s][info][gc] GC(221) Minor Collection (Allocation Rate) 10342M(98%)->10292M(98%) 0.213s"
+        },
+        {
+          "line": 677,
+          "text": "[2026-12-03T10:51:56.714+0000][339.517s][info][gc] GC(222) Minor Collection (Allocation Rate)"
+        },
+        {
+          "line": 678,
+          "text": "[2026-12-03T10:51:57.056+0000][339.859s][info][gc] Allocation Stall (DH-LOD Builder Thread[2]) 59.031ms"
+        },
+        {
+          "line": 679,
+          "text": "[2026-12-03T10:51:57.056+0000][339.859s][info][gc] Allocation Stall (DH-World Gen Thread[1]) 18.235ms"
+        },
+        {
+          "line": 680,
+          "text": "[2026-12-03T10:51:57.056+0000][339.859s][info][gc] Allocation Stall (C2ME worker #5) 53.081ms"
+        },
+        {
+          "line": 681,
+          "text": "[2026-12-03T10:51:57.056+0000][339.859s][info][gc] Allocation Stall (DH-World Gen Thread[0]) 21.525ms"
+        },
+        {
+          "line": 682,
+          "text": "[2026-12-03T10:51:57.056+0000][339.859s][info][gc] Allocation Stall (Render thread) 52.432ms"
+        },
+        {
+          "line": 683,
+          "text": "[2026-12-03T10:51:57.056+0000][339.859s][info][gc] Allocation Stall (Server thread) 38.558ms"
+        },
+        {
+          "line": 684,
+          "text": "[2026-12-03T10:51:57.056+0000][339.859s][info][gc] Allocation Stall (C2ME worker #4) 72.171ms"
+        },
+        {
+          "line": 685,
+          "text": "[2026-12-03T10:51:57.056+0000][339.859s][info][gc] Allocation Stall (C2ME worker #1) 69.962ms"
+        },
+        {
+          "line": 686,
+          "text": "[2026-12-03T10:51:57.056+0000][339.859s][info][gc] Allocation Stall (DH-World Gen Thread[3]) 66.346ms"
+        },
+        {
+          "line": 687,
+          "text": "[2026-12-03T10:51:57.056+0000][339.859s][info][gc] Allocation Stall (C2ME worker #3) 59.133ms"
+        },
+        {
+          "line": 688,
+          "text": "[2026-12-03T10:51:57.056+0000][339.859s][info][gc] Allocation Stall (C2ME worker #2) 66.588ms"
+        },
+        {
+          "line": 689,
+          "text": "[2026-12-03T10:51:57.103+0000][339.906s][info][gc] GC(222) Minor Collection (Allocation Rate) 10342M(98%)->10134M(96%) 0.389s"
+        },
+        {
+          "line": 690,
+          "text": "[2026-12-03T10:51:57.171+0000][339.974s][info][gc] GC(223) Minor Collection (Allocation Rate)"
+        },
+        {
+          "line": 691,
+          "text": "[2026-12-03T10:51:57.434+0000][340.237s][info][gc] GC(223) Minor Collection (Allocation Rate) 10304M(98%)->9100M(86%) 0.263s"
+        },
+        {
+          "line": 692,
+          "text": "[2026-12-03T10:51:57.463+0000][340.266s][info][gc] GC(157) Major Collection (Allocation Rate) 9284M(88%)->9112M(86%) 36.179s"
+        },
+        {
+          "line": 693,
+          "text": "[2026-12-03T10:51:57.579+0000][340.382s][info][gc] GC(224) Major Collection (Allocation Rate)"
+        },
+        {
+          "line": 694,
+          "text": "[2026-12-03T10:51:57.825+0000][340.628s][info][gc] GC(225) Minor Collection (Allocation Rate)"
+        }
+      ],
+      "nearby_safepoints": [
+        {
+          "line": 1067,
+          "text": "[2026-12-03T10:51:56.122+0000][338.925s][info][safepoint] Safepoint \"ZMarkStartYoung\", Time since last: 225576800 ns, Reaching safepoint: 573700 ns, Cleanup: 11000 ns, At safepoint: 110900 ns, Total: 695600 ns"
+        },
+        {
+          "line": 1068,
+          "text": "[2026-12-03T10:51:56.257+0000][339.060s][info][safepoint] Safepoint \"ZMarkEndYoung\", Time since last: 134826600 ns, Reaching safepoint: 95600 ns, Cleanup: 7200 ns, At safepoint: 80200 ns, Total: 183000 ns"
+        },
+        {
+          "line": 1069,
+          "text": "[2026-12-03T10:51:56.258+0000][339.061s][info][safepoint] Safepoint \"ZMarkEndYoung\", Time since last: 1223100 ns, Reaching safepoint: 85900 ns, Cleanup: 8800 ns, At safepoint: 106800 ns, Total: 201500 ns"
+        },
+        {
+          "line": 1070,
+          "text": "[2026-12-03T10:51:56.275+0000][339.078s][info][safepoint] Safepoint \"ZRelocateStartYoung\", Time since last: 16750600 ns, Reaching safepoint: 86200 ns, Cleanup: 12900 ns, At safepoint: 60800 ns, Total: 159900 ns"
+        },
+        {
+          "line": 1071,
+          "text": "[2026-12-03T10:51:56.417+0000][339.220s][info][safepoint] Safepoint \"ZMarkStartYoung\", Time since last: 141652500 ns, Reaching safepoint: 122900 ns, Cleanup: 25500 ns, At safepoint: 125300 ns, Total: 273700 ns"
+        },
+        {
+          "line": 1072,
+          "text": "[2026-12-03T10:51:56.585+0000][339.388s][info][safepoint] Safepoint \"ZMarkEndYoung\", Time since last: 166752800 ns, Reaching safepoint: 986400 ns, Cleanup: 22900 ns, At safepoint: 93600 ns, Total: 1102900 ns"
+        },
+        {
+          "line": 1073,
+          "text": "[2026-12-03T10:51:56.598+0000][339.401s][info][safepoint] Safepoint \"ZRelocateStartYoung\", Time since last: 11537800 ns, Reaching safepoint: 1699400 ns, Cleanup: 7600 ns, At safepoint: 186800 ns, Total: 1893800 ns"
+        },
+        {
+          "line": 1074,
+          "text": "[2026-12-03T10:51:56.714+0000][339.517s][info][safepoint] Safepoint \"ZMarkStartYoung\", Time since last: 115529700 ns, Reaching safepoint: 152600 ns, Cleanup: 9900 ns, At safepoint: 103600 ns, Total: 266100 ns"
+        },
+        {
+          "line": 1075,
+          "text": "[2026-12-03T10:51:56.785+0000][339.589s][info][safepoint] Safepoint \"ZMarkEndOld\", Time since last: 14235900 ns, Reaching safepoint: 57457100 ns, Cleanup: 7100 ns, At safepoint: 135500 ns, Total: 57599700 ns"
+        },
+        {
+          "line": 1076,
+          "text": "[2026-12-03T10:51:56.787+0000][339.591s][info][safepoint] Safepoint \"ZMarkEndOld\", Time since last: 1376700 ns, Reaching safepoint: 73900 ns, Cleanup: 3700 ns, At safepoint: 115800 ns, Total: 193400 ns"
+        },
+        {
+          "line": 1077,
+          "text": "[2026-12-03T10:51:57.053+0000][339.856s][info][safepoint] Safepoint \"ZMarkEndYoung\", Time since last: 112167800 ns, Reaching safepoint: 153201600 ns, Cleanup: 85700 ns, At safepoint: 28100 ns, Total: 153315400 ns"
+        },
+        {
+          "line": 1078,
+          "text": "[2026-12-03T10:51:57.065+0000][339.868s][info][safepoint] Safepoint \"ZRelocateStartYoung\", Time since last: 9937900 ns, Reaching safepoint: 1697300 ns, Cleanup: 3700 ns, At safepoint: 35900 ns, Total: 1736900 ns"
+        },
+        {
+          "line": 1079,
+          "text": "[2026-12-03T10:51:57.085+0000][339.888s][info][safepoint] Safepoint \"CleanClassLoaderDataMetaspaces\", Time since last: 739700 ns, Reaching safepoint: 2327100 ns, Cleanup: 1654000 ns, At safepoint: 15651000 ns, Total: 19632100 ns"
+        },
+        {
+          "line": 1080,
+          "text": "[2026-12-03T10:51:57.171+0000][339.974s][info][safepoint] Safepoint \"ZRelocateStartOld\", Time since last: 85640900 ns, Reaching safepoint: 49700 ns, Cleanup: 6100 ns, At safepoint: 83500 ns, Total: 139300 ns"
+        },
+        {
+          "line": 1081,
+          "text": "[2026-12-03T10:51:57.171+0000][339.974s][info][safepoint] Safepoint \"ZMarkStartYoung\", Time since last: 253200 ns, Reaching safepoint: 150600 ns, Cleanup: 4400 ns, At safepoint: 57300 ns, Total: 212300 ns"
+        },
+        {
+          "line": 1082,
+          "text": "[2026-12-03T10:51:57.363+0000][340.166s][info][safepoint] Safepoint \"ZMarkEndYoung\", Time since last: 191631900 ns, Reaching safepoint: 156300 ns, Cleanup: 6500 ns, At safepoint: 71000 ns, Total: 233800 ns"
+        },
+        {
+          "line": 1083,
+          "text": "[2026-12-03T10:51:57.397+0000][340.200s][info][safepoint] Safepoint \"ZRelocateStartYoung\", Time since last: 33040800 ns, Reaching safepoint: 593400 ns, Cleanup: 9000 ns, At safepoint: 62400 ns, Total: 664800 ns"
+        },
+        {
+          "line": 1084,
+          "text": "[2026-12-03T10:51:57.579+0000][340.382s][info][safepoint] Safepoint \"ZMarkStartYoungAndOld\", Time since last: 182168800 ns, Reaching safepoint: 56000 ns, Cleanup: 6100 ns, At safepoint: 70300 ns, Total: 132400 ns"
+        },
+        {
+          "line": 1085,
+          "text": "[2026-12-03T10:51:57.682+0000][340.486s][info][safepoint] Safepoint \"ZMarkEndYoung\", Time since last: 103311500 ns, Reaching safepoint: 40200 ns, Cleanup: 11000 ns, At safepoint: 63900 ns, Total: 115100 ns"
+        },
+        {
+          "line": 1086,
+          "text": "[2026-12-03T10:51:57.692+0000][340.495s][info][safepoint] Safepoint \"ZRelocateStartYoung\", Time since last: 9493600 ns, Reaching safepoint: 59200 ns, Cleanup: 8000 ns, At safepoint: 63800 ns, Total: 131000 ns"
+        },
+        {
+          "line": 1087,
+          "text": "[2026-12-03T10:51:57.825+0000][340.628s][info][safepoint] Safepoint \"ZMarkStartYoung\", Time since last: 132417600 ns, Reaching safepoint: 153300 ns, Cleanup: 16700 ns, At safepoint: 80100 ns, Total: 250100 ns"
+        }
+      ],
+      "render_event_count": 1,
+      "jfr_export_stack_limit": 12
+    },
+    {
+      "run": "candidate-upload-compat",
+      "row": 6314,
+      "phase": 2,
+      "ms": 177.1232,
+      "segments": {
+        "pre": 32.9741,
+        "render": 139.1376,
+        "post": 4.7494,
+        "terrain": 110.2837,
+        "limit": 0.0024
+      },
+      "utcBegin": 1796295498596,
+      "utcEnd": 1796295498773,
+      "events": [
+        {
+          "kind": "jdk.ExecutionSample",
+          "thread": "Server thread",
+          "start_epoch_millis": 1796295498653,
+          "duration_ms": 0.0,
+          "stack": [
+            "  java.lang.Short.valueOf",
+            "  it.unimi.dsi.fastutil.shorts.ShortIterator.next",
+            "  it.unimi.dsi.fastutil.shorts.ShortListIterator.next",
+            "  it.unimi.dsi.fastutil.shorts.ShortListIterator.next",
+            "  net.minecraft.world.level.chunk.LevelChunk.m_62812_",
+            "  net.minecraft.server.level.ChunkMap.m_214959_",
+            "  net.minecraft.server.level.ChunkMap$$Lambda+0x000000008416d890.149264686.accept",
+            "  com.mojang.datafixers.util.Either$Left.ifLeft",
+            "  net.minecraft.server.level.ChunkMap.m_214929_",
+            "  net.minecraft.server.level.ChunkMap$$Lambda+0x00000000840f9c48.1944494760.apply",
+            "  java.util.concurrent.CompletableFuture$UniApply.tryFire",
+            "  java.util.concurrent.CompletableFuture$Completion.run"
+          ],
+          "end_epoch_millis_approx": 1796295498653.0
+        },
+        {
+          "kind": "jdk.ExecutionSample",
+          "thread": "Server thread",
+          "start_epoch_millis": 1796295498676,
+          "duration_ms": 0.0,
+          "stack": [
+            "  net.minecraft.world.level.material.FlowingFluid.m_76061_",
+            "  net.minecraft.world.level.material.FlowingFluid.m_76035_",
+            "  net.minecraft.world.level.material.FlowingFluid.m_76079_",
+            "  net.minecraft.world.level.material.FlowingFluid.m_76014_",
+            "  net.minecraft.world.level.material.FlowingFluid.m_76010_",
+            "  net.minecraft.world.level.material.FlowingFluid.m_6292_",
+            "  net.minecraft.world.level.material.FluidState.m_76163_",
+            "  net.minecraft.world.level.chunk.LevelChunk.m_62812_",
+            "  net.minecraft.server.level.ChunkMap.m_214959_",
+            "  net.minecraft.server.level.ChunkMap$$Lambda+0x000000008416d890.149264686.accept",
+            "  com.mojang.datafixers.util.Either$Left.ifLeft",
+            "  net.minecraft.server.level.ChunkMap.m_214929_"
+          ],
+          "end_epoch_millis_approx": 1796295498676.0
+        },
+        {
+          "kind": "jdk.ExecutionSample",
+          "thread": "Server thread",
+          "start_epoch_millis": 1796295498701,
+          "duration_ms": 0.0,
+          "stack": [
+            "  java.lang.ThreadLocal$ThreadLocalMap.getEntry",
+            "  java.lang.ThreadLocal.get",
+            "  java.lang.ThreadLocal.get",
+            "  com.yourname.radaraddon.world.FluidFaceKeys.key",
+            "  net.minecraft.world.level.material.FlowingFluid.m_76061_",
+            "  net.minecraft.world.level.material.FlowingFluid.m_76035_",
+            "  net.minecraft.world.level.material.FlowingFluid.m_76079_",
+            "  net.minecraft.world.level.material.FlowingFluid.m_76014_",
+            "  net.minecraft.world.level.material.FlowingFluid.m_76010_",
+            "  net.minecraft.world.level.material.FlowingFluid.m_6292_",
+            "  net.minecraft.world.level.material.FluidState.m_76163_",
+            "  net.minecraft.world.level.chunk.LevelChunk.m_62812_"
+          ],
+          "end_epoch_millis_approx": 1796295498701.0
+        },
+        {
+          "kind": "jdk.ExecutionSample",
+          "thread": "Server thread",
+          "start_epoch_millis": 1796295498746,
+          "duration_ms": 0.0,
+          "stack": [
+            "  net.minecraft.world.level.GameRules$Key.equals",
+            "  it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap.get",
+            "  net.minecraft.world.level.GameRules.m_46170_",
+            "  net.minecraft.world.level.GameRules.m_46207_",
+            "  net.minecraft.world.level.material.WaterFluid.m_6760_",
+            "  net.minecraft.world.level.material.FlowingFluid.canConvertToSource",
+            "  net.minecraftforge.common.extensions.IForgeFluidState.canConvertToSource",
+            "  net.minecraft.world.level.material.FlowingFluid.m_76035_",
+            "  net.minecraft.world.level.material.FlowingFluid.m_76079_",
+            "  net.minecraft.world.level.material.FlowingFluid.m_76014_",
+            "  net.minecraft.world.level.material.FlowingFluid.m_76010_",
+            "  net.minecraft.world.level.material.FlowingFluid.m_6292_"
+          ],
+          "end_epoch_millis_approx": 1796295498746.0
+        },
+        {
+          "kind": "jdk.ExecutionSample",
+          "thread": "Server thread",
+          "start_epoch_millis": 1796295498759,
+          "duration_ms": 0.0,
+          "stack": [
+            "  net.minecraft.world.level.chunk.PalettedContainer.m_63085_",
+            "  net.minecraft.world.level.chunk.PalettedContainer.m_63087_",
+            "  net.minecraft.world.level.chunk.LevelChunkSection.m_63007_",
+            "  net.minecraft.world.level.chunk.LevelChunk.m_62814_",
+            "  net.minecraft.world.level.chunk.LevelChunk.m_6425_",
+            "  net.minecraft.world.level.Level.m_6425_",
+            "  net.minecraft.world.level.material.FlowingFluid.m_76010_",
+            "  net.minecraft.world.level.material.FlowingFluid.m_6292_",
+            "  net.minecraft.world.level.material.FluidState.m_76163_",
+            "  net.minecraft.world.level.chunk.LevelChunk.m_62812_",
+            "  net.minecraft.server.level.ChunkMap.m_214959_",
+            "  net.minecraft.server.level.ChunkMap$$Lambda+0x000000008416d890.149264686.accept",
+            ""
+          ],
+          "end_epoch_millis_approx": 1796295498759.0
+        }
+      ],
+      "nearby_gc": [
+        {
+          "line": 397,
+          "text": "[2026-12-03T10:58:18.309+0000][256.075s][info][gc] GC(108) Minor Collection (Allocation Rate)"
+        },
+        {
+          "line": 398,
+          "text": "[2026-12-03T10:58:18.632+0000][256.399s][info][gc] GC(108) Minor Collection (Allocation Rate) 9072M(86%)->8308M(79%) 0.323s"
+        }
+      ],
+      "nearby_safepoints": [
+        {
+          "line": 674,
+          "text": "[2026-12-03T10:58:18.309+0000][256.076s][info][safepoint] Safepoint \"ZMarkStartYoung\", Time since last: 796659200 ns, Reaching safepoint: 418800 ns, Cleanup: 128700 ns, At safepoint: 110400 ns, Total: 657900 ns"
+        },
+        {
+          "line": 675,
+          "text": "[2026-12-03T10:58:18.570+0000][256.337s][info][safepoint] Safepoint \"ZMarkEndYoung\", Time since last: 256806000 ns, Reaching safepoint: 3840300 ns, Cleanup: 34600 ns, At safepoint: 163400 ns, Total: 4038300 ns"
+        },
+        {
+          "line": 676,
+          "text": "[2026-12-03T10:58:18.586+0000][256.353s][info][safepoint] Safepoint \"ZRelocateStartYoung\", Time since last: 16048400 ns, Reaching safepoint: 166400 ns, Cleanup: 16600 ns, At safepoint: 87300 ns, Total: 270300 ns"
+        }
+      ],
+      "render_event_count": 0,
+      "jfr_export_stack_limit": 12
+    },
+    {
+      "run": "candidate-upload-compat",
+      "row": 6706,
+      "phase": 2,
+      "ms": 122.2153,
+      "segments": {
+        "pre": 0.124,
+        "render": 10.2885,
+        "post": 111.019,
+        "terrain": 1.4899,
+        "limit": 0.0012
+      },
+      "utcBegin": 1796295506279,
+      "utcEnd": 1796295506402,
+      "events": [],
+      "nearby_gc": [
+        {
+          "line": 412,
+          "text": "[2026-12-03T10:58:26.203+0000][263.969s][info][gc] GC(115) Minor Collection (Allocation Rate) 9496M(90%)->8622M(82%) 0.330s"
+        },
+        {
+          "line": 413,
+          "text": "[2026-12-03T10:58:26.951+0000][264.718s][info][gc] GC(116) Minor Collection (Allocation Rate)"
+        }
+      ],
+      "nearby_safepoints": [
+        {
+          "line": 696,
+          "text": "[2026-12-03T10:58:26.137+0000][263.904s][info][safepoint] Safepoint \"ZMarkEndYoung\", Time since last: 264694900 ns, Reaching safepoint: 73100 ns, Cleanup: 18300 ns, At safepoint: 88100 ns, Total: 179500 ns"
+        },
+        {
+          "line": 697,
+          "text": "[2026-12-03T10:58:26.157+0000][263.924s][info][safepoint] Safepoint \"ZRelocateStartYoung\", Time since last: 19623900 ns, Reaching safepoint: 95300 ns, Cleanup: 5600 ns, At safepoint: 68700 ns, Total: 169600 ns"
+        },
+        {
+          "line": 698,
+          "text": "[2026-12-03T10:58:26.951+0000][264.719s][info][safepoint] Safepoint \"ZMarkStartYoung\", Time since last: 794149300 ns, Reaching safepoint: 100600 ns, Cleanup: 188200 ns, At safepoint: 100700 ns, Total: 389500 ns"
+        }
+      ],
+      "render_event_count": 0,
+      "jfr_export_stack_limit": 12
+    }
+  ],
+  "inferences": [
+    "Two Render-thread allocation stalls are fully contained in their reported slow-frame windows. They support heap-allocation starvation; allocation sites do not rank responsible producers.",
+    "Simultaneous stalls span Render/Server/DH/C2ME/light/radaraddon-gps-seed. Nearby young collections end at 98% and 96% heap occupancy, supporting global pressure.",
+    "The second stall is also near a safepoint record with 153.2016 ms reaching time and only 0.0281 ms at safepoint. The long rendezvous starts before this frame; it must not be labeled a 153 ms pause wholly inside this 62.44 ms frame.",
+    "The 177.1232 ms and 122.2153 ms compatibility windows contain no Render-thread JFR events; sampled server fluid work does not establish the Render-thread wait cause."
+  ],
+  "mod_frames_seen_as_waiters_not_proven_producers": [
+    "Server thread allocation: DenseVoxelShapeUpdate constructor via com.yourname.radaraddon.vs2.VsDenseTerrainFast.build, 6.4056 ms in row11047",
+    "radaraddon-gps-seed ZAllocationStall at DensityFunctions$BlendDensity.m_207456_, 19.8445 ms in all-session summary"
+  ],
+  "missing_evidence": [
+    "Raw JFR files are only on the Windows benchmark machine, their names/size/SHA256 are in manifest.json. They were not downloaded or independently parsed here.",
+    "Frozen WholeFrame recording explicitly enables sampling, selected waits/IO, GCPhasePause/ZAllocationStall/GarbageCollection and CPU loads, but does not enable ObjectAllocationSample/InNewTLAB/OutsideTLAB or ThreadAllocationStatistics. Current exports contain no allocation-byte or retention-owner ranking.",
+    "WholeSlow export includes only Render/Server thread events and GCPhasePause, and prints at most 12 stack frames. WholeJfr prints top samples and wait sums only.",
+    "Exact heap retaining objects, allocation rate by owning subsystem, and missing native Render stack of 177 ms frame are not established."
+  ],
+  "next_evidence_needed": [
+    "Weighted object-allocation sampling by thread/type/stack and per-thread allocated-byte deltas, bounded to the same route intervals.",
+    "GC heap summary/old-generation occupancy and allocation rate around route phase7; preserve exact JVM flags and current collector.",
+    "Correlate safepoint synchronization duration with elapsed intervals and thread/native stacks; do not add GC concurrent cycle durations to frame cost.",
+    "Collect target-render-thread evidence for the remaining terrain/post-render spikes; retain background-thread evidence separately."
+  ],
+  "limits": [
+    "Every treatment has one run in a fixed non-random order. Data does not establish causal FPS gains/regressions.",
+    "JFR start timestamps in exports are rounded down to milliseconds; durations retain submillisecond precision.",
+    "All-session wait sums overlap across threads and cannot be added as total frame time.",
+    "No source modification, game run, GL run or real-instance configuration change was performed."
+  ]
+}

@@ -1,0 +1,58 @@
+{
+  "new_doc_relative_links": [
+    {
+      "from": "docs/ai/tasks/2026-12-03-render-memory-pressure-r4.md",
+      "target": "../evidence/render-memory-r4-20261203/",
+      "exists": true
+    },
+    {
+      "from": "docs/ai/tasks/2026-12-03-render-memory-pressure-r4.md",
+      "target": "../../../tools/ai/farmesh_colour_regression/README.md",
+      "exists": true
+    },
+    {
+      "from": "docs/ai/tasks/2026-12-03-render-memory-pressure-r4.md",
+      "target": "../evidence/render-memory-r4-20261203/colour-results.json",
+      "exists": true
+    },
+    {
+      "from": "docs/ai/tasks/2026-12-03-render-memory-pressure-r4.md",
+      "target": "../evidence/render-memory-r4-20261203/colour-results.log",
+      "exists": true
+    },
+    {
+      "from": "docs/ai/tasks/2026-12-03-render-memory-pressure-r4.md",
+      "target": "../../../tools/ai/memory_pressure/README.md",
+      "exists": true
+    },
+    {
+      "from": "docs/ai/tasks/2026-12-03-render-memory-pressure-r4.md",
+      "target": "../evidence/render-memory-r4-20261203/root-memory-review.json",
+      "exists": true
+    },
+    {
+      "from": "工作经验/lessons/farmesh-colour-scratch.md",
+      "target": "../../docs/ai/tasks/2026-12-03-render-memory-pressure-r4.md",
+      "exists": true
+    },
+    {
+      "from": "tools/ai/memory_pressure/README.md",
+      "target": "validation/metadata.txt",
+      "exists": true
+    },
+    {
+      "from": "tools/ai/memory_pressure/README.md",
+      "target": "validation/verification.txt",
+      "exists": true
+    }
+  ],
+  "own_handoff_line_only": [
+    7
+  ],
+  "baseline_handoff_bytes": 11542,
+  "current_handoff_bytes": 11536,
+  "new_lesson_bytes": 2487,
+  "workspace_check_exit": 1,
+  "workspace_check_scope": "Partial repository; existing missing dependencies/old links and pre-existing handoff budget failure; not PASS. Log recorded before shortening own handoff line.",
+  "full_forge_reobf_seal_deploy": "NOT_RUN: no full Forge dependencies or Windows game/build instance in this environment"
+}

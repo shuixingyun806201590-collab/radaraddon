@@ -1,0 +1,38 @@
+setting	value
+jdk.ActiveSetting#enabled	true
+jdk.ActiveSetting#stackTrace	false
+jdk.ActiveSetting#threshold	0 ms
+jdk.DataLoss#enabled	true
+jdk.ExecuteVMOperation#enabled	true
+jdk.ExecuteVMOperation#threshold	0 ms
+jdk.GCConfiguration#enabled	true
+jdk.GCConfiguration#period	beginChunk
+jdk.GCHeapConfiguration#enabled	true
+jdk.GCHeapConfiguration#period	beginChunk
+jdk.GCHeapSummary#enabled	true
+jdk.GCPhaseConcurrent#enabled	true
+jdk.GCPhaseConcurrent#threshold	0 ms
+jdk.GCPhasePause#enabled	true
+jdk.GCPhasePause#threshold	0 ms
+jdk.GarbageCollection#enabled	true
+jdk.GarbageCollection#threshold	0 ms
+jdk.JVMInformation#enabled	false
+jdk.ObjectAllocationInNewTLAB#enabled	false
+jdk.ObjectAllocationOutsideTLAB#enabled	false
+jdk.ObjectAllocationSample#enabled	true
+jdk.ObjectAllocationSample#stackTrace	true
+jdk.ObjectAllocationSample#throttle	100/s
+jdk.OldObjectSample#enabled	false
+jdk.SafepointBegin#enabled	true
+jdk.SafepointBegin#threshold	0 ms
+jdk.SafepointCleanup#enabled	true
+jdk.SafepointCleanup#threshold	0 ms
+jdk.SafepointEnd#enabled	true
+jdk.SafepointEnd#threshold	0 ms
+jdk.SafepointStateSynchronization#enabled	true
+jdk.SafepointStateSynchronization#threshold	0 ms
+jdk.ThreadAllocationStatistics#enabled	true
+jdk.ThreadAllocationStatistics#period	1 s
+jdk.ZAllocationStall#enabled	true
+jdk.ZAllocationStall#stackTrace	true
+jdk.ZAllocationStall#threshold	0 ms

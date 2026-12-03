@@ -1,0 +1,5 @@
+sample_weight_bytes_estimate	sample_events	truncated_stack_events	object_class
+208652016	216	0	[B
+104712096	187	0	[J
+59124736	1	0	jdk.internal.org.objectweb.asm.SymbolTable$Entry
+33872	1	0	java.util.ArrayList$Itr

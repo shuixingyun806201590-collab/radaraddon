@@ -1,0 +1,36 @@
+input_sha256=27d275b759ba5e10ade408409094025d054176442bb1c14310b2089ac48af404
+input_bytes=137691
+reader_java_version=21.0.13.1+2-1-deb13u1-Debian
+window=whole recording
+events_read=937
+selected_events=937
+first_selected_event=2026-12-03T11:38:07.260710672Z
+last_selected_event_end=2026-12-03T11:38:12.651626038Z
+allocation_sample_weight_bytes_estimate=372522720
+allocation_samples_missing_stack=0
+observed_data_loss_amount_bytes=0 (no observed loss is not proof of complete coverage)
+ranking_overflow_sample_events_thread_type_stack=0,0,0
+counter_points_without_summary_due_to_4096_thread_cap=0 (still present in points TSV)
+Allocation weights estimate pressure, not exact allocated objects/bytes or retained heap. A sample may represent allocations preceding its timestamp; narrow windows have edge bias.
+ThreadAllocationStatistics is a VM approximate cumulative byte counter; first/last delta covers only those observations, not whole recording.
+Missing events mean NOT_OBSERVED; this does not mean zero allocations/stalls/pauses. Check active settings, collector, sampling and data loss.
+GC cycle elapsed time may be concurrent. GCPhasePause, safepoint synchronization and VM operations are distinct intervals; overlapping intervals must not be added.
+Timeline retains full event durations that overlap a requested window; timestamps are UTC. Data is not sorted globally; join/filter by timestamps and IDs.
+A long-frame overlap alone does not identify its cause. Allocation-stall stacks show the waiting allocation trigger, not necessarily the largest allocator.
+This profile is opt-in diagnosis; do not compare its FPS with runs without this additional sampling.
+event	jdk.ActiveSetting	360	OBSERVED
+event	jdk.DataLoss	0	NOT_OBSERVED
+event	jdk.ExecuteVMOperation	11	OBSERVED
+event	jdk.GCConfiguration	1	OBSERVED
+event	jdk.GCHeapConfiguration	1	OBSERVED
+event	jdk.GCHeapSummary	20	OBSERVED
+event	jdk.GCPhaseConcurrent	0	NOT_OBSERVED
+event	jdk.GCPhasePause	10	OBSERVED
+event	jdk.GarbageCollection	10	OBSERVED
+event	jdk.ObjectAllocationSample	405	OBSERVED
+event	jdk.SafepointBegin	12	OBSERVED
+event	jdk.SafepointCleanup	12	OBSERVED
+event	jdk.SafepointEnd	11	OBSERVED
+event	jdk.SafepointStateSynchronization	12	OBSERVED
+event	jdk.ThreadAllocationStatistics	72	OBSERVED
+event	jdk.ZAllocationStall	0	NOT_OBSERVED

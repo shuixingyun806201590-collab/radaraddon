@@ -1,0 +1,47 @@
+{
+  "reviewer": "root (not memory tool author)",
+  "source_manifest_sha256": "4f784bb7f205ac0fe5695ecb05f779f508447807291d6ee880ecf994ea08e6e9",
+  "status": "PASS_LOCAL_FIXTURE_AND_READER",
+  "source_files_checked": 22,
+  "author_fixture_official_json_sha256": "56fee796714f60c2c04d36238a2b10b19a7b992deffa183a107933eb5aba5030",
+  "independent_reader_crosschecks": {
+    "allocations-by-thread.tsv": true,
+    "allocations-by-type.tsv": true,
+    "stack_weight_total": true,
+    "all_counter_deltas": true,
+    "vm_operation_id_join": true,
+    "reference_window_count_and_weight": true,
+    "all_10_exports_reproduced_byte_for_byte": true,
+    "missing_allocation_events_actual_reader_is_NA": true
+  },
+  "reference_samples": 405,
+  "reference_sample_weights_estimate": 372522720,
+  "fresh_fixture_sha256": "317c5c0a7cb342cc42dc464a460dd22756557831080faec291ae9e5a691bc478",
+  "fresh_fixture_bytes": 139060,
+  "fresh_fixture_observed": {
+    "allocation_samples": 412,
+    "thread_allocation_statistics": 72,
+    "garbage_collections": 15,
+    "heap_summaries": 30,
+    "safepoint_begin": 17,
+    "safepoint_synchronization": 17,
+    "vm_operations": 16
+  },
+  "not_observed_in_fixtures": [
+    "ZAllocationStall",
+    "GCPhaseConcurrent",
+    "DataLoss"
+  ],
+  "not_run": [
+    "actual Microsoft JDK21.0.7 game capture",
+    "Windows attach example",
+    "game FPS/177ms frame cause",
+    "overflow and >48-frame test paths"
+  ],
+  "notes": [
+    "Independent fixture JVM only; one explicit System.gc; no heap/collector flags changed.",
+    "Original compressed fixture verified and all ten supplied exports reproduced exactly.",
+    "Reader inspected for immutable input, bounded rankings, missing-data NA, approximate counters, sampling weights, UTC ID timelines and allowlisted configuration; no whole JVM launch command exported.",
+    "Concurrent reader launch emitted hsperfdata lock warning; both readers exited 0 and original exports matched byte-for-byte."
+  ]
+}
