@@ -1,0 +1,33 @@
+{
+  "purpose": "diagnostic only: GPU queries and JFR enabled; no FPS acceptance from this run",
+  "jar": {
+    "sha256": "c09b0eaed50e492457ec5e47b9931b88eee82374ad5ff89451e602ac57bf2b6f",
+    "jar": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\weather-c09b0eaed50e.jar",
+    "identity": "version=0.1.7.0\ncommit=60684662c468\ndirty=false\nbuilt=2026-12-03T03:57:49.632053300Z\nseal=aes-gcm\nsealKey=c1cd4be4\n"
+  },
+  "jfrObserved": {
+    "file": "weather-cost.jfr",
+    "bytes": 4241798,
+    "note": "launcher metadata jfr=off is stale; probe explicitly starts recording at phase 0, actual file contains 60 seconds of events"
+  },
+  "actualRainColumns": 256,
+  "actualSnowColumns": 0,
+  "wet": true,
+  "meanGpuMsRegional": {
+    "rain": 0.015989886178861788,
+    "cloudPrefix": 0.30588468292682924,
+    "cloudMarch": 1.9487708588832489,
+    "cloudComposite": 2.3291583675126906
+  },
+  "sampleCountsNotCpuPercent": {
+    "DHWorldGeneration": 5176,
+    "gpsSeed": 794,
+    "renderThread": 231
+  },
+  "notes": [
+    "No evidence of ZAllocationStall; sum of recorded GC pause duration 0.5367ms, not long concurrent cycle durations.",
+    "Allocation first sample per thread and initial 6s excluded: raw initial weights include pre-recording activity and cannot be attributed to sampled leaf.",
+    "Frequent DH generation and map seed sampling remain despite reusing world. Render stacks include vanilla compiled-section coverage queries. These are leads, not demonstrated causal attribution of all slow frames.",
+    "New rain styles have compiled/sealed and reached actual renderer; exact drizzle/moderate visual pictures, audio, multiplayer, whole-flight performance remain pending."
+  ]
+}

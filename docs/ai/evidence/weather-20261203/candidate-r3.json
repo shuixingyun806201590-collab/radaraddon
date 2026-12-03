@@ -1,0 +1,5 @@
+{
+  "sha256": "c09b0eaed50e492457ec5e47b9931b88eee82374ad5ff89451e602ac57bf2b6f",
+  "jar": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\weather-c09b0eaed50e.jar",
+  "identity": "version=0.1.7.0\ncommit=60684662c468\ndirty=false\nbuilt=2026-12-03T03:57:49.632053300Z\nseal=aes-gcm\nsealKey=c1cd4be4\n"
+}

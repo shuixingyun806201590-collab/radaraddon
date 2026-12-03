@@ -1,0 +1,2 @@
+result=PERF_FINISHED
+frames=1476
