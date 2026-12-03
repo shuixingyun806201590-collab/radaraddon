@@ -65,3 +65,5 @@
 - [Terrain accessor SRG/refmap startup failure](lessons/2026-12-02-terrain-accessor-runtime.md)
 
 - [DH radius bounds and distinct vanilla ownership](lessons/dh-radius-bound.md)
+
+- `飞行落地不加载 个人重连恢复 CHUNK-R1 未来圈互等`→[扩圈恢复](lessons/flight-radius-recovery-liveness.md)；策略已验，专服待验
