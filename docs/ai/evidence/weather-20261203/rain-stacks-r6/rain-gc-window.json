@@ -1,0 +1,9 @@
+{
+  "scope": "wall-clock anchor sampled once on render thread; measured first-to-last span includes middle warmup; no sub-millisecond accuracy claim",
+  "startUtc": "2026-12-03T06:10:59.805222+00:00",
+  "endUtc": "2026-12-03T06:11:53.790374+00:00",
+  "allocationStallLines": [],
+  "safepointCount": 53,
+  "maxSafepointTotalMs": 3.1042,
+  "sumSafepointTotalMs": 11.7653
+}

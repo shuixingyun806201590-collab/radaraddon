@@ -1,0 +1,35 @@
+{
+  "result": "PERF_FINISHED",
+  "exitCode": 0,
+  "run": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261203-140728-candidate-11c75",
+  "candidate": "e92e91d31b7d7fbfb904693d7693664dc5d31792b3dab0dffcf0e1c115f599be",
+  "probe": "aac7aac9228355d6c9533573c88b44e9c40b9d2f7b0229b93a25e4fde9f98758",
+  "scope": "two diagnostic phases, bounded threshold25ms stack witness; not FPS acceptance",
+  "captures": {
+    "attempts": 35,
+    "discarded": 0,
+    "expensiveOver5ms": 0,
+    "maxCaptureMs": 0.4375,
+    "xaeroGlFinish": 11,
+    "meshDrawElements": 23,
+    "particleDrawElements": 1
+  },
+  "sameClockJoinedMeasuredOver50ms": {
+    "total": 20,
+    "xaeroGlFinish": 3,
+    "meshDrawElements": 17
+  },
+  "findings": [
+    "Xaero WorldMap1.38.8 TextureUploader.uploadTextures:118 calls glFinish while its TextureUploadBenchmark is unfinished",
+    "Actual bytecode shows uploader pre-sync and benchmark post-sync are used only for timing; uploads still run separately; no patch made yet",
+    "Far mesh calls VertexBuffer.draw -> GL11C.nglDrawElements at DhGroundMesh.drawOwnedTiers:1174; native wait cause remains unresolved, not a CPU Java algorithm hotspot proof",
+    "Measured first-to-last54s window: no allocation stall log entries, max safepoint total3.1042ms; startup allocation stalls exist and are outside this window"
+  ],
+  "rawDecompressedSha256": {
+    "latest.log.gz": "ccf1287f3d31d5de00740941e8790cdec7fca9eff4ac0458ce92b063594d49e3",
+    "bench-gc.log.gz": "49480e95f090bf7089e23f8657af80cad36ade61a5d9ade5d2af93273643d457",
+    "bench-safepoint.log.gz": "add54e0bbd438b3e3e346b24a6cefe9b317778eb69cb907cb167cfa6ea82500a"
+  },
+  "formalWeatherDeployed": false,
+  "next": "bounded asynchronous map upload benchmarking, preserving upload operations and scheduling budgets; then separate mesh driver/GPU backpressure from shader compilation; no blind removal of synchronization"
+}

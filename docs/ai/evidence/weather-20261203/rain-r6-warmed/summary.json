@@ -1,0 +1,46 @@
+{
+  "result": "PERF_FINISHED",
+  "exitCode": 0,
+  "frames": 7263,
+  "run": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261203-134843-candidate-96449",
+  "probeSha256": "2fb4e8ae900167d69c15343d3efa1ecdbbc016520deb911d7f769b25b8d24ed5",
+  "rawLatestLogSha256": "49cb8c30ef5dbcc46065415498f12be94e12158ac4e4da99ac9b790526edd1ad",
+  "scope": "same R6 clouds and world; vanilla near rain with far curtain OFF versus regional near rain with far curtain ON, ABBAAB; not stream-only R5/R6 causal comparison; not full route performance",
+  "qualification": "All rain=.9999998, rain columns256/snow0; six RainEnabled/history states match expected; six GL checks0; no screenshots/JFR/GPUqueries",
+  "performancePassed": false,
+  "findings": [
+    "regional low37.54/25.77/37.50, one of three below30",
+    "regional >50ms0/4/0, maxima28.02/64.02/30.46ms",
+    "vanilla low15.38/38.81/28.69; >50ms17/0/1",
+    "medians low28.69 ->37.50, avg50.70 ->50.21; mixed, not stable30 or major speedup",
+    "startup third-party warnings/errors retained, including Elementa Kotlin class loader event transform errors; not declared error-free"
+  ],
+  "frameTails": {
+    "0": {
+      "p99Ms": 61.9561,
+      "over50Ms": 17
+    },
+    "1": {
+      "p99Ms": 25.8558,
+      "over50Ms": 0
+    },
+    "2": {
+      "p99Ms": 26.6159,
+      "over50Ms": 4
+    },
+    "3": {
+      "p99Ms": 25.4706,
+      "over50Ms": 0
+    },
+    "4": {
+      "p99Ms": 28.6429,
+      "over50Ms": 1
+    },
+    "5": {
+      "p99Ms": 26.0672,
+      "over50Ms": 0
+    }
+  },
+  "next": "targeted phase trace, no further speculative production edit",
+  "formalWeatherDeployed": false
+}

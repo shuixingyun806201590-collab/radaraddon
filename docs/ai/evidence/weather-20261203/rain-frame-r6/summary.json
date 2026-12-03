@@ -1,0 +1,25 @@
+{
+  "result": "PERF_FINISHED",
+  "exitCode": 0,
+  "frames": 9194,
+  "measuredProbeFrames": 7262,
+  "run": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261203-135633-candidate-ecaab",
+  "settings": "13/DH64/2560x1600; R6 E92E91D3; no screenshot/GPUquery/JFR/stack sampler",
+  "scope": "production sky-to-sky phase trace; excludes warmup and phase-boundary-overlapping records; diagnostic overhead means not FPS acceptance",
+  "findings": [
+    "22 qualified >50ms sky-to-sky frames:15 dominated by far-mesh ground composite,7 by RenderTick END listeners",
+    "ground-composite cost43.779..53.498ms on those15; uploads/tier swaps small",
+    "7 END-listener spans37.022..57.733ms; exact listener not yet identified",
+    "Longest qualified68.610ms includes57.733ms END listeners,1.203ms mesh render,.394ms flip,.014ms poll",
+    "All22 recorded gcCount/gcMs0; this does not exclude all JVM/driver activity",
+    "Latest server ticks2.559..5.367ms; not a causally matched interval",
+    "Render CPU timer46.875..78.125ms is coarse and can exceed wall interval due quantization"
+  ],
+  "rawDecompressedSha256": {
+    "latest.log.gz": "bbcef85983bcc232e068e567a8770fb3f8564b2fddf50365e44c87e1c085484d",
+    "bench-gc.log.gz": "c2ac6394a8e6d2514e8d8d04bf24d3160116186385e3f30cf67913bfa6f549ef",
+    "bench-safepoint.log.gz": "c643e2c5051132e56e09d0a8d2a6d2315786ebeb9c77745a6f69a12c1edaf0c5"
+  },
+  "next": "bounded probe-only stack witness and detailed GC/safepoint logs",
+  "formalWeatherDeployed": false
+}

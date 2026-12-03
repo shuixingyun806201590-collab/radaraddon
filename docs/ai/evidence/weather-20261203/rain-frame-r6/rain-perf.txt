@@ -1,0 +1,40 @@
+STABLE_RAIN x=-15000 z=-16500 min600Ticks=1.0 resetGameClock=100000
+COMMAND 0 fill -15008 112 -16508 -14992 129 -16492 minecraft:air
+COMMAND 289 fill -15008 111 -16508 -14992 111 -16492 minecraft:stone
+COMMAND 289 fillbiome -15032 112 -16532 -14968 115 -16468 minecraft:plains
+TRACE_START [DhGround] frame trace started; fly normally, then /radar_farmesh trace stop
+TRACE_ORIGIN nano=360664097767800
+SERVER_PHASE 0 gameTime=100000
+CLIENT_PHASE 0 new=false viewport=2560x1600
+WITNESS phase=0 tick=100120 rain=0.9999998 active=false
+DRAW phase=0 rainColumns=256 snowColumns=0 wet=true
+RAIN_GATE phase=0 enabled=0 history=false gl=0
+WITNESS phase=0 tick=100514 rain=0.9999998 active=false
+SERVER_PHASE 1 gameTime=100000
+CLIENT_PHASE 1 new=true viewport=2560x1600
+DRAW phase=1 rainColumns=256 snowColumns=0 wet=true
+RAIN_GATE phase=1 enabled=1 history=true gl=0
+WITNESS phase=1 tick=100432 rain=0.9999998 active=true
+SERVER_PHASE 2 gameTime=100000
+CLIENT_PHASE 2 new=true viewport=2560x1600
+DRAW phase=2 rainColumns=256 snowColumns=0 wet=true
+RAIN_GATE phase=2 enabled=1 history=true gl=0
+WITNESS phase=2 tick=100352 rain=0.9999998 active=true
+SERVER_PHASE 3 gameTime=100000
+CLIENT_PHASE 3 new=false viewport=2560x1600
+DRAW phase=3 rainColumns=256 snowColumns=0 wet=true
+RAIN_GATE phase=3 enabled=0 history=false gl=0
+WITNESS phase=3 tick=100265 rain=0.9999998 active=false
+SERVER_PHASE 4 gameTime=100000
+CLIENT_PHASE 4 new=false viewport=2560x1600
+DRAW phase=4 rainColumns=256 snowColumns=0 wet=true
+RAIN_GATE phase=4 enabled=0 history=false gl=0
+WITNESS phase=4 tick=100176 rain=0.9999998 active=false
+WITNESS phase=4 tick=100577 rain=0.9999998 active=false
+SERVER_PHASE 5 gameTime=100000
+CLIENT_PHASE 5 new=true viewport=2560x1600
+DRAW phase=5 rainColumns=256 snowColumns=0 wet=true
+RAIN_GATE phase=5 enabled=1 history=true gl=0
+WITNESS phase=5 tick=100496 rain=0.9999998 active=true
+END ticks=4800
+TRACE_STOP [DhGround] saved farmesh-flight-1796277777748.txt and farmesh-flight-1796277777748-frames.csv (9194 frames)

@@ -1,0 +1,8 @@
+{
+  "path": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\weather-e92e91d31b7d.jar",
+  "sha256": "e92e91d31b7d7fbfb904693d7693664dc5d31792b3dab0dffcf0e1c115f599be",
+  "identity": "version=0.1.7.0\ncommit=33b5f00f908a\ndirty=false\nbuilt=2026-12-03T05:46:01.310729500Z\nseal=aes-gcm\nsealKey=c1cd4be4\n",
+  "crc": "PASS",
+  "sealedCores": 3,
+  "status": "NOT_DEPLOYED"
+}

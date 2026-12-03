@@ -196,3 +196,13 @@ R5完整reobf/seal成功2m49s；727590ee24bc、dirty=false，SHA-256 83106e24a33
 132027暖世界三对无诊断正式性能采样7689帧，全部雨强0.9999998，雨列256/雪0、接管状态正确。原版雨low30.08/43.15/29.85，新雨16.33/26.91/42.64；中位30.08→26.91，>50ms中位2→4，**仍失败**。该R5只切近身降水，远雨幕两边均开，不是整套天气成本比较。原始帧/资格/日志/当时探针源码归档rain-r5-warmed；正常END，正式包未替换。
 R6改固定4KiB雨列为samplerBuffer，上传先替换缓冲存储，再复制新列；保留256列/64读取每tick/2048实例及雨雪形状，保存还原GL绑定，不依赖像素UNPACK状态。这只是避免覆盖仍在使用纹理的候选方案，**尚未证明旧上传造成卡顿或新方案提高帧率**。NVIDIA实际GL71495项通过，包含四次上传与绘制排队后统一读回、释放重建和状态污染；Mesa新旧雨滴逐像素一致，27项通过。
 另修区域降雨关闭/回退后远雨幕仍留着：统一RainEnabled，切换时丢弃旧云历史。真实雨消光开/关/开为0.5075/0/0.5075；六个原云场景RGBA16F不变，53项通过。下轮R6性能两侧远雨幕随接管开关变化，不能与R5两侧共同开启的试验混作同一干预。新探针在每段暖场后读真实着色器RainEnabled/历史状态/GL错误。R6完整构建与实机待验。证据rain-stream-r6。
+
+R6完整reobf/seal 2m48s成功；33b5f00f908a、dirty=false，SHA e92e91d31b7d7fbfb904693d7693664dc5d31792b3dab0dffcf0e1c115f599be，CRC/三核/无Work.class通过。134843暖场三对正常END4800tick、7263帧。每段实际雨0.9999998、256雨列/0雪列，RainEnabled及云历史状态依次0/1/1/0/0/1，GL六次0。新雨low37.54/25.77/37.50，>50ms0/4/0，最长28.02/64.02/30.46ms；原版low15.38/38.81/28.69，>50ms17/0/1。中位low28.69→37.50、平均50.70→50.21，**仍有一组未达30，不放行**。两边远雨幕现在随开关不同；不能把跨轮差异直接归功缓冲传输。启动期Elementa Kotlin类加载等第三方错误保留原日志，不宣称零错误。证据rain-r6-warmed。
+135633使用同一E92E封存包、独立一次性世界和新RainFrameDiagnostic，接入现有帧分段记录器（无抓栈/GPU查询/JFR），专查剩余长帧位于绘制/提交/事件哪段，不作纯性能验收。前一客户端正常退出后才启动。本轮不再改生产源码或重跑已过雨型全套。
+
+135633分段诊断正常END，9194个sky-to-sky记录/7262个探针采样。排除暖场及跨段帧后22帧>50ms：15帧主耗时在远景地面合成43.779–53.498ms，7帧在RenderTick END监听37.022–57.733ms。最长68.610ms含结束监听57.733ms、网格1.203ms、flip0.394ms/poll0.014ms；不能再只按近雨上传或提交等待猜。22帧gcCount/gcMs均0，最近服务端tick约2.6–5.4ms（非同一因果区间）；CPU计时粗粒度，不能当精确占比。实际GC/安全点日志在game目录，已一起归档rain-frame-r6，之前只查run根目录未找到不等于没录。
+140728用同一E92E候选、只跑前两段，探针增加25ms阈值/每帧最多1次/最多128次的观察性栈、慢抓栈退避和详细GC日志。抓栈可能扰动时序，明确不作性能验收，不改生产包。待结果。
+
+140728正常END2400tick、2508采样帧。35次栈尝试，0丢弃、0超过5ms，最慢抓栈0.4375ms；11次在Xaero WorldMap1.38.8 TextureUploader.uploadTextures:118的glFinish，23次在DhGroundMesh.drawOwnedTiers:1174的glDrawElements，1次在原粒子drawElements。按同System.nanoTime对齐采样窗口的20个>50ms帧，3个对应Xaero glFinish，17个对应网格drawElements，全部有栈见证。不能把native draw栈直接解释为Java遍历慢或显卡故障。
+实际包javap确认：TextureUploader在未完成上传类型测速时，批前glFinish，再pre/run/post；TextureUploadBenchmark.post又glFinish再计时累加，finish后才不再阻塞测速。下一步可替换为有界异步GPU时间戳测量，保留实际上传、完成状态/预算以及失败回退；尚未写这处修复。OpenGL同步语义来源 https://wikis.khronos.org/opengl/Implicit_Synchronization 。
+本轮新增UTC/nano锚点：采样首尾54秒内未记录Allocation Stall，53个安全点total最大3.1042ms、合计11.7653ms（非所有线程同时停顿时间）。先前R6两轮的启动资源加载有分配等待，但结束于JVM约42秒；不能移用为本次游戏中卡顿根因。证据rain-stacks-r6。台架正常退出、正式B7FC未动；天气整体/专服/声音听感仍未验收。
