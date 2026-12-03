@@ -33,7 +33,9 @@ public final class CampaignPoolPurge {
 	 * @param playerAboard a player stands on / sits in it
 	 */
 	public static int judge(long now, long queued, boolean shipExists, boolean parked, boolean heldByUnit, boolean playerAboard) {
-		if (!shipExists || heldByUnit) return DROP;
+		if (heldByUnit || (!shipExists && !parked)) return DROP;
+        // A missing cached hull with a remaining pool record still needs confirmation/cleanup.
+        // TaovAiBridge checks VS's complete table; UNKNOWN cannot remove the pool record.
 		if (now - queued > GIVE_UP || now < queued) return DROP;
 		if (now - queued < DELAY) return WAIT;
 		if (!parked) return DROP; // TAOV gave it out again (its own AI): not ours any more

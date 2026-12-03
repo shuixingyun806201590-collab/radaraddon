@@ -118,11 +118,22 @@ public final class CampaignBodies {
         for(var it=PURGE.entrySet().iterator();it.hasNext();){var e=it.next();long id=e.getKey();Object ship=VsPhysics.shipById(l,id);
             boolean aboard=ship!=null&&com.yourname.radaraddon.blueprint.BlueprintIO.hasPlayerOnShip(l,ship);
             int v=CampaignPoolPurge.judge(d.clock,e.getValue(),ship!=null,parked.contains(id),held.contains(id),aboard);
-            if(v==CampaignPoolPurge.WAIT)continue;it.remove();if(v!=CampaignPoolPurge.PURGE)continue;
+            if(v==CampaignPoolPurge.WAIT)continue;
+            if(v!=CampaignPoolPurge.PURGE){
+                it.remove();
+                if(ship!=null&&parked.contains(id)&&!held.contains(id)&&d.clock-e.getValue()>CampaignPoolPurge.GIVE_UP)
+                    com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("Campaign: pooled hull {} cleanup expired; hull remains in TAOV's pool",id);
+                continue;
+            }
             TEARDOWN.add(id);boolean gone;try{gone=com.yourname.radaraddon.arena.TaovAiBridge.purge(l,id);}finally{TEARDOWN.remove(id);}
-            POOLED.remove(id);
-            com.yourname.radaraddon.RadarAddonMod.LOGGER.info("Campaign: pooled hull {} ({}) taken out of TAOV's pool and deleted: {}",id,
-                    ship==null?"?":com.yourname.radaraddon.ai.AiInfoName.of(ship),gone?"done":"still there");}
+            if(gone){
+                it.remove();POOLED.remove(id);
+                com.yourname.radaraddon.RadarAddonMod.LOGGER.info("Campaign: pooled hull {} ({}) taken out of TAOV's pool and deleted",id,
+                        ship==null?"?":com.yourname.radaraddon.ai.AiInfoName.of(ship));
+            }else{
+                // schedule runs once a second; keep the original age bound and re-check all ownership guards next time.
+                com.yourname.radaraddon.RadarAddonMod.LOGGER.debug("Campaign: pooled hull {} deletion pending; will re-check before retry",id);
+            }}
     }
     /** TAOV callers (simple class.method, as taovCaller writes them) that sweep AI hulls and must leave live campaign hulls alone. */
     static final List<String> TAOV_SWEEPS=List.of("TaovBattleUtils.","AIServerCommands.","AIPool.resetEnemy","AIPool.resetAlive","InstrumentOfSurrenderItem.","ShipReturnTipItem.");

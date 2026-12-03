@@ -2,8 +2,6 @@ package com.yourname.radaraddon.arena;
 
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.combat.ShipLostReason;
-import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
-import com.yourname.radaraddon.vs2.VS2ShipOps;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -524,55 +522,51 @@ public final class TaovAiBridge {
     }
 
     /**
-     * 基准清场：卸 TAOV 标记并删 VS 船。不要 discard 回池——战损船体回池后下一局会原船传送，表现为失控。
+     * 基准/战役清场：确认 VS 船已删除后移除 TAOV 池记录；失败保留身份供调用方重试。不要 discard 回池。
      */
     public static boolean purge(ServerLevel sl, long shipId) {
         ensure();
-        boolean unmarked = false;
-        boolean deleted = false;
-        if (present && shipId > 0L) {
-            try {
-                Object manager = managerField.get(null);
-                if (manager != null) {
-                    try {
-                        unMarkAI.invoke(manager, shipId);
-                        unmarked = true;
-                    } catch (Throwable ignored) {
-                    }
-                    try {
-                        @SuppressWarnings("unchecked")
-                        Map<Long, ?> persistent = (Map<Long, ?>) persistentField.get(manager);
-                        @SuppressWarnings("unchecked")
-                        Set<Long> available = (Set<Long>) availableField.get(manager);
-                        if (persistent != null) persistent.remove(shipId);
-                        if (available != null) available.remove(shipId);
-                    } catch (Throwable ignored) {
-                    }
-                }
-            } catch (Throwable ignored) {
-            }
-        }
-        if (sl != null && shipId > 0L) {
-            Object ship = VS2ReflectionHelper.getShipById(sl, shipId);
-            if (ship != null) {
-                deleted = VS2ShipOps.deleteShip(sl, ship, ShipLostReason.DISCARDED);
-            }
-        }
-        // #region agent log
+        if (sl == null || shipId <= 0L) return false;
         try {
-            boolean still = sl != null && VS2ReflectionHelper.getShipById(sl, shipId) != null;
-            String json = "{\"sessionId\":\"a1aecd\",\"runId\":\"purge\",\"hypothesisId\":\"H-pool-reuse\""
-                    + ",\"location\":\"TaovAiBridge.purge\",\"message\":\"purge\""
-                    + ",\"timestamp\":" + System.currentTimeMillis() + ",\"data\":{"
-                    + "\"id\":" + shipId + ",\"unmarked\":" + unmarked + ",\"deleted\":" + deleted
-                    + ",\"still\":" + still + "}}\n";
-            if (com.yourname.radaraddon.debug.DebugProbe.ON) java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"), json,
-                    java.nio.charset.StandardCharsets.UTF_8,
-                    java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
-        } catch (Throwable ignored) {
+            // Resolve bookkeeping before touching the hull. A failed delete must leave a reusable pool slot,
+            // so the campaign can re-check ownership and retry rather than abandon an untracked physics body.
+            Object manager = present ? managerField.get(null) : null;
+            Map<Long, ?> persistent = null;
+            Set<Long> available = null;
+            net.minecraft.world.level.saveddata.SavedData poolData = null;
+            if (present) {
+                if (!(manager instanceof net.minecraft.world.level.saveddata.SavedData data)) return false;
+                poolData = data;
+                @SuppressWarnings("unchecked")
+                Map<Long, ?> records = (Map<Long, ?>) persistentField.get(manager);
+                @SuppressWarnings("unchecked")
+                Set<Long> slots = (Set<Long>) availableField.get(manager);
+                if (records == null || slots == null) return false;
+                persistent = records;
+                available = slots;
+            }
+            Object ship = VsPhysics.shipById(sl, shipId);
+            if (ship != null) {
+                try {
+                    VsPhysics.deleteShipConfirmed(sl, ship, ShipLostReason.DISCARDED);
+                } catch (RuntimeException failure) {
+                    RadarAddonMod.LOGGER.warn("[ArenaAI] delete call failed id=" + shipId, failure);
+                }
+            }
+            // A cached lookup, or a successful API return alone, is not proof that VS removed the hull.
+            if (VsPhysics.shipPresence(sl.getServer(), shipId) != com.yourname.radaraddon.vs2.ShipPresence.ABSENT) return false;
+            if (manager != null) {
+                // TAOV unMarkAI only edits the live ship attachment/slug; after confirmed deletion it only
+                // logs an absent-id warning. The removed ship has no live attachment to unmark.
+                persistent.remove(shipId);
+                available.remove(shipId);
+                poolData.setDirty();
+            }
+            return true;
+        } catch (Throwable failure) {
+            RadarAddonMod.LOGGER.warn("[ArenaAI] purge failed id=" + shipId, failure);
+            return false;
         }
-        // #endregion
-        return deleted && sl != null && VS2ReflectionHelper.getShipById(sl, shipId) == null;
     }
 
     /**

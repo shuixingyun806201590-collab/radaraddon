@@ -157,6 +157,16 @@ public final class VsPhysics {
    public static org.joml.Quaterniond rotation(Object ship){
       Object rotation=ship==null?null:VS2ShipOps.currentRotation(ship);return rotation instanceof org.joml.Quaterniondc q?new org.joml.Quaterniond(q):new org.joml.Quaterniond();
    }
+   /** Delete through the shared VS implementation, including the existing loss/insurance hooks. */
+   public static boolean deleteShipConfirmed(ServerLevel level, Object ship, com.yourname.radaraddon.combat.ShipLostReason reason) {
+      return VS2ShipOps.deleteShipConfirmed(level, ship, reason);
+   }
+
+   /** Uncached presence in VS's complete ship table; UNKNOWN must not be treated as deletion. */
+   public static ShipPresence shipPresence(MinecraftServer server, long shipId) {
+      return VS2ShipOps.shipPresence(server, shipId);
+   }
+
    public static boolean teleportPose(ServerLevel level,Object ship,Vec3 position,org.joml.Quaterniondc rotation){return VS2ShipOps.teleportShipRotation(level,ship,position,rotation);}
 
    public static boolean isLiveLevel(Level level) {

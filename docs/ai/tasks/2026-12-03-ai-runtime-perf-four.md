@@ -141,3 +141,13 @@
 - 定向检查：test_taov_teleport.py 提取真实 forceTeleportTo 方法，18项通过（目标维度/池船/位置/完整姿态透传、空值、不存在的池项、拒绝及异常不二次传送）；c34668f01 旧代码反例失败于绕过统一传送接口。为接口接线替身测试，不冒充真实 VS 跨维运行；没有再整包构建。
 - 测试脚本第一次生成时 Python 外层三引号与内层冲突，未生成文件也未运行检查；改为 PowerShell 原文写文件后上述检查完成。正式源码不受失败写入影响。
 - 新池船 create1Block 与 AISchematic.repairFullChunk 的同步等待还需分阶段准备方案；TAOV 同步返回值和池状态不能直接改为后台线程调用，也不能把未加载块当空气跳过。既有 CampaignPoolWarm 仅错峰建立3个空闲槽，未拆开单次重工作。
+
+### 池船删除失败重试（12-03，本轮进行中）
+- 已确认生产路径：CampaignRuntime 每20 tick调 schedule；purgePooled 在调用删除前移除队列，而 TaovAiBridge.purge 在 VS 删除前移除池记录。若 VS 删除失败，船仍存在但失去池记录且不会重试。
+- owner 追加 VsPhysics 的删除/存在性查询转发；修改 CampaignBodies.purgePooled 与 TaovAiBridge.purge。先解析池记录访问，再确认 VS 船删除/真实不存在，最后移除池记录；删除失败保留原池身份和队列。下次按既有每秒调度重新核对停放、持有者及玩家上船，原1200 tick上限不延长。
+- 不直接异步执行 TAOV repairAt：实际字节码先从 availableAI 取走船、解除静止、onPreRepair，再修蓝图。随意延后会暴露半成品船。此点为方案约束，未把蓝图组装开销宣称已修复。
+- 新回收专项 test_campaign_purge_retry：实际 TaovAiBridge.purge、CampaignBodies.purgePooled 方法体和真实 CampaignPoolPurge 规则，66项通过；旧 c486b387b 复现失败即丢弃队列/池身份。新增的缺缓存但池记录尚在规则只允许进入确认/清记录，桥接以真实 VS 全表 ABSENT 为准，UNKNOWN 不清。
+- test_perf_ship_phys：ALL PASS。首次旧变异定位字符串随规则变化失效，已更新为新守卫位置，仍删除持有者保护并要求被断言抓住；没有削弱持有者/玩家/野生AI保护。原“无缓存船但有池项就DROP”用例改为确认并清理，另加“船和池项均无才DROP”与“新持有者仍DROP”。
+- 核对实际 TAOV0.7.21 unMarkAI 字节码：只清活船附件/改名；船已删除后只 logAbsentId。桥接不在确认删除后调用它，避免人为新增 absent-id 错误。池记录删除后 setDirty。
+- 通过 Gradle 离线只导出 compileClasspath（11秒，无 compileJava/reobfJar），然后 javac --release17 -proc:none 编译修改的四类到 build/ai-perf-purge-classes，退出码0，四类均有新产物。包装脚本打印编译提示时 GBK 编码错误导致外层exit1；编译已成功，已核对产物，未重复编译。非发行包，不部署。
+- 当前没有本任务遗留游戏/JFR进程。可用内存本轮先5205MiB，后17124MiB，仍低于15GB对照门槛17408；未启动不满足条件的测试，未关闭其他会话/用户进程。

@@ -51,7 +51,9 @@ public class PerfShipPhysTest {
     ok(CampaignPoolPurge.judge(140,100,true,true,false,false)==P, "purge: parked big hull purged");
     ok(CampaignPoolPurge.judge(140,100,true,false,false,false)==D, "purge: not parked (TAOV's own AI now) left alone");
     ok(CampaignPoolPurge.judge(140,100,true,true,true,false)==D, "purge: a campaign unit holds it again");
-    ok(CampaignPoolPurge.judge(140,100,false,true,false,false)==D, "purge: ship gone");
+    ok(CampaignPoolPurge.judge(140,100,false,true,false,false)==P, "purge: cached hull missing but pool record remains; confirm before cleanup");
+    ok(CampaignPoolPurge.judge(140,100,false,false,false,false)==D, "purge: no hull or pool record remains");
+    ok(CampaignPoolPurge.judge(140,100,false,true,true,false)==D, "purge: missing cached hull cannot bypass new owner");
     ok(CampaignPoolPurge.judge(140,100,true,true,false,true)==W, "purge: player aboard waits");
     ok(CampaignPoolPurge.judge(100+CampaignPoolPurge.GIVE_UP+1,100,true,true,false,true)==D, "purge: gives up");
     ok(CampaignPoolPurge.judge(50,100,true,true,false,false)==D, "purge: clock went back");
@@ -100,7 +102,7 @@ MUTANTS = [
      "srg: SRG-named getLevel found"),
     ("com/yourname/radaraddon/campaign/CampaignPoolPurge.java", "if (!parked) return DROP;", "",
      "purge: not parked"),
-    ("com/yourname/radaraddon/campaign/CampaignPoolPurge.java", "if (!shipExists || heldByUnit) return DROP;", "if (!shipExists) return DROP;",
+    ("com/yourname/radaraddon/campaign/CampaignPoolPurge.java", "if (heldByUnit || (!shipExists && !parked)) return DROP;", "if (!shipExists && !parked) return DROP;",
      "purge: a campaign unit holds it again"),
     ("com/yourname/radaraddon/campaign/CampaignPoolPurge.java", "if (playerAboard) return WAIT;", "",
      "purge: player aboard waits"),
