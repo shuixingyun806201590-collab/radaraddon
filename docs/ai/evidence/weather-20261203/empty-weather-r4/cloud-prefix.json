@@ -1,0 +1,50 @@
+{
+  "checks": 50,
+  "failed": 0,
+  "renderer": "llvmpipe (LLVM 20.1.2, 256 bits)",
+  "results": {
+    "clear": {
+      "last_transmittance": 1.0
+    },
+    "uniform": {
+      "last_transmittance": 0.0169830322265625
+    },
+    "uniform32": {
+      "last_transmittance": 0.98828125
+    },
+    "uniform256": {
+      "last_transmittance": 0.91162109375
+    },
+    "uniform4000": {
+      "last_transmittance": 0.23681640625
+    },
+    "slab_max_error": 0.0016347496386954763,
+    "slab": {
+      "last_transmittance": 0.697265625
+    },
+    "far": {
+      "last_transmittance": 0.030426025390625
+    }
+  },
+  "front_inside_behind": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      1.0
+    ],
+    [
+      0.8689746856689453,
+      0.08168251067399979,
+      0.13066759705543518,
+      1.0
+    ],
+    [
+      0.757781982421875,
+      0.1512451171875,
+      0.2420654296875,
+      1.0
+    ]
+  ],
+  "scope": "production compute/consumer GLSL with analytical medium fixtures; real volume programs compile; not Minecraft visuals or performance"
+}

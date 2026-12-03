@@ -19,6 +19,13 @@ vec4 weatherAt(vec3 p) {
     vec4 field = smoothNoise(vec3(p.xz / 96000.0 + WeatherPhase, 0.17 + WeatherEvolution));
     return vec4(field.rg, smoothstep(0.62, 0.80, field.r), field.b);
 }
+// All authored layers are strictly inside this global slab, including rain and low mist.
+// Keep this conservative bound in sync when adding another altitude band.
+vec2 weatherHeightBounds(){return vec2(min(SeaLevel-12.0,120.0),max(SeaLevel+100.0,3340.0));}
+bool weatherAlongSegment(vec3 origin,vec3 ray,float distance){
+ vec2 bounds=weatherHeightBounds();float endY=origin.y+ray.y*max(0.0,distance);
+ return min(origin.y,endY)<=bounds.y && max(origin.y,endY)>=bounds.x;
+}
 float normalizedShape(vec4 shape){float cells=dot(shape.gba,vec3(.625,.25,.125));return (shape.r+1.0-cells)/(2.0-cells);}
 float cloudBody(vec3 q, vec3 scale, float h, float cover, float patchAmount, bool storm, bool detail) {
     // Perlin-Worley retains connected large forms; FBM erodes their edges, not isolated spheres.
@@ -51,6 +58,7 @@ float cloudBody(vec3 q, vec3 scale, float h, float cover, float patchAmount, boo
     return d * 3.0;
 }
 float density(vec3 p, vec4 weather, bool detail) {
+    vec2 bounds=weatherHeightBounds();if(p.y<=bounds.x || p.y>=bounds.y)return 0.0;
     vec3 q = p;
     float d = 0.0;
     float base = 180.0 + weather.w * 140.0;
@@ -107,6 +115,7 @@ float density(vec3 p, vec4 weather, bool detail) {
 }
 // Rain curtains use cheap single-scattering extinction, not five cloud shadow probes per rain sample.
 float rainExtinction(vec3 p,vec4 weather,float distance){
+    if(distance<=60.0)return 0.0; // Near rain is exclusively the instanced pass; previous smoothstep was exactly zero.
     float rain=smoothstep(.49,.72,weather.x)*smoothstep(.38,.66,weather.y);
     if(rain<.01 || p.y<SeaLevel-12.0)return 0.0;
     float base=180.0+weather.w*140.0,top=base+600.0+weather.z*1800.0;
