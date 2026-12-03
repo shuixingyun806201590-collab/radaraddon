@@ -31,7 +31,8 @@ public class AiPerfProbe {
     static volatile int stage=-1, request=-1, acknowledged=-1;
     static volatile boolean finished,failed;
     static volatile long sampleAt;
-    static long worldAt,stageAt,nextSpawn;
+    static long worldAt,stageAt,nextSpawn,pendingId,pendingAt;
+    static double pendingMillis;
     static int index;
     static Recording recording;
     static Method startTrace,stopTrace;
@@ -66,16 +67,22 @@ public class AiPerfProbe {
             }
             if(now-worldAt<90_000_000_000L)return;
             if(index>=COUNTS.length*2){finished=true;return;}
+            if(pendingId>0){
+                Object ship=VsPhysics.shipById(level,pendingId);
+                if(ship==null){if(now-pendingAt>10_000_000_000L)throw new IllegalStateException("spawn hull not queryable within ten seconds id="+pendingId);return;}
+                VsPhysics.setStatic(ship,true);long[] copy=Arrays.copyOf(ids,ids.length+1);copy[ids.length]=pendingId;ids=copy;
+                log("SPAWN id="+pendingId+" count="+ids.length+" milliseconds="+pendingMillis+" readyWaitMs="+(now-pendingAt)/1e6);
+                pendingId=0;stageAt=0;return;
+            }
             int wanted=COUNTS[index/2];
             if(ids.length<wanted){
                 if(now<nextSpawn)return;
                 int n=ids.length;Vec3 p=new Vec3((n%4-1.5)*24,240,80+(n/4)*32);String[] error=new String[1];
                 long before=System.nanoTime();long id=TaovAiBridge.spawn(level,"default-noxes-FOX3",p,error);
                 if(id<=0)throw new IllegalStateException("spawn rejected: "+Arrays.toString(error));
-                Object ship=VsPhysics.shipById(level,id);if(ship==null)throw new IllegalStateException("spawn returned no hull");
-                VsPhysics.setStatic(ship,true);long[] copy=Arrays.copyOf(ids,n+1);copy[n]=id;ids=copy;
-                log("SPAWN id="+id+" count="+ids.length+" milliseconds="+(System.nanoTime()-before)/1e6);
-                nextSpawn=now+2_000_000_000L;stageAt=0;return;
+                pendingMillis=(System.nanoTime()-before)/1e6;
+                TaovAiBridge.setShipStatic(id,true);
+                pendingId=id;pendingAt=System.nanoTime();nextSpawn=pendingAt+2_000_000_000L;stageAt=0;return;
             }
             if(stageAt==0){
                 stageAt=now;modeRequest=index;command(server,"tp AiPerfBench 0 260 0 "+(index%2==0?"0":"180")+" 12");

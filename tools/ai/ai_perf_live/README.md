@@ -35,3 +35,5 @@
 测试读取实际船体、物理运动和票表；这是受控巡航/我方驾驶员接口/直接删除路径验证，**不等于自主空战、Campaign完整调度、静态壳、野生AI回归或xgetl十分钟验收**。没有FPS收益结论。probe.log逐秒记录，flight-summary.json只在全部成功后生成，END flight-check与摘要门槛同时满足才完成；失败保存error.txt，十分钟服务器tick内看门狗。JFR是辅助记录，不用八段帧率分析脚本解释该模式。
 
 build_probe.py只编译测试探针，Javac堆256MB、Windows下较低优先级；不构建生产模组。若其他会话正在游戏实测，本任务不并行启动游戏，不关闭对方进程。
+
+12-03原生flight首轮发现同刻船查询快照：spawn成功返回后VS加载表可能尚未注册，getAllShips仍是该tick的缓存；日志后续VSR已见该船。两个驱动改为池接口先固定船体，再等待后续tick可查（最多10秒）；不会重复spawn、不会将null视为成功。直接purge仍逐船检查uncached ABSENT，最终总船数在下一次采样检查，避免同刻旧快照假失败。该轮FAIL已保留，不冒充高速已测。

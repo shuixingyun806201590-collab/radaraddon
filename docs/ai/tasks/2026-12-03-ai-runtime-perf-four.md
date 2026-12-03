@@ -158,3 +158,9 @@
 - 主探针按mode只注册一个驱动，帧率对照保留；launcher支持flight-check并同时核对END和成功摘要，禁止传复用hull IDs。此模式要求含 dc05 游戏代码的新候选，旧eb43候选尚不能执行此模式。尚未实机运行，不能报通过。
 - 首次编译flight探针（不含随后追加的假驾驶员登记断言）通过；Python py_compile 首次因只读权限无法写__pycache__，改read-only ast.parse后两脚本语法通过。后续新增断言的完整探针编译结果另记。
 - 完整探针（含实际网络fp/ownerId与DistanceManager玩家登记检查）已用真实SRG依赖编译通过，jar内两个驱动均在；launcher最新语法检查通过。只更新 build/ai-perf-live/probe.jar，未替换隔离 game/mods 中用于旧15GB待测对照的探针或正式模组。新增flight模式仍未运行，不写成实机PASS。
+
+### 第三批合并打包与实机推进（12-03 12:09起）
+- 用户明确授权天气结束后直接续做、不重复已通过检查；并要求可交其他会话的任务卡。已写独立审查卡及分阶段刷机方案卡，提交36e8f06d5；不自动派发、不让其他任务并发启动游戏。
+- 天气降雨诊断 result=PERF_FINISHED、游戏退出后开始一次合并构建。36e8f06d5014 reobfJar/sealCores 成功3m5s，dirty=false，jar SHA256 dbd0160b52c628895d5cd60b92998495dab82749faf74499317c8196869ca970，包含传送和回收重试修复。仅隔离台架替换，正式未部署。
+- 首轮15GB flight-check进入真实世界，第三架出生返回ID8，同刻查询为null，探针FAIL并正常退出。日志下一刻VSR已发送船8的区块；源码确认getAllShips使用gameTime快照，getShipById加载表未出现时回落快照。此轮未进入高速，不算通过。
+- 只修测试探针：生成后通过TAOV池接口固定船体，后续tick等待可查询（10秒超时仍FAIL），不再同刻强断言；两个驱动共享此规则。删除后总船表检查延后到下一次采样，真实uncached ABSENT断言保留。轻量探针真实依赖编译成功，未重构建游戏包。

@@ -25,7 +25,9 @@ public final class AiFlightProbe {
     static final List<Long> ids=new ArrayList<>();
     static final Map<Long,Vec3> starts=new HashMap<>();
     static final Set<Long> retired=new HashSet<>();
-    static long worldAt,nextSpawn,readyAt,phaseAt,tick,stableFast;
+    static long worldAt,nextSpawn,readyAt,phaseAt,tick,stableFast,pendingId,pendingAt;
+    static Vec3 pendingPos;
+    static double pendingMillis;
     static int phase,fastSamples,slowSamples,warmTickets;
     static double maxDisplacement;
     static volatile boolean finished;
@@ -94,15 +96,22 @@ public final class AiFlightProbe {
                 Object ship=VsPhysics.shipById(level,id);if(ship==null)throw new IllegalStateException("fixture hull disappeared "+id);
                 if(tick%5==0)AiFarKeep.touch(level,ship,id,null,true); // production owned-pilot entry, real world/tickets
             }
+            // A newly registered VS hull may not appear in this tick's cached ship index yet.
+            if(pendingId>0){
+                Object ship=VsPhysics.shipById(level,pendingId);
+                if(ship==null){if(now-pendingAt>10_000_000_000L)throw new IllegalStateException("spawn hull not queryable within ten seconds id="+pendingId);return;}
+                VsPhysics.setStatic(ship,true);ids.add(pendingId);starts.put(pendingId,pendingPos);
+                log("SPAWN id="+pendingId+" count="+ids.size()+" milliseconds="+pendingMillis+" readyWaitMs="+(now-pendingAt)/1e6);
+                pendingId=0;readyAt=now;return;
+            }
             if(ids.size()<8){
                 if(now<nextSpawn)return;
                 int n=ids.size();Vec3 pos=new Vec3((n%4-1.5)*32,300,100+(n/4)*60);String[] error=new String[1];
                 long before=System.nanoTime(),id=TaovAiBridge.spawn(level,"default-noxes-FOX3",pos,error);
                 if(id<=0)throw new IllegalStateException("spawn rejected "+Arrays.toString(error));
-                Object ship=VsPhysics.shipById(level,id);if(ship==null)throw new IllegalStateException("spawn returned no hull");
-                VsPhysics.setStatic(ship,true);ids.add(id);starts.put(id,pos);
-                log("SPAWN id="+id+" count="+ids.size()+" milliseconds="+(System.nanoTime()-before)/1e6);
-                nextSpawn=now+2_000_000_000L;readyAt=now;return;
+                pendingMillis=(System.nanoTime()-before)/1e6;
+                TaovAiBridge.setShipStatic(id,true); // direct pool lookup, not the per-tick VS index
+                pendingId=id;pendingPos=pos;pendingAt=System.nanoTime();nextSpawn=pendingAt+2_000_000_000L;return;
             }
             if(phase==0){
                 if(now-readyAt<20_000_000_000L)return;
@@ -137,15 +146,17 @@ public final class AiFlightProbe {
                 return;
             }
             if(phase==3&&tick%20==0){
+                // Check the remaining ship list on the next tick sample, after its snapshot refresh.
+                if(retired.size()==8){
+                    if(!VsPhysics.allShips(level).isEmpty())throw new IllegalStateException("unexpected residual VS hulls after fixture cleanup");
+                    Files.writeString(AiPerfProbe.OUT.resolve("flight-summary.json"),"{\"complete\":true,\"hulls\":8,\"fastSamples\":"+fastSamples+",\"slowSamples\":"+slowSamples+",\"warmTickets\":"+warmTickets+",\"maxDisplacement\":"+maxDisplacement+",\"purged\":8,\"scope\":\"controlled native cruise, owned-pilot ticket path and direct purge; not autonomous combat or campaign scheduling\"}");
+                    finished=true;return;
+                }
                 for(long id:ids)if(!retired.contains(id)&&TaovAiBridge.purge(level,id)){
                     if(!"ABSENT".equals(String.valueOf(presence.invoke(null,server,id))))throw new IllegalStateException("purge reported success with residual hull "+id);
                     retired.add(id);log("PURGED id="+id);
                 }
-                if(retired.size()==8){
-                    if(!VsPhysics.allShips(level).isEmpty())throw new IllegalStateException("unexpected residual VS hulls after fixture cleanup");
-                    Files.writeString(AiPerfProbe.OUT.resolve("flight-summary.json"),"{\"complete\":true,\"hulls\":8,\"fastSamples\":"+fastSamples+",\"slowSamples\":"+slowSamples+",\"warmTickets\":"+warmTickets+",\"maxDisplacement\":"+maxDisplacement+",\"purged\":8,\"scope\":\"controlled native cruise, owned-pilot ticket path and direct purge; not autonomous combat or campaign scheduling\"}");
-                    finished=true;
-                }else if(tick-phaseAt>200)throw new IllegalStateException("fixture purge did not complete: "+retired.size()+"/8");
+                if(tick-phaseAt>200)throw new IllegalStateException("fixture purge did not complete: "+retired.size()+"/8");
             }
         }catch(Throwable t){AiPerfProbe.fail(t);}
     }
