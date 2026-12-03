@@ -130,6 +130,7 @@ public class ServerEvents {
         unloadClear(() -> com.yourname.radaraddon.magazine.MagazineHitIndex.clearDimension(dim));
         unloadClear(() -> ActiveMissileIndex.clearDimension(dim));
         unloadClear(() -> VsShipCache.clearDimension(dim));
+        unloadClear(() -> com.yourname.radaraddon.radar.SensorPlatform.clearDimension(dim));
         unloadClear(() -> com.yourname.radaraddon.RadarRegistry.clearDimension(dim));
         unloadClear(() -> com.yourname.radaraddon.IffRegistry.clearDimension(dim));
         unloadClear(() -> com.yourname.radaraddon.combat.StationIff.clearDimension(dim));
@@ -266,13 +267,11 @@ public class ServerEvents {
             com.yourname.radaraddon.debug.TickOccupancyProbe.noteShips(VsShipCache.cachedCount(level));
             // #endregion
         }
-        if (level.getGameTime() % 10 == 0) {
-            try {
-                com.yourname.radaraddon.radar.SensorPlatform.ingestShips(level);
-            } catch (Throwable ignored) {}
-        }
         try {
             com.yourname.radaraddon.ew.EwPodIndex.finishTick(level);
+        } catch (Throwable ignored) {}
+        try {
+            com.yourname.radaraddon.radar.SensorPlatform.ingestShips(level);
         } catch (Throwable ignored) {}
         if (level.getGameTime() % 20 != 0) {
             // #region agent log
@@ -603,8 +602,20 @@ public class ServerEvents {
         }
     }
 
+    /** True when the receiver-owned observation path has handled this native-coordinate refresh. */
+    private static boolean updateObservedRadarAim(ServerLevel level, Entity missile, long shipId) {
+        com.yourname.radaraddon.guidance.RadarGuidanceLink.ensureBound(level, missile, shipId);
+        if (com.yourname.radaraddon.guidance.RadarGuidanceLink.managed(missile)) {
+            com.yourname.radaraddon.guidance.RadarGuidanceLink.writeAim(missile,
+                    com.yourname.radaraddon.guidance.RadarGuidanceLink.effective(level, missile, shipId));
+            return true;
+        }
+        return false;
+    }
+
     private static void updateMissileTarget(ServerLevel level, Entity missile, long shipId, String className, boolean firstTime) {
         if (com.yourname.radaraddon.guidance.ir.IrSeekerFlight.owns(missile)) return; // 红外导引头不吃目标坐标
+        if (updateObservedRadarAim(level, missile, shipId)) return;
         Vec3 targetPos = null;
         Vec3 targetVel = Vec3.ZERO;
 

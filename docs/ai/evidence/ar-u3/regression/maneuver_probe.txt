@@ -1,0 +1,31 @@
+[0.001s][warning][perf,memops] Cannot use file /tmp/hsperfdata_agent/32 because it is locked by another process (errno = 11)
+SAMPLE straight-60 tick=1060 reliable=true sampleQ=0.632121 reliableTick=1060 state=2
+SAMPLE straight-60 tick=1120 reliable=true sampleQ=0.632121 reliableTick=1120 state=2
+RESULT straight-60 reliable=12/12 stable=12/12
+SAMPLE turn90-60 tick=1060 reliable=true sampleQ=0.632121 reliableTick=1060 state=2
+SAMPLE turn90-60 tick=1120 reliable=true sampleQ=0.632121 reliableTick=1120 state=2
+RESULT turn90-60 reliable=12/12 stable=12/12
+SAMPLE turn90-40 tick=1040 reliable=true sampleQ=0.632121 reliableTick=1040 state=2
+SAMPLE turn90-40 tick=1080 reliable=true sampleQ=0.632121 reliableTick=1080 state=2
+RESULT turn90-40 reliable=12/12 stable=12/12
+SAMPLE turn90-30 tick=1030 reliable=true sampleQ=0.632121 reliableTick=1030 state=2
+SAMPLE turn90-30 tick=1060 reliable=true sampleQ=0.632121 reliableTick=1060 state=2
+RESULT turn90-30 reliable=12/12 stable=12/12
+OUTLIER sampleQ=0.176209 reliableTick=1000
+PASS 419 production kernel-to-track maneuver/weak/outlier/memory assertions
+SAMPLE cv-only-straight-60 tick=1060 reliable=true sampleQ=0.632121 reliableTick=1060 state=2
+SAMPLE cv-only-straight-60 tick=1120 reliable=true sampleQ=0.632121 reliableTick=1120 state=2
+RESULT cv-only-straight-60 reliable=12/12 stable=12/12
+SAMPLE cv-only-turn90-60 tick=1060 reliable=false sampleQ=0.207214 reliableTick=1000 state=1
+SAMPLE cv-only-turn90-60 tick=1120 reliable=false sampleQ=0.142498 reliableTick=1000 state=3
+RESULT cv-only-turn90-60 reliable=4/12 stable=0/12
+PASS 146 explicitly mutated low-process-noise ablation assertions
+OLD_TRACK_SHA256 659b06c087e468717de802a5efe00b9deb503b45d4bbd946aa6d32219c79f764
+SAMPLE old-straight-60 tick=1060 reliable=false sampleQ=0.271694 reliableTick=1000 state=1
+SAMPLE old-straight-60 tick=1120 reliable=false sampleQ=0.180007 reliableTick=1000 state=3
+RESULT old-straight-60 reliable=4/12 stable=0/12
+SAMPLE old-turn90-60 tick=1060 reliable=false sampleQ=0.189703 reliableTick=1000 state=1
+SAMPLE old-turn90-60 tick=1120 reliable=false sampleQ=0.167498 reliableTick=1000 state=3
+RESULT old-turn90-60 reliable=4/12 stable=0/12
+PASS 124 actual frozen-source negative-control assertions
+NOT_RUN live Forge/VS maneuvering; finite ideal geometry isolates the real production association

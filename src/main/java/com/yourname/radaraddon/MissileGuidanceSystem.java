@@ -15,6 +15,7 @@ import com.yourname.radaraddon.guidance.TrackFile;
 import com.yourname.radaraddon.guidance.TrackFileSource;
 import com.yourname.radaraddon.guidance.WeaponAssignment;
 import com.yourname.radaraddon.guidance.WeaponLockHit;
+import com.yourname.radaraddon.guidance.RadarGuidanceLink;
 import com.yourname.radaraddon.guidance.aam.AamKind;
 import com.yourname.radaraddon.guidance.aam.AamProfile;
 import com.yourname.radaraddon.guidance.aam.AamSalvoCoordinator;
@@ -191,7 +192,9 @@ public class MissileGuidanceSystem {
             if (!AntiRadiationHelper.isArm(entity)
                     && !entity.getPersistentData().getBoolean(
                     com.yourname.radaraddon.guidance.LaserSpotGuidance.NBT_FROM_POD)) {
-                Vec3 anchor = ShipAimSelector.resolve(sl, entity, shipId, null);
+                Vec3 anchor = RadarGuidanceLink.managed(entity)
+                        ? RadarGuidanceLink.position(RadarGuidanceLink.effective(sl, entity, shipId))
+                        : ShipAimSelector.resolve(sl, entity, shipId, null);
                 if (anchor != null) {
                     var nbt = entity.getPersistentData();
                     nbt.putDouble("target_x", anchor.x);
@@ -229,6 +232,7 @@ public class MissileGuidanceSystem {
 
     /** 若尚未有合同，用现有 ship 锁补建航迹+合同。 */
     private static void ensureContract(ServerLevel sl, Entity entity, long shipId) {
+        RadarGuidanceLink.ensureBound(sl, entity, shipId);
         if (entity.getPersistentData().contains(com.yourname.radaraddon.guidance.GuidanceContract.NBT_CONTRACT)
                 && entity.getPersistentData().getLong(com.yourname.radaraddon.guidance.TrackFile.NBT_TRACK_ID) != 0L) {
             return;
@@ -249,6 +253,35 @@ public class MissileGuidanceSystem {
                         shipId, mode, emitter, false,
                         com.yourname.radaraddon.guidance.TrackFileSource.AUTONOMOUS,
                         entity.blockPosition()));
+    }
+
+    /** Receiver-bound RF estimates bypass the global ship-truth prediction cache. */
+    static SharedTargetPredictSnap resolveTargetPrediction(ServerLevel level, Entity missile, long trackIdFinal, long shipIdFinal) {
+        if (RadarGuidanceLink.managed(missile)) return RadarGuidanceLink.prediction(level, missile, shipIdFinal);
+        final UUID uuidFinal = missile.getUUID();
+        return SharedTargetPredict.getOrCompute(level, trackIdFinal, shipIdFinal, () -> {
+                var campaign = com.yourname.radaraddon.campaign.CampaignRuntime.unit(level, shipIdFinal);
+                if(campaign != null && campaign.alive()) { // observed intel only, never ground truth
+                    Vec3 seen = com.yourname.radaraddon.campaign.CampaignIntel.sharedPos(level, campaign);
+                    return seen == null ? null : new SharedTargetPredictSnap(seen,com.yourname.radaraddon.campaign.CampaignIntel.sharedVel(level, campaign),campaign.kind.dx,campaign.kind.dy,campaign.kind.dz,level.getGameTime());
+                }
+                var opt = VsShipCache.get(level, shipIdFinal);
+                if (opt.isPresent()) {
+                    VsShipCache.CachedShip ship = opt.get();
+                    Vec3 v = smoothTargetVel(uuidFinal, ship.vel());
+                    TrackFile.touchKinematics(level, trackIdFinal, ship.predictedPos(level.getGameTime()), v,
+                            ship.dx(), ship.dy(), ship.dz());
+                    return new SharedTargetPredictSnap(
+                            ship.predictedPos(level.getGameTime()), v,
+                            ship.dx(), ship.dy(), ship.dz(), level.getGameTime());
+                }
+                var vt = VirtualTargetRegistry.getPos(level, shipIdFinal);
+                if (vt.isPresent()) {
+                    return new SharedTargetPredictSnap(
+                            vt.get(), Vec3.ZERO, 10, 10, 10, level.getGameTime());
+                }
+                return null;
+            });
     }
 
     /**
@@ -657,31 +690,14 @@ public class MissileGuidanceSystem {
             final long trackIdFinal = trackId;
             final UUID uuidFinal = uuid;
 
-            SharedTargetPredictSnap snap = SharedTargetPredict.getOrCompute(level, trackIdFinal, shipIdFinal, () -> {
-                var campaign = com.yourname.radaraddon.campaign.CampaignRuntime.unit(level, shipIdFinal);
-                if(campaign != null && campaign.alive()) { // observed intel only, never ground truth
-                    Vec3 seen = com.yourname.radaraddon.campaign.CampaignIntel.sharedPos(level, campaign);
-                    return seen == null ? null : new SharedTargetPredictSnap(seen,com.yourname.radaraddon.campaign.CampaignIntel.sharedVel(level, campaign),campaign.kind.dx,campaign.kind.dy,campaign.kind.dz,level.getGameTime());
-                }
-                var opt = VsShipCache.get(level, shipIdFinal);
-                if (opt.isPresent()) {
-                    VsShipCache.CachedShip ship = opt.get();
-                    Vec3 v = smoothTargetVel(uuidFinal, ship.vel());
-                    TrackFile.touchKinematics(level, trackIdFinal, ship.predictedPos(level.getGameTime()), v,
-                            ship.dx(), ship.dy(), ship.dz());
-                    return new SharedTargetPredictSnap(
-                            ship.predictedPos(level.getGameTime()), v,
-                            ship.dx(), ship.dy(), ship.dz(), level.getGameTime());
-                }
-                var vt = VirtualTargetRegistry.getPos(level, shipIdFinal);
-                if (vt.isPresent()) {
-                    return new SharedTargetPredictSnap(
-                            vt.get(), Vec3.ZERO, 10, 10, 10, level.getGameTime());
-                }
-                return null;
-            });
+            boolean measuredRf = RadarGuidanceLink.managed(missile);
+            SharedTargetPredictSnap snap = resolveTargetPrediction(level, missile, trackIdFinal, shipIdFinal);
 
             if (snap == null) {
+                if (measuredRf) {
+                    runtime.markLostMemory();
+                    com.yourname.radaraddon.flight.FlightPublisher.hold(missile);
+                }
                 if (fadongji % 20 == 0) {
                     missile.getPersistentData().remove("target_ship");
                     it.remove();
@@ -707,6 +723,8 @@ public class MissileGuidanceSystem {
                     impactAim = com.yourname.radaraddon.guidance.ArmSeeker.perceivedAim(level, missile, ep);
                     if (com.yourname.radaraddon.guidance.ArmSeeker.frozen(missile)) targetVel = Vec3.ZERO;
                 }
+            } else if (measuredRf) {
+                impactAim = centerPos;
             } else {
                 Vec3 fallback = shipImpactAim(
                         com.yourname.radaraddon.flight.MunitionKinematics.worldPos(missile),
@@ -796,9 +814,20 @@ public class MissileGuidanceSystem {
                     }
                     continue;
                 }
+                // A newly active seeker replaces the platform estimate with this missile's own measurement.
+                measuredRf = RadarGuidanceLink.managed(missile);
+                if (measuredRf) {
+                    var observation = RadarGuidanceLink.effective(level, missile, shipIdFinal);
+                    if (observation != null && observation.usable()) {
+                        centerPos = RadarGuidanceLink.position(observation);
+                        targetVel = RadarGuidanceLink.velocity(observation);
+                        impactAim = centerPos;
+                        RadarGuidanceLink.writeAim(missile, observation);
+                    }
+                }
                 if (aamRes.outcome() == AamSeekerOutcome.SEDUCED && aamRes.aimOverride() != null) {
                     impactAim = aamRes.aimOverride();
-                } else if (aamRes.searchInflate() > 0) {
+                } else if (!measuredRf && aamRes.searchInflate() > 0) {
                     impactAim = AamSeekerLogic.inflateAim(impactAim, missile, aamRes.searchInflate(), level);
                 }
                 impactAim = SeekerTrackError.apply(level, missile, impactAim, aamProf, aamRes);

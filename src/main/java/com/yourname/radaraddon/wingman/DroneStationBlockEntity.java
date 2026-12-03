@@ -72,7 +72,6 @@ public class DroneStationBlockEntity extends BlockEntity {
 			this.fireAsk = wm.fireAsk;
 			wm.stationIff = this.iffCode;
 		}
-		Vec3 shipPos = gpsShipId != 0L ? WingmanOps.shipWorld(sl, gpsShipId) : null;
 		boolean wroteStationGps = false;
 		for (LoyalWingmanEntity live : DroneStationIndex.findAll(sl, this)) {
 			live.stationIff = this.iffCode;
@@ -84,6 +83,7 @@ public class DroneStationBlockEntity extends BlockEntity {
 			boolean chase = gpsShipId != 0L && track == gpsShipId
 					&& live.podProfile() != WingmanPodProfile.LOYAL
 					&& (live.getMode() == WingmanMode.GPS || live.getMode() == WingmanMode.ORBIT);
+			Vec3 shipPos = chase ? WingmanSensorTick.navigationPosition(sl, live, track) : null;
 			if (chase && shipPos != null) {
 				Vec3 at = new Vec3(shipPos.x, live.cruiseAltOr(shipPos.y + 16.0), shipPos.z);
 				if (!wroteStationGps) {
@@ -91,7 +91,7 @@ public class DroneStationBlockEntity extends BlockEntity {
 					wroteStationGps = true;
 				}
 				live.setGps(at);
-			} else if (hasGps && (live.getMode() == WingmanMode.GPS || live.getMode() == WingmanMode.ORBIT)) {
+			} else if (!chase && hasGps && (live.getMode() == WingmanMode.GPS || live.getMode() == WingmanMode.ORBIT)) {
 				Vec3 g = gpsAim();
 				if (g != null && g.lengthSqr() > 1.0e-6) live.setGps(g);
 			}

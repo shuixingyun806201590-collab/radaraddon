@@ -29,6 +29,10 @@ public final class RadarKernelWork {
     public static RadarFrame query(SensorSnapshot snap, RadarQuery q) {
         if (q != null && q.trace != null) q.trace.reset(q.worldTick);
         if (snap == null || q == null) return RadarFrame.empty();
+        boolean unified = RadarSignalModel.enabled(q);
+        double referenceCalibration = unified ? RadarSignalModel.calibration(q, K_EQ) : 1.0;
+        // One receiving aperture / dwell, with independent target echo ranges below.
+        double receiverNoise = unified ? RadarNoiseModel.noise(snap, q) : 0.0;
         int budget = Math.max(MIN_RAY_BUDGET, q.rayBudget);
         int azBins = ClutterSample.AZ_BINS;
         int rngBins = ClutterSample.RNG_BINS;
@@ -80,7 +84,17 @@ public final class RadarKernelWork {
         }
         SensorBody[] extra = q.overlay != null ? q.overlay : new SensorBody[0];
         int nBody = snap.bodies.length + extra.length;
-        for (int bi = 0; bi < nBody; bi++) {
+        int focusIndex = -1;
+        if (unified && q.focusId != 0L) for (int i = 0; i < nBody; i++) {
+            SensorBody body = i < snap.bodies.length ? snap.bodies[i] : extra[i - snap.bodies.length];
+            if (body != null && body.id == q.focusId) { focusIndex = i; break; }
+        }
+        int firstBody = unified ? RadarTargetBudget.first(q, nBody) : 0;
+        int considered = 0, evaluated = 0;
+        for (int step = 0; step < nBody + (focusIndex >= 0 ? 1 : 0); step++) {
+            int bi = focusIndex >= 0 && step == 0 ? focusIndex
+                    : Math.floorMod(firstBody + step - (focusIndex >= 0 ? 1 : 0), nBody);
+            if (focusIndex >= 0 && step > 0 && bi == focusIndex) continue;
             SensorBody b = bi < snap.bodies.length ? snap.bodies[bi] : extra[bi - snap.bodies.length];
             if (b == null) continue;
             RadarDetectionTrace trace = q.trace != null && q.trace.targetId == b.id ? q.trace : null;
@@ -97,6 +111,10 @@ public final class RadarKernelWork {
             if (q.focusId != 0 && (q.mode == RadarQueryMode.STT || q.mode == RadarQueryMode.PITBULL)
                     && b.id != q.focusId) {
                 if (trace != null) trace.reason = "focus";
+                continue;
+            }
+            if (unified && q.worldTick - b.gameTime > (long) (EXTRAPOLATE_S * 20.0)) {
+                if (trace != null) trace.reason = "stale";
                 continue;
             }
 
@@ -125,6 +143,14 @@ public final class RadarKernelWork {
                 if (trace != null) trace.reason = "el";
                 continue;
             }
+            if (unified) {
+                considered++;
+                if (q.targetBudget > 0 && evaluated >= q.targetBudget) {
+                    if (trace != null) trace.reason = "budget";
+                    continue;
+                }
+                evaluated++;
+            }
 
             SensorFace[] faces = b.faces;
             double sigma = 0, wx = 0, wy = 0, wz = 0;
@@ -133,15 +159,21 @@ public final class RadarKernelWork {
             boolean anyMasked = false;
             float ringSigma = -1f;
             if (b.bowX * b.bowX + b.bowZ * b.bowZ > 1.0e-4f) {
-                ringSigma = EchoRingCache.sigma(b.id, x, y, z, q.ox, q.oy, q.oz,
-                        b.bowX, b.bowZ, b.upX, b.upY, b.upZ, q.lambda);
+                ringSigma = unified
+                        ? EchoRingCache.sigmaAny(b.id, x, y, z, q.ox, q.oy, q.oz,
+                            b.bowX, b.bowZ, b.upX, b.upY, b.upZ, q.lambda)
+                        : EchoRingCache.sigma(b.id, x, y, z, q.ox, q.oy, q.oz,
+                            b.bowX, b.bowZ, b.upX, b.upY, b.upZ, q.lambda);
             }
             if (ringSigma >= 0f) {
-                sigma = ringSigma;
+                // A structural cache is not a visibility cache: this receiver's terrain path still applies.
+                float clear = unified ? ridgeClarity(snap, q, x, y, z) : 1f;
+                anyMasked = clear < 0.95f;
+                sigma = clear >= minClear ? ringSigma * clear : 0.0;
                 wx = x * sigma;
                 wy = y * sigma;
                 wz = z * sigma;
-                visFaces = 1;
+                visFaces = clear >= minClear ? 1 : 0;
                 minAz = az;
                 maxAz = az;
                 minR = R;
@@ -176,7 +208,7 @@ public final class RadarKernelWork {
             }
             }
             if (trace != null) trace.sigma = sigma;
-            if (visFaces == 0 || sigma < 0.08) {
+            if (visFaces == 0 || (unified ? !(sigma > 0.0) || !Double.isFinite(sigma) : sigma < 0.08)) {
                 if (trace != null) trace.reason = visFaces == 0 && anyMasked ? "terrain" : "noEcho";
                 continue;
             }
@@ -185,6 +217,8 @@ public final class RadarKernelWork {
             double snrLin = K_EQ * q.peakPower * (q.gain * q.gain) * (q.lambda * q.lambda) * sigma
                     / Math.max(1.0, R * R * R * R);
             if (q.procGain > 0.0 && q.procGain != 1.0) snrLin *= q.procGain;
+            if (unified) snrLin *= referenceCalibration;
+            if (trace != null) trace.preEnvironmentSnr = snrLin;
             snrLin *= SensorMath.elGain(el, q);
             snrLin *= seaMultipath(snap, q, R, x, y, z, el);
             snrLin *= PropagationChannel.rainMul(snap, q, R);
@@ -194,7 +228,9 @@ public final class RadarKernelWork {
             // ALT-1: airborne altitude bonus (R^4) on air targets, before the clutter / look-down / shadow / CFAR
             // thresholds below, which still apply unchanged. Ridge-masked faces were already dropped above.
             if (!Double.isNaN(q.altObsM)) {
-                snrLin *= RadarAltitudeGain.kernelSnrMul(q.altObsM, y, b.dy, q.seaLevel, snap.heightAt(x, z));
+                snrLin *= unified
+                        ? AirborneAltitudeModel.kernelSnrMultiplier(q, y, b.dy, snap.heightAt(x, z))
+                        : RadarAltitudeGain.kernelSnrMul(q.altObsM, y, b.dy, q.seaLevel, snap.heightAt(x, z));
             }
             int ab = SensorMath.clampi((int) (az / 360.0 * azBins), 0, azBins - 1);
             int rb = SensorMath.clampi((int) (R / q.maxRange * rngBins), 0, rngBins - 1);
@@ -205,9 +241,13 @@ public final class RadarKernelWork {
             if (lookDownCell) thresh *= 1.0 + cellClut * 3.2;
             if (inShadow) thresh *= 1.8;
             if (!q.multiPrf || lookDownCell) {
-                snrLin *= PropagationChannel.mtiMul(snap, mtiQ, b.vx, b.vy, b.vz, dx, dy, dz, lookDownCell);
+                snrLin *= PropagationChannel.mtiMul(snap, mtiQ,
+                        b.vx - (unified ? q.observerVx : 0.0),
+                        b.vy - (unified ? q.observerVy : 0.0),
+                        b.vz - (unified ? q.observerVz : 0.0), dx, dy, dz, lookDownCell);
             }
-            snrLin /= 1.0 + jamAt(snap, q, x, y, z);
+            double noise = unified ? receiverNoise : jamAt(snap, q, x, y, z);
+            snrLin /= 1.0 + noise;
             float cfar = cfarMean(clut, ab, rb, azBins, rngBins, q.cfarWindow);
             thresh *= 1.0 + q.cfarK * cfar;
 
@@ -226,13 +266,18 @@ public final class RadarKernelWork {
                 spanMax = Math.max(maxR, reportR);
             }
 
+            double margin = snrLin / Math.max(1e-6, thresh);
             boolean over = snrLin >= thresh;
-            double pd = 1.0 - Math.exp(-SensorMath.clamp(snrLin / Math.max(1e-6, thresh), 0, 8));
+            double pd = 1.0 - Math.exp(-SensorMath.clamp(margin, 0, 8));
+            boolean burnRecovered = unified && noise > 0.0 && margin >= 1.0;
             boolean pass = iffFriend || (over && SensorMath.unit01(q.worldSeed, q.worldTick, b.id) < pd);
             if (trace != null) {
                 trace.snr = snrLin;
                 trace.threshold = thresh;
                 trace.pd = pd;
+                trace.margin = margin;
+                trace.jamNoise = noise;
+                trace.burnRecovered = burnRecovered;
                 trace.pdPass = pass;
                 trace.airborneAccepted = iffFriend || pass || (float) pd >= 0.28f;
                 trace.reason = pass ? "accepted" : "weak";
@@ -247,12 +292,43 @@ public final class RadarKernelWork {
                 minAz = (float) SensorMath.wrapDeg(az - 4);
                 maxAz = (float) SensorMath.wrapDeg(az + 4);
             }
+            double vx = b.vx, vy = b.vy, vz = b.vz;
+            float positionError = 0f, velocityError = 0f;
+            if (unified) {
+                positionError = RadarMeasurementError.positionScale(R, margin, q.measurementPrecision);
+                velocityError = RadarMeasurementError.velocityScale(margin, q.measurementPrecision);
+                double oldRange = Math.sqrt((cx - q.ox) * (cx - q.ox) + (cy - q.oy) * (cy - q.oy)
+                        + (cz - q.oz) * (cz - q.oz));
+                double oldAz = SensorMath.azDeg(cx - q.ox, cz - q.oz);
+                // The quoted error is a 3-D bound, not a separate full bound on every component.
+                double p = positionError / Math.sqrt(3.0), v = velocityError / Math.sqrt(3.0);
+                cx += p * RadarMeasurementError.component(q, b.id, 0);
+                cy += p * RadarMeasurementError.component(q, b.id, 1);
+                cz += p * RadarMeasurementError.component(q, b.id, 2);
+                vx += v * RadarMeasurementError.component(q, b.id, 3);
+                vy += v * RadarMeasurementError.component(q, b.id, 4);
+                vz += v * RadarMeasurementError.component(q, b.id, 5);
+                double newRange = Math.sqrt((cx - q.ox) * (cx - q.ox) + (cy - q.oy) * (cy - q.oy)
+                        + (cz - q.oz) * (cz - q.oz));
+                double azError = SensorMath.wrapDeg(SensorMath.azDeg(cx - q.ox, cz - q.oz) - oldAz);
+                minAz += azError;
+                maxAz += azError;
+                spanMin = Math.max(0.0, spanMin + newRange - oldRange);
+                spanMax = Math.max(spanMin, spanMax + newRange - oldRange);
+            }
+            if (trace != null) {
+                trace.positionErrorMeters = positionError;
+                trace.velocityErrorMps = velocityError;
+            }
             float snr01 = (float) SensorMath.clamp(snrLin / (thresh * 4.0), 0.05, 1.0);
             RadarSpan span = new RadarSpan(b.id, (float) minAz, (float) maxAz,
                     (float) spanMin, (float) spanMax,
                     (float) SensorMath.clamp(snrLin, 0, 64), snr01,
-                    cx, cy, cz, b.vx, b.vy, b.vz, b.dx, b.dy, b.dz, b.volume, b.type,
-                    iffFriend, pass, anyMasked || inShadow, (float) pd);
+                    cx, cy, cz, vx, vy, vz, b.dx, b.dy, b.dz, b.volume, b.type,
+                    iffFriend, pass, anyMasked || inShadow, (float) pd,
+                    unified ? sigma : Double.NaN, unified ? margin : Double.NaN,
+                    unified ? noise : 0.0, burnRecovered, positionError, velocityError,
+                    unified ? q.worldTick : Long.MIN_VALUE);
             spans.add(span);
             if (trace != null) trace.hasSpan = true;
             if (!iffFriend) {
@@ -270,14 +346,18 @@ public final class RadarKernelWork {
         }
         EmClimateSlice climate = PropagationChannel.climate(snap);
         float coverage = plan.full <= 0 ? 0f : plan.rays / (float) plan.full;
-        SensorQuality qual = new SensorQuality(plan.decimated, plan.rays, budget, coverage, q.lookDown,
+        boolean targetsSkipped = unified && evaluated < considered;
+        if (targetsSkipped) coverage = Math.min(coverage, evaluated / (float) considered);
+        SensorQuality qual = new SensorQuality(plan.decimated || targetsSkipped, plan.rays, budget, coverage, q.lookDown,
                 climate.raining(), climate.ducting(), climate.thunderNoise(),
-                stepsUsed, plan.stepBudget, plan.baseStep, plan.growth, plan.azStride);
+                stepsUsed, plan.stepBudget, plan.baseStep, plan.growth, plan.azStride,
+                considered, evaluated, unified ? q.targetBudget : 0);
         return new RadarFrame(spans, samples, qual, illum, jamVerdict(snap.jams, q));
     }
 
     public static RadarJamVerdict jamVerdict(SensorJamSource[] jams, RadarQuery q) {
         if (q == null) return RadarJamVerdict.NONE;
+        if (RadarSignalModel.enabled(q)) return RadarNoiseModel.verdict(jams, q);
         double rx = q.ox, ry = q.oy, rz = q.oz;
         boolean inBeam = false;
         SensorJamSource strongest = null;
@@ -285,7 +365,7 @@ public final class RadarKernelWork {
         double strength = 0;
         if (jams != null) {
             for (SensorJamSource j : jams) {
-                if (j == null) continue;
+                if (j == null || j.receiverModel == SensorJamSource.MODEL_UNIFIED) continue;
                 if (j.kind == SensorJamSource.KIND_VICTIM && victimCovers(j, rx, ry, rz)) {
                     inBeam = true;
                     if (strongest == null || j.power > strongest.power) strongest = j;
@@ -559,6 +639,7 @@ public final class RadarKernelWork {
     }
 
     private static boolean counts(SensorJamSource j, RadarQuery q) {
+        if (j.receiverModel == SensorJamSource.MODEL_UNIFIED) return false;
         if (q.mode == RadarQueryMode.PITBULL) return centerDist(j, q) <= j.range;
         if (j.kind == SensorJamSource.KIND_VICTIM) return victimCovers(j, q.ox, q.oy, q.oz);
         if (j.kind == SensorJamSource.KIND_DOME) return domeCounts(j, q);

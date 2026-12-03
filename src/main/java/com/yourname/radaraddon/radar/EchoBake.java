@@ -5,6 +5,7 @@ import com.yourname.radaraddon.sensor.EchoRingCache;
 import com.yourname.radaraddon.sensor.EchoVolume;
 import com.yourname.radaraddon.sensor.RadarKernel;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
+import com.yourname.radaraddon.vs2.ShipEchoProjector;
 import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import net.minecraft.core.BlockPos;
@@ -17,7 +18,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 
 /**
- * 全服同时只 bake 一艘有涂层的船。填粗格子和采样回波圈都不在雷达搜索里做。
+ * 全服同时只 bake 一艘船。普通结构走有界兴趣注册，体素与射线工作仍分帧，不在搜索中执行。
  */
 public final class EchoBake {
     private static final int FILL_PER_TICK = 24;
@@ -26,6 +27,8 @@ public final class EchoBake {
 
     /** 准星还在这艘船上时，从开扫算起 4 秒一轮。 */
     private static final int WATCH_REFRESH = 80;
+    private static final long INTEREST_TTL = 1200L;
+    private static final long STRUCTURE_REFRESH = 200L;
 
     private static long stamp = Long.MIN_VALUE;
     private static long jobShip;
@@ -35,10 +38,16 @@ public final class EchoBake {
     private static int jobHash;
     private static long jobStarted;
     private static long nextPick;
+    private static String jobDimension;
+    private static boolean jobUnknown;
+    private static AABB jobBounds;
     private static final Long2LongOpenHashMap DUE = new Long2LongOpenHashMap();
     /** 透视正在看的船，到这个 tick 为止优先 bake，没涂层也算。 */
     private static final Long2LongOpenHashMap WATCH_UNTIL = new Long2LongOpenHashMap();
     private static final it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<String> WATCH_DIM =
+            new it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<>();
+    private static final Long2LongOpenHashMap INTEREST_UNTIL = new Long2LongOpenHashMap();
+    private static final it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<String> INTEREST_DIM =
             new it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<>();
 
     private EchoBake() {}
@@ -56,6 +65,8 @@ public final class EchoBake {
 
     public static void dirty(long shipId) {
         if (shipId == 0L) return;
+        EchoRingCache.clear(shipId);
+        ShipEchoProjector.clear(shipId);
         DUE.put(shipId, 0L);
         if (jobShip == shipId) {
             jobShip = 0L;
@@ -63,6 +74,27 @@ public final class EchoBake {
             jobRing = null;
         }
         nextPick = 0L;
+    }
+
+    /** Background structural interest; does not receive the viewer's priority or larger per-tick budget. */
+    public static void interest(long shipId, String dim, long serverTick) {
+        if (shipId <= 0L || dim == null || dim.isEmpty()) return;
+        INTEREST_UNTIL.put(shipId, serverTick + INTEREST_TTL);
+        INTEREST_DIM.put(shipId, dim);
+    }
+
+    public static void clearDimension(String dimension) {
+        if (dimension == null) return;
+        LongArrayList ids = new LongArrayList();
+        for (var e : INTEREST_DIM.long2ObjectEntrySet()) if (dimension.equals(e.getValue())) ids.add(e.getLongKey());
+        for (var e : WATCH_DIM.long2ObjectEntrySet()) if (dimension.equals(e.getValue()) && !ids.contains(e.getLongKey())) ids.add(e.getLongKey());
+        for (int i = 0; i < ids.size(); i++) {
+            long id = ids.getLong(i);
+            INTEREST_UNTIL.remove(id); INTEREST_DIM.remove(id); WATCH_UNTIL.remove(id); WATCH_DIM.remove(id); DUE.remove(id);
+            EchoRingCache.clear(id); ShipEchoProjector.clear(id);
+        }
+        if (dimension.equals(jobDimension)) finishIdle();
+        stamp = Long.MIN_VALUE;
     }
 
     /** 透视对准这艘船。没圈就马上算；已经有圈也留在 4 秒刷新队列里，不要求已经喷过。 */
@@ -82,14 +114,14 @@ public final class EchoBake {
         long now = RamCoatLedger.now(server);
         long tickNow = server.getTickCount();
         dropExpiredWatch(tickNow);
-        if (jobShip != 0L && !ledger.shipLive(jobShip, now) && !watching(jobShip, tickNow)) {
-            EchoRing prev = EchoRingCache.get(jobShip);
-            if (prev != null && prev.radar) EchoRingCache.clear(jobShip);
-            jobShip = 0L;
-            jobVol = null;
-            jobRing = null;
+        dropExpiredInterest(tickNow);
+        if (jobShip != 0L && !ledger.shipLive(jobShip, now) && !watching(jobShip, tickNow) && !interested(jobShip, tickNow)) {
+            EchoRingCache.clear(jobShip);
+            ShipEchoProjector.clear(jobShip);
+            DUE.remove(jobShip);
+            finishIdle();
         }
-        if (jobShip != 0L && !watching(jobShip, tickNow) && dueWatched(tickNow) != 0L) {
+        if (jobShip != 0L && !watching(jobShip, tickNow) && !interested(jobShip, tickNow) && dueWatched(tickNow) != 0L) {
             DUE.put(jobShip, tickNow + 40L);
             finishIdle();
         }
@@ -124,6 +156,8 @@ public final class EchoBake {
             }
             jobRing = new EchoRing();
             jobRing.volumeHash = jobVol.hash;
+            EchoRing previous = EchoRingCache.get(jobShip);
+            if (previous != null && previous.volumeHash != jobVol.hash) ShipEchoProjector.clear(jobShip);
             sampleIndex = 0;
         }
         int sampleBudget = watching(jobShip, server.getTickCount()) ? 12 : SAMPLE_PER_TICK;
@@ -170,7 +204,8 @@ public final class EchoBake {
             if (next <= tick) next = tick + 10L;
             DUE.put(shipId, next);
         } else {
-            DUE.put(shipId, tick + 100L);
+            EchoRing cached = EchoRingCache.get(shipId);
+            DUE.put(shipId, tick + (interested(shipId, tick) && (cached == null || !cached.radar) ? STRUCTURE_REFRESH : 100L));
         }
     }
 
@@ -196,6 +231,9 @@ public final class EchoBake {
         jobRing = null;
         sampleIndex = 0;
         nextPick = 0L;
+        jobDimension = null;
+        jobUnknown = false;
+        jobBounds = null;
     }
 
     /** 某一向完全打空时，用左右邻居补上外壳点，避免轮廓突然拐回船心。 */
@@ -312,6 +350,22 @@ public final class EchoBake {
         return WATCH_UNTIL.get(shipId) >= tick;
     }
 
+    private static boolean interested(long shipId, long tick) {
+        return INTEREST_UNTIL.containsKey(shipId) && INTEREST_UNTIL.get(shipId) >= tick;
+    }
+
+    private static void dropExpiredInterest(long tick) {
+        LongArrayList drop = new LongArrayList();
+        for (Long2LongOpenHashMap.Entry e : INTEREST_UNTIL.long2LongEntrySet()) if (e.getLongValue() < tick) drop.add(e.getLongKey());
+        for (int i = 0; i < drop.size(); i++) {
+            long id = drop.getLong(i); INTEREST_UNTIL.remove(id); INTEREST_DIM.remove(id);
+            EchoRing ring = EchoRingCache.get(id);
+            if (!watching(id, tick) && id != jobShip && (ring == null || !ring.radar)) {
+                DUE.remove(id); EchoRingCache.clear(id); ShipEchoProjector.clear(id);
+            }
+        }
+    }
+
     private static void dropExpiredWatch(long tick) {
         LongArrayList drop = new LongArrayList();
         for (Long2LongOpenHashMap.Entry e : WATCH_UNTIL.long2LongEntrySet()) {
@@ -330,6 +384,9 @@ public final class EchoBake {
             if (e.getLongValue() < tick) continue;
             long id = e.getLongKey();
             if (!ids.contains(id)) ids.add(id);
+        }
+        for (Long2LongOpenHashMap.Entry e : INTEREST_UNTIL.long2LongEntrySet()) {
+            if (e.getLongValue() >= tick && !ids.contains(e.getLongKey())) ids.add(e.getLongKey());
         }
         long best = 0L;
         long bestDue = Long.MAX_VALUE;
@@ -363,9 +420,12 @@ public final class EchoBake {
         jobVol.refX = (yard.minX + yard.maxX) * 0.5;
         jobVol.refZ = (yard.minZ + yard.maxZ) * 0.5;
         jobStarted = server.getTickCount();
+        jobDimension = world.dimension().location().toString();
+        jobUnknown = false;
+        jobBounds = yard;
         jobRing = null;
         sampleIndex = 0;
-        jobHash = grid[0] ^ (grid[1] << 4) ^ (grid[2] << 8) ^ (grid[3] << 16) ^ (grid[4] << 20);
+        jobHash = java.util.Arrays.hashCode(grid);
         return true;
     }
 
@@ -381,15 +441,13 @@ public final class EchoBake {
         int nx = (sx + cell - 1) / cell;
         int ny = (sy + cell - 1) / cell;
         int nz = (sz + cell - 1) / cell;
-        while ((long) nx * ny * nz > EchoVolume.CAP && cell < 16) {
+        while ((long) nx * ny * nz > EchoVolume.CAP && cell < (1 << 29)) {
             cell *= 2;
             nx = (sx + cell - 1) / cell;
             ny = (sy + cell - 1) / cell;
             nz = (sz + cell - 1) / cell;
         }
-        nx = Math.max(1, Math.min(nx, 48));
-        ny = Math.max(1, Math.min(ny, 24));
-        nz = Math.max(1, Math.min(nz, 48));
+        // Coarsen the full hull instead of clipping its far side or imposing a player ship-size limit.
         return new int[]{minX, minY, minZ, cell, nx, ny, nz};
     }
 
@@ -408,6 +466,7 @@ public final class EchoBake {
         int budget = watching(jobShip, server.getTickCount()) ? 80 : FILL_PER_TICK;
         int n = jobVol.size();
         int end = Math.min(n, jobVol.cursor + budget);
+        boolean hasCoating = ledger.shipLive(jobShip, now);
         for (int i = jobVol.cursor; i < end; i++) {
             int ix = i % jobVol.nx;
             int iy = (i / jobVol.nx) % jobVol.ny;
@@ -415,7 +474,12 @@ public final class EchoBake {
             int x0 = jobVol.ox + ix * jobVol.cell;
             int y0 = jobVol.oy + iy * jobVol.cell;
             int z0 = jobVol.oz + iz * jobVol.cell;
-            jobVol.cells[i] = (byte) cellKind(yard, ledger, jobShip, now, x0, y0, z0, jobVol.cell);
+            jobVol.cells[i] = (byte) cellKind(yard, ledger, jobShip, now, x0, y0, z0, jobVol.cell, hasCoating);
+            if (jobUnknown) {
+                DUE.put(jobShip, server.getTickCount() + 40L);
+                finishIdle();
+                return;
+            }
         }
         jobVol.cursor = end;
         if (jobVol.cursor >= n) {
@@ -427,7 +491,8 @@ public final class EchoBake {
     private static String dimOf(RamCoatLedger ledger, long shipId) {
         String dim = ledger.dim(shipId);
         if (dim != null && !dim.isEmpty()) return dim;
-        return WATCH_DIM.get(shipId);
+        String watched = WATCH_DIM.get(shipId);
+        return watched != null ? watched : INTEREST_DIM.get(shipId);
     }
 
     /**
@@ -435,11 +500,16 @@ public final class EchoBake {
      * 否则外壳上的吸波被丢掉，回波落到里面的金属上，喷过和没喷的距离会一样。
      */
     private static int cellKind(ServerLevel yard, RamCoatLedger ledger, long shipId, long now,
-                                int x0, int y0, int z0, int cell) {
-        for (int dz = 0; dz < cell; dz++) {
-            for (int dy = 0; dy < cell; dy++) {
-                for (int dx = 0; dx < cell; dx++) {
-                    if (ledger.coated(shipId, x0 + dx, y0 + dy, z0 + dz, now)) return 2;
+                                int x0, int y0, int z0, int cell, boolean hasCoating) {
+        int probes = cell <= 16 ? cell : 8;
+        if (hasCoating) for (int zi = 0; zi < probes; zi++) {
+            int dz = probes <= 1 ? 0 : zi * (cell - 1) / (probes - 1);
+            for (int yi = 0; yi < probes; yi++) {
+                int dy = probes <= 1 ? 0 : yi * (cell - 1) / (probes - 1);
+                for (int xi = 0; xi < probes; xi++) {
+                    int dx = probes <= 1 ? 0 : xi * (cell - 1) / (probes - 1);
+                    if (ledger.coated(shipId, x0 + dx, y0 + dy, z0 + dz, now)
+                            && solid(yard, x0 + dx, y0 + dy, z0 + dz)) return 2;
                 }
             }
         }
@@ -467,7 +537,11 @@ public final class EchoBake {
 
     private static boolean solid(ServerLevel yard, int x, int y, int z) {
         if (y < yard.getMinBuildHeight() || y >= yard.getMaxBuildHeight()) return false;
+        if (jobBounds != null && (x < Math.floor(jobBounds.minX) || x >= Math.ceil(jobBounds.maxX)
+                || y < Math.floor(jobBounds.minY) || y >= Math.ceil(jobBounds.maxY)
+                || z < Math.floor(jobBounds.minZ) || z >= Math.ceil(jobBounds.maxZ))) return false;
         BlockPos pos = new BlockPos(x, y, z);
+        if (!yard.hasChunkAt(pos)) { jobUnknown = true; return false; }
         BlockState state = yard.getBlockState(pos);
         if (state.isAir()) return false;
         if (!state.getFluidState().isEmpty() && !state.blocksMotion()

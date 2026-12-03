@@ -360,7 +360,7 @@ public final class AcmBrain {
 		long now = self.tick;
 		double range = tgt.distanceTo(self.x, self.y, self.z);
 		boolean radarAam = anyAvailable(in.loadout, now, true);
-		if (radarAam && (tgt.radarTrack || tgt.visual) && range <= 9000.0) lockWanted = tgt.shipId;
+		if (radarAam && (tgt.radarTrack || tgt.visual)) lockWanted = tgt.shipId;
 
 		AcmShot support = book.needsSupport(tgt.shipId, now, tgt.x, tgt.y, tgt.z, in.specs);
 		if (support != null) {

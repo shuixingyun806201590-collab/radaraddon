@@ -129,6 +129,7 @@ public final class SensorScanOps {
         if (mode == RadarQueryMode.STT && !be.getRadarLockedShipIds().isEmpty()) {
             q.focusId = be.getRadarLockedShipIds().get(0);
         }
+        if (q.focusId == 0L) q.focusId = be.getPrimaryRadarLockId();
         fillJamFields(q, sl, ctx.ownShipId, origin, true, true);
         q.trace = AirborneRadarDiagnostics.beginQuery(be, sl);
         RadarFrame raw = SensorCore.query(q);
@@ -295,6 +296,7 @@ public final class SensorScanOps {
         q.focusId = shipId;
         if(sl!=null&&radarPos!=null)q.overlay=com.yourname.radaraddon.campaign.CampaignIntel.bodies(sl,radarPos,range).toArray(new SensorBody[0]);
         applyRf(q, ctx, RadarBand.X);
+        applyObservationModel(q, ctx);
         if (sl != null && SensorCore.iffInSnapshot() && q.ownId != 0) {
             q.ownIff = IffRegistry.get(sl, q.ownId);
         }
@@ -312,7 +314,9 @@ public final class SensorScanOps {
             float quality = s.friend ? 1f : AirborneTrackQuality.clamp(s.pd);
             int state = observationState(s.friend, jammed, quality);
             out.add(new AirborneRadarTarget(s.shipId, p, new Vec3(s.vx, s.vy, s.vz),
-                    origin.distanceTo(p), jammed, s.friend, 0, quality, state));
+                    origin.distanceTo(p), jammed, s.friend, 0, quality, state,
+                    AirborneCaptureState.CANDIDATE, 0f, s.positionErrorMeters, s.velocityErrorMps,
+                    s.margin, s.measurementTick));
         }
         return out;
     }
@@ -382,6 +386,7 @@ public final class SensorScanOps {
         q.prevHeadingDeg = ctx.prevHeadingDeg;
         q.dwellPaint = ctx.rotatingBeam && mode == RadarQueryMode.RWS;
         applyRf(q, ctx, RadarBand.L);
+        applyObservationModel(q, ctx);
         if (SensorCore.iffInSnapshot() && ctx.ownShipId != 0) {
             q.ownIff = IffRegistry.get(sl, ctx.ownShipId);
         }
@@ -394,8 +399,21 @@ public final class SensorScanOps {
         if (q == null) return;
         q.jamAirPlatform = air;
         q.jamOwnIff = own != 0L && sl != null ? IffRegistry.get(sl, own) : 0;
-        q.jamForcedBlind = blind && sl != null && radarPos != null
+        q.jamForcedBlind = q.referenceRangeM <= 0.0 && blind && sl != null && radarPos != null
                 && AiGroundEwIndex.isJammed(sl, own, radarPos);
+    }
+
+    private static void applyObservationModel(RadarQuery q, ScanContext ctx) {
+        if (ctx == null || ctx.referenceRangeM <= 0.0) return;
+        q.referenceRangeM = ctx.referenceRangeM;
+        q.referenceSigmaM2 = com.yourname.radaraddon.sensor.RadarSignalModel.REFERENCE_SIGMA_M2;
+        q.referenceProcGain = com.yourname.radaraddon.sensor.RadarSignalModel.REFERENCE_PROC_GAIN;
+        q.measurementPrecision = ctx.measurementPrecision;
+        q.measurementKey = ctx.measurementKey;
+        q.observerVx = ctx.observerVelocity.x;
+        q.observerVy = ctx.observerVelocity.y;
+        q.observerVz = ctx.observerVelocity.z;
+        q.targetBudget = 256;
     }
 
     /** Snapshot jams when this tick already published; otherwise the live jam list. Does not ingest. */
@@ -474,6 +492,117 @@ public final class SensorScanOps {
         if (band == RadarBand.C) return 2500;
         if (band == RadarBand.KU) return 10000;
         return 8000;
+    }
+
+    /** Active receiver query. Reads the already-published sensor world; never freezes terrain per missile. */
+    public static RadarFrame seekerFrame(ServerLevel sl, net.minecraft.world.entity.Entity missile,
+                                         Vec3 origin, Vec3 velocityMps, Vec3 direction, double halfCone,
+                                         double referenceRange, long focusId) {
+        if (sl == null || missile == null || origin == null || direction == null
+                || direction.lengthSqr() < 1.0e-10 || !SensorCore.enabled()
+                || !VS2ReflectionHelper.isLiveMinecraftLevel(sl)) return RadarFrame.empty();
+        SensorSnapshot snapshot = SensorCore.snapshot(SensorPlatform.dimKey(sl));
+        long now = sl.getGameTime();
+        if (snapshot == null || snapshot.gameTime > now
+                || now - snapshot.gameTime > com.yourname.radaraddon.guidance.SeekerBrain.snapStaleTicks())
+            return RadarFrame.empty();
+        long own = com.yourname.radaraddon.BreadMissileVsSafety.launchShipId(missile);
+        RadarQuery q = mobileQuery(sl, origin, velocityMps, direction, own, referenceRange, RadarQueryMode.PITBULL);
+        q.halfAzDeg = Math.max(2.0, halfCone);
+        q.halfElDeg = q.halfAzDeg;
+        q.elBelowDeg = q.halfAzDeg;
+        q.focusId = focusId;
+        q.procGain = 1.0;
+        q.referenceProcGain = 1.0;
+        q.measurementKey = com.yourname.radaraddon.guidance.RadarGuidanceLink.seekerKey(missile);
+        q.measurementPrecision = 1.0;
+        q.altObsM = Double.NaN;
+        q.prfHz = 15000.0;
+        q.rayBudget = 8;
+        q.targetBudget = 256;
+        q.overlay = mobileOverlays(sl, own, origin, q.maxRange);
+        RadarFrame frame = SensorCore.query(q);
+        for (var pulse : frame.illuminates) SensorIlluminateIndex.publish(sl, pulse);
+        return frame;
+    }
+
+    /** An AI without a fitted block uses the same RF model and measured spans as a player receiver. */
+    public static RadarFrame virtualAirborneFrame(ServerLevel sl, long observerId, Vec3 origin,
+                                                  Vec3 velocityMps, Vec3 nose, AirborneRadarProfile fit,
+                                                  long focusId, int budget) {
+        if (sl == null || origin == null || nose == null || nose.lengthSqr() < 1.0e-10
+                || !SensorCore.enabled() || !VS2ReflectionHelper.isLiveMinecraftLevel(sl)) return RadarFrame.empty();
+        AirborneRadarProfile profile = fit == null ? AirborneRadarProfile.MECHANICAL_PD : fit;
+        RadarQuery q = mobileQuery(sl, origin, velocityMps, nose, observerId,
+                com.yourname.radaraddon.sensor.RadarSignalModel.AIRBORNE_REFERENCE_METERS,
+                focusId == 0L ? RadarQueryMode.RWS : RadarQueryMode.STT);
+        q.halfAzDeg = profile.defaultAzHalf;
+        q.halfElDeg = profile.defaultElHalf;
+        q.elBelowDeg = profile.defaultElHalf;
+        q.focusId = focusId;
+        q.procGain = profile.procGain;
+        q.referenceProcGain = com.yourname.radaraddon.sensor.RadarSignalModel.REFERENCE_PROC_GAIN;
+        q.measurementKey = observerId ^ 0x41434d5241444152L;
+        q.measurementPrecision = profile.precision;
+        q.multiPrf = profile.multiPrf;
+        q.altObsM = RadarAltitude.shipAltM(sl, null, origin);
+        q.prfHz = focusId == 0L ? 8000.0 : 12000.0;
+        q.rayBudget = Math.max(8, Math.min(48, budget));
+        q.targetBudget = 256;
+        // Search owns ingest. Tracking reuses the frame, matching the physical radar's no-ingest lock path.
+        if (focusId == 0L) SensorPlatform.ingest(sl, origin, q.maxRange);
+        SensorSnapshot snapshot = SensorCore.snapshot(q.dimKey);
+        if (snapshot == null || snapshot.gameTime > sl.getGameTime()
+                || sl.getGameTime() - snapshot.gameTime > 20L) return RadarFrame.empty();
+        q.overlay = mobileOverlays(sl, observerId, origin, q.maxRange);
+        return AirTargetCheck.airOnly(sl, SensorCore.query(q));
+    }
+
+    private static RadarQuery mobileQuery(ServerLevel sl, Vec3 origin, Vec3 velocityMps, Vec3 axis,
+                                          long own, double referenceRange, RadarQueryMode mode) {
+        RadarQuery q = new RadarQuery();
+        q.dimKey = SensorPlatform.dimKey(sl);
+        q.ox = origin.x; q.oy = origin.y; q.oz = origin.z;
+        if (velocityMps != null) {
+            q.observerVx = velocityMps.x; q.observerVy = velocityMps.y; q.observerVz = velocityMps.z;
+        }
+        q.headingDeg = Math.toDegrees(Math.atan2(axis.z, axis.x));
+        q.pitchDeg = ScanContext.pitchOf(axis);
+        q.elPattern = RadarQuery.EL_PENCIL;
+        q.referenceRangeM = Math.max(1.0, referenceRange);
+        q.referenceSigmaM2 = com.yourname.radaraddon.sensor.RadarSignalModel.REFERENCE_SIGMA_M2;
+        q.maxRange = RadarQueryWindow.forReceiver(sl, origin, q.referenceRangeM);
+        q.minRange = 8.0;
+        q.peakPower = com.yourname.radaraddon.sensor.RadarSignalModel.REFERENCE_POWER;
+        q.gain = com.yourname.radaraddon.sensor.RadarSignalModel.REFERENCE_GAIN;
+        q.lambda = com.yourname.radaraddon.sensor.RadarSignalModel.REFERENCE_LAMBDA;
+        q.ownId = own;
+        q.ownIds = OwnAirframe.members(sl, own);
+        q.ownIff = own == 0L ? 0 : IffRegistry.get(sl, own);
+        q.seaLevel = com.yourname.radaraddon.RadarSeaMask.seaLevel(sl, origin);
+        q.worldTick = sl.getGameTime(); q.worldSeed = sl.getSeed();
+        q.mode = mode;
+        q.lookDown = q.pitchDeg < -2.0;
+        fillJamFields(q, sl, own, origin, true, true);
+        return q;
+    }
+
+    private static SensorBody[] mobileOverlays(ServerLevel sl, long own, Vec3 origin, double range) {
+        List<SensorBody> bodies = new ArrayList<>(com.yourname.radaraddon.campaign.CampaignIntel.bodies(sl, origin, range));
+        long now = sl.getGameTime();
+        long[] ownIds = OwnAirframe.members(sl, own);
+        for (var ghost : com.yourname.radaraddon.carrier.GhostAircraftRegistry.inRange(sl, origin, range)) {
+            if (com.yourname.radaraddon.sensor.AirframeGraph.contains(ownIds, ghost.hostShipId())) continue;
+            bodies.add(SensorPlatform.ghost(ghost.id(), ghost.pos(), ghost.vel(), ghost.dx(), ghost.dy(), ghost.dz(), now,
+                    IffRegistry.isFriend(sl, own, ghost.hostShipId())));
+        }
+        for (var contact : com.yourname.radaraddon.wingman.WingmanContactRegistry.inRange(sl, origin, range)) {
+            if (contact == null || contact.pos == null
+                    || com.yourname.radaraddon.sensor.AirframeGraph.contains(ownIds, contact.hostShipId)) continue;
+            bodies.add(SensorPlatform.ghost(contact.id, contact.pos, contact.vel, contact.dx, contact.dy, contact.dz, now,
+                    IffRegistry.isFriend(sl, own, contact.hostShipId)));
+        }
+        return bodies.toArray(new SensorBody[0]);
     }
 
 }

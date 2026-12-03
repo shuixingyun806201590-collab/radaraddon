@@ -4,6 +4,7 @@ import com.yourname.radaraddon.block.entity.AirborneMissileTrack;
 import com.yourname.radaraddon.block.entity.AirborneRadarTarget;
 import com.yourname.radaraddon.client.hmd.AirborneHmdHud;
 import com.yourname.radaraddon.client.hmd.HmdSymbology;
+import com.yourname.radaraddon.radar.AirborneCaptureState;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -33,10 +34,12 @@ public final class AirborneScopeMarks {
         if (t == null) return SKIP;
         if (t.iffFriend()) return FRIEND;
         if (t.shipId() == 0L) return SKIP; // Suppression snow is not a target.
-        if (AirborneContactStyle.degraded(t.trackState(), t.quality(), t.jammed())) return DEGRADED;
-        if (t.shipId() != 0L && t.shipId() == primary) return LOCK;
-        if (locked != null && t.shipId() != 0L && locked.contains(t.shipId())) return SOFT;
-        if (selected || cue) return SELECT;
+        if (t.captureState() >= AirborneCaptureState.MEMORY || t.captureState() < 0
+                || AirborneContactStyle.degraded(t.trackState(), t.quality(), t.jammed())) return DEGRADED;
+        boolean requested = t.shipId() == primary || locked != null && locked.contains(t.shipId());
+        if (t.captureState() == AirborneCaptureState.TRACKING && t.shipId() == primary) return LOCK;
+        if (t.captureState() == AirborneCaptureState.TRACKING && requested) return SOFT;
+        if (selected || cue || requested) return SELECT;
         return BAR;
     }
 
@@ -47,11 +50,17 @@ public final class AirborneScopeMarks {
 
     public static int kind(AirborneRadarTarget t, long primary, List<Long> locked,
                            boolean selected, boolean cue, boolean eo) {
+        return kind(t, primary, locked, selected, cue, eo, true);
+    }
+
+    public static int kind(AirborneRadarTarget t, long primary, List<Long> locked,
+                           boolean selected, boolean cue, boolean eo, boolean stableDisplay) {
         if (eo && t != null && t.shipId() != 0L) {
             if (t.iffFriend()) return FRIEND;
             return t.shipId() == primary ? LOCK : SOFT;
         }
         int k = kind(t, primary, locked, selected, cue);
+        if (!stableDisplay && (k == LOCK || k == SOFT)) return SELECT;
         if (eo && (k == BAR || k == SELECT)) return SOFT;
         return k;
     }

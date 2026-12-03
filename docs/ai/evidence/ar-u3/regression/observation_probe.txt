@@ -1,0 +1,2 @@
+PASS 365 production receiver observation/capture/uncertainty/provenance assertions
+NOT_RUN live query/BE/weapon integration; Target Vec3 is a value-only API fixture

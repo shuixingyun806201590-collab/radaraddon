@@ -16,13 +16,98 @@ public final class AirborneTrackFile {
     public static final int MEMORY_TICKS = AirborneTrackQuality.MEMORY_TICKS;
     public static final int MAX_EXTRAP_TICKS = AirborneTrackQuality.COAST_STOP_TICKS;
     public static final int COAST_TICKS = MAX_EXTRAP_TICKS;
+    /** Tunable gameplay association envelope, not a claim about any real aircraft's acceleration. */
+    public static final double ASSOCIATION_ACCELERATION_MPS2 = 90.0;
     private static final double MAX_WEAK_CORRECTION = 32.0;
     private static final int MAX_RETIRED = 1024;
 
     private final Map<Long, AirborneTrackSlot> slots = new LinkedHashMap<>();
+    /** Only reliable measurements advance this internal anchor; display coasting must not bias association. */
+    private final Map<Long, AirborneTrackSlot> associationAnchors = new LinkedHashMap<>();
     /** Expired weak echoes require a reliable reacquisition, not a fresh TTL on the next scan. */
     private final Set<Long> retired = new LinkedHashSet<>();
     private int revisitTicks = AirborneTrackQuality.DEFAULT_REVISIT_TICKS;
+    private long sourceKey;
+    private long captureId;
+    private long captureStartedTick;
+    private long captureLastGoodTick = Long.MIN_VALUE;
+    private int captureCount;
+    private int captureRequired = 3;
+    private int captureMinTicks = 20;
+    private boolean captureConfirmed;
+
+    /** Changing receiver/antenna identity cannot inherit another receiver's old lock. */
+    public void setSourceKey(long key) {
+        if (key == sourceKey) return;
+        clear();
+        sourceKey = key;
+    }
+
+    public void setCapturePolicy(int requiredSamples, int minTicks) {
+        int count = Math.max(2, Math.min(16, requiredSamples));
+        int ticks = Math.max(1, Math.min(200, minTicks));
+        if (count == captureRequired && ticks == captureMinTicks) return;
+        captureRequired = count;
+        captureMinTicks = ticks;
+        resetCaptureSamples(captureStartedTick);
+    }
+
+    public boolean requestCapture(long id, long now) {
+        AirborneTrackSlot slot = slots.get(id);
+        if (slot == null || now < slot.tick || age(id, now) >= MEMORY_TICKS) return false;
+        if (captureId == id) return true;
+        captureId = id;
+        resetCaptureSamples(now);
+        if (!slot.jammed && slot.hasReliable && slot.quality >= AirborneTrackQuality.RELIABLE_MIN
+                && slot.echoMargin >= 1.0 && AirborneTrackQuality.age(slot.observedTick, now) <= freshWindow()) {
+            captureCount = 1;
+            captureLastGoodTick = slot.observedTick;
+        }
+        return true;
+    }
+
+    public void releaseCapture(long id) {
+        if (id != captureId) return;
+        captureId = 0L;
+        resetCaptureSamples(0L);
+    }
+
+    public RadarObservation observation(long id, long now) {
+        AirborneTrackSlot slot = slots.get(id);
+        if (slot == null) return null;
+        boolean requested = captureId == id;
+        float count = captureCount / (float) Math.max(1, captureRequired);
+        long duration = captureLastGoodTick == Long.MIN_VALUE ? 0 : Math.max(0L, captureLastGoodTick - captureStartedTick);
+        float progress = Math.min(count, duration / (float) Math.max(1, captureMinTicks));
+        return new RadarObservation(sourceKey, slot, now, requested, requested && captureConfirmed,
+                requested ? progress : 0f, false);
+    }
+
+    private int freshWindow() { return Math.max(10, Math.min(60, revisitTicks + 10)); }
+
+    private void resetCaptureSamples(long now) {
+        captureStartedTick = now;
+        captureLastGoodTick = Long.MIN_VALUE;
+        captureCount = 0;
+        captureConfirmed = false;
+    }
+
+    private void captureSample(long id, long tick, boolean reliable, double margin) {
+        if (id != captureId) return;
+        if (!reliable || !Double.isFinite(margin) || margin < 1.0) {
+            resetCaptureSamples(tick);
+            return;
+        }
+        if (tick <= captureLastGoodTick) return;
+        if (captureLastGoodTick != Long.MIN_VALUE && AirborneTrackQuality.age(captureLastGoodTick, tick) > freshWindow()) {
+            resetCaptureSamples(tick);
+        }
+        // Time waiting for the first reliable measurement (including receiver outage) is not acquisition evidence.
+        if (captureLastGoodTick == Long.MIN_VALUE) captureStartedTick = tick;
+        captureCount = Math.min(captureRequired, captureCount + 1);
+        captureLastGoodTick = tick;
+        captureConfirmed = captureCount >= captureRequired && tick - captureStartedTick >= captureMinTicks;
+    }
 
     /** Expected full-volume revisit, not the interval between individual bars. */
     public void setRevisitTicks(int ticks) {
@@ -33,12 +118,14 @@ public final class AirborneTrackFile {
             AirborneTrackSlot slot = entry.getValue();
             entry.setValue(new AirborneTrackSlot(slot.id, slot.x, slot.y, slot.z, slot.vx, slot.vy, slot.vz,
                     slot.tick, slot.jammed, slot.friend, slot.lastReliableTick, slot.observedTick,
-                    slot.quality, slot.hasReliable, revisitTicks));
+                    slot.quality, slot.hasReliable, revisitTicks,
+                    slot.echoMargin, slot.positionErrorMeters, slot.velocityErrorMps));
         }
     }
 
     /** Receiver loss ends live observation without inventing interference or renewing any track time. */
     public void loseObservations() {
+        resetCaptureSamples(captureStartedTick);
         for (Map.Entry<Long, AirborneTrackSlot> entry : slots.entrySet()) {
             AirborneTrackSlot slot = entry.getValue();
             if (!slot.friend) entry.setValue(copyFlags(slot, false, false, 0f));
@@ -56,11 +143,20 @@ public final class AirborneTrackFile {
      */
     public boolean observe(long id, double x, double y, double z, double vx, double vy, double vz,
                            long tick, boolean jammed, boolean friend, float quality) {
+        double margin = -Math.log(Math.max(1e-6, 1.0 - AirborneTrackQuality.clamp(quality)));
+        return observe(id, x, y, z, vx, vy, vz, tick, jammed, friend, quality, margin, 0f, 0f);
+    }
+
+    /** Actual receiver measurement. Callers must not relabel an old sample with the current tick. */
+    public boolean observe(long id, double x, double y, double z, double vx, double vy, double vz,
+                           long tick, boolean jammed, boolean friend, float quality,
+                           double margin, float positionErrorMeters, float velocityErrorMps) {
         if (id == 0L) return false;
         AirborneTrackSlot previous = slots.get(id);
         if (previous != null && tick < previous.tick) return false;
         if (previous != null && AirborneTrackQuality.age(previous.lastReliableTick, tick) >= MEMORY_TICKS) {
             slots.remove(id);
+            associationAnchors.remove(id);
             retire(id);
             previous = null;
             if (!friend && (jammed || AirborneTrackQuality.clamp(quality) < AirborneTrackQuality.RELIABLE_MIN)) {
@@ -72,22 +168,53 @@ public final class AirborneTrackFile {
                 slots.put(id, copyFlags(previous, true, previous.friend,
                         Math.min(previous.quality, 0.35f)));
             }
+            captureSample(id, tick, false, margin);
             return false;
         }
+        if (previous != null && tick <= previous.observedTick) return false;
         if (!finite(x, y, z) || !finite(vx, vy, vz)) return false;
+        if (!AirborneCaptureState.validErrors(positionErrorMeters, velocityErrorMps)
+                || !Double.isFinite(margin) || margin < 0) return false;
         float q = friend ? 1f : AirborneTrackQuality.clamp(quality);
         if (q < AirborneTrackQuality.MIN_OBSERVATION) return false;
+        AirborneTrackSlot association = associationAnchors.getOrDefault(id, previous);
+        if (!friend && previous != null && previous.hasReliable && positionErrorMeters > 0f) {
+            double[] predicted = associationPosition(association, tick);
+            double tolerance = Math.max(4.0, associationUncertainty(association, tick) + positionErrorMeters);
+            double dx = x - predicted[0], dy = y - predicted[1], dz = z - predicted[2];
+            double excess = Math.max(0.0, Math.sqrt(dx * dx + dy * dy + dz * dz) / tolerance - 1.0);
+            q = AirborneTrackQuality.clamp((float) (q / Math.sqrt(1.0 + excess * excess)));
+        }
         if (q >= AirborneTrackQuality.RELIABLE_MIN) {
             retired.remove(id);
-            slots.put(id, new AirborneTrackSlot(id, x, y, z, vx, vy, vz, tick, false, friend,
-                    tick, tick, q, true, revisitTicks));
+            if (!friend && previous != null && previous.hasReliable && positionErrorMeters > 0f
+                    && AirborneTrackQuality.age(previous.lastReliableTick, tick) < MAX_EXTRAP_TICKS) {
+                double[] predicted = associationPosition(association, tick);
+                double prior = associationUncertainty(association, tick);
+                double priorVariance = Math.max(1.0, prior * prior);
+                double gain = Math.max(0.25, Math.min(0.9, priorVariance
+                        / (priorVariance + Math.max(1.0, positionErrorMeters * positionErrorMeters))));
+                x = predicted[0] + (x - predicted[0]) * gain;
+                y = predicted[1] + (y - predicted[1]) * gain;
+                z = predicted[2] + (z - predicted[2]) * gain;
+                vx = association.vx + (vx - association.vx) * gain;
+                vy = association.vy + (vy - association.vy) * gain;
+                vz = association.vz + (vz - association.vz) * gain;
+                positionErrorMeters = (float) Math.max(positionErrorMeters * 0.5, Math.sqrt((1.0 - gain) * priorVariance));
+            }
+            AirborneTrackSlot accepted = new AirborneTrackSlot(id, x, y, z, vx, vy, vz, tick, false, friend,
+                    tick, tick, q, true, revisitTicks, margin, positionErrorMeters, velocityErrorMps);
+            slots.put(id, accepted);
+            associationAnchors.put(id, accepted);
+            captureSample(id, tick, true, margin);
             return true;
         }
+        captureSample(id, tick, false, margin);
         if (previous == null) {
             if (retired.contains(id)) return false;
             // An unconfirmed echo may appear, but it must earn a reliable observation before its TTL renews.
             slots.put(id, new AirborneTrackSlot(id, x, y, z, vx * q, vy * q, vz * q, tick,
-                    false, friend, tick, tick, q, false, revisitTicks));
+                    false, friend, tick, tick, q, false, revisitTicks, margin, positionErrorMeters, velocityErrorMps));
             return false;
         }
         int age = AirborneTrackQuality.age(previous.lastReliableTick, tick);
@@ -111,18 +238,33 @@ public final class AirborneTrackFile {
                 previous.vx + (vx - previous.vx) * velocityWeight,
                 previous.vy + (vy - previous.vy) * velocityWeight,
                 previous.vz + (vz - previous.vz) * velocityWeight,
-                tick, false, friend, previous.lastReliableTick, tick, q, previous.hasReliable, revisitTicks));
+                tick, false, friend, previous.lastReliableTick, tick, q, previous.hasReliable, revisitTicks,
+                margin, Math.max(previous.positionErrorMeters, positionErrorMeters),
+                Math.max(previous.velocityErrorMps, velocityErrorMps)));
         return false;
     }
 
     private static AirborneTrackSlot copyFlags(AirborneTrackSlot slot, boolean jammed, boolean friend, float quality) {
         return new AirborneTrackSlot(slot.id, slot.x, slot.y, slot.z, slot.vx, slot.vy, slot.vz,
                 slot.tick, jammed, friend, slot.lastReliableTick, slot.observedTick, quality,
-                slot.hasReliable, slot.revisitTicks);
+                slot.hasReliable, slot.revisitTicks, slot.echoMargin, slot.positionErrorMeters, slot.velocityErrorMps);
     }
 
     private static boolean finite(double x, double y, double z) {
         return Double.isFinite(x) && Double.isFinite(y) && Double.isFinite(z);
+    }
+
+    /** Internal measurement prediction only. HUD/weapon memory still uses bounded extrapolate(). */
+    private static double[] associationPosition(AirborneTrackSlot anchor, long tick) {
+        double seconds = AirborneTrackQuality.age(anchor.tick, tick) / 20.0;
+        return new double[]{anchor.x + anchor.vx * seconds, anchor.y + anchor.vy * seconds,
+                anchor.z + anchor.vz * seconds};
+    }
+
+    private static double associationUncertainty(AirborneTrackSlot anchor, long tick) {
+        double seconds = AirborneTrackQuality.age(anchor.tick, tick) / 20.0;
+        return anchor.positionErrorMeters + anchor.velocityErrorMps * seconds
+                + 0.5 * ASSOCIATION_ACCELERATION_MPS2 * seconds * seconds;
     }
 
     private void retire(long id) {
@@ -165,17 +307,24 @@ public final class AirborneTrackFile {
             if (AirborneTrackQuality.age(s.lastReliableTick, now) >= MEMORY_TICKS || now < s.tick) {
                 retire(s.id);
                 it.remove();
+                associationAnchors.remove(s.id);
+                releaseCapture(s.id);
             }
         }
     }
 
     public void remove(long id) {
         if (slots.remove(id) != null) retire(id);
+        associationAnchors.remove(id);
+        releaseCapture(id);
     }
 
     public void clear() {
         slots.clear();
+        associationAnchors.clear();
         retired.clear();
+        captureId = 0L;
+        resetCaptureSamples(0L);
     }
 
     public int size() {

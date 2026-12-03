@@ -15,6 +15,8 @@ public final class SensorQuality {
     public final double baseStep;
     public final double growth;
     public final int azStride;
+    public final int targetsConsidered, targetsEvaluated, targetBudget;
+    public final float targetCoverage01;
 
     public SensorQuality(boolean budgetExhausted, int raysUsed, int raysBudget, float coverage01, boolean lookDown) {
         this(budgetExhausted, raysUsed, raysBudget, coverage01, lookDown, false, false, false);
@@ -29,6 +31,14 @@ public final class SensorQuality {
     public SensorQuality(boolean budgetExhausted, int raysUsed, int raysBudget, float coverage01, boolean lookDown,
                          boolean raining, boolean ducting, boolean thunderNoise,
                          int stepsUsed, int stepBudget, double baseStep, double growth, int azStride) {
+        this(budgetExhausted, raysUsed, raysBudget, coverage01, lookDown, raining, ducting, thunderNoise,
+                stepsUsed, stepBudget, baseStep, growth, azStride, 0, 0, 0);
+    }
+
+    public SensorQuality(boolean budgetExhausted, int raysUsed, int raysBudget, float coverage01, boolean lookDown,
+                         boolean raining, boolean ducting, boolean thunderNoise,
+                         int stepsUsed, int stepBudget, double baseStep, double growth, int azStride,
+                         int targetsConsidered, int targetsEvaluated, int targetBudget) {
         this.budgetExhausted = budgetExhausted;
         this.raysUsed = Math.max(0, raysUsed);
         this.raysBudget = Math.max(1, raysBudget);
@@ -42,6 +52,11 @@ public final class SensorQuality {
         this.baseStep = baseStep;
         this.growth = growth;
         this.azStride = Math.max(0, azStride);
+        this.targetsConsidered = Math.max(0, targetsConsidered);
+        this.targetsEvaluated = Math.max(0, targetsEvaluated);
+        this.targetBudget = Math.max(0, targetBudget);
+        this.targetCoverage01 = this.targetsConsidered == 0 ? 1f
+                : Math.min(1f, this.targetsEvaluated / (float) this.targetsConsidered);
     }
 
     public static SensorQuality empty() {

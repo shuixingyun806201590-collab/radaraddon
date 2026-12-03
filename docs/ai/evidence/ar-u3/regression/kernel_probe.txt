@@ -1,0 +1,7 @@
+ACCEPTED id=42 tick=100 input=true gate=accepted R=1000.0 az=0.0 el=0.0 sigma=48.0000 snr=283.5864 threshold=0.8500 pd=1.000 pass=true span=true list=true stage=kernel typeFilter=false track=false sent=false rawSnr=176.3597 margin=333.6310 J/N=0.0000 recovered=false posErr=0.0 velErr=0.00
+AZ_REJECTED id=42 tick=100 input=true gate=az R=1000.0 az=0.0 el=0.0 sigma=NaN snr=NaN threshold=NaN pd=NaN pass=false span=false list=false stage=kernel typeFilter=false track=false sent=false rawSnr=NaN margin=NaN J/N=0.0000 recovered=false posErr=0.0 velErr=0.00
+WEAK_BUT_LISTED id=42 tick=100 input=true gate=weak R=1000.0 az=0.0 el=0.0 sigma=48.0000 snr=0.4342 threshold=0.8500 pd=0.400 pass=false span=true list=true stage=kernel typeFilter=false track=false sent=false rawSnr=0.2700 margin=0.5108 J/N=0.0000 recovered=false posErr=0.0 velErr=0.00
+PASS 26 real-kernel trace assertions; no MC stubs; sealed-loader fallback stub unused
+PASS class flags RadarDetectionTrace: major 61, public final top-level
+PASS class flags RadarQuery: major 61, public final top-level
+PASS class flags RadarKernelWork: major 61, public final top-level

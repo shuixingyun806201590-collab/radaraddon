@@ -1,0 +1,2 @@
+PASS 144 extracted-production server wiring assertions (API fixtures, not Forge ABI)
+PASS Java parser: 216 source files (syntax only)

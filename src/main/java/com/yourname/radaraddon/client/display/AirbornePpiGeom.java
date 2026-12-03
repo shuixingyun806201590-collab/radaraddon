@@ -31,8 +31,8 @@ public final class AirbornePpiGeom {
     }
 
     public static double rangeMeters(@Nullable SensorFeedCache.AirborneFeed f) {
-        double base = AirborneDisplayRange.snap(f != null ? f.displayRange : DEFAULT_RANGE,
-                AirborneContactView.profileId(f));
+        // Per-point geometry does not enumerate the feed or query the world for a larger scale.
+        double base = AirborneDisplayRange.snap(f != null ? f.displayRange : DEFAULT_RANGE, 0.0);
         if (f != null && f.mode == AirborneRadarBlockEntity.AirborneMode.STT) {
             if (f.primaryLockedId != 0) {
                 for (var t : f.targets) {

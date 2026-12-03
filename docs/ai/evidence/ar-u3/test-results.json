@@ -1,0 +1,306 @@
+{
+  "baseline_commit": "14b1107c2d7bab465b9202f602215f97015b8dd8",
+  "status": "PASS_SCOPED_OFFLINE",
+  "generated_utc": "2026-12-03T06:41:35.310270+00:00",
+  "suite_count": 14,
+  "records": [
+    {
+      "probe": "contact_adapter_probe",
+      "command": [
+        "python",
+        "tools/ai/airborne_reliability_regression/contact_adapter_probe.py"
+      ],
+      "started_utc": "2026-12-03T06:33:57.521905+00:00",
+      "exit_code": 0,
+      "seconds": 2.618,
+      "probe_sha256": "be92b2b2c4e79192fee2fb9f1b09b66d7843618614c003d2d40708c84973fdb7",
+      "log": "docs/ai/evidence/ar-u3/regression/contact_adapter_probe.txt",
+      "log_sha256": "44f02ff8923767965ef7e3ac18571d43c26303dd40ee7b001bef1a88d0ea2b6f",
+      "summary": [
+        "PASS 268 contact adapter/window assertions (Minecraft boundary stubs)"
+      ],
+      "production_assertions": 268
+    },
+    {
+      "probe": "guidance_probe",
+      "command": [
+        "python",
+        "tools/ai/airborne_reliability_regression/guidance_probe.py"
+      ],
+      "started_utc": "2026-12-03T06:40:03.914620+00:00",
+      "exit_code": 0,
+      "seconds": 3.605,
+      "probe_sha256": "58903754d0de00713c74d3f54cc440dff32534be005690f9ca7e866d9d5ea9d5",
+      "log": "docs/ai/evidence/ar-u3/regression/guidance_probe.txt",
+      "log_sha256": "ddd8fd8a717feda0b0d1ec636cdbf87edadb668129cd8b47319e52c06a9eefbf",
+      "summary": [
+        "PASS 119 production guidance/AI observation assertions; full classes + explicit real-method adapters",
+        "PASS Java syntax: 54 production files (not Forge ABI)",
+        "PASS production call-site guards; LIMIT: fixture/method-adapter boundary, no full Forge build/game flight"
+      ],
+      "production_assertions": 119
+    },
+    {
+      "probe": "kernel_probe",
+      "command": [
+        "python",
+        "tools/ai/airborne_reliability_regression/kernel_probe.py"
+      ],
+      "started_utc": "2026-12-03T06:33:42.762957+00:00",
+      "exit_code": 0,
+      "seconds": 3.562,
+      "probe_sha256": "f1a91c7f710ed7a30bdde7b8f339f396e9b8f61a1ee23a5fa40ba8f592c13f14",
+      "log": "docs/ai/evidence/ar-u3/regression/kernel_probe.txt",
+      "log_sha256": "28e33ad009da638d36c7a8914dc672b2987aa6c7d2061c255b2550582786a7e5",
+      "summary": [
+        "PASS 26 real-kernel trace assertions; no MC stubs; sealed-loader fallback stub unused",
+        "PASS class flags RadarDetectionTrace: major 61, public final top-level",
+        "PASS class flags RadarQuery: major 61, public final top-level",
+        "PASS class flags RadarKernelWork: major 61, public final top-level"
+      ],
+      "production_assertions": 26
+    },
+    {
+      "probe": "maneuver_probe",
+      "command": [
+        "python",
+        "tools/ai/airborne_reliability_regression/maneuver_probe.py",
+        "--baseline-track-file",
+        "tools/ai/airborne_reliability_regression/fixtures/pre-association/AirborneTrackFile.java"
+      ],
+      "started_utc": "2026-12-03T06:33:42.799858+00:00",
+      "exit_code": 0,
+      "seconds": 5.274,
+      "probe_sha256": "be5c37fb7d35ac1b5d8a0df0b834f90aa342ee9f1535e0eb8dfcb39b5bd291a9",
+      "log": "docs/ai/evidence/ar-u3/regression/maneuver_probe.txt",
+      "log_sha256": "4f998f74263c74d0141b55ace52cee1add87bc1da793593429011880f74244a1",
+      "summary": [
+        "PASS 419 production kernel-to-track maneuver/weak/outlier/memory assertions",
+        "PASS 146 explicitly mutated low-process-noise ablation assertions",
+        "OLD_TRACK_SHA256 659b06c087e468717de802a5efe00b9deb503b45d4bbd946aa6d32219c79f764",
+        "PASS 124 actual frozen-source negative-control assertions",
+        "NOT_RUN live Forge/VS maneuvering; finite ideal geometry isolates the real production association"
+      ],
+      "production_assertions": 419
+    },
+    {
+      "probe": "observation_probe",
+      "command": [
+        "python",
+        "tools/ai/airborne_reliability_regression/observation_probe.py"
+      ],
+      "started_utc": "2026-12-03T06:33:57.519622+00:00",
+      "exit_code": 0,
+      "seconds": 1.904,
+      "probe_sha256": "e9d0861d43115cc7e9eec2fe868556a31b1299baffd571dd53df1e2490a0b04f",
+      "log": "docs/ai/evidence/ar-u3/regression/observation_probe.txt",
+      "log_sha256": "25d34d9ff4c93553b66de9220b647cf158297a8e834b9be3d4571bbc7c00c56b",
+      "summary": [
+        "PASS 365 production receiver observation/capture/uncertainty/provenance assertions",
+        "NOT_RUN live query/BE/weapon integration; Target Vec3 is a value-only API fixture"
+      ],
+      "production_assertions": 365
+    },
+    {
+      "probe": "packet_probe",
+      "command": [
+        "python",
+        "tools/ai/airborne_reliability_regression/packet_probe.py"
+      ],
+      "started_utc": "2026-12-03T06:33:57.519367+00:00",
+      "exit_code": 0,
+      "seconds": 2.99,
+      "probe_sha256": "f25295d83a738b07ce751853ab727ee417e8dda1b59cbc2343c55e5c95a45568",
+      "log": "docs/ai/evidence/ar-u3/regression/packet_probe.txt",
+      "log_sha256": "a8713c58a148b8977ec36c3063b7df01c3df84305151048bd92d3f465e85fc3d",
+      "summary": [
+        "PASS 37219 complete production cockpit/FCR/HUD-cues codec assertions: contacts, profiles 0-8, cue cap and tails",
+        "NOT_RUN real Forge networking, Netty ABI, weapon-pylon codec and live multiplayer"
+      ],
+      "production_assertions": 37219
+    },
+    {
+      "probe": "receiver_adapter_probe",
+      "command": [
+        "python",
+        "tools/ai/airborne_reliability_regression/receiver_adapter_probe.py"
+      ],
+      "started_utc": "2026-12-03T06:40:03.922926+00:00",
+      "exit_code": 0,
+      "seconds": 3.049,
+      "probe_sha256": "13d424ef5fd9661ec16b7b07f8d3a3c9984ad6db36707d72e834bd6b6b61c606",
+      "log": "docs/ai/evidence/ar-u3/regression/receiver_adapter_probe.txt",
+      "log_sha256": "3c7c41b0825943ca878b2410573b755b4f2cf0914ae90054bb5bab0836d1a5f2",
+      "summary": [
+        "PASS 195 real receiver/query/kernel/window assertions; complete ScanContext and explicit MC/VS boundary fixtures",
+        "PASS full production receiver constructors/routing, 6 actual query methods, live kernel calibration; LIMIT: explicit MC/VS/BE fixtures, not Forge/game ABI"
+      ],
+      "production_assertions": 195
+    },
+    {
+      "probe": "server_glue_probe",
+      "command": [
+        "python",
+        "tools/ai/airborne_reliability_regression/server_glue_probe.py"
+      ],
+      "started_utc": "2026-12-03T06:40:03.895832+00:00",
+      "exit_code": 0,
+      "seconds": 3.658,
+      "probe_sha256": "1fd0062bf1518835de7fcd0741f1f0f19d8c07cbb638910d838346edf057a025",
+      "log": "docs/ai/evidence/ar-u3/regression/server_glue_probe.txt",
+      "log_sha256": "5dbd9ac7f2bff882e99422c7d474cfc1772aea342f0f7eab3bc4d30faa268d37",
+      "summary": [
+        "PASS 144 extracted-production server wiring assertions (API fixtures, not Forge ABI)",
+        "PASS Java parser: 216 source files (syntax only)"
+      ],
+      "production_assertions": 144
+    },
+    {
+      "probe": "source_pipeline_probe",
+      "command": [
+        "python",
+        "tools/ai/airborne_reliability_regression/source_pipeline_probe.py"
+      ],
+      "started_utc": "2026-12-03T06:33:42.752439+00:00",
+      "exit_code": 0,
+      "seconds": 2.705,
+      "probe_sha256": "fbda85318c562b67d4b2f63350b8c70c597134a6d0ea0ab5a30c91bb7e89e241",
+      "log": "docs/ai/evidence/ar-u3/regression/source_pipeline_probe.txt",
+      "log_sha256": "67b86fee0120c4b3543ba5198394b6d4ddafab38f7672a355a2552be3bfc9d68",
+      "summary": [
+        "PASS 55 full production source/structure pipeline assertions; explicit MC/VS/storage fixtures, not Forge"
+      ],
+      "production_assertions": 55
+    },
+    {
+      "probe": "track_probe",
+      "command": [
+        "python",
+        "tools/ai/airborne_reliability_regression/track_probe.py"
+      ],
+      "started_utc": "2026-12-03T06:33:57.513850+00:00",
+      "exit_code": 0,
+      "seconds": 4.545,
+      "probe_sha256": "cdad9a707a735d2a1c6daac894fe534f9dce0abcf8e194b08ed9e3449d9f4d96",
+      "log": "docs/ai/evidence/ar-u3/regression/track_probe.txt",
+      "log_sha256": "c2b69cb9dd3d465bc5c5c96b4a901ba2aea1b33226fe7f784c9fd72a29bbdad0",
+      "summary": [
+        "PASS legacy-compatible observation and coast contract",
+        "PASS 106 observation/loss/profile assertions",
+        "PASS class flags AirborneTrackFile: major 61, public final top-level",
+        "PASS class flags AirborneTrackSlot: major 61, public final top-level",
+        "PASS class flags AirborneTrackQuality: major 61, public final top-level",
+        "PASS class flags AirborneRadarProfile: major 61, public final top-level",
+        "PASS class flags AirborneCaptureState: major 61, public final top-level",
+        "PASS class flags RadarObservation: major 61, public final top-level",
+        "PASS old-code negative control (fixture): jam creates/leaks/renews, coasting stays linear (4 failures reproduced)"
+      ],
+      "production_assertions": 106
+    },
+    {
+      "probe": "ui_probe",
+      "command": [
+        "python",
+        "tools/ai/airborne_reliability_regression/ui_probe.py"
+      ],
+      "started_utc": "2026-12-03T06:33:57.524993+00:00",
+      "exit_code": 0,
+      "seconds": 2.801,
+      "probe_sha256": "a81e659c501530eb716114334bdd03060dd2a8c124579514192130085bfff4a6",
+      "log": "docs/ai/evidence/ar-u3/regression/ui_probe.txt",
+      "log_sha256": "ea8960d66c31bf9c6bb269d13f8d0cc50e93efdbb6c521be99b44290535b2a23",
+      "summary": [
+        "PASS 1170 contact display assertions",
+        "PASS Java parser: 15 source files (syntax only)"
+      ],
+      "production_assertions": 1170
+    },
+    {
+      "probe": "unified_kernel_probe",
+      "command": [
+        "python",
+        "tools/ai/airborne_reliability_regression/unified_kernel_probe.py",
+        "--baseline-ref",
+        "135caab6cca02e9718934a87e6c5e90535aebc57"
+      ],
+      "started_utc": "2026-12-03T06:33:42.759747+00:00",
+      "exit_code": 0,
+      "seconds": 7.85,
+      "probe_sha256": "75d019f72a570c90181c22c2bfb84e129bc4deaa570f47d77b0aa991c06a97c1",
+      "log": "docs/ai/evidence/ar-u3/regression/unified_kernel_probe.txt",
+      "log_sha256": "25eb0493114348c24726f2af0f72ae2d0acd33842d1bde970c3d198a8f8fd2df",
+      "summary": [
+        "PASS 233 production unified-kernel assertions; actual snapshots, no MC/physics stubs",
+        "CONTROL failures=0",
+        "PASS 13 public final top-level production class flags, Java 17",
+        "LEGACY scenarios=144 inBeam=72 sha256=4854cf68eab0b1707a81043b4426c0fe067f50ad0703d23e2f4d1b0c5aa4cacb",
+        "PASS actual old-Work legacy fingerprint equality",
+        "CONTROL failures=6",
+        "PASS actual old-Work negative controls; old source sha256=26c4f235ae646d4b2875d6c6d82b996d723de0fa0573ce8d81079de508081f8b"
+      ],
+      "production_assertions": 233
+    },
+    {
+      "probe": "wingman_probe",
+      "command": [
+        "python",
+        "tools/ai/airborne_reliability_regression/wingman_probe.py"
+      ],
+      "started_utc": "2026-12-03T06:40:03.909688+00:00",
+      "exit_code": 0,
+      "seconds": 3.532,
+      "probe_sha256": "aa166300ca4929f254df7eac0bdc47fffa96778d8273a9576992febc99bcb35f",
+      "log": "docs/ai/evidence/ar-u3/regression/wingman_probe.txt",
+      "log_sha256": "eeb297679426b450a81c9cbd0bed3c05c15642c01850312f93962acd06bcae97",
+      "summary": [
+        "PASS 56 actual wingman scan/external-BE/launch/navigation assertions; native creation/MC boundary fixtures",
+        "PASS Java syntax: 6 production files (not Forge ABI)",
+        "PASS actual wingman consumer methods; LIMIT: explicit world/native creation fixtures, no Forge/in-game trial"
+      ],
+      "production_assertions": 56
+    },
+    {
+      "probe": "wire_probe",
+      "command": [
+        "python",
+        "tools/ai/airborne_reliability_regression/wire_probe.py"
+      ],
+      "started_utc": "2026-12-03T06:33:57.521647+00:00",
+      "exit_code": 0,
+      "seconds": 2.444,
+      "probe_sha256": "ec4d516e61bc5a82780b0a7a4118d7dd8ba82453e17f40d1064780c10cc2c46f",
+      "log": "docs/ai/evidence/ar-u3/regression/wire_probe.txt",
+      "log_sha256": "3ed216e04fd4f43c08a9f178cc0c112b112bc8629bbe8543f9d6886673fe7d20",
+      "summary": [
+        "PASS 792 production scan-wire roundtrip/count/quantisation/truncation assertions",
+        "NOT_RUN whole AirborneRadarDataPacket/FCR roundtrip, real Netty/Forge ABI and live multiplayer"
+      ],
+      "production_assertions": 792
+    }
+  ],
+  "extra_controls": {
+    "legacy_work_scenarios": 144,
+    "legacy_in_beam_jam_scenarios": 72,
+    "actual_old_work_expected_failures": 6,
+    "actual_old_track_negative_control_assertions": 124,
+    "explicit_low_noise_ablation_assertions": 146,
+    "legacy_track_fixture_expected_failures": 4
+  },
+  "scope": "Actual production classes or actual method adapters; external MC/Forge/VS and native creation boundaries are explicit fixtures. Counts do not establish complete mod compatibility, gameplay balance, flight performance or multiplayer performance.",
+  "not_run": [
+    "full Forge dependency compilation",
+    "reobf and seal",
+    "live GPU/model/HUD rendering",
+    "in-game flight and seeker handoff",
+    "native missile creation/collision/fuze integration",
+    "dedicated server and multiplayer performance",
+    "JAR packaging and deployment",
+    "final radar-height and AAM attack-envelope joint calibration"
+  ],
+  "baseline_work_provenance": {
+    "local_executed_ref": "135caab6cca02e9718934a87e6c5e90535aebc57",
+    "reproduce_upstream_ref": "14b1107c2d7bab465b9202f602215f97015b8dd8",
+    "git_blob_sha": "a9c003d6b27b26032875b687d7b9a53ca29a57ce",
+    "sha256": "26c4f235ae646d4b2875d6c6d82b996d723de0fa0573ce8d81079de508081f8b"
+  }
+}

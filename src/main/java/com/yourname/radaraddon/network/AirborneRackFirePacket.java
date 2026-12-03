@@ -186,6 +186,16 @@ public class AirborneRackFirePacket {
                 targetId = pkt.seekerShipId;
             }
             boolean gpsCoordOk = fcr != null && fcr.hasGps() && gpsShip == 0L && gpsCapable;
+            AirborneRadarBlockEntity launchRadar = radar != null ? radar : fcr != null ? fcr.pairedRadar(sl) : null;
+            boolean radarShot = !isArm && !irAam && (LaserPodRackScan.isRadarSeekerKind(hit.kind())
+                    || pkt.rail != 0 && com.yourname.radaraddon.fleet.FleetRackKinds.isFleetRadarKind(hit.kind()));
+            // EO head-aim support retains its own optical contract; GPS/client target ids do not create RF tracks.
+            boolean eoCue = launchRadar != null && targetId != 0L && launchRadar.getEoLockId() == targetId;
+            BlockPos rfRadarPos = radarShot && !eoCue && launchRadar != null ? launchRadar.getBlockPos() : null;
+            if (radarShot && !eoCue && !stableRadarShot(launchRadar, targetId)) {
+                player.displayClientMessage(Component.literal("§e雷达航迹尚未稳定，暂不能发射"), true);
+                return;
+            }
             if (targetId == 0L && !irAam && !isArm && !isAa && !isRocket && !isDecoy && !isOptical && !isDumb && !isUmpk && !isLineCharge && !gpsCoordOk) {
                 player.displayClientMessage(Component.literal("§c请先锁定目标"), true);
                 return;
@@ -214,6 +224,11 @@ public class AirborneRackFirePacket {
             } else if (gpsCoordOk) {
                 pendingAim = fcr.resolveAim(sl);
             }
+            if (rfRadarPos != null) {
+                pendingShip = targetId;
+                pendingAim = com.yourname.radaraddon.guidance.RadarGuidanceLink.position(launchRadar.getRadarObservation(targetId));
+                com.yourname.radaraddon.guidance.RadarGuidanceLink.beginAirborneLaunch(rfRadarPos, targetId);
+            }
             if (irAam && ir != null) {
                 // 红外：导引头捕获的热源（可以是玩家/生物/干扰弹）当初始指向，不带坐标
                 com.yourname.radaraddon.airborne.PendingPgBind.begin(null, ir.targetId, ir.shotId, ir.irCue);
@@ -239,6 +254,7 @@ public class AirborneRackFirePacket {
                 if (!ok && pkt.rail == 0) ok = LaserPodRackFire.fireDirect(sl, pkt.rackPos);
             } finally {
                 com.yourname.radaraddon.airborne.PendingPgBind.end();
+                if (rfRadarPos != null) com.yourname.radaraddon.guidance.RadarGuidanceLink.endAirborneLaunch();
             }
             Entity spawned = com.yourname.radaraddon.airborne.PendingPgBind.spawned();
             if (!ok) {
@@ -248,6 +264,8 @@ public class AirborneRackFirePacket {
                 player.displayClientMessage(Component.literal("§c发射失败"), true);
                 return;
             }
+            if (rfRadarPos != null && spawned != null)
+                FcrWeaponActionPacket.bindAirborneEntity(sl, spawned, pendingShip, rfRadarPos);
             if (irAam) {
                 if (!com.yourname.radaraddon.airborne.PendingPgBind.committed()) {
                     com.yourname.radaraddon.guidance.aam.IrShotTrace.note(ir.shotId, "spawn", "missing");
@@ -304,15 +322,15 @@ public class AirborneRackFirePacket {
             } else if (isArm && armEmitter != null) {
                 bindArm(sl, pkt.rackPos, armShip, armEmitter);
             } else if (pendingShip != 0L) {
-                bindGuidance(sl, pkt.rackPos, pendingShip, isArm, hit.kind());
+                bindGuidance(sl, pkt.rackPos, pendingShip, isArm, hit.kind(), rfRadarPos);
             } else if (pendingAim != null) {
                 tagGpsNearby(sl, pkt.rackPos, pendingAim);
             } else if (gpsCoordOk) {
                 Vec3 aim = fcr.resolveAim(sl);
                 if (aim != null) tagGpsNearby(sl, pkt.rackPos, aim);
-                else bindGuidance(sl, pkt.rackPos, targetId, isArm, hit.kind());
+                else bindGuidance(sl, pkt.rackPos, targetId, isArm, hit.kind(), rfRadarPos);
             } else {
-                bindGuidance(sl, pkt.rackPos, targetId, isArm, hit.kind());
+                bindGuidance(sl, pkt.rackPos, targetId, isArm, hit.kind(), rfRadarPos);
             }
             player.displayClientMessage(Component.literal("§a发射 " + hit.label()), true);
             if (radar != null) radar.forceSync();
@@ -330,6 +348,11 @@ public class AirborneRackFirePacket {
     }
 
     private static void bindGuidance(ServerLevel sl, BlockPos rackPos, long targetId, boolean isArm, byte rackKind) {
+        bindGuidance(sl, rackPos, targetId, isArm, rackKind, null);
+    }
+
+    private static void bindGuidance(ServerLevel sl, BlockPos rackPos, long targetId, boolean isArm, byte rackKind,
+                                     @Nullable BlockPos radarPos) {
         final byte kind = com.yourname.radaraddon.fleet.FleetRackKinds.base(rackKind);
         if (isArm) {
             Entity munition = FcrWeaponActionPacket.tagArmNearby(sl, rackPos, targetId);
@@ -339,7 +362,9 @@ public class AirborneRackFirePacket {
             }
             return;
         }
-        Entity munition = FcrWeaponActionPacket.tagNearby(sl, rackPos, targetId);
+        Entity exact = radarPos == null ? null : com.yourname.radaraddon.airborne.PendingPgBind.spawned();
+        Entity munition = exact != null ? FcrWeaponActionPacket.bindAirborneEntity(sl, exact, targetId, radarPos)
+                : FcrWeaponActionPacket.tagNearby(sl, rackPos, targetId, radarPos);
         if (munition != null) {
             try {
                 com.yourname.radaraddon.combat.MunitionFlightBudget.rememberLaunch(munition);
@@ -355,7 +380,7 @@ public class AirborneRackFirePacket {
             }
         } else {
             sl.getServer().tell(new TickTask(sl.getServer().getTickCount() + 1, () -> {
-                Entity late = FcrWeaponActionPacket.tagNearby(sl, rackPos, targetId);
+                Entity late = FcrWeaponActionPacket.tagNearby(sl, rackPos, targetId, radarPos);
                 if (late == null) return;
                 try {
                     com.yourname.radaraddon.combat.MunitionFlightBudget.rememberLaunch(late);
@@ -417,6 +442,18 @@ public class AirborneRackFirePacket {
 
     private static void stampStableShipAim(ServerLevel sl, Entity munition, long shipId) {
         if (sl == null || munition == null || shipId == 0L) return;
+        if (com.yourname.radaraddon.guidance.RadarGuidanceLink.managed(munition)) {
+            var observation = com.yourname.radaraddon.guidance.RadarGuidanceLink.effective(sl, munition, shipId);
+            com.yourname.radaraddon.guidance.RadarGuidanceLink.writeAim(munition, observation);
+            if (observation != null && munition instanceof com.yourname.radaraddon.ordnance.OrdinanceMissileEntity) {
+                var nbt = munition.getPersistentData();
+                nbt.putDouble(com.yourname.radaraddon.ordnance.OrdinanceBallisticFlight.NBT_TVX, observation.vx);
+                nbt.putDouble(com.yourname.radaraddon.ordnance.OrdinanceBallisticFlight.NBT_TVY, observation.vy);
+                nbt.putDouble(com.yourname.radaraddon.ordnance.OrdinanceBallisticFlight.NBT_TVZ, observation.vz);
+                nbt.putBoolean(com.yourname.radaraddon.ordnance.OrdinanceBallisticFlight.NBT_HAS_TV, true);
+            }
+            return;
+        }
         var cached = VsShipCache.get(sl, shipId);
         if (cached.isEmpty()) {
             VsShipCache.update(sl);
@@ -442,6 +479,12 @@ public class AirborneRackFirePacket {
             nbt.putDouble(com.yourname.radaraddon.ordnance.OrdinanceBallisticFlight.NBT_TVZ, velocity.z);
             nbt.putBoolean(com.yourname.radaraddon.ordnance.OrdinanceBallisticFlight.NBT_HAS_TV, true);
         }
+    }
+
+    static boolean stableRadarShot(AirborneRadarBlockEntity radar, long target) {
+        if (radar == null || target == 0L || !radar.isRfReady() || !radar.getRadarLockedShipIds().contains(target)) return false;
+        var observation = radar.getRadarObservation(target);
+        return observation != null && observation.stable();
     }
 
     private static void stampOrdinance(ServerLevel sl, BlockPos rackPos, Entity e, long shipId, boolean sam,

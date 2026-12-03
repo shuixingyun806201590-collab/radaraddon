@@ -24,6 +24,7 @@ SOURCES = (
     "EchoRingCache", "EchoVolume", "RadarJamVerdict", "SensorJamSource", "ClutterSample",
     "ClutterRayPlan", "SensorQuality", "IlluminatePulse", "IlluminateKind",
     "PropagationChannel", "PropagationChannelWork", "PropSeal",
+    "RadarSignalModel", "AirborneAltitudeModel", "RadarMeasurementError", "RadarNoiseModel", "RadarTargetBudget", "RadarEmitterModel",
 )
 
 SEAL_STUB = r"""

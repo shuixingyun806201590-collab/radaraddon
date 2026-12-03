@@ -122,6 +122,10 @@ public class AirborneFcrDataPacket {
             buf.writeByte(Math.max(0, Math.min(255, t.memoryAge())));
             buf.writeByte(Math.round(t.quality() * 255f));
             buf.writeByte(t.trackState());
+            buf.writeByte(t.captureState());
+            buf.writeByte(Math.round(t.captureProgress() * 255f));
+            buf.writeFloat(t.positionErrorMeters());
+            buf.writeFloat(t.velocityErrorMps());
         }
         int cn = Math.min(3, p.cues.size());
         buf.writeByte(cn);
@@ -173,7 +177,12 @@ public class AirborneFcrDataPacket {
             int age = buf.readUnsignedByte();
             float quality = buf.readUnsignedByte() / 255f;
             int state = Math.min(3, buf.readUnsignedByte());
-            targets.add(new AirborneRadarTarget(id, p, v, d, jam, iff, age, quality, state));
+            int capture = buf.readUnsignedByte();
+            float progress = buf.readUnsignedByte() / 255f;
+            float positionError = buf.readFloat();
+            float velocityError = buf.readFloat();
+            targets.add(new AirborneRadarTarget(id, p, v, d, jam, iff, age, quality, state,
+                    capture, progress, positionError, velocityError));
         }
         int cn = buf.readUnsignedByte();
         List<Long> cues = new ArrayList<>(cn);

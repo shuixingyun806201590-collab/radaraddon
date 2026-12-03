@@ -37,13 +37,17 @@ public final class ContactDisplayProbe {
   near(motion(0,90,350),0,"Sapfir full-frame grace stays still after coast limit");
   near(motion(2,60,350),0,"coast cap never restarts motion");
   check(motion(2,40,350)<motion(2,20,350),"coast visibly decelerates");
-  check(motion(2,59,350)>0 && motion(2,59,350)<.01,"last coast interval has no overshoot");
+  check(motion(2,59,350)>0 && motion(2,59,350)<.05,"last coast interval has no overshoot");
   for(int age=0;age<=160;age++){
    double server=AirborneTrackQuality.coastSeconds(age);
-   double display=server+motion(0,age,350);
+   double velocityScale=age<=20?1:age>=60?0:(60-age)/40.0;
+   double display=server+velocityScale*motion(0,age,350);
    near(display,AirborneTrackQuality.coastSeconds(age+7.0),"server/client interpolation continuity age "+age);
    check(display>=server && display<=2.0+1e-9,"estimated track remains within finite coast path");
   }
+  double oldDoubleCoast=.5*(AirborneTrackQuality.coastSeconds(47)-AirborneTrackQuality.coastSeconds(40));
+  double correctCoast=.5*motion(2,40,350);
+  check(correctCoast>oldDoubleCoast,"instantaneous server velocity is not decayed a second time");
   check(alpha(1,10,0,0)>alpha(1,10,0,460),"weak/jam track flashes");
   check(alpha(1,10,0,460)>0,"blink trough retains a readable cue");
   check(alpha(3,100,0,0)>alpha(3,130,0,0),"frozen track fades");
@@ -53,7 +57,20 @@ public final class ContactDisplayProbe {
   check(AirborneContactStyle.label(1,.7f,false).equals("WEAK"),"weak label");
   check(AirborneContactStyle.label(2,.7f,true).equals("JAM COAST"),"jam coast label");
   check(AirborneContactStyle.label(3,1,false).equals("LOST"),"lost label");
-  check(!AirborneContactStyle.selectable(3,1,80,160),"frozen point cannot masquerade as a fresh lock selection");
+  check(AirborneContactStyle.selectable(3,0,80,160),"visible frozen memory may request reacquisition without declaring a lock");
+  check(!AirborneContactStyle.selectable(3,1,160,160),"expired memory cannot be selected");
+  check(!AirborneContactStyle.selectable(4,1,80,160),"invalid motion state cannot be selected");
+  check(!AirborneContactStyle.selectable(0,1,Double.NaN,160),"invalid observation age cannot be selected");
+  check(AirborneContactStyle.captureLabel(0,1).equals("CAND"),"candidate does not become tracking from high progress");
+  check(AirborneContactStyle.captureLabel(1,.37f).equals("ACQ 37%"),"acquisition progress stays distinct");
+  check(AirborneContactStyle.captureLabel(2,0).equals("TRACK"),"tracking is the server state");
+  check(AirborneContactStyle.captureLabel(3,1).equals("MEM"),"memory is not a fire-control solution");
+  check(AirborneContactStyle.captureLabel(4,1).equals("LOST"),"lost capture label");
+  check(AirborneContactStyle.captureLabel(99,1).equals("LOST"),"invalid capture labels fail closed");
+  check(AirborneContactStyle.freshForStable(40,1000),"stable display includes sixty ticks of total age");
+  check(!AirborneContactStyle.freshForStable(40,1001),"network latency can withdraw a stale stable indicator");
+  check(!AirborneContactStyle.freshForStable(61,0),"old observed age cannot show stable even with a fresh packet");
+  check(AirborneContactStyle.selectable(3,0,80,160),"withdrawing stable indication does not discard visible memory");
   check(AirborneContactStyle.selectable(0,1,20,160),"reliable point remains selectable");
   near(AirborneContactStyle.displayRange(8000,true,false,0),8000,"STT without lock keeps 8 km search display");
   near(AirborneContactStyle.displayRange(4000,true,false,0),4000,"STT without lock keeps chosen 4 km");
@@ -118,40 +135,47 @@ public final class ContactDisplayProbe {
   near(AirborneContactStyle.cycleWithinProfile(25,AirborneScanRaster.stepElHalf(25,0),5,
       AirborneRadarProfile.ZHUK_ME.maxElHalf),5,"Zhuk final elevation step wraps");
   check(AirborneDisplayRange.DEFAULT_METERS==8000,"every model uses the same startup/reset range");
-  for(int profile=0;profile<=8;profile++){
-   java.util.List<Integer> expected=profile>=7?java.util.List.of(2000,4000,8000,12000,16000)
-       :profile==6?java.util.List.of(2000,4000,8000,12000):java.util.List.of(2000,4000,8000);
-   check(AirborneDisplayRange.steps(profile).equals(expected),"per-fit range options "+profile);
-   near(AirborneDisplayRange.snap(16000,profile),expected.get(expected.size()-1),"downgrade clips extended range "+profile);
-   near(AirborneDisplayRange.snap(4000,profile),4000,"hardware changes preserve manual near range "+profile);
-   near(AirborneDisplayRange.snap(8000,profile),8000,"reset eight stays available "+profile);
-   near(AirborneDisplayRange.cycleFar(2000,profile),8000,"third key enters far range from two "+profile);
-   near(AirborneDisplayRange.cycleFar(4000,profile),8000,"third key enters far range from four "+profile);
+  for(double extent:new double[]{0,10000,40000,45000,80000,81000}){
+   java.util.List<Integer> expected=extent>80000?java.util.List.of(2000,4000,8000,10000,20000,40000,80000,160000)
+       :extent>40000?java.util.List.of(2000,4000,8000,10000,20000,40000,80000)
+       :java.util.List.of(2000,4000,8000,10000,20000,40000);
+   check(AirborneDisplayRange.steps(extent).equals(expected),"observation/query extent extends display options "+extent);
+   near(AirborneDisplayRange.snap(16000,extent),20000,"old sixteen-km selection rounds outward rather than clipping contacts "+extent);
+   near(AirborneDisplayRange.snap(4000,extent),4000,"extent changes preserve manual near range "+extent);
+   near(AirborneDisplayRange.snap(8000,extent),8000,"reset eight stays available "+extent);
+   near(AirborneDisplayRange.cycleFar(2000,extent),8000,"third key enters far range from two "+extent);
+   near(AirborneDisplayRange.cycleFar(4000,extent),8000,"third key enters far range from four "+extent);
    for(int i=0;i<expected.size();i++){
     int selected=expected.get(i),next=expected.get((i+1)%expected.size());
     int previous=expected.get(Math.floorMod(i-1,expected.size()));
-    near(AirborneDisplayRange.cycle(selected,profile,1),next,"header/scroll up range cycle "+profile+":"+selected);
-    near(AirborneDisplayRange.cycle(selected,profile,-1),previous,"reverse wheel cycle "+profile+":"+selected);
-    near(AirborneDisplayRange.cycle(selected,profile,0),selected,"zero step preserves range "+profile+":"+selected);
-    check(AirborneDisplayRange.label(selected,profile).equals(selected/1000+"KM"),"actual numeric range label "+profile+":"+selected);
-    check(AirborneDisplayRange.farSelected(selected,profile)==(selected>=8000),"third key selected state "+profile+":"+selected);
-    String far=(Math.max(8000,selected)/1000)+(profile>=6?"+":"");
-    check(AirborneDisplayRange.farLabel(selected,profile,true).equals(far),"third key label follows selected far range "+profile+":"+selected);
+    near(AirborneDisplayRange.cycle(selected,extent,1),next,"header/scroll up range cycle "+extent+":"+selected);
+    near(AirborneDisplayRange.cycle(selected,extent,-1),previous,"reverse wheel cycle "+extent+":"+selected);
+    near(AirborneDisplayRange.cycle(selected,extent,0),selected,"zero step preserves range "+extent+":"+selected);
+    check(AirborneDisplayRange.label(selected,extent).equals(selected/1000+"KM"),"actual numeric range label "+extent+":"+selected);
+    check(AirborneDisplayRange.farSelected(selected,extent)==(selected>=8000),"third key selected state "+extent+":"+selected);
+    String far=(Math.max(8000,selected)/1000)+"+";
+    check(AirborneDisplayRange.farLabel(selected,extent,true).equals(far),"third key label follows selected far range "+extent+":"+selected);
    }
    int far=8000;
    for(int i=2;i<expected.size();i++){
     int next=i+1<expected.size()?expected.get(i+1):8000;
-    far=AirborneDisplayRange.cycleFar(far,profile);
-    near(far,next,"compact far key visits every available step and wraps "+profile+":"+i);
+    far=AirborneDisplayRange.cycleFar(far,extent);
+    near(far,next,"compact far key visits every available step and wraps "+extent+":"+i);
    }
-   String tooltip=AirborneDisplayRange.farTooltip(profile);
-   check(tooltip.contains("本型号可用档位：2 / 4 / 8"),"tooltip lists installed range choices "+profile);
-   check(tooltip.contains("再次点击切换远程量程")== (profile>=6),"only extended keys advertise repeated clicks "+profile);
-   check(tooltip.contains("16")== (profile>=7),"Bars and legacy tooltips do not advertise sixteen "+profile);
+   String tooltip=AirborneDisplayRange.farTooltip(extent);
+   check(tooltip.contains("当前档位：2 / 4 / 8 / 10 / 20 / 40"),"tooltip lists display choices, not a model detection cap "+extent);
+   check(tooltip.contains("再次点击切换远程显示量程"),"every radar and unknown WSO source has extended display scales "+extent);
+   check(tooltip.contains("不代表保证探测距离"),"display scales are never advertised as guaranteed performance "+extent);
   }
-  for(int invalid:new int[]{-1,9,255}){
-   near(AirborneDisplayRange.maximum(invalid),8000,"unknown fit keeps legacy display ceiling "+invalid);
+  for(double invalid:new double[]{-1,Double.NaN,Double.POSITIVE_INFINITY}){
+   near(AirborneDisplayRange.maximum(invalid),40000,"unknown/invalid extent retains usable base scales "+invalid);
+   near(AirborneDisplayRange.snap(80000,invalid),80000,"bad metadata does not shrink a manual far scale "+invalid);
   }
+  near(AirborneDisplayRange.snap(80000,10000),80000,"weaker current echo cannot reset a manual display scale");
+  near(AirborneDisplayRange.snap(12000,0),20000,"old twelve-km selection also rounds outward");
+  near(AirborneDisplayRange.maximum(2000000),2560000,"far observations extend well beyond old sixteen-km display cap");
+  check(AirborneDisplayRange.maximum(Double.MAX_VALUE)==Integer.MAX_VALUE,"hostile extent is bounded only by integer representation");
+  near(AirborneDisplayRange.cycle(Integer.MAX_VALUE,Double.MAX_VALUE,1),2000,"largest representable scale cycles safely without overflow");
   near(AirborneDisplayRange.snap(2999,1),2000,"legacy lower threshold unchanged");
   near(AirborneDisplayRange.snap(3000,1),4000,"legacy four-km threshold unchanged");
   near(AirborneDisplayRange.snap(6999,1),4000,"legacy upper threshold unchanged");
@@ -209,6 +233,15 @@ public final class ContactDisplayProbe {
     check(farEnd+AirborneHudControls.GAP<=unlock,"far and ULK hitboxes never overlap at actual supported width "+width+":"+textWidth);
     check(x>=0&&unlock+22<=width,"both key hitboxes stay inside the HUD "+width+":"+textWidth);
    }
+   for(int textWidth:new int[]{6,12,18,24,30,36,42,48}){
+    int count=AirborneHudControls.modeKeyCount(width,textWidth),at=4;
+    check(count==0||count==1||count==4,"dynamic mode layout preserves header-cycle access "+width+":"+textWidth);
+    for(int i=0;i<count;i++)at+=AirborneHudControls.modeKeyWidthForCount(count,i)+AirborneHudControls.GAP;
+    at+=2*(AirborneHudControls.NEAR_KEY_WIDTH+AirborneHudControls.GAP);
+    near(at,AirborneHudControls.farX(width,textWidth),"dynamic far geometry matches actual draw sequence "+width+":"+textWidth);
+    check(at+AirborneHudControls.farWidth(textWidth)+AirborneHudControls.GAP<=AirborneHudControls.unlockX(width),
+      "dynamic far scale up to integer range never overlaps unlock "+width+":"+textWidth);
+   }
   }
   near(AirborneContactStyle.quality(Float.NaN),0,"invalid quality is bounded");
   System.out.println("PASS "+checks+" contact display assertions");
@@ -264,6 +297,7 @@ def main():
             source / "client/display/AirborneContactStyle.java",
             source / "client/display/AirborneDisplayRange.java",
             source / "client/display/AirborneHudControls.java",
+            source / "radar/AirborneCaptureState.java",
         ], {"ContactDisplayProbe": BEHAVIOR, "ClientSyntaxProbe": PARSER})
         print(run(["java", "-cp", str(output), "ContactDisplayProbe"]).stdout.strip())
         print(run(["java", "-cp", str(output), "ClientSyntaxProbe",

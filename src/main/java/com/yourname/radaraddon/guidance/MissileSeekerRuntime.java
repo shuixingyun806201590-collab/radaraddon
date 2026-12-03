@@ -36,6 +36,13 @@ public final class MissileSeekerRuntime {
     public byte lamps;
     public boolean gSaturated;
     public long lastTrackPushTick = -1;
+    /** RF estimates belong to this receiver; another missile's seeker cannot refresh them. */
+    public com.yourname.radaraddon.radar.RadarObservation lastPlatformObservation;
+    public final com.yourname.radaraddon.radar.AirborneTrackFile seekerTracks =
+            new com.yourname.radaraddon.radar.AirborneTrackFile();
+    public long lastSeekerQueryTick = -1;
+    public long seekerTarget;
+    public boolean seekerActive;
 
     public static final String NBT_GIM_AZ = "radaraddon_gim_az";
     public static final String NBT_GIM_EL = "radaraddon_gim_el";

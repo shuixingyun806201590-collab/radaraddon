@@ -1,0 +1,3 @@
+PASS 37219 complete production cockpit/FCR/HUD-cues codec assertions: contacts, profiles 0-8, cue cap and tails
+BOUNDARIES MC/Netty/Forge, IR handler services and pylon payload are fixtures; full cockpit/FCR/cues + scan/sensor/EW codecs are production source
+NOT_RUN real Forge networking, Netty ABI, weapon-pylon codec and live multiplayer

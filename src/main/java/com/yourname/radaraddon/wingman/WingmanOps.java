@@ -18,6 +18,8 @@ import com.yourname.radaraddon.vs2.VsShipCache;
 import com.yourname.radaraddon.firecontrol.BombReleaseOwnState;
 import com.yourname.radaraddon.firecontrol.BombReleaseResult;
 import com.yourname.radaraddon.firecontrol.BombReleaseSolver;
+import com.yourname.radaraddon.guidance.RadarGuidanceLink;
+import com.yourname.radaraddon.radar.RadarObservation;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -145,7 +147,13 @@ public final class WingmanOps {
             player.displayClientMessage(Component.literal(result),true);
             return result.startsWith("§a");
         }
-		LaserPodRackScan.Slot slot = ContraptionRackAccess.classifyAt(sl, rackPos);
+		LaserPodRackScan.Slot slot = null;
+		List<LaserPodRackScan.Slot> carried = new ArrayList<>();
+		ContraptionRackAccess.collectOn(wm, carried);
+		for (LaserPodRackScan.Slot candidate : carried) {
+			if (candidate != null && rackPos.equals(candidate.pos())) { slot = candidate; break; }
+		}
+		if (slot == null) return false;
 		if (rail != 0) {
             slot = slot == null ? null : slot.selectedRail(rail, expected);
             if (slot == null) return false;
@@ -165,19 +173,25 @@ public final class WingmanOps {
 		boolean laserKind = slot != null && (LaserPodRackScan.isLaserSeekerKind(slot.kind())
 				|| (LaserPodRackScan.isDualModeBombKind(slot.kind()) && lasing)
 				|| (LaserPodRackScan.isAtgmDualKind(slot.kind()) && lasing));
-		boolean radarKind = slot != null && LaserPodRackScan.isRadarSeekerKind(slot.kind())
+		boolean radarKind = slot != null && radarSeekerKind(slot.kind())
 				&& !(LaserPodRackScan.isAtgmDualKind(slot.kind()) && lasing);
 		if (wm.podProfile() == WingmanPodProfile.CRUISE) {
 			wm.setPodProfile(WingmanPodProfile.STRIKE);
 		}
 		boolean bindLaser = laserKind && lasing;
 		long lock = wm.lockShipId != 0L ? wm.lockShipId : lockOf(sl, stationPos);
+		RadarObservation rf = radarKind && !bindLaser ? WingmanSensorTick.stableObservation(wm, lock) : null;
+		if (radarKind && !bindLaser && rf == null) {
+			player.displayClientMessage(Component.literal("§e本机雷达航迹尚未稳定，暂不能发射"), true);
+			return false;
+		}
+		if (rf != null) RadarGuidanceLink.beginWingmanLaunch(wm, lock);
 		if (bindLaser) {
 			com.yourname.radaraddon.guidance.LaserSpotGuidance.beginBind(laserPod.eo().sourceId(), laserPod.eo().laserCode(),
 					laserPod.eo().laserGroup(), stationPos);
 		}
 		// Spawn-time binding (entity-join hook) instead of searching for the nearest munition afterwards.
-		com.yourname.radaraddon.airborne.PendingPgBind.begin(null, bindLaser ? 0L : lock);
+		com.yourname.radaraddon.airborne.PendingPgBind.begin(RadarGuidanceLink.position(rf), bindLaser ? 0L : lock);
 		boolean ok;
 		Entity fired;
 		try {
@@ -186,6 +200,7 @@ public final class WingmanOps {
 					: com.yourname.radaraddon.airborne.PendingPgBind.spawned();
 		} finally {
 			com.yourname.radaraddon.airborne.PendingPgBind.end();
+			if (rf != null) RadarGuidanceLink.endWingmanLaunch();
 			if (bindLaser) com.yourname.radaraddon.guidance.LaserSpotGuidance.endBind();
 		}
 		if (ok) {
@@ -194,9 +209,19 @@ public final class WingmanOps {
 			if (sl.getBlockEntity(stationPos) instanceof DroneStationBlockEntity be) {
 				be.setFireAsk(false);
 			}
-			if (fired != null) WingmanContactRegistry.stampLaunch(fired, wm);
+			if (fired != null) {
+				WingmanContactRegistry.stampLaunch(fired, wm);
+				if (rf != null) RadarGuidanceLink.bindWingmanLaunch(sl, fired, wm, lock);
+			}
 		}
 		return ok;
+	}
+
+	/** The station shares airborne RF policy; IR, ARM and optical launch owners stay independent. */
+	public static boolean radarSeekerKind(byte kind) {
+		byte base = com.yourname.radaraddon.fleet.FleetRackKinds.base(kind);
+		return base != 15 && base != 13 && base != 16 && (LaserPodRackScan.isRadarSeekerKind(kind)
+				|| com.yourname.radaraddon.fleet.FleetRackKinds.isFleetRadarKind(kind));
 	}
 
 	public static boolean tryEnterEo(ServerLevel sl, ServerPlayer player, BlockPos stationPos) {
@@ -258,11 +283,11 @@ public final class WingmanOps {
 			if (wm.lastSearch == null || wm.lastSearch.isEmpty() || (wm.tickCount % 20) == 0) {
 				WingmanSensorTick.scan(sl, wm);
 			}
-			targets = wm.lastSearch != null ? wm.lastSearch : List.of();
+			targets = WingmanSensorTick.picture(wm);
 			if (radar != null) {
-				List<AirborneRadarTarget> fromRadar = radar.getSearchResults();
-				if (fromRadar != null && !fromRadar.isEmpty()) targets = fromRadar;
-				cues = radar.getCandidates();
+				List<Long> visible = new ArrayList<>();
+				for (AirborneRadarTarget target : targets) visible.add(target.shipId());
+				cues = radar.getCandidates().stream().filter(visible::contains).toList();
 			}
 		}
 		boolean paired = radar != null || (targets != null && !targets.isEmpty());
@@ -272,8 +297,8 @@ public final class WingmanOps {
 				arms.add(new AirborneFcrArmSnap(s.pos(), s.kind(), 0f, 0f));
 			}
 		}
-		long lock = station.lockShipId();
-		if (wm != null && wm.lockShipId != 0L) lock = wm.lockShipId;
+		long lock = radar == null ? 0L : radar.getPrimaryRadarLockId();
+		if (wm == null || WingmanSensorTick.observation(wm, lock) == null) lock = 0L;
 		String cue;
 		if (wm == null) {
 			cue = "NO WINGMAN";
@@ -297,13 +322,10 @@ public final class WingmanOps {
 				BombReleaseOwnState own = new BombReleaseOwnState(
 						wm.position(), wm.getDeltaMovement().scale(20.0),
 						wm.yaw, wm.pitch, wm.bank, (float) wm.getY());
-				var opt = VsShipCache.get(sl, lock);
-				if (opt.isEmpty()) {
-					VsShipCache.update(sl);
-					opt = VsShipCache.get(sl, lock);
-				}
-				if (opt.isPresent()) {
-					BombReleaseResult sol = BombReleaseSolver.solve(own, opt.get().pos(), opt.get().vel());
+				RadarObservation observation = WingmanSensorTick.observation(wm, lock);
+				if (observation != null) {
+					BombReleaseResult sol = BombReleaseSolver.solve(own,
+							RadarGuidanceLink.position(observation), RadarGuidanceLink.velocity(observation));
 					if (sol != null) {
 						dAlt = sol.desiredAlt;
 						dHdg = sol.desiredHdg;
@@ -581,8 +603,12 @@ public final class WingmanOps {
 			LaserPodRackScan.Slot ready = WingmanBehaviors.firstReady(wm);
 			if (ready == null) continue;
 			long lock = wm.lockShipId != 0L ? wm.lockShipId : lockOf(sl, station);
+			boolean radarKind = radarSeekerKind(ready.kind());
+			RadarObservation rf = radarKind ? WingmanSensorTick.stableObservation(wm, lock) : null;
+			if (radarKind && rf == null) continue;
+			if (rf != null) RadarGuidanceLink.beginWingmanLaunch(wm, lock);
 			// Spawn-time binding: the round is tagged as it joins the level, never by a nearby search afterwards.
-			com.yourname.radaraddon.airborne.PendingPgBind.begin(null, lock);
+			com.yourname.radaraddon.airborne.PendingPgBind.begin(RadarGuidanceLink.position(rf), lock);
 			boolean ok;
 			Entity fired;
 			try {
@@ -590,10 +616,14 @@ public final class WingmanOps {
 				fired = com.yourname.radaraddon.airborne.PendingPgBind.spawned();
 			} finally {
 				com.yourname.radaraddon.airborne.PendingPgBind.end();
+				if (rf != null) RadarGuidanceLink.endWingmanLaunch();
 			}
 			if (ok) {
 				n++;
-				if (fired != null) WingmanContactRegistry.stampLaunch(fired, wm);
+				if (fired != null) {
+					WingmanContactRegistry.stampLaunch(fired, wm);
+					if (rf != null) RadarGuidanceLink.bindWingmanLaunch(sl, fired, wm, lock);
+				}
 			}
 		}
 		if (player != null) {
@@ -687,13 +717,7 @@ public final class WingmanOps {
 			if (player != null) player.displayClientMessage(Component.literal("§c不能跟随本舰"), true);
 			return false;
 		}
-		VsShipCache.update(sl);
-		Object ship = VS2ReflectionHelper.getShipById(sl, shipId);
-		Vec3 pos = ship != null ? VS2ReflectionHelper.getShipPos(ship) : null;
-		if (pos == null) {
-			var cached = VsShipCache.get(sl, shipId);
-			if (cached.isPresent()) pos = cached.get().pos();
-		}
+		Vec3 pos = WingmanSensorTick.navigationPosition(sl, wm, shipId);
 		if (pos == null) {
 			if (player != null) player.displayClientMessage(Component.literal("§c无法解析目标船"), true);
 			return false;
@@ -782,13 +806,15 @@ public final class WingmanOps {
 			}
 			long best = 0L;
 			if (aesa) {
-				VsShipCache.update(sl);
 				double bestD = 20.0 * 20.0;
-				for (var ship : VsShipCache.queryAround(sl, world, 32.0, Double.NEGATIVE_INFINITY)) {
-					double d = ship.pos().distanceToSqr(world);
-					if (d < bestD) {
-						bestD = d;
-						best = ship.id();
+				for (LoyalWingmanEntity wm : targets) {
+					AirborneRadarBlockEntity radar = WingmanSensorTick.radarOn(wm);
+					if (radar == null) continue;
+					for (AirborneRadarTarget target : radar.getSearchResults()) {
+						RadarObservation observation = WingmanSensorTick.observation(wm, target.shipId());
+						if (observation == null || observation.friend) continue;
+						double d = RadarGuidanceLink.position(observation).distanceToSqr(world);
+						if (d < bestD) { bestD = d; best = observation.targetId; }
 					}
 				}
 			}
@@ -870,41 +896,42 @@ public final class WingmanOps {
 		}
 		if (aesa.isEmpty()) {
 			if (player != null) {
-				player.displayClientMessage(Component.literal("§e需要安装 AESA 阵列才能探测/锁定舰船"), true);
+				player.displayClientMessage(Component.literal("§e需要安装机载雷达天线才能探测/锁定舰船"), true);
 			}
 			return false;
 		}
 		targets = aesa;
-		Vec3 pos = shipWorld(sl, shipId);
-		if (pos == null) {
-			if (player != null) player.displayClientMessage(Component.literal("§e已锁 #" + shipId + " 但无坐标"), true);
-			if (sl.getBlockEntity(station) instanceof DroneStationBlockEntity be) {
-				be.setLockShipId(shipId);
-			}
-			return true;
-		}
-		LoyalWingmanEntity lead = targets.get(0);
-		Vec3 gps = new Vec3(pos.x, lead.cruiseAltOr(pos.y + 16.0), pos.z);
-		setGps(sl, player, station, gps, shipId);
+		Vec3 stationAim = null;
+		int observed = 0;
 		for (LoyalWingmanEntity wm : targets) {
-			if (wm.podProfile() == WingmanPodProfile.CRUISE) {
-				wm.setPodProfile(WingmanPodProfile.STRIKE);
+			wm.lockShipId = shipId;
+			AirborneRadarBlockEntity radar = WingmanSensorTick.radarOn(wm);
+			if (radar != null) radar.forceLockId(shipId);
+			Vec3 pos = WingmanSensorTick.navigationPosition(sl, wm, shipId);
+			if (pos == null) continue;
+			for (var carried : wm.getContraption().presentBlockEntities.values()) {
+				if (carried instanceof LaserTargetingPodBlockEntity pod) pod.setLockedShipId(shipId);
 			}
+			observed++;
+			if (wm.podProfile() == WingmanPodProfile.CRUISE) wm.setPodProfile(WingmanPodProfile.STRIKE);
 			wm.lockEntityId = 0;
 			wm.lastLeadWorld = pos;
 			Vec3 at = new Vec3(pos.x, wm.cruiseAltOr(pos.y + 16.0), pos.z);
 			wm.setGps(at);
+			if (stationAim == null) stationAim = at;
 			WingmanOrbit.invalidate(wm);
 			wm.setMode(WingmanMode.GPS);
 		}
 		if (sl.getBlockEntity(station) instanceof DroneStationBlockEntity be) {
-			be.setGps(gps, shipId);
-			be.setMode(WingmanMode.GPS);
+			be.setLockShipId(shipId);
+			if (stationAim != null) { be.setGps(stationAim, shipId); be.setMode(WingmanMode.GPS); }
 		}
-		if (player != null) {
-			player.displayClientMessage(Component.literal(
-					String.format("§a%d 架追舰 #%d", targets.size(), shipId)), true);
+		if (observed == 0) {
+			if (player != null) player.displayClientMessage(Component.literal("§e本机尚无可用雷达观测"), true);
+			return false;
 		}
+		if (player != null) player.displayClientMessage(Component.literal(
+				String.format("§a%d 架按各自航迹追舰 #%d", observed, shipId)), true);
 		return true;
 	}
 

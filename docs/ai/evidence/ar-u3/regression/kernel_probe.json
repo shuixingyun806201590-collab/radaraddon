@@ -1,0 +1,19 @@
+{
+  "probe": "kernel_probe",
+  "command": [
+    "python",
+    "tools/ai/airborne_reliability_regression/kernel_probe.py"
+  ],
+  "started_utc": "2026-12-03T06:33:42.762957+00:00",
+  "exit_code": 0,
+  "seconds": 3.562,
+  "probe_sha256": "f1a91c7f710ed7a30bdde7b8f339f396e9b8f61a1ee23a5fa40ba8f592c13f14",
+  "log": "docs/ai/evidence/ar-u3/regression/kernel_probe.txt",
+  "log_sha256": "28e33ad009da638d36c7a8914dc672b2987aa6c7d2061c255b2550582786a7e5",
+  "summary": [
+    "PASS 26 real-kernel trace assertions; no MC stubs; sealed-loader fallback stub unused",
+    "PASS class flags RadarDetectionTrace: major 61, public final top-level",
+    "PASS class flags RadarQuery: major 61, public final top-level",
+    "PASS class flags RadarKernelWork: major 61, public final top-level"
+  ]
+}

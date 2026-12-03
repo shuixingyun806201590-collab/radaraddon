@@ -1,0 +1,9 @@
+PASS legacy-compatible observation and coast contract
+PASS 106 observation/loss/profile assertions
+PASS class flags AirborneTrackFile: major 61, public final top-level
+PASS class flags AirborneTrackSlot: major 61, public final top-level
+PASS class flags AirborneTrackQuality: major 61, public final top-level
+PASS class flags AirborneRadarProfile: major 61, public final top-level
+PASS class flags AirborneCaptureState: major 61, public final top-level
+PASS class flags RadarObservation: major 61, public final top-level
+PASS old-code negative control (fixture): jam creates/leaks/renews, coasting stays linear (4 failures reproduced)

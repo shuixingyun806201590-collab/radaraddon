@@ -120,7 +120,7 @@ public final class AcmPilot {
 		}
 
 		// Perception: radar (uses last tick's lock wish), eyes, RWR, team datalink.
-		lockedTarget = radar.tick(sl, worldPosition, myId, own, nose, self.speed * 20.0, perception, now, tickCounter,
+		lockedTarget = radar.tick(sl, worldPosition, myId, own, nose, velMps, self.speed * 20.0, perception, now, tickCounter,
 				brain.lockWanted());
 		AcmSense.visual(sl, myId, own, self.speed * 20.0, perception, now, tickCounter);
 		AcmRwr rwr = AcmSense.rwr(sl, myId, own, velMps, now);
@@ -165,7 +165,8 @@ public final class AcmPilot {
 				// 队列在世界 tick 里统一提交：一架机的异常不能炸掉世界 tick 或吞掉其余待发请求。
 				boolean fired;
 				try {
-					fired = AcmRacks.fire(sl, myId, kind, target);
+					fired = (!AcmKinds.radar(kind) || radar.canFire(sl, target))
+							&& AcmRacks.fire(sl, myId, kind, target);
 				} catch (RuntimeException e) {
 					LOG.warn("[acm] ship={} launch kind={} tgt={} failed", myId, kind, target, e);
 					fired = false;

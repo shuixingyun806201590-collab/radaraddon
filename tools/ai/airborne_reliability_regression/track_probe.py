@@ -16,7 +16,8 @@ from pathlib import Path
 
 
 PACKAGE = "com.yourname.radaraddon.radar"
-CLASSES = ("AirborneTrackFile", "AirborneTrackSlot", "AirborneTrackQuality", "AirborneRadarProfile")
+CLASSES = ("AirborneTrackFile", "AirborneTrackSlot", "AirborneTrackQuality", "AirborneRadarProfile",
+           "AirborneCaptureState", "RadarObservation")
 
 # Exact pre-change behavior at c22af195: these two small fixtures only serve the
 # negative control; production checks always compile the real current sources.

@@ -1,0 +1,16 @@
+{
+  "probe": "source_pipeline_probe",
+  "command": [
+    "python",
+    "tools/ai/airborne_reliability_regression/source_pipeline_probe.py"
+  ],
+  "started_utc": "2026-12-03T06:33:42.752439+00:00",
+  "exit_code": 0,
+  "seconds": 2.705,
+  "probe_sha256": "fbda85318c562b67d4b2f63350b8c70c597134a6d0ea0ab5a30c91bb7e89e241",
+  "log": "docs/ai/evidence/ar-u3/regression/source_pipeline_probe.txt",
+  "log_sha256": "67b86fee0120c4b3543ba5198394b6d4ddafab38f7672a355a2552be3bfc9d68",
+  "summary": [
+    "PASS 55 full production source/structure pipeline assertions; explicit MC/VS/storage fixtures, not Forge"
+  ]
+}

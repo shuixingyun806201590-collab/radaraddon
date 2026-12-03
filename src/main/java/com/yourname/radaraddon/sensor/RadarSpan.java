@@ -17,6 +17,13 @@ public final class RadarSpan {
     public final boolean clutterMasked;
     /** Per-dwell detect probability used this query (0–1). */
     public final float pd;
+    /** Physical echo and per-target S/(N+J) result. NaN means a legacy observation. */
+    public final double sigma, margin, jamNoise;
+    /** Instantaneous echo recovery only; stable burn-through still needs track confirmation. */
+    public final boolean burnRecovered;
+    public final float positionErrorMeters, velocityErrorMps;
+    /** Time of this measurement, never refreshed from an expired body snapshot. MIN_VALUE is legacy. */
+    public final long measurementTick;
 
     public RadarSpan(long shipId, float minAz, float maxAz, float minRange, float maxRange,
                      float peakPower, float snr, double cx, double cy, double cz,
@@ -32,6 +39,28 @@ public final class RadarSpan {
                      double vx, double vy, double vz, double dx, double dy, double dz,
                      double volume, String type, boolean friend, boolean pdPass, boolean clutterMasked,
                      float pd) {
+        this(shipId, minAz, maxAz, minRange, maxRange, peakPower, snr, cx, cy, cz,
+                vx, vy, vz, dx, dy, dz, volume, type, friend, pdPass, clutterMasked, pd,
+                Double.NaN, Double.NaN, 0.0, false, 0f, 0f);
+    }
+
+    public RadarSpan(long shipId, float minAz, float maxAz, float minRange, float maxRange,
+                     float peakPower, float snr, double cx, double cy, double cz,
+                     double vx, double vy, double vz, double dx, double dy, double dz,
+                     double volume, String type, boolean friend, boolean pdPass, boolean clutterMasked,
+                     float pd, double sigma, double margin, double jamNoise, boolean burnRecovered,
+                     float positionErrorMeters, float velocityErrorMps) {
+        this(shipId, minAz, maxAz, minRange, maxRange, peakPower, snr, cx, cy, cz,
+                vx, vy, vz, dx, dy, dz, volume, type, friend, pdPass, clutterMasked, pd,
+                sigma, margin, jamNoise, burnRecovered, positionErrorMeters, velocityErrorMps, Long.MIN_VALUE);
+    }
+
+    public RadarSpan(long shipId, float minAz, float maxAz, float minRange, float maxRange,
+                     float peakPower, float snr, double cx, double cy, double cz,
+                     double vx, double vy, double vz, double dx, double dy, double dz,
+                     double volume, String type, boolean friend, boolean pdPass, boolean clutterMasked,
+                     float pd, double sigma, double margin, double jamNoise, boolean burnRecovered,
+                     float positionErrorMeters, float velocityErrorMps, long measurementTick) {
         this.shipId = shipId;
         this.minAz = minAz;
         this.maxAz = maxAz;
@@ -54,6 +83,13 @@ public final class RadarSpan {
         this.pdPass = pdPass;
         this.clutterMasked = clutterMasked;
         this.pd = pd;
+        this.sigma = sigma;
+        this.margin = margin;
+        this.jamNoise = jamNoise;
+        this.burnRecovered = burnRecovered;
+        this.positionErrorMeters = positionErrorMeters;
+        this.velocityErrorMps = velocityErrorMps;
+        this.measurementTick = measurementTick;
     }
 
     public double distance(double ox, double oy, double oz) {
@@ -63,6 +99,7 @@ public final class RadarSpan {
 
     public RadarSpan integrated(float newPd, boolean newPass) {
         return new RadarSpan(shipId, minAz, maxAz, minRange, maxRange, peakPower, snr,
-                cx, cy, cz, vx, vy, vz, dx, dy, dz, volume, type, friend, newPass, clutterMasked, newPd);
+                cx, cy, cz, vx, vy, vz, dx, dy, dz, volume, type, friend, newPass, clutterMasked, newPd,
+                sigma, margin, jamNoise, burnRecovered, positionErrorMeters, velocityErrorMps, measurementTick);
     }
 }

@@ -272,7 +272,7 @@ public final class AirbornePacketProbe {
   check(a!=null&&b!=null,message+" exists");near(a.x,b.x,message+" x");near(a.y,b.y,message+" y");near(a.z,b.z,message+" z");}
  private static AirborneRadarTarget target(int n){
   return new AirborneRadarTarget(1000+n,new Vec3(n+.125,200+n,-30-n),new Vec3(40+n,2.5,-3),100+n,
-    n%3==0,n%7==0,n*3,(n%101)/100f,n%4);}
+    n%3==0,n%7==0,n*3,(n%101)/100f,n%4,n%5,(n%101)/100f,12.5f+n,1.25f+n/10f);}
  private static ArrayList<AirborneRadarTarget> targets(int count,boolean gaps){
   ArrayList<AirborneRadarTarget> out=new ArrayList<>();
   if(gaps){out.add(null);out.add(new AirborneRadarTarget(-1,null,Vec3.ZERO,0,false,false,255,.99f,0));}
@@ -298,6 +298,10 @@ public final class AirbornePacketProbe {
    check(a.memoryAge()==Math.min(255,b.memoryAge()),kind+" age/order "+n);
    check(Math.abs(a.quality()-b.quality())<=.5/255+1e-7,kind+" quality/order "+n);
    check(a.trackState()==b.trackState(),kind+" state/order "+n);
+   check(a.captureState()==b.captureState(),kind+" server capture state/order "+n);
+   check(Math.abs(a.captureProgress()-b.captureProgress())<=.5/255+1e-7,kind+" capture progress/order "+n);
+   near(a.positionErrorMeters(),b.positionErrorMeters(),kind+" position uncertainty "+n);
+   near(a.velocityErrorMps(),b.velocityErrorMps(),kind+" velocity uncertainty "+n);
   }
  }
  private static EwPodSnap ew(){return new EwPodSnap(true,EwMode.GST,71,43,true,3.125,6.5,-7.25,
@@ -326,7 +330,7 @@ public final class AirbornePacketProbe {
    List.of(span),List.of(new ClutterSample(8,9,201)),true,true,true,false,true,ew());
   p.scrScanEl=-7.25f;p.scanAuto=true;
   p.scan=new AirborneScanWire(132.25f,-6.75f,15,10,45,20,7,true,true,991,1234,
-       profile,ready,mixed,252.5f,-13.25f);
+       profile,ready,mixed,252.5f,-13.25f,85000f);
   return p;
  }
  private static void checkRadar(AirborneRadarDataPacket p,List<AirborneRadarTarget> input,
@@ -357,6 +361,7 @@ public final class AirbornePacketProbe {
   near(w.volAzHalf,15,"active az width");near(w.volElHalf,10,"active el width");
   near(w.userAzHalf,45,"broad az width");near(w.userElHalf,20,"broad el width");
   near(w.userAzWorld,252.5,"broad world center az");near(w.userElWorld,-13.25,"broad world center el");
+  near(w.queryEnvelopeMeters,85000,"public query-budget hint is not clipped to a profile range");
  }
  private static AirborneFcrDataPacket fcr(List<AirborneRadarTarget> ts){
   return new AirborneFcrDataPacket(new BlockPos(21,43,-65),true,false,true,true,false,0x123456789L,777,888,
@@ -387,7 +392,7 @@ public final class AirbornePacketProbe {
   AirborneRadarDataPacket p=radar(ts,4,true,false);
   FriendlyByteBuf out=new FriendlyByteBuf();AirborneRadarDataPacket.encode(p,out);
   byte[] bytes=out.bytes();
-  int tail=bytes.length-49-expected(ts,96).size()*3;
+  int tail=bytes.length-53-expected(ts,96).size()*13;
   check((bytes[tail+37]&255)==4,"locate actual full-packet profile byte");
   bytes[tail+37]=(byte)invalid;
   FriendlyByteBuf in=new FriendlyByteBuf(bytes);AirborneRadarDataPacket q=AirborneRadarDataPacket.decode(in);
@@ -395,6 +400,45 @@ public final class AirbornePacketProbe {
   check(q.scan.rfReady&&!q.scan.interleaved,"invalid profile preserves ready/mixed flags "+invalid);
   near(q.scan.userAzWorld,252.5,"invalid profile preserves user center");
   contacts(q.targets,ts,96,"invalid profile "+invalid);checkEw(q.ew);
+ }
+ private static void checkInvalidObservationMetadata(){
+  List<AirborneRadarTarget> ts=List.of(target(2));
+  FriendlyByteBuf radarOut=new FriendlyByteBuf();AirborneRadarDataPacket.encode(radar(ts,2,true,true),radarOut);
+  byte[] radarBytes=radarOut.bytes();int observation=radarBytes.length-13;
+  check((radarBytes[observation+3]&255)==2,"locate actual cockpit capture byte");
+  for(int field:new int[]{3,5,9}){
+   byte[] bad=radarBytes.clone();
+   if(field==3)bad[observation+field]=(byte)255;
+   else java.nio.ByteBuffer.wrap(bad).putFloat(observation+field,Float.NaN);
+   FriendlyByteBuf in=new FriendlyByteBuf(bad);AirborneRadarDataPacket decoded=AirborneRadarDataPacket.decode(in);
+   AirborneRadarTarget t=decoded.targets.get(0);
+   check(in.readableBytes()==0&&t.captureState()==4&&t.quality()==0&&t.trackState()==3&&t.captureProgress()==0,
+       "cockpit bad capture/error cannot reach the cache as a stable solution "+field);
+   checkEw(decoded.ew);near(decoded.scan.queryEnvelopeMeters,85000,"corrupt contact leaves scan header aligned");
+  }
+  for(int missing=1;missing<=13;missing++){
+   FriendlyByteBuf in=new FriendlyByteBuf(Arrays.copyOf(radarBytes,radarBytes.length-missing));
+   AirborneRadarDataPacket decoded=AirborneRadarDataPacket.decode(in);AirborneRadarTarget t=decoded.targets.get(0);
+   check(t.captureState()==4&&t.quality()==0&&t.trackState()==3,
+       "cockpit tolerant decode leaves a truncated metadata record untrusted "+missing);
+  }
+  FriendlyByteBuf fcrOut=new FriendlyByteBuf();AirborneFcrDataPacket.encode(fcr(ts),fcrOut);
+  byte[] fcrBytes=fcrOut.bytes();
+  int first=8+5+3*8+1+3*8+1; // Actual fixed header through target-count byte.
+  int meta=first+8+7*8+2; // ID, position, velocity, distance, two flags.
+  check(java.nio.ByteBuffer.wrap(fcrBytes).getLong(first)==1002&&(fcrBytes[meta+3]&255)==2,
+      "locate actual FCR contact/capture bytes");
+  for(int field:new int[]{3,5,9}){
+   byte[] bad=fcrBytes.clone();
+   if(field==3)bad[meta+field]=(byte)255;else java.nio.ByteBuffer.wrap(bad).putFloat(meta+field,Float.NEGATIVE_INFINITY);
+   FriendlyByteBuf in=new FriendlyByteBuf(bad);AirborneFcrDataPacket decoded=AirborneFcrDataPacket.decode(in);
+   AirborneRadarTarget t=decoded.targets.get(0);
+   check(in.readableBytes()==0&&t.captureState()==4&&t.quality()==0&&t.trackState()==3&&t.captureProgress()==0,
+       "FCR bad capture/error cannot reach the cache as a stable solution "+field);
+   check(decoded.cues.equals(List.of(0x1122334455667788L,901L,902L))&&decoded.cueText.equals("包尾对齐 FCR"),
+       "FCR invalid metadata leaves all following sections aligned "+field);
+   checkEw(decoded.ew);
+  }
  }
  private static SetHudCuesPacket cues(List<Long> ids){
   return new SetHudCuesPacket(new BlockPos(-91,127,64),ids,true,new BlockPos(82,-15,-73),
@@ -468,6 +512,7 @@ public final class AirbornePacketProbe {
    checkRadar(radar(targets(3,true),invalid,true,false),targets(3,true),0,true,false);
    checkInvalidReceivedProfile(invalid);
   }
+  checkInvalidObservationMetadata();
   checkCueCapacity();
   System.out.println("PASS "+checks+" complete production cockpit/FCR/HUD-cues codec assertions: contacts, profiles 0-8, cue cap and tails");
  }
@@ -477,6 +522,7 @@ public final class AirbornePacketProbe {
 PRODUCTION = [
  "network/AirborneRadarDataPacket.java", "network/AirborneFcrDataPacket.java",
  "network/AirborneScanWire.java", "network/SetHudCuesPacket.java", "radar/AirborneRadarProfile.java",
+ "radar/AirborneCaptureState.java",
  "network/SensorFieldWire.java", "network/SensorFieldParsed.java",
  "network/AirborneFcrArmSnap.java", "block/entity/AirborneRadarTarget.java",
  "block/entity/AirborneMissileTrack.java", "ew/EwPodSnap.java", "ew/EwMode.java", "GuidanceMode.java",

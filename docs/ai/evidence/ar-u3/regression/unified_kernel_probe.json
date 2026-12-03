@@ -1,0 +1,24 @@
+{
+  "probe": "unified_kernel_probe",
+  "command": [
+    "python",
+    "tools/ai/airborne_reliability_regression/unified_kernel_probe.py",
+    "--baseline-ref",
+    "135caab6cca02e9718934a87e6c5e90535aebc57"
+  ],
+  "started_utc": "2026-12-03T06:33:42.759747+00:00",
+  "exit_code": 0,
+  "seconds": 7.85,
+  "probe_sha256": "75d019f72a570c90181c22c2bfb84e129bc4deaa570f47d77b0aa991c06a97c1",
+  "log": "docs/ai/evidence/ar-u3/regression/unified_kernel_probe.txt",
+  "log_sha256": "25eb0493114348c24726f2af0f72ae2d0acd33842d1bde970c3d198a8f8fd2df",
+  "summary": [
+    "PASS 233 production unified-kernel assertions; actual snapshots, no MC/physics stubs",
+    "CONTROL failures=0",
+    "PASS 13 public final top-level production class flags, Java 17",
+    "LEGACY scenarios=144 inBeam=72 sha256=4854cf68eab0b1707a81043b4426c0fe067f50ad0703d23e2f4d1b0c5aa4cacb",
+    "PASS actual old-Work legacy fingerprint equality",
+    "CONTROL failures=6",
+    "PASS actual old-Work negative controls; old source sha256=26c4f235ae646d4b2875d6c6d82b996d723de0fa0573ce8d81079de508081f8b"
+  ]
+}

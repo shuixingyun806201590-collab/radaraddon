@@ -13,10 +13,13 @@ import com.yourname.radaraddon.sensor.SensorFace;
 import com.yourname.radaraddon.sensor.SensorHeightGrid;
 import com.yourname.radaraddon.sensor.SensorJamSource;
 import com.yourname.radaraddon.sensor.SensorSnapshot;
+import com.yourname.radaraddon.sensor.RadarEmitterModel;
 import com.yourname.radaraddon.vs2.ShipEchoProjector;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import com.yourname.radaraddon.vs2.VsShipCache;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
@@ -29,7 +32,12 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class SensorPlatform {
     private static final ConcurrentHashMap<Long, Long> TERRAIN_TICK = new ConcurrentHashMap<>();
     private static final ConcurrentHashMap<Long, Long> INGEST_TICK = new ConcurrentHashMap<>();
-    /** 本 tick 快照覆盖的原点 x,y,z 与半径；同 tick 别处的雷达不能复用它（船体/地形只取了那附近）。 */
+    private static final ConcurrentHashMap<Long, Long> BODY_TICK = new ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<Long, SensorBody[]> BODY_FRAME = new ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<Long, Long> SHIPS_PUBLISH_TICK = new ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<Long, Integer> STRUCTURE_CURSOR = new ConcurrentHashMap<>();
+    private static final int STRUCTURE_INTEREST_PER_TICK = 8;
+    /** Terrain remains local; bodies are shared across the entire loaded dimension. */
     private static final ConcurrentHashMap<Long, double[]> INGEST_COVER = new ConcurrentHashMap<>();
     /** 地形网格按 32 格原点桶缓存；以前命中时返回“当前快照的地形”，可能是别处雷达的网格。 */
     private static final ConcurrentHashMap<Long, SensorHeightGrid> TERRAIN_GRID = new ConcurrentHashMap<>();
@@ -61,10 +69,7 @@ public final class SensorPlatform {
         INGEST_TICK.put(dim, gt);
         INGEST_COVER.put(dim, new double[]{origin.x, origin.y, origin.z, range});
         int sea = RadarSeaMask.seaLevel(sl, origin);
-        List<SensorBody> bodies = new ArrayList<>();
-        for (VsShipCache.CachedShip ship : VsShipCache.queryAround(sl, origin, range, Double.NEGATIVE_INFINITY)) {
-            bodies.add(toBody(sl, ship, gt));
-        }
+        SensorBody[] bodies = sharedBodies(sl, dim, gt);
         SeenTerrainAtlas.stampAround(sl, origin.x, origin.z, sea, gt);
         SensorHeightGrid grid = sampleTerrain(sl, origin, range, sea, dim, gt);
         List<SensorJamSource> jams = collectJams(sl);
@@ -74,7 +79,7 @@ public final class SensorPlatform {
                 SensorCore.bank().nextDynamic(),
                 SensorCore.bank().nextRadar(),
                 gt, sl.getSeed(), sea,
-                bodies.toArray(new SensorBody[0]), grid,
+                bodies, grid,
                 jams.toArray(new SensorJamSource[0]),
                 SeenTerrainAtlas.freeze(dim),
                 EmClimateAtlas.freeze(dim));
@@ -94,27 +99,72 @@ public final class SensorPlatform {
         if (!SensorCore.enabled()) return;
         long dim = dimKey(sl);
         long gt = sl.getGameTime();
-        if (sl.getGameTime() % 20 == 0) {
+        Long published = SHIPS_PUBLISH_TICK.get(dim);
+        if (published != null && published == gt) return;
+        SHIPS_PUBLISH_TICK.put(dim, gt);
+        boolean refreshEnvironment = gt % 20 == 0;
+        if (refreshEnvironment) {
             SeenTerrainAtlas.stampOccupants(sl);
         }
-        List<SensorBody> bodies = new ArrayList<>();
-        for (VsShipCache.CachedShip ship : VsShipCache.all(sl)) {
-            bodies.add(toBody(sl, ship, gt));
-        }
+        SensorBody[] bodies = sharedBodies(sl, dim, gt);
         SensorSnapshot prev = SensorCore.snapshot(dim);
-        Vec3 climateAt = bodies.isEmpty()
+        Vec3 climateAt = bodies.length == 0
                 ? new Vec3(0, prev.seaLevel, 0)
-                : new Vec3(bodies.get(0).x, bodies.get(0).y, bodies.get(0).z);
-        EmClimateAtlas.sample(sl, climateAt, prev.seaLevel, gt);
+                : new Vec3(bodies[0].x, bodies[0].y, bodies[0].z);
+        if (refreshEnvironment) EmClimateAtlas.sample(sl, climateAt, prev.seaLevel, gt);
         List<SensorJamSource> jams = collectJams(sl);
         SensorSnapshot snap = new SensorSnapshot(dim, prev.terrainVer,
                 SensorCore.bank().nextDynamic(), prev.radarVer,
                 gt, sl.getSeed(), prev.seaLevel,
-                bodies.toArray(new SensorBody[0]), prev.terrain,
+                bodies, prev.terrain,
                 jams.toArray(new SensorJamSource[0]),
-                SeenTerrainAtlas.freeze(dim),
-                EmClimateAtlas.freeze(dim));
+                refreshEnvironment ? SeenTerrainAtlas.freeze(dim) : prev.seen,
+                refreshEnvironment ? EmClimateAtlas.freeze(dim) : prev.climate);
         SensorCore.publish(snap);
+    }
+
+    /** No spatial query or chunk access. Local radars cannot erase another receiver's loaded targets. */
+    private static SensorBody[] sharedBodies(ServerLevel sl, long dim, long tick) {
+        Long last = BODY_TICK.get(dim);
+        SensorBody[] previous = BODY_FRAME.get(dim);
+        if (last != null && last == tick && previous != null) return previous;
+        List<VsShipCache.CachedShip> ships = new ArrayList<>(VsShipCache.all(sl));
+        SensorBody[] bodies = new SensorBody[ships.size()];
+        for (int i = 0; i < ships.size(); i++) bodies[i] = toBody(sl, ships.get(i), tick);
+        // Interest registration is bounded; the baker separately budgets all voxel and ray work.
+        if (!ships.isEmpty()) {
+            int first = Math.floorMod(STRUCTURE_CURSOR.getOrDefault(dim, 0), ships.size());
+            int count = Math.min(STRUCTURE_INTEREST_PER_TICK, ships.size());
+            String dimension = sl.dimension().location().toString();
+            long bakeTick = sl.getServer() == null ? tick : sl.getServer().getTickCount();
+            for (int i = 0; i < count; i++) EchoBake.interest(ships.get((first + i) % ships.size()).id(), dimension, bakeTick);
+            STRUCTURE_CURSOR.put(dim, (first + count) % ships.size());
+        }
+        BODY_FRAME.put(dim, bodies);
+        BODY_TICK.put(dim, tick);
+        return bodies;
+    }
+
+    public static void clearDimension(ResourceKey<Level> dimension) {
+        if (dimension == null) return;
+        long dim = dimension.location().hashCode() & 0xFFFFFFFFL;
+        BODY_TICK.remove(dim);
+        SensorBody[] bodies = BODY_FRAME.remove(dim);
+        if (bodies != null) for (SensorBody body : bodies) {
+            com.yourname.radaraddon.sensor.EchoRingCache.clear(body.id);
+            ShipEchoProjector.clear(body.id);
+        }
+        SHIPS_PUBLISH_TICK.remove(dim);
+        STRUCTURE_CURSOR.remove(dim);
+        INGEST_TICK.remove(dim);
+        INGEST_COVER.remove(dim);
+        // These legacy spatial keys combine the dimension hash with coordinates; dropping the small
+        // shared terrain cache on unload avoids retaining stale world data without a second key format.
+        TERRAIN_TICK.clear();
+        TERRAIN_GRID.clear();
+        TERRAIN_COARSE.clear();
+        TERRAIN_COARSE_TICK.clear();
+        EchoBake.clearDimension(dimension.location().toString());
     }
 
     public static List<SensorJamSource> collectJams(ServerLevel sl) {
@@ -140,19 +190,35 @@ public final class SensorPlatform {
                     jvz = fromVel.z;
                 }
             }
-            jams.add(new SensorJamSource(
+            SensorJamSource legacy = new SensorJamSource(
                     SensorJamSource.KIND_VICTIM, spot.jammerShipId, spot.x, spot.y, spot.z, spot.power, spot.radius,
                     spot.ox, spot.oy, spot.oz, spot.halfDeg, spot.length,
                     known, jx, jy, jz, jvx, jvy, jvz,
-                    com.yourname.radaraddon.ew.EwBurnThrough.FAST_CLOSING, 0, 0));
+                    com.yourname.radaraddon.ew.EwBurnThrough.FAST_CLOSING, 0, 0);
+            jams.add(legacy.forReceiverModel(SensorJamSource.MODEL_LEGACY));
+            var pod = com.yourname.radaraddon.ew.EwPodIndex.get(sl, spot.jammerShipId);
+            if (pod != null && RadarEmitterModel.activePod(pod.powered(), pod.beamLive,
+                    pod.mode == com.yourname.radaraddon.ew.EwMode.EA, sl.getGameTime(), pod.updatedTick)) {
+                jams.add(RadarEmitterModel.pod(legacy));
+            }
         }
         for (GroundEwSpot g : GroundEwIndex.all(sl)) {
             if (g == null || g.world == null) continue;
-            jams.add(new SensorJamSource(
+            SensorJamSource legacy = new SensorJamSource(
                     SensorJamSource.KIND_DOME, g.shipId, g.world.x, g.world.y, g.world.z, 3.2, GroundEwIndex.DOME_M,
                     0, 0, 0, 0, 1,
                     false, 0, 0, 0, 0, 0, 0,
-                    0, g.iffCode, GroundEwIndex.BURN_THROUGH_M));
+                    0, g.iffCode, GroundEwIndex.BURN_THROUGH_M);
+            jams.add(legacy.forReceiverModel(SensorJamSource.MODEL_LEGACY));
+            jams.add(RadarEmitterModel.ground(legacy));
+        }
+        for (var station : com.yourname.radaraddon.ew.AiGroundEwIndex.noiseSources(sl)) {
+            int iff = station.shipId == 0L ? 0 : IffRegistry.get(sl, station.shipId);
+            SensorJamSource source = new SensorJamSource(
+                    SensorJamSource.KIND_DOME, station.shipId, station.world.x, station.world.y, station.world.z,
+                    0.0, 1.0, station.world.x, station.world.y, station.world.z, 0.0, 1.0,
+                    false, 0, 0, 0, 0, 0, 0, 0, iff, 0);
+            jams.add(RadarEmitterModel.ground(source));
         }
         return jams;
     }
