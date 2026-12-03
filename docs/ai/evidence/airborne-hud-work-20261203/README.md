@@ -1,6 +1,6 @@
 # Airborne HUD offline validation checkpoint
 
-Status: offline validation complete; retained on `checkpoint/airborne-hud-20261203`, not merged or deployed. The user's clarified priority is ordinary gameplay latency with specialized HUDs disabled; this checkpoint does not establish a performance improvement on that path.
+Status: offline validation complete; merged through PR #23 as `9941bfdbefcbbbe569804aea465a1c2180ef055c`. No full Forge build or game deployment in this session. The user's clarified priority is ordinary gameplay latency with specialized HUDs disabled; this checkpoint does not establish a performance improvement on that path.
 
 ## Inputs
 
@@ -74,3 +74,7 @@ This is offline execution with explicit fixtures for Minecraft/font/world/VS ser
 Full Forge compilation, game startup, actual fonts/projection/scaling, GPU/CPU frame time, FPS, frame pacing and ordinary gameplay with these HUDs disabled remain unverified here. The probe does not measure cue-update, ownship tape, store, warmup, EO paint or other substituted services. Legacy Alt controls can extend past the edge of a 120-pixel scope; this existing layout issue was intentionally left outside the frozen changes, and only the changed status/reference text is claimed to fit the tested rectangles.
 
 No further optional HUD expansion is required for this checkpoint. Further performance investigation should follow the user's clarified normal-gameplay path.
+
+## Publication
+
+Source commit `a539e5159e1d098085e6d5e1e81fa31cbfc3af17`; [PR #23](https://github.com/shuixingyun806201590-collab/radaraddon/pull/23); merged commit `9941bfdbefcbbbe569804aea465a1c2180ef055c`. The complete source-checkpoint and merged Git trees are both `0d2ab54dded361807296d3808d204e6712778131`. Fourteen text files were read back byte-for-byte; the archive Git blob equals the local binary hash. There were no GitHub CI runs/statuses for the PR. Documentation records the user’s clarified priority and makes no normal-gameplay performance claim.

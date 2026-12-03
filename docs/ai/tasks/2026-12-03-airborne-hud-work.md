@@ -1,11 +1,11 @@
 # 机载头显：PR #21 建议实施与重复工作优化
 
-- 状态：已实现并通过本轮离线验证，保存为独立 checkpoint；尚未合入整合线、构建或部署。用户最新明确普通游玩不用专用 HUD 也卡，后续卡顿定位优先普通渲染路径。
+- 状态：已实现并通过本轮离线验证，经 PR #23 合入整合线 `9941bfdbefcbbbe569804aea465a1c2180ef055c`；尚未完整构建或部署。用户最新明确普通游玩不用专用 HUD 也卡，后续卡顿定位优先普通渲染路径。
 - 授权：用户此前要求云及其他需要优化的开销一起处理，随后明确“你做的直接合线就行”；本轮再次指出 PR #21 机载雷达 HUD 报告，要求核实并补齐对应优化。主代理已说明上一轮 PR #22 仅涉及云和其他三个特殊 HUD，没有实施机载头显方案。
 - 执行：root 负责范围、双语文案、资源、审查、证据和合线；airborne_hmd 负责 AirborneHmdHud；airborne_scope 负责 HudRadarScope；airborne_tests 负责真实方法绘制录制与旧代码负对照。生产作者不自填独立审查通过。
 - 构建负责人：本会话执行可用 Java 隔离验证；Windows Forge 缓存与游戏目录不可访问，整包构建/封存/部署保留 NOT_RUN。
 - 基线：`integrate-20261014@e8bb60ac0e7cd770bd9ce2492b473f6e6201b8c1`，包含 PR #21 报告和 PR #22 云/HUD R1+R2。
-- 保存分支：`checkpoint/airborne-hud-20261203`；这批客户端显示改动与正常游玩卡顿归因分开，不作为卡顿已修复的证据。
+- 源码提交：`a539e5159e1d098085e6d5e1e81fa31cbfc3af17`；[PR #23](https://github.com/shuixingyun806201590-collab/radaraddon/pull/23) 已合入 `integrate-20261014`。这批客户端显示改动与正常游玩卡顿归因分开，不作为卡顿已修复的证据。
 - 输入报告：[机载 HUD 复杂度](../reports/2026-12-03-airborne-hud-readability.md)；输入证据：[原始分类](../evidence/hud-readability-20261203/evidence.json)。报告是源码显示条件和历史回归，不是方法级 CPU/GPU 计时。
 
 ## 1 范围与不变量
@@ -39,7 +39,7 @@
 - [x] 原 ui_probe/contact_adapter_probe 及其编译辅助脚本逐字节未改；1170/1170、268/268 及 15 文件语法通过。
 - [x] 两语言各 33 新 key；原有 key/value 不改。实际字体、投影和非 1.0 缩放仍待游戏验证。
 - [x] HMD 与 Scope 交叉审查，root 分段审查；HMD 作者另外独立审查实际测试方法和边界。
-- [ ] 合入整合线。用户纠正普通游玩优先后，本轮只保存 checkpoint，没有把 HUD 改版继续当作主卡顿修复。
+- [x] 按此前直接合线授权，经独立 PR #23 收尾已有改动；已验证合并树与实测候选完整相同，未扩展 HUD 范围。
 - [ ] 完整 Forge/reobf/seal、部署、真实 GPU/字体/光影及同场景帧时/玩家任务验收。
 
 ## 4 结果与限制
@@ -56,7 +56,7 @@ PR #21 的 14 项回归仍是历史数据；本轮旧 ui/adapter 探针确实重
 
 HMD 作者审 Scope、helper 和 probe；Scope 作者审 HMD、helper 和语言键；root 对 HMD/Scope 最终差异分段复核并修正了贴底双标签重叠要求。HMD/Scope 最终哈希与实际运行输入吻合，完整列表在 validation-summary.json。独立审查未发现本轮范围内阻断；限制按实保留。
 
-用户此前授权直接合线。本轮收到更新的优先级纠正后，仅保留独立分支，暂不将机载显示改版混入普通游玩卡顿修复。没有访问 Windows 游戏实例或改动正式配置。
+用户此前授权直接合线。本轮收到普通游玩优先的纠正后，先保存独立 checkpoint，再沿用既有授权以 PR #23 收尾已完成且通过离线验证的改动；没有继续扩展 HUD 范围。源提交 a539e515、合并 9941bfdb 的完整树均为 0d2ab54dded361807296d3808d204e6712778131；14 个文本文件与 GitHub 逐字节一致，压缩原始录制 blob d9273d008c2f24bfec99cec894f9a5824d09104e 与本地一致。GitHub 没有本 PR 的 CI runs/status，不称 CI 通过。没有访问 Windows 游戏实例或改动正式配置。
 
 ## 6 普通游玩归因纠正
 

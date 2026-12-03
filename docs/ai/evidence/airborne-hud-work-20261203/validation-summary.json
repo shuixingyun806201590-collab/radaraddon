@@ -1,5 +1,5 @@
 {
-  "status": "offline_validation_passed_checkpoint_not_merged_or_deployed",
+  "status": "offline_validation_passed_merged_not_built_or_deployed",
   "base_commit": "e8bb60ac0e7cd770bd9ce2492b473f6e6201b8c1",
   "current_root": "/workspace/scratch/76929706c1a5/radaraddon-airborne-hud",
   "baseline_root": "/workspace/scratch/76929706c1a5/radaraddon-airborne-hud-baseline",
@@ -90,5 +90,15 @@
       "all_original_key_values_preserved": true,
       "sha256": "b7b33a32fd985b4e6d48e6c88492dd47d08c75d0c2eac85e744cc4dd25dea570"
     }
+  },
+  "integration": {
+    "pull_request": 23,
+    "source_commit": "a539e5159e1d098085e6d5e1e81fa31cbfc3af17",
+    "merge_commit": "9941bfdbefcbbbe569804aea465a1c2180ef055c",
+    "source_and_merge_tree": "0d2ab54dded361807296d3808d204e6712778131",
+    "remote_text_files_byte_equal": 14,
+    "archive_git_blob": "d9273d008c2f24bfec99cec894f9a5824d09104e",
+    "github_ci_runs": 0,
+    "game_deployed": false
   }
 }

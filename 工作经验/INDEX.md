@@ -4,6 +4,7 @@
 
 ## 定位
 - `AESA漏点 干扰框冻结 TWS窄窗 ESM续龄 PPI点不中 型号/量程/候选扩展`→[机载观测](lessons/airborne-observation-hud.md)
+- `机载HUD重复读数 REJ丢目标 告警 误归因普通卡顿`→[HUD开销归因](lessons/airborne-hud-cost-attribution.md)
 - `本车在途 回收串弹 同弹观察仍线控`→[来源与视角](lessons/2026-12-02-crew-roster.md)
 - [云合成/判空](lessons/cloud-composite-work.md)·[云](lessons/volumetric-cloud-depth.md)·[云雨](lessons/weather-cloud-interaction.md)·[DH](lessons/fm-dh-fog.md)·[凝结动画](lessons/vapor-animation.md)
 - `Gradle commit=unknown GIT_CONFIG_VALUE_0`→[构建身份](lessons/windows-gradle-git-identity.md)
