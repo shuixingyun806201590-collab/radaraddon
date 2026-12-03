@@ -124,9 +124,11 @@ public final class AiFlightProbe {
                 cruise(level,200);phase=1;phaseAt=tick;log("FLIGHT_START warmTickets="+warmTickets);return;
             }
             if(phase==1||phase==2){
-                double min=Double.POSITIVE_INFINITY,max=0;int carried=0;
+                double min=Double.POSITIVE_INFINITY,max=0;int carried=0,loadedBodies=0,staticBodies=0;
                 for(long id:ids){Object ship=VsPhysics.shipById(level,id);double v=speed(ship);min=Math.min(min,v);max=Math.max(max,v);
                     if(VsPhysics.tooFastForChunks(level,id))carried++;
+                    if(VsPhysics.loadedShipById(level,id)!=null)loadedBodies++;
+                    if(VsPhysics.isStaticNow(ship))staticBodies++;
                     Vec3 p=VsPhysics.worldPos(ship),s=starts.get(id);if(p==null)throw new IllegalStateException("missing world pose "+id);
                     double dx=p.f_82479_-s.f_82479_,dz=p.f_82481_-s.f_82481_;maxDisplacement=Math.max(maxDisplacement,Math.sqrt(dx*dx+dz*dz));
                 }
@@ -135,7 +137,7 @@ public final class AiFlightProbe {
                     long suppressed=((Number)forceSuppressed.invoke(null)).longValue();
                     long biomeNoWait=((Number)biomeSkipped.invoke(null)).longValue();
                     int[] c=ticketCounts(level);boolean eligible=phase==1&&stableFast>=120;
-                    log("FLIGHT_SAMPLE phase="+phase+" elapsedTicks="+(tick-phaseAt)+" minSpeed="+min+" maxSpeed="+max+" carried="+carried+" follow="+c[0]+" lead="+c[1]+" terrain="+c[2]+" pilotViewEntries="+c[3]+" livePilots="+c[4]+" eligible="+eligible+" fixtureForceSuppressed="+suppressed+" biomeNoWait="+biomeNoWait);
+                    log("FLIGHT_SAMPLE phase="+phase+" elapsedTicks="+(tick-phaseAt)+" minSpeed="+min+" maxSpeed="+max+" carried="+carried+" follow="+c[0]+" lead="+c[1]+" terrain="+c[2]+" pilotViewEntries="+c[3]+" livePilots="+c[4]+" eligible="+eligible+" fixtureForceSuppressed="+suppressed+" biomeNoWait="+biomeNoWait+" loadedBodies="+loadedBodies+" staticBodies="+staticBodies);
                     if(eligible){if(suppressed==0)throw new IllegalStateException("fixture flight controllers not isolated");fastSamples++;if(total(c)!=0)throw new IllegalStateException("AI flight tickets remain after sustained fast protection and TTL drain");
                         if(c[4]!=8||c[3]!=0)throw new IllegalStateException("owned pilot view gate not proven: live="+c[4]+" tracked="+c[3]);}
                     if(phase==2&&min<20&&max<20&&carried==0&&total(c)>0)slowSamples++;

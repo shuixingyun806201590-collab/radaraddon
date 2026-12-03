@@ -1,0 +1,22 @@
+{
+  "mode": "flight-check",
+  "sourceCommit": "a9a5d912be7e",
+  "probeSourceCommit": "f0493b231",
+  "jarSha256": "5f643b93dc9c623f71e452f5b1f7c128a5641f1fd8fec5f11cd1aa9e352f8d62",
+  "probeSha256": "d178c7f8fa6b15f0ef44c4fe5f54c80f316e77b870911837771c78ce8f6072f2",
+  "heapMiB": 10547,
+  "window": [
+    1280,
+    720
+  ],
+  "fixture": "new seed-only disposable; eight real NOXES, native physics; TAOV air-force only suppressed on explicit fixture ids",
+  "scope": "controlled cruise, real tickets/pilot gate, native biome-no-wait hook counter, slow fallback and direct purge; not autonomous combat",
+  "fps_comparison_valid": false,
+  "status": "failed-sustained-flight",
+  "complete": false,
+  "probeChange": "private mixin diagnostic method with reflective access",
+  "fastSamples": 4,
+  "maxDisplacement": 2703.8584903508668,
+  "biomeNoWait": 936,
+  "failure": "physical callbacks and reported velocity stopped after four eligible samples; native default ship load/unload 1500/1600; retention hypothesis pending comparison"
+}
