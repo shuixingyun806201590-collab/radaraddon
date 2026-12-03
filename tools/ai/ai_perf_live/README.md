@@ -26,3 +26,12 @@
 读档复用限制：船数据存在不保证船体区块恢复。一次复用夹具出现客户端8艘但 VSR sections=0、considered=0，已判无效。推荐全新一次性种子世界执行 `--run --mode cull-ab`（不传 hull-ids），台架会先生成8架并保持同进程比较；开启段若没有实际目标部件提交即失败。不要以这种失败轮的帧率宣布优化收益。
 
 内存条件修正：原生探索及第一轮有效机体ABBA用8GB，后来确认当前包 PCL LatestLaunch 实际15GB。8GB轮出现渲染线程ZGC分配等待，manifest标记 fps_comparison_valid=false；只能证明裁剪接线/视觉，不能宣称FPS提升。launcher现默认 `--heap-mib 15360`，启动前要求可用内存>=heap+2048MiB。JFR提取保留ZAllocationStall，GC MXBean并发回收时间不能当作全部停顿。
+
+## 受控高速飞行验收（flight-check）
+新增 `--run --mode flight-check`，必须全新空夹具世界，不接受 hull-ids；需要含 dc05c1ede 游戏代码的新候选（检查 VsPhysics.shipPresence 接口），不能用早先 eb43 包冒充新版回收验证。每次仍记录候选/探针哈希与真实内存设置，输出独立归档，不能覆盖未结束运行。
+
+八架真实 NOXES，出生暂时静止，随后用现有 VsPhysics.cruise 控制水平目标200m/s。AiFarKeep.touch 的我方驾驶员入口每5tick调用；读取真实 DistanceManager 的 follow/lead/terrain 票以及假驾驶员玩家视距登记。先看到慢速票，防止空观察器假通过；全8机速度>=100且保护有效连续120tick后，才判定旧票寿命已排空，要求三类票均0、8个实际机载假驾驶员均不在视距登记中。目标60秒飞行，中途反向以保持在既有8km生命周期距离内；至少20次符合条件采样及1500m真实位移。随后目标速度0，至少5次看到慢速/保护退出/飞行票恢复；最后删除8艘并用VS全部船表确认ABSENT、无剩余船体。
+
+测试读取实际船体、物理运动和票表；这是受控巡航/我方驾驶员接口/直接删除路径验证，**不等于自主空战、Campaign完整调度、静态壳、野生AI回归或xgetl十分钟验收**。没有FPS收益结论。probe.log逐秒记录，flight-summary.json只在全部成功后生成，END flight-check与摘要门槛同时满足才完成；失败保存error.txt，十分钟服务器tick内看门狗。JFR是辅助记录，不用八段帧率分析脚本解释该模式。
+
+build_probe.py只编译测试探针，Javac堆256MB、Windows下较低优先级；不构建生产模组。若其他会话正在游戏实测，本任务不并行启动游戏，不关闭对方进程。

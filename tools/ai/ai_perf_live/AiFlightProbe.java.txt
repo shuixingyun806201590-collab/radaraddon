@@ -1,0 +1,159 @@
+package aiperf;
+
+import java.nio.file.Files;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.util.*;
+import net.minecraft.client.Minecraft;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerChunkCache;
+import net.minecraft.server.level.DistanceManager;
+import net.minecraft.server.level.Ticket;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import com.yourname.radaraddon.ai.AiFarKeep;
+import com.yourname.radaraddon.arena.TaovAiBridge;
+import com.yourname.radaraddon.vs2.VsPhysics;
+import jdk.jfr.Recording;
+import jdk.jfr.Configuration;
+
+/** Disposable native fixture: eight real TAOV hulls, controlled VS cruise, actual ticket table and direct purge.
+ * Does not measure autonomous combat, campaign scheduling, xgetl longevity or FPS gain. */
+public final class AiFlightProbe {
+    static final List<Long> ids=new ArrayList<>();
+    static final Map<Long,Vec3> starts=new HashMap<>();
+    static final Set<Long> retired=new HashSet<>();
+    static long worldAt,nextSpawn,readyAt,phaseAt,tick,stableFast;
+    static int phase,fastSamples,slowSamples,warmTickets;
+    static double maxDisplacement;
+    static volatile boolean finished;
+    static boolean closing;
+    static volatile Recording recording;
+    static Field distanceManager,tickets,trackedPlayers,networkPilot,pilotOwner;
+    static Method networkGet;
+    static Method presence;
+    private AiFlightProbe(){}
+    static void log(String s){AiPerfProbe.log(s);}
+    static double speed(Object ship){Vec3 v=VsPhysics.linearVelocity(ship);return Math.sqrt(v.f_82479_*v.f_82479_+v.f_82481_*v.f_82481_);}
+    static int[] ticketCounts(ServerLevel level)throws Exception{
+        if(distanceManager==null){
+            distanceManager=ServerChunkCache.class.getDeclaredField("f_8327_");distanceManager.setAccessible(true);
+            tickets=DistanceManager.class.getDeclaredField("f_140761_");tickets.setAccessible(true);
+            trackedPlayers=DistanceManager.class.getDeclaredField("f_140760_");trackedPlayers.setAccessible(true);
+            Class<?> network=Class.forName("com.verr1.taov.unstable.valkyrienskies.attachments.AIBlockNetwork");
+            networkGet=network.getMethod("get",Class.forName("org.valkyrienskies.core.api.ships.ServerShip"));
+            networkPilot=network.getDeclaredField("fp");networkPilot.setAccessible(true);
+            pilotOwner=Class.forName("com.verr1.taov.unstable.blocks.AiBoundFakePlayer").getDeclaredField("ownerId");pilotOwner.setAccessible(true);
+        }
+        Object dm=distanceManager.get(level.m_7726_());
+        Map<?,?> table=(Map<?,?>)tickets.get(dm);int[] counts=new int[5];
+        for(Object value:table.values())for(Object entry:(Iterable<?>)value){
+            String type=((Ticket<?>)entry).m_9428_().toString();
+            if(type.equals("radaraddon_ai_air"))counts[0]++;
+            else if(type.equals("radaraddon_ai_air_lead"))counts[1]++;
+            else if(type.equals("radaraddon_ai_air_terrain"))counts[2]++;
+        }
+        Set<Object> pilots=Collections.newSetFromMap(new IdentityHashMap<>());
+        for(long id:ids){Object ship=VsPhysics.shipById(level,id);if(ship==null)continue;
+            Object network=networkGet.invoke(null,ship);if(network==null)continue;
+            Object pilot=networkPilot.get(network);
+            if(pilot!=null&&pilotOwner.getLong(pilot)==id)pilots.add(pilot);
+        }
+        counts[4]=pilots.size();
+        for(Object value:((Map<?,?>)trackedPlayers.get(dm)).values())for(Object player:(Iterable<?>)value)if(pilots.contains(player))counts[3]++;
+        return counts;
+    }
+    static int total(int[] c){return c[0]+c[1]+c[2];}
+    static void cruise(ServerLevel level,double velocity){
+        for(long id:ids){Object ship=VsPhysics.shipById(level,id);if(ship==null)throw new IllegalStateException("missing hull before cruise "+id);
+            VsPhysics.setStatic(ship,false);VsPhysics.wake(ship);
+            if(!VsPhysics.cruise(ship,velocity,0))throw new IllegalStateException("cruise not attached "+id);
+        }
+    }
+    @SubscribeEvent public static void server(TickEvent.ServerTickEvent e){
+        if(e.phase!=TickEvent.Phase.END||finished||AiPerfProbe.failed)return;
+        var server=e.getServer();var level=server.m_129783_();if(level.m_6907_().isEmpty())return;
+        long now=System.nanoTime();tick++;
+        try{
+            if(worldAt==0){
+                worldAt=now;
+                if(!VsPhysics.allShips(level).isEmpty())throw new IllegalStateException("flight check needs a fresh empty fixture world");
+                if(!TaovAiBridge.isSchematicLoaded("default-noxes-FOX3"))throw new IllegalStateException("NOXES blueprint unavailable");
+                presence=VsPhysics.class.getMethod("shipPresence",MinecraftServer.class,long.class); // requires the new candidate
+                var natural=Class.forName("com.verr1.taov.workers.ShipGenerator").getDeclaredField("shouldGenerateAI");natural.setAccessible(true);
+                if(natural.getBoolean(null))throw new IllegalStateException("natural TAOV spawning must be disabled in fixture config");
+                AiPerfProbe.command(server,"gamerule doMobSpawning false");AiPerfProbe.command(server,"gamerule doDaylightCycle false");AiPerfProbe.command(server,"gamerule doWeatherCycle false");
+                AiPerfProbe.command(server,"time set noon");AiPerfProbe.command(server,"weather clear");AiPerfProbe.command(server,"gamemode spectator AiPerfBench");AiPerfProbe.command(server,"tp AiPerfBench 0 320 0 0 12");
+                log("SETUP mode=flight-check hulls=8 controlled-cruise=200m/s naturalTAOV=false player=stationary");return;
+            }
+            if(now-worldAt>600_000_000_000L)throw new IllegalStateException("flight fixture exceeded ten-minute watchdog");
+            if(now-worldAt<90_000_000_000L)return;
+            if(phase<3)for(long id:ids){
+                Object ship=VsPhysics.shipById(level,id);if(ship==null)throw new IllegalStateException("fixture hull disappeared "+id);
+                if(tick%5==0)AiFarKeep.touch(level,ship,id,null,true); // production owned-pilot entry, real world/tickets
+            }
+            if(ids.size()<8){
+                if(now<nextSpawn)return;
+                int n=ids.size();Vec3 pos=new Vec3((n%4-1.5)*32,300,100+(n/4)*60);String[] error=new String[1];
+                long before=System.nanoTime(),id=TaovAiBridge.spawn(level,"default-noxes-FOX3",pos,error);
+                if(id<=0)throw new IllegalStateException("spawn rejected "+Arrays.toString(error));
+                Object ship=VsPhysics.shipById(level,id);if(ship==null)throw new IllegalStateException("spawn returned no hull");
+                VsPhysics.setStatic(ship,true);ids.add(id);starts.put(id,pos);
+                log("SPAWN id="+id+" count="+ids.size()+" milliseconds="+(System.nanoTime()-before)/1e6);
+                nextSpawn=now+2_000_000_000L;readyAt=now;return;
+            }
+            if(phase==0){
+                if(now-readyAt<20_000_000_000L)return;
+                warmTickets=total(ticketCounts(level));if(warmTickets==0)throw new IllegalStateException("ticket observer saw no slow fixture tickets");
+                recording=new Recording(Configuration.getConfiguration("profile"));recording.start();
+                cruise(level,200);phase=1;phaseAt=tick;log("FLIGHT_START warmTickets="+warmTickets);return;
+            }
+            if(phase==1||phase==2){
+                double min=Double.POSITIVE_INFINITY,max=0;int carried=0;
+                for(long id:ids){Object ship=VsPhysics.shipById(level,id);double v=speed(ship);min=Math.min(min,v);max=Math.max(max,v);
+                    if(VsPhysics.tooFastForChunks(level,id))carried++;
+                    Vec3 p=VsPhysics.worldPos(ship),s=starts.get(id);if(p==null)throw new IllegalStateException("missing world pose "+id);
+                    double dx=p.f_82479_-s.f_82479_,dz=p.f_82481_-s.f_82481_;maxDisplacement=Math.max(maxDisplacement,Math.sqrt(dx*dx+dz*dz));
+                }
+                stableFast=phase==1&&min>=100&&carried==8?stableFast+1:0;
+                if(tick%20==0){
+                    int[] c=ticketCounts(level);boolean eligible=phase==1&&stableFast>=120;
+                    log("FLIGHT_SAMPLE phase="+phase+" elapsedTicks="+(tick-phaseAt)+" minSpeed="+min+" maxSpeed="+max+" carried="+carried+" follow="+c[0]+" lead="+c[1]+" terrain="+c[2]+" pilotViewEntries="+c[3]+" livePilots="+c[4]+" eligible="+eligible);
+                    if(eligible){fastSamples++;if(total(c)!=0)throw new IllegalStateException("AI flight tickets remain after sustained fast protection and TTL drain");
+                        if(c[4]!=8||c[3]!=0)throw new IllegalStateException("owned pilot view gate not proven: live="+c[4]+" tracked="+c[3]);}
+                    if(phase==2&&min<20&&max<20&&carried==0&&total(c)>0)slowSamples++;
+                }
+                if(phase==1&&tick-phaseAt==600){cruise(level,-200);log("FLIGHT_REVERSE keeps fixture within 8km lifecycle range");}
+                if(phase==1&&tick-phaseAt>=1200){
+                    if(fastSamples<20||maxDisplacement<1500)throw new IllegalStateException("insufficient protected physical flight samples="+fastSamples+" displacement="+maxDisplacement);
+                    cruise(level,0);phase=2;phaseAt=tick;log("SLOW_START");
+                }else if(phase==2&&tick-phaseAt>=400){
+                    if(slowSamples<5)throw new IllegalStateException("slow fallback was not observed");
+                    for(long id:ids){Object ship=VsPhysics.shipById(level,id);VsPhysics.cruiseStop(ship);VsPhysics.setStatic(ship,true);AiFarKeep.release(level,id);}
+                    phase=3;phaseAt=tick;log("PURGE_START");
+                }
+                return;
+            }
+            if(phase==3&&tick%20==0){
+                for(long id:ids)if(!retired.contains(id)&&TaovAiBridge.purge(level,id)){
+                    if(!"ABSENT".equals(String.valueOf(presence.invoke(null,server,id))))throw new IllegalStateException("purge reported success with residual hull "+id);
+                    retired.add(id);log("PURGED id="+id);
+                }
+                if(retired.size()==8){
+                    if(!VsPhysics.allShips(level).isEmpty())throw new IllegalStateException("unexpected residual VS hulls after fixture cleanup");
+                    Files.writeString(AiPerfProbe.OUT.resolve("flight-summary.json"),"{\"complete\":true,\"hulls\":8,\"fastSamples\":"+fastSamples+",\"slowSamples\":"+slowSamples+",\"warmTickets\":"+warmTickets+",\"maxDisplacement\":"+maxDisplacement+",\"purged\":8,\"scope\":\"controlled native cruise, owned-pilot ticket path and direct purge; not autonomous combat or campaign scheduling\"}");
+                    finished=true;
+                }else if(tick-phaseAt>200)throw new IllegalStateException("fixture purge did not complete: "+retired.size()+"/8");
+            }
+        }catch(Throwable t){AiPerfProbe.fail(t);}
+    }
+    @SubscribeEvent public static void client(TickEvent.ClientTickEvent e){
+        if(e.phase!=TickEvent.Phase.END||closing||(!finished&&!AiPerfProbe.failed))return;
+        var mc=Minecraft.m_91087_();if(mc.f_91073_==null)return;closing=true;
+        try{if(recording!=null){recording.stop();recording.dump(AiPerfProbe.OUT.resolve("client.jfr"));recording.close();recording=null;}
+            log(AiPerfProbe.failed?"EXIT_FAILED":"END flight-check controlled-cruise-and-direct-purge-only");
+        }catch(Throwable t){AiPerfProbe.fail(t);}finally{mc.m_91395_();}
+    }
+}

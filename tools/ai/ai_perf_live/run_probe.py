@@ -33,6 +33,7 @@ def stage():
  print('STAGED',len(jars),'mods in separate game; production files unchanged',flush=True)
 def run(mode='count-baseline',hull_ids='',heap_mib=15360):
  if not 4096<=heap_mib<=24576:raise ValueError('heap_mib outside isolated test safety bounds')
+ if mode=='flight-check' and hull_ids:raise ValueError('flight-check requires a fresh empty fixture; no reused hull ids')
  if mode=='cull-ab' and hull_ids:
   ids=[int(x) for x in hull_ids.split(',') if x]
   if len(ids)!=8 or len(set(ids))!=8 or min(ids)<=0:raise ValueError('cull-ab requires eight distinct fixture hull ids')
@@ -51,10 +52,15 @@ def run(mode='count-baseline',hull_ids='',heap_mib=15360):
   rc=proc.wait()
  print('CLIENT EXIT',rc,flush=True)
  trace=OUT/'probe.log'
- complete=trace.is_file() and 'END stages=8' in trace.read_text(encoding='utf-8') and 'FAIL ' not in trace.read_text(encoding='utf-8')
- if not complete:raise RuntimeError('Client exited without the complete eight-stage measurement; inspect probe.log')
+ marker='END flight-check' if mode=='flight-check' else 'END stages=8'
+ complete=trace.is_file() and marker in trace.read_text(encoding='utf-8') and 'FAIL ' not in trace.read_text(encoding='utf-8')
+ if complete and mode=='flight-check':
+  summary=OUT/'flight-summary.json'
+  data=json.loads(summary.read_text(encoding='utf-8')) if summary.is_file() else {}
+  complete=data.get('complete') is True and data.get('purged')==8 and data.get('fastSamples',0)>=20 and data.get('slowSamples',0)>=5 and data.get('warmTickets',0)>0 and data.get('maxDisplacement',0)>=1500
+ if not complete:raise RuntimeError('Client exited without the complete requested measurement; inspect probe.log')
  raise SystemExit(rc)
 if __name__=='__main__':
- parser=argparse.ArgumentParser();parser.add_argument('--stage',action='store_true');parser.add_argument('--run',action='store_true');parser.add_argument('--mode',choices=['count-baseline','cull-ab'],default='count-baseline');parser.add_argument('--hull-ids',default='');parser.add_argument('--heap-mib',type=int,default=15360);a=parser.parse_args()
+ parser=argparse.ArgumentParser();parser.add_argument('--stage',action='store_true');parser.add_argument('--run',action='store_true');parser.add_argument('--mode',choices=['count-baseline','cull-ab','flight-check'],default='count-baseline');parser.add_argument('--hull-ids',default='');parser.add_argument('--heap-mib',type=int,default=15360);a=parser.parse_args()
  if a.stage:stage()
  if a.run:run(a.mode,a.hull_ids,a.heap_mib)

@@ -151,3 +151,10 @@
 - 核对实际 TAOV0.7.21 unMarkAI 字节码：只清活船附件/改名；船已删除后只 logAbsentId。桥接不在确认删除后调用它，避免人为新增 absent-id 错误。池记录删除后 setDirty。
 - 通过 Gradle 离线只导出 compileClasspath（11秒，无 compileJava/reobfJar），然后 javac --release17 -proc:none 编译修改的四类到 build/ai-perf-purge-classes，退出码0，四类均有新产物。包装脚本打印编译提示时 GBK 编码错误导致外层exit1；编译已成功，已核对产物，未重复编译。非发行包，不部署。
 - 当前没有本任务遗留游戏/JFR进程。可用内存本轮先5205MiB，后17124MiB，仍低于15GB对照门槛17408；未启动不满足条件的测试，未关闭其他会话/用户进程。
+
+### 实机验收工具补齐（12-03，本轮）
+- 当前工作树从 dc05c1ede 继续，前轮属于实质进展。本轮发现PID18552为另一会话 weather-1203 的10547m游戏测试；其退出后PID7032又运行下一轮天气测试。未关闭/修改对方进程，未并行启动本任务游戏；可用内存3947/4918MiB。
+- 新增 AiFlightProbe：真实八机受控200m/s目标巡航，读真实票表及机载假玩家视距登记，120tick连续保护后要求三类AI飞行票归零且8名假驾驶员无视距登记；减速验证原票恢复，再直接purge确认无VS残体。完整范围与门槛见 tools/ai/ai_perf_live/README.md；明确不冒充自主空战/完整战役调度/xgetl十分钟结果。
+- 主探针按mode只注册一个驱动，帧率对照保留；launcher支持flight-check并同时核对END和成功摘要，禁止传复用hull IDs。此模式要求含 dc05 游戏代码的新候选，旧eb43候选尚不能执行此模式。尚未实机运行，不能报通过。
+- 首次编译flight探针（不含随后追加的假驾驶员登记断言）通过；Python py_compile 首次因只读权限无法写__pycache__，改read-only ast.parse后两脚本语法通过。后续新增断言的完整探针编译结果另记。
+- 完整探针（含实际网络fp/ownerId与DistanceManager玩家登记检查）已用真实SRG依赖编译通过，jar内两个驱动均在；launcher最新语法检查通过。只更新 build/ai-perf-live/probe.jar，未替换隔离 game/mods 中用于旧15GB待测对照的探针或正式模组。新增flight模式仍未运行，不写成实机PASS。
