@@ -1,0 +1,73 @@
+1796273729324 SETUP mode=flight-check hulls=8 controlled-cruise=200m/s naturalTAOV=false player=stationary fixtureAirForceIsolated=true
+1796273820227 SPAWN id=6 count=1 milliseconds=829.4215 readyWaitMs=67.1342
+1796273822494 SPAWN id=7 count=2 milliseconds=297.8009 readyWaitMs=25.0239
+1796273824830 SPAWN id=8 count=3 milliseconds=313.3071 readyWaitMs=40.0292
+1796273827062 SPAWN id=9 count=4 milliseconds=229.5759 readyWaitMs=13.0784
+1796273829342 SPAWN id=10 count=5 milliseconds=252.6171 readyWaitMs=16.8182
+1796273831646 SPAWN id=11 count=6 milliseconds=247.2583 readyWaitMs=16.7463
+1796273833940 SPAWN id=12 count=7 milliseconds=250.4021 readyWaitMs=16.1109
+1796273836157 SPAWN id=13 count=8 milliseconds=208.2449 readyWaitMs=23.659
+1796273857054 FLIGHT_START warmTickets=62
+1796273861088 FLIGHT_SAMPLE phase=1 elapsedTicks=18 minSpeed=0.0 maxSpeed=34.99999999796273 carried=8 follow=8 lead=2 terrain=105 pilotViewEntries=0 livePilots=8 eligible=false fixtureForceSuppressed=1888 biomeNoWait=72
+1796273863318 FLIGHT_SAMPLE phase=1 elapsedTicks=38 minSpeed=24.99999999854481 maxSpeed=114.99999999330612 carried=8 follow=8 lead=2 terrain=105 pilotViewEntries=0 livePilots=8 eligible=false fixtureForceSuppressed=2976 biomeNoWait=181
+1796273865069 FLIGHT_SAMPLE phase=1 elapsedTicks=58 minSpeed=69.99999999592546 maxSpeed=172.5808364257682 carried=8 follow=8 lead=2 terrain=105 pilotViewEntries=0 livePilots=8 eligible=false fixtureForceSuppressed=3816 biomeNoWait=284
+1796273878455 FLIGHT_SAMPLE phase=1 elapsedTicks=78 minSpeed=199.9999235921132 maxSpeed=199.99992359385942 carried=8 follow=8 lead=2 terrain=0 pilotViewEntries=0 livePilots=8 eligible=false fixtureForceSuppressed=7080 biomeNoWait=388
+1796273879600 FLIGHT_SAMPLE phase=1 elapsedTicks=98 minSpeed=199.9999999233114 maxSpeed=199.99999992505764 carried=8 follow=0 lead=0 terrain=0 pilotViewEntries=0 livePilots=8 eligible=false fixtureForceSuppressed=7632 biomeNoWait=508
+1796273880309 FLIGHT_SAMPLE phase=1 elapsedTicks=118 minSpeed=199.99999997919076 maxSpeed=199.999999980937 carried=8 follow=0 lead=0 terrain=0 pilotViewEntries=0 livePilots=8 eligible=false fixtureForceSuppressed=7970 biomeNoWait=632
+1796273881022 FLIGHT_SAMPLE phase=1 elapsedTicks=138 minSpeed=199.99999997919076 maxSpeed=199.999999980937 carried=8 follow=0 lead=0 terrain=0 pilotViewEntries=0 livePilots=8 eligible=false fixtureForceSuppressed=8312 biomeNoWait=749
+1796273881774 FLIGHT_SAMPLE phase=1 elapsedTicks=158 minSpeed=199.99999997919076 maxSpeed=199.999999980937 carried=8 follow=0 lead=0 terrain=0 pilotViewEntries=0 livePilots=8 eligible=false fixtureForceSuppressed=8672 biomeNoWait=859
+1796273884037 FLIGHT_SAMPLE phase=1 elapsedTicks=178 minSpeed=199.99999997962732 maxSpeed=199.999999980937 carried=8 follow=0 lead=0 terrain=0 pilotViewEntries=0 livePilots=8 eligible=false fixtureForceSuppressed=9752 biomeNoWait=936
+1796273885031 FLIGHT_SAMPLE phase=1 elapsedTicks=198 minSpeed=199.99999997962732 maxSpeed=199.999999980937 carried=8 follow=0 lead=0 terrain=0 pilotViewEntries=0 livePilots=8 eligible=true fixtureForceSuppressed=10217 biomeNoWait=936
+1796273885668 FLIGHT_SAMPLE phase=1 elapsedTicks=218 minSpeed=199.99999997962732 maxSpeed=199.999999980937 carried=8 follow=0 lead=0 terrain=0 pilotViewEntries=0 livePilots=8 eligible=true fixtureForceSuppressed=10544 biomeNoWait=936
+1796273886180 FLIGHT_SAMPLE phase=1 elapsedTicks=238 minSpeed=199.99999997962732 maxSpeed=199.999999980937 carried=8 follow=0 lead=0 terrain=0 pilotViewEntries=0 livePilots=8 eligible=true fixtureForceSuppressed=10792 biomeNoWait=936
+1796273886726 FLIGHT_SAMPLE phase=1 elapsedTicks=258 minSpeed=199.99999997962732 maxSpeed=199.999999980937 carried=8 follow=0 lead=0 terrain=0 pilotViewEntries=0 livePilots=8 eligible=true fixtureForceSuppressed=11021 biomeNoWait=936
+1796273887257 FLIGHT_SAMPLE phase=1 elapsedTicks=278 minSpeed=0.0 maxSpeed=0.0 carried=8 follow=0 lead=0 terrain=0 pilotViewEntries=0 livePilots=8 eligible=false fixtureForceSuppressed=11126 biomeNoWait=936
+1796273887780 FLIGHT_SAMPLE phase=1 elapsedTicks=298 minSpeed=0.0 maxSpeed=0.0 carried=8 follow=0 lead=0 terrain=0 pilotViewEntries=0 livePilots=8 eligible=false fixtureForceSuppressed=11126 biomeNoWait=936
+1796273888529 FLIGHT_SAMPLE phase=1 elapsedTicks=318 minSpeed=0.0 maxSpeed=0.0 carried=0 follow=4 lead=0 terrain=29 pilotViewEntries=0 livePilots=8 eligible=false fixtureForceSuppressed=11126 biomeNoWait=936
+1796273889526 FLIGHT_SAMPLE phase=1 elapsedTicks=338 minSpeed=0.0 maxSpeed=0.0 carried=0 follow=4 lead=0 terrain=29 pilotViewEntries=0 livePilots=8 eligible=false fixtureForceSuppressed=11126 biomeNoWait=936
+1796273890526 FLIGHT_SAMPLE phase=1 elapsedTicks=358 minSpeed=0.0 maxSpeed=0.0 carried=0 follow=4 lead=0 terrain=29 pilotViewEntries=0 livePilots=8 eligible=false fixtureForceSuppressed=11126 biomeNoWait=936
+1796273892361 FLIGHT_SAMPLE phase=1 elapsedTicks=378 minSpeed=0.0 maxSpeed=0.0 carried=0 follow=4 lead=0 terrain=29 pilotViewEntries=0 livePilots=8 eligible=false fixtureForceSuppressed=11126 biomeNoWait=936
+1796273892683 FLIGHT_SAMPLE phase=1 elapsedTicks=398 minSpeed=0.0 maxSpeed=0.0 carried=0 follow=4 lead=0 terrain=29 pilotViewEntries=0 livePilots=8 eligible=false fixtureForceSuppressed=11126 biomeNoWait=936
+1796273893523 FLIGHT_SAMPLE phase=1 elapsedTicks=418 minSpeed=0.0 maxSpeed=0.0 carried=0 follow=4 lead=0 terrain=29 pilotViewEntries=0 livePilots=8 eligible=false fixtureForceSuppressed=11126 biomeNoWait=936
+1796273894540 FLIGHT_SAMPLE phase=1 elapsedTicks=438 minSpeed=0.0 maxSpeed=0.0 carried=0 follow=4 lead=0 terrain=29 pilotViewEntries=0 livePilots=8 eligible=false fixtureForceSuppressed=11126 biomeNoWait=936
+1796273895525 FLIGHT_SAMPLE phase=1 elapsedTicks=458 minSpeed=0.0 maxSpeed=0.0 carried=0 follow=4 lead=0 terrain=29 pilotViewEntries=0 livePilots=8 eligible=false fixtureForceSuppressed=11126 biomeNoWait=936
+1796273896524 FLIGHT_SAMPLE phase=1 elapsedTicks=478 minSpeed=0.0 maxSpeed=0.0 carried=0 follow=4 lead=0 terrain=29 pilotViewEntries=0 livePilots=8 eligible=false fixtureForceSuppressed=11126 biomeNoWait=936
+1796273897521 FLIGHT_SAMPLE phase=1 elapsedTicks=498 minSpeed=0.0 maxSpeed=0.0 carried=0 follow=4 lead=0 terrain=29 pilotViewEntries=0 livePilots=8 eligible=false fixtureForceSuppressed=11126 biomeNoWait=936
+1796273898522 FLIGHT_SAMPLE phase=1 elapsedTicks=518 minSpeed=0.0 maxSpeed=0.0 carried=0 follow=4 lead=0 terrain=29 pilotViewEntries=0 livePilots=8 eligible=false fixtureForceSuppressed=11126 biomeNoWait=936
+1796273899522 FLIGHT_SAMPLE phase=1 elapsedTicks=538 minSpeed=0.0 maxSpeed=0.0 carried=0 follow=4 lead=0 terrain=29 pilotViewEntries=0 livePilots=8 eligible=false fixtureForceSuppressed=11126 biomeNoWait=936
+1796273900520 FLIGHT_SAMPLE phase=1 elapsedTicks=558 minSpeed=0.0 maxSpeed=0.0 carried=0 follow=4 lead=0 terrain=29 pilotViewEntries=0 livePilots=8 eligible=false fixtureForceSuppressed=11126 biomeNoWait=936
+1796273901521 FLIGHT_SAMPLE phase=1 elapsedTicks=578 minSpeed=0.0 maxSpeed=0.0 carried=0 follow=4 lead=0 terrain=29 pilotViewEntries=0 livePilots=8 eligible=false fixtureForceSuppressed=11126 biomeNoWait=936
+1796273902519 FLIGHT_SAMPLE phase=1 elapsedTicks=598 minSpeed=0.0 maxSpeed=0.0 carried=0 follow=4 lead=0 terrain=29 pilotViewEntries=0 livePilots=8 eligible=false fixtureForceSuppressed=11126 biomeNoWait=936
+1796273902623 FLIGHT_REVERSE keeps fixture within 8km lifecycle range
+1796273903519 FLIGHT_SAMPLE phase=1 elapsedTicks=618 minSpeed=0.0 maxSpeed=0.0 carried=0 follow=4 lead=0 terrain=29 pilotViewEntries=0 livePilots=8 eligible=false fixtureForceSuppressed=11126 biomeNoWait=936
+1796273904522 FLIGHT_SAMPLE phase=1 elapsedTicks=638 minSpeed=0.0 maxSpeed=0.0 carried=0 follow=4 lead=0 terrain=29 pilotViewEntries=0 livePilots=8 eligible=false fixtureForceSuppressed=11126 biomeNoWait=936
+1796273905519 FLIGHT_SAMPLE phase=1 elapsedTicks=658 minSpeed=0.0 maxSpeed=0.0 carried=0 follow=4 lead=0 terrain=29 pilotViewEntries=0 livePilots=8 eligible=false fixtureForceSuppressed=11126 biomeNoWait=936
+1796273906521 FLIGHT_SAMPLE phase=1 elapsedTicks=678 minSpeed=0.0 maxSpeed=0.0 carried=0 follow=4 lead=0 terrain=29 pilotViewEntries=0 livePilots=8 eligible=false fixtureForceSuppressed=11126 biomeNoWait=936
+1796273907520 FLIGHT_SAMPLE phase=1 elapsedTicks=698 minSpeed=0.0 maxSpeed=0.0 carried=0 follow=4 lead=0 terrain=29 pilotViewEntries=0 livePilots=8 eligible=false fixtureForceSuppressed=11126 biomeNoWait=936
+1796273908519 FLIGHT_SAMPLE phase=1 elapsedTicks=718 minSpeed=0.0 maxSpeed=0.0 carried=0 follow=4 lead=0 terrain=29 pilotViewEntries=0 livePilots=8 eligible=false fixtureForceSuppressed=11126 biomeNoWait=936
+1796273909523 FLIGHT_SAMPLE phase=1 elapsedTicks=738 minSpeed=0.0 maxSpeed=0.0 carried=0 follow=4 lead=0 terrain=29 pilotViewEntries=0 livePilots=8 eligible=false fixtureForceSuppressed=11126 biomeNoWait=936
+1796273910522 FLIGHT_SAMPLE phase=1 elapsedTicks=758 minSpeed=0.0 maxSpeed=0.0 carried=0 follow=4 lead=0 terrain=29 pilotViewEntries=0 livePilots=8 eligible=false fixtureForceSuppressed=11126 biomeNoWait=936
+1796273911520 FLIGHT_SAMPLE phase=1 elapsedTicks=778 minSpeed=0.0 maxSpeed=0.0 carried=0 follow=4 lead=0 terrain=29 pilotViewEntries=0 livePilots=8 eligible=false fixtureForceSuppressed=11126 biomeNoWait=936
+1796273912520 FLIGHT_SAMPLE phase=1 elapsedTicks=798 minSpeed=0.0 maxSpeed=0.0 carried=0 follow=4 lead=0 terrain=29 pilotViewEntries=0 livePilots=8 eligible=false fixtureForceSuppressed=11126 biomeNoWait=936
+1796273913520 FLIGHT_SAMPLE phase=1 elapsedTicks=818 minSpeed=0.0 maxSpeed=0.0 carried=0 follow=4 lead=0 terrain=29 pilotViewEntries=0 livePilots=8 eligible=false fixtureForceSuppressed=11126 biomeNoWait=936
+1796273914516 FLIGHT_SAMPLE phase=1 elapsedTicks=838 minSpeed=0.0 maxSpeed=0.0 carried=0 follow=4 lead=0 terrain=29 pilotViewEntries=0 livePilots=8 eligible=false fixtureForceSuppressed=11126 biomeNoWait=936
+1796273915516 FLIGHT_SAMPLE phase=1 elapsedTicks=858 minSpeed=0.0 maxSpeed=0.0 carried=0 follow=4 lead=0 terrain=29 pilotViewEntries=0 livePilots=8 eligible=false fixtureForceSuppressed=11126 biomeNoWait=936
+1796273916516 FLIGHT_SAMPLE phase=1 elapsedTicks=878 minSpeed=0.0 maxSpeed=0.0 carried=0 follow=4 lead=0 terrain=29 pilotViewEntries=0 livePilots=8 eligible=false fixtureForceSuppressed=11126 biomeNoWait=936
+1796273917516 FLIGHT_SAMPLE phase=1 elapsedTicks=898 minSpeed=0.0 maxSpeed=0.0 carried=0 follow=4 lead=0 terrain=29 pilotViewEntries=0 livePilots=8 eligible=false fixtureForceSuppressed=11126 biomeNoWait=936
+1796273918518 FLIGHT_SAMPLE phase=1 elapsedTicks=918 minSpeed=0.0 maxSpeed=0.0 carried=0 follow=4 lead=0 terrain=29 pilotViewEntries=0 livePilots=8 eligible=false fixtureForceSuppressed=11126 biomeNoWait=936
+1796273919517 FLIGHT_SAMPLE phase=1 elapsedTicks=938 minSpeed=0.0 maxSpeed=0.0 carried=0 follow=4 lead=0 terrain=29 pilotViewEntries=0 livePilots=8 eligible=false fixtureForceSuppressed=11126 biomeNoWait=936
+1796273920518 FLIGHT_SAMPLE phase=1 elapsedTicks=958 minSpeed=0.0 maxSpeed=0.0 carried=0 follow=4 lead=0 terrain=29 pilotViewEntries=0 livePilots=8 eligible=false fixtureForceSuppressed=11126 biomeNoWait=936
+1796273921519 FLIGHT_SAMPLE phase=1 elapsedTicks=978 minSpeed=0.0 maxSpeed=0.0 carried=0 follow=4 lead=0 terrain=29 pilotViewEntries=0 livePilots=8 eligible=false fixtureForceSuppressed=11126 biomeNoWait=936
+1796273922513 FLIGHT_SAMPLE phase=1 elapsedTicks=998 minSpeed=0.0 maxSpeed=0.0 carried=0 follow=4 lead=0 terrain=29 pilotViewEntries=0 livePilots=8 eligible=false fixtureForceSuppressed=11126 biomeNoWait=936
+1796273923514 FLIGHT_SAMPLE phase=1 elapsedTicks=1018 minSpeed=0.0 maxSpeed=0.0 carried=0 follow=4 lead=0 terrain=29 pilotViewEntries=0 livePilots=8 eligible=false fixtureForceSuppressed=11126 biomeNoWait=936
+1796273924515 FLIGHT_SAMPLE phase=1 elapsedTicks=1038 minSpeed=0.0 maxSpeed=0.0 carried=0 follow=4 lead=0 terrain=29 pilotViewEntries=0 livePilots=8 eligible=false fixtureForceSuppressed=11126 biomeNoWait=936
+1796273925516 FLIGHT_SAMPLE phase=1 elapsedTicks=1058 minSpeed=0.0 maxSpeed=0.0 carried=0 follow=4 lead=0 terrain=29 pilotViewEntries=0 livePilots=8 eligible=false fixtureForceSuppressed=11126 biomeNoWait=936
+1796273926516 FLIGHT_SAMPLE phase=1 elapsedTicks=1078 minSpeed=0.0 maxSpeed=0.0 carried=0 follow=4 lead=0 terrain=29 pilotViewEntries=0 livePilots=8 eligible=false fixtureForceSuppressed=11126 biomeNoWait=936
+1796273927517 FLIGHT_SAMPLE phase=1 elapsedTicks=1098 minSpeed=0.0 maxSpeed=0.0 carried=0 follow=4 lead=0 terrain=29 pilotViewEntries=0 livePilots=8 eligible=false fixtureForceSuppressed=11126 biomeNoWait=936
+1796273928517 FLIGHT_SAMPLE phase=1 elapsedTicks=1118 minSpeed=0.0 maxSpeed=0.0 carried=0 follow=4 lead=0 terrain=29 pilotViewEntries=0 livePilots=8 eligible=false fixtureForceSuppressed=11126 biomeNoWait=936
+1796273929516 FLIGHT_SAMPLE phase=1 elapsedTicks=1138 minSpeed=0.0 maxSpeed=0.0 carried=0 follow=4 lead=0 terrain=29 pilotViewEntries=0 livePilots=8 eligible=false fixtureForceSuppressed=11126 biomeNoWait=936
+1796273930518 FLIGHT_SAMPLE phase=1 elapsedTicks=1158 minSpeed=0.0 maxSpeed=0.0 carried=0 follow=4 lead=0 terrain=29 pilotViewEntries=0 livePilots=8 eligible=false fixtureForceSuppressed=11126 biomeNoWait=936
+1796273931516 FLIGHT_SAMPLE phase=1 elapsedTicks=1178 minSpeed=0.0 maxSpeed=0.0 carried=0 follow=4 lead=0 terrain=29 pilotViewEntries=0 livePilots=8 eligible=false fixtureForceSuppressed=11126 biomeNoWait=936
+1796273932514 FLIGHT_SAMPLE phase=1 elapsedTicks=1198 minSpeed=0.0 maxSpeed=0.0 carried=0 follow=4 lead=0 terrain=29 pilotViewEntries=0 livePilots=8 eligible=false fixtureForceSuppressed=11126 biomeNoWait=936
+1796273932620 FAIL java.lang.IllegalStateException: insufficient protected physical flight samples=4 displacement=2703.8584903508668
+1796273932830 EXIT_FAILED

@@ -1,0 +1,25 @@
+{
+  "summary": {
+    "complete": true,
+    "hulls": 8,
+    "fastSamples": 23,
+    "slowSamples": 18,
+    "warmTickets": 62,
+    "maxDisplacement": 4507.627874857127,
+    "purged": 8,
+    "scope": "controlled native cruise, owned-pilot ticket path and direct purge; not autonomous combat or campaign scheduling"
+  },
+  "observations": {
+    "fastSamples": 23,
+    "allFastSamplesLoadedBodies": 8,
+    "allFastSamplesStaticBodies": 0,
+    "fastMinSpeed": 199.9999999604188,
+    "fastMaxSpeed": 200.00000000014552,
+    "allFastFlightTicketsZero": true,
+    "allFastPilotViewEntriesZero": true,
+    "livePilots": 8,
+    "biomeNoWait": 7513,
+    "fixtureAirForceSuppressed": 41173,
+    "scope": "functional controlled flight only; native VS range overridden to 8000/8500, heap10547, not default-range long-distance combat or FPS"
+  }
+}

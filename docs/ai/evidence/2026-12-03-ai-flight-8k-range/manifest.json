@@ -1,0 +1,29 @@
+{
+  "mode": "flight-check",
+  "sourceCommit": "a9a5d912be7e",
+  "probeSourceCommit": "ffb6ff6d6",
+  "jarSha256": "5f643b93dc9c623f71e452f5b1f7c128a5641f1fd8fec5f11cd1aa9e352f8d62",
+  "probeSha256": "ee347ab772c8aab09717072191a525b69f73cd218ae369cf617582c6bad8ca91",
+  "heapMiB": 10547,
+  "window": [
+    1280,
+    720
+  ],
+  "fixture": "new seed-only disposable; eight real NOXES, native physics; TAOV air-force only suppressed on explicit fixture ids",
+  "scope": "controlled cruise, real tickets/pilot gate, native biome-no-wait hook counter, slow fallback and direct purge; not autonomous combat",
+  "fps_comparison_valid": false,
+  "status": "passed-functional-only-with-ship-range-override",
+  "complete": true,
+  "probeChange": "added real loaded/static body counts; isolated VS ship load distance comparison",
+  "settingsOverride": {
+    "shipLoadDistance": 8000,
+    "shipUnloadDistance": 8500
+  },
+  "settingsBefore": {
+    "shipLoadDistance": 1500,
+    "shipUnloadDistance": 1600
+  },
+  "limitation": "fixture-only larger VS ship load range; does not prove default-range long-distance AI retention; not FPS benchmark",
+  "clientExit": 0,
+  "isolatedConfigRestored": true
+}
