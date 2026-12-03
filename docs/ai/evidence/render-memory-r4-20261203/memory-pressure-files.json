@@ -1,0 +1,112 @@
+[
+  {
+    "path": "tools/ai/memory_pressure/MemoryPressureRead.java",
+    "bytes": 20312,
+    "sha256": "9ef854c2c411cefabc5576b2937d780ce1770e3c32877efad0314ef8dc9cfb8f"
+  },
+  {
+    "path": "tools/ai/memory_pressure/README.md",
+    "bytes": 9802,
+    "sha256": "2432cb8568d2c0fca56b6f130acd2835db98df16f80aae1022f76427b94d0b1a"
+  },
+  {
+    "path": "tools/ai/memory_pressure/VerifyMemoryPressure.java",
+    "bytes": 11201,
+    "sha256": "a6367a35398d007bcf8dd8fe5bf00b735b3dad4d655ee330a80b0915e4fe21b0"
+  },
+  {
+    "path": "tools/ai/memory_pressure/memory-pressure.jfc",
+    "bytes": 2968,
+    "sha256": "879080f2e894f8ff3e9b5e5fd7c28a8a3cdb7fd0ffef5ecbb0e45cf86dfff484"
+  },
+  {
+    "path": "tools/ai/memory_pressure/validation/export/active-settings.tsv",
+    "bytes": 2260,
+    "sha256": "2ade2fda893e2ce40a43faa4f23aa479b40e4e8ccdd2c08e360479a5ad6f179d"
+  },
+  {
+    "path": "tools/ai/memory_pressure/validation/export/allocation-stalls.tsv",
+    "bytes": 110,
+    "sha256": "148f5b38796ddb8ae8d38d2ba2f9e3a751c41955313deb18eead685a011099dc"
+  },
+  {
+    "path": "tools/ai/memory_pressure/validation/export/allocations-by-stack.tsv",
+    "bytes": 5046,
+    "sha256": "238962f7f9ac6955ab7d018147310102316090f51b7627e473c3cc9c8d9f4cb8"
+  },
+  {
+    "path": "tools/ai/memory_pressure/validation/export/allocations-by-thread.tsv",
+    "bytes": 229,
+    "sha256": "48dbcf218028a5ef3558fc2933991c18198cc86dc34dcc713dbb954171ce6fd6"
+  },
+  {
+    "path": "tools/ai/memory_pressure/validation/export/allocations-by-type.tsv",
+    "bytes": 213,
+    "sha256": "9f8e776edcacc0d14a565861e030481c0e31c42fa83cd99089b37c31ea45fb36"
+  },
+  {
+    "path": "tools/ai/memory_pressure/validation/export/gc-configuration.tsv",
+    "bytes": 1081,
+    "sha256": "06c6370aaef05f782f4a0cb078484253b56c037bfec4619cc0e19854bc0c93e7"
+  },
+  {
+    "path": "tools/ai/memory_pressure/validation/export/summary.txt",
+    "bytes": 2311,
+    "sha256": "5329645733ab6e81632ffc380a25336e0524737bf8df37f40635c0692c8d4203"
+  },
+  {
+    "path": "tools/ai/memory_pressure/validation/export/thread-allocation-deltas.tsv",
+    "bytes": 2354,
+    "sha256": "89318b7fe913e53dfb628f0a8cf20332b80d947305b75dc804606f05a2117c80"
+  },
+  {
+    "path": "tools/ai/memory_pressure/validation/export/thread-allocation-points.tsv",
+    "bytes": 5478,
+    "sha256": "5ef5ee708b46e9e166d57eb7268cf244826571385425eef12ffb58e01e191bab"
+  },
+  {
+    "path": "tools/ai/memory_pressure/validation/export/timeline.tsv",
+    "bytes": 23834,
+    "sha256": "5de4b57404a2299421a87d2af872f856de4a0a0f84bda5f498ac63d18eec72f9"
+  },
+  {
+    "path": "tools/ai/memory_pressure/validation/fixture.jfr.gz",
+    "bytes": 38907,
+    "sha256": "3f3475da4763ef5db615bd90c465a5a0d065eaaff816082bbd80c7b1e1b6a104"
+  },
+  {
+    "path": "tools/ai/memory_pressure/validation/metadata.txt",
+    "bytes": 11691,
+    "sha256": "2819d60c28eae04cd58f52b8544ac59410c6865987e27c434c629d04ad1c92ca"
+  },
+  {
+    "path": "tools/ai/memory_pressure/validation/missing-event-summary.txt",
+    "bytes": 2350,
+    "sha256": "e211f28c1219017fc9788b8bf940860abc12bb8cd432ab858dc6b7fea3e1a6b1"
+  },
+  {
+    "path": "tools/ai/memory_pressure/validation/reader-crosscheck.json",
+    "bytes": 729,
+    "sha256": "475db33d306e08764ed6b004526f5299ca698465ba9e9f8d8c739981fccaaace"
+  },
+  {
+    "path": "tools/ai/memory_pressure/validation/receipt.json",
+    "bytes": 2064,
+    "sha256": "b475507d0ed8f4498211d0061f3518f8bd6ab36b92d03767d298a9241b1bb9f8"
+  },
+  {
+    "path": "tools/ai/memory_pressure/validation/requested-settings.tsv",
+    "bytes": 1369,
+    "sha256": "6b0808c7c236c1299d4a3a34df6f8fb9484a30dd7c6c9f3fbb6a9b6986d349e7"
+  },
+  {
+    "path": "tools/ai/memory_pressure/validation/verification.txt",
+    "bytes": 3319,
+    "sha256": "7274d72e3316ecdb4e5393345e9d6fcd75177eaea307ee2ed8fbea187e78a84e"
+  },
+  {
+    "path": "tools/ai/memory_pressure/validation/window-summary.txt",
+    "bytes": 2351,
+    "sha256": "a3306f8e63494b5f5d69330c4c3c965fbba74b0a42f38aaddcf319f0de10cf98"
+  }
+]

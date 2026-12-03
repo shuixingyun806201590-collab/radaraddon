@@ -1,0 +1,736 @@
+{
+  "baseline_ref": "e52c57610489900b770c9147ffafee49d3c2769d",
+  "scope": "Actual complete production CPU colour classes, external API boundaries stubbed",
+  "java_version": "openjdk version \"21.0.13.1\" 2026-11-17\nOpenJDK Runtime Environment (build 21.0.13.1+2-1-deb13u1-Debian)\nOpenJDK 64-Bit Server VM (build 21.0.13.1+2-1-deb13u1-Debian, mixed mode, sharing)",
+  "java_flags": [
+    "-Xms256m",
+    "-Xmx256m",
+    "-Xbatch",
+    "-XX:-TieredCompilation",
+    "-XX:CompileThreshold=100"
+  ],
+  "boundary_stub_paths": [
+    "com/mojang/blaze3d/platform/NativeImage.java",
+    "com/mojang/blaze3d/systems/RenderSystem.java",
+    "com/mojang/logging/LogUtils.java",
+    "com/yourname/radaraddon/dhground/DhGroundConfig.java",
+    "net/minecraft/client/renderer/texture/DynamicTexture.java",
+    "net/minecraft/core/Holder.java",
+    "net/minecraft/core/Registry.java",
+    "net/minecraft/resources/ResourceLocation.java",
+    "net/minecraft/tags/BiomeTags.java",
+    "net/minecraft/world/level/biome/Biome.java",
+    "net/minecraft/world/level/material/MapColor.java",
+    "net/minecraftforge/common/Tags.java",
+    "org/slf4j/Logger.java"
+  ],
+  "test_source_sha256": {
+    "run.py": "263456bbdd9bfccb076e979eb5e07a1399b0c21d6f4af640fc04a0f28132dd5c",
+    "boundary_stubs.py": "c97f43d036edf95c3a63fc4ae0f3da0c72e72cbd0d2c6bd9eff269e33c0044b1",
+    "ColourProbe.java": "c7e9c6b5fd77055827f3afd1ca5016de2db228f10fa15588b02c0a54e82af7bf"
+  },
+  "not_run": [
+    "Full Forge/reobfuscated build",
+    "GPU texture upload or rendering",
+    "Player replay/FPS",
+    "Global heap retention diagnosis",
+    "Java 17 API surface verification (--release 17 unavailable in the executor JDK)"
+  ],
+  "theoretical_payload": {
+    "old_arrays_per_pixels": 33792,
+    "new_output_array_per_pixels": 8192,
+    "temporary_arrays_saved_per_pixels": 25600,
+    "scratch_primitive_payload_per_calling_thread": 25600
+  },
+  "compiled": {
+    "baseline": {
+      "whole_production_source_sha256": {
+        "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundMeshColours.java": "bc2b36149ddfb1010911104f155c0c0f086abb31f978380a6a4847fe8bb06a3b",
+        "src/main/java/com/yourname/radaraddon/dhground/DhGroundTile.java": "72feb216214bc9b8150dbdd2fcb5c81e1615667ed2702bafe9c7756a4f4825b0",
+        "src/main/java/com/yourname/radaraddon/dhground/DhGroundColours.java": "7b040039b84ed050e59e9c20c1f25583854dc9fc262e5e04d300155d00046244",
+        "src/main/java/com/yourname/radaraddon/dhground/DhGroundMeshMath.java": "2037262b07b152bca047261aec160c6a7e64baa0557300c7d6dff5c8ac26a049",
+        "src/main/java/com/yourname/radaraddon/dhground/DhGroundFine.java": "1999f306a0f55f69e777cab06317e46092ee542ba390fcf437b5948760ac99da",
+        "src/main/java/com/yourname/radaraddon/dhground/DhGroundSplit.java": "c5baf22980c498730451b9ac49c2187b0a06f6d2633105cc420b9c811d311953",
+        "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundLook.java": "ffd38aa138204b9af15693b1d866927876f7cc1d733ca855277013c3ae9d85c2",
+        "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundPalette.java": "6516c92d34c56558c46922b54b6cb96cbcf41531540e8fc05f25bdaaa580bd49",
+        "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundAtlasSlots.java": "9e7f6cb4a4b85dd7f244dc1e88c9ef5bc18eec61a350fa6a89816c81642e4d02"
+      },
+      "compiler_compatibility_flags": [
+        "-source",
+        "17",
+        "-target",
+        "17"
+      ],
+      "java17_classfile_major": 61,
+      "java17_api_checked": false,
+      "classes": "/workspace/scratch/76929706c1a5/r4-colour-results-work/baseline/classes"
+    },
+    "candidate": {
+      "whole_production_source_sha256": {
+        "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundMeshColours.java": "5f4d99189d8b0bfb5aba395a0df73fb8193ca7f02a13a5e2c49f9a438bf696d3",
+        "src/main/java/com/yourname/radaraddon/dhground/DhGroundTile.java": "72feb216214bc9b8150dbdd2fcb5c81e1615667ed2702bafe9c7756a4f4825b0",
+        "src/main/java/com/yourname/radaraddon/dhground/DhGroundColours.java": "7b040039b84ed050e59e9c20c1f25583854dc9fc262e5e04d300155d00046244",
+        "src/main/java/com/yourname/radaraddon/dhground/DhGroundMeshMath.java": "2037262b07b152bca047261aec160c6a7e64baa0557300c7d6dff5c8ac26a049",
+        "src/main/java/com/yourname/radaraddon/dhground/DhGroundFine.java": "1999f306a0f55f69e777cab06317e46092ee542ba390fcf437b5948760ac99da",
+        "src/main/java/com/yourname/radaraddon/dhground/DhGroundSplit.java": "c5baf22980c498730451b9ac49c2187b0a06f6d2633105cc420b9c811d311953",
+        "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundLook.java": "ffd38aa138204b9af15693b1d866927876f7cc1d733ca855277013c3ae9d85c2",
+        "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundPalette.java": "6516c92d34c56558c46922b54b6cb96cbcf41531540e8fc05f25bdaaa580bd49",
+        "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundAtlasSlots.java": "9e7f6cb4a4b85dd7f244dc1e88c9ef5bc18eec61a350fa6a89816c81642e4d02",
+        "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundColourScratch.java": "3fe66be1f53f77b11ecb94cdfb912a7dca12c90c9fd52d60ec65aca6f9cae302"
+      },
+      "compiler_compatibility_flags": [
+        "-source",
+        "17",
+        "-target",
+        "17"
+      ],
+      "java17_classfile_major": 61,
+      "java17_api_checked": false,
+      "classes": "/workspace/scratch/76929706c1a5/r4-colour-results-work/candidate/classes"
+    }
+  },
+  "output_sha256": {
+    "baseline": "f1b3a246ff59d3d71c51148aaf970f3cc961a1d45e3ed2203bf111dd78d9904b",
+    "candidate": "f1b3a246ff59d3d71c51148aaf970f3cc961a1d45e3ed2203bf111dd78d9904b"
+  },
+  "functional": {
+    "pass": true,
+    "results": {
+      "baseline": {
+        "kind": "functional",
+        "serial_cases": 352,
+        "thread_calls": 288,
+        "pixel_comparisons": 2056192,
+        "retained_output_checks": 640,
+        "exception_recoveries": 12,
+        "depth_cases": 82,
+        "checks": 2240
+      },
+      "candidate": {
+        "kind": "functional",
+        "serial_cases": 352,
+        "thread_calls": 288,
+        "pixel_comparisons": 2056192,
+        "retained_output_checks": 640,
+        "exception_recoveries": 12,
+        "depth_cases": 82,
+        "checks": 7516
+      }
+    },
+    "exact_output_bytes": 3468936,
+    "exact_output_sha256": "f1b3a246ff59d3d71c51148aaf970f3cc961a1d45e3ed2203bf111dd78d9904b",
+    "comparison": "all serial output ints, recovery output ints, depth raw doubles, and atomic depth counters; workers checked against serial full arrays"
+  },
+  "allocation": {
+    "pass": true,
+    "counter": "com.sun.management.ThreadMXBean.getThreadAllocatedBytes",
+    "fixed_budget_bytes_per_call": 32768,
+    "minimum_saving_bytes_per_call": 25600,
+    "warmup_calls_per_profile": 256,
+    "measured_calls_per_batch": 256,
+    "batches_per_fork": 3,
+    "forks_per_version": 2,
+    "summaries": {
+      "land": {
+        "baseline_bytes_per_call": 51168.0,
+        "candidate_bytes_per_call": 25504.0,
+        "actual_bytes_saved_per_call": 25664.0,
+        "saved_percent": 50.15634771732332,
+        "baseline_ns_per_call_median": 732396.8262,
+        "candidate_ns_per_call_median": 753502.2676,
+        "baseline_ns_per_call_range": [
+          699129.4922,
+          800441.3086
+        ],
+        "candidate_ns_per_call_range": [
+          673441.3477,
+          890709.4688
+        ]
+      },
+      "known_water": {
+        "baseline_bytes_per_call": 51248.0,
+        "candidate_bytes_per_call": 25584.0,
+        "actual_bytes_saved_per_call": 25664.0,
+        "saved_percent": 50.07805182641274,
+        "baseline_ns_per_call_median": 576959.21875,
+        "candidate_ns_per_call_median": 531565.3379,
+        "baseline_ns_per_call_range": [
+          538235.2383,
+          647695.5078
+        ],
+        "candidate_ns_per_call_range": [
+          493582.5039,
+          569390.3984
+        ]
+      },
+      "unknown_water": {
+        "baseline_bytes_per_call": 51200.0,
+        "candidate_bytes_per_call": 25536.0,
+        "actual_bytes_saved_per_call": 25664.0,
+        "saved_percent": 50.125,
+        "baseline_ns_per_call_median": 4297025.802750001,
+        "candidate_ns_per_call_median": 4334284.0547,
+        "baseline_ns_per_call_range": [
+          4184001.582,
+          4518790.5273
+        ],
+        "candidate_ns_per_call_range": [
+          4184827.1133,
+          4632528.6484
+        ]
+      },
+      "coarse_art": {
+        "baseline_bytes_per_call": 51424.0,
+        "candidate_bytes_per_call": 25760.0,
+        "actual_bytes_saved_per_call": 25664.0,
+        "saved_percent": 49.90665836963286,
+        "baseline_ns_per_call_median": 3502609.20115,
+        "candidate_ns_per_call_median": 3551654.9277,
+        "baseline_ns_per_call_range": [
+          3421529.6875,
+          3548263.0352
+        ],
+        "candidate_ns_per_call_range": [
+          3483514.4648,
+          3634215.2461
+        ]
+      }
+    },
+    "raw_measurements": {
+      "baseline": [
+        {
+          "kind": "measurement",
+          "profile": "land",
+          "round": 0,
+          "calls": 256,
+          "allocated_bytes": 13099168,
+          "bytes_per_call": 51168.625,
+          "nanos_per_call": 781044.0156,
+          "observable_checksum": 3896312038707210084,
+          "fork_position": 0
+        },
+        {
+          "kind": "measurement",
+          "profile": "land",
+          "round": 1,
+          "calls": 256,
+          "allocated_bytes": 13099008,
+          "bytes_per_call": 51168.0,
+          "nanos_per_call": 800441.3086,
+          "observable_checksum": -9118035454945551594,
+          "fork_position": 0
+        },
+        {
+          "kind": "measurement",
+          "profile": "land",
+          "round": 2,
+          "calls": 256,
+          "allocated_bytes": 13099008,
+          "bytes_per_call": 51168.0,
+          "nanos_per_call": 717484.6484,
+          "observable_checksum": 4050364558211567304,
+          "fork_position": 0
+        },
+        {
+          "kind": "measurement",
+          "profile": "known_water",
+          "round": 0,
+          "calls": 256,
+          "allocated_bytes": 13119488,
+          "bytes_per_call": 51248.0,
+          "nanos_per_call": 647695.5078,
+          "observable_checksum": 5996227477929210908,
+          "fork_position": 0
+        },
+        {
+          "kind": "measurement",
+          "profile": "known_water",
+          "round": 1,
+          "calls": 256,
+          "allocated_bytes": 13119488,
+          "bytes_per_call": 51248.0,
+          "nanos_per_call": 572175.5352,
+          "observable_checksum": 8103235312049342150,
+          "fork_position": 0
+        },
+        {
+          "kind": "measurement",
+          "profile": "known_water",
+          "round": 2,
+          "calls": 256,
+          "allocated_bytes": 13119488,
+          "bytes_per_call": 51248.0,
+          "nanos_per_call": 600221.1133,
+          "observable_checksum": 6324028836872919408,
+          "fork_position": 0
+        },
+        {
+          "kind": "measurement",
+          "profile": "unknown_water",
+          "round": 0,
+          "calls": 256,
+          "allocated_bytes": 13107200,
+          "bytes_per_call": 51200.0,
+          "nanos_per_call": 4518790.5273,
+          "observable_checksum": 599691350532767772,
+          "fork_position": 0
+        },
+        {
+          "kind": "measurement",
+          "profile": "unknown_water",
+          "round": 1,
+          "calls": 256,
+          "allocated_bytes": 13107200,
+          "bytes_per_call": 51200.0,
+          "nanos_per_call": 4222576.7813,
+          "observable_checksum": 5403428015820387186,
+          "fork_position": 0
+        },
+        {
+          "kind": "measurement",
+          "profile": "unknown_water",
+          "round": 2,
+          "calls": 256,
+          "allocated_bytes": 13107200,
+          "bytes_per_call": 51200.0,
+          "nanos_per_call": 4184001.582,
+          "observable_checksum": -5348192212972443960,
+          "fork_position": 0
+        },
+        {
+          "kind": "measurement",
+          "profile": "coarse_art",
+          "round": 0,
+          "calls": 256,
+          "allocated_bytes": 13164544,
+          "bytes_per_call": 51424.0,
+          "nanos_per_call": 3548263.0352,
+          "observable_checksum": 7549403683310759986,
+          "fork_position": 0
+        },
+        {
+          "kind": "measurement",
+          "profile": "coarse_art",
+          "round": 1,
+          "calls": 256,
+          "allocated_bytes": 13164544,
+          "bytes_per_call": 51424.0,
+          "nanos_per_call": 3500464.5117,
+          "observable_checksum": -6820703086097333017,
+          "fork_position": 0
+        },
+        {
+          "kind": "measurement",
+          "profile": "coarse_art",
+          "round": 2,
+          "calls": 256,
+          "allocated_bytes": 13164544,
+          "bytes_per_call": 51424.0,
+          "nanos_per_call": 3492183.2773,
+          "observable_checksum": -6368175973468210788,
+          "fork_position": 0
+        },
+        {
+          "kind": "measurement",
+          "profile": "land",
+          "round": 0,
+          "calls": 256,
+          "allocated_bytes": 13099168,
+          "bytes_per_call": 51168.625,
+          "nanos_per_call": 699129.4922,
+          "observable_checksum": 3896312038707210084,
+          "fork_position": 3
+        },
+        {
+          "kind": "measurement",
+          "profile": "land",
+          "round": 1,
+          "calls": 256,
+          "allocated_bytes": 13099008,
+          "bytes_per_call": 51168.0,
+          "nanos_per_call": 743956.418,
+          "observable_checksum": -9118035454945551594,
+          "fork_position": 3
+        },
+        {
+          "kind": "measurement",
+          "profile": "land",
+          "round": 2,
+          "calls": 256,
+          "allocated_bytes": 13099008,
+          "bytes_per_call": 51168.0,
+          "nanos_per_call": 720837.2344,
+          "observable_checksum": 4050364558211567304,
+          "fork_position": 3
+        },
+        {
+          "kind": "measurement",
+          "profile": "known_water",
+          "round": 0,
+          "calls": 256,
+          "allocated_bytes": 13119488,
+          "bytes_per_call": 51248.0,
+          "nanos_per_call": 571423.0039,
+          "observable_checksum": 5996227477929210908,
+          "fork_position": 3
+        },
+        {
+          "kind": "measurement",
+          "profile": "known_water",
+          "round": 1,
+          "calls": 256,
+          "allocated_bytes": 13119488,
+          "bytes_per_call": 51248.0,
+          "nanos_per_call": 538235.2383,
+          "observable_checksum": 8103235312049342150,
+          "fork_position": 3
+        },
+        {
+          "kind": "measurement",
+          "profile": "known_water",
+          "round": 2,
+          "calls": 256,
+          "allocated_bytes": 13119488,
+          "bytes_per_call": 51248.0,
+          "nanos_per_call": 581742.9023,
+          "observable_checksum": 6324028836872919408,
+          "fork_position": 3
+        },
+        {
+          "kind": "measurement",
+          "profile": "unknown_water",
+          "round": 0,
+          "calls": 256,
+          "allocated_bytes": 13107200,
+          "bytes_per_call": 51200.0,
+          "nanos_per_call": 4234698.2344,
+          "observable_checksum": 599691350532767772,
+          "fork_position": 3
+        },
+        {
+          "kind": "measurement",
+          "profile": "unknown_water",
+          "round": 1,
+          "calls": 256,
+          "allocated_bytes": 13107200,
+          "bytes_per_call": 51200.0,
+          "nanos_per_call": 4448654.4805,
+          "observable_checksum": 5403428015820387186,
+          "fork_position": 3
+        },
+        {
+          "kind": "measurement",
+          "profile": "unknown_water",
+          "round": 2,
+          "calls": 256,
+          "allocated_bytes": 13107200,
+          "bytes_per_call": 51200.0,
+          "nanos_per_call": 4359353.3711,
+          "observable_checksum": -5348192212972443960,
+          "fork_position": 3
+        },
+        {
+          "kind": "measurement",
+          "profile": "coarse_art",
+          "round": 0,
+          "calls": 256,
+          "allocated_bytes": 13164544,
+          "bytes_per_call": 51424.0,
+          "nanos_per_call": 3515514.1211,
+          "observable_checksum": 7549403683310759986,
+          "fork_position": 3
+        },
+        {
+          "kind": "measurement",
+          "profile": "coarse_art",
+          "round": 1,
+          "calls": 256,
+          "allocated_bytes": 13164544,
+          "bytes_per_call": 51424.0,
+          "nanos_per_call": 3504753.8906,
+          "observable_checksum": -6820703086097333017,
+          "fork_position": 3
+        },
+        {
+          "kind": "measurement",
+          "profile": "coarse_art",
+          "round": 2,
+          "calls": 256,
+          "allocated_bytes": 13164544,
+          "bytes_per_call": 51424.0,
+          "nanos_per_call": 3421529.6875,
+          "observable_checksum": -6368175973468210788,
+          "fork_position": 3
+        }
+      ],
+      "candidate": [
+        {
+          "kind": "measurement",
+          "profile": "land",
+          "round": 0,
+          "calls": 256,
+          "allocated_bytes": 6529184,
+          "bytes_per_call": 25504.625,
+          "nanos_per_call": 745018.2227,
+          "observable_checksum": 3896312038707210084,
+          "fork_position": 1
+        },
+        {
+          "kind": "measurement",
+          "profile": "land",
+          "round": 1,
+          "calls": 256,
+          "allocated_bytes": 6529024,
+          "bytes_per_call": 25504.0,
+          "nanos_per_call": 782970.875,
+          "observable_checksum": -9118035454945551594,
+          "fork_position": 1
+        },
+        {
+          "kind": "measurement",
+          "profile": "land",
+          "round": 2,
+          "calls": 256,
+          "allocated_bytes": 6529024,
+          "bytes_per_call": 25504.0,
+          "nanos_per_call": 693801.082,
+          "observable_checksum": 4050364558211567304,
+          "fork_position": 1
+        },
+        {
+          "kind": "measurement",
+          "profile": "known_water",
+          "round": 0,
+          "calls": 256,
+          "allocated_bytes": 6549504,
+          "bytes_per_call": 25584.0,
+          "nanos_per_call": 493582.5039,
+          "observable_checksum": 5996227477929210908,
+          "fork_position": 1
+        },
+        {
+          "kind": "measurement",
+          "profile": "known_water",
+          "round": 1,
+          "calls": 256,
+          "allocated_bytes": 6549504,
+          "bytes_per_call": 25584.0,
+          "nanos_per_call": 540665.3281,
+          "observable_checksum": 8103235312049342150,
+          "fork_position": 1
+        },
+        {
+          "kind": "measurement",
+          "profile": "known_water",
+          "round": 2,
+          "calls": 256,
+          "allocated_bytes": 6549504,
+          "bytes_per_call": 25584.0,
+          "nanos_per_call": 537237.4492,
+          "observable_checksum": 6324028836872919408,
+          "fork_position": 1
+        },
+        {
+          "kind": "measurement",
+          "profile": "unknown_water",
+          "round": 0,
+          "calls": 256,
+          "allocated_bytes": 6537216,
+          "bytes_per_call": 25536.0,
+          "nanos_per_call": 4307821.5586,
+          "observable_checksum": 599691350532767772,
+          "fork_position": 1
+        },
+        {
+          "kind": "measurement",
+          "profile": "unknown_water",
+          "round": 1,
+          "calls": 256,
+          "allocated_bytes": 6537216,
+          "bytes_per_call": 25536.0,
+          "nanos_per_call": 4184827.1133,
+          "observable_checksum": 5403428015820387186,
+          "fork_position": 1
+        },
+        {
+          "kind": "measurement",
+          "profile": "unknown_water",
+          "round": 2,
+          "calls": 256,
+          "allocated_bytes": 6537216,
+          "bytes_per_call": 25536.0,
+          "nanos_per_call": 4360746.5508,
+          "observable_checksum": -5348192212972443960,
+          "fork_position": 1
+        },
+        {
+          "kind": "measurement",
+          "profile": "coarse_art",
+          "round": 0,
+          "calls": 256,
+          "allocated_bytes": 6594560,
+          "bytes_per_call": 25760.0,
+          "nanos_per_call": 3483514.4648,
+          "observable_checksum": 7549403683310759986,
+          "fork_position": 1
+        },
+        {
+          "kind": "measurement",
+          "profile": "coarse_art",
+          "round": 1,
+          "calls": 256,
+          "allocated_bytes": 6594560,
+          "bytes_per_call": 25760.0,
+          "nanos_per_call": 3582945.25,
+          "observable_checksum": -6820703086097333017,
+          "fork_position": 1
+        },
+        {
+          "kind": "measurement",
+          "profile": "coarse_art",
+          "round": 2,
+          "calls": 256,
+          "allocated_bytes": 6594560,
+          "bytes_per_call": 25760.0,
+          "nanos_per_call": 3634215.2461,
+          "observable_checksum": -6368175973468210788,
+          "fork_position": 1
+        },
+        {
+          "kind": "measurement",
+          "profile": "land",
+          "round": 0,
+          "calls": 256,
+          "allocated_bytes": 6529184,
+          "bytes_per_call": 25504.625,
+          "nanos_per_call": 673441.3477,
+          "observable_checksum": 3896312038707210084,
+          "fork_position": 2
+        },
+        {
+          "kind": "measurement",
+          "profile": "land",
+          "round": 1,
+          "calls": 256,
+          "allocated_bytes": 6529024,
+          "bytes_per_call": 25504.0,
+          "nanos_per_call": 890709.4688,
+          "observable_checksum": -9118035454945551594,
+          "fork_position": 2
+        },
+        {
+          "kind": "measurement",
+          "profile": "land",
+          "round": 2,
+          "calls": 256,
+          "allocated_bytes": 6529024,
+          "bytes_per_call": 25504.0,
+          "nanos_per_call": 761986.3125,
+          "observable_checksum": 4050364558211567304,
+          "fork_position": 2
+        },
+        {
+          "kind": "measurement",
+          "profile": "known_water",
+          "round": 0,
+          "calls": 256,
+          "allocated_bytes": 6549504,
+          "bytes_per_call": 25584.0,
+          "nanos_per_call": 525893.2266,
+          "observable_checksum": 5996227477929210908,
+          "fork_position": 2
+        },
+        {
+          "kind": "measurement",
+          "profile": "known_water",
+          "round": 1,
+          "calls": 256,
+          "allocated_bytes": 6549504,
+          "bytes_per_call": 25584.0,
+          "nanos_per_call": 517211.8281,
+          "observable_checksum": 8103235312049342150,
+          "fork_position": 2
+        },
+        {
+          "kind": "measurement",
+          "profile": "known_water",
+          "round": 2,
+          "calls": 256,
+          "allocated_bytes": 6549504,
+          "bytes_per_call": 25584.0,
+          "nanos_per_call": 569390.3984,
+          "observable_checksum": 6324028836872919408,
+          "fork_position": 2
+        },
+        {
+          "kind": "measurement",
+          "profile": "unknown_water",
+          "round": 0,
+          "calls": 256,
+          "allocated_bytes": 6537216,
+          "bytes_per_call": 25536.0,
+          "nanos_per_call": 4369369.1914,
+          "observable_checksum": 599691350532767772,
+          "fork_position": 2
+        },
+        {
+          "kind": "measurement",
+          "profile": "unknown_water",
+          "round": 1,
+          "calls": 256,
+          "allocated_bytes": 6537216,
+          "bytes_per_call": 25536.0,
+          "nanos_per_call": 4290695.2969,
+          "observable_checksum": 5403428015820387186,
+          "fork_position": 2
+        },
+        {
+          "kind": "measurement",
+          "profile": "unknown_water",
+          "round": 2,
+          "calls": 256,
+          "allocated_bytes": 6537216,
+          "bytes_per_call": 25536.0,
+          "nanos_per_call": 4632528.6484,
+          "observable_checksum": -5348192212972443960,
+          "fork_position": 2
+        },
+        {
+          "kind": "measurement",
+          "profile": "coarse_art",
+          "round": 0,
+          "calls": 256,
+          "allocated_bytes": 6594560,
+          "bytes_per_call": 25760.0,
+          "nanos_per_call": 3505459.6523,
+          "observable_checksum": 7549403683310759986,
+          "fork_position": 2
+        },
+        {
+          "kind": "measurement",
+          "profile": "coarse_art",
+          "round": 1,
+          "calls": 256,
+          "allocated_bytes": 6594560,
+          "bytes_per_call": 25760.0,
+          "nanos_per_call": 3564092.707,
+          "observable_checksum": -6820703086097333017,
+          "fork_position": 2
+        },
+        {
+          "kind": "measurement",
+          "profile": "coarse_art",
+          "round": 2,
+          "calls": 256,
+          "allocated_bytes": 6594560,
+          "bytes_per_call": 25760.0,
+          "nanos_per_call": 3539217.1484,
+          "observable_checksum": -6368175973468210788,
+          "fork_position": 2
+        }
+      ]
+    }
+  },
+  "timing_caveat": "Full pixels CPU diagnostic in synthetic fixtures on this executor; no frame/FPS/GC-stall conclusion. Cold scratch initialization is excluded from steady-state measured batches; retained payload is per calling thread.",
+  "pass": true
+}

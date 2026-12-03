@@ -1,0 +1,34 @@
+{
+  "status": "PASS_LOCAL_FIXTURE_ONLY",
+  "java_runtime": "21.0.13.1+2-1-deb13u1-Debian",
+  "fixture_jfr_sha256": "27d275b759ba5e10ade408409094025d054176442bb1c14310b2089ac48af404",
+  "fixture_jfr_bytes": 137691,
+  "fixture_is_game_benchmark": false,
+  "production_instance_touched": false,
+  "collector_flags_changed": false,
+  "heap_flags_changed": false,
+  "fixture_explicit_System_gc_calls": 1,
+  "not_observed": [
+    "jdk.ZAllocationStall",
+    "jdk.GCPhaseConcurrent",
+    "jdk.DataLoss"
+  ],
+  "not_validated": [
+    "Microsoft OpenJDK 21.0.7 target runtime",
+    "Generational ZGC stalls",
+    "177 ms game frame cause",
+    "PowerShell attach example",
+    "reader overflow and >48-frame stack paths"
+  ],
+  "commands": [
+    "java tools/ai/memory_pressure/VerifyMemoryPressure.java fixture tools/ai/memory_pressure/memory-pressure.jfc /workspace/scratch/76929706c1a5/r4-evidence/trace/memory-fixture-1",
+    "java tools/ai/memory_pressure/MemoryPressureRead.java /workspace/scratch/76929706c1a5/r4-evidence/trace/memory-fixture-1/fixture.jfr /workspace/scratch/76929706c1a5/r4-evidence/trace/memory-fixture-1/export-final",
+    "java -m jdk.jfr/jdk.jfr.internal.tool.Main summary /workspace/scratch/76929706c1a5/r4-evidence/trace/memory-fixture-1/fixture.jfr",
+    "java -m jdk.jfr/jdk.jfr.internal.tool.Main print --json --events jdk.ObjectAllocationSample,jdk.ThreadAllocationStatistics,jdk.GCHeapSummary,jdk.GarbageCollection,jdk.GCPhasePause,jdk.SafepointBegin,jdk.SafepointStateSynchronization,jdk.SafepointEnd,jdk.ExecuteVMOperation,jdk.GCConfiguration,jdk.GCHeapConfiguration /workspace/scratch/76929706c1a5/r4-evidence/trace/memory-fixture-1/fixture.jfr"
+  ],
+  "notes": [
+    "Official JFR CLI JSON and all scratch outputs remain in r4-evidence/trace/memory-fixture-1.",
+    "Missing-event control used a separate recording with only GCConfiguration enabled; no allocation samples were synthesized.",
+    "Array payload allocations are bounded to 300 MiB in the isolated fixture; observed JVM allocation also includes runtime activity."
+  ]
+}

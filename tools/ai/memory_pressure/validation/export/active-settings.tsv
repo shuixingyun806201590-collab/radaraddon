@@ -1,0 +1,34 @@
+time_utc	event	setting	effective_value
+2026-12-03T11:38:07.272135624Z	jdk.ActiveSetting	threshold	0 ms
+2026-12-03T11:38:07.272135624Z	jdk.ActiveSetting	stackTrace	false
+2026-12-03T11:38:07.272135624Z	jdk.ActiveSetting	enabled	true
+2026-12-03T11:38:07.272135624Z	jdk.GCHeapSummary	enabled	true
+2026-12-03T11:38:07.272135624Z	jdk.GarbageCollection	threshold	0 ms
+2026-12-03T11:38:07.272135624Z	jdk.GarbageCollection	enabled	true
+2026-12-03T11:38:07.272135624Z	jdk.GCPhasePause	threshold	0 ms
+2026-12-03T11:38:07.272135624Z	jdk.GCPhasePause	enabled	true
+2026-12-03T11:38:07.272135624Z	jdk.GCPhaseConcurrent	threshold	0 ms
+2026-12-03T11:38:07.272135624Z	jdk.GCPhaseConcurrent	enabled	true
+2026-12-03T11:38:07.272135624Z	jdk.SafepointBegin	threshold	0 ms
+2026-12-03T11:38:07.272135624Z	jdk.SafepointBegin	enabled	true
+2026-12-03T11:38:07.272135624Z	jdk.SafepointStateSynchronization	threshold	0 ms
+2026-12-03T11:38:07.272135624Z	jdk.SafepointStateSynchronization	enabled	true
+2026-12-03T11:38:07.272135624Z	jdk.SafepointCleanup	threshold	0 ms
+2026-12-03T11:38:07.272135624Z	jdk.SafepointCleanup	enabled	true
+2026-12-03T11:38:07.272135624Z	jdk.SafepointEnd	threshold	0 ms
+2026-12-03T11:38:07.272135624Z	jdk.SafepointEnd	enabled	true
+2026-12-03T11:38:07.272135624Z	jdk.ExecuteVMOperation	threshold	0 ms
+2026-12-03T11:38:07.272135624Z	jdk.ExecuteVMOperation	enabled	true
+2026-12-03T11:38:07.272135624Z	jdk.ObjectAllocationSample	stackTrace	true
+2026-12-03T11:38:07.272135624Z	jdk.ObjectAllocationSample	throttle	100/s
+2026-12-03T11:38:07.272135624Z	jdk.ObjectAllocationSample	enabled	true
+2026-12-03T11:38:07.272135624Z	jdk.DataLoss	enabled	true
+2026-12-03T11:38:07.272135624Z	jdk.ThreadAllocationStatistics	period	1 s
+2026-12-03T11:38:07.272135624Z	jdk.ThreadAllocationStatistics	enabled	true
+2026-12-03T11:38:07.272135624Z	jdk.GCConfiguration	period	beginChunk
+2026-12-03T11:38:07.272135624Z	jdk.GCConfiguration	enabled	true
+2026-12-03T11:38:07.272135624Z	jdk.GCHeapConfiguration	period	beginChunk
+2026-12-03T11:38:07.272135624Z	jdk.GCHeapConfiguration	enabled	true
+2026-12-03T11:38:07.272135624Z	jdk.ZAllocationStall	threshold	0 ms
+2026-12-03T11:38:07.272135624Z	jdk.ZAllocationStall	stackTrace	true
+2026-12-03T11:38:07.272135624Z	jdk.ZAllocationStall	enabled	true

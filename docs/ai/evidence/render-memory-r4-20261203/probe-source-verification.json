@@ -1,0 +1,62 @@
+{
+  "verified": true,
+  "repository": "shuixingyun806201590-collab/radaraddon",
+  "baseline_commit": "e52c57610489900b770c9147ffafee49d3c2769d",
+  "method": "Independently fetched GitHub blob SHA at pinned commit; recomputed from baseline bytes; all eight candidate helper classes identical",
+  "sources": [
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundMeshColours.java",
+      "baseline_git_blob_sha1": "294fb1beeae10612462b92bf82117f905588baaa",
+      "baseline_sha256": "bc2b36149ddfb1010911104f155c0c0f086abb31f978380a6a4847fe8bb06a3b",
+      "candidate_helper_identical": false
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundTile.java",
+      "baseline_git_blob_sha1": "03b21b5127931b580ca99a905dfa6e5164e0d17f",
+      "baseline_sha256": "72feb216214bc9b8150dbdd2fcb5c81e1615667ed2702bafe9c7756a4f4825b0",
+      "candidate_helper_identical": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundColours.java",
+      "baseline_git_blob_sha1": "f56fa833bc4cf0c44da19443a4615f52777844ac",
+      "baseline_sha256": "7b040039b84ed050e59e9c20c1f25583854dc9fc262e5e04d300155d00046244",
+      "candidate_helper_identical": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundMeshMath.java",
+      "baseline_git_blob_sha1": "2483e93319c8cea56fbea62a9c86f39a70c1681e",
+      "baseline_sha256": "2037262b07b152bca047261aec160c6a7e64baa0557300c7d6dff5c8ac26a049",
+      "candidate_helper_identical": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundFine.java",
+      "baseline_git_blob_sha1": "a78a0f10045194bc4d7b5012223693d262573a1c",
+      "baseline_sha256": "1999f306a0f55f69e777cab06317e46092ee542ba390fcf437b5948760ac99da",
+      "candidate_helper_identical": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundSplit.java",
+      "baseline_git_blob_sha1": "adcd14bf3eb02db5d24b5370d13e3aaccbc5a7a5",
+      "baseline_sha256": "c5baf22980c498730451b9ac49c2187b0a06f6d2633105cc420b9c811d311953",
+      "candidate_helper_identical": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundLook.java",
+      "baseline_git_blob_sha1": "5ea75e35bdb0669530a921a4c37dfeb14a83c067",
+      "baseline_sha256": "ffd38aa138204b9af15693b1d866927876f7cc1d733ca855277013c3ae9d85c2",
+      "candidate_helper_identical": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundPalette.java",
+      "baseline_git_blob_sha1": "6f864e0803657bf35d6ce6a1d2e5491efddc8d94",
+      "baseline_sha256": "6516c92d34c56558c46922b54b6cb96cbcf41531540e8fc05f25bdaaa580bd49",
+      "candidate_helper_identical": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundAtlasSlots.java",
+      "baseline_git_blob_sha1": "3a78acac4cbeb6eee8d5e1828d336d6678e0c954",
+      "baseline_sha256": "9e7f6cb4a4b85dd7f244dc1e88c9ef5bc18eec61a350fa6a89816c81642e4d02",
+      "candidate_helper_identical": true
+    }
+  ]
+}
