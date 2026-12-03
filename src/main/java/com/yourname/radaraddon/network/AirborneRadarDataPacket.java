@@ -696,6 +696,9 @@ public class AirborneRadarDataPacket {
         boolean scanAuto = false;
         AirborneScanWire scanWire = AirborneScanWire.EMPTY;
         int[] ages = new int[targets.size()];
+        float[] qualities = new float[targets.size()];
+        int[] trackStates = new int[targets.size()];
+        java.util.Arrays.fill(trackStates, 3);
         try {
             linkedPod = buf.readBoolean() ? buf.readBlockPos() : null;
             int pn = buf.readUnsignedByte();
@@ -714,7 +717,7 @@ public class AirborneRadarDataPacket {
                 ew = com.yourname.radaraddon.ew.EwPodSnap.read(buf);
                 scanEl = buf.readFloat();
                 if (buf.readableBytes() > 0) scanAuto = buf.readBoolean();
-                if (buf.readableBytes() > 0) scanWire = AirborneScanWire.read(buf, ages);
+                if (buf.readableBytes() > 0) scanWire = AirborneScanWire.read(buf, ages, qualities, trackStates);
             }
         } catch (Throwable ignored) {
             // 挂架段坏了也要把已经读到的扫描画面交出去
@@ -727,7 +730,7 @@ public class AirborneRadarDataPacket {
         pkt.scanAuto = scanAuto;
         pkt.scan = scanWire;
         for (int i = 0; i < targets.size() && i < ages.length; i++) {
-            if (ages[i] > 0) targets.set(i, targets.get(i).withMemoryAge(ages[i]));
+            targets.set(i, targets.get(i).withObservation(ages[i], qualities[i], trackStates[i]));
         }
         return pkt;
     }

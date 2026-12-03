@@ -3,6 +3,9 @@ package com.yourname.radaraddon.client.display;
 import com.yourname.radaraddon.block.entity.AirborneRadarBlockEntity;
 import com.yourname.radaraddon.block.entity.AirborneRadarTarget;
 import com.yourname.radaraddon.block.entity.AirborneMissileTrack;
+import com.yourname.radaraddon.radar.AirborneRadarProfile;
+import com.yourname.radaraddon.radar.AirborneScanRaster;
+import com.yourname.radaraddon.radar.AirborneScanSchedule;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.phys.Vec3;
 
@@ -19,6 +22,7 @@ public final class AirbornePpiPainter {
     private static final int C_CYAN = 0xFF00E5FF;
     private static final int C_TEXT = 0xFFB8FFD0;
     private static final int C_WARN = 0xFFFF6644;
+    private static final int C_DEGRADED = 0xFFFFB84A;
     private static final int C_LOCKED = 0xFFFFEE44;
     private static final int C_MISSILE = 0xFFFF4444;
     private static final int C_FRIEND = 0xFF3D8BFF;
@@ -117,10 +121,10 @@ public final class AirbornePpiPainter {
         float signed = Float.isNaN(prev) ? trailAbs
                 : com.yourname.radaraddon.radar.RadarAntennaMotion.signedTrail(dispScan, prev, trailAbs);
         LAST_HDG.put(f.pos.immutable(), dispScan);
-        if (f.mode == AirborneRadarBlockEntity.AirborneMode.STT) {
+        if (f.scan.rfReady && f.mode == AirborneRadarBlockEntity.AirborneMode.STT) {
             double ang = Math.toRadians(dispScan);
             c.line(cx, cy, cx + (int) (R * Math.cos(ang)), cy + (int) (R * Math.sin(ang)), 0xAAFFEE44);
-        } else {
+        } else if (f.scan.rfReady) {
             PpiFx.drawSweepFan(c, cx, cy, R - 2, dispScan, signed, C_ACCENT);
         }
 
@@ -144,20 +148,20 @@ public final class AirbornePpiPainter {
 
         int contactN = 0;
         for (AirborneRadarTarget t : f.targets) {
+            if (t.shipId() == 0L && !t.iffFriend()) continue;
+            float confidenceAlpha = AirborneContactView.opacity(t, f, now);
+            if (confidenceAlpha <= 0.01f) continue;
+            Vec3 displayPos = AirborneContactView.position(t, f, now);
+            if (displayPos == null) continue;
+            boolean degraded = AirborneContactView.degraded(t, f);
             if (f.mode == AirborneRadarBlockEntity.AirborneMode.STT
                     && f.primaryLockedId != 0 && t.shipId() != f.primaryLockedId) {
                 continue;
             }
-            double relX = t.pos().x - f.radarPos.x;
-            double relZ = t.pos().z - f.radarPos.z;
-            double trueR = Math.hypot(relX, relZ);
-            var span = airborneSpan(f, t.shipId());
-            if (span != null && span.minRange > 4f && trueR > 1.0) {
-                double plotR = 0.5 * (span.minRange + span.maxRange);
-                double s = plotR / trueR;
-                relX *= s;
-                relZ *= s;
-            }
+            double relX = displayPos.x - f.radarPos.x;
+            double relZ = displayPos.z - f.radarPos.z;
+            if (!AirbornePpiGeom.inPpiView(f, t.shipId(), relX, relZ, ownHdg)) continue;
+            var span = degraded ? null : airborneSpan(f, t.shipId());
             AirbornePpiGeom.toPixels(relX, relZ, ownHdg, scale, cx, cy, xy);
             int px = xy[0];
             int py = xy[1];
@@ -165,8 +169,8 @@ public final class AirbornePpiPainter {
             contactN++;
 
             float[] uv = AirbornePpiGeom.toUv(relX, relZ, ownHdg, range);
-            PpiTrailStore.push(f.pos, t.shipId(), uv[0], uv[1]);
-            if (PpiDetail.current().softGlow()) {
+            if (!degraded) PpiTrailStore.push(f.pos, t.shipId(), uv[0], uv[1]);
+            if (!degraded && PpiDetail.current().softGlow()) {
                 PpiFx.drawTrail(c, cx, cy, R, PpiTrailStore.getTrail(f.pos, t.shipId()), C_ACCENT);
             }
 
@@ -176,18 +180,21 @@ public final class AirbornePpiPainter {
             if (mark == AirborneScopeMarks.SKIP) continue;
             int col = mark == AirborneScopeMarks.FRIEND ? C_FRIEND : C_LOCKED;
             if (mark == AirborneScopeMarks.BAR || mark == AirborneScopeMarks.SELECT) col = C_CYAN;
+            if (degraded) col = C_DEGRADED;
+            col = AirborneContactView.pixelColor(col, confidenceAlpha);
             AirborneScopeMarks.pixel(c, px, py, mark, col);
+            if (degraded) PpiText.drawTiny(c, AirborneContactView.label(t, f), px + 7, py + 8, col);
             if (eo) PpiText.drawTiny(c, "EO", px + 7, py + 2, col);
             if (AirborneScopeMarks.inertialOn(f.missiles, t.shipId())) {
                 AirborneScopeMarks.pixelIog(c, px, py, col);
             }
             if (t.shipId() == f.primaryLockedId) {
-                c.line(cx, cy, px, py, C_LOCKED);
+                c.line(cx, cy, px, py, col);
                 Vec3 own = AirborneScopeMarks.ownVel(mc.level, f.pos);
                 AirborneScopeMarks.pixelLockReadout(c, px, py,
                         AirborneScopeMarks.rangeText(t.distance()),
                         AirborneScopeMarks.vcText(f.radarPos, own, t.pos(), t.vel()),
-                        C_LOCKED);
+                        col);
             }
             if (span != null && Math.abs(span.maxAz - span.minAz) > 1.2f) {
                 drawAirSpan(c, cx, cy, R, range, span, ownHdg, col);
@@ -196,7 +203,8 @@ public final class AirbornePpiPainter {
             if (hook > 0) {
                 PpiText.drawTiny(c, String.valueOf(hook), px - 2, py + 6, C_TEXT);
             }
-            drawVelocityStub(c, px, py, t.vel().x, t.vel().z, ownHdg, scale, col);
+            if (t.trackState() != AirborneContactStyle.FROZEN)
+                drawVelocityStub(c, px, py, t.vel().x, t.vel().z, ownHdg, scale, col);
         }
         PpiTrailStore.prune(f.pos);
 
@@ -223,7 +231,9 @@ public final class AirbornePpiPainter {
 
         if (!hudGlass) PpiFx.drawCrt(c, pad, scope, now, C_ACCENT);
         if (!hudGlass) c.fill(pad, pad, pad + scope, pad + hudH, 0xAA040810);
-        String air = "AIR " + f.mode.name();
+        String air = AirborneRadarProfile.shortLabelOf(f.scan.profileId) + " " + f.mode.name()
+                + (f.scan.rfReady ? (f.primaryLockedId != 0L ? " TRK" : " SRCH") : " NO ANT");
+        if (!f.fromRadar && f.scan.profileId == 0) air = "WSO " + f.mode.name() + " DATA";
         if (f.thunderNoise) air += " STORM";
         else if (f.raining) air += " RAIN";
         else if (f.ducting) air += " DUCT";
@@ -273,12 +283,12 @@ public final class AirbornePpiPainter {
         int ox = fan.ox();
         int oy = fan.oy();
         int fanR = fan.fanR();
-        float fovHalf = AirbornePpiGeom.AesaFan.FOV_HALF;
+        float fovHalf = AirbornePpiGeom.scanAzHalf(f);
         float beamHalf = f.mode == AirborneRadarBlockEntity.AirborneMode.STT ? 8f
                 : (f.mode == AirborneRadarBlockEntity.AirborneMode.SCR ? 25f : fovHalf);
         Minecraft mc = Minecraft.getInstance();
         float ownHdg = AirbornePpiGeom.ownHeadingDeg(mc.level, f.pos);
-        float nose = AirbornePpiGeom.worldToDisplayAngle((float) f.antennaAngle, ownHdg);
+        float nose = AirbornePpiGeom.worldToDisplayAngle(AirbornePpiGeom.scanAzCenter(f, ownHdg), ownHdg);
         double range = AirbornePpiGeom.rangeMeters(f);
         long now = System.currentTimeMillis();
 
@@ -287,11 +297,6 @@ public final class AirbornePpiPainter {
         float a0 = nose - fovHalf;
         float a1 = nose + fovHalf;
         float beamCenter = nose;
-        if (f.mode == AirborneRadarBlockEntity.AirborneMode.SCR) {
-            beamCenter = AirbornePpiGeom.worldToDisplayAngle(f.scrScanAngle, ownHdg);
-        } else if (f.mode == AirborneRadarBlockEntity.AirborneMode.STT) {
-            beamCenter = AirbornePpiGeom.worldToDisplayAngle((float) f.antennaAngle, ownHdg);
-        }
         float ring0 = a0;
         float ring1 = a1;
         if (f.mode == AirborneRadarBlockEntity.AirborneMode.STT
@@ -352,6 +357,13 @@ public final class AirbornePpiPainter {
             int col = i == fingers / 2 ? 0x6600E5FF : 0x330088AA;
             c.line(ox, oy, ox + (int) (fanR * Math.cos(rad)), oy + (int) (fanR * Math.sin(rad)), col);
         }
+        if (f.scan.rfReady) {
+            float sweep = AirbornePpiGeom.worldToDisplayAngle(resolveScanAngle(f), ownHdg);
+            if (Math.abs(PpiFx.wrapDeg(sweep - nose)) <= fovHalf + 1f) {
+                double rad = Math.toRadians(sweep);
+                c.line(ox, oy, ox + (int) (fanR * Math.cos(rad)), oy + (int) (fanR * Math.sin(rad)), C_ACCENT);
+            }
+        }
 
         c.fill(ox - 3, oy - 1, ox + 4, oy + 3, 0xFFD0E8FF);
         c.line(ox, oy, ox, oy - 6, 0xFFD0E8FF);
@@ -361,12 +373,19 @@ public final class AirbornePpiPainter {
         int[] xy = new int[2];
         int contactN = 0;
         for (AirborneRadarTarget t : f.targets) {
+            if (t.shipId() == 0L && !t.iffFriend()) continue;
+            float confidenceAlpha = AirborneContactView.opacity(t, f, now);
+            if (confidenceAlpha <= 0.01f) continue;
+            Vec3 displayPos = AirborneContactView.position(t, f, now);
+            if (displayPos == null) continue;
+            boolean degraded = AirborneContactView.degraded(t, f);
             if (f.mode == AirborneRadarBlockEntity.AirborneMode.STT
                     && f.primaryLockedId != 0 && t.shipId() != f.primaryLockedId) {
                 continue;
             }
-            double relX = t.pos().x - f.radarPos.x;
-            double relZ = t.pos().z - f.radarPos.z;
+            double relX = displayPos.x - f.radarPos.x;
+            double relZ = displayPos.z - f.radarPos.z;
+            if (!AirbornePpiGeom.inPpiView(f, t.shipId(), relX, relZ, ownHdg)) continue;
             AirbornePpiGeom.toPixels(relX, relZ, ownHdg, scale, ox, oy, xy);
             int px = xy[0];
             int py = xy[1];
@@ -382,21 +401,25 @@ public final class AirbornePpiPainter {
             contactN++;
             int col = mark == AirborneScopeMarks.FRIEND ? C_FRIEND : C_LOCKED;
             if (mark == AirborneScopeMarks.BAR || mark == AirborneScopeMarks.SELECT) col = C_CYAN;
+            if (degraded) col = C_DEGRADED;
+            col = AirborneContactView.pixelColor(col, confidenceAlpha);
             AirborneScopeMarks.pixel(c, px, py, mark, col);
+            if (degraded) PpiText.drawTiny(c, AirborneContactView.label(t, f), px + 7, py + 8, col);
             if (eo) PpiText.drawTiny(c, "EO", px + 7, py + 2, col);
             if (AirborneScopeMarks.inertialOn(f.missiles, t.shipId())) {
                 AirborneScopeMarks.pixelIog(c, px, py, col);
             }
             if (t.shipId() == f.primaryLockedId) {
-                c.line(ox, oy, px, py, C_LOCKED);
-                drawVelocityStub(c, px, py, t.vel().x, t.vel().z, ownHdg, scale, C_LOCKED);
+                c.line(ox, oy, px, py, col);
+
                 Vec3 own = AirborneScopeMarks.ownVel(mc.level, f.pos);
                 AirborneScopeMarks.pixelLockReadout(c, px, py,
                         AirborneScopeMarks.rangeText(t.distance()),
                         AirborneScopeMarks.vcText(f.radarPos, own, t.pos(), t.vel()),
-                        C_LOCKED);
+                        col);
             }
-            drawVelocityStub(c, px, py, t.vel().x, t.vel().z, ownHdg, scale, col);
+            if (t.trackState() != AirborneContactStyle.FROZEN)
+                drawVelocityStub(c, px, py, t.vel().x, t.vel().z, ownHdg, scale, col);
         }
         for (AirborneMissileTrack m : f.missiles) {
             double relX = m.pos().x - f.radarPos.x;
@@ -424,13 +447,16 @@ public final class AirbornePpiPainter {
         if (!hudGlass) PpiFx.drawCrt(c, pad, scope, now, C_ACCENT);
         int hudH = PpiText.lineHeight() + 6;
         if (!hudGlass) c.fill(pad, pad, pad + scope, pad + hudH, 0xAA040810);
-        PpiText.draw(c, "AESA " + f.mode.name(), pad + 4, pad + 3, C_ACCENT);
+        String status = !f.fromRadar && f.scan.profileId == 0 ? "WSO " + f.mode.name() + " DATA"
+                : AirborneRadarProfile.shortLabelOf(f.scan.profileId) + " " + f.mode.name()
+                + (f.scan.rfReady ? (f.primaryLockedId != 0L ? " TRK" : " SRCH") : " NO ANT");
+        PpiText.draw(c, status, pad + 4, pad + 3, C_ACCENT);
         String rngLab = range >= 1000 ? String.format("%.0fKM", range / 1000.0) : String.format("%.0fM", range);
         PpiText.draw(c, rngLab, pad + scope - PpiText.measure(rngLab) - 4, pad + 3, C_TEXT);
         int footY = pad + scope - PpiText.lineHeight() - 3;
         if (!hudGlass) c.fill(pad, footY - 2, pad + scope, pad + scope, 0x88040810);
         PpiText.draw(c, "N " + contactN, pad + 4, footY, C_TEXT);
-        PpiText.draw(c, "FOV 120", pad + 40, footY, C_TEXT);
+        PpiText.draw(c, "FOV " + Math.round(fovHalf * 2f), pad + 40, footY, C_TEXT);
         if (!f.lockedShipIds.isEmpty()) {
             PpiText.draw(c, "LCK " + f.lockedShipIds.size(), pad + 90, footY, C_LOCKED);
         }
@@ -508,14 +534,19 @@ public final class AirbornePpiPainter {
         Minecraft mc = Minecraft.getInstance();
         long t = mc.level != null ? mc.level.getGameTime() : 0;
         float pt = mc.getFrameTime();
+        if (f.scan != null && Float.isFinite(f.scan.volAzWorld)) {
+            int dwell = AirborneRadarProfile.fromId(f.scan.profileId).dwellTicks;
+            double scanTick = t + pt + f.scan.stagger;
+            if (f.scan.interleaved && !f.scan.following) scanTick = AirborneScanSchedule.searchTick(scanTick, dwell);
+            float[] beam = AirborneScanRaster.beamAt(scanTick, f.scan.volAzHalf, f.scan.volElHalf, dwell);
+            return Math.round(f.scan.volAzWorld + beam[0]);
+        }
         if (f.mode == AirborneRadarBlockEntity.AirborneMode.SCR) {
             return Math.round(com.yourname.radaraddon.radar.RadarAntennaMotion.liveInSector(
                     mc.level, f.pos, f.scrScanAngle, 20f, f.scrScanAngle, pt));
         }
         if (f.mode == AirborneRadarBlockEntity.AirborneMode.STT) {
-            float live = com.yourname.radaraddon.radar.RadarAntennaMotion.liveOrPacket(mc.level, f.pos, Float.NaN, pt);
-            if (!Float.isNaN(live)) return Math.round(live);
-            return Math.round((float) f.antennaAngle);
+            return Math.round(AirbornePpiGeom.scanAzCenter(f, AirbornePpiGeom.ownHeadingDeg(mc.level, f.pos)));
         }
         float live = com.yourname.radaraddon.radar.RadarAntennaMotion.liveOrPacket(mc.level, f.pos, Float.NaN, pt);
         if (!Float.isNaN(live)) return Math.round(live);
@@ -619,19 +650,14 @@ public final class AirbornePpiPainter {
         boolean narrow = f.mode == AirborneRadarBlockEntity.AirborneMode.SCR
                 || f.mode == AirborneRadarBlockEntity.AirborneMode.STT;
         float beam = f.mode == AirborneRadarBlockEntity.AirborneMode.STT ? 8f : 25f;
-        float center = f.mode == AirborneRadarBlockEntity.AirborneMode.STT
-                ? (float) f.antennaAngle : f.scrScanAngle;
+        float center = AirbornePpiGeom.scanAzCenter(f, ownHdg);
         for (var s : f.clutter) {
             double az = (s.az() + 0.5) * (360.0 / com.yourname.radaraddon.sensor.ClutterSample.AZ_BINS);
             if (narrow && Math.abs(PpiFx.wrapDeg((float) az - center)) > beam) continue;
-            if (f.aesa && Math.abs(PpiFx.wrapDeg(
-                    AirbornePpiGeom.worldToDisplayAngle((float) az, ownHdg) - AirbornePpiGeom.AesaFan.NOSE))
-                    > AirbornePpiGeom.AesaFan.FOV_HALF) {
-                continue;
-            }
             double rng = (s.rng() + 0.5) / com.yourname.radaraddon.sensor.ClutterSample.RNG_BINS * range;
             double relX = Math.cos(Math.toRadians(az)) * rng;
             double relZ = Math.sin(Math.toRadians(az)) * rng;
+            if (!AirbornePpiGeom.inPpiSector(f, relX, relZ, ownHdg)) continue;
             AirbornePpiGeom.toPixels(relX, relZ, ownHdg, scale, cx, cy, xy);
             if (Math.hypot(xy[0] - cx, xy[1] - cy) > R - 2) continue;
             int a = Math.max(0x12, Math.min(0x66, s.pwr() / 3));

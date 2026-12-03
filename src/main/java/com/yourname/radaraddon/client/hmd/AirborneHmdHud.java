@@ -6,6 +6,7 @@ import com.yourname.radaraddon.block.entity.AirborneRadarBlockEntity;
 import com.yourname.radaraddon.block.entity.AirborneRadarTarget;
 import com.yourname.radaraddon.block.entity.AirborneMissileTrack;
 import com.yourname.radaraddon.client.display.SensorFeedCache;
+import com.yourname.radaraddon.client.display.AirborneContactView;
 import com.yourname.radaraddon.client.display.TacShipInstruments;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import com.yourname.radaraddon.vs2.WorldShipRayClip;
@@ -467,6 +468,10 @@ public final class AirborneHmdHud {
         long eoLock = feed.scan != null ? feed.scan.eoLockId : 0L;
         if (feed.targets != null) {
         for (AirborneRadarTarget t : feed.targets) {
+            if (t.shipId() == 0L && !t.iffFriend()) continue;
+            float confidenceAlpha = AirborneContactView.opacity(t, feed, System.currentTimeMillis());
+            if (confidenceAlpha <= 0.01f) continue;
+            boolean degraded = AirborneContactView.degraded(t, feed);
             boolean isLocked = feed.lockedShipIds.contains(t.shipId()) || t.shipId() == feed.primaryLockedId;
             if (eoLock != 0L && t.shipId() == eoLock) {
                 // The EO lock box is EoHeadAimClient's (green, "EO LCK"); keep it out of the radar TD boxes.
@@ -487,18 +492,15 @@ public final class AirborneHmdHud {
             boolean isSel = t.shipId() == HudRadarScope.selectedShipId;
             boolean friend = t.iffFriend();
             boolean wso = t.shipId() == com.yourname.radaraddon.client.CrewBusClient.wsoCue;
-            if (t.jammed() && !friend) continue;
+            boolean searchContact = !isLocked && !friend && !isCue && !isSel && !wso;
             if (hms) {
                 if (!friend && !isLocked && t.shipId() != feed.primaryLockedId && !wso) continue;
             } else {
-                if (!isLocked && !friend && !isCue && !isSel && !wso) continue;
                 if (rej == REJ_1 && !isLocked && !friend && !isCue && !wso) continue;
                 if (rej == REJ_2 && !isLocked && !isSel && !friend && !wso) continue;
             }
 
-            Vec3 pin = friend
-                    ? visorPin(mc, 0L, t.pos(), t.vel(), feed.updatedAtMs)
-                    : visorPin(mc, t.shipId(), t.pos(), t.vel(), feed.updatedAtMs);
+            Vec3 pin = radarPin(mc, t, feed);
             if (pin == null) continue;
             AirborneHmdHudPos hp = projectHud(mc, pin, cx, cy, sw, sh);
             boolean onScreen = hp.onScreen;
@@ -513,26 +515,24 @@ public final class AirborneHmdHud {
                 continue;
             }
 
-            int col;
-            if (cueFlash && t.shipId() == coneClosest) {
-                col = HmdSymbology.withAlpha(HmdSymbology.WHITE, alpha);
-            } else if (friend) col = HmdSymbology.withAlpha(HmdSymbology.FRIEND, alpha);
-            else if (isLocked) col = HmdSymbology.withAlpha(HmdSymbology.PHOS, alpha);
-            else if (wso) col = HmdSymbology.withAlpha(HmdSymbology.AMBER, alpha);
-            else col = HmdSymbology.withAlpha(HudLayoutPrefs.colorOf(HudLayoutPrefs.Piece.TDBOX), alpha);
-            if (!friend && !isLocked) {
-                float pulse = com.yourname.radaraddon.radar.SearchEchoQuality.visorPulse(
-                        ownPos, t.pos(), t.vel(), t.distance(), t.jammed(), false,
-                        mc.level, System.currentTimeMillis(), t.shipId());
-                col = HmdSymbology.withAlpha(col, 0.36f + 0.64f * pulse);
-            }
+            int baseColor = degraded ? HmdSymbology.AMBER
+                    : cueFlash && t.shipId() == coneClosest ? HmdSymbology.WHITE
+                    : isLocked ? HmdSymbology.PHOS
+                    : wso ? HmdSymbology.AMBER : HudLayoutPrefs.colorOf(HudLayoutPrefs.Piece.TDBOX);
+            int col = HmdSymbology.withAlpha(baseColor, alpha * confidenceAlpha);
             int half = t.shipId() == coneClosest || isCue || isLocked || wso ? 14 : 10;
+            if (searchContact) half = 4;
             if (isLocked) half += 2;
             if (wso && com.yourname.radaraddon.client.CrewBusClient.cueBoosted()) half += 4;
             half = Math.max(6, Math.round(half * HudLayoutPrefs.tdBox()));
 
             if (onScreen) {
-                if (isLocked) {
+                if (degraded) {
+                    HmdSymbology.drawBox(g, guiX, guiY, half, col, true);
+                } else if (searchContact) {
+                    HmdSymbology.hLine(g, guiX - 3, guiX + 3, guiY, col);
+                    HmdSymbology.vLine(g, guiX, guiY - 2, guiY + 2, col);
+                } else if (isLocked) {
                     HmdSymbology.drawTdBox(g, guiX, guiY, half, col, true, friend);
                     if (t.distance() <= com.yourname.radaraddon.block.entity.AirborneRadarBlockEntity.HMS_RANGE) {
                         HmdSymbology.drawHudRing(g, guiX, guiY, half + 10, col);
@@ -540,13 +540,18 @@ public final class AirborneHmdHud {
                 } else {
                     HmdSymbology.drawTdBox(g, guiX, guiY, half, col, false, friend);
                 }
-                if (rej < REJ_2) {
+                if (degraded) {
+                    HmdSymbology.text(g, font, AirborneContactView.label(t, feed), guiX + half + 2, guiY - 4, col);
+                }
+                if (rej < REJ_2 && !searchContact) {
                     double rKm = t.distance() / 1000.0;
                     int vc = (int) Math.round(closingMs(ownPos, ownVel, t.pos(), t.vel()));
                     HmdSymbology.textCentered(g, font, String.format("R %.1f", rKm), guiX, guiY + half + 2, col);
                     HmdSymbology.textCentered(g, font, String.format("VC %+d", vc), guiX, guiY + half + 11, col);
                     if (friend) {
                         HmdSymbology.text(g, font, "FND", guiX + half + 2, guiY - 4, col);
+                    } else if (degraded) {
+                        // The observation state above replaces a false steady lock/cue label.
                     } else if (isLocked) {
                         HmdSymbology.text(g, font, "LOK", guiX + half + 2, guiY - 4, col);
                     } else if (t.shipId() == com.yourname.radaraddon.client.CrewBusClient.wsoCue) {
@@ -574,7 +579,7 @@ public final class AirborneHmdHud {
                         }
                     }
                 }
-            } else if (rej < REJ_2) {
+            } else if (rej < REJ_2 && !searchContact) {
                 int dx = guiX - cx, dy = guiY - cy;
                 HmdSymbology.drawCaret(g, guiX, guiY, dx, dy, col);
                 float rel = relBearing(lookYaw(look), t.pos().subtract(camPos));
@@ -588,7 +593,7 @@ public final class AirborneHmdHud {
                 primary.x = guiX;
                 primary.y = guiY;
                 primary.onScreen = onScreen;
-                primary.locked = isLocked;
+                primary.locked = isLocked && !degraded;
                 primary.dist = t.distance();
                 primary.inAse = onScreen && Math.hypot(guiX - cx, guiY - cy) <= aseRadius(t.distance());
             }
@@ -596,7 +601,8 @@ public final class AirborneHmdHud {
         }
         }
         long lid = feed.primaryLockedId;
-        if (lid != 0 && !seen.contains(lid)) {
+        // An absent RF observation is not permission to recover a live client ship position.
+        if (lid != 0 && lid == eoLock && !seen.contains(lid)) {
             Vec3 pin = visorPin(mc, lid, feed.targetPos, feed.targetVel, feed.updatedAtMs);
             if (pin != null) {
                 AirborneHmdHudPos hp = projectHud(mc, pin, cx, cy, sw, sh);
@@ -672,7 +678,9 @@ public final class AirborneHmdHud {
         int vc = (int) Math.round(closingMs(ownPos, ownVel, t.pos(), t.vel()));
         String aspLab = Float.isNaN(asp) ? "---"
                 : (asp < 60 ? "HOT" : (asp > 120 ? "TAIL" : "BEAM"));
-        HmdSymbology.text(g, font, lock ? "LOK TGT" : "SEL TGT", x, y, col);
+        String observationState = AirborneContactView.label(t, feed);
+        HmdSymbology.text(g, font, observationState.isEmpty() ? (lock ? "LOK TGT" : "SEL TGT") : observationState,
+                x, y, observationState.isEmpty() ? col : HmdSymbology.withAlpha(HmdSymbology.AMBER, alpha));
         HmdSymbology.text(g, font, String.format("R  %.1fkm", t.distance() / 1000.0), x, y + 10, dim);
         HmdSymbology.text(g, font, Float.isNaN(hdg) ? "HDG ---"
                 : String.format("HDG %03.0f", (double) Math.round(hdg)), x, y + 20, dim);
@@ -958,6 +966,16 @@ public final class AirborneHmdHud {
         return HmdSymbology.wrap180(tgt - heading000(yRot));
     }
 
+    /** RF presentation and picking share the measured position; only EO may resolve a live ship. */
+    static Vec3 radarPin(Minecraft mc, AirborneRadarTarget target, SensorFeedCache.AirborneFeed feed) {
+        if (target == null) return null;
+        if (AirborneContactView.eo(target, feed))
+            return visorPin(mc, target.shipId(), target.pos(), target.vel(), feed.updatedAtMs);
+        if (target.iffFriend())
+            return visorPin(mc, 0L, target.pos(), target.vel(), feed != null ? feed.updatedAtMs : 0L);
+        return AirborneContactView.position(target, feed);
+    }
+
     /** 排序/进表用船体中心，不跟视线打近面。客户端优先 renderTransform，跟画面同步。 */
     static Vec3 visorCenter(Minecraft mc, long shipId, Vec3 fallback) {
         if (shipId != 0 && mc != null && mc.level != null) {
@@ -1024,7 +1042,8 @@ public final class AirborneHmdHud {
             boolean cue = HudRadarScope.isCue(t.shipId());
             boolean sel = t.shipId() == HudRadarScope.selectedShipId;
             if (cuesOnly && t.shipId() != locked && !cue && !sel) continue;
-            Vec3 pin = visorPin(mc, t.shipId(), t.pos(), t.vel(), feed.updatedAtMs);
+            if (!AirborneContactView.selectable(t, feed)) continue;
+            Vec3 pin = radarPin(mc, t, feed);
             if (pin == null) continue;
             AirborneHmdHudPos hp = projectHud(mc, pin, cx, cy, sw, sh);
             if (!hp.onScreen) continue;

@@ -10,6 +10,7 @@ import com.yourname.radaraddon.client.AntennaBindClient;
 import com.yourname.radaraddon.client.HeadTrackRenderer;
 import com.yourname.radaraddon.client.KeyBindings;
 import com.yourname.radaraddon.client.display.AirbornePpiGeom;
+import com.yourname.radaraddon.client.display.AirborneContactView;
 import com.yourname.radaraddon.client.display.GuiPpiBlit;
 import com.yourname.radaraddon.client.display.PpiFx;
 import com.yourname.radaraddon.client.display.SensorFeedCache;
@@ -121,6 +122,7 @@ public class AirborneRadarScreen extends AbstractContainerScreen<AirborneRadarMe
     private Button headTrackButton;
     private Button rejButton;
     private Button fmtButton;
+    private Button resetSearchButton;
     private EditBox channelInput;
 
     private boolean antPage;
@@ -147,6 +149,12 @@ public class AirborneRadarScreen extends AbstractContainerScreen<AirborneRadarMe
         this.imageHeight = wh[1];
         super.init();
         relayout();
+        resetSearchButton = ddi(this.leftPos + 8, this.topPos + 16, 62, 14, "恢复搜索", btn -> {
+            rangeMeters = 8000.0;
+            format = Format.PPI;
+            selectedIndex = -1;
+            HudRadarScope.resetSearch(menu.getBlockPos());
+        });
 
         int by = this.railY + 8;
         int x = this.leftPos + 8;
@@ -315,7 +323,7 @@ public class AirborneRadarScreen extends AbstractContainerScreen<AirborneRadarMe
 
     private void relayout() {
         int pad = 8;
-        int titleH = 16;
+        int titleH = 30;
         int railH = 36;
         int innerX = this.leftPos + pad;
         int innerY = this.topPos + titleH + 2;
@@ -356,6 +364,10 @@ public class AirborneRadarScreen extends AbstractContainerScreen<AirborneRadarMe
         }
         hydrateFromCache();
         relayout();
+        if (resetSearchButton != null) {
+            resetSearchButton.setX(this.leftPos + 8);
+            resetSearchButton.setY(this.topPos + 16);
+        }
         layoutIffWidgets();
         pullIffFromBe();
         this.renderBackground(g);
@@ -369,6 +381,14 @@ public class AirborneRadarScreen extends AbstractContainerScreen<AirborneRadarMe
 
         g.drawString(this.font, "PLT  AIR RDR  " + mode.name() + "  HDG\u2191",
                 this.leftPos + 8, this.topPos + 4, RadarWorkstationUi.MIL_PHOS, false);
+        SensorFeedCache.AirborneFeed statusFeed = SensorFeedCache.getAirborne(menu.getBlockPos());
+        String radarStatus = AirborneContactView.status(statusFeed);
+        if (statusFeed != null && statusFeed.scan != null && statusFeed.scan.profileId != 0) {
+            double searchCap = com.yourname.radaraddon.radar.AirborneRadarProfile.fromId(statusFeed.scan.profileId).searchCap;
+            radarStatus += String.format(java.util.Locale.ROOT, "  射频搜索上限 %.0f km", searchCap / 1000.0);
+        }
+        g.drawString(this.font, this.font.plainSubstrByWidth(radarStatus, Math.max(60, this.imageWidth - 90)),
+                this.leftPos + 78, this.topPos + 19, RadarWorkstationUi.MIL_PHOS, false);
         if (iff != null) iff.draw(g, this.font, currentIffCode());
         drawCautionLamps(g);
         boolean antLive = antPage && powered && VS2ReflectionHelper.isVS2Present();
@@ -444,7 +464,7 @@ public class AirborneRadarScreen extends AbstractContainerScreen<AirborneRadarMe
         g.drawString(this.font, el, volElX, slewY, RadarWorkstationUi.MIL_MUTED, false);
         if (format != Format.PPI) {
             RadarGuiTheme.drawSectionLabel(g, this.font,
-                    format == Format.AZEL ? "B-SCOPE  AZ\u00B160  EL" : "ATTK  STT",
+                    format == Format.AZEL ? "AZ / EL" : "ATTK",
                     ppiX - 2, ppiY - 14, ppiSize + 4);
         }
         RadarGuiTheme.drawScopeWell(g, ppiX, ppiY, ppiSize);
@@ -487,7 +507,8 @@ public class AirborneRadarScreen extends AbstractContainerScreen<AirborneRadarMe
         double useRange = feed != null ? AirbornePpiGeom.rangeMeters(feed) : rangeMeters;
         double s = R / useRange;
         int[] xy = new int[2];
-        if (primaryLockedId != 0 && targetPos.lengthSqr() > 1 && targetDistance > 1) {
+        if (primaryLockedId != 0 && targetPos.lengthSqr() > 1 && targetDistance > 1
+                && !AirborneContactView.degraded(findTarget(primaryLockedId), feed)) {
             double ms = Math.max(40.0, targetVel.length() * 2.5 + 30.0);
             Vec3 lead = MissileGuidanceSystem.computeInterceptPoint(radarPos, ms, targetPos, targetVel);
             AirbornePpiGeom.toPixels(lead.x - radarPos.x, lead.z - radarPos.z, ownHdg, s, cx, cy, xy);
@@ -503,50 +524,60 @@ public class AirborneRadarScreen extends AbstractContainerScreen<AirborneRadarMe
     }
 
     private int[] ppiOrigin(SensorFeedCache.AirborneFeed feed) {
-        if (format == Format.PPI && AirbornePpiGeom.isAesa(feed)) {
-            AirbornePpiGeom.AesaFan fan = AirbornePpiGeom.aesaFan(ppiSize);
-            return new int[]{ppiX + fan.ox(), ppiY + fan.oy(), fan.fanR()};
-        }
-        return new int[]{ppiX + ppiSize / 2, ppiY + ppiSize / 2, Math.max(8, ppiSize / 2 - 2)};
+        int[] origin = GuiPpiBlit.airborneOrigin(ppiSize, feed);
+        return new int[]{ppiX + origin[0], ppiY + origin[1], origin[2]};
     }
 
     private void drawAzEl(GuiGraphics g) {
         int x0 = ppiX, y0 = ppiY, s = ppiSize;
         int cx = x0 + s / 2, cy = y0 + s / 2;
+        SensorFeedCache.AirborneFeed feed = SensorFeedCache.getAirborne(menu.getBlockPos());
+        int azHalf = AirbornePpiGeom.scanAzHalf(feed);
+        int elHalf = AirbornePpiGeom.scanElHalf(feed);
         g.fill(x0, y0, x0 + s, y0 + s, 0xFF040A08);
-        for (int az = -60; az <= 60; az += 15) {
-            int x = cx + az * (s / 2 - 8) / 60;
+        for (int az = -azHalf; az <= azHalf; az += 15) {
+            int x = cx + az * (s / 2 - 8) / azHalf;
             g.fill(x, y0 + 4, x + 1, y0 + s - 4, 0x553CFF6A);
             g.drawString(this.font, String.valueOf(az), x - 6, y0 + s - 12, RadarWorkstationUi.MIL_MUTED, false);
         }
-        for (int el = -30; el <= 30; el += 15) {
-            int y = cy - el * (s / 2 - 8) / 30;
+        for (int el = -elHalf; el <= elHalf; el += 15) {
+            int y = cy - el * (s / 2 - 8) / elHalf;
             g.fill(x0 + 4, y, x0 + s - 4, y + 1, 0x553CFF6A);
             g.drawString(this.font, String.valueOf(el), x0 + 4, y - 4, RadarWorkstationUi.MIL_MUTED, false);
         }
         Vec3 origin = lastReceivedRadarWorldPos.lengthSqr() > 0
                 ? lastReceivedRadarWorldPos : Vec3.atCenterOf(menu.getBlockPos());
         float ownHdg = AirbornePpiGeom.ownHeadingDeg(Minecraft.getInstance().level, menu.getBlockPos());
+        float centerAz = AirbornePpiGeom.scanAzCenter(feed, ownHdg);
+        float centerEl = AirbornePpiGeom.scanElCenter(feed);
         for (var t : targets) {
+            float confidenceAlpha = AirborneContactView.opacity(t, feed, System.currentTimeMillis());
+            if (confidenceAlpha <= 0.01f) continue;
+            Vec3 observed = AirborneContactView.position(t, feed);
+            if (observed == null) continue;
             if (mode == AirborneRadarBlockEntity.AirborneMode.STT
                     && primaryLockedId != 0 && t.shipId() != primaryLockedId) {
                 continue;
             }
-            double dx = t.pos().x - origin.x;
-            double dy = t.pos().y - origin.y;
-            double dz = t.pos().z - origin.z;
-            float az = HmdSymbology.wrap180(PpiFx.worldDirToPpiHeading(dx, dz) - ownHdg);
-            float el = (float) Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz)));
-            if (Math.abs(az) > 60 || Math.abs(el) > 30) continue;
-            int px = cx + (int) (az * (s / 2 - 8) / 60f);
-            int py = cy - (int) (el * (s / 2 - 8) / 30f);
+            double dx = observed.x - origin.x;
+            double dy = observed.y - origin.y;
+            double dz = observed.z - origin.z;
+            float az = HmdSymbology.wrap180(PpiFx.worldDirToPpiHeading(dx, dz) - centerAz);
+            float el = (float) Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz))) - centerEl;
+            if (Math.abs(az) > azHalf || Math.abs(el) > elHalf) continue;
+            int px = cx + (int) (az * (s / 2 - 8) / (float) azHalf);
+            int py = cy - (int) (el * (s / 2 - 8) / (float) elHalf);
             int mark = com.yourname.radaraddon.client.display.AirborneScopeMarks.kind(
                     t, primaryLockedId, lockedShipIds, false, candidates.contains(t.shipId()),
                     com.yourname.radaraddon.client.display.AirborneScopeMarks.eo(eoLockId, t));
             if (mark == com.yourname.radaraddon.client.display.AirborneScopeMarks.SKIP) continue;
             int col = mark == com.yourname.radaraddon.client.display.AirborneScopeMarks.FRIEND
                     ? RadarWorkstationUi.MIL_FRIEND : RadarWorkstationUi.MIL_PHOS;
+            if (AirborneContactView.degraded(t, feed)) col = RadarWorkstationUi.MIL_AMBER;
+            col = HmdSymbology.withAlpha(col, confidenceAlpha);
             com.yourname.radaraddon.client.display.AirborneScopeMarks.gui(g, px, py, mark, col);
+            String state = AirborneContactView.label(t, feed);
+            if (!state.isEmpty()) g.drawString(this.font, state, px + 8, py + 7, col, false);
             if (com.yourname.radaraddon.client.display.AirborneScopeMarks.inertialOn(missiles, t.shipId())) {
                 com.yourname.radaraddon.client.display.AirborneScopeMarks.guiIog(g, px, py, col);
             }
@@ -568,11 +599,11 @@ public class AirborneRadarScreen extends AbstractContainerScreen<AirborneRadarMe
                 double dx = m.pos().x - origin.x;
                 double dy = m.pos().y - origin.y;
                 double dz = m.pos().z - origin.z;
-                float az = HmdSymbology.wrap180(PpiFx.worldDirToPpiHeading(dx, dz) - ownHdg);
-                float el = (float) Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz)));
-                if (Math.abs(az) > 60 || Math.abs(el) > 30) continue;
-                int px = cx + (int) (az * (s / 2 - 8) / 60f);
-                int py = cy - (int) (el * (s / 2 - 8) / 30f);
+                float az = HmdSymbology.wrap180(PpiFx.worldDirToPpiHeading(dx, dz) - centerAz);
+                float el = (float) Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz))) - centerEl;
+                if (Math.abs(az) > azHalf || Math.abs(el) > elHalf) continue;
+                int px = cx + (int) (az * (s / 2 - 8) / (float) azHalf);
+                int py = cy - (int) (el * (s / 2 - 8) / (float) elHalf);
                 int col = m.friendly() ? RadarWorkstationUi.MIL_FRIEND : RadarWorkstationUi.MIL_WARN;
                 com.yourname.radaraddon.client.display.AirborneScopeMarks.guiTriangle(g, px, py, m.vel().x, -m.vel().y, col);
                 if (!m.guided() || m.aim() == null) continue;
@@ -580,11 +611,11 @@ public class AirborneRadarScreen extends AbstractContainerScreen<AirborneRadarMe
                 double ady = m.aim().y - origin.y;
                 double adz = m.aim().z - origin.z;
                 float aaz = net.minecraft.util.Mth.clamp(
-                        HmdSymbology.wrap180(PpiFx.worldDirToPpiHeading(adx, adz) - ownHdg), -60f, 60f);
+                        HmdSymbology.wrap180(PpiFx.worldDirToPpiHeading(adx, adz) - centerAz), -(float) azHalf, (float) azHalf);
                 float ael = net.minecraft.util.Mth.clamp(
-                        (float) Math.toDegrees(Math.atan2(ady, Math.hypot(adx, adz))), -30f, 30f);
-                int ax = cx + (int) (aaz * (s / 2 - 8) / 60f);
-                int ay = cy - (int) (ael * (s / 2 - 8) / 30f);
+                        (float) Math.toDegrees(Math.atan2(ady, Math.hypot(adx, adz))) - centerEl, -(float) elHalf, (float) elHalf);
+                int ax = cx + (int) (aaz * (s / 2 - 8) / (float) azHalf);
+                int ay = cy - (int) (ael * (s / 2 - 8) / (float) elHalf);
                 if (m.seekerActive()) HmdSymbology.line(g, px, py, ax, ay, col);
                 else HmdSymbology.dashedLine(g, px, py, ax, ay, col);
             }
@@ -715,10 +746,12 @@ public class AirborneRadarScreen extends AbstractContainerScreen<AirborneRadarMe
                 int vc = (int) Math.round(AirborneHmdHud.closingMs(origin, ov, info.pos(), info.vel()));
                 String iff = info.iffFriend() ? "FND" : "UNK";
                 boolean eo = com.yourname.radaraddon.client.display.AirborneScopeMarks.eo(eoLockId, info);
-                String st = lock ? "LCK" : (eo ? "EO" : (info.jammed() ? "JAM" : "CUE"));
+                String observationState = AirborneContactView.label(info, SensorFeedCache.getAirborne(menu.getBlockPos()));
+                String st = !observationState.isEmpty() ? observationState : (lock ? "LCK" : (eo ? "EO" : "CUE"));
                 text = String.format("%d %+04.0f %+03.0f %.1f %+d %.0f %s %s",
                         idx + 1, az, el, info.distance() / 1000.0, vc, info.pos().y - sea, iff, st);
-                if (info.iffFriend()) color = RadarWorkstationUi.MIL_FRIEND;
+                if (!observationState.isEmpty()) color = RadarWorkstationUi.MIL_AMBER;
+                else if (info.iffFriend()) color = RadarWorkstationUi.MIL_FRIEND;
                 else if (lock) color = RadarWorkstationUi.MIL_PHOS;
                 else if (info.jammed()) color = RadarWorkstationUi.MIL_MUTED;
                 else color = RadarWorkstationUi.MIL_AMBER;
@@ -904,17 +937,25 @@ public class AirborneRadarScreen extends AbstractContainerScreen<AirborneRadarMe
             if (feed != null) feed.displayRange = rangeMeters;
             double useRange = feed != null ? AirbornePpiGeom.rangeMeters(feed) : rangeMeters;
             float ownHdg = AirbornePpiGeom.ownHeadingDeg(Minecraft.getInstance().level, menu.getBlockPos());
-            int[] ori = ppiOrigin(feed);
-            int cx = ori[0];
-            int cy = ori[1];
-            if (format == Format.ATTK) cy = ppiY + 40 + (ppiSize - 44) / 2;
-            int R = format == Format.ATTK ? (ppiSize - 44) / 2 - 2 : ori[2];
+            int plotSize = format == Format.ATTK ? ppiSize - 44 : ppiSize;
+            int plotY = format == Format.ATTK ? ppiY + 40 : ppiY;
+            if (mx > ppiX + plotSize || my < plotY || my > plotY + plotSize) return true;
+            int[] ori = GuiPpiBlit.airborneOrigin(plotSize, feed);
+            int cx = ppiX + ori[0];
+            int cy = plotY + ori[1];
+            int R = ori[2];
             double s = R / useRange;
             int[] xy = new int[2];
             long bestId = 0;
             double bestDist = Double.MAX_VALUE;
             for (var t : targets) {
-                AirbornePpiGeom.toPixels(t.pos().x - radarPos.x, t.pos().z - radarPos.z, ownHdg, s, cx, cy, xy);
+                if (!AirborneContactView.selectable(t, feed)) continue;
+                Vec3 observed = AirborneContactView.position(t, feed);
+                if (observed == null) continue;
+                double relX = observed.x - radarPos.x, relZ = observed.z - radarPos.z;
+                if (!AirbornePpiGeom.inPpiView(feed, t.shipId(), relX, relZ, ownHdg)) continue;
+                AirbornePpiGeom.toPixels(relX, relZ, ownHdg, s, cx, cy, xy);
+                if (xy[0] < ppiX || xy[0] >= ppiX + plotSize || xy[1] < plotY || xy[1] >= plotY + plotSize) continue;
                 if ((xy[0] - cx) * (xy[0] - cx) + (xy[1] - cy) * (xy[1] - cy) > R * R) continue;
                 double d = Math.hypot(mx - xy[0], my - xy[1]);
                 if (d < bestDist && d <= 14.0) {
@@ -957,6 +998,7 @@ public class AirborneRadarScreen extends AbstractContainerScreen<AirborneRadarMe
                     iffFlashUntil = System.currentTimeMillis() + 600;
                     return true;
                 }
+                if (!AirborneContactView.selectable(info, SensorFeedCache.getAirborne(menu.getBlockPos()))) return true;
                 RadarAddonNetwork.INSTANCE.sendToServer(new LockAirborneTargetPacket(menu.getBlockPos(), sid));
                 return true;
             }

@@ -205,7 +205,7 @@ public final class SensorDisplayClientInteract {
             case SONAR -> handleSonarClick(event, sonarSrc != null ? sonarSrc : source, u, v);
             case AIRBORNE -> {
                 BlockPos air = resolveAirborneSource(master, mc.level);
-                yield handleAirborneClick(event, air != null ? air : source, u, v);
+                yield handleAirborneClick(event, master, air != null ? air : source, u, v);
             }
             case TRACKING -> false;
             case PERISCOPE, THREAT -> false;
@@ -665,11 +665,16 @@ public final class SensorDisplayClientInteract {
     }
 
     private static boolean handleAirborneClick(PlayerInteractEvent.RightClickBlock event,
-                                               BlockPos source, float u, float v) {
+                                               SensorDisplayBlockEntity master, BlockPos source, float u, float v) {
         SensorFeedCache.AirborneFeed feed = SensorFeedCache.getAirborne(source);
         if (feed == null || !feed.powered) return false;
 
-        Long shipId = findAirborneTarget(feed, u, v);
+        Minecraft mc = Minecraft.getInstance();
+        int canvasSize = DisplayTexturePool.sizeForAssembly(Math.max(1, master.getWidth()), Math.max(1, master.getHeight()));
+        double distSq = mc.gameRenderer.getMainCamera().getPosition()
+                .distanceToSqr(SensorDisplayRenderer.blockWorldCenter(mc.level, master.getBlockPos()));
+        canvasSize = PpiDetail.fromDistSq(distSq).clampTexSize(canvasSize);
+        Long shipId = findAirborneTarget(feed, u, v, canvasSize);
         if (shipId == null) return false;
 
         RadarAddonNetwork.sendToServer(new LockAirborneTargetPacket(source, shipId));
@@ -740,7 +745,7 @@ public final class SensorDisplayClientInteract {
     }
 
     @Nullable
-    private static Long findAirborneTarget(SensorFeedCache.AirborneFeed feed, float u, float v) {
+    private static Long findAirborneTarget(SensorFeedCache.AirborneFeed feed, float u, float v, int canvasSize) {
         Long best = null;
         double bestD = BLIP_HIT_UV;
         Minecraft mc = Minecraft.getInstance();
@@ -748,10 +753,14 @@ public final class SensorDisplayClientInteract {
         double range = AirbornePpiGeom.rangeMeters(feed);
 
         for (AirborneRadarTarget t : feed.targets) {
-            double relX = t.pos().x - feed.radarPos.x;
-            double relZ = t.pos().z - feed.radarPos.z;
-            if (Math.hypot(relX, relZ) > range) continue;
-            float[] uv = AirbornePpiGeom.toUv(relX, relZ, ownHdg, range);
+            if (!AirborneContactView.selectable(t, feed)) continue;
+            var observed = AirborneContactView.position(t, feed);
+            if (observed == null) continue;
+            double relX = observed.x - feed.radarPos.x;
+            double relZ = observed.z - feed.radarPos.z;
+            if (!AirbornePpiGeom.inPpiView(feed, t.shipId(), relX, relZ, ownHdg)) continue;
+            float[] uv = AirbornePpiGeom.ppiUv(relX, relZ, ownHdg, range, canvasSize, feed.aesa);
+            if (uv[0] < 0f || uv[0] > 1f || uv[1] < 0f || uv[1] > 1f) continue;
             double d = Math.hypot(uv[0] - u, uv[1] - v);
             if (d < bestD) {
                 bestD = d;

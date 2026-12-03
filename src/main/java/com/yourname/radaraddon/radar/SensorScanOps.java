@@ -130,10 +130,18 @@ public final class SensorScanOps {
             q.focusId = be.getRadarLockedShipIds().get(0);
         }
         fillJamFields(q, sl, ctx.ownShipId, origin, true, true);
+        q.trace = AirborneRadarDiagnostics.beginQuery(be, sl);
         RadarFrame raw = SensorCore.query(q);
         com.yourname.radaraddon.campaign.CampaignIntel.observe(sl, origin, ctx.ownShipId, raw);
         // AIR-GND-1: campaign map intel above still sees ground units; the air picture / track file / HUD do not.
-        if (airOnly) raw = AirTargetCheck.airOnly(sl, raw);
+        if (airOnly) {
+            boolean tracedSpan = q.trace != null && raw.spanOf(q.trace.targetId) != null;
+            raw = AirTargetCheck.airOnly(sl, raw);
+            if (tracedSpan && raw.spanOf(q.trace.targetId) == null) {
+                q.trace.typeFiltered = true;
+                q.trace.stage = "typeFilter";
+            }
+        }
         RadarFrame shown = be.sensorField().merge(raw, sl.getGameTime()); // C10-4 game ticks, not wall clock.
         be.setLastSensorFrame(shown);
         for (var p : raw.illuminates) SensorIlluminateIndex.publish(sl, p);
@@ -301,8 +309,10 @@ public final class SensorScanOps {
         for (RadarSpan s : frame.spans) {
             if (!s.friend && !s.pdPass && s.pd < 0.28f) continue;
             Vec3 p = new Vec3(s.cx, s.cy, s.cz);
+            float quality = s.friend ? 1f : AirborneTrackQuality.clamp(s.pd);
+            int state = observationState(s.friend, jammed, quality);
             out.add(new AirborneRadarTarget(s.shipId, p, new Vec3(s.vx, s.vy, s.vz),
-                    origin.distanceTo(p), jammed, s.friend));
+                    origin.distanceTo(p), jammed, s.friend, 0, quality, state));
         }
         return out;
     }
@@ -331,10 +341,18 @@ public final class SensorScanOps {
             if (com.yourname.radaraddon.sensor.AirframeGraph.contains(own, s.shipId)) continue;
             Vec3 p = new Vec3(s.cx, s.cy, s.cz);
             boolean jammed = airJam || JammingRegistry.isJamming(sl, s.shipId, origin, jamRange);
+            float quality = s.friend ? 1f : AirborneTrackQuality.clamp(s.pd);
+            int state = observationState(s.friend, jammed, quality);
             out.add(new AirborneRadarTarget(s.shipId, p, new Vec3(s.vx, s.vy, s.vz),
-                    origin.distanceTo(p), jammed, s.friend));
+                    origin.distanceTo(p), jammed, s.friend, 0, quality, state));
         }
         return out;
+    }
+
+    private static int observationState(boolean friend, boolean jammed, float quality) {
+        if (friend) return AirborneTrackQuality.LIVE;
+        if (jammed) return AirborneTrackQuality.COAST;
+        return quality >= AirborneTrackQuality.RELIABLE_MIN ? AirborneTrackQuality.LIVE : AirborneTrackQuality.WEAK;
     }
 
     public static RadarQuery queryFrom(ScanContext ctx, ServerLevel sl, RadarQueryMode mode) {

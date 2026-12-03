@@ -4,6 +4,7 @@ import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.block.AesaArrayBlock;
 import com.yourname.radaraddon.radar.AntennaBindOps;
 import com.yourname.radaraddon.radar.AntennaIndex;
+import com.yourname.radaraddon.radar.AirborneRadarProfile;
 import com.yourname.radaraddon.radar.ScanContext;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import com.yourname.radaraddon.vs2.VsShipCache;
@@ -62,6 +63,9 @@ public class AesaArrayBlockEntity extends BlockEntity implements GeoBlockEntity 
 
     /** Fixed installations can withdraw a folded or disabled antenna from the directory. */
     public boolean isAntennaAvailable() { return true; }
+
+    /** The actual installed front-facing radar fit; subclasses supply their own capability profile. */
+    public AirborneRadarProfile radarProfile() { return AirborneRadarProfile.AESA; }
 
     public static void tick(Level level, BlockPos pos, BlockState state, AesaArrayBlockEntity be) {
         if (level.isClientSide) {

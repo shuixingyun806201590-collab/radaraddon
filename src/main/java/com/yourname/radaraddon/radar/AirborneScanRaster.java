@@ -66,22 +66,35 @@ public final class AirborneScanRaster {
 
     /** 一条 bar 的 tick 数：方位宽度比例，取 {@link #DWELL_TICKS} 的整数倍，整帧不快于 {@link #MIN_FRAME_TICKS}。 */
     public static int barTicks(float azHalf, int bars) {
+        return barTicks(azHalf, bars, DWELL_TICKS);
+    }
+
+    public static int barTicks(float azHalf, int bars, int dwellTicks) {
+        int dwell = Math.max(1, dwellTicks);
         int b = Math.max(1, bars);
         double raw = FRAME_TICKS_FULL * (clampAzHalf(azHalf) / FULL_AZ_HALF) / FULL_BARS;
-        int bt = (int) Math.ceil(raw / DWELL_TICKS - 1e-6) * DWELL_TICKS;
-        bt = Math.max(DWELL_TICKS, bt);
-        int minBar = (int) Math.ceil(MIN_FRAME_TICKS / (double) (b * DWELL_TICKS) - 1e-6) * DWELL_TICKS;
+        int bt = (int) Math.ceil(raw / dwell - 1e-6) * dwell;
+        bt = Math.max(dwell, bt);
+        int minBar = (int) Math.ceil(MIN_FRAME_TICKS / ((double) b * dwell) - 1e-6) * dwell;
         return Math.max(bt, minBar);
     }
 
     public static int frameTicks(float azHalf, float elHalf) {
+        return frameTicks(azHalf, elHalf, DWELL_TICKS);
+    }
+
+    public static int frameTicks(float azHalf, float elHalf, int dwellTicks) {
         int b = bars(elHalf);
-        return barTicks(azHalf, b) * b;
+        return barTicks(azHalf, b, dwellTicks) * b;
     }
 
     /** 这一 tick 是驻留起点（每 {@link #DWELL_TICKS} 一次）。 */
     public static boolean dwellStart(long tick) {
-        return Math.floorMod(tick, (long) DWELL_TICKS) == 0;
+        return dwellStart(tick, DWELL_TICKS);
+    }
+
+    public static boolean dwellStart(long tick, int dwellTicks) {
+        return Math.floorMod(tick, (long) Math.max(1, dwellTicks)) == 0;
     }
 
     /**
@@ -89,17 +102,22 @@ public final class AirborneScanRaster {
      * [0]=方位中心 [1]=方位半宽 [2]=俯仰中心 [3]=俯仰半宽 [4]=bar 序号 [5]=bar 数 [6]=一帧 tick [7]=波束当前方位。
      */
     public static float[] dwell(long tick, float azHalf, float elHalf) {
+        return dwell(tick, azHalf, elHalf, DWELL_TICKS);
+    }
+
+    public static float[] dwell(long tick, float azHalf, float elHalf, int dwellTicks) {
+        int dwell = Math.max(1, dwellTicks);
         float az = clampAzHalf(azHalf);
         float el = clampElHalf(elHalf);
         int b = bars(el);
-        int bt = barTicks(az, b);
+        int bt = barTicks(az, b, dwell);
         int frame = bt * b;
         int phase = (int) Math.floorMod(tick, (long) frame);
         int bar = phase / bt;
         int inBar = phase % bt;
-        int slot = inBar / DWELL_TICKS;
-        float s0 = slot * DWELL_TICKS / (float) bt;
-        float s1 = Math.min(1f, (slot + 1) * DWELL_TICKS / (float) bt);
+        int slot = inBar / dwell;
+        float s0 = slot * dwell / (float) bt;
+        float s1 = Math.min(1f, (slot + 1) * dwell / (float) bt);
         float sNow = Math.min(1f, (inBar + 0.5f) / bt);
         boolean rev = (bar & 1) == 1;
         float a0 = (-1f + 2f * s0) * az;
@@ -118,10 +136,14 @@ public final class AirborneScanRaster {
 
     /** 连续时刻 t（tick，可带小数）波束中心相对扫描中心的 {方位, 俯仰, bar}。只给画扫描线用。 */
     public static float[] beamAt(double t, float azHalf, float elHalf) {
+        return beamAt(t, azHalf, elHalf, DWELL_TICKS);
+    }
+
+    public static float[] beamAt(double t, float azHalf, float elHalf, int dwellTicks) {
         float az = clampAzHalf(azHalf);
         float el = clampElHalf(elHalf);
         int b = bars(el);
-        int bt = barTicks(az, b);
+        int bt = barTicks(az, b, dwellTicks);
         int frame = bt * b;
         double phase = t - Math.floor(t / frame) * frame;
         int bar = Math.min(b - 1, (int) (phase / bt));

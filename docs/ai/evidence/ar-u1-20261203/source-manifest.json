@@ -1,0 +1,688 @@
+{
+  "schema": 1,
+  "repository": "shuixingyun806201590-collab/radaraddon",
+  "source_commit": "ac36b9ad8b615510cab418c6cdea260274b21673",
+  "source_tree": "83acb36b83e60bd370da26755e4f4cc03ef27647",
+  "parent_commit": "79cd1308a57e32e3a4251cf77337ae743fbe3d4e",
+  "branch": "feat/airborne-reliability-sapfir23-20261203",
+  "pull_request": "https://github.com/shuixingyun806201590-collab/radaraddon/pull/18",
+  "note": "Hashes describe the fixed source commit before documentation-only evidence updates. Offline tests are not a full Forge build or game-runtime validation.",
+  "remote_verification": {
+    "reviewer": "radar_ui_guidance_review",
+    "matched_files": 95,
+    "mismatches": 0,
+    "read_errors": 0,
+    "compare_extra_files": 0,
+    "compare_missing_files": 0,
+    "compare_deleted_files": 0,
+    "preserved_art_tree": "81de1773614d74517e5d6b3fa95cd4b4cc4471b3",
+    "preserved_gitignore": true
+  },
+  "files": [
+    {
+      "path": "AGENTS_HANDOFF.md",
+      "sha": "3a57c3c04005ded795a241582c9001e9a5a35fef",
+      "bytes": 10237,
+      "binary": false,
+      "sha256": "e926bff2d465b385c22addc33c2b423dd993d67117455a298446ad41521e41cd"
+    },
+    {
+      "path": "build.gradle",
+      "sha": "b42c5a4448e1d8f5bb99e23f2873c36de412b1ba",
+      "bytes": 15841,
+      "binary": false,
+      "sha256": "9ad811c3cbb1a1dbf9c99337af4e576cbbf3c5cdb8880fe01a8cf7284fe114e8"
+    },
+    {
+      "path": "docs/ai/evidence/ar-u1-20261203/offline-tests.txt",
+      "sha": "657086ffb20088f71e55042b7ebef13d1d20f9a9",
+      "bytes": 6207,
+      "binary": false,
+      "sha256": "f4ee0d16bbfc937b04b9f3ce701f684b753d0a27b60a318abd3910eb02d406ba"
+    },
+    {
+      "path": "docs/ai/tasks/ar-u1.md",
+      "sha": "961653509acc5704fae5e9708dfeb592b10b043b",
+      "bytes": 13466,
+      "binary": false,
+      "sha256": "df3d57f5950b9614b2a58c4d3b21aef97d78c11d5c7d6c392ef43eab2cced176"
+    },
+    {
+      "path": "gradle/n001-assets.gradle",
+      "sha": "49fe154a9745ebc3479953a3b17260c837476ffe",
+      "bytes": 3137,
+      "binary": false,
+      "sha256": "5e89443c7f66631d4f090c1a0d059058c84cddd9e759f6a02f66c6a13102599e"
+    },
+    {
+      "path": "gradle/sapfir23-assets.gradle",
+      "sha": "0740a281f3de089c4f5816cda00369e3ae0cea03",
+      "bytes": 3243,
+      "binary": false,
+      "sha256": "3e56771210bcc2a9295c2ebe60623220755246fe722357ea9eed7dde1d0bab12"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/RadarAddonClientEvents.java",
+      "sha": "da11543e41b84fe1ba7cfb215cce9296f637f83f",
+      "bytes": 1599,
+      "binary": false,
+      "sha256": "4df2480ac567ecd533bcf96e748ddea84c36c0f9b7a90cbc15c06e1b53764c26"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/RadarAddonCreativeTabs.java",
+      "sha": "0f86221cf9d26d1278b88e5e5a67b2f518bc7c60",
+      "bytes": 18678,
+      "binary": false,
+      "sha256": "f8e8f45ceb5dc039f1ca14dee45c726fa1b26719767af8c6e0fc7759f6432887"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/RadarAddonMod.java",
+      "sha": "1166ac03cdda8d06265b8191b5d3f40ad2ba1c3a",
+      "bytes": 188326,
+      "binary": false,
+      "sha256": "c1f97b64df40f93f47de04f185c561c2bbc45b0b5bb0881ae1df478b9f964afe"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/block/N001Block.java",
+      "sha": "d63472f7831efaa4a326c68c3daab6bd4b457a60",
+      "bytes": 3277,
+      "binary": false,
+      "sha256": "8662e3b6bfdcf7407fbb7bb0d8c58c0d1594f00b38d3aeff2d1a4f76366ea554"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/block/Sapfir23Block.java",
+      "sha": "9daa042c2bbbee2371d056e872fe11bb94b5e50c",
+      "bytes": 3385,
+      "binary": false,
+      "sha256": "1bea3690676f3338a7d81e9ae507c120e4d232bc678df8d80be354d50479b09b"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/block/entity/AesaArrayBlockEntity.java",
+      "sha": "26d5d2c027c5041c64cf328d4d80cc1ed3ae3ef9",
+      "bytes": 14406,
+      "binary": false,
+      "sha256": "2ed0b1226adeb5889235361932b04e360f6d5d9195c6443ae0e8d05d788d0c13"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/block/entity/AirborneRadarBlockEntity.java",
+      "sha": "6496f8a3bff2bd3499535d9d2081a881f0e6bc2e",
+      "bytes": 126231,
+      "binary": false,
+      "sha256": "a08f0e67ed931857d6e8dc5dec738a6863e2bb8f729a3f3a21cf595986be1874"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/block/entity/AirborneRadarTarget.java",
+      "sha": "ab129e9565c215131dfafee47adf7b5db1f9da59",
+      "bytes": 2939,
+      "binary": false,
+      "sha256": "48d21bd7faaffa465daaaba71bba7650af8875d6f441f111f483806b45ab8b72"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/block/entity/N001BlockEntity.java",
+      "sha": "eef99295e66cd70ab3211194dcaf0912ffff3d3e",
+      "bytes": 974,
+      "binary": false,
+      "sha256": "15ab8f2bd877ee91c9b01f374e4b1f613d6cb785f69a03ba41566bb88f464edc"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/block/entity/Sapfir23BlockEntity.java",
+      "sha": "746f5b4bd9ff324034a802b7ec43a217b80452bd",
+      "bytes": 997,
+      "binary": false,
+      "sha256": "8142d01fd97b69fa30e05c34c19d88e80d689a935306f6a762b15b28cfc1ff0a"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/N001ItemClient.java",
+      "sha": "bd1af4c655ba02f688ebec16b04b9217a21056c6",
+      "bytes": 542,
+      "binary": false,
+      "sha256": "86507adf3d11159c11913ae77d923d752fe8d0b532b2c0349521a3271e424d8d"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/N001ItemRenderer.java",
+      "sha": "ae7e2081bcc69b8279b82f7ecb6a27b7858c9f5b",
+      "bytes": 971,
+      "binary": false,
+      "sha256": "b864382a021dd0bff1a536838c4b4b3877d05b1e3f78759efe9963f1cdd2c257"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/N001Model.java",
+      "sha": "05a01d3c777b6b1e13d9a8079705ff4d904d84d6",
+      "bytes": 2432,
+      "binary": false,
+      "sha256": "28d10c5e88af1f24ae26ff91e432eec03ec398ff1f12980520a6d9860232a363"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/N001Renderer.java",
+      "sha": "5fc68b8a56c1cbc0839e21bffe1b8037b70944a0",
+      "bytes": 1419,
+      "binary": false,
+      "sha256": "0882ee42f9367138fe50423ea381967a6ca74335a4dbc2d5d30d34e63878250a"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/Sapfir23ItemClient.java",
+      "sha": "a70da32b33c1524831b97388fe10463ce82223d4",
+      "bytes": 554,
+      "binary": false,
+      "sha256": "4030b609ca453c03eaeeff5a4edee24898aaaac1b30564c918c158410df01849"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/Sapfir23ItemRenderer.java",
+      "sha": "3dc0fe234286d96e12c9fa121c955ee8f3a96eee",
+      "bytes": 983,
+      "binary": false,
+      "sha256": "23c1332f748220e29c001d4fe1eba744c0120bfa7f4fbcc409084a9cbff699a0"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/Sapfir23Model.java",
+      "sha": "cb02b14ae2e2d37429d4df62264a8bdb286132b1",
+      "bytes": 2471,
+      "binary": false,
+      "sha256": "3da2b6a77f17638e13984c7510fe07dcc9e39f706036cc77ce895ac0ec128754"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/Sapfir23Renderer.java",
+      "sha": "a63561855b8c05a31815a49274c91f7ab83109f7",
+      "bytes": 1451,
+      "binary": false,
+      "sha256": "b62c0e5d00aa11f9a6bccef933b6e153192bf56d11f4e2f965aa6551c7131f5f"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/display/AirborneContactCommands.java",
+      "sha": "80a44573d63d0cc0782a930f813e8f98f129508c",
+      "bytes": 2304,
+      "binary": false,
+      "sha256": "7c3cb7a37d7235a4a1fb5b42d6deef6ada7400c659a20f30d51b2e2e46479e2b"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/display/AirborneContactStyle.java",
+      "sha": "abad94f36a8636ef9c356a338a82430d81466eee",
+      "bytes": 3984,
+      "binary": false,
+      "sha256": "621a4e80d12a678d7fac24fbfc6b31913432d5806b1757706621e566e96412ad"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/display/AirborneContactView.java",
+      "sha": "ab2c9f89458c70336090f1ee4dcf136a0d19dc9c",
+      "bytes": 4321,
+      "binary": false,
+      "sha256": "d2a5b711846b696ee03cfb3995a60f3ea5e741ae84e4d4b546a38d2dbe638869"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/display/AirbornePpiGeom.java",
+      "sha": "aed121bff275d914f7797addb8611f3befd87a27",
+      "bytes": 9201,
+      "binary": false,
+      "sha256": "cc720ee2b5a7c28540d0a48739e2f91b25141f4edcbfcbf96606d3bc9d51b5d1"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/display/AirbornePpiPainter.java",
+      "sha": "c38ba8c142e93d27050a8fe2ecd8826588883384",
+      "bytes": 33965,
+      "binary": false,
+      "sha256": "dcd599fb6032dfc3491e9520095aa78d517dd04e64268036e8a650523c6dfc13"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/display/AirborneScopeMarks.java",
+      "sha": "2fc69897e4d4a819708509b400cd7f91af090738",
+      "bytes": 9531,
+      "binary": false,
+      "sha256": "440d810a778fb3f082eddbd68e6f9582690cc1efe56308d51e3a2daa14075eb2"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/display/GuiPpiBlit.java",
+      "sha": "a7734f237c641130afc81856d5b026dd708274ac",
+      "bytes": 3882,
+      "binary": false,
+      "sha256": "e97e04fdcc5f630e9d444b78e4cf8854133b80db00bdae6193d1a007c35d3aba"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/display/SensorDisplayClientInteract.java",
+      "sha": "dda285f9b15d4eb415660d99eee1a598ab1e6eab",
+      "bytes": 39457,
+      "binary": false,
+      "sha256": "d4067f4d8cc49a7c40b186d4223b1d260bb51a253e50d1e0d7ebe3b5d0d8bb8a"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/display/SensorFeedCache.java",
+      "sha": "75a04108fd7fd3e8312682b75d2bd65d3b5af953",
+      "bytes": 31429,
+      "binary": false,
+      "sha256": "70ee1ce0503f17b4aade3f11b6d9c6f089fb3720b15545825c9c789395c7077a"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/hmd/AirborneHmdHud.java",
+      "sha": "016bca678786631c16cbc0441a116a786ea23f04",
+      "bytes": 57183,
+      "binary": false,
+      "sha256": "3c9f59f665e513a564371a5f51fb1811a1eae650e83fed9f951898439906b5f3"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/hmd/HudRadarScope.java",
+      "sha": "270901a7c1a1ec4b8ab74be88fbfb9f1ef86d09e",
+      "bytes": 83882,
+      "binary": false,
+      "sha256": "a7f6296ffc5a9e75fb80d65db83a6f4d1ed954982398a678cfb81075b1fba950"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/screen/AirborneRadarScreen.java",
+      "sha": "851061eb418f4dd4e127318158a930270133c310",
+      "bytes": 56807,
+      "binary": false,
+      "sha256": "0c34ebda3b6ccae15c3a6e45751d978de0139daae27cb0eefe6681ccb51b3426"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ctab/CreativeSubTabRules.java",
+      "sha": "05664fe13ece6e27885042c9baef5094a3479d50",
+      "bytes": 16062,
+      "binary": false,
+      "sha256": "4f127b1390803ba09708ae307a91d06a37e80f13ee7aca7bc165e39a0375d4be"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/item/N001BlockItem.java",
+      "sha": "16a27122c3d6c735d73e5e50ac1dea425aecdc2e",
+      "bytes": 598,
+      "binary": false,
+      "sha256": "89a30e8e3475857cc82d4644aeb305decde1950f889cd8570316f099ad28021c"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/item/Sapfir23BlockItem.java",
+      "sha": "cf7c1bf794b606cef8bb253099ef1209b74396e1",
+      "bytes": 614,
+      "binary": false,
+      "sha256": "86d03cea52a5154a1fca094d5a48dbbe27c34346e6a763d38ef0168bfa59eba3"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/network/AirborneFcrDataPacket.java",
+      "sha": "32499c07296a706b1eee425a729a41849d27d903",
+      "bytes": 9596,
+      "binary": false,
+      "sha256": "434cd714f0cca7144d2396789f1428cc6cb553e9b14a7c5317257e68d9a699c2"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/network/AirborneRadarDataPacket.java",
+      "sha": "98395803ff3c886bd84cd08f7567304fb3b7e03a",
+      "bytes": 39590,
+      "binary": false,
+      "sha256": "739586f98df003be076c004d4f5fd6250b41155d43d5ea8f24fbc6c7b4514ab1"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/network/AirborneScanWire.java",
+      "sha": "6ffa71e399c91d15be3f25a8563820b4dd1fe42d",
+      "bytes": 7360,
+      "binary": false,
+      "sha256": "f378cba96f54604be05defa8dc6a0b19a90a4b0ea618b5f9413b73f9693a1b3b"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/network/RadarAddonNetwork.java",
+      "sha": "96301fa560f8ee01fcafcc2b009dc68c037a296c",
+      "bytes": 48441,
+      "binary": false,
+      "sha256": "f9dafb9e90fb63b4ecf5d8c87028aa86f9c2beb8dc70ec9279a40a7a65185bd4"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/network/SetAirborneModePacket.java",
+      "sha": "5713f13956a81955dfdb0894d57349c4281906fa",
+      "bytes": 8759,
+      "binary": false,
+      "sha256": "75a5bc736ac0cb30b3f3ed79dd271beda191af55b1eb7c02b8d71c67111cd2fb"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/radar/AirborneRadarDiagnosticCommands.java",
+      "sha": "183828d81c014148d8ea5ae84051281893316768",
+      "bytes": 2057,
+      "binary": false,
+      "sha256": "62d68a21c751a289d4754211dba0c1dec4130c47ee3aee370d6384f5a427317a"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/radar/AirborneRadarDiagnostics.java",
+      "sha": "9cbac419bdf86008f0ef37dfdefd817de41153d5",
+      "bytes": 8754,
+      "binary": false,
+      "sha256": "d52d33c2e9a610a28fdb15bf988708f11bfb28fd5f9105c17de8e4bfb342d7b6"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/radar/AirborneRadarProfile.java",
+      "sha": "be83369ba9cebbac33b9068d74957125a87e57ca",
+      "bytes": 2672,
+      "binary": false,
+      "sha256": "605e38b89023e6f1c483e0c2396ca445c0483e004aa24579018c7535c58884e8"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/radar/AirborneScanRaster.java",
+      "sha": "335e6d6731460f4337a60e4605c27d5c7783c85e",
+      "bytes": 8526,
+      "binary": false,
+      "sha256": "29a37dae944c8c8e15de867e68e2fb249e33cee15786d59a0deab6f36fa135a6"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/radar/AirborneScanSchedule.java",
+      "sha": "9b702f9f045b6086c77f5323f8893b06e29ed19a",
+      "bytes": 1297,
+      "binary": false,
+      "sha256": "dcd461fccfa9035d36b8c7351f6c57c4d141188712b6580c14a99f0b2d87a56a"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/radar/AirborneTrackFile.java",
+      "sha": "028a94f72283573ac488f4a523322f0a7fee05aa",
+      "bytes": 8414,
+      "binary": false,
+      "sha256": "31af07eb98460617aca0f13c2cc2832998e9786041edc0244873b02d2d216bc9"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/radar/AirborneTrackQuality.java",
+      "sha": "3dfbfc2f6077915b5e4f5091775c5b74a918d019",
+      "bytes": 4085,
+      "binary": false,
+      "sha256": "da63d9c1aa37c7357d9fb536e23cee5c898519bea25b2a180fa3934063e6150d"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/radar/AirborneTrackSlot.java",
+      "sha": "c6f08955ca8d21f40534468216253451c0c88f86",
+      "bytes": 2027,
+      "binary": false,
+      "sha256": "0461ae79545f298e78e36df2d121ff385cd67dd8c6f46404ad4f41800dc3ef6c"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/radar/ScanContext.java",
+      "sha": "f66fad3ba0afb0ae2b2649ca7b37fbf77fb616dd",
+      "bytes": 29308,
+      "binary": false,
+      "sha256": "b77c470d9888ba8a900623e134aebf8a841baec1b8d3fed1dda20ecade2a9b45"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/radar/SensorScanOps.java",
+      "sha": "cd8c1e1ad03bac836b133cc7dec6dd71258c1fa9",
+      "bytes": 23557,
+      "binary": false,
+      "sha256": "7801d429c942519c1005498839c51442b18802c282a79b25db52deed55dc2ef4"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/sensor/RadarDetectionTrace.java",
+      "sha": "a3f97e9e3952a439badab207d07089544d7aef7b",
+      "bytes": 1982,
+      "binary": false,
+      "sha256": "6abc173dea898abc2ddb2df21257f0954042bbc8751de7c0ef6461ddb7e01095"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/sensor/RadarKernelWork.java",
+      "sha": "a9c003d6b27b26032875b687d7b9a53ca29a57ce",
+      "bytes": 34724,
+      "binary": false,
+      "sha256": "26c4f235ae646d4b2875d6c6d82b996d723de0fa0573ce8d81079de508081f8b"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/sensor/RadarQuery.java",
+      "sha": "87c05de0fa558eeed7d2ab9fc587467f54f25144",
+      "bytes": 4247,
+      "binary": false,
+      "sha256": "b7f748c7c6fbcb38fe9655e5e196b393e09f5c0c8de7270c7648687fa5eaae77"
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/blockstates/n001.json",
+      "sha": "d3982e0c6b4971d674ab12c25efe4c3de32cac20",
+      "bytes": 340,
+      "binary": false,
+      "sha256": "ab76f94acdb4d1139e41ecab1cbef9315cff6ad1bd5f8a2d1526a0fff94d67a4"
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/blockstates/sapfir_23.json",
+      "sha": "cca99b04c10f4d2652d4b428b18a6435f2610ce1",
+      "bytes": 302,
+      "binary": false,
+      "sha256": "39e652132a0859b1ef30a0da55e33059dd9165b4aa4552d273f9ad59bc5975d5"
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/lang/en_us.json",
+      "sha": "262b68d34053aed55dd955f8b2b2fd00c450ac58",
+      "bytes": 303402,
+      "binary": false,
+      "sha256": "7d383520c8b35da62beb8ed2d17ef865692757f28fde52e0bb331210732a5102"
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/lang/zh_cn.json",
+      "sha": "5c48d6b3c5bba5ebd3df97e6cd2ce9e62e943b9f",
+      "bytes": 304018,
+      "binary": false,
+      "sha256": "841dec8426d0db6238c77bba70e4e023f5aed8ca8ceebb9f98b6125eac2fa5cf"
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/models/block/n001.json",
+      "sha": "8e754e8b767fc09657181ea409022296558b1252",
+      "bytes": 91,
+      "binary": false,
+      "sha256": "684d1ac1404c028f57a8fdd6227a9e4d2a8ee53c2e5fcf14974a0261f4d5e6ca"
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/models/block/sapfir_23.json",
+      "sha": "1a90ba90c68994418d9b00020a609e66e7c7f27b",
+      "bytes": 96,
+      "binary": false,
+      "sha256": "4211bf841d87834f6ea0ac057b9b9306fe747bbb9ba288e1601089498fee331e"
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/models/item/n001.json",
+      "sha": "54d6b20bebad413ac583d3efcaf0a7241c8a8e3f",
+      "bytes": 1493,
+      "binary": false,
+      "sha256": "eb00be225c3be42485e3bedb190be62c16577c966895f488a56b7762faaa2c6b"
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/models/item/sapfir_23.json",
+      "sha": "337933247eb11bafdbc842369ea23e611737d2e5",
+      "bytes": 885,
+      "binary": false,
+      "sha256": "f51cfb897ea5c83991ecf48335d9eb5f9686ad80a89d94053794ef6e2885aecd"
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/models/meshes/.gitattributes",
+      "sha": "247244549f656774c08a148dc9b4dfcc0cba4413",
+      "bytes": 183,
+      "binary": false,
+      "sha256": "efaf6f9114c79a8b872f613e1f73fe1757547cf9d575a6455bf309105e3e1fcd"
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/models/meshes/n001.bbmodel",
+      "sha": "07e3e4711c1461ee284e9d55ad878305fc418813",
+      "bytes": 497641,
+      "binary": false,
+      "sha256": "28936ac63171905949e3da414d5c0931e0ce135263175187582d4a616b1b3c70"
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/models/meshes/n001.import.json",
+      "sha": "99833b257cd63a617e148136968dcad0923ebbb4",
+      "bytes": 1133,
+      "binary": false,
+      "sha256": "2255879806443cd3f3a45619ed1d80ba5c6804c54f083c827394c01c25c63211"
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/models/meshes/sapfir_23.bbmodel",
+      "sha": "dcb9d9a4701185265fdce67530ee969be316484d",
+      "bytes": 545766,
+      "binary": false,
+      "sha256": "d37af6f4bd61e01426761bd1d8ffc9772a013a0b3b0be72a32ba4f08f7623f94"
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/models/meshes/sapfir_23.import.json",
+      "sha": "08229ae7af921959095ecce597e7328c28028ed3",
+      "bytes": 1150,
+      "binary": false,
+      "sha256": "b035b64f11010824e688b76b5a79eace357653d9918a5eee26bd8fddee5081e5"
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/textures/block/n001.png",
+      "sha": "be684cf29df95f848d76d08d476a7879d6b3460b",
+      "bytes": 5966,
+      "binary": true,
+      "sha256": "bbe7a37b646fbc7ca7ecbd6f83f1727c22a388bf42f2f192deff24e3cc835443"
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/textures/block/sapfir_23.png",
+      "sha": "5147b6d6b011052bbdd617e8110125d45d849ed6",
+      "bytes": 4830,
+      "binary": true,
+      "sha256": "02e9a41b2c4560721db271b399720b4c3cd0be19734e8212df094193a4c937f8"
+    },
+    {
+      "path": "src/main/resources/data/minecraft/tags/blocks/mineable/pickaxe.json",
+      "sha": "ed1ae7b94a06428c3959ed1624706ddc29ed46b5",
+      "bytes": 7645,
+      "binary": false,
+      "sha256": "f168c682029a09dea1309461d3d5b546db63e6011c36d8f5b142e71d3c691237"
+    },
+    {
+      "path": "src/main/resources/data/radaraddon/advancements/recipes/n001.json",
+      "sha": "c970fba0b6e335d65dbc4e9e7ab5c6c4de0e54e4",
+      "bytes": 585,
+      "binary": false,
+      "sha256": "eb812b2b0f9ea3b73b0b3b5e3d419adc5a6dfe9eea16cdbeff310b94bdf300c2"
+    },
+    {
+      "path": "src/main/resources/data/radaraddon/advancements/recipes/sapfir_23.json",
+      "sha": "bd37475aed4dc5a5fd2edd79dce6776f755c88bd",
+      "bytes": 481,
+      "binary": false,
+      "sha256": "79de803328b1d45431a4053abe99d9263c18f8af6f2c472c6eaef5f504e0c140"
+    },
+    {
+      "path": "src/main/resources/data/radaraddon/loot_tables/blocks/n001.json",
+      "sha": "86d3d1e3f5dccb855c948c17db7892ff0211a690",
+      "bytes": 379,
+      "binary": false,
+      "sha256": "4d301898bdb70d6a6a864353f3964dfb16e13cc2843fcebbdb7220947b5c7874"
+    },
+    {
+      "path": "src/main/resources/data/radaraddon/loot_tables/blocks/sapfir_23.json",
+      "sha": "549413b0ee22349727e7c5c1f24ec6fdf7d6fde4",
+      "bytes": 343,
+      "binary": false,
+      "sha256": "d65480a0054ef9d95307fde1037bda24af2672efbbd9a7c7bd91c01b29348374"
+    },
+    {
+      "path": "src/main/resources/data/radaraddon/recipes/n001.json",
+      "sha": "6c23a4138ce3d5d3de214b5498ad466cc268d9b7",
+      "bytes": 476,
+      "binary": false,
+      "sha256": "ab7c839fe5f15aed147b931ef297045d0e5af18e5f9ce90ecda9178dd9c94cc5"
+    },
+    {
+      "path": "src/main/resources/data/radaraddon/recipes/sapfir_23.json",
+      "sha": "2c4c2a931ef958ec70e12a57acd879c21b743e3f",
+      "bytes": 437,
+      "binary": false,
+      "sha256": "b16c5f9be573b70ed6558cb360c6eed0d7ea9c7dfbb3c8b2aea11e542c0fb2c4"
+    },
+    {
+      "path": "tools/ai/airborne_reliability_regression/contact_adapter_probe.py",
+      "sha": "774077da67316a3f118cff6e25e908c46344f9ae",
+      "bytes": 12757,
+      "binary": false,
+      "sha256": "40c179c488ed64fed70eaa7161d7f184b1bd16430b0930c56ef48b3daef17103"
+    },
+    {
+      "path": "tools/ai/airborne_reliability_regression/diagnostics_probe.py",
+      "sha": "1ef91be922f5b5d2164d44a346c97a05a2fbb244",
+      "bytes": 13638,
+      "binary": false,
+      "sha256": "f45d5c21a3233849e936dc6bc5d7619878533c0362bb191a9da0c4355170e161"
+    },
+    {
+      "path": "tools/ai/airborne_reliability_regression/kernel_probe.py",
+      "sha": "8f19f6bf94db809c80f728d7214da523f773a195",
+      "bytes": 9303,
+      "binary": false,
+      "sha256": "0c7870508e7b1845f1b37f80c83c4104f0629e20cd3f0c2eaa41460d52ddafa5"
+    },
+    {
+      "path": "tools/ai/airborne_reliability_regression/n001_probe.py",
+      "sha": "d26a18f3dd8c89beb74b60f5d624c9693e1c7019",
+      "bytes": 15976,
+      "binary": false,
+      "sha256": "809e07335638331c4d9326ed34e3fba75fcc0d88ef863aba4bb49bc60d7ea216"
+    },
+    {
+      "path": "tools/ai/airborne_reliability_regression/packet_probe.py",
+      "sha": "cf24802bb5a96024f3879df5c516fde00ea3d896",
+      "bytes": 21022,
+      "binary": false,
+      "sha256": "d91cb4bb2a6c7a01e945975d2099343b863c4fc415bc95921541d80aacf646a0"
+    },
+    {
+      "path": "tools/ai/airborne_reliability_regression/raster_probe.py",
+      "sha": "4426e9a726cbedcde627a524d653a4d2a50be73d",
+      "bytes": 8746,
+      "binary": false,
+      "sha256": "fe4dff9e8b06146b0b4b795fa24d5be1fc600510ae088d9e6a9f763c7fabea52"
+    },
+    {
+      "path": "tools/ai/airborne_reliability_regression/sapfir_probe.py",
+      "sha": "3917470d59cf3c23c9299da95f8d330e03852f45",
+      "bytes": 53224,
+      "binary": false,
+      "sha256": "05b6230c507adaa5eacaa2fc691d9f8415d2ecb5274e298392391f7f6a377ba9"
+    },
+    {
+      "path": "tools/ai/airborne_reliability_regression/server_glue_probe.py",
+      "sha": "f353442f0d03f46ef8c0e5972b71ca1b6756d3ec",
+      "bytes": 17851,
+      "binary": false,
+      "sha256": "8d8d475f3f7e918ec3709542356701c483ad7d17fe9f0281eca71b9647079b5c"
+    },
+    {
+      "path": "tools/ai/airborne_reliability_regression/track_probe.py",
+      "sha": "435ac8fc0dcfdbfa360c9757fcd83bfd580bd884",
+      "bytes": 17164,
+      "binary": false,
+      "sha256": "88ac42e14a0e87648b11550b1545ba5dc23a3acbcab34a1f628d3d3ad35cbf6f"
+    },
+    {
+      "path": "tools/ai/airborne_reliability_regression/ui_probe.py",
+      "sha": "ce9238944d7db41735035786fed29f9a37b20cb4",
+      "bytes": 8743,
+      "binary": false,
+      "sha256": "6475e1a617912311f8ac37a555b451f6f7e399f3ee27a052d89dc5237606ef37"
+    },
+    {
+      "path": "tools/ai/airborne_reliability_regression/wire_probe.py",
+      "sha": "f0eeaecb040a6d45461dcac0d7086e6a77656413",
+      "bytes": 13078,
+      "binary": false,
+      "sha256": "ba30e8a9e0a7109f65a8e5b7c1dac16bfe9f982bebd6645d01eb163843d56bfb"
+    },
+    {
+      "path": "tools/ai/import_n001_art.py",
+      "sha": "718f848c08d09a0fbac55cb4edfeaab2da5baa7d",
+      "bytes": 5528,
+      "binary": false,
+      "sha256": "4597594965b174b90a11ffac55336021e3ff47f3bf5531325c0502c62cd8e13e"
+    },
+    {
+      "path": "tools/ai/import_sapfir23_art.py",
+      "sha": "1bb6a2dc73329212ab3d3c7ed1e9941fb012d66e",
+      "bytes": 5364,
+      "binary": false,
+      "sha256": "2683df15f8f1512798e170fc5655febff6c5f31aa7e52692b1a25e1e5b758c76"
+    },
+    {
+      "path": "工作经验/INDEX.md",
+      "sha": "2aba89bcbbadb00259c4c3c36e075ab785f02b10",
+      "bytes": 6146,
+      "binary": false,
+      "sha256": "432e87875e6f6a74bd28a63e812f77b6e010d57d1f095b728554d78cb5251feb"
+    },
+    {
+      "path": "工作经验/lessons/airborne-observation-hud.md",
+      "sha": "b1bc3e44cb33859e0d516687dbcc01369be485a1",
+      "bytes": 2717,
+      "binary": false,
+      "sha256": "c941291a0ff705d01a044c0385cbad2c1a126e0178708c5705f3fb6a7ad0c415"
+    },
+    {
+      "path": "工作经验/maintenance-index.md",
+      "sha": "354f8a4489d911509cbcf6d05ea9ad9bd1f55d5c",
+      "bytes": 5082,
+      "binary": false,
+      "sha256": "3d481a228ee3a61e3c6cbab4541f00056b32130584b0c35b2d6c6ee62f3b34fc"
+    }
+  ]
+}

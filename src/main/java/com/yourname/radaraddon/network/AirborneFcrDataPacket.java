@@ -99,10 +99,16 @@ public class AirborneFcrDataPacket {
         buf.writeDouble(p.gps.x);
         buf.writeDouble(p.gps.y);
         buf.writeDouble(p.gps.z);
-        int tn = Math.min(48, p.targets.size());
+        List<AirborneRadarTarget> targets = new ArrayList<>();
+        for (AirborneRadarTarget target : p.targets) {
+            if (target == null || target.pos() == null || target.vel() == null) continue;
+            targets.add(target);
+            if (targets.size() >= 48) break;
+        }
+        int tn = targets.size();
         buf.writeByte(tn);
         for (int i = 0; i < tn; i++) {
-            var t = p.targets.get(i);
+            var t = targets.get(i);
             buf.writeLong(t.shipId());
             buf.writeDouble(t.pos().x);
             buf.writeDouble(t.pos().y);
@@ -113,6 +119,9 @@ public class AirborneFcrDataPacket {
             buf.writeDouble(t.distance());
             buf.writeBoolean(t.jammed());
             buf.writeBoolean(t.iffFriend());
+            buf.writeByte(Math.max(0, Math.min(255, t.memoryAge())));
+            buf.writeByte(Math.round(t.quality() * 255f));
+            buf.writeByte(t.trackState());
         }
         int cn = Math.min(3, p.cues.size());
         buf.writeByte(cn);
@@ -161,7 +170,10 @@ public class AirborneFcrDataPacket {
             double d = buf.readDouble();
             boolean jam = buf.readBoolean();
             boolean iff = buf.readBoolean();
-            targets.add(new AirborneRadarTarget(id, p, v, d, jam, iff));
+            int age = buf.readUnsignedByte();
+            float quality = buf.readUnsignedByte() / 255f;
+            int state = Math.min(3, buf.readUnsignedByte());
+            targets.add(new AirborneRadarTarget(id, p, v, d, jam, iff, age, quality, state));
         }
         int cn = buf.readUnsignedByte();
         List<Long> cues = new ArrayList<>(cn);

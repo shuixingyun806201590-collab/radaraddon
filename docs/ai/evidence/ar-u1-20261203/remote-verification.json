@@ -1,0 +1,81 @@
+{
+  "result": "PASS",
+  "checked_at_utc": "2026-12-03 03:53:21 UTC",
+  "repository": "shuixingyun806201590-collab/radaraddon",
+  "source_commit": "ac36b9ad8b615510cab418c6cdea260274b21673",
+  "source_tree": "83acb36b83e60bd370da26755e4f4cc03ef27647",
+  "source_parents": [
+    "79cd1308a57e32e3a4251cf77337ae743fbe3d4e"
+  ],
+  "base_commit": "79cd1308a57e32e3a4251cf77337ae743fbe3d4e",
+  "base_tree": "2cc300d9453567241b84157802e155b3654b8d88",
+  "manifest": "delivery-manifest.json",
+  "manifest_sha256": "e125da784eb3693a30d35c3b524168687ea986c4e50d35227b2ba4088c583082",
+  "manifest_files": 95,
+  "manifest_bytes_total": 2916363,
+  "local_content_verification": {
+    "git_blob_sha": true,
+    "sha256": true,
+    "bytes": true,
+    "mismatches": []
+  },
+  "remote_blob_verification": {
+    "requested": 95,
+    "matched": 95,
+    "errors": [],
+    "mismatches": [],
+    "binary_files": [
+      {
+        "path": "src/main/resources/assets/radaraddon/textures/block/n001.png",
+        "blob_sha": "be684cf29df95f848d76d08d476a7879d6b3460b"
+      },
+      {
+        "path": "src/main/resources/assets/radaraddon/textures/block/sapfir_23.png",
+        "blob_sha": "5147b6d6b011052bbdd617e8110125d45d849ed6"
+      }
+    ]
+  },
+  "compare": {
+    "status": "ahead",
+    "ahead_by": 1,
+    "behind_by": 0,
+    "total_commits": 1,
+    "files_count": 95,
+    "missing_from_diff": [],
+    "outside_manifest": [],
+    "statuses": {
+      "modified": 34,
+      "added": 61
+    },
+    "protected_art_diff": []
+  },
+  "protected_art": {
+    "unchanged": true,
+    "tree_sha": "81de1773614d74517e5d6b3fa95cd4b4cc4471b3",
+    "tree_listing_truncated": false,
+    "subtrees": [
+      {
+        "path": "art/n001",
+        "sha": "16f9559d24fb65487252972507a3d80d00ce6157",
+        "files": 37
+      },
+      {
+        "path": "art/sapfir23",
+        "sha": "2d31ec30bb3a7ab9e0f3a02317e405f3099361e0",
+        "files": 39
+      },
+      {
+        "path": "art/zhukme",
+        "sha": "2bb82ce06ae4502650c37008f77e5488934ccb8a",
+        "files": 37
+      }
+    ]
+  },
+  "gitignore_unchanged": true,
+  "gitignore_blob_sha": "6c063669dc1c0b1e216487892ef15304937122dd",
+  "source_url": "https://github.com/shuixingyun806201590-collab/radaraddon/commit/ac36b9ad8b615510cab418c6cdea260274b21673",
+  "reviewer": "radar_ui_guidance_review",
+  "method": "Pinned GitHub read-only fetch_file for all 95 blobs; local Git blob/SHA-256/byte count; Git commits/trees; complete parent-to-head compare.",
+  "mutations_performed": false,
+  "scope_limit": "Source delivery verification only; no new Forge build, runtime test or deployment was performed."
+}

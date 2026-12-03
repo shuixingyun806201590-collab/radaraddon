@@ -28,6 +28,14 @@ public final class GuiPpiBlit {
         return Mth.clamp(((displaySize + 31) / 32) * 32, 192, 384);
     }
 
+    /** Pick/lead geometry must match the rounded texture size used by blitAirborne. */
+    public static int[] airborneOrigin(int displaySize, @Nullable SensorFeedCache.AirborneFeed feed) {
+        int pixels = chooseCanvas(displaySize);
+        int[] origin = AirbornePpiGeom.ppiOrigin(pixels, AirbornePpiGeom.isAesa(feed));
+        float scale = displaySize / (float) pixels;
+        return new int[]{Math.round(origin[0] * scale), Math.round(origin[1] * scale), Math.round(origin[2] * scale)};
+    }
+
     private static PixelCanvas canvas(int displaySize) {
         int want = chooseCanvas(displaySize);
         if (canvas == null || canvas.size != want) {

@@ -281,6 +281,8 @@ public final class ScanContext {
 
     private static ScanContext forAirborneAesa(AirborneRadarBlockEntity be, ServerLevel level, BlockPos pos,
                                                AesaArrayBlockEntity aesa) {
+        AirborneRadarProfile profile = aesa.radarProfile();
+        if (profile == null) profile = AirborneRadarProfile.AESA;
         long shipId = ownShipId(level, pos);
         Vec3 origin = sanitizeOrigin(level, pos, aesa.worldCenter());
         // 搜索锥钉在阵面法向上。steered 已经含扫描偏角，再叠加一次会扫到阵面侧后方。
@@ -296,41 +298,45 @@ public final class ScanContext {
             Vec3 beam = bore;
             long lock = be.getPrimaryRadarLockId();
             if (lock != 0L) {
-                var opt = VsShipCache.get(level, lock);
-                if (opt.isPresent()) {
-                    Vec3 to = opt.get().predictedPos(level.getGameTime()).subtract(origin);
+                Vec3 observed = be.getObservedTargetPosition(lock);
+                if (observed != null) {
+                    Vec3 to = observed.subtract(origin);
                     if (to.lengthSqr() > 1e-8) {
                         Vec3 n = to.normalize();
-                        double ang = Math.toDegrees(Math.acos(Mth.clamp(n.dot(bore), -1.0, 1.0)));
-                        if (ang <= AesaArrayBlockEntity.FOV_HALF) beam = n;
+                        double azOff = Math.abs(normalizeAngle(headingOf(n) - headingOf(bore)));
+                        double elOff = Math.abs(pitchOf(n) - pitchOf(bore));
+                        if (n.dot(bore) > 0 && azOff <= profile.maxAzHalf && elOff <= profile.maxElHalf) beam = n;
                     }
                 }
             }
             heading = headingOf(beam);
-            return aesaRf(new ScanContext(level, pos, origin, shipId, sea, RadarBand.X, heading,
-                    AesaArrayBlockEntity.STT_HALF, 8000.0, beam,
+            return profileRf(new ScanContext(level, pos, origin, shipId, sea, RadarBand.X, heading,
+                    Math.min(AesaArrayBlockEntity.STT_HALF, profile.maxAzHalf), profile.searchCap, beam,
                     true, true, false, antPos, true, 9, AesaArrayBlockEntity.STT_HALF,
-                    Float.NaN, AIR_STT_EL, AIR_STT_EL, RadarQuery.EL_PENCIL));
+                    Float.NaN, Math.min(AIR_STT_EL, profile.maxElHalf), Math.min(AIR_STT_EL, profile.maxElHalf),
+                    RadarQuery.EL_PENCIL), profile);
         }
         if (scr) {
             double yawOff = normalizeAngle(be.getScrScanAngle() - heading);
-            yawOff = Mth.clamp(yawOff, -AesaArrayBlockEntity.FOV_HALF, AesaArrayBlockEntity.FOV_HALF);
-            double pitch = Mth.clamp(be.getScrScanEl(), -AesaArrayBlockEntity.GIMBAL_MAX, AesaArrayBlockEntity.GIMBAL_MAX);
+            yawOff = Mth.clamp(yawOff, -profile.maxAzHalf, profile.maxAzHalf);
+            double pitchLimit = Math.min(AesaArrayBlockEntity.GIMBAL_MAX, profile.maxElHalf);
+            double pitch = Mth.clamp(be.getScrScanEl(), -pitchLimit, pitchLimit);
             Vec3 beam = steer(bore, yawOff, pitch);
-            return aesaRf(new ScanContext(level, pos, origin, shipId, sea, RadarBand.X, headingOf(beam),
-                    AesaArrayBlockEntity.SCR_HALF, 8000.0, beam,
+            return profileRf(new ScanContext(level, pos, origin, shipId, sea, RadarBand.X, headingOf(beam),
+                    Math.min(AesaArrayBlockEntity.SCR_HALF, profile.maxAzHalf), profile.searchCap, beam,
                     true, true, false, antPos, true, 9, AesaArrayBlockEntity.SCR_HALF,
-                    Float.NaN, AIR_SCR_EL_UP, AIR_SCR_EL_DOWN, RadarQuery.EL_PENCIL));
+                    Float.NaN, Math.min(AIR_SCR_EL_UP, profile.maxElHalf), Math.min(AIR_SCR_EL_DOWN, profile.maxElHalf),
+                    RadarQuery.EL_PENCIL), profile);
         }
-        return aesaRf(new ScanContext(level, pos, origin, shipId, sea, RadarBand.X, heading,
-                AesaArrayBlockEntity.FOV_HALF, 8000.0, bore,
-                false, true, false, antPos, true, 9, AesaArrayBlockEntity.FOV_HALF,
-                Float.NaN, AESA_TWS_EL_UP, AESA_TWS_EL_DOWN, RadarQuery.EL_PENCIL));
+        return profileRf(new ScanContext(level, pos, origin, shipId, sea, RadarBand.X, heading,
+                profile.maxAzHalf, profile.searchCap, bore,
+                false, true, false, antPos, true, 9, profile.maxAzHalf,
+                Float.NaN, profile.maxElHalf, profile.maxElHalf, RadarQuery.EL_PENCIL), profile);
     }
 
-    private static ScanContext aesaRf(ScanContext ctx) {
-        ctx.procGain = com.yourname.radaraddon.sensor.AirborneRf.AESA_PROC_GAIN;
-        ctx.multiPrf = true;
+    private static ScanContext profileRf(ScanContext ctx, AirborneRadarProfile profile) {
+        ctx.procGain = profile.procGain;
+        ctx.multiPrf = profile.multiPrf;
         return ctx;
     }
 
@@ -357,7 +363,7 @@ public final class ScanContext {
         RadarBand airBand = RadarBand.X;
         float freqGhz = RadarBand.bandCenterGhz(RadarBand.X);
         float aEff = 9f;
-        double maxR = 8000.0;
+        double maxR = AirborneRadarProfile.MECHANICAL_PD.searchCap;
         if (ant != null) {
             origin = ant.hasFeed() ? ant.feedWorldPos() : VsShipCache.getBlockWorldPos(level, ant.getBlockPos());
             antPos = ant.getBlockPos();
@@ -368,7 +374,7 @@ public final class ScanContext {
                 airBand = RadarBand.fromGHz(ant.feedGhz());
                 freqGhz = ant.feedGhz();
                 aEff = (float) Math.max(1, ant.apertureBlocks());
-                maxR = Math.min(8000.0, ant.detectRange());
+                maxR = Math.min(AirborneRadarProfile.MECHANICAL_PD.searchCap, ant.detectRange());
             }
             physHalf = ant.searchHalfDeg(airBand);
         }
@@ -380,9 +386,9 @@ public final class ScanContext {
             Vec3 beam = dish ? ant.viewVectorWorld() : headingToDir(be.getScrScanAngle());
             long lock = be.getPrimaryRadarLockId();
             if (lock != 0L) {
-                var opt = VsShipCache.get(level, lock);
-                if (opt.isPresent()) {
-                    Vec3 to = opt.get().pos().subtract(origin);
+                Vec3 observed = be.getObservedTargetPosition(lock);
+                if (observed != null) {
+                    Vec3 to = observed.subtract(origin);
                     if (to.lengthSqr() > 1e-8) beam = to.normalize();
                 }
             }
@@ -432,7 +438,7 @@ public final class ScanContext {
     }
 
     private static ScanContext mechPd(ScanContext ctx) {
-        if (ctx != null) ctx.procGain = com.yourname.radaraddon.sensor.AirborneRf.MECH_PD_PROC_GAIN;
+        if (ctx != null) profileRf(ctx, AirborneRadarProfile.MECHANICAL_PD);
         return ctx;
     }
 
