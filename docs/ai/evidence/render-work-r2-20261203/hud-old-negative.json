@@ -1,0 +1,2548 @@
+{
+  "passed": false,
+  "scope": "Complete production HUD Java plus extracted production controller filters/lookup/phase; stubbed rendering services, no Minecraft/GPU timing claim",
+  "dispatch_reference": "https://github.com/MinecraftForge/MinecraftForge/blob/1.20.1/src/main/java/net/minecraftforge/client/gui/overlay/ForgeGui.java",
+  "overlay_reference": "https://github.com/MinecraftForge/MinecraftForge/blob/1.20.1/src/main/java/net/minecraftforge/client/gui/overlay/VanillaGuiOverlay.java",
+  "baseline_visual_limit": "Removing duplicate alpha-blended HUD passes can change accumulated opacity; equality checks cover each original pass, not the twice-composited framebuffer.",
+  "source_sha256": {
+    "src/main/java/com/yourname/radaraddon/client/CarrierTacticalHud.java": "e603c959b5a19a4a87de77583406557ba67b54966015d72504f28aa658836606",
+    "src/main/java/com/yourname/radaraddon/client/PeriscopeHudRenderer.java": "d2045debf13d0080633d77507df2320914b6b2e66d529f8f7704ac1239d12232",
+    "src/main/java/com/yourname/radaraddon/client/NavalLandingPodCabinHud.java": "2973732837fbd6786258545ebbe7e6f0104ceb33d23596c276113fb5d1e8a13c",
+    "src/main/java/com/yourname/radaraddon/client/CarrierTacticalController.java": "2b2e098a0089db99eb32e60ab544c082a653b69b6dfbaaeed37beef147c1d4a3",
+    "src/main/java/com/yourname/radaraddon/client/PeriscopeClientController.java": "186af1c89562dfbf7b4e7fdcc7ae7753a350497d833434bf8eeeafe2a10e760a",
+    "src/main/java/com/yourname/radaraddon/client/NavalLandingPodCabinClient.java": "9c473b36b859f48fb391bc939d0a0a26aeeba7db2ac45b55d299a40abdce9eb8"
+  },
+  "baseline_sha256": null,
+  "checks": [
+    {
+      "name": "old phase API preserves null/flying/cradled/landed semantics",
+      "passed": true
+    },
+    {
+      "name": "idle: pod Pre queries only on crosshair while player exists",
+      "passed": false
+    },
+    {
+      "name": "idle: carrier at most once per GUI pass",
+      "passed": true
+    },
+    {
+      "name": "idle: periscope at most once per GUI pass",
+      "passed": true
+    },
+    {
+      "name": "idle: HUD resolves at most one pod per GUI pass",
+      "passed": false
+    },
+    {
+      "name": "idle_hidden: pod Pre queries only on crosshair while player exists",
+      "passed": false
+    },
+    {
+      "name": "idle_hidden: carrier at most once per GUI pass",
+      "passed": true
+    },
+    {
+      "name": "idle_hidden: periscope at most once per GUI pass",
+      "passed": true
+    },
+    {
+      "name": "idle_hidden: HUD resolves at most one pod per GUI pass",
+      "passed": false
+    },
+    {
+      "name": "idle_hidden: invisible pod HUD performs no lookup or drawing",
+      "passed": false
+    },
+    {
+      "name": "idle_third: pod Pre queries only on crosshair while player exists",
+      "passed": false
+    },
+    {
+      "name": "idle_third: carrier at most once per GUI pass",
+      "passed": true
+    },
+    {
+      "name": "idle_third: periscope at most once per GUI pass",
+      "passed": true
+    },
+    {
+      "name": "idle_third: HUD resolves at most one pod per GUI pass",
+      "passed": false
+    },
+    {
+      "name": "idle_third: invisible pod HUD performs no lookup or drawing",
+      "passed": false
+    },
+    {
+      "name": "no_player: pod Pre queries only on crosshair while player exists",
+      "passed": true
+    },
+    {
+      "name": "no_player: carrier at most once per GUI pass",
+      "passed": true
+    },
+    {
+      "name": "no_player: periscope at most once per GUI pass",
+      "passed": true
+    },
+    {
+      "name": "no_player: HUD resolves at most one pod per GUI pass",
+      "passed": true
+    },
+    {
+      "name": "no_player: invisible pod HUD performs no lookup or drawing",
+      "passed": true
+    },
+    {
+      "name": "no_options: pod Pre queries only on crosshair while player exists",
+      "passed": false
+    },
+    {
+      "name": "no_options: carrier at most once per GUI pass",
+      "passed": true
+    },
+    {
+      "name": "no_options: periscope at most once per GUI pass",
+      "passed": true
+    },
+    {
+      "name": "no_options: HUD resolves at most one pod per GUI pass",
+      "passed": false
+    },
+    {
+      "name": "no_options: invisible pod HUD performs no lookup or drawing",
+      "passed": false
+    },
+    {
+      "name": "carrier_active: pod Pre queries only on crosshair while player exists",
+      "passed": false
+    },
+    {
+      "name": "carrier_active: carrier at most once per GUI pass",
+      "passed": false
+    },
+    {
+      "name": "carrier_active: periscope at most once per GUI pass",
+      "passed": true
+    },
+    {
+      "name": "carrier_active: HUD resolves at most one pod per GUI pass",
+      "passed": false
+    },
+    {
+      "name": "carrier_populated: pod Pre queries only on crosshair while player exists",
+      "passed": false
+    },
+    {
+      "name": "carrier_populated: carrier at most once per GUI pass",
+      "passed": false
+    },
+    {
+      "name": "carrier_populated: periscope at most once per GUI pass",
+      "passed": true
+    },
+    {
+      "name": "carrier_populated: HUD resolves at most one pod per GUI pass",
+      "passed": false
+    },
+    {
+      "name": "carrier_debug_on: pod Pre queries only on crosshair while player exists",
+      "passed": false
+    },
+    {
+      "name": "carrier_debug_on: carrier at most once per GUI pass",
+      "passed": false
+    },
+    {
+      "name": "carrier_debug_on: periscope at most once per GUI pass",
+      "passed": true
+    },
+    {
+      "name": "carrier_debug_on: HUD resolves at most one pod per GUI pass",
+      "passed": false
+    },
+    {
+      "name": "carrier_screen: pod Pre queries only on crosshair while player exists",
+      "passed": false
+    },
+    {
+      "name": "carrier_screen: carrier at most once per GUI pass",
+      "passed": true
+    },
+    {
+      "name": "carrier_screen: periscope at most once per GUI pass",
+      "passed": true
+    },
+    {
+      "name": "carrier_screen: HUD resolves at most one pod per GUI pass",
+      "passed": false
+    },
+    {
+      "name": "carrier_hidden: pod Pre queries only on crosshair while player exists",
+      "passed": false
+    },
+    {
+      "name": "carrier_hidden: carrier at most once per GUI pass",
+      "passed": false
+    },
+    {
+      "name": "carrier_hidden: periscope at most once per GUI pass",
+      "passed": true
+    },
+    {
+      "name": "carrier_hidden: HUD resolves at most one pod per GUI pass",
+      "passed": false
+    },
+    {
+      "name": "carrier_third: pod Pre queries only on crosshair while player exists",
+      "passed": false
+    },
+    {
+      "name": "carrier_third: carrier at most once per GUI pass",
+      "passed": false
+    },
+    {
+      "name": "carrier_third: periscope at most once per GUI pass",
+      "passed": true
+    },
+    {
+      "name": "carrier_third: HUD resolves at most one pod per GUI pass",
+      "passed": false
+    },
+    {
+      "name": "carrier_all_overlay_canceled: pod Pre queries only on crosshair while player exists",
+      "passed": false
+    },
+    {
+      "name": "carrier_all_overlay_canceled: carrier at most once per GUI pass",
+      "passed": true
+    },
+    {
+      "name": "carrier_all_overlay_canceled: periscope at most once per GUI pass",
+      "passed": true
+    },
+    {
+      "name": "carrier_all_overlay_canceled: HUD resolves at most one pod per GUI pass",
+      "passed": true
+    },
+    {
+      "name": "carrier_gui_canceled: pod Pre queries only on crosshair while player exists",
+      "passed": true
+    },
+    {
+      "name": "carrier_gui_canceled: carrier at most once per GUI pass",
+      "passed": true
+    },
+    {
+      "name": "carrier_gui_canceled: periscope at most once per GUI pass",
+      "passed": true
+    },
+    {
+      "name": "carrier_gui_canceled: HUD resolves at most one pod per GUI pass",
+      "passed": true
+    },
+    {
+      "name": "carrier_lifecycle: pod Pre queries only on crosshair while player exists",
+      "passed": false
+    },
+    {
+      "name": "carrier_lifecycle: carrier at most once per GUI pass",
+      "passed": false
+    },
+    {
+      "name": "carrier_lifecycle: periscope at most once per GUI pass",
+      "passed": true
+    },
+    {
+      "name": "carrier_lifecycle: HUD resolves at most one pod per GUI pass",
+      "passed": false
+    },
+    {
+      "name": "periscope_active: pod Pre queries only on crosshair while player exists",
+      "passed": false
+    },
+    {
+      "name": "periscope_active: carrier at most once per GUI pass",
+      "passed": true
+    },
+    {
+      "name": "periscope_active: periscope at most once per GUI pass",
+      "passed": false
+    },
+    {
+      "name": "periscope_active: HUD resolves at most one pod per GUI pass",
+      "passed": false
+    },
+    {
+      "name": "periscope_debug_on: pod Pre queries only on crosshair while player exists",
+      "passed": false
+    },
+    {
+      "name": "periscope_debug_on: carrier at most once per GUI pass",
+      "passed": true
+    },
+    {
+      "name": "periscope_debug_on: periscope at most once per GUI pass",
+      "passed": false
+    },
+    {
+      "name": "periscope_debug_on: HUD resolves at most one pod per GUI pass",
+      "passed": false
+    },
+    {
+      "name": "periscope_hidden: pod Pre queries only on crosshair while player exists",
+      "passed": false
+    },
+    {
+      "name": "periscope_hidden: carrier at most once per GUI pass",
+      "passed": true
+    },
+    {
+      "name": "periscope_hidden: periscope at most once per GUI pass",
+      "passed": false
+    },
+    {
+      "name": "periscope_hidden: HUD resolves at most one pod per GUI pass",
+      "passed": false
+    },
+    {
+      "name": "periscope_third: pod Pre queries only on crosshair while player exists",
+      "passed": false
+    },
+    {
+      "name": "periscope_third: carrier at most once per GUI pass",
+      "passed": true
+    },
+    {
+      "name": "periscope_third: periscope at most once per GUI pass",
+      "passed": false
+    },
+    {
+      "name": "periscope_third: HUD resolves at most one pod per GUI pass",
+      "passed": false
+    },
+    {
+      "name": "periscope_enter_start: pod Pre queries only on crosshair while player exists",
+      "passed": false
+    },
+    {
+      "name": "periscope_enter_start: carrier at most once per GUI pass",
+      "passed": true
+    },
+    {
+      "name": "periscope_enter_start: periscope at most once per GUI pass",
+      "passed": false
+    },
+    {
+      "name": "periscope_enter_start: HUD resolves at most one pod per GUI pass",
+      "passed": false
+    },
+    {
+      "name": "periscope_enter_middle: pod Pre queries only on crosshair while player exists",
+      "passed": false
+    },
+    {
+      "name": "periscope_enter_middle: carrier at most once per GUI pass",
+      "passed": true
+    },
+    {
+      "name": "periscope_enter_middle: periscope at most once per GUI pass",
+      "passed": false
+    },
+    {
+      "name": "periscope_enter_middle: HUD resolves at most one pod per GUI pass",
+      "passed": false
+    },
+    {
+      "name": "periscope_enter_late: pod Pre queries only on crosshair while player exists",
+      "passed": false
+    },
+    {
+      "name": "periscope_enter_late: carrier at most once per GUI pass",
+      "passed": true
+    },
+    {
+      "name": "periscope_enter_late: periscope at most once per GUI pass",
+      "passed": false
+    },
+    {
+      "name": "periscope_enter_late: HUD resolves at most one pod per GUI pass",
+      "passed": false
+    },
+    {
+      "name": "periscope_exit_middle: pod Pre queries only on crosshair while player exists",
+      "passed": false
+    },
+    {
+      "name": "periscope_exit_middle: carrier at most once per GUI pass",
+      "passed": true
+    },
+    {
+      "name": "periscope_exit_middle: periscope at most once per GUI pass",
+      "passed": false
+    },
+    {
+      "name": "periscope_exit_middle: HUD resolves at most one pod per GUI pass",
+      "passed": false
+    },
+    {
+      "name": "periscope_exit_end: pod Pre queries only on crosshair while player exists",
+      "passed": false
+    },
+    {
+      "name": "periscope_exit_end: carrier at most once per GUI pass",
+      "passed": true
+    },
+    {
+      "name": "periscope_exit_end: periscope at most once per GUI pass",
+      "passed": false
+    },
+    {
+      "name": "periscope_exit_end: HUD resolves at most one pod per GUI pass",
+      "passed": false
+    },
+    {
+      "name": "periscope_all_overlay_canceled: pod Pre queries only on crosshair while player exists",
+      "passed": false
+    },
+    {
+      "name": "periscope_all_overlay_canceled: carrier at most once per GUI pass",
+      "passed": true
+    },
+    {
+      "name": "periscope_all_overlay_canceled: periscope at most once per GUI pass",
+      "passed": true
+    },
+    {
+      "name": "periscope_all_overlay_canceled: HUD resolves at most one pod per GUI pass",
+      "passed": true
+    },
+    {
+      "name": "periscope_gui_canceled: pod Pre queries only on crosshair while player exists",
+      "passed": true
+    },
+    {
+      "name": "periscope_gui_canceled: carrier at most once per GUI pass",
+      "passed": true
+    },
+    {
+      "name": "periscope_gui_canceled: periscope at most once per GUI pass",
+      "passed": true
+    },
+    {
+      "name": "periscope_gui_canceled: HUD resolves at most one pod per GUI pass",
+      "passed": true
+    },
+    {
+      "name": "periscope_lifecycle: pod Pre queries only on crosshair while player exists",
+      "passed": false
+    },
+    {
+      "name": "periscope_lifecycle: carrier at most once per GUI pass",
+      "passed": true
+    },
+    {
+      "name": "periscope_lifecycle: periscope at most once per GUI pass",
+      "passed": false
+    },
+    {
+      "name": "periscope_lifecycle: HUD resolves at most one pod per GUI pass",
+      "passed": false
+    },
+    {
+      "name": "pod_flying: pod Pre queries only on crosshair while player exists",
+      "passed": false
+    },
+    {
+      "name": "pod_flying: carrier at most once per GUI pass",
+      "passed": true
+    },
+    {
+      "name": "pod_flying: periscope at most once per GUI pass",
+      "passed": true
+    },
+    {
+      "name": "pod_flying: HUD resolves at most one pod per GUI pass",
+      "passed": false
+    },
+    {
+      "name": "pod_cradled: pod Pre queries only on crosshair while player exists",
+      "passed": false
+    },
+    {
+      "name": "pod_cradled: carrier at most once per GUI pass",
+      "passed": true
+    },
+    {
+      "name": "pod_cradled: periscope at most once per GUI pass",
+      "passed": true
+    },
+    {
+      "name": "pod_cradled: HUD resolves at most one pod per GUI pass",
+      "passed": false
+    },
+    {
+      "name": "pod_landed: pod Pre queries only on crosshair while player exists",
+      "passed": false
+    },
+    {
+      "name": "pod_landed: carrier at most once per GUI pass",
+      "passed": true
+    },
+    {
+      "name": "pod_landed: periscope at most once per GUI pass",
+      "passed": true
+    },
+    {
+      "name": "pod_landed: HUD resolves at most one pod per GUI pass",
+      "passed": false
+    },
+    {
+      "name": "pod_ttl_warning: pod Pre queries only on crosshair while player exists",
+      "passed": false
+    },
+    {
+      "name": "pod_ttl_warning: carrier at most once per GUI pass",
+      "passed": true
+    },
+    {
+      "name": "pod_ttl_warning: periscope at most once per GUI pass",
+      "passed": true
+    },
+    {
+      "name": "pod_ttl_warning: HUD resolves at most one pod per GUI pass",
+      "passed": false
+    },
+    {
+      "name": "pod_hidden: pod Pre queries only on crosshair while player exists",
+      "passed": false
+    },
+    {
+      "name": "pod_hidden: carrier at most once per GUI pass",
+      "passed": true
+    },
+    {
+      "name": "pod_hidden: periscope at most once per GUI pass",
+      "passed": true
+    },
+    {
+      "name": "pod_hidden: HUD resolves at most one pod per GUI pass",
+      "passed": false
+    },
+    {
+      "name": "pod_hidden: invisible pod HUD performs no lookup or drawing",
+      "passed": false
+    },
+    {
+      "name": "pod_third_back: pod Pre queries only on crosshair while player exists",
+      "passed": false
+    },
+    {
+      "name": "pod_third_back: carrier at most once per GUI pass",
+      "passed": true
+    },
+    {
+      "name": "pod_third_back: periscope at most once per GUI pass",
+      "passed": true
+    },
+    {
+      "name": "pod_third_back: HUD resolves at most one pod per GUI pass",
+      "passed": false
+    },
+    {
+      "name": "pod_third_back: invisible pod HUD performs no lookup or drawing",
+      "passed": false
+    },
+    {
+      "name": "pod_third_front: pod Pre queries only on crosshair while player exists",
+      "passed": false
+    },
+    {
+      "name": "pod_third_front: carrier at most once per GUI pass",
+      "passed": true
+    },
+    {
+      "name": "pod_third_front: periscope at most once per GUI pass",
+      "passed": true
+    },
+    {
+      "name": "pod_third_front: HUD resolves at most one pod per GUI pass",
+      "passed": false
+    },
+    {
+      "name": "pod_third_front: invisible pod HUD performs no lookup or drawing",
+      "passed": false
+    },
+    {
+      "name": "pod_all_overlay_canceled: pod Pre queries only on crosshair while player exists",
+      "passed": false
+    },
+    {
+      "name": "pod_all_overlay_canceled: carrier at most once per GUI pass",
+      "passed": true
+    },
+    {
+      "name": "pod_all_overlay_canceled: periscope at most once per GUI pass",
+      "passed": true
+    },
+    {
+      "name": "pod_all_overlay_canceled: HUD resolves at most one pod per GUI pass",
+      "passed": true
+    },
+    {
+      "name": "pod_all_overlay_canceled: invisible pod HUD performs no lookup or drawing",
+      "passed": true
+    },
+    {
+      "name": "pod_gui_canceled: pod Pre queries only on crosshair while player exists",
+      "passed": true
+    },
+    {
+      "name": "pod_gui_canceled: carrier at most once per GUI pass",
+      "passed": true
+    },
+    {
+      "name": "pod_gui_canceled: periscope at most once per GUI pass",
+      "passed": true
+    },
+    {
+      "name": "pod_gui_canceled: HUD resolves at most one pod per GUI pass",
+      "passed": true
+    },
+    {
+      "name": "pod_gui_canceled: invisible pod HUD performs no lookup or drawing",
+      "passed": true
+    },
+    {
+      "name": "pod_wrong_vehicle: pod Pre queries only on crosshair while player exists",
+      "passed": false
+    },
+    {
+      "name": "pod_wrong_vehicle: carrier at most once per GUI pass",
+      "passed": true
+    },
+    {
+      "name": "pod_wrong_vehicle: periscope at most once per GUI pass",
+      "passed": true
+    },
+    {
+      "name": "pod_wrong_vehicle: HUD resolves at most one pod per GUI pass",
+      "passed": false
+    },
+    {
+      "name": "pod_lifecycle: pod Pre queries only on crosshair while player exists",
+      "passed": false
+    },
+    {
+      "name": "pod_lifecycle: carrier at most once per GUI pass",
+      "passed": true
+    },
+    {
+      "name": "pod_lifecycle: periscope at most once per GUI pass",
+      "passed": true
+    },
+    {
+      "name": "pod_lifecycle: HUD resolves at most one pod per GUI pass",
+      "passed": false
+    },
+    {
+      "name": "pod_small_window: pod Pre queries only on crosshair while player exists",
+      "passed": false
+    },
+    {
+      "name": "pod_small_window: carrier at most once per GUI pass",
+      "passed": true
+    },
+    {
+      "name": "pod_small_window: periscope at most once per GUI pass",
+      "passed": true
+    },
+    {
+      "name": "pod_small_window: HUD resolves at most one pod per GUI pass",
+      "passed": false
+    },
+    {
+      "name": "carrier_active: one independent full-GUI Post drawing",
+      "passed": false
+    },
+    {
+      "name": "carrier_debug_on: one independent full-GUI Post drawing",
+      "passed": false
+    },
+    {
+      "name": "carrier_hidden: one independent full-GUI Post drawing",
+      "passed": false
+    },
+    {
+      "name": "carrier_third: one independent full-GUI Post drawing",
+      "passed": false
+    },
+    {
+      "name": "carrier_all_overlay_canceled: one independent full-GUI Post drawing",
+      "passed": false
+    },
+    {
+      "name": "carrier: global GUI cancellation still suppresses drawing",
+      "passed": true
+    },
+    {
+      "name": "carrier: exit/cleared world/re-entry do not retain a frame cache",
+      "passed": false
+    },
+    {
+      "name": "periscope_active: one independent full-GUI Post drawing",
+      "passed": false
+    },
+    {
+      "name": "periscope_debug_on: one independent full-GUI Post drawing",
+      "passed": false
+    },
+    {
+      "name": "periscope_hidden: one independent full-GUI Post drawing",
+      "passed": false
+    },
+    {
+      "name": "periscope_third: one independent full-GUI Post drawing",
+      "passed": false
+    },
+    {
+      "name": "periscope_all_overlay_canceled: one independent full-GUI Post drawing",
+      "passed": false
+    },
+    {
+      "name": "periscope: global GUI cancellation still suppresses drawing",
+      "passed": true
+    },
+    {
+      "name": "periscope: exit/cleared world/re-entry do not retain a frame cache",
+      "passed": false
+    },
+    {
+      "name": "carrier screen guard remains effective",
+      "passed": true
+    },
+    {
+      "name": "periscope_enter_start: transition is rendered once",
+      "passed": false
+    },
+    {
+      "name": "periscope_enter_middle: transition is rendered once",
+      "passed": false
+    },
+    {
+      "name": "periscope_enter_late: transition is rendered once",
+      "passed": false
+    },
+    {
+      "name": "periscope_exit_middle: transition is rendered once",
+      "passed": false
+    },
+    {
+      "name": "periscope_exit_end: transition is rendered once",
+      "passed": false
+    },
+    {
+      "name": "pod_flying: use resolved pod for phase and instruments",
+      "passed": false
+    },
+    {
+      "name": "pod_flying: seated vanilla crosshair remains canceled",
+      "passed": true
+    },
+    {
+      "name": "pod_cradled: use resolved pod for phase and instruments",
+      "passed": false
+    },
+    {
+      "name": "pod_cradled: seated vanilla crosshair remains canceled",
+      "passed": true
+    },
+    {
+      "name": "pod_landed: use resolved pod for phase and instruments",
+      "passed": false
+    },
+    {
+      "name": "pod_landed: seated vanilla crosshair remains canceled",
+      "passed": true
+    },
+    {
+      "name": "pod_ttl_warning: use resolved pod for phase and instruments",
+      "passed": false
+    },
+    {
+      "name": "pod_ttl_warning: seated vanilla crosshair remains canceled",
+      "passed": true
+    },
+    {
+      "name": "pod_small_window: use resolved pod for phase and instruments",
+      "passed": false
+    },
+    {
+      "name": "pod_small_window: seated vanilla crosshair remains canceled",
+      "passed": true
+    },
+    {
+      "name": "pod lifecycle: new entity/world, camera change, dismount and re-entry invalidate naturally",
+      "passed": false
+    },
+    {
+      "name": "pod lifecycle actually exercises flying, landed and cradled outputs",
+      "passed": true
+    },
+    {
+      "name": "production sources unchanged during probe",
+      "passed": true
+    }
+  ],
+  "current": [
+    {
+      "scenario": "idle",
+      "gui_passes": 1,
+      "overlay_entries_per_pass": 33,
+      "pod_pre_queries": 33,
+      "pod_pre_calls": 33,
+      "crosshair_canceled": 0,
+      "vanilla_crosshair": 1,
+      "hud": {
+        "carrier": {
+          "invocations": 33,
+          "draw_passes": 0,
+          "entity_queries": 0,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        },
+        "periscope": {
+          "invocations": 33,
+          "draw_passes": 0,
+          "entity_queries": 0,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        },
+        "pod": {
+          "invocations": 33,
+          "draw_passes": 0,
+          "entity_queries": 33,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        }
+      }
+    },
+    {
+      "scenario": "idle_hidden",
+      "gui_passes": 1,
+      "overlay_entries_per_pass": 33,
+      "pod_pre_queries": 33,
+      "pod_pre_calls": 33,
+      "crosshair_canceled": 0,
+      "vanilla_crosshair": 0,
+      "hud": {
+        "carrier": {
+          "invocations": 33,
+          "draw_passes": 0,
+          "entity_queries": 0,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        },
+        "periscope": {
+          "invocations": 33,
+          "draw_passes": 0,
+          "entity_queries": 0,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        },
+        "pod": {
+          "invocations": 33,
+          "draw_passes": 0,
+          "entity_queries": 33,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        }
+      }
+    },
+    {
+      "scenario": "idle_third",
+      "gui_passes": 1,
+      "overlay_entries_per_pass": 33,
+      "pod_pre_queries": 33,
+      "pod_pre_calls": 33,
+      "crosshair_canceled": 0,
+      "vanilla_crosshair": 1,
+      "hud": {
+        "carrier": {
+          "invocations": 33,
+          "draw_passes": 0,
+          "entity_queries": 0,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        },
+        "periscope": {
+          "invocations": 33,
+          "draw_passes": 0,
+          "entity_queries": 0,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        },
+        "pod": {
+          "invocations": 33,
+          "draw_passes": 0,
+          "entity_queries": 33,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        }
+      }
+    },
+    {
+      "scenario": "no_player",
+      "gui_passes": 1,
+      "overlay_entries_per_pass": 33,
+      "pod_pre_queries": 0,
+      "pod_pre_calls": 33,
+      "crosshair_canceled": 0,
+      "vanilla_crosshair": 1,
+      "hud": {
+        "carrier": {
+          "invocations": 33,
+          "draw_passes": 0,
+          "entity_queries": 0,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        },
+        "periscope": {
+          "invocations": 33,
+          "draw_passes": 0,
+          "entity_queries": 0,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        },
+        "pod": {
+          "invocations": 33,
+          "draw_passes": 0,
+          "entity_queries": 0,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        }
+      }
+    },
+    {
+      "scenario": "no_options",
+      "gui_passes": 1,
+      "overlay_entries_per_pass": 33,
+      "pod_pre_queries": 33,
+      "pod_pre_calls": 33,
+      "crosshair_canceled": 0,
+      "vanilla_crosshair": 0,
+      "hud": {
+        "carrier": {
+          "invocations": 33,
+          "draw_passes": 0,
+          "entity_queries": 0,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        },
+        "periscope": {
+          "invocations": 33,
+          "draw_passes": 0,
+          "entity_queries": 0,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        },
+        "pod": {
+          "invocations": 33,
+          "draw_passes": 0,
+          "entity_queries": 33,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        }
+      }
+    },
+    {
+      "scenario": "carrier_active",
+      "gui_passes": 1,
+      "overlay_entries_per_pass": 33,
+      "pod_pre_queries": 33,
+      "pod_pre_calls": 33,
+      "crosshair_canceled": 1,
+      "vanilla_crosshair": 0,
+      "hud": {
+        "carrier": {
+          "invocations": 2,
+          "draw_passes": 2,
+          "entity_queries": 0,
+          "ghost_samples": 4,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 316,
+          "pass_digests": [
+            "768786eaa07f61ae5bce75a2abd4fa03846621ad5d8db0f9ce7649df8c7d9f04",
+            "768786eaa07f61ae5bce75a2abd4fa03846621ad5d8db0f9ce7649df8c7d9f04"
+          ]
+        },
+        "periscope": {
+          "invocations": 2,
+          "draw_passes": 0,
+          "entity_queries": 0,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        },
+        "pod": {
+          "invocations": 2,
+          "draw_passes": 0,
+          "entity_queries": 2,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        }
+      }
+    },
+    {
+      "scenario": "carrier_populated",
+      "gui_passes": 1,
+      "overlay_entries_per_pass": 33,
+      "pod_pre_queries": 33,
+      "pod_pre_calls": 33,
+      "crosshair_canceled": 1,
+      "vanilla_crosshair": 0,
+      "hud": {
+        "carrier": {
+          "invocations": 2,
+          "draw_passes": 2,
+          "entity_queries": 0,
+          "ghost_samples": 4,
+          "projections": 152,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 1152,
+          "pass_digests": [
+            "84d44ebcca8c0eb66612d14a0b504a01a508930e93c94d860f12cdceaca236ef",
+            "84d44ebcca8c0eb66612d14a0b504a01a508930e93c94d860f12cdceaca236ef"
+          ]
+        },
+        "periscope": {
+          "invocations": 2,
+          "draw_passes": 0,
+          "entity_queries": 0,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        },
+        "pod": {
+          "invocations": 2,
+          "draw_passes": 0,
+          "entity_queries": 2,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        }
+      }
+    },
+    {
+      "scenario": "carrier_debug_on",
+      "gui_passes": 1,
+      "overlay_entries_per_pass": 33,
+      "pod_pre_queries": 33,
+      "pod_pre_calls": 33,
+      "crosshair_canceled": 1,
+      "vanilla_crosshair": 0,
+      "hud": {
+        "carrier": {
+          "invocations": 2,
+          "draw_passes": 2,
+          "entity_queries": 0,
+          "ghost_samples": 4,
+          "projections": 152,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 1152,
+          "pass_digests": [
+            "84d44ebcca8c0eb66612d14a0b504a01a508930e93c94d860f12cdceaca236ef",
+            "84d44ebcca8c0eb66612d14a0b504a01a508930e93c94d860f12cdceaca236ef"
+          ]
+        },
+        "periscope": {
+          "invocations": 2,
+          "draw_passes": 0,
+          "entity_queries": 0,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        },
+        "pod": {
+          "invocations": 2,
+          "draw_passes": 0,
+          "entity_queries": 2,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        }
+      }
+    },
+    {
+      "scenario": "carrier_screen",
+      "gui_passes": 1,
+      "overlay_entries_per_pass": 33,
+      "pod_pre_queries": 33,
+      "pod_pre_calls": 33,
+      "crosshair_canceled": 1,
+      "vanilla_crosshair": 0,
+      "hud": {
+        "carrier": {
+          "invocations": 2,
+          "draw_passes": 0,
+          "entity_queries": 0,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        },
+        "periscope": {
+          "invocations": 2,
+          "draw_passes": 0,
+          "entity_queries": 0,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        },
+        "pod": {
+          "invocations": 2,
+          "draw_passes": 0,
+          "entity_queries": 2,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        }
+      }
+    },
+    {
+      "scenario": "carrier_hidden",
+      "gui_passes": 1,
+      "overlay_entries_per_pass": 33,
+      "pod_pre_queries": 33,
+      "pod_pre_calls": 33,
+      "crosshair_canceled": 1,
+      "vanilla_crosshair": 0,
+      "hud": {
+        "carrier": {
+          "invocations": 2,
+          "draw_passes": 2,
+          "entity_queries": 0,
+          "ghost_samples": 4,
+          "projections": 152,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 1152,
+          "pass_digests": [
+            "84d44ebcca8c0eb66612d14a0b504a01a508930e93c94d860f12cdceaca236ef",
+            "84d44ebcca8c0eb66612d14a0b504a01a508930e93c94d860f12cdceaca236ef"
+          ]
+        },
+        "periscope": {
+          "invocations": 2,
+          "draw_passes": 0,
+          "entity_queries": 0,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        },
+        "pod": {
+          "invocations": 2,
+          "draw_passes": 0,
+          "entity_queries": 2,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        }
+      }
+    },
+    {
+      "scenario": "carrier_third",
+      "gui_passes": 1,
+      "overlay_entries_per_pass": 33,
+      "pod_pre_queries": 33,
+      "pod_pre_calls": 33,
+      "crosshair_canceled": 1,
+      "vanilla_crosshair": 0,
+      "hud": {
+        "carrier": {
+          "invocations": 2,
+          "draw_passes": 2,
+          "entity_queries": 0,
+          "ghost_samples": 4,
+          "projections": 152,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 1152,
+          "pass_digests": [
+            "84d44ebcca8c0eb66612d14a0b504a01a508930e93c94d860f12cdceaca236ef",
+            "84d44ebcca8c0eb66612d14a0b504a01a508930e93c94d860f12cdceaca236ef"
+          ]
+        },
+        "periscope": {
+          "invocations": 2,
+          "draw_passes": 0,
+          "entity_queries": 0,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        },
+        "pod": {
+          "invocations": 2,
+          "draw_passes": 0,
+          "entity_queries": 2,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        }
+      }
+    },
+    {
+      "scenario": "carrier_all_overlay_canceled",
+      "gui_passes": 1,
+      "overlay_entries_per_pass": 33,
+      "pod_pre_queries": 33,
+      "pod_pre_calls": 33,
+      "crosshair_canceled": 1,
+      "vanilla_crosshair": 0,
+      "hud": {
+        "carrier": {
+          "invocations": 0,
+          "draw_passes": 0,
+          "entity_queries": 0,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        },
+        "periscope": {
+          "invocations": 0,
+          "draw_passes": 0,
+          "entity_queries": 0,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        },
+        "pod": {
+          "invocations": 0,
+          "draw_passes": 0,
+          "entity_queries": 0,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        }
+      }
+    },
+    {
+      "scenario": "carrier_gui_canceled",
+      "gui_passes": 0,
+      "overlay_entries_per_pass": 33,
+      "pod_pre_queries": 0,
+      "pod_pre_calls": 0,
+      "crosshair_canceled": 0,
+      "vanilla_crosshair": 0,
+      "hud": {
+        "carrier": {
+          "invocations": 0,
+          "draw_passes": 0,
+          "entity_queries": 0,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        },
+        "periscope": {
+          "invocations": 0,
+          "draw_passes": 0,
+          "entity_queries": 0,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        },
+        "pod": {
+          "invocations": 0,
+          "draw_passes": 0,
+          "entity_queries": 0,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        }
+      }
+    },
+    {
+      "scenario": "carrier_lifecycle",
+      "gui_passes": 3,
+      "overlay_entries_per_pass": 33,
+      "pod_pre_queries": 66,
+      "pod_pre_calls": 99,
+      "crosshair_canceled": 2,
+      "vanilla_crosshair": 1,
+      "hud": {
+        "carrier": {
+          "invocations": 37,
+          "draw_passes": 4,
+          "entity_queries": 0,
+          "ghost_samples": 8,
+          "projections": 304,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 2304,
+          "pass_digests": [
+            "84d44ebcca8c0eb66612d14a0b504a01a508930e93c94d860f12cdceaca236ef",
+            "84d44ebcca8c0eb66612d14a0b504a01a508930e93c94d860f12cdceaca236ef",
+            "84d44ebcca8c0eb66612d14a0b504a01a508930e93c94d860f12cdceaca236ef",
+            "84d44ebcca8c0eb66612d14a0b504a01a508930e93c94d860f12cdceaca236ef"
+          ]
+        },
+        "periscope": {
+          "invocations": 37,
+          "draw_passes": 0,
+          "entity_queries": 0,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        },
+        "pod": {
+          "invocations": 37,
+          "draw_passes": 0,
+          "entity_queries": 4,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        }
+      }
+    },
+    {
+      "scenario": "periscope_active",
+      "gui_passes": 1,
+      "overlay_entries_per_pass": 33,
+      "pod_pre_queries": 33,
+      "pod_pre_calls": 33,
+      "crosshair_canceled": 1,
+      "vanilla_crosshair": 0,
+      "hud": {
+        "carrier": {
+          "invocations": 2,
+          "draw_passes": 0,
+          "entity_queries": 0,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        },
+        "periscope": {
+          "invocations": 2,
+          "draw_passes": 2,
+          "entity_queries": 0,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 2516,
+          "mesh_begins": 12,
+          "commands": 2890,
+          "pass_digests": [
+            "59f4dc4e5cf1a9d8a88b5d3051f76d88989eb6c0749a1c35e2cb488bc2603e53",
+            "59f4dc4e5cf1a9d8a88b5d3051f76d88989eb6c0749a1c35e2cb488bc2603e53"
+          ]
+        },
+        "pod": {
+          "invocations": 2,
+          "draw_passes": 0,
+          "entity_queries": 2,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        }
+      }
+    },
+    {
+      "scenario": "periscope_debug_on",
+      "gui_passes": 1,
+      "overlay_entries_per_pass": 33,
+      "pod_pre_queries": 33,
+      "pod_pre_calls": 33,
+      "crosshair_canceled": 1,
+      "vanilla_crosshair": 0,
+      "hud": {
+        "carrier": {
+          "invocations": 2,
+          "draw_passes": 0,
+          "entity_queries": 0,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        },
+        "periscope": {
+          "invocations": 2,
+          "draw_passes": 2,
+          "entity_queries": 0,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 2516,
+          "mesh_begins": 12,
+          "commands": 2890,
+          "pass_digests": [
+            "59f4dc4e5cf1a9d8a88b5d3051f76d88989eb6c0749a1c35e2cb488bc2603e53",
+            "59f4dc4e5cf1a9d8a88b5d3051f76d88989eb6c0749a1c35e2cb488bc2603e53"
+          ]
+        },
+        "pod": {
+          "invocations": 2,
+          "draw_passes": 0,
+          "entity_queries": 2,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        }
+      }
+    },
+    {
+      "scenario": "periscope_hidden",
+      "gui_passes": 1,
+      "overlay_entries_per_pass": 33,
+      "pod_pre_queries": 33,
+      "pod_pre_calls": 33,
+      "crosshair_canceled": 1,
+      "vanilla_crosshair": 0,
+      "hud": {
+        "carrier": {
+          "invocations": 2,
+          "draw_passes": 0,
+          "entity_queries": 0,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        },
+        "periscope": {
+          "invocations": 2,
+          "draw_passes": 2,
+          "entity_queries": 0,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 2516,
+          "mesh_begins": 12,
+          "commands": 2890,
+          "pass_digests": [
+            "59f4dc4e5cf1a9d8a88b5d3051f76d88989eb6c0749a1c35e2cb488bc2603e53",
+            "59f4dc4e5cf1a9d8a88b5d3051f76d88989eb6c0749a1c35e2cb488bc2603e53"
+          ]
+        },
+        "pod": {
+          "invocations": 2,
+          "draw_passes": 0,
+          "entity_queries": 2,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        }
+      }
+    },
+    {
+      "scenario": "periscope_third",
+      "gui_passes": 1,
+      "overlay_entries_per_pass": 33,
+      "pod_pre_queries": 33,
+      "pod_pre_calls": 33,
+      "crosshair_canceled": 1,
+      "vanilla_crosshair": 0,
+      "hud": {
+        "carrier": {
+          "invocations": 2,
+          "draw_passes": 0,
+          "entity_queries": 0,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        },
+        "periscope": {
+          "invocations": 2,
+          "draw_passes": 2,
+          "entity_queries": 0,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 2516,
+          "mesh_begins": 12,
+          "commands": 2890,
+          "pass_digests": [
+            "59f4dc4e5cf1a9d8a88b5d3051f76d88989eb6c0749a1c35e2cb488bc2603e53",
+            "59f4dc4e5cf1a9d8a88b5d3051f76d88989eb6c0749a1c35e2cb488bc2603e53"
+          ]
+        },
+        "pod": {
+          "invocations": 2,
+          "draw_passes": 0,
+          "entity_queries": 2,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        }
+      }
+    },
+    {
+      "scenario": "periscope_enter_start",
+      "gui_passes": 1,
+      "overlay_entries_per_pass": 33,
+      "pod_pre_queries": 33,
+      "pod_pre_calls": 33,
+      "crosshair_canceled": 1,
+      "vanilla_crosshair": 0,
+      "hud": {
+        "carrier": {
+          "invocations": 2,
+          "draw_passes": 0,
+          "entity_queries": 0,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        },
+        "periscope": {
+          "invocations": 2,
+          "draw_passes": 2,
+          "entity_queries": 0,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 768,
+          "mesh_begins": 2,
+          "commands": 778,
+          "pass_digests": [
+            "7fd9c8e75dc9f1871351df9ed2c1ed5276c8d6956821fc48bb42a61d8fa71623",
+            "7fd9c8e75dc9f1871351df9ed2c1ed5276c8d6956821fc48bb42a61d8fa71623"
+          ]
+        },
+        "pod": {
+          "invocations": 2,
+          "draw_passes": 0,
+          "entity_queries": 2,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        }
+      }
+    },
+    {
+      "scenario": "periscope_enter_middle",
+      "gui_passes": 1,
+      "overlay_entries_per_pass": 33,
+      "pod_pre_queries": 33,
+      "pod_pre_calls": 33,
+      "crosshair_canceled": 1,
+      "vanilla_crosshair": 0,
+      "hud": {
+        "carrier": {
+          "invocations": 2,
+          "draw_passes": 0,
+          "entity_queries": 0,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        },
+        "periscope": {
+          "invocations": 2,
+          "draw_passes": 2,
+          "entity_queries": 0,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 2516,
+          "mesh_begins": 12,
+          "commands": 2576,
+          "pass_digests": [
+            "3e430a5e3141af5b0b1ef0a96ec43f94bcd6f8764ae875c197279d95a206343a",
+            "3e430a5e3141af5b0b1ef0a96ec43f94bcd6f8764ae875c197279d95a206343a"
+          ]
+        },
+        "pod": {
+          "invocations": 2,
+          "draw_passes": 0,
+          "entity_queries": 2,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        }
+      }
+    },
+    {
+      "scenario": "periscope_enter_late",
+      "gui_passes": 1,
+      "overlay_entries_per_pass": 33,
+      "pod_pre_queries": 33,
+      "pod_pre_calls": 33,
+      "crosshair_canceled": 1,
+      "vanilla_crosshair": 0,
+      "hud": {
+        "carrier": {
+          "invocations": 2,
+          "draw_passes": 0,
+          "entity_queries": 0,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        },
+        "periscope": {
+          "invocations": 2,
+          "draw_passes": 2,
+          "entity_queries": 0,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 2516,
+          "mesh_begins": 12,
+          "commands": 2884,
+          "pass_digests": [
+            "28d411920f3ba90a6cb5216f895ee81a9bca7890030c1f69ef95599b38c774d5",
+            "28d411920f3ba90a6cb5216f895ee81a9bca7890030c1f69ef95599b38c774d5"
+          ]
+        },
+        "pod": {
+          "invocations": 2,
+          "draw_passes": 0,
+          "entity_queries": 2,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        }
+      }
+    },
+    {
+      "scenario": "periscope_exit_middle",
+      "gui_passes": 1,
+      "overlay_entries_per_pass": 33,
+      "pod_pre_queries": 33,
+      "pod_pre_calls": 33,
+      "crosshair_canceled": 1,
+      "vanilla_crosshair": 0,
+      "hud": {
+        "carrier": {
+          "invocations": 2,
+          "draw_passes": 0,
+          "entity_queries": 0,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        },
+        "periscope": {
+          "invocations": 2,
+          "draw_passes": 2,
+          "entity_queries": 0,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 2324,
+          "mesh_begins": 12,
+          "commands": 2384,
+          "pass_digests": [
+            "0dbd7b962ae18eeb59e3bc9042d10f98f877b11204fbacf6b6b0ab313c4ddd0e",
+            "0dbd7b962ae18eeb59e3bc9042d10f98f877b11204fbacf6b6b0ab313c4ddd0e"
+          ]
+        },
+        "pod": {
+          "invocations": 2,
+          "draw_passes": 0,
+          "entity_queries": 2,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        }
+      }
+    },
+    {
+      "scenario": "periscope_exit_end",
+      "gui_passes": 1,
+      "overlay_entries_per_pass": 33,
+      "pod_pre_queries": 33,
+      "pod_pre_calls": 33,
+      "crosshair_canceled": 1,
+      "vanilla_crosshair": 0,
+      "hud": {
+        "carrier": {
+          "invocations": 2,
+          "draw_passes": 0,
+          "entity_queries": 0,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        },
+        "periscope": {
+          "invocations": 2,
+          "draw_passes": 2,
+          "entity_queries": 0,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 2,
+          "pass_digests": [
+            "fd78d0d5fe4ae72178305580167cda130f53e47e17ee451a0ad3463cb8a99be5",
+            "fd78d0d5fe4ae72178305580167cda130f53e47e17ee451a0ad3463cb8a99be5"
+          ]
+        },
+        "pod": {
+          "invocations": 2,
+          "draw_passes": 0,
+          "entity_queries": 2,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        }
+      }
+    },
+    {
+      "scenario": "periscope_all_overlay_canceled",
+      "gui_passes": 1,
+      "overlay_entries_per_pass": 33,
+      "pod_pre_queries": 33,
+      "pod_pre_calls": 33,
+      "crosshair_canceled": 1,
+      "vanilla_crosshair": 0,
+      "hud": {
+        "carrier": {
+          "invocations": 0,
+          "draw_passes": 0,
+          "entity_queries": 0,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        },
+        "periscope": {
+          "invocations": 0,
+          "draw_passes": 0,
+          "entity_queries": 0,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        },
+        "pod": {
+          "invocations": 0,
+          "draw_passes": 0,
+          "entity_queries": 0,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        }
+      }
+    },
+    {
+      "scenario": "periscope_gui_canceled",
+      "gui_passes": 0,
+      "overlay_entries_per_pass": 33,
+      "pod_pre_queries": 0,
+      "pod_pre_calls": 0,
+      "crosshair_canceled": 0,
+      "vanilla_crosshair": 0,
+      "hud": {
+        "carrier": {
+          "invocations": 0,
+          "draw_passes": 0,
+          "entity_queries": 0,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        },
+        "periscope": {
+          "invocations": 0,
+          "draw_passes": 0,
+          "entity_queries": 0,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        },
+        "pod": {
+          "invocations": 0,
+          "draw_passes": 0,
+          "entity_queries": 0,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        }
+      }
+    },
+    {
+      "scenario": "periscope_lifecycle",
+      "gui_passes": 3,
+      "overlay_entries_per_pass": 33,
+      "pod_pre_queries": 66,
+      "pod_pre_calls": 99,
+      "crosshair_canceled": 2,
+      "vanilla_crosshair": 1,
+      "hud": {
+        "carrier": {
+          "invocations": 37,
+          "draw_passes": 0,
+          "entity_queries": 0,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        },
+        "periscope": {
+          "invocations": 37,
+          "draw_passes": 4,
+          "entity_queries": 0,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 5032,
+          "mesh_begins": 24,
+          "commands": 5774,
+          "pass_digests": [
+            "59f4dc4e5cf1a9d8a88b5d3051f76d88989eb6c0749a1c35e2cb488bc2603e53",
+            "59f4dc4e5cf1a9d8a88b5d3051f76d88989eb6c0749a1c35e2cb488bc2603e53",
+            "66a2ee17a794ab4ddabbb6edea85f9808147c5bd6541eb96a9ef426794840deb",
+            "66a2ee17a794ab4ddabbb6edea85f9808147c5bd6541eb96a9ef426794840deb"
+          ]
+        },
+        "pod": {
+          "invocations": 37,
+          "draw_passes": 0,
+          "entity_queries": 4,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        }
+      }
+    },
+    {
+      "scenario": "pod_flying",
+      "gui_passes": 1,
+      "overlay_entries_per_pass": 33,
+      "pod_pre_queries": 33,
+      "pod_pre_calls": 33,
+      "crosshair_canceled": 1,
+      "vanilla_crosshair": 0,
+      "hud": {
+        "carrier": {
+          "invocations": 32,
+          "draw_passes": 0,
+          "entity_queries": 0,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        },
+        "periscope": {
+          "invocations": 32,
+          "draw_passes": 0,
+          "entity_queries": 0,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        },
+        "pod": {
+          "invocations": 32,
+          "draw_passes": 1,
+          "entity_queries": 34,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 48,
+          "mesh_begins": 0,
+          "commands": 30,
+          "pass_digests": [
+            "ee5248d412f296f958591f5dd90d35034dd84977221dfc77a29cb9671f49822e"
+          ]
+        }
+      }
+    },
+    {
+      "scenario": "pod_cradled",
+      "gui_passes": 1,
+      "overlay_entries_per_pass": 33,
+      "pod_pre_queries": 33,
+      "pod_pre_calls": 33,
+      "crosshair_canceled": 1,
+      "vanilla_crosshair": 0,
+      "hud": {
+        "carrier": {
+          "invocations": 32,
+          "draw_passes": 0,
+          "entity_queries": 0,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        },
+        "periscope": {
+          "invocations": 32,
+          "draw_passes": 0,
+          "entity_queries": 0,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        },
+        "pod": {
+          "invocations": 32,
+          "draw_passes": 1,
+          "entity_queries": 34,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 48,
+          "mesh_begins": 0,
+          "commands": 31,
+          "pass_digests": [
+            "1b7ea71e026550615699876cde66e48aea05114c7b6ef7050d72823cb945f071"
+          ]
+        }
+      }
+    },
+    {
+      "scenario": "pod_landed",
+      "gui_passes": 1,
+      "overlay_entries_per_pass": 33,
+      "pod_pre_queries": 33,
+      "pod_pre_calls": 33,
+      "crosshair_canceled": 1,
+      "vanilla_crosshair": 0,
+      "hud": {
+        "carrier": {
+          "invocations": 32,
+          "draw_passes": 0,
+          "entity_queries": 0,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        },
+        "periscope": {
+          "invocations": 32,
+          "draw_passes": 0,
+          "entity_queries": 0,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        },
+        "pod": {
+          "invocations": 32,
+          "draw_passes": 1,
+          "entity_queries": 34,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 48,
+          "mesh_begins": 0,
+          "commands": 32,
+          "pass_digests": [
+            "1caf4797fe8c0c1121c999efa9afc491b2d1d6033d0e6ebec81ad2c1e9173518"
+          ]
+        }
+      }
+    },
+    {
+      "scenario": "pod_ttl_warning",
+      "gui_passes": 1,
+      "overlay_entries_per_pass": 33,
+      "pod_pre_queries": 33,
+      "pod_pre_calls": 33,
+      "crosshair_canceled": 1,
+      "vanilla_crosshair": 0,
+      "hud": {
+        "carrier": {
+          "invocations": 32,
+          "draw_passes": 0,
+          "entity_queries": 0,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        },
+        "periscope": {
+          "invocations": 32,
+          "draw_passes": 0,
+          "entity_queries": 0,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        },
+        "pod": {
+          "invocations": 32,
+          "draw_passes": 1,
+          "entity_queries": 34,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 48,
+          "mesh_begins": 0,
+          "commands": 33,
+          "pass_digests": [
+            "c6aa8989ab1a0dcbf9cb530b6bb31256a85c49367cde4525073e48e7c75e9cc0"
+          ]
+        }
+      }
+    },
+    {
+      "scenario": "pod_hidden",
+      "gui_passes": 1,
+      "overlay_entries_per_pass": 33,
+      "pod_pre_queries": 33,
+      "pod_pre_calls": 33,
+      "crosshair_canceled": 1,
+      "vanilla_crosshair": 0,
+      "hud": {
+        "carrier": {
+          "invocations": 32,
+          "draw_passes": 0,
+          "entity_queries": 0,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        },
+        "periscope": {
+          "invocations": 32,
+          "draw_passes": 0,
+          "entity_queries": 0,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        },
+        "pod": {
+          "invocations": 32,
+          "draw_passes": 0,
+          "entity_queries": 32,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        }
+      }
+    },
+    {
+      "scenario": "pod_third_back",
+      "gui_passes": 1,
+      "overlay_entries_per_pass": 33,
+      "pod_pre_queries": 33,
+      "pod_pre_calls": 33,
+      "crosshair_canceled": 1,
+      "vanilla_crosshair": 0,
+      "hud": {
+        "carrier": {
+          "invocations": 32,
+          "draw_passes": 0,
+          "entity_queries": 0,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        },
+        "periscope": {
+          "invocations": 32,
+          "draw_passes": 0,
+          "entity_queries": 0,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        },
+        "pod": {
+          "invocations": 32,
+          "draw_passes": 0,
+          "entity_queries": 32,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        }
+      }
+    },
+    {
+      "scenario": "pod_third_front",
+      "gui_passes": 1,
+      "overlay_entries_per_pass": 33,
+      "pod_pre_queries": 33,
+      "pod_pre_calls": 33,
+      "crosshair_canceled": 1,
+      "vanilla_crosshair": 0,
+      "hud": {
+        "carrier": {
+          "invocations": 32,
+          "draw_passes": 0,
+          "entity_queries": 0,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        },
+        "periscope": {
+          "invocations": 32,
+          "draw_passes": 0,
+          "entity_queries": 0,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        },
+        "pod": {
+          "invocations": 32,
+          "draw_passes": 0,
+          "entity_queries": 32,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        }
+      }
+    },
+    {
+      "scenario": "pod_all_overlay_canceled",
+      "gui_passes": 1,
+      "overlay_entries_per_pass": 33,
+      "pod_pre_queries": 33,
+      "pod_pre_calls": 33,
+      "crosshair_canceled": 1,
+      "vanilla_crosshair": 0,
+      "hud": {
+        "carrier": {
+          "invocations": 0,
+          "draw_passes": 0,
+          "entity_queries": 0,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        },
+        "periscope": {
+          "invocations": 0,
+          "draw_passes": 0,
+          "entity_queries": 0,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        },
+        "pod": {
+          "invocations": 0,
+          "draw_passes": 0,
+          "entity_queries": 0,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        }
+      }
+    },
+    {
+      "scenario": "pod_gui_canceled",
+      "gui_passes": 0,
+      "overlay_entries_per_pass": 33,
+      "pod_pre_queries": 0,
+      "pod_pre_calls": 0,
+      "crosshair_canceled": 0,
+      "vanilla_crosshair": 0,
+      "hud": {
+        "carrier": {
+          "invocations": 0,
+          "draw_passes": 0,
+          "entity_queries": 0,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        },
+        "periscope": {
+          "invocations": 0,
+          "draw_passes": 0,
+          "entity_queries": 0,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        },
+        "pod": {
+          "invocations": 0,
+          "draw_passes": 0,
+          "entity_queries": 0,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        }
+      }
+    },
+    {
+      "scenario": "pod_wrong_vehicle",
+      "gui_passes": 1,
+      "overlay_entries_per_pass": 33,
+      "pod_pre_queries": 33,
+      "pod_pre_calls": 33,
+      "crosshair_canceled": 0,
+      "vanilla_crosshair": 1,
+      "hud": {
+        "carrier": {
+          "invocations": 33,
+          "draw_passes": 0,
+          "entity_queries": 0,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        },
+        "periscope": {
+          "invocations": 33,
+          "draw_passes": 0,
+          "entity_queries": 0,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        },
+        "pod": {
+          "invocations": 33,
+          "draw_passes": 0,
+          "entity_queries": 33,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        }
+      }
+    },
+    {
+      "scenario": "pod_lifecycle",
+      "gui_passes": 6,
+      "overlay_entries_per_pass": 33,
+      "pod_pre_queries": 165,
+      "pod_pre_calls": 198,
+      "crosshair_canceled": 4,
+      "vanilla_crosshair": 2,
+      "hud": {
+        "carrier": {
+          "invocations": 194,
+          "draw_passes": 0,
+          "entity_queries": 0,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        },
+        "periscope": {
+          "invocations": 194,
+          "draw_passes": 0,
+          "entity_queries": 0,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        },
+        "pod": {
+          "invocations": 194,
+          "draw_passes": 3,
+          "entity_queries": 167,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 144,
+          "mesh_begins": 0,
+          "commands": 93,
+          "pass_digests": [
+            "ee5248d412f296f958591f5dd90d35034dd84977221dfc77a29cb9671f49822e",
+            "1caf4797fe8c0c1121c999efa9afc491b2d1d6033d0e6ebec81ad2c1e9173518",
+            "1b7ea71e026550615699876cde66e48aea05114c7b6ef7050d72823cb945f071"
+          ]
+        }
+      }
+    },
+    {
+      "scenario": "pod_small_window",
+      "gui_passes": 1,
+      "overlay_entries_per_pass": 33,
+      "pod_pre_queries": 33,
+      "pod_pre_calls": 33,
+      "crosshair_canceled": 1,
+      "vanilla_crosshair": 0,
+      "hud": {
+        "carrier": {
+          "invocations": 32,
+          "draw_passes": 0,
+          "entity_queries": 0,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        },
+        "periscope": {
+          "invocations": 32,
+          "draw_passes": 0,
+          "entity_queries": 0,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 0,
+          "mesh_begins": 0,
+          "commands": 0,
+          "pass_digests": []
+        },
+        "pod": {
+          "invocations": 32,
+          "draw_passes": 1,
+          "entity_queries": 34,
+          "ghost_samples": 0,
+          "projections": 0,
+          "vertices": 48,
+          "mesh_begins": 0,
+          "commands": 32,
+          "pass_digests": [
+            "5a4cbf26e17fbd85bd94277d52fc8704366d89e45e08981495b85831c4956da9"
+          ]
+        }
+      }
+    },
+    {
+      "scenario": "phase_api",
+      "values": [
+        1,
+        1,
+        2,
+        2
+      ]
+    }
+  ],
+  "baseline": null
+}
