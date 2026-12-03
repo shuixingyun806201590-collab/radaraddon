@@ -1,0 +1,437 @@
+{
+  "repository": "shuixingyun806201590-collab/radaraddon",
+  "branch": "perf/render-memory-pressure-r4-20261203",
+  "production_commit": "f5d2df67b35a0a5b705df02aaa854e97b2b42f4b",
+  "baseline": "e52c57610489900b770c9147ffafee49d3c2769d",
+  "tree": "a95893aadcbf68fb2abdca27b316e8b842f27700",
+  "merge_base": "e52c57610489900b770c9147ffafee49d3c2769d",
+  "ahead_by": 1,
+  "behind_by": 0,
+  "all_52_files_exact_readback": true,
+  "only_production_changes": [
+    "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundColourScratch.java",
+    "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundMeshColours.java"
+  ],
+  "files": [
+    {
+      "path": "AGENTS_HANDOFF.md",
+      "bytes": 11536,
+      "sha256": "4485a2aadd0b7aecc1be7310ddf53cd308a0febfe4d57089ffd93c63ac47f282",
+      "git_blob_sha1": "3de5977a2a055a0a2c024679840facf2254630fa",
+      "binary": false,
+      "exact_readback": true
+    },
+    {
+      "path": "docs/ai/evidence/render-memory-r4-20261203/allocation-source-audit.md",
+      "bytes": 10996,
+      "sha256": "a27fbc9c41bc9eeabd266770e716f76fa352422812217cfb6b8d03193ececcc2",
+      "git_blob_sha1": "3eeada9d2f270ef017118b673ef9a125bed648e8",
+      "binary": false,
+      "exact_readback": true
+    },
+    {
+      "path": "docs/ai/evidence/render-memory-r4-20261203/baseline-source-manifest.json",
+      "bytes": 5124,
+      "sha256": "489e7c557957b6436a2f9b6be054c9f816226a6dd631e730fd15d0abe8984eff",
+      "git_blob_sha1": "612691b5cd8d276957970f8f9c79bc5565c6d1f2",
+      "binary": false,
+      "exact_readback": true
+    },
+    {
+      "path": "docs/ai/evidence/render-memory-r4-20261203/colour-results.json",
+      "bytes": 25401,
+      "sha256": "f599d34a98bc36ea480f6daf8ae1e8e0ad3af1a53059bc86a6745ac33b9f528c",
+      "git_blob_sha1": "56bc666fd879fef7d22c2e09af08f8f1d670ad28",
+      "binary": false,
+      "exact_readback": true
+    },
+    {
+      "path": "docs/ai/evidence/render-memory-r4-20261203/colour-results.log",
+      "bytes": 17908,
+      "sha256": "310bebd32675afce7944db0a27445e33ff62f3a89709444c5e5abf899c256482",
+      "git_blob_sha1": "ed80c3e26ba282a2629496915f8dfceb92c46458",
+      "binary": false,
+      "exact_readback": true
+    },
+    {
+      "path": "docs/ai/evidence/render-memory-r4-20261203/memory-pressure-files.json",
+      "bytes": 4000,
+      "sha256": "4f784bb7f205ac0fe5695ecb05f779f508447807291d6ee880ecf994ea08e6e9",
+      "git_blob_sha1": "46f6331c81acb30b90b103031d7177c7f22b01ea",
+      "binary": false,
+      "exact_readback": true
+    },
+    {
+      "path": "docs/ai/evidence/render-memory-r4-20261203/probe-review.json",
+      "bytes": 3957,
+      "sha256": "5c5031e7dcc990f73235e97d8cc76424add497a164013fe2f6722e264ee60d6f",
+      "git_blob_sha1": "9c93850795897326144017b480f7c579f608a22b",
+      "binary": false,
+      "exact_readback": true
+    },
+    {
+      "path": "docs/ai/evidence/render-memory-r4-20261203/probe-source-verification.json",
+      "bytes": 3111,
+      "sha256": "168ffe37023bbbc5ec4fa9f3c84e346d6feb97281553e35a275d83e5d2966dd4",
+      "git_blob_sha1": "0d387d17a4db4a6961b419a4a5649bf22aafaf5a",
+      "binary": false,
+      "exact_readback": true
+    },
+    {
+      "path": "docs/ai/evidence/render-memory-r4-20261203/production-freeze.json",
+      "bytes": 645,
+      "sha256": "ad544283259a4a7a53f50f01f84d8e1317f4bc037a231c060360648e9d37ecb8",
+      "git_blob_sha1": "a41d02d5b3f91a1cbe434bd9c68bd8424be16f5e",
+      "binary": false,
+      "exact_readback": true
+    },
+    {
+      "path": "docs/ai/evidence/render-memory-r4-20261203/production.diff",
+      "bytes": 3253,
+      "sha256": "515d7d96d984da475b2d401ac1dbd68a18dade8075393b1ac4a467fb3287e85f",
+      "git_blob_sha1": "bdc899a761501c2a67f199afc498bbe300708c21",
+      "binary": false,
+      "exact_readback": true
+    },
+    {
+      "path": "docs/ai/evidence/render-memory-r4-20261203/root-memory-fixture.jfr.gz",
+      "bytes": 39456,
+      "sha256": "f1e5bb54f46d0ef3fd59820aa0dc145f57c5820699b3c119ce2d2edc6f5febb8",
+      "git_blob_sha1": "4cc1612e45c1bcb965e3d23565e631a44d5e5872",
+      "binary": true,
+      "exact_readback": true
+    },
+    {
+      "path": "docs/ai/evidence/render-memory-r4-20261203/root-memory-missing-summary.txt",
+      "bytes": 2350,
+      "sha256": "e211f28c1219017fc9788b8bf940860abc12bb8cd432ab858dc6b7fea3e1a6b1",
+      "git_blob_sha1": "70da8b358e0fc76d37bf8c95fb6d8d34425fe4d3",
+      "binary": false,
+      "exact_readback": true
+    },
+    {
+      "path": "docs/ai/evidence/render-memory-r4-20261203/root-memory-requested-settings.tsv",
+      "bytes": 1369,
+      "sha256": "6b0808c7c236c1299d4a3a34df6f8fb9484a30dd7c6c9f3fbb6a9b6986d349e7",
+      "git_blob_sha1": "da1810c43ca77e170dd706533135bf7efa10ebf9",
+      "binary": false,
+      "exact_readback": true
+    },
+    {
+      "path": "docs/ai/evidence/render-memory-r4-20261203/root-memory-review.json",
+      "bytes": 1974,
+      "sha256": "30b336e1287a4874855833bcbd796e550f85d1e3d9e130e380452e76f9c23c34",
+      "git_blob_sha1": "25f7d6739d539acf783f98776f2be6f815b12a7d",
+      "binary": false,
+      "exact_readback": true
+    },
+    {
+      "path": "docs/ai/evidence/render-memory-r4-20261203/root-memory-summary.txt",
+      "bytes": 2311,
+      "sha256": "bf48b2deed53b739c71a85ad2d2a7d834959f5aed698bfe01fb460c9d5613428",
+      "git_blob_sha1": "4a122cafc913009818a379a0e72f6e4881172e43",
+      "binary": false,
+      "exact_readback": true
+    },
+    {
+      "path": "docs/ai/evidence/render-memory-r4-20261203/root-memory-verification.txt",
+      "bytes": 3319,
+      "sha256": "db56617336b5898d7cc88ede1678afd66b2d4a77c6fa64947bac3848a099ac4e",
+      "git_blob_sha1": "5a5cd7a439923e0ac0734d04f1d3abbe9272f42b",
+      "binary": false,
+      "exact_readback": true
+    },
+    {
+      "path": "docs/ai/evidence/render-memory-r4-20261203/root-source-review.md",
+      "bytes": 3227,
+      "sha256": "492be15fd24398a4639e7277139420f20c9df35af1774036ad41ff587f634249",
+      "git_blob_sha1": "b68763c3c36d8cc5512b0992194aedf17e841263",
+      "binary": false,
+      "exact_readback": true
+    },
+    {
+      "path": "docs/ai/evidence/render-memory-r4-20261203/scoped-doc-check.json",
+      "bytes": 2014,
+      "sha256": "d363f4a56e16b438925dce1b8671e2c1dd951e26e686288d18287c1b056fe1ec",
+      "git_blob_sha1": "3daa43ed4131c5dace84ba7573e97892f9a22afb",
+      "binary": false,
+      "exact_readback": true
+    },
+    {
+      "path": "docs/ai/evidence/render-memory-r4-20261203/trace-analysis.json",
+      "bytes": 47417,
+      "sha256": "df1544f0efe7acdf95956aaaf36485163918aefed0995a24193217d819ce9933",
+      "git_blob_sha1": "e283e7cbe3b8e3ed8ded7b959623977db9c8ff42",
+      "binary": false,
+      "exact_readback": true
+    },
+    {
+      "path": "docs/ai/evidence/render-memory-r4-20261203/trace-download-verification.json",
+      "bytes": 8256,
+      "sha256": "52f4acf81af1fe516e53048f4e7c307831a846a242e7cb96c897885469fd7072",
+      "git_blob_sha1": "20e0bc51a1ae58485f47a015dc2b59a432a00b9c",
+      "binary": false,
+      "exact_readback": true
+    },
+    {
+      "path": "docs/ai/evidence/render-memory-r4-20261203/workspace-check.log",
+      "bytes": 19231,
+      "sha256": "588cfe4960ba07e090b6b5e02d307d5aa2433a75bbd10ab256344b8f47813843",
+      "git_blob_sha1": "6572dc5c7a7422d2e3a02c6e13443377c6c91ac0",
+      "binary": false,
+      "exact_readback": true
+    },
+    {
+      "path": "docs/ai/tasks/2026-12-03-render-memory-pressure-r4.md",
+      "bytes": 11646,
+      "sha256": "3e26b993e15d0b12002ff6dee84426d2f17ef2fc050ad2f51dfc13c2d2c103d4",
+      "git_blob_sha1": "b2a8435910ed761cdd1367aba6c2555db69dc1a4",
+      "binary": false,
+      "exact_readback": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundColourScratch.java",
+      "bytes": 937,
+      "sha256": "3fe66be1f53f77b11ecb94cdfb912a7dca12c90c9fd52d60ec65aca6f9cae302",
+      "git_blob_sha1": "5ef2abf10facd173cd6e7654c57b1375a0a22a59",
+      "binary": false,
+      "exact_readback": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundMeshColours.java",
+      "bytes": 32628,
+      "sha256": "5f4d99189d8b0bfb5aba395a0df73fb8193ca7f02a13a5e2c49f9a438bf696d3",
+      "git_blob_sha1": "51aecd14d848b060c8c96e7575d2fc0b1893da2f",
+      "binary": false,
+      "exact_readback": true
+    },
+    {
+      "path": "tools/ai/farmesh_colour_regression/ColourProbe.java",
+      "bytes": 14783,
+      "sha256": "c7e9c6b5fd77055827f3afd1ca5016de2db228f10fa15588b02c0a54e82af7bf",
+      "git_blob_sha1": "f09554175847502fea392e6282ac86a2bf478cd3",
+      "binary": false,
+      "exact_readback": true
+    },
+    {
+      "path": "tools/ai/farmesh_colour_regression/README.md",
+      "bytes": 4275,
+      "sha256": "beccec0b222f70de221cdb40140e164b9579a8425cce6f6f2ac69c16bf62d05e",
+      "git_blob_sha1": "0baf7f20ce8c5e62e4f164df51e7954b7b461025",
+      "binary": false,
+      "exact_readback": true
+    },
+    {
+      "path": "tools/ai/farmesh_colour_regression/boundary_stubs.py",
+      "bytes": 4726,
+      "sha256": "c97f43d036edf95c3a63fc4ae0f3da0c72e72cbd0d2c6bd9eff269e33c0044b1",
+      "git_blob_sha1": "14766c771c13c317a18b63e985ed6d7a37a541cb",
+      "binary": false,
+      "exact_readback": true
+    },
+    {
+      "path": "tools/ai/farmesh_colour_regression/run.py",
+      "bytes": 11298,
+      "sha256": "263456bbdd9bfccb076e979eb5e07a1399b0c21d6f4af640fc04a0f28132dd5c",
+      "git_blob_sha1": "69441401cc58bab800c2166ab51a780fe22ffbe3",
+      "binary": false,
+      "exact_readback": true
+    },
+    {
+      "path": "tools/ai/memory_pressure/MemoryPressureRead.java",
+      "bytes": 20312,
+      "sha256": "9ef854c2c411cefabc5576b2937d780ce1770e3c32877efad0314ef8dc9cfb8f",
+      "git_blob_sha1": "a28cf6b9eec8ede3bd1047bfc0aa9c16c95b7281",
+      "binary": false,
+      "exact_readback": true
+    },
+    {
+      "path": "tools/ai/memory_pressure/README.md",
+      "bytes": 9802,
+      "sha256": "2432cb8568d2c0fca56b6f130acd2835db98df16f80aae1022f76427b94d0b1a",
+      "git_blob_sha1": "707d30cf4317861db023f3561e1615950a4d21bf",
+      "binary": false,
+      "exact_readback": true
+    },
+    {
+      "path": "tools/ai/memory_pressure/VerifyMemoryPressure.java",
+      "bytes": 11201,
+      "sha256": "a6367a35398d007bcf8dd8fe5bf00b735b3dad4d655ee330a80b0915e4fe21b0",
+      "git_blob_sha1": "dc0238e4d53f9dbf2ec3c933efc9e1a964e6a172",
+      "binary": false,
+      "exact_readback": true
+    },
+    {
+      "path": "tools/ai/memory_pressure/memory-pressure.jfc",
+      "bytes": 2968,
+      "sha256": "879080f2e894f8ff3e9b5e5fd7c28a8a3cdb7fd0ffef5ecbb0e45cf86dfff484",
+      "git_blob_sha1": "f4498958fe1e2bad390d111c7b9411f579b89fb1",
+      "binary": false,
+      "exact_readback": true
+    },
+    {
+      "path": "tools/ai/memory_pressure/validation/export/active-settings.tsv",
+      "bytes": 2260,
+      "sha256": "2ade2fda893e2ce40a43faa4f23aa479b40e4e8ccdd2c08e360479a5ad6f179d",
+      "git_blob_sha1": "7af637670fe8a60ab3cd60bc07f9794d15e1261f",
+      "binary": false,
+      "exact_readback": true
+    },
+    {
+      "path": "tools/ai/memory_pressure/validation/export/allocation-stalls.tsv",
+      "bytes": 110,
+      "sha256": "148f5b38796ddb8ae8d38d2ba2f9e3a751c41955313deb18eead685a011099dc",
+      "git_blob_sha1": "c25748b100e8341f43c73afcf74f2e5f53e06836",
+      "binary": false,
+      "exact_readback": true
+    },
+    {
+      "path": "tools/ai/memory_pressure/validation/export/allocations-by-stack.tsv",
+      "bytes": 5046,
+      "sha256": "238962f7f9ac6955ab7d018147310102316090f51b7627e473c3cc9c8d9f4cb8",
+      "git_blob_sha1": "493c84dc2b10222d9de399c79ebbb2f272b82c21",
+      "binary": false,
+      "exact_readback": true
+    },
+    {
+      "path": "tools/ai/memory_pressure/validation/export/allocations-by-thread.tsv",
+      "bytes": 229,
+      "sha256": "48dbcf218028a5ef3558fc2933991c18198cc86dc34dcc713dbb954171ce6fd6",
+      "git_blob_sha1": "6cefbae3ee5418cbeb9563dbce1651818108cc84",
+      "binary": false,
+      "exact_readback": true
+    },
+    {
+      "path": "tools/ai/memory_pressure/validation/export/allocations-by-type.tsv",
+      "bytes": 213,
+      "sha256": "9f8e776edcacc0d14a565861e030481c0e31c42fa83cd99089b37c31ea45fb36",
+      "git_blob_sha1": "514888881fa970830629ae263a4b56f54140841e",
+      "binary": false,
+      "exact_readback": true
+    },
+    {
+      "path": "tools/ai/memory_pressure/validation/export/gc-configuration.tsv",
+      "bytes": 1081,
+      "sha256": "06c6370aaef05f782f4a0cb078484253b56c037bfec4619cc0e19854bc0c93e7",
+      "git_blob_sha1": "5ebc3aee8b7aa3b5610938b033ffe7b37b8621e9",
+      "binary": false,
+      "exact_readback": true
+    },
+    {
+      "path": "tools/ai/memory_pressure/validation/export/summary.txt",
+      "bytes": 2311,
+      "sha256": "5329645733ab6e81632ffc380a25336e0524737bf8df37f40635c0692c8d4203",
+      "git_blob_sha1": "8ac5aa09809aa7890cfbf599b5b7afd7107e2a8a",
+      "binary": false,
+      "exact_readback": true
+    },
+    {
+      "path": "tools/ai/memory_pressure/validation/export/thread-allocation-deltas.tsv",
+      "bytes": 2354,
+      "sha256": "89318b7fe913e53dfb628f0a8cf20332b80d947305b75dc804606f05a2117c80",
+      "git_blob_sha1": "05841238b9ba0c49df42c78b55d269d0132cb84d",
+      "binary": false,
+      "exact_readback": true
+    },
+    {
+      "path": "tools/ai/memory_pressure/validation/export/thread-allocation-points.tsv",
+      "bytes": 5478,
+      "sha256": "5ef5ee708b46e9e166d57eb7268cf244826571385425eef12ffb58e01e191bab",
+      "git_blob_sha1": "ce472851ab8f3d43b4ad22c82766884f8f8bb30a",
+      "binary": false,
+      "exact_readback": true
+    },
+    {
+      "path": "tools/ai/memory_pressure/validation/export/timeline.tsv",
+      "bytes": 23834,
+      "sha256": "5de4b57404a2299421a87d2af872f856de4a0a0f84bda5f498ac63d18eec72f9",
+      "git_blob_sha1": "0fb0ac46eb3195e0caedb1d5e2057d05f6373e84",
+      "binary": false,
+      "exact_readback": true
+    },
+    {
+      "path": "tools/ai/memory_pressure/validation/fixture.jfr.gz",
+      "bytes": 38907,
+      "sha256": "3f3475da4763ef5db615bd90c465a5a0d065eaaff816082bbd80c7b1e1b6a104",
+      "git_blob_sha1": "ea5c6e569ec0e7c02cac3ea01ae9d33e4db78b2c",
+      "binary": true,
+      "exact_readback": true
+    },
+    {
+      "path": "tools/ai/memory_pressure/validation/metadata.txt",
+      "bytes": 11691,
+      "sha256": "2819d60c28eae04cd58f52b8544ac59410c6865987e27c434c629d04ad1c92ca",
+      "git_blob_sha1": "41f3e3f1ecb21bbb7663fcfc099cc826dd4aefba",
+      "binary": false,
+      "exact_readback": true
+    },
+    {
+      "path": "tools/ai/memory_pressure/validation/missing-event-summary.txt",
+      "bytes": 2350,
+      "sha256": "e211f28c1219017fc9788b8bf940860abc12bb8cd432ab858dc6b7fea3e1a6b1",
+      "git_blob_sha1": "70da8b358e0fc76d37bf8c95fb6d8d34425fe4d3",
+      "binary": false,
+      "exact_readback": true
+    },
+    {
+      "path": "tools/ai/memory_pressure/validation/reader-crosscheck.json",
+      "bytes": 729,
+      "sha256": "475db33d306e08764ed6b004526f5299ca698465ba9e9f8d8c739981fccaaace",
+      "git_blob_sha1": "7de68298489ec2889bd14037caa5f335ad031271",
+      "binary": false,
+      "exact_readback": true
+    },
+    {
+      "path": "tools/ai/memory_pressure/validation/receipt.json",
+      "bytes": 2064,
+      "sha256": "b475507d0ed8f4498211d0061f3518f8bd6ab36b92d03767d298a9241b1bb9f8",
+      "git_blob_sha1": "1cb52f80f09da355162d7756c8174b3a8229e7e4",
+      "binary": false,
+      "exact_readback": true
+    },
+    {
+      "path": "tools/ai/memory_pressure/validation/requested-settings.tsv",
+      "bytes": 1369,
+      "sha256": "6b0808c7c236c1299d4a3a34df6f8fb9484a30dd7c6c9f3fbb6a9b6986d349e7",
+      "git_blob_sha1": "da1810c43ca77e170dd706533135bf7efa10ebf9",
+      "binary": false,
+      "exact_readback": true
+    },
+    {
+      "path": "tools/ai/memory_pressure/validation/verification.txt",
+      "bytes": 3319,
+      "sha256": "7274d72e3316ecdb4e5393345e9d6fcd75177eaea307ee2ed8fbea187e78a84e",
+      "git_blob_sha1": "f18ce03699b7ba9d704b60bc71fe9b069a743369",
+      "binary": false,
+      "exact_readback": true
+    },
+    {
+      "path": "tools/ai/memory_pressure/validation/window-summary.txt",
+      "bytes": 2351,
+      "sha256": "a3306f8e63494b5f5d69330c4c3c965fbba74b0a42f38aaddcf319f0de10cf98",
+      "git_blob_sha1": "f10627288142c3dc0ff40e887c436f8850734b7e",
+      "binary": false,
+      "exact_readback": true
+    },
+    {
+      "path": "工作经验/INDEX.md",
+      "bytes": 6998,
+      "sha256": "7f31dda40b378417bfa7ddc861949c5d6f7c9d681c3ed19b1937d34dc26a807a",
+      "git_blob_sha1": "b69cb4067fd730e73a2595e840dad2fe452d9151",
+      "binary": false,
+      "exact_readback": true
+    },
+    {
+      "path": "工作经验/lessons/farmesh-colour-scratch.md",
+      "bytes": 2487,
+      "sha256": "b6945fb1bb884fe91467a87361e555beb5c992177e86cc6425f94793655417fa",
+      "git_blob_sha1": "fc35d22d768f80d48d980b036de033cd068716da",
+      "binary": false,
+      "exact_readback": true
+    }
+  ],
+  "limits": [
+    "This receipt fixes the first source/tool/evidence commit. Following documentation-only commits may record its review.",
+    "Full Forge build, deployment, Java17 API and gameplay frame gains are not verified."
+  ]
+}

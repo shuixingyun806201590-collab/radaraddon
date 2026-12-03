@@ -1,13 +1,13 @@
 # 普通游玩 R4：颜色临时数组复用与分配取证
 
-- 状态：实施/验证中；未部署，未宣称低帧或 177ms 长帧已经解决。
+- 状态：源码/工具已推，本地分项通过，待远端非作者审查与合线；未部署，未宣称低帧或 177ms 长帧已经解决。
 - 用户目标：普通游玩卡顿继续优化；先前“你做的直接合线就行”授权继续有效。本次输入为最新实机复测截图，已读取其原始报告和压缩日志。
 - 固定生产基线：`integrate-20261014@e52c57610489900b770c9147ffafee49d3c2769d`。
 - 实机证据固定于 `verify/render-integrated-20261203@24d316be202c06217e532e66437f297ad5e6adc8`，该验证分支是 e52 的文档/测试子提交，不擅自把它的工作树当生产分支。
 - 执行：root 总成/证据/提交；r4_alloc_audit 仅颜色生产类与新顶层 scratch；r4_colour_tests 独立 Java 行为/分配探针；r4_trace 原始日志核验与离线 JFR 取证工具。
 - 审查：root 审生产与测试；生产作者独立审测试，测试作者独立审生产；诊断工具由非作者复核。正式审查固定真实远端提交后执行。
 - 构建负责人：root 核验本环境独立编译；完整 Windows Forge 构建与实例验收因环境不可访问，明确 NOT_RUN，不把 e52 实测构建移作本轮成绩。
-- 源码提交：待推送 `perf/render-memory-pressure-r4-20261203`，远端固定后补完整 hash。
+- 源码/工具提交：`perf/render-memory-pressure-r4-20261203@f5d2df67b35a0a5b705df02aaa854e97b2b42f4b`；后续审查/交付记录仅改文档，生产/工具冻结 hash 见证据。
 - 环境：Linux JDK21 可运行独立 Java，完整 Windows Forge/正式游戏实例不可访问；合线不等于构建部署或实机收益。
 
 ## 1 本阶段必交项
@@ -52,6 +52,8 @@
 - [ ] 完整 Forge reobf/seal、正式实例部署、同航线无额外诊断的多轮平均帧/low/p99/>50ms 与视觉验证。
 
 ## 5 源码、测试和结果
+
+固定源码/工具提交 `f5d2df67b35a0a5b705df02aaa854e97b2b42f4b`，生产差异只有下列两类。已将 52 份交付文件从 GitHub 逐份读回与本地原字节/Git blob 核对，全部一致；merge-base 为 e52，ahead 1 / behind 0。详见 [远端收据](../evidence/render-memory-r4-20261203/remote-publication.json)。
 
 ### 5.1 生产修改
 
@@ -99,4 +101,6 @@
 
 ## 8 独立审查
 
-待固定最终源码/工具和证据后审查。原始实机证据已经由 r4_trace 核验 Git blob，root 对照读取了任务卡、GC/safepoint 原文和冻结记录器事件配置。
+root 已作为非生产作者审查真实 diff 与所有权；r4_alloc_audit 已作为非测试作者核对冻结探针、48 条实际测量记录与原始输出，结论见 probe-review.json。root 已非作者实跑固定 JFR fixture/reader，并复现作者原始导出。原始实机证据已经由 r4_trace 核验 Git blob，root 对照读取了任务卡、GC/safepoint 原文和冻结记录器事件配置。
+
+正式远端生产审查与合并树核验待完成，当前不能将第 4 段第 7/8 项记为 PASS。
