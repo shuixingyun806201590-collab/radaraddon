@@ -205,6 +205,7 @@ public final class NukeSpectacleRenderer {
 			p.setPos(x, y, z);
 		}
 		if (p == null) return null;
+		WeatherParticlePass.mark(p);
 		if (lifeCap > 0) {
 			p.setLifetime(lifeCap);
 		}
@@ -792,7 +793,7 @@ public final class NukeSpectacleRenderer {
 		float far = farClip(mc);
 		drawCloudBursts(event, camPos, now, far);
 
-		if (FarParticleCull.needDeepFar()) return;
+		if (FarParticleCull.needDeepFar() || WeatherParticlePass.active()) return;
 
 		camPos = event.getCamera().getPosition();
 		boolean anyFar = false;

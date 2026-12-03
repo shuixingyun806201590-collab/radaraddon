@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class MixinParticleShouldCull {
 	@Inject(method = "shouldCull", at = @At("HEAD"), cancellable = true, remap = false)
 	private void radaraddon$farSpectacleNoCull(CallbackInfoReturnable<Boolean> cir) {
-		if (FarParticleCull.skip((Particle) (Object) this)) {
+		if (FarParticleCull.skip((Particle) (Object) this) || com.yourname.radaraddon.client.WeatherParticlePass.tracked((Particle)(Object)this)) {
 			cir.setReturnValue(false);
 		}
 	}

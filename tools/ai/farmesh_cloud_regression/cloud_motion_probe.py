@@ -66,14 +66,14 @@ public final class CloudMotionProbe {
     private static final List<String> failures = new ArrayList<>();
     private static int checks, failed;
     private static String group;
-    private static final MatrixFixture INVERSE_VIEW = new MatrixFixture(), CURRENT = new MatrixFixture();
+    private static final MatrixFixture INVERSE_PROJECTION = new MatrixFixture(), INVERSE_VIEW = new MatrixFixture(), CURRENT = new MatrixFixture();
     private static final MatrixFixture PREVIOUS = new MatrixFixture(), PREVIOUS_INVERSE = new MatrixFixture();
     private static final int GL_TEXTURE_3D = 32879, noise = 17, shape = 23;
     private static final float skyR = .61f, skyG = .72f, skyB = .85f;
     private static final Map<Integer,int[]> bindings = new LinkedHashMap<>();
     private static final int GL_TEXTURE_2D=3553,GL_SCISSOR_TEST=1,GL_DEPTH_TEST=2,GL_CULL_FACE=3,
             GL_BLEND=4,GL_FRAMEBUFFER=5,GL_TRIANGLES=6,GL_FUNC_ADD=7,GL_ONE=8,GL_ONE_MINUS_SRC_ALPHA=9,GL_ZERO=0;
-    private static final int vao=41,traceTarget=301,traceColor=401,traceMeta=402;
+    private static final int sceneDepth=11,vao=41,traceTarget=301,traceColor=401,traceMeta=402;
     private static final int[] TARGETS={201,202},COLORS={211,212},META={221,222};
     @@PHASES@@
     private static final int width=128,height=64,halfWidth=64,halfHeight=32;
@@ -461,7 +461,8 @@ final class Vec3 {
     final double x,y,z;
     Vec3(double x,double y,double z){this.x=x;this.y=y;this.z=z;}
 }
-final class CloudProgram {
+final class CloudPrefixVolume {static CloudProgram prepare(int w,int h){return null;}static void dispatch(MatrixFixture inverse,int scene){}}
+class CloudProgram {
     final Map<String,Object> uniforms=new LinkedHashMap<>();Object matrix;final String name;
     CloudProgram(){this("record-only");}CloudProgram(String name){this.name=name;}
     void use(){CloudMotionProbe.activeProgram=this;}
@@ -494,7 +495,7 @@ final class LevelFixture {
 }
 final class RenderTargetFixture {final int frameBufferId=101;}
 final class DhGroundComposite {
-    static final int CLOUD_MARCH=1,CLOUD_RESOLVE=2,CLOUD_COMPOSITE=3;
+    static final int CLOUD_MARCH=1,CLOUD_RESOLVE=2,CLOUD_COMPOSITE=3,CLOUD_PREFIX=4;
     static void gpuBegin(int pass){}static void gpuEnd(int pass){}
 }
 final class DrawRecord {

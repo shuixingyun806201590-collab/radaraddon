@@ -20,6 +20,19 @@ final class CloudProgram implements AutoCloseable {
     private final Map<String, Integer> locations = new HashMap<>();
     private final FloatBuffer matrixBuffer = BufferUtils.createFloatBuffer(16);
 
+    CloudProgram(String compute, boolean computeStage) throws IOException {
+        if (!computeStage) throw new IllegalArgumentException("Expected compute stage");
+        int shader = compile(compute, org.lwjgl.opengl.GL43C.GL_COMPUTE_SHADER);
+        int program = glCreateProgram();
+        try {
+            glAttachShader(program, shader); glLinkProgram(program);
+            if (glGetProgrami(program, GL_LINK_STATUS) == GL_FALSE)
+                throw new IOException("Cloud compute link: " + glGetProgramInfoLog(program));
+            id = program;
+        } catch (IOException | RuntimeException failure) {
+            glDeleteProgram(program); throw failure;
+        } finally { glDeleteShader(shader); }
+    }
     CloudProgram(String fragment) throws IOException {
         int vertex = compile("cumulus.vert", GL_VERTEX_SHADER);
         int pixel = 0, program = 0;
@@ -78,6 +91,7 @@ final class CloudProgram implements AutoCloseable {
     void use() { glUseProgram(id); }
     void integer(String name, int value) { glUniform1i(location(name), value); }
     void scalar(String name, float value) { glUniform1f(location(name), value); }
+    void intPair(String name, int x, int y) { glUniform2i(location(name), x, y); }
     void pair(String name, float x, float y) { glUniform2f(location(name), x, y); }
     void vector(String name, float x, float y, float z) { glUniform3f(location(name), x, y, z); }
     void matrix(String name, Matrix4f matrix) {

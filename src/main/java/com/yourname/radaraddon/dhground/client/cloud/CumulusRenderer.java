@@ -52,6 +52,8 @@ public final class CumulusRenderer {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_SKY || ParticleWaterDepth.skipFrame()
                 || ShaderPipelineCompat.shadowPass()) return;
         sceneReady = false;
+        CloudPrefixVolume.beginFrame();
+        com.yourname.radaraddon.client.WeatherParticlePass.beginFrame();
         float[] sky = RenderSystem.getShaderFogColor();
         skyR = sky[0]; skyG = sky[1]; skyB = sky[2];
         var level = Minecraft.getInstance().level;
@@ -108,7 +110,12 @@ public final class CumulusRenderer {
             }
             return;
         }
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL || !sceneReady) return;
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL) return;
+        if (!sceneReady) {
+            com.yourname.radaraddon.client.WeatherParticlePass.draw(event);
+            com.yourname.radaraddon.client.FarTerrainSpriteDraw.drawAfterClouds(event);
+            return;
+        }
         STATE.save();
         try {
             glDisable(GL_SCISSOR_TEST); glDisable(GL_DEPTH_TEST); glDepthMask(false); glDisable(GL_CULL_FACE); glDisable(GL_BLEND);
@@ -165,6 +172,14 @@ public final class CumulusRenderer {
                 DhGroundComposite.gpuEnd(DhGroundComposite.CLOUD_RESOLVE);
             }
 
+            CloudProgram prefix = CloudPrefixVolume.prepare(width, height);
+            if (prefix != null) {
+                prefix.use(); depthInputs(prefix);
+                volumeInputs(prefix, camera, gameTime, partialTick, seaLevel, sunAngle, light);
+                DhGroundComposite.gpuBegin(DhGroundComposite.CLOUD_PREFIX);
+                try { CloudPrefixVolume.dispatch(INVERSE_PROJECTION, sceneDepth); }
+                finally { DhGroundComposite.gpuEnd(DhGroundComposite.CLOUD_PREFIX); }
+            }
             glBindFramebuffer(GL_FRAMEBUFFER, main.frameBufferId);
             glViewport(0, 0, width, height);
             composite.use();
@@ -183,13 +198,17 @@ public final class CumulusRenderer {
             previousGameTime = gameTime; previousPartialTick = partialTick;
             PREVIOUS.set(CURRENT); PREVIOUS_INVERSE.set(CURRENT).invert();
             validHistory = true; write = 1 - write; drawn++;
-        } catch (RuntimeException error) {
+        } catch (Exception error) {
             failed = true; frameActive = false; validHistory = false;
             LogUtils.getLogger().error("[Cumulus] render failed", error);
         } finally { STATE.restore(); }
+        // Explicit calls establish ordering independently of EventBus registration order.
+        com.yourname.radaraddon.client.WeatherParticlePass.draw(event);
+        com.yourname.radaraddon.client.FarTerrainSpriteDraw.drawAfterClouds(event);
     }
     @SubscribeEvent
     public static void logout(net.minecraftforge.client.event.ClientPlayerNetworkEvent.LoggingOut event) {
+        com.yourname.radaraddon.client.WeatherParticlePass.clear();
         reload();
     }
     private static double square(double value) { return value * value; }
@@ -347,6 +366,8 @@ public final class CumulusRenderer {
     public static void reload() {
         RenderSystem.recordRenderCall(() -> {
             releaseTargets();
+            CloudPrefixVolume.release();
+            com.yourname.radaraddon.client.WeatherParticlePass.beginFrame();
             if (march != null) march.close();
             if (resolve != null) resolve.close();
             if (composite != null) composite.close();

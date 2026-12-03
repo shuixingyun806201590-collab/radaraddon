@@ -65,6 +65,16 @@ public final class FarParticleCull {
 		}
 	}
 
+    /** True simulation-space range, even while the legacy draw path has pulled the sprite inward. */
+    public static double trueRange(Particle p, net.minecraft.world.phys.Vec3 eye) {
+        synchronized (TRACKS) {
+            FarParticleCullTrack t=TRACKS.get(p);
+            if(t!=null) return Math.sqrt(Math.max(eye.distanceToSqr(t.lx,t.ly,t.lz),eye.distanceToSqr(t.lxo,t.lyo,t.lzo)));
+        }
+        var b=p.getBoundingBox();
+        return Math.sqrt(eye.distanceToSqr((b.minX+b.maxX)*.5,(b.minY+b.maxY)*.5,(b.minZ+b.maxZ)*.5));
+    }
+
 	public static boolean needDeepFar() {
 		return trackCount != 0;
 	}

@@ -27,7 +27,12 @@ public final class FarTerrainSpriteDraw {
     private FarTerrainSpriteDraw() {}
 
     public static long frame() { return frame; }
-    public static void add(TerrainSpriteParticle p) { (p.getRenderType() == ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT ? TRANSLUCENT : OPAQUE).add(p); }
+    public static void add(TerrainSpriteParticle p) {
+        var mc=Minecraft.getInstance();
+        double range=FarParticleCull.trueRange(p,mc.gameRenderer.getMainCamera().getPosition());
+        com.yourname.radaraddon.dhground.client.cloud.CloudPrefixVolume.request(range+Math.abs(p.getQuadSize(mc.getFrameTime()))*1.5+64);
+        (p.getRenderType() == ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT ? TRANSLUCENT : OPAQUE).add(p);
+    }
 
     @SubscribeEvent(priority=EventPriority.LOWEST)
     public static void stage(RenderLevelStageEvent e) {
@@ -39,6 +44,10 @@ public final class FarTerrainSpriteDraw {
             frame++;
             return;
         }
+        if (com.yourname.radaraddon.dhground.client.cloud.CumulusRenderer.active()) return;
+        drawAfterClouds(e);
+    }
+    public static void drawAfterClouds(RenderLevelStageEvent e) {
         if ((OPAQUE.isEmpty() && TRANSLUCENT.isEmpty()) || !MESH.tryEnter()) return;
         if (!FarEffectView.begin(e)) { MESH.exit(); return; }
         var oldShader = RenderSystem.getShader();
@@ -52,7 +61,7 @@ public final class FarTerrainSpriteDraw {
         try {
             RenderSystem.enableDepthTest(); RenderSystem.depthFunc(GL11.GL_LEQUAL);
             RenderSystem.depthMask(false); RenderSystem.disableBlend(); RenderSystem.disableCull();
-            boolean masked = FarFxDepth.available();
+            boolean masked = FarFxDepth.available() || (com.yourname.radaraddon.dhground.client.cloud.CumulusRenderer.active() && FarFxDepth.particleReady());
             Minecraft.getInstance().gameRenderer.lightTexture().turnOnLightLayer();
             RenderSystem.setShaderTexture(0, TextureAtlas.LOCATION_PARTICLES);
             draw(OPAQUE, false, masked, e);

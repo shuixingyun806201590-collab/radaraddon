@@ -1,0 +1,1 @@
+PASS 35384 particle/distance pairs, far-to-near, duplicates preserved, no loss

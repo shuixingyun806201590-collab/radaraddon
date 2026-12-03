@@ -84,7 +84,7 @@ public final class ParticleWaterLate {
 					boolean all = type == ParticleWaterSheet.BULKY_OPAQUE;
 					if (!all && type != ParticleRenderType.PARTICLE_SHEET_OPAQUE) continue;
 					for (Particle p : q) {
-						if (p == null || !p.isAlive()) continue;
+						if (p == null || !p.isAlive() || WeatherParticlePass.ownsThisFrame(p)) continue;
 						if (!all && !ParticleWaterDepth.isBulkyOpaque(p)) continue;
 						try {
 							p.render(buf, camera, pt);

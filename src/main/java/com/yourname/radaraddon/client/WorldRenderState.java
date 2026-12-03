@@ -33,7 +33,7 @@ public final class WorldRenderState implements AutoCloseable {
     private final int[] textures=new int[12];
     private final int activeTexture=GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
     private final int activeBinding=GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
-    private final int[] boundTextures = new int[5]; // Color, heat, heat depth, scene depth and DH depth.
+    private final int[] boundTextures = new int[6]; // Includes cloud prefix and its captured scene depth for transparent effects.
     private final boolean[] colorWrite = new boolean[4];
     public WorldRenderState() {
         this(true);

@@ -100,6 +100,7 @@ public final class FarFxDepth {
     public static void shader(boolean textured, float cutoff) {
         bind(textured ? tex : color, cutoff);
     }
+    public static boolean particleReady() { return particle != null && smoke != null; }
     public static void particleShader(boolean translucent) { bind(translucent ? smoke : particle, .1f); }
     public static void modelShader(float modelNear,float modelFar) {
         bind(model,0);
@@ -109,8 +110,9 @@ public final class FarFxDepth {
     private static void bind(ShaderInstance shader, float cutoff) {
         var main = Minecraft.getInstance().getMainRenderTarget();
         RenderSystem.setShader(() -> shader);
+        com.yourname.radaraddon.dhground.client.cloud.CloudPrefixVolume.bind(shader);
         RenderSystem.setShaderTexture(1, depth);
-        shader.safeGetUniform("MeshPlanes").set(near, far);
+        shader.safeGetUniform("MeshPlanes").set(available() ? near : 0f, available() ? far : 0f);
         shader.safeGetUniform("FxViewport").set((float)main.viewWidth, (float)main.viewHeight);
         shader.safeGetUniform("AlphaCutoff").set(cutoff);
         // user 12-02: DH's terrain hides far effects too (this frame's DH depth, taken once a frame)

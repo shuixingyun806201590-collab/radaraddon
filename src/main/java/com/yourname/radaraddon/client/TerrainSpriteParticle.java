@@ -18,7 +18,9 @@ public abstract class TerrainSpriteParticle extends TextureSheetParticle {
     public void render(VertexConsumer buffer, Camera camera, float partialTick) {
         var eye = camera.getPosition();
         double cutoff = Minecraft.getInstance().options.getEffectiveRenderDistance() * 8.0;
-        if (eye.distanceToSqr(x,y,z) > cutoff * cutoff && FarFxDepth.enabled()) {
+        boolean clouds = com.yourname.radaraddon.dhground.client.cloud.CumulusRenderer.active()
+                && com.yourname.radaraddon.dhground.client.cloud.CloudPrefixVolume.supported() && FarFxDepth.particleReady();
+        if (clouds || (eye.distanceToSqr(x,y,z) > cutoff * cutoff && FarFxDepth.enabled())) {
             FarFxDepth.request();
             if (queuedFrame != FarTerrainSpriteDraw.frame()) {
                 queuedFrame = FarTerrainSpriteDraw.frame();

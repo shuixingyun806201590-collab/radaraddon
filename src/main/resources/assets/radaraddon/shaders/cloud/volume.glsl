@@ -17,13 +17,13 @@ vec4 weatherAt(vec3 p) {
     vec4 field = smoothNoise(vec3(p.xz / 96000.0 + WeatherPhase, 0.17 + WeatherEvolution));
     return vec4(field.rg, smoothstep(0.62, 0.80, field.r), field.b);
 }
-float cloudBody(vec3 q, vec3 scale, float h, float cover, float patch, bool storm, bool detail) {
+float cloudBody(vec3 q, vec3 scale, float h, float cover, float patchAmount, bool storm, bool detail) {
     // Perlin-Worley retains connected large forms; FBM erodes their edges, not isolated spheres.
     // Channel semantics follow TileableVolumeNoise (see bundled MIT notice).
     float bottom = smoothstep(0.0, 0.10, h);
     float top = 1.0 - smoothstep(storm ? 0.72 : 0.62, 1.0, h);
     float coverage = cover * mix(storm ? 0.15 : 0.08, storm ? 0.32 : 0.34,
-                                  smoothstep(0.25, 0.75, patch));
+                                  smoothstep(0.25, 0.75, patchAmount));
     if (storm) coverage = pow(coverage, mix(1.0, 0.65, smoothstep(0.65, 0.88, h)));
     // Shape's normalized body cannot exceed one. Outside this vertical envelope
     // both shape fetches are provably unable to contribute, including sunlight rays.
@@ -58,14 +58,14 @@ float density(vec3 p, vec4 weather, bool detail) {
     bool ordinary = h > 0.0 && h < 1.0 && cover > 0.001;
     bool thunder = storm > 0.001 && sh > 0.0 && sh < 1.0;
     if (ordinary || thunder) {
-        // The two overlapping cloud layers use the same unwarped regional patch.
+        // The two overlapping cloud layers use the same unwarped regional patchAmount.
         // Sample it once per density query, including all five sunlight queries.
-        float patch = smoothNoise(vec3(q.xz / 48000.0 + PatchLargePhase, 0.41)).r * 0.7
+        float patchAmount = smoothNoise(vec3(q.xz / 48000.0 + PatchLargePhase, 0.41)).r * 0.7
                     + smoothNoise(vec3(q.xz / 20000.0 + PatchSmallPhase, 0.61)).g * 0.3;
         if (ordinary)
-            d = cloudBody(q, vec3(8000.0, 5000.0, 8000.0), h, cover, patch, false, detail);
+            d = cloudBody(q, vec3(8000.0, 5000.0, 8000.0), h, cover, patchAmount, false, detail);
         if (thunder)
-            d = max(d, cloudBody(q, vec3(10000.0, 8000.0, 10000.0), sh, storm, patch, true, detail));
+            d = max(d, cloudBody(q, vec3(10000.0, 8000.0, 10000.0), sh, storm, patchAmount, true, detail));
     }
     float fh = (p.y - (SeaLevel - 12.0)) / 112.0;
     if (fh > 0.0 && fh < 1.0) {
@@ -77,6 +77,27 @@ float density(vec3 p, vec4 weather, bool detail) {
 }
 float phase(float cosine, float g) {
     return (1.0 - g*g) / pow(1.0 + g*g - 2.0*g*cosine, 1.5);
+}
+vec3 cloudLighting(vec3 point, vec4 weather, float d, float scatter, float distance) {
+    // Same five samples and weights, in the same order. A uniform bound
+    // keeps the driver from cloning the large density body five times.
+    float shadow = 0.0;
+    float sunDistance = 16.0, sunStride = 48.0, sunWeight = 32.0;
+    for (int s = 0; s < SunSamples; ++s) {
+        shadow += density(point + Sun * sunDistance, weather, s < 4) * sunWeight;
+        sunDistance += sunStride;
+        sunStride *= 2.0;
+        sunWeight *= 2.0;
+    }
+    float sunlight = exp(-shadow * 0.025) * scatter
+           + exp(-shadow * 0.008) * 0.40
+           + exp(-shadow * 0.002) * 0.16;
+    float h = clamp((point.y - 260.0) / mix(600.0, 2600.0, weather.z), 0.0, 1.0);
+    vec3 ambient = mix(vec3(0.20, 0.24, 0.30), vec3(0.10, 0.13, 0.18), weather.z * 0.8) * mix(0.65, 1.2, h);
+    float powder = mix(0.65, 1.2, 1.0 - exp(-d * 20.0));
+    vec3 illumination = ambient + vec3(1.0, 0.97, 0.90) * sunlight * powder;
+    vec3 light = CloudLight * pow(1.0 - exp(-illumination * 1.5), vec3(1.0 / 2.2));
+    return mix(light, SkyLight, 1.0 - exp(-distance * 0.00007));
 }
 // The fallback traces this same volume at the actual display pixel. It never guesses
 // a foreground cloud from a low-resolution mean distance.
@@ -111,30 +132,13 @@ vec4 traceCloud(vec2 sampleUV, vec2 samplePixel, float jitterFrame, out float me
         float sampleT = t + stepSize * jitter;
         vec3 point = Camera + ray * sampleT;
         vec4 weather = weatherAt(point);
-        float d = density(point, weather, true);
+        float d = density(point, weather, true) * (1.0 - smoothstep(REACH * 0.65, REACH, sampleT));
         // Discover with coarse steps, then revisit that interval at fine spacing. This keeps
         // the first illuminated edge sharp instead of hiding coarse integration with blur.
         if (searching && d > 0.002) { searching = false; emptySteps = 0; continue; }
         if (d > 0.002) {
             emptySteps = 0;
-            // Same five samples and weights, in the same order. A uniform bound
-            // keeps the driver from cloning the large density body five times.
-            float shadow = 0.0;
-            float sunDistance = 16.0, sunStride = 48.0, sunWeight = 32.0;
-            for (int s = 0; s < SunSamples; ++s) {
-                shadow += density(point + Sun * sunDistance, weather, s < 4) * sunWeight;
-                sunDistance += sunStride;
-                sunStride *= 2.0;
-                sunWeight *= 2.0;
-            }
-            float sunlight = exp(-shadow * 0.025) * scatter
-                           + exp(-shadow * 0.008) * 0.40
-                           + exp(-shadow * 0.002) * 0.16;
-            float h = clamp((point.y - 260.0) / mix(600.0, 2600.0, weather.z), 0.0, 1.0);
-            vec3 ambient = mix(vec3(0.20, 0.24, 0.30), vec3(0.10, 0.13, 0.18), weather.z * 0.8) * mix(0.65, 1.2, h);
-            float powder = mix(0.65, 1.2, 1.0 - exp(-d * 20.0));
-            vec3 illumination = ambient + vec3(1.0, 0.97, 0.90) * sunlight * powder;
-            vec3 light = CloudLight * pow(1.0 - exp(-illumination * 1.5), vec3(1.0 / 2.2));
+            vec3 light = cloudLighting(point, weather, d, scatter, sampleT);
             float alpha = 1.0 - exp(-d * stepSize * 0.06);
             float contribution = trans * alpha;
             sum += contribution * light;
@@ -145,6 +149,5 @@ vec4 traceCloud(vec2 sampleUV, vec2 samplePixel, float jitterFrame, out float me
         t += stepSize;
     }
     mean = weight > 0.001 ? moment / weight : max(start, 1.0);
-    sum = mix(sum, SkyLight * (1.0 - trans), 1.0 - exp(-mean * 0.00007));
-    return vec4(sum, 1.0 - trans) * (1.0 - smoothstep(REACH * 0.65, REACH, mean));
+    return vec4(sum, 1.0 - trans);
 }

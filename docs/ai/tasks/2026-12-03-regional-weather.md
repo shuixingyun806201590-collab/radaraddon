@@ -21,7 +21,7 @@ volume.glsl 的weatherAt已经是随风的区域噪声，但Java没有共同采�
 
 ## 当前阶段
 
-进行中：共享天气场与噪声；GPU云演化；核爆扰动输入。未实现完整降雨、闪电、透明特效合成；未实机测性能，不能声称已改善。代码不部署到正式包，待集中完成。
+进行中：共享天气场与GPU云演化已接入；距离相关透明特效合成已实现并通过本地编译与数值验证，尚未实机验收。核爆扰动、完整降雨、闪电尚未实现；未实机测性能，不能声称已改善。代码不部署到正式包，待集中完成。
 
 
 ## 第一阶段实际结果
@@ -34,3 +34,26 @@ volume.glsl 的weatherAt已经是随风的区域噪声，但Java没有共同采�
 - 工具：tools/ai/test_regional_weather.py；tools/ai/farmesh_cloud_regression/weather_field_probe.py、cloud_motion_probe.py。摘要证据 docs/ai/evidence/weather-20261203/；详细输入在 build/weather-tests/ 可由测试重新生成。
 
 下一阶段仍属于同一完整目标：核爆按片元距离的云前缀散射/透射与双绘制路径统一；有界核爆天气扰动及服务器同步；区域雨雪/雨声、闪电、更多云型；最后统一完整构建和实机视觉/性能配对。第一阶段不构成目标完成。
+
+
+## 第二阶段：距离相关的透明云合成（进行中）
+
+已实现：
+- 新增 CloudPrefixVolume/prefix.comp，按需160×90上限、64距离层，最多约7MiB的RGBA16F二维图集。每条视线顺序积分并保存散射RGB和透射T；透明片元用实际轴向深度换算径向距离后取 L前+T前×材质。不是云平均深度的一刀切。
+- 动态积分上限来自可见特效真实逻辑位置、上一tick位置及公告板范围，最大14km；没有特效时不调度。GL4.3计算路径；不支持/光影包开启时保留原路径，这些回退仍待实际覆盖。积分每ray最多512步，不逐粒子调度，不同步读回。
+- 云主体和前缀共享局部照明、每采样点的远距淡出/雾色，避免把平均距离雾色当作前缀。该调整可能改变部分远云观感，须视觉复测。
+- WeatherParticlePass接收本模组创建的原生武器公告板粒子，保留它们的sprite、位置、寿命和动画；先恢复FarParticleCull的真实逻辑位置，复用数组作原地远到近排序，在云后绘制一次。单粒子Mixin拦截早绘，旧水面补绘跳过已拥有项；资源重载保留仍存活粒子的登记，退出清空。
+- TerrainSpriteParticle近远尾烟及爆炸补画都走云后深度路径；CumulusRenderer显式调度，消除相同EventBus优先级先后不定。手部清深度前保存的SceneDepth用于本地地形遮挡，原远网格/DH深度继续生效。
+- GPU诊断新增cloud effect prefix项；平时仍关闭自动查询。不把新阶段费用藏到旧云计时之外。
+
+验证：
+- 真实Mesa GL编译现有三份云程序、新计算shader及修改后的粒子shader。50项真实GPU数值检查通过：空场恒等、不同距离上限32/256/4000/14000、均匀介质吸收、透射单调、最远云不被步数上限截断、云前/云中/云后材质与地形遮挡。固定1000–2000m云层解析结果最大透射误差0.001635。
+- 示例红色材质：云前RGB(1,0,0)，云中(0.869,0.0817,0.1307)，云后(0.758,0.151,0.242)；属于合成数值验证，不是最终美术截图。
+- 原地排序核对35384个粒子/距离对应关系，包含重距离、空队列和4096规模；原云时间/重投影输入16906检查仍通过；资源include加载15项通过。
+- 两轮Forge compileJava通过；最终追加回退、动态距离和计时后的编译BUILD SUCCESSFUL（1m41s，146条现存/双名Mixin目标警告，无错误）。尚未reobf/seal，未装包、未启动MC。
+
+仍需验证/实现：真实Forge注入与AsyncParticles交互、原生近/远核爆多发、资源重载、各种开关与嵌套视角、透明批次间交叠、160×90插值边缘、实际GPU/low成本；核爆天气扰动、服务端天气同步、降雨雪与声音、雷暴闪电、更多云型全部仍未完成。
+
+技术参考（方法选择依据，不作为本实现通过证据）：
+- Epic Volumetric Fog：https://dev.epicgames.com/documentation/en-us/unreal-engine/volumetric-fog-in-unreal-engine
+- NVIDIA GPU Gems 39：https://developer.nvidia.com/gpugems/gpugems/part-vi-beyond-triangles/chapter-39-volume-rendering-techniques

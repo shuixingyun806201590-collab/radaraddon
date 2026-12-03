@@ -15,6 +15,7 @@ bool farFxOccluded(float axial) {
             if (axial > dhAxial * 1.001 + 0.5) return true;
         }
     }
+    if (!(MeshPlanes.x > 0.0 && MeshPlanes.y > MeshPlanes.x)) return false;
     ivec2 size = textureSize(Sampler1, 0);
     ivec2 pixel = clamp(ivec2(gl_FragCoord.xy * vec2(size) / FxViewport), ivec2(0), size - 1);
     float terrain = texelFetch(Sampler1, pixel, 0).r;

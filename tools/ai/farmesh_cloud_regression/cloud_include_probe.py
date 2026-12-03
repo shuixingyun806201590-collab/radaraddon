@@ -51,6 +51,7 @@ public final class Matrix4f {
     public java.nio.FloatBuffer get(java.nio.FloatBuffer buffer) { return buffer; }
 }
 """,
+    "org/lwjgl/opengl/GL43C.java": "package org.lwjgl.opengl; public class GL43C {public static final int GL_COMPUTE_SHADER=37305;}",
     "org/lwjgl/opengl/GL33C.java": """
 package org.lwjgl.opengl;
 public final class GL33C {
@@ -72,6 +73,7 @@ public final class GL33C {
     public static void glUniform1i(int p,int v){}
     public static void glUniform1f(int p,float v){}
     public static void glUniform2f(int p,float x,float y){}
+    public static void glUniform2i(int p,int x,int y){}
     public static void glUniform3f(int p,float x,float y,float z){}
     public static void glUniformMatrix4fv(int p,boolean t,java.nio.FloatBuffer b){}
 }

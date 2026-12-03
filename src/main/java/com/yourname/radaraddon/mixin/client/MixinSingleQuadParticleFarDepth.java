@@ -15,8 +15,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  */
 @Mixin(SingleQuadParticle.class)
 public abstract class MixinSingleQuadParticleFarDepth {
-	@Inject(method = "m_5744_", at = @At("HEAD"), remap = false, require = 0)
+	@Inject(method = {"render(Lcom/mojang/blaze3d/vertex/VertexConsumer;Lnet/minecraft/client/Camera;F)V", "m_5744_(Lcom/mojang/blaze3d/vertex/VertexConsumer;Lnet/minecraft/client/Camera;F)V"}, at = @At("HEAD"), remap = false, require = 0, cancellable = true)
 	private void radaraddon$farNoZFight(CallbackInfo ci) {
+		if (com.yourname.radaraddon.client.WeatherParticlePass.defer((Particle)(Object)this)) { ci.cancel(); return; }
 		ParticleWaterDepth.beginQuad((Particle) (Object) this);
 	}
 
