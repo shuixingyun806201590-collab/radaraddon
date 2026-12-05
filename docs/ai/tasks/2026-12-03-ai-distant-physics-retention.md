@@ -2,7 +2,7 @@
 
 GitHub 接手入口：仓库 https://github.com/shuixingyun806201590-collab/radaraddon ，分支 `fix/ai-runtime-perf-20261203`。先读取该分支仓库根目录的 `AGENTS.md`、`AGENTS_HANDOFF.md` 及本任务卡；另建自己的工作分支。下文历史本地路径仅用于原台架定位，不是接手前提；已提交的证据使用仓库内 `docs/ai/evidence/`，未上传的原始 JFR/游戏环境由原会话保管，缺失时明确标注，不能假称已读取。
 
-- 状态：planned；owner：由用户转交的会话认领；构建/实机负责人：原AI性能会话，勿并行开游戏；reviewer：非实现者，待定。
+- 状态：in-progress；owner：原AI性能会话（用户12-05要求直接接手）；构建/实机负责人：原AI性能会话，勿并行开游戏；reviewer：非实现者，待定。
 - 基线：fix/ai-runtime-perf-20261203 @ a9a5d912b；来源D:/CodexBuilds/radar-ai-perf-1203；另建隔离worktree，禁止修改原验收树。后续ffb6ff6d6只增加测试诊断/交接。
 - 主卡：2026-12-03-ai-runtime-perf-four.md。先读仓库根目录AGENTS.md和AGENTS_HANDOFF.md。用户12-03明确追加：要支持VS实体/AI在20km内进行对局对抗；不能再按8km/10km完成标准交付。
 
@@ -32,3 +32,11 @@ GitHub 接手入口：仓库 https://github.com/shuixingyun806201590-collab/rada
 - 实机覆盖近距、原1.5/1.6km、原8km、20km边界及高速出入；20km内真正loadedBodies/物理回调持续，目标仍可按规则交战，沿途世界飞行票不新增；减速及战斗结束/回收能释放。
 - AI常态2–4及极端8分别记录客户端FPS、主线程/物理耗时和同步成本；别把低堆或降精度造成的假收益写成优化。
 - 本卡涉及20km端到端支持，允许先按依赖阶段提交，但未通过部分明确待验。不得把4.5km受控测试写成20km支持。原会话串行执行实机，不抢游戏环境，不推送/部署正式包。
+
+## 12-05 实施中
+- 第一阶段：AI船坞实体区块独立短租约，计划20km准入/20.5km释放，20tick续期、60tick票TTL；AiFarKeep管理器上限21km。源码尚待专项与实机，不代表20km贯通。
+- 已核对实际VS beta.10：ChunkManagement通过ServerChunkCache.updateChunkForced撤销船体票；forceWatchingShips同时影响客户端船体跟踪，故不采用强制远端可见方案。
+- 后续仍需预算/性能取证、玩家参战载具及20km调度/武器链；暂不部署。
+- 新增AiBodyResidency/AiBodyLease，AiFarKeep续归属时接入，release/维度卸载/心跳过期清票；19项实际helper生命周期检查通过。尚未实机；不将离线票账本当物理保活已通过。
+- 继续追到第三道门：CampaignConfig materialize=1800、virtualize=2400；CampaignBodies.schedule按CampaignShell.dropRange虚化，RETURN另有materialize提前回收，shell模式也可能将远机静态化。需按参战身份修改调度，不能仅扩大AiFarKeep。
+- 12-05资源快照物理余12542MiB/提交余16758MiB，当前不满足既定10547MiB功能轮或15GB性能轮门槛；尚未开MC。首次编译因树内Gradle768MiB GC thrashing退出；改为本次2GB后暴露裁剪API缺少getActiveChunksSet，已改用既有VsPhysics.activeChunks。最终compileJava通过（56s），19项helper检查通过；未打包/实机/部署，未改游戏/全局配置。
