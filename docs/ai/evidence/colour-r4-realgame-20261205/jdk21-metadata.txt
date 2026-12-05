@@ -1,0 +1,208 @@
+java.runtime.version=21.0.7+6-LTS
+java.vendor=Microsoft
+
+jdk.ActiveSetting
+  setting threshold default=0 ns description=Record event with duration above or equal to threshold
+  setting stackTrace default=false description=Record stack traces
+  setting enabled default=false description=Record event
+  field startTime:long description=null
+  field duration:long description=null
+  field eventThread:java.lang.Thread description=Thread in which event was committed in
+  field stackTrace:jdk.types.StackTrace description=Stack Trace starting from the method the event was committed in
+  field id:long description=null
+  field name:java.lang.String description=null
+  field value:java.lang.String description=null
+
+jdk.DataLoss
+  setting enabled default=false description=Record event
+  field startTime:long description=null
+  field amount:long description=Amount lost data
+  field total:long description=Total lost amount for thread
+
+jdk.ExecuteVMOperation
+  setting threshold default=0 ns description=Record event with duration above or equal to threshold
+  setting enabled default=false description=Record event
+  field startTime:long description=null
+  field duration:long description=null
+  field eventThread:java.lang.Thread description=Thread in which event was committed in
+  field operation:java.lang.String description=null
+  field safepoint:boolean description=If the operation occurred at a safepoint
+  field blocking:boolean description=If the calling thread was blocked until the operation was complete
+  field caller:java.lang.Thread description=Thread requesting operation. If non-blocking, will be set to 0 indicating thread is unknown
+  field safepointId:long description=The safepoint (if any) under which this operation was completed
+
+jdk.GCConfiguration
+  setting period default=endChunk description=Record event at interval
+  setting enabled default=false description=Record event
+  field startTime:long description=null
+  field youngCollector:java.lang.String description=The garbage collector used for the young generation
+  field oldCollector:java.lang.String description=The garbage collector used for the old generation
+  field parallelGCThreads:int description=Number of parallel threads to use for garbage collection
+  field concurrentGCThreads:int description=Number of concurrent threads to use for garbage collection
+  field usesDynamicGCThreads:boolean description=Whether a dynamic number of GC threads are used or not
+  field isExplicitGCConcurrent:boolean description=Whether System.gc() is concurrent or not
+  field isExplicitGCDisabled:boolean description=Whether System.gc() will cause a garbage collection or not
+  field pauseTarget:long description=Target for GC pauses
+  field gcTimeRatio:int description=Target for runtime vs garbage collection time
+
+jdk.GCHeapConfiguration
+  setting period default=endChunk description=Record event at interval
+  setting enabled default=false description=Record event
+  field startTime:long description=null
+  field minSize:long description=null
+  field maxSize:long description=null
+  field initialSize:long description=null
+  field usesCompressedOops:boolean description=If compressed Oops (Ordinary Object Pointers) are enabled
+  field compressedOopsMode:java.lang.String description=The kind of compressed oops being used
+  field objectAlignment:long description=Object alignment (in bytes) on the heap
+  field heapAddressBits:byte description=Heap Address Size (in bits)
+
+jdk.GCHeapSummary
+  setting enabled default=false description=Record event
+  field startTime:long description=null
+  field gcId:int description=null
+  field when:java.lang.String description=null
+  field heapSpace:jdk.types.VirtualSpace description=null
+  field heapUsed:long description=Bytes allocated by objects in the heap
+
+jdk.GCPhaseConcurrent
+  setting threshold default=0 ns description=Record event with duration above or equal to threshold
+  setting enabled default=false description=Record event
+  field startTime:long description=null
+  field duration:long description=null
+  field eventThread:java.lang.Thread description=Thread in which event was committed in
+  field gcId:int description=null
+  field name:java.lang.String description=null
+
+jdk.GCPhasePause
+  setting threshold default=0 ns description=Record event with duration above or equal to threshold
+  setting enabled default=false description=Record event
+  field startTime:long description=null
+  field duration:long description=null
+  field eventThread:java.lang.Thread description=Thread in which event was committed in
+  field gcId:int description=null
+  field name:java.lang.String description=null
+
+jdk.GarbageCollection
+  setting threshold default=0 ns description=Record event with duration above or equal to threshold
+  setting enabled default=false description=Record event
+  field startTime:long description=null
+  field duration:long description=null
+  field eventThread:java.lang.Thread description=Thread in which event was committed in
+  field gcId:int description=null
+  field name:java.lang.String description=The name of the Garbage Collector
+  field cause:java.lang.String description=The reason for triggering this Garbage Collection
+  field sumOfPauses:long description=Sum of all the times in which Java execution was paused during the garbage collection
+  field longestPause:long description=Longest individual pause during the garbage collection
+
+jdk.JVMInformation
+  setting period default=endChunk description=Record event at interval
+  setting enabled default=false description=Record event
+  field startTime:long description=null
+  field jvmName:java.lang.String description=null
+  field jvmVersion:java.lang.String description=null
+  field jvmArguments:java.lang.String description=null
+  field jvmFlags:java.lang.String description=null
+  field javaArguments:java.lang.String description=null
+  field jvmStartTime:long description=null
+  field pid:long description=null
+
+jdk.ObjectAllocationInNewTLAB
+  setting stackTrace default=true description=Record stack traces
+  setting enabled default=false description=Record event
+  field startTime:long description=null
+  field eventThread:java.lang.Thread description=Thread in which event was committed in
+  field stackTrace:jdk.types.StackTrace description=Stack Trace starting from the method the event was committed in
+  field objectClass:java.lang.Class description=Class of allocated object
+  field allocationSize:long description=null
+  field tlabSize:long description=null
+
+jdk.ObjectAllocationOutsideTLAB
+  setting stackTrace default=true description=Record stack traces
+  setting enabled default=false description=Record event
+  field startTime:long description=null
+  field eventThread:java.lang.Thread description=Thread in which event was committed in
+  field stackTrace:jdk.types.StackTrace description=Stack Trace starting from the method the event was committed in
+  field objectClass:java.lang.Class description=Class of allocated object
+  field allocationSize:long description=null
+
+jdk.ObjectAllocationSample
+  setting stackTrace default=true description=Record stack traces
+  setting throttle default=off description=Throttles the emission rate for an event
+  setting enabled default=false description=Record event
+  field startTime:long description=null
+  field eventThread:java.lang.Thread description=Thread in which event was committed in
+  field stackTrace:jdk.types.StackTrace description=Stack Trace starting from the method the event was committed in
+  field objectClass:java.lang.Class description=Class of allocated object
+  field weight:long description=The relative weight of the sample. Aggregating the weights for a large number of samples, for a particular class, thread or stack trace, gives a statistically accurate representation of the allocation pressure
+
+jdk.OldObjectSample
+  setting stackTrace default=true description=Record stack traces
+  setting cutoff default=infinity description=Limit running time of event
+  setting enabled default=false description=Record event
+  field startTime:long description=null
+  field duration:long description=null
+  field eventThread:java.lang.Thread description=Thread in which event was committed in
+  field stackTrace:jdk.types.StackTrace description=Stack Trace starting from the method the event was committed in
+  field allocationTime:long description=null
+  field objectSize:long description=null
+  field objectAge:long description=null
+  field lastKnownHeapUsage:long description=null
+  field object:jdk.types.OldObject description=null
+  field arrayElements:int description=If the object is an array, the number of elements, or minimum value for the type int if it is not an array
+  field root:jdk.types.OldObjectGcRoot description=null
+
+jdk.SafepointBegin
+  setting threshold default=0 ns description=Record event with duration above or equal to threshold
+  setting enabled default=false description=Record event
+  field startTime:long description=null
+  field duration:long description=null
+  field eventThread:java.lang.Thread description=Thread in which event was committed in
+  field safepointId:long description=null
+  field totalThreadCount:int description=The total number of threads at the start of safe point
+  field jniCriticalThreadCount:int description=The number of threads in JNI critical sections
+
+jdk.SafepointCleanup
+  setting threshold default=0 ns description=Record event with duration above or equal to threshold
+  setting enabled default=false description=Record event
+  field startTime:long description=null
+  field duration:long description=null
+  field eventThread:java.lang.Thread description=Thread in which event was committed in
+  field safepointId:long description=null
+
+jdk.SafepointEnd
+  setting threshold default=0 ns description=Record event with duration above or equal to threshold
+  setting enabled default=false description=Record event
+  field startTime:long description=null
+  field duration:long description=null
+  field eventThread:java.lang.Thread description=Thread in which event was committed in
+  field safepointId:long description=null
+
+jdk.SafepointStateSynchronization
+  setting threshold default=0 ns description=Record event with duration above or equal to threshold
+  setting enabled default=false description=Record event
+  field startTime:long description=null
+  field duration:long description=null
+  field eventThread:java.lang.Thread description=Thread in which event was committed in
+  field safepointId:long description=null
+  field initialThreadCount:int description=The number of threads running at the beginning of state check
+  field runningThreadCount:int description=The number of threads still running
+  field iterations:int description=Number of state check iterations
+
+jdk.ThreadAllocationStatistics
+  setting period default=everyChunk description=Record event at interval
+  setting enabled default=false description=Record event
+  field startTime:long description=null
+  field allocated:long description=Approximate number of bytes allocated since thread start
+  field thread:java.lang.Thread description=null
+
+jdk.ZAllocationStall
+  setting threshold default=0 ns description=Record event with duration above or equal to threshold
+  setting stackTrace default=true description=Record stack traces
+  setting enabled default=false description=Record event
+  field startTime:long description=null
+  field duration:long description=null
+  field eventThread:java.lang.Thread description=Thread in which event was committed in
+  field stackTrace:jdk.types.StackTrace description=Stack Trace starting from the method the event was committed in
+  field type:java.lang.String description=null
+  field size:long description=null

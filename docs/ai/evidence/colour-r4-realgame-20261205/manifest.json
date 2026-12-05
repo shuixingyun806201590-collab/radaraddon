@@ -1,0 +1,797 @@
+{
+  "candidateSource": "16d879e5f42bc18f574a6f418aeee0aa76371c99",
+  "candidateJarSha256": "597c8e02c3243ed4a475a8927793dd5ec7c6d29f13c0dd9021e755ce366ab27b",
+  "baselineSource": "e52c57610489900b770c9147ffafee49d3c2769d",
+  "baselineJarSha256": "5672a17165ef6468ddf8fed70bc72db0da23fb1c500b5c4d5609f0afac80d21d",
+  "uncompleted": [
+    "new3",
+    "allocation-diagnostic"
+  ],
+  "runs": {
+    "base1": {
+      "path": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-091245-candidate-f597a",
+      "endRecorded": true,
+      "processExit": 0,
+      "raw": {
+        "whole-frame.jfr": {
+          "sha256": "b78419edf7f10166fdf106ea88e2c3bb2bc03e97ab611a0b3a843ace231821a6",
+          "bytes": 19873297,
+          "archive": "base1/whole-frame.jfr.gz"
+        },
+        "whole-frame.csv": {
+          "sha256": "3f638f709c075f1255876484c14e47bf8a677fd8fd1a6579d6e50e4bd8855d5b",
+          "bytes": 31346217,
+          "archive": "base1/whole-frame.csv.gz"
+        },
+        "whole-scopes.csv": {
+          "sha256": "4b2f5ad38afd8bc3fb58f1173ae64c97c3cc3bc162aeb83fa8042c1a0eb8e7ae",
+          "bytes": 6398359,
+          "archive": "base1/whole-scopes.csv.gz"
+        },
+        "ticks.csv": {
+          "sha256": "7f3edee634671720636cdbe3e3cd16956677edcb564fd58b101d13ef3cfe9ddf",
+          "bytes": 782603,
+          "archive": "base1/ticks.csv.gz"
+        },
+        "frames.csv": {
+          "sha256": "756f7d04b20ff863261121a487276de8d291181b829505a3661228e21df3bc2a",
+          "bytes": 998210,
+          "archive": "base1/frames.csv.gz"
+        },
+        "session.txt": {
+          "sha256": "254c072305897288fe5c3b8b97e74af4622c94fffc9fe4b3d83f8b2e20fe278b",
+          "bytes": 277,
+          "archive": "base1/session.txt.gz"
+        },
+        "whole-summary.txt": {
+          "sha256": "19ee3472a216c435ad1f39b947a998c9019842a10b299d4cd199b0e3d0db189d",
+          "bytes": 1423,
+          "archive": "base1/whole-summary.txt.gz"
+        },
+        "render-witness.txt": {
+          "sha256": "9d18432af93173e52e5fbca656eec733387e8d7140c2ec978c80a81b50f0316b",
+          "bytes": 1305,
+          "archive": "base1/render-witness.txt.gz"
+        },
+        "slow-windows.csv": {
+          "sha256": "a7807126318451b047a51506aac895fddf7936cc83438e3454c5743653e5ce8c",
+          "bytes": 33,
+          "archive": "base1/slow-windows.csv.gz"
+        },
+        "game/logs/latest.log": {
+          "sha256": "6e0a70350419e7e24f7e4b00aa35950f43ab66108636edc6bab7e6654d8efa69",
+          "bytes": 1261514,
+          "archive": "base1/latest.log.gz"
+        },
+        "game/bench-gc.log": {
+          "sha256": "9b6d28db35293ca74081643caf7a8d8254e8d860f1e223fc5fe2fb030ca30abc",
+          "bytes": 75986,
+          "archive": "base1/bench-gc.log.gz"
+        },
+        "game/bench-safepoint.log": {
+          "sha256": "3f93a61c990977cbfe50f497f3c75a87469b2a76f53998143dca989ac3f8f573",
+          "bytes": 251331,
+          "archive": "base1/bench-safepoint.log.gz"
+        },
+        "game/config/immediatelyfast.json": {
+          "sha256": "a9192ef0a7d0ba3eb05a8a7a33b1f001d55c433ee01d9c670c8f9c3fcac0640c",
+          "bytes": 1142,
+          "archive": "base1/immediatelyfast.json.gz"
+        }
+      }
+    },
+    "new1": {
+      "path": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-091953-candidate-5b64e",
+      "endRecorded": true,
+      "processExit": 0,
+      "raw": {
+        "whole-frame.jfr": {
+          "sha256": "cb8254dd2f896fb82bc52a1a8018e168102125579c9b83f9aacf83a9412ddc98",
+          "bytes": 22291943,
+          "archive": "new1/whole-frame.jfr.gz"
+        },
+        "whole-frame.csv": {
+          "sha256": "2c72d7f62b6fb12a13674ca5048700258fcb45acb9becda90979afebb806a9cc",
+          "bytes": 27832269,
+          "archive": "new1/whole-frame.csv.gz"
+        },
+        "whole-scopes.csv": {
+          "sha256": "14b55764bef4d06ac62ceac0260bd9acefca98f6a9d07ec68a2ebd34c0104c0d",
+          "bytes": 5649282,
+          "archive": "new1/whole-scopes.csv.gz"
+        },
+        "ticks.csv": {
+          "sha256": "fec9bb6ef15c7e11792d883a8bafaf496d70b333a3e538fb5ed3940fc31abd2d",
+          "bytes": 782098,
+          "archive": "new1/ticks.csv.gz"
+        },
+        "frames.csv": {
+          "sha256": "525e7444b0a111d9fb502711fd61277a32d11e369eeb7071b258c12d84d9b307",
+          "bytes": 893177,
+          "archive": "new1/frames.csv.gz"
+        },
+        "session.txt": {
+          "sha256": "ad53d5a2f8f18562a4f6b7c7d585fd0879e6f7c256a7580e5f6a8395a5818c51",
+          "bytes": 279,
+          "archive": "new1/session.txt.gz"
+        },
+        "whole-summary.txt": {
+          "sha256": "ef24bc466a9e96b0a31c37671c3cd5c73477f13bad94523ce3ebb2cdb33b3668",
+          "bytes": 1426,
+          "archive": "new1/whole-summary.txt.gz"
+        },
+        "render-witness.txt": {
+          "sha256": "18e49fbb688fd0c4906ad3bf7d509a6fb070d58c785065e7158d9565fc72ce2d",
+          "bytes": 1307,
+          "archive": "new1/render-witness.txt.gz"
+        },
+        "slow-windows.csv": {
+          "sha256": "cfa2a7b17d48b31581969800d420307244e382b7c34cb35977722b2dff071197",
+          "bytes": 408,
+          "archive": "new1/slow-windows.csv.gz"
+        },
+        "game/logs/latest.log": {
+          "sha256": "a0751d3efa69c5de9f90e70e1bd7862f8d3c28990abf174ce23f10c59d73b7b9",
+          "bytes": 1272224,
+          "archive": "new1/latest.log.gz"
+        },
+        "game/bench-gc.log": {
+          "sha256": "a723cdce15d34b172e044b9e68aac16e03969d68a3cc5de5309c6679192a942c",
+          "bytes": 110614,
+          "archive": "new1/bench-gc.log.gz"
+        },
+        "game/bench-safepoint.log": {
+          "sha256": "0a402c31d2a07e692cdbd9ad5eed8b0fb1a52c76a5c80ccc5b69b44cff46f8b0",
+          "bytes": 356380,
+          "archive": "new1/bench-safepoint.log.gz"
+        },
+        "game/config/immediatelyfast.json": {
+          "sha256": "a9192ef0a7d0ba3eb05a8a7a33b1f001d55c433ee01d9c670c8f9c3fcac0640c",
+          "bytes": 1142,
+          "archive": "new1/immediatelyfast.json.gz"
+        }
+      }
+    },
+    "new2": {
+      "path": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-092703-candidate-57d86",
+      "endRecorded": true,
+      "processExit": 0,
+      "raw": {
+        "whole-frame.jfr": {
+          "sha256": "e75f19e8e029e8a1efc489d2fb87bcb432399abf111239ecac5633a7d1758a93",
+          "bytes": 22870665,
+          "archive": "new2/whole-frame.jfr.gz"
+        },
+        "whole-frame.csv": {
+          "sha256": "2ce80adc91778dacfeb13b676bf4327a8f5840e958ca131faeb2a5e591f429a6",
+          "bytes": 26495964,
+          "archive": "new2/whole-frame.csv.gz"
+        },
+        "whole-scopes.csv": {
+          "sha256": "388c2c07cca42d7fe9b00af7b676ac97cf4026aa7e5061b971ced35a02089c8e",
+          "bytes": 5387900,
+          "archive": "new2/whole-scopes.csv.gz"
+        },
+        "ticks.csv": {
+          "sha256": "1c2a5b4adf91818623f0fdbd1127d9650649db347d1bfacf2f310d23615ed903",
+          "bytes": 777294,
+          "archive": "new2/ticks.csv.gz"
+        },
+        "frames.csv": {
+          "sha256": "cf57c21d94d5ee915da1f7e8c4ff06ecb5f2828b1670db897663567903ff48d4",
+          "bytes": 850901,
+          "archive": "new2/frames.csv.gz"
+        },
+        "session.txt": {
+          "sha256": "7a9a449e98009ee04d2bb1f9a9f528293ddb4ec760cdb1f91010eb9e95983547",
+          "bytes": 279,
+          "archive": "new2/session.txt.gz"
+        },
+        "whole-summary.txt": {
+          "sha256": "437e3f7e1bb77712c00fbac8bec1975806d795c8732e95ff4f18c3f844850bd1",
+          "bytes": 1424,
+          "archive": "new2/whole-summary.txt.gz"
+        },
+        "render-witness.txt": {
+          "sha256": "a6cefc2e715af079f66ca777465921aa68dee03a80805a58f1ee6bb900fef860",
+          "bytes": 1305,
+          "archive": "new2/render-witness.txt.gz"
+        },
+        "slow-windows.csv": {
+          "sha256": "fe98e1bd064d5450071aafa862e4302b0ba86a7d66aeffdf9aefb426c9ec81f0",
+          "bytes": 102,
+          "archive": "new2/slow-windows.csv.gz"
+        },
+        "game/logs/latest.log": {
+          "sha256": "6ebd2f20399bf8b92ff03cf416969515f6b9af0d32c5e094238cde62eb96684a",
+          "bytes": 1262814,
+          "archive": "new2/latest.log.gz"
+        },
+        "game/bench-gc.log": {
+          "sha256": "43dd6d59a5a46594730512e59d4ea71c5cf171e8184f6eb79ad5d0f6d8a725fe",
+          "bytes": 91144,
+          "archive": "new2/bench-gc.log.gz"
+        },
+        "game/bench-safepoint.log": {
+          "sha256": "d0e559bea9095d9aeeb34cb9329c366698bc3e00a8012aaac9f51b7be37d5f3a",
+          "bytes": 287432,
+          "archive": "new2/bench-safepoint.log.gz"
+        },
+        "game/config/immediatelyfast.json": {
+          "sha256": "a9192ef0a7d0ba3eb05a8a7a33b1f001d55c433ee01d9c670c8f9c3fcac0640c",
+          "bytes": 1142,
+          "archive": "new2/immediatelyfast.json.gz"
+        }
+      }
+    },
+    "base2": {
+      "path": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-093407-candidate-d326f",
+      "endRecorded": true,
+      "processExit": 0,
+      "raw": {
+        "whole-frame.jfr": {
+          "sha256": "09c7a6743fb6daaf16dc99098b8ba255786bc1d9e14369bd8152039c020a108d",
+          "bytes": 22208028,
+          "archive": "base2/whole-frame.jfr.gz"
+        },
+        "whole-frame.csv": {
+          "sha256": "7229201bdbb309abdc0e1c4ebc56481c3bc0bf1180904888c9228d77b717ef23",
+          "bytes": 27099222,
+          "archive": "base2/whole-frame.csv.gz"
+        },
+        "whole-scopes.csv": {
+          "sha256": "db8fde0b0d6274755b100d22a8723360affd7f76410e731f4b740f1f2fd7fbc7",
+          "bytes": 5496486,
+          "archive": "base2/whole-scopes.csv.gz"
+        },
+        "ticks.csv": {
+          "sha256": "303cf9069757fdc30e302a114355fb2dd7473f053b2d7572ebb53304458fda05",
+          "bytes": 781594,
+          "archive": "base2/ticks.csv.gz"
+        },
+        "frames.csv": {
+          "sha256": "44bf40801df43ace247792cb192e3b916ccc6d63865cbfbbb774bfaaa4f90820",
+          "bytes": 869949,
+          "archive": "base2/frames.csv.gz"
+        },
+        "session.txt": {
+          "sha256": "86fca882a3bb5e5d40bf645ca1facf679cc75fa0e2db624069e6629574123348",
+          "bytes": 279,
+          "archive": "base2/session.txt.gz"
+        },
+        "whole-summary.txt": {
+          "sha256": "14eae16aadcbeafcaad5a863b92d30e8ab1c7d3b36585e6032f3b38486ef985c",
+          "bytes": 1426,
+          "archive": "base2/whole-summary.txt.gz"
+        },
+        "render-witness.txt": {
+          "sha256": "b84263c8b19beaa35ea8e0326256e4f862381da74bdcd0399a4a2d1e7d44d255",
+          "bytes": 1307,
+          "archive": "base2/render-witness.txt.gz"
+        },
+        "slow-windows.csv": {
+          "sha256": "4ce6d88b22cf886167e677758fe5d0d5222f4a674aeb83e5714a3df2ba99c633",
+          "bytes": 478,
+          "archive": "base2/slow-windows.csv.gz"
+        },
+        "game/logs/latest.log": {
+          "sha256": "14635c3dd48a3c4874689d8ae7c5a8371e8b25a94d0c4f063f3b323858f77878",
+          "bytes": 1266185,
+          "archive": "base2/latest.log.gz"
+        },
+        "game/bench-gc.log": {
+          "sha256": "da56846eaecd3b1973c0ca94d6a9ce5628e343adce2090af3d991cd023d30e9f",
+          "bytes": 90452,
+          "archive": "base2/bench-gc.log.gz"
+        },
+        "game/bench-safepoint.log": {
+          "sha256": "5426f31a5ea7fe621da3bf279ad89a174e313db31fddf93487178b11a8adab1a",
+          "bytes": 349299,
+          "archive": "base2/bench-safepoint.log.gz"
+        },
+        "game/config/immediatelyfast.json": {
+          "sha256": "a9192ef0a7d0ba3eb05a8a7a33b1f001d55c433ee01d9c670c8f9c3fcac0640c",
+          "bytes": 1142,
+          "archive": "base2/immediatelyfast.json.gz"
+        }
+      }
+    },
+    "base3": {
+      "path": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-094111-candidate-49df2",
+      "endRecorded": true,
+      "processExit": "pending at last observation",
+      "raw": {
+        "whole-frame.jfr": {
+          "sha256": "53378c9d1091e6217b47f64519af2e7d7a918240c2214e17db418f5029a754a3",
+          "bytes": 23305401,
+          "archive": "base3/whole-frame.jfr.gz"
+        },
+        "whole-frame.csv": {
+          "sha256": "578c5e6e84a406af8a316a00eed4fea92b11e0196286d7364a009f021ddd3fb4",
+          "bytes": 28982387,
+          "archive": "base3/whole-frame.csv.gz"
+        },
+        "whole-scopes.csv": {
+          "sha256": "ae7b77b4cd096aba2512dbabd3eebf41cd466a4563fcb4ed3472b88aecda6ba7",
+          "bytes": 5877683,
+          "archive": "base3/whole-scopes.csv.gz"
+        },
+        "ticks.csv": {
+          "sha256": "c84dcb56ca56279d761114436f105c63e090b76cc534ac52acbbdafc500f0fb0",
+          "bytes": 785316,
+          "archive": "base3/ticks.csv.gz"
+        },
+        "frames.csv": {
+          "sha256": "549cebe11416fb8287a515468621b8e7d1ef4f43792c9b3ec884a230a44522be",
+          "bytes": 928580,
+          "archive": "base3/frames.csv.gz"
+        },
+        "session.txt": {
+          "sha256": "ce4991157b7f0723a42425702f5e6f04b717d708888a6cb872d8e533e666046e",
+          "bytes": 278,
+          "archive": "base3/session.txt.gz"
+        },
+        "whole-summary.txt": {
+          "sha256": "1ba9d73ccf49b6df5313eb8bf3343a9b26afed88da2f7340496b900389933fdf",
+          "bytes": 1423,
+          "archive": "base3/whole-summary.txt.gz"
+        },
+        "render-witness.txt": {
+          "sha256": "993e2164813875757f069f460cbe1bb93a3e93a3cf15441f31592d1845486f28",
+          "bytes": 1304,
+          "archive": "base3/render-witness.txt.gz"
+        },
+        "slow-windows.csv": {
+          "sha256": "29fcd0ee1cabf420ce4191f0ca5de32dd0c603a2d6e589629282b73b182b3bb0",
+          "bytes": 205,
+          "archive": "base3/slow-windows.csv.gz"
+        },
+        "game/logs/latest.log": {
+          "sha256": "204b0bde91705b9a806653e2737a9203de59bc4398d29cd03dab50950d4c41a5",
+          "bytes": 1303947,
+          "archive": "base3/latest.log.gz"
+        },
+        "game/bench-gc.log": {
+          "sha256": "25e22ec5c53ddd2fef715589ec0c433d2473a28592da516de2d46cf3f61158a4",
+          "bytes": 104187,
+          "archive": "base3/bench-gc.log.gz"
+        },
+        "game/bench-safepoint.log": {
+          "sha256": "17418112b06759c7c63ed6dfa43dc7cf5e6cf3efd48ba694ca2909a2fd5a15b2",
+          "bytes": 295949,
+          "archive": "base3/bench-safepoint.log.gz"
+        },
+        "game/config/immediatelyfast.json": {
+          "sha256": "a9192ef0a7d0ba3eb05a8a7a33b1f001d55c433ee01d9c670c8f9c3fcac0640c",
+          "bytes": 1142,
+          "archive": "base3/immediatelyfast.json.gz"
+        }
+      }
+    }
+  },
+  "files": {
+    "base1/bench-gc.log.gz": {
+      "sha256": "c8859752883eb4e7bd24450494c5e0509c47b791c0c7e0f65e68c391d08702fc",
+      "bytes": 11327
+    },
+    "base1/bench-safepoint.log.gz": {
+      "sha256": "20b94c98614f7f761ca29acde42ac16f46b0c85ad3666589fd6657078b7edab1",
+      "bytes": 35126
+    },
+    "base1/frames.csv.gz": {
+      "sha256": "c1807064cb386c29547806f9036b42438bc172e2acd11348b744de9216c439a4",
+      "bytes": 271857
+    },
+    "base1/immediatelyfast.json.gz": {
+      "sha256": "e34974d24f2c1b329f72ffef1c993a6a7a1e53aae013cb6052acf887207a71af",
+      "bytes": 460
+    },
+    "base1/latest.log.gz": {
+      "sha256": "d7dd700596bbcda372da19bd55c7a51e24ecef21127bf6c2fdd251c46a8d37ab",
+      "bytes": 77818
+    },
+    "base1/render-witness.txt.gz": {
+      "sha256": "e15abbfb022e255b2e7e8246a093c7e726fc53a2d13c7f27bbd9dcbc61543d05",
+      "bytes": 584
+    },
+    "base1/retest-summary.json": {
+      "sha256": "c5c106900b8b132565ac86fe164c0db18b7ce6f9fff8413835af2a85da9169ca",
+      "bytes": 11731
+    },
+    "base1/session.txt.gz": {
+      "sha256": "6e59ce026697f08210ce3de7819f933643605e7f3b2fc0acf04ae268ff639f29",
+      "bytes": 201
+    },
+    "base1/settings.json": {
+      "sha256": "5689b9b9e59085772c8db1a58ffb7b733edf6f9e7ef8c9218eb88c9e60348dff",
+      "bytes": 2104
+    },
+    "base1/slow-segments.json": {
+      "sha256": "ccf2eb5452811b6648f0b708a8ab06bd404e2d1863ef7c4832a0ec46fe1a168a",
+      "bytes": 262
+    },
+    "base1/slow-windows.csv.gz": {
+      "sha256": "dbb834fa046ec066c09921a1a967dc4c125598b0b87b2147e77371fc62f414d8",
+      "bytes": 41
+    },
+    "base1/ticks.csv.gz": {
+      "sha256": "7dffa4ac0d0c6ca2f6a632b7e28b5710ec0eebd986d03a8a8855966ac9c6f4a9",
+      "bytes": 164643
+    },
+    "base1/whole-frame-rates.json": {
+      "sha256": "a1c99c8d3eb258045e89efb5862cc66be0aab1d2f41385238a2f95a36394676b",
+      "bytes": 2756
+    },
+    "base1/whole-frame.csv.gz": {
+      "sha256": "26113a63e8bd70c2310580fde4a08e85febd24012b80bf6cda18a06317f2380d",
+      "bytes": 5475662
+    },
+    "base1/whole-frame.jfr.gz": {
+      "sha256": "c11ae786156ce337281847d0239acadb1c696cb9ff6b68e269b3cc70ee8ad022",
+      "bytes": 5811660
+    },
+    "base1/whole-scope-analysis.json": {
+      "sha256": "3b4af6127f73eb068894daa2fcaabf05e09b92a1803af927585aeec566a1584a",
+      "bytes": 41346
+    },
+    "base1/whole-scopes.csv.gz": {
+      "sha256": "0b2e6050a2e10c88f9daef7f3ac5df47e117e0c2e7d9b4bef217ae6c43dba0ec",
+      "bytes": 1224665
+    },
+    "base1/whole-summary.txt.gz": {
+      "sha256": "5ecf384d9743cf5281e889b2bbf4ed66876199d55f16140ee799e6fa2ce7eb64",
+      "bytes": 669
+    },
+    "base2/bench-gc.log.gz": {
+      "sha256": "b77241747c812152526c8c318d5657778d4ff76883a82a524a9bf2ab19444814",
+      "bytes": 14447
+    },
+    "base2/bench-safepoint.log.gz": {
+      "sha256": "ecbb4f08560206f65a984fb281a26de20c85982294a7b20524907c1ba3afc5b8",
+      "bytes": 48441
+    },
+    "base2/frames.csv.gz": {
+      "sha256": "b341bca6fbba9be1757ad6a2b67b6fe40d83fb3ff533a3f6af22ba03878bfac2",
+      "bytes": 239944
+    },
+    "base2/immediatelyfast.json.gz": {
+      "sha256": "e34974d24f2c1b329f72ffef1c993a6a7a1e53aae013cb6052acf887207a71af",
+      "bytes": 460
+    },
+    "base2/latest.log.gz": {
+      "sha256": "38e5354be098ee4e9d39118d6b5c1356a10169b5c5e3ae889e48ec79d30f9003",
+      "bytes": 78333
+    },
+    "base2/render-witness.txt.gz": {
+      "sha256": "320a784f5ef62f0219c55acb6543f2404e1852e6bd9e47aec91d6d58032d9550",
+      "bytes": 594
+    },
+    "base2/retest-summary.json": {
+      "sha256": "ea1aaf198cbd32cd29c325c14f1e677859aacf618518e14dfb501fd15c1e7eb0",
+      "bytes": 15496
+    },
+    "base2/session.txt.gz": {
+      "sha256": "e1408c0133909395342821b7fd7596ef8d37010b973cffc644174e431b581bea",
+      "bytes": 200
+    },
+    "base2/settings.json": {
+      "sha256": "014d226c0e98f9470f7998977bbfbb2349112829f00a537f756e0b47b494f5ff",
+      "bytes": 2104
+    },
+    "base2/slow-segments.json": {
+      "sha256": "8157b6b6943870d7a6eec4777eb9a52179d12b9ced5c9a3f02d8aa7cf46f4112",
+      "bytes": 3652
+    },
+    "base2/slow-windows.csv.gz": {
+      "sha256": "e7e892c244063350ce449f8a80233887f88a0e7da65bec3873b2a4ff3be0b28b",
+      "bytes": 171
+    },
+    "base2/ticks.csv.gz": {
+      "sha256": "3f78f11410d4ec909d616a237646f20f4d60bddc036c71ac01d0a1ac594b3e13",
+      "bytes": 170856
+    },
+    "base2/whole-frame-rates.json": {
+      "sha256": "b7806ecb6de851649830c984631870ad83ba588506e36eb1218495194e81e09c",
+      "bytes": 2762
+    },
+    "base2/whole-frame.csv.gz": {
+      "sha256": "2454e6f094f6749c69e54061cc42acce1c691610e986d35df363207c2d7b4b39",
+      "bytes": 4751922
+    },
+    "base2/whole-frame.jfr.gz": {
+      "sha256": "c85c4c8388175c9e44a047754bdde808f00888173a55e9099d5f8530697d3af3",
+      "bytes": 6575986
+    },
+    "base2/whole-scope-analysis.json": {
+      "sha256": "2a47b53b5ba25f0dd02fa54d9acc7dcc23048e0ae7f5095391173bd8b5c55908",
+      "bytes": 41532
+    },
+    "base2/whole-scopes.csv.gz": {
+      "sha256": "523d346b46c999ef66bc75d8f8eb24c8dca8d827943750f7a63a56e099498618",
+      "bytes": 1089562
+    },
+    "base2/whole-summary.txt.gz": {
+      "sha256": "b73c52c8c4372a357e401fcde5f61824ad488bcfac11b269b7617469310e8a11",
+      "bytes": 679
+    },
+    "base3/bench-gc.log.gz": {
+      "sha256": "0c45d7eb93c1703754c734e00adb71c428bd00fb68cd81a6f42c80bd18c81959",
+      "bytes": 15413
+    },
+    "base3/bench-safepoint.log.gz": {
+      "sha256": "7e998f3448c25b1d7e1ceab640a2b4e72bf5f6eead332919d9e1c8587950c418",
+      "bytes": 41302
+    },
+    "base3/frames.csv.gz": {
+      "sha256": "df48996295597dbf4e8435f8e376e0a17f427a11fe98f28e731f8e0a04063cdf",
+      "bytes": 253315
+    },
+    "base3/immediatelyfast.json.gz": {
+      "sha256": "e34974d24f2c1b329f72ffef1c993a6a7a1e53aae013cb6052acf887207a71af",
+      "bytes": 460
+    },
+    "base3/latest.log.gz": {
+      "sha256": "c5bbd2e72700960f09058b94013cb481f6679c201fdeb8ed76cd50d345c869bc",
+      "bytes": 83784
+    },
+    "base3/render-witness.txt.gz": {
+      "sha256": "ff02f0f576e5f75ed19f766fb3df87f7a69e388e3ac81e29c6fe62c68780674b",
+      "bytes": 589
+    },
+    "base3/retest-summary.json": {
+      "sha256": "cdb84f890863eed885bb71a5903a4978d8e0938bad6522995cada9cd6e8ba207",
+      "bytes": 13177
+    },
+    "base3/session.txt.gz": {
+      "sha256": "1a94b864987242a537c5b96396fcb2177be562d24a42c8aefd862ccf45eeffc1",
+      "bytes": 202
+    },
+    "base3/settings.json": {
+      "sha256": "9713831b47855c74280566109b731c5f3ebf60dd362efd8f69e48b77974d6235",
+      "bytes": 2104
+    },
+    "base3/slow-segments.json": {
+      "sha256": "120248ece016bca27684a55a9aed7f32c6ffb2c3f3df8fd54e29ab02a14a7566",
+      "bytes": 1570
+    },
+    "base3/slow-windows.csv.gz": {
+      "sha256": "a17c60e07d3f1ac9f2aba8ba515de7099d5b387462e07d60328839e4d091766a",
+      "bytes": 99
+    },
+    "base3/ticks.csv.gz": {
+      "sha256": "709ae68d65c3697bc24620cbe5d0d6f44e4d883b13d0de7195194c6c5df37716",
+      "bytes": 165466
+    },
+    "base3/whole-frame-rates.json": {
+      "sha256": "7cb6b6b1275cbc11928386a5c5c04f620c33a8e264ce0646910b76be437e8434",
+      "bytes": 2756
+    },
+    "base3/whole-frame.csv.gz": {
+      "sha256": "63166398c96744fec392f03850211b53533f43a737f1afe16885c3f6c2a6b34d",
+      "bytes": 5030046
+    },
+    "base3/whole-frame.jfr.gz": {
+      "sha256": "7853c4fefe515f6567be052767270e2d28f89a7d3d5ea4b315da604b069d0d5e",
+      "bytes": 6654247
+    },
+    "base3/whole-scope-analysis.json": {
+      "sha256": "038dddaf09860faaaa22c5f2cbfe48665284ad2ca6eda5eecbe9d752d170621c",
+      "bytes": 41444
+    },
+    "base3/whole-scopes.csv.gz": {
+      "sha256": "c543e3f2def455c1df8d86396b8fdde0fc35e2508dfed758fa778d564ef14518",
+      "bytes": 1120251
+    },
+    "base3/whole-summary.txt.gz": {
+      "sha256": "2bedde6db79ab2749d7b9df456109185f266b2a8447f96a4cceb3f4bc8fada00",
+      "bytes": 675
+    },
+    "base3-exit-threads.txt.gz": {
+      "sha256": "61f8bf358e585d8c5dd8934fc9bb7d53c5238672816f4494ea939bfbd17b5553",
+      "bytes": 15150
+    },
+    "build-receipt.json": {
+      "sha256": "201312287a48c3d1a355b3573fa498ec4d430a33b1a18ac1566f1341fa7a5a2f",
+      "bytes": 244
+    },
+    "build.log.gz": {
+      "sha256": "0a523c0feafa11db1654ed5ee2f3664d798cacaf0cfcad19d958ef0c43e68aba",
+      "bytes": 5900
+    },
+    "initial-manifest.json": {
+      "sha256": "3df754b95042af450695c1a432f3aed7f131071df67e18d7ffb01b50265614a4",
+      "bytes": 679
+    },
+    "jdk21-metadata.txt": {
+      "sha256": "15e422154e38448c9fe22591fbc7291a02d8c189d7632576b889f8e7b4b85b33",
+      "bytes": 11678
+    },
+    "launch_memory.py": {
+      "sha256": "be73c70605030a0d5b879e6b526a850a0b05c84f381fd23c3c3679f200afba47",
+      "bytes": 780
+    },
+    "new1/bench-gc.log.gz": {
+      "sha256": "fde79a44dea9840b4ada0239a916d724248a39e0ac3283e2c463c9d71de75684",
+      "bytes": 16320
+    },
+    "new1/bench-safepoint.log.gz": {
+      "sha256": "85ea0f20e69388043829376cccc1a54d2b37c502cb46b315d3a7f76174f8218f",
+      "bytes": 48187
+    },
+    "new1/frames.csv.gz": {
+      "sha256": "b250523afe53669c58188d65e9f8ec73b7293f8ac386abf389e57cefbe28dcf2",
+      "bytes": 244090
+    },
+    "new1/immediatelyfast.json.gz": {
+      "sha256": "e34974d24f2c1b329f72ffef1c993a6a7a1e53aae013cb6052acf887207a71af",
+      "bytes": 460
+    },
+    "new1/latest.log.gz": {
+      "sha256": "c4b7c12c8018fd44ebed65dda17b1013d3d4b53cf6b88b8c4dc0f442441da45f",
+      "bytes": 79647
+    },
+    "new1/render-witness.txt.gz": {
+      "sha256": "cedf99538d408374e9bb35b8633a6c2314031d3bc1f878533f5c5e627a1ea0d6",
+      "bytes": 590
+    },
+    "new1/retest-summary.json": {
+      "sha256": "fab0d71d41342882c5e96f011308c3b7fda051e31a3c23f3d7c7f70299ae2f9d",
+      "bytes": 14918
+    },
+    "new1/session.txt.gz": {
+      "sha256": "0c737829aba2d8fb0309a07ee3d05fdeb8cff7fe0a557c1417e0c342f1a2bff9",
+      "bytes": 201
+    },
+    "new1/settings.json": {
+      "sha256": "f29f44419a9e63acc46449610a99804a2d3b3ba5a77e5a85bf4b70765ef4e5d6",
+      "bytes": 2104
+    },
+    "new1/slow-segments.json": {
+      "sha256": "2d443be498da5c48613cf5af87a812dcb39d799e2042e062ddf520a03ff6e4e6",
+      "bytes": 3130
+    },
+    "new1/slow-windows.csv.gz": {
+      "sha256": "5add99fd5ac43ea84f9e033057f43c413e4a0212296bb483a58b459c9a8f0b09",
+      "bytes": 147
+    },
+    "new1/ticks.csv.gz": {
+      "sha256": "c2f2566c2501b0dcdaffbb3ce785de6d2cdf37ae949e770700e8f9fcfcb2d4d7",
+      "bytes": 162451
+    },
+    "new1/whole-frame-rates.json": {
+      "sha256": "34b27a821bb14c3bed17d6e15ea8f5785eb71445518050bc11489e46bb925d3c",
+      "bytes": 2761
+    },
+    "new1/whole-frame.csv.gz": {
+      "sha256": "ba97ee045c772091ac790095bc5e621a1c730b9bd1654f3d6ae3956c937d4635",
+      "bytes": 4835866
+    },
+    "new1/whole-frame.jfr.gz": {
+      "sha256": "9ffb4e3e92b5c715f24f5785fbb13a1c329e1de66d0e2bfb543c8a26660677f3",
+      "bytes": 6574336
+    },
+    "new1/whole-scope-analysis.json": {
+      "sha256": "5c5c76b5295d247beef09afadc359b9a3facef84654c3bf4a1e5377f64a1b5d7",
+      "bytes": 41468
+    },
+    "new1/whole-scopes.csv.gz": {
+      "sha256": "9e474cb30d39112ab9378feea28777cc04045c90b51c96a53c713383de7ca5a4",
+      "bytes": 1079471
+    },
+    "new1/whole-summary.txt.gz": {
+      "sha256": "d1b9a13cb0c91cb4b3f6a32bd394bb37f80cb8679d1677cb735cf8f68690b35b",
+      "bytes": 676
+    },
+    "new2/bench-gc.log.gz": {
+      "sha256": "fc87b1ee97612e5b57394cf552a2410bfdfeac4a4eaea6a14c279255bafd1be1",
+      "bytes": 13995
+    },
+    "new2/bench-safepoint.log.gz": {
+      "sha256": "79b56217d47c807d8d70bafa633088498ca01b94eda61ada905ebf33c4910a06",
+      "bytes": 40045
+    },
+    "new2/frames.csv.gz": {
+      "sha256": "844ef60ec7b3cbcb157d36ddf30492d1b5d67746978c31bc332f10b69f7a30fc",
+      "bytes": 233602
+    },
+    "new2/immediatelyfast.json.gz": {
+      "sha256": "e34974d24f2c1b329f72ffef1c993a6a7a1e53aae013cb6052acf887207a71af",
+      "bytes": 460
+    },
+    "new2/latest.log.gz": {
+      "sha256": "5b5659f8da985312dc5120a7951ebf577fc56466a0e6958eae101bc2e51cf220",
+      "bytes": 77494
+    },
+    "new2/render-witness.txt.gz": {
+      "sha256": "a50fa230a9a3728456bc8dbad1c42b11d3edb5cd54e51b874d904912dd016aa7",
+      "bytes": 601
+    },
+    "new2/retest-summary.json": {
+      "sha256": "2d93caa8c0d56f525127fc72f8c6b36dac1db170640366dce33a9541b386a74a",
+      "bytes": 12304
+    },
+    "new2/session.txt.gz": {
+      "sha256": "109afe21db4cc7000082e1f74452b7f8688c1a658ec4dd68f2d53363823f4dd4",
+      "bytes": 202
+    },
+    "new2/settings.json": {
+      "sha256": "ca5ed9d6f9398291a717bf1c8d186cb4d7969866857951f025ff406be3d88244",
+      "bytes": 2104
+    },
+    "new2/slow-segments.json": {
+      "sha256": "782bdfbb409776d48741b6102df2a003483c552343f7b7c7aaa858a8b8e945bd",
+      "bytes": 781
+    },
+    "new2/slow-windows.csv.gz": {
+      "sha256": "c7fd8ad1b4fdce2ec3bcbf99fd1cb3fb8050e6afc1e41faa1f2a109885c7a78e",
+      "bytes": 72
+    },
+    "new2/ticks.csv.gz": {
+      "sha256": "69bd350e7eb7b05b1b63dbff57b8a1b56ba1c87929e499448c81453390a3a101",
+      "bytes": 169897
+    },
+    "new2/whole-frame-rates.json": {
+      "sha256": "817e783f9df66c3cb47e1138434e0a249a25919751ce6c9c765c75e04a27764e",
+      "bytes": 2757
+    },
+    "new2/whole-frame.csv.gz": {
+      "sha256": "dfe8b2399922943cc0876ff9833cb724e70f32611e36607d7a811f5e9c8d6702",
+      "bytes": 4619300
+    },
+    "new2/whole-frame.jfr.gz": {
+      "sha256": "798ba8682ebee27cf044ffadd973cf246dd3b6bcef8926801ed957954b353696",
+      "bytes": 6604753
+    },
+    "new2/whole-scope-analysis.json": {
+      "sha256": "86f1ed9b805a09998c7353f4dbdbdbad94da090366a57cbec32d782788ea10bf",
+      "bytes": 41426
+    },
+    "new2/whole-scopes.csv.gz": {
+      "sha256": "25483fdcac09d52bf33306bd66b03d0d361e858cccf180f2bc12c483b94b9690",
+      "bytes": 1034806
+    },
+    "new2/whole-summary.txt.gz": {
+      "sha256": "bffc88b0f828f1a5bee79ae060ed25ae854b425b12c4914771f619c08876c0a5",
+      "bytes": 683
+    },
+    "partial-results.json": {
+      "sha256": "9546335c43a2548fb87268c9fb3e2def283a37c4af3cee1c331aef8e257e3072",
+      "bytes": 78423
+    },
+    "progress.md": {
+      "sha256": "09a55913a008c67acadcc7ef46b7bad931f9620cbd19ed70032a5ddc11f5829e",
+      "bytes": 1276
+    },
+    "README.md": {
+      "sha256": "a3d1d8874f3239a88fa07dc9c332dd290895661e87e5915f220abb2dbfde5598",
+      "bytes": 950
+    },
+    "render_retest_analysis.py": {
+      "sha256": "b383c407a7a017700baef63ae2a3b9bf969793a20ec47ea4f618279194ff433d",
+      "bytes": 4714
+    },
+    "render_retest_compare.py": {
+      "sha256": "da458ebaa4492d24c17b7b1562ff36602345c8c80cecf0050f41a1d5746069c3",
+      "bytes": 3475
+    },
+    "resume.py": {
+      "sha256": "8524d5cd02f992deca96d8c851848f0a3e0e8d51dbf9cff07e952a814c9ffca9",
+      "bytes": 2620
+    },
+    "stop-after-current.request": {
+      "sha256": "082431b118a36b26a95582c8193f9a4c571f540abbb8cc17751d0a2510616315",
+      "bytes": 55
+    },
+    "whole-route-probe.jar.gz": {
+      "sha256": "0b70fb56ecf0232eb9e0bd1cdf2510e0081d5999efa45f51ae7d363a0500552c",
+      "bytes": 62000
+    }
+  },
+  "formalUnchanged": true,
+  "formalCurrentHashes": {
+    "mods/early-warning-0.1.7.0.jar": "b7fc9a189f1a6318ad8e3f7773897b14e89cf129df947a21aa152aee31d5c562",
+    "config/immediatelyfast.json": "a9192ef0a7d0ba3eb05a8a7a33b1f001d55c433ee01d9c670c8f9c3fcac0640c",
+    "options.txt": "23bfe569cba6fd88cfb491436c616f36603e757133fac3162c9651ceb7822aff",
+    "config/DistantHorizons.toml": "9a7c741c7b41e4e9ea505050cacaf392498c025629632e700dfb33b0bd985405"
+  }
+}
