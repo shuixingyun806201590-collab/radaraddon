@@ -1,0 +1,14 @@
+varyingColumns=180000 valueMismatches=0 colorCallSequenceMismatches=0 reducedReadColumns=17547 reads=3190573/2946101 appearance=146337/146337
+chunk floor=1 blockReads=768/768 appearance=256/256 paletteChecks=0 fullTileEqual=true
+chunk floor=2 blockReads=1024/1024 appearance=256/256 paletteChecks=0 fullTileEqual=true
+chunk floor=3 blockReads=1280/1280 appearance=256/256 paletteChecks=0 fullTileEqual=true
+chunk floor=4 blockReads=1536/1536 appearance=256/256 paletteChecks=1 fullTileEqual=true
+chunk floor=8 blockReads=2560/2560 appearance=256/256 paletteChecks=1 fullTileEqual=true
+chunk floor=11 blockReads=3328/3328 appearance=256/256 paletteChecks=1 fullTileEqual=true
+chunk floor=12 blockReads=3584/3584 appearance=256/256 paletteChecks=1 fullTileEqual=true
+chunk floor=24 blockReads=6656/3584 appearance=256/256 paletteChecks=2 fullTileEqual=true
+chunk floor=100 blockReads=6656/1280 appearance=0/0 paletteChecks=2 fullTileEqual=true
+normal64ColumnBatch reads=1664/320 paletteChecks=2
+newFloorBetweenBatches=pass
+emptyFluidTaggedWater=pass
+expiredDeadlineAndRangeResume=pass

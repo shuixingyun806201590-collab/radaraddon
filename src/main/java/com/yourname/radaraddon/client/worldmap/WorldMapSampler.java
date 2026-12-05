@@ -32,9 +32,10 @@ final class WorldMapSampler {
         int oz = lcz * 16;
         BlockPos.MutableBlockPos mp = new BlockPos.MutableBlockPos();
         int[] hy = new int[1];
+        byte[] waterSections = new byte[chunk.getSectionsCount()];
         for (int lz = 0; lz < 16; lz++) {
             for (int lx = 0; lx < 16; lx++) {
-                int col = sampleColumn(level, chunk, lx, lz, mp, hy);
+                int col = sampleColumn(level, chunk, lx, lz, mp, hy, waterSections);
                 tile.setPixel(ox + lx, oz + lz, col, hy[0]);
             }
         }
@@ -46,9 +47,10 @@ final class WorldMapSampler {
     static int sampleRange(Level level,LevelChunk chunk,WorldMapTile tile,int start,int count,long deadline) {
         int ox=Math.floorMod(chunk.getPos().x,16)*16,oz=Math.floorMod(chunk.getPos().z,16)*16;
         BlockPos.MutableBlockPos pos=new BlockPos.MutableBlockPos();int[] height=new int[1];
+        byte[] waterSections = new byte[chunk.getSectionsCount()];
         int index=start,end=Math.min(256,start+Math.max(0,count));
         while(index<end&&System.nanoTime()<deadline) {
-            int x=index&15,z=index>>4,color=sampleColumn(level,chunk,x,z,pos,height);
+            int x=index&15,z=index>>4,color=sampleColumn(level,chunk,x,z,pos,height,waterSections);
             tile.setPixel(ox+x,oz+z,color,height[0]);index++;
         }
         return index;
@@ -92,7 +94,7 @@ final class WorldMapSampler {
     }
 
     private static int sampleColumn(Level level, LevelChunk chunk, int lx, int lz,
-                                    BlockPos.MutableBlockPos mp, int[] hy) {
+                                    BlockPos.MutableBlockPos mp, int[] hy, byte[] waterSections) {
         int min = level.getMinBuildHeight();
         int y = chunk.getHeight(Heightmap.Types.MOTION_BLOCKING, lx, lz);
         if (y <= min + 1) {
@@ -114,8 +116,8 @@ final class WorldMapSampler {
         }
         hy[0] = top;
         mp.setY(top);
-        if (!st.getFluidState().isEmpty() && st.getFluidState().is(FluidTags.WATER)) {
-            return waterColumn(level, chunk, wx, wz, top, min, mp, hy);
+        if (isWater(st)) {
+            return waterColumn(level, chunk, wx, wz, top, min, mp, hy, waterSections);
         }
         int rgb = WorldMapAppearance.color(level, mp, st, true);
         if (rgb == 0) return 0xFF0A1210;
@@ -123,14 +125,26 @@ final class WorldMapSampler {
     }
 
     private static int waterColumn(Level level, LevelChunk chunk, int wx, int wz, int surface,
-                                   int min, BlockPos.MutableBlockPos mp, int[] hy) {
+                                   int min, BlockPos.MutableBlockPos mp, int[] hy, byte[] waterSections) {
         hy[0] = surface;
         int depth = 1;
         int floorRgb = -1;
-        for (int dy = 1; dy <= 24 && surface - dy >= min; dy++) {
-            mp.setY(surface - dy);
+        int maxDepth = Math.min(24, surface - min);
+        for (int dy = 1; dy <= maxDepth; dy++) {
+            int y = surface - dy;
+            // Only inspect the section palette after the shallows. A negative answer
+            // proves every remaining block in this section is air or water.
+            if (dy >= 4 && (dy == 4 || (y & 15) == 15)) {
+                int last = Math.min(maxDepth, dy + (y & 15));
+                if (last - dy >= 3 && onlyAirOrWater(chunk, y, waterSections)) {
+                    depth = last + 1;
+                    dy = last;
+                    continue;
+                }
+            }
+            mp.setY(y);
             BlockState b = chunk.getBlockState(mp);
-            if (!b.getFluidState().isEmpty() && b.getFluidState().is(FluidTags.WATER)) {
+            if (isWater(b)) {
                 depth = dy + 1;
                 continue;
             }
@@ -152,6 +166,23 @@ final class WorldMapSampler {
             rgb = mixRgb(rgb, floorRgb, 0.28f * (1f - depth / 4f));
         }
         return 0xFF000000 | rgb;
+    }
+
+    private static boolean isWater(BlockState state) {
+        var fluid = state.getFluidState();
+        return !fluid.isEmpty() && fluid.is(FluidTags.WATER);
+    }
+
+    // Valid only for the current synchronous batch on one already-loaded client chunk.
+    private static boolean onlyAirOrWater(LevelChunk chunk, int y, byte[] sections) {
+        int index = chunk.getSectionIndex(y);
+        if (index < 0 || index >= sections.length) return false;
+        if (sections[index] == 0) {
+            boolean maybeFloor = chunk.getSection(index).maybeHas(state ->
+                    !state.isAir() && !isWater(state));
+            sections[index] = (byte) (maybeFloor ? 1 : 2);
+        }
+        return sections[index] == 2;
     }
 
     private static int heightNear(WorldMapTile tile, int lx, int lz, int fallback) {

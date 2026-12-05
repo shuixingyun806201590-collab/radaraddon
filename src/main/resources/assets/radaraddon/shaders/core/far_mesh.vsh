@@ -11,6 +11,7 @@ in vec3 Normal;
 // time, seconds of the fade: 0 none)
 in ivec2 UV2;
 uniform vec3 FarFade;
+uniform float FarPass;
 out float fadeV;
 uniform mat4 ModelViewMat;
 uniform mat4 ProjMat;
@@ -58,4 +59,10 @@ void main() {
     relXZ = rel.xz;
     vertexColor = Color;
     texCoord0 = UV0;
+    // MeshBuild emits entire triangles of one material. Clip the other
+    // material before its fragments run coverage and depth lookups.
+    bool water = Color.a < 0.5;
+    if (FarPass > 0.5 && ((FarPass < 1.5) == water)) {
+        gl_Position = vec4(2.0, 0.0, 0.0, 1.0);
+    }
 }

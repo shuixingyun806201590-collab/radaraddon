@@ -1,0 +1,3759 @@
+{
+  "renderer": "llvmpipe (LLVM 19.1.7, 256 bits)",
+  "resolution": [
+    224,
+    144
+  ],
+  "fieldOrder": [
+    "driverFragmentShaderInvocations",
+    "clippingOutputPrimitives",
+    "samplesPassed"
+  ],
+  "pairs": 180,
+  "comparedPixels": 5806080,
+  "visiblePixels": 2709111,
+  "colorMismatches": 0,
+  "depthMismatches": 0,
+  "aggregate": {
+    "dry_single": {
+      "baseline": [
+        303812,
+        28579,
+        303812
+      ],
+      "candidate": [
+        303812,
+        28579,
+        303812
+      ],
+      "potentialSamplesBeforeDepthAndMaterialDiscard": [
+        67288,
+        67288
+      ],
+      "potentialSampleReductionPercent": 0.0
+    },
+    "dry_composite": {
+      "baseline": [
+        292942,
+        28579,
+        292942
+      ],
+      "candidate": [
+        292942,
+        28579,
+        292942
+      ],
+      "potentialSamplesBeforeDepthAndMaterialDiscard": [
+        67288,
+        67288
+      ],
+      "potentialSampleReductionPercent": 0.0
+    },
+    "water_only_single": {
+      "baseline": [
+        286237,
+        28698,
+        286237
+      ],
+      "candidate": [
+        286237,
+        28698,
+        286237
+      ],
+      "potentialSamplesBeforeDepthAndMaterialDiscard": [
+        61802,
+        61802
+      ],
+      "potentialSampleReductionPercent": 0.0
+    },
+    "water_only_composite": {
+      "baseline": [
+        272616,
+        28698,
+        272616
+      ],
+      "candidate": [
+        272616,
+        28698,
+        272616
+      ],
+      "potentialSamplesBeforeDepthAndMaterialDiscard": [
+        61802,
+        61802
+      ],
+      "potentialSampleReductionPercent": 0.0
+    },
+    "coast_single": {
+      "baseline": [
+        411340,
+        43440,
+        411340
+      ],
+      "candidate": [
+        411340,
+        43440,
+        411340
+      ],
+      "potentialSamplesBeforeDepthAndMaterialDiscard": [
+        93715,
+        93715
+      ],
+      "potentialSampleReductionPercent": 0.0
+    },
+    "coast_composite": {
+      "baseline": [
+        412488,
+        86880,
+        412488
+      ],
+      "candidate": [
+        412488,
+        43440,
+        412488
+      ],
+      "potentialSamplesBeforeDepthAndMaterialDiscard": [
+        187430,
+        93715
+      ],
+      "potentialSampleReductionPercent": 50.0
+    },
+    "ocean_single": {
+      "baseline": [
+        475262,
+        57460,
+        475262
+      ],
+      "candidate": [
+        475262,
+        57460,
+        475262
+      ],
+      "potentialSamplesBeforeDepthAndMaterialDiscard": [
+        121239,
+        121239
+      ],
+      "potentialSampleReductionPercent": 0.0
+    },
+    "ocean_composite": {
+      "baseline": [
+        540764,
+        114920,
+        540764
+      ],
+      "candidate": [
+        540764,
+        57460,
+        540764
+      ],
+      "potentialSamplesBeforeDepthAndMaterialDiscard": [
+        242478,
+        121239
+      ],
+      "potentialSampleReductionPercent": 50.0
+    }
+  },
+  "cases": [
+    {
+      "fixture": "dry",
+      "camera": 0,
+      "style": "plain",
+      "pass": 0,
+      "visible": 19833,
+      "baseline": [
+        19982,
+        1524,
+        19982
+      ],
+      "candidate": [
+        19982,
+        1524,
+        19982
+      ]
+    },
+    {
+      "fixture": "dry",
+      "camera": 0,
+      "style": "plain",
+      "pass": 1,
+      "visible": 19833,
+      "baseline": [
+        19982,
+        1524,
+        19982
+      ],
+      "candidate": [
+        19982,
+        1524,
+        19982
+      ]
+    },
+    {
+      "fixture": "dry",
+      "camera": 0,
+      "style": "flight_backfill",
+      "pass": 0,
+      "visible": 10605,
+      "baseline": [
+        10709,
+        1524,
+        10709
+      ],
+      "candidate": [
+        10709,
+        1524,
+        10709
+      ]
+    },
+    {
+      "fixture": "dry",
+      "camera": 0,
+      "style": "flight_backfill",
+      "pass": 1,
+      "visible": 10605,
+      "baseline": [
+        10709,
+        1524,
+        10709
+      ],
+      "candidate": [
+        10709,
+        1524,
+        10709
+      ]
+    },
+    {
+      "fixture": "dry",
+      "camera": 0,
+      "style": "near_owned",
+      "pass": 0,
+      "visible": 11356,
+      "baseline": [
+        11460,
+        1524,
+        11460
+      ],
+      "candidate": [
+        11460,
+        1524,
+        11460
+      ]
+    },
+    {
+      "fixture": "dry",
+      "camera": 0,
+      "style": "near_owned",
+      "pass": 1,
+      "visible": 8196,
+      "baseline": [
+        8283,
+        1524,
+        8283
+      ],
+      "candidate": [
+        8283,
+        1524,
+        8283
+      ]
+    },
+    {
+      "fixture": "dry",
+      "camera": 0,
+      "style": "fade_curve_optics",
+      "pass": 0,
+      "visible": 19659,
+      "baseline": [
+        19898,
+        1524,
+        19898
+      ],
+      "candidate": [
+        19898,
+        1524,
+        19898
+      ]
+    },
+    {
+      "fixture": "dry",
+      "camera": 0,
+      "style": "fade_curve_optics",
+      "pass": 1,
+      "visible": 19659,
+      "baseline": [
+        19898,
+        1524,
+        19898
+      ],
+      "candidate": [
+        19898,
+        1524,
+        19898
+      ]
+    },
+    {
+      "fixture": "dry",
+      "camera": 0,
+      "style": "pack",
+      "pass": 0,
+      "visible": 11377,
+      "baseline": [
+        11481,
+        1524,
+        11481
+      ],
+      "candidate": [
+        11481,
+        1524,
+        11481
+      ]
+    },
+    {
+      "fixture": "dry",
+      "camera": 0,
+      "style": "pack",
+      "pass": 1,
+      "visible": 11377,
+      "baseline": [
+        11481,
+        1524,
+        11481
+      ],
+      "candidate": [
+        11481,
+        1524,
+        11481
+      ]
+    },
+    {
+      "fixture": "dry",
+      "camera": 0,
+      "style": "owner_debug",
+      "pass": 0,
+      "visible": 19833,
+      "baseline": [
+        19982,
+        1524,
+        19982
+      ],
+      "candidate": [
+        19982,
+        1524,
+        19982
+      ]
+    },
+    {
+      "fixture": "dry",
+      "camera": 0,
+      "style": "owner_debug",
+      "pass": 1,
+      "visible": 19833,
+      "baseline": [
+        19982,
+        1524,
+        19982
+      ],
+      "candidate": [
+        19982,
+        1524,
+        19982
+      ]
+    },
+    {
+      "fixture": "dry",
+      "camera": 1,
+      "style": "plain",
+      "pass": 0,
+      "visible": 24358,
+      "baseline": [
+        24358,
+        1655,
+        24358
+      ],
+      "candidate": [
+        24358,
+        1655,
+        24358
+      ]
+    },
+    {
+      "fixture": "dry",
+      "camera": 1,
+      "style": "plain",
+      "pass": 1,
+      "visible": 24358,
+      "baseline": [
+        24358,
+        1655,
+        24358
+      ],
+      "candidate": [
+        24358,
+        1655,
+        24358
+      ]
+    },
+    {
+      "fixture": "dry",
+      "camera": 1,
+      "style": "flight_backfill",
+      "pass": 0,
+      "visible": 15914,
+      "baseline": [
+        15914,
+        1655,
+        15914
+      ],
+      "candidate": [
+        15914,
+        1655,
+        15914
+      ]
+    },
+    {
+      "fixture": "dry",
+      "camera": 1,
+      "style": "flight_backfill",
+      "pass": 1,
+      "visible": 15914,
+      "baseline": [
+        15914,
+        1655,
+        15914
+      ],
+      "candidate": [
+        15914,
+        1655,
+        15914
+      ]
+    },
+    {
+      "fixture": "dry",
+      "camera": 1,
+      "style": "near_owned",
+      "pass": 0,
+      "visible": 17628,
+      "baseline": [
+        17628,
+        1655,
+        17628
+      ],
+      "candidate": [
+        17628,
+        1655,
+        17628
+      ]
+    },
+    {
+      "fixture": "dry",
+      "camera": 1,
+      "style": "near_owned",
+      "pass": 1,
+      "visible": 11164,
+      "baseline": [
+        11164,
+        1655,
+        11164
+      ],
+      "candidate": [
+        11164,
+        1655,
+        11164
+      ]
+    },
+    {
+      "fixture": "dry",
+      "camera": 1,
+      "style": "fade_curve_optics",
+      "pass": 0,
+      "visible": 24064,
+      "baseline": [
+        24064,
+        1656,
+        24064
+      ],
+      "candidate": [
+        24064,
+        1656,
+        24064
+      ]
+    },
+    {
+      "fixture": "dry",
+      "camera": 1,
+      "style": "fade_curve_optics",
+      "pass": 1,
+      "visible": 24064,
+      "baseline": [
+        24064,
+        1656,
+        24064
+      ],
+      "candidate": [
+        24064,
+        1656,
+        24064
+      ]
+    },
+    {
+      "fixture": "dry",
+      "camera": 1,
+      "style": "pack",
+      "pass": 0,
+      "visible": 17675,
+      "baseline": [
+        17675,
+        1655,
+        17675
+      ],
+      "candidate": [
+        17675,
+        1655,
+        17675
+      ]
+    },
+    {
+      "fixture": "dry",
+      "camera": 1,
+      "style": "pack",
+      "pass": 1,
+      "visible": 17675,
+      "baseline": [
+        17675,
+        1655,
+        17675
+      ],
+      "candidate": [
+        17675,
+        1655,
+        17675
+      ]
+    },
+    {
+      "fixture": "dry",
+      "camera": 1,
+      "style": "owner_debug",
+      "pass": 0,
+      "visible": 24358,
+      "baseline": [
+        24358,
+        1655,
+        24358
+      ],
+      "candidate": [
+        24358,
+        1655,
+        24358
+      ]
+    },
+    {
+      "fixture": "dry",
+      "camera": 1,
+      "style": "owner_debug",
+      "pass": 1,
+      "visible": 24358,
+      "baseline": [
+        24358,
+        1655,
+        24358
+      ],
+      "candidate": [
+        24358,
+        1655,
+        24358
+      ]
+    },
+    {
+      "fixture": "dry",
+      "camera": 2,
+      "style": "plain",
+      "pass": 0,
+      "visible": 16609,
+      "baseline": [
+        17135,
+        1584,
+        17135
+      ],
+      "candidate": [
+        17135,
+        1584,
+        17135
+      ]
+    },
+    {
+      "fixture": "dry",
+      "camera": 2,
+      "style": "plain",
+      "pass": 1,
+      "visible": 16609,
+      "baseline": [
+        17135,
+        1584,
+        17135
+      ],
+      "candidate": [
+        17135,
+        1584,
+        17135
+      ]
+    },
+    {
+      "fixture": "dry",
+      "camera": 2,
+      "style": "flight_backfill",
+      "pass": 0,
+      "visible": 11294,
+      "baseline": [
+        11580,
+        1584,
+        11580
+      ],
+      "candidate": [
+        11580,
+        1584,
+        11580
+      ]
+    },
+    {
+      "fixture": "dry",
+      "camera": 2,
+      "style": "flight_backfill",
+      "pass": 1,
+      "visible": 11294,
+      "baseline": [
+        11580,
+        1584,
+        11580
+      ],
+      "candidate": [
+        11580,
+        1584,
+        11580
+      ]
+    },
+    {
+      "fixture": "dry",
+      "camera": 2,
+      "style": "near_owned",
+      "pass": 0,
+      "visible": 11339,
+      "baseline": [
+        11694,
+        1584,
+        11694
+      ],
+      "candidate": [
+        11694,
+        1584,
+        11694
+      ]
+    },
+    {
+      "fixture": "dry",
+      "camera": 2,
+      "style": "near_owned",
+      "pass": 1,
+      "visible": 10364,
+      "baseline": [
+        10465,
+        1584,
+        10465
+      ],
+      "candidate": [
+        10465,
+        1584,
+        10465
+      ]
+    },
+    {
+      "fixture": "dry",
+      "camera": 2,
+      "style": "fade_curve_optics",
+      "pass": 0,
+      "visible": 16652,
+      "baseline": [
+        17064,
+        1584,
+        17064
+      ],
+      "candidate": [
+        17064,
+        1584,
+        17064
+      ]
+    },
+    {
+      "fixture": "dry",
+      "camera": 2,
+      "style": "fade_curve_optics",
+      "pass": 1,
+      "visible": 16652,
+      "baseline": [
+        17064,
+        1584,
+        17064
+      ],
+      "candidate": [
+        17064,
+        1584,
+        17064
+      ]
+    },
+    {
+      "fixture": "dry",
+      "camera": 2,
+      "style": "pack",
+      "pass": 0,
+      "visible": 11339,
+      "baseline": [
+        11695,
+        1584,
+        11695
+      ],
+      "candidate": [
+        11695,
+        1584,
+        11695
+      ]
+    },
+    {
+      "fixture": "dry",
+      "camera": 2,
+      "style": "pack",
+      "pass": 1,
+      "visible": 11339,
+      "baseline": [
+        11695,
+        1584,
+        11695
+      ],
+      "candidate": [
+        11695,
+        1584,
+        11695
+      ]
+    },
+    {
+      "fixture": "dry",
+      "camera": 2,
+      "style": "owner_debug",
+      "pass": 0,
+      "visible": 16609,
+      "baseline": [
+        17135,
+        1584,
+        17135
+      ],
+      "candidate": [
+        17135,
+        1584,
+        17135
+      ]
+    },
+    {
+      "fixture": "dry",
+      "camera": 2,
+      "style": "owner_debug",
+      "pass": 1,
+      "visible": 16609,
+      "baseline": [
+        17135,
+        1584,
+        17135
+      ],
+      "candidate": [
+        17135,
+        1584,
+        17135
+      ]
+    },
+    {
+      "fixture": "water_only",
+      "camera": 0,
+      "style": "plain",
+      "pass": 0,
+      "visible": 19216,
+      "baseline": [
+        19216,
+        1532,
+        19216
+      ],
+      "candidate": [
+        19216,
+        1532,
+        19216
+      ]
+    },
+    {
+      "fixture": "water_only",
+      "camera": 0,
+      "style": "plain",
+      "pass": 2,
+      "visible": 19216,
+      "baseline": [
+        19216,
+        1532,
+        19216
+      ],
+      "candidate": [
+        19216,
+        1532,
+        19216
+      ]
+    },
+    {
+      "fixture": "water_only",
+      "camera": 0,
+      "style": "flight_backfill",
+      "pass": 0,
+      "visible": 11985,
+      "baseline": [
+        11985,
+        1532,
+        11985
+      ],
+      "candidate": [
+        11985,
+        1532,
+        11985
+      ]
+    },
+    {
+      "fixture": "water_only",
+      "camera": 0,
+      "style": "flight_backfill",
+      "pass": 2,
+      "visible": 11985,
+      "baseline": [
+        11985,
+        1532,
+        11985
+      ],
+      "candidate": [
+        11985,
+        1532,
+        11985
+      ]
+    },
+    {
+      "fixture": "water_only",
+      "camera": 0,
+      "style": "near_owned",
+      "pass": 0,
+      "visible": 13003,
+      "baseline": [
+        13003,
+        1532,
+        13003
+      ],
+      "candidate": [
+        13003,
+        1532,
+        13003
+      ]
+    },
+    {
+      "fixture": "water_only",
+      "camera": 0,
+      "style": "near_owned",
+      "pass": 2,
+      "visible": 7772,
+      "baseline": [
+        7772,
+        1532,
+        7772
+      ],
+      "candidate": [
+        7772,
+        1532,
+        7772
+      ]
+    },
+    {
+      "fixture": "water_only",
+      "camera": 0,
+      "style": "fade_curve_optics",
+      "pass": 0,
+      "visible": 18988,
+      "baseline": [
+        18988,
+        1532,
+        18988
+      ],
+      "candidate": [
+        18988,
+        1532,
+        18988
+      ]
+    },
+    {
+      "fixture": "water_only",
+      "camera": 0,
+      "style": "fade_curve_optics",
+      "pass": 2,
+      "visible": 18988,
+      "baseline": [
+        18988,
+        1532,
+        18988
+      ],
+      "candidate": [
+        18988,
+        1532,
+        18988
+      ]
+    },
+    {
+      "fixture": "water_only",
+      "camera": 0,
+      "style": "pack",
+      "pass": 0,
+      "visible": 13024,
+      "baseline": [
+        13024,
+        1532,
+        13024
+      ],
+      "candidate": [
+        13024,
+        1532,
+        13024
+      ]
+    },
+    {
+      "fixture": "water_only",
+      "camera": 0,
+      "style": "pack",
+      "pass": 2,
+      "visible": 13024,
+      "baseline": [
+        13024,
+        1532,
+        13024
+      ],
+      "candidate": [
+        13024,
+        1532,
+        13024
+      ]
+    },
+    {
+      "fixture": "water_only",
+      "camera": 0,
+      "style": "owner_debug",
+      "pass": 0,
+      "visible": 19216,
+      "baseline": [
+        19216,
+        1532,
+        19216
+      ],
+      "candidate": [
+        19216,
+        1532,
+        19216
+      ]
+    },
+    {
+      "fixture": "water_only",
+      "camera": 0,
+      "style": "owner_debug",
+      "pass": 2,
+      "visible": 19216,
+      "baseline": [
+        19216,
+        1532,
+        19216
+      ],
+      "candidate": [
+        19216,
+        1532,
+        19216
+      ]
+    },
+    {
+      "fixture": "water_only",
+      "camera": 1,
+      "style": "plain",
+      "pass": 0,
+      "visible": 23684,
+      "baseline": [
+        23684,
+        1667,
+        23684
+      ],
+      "candidate": [
+        23684,
+        1667,
+        23684
+      ]
+    },
+    {
+      "fixture": "water_only",
+      "camera": 1,
+      "style": "plain",
+      "pass": 2,
+      "visible": 23684,
+      "baseline": [
+        23684,
+        1667,
+        23684
+      ],
+      "candidate": [
+        23684,
+        1667,
+        23684
+      ]
+    },
+    {
+      "fixture": "water_only",
+      "camera": 1,
+      "style": "flight_backfill",
+      "pass": 0,
+      "visible": 16019,
+      "baseline": [
+        16019,
+        1667,
+        16019
+      ],
+      "candidate": [
+        16019,
+        1667,
+        16019
+      ]
+    },
+    {
+      "fixture": "water_only",
+      "camera": 1,
+      "style": "flight_backfill",
+      "pass": 2,
+      "visible": 16019,
+      "baseline": [
+        16019,
+        1667,
+        16019
+      ],
+      "candidate": [
+        16019,
+        1667,
+        16019
+      ]
+    },
+    {
+      "fixture": "water_only",
+      "camera": 1,
+      "style": "near_owned",
+      "pass": 0,
+      "visible": 17695,
+      "baseline": [
+        17695,
+        1667,
+        17695
+      ],
+      "candidate": [
+        17695,
+        1667,
+        17695
+      ]
+    },
+    {
+      "fixture": "water_only",
+      "camera": 1,
+      "style": "near_owned",
+      "pass": 2,
+      "visible": 11301,
+      "baseline": [
+        11301,
+        1667,
+        11301
+      ],
+      "candidate": [
+        11301,
+        1667,
+        11301
+      ]
+    },
+    {
+      "fixture": "water_only",
+      "camera": 1,
+      "style": "fade_curve_optics",
+      "pass": 0,
+      "visible": 23392,
+      "baseline": [
+        23392,
+        1667,
+        23392
+      ],
+      "candidate": [
+        23392,
+        1667,
+        23392
+      ]
+    },
+    {
+      "fixture": "water_only",
+      "camera": 1,
+      "style": "fade_curve_optics",
+      "pass": 2,
+      "visible": 23392,
+      "baseline": [
+        23392,
+        1667,
+        23392
+      ],
+      "candidate": [
+        23392,
+        1667,
+        23392
+      ]
+    },
+    {
+      "fixture": "water_only",
+      "camera": 1,
+      "style": "pack",
+      "pass": 0,
+      "visible": 17743,
+      "baseline": [
+        17743,
+        1667,
+        17743
+      ],
+      "candidate": [
+        17743,
+        1667,
+        17743
+      ]
+    },
+    {
+      "fixture": "water_only",
+      "camera": 1,
+      "style": "pack",
+      "pass": 2,
+      "visible": 17743,
+      "baseline": [
+        17743,
+        1667,
+        17743
+      ],
+      "candidate": [
+        17743,
+        1667,
+        17743
+      ]
+    },
+    {
+      "fixture": "water_only",
+      "camera": 1,
+      "style": "owner_debug",
+      "pass": 0,
+      "visible": 23684,
+      "baseline": [
+        23684,
+        1667,
+        23684
+      ],
+      "candidate": [
+        23684,
+        1667,
+        23684
+      ]
+    },
+    {
+      "fixture": "water_only",
+      "camera": 1,
+      "style": "owner_debug",
+      "pass": 2,
+      "visible": 23684,
+      "baseline": [
+        23684,
+        1667,
+        23684
+      ],
+      "candidate": [
+        23684,
+        1667,
+        23684
+      ]
+    },
+    {
+      "fixture": "water_only",
+      "camera": 2,
+      "style": "plain",
+      "pass": 0,
+      "visible": 13358,
+      "baseline": [
+        13358,
+        1584,
+        13358
+      ],
+      "candidate": [
+        13358,
+        1584,
+        13358
+      ]
+    },
+    {
+      "fixture": "water_only",
+      "camera": 2,
+      "style": "plain",
+      "pass": 2,
+      "visible": 13358,
+      "baseline": [
+        13358,
+        1584,
+        13358
+      ],
+      "candidate": [
+        13358,
+        1584,
+        13358
+      ]
+    },
+    {
+      "fixture": "water_only",
+      "camera": 2,
+      "style": "flight_backfill",
+      "pass": 0,
+      "visible": 9302,
+      "baseline": [
+        9302,
+        1584,
+        9302
+      ],
+      "candidate": [
+        9302,
+        1584,
+        9302
+      ]
+    },
+    {
+      "fixture": "water_only",
+      "camera": 2,
+      "style": "flight_backfill",
+      "pass": 2,
+      "visible": 9302,
+      "baseline": [
+        9302,
+        1584,
+        9302
+      ],
+      "candidate": [
+        9302,
+        1584,
+        9302
+      ]
+    },
+    {
+      "fixture": "water_only",
+      "camera": 2,
+      "style": "near_owned",
+      "pass": 0,
+      "visible": 9686,
+      "baseline": [
+        9686,
+        1584,
+        9686
+      ],
+      "candidate": [
+        9686,
+        1584,
+        9686
+      ]
+    },
+    {
+      "fixture": "water_only",
+      "camera": 2,
+      "style": "near_owned",
+      "pass": 2,
+      "visible": 7690,
+      "baseline": [
+        7690,
+        1584,
+        7690
+      ],
+      "candidate": [
+        7690,
+        1584,
+        7690
+      ]
+    },
+    {
+      "fixture": "water_only",
+      "camera": 2,
+      "style": "fade_curve_optics",
+      "pass": 0,
+      "visible": 13181,
+      "baseline": [
+        13181,
+        1584,
+        13181
+      ],
+      "candidate": [
+        13181,
+        1584,
+        13181
+      ]
+    },
+    {
+      "fixture": "water_only",
+      "camera": 2,
+      "style": "fade_curve_optics",
+      "pass": 2,
+      "visible": 13181,
+      "baseline": [
+        13181,
+        1584,
+        13181
+      ],
+      "candidate": [
+        13181,
+        1584,
+        13181
+      ]
+    },
+    {
+      "fixture": "water_only",
+      "camera": 2,
+      "style": "pack",
+      "pass": 0,
+      "visible": 9703,
+      "baseline": [
+        9703,
+        1584,
+        9703
+      ],
+      "candidate": [
+        9703,
+        1584,
+        9703
+      ]
+    },
+    {
+      "fixture": "water_only",
+      "camera": 2,
+      "style": "pack",
+      "pass": 2,
+      "visible": 9703,
+      "baseline": [
+        9703,
+        1584,
+        9703
+      ],
+      "candidate": [
+        9703,
+        1584,
+        9703
+      ]
+    },
+    {
+      "fixture": "water_only",
+      "camera": 2,
+      "style": "owner_debug",
+      "pass": 0,
+      "visible": 13358,
+      "baseline": [
+        13358,
+        1584,
+        13358
+      ],
+      "candidate": [
+        13358,
+        1584,
+        13358
+      ]
+    },
+    {
+      "fixture": "water_only",
+      "camera": 2,
+      "style": "owner_debug",
+      "pass": 2,
+      "visible": 13358,
+      "baseline": [
+        13358,
+        1584,
+        13358
+      ],
+      "candidate": [
+        13358,
+        1584,
+        13358
+      ]
+    },
+    {
+      "fixture": "coast",
+      "camera": 0,
+      "style": "plain",
+      "pass": 0,
+      "visible": 19536,
+      "baseline": [
+        26917,
+        2328,
+        26917
+      ],
+      "candidate": [
+        26917,
+        2328,
+        26917
+      ]
+    },
+    {
+      "fixture": "coast",
+      "camera": 0,
+      "style": "plain",
+      "pass": 1,
+      "visible": 19213,
+      "baseline": [
+        19282,
+        2328,
+        19282
+      ],
+      "candidate": [
+        19282,
+        1531,
+        19282
+      ]
+    },
+    {
+      "fixture": "coast",
+      "camera": 0,
+      "style": "plain",
+      "pass": 2,
+      "visible": 9751,
+      "baseline": [
+        9751,
+        2328,
+        9751
+      ],
+      "candidate": [
+        9751,
+        797,
+        9751
+      ]
+    },
+    {
+      "fixture": "coast",
+      "camera": 0,
+      "style": "flight_backfill",
+      "pass": 0,
+      "visible": 13118,
+      "baseline": [
+        15985,
+        2328,
+        15985
+      ],
+      "candidate": [
+        15985,
+        2328,
+        15985
+      ]
+    },
+    {
+      "fixture": "coast",
+      "camera": 0,
+      "style": "flight_backfill",
+      "pass": 1,
+      "visible": 12069,
+      "baseline": [
+        12118,
+        2328,
+        12118
+      ],
+      "candidate": [
+        12118,
+        1531,
+        12118
+      ]
+    },
+    {
+      "fixture": "coast",
+      "camera": 0,
+      "style": "flight_backfill",
+      "pass": 2,
+      "visible": 4072,
+      "baseline": [
+        4072,
+        2328,
+        4072
+      ],
+      "candidate": [
+        4072,
+        797,
+        4072
+      ]
+    },
+    {
+      "fixture": "coast",
+      "camera": 0,
+      "style": "near_owned",
+      "pass": 0,
+      "visible": 14061,
+      "baseline": [
+        17428,
+        2328,
+        17428
+      ],
+      "candidate": [
+        17428,
+        2328,
+        17428
+      ]
+    },
+    {
+      "fixture": "coast",
+      "camera": 0,
+      "style": "near_owned",
+      "pass": 1,
+      "visible": 8096,
+      "baseline": [
+        8145,
+        2328,
+        8145
+      ],
+      "candidate": [
+        8145,
+        1531,
+        8145
+      ]
+    },
+    {
+      "fixture": "coast",
+      "camera": 0,
+      "style": "near_owned",
+      "pass": 2,
+      "visible": 594,
+      "baseline": [
+        594,
+        2328,
+        594
+      ],
+      "candidate": [
+        594,
+        797,
+        594
+      ]
+    },
+    {
+      "fixture": "coast",
+      "camera": 0,
+      "style": "fade_curve_optics",
+      "pass": 0,
+      "visible": 19322,
+      "baseline": [
+        26465,
+        2328,
+        26465
+      ],
+      "candidate": [
+        26465,
+        2328,
+        26465
+      ]
+    },
+    {
+      "fixture": "coast",
+      "camera": 0,
+      "style": "fade_curve_optics",
+      "pass": 1,
+      "visible": 19007,
+      "baseline": [
+        19109,
+        2328,
+        19109
+      ],
+      "candidate": [
+        19109,
+        1531,
+        19109
+      ]
+    },
+    {
+      "fixture": "coast",
+      "camera": 0,
+      "style": "fade_curve_optics",
+      "pass": 2,
+      "visible": 9471,
+      "baseline": [
+        9471,
+        2328,
+        9471
+      ],
+      "candidate": [
+        9471,
+        797,
+        9471
+      ]
+    },
+    {
+      "fixture": "coast",
+      "camera": 0,
+      "style": "pack",
+      "pass": 0,
+      "visible": 14082,
+      "baseline": [
+        17468,
+        2328,
+        17468
+      ],
+      "candidate": [
+        17468,
+        2328,
+        17468
+      ]
+    },
+    {
+      "fixture": "coast",
+      "camera": 0,
+      "style": "pack",
+      "pass": 1,
+      "visible": 13073,
+      "baseline": [
+        13122,
+        2328,
+        13122
+      ],
+      "candidate": [
+        13122,
+        1531,
+        13122
+      ]
+    },
+    {
+      "fixture": "coast",
+      "camera": 0,
+      "style": "pack",
+      "pass": 2,
+      "visible": 4566,
+      "baseline": [
+        4566,
+        2328,
+        4566
+      ],
+      "candidate": [
+        4566,
+        797,
+        4566
+      ]
+    },
+    {
+      "fixture": "coast",
+      "camera": 0,
+      "style": "owner_debug",
+      "pass": 0,
+      "visible": 19536,
+      "baseline": [
+        26917,
+        2328,
+        26917
+      ],
+      "candidate": [
+        26917,
+        2328,
+        26917
+      ]
+    },
+    {
+      "fixture": "coast",
+      "camera": 0,
+      "style": "owner_debug",
+      "pass": 1,
+      "visible": 19213,
+      "baseline": [
+        19282,
+        2328,
+        19282
+      ],
+      "candidate": [
+        19282,
+        1531,
+        19282
+      ]
+    },
+    {
+      "fixture": "coast",
+      "camera": 0,
+      "style": "owner_debug",
+      "pass": 2,
+      "visible": 9751,
+      "baseline": [
+        9751,
+        2328,
+        9751
+      ],
+      "candidate": [
+        9751,
+        797,
+        9751
+      ]
+    },
+    {
+      "fixture": "coast",
+      "camera": 1,
+      "style": "plain",
+      "pass": 0,
+      "visible": 24070,
+      "baseline": [
+        29928,
+        2518,
+        29928
+      ],
+      "candidate": [
+        29928,
+        2518,
+        29928
+      ]
+    },
+    {
+      "fixture": "coast",
+      "camera": 1,
+      "style": "plain",
+      "pass": 1,
+      "visible": 23678,
+      "baseline": [
+        23678,
+        2518,
+        23678
+      ],
+      "candidate": [
+        23678,
+        1674,
+        23678
+      ]
+    },
+    {
+      "fixture": "coast",
+      "camera": 1,
+      "style": "plain",
+      "pass": 2,
+      "visible": 6953,
+      "baseline": [
+        6953,
+        2518,
+        6953
+      ],
+      "candidate": [
+        6953,
+        844,
+        6953
+      ]
+    },
+    {
+      "fixture": "coast",
+      "camera": 1,
+      "style": "flight_backfill",
+      "pass": 0,
+      "visible": 16433,
+      "baseline": [
+        20686,
+        2518,
+        20686
+      ],
+      "candidate": [
+        20686,
+        2518,
+        20686
+      ]
+    },
+    {
+      "fixture": "coast",
+      "camera": 1,
+      "style": "flight_backfill",
+      "pass": 1,
+      "visible": 15830,
+      "baseline": [
+        15830,
+        2518,
+        15830
+      ],
+      "candidate": [
+        15830,
+        1674,
+        15830
+      ]
+    },
+    {
+      "fixture": "coast",
+      "camera": 1,
+      "style": "flight_backfill",
+      "pass": 2,
+      "visible": 5123,
+      "baseline": [
+        5123,
+        2518,
+        5123
+      ],
+      "candidate": [
+        5123,
+        844,
+        5123
+      ]
+    },
+    {
+      "fixture": "coast",
+      "camera": 1,
+      "style": "near_owned",
+      "pass": 0,
+      "visible": 18149,
+      "baseline": [
+        22423,
+        2518,
+        22423
+      ],
+      "candidate": [
+        22423,
+        2518,
+        22423
+      ]
+    },
+    {
+      "fixture": "coast",
+      "camera": 1,
+      "style": "near_owned",
+      "pass": 1,
+      "visible": 11329,
+      "baseline": [
+        11329,
+        2518,
+        11329
+      ],
+      "candidate": [
+        11329,
+        1674,
+        11329
+      ]
+    },
+    {
+      "fixture": "coast",
+      "camera": 1,
+      "style": "near_owned",
+      "pass": 2,
+      "visible": 3841,
+      "baseline": [
+        3841,
+        2518,
+        3841
+      ],
+      "candidate": [
+        3841,
+        844,
+        3841
+      ]
+    },
+    {
+      "fixture": "coast",
+      "camera": 1,
+      "style": "fade_curve_optics",
+      "pass": 0,
+      "visible": 23769,
+      "baseline": [
+        29429,
+        2518,
+        29429
+      ],
+      "candidate": [
+        29429,
+        2518,
+        29429
+      ]
+    },
+    {
+      "fixture": "coast",
+      "camera": 1,
+      "style": "fade_curve_optics",
+      "pass": 1,
+      "visible": 23378,
+      "baseline": [
+        23378,
+        2518,
+        23378
+      ],
+      "candidate": [
+        23378,
+        1674,
+        23378
+      ]
+    },
+    {
+      "fixture": "coast",
+      "camera": 1,
+      "style": "fade_curve_optics",
+      "pass": 2,
+      "visible": 6744,
+      "baseline": [
+        6744,
+        2518,
+        6744
+      ],
+      "candidate": [
+        6744,
+        844,
+        6744
+      ]
+    },
+    {
+      "fixture": "coast",
+      "camera": 1,
+      "style": "pack",
+      "pass": 0,
+      "visible": 18202,
+      "baseline": [
+        22476,
+        2518,
+        22476
+      ],
+      "candidate": [
+        22476,
+        2518,
+        22476
+      ]
+    },
+    {
+      "fixture": "coast",
+      "camera": 1,
+      "style": "pack",
+      "pass": 1,
+      "visible": 17602,
+      "baseline": [
+        17602,
+        2518,
+        17602
+      ],
+      "candidate": [
+        17602,
+        1674,
+        17602
+      ]
+    },
+    {
+      "fixture": "coast",
+      "camera": 1,
+      "style": "pack",
+      "pass": 2,
+      "visible": 5247,
+      "baseline": [
+        5247,
+        2518,
+        5247
+      ],
+      "candidate": [
+        5247,
+        844,
+        5247
+      ]
+    },
+    {
+      "fixture": "coast",
+      "camera": 1,
+      "style": "owner_debug",
+      "pass": 0,
+      "visible": 24070,
+      "baseline": [
+        29928,
+        2518,
+        29928
+      ],
+      "candidate": [
+        29928,
+        2518,
+        29928
+      ]
+    },
+    {
+      "fixture": "coast",
+      "camera": 1,
+      "style": "owner_debug",
+      "pass": 1,
+      "visible": 23678,
+      "baseline": [
+        23678,
+        2518,
+        23678
+      ],
+      "candidate": [
+        23678,
+        1674,
+        23678
+      ]
+    },
+    {
+      "fixture": "coast",
+      "camera": 1,
+      "style": "owner_debug",
+      "pass": 2,
+      "visible": 6953,
+      "baseline": [
+        6953,
+        2518,
+        6953
+      ],
+      "candidate": [
+        6953,
+        844,
+        6953
+      ]
+    },
+    {
+      "fixture": "coast",
+      "camera": 2,
+      "style": "plain",
+      "pass": 0,
+      "visible": 13653,
+      "baseline": [
+        24447,
+        2394,
+        24447
+      ],
+      "candidate": [
+        24447,
+        2394,
+        24447
+      ]
+    },
+    {
+      "fixture": "coast",
+      "camera": 2,
+      "style": "plain",
+      "pass": 1,
+      "visible": 13413,
+      "baseline": [
+        13581,
+        2394,
+        13581
+      ],
+      "candidate": [
+        13581,
+        1584,
+        13581
+      ]
+    },
+    {
+      "fixture": "coast",
+      "camera": 2,
+      "style": "plain",
+      "pass": 2,
+      "visible": 12903,
+      "baseline": [
+        12903,
+        2394,
+        12903
+      ],
+      "candidate": [
+        12903,
+        810,
+        12903
+      ]
+    },
+    {
+      "fixture": "coast",
+      "camera": 2,
+      "style": "flight_backfill",
+      "pass": 0,
+      "visible": 10596,
+      "baseline": [
+        16862,
+        2394,
+        16862
+      ],
+      "candidate": [
+        16862,
+        2394,
+        16862
+      ]
+    },
+    {
+      "fixture": "coast",
+      "camera": 2,
+      "style": "flight_backfill",
+      "pass": 1,
+      "visible": 9699,
+      "baseline": [
+        9813,
+        2394,
+        9813
+      ],
+      "candidate": [
+        9813,
+        1584,
+        9813
+      ]
+    },
+    {
+      "fixture": "coast",
+      "camera": 2,
+      "style": "flight_backfill",
+      "pass": 2,
+      "visible": 8933,
+      "baseline": [
+        8933,
+        2394,
+        8933
+      ],
+      "candidate": [
+        8933,
+        810,
+        8933
+      ]
+    },
+    {
+      "fixture": "coast",
+      "camera": 2,
+      "style": "near_owned",
+      "pass": 0,
+      "visible": 10823,
+      "baseline": [
+        17630,
+        2394,
+        17630
+      ],
+      "candidate": [
+        17630,
+        2394,
+        17630
+      ]
+    },
+    {
+      "fixture": "coast",
+      "camera": 2,
+      "style": "near_owned",
+      "pass": 1,
+      "visible": 7756,
+      "baseline": [
+        7808,
+        2394,
+        7808
+      ],
+      "candidate": [
+        7808,
+        1584,
+        7808
+      ]
+    },
+    {
+      "fixture": "coast",
+      "camera": 2,
+      "style": "near_owned",
+      "pass": 2,
+      "visible": 7235,
+      "baseline": [
+        7235,
+        2394,
+        7235
+      ],
+      "candidate": [
+        7235,
+        810,
+        7235
+      ]
+    },
+    {
+      "fixture": "coast",
+      "camera": 2,
+      "style": "fade_curve_optics",
+      "pass": 0,
+      "visible": 13480,
+      "baseline": [
+        24246,
+        2394,
+        24246
+      ],
+      "candidate": [
+        24246,
+        2394,
+        24246
+      ]
+    },
+    {
+      "fixture": "coast",
+      "camera": 2,
+      "style": "fade_curve_optics",
+      "pass": 1,
+      "visible": 13277,
+      "baseline": [
+        13569,
+        2394,
+        13569
+      ],
+      "candidate": [
+        13569,
+        1584,
+        13569
+      ]
+    },
+    {
+      "fixture": "coast",
+      "camera": 2,
+      "style": "fade_curve_optics",
+      "pass": 2,
+      "visible": 12848,
+      "baseline": [
+        12848,
+        2394,
+        12848
+      ],
+      "candidate": [
+        12848,
+        810,
+        12848
+      ]
+    },
+    {
+      "fixture": "coast",
+      "camera": 2,
+      "style": "pack",
+      "pass": 0,
+      "visible": 10826,
+      "baseline": [
+        17658,
+        2394,
+        17658
+      ],
+      "candidate": [
+        17658,
+        2394,
+        17658
+      ]
+    },
+    {
+      "fixture": "coast",
+      "camera": 2,
+      "style": "pack",
+      "pass": 1,
+      "visible": 10333,
+      "baseline": [
+        10447,
+        2394,
+        10447
+      ],
+      "candidate": [
+        10447,
+        1584,
+        10447
+      ]
+    },
+    {
+      "fixture": "coast",
+      "camera": 2,
+      "style": "pack",
+      "pass": 2,
+      "visible": 9248,
+      "baseline": [
+        9248,
+        2394,
+        9248
+      ],
+      "candidate": [
+        9248,
+        810,
+        9248
+      ]
+    },
+    {
+      "fixture": "coast",
+      "camera": 2,
+      "style": "owner_debug",
+      "pass": 0,
+      "visible": 13653,
+      "baseline": [
+        24447,
+        2394,
+        24447
+      ],
+      "candidate": [
+        24447,
+        2394,
+        24447
+      ]
+    },
+    {
+      "fixture": "coast",
+      "camera": 2,
+      "style": "owner_debug",
+      "pass": 1,
+      "visible": 13413,
+      "baseline": [
+        13581,
+        2394,
+        13581
+      ],
+      "candidate": [
+        13581,
+        1584,
+        13581
+      ]
+    },
+    {
+      "fixture": "coast",
+      "camera": 2,
+      "style": "owner_debug",
+      "pass": 2,
+      "visible": 12903,
+      "baseline": [
+        12903,
+        2394,
+        12903
+      ],
+      "candidate": [
+        12903,
+        810,
+        12903
+      ]
+    },
+    {
+      "fixture": "ocean",
+      "camera": 0,
+      "style": "plain",
+      "pass": 0,
+      "visible": 19216,
+      "baseline": [
+        32321,
+        3066,
+        32321
+      ],
+      "candidate": [
+        32321,
+        3066,
+        32321
+      ]
+    },
+    {
+      "fixture": "ocean",
+      "camera": 0,
+      "style": "plain",
+      "pass": 1,
+      "visible": 18412,
+      "baseline": [
+        18420,
+        3066,
+        18420
+      ],
+      "candidate": [
+        18420,
+        1534,
+        18420
+      ]
+    },
+    {
+      "fixture": "ocean",
+      "camera": 0,
+      "style": "plain",
+      "pass": 2,
+      "visible": 19216,
+      "baseline": [
+        19216,
+        3066,
+        19216
+      ],
+      "candidate": [
+        19216,
+        1532,
+        19216
+      ]
+    },
+    {
+      "fixture": "ocean",
+      "camera": 0,
+      "style": "flight_backfill",
+      "pass": 0,
+      "visible": 15936,
+      "baseline": [
+        20883,
+        3066,
+        20883
+      ],
+      "candidate": [
+        20883,
+        3066,
+        20883
+      ]
+    },
+    {
+      "fixture": "ocean",
+      "camera": 0,
+      "style": "flight_backfill",
+      "pass": 1,
+      "visible": 13005,
+      "baseline": [
+        13010,
+        3066,
+        13010
+      ],
+      "candidate": [
+        13010,
+        1534,
+        13010
+      ]
+    },
+    {
+      "fixture": "ocean",
+      "camera": 0,
+      "style": "flight_backfill",
+      "pass": 2,
+      "visible": 11985,
+      "baseline": [
+        11985,
+        3066,
+        11985
+      ],
+      "candidate": [
+        11985,
+        1532,
+        11985
+      ]
+    },
+    {
+      "fixture": "ocean",
+      "camera": 0,
+      "style": "near_owned",
+      "pass": 0,
+      "visible": 16088,
+      "baseline": [
+        21944,
+        3066,
+        21944
+      ],
+      "candidate": [
+        21944,
+        3066,
+        21944
+      ]
+    },
+    {
+      "fixture": "ocean",
+      "camera": 0,
+      "style": "near_owned",
+      "pass": 1,
+      "visible": 7399,
+      "baseline": [
+        7404,
+        3066,
+        7404
+      ],
+      "candidate": [
+        7404,
+        1534,
+        7404
+      ]
+    },
+    {
+      "fixture": "ocean",
+      "camera": 0,
+      "style": "near_owned",
+      "pass": 2,
+      "visible": 7772,
+      "baseline": [
+        7772,
+        3066,
+        7772
+      ],
+      "candidate": [
+        7772,
+        1532,
+        7772
+      ]
+    },
+    {
+      "fixture": "ocean",
+      "camera": 0,
+      "style": "fade_curve_optics",
+      "pass": 0,
+      "visible": 18988,
+      "baseline": [
+        32001,
+        3066,
+        32001
+      ],
+      "candidate": [
+        32001,
+        3066,
+        32001
+      ]
+    },
+    {
+      "fixture": "ocean",
+      "camera": 0,
+      "style": "fade_curve_optics",
+      "pass": 1,
+      "visible": 18188,
+      "baseline": [
+        18204,
+        3066,
+        18204
+      ],
+      "candidate": [
+        18204,
+        1534,
+        18204
+      ]
+    },
+    {
+      "fixture": "ocean",
+      "camera": 0,
+      "style": "fade_curve_optics",
+      "pass": 2,
+      "visible": 18988,
+      "baseline": [
+        18988,
+        3066,
+        18988
+      ],
+      "candidate": [
+        18988,
+        1532,
+        18988
+      ]
+    },
+    {
+      "fixture": "ocean",
+      "camera": 0,
+      "style": "pack",
+      "pass": 0,
+      "visible": 16141,
+      "baseline": [
+        22003,
+        3066,
+        22003
+      ],
+      "candidate": [
+        22003,
+        3066,
+        22003
+      ]
+    },
+    {
+      "fixture": "ocean",
+      "camera": 0,
+      "style": "pack",
+      "pass": 1,
+      "visible": 14289,
+      "baseline": [
+        14294,
+        3066,
+        14294
+      ],
+      "candidate": [
+        14294,
+        1534,
+        14294
+      ]
+    },
+    {
+      "fixture": "ocean",
+      "camera": 0,
+      "style": "pack",
+      "pass": 2,
+      "visible": 13024,
+      "baseline": [
+        13024,
+        3066,
+        13024
+      ],
+      "candidate": [
+        13024,
+        1532,
+        13024
+      ]
+    },
+    {
+      "fixture": "ocean",
+      "camera": 0,
+      "style": "owner_debug",
+      "pass": 0,
+      "visible": 19216,
+      "baseline": [
+        32321,
+        3066,
+        32321
+      ],
+      "candidate": [
+        32321,
+        3066,
+        32321
+      ]
+    },
+    {
+      "fixture": "ocean",
+      "camera": 0,
+      "style": "owner_debug",
+      "pass": 1,
+      "visible": 18412,
+      "baseline": [
+        18420,
+        3066,
+        18420
+      ],
+      "candidate": [
+        18420,
+        1534,
+        18420
+      ]
+    },
+    {
+      "fixture": "ocean",
+      "camera": 0,
+      "style": "owner_debug",
+      "pass": 2,
+      "visible": 19216,
+      "baseline": [
+        19216,
+        3066,
+        19216
+      ],
+      "candidate": [
+        19216,
+        1532,
+        19216
+      ]
+    },
+    {
+      "fixture": "ocean",
+      "camera": 1,
+      "style": "plain",
+      "pass": 0,
+      "visible": 23684,
+      "baseline": [
+        41361,
+        3353,
+        41361
+      ],
+      "candidate": [
+        41361,
+        3353,
+        41361
+      ]
+    },
+    {
+      "fixture": "ocean",
+      "camera": 1,
+      "style": "plain",
+      "pass": 1,
+      "visible": 22706,
+      "baseline": [
+        22706,
+        3353,
+        22706
+      ],
+      "candidate": [
+        22706,
+        1686,
+        22706
+      ]
+    },
+    {
+      "fixture": "ocean",
+      "camera": 1,
+      "style": "plain",
+      "pass": 2,
+      "visible": 23684,
+      "baseline": [
+        23684,
+        3353,
+        23684
+      ],
+      "candidate": [
+        23684,
+        1667,
+        23684
+      ]
+    },
+    {
+      "fixture": "ocean",
+      "camera": 1,
+      "style": "flight_backfill",
+      "pass": 0,
+      "visible": 18482,
+      "baseline": [
+        28235,
+        3353,
+        28235
+      ],
+      "candidate": [
+        28235,
+        3353,
+        28235
+      ]
+    },
+    {
+      "fixture": "ocean",
+      "camera": 1,
+      "style": "flight_backfill",
+      "pass": 1,
+      "visible": 15541,
+      "baseline": [
+        15541,
+        3353,
+        15541
+      ],
+      "candidate": [
+        15541,
+        1686,
+        15541
+      ]
+    },
+    {
+      "fixture": "ocean",
+      "camera": 1,
+      "style": "flight_backfill",
+      "pass": 2,
+      "visible": 16019,
+      "baseline": [
+        16019,
+        3353,
+        16019
+      ],
+      "candidate": [
+        16019,
+        1667,
+        16019
+      ]
+    },
+    {
+      "fixture": "ocean",
+      "camera": 1,
+      "style": "near_owned",
+      "pass": 0,
+      "visible": 19187,
+      "baseline": [
+        29855,
+        3353,
+        29855
+      ],
+      "candidate": [
+        29855,
+        3353,
+        29855
+      ]
+    },
+    {
+      "fixture": "ocean",
+      "camera": 1,
+      "style": "near_owned",
+      "pass": 1,
+      "visible": 11597,
+      "baseline": [
+        11597,
+        3353,
+        11597
+      ],
+      "candidate": [
+        11597,
+        1686,
+        11597
+      ]
+    },
+    {
+      "fixture": "ocean",
+      "camera": 1,
+      "style": "near_owned",
+      "pass": 2,
+      "visible": 11301,
+      "baseline": [
+        11301,
+        3353,
+        11301
+      ],
+      "candidate": [
+        11301,
+        1667,
+        11301
+      ]
+    },
+    {
+      "fixture": "ocean",
+      "camera": 1,
+      "style": "fade_curve_optics",
+      "pass": 0,
+      "visible": 23392,
+      "baseline": [
+        40798,
+        3351,
+        40798
+      ],
+      "candidate": [
+        40798,
+        3351,
+        40798
+      ]
+    },
+    {
+      "fixture": "ocean",
+      "camera": 1,
+      "style": "fade_curve_optics",
+      "pass": 1,
+      "visible": 22437,
+      "baseline": [
+        22437,
+        3351,
+        22437
+      ],
+      "candidate": [
+        22437,
+        1684,
+        22437
+      ]
+    },
+    {
+      "fixture": "ocean",
+      "camera": 1,
+      "style": "fade_curve_optics",
+      "pass": 2,
+      "visible": 23392,
+      "baseline": [
+        23392,
+        3351,
+        23392
+      ],
+      "candidate": [
+        23392,
+        1667,
+        23392
+      ]
+    },
+    {
+      "fixture": "ocean",
+      "camera": 1,
+      "style": "pack",
+      "pass": 0,
+      "visible": 19235,
+      "baseline": [
+        29954,
+        3353,
+        29954
+      ],
+      "candidate": [
+        29954,
+        3353,
+        29954
+      ]
+    },
+    {
+      "fixture": "ocean",
+      "camera": 1,
+      "style": "pack",
+      "pass": 1,
+      "visible": 17240,
+      "baseline": [
+        17240,
+        3353,
+        17240
+      ],
+      "candidate": [
+        17240,
+        1686,
+        17240
+      ]
+    },
+    {
+      "fixture": "ocean",
+      "camera": 1,
+      "style": "pack",
+      "pass": 2,
+      "visible": 17743,
+      "baseline": [
+        17743,
+        3353,
+        17743
+      ],
+      "candidate": [
+        17743,
+        1667,
+        17743
+      ]
+    },
+    {
+      "fixture": "ocean",
+      "camera": 1,
+      "style": "owner_debug",
+      "pass": 0,
+      "visible": 23684,
+      "baseline": [
+        41361,
+        3353,
+        41361
+      ],
+      "candidate": [
+        41361,
+        3353,
+        41361
+      ]
+    },
+    {
+      "fixture": "ocean",
+      "camera": 1,
+      "style": "owner_debug",
+      "pass": 1,
+      "visible": 22706,
+      "baseline": [
+        22706,
+        3353,
+        22706
+      ],
+      "candidate": [
+        22706,
+        1686,
+        22706
+      ]
+    },
+    {
+      "fixture": "ocean",
+      "camera": 1,
+      "style": "owner_debug",
+      "pass": 2,
+      "visible": 23684,
+      "baseline": [
+        23684,
+        3353,
+        23684
+      ],
+      "candidate": [
+        23684,
+        1667,
+        23684
+      ]
+    },
+    {
+      "fixture": "ocean",
+      "camera": 2,
+      "style": "plain",
+      "pass": 0,
+      "visible": 13358,
+      "baseline": [
+        19612,
+        3158,
+        19612
+      ],
+      "candidate": [
+        19612,
+        3158,
+        19612
+      ]
+    },
+    {
+      "fixture": "ocean",
+      "camera": 2,
+      "style": "plain",
+      "pass": 1,
+      "visible": 12739,
+      "baseline": [
+        12791,
+        3158,
+        12791
+      ],
+      "candidate": [
+        12791,
+        1574,
+        12791
+      ]
+    },
+    {
+      "fixture": "ocean",
+      "camera": 2,
+      "style": "plain",
+      "pass": 2,
+      "visible": 13358,
+      "baseline": [
+        13358,
+        3158,
+        13358
+      ],
+      "candidate": [
+        13358,
+        1584,
+        13358
+      ]
+    },
+    {
+      "fixture": "ocean",
+      "camera": 2,
+      "style": "flight_backfill",
+      "pass": 0,
+      "visible": 12207,
+      "baseline": [
+        13924,
+        3158,
+        13924
+      ],
+      "candidate": [
+        13924,
+        3158,
+        13924
+      ]
+    },
+    {
+      "fixture": "ocean",
+      "camera": 2,
+      "style": "flight_backfill",
+      "pass": 1,
+      "visible": 10516,
+      "baseline": [
+        10539,
+        3158,
+        10539
+      ],
+      "candidate": [
+        10539,
+        1574,
+        10539
+      ]
+    },
+    {
+      "fixture": "ocean",
+      "camera": 2,
+      "style": "flight_backfill",
+      "pass": 2,
+      "visible": 9302,
+      "baseline": [
+        9302,
+        3158,
+        9302
+      ],
+      "candidate": [
+        9302,
+        1584,
+        9302
+      ]
+    },
+    {
+      "fixture": "ocean",
+      "camera": 2,
+      "style": "near_owned",
+      "pass": 0,
+      "visible": 12733,
+      "baseline": [
+        14791,
+        3158,
+        14791
+      ],
+      "candidate": [
+        14791,
+        3158,
+        14791
+      ]
+    },
+    {
+      "fixture": "ocean",
+      "camera": 2,
+      "style": "near_owned",
+      "pass": 1,
+      "visible": 5691,
+      "baseline": [
+        5713,
+        3158,
+        5713
+      ],
+      "candidate": [
+        5713,
+        1574,
+        5713
+      ]
+    },
+    {
+      "fixture": "ocean",
+      "camera": 2,
+      "style": "near_owned",
+      "pass": 2,
+      "visible": 7690,
+      "baseline": [
+        7690,
+        3158,
+        7690
+      ],
+      "candidate": [
+        7690,
+        1584,
+        7690
+      ]
+    },
+    {
+      "fixture": "ocean",
+      "camera": 2,
+      "style": "fade_curve_optics",
+      "pass": 0,
+      "visible": 13181,
+      "baseline": [
+        19455,
+        3158,
+        19455
+      ],
+      "candidate": [
+        19455,
+        3158,
+        19455
+      ]
+    },
+    {
+      "fixture": "ocean",
+      "camera": 2,
+      "style": "fade_curve_optics",
+      "pass": 1,
+      "visible": 12576,
+      "baseline": [
+        12670,
+        3158,
+        12670
+      ],
+      "candidate": [
+        12670,
+        1574,
+        12670
+      ]
+    },
+    {
+      "fixture": "ocean",
+      "camera": 2,
+      "style": "fade_curve_optics",
+      "pass": 2,
+      "visible": 13181,
+      "baseline": [
+        13181,
+        3158,
+        13181
+      ],
+      "candidate": [
+        13181,
+        1584,
+        13181
+      ]
+    },
+    {
+      "fixture": "ocean",
+      "camera": 2,
+      "style": "pack",
+      "pass": 0,
+      "visible": 12744,
+      "baseline": [
+        14831,
+        3158,
+        14831
+      ],
+      "candidate": [
+        14831,
+        3158,
+        14831
+      ]
+    },
+    {
+      "fixture": "ocean",
+      "camera": 2,
+      "style": "pack",
+      "pass": 1,
+      "visible": 11642,
+      "baseline": [
+        11665,
+        3158,
+        11665
+      ],
+      "candidate": [
+        11665,
+        1574,
+        11665
+      ]
+    },
+    {
+      "fixture": "ocean",
+      "camera": 2,
+      "style": "pack",
+      "pass": 2,
+      "visible": 9703,
+      "baseline": [
+        9703,
+        3158,
+        9703
+      ],
+      "candidate": [
+        9703,
+        1584,
+        9703
+      ]
+    },
+    {
+      "fixture": "ocean",
+      "camera": 2,
+      "style": "owner_debug",
+      "pass": 0,
+      "visible": 13358,
+      "baseline": [
+        19612,
+        3158,
+        19612
+      ],
+      "candidate": [
+        19612,
+        3158,
+        19612
+      ]
+    },
+    {
+      "fixture": "ocean",
+      "camera": 2,
+      "style": "owner_debug",
+      "pass": 1,
+      "visible": 12739,
+      "baseline": [
+        12791,
+        3158,
+        12791
+      ],
+      "candidate": [
+        12791,
+        1574,
+        12791
+      ]
+    },
+    {
+      "fixture": "ocean",
+      "camera": 2,
+      "style": "owner_debug",
+      "pass": 2,
+      "visible": 13358,
+      "baseline": [
+        13358,
+        3158,
+        13358
+      ],
+      "candidate": [
+        13358,
+        1584,
+        13358
+      ]
+    }
+  ],
+  "coverageProbe": [
+    {
+      "fixture": "dry",
+      "camera": 0,
+      "pass": 0,
+      "baseline": [
+        22193,
+        1524,
+        22193
+      ],
+      "candidate": [
+        22193,
+        1524,
+        22193
+      ]
+    },
+    {
+      "fixture": "dry",
+      "camera": 0,
+      "pass": 1,
+      "baseline": [
+        22193,
+        1524,
+        22193
+      ],
+      "candidate": [
+        22193,
+        1524,
+        22193
+      ]
+    },
+    {
+      "fixture": "dry",
+      "camera": 0,
+      "pass": 2,
+      "baseline": [
+        22193,
+        1524,
+        22193
+      ],
+      "candidate": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "fixture": "dry",
+      "camera": 1,
+      "pass": 0,
+      "baseline": [
+        26470,
+        1655,
+        26470
+      ],
+      "candidate": [
+        26470,
+        1655,
+        26470
+      ]
+    },
+    {
+      "fixture": "dry",
+      "camera": 1,
+      "pass": 1,
+      "baseline": [
+        26470,
+        1655,
+        26470
+      ],
+      "candidate": [
+        26470,
+        1655,
+        26470
+      ]
+    },
+    {
+      "fixture": "dry",
+      "camera": 1,
+      "pass": 2,
+      "baseline": [
+        26470,
+        1655,
+        26470
+      ],
+      "candidate": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "fixture": "dry",
+      "camera": 2,
+      "pass": 0,
+      "baseline": [
+        18625,
+        1584,
+        18625
+      ],
+      "candidate": [
+        18625,
+        1584,
+        18625
+      ]
+    },
+    {
+      "fixture": "dry",
+      "camera": 2,
+      "pass": 1,
+      "baseline": [
+        18625,
+        1584,
+        18625
+      ],
+      "candidate": [
+        18625,
+        1584,
+        18625
+      ]
+    },
+    {
+      "fixture": "dry",
+      "camera": 2,
+      "pass": 2,
+      "baseline": [
+        18625,
+        1584,
+        18625
+      ],
+      "candidate": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "fixture": "water_only",
+      "camera": 0,
+      "pass": 0,
+      "baseline": [
+        21328,
+        1532,
+        21328
+      ],
+      "candidate": [
+        21328,
+        1532,
+        21328
+      ]
+    },
+    {
+      "fixture": "water_only",
+      "camera": 0,
+      "pass": 1,
+      "baseline": [
+        21328,
+        1532,
+        21328
+      ],
+      "candidate": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "fixture": "water_only",
+      "camera": 0,
+      "pass": 2,
+      "baseline": [
+        21328,
+        1532,
+        21328
+      ],
+      "candidate": [
+        21328,
+        1532,
+        21328
+      ]
+    },
+    {
+      "fixture": "water_only",
+      "camera": 1,
+      "pass": 0,
+      "baseline": [
+        25796,
+        1667,
+        25796
+      ],
+      "candidate": [
+        25796,
+        1667,
+        25796
+      ]
+    },
+    {
+      "fixture": "water_only",
+      "camera": 1,
+      "pass": 1,
+      "baseline": [
+        25796,
+        1667,
+        25796
+      ],
+      "candidate": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "fixture": "water_only",
+      "camera": 1,
+      "pass": 2,
+      "baseline": [
+        25796,
+        1667,
+        25796
+      ],
+      "candidate": [
+        25796,
+        1667,
+        25796
+      ]
+    },
+    {
+      "fixture": "water_only",
+      "camera": 2,
+      "pass": 0,
+      "baseline": [
+        14678,
+        1584,
+        14678
+      ],
+      "candidate": [
+        14678,
+        1584,
+        14678
+      ]
+    },
+    {
+      "fixture": "water_only",
+      "camera": 2,
+      "pass": 1,
+      "baseline": [
+        14678,
+        1584,
+        14678
+      ],
+      "candidate": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "fixture": "water_only",
+      "camera": 2,
+      "pass": 2,
+      "baseline": [
+        14678,
+        1584,
+        14678
+      ],
+      "candidate": [
+        14678,
+        1584,
+        14678
+      ]
+    },
+    {
+      "fixture": "coast",
+      "camera": 0,
+      "pass": 0,
+      "baseline": [
+        31747,
+        2328,
+        31747
+      ],
+      "candidate": [
+        31747,
+        2328,
+        31747
+      ]
+    },
+    {
+      "fixture": "coast",
+      "camera": 0,
+      "pass": 1,
+      "baseline": [
+        31747,
+        2328,
+        31747
+      ],
+      "candidate": [
+        21426,
+        1531,
+        21426
+      ]
+    },
+    {
+      "fixture": "coast",
+      "camera": 0,
+      "pass": 2,
+      "baseline": [
+        31747,
+        2328,
+        31747
+      ],
+      "candidate": [
+        10321,
+        797,
+        10321
+      ]
+    },
+    {
+      "fixture": "coast",
+      "camera": 1,
+      "pass": 0,
+      "baseline": [
+        32743,
+        2518,
+        32743
+      ],
+      "candidate": [
+        32743,
+        2518,
+        32743
+      ]
+    },
+    {
+      "fixture": "coast",
+      "camera": 1,
+      "pass": 1,
+      "baseline": [
+        32743,
+        2518,
+        32743
+      ],
+      "candidate": [
+        25790,
+        1674,
+        25790
+      ]
+    },
+    {
+      "fixture": "coast",
+      "camera": 1,
+      "pass": 2,
+      "baseline": [
+        32743,
+        2518,
+        32743
+      ],
+      "candidate": [
+        6953,
+        844,
+        6953
+      ]
+    },
+    {
+      "fixture": "coast",
+      "camera": 2,
+      "pass": 0,
+      "baseline": [
+        29225,
+        2394,
+        29225
+      ],
+      "candidate": [
+        29225,
+        2394,
+        29225
+      ]
+    },
+    {
+      "fixture": "coast",
+      "camera": 2,
+      "pass": 1,
+      "baseline": [
+        29225,
+        2394,
+        29225
+      ],
+      "candidate": [
+        15113,
+        1584,
+        15113
+      ]
+    },
+    {
+      "fixture": "coast",
+      "camera": 2,
+      "pass": 2,
+      "baseline": [
+        29225,
+        2394,
+        29225
+      ],
+      "candidate": [
+        14112,
+        810,
+        14112
+      ]
+    },
+    {
+      "fixture": "ocean",
+      "camera": 0,
+      "pass": 0,
+      "baseline": [
+        41864,
+        3066,
+        41864
+      ],
+      "candidate": [
+        41864,
+        3066,
+        41864
+      ]
+    },
+    {
+      "fixture": "ocean",
+      "camera": 0,
+      "pass": 1,
+      "baseline": [
+        41864,
+        3066,
+        41864
+      ],
+      "candidate": [
+        20536,
+        1534,
+        20536
+      ]
+    },
+    {
+      "fixture": "ocean",
+      "camera": 0,
+      "pass": 2,
+      "baseline": [
+        41864,
+        3066,
+        41864
+      ],
+      "candidate": [
+        21328,
+        1532,
+        21328
+      ]
+    },
+    {
+      "fixture": "ocean",
+      "camera": 1,
+      "pass": 0,
+      "baseline": [
+        50614,
+        3353,
+        50614
+      ],
+      "candidate": [
+        50614,
+        3353,
+        50614
+      ]
+    },
+    {
+      "fixture": "ocean",
+      "camera": 1,
+      "pass": 1,
+      "baseline": [
+        50614,
+        3353,
+        50614
+      ],
+      "candidate": [
+        24818,
+        1686,
+        24818
+      ]
+    },
+    {
+      "fixture": "ocean",
+      "camera": 1,
+      "pass": 2,
+      "baseline": [
+        50614,
+        3353,
+        50614
+      ],
+      "candidate": [
+        25796,
+        1667,
+        25796
+      ]
+    },
+    {
+      "fixture": "ocean",
+      "camera": 2,
+      "pass": 0,
+      "baseline": [
+        28761,
+        3158,
+        28761
+      ],
+      "candidate": [
+        28761,
+        3158,
+        28761
+      ]
+    },
+    {
+      "fixture": "ocean",
+      "camera": 2,
+      "pass": 1,
+      "baseline": [
+        28761,
+        3158,
+        28761
+      ],
+      "candidate": [
+        14083,
+        1574,
+        14083
+      ]
+    },
+    {
+      "fixture": "ocean",
+      "camera": 2,
+      "pass": 2,
+      "baseline": [
+        28761,
+        3158,
+        28761
+      ],
+      "candidate": [
+        14678,
+        1584,
+        14678
+      ]
+    }
+  ]
+}
