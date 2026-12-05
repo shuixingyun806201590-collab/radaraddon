@@ -1,0 +1,590 @@
+{
+  "flightSourceCommit": "dbade629d1ded5f435492cfb4b0ae3f3872eec60",
+  "realPackR9Flights": 0,
+  "minecraftNoiseReplay": {
+    "generator": "Minecraft Java 1.20.1 overworld noise, seed 742011",
+    "uniqueChunkCoordinates": 20,
+    "casesPerAudit": 40,
+    "positionsPerAudit": 3932160,
+    "materialAndCachedDensityDigestsMatch": true,
+    "results": {
+      "triplets": [
+        {
+          "triplet": 1,
+          "order": [
+            "base",
+            "observe",
+            "reuse"
+          ],
+          "elapsedMs": {
+            "base": 830.592262,
+            "observe": 773.145628,
+            "reuse": 817.636358,
+            "reuseVsBasePercent": -1.559839236739724,
+            "reuseVsObservePercent": 5.754508386096702
+          },
+          "threadBytes": {
+            "base": 255155200,
+            "observe": 255167608,
+            "reuse": 223616032,
+            "reuseVsBasePercent": -12.360778067623157,
+            "reuseVsObservePercent": -12.365039687952873
+          }
+        },
+        {
+          "triplet": 2,
+          "order": [
+            "reuse",
+            "base",
+            "observe"
+          ],
+          "elapsedMs": {
+            "base": 778.511991,
+            "observe": 774.886774,
+            "reuse": 814.43117,
+            "reuseVsBasePercent": 4.613824759957996,
+            "reuseVsObservePercent": 5.1032482843745175
+          },
+          "threadBytes": {
+            "base": 255155200,
+            "observe": 255167608,
+            "reuse": 223656400,
+            "reuseVsBasePercent": -12.34495710845791,
+            "reuseVsObservePercent": -12.34921949811122
+          }
+        },
+        {
+          "triplet": 3,
+          "order": [
+            "observe",
+            "reuse",
+            "base"
+          ],
+          "elapsedMs": {
+            "base": 789.842382,
+            "observe": 829.263748,
+            "reuse": 853.542281,
+            "reuseVsBasePercent": 8.06488743218643,
+            "reuseVsObservePercent": 2.927721494947111
+          },
+          "threadBytes": {
+            "base": 255155200,
+            "observe": 255167608,
+            "reuse": 223658616,
+            "reuseVsBasePercent": -12.344088617437542,
+            "reuseVsObservePercent": -12.348351049322847
+          }
+        },
+        {
+          "triplet": 4,
+          "order": [
+            "reuse",
+            "observe",
+            "base"
+          ],
+          "elapsedMs": {
+            "base": 777.053544,
+            "observe": 779.021553,
+            "reuse": 772.501631,
+            "reuseVsBasePercent": -0.5857914213438065,
+            "reuseVsObservePercent": -0.8369373061492213
+          },
+          "threadBytes": {
+            "base": 255155200,
+            "observe": 255167608,
+            "reuse": 223218808,
+            "reuseVsBasePercent": -12.516457434533967,
+            "reuseVsObservePercent": -12.520711484664627
+          }
+        },
+        {
+          "triplet": 5,
+          "order": [
+            "base",
+            "reuse",
+            "observe"
+          ],
+          "elapsedMs": {
+            "base": 806.445189,
+            "observe": 784.750753,
+            "reuse": 758.684313,
+            "reuseVsBasePercent": -5.922395799672886,
+            "reuseVsObservePercent": -3.321620259725966
+          },
+          "threadBytes": {
+            "base": 255155200,
+            "observe": 255167608,
+            "reuse": 223218808,
+            "reuseVsBasePercent": -12.516457434533967,
+            "reuseVsObservePercent": -12.520711484664627
+          }
+        }
+      ],
+      "medianOfRuns": {
+        "base": {
+          "elapsedMs": 789.842382,
+          "threadBytes": 255155200
+        },
+        "observe": {
+          "elapsedMs": 779.021553,
+          "threadBytes": 255167608
+        },
+        "reuse": {
+          "elapsedMs": 814.43117,
+          "threadBytes": 223616032
+        }
+      }
+    }
+  },
+  "dhLodConversion": {
+    "steady": {
+      "sourceDhSha256": "e29c5d6a47ce40ec174f96104ac3639605de30e3811b39907de7070feb230cc2",
+      "candidateDhSha256": "4f93a2bff13b2fbc8be99cd0eb0f7c9665529cccfe6156be25c20aa021918e96",
+      "blockOracleChunks": 20,
+      "columns": 5120,
+      "lodSegments": 22881,
+      "hashesEqualAcross12FreshJvms": true,
+      "method": "Per JVM median batch of 20 chunks; hashing before warmup; counting listener installed only after timing",
+      "warmupBatches": 40,
+      "measuredBatches": 11,
+      "untimedChangeEventsPer20Chunks": 17761,
+      "pairs": [
+        {
+          "official": {
+            "msPer20Chunks": 3.044671,
+            "threadBytesPer20Chunks": 343040
+          },
+          "candidate": {
+            "msPer20Chunks": 2.945594,
+            "threadBytesPer20Chunks": 343040
+          }
+        },
+        {
+          "candidate": {
+            "msPer20Chunks": 2.870763,
+            "threadBytesPer20Chunks": 343040
+          },
+          "official": {
+            "msPer20Chunks": 3.137178,
+            "threadBytesPer20Chunks": 343040
+          }
+        },
+        {
+          "official": {
+            "msPer20Chunks": 3.007215,
+            "threadBytesPer20Chunks": 343040
+          },
+          "candidate": {
+            "msPer20Chunks": 3.075176,
+            "threadBytesPer20Chunks": 343040
+          }
+        },
+        {
+          "candidate": {
+            "msPer20Chunks": 2.942039,
+            "threadBytesPer20Chunks": 343040
+          },
+          "official": {
+            "msPer20Chunks": 3.090228,
+            "threadBytesPer20Chunks": 343040
+          }
+        },
+        {
+          "official": {
+            "msPer20Chunks": 3.036909,
+            "threadBytesPer20Chunks": 343040
+          },
+          "candidate": {
+            "msPer20Chunks": 3.006424,
+            "threadBytesPer20Chunks": 343040
+          }
+        },
+        {
+          "candidate": {
+            "msPer20Chunks": 2.924222,
+            "threadBytesPer20Chunks": 343040
+          },
+          "official": {
+            "msPer20Chunks": 3.437693,
+            "threadBytesPer20Chunks": 343040
+          }
+        }
+      ],
+      "acrossPairs": {
+        "official": {
+          "msPer20Chunks": 3.0674495000000004,
+          "threadBytesPer20Chunks": 343040.0
+        },
+        "candidate": {
+          "msPer20Chunks": 2.9438164999999996,
+          "threadBytesPer20Chunks": 343040.0
+        }
+      },
+      "inputChunksSha256": {
+        "-1_-1109.bin": "18fc251c08903b07ed3b82693e9484a649ad6e3fa32341cb291423bcd98258e8",
+        "-1_-1154.bin": "e4222f76e2c33309054487f056a99f4a36b577561ec5a19068ed4809c19802ba",
+        "-1_-1319.bin": "c26c1d1dff81422236f2e5bb4f6aba46124915c590d332c3c7929e8e795c1e37",
+        "-1_-1332.bin": "208eb7ed2b8787ce9264905336e95646f011b7b73bba3312255f240cd38d54d6",
+        "-1_-1497.bin": "9b47da69549dec46f3b4ca85013518c9e425a17aadaa63102fef6d923fcf5856",
+        "-1_-1541.bin": "b12b1f151c993f519df127767e7c4992c282d8cc64ae92dbed47382d44570caa",
+        "-1_-1581.bin": "608b108260b9c2ae8e538e179a1413cf75c4852a43faf9f3bd08f7e43f146f9d",
+        "-1_-220.bin": "256117ae7594f41bf476295cede4604ea2b334bfe9d9c4c4c59cb27fed916620",
+        "-1_-598.bin": "64dff3934147d29751f637c53330dd2e99eebf04872c2c336c748a38d6990ee1",
+        "-1_-931.bin": "dd15b5ee7f9cdafc64f5f46f1f42a57fb64f3a0e54dbd26aee95af0c55f94129",
+        "-1_-944.bin": "5fa2a3ca20fc86328d11767e5947685a5da578f6e6a30b972b711bfe241e65ee",
+        "0_-1032.bin": "889f3390c80b13d68d16b884481db8bf760c0f99f3dd57b0335a14300f59c540",
+        "0_-1231.bin": "be139e1a80357b72de4f75365d40788bc62bd995ca0969ccf0aa60e115476ca4",
+        "0_-1301.bin": "00d69654833bcac6a86e27ee46a67c2ec2748b5c5d594b95bcec99ed264f8ddd",
+        "0_-1356.bin": "c0ee327c2683be16e951a82f39e5f34ebad415033e817d3955ea683aae44d367",
+        "0_-1419.bin": "e4d923cb948d41b9a1611f9ce5ed9275c67c0e0d10e507c2818620ed89889ee9",
+        "0_-1582.bin": "d0d82bbd8cc315419c3ef0c2bc03782f94e31d04aa464196446f008f3d72382b",
+        "0_-841.bin": "9eead76cc169f1ed86c96e53d3f0851d059dd778cd7e262b1078724b4b943757",
+        "0_-908.bin": "7401a303a9baa5cdc8690faad7171c53c9141e4351a17bec8330422ec52fecef",
+        "0_-967.bin": "654b3c03ebf2db27063f54fd402d75279d5053eca92ce03cf9def4dbbe6f4f07"
+      }
+    },
+    "previous": {
+      "sourceDhSha256": "e29c5d6a47ce40ec174f96104ac3639605de30e3811b39907de7070feb230cc2",
+      "candidateDhSha256": "4f93a2bff13b2fbc8be99cd0eb0f7c9665529cccfe6156be25c20aa021918e96",
+      "blockOracleChunks": 20,
+      "columns": 5120,
+      "lodSegments": 22881,
+      "hashesEqualAcross12FreshJvms": true,
+      "method": "Per JVM median batch of 20 chunks; hashing before warmup; counting listener installed only after timing",
+      "registry": "previous",
+      "warmupBatches": 40,
+      "measuredBatches": 11,
+      "untimedChangeEventsPer20Chunks": 17761,
+      "pairs": [
+        {
+          "official": {
+            "msPer20Chunks": 3.581506,
+            "threadBytesPer20Chunks": 1763728
+          },
+          "candidate": {
+            "msPer20Chunks": 2.90241,
+            "threadBytesPer20Chunks": 342848
+          }
+        },
+        {
+          "candidate": {
+            "msPer20Chunks": 2.845386,
+            "threadBytesPer20Chunks": 342848
+          },
+          "official": {
+            "msPer20Chunks": 7.401186,
+            "threadBytesPer20Chunks": 1763728
+          }
+        },
+        {
+          "official": {
+            "msPer20Chunks": 8.164415,
+            "threadBytesPer20Chunks": 1763728
+          },
+          "candidate": {
+            "msPer20Chunks": 3.081015,
+            "threadBytesPer20Chunks": 342848
+          }
+        },
+        {
+          "candidate": {
+            "msPer20Chunks": 2.901739,
+            "threadBytesPer20Chunks": 342848
+          },
+          "official": {
+            "msPer20Chunks": 3.524912,
+            "threadBytesPer20Chunks": 1763728
+          }
+        },
+        {
+          "official": {
+            "msPer20Chunks": 4.188325,
+            "threadBytesPer20Chunks": 1763728
+          },
+          "candidate": {
+            "msPer20Chunks": 2.939615,
+            "threadBytesPer20Chunks": 342848
+          }
+        },
+        {
+          "candidate": {
+            "msPer20Chunks": 2.86156,
+            "threadBytesPer20Chunks": 342848
+          },
+          "official": {
+            "msPer20Chunks": 3.201122,
+            "threadBytesPer20Chunks": 1763728
+          }
+        }
+      ],
+      "acrossPairs": {
+        "official": {
+          "msPer20Chunks": 3.8849155,
+          "threadBytesPer20Chunks": 1763728.0
+        },
+        "candidate": {
+          "msPer20Chunks": 2.9020745000000003,
+          "threadBytesPer20Chunks": 342848.0
+        }
+      },
+      "inputChunksSha256": {
+        "-1_-1109.bin": "18fc251c08903b07ed3b82693e9484a649ad6e3fa32341cb291423bcd98258e8",
+        "-1_-1154.bin": "e4222f76e2c33309054487f056a99f4a36b577561ec5a19068ed4809c19802ba",
+        "-1_-1319.bin": "c26c1d1dff81422236f2e5bb4f6aba46124915c590d332c3c7929e8e795c1e37",
+        "-1_-1332.bin": "208eb7ed2b8787ce9264905336e95646f011b7b73bba3312255f240cd38d54d6",
+        "-1_-1497.bin": "9b47da69549dec46f3b4ca85013518c9e425a17aadaa63102fef6d923fcf5856",
+        "-1_-1541.bin": "b12b1f151c993f519df127767e7c4992c282d8cc64ae92dbed47382d44570caa",
+        "-1_-1581.bin": "608b108260b9c2ae8e538e179a1413cf75c4852a43faf9f3bd08f7e43f146f9d",
+        "-1_-220.bin": "256117ae7594f41bf476295cede4604ea2b334bfe9d9c4c4c59cb27fed916620",
+        "-1_-598.bin": "64dff3934147d29751f637c53330dd2e99eebf04872c2c336c748a38d6990ee1",
+        "-1_-931.bin": "dd15b5ee7f9cdafc64f5f46f1f42a57fb64f3a0e54dbd26aee95af0c55f94129",
+        "-1_-944.bin": "5fa2a3ca20fc86328d11767e5947685a5da578f6e6a30b972b711bfe241e65ee",
+        "0_-1032.bin": "889f3390c80b13d68d16b884481db8bf760c0f99f3dd57b0335a14300f59c540",
+        "0_-1231.bin": "be139e1a80357b72de4f75365d40788bc62bd995ca0969ccf0aa60e115476ca4",
+        "0_-1301.bin": "00d69654833bcac6a86e27ee46a67c2ec2748b5c5d594b95bcec99ed264f8ddd",
+        "0_-1356.bin": "c0ee327c2683be16e951a82f39e5f34ebad415033e817d3955ea683aae44d367",
+        "0_-1419.bin": "e4d923cb948d41b9a1611f9ce5ed9275c67c0e0d10e507c2818620ed89889ee9",
+        "0_-1582.bin": "d0d82bbd8cc315419c3ef0c2bc03782f94e31d04aa464196446f008f3d72382b",
+        "0_-841.bin": "9eead76cc169f1ed86c96e53d3f0851d059dd778cd7e262b1078724b4b943757",
+        "0_-908.bin": "7401a303a9baa5cdc8690faad7171c53c9141e4351a17bec8330422ec52fecef",
+        "0_-967.bin": "654b3c03ebf2db27063f54fd402d75279d5053eca92ce03cf9def4dbbe6f4f07"
+      }
+    }
+  },
+  "publishedArtifactsSha256": {
+    "terrain-waits-r9.zip": "2da73fc6a1f474cb657b04c98f9864b2ddc2dacfded72270ff3d8f0e3ece922b",
+    "dh-route.zip": "3b7faa00c4719b63fa5b2db23dd78a41dc9bc13c80b93ac9a4a1854840c9a100",
+    "windows-trials.zip": "bfd1f0ae8a3b2a2dab22588910795ba32b5f5bfd1c1e1af0081eaff948229e39",
+    "empty-structure-replay.zip": "dbd2902d8bf91756fe7ddf99472a5e3d4673fa35926ee611b0b5adc81c4d6565"
+  },
+  "emptyStructureReplay": {
+    "bulkZero": {
+      "pairs": [
+        {
+          "runs": [
+            {
+              "mode": "base",
+              "id": 2,
+              "totalNs": 811617327,
+              "emptyNs": 399256593,
+              "totalBytes": 255161920
+            },
+            {
+              "mode": "candidate",
+              "id": 3,
+              "totalNs": 843626483,
+              "emptyNs": 403321020,
+              "totalBytes": 255161920
+            }
+          ],
+          "totalNsPercent": 3.944,
+          "emptyNsPercent": 1.018,
+          "totalBytesPercent": 0.0
+        },
+        {
+          "runs": [
+            {
+              "mode": "candidate",
+              "id": 4,
+              "totalNs": 901456748,
+              "emptyNs": 441274778,
+              "totalBytes": 255161920
+            },
+            {
+              "mode": "base",
+              "id": 5,
+              "totalNs": 898851886,
+              "emptyNs": 444372827,
+              "totalBytes": 255161920
+            }
+          ],
+          "totalNsPercent": 0.29,
+          "emptyNsPercent": -0.697,
+          "totalBytesPercent": 0.0
+        },
+        {
+          "runs": [
+            {
+              "mode": "base",
+              "id": 6,
+              "totalNs": 806511715,
+              "emptyNs": 399176788,
+              "totalBytes": 255161920
+            },
+            {
+              "mode": "candidate",
+              "id": 7,
+              "totalNs": 843229920,
+              "emptyNs": 417984877,
+              "totalBytes": 255161920
+            }
+          ],
+          "totalNsPercent": 4.553,
+          "emptyNsPercent": 4.712,
+          "totalBytesPercent": 0.0
+        },
+        {
+          "runs": [
+            {
+              "mode": "candidate",
+              "id": 8,
+              "totalNs": 774661721,
+              "emptyNs": 384460523,
+              "totalBytes": 255161920
+            },
+            {
+              "mode": "base",
+              "id": 9,
+              "totalNs": 863742600,
+              "emptyNs": 412821023,
+              "totalBytes": 257320528
+            }
+          ],
+          "totalNsPercent": -10.313,
+          "emptyNsPercent": -6.87,
+          "totalBytesPercent": -0.839
+        },
+        {
+          "runs": [
+            {
+              "mode": "base",
+              "id": 10,
+              "totalNs": 763127598,
+              "emptyNs": 378117262,
+              "totalBytes": 255161920
+            },
+            {
+              "mode": "candidate",
+              "id": 11,
+              "totalNs": 752266120,
+              "emptyNs": 366584534,
+              "totalBytes": 255161920
+            }
+          ],
+          "totalNsPercent": -1.423,
+          "emptyNsPercent": -3.05,
+          "totalBytesPercent": 0.0
+        }
+      ],
+      "validPairs": 5,
+      "fasterPairs": 2,
+      "medianElapsedPercent": 0.29,
+      "medianEmptyElapsedPercent": -0.697,
+      "medianBytesPercent": 0.0
+    },
+    "fusedAp2": {
+      "pairs": [
+        {
+          "runs": [
+            {
+              "mode": "base",
+              "id": 2,
+              "totalNs": 783357527,
+              "emptyNs": 389123265,
+              "totalBytes": 255161920
+            },
+            {
+              "mode": "candidate",
+              "id": 3,
+              "totalNs": 839036423,
+              "emptyNs": 403788988,
+              "totalBytes": 239228352
+            }
+          ],
+          "totalNsPercent": 7.108,
+          "emptyNsPercent": 3.769,
+          "totalBytesPercent": -6.244
+        },
+        {
+          "runs": [
+            {
+              "mode": "candidate",
+              "id": 4,
+              "totalNs": 855418945,
+              "emptyNs": 424538441,
+              "totalBytes": 239187520
+            },
+            {
+              "mode": "base",
+              "id": 5,
+              "totalNs": 838928103,
+              "emptyNs": 411369235,
+              "totalBytes": 255161920
+            }
+          ],
+          "totalNsPercent": 1.966,
+          "emptyNsPercent": 3.201,
+          "totalBytesPercent": -6.26
+        },
+        {
+          "runs": [
+            {
+              "mode": "base",
+              "id": 6,
+              "totalNs": 795840959,
+              "emptyNs": 384147957,
+              "totalBytes": 255161920
+            },
+            {
+              "mode": "candidate",
+              "id": 7,
+              "totalNs": 822329885,
+              "emptyNs": 401333956,
+              "totalBytes": 239187520
+            }
+          ],
+          "totalNsPercent": 3.328,
+          "emptyNsPercent": 4.474,
+          "totalBytesPercent": -6.26
+        },
+        {
+          "runs": [
+            {
+              "mode": "candidate",
+              "id": 8,
+              "totalNs": 754168303,
+              "emptyNs": 364248184,
+              "totalBytes": 239187520
+            },
+            {
+              "mode": "base",
+              "id": 9,
+              "totalNs": 803662291,
+              "emptyNs": 394269293,
+              "totalBytes": 255161920
+            }
+          ],
+          "totalNsPercent": -6.159,
+          "emptyNsPercent": -7.614,
+          "totalBytesPercent": -6.26
+        },
+        {
+          "runs": [
+            {
+              "mode": "base",
+              "id": 10,
+              "totalNs": 956174308,
+              "emptyNs": 470851600,
+              "totalBytes": 255161920
+            },
+            {
+              "mode": "candidate",
+              "id": 11,
+              "totalNs": 847806751,
+              "emptyNs": 414136587,
+              "totalBytes": 241664808
+            }
+          ],
+          "totalNsPercent": -11.333,
+          "emptyNsPercent": -12.045,
+          "totalBytesPercent": -5.29
+        }
+      ],
+      "validPairs": 5,
+      "fasterPairs": 2,
+      "medianElapsedPercent": 1.966,
+      "medianEmptyElapsedPercent": 3.201,
+      "medianBytesPercent": -6.26
+    }
+  }
+}

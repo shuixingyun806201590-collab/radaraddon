@@ -1,0 +1,12 @@
+{
+  "[Ljava.lang.Object; at getInternalLogic:229": {
+    "weightBytes": 4805793264,
+    "sampleEvents": 363,
+    "truncatedSampleEvents": 0
+  },
+  "java.util.ArrayList at getInternalLogic:228": {
+    "weightBytes": 2029106872,
+    "sampleEvents": 139,
+    "truncatedSampleEvents": 0
+  }
+}

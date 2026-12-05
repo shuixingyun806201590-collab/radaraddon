@@ -5,7 +5,7 @@
 
 ## 当前任务与范围
 - 普通渲染 / GPT：[R4](docs/ai/tasks/2026-12-03-render-memory-pressure-r4.md) PR25@a78898c9已合；颜色复用实省25,664B/次，像素/并发/恢复及远端复验过；附分配JFR。整包/实机待验，分配来源/177ms待查。
-- 区域天气/R8实测 / Codex：verify/terrain-r8-20261205；6轮+分配/画面完成，GPU双遍降15–32%，low两对降；定位分配等待及DH读锁，正式未动。[报告/方向](docs/ai/tasks/2026-12-05-terrain-r8-realgame.md)。
+- 区域天气 / Codex：[R8 实飞](docs/ai/tasks/2026-12-05-terrain-r8-realgame.md)远景 GPU 降 15–32%，low 两对降。[R9 地形生成与等待](docs/ai/tasks/2026-12-05-terrain-waits-r9.md)候选已做离线对照，待原机实飞。
 - 区块恢复 / Codex：独占 D:/CodexBuilds/radar-claude-1202；world/FlightChunkRadius、FlightChunkSendingBridge、FlightRadiusState、FlightChunkPlayer。修未来圈队列互等及繁忙服永久不扩圈；44项专项与reobf/seal通过；海猴已备份替换B7FC9A18（5d7116dfcbc9）；[记录](docs/ai/tasks/2026-12-03-player-chunk-recovery-investigation.md)，专服实机待验。
 - 渲染/GPT：[凝结云](docs/ai/tasks/2026-12-02-vapor-continuous-cloud.md) 源码已推；未构建/部署；海面阻塞。
 - [AR-U1-3](docs/ai/tasks/ar-u3.md)；待构建/实机。
