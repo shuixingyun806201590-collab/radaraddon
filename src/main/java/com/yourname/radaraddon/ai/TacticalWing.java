@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.ai;
 
 import com.yourname.radaraddon.IffRegistry;
+import com.yourname.radaraddon.ai.distant.CombatRetention;
 import com.yourname.radaraddon.arena.ArenaSide;
 import com.yourname.radaraddon.arena.ArenaTeamRegistry;
 import com.yourname.radaraddon.combat.ShipDamageLedger;
@@ -48,6 +49,9 @@ public final class TacticalWing {
 		String world = world(level);
 		double ratio = ShipDamageLedger.damageRatio(world, shipId, tick);
 		double recent = ShipDamageLedger.recentMass(world, shipId, tick);
+		boolean urgent = ammo <= TacticalConfig.DISENGAGE_ENTER_AMMO || recent > 0.0
+				|| (range >= 0.0 && range <= BvrRadarGate.SCAN_RANGE);
+		if (!CombatRetention.assessWing(level, shipId, urgent, tick)) return TacticalUtility.current(world, shipId);
 		TacticalSample sample = new TacticalSample(ratio, ammo, 1.0, safeRange, 0.0, recent, friends(level, shipId));
 		return TacticalBrain.assess(world, shipId, tick, sample);
 	}

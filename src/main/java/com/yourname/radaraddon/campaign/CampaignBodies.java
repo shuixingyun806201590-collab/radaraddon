@@ -1,5 +1,6 @@
 package com.yourname.radaraddon.campaign;
 
+import com.yourname.radaraddon.ai.distant.CombatRetention;
 import com.yourname.radaraddon.vs2.*;
 import com.yourname.radaraddon.munitions.AiCombatMass;
 import com.verr1.taov.blocks.ai_spawner.*;
@@ -164,6 +165,53 @@ public final class CampaignBodies {
         return n;
     }
     public static boolean member(ServerLevel l,long ship){return ship>0&&CampaignRuntime.unit(l,ship)!=null;}
+    /**
+     * Server-only physics eligibility. A synthetic radar contact can resolve to a CampaignUnit too;
+     * only its currently bound VS hull is a participant. A physics lease grants no sight or firing rights.
+     */
+    public static boolean combatParticipant(ServerLevel level, long shipId) {
+        CampaignUnit u = CampaignRuntime.unit(level, shipId);
+        if (u == null || u.shipId != shipId || !u.live() || !u.alive() || u.pausedHeld) return false;
+        CampaignSavedData d = CampaignSavedData.get(level);
+        if (!d.enabled || d.paused) return false;
+        Object hull = VsPhysics.shipById(level, shipId);
+        if (hull == null || VsPhysics.knownElsewhere(level, hull)) return false;
+        if (u.kind == CampaignKind.T72) return CampaignGroundTanks.combatParticipant(d, u);
+        return hull instanceof org.valkyrienskies.core.api.ships.ServerShip vs && matches(vs, u)
+                && combatDuty(d, u);
+    }
+
+    /** Also used before spawn: only a unit already assigned to combat may materialize in the outer band. */
+    static boolean combatDuty(CampaignSavedData d, CampaignUnit u) {
+        if (!d.enabled || d.paused || !u.kind.mobile() || !u.alive()) return false;
+        if (CampaignRuntime.committed(u) || u.task.equals("RETAKE") || u.task.equals("SUPPLY")) return true;
+        if (u.lastHit >= 0 && d.clock >= u.lastHit && d.clock - u.lastHit < QUIET_TICKS) return true;
+        CampaignNode battle = d.nodes.get(u.battleNode);
+        // On loss of contact the scheduler changes the task to PATROL/RETURN. Keep only units which
+        // actually participated in this battle, until its existing clock ends (no new target or track).
+        return battle != null && battle.battleStart >= 0
+                && (u.trackSeen >= battle.battleStart || u.lastHit >= battle.battleStart);
+    }
+
+    /** A fixed objective shared by assigned units. It never follows an undetected target. */
+    public static Vec3 combatCenter(ServerLevel level, long shipId) {
+        CampaignUnit u = CampaignRuntime.unit(level, shipId);
+        if (u == null || u.shipId != shipId || !u.live()) return null;
+        return combatCenter(CampaignSavedData.get(level), u);
+    }
+
+    private static Vec3 combatCenter(CampaignSavedData d, CampaignUnit u) {
+        if (u.task.equals("RAID") || u.task.equals("SUPPLY") || u.task.equals("RETAKE")) return u.lastKnown;
+        CampaignNode battle = d.nodes.get(u.battleNode);
+        return battle != null && battle.battleStart >= 0 ? battle.pos : null;
+    }
+
+    static boolean combatSpawn(ServerLevel l, CampaignSavedData d, CampaignUnit u) {
+        if (!combatDuty(d, u) || !CombatRetention.hasCapacity(l)) return false;
+        double rangeSq = CombatRetention.ENTER_RANGE * CombatRetention.ENTER_RANGE;
+        return CombatRetention.distanceSquared(l, u.pos, combatCenter(d, u)) <= rangeSq;
+    }
+
     public static boolean permits(ServerLevel l,long ship,long target){
         CampaignUnit u=CampaignRuntime.unit(l,ship);if(u==null)return true;
         CampaignSavedData d=CampaignSavedData.get(l);
@@ -279,6 +327,14 @@ public final class CampaignBodies {
             if(u.live()){
                 if(VsPhysics.shipById(l,u.shipId)==null){if(missing(l,d,u))live--;continue;}
                 u.missingSince=-1;if(!u.shell)lease(l,u); // a shell holds no world-chunk lease
+                if (CombatRetention.refresh(l, u.shipId)) {
+                    u.farSince = -1;
+                    if (u.shell) {
+                        CampaignShell.release(l, d, u, VsPhysics.shipById(l, u.shipId));
+                        live++;
+                    }
+                    continue;
+                }
                 double distance=CampaignRuntime.near(l,u.pos);
                 // Flying home out past `materialize`: no player will meet it, so it gives its physics slot back now (10-23: six live aircraft going
                 // home to a node 3300 blocks out sat inside dropRange 4100 for good, "实体上限 6/6", and nothing new became real near the player).
@@ -300,7 +356,7 @@ public final class CampaignBodies {
             // Fighters and bombers only become real once committed (engaging/reinforcing/raiding): a patrol passing a player stays virtual (caps, user 10-19).
             // Aircraft never pop up inside SPAWN_MIN_AIR of a player (in-face spawns); the virtual mover holds them out on the standoff ring meanwhile.
             double gap=CampaignRuntime.near(l,u.pos);
-            if(d.clock>=u.spawnRetryAt&&gap<=CampaignShell.spawnRange(d,u.kind)&&(u.kind==CampaignKind.SHIP||gap>=CampaignRuntime.SPAWN_MIN_AIR||repooled(d,u))&&(!CampaignRuntime.capped(u.kind)||CampaignRuntime.committed(u)||u.task.equals("SUPPLY")))candidates.add(u); // the stronghold transport is not "committed" but must become real (10-23: it waited on the 0.9 km ring for good)
+            if(d.clock>=u.spawnRetryAt&&(gap<=CampaignShell.spawnRange(d,u.kind)||combatSpawn(l,d,u))&&(u.kind==CampaignKind.SHIP||gap>=CampaignRuntime.SPAWN_MIN_AIR||repooled(d,u))&&(!CampaignRuntime.capped(u.kind)||CampaignRuntime.committed(u)||u.task.equals("SUPPLY")))candidates.add(u); // the stronghold transport is not "committed" but must become real (10-23: it waited on the 0.9 km ring for good)
         }
         // At most fighter_cap real fighters+helicopters / bomber_cap real bombers at once: a committed one replaces a live one that has left the fight
         // (patrol/return), else waits virtual on the standoff ring.
@@ -346,7 +402,7 @@ public final class CampaignBodies {
         for(CampaignUnit u:candidates){
             if(formation!=0&&u.group!=formation)continue; // after a formation hull: only its mates this tick
             // Physics full: only a unit that will be a shell (outside shell_near) may come in.
-            if(physicsFull&&!(transportOver&&mustBeReal(d,u))&&!(CampaignShell.kind(u.kind)&&CampaignRuntime.near(l,u.pos)>d.config.get("shell_near")))continue;
+            if(physicsFull&&!(transportOver&&mustBeReal(d,u))&&!(CampaignShell.kind(u.kind)&&!combatSpawn(l,d,u)&&CampaignRuntime.near(l,u.pos)>d.config.get("shell_near")))continue;
             // PERF2-S (log 10-30: one 9.1 Mt ship spawn 1384 ms inside TAOV, 41 ticks behind): a big hull only as the first heavy work of a fresh
             // tick, nothing after it this tick, the next spawn after the catch-up. Order and choice of hulls unchanged: a waiting one keeps its turn.
             int pace=PACE.admit(d.clock,u.blueprint,u.kind==CampaignKind.SHIP,formation!=0,CampaignBudget.fresh());
@@ -402,7 +458,11 @@ public final class CampaignBodies {
     /** Back to the virtual layer at the last known pose. hp/ammo/fuel stay on the unit. ownHull=false: another unit flies that hull now (its velocity stays). */
     private static void revert(ServerLevel l,CampaignSavedData d,CampaignUnit u,boolean ownHull){
         com.yourname.radaraddon.munition.terrain.AmmoChunkLeases.release(l,u.id);
-        if(u.shipId>0&&ownHull)com.yourname.radaraddon.vs2.KinematicShipVelocity.remove(u.shipId);u.shell=false;
+        if (u.shipId > 0 && ownHull) {
+            CombatRetention.release(l, u.shipId);
+            com.yourname.radaraddon.vs2.KinematicShipVelocity.remove(u.shipId);
+        }
+        u.shell=false;
         u.shipId=0;d.shipsChanged();u.representation="VIRTUAL";u.generation++;u.farSince=-1;u.missingSince=-1;u.pausedHeld=false;u.diagnostic="";d.setDirty();
     }
     private static void revert(ServerLevel l,CampaignSavedData d,CampaignUnit u){revert(l,d,u,true);}
@@ -510,7 +570,7 @@ public final class CampaignBodies {
     }
     public static void holdAll(ServerLevel l,CampaignSavedData d,boolean hold){
         // A shell stays static when the campaign resumes (it is flown by teleport, not by physics).
-        for(CampaignUnit u:d.units.values())if(u.live()&&u.pausedHeld!=hold){Object ship=VsPhysics.shipById(l,u.shipId);if(ship!=null){if(hold||!u.shell)VsPhysics.setStatic(ship,hold);u.pausedHeld=hold;d.setDirty();}}
+        for(CampaignUnit u:d.units.values())if(u.live()&&u.pausedHeld!=hold){if(hold)CombatRetention.release(l,u.shipId);Object ship=VsPhysics.shipById(l,u.shipId);if(ship!=null){if(hold||!u.shell)VsPhysics.setStatic(ship,hold);u.pausedHeld=hold;d.setDirty();}}
     }
     static int slotPriority(CampaignUnit u){return u.task.equals("SUPPLY")||u.kind==CampaignKind.BOMBER&&(u.task.equals("ENGAGE")||u.task.equals("RAID"))?0:1;} // the stronghold transport must become real to be shot down
     public static void update(ServerLevel l,CampaignSavedData d,CampaignUnit u){
@@ -630,10 +690,15 @@ public final class CampaignBodies {
         // Retain strategic damage as the campaign kill threshold, even for a fresh template hull.
         CampaignShipState.apply(l,ship,u);
         // Out in the shell band (shell_near..shell_far): static, flown by the campaign (CampaignShell).
-        if(CampaignShell.wants(l,d,u))CampaignShell.enter(l,d,u,ship);
+        if(!CombatRetention.refresh(l,u.shipId)&&CampaignShell.wants(l,d,u))CampaignShell.enter(l,d,u,ship);
         d.setDirty();return true;
     }
     private static boolean virtualize(ServerLevel l,CampaignSavedData d,CampaignUnit u){
+        // Also checked here: both slot-pressure eviction paths bypass the normal far-distance branch.
+        if (CombatRetention.refresh(l, u.shipId)) {
+            u.diagnostic = "combat_physics";
+            return false;
+        }
         Object ship=VsPhysics.shipById(l,u.shipId);if(ship==null)return false;
         if(com.yourname.radaraddon.blueprint.BlueprintIO.hasPlayerOnShip(l,ship)){u.diagnostic="occupied_ship";return false;}
         var box=VsPhysics.worldBounds(ship);if(box!=null){
@@ -665,8 +730,7 @@ public final class CampaignBodies {
         // A materializing hull still needs its small spawn area. Once an aircraft is live and carried by
         // the no-new-chunks physics path, this separate representation lease must not generate a moving
         // radius-3 area behind AiFarKeep's gate. Release only this purpose, never weapon/collision leases.
-        if(u.live()&&(u.kind==CampaignKind.FIGHTER||u.kind==CampaignKind.BOMBER||u.kind==CampaignKind.HELI)
-                &&VsPhysics.tooFastForChunks(l,u.shipId)){
+        if(u.live()&&VsPhysics.tooFastForChunks(l,u.shipId)){
             com.yourname.radaraddon.munition.terrain.AmmoChunkLeases.release(l,u.id,com.yourname.radaraddon.munition.terrain.LeasePurpose.REPRESENTATION);
             return;
         }

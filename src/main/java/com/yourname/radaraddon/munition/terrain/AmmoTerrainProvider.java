@@ -31,22 +31,27 @@ public final class AmmoTerrainProvider {
     private AmmoTerrainProvider() {}
 
     public static TerrainResult query(ServerLevel level, Vec3 from, Vec3 to, long skipShipId) {
-        return query(level, from, to, skipShipId, false, null, false);
+        return query(level, from, to, skipShipId, false, null, false, false);
     }
 
     /** Far corridors may advance above a documented approximate ceiling; events still need exact data. */
     public static TerrainResult queryFlight(ServerLevel level, Vec3 from, Vec3 to, long skipShipId,
                                             boolean allowApproximate, List<WorldShipRayTarget> ships) {
-        return query(level, from, to, skipShipId, allowApproximate, ships, false);
+        return query(level, from, to, skipShipId, allowApproximate, ships, false, false);
     }
 
     public static TerrainResult queryChunkFree(ServerLevel level, Vec3 from, Vec3 to, long skipShipId,
                                                 boolean allowApproximate, List<WorldShipRayTarget> ships) {
-        return query(level, from, to, skipShipId, allowApproximate, ships, true);
+        return queryChunkFree(level, from, to, skipShipId, allowApproximate, ships, false);
+    }
+
+    public static TerrainResult queryChunkFree(ServerLevel level, Vec3 from, Vec3 to, long skipShipId,
+                                              boolean allowApproximate, List<WorldShipRayTarget> ships, boolean combatFlight) {
+        return query(level, from, to, skipShipId, allowApproximate, ships, true, combatFlight);
     }
 
     private static TerrainResult query(ServerLevel level, Vec3 from, Vec3 to, long skipShipId,
-                                        boolean allowApproximate, List<WorldShipRayTarget> ships, boolean chunkFree) {
+                                        boolean allowApproximate, List<WorldShipRayTarget> ships, boolean chunkFree, boolean combatFlight) {
         if (level == null || !finite(from) || !finite(to)
                 || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) {
             return new TerrainResult(TerrainConfidence.UNKNOWN, null,
@@ -80,7 +85,7 @@ public final class AmmoTerrainProvider {
             double exited = Math.min(1.0, Math.min(tx, tz));
             double lowY = Math.min(from.y + (to.y - from.y) * entered,
                     from.y + (to.y - from.y) * exited);
-            int coverage = flightCoverage(level, cache, cx, cz, lowY, now, ships != null, chunkFree);
+            int coverage = flightCoverage(level, cache, cx, cz, lowY, now, ships != null, chunkFree, combatFlight);
             if (coverage == 6) {
                 if (reason != TerrainWaitReason.NONE) { complete = true; break; }
                 int ceiling = AmmoBaseHeightService.lookupChunkFree(level,cx,cz).maxHeight();
@@ -114,7 +119,7 @@ public final class AmmoTerrainProvider {
                     int sideX = cx + (side == 0 ? sx : 0);
                     int sideZ = cz + (side == 1 ? sz : 0);
                     int c = flightCoverage(level, cache, sideX, sideZ,
-                            from.y + (to.y - from.y) * exited, now, ships != null, chunkFree);
+                            from.y + (to.y - from.y) * exited, now, ships != null, chunkFree, combatFlight);
                     if (c == 6) {
                         if (reason != TerrainWaitReason.NONE) break;
                         int ceiling = AmmoBaseHeightService.lookupChunkFree(level,sideX,sideZ).maxHeight();
@@ -182,13 +187,20 @@ public final class AmmoTerrainProvider {
 
     // 5 means flight through a confirmed ungenerated column. It never authorizes block damage.
     private static int flightCoverage(ServerLevel level, TerrainCache cache, int x, int z,
-                                      double lowY, long now, boolean flight, boolean chunkFree) {
+                                      double lowY, long now, boolean flight, boolean chunkFree, boolean combatFlight) {
+        // No world block can intersect this segment. query() still clips against loaded VS hull voxels,
+        // and collide() still checks entities and campaign hitboxes.
+        if (combatFlight && lowY >= level.getMaxBuildHeight()) return 0;
         int state = coverage(level, cache, x, z, lowY, now, flight);
         if (!chunkFree || (state != 2 && state != 3 && state != 4)
                 || !com.yourname.radaraddon.world.ChunkDemand.ungeneratedForFlight(level, x, z)) return state;
         AmmoHeightSample surface = AmmoBaseHeightService.lookupChunkFree(level, x, z);
-        if (surface == null) AmmoBaseHeightService.offer(level, x, z);
-        return surface == null || lowY > surface.maxHeight() ? 5 : 6;
+        if (surface == null) {
+            AmmoBaseHeightService.offer(level, x, z);
+            // A combat sweep below the build ceiling must wait for the surface sample before it can pass.
+            return combatFlight ? 2 : 5;
+        }
+        return lowY > surface.maxHeight() ? 5 : 6;
     }
 
     /** 0 exact loaded; 1 cached conservative ceiling only; 2 unavailable. */

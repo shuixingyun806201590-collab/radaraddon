@@ -96,6 +96,10 @@ public final class StrikeInterceptOps {
 		pulsePlayers(sl);
 		pruneZone(sl, zone);
 		long now = sl.getGameTime();
+		if (now % 20 == 0) {
+			for (Long id : zone.interceptIds)
+				if (id != null) com.yourname.radaraddon.ai.distant.CombatRetention.refresh(sl, id);
+		}
 		ServerPlayer ready = null;
 		double readyRate = Double.NEGATIVE_INFINITY;
 		long focusShip = 0L;

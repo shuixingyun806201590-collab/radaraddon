@@ -1,7 +1,8 @@
 package com.yourname.radaraddon.ai;
 
 import com.yourname.radaraddon.RadarAddonMod;
-import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
+import com.yourname.radaraddon.vs2.VsPhysics;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraftforge.event.TickEvent;
@@ -54,13 +55,24 @@ public final class AiFeud {
 		return 0L;
 	}
 
+	/** Explicit operator-selected duel, server-only identity for this pairing. */
+	public static AiFeudPair forShip(ServerLevel level, long id) {
+		AiFeudPair[] current = pairs;
+		for (int i = current.length - 1; i >= 0; i--) {
+			AiFeudPair pair = current[i];
+			if (pair.dimension == level.dimension() && level.getGameTime() < pair.until && pair.other(id) > 0)
+				return pair;
+		}
+		return null;
+	}
+
 	/** Starts (or restarts) the feud of a and b for seconds; null when refused (reason in why[0]). */
 	public static synchronized AiFeudPair start(ServerLevel level, long a, long b, int seconds, String[] why) {
 		if (level == null || a <= 0L || b <= 0L || a == b) {
 			why[0] = "两艘船 id 必须不同且大于 0";
 			return null;
 		}
-		Object sa = VS2ReflectionHelper.getLoadedShipById(level, a), sb = VS2ReflectionHelper.getLoadedShipById(level, b);
+		Object sa = VsPhysics.loadedShipById(level, a), sb = VsPhysics.loadedShipById(level, b);
 		if (sa == null || sb == null) {
 			why[0] = "本维度没有已加载的船 " + (sa == null ? a : b);
 			return null;
@@ -74,9 +86,15 @@ public final class AiFeud {
 			why[0] = "仇恨对已达上限 " + MAX_PAIRS + "，先 /radar_ai feud clear";
 			return null;
 		}
-		AiFeudPair f = new AiFeudPair(a, b, level.dimension(), level.getGameTime() + secs * 20L, AiInfoName.of(sa), AiInfoName.of(sb));
+		Vec3 posA = VsPhysics.worldPos(sa), posB = VsPhysics.worldPos(sb);
+		Vec3 center = posA == null || posB == null ? null : posA.lerp(posB, 0.5);
+		if (center != null && !(Double.isFinite(center.x) && Double.isFinite(center.y) && Double.isFinite(center.z))) center = null;
+		AiFeudPair f = new AiFeudPair(a, b, level.dimension(), level.getGameTime() + secs * 20L,
+				AiInfoName.of(sa), AiInfoName.of(sb), center);
 		next.add(f);
 		pairs = next.toArray(new AiFeudPair[0]);
+		com.yourname.radaraddon.ai.distant.CombatRetention.refresh(level, a);
+		com.yourname.radaraddon.ai.distant.CombatRetention.refresh(level, b);
 		RadarAddonMod.LOGGER.info("AI feud started: {} for {} s", f.label(), secs);
 		return f;
 	}
@@ -111,6 +129,9 @@ public final class AiFeud {
 		for (AiFeudPair f : p) {
 			String end = endReason(server, f);
 			if (end == null) {
+				ServerLevel level = server.getLevel(f.dimension);
+				com.yourname.radaraddon.ai.distant.CombatRetention.refresh(level, f.a);
+				com.yourname.radaraddon.ai.distant.CombatRetention.refresh(level, f.b);
 				keep.add(f);
 			} else {
 				RadarAddonMod.LOGGER.info("AI feud ended ({}): {}", end, f.label());
@@ -123,7 +144,7 @@ public final class AiFeud {
 		ServerLevel l = server.getLevel(f.dimension);
 		if (l == null) return "dimension gone";
 		if (l.getGameTime() >= f.until) return "expired";
-		Object sa = VS2ReflectionHelper.getLoadedShipById(l, f.a), sb = VS2ReflectionHelper.getLoadedShipById(l, f.b);
+		Object sa = VsPhysics.loadedShipById(l, f.a), sb = VsPhysics.loadedShipById(l, f.b);
 		if (sa == null || sb == null) {
 			f.missing++;
 			return f.missing >= MISSING_CHECKS ? "ship " + (sa == null ? f.a : f.b) + " gone" : null;

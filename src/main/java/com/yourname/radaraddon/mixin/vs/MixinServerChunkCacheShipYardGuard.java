@@ -1,5 +1,6 @@
 package com.yourname.radaraddon.mixin.vs;
 
+import com.yourname.radaraddon.vs2.CombatHullTickets;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import net.minecraft.server.level.ServerChunkCache;
 import net.minecraft.server.level.ServerLevel;
@@ -50,7 +51,7 @@ public abstract class MixinServerChunkCacheShipYardGuard {
     )
     private void radaraddon$keepYardOnTicketRemove4(net.minecraft.server.level.TicketType<?> type,
             ChunkPos pos, int radius, Object value, CallbackInfo ci) {
-        radaraddon$keepYard(pos, radius);
+        if (!CombatHullTickets.isLeaseTicket(type)) radaraddon$keepYard(pos, radius);
     }
 
     @Inject(
@@ -61,7 +62,7 @@ public abstract class MixinServerChunkCacheShipYardGuard {
     )
     private void radaraddon$keepYardOnTicketRemove5(net.minecraft.server.level.TicketType<?> type,
             ChunkPos pos, int radius, Object value, boolean forceTicks, CallbackInfo ci) {
-        radaraddon$keepYard(pos, radius);
+        if (!CombatHullTickets.isLeaseTicket(type)) radaraddon$keepYard(pos, radius);
     }
 
     @org.spongepowered.asm.mixin.Unique

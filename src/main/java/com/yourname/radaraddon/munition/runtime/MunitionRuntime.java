@@ -221,13 +221,21 @@ public final class MunitionRuntime {
         Vec3 ahead=r.position().add(r.velocity().scale(2)).add(0,2*r.environment.gravityY,0);
         AABB preparationSweep=box.minmax(new AABB(r.position(),ahead));
         boolean precise=interactionFrame.precise(box,r.preciseTerrain) || r.inFluid || !candidates.isEmpty() || com.yourname.radaraddon.campaign.CampaignCollision.nearby(level,box);
-        boolean chunkFree = com.yourname.radaraddon.world.ChunkFreeWeapons.supportsLogicalFlight(r.representation)
+        boolean combatFlight = com.yourname.radaraddon.world.ChunkFreeWeapons.combatRound(level, r.representation);
+        boolean chunkFree = combatFlight || com.yourname.radaraddon.world.ChunkFreeWeapons.supportsLogicalFlight(r.representation)
                 && (r.virtual || !level.isPositionEntityTicking(r.representation.blockPosition()));
         if(r.lastPreparationTick==Long.MIN_VALUE || level.getGameTime()-r.lastPreparationTick>=5 || precise!=r.preciseTerrain) {
             // The look-ahead can include a rider more than a thousand blocks from this step.
             // Prepare their future encounter without blocking the current, distant sweep on entity chunks.
-            boolean preparePrecise=precise || interactionFrame.precise(preparationSweep,false);
-            AmmoFlightPreparation.prepare(level,r.id,r.position(),r.velocity(),r.environment.gravityY,!preparePrecise,chunkFree);
+            if (combatFlight) {
+                // The representation-independent tick already owns this round. Prefetch only terrain metadata;
+                // the exact current sweep and terminal commit below retain their collision/event authority.
+                AmmoChunkLeases.release(level, r.id, LeasePurpose.PREPARATION);
+                AmmoBaseHeightService.prefetch(level, r.position(), r.velocity());
+            } else {
+                boolean preparePrecise=precise || interactionFrame.precise(preparationSweep,false);
+                AmmoFlightPreparation.prepare(level,r.id,r.position(),r.velocity(),r.environment.gravityY,!preparePrecise,chunkFree);
+            }
             r.lastPreparationTick=level.getGameTime();
         }
         r.preciseTerrain=precise;
@@ -254,7 +262,7 @@ public final class MunitionRuntime {
         long skipShip=BreadMissileVsSafety.launchShipId(r.representation);
         for(int i=0;i<4;i++) {
             Vec3 from=new Vec3(xs[i],ys[i],zs[i]),to=new Vec3(xs[i+1],ys[i+1],zs[i+1]);
-            TerrainResult terrain=chunkFree ? AmmoTerrainProvider.queryChunkFree(level,from,to,skipShip,!precise,shipCandidates)
+            TerrainResult terrain=chunkFree ? AmmoTerrainProvider.queryChunkFree(level,from,to,skipShip,!precise,shipCandidates,combatFlight)
                     : AmmoTerrainProvider.queryFlight(level,from,to,skipShip,!precise,shipCandidates);
             Vec3 hit=terrain.hasHit()?terrain.hit().location():null;
             if(hit!=null && BreadMissileVsSafety.shouldIgnoreImpact(r.representation,terrain.hit().toBlockHit()))hit=null;
@@ -304,7 +312,9 @@ public final class MunitionRuntime {
                         || r.terrainWaitStreak>=20 || !AmmoBaseHeightService.supported(level);
                 for(ChunkPos cp:terrain.requiredChunks()) {
                     AmmoBaseHeightService.offer(level,cp.x,cp.z);
-                    if(prepareExact)AmmoChunkLeases.request(level,r.id,cp,LeasePurpose.COLLISION);
+                    if(prepareExact && !(combatFlight && terrain.waitReason() == TerrainWaitReason.NO_DATA
+                            && com.yourname.radaraddon.world.ChunkDemand.ungeneratedForFlight(level,cp.x,cp.z)))
+                        AmmoChunkLeases.request(level,r.id,cp,LeasePurpose.COLLISION);
                 }
                 return false;
             }

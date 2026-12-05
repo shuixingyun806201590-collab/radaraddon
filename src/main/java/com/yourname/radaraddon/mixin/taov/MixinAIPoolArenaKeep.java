@@ -10,8 +10,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import java.lang.reflect.Method;
 
 /**
- * 对战进行中禁止把已登记 AI 舰 discard 回池（防过远误删）。
- * 战后 cleanup 会先 unbind 再 release，因此不受影响。
+ * 独立对局之间的 TAOV 批量清扫不会误收仍参战的席位。
+ * 伤亡、寿命、超距及主动回收仍走 TAOV 生命周期。
  * <p>
  * 织进 taov 后禁止硬引用 radaraddon（CNF），走 ModList ClassLoader 反射。
  */
@@ -19,11 +19,9 @@ import java.lang.reflect.Method;
 public abstract class MixinAIPoolArenaKeep {
 
     @Unique
-    private static boolean radarArena$resolved;
+    private static Method radarArena$protectSweep;
     @Unique
-    private static Method radarArena$isActive;
-    @Unique
-    private static Method radarArena$sideOf;
+    private static boolean radarArena$warned;
 
     @Unique
     private static boolean radarCampaign$resolved;
@@ -87,15 +85,17 @@ public abstract class MixinAIPoolArenaKeep {
             if (radarCampaign$blocks != null && Boolean.TRUE.equals(radarCampaign$blocks.invoke(null, id))) { ci.cancel(); return; }
         } catch (Throwable ignored) {}
         try {
-            radarArena$bind();
-            if (radarArena$isActive == null || radarArena$sideOf == null) return;
-            Object active = radarArena$isActive.invoke(null);
-            if (!(active instanceof Boolean b) || !b) return;
-            Object side = radarArena$sideOf.invoke(null, id);
-            if (side instanceof Enum<?> e && !"NONE".equals(e.name())) {
-                ci.cancel();
+            if (radarArena$protectSweep == null) radarArena$protectSweep = Class.forName(
+                    "com.yourname.radaraddon.ai.distant.ArenaPoolGuard", true, radarArena$cl())
+                    .getMethod("protectFromSweep", long.class);
+            if (Boolean.TRUE.equals(radarArena$protectSweep.invoke(null, id))) ci.cancel();
+        } catch (ReflectiveOperationException failure) {
+            if (!radarArena$warned) {
+                radarArena$warned = true;
+                org.slf4j.LoggerFactory.getLogger("radaraddon").warn(
+                        "Arena sweep guard unavailable; TAOV pool cleanup proceeds", failure);
             }
-        } catch (Throwable ignored) {}
+        }
     }
 
     @Unique
@@ -112,14 +112,4 @@ public abstract class MixinAIPoolArenaKeep {
         return Thread.currentThread().getContextClassLoader();
     }
 
-    @Unique
-    private static void radarArena$bind() {
-        if (radarArena$resolved) return;
-        radarArena$resolved = true;
-        try {
-            Class<?> reg = Class.forName("com.yourname.radaraddon.arena.ArenaTeamRegistry", true, radarArena$cl());
-            radarArena$isActive = reg.getMethod("isActive");
-            radarArena$sideOf = reg.getMethod("sideOfShipRaw", long.class);
-        } catch (Throwable ignored) {}
-    }
 }

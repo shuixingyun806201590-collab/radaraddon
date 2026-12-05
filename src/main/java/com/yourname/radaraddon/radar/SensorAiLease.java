@@ -1,5 +1,6 @@
 package com.yourname.radaraddon.radar;
 
+import com.yourname.radaraddon.ai.distant.CombatRetention;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -57,6 +58,6 @@ public final class SensorAiLease {
 			return false;
 		}
 		long id = VS2ReflectionHelper.getShipId(ship);
-		return active(id, sl.getGameTime());
+		return active(id, sl.getGameTime()) || CombatRetention.active(sl, id);
 	}
 }

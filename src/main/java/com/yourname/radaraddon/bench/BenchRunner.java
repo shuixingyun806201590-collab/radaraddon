@@ -251,11 +251,29 @@ public final class BenchRunner {
         return current != null;
     }
 
+    /** Tally is allocated per round and remains stable until cleanup. */
+    public static synchronized Object roundIdentity() {
+        return current == null ? null : current.tally;
+    }
+
+    public static synchronized Vec3 combatCenter(ServerLevel level, long shipId) {
+        BenchRunner r = current;
+        if (r == null || r.level != level || r.stopping || r.phase == BenchPhase.CLEANUP
+                || r.phase == BenchPhase.IDLE || !r.liveIds.contains(shipId)) return null;
+        var blue = r.scene.blue();
+        var red = r.scene.red();
+        return new Vec3((blue.ox() + red.ox()) * 0.5, (blue.oy() + red.oy()) * 0.5,
+                (blue.oz() + red.oz()) * 0.5);
+    }
+
     public static synchronized void tick(ServerLevel sl) {
         BenchRunner r = current;
         if (r == null || sl != r.level) return;
         if (!VS2ReflectionHelper.isLiveMinecraftLevel(sl)) return;
         r.tickInner();
+        if (sl.getGameTime() % 20 == 0 && !r.stopping && r.phase != BenchPhase.CLEANUP) {
+            for (long id : r.liveIds) com.yourname.radaraddon.ai.distant.CombatRetention.refresh(sl, id);
+        }
     }
 
     public static synchronized void onDamage(ShipDamageEvent e) {

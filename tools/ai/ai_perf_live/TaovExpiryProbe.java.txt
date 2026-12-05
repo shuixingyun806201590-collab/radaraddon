@@ -1,0 +1,124 @@
+import java.nio.file.Path;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.jar.JarFile;
+import jdk.internal.org.objectweb.asm.*;
+import jdk.internal.org.objectweb.asm.tree.*;
+
+/** Run the original integer/double comparisons and branches from TAOV without initializing Minecraft. */
+public final class TaovExpiryProbe implements Opcodes {
+    static final String OWNER = "com/verr1/taov/blocks/ai_manager/AIManagerBlockEntity";
+    static final String BASE = "TaovExpiryProbe$Manager";
+    static final String BOARD = "TaovExpiryProbe$Board";
+
+    public static class Board {
+        public int maxTime = -1;
+        public double buffLevel = 1;
+    }
+    public static abstract class Manager {
+        public int lifetime = -1, lifeCounter, noPlayerCounts;
+        public double initialMass = 100, buffLevel = 1, mass = 100;
+        public boolean lease, nearby;
+        public boolean hasPlayersAround() { return lease || nearby; }
+        public double mass() { return mass; }
+        public double massDeadline() { return .2; }
+        public abstract void evaluate();
+        public abstract String discard(Object callback, Board data);
+    }
+    private static class Loader extends ClassLoader {
+        Class<?> define(byte[] bytes) { return defineClass(null, bytes, 0, bytes.length); }
+    }
+
+    // Keep TAOV's actual control flow up to its choice of AIDestroyType. Replace world effects with a result.
+    static void copyGate(ClassWriter writer, MethodNode source, boolean discard) {
+        MethodVisitor out = writer.visitMethod(ACC_PUBLIC, discard ? "discard" : "evaluate",
+                discard ? "(Ljava/lang/Object;L" + BOARD + ";)Ljava/lang/String;" : "()V", null, null);
+        out.visitCode();
+        Set<LabelNode> targets = new HashSet<>();
+        boolean skipEffects = false;
+        for (AbstractInsnNode insn : source.instructions) {
+            if (targets.contains(insn)) skipEffects = false;
+            if (skipEffects || insn instanceof FrameNode || insn instanceof LineNumberNode) continue;
+            if (insn instanceof JumpInsnNode jump) targets.add(jump.label);
+            if (insn instanceof FieldInsnNode field) {
+                if (field.owner.endsWith("/AIDestroyType")) {
+                    out.visitInsn(POP);  // receiver of sendDestructionMessage
+                    out.visitLdcInsn(field.name);
+                    out.visitInsn(ARETURN);
+                    skipEffects = true;
+                    continue;
+                }
+                if (!field.owner.equals(OWNER) && !field.owner.endsWith("/AIVehicleBlackboard"))
+                    throw new AssertionError(field.owner);
+                out.visitFieldInsn(field.getOpcode(), field.owner.equals(OWNER) ? BASE : BOARD, field.name, field.desc);
+                if (!discard && field.getOpcode() == PUTFIELD && field.name.equals("noPlayerCounts")) {
+                    out.visitInsn(RETURN);
+                    break; // stuck velocity check is unrelated to range/mass/lifetime
+                }
+                continue;
+            }
+            if (insn instanceof MethodInsnNode call) {
+                switch (call.name) {
+                    case "mass", "massDeadline", "hasPlayersAround" ->
+                            out.visitMethodInsn(INVOKEVIRTUAL, BASE, call.name, call.desc, false);
+                    case "kickAll", "scheduleCrash" -> out.visitInsn(POP);
+                    case "setCooldownSeconds" -> out.visitInsn(POP2);
+                    default -> throw new AssertionError(call.name);
+                }
+                continue;
+            }
+            if (discard && insn.getOpcode() == RETURN) {
+                out.visitLdcInsn("LIVE");
+                out.visitInsn(ARETURN);
+            } else {
+                insn.accept(out);
+            }
+        }
+        out.visitMaxs(0,0);
+        out.visitEnd();
+    }
+
+    public static void main(String[] args) throws Exception {
+        ClassNode original = new ClassNode();
+        try (JarFile jar = new JarFile(Path.of(args[0]).toFile());
+             var in = jar.getInputStream(jar.getJarEntry(OWNER + ".class"))) {
+            new ClassReader(in).accept(original, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+        }
+        ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS | ClassWriter.COMPUTE_FRAMES);
+        writer.visit(V17, ACC_PUBLIC, "TaovGateFixture", null, BASE, null);
+        MethodVisitor init = writer.visitMethod(ACC_PUBLIC, "<init>", "()V", null, null);
+        init.visitCode();
+        init.visitVarInsn(ALOAD,0);
+        init.visitMethodInsn(INVOKESPECIAL, BASE, "<init>", "()V", false);
+        init.visitInsn(RETURN);
+        init.visitMaxs(0,0);
+        init.visitEnd();
+        for (MethodNode method : original.methods) {
+            if (method.name.equals("evaluateDiscardCondition")) copyGate(writer, method, false);
+            if (method.name.equals("discardOnCondition")) copyGate(writer, method, true);
+        }
+        writer.visitEnd();
+        Manager manager = (Manager) new Loader().define(writer.toByteArray()).getConstructor().newInstance();
+        Board board = new Board();
+        manager.lease = true;
+        for (int i = 0; i < 40; i++) manager.evaluate();
+        assert manager.noPlayerCounts == 0 && manager.discard(null,board).equals("LIVE");
+        manager.lifetime = 6;
+        manager.evaluate();
+        assert manager.lifetime == 5 && manager.discard(null,board).equals("TIME_OUT");
+        manager.lifetime = -1;
+        manager.mass = 5;
+        assert manager.discard(null,board).equals("NO_MASS");
+        manager.mass = 100;
+        board.maxTime = 1;
+        assert manager.discard(null,board).equals("TIME_OUT");
+        board.maxTime = -1;
+        manager.lease = false;
+        for (int i = 0; i < 11; i++) manager.evaluate();
+        assert manager.noPlayerCounts == 11 && manager.discard(null,board).equals("OUT_OF_RANGE");
+        manager.nearby = true;
+        manager.evaluate();
+        assert manager.discard(null,board).equals("LIVE");
+        System.out.println("PASS TAOV bytecode: active range, lifetime, maxTime, NO_MASS, 11 absent samples, nearby recovery");
+    }
+}

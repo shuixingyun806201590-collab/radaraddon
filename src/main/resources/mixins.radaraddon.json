@@ -50,7 +50,6 @@
         "taov.MixinAutoPlayerCannonTargeting",
         "taov.MixinTaovNavalTargeter",
         "taov.MixinTaovAirTargeter",
-        "taov.MixinAIManagerArenaKeep",
         "taov.MixinAIManagerFarKeep",
         "taov.MixinAIManagerDestroyNote",
         "taov.MixinAIServerSchematics",

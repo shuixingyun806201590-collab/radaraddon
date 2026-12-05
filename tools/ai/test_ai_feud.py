@@ -32,7 +32,7 @@ def javac():
         for exe in ("javac", "javac.exe"):
             if (cand / exe).exists():
                 return cand / exe, cand / exe.replace("javac", "java")
-    return None, None
+    return None, shutil.which("java")
 
 
 STUBS = {
@@ -58,8 +58,18 @@ public class TickEvent {public enum Phase {START, END} public Phase phase = Phas
     "com/yourname/radaraddon/RadarAddonMod.java": """package com.yourname.radaraddon; public class RadarAddonMod {public static final String MOD_ID="radaraddon";
  public static final Log LOGGER = new Log(); public static class Log {public final java.util.List<String> lines = new java.util.ArrayList<>();
  public void info(String f, Object... a){String s=f;for(Object o:a)s=s.replaceFirst("\\\\{\\\\}", java.util.regex.Matcher.quoteReplacement(String.valueOf(o)));lines.add(s);}}}""",
-    "com/yourname/radaraddon/vs2/VS2ReflectionHelper.java": """package com.yourname.radaraddon.vs2; public class VS2ReflectionHelper {
- public static Object getLoadedShipById(net.minecraft.world.level.Level l, long id){var s=(net.minecraft.server.level.ServerLevel)l;return s.loaded.contains(id)?new long[]{id}:null;}}""",
+    "net/minecraft/world/phys/Vec3.java": """package net.minecraft.world.phys; public final class Vec3 {
+ public final double x,y,z; public Vec3(double x,double y,double z){this.x=x;this.y=y;this.z=z;}
+ public Vec3 lerp(Vec3 b,double t){return new Vec3(x+(b.x-x)*t,y+(b.y-y)*t,z+(b.z-z)*t);} }""",
+    "com/yourname/radaraddon/vs2/VsPhysics.java": """package com.yourname.radaraddon.vs2;
+import net.minecraft.world.phys.Vec3;
+public class VsPhysics {
+ public static java.util.Map<Long,Vec3> positions=new java.util.HashMap<>();
+ public static Object loadedShipById(net.minecraft.server.level.ServerLevel level,long id){
+     return level.loaded.contains(id) ? new long[]{id} : null; }
+ public static Vec3 worldPos(Object ship){return positions.get(((long[])ship)[0]);} }""",
+    "com/yourname/radaraddon/ai/distant/CombatRetention.java": """package com.yourname.radaraddon.ai.distant;
+public class CombatRetention {public static boolean refresh(net.minecraft.server.level.ServerLevel level,long id){return false;} }""",
     "com/yourname/radaraddon/ai/AiInfoName.java": """package com.yourname.radaraddon.ai; public final class AiInfoName {public static net.minecraft.server.level.ServerLevel world;
  public static String of(Object ship){return world==null||!(ship instanceof long[] a)?"":world.names.getOrDefault(a[0],"");}}""",
 }
@@ -77,13 +87,21 @@ public class FeudHarness {
   String[] why=new String[1];
   check(AiFeud.start(ow,80,80,60,why)==null,"a ship cannot feud with itself");
   check(AiFeud.start(ow,80,99,60,why)==null&&why[0].contains("99"),"an unloaded ship is refused, named in the reply");
+  var positions=com.yourname.radaraddon.vs2.VsPhysics.positions;
+  positions.put(80L,new net.minecraft.world.phys.Vec3(-1000,100,30));
+  positions.put(2L,new net.minecraft.world.phys.Vec3(3000,900,-50));
   AiFeudPair f=AiFeud.start(ow,80,2,60,why);
   check(f!=null&&f.nameA.equals("FV-80")&&f.nameB.equals("noxes2"),"feud records both live blueprint names");
+  check(f.center.x == 1000 && f.center.y == 500 && f.center.z == -10,"duel midpoint includes height and both hulls");
+  positions.remove(2L);
+  tick(srv,20,ow,nether);
+  check(AiFeud.forShip(ow,80).center == f.center,"moving and missing later poses do not move the duel center");
+  check(AiFeud.start(nether,80,2,60,why)==null,"another dimension's hull cannot supply a midpoint");
   check(AiFeud.active(ow,80,2)&&AiFeud.active(ow,2,80),"hostile in both orders");
   check(!AiFeud.active(ow,80,3)&&!AiFeud.active(ow,2,3),"bystanders stay friends");
   check(!AiFeud.active(nether,80,2),"only in its own dimension");
   check(AiFeud.peer(ow,80)==2&&AiFeud.peer(ow,2)==80&&AiFeud.peer(ow,3)==0,"peer names the other ship");
-  tick(srv,59*20,ow,nether); check(AiFeud.active(ow,80,2),"still on before the time is up");
+  tick(srv,58*20,ow,nether); check(AiFeud.active(ow,80,2),"still on before the time is up");
   tick(srv,21,ow,nether); check(!AiFeud.active(ow,80,2)&&AiFeud.describe(srv).isEmpty(),"expires and is removed");
   check(com.yourname.radaraddon.RadarAddonMod.LOGGER.lines.stream().anyMatch(s->s.contains("AI feud ended (expired)")),"expiry is logged");
   AiFeud.start(ow,80,2,60,why); ow.loaded.remove(2L); tick(srv,40,ow,nether);
@@ -93,6 +111,7 @@ public class FeudHarness {
   check(!AiFeud.active(ow,80,2),"TAOV putting another blueprint on a hull ends it");
   ow.names.put(2L,"noxes2"); AiFeud.start(ow,80,2,60,why); AiFeud.start(ow,80,3,60,why);
   check(AiFeud.peer(ow,80)==3&&AiFeud.describe(srv).size()==2,"newest feud wins the peer; both listed");
+  check(AiFeud.forShip(ow,80).b==3 && AiFeud.forShip(ow,80).center==null,"newest duel and nullable-pose fallback");
   AiFeud.start(ow,2,80,30,why); check(AiFeud.describe(srv).size()==2,"restarting a pair replaces it");
   check(AiFeud.clear()==2&&!AiFeud.active(ow,80,3),"clear ends every feud");
   AiFeud.start(ow,80,2,60,why); AiFeud.onStopped(new net.minecraftforge.event.server.ServerStoppedEvent()); check(!AiFeud.active(ow,80,2),"server stop forgets feuds");
@@ -102,7 +121,7 @@ public class FeudHarness {
 
 def run_java():
     jc, jv = javac()
-    if jc is None:
+    if jv is None:
         check(False, "javac not found (set JAVA_HOME)")
         return
     with tempfile.TemporaryDirectory(prefix="ai-feud-") as t:
@@ -116,7 +135,8 @@ def run_java():
         h = work / "FeudHarness.java"
         h.write_text(HARNESS, encoding="utf-8")
         files += [h, SRC / "ai/AiFeud.java", SRC / "ai/AiFeudPair.java"]
-        c = subprocess.run([str(jc), "-encoding", "UTF-8", "-d", str(work / "out"), *map(str, files)], capture_output=True, text=True)
+        compiler = [str(jc)] if jc else [str(jv), "-m", "jdk.compiler/com.sun.tools.javac.Main"]
+        c = subprocess.run([*compiler, "-encoding", "UTF-8", "-d", str(work / "out"), *map(str, files)], capture_output=True, text=True)
         if c.returncode != 0:
             check(False, "compile AiFeud: " + (c.stderr or c.stdout)[-800:])
             return

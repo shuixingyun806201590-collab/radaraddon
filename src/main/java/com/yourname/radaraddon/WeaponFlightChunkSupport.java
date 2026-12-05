@@ -404,6 +404,13 @@ public final class WeaponFlightChunkSupport {
             t.held = false;
             return;
         }
+        if (com.yourname.radaraddon.world.ChunkFreeWeapons.combatFlightWithoutTicket(level, entity)) {
+            // Tickets are keyed by ChunkPos and may also keep another shot moving. Stop renewing ours;
+            // its existing 40-tick timeout handles the transition without removing a shared key.
+            t.ticket = null;
+            t.held = false;
+            return;
+        }
         holdAt(level, t, entity, entity.getX(), entity.getY(), entity.getZ(),
                 entity.getDeltaMovement().x, entity.getDeltaMovement().z);
     }

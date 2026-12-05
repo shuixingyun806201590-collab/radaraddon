@@ -1,0 +1,136 @@
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+import com.yourname.radaraddon.vs2.CombatHullTickets;
+import net.minecraft.server.level.ServerChunkCache;
+import net.minecraft.server.level.ServerLevel;
+import org.joml.Vector3d;
+import org.valkyrienskies.core.api.world.LevelYRange;
+import org.valkyrienskies.core.apigame.world.IPlayer;
+import org.valkyrienskies.core.apigame.world.PlayerState;
+import org.valkyrienskies.core.apigame.world.chunks.ChunkWatchTasks;
+import org.valkyrienskies.core.impl.chunk_tracking.h;
+import org.valkyrienskies.core.impl.config.VSCoreConfig;
+import org.valkyrienskies.core.impl.game.ChunkClaimImpl;
+import org.valkyrienskies.core.impl.game.d;
+import org.valkyrienskies.core.impl.game.ships.ShipData;
+
+/** Real VS beta.10 tracker + ShipData, in-memory Minecraft ticket storage. No world or native engine. */
+public final class CombatHullTicketProbe {
+    static final String DIM = "arena";
+    static class Viewer implements IPlayer {
+        final UUID uuid = UUID.randomUUID();
+        double distance;
+        public UUID getUuid() { return uuid; }
+        public boolean isAdmin() { return false; }
+        public Set<Long> getForceWatchingShips() { return Set.of(); }
+        public String getDimension() { return DIM; }
+        public Vector3d getPosition(Vector3d out) { return out.set(distance + 8, 64, 0); }
+        public PlayerState getPlayerState() {
+            return new PlayerState(getPosition(new Vector3d()), new Vector3d(), DIM, null, null);
+        }
+    }
+
+    static ShipData hull(long id, int index) {
+        ChunkClaimImpl claim = new ChunkClaimImpl(index,3500);
+        int x = claim.getXStart(), z = claim.getZStart();
+        Vector3d localCenter = new Vector3d(x * 16.0 + 8, 64, z * 16.0 + 8);
+        ShipData ship = ShipData.Companion.createEmpty("test", id, claim, DIM,
+                new Vector3d(0,64,0), localCenter, 1, false);
+        ship.getActiveChunksSet().add(x,z);
+        ship.onLoadChunk(x,z);
+        return ship;
+    }
+
+    static void range(boolean retain) {
+        VSCoreConfig.Server cfg = new VSCoreConfig.Server();
+        cfg.setShipLoadDistance(1500);
+        cfg.setShipUnloadDistance(1600);
+        h tracker = new h(cfg, Map.of(DIM,new d(DIM,new LevelYRange(-64,319))));
+        ShipData ship = hull(1,0);
+        int x = ship.getChunkClaim().getXStart(), z = ship.getChunkClaim().getZStart();
+        Viewer viewer = new Viewer();
+        Set<IPlayer> viewers = Set.of(viewer);
+        ServerLevel level = new ServerLevel();
+        long key = ((long) z << 32) | (x & 0xffffffffL);
+        int watches = 0, unwatches = 0;
+        for (int distance : new int[]{0,1499,1501,1599,1601,8001,20000}) {
+            level.now += 20;
+            viewer.distance = distance;
+            if (retain) assert CombatHullTickets.retain(level, ship);
+            ChunkWatchTasks tasks = tracker.a(viewers, viewers, List.of(ship), List.of());
+            watches += tasks.getWatchTasks().size();
+            for (var task : tasks.getUnwatchTasks()) {
+                assert task.getShouldUnload();
+                unwatches++;
+                // VS tickChunkLoading removes its own updateChunkForced ticket. Once the unload grace
+                // passes, MixinServerLevel feeds DeleteVoxelShapeUpdate only when there is no keyed ticket.
+                if (!level.getChunkSource().expiry.containsKey(new ServerChunkCache.Owner(key,1L))) {
+                    ship.onUnloadChunk(x,z);
+                }
+            }
+            tracker.a(tasks.getWatchTasks(),tasks.getUnwatchTasks());
+            assert tracker.a(x,z,DIM).contains(viewer) == (distance <= 1600) : distance;
+            assert ship.areVoxelsFullyLoaded() == (retain || distance <= 1600) : distance;
+        }
+        assert watches == 1 && unwatches == 1;
+        assert level.emptyResets == (retain ? 7 : 0);
+        CombatHullTickets.clear(level);
+        assert level.getChunkSource().expiry.isEmpty();
+    }
+
+    static void lifecycle() {
+        ServerLevel level = new ServerLevel();
+        ShipData large = hull(10,3), second = hull(20,5);
+        int cx = large.getChunkClaim().getXStart(), cz = large.getChunkClaim().getZStart();
+        assert CombatHullTickets.retain(level,large) && CombatHullTickets.retain(level,second);
+        assert level.getChunkSource().expiry.size() == 2;
+        for (int x = 0; x < 16; x++) {
+            for (int z = 0; z < 9; z++) large.getActiveChunksSet().add(cx + x, cz + z);
+        }
+        level.now = 20;
+        assert CombatHullTickets.retain(level, large);
+        assert level.getChunkSource().expiry.size() == 145;
+        large.getActiveChunksSet().remove(cx + 15, cz + 8);
+        level.now = 24;
+        assert CombatHullTickets.retain(level,large);
+        assert level.getChunkSource().expiry.size() == 145;
+        level.now = 40;
+        assert CombatHullTickets.retain(level,large);
+        assert level.getChunkSource().expiry.size()==144;
+        large.setChunkClaimDimension("elsewhere");
+        assert !CombatHullTickets.retain(level,large);
+        assert level.getChunkSource().expiry.size()==1;
+        second.getActiveChunksSet().add(0,0);
+        assert !CombatHullTickets.retain(level,second);
+        assert level.getChunkSource().expiry.isEmpty();
+        CombatHullTickets.release(level,20);
+        CombatHullTickets.clear(level);
+        ShipData abandoned = hull(33,7);
+        assert CombatHullTickets.retain(level,abandoned);
+        level.now += 81;
+        level.getChunkSource().expiry.values().removeIf(expiry -> expiry < level.now);
+        assert level.getChunkSource().expiry.isEmpty();
+        assert CombatHullTickets.retain(level,abandoned);
+        level.serverThread=false;
+        try {
+            CombatHullTickets.release(level,33);
+            throw new AssertionError("accepted off-thread release");
+        } catch (IllegalStateException expected) {
+            level.serverThread=true;
+        }
+        CombatHullTickets.clear(level);
+        assert level.getChunkSource().expiry.isEmpty();
+    }
+
+    public static void main(String[] args) {
+        range(false);
+        range(true);
+        lifecycle();
+        System.out.println("PASS real VS 2.3.0-beta.10 tracker + ShipData; Forge ticket store simulated");
+        System.out.println("1601/8001/20000m: client untracked in both runs; voxels incomplete without lease, complete with lease");
+        System.out.println("PASS 144-column hull, topology change, overlapping lifetime, dimension change, malformed world key, timeout, server-thread guard, clear");
+    }
+}

@@ -411,7 +411,13 @@ public final class BomberRaidOps {
 			double nearNow = formationNear(sl, raid);
 			int spawned = spawnedCount(raid);
 			boolean young = raid.liveTick > 0L && now - raid.liveTick < GRACE * 4L;
-			if (spawned > 0 && !young && nearNow > DESPAWN_RANGE) {
+			boolean retained = false;
+			for (BomberRaidPlane plane : raid.planes) {
+				if (plane == null || !plane.alive || plane.shipId <= 0) continue;
+				if (now % 20 == 0) com.yourname.radaraddon.ai.distant.CombatRetention.refresh(sl, plane.shipId);
+				retained |= com.yourname.radaraddon.ai.distant.CombatRetention.active(sl, plane.shipId);
+			}
+			if (spawned > 0 && !young && !retained && nearNow > DESPAWN_RANGE) {
 				endRaid(sl, data, false, "far");
 				return;
 			}

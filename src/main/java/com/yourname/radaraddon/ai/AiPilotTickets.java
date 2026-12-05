@@ -44,7 +44,8 @@ public final class AiPilotTickets {
         // A campaign shell intentionally releases its physics/follow tickets. Requiring a follow ticket
         // here gave its fake pilot the entire view-distance square back, defeating the shell's purpose.
         // The campaign lookup is dimension-scoped; physical hulls still require the original ownership/lease gate.
-        if (!AiFarKeep.holdsChunksFor(sl, id)
+        if (!com.yourname.radaraddon.ai.distant.CombatRetention.participant(sl, id)
+                && !AiFarKeep.holdsChunksFor(sl, id)
                 && !com.yourname.radaraddon.campaign.CampaignShell.isShell(sl, id)) return false;
         count();
         return true;

@@ -172,6 +172,16 @@ public final class CampaignGroundTanks {
 		return u != null && u.kind == CampaignKind.T72 && (enabled(d) || CampaignSiegeTanks.siege(u) || CampaignContestGround.contest(u));   // CZ-G: so is a stronghold's counterattack tank
 	}
 
+    /** Ground hulls are our own GV builds and have no TAOV campaign slug. The live pilot must still own this exact id. */
+    static boolean combatParticipant(CampaignSavedData d, CampaignUnit u) {
+        CampaignGroundTank rt = TANKS.get(u.id);
+        if (rt == null || rt.shipId != u.shipId || rt.tac == null || !owns(d, u)) return false;
+        if (CampaignSiegeTanks.siege(u)) return !CampaignSiegeTanks.standDown(u);
+        if (CampaignContestGround.contest(u)) return !CampaignContestGround.standDown(d, u);
+        CampaignNode node = d.nodes.get(u.battleNode);
+        return rt.tac.fighting() || node != null && !node.disabled && node.battleStart >= 0;
+    }
+
 	/** The zone whose road net a tank marches on: a town defender's town zone, a counterattack tank's site zone (CZ-G), else its node's. */
 	private static int zoneOf(CampaignSavedData d, CampaignUnit u) {
 		if (CampaignSiegeTanks.siege(u)) return CampaignSiegeTanks.roadZone(u);
@@ -1143,7 +1153,11 @@ public final class CampaignGroundTanks {
 	private static boolean virtualizePlatoon(ServerLevel l, CampaignSavedData d, CampaignGroundPlatoon p) {
 		for (CampaignGroundTank rt : p.members) {
 			CampaignUnit u = d.units.get(rt.unit);
-			Object ship = u == null || u.shipId == 0 ? null : VsPhysics.shipById(l, u.shipId);
+			if (u != null && com.yourname.radaraddon.ai.distant.CombatRetention.refresh(l, u.shipId)) {
+                p.why = "编队参战：保留物理实体";
+                return false;
+            }
+            Object ship = u == null || u.shipId == 0 ? null : VsPhysics.shipById(l, u.shipId);
 			if (ship != null && !GroundCampLedger.mayVirtualize(com.yourname.radaraddon.blueprint.BlueprintIO.hasPlayerOnShip(l, ship))) {
 				p.why = "有玩家在车上：不回虚拟";
 				return false;

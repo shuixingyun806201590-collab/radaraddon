@@ -1,5 +1,6 @@
 package com.yourname.radaraddon.campaign;
 
+import com.yourname.radaraddon.ai.distant.CombatRetention;
 import com.yourname.radaraddon.vs2.KinematicShipVelocity;
 import com.yourname.radaraddon.vs2.VS2ShipOps;
 import com.yourname.radaraddon.vs2.VsPhysics;
@@ -96,7 +97,7 @@ public final class CampaignShell {
 
     /** A freshly bound or a cooled-down physics unit that should fly as a shell. */
     static boolean wants(ServerLevel l, CampaignSavedData d, CampaignUnit u) {
-        return !u.shell && kind(u.kind) && room(d) && CampaignRuntime.near(l, u.pos) > d.config.get("shell_near");
+        return !u.shell && !CombatRetention.active(l, u.shipId) && kind(u.kind) && room(d) && CampaignRuntime.near(l, u.pos) > d.config.get("shell_near");
     }
 
     public static boolean isShell(ServerLevel l, long shipId) {
@@ -135,7 +136,7 @@ public final class CampaignShell {
         if (VsPhysics.knownElsewhere(l, ship)) return; // DIM-1: a hull in another dimension is not flown; schedule() lets it go (CampaignBodies.exiles)
         double near = d.config.get("shell_near");
         boolean slot = CampaignShell.physics(d) < d.config.get("live_limit");
-        if (!on(d) || CampaignRuntime.near(l, u.pos) <= near && slot) { release(l, d, u, ship); return; }
+        if (!on(d) || CombatRetention.active(l, u.shipId) || CampaignRuntime.near(l, u.pos) <= near && slot) { release(l, d, u, ship); return; }
         if (!VsPhysics.isStaticHeld(u.shipId)) VsPhysics.setStatic(ship, true); // after a restart the hold set is empty
         long id = u.shipId;
         CampaignRuntime.move(l, d, u);

@@ -4,7 +4,7 @@ Checks (source contracts; the chunk map itself is vanilla and the switch is the 
 1. MixinChunkMapSkipAiPilot is registered, injects at RETURN of ChunkMap.skipPlayer under the dev name and the SRG name,
    and only turns a false answer into true when AiPilotTickets.skip agrees (never makes a skipped player count).
 2. The SRG name matches the 1.20.1 mappings in the gradle cache (client_mappings + obf_to_srg), when they are there.
-3. AiPilotTickets: only the TAOV AiBoundFakePlayer class, only with a live level, only when AiFarKeep.holdsChunksFor;
+3. AiPilotTickets: only the TAOV AiBoundFakePlayer class, only with a live level, only when a participating hull, a held follow ticket or a campaign shell owns the pilot;
    off switch; a reflection failure turns the feature off (pilots load chunks as before) instead of guessing.
 4. AiFarKeep.holdsChunksFor needs all of: ownership noted within CLAIM_TICKS, our follow ticket held, same dimension.
    Ownership is noted only after the campaign / owned() test in keepFromManager, and in touch() for ours / campaign hulls.
@@ -57,7 +57,10 @@ else:
 
 check('"com.verr1.taov.unstable.blocks.AiBoundFakePlayer"' in tick and "if (c != known) return false;" in tick, "only TAOV's AiBoundFakePlayer")
 check("VS2ReflectionHelper.isLiveMinecraftLevel(sl)" in tick, "FakeLevel guard")
-check("AiFarKeep.holdsChunksFor(sl, id)" in tick, "only hulls whose chunks we hold")
+check(re.search(r"if \(!com\.yourname\.radaraddon\.ai\.distant\.CombatRetention\.participant\(sl, id\)\s*"
+                r"&& !AiFarKeep\.holdsChunksFor\(sl, id\)\s*"
+                r"&& !com\.yourname\.radaraddon\.campaign\.CampaignShell\.isShell\(sl, id\)\) return false;", tick),
+      "fake pilot requires same-world combat membership, a held follow ticket, or a campaign shell")
 check('System.getProperty("radaraddon.aiPilotTickets")' in tick and '"true".equalsIgnoreCase' in tick, "off switch -Dradaraddon.aiPilotTickets=true")
 check("broken = true;" in tick and "if (!ENABLED || broken" in tick, "reflection failure turns the feature off")
 check(not re.search(r"->|::", re.sub(r"/\*.*?\*/|//[^\n]*", "", tick, flags=re.S)), "AiPilotTickets: no lambdas (chunk path)")

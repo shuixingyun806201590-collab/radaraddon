@@ -54,6 +54,45 @@ public final class ChunkFreeWeapons {
         return serverReady && representation != null && representation.getType().is(TAG);
     }
 
+    /** Capture the existing server-side launcher id at birth, including rack tags written just after the join event. */
+    public static boolean combatRound(ServerLevel level, Entity entity) {
+        if (!supportsLogicalFlight(entity) || entity.level() != level) return false;
+        var tag = entity.getPersistentData();
+        if (tag.contains("radaraddonCombatFlight")) {
+            String origin = tag.getString("radaraddonCombatFlight");
+            if (origin.equals(level.dimension().location().toString())) return true;
+            if (!origin.isEmpty()) tag.putString("radaraddonCombatFlight", "");
+            return false;
+        }
+        if (entity.tickCount > 1 || !com.yourname.radaraddon.ai.distant.CombatRetention.active(level,
+                com.yourname.radaraddon.BreadMissileVsSafety.launchShipId(entity))) return false;
+        tag.putString("radaraddonCombatFlight", level.dimension().location().toString());
+        return true;
+    }
+
+    /** The native tick still performs its own hit callbacks. Never assume a cold saved column is empty. */
+    public static boolean combatFlightWithoutTicket(ServerLevel level, Entity entity) {
+        if (!active(entity) || !combatRound(level, entity)) return false;
+        Vec3 pos = entity.position(), delta = entity.getDeltaMovement();
+        if (!Double.isFinite(pos.lengthSqr()) || !Double.isFinite(delta.lengthSqr())
+                || com.yourname.radaraddon.vs2.VS2ShipOps.looksLikeShipyardCoord(pos)) return false;
+        // Cover two native steps and allow a turn in any direction before the next pulse.
+        double margin = 2 * delta.length() + Math.max(entity.getBbHeight(), entity.getBbWidth()) + 2;
+        if (margin > 128) return false;
+        int minX = net.minecraft.util.Mth.floor(pos.x - margin) >> 4;
+        int maxX = net.minecraft.util.Mth.floor(pos.x + margin) >> 4;
+        int minZ = net.minecraft.util.Mth.floor(pos.z - margin) >> 4;
+        int maxZ = net.minecraft.util.Mth.floor(pos.z + margin) >> 4;
+        if ((maxX - minX + 1) * (maxZ - minZ + 1) > 64) return false;
+        boolean aboveTerrain = pos.y - margin >= level.getMaxBuildHeight();
+        for (int x = minX; x <= maxX; x++) for (int z = minZ; z <= maxZ; z++) {
+            if (level.getChunkSource().getChunkNow(x, z) != null
+                    && level.areEntitiesLoaded(net.minecraft.world.level.ChunkPos.asLong(x, z))) continue;
+            if (!aboveTerrain || !ChunkDemand.ungeneratedForFlight(level, x, z)) return false;
+        }
+        return true;
+    }
+
     public static boolean active(Entity entity) {
         return entity instanceof ChunkFreeAccess a && a.radaraddon$isChunkFree();
     }
@@ -121,6 +160,8 @@ public final class ChunkFreeWeapons {
         access.radaraddon$setChunkFreeTicketless(false);
         boolean live = level.isClientSide || level instanceof ServerLevel sl && VS2ReflectionHelper.isLiveMinecraftLevel(sl);
         if (!live || !own(e.getType())) return;
+        // Validate the source dimension even for an entity whose original HSE policy is already ticketless.
+        if (level instanceof ServerLevel sl && e.getPersistentData().contains("radaraddonCombatFlight")) combatRound(sl, e);
         boolean tagged = e.getType().is(TAG);
         if (e instanceof Projectile && !tagged && !e.getType().is(EXEMPT)) warnMissing(e.getType());
         if (!tagged || e.getPersistentData().getBoolean("radaraddonLogicalMunition")) return;

@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.ai;
 
 import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.ai.distant.CombatRetention;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.TicketType;
@@ -142,6 +143,16 @@ public final class AiFarKeep {
 			boolean campaign = lvl instanceof ServerLevel csl && com.yourname.radaraddon.campaign.CampaignBodies.member(csl, id);
 			// SP-1 (user 10-26 "你不删我的怪我也不删你的怪"): only our own hulls get the long expire range and no-player reset. The name match
 			// that used to cover every TAOV aircraft made TAOV's wild AI immortal: they piled up to its 12-AI cap and natural spawning stopped.
+			// TAOV 0.7.2 uses hasPlayersAround() for OUT_OF_RANGE only. A real hull lease
+			// stands in for that distance predicate, never for mass, lifetime, or player recipients.
+			if (lvl instanceof ServerLevel match && CombatRetention.participant(match, id)) {
+				if (!CombatRetention.active(match, id)) return false;
+				noteOurs(match, id);
+				note(id, "combat");
+				Vec3 pos = worldOf(be, match, id);
+				if (pos != null) pulse(match, id, pos.x, pos.y, pos.z);
+				return true;
+			}
 			if (!campaign && !owned(id, team, lvl)) {
 				note(id, lvl == null ? "no_level" : "not_ours");
 				return false;
@@ -192,6 +203,22 @@ public final class AiFarKeep {
 		}
 	}
 
+	/** End only this hull's logical custody. Shared world ticket keys drain on their own 60/80 tick TTL. */
+	public static void forgetCombatState(ServerLevel level, long id) {
+		Integer dimension = DIM.get(id);
+		if (dimension != null && dimension != System.identityHashCode(level.dimension())) return;
+		DIM.remove(id);
+		CLAIMED.remove(id);
+		OURS.remove(id);
+		TICKETS.remove(id);
+		LEADS.remove(id);
+		LAST.remove(id);
+		VEL.remove(id);
+		HELD.remove(id);
+		TERRAIN_AT.remove(id);
+		KEEP_NOTE.remove(id);
+	}
+
 	/** A hull one of our own systems flies (tactical / ground-attack / helicopter AI, bench): keeps it from TAOV's expiry. */
 	public static void touch(ServerLevel sl, Object ship, long myId, net.minecraft.core.BlockPos brainPos) {
 		touch(sl, ship, myId, brainPos, true);
@@ -214,7 +241,7 @@ public final class AiFarKeep {
 			CLAIMED.put(myId, sl.getGameTime());
 		}
 		if (ours || com.yourname.radaraddon.campaign.CampaignBodies.member(sl, myId)) {
-			bumpManagers(ship);
+			if (!CombatRetention.participant(sl, myId)) bumpManagers(ship);
 			noteOurs(sl, myId);
 		}
 	}
@@ -240,7 +267,6 @@ public final class AiFarKeep {
 	static boolean owned(long id, String team, Object lvl) {
 		if (team != null && (team.equals(com.yourname.radaraddon.strike.BomberRaidOps.TEAM)
 				|| team.equals(com.yourname.radaraddon.strike.StrikeInterceptOps.TEAM) || team.startsWith("bench_"))) return true;
-		if (com.yourname.radaraddon.arena.ArenaTeamRegistry.sideOfShipRaw(id) != com.yourname.radaraddon.arena.ArenaSide.NONE) return true;
 		Long at = CLAIMED.get(id);
 		return at != null && lvl instanceof ServerLevel sl && sl.getGameTime() - at <= CLAIM_TICKS;
 	}
@@ -436,7 +462,7 @@ public final class AiFarKeep {
 	 */
 	public static void keepCampaign(ServerLevel sl, Object ship, long id) {
 		if (sl == null || ship == null || id <= 0L) return;
-		bumpManagers(ship);
+		if (!CombatRetention.participant(sl, id)) bumpManagers(ship);
 		noteOurs(sl, id); // the hook's own verdict (KEEP_NOTE) is left alone: the pool log line wants that one
 	}
 

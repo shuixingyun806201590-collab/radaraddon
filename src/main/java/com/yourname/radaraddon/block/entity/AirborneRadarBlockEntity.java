@@ -6,6 +6,8 @@ import com.yourname.radaraddon.ew.EwRwrOut;
 import com.yourname.radaraddon.ew.EwRwrSampler;
 import com.yourname.radaraddon.ScanExposureRegistry;
 import com.yourname.radaraddon.combat.CombatRangeConfig;
+import com.yourname.radaraddon.ai.distant.CombatCadence;
+import com.yourname.radaraddon.ai.distant.CombatRetention;
 import com.yourname.radaraddon.combat.IncomingMunitionFilter;
 import com.yourname.radaraddon.combat.RwrScan;
 import com.yourname.radaraddon.LaserPodRackScan;
@@ -471,7 +473,7 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
             e.trackFile.clear();
             e.scanCue.reset();
             if (e.tickCounter % 5 == 0) e.tickEoLock(sl);
-            if (e.tickCounter % 20 == 0) e.maybeSyncToClients(sl, e.tickCounter % 40 == 0);
+            if (e.tickCounter % 20 == 0) e.periodicPicture(sl, ScanContext.ownShipId(sl, pos), 20);
             if (e.tickCounter % 20 == 0) e.cleanupHeadTrack(sl);
             return;
         }
@@ -511,7 +513,7 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
         if (e.tickCounter % 5 == 0) e.tickEoLock(sl);
         // ????+ ??????20tick / ?? 10tick??????????????40tick??
         int syncEvery = e.lockedShipIds.isEmpty() && !e.aesaBound ? 20 : 10;
-        if (e.tickCounter % syncEvery == 0) e.maybeSyncToClients(sl, e.tickCounter % 40 == 0);
+        if (e.tickCounter % syncEvery == 0) e.periodicPicture(sl, sid, syncEvery);
         if (e.tickCounter % 20 == 0) e.cleanupHeadTrack(sl);
     }
 
@@ -979,27 +981,26 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
             boolean friendly = IncomingMunitionFilter.ignoreForWarnAndAps(level, myShipId, radarPos, ent);
             long aim = ent.getPersistentData().getLong("target_ship");
             if (aim == 0L) aim = ent.getPersistentData().getLong("ai_target_ship");
+            Vec3 aimPos = reportedAim(myShipId, radarPos, ent, aim);
+            long shownTarget = aimPos == null ? 0L : aim;
             boolean active = seekerActive(level, ent, aim);
-            Vec3 aimPos = resolveAim(level, ent, aim);
             missileTracks.add(new AirborneMissileTrack(
-                    ent.getUUID(), ent.position(), ent.getDeltaMovement(), dist, friendly, aim, active, aimPos));
+                    ent.getUUID(), ent.position(), ent.getDeltaMovement(), dist, friendly, shownTarget, active, aimPos));
         }
     }
 
-    /** 还有目标船或坐标锁才算在指引。脱锁清掉 target_ship 之后返回 null。 */
-    private static Vec3 resolveAim(ServerLevel level, Entity ent, long aim) {
-        if (aim != 0L && level != null) {
-            var ship = VsShipCache.get(level, aim);
-            if (ship.isPresent() && ship.get().pos() != null) {
-                return ship.get().predictedPos(level.getGameTime());
+    /** The operator can see only a reported track, their own hull, or their own round's designated point. */
+    private Vec3 reportedAim(long own, Vec3 ownPos, Entity round, long target) {
+        if (target != 0L) {
+            if (target == own) return ownPos;
+            for (AirborneRadarTarget contact : searchResults) {
+                if (contact != null && contact.shipId() == target) return contact.pos();
             }
-            var vir = VirtualTargetRegistry.get(level, aim);
-            if (vir.isPresent()) return vir.get().worldPos();
-            var ghost = com.yourname.radaraddon.carrier.GhostAircraftRegistry.get(level, aim);
-            if (ghost.isPresent()) return ghost.get().pos();
+            return null;
         }
-        CompoundTag tag = ent.getPersistentData();
-        if (aim == 0L && tag.contains("target_x")) {
+        CompoundTag tag = round.getPersistentData();
+        if (own != 0L && com.yourname.radaraddon.BreadMissileVsSafety.launchShipId(round) == own
+                && tag.contains("target_x") && tag.contains("target_y") && tag.contains("target_z")) {
             return new Vec3(tag.getDouble("target_x"), tag.getDouble("target_y"), tag.getDouble("target_z"));
         }
         return null;
@@ -1692,6 +1693,12 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
                         sp.addEffect(new MobEffectInstance(effect, 100, 1, false, false, false)));
             });
         }
+    }
+
+    private void periodicPicture(ServerLevel level, long shipId, int normalInterval) {
+        boolean urgent = isLocked || missileThreatActive || !lockedShipIds.isEmpty();
+        int interval = CombatCadence.pictureInterval(CombatRetention.cadenceBand(level, shipId), urgent, normalInterval);
+        if (tickCounter % interval == 0) maybeSyncToClients(level, tickCounter % 40 == 0);
     }
 
     private void maybeSyncToClients(ServerLevel level, boolean forceHeartbeat) {
