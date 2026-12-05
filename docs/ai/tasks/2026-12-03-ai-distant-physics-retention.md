@@ -1,8 +1,10 @@
 # 20km VS载具 / AI 对抗：实体保活与地形加载分离
 
+GitHub 接手入口：仓库 https://github.com/shuixingyun806201590-collab/radaraddon ，分支 `fix/ai-runtime-perf-20261203`。先读取该分支仓库根目录的 `AGENTS.md`、`AGENTS_HANDOFF.md` 及本任务卡；另建自己的工作分支。下文历史本地路径仅用于原台架定位，不是接手前提；已提交的证据使用仓库内 `docs/ai/evidence/`，未上传的原始 JFR/游戏环境由原会话保管，缺失时明确标注，不能假称已读取。
+
 - 状态：planned；owner：由用户转交的会话认领；构建/实机负责人：原AI性能会话，勿并行开游戏；reviewer：非实现者，待定。
 - 基线：fix/ai-runtime-perf-20261203 @ a9a5d912b；来源D:/CodexBuilds/radar-ai-perf-1203；另建隔离worktree，禁止修改原验收树。后续ffb6ff6d6只增加测试诊断/交接。
-- 主卡：2026-12-03-ai-runtime-perf-four.md。先读D:/5/AGENTS.md和AGENTS_HANDOFF.md。用户12-03明确追加：要支持VS实体/AI在20km内进行对局对抗；不能再按8km/10km完成标准交付。
+- 主卡：2026-12-03-ai-runtime-perf-four.md。先读仓库根目录AGENTS.md和AGENTS_HANDOFF.md。用户12-03明确追加：要支持VS实体/AI在20km内进行对局对抗；不能再按8km/10km完成标准交付。
 
 ## 固定目标与边界
 - 按玩家/对局中心20km范围内可持续参与对抗设计（当前工作假设；若用户随后改变几何定义，记录变化）。AI常态2–4、极端8，主速度200–400m/s；1000m/s可高速脱离。

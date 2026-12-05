@@ -1,5 +1,7 @@
 # TAOV 单次刷机尖峰：分阶段准备方案（供另一会话接手）
 
+GitHub 接手入口：仓库 https://github.com/shuixingyun806201590-collab/radaraddon ，分支 `fix/ai-runtime-perf-20261203`。先读取该分支仓库根目录的 `AGENTS.md`、`AGENTS_HANDOFF.md` 及本任务卡；另建自己的工作分支。下文历史本地路径仅用于原台架定位，不是接手前提；已提交的证据使用仓库内 `docs/ai/evidence/`，未上传的原始 JFR/游戏环境由原会话保管，缺失时明确标注，不能假称已读取。
+
 - 状态：planned；owner：由用户转交的会话认领；构建负责人：原 AI 性能会话，本阶段不打包；reviewer：非方案作者，待指派。
 - 源码：fix/ai-runtime-perf-20261203 @ 1a8ecd4da；目录 D:/CodexBuilds/radar-ai-perf-1203；另建自己的隔离 worktree，禁止改原工作树。
 - 主卡：2026-12-03-ai-runtime-perf-four.md；经验：工作经验/lessons/taov-spawn-structure-waits.md。

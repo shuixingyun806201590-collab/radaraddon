@@ -1,9 +1,11 @@
 # AI 运行性能：四项修复与实机验收
 
+GitHub： https://github.com/shuixingyun806201590-collab/radaraddon ，分支 `fix/ai-runtime-perf-20261203`。接手先读仓库根 AGENTS.md、AGENTS_HANDOFF.md 和本卡，另建分支；历史本地路径非前提。证据见 docs/ai/evidence/；未上传原始JFR由原会话保管。
+
 - 状态：runtime-pending。owner/构建负责人：本 AI 性能会话；独立 reviewer 由用户转交的其他会话认领，尚未签审。
-- 工作树：D:/CodexBuilds/radar-ai-perf-1203；分支 fix/ai-runtime-perf-20261203；原始基线 cf9c5b88b。
+- 分支 fix/ai-runtime-perf-20261203；原始基线 cf9c5b88b。
 - 当前生产修复提交 a9a5d912b；测试探针另含 f0493b231（只修测试 Mixin 可见性）。工具/文档后续提交不要求重构建游戏。
-- 当前封存候选 a9a5d912be7e，dirty=false；SHA256 5f643b93dc9c623f71e452f5b1f7c128a5641f1fd8fec5f11cd1aa9e352f8d62；reobfJar/sealCores通过3m40s。仅安装至隔离台架，正式游戏未部署、未推送。
+- 当前封存候选 a9a5d912be7e，dirty=false；SHA256 5f643b93dc9c623f71e452f5b1f7c128a5641f1fd8fec5f11cd1aa9e352f8d62；reobfJar/sealCores通过3m40s。仅安装至隔离台架，正式游戏未部署；源码/任务卡本轮按用户要求推送GitHub。
 - 完整历史、检查详情、失败试法：[历史证据](archive/2026-12/2026-12-03-ai-runtime-perf-history.md)。继续工作只读本卡与相关新增证据，不重读整段历史。
 
 ## 用户要求与验收边界
@@ -21,7 +23,7 @@
 
 附加实测修复：
 - eb43c35eb离屏喷口/襟翼裁剪：当前projection×model-view×VS部件pose，包围体覆盖尾焰/动态襟翼，边界保留、未知/虚拟世界/阴影回退。
-- a9a5d912b：JFR发现VS Addition船体tickChunk生物群系世界坐标查询同步等块。AiShipBiomeReads限定我方已认领AI船体tickChunk，未FULL的BIOMES/create=false返回null交原版生成器；required/普通块/结构不受影响，scope以finally恢复。新增两处Mixin已实机接入，记录936次回退；持续飞行整体验收尚未通过。
+- a9a5d912b：JFR发现VS Addition船体tickChunk生物群系世界坐标查询同步等块。AiShipBiomeReads限定我方已认领AI船体tickChunk，未FULL的BIOMES/create=false返回null交原版生成器；required/普通块/结构不受影响，scope以finally恢复。新增两处Mixin已实机接入；受控飞行轮记录7513次回退，完整自主空战仍待验。
 
 ## 已通过检查：无新改动不再重复
 - 假玩家12+原14；地形19及36000查询一致；结构115及预算/未知变异；高速租约25、AiFarKeep29；旧反例均已复现。

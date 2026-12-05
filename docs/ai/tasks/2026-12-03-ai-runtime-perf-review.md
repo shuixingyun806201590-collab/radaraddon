@@ -1,9 +1,11 @@
 # AI 性能修复独立审查（供另一会话接手）
 
+GitHub 接手入口：仓库 https://github.com/shuixingyun806201590-collab/radaraddon ，分支 `fix/ai-runtime-perf-20261203`。先读取该分支仓库根目录的 `AGENTS.md`、`AGENTS_HANDOFF.md` 及本任务卡；另建自己的工作分支。下文历史本地路径仅用于原台架定位，不是接手前提；已提交的证据使用仓库内 `docs/ai/evidence/`，未上传的原始 JFR/游戏环境由原会话保管，缺失时明确标注，不能假称已读取。
+
 - 状态：planned；owner/reviewer：由用户转交的独立会话认领；构建负责人：原 AI 性能会话，审查方不重复打包。
 - 源码：fix/ai-runtime-perf-20261203 @ a9a5d912b；目录 D:/CodexBuilds/radar-ai-perf-1203；比较基线 cf9c5b88b。
-- 主卡：2026-12-03-ai-runtime-perf-four.md。先读 D:/5/AGENTS.md、AGENTS_HANDOFF.md 和本卡；不加载全部历史。
-- 原会话继续天气结束后的合并打包、15GB裁剪对照与 flight-check。此任务不启动 Minecraft，不占实测环境，不替换任何正式 jar。
+- 主卡：2026-12-03-ai-runtime-perf-four.md。先读仓库根目录 AGENTS.md、AGENTS_HANDOFF.md 和本卡；不加载全部历史。
+- 原会话负责最终整合与实机；受控flight-check已通过，15GB性能对照和完整战役仍待验。此任务不启动 Minecraft，不占实测环境，不替换任何正式 jar。
 
 ## 本轮目标
 独立审查实际代码差异及已有证据，优先找会导致误剔除、误删船、失去所有权、同步加载回归或假通过的缺陷。实现者不能自行签审查通过，因此本项确有独立价值。
