@@ -1,0 +1,1560 @@
+{
+  "source": "8ce9a4fd0cf2",
+  "files": [
+    {
+      "archive": "A1/session.txt",
+      "rawSha256": "61477df6465db046fda0c0dcc3de20a7d8444b94ece2e97be4316851baabe51f",
+      "sha256": "61477df6465db046fda0c0dcc3de20a7d8444b94ece2e97be4316851baabe51f",
+      "gzip": false,
+      "bytes": 281
+    },
+    {
+      "archive": "A1/settings.json",
+      "rawSha256": "108431f1d667872ad1328f5db94a871206e849f430d555bda2cac055f01f381d",
+      "sha256": "108431f1d667872ad1328f5db94a871206e849f430d555bda2cac055f01f381d",
+      "gzip": false,
+      "bytes": 2332
+    },
+    {
+      "archive": "A1/input-check.json",
+      "rawSha256": "de56138f955fa07589a8f12f7cae9c638ddbb542abe096d23e642bb4e0f2b0d7",
+      "sha256": "de56138f955fa07589a8f12f7cae9c638ddbb542abe096d23e642bb4e0f2b0d7",
+      "gzip": false,
+      "bytes": 244
+    },
+    {
+      "archive": "A1/jvm.txt",
+      "rawSha256": "1193b0e89acebe52372dac056982e7849ad1ff835cecc12298ba80a143853a20",
+      "sha256": "1193b0e89acebe52372dac056982e7849ad1ff835cecc12298ba80a143853a20",
+      "gzip": false,
+      "bytes": 2333
+    },
+    {
+      "archive": "A1/mods.txt",
+      "rawSha256": "ea32d192437da88c924b1d52c6a3fdae248f837e0d10c4d495655428059ece55",
+      "sha256": "ea32d192437da88c924b1d52c6a3fdae248f837e0d10c4d495655428059ece55",
+      "gzip": false,
+      "bytes": 4975
+    },
+    {
+      "archive": "A1/process-exit.json",
+      "rawSha256": "49906b13990e7fae0c22c724a444855961c5a2a836e84e8a0e364e4580214b72",
+      "sha256": "49906b13990e7fae0c22c724a444855961c5a2a836e84e8a0e364e4580214b72",
+      "gzip": false,
+      "bytes": 49
+    },
+    {
+      "archive": "A1/cleanup-receipt.json",
+      "rawSha256": "f3829fd058d5e8deb427b649626ac429da31faeef24bb04a1c0a5efbfb05b796",
+      "sha256": "f3829fd058d5e8deb427b649626ac429da31faeef24bb04a1c0a5efbfb05b796",
+      "gzip": false,
+      "bytes": 238
+    },
+    {
+      "archive": "A1/exit-threads.txt.gz",
+      "rawSha256": "270ef00d9accc65473d847fc6ef296a0ab0a4c6014b0884f63a334568ff7004e",
+      "sha256": "c506bfdd6eddf44c2083e7afede92463383647c461b4c13e1384c05567b0cd7c",
+      "gzip": true,
+      "bytes": 16146
+    },
+    {
+      "archive": "A1/frames.csv.gz",
+      "rawSha256": "f19dbb9c677b7435d64da7ef016a88423b43577e1596fe28aa44f67d54889c8f",
+      "sha256": "065e98f7cc6400c33fc08dacf25ddf0d5d0e1905ba05369b98953fe1ceca5489",
+      "gzip": true,
+      "bytes": 246052
+    },
+    {
+      "archive": "A1/ticks.csv.gz",
+      "rawSha256": "a0b2409f7a9e693d343ac1171269914fd13460c3b58764b2aab9444e2e6440ab",
+      "sha256": "62973db2f14cbde30613e5eb3160d9ad5a37a2150b354b25cb0b14091a30283f",
+      "gzip": true,
+      "bytes": 175891
+    },
+    {
+      "archive": "A1/whole-frame.csv.gz",
+      "rawSha256": "59524a7b4aad2b351b1cf27bb3b9101646d7f1f74000103ebf15079366090b8d",
+      "sha256": "4b9e86b4c6d353cfb4246abd8826d954341320bf47bfdff0ba4a357d3f236ff6",
+      "gzip": true,
+      "bytes": 4651917
+    },
+    {
+      "archive": "A1/whole-scopes.csv.gz",
+      "rawSha256": "2e54864336f033d119d1042a24e486d345962c01b23db47f0ba9c215014848b3",
+      "sha256": "dc8abf1e88822d6d1692bcdb3f5240d2ad0731ece90886ff5641658806d0e54e",
+      "gzip": true,
+      "bytes": 1026546
+    },
+    {
+      "archive": "A1/whole-frame.jfr.gz",
+      "rawSha256": "72d0d2962a1853930ba13d4fbab0539a8008a62b1a39e2062f2d8e328d0112b4",
+      "sha256": "593550ab7a9af74e86787421bf1da04423a5662645b6bec241eeb8dc50b62941",
+      "gzip": true,
+      "bytes": 6368049
+    },
+    {
+      "archive": "A1/whole-summary.txt",
+      "rawSha256": "136c4a49b7a2f00dcb66b68505ffcbfadcb63aea33855e0917376c3fe2546631",
+      "sha256": "136c4a49b7a2f00dcb66b68505ffcbfadcb63aea33855e0917376c3fe2546631",
+      "gzip": false,
+      "bytes": 1430
+    },
+    {
+      "archive": "A1/whole-stacks.txt",
+      "rawSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "gzip": false,
+      "bytes": 0
+    },
+    {
+      "archive": "A1/chunk-client.csv.gz",
+      "rawSha256": "68f08ce54687bb342830b2f916069bb6b53c13f460b7e560abd0253e718dfb26",
+      "sha256": "3920d8f6234e0275c6c63edf204790d23768871c1660de2fed969131025899ef",
+      "gzip": true,
+      "bytes": 40803
+    },
+    {
+      "archive": "A1/chunk-server.csv.gz",
+      "rawSha256": "2e4a0a16be10ea2918ea87b9af56fd8c42c86d9260feabc58ac315b68183959b",
+      "sha256": "0d21fe56e0887dbc592c1daaa5cb0c2219289e52049209d00358d3867de0f25e",
+      "gzip": true,
+      "bytes": 6485
+    },
+    {
+      "archive": "A1/dh-waits.tsv",
+      "rawSha256": "1e06cf66e1922a3634cab0b2f35335f91acc1e9c152344d6ad2379146fe948d2",
+      "sha256": "1e06cf66e1922a3634cab0b2f35335f91acc1e9c152344d6ad2379146fe948d2",
+      "gzip": false,
+      "bytes": 44
+    },
+    {
+      "archive": "A1/dh-jfr.tsv.gz",
+      "rawSha256": "77b1e8e9a3ec28373a6ec7ae965949892e36f92430428aef99a7f4df6af867b1",
+      "sha256": "e69d09f2d50e1a2307c2b10e599289bc7d16cf0459ab8ef7f584d13a123a5809",
+      "gzip": true,
+      "bytes": 4357
+    },
+    {
+      "archive": "A1/slow-segments.json",
+      "rawSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "gzip": false,
+      "bytes": 2
+    },
+    {
+      "archive": "A1/console.log.gz",
+      "rawSha256": "b3f5ab4c24fb6baac16c96aac3627f5a950608712dce9914c46bcc73145ccf88",
+      "sha256": "f1374a5c2a837e2112466e0f1262855b4c9efcf971fd8e24f03e34e0e59ad34b",
+      "gzip": true,
+      "bytes": 82992
+    },
+    {
+      "archive": "A1/game/logs/latest.log.gz",
+      "rawSha256": "7218656d8aaff66f7670ddd6a456812a89a8ac3b4a46a22e4c41611f70785d63",
+      "sha256": "1c5ec62871865395da0bed5d19c27497b8c0beab947a26db0cc903c713ca2aab",
+      "gzip": true,
+      "bytes": 82993
+    },
+    {
+      "archive": "A1/game/bench-gc.log.gz",
+      "rawSha256": "e3aa43afaa783a8913140149b4b4dc17cb4731d5da3bd404c15852830f732d0c",
+      "sha256": "4d3250f415bd0f36d6dbbc32b8136b7a348700220c95dab1547fb60c9a4469ef",
+      "gzip": true,
+      "bytes": 17440
+    },
+    {
+      "archive": "A1/game/bench-safepoint.log.gz",
+      "rawSha256": "d6fed1a76820376e0b76090b2e0934c356b2bf9d38bada0e34f577b2af507a7d",
+      "sha256": "3d15160921a31d432f0a08a1109514bf3bc6623a7a5f21b4108595f3b1457fb6",
+      "gzip": true,
+      "bytes": 50568
+    },
+    {
+      "archive": "A1/game/config/DistantHorizons.toml.gz",
+      "rawSha256": "9a7c741c7b41e4e9ea505050cacaf392498c025629632e700dfb33b0bd985405",
+      "sha256": "0c820f4fdfa996efc1c47c9ff4ccb405b6d9ccd95cae9440765ea0180d4ca354",
+      "gzip": true,
+      "bytes": 12461
+    },
+    {
+      "archive": "A1/game/options.txt",
+      "rawSha256": "23bfe569cba6fd88cfb491436c616f36603e757133fac3162c9651ceb7822aff",
+      "sha256": "23bfe569cba6fd88cfb491436c616f36603e757133fac3162c9651ceb7822aff",
+      "gzip": false,
+      "bytes": 16005
+    },
+    {
+      "archive": "A1/game/config/immediatelyfast.json",
+      "rawSha256": "a9192ef0a7d0ba3eb05a8a7a33b1f001d55c433ee01d9c670c8f9c3fcac0640c",
+      "sha256": "a9192ef0a7d0ba3eb05a8a7a33b1f001d55c433ee01d9c670c8f9c3fcac0640c",
+      "gzip": false,
+      "bytes": 1142
+    },
+    {
+      "archive": "B1/session.txt",
+      "rawSha256": "ad9ea16f1da82c74d273d5d4fd01a5de4715d99151ded4f1ad02daa3afe6b8ea",
+      "sha256": "ad9ea16f1da82c74d273d5d4fd01a5de4715d99151ded4f1ad02daa3afe6b8ea",
+      "gzip": false,
+      "bytes": 280
+    },
+    {
+      "archive": "B1/settings.json",
+      "rawSha256": "cf7285b8d75beff651e2bc0a8a00e18cc299f1a43200ebcfec0a5b2c2eeab7ac",
+      "sha256": "cf7285b8d75beff651e2bc0a8a00e18cc299f1a43200ebcfec0a5b2c2eeab7ac",
+      "gzip": false,
+      "bytes": 2332
+    },
+    {
+      "archive": "B1/input-check.json",
+      "rawSha256": "8b12e153545b2f7123ba7e5c0865350514e1199558b5a8ddfb380032e3a0e7b5",
+      "sha256": "8b12e153545b2f7123ba7e5c0865350514e1199558b5a8ddfb380032e3a0e7b5",
+      "gzip": false,
+      "bytes": 244
+    },
+    {
+      "archive": "B1/jvm.txt",
+      "rawSha256": "c7fd3c855885166f40e64bd2554cdd854a1405e16cd214099fecaaaf3e095e82",
+      "sha256": "c7fd3c855885166f40e64bd2554cdd854a1405e16cd214099fecaaaf3e095e82",
+      "gzip": false,
+      "bytes": 2332
+    },
+    {
+      "archive": "B1/mods.txt",
+      "rawSha256": "ea32d192437da88c924b1d52c6a3fdae248f837e0d10c4d495655428059ece55",
+      "sha256": "ea32d192437da88c924b1d52c6a3fdae248f837e0d10c4d495655428059ece55",
+      "gzip": false,
+      "bytes": 4975
+    },
+    {
+      "archive": "B1/process-exit.json",
+      "rawSha256": "ea06a06306c74e35b11bdcc6167858b84918f19a39f7dcbe945db9fe230e2628",
+      "sha256": "ea06a06306c74e35b11bdcc6167858b84918f19a39f7dcbe945db9fe230e2628",
+      "gzip": false,
+      "bytes": 41
+    },
+    {
+      "archive": "B1/frames.csv.gz",
+      "rawSha256": "4d50f3092e3976ab0d679b0db5b552776394d4b140c5f059223f0946fbd67853",
+      "sha256": "23bd9ed4b96a6de59731751d2beba02271ef8521824eda548c440c6dfa75ba94",
+      "gzip": true,
+      "bytes": 244063
+    },
+    {
+      "archive": "B1/ticks.csv.gz",
+      "rawSha256": "2922111c8337618f84f11d551158f6c9c281b2c977f78eaa5c4da3770cb177a6",
+      "sha256": "d4d6d195cef927daf68b7fdb8e6d699056c2f13d7299ba764e04e21b97bd69dc",
+      "gzip": true,
+      "bytes": 170789
+    },
+    {
+      "archive": "B1/whole-frame.csv.gz",
+      "rawSha256": "435ef16e031b0425dccc303609a497f4ed716d08383691ecadb4676d60bb82ca",
+      "sha256": "87cbe6421692353343e61a9061f84ccd7bd101f4fa01c255646ef9dbcbc8eac0",
+      "gzip": true,
+      "bytes": 4628075
+    },
+    {
+      "archive": "B1/whole-scopes.csv.gz",
+      "rawSha256": "0bcfa3c27852405f90266395af90611696c1c77b146589e026f8eaca7ac0d8bf",
+      "sha256": "3412fcf769be923c13cd2d33fc76f7ffbd42ee7d92552f53ca891a08ceefc1d4",
+      "gzip": true,
+      "bytes": 1022269
+    },
+    {
+      "archive": "B1/whole-frame.jfr.gz",
+      "rawSha256": "7315567d9dacdf58c12ca13fdb8d8abf8bacc0fee64be41cd32434122eed084b",
+      "sha256": "a147d9b5ed9e729640b5dc6d7752b50c4b6e1164ab31c4c2a5ab549f9d213957",
+      "gzip": true,
+      "bytes": 6372438
+    },
+    {
+      "archive": "B1/whole-summary.txt",
+      "rawSha256": "d7e2dce6d65723cab8926aad5f255fe0de7928097c365e7fcf66fcd15457ecb9",
+      "sha256": "d7e2dce6d65723cab8926aad5f255fe0de7928097c365e7fcf66fcd15457ecb9",
+      "gzip": false,
+      "bytes": 1429
+    },
+    {
+      "archive": "B1/whole-stacks.txt",
+      "rawSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "gzip": false,
+      "bytes": 0
+    },
+    {
+      "archive": "B1/chunk-client.csv.gz",
+      "rawSha256": "ecebaca5ce2a62ae741094b6fdf8c9a1566fcbc400a96ad8da77c6a474c5f86e",
+      "sha256": "761a74d51b0f55266a8a344eb16a6839219fd6f3b6860c4906dd9588c6f1b68e",
+      "gzip": true,
+      "bytes": 40933
+    },
+    {
+      "archive": "B1/chunk-server.csv.gz",
+      "rawSha256": "57df565d3fc107b311fff9e0735b30954eba651b3045a49d2996ec8fb22a2011",
+      "sha256": "ac62408b96abf3b2a3447d9b2b08da1126d6a599c07c4b9ccbeb67d4c6b98737",
+      "gzip": true,
+      "bytes": 6352
+    },
+    {
+      "archive": "B1/dh-waits.tsv",
+      "rawSha256": "980892ff168ddf756d8b443343b8808f256fc50e976b90995f0b8d6c7e5075ce",
+      "sha256": "980892ff168ddf756d8b443343b8808f256fc50e976b90995f0b8d6c7e5075ce",
+      "gzip": false,
+      "bytes": 19677
+    },
+    {
+      "archive": "B1/dh-jfr.tsv.gz",
+      "rawSha256": "bf4159a4e9c6761c88b0b52165f94d8787b4efc456a53097e57e2af9a5a3dd5b",
+      "sha256": "df68c3a8efc7d544025126b20b6c3b0e9297263906f95e883639cae96bc27d70",
+      "gzip": true,
+      "bytes": 4434
+    },
+    {
+      "archive": "B1/slow-segments.json",
+      "rawSha256": "b62d10273237b7005112c92b2a61b888912b0c2836feb4db009f31855ec60560",
+      "sha256": "b62d10273237b7005112c92b2a61b888912b0c2836feb4db009f31855ec60560",
+      "gzip": false,
+      "bytes": 277
+    },
+    {
+      "archive": "B1/console.log.gz",
+      "rawSha256": "01ed49b7ea534b43ea5255d16ec102c86c563deb632ba4476963559366d54454",
+      "sha256": "1a1f6ddb70fa109a5d5922486069b97efb8855470f10e3b86070c5d315283a4d",
+      "gzip": true,
+      "bytes": 79310
+    },
+    {
+      "archive": "B1/game/logs/latest.log.gz",
+      "rawSha256": "1ed0dddd190fdbf0f93e053426e810a692aa59896cf9f68737f182ece5427548",
+      "sha256": "950c550335bb8838973d303c16ab07cb30e8846783a52f042bb3ad69bf63a044",
+      "gzip": true,
+      "bytes": 79447
+    },
+    {
+      "archive": "B1/game/bench-gc.log.gz",
+      "rawSha256": "a1a443cf1ce236ffc5449f63447e5db86ef10941a05098e5eadaed6bc8aba369",
+      "sha256": "78e35d48381c15018fa2b1113ee2249eef1ce71479fa4717a98bae4067f99fd9",
+      "gzip": true,
+      "bytes": 16513
+    },
+    {
+      "archive": "B1/game/bench-safepoint.log.gz",
+      "rawSha256": "46e57b6d1676ef8bfddcfd3519a356fca3b4ab66c301184709d5683e8f922db0",
+      "sha256": "991f994c72198408d9ecf5e38587b92477d30fd48ee8f5659b7f814ed401c93c",
+      "gzip": true,
+      "bytes": 47841
+    },
+    {
+      "archive": "B1/game/config/DistantHorizons.toml.gz",
+      "rawSha256": "9a7c741c7b41e4e9ea505050cacaf392498c025629632e700dfb33b0bd985405",
+      "sha256": "0c820f4fdfa996efc1c47c9ff4ccb405b6d9ccd95cae9440765ea0180d4ca354",
+      "gzip": true,
+      "bytes": 12461
+    },
+    {
+      "archive": "B1/game/options.txt",
+      "rawSha256": "23bfe569cba6fd88cfb491436c616f36603e757133fac3162c9651ceb7822aff",
+      "sha256": "23bfe569cba6fd88cfb491436c616f36603e757133fac3162c9651ceb7822aff",
+      "gzip": false,
+      "bytes": 16005
+    },
+    {
+      "archive": "B1/game/config/immediatelyfast.json",
+      "rawSha256": "a9192ef0a7d0ba3eb05a8a7a33b1f001d55c433ee01d9c670c8f9c3fcac0640c",
+      "sha256": "a9192ef0a7d0ba3eb05a8a7a33b1f001d55c433ee01d9c670c8f9c3fcac0640c",
+      "gzip": false,
+      "bytes": 1142
+    },
+    {
+      "archive": "B2/session.txt",
+      "rawSha256": "16d25227897a2fc8bcce1cf70d952cf2c8093c4f51df9928fe719e67747d5435",
+      "sha256": "16d25227897a2fc8bcce1cf70d952cf2c8093c4f51df9928fe719e67747d5435",
+      "gzip": false,
+      "bytes": 280
+    },
+    {
+      "archive": "B2/settings.json",
+      "rawSha256": "11cf98764b324c2a087a8f68fd71d7c6b043522dd327d3424b24dbfd348b7314",
+      "sha256": "11cf98764b324c2a087a8f68fd71d7c6b043522dd327d3424b24dbfd348b7314",
+      "gzip": false,
+      "bytes": 2332
+    },
+    {
+      "archive": "B2/input-check.json",
+      "rawSha256": "e02ced8d7a4f0247f10c3ce7ce58b0fb04248bbf8e0cfde65389388a71e8ea25",
+      "sha256": "e02ced8d7a4f0247f10c3ce7ce58b0fb04248bbf8e0cfde65389388a71e8ea25",
+      "gzip": false,
+      "bytes": 244
+    },
+    {
+      "archive": "B2/jvm.txt",
+      "rawSha256": "bd2c937946edb853352bb0a0b1fd757cfde1860835071408cb19fba07f32d1c4",
+      "sha256": "bd2c937946edb853352bb0a0b1fd757cfde1860835071408cb19fba07f32d1c4",
+      "gzip": false,
+      "bytes": 2332
+    },
+    {
+      "archive": "B2/mods.txt",
+      "rawSha256": "ea32d192437da88c924b1d52c6a3fdae248f837e0d10c4d495655428059ece55",
+      "sha256": "ea32d192437da88c924b1d52c6a3fdae248f837e0d10c4d495655428059ece55",
+      "gzip": false,
+      "bytes": 4975
+    },
+    {
+      "archive": "B2/process-exit.json",
+      "rawSha256": "ea06a06306c74e35b11bdcc6167858b84918f19a39f7dcbe945db9fe230e2628",
+      "sha256": "ea06a06306c74e35b11bdcc6167858b84918f19a39f7dcbe945db9fe230e2628",
+      "gzip": false,
+      "bytes": 41
+    },
+    {
+      "archive": "B2/frames.csv.gz",
+      "rawSha256": "0918ca1738625f0485ef94dd5ba90740a0f2b07cf37fd08d2560a2797021c418",
+      "sha256": "c9dd13394d6a195c1ff5c2e922c4692e1ddb45f66d901fd777b83e5e81d8fdef",
+      "gzip": true,
+      "bytes": 244542
+    },
+    {
+      "archive": "B2/ticks.csv.gz",
+      "rawSha256": "2e8ff1372728a544dc1401a38bcdd589970135fad12bbb3d991445e4de6b1ef8",
+      "sha256": "0a8800b1de72ee5ad4df93bc959a4dc9be70fb8276dab41f6b58ec3236e62d58",
+      "gzip": true,
+      "bytes": 176693
+    },
+    {
+      "archive": "B2/whole-frame.csv.gz",
+      "rawSha256": "746c847a340f348cd5bcd259db2fdc8fee8abb9c6f74c16a07ca2954efc30f38",
+      "sha256": "4ffa9edd1b66a0c0fd71e8ad4dea206d768c515716483fc8bbd14335caa689a5",
+      "gzip": true,
+      "bytes": 4640408
+    },
+    {
+      "archive": "B2/whole-scopes.csv.gz",
+      "rawSha256": "5945669a1e1d8e0c75051d41eeb21c181e4fe33d453b628768ad04aebc0bd827",
+      "sha256": "34f737fe6597344b73f1489e0717e00df0cfcf01292e53ba81cbbd35226d0e01",
+      "gzip": true,
+      "bytes": 1028294
+    },
+    {
+      "archive": "B2/whole-frame.jfr.gz",
+      "rawSha256": "ae89ffba96665c53927ea47b9206ef93446104c7171d67491fc65e48854bee4e",
+      "sha256": "ab6b5d699c84c16a58291d7f1549992849c20316b970949ad9c959b0406330c7",
+      "gzip": true,
+      "bytes": 6406615
+    },
+    {
+      "archive": "B2/whole-summary.txt",
+      "rawSha256": "57edb445b07dc2dfc9a54ae79a34a74ded917bbc196420a8be778770b317a983",
+      "sha256": "57edb445b07dc2dfc9a54ae79a34a74ded917bbc196420a8be778770b317a983",
+      "gzip": false,
+      "bytes": 1428
+    },
+    {
+      "archive": "B2/whole-stacks.txt",
+      "rawSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "gzip": false,
+      "bytes": 0
+    },
+    {
+      "archive": "B2/chunk-client.csv.gz",
+      "rawSha256": "9927794736f32767d7b152246b834a46722b04a4346b6e8ed2da90a58cb7dc80",
+      "sha256": "c574b274fd25f1ca94e39f341a2265c2799f7072c08b630a4001e323672cbe78",
+      "gzip": true,
+      "bytes": 41008
+    },
+    {
+      "archive": "B2/chunk-server.csv.gz",
+      "rawSha256": "0ad25c8f20a92f21ece7cb6e9b0c533eb635488cc694da1c70e04b16cd2bd846",
+      "sha256": "9aedf7a0a85762d849e561a23498cd0d90cfea50b8dd19f627230700d34ac440",
+      "gzip": true,
+      "bytes": 6061
+    },
+    {
+      "archive": "B2/dh-waits.tsv.gz",
+      "rawSha256": "52dff9ac794e2911ce97cc97c79597fef3c484417b4c5afb94c53c09e76c7882",
+      "sha256": "1759e4a02bd1ec7afe92c44cea8d2f19aefaa1f1cf0bab9dad4dd321347118cf",
+      "gzip": true,
+      "bytes": 3915
+    },
+    {
+      "archive": "B2/dh-jfr.tsv.gz",
+      "rawSha256": "298b0102764537ca882dcadaa6c2d4309700ef782794da1d900ad7c5f5fb7232",
+      "sha256": "ce0d9c127a27f3e55ac01bda29ac53c85da26590756d5fc9e8329a4f3a30f015",
+      "gzip": true,
+      "bytes": 4511
+    },
+    {
+      "archive": "B2/slow-segments.json",
+      "rawSha256": "4bf1e9f100fd842bc77f0fd0e0fe8105e189a9e03b109074e63da5632d2040bb",
+      "sha256": "4bf1e9f100fd842bc77f0fd0e0fe8105e189a9e03b109074e63da5632d2040bb",
+      "gzip": false,
+      "bytes": 550
+    },
+    {
+      "archive": "B2/console.log.gz",
+      "rawSha256": "ad89dc326b9813b2b8cec38b06a3e4a10c4502e23b8ce0bc8242681060c90cc4",
+      "sha256": "9b8fdf604a9670c7c62138efbadd2dbc5ed27140513d9165c74c50e31813ea79",
+      "gzip": true,
+      "bytes": 81512
+    },
+    {
+      "archive": "B2/game/logs/latest.log.gz",
+      "rawSha256": "cf4c08168d3291b36364d665d37616964bf8189bf347e1c641e59607a5f64726",
+      "sha256": "cca0580796e0f54f3e449c17e461e4e6a7c2f3061a0692067a5d60be7dd6dca9",
+      "gzip": true,
+      "bytes": 81802
+    },
+    {
+      "archive": "B2/game/bench-gc.log.gz",
+      "rawSha256": "ce93d1ccd465b6d2cf6aa0f544a7faf16c49e3d4ef2edde4203da4f1e4dfcfe1",
+      "sha256": "ed90a991165ea718305bf1be9832a08b6d41b48653cda49742602637431fe0bc",
+      "gzip": true,
+      "bytes": 17715
+    },
+    {
+      "archive": "B2/game/bench-safepoint.log.gz",
+      "rawSha256": "25f786710c90b275fd7cb3c7c1cf7c32ef330c8b106f12cc36231c0576c131ac",
+      "sha256": "5624cbb0dd4d1818a8d02660caed4778d11d5503f9b478c337fba95d79471363",
+      "gzip": true,
+      "bytes": 49404
+    },
+    {
+      "archive": "B2/game/config/DistantHorizons.toml.gz",
+      "rawSha256": "9a7c741c7b41e4e9ea505050cacaf392498c025629632e700dfb33b0bd985405",
+      "sha256": "0c820f4fdfa996efc1c47c9ff4ccb405b6d9ccd95cae9440765ea0180d4ca354",
+      "gzip": true,
+      "bytes": 12461
+    },
+    {
+      "archive": "B2/game/options.txt",
+      "rawSha256": "23bfe569cba6fd88cfb491436c616f36603e757133fac3162c9651ceb7822aff",
+      "sha256": "23bfe569cba6fd88cfb491436c616f36603e757133fac3162c9651ceb7822aff",
+      "gzip": false,
+      "bytes": 16005
+    },
+    {
+      "archive": "B2/game/config/immediatelyfast.json",
+      "rawSha256": "a9192ef0a7d0ba3eb05a8a7a33b1f001d55c433ee01d9c670c8f9c3fcac0640c",
+      "sha256": "a9192ef0a7d0ba3eb05a8a7a33b1f001d55c433ee01d9c670c8f9c3fcac0640c",
+      "gzip": false,
+      "bytes": 1142
+    },
+    {
+      "archive": "A2/session.txt",
+      "rawSha256": "e15ceb910cac09d7ce1d87ff67501cf7e25c136c29b07bab7314a424012a1b03",
+      "sha256": "e15ceb910cac09d7ce1d87ff67501cf7e25c136c29b07bab7314a424012a1b03",
+      "gzip": false,
+      "bytes": 280
+    },
+    {
+      "archive": "A2/settings.json",
+      "rawSha256": "28239db34ccb8223fe507bf7b38e5932e8fdc8a4c21b528bcf4716c5ea86a434",
+      "sha256": "28239db34ccb8223fe507bf7b38e5932e8fdc8a4c21b528bcf4716c5ea86a434",
+      "gzip": false,
+      "bytes": 2332
+    },
+    {
+      "archive": "A2/input-check.json",
+      "rawSha256": "92bc969abae0a0fef64734e13e510c7f6d6d08d2eefabc0aab83bfaaaa6d034d",
+      "sha256": "92bc969abae0a0fef64734e13e510c7f6d6d08d2eefabc0aab83bfaaaa6d034d",
+      "gzip": false,
+      "bytes": 244
+    },
+    {
+      "archive": "A2/jvm.txt",
+      "rawSha256": "60bf504219688e2cee3c72eb2d989be04c9173554997ca79b2886b8f843ac191",
+      "sha256": "60bf504219688e2cee3c72eb2d989be04c9173554997ca79b2886b8f843ac191",
+      "gzip": false,
+      "bytes": 2333
+    },
+    {
+      "archive": "A2/mods.txt",
+      "rawSha256": "ea32d192437da88c924b1d52c6a3fdae248f837e0d10c4d495655428059ece55",
+      "sha256": "ea32d192437da88c924b1d52c6a3fdae248f837e0d10c4d495655428059ece55",
+      "gzip": false,
+      "bytes": 4975
+    },
+    {
+      "archive": "A2/process-exit.json",
+      "rawSha256": "ea06a06306c74e35b11bdcc6167858b84918f19a39f7dcbe945db9fe230e2628",
+      "sha256": "ea06a06306c74e35b11bdcc6167858b84918f19a39f7dcbe945db9fe230e2628",
+      "gzip": false,
+      "bytes": 41
+    },
+    {
+      "archive": "A2/frames.csv.gz",
+      "rawSha256": "eb1a3018f42068d5a166beb2ffcd35d3627df5a50cb6177fd294cce7611048cf",
+      "sha256": "dbf18e32121fd3aaf94f3adaa3382a57ac4e598e35b8960e28423ccaf4dd92e6",
+      "gzip": true,
+      "bytes": 237383
+    },
+    {
+      "archive": "A2/ticks.csv.gz",
+      "rawSha256": "e67cc10efcd2ae45e42db62114483e657e6aeb149e8d30ec1ba270e4a4024019",
+      "sha256": "9ad804dcf2c284004742f7ebea891071f64ca8223feaa0f3aaf0e731013ec1db",
+      "gzip": true,
+      "bytes": 170134
+    },
+    {
+      "archive": "A2/whole-frame.csv.gz",
+      "rawSha256": "90e911fca52b724538bb24909f60a1ad07171de7961bb356270340f07d45b35c",
+      "sha256": "6f979926a9d90c14441f42857637d4b08bbf3d179d216bb68ab96e1b3727ea29",
+      "gzip": true,
+      "bytes": 4483414
+    },
+    {
+      "archive": "A2/whole-scopes.csv.gz",
+      "rawSha256": "5d3f26bcbed7e756847291e4291145577c1d498eb32cf2b987fbbc745985c9a4",
+      "sha256": "30564c0921d41e94c5dc36fdc6efe9070385168db7e761a45af926f5ab00ea1d",
+      "gzip": true,
+      "bytes": 991650
+    },
+    {
+      "archive": "A2/whole-frame.jfr.gz",
+      "rawSha256": "356288e135bb36e9bc635ada2f637035ec7bf1bf4e1e9c18e0c0cf774c523a89",
+      "sha256": "a8dca2ab33241ab36587e53c5cd4b1fac9daa3ed305a4bfc44cc63f5913b16b9",
+      "gzip": true,
+      "bytes": 6463480
+    },
+    {
+      "archive": "A2/whole-summary.txt",
+      "rawSha256": "12674d9cb1377bc602140eea79c3c981a8f72de9c084ae452779b12ecd41bc64",
+      "sha256": "12674d9cb1377bc602140eea79c3c981a8f72de9c084ae452779b12ecd41bc64",
+      "gzip": false,
+      "bytes": 1427
+    },
+    {
+      "archive": "A2/whole-stacks.txt",
+      "rawSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "gzip": false,
+      "bytes": 0
+    },
+    {
+      "archive": "A2/chunk-client.csv.gz",
+      "rawSha256": "b988ab5c55ccd24624dad28dd0c26e138492dbdc13092f6bf1050f2ba46a1960",
+      "sha256": "41dd12fdbe12b6ed9a6b179c8c7ecbf1a3f6727de881cdfe369efb3c32dc5517",
+      "gzip": true,
+      "bytes": 40960
+    },
+    {
+      "archive": "A2/chunk-server.csv.gz",
+      "rawSha256": "f8a266961162cf45c1bf289d040088589915a603c5a151c0eb90db6d8254aaf5",
+      "sha256": "91d10dc2fe0d1bcd25a7b99285fdc748e60588eddfc884c28c5e8e0d2bc74b63",
+      "gzip": true,
+      "bytes": 6305
+    },
+    {
+      "archive": "A2/dh-waits.tsv.gz",
+      "rawSha256": "0b7bfcb3a52848110bb49cfff66be3b834bf76ab6ad3f07ce61a3aaad736ffc4",
+      "sha256": "0d2626f6f0e09230d0386d3eeeda6b80702daa907acaf3b95024fdfec9fdb3a5",
+      "gzip": true,
+      "bytes": 23040
+    },
+    {
+      "archive": "A2/dh-jfr.tsv.gz",
+      "rawSha256": "597cddd12bc593b3d2152b785aef8f58b3f716e5a49d6ea8de03169ffe6b1e15",
+      "sha256": "7834310e752c0f84bc2ec0821756d2585e22de05415c56bb9a4c1ec685ff53b9",
+      "gzip": true,
+      "bytes": 4596
+    },
+    {
+      "archive": "A2/slow-segments.json",
+      "rawSha256": "674a65072ea416e1c253d24fbe7daed058cf04701f40db806cca5b5d5aaf44e5",
+      "sha256": "674a65072ea416e1c253d24fbe7daed058cf04701f40db806cca5b5d5aaf44e5",
+      "gzip": false,
+      "bytes": 3024
+    },
+    {
+      "archive": "A2/console.log.gz",
+      "rawSha256": "4fcb10d3298fb4e5df36c50440820e85be01168e600068962d8ddcfc7156d6d9",
+      "sha256": "1a90486fb922ec4dc8224de657a4266f0c2a476e5535d2c642839893f6fbc008",
+      "gzip": true,
+      "bytes": 79441
+    },
+    {
+      "archive": "A2/game/logs/latest.log.gz",
+      "rawSha256": "3acd1380347dc3f5951e4042a73e914ae9a9834a76348169ace409cb49356313",
+      "sha256": "3a2499dd9ae3e21fc0648857faa56a02f2e8b4e2a0d19d7a54226061cb270595",
+      "gzip": true,
+      "bytes": 79587
+    },
+    {
+      "archive": "A2/game/bench-gc.log.gz",
+      "rawSha256": "0c6627f8b76c8204a1e5bfe1b9d102512794f732a294a757e53d4fbba664dd7a",
+      "sha256": "cce52fc660056310a033d965c5e4ce262a294598eb456dc3eca7bbcdb1359d87",
+      "gzip": true,
+      "bytes": 21271
+    },
+    {
+      "archive": "A2/game/bench-safepoint.log.gz",
+      "rawSha256": "c3ee4cd615fc9027ba135405094949f0718f8694dc59f55de899d0ffe68175a9",
+      "sha256": "652a7da40eb0b811599100d10720777726cd4f35dfe4c3e069f3d61fc304baf5",
+      "gzip": true,
+      "bytes": 51888
+    },
+    {
+      "archive": "A2/game/config/DistantHorizons.toml.gz",
+      "rawSha256": "9a7c741c7b41e4e9ea505050cacaf392498c025629632e700dfb33b0bd985405",
+      "sha256": "0c820f4fdfa996efc1c47c9ff4ccb405b6d9ccd95cae9440765ea0180d4ca354",
+      "gzip": true,
+      "bytes": 12461
+    },
+    {
+      "archive": "A2/game/options.txt",
+      "rawSha256": "23bfe569cba6fd88cfb491436c616f36603e757133fac3162c9651ceb7822aff",
+      "sha256": "23bfe569cba6fd88cfb491436c616f36603e757133fac3162c9651ceb7822aff",
+      "gzip": false,
+      "bytes": 16005
+    },
+    {
+      "archive": "A2/game/config/immediatelyfast.json",
+      "rawSha256": "a9192ef0a7d0ba3eb05a8a7a33b1f001d55c433ee01d9c670c8f9c3fcac0640c",
+      "sha256": "a9192ef0a7d0ba3eb05a8a7a33b1f001d55c433ee01d9c670c8f9c3fcac0640c",
+      "gzip": false,
+      "bytes": 1142
+    },
+    {
+      "archive": "A3/session.txt",
+      "rawSha256": "ab0754545e5a2344833256554ca5c8b83ad81c382b2aaae4a1a6c5dc382b7df9",
+      "sha256": "ab0754545e5a2344833256554ca5c8b83ad81c382b2aaae4a1a6c5dc382b7df9",
+      "gzip": false,
+      "bytes": 280
+    },
+    {
+      "archive": "A3/settings.json",
+      "rawSha256": "fa63994ca1dfa26808dbe55fcb46b989485c0edf7357b95f2989885e23235d79",
+      "sha256": "fa63994ca1dfa26808dbe55fcb46b989485c0edf7357b95f2989885e23235d79",
+      "gzip": false,
+      "bytes": 2332
+    },
+    {
+      "archive": "A3/input-check.json",
+      "rawSha256": "ecf239311eec0880d99d82c60e9c314f855a4a9bfdfafcad652dbeaa6d99700f",
+      "sha256": "ecf239311eec0880d99d82c60e9c314f855a4a9bfdfafcad652dbeaa6d99700f",
+      "gzip": false,
+      "bytes": 244
+    },
+    {
+      "archive": "A3/jvm.txt",
+      "rawSha256": "a75a2ad986350ec1d593a4902244e9bbc5709110a7b9d7b2b4fc3d85f6c9353a",
+      "sha256": "a75a2ad986350ec1d593a4902244e9bbc5709110a7b9d7b2b4fc3d85f6c9353a",
+      "gzip": false,
+      "bytes": 2333
+    },
+    {
+      "archive": "A3/mods.txt",
+      "rawSha256": "ea32d192437da88c924b1d52c6a3fdae248f837e0d10c4d495655428059ece55",
+      "sha256": "ea32d192437da88c924b1d52c6a3fdae248f837e0d10c4d495655428059ece55",
+      "gzip": false,
+      "bytes": 4975
+    },
+    {
+      "archive": "A3/process-exit.json",
+      "rawSha256": "ea06a06306c74e35b11bdcc6167858b84918f19a39f7dcbe945db9fe230e2628",
+      "sha256": "ea06a06306c74e35b11bdcc6167858b84918f19a39f7dcbe945db9fe230e2628",
+      "gzip": false,
+      "bytes": 41
+    },
+    {
+      "archive": "A3/frames.csv.gz",
+      "rawSha256": "829711b9fe711a8ad84b0b4f5e6ba5a017136adac15a2be63bfe201a14abaa2f",
+      "sha256": "dc93bb48824f6d89203e44a80721b67109066e995d0dea70a38841b275a36478",
+      "gzip": true,
+      "bytes": 238429
+    },
+    {
+      "archive": "A3/ticks.csv.gz",
+      "rawSha256": "b622e0326d790c5b70b5eac7a5388a2866aaa0d403b39b1b3fc0b395ea40421c",
+      "sha256": "f4fdc726c8520b6e3d2cc9288faa7af12ee7ce3adb30972a67badac8cf4c29d4",
+      "gzip": true,
+      "bytes": 174749
+    },
+    {
+      "archive": "A3/whole-frame.csv.gz",
+      "rawSha256": "ffa022d648f723d80a6904f10c26a29dcd6c39afd0d6323e047e44c9ccf6bbd0",
+      "sha256": "8a93a78a792514312566fac8c5ed7e287f35fa5d07b92a54c12faf8585895a37",
+      "gzip": true,
+      "bytes": 4503971
+    },
+    {
+      "archive": "A3/whole-scopes.csv.gz",
+      "rawSha256": "12c1200565a8fb74a39925e5b8127ba81710eb4adaf16670e1837dad9bb73230",
+      "sha256": "231b0c457289b2c342eb8fbb2fb6c0d207df8f714cdc4e58af09c4059393f40a",
+      "gzip": true,
+      "bytes": 998873
+    },
+    {
+      "archive": "A3/whole-frame.jfr.gz",
+      "rawSha256": "93138e3b785c29ed8f0f8182dd82dce0ad2e82f1d4e9370ad76fad796b0c297b",
+      "sha256": "cf7574a1efc4b478099022c1be02ddb68583b82077c09dd5f9ac4f0ed1dfbda6",
+      "gzip": true,
+      "bytes": 6451307
+    },
+    {
+      "archive": "A3/whole-summary.txt",
+      "rawSha256": "aa940b9f3ae0668e30a8470ba9a63f4db3fd0ee02bf942d64ec849df60babee6",
+      "sha256": "aa940b9f3ae0668e30a8470ba9a63f4db3fd0ee02bf942d64ec849df60babee6",
+      "gzip": false,
+      "bytes": 1427
+    },
+    {
+      "archive": "A3/whole-stacks.txt",
+      "rawSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "gzip": false,
+      "bytes": 0
+    },
+    {
+      "archive": "A3/chunk-client.csv.gz",
+      "rawSha256": "b5c680590a848691c92fd5d8b4219db5142e742a7399c2e36f4a7aee4741070b",
+      "sha256": "d126acbbcde538cc368d425e5214129bfbfcf43998dba04f86902a9b2db1be07",
+      "gzip": true,
+      "bytes": 41115
+    },
+    {
+      "archive": "A3/chunk-server.csv.gz",
+      "rawSha256": "2e91d17eb76d0fdae7f0511f392dec86bf87ea464034a1cd19c555bafaaaf963",
+      "sha256": "550eec8fadd51b10191939530125cbbc8b01651976e68a0a99c65c8bc9e2926f",
+      "gzip": true,
+      "bytes": 5958
+    },
+    {
+      "archive": "A3/dh-waits.tsv.gz",
+      "rawSha256": "f00724a1fcde22317a10a5e68ba40ddcc13abea2c537e28f59284a29e366375f",
+      "sha256": "15cf73f47fd79e20c804a30856273117c9e7df596e278f0f77f1bb21a9fe5231",
+      "gzip": true,
+      "bytes": 4704
+    },
+    {
+      "archive": "A3/dh-jfr.tsv.gz",
+      "rawSha256": "6b85f178d5622cb9083bef18491395918e01684e1e9838bdeff01f947322eac4",
+      "sha256": "b25653f771b9d21b1735ab9a22be8bbc1d897b6ec059d0fd98d216f8ec4ba465",
+      "gzip": true,
+      "bytes": 4450
+    },
+    {
+      "archive": "A3/slow-segments.json",
+      "rawSha256": "5262298390afc4d3181877f4bbb465d3eaebd83e23ea6669ec0d7be54fc13929",
+      "sha256": "5262298390afc4d3181877f4bbb465d3eaebd83e23ea6669ec0d7be54fc13929",
+      "gzip": false,
+      "bytes": 1102
+    },
+    {
+      "archive": "A3/console.log.gz",
+      "rawSha256": "0e890eb0634ec72eb5fca0c3ae9d20d626583e957f94deab9680ee8508485dc6",
+      "sha256": "1bd592a8e84804e47bd750b857b12b17cda158d048dcf930c62083c620eb17e1",
+      "gzip": true,
+      "bytes": 80094
+    },
+    {
+      "archive": "A3/game/logs/latest.log.gz",
+      "rawSha256": "6e79ae2f551ae966b1fafa3d5be55b2ab45fefb3571090be095b7203237c83c9",
+      "sha256": "fa027d8aeb113ad8ef50b7d088fb3571f7a6377f5796f5554d7053c0e4a2e7b5",
+      "gzip": true,
+      "bytes": 80437
+    },
+    {
+      "archive": "A3/game/bench-gc.log.gz",
+      "rawSha256": "2a445bf89f662894b84d5a33a07eb5070a7c39ea9cb786305e2196ddcafc4d4c",
+      "sha256": "be1ebc4200a6ee6c3ab3de4e50baf047b401188d45fafde4aaa7b0b235d23f79",
+      "gzip": true,
+      "bytes": 20543
+    },
+    {
+      "archive": "A3/game/bench-safepoint.log.gz",
+      "rawSha256": "210fb5bc5ad35db3e78e1caec14001ef9c59ad03ddf2b908a780932480b4a999",
+      "sha256": "7c601eeb32494dc9792605e5652ade5f8368f2b970fcd4cdff83d4a279fd46d9",
+      "gzip": true,
+      "bytes": 49613
+    },
+    {
+      "archive": "A3/game/config/DistantHorizons.toml.gz",
+      "rawSha256": "9a7c741c7b41e4e9ea505050cacaf392498c025629632e700dfb33b0bd985405",
+      "sha256": "0c820f4fdfa996efc1c47c9ff4ccb405b6d9ccd95cae9440765ea0180d4ca354",
+      "gzip": true,
+      "bytes": 12461
+    },
+    {
+      "archive": "A3/game/options.txt",
+      "rawSha256": "23bfe569cba6fd88cfb491436c616f36603e757133fac3162c9651ceb7822aff",
+      "sha256": "23bfe569cba6fd88cfb491436c616f36603e757133fac3162c9651ceb7822aff",
+      "gzip": false,
+      "bytes": 16005
+    },
+    {
+      "archive": "A3/game/config/immediatelyfast.json",
+      "rawSha256": "a9192ef0a7d0ba3eb05a8a7a33b1f001d55c433ee01d9c670c8f9c3fcac0640c",
+      "sha256": "a9192ef0a7d0ba3eb05a8a7a33b1f001d55c433ee01d9c670c8f9c3fcac0640c",
+      "gzip": false,
+      "bytes": 1142
+    },
+    {
+      "archive": "B3/session.txt",
+      "rawSha256": "82807ca7374206b7768a3d80e9eb35551f0da7f1ac8a65b8c73eac0ee6d5422c",
+      "sha256": "82807ca7374206b7768a3d80e9eb35551f0da7f1ac8a65b8c73eac0ee6d5422c",
+      "gzip": false,
+      "bytes": 280
+    },
+    {
+      "archive": "B3/settings.json",
+      "rawSha256": "17f74d1571e5f38f8ad44e44733847fc7eb5207286dd1ee43d4dddf60e46067d",
+      "sha256": "17f74d1571e5f38f8ad44e44733847fc7eb5207286dd1ee43d4dddf60e46067d",
+      "gzip": false,
+      "bytes": 2332
+    },
+    {
+      "archive": "B3/input-check.json",
+      "rawSha256": "b9ed7f96db332e4fb2ec1b5049c699264c627c133b98dfb8848635500f953375",
+      "sha256": "b9ed7f96db332e4fb2ec1b5049c699264c627c133b98dfb8848635500f953375",
+      "gzip": false,
+      "bytes": 244
+    },
+    {
+      "archive": "B3/jvm.txt",
+      "rawSha256": "8c200084e27ce03785de809b2d96d37ac42eaab75b587e73accb0281c8d69c53",
+      "sha256": "8c200084e27ce03785de809b2d96d37ac42eaab75b587e73accb0281c8d69c53",
+      "gzip": false,
+      "bytes": 2332
+    },
+    {
+      "archive": "B3/mods.txt",
+      "rawSha256": "ea32d192437da88c924b1d52c6a3fdae248f837e0d10c4d495655428059ece55",
+      "sha256": "ea32d192437da88c924b1d52c6a3fdae248f837e0d10c4d495655428059ece55",
+      "gzip": false,
+      "bytes": 4975
+    },
+    {
+      "archive": "B3/process-exit.json",
+      "rawSha256": "ea06a06306c74e35b11bdcc6167858b84918f19a39f7dcbe945db9fe230e2628",
+      "sha256": "ea06a06306c74e35b11bdcc6167858b84918f19a39f7dcbe945db9fe230e2628",
+      "gzip": false,
+      "bytes": 41
+    },
+    {
+      "archive": "B3/frames.csv.gz",
+      "rawSha256": "c4c373e2e609b7e0e1dd7e605eeb3a3793b8fa0f64662daac49b68027e9900bf",
+      "sha256": "f2d83e77d17aaeb2cbc93651ec8df2b44732a360839bd6222aa5bc2b175d5b4c",
+      "gzip": true,
+      "bytes": 248259
+    },
+    {
+      "archive": "B3/ticks.csv.gz",
+      "rawSha256": "72292ccf248e45f343f2bd2e80fd981a782fc81cd0d74b4e121900242f4d0661",
+      "sha256": "4beb1b9834d79826cf71ff6fdd136b289adb22626a719c21de8def2c146cfcf5",
+      "gzip": true,
+      "bytes": 169230
+    },
+    {
+      "archive": "B3/whole-frame.csv.gz",
+      "rawSha256": "86ad5ed4f0d28a7e86cb818d1251727f73ac24213ab521617ea42a6e79d98fc8",
+      "sha256": "a2aeb4844cae21925ae5fd4f074102727aa74aa30a2b5183c2d585e9f97533a2",
+      "gzip": true,
+      "bytes": 4699995
+    },
+    {
+      "archive": "B3/whole-scopes.csv.gz",
+      "rawSha256": "3356058959996c52e308974ad222204e5c54dbadd4c8c6b11914244d72d02f33",
+      "sha256": "33c5e47789057ea6b240c52dc745ee039812b0096046f08002e07c55a2ed24ba",
+      "gzip": true,
+      "bytes": 1038005
+    },
+    {
+      "archive": "B3/whole-frame.jfr.gz",
+      "rawSha256": "7e7f6847334e7cf579b39faabbdb663f14039a67a844dc86a13624544dbfa964",
+      "sha256": "93eb6894211ef5bd0995d60aa802c1529dbe5f721b9fd92649bb98a92151c459",
+      "gzip": true,
+      "bytes": 6391395
+    },
+    {
+      "archive": "B3/whole-summary.txt",
+      "rawSha256": "7abb56f42bf847f1eff30f16230671559c1b5adb7bf20ebc919141c4abc0270a",
+      "sha256": "7abb56f42bf847f1eff30f16230671559c1b5adb7bf20ebc919141c4abc0270a",
+      "gzip": false,
+      "bytes": 1427
+    },
+    {
+      "archive": "B3/whole-stacks.txt",
+      "rawSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "gzip": false,
+      "bytes": 0
+    },
+    {
+      "archive": "B3/chunk-client.csv.gz",
+      "rawSha256": "601f01a2ec4e820e17ef3428c4fa6d110b4800b8856c5dac75283917ec46ecc7",
+      "sha256": "a569f83cde8da25f26f744d784d0ccd7c26ff1f3499470bcc33d8138b2901fd3",
+      "gzip": true,
+      "bytes": 40684
+    },
+    {
+      "archive": "B3/chunk-server.csv.gz",
+      "rawSha256": "1d667ad403c371508905d8a84316eb8ae2a80ba065f8b80ac9a992c0e07367c8",
+      "sha256": "421b9e116a7c1cc9ee3d23ab5238e9bc021b679553624f5d7a1e696013a58b59",
+      "gzip": true,
+      "bytes": 6418
+    },
+    {
+      "archive": "B3/dh-waits.tsv",
+      "rawSha256": "ed8e78f60c7c12a444d3f9f7e772bbb17869f023e4dbc2d112b04aa784992ca8",
+      "sha256": "ed8e78f60c7c12a444d3f9f7e772bbb17869f023e4dbc2d112b04aa784992ca8",
+      "gzip": false,
+      "bytes": 16860
+    },
+    {
+      "archive": "B3/dh-jfr.tsv.gz",
+      "rawSha256": "1233b883864d2e447a589c4f10c090760d334ca1bc57405efab60e5ea1563ef1",
+      "sha256": "40635b23f960f8865ba633f6eb9ac9b34f04799564d12781f03fba6888db1362",
+      "gzip": true,
+      "bytes": 4437
+    },
+    {
+      "archive": "B3/slow-segments.json",
+      "rawSha256": "2aabc5d46391a3ea78d342928a0816795cef6ff22ec365efd2ac108d57ff02d6",
+      "sha256": "2aabc5d46391a3ea78d342928a0816795cef6ff22ec365efd2ac108d57ff02d6",
+      "gzip": false,
+      "bytes": 1102
+    },
+    {
+      "archive": "B3/console.log.gz",
+      "rawSha256": "fba000d15a083096aa271793afa7fd4bed33b2aff9a64f42a317b6e93aa54909",
+      "sha256": "a477ea3af17aa366df4538d3bbf0a63dc684a3f34e3d96cef3406aee0cb9ef7e",
+      "gzip": true,
+      "bytes": 79085
+    },
+    {
+      "archive": "B3/game/logs/latest.log.gz",
+      "rawSha256": "9371bf6ac5d9102be2015b6f6c0e1442401eb01bf5a2ea01896a6744b1624288",
+      "sha256": "ed295e292b4ffa9949f0be1301be2489a743da8c5ee846266d6c5c1fc108be30",
+      "gzip": true,
+      "bytes": 79418
+    },
+    {
+      "archive": "B3/game/bench-gc.log.gz",
+      "rawSha256": "6a9f01b1c6c88f98898df0856b79866e77e62587f74b04e70819a795e973c77c",
+      "sha256": "41c3899604e57ec391842b746d6658e9550ca0cbaee0ba1dac9cd2ea13849340",
+      "gzip": true,
+      "bytes": 19086
+    },
+    {
+      "archive": "B3/game/bench-safepoint.log.gz",
+      "rawSha256": "fcb3972027deb110e4ecbfded571b43c26def9ee941c6ff66e3c097ea3e7ed7e",
+      "sha256": "e8d9bc498c67c90f98f92edb8d2aaa19eb9de5aab14c6fd8e2f7c06f81a9f4ee",
+      "gzip": true,
+      "bytes": 50255
+    },
+    {
+      "archive": "B3/game/config/DistantHorizons.toml.gz",
+      "rawSha256": "9a7c741c7b41e4e9ea505050cacaf392498c025629632e700dfb33b0bd985405",
+      "sha256": "0c820f4fdfa996efc1c47c9ff4ccb405b6d9ccd95cae9440765ea0180d4ca354",
+      "gzip": true,
+      "bytes": 12461
+    },
+    {
+      "archive": "B3/game/options.txt",
+      "rawSha256": "23bfe569cba6fd88cfb491436c616f36603e757133fac3162c9651ceb7822aff",
+      "sha256": "23bfe569cba6fd88cfb491436c616f36603e757133fac3162c9651ceb7822aff",
+      "gzip": false,
+      "bytes": 16005
+    },
+    {
+      "archive": "B3/game/config/immediatelyfast.json",
+      "rawSha256": "a9192ef0a7d0ba3eb05a8a7a33b1f001d55c433ee01d9c670c8f9c3fcac0640c",
+      "sha256": "a9192ef0a7d0ba3eb05a8a7a33b1f001d55c433ee01d9c670c8f9c3fcac0640c",
+      "gzip": false,
+      "bytes": 1142
+    },
+    {
+      "archive": "visual/session.txt",
+      "rawSha256": "2ae56559470b5c9deadf4659cfeb6caf72c858868df4c8c940783e25fcc49073",
+      "sha256": "2ae56559470b5c9deadf4659cfeb6caf72c858868df4c8c940783e25fcc49073",
+      "gzip": false,
+      "bytes": 280
+    },
+    {
+      "archive": "visual/settings.json",
+      "rawSha256": "70f1b657b0e22aa5a3ad926561a749de2320ca1a5b1ef7a5bd6cddbeb37c2d8f",
+      "sha256": "70f1b657b0e22aa5a3ad926561a749de2320ca1a5b1ef7a5bd6cddbeb37c2d8f",
+      "gzip": false,
+      "bytes": 2332
+    },
+    {
+      "archive": "visual/jvm.txt",
+      "rawSha256": "9601a1f3735b764d7c23b7abd48978804d09f58c3c162755ea3ae2d0d768ebfc",
+      "sha256": "9601a1f3735b764d7c23b7abd48978804d09f58c3c162755ea3ae2d0d768ebfc",
+      "gzip": false,
+      "bytes": 2332
+    },
+    {
+      "archive": "visual/mods.txt",
+      "rawSha256": "ea32d192437da88c924b1d52c6a3fdae248f837e0d10c4d495655428059ece55",
+      "sha256": "ea32d192437da88c924b1d52c6a3fdae248f837e0d10c4d495655428059ece55",
+      "gzip": false,
+      "bytes": 4975
+    },
+    {
+      "archive": "visual/process-exit.json",
+      "rawSha256": "ea06a06306c74e35b11bdcc6167858b84918f19a39f7dcbe945db9fe230e2628",
+      "sha256": "ea06a06306c74e35b11bdcc6167858b84918f19a39f7dcbe945db9fe230e2628",
+      "gzip": false,
+      "bytes": 41
+    },
+    {
+      "archive": "visual/frames.csv.gz",
+      "rawSha256": "8c71306e2c3ebfb8fed7194a1887f057f999637dd87a4caaea1671a89cfde78e",
+      "sha256": "7677a892744c8eb0e0d0e4edf37784fd22d2bde1c4b4720888ac6b534e6a695f",
+      "gzip": true,
+      "bytes": 254123
+    },
+    {
+      "archive": "visual/ticks.csv.gz",
+      "rawSha256": "10fd85e2ff1b789b2b41f0d85b610c031c2f7e20f9dbdbdf8492c401f6e0abe9",
+      "sha256": "92e22fcdab684de0ddafcd143d3018a999037dfddbae2c032eecead09dea5e4b",
+      "gzip": true,
+      "bytes": 168396
+    },
+    {
+      "archive": "visual/whole-frame.csv.gz",
+      "rawSha256": "5c96420ced477f3858053e51d2b587e58e16dbeda3d515811de50aea0a0c3a96",
+      "sha256": "2961179ad39ffc7a720ea182e3bc8310746203d2d5f9e54da9bf8edf4fd658b4",
+      "gzip": true,
+      "bytes": 4832573
+    },
+    {
+      "archive": "visual/whole-scopes.csv.gz",
+      "rawSha256": "4463e66617fe2313e64834ae23fc03496bfd7ba1716484e09c5a0c414cb73767",
+      "sha256": "647f8f02c9f6a3b154d411a81b8234e5ea8418188cb9a61927171b5961b49061",
+      "gzip": true,
+      "bytes": 1067852
+    },
+    {
+      "archive": "visual/whole-frame.jfr.gz",
+      "rawSha256": "4c1017052b977252331126ac0c34ce29feb59f2b482bbfaa08102118d60e5b83",
+      "sha256": "bc862f581f05bd25cbbd43c1a50ad61cdd79e38389f1622da86e926abd52c1ba",
+      "gzip": true,
+      "bytes": 6397396
+    },
+    {
+      "archive": "visual/whole-summary.txt",
+      "rawSha256": "4ab04d722efc1cb4fabe82b28e646f8a29917a3c6395490a8c8fa1b6e6caf849",
+      "sha256": "4ab04d722efc1cb4fabe82b28e646f8a29917a3c6395490a8c8fa1b6e6caf849",
+      "gzip": false,
+      "bytes": 1425
+    },
+    {
+      "archive": "visual/whole-stacks.txt",
+      "rawSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "gzip": false,
+      "bytes": 0
+    },
+    {
+      "archive": "visual/chunk-client.csv.gz",
+      "rawSha256": "2838ac20927353aeb9858d8ccaa648d56e30d61e45dd46177efd35877f092ab5",
+      "sha256": "9373475a6a6471dd4e84b890e2e2b82d3cfb27aedb4fc71a2210f3b3f055465f",
+      "gzip": true,
+      "bytes": 40456
+    },
+    {
+      "archive": "visual/chunk-server.csv.gz",
+      "rawSha256": "ddda97007b713e930ab13dd4856f8779499a19859856e7c5268dae25337ae7cf",
+      "sha256": "03baeccf67d674cb6b274f901c3ffa08c804efe34d44d5cf3d45664b1df3b6a6",
+      "gzip": true,
+      "bytes": 6364
+    },
+    {
+      "archive": "visual/console.log.gz",
+      "rawSha256": "dfa0730b16f60bf276662486bdf8268d2f7f7a8066fc229ecd0262795f0b6e00",
+      "sha256": "7481999b9c6401c8a7ebd3dc78f6e86ab884562a0b36f2d174ec0f0946c32194",
+      "gzip": true,
+      "bytes": 78972
+    },
+    {
+      "archive": "visual/game/logs/latest.log.gz",
+      "rawSha256": "085b08317992abc6de97d81fdde45dcae62a9106d02265e94800c7b2eda20cbd",
+      "sha256": "54bd7ea6046da110e643fb78e9f0c724c83532ed77d455cafb78744197fa42dd",
+      "gzip": true,
+      "bytes": 78968
+    },
+    {
+      "archive": "visual/game/bench-gc.log.gz",
+      "rawSha256": "ba23e9e48e65de235f08410cf3ad00dd9843ccb4de4fa5a15cdad15d340b6aad",
+      "sha256": "ea38190bc6761639f43eea8b0243724c0b9253056f049a73c5db9ad94a4eec16",
+      "gzip": true,
+      "bytes": 18312
+    },
+    {
+      "archive": "visual/game/bench-safepoint.log.gz",
+      "rawSha256": "b5fde4d194c5578b3affde1d415fd1cbd7109030f042dc0cc7e6b1f70141f311",
+      "sha256": "a3aaeccb729a6623935df722e97395998d234d567c97b24a1053014bda273ac8",
+      "gzip": true,
+      "bytes": 50220
+    },
+    {
+      "archive": "visual/game/config/DistantHorizons.toml.gz",
+      "rawSha256": "9a7c741c7b41e4e9ea505050cacaf392498c025629632e700dfb33b0bd985405",
+      "sha256": "0c820f4fdfa996efc1c47c9ff4ccb405b6d9ccd95cae9440765ea0180d4ca354",
+      "gzip": true,
+      "bytes": 12461
+    },
+    {
+      "archive": "visual/game/options.txt",
+      "rawSha256": "23bfe569cba6fd88cfb491436c616f36603e757133fac3162c9651ceb7822aff",
+      "sha256": "23bfe569cba6fd88cfb491436c616f36603e757133fac3162c9651ceb7822aff",
+      "gzip": false,
+      "bytes": 16005
+    },
+    {
+      "archive": "visual/game/config/immediatelyfast.json",
+      "rawSha256": "a9192ef0a7d0ba3eb05a8a7a33b1f001d55c433ee01d9c670c8f9c3fcac0640c",
+      "sha256": "a9192ef0a7d0ba3eb05a8a7a33b1f001d55c433ee01d9c670c8f9c3fcac0640c",
+      "gzip": false,
+      "bytes": 1142
+    },
+    {
+      "archive": "visual/visual.csv",
+      "rawSha256": "e7f5f94e28f0a1a8be0006c72c0eb44335742ff195b3027b3e5aa2a8c69005e0",
+      "sha256": "e7f5f94e28f0a1a8be0006c72c0eb44335742ff195b3027b3e5aa2a8c69005e0",
+      "gzip": false,
+      "bytes": 3843
+    },
+    {
+      "archive": "visual/visual-dh.txt",
+      "rawSha256": "20f4c2b01444ecf6f3cd8cad7080504dd40c105b500be5e1a18a7eb083cf8545",
+      "sha256": "20f4c2b01444ecf6f3cd8cad7080504dd40c105b500be5e1a18a7eb083cf8545",
+      "gzip": false,
+      "bytes": 3054
+    },
+    {
+      "archive": "visual/images/landing-1.png",
+      "rawSha256": "2c947da2d641526436167158be3231a8ce8095c88120d2135fd56dfd8c438286",
+      "sha256": "2c947da2d641526436167158be3231a8ce8095c88120d2135fd56dfd8c438286",
+      "gzip": false,
+      "bytes": 3526252
+    },
+    {
+      "archive": "visual/images/landing-120.png",
+      "rawSha256": "3d652f87b6385ec74a7cc418b11178c6b25861f8bdd90122431385e85eb54163",
+      "sha256": "3d652f87b6385ec74a7cc418b11178c6b25861f8bdd90122431385e85eb54163",
+      "gzip": false,
+      "bytes": 3692683
+    },
+    {
+      "archive": "visual/images/landing-20.png",
+      "rawSha256": "840c0790bdcc17bb1b70b564b341d9dde59d54fff18228d9cd6bdbcb659d0d77",
+      "sha256": "840c0790bdcc17bb1b70b564b341d9dde59d54fff18228d9cd6bdbcb659d0d77",
+      "gzip": false,
+      "bytes": 2904615
+    },
+    {
+      "archive": "visual/images/landing-240.png",
+      "rawSha256": "6bf11f4c1e70f013d8a99d36d864395a9b21e1577c93f3ae9b31becd0ce7e202",
+      "sha256": "6bf11f4c1e70f013d8a99d36d864395a9b21e1577c93f3ae9b31becd0ce7e202",
+      "gzip": false,
+      "bytes": 5231940
+    },
+    {
+      "archive": "visual/images/landing-400.png",
+      "rawSha256": "5c129dffee040992b285bb635dc241fb021939c66d1f8f65a8da78901edfbc4e",
+      "sha256": "5c129dffee040992b285bb635dc241fb021939c66d1f8f65a8da78901edfbc4e",
+      "gzip": false,
+      "bytes": 4146483
+    },
+    {
+      "archive": "visual/images/landing-60.png",
+      "rawSha256": "3c871cfb46130dffc69aa8feb9b64b3817975d6e26a225b2a58bff410647649a",
+      "sha256": "3c871cfb46130dffc69aa8feb9b64b3817975d6e26a225b2a58bff410647649a",
+      "gzip": false,
+      "bytes": 2925828
+    },
+    {
+      "archive": "visual/images/landing-600.png",
+      "rawSha256": "be4842b769b863b9d157bc7ed0e88b812c0c4faf8806189a71fa112a44a4d53a",
+      "sha256": "be4842b769b863b9d157bc7ed0e88b812c0c4faf8806189a71fa112a44a4d53a",
+      "gzip": false,
+      "bytes": 4124823
+    },
+    {
+      "archive": "visual/images/landing-800.png",
+      "rawSha256": "79615e4db21eb20727b0947f8d5f70f7398734860956e4f2702b4150c782fb3c",
+      "sha256": "79615e4db21eb20727b0947f8d5f70f7398734860956e4f2702b4150c782fb3c",
+      "gzip": false,
+      "bytes": 4098747
+    },
+    {
+      "archive": "visual/images/landing-950.png",
+      "rawSha256": "55b6f917b96ed1e8eae96574b046d6cf17ef3084e4dd462f18ae2ce53b79e676",
+      "sha256": "55b6f917b96ed1e8eae96574b046d6cf17ef3084e4dd462f18ae2ce53b79e676",
+      "gzip": false,
+      "bytes": 4129195
+    },
+    {
+      "archive": "visual/images/phase-0.png",
+      "rawSha256": "a51907796d94ff9cd471c5fd4ffcc6cb81a1081efb9a7ffb618a05027b35f98b",
+      "sha256": "a51907796d94ff9cd471c5fd4ffcc6cb81a1081efb9a7ffb618a05027b35f98b",
+      "gzip": false,
+      "bytes": 2144273
+    },
+    {
+      "archive": "visual/images/phase-1.png",
+      "rawSha256": "a85222885b5d600a5d76e12c679e44044a8cfcf28c268317050b1dc97477fab6",
+      "sha256": "a85222885b5d600a5d76e12c679e44044a8cfcf28c268317050b1dc97477fab6",
+      "gzip": false,
+      "bytes": 2490921
+    },
+    {
+      "archive": "visual/images/phase-2.png",
+      "rawSha256": "ecdc653c3797cadc7861ce93e36d7bce76c10abf3137fac8fe534ba9b245b7be",
+      "sha256": "ecdc653c3797cadc7861ce93e36d7bce76c10abf3137fac8fe534ba9b245b7be",
+      "gzip": false,
+      "bytes": 2277890
+    },
+    {
+      "archive": "visual/images/phase-3.png",
+      "rawSha256": "af648d662bcecf96ebeb39b4b7648b7e87ef9b4d5921d8d71edb3755e8fa64e3",
+      "sha256": "af648d662bcecf96ebeb39b4b7648b7e87ef9b4d5921d8d71edb3755e8fa64e3",
+      "gzip": false,
+      "bytes": 2799978
+    },
+    {
+      "archive": "visual/images/phase-4.png",
+      "rawSha256": "2aeb0ba1ed0b1cf9c527d7b70649f44691dd3f3eb384311e68fe90ffd2b77878",
+      "sha256": "2aeb0ba1ed0b1cf9c527d7b70649f44691dd3f3eb384311e68fe90ffd2b77878",
+      "gzip": false,
+      "bytes": 2357116
+    },
+    {
+      "archive": "visual/images/phase-5.png",
+      "rawSha256": "0cba4d873ff16c188e83d0c11734e08b0e4d925f3796a55bf05fc01d6ca8a001",
+      "sha256": "0cba4d873ff16c188e83d0c11734e08b0e4d925f3796a55bf05fc01d6ca8a001",
+      "gzip": false,
+      "bytes": 1952018
+    },
+    {
+      "archive": "visual/images/phase-6.png",
+      "rawSha256": "0a9b983c412da8a04e404246dbd13334fb7ab84e260d9daab457a72e26ef28df",
+      "sha256": "0a9b983c412da8a04e404246dbd13334fb7ab84e260d9daab457a72e26ef28df",
+      "gzip": false,
+      "bytes": 2338806
+    },
+    {
+      "archive": "visual/images/phase-7.png",
+      "rawSha256": "c10dd068565364f110d9bfa8cb95f88a1bcec3ea063cc4a9eba844aa999bdfb8",
+      "sha256": "c10dd068565364f110d9bfa8cb95f88a1bcec3ea063cc4a9eba844aa999bdfb8",
+      "gzip": false,
+      "bytes": 2029262
+    },
+    {
+      "archive": "visual/images/phase-8.png",
+      "rawSha256": "cf7832f303880a893a3dd82b6b6b14d45d579f77c6d0e8b124641c9158bb6f18",
+      "sha256": "cf7832f303880a893a3dd82b6b6b14d45d579f77c6d0e8b124641c9158bb6f18",
+      "gzip": false,
+      "bytes": 2809108
+    },
+    {
+      "archive": "visual/images/phase-9.png",
+      "rawSha256": "1ec7cf5181997528bdab74bd2e8e30656906fe579e20c6e77e14e71347b3dd0d",
+      "sha256": "1ec7cf5181997528bdab74bd2e8e30656906fe579e20c6e77e14e71347b3dd0d",
+      "gzip": false,
+      "bytes": 2837166
+    },
+    {
+      "archive": "setup/A1-launch.log",
+      "rawSha256": "d735758a5a17566092c0e45a8b1c5b1d62ce8c17dc0ef3ef34d92d9b7dc2f3cb",
+      "sha256": "d735758a5a17566092c0e45a8b1c5b1d62ce8c17dc0ef3ef34d92d9b7dc2f3cb",
+      "gzip": false,
+      "bytes": 83
+    },
+    {
+      "archive": "setup/A1-result.json",
+      "rawSha256": "ddc32f26d5f0ec9db3713ee32476ec49706955b4dafd7ae8383599d7d27768f2",
+      "sha256": "ddc32f26d5f0ec9db3713ee32476ec49706955b4dafd7ae8383599d7d27768f2",
+      "gzip": false,
+      "bytes": 13153
+    },
+    {
+      "archive": "setup/A2-launch.log",
+      "rawSha256": "022a29e4f54c0b306d0e2616c82908d0b26ec22c12ff76def07a8158dfe15763",
+      "sha256": "022a29e4f54c0b306d0e2616c82908d0b26ec22c12ff76def07a8158dfe15763",
+      "gzip": false,
+      "bytes": 83
+    },
+    {
+      "archive": "setup/A2-result.json",
+      "rawSha256": "b24ce6d0f119194583f27b7d8005733382cddd3db2320d8f7025c20e7cfd0ff4",
+      "sha256": "b24ce6d0f119194583f27b7d8005733382cddd3db2320d8f7025c20e7cfd0ff4",
+      "gzip": false,
+      "bytes": 16842
+    },
+    {
+      "archive": "setup/A3-launch.log",
+      "rawSha256": "0b64d86e480f260601726f72a1a4e3422ca93e85308078d0011ac6be27c73541",
+      "sha256": "0b64d86e480f260601726f72a1a4e3422ca93e85308078d0011ac6be27c73541",
+      "gzip": false,
+      "bytes": 83
+    },
+    {
+      "archive": "setup/A3-result.json",
+      "rawSha256": "703557b10adaad8ab6a7048bdddea6c0133a533145eabfbc2c5d691a23e15d36",
+      "sha256": "703557b10adaad8ab6a7048bdddea6c0133a533145eabfbc2c5d691a23e15d36",
+      "gzip": false,
+      "bytes": 14494
+    },
+    {
+      "archive": "setup/analysis.log",
+      "rawSha256": "9c1e3928ed236c7de48a8b8061b6fa3879b0712aa88238bcdd1c2acadf44aba6",
+      "sha256": "9c1e3928ed236c7de48a8b8061b6fa3879b0712aa88238bcdd1c2acadf44aba6",
+      "gzip": false,
+      "bytes": 5015
+    },
+    {
+      "archive": "setup/analyze.py",
+      "rawSha256": "998bb2f347dcc2e28b4ae9d98296d2f4c00c6455501c21efd6dd76b1525fdfd5",
+      "sha256": "998bb2f347dcc2e28b4ae9d98296d2f4c00c6455501c21efd6dd76b1525fdfd5",
+      "gzip": false,
+      "bytes": 1652
+    },
+    {
+      "archive": "setup/archive.py",
+      "rawSha256": "b6dbd30320b29634e5e5eebc8f38e7183da313991aca3d042bcb5ba4f6f21444",
+      "sha256": "b6dbd30320b29634e5e5eebc8f38e7183da313991aca3d042bcb5ba4f6f21444",
+      "gzip": false,
+      "bytes": 2689
+    },
+    {
+      "archive": "setup/B1-launch.log",
+      "rawSha256": "b3ae2a0b49b9171da2d4674e3e7067241adbdf3998934bfcf3aeefb2bdb62aca",
+      "sha256": "b3ae2a0b49b9171da2d4674e3e7067241adbdf3998934bfcf3aeefb2bdb62aca",
+      "gzip": false,
+      "bytes": 83
+    },
+    {
+      "archive": "setup/B1-result.json",
+      "rawSha256": "81d2915c9550b71c3c013f6ec4c0b36df203d048fbc184d82de03af5962f64cd",
+      "sha256": "81d2915c9550b71c3c013f6ec4c0b36df203d048fbc184d82de03af5962f64cd",
+      "gzip": false,
+      "bytes": 13483
+    },
+    {
+      "archive": "setup/B2-launch.log",
+      "rawSha256": "33ffc8a4bb5f399218b3d87b7c164e03ba569d58c791adea99dc06f6e3b377de",
+      "sha256": "33ffc8a4bb5f399218b3d87b7c164e03ba569d58c791adea99dc06f6e3b377de",
+      "gzip": false,
+      "bytes": 83
+    },
+    {
+      "archive": "setup/B2-result.json",
+      "rawSha256": "62558bb453ffffca31516ace1679e7ca89e2ef679d0bcbb5b00b5135e9797c17",
+      "sha256": "62558bb453ffffca31516ace1679e7ca89e2ef679d0bcbb5b00b5135e9797c17",
+      "gzip": false,
+      "bytes": 13829
+    },
+    {
+      "archive": "setup/B3-launch.log",
+      "rawSha256": "79060f28e95e82794b8216a7d9fe828cd6f23994b6f66f102cf56b5c5dddd27d",
+      "sha256": "79060f28e95e82794b8216a7d9fe828cd6f23994b6f66f102cf56b5c5dddd27d",
+      "gzip": false,
+      "bytes": 83
+    },
+    {
+      "archive": "setup/B3-result.json",
+      "rawSha256": "b1544af4bb346ac28f328486ecc481089c553a49180189d01de94ce42399dc08",
+      "sha256": "b1544af4bb346ac28f328486ecc481089c553a49180189d01de94ce42399dc08",
+      "gzip": false,
+      "bytes": 14494
+    },
+    {
+      "archive": "setup/batch.log",
+      "rawSha256": "4f49b5c26cb2138671963ebbcdcfba1ebca235976a932d3bfb2bc5ccb90204dd",
+      "sha256": "4f49b5c26cb2138671963ebbcdcfba1ebca235976a932d3bfb2bc5ccb90204dd",
+      "gzip": false,
+      "bytes": 2601
+    },
+    {
+      "archive": "setup/batch.py",
+      "rawSha256": "695185343b5f365d9680b4649b02cf0f731536e175aa350216e56b6b7b26f4a3",
+      "sha256": "695185343b5f365d9680b4649b02cf0f731536e175aa350216e56b6b7b26f4a3",
+      "gzip": false,
+      "bytes": 3169
+    },
+    {
+      "archive": "setup/build-receipt.json",
+      "rawSha256": "2925ea28903027598f860d7d86611b1249a709906bf0369066a2f81cbabf1153",
+      "sha256": "2925ea28903027598f860d7d86611b1249a709906bf0369066a2f81cbabf1153",
+      "gzip": false,
+      "bytes": 226
+    },
+    {
+      "archive": "setup/comparison.json.gz",
+      "rawSha256": "28cc31cda9fe74371e5a1c8d5e444840a69792c29724875c0f9f04f0dd01c386",
+      "sha256": "fb1ba2245b7ca532ef94a2150c8ad3901137bf3821a140ff2802cd76813ae840",
+      "gzip": true,
+      "bytes": 31832
+    },
+    {
+      "archive": "setup/visual-launch.log",
+      "rawSha256": "f8b9851712474141718144fa8ac080c1a160c9de05bdd048e1e07795a3a63815",
+      "sha256": "f8b9851712474141718144fa8ac080c1a160c9de05bdd048e1e07795a3a63815",
+      "gzip": false,
+      "bytes": 83
+    },
+    {
+      "archive": "build/compile.log.gz",
+      "rawSha256": "837cc98cfc620d9e3995a1e808de2f2358bc3825c5098b36a9070664154a66a5",
+      "sha256": "737d5f0afcb23dfa7633b3c9167eec6cbffb4855913292adee86865b51e83b5b",
+      "gzip": true,
+      "bytes": 5585
+    },
+    {
+      "archive": "build/build.log.gz",
+      "rawSha256": "b27c9e5ef10b0bd3c71ff61f4f6915fc6c53db75005693a14e8c6313cbd15cdf",
+      "sha256": "a206d153b4784ddd4c9a1d0721dd6e012e994290c97197b7d65e88c6e1489ab6",
+      "gzip": true,
+      "bytes": 5671
+    },
+    {
+      "archive": "build/build-final.log.gz",
+      "rawSha256": "5d60e75e9ad8845abcd6637daded5a78d1ff4ed3304dd3dc1f4691eee9aae4f4",
+      "sha256": "95146654bcaa85c53eb3d9acf055e829d38f8154a3b450f68ee3c2a6b74ea578",
+      "gzip": true,
+      "bytes": 5671
+    },
+    {
+      "archive": "setup/route_run_ap2_r10.py",
+      "rawSha256": "bb7c86d4b035c2e438f16f3bc90fb0244146ee38d4a915417d6a00fb98322521",
+      "sha256": "bb7c86d4b035c2e438f16f3bc90fb0244146ee38d4a915417d6a00fb98322521",
+      "gzip": false,
+      "bytes": 15364
+    },
+    {
+      "archive": "setup/launch_ap2_r10.py",
+      "rawSha256": "a84a52c3171fe13031e77483c97f4434c908069f1d940f1c367b976671a2b851",
+      "sha256": "a84a52c3171fe13031e77483c97f4434c908069f1d940f1c367b976671a2b851",
+      "gzip": false,
+      "bytes": 778
+    },
+    {
+      "archive": "setup/visual_launch_ap2_r10.py",
+      "rawSha256": "5239c251a1bbb0f0f955e9b4dc01ae4ac515b3c08292783cbbed8450e6ead752",
+      "sha256": "5239c251a1bbb0f0f955e9b4dc01ae4ac515b3c08292783cbbed8450e6ead752",
+      "gzip": false,
+      "bytes": 1000
+    },
+    {
+      "archive": "setup/dh_ab_cleanup.py",
+      "rawSha256": "26af8902c07f2becfcb92dd2943ca983d77f29f25c85b092d65dd8238cc38ec3",
+      "sha256": "26af8902c07f2becfcb92dd2943ca983d77f29f25c85b092d65dd8238cc38ec3",
+      "gzip": false,
+      "bytes": 1917
+    }
+  ],
+  "formalUnchanged": true,
+  "formalFiles": {
+    "C:\\Users\\3k9s\\Desktop\\mcmc\\.minecraft\\versions\\大冒险海权论V2.3 海猴V1.0\\mods\\early-warning-0.1.7.0.jar": "b7fc9a189f1a6318ad8e3f7773897b14e89cf129df947a21aa152aee31d5c562",
+    "C:\\Users\\3k9s\\Desktop\\mcmc\\.minecraft\\versions\\大冒险海权论V2.3 海猴V1.0\\mods\\DistantHorizons-2.4.5-b-1.20.1-fabric-forge.jar": "e29c5d6a47ce40ec174f96104ac3639605de30e3811b39907de7070feb230cc2",
+    "C:\\Users\\3k9s\\Desktop\\mcmc\\.minecraft\\versions\\大冒险海权论V2.3 海猴V1.0\\options.txt": "23bfe569cba6fd88cfb491436c616f36603e757133fac3162c9651ceb7822aff",
+    "C:\\Users\\3k9s\\Desktop\\mcmc\\.minecraft\\versions\\大冒险海权论V2.3 海猴V1.0\\config\\DistantHorizons.toml": "9a7c741c7b41e4e9ea505050cacaf392498c025629632e700dfb33b0bd985405",
+    "C:\\Users\\3k9s\\Desktop\\mcmc\\.minecraft\\versions\\大冒险海权论V2.3 海猴V1.0\\config\\immediatelyfast.json": "a9192ef0a7d0ba3eb05a8a7a33b1f001d55c433ee01d9c670c8f9c3fcac0640c"
+  }
+}

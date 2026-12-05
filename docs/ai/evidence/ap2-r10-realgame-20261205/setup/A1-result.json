@@ -1,0 +1,411 @@
+{
+  "label": "A1",
+  "version": "R10-disabled",
+  "dhVersion": "2.4.5-b",
+  "jarSha": "81d2f749f288dad3664fb07b1f95b2188ed47a540071b7a1ce6b23581c0fdaad",
+  "exit": 0,
+  "run": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-222014-candidate-ebb2a",
+  "time": "2026-12-05T22:28:11.460798",
+  "summary": {
+    "run": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-222014-candidate-ebb2a",
+    "settings": {
+      "role": "candidate",
+      "seed": 742011,
+      "probe": "7985d294c574df2a9df2d1ee57dcd305a939178abe4de21b0f358ef30ff8edf5",
+      "jarSha256": "81d2f749f288dad3664fb07b1f95b2188ed47a540071b7a1ce6b23581c0fdaad",
+      "diagnostics": "whole-frame-cpu-gpu-native+jfr",
+      "templateSha256": "8799d65b99d28d9fcad407b0300e67dffd4587958c006dc56413b6a805b0382e",
+      "planeSha256": "77eb87bd2db58352258d1a674660c0ba58c30dd35d280054c0b69de6959795a2",
+      "heapMB": 10547,
+      "jfr": "profile-from-probe",
+      "privateDesktop": "HseFlight_ab8ae6738fa74040b50bce1456eebb2a",
+      "viewDistance": 13,
+      "distant": 64,
+      "seedInputFiles": [
+        "level.dat"
+      ],
+      "modCount": 136,
+      "safepointLogging": true,
+      "optionsSha256": "23bfe569cba6fd88cfb491436c616f36603e757133fac3162c9651ceb7822aff",
+      "dhConfigSha256": "9a7c741c7b41e4e9ea505050cacaf392498c025629632e700dfb33b0bd985405",
+      "riderConfigSha256": "26834297088013735f36263365a645d3990ef81f9a98a1910c211cd3fbd9976e",
+      "options": {
+        "renderDistance": "13",
+        "simulationDistance": "6",
+        "enableVsync": "true",
+        "maxFps": "120",
+        "graphicsMode": "1",
+        "resourcePacks": "[\"vanilla\",\"pfm-asset-resources\",\"mod_resources\",\"programmer_art\",\"create:legacy_copper\"]"
+      },
+      "dhVersion": "2.4.5-b",
+      "dhJarSha256": "e29c5d6a47ce40ec174f96104ac3639605de30e3811b39907de7070feb230cc2",
+      "dhFilename": "DistantHorizons-2.4.5-b-1.20.1-fabric-forge.jar",
+      "chunkPhotos": "false",
+      "entityWitness": "false",
+      "groundCase": "false",
+      "transitionDiagnostics": false,
+      "diagnosticLookDown": false,
+      "renderWidth": 2560,
+      "renderHeight": 1600,
+      "cloudDisabled": "false",
+      "cloudPhotos": "false",
+      "gcProfile": "production",
+      "runtimeProfile": "production",
+      "javaExe": "C:\\Users\\3k9s\\AppData\\Roaming\\.minecraft\\runtime\\java-runtime-delta\\bin\\java.exe",
+      "javaSha256": "0afb1170b83c156dfdb7f54bb34c9b058064175c329a5d80b782bcc9dbaa2164",
+      "javaVersion": "openjdk version \"21.0.7\" 2025-04-15 LTS\nOpenJDK Runtime Environment Microsoft-11369940 (build 21.0.7+6-LTS)\nOpenJDK 64-Bit Server VM Microsoft-11369940 (build 21.0.7+6-LTS, mixed mode)\n",
+      "companionSha": null,
+      "regime": "cold",
+      "terrainProvenance": "new seed 8799d65b99d28d9fcad407b0300e67dffd4587958c006dc56413b6a805b0382e",
+      "sparkBackgroundProfiler": false
+    },
+    "session": "result=END\nseed=742011\nstartWorldTick=34\nepochMillis=1796480564616\nmonoNanos=39179975878650\nepochBracketNanos=1900\nendEpochMillis=1796480813158\nendMonoNanos=39428517752450\nendEpochBracketNanos=2900\nrows=4748\nframes=21660\napproachFreshFastTicks=1150\nmeasuredFreshUnloadedTicks=1255\n",
+    "flight": {
+      "frames": 13341,
+      "meanMs": 9.58027944681808,
+      "fps": 104.38108883474503,
+      "low": 36.80081910933614,
+      "over50": 0,
+      "maxMs": 46.9429,
+      "outsideMeanMs": 0.08757462708942358,
+      "renderCpuMeanMs": 7.398480248856908,
+      "p99Ms": 22.7007,
+      "over33_333": 13
+    },
+    "perPhase": {
+      "flight": {
+        "frames": 13341,
+        "meanMs": 9.58027944681808,
+        "fps": 104.38108883474503,
+        "low": 36.80081910933614,
+        "over50": 0,
+        "maxMs": 46.9429,
+        "outsideMeanMs": 0.08757462708942358,
+        "renderCpuMeanMs": 7.398480248856908,
+        "p99Ms": 22.7007,
+        "over33_333": 13
+      },
+      "0": {
+        "frames": 4877,
+        "meanMs": 12.007169140865287,
+        "fps": 83.28357735851264,
+        "low": 5.570923028841726,
+        "over50": 74,
+        "maxMs": 1229.2011,
+        "outsideMeanMs": 0.0801700225548493,
+        "renderCpuMeanMs": 8.993105392659421
+      },
+      "1": {
+        "frames": 1951,
+        "meanMs": 9.309973244490005,
+        "fps": 107.41169429158542,
+        "low": 40.63567194334412,
+        "over50": 0,
+        "maxMs": 35.0836,
+        "outsideMeanMs": 0.07183106099436186,
+        "renderCpuMeanMs": 7.143772424397745
+      },
+      "2": {
+        "frames": 1944,
+        "meanMs": 10.266113580246914,
+        "fps": 97.40784496326881,
+        "low": 35.523265696443396,
+        "over50": 0,
+        "maxMs": 33.0912,
+        "outsideMeanMs": 0.0865207304526749,
+        "renderCpuMeanMs": 9.018132716049383
+      },
+      "3": {
+        "frames": 1901,
+        "meanMs": 10.037724566017886,
+        "fps": 99.62417213413487,
+        "low": 32.52927472078497,
+        "over50": 0,
+        "maxMs": 44.882,
+        "outsideMeanMs": 0.11106991057338243,
+        "renderCpuMeanMs": 7.833048395581273
+      },
+      "4": {
+        "frames": 707,
+        "meanMs": 9.466146110325319,
+        "fps": 105.63961176441565,
+        "low": 40.3733118278159,
+        "over50": 0,
+        "maxMs": 45.8941,
+        "outsideMeanMs": 0.07047171145685997,
+        "renderCpuMeanMs": 7.271039603960396
+      },
+      "5": {
+        "frames": 1890,
+        "meanMs": 9.627154497354498,
+        "fps": 103.87285259365017,
+        "low": 36.783859397375835,
+        "over50": 0,
+        "maxMs": 42.9072,
+        "outsideMeanMs": 0.07141349206349207,
+        "renderCpuMeanMs": 7.05191798941799
+      },
+      "6": {
+        "frames": 2160,
+        "meanMs": 9.278075879629629,
+        "fps": 107.78096805562221,
+        "low": 43.50231610285688,
+        "over50": 0,
+        "maxMs": 31.4304,
+        "outsideMeanMs": 0.08381652777777777,
+        "renderCpuMeanMs": 7.298900462962963
+      },
+      "7": {
+        "frames": 2018,
+        "meanMs": 9.411559811694747,
+        "fps": 106.25231311364627,
+        "low": 37.246623194536454,
+        "over50": 0,
+        "maxMs": 46.9429,
+        "outsideMeanMs": 0.10944177403369673,
+        "renderCpuMeanMs": 7.030475718533201
+      },
+      "8": {
+        "frames": 770,
+        "meanMs": 8.683963896103895,
+        "fps": 115.15478552929672,
+        "low": 50.378087547040536,
+        "over50": 0,
+        "maxMs": 33.4194,
+        "outsideMeanMs": 0.08072506493506494,
+        "renderCpuMeanMs": 5.0933441558441555
+      },
+      "9": {
+        "frames": 3432,
+        "meanMs": 14.571758886946387,
+        "fps": 68.62589531973494,
+        "low": 30.08006539921876,
+        "over50": 1,
+        "maxMs": 80.3057,
+        "outsideMeanMs": 0.0651493006993007,
+        "renderCpuMeanMs": 13.658216783216783
+      }
+    },
+    "stages": {
+      "wholeRun": {
+        "wall": 9.493312750018728,
+        "renderThreadCpu": 7.399898868829125,
+        "gpuElapsed": null
+      },
+      "gameRender": {
+        "wall": 5.396029964791371,
+        "renderThreadCpu": 5.026125552475841,
+        "gpuElapsed": 6.833848385975427
+      },
+      "beforeRender": {
+        "wall": 1.1112357629785004,
+        "renderThreadCpu": 0.9586392239119035,
+        "gpuElapsed": null
+      },
+      "afterRender": {
+        "wall": 2.9860470222488575,
+        "renderThreadCpu": 1.4151340924413813,
+        "gpuElapsed": null
+      },
+      "flip": {
+        "wall": 0.34285022099033635,
+        "renderThreadCpu": 0.3932878867330886,
+        "gpuElapsed": 0.07540343062631105
+      },
+      "swap": {
+        "wall": 0.3263043598771444,
+        "renderThreadCpu": 0.3698778934751667,
+        "gpuElapsed": 0.0739208822295475
+      },
+      "poll": {
+        "wall": 0.012761030788823133,
+        "renderThreadCpu": 0.022239493595025844,
+        "gpuElapsed": null
+      },
+      "fpsLimit": {
+        "wall": 2.234200052438385,
+        "renderThreadCpu": 0.6414338152670612,
+        "gpuElapsed": null
+      },
+      "prepareSky": {
+        "wall": 0.6876958348939995,
+        "renderThreadCpu": 0.4787343621245037,
+        "gpuElapsed": 0.4543231405454
+      },
+      "opaqueTerrain": {
+        "wall": 0.929294291707244,
+        "renderThreadCpu": 0.8509532549254626,
+        "gpuElapsed": 0.44207770812106684
+      },
+      "cutoutMipped": {
+        "wall": 0.01571841336429695,
+        "renderThreadCpu": 0.009363997303168777,
+        "gpuElapsed": 0.0008385208270902008
+      },
+      "cutout": {
+        "wall": 0.5279542512547756,
+        "renderThreadCpu": 0.5079968536969062,
+        "gpuElapsed": 1.2338266083308362
+      },
+      "entities": {
+        "wall": 1.0396068020076412,
+        "renderThreadCpu": 1.0159937073938123,
+        "gpuElapsed": 0.024074740185795623
+      },
+      "blockEntities": {
+        "wall": 0.2873340250206008,
+        "renderThreadCpu": 0.29613641471271257,
+        "gpuElapsed": 0.03548702187593647
+      },
+      "translucent": {
+        "wall": 0.4473709491347666,
+        "renderThreadCpu": 0.4389373735860364,
+        "gpuElapsed": 1.083760532214564
+      },
+      "tripwire": {
+        "wall": 0.020332931305715785,
+        "renderThreadCpu": 0.017557494943441457,
+        "gpuElapsed": 0.0007573652981720107
+      },
+      "particles": {
+        "wall": 0.09647482208405124,
+        "renderThreadCpu": 0.07608247808824631,
+        "gpuElapsed": 0.03345254300269704
+      },
+      "weather": {
+        "wall": 0.013115551726721103,
+        "renderThreadCpu": 0.01170499662896097,
+        "gpuElapsed": 0.0007446592747977225
+      },
+      "lateLevel": {
+        "wall": 0.05142994231777661,
+        "renderThreadCpu": 0.05852498314480485,
+        "gpuElapsed": 0.06601043811807013
+      },
+      "afterLevel": {
+        "wall": 1.2797021499737806,
+        "renderThreadCpu": 1.2641396359277848,
+        "gpuElapsed": 3.458495108181001
+      },
+      "preSwap": {
+        "wall": 0.4020873848228332,
+        "renderThreadCpu": 0.3757303917896472,
+        "gpuElapsed": 0.13283022595145338
+      }
+    },
+    "scopes": {
+      "nearCoverage": {
+        "n": 13349,
+        "meanMs": 0.22020603041426323,
+        "p50Ms": 0.1743,
+        "p99Ms": 0.7727,
+        "maxMs": 1.4317
+      },
+      "skyTint": {
+        "n": 13349,
+        "meanMs": 0.09730664469248633,
+        "p50Ms": 0.081,
+        "p99Ms": 0.2747,
+        "maxMs": 0.5609
+      },
+      "xaeroProcess": {
+        "n": 13349,
+        "meanMs": 0.3297883736609484,
+        "p50Ms": 0.1081,
+        "p99Ms": 2.8059,
+        "maxMs": 9.5473
+      },
+      "xaeroVram": {
+        "n": 13349,
+        "meanMs": 0.05061608360176792,
+        "p50Ms": 0.046,
+        "p99Ms": 0.1388,
+        "maxMs": 0.4137
+      },
+      "createBuffer": {
+        "n": 13349,
+        "meanMs": 0.04552683347067196,
+        "p50Ms": 0.0353,
+        "p99Ms": 0.1148,
+        "maxMs": 0.3673
+      },
+      "gui": {
+        "n": 13349,
+        "meanMs": 1.0614942167952655,
+        "p50Ms": 0.898,
+        "p99Ms": 3.7316,
+        "maxMs": 8.018
+      },
+      "clientTick": {
+        "n": 13349,
+        "meanMs": 0.5782641696007191,
+        "p50Ms": 0.0,
+        "p99Ms": 6.996,
+        "maxMs": 18.5619
+      },
+      "cloudWhole": {
+        "n": 13349,
+        "meanMs": 0.18644259495093266,
+        "p50Ms": 0.1651,
+        "p99Ms": 0.4977,
+        "maxMs": 1.2061
+      },
+      "meshWhole": {
+        "n": 13349,
+        "meanMs": 1.01457211776163,
+        "p50Ms": 0.838,
+        "p99Ms": 2.9261,
+        "maxMs": 34.4464
+      }
+    },
+    "gpuAllSession": {
+      "G": {
+        "meanMs": 1.226,
+        "samples": 21657
+      },
+      "W": {
+        "meanMs": 0.917,
+        "samples": 21658
+      },
+      "cloud depth": {
+        "meanMs": 0.059,
+        "samples": 21658
+      },
+      "cloud march": {
+        "meanMs": 1.047,
+        "samples": 21657
+      },
+      "cloud composite": {
+        "meanMs": 0.786,
+        "samples": 21657
+      },
+      "cloud resolve": {
+        "meanMs": 0.273,
+        "samples": 21462
+      },
+      "cloud effect prefix": {
+        "meanMs": 0.642,
+        "samples": 2247
+      },
+      "regional precipitation": {
+        "meanMs": 0.008,
+        "samples": 1969
+      },
+      "regional lightning": {
+        "meanMs": 0.001,
+        "samples": 276
+      }
+    },
+    "server": {
+      "measuredTicks": 2558,
+      "durationSeconds": 127.8536226,
+      "effectiveTps": 20.007254765106673,
+      "meanMs": 11.059360985144645,
+      "maxMs": 507.0575,
+      "over50": 39
+    },
+    "probeSummary": "utcMillis=1796480574727 nano=39190086735900 frames=21660 gpuEvery=4 ringSkipped=0 pending=0 duplicateMarkers=0 stackAttempts=0 stackDiscarded=0 maxCaptureMs=0.0 gl=0",
+    "ifFastUpload": true,
+    "slowFrames": []
+  }
+}

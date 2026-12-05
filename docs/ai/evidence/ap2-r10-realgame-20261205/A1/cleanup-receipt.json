@@ -1,0 +1,7 @@
+{
+  "pid": 43632,
+  "terminated": true,
+  "cleanupExit": 0,
+  "reason": "Explicit user permission; END and saved data, exited Render/Server threads, DestroyJavaVM only waits for mod background threads",
+  "time": 1796480889.449946
+}
