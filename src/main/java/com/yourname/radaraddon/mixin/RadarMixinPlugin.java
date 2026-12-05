@@ -28,6 +28,8 @@ public class RadarMixinPlugin implements IMixinConfigPlugin {
 
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
+        if (mixinClassName.endsWith(".MixinDensityAddScratch"))
+            return Boolean.getBoolean("radar.perf.ap2Reuse");
         boolean dhHeight = mixinClassName.endsWith(".MixinWorldGenRegionHeightRead")
                 || mixinClassName.endsWith(".MixinDhRegionReadQueries");
         if (dhHeight && !resourcePresent("com/llamalad7/mixinextras/injector/wrapoperation/WrapOperation.class")) return false;
