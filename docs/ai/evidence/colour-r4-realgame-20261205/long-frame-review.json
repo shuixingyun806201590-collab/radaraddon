@@ -1,0 +1,431 @@
+{
+  "raw_commit": "a6c1ef09e9b875a53096cd5b4bf0c2d047719547",
+  "baseline_source": "e52c57610489900b770c9147ffafee49d3c2769d",
+  "candidate_source": "16d879e5f42bc18f574a6f418aeee0aa76371c99",
+  "valid_phases": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+  ],
+  "pairs": [
+    [
+      "base1",
+      "new1"
+    ],
+    [
+      "base2",
+      "new2"
+    ]
+  ],
+  "unpaired": [
+    "base3"
+  ],
+  "runs": {
+    "base1": {
+      "frames": 14501,
+      "duration_s": 127.7807,
+      "average_fps": 113.4835,
+      "low_1pct_fps": 51.549,
+      "p99_ms": 15.343,
+      "phase3": {
+        "duration_s": 18.987,
+        "low_1pct_fps": 48.7652,
+        "over50": 0
+      },
+      "jfr_sha256": "b78419edf7f10166fdf106ea88e2c3bb2bc03e97ab611a0b3a843ace231821a6",
+      "startup_render_stalls": 3,
+      "recorded_z_allocation_stall": 0,
+      "recorded_object_allocation_samples": 0,
+      "recorded_thread_allocation_statistics": 0,
+      "long_frames": [
+        {
+          "row": 17826,
+          "phase": 7,
+          "ms": 66.0975,
+          "far_mesh_callbacks_ms": 0.8035,
+          "cloud_callbacks_ms": 0.1926,
+          "render_jfr_points_or_waits": 0
+        }
+      ]
+    },
+    "new1": {
+      "frames": 13021,
+      "duration_s": 127.7129,
+      "average_fps": 101.9553,
+      "low_1pct_fps": 31.4222,
+      "p99_ms": 23.1743,
+      "phase3": {
+        "duration_s": 19.0316,
+        "low_1pct_fps": 19.6173,
+        "over50": 8
+      },
+      "jfr_sha256": "cb8254dd2f896fb82bc52a1a8018e168102125579c9b83f9aacf83a9412ddc98",
+      "startup_render_stalls": 3,
+      "recorded_z_allocation_stall": 0,
+      "recorded_object_allocation_samples": 0,
+      "recorded_thread_allocation_statistics": 0,
+      "long_frames": [
+        {
+          "row": 6662,
+          "phase": 2,
+          "ms": 93.1776,
+          "far_mesh_callbacks_ms": 80.5626,
+          "cloud_callbacks_ms": 0.2455,
+          "render_jfr_points_or_waits": 0
+        },
+        {
+          "row": 9109,
+          "phase": 3,
+          "ms": 74.1369,
+          "far_mesh_callbacks_ms": 6.3474,
+          "cloud_callbacks_ms": 0.5243,
+          "render_jfr_points_or_waits": 3
+        },
+        {
+          "row": 9105,
+          "phase": 3,
+          "ms": 71.163,
+          "far_mesh_callbacks_ms": 1.9973,
+          "cloud_callbacks_ms": 0.2842,
+          "render_jfr_points_or_waits": 0
+        },
+        {
+          "row": 9121,
+          "phase": 3,
+          "ms": 67.5175,
+          "far_mesh_callbacks_ms": 2.6628,
+          "cloud_callbacks_ms": 0.401,
+          "render_jfr_points_or_waits": 1
+        },
+        {
+          "row": 9107,
+          "phase": 3,
+          "ms": 65.1379,
+          "far_mesh_callbacks_ms": 17.9108,
+          "cloud_callbacks_ms": 0.3142,
+          "render_jfr_points_or_waits": 0
+        },
+        {
+          "row": 8615,
+          "phase": 3,
+          "ms": 58.3811,
+          "far_mesh_callbacks_ms": 1.9019,
+          "cloud_callbacks_ms": 0.1951,
+          "render_jfr_points_or_waits": 0
+        },
+        {
+          "row": 7211,
+          "phase": 2,
+          "ms": 56.971,
+          "far_mesh_callbacks_ms": 39.8725,
+          "cloud_callbacks_ms": 0.5886,
+          "render_jfr_points_or_waits": 0
+        },
+        {
+          "row": 9108,
+          "phase": 3,
+          "ms": 56.7911,
+          "far_mesh_callbacks_ms": 3.4635,
+          "cloud_callbacks_ms": 0.3493,
+          "render_jfr_points_or_waits": 1
+        },
+        {
+          "row": 15811,
+          "phase": 7,
+          "ms": 56.0209,
+          "far_mesh_callbacks_ms": 1.4518,
+          "cloud_callbacks_ms": 0.1858,
+          "render_jfr_points_or_waits": 1
+        },
+        {
+          "row": 9116,
+          "phase": 3,
+          "ms": 55.2472,
+          "far_mesh_callbacks_ms": 6.9375,
+          "cloud_callbacks_ms": 0.2928,
+          "render_jfr_points_or_waits": 0
+        },
+        {
+          "row": 9115,
+          "phase": 3,
+          "ms": 54.3634,
+          "far_mesh_callbacks_ms": 8.5145,
+          "cloud_callbacks_ms": 0.6112,
+          "render_jfr_points_or_waits": 1
+        },
+        {
+          "row": 15733,
+          "phase": 7,
+          "ms": 51.8346,
+          "far_mesh_callbacks_ms": 4.2959,
+          "cloud_callbacks_ms": 0.8413,
+          "render_jfr_points_or_waits": 1
+        }
+      ]
+    },
+    "new2": {
+      "frames": 12340,
+      "duration_s": 127.7646,
+      "average_fps": 96.5839,
+      "low_1pct_fps": 30.8208,
+      "p99_ms": 25.9777,
+      "phase3": {
+        "duration_s": 19.1835,
+        "low_1pct_fps": 27.196,
+        "over50": 1
+      },
+      "jfr_sha256": "e75f19e8e029e8a1efc489d2fb87bcb432399abf111239ecac5633a7d1758a93",
+      "startup_render_stalls": 3,
+      "recorded_z_allocation_stall": 0,
+      "recorded_object_allocation_samples": 0,
+      "recorded_thread_allocation_statistics": 0,
+      "long_frames": [
+        {
+          "row": 9964,
+          "phase": 3,
+          "ms": 77.197,
+          "far_mesh_callbacks_ms": 3.1449,
+          "cloud_callbacks_ms": 0.677,
+          "render_jfr_points_or_waits": 0
+        },
+        {
+          "row": 15700,
+          "phase": 7,
+          "ms": 58.1616,
+          "far_mesh_callbacks_ms": 1.1026,
+          "cloud_callbacks_ms": 0.1879,
+          "render_jfr_points_or_waits": 0
+        },
+        {
+          "row": 15063,
+          "phase": 7,
+          "ms": 54.7415,
+          "far_mesh_callbacks_ms": 4.3584,
+          "cloud_callbacks_ms": 0.7309,
+          "render_jfr_points_or_waits": 1
+        }
+      ]
+    },
+    "base2": {
+      "frames": 12566,
+      "duration_s": 127.611,
+      "average_fps": 98.4711,
+      "low_1pct_fps": 27.0952,
+      "p99_ms": 28.198,
+      "phase3": {
+        "duration_s": 19.1409,
+        "low_1pct_fps": 17.9971,
+        "over50": 10
+      },
+      "jfr_sha256": "09c7a6743fb6daaf16dc99098b8ba255786bc1d9e14369bd8152039c020a108d",
+      "startup_render_stalls": 1,
+      "recorded_z_allocation_stall": 0,
+      "recorded_object_allocation_samples": 0,
+      "recorded_thread_allocation_statistics": 0,
+      "long_frames": [
+        {
+          "row": 9358,
+          "phase": 3,
+          "ms": 85.6482,
+          "far_mesh_callbacks_ms": 3.1459,
+          "cloud_callbacks_ms": 0.4604,
+          "render_jfr_points_or_waits": 0
+        },
+        {
+          "row": 10216,
+          "phase": 3,
+          "ms": 80.2872,
+          "far_mesh_callbacks_ms": 66.9288,
+          "cloud_callbacks_ms": 0.3568,
+          "render_jfr_points_or_waits": 0
+        },
+        {
+          "row": 9102,
+          "phase": 3,
+          "ms": 74.6834,
+          "far_mesh_callbacks_ms": 8.3652,
+          "cloud_callbacks_ms": 0.6586,
+          "render_jfr_points_or_waits": 4
+        },
+        {
+          "row": 15433,
+          "phase": 7,
+          "ms": 62.6979,
+          "far_mesh_callbacks_ms": 1.6013,
+          "cloud_callbacks_ms": 0.9268,
+          "render_jfr_points_or_waits": 0
+        },
+        {
+          "row": 15726,
+          "phase": 7,
+          "ms": 60.4906,
+          "far_mesh_callbacks_ms": 1.0801,
+          "cloud_callbacks_ms": 0.2239,
+          "render_jfr_points_or_waits": 0
+        },
+        {
+          "row": 9150,
+          "phase": 3,
+          "ms": 59.4786,
+          "far_mesh_callbacks_ms": 5.4211,
+          "cloud_callbacks_ms": 0.555,
+          "render_jfr_points_or_waits": 1
+        },
+        {
+          "row": 9121,
+          "phase": 3,
+          "ms": 58.961,
+          "far_mesh_callbacks_ms": 4.9957,
+          "cloud_callbacks_ms": 1.5956,
+          "render_jfr_points_or_waits": 0
+        },
+        {
+          "row": 12561,
+          "phase": 5,
+          "ms": 58.6365,
+          "far_mesh_callbacks_ms": 6.7066,
+          "cloud_callbacks_ms": 0.6993,
+          "render_jfr_points_or_waits": 0
+        },
+        {
+          "row": 8169,
+          "phase": 2,
+          "ms": 56.445499,
+          "far_mesh_callbacks_ms": 2.043396,
+          "cloud_callbacks_ms": 0.4091,
+          "render_jfr_points_or_waits": 0
+        },
+        {
+          "row": 9129,
+          "phase": 3,
+          "ms": 54.6901,
+          "far_mesh_callbacks_ms": 4.4493,
+          "cloud_callbacks_ms": 1.068,
+          "render_jfr_points_or_waits": 1
+        },
+        {
+          "row": 9160,
+          "phase": 3,
+          "ms": 54.1896,
+          "far_mesh_callbacks_ms": 4.1072,
+          "cloud_callbacks_ms": 0.7592,
+          "render_jfr_points_or_waits": 0
+        },
+        {
+          "row": 9131,
+          "phase": 3,
+          "ms": 51.963,
+          "far_mesh_callbacks_ms": 3.4259,
+          "cloud_callbacks_ms": 0.73,
+          "render_jfr_points_or_waits": 1
+        },
+        {
+          "row": 9153,
+          "phase": 3,
+          "ms": 51.0161,
+          "far_mesh_callbacks_ms": 2.1339,
+          "cloud_callbacks_ms": 0.2735,
+          "render_jfr_points_or_waits": 0
+        },
+        {
+          "row": 9234,
+          "phase": 3,
+          "ms": 51.0015,
+          "far_mesh_callbacks_ms": 2.8356,
+          "cloud_callbacks_ms": 0.2428,
+          "render_jfr_points_or_waits": 0
+        }
+      ]
+    },
+    "base3": {
+      "frames": 13505,
+      "duration_s": 127.7718,
+      "average_fps": 105.6962,
+      "low_1pct_fps": 35.5949,
+      "p99_ms": 21.476,
+      "phase3": {
+        "duration_s": 19.0797,
+        "low_1pct_fps": 25.0125,
+        "over50": 4
+      },
+      "jfr_sha256": "53378c9d1091e6217b47f64519af2e7d7a918240c2214e17db418f5029a754a3",
+      "startup_render_stalls": 3,
+      "recorded_z_allocation_stall": 0,
+      "recorded_object_allocation_samples": 0,
+      "recorded_thread_allocation_statistics": 0,
+      "long_frames": [
+        {
+          "row": 10132,
+          "phase": 3,
+          "ms": 74.7293,
+          "far_mesh_callbacks_ms": 1.1449,
+          "cloud_callbacks_ms": 0.175,
+          "render_jfr_points_or_waits": 0
+        },
+        {
+          "row": 10245,
+          "phase": 3,
+          "ms": 74.1506,
+          "far_mesh_callbacks_ms": 1.4594,
+          "cloud_callbacks_ms": 0.1801,
+          "render_jfr_points_or_waits": 2
+        },
+        {
+          "row": 7230,
+          "phase": 2,
+          "ms": 73.6598,
+          "far_mesh_callbacks_ms": 4.8509,
+          "cloud_callbacks_ms": 0.4275,
+          "render_jfr_points_or_waits": 0
+        },
+        {
+          "row": 9955,
+          "phase": 3,
+          "ms": 68.9058,
+          "far_mesh_callbacks_ms": 2.4839,
+          "cloud_callbacks_ms": 0.3207,
+          "render_jfr_points_or_waits": 1
+        },
+        {
+          "row": 9956,
+          "phase": 3,
+          "ms": 52.0658,
+          "far_mesh_callbacks_ms": 4.5955,
+          "cloud_callbacks_ms": 1.0925,
+          "render_jfr_points_or_waits": 1
+        },
+        {
+          "row": 18274,
+          "phase": 8,
+          "ms": 50.9772,
+          "far_mesh_callbacks_ms": 1.1492,
+          "cloud_callbacks_ms": 0.2081,
+          "render_jfr_points_or_waits": 0
+        }
+      ]
+    }
+  },
+  "selected_marker_intervals": [
+    {
+      "run": "new1",
+      "row": 6662,
+      "from": "gameBegin",
+      "to": "sky",
+      "wall_ms": 79.7868,
+      "gpu_query_ms": null
+    },
+    {
+      "run": "new2",
+      "row": 9964,
+      "from": "sky",
+      "to": "solid",
+      "wall_ms": 56.191,
+      "gpu_query_ms": 0.148832
+    }
+  ]
+}
