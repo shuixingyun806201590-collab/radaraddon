@@ -1,0 +1,14 @@
+{
+  "label": "Av",
+  "run": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-162037-candidate-b143a",
+  "dh": "2.4.5-b",
+  "expectedSettingsDifferences": {},
+  "R4Matches": true,
+  "renderDistance": 13,
+  "radius": 64,
+  "threads": 4,
+  "worldSeed": 742011,
+  "probe": "376fb55aa08c2eeea6cb1d61a0cae977d6317f82608f99cb444715bbb0c8bcbf",
+  "status": "result=END",
+  "acceptedInput": true
+}

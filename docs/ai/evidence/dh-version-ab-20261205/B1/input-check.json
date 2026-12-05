@@ -1,0 +1,63 @@
+{
+  "label": "B1",
+  "run": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-153453-candidate-2b2bf",
+  "dh": "3.2.0-b",
+  "expectedSettingsDifferences": {
+    "common.multiThreading.numberOfThreads": {
+      "expected": 4,
+      "actual": 16
+    },
+    "common.logging.warning.showExplicitGcDisabledWarning": {
+      "expected": false,
+      "actual": true
+    },
+    "common.logging.warning.logExplicitGcDisabledWarning": {
+      "expected": false,
+      "actual": true
+    },
+    "client.advanced.graphics.culling.enableCaveCulling": {
+      "expected": false,
+      "actual": true
+    },
+    "client.advanced.graphics.texture.blocksDontUseSideTextureCsv": {
+      "expected": "grass_block,mycelium,nylium,dirt_path,grass",
+      "actual": "grass_block,mycelium,nylium,dirt_path"
+    },
+    "client.advanced.graphics.genericRendering.enableCloudRendering": {
+      "expected": false,
+      "actual": true
+    },
+    "client.advanced.graphics.quality.verticalQuality": {
+      "expected": "HIGH",
+      "actual": "MEDIUM"
+    },
+    "client.advanced.graphics.quality.lodChunkRenderDistanceRadius": {
+      "expected": 64,
+      "actual": 256
+    },
+    "client.advanced.graphics.quality.horizontalQuality": {
+      "expected": "HIGH",
+      "actual": "MEDIUM"
+    },
+    "client.advanced.graphics.quality.transparency": {
+      "expected": "FAKE",
+      "actual": "COMPLETE"
+    },
+    "client.advanced.graphics.quality.vanillaFadeMode": {
+      "expected": "NONE",
+      "actual": "DOUBLE_PASS"
+    },
+    "client.advanced.graphics.fog.enableDhFog": {
+      "expected": false,
+      "actual": true
+    }
+  },
+  "R4Matches": true,
+  "renderDistance": 13,
+  "radius": 256,
+  "threads": 16,
+  "worldSeed": 742011,
+  "probe": "7985d294c574df2a9df2d1ee57dcd305a939178abe4de21b0f358ef30ff8edf5",
+  "status": "result=END",
+  "acceptedInput": false
+}
