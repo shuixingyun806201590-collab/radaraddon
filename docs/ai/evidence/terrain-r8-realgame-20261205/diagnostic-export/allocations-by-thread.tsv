@@ -1,0 +1,297 @@
+sample_weight_bytes_estimate	sample_events	truncated_stack_events	thread
+83673367272	7039	1405	java:302 Server thread
+42944299712	1949	72	java:208 Worker-ResourceReload-27
+34366569152	3800	2062	java:1 main
+33061664160	2705	876	java:527 DH-World Gen Thread[2]
+33052961688	2626	837	java:526 DH-World Gen Thread[1]
+32731781032	2736	918	java:528 DH-World Gen Thread[3]
+31769079928	2557	854	java:525 DH-World Gen Thread[0]
+14752653792	1204	922	java:497 radaraddon-gps-seed
+12333890016	461	0	java:362 minecraft_overworld - Light
+10695102736	588	182	java:358 C2ME worker #4
+10668193040	616	218	java:355 C2ME worker #1
+10571354040	588	175	java:356 C2ME worker #2
+10477084664	631	186	java:357 C2ME worker #3
+10433891848	532	165	java:359 C2ME worker #5
+6808493696	695	0	java:465 DH-Render Loader Thread[1]
+6786824160	506	13	java:77 pool-3-thread-1
+6679485416	690	0	java:466 DH-Render Loader Thread[2]
+6602455656	594	0	java:467 DH-Render Loader Thread[3]
+6413754856	690	0	java:464 DH-Render Loader Thread[0]
+2411332776	230	0	java:370 DH-Update Propagator Thread[3]
+2321259400	215	0	java:368 DH-Update Propagator Thread[1]
+2316600800	212	0	java:369 DH-Update Propagator Thread[2]
+2285447864	208	0	java:367 DH-Update Propagator Thread[0]
+2050432984	249	62	java:115 pool-5-thread-1
+1820972344	86	0	java:182 Worker-ResourceReload-2
+1574623248	144	1	java:314 Physics thread
+1510449336	44	1	java:186 Worker-ResourceReload-6
+1244147128	39	5	java:202 Worker-ResourceReload-21
+1167055720	56	12	java:198 Worker-ResourceReload-17
+1090302272	98	0	java:364 DH-LOD Builder Thread[1]
+1046162296	77	0	java:365 DH-LOD Builder Thread[2]
+1041229696	94	0	java:312 C2ME Storage #2
+1037139384	104	0	java:363 DH-LOD Builder Thread[0]
+952176528	68	0	java:366 DH-LOD Builder Thread[3]
+791133824	90	0	java:299 radaraddon-gps-io
+775558648	80	60	java:133 modloading-worker-0
+761822096	91	0	java:493 radaraddon-far-mesh-cover
+750014248	18	2	java:190 Worker-ResourceReload-10
+711364104	21	0	java:192 Worker-ResourceReload-12
+700372336	65	0	java:353 c2me_sched
+687749336	20	0	java:204 Worker-ResourceReload-23
+687348344	30	3	java:187 Worker-ResourceReload-7
+672501224	102	44	java:153 modloading-worker-0
+615724000	75	0	java:361 radaraddon_activity - Light
+503722960	55	38	java:147 modloading-worker-0
+502595360	26	4	java:207 Worker-ResourceReload-26
+501005696	30	22	java:152 modloading-worker-0
+495143216	26	16	java:144 modloading-worker-0
+488013176	17	2	java:184 Worker-ResourceReload-4
+487534472	19	0	java:199 Worker-ResourceReload-18
+479519552	18	0	java:196 Worker-ResourceReload-15
+475743440	56	0	java:174 radaraddon-gps-io
+472063384	16	4	java:200 Worker-ResourceReload-19
+460161304	28	6	java:129 modloading-worker-0
+454821608	18	0	java:183 Worker-ResourceReload-3
+447677424	14	2	java:197 Worker-ResourceReload-16
+437054064	19	2	java:189 Worker-ResourceReload-9
+436126064	9	0	java:205 Worker-ResourceReload-24
+428265776	30	25	java:137 modloading-worker-0
+421557544	13	0	java:206 Worker-ResourceReload-25
+420277032	13	0	java:209 Worker-ResourceReload-28
+418062272	13	0	java:191 Worker-ResourceReload-11
+405949800	13	0	java:195 Worker-ResourceReload-14
+404048720	13	0	java:188 Worker-ResourceReload-8
+396683960	19	1	java:203 Worker-ResourceReload-22
+391303944	55	0	java:512 radaraddon-far-mesh
+387181448	24	0	java:181 Worker-ResourceReload-1
+377687864	17	0	java:180 Worker-ResourceReload-0
+367958736	10	1	java:211 Worker-ResourceReload-30
+362456384	40	38	java:149 modloading-worker-0
+357892536	17	0	java:185 Worker-ResourceReload-5
+345422408	11	0	java:194 Worker-ResourceReload-13
+338255328	12	9	java:125 modloading-worker-0
+331156608	23	1	java:210 Worker-ResourceReload-29
+316983064	24	23	java:139 modloading-worker-0
+233793976	32	13	java:380 Netty Local Client IO #0
+230224184	6	3	java:124 modloading-worker-0
+207976648	21	1	java:507 radaraddon-dh-ground-8
+206004088	18	12	java:143 modloading-worker-0
+203688856	24	3	java:502 radaraddon-dh-ground-3
+198985840	24	2	java:501 radaraddon-dh-ground-2
+198322680	28	0	java:505 radaraddon-dh-ground-6
+196673152	21	11	java:132 modloading-worker-0
+196315624	29	3	java:504 radaraddon-dh-ground-5
+195338648	23	0	java:503 radaraddon-dh-ground-4
+194917648	20	0	java:506 radaraddon-dh-ground-7
+193591232	24	1	java:500 radaraddon-dh-ground-1
+188333336	16	11	java:131 modloading-worker-0
+165755608	32	0	java:309 DH-ClientTickTimer
+163406920	11	8	java:126 modloading-worker-0
+147721728	6	5	java:128 modloading-worker-0
+140873952	28	22	java:138 modloading-worker-0
+136632384	13	9	java:141 modloading-worker-0
+127305784	16	6	java:136 modloading-worker-0
+121066112	15	14	java:148 modloading-worker-0
+119407304	20	0	java:216 AsyncParticleTicker-1
+115557208	7	2	java:201 Worker-ResourceReload-20
+114928520	11	9	java:130 modloading-worker-0
+113972664	24	0	java:382 Thread-80
+99593816	15	0	java:531 AsyncParticleTicker-6
+95571112	13	0	java:491 AsyncParticleTicker-4
+87461704	17	17	java:142 modloading-worker-0
+79169224	6	3	java:122 modloading-worker-0
+77509424	3	2	java:123 modloading-worker-0
+71432088	6	0	java:408 Chunk Render Task Executor #2
+71358032	8	6	java:151 modloading-worker-0
+70552928	11	0	java:409 Chunk Render Task Executor #3
+68830520	6	2	java:146 modloading-worker-0
+66804024	7	0	java:410 Chunk Render Task Executor #4
+66462456	11	1	java:407 Chunk Render Task Executor #1
+64530592	14	0	java:406 Chunk Render Task Executor #0
+60109656	8	8	java:135 modloading-worker-0
+58507880	7	0	java:411 Chunk Render Task Executor #5
+58052864	6	0	java:413 Chunk Render Task Executor #7
+56523128	5	4	java:145 modloading-worker-0
+56162408	3	0	java:414 Chunk Render Task Executor #8
+55748512	6	4	java:127 modloading-worker-0
+55742600	6	0	java:360 radaraddon_industry - Light
+53786872	5	0	java:508 radaraddon-far-mesh-colour
+52587264	5	0	java:412 Chunk Render Task Executor #6
+52546472	6	0	java:510 radaraddon-far-mesh-colour
+50401792	17	0	java:231 Thread-45
+50242960	5	0	java:517 radaraddon-terrain-ahead-3
+49712168	7	0	java:509 radaraddon-far-mesh-colour
+45716504	6	6	java:134 modloading-worker-0
+45112624	7	0	java:515 radaraddon-terrain-ahead-1
+42289176	3	0	java:518 radaraddon-terrain-ahead-4
+35939888	2	0	java:532 AsyncParticleTicker-5
+32948920	2	0	java:519 radaraddon-terrain-ahead-5
+29829392	7	0	java:415 Chunk Render Task Executor #9
+29715608	8	0	java:384 AsyncParticleTicker-3
+27378192	4	0	java:516 radaraddon-terrain-ahead-2
+25932056	6	0	java:470 Thread-90
+25869352	3	0	java:120 Datafixer Bootstrap
+24522576	7	0	java:460 DH-IO Thread[2]
+24275672	3	2	java:150 modloading-worker-0
+22867880	6	0	java:458 DH-IO Thread[0]
+22528560	2	0	java:459 DH-IO Thread[1]
+21861648	3	1	java:140 modloading-worker-0
+20962160	8	0	java:381 Netty Server IO #1
+20376392	7	0	java:238 Worker-Main-6
+20357912	8	0	java:239 Worker-Main-7
+20163184	4	0	java:499 radaraddon-dh-ground-truth-disk
+19031352	8	0	java:236 Worker-Main-4
+18556048	10	0	java:240 Worker-Main-8
+18533592	3	0	java:254 Worker-Main-22
+18437024	11	0	java:176 Worker-Main-1
+18155328	5	0	java:241 Worker-Main-9
+18143416	3	0	java:520 radaraddon-terrain-ahead-6
+17028968	1	0	java:376 ModernFix integrated server watchdog
+16671960	1	0	java:259 Worker-Main-27
+15969376	3	0	java:511 radaraddon-far-mesh-truth
+15863480	7	0	java:255 Worker-Main-23
+15836920	3	0	java:262 Worker-Main-30
+15826360	8	0	java:245 Worker-Main-13
+15718936	1	0	java:167 ForkJoinPool.commonPool-worker-2
+15510128	3	0	java:461 DH-IO Thread[3]
+15234512	4	0	java:457 radaraddon-far-mesh-dh-data
+14824360	10	0	java:235 Worker-Main-3
+14285424	10	0	java:244 Worker-Main-12
+13960648	4	0	java:249 Worker-Main-17
+13669544	11	3	java:76 pool-2-thread-1
+13668952	4	0	java:243 Worker-Main-11
+13621448	14	0	java:321 DH-Request Module Ticker [minecraft:overworld] Thread[0]
+13417992	3	0	java:248 Worker-Main-16
+13305232	13	0	java:319 DH-Update Propagate Queue [minecraft:overworld] Thread[0]
+13067088	4	0	java:270 KubeJS Recipe Event Worker 0
+12513576	4	0	java:242 Worker-Main-10
+12028080	1	0	java:282 KubeJS Recipe Event Worker 0
+12027848	3	0	java:298 KubeJS Recipe Event Worker 0
+11913088	3	0	java:263 Worker-Main-31
+11767560	1	0	java:269 KubeJS Recipe Event Worker 0
+11505672	2	0	java:271 KubeJS Recipe Event Worker 0
+11243312	1	0	java:289 KubeJS Recipe Event Worker 0
+10982584	3	0	java:268 KubeJS Recipe Event Worker 0
+10980656	4	0	java:279 KubeJS Recipe Event Worker 0
+10979112	2	0	java:273 KubeJS Recipe Event Worker 0
+10714464	3	0	java:277 KubeJS Recipe Event Worker 0
+10459872	2	0	java:295 KubeJS Recipe Event Worker 0
+10459840	1	0	java:287 KubeJS Recipe Event Worker 0
+9937136	1	0	java:280 KubeJS Recipe Event Worker 0
+9675728	5	0	java:284 KubeJS Recipe Event Worker 0
+9254000	5	0	java:256 Worker-Main-24
+9151968	4	0	java:286 KubeJS Recipe Event Worker 0
+8367176	5	0	java:294 KubeJS Recipe Event Worker 0
+8007264	2	0	java:237 Worker-Main-5
+7753360	6	0	java:246 Worker-Main-14
+7582624	4	0	java:297 KubeJS Recipe Event Worker 0
+7516344	4	0	java:250 Worker-Main-18
+7412688	7	0	java:247 Worker-Main-15
+7177472	9	0	java:165 ControlCraft-ControlChairClientInput
+7061464	5	0	java:253 Worker-Main-21
+7042832	7	0	java:69 JFR Periodic Tasks
+6799040	5	1	java:281 KubeJS Recipe Event Worker 0
+6798712	3	0	java:288 KubeJS Recipe Event Worker 0
+6788224	2	0	java:290 KubeJS Recipe Event Worker 0
+6738184	5	0	java:260 Worker-Main-28
+6324616	3	0	java:252 Worker-Main-20
+6274808	3	0	java:276 KubeJS Recipe Event Worker 0
+6268368	3	0	java:261 Worker-Main-29
+6014648	1	0	java:291 KubeJS Recipe Event Worker 0
+5600608	11	0	java:474 DefaultDispatcher-worker-2
+5569800	7	0	java:482 DefaultDispatcher-worker-9
+5449040	7	0	java:395 Sound engine
+5377232	4	0	java:264 Worker-Main-32
+5186120	12	0	java:492 DefaultDispatcher-worker-18
+5033520	8	0	java:483 DefaultDispatcher-worker-10
+5026104	9	0	java:471 DH-Positional Lock Cleanup Thread[0]
+5024320	10	0	java:488 DefaultDispatcher-worker-15
+4996544	12	0	java:485 DefaultDispatcher-worker-12
+4989608	10	0	java:481 DefaultDispatcher-worker-8
+4968528	1	0	java:272 KubeJS Recipe Event Worker 0
+4967936	1	0	java:274 KubeJS Recipe Event Worker 0
+4967680	1	0	java:292 KubeJS Recipe Event Worker 0
+4932728	10	0	java:487 DefaultDispatcher-worker-14
+4920120	10	0	java:490 DefaultDispatcher-worker-17
+4886368	2	0	java:251 Worker-Main-19
+4737824	10	0	java:480 DefaultDispatcher-worker-7
+4697896	3	0	java:258 Worker-Main-26
+4445648	2	0	java:278 KubeJS Recipe Event Worker 0
+4445240	1	0	java:285 KubeJS Recipe Event Worker 0
+4445232	2	0	java:275 KubeJS Recipe Event Worker 0
+4409800	11	0	java:392 DH-World Gen Queue Thread[0]
+4248776	9	0	java:478 DefaultDispatcher-worker-5
+4215432	2	0	java:472 Thread-91
+3817752	8	0	java:477 DefaultDispatcher-worker-4
+3788000	2	0	java:489 DefaultDispatcher-worker-16
+3742440	7	0	java:537 DefaultDispatcher-worker-20
+3701016	1	0	java:342 C2ME Storage #14
+3441952	1	0	java:257 Worker-Main-25
+3368048	2	1	java:522 RadarAddon PCM output
+3317288	1	0	java:221 HttpClient-2-Worker-0
+3272576	9	0	java:332 DH-Update Propagate Queue [minecraft:the_end] Thread[0]
+3261824	11	0	java:338 DH-Update Propagate Queue [minecraft:the_nether] Thread[0]
+3159704	13	0	java:326 DH-Update Propagate Queue [radaraddon:arena_sea] Thread[0]
+2970072	7	0	java:539 DefaultDispatcher-worker-22
+2885920	6	0	java:540 DefaultDispatcher-worker-23
+2861296	8	0	java:350 DH-Update Propagate Queue [radaraddon:activity] Thread[0]
+2846416	6	0	java:344 DH-Update Propagate Queue [radaraddon:industry] Thread[0]
+2758736	5	0	java:538 DefaultDispatcher-worker-21
+2391712	5	0	java:486 DefaultDispatcher-worker-13
+2381560	3	0	java:479 DefaultDispatcher-worker-6
+2358840	3	0	java:473 DefaultDispatcher-worker-1
+2255368	6	0	java:229 spark-monitoring-thread
+2157192	3	0	java:484 DefaultDispatcher-worker-11
+1971288	2	0	java:348 C2ME Storage #17
+1837728	3	0	java:313 C2ME Storage #3
+1565608	2	0	java:476 DefaultDispatcher-worker-3
+1438216	4	0	java:536 DefaultDispatcher-worker-19
+1185232	7	0	java:317 DH-delayed save cache cleaner Thread[0]
+950664	3	0	java:524 DH-LodQuadTree Data Retrieval Queue Thread[0]
+865784	5	0	java:310 C2ME Storage #1
+737488	3	0	java:541 DefaultDispatcher-worker-24
+619120	7	0	java:377 zstdnet-traffic-stats
+523128	1	0	java:446 ForkJoinPool.commonPool-worker-22
+442144	5	0	java:403 Flywheel 7
+436864	1	0	java:548 DH-Cleanup Thread[0]
+430288	19	0	java:396 Flywheel 0
+425680	12	0	java:397 Flywheel 1
+425248	6	0	java:398 Flywheel 2
+411320	16	0	java:311 pool-19-thread-1
+408520	2	0	java:383 IO-Worker-33
+405088	7	0	java:401 Flywheel 5
+402208	12	0	java:399 Flywheel 3
+399040	11	0	java:402 Flywheel 6
+387232	9	0	java:400 Flywheel 4
+386808	9	0	java:405 Flywheel 9
+375696	1	0	java:393 DH-World Gen Progress Updater Thread[0]
+372664	8	0	java:404 Flywheel 8
+292744	11	0	java:354 CompletableFutureDelayScheduler
+261568	1	0	java:433 ForkJoinPool.commonPool-worker-9
+261104	1	0	java:462 pool-30-thread-1
+259584	10	0	java:227 radaraddon-sensor
+196392	7	0	java:375 radaraddon-world-telem
+138232	14	0	java:78 Thread-1
+116400	1	0	java:349 C2ME Storage #18
+104096	1	0	java:163 FileSystemWatchService
+88000	2	0	java:113 FileSystemWatchService
+80744	1	0	java:46 Reference Handler
+69656	1	0	java:347 C2ME Storage #16
+58848	6	0	java:114 DH-Log Ticker Thread[0]
+56928	5	0	java:374 ControlCraft-DebugFileLogger
+50648	4	0	java:62 C1 CompilerThread0
+44720	2	0	java:318 DH-Phantom Array Recycler Thread[0]
+38280	15	0	java:157 JEI Config File Watcher
+34232	4	0	java:64 C1 CompilerThread2
+25544	2	0	java:346 DH-DataSource Request Ticker [radaraddon:industry] Thread[0]
+15504	1	0	java:215 IO-Worker-2
+14680	3	0	java:63 C1 CompilerThread1
+11904	5	0	java:315 ComputerCraft-Network-2
+8896	6	0	java:304 ComputerCraft-Network-0
+8392	4	0	java:65 C1 CompilerThread3
+6448	3	0	java:305 ComputerCraft-Network-1
+3024	2	0	java:316 ComputerCraft-Network-3
+728	1	0	java:52 C2 CompilerThread0
+24	1	0	java:329 C2ME Storage #7

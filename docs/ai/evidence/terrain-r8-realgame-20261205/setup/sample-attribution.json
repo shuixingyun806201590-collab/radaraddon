@@ -1,0 +1,100 @@
+{
+  "A1": {
+    "renderSamples": 1647,
+    "nearestKnownCallerCounts": {
+      "radaraddon": 527,
+      "vanilla/library/unclassified": 449,
+      "Xaero": 263,
+      "Embeddium": 124,
+      "VS": 102,
+      "DH": 74,
+      "Create": 54,
+      "VMod/Elementa": 25,
+      "ImmediatelyFast": 18,
+      "Flywheel": 11
+    },
+    "note": "Nearest known caller in sampled stacks, NOT measured CPU or frame percentages."
+  },
+  "B1": {
+    "renderSamples": 1620,
+    "nearestKnownCallerCounts": {
+      "radaraddon": 513,
+      "vanilla/library/unclassified": 447,
+      "Xaero": 254,
+      "Embeddium": 124,
+      "VS": 104,
+      "DH": 80,
+      "Create": 56,
+      "VMod/Elementa": 27,
+      "ImmediatelyFast": 12,
+      "Flywheel": 3
+    },
+    "note": "Nearest known caller in sampled stacks, NOT measured CPU or frame percentages."
+  },
+  "B2": {
+    "renderSamples": 1721,
+    "nearestKnownCallerCounts": {
+      "vanilla/library/unclassified": 493,
+      "radaraddon": 373,
+      "Xaero": 300,
+      "VMod/Elementa": 178,
+      "Embeddium": 115,
+      "VS": 109,
+      "DH": 79,
+      "Create": 47,
+      "ImmediatelyFast": 19,
+      "Flywheel": 8
+    },
+    "note": "Nearest known caller in sampled stacks, NOT measured CPU or frame percentages."
+  },
+  "A2": {
+    "renderSamples": 1606,
+    "nearestKnownCallerCounts": {
+      "radaraddon": 513,
+      "vanilla/library/unclassified": 445,
+      "Xaero": 272,
+      "Embeddium": 123,
+      "VS": 95,
+      "DH": 65,
+      "Create": 41,
+      "VMod/Elementa": 28,
+      "ImmediatelyFast": 20,
+      "Flywheel": 3,
+      "C2ME": 1
+    },
+    "note": "Nearest known caller in sampled stacks, NOT measured CPU or frame percentages."
+  },
+  "A3": {
+    "renderSamples": 1683,
+    "nearestKnownCallerCounts": {
+      "radaraddon": 507,
+      "vanilla/library/unclassified": 467,
+      "Xaero": 310,
+      "Embeddium": 110,
+      "VS": 100,
+      "DH": 77,
+      "Create": 60,
+      "VMod/Elementa": 29,
+      "ImmediatelyFast": 11,
+      "Flywheel": 10,
+      "C2ME": 2
+    },
+    "note": "Nearest known caller in sampled stacks, NOT measured CPU or frame percentages."
+  },
+  "B3": {
+    "renderSamples": 1751,
+    "nearestKnownCallerCounts": {
+      "radaraddon": 529,
+      "vanilla/library/unclassified": 466,
+      "Xaero": 309,
+      "Embeddium": 130,
+      "VS": 109,
+      "DH": 91,
+      "Create": 44,
+      "VMod/Elementa": 40,
+      "ImmediatelyFast": 17,
+      "Flywheel": 16
+    },
+    "note": "Nearest known caller in sampled stacks, NOT measured CPU or frame percentages."
+  }
+}

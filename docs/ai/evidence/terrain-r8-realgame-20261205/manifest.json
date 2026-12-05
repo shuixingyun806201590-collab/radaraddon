@@ -1,0 +1,3174 @@
+{
+  "source": "00573178d18873bd1ccb704eb4d24f0d71cc4af8",
+  "baselineSource": "16d879e5f42bc18f574a6f418aeee0aa76371c99",
+  "validPerformance": [
+    "A1",
+    "B1",
+    "B2",
+    "A2",
+    "A3",
+    "B3"
+  ],
+  "nonPerformance": [
+    "diagnostic",
+    "visual"
+  ],
+  "files": [
+    {
+      "archive": "A1/result.json",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\terrain-r8-1205\\A1-result.json",
+      "rawBytes": 14132,
+      "rawSha256": "f8135113556cd709fdede0ee44c73f9de2ec5eb4e27d39bf29c9bbe50758b62b",
+      "bytes": 14132,
+      "sha256": "f8135113556cd709fdede0ee44c73f9de2ec5eb4e27d39bf29c9bbe50758b62b",
+      "gzip": false
+    },
+    {
+      "archive": "A1/session.txt",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-183520-candidate-379c7\\session.txt",
+      "rawBytes": 281,
+      "rawSha256": "4aeaa3536a8244fd7bf0a9695b8ab6e509c43744d110f02e8ffad1bf0c7585d6",
+      "bytes": 281,
+      "sha256": "4aeaa3536a8244fd7bf0a9695b8ab6e509c43744d110f02e8ffad1bf0c7585d6",
+      "gzip": false
+    },
+    {
+      "archive": "A1/settings.json",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-183520-candidate-379c7\\settings.json",
+      "rawBytes": 2332,
+      "rawSha256": "7a88340d399186d91bbbaeeb67277e84dccb3f91af7e2c8b1f65bf4c013d8da1",
+      "bytes": 2332,
+      "sha256": "7a88340d399186d91bbbaeeb67277e84dccb3f91af7e2c8b1f65bf4c013d8da1",
+      "gzip": false
+    },
+    {
+      "archive": "A1/mods.txt",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-183520-candidate-379c7\\mods.txt",
+      "rawBytes": 4975,
+      "rawSha256": "ea32d192437da88c924b1d52c6a3fdae248f837e0d10c4d495655428059ece55",
+      "bytes": 4975,
+      "sha256": "ea32d192437da88c924b1d52c6a3fdae248f837e0d10c4d495655428059ece55",
+      "gzip": false
+    },
+    {
+      "archive": "A1/jvm.txt",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-183520-candidate-379c7\\jvm.txt",
+      "rawBytes": 2304,
+      "rawSha256": "8b93f734888b8bc176a30f9cc67252a4e0319e3641527dbf77afc06de939f5c4",
+      "bytes": 2304,
+      "sha256": "8b93f734888b8bc176a30f9cc67252a4e0319e3641527dbf77afc06de939f5c4",
+      "gzip": false
+    },
+    {
+      "archive": "A1/whole-summary.txt",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-183520-candidate-379c7\\whole-summary.txt",
+      "rawBytes": 1424,
+      "rawSha256": "58447220c2bc756ed992caf5605360afd0d5cfcabcbc88f0fe355c6c623bea34",
+      "bytes": 1424,
+      "sha256": "58447220c2bc756ed992caf5605360afd0d5cfcabcbc88f0fe355c6c623bea34",
+      "gzip": false
+    },
+    {
+      "archive": "A1/whole-stacks.txt",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-183520-candidate-379c7\\whole-stacks.txt",
+      "rawBytes": 0,
+      "rawSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "gzip": false
+    },
+    {
+      "archive": "A1/cloud-state.txt",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-183520-candidate-379c7\\cloud-state.txt",
+      "rawBytes": 35,
+      "rawSha256": "488712ff9ac5f583049595247f8ff14ba7f1d7203bba6f2adb6a154bdb66f0ef",
+      "bytes": 35,
+      "sha256": "488712ff9ac5f583049595247f8ff14ba7f1d7203bba6f2adb6a154bdb66f0ef",
+      "gzip": false
+    },
+    {
+      "archive": "A1/render-witness.txt",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-183520-candidate-379c7\\render-witness.txt",
+      "rawBytes": 1303,
+      "rawSha256": "eea1072305357334edd88793e1820fe2664cd9fc9908dc7913ce98a3a80448ff",
+      "bytes": 1303,
+      "sha256": "eea1072305357334edd88793e1820fe2664cd9fc9908dc7913ce98a3a80448ff",
+      "gzip": false
+    },
+    {
+      "archive": "A1/retest-summary.json",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-183520-candidate-379c7\\retest-summary.json",
+      "rawBytes": 12924,
+      "rawSha256": "f26d78877acd9d6d36a89170c1a3cc087f9568f33bb6f0d3159d8a9118ebbdd0",
+      "bytes": 12924,
+      "sha256": "f26d78877acd9d6d36a89170c1a3cc087f9568f33bb6f0d3159d8a9118ebbdd0",
+      "gzip": false
+    },
+    {
+      "archive": "A1/whole-frame-rates.json",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-183520-candidate-379c7\\whole-frame-rates.json",
+      "rawBytes": 2865,
+      "rawSha256": "f0a1f08932f748361360be4968580de9b2ff06056d928c42283ce894da9e1354",
+      "bytes": 2865,
+      "sha256": "f0a1f08932f748361360be4968580de9b2ff06056d928c42283ce894da9e1354",
+      "gzip": false
+    },
+    {
+      "archive": "A1/whole-scope-analysis.json.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-183520-candidate-379c7\\whole-scope-analysis.json",
+      "rawBytes": 43384,
+      "rawSha256": "4b522f1ab2752e3961c473012d9477b3deadba2781d6f9b8bd8fd0385c9e763f",
+      "bytes": 5161,
+      "sha256": "4fd1a962fd96eb68b33e0e6bb7959edb628b07e7f0ef09171a9bce28c4525503",
+      "gzip": true
+    },
+    {
+      "archive": "A1/whole-analysis.json.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-183520-candidate-379c7\\whole-analysis.json",
+      "rawBytes": 154798,
+      "rawSha256": "af6beef63579a643ba1ea26f21fd84a5c090be7bce82609c80360b90ed49298d",
+      "bytes": 17969,
+      "sha256": "beeecef94559b692375c3c469d28f5139b2c60ce365d292b5d516b42f63ac3b3",
+      "gzip": true
+    },
+    {
+      "archive": "A1/slow-segments.json",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-183520-candidate-379c7\\slow-segments.json",
+      "rawBytes": 824,
+      "rawSha256": "cac7b71d84c2c7416e62c9688d65a341b0d42315a0f9404dbd02f77f69b9c9cf",
+      "bytes": 824,
+      "sha256": "cac7b71d84c2c7416e62c9688d65a341b0d42315a0f9404dbd02f77f69b9c9cf",
+      "gzip": false
+    },
+    {
+      "archive": "A1/input-check.json",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-183520-candidate-379c7\\input-check.json",
+      "rawBytes": 244,
+      "rawSha256": "de56138f955fa07589a8f12f7cae9c638ddbb542abe096d23e642bb4e0f2b0d7",
+      "bytes": 244,
+      "sha256": "de56138f955fa07589a8f12f7cae9c638ddbb542abe096d23e642bb4e0f2b0d7",
+      "gzip": false
+    },
+    {
+      "archive": "A1/process-exit.json",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-183520-candidate-379c7\\process-exit.json",
+      "rawBytes": 41,
+      "rawSha256": "ea06a06306c74e35b11bdcc6167858b84918f19a39f7dcbe945db9fe230e2628",
+      "bytes": 41,
+      "sha256": "ea06a06306c74e35b11bdcc6167858b84918f19a39f7dcbe945db9fe230e2628",
+      "gzip": false
+    },
+    {
+      "archive": "A1/dh-jfr.tsv.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-183520-candidate-379c7\\dh-jfr.tsv",
+      "rawBytes": 35132,
+      "rawSha256": "8dd9d8ab0ddf6cdb0f5af2676771bada7ded252b058cc199b15ca098ecd46662",
+      "bytes": 4512,
+      "sha256": "d9f8a558c66b37ebebe3a931423eec0ef9b27ab177863d0209d6c74034364124",
+      "gzip": true
+    },
+    {
+      "archive": "A1/dh-waits.tsv",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-183520-candidate-379c7\\dh-waits.tsv",
+      "rawBytes": 44,
+      "rawSha256": "1e06cf66e1922a3634cab0b2f35335f91acc1e9c152344d6ad2379146fe948d2",
+      "bytes": 44,
+      "sha256": "1e06cf66e1922a3634cab0b2f35335f91acc1e9c152344d6ad2379146fe948d2",
+      "gzip": false
+    },
+    {
+      "archive": "A1/frames.csv.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-183520-candidate-379c7\\frames.csv",
+      "rawBytes": 978583,
+      "rawSha256": "16d5e9cb6d2872e6daf3c62f4e7cd80a4690412e89d71133eaadb23ad98b021e",
+      "bytes": 260572,
+      "sha256": "560de78054d1c4b82f53223f23eaeef9abdb4edaa35e12996ab42b837db9069b",
+      "gzip": true
+    },
+    {
+      "archive": "A1/ticks.csv.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-183520-candidate-379c7\\ticks.csv",
+      "rawBytes": 808254,
+      "rawSha256": "52d91732edc5182c16756566bfdef5ece73c6b5d24f2b13c4ad4dde34b3ca7e7",
+      "bytes": 173816,
+      "sha256": "42ce9cd60381c22a31857e84fbf30305397b60295bb2e3e777394e2766eda70c",
+      "gzip": true
+    },
+    {
+      "archive": "A1/whole-frame.csv.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-183520-candidate-379c7\\whole-frame.csv",
+      "rawBytes": 30394744,
+      "rawSha256": "60603a4f8dad0d7607c0024fe1a88609339c20e7382b097de23cfe373f7e97cc",
+      "bytes": 5163459,
+      "sha256": "e34d99dfff17caa85813860a7b21247e7301af51277d65d522bb4cb46ae052d9",
+      "gzip": true
+    },
+    {
+      "archive": "A1/whole-scopes.csv.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-183520-candidate-379c7\\whole-scopes.csv",
+      "rawBytes": 6008022,
+      "rawSha256": "ec46d442079afb80e2f039fc196cf8650b9c20ec510b4ec36598427494d24ac4",
+      "bytes": 1145063,
+      "sha256": "f2430d8c67e93ddbe0a9754c832d899567a8bfdbad5a4efdb5489f1006f60f1c",
+      "gzip": true
+    },
+    {
+      "archive": "A1/whole-frame.jfr.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-183520-candidate-379c7\\whole-frame.jfr",
+      "rawBytes": 21997853,
+      "rawSha256": "efc9326046ffcbb187d90f1e9dd871ed7a2e5a100e726f35e2af85439f797b18",
+      "bytes": 6496251,
+      "sha256": "d81d490a73d411b75931cf06b251d82bd21ea2f6811ba59667993c0e0fca7ffc",
+      "gzip": true
+    },
+    {
+      "archive": "A1/chunk-client.csv.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-183520-candidate-379c7\\chunk-client.csv",
+      "rawBytes": 213632,
+      "rawSha256": "9b0b252a01a655495d0c8ada8847934eb893cccc4f71c3bb439f7c92ef2e8b57",
+      "bytes": 42029,
+      "sha256": "e2f2569b127579dafb69b2f11c7959851dd6a92d2b77410ea1bb7e8f63aa3aea",
+      "gzip": true
+    },
+    {
+      "archive": "A1/chunk-server.csv.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-183520-candidate-379c7\\chunk-server.csv",
+      "rawBytes": 64687,
+      "rawSha256": "732a4affa7ab4ee7efee76fe1321ae1f1c6a46e57224a7e14e36627f830cd6d9",
+      "bytes": 5800,
+      "sha256": "7427c870c22da77451a9527b82a730e965c4b7db6b589cb6e349e8ea0024e450",
+      "gzip": true
+    },
+    {
+      "archive": "A1/console.log.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-183520-candidate-379c7\\console.log",
+      "rawBytes": 1346580,
+      "rawSha256": "15e89cc160449744601c8943109dfac9e114bcafc8e2ebc1c8ebccfb7aa19ad2",
+      "bytes": 78706,
+      "sha256": "256f42928e69ade4df7914c84ddee7953e9e1abfadd2da5ce60466115d889fe2",
+      "gzip": true
+    },
+    {
+      "archive": "A1/game/logs/latest.log.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-183520-candidate-379c7\\game\\logs\\latest.log",
+      "rawBytes": 1268988,
+      "rawSha256": "f90c0f3464c527110e2b3837f0c5cb2533624792f292ab733b275ef9edf893f6",
+      "bytes": 79411,
+      "sha256": "438f24dbd99fbcf9541a93d326b8db7b519cf380e41fefd0006f2ff7f20b67a7",
+      "gzip": true
+    },
+    {
+      "archive": "A1/game/bench-gc.log.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-183520-candidate-379c7\\game\\bench-gc.log",
+      "rawBytes": 107523,
+      "rawSha256": "a0f945a770dcf2a7b0f512e329ebfae7a9aa83e17c5ff74961c9c395973c474f",
+      "bytes": 16926,
+      "sha256": "12e2653b5fb066bb9bc6d19adc0f918ab22d809cefbdc4b8900805c8db4ff536",
+      "gzip": true
+    },
+    {
+      "archive": "A1/game/bench-safepoint.log.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-183520-candidate-379c7\\game\\bench-safepoint.log",
+      "rawBytes": 385421,
+      "rawSha256": "571ad3d564c397fd28a701bc41b2b240b0f5318716693ef8f38910492f272f0d",
+      "bytes": 51506,
+      "sha256": "1663dfabede9ea540ac3c57fce9d992886f54284c5d16ecb8cea5ef59c04f5c5",
+      "gzip": true
+    },
+    {
+      "archive": "A1/game/config/DistantHorizons.toml.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-183520-candidate-379c7\\game\\config\\DistantHorizons.toml",
+      "rawBytes": 42740,
+      "rawSha256": "9a7c741c7b41e4e9ea505050cacaf392498c025629632e700dfb33b0bd985405",
+      "bytes": 12551,
+      "sha256": "06cdf6db9c83860aa2f17b9108a72e81bc6bb243bd3f2eec077c187901d0f797",
+      "gzip": true
+    },
+    {
+      "archive": "A1/game/options.txt",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-183520-candidate-379c7\\game\\options.txt",
+      "rawBytes": 16005,
+      "rawSha256": "23bfe569cba6fd88cfb491436c616f36603e757133fac3162c9651ceb7822aff",
+      "bytes": 16005,
+      "sha256": "23bfe569cba6fd88cfb491436c616f36603e757133fac3162c9651ceb7822aff",
+      "gzip": false
+    },
+    {
+      "archive": "A1/game/config/immediatelyfast.json",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-183520-candidate-379c7\\game\\config\\immediatelyfast.json",
+      "rawBytes": 1142,
+      "rawSha256": "a9192ef0a7d0ba3eb05a8a7a33b1f001d55c433ee01d9c670c8f9c3fcac0640c",
+      "bytes": 1142,
+      "sha256": "a9192ef0a7d0ba3eb05a8a7a33b1f001d55c433ee01d9c670c8f9c3fcac0640c",
+      "gzip": false
+    },
+    {
+      "archive": "A1/measured-cpu-stacks.tsv.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-183520-candidate-379c7\\measured-cpu-stacks.tsv",
+      "rawBytes": 16698265,
+      "rawSha256": "2b9103febd4c8fc32de97b6248537ae99625fe7879d5f96518f60688f63ef461",
+      "bytes": 1097241,
+      "sha256": "8f7c33b0945da4a56e36fd51364541632b889622291d0acb3849239e583e8037",
+      "gzip": true
+    },
+    {
+      "archive": "A1/measured-path-samples.tsv.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-183520-candidate-379c7\\measured-path-samples.tsv",
+      "rawBytes": 43322,
+      "rawSha256": "f10741d3a99049f827e43f654bd0679bd716569fbc12cc947560a909bbb7b403",
+      "bytes": 3741,
+      "sha256": "b4e108fa888c3a23b075be9fc9fcf638301d7c0036d29c42828ed4ea307a07da",
+      "gzip": true
+    },
+    {
+      "archive": "A1/measured-thread-samples.tsv",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-183520-candidate-379c7\\measured-thread-samples.tsv",
+      "rawBytes": 8327,
+      "rawSha256": "db2f58f9f9a7457f28861a3bb907d32ff5b552e235783c34214400009819548c",
+      "bytes": 8327,
+      "sha256": "db2f58f9f9a7457f28861a3bb907d32ff5b552e235783c34214400009819548c",
+      "gzip": false
+    },
+    {
+      "archive": "B1/result.json",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\terrain-r8-1205\\B1-result.json",
+      "rawBytes": 13823,
+      "rawSha256": "961a13ee4536d0216d4aaf99ddb65f0a3284982a9661a4c57a209b976d892d20",
+      "bytes": 13823,
+      "sha256": "961a13ee4536d0216d4aaf99ddb65f0a3284982a9661a4c57a209b976d892d20",
+      "gzip": false
+    },
+    {
+      "archive": "B1/session.txt",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-184229-candidate-c5aa8\\session.txt",
+      "rawBytes": 280,
+      "rawSha256": "d928f369ea257780b3ecb1e5f27869929eddc199efd78cf20507a603bf5f9817",
+      "bytes": 280,
+      "sha256": "d928f369ea257780b3ecb1e5f27869929eddc199efd78cf20507a603bf5f9817",
+      "gzip": false
+    },
+    {
+      "archive": "B1/settings.json",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-184229-candidate-c5aa8\\settings.json",
+      "rawBytes": 2332,
+      "rawSha256": "c3f24d9999fc264fee68de0fb30339e8caf309d3206f3fb22041a209024887a2",
+      "bytes": 2332,
+      "sha256": "c3f24d9999fc264fee68de0fb30339e8caf309d3206f3fb22041a209024887a2",
+      "gzip": false
+    },
+    {
+      "archive": "B1/mods.txt",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-184229-candidate-c5aa8\\mods.txt",
+      "rawBytes": 4975,
+      "rawSha256": "ea32d192437da88c924b1d52c6a3fdae248f837e0d10c4d495655428059ece55",
+      "bytes": 4975,
+      "sha256": "ea32d192437da88c924b1d52c6a3fdae248f837e0d10c4d495655428059ece55",
+      "gzip": false
+    },
+    {
+      "archive": "B1/jvm.txt",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-184229-candidate-c5aa8\\jvm.txt",
+      "rawBytes": 2304,
+      "rawSha256": "b62efeec77cc59478ed4b5200eee8863a8c9fd91e2ac01d91252696928c8cfef",
+      "bytes": 2304,
+      "sha256": "b62efeec77cc59478ed4b5200eee8863a8c9fd91e2ac01d91252696928c8cfef",
+      "gzip": false
+    },
+    {
+      "archive": "B1/whole-summary.txt",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-184229-candidate-c5aa8\\whole-summary.txt",
+      "rawBytes": 1426,
+      "rawSha256": "292607df53f09a40ad11785469816fd452acf3e38856829d6eaeb5907fb8831c",
+      "bytes": 1426,
+      "sha256": "292607df53f09a40ad11785469816fd452acf3e38856829d6eaeb5907fb8831c",
+      "gzip": false
+    },
+    {
+      "archive": "B1/whole-stacks.txt",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-184229-candidate-c5aa8\\whole-stacks.txt",
+      "rawBytes": 0,
+      "rawSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "gzip": false
+    },
+    {
+      "archive": "B1/cloud-state.txt",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-184229-candidate-c5aa8\\cloud-state.txt",
+      "rawBytes": 35,
+      "rawSha256": "a6a3d57ffcd5dff0e68111c785a8e8af6678ee5257da9660fb04673447035a0b",
+      "bytes": 35,
+      "sha256": "a6a3d57ffcd5dff0e68111c785a8e8af6678ee5257da9660fb04673447035a0b",
+      "gzip": false
+    },
+    {
+      "archive": "B1/render-witness.txt",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-184229-candidate-c5aa8\\render-witness.txt",
+      "rawBytes": 1305,
+      "rawSha256": "c040214bfbb39131f38d826957b699a37b04dc2978136baef297c1d602a7d8f5",
+      "bytes": 1305,
+      "sha256": "c040214bfbb39131f38d826957b699a37b04dc2978136baef297c1d602a7d8f5",
+      "gzip": false
+    },
+    {
+      "archive": "B1/retest-summary.json",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-184229-candidate-c5aa8\\retest-summary.json",
+      "rawBytes": 12638,
+      "rawSha256": "5b9d26299003677bc65769d25305688e66e9182872077a29d4e37899ffd0fe12",
+      "bytes": 12638,
+      "sha256": "5b9d26299003677bc65769d25305688e66e9182872077a29d4e37899ffd0fe12",
+      "gzip": false
+    },
+    {
+      "archive": "B1/whole-frame-rates.json",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-184229-candidate-c5aa8\\whole-frame-rates.json",
+      "rawBytes": 2861,
+      "rawSha256": "8198a7165f6e7142b66d480cd216f51355fc9d0cc6d4cd2deefe263e4b70e1f1",
+      "bytes": 2861,
+      "sha256": "8198a7165f6e7142b66d480cd216f51355fc9d0cc6d4cd2deefe263e4b70e1f1",
+      "gzip": false
+    },
+    {
+      "archive": "B1/whole-scope-analysis.json.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-184229-candidate-c5aa8\\whole-scope-analysis.json",
+      "rawBytes": 43470,
+      "rawSha256": "72300070d0a45cccc3b7dbcc53220f2a36395191fdec90c46945a38d34014632",
+      "bytes": 5155,
+      "sha256": "048b2de55b1579785e25b99500150218d727f51221d64deec30c4c31804f351c",
+      "gzip": true
+    },
+    {
+      "archive": "B1/whole-analysis.json.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-184229-candidate-c5aa8\\whole-analysis.json",
+      "rawBytes": 158504,
+      "rawSha256": "de887de43d1310fc3283a3c4713bd0f11811cde2c48cbf3a11b7bf20ea5b787f",
+      "bytes": 18073,
+      "sha256": "a2345864b07c685209d116994a0b48913095b2f782899267dc3f134e7714ca79",
+      "gzip": true
+    },
+    {
+      "archive": "B1/slow-segments.json",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-184229-candidate-c5aa8\\slow-segments.json",
+      "rawBytes": 552,
+      "rawSha256": "95a8602f213fe18ea499297ebb6c7606c0a2531f267f40fbab7d3533a1eb7207",
+      "bytes": 552,
+      "sha256": "95a8602f213fe18ea499297ebb6c7606c0a2531f267f40fbab7d3533a1eb7207",
+      "gzip": false
+    },
+    {
+      "archive": "B1/input-check.json",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-184229-candidate-c5aa8\\input-check.json",
+      "rawBytes": 244,
+      "rawSha256": "8b12e153545b2f7123ba7e5c0865350514e1199558b5a8ddfb380032e3a0e7b5",
+      "bytes": 244,
+      "sha256": "8b12e153545b2f7123ba7e5c0865350514e1199558b5a8ddfb380032e3a0e7b5",
+      "gzip": false
+    },
+    {
+      "archive": "B1/process-exit.json",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-184229-candidate-c5aa8\\process-exit.json",
+      "rawBytes": 41,
+      "rawSha256": "ea06a06306c74e35b11bdcc6167858b84918f19a39f7dcbe945db9fe230e2628",
+      "bytes": 41,
+      "sha256": "ea06a06306c74e35b11bdcc6167858b84918f19a39f7dcbe945db9fe230e2628",
+      "gzip": false
+    },
+    {
+      "archive": "B1/dh-jfr.tsv.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-184229-candidate-c5aa8\\dh-jfr.tsv",
+      "rawBytes": 35801,
+      "rawSha256": "1d7bdda53b829a343d3ea0ed9f4f36dbc764b7aa10c04ae89bc06882e86dbf23",
+      "bytes": 4636,
+      "sha256": "d953c1e19059279b645ba1f9c8c55fedaaf0cefd38f12390a5e2e27db3fb71c1",
+      "gzip": true
+    },
+    {
+      "archive": "B1/dh-waits.tsv",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-184229-candidate-c5aa8\\dh-waits.tsv",
+      "rawBytes": 2553,
+      "rawSha256": "a8a7dba1f50401bbd67a271a3e61376f61bbb76ebe3c98a545bfc75de61c3a12",
+      "bytes": 2553,
+      "sha256": "a8a7dba1f50401bbd67a271a3e61376f61bbb76ebe3c98a545bfc75de61c3a12",
+      "gzip": false
+    },
+    {
+      "archive": "B1/frames.csv.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-184229-candidate-c5aa8\\frames.csv",
+      "rawBytes": 993546,
+      "rawSha256": "c58d1a7a76ff5507a1938f5c5c8060e81b9892b77f69b3fa40668fe5d32ccd78",
+      "bytes": 263552,
+      "sha256": "db7401c6fbf026ff8e9db0f09ea7fec9d8c24c920c06e923742db840b6793db0",
+      "gzip": true
+    },
+    {
+      "archive": "B1/ticks.csv.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-184229-candidate-c5aa8\\ticks.csv",
+      "rawBytes": 806461,
+      "rawSha256": "8608fee98d67064990b32ea25e9e2ddccc91297dc2a04aadd8b181f023f0f2bf",
+      "bytes": 168479,
+      "sha256": "6f6709ed547ff4f83fea0fa41197ed873683d016c507a878007031ff8ae7e183",
+      "gzip": true
+    },
+    {
+      "archive": "B1/whole-frame.csv.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-184229-candidate-c5aa8\\whole-frame.csv",
+      "rawBytes": 30855899,
+      "rawSha256": "d592670c9871520a03ab4dd70f444cf088cd15213282443d83c9ebad5d3f6135",
+      "bytes": 5237699,
+      "sha256": "df3397e52a48687228ae88f4bc9841d59cf1efea5cf9806df72e5f5d520775cb",
+      "gzip": true
+    },
+    {
+      "archive": "B1/whole-scopes.csv.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-184229-candidate-c5aa8\\whole-scopes.csv",
+      "rawBytes": 6095559,
+      "rawSha256": "1035da0541b803e997193dab3727dbd1216672557c8cfe4ba4503d6cd300a406",
+      "bytes": 1160396,
+      "sha256": "277ccf9de4db2fb7c85f650b53d6231b31b7acc7bf4c031ce07fcb3af69aaec3",
+      "gzip": true
+    },
+    {
+      "archive": "B1/whole-frame.jfr.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-184229-candidate-c5aa8\\whole-frame.jfr",
+      "rawBytes": 21915200,
+      "rawSha256": "aa1b9c3fc9ad158fd698022ed7ba3a7133bc5346cc2726e1660d42a8c22f6c8e",
+      "bytes": 6443979,
+      "sha256": "a8035d56a7e21f2dd8bd74a4d36f5e362557860737a1d880d0813b1d2754e258",
+      "gzip": true
+    },
+    {
+      "archive": "B1/chunk-client.csv.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-184229-candidate-c5aa8\\chunk-client.csv",
+      "rawBytes": 214509,
+      "rawSha256": "e48ec4c52bbd2d9e6979be0eb23fee7e4b635ca0e8214c3edc20ab9f6d0ce212",
+      "bytes": 42175,
+      "sha256": "86603beb881b29db7fecb3ec189bb99f3cbac7ada8276e16bce35474dc335819",
+      "gzip": true
+    },
+    {
+      "archive": "B1/chunk-server.csv.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-184229-candidate-c5aa8\\chunk-server.csv",
+      "rawBytes": 64922,
+      "rawSha256": "f42815ae1208b31725780d3851a8af39629cb2debbad87e1ccb9c152707a2fed",
+      "bytes": 6190,
+      "sha256": "ab06fe624edf8eb3875b1b55cd34f61475435582ef2bb955cb706b609877b826",
+      "gzip": true
+    },
+    {
+      "archive": "B1/console.log.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-184229-candidate-c5aa8\\console.log",
+      "rawBytes": 1358116,
+      "rawSha256": "664cf9634b00359d82756d6f40bc0085d7012b109de6d22f6498304fb049bf8b",
+      "bytes": 79403,
+      "sha256": "075aace69cf67541881d920b13eb0615137eab409f60ecd605255e500cd05bed",
+      "gzip": true
+    },
+    {
+      "archive": "B1/game/logs/latest.log.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-184229-candidate-c5aa8\\game\\logs\\latest.log",
+      "rawBytes": 1278029,
+      "rawSha256": "368e593f2b472f40c86a6d1afaa30f603aefc9e9faa42690b705970ca564f893",
+      "bytes": 79612,
+      "sha256": "4c626a2f95340aeae0ed420dbfe162ffe40454f930818aea205aed2d5bc46ce6",
+      "gzip": true
+    },
+    {
+      "archive": "B1/game/bench-gc.log.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-184229-candidate-c5aa8\\game\\bench-gc.log",
+      "rawBytes": 105411,
+      "rawSha256": "20b40f7b028eeaeb7fa55c4f9e56d3abdf7c758f82aa5a0a0f0eeb3c5e806e50",
+      "bytes": 17176,
+      "sha256": "c0a45f47d44af21949ac848f698b1abf5e3364636ae93ab71961eaf1789724b0",
+      "gzip": true
+    },
+    {
+      "archive": "B1/game/bench-safepoint.log.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-184229-candidate-c5aa8\\game\\bench-safepoint.log",
+      "rawBytes": 395885,
+      "rawSha256": "e544898ec76b14ecf691d117dd4eac57c0211642c758c7b4e4d5ccacdd3e8df5",
+      "bytes": 53068,
+      "sha256": "ee3a85378624a24ceda777728deffd613f8cc17e7dd9031d8da7a98a7c3f8bed",
+      "gzip": true
+    },
+    {
+      "archive": "B1/game/config/DistantHorizons.toml.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-184229-candidate-c5aa8\\game\\config\\DistantHorizons.toml",
+      "rawBytes": 42740,
+      "rawSha256": "9a7c741c7b41e4e9ea505050cacaf392498c025629632e700dfb33b0bd985405",
+      "bytes": 12551,
+      "sha256": "06cdf6db9c83860aa2f17b9108a72e81bc6bb243bd3f2eec077c187901d0f797",
+      "gzip": true
+    },
+    {
+      "archive": "B1/game/options.txt",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-184229-candidate-c5aa8\\game\\options.txt",
+      "rawBytes": 16005,
+      "rawSha256": "23bfe569cba6fd88cfb491436c616f36603e757133fac3162c9651ceb7822aff",
+      "bytes": 16005,
+      "sha256": "23bfe569cba6fd88cfb491436c616f36603e757133fac3162c9651ceb7822aff",
+      "gzip": false
+    },
+    {
+      "archive": "B1/game/config/immediatelyfast.json",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-184229-candidate-c5aa8\\game\\config\\immediatelyfast.json",
+      "rawBytes": 1142,
+      "rawSha256": "a9192ef0a7d0ba3eb05a8a7a33b1f001d55c433ee01d9c670c8f9c3fcac0640c",
+      "bytes": 1142,
+      "sha256": "a9192ef0a7d0ba3eb05a8a7a33b1f001d55c433ee01d9c670c8f9c3fcac0640c",
+      "gzip": false
+    },
+    {
+      "archive": "B1/measured-cpu-stacks.tsv.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-184229-candidate-c5aa8\\measured-cpu-stacks.tsv",
+      "rawBytes": 16517353,
+      "rawSha256": "c54cabc04029655657ecaa35d252203da635d8556d85f542af9fb067303495c9",
+      "bytes": 1079124,
+      "sha256": "0492dcc15ba7b7775b44d8416c7b5c3eab34057a0c0dcabc0648c731cd133cb0",
+      "gzip": true
+    },
+    {
+      "archive": "B1/measured-path-samples.tsv.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-184229-candidate-c5aa8\\measured-path-samples.tsv",
+      "rawBytes": 37591,
+      "rawSha256": "d4ac7efee0e0e9bd545a49ec04786581556c673c14b3426c4834d041f78729e8",
+      "bytes": 3282,
+      "sha256": "bf608ea4fe35fed2993ce47de34af42fee4601cc245694380bcac788c80c2bae",
+      "gzip": true
+    },
+    {
+      "archive": "B1/measured-thread-samples.tsv",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-184229-candidate-c5aa8\\measured-thread-samples.tsv",
+      "rawBytes": 8607,
+      "rawSha256": "fd8a9b62e068afd4fd31e9692ed0a14405f8a8fe48a8975b632778b237683275",
+      "bytes": 8607,
+      "sha256": "fd8a9b62e068afd4fd31e9692ed0a14405f8a8fe48a8975b632778b237683275",
+      "gzip": false
+    },
+    {
+      "archive": "B2/result.json",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\terrain-r8-1205\\B2-result.json",
+      "rawBytes": 13483,
+      "rawSha256": "30c51250287da4433f672ed8270bdc8767b4c39f9adad447590d6ae661a2c4fe",
+      "bytes": 13483,
+      "sha256": "30c51250287da4433f672ed8270bdc8767b4c39f9adad447590d6ae661a2c4fe",
+      "gzip": false
+    },
+    {
+      "archive": "B2/session.txt",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-184932-candidate-bd410\\session.txt",
+      "rawBytes": 281,
+      "rawSha256": "209c5355762172309782dabdcd633ef42098c416ea36beee169b572d919a22d1",
+      "bytes": 281,
+      "sha256": "209c5355762172309782dabdcd633ef42098c416ea36beee169b572d919a22d1",
+      "gzip": false
+    },
+    {
+      "archive": "B2/settings.json",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-184932-candidate-bd410\\settings.json",
+      "rawBytes": 2332,
+      "rawSha256": "b319f6c9b36c289707791e5d214e41c0d250237f1e0a3f4260e5b013886832cb",
+      "bytes": 2332,
+      "sha256": "b319f6c9b36c289707791e5d214e41c0d250237f1e0a3f4260e5b013886832cb",
+      "gzip": false
+    },
+    {
+      "archive": "B2/mods.txt",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-184932-candidate-bd410\\mods.txt",
+      "rawBytes": 4975,
+      "rawSha256": "ea32d192437da88c924b1d52c6a3fdae248f837e0d10c4d495655428059ece55",
+      "bytes": 4975,
+      "sha256": "ea32d192437da88c924b1d52c6a3fdae248f837e0d10c4d495655428059ece55",
+      "gzip": false
+    },
+    {
+      "archive": "B2/jvm.txt",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-184932-candidate-bd410\\jvm.txt",
+      "rawBytes": 2304,
+      "rawSha256": "5f05ba8d5d31329f9938321dc6eddfe292d2a33890331535145063575458c4ba",
+      "bytes": 2304,
+      "sha256": "5f05ba8d5d31329f9938321dc6eddfe292d2a33890331535145063575458c4ba",
+      "gzip": false
+    },
+    {
+      "archive": "B2/whole-summary.txt",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-184932-candidate-bd410\\whole-summary.txt",
+      "rawBytes": 1424,
+      "rawSha256": "b30692fa073db3cb99b11ec3e5d2e4b304e02ad1cf9157659cc794407bd04bf4",
+      "bytes": 1424,
+      "sha256": "b30692fa073db3cb99b11ec3e5d2e4b304e02ad1cf9157659cc794407bd04bf4",
+      "gzip": false
+    },
+    {
+      "archive": "B2/whole-stacks.txt",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-184932-candidate-bd410\\whole-stacks.txt",
+      "rawBytes": 0,
+      "rawSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "gzip": false
+    },
+    {
+      "archive": "B2/cloud-state.txt",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-184932-candidate-bd410\\cloud-state.txt",
+      "rawBytes": 35,
+      "rawSha256": "f9fa93590e2231539fb220f3e164294df9fa0de1b7f8758e498b3b67bac1493a",
+      "bytes": 35,
+      "sha256": "f9fa93590e2231539fb220f3e164294df9fa0de1b7f8758e498b3b67bac1493a",
+      "gzip": false
+    },
+    {
+      "archive": "B2/render-witness.txt",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-184932-candidate-bd410\\render-witness.txt",
+      "rawBytes": 1303,
+      "rawSha256": "200146c01455518ca26a6a2ffd2f44ed94b902948173117b47b18e25447a7cef",
+      "bytes": 1303,
+      "sha256": "200146c01455518ca26a6a2ffd2f44ed94b902948173117b47b18e25447a7cef",
+      "gzip": false
+    },
+    {
+      "archive": "B2/retest-summary.json",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-184932-candidate-bd410\\retest-summary.json",
+      "rawBytes": 12326,
+      "rawSha256": "405e43c6fbb5b7c333852caaebabfb53dce87b84fddcaf4c0d39f0190bd7c7a3",
+      "bytes": 12326,
+      "sha256": "405e43c6fbb5b7c333852caaebabfb53dce87b84fddcaf4c0d39f0190bd7c7a3",
+      "gzip": false
+    },
+    {
+      "archive": "B2/whole-frame-rates.json",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-184932-candidate-bd410\\whole-frame-rates.json",
+      "rawBytes": 2865,
+      "rawSha256": "cb590ea263c4ccfcd732cab83f04fd49cc1b9b220a5cff33a7bd9a6ef5552e3e",
+      "bytes": 2865,
+      "sha256": "cb590ea263c4ccfcd732cab83f04fd49cc1b9b220a5cff33a7bd9a6ef5552e3e",
+      "gzip": false
+    },
+    {
+      "archive": "B2/whole-scope-analysis.json.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-184932-candidate-bd410\\whole-scope-analysis.json",
+      "rawBytes": 43497,
+      "rawSha256": "71503cc995ee3b5c90327619425b660f3add2ea961889ed334297ca80275d303",
+      "bytes": 5124,
+      "sha256": "3bb59b2345a8b9f8ad555c6106d5b1bba8359aabdff84b54e02ab140da13a3e4",
+      "gzip": true
+    },
+    {
+      "archive": "B2/whole-analysis.json.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-184932-candidate-bd410\\whole-analysis.json",
+      "rawBytes": 161241,
+      "rawSha256": "b5cf035dadbf69c23a16ee368496ab65298649a4854e0b19cdaa5e5f30adb638",
+      "bytes": 18692,
+      "sha256": "3d8839bb64a26a6e5cf2547effd1e8b1723acda7dbf9de063871c64690d32fc1",
+      "gzip": true
+    },
+    {
+      "archive": "B2/slow-segments.json",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-184932-candidate-bd410\\slow-segments.json",
+      "rawBytes": 278,
+      "rawSha256": "957e61a468cd35808513d4ffc97cf0bfd7c772e7041764888132375d567b98fa",
+      "bytes": 278,
+      "sha256": "957e61a468cd35808513d4ffc97cf0bfd7c772e7041764888132375d567b98fa",
+      "gzip": false
+    },
+    {
+      "archive": "B2/input-check.json",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-184932-candidate-bd410\\input-check.json",
+      "rawBytes": 244,
+      "rawSha256": "e02ced8d7a4f0247f10c3ce7ce58b0fb04248bbf8e0cfde65389388a71e8ea25",
+      "bytes": 244,
+      "sha256": "e02ced8d7a4f0247f10c3ce7ce58b0fb04248bbf8e0cfde65389388a71e8ea25",
+      "gzip": false
+    },
+    {
+      "archive": "B2/process-exit.json",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-184932-candidate-bd410\\process-exit.json",
+      "rawBytes": 41,
+      "rawSha256": "ea06a06306c74e35b11bdcc6167858b84918f19a39f7dcbe945db9fe230e2628",
+      "bytes": 41,
+      "sha256": "ea06a06306c74e35b11bdcc6167858b84918f19a39f7dcbe945db9fe230e2628",
+      "gzip": false
+    },
+    {
+      "archive": "B2/dh-jfr.tsv.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-184932-candidate-bd410\\dh-jfr.tsv",
+      "rawBytes": 35307,
+      "rawSha256": "000d3cb446086774ad198117130b7c04e2a682c2f9310c7e8e49f162ea60279b",
+      "bytes": 4639,
+      "sha256": "e0cf0b4dcf6ad5185475ac32145b50d8486e6e34f7532691c50216e338f2ab7a",
+      "gzip": true
+    },
+    {
+      "archive": "B2/dh-waits.tsv",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-184932-candidate-bd410\\dh-waits.tsv",
+      "rawBytes": 44,
+      "rawSha256": "1e06cf66e1922a3634cab0b2f35335f91acc1e9c152344d6ad2379146fe948d2",
+      "bytes": 44,
+      "sha256": "1e06cf66e1922a3634cab0b2f35335f91acc1e9c152344d6ad2379146fe948d2",
+      "gzip": false
+    },
+    {
+      "archive": "B2/frames.csv.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-184932-candidate-bd410\\frames.csv",
+      "rawBytes": 974677,
+      "rawSha256": "42d9b51447f690e88167dd574cf3ece9cb52f7c2099ddf396d864ad7082c42ff",
+      "bytes": 259862,
+      "sha256": "fb0c33f8413a07203d65ab8545fb9142de8ccfb48e8360664be0b876d8507d3c",
+      "gzip": true
+    },
+    {
+      "archive": "B2/ticks.csv.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-184932-candidate-bd410\\ticks.csv",
+      "rawBytes": 806981,
+      "rawSha256": "04e93949ec5dc8a2d7419fe03caa7ff4dbd3938999f3951cb49d2e1df0a033f3",
+      "bytes": 168840,
+      "sha256": "a65ae0ad8dc8da728bae7a6ad9f818e009c67b867a2d49804e6fb2a45c88f2a3",
+      "gzip": true
+    },
+    {
+      "archive": "B2/whole-frame.csv.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-184932-candidate-bd410\\whole-frame.csv",
+      "rawBytes": 30239495,
+      "rawSha256": "9e0a54253e48d5dae041e5533eac08c2a5e3f963dae5e0ff8e41ef0744c3d268",
+      "bytes": 5137741,
+      "sha256": "93abc764cf378c0688d623757318cb12bd34a654df6101e91f6eb87f8259262d",
+      "gzip": true
+    },
+    {
+      "archive": "B2/whole-scopes.csv.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-184932-candidate-bd410\\whole-scopes.csv",
+      "rawBytes": 5981162,
+      "rawSha256": "fd5fb1c2ab7f9d83c715f904880e083197f33c6a406c2a3225a27a5b8756f2f3",
+      "bytes": 1143871,
+      "sha256": "b741868699e82af4136922edbc7ecd9f2e7433df812dd6de3a8deea67514ced5",
+      "gzip": true
+    },
+    {
+      "archive": "B2/whole-frame.jfr.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-184932-candidate-bd410\\whole-frame.jfr",
+      "rawBytes": 22300433,
+      "rawSha256": "00d3ad2e0e62eb2dc5dc0c457603ebaf556a3144a810a7df1539008f2c241e45",
+      "bytes": 6555686,
+      "sha256": "64fbb0148771e642bc62f3a7428288e7bf3c2efa40befbbd04f0e308da86c5c1",
+      "gzip": true
+    },
+    {
+      "archive": "B2/chunk-client.csv.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-184932-candidate-bd410\\chunk-client.csv",
+      "rawBytes": 213370,
+      "rawSha256": "b5b137ed17d8623592ed87baf8342c7a65a4c7a307a39d6f6df6ec158dfa7da4",
+      "bytes": 42299,
+      "sha256": "d0333337e8a5fb6243c8c2966707c8f9189f9a6887baa9fc1fafc42e03d729f2",
+      "gzip": true
+    },
+    {
+      "archive": "B2/chunk-server.csv.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-184932-candidate-bd410\\chunk-server.csv",
+      "rawBytes": 64890,
+      "rawSha256": "8fc91e1e67a12d316cee90ce100cb14200a5e282ce28b99bf6059b1cf05d5255",
+      "bytes": 6156,
+      "sha256": "f1e4eb8677170b6c0af7714a04636221db33e60ad795e55db890324739b2c9cd",
+      "gzip": true
+    },
+    {
+      "archive": "B2/console.log.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-184932-candidate-bd410\\console.log",
+      "rawBytes": 1344137,
+      "rawSha256": "3eb0b04c6e25f18cb52ade0c49e242523b0e7674545d107c0971b55e8ed74ec0",
+      "bytes": 77768,
+      "sha256": "c0f5a33db7cb3ce1a822b8e71b0908e1ef8ab5610cb937696e1544178ce8eff6",
+      "gzip": true
+    },
+    {
+      "archive": "B2/game/logs/latest.log.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-184932-candidate-bd410\\game\\logs\\latest.log",
+      "rawBytes": 1266743,
+      "rawSha256": "13ba30a384c6aba0fdbf08b27db23ba686dbf4d3646f07e8559b281e2d5b1fc7",
+      "bytes": 78213,
+      "sha256": "e8afb790af7c5b18dc0e157baf61f518a8e129cc08220eef9b8ddb2f54c8edbb",
+      "gzip": true
+    },
+    {
+      "archive": "B2/game/bench-gc.log.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-184932-candidate-bd410\\game\\bench-gc.log",
+      "rawBytes": 117016,
+      "rawSha256": "fc871800f60582d924af9a5fc794db88a777cf4823be59e90e4cd5728e093a7a",
+      "bytes": 18482,
+      "sha256": "f1fcb883661d4471e069874a58a49547248edc019ef5f4dcb8e07530ec317d9b",
+      "gzip": true
+    },
+    {
+      "archive": "B2/game/bench-safepoint.log.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-184932-candidate-bd410\\game\\bench-safepoint.log",
+      "rawBytes": 386161,
+      "rawSha256": "46896f21abbf60597a6b07d972ffabe495848f26f0359d15b1cb7f07585ddee3",
+      "bytes": 52409,
+      "sha256": "b46d845f84803fa66c1084306c28482b1608a870385d1f1a27a3739f7348d1b4",
+      "gzip": true
+    },
+    {
+      "archive": "B2/game/config/DistantHorizons.toml.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-184932-candidate-bd410\\game\\config\\DistantHorizons.toml",
+      "rawBytes": 42740,
+      "rawSha256": "9a7c741c7b41e4e9ea505050cacaf392498c025629632e700dfb33b0bd985405",
+      "bytes": 12551,
+      "sha256": "06cdf6db9c83860aa2f17b9108a72e81bc6bb243bd3f2eec077c187901d0f797",
+      "gzip": true
+    },
+    {
+      "archive": "B2/game/options.txt",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-184932-candidate-bd410\\game\\options.txt",
+      "rawBytes": 16005,
+      "rawSha256": "23bfe569cba6fd88cfb491436c616f36603e757133fac3162c9651ceb7822aff",
+      "bytes": 16005,
+      "sha256": "23bfe569cba6fd88cfb491436c616f36603e757133fac3162c9651ceb7822aff",
+      "gzip": false
+    },
+    {
+      "archive": "B2/game/config/immediatelyfast.json",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-184932-candidate-bd410\\game\\config\\immediatelyfast.json",
+      "rawBytes": 1142,
+      "rawSha256": "a9192ef0a7d0ba3eb05a8a7a33b1f001d55c433ee01d9c670c8f9c3fcac0640c",
+      "bytes": 1142,
+      "sha256": "a9192ef0a7d0ba3eb05a8a7a33b1f001d55c433ee01d9c670c8f9c3fcac0640c",
+      "gzip": false
+    },
+    {
+      "archive": "B2/measured-cpu-stacks.tsv.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-184932-candidate-bd410\\measured-cpu-stacks.tsv",
+      "rawBytes": 17547066,
+      "rawSha256": "4dd80383a3a3d54e3e19bd1c1d1afefb7857ca0598836f1f852f613c7dbb8241",
+      "bytes": 1151315,
+      "sha256": "8136e0c30412dc793919e1d27cd4bfc75faedbcca6e0bbaac96c7ff0a6d4fc0d",
+      "gzip": true
+    },
+    {
+      "archive": "B2/measured-path-samples.tsv.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-184932-candidate-bd410\\measured-path-samples.tsv",
+      "rawBytes": 41701,
+      "rawSha256": "72884ca517e84e3bdce22e030aa0d4836f9d04cc9f4e6f14f6097b448301589b",
+      "bytes": 3537,
+      "sha256": "87c252c0f751b751df61d5113e03b808f5673e228865cf3af8175e0ec39faacd",
+      "gzip": true
+    },
+    {
+      "archive": "B2/measured-thread-samples.tsv",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-184932-candidate-bd410\\measured-thread-samples.tsv",
+      "rawBytes": 8637,
+      "rawSha256": "4eef1cd659ef6f8910efa4f36690f31dd94de45e84c55f046e1765e6690c3223",
+      "bytes": 8637,
+      "sha256": "4eef1cd659ef6f8910efa4f36690f31dd94de45e84c55f046e1765e6690c3223",
+      "gzip": false
+    },
+    {
+      "archive": "A2/result.json",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\terrain-r8-1205\\A2-result.json",
+      "rawBytes": 14482,
+      "rawSha256": "db20bd3f4c87aae9ef710ffb10cf292cbeb6768289f9b6118e0a9865171d9916",
+      "bytes": 14482,
+      "sha256": "db20bd3f4c87aae9ef710ffb10cf292cbeb6768289f9b6118e0a9865171d9916",
+      "gzip": false
+    },
+    {
+      "archive": "A2/session.txt",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-185635-candidate-cbdd9\\session.txt",
+      "rawBytes": 280,
+      "rawSha256": "8513a01d8447ae6f1cedf5e206d3183f21fd95a070721dbb0aa81b45affd4eec",
+      "bytes": 280,
+      "sha256": "8513a01d8447ae6f1cedf5e206d3183f21fd95a070721dbb0aa81b45affd4eec",
+      "gzip": false
+    },
+    {
+      "archive": "A2/settings.json",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-185635-candidate-cbdd9\\settings.json",
+      "rawBytes": 2332,
+      "rawSha256": "c276bb307489a01469ac6bd99cc92f75786234ba253bb8de88f036e0684ede22",
+      "bytes": 2332,
+      "sha256": "c276bb307489a01469ac6bd99cc92f75786234ba253bb8de88f036e0684ede22",
+      "gzip": false
+    },
+    {
+      "archive": "A2/mods.txt",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-185635-candidate-cbdd9\\mods.txt",
+      "rawBytes": 4975,
+      "rawSha256": "ea32d192437da88c924b1d52c6a3fdae248f837e0d10c4d495655428059ece55",
+      "bytes": 4975,
+      "sha256": "ea32d192437da88c924b1d52c6a3fdae248f837e0d10c4d495655428059ece55",
+      "gzip": false
+    },
+    {
+      "archive": "A2/jvm.txt",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-185635-candidate-cbdd9\\jvm.txt",
+      "rawBytes": 2304,
+      "rawSha256": "5cd90911c3c56b6d05c35ce35a2ca44c193ff5abd36ee050e6aab881ad644ff0",
+      "bytes": 2304,
+      "sha256": "5cd90911c3c56b6d05c35ce35a2ca44c193ff5abd36ee050e6aab881ad644ff0",
+      "gzip": false
+    },
+    {
+      "archive": "A2/whole-summary.txt",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-185635-candidate-cbdd9\\whole-summary.txt",
+      "rawBytes": 1425,
+      "rawSha256": "e5434ee1ebe5dfc7f24d733dcc698128d110aa6b45149cf1fcfc8bce7f28ee8e",
+      "bytes": 1425,
+      "sha256": "e5434ee1ebe5dfc7f24d733dcc698128d110aa6b45149cf1fcfc8bce7f28ee8e",
+      "gzip": false
+    },
+    {
+      "archive": "A2/whole-stacks.txt",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-185635-candidate-cbdd9\\whole-stacks.txt",
+      "rawBytes": 0,
+      "rawSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "gzip": false
+    },
+    {
+      "archive": "A2/cloud-state.txt",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-185635-candidate-cbdd9\\cloud-state.txt",
+      "rawBytes": 35,
+      "rawSha256": "989737872930a789d86523fc0b5403eeff58eeb20411adf08ca51b7d82841a58",
+      "bytes": 35,
+      "sha256": "989737872930a789d86523fc0b5403eeff58eeb20411adf08ca51b7d82841a58",
+      "gzip": false
+    },
+    {
+      "archive": "A2/render-witness.txt",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-185635-candidate-cbdd9\\render-witness.txt",
+      "rawBytes": 1305,
+      "rawSha256": "33345c960e15345c2cb376dde591ae7d07cb70cc5e92b0e0a8b84f2336d81874",
+      "bytes": 1305,
+      "sha256": "33345c960e15345c2cb376dde591ae7d07cb70cc5e92b0e0a8b84f2336d81874",
+      "gzip": false
+    },
+    {
+      "archive": "A2/retest-summary.json",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-185635-candidate-cbdd9\\retest-summary.json",
+      "rawBytes": 13246,
+      "rawSha256": "f47fb0b9ca08aaabdfc784f1a6f63b983060085dd773a0aa459f92433fc8da26",
+      "bytes": 13246,
+      "sha256": "f47fb0b9ca08aaabdfc784f1a6f63b983060085dd773a0aa459f92433fc8da26",
+      "gzip": false
+    },
+    {
+      "archive": "A2/whole-frame-rates.json",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-185635-candidate-cbdd9\\whole-frame-rates.json",
+      "rawBytes": 2867,
+      "rawSha256": "96a94dfed7d51784306cb9277e17bd28ab39edd91add17cb54cc5aeb8ae90a8f",
+      "bytes": 2867,
+      "sha256": "96a94dfed7d51784306cb9277e17bd28ab39edd91add17cb54cc5aeb8ae90a8f",
+      "gzip": false
+    },
+    {
+      "archive": "A2/whole-scope-analysis.json.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-185635-candidate-cbdd9\\whole-scope-analysis.json",
+      "rawBytes": 43428,
+      "rawSha256": "fb5bbed28780603857fb39e791f01f76caba13aa2c7632a8a6b91b89042921f3",
+      "bytes": 5140,
+      "sha256": "6800c1f5f9ceb78f000a5b5a3529aee9890fe427aa1f1c966e5e1028ab744e35",
+      "gzip": true
+    },
+    {
+      "archive": "A2/whole-analysis.json.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-185635-candidate-cbdd9\\whole-analysis.json",
+      "rawBytes": 161475,
+      "rawSha256": "b96c53feb27bcf026d9330bdc054d1a8e614aed80f7075fde185ba101ea50398",
+      "bytes": 18815,
+      "sha256": "88d42803422beae2512fa96749895134535095f59ab74b5cce289d54d8001bd5",
+      "gzip": true
+    },
+    {
+      "archive": "A2/slow-segments.json",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-185635-candidate-cbdd9\\slow-segments.json",
+      "rawBytes": 1101,
+      "rawSha256": "a9a61cd62947345bc5fd1ee7d4a0ea05eedd792c162a561c21bcb58e23281de9",
+      "bytes": 1101,
+      "sha256": "a9a61cd62947345bc5fd1ee7d4a0ea05eedd792c162a561c21bcb58e23281de9",
+      "gzip": false
+    },
+    {
+      "archive": "A2/input-check.json",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-185635-candidate-cbdd9\\input-check.json",
+      "rawBytes": 244,
+      "rawSha256": "92bc969abae0a0fef64734e13e510c7f6d6d08d2eefabc0aab83bfaaaa6d034d",
+      "bytes": 244,
+      "sha256": "92bc969abae0a0fef64734e13e510c7f6d6d08d2eefabc0aab83bfaaaa6d034d",
+      "gzip": false
+    },
+    {
+      "archive": "A2/process-exit.json",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-185635-candidate-cbdd9\\process-exit.json",
+      "rawBytes": 41,
+      "rawSha256": "ea06a06306c74e35b11bdcc6167858b84918f19a39f7dcbe945db9fe230e2628",
+      "bytes": 41,
+      "sha256": "ea06a06306c74e35b11bdcc6167858b84918f19a39f7dcbe945db9fe230e2628",
+      "gzip": false
+    },
+    {
+      "archive": "A2/dh-jfr.tsv.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-185635-candidate-cbdd9\\dh-jfr.tsv",
+      "rawBytes": 35184,
+      "rawSha256": "fd64858dd8a3bfa7949328a18d2155a1e4931fb4b5696a7725e2156c4cf22cf4",
+      "bytes": 4620,
+      "sha256": "1109e48731a7598b69f43f747ecec3b4d1acebc6695c7759fcd114363905a660",
+      "gzip": true
+    },
+    {
+      "archive": "A2/dh-waits.tsv",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-185635-candidate-cbdd9\\dh-waits.tsv",
+      "rawBytes": 2551,
+      "rawSha256": "6d3d3db94867481e5fb450daf89c841e6e0b2906df298fb5bfad1b0ef28f0753",
+      "bytes": 2551,
+      "sha256": "6d3d3db94867481e5fb450daf89c841e6e0b2906df298fb5bfad1b0ef28f0753",
+      "gzip": false
+    },
+    {
+      "archive": "A2/frames.csv.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-185635-candidate-cbdd9\\frames.csv",
+      "rawBytes": 964451,
+      "rawSha256": "ad48889dde568c7481a1567cf7a1c0063a63fecc3c6cd20fee4a8b22d7c67f7c",
+      "bytes": 257534,
+      "sha256": "41a27bf5848a5f6d6bb28c54f2633467b5bc580d6197053e2d3b044a1e14d64e",
+      "gzip": true
+    },
+    {
+      "archive": "A2/ticks.csv.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-185635-candidate-cbdd9\\ticks.csv",
+      "rawBytes": 803742,
+      "rawSha256": "59ee8ef1b5f347c289d56dffc213414eefe109d6ee2e3dc512977e8a819e4d18",
+      "bytes": 168149,
+      "sha256": "43b14ea338cff147a3c8300ee7e2a6c1d63ef7ff99f8eadc5afa04b0d94878ae",
+      "gzip": true
+    },
+    {
+      "archive": "A2/whole-frame.csv.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-185635-candidate-cbdd9\\whole-frame.csv",
+      "rawBytes": 29952686,
+      "rawSha256": "24651169a0624af4a76d11bd338d8411f44c931054c2ad0f7b93f306ad77a088",
+      "bytes": 5091328,
+      "sha256": "c4bdd19e1ff63f1caf8675aa75e8fd517e58d5d34777993dc8013f8f78c20205",
+      "gzip": true
+    },
+    {
+      "archive": "A2/whole-scopes.csv.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-185635-candidate-cbdd9\\whole-scopes.csv",
+      "rawBytes": 5922120,
+      "rawSha256": "6338386a364015e01863dd6617a594e13a74f1ce378527b90949eb44c69da7af",
+      "bytes": 1130890,
+      "sha256": "4e41d28a22de29a3ae8c201ead9b5912d8980b64cc0811e6f59027af27f10aa1",
+      "gzip": true
+    },
+    {
+      "archive": "A2/whole-frame.jfr.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-185635-candidate-cbdd9\\whole-frame.jfr",
+      "rawBytes": 22231648,
+      "rawSha256": "173c707f8c9cc80908f021ec8d652eabb5643232337279f29e076d7573919b54",
+      "bytes": 6486705,
+      "sha256": "96b4bb314bc50f466a743d7512759828bae748dcaf16c6c1a3035245c7591e0a",
+      "gzip": true
+    },
+    {
+      "archive": "A2/chunk-client.csv.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-185635-candidate-cbdd9\\chunk-client.csv",
+      "rawBytes": 213484,
+      "rawSha256": "a57a8266d4a0d9b3d24924aa42e427aae78223c7d2a2450ffe87e7a3fba63816",
+      "bytes": 41845,
+      "sha256": "6815763711d5e6d5175d96d7949e5ee61bb26b8fd996b6dd88422689dd510c3c",
+      "gzip": true
+    },
+    {
+      "archive": "A2/chunk-server.csv.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-185635-candidate-cbdd9\\chunk-server.csv",
+      "rawBytes": 64632,
+      "rawSha256": "3544b0bb60d81f7cfa1b011d030d97e6d947b9e1e57c0d2decc3b6ef8d149af2",
+      "bytes": 6128,
+      "sha256": "44905a4580ad1dcdbb200edd33d43aa66b0ed0e2eb539209206c7ff322302fc5",
+      "gzip": true
+    },
+    {
+      "archive": "A2/console.log.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-185635-candidate-cbdd9\\console.log",
+      "rawBytes": 1362833,
+      "rawSha256": "f570a8e5489a2c87c109bb10de88b795b1c9501ac9c003b77cb89194e2d19b37",
+      "bytes": 79652,
+      "sha256": "f09e26595d9196533e3c5cff4476e79941259ea2b74352c7a21a66d62a783feb",
+      "gzip": true
+    },
+    {
+      "archive": "A2/game/logs/latest.log.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-185635-candidate-cbdd9\\game\\logs\\latest.log",
+      "rawBytes": 1281253,
+      "rawSha256": "c3c44dbc7de243c62fd6bcaca305f700553f92a5ccf987178e6d2eec5b83bfe0",
+      "bytes": 80143,
+      "sha256": "d4712b081b7155757cbc3a8654b67efc2e6177b1ceab23ba5aaf5a63de74ec1f",
+      "gzip": true
+    },
+    {
+      "archive": "A2/game/bench-gc.log.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-185635-candidate-cbdd9\\game\\bench-gc.log",
+      "rawBytes": 130311,
+      "rawSha256": "146ed932154c7ac16df9705d75f87edc2b74188a4bc7cdcf75698d67b80f8bd0",
+      "bytes": 19634,
+      "sha256": "8b242330772c45218226a919d8a5a73ee1a4a43f06f3c780562a5413d88fec54",
+      "gzip": true
+    },
+    {
+      "archive": "A2/game/bench-safepoint.log.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-185635-candidate-cbdd9\\game\\bench-safepoint.log",
+      "rawBytes": 399238,
+      "rawSha256": "83f327ebbfe3615503f8e817749b971f6e8b6db77faf898a6e0618022e58b509",
+      "bytes": 53592,
+      "sha256": "474d6f0f56943e7606c7d5522fc7610b8bb4a0b24d3e92e1f3dac41282c3817b",
+      "gzip": true
+    },
+    {
+      "archive": "A2/game/config/DistantHorizons.toml.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-185635-candidate-cbdd9\\game\\config\\DistantHorizons.toml",
+      "rawBytes": 42740,
+      "rawSha256": "9a7c741c7b41e4e9ea505050cacaf392498c025629632e700dfb33b0bd985405",
+      "bytes": 12551,
+      "sha256": "06cdf6db9c83860aa2f17b9108a72e81bc6bb243bd3f2eec077c187901d0f797",
+      "gzip": true
+    },
+    {
+      "archive": "A2/game/options.txt",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-185635-candidate-cbdd9\\game\\options.txt",
+      "rawBytes": 16005,
+      "rawSha256": "23bfe569cba6fd88cfb491436c616f36603e757133fac3162c9651ceb7822aff",
+      "bytes": 16005,
+      "sha256": "23bfe569cba6fd88cfb491436c616f36603e757133fac3162c9651ceb7822aff",
+      "gzip": false
+    },
+    {
+      "archive": "A2/game/config/immediatelyfast.json",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-185635-candidate-cbdd9\\game\\config\\immediatelyfast.json",
+      "rawBytes": 1142,
+      "rawSha256": "a9192ef0a7d0ba3eb05a8a7a33b1f001d55c433ee01d9c670c8f9c3fcac0640c",
+      "bytes": 1142,
+      "sha256": "a9192ef0a7d0ba3eb05a8a7a33b1f001d55c433ee01d9c670c8f9c3fcac0640c",
+      "gzip": false
+    },
+    {
+      "archive": "A2/measured-cpu-stacks.tsv.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-185635-candidate-cbdd9\\measured-cpu-stacks.tsv",
+      "rawBytes": 17065000,
+      "rawSha256": "8cd91230ff4713d03f8d95b14d68476174112aca7f27f1a022aa4568c7346c47",
+      "bytes": 1109613,
+      "sha256": "a6f42b27d3bcb9413113b18144be3a8e92ede6c37ff475f3e5ec880d5313fbea",
+      "gzip": true
+    },
+    {
+      "archive": "A2/measured-path-samples.tsv.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-185635-candidate-cbdd9\\measured-path-samples.tsv",
+      "rawBytes": 41277,
+      "rawSha256": "04d47201318d0e630614726477ef82b29c4dacdbce5fc386086e68ae364aa8d5",
+      "bytes": 3544,
+      "sha256": "425c7f3633e5a34190cba3f8ddad3d2283d55c98afee98bee74f245a0da658d6",
+      "gzip": true
+    },
+    {
+      "archive": "A2/measured-thread-samples.tsv",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-185635-candidate-cbdd9\\measured-thread-samples.tsv",
+      "rawBytes": 8645,
+      "rawSha256": "945640ebae30ce3933bb1aeaaee62d1f7790611459be0ba2f983c58c77d34f4b",
+      "bytes": 8645,
+      "sha256": "945640ebae30ce3933bb1aeaaee62d1f7790611459be0ba2f983c58c77d34f4b",
+      "gzip": false
+    },
+    {
+      "archive": "A3/result.json",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\terrain-r8-1205\\A3-result.json",
+      "rawBytes": 13138,
+      "rawSha256": "9f9ed618bfc3d51b7f6563b87c3813c39bf5d2454d637f35561686c75ee6a839",
+      "bytes": 13138,
+      "sha256": "9f9ed618bfc3d51b7f6563b87c3813c39bf5d2454d637f35561686c75ee6a839",
+      "gzip": false
+    },
+    {
+      "archive": "A3/session.txt",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-190339-candidate-0b6ea\\session.txt",
+      "rawBytes": 280,
+      "rawSha256": "9e68632679f225d6b033a75260c995dbf7c08935a5bcd2678e7f5849f8de11c4",
+      "bytes": 280,
+      "sha256": "9e68632679f225d6b033a75260c995dbf7c08935a5bcd2678e7f5849f8de11c4",
+      "gzip": false
+    },
+    {
+      "archive": "A3/settings.json",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-190339-candidate-0b6ea\\settings.json",
+      "rawBytes": 2332,
+      "rawSha256": "d1fbabef96bc5050e1d6cad11b4dff4732897f99dd62e547b2a3be54ca9fcf46",
+      "bytes": 2332,
+      "sha256": "d1fbabef96bc5050e1d6cad11b4dff4732897f99dd62e547b2a3be54ca9fcf46",
+      "gzip": false
+    },
+    {
+      "archive": "A3/mods.txt",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-190339-candidate-0b6ea\\mods.txt",
+      "rawBytes": 4975,
+      "rawSha256": "ea32d192437da88c924b1d52c6a3fdae248f837e0d10c4d495655428059ece55",
+      "bytes": 4975,
+      "sha256": "ea32d192437da88c924b1d52c6a3fdae248f837e0d10c4d495655428059ece55",
+      "gzip": false
+    },
+    {
+      "archive": "A3/jvm.txt",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-190339-candidate-0b6ea\\jvm.txt",
+      "rawBytes": 2304,
+      "rawSha256": "04437030db1e8850e57349c90f33b9a3857b4844b193722bbf21724b76819da4",
+      "bytes": 2304,
+      "sha256": "04437030db1e8850e57349c90f33b9a3857b4844b193722bbf21724b76819da4",
+      "gzip": false
+    },
+    {
+      "archive": "A3/whole-summary.txt",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-190339-candidate-0b6ea\\whole-summary.txt",
+      "rawBytes": 1424,
+      "rawSha256": "bdaa8d71a5f506070beed11f1e9c887436652391511a756e1a9b3cca01a9836f",
+      "bytes": 1424,
+      "sha256": "bdaa8d71a5f506070beed11f1e9c887436652391511a756e1a9b3cca01a9836f",
+      "gzip": false
+    },
+    {
+      "archive": "A3/whole-stacks.txt",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-190339-candidate-0b6ea\\whole-stacks.txt",
+      "rawBytes": 0,
+      "rawSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "gzip": false
+    },
+    {
+      "archive": "A3/cloud-state.txt",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-190339-candidate-0b6ea\\cloud-state.txt",
+      "rawBytes": 35,
+      "rawSha256": "b558159aa5416bfe9a8418fa53b1a46feed8a10eeb317915ea8d7dbbf5826df4",
+      "bytes": 35,
+      "sha256": "b558159aa5416bfe9a8418fa53b1a46feed8a10eeb317915ea8d7dbbf5826df4",
+      "gzip": false
+    },
+    {
+      "archive": "A3/render-witness.txt",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-190339-candidate-0b6ea\\render-witness.txt",
+      "rawBytes": 1304,
+      "rawSha256": "df2976a5cfecd19c268231c932144cbe67098c878b111def023e3bea6989c214",
+      "bytes": 1304,
+      "sha256": "df2976a5cfecd19c268231c932144cbe67098c878b111def023e3bea6989c214",
+      "gzip": false
+    },
+    {
+      "archive": "A3/retest-summary.json",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-190339-candidate-0b6ea\\retest-summary.json",
+      "rawBytes": 12016,
+      "rawSha256": "d5f74454fded9df04c608fbd9b0f59ccd65178648de5292b729b378fe89baa3f",
+      "bytes": 12016,
+      "sha256": "d5f74454fded9df04c608fbd9b0f59ccd65178648de5292b729b378fe89baa3f",
+      "gzip": false
+    },
+    {
+      "archive": "A3/whole-frame-rates.json",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-190339-candidate-0b6ea\\whole-frame-rates.json",
+      "rawBytes": 2858,
+      "rawSha256": "d761bcfd86651b5219c3897a7e14f4b2b2b18768aa7139a7b5209f7b2603fe1d",
+      "bytes": 2858,
+      "sha256": "d761bcfd86651b5219c3897a7e14f4b2b2b18768aa7139a7b5209f7b2603fe1d",
+      "gzip": false
+    },
+    {
+      "archive": "A3/whole-scope-analysis.json.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-190339-candidate-0b6ea\\whole-scope-analysis.json",
+      "rawBytes": 43466,
+      "rawSha256": "9566a1a11d688341f595a3bf70997c5eb0b6434cd98bb99ddca4e28a0c8f0b7d",
+      "bytes": 5212,
+      "sha256": "feb1cf356a830ee9c8c8da4e02edf3ce56c3597b91c6e0e6ecd18ed49df37829",
+      "gzip": true
+    },
+    {
+      "archive": "A3/whole-analysis.json.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-190339-candidate-0b6ea\\whole-analysis.json",
+      "rawBytes": 165630,
+      "rawSha256": "5686c61d384ade727702e2b755b1c799a24f15c5afdc5eed1eb3e813bdea3171",
+      "bytes": 19350,
+      "sha256": "4800e51cc4fa202553ebed872f631781dae3dcd75f8b72100626c3296ad234e4",
+      "gzip": true
+    },
+    {
+      "archive": "A3/slow-segments.json",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-190339-candidate-0b6ea\\slow-segments.json",
+      "rawBytes": 2,
+      "rawSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "bytes": 2,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "gzip": false
+    },
+    {
+      "archive": "A3/input-check.json",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-190339-candidate-0b6ea\\input-check.json",
+      "rawBytes": 244,
+      "rawSha256": "ecf239311eec0880d99d82c60e9c314f855a4a9bfdfafcad652dbeaa6d99700f",
+      "bytes": 244,
+      "sha256": "ecf239311eec0880d99d82c60e9c314f855a4a9bfdfafcad652dbeaa6d99700f",
+      "gzip": false
+    },
+    {
+      "archive": "A3/process-exit.json",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-190339-candidate-0b6ea\\process-exit.json",
+      "rawBytes": 41,
+      "rawSha256": "ea06a06306c74e35b11bdcc6167858b84918f19a39f7dcbe945db9fe230e2628",
+      "bytes": 41,
+      "sha256": "ea06a06306c74e35b11bdcc6167858b84918f19a39f7dcbe945db9fe230e2628",
+      "gzip": false
+    },
+    {
+      "archive": "A3/dh-jfr.tsv.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-190339-candidate-0b6ea\\dh-jfr.tsv",
+      "rawBytes": 35191,
+      "rawSha256": "3e238d22ef475e2404d7940a55a3e67fe638b1e19ad1446deb4323d24d394d9d",
+      "bytes": 4549,
+      "sha256": "03822f4f14c5a474b68122ce69cd70283e6cf7c2e34cc196828ea9b60dc32fe6",
+      "gzip": true
+    },
+    {
+      "archive": "A3/dh-waits.tsv",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-190339-candidate-0b6ea\\dh-waits.tsv",
+      "rawBytes": 44,
+      "rawSha256": "1e06cf66e1922a3634cab0b2f35335f91acc1e9c152344d6ad2379146fe948d2",
+      "bytes": 44,
+      "sha256": "1e06cf66e1922a3634cab0b2f35335f91acc1e9c152344d6ad2379146fe948d2",
+      "gzip": false
+    },
+    {
+      "archive": "A3/frames.csv.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-190339-candidate-0b6ea\\frames.csv",
+      "rawBytes": 936367,
+      "rawSha256": "ee2e49e96062a6797f134fa3f08c0aac211ecb09260589f6649194892e70bcda",
+      "bytes": 250924,
+      "sha256": "491559a3ef9f08bfae54623a9be810c7b96b066c2d138bfd7946cd386cfa55af",
+      "gzip": true
+    },
+    {
+      "archive": "A3/ticks.csv.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-190339-candidate-0b6ea\\ticks.csv",
+      "rawBytes": 797347,
+      "rawSha256": "f4c112940702a7df70fd1b9c9db5cfd1f15b66bb94e87f0c2cb788689165c279",
+      "bytes": 174054,
+      "sha256": "b0bb64fe0a602558cd8a03ba1c8c50802f44922cc9a51f6bf8f412467c50d194",
+      "gzip": true
+    },
+    {
+      "archive": "A3/whole-frame.csv.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-190339-candidate-0b6ea\\whole-frame.csv",
+      "rawBytes": 29105086,
+      "rawSha256": "4ef2c7e83b5a3e606c7a0f9b39c6360105a26e57558ea4ad63d9523f3ff4b172",
+      "bytes": 4950138,
+      "sha256": "5e759b7ebfb4dc1177f0bba18475a4639130b7f213e4169deae0f1730fff7380",
+      "gzip": true
+    },
+    {
+      "archive": "A3/whole-scopes.csv.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-190339-candidate-0b6ea\\whole-scopes.csv",
+      "rawBytes": 5758305,
+      "rawSha256": "06bc4d25c440daa04a23d6b2a8804cc9839470861225565172da15320b12d3bb",
+      "bytes": 1103492,
+      "sha256": "e1716637cca4e47c2752a622fc633ad21459e2f6aaba7ac62ccc3e0a45ac6882",
+      "gzip": true
+    },
+    {
+      "archive": "A3/whole-frame.jfr.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-190339-candidate-0b6ea\\whole-frame.jfr",
+      "rawBytes": 22148225,
+      "rawSha256": "abc9aeef5c5ee841f5396a39e7ba76bfa016a7c93d31c127a7f72375f130cc84",
+      "bytes": 6515420,
+      "sha256": "bd8e9dfd2e67ea0a39a3c6815329181c6fa3e9d426efab4ab2b996bcef70f5c5",
+      "gzip": true
+    },
+    {
+      "archive": "A3/chunk-client.csv.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-190339-candidate-0b6ea\\chunk-client.csv",
+      "rawBytes": 212852,
+      "rawSha256": "e5fd3128cc6f08485ad4d855d625130d48770f01e9a0a26e7c9ecee0e6f7bbd5",
+      "bytes": 40565,
+      "sha256": "a653420791377ded3aa5caf61372354a94cb63652573948303b140313d24db1a",
+      "gzip": true
+    },
+    {
+      "archive": "A3/chunk-server.csv.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-190339-candidate-0b6ea\\chunk-server.csv",
+      "rawBytes": 63583,
+      "rawSha256": "47ec91c9c7a3d9707a44579520b102f9bdd01af09d55595f9a4655e483b2b5d8",
+      "bytes": 5681,
+      "sha256": "7c36f89f0a7578ff94c9c66eaa1402c31391099177baf28191b6c7f63c5e654c",
+      "gzip": true
+    },
+    {
+      "archive": "A3/console.log.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-190339-candidate-0b6ea\\console.log",
+      "rawBytes": 1360946,
+      "rawSha256": "0ea3ae70c782dbef7be64dc0c9722614832ac5768206a0d64be861338809966c",
+      "bytes": 80282,
+      "sha256": "fb0d24a6af3bf04e160dc4df4a2303e7df123eb2f46950390c2847bc4b3d5576",
+      "gzip": true
+    },
+    {
+      "archive": "A3/game/logs/latest.log.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-190339-candidate-0b6ea\\game\\logs\\latest.log",
+      "rawBytes": 1282579,
+      "rawSha256": "7494790ab6ada2793e97dacca31dfdcbc91fcb5ad5e178e5c7d92b1907caead1",
+      "bytes": 81087,
+      "sha256": "3c485b1ac16ea4f48d96f52a16333194b6bda0cb79199f4d603b9577da2a1a1d",
+      "gzip": true
+    },
+    {
+      "archive": "A3/game/bench-gc.log.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-190339-candidate-0b6ea\\game\\bench-gc.log",
+      "rawBytes": 124171,
+      "rawSha256": "a4ea011cf9fa251d935d788d7ce584b553c629a05c28a2dcbe2e7489cfbb5811",
+      "bytes": 18840,
+      "sha256": "ccc1fa23053006694c0389115d9d5bf653ca735c6625cc8fbb3372bf45943cc6",
+      "gzip": true
+    },
+    {
+      "archive": "A3/game/bench-safepoint.log.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-190339-candidate-0b6ea\\game\\bench-safepoint.log",
+      "rawBytes": 373248,
+      "rawSha256": "f3d2814c74e7ca457161918db13d8c9b2520f1a31a7ce12fef86f391c7fe4eef",
+      "bytes": 50860,
+      "sha256": "cc3ae1e680d2d16c2949e8e50a8787335d8fb1fa59c7aedf6eb4d2d823d5a303",
+      "gzip": true
+    },
+    {
+      "archive": "A3/game/config/DistantHorizons.toml.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-190339-candidate-0b6ea\\game\\config\\DistantHorizons.toml",
+      "rawBytes": 42740,
+      "rawSha256": "9a7c741c7b41e4e9ea505050cacaf392498c025629632e700dfb33b0bd985405",
+      "bytes": 12551,
+      "sha256": "06cdf6db9c83860aa2f17b9108a72e81bc6bb243bd3f2eec077c187901d0f797",
+      "gzip": true
+    },
+    {
+      "archive": "A3/game/options.txt",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-190339-candidate-0b6ea\\game\\options.txt",
+      "rawBytes": 16005,
+      "rawSha256": "23bfe569cba6fd88cfb491436c616f36603e757133fac3162c9651ceb7822aff",
+      "bytes": 16005,
+      "sha256": "23bfe569cba6fd88cfb491436c616f36603e757133fac3162c9651ceb7822aff",
+      "gzip": false
+    },
+    {
+      "archive": "A3/game/config/immediatelyfast.json",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-190339-candidate-0b6ea\\game\\config\\immediatelyfast.json",
+      "rawBytes": 1142,
+      "rawSha256": "a9192ef0a7d0ba3eb05a8a7a33b1f001d55c433ee01d9c670c8f9c3fcac0640c",
+      "bytes": 1142,
+      "sha256": "a9192ef0a7d0ba3eb05a8a7a33b1f001d55c433ee01d9c670c8f9c3fcac0640c",
+      "gzip": false
+    },
+    {
+      "archive": "A3/measured-cpu-stacks.tsv.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-190339-candidate-0b6ea\\measured-cpu-stacks.tsv",
+      "rawBytes": 16559094,
+      "rawSha256": "f2bece23d8789290d4c440edf77a98c88fbfdb59b451e278f53c20351866a7c5",
+      "bytes": 1072345,
+      "sha256": "28845b5d02089b0575130a90682931cce6e9e883dcbb21d60b41a175fa643365",
+      "gzip": true
+    },
+    {
+      "archive": "A3/measured-path-samples.tsv.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-190339-candidate-0b6ea\\measured-path-samples.tsv",
+      "rawBytes": 39613,
+      "rawSha256": "4a9631e3ab97fc7be4f4422c41a53adb4c41f905d9cd180e5c98ba37717cc73a",
+      "bytes": 3400,
+      "sha256": "8c7a621663dd55066a91b6e7f4bf53cf752f5c188a01fb92618b3a8178ab306b",
+      "gzip": true
+    },
+    {
+      "archive": "A3/measured-thread-samples.tsv",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-190339-candidate-0b6ea\\measured-thread-samples.tsv",
+      "rawBytes": 8482,
+      "rawSha256": "3dfbae5fc39df2910af88789ab0e79c007379e7753141be3b5070774a5fdb905",
+      "bytes": 8482,
+      "sha256": "3dfbae5fc39df2910af88789ab0e79c007379e7753141be3b5070774a5fdb905",
+      "gzip": false
+    },
+    {
+      "archive": "B3/result.json",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\terrain-r8-1205\\B3-result.json",
+      "rawBytes": 14154,
+      "rawSha256": "487d446dad433e8a6201d5f15b705cb735219d046ebc533cbdbc290d116ce14d",
+      "bytes": 14154,
+      "sha256": "487d446dad433e8a6201d5f15b705cb735219d046ebc533cbdbc290d116ce14d",
+      "gzip": false
+    },
+    {
+      "archive": "B3/session.txt",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-191048-candidate-97c28\\session.txt",
+      "rawBytes": 280,
+      "rawSha256": "5c3ff3e104088d3f4ab96379a677dc24f94f23868112e7b1f939692f4065cd28",
+      "bytes": 280,
+      "sha256": "5c3ff3e104088d3f4ab96379a677dc24f94f23868112e7b1f939692f4065cd28",
+      "gzip": false
+    },
+    {
+      "archive": "B3/settings.json",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-191048-candidate-97c28\\settings.json",
+      "rawBytes": 2332,
+      "rawSha256": "c9e28d7c7301eaa88726c6d4d54873750e6dd648660d5593a55b6017cdd78d7c",
+      "bytes": 2332,
+      "sha256": "c9e28d7c7301eaa88726c6d4d54873750e6dd648660d5593a55b6017cdd78d7c",
+      "gzip": false
+    },
+    {
+      "archive": "B3/mods.txt",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-191048-candidate-97c28\\mods.txt",
+      "rawBytes": 4975,
+      "rawSha256": "ea32d192437da88c924b1d52c6a3fdae248f837e0d10c4d495655428059ece55",
+      "bytes": 4975,
+      "sha256": "ea32d192437da88c924b1d52c6a3fdae248f837e0d10c4d495655428059ece55",
+      "gzip": false
+    },
+    {
+      "archive": "B3/jvm.txt",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-191048-candidate-97c28\\jvm.txt",
+      "rawBytes": 2304,
+      "rawSha256": "f19979bf2540a7d038e59a9e16ca8aa9fb1d768df31802deadefdcf79d122479",
+      "bytes": 2304,
+      "sha256": "f19979bf2540a7d038e59a9e16ca8aa9fb1d768df31802deadefdcf79d122479",
+      "gzip": false
+    },
+    {
+      "archive": "B3/whole-summary.txt",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-191048-candidate-97c28\\whole-summary.txt",
+      "rawBytes": 1426,
+      "rawSha256": "2df367e777efb0b6ded02aed7caaa1f2eaa4f843e74ec94490cb996b0f53b43d",
+      "bytes": 1426,
+      "sha256": "2df367e777efb0b6ded02aed7caaa1f2eaa4f843e74ec94490cb996b0f53b43d",
+      "gzip": false
+    },
+    {
+      "archive": "B3/whole-stacks.txt",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-191048-candidate-97c28\\whole-stacks.txt",
+      "rawBytes": 0,
+      "rawSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "gzip": false
+    },
+    {
+      "archive": "B3/cloud-state.txt",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-191048-candidate-97c28\\cloud-state.txt",
+      "rawBytes": 35,
+      "rawSha256": "439d9300ae426fa7b51d4ea55d66a091bc4ba21ae3fcc560e0cb6e24fbe4f1af",
+      "bytes": 35,
+      "sha256": "439d9300ae426fa7b51d4ea55d66a091bc4ba21ae3fcc560e0cb6e24fbe4f1af",
+      "gzip": false
+    },
+    {
+      "archive": "B3/render-witness.txt",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-191048-candidate-97c28\\render-witness.txt",
+      "rawBytes": 1306,
+      "rawSha256": "67e6b90caef5743f1ba2a214eeb52cd9a245650ad352e00353a0feaa47235fca",
+      "bytes": 1306,
+      "sha256": "67e6b90caef5743f1ba2a214eeb52cd9a245650ad352e00353a0feaa47235fca",
+      "gzip": false
+    },
+    {
+      "archive": "B3/retest-summary.json",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-191048-candidate-97c28\\retest-summary.json",
+      "rawBytes": 12941,
+      "rawSha256": "d6d80cc5140a90f1495abe6517789de51901f19627ff41efaf8ed75e321e175b",
+      "bytes": 12941,
+      "sha256": "d6d80cc5140a90f1495abe6517789de51901f19627ff41efaf8ed75e321e175b",
+      "gzip": false
+    },
+    {
+      "archive": "B3/whole-frame-rates.json",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-191048-candidate-97c28\\whole-frame-rates.json",
+      "rawBytes": 2870,
+      "rawSha256": "ecb53ff45b85ac330ce805ad8cb4620c089ea6145427fb3918371758db2ff401",
+      "bytes": 2870,
+      "sha256": "ecb53ff45b85ac330ce805ad8cb4620c089ea6145427fb3918371758db2ff401",
+      "gzip": false
+    },
+    {
+      "archive": "B3/whole-scope-analysis.json.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-191048-candidate-97c28\\whole-scope-analysis.json",
+      "rawBytes": 43439,
+      "rawSha256": "2f76d45ec4994d6b19d140d51d930c5d198c8604922752c1354c802634ada1bf",
+      "bytes": 5289,
+      "sha256": "07949f17bef6f0cec5964d8bf89f5f7c12ae8fa63bb87d98378674f80d6463b2",
+      "gzip": true
+    },
+    {
+      "archive": "B3/whole-analysis.json.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-191048-candidate-97c28\\whole-analysis.json",
+      "rawBytes": 165055,
+      "rawSha256": "61d92d7329f627a7a45de294a8a86be864035c79b31da4f07bc9761c16afde3d",
+      "bytes": 19579,
+      "sha256": "4e717dcff5e3261ed3f8d7b1bb990d160a08ef4d2318c01b6c44688ffd065c01",
+      "gzip": true
+    },
+    {
+      "archive": "B3/slow-segments.json",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-191048-candidate-97c28\\slow-segments.json",
+      "rawBytes": 828,
+      "rawSha256": "b6392cfd31a778b6d7f420481f4f5b03320a609752efb006ee8bdaddc418c12f",
+      "bytes": 828,
+      "sha256": "b6392cfd31a778b6d7f420481f4f5b03320a609752efb006ee8bdaddc418c12f",
+      "gzip": false
+    },
+    {
+      "archive": "B3/input-check.json",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-191048-candidate-97c28\\input-check.json",
+      "rawBytes": 244,
+      "rawSha256": "b9ed7f96db332e4fb2ec1b5049c699264c627c133b98dfb8848635500f953375",
+      "bytes": 244,
+      "sha256": "b9ed7f96db332e4fb2ec1b5049c699264c627c133b98dfb8848635500f953375",
+      "gzip": false
+    },
+    {
+      "archive": "B3/process-exit.json",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-191048-candidate-97c28\\process-exit.json",
+      "rawBytes": 41,
+      "rawSha256": "ea06a06306c74e35b11bdcc6167858b84918f19a39f7dcbe945db9fe230e2628",
+      "bytes": 41,
+      "sha256": "ea06a06306c74e35b11bdcc6167858b84918f19a39f7dcbe945db9fe230e2628",
+      "gzip": false
+    },
+    {
+      "archive": "B3/dh-jfr.tsv.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-191048-candidate-97c28\\dh-jfr.tsv",
+      "rawBytes": 35422,
+      "rawSha256": "da6ca90fe0c798b2700b5713cef971195b9be101c2bfbcc281e82b288b242af7",
+      "bytes": 4594,
+      "sha256": "7a88ba886947346181d8e75c5b6debdf769d9a0fadda370e41a238862e7ae093",
+      "gzip": true
+    },
+    {
+      "archive": "B3/dh-waits.tsv.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-191048-candidate-97c28\\dh-waits.tsv",
+      "rawBytes": 93396,
+      "rawSha256": "0f757f2a4b0d4faa3f5fb9ed60a07a1b3c49a90b81a3e7ae39f31e6a980a01a8",
+      "bytes": 9056,
+      "sha256": "57d4d511a2be1e24fadde11574a717c8bf079116b0ae98a98e7de861611ee6e7",
+      "gzip": true
+    },
+    {
+      "archive": "B3/frames.csv.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-191048-candidate-97c28\\frames.csv",
+      "rawBytes": 916228,
+      "rawSha256": "9d01e6f28beb96c706abb8d838db4af5c1c3ce4e1b390e6d9a318b021e093341",
+      "bytes": 245138,
+      "sha256": "8dc6ade6e8d9d8defdb44ad706016ed00b9fbe6247e2df5fd0b2a837e317ab3b",
+      "gzip": true
+    },
+    {
+      "archive": "B3/ticks.csv.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-191048-candidate-97c28\\ticks.csv",
+      "rawBytes": 798943,
+      "rawSha256": "6b4c01bb028af4f20a548d24193b0c73629e66757254909e37bb23810b108331",
+      "bytes": 165558,
+      "sha256": "0e18014393d43a5e37ad9cb161aadfac374d4eee3d7e8a5372f1c4fb44c70e56",
+      "gzip": true
+    },
+    {
+      "archive": "B3/whole-frame.csv.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-191048-candidate-97c28\\whole-frame.csv",
+      "rawBytes": 28421601,
+      "rawSha256": "94bcb81086037d2dd7d8232efbd6190733097d8c5169db00ab0ce64d45e68e62",
+      "bytes": 4840285,
+      "sha256": "55842bdef921610efeb4db278ce942cca00161af08c2df751a0dbb4c791a9842",
+      "gzip": true
+    },
+    {
+      "archive": "B3/whole-scopes.csv.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-191048-candidate-97c28\\whole-scopes.csv",
+      "rawBytes": 5627378,
+      "rawSha256": "6ece99aab36903b40d602a7fe0ce444c3dd2cf2c31ca6dc07e75777aea3924c3",
+      "bytes": 1078509,
+      "sha256": "7685e4c7f492f3df307e247656b33bf764a3190656c03de01c1df638d38c0b41",
+      "gzip": true
+    },
+    {
+      "archive": "B3/whole-frame.jfr.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-191048-candidate-97c28\\whole-frame.jfr",
+      "rawBytes": 22140349,
+      "rawSha256": "21bfbb50f57847b789d72bd29abe2ce70cfea5043b4da70c93835b24643a129d",
+      "bytes": 6547167,
+      "sha256": "5823ccbbdf963c5251a201b408606a6d76e7b33367e45497f54fedddcef36dbe",
+      "gzip": true
+    },
+    {
+      "archive": "B3/chunk-client.csv.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-191048-candidate-97c28\\chunk-client.csv",
+      "rawBytes": 213362,
+      "rawSha256": "8bff3b97cbfec922299864e572d66c46662b15dc4a3c7c2a7eacad212cfb0c11",
+      "bytes": 40857,
+      "sha256": "f1d0edced1a330decce73a73938fe31043ece572a7344c73f10d20b5d803bc1d",
+      "gzip": true
+    },
+    {
+      "archive": "B3/chunk-server.csv.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-191048-candidate-97c28\\chunk-server.csv",
+      "rawBytes": 64394,
+      "rawSha256": "82049e5f993e66d3ff9fae07a297efd27d680f7dca00c92dcae5d8364fe86e90",
+      "bytes": 6106,
+      "sha256": "7aa3595b00a421d234aff60dcc8994ebfcc07a892f7f24cecdeda4a49f076c05",
+      "gzip": true
+    },
+    {
+      "archive": "B3/console.log.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-191048-candidate-97c28\\console.log",
+      "rawBytes": 1361576,
+      "rawSha256": "672262b6fe99006fe88c695194df70a96ff04393a18b1415e1aee7892acc2e3b",
+      "bytes": 79628,
+      "sha256": "0754fd35a66d7ddccc5bd7213cab23c2d6e6663f9abda2de2f3bfbdf77979108",
+      "gzip": true
+    },
+    {
+      "archive": "B3/game/logs/latest.log.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-191048-candidate-97c28\\game\\logs\\latest.log",
+      "rawBytes": 1279921,
+      "rawSha256": "60e0e4be2a668fbcb2f2ee8112c7ade69f86461423654db661d72168355055e3",
+      "bytes": 79905,
+      "sha256": "c302d055705efa5871341a5b37f1351d0cfb5cd79a67609f143a8af59e66f67f",
+      "gzip": true
+    },
+    {
+      "archive": "B3/game/bench-gc.log.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-191048-candidate-97c28\\game\\bench-gc.log",
+      "rawBytes": 135825,
+      "rawSha256": "8f0376d9105b002527d6652e523f0631eba351d003b75f5206492578e538b862",
+      "bytes": 20881,
+      "sha256": "9efc22c28e042d58260a783651f3ab4cb1b6000502fc3b25d3c3b9b4728f4119",
+      "gzip": true
+    },
+    {
+      "archive": "B3/game/bench-safepoint.log.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-191048-candidate-97c28\\game\\bench-safepoint.log",
+      "rawBytes": 435901,
+      "rawSha256": "517bf2e2e5c1bfe6d7446b1672838b2c9c10819566f6f9c937c39515af1e3428",
+      "bytes": 58345,
+      "sha256": "ccf71f80d7254f28dac75e7248bf298620d0f4bf3c2e4323322e1aa1777e8908",
+      "gzip": true
+    },
+    {
+      "archive": "B3/game/config/DistantHorizons.toml.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-191048-candidate-97c28\\game\\config\\DistantHorizons.toml",
+      "rawBytes": 42740,
+      "rawSha256": "9a7c741c7b41e4e9ea505050cacaf392498c025629632e700dfb33b0bd985405",
+      "bytes": 12551,
+      "sha256": "06cdf6db9c83860aa2f17b9108a72e81bc6bb243bd3f2eec077c187901d0f797",
+      "gzip": true
+    },
+    {
+      "archive": "B3/game/options.txt",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-191048-candidate-97c28\\game\\options.txt",
+      "rawBytes": 16005,
+      "rawSha256": "23bfe569cba6fd88cfb491436c616f36603e757133fac3162c9651ceb7822aff",
+      "bytes": 16005,
+      "sha256": "23bfe569cba6fd88cfb491436c616f36603e757133fac3162c9651ceb7822aff",
+      "gzip": false
+    },
+    {
+      "archive": "B3/game/config/immediatelyfast.json",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-191048-candidate-97c28\\game\\config\\immediatelyfast.json",
+      "rawBytes": 1142,
+      "rawSha256": "a9192ef0a7d0ba3eb05a8a7a33b1f001d55c433ee01d9c670c8f9c3fcac0640c",
+      "bytes": 1142,
+      "sha256": "a9192ef0a7d0ba3eb05a8a7a33b1f001d55c433ee01d9c670c8f9c3fcac0640c",
+      "gzip": false
+    },
+    {
+      "archive": "B3/measured-cpu-stacks.tsv.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-191048-candidate-97c28\\measured-cpu-stacks.tsv",
+      "rawBytes": 17658623,
+      "rawSha256": "616316b68b7884beffc1c0260457ed4b248080eaeb596704638c99b1d9bfaedf",
+      "bytes": 1152409,
+      "sha256": "03dac9197cf7b1a316e8a562e277c693b5b749e7f5a15f6ac4b7b3a1eeb4e0f7",
+      "gzip": true
+    },
+    {
+      "archive": "B3/measured-path-samples.tsv.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-191048-candidate-97c28\\measured-path-samples.tsv",
+      "rawBytes": 46930,
+      "rawSha256": "408cfeada44a05b326ad214df97eb56583fcc6bca339eda88ccab6de146318b3",
+      "bytes": 4069,
+      "sha256": "ef37ff478a61f850151e7524558ef89225c09e5d3ba229ba4d20637e057e9cc8",
+      "gzip": true
+    },
+    {
+      "archive": "B3/measured-thread-samples.tsv",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-191048-candidate-97c28\\measured-thread-samples.tsv",
+      "rawBytes": 8786,
+      "rawSha256": "05ca733932900da04902b8884f83acc5c561c8a68e21f95c43870d7b6335f3f3",
+      "bytes": 8786,
+      "sha256": "05ca733932900da04902b8884f83acc5c561c8a68e21f95c43870d7b6335f3f3",
+      "gzip": false
+    },
+    {
+      "archive": "diagnostic/result.json",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\terrain-r8-1205\\diagnostic.json",
+      "rawBytes": 145,
+      "rawSha256": "1d9976f3ebff22f0c0a8c6fa1476651ac1ea561692481dc30685fe97d091241c",
+      "bytes": 145,
+      "sha256": "1d9976f3ebff22f0c0a8c6fa1476651ac1ea561692481dc30685fe97d091241c",
+      "gzip": false
+    },
+    {
+      "archive": "diagnostic/session.txt",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-191806-candidate-49f9b\\session.txt",
+      "rawBytes": 281,
+      "rawSha256": "a6d740d7ed9c2bda2f00a9cd02fe16eb170fc4669e7707087b07505d407c71f8",
+      "bytes": 281,
+      "sha256": "a6d740d7ed9c2bda2f00a9cd02fe16eb170fc4669e7707087b07505d407c71f8",
+      "gzip": false
+    },
+    {
+      "archive": "diagnostic/settings.json",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-191806-candidate-49f9b\\settings.json",
+      "rawBytes": 2411,
+      "rawSha256": "d6846aef4ba9c2bb0ee1c9a6f7db40e0b3c9e7a79a494386a459a0bb38c47c8e",
+      "bytes": 2411,
+      "sha256": "d6846aef4ba9c2bb0ee1c9a6f7db40e0b3c9e7a79a494386a459a0bb38c47c8e",
+      "gzip": false
+    },
+    {
+      "archive": "diagnostic/mods.txt",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-191806-candidate-49f9b\\mods.txt",
+      "rawBytes": 4975,
+      "rawSha256": "ea32d192437da88c924b1d52c6a3fdae248f837e0d10c4d495655428059ece55",
+      "bytes": 4975,
+      "sha256": "ea32d192437da88c924b1d52c6a3fdae248f837e0d10c4d495655428059ece55",
+      "gzip": false
+    },
+    {
+      "archive": "diagnostic/jvm.txt",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-191806-candidate-49f9b\\jvm.txt",
+      "rawBytes": 2602,
+      "rawSha256": "b38c6fa35645fde6055edeb8561d460d44c49fe81dbc7f8c8bed367e20557b9e",
+      "bytes": 2602,
+      "sha256": "b38c6fa35645fde6055edeb8561d460d44c49fe81dbc7f8c8bed367e20557b9e",
+      "gzip": false
+    },
+    {
+      "archive": "diagnostic/whole-summary.txt",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-191806-candidate-49f9b\\whole-summary.txt",
+      "rawBytes": 1424,
+      "rawSha256": "f68a436601c44aa09e2855827a4ce1e5a8b4bc74cc39472ae879435667f473c4",
+      "bytes": 1424,
+      "sha256": "f68a436601c44aa09e2855827a4ce1e5a8b4bc74cc39472ae879435667f473c4",
+      "gzip": false
+    },
+    {
+      "archive": "diagnostic/whole-stacks.txt",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-191806-candidate-49f9b\\whole-stacks.txt",
+      "rawBytes": 0,
+      "rawSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "gzip": false
+    },
+    {
+      "archive": "diagnostic/cloud-state.txt",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-191806-candidate-49f9b\\cloud-state.txt",
+      "rawBytes": 35,
+      "rawSha256": "5cd1009959c4589b22125271eb75cf287509cbdce3236f408bb9cbe1931f05ae",
+      "bytes": 35,
+      "sha256": "5cd1009959c4589b22125271eb75cf287509cbdce3236f408bb9cbe1931f05ae",
+      "gzip": false
+    },
+    {
+      "archive": "diagnostic/render-witness.txt",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-191806-candidate-49f9b\\render-witness.txt",
+      "rawBytes": 1303,
+      "rawSha256": "4311d4c61580b0ba2b8c4d7a9ec875cefd6e5ab798e5471bbfa0ba2d1f34822e",
+      "bytes": 1303,
+      "sha256": "4311d4c61580b0ba2b8c4d7a9ec875cefd6e5ab798e5471bbfa0ba2d1f34822e",
+      "gzip": false
+    },
+    {
+      "archive": "diagnostic/input-check.json",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-191806-candidate-49f9b\\input-check.json",
+      "rawBytes": 100,
+      "rawSha256": "01e9ef6a722261b69818971fc8c70d044c7264fbdceb5b24f9c27ed33c019d44",
+      "bytes": 100,
+      "sha256": "01e9ef6a722261b69818971fc8c70d044c7264fbdceb5b24f9c27ed33c019d44",
+      "gzip": false
+    },
+    {
+      "archive": "diagnostic/process-exit.json",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-191806-candidate-49f9b\\process-exit.json",
+      "rawBytes": 41,
+      "rawSha256": "ea06a06306c74e35b11bdcc6167858b84918f19a39f7dcbe945db9fe230e2628",
+      "bytes": 41,
+      "sha256": "ea06a06306c74e35b11bdcc6167858b84918f19a39f7dcbe945db9fe230e2628",
+      "gzip": false
+    },
+    {
+      "archive": "diagnostic/frames.csv.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-191806-candidate-49f9b\\frames.csv",
+      "rawBytes": 1006192,
+      "rawSha256": "e0004b7038764d25e6ff942a4f28735bda9930d607f4d20f29fd36ba9984e331",
+      "bytes": 267696,
+      "sha256": "0d4b7819501f0f4d6ed79a5d6fd29b43fda77d9baf545806c7ef4e3ea61597e4",
+      "gzip": true
+    },
+    {
+      "archive": "diagnostic/ticks.csv.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-191806-candidate-49f9b\\ticks.csv",
+      "rawBytes": 804358,
+      "rawSha256": "e1a04e36f40c9c202ee028153b0864743f133675bf4cc80acbac5f161c0de725",
+      "bytes": 169518,
+      "sha256": "a8a2ef6b56f833e233be2ea9b6afac4b213ab345b68633db96b9f310fca9c4fd",
+      "gzip": true
+    },
+    {
+      "archive": "diagnostic/whole-frame.csv.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-191806-candidate-49f9b\\whole-frame.csv",
+      "rawBytes": 31207293,
+      "rawSha256": "913414643375b059ec3d59f4d3908e08df889d07af4946bb4d8d98589c58be06",
+      "bytes": 5303902,
+      "sha256": "8ac0895d91b31ff1ca571276d4289153d50a2b202d527ff91a162768441bf98b",
+      "gzip": true
+    },
+    {
+      "archive": "diagnostic/whole-scopes.csv.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-191806-candidate-49f9b\\whole-scopes.csv",
+      "rawBytes": 6177249,
+      "rawSha256": "ae7194bf4f67cd9363d8ee8986f44e8378d034940520e014ebacd8981d06a532",
+      "bytes": 1178700,
+      "sha256": "715202f5d886084d97fa6248cf1f33200844bce305426eeddcda02d189607724",
+      "gzip": true
+    },
+    {
+      "archive": "diagnostic/whole-frame.jfr.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-191806-candidate-49f9b\\whole-frame.jfr",
+      "rawBytes": 27765600,
+      "rawSha256": "f6829de5ac5cbcc9f805229e02f5ca460da479e230b336667bb3d22b55c27ea3",
+      "bytes": 8320506,
+      "sha256": "6725ae1fb7bc5d433fc7183464a1196c1547df2b60cca5f2e8ecaa8d2305b6f6",
+      "gzip": true
+    },
+    {
+      "archive": "diagnostic/memory-pressure.jfr.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-191806-candidate-49f9b\\memory-pressure.jfr",
+      "rawBytes": 33136805,
+      "rawSha256": "abb7e04780be034481373463fd3ffa4b45f76f7daf4286863fac0e94ee24bbf8",
+      "bytes": 9717235,
+      "sha256": "85d3ab03ed11167459b4738563f44eff0df12a08100e132f1d7b275d94ecc22e",
+      "gzip": true
+    },
+    {
+      "archive": "diagnostic/chunk-client.csv.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-191806-candidate-49f9b\\chunk-client.csv",
+      "rawBytes": 215172,
+      "rawSha256": "5cb7a0e6f67915d0a2a20fcb3dbb61f40d5ba31cb3bb85962356407340936f25",
+      "bytes": 42597,
+      "sha256": "56775c2db299b08c39560604d962936759adf059fdc7b8e328824a8491d25cf6",
+      "gzip": true
+    },
+    {
+      "archive": "diagnostic/chunk-server.csv.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-191806-candidate-49f9b\\chunk-server.csv",
+      "rawBytes": 64585,
+      "rawSha256": "9b43443cd85d211a94df35de21daa926ffbcf6732a78f67ce4eab3e362a30f54",
+      "bytes": 6058,
+      "sha256": "462c041eff9720bab064569780c8642a3aef2c0db1057ec0bfbc40a74117ad53",
+      "gzip": true
+    },
+    {
+      "archive": "diagnostic/console.log.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-191806-candidate-49f9b\\console.log",
+      "rawBytes": 1369852,
+      "rawSha256": "c10e6fee78f6ff8efd9418d3e5b626b233b3ed21ce56698b9da75f6f822133cc",
+      "bytes": 80434,
+      "sha256": "4919ef0e59bedb05186b51929c28eb0fea59e5ed80e1698a47c1883664a5fbbf",
+      "gzip": true
+    },
+    {
+      "archive": "diagnostic/game/logs/latest.log.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-191806-candidate-49f9b\\game\\logs\\latest.log",
+      "rawBytes": 1287296,
+      "rawSha256": "bdf610a61c8890ae149fbf258d100c313ef732a25e7b6d78acf1f5f4e31a49b8",
+      "bytes": 80581,
+      "sha256": "76f5d9f0731a2705fdb8dcc911eb090731ffc87a9c9f97febc82ec14f7ceb935",
+      "gzip": true
+    },
+    {
+      "archive": "diagnostic/game/bench-gc.log.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-191806-candidate-49f9b\\game\\bench-gc.log",
+      "rawBytes": 120005,
+      "rawSha256": "58ec44948df093a3bada1c5d0ad7647caf282a42d766725bc234ecd37e2820fb",
+      "bytes": 18651,
+      "sha256": "acd3bf8e0aa8c39dd8774699d134ef6eada29992125510c6d8dad22f70f08957",
+      "gzip": true
+    },
+    {
+      "archive": "diagnostic/game/bench-safepoint.log.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-191806-candidate-49f9b\\game\\bench-safepoint.log",
+      "rawBytes": 344423,
+      "rawSha256": "c2bd4809c73ef71a828ada9e10764bbb8c1e425bcd14ab3608396e39052bc7b8",
+      "bytes": 46931,
+      "sha256": "65755d9476bcc4537a3b1badd7c62857eb90d00e09e1ad35ab1a1c589a11fa61",
+      "gzip": true
+    },
+    {
+      "archive": "diagnostic/game/config/DistantHorizons.toml.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-191806-candidate-49f9b\\game\\config\\DistantHorizons.toml",
+      "rawBytes": 42740,
+      "rawSha256": "9a7c741c7b41e4e9ea505050cacaf392498c025629632e700dfb33b0bd985405",
+      "bytes": 12551,
+      "sha256": "06cdf6db9c83860aa2f17b9108a72e81bc6bb243bd3f2eec077c187901d0f797",
+      "gzip": true
+    },
+    {
+      "archive": "diagnostic/game/options.txt",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-191806-candidate-49f9b\\game\\options.txt",
+      "rawBytes": 16005,
+      "rawSha256": "23bfe569cba6fd88cfb491436c616f36603e757133fac3162c9651ceb7822aff",
+      "bytes": 16005,
+      "sha256": "23bfe569cba6fd88cfb491436c616f36603e757133fac3162c9651ceb7822aff",
+      "gzip": false
+    },
+    {
+      "archive": "diagnostic/game/config/immediatelyfast.json",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-191806-candidate-49f9b\\game\\config\\immediatelyfast.json",
+      "rawBytes": 1142,
+      "rawSha256": "a9192ef0a7d0ba3eb05a8a7a33b1f001d55c433ee01d9c670c8f9c3fcac0640c",
+      "bytes": 1142,
+      "sha256": "a9192ef0a7d0ba3eb05a8a7a33b1f001d55c433ee01d9c670c8f9c3fcac0640c",
+      "gzip": false
+    },
+    {
+      "archive": "visual/result.json",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\terrain-r8-1205\\visual.json",
+      "rawBytes": 245,
+      "rawSha256": "afd90a2783524fc7cd50d74c6ab2dd6937f1841099167982a3f2e509e1bfccd6",
+      "bytes": 245,
+      "sha256": "afd90a2783524fc7cd50d74c6ab2dd6937f1841099167982a3f2e509e1bfccd6",
+      "gzip": false
+    },
+    {
+      "archive": "visual/session.txt",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-192501-candidate-5af6e\\session.txt",
+      "rawBytes": 280,
+      "rawSha256": "a0be40cf4e5087e0fc07853557634f41d1ae0f99c3faf07ab257a25759d8e6fa",
+      "bytes": 280,
+      "sha256": "a0be40cf4e5087e0fc07853557634f41d1ae0f99c3faf07ab257a25759d8e6fa",
+      "gzip": false
+    },
+    {
+      "archive": "visual/settings.json",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-192501-candidate-5af6e\\settings.json",
+      "rawBytes": 2332,
+      "rawSha256": "5b2be2086af33abc191fb9a377a8b2682f1f36cf5aa2a51d013bfdeb279a372d",
+      "bytes": 2332,
+      "sha256": "5b2be2086af33abc191fb9a377a8b2682f1f36cf5aa2a51d013bfdeb279a372d",
+      "gzip": false
+    },
+    {
+      "archive": "visual/mods.txt",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-192501-candidate-5af6e\\mods.txt",
+      "rawBytes": 4975,
+      "rawSha256": "ea32d192437da88c924b1d52c6a3fdae248f837e0d10c4d495655428059ece55",
+      "bytes": 4975,
+      "sha256": "ea32d192437da88c924b1d52c6a3fdae248f837e0d10c4d495655428059ece55",
+      "gzip": false
+    },
+    {
+      "archive": "visual/jvm.txt",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-192501-candidate-5af6e\\jvm.txt",
+      "rawBytes": 2304,
+      "rawSha256": "80d91a074df71f8e3bca3b46fcdc65837bbb402d702f6215d8dd6aa5fc881de8",
+      "bytes": 2304,
+      "sha256": "80d91a074df71f8e3bca3b46fcdc65837bbb402d702f6215d8dd6aa5fc881de8",
+      "gzip": false
+    },
+    {
+      "archive": "visual/whole-summary.txt",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-192501-candidate-5af6e\\whole-summary.txt",
+      "rawBytes": 1425,
+      "rawSha256": "20d0b52e7cc28ef62bceefcfc7e2b2d71874e49974e4850c05acf177fe5dd596",
+      "bytes": 1425,
+      "sha256": "20d0b52e7cc28ef62bceefcfc7e2b2d71874e49974e4850c05acf177fe5dd596",
+      "gzip": false
+    },
+    {
+      "archive": "visual/whole-stacks.txt",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-192501-candidate-5af6e\\whole-stacks.txt",
+      "rawBytes": 0,
+      "rawSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "gzip": false
+    },
+    {
+      "archive": "visual/cloud-state.txt",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-192501-candidate-5af6e\\cloud-state.txt",
+      "rawBytes": 35,
+      "rawSha256": "08cf78926e7b8b663c015a53b9da6ff964c6cb61d2adf0e31baf66e552fba9c9",
+      "bytes": 35,
+      "sha256": "08cf78926e7b8b663c015a53b9da6ff964c6cb61d2adf0e31baf66e552fba9c9",
+      "gzip": false
+    },
+    {
+      "archive": "visual/render-witness.txt",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-192501-candidate-5af6e\\render-witness.txt",
+      "rawBytes": 1305,
+      "rawSha256": "582e2dec839527b6471fe900c7da67af5d42829cb269e6ed90845939cbb43791",
+      "bytes": 1305,
+      "sha256": "582e2dec839527b6471fe900c7da67af5d42829cb269e6ed90845939cbb43791",
+      "gzip": false
+    },
+    {
+      "archive": "visual/input-check.json",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-192501-candidate-5af6e\\input-check.json",
+      "rawBytes": 100,
+      "rawSha256": "01e9ef6a722261b69818971fc8c70d044c7264fbdceb5b24f9c27ed33c019d44",
+      "bytes": 100,
+      "sha256": "01e9ef6a722261b69818971fc8c70d044c7264fbdceb5b24f9c27ed33c019d44",
+      "gzip": false
+    },
+    {
+      "archive": "visual/visual.csv",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-192501-candidate-5af6e\\visual.csv",
+      "rawBytes": 3822,
+      "rawSha256": "ac5959c8202c5650d70dcf3ec4784090d7f7907c96cebf5e50446bef57ed1eb2",
+      "bytes": 3822,
+      "sha256": "ac5959c8202c5650d70dcf3ec4784090d7f7907c96cebf5e50446bef57ed1eb2",
+      "gzip": false
+    },
+    {
+      "archive": "visual/visual-dh.txt",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-192501-candidate-5af6e\\visual-dh.txt",
+      "rawBytes": 3055,
+      "rawSha256": "9fed64c552a2aa2f2b486d2e212a30cad1f2acc537eb6ff64c17de375750953f",
+      "bytes": 3055,
+      "sha256": "9fed64c552a2aa2f2b486d2e212a30cad1f2acc537eb6ff64c17de375750953f",
+      "gzip": false
+    },
+    {
+      "archive": "visual/process-exit.json",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-192501-candidate-5af6e\\process-exit.json",
+      "rawBytes": 49,
+      "rawSha256": "49906b13990e7fae0c22c724a444855961c5a2a836e84e8a0e364e4580214b72",
+      "bytes": 49,
+      "sha256": "49906b13990e7fae0c22c724a444855961c5a2a836e84e8a0e364e4580214b72",
+      "gzip": false
+    },
+    {
+      "archive": "visual/cleanup-receipt.json",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-192501-candidate-5af6e\\cleanup-receipt.json",
+      "rawBytes": 239,
+      "rawSha256": "1b195a54bd225e7bfd60a194de45b61f58818bd07af3a6a37ac0e1e0547ec46a",
+      "bytes": 239,
+      "sha256": "1b195a54bd225e7bfd60a194de45b61f58818bd07af3a6a37ac0e1e0547ec46a",
+      "gzip": false
+    },
+    {
+      "archive": "visual/exit-threads.txt.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-192501-candidate-5af6e\\exit-threads.txt",
+      "rawBytes": 232925,
+      "rawSha256": "2ed0e36e7f9b3e6304fcb1f1ae4799709d788d46519c57ae517152511be66048",
+      "bytes": 16256,
+      "sha256": "5cecb6ce414de6b2ccb7db0de7dc40e6bf6c9eae11d6b1ea3207f95186b6f5aa",
+      "gzip": true
+    },
+    {
+      "archive": "visual/frames.csv.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-192501-candidate-5af6e\\frames.csv",
+      "rawBytes": 905654,
+      "rawSha256": "a629b04130a71843d633e4ff26f0ce2d84c8994cb9254b4d1b8f366eaede9900",
+      "bytes": 243077,
+      "sha256": "c985f25a45dd62392791b6f7d6d7b763fa6bddfa606e3c0a1c826865163f0fb0",
+      "gzip": true
+    },
+    {
+      "archive": "visual/ticks.csv.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-192501-candidate-5af6e\\ticks.csv",
+      "rawBytes": 807433,
+      "rawSha256": "febc1e10c00d482906b1a345f873ec7c1658b71414a543ebdb18bd668e024923",
+      "bytes": 173638,
+      "sha256": "6c97980978d6e4411cc9263e79ac5a3b5318781ff011ec568b5b59d7411129ae",
+      "gzip": true
+    },
+    {
+      "archive": "visual/whole-frame.csv.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-192501-candidate-5af6e\\whole-frame.csv",
+      "rawBytes": 28112375,
+      "rawSha256": "d14f0a98f9b3f2cae801b4b9dae75abb7b52744c57910d4c34a617fed913710b",
+      "bytes": 4786354,
+      "sha256": "548520214d985cd10989d4baf477f7c7479dc7a32f4f3d150def9e394a56caa1",
+      "gzip": true
+    },
+    {
+      "archive": "visual/whole-scopes.csv.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-192501-candidate-5af6e\\whole-scopes.csv",
+      "rawBytes": 5565261,
+      "rawSha256": "4643ea8d5fa1de3f6ca24fb2331a3dfb8e08e19cdd1931272de2a5844d1c5fb7",
+      "bytes": 1063133,
+      "sha256": "a73e8c4c979f45b22611de0378891733830a206a33296f5c600981b28beebc59",
+      "gzip": true
+    },
+    {
+      "archive": "visual/whole-frame.jfr.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-192501-candidate-5af6e\\whole-frame.jfr",
+      "rawBytes": 21866163,
+      "rawSha256": "ab1c4a51196475c83ea8bf0ed51c1608a080220a6b86eb94ff526983f4a2ed0d",
+      "bytes": 6504696,
+      "sha256": "6b6fc9ff0de1ed898d8b26ce4debf81f56af4a73973b8f41f3e45054e3552740",
+      "gzip": true
+    },
+    {
+      "archive": "visual/chunk-client.csv.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-192501-candidate-5af6e\\chunk-client.csv",
+      "rawBytes": 213230,
+      "rawSha256": "7ff1344b1eb861c05a9530c1d601e3515a55b413e9ef5e222234bdbf87d3ce4d",
+      "bytes": 41667,
+      "sha256": "fa6305e9d918aca9a8160deacfa8722073054c90fabbaf88b75455e2469831db",
+      "gzip": true
+    },
+    {
+      "archive": "visual/chunk-server.csv.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-192501-candidate-5af6e\\chunk-server.csv",
+      "rawBytes": 66036,
+      "rawSha256": "d495bad3f8c02160b3f3ddf63da43afa339b80de64dcc89fd02a348ce5488cf7",
+      "bytes": 5873,
+      "sha256": "5d14ceb168e6d5c3a8f0009c6cb1105cc8c19659b073c5f64a2d2415b7ee37d3",
+      "gzip": true
+    },
+    {
+      "archive": "visual/console.log.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-192501-candidate-5af6e\\console.log",
+      "rawBytes": 1377256,
+      "rawSha256": "878ad03a1acda602ae9defa3f67167d95a2bb746b7d1cd18759b592e7ed9118e",
+      "bytes": 82566,
+      "sha256": "86cf85f6fb9936221eba399889a4ec542c82b33fdbb0d57f5044a41a2a90d844",
+      "gzip": true
+    },
+    {
+      "archive": "visual/game/logs/latest.log.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-192501-candidate-5af6e\\game\\logs\\latest.log",
+      "rawBytes": 1294548,
+      "rawSha256": "6ea0fe1efac6c92aaa54b31c6cd594083d939fdeb9fa253de30f63e31c6c5795",
+      "bytes": 82844,
+      "sha256": "e4dd9cf6ed8db164ce4b24c3dab412f735bbb6cf9a1aacef844b843c99e5ddb1",
+      "gzip": true
+    },
+    {
+      "archive": "visual/game/bench-gc.log.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-192501-candidate-5af6e\\game\\bench-gc.log",
+      "rawBytes": 120080,
+      "rawSha256": "7edfa60de024170fd33133505c8c2acfa7be43afe05795d4d09bdfe067983f87",
+      "bytes": 18745,
+      "sha256": "aacdbcf5949367c04b413bdd28174e110f59173159417046ffdf9bc94b6ef2ab",
+      "gzip": true
+    },
+    {
+      "archive": "visual/game/bench-safepoint.log.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-192501-candidate-5af6e\\game\\bench-safepoint.log",
+      "rawBytes": 407141,
+      "rawSha256": "8ad67455deb5292648b466bf4b8df2109faf516d6954c2e2d511df9537260ac0",
+      "bytes": 54739,
+      "sha256": "33cfa5af025bf04137c05837cd7c3938e9ae54cedacae3b43eca355d08405e3c",
+      "gzip": true
+    },
+    {
+      "archive": "visual/game/config/DistantHorizons.toml.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-192501-candidate-5af6e\\game\\config\\DistantHorizons.toml",
+      "rawBytes": 42740,
+      "rawSha256": "9a7c741c7b41e4e9ea505050cacaf392498c025629632e700dfb33b0bd985405",
+      "bytes": 12551,
+      "sha256": "06cdf6db9c83860aa2f17b9108a72e81bc6bb243bd3f2eec077c187901d0f797",
+      "gzip": true
+    },
+    {
+      "archive": "visual/game/options.txt",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-192501-candidate-5af6e\\game\\options.txt",
+      "rawBytes": 16005,
+      "rawSha256": "23bfe569cba6fd88cfb491436c616f36603e757133fac3162c9651ceb7822aff",
+      "bytes": 16005,
+      "sha256": "23bfe569cba6fd88cfb491436c616f36603e757133fac3162c9651ceb7822aff",
+      "gzip": false
+    },
+    {
+      "archive": "visual/game/config/immediatelyfast.json",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-192501-candidate-5af6e\\game\\config\\immediatelyfast.json",
+      "rawBytes": 1142,
+      "rawSha256": "a9192ef0a7d0ba3eb05a8a7a33b1f001d55c433ee01d9c670c8f9c3fcac0640c",
+      "bytes": 1142,
+      "sha256": "a9192ef0a7d0ba3eb05a8a7a33b1f001d55c433ee01d9c670c8f9c3fcac0640c",
+      "gzip": false
+    },
+    {
+      "archive": "visual/images/landing-1.png",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-192501-candidate-5af6e\\landing-1.png",
+      "rawBytes": 3590310,
+      "rawSha256": "c638c1b0b7597f143f99a563e0939796105e01813cabe7f4865ae478cc741c07",
+      "bytes": 3590310,
+      "sha256": "c638c1b0b7597f143f99a563e0939796105e01813cabe7f4865ae478cc741c07",
+      "gzip": false
+    },
+    {
+      "archive": "visual/images/landing-120.png",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-192501-candidate-5af6e\\landing-120.png",
+      "rawBytes": 3290203,
+      "rawSha256": "b5ec464c97c7bf5eea63c16da2a36d21cbbcbc0172218a1b5982f6efcdfde942",
+      "bytes": 3290203,
+      "sha256": "b5ec464c97c7bf5eea63c16da2a36d21cbbcbc0172218a1b5982f6efcdfde942",
+      "gzip": false
+    },
+    {
+      "archive": "visual/images/landing-20.png",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-192501-candidate-5af6e\\landing-20.png",
+      "rawBytes": 3546945,
+      "rawSha256": "f533ac18440d377c235655f5f50aed84bd585505cc5ed88f4d7cc8472841ca27",
+      "bytes": 3546945,
+      "sha256": "f533ac18440d377c235655f5f50aed84bd585505cc5ed88f4d7cc8472841ca27",
+      "gzip": false
+    },
+    {
+      "archive": "visual/images/landing-240.png",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-192501-candidate-5af6e\\landing-240.png",
+      "rawBytes": 5094460,
+      "rawSha256": "7e19500c066d19b4f149f21436f8b15c538ff70933debf01959f432e74a1dfe8",
+      "bytes": 5094460,
+      "sha256": "7e19500c066d19b4f149f21436f8b15c538ff70933debf01959f432e74a1dfe8",
+      "gzip": false
+    },
+    {
+      "archive": "visual/images/landing-400.png",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-192501-candidate-5af6e\\landing-400.png",
+      "rawBytes": 4700940,
+      "rawSha256": "90bdac265191e0cde676706c324f83421d67cae567d6a3851bf356e780f42bc4",
+      "bytes": 4700940,
+      "sha256": "90bdac265191e0cde676706c324f83421d67cae567d6a3851bf356e780f42bc4",
+      "gzip": false
+    },
+    {
+      "archive": "visual/images/landing-60.png",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-192501-candidate-5af6e\\landing-60.png",
+      "rawBytes": 2960873,
+      "rawSha256": "36837b7f2defbc9fe5c632474f775f6740242fb55c044df39d45bc34dff9328a",
+      "bytes": 2960873,
+      "sha256": "36837b7f2defbc9fe5c632474f775f6740242fb55c044df39d45bc34dff9328a",
+      "gzip": false
+    },
+    {
+      "archive": "visual/images/landing-600.png",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-192501-candidate-5af6e\\landing-600.png",
+      "rawBytes": 4609945,
+      "rawSha256": "5d1af0ad4b5955b15207829a868b3f8f51b365fe3de8dde61ae998680cf6223c",
+      "bytes": 4609945,
+      "sha256": "5d1af0ad4b5955b15207829a868b3f8f51b365fe3de8dde61ae998680cf6223c",
+      "gzip": false
+    },
+    {
+      "archive": "visual/images/landing-800.png",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-192501-candidate-5af6e\\landing-800.png",
+      "rawBytes": 4617276,
+      "rawSha256": "caa0a2d26437a4b44072a05a682eb665b8edfd29b888a0e876513505087d19ee",
+      "bytes": 4617276,
+      "sha256": "caa0a2d26437a4b44072a05a682eb665b8edfd29b888a0e876513505087d19ee",
+      "gzip": false
+    },
+    {
+      "archive": "visual/images/landing-950.png",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-192501-candidate-5af6e\\landing-950.png",
+      "rawBytes": 4625828,
+      "rawSha256": "541dfc38972f1b4010cd257710d81e15dbaa6bae2e3806c78bac9c7cf527a9f6",
+      "bytes": 4625828,
+      "sha256": "541dfc38972f1b4010cd257710d81e15dbaa6bae2e3806c78bac9c7cf527a9f6",
+      "gzip": false
+    },
+    {
+      "archive": "visual/images/phase-0.png",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-192501-candidate-5af6e\\phase-0.png",
+      "rawBytes": 2221893,
+      "rawSha256": "0bb02f4de1106a03f48fcddbe4dec2b51e8eacb53e086ec262cfa0d1d426f77a",
+      "bytes": 2221893,
+      "sha256": "0bb02f4de1106a03f48fcddbe4dec2b51e8eacb53e086ec262cfa0d1d426f77a",
+      "gzip": false
+    },
+    {
+      "archive": "visual/images/phase-1.png",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-192501-candidate-5af6e\\phase-1.png",
+      "rawBytes": 2443417,
+      "rawSha256": "3768a9e280e9baa921006f09f09cd8a8c21f4d4be9427fa7c3710600fa5d2525",
+      "bytes": 2443417,
+      "sha256": "3768a9e280e9baa921006f09f09cd8a8c21f4d4be9427fa7c3710600fa5d2525",
+      "gzip": false
+    },
+    {
+      "archive": "visual/images/phase-2.png",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-192501-candidate-5af6e\\phase-2.png",
+      "rawBytes": 2259151,
+      "rawSha256": "39fec4fc633f8d73e308a98e9d25c8f328ed71e4c25ff8571f41efbf46caba6e",
+      "bytes": 2259151,
+      "sha256": "39fec4fc633f8d73e308a98e9d25c8f328ed71e4c25ff8571f41efbf46caba6e",
+      "gzip": false
+    },
+    {
+      "archive": "visual/images/phase-3.png",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-192501-candidate-5af6e\\phase-3.png",
+      "rawBytes": 2953055,
+      "rawSha256": "254226d16465b50803154ff15e3ede75a1e282b66117e5aee66700fc60f157d4",
+      "bytes": 2953055,
+      "sha256": "254226d16465b50803154ff15e3ede75a1e282b66117e5aee66700fc60f157d4",
+      "gzip": false
+    },
+    {
+      "archive": "visual/images/phase-4.png",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-192501-candidate-5af6e\\phase-4.png",
+      "rawBytes": 2337600,
+      "rawSha256": "b85f5639779894ad1727c643e9d3ea9b71261fc0daf3c9d2ca2700c50fb75826",
+      "bytes": 2337600,
+      "sha256": "b85f5639779894ad1727c643e9d3ea9b71261fc0daf3c9d2ca2700c50fb75826",
+      "gzip": false
+    },
+    {
+      "archive": "visual/images/phase-5.png",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-192501-candidate-5af6e\\phase-5.png",
+      "rawBytes": 2195856,
+      "rawSha256": "dad19440666a052b5b13269115ad53549e5f292f6c839387f6caa68dc6660fd7",
+      "bytes": 2195856,
+      "sha256": "dad19440666a052b5b13269115ad53549e5f292f6c839387f6caa68dc6660fd7",
+      "gzip": false
+    },
+    {
+      "archive": "visual/images/phase-6.png",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-192501-candidate-5af6e\\phase-6.png",
+      "rawBytes": 2223026,
+      "rawSha256": "6baa9e08c1667e91ae4e8c800706a64d04bdfb3cd4f2e50aba929bb8f93a6716",
+      "bytes": 2223026,
+      "sha256": "6baa9e08c1667e91ae4e8c800706a64d04bdfb3cd4f2e50aba929bb8f93a6716",
+      "gzip": false
+    },
+    {
+      "archive": "visual/images/phase-7.png",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-192501-candidate-5af6e\\phase-7.png",
+      "rawBytes": 1718451,
+      "rawSha256": "5ebb4ae64d5f686590199cb03d2845b616ff0d840d1f712278f0c6257ff1aec7",
+      "bytes": 1718451,
+      "sha256": "5ebb4ae64d5f686590199cb03d2845b616ff0d840d1f712278f0c6257ff1aec7",
+      "gzip": false
+    },
+    {
+      "archive": "visual/images/phase-8.png",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-192501-candidate-5af6e\\phase-8.png",
+      "rawBytes": 2829562,
+      "rawSha256": "bff3a9f459f30c098cf30c60365db23bcac104d596d99a545f7800b9c62a4962",
+      "bytes": 2829562,
+      "sha256": "bff3a9f459f30c098cf30c60365db23bcac104d596d99a545f7800b9c62a4962",
+      "gzip": false
+    },
+    {
+      "archive": "visual/images/phase-9.png",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-192501-candidate-5af6e\\phase-9.png",
+      "rawBytes": 2868283,
+      "rawSha256": "0143cbf37e4bc0408eb09e8675e96394cf0a01ee6cdcffbd112eae785004ce62",
+      "bytes": 2868283,
+      "sha256": "0143cbf37e4bc0408eb09e8675e96394cf0a01ee6cdcffbd112eae785004ce62",
+      "gzip": false
+    },
+    {
+      "archive": "setup/after.py",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\terrain-r8-1205\\after.py",
+      "rawBytes": 1493,
+      "rawSha256": "4d8f2f0ceaba0b8d22514b9803349567537dd757323354856396d4dabec84cba",
+      "bytes": 1493,
+      "sha256": "4d8f2f0ceaba0b8d22514b9803349567537dd757323354856396d4dabec84cba",
+      "gzip": false
+    },
+    {
+      "archive": "setup/allocation-attribution.json.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\terrain-r8-1205\\allocation-attribution.json",
+      "rawBytes": 260316,
+      "rawSha256": "6dc9ee803df8fce12c0cb81e047bfd3639c035a747afd6575bc7bfd0b53abf2f",
+      "bytes": 14881,
+      "sha256": "0928ec90d63eec85eb2f7815378b4b19c893d3f285792b8a385089135f71bf0d",
+      "gzip": true
+    },
+    {
+      "archive": "setup/allocation-top-triggers.json",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\terrain-r8-1205\\allocation-top-triggers.json",
+      "rawBytes": 6026,
+      "rawSha256": "3c4474ff245795eeb1c44f171ab3529fbbf2333de3581793851fd77b2b45d2a3",
+      "bytes": 6026,
+      "sha256": "3c4474ff245795eeb1c44f171ab3529fbbf2333de3581793851fd77b2b45d2a3",
+      "gzip": false
+    },
+    {
+      "archive": "setup/analysis-notes.md",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\terrain-r8-1205\\analysis-notes.md",
+      "rawBytes": 1761,
+      "rawSha256": "03136861b1690b13ef4fe80c48efc7986d28587a5049d32983ecc83d00c10512",
+      "bytes": 1761,
+      "sha256": "03136861b1690b13ef4fe80c48efc7986d28587a5049d32983ecc83d00c10512",
+      "gzip": false
+    },
+    {
+      "archive": "setup/analyze_all.py",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\terrain-r8-1205\\analyze_all.py",
+      "rawBytes": 1476,
+      "rawSha256": "a7dd4bf288286375dba1a8fb295ac33a5e3d7bf9d01b1b8fda7a237d8783429a",
+      "bytes": 1476,
+      "sha256": "a7dd4bf288286375dba1a8fb295ac33a5e3d7bf9d01b1b8fda7a237d8783429a",
+      "gzip": false
+    },
+    {
+      "archive": "setup/analyze_memory.py",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\terrain-r8-1205\\analyze_memory.py",
+      "rawBytes": 1052,
+      "rawSha256": "a5927f66de560b8d0d8593a4751a9df6a4a32faac5e8d7dcd401624c8022d7a5",
+      "bytes": 1052,
+      "sha256": "a5927f66de560b8d0d8593a4751a9df6a4a32faac5e8d7dcd401624c8022d7a5",
+      "gzip": false
+    },
+    {
+      "archive": "setup/archive.py",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\terrain-r8-1205\\archive.py",
+      "rawBytes": 4341,
+      "rawSha256": "d763e945e8527d1ff5d145667a50835fc0fd3afcc5353f78081c5692f2548fe8",
+      "bytes": 4341,
+      "sha256": "d763e945e8527d1ff5d145667a50835fc0fd3afcc5353f78081c5692f2548fe8",
+      "gzip": false
+    },
+    {
+      "archive": "setup/batch.py",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\terrain-r8-1205\\batch.py",
+      "rawBytes": 2950,
+      "rawSha256": "677d69a57cb455155ba2e1f8c97d54a048df588e90d1979f9e8106a2769726d9",
+      "bytes": 2950,
+      "sha256": "677d69a57cb455155ba2e1f8c97d54a048df588e90d1979f9e8106a2769726d9",
+      "gzip": false
+    },
+    {
+      "archive": "setup/build-receipt.json",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\terrain-r8-1205\\build-receipt.json",
+      "rawBytes": 305,
+      "rawSha256": "61f5db343a6f715a87756e2d8074a1902b90e7deca242b979a88b09f02e9adf7",
+      "bytes": 305,
+      "sha256": "61f5db343a6f715a87756e2d8074a1902b90e7deca242b979a88b09f02e9adf7",
+      "gzip": false
+    },
+    {
+      "archive": "setup/build-retry.log.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\terrain-r8-1205\\build-retry.log",
+      "rawBytes": 48432,
+      "rawSha256": "88710500bb64b3d5eb8c3d828bd82d93efd16c311ae4103b5d9c355a380faf02",
+      "bytes": 5685,
+      "sha256": "8671301f08251e35d460d50f9fc63ae9f8cb3cf44571db684a467bdf01cdf569",
+      "gzip": true
+    },
+    {
+      "archive": "setup/build.log.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\terrain-r8-1205\\build.log",
+      "rawBytes": 48630,
+      "rawSha256": "f51890d822288879aed05aea0ebb765bad1c539294f9ec450645c8525769ab1f",
+      "bytes": 5677,
+      "sha256": "00d74e65d8360f46c736949d777f700cb47d5b2bc818f55549b1b494844cb688",
+      "gzip": true
+    },
+    {
+      "archive": "setup/compare.py",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\terrain-r8-1205\\compare.py",
+      "rawBytes": 2817,
+      "rawSha256": "26176b4ce348d76bbf439c84cc7ebde64c17ce9a0306f6fd5d010fcf8975f1e6",
+      "bytes": 2817,
+      "sha256": "26176b4ce348d76bbf439c84cc7ebde64c17ce9a0306f6fd5d010fcf8975f1e6",
+      "gzip": false
+    },
+    {
+      "archive": "setup/comparison.csv",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\terrain-r8-1205\\comparison.csv",
+      "rawBytes": 1906,
+      "rawSha256": "bdca1c02813bf4a47f2210ff49420764b6432f64d2dc3ad354acfd3abe8caabb",
+      "bytes": 1906,
+      "sha256": "bdca1c02813bf4a47f2210ff49420764b6432f64d2dc3ad354acfd3abe8caabb",
+      "gzip": false
+    },
+    {
+      "archive": "setup/comparison.json",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\terrain-r8-1205\\comparison.json",
+      "rawBytes": 9636,
+      "rawSha256": "a08806044b7e84cc3064a6a93d9ed0d1209e4005f92b9b0c2719599a6db9cd31",
+      "bytes": 9636,
+      "sha256": "a08806044b7e84cc3064a6a93d9ed0d1209e4005f92b9b0c2719599a6db9cd31",
+      "gzip": false
+    },
+    {
+      "archive": "setup/diagnostic-window.json",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\terrain-r8-1205\\diagnostic-window.json",
+      "rawBytes": 87,
+      "rawSha256": "71e51f01c2c13fae4810d08dd0e53c0f94c3140c940ee596118c035730a310c2",
+      "bytes": 87,
+      "sha256": "71e51f01c2c13fae4810d08dd0e53c0f94c3140c940ee596118c035730a310c2",
+      "gzip": false
+    },
+    {
+      "archive": "setup/diagnostic.json",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\terrain-r8-1205\\diagnostic.json",
+      "rawBytes": 145,
+      "rawSha256": "1d9976f3ebff22f0c0a8c6fa1476651ac1ea561692481dc30685fe97d091241c",
+      "bytes": 145,
+      "sha256": "1d9976f3ebff22f0c0a8c6fa1476651ac1ea561692481dc30685fe97d091241c",
+      "gzip": false
+    },
+    {
+      "archive": "setup/diagnostic.py",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\terrain-r8-1205\\diagnostic.py",
+      "rawBytes": 956,
+      "rawSha256": "1a135a1c963a2d253b002cdcca189e7b389e4c2f7d97087e5ee5691c5b8d725c",
+      "bytes": 956,
+      "sha256": "1a135a1c963a2d253b002cdcca189e7b389e4c2f7d97087e5ee5691c5b8d725c",
+      "gzip": false
+    },
+    {
+      "archive": "setup/findings.md",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\terrain-r8-1205\\findings.md",
+      "rawBytes": 7098,
+      "rawSha256": "aa3431684159d045c9d9f6df334956daf6c421c89ddc34d6c43956c6d757503e",
+      "bytes": 7098,
+      "sha256": "aa3431684159d045c9d9f6df334956daf6c421c89ddc34d6c43956c6d757503e",
+      "gzip": false
+    },
+    {
+      "archive": "setup/formal-before.json",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\terrain-r8-1205\\formal-before.json",
+      "rawBytes": 1094,
+      "rawSha256": "fc347fae5f7255485b0beec386e4e0b4297805780ee07226987e593b9d802b23",
+      "bytes": 1094,
+      "sha256": "fc347fae5f7255485b0beec386e4e0b4297805780ee07226987e593b9d802b23",
+      "gzip": false
+    },
+    {
+      "archive": "setup/launch_memory.py",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\terrain-r8-1205\\launch_memory.py",
+      "rawBytes": 780,
+      "rawSha256": "d5367bfe552945afea6354a21b8584b152af92ce968e6cafdbe0a48b8d273c18",
+      "bytes": 780,
+      "sha256": "d5367bfe552945afea6354a21b8584b152af92ce968e6cafdbe0a48b8d273c18",
+      "gzip": false
+    },
+    {
+      "archive": "setup/MeasuredJfr.java",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\terrain-r8-1205\\MeasuredJfr.java",
+      "rawBytes": 2608,
+      "rawSha256": "b346b9f41caed8e15e7cae6d90c5efc985cf11f60c14ef9f08b91ce5680d11a6",
+      "bytes": 2608,
+      "sha256": "b346b9f41caed8e15e7cae6d90c5efc985cf11f60c14ef9f08b91ce5680d11a6",
+      "gzip": false
+    },
+    {
+      "archive": "setup/report.py",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\terrain-r8-1205\\report.py",
+      "rawBytes": 4950,
+      "rawSha256": "f635c0ca56544900faf43abfa52e283ad45d32e477e821c32a6604165db5104e",
+      "bytes": 4950,
+      "sha256": "f635c0ca56544900faf43abfa52e283ad45d32e477e821c32a6604165db5104e",
+      "gzip": false
+    },
+    {
+      "archive": "setup/sample-attribution.json",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\terrain-r8-1205\\sample-attribution.json",
+      "rawBytes": 2640,
+      "rawSha256": "4a5aa6e7f2b59e8e2d708c7d4468f31f4f74395d02546db4828f07cefad14fe1",
+      "bytes": 2640,
+      "sha256": "4a5aa6e7f2b59e8e2d708c7d4468f31f4f74395d02546db4828f07cefad14fe1",
+      "gzip": false
+    },
+    {
+      "archive": "setup/stall-concurrency.json.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\terrain-r8-1205\\stall-concurrency.json",
+      "rawBytes": 37316,
+      "rawSha256": "d651a26e4e6f87784ef055cbfc1b7ec56ee9a8fd221f54ab26b02ab4cd3bcefc",
+      "bytes": 4436,
+      "sha256": "0e02237691fddea36e7b867b802455e6efe595e990f4634e190111e91aa2783c",
+      "gzip": true
+    },
+    {
+      "archive": "setup/stall-evidence.json.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\terrain-r8-1205\\stall-evidence.json",
+      "rawBytes": 22789,
+      "rawSha256": "529c19a9b194c9894c79cfeb2a961aaf89ea1933a2af9f138bcce5b5b75a3250",
+      "bytes": 1989,
+      "sha256": "e2d901ca6e44bd917d9ade859119e2935e33baba5f41095416a7792864db1024",
+      "gzip": true
+    },
+    {
+      "archive": "setup/stall_evidence.py",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\terrain-r8-1205\\stall_evidence.py",
+      "rawBytes": 1193,
+      "rawSha256": "0777162df952d3855bd243dcbe0d06d921965ff93ebb288e8c06db459fbf3c4d",
+      "bytes": 1193,
+      "sha256": "0777162df952d3855bd243dcbe0d06d921965ff93ebb288e8c06db459fbf3c4d",
+      "gzip": false
+    },
+    {
+      "archive": "setup/visual.json",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\terrain-r8-1205\\visual.json",
+      "rawBytes": 245,
+      "rawSha256": "afd90a2783524fc7cd50d74c6ab2dd6937f1841099167982a3f2e509e1bfccd6",
+      "bytes": 245,
+      "sha256": "afd90a2783524fc7cd50d74c6ab2dd6937f1841099167982a3f2e509e1bfccd6",
+      "gzip": false
+    },
+    {
+      "archive": "diagnostic-export/active-settings.tsv",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\terrain-r8-1205\\diagnostic-export\\active-settings.tsv",
+      "rawBytes": 10946,
+      "rawSha256": "5764537f8dec5d18ae32213ecfa0a576fa1b164fd05ef799731db376d57a52fe",
+      "bytes": 10946,
+      "sha256": "5764537f8dec5d18ae32213ecfa0a576fa1b164fd05ef799731db376d57a52fe",
+      "gzip": false
+    },
+    {
+      "archive": "diagnostic-export/allocation-stalls.tsv.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\terrain-r8-1205\\diagnostic-export\\allocation-stalls.tsv",
+      "rawBytes": 610931,
+      "rawSha256": "59e833ccdb293c3bb53aaf0792a850c07c085b61b49f4075a2140df7372bd9ac",
+      "bytes": 32748,
+      "sha256": "0faeac9084cbf1b13298c153a6e4b6f265adcf2966cddafaaf24250135836e25",
+      "gzip": true
+    },
+    {
+      "archive": "diagnostic-export/allocations-by-stack.tsv.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\terrain-r8-1205\\diagnostic-export\\allocations-by-stack.tsv",
+      "rawBytes": 60061065,
+      "rawSha256": "824137272f084d89916bc343a4eccf00092a0075cf6e96a68b2e13a64291616f",
+      "bytes": 5613333,
+      "sha256": "f49cfb383f8d09863635f875071d9521aace3ec0c25cea0dc6a1b844ae258232",
+      "gzip": true
+    },
+    {
+      "archive": "diagnostic-export/allocations-by-thread.tsv",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\terrain-r8-1205\\diagnostic-export\\allocations-by-thread.tsv",
+      "rawBytes": 13689,
+      "rawSha256": "fd97228882c2e01d27449a60695f9d4477c7dd80d137980c972529d705979516",
+      "bytes": 13689,
+      "sha256": "fd97228882c2e01d27449a60695f9d4477c7dd80d137980c972529d705979516",
+      "gzip": false
+    },
+    {
+      "archive": "diagnostic-export/allocations-by-type.tsv.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\terrain-r8-1205\\diagnostic-export\\allocations-by-type.tsv",
+      "rawBytes": 63437,
+      "rawSha256": "6b6e3849872aea2c8cbab08505f0f55f973a4fb251db70db68186ff9b59ddd30",
+      "bytes": 19140,
+      "sha256": "4b0f27b2be9a3cd98e6ae1e14e69e088098f3fea0db672437e2240ce3c7db9f9",
+      "gzip": true
+    },
+    {
+      "archive": "diagnostic-export/gc-configuration.tsv",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\terrain-r8-1205\\diagnostic-export\\gc-configuration.tsv",
+      "rawBytes": 5310,
+      "rawSha256": "b79e8e69d049d518ed3ab2ad4fd2dbb57b127f26e72b5aea86877750aef5d074",
+      "bytes": 5310,
+      "sha256": "b79e8e69d049d518ed3ab2ad4fd2dbb57b127f26e72b5aea86877750aef5d074",
+      "gzip": false
+    },
+    {
+      "archive": "diagnostic-export/summary.txt",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\terrain-r8-1205\\diagnostic-export\\summary.txt",
+      "rawBytes": 2325,
+      "rawSha256": "80310eee7c2c893e93baf42573f88f7292cbbb2501abcbe02af82ee768c79db5",
+      "bytes": 2325,
+      "sha256": "80310eee7c2c893e93baf42573f88f7292cbbb2501abcbe02af82ee768c79db5",
+      "gzip": false
+    },
+    {
+      "archive": "diagnostic-export/thread-allocation-deltas.tsv.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\terrain-r8-1205\\diagnostic-export\\thread-allocation-deltas.tsv",
+      "rawBytes": 71215,
+      "rawSha256": "98508d792311e9005b91e8e7439f35ab87d02c6eb0ac1b2529721d0a25203986",
+      "bytes": 11365,
+      "sha256": "5676dd25e73172ccaeacd76d7dfe4037b402233138123746e7fae4ef5baab4c0",
+      "gzip": true
+    },
+    {
+      "archive": "diagnostic-export/thread-allocation-points.tsv.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\terrain-r8-1205\\diagnostic-export\\thread-allocation-points.tsv",
+      "rawBytes": 10913910,
+      "rawSha256": "7855eb58ed494da71b6ede0c7fb6a45e6a29a222a92e47c6240328f8d7b97976",
+      "bytes": 1001298,
+      "sha256": "654814d0091706902c2fe853eb91bd9997445800bcd0aa0de01606e6ffdd2dd8",
+      "gzip": true
+    },
+    {
+      "archive": "diagnostic-export/timeline.tsv.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\terrain-r8-1205\\diagnostic-export\\timeline.tsv",
+      "rawBytes": 4903647,
+      "rawSha256": "15e63504a49d2422ade8d79311953de8fdeb5f1b103d7e77a8731b957615a438",
+      "bytes": 381766,
+      "sha256": "ca6502691484e7bdd3383885bac7b14786bdc295d6500102aa54b2e1c245edd2",
+      "gzip": true
+    },
+    {
+      "archive": "diagnostic-measured/active-settings.tsv",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\terrain-r8-1205\\diagnostic-measured\\active-settings.tsv",
+      "rawBytes": 2161,
+      "rawSha256": "d80fa9acbc291fb7fb8372293e06da7c02f94d5f483bcc91ba3f956811e47ca8",
+      "bytes": 2161,
+      "sha256": "d80fa9acbc291fb7fb8372293e06da7c02f94d5f483bcc91ba3f956811e47ca8",
+      "gzip": false
+    },
+    {
+      "archive": "diagnostic-measured/allocation-stalls.tsv.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\terrain-r8-1205\\diagnostic-measured\\allocation-stalls.tsv",
+      "rawBytes": 103515,
+      "rawSha256": "268334476851442721954eea16b1a5fd584f90dc91e6bdb938c607691ba0efaa",
+      "bytes": 9339,
+      "sha256": "c345b8d85ea614808e0f280a00d3a1ff4839be2a39b347c474c27f072daa93da",
+      "gzip": true
+    },
+    {
+      "archive": "diagnostic-measured/allocations-by-stack.tsv.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\terrain-r8-1205\\diagnostic-measured\\allocations-by-stack.tsv",
+      "rawBytes": 21684951,
+      "rawSha256": "b96e269d2586e563c87ef1e0ba52dfbaa682beeb0a9670cb11f5679a7b3560c7",
+      "bytes": 1547343,
+      "sha256": "2a03f66511658487ed7b63c87fef28d8e300122a68990cf7e8477d8462a413e3",
+      "gzip": true
+    },
+    {
+      "archive": "diagnostic-measured/allocations-by-thread.tsv",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\terrain-r8-1205\\diagnostic-measured\\allocations-by-thread.tsv",
+      "rawBytes": 7110,
+      "rawSha256": "5a4e568be49ff419c4c11fbd82bbfebe2bf8c6472941243fb581e022cc6588fa",
+      "bytes": 7110,
+      "sha256": "5a4e568be49ff419c4c11fbd82bbfebe2bf8c6472941243fb581e022cc6588fa",
+      "gzip": false
+    },
+    {
+      "archive": "diagnostic-measured/allocations-by-type.tsv.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\terrain-r8-1205\\diagnostic-measured\\allocations-by-type.tsv",
+      "rawBytes": 28068,
+      "rawSha256": "b166fec778e6409291baa4189c543735180fae4a782deded47fb07c3ce5c9815",
+      "bytes": 8918,
+      "sha256": "b1da3f91edaedbf9581c4f4677734e87978967e92f55019a876fb017e656dc6a",
+      "gzip": true
+    },
+    {
+      "archive": "diagnostic-measured/gc-configuration.tsv",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\terrain-r8-1205\\diagnostic-measured\\gc-configuration.tsv",
+      "rawBytes": 1092,
+      "rawSha256": "f795bbf27ec4bd63311026c7f133b753d9a801f7d1b1232c2b878d205f46984e",
+      "bytes": 1092,
+      "sha256": "f795bbf27ec4bd63311026c7f133b753d9a801f7d1b1232c2b878d205f46984e",
+      "gzip": false
+    },
+    {
+      "archive": "diagnostic-measured/summary.txt",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\terrain-r8-1205\\diagnostic-measured\\summary.txt",
+      "rawBytes": 2352,
+      "rawSha256": "63a06b53a048ff0b94881e893b8473028f8db37f0e21afd21ee2c661233f00af",
+      "bytes": 2352,
+      "sha256": "63a06b53a048ff0b94881e893b8473028f8db37f0e21afd21ee2c661233f00af",
+      "gzip": false
+    },
+    {
+      "archive": "diagnostic-measured/thread-allocation-deltas.tsv.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\terrain-r8-1205\\diagnostic-measured\\thread-allocation-deltas.tsv",
+      "rawBytes": 65058,
+      "rawSha256": "fa9219b8be3e902ad6446343cbf1b3486c5f226362892466405ff11eb58c8ba4",
+      "bytes": 8064,
+      "sha256": "f4f8598cff185eeba1dfc39b5b846ca87371ca926316dacd862e29683c9088d5",
+      "gzip": true
+    },
+    {
+      "archive": "diagnostic-measured/thread-allocation-points.tsv.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\terrain-r8-1205\\diagnostic-measured\\thread-allocation-points.tsv",
+      "rawBytes": 4412232,
+      "rawSha256": "ac567a801387450c8779294b8b79b1b5d54b22c33273d305642ce002a74ccb07",
+      "bytes": 434138,
+      "sha256": "112a42e8609ae4746160264c86daf0e2d37da37d1204cee98b226178e9ead0e3",
+      "gzip": true
+    },
+    {
+      "archive": "diagnostic-measured/timeline.tsv.gz",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\terrain-r8-1205\\diagnostic-measured\\timeline.tsv",
+      "rawBytes": 2679826,
+      "rawSha256": "22274025e2d9b929010fcd82c70f5afa7bbc361a61f294c8da68361f07d7cdf2",
+      "bytes": 205308,
+      "sha256": "30728e0678adcb32dabcdb4d33fa5fc29f9c614b0efb3a5edabde573ba023df8",
+      "gzip": true
+    },
+    {
+      "archive": "setup/shared/route_run_memory_r8.py",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\route_run_memory_r8.py",
+      "rawBytes": 15706,
+      "rawSha256": "4839b37eb0d0f83eb0871c5810df8e6b4ed4471d28252b1a861fabb56fc9a9e3",
+      "bytes": 15706,
+      "sha256": "4839b37eb0d0f83eb0871c5810df8e6b4ed4471d28252b1a861fabb56fc9a9e3",
+      "gzip": false
+    },
+    {
+      "archive": "setup/shared/route_run_dh_ab.py",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\route_run_dh_ab.py",
+      "rawBytes": 15286,
+      "rawSha256": "99be95ed03e859d0eb9ec55d144b80482fe9a0ab48e4831f523cb34ba6a16e5c",
+      "bytes": 15286,
+      "sha256": "99be95ed03e859d0eb9ec55d144b80482fe9a0ab48e4831f523cb34ba6a16e5c",
+      "gzip": false
+    },
+    {
+      "archive": "setup/shared/dh_ab_cleanup.py",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\dh_ab_cleanup.py",
+      "rawBytes": 1917,
+      "rawSha256": "26af8902c07f2becfcb92dd2943ca983d77f29f25c85b092d65dd8238cc38ec3",
+      "bytes": 1917,
+      "sha256": "26af8902c07f2becfcb92dd2943ca983d77f29f25c85b092d65dd8238cc38ec3",
+      "gzip": false
+    },
+    {
+      "archive": "setup/shared/launch.py",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\dh-ab-1205\\launch.py",
+      "rawBytes": 776,
+      "rawSha256": "80b023db703c7024d8b912526b23f9de912da98e43073528247d950908d8c4c8",
+      "bytes": 776,
+      "sha256": "80b023db703c7024d8b912526b23f9de912da98e43073528247d950908d8c4c8",
+      "gzip": false
+    },
+    {
+      "archive": "setup/shared/visual_launch.py",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\dh-ab-1205\\visual_launch.py",
+      "rawBytes": 998,
+      "rawSha256": "73ac6489297124c73eb71529b5c20b43bfdd1f6c7f5f652c2b372a5a7d942f87",
+      "bytes": 998,
+      "sha256": "73ac6489297124c73eb71529b5c20b43bfdd1f6c7f5f652c2b372a5a7d942f87",
+      "gzip": false
+    },
+    {
+      "archive": "setup/shared/DhAbJfr.java",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\dh-ab-1205\\DhAbJfr.java",
+      "rawBytes": 3246,
+      "rawSha256": "6d8ada31d3a636c23bd9bf496d47661738a9456796405dc351c351f49983188b",
+      "bytes": 3246,
+      "sha256": "6d8ada31d3a636c23bd9bf496d47661738a9456796405dc351c351f49983188b",
+      "gzip": false
+    },
+    {
+      "archive": "setup/shared/render_retest_analysis.py",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\colour-r4\\render_retest_analysis.py",
+      "rawBytes": 4714,
+      "rawSha256": "b383c407a7a017700baef63ae2a3b9bf969793a20ec47ea4f618279194ff433d",
+      "bytes": 4714,
+      "sha256": "b383c407a7a017700baef63ae2a3b9bf969793a20ec47ea4f618279194ff433d",
+      "gzip": false
+    },
+    {
+      "archive": "setup/shared/render_retest_compare.py",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\colour-r4\\render_retest_compare.py",
+      "rawBytes": 3475,
+      "rawSha256": "da458ebaa4492d24c17b7b1562ff36602345c8c80cecf0050f41a1d5746069c3",
+      "bytes": 3475,
+      "sha256": "da458ebaa4492d24c17b7b1562ff36602345c8c80cecf0050f41a1d5746069c3",
+      "gzip": false
+    },
+    {
+      "archive": "setup/shared/MemoryPressureRead.java",
+      "source": "D:\\CodexBuilds\\radar-claude-1202\\tools\\ai\\memory_pressure\\MemoryPressureRead.java",
+      "rawBytes": 20606,
+      "rawSha256": "e0210b0629ac9a302f3ec80a8bdfbef9414fd03eee1cfc81c8a343f5393cbf7a",
+      "bytes": 20606,
+      "sha256": "e0210b0629ac9a302f3ec80a8bdfbef9414fd03eee1cfc81c8a343f5393cbf7a",
+      "gzip": false
+    },
+    {
+      "archive": "setup/shared/memory-pressure.jfc",
+      "source": "D:\\CodexBuilds\\radar-claude-1202\\tools\\ai\\memory_pressure\\memory-pressure.jfc",
+      "rawBytes": 3028,
+      "rawSha256": "2cefa6e03c50c7eab0d5a0d8ab40f20beb33a8f054e1d6c0b650987f5d3e5794",
+      "bytes": 3028,
+      "sha256": "2cefa6e03c50c7eab0d5a0d8ab40f20beb33a8f054e1d6c0b650987f5d3e5794",
+      "gzip": false
+    },
+    {
+      "archive": "baseline-visual/settings.json",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-162037-candidate-b143a\\settings.json",
+      "rawBytes": 2332,
+      "rawSha256": "f9c99a7df1d41f16a8c1b80709b0b6a04a95c625c67a6f511933b090619ba67b",
+      "bytes": 2332,
+      "sha256": "f9c99a7df1d41f16a8c1b80709b0b6a04a95c625c67a6f511933b090619ba67b",
+      "gzip": false
+    },
+    {
+      "archive": "baseline-visual/visual.csv",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-162037-candidate-b143a\\visual.csv",
+      "rawBytes": 3835,
+      "rawSha256": "290c5189eb87d994bcae6c06fdcbffec8345d809ca941c0e91edfc8a7a6e8d09",
+      "bytes": 3835,
+      "sha256": "290c5189eb87d994bcae6c06fdcbffec8345d809ca941c0e91edfc8a7a6e8d09",
+      "gzip": false
+    },
+    {
+      "archive": "baseline-visual/visual-dh.txt",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-162037-candidate-b143a\\visual-dh.txt",
+      "rawBytes": 3029,
+      "rawSha256": "3aadca093529dd82f9c81cd7ba123caf10cc68afc3cf7f970fdb580a5e0a5a43",
+      "bytes": 3029,
+      "sha256": "3aadca093529dd82f9c81cd7ba123caf10cc68afc3cf7f970fdb580a5e0a5a43",
+      "gzip": false
+    },
+    {
+      "archive": "baseline-visual/session.txt",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-162037-candidate-b143a\\session.txt",
+      "rawBytes": 280,
+      "rawSha256": "a1200705947f9c47d8f196e723ba9d59c58944dc5a2dae589b7021b1e2b75691",
+      "bytes": 280,
+      "sha256": "a1200705947f9c47d8f196e723ba9d59c58944dc5a2dae589b7021b1e2b75691",
+      "gzip": false
+    },
+    {
+      "archive": "baseline-visual/images/phase-3.png",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-162037-candidate-b143a\\phase-3.png",
+      "rawBytes": 2625924,
+      "rawSha256": "abf98791d14487e1b65e6526a60e3256c3d48550cbc308a105ad94873eb6d5e9",
+      "bytes": 2625924,
+      "sha256": "abf98791d14487e1b65e6526a60e3256c3d48550cbc308a105ad94873eb6d5e9",
+      "gzip": false
+    },
+    {
+      "archive": "baseline-visual/images/phase-4.png",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-162037-candidate-b143a\\phase-4.png",
+      "rawBytes": 2356424,
+      "rawSha256": "a4caa47e55a7c4a939a2b0f60c13f51aa7089866e0fa7e9db72dcd9055700456",
+      "bytes": 2356424,
+      "sha256": "a4caa47e55a7c4a939a2b0f60c13f51aa7089866e0fa7e9db72dcd9055700456",
+      "gzip": false
+    },
+    {
+      "archive": "baseline-visual/images/landing-240.png",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-162037-candidate-b143a\\landing-240.png",
+      "rawBytes": 4365220,
+      "rawSha256": "a410759a2f97a9b49d537104641c61989d8d5be4df0ee8e12f023425fa1f8992",
+      "bytes": 4365220,
+      "sha256": "a410759a2f97a9b49d537104641c61989d8d5be4df0ee8e12f023425fa1f8992",
+      "gzip": false
+    },
+    {
+      "archive": "baseline-visual/images/landing-950.png",
+      "source": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-162037-candidate-b143a\\landing-950.png",
+      "rawBytes": 4547160,
+      "rawSha256": "8ad714f04a30346e6d7ed12e465abdc9093d30d784e39b5491b2528539d5e0e9",
+      "bytes": 4547160,
+      "sha256": "8ad714f04a30346e6d7ed12e465abdc9093d30d784e39b5491b2528539d5e0e9",
+      "gzip": false
+    }
+  ],
+  "formalUnchanged": true,
+  "formalFiles": {
+    "C:\\Users\\3k9s\\Desktop\\mcmc\\.minecraft\\versions\\大冒险海权论V2.3 海猴V1.0\\mods\\early-warning-0.1.7.0.jar": "b7fc9a189f1a6318ad8e3f7773897b14e89cf129df947a21aa152aee31d5c562",
+    "C:\\Users\\3k9s\\Desktop\\mcmc\\.minecraft\\versions\\大冒险海权论V2.3 海猴V1.0\\mods\\DistantHorizons-2.4.5-b-1.20.1-fabric-forge.jar": "e29c5d6a47ce40ec174f96104ac3639605de30e3811b39907de7070feb230cc2",
+    "C:\\Users\\3k9s\\Desktop\\mcmc\\.minecraft\\versions\\大冒险海权论V2.3 海猴V1.0\\options.txt": "23bfe569cba6fd88cfb491436c616f36603e757133fac3162c9651ceb7822aff",
+    "C:\\Users\\3k9s\\Desktop\\mcmc\\.minecraft\\versions\\大冒险海权论V2.3 海猴V1.0\\config\\DistantHorizons.toml": "9a7c741c7b41e4e9ea505050cacaf392498c025629632e700dfb33b0bd985405",
+    "C:\\Users\\3k9s\\Desktop\\mcmc\\.minecraft\\versions\\大冒险海权论V2.3 海猴V1.0\\config\\immediatelyfast.json": "a9192ef0a7d0ba3eb05a8a7a33b1f001d55c433ee01d9c670c8f9c3fcac0640c"
+  },
+  "baselineVisualReference": "98747da2217e3e4853a44137650a18ba73b607f0:docs/ai/evidence/dh-version-ab-20261205/Av",
+  "derivedFiles": [
+    {
+      "archive": "visual-review.md",
+      "sha256": "98da3b2a787b029924b7cd8e0fb7a643447f971a645811787366d648f343bffd"
+    }
+  ]
+}

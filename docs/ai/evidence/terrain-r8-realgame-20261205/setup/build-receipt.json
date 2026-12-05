@@ -1,0 +1,6 @@
+{
+  "sha256": "af7c3f4194c990ff048ed765e36b42fdb659eda88c9a0854b87aade5d93b9af6",
+  "properties": "version=0.1.7.0\ncommit=00573178d188\ndirty=false\nbuilt=2026-12-05T10:32:36.212314500Z\nseal=aes-gcm\nsealKey=c1cd4be4\n",
+  "source": "00573178d18873bd1ccb704eb4d24f0d71cc4af8",
+  "deployed": false
+}

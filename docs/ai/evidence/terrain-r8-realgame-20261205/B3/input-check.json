@@ -1,0 +1,10 @@
+{
+  "label": "B3",
+  "expectedSettingsDifferences": {},
+  "jarMatches": true,
+  "probe": "7985d294c574df2a9df2d1ee57dcd305a939178abe4de21b0f358ef30ff8edf5",
+  "seed": 742011,
+  "render": 13,
+  "dh": "2.4.5-b",
+  "acceptedInput": true
+}

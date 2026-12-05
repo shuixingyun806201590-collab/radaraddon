@@ -1,0 +1,177 @@
+kind	thread	path	samples
+jdk.ExecutionSample	DH-World Gen Thread[0]	all	5821
+jdk.ExecutionSample	DH-World Gen Thread[2]	all	5568
+jdk.ExecutionSample	DH-World Gen Thread[3]	all	5554
+jdk.ExecutionSample	DH-World Gen Thread[1]	all	5528
+jdk.ExecutionSample	Server thread	all	2364
+jdk.ExecutionSample	Render thread	all	1452
+jdk.ExecutionSample	C2ME worker #1	all	1439
+jdk.ExecutionSample	C2ME worker #3	all	1386
+jdk.ExecutionSample	C2ME worker #2	all	1385
+jdk.ExecutionSample	C2ME worker #4	all	1341
+jdk.ExecutionSample	C2ME worker #5	all	1287
+jdk.ExecutionSample	DH-Render Loader Thread[1]	all	1126
+jdk.ExecutionSample	DH-Render Loader Thread[0]	all	1114
+jdk.ExecutionSample	DH-Render Loader Thread[3]	all	1088
+jdk.ExecutionSample	DH-Render Loader Thread[2]	all	1083
+jdk.ExecutionSample	radaraddon-gps-seed	all	769
+jdk.ExecutionSample	radaraddon-far-mesh	all	382
+jdk.ExecutionSample	minecraft_overworld - Light	all	327
+jdk.NativeMethodSample	Thread-22	all	326
+jdk.NativeMethodSample	Thread-14	all	326
+jdk.NativeMethodSample	Thread-16	all	326
+jdk.NativeMethodSample	Thread-20	all	326
+jdk.NativeMethodSample	Thread-27	all	326
+jdk.NativeMethodSample	Thread-19	all	326
+jdk.NativeMethodSample	Thread-25	all	326
+jdk.NativeMethodSample	Thread-21	all	326
+jdk.NativeMethodSample	Thread-28	all	326
+jdk.NativeMethodSample	Thread-15	all	326
+jdk.NativeMethodSample	Thread-18	all	326
+jdk.NativeMethodSample	Thread-26	all	326
+jdk.NativeMethodSample	Thread-30	all	325
+jdk.NativeMethodSample	Thread-8	all	325
+jdk.NativeMethodSample	Thread-29	all	325
+jdk.NativeMethodSample	Thread-3	all	325
+jdk.NativeMethodSample	Thread-32	all	325
+jdk.NativeMethodSample	Thread-10	all	325
+jdk.NativeMethodSample	Thread-34	all	325
+jdk.NativeMethodSample	Thread-17	all	325
+jdk.NativeMethodSample	Thread-12	all	325
+jdk.NativeMethodSample	Netty Server IO #0	all	325
+jdk.NativeMethodSample	Thread-6	all	325
+jdk.NativeMethodSample	Thread-9	all	325
+jdk.NativeMethodSample	Thread-23	all	325
+jdk.NativeMethodSample	Thread-31	all	325
+jdk.NativeMethodSample	Thread-13	all	325
+jdk.NativeMethodSample	Thread-33	all	325
+jdk.NativeMethodSample	Thread-2	all	325
+jdk.NativeMethodSample	Thread-5	all	325
+jdk.NativeMethodSample	Thread-7	all	325
+jdk.NativeMethodSample	Thread-11	all	325
+jdk.NativeMethodSample	Thread-24	all	325
+jdk.NativeMethodSample	Thread-4	all	324
+jdk.NativeMethodSample	Netty Server IO #1	all	322
+jdk.ExecutionSample	DH-Update Propagator Thread[0]	all	263
+jdk.ExecutionSample	DH-Update Propagator Thread[2]	all	263
+jdk.ExecutionSample	DH-Update Propagator Thread[1]	all	258
+jdk.ExecutionSample	DH-Update Propagator Thread[3]	all	255
+jdk.ExecutionSample	DH-LOD Builder Thread[1]	all	189
+jdk.ExecutionSample	DH-LOD Builder Thread[0]	all	171
+jdk.NativeMethodSample	Render thread	all	168
+jdk.ExecutionSample	DH-LOD Builder Thread[3]	all	158
+jdk.ExecutionSample	DH-LOD Builder Thread[2]	all	154
+jdk.ExecutionSample	Physics thread	all	124
+jdk.ExecutionSample	radaraddon-dh-ground-1	all	61
+jdk.ExecutionSample	radaraddon-dh-ground-2	all	58
+jdk.ExecutionSample	radaraddon-dh-ground-3	all	52
+jdk.ExecutionSample	radaraddon-far-mesh-colour	all	51
+jdk.ExecutionSample	radaraddon-dh-ground-4	all	51
+jdk.ExecutionSample	radaraddon-dh-ground-5	all	46
+jdk.ExecutionSample	radaraddon-dh-ground-6	all	46
+jdk.ExecutionSample	radaraddon-far-mesh-cover	all	44
+jdk.ExecutionSample	radaraddon-terrain-ahead-1	all	42
+jdk.ExecutionSample	DH-ClientTickTimer	all	41
+jdk.ExecutionSample	radaraddon-dh-ground-7	all	40
+jdk.ExecutionSample	radaraddon-terrain-ahead-2	all	37
+jdk.ExecutionSample	radaraddon-terrain-ahead-4	all	36
+jdk.ExecutionSample	radaraddon-dh-ground-8	all	36
+jdk.ExecutionSample	radaraddon-terrain-ahead-5	all	33
+jdk.ExecutionSample	DH-Phantom Array Recycler Thread[0]	all	29
+jdk.ExecutionSample	radaraddon-terrain-ahead-3	all	29
+jdk.ExecutionSample	AsyncParticleTicker-2	all	26
+jdk.NativeMethodSample	radaraddon-gps-io	all	24
+jdk.ExecutionSample	AsyncParticleTicker-6	all	24
+jdk.ExecutionSample	radaraddon-terrain-ahead-6	all	20
+jdk.NativeMethodSample	spark-monitoring-thread	all	20
+jdk.ExecutionSample	c2me_sched	all	18
+jdk.ExecutionSample	AsyncParticleTicker-4	all	17
+jdk.ExecutionSample	AsyncParticleTicker-5	all	17
+jdk.ExecutionSample	C2ME Storage #2	all	13
+jdk.NativeMethodSample	Thread-89	all	12
+jdk.ExecutionSample	radaraddon-gps-io	all	11
+jdk.ExecutionSample	DH-delayed save cache cleaner Thread[0]	all	11
+jdk.ExecutionSample	Thread-44	all	10
+jdk.ExecutionSample	DH-IO Thread[2]	all	9
+jdk.ExecutionSample	Netty Local Client IO #0	all	8
+jdk.NativeMethodSample	Server thread	all	8
+jdk.ExecutionSample	DH-IO Thread[0]	all	8
+jdk.ExecutionSample	DH-IO Thread[3]	all	7
+jdk.ExecutionSample	DH-Positional Lock Cleanup Thread[0]	all	6
+jdk.ExecutionSample	AsyncParticleTicker-3	all	6
+jdk.NativeMethodSample	DH-Update Propagator Thread[0]	all	5
+jdk.NativeMethodSample	C2ME worker #2	all	5
+jdk.NativeMethodSample	DefaultDispatcher-worker-23	all	5
+jdk.ExecutionSample	Worker-Main-13	all	5
+jdk.NativeMethodSample	C2ME worker #1	all	5
+jdk.ExecutionSample	radaraddon-dh-ground-truth-disk	all	4
+jdk.NativeMethodSample	DefaultDispatcher-worker-8	all	4
+jdk.NativeMethodSample	DefaultDispatcher-worker-20	all	4
+jdk.NativeMethodSample	DH-Update Propagator Thread[2]	all	4
+jdk.NativeMethodSample	DefaultDispatcher-worker-3	all	4
+jdk.ExecutionSample	Worker-Main-9	all	4
+jdk.NativeMethodSample	DefaultDispatcher-worker-7	all	4
+jdk.NativeMethodSample	C2ME worker #3	all	4
+jdk.ExecutionSample	Worker-Main-5	all	4
+jdk.ExecutionSample	Worker-Main-12	all	3
+jdk.NativeMethodSample	DH-LOD Builder Thread[0]	all	3
+jdk.NativeMethodSample	DH-Render Loader Thread[0]	all	3
+jdk.ExecutionSample	DH-World Gen Queue Thread[0]	all	3
+jdk.ExecutionSample	Worker-Main-32	all	3
+jdk.NativeMethodSample	C2ME worker #4	all	3
+jdk.NativeMethodSample	DefaultDispatcher-worker-29	all	3
+jdk.ExecutionSample	Thread-79	all	3
+jdk.ExecutionSample	Netty Server IO #1	all	3
+jdk.ExecutionSample	Worker-Main-21	all	3
+jdk.NativeMethodSample	DefaultDispatcher-worker-11	all	3
+jdk.NativeMethodSample	DefaultDispatcher-worker-28	all	3
+jdk.NativeMethodSample	C2ME worker #5	all	3
+jdk.NativeMethodSample	DefaultDispatcher-worker-25	all	2
+jdk.NativeMethodSample	C2ME Storage #2	all	2
+jdk.ExecutionSample	Worker-Main-1	all	2
+jdk.NativeMethodSample	Physics thread	all	2
+jdk.NativeMethodSample	DefaultDispatcher-worker-6	all	2
+jdk.NativeMethodSample	DefaultDispatcher-worker-26	all	2
+jdk.ExecutionSample	radaraddon-far-mesh-dh-data	all	2
+jdk.ExecutionSample	DH-IO Thread[1]	all	2
+jdk.NativeMethodSample	Netty Local Client IO #0	all	2
+jdk.ExecutionSample	radaraddon-far-mesh-truth	all	2
+jdk.ExecutionSample	Thread-89	all	2
+jdk.ExecutionSample	Worker-Main-30	all	2
+jdk.NativeMethodSample	DefaultDispatcher-worker-5	all	2
+jdk.NativeMethodSample	DH-Update Propagate Queue [minecraft:the_end] Thread[0]	all	1
+jdk.ExecutionSample	Chunk Render Task Executor #3	all	1
+jdk.ExecutionSample	Worker-Main-3	all	1
+jdk.NativeMethodSample	DefaultDispatcher-worker-4	all	1
+jdk.ExecutionSample	DefaultDispatcher-worker-11	all	1
+jdk.ExecutionSample	Worker-Main-27	all	1
+jdk.ExecutionSample	Worker-Main-14	all	1
+jdk.NativeMethodSample	DH-World Gen Thread[1]	all	1
+jdk.NativeMethodSample	DefaultDispatcher-worker-2	all	1
+jdk.NativeMethodSample	DH-LOD Builder Thread[1]	all	1
+jdk.NativeMethodSample	ControlCraft-ControlChairClientInput	all	1
+jdk.ExecutionSample	Worker-Main-25	all	1
+jdk.NativeMethodSample	DH-Update Propagate Queue [minecraft:overworld] Thread[0]	all	1
+jdk.ExecutionSample	Chunk Render Task Executor #9	all	1
+jdk.ExecutionSample	C2ME Storage #3	all	1
+jdk.ExecutionSample	Worker-Main-8	all	1
+jdk.NativeMethodSample	DH-Update Propagate Queue [minecraft:the_nether] Thread[0]	all	1
+jdk.ExecutionSample	DefaultDispatcher-worker-4	all	1
+jdk.ExecutionSample	Sound engine	all	1
+jdk.ExecutionSample	Worker-Main-4	all	1
+jdk.NativeMethodSample	DH-Update Propagator Thread[3]	all	1
+jdk.ExecutionSample	DH-ChunkSaveIgnoreTimer	all	1
+jdk.ExecutionSample	spark-monitoring-thread	all	1
+jdk.ExecutionSample	DH-FullDataPayloadSender	all	1
+jdk.ExecutionSample	zstdnet-traffic-stats	all	1
+jdk.NativeMethodSample	DefaultDispatcher-worker-22	all	1
+jdk.ExecutionSample	Worker-Main-7	all	1
+jdk.NativeMethodSample	DefaultDispatcher-worker-13	all	1
+jdk.NativeMethodSample	DH-Update Propagator Thread[1]	all	1
+jdk.ExecutionSample	JFR Periodic Tasks	all	1
+jdk.ExecutionSample	Worker-Main-26	all	1
+jdk.NativeMethodSample	DH-Render Loader Thread[3]	all	1
+jdk.NativeMethodSample	DH-LOD Builder Thread[2]	all	1
+jdk.ExecutionSample	ComputerCraft-Network-0	all	1
+jdk.ExecutionSample	Worker-Main-11	all	1
+jdk.ExecutionSample	DH-Log Ticker Thread[0]	all	1

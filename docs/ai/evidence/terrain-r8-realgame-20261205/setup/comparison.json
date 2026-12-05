@@ -1,0 +1,362 @@
+[
+  {
+    "label": "A1",
+    "run": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-183520-candidate-379c7",
+    "version": "R4",
+    "flight": {
+      "frames": 13824,
+      "meanMs": 9.246751142939814,
+      "fps": 108.14609202103719,
+      "low": 37.02133774073691,
+      "over50": 3,
+      "maxMs": 65.3803,
+      "outsideMeanMs": 0.10427054398148149,
+      "renderCpuMeanMs": 6.35669849537037,
+      "p99Ms": 21.5143,
+      "over33_333": 18
+    },
+    "up1": {
+      "frames": 1962,
+      "fps": 102.88320912047378,
+      "low": 30.938430666667493,
+      "over50": 2,
+      "maxMs": 51.8086,
+      "p99Ms": 25.1492
+    },
+    "up2": {
+      "frames": 1896,
+      "fps": 99.8291899393027,
+      "low": 30.232035647070578,
+      "over50": 1,
+      "maxMs": 65.3803,
+      "p99Ms": 26.0111
+    },
+    "acceleration": {
+      "frames": 3858,
+      "fps": 101.35931777791308,
+      "low": 30.57786040595167,
+      "over50": 3,
+      "maxMs": 65.3803,
+      "p99Ms": 25.2591
+    },
+    "server": {
+      "measuredTicks": 2558,
+      "durationSeconds": 127.8554259,
+      "effectiveTps": 20.00697257854897,
+      "meanMs": 11.258500195465206,
+      "maxMs": 562.2318,
+      "over50": 40
+    },
+    "dhSamples": {
+      "loadOrBuild": 6483,
+      "other": 1085,
+      "worldGeneration": 21321
+    },
+    "recovery": {
+      "stableOnSurfaceObserved": true,
+      "lastFull13Missing": 0,
+      "clientLoaded13AfterStableSeconds": 6.4408934,
+      "note": "Client chunk presence, not proof every mesh finished rendering."
+    }
+  },
+  {
+    "label": "B1",
+    "run": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-184229-candidate-c5aa8",
+    "version": "PR26-R8",
+    "flight": {
+      "frames": 13755,
+      "meanMs": 9.289585038167939,
+      "fps": 107.64743483065382,
+      "low": 37.54976364056387,
+      "over50": 2,
+      "maxMs": 58.3074,
+      "outsideMeanMs": 0.10669112322791711,
+      "renderCpuMeanMs": 6.3726826608506,
+      "p99Ms": 21.2903,
+      "over33_333": 15
+    },
+    "up1": {
+      "frames": 1871,
+      "fps": 98.3554454353059,
+      "low": 28.459128422715715,
+      "over50": 2,
+      "maxMs": 58.3074,
+      "p99Ms": 28.0833
+    },
+    "up2": {
+      "frames": 2086,
+      "fps": 109.54270107609109,
+      "low": 39.7346632714343,
+      "over50": 0,
+      "maxMs": 39.3252,
+      "p99Ms": 19.11
+    },
+    "acceleration": {
+      "frames": 3957,
+      "fps": 103.95200650661275,
+      "low": 31.880295865085774,
+      "over50": 2,
+      "maxMs": 58.3074,
+      "p99Ms": 24.1758
+    },
+    "server": {
+      "measuredTicks": 2557,
+      "durationSeconds": 127.8066937,
+      "effectiveTps": 20.00677684380157,
+      "meanMs": 11.151892021900665,
+      "maxMs": 653.6506,
+      "over50": 58
+    },
+    "dhSamples": {
+      "loadOrBuild": 6042,
+      "other": 1086,
+      "worldGeneration": 21809
+    },
+    "recovery": {
+      "stableOnSurfaceObserved": true,
+      "lastFull13Missing": 0,
+      "clientLoaded13AfterStableSeconds": 6.4482942,
+      "note": "Client chunk presence, not proof every mesh finished rendering."
+    }
+  },
+  {
+    "label": "B2",
+    "run": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-184932-candidate-bd410",
+    "version": "PR26-R8",
+    "flight": {
+      "frames": 13340,
+      "meanMs": 9.582289257871064,
+      "fps": 104.35919570874799,
+      "low": 34.03523037494962,
+      "over50": 1,
+      "maxMs": 78.0719,
+      "outsideMeanMs": 0.10457749625187407,
+      "renderCpuMeanMs": 7.048819340329835,
+      "p99Ms": 24.6605,
+      "over33_333": 18
+    },
+    "up1": {
+      "frames": 1817,
+      "fps": 95.38318156392292,
+      "low": 29.73757528888881,
+      "over50": 0,
+      "maxMs": 45.013,
+      "p99Ms": 29.3888
+    },
+    "up2": {
+      "frames": 1897,
+      "fps": 99.88640067611456,
+      "low": 30.453154153385483,
+      "over50": 1,
+      "maxMs": 78.0719,
+      "p99Ms": 27.8978
+    },
+    "acceleration": {
+      "frames": 3714,
+      "fps": 97.63136374911504,
+      "low": 30.001410855821035,
+      "over50": 1,
+      "maxMs": 78.0719,
+      "p99Ms": 28.8048
+    },
+    "server": {
+      "measuredTicks": 2558,
+      "durationSeconds": 127.8551599,
+      "effectiveTps": 20.00701420263915,
+      "meanMs": 12.196442298670837,
+      "maxMs": 557.5377,
+      "over50": 61
+    },
+    "dhSamples": {
+      "loadOrBuild": 6459,
+      "other": 1184,
+      "worldGeneration": 21906
+    },
+    "recovery": {
+      "stableOnSurfaceObserved": true,
+      "lastFull13Missing": 0,
+      "clientLoaded13AfterStableSeconds": 6.8511422,
+      "note": "Client chunk presence, not proof every mesh finished rendering."
+    }
+  },
+  {
+    "label": "A2",
+    "run": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-185635-candidate-cbdd9",
+    "version": "R4",
+    "flight": {
+      "frames": 13607,
+      "meanMs": 9.39418702138605,
+      "fps": 106.44880687636731,
+      "low": 36.26115900774965,
+      "over50": 4,
+      "maxMs": 55.2083,
+      "outsideMeanMs": 0.1036104652017344,
+      "renderCpuMeanMs": 6.692327478503711,
+      "p99Ms": 22.088,
+      "over33_333": 17
+    },
+    "up1": {
+      "frames": 1953,
+      "fps": 102.42002900705135,
+      "low": 30.382438950286733,
+      "over50": 2,
+      "maxMs": 55.2083,
+      "p99Ms": 24.7839
+    },
+    "up2": {
+      "frames": 1913,
+      "fps": 100.48049584020465,
+      "low": 32.799881526827924,
+      "over50": 2,
+      "maxMs": 53.1399,
+      "p99Ms": 25.8164
+    },
+    "acceleration": {
+      "frames": 3866,
+      "fps": 101.45102626477848,
+      "low": 31.36729054330882,
+      "over50": 4,
+      "maxMs": 55.2083,
+      "p99Ms": 25.4968
+    },
+    "server": {
+      "measuredTicks": 2558,
+      "durationSeconds": 127.8548605,
+      "effectiveTps": 20.00706105342002,
+      "meanMs": 12.083839014855355,
+      "maxMs": 562.9267,
+      "over50": 57
+    },
+    "dhSamples": {
+      "loadOrBuild": 6834,
+      "other": 1138,
+      "worldGeneration": 21655
+    },
+    "recovery": {
+      "stableOnSurfaceObserved": true,
+      "lastFull13Missing": 0,
+      "clientLoaded13AfterStableSeconds": 6.8597825,
+      "note": "Client chunk presence, not proof every mesh finished rendering."
+    }
+  },
+  {
+    "label": "A3",
+    "run": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-190339-candidate-0b6ea",
+    "version": "R4",
+    "flight": {
+      "frames": 13463,
+      "meanMs": 9.491279120552626,
+      "fps": 105.35987692476327,
+      "low": 34.53864682698568,
+      "over50": 0,
+      "maxMs": 48.6282,
+      "outsideMeanMs": 0.10171447671395677,
+      "renderCpuMeanMs": 6.717484958775905,
+      "p99Ms": 23.3733,
+      "over33_333": 24
+    },
+    "up1": {
+      "frames": 1845,
+      "fps": 96.91116997672415,
+      "low": 29.030166315350723,
+      "over50": 0,
+      "maxMs": 45.0329,
+      "p99Ms": 28.3877
+    },
+    "up2": {
+      "frames": 2007,
+      "fps": 105.37495432964423,
+      "low": 35.519015697037005,
+      "over50": 0,
+      "maxMs": 47.7489,
+      "p99Ms": 22.8886
+    },
+    "acceleration": {
+      "frames": 3852,
+      "fps": 101.14397538470729,
+      "low": 31.201605010561742,
+      "over50": 0,
+      "maxMs": 47.7489,
+      "p99Ms": 25.582
+    },
+    "server": {
+      "measuredTicks": 2557,
+      "durationSeconds": 127.8220819,
+      "effectiveTps": 20.004368274962356,
+      "meanMs": 11.335227297614392,
+      "maxMs": 683.4481,
+      "over50": 42
+    },
+    "dhSamples": {
+      "loadOrBuild": 6318,
+      "other": 1141,
+      "worldGeneration": 21549
+    },
+    "recovery": {
+      "stableOnSurfaceObserved": true,
+      "lastFull13Missing": 0,
+      "clientLoaded13AfterStableSeconds": 6.6535328,
+      "note": "Client chunk presence, not proof every mesh finished rendering."
+    }
+  },
+  {
+    "label": "B3",
+    "run": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-191048-candidate-97c28",
+    "version": "PR26-R8",
+    "flight": {
+      "frames": 12964,
+      "meanMs": 9.857404743906201,
+      "fps": 101.44658010702005,
+      "low": 32.064537923370295,
+      "over50": 3,
+      "maxMs": 93.2582,
+      "outsideMeanMs": 0.1079291190990435,
+      "renderCpuMeanMs": 7.3484746220302375,
+      "p99Ms": 25.4777,
+      "over33_333": 26
+    },
+    "up1": {
+      "frames": 1888,
+      "fps": 98.97640157242468,
+      "low": 30.757520497054486,
+      "over50": 0,
+      "maxMs": 47.9268,
+      "p99Ms": 26.827
+    },
+    "up2": {
+      "frames": 1918,
+      "fps": 100.47214627399282,
+      "low": 29.92986385353881,
+      "over50": 1,
+      "maxMs": 85.0681,
+      "p99Ms": 26.0975
+    },
+    "acceleration": {
+      "frames": 3806,
+      "fps": 99.72456029283637,
+      "low": 30.318250677360254,
+      "over50": 1,
+      "maxMs": 85.0681,
+      "p99Ms": 26.4874
+    },
+    "server": {
+      "measuredTicks": 2558,
+      "durationSeconds": 127.8538505,
+      "effectiveTps": 20.007219102095014,
+      "meanMs": 13.440628577013292,
+      "maxMs": 613.8098,
+      "over50": 83
+    },
+    "dhSamples": {
+      "loadOrBuild": 6632,
+      "other": 1179,
+      "worldGeneration": 21317
+    },
+    "recovery": {
+      "stableOnSurfaceObserved": true,
+      "lastFull13Missing": 0,
+      "clientLoaded13AfterStableSeconds": 6.9482746,
+      "note": "Client chunk presence, not proof every mesh finished rendering."
+    }
+  }
+]

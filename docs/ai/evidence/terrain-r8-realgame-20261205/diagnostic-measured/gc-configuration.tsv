@@ -1,0 +1,15 @@
+time_utc	event	field	value
+2026-12-05T11:22:32.704877100Z	jdk.GCConfiguration	youngCollector	ZGC Minor
+2026-12-05T11:22:32.704877100Z	jdk.GCConfiguration	oldCollector	ZGC Major
+2026-12-05T11:22:32.704877100Z	jdk.GCConfiguration	parallelGCThreads	20
+2026-12-05T11:22:32.704877100Z	jdk.GCConfiguration	concurrentGCThreads	8
+2026-12-05T11:22:32.704877100Z	jdk.GCConfiguration	usesDynamicGCThreads	true
+2026-12-05T11:22:32.704877100Z	jdk.GCConfiguration	isExplicitGCConcurrent	false
+2026-12-05T11:22:32.704877100Z	jdk.GCConfiguration	isExplicitGCDisabled	false
+2026-12-05T11:22:32.704878500Z	jdk.GCHeapConfiguration	minSize	1665138688
+2026-12-05T11:22:32.704878500Z	jdk.GCHeapConfiguration	maxSize	11060379648
+2026-12-05T11:22:32.704878500Z	jdk.GCHeapConfiguration	initialSize	1665138688
+2026-12-05T11:22:32.704878500Z	jdk.GCHeapConfiguration	usesCompressedOops	false
+2026-12-05T11:22:32.704878500Z	jdk.GCHeapConfiguration	compressedOopsMode	32-bit
+2026-12-05T11:22:32.704878500Z	jdk.GCHeapConfiguration	objectAlignment	8
+2026-12-05T11:22:32.704878500Z	jdk.GCHeapConfiguration	heapAddressBits	64
