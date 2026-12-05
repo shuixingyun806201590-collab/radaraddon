@@ -1,0 +1,896 @@
+{
+  "run": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-205034-candidate-cc1cc",
+  "dhSha256": "9a160b36c5278dfc7f75a24d02de29f850394d94b9098f9e7f4d66b06bffa876",
+  "ap2": null,
+  "peers": {
+    "AdvancedPeripherals-1.20.1-0.7.41r.jar": "acfd815b5a7481f06608ab99ad4b816e10a7f083ff7ea4b0a7450ade97c79aca",
+    "alltheleaks-0.1.0-beta+1.20.1-forge.jar": "33c336d56c64a4309d9c86efb771020eaa57236e6dc5470e1542fb4999b97405",
+    "AlwaysEat-5.2.jar": "e416a69d7b681a6fc4fbc630f3d11ac616f3556a7ff216785d41e94e4752bfea",
+    "appleskin-forge-mc1.20.1-2.5.1.jar": "e12419e43e3babc810af289403c5cd96bd7f09809b389acc6bb2f122b4b2a426",
+    "architectury-9.2.14-forge.jar": "218b471d0b8a1f6cda14cfc1beb9eeb0df54304500acc6c5613d9b88ec65d9af",
+    "AsyncParticles-2.4.0-beta.3+1.20.1.jar": "31548d363fa90bc7611df3457a953d0498316fd5d4bcea3300546d6e82504cfc",
+    "athena-forge-1.20.1-3.1.2.jar": "64eec9cffb8847a459536096ac396b135ffb07c7d9d13c6a47d9cd7b251276ab",
+    "balm-forge-1.20.1-7.3.33-all.jar": "daa6f5d82d01edd298a828ad881bbfff2957c934cabdec55e1f854f91299f106",
+    "Bookshelf-Forge-1.20.1-20.1.10.jar": "82e5f28ad14136ee9853241f55ad492ef2034491421022ffdbfd0a52d96b8264",
+    "botarium-forge-1.20.1-2.3.3.jar": "1d1a5181dd8f094b9697e814d16ed289d70c5a7404e1341efe08d96a4b7b0ce7",
+    "c2meF-0.2.0+alpha.12a-edited.jar": "3e115bb8e36ff300a09beb7083f84c75f9c54c85303791f727bb456357dfca57",
+    "canary-mc1.20.1-0.3.3.jar": "51f6d78dd6c7874657e5757fd2f5d780aa3cd415052ad071077b8894c6430942",
+    "casualness_delight-1.20.1-0.4n.jar": "bd28edfcea990939df2a114d4d0f233c462a14a7a001ffce2091ffb405a2769c",
+    "cbcmoreshells-0.3.7.jar": "804f371d7715609e6cc9ccb152221c14cfa913a2d92f59414715fe58184b61c1",
+    "cc-tweaked-1.20.1-forge-1.115.0.jar": "4eca7e3bb611c8c8cc47b0e47ff50c84f0f7199ebdf4a8be4dd421c77df3ed77",
+    "cc_vs-1.20.1-forge-0.1.1.jar": "bfc2d43c69845432a915f98085a4436e8246252b6c3eb1d32ad9a68278e5a1c9",
+    "chunksending-1.20.1-4.1.jar": "20d958f89aa000bf5b931ad6e61953e675184ede3820f3a3ec28082e8c479636",
+    "clockwork-1.20.1-0.1.13-forge-8cf946b78e.jar": "0e292e0f390b9848e0b00cb1be823428ca1694c65b64d6859e1e787fec264e5a",
+    "ClockworkAdditions-1.20.1-0.0.6-multiloader.jar": "3cb8d019036846c92267bcf4fdf847ad47ff391fce9f084bbbd8689cc16858e5",
+    "cloth-config-11.1.118-forge.jar": "e825f1a61685182d61093d682c0bfcbe53f726b42297e7dcf1a5f1e1a1b0557f",
+    "configured-forge-1.20.1-2.2.3.jar": "05dceddd57825f911135c929504ef320b75953d05e7dc918dba58a0574e5315f",
+    "Control Craft Forge-1.20.1-2.25.6-all.jar": "5491ebf8ddaa24bf4e728f5d5539593cdf152014a66dc4e17d801926ae7543e0",
+    "cookingforblockheads-forge-1.20.1-16.0.4.jar": "8f7b4209312fdeaef7a826b7a181c1d96054a23173e7a4a96ccdef97c68374ba",
+    "copycats-2.2.1+mc.1.20.1-forge.jar": "a3b664b296552ffc9d52c8f13ade159d3ad1686674a3f1913bb532ddb2be4c15",
+    "copyfoxies-1.4.6.jar": "b4429e754aa8b4fd4366bce3f2d03fac1a1e0d6bb4efb55cde56eb1238159996",
+    "coroutil-forge-1.20.1-1.3.7.jar": "11448808a42c17425cf2ea39701841008683d6ad6e2838a34eef0253251a870f",
+    "create-1.20.1-0.5.1.j.jar": "a18763be04f6a7921d2e3bc5e9150b0bb5bc89b5ef45a607e93939972021f932",
+    "createaddition-1.20.1-1.2.3.jar": "1515012e73390767f2509b177881ec2c2d092074766f555bb9a2b1f4e4916f4a",
+    "createbigcannons-5.8.3edited.jar": "f6f6bd172e98525171b234499dfdab008902d9028247819fa74c1108ba3b0e55",
+    "createdeco-2.0.2-1.20.1-forge.jar": "f2e6e196603c13b23063a376b09aac74c7f76348cde45de5256bb68f2e9566c1",
+    "createdieselgenerators-1.20.1-1.2i.jar": "337f3f26ebf262f09b4ece4898c888f37177a91b9ad20f8629ad0ace782460ac",
+    "create_central_kitchen-1.20.1-for-create-0.5.1.f-1.3.12.jar": "260267e0e8b9d57c12e9893b7e57a2c67eb29ac3b9c2329de29b9125191f4179",
+    "create_connected-0.8.2-mc1.20.1-all.jar": "6fe96ef5efb5b5cf498f5071fbb329beaf0d5a37715795548c516bb53e55dda4",
+    "create_misc_and_things_ 1.20.1_4.0A.jar": "8807cf3cd7ce328cebfcbc8f51fb656721405c0c5ba8fefd2f407f4be1432b6d",
+    "create_tweaked_controllers-1.20.1-1.2.4.jar": "3707e82c6fe9a170d42f07eaa8ff32b93c0d6e338a4c8fac34b7d5ec1d9f13e2",
+    "creeper_firework-2.1.0.b.jar": "0f76846cbd2025d134b8752e8e555c6fa8ec26ae8fd323fcbd1f28c1ce7ab6ac",
+    "Crystal-Clear-2.1-Beta-forge.jar": "b2e60925d453e4067a17b48158a550c8e00cfd8b176eacbc4c8b92c6c5033d71",
+    "cuisinedelight-1.1.16.jar": "d8400e3ef9e1c4a0fa581016c9030d678482a9a142425dcab58c4538af9457f5",
+    "cupboard-1.20.1-4.2.jar": "6a384b880c2429e017f83657438e1fc00d091592cc2860d6d2986094bac5d48f",
+    "curios-forge-5.9.1+1.20.1.jar": "da8a286c1117f2805d6abb17534839d38b5a18c5c62b2bece773b0eb80520ba6",
+    "CustomSkinLoader_ForgeV2-14.20.jar": "abf8038aff2e9654eaa5cfa440bf04373de5c69f7d35c34500397b9dd44f9e9e",
+    "drivebywire-1.20.1-0.0.10.jar": "6034d32d5b58d3fd8596676262165a7af3246e54abf23cc3e611366dd3f322ca",
+    "early-warning-0.1.6.9.jar": "af7c3f4194c990ff048ed765e36b42fdb659eda88c9a0854b87aade5d93b9af6",
+    "Earlywaring\u6807\u8bc6\u97f3\u6548\u8865\u5145\u5305-2.14.0 (1).jar": "93914f95ec7c405f7e1319552904f862d02d1fb7816732c7c8b729982b85bc66",
+    "embeddium-0.3.31+mc1.20.1.jar": "eed3d1325f2acc2fd4e69bb495e5ccb91d962126ac5330f0582ebc2a3daf47fb",
+    "embeddiumplus-1.20.1-v1.2.13.jar": "7c072c963b358b2b737b31f2a67460c634f42d2f157c5ca7ba65856a69d27a01",
+    "engineersdecor-1.3.30.jar": "bfe2e90c22956263c044848529138135891722bd1a2e57c0758bcb7a40ac961a",
+    "EpheroLib-1.20.1-FORGE-1.2.0.jar": "8924a015f28348c806e6680addc2d5a8bcaf8439dd51ce48ce3b2f2b0e522407",
+    "eureka-1201-1.5.1-beta.3edited.jar": "61e6c13df6c54165412a2839f3655c585632b9d7dedbef1eb00b44194639ccf0",
+    "exposure-1.20.1-1.7.2-forge.jar": "425e530bd684d8b2f9be13f08e7747653d1637f61d34252ba1b2da3a533e0f2b",
+    "fancymenu_forge_3.4.6_MC_1.20.1.jar": "fc9cf9277208e0869ba278e71cf81868951645eca0609243c4020ae1a613fcf3",
+    "FarmersDelight-1.20.1-1.2.9.jar": "45e8e4daf04283fc5a7fec955e6a1e622ee0e9d4e1b5e79dbcf5b095bb510082",
+    "farmersplus-1.0.3.jar": "562ae582e40bf100f9fae76dc5f049f4a11726f6fcb1efec5d8674884bb24bc5",
+    "flan-1.20.1-1.11.15-forge.jar": "f9912ed7f20c49163bc5c7e55d328c58642e4b674336f9f7b729b7f0cb9b48ff",
+    "flycbc-1.8_seamonkey2.0b.jar": "930f21dbc882391869a9131f0fa396cd4294635d6900840adea850a49646ba91",
+    "ftb-library-forge-2001.2.4.jar": "2a2d7a6023970e348095f373e767ffa1e2904695ddc34ce515c4265a0657da8c",
+    "ftb-quests-forge-2001.4.8.jar": "ec9de62075901d6cd9f1320aacbd1c6aee9728f8a40431c8d994460cc0ce82ed",
+    "ftb-teams-forge-2001.3.0.jar": "74817d522e59c62d083772ad66fe2395642751edb60b991a33f0306cb1aad105",
+    "ftb-xmod-compat-forge-2.1.3.jar": "16a8eb9de88d5c33d29cb076cc39dfb337b2c54348e1ef1efe9dd60cf85e5f72",
+    "gearwork-1.2.1.jar": "82162c695656ebee1ae916955bb5d506e65980abf47a426b8fc1bb4d6be08c0d",
+    "geckolib-forge-1.20.1-4.7.jar": "34c87687f80d6bc098a9a63fb1dc94c288554c8d7e4903143d8ff1742a4b6261",
+    "gpumemleakfix-1.20.1-1.8.jar": "a7019442f1b07b1a4a875fe404d04d162905cc7fd42e0b3c843aefc7b39efc46",
+    "hourglass-1.20-1.2.1.1.jar": "29d3c6813792b2733fa1264a4a732aead67741b7fe9555d7a5e229717d9ffa3c",
+    "hse-bench-probe.jar": "7985d294c574df2a9df2d1ee57dcd305a939178abe4de21b0f358ef30ff8edf5",
+    "ImmediatelyFast-Forge-1.2.18+1.20.4.jar": "e38c2a718dda7881004baca3359538f27d7266e854d714e73edbd9d963bd131b",
+    "ImmersiveEngineering-1.20.1-10.1.0-171.jar": "bbb04345b8263b1de026521500e28ceba207470e0dd78c9f022331d7fbca42d2",
+    "immersive_aircraft-1.4.0+1.20.1-forge.jar": "45dd68b6707b3eeae0c958d0242b29ec03cdd0d8fc88af20761661ebf3c456cd",
+    "integrated_api-1.5.3+1.20.1-forge.jar": "a31b487930666a639c7dcdf8e46d608daaa29f346b279275fc994f2d9708fa45",
+    "interiors-0.5.3+forge-mc1.20.1.jar": "66514fbb4caef9d7c1d7c1ac2f86ef1c27bd26b253dafc4787d35f6b074b1b04",
+    "InventoryProfilesNext-forge-1.20-1.10.14.jar": "94c0b2f76687fec9cdfe1e530f78fd0b41f0152afab78b1193256f8db1b9817c",
+    "item-filters-forge-2001.1.0-build.59.jar": "99417b1342ba51ccb9611b17ab01fc1299971aa34e8f9d2a8b3c63df5713eb49",
+    "Jade-1.20.1-forge-11.8.0.jar": "ae9b5a17d8d885e7a18f00863286fb22448c8fb2ddb198099805f20ede4ccf0a",
+    "jei-1.20.1-forge-15.3.0.4.jar": "908a41f6da93b384000374260d6031c109ce07604ae4b4ce27809b1a18829d17",
+    "konkrete_forge_1.8.0_MC_1.20-1.20.1.jar": "e78686b92c3761ec26eb9d3c53efdd3d6ca77981cbd3723995e1163b7103ae0b",
+    "kotlinforforge-4.11.0-all.jar": "ef988f86d170af499d147ea8a5c34c99dbd6d8f4a5ad236a4b43818dc4470a10",
+    "kubejs-create-forge-2001.2.5-build.2.jar": "96e5bfff4bdfc5e3a976f75328466d8085152c374fe99819584de6869189cee2",
+    "kubejs-forge-2001.6.5-build.7.jar": "1f68824089c6d4ef4467ac79d30d4a0ddc54bc5c88389b4b7d7117d98eca6b79",
+    "kubejssync-1.0.2.jar": "8f526e0eb6827a6585590e49e68972560e36ef16387d9ddbba05c5be1c361a5c",
+    "libIPN-forge-1.20-4.0.2.jar": "cb96fa15eddc74c243677f7f5b6e3ecaa87bb33f4854ae0353646f304058add6",
+    "lithostitched-forge-1.20.1-1.4.11.jar": "c19a5a36c0e6cb3782cf7ca5b9648fb1bce5fc41fd737bed423a1f4971bccf75",
+    "mcjtylib-1.20-8.0.4.jar": "f1e682e5da4814c76c64d48e98f63107703cd91bd2bfee4b1421de33422dc6d1",
+    "melody_forge_1.0.3_MC_1.20.1-1.20.4.jar": "933e2a7e79c4594f965f7f7d00b1f28a98ec2a180ad8f9f90310a266fe5cf5d8",
+    "midnightlib-forge-1.4.2.jar": "dfec70e881e1928b1ea468f3bc1b57cff409d234250ac824f5835b25a7252e25",
+    "modernfix-forge-5.18.1+mc1.20.1.jar": "4687559e49b37582de409488ab67501649a41b24882898903020dfd53b75c96c",
+    "nethersdelight-1.20.1-4.0.jar": "28b072bc5c09ee889468546676c9bf0268eaa415865704bbeeb33f6a37005a30",
+    "oculus-flywheel-compat-forge1.20.1+1.1.4fixed.jar": "4a1fb73a0f6d020dad31ca102abb148b720d696335755d1ce1160b5685d7c1b0",
+    "oculus-mc1.20.1-1.8.0.jar": "0945df0cba0f62b3901dd80c3268e5311b770ece78c78037a45db12ac0425fef",
+    "paladin-furniture-mod-1.2.1-forge-mc1.20.1.jar": "4b3b44c81e94e8477c3752b67e0e907415f98b568794b4fbc06711f5b115ebb0",
+    "Patchouli-1.20.1-84.1-FORGE.jar": "9cc38ebb5e29b350222e337b7a5a2ba238c802230a89434ce00e90ee3026d056",
+    "peripheralium-forge-1.20.1-0.7.0.jar": "a9ed0455336e5afe77b3e393461084d3a1f29f33c007ddbcac36de0730304f94",
+    "peripheralworks-forge-1.20.1-1.4.4.jar": "7b91e21fed8f0d125a50eec88391debc1c0a2b4852a74fb5deb57e08a5535e10",
+    "Ping-Wheel-1.10.1-forge-1.20.1.jar": "1c18a4a86f0d1c8ab6d0179be52b8ba1ed567039508266976eeb05ba94cabb39",
+    "polymorph-forge-0.49.3+1.20.1.jar": "c90ae0e53e29db50e9e51d0873631a1bff85717fbcfa7e5eb9699224d8b67045",
+    "questsadditions-1.4.7.jar": "c0914e53b3545972f1b81511a00363d724da209af290a0fda301836bc5b3f2ba",
+    "resourcefullib-forge-1.20.1-2.1.24.jar": "e4907b158601355ecf339c2fcb2b25a620d42359784963d337e02d50b2b8eb3a",
+    "rhino-forge-2001.2.2-build.18.jar": "9916c7791a268de1beb11100e375d80be2da9aea6d67185d91f6721fde276c4d",
+    "ritchiesprojectilelib-2.1.1-mc.1.20.1-forge.jar": "5531ec454792f98993fa29d55f8810444ba3e9ef8f04331c5811b84ec8d0c3dc",
+    "Shao's Projectile Lib Forge-1.20.1-1.6.4-all.jar": "989a148812e0c3523c8e787e2e4248151f75bd48dfa6e0f3baa32bb617149670",
+    "sliceanddice-forge-3.2.0.jar": "54d542cd0e0f945a6b1312b845790560023f07a08d5f6971361013aa76ad8ff8",
+    "sophisticatedbackpacks-1.20.1-3.20.5.1044.jar": "e1c168dbbd444400b5d8a92c817ba9623353a13d28fb35154f140a0abbab76fd",
+    "sophisticatedcore-1.20.1-0.6.22.611.jar": "86b23ff107fb441bac4e509f434d59c9c0a212a21c1bc8084f261ce50337cd9b",
+    "spark-1.10.53-forge.jar": "eba275ba9bb0cb5b542913c3138c6eeff6a752898266d63d125d185f26ac99ed",
+    "Spawnless Potion-1.0.17.jar": "932e2d1b50b2b92f5a2028411794c4a1843ca6f3bc799571c692a11686cb682f",
+    "Steam_Rails-1.6.3+forge-mc1.20.1.jar": "8343555bf342593d91ab5daad2e520ce654c5e00f1c0268f3ae6dd8a3ddb7af2",
+    "The Adventure of Valkyrien-Skies Forge-1.20.1-0.7.21-all.jar": "81911adf32859ee52ec2835fdf3922f14f250d15edeb26b370c76a954ab1b75d",
+    "toms-peripherals-1.20.1-1.2.1.jar": "68cb669fb72dfc9bbb5ac7676b91888a001846d28549aed219661311378c3069",
+    "toms_storage-1.20-1.7.0.jar": "2ee00030b925913470735fe172da67f214cd2e70babe487602d2bbc798515016",
+    "trackwork-1.20.1-1.1.1b.jar": "d27b72824e2cfe329aaf5538d7f3d2142f9fc793b2f708f7a13d92b4a68f7837",
+    "Valkyirien Manager-Forge-1.20.1-1.3.4.jar": "5d9d21b4c1972c8eba292b7179c9b178fc7737e9d7991a301610405a28e34a36",
+    "valkyrienskies-120-2.3.0-beta.10.jar": "3e32913a84bf7094e2d28903f5ea0d2b4b885d9e25286ed72ecf477a289ae5ca",
+    "vintagedelight-0.1.5.jar": "ab4caabf1968b8d9c377cd1d27baf2b12a11ed2fb343fc608c182562e14204f4",
+    "VMod-Forge-1.20.1-1.3.0.jar": "4f10228eba4f467cb6d3d7e2f8c60167a75d682dca620adb60d1fd5214db4e52",
+    "vsafe-forge-1201-1.1.1.jar": "1683b3a29180d4c0f52b25b8ad3c599525b8f4cbe25c6f6d40915417fb8570ec",
+    "vs_addition_continue-1.20.1-forge-0.0.10.4+20260209030955.jar": "fbaffbbfae98a80ecc09f402057da2de7364d0f98847bd530af6f9c18859e237",
+    "warfare_wings-1.1.4-1.20.1-forge_seamonkey2.0b.jar": "21c55894ad73c7f45c1d0c0da682ca24448e06b30b9cd89663d83db81732850f",
+    "warshiparise-0.1.12.jar": "1f3a3541def7502a74cbb87f7be1758c65e282540cfd66de12cfd3e23a0706a1",
+    "watut-forge-1.20.1-1.2.3.jar": "19a7291187e1074dac0ade56f95cdb84936e8563c55afdc0b86c90ea7cd80a9e",
+    "waystones-forge-1.20.1-14.1.17.jar": "079aa58d6e95bee3caff622e10dcb6504efef43b803c7c21e2551201bd1ca78c",
+    "worldedit-mod-7.2.15.jar": "17db6b3e94f52d25426684663e1e1846823cbb7907f1c365ac329e5bc7bfaf2c",
+    "XaerosWorldMap_1.38.8_Forge_1.20.jar": "760f564e581a585be38ec727fcc84b4d29ddf7613017031797455c256af1a9ba",
+    "Xaeros_Minimap_24.2.0_Forge_1.20.jar": "80b35caefbb8a5ac2985305baff050620d285ac1402f635f4972154b92739530",
+    "zstdnet-1.20.1-forge-1.4.7.jar": "f79a7831760b9a652bfc5e51492b6d66f50b6d76d7325349bb9fbeaeb3254004",
+    "[ewewukek \u7684\u706b\u67aa\u6a21\u7ec4] musketmod-1.20.1-forge-1.5.4.jar": "f5af730e079d9413a4811dbaaa01cab78e82723b62836b0892a4607dbfae5dec",
+    "[forge]ctov-3.4.14.jar": "c4b0326efa655b180cc2b9d87994ca639ee4415debbf45788f665e9f4f864d3c",
+    "[\u53ef\u89c6\u6027\u80fd\u4fa6\u6d4b] observable-4.4.1.jar": "cb0d189d2ca663b9a4cc877493b3398243c630225232b962656916dc4d468433",
+    "[\u673a\u68b0\u52a8\u529b\u706b\u70ae\uff1a\u5148\u8fdb\u6280\u672f] cbc_at_Forge_1.20.1_0.1.3b(create5).jar": "3048400e9b8c0379f9fb5599f248b422e54c34b50d6b2ee58ecf4e0ad221ad8b",
+    "[\u673a\u68b0\u52a8\u529b\uff1a\u63a8\u8fdb\u5de5\u7a0b] createpropulsion-0.2.1.jar": "ed409f13947b3f269592a85a82d1a1c7b516ef9d65309556cb5b4fa64eee6796",
+    "[\u68ee\u7f57\u7269\u8bed\uff1a\u53a8\u623f] kaleidoscopecookery-1.4.1-forge+mc1.20.1.jar": "cf99f12875fee3fa915d06fa8aa62705c2fd55577fd1ddd459350fba1abbff9f",
+    "[\u68ee\u7f57\u7269\u8bed\uff1a\u9152\u9986] kaleidoscopetavern-1.2.0-forge+mc1.20.1.jar": "eea7862d767b5457f5cf17446053e58a68c883f96b1e13d7304bd5e7ef2cd803",
+    "[\u6c89\u6d78\u5f0f\u594f\u4e50] immersive_melodies-0.6.0+1.20.1-forge.jar": "7625e0cf725b4316a61a30bc2fd3a50c80f29001502e3fd90852e573263d937a",
+    "[\u7b80\u5355\u5546\u5e97] simpleshops-1.2.2.jar": "2afb0026e34601f1da9d0a11ddea41a63de69df110d9a3d0ada0523a33f9eeb2",
+    "[\u7f51\u7edc\u97f3\u4e50\u673a] netmusic-1.20.1-1.1.3.jar": "74f58f2561b75b437f909d2dd4cf9cbda8ac4cc791eaed2f1246b883665d23a1",
+    "[\u8d85\u8d8a\u7ef4\u5ea6] beyonddimensions-1.20.1-forge-0.7.12.jar": "622b53b1b18bd6755d95877a1bdec8b4d35068dcb28b5e3cae2131d58c070f30",
+    "[\u94c1\u6c27\u4f53\u78c1\u82af] ferritecore-6.0.1-forge.jar": "9c2c9396a49e796d88497758caa4637d2bcbb433c318e2dd9cebcffbaf0f6c54",
+    "[\u9884\u751f\u6210\u533a\u5757] Chunky-1.3.146.jar": "996a3c9b53e6c0e0850fb9e78d3546d2c37a1b789ddaf529b17e4fe62ab23141"
+  },
+  "jvmWithoutTrialFlags": [
+    "-XX:-OmitStackTraceInFastThrow",
+    "-XX:+UseZGC",
+    "-XX:+ZGenerational",
+    "-Xmn1582m",
+    "-Dfile.encoding=UTF-8",
+    "-XX:HeapDumpPath=MojangTricksIntelDriversForPerformance_javaw.exe_minecraft.exe.heapdump",
+    "-Djava.library.path=D:\\CodexBuilds\\radar-bench-1129\\isolated-flight-instance\\forge-natives",
+    "-Djna.tmpdir=<run>\\game\\tmp",
+    "-Dorg.lwjgl.system.SharedLibraryExtractPath=D:\\CodexBuilds\\radar-bench-1129\\isolated-flight-instance\\forge-natives",
+    "-Dio.netty.native.workdir=<run>\\game\\tmp",
+    "-Dminecraft.launcher.brand=hse-bench",
+    "-Dminecraft.launcher.version=1",
+    "-Djava.net.preferIPv6Addresses=system",
+    "-DignoreList=bootstraplauncher,securejarhandler,asm-commons,asm-util,asm-analysis,asm-tree,asm,JarJarFileSystems,client-extra,fmlcore,javafmllanguage,lowcodelanguage,mclanguage,forge-,\u5927\u5192\u9669\u6d77\u6743\u8bbaV2.3 \u6d77\u7334V1.0.jar",
+    "-DmergeModules=jna-5.10.0.jar,jna-platform-5.10.0.jar",
+    "-DlibraryDirectory=C:/Users/3k9s/Desktop/mcmc/.minecraft/libraries",
+    "--module-path=C:/Users/3k9s/Desktop/mcmc/.minecraft/libraries/cpw/mods/bootstraplauncher/1.1.2/bootstraplauncher-1.1.2.jar;C:/Users/3k9s/Desktop/mcmc/.minecraft/libraries/cpw/mods/securejarhandler/2.1.10/securejarhandler-2.1.10.jar;C:/Users/3k9s/Desktop/mcmc/.minecraft/libraries/org/ow2/asm/asm-commons/9.7.1/asm-commons-9.7.1.jar;C:/Users/3k9s/Desktop/mcmc/.minecraft/libraries/org/ow2/asm/asm-util/9.7.1/asm-util-9.7.1.jar;C:/Users/3k9s/Desktop/mcmc/.minecraft/libraries/org/ow2/asm/asm-analysis/9.7.1/asm-analysis-9.7.1.jar;C:/Users/3k9s/Desktop/mcmc/.minecraft/libraries/org/ow2/asm/asm-tree/9.7.1/asm-tree-9.7.1.jar;C:/Users/3k9s/Desktop/mcmc/.minecraft/libraries/org/ow2/asm/asm/9.7.1/asm-9.7.1.jar;C:/Users/3k9s/Desktop/mcmc/.minecraft/libraries/net/minecraftforge/JarJarFileSystems/0.3.19/JarJarFileSystems-0.3.19.jar",
+    "--add-modules=ALL-MODULE-PATH",
+    "--add-opens=java.base/java.util.jar=cpw.mods.securejarhandler",
+    "--add-opens=java.base/java.lang.invoke=cpw.mods.securejarhandler",
+    "--add-exports=java.base/sun.security.util=cpw.mods.securejarhandler",
+    "--add-exports=jdk.naming.dns/com.sun.jndi.dns=java.naming",
+    "-Dradar.clouds.disabled=false",
+    "-Dcloud.photos=false",
+    "-XX:ReservedCodeCacheSize=512m",
+    "-XX:CompilerThreadPriority=0"
+  ],
+  "flight": {
+    "frames": 13680,
+    "meanMs": 9.343466988230993,
+    "fps": 107.02665308922238,
+    "low": 33.942243119000665,
+    "over50": 7,
+    "maxMs": 105.0831,
+    "outsideMeanMs": 0.10123987397660819,
+    "renderCpuMeanMs": 6.416758040935672,
+    "p99Ms": 22.774,
+    "over33_333": 22
+  },
+  "terrain": {
+    "phases": {
+      "approach": {
+        "frontMissing3": {
+          "sampleTicks": 1178,
+          "ticksWithMissing": 1176,
+          "missingSum": 10578,
+          "peak": 9
+        },
+        "landingMissing3": {
+          "sampleTicks": 1178,
+          "ticksWithMissing": 1175,
+          "missingSum": 10494,
+          "peak": 9
+        },
+        "full13Missing": {
+          "sampleTicks": 0,
+          "ticksWithMissing": 0,
+          "missingSum": 0,
+          "peak": null
+        },
+        "border14PaddingMissing": {
+          "sampleTicks": 0,
+          "ticksWithMissing": 0,
+          "missingSum": 0,
+          "peak": null
+        }
+      },
+      "down1": {
+        "frontMissing3": {
+          "sampleTicks": 364,
+          "ticksWithMissing": 301,
+          "missingSum": 2649,
+          "peak": 9
+        },
+        "landingMissing3": {
+          "sampleTicks": 364,
+          "ticksWithMissing": 308,
+          "missingSum": 2660,
+          "peak": 9
+        },
+        "full13Missing": {
+          "sampleTicks": 0,
+          "ticksWithMissing": 0,
+          "missingSum": 0,
+          "peak": null
+        },
+        "border14PaddingMissing": {
+          "sampleTicks": 0,
+          "ticksWithMissing": 0,
+          "missingSum": 0,
+          "peak": null
+        }
+      },
+      "low1": {
+        "frontMissing3": {
+          "sampleTicks": 398,
+          "ticksWithMissing": 0,
+          "missingSum": 0,
+          "peak": 0
+        },
+        "landingMissing3": {
+          "sampleTicks": 398,
+          "ticksWithMissing": 0,
+          "missingSum": 0,
+          "peak": 0
+        },
+        "full13Missing": {
+          "sampleTicks": 0,
+          "ticksWithMissing": 0,
+          "missingSum": 0,
+          "peak": null
+        },
+        "border14PaddingMissing": {
+          "sampleTicks": 0,
+          "ticksWithMissing": 0,
+          "missingSum": 0,
+          "peak": null
+        }
+      },
+      "up1": {
+        "frontMissing3": {
+          "sampleTicks": 381,
+          "ticksWithMissing": 206,
+          "missingSum": 1833,
+          "peak": 9
+        },
+        "landingMissing3": {
+          "sampleTicks": 381,
+          "ticksWithMissing": 201,
+          "missingSum": 1782,
+          "peak": 9
+        },
+        "full13Missing": {
+          "sampleTicks": 0,
+          "ticksWithMissing": 0,
+          "missingSum": 0,
+          "peak": null
+        },
+        "border14PaddingMissing": {
+          "sampleTicks": 0,
+          "ticksWithMissing": 0,
+          "missingSum": 0,
+          "peak": null
+        }
+      },
+      "high1": {
+        "frontMissing3": {
+          "sampleTicks": 135,
+          "ticksWithMissing": 135,
+          "missingSum": 1215,
+          "peak": 9
+        },
+        "landingMissing3": {
+          "sampleTicks": 135,
+          "ticksWithMissing": 135,
+          "missingSum": 1215,
+          "peak": 9
+        },
+        "full13Missing": {
+          "sampleTicks": 0,
+          "ticksWithMissing": 0,
+          "missingSum": 0,
+          "peak": null
+        },
+        "border14PaddingMissing": {
+          "sampleTicks": 0,
+          "ticksWithMissing": 0,
+          "missingSum": 0,
+          "peak": null
+        }
+      },
+      "down2": {
+        "frontMissing3": {
+          "sampleTicks": 365,
+          "ticksWithMissing": 298,
+          "missingSum": 2632,
+          "peak": 9
+        },
+        "landingMissing3": {
+          "sampleTicks": 365,
+          "ticksWithMissing": 304,
+          "missingSum": 2646,
+          "peak": 9
+        },
+        "full13Missing": {
+          "sampleTicks": 0,
+          "ticksWithMissing": 0,
+          "missingSum": 0,
+          "peak": null
+        },
+        "border14PaddingMissing": {
+          "sampleTicks": 0,
+          "ticksWithMissing": 0,
+          "missingSum": 0,
+          "peak": null
+        }
+      },
+      "low2": {
+        "frontMissing3": {
+          "sampleTicks": 399,
+          "ticksWithMissing": 0,
+          "missingSum": 0,
+          "peak": 0
+        },
+        "landingMissing3": {
+          "sampleTicks": 399,
+          "ticksWithMissing": 0,
+          "missingSum": 0,
+          "peak": 0
+        },
+        "full13Missing": {
+          "sampleTicks": 0,
+          "ticksWithMissing": 0,
+          "missingSum": 0,
+          "peak": null
+        },
+        "border14PaddingMissing": {
+          "sampleTicks": 0,
+          "ticksWithMissing": 0,
+          "missingSum": 0,
+          "peak": null
+        }
+      },
+      "up2": {
+        "frontMissing3": {
+          "sampleTicks": 381,
+          "ticksWithMissing": 217,
+          "missingSum": 1926,
+          "peak": 9
+        },
+        "landingMissing3": {
+          "sampleTicks": 381,
+          "ticksWithMissing": 211,
+          "missingSum": 1872,
+          "peak": 9
+        },
+        "full13Missing": {
+          "sampleTicks": 0,
+          "ticksWithMissing": 0,
+          "missingSum": 0,
+          "peak": null
+        },
+        "border14PaddingMissing": {
+          "sampleTicks": 0,
+          "ticksWithMissing": 0,
+          "missingSum": 0,
+          "peak": null
+        }
+      },
+      "high2": {
+        "frontMissing3": {
+          "sampleTicks": 134,
+          "ticksWithMissing": 134,
+          "missingSum": 1206,
+          "peak": 9
+        },
+        "landingMissing3": {
+          "sampleTicks": 134,
+          "ticksWithMissing": 134,
+          "missingSum": 1206,
+          "peak": 9
+        },
+        "full13Missing": {
+          "sampleTicks": 0,
+          "ticksWithMissing": 0,
+          "missingSum": 0,
+          "peak": null
+        },
+        "border14PaddingMissing": {
+          "sampleTicks": 0,
+          "ticksWithMissing": 0,
+          "missingSum": 0,
+          "peak": null
+        }
+      },
+      "landing": {
+        "frontMissing3": {
+          "sampleTicks": 1000,
+          "ticksWithMissing": 83,
+          "missingSum": 416,
+          "peak": 9
+        },
+        "landingMissing3": {
+          "sampleTicks": 1000,
+          "ticksWithMissing": 27,
+          "missingSum": 165,
+          "peak": 9
+        },
+        "full13Missing": {
+          "sampleTicks": 250,
+          "ticksWithMissing": 114,
+          "missingSum": 42913,
+          "peak": 661
+        },
+        "border14PaddingMissing": {
+          "sampleTicks": 250,
+          "ticksWithMissing": 250,
+          "missingSum": 9052,
+          "peak": 44
+        }
+      }
+    },
+    "landingRecovery": {
+      "stableOnSurfaceObserved": true,
+      "full13Missing": {
+        "status": "completeAtLastValidSample",
+        "validLandingSamples": 250,
+        "validAfterStable": 168,
+        "lastValidLandingGap": 0,
+        "lastGapAfterStable": 0,
+        "firstCompleteAfterStableSeconds": 6.498387301
+      },
+      "border14PaddingMissing": {
+        "status": "neverCompleteDuringCapture",
+        "validLandingSamples": 250,
+        "validAfterStable": 168,
+        "lastValidLandingGap": 34,
+        "lastGapAfterStable": 34,
+        "firstCompleteAfterStableSeconds": null
+      }
+    }
+  },
+  "waits": {
+    "minEventDurationMs": 10,
+    "measuredRenderWaitCount": 1,
+    "measuredZAllocationStallCount": 56,
+    "measuredRenderWaitMs": 89.2195,
+    "measuredZAllocationStallThreadMs": 2769.8832,
+    "longFrames": [
+      {
+        "row": 14977,
+        "phase": 6,
+        "ms": 105.0831,
+        "renderWaits": [
+          {
+            "kind": "jdk.JavaMonitorWait",
+            "thread": "Render thread",
+            "startEpochNanos": 1796475338220461000,
+            "durationMs": 89.2195,
+            "stack": "java.lang.Object.wait0;java.lang.Object.wait;java.lang.Object.wait;com.jozufozu.flywheel.backend.instancing.batching.WaitGroup.await;com.jozufozu.flywheel.backend.instancing.ParallelTaskEngine.syncPoint;com.jozufozu.flywheel.backend.instancing.InstanceWorld.renderLayer;com.jozufozu.flywheel.backend.instancing.InstancedRenderDispatcher.renderLayer;com.jozufozu.flywheel.backend.instancing.__InstancedRenderDispatcher_renderLayer_RenderLayerEvent.invoke;net.minecraftforge.eventbus.ASMEventHandler.invoke;net.minecraftforge.eventbus.EventBus$$Lambda+0x0000000080f3f5b8.1624424469.invoke;net.minecraftforge.eventbus.EventBus.post;net.minecraftforge.eventbus.EventBus.post;top.leonx.irisflw.forge.FlywheelEventsInvokerImpl.InvokeRenderLayer;top.leonx.irisflw.FlywheelEventsInvoker.InvokeRenderLayer;net.minecraft.client.renderer.LevelRenderer.handler$ekf000$irisflw$renderLayerTail;net.minecraft.client.renderer.LevelRenderer.m_109599_;net.minecraft.client.renderer.GameRenderer.m_109089_;net.minecraft.client.renderer.GameRenderer.m_109093_;net.minecraft.client.Minecraft.m_91383_;net.minecraft.client.Minecraft.m_91374_;net.minecraft.client.main.Main.main;java.lang.invoke.LambdaForm$DMH+0x00000000800c1400.194494468.invokeStatic;java.lang.invoke.LambdaForm$MH+0x000000008049a800.1414953733.invoke;java.lang.invoke.Invokers$Holder.invokeExact_MT;jdk.internal.reflect.DirectMethodHandleAccessor.invokeImpl;jdk.internal.reflect.DirectMethodHandleAccessor.invoke;java.lang.reflect.Method.invoke;net.minecraftforge.fml.loading.targets.CommonLaunchHandler.runTarget;net.minecraftforge.fml.loading.targets.CommonLaunchHandler.clientService;net.minecraftforge.fml.loading.targets.CommonClientLaunchHandler.lambda$makeService$0;net.minecraftforge.fml.loading.targets.CommonClientLaunchHandler$$Lambda+0x00000000807109a8.1411288640.run;cpw.mods.modlauncher.LaunchServiceHandlerDecorator.launch;cpw.mods.modlauncher.LaunchServiceHandler.launch;cpw.mods.modlauncher.LaunchServiceHandler.launch;cpw.mods.modlauncher.Launcher.run;cpw.mods.modlauncher.Launcher.main;cpw.mods.modlauncher.BootstrapLaunchConsumer.accept;cpw.mods.modlauncher.BootstrapLaunchConsumer.accept;cpw.mods.bootstraplauncher.BootstrapLauncher.main",
+            "startPhase": 6,
+            "overlapMs": 89.2195
+          }
+        ],
+        "allocationStalls": [
+          {
+            "kind": "jdk.ZAllocationStall",
+            "thread": "DH-Request Module Ticker [minecraft:overworld] Thread[0]",
+            "startEpochNanos": 1796475338212334300,
+            "durationMs": 97.2168,
+            "stack": "java.util.concurrent.ConcurrentLinkedQueue.offer;java.util.concurrent.ConcurrentLinkedQueue.add;com.seibel.distanthorizons.core.level.AbstractDhServerLevel.getTargetPosForGeneration;com.seibel.distanthorizons.core.level.LodRequestModule.tick;com.seibel.distanthorizons.core.level.LodRequestModule.tickLoop;com.seibel.distanthorizons.core.level.LodRequestModule$$Lambda+0x00000000840efdb8.397452867.run;java.util.concurrent.ThreadPoolExecutor.runWorker;java.util.concurrent.ThreadPoolExecutor$Worker.run;java.lang.Thread.runWith;java.lang.Thread.run",
+            "startPhase": 6,
+            "overlapMs": 94.5511
+          },
+          {
+            "kind": "jdk.ZAllocationStall",
+            "thread": "DefaultDispatcher-worker-29",
+            "startEpochNanos": 1796475338207646300,
+            "durationMs": 101.9156,
+            "stack": "org.valkyrienskies.physics_api_krunch.KrunchNativePhysicsWorldReference.preStep;org.valkyrienskies.physics_api_krunch.KrunchNativePhysicsWorldReference.preStep;org.valkyrienskies.core.impl.shadow.Aq$d$a.invokeSuspend;kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith;kotlinx.coroutines.DispatchedTask.run;kotlinx.coroutines.scheduling.CoroutineScheduler.runSafely;kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.executeTask;kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.runWorker;kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.run",
+            "startPhase": 6,
+            "overlapMs": 94.5619
+          },
+          {
+            "kind": "jdk.ZAllocationStall",
+            "thread": "DefaultDispatcher-worker-27",
+            "startEpochNanos": 1796475338207623600,
+            "durationMs": 101.9226,
+            "stack": "org.valkyrienskies.physics_api_krunch.KrunchNativePhysicsWorldReference.preStep;org.valkyrienskies.physics_api_krunch.KrunchNativePhysicsWorldReference.preStep;org.valkyrienskies.core.impl.shadow.Aq$d$a.invokeSuspend;kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith;kotlinx.coroutines.DispatchedTask.run;kotlinx.coroutines.scheduling.CoroutineScheduler.runSafely;kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.executeTask;kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.runWorker;kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.run",
+            "startPhase": 6,
+            "overlapMs": 94.5462
+          },
+          {
+            "kind": "jdk.ZAllocationStall",
+            "thread": "DefaultDispatcher-worker-26",
+            "startEpochNanos": 1796475338207619300,
+            "durationMs": 101.9186,
+            "stack": "org.valkyrienskies.physics_api_krunch.KrunchNativePhysicsWorldReference.preStep;org.valkyrienskies.physics_api_krunch.KrunchNativePhysicsWorldReference.preStep;org.valkyrienskies.core.impl.shadow.Aq$d$a.invokeSuspend;kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith;kotlinx.coroutines.DispatchedTask.run;kotlinx.coroutines.scheduling.CoroutineScheduler.runSafely;kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.executeTask;kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.runWorker;kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.run",
+            "startPhase": 6,
+            "overlapMs": 94.5379
+          },
+          {
+            "kind": "jdk.ZAllocationStall",
+            "thread": "DefaultDispatcher-worker-21",
+            "startEpochNanos": 1796475338207620100,
+            "durationMs": 101.8944,
+            "stack": "org.valkyrienskies.physics_api_krunch.KrunchNativePhysicsWorldReference.preStep;org.valkyrienskies.physics_api_krunch.KrunchNativePhysicsWorldReference.preStep;org.valkyrienskies.core.impl.shadow.Aq$d$a.invokeSuspend;kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith;kotlinx.coroutines.DispatchedTask.run;kotlinx.coroutines.scheduling.CoroutineScheduler.runSafely;kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.executeTask;kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.runWorker;kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.run",
+            "startPhase": 6,
+            "overlapMs": 94.5145
+          },
+          {
+            "kind": "jdk.ZAllocationStall",
+            "thread": "radaraddon-gps-seed",
+            "startEpochNanos": 1796475338206863600,
+            "durationMs": 102.6377,
+            "stack": "net.minecraft.world.level.levelgen.DensityFunctions$Ap2.m_207362_;net.minecraft.world.level.levelgen.NoiseChunk.m_188810_;net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator.m_224239_;net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator.m_214184_;com.yourname.radaraddon.gps.GpsSeedSampler.sample;com.yourname.radaraddon.gps.GpsSeedWorker.sample;com.yourname.radaraddon.gps.GpsSeedWorker.run;java.lang.Thread.runWith;java.lang.Thread.run",
+            "startPhase": 6,
+            "overlapMs": 94.5013
+          },
+          {
+            "kind": "jdk.ZAllocationStall",
+            "thread": "Flywheel 1",
+            "startEpochNanos": 1796475338217682600,
+            "durationMs": 91.8141,
+            "stack": "com.cainiao1053.cbcmoreshells.cannons.projectile_rack.breeches.quick_firing_breech.ProjectileRackQuickfiringBreechInstance.transformModels;com.cainiao1053.cbcmoreshells.cannons.projectile_rack.breeches.quick_firing_breech.ProjectileRackQuickfiringBreechInstance.beginFrame;com.jozufozu.flywheel.backend.instancing.InstanceManager.updateInstance;com.jozufozu.flywheel.backend.instancing.InstanceManager.lambda$beginFrame$1;com.jozufozu.flywheel.backend.instancing.InstanceManager$$Lambda+0x000000008485e858.490567154.run;com.jozufozu.flywheel.backend.instancing.ParallelTaskEngine.processTask;com.jozufozu.flywheel.backend.instancing.ParallelTaskEngine$WorkerRunnable.run;java.lang.Thread.runWith;java.lang.Thread.run",
+            "startPhase": 6,
+            "overlapMs": 91.8141
+          },
+          {
+            "kind": "jdk.ZAllocationStall",
+            "thread": "DH-World Gen Thread[0]",
+            "startEpochNanos": 1796475338220347100,
+            "durationMs": 89.1498,
+            "stack": "net.minecraft.world.level.levelgen.DensityFunctions$Ap2.m_207362_;net.minecraft.world.level.levelgen.NoiseChunk.m_188810_;net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator.m_224284_;net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator.m_224324_;net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator$$Lambda+0x00000000841408b8.1901980167.get;java.util.concurrent.CompletableFuture$AsyncSupply.run;com.ishland.c2me.base.common.util.InvokingExecutorService.execute;java.util.concurrent.CompletableFuture.asyncSupplyStage;java.util.concurrent.CompletableFuture.supplyAsync;net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator.m_213974_;loaderCommon.forge.com.seibel.distanthorizons.common.wrappers.worldGeneration.step.StepNoise.generateGroup;loaderCommon.forge.com.seibel.distanthorizons.common.wrappers.worldGeneration.BatchGenerationEnvironment.generateDirect;loaderCommon.forge.com.seibel.distanthorizons.common.wrappers.worldGeneration.BatchGenerationEnvironment.generateEvent;loaderCommon.forge.com.seibel.distanthorizons.common.wrappers.worldGeneration.GenerationEvent.lambda$start$0;loaderCommon.forge.com.seibel.distanthorizons.common.wrappers.worldGeneration.GenerationEvent$$Lambda+0x00000000848be628.197761520.run;com.seibel.distanthorizons.core.util.threading.PriorityTaskPicker$TrackedRunnable.run;java.util.concurrent.ThreadPoolExecutor.runWorker;java.util.concurrent.ThreadPoolExecutor$Worker.run;java.lang.Thread.runWith;java.lang.Thread.run",
+            "startPhase": 6,
+            "overlapMs": 89.1498
+          },
+          {
+            "kind": "jdk.ZAllocationStall",
+            "thread": "DH-World Gen Thread[1]",
+            "startEpochNanos": 1796475338204083800,
+            "durationMs": 105.4353,
+            "stack": "net.minecraft.world.level.levelgen.DensityFunctions$Ap2.m_207362_;net.minecraft.world.level.levelgen.NoiseChunk.m_188810_;net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator.m_224284_;net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator.m_224324_;net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator$$Lambda+0x00000000841408b8.1901980167.get;java.util.concurrent.CompletableFuture$AsyncSupply.run;com.ishland.c2me.base.common.util.InvokingExecutorService.execute;java.util.concurrent.CompletableFuture.asyncSupplyStage;java.util.concurrent.CompletableFuture.supplyAsync;net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator.m_213974_;loaderCommon.forge.com.seibel.distanthorizons.common.wrappers.worldGeneration.step.StepNoise.generateGroup;loaderCommon.forge.com.seibel.distanthorizons.common.wrappers.worldGeneration.BatchGenerationEnvironment.generateDirect;loaderCommon.forge.com.seibel.distanthorizons.common.wrappers.worldGeneration.BatchGenerationEnvironment.generateEvent;loaderCommon.forge.com.seibel.distanthorizons.common.wrappers.worldGeneration.GenerationEvent.lambda$start$0;loaderCommon.forge.com.seibel.distanthorizons.common.wrappers.worldGeneration.GenerationEvent$$Lambda+0x00000000848be628.197761520.run;com.seibel.distanthorizons.core.util.threading.PriorityTaskPicker$TrackedRunnable.run;java.util.concurrent.ThreadPoolExecutor.runWorker;java.util.concurrent.ThreadPoolExecutor$Worker.run;java.lang.Thread.runWith;java.lang.Thread.run",
+            "startPhase": 6,
+            "overlapMs": 94.5191
+          },
+          {
+            "kind": "jdk.ZAllocationStall",
+            "thread": "DH-World Gen Thread[2]",
+            "startEpochNanos": 1796475338208857400,
+            "durationMs": 100.6894,
+            "stack": "net.minecraft.world.level.levelgen.DensityFunctions$Ap2.m_207362_;net.minecraft.world.level.levelgen.NoiseChunk.m_188810_;net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator.m_224284_;net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator.m_224324_;net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator$$Lambda+0x00000000841408b8.1901980167.get;java.util.concurrent.CompletableFuture$AsyncSupply.run;com.ishland.c2me.base.common.util.InvokingExecutorService.execute;java.util.concurrent.CompletableFuture.asyncSupplyStage;java.util.concurrent.CompletableFuture.supplyAsync;net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator.m_213974_;loaderCommon.forge.com.seibel.distanthorizons.common.wrappers.worldGeneration.step.StepNoise.generateGroup;loaderCommon.forge.com.seibel.distanthorizons.common.wrappers.worldGeneration.BatchGenerationEnvironment.generateDirect;loaderCommon.forge.com.seibel.distanthorizons.common.wrappers.worldGeneration.BatchGenerationEnvironment.generateEvent;loaderCommon.forge.com.seibel.distanthorizons.common.wrappers.worldGeneration.GenerationEvent.lambda$start$0;loaderCommon.forge.com.seibel.distanthorizons.common.wrappers.worldGeneration.GenerationEvent$$Lambda+0x00000000848be628.197761520.run;com.seibel.distanthorizons.core.util.threading.PriorityTaskPicker$TrackedRunnable.run;java.util.concurrent.ThreadPoolExecutor.runWorker;java.util.concurrent.ThreadPoolExecutor$Worker.run;java.lang.Thread.runWith;java.lang.Thread.run",
+            "startPhase": 6,
+            "overlapMs": 94.5468
+          },
+          {
+            "kind": "jdk.ZAllocationStall",
+            "thread": "DH-World Gen Thread[3]",
+            "startEpochNanos": 1796475338212204000,
+            "durationMs": 97.3321,
+            "stack": "net.minecraft.world.level.levelgen.DensityFunctions$Ap2.m_207362_;net.minecraft.world.level.levelgen.NoiseChunk.m_188810_;net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator.m_224284_;net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator.m_224324_;net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator$$Lambda+0x00000000841408b8.1901980167.get;java.util.concurrent.CompletableFuture$AsyncSupply.run;com.ishland.c2me.base.common.util.InvokingExecutorService.execute;java.util.concurrent.CompletableFuture.asyncSupplyStage;java.util.concurrent.CompletableFuture.supplyAsync;net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator.m_213974_;loaderCommon.forge.com.seibel.distanthorizons.common.wrappers.worldGeneration.step.StepNoise.generateGroup;loaderCommon.forge.com.seibel.distanthorizons.common.wrappers.worldGeneration.BatchGenerationEnvironment.generateDirect;loaderCommon.forge.com.seibel.distanthorizons.common.wrappers.worldGeneration.BatchGenerationEnvironment.generateEvent;loaderCommon.forge.com.seibel.distanthorizons.common.wrappers.worldGeneration.GenerationEvent.lambda$start$0;loaderCommon.forge.com.seibel.distanthorizons.common.wrappers.worldGeneration.GenerationEvent$$Lambda+0x00000000848be628.197761520.run;com.seibel.distanthorizons.core.util.threading.PriorityTaskPicker$TrackedRunnable.run;java.util.concurrent.ThreadPoolExecutor.runWorker;java.util.concurrent.ThreadPoolExecutor$Worker.run;java.lang.Thread.runWith;java.lang.Thread.run",
+            "startPhase": 6,
+            "overlapMs": 94.5361
+          },
+          {
+            "kind": "jdk.ZAllocationStall",
+            "thread": "Server thread",
+            "startEpochNanos": 1796475338206596100,
+            "durationMs": 102.9218,
+            "stack": "net.minecraftforge.event.ForgeEventFactory.canCreateFluidSource;net.minecraft.world.level.material.FlowingFluid.m_76035_;net.minecraft.world.level.material.FlowingFluid.m_76010_;net.minecraft.world.level.material.FlowingFluid.m_6292_;net.minecraft.world.level.material.FluidState.m_76163_;net.minecraft.world.level.chunk.LevelChunk.m_62812_;net.minecraft.server.level.ChunkMap.m_214959_;net.minecraft.server.level.ChunkMap$$Lambda+0x0000000084179f48.466556263.accept;com.mojang.datafixers.util.Either$Left.ifLeft;net.minecraft.server.level.ChunkMap.m_214929_;net.minecraft.server.level.ChunkMap$$Lambda+0x0000000084109b88.1470011495.apply;java.util.concurrent.CompletableFuture$UniApply.tryFire;java.util.concurrent.CompletableFuture$Completion.run;net.minecraft.util.thread.BlockableEventLoop.m_6367_;net.minecraft.server.level.ServerChunkCache$MainThreadExecutor.m_6367_;net.minecraft.util.thread.BlockableEventLoop.m_7245_;net.minecraft.server.level.ServerChunkCache$MainThreadExecutor.m_7245_;net.minecraft.server.level.ServerChunkCache.m_8466_;net.minecraft.server.MinecraftServer.m_129961_;net.minecraft.server.MinecraftServer.m_7245_;net.minecraft.util.thread.BlockableEventLoop.m_18699_;net.minecraft.server.MinecraftServer.m_130012_;net.minecraft.server.MinecraftServer.m_130011_;net.minecraft.server.MinecraftServer.m_206580_;net.minecraft.server.MinecraftServer$$Lambda+0x0000000083f82058.746635575.run;java.lang.Thread.runWith;java.lang.Thread.run",
+            "startPhase": 6,
+            "overlapMs": 94.5179
+          },
+          {
+            "kind": "jdk.ZAllocationStall",
+            "thread": "radaraddon-world-telem",
+            "startEpochNanos": 1796475338237518100,
+            "durationMs": 71.9784,
+            "stack": "java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.newConditionNode;java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.awaitNanos;java.util.concurrent.LinkedBlockingQueue.poll;com.yourname.radaraddon.debug.WorldTelemetry.writerLoop;com.yourname.radaraddon.debug.WorldTelemetry$$Lambda+0x00000000841d5d08.1659500116.run;java.lang.Thread.runWith;java.lang.Thread.run",
+            "startPhase": 6,
+            "overlapMs": 71.9784
+          },
+          {
+            "kind": "jdk.ZAllocationStall",
+            "thread": "Thread-89",
+            "startEpochNanos": 1796475338206908300,
+            "durationMs": 102.6226,
+            "stack": "org.valkyrienskies.physics_api_krunch.factories.KrunchVoxelChunk16Factory.createEmptyVoxelChunk16;org.valkyrienskies.physics_api_krunch.factories.KrunchVoxelChunk16Factory.createEmptyVoxelChunk16;org.valkyrienskies.core.impl.shadow.Aq.a;org.valkyrienskies.core.impl.shadow.Aq$$Lambda+0x00000000847476d8.1800428221.call;org.valkyrienskies.core.impl.shadow.Ax$a$b.call;java.util.concurrent.FutureTask.run;java.util.concurrent.ThreadPoolExecutor.runWorker;java.util.concurrent.ThreadPoolExecutor$Worker.run;java.lang.Thread.runWith;java.lang.Thread.run",
+            "startPhase": 6,
+            "overlapMs": 94.5309
+          },
+          {
+            "kind": "jdk.ZAllocationStall",
+            "thread": "pool-19-thread-1",
+            "startEpochNanos": 1796475338261695200,
+            "durationMs": 47.8135,
+            "stack": "java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.newConditionNode;java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.awaitNanos;java.util.concurrent.LinkedBlockingQueue.poll;com.corosus.watut.client.screen.ByteBufferProcessor.lambda$startProcessing$0;com.corosus.watut.client.screen.ByteBufferProcessor$$Lambda+0x000000008400a4b0.983445900.run;java.util.concurrent.Executors$RunnableAdapter.call;java.util.concurrent.FutureTask.run;java.util.concurrent.ThreadPoolExecutor.runWorker;java.util.concurrent.ThreadPoolExecutor$Worker.run;java.lang.Thread.runWith;java.lang.Thread.run",
+            "startPhase": 6,
+            "overlapMs": 47.8135
+          },
+          {
+            "kind": "jdk.ZAllocationStall",
+            "thread": "DefaultDispatcher-worker-15",
+            "startEpochNanos": 1796475338207642900,
+            "durationMs": 101.8648,
+            "stack": "org.valkyrienskies.physics_api_krunch.KrunchNativePhysicsWorldReference.preStep;org.valkyrienskies.physics_api_krunch.KrunchNativePhysicsWorldReference.preStep;org.valkyrienskies.core.impl.shadow.Aq$d$a.invokeSuspend;kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith;kotlinx.coroutines.DispatchedTask.run;kotlinx.coroutines.scheduling.CoroutineScheduler.runSafely;kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.executeTask;kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.runWorker;kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.run",
+            "startPhase": 6,
+            "overlapMs": 94.5077
+          },
+          {
+            "kind": "jdk.ZAllocationStall",
+            "thread": "ControlCraft-ControlChairClientInput",
+            "startEpochNanos": 1796475338205826400,
+            "durationMs": 103.6805,
+            "stack": "com.verr1.controlcraft.foundation.input.ControlChairClientInput$Sample.inactive;com.verr1.controlcraft.foundation.input.ControlChairClientInput.sample;com.verr1.controlcraft.foundation.input.ControlChairClientInput.runSenderLoop;com.verr1.controlcraft.foundation.input.ControlChairClientInput$$Lambda+0x0000000082344e30.1432355080.run;java.lang.Thread.runWith;java.lang.Thread.run",
+            "startPhase": 6,
+            "overlapMs": 94.5069
+          }
+        ]
+      },
+      {
+        "row": 10453,
+        "phase": 3,
+        "ms": 62.255,
+        "renderWaits": [],
+        "allocationStalls": []
+      },
+      {
+        "row": 16415,
+        "phase": 7,
+        "ms": 57.2807,
+        "renderWaits": [],
+        "allocationStalls": [
+          {
+            "kind": "jdk.ZAllocationStall",
+            "thread": "DH-Update Propagate Queue [radaraddon:activity] Thread[0]",
+            "startEpochNanos": 1796475352477354400,
+            "durationMs": 35.2574,
+            "stack": "loaderCommon.forge.com.seibel.distanthorizons.common.wrappers.minecraft.MinecraftClientWrapper.getPlayerBlockPos;com.seibel.distanthorizons.core.file.fullDatafile.V2.FullDataUpdatePropagatorV2.runUpdateQueue;com.seibel.distanthorizons.core.file.fullDatafile.V2.FullDataUpdatePropagatorV2$$Lambda+0x00000000840eb7e0.665086030.run;java.util.concurrent.ThreadPoolExecutor.runWorker;java.util.concurrent.ThreadPoolExecutor$Worker.run;java.lang.Thread.runWith;java.lang.Thread.run",
+            "startPhase": 7,
+            "overlapMs": 25.6118
+          },
+          {
+            "kind": "jdk.ZAllocationStall",
+            "thread": "DH-World Gen Thread[0]",
+            "startEpochNanos": 1796475352481952500,
+            "durationMs": 30.6031,
+            "stack": "java.lang.invoke.DirectMethodHandle.allocateInstance;java.lang.invoke.DirectMethodHandle$Holder.newInvokeSpecial;java.lang.invoke.Invokers$Holder.linkToTargetMethod;net.minecraft.world.level.levelgen.feature.OreFeature.m_225171_;net.minecraft.world.level.levelgen.feature.OreFeature.m_142674_;net.minecraft.world.level.levelgen.feature.ConfiguredFeature.m_224953_;net.minecraft.world.level.levelgen.placement.PlacedFeature.m_226362_;net.minecraft.world.level.levelgen.placement.PlacedFeature$$Lambda+0x0000000084152fe0.923396629.accept;java.util.stream.ForEachOps$ForEachOp$OfRef.accept;java.util.stream.Streams$StreamBuilderImpl.forEachRemaining;java.util.stream.ReferencePipeline$Head.forEach;java.util.stream.ReferencePipeline$7$1.accept;java.util.stream.Streams$StreamBuilderImpl.forEachRemaining;java.util.stream.ReferencePipeline$Head.forEach;java.util.stream.ReferencePipeline$7$1.accept;java.util.stream.Streams$StreamBuilderImpl.forEachRemaining;java.util.stream.ReferencePipeline$Head.forEach;java.util.stream.ReferencePipeline$7$1.accept;java.util.stream.ForEachOps$ForEachOp$OfRef.accept;java.util.stream.IntPipeline$1$1.accept;java.util.stream.Streams$RangeIntSpliterator.forEachRemaining;java.util.Spliterator$OfInt.forEachRemaining;java.util.stream.AbstractPipeline.copyInto;java.util.stream.AbstractPipeline.wrapAndCopyInto;java.util.stream.ForEachOps$ForEachOp.evaluateSequential;java.util.stream.ForEachOps$ForEachOp$OfRef.evaluateSequential;java.util.stream.AbstractPipeline.evaluate;java.util.stream.ReferencePipeline.forEach;java.util.stream.ReferencePipeline$7$1.accept;java.util.stream.Streams$StreamBuilderImpl.forEachRemaining;java.util.stream.AbstractPipeline.copyInto;java.util.stream.AbstractPipeline.wrapAndCopyInto;java.util.stream.ForEachOps$ForEachOp.evaluateSequential;java.util.stream.ForEachOps$ForEachOp$OfRef.evaluateSequential;java.util.stream.AbstractPipeline.evaluate;java.util.stream.ReferencePipeline.forEach;net.minecraft.world.level.levelgen.placement.PlacedFeature.m_226368_;net.minecraft.world.level.levelgen.placement.PlacedFeature.m_226377_;net.minecraft.world.level.chunk.ChunkGenerator.m_213609_;loaderCommon.forge.com.seibel.distanthorizons.common.wrappers.worldGeneration.step.StepFeatures.generateGroup;loaderCommon.forge.com.seibel.distanthorizons.common.wrappers.worldGeneration.BatchGenerationEnvironment.generateDirect;loaderCommon.forge.com.seibel.distanthorizons.common.wrappers.worldGeneration.BatchGenerationEnvironment.generateEvent;loaderCommon.forge.com.seibel.distanthorizons.common.wrappers.worldGeneration.GenerationEvent.lambda$start$0;loaderCommon.forge.com.seibel.distanthorizons.common.wrappers.worldGeneration.GenerationEvent$$Lambda+0x00000000848be628.197761520.run;com.seibel.distanthorizons.core.util.threading.PriorityTaskPicker$TrackedRunnable.run;java.util.concurrent.ThreadPoolExecutor.runWorker;java.util.concurrent.ThreadPoolExecutor$Worker.run;java.lang.Thread.runWith;java.lang.Thread.run",
+            "startPhase": 7,
+            "overlapMs": 25.5556
+          },
+          {
+            "kind": "jdk.ZAllocationStall",
+            "thread": "DH-World Gen Thread[2]",
+            "startEpochNanos": 1796475352496735900,
+            "durationMs": 15.8258,
+            "stack": "java.util.Optional.of;net.minecraft.world.level.levelgen.placement.PlacedFeature.m_226377_;net.minecraft.world.level.chunk.ChunkGenerator.m_213609_;loaderCommon.forge.com.seibel.distanthorizons.common.wrappers.worldGeneration.step.StepFeatures.generateGroup;loaderCommon.forge.com.seibel.distanthorizons.common.wrappers.worldGeneration.BatchGenerationEnvironment.generateDirect;loaderCommon.forge.com.seibel.distanthorizons.common.wrappers.worldGeneration.BatchGenerationEnvironment.generateEvent;loaderCommon.forge.com.seibel.distanthorizons.common.wrappers.worldGeneration.GenerationEvent.lambda$start$0;loaderCommon.forge.com.seibel.distanthorizons.common.wrappers.worldGeneration.GenerationEvent$$Lambda+0x00000000848be628.197761520.run;com.seibel.distanthorizons.core.util.threading.PriorityTaskPicker$TrackedRunnable.run;java.util.concurrent.ThreadPoolExecutor.runWorker;java.util.concurrent.ThreadPoolExecutor$Worker.run;java.lang.Thread.runWith;java.lang.Thread.run",
+            "startPhase": 7,
+            "overlapMs": 15.8258
+          },
+          {
+            "kind": "jdk.ZAllocationStall",
+            "thread": "Server thread",
+            "startEpochNanos": 1796475352476807500,
+            "durationMs": 35.797,
+            "stack": "java.lang.Long.valueOf;com.ishland.c2me.base.common.structs.LongHashSet.contains;net.minecraft.server.level.ChunkMap$DistanceManager.m_7009_;net.minecraft.server.level.DistanceManager$ChunkTicketTracker.m_6172_;net.minecraft.world.level.lighting.DynamicGraphMinFixedPoint.m_75593_;net.minecraft.server.level.ChunkTracker.m_7900_;net.minecraft.world.level.lighting.DynamicGraphMinFixedPoint.m_75588_;net.minecraft.server.level.DistanceManager$ChunkTicketTracker.m_140877_;net.minecraft.server.level.DistanceManager.m_140805_;net.minecraft.server.level.ServerChunkCache.m_8489_;net.minecraft.server.level.ServerChunkCache$MainThreadExecutor.m_7245_;net.minecraft.server.MinecraftServer.executeTasksMidTick;net.minecraft.server.level.ServerChunkCache.handler$bkj000$onPostTickChunk;net.minecraft.server.level.ServerChunkCache.m_8490_;net.minecraft.server.level.ServerChunkCache.m_201698_;net.minecraft.server.level.ServerLevel.m_8793_;net.minecraft.server.MinecraftServer.m_5703_;net.minecraft.server.MinecraftServer.m_5705_;net.minecraft.client.server.IntegratedServer.m_5705_;net.minecraft.server.MinecraftServer.m_130011_;net.minecraft.server.MinecraftServer.m_206580_;net.minecraft.server.MinecraftServer$$Lambda+0x0000000083f82058.746635575.run;java.lang.Thread.runWith;java.lang.Thread.run",
+            "startPhase": 7,
+            "overlapMs": 25.6045
+          },
+          {
+            "kind": "jdk.ZAllocationStall",
+            "thread": "Worker-Main-1",
+            "startEpochNanos": 1796475352470328900,
+            "durationMs": 42.2478,
+            "stack": "java.util.concurrent.ForkJoinPool.execute;net.minecraft.util.thread.ProcessorMailbox.m_18760_;net.minecraft.util.thread.ProcessorMailbox.run;java.util.concurrent.ForkJoinTask$RunnableExecuteAction.exec;java.util.concurrent.ForkJoinTask.doExec;java.util.concurrent.ForkJoinPool$WorkQueue.topLevelExec;java.util.concurrent.ForkJoinPool.scan;java.util.concurrent.ForkJoinPool.runWorker;java.util.concurrent.ForkJoinWorkerThread.run",
+            "startPhase": 7,
+            "overlapMs": 25.5767
+          },
+          {
+            "kind": "jdk.ZAllocationStall",
+            "thread": "Render thread",
+            "startEpochNanos": 1796475352489711800,
+            "durationMs": 22.8454,
+            "stack": "java.util.ArrayList.grow;java.util.ArrayList.grow;java.util.ArrayList.add;java.util.ArrayList.add;org.valkyrienskies.core.impl.collision.k.a;org.valkyrienskies.core.impl.collision.k.a;org.valkyrienskies.core.impl.collision.k.a;org.valkyrienskies.core.impl.collision.k.a$default;org.valkyrienskies.core.impl.collision.k.a;org.valkyrienskies.core.impl.collision.k.a;org.valkyrienskies.core.impl.collision.k.adjustEntityMovementForPolygonCollisions;org.valkyrienskies.mod.common.util.EntityShipCollisionUtils.adjustEntityMovementForShipCollisions;net.minecraft.world.entity.Entity.wrapOperation$chk000$collideWithShips;net.minecraft.world.entity.Entity.m_6478_;net.minecraft.client.player.LocalPlayer.m_6478_;net.minecraft.world.entity.LivingEntity.m_21074_;net.minecraft.world.entity.LivingEntity.m_7023_;net.minecraft.world.entity.player.Player.m_7023_;net.minecraft.world.entity.LivingEntity.m_8107_;net.minecraft.world.entity.player.Player.m_8107_;net.minecraft.client.player.LocalPlayer.m_8107_;net.minecraft.world.entity.LivingEntity.m_8119_;net.minecraft.world.entity.player.Player.m_8119_;net.minecraft.client.player.AbstractClientPlayer.m_8119_;net.minecraft.client.player.LocalPlayer.m_8119_;net.minecraft.world.entity.Entity.m_6083_;net.minecraft.world.entity.LivingEntity.m_6083_;net.minecraft.world.entity.player.Player.m_6083_;net.minecraft.client.player.LocalPlayer.m_6083_;net.minecraft.client.multiplayer.ClientLevel.m_104641_;net.minecraft.client.multiplayer.ClientLevel.m_104639_;net.minecraft.client.multiplayer.ClientLevel$$Lambda+0x0000000084748000.1234429297.accept;net.minecraft.world.level.Level.m_46653_;net.minecraft.client.multiplayer.ClientLevel.m_194182_;net.minecraft.client.multiplayer.ClientLevel$$Lambda+0x0000000084747d20.383139952.accept;net.minecraft.world.level.entity.EntityTickList.m_156910_;net.minecraft.client.multiplayer.ClientLevel.m_104804_;net.minecraft.client.Minecraft.m_91398_;net.minecraft.client.Minecraft.m_91383_;net.minecraft.client.Minecraft.m_91374_;net.minecraft.client.main.Main.main;java.lang.invoke.LambdaForm$DMH+0x00000000800c1400.194494468.invokeStatic;java.lang.invoke.LambdaForm$MH+0x000000008049a800.1414953733.invoke;java.lang.invoke.Invokers$Holder.invokeExact_MT;jdk.internal.reflect.DirectMethodHandleAccessor.invokeImpl;jdk.internal.reflect.DirectMethodHandleAccessor.invoke;java.lang.reflect.Method.invoke;net.minecraftforge.fml.loading.targets.CommonLaunchHandler.runTarget;net.minecraftforge.fml.loading.targets.CommonLaunchHandler.clientService;net.minecraftforge.fml.loading.targets.CommonClientLaunchHandler.lambda$makeService$0;net.minecraftforge.fml.loading.targets.CommonClientLaunchHandler$$Lambda+0x00000000807109a8.1411288640.run;cpw.mods.modlauncher.LaunchServiceHandlerDecorator.launch;cpw.mods.modlauncher.LaunchServiceHandler.launch;cpw.mods.modlauncher.LaunchServiceHandler.launch;cpw.mods.modlauncher.Launcher.run;cpw.mods.modlauncher.Launcher.main;cpw.mods.modlauncher.BootstrapLaunchConsumer.accept;cpw.mods.modlauncher.BootstrapLaunchConsumer.accept;cpw.mods.bootstraplauncher.BootstrapLauncher.main",
+            "startPhase": 7,
+            "overlapMs": 22.8454
+          },
+          {
+            "kind": "jdk.ZAllocationStall",
+            "thread": "C2ME worker #5",
+            "startEpochNanos": 1796475352472835400,
+            "durationMs": 39.7554,
+            "stack": "java.util.stream.StreamSupport.stream;java.util.stream.Stream.of;net.minecraft.world.level.levelgen.placement.PlacementFilter.m_213676_;net.minecraft.world.level.levelgen.placement.PlacedFeature.m_226372_;net.minecraft.world.level.levelgen.placement.PlacedFeature$$Lambda+0x0000000084152da8.1975654941.apply;java.util.stream.ReferencePipeline$7$1.accept;java.util.stream.Streams$StreamBuilderImpl.forEachRemaining;java.util.stream.ReferencePipeline$Head.forEach;java.util.stream.ReferencePipeline$7$1.accept;java.util.stream.Streams$StreamBuilderImpl.forEachRemaining;java.util.stream.ReferencePipeline$Head.forEach;java.util.stream.ReferencePipeline$7$1.accept;java.util.stream.ForEachOps$ForEachOp$OfRef.accept;java.util.stream.IntPipeline$1$1.accept;java.util.stream.Streams$RangeIntSpliterator.forEachRemaining;java.util.Spliterator$OfInt.forEachRemaining;java.util.stream.AbstractPipeline.copyInto;java.util.stream.AbstractPipeline.wrapAndCopyInto;java.util.stream.ForEachOps$ForEachOp.evaluateSequential;java.util.stream.ForEachOps$ForEachOp$OfRef.evaluateSequential;java.util.stream.AbstractPipeline.evaluate;java.util.stream.ReferencePipeline.forEach;java.util.stream.ReferencePipeline$7$1.accept;java.util.stream.Streams$StreamBuilderImpl.forEachRemaining;java.util.stream.AbstractPipeline.copyInto;java.util.stream.AbstractPipeline.wrapAndCopyInto;java.util.stream.ForEachOps$ForEachOp.evaluateSequential;java.util.stream.ForEachOps$ForEachOp$OfRef.evaluateSequential;java.util.stream.AbstractPipeline.evaluate;java.util.stream.ReferencePipeline.forEach;net.minecraft.world.level.levelgen.placement.PlacedFeature.m_226368_;net.minecraft.world.level.levelgen.placement.PlacedFeature.m_226377_;net.minecraft.world.level.chunk.ChunkGenerator.m_213609_;net.minecraft.world.level.chunk.ChunkStatus.m_279978_;net.minecraft.world.level.chunk.ChunkStatus$$Lambda+0x0000000080bdb570.1260837227.m_156322_;net.minecraft.world.level.chunk.ChunkStatus$SimpleGenerationTask.m_214024_;net.minecraft.world.level.chunk.ChunkStatus.mde98211$lambda$generate$0$5;net.minecraft.world.level.chunk.ChunkStatus$$Lambda+0x000000008411edb0.447344173.get;java.util.concurrent.CompletableFuture$AsyncSupply.run;java.util.concurrent.ThreadPoolExecutor.runWorker;java.util.concurrent.ThreadPoolExecutor$Worker.run;java.lang.Thread.runWith;java.lang.Thread.run",
+            "startPhase": 7,
+            "overlapMs": 25.5908
+          },
+          {
+            "kind": "jdk.ZAllocationStall",
+            "thread": "DefaultDispatcher-worker-3",
+            "startEpochNanos": 1796475352466907400,
+            "durationMs": 45.6614,
+            "stack": "org.valkyrienskies.physics_api_krunch.KrunchNativePhysicsWorldReference.preStep;org.valkyrienskies.physics_api_krunch.KrunchNativePhysicsWorldReference.preStep;org.valkyrienskies.core.impl.shadow.Aq$d$a.invokeSuspend;kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith;kotlinx.coroutines.DispatchedTask.run;kotlinx.coroutines.scheduling.CoroutineScheduler.runSafely;kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.executeTask;kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.runWorker;kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.run",
+            "startPhase": 7,
+            "overlapMs": 25.5688
+          },
+          {
+            "kind": "jdk.ZAllocationStall",
+            "thread": "DH-Render Loader Thread[2]",
+            "startEpochNanos": 1796475352497301100,
+            "durationMs": 15.2635,
+            "stack": "com.seibel.distanthorizons.core.dataObjects.render.ColumnRenderSource.getVerticalDataPointView;com.seibel.distanthorizons.core.dataObjects.transformers.FullDataToRenderDataTransformer.transformCompleteFullDataToColumnData;com.seibel.distanthorizons.core.dataObjects.transformers.FullDataToRenderDataTransformer.transformFullDataToRenderSource;com.seibel.distanthorizons.core.render.LodRenderSection.lambda$getRenderSourceForPosAsync$5;com.seibel.distanthorizons.core.render.LodRenderSection$$Lambda+0x00000000846da608.134336360.run;com.seibel.distanthorizons.core.util.threading.PriorityTaskPicker$TrackedRunnable.run;java.util.concurrent.ThreadPoolExecutor.runWorker;java.util.concurrent.ThreadPoolExecutor$Worker.run;java.lang.Thread.runWith;java.lang.Thread.run",
+            "startPhase": 7,
+            "overlapMs": 15.2635
+          },
+          {
+            "kind": "jdk.ZAllocationStall",
+            "thread": "DH-Render Loader Thread[1]",
+            "startEpochNanos": 1796475352477415100,
+            "durationMs": 35.1409,
+            "stack": "java.lang.reflect.Array.newInstance;java.util.TimSort.ensureCapacity;java.util.TimSort.mergeLo;java.util.TimSort.mergeAt;java.util.TimSort.mergeCollapse;java.util.TimSort.sort;java.util.Arrays.sort;java.util.ArrayList.sort;com.seibel.distanthorizons.core.dataObjects.render.bufferBuilding.LodQuadBuilder.mergeQuadsInternal;com.seibel.distanthorizons.core.dataObjects.render.bufferBuilding.LodQuadBuilder.mergeQuads;com.seibel.distanthorizons.core.dataObjects.render.bufferBuilding.ColumnRenderBufferBuilder.makeLodRenderData;com.seibel.distanthorizons.core.render.LodRenderSection.lambda$getAndUploadRenderDataToGpuAsync$3;com.seibel.distanthorizons.core.render.LodRenderSection$$Lambda+0x00000000846ffce0.1392754686.run;java.util.concurrent.CompletableFuture$UniRun.tryFire;java.util.concurrent.CompletableFuture.postComplete;java.util.concurrent.CompletableFuture.complete;com.seibel.distanthorizons.core.render.LodRenderSection.lambda$getRenderSourceForPosAsync$5;com.seibel.distanthorizons.core.render.LodRenderSection$$Lambda+0x00000000846da608.134336360.run;com.seibel.distanthorizons.core.util.threading.PriorityTaskPicker$TrackedRunnable.run;java.util.concurrent.ThreadPoolExecutor.runWorker;java.util.concurrent.ThreadPoolExecutor$Worker.run;java.lang.Thread.runWith;java.lang.Thread.run",
+            "startPhase": 7,
+            "overlapMs": 25.556
+          }
+        ]
+      },
+      {
+        "row": 14993,
+        "phase": 6,
+        "ms": 57.1497,
+        "renderWaits": [],
+        "allocationStalls": [
+          {
+            "kind": "jdk.ZAllocationStall",
+            "thread": "DH-Positional Lock Cleanup Thread[0]",
+            "startEpochNanos": 1796475338477366100,
+            "durationMs": 61.3251,
+            "stack": "java.lang.Long.valueOf;com.seibel.distanthorizons.core.util.threading.PositionalLockProvider.removeExpiredLocks;com.seibel.distanthorizons.core.util.threading.PositionalLockProvider$$Lambda+0x0000000084770240.412124026.run;java.util.concurrent.ThreadPoolExecutor.runWorker;java.util.concurrent.ThreadPoolExecutor$Worker.run;java.lang.Thread.runWith;java.lang.Thread.run",
+            "startPhase": 6,
+            "overlapMs": 43.6912
+          },
+          {
+            "kind": "jdk.ZAllocationStall",
+            "thread": "DH-World Gen Thread[0]",
+            "startEpochNanos": 1796475338481918100,
+            "durationMs": 56.7783,
+            "stack": "net.minecraft.world.level.levelgen.DensityFunctions$HolderHolder.m_207456_;net.minecraft.world.level.levelgen.DensityFunctions$Mapped.m_207456_;net.minecraft.world.level.levelgen.DensityFunctions$Mapped.m_207456_;net.minecraft.world.level.levelgen.DensityFunctions$HolderHolder.m_207456_;net.minecraft.world.level.levelgen.DensityFunctions$Ap2.m_207456_;net.minecraft.world.level.levelgen.DensityFunctions$HolderHolder.m_207456_;net.minecraft.world.level.levelgen.DensityFunctions$Ap2.m_207456_;net.minecraft.world.level.levelgen.DensityFunctions$Spline$Coordinate.m_224127_;net.minecraft.world.level.levelgen.DensityFunctions$Spline.m_224117_;net.minecraft.world.level.levelgen.DensityFunctions$Spline$$Lambda+0x00000000840229f8.1708979233.m_216122_;net.minecraft.util.CubicSpline$Multipoint.m_211396_;net.minecraft.util.CubicSpline$Multipoint.m_211586_;net.minecraft.util.CubicSpline$Multipoint$$Lambda+0x0000000084022c10.824823.apply;java.util.stream.ReferencePipeline$3$1.accept;java.util.AbstractList$RandomAccessSpliterator.forEachRemaining;java.util.stream.AbstractPipeline.copyInto;java.util.stream.AbstractPipeline.wrapAndCopyInto;java.util.stream.AbstractPipeline.evaluate;java.util.stream.AbstractPipeline.evaluateToArrayNode;java.util.stream.ReferencePipeline.toArray;java.util.stream.ReferencePipeline.toArray;java.util.stream.ReferencePipeline.toList;net.minecraft.util.CubicSpline$Multipoint.m_211396_;net.minecraft.util.CubicSpline$Multipoint.m_211586_;net.minecraft.util.CubicSpline$Multipoint$$Lambda+0x0000000084022c10.824823.apply;java.util.stream.ReferencePipeline$3$1.accept;java.util.AbstractList$RandomAccessSpliterator.forEachRemaining;java.util.stream.AbstractPipeline.copyInto;java.util.stream.AbstractPipeline.wrapAndCopyInto;java.util.stream.AbstractPipeline.evaluate;java.util.stream.AbstractPipeline.evaluateToArrayNode;java.util.stream.ReferencePipeline.toArray;java.util.stream.ReferencePipeline.toArray;java.util.stream.ReferencePipeline.toList;net.minecraft.util.CubicSpline$Multipoint.m_211396_;net.minecraft.world.level.levelgen.DensityFunctions$Spline.m_207456_;net.minecraft.world.level.levelgen.DensityFunctions$HolderHolder.m_207456_;net.minecraft.world.level.levelgen.DensityFunctions$Ap2.m_207456_;net.minecraft.world.level.levelgen.DensityFunctions$HolderHolder.m_207456_;net.minecraft.world.level.levelgen.DensityFunctions$Ap2.m_207456_;net.minecraft.world.level.levelgen.DensityFunctions$HolderHolder.m_207456_;net.minecraft.world.level.levelgen.DensityFunctions$Ap2.m_207456_;net.minecraft.world.level.levelgen.DensityFunctions$HolderHolder.m_207456_;net.minecraft.world.level.levelgen.DensityFunctions$MarkerOrMarked.m_207456_;net.minecraft.world.level.levelgen.DensityFunctions$HolderHolder.m_207456_;net.minecraft.world.level.levelgen.DensityFunctions$MarkerOrMarked.m_207456_;net.minecraft.world.level.levelgen.DensityFunctions$HolderHolder.m_207456_;net.minecraft.world.level.levelgen.DensityFunctions$Ap2.m_207456_;net.minecraft.world.level.levelgen.DensityFunctions$HolderHolder.m_207456_;net.minecraft.world.level.levelgen.DensityFunctions$Ap2.m_207456_;net.minecraft.world.level.levelgen.DensityFunctions$HolderHolder.m_207456_;net.minecraft.world.level.levelgen.NoiseRouter.m_224412_;net.minecraft.world.level.levelgen.NoiseChunk.<init>;net.minecraft.world.level.levelgen.NoiseChunk.m_224352_;net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator.m_224256_;net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator.m_224336_;net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator$$Lambda+0x000000008412b8c8.781719489.apply;net.minecraft.world.level.chunk.ChunkAccess.m_223012_;net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator.m_224291_;net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator.m_224331_;net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator$$Lambda+0x000000008412aa40.18297848.get;java.util.concurrent.CompletableFuture$AsyncSupply.run;com.ishland.c2me.base.common.util.InvokingExecutorService.execute;java.util.concurrent.CompletableFuture.asyncSupplyStage",
+            "startPhase": 6,
+            "overlapMs": 43.6964
+          },
+          {
+            "kind": "jdk.ZAllocationStall",
+            "thread": "DH-World Gen Thread[1]",
+            "startEpochNanos": 1796475338486458300,
+            "durationMs": 52.2284,
+            "stack": "java.util.stream.StreamSupport.stream;java.util.stream.Stream.of;net.minecraft.world.level.levelgen.placement.PlacementFilter.m_213676_;net.minecraft.world.level.levelgen.placement.PlacedFeature.m_226372_;net.minecraft.world.level.levelgen.placement.PlacedFeature$$Lambda+0x0000000084152da8.1975654941.apply;java.util.stream.ReferencePipeline$7$1.accept;java.util.stream.Streams$StreamBuilderImpl.forEachRemaining;java.util.stream.ReferencePipeline$Head.forEach;java.util.stream.ReferencePipeline$7$1.accept;java.util.stream.Streams$StreamBuilderImpl.forEachRemaining;java.util.stream.ReferencePipeline$Head.forEach;java.util.stream.ReferencePipeline$7$1.accept;java.util.stream.ForEachOps$ForEachOp$OfRef.accept;java.util.stream.IntPipeline$1$1.accept;java.util.stream.Streams$RangeIntSpliterator.forEachRemaining;java.util.Spliterator$OfInt.forEachRemaining;java.util.stream.AbstractPipeline.copyInto;java.util.stream.AbstractPipeline.wrapAndCopyInto;java.util.stream.ForEachOps$ForEachOp.evaluateSequential;java.util.stream.ForEachOps$ForEachOp$OfRef.evaluateSequential;java.util.stream.AbstractPipeline.evaluate;java.util.stream.ReferencePipeline.forEach;java.util.stream.ReferencePipeline$7$1.accept;java.util.stream.Streams$StreamBuilderImpl.forEachRemaining;java.util.stream.AbstractPipeline.copyInto;java.util.stream.AbstractPipeline.wrapAndCopyInto;java.util.stream.ForEachOps$ForEachOp.evaluateSequential;java.util.stream.ForEachOps$ForEachOp$OfRef.evaluateSequential;java.util.stream.AbstractPipeline.evaluate;java.util.stream.ReferencePipeline.forEach;net.minecraft.world.level.levelgen.placement.PlacedFeature.m_226368_;net.minecraft.world.level.levelgen.placement.PlacedFeature.m_226377_;net.minecraft.world.level.chunk.ChunkGenerator.m_213609_;loaderCommon.forge.com.seibel.distanthorizons.common.wrappers.worldGeneration.step.StepFeatures.generateGroup;loaderCommon.forge.com.seibel.distanthorizons.common.wrappers.worldGeneration.BatchGenerationEnvironment.generateDirect;loaderCommon.forge.com.seibel.distanthorizons.common.wrappers.worldGeneration.BatchGenerationEnvironment.generateEvent;loaderCommon.forge.com.seibel.distanthorizons.common.wrappers.worldGeneration.GenerationEvent.lambda$start$0;loaderCommon.forge.com.seibel.distanthorizons.common.wrappers.worldGeneration.GenerationEvent$$Lambda+0x00000000848be628.197761520.run;com.seibel.distanthorizons.core.util.threading.PriorityTaskPicker$TrackedRunnable.run;java.util.concurrent.ThreadPoolExecutor.runWorker;java.util.concurrent.ThreadPoolExecutor$Worker.run;java.lang.Thread.runWith;java.lang.Thread.run",
+            "startPhase": 6,
+            "overlapMs": 43.6867
+          },
+          {
+            "kind": "jdk.ZAllocationStall",
+            "thread": "DH-World Gen Thread[2]",
+            "startEpochNanos": 1796475338493039000,
+            "durationMs": 45.657,
+            "stack": "java.lang.invoke.DirectMethodHandle.allocateInstance;java.lang.invoke.DirectMethodHandle$Holder.newInvokeSpecial;java.lang.invoke.Invokers$Holder.linkToTargetMethod;net.minecraft.world.level.chunk.ChunkGenerator.m_223090_;net.minecraft.world.level.chunk.ChunkGenerator$$Lambda+0x0000000084151e08.1421801194.accept;net.minecraft.world.level.ChunkPos$1.tryAdvance;java.util.Spliterator.forEachRemaining;java.util.stream.ReferencePipeline$Head.forEach;net.minecraft.world.level.chunk.ChunkGenerator.m_213609_;loaderCommon.forge.com.seibel.distanthorizons.common.wrappers.worldGeneration.step.StepFeatures.generateGroup;loaderCommon.forge.com.seibel.distanthorizons.common.wrappers.worldGeneration.BatchGenerationEnvironment.generateDirect;loaderCommon.forge.com.seibel.distanthorizons.common.wrappers.worldGeneration.BatchGenerationEnvironment.generateEvent;loaderCommon.forge.com.seibel.distanthorizons.common.wrappers.worldGeneration.GenerationEvent.lambda$start$0;loaderCommon.forge.com.seibel.distanthorizons.common.wrappers.worldGeneration.GenerationEvent$$Lambda+0x00000000848be628.197761520.run;com.seibel.distanthorizons.core.util.threading.PriorityTaskPicker$TrackedRunnable.run;java.util.concurrent.ThreadPoolExecutor.runWorker;java.util.concurrent.ThreadPoolExecutor$Worker.run;java.lang.Thread.runWith;java.lang.Thread.run",
+            "startPhase": 6,
+            "overlapMs": 43.696
+          },
+          {
+            "kind": "jdk.ZAllocationStall",
+            "thread": "DH-World Gen Thread[3]",
+            "startEpochNanos": 1796475338481921700,
+            "durationMs": 56.765,
+            "stack": "net.minecraft.core.BlockPos$MutableBlockPos.m_7949_;net.minecraft.core.BlockPos$MutableBlockPos.m_7918_;net.minecraft.core.BlockPos.m_121955_;net.minecraft.world.level.levelgen.blockpredicates.StateTestingPredicate.test;net.minecraft.world.level.levelgen.blockpredicates.StateTestingPredicate.test;net.minecraft.world.level.levelgen.feature.DiskFeature.m_224995_;net.minecraft.world.level.levelgen.feature.DiskFeature.m_142674_;net.minecraft.world.level.levelgen.feature.ConfiguredFeature.m_224953_;net.minecraft.world.level.levelgen.placement.PlacedFeature.m_226362_;net.minecraft.world.level.levelgen.placement.PlacedFeature$$Lambda+0x0000000084152fe0.923396629.accept;java.util.stream.ForEachOps$ForEachOp$OfRef.accept;java.util.stream.Streams$StreamBuilderImpl.forEachRemaining;java.util.stream.ReferencePipeline$Head.forEach;java.util.stream.ReferencePipeline$7$1.accept;java.util.stream.Streams$StreamBuilderImpl.forEachRemaining;java.util.stream.ReferencePipeline$Head.forEach;java.util.stream.ReferencePipeline$7$1.accept;java.util.stream.Streams$StreamBuilderImpl.forEachRemaining;java.util.stream.ReferencePipeline$Head.forEach;java.util.stream.ReferencePipeline$7$1.accept;java.util.stream.Streams$StreamBuilderImpl.forEachRemaining;java.util.stream.ReferencePipeline$Head.forEach;java.util.stream.ReferencePipeline$7$1.accept;java.util.stream.ForEachOps$ForEachOp$OfRef.accept;java.util.stream.IntPipeline$1$1.accept;java.util.stream.Streams$RangeIntSpliterator.forEachRemaining;java.util.Spliterator$OfInt.forEachRemaining;java.util.stream.AbstractPipeline.copyInto;java.util.stream.AbstractPipeline.wrapAndCopyInto;java.util.stream.ForEachOps$ForEachOp.evaluateSequential;java.util.stream.ForEachOps$ForEachOp$OfRef.evaluateSequential;java.util.stream.AbstractPipeline.evaluate;java.util.stream.ReferencePipeline.forEach;java.util.stream.ReferencePipeline$7$1.accept;java.util.stream.Streams$StreamBuilderImpl.forEachRemaining;java.util.stream.AbstractPipeline.copyInto;java.util.stream.AbstractPipeline.wrapAndCopyInto;java.util.stream.ForEachOps$ForEachOp.evaluateSequential;java.util.stream.ForEachOps$ForEachOp$OfRef.evaluateSequential;java.util.stream.AbstractPipeline.evaluate;java.util.stream.ReferencePipeline.forEach;net.minecraft.world.level.levelgen.placement.PlacedFeature.m_226368_;net.minecraft.world.level.levelgen.placement.PlacedFeature.m_226377_;net.minecraft.world.level.chunk.ChunkGenerator.m_213609_;loaderCommon.forge.com.seibel.distanthorizons.common.wrappers.worldGeneration.step.StepFeatures.generateGroup;loaderCommon.forge.com.seibel.distanthorizons.common.wrappers.worldGeneration.BatchGenerationEnvironment.generateDirect;loaderCommon.forge.com.seibel.distanthorizons.common.wrappers.worldGeneration.BatchGenerationEnvironment.generateEvent;loaderCommon.forge.com.seibel.distanthorizons.common.wrappers.worldGeneration.GenerationEvent.lambda$start$0;loaderCommon.forge.com.seibel.distanthorizons.common.wrappers.worldGeneration.GenerationEvent$$Lambda+0x00000000848be628.197761520.run;com.seibel.distanthorizons.core.util.threading.PriorityTaskPicker$TrackedRunnable.run;java.util.concurrent.ThreadPoolExecutor.runWorker;java.util.concurrent.ThreadPoolExecutor$Worker.run;java.lang.Thread.runWith;java.lang.Thread.run",
+            "startPhase": 6,
+            "overlapMs": 43.6867
+          },
+          {
+            "kind": "jdk.ZAllocationStall",
+            "thread": "Server thread",
+            "startEpochNanos": 1796475338481744900,
+            "durationMs": 56.9944,
+            "stack": "java.util.HashMap.newNode;java.util.HashMap.putVal;java.util.HashMap.put;java.util.HashSet.add;com.yourname.radaraddon.gps.GpsAtlasCache.observe;com.yourname.radaraddon.gps.GpsAtlasService.sample;com.yourname.radaraddon.gps.GpsAtlasService.tick;com.yourname.radaraddon.gps.__GpsAtlasService_tick_ServerTickEvent.invoke;net.minecraftforge.eventbus.ASMEventHandler.invoke;net.minecraftforge.eventbus.EventBus$$Lambda+0x0000000080f3f5b8.1624424469.invoke;net.minecraftforge.eventbus.EventBus.post;net.minecraftforge.eventbus.EventBus.post;net.minecraftforge.event.ForgeEventFactory.onPostServerTick;net.minecraft.server.MinecraftServer.m_5705_;net.minecraft.client.server.IntegratedServer.m_5705_;net.minecraft.server.MinecraftServer.m_130011_;net.minecraft.server.MinecraftServer.m_206580_;net.minecraft.server.MinecraftServer$$Lambda+0x0000000083f82058.746635575.run;java.lang.Thread.runWith;java.lang.Thread.run",
+            "startPhase": 6,
+            "overlapMs": 43.7393
+          },
+          {
+            "kind": "jdk.ZAllocationStall",
+            "thread": "JEI Config File Watcher",
+            "startEpochNanos": 1796475338513567300,
+            "durationMs": 25.1356,
+            "stack": "java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.newConditionNode;java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.awaitNanos;java.util.concurrent.LinkedBlockingDeque.pollFirst;java.util.concurrent.LinkedBlockingDeque.poll;sun.nio.fs.AbstractWatchService.poll;mezz.jei.common.config.file.FileWatcherThread.runIteration;mezz.jei.common.config.file.FileWatcherThread.run",
+            "startPhase": 6,
+            "overlapMs": 25.1356
+          },
+          {
+            "kind": "jdk.ZAllocationStall",
+            "thread": "Thread-44",
+            "startEpochNanos": 1796475338521591400,
+            "durationMs": 17.111,
+            "stack": "java.util.AbstractCollection.toArray;java.util.Collections$SynchronizedCollection.toArray;java.util.ArrayList.addAll;xaero.map.world.MapWorld.getDimensions;xaero.map.MapLimiter.applyLimit;xaero.map.MapProcessor.run;xaero.map.MapRunner.run;java.lang.Thread.runWith;java.lang.Thread.run",
+            "startPhase": 6,
+            "overlapMs": 17.111
+          },
+          {
+            "kind": "jdk.ZAllocationStall",
+            "thread": "Render thread",
+            "startEpochNanos": 1796475338502145000,
+            "durationMs": 36.548,
+            "stack": "java.util.ArrayList.iterator;org.valkyrienskies.mod.common.VSGameUtilsKt.transformToNearbyShipsAndWorld;net.minecraft.client.Camera.wrapOperation$cne000$getFluidInCamera;net.minecraft.client.Camera.m_167685_$mixinextras$wrapped$49;net.minecraft.client.Camera.mixinextras$bridge$m_167685_$mixinextras$wrapped$49$50;net.minecraft.client.Camera$$Lambda+0x00000000846beed0.28976751.call;net.minecraft.client.Camera.wrapMethod$fbp000$inclFakeAirPocket;net.minecraft.client.Camera.m_167685_;net.minecraft.client.renderer.DimensionSpecialEffects.handler$bac000$iris$getSunriseColor;net.minecraft.client.renderer.DimensionSpecialEffects.m_7518_;net.minecraft.client.renderer.LevelRenderer.m_202423_;net.minecraft.client.renderer.LevelRenderer.m_109599_;net.minecraft.client.renderer.GameRenderer.m_109089_;net.minecraft.client.renderer.GameRenderer.m_109093_;net.minecraft.client.Minecraft.m_91383_;net.minecraft.client.Minecraft.m_91374_;net.minecraft.client.main.Main.main;java.lang.invoke.LambdaForm$DMH+0x00000000800c1400.194494468.invokeStatic;java.lang.invoke.LambdaForm$MH+0x000000008049a800.1414953733.invoke;java.lang.invoke.Invokers$Holder.invokeExact_MT;jdk.internal.reflect.DirectMethodHandleAccessor.invokeImpl;jdk.internal.reflect.DirectMethodHandleAccessor.invoke;java.lang.reflect.Method.invoke;net.minecraftforge.fml.loading.targets.CommonLaunchHandler.runTarget;net.minecraftforge.fml.loading.targets.CommonLaunchHandler.clientService;net.minecraftforge.fml.loading.targets.CommonClientLaunchHandler.lambda$makeService$0;net.minecraftforge.fml.loading.targets.CommonClientLaunchHandler$$Lambda+0x00000000807109a8.1411288640.run;cpw.mods.modlauncher.LaunchServiceHandlerDecorator.launch;cpw.mods.modlauncher.LaunchServiceHandler.launch;cpw.mods.modlauncher.LaunchServiceHandler.launch;cpw.mods.modlauncher.Launcher.run;cpw.mods.modlauncher.Launcher.main;cpw.mods.modlauncher.BootstrapLaunchConsumer.accept;cpw.mods.modlauncher.BootstrapLaunchConsumer.accept;cpw.mods.bootstraplauncher.BootstrapLauncher.main",
+            "startPhase": 6,
+            "overlapMs": 36.548
+          },
+          {
+            "kind": "jdk.ZAllocationStall",
+            "thread": "C2ME worker #3",
+            "startEpochNanos": 1796475338479028100,
+            "durationMs": 59.6606,
+            "stack": "java.util.stream.StreamSupport.stream;java.util.stream.Stream.of;net.minecraft.world.level.levelgen.placement.HeightRangePlacement.m_213676_;net.minecraft.world.level.levelgen.placement.PlacedFeature.m_226372_;net.minecraft.world.level.levelgen.placement.PlacedFeature$$Lambda+0x0000000084152da8.1975654941.apply;java.util.stream.ReferencePipeline$7$1.accept;java.util.stream.ForEachOps$ForEachOp$OfRef.accept;java.util.stream.IntPipeline$1$1.accept;java.util.stream.Streams$RangeIntSpliterator.forEachRemaining;java.util.Spliterator$OfInt.forEachRemaining;java.util.stream.AbstractPipeline.copyInto;java.util.stream.AbstractPipeline.wrapAndCopyInto;java.util.stream.ForEachOps$ForEachOp.evaluateSequential;java.util.stream.ForEachOps$ForEachOp$OfRef.evaluateSequential;java.util.stream.AbstractPipeline.evaluate;java.util.stream.ReferencePipeline.forEach;java.util.stream.ReferencePipeline$7$1.accept;java.util.stream.Streams$StreamBuilderImpl.forEachRemaining;java.util.stream.AbstractPipeline.copyInto;java.util.stream.AbstractPipeline.wrapAndCopyInto;java.util.stream.ForEachOps$ForEachOp.evaluateSequential;java.util.stream.ForEachOps$ForEachOp$OfRef.evaluateSequential;java.util.stream.AbstractPipeline.evaluate;java.util.stream.ReferencePipeline.forEach;net.minecraft.world.level.levelgen.placement.PlacedFeature.m_226368_;net.minecraft.world.level.levelgen.placement.PlacedFeature.m_226377_;net.minecraft.world.level.chunk.ChunkGenerator.m_213609_;net.minecraft.world.level.chunk.ChunkStatus.m_279978_;net.minecraft.world.level.chunk.ChunkStatus$$Lambda+0x0000000080bdb570.1260837227.m_156322_;net.minecraft.world.level.chunk.ChunkStatus$SimpleGenerationTask.m_214024_;net.minecraft.world.level.chunk.ChunkStatus.mde98211$lambda$generate$0$5;net.minecraft.world.level.chunk.ChunkStatus$$Lambda+0x000000008411edb0.447344173.get;java.util.concurrent.CompletableFuture$AsyncSupply.run;java.util.concurrent.ThreadPoolExecutor.runWorker;java.util.concurrent.ThreadPoolExecutor$Worker.run;java.lang.Thread.runWith;java.lang.Thread.run",
+            "startPhase": 6,
+            "overlapMs": 43.6887
+          },
+          {
+            "kind": "jdk.ZAllocationStall",
+            "thread": "pool-19-thread-1",
+            "startEpochNanos": 1796475338511097100,
+            "durationMs": 27.5993,
+            "stack": "java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.newConditionNode;java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.awaitNanos;java.util.concurrent.LinkedBlockingQueue.poll;com.corosus.watut.client.screen.ByteBufferProcessor.lambda$startProcessing$0;com.corosus.watut.client.screen.ByteBufferProcessor$$Lambda+0x000000008400a4b0.983445900.run;java.util.concurrent.Executors$RunnableAdapter.call;java.util.concurrent.FutureTask.run;java.util.concurrent.ThreadPoolExecutor.runWorker;java.util.concurrent.ThreadPoolExecutor$Worker.run;java.lang.Thread.runWith;java.lang.Thread.run",
+            "startPhase": 6,
+            "overlapMs": 27.5993
+          },
+          {
+            "kind": "jdk.ZAllocationStall",
+            "thread": "DefaultDispatcher-worker-6",
+            "startEpochNanos": 1796475338491084900,
+            "durationMs": 47.6192,
+            "stack": "org.valkyrienskies.physics_api_krunch.KrunchNativePhysicsWorldReference.preStep;org.valkyrienskies.physics_api_krunch.KrunchNativePhysicsWorldReference.preStep;org.valkyrienskies.core.impl.shadow.Aq$d$a.invokeSuspend;kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith;kotlinx.coroutines.DispatchedTask.run;kotlinx.coroutines.scheduling.CoroutineScheduler.runSafely;kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.executeTask;kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.runWorker;kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.run",
+            "startPhase": 6,
+            "overlapMs": 43.7041
+          },
+          {
+            "kind": "jdk.ZAllocationStall",
+            "thread": "DefaultDispatcher-worker-19",
+            "startEpochNanos": 1796475338491161800,
+            "durationMs": 47.5331,
+            "stack": "org.valkyrienskies.physics_api_krunch.KrunchNativePhysicsWorldReference.preStep;org.valkyrienskies.physics_api_krunch.KrunchNativePhysicsWorldReference.preStep;org.valkyrienskies.core.impl.shadow.Aq$d$a.invokeSuspend;kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith;kotlinx.coroutines.DispatchedTask.run;kotlinx.coroutines.scheduling.CoroutineScheduler.runSafely;kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.executeTask;kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.runWorker;kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.run",
+            "startPhase": 6,
+            "overlapMs": 43.6949
+          }
+        ]
+      },
+      {
+        "row": 17244,
+        "phase": 7,
+        "ms": 55.9786,
+        "renderWaits": [],
+        "allocationStalls": []
+      },
+      {
+        "row": 16420,
+        "phase": 7,
+        "ms": 54.0751,
+        "renderWaits": [],
+        "allocationStalls": []
+      },
+      {
+        "row": 16416,
+        "phase": 7,
+        "ms": 51.8201,
+        "renderWaits": [],
+        "allocationStalls": []
+      }
+    ]
+  }
+}

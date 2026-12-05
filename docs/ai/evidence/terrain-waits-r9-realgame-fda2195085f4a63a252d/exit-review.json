@@ -1,0 +1,37 @@
+{
+  "formalChanged": [],
+  "exit": {
+    "A1": {
+      "exit": 4294967295,
+      "cleanedSavedResidue": true
+    },
+    "B1": {
+      "exit": 0,
+      "cleanedSavedResidue": false
+    },
+    "A2": {
+      "exit": 0,
+      "cleanedSavedResidue": false
+    },
+    "B2": {
+      "exit": 0,
+      "cleanedSavedResidue": false
+    },
+    "A3": {
+      "exit": 0,
+      "cleanedSavedResidue": false
+    },
+    "B3": {
+      "exit": 0,
+      "cleanedSavedResidue": false
+    },
+    "Av": {
+      "exit": 0,
+      "cleanedSavedResidue": false
+    },
+    "Bv": {
+      "exit": 4294967295,
+      "cleanedSavedResidue": true
+    }
+  }
+}

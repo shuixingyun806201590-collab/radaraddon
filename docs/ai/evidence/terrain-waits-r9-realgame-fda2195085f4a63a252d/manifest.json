@@ -874,19 +874,6 @@
       ]
     },
     {
-      "path": "report.md",
-      "bytes": 3582,
-      "sha256": "de716408264fc9e6958b379c8b877657babc5bff50e92b9c0a37ba4e497690da",
-      "gzip": false,
-      "stored": [
-        {
-          "path": "report.md",
-          "bytes": 3582,
-          "sha256": "de716408264fc9e6958b379c8b877657babc5bff50e92b9c0a37ba4e497690da"
-        }
-      ]
-    },
-    {
       "path": "visual/Av/landing-1.png",
       "bytes": 3570590,
       "sha256": "316da8cafa03b013159e552fbfea72382b52457ffc9c6e6255c7c495e1f38f7a",
@@ -1379,6 +1366,345 @@
           "sha256": "f6663f02b383c07c84a12f684d01eeec3c03c62c857075f041f018163c65b6b3"
         }
       ]
+    },
+    {
+      "path": "report.md",
+      "bytes": 3851,
+      "sha256": "c12b805d7357a7af94a5a28fcc74f9ef010a66bd79a2f4ec655871aa4e895514",
+      "gzip": false,
+      "stored": [
+        {
+          "path": "report.md",
+          "bytes": 3851,
+          "sha256": "c12b805d7357a7af94a5a28fcc74f9ef010a66bd79a2f4ec655871aa4e895514"
+        }
+      ]
+    },
+    {
+      "path": "review.md",
+      "bytes": 3396,
+      "sha256": "0f3352c23f0e0525403c9f0f90d19161fab059f905bbaab97733678255d0a187",
+      "gzip": false,
+      "stored": [
+        {
+          "path": "review.md",
+          "bytes": 3396,
+          "sha256": "0f3352c23f0e0525403c9f0f90d19161fab059f905bbaab97733678255d0a187"
+        }
+      ]
+    },
+    {
+      "path": "exit-review.json",
+      "bytes": 661,
+      "sha256": "dd2ab4726192f262415587bb2b90342f76ca58ceec3cb4ec1824ca4ff5290cfe",
+      "gzip": false,
+      "stored": [
+        {
+          "path": "exit-review.json",
+          "bytes": 661,
+          "sha256": "dd2ab4726192f262415587bb2b90342f76ca58ceec3cb4ec1824ca4ff5290cfe"
+        }
+      ]
+    },
+    {
+      "path": "supplement/inputs.json",
+      "bytes": 775,
+      "sha256": "f4966108e1da5c70a97bc9a3baf5395c2180b3aa4d2bbb32f4626e521484933c",
+      "gzip": false,
+      "stored": [
+        {
+          "path": "supplement/inputs.json",
+          "bytes": 775,
+          "sha256": "f4966108e1da5c70a97bc9a3baf5395c2180b3aa4d2bbb32f4626e521484933c"
+        }
+      ]
+    },
+    {
+      "path": "supplement/prepare-receipt.json",
+      "bytes": 381,
+      "sha256": "30faf0075cbd1e0c1f417b0764534ed2a6043a3c664ddacd91c301ce98094966",
+      "gzip": false,
+      "stored": [
+        {
+          "path": "supplement/prepare-receipt.json",
+          "bytes": 381,
+          "sha256": "30faf0075cbd1e0c1f417b0764534ed2a6043a3c664ddacd91c301ce98094966"
+        }
+      ]
+    },
+    {
+      "path": "supplement/visual-manifest.json",
+      "bytes": 79652,
+      "sha256": "1e3a11b775ea8d1dd9d4ad7fc7a4c930a2037852ad8de79dd5a3ea7cb635416f",
+      "gzip": false,
+      "stored": [
+        {
+          "path": "supplement/visual-manifest.json",
+          "bytes": 79652,
+          "sha256": "1e3a11b775ea8d1dd9d4ad7fc7a4c930a2037852ad8de79dd5a3ea7cb635416f"
+        }
+      ]
+    },
+    {
+      "path": "supplement/A1-receipt.json",
+      "bytes": 55443,
+      "sha256": "7bedeb6754dc33489c93b69df6891660c61074dc8d14fcdd1d5b3d21c85fd368",
+      "gzip": false,
+      "stored": [
+        {
+          "path": "supplement/A1-receipt.json",
+          "bytes": 55443,
+          "sha256": "7bedeb6754dc33489c93b69df6891660c61074dc8d14fcdd1d5b3d21c85fd368"
+        }
+      ]
+    },
+    {
+      "path": "supplement/A1/settings.json",
+      "bytes": 2332,
+      "sha256": "291fd421f844640e13f090ab53cb1e6c01e029bfb4bbe82925fe9d9b9d766815",
+      "gzip": false,
+      "stored": [
+        {
+          "path": "supplement/A1/settings.json",
+          "bytes": 2332,
+          "sha256": "291fd421f844640e13f090ab53cb1e6c01e029bfb4bbe82925fe9d9b9d766815"
+        }
+      ]
+    },
+    {
+      "path": "supplement/A1/process-exit.json",
+      "bytes": 49,
+      "sha256": "49906b13990e7fae0c22c724a444855961c5a2a836e84e8a0e364e4580214b72",
+      "gzip": false,
+      "stored": [
+        {
+          "path": "supplement/A1/process-exit.json",
+          "bytes": 49,
+          "sha256": "49906b13990e7fae0c22c724a444855961c5a2a836e84e8a0e364e4580214b72"
+        }
+      ]
+    },
+    {
+      "path": "supplement/A1/cleanup-receipt.json",
+      "bytes": 239,
+      "sha256": "7ed4d6d3d8021462a431665ec9bc8471d41e801ffc7d64fcc551549abd2b00ba",
+      "gzip": false,
+      "stored": [
+        {
+          "path": "supplement/A1/cleanup-receipt.json",
+          "bytes": 239,
+          "sha256": "7ed4d6d3d8021462a431665ec9bc8471d41e801ffc7d64fcc551549abd2b00ba"
+        }
+      ]
+    },
+    {
+      "path": "supplement/A1/exit-threads.txt",
+      "bytes": 227480,
+      "sha256": "e08fa9efba4ffc2d36b88f18fa44dd216cb8f21c058c25cdff97f7b7a6bc39fb",
+      "gzip": false,
+      "stored": [
+        {
+          "path": "supplement/A1/exit-threads.txt",
+          "bytes": 227480,
+          "sha256": "e08fa9efba4ffc2d36b88f18fa44dd216cb8f21c058c25cdff97f7b7a6bc39fb"
+        }
+      ]
+    },
+    {
+      "path": "supplement/B1-receipt.json",
+      "bytes": 80407,
+      "sha256": "4952619bc96752b66ef99dab14fd478ab2f5ab9147bd5565f5458c56239e7839",
+      "gzip": false,
+      "stored": [
+        {
+          "path": "supplement/B1-receipt.json",
+          "bytes": 80407,
+          "sha256": "4952619bc96752b66ef99dab14fd478ab2f5ab9147bd5565f5458c56239e7839"
+        }
+      ]
+    },
+    {
+      "path": "supplement/B1/settings.json",
+      "bytes": 2332,
+      "sha256": "a4446ab1d5a28919803d9770a7c0c39eac2f0c942c015d35e95e0f1badaa98f3",
+      "gzip": false,
+      "stored": [
+        {
+          "path": "supplement/B1/settings.json",
+          "bytes": 2332,
+          "sha256": "a4446ab1d5a28919803d9770a7c0c39eac2f0c942c015d35e95e0f1badaa98f3"
+        }
+      ]
+    },
+    {
+      "path": "supplement/B1/process-exit.json",
+      "bytes": 41,
+      "sha256": "ea06a06306c74e35b11bdcc6167858b84918f19a39f7dcbe945db9fe230e2628",
+      "gzip": false,
+      "stored": [
+        {
+          "path": "supplement/B1/process-exit.json",
+          "bytes": 41,
+          "sha256": "ea06a06306c74e35b11bdcc6167858b84918f19a39f7dcbe945db9fe230e2628"
+        }
+      ]
+    },
+    {
+      "path": "supplement/A2-receipt.json",
+      "bytes": 25837,
+      "sha256": "41f6dc3ce451affc498c489b1de781eeb6167d2131054e298a64883aed713bc9",
+      "gzip": false,
+      "stored": [
+        {
+          "path": "supplement/A2-receipt.json",
+          "bytes": 25837,
+          "sha256": "41f6dc3ce451affc498c489b1de781eeb6167d2131054e298a64883aed713bc9"
+        }
+      ]
+    },
+    {
+      "path": "supplement/A2/settings.json",
+      "bytes": 2332,
+      "sha256": "0087a1afa7577e7d65d4d291eeed8f8323ee34cb4e6063d14d4041e6e0275b38",
+      "gzip": false,
+      "stored": [
+        {
+          "path": "supplement/A2/settings.json",
+          "bytes": 2332,
+          "sha256": "0087a1afa7577e7d65d4d291eeed8f8323ee34cb4e6063d14d4041e6e0275b38"
+        }
+      ]
+    },
+    {
+      "path": "supplement/A2/process-exit.json",
+      "bytes": 41,
+      "sha256": "ea06a06306c74e35b11bdcc6167858b84918f19a39f7dcbe945db9fe230e2628",
+      "gzip": false,
+      "stored": [
+        {
+          "path": "supplement/A2/process-exit.json",
+          "bytes": 41,
+          "sha256": "ea06a06306c74e35b11bdcc6167858b84918f19a39f7dcbe945db9fe230e2628"
+        }
+      ]
+    },
+    {
+      "path": "supplement/B2-receipt.json",
+      "bytes": 88574,
+      "sha256": "6388f0d44aa1e4ec92ccf2648626be95ef278f19cde33eafae11fc1ceee775dc",
+      "gzip": false,
+      "stored": [
+        {
+          "path": "supplement/B2-receipt.json",
+          "bytes": 88574,
+          "sha256": "6388f0d44aa1e4ec92ccf2648626be95ef278f19cde33eafae11fc1ceee775dc"
+        }
+      ]
+    },
+    {
+      "path": "supplement/B2/settings.json",
+      "bytes": 2332,
+      "sha256": "097043c2acadedeb28964bbc74e9993a826e0e6930e20781c6a9558401f1436e",
+      "gzip": false,
+      "stored": [
+        {
+          "path": "supplement/B2/settings.json",
+          "bytes": 2332,
+          "sha256": "097043c2acadedeb28964bbc74e9993a826e0e6930e20781c6a9558401f1436e"
+        }
+      ]
+    },
+    {
+      "path": "supplement/B2/process-exit.json",
+      "bytes": 41,
+      "sha256": "ea06a06306c74e35b11bdcc6167858b84918f19a39f7dcbe945db9fe230e2628",
+      "gzip": false,
+      "stored": [
+        {
+          "path": "supplement/B2/process-exit.json",
+          "bytes": 41,
+          "sha256": "ea06a06306c74e35b11bdcc6167858b84918f19a39f7dcbe945db9fe230e2628"
+        }
+      ]
+    },
+    {
+      "path": "supplement/A3-receipt.json",
+      "bytes": 48145,
+      "sha256": "bdaa53c07d42a7686cce9d9a7ee6b2c2c6d5cdd73615cccf807326b4271aa649",
+      "gzip": false,
+      "stored": [
+        {
+          "path": "supplement/A3-receipt.json",
+          "bytes": 48145,
+          "sha256": "bdaa53c07d42a7686cce9d9a7ee6b2c2c6d5cdd73615cccf807326b4271aa649"
+        }
+      ]
+    },
+    {
+      "path": "supplement/A3/settings.json",
+      "bytes": 2332,
+      "sha256": "41262284622ea8d8e6cbf4972877105ab48a40e1121ec7b173fc0d08f09567bb",
+      "gzip": false,
+      "stored": [
+        {
+          "path": "supplement/A3/settings.json",
+          "bytes": 2332,
+          "sha256": "41262284622ea8d8e6cbf4972877105ab48a40e1121ec7b173fc0d08f09567bb"
+        }
+      ]
+    },
+    {
+      "path": "supplement/A3/process-exit.json",
+      "bytes": 41,
+      "sha256": "ea06a06306c74e35b11bdcc6167858b84918f19a39f7dcbe945db9fe230e2628",
+      "gzip": false,
+      "stored": [
+        {
+          "path": "supplement/A3/process-exit.json",
+          "bytes": 41,
+          "sha256": "ea06a06306c74e35b11bdcc6167858b84918f19a39f7dcbe945db9fe230e2628"
+        }
+      ]
+    },
+    {
+      "path": "supplement/B3-receipt.json",
+      "bytes": 25997,
+      "sha256": "7b84a9e144f045ae9b9c7f937e8c3e526b43b77fc630f7df662fa6ad0e46fdd8",
+      "gzip": false,
+      "stored": [
+        {
+          "path": "supplement/B3-receipt.json",
+          "bytes": 25997,
+          "sha256": "7b84a9e144f045ae9b9c7f937e8c3e526b43b77fc630f7df662fa6ad0e46fdd8"
+        }
+      ]
+    },
+    {
+      "path": "supplement/B3/settings.json",
+      "bytes": 2332,
+      "sha256": "0edafbd8cf219bb912521c983e7a47a5f5979b546c748df0c771bde3d0ab90a4",
+      "gzip": false,
+      "stored": [
+        {
+          "path": "supplement/B3/settings.json",
+          "bytes": 2332,
+          "sha256": "0edafbd8cf219bb912521c983e7a47a5f5979b546c748df0c771bde3d0ab90a4"
+        }
+      ]
+    },
+    {
+      "path": "supplement/B3/process-exit.json",
+      "bytes": 41,
+      "sha256": "ea06a06306c74e35b11bdcc6167858b84918f19a39f7dcbe945db9fe230e2628",
+      "gzip": false,
+      "stored": [
+        {
+          "path": "supplement/B3/process-exit.json",
+          "bytes": 41,
+          "sha256": "ea06a06306c74e35b11bdcc6167858b84918f19a39f7dcbe945db9fe230e2628"
+        }
+      ]
     }
-  ]
+  ],
+  "reviewAdded": true
 }

@@ -1,0 +1,9 @@
+{
+  "bench": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203",
+  "ew": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261205-191048-candidate-97c28\\game\\mods\\early-warning-0.1.6.9.jar",
+  "ewSha256": "af7c3f4194c990ff048ed765e36b42fdb659eda88c9a0854b87aade5d93b9af6",
+  "officialDh": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\dh-ab-1205\\DistantHorizons-2.4.5-b-1.20.1-fabric-forge.jar",
+  "officialDhSha256": "e29c5d6a47ce40ec174f96104ac3639605de30e3811b39907de7070feb230cc2",
+  "candidateDh": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\terrain-waits-r9-results\\original-20261205\\candidate\\DistantHorizons-2.4.5-b-1.20.1-fabric-forge.jar",
+  "candidateDhSha256": "9a160b36c5278dfc7f75a24d02de29f850394d94b9098f9e7f4d66b06bffa876"
+}

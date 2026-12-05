@@ -1,0 +1,8 @@
+{
+  "inputSha256": "e29c5d6a47ce40ec174f96104ac3639605de30e3811b39907de7070feb230cc2",
+  "candidateSha256": "9a160b36c5278dfc7f75a24d02de29f850394d94b9098f9e7f4d66b06bffa876",
+  "classSha256": "5913f02272d6a1393edef7df456495360f1647e5a84dd25d17561db4e1b4bc47",
+  "changedEntries": [
+    "com/seibel/distanthorizons/coreapi/DependencyInjection/ApiEventInjector.class"
+  ]
+}
