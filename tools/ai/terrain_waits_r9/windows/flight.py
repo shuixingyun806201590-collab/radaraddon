@@ -190,9 +190,10 @@ def wait_overlaps(events_path, windows_path):
             "longFrames":frames}
 
 
-def verify_flight(run, selected, mode, agent, original_settings):
+def verify_flight(run, selected, mode, agent, original_settings, *, probe_sha=None):
+    probe_sha = probe_sha or R8["probe"]
     settings = json.loads((run / "settings.json").read_text(encoding="utf8"))
-    expected = dict(R8, dhJarSha256=digest(selected), dhFilename=selected.name)
+    expected = dict(R8, probe=probe_sha, dhJarSha256=digest(selected), dhFilename=selected.name)
     verify(all(settings.get(k) == v for k, v in expected.items()), "R8 setting mismatch: " +
            ", ".join(k for k in expected if settings.get(k) != expected[k]))
     actual = flat(tomllib.loads((run / "game/config/DistantHorizons.toml").read_text(encoding="utf-8-sig")))
@@ -205,7 +206,7 @@ def verify_flight(run, selected, mode, agent, original_settings):
     mods = run / "game/mods"
     verify(digest(mods / selected.name) == expected["dhJarSha256"], "Staged DH hash mismatch")
     verify(digest(mods/"early-warning-0.1.6.9.jar") == R8["jarSha256"], "Staged EW mismatch")
-    verify(digest(mods/"hse-bench-probe.jar") == R8["probe"], "Staged route probe mismatch")
+    verify(digest(mods/"hse-bench-probe.jar") == probe_sha, "Staged route probe mismatch")
     peers = {}
     for jar in mods.glob("*.jar"):
         if jar.name == selected.name:
