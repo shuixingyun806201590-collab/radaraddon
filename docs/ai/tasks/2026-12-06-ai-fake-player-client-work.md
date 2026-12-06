@@ -6,7 +6,7 @@
 - 实现：仅精确TAOV AiBoundFakePlayer（且是Forge FakePlayer），首处发送循环半径读取改-1，使半径+1=0、最多旧新中心各一次；后续isChunkInRange使用的原视距不改。保留完整move尾部和VS/C2ME钩子。实体候选只保留假人自身TrackedEntity，使真人观察假人自身的分支不丢，省去其他实体向假客户端的更新。
 - 不动：寿命、归属、每拍位置、玩家登记、加载票状态变化、VS独立forceWatchingShips、野生AI回收。普通玩家、其他FakePlayer和控制学CameraBoundFakePlayer不匹配。
 - 新诊断：/radar_ai fake_work，只读累计命中，不作为FPS收益。
-- 验收待做：实际helper专项、字节码位置契约、编译/注入接线、1/4/8帧率与线程采样。当前用户游戏PID13200运行中，不替换/关闭；资源不足15GB新进程，不并行开MC。
+- 当前结论：源码b04ef09496e3、正式海猴7CFC382C已部署；专项/封存/8架功能与可见性已过，严格FPS前后对照及20km自主对抗仍待验。测试进程正常退出。
 
 - 新专项tools/ai/test_ai_pilot_client_work.py：实际helper21项通过；old-radius和lose-own-tracker两个反例均检出。实际Forge ChunkMap.move字节码验证DistanceManager/PlayerMap更新在首处发送半径读取之前；实际TAOV内层取消发送验证通过。首轮测试方法范围提取误包含后续方法已纠正，无生产代码回退。
 - 本批开始一次reobf/seal构建，尚未部署/实测；不将候选2000→自身1个的离线结果描述为FPS提升。
@@ -22,3 +22,15 @@
 - 第二次隔离启动越过ChunkMap注入，加载世界时发现TrackedEntity字段被整合包访问变换器开放，Mixin禁止非private目标的aliases。不再依赖字段别名，Shadow直接采用正式SRG字段名；清理算法不变，不重跑其2005逻辑检查。候选5771仍未部署。
 
 - CCA1E772候选实际0/1/4/8完整END、正常退出，8架客户端登记、两项裁剪累计15999。但截图看不见机体，不能判显示/FPS通过。日志每架ArenaAI.forceTeleport均destLevel=null；实际基线仍使用旧维度字符串，而d0321ec2c已修此处。仅带入forceTeleportTo→现有VsPhysics.teleportPose，不带入旧分支其余20km或雷达差异。下一轮仅直接8架功能/显示复核；一次暂停菜单污染1架前视采样已标无效。
+
+## 最终验收与交付
+
+- 2026-12-06：最终b04ef09496e3 clean，reobfJar + sealCores通过。仅更改受实机失败影响的目标，不重跑已通过的21/2005逻辑检查。
+- 直接8架功能专项完整END stages=2、客户端8架、正常退出0；截图放大确认前后两排各4架完整显示。两项无效客户端遍历裁剪计数1259→3787。
+- 更正前述“不可见”推测：原尺寸截图中灰色机体被误看成远处地形，放大后可分辨，不应将它写作代码缺陷。传送路径destLevel=null是独立日志实证，旧分支已有修正已移植，最终轮不再出现该错误。
+- 10GB功能测试不等于常用15GB帧率对照；第一轮1架前视有暂停/最小化干扰，不引用其FPS。固定姿态机体验收不等于高速自主作战或20km验收。
+- 证据：[summary](../evidence/ai-pilot-client-work-20261206/summary.json)、[原生记录](../evidence/ai-pilot-client-work-20261206/probe.log)、[八机截图](../evidence/ai-pilot-client-work-20261206/eight-visible.png)。
+- 海猴正式SHA256：7cfc382c24a64ea9c6d6ff9f924541486bbe1e8b0756a684d3cbec9bb6015ef2。部署前确认无游戏进程、正式基线仍1FF0A3A6，旧jar备份并核对；替换后hash一致。备份build/deployment-backups/20261206-ai-fake-player-radar-names。其他包/专用服未同步；玩家存档/配置未动。
+- 六雷达方块/物品/控制台显示名：机载雷达、倒卡雷达、机械扫描雷达、无源相控阵雷达、高性能无源相控阵雷达、有源相控阵雷达。注册ID/参数不变。
+- 手动观察指令：/radar_ai fake_work（累计命中，不是FPS成绩）；/cai spawn default noxes-FOX3 沿用原召唤方式。
+- 后续：在足够内存时，以相同场景/堆大小比较保留传送修复的旧版与优化版，分析客户端帧时间、服务器CPU和渲染。不要用暂停/看不到机体/堆不同的样本比较，也不要重跑已通过专项。
