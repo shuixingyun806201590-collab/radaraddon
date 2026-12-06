@@ -38,3 +38,6 @@
 - 原生VS专项实际通过：16,036断言，14,008,320体素值一致，8生产者同时128列；预留2,097,152字节体素载荷上限，满额回退、不等待，部分失败不发布、预留回收、重复释放无误、后续结果不篡改已发布数组。命令 tools/ai/test_vsahead_preparation.py --game-dir <海猴> --jdk <Java17>。不是实飞FPS证据。
 - 增加仅JFR录制期间分配的 radaraddon.VsAheadTick 事件，20ms阈值，分别记give/ask/sweep、后台/主线程段数、急需地形量；用于下一轮与帧记录/真实VS速度对齐。平时无自动采样。
 - 新60s采样发生在模型展示场景，有菜单操作；不作为低空回归，也不据此声称低空根因。原始文件留本机。
+
+首候选7de0d4bcad9e完整reobf/seal通过3m38s、zipCRC/封存检查过，SHA f625aa35a1f4e4ed3bd8bdd259a4b481ec701bd50a044f548523464a029b6549。未部署：构建后发现正式包已由天气会话更新为eaa915bc4c7e/1FF0A3A6（排除无网络的假玩家天气发包，且已保留Seat2修复）。已合入该提交，需重建整合候选，不重复未变化的体素专项。当前用户使用游戏，只改代码。
+后续同候选jar用 -Dradar.vspeed.noPrepareDense=true/false 单变量A/B，视距13、实际DH64、相同IF配置；记录真实VS速度、Y/已加载列AGL（缺块标unknown）、>50/100ms帧/服务端tick，以及JFR give/ask/sweep、urgent missing。先固定低空路线，再原F15控制学部件低于250m下降/回升；原484ms仍未定位完，实飞和专服待验。
