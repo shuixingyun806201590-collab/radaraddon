@@ -31,11 +31,18 @@ public final class RegionalWeatherServer {
         state.timeline.expire(level.getGameTime());
         return new WeatherSnapshotPacket(level.dimension().location(),level.getGameTime(),com.yourname.radaraddon.weather.RegionalWeatherAccess.enabled(level),state.timeline.snapshot());
     }
+    private static boolean canReceive(ServerPlayer player){
+        if(player==null || player instanceof net.minecraftforge.common.util.FakePlayer || player.connection==null)return false;
+        var connection=player.connection.connection;
+        return connection!=null && connection.channel()!=null && connection.isConnected();
+    }
     private static void send(ServerPlayer player,WeatherSnapshotPacket packet){
+        // Forge isRemotePresent dereferences channel().attr(); fake pilots have no channel.
+        if(!canReceive(player))return;
         if(WeatherNetwork.CHANNEL.isRemotePresent(player.connection.connection))
             WeatherNetwork.CHANNEL.send(PacketDistributor.PLAYER.with(()->player),packet);
     }
-    private static void joined(ServerPlayer player){send(player,snapshot(player.serverLevel(),state(player.serverLevel())));}
+    private static void joined(ServerPlayer player){if(!canReceive(player))return;send(player,snapshot(player.serverLevel(),state(player.serverLevel())));}
     @SubscribeEvent public static void login(PlayerEvent.PlayerLoggedInEvent event){if(event.getEntity() instanceof ServerPlayer p)joined(p);}
     @SubscribeEvent public static void dimension(PlayerEvent.PlayerChangedDimensionEvent event){if(event.getEntity() instanceof ServerPlayer p)joined(p);}
     @SubscribeEvent public static void respawn(PlayerEvent.PlayerRespawnEvent event){if(event.getEntity() instanceof ServerPlayer p)joined(p);}

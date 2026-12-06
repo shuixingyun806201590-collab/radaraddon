@@ -28,3 +28,18 @@
 - 13区块未改；本次实际DH配置为64，原样保留；专服未部署；雨声和雷暴显示仍未修完。
 
 最终正式构建 f88e45f80271，dirty=false，reobf/seal成功2m03s；已核验替换海猴SHA256 F159381589111A18AE7F1F9C519DE9E98D4AB3F14D8FF50D85EBF43B3CBD7417。标准deploy-log写入成功。未启动、同航线改善待验。用户已明确批准上传本轮帧记录/筛选栈/修复说明到既定项目分支，完整JFR不上传。
+
+## 低空后续（源码阶段，2026-12-06）
+用户当前使用游戏，明确要求先改代码，不退出、不另开实机。Owner Codex；新增范围 vs2/VsAhead{BuilderFactory,Prepared,Preparation,Column,World}、VsTerrainAhead。基线7020581b2。
+- 源码确认 dense 碰撞体素在服务器线程逐段写4096次。候选将独立builder组装移至已有地形worker；不移动世界读取/有效性检查/addTerrainUpdates，不改碰撞类型或飞控速度。原始484ms帧仍不能归因给它。
+- 每世界预留128个dense段（体素载荷2MiB），满额立即走原路径，不等待；worker异常释放预留并禁用该世界预组装，原raw结果继续。已真实加载、过期覆盖不足、提交异常均释放预留。
+- 实际2.3 beta10的VSCoreImpl工厂字节码为new zX；zX仅拥有自己的DenseVoxelShapeUpdate，build交付后不再修改。离线必须用实际VS输出逐体素对照，并验证并发与失败释放。
+- 开关 -Dradar.vspeed.noPrepareDense=true 保留完整旧路径，可同jar串行A/B。游戏待空闲后验，未替换运行中的jar。
+- 原生VS专项实际通过：16,036断言，14,008,320体素值一致，8生产者同时128列；预留2,097,152字节体素载荷上限，满额回退、不等待，部分失败不发布、预留回收、重复释放无误、后续结果不篡改已发布数组。命令 tools/ai/test_vsahead_preparation.py --game-dir <海猴> --jdk <Java17>。不是实飞FPS证据。
+- 增加仅JFR录制期间分配的 radaraddon.VsAheadTick 事件，20ms阈值，分别记give/ask/sweep、后台/主线程段数、急需地形量；用于下一轮与帧记录/真实VS速度对齐。平时无自动采样。
+- 新60s采样发生在模型展示场景，有菜单操作；不作为低空回归，也不据此声称低空根因。原始文件留本机。
+
+首候选7de0d4bcad9e完整reobf/seal通过3m38s、zipCRC/封存检查过，SHA f625aa35a1f4e4ed3bd8bdd259a4b481ec701bd50a044f548523464a029b6549。未部署：构建后发现正式包已由天气会话更新为eaa915bc4c7e/1FF0A3A6（排除无网络的假玩家天气发包，且已保留Seat2修复）。已合入该提交，需重建整合候选，不重复未变化的体素专项。当前用户使用游戏，只改代码。
+后续同候选jar用 -Dradar.vspeed.noPrepareDense=true/false 单变量A/B，视距13、实际DH64、相同IF配置；记录真实VS速度、Y/已加载列AGL（缺块标unknown）、>50/100ms帧/服务端tick，以及JFR give/ask/sweep、urgent missing。先固定低空路线，再原F15控制学部件低于250m下降/回升；原484ms仍未定位完，实飞和专服待验。
+
+最终合并候选8df75a83c：dirty=false、完整reobf/seal通过2m01s，SHA256 7fa41aa9643f2f9a0f503c81d9b3cd685935315811a4ab8943a181d989d5c300。离线真实VS体素16,036项与JFR诊断开关专项通过；未重跑未改动的专项。候选本机目录 D:/CodexBuilds/releases/lowflight-assembly-20261206；未部署、未实飞、专服/独立审查未验。已保留eaa915天气崩溃修复。Git HTTPS两次被连接重置，改用GitHub连接器仅发布本轮源码、专项测试和指定任务记录。自动审查拒绝整份交接/经验索引及其他任务记录，已从上传范围剔除；保留本地。远端提交身份会不同，本机候选仍以8df75a83c标识，源码内容一致，不能声称整棵文档树一致。
