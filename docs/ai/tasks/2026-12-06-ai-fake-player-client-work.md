@@ -1,0 +1,12 @@
+# TAOV假玩家客户端工作裁剪
+
+- owner/构建/实机：原AI性能会话；分支perf/ai-fake-player-client-work-20261206；基线9b71c8450，生产包eaa915bc4c7e。用户要求多AI掉帧优化、已过不重跑、不每步打包。
+- 范围：AiPilotClientWork、MixinAiPilotClientTracking、AiPilotCommands的只读fake_work命令、Mixin登记及专项。无存档/协议变化，不改其他会话树。
+- 证据：实际Forge1.20.1 ChunkMap.move先遍历所有TrackedEntity，后完成section/DistanceManager/PlayerMap更新，最后按viewDistance+1枚举区块发送。TAOV0.7.21 MixinChunkMap.doNotSendUpdate已经在内层取消AiBoundFakePlayer发送；外层扫描与对象分配仍发生。
+- 实现：仅精确TAOV AiBoundFakePlayer（且是Forge FakePlayer），首处发送循环半径读取改-1，使半径+1=0、最多旧新中心各一次；后续isChunkInRange使用的原视距不改。保留完整move尾部和VS/C2ME钩子。实体候选只保留假人自身TrackedEntity，使真人观察假人自身的分支不丢，省去其他实体向假客户端的更新。
+- 不动：寿命、归属、每拍位置、玩家登记、加载票状态变化、VS独立forceWatchingShips、野生AI回收。普通玩家、其他FakePlayer和控制学CameraBoundFakePlayer不匹配。
+- 新诊断：/radar_ai fake_work，只读累计命中，不作为FPS收益。
+- 验收待做：实际helper专项、字节码位置契约、编译/注入接线、1/4/8帧率与线程采样。当前用户游戏PID13200运行中，不替换/关闭；资源不足15GB新进程，不并行开MC。
+
+- 新专项tools/ai/test_ai_pilot_client_work.py：实际helper21项通过；old-radius和lose-own-tracker两个反例均检出。实际Forge ChunkMap.move字节码验证DistanceManager/PlayerMap更新在首处发送半径读取之前；实际TAOV内层取消发送验证通过。首轮测试方法范围提取误包含后续方法已纠正，无生产代码回退。
+- 本批开始一次reobf/seal构建，尚未部署/实测；不将候选2000→自身1个的离线结果描述为FPS提升。
