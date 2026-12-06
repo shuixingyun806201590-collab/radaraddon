@@ -19,6 +19,7 @@ public final class TestFlightCommands {
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("radar_fly")
                 .requires(source -> source.hasPermission(2))
+                .then(com.yourname.radaraddon.testflight.craft.CraftCommands.tree())
                 .executes(context -> help(context.getSource()))
                 .then(Commands.literal("on")
                         .executes(context -> enable(context.getSource(), DEFAULT_SPEED))
@@ -83,7 +84,8 @@ public final class TestFlightCommands {
     private static int off(CommandSourceStack source) {
         ServerPlayer player = player(source);
         if (player == null) return 0;
-        boolean stopped = TestFlightSessions.disable(player, "", false);
+        boolean craft = com.yourname.radaraddon.testflight.craft.CraftSessions.stop(player);
+        boolean stopped = TestFlightSessions.disable(player, "", false) || craft;
         source.sendSuccess(() -> Component.literal(stopped
                 ? "测试飞行已解除，飞机恢复正常重力和原有控制。"
                 : "你当前没有启用测试飞行。"), false);
@@ -93,7 +95,8 @@ public final class TestFlightCommands {
     private static int status(CommandSourceStack source) {
         ServerPlayer player = player(source);
         if (player == null) return 0;
-        String status = TestFlightSessions.status(player);
+        String status = com.yourname.radaraddon.testflight.craft.CraftSessions.active(player)
+                ? com.yourname.radaraddon.testflight.craft.CraftSessions.status(player) : TestFlightSessions.status(player);
         source.sendSuccess(() -> Component.literal(status), false);
         return 1;
     }

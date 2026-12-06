@@ -2587,6 +2587,7 @@ public class RadarAddonMod {
          com.yourname.radaraddon.dhground.DhGroundConfig.FILE);
       com.yourname.radaraddon.dhground.DhGroundNetwork.init();
       com.yourname.radaraddon.weather.net.WeatherNetwork.init();
+      com.yourname.radaraddon.testflight.craft.CraftNetwork.init();
       net.minecraftforge.fml.ModLoadingContext.get().registerConfig(net.minecraftforge.fml.config.ModConfig.Type.COMMON,com.yourname.radaraddon.weather.WeatherConfig.SPEC,"radaraddon-weather.toml");
       // LIMB-IK2: the tentacles' motion, ik2 | legacy (config/radaraddon-limb.toml, both sides).
       net.minecraftforge.fml.ModLoadingContext.get().registerConfig(

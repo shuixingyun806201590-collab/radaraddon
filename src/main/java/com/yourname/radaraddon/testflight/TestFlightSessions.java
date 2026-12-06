@@ -30,6 +30,7 @@ public final class TestFlightSessions {
         String invalid = eligibility(player);
         if (invalid != null) return invalid;
         if (!validSpeed(speed)) return "速度必须是 0–1000 m/s 的有限数值。";
+        if (com.yourname.radaraddon.testflight.craft.CraftSessions.active(player)) return "请先用 /radar_fly off 解除控制学模式。";
         useServer(player.getServer());
         Entity seat = player.getVehicle();
         Object associated = VsPhysics.seatedShip(player);

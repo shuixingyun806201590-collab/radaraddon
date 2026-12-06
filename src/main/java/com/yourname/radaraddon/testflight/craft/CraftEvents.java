@@ -1,0 +1,14 @@
+package com.yourname.radaraddon.testflight.craft;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.event.server.ServerStoppingEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+@Mod.EventBusSubscriber(modid="radaraddon")
+public final class CraftEvents {
+    @SubscribeEvent public static void tick(TickEvent.ServerTickEvent e){if(e.phase==TickEvent.Phase.END)CraftSessions.tick(e.getServer());}
+    @SubscribeEvent public static void logout(PlayerEvent.PlayerLoggedOutEvent e){if(e.getEntity() instanceof ServerPlayer p)CraftSessions.stop(p);}
+    @SubscribeEvent public static void dimension(PlayerEvent.PlayerChangedDimensionEvent e){if(e.getEntity() instanceof ServerPlayer p)CraftSessions.stop(p);}
+    @SubscribeEvent public static void stop(ServerStoppingEvent e){CraftSessions.shutdown();}
+}

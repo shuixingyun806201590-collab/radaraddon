@@ -7,6 +7,8 @@
     "plugin": "com.yourname.radaraddon.mixin.RadarMixinPlugin",
     "mixins": [
         "MixinDensityAddScratch",
+        "controlcraft.MixinCraftLuaInput",
+        "controlcraft.MixinCraftLuaBus",
         "MixinEntityChunkFree",
         "MixinRegionalWeather",
         "MixinRegionalWeatherChunk",

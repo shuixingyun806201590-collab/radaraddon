@@ -30,6 +30,9 @@ public class RadarMixinPlugin implements IMixinConfigPlugin {
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
         if (mixinClassName.endsWith(".MixinDensityAddScratch"))
             return Boolean.getBoolean("radar.perf.ap2Reuse");
+        if (mixinClassName.endsWith(".MixinCraftLuaInput") || mixinClassName.endsWith(".MixinCraftLuaBus"))
+            return matchesResource("com/verr1/controlcraft/content/links/integration/LuaBlockEntity.class", "b69fb24df17b1d5580b6f38dfdefdd406f41c8acf5cecfa4050dcfe5f09c50cc") &&
+                    matchesResource("com/verr1/controlcraft/foundation/cimulink/core/components/luacuit/Luacuit.class", "7654e318f474f8f8f90721f759cc7d02f41e92009f0a15ecf7acafa59dc75a13");
         boolean dhHeight = mixinClassName.endsWith(".MixinWorldGenRegionHeightRead")
                 || mixinClassName.endsWith(".MixinDhRegionReadQueries");
         if (dhHeight && !resourcePresent("com/llamalad7/mixinextras/injector/wrapoperation/WrapOperation.class")) return false;
