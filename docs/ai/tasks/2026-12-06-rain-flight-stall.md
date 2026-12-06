@@ -28,3 +28,13 @@
 - 13区块未改；本次实际DH配置为64，原样保留；专服未部署；雨声和雷暴显示仍未修完。
 
 最终正式构建 f88e45f80271，dirty=false，reobf/seal成功2m03s；已核验替换海猴SHA256 F159381589111A18AE7F1F9C519DE9E98D4AB3F14D8FF50D85EBF43B3CBD7417。标准deploy-log写入成功。未启动、同航线改善待验。用户已明确批准上传本轮帧记录/筛选栈/修复说明到既定项目分支，完整JFR不上传。
+
+## 低空后续（源码阶段，2026-12-06）
+用户当前使用游戏，明确要求先改代码，不退出、不另开实机。Owner Codex；新增范围 vs2/VsAhead{BuilderFactory,Prepared,Preparation,Column,World}、VsTerrainAhead。基线7020581b2。
+- 源码确认 dense 碰撞体素在服务器线程逐段写4096次。候选将独立builder组装移至已有地形worker；不移动世界读取/有效性检查/addTerrainUpdates，不改碰撞类型或飞控速度。原始484ms帧仍不能归因给它。
+- 每世界预留128个dense段（体素载荷2MiB），满额立即走原路径，不等待；worker异常释放预留并禁用该世界预组装，原raw结果继续。已真实加载、过期覆盖不足、提交异常均释放预留。
+- 实际2.3 beta10的VSCoreImpl工厂字节码为new zX；zX仅拥有自己的DenseVoxelShapeUpdate，build交付后不再修改。离线必须用实际VS输出逐体素对照，并验证并发与失败释放。
+- 开关 -Dradar.vspeed.noPrepareDense=true 保留完整旧路径，可同jar串行A/B。游戏待空闲后验，未替换运行中的jar。
+- 原生VS专项实际通过：16,036断言，14,008,320体素值一致，8生产者同时128列；预留2,097,152字节体素载荷上限，满额回退、不等待，部分失败不发布、预留回收、重复释放无误、后续结果不篡改已发布数组。命令 tools/ai/test_vsahead_preparation.py --game-dir <海猴> --jdk <Java17>。不是实飞FPS证据。
+- 增加仅JFR录制期间分配的 radaraddon.VsAheadTick 事件，20ms阈值，分别记give/ask/sweep、后台/主线程段数、急需地形量；用于下一轮与帧记录/真实VS速度对齐。平时无自动采样。
+- 新60s采样发生在模型展示场景，有菜单操作；不作为低空回归，也不据此声称低空根因。原始文件留本机。

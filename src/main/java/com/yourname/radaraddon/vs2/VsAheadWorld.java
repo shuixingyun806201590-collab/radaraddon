@@ -10,6 +10,9 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 public final class VsAheadWorld {
 	public final WeakReference<ServerLevel> level;
 	public final VsAheadProxy proxy;
+	public final VsAheadPreparation preparation;
+	public final VsAheadTiming prepareTime=new VsAheadTiming();
+	public long preparedSections, inlineSections;
 	public final Long2ObjectOpenHashMap<VsAheadHeld> held = new Long2ObjectOpenHashMap<>();
 	public final ConcurrentLinkedQueue<VsAheadColumn> ready = new ConcurrentLinkedQueue<>();
 	/** The lanes of this tick, a ship each (kept from tick to tick: no garbage), how long each is, and how low each ship can come. */
@@ -38,5 +41,8 @@ public final class VsAheadWorld {
 	public VsAheadWorld(ServerLevel level) {
 		this.level = new WeakReference<>(level);
 		this.proxy = new VsAheadProxy(level);
+		var core=org.valkyrienskies.mod.common.VSGameUtilsKt.getVsCore();
+		var kinds=core.getBlockTypes();
+		preparation=new VsAheadPreparation(core::newDenseTerrainUpdateBuilder,kinds.getAir(),kinds.getSolid(),kinds.getWater(),kinds.getLava());
 	}
 }
