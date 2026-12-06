@@ -66,7 +66,7 @@ public class CraftFlightProbe {
     if(flight==240){String err=CraftSessions.enable(p,true,100);if(err!=null)throw new IllegalStateException(err);log("MANUAL enabled");photo=3;}
     if(flight==360){String err=CraftSessions.enable(p,false,100);if(err!=null)throw new IllegalStateException(err);log("MOUSE resumed");}
     if(flight==460){photo=4;CraftSessions.stop(p);log("OFF "+CraftSessions.status(p));}
-    if(flight==500){if(VsPhysics.worldPos(ship).y()<300)throw new IllegalStateException("Flight hit terrain");done=true;log("END");}
+    if(flight==500){if(VsPhysics.worldPos(ship).f_82480_<300)throw new IllegalStateException("Flight hit terrain");done=true;log("END");}
    }
    if(age>1400)throw new IllegalStateException("Startup timeout "+lastError);
   }catch(Throwable ex){ex.printStackTrace();log("ERROR "+ex);error=true;done=true;}

@@ -4,7 +4,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
-- F15 双模式飞控 / Codex：feat/f15-control-input-20261206；占用 testflight/craft、新 CC 输入 mixin、独立输入通道；[卡](docs/ai/tasks/2026-12-06-f15-control-input.md)。原蓝图只读，未部署。
+- F15 双模式飞控 / Codex：feat/f15-control-input-20261206；占用 testflight/craft、新 CC 输入 mixin、独立输入通道；[卡](docs/ai/tasks/2026-12-06-f15-control-input.md)。源码2ff685b46；海猴FC737BD2已备份部署，原蓝图真实部件双模式短程实飞通过；专服/长期待验。
 - 普通渲染 / GPT：[R4](docs/ai/tasks/2026-12-03-render-memory-pressure-r4.md) PR25@a78898c9已合；颜色复用实省25,664B/次，像素/并发/恢复及远端复验过；附分配JFR。整包/实机待验，分配来源/177ms待查。
 - 区域天气/R10 / Codex：8ce9a4fd0；结构密度数组复用已封存/6轮实飞，low三对升、中位31.26→37.24；加速B3仍28.82；12-06用户授权海猴已部署81D2F749，PCL开启复用，旧包/启动配置已备份；未启动/专服未同步。[报告](docs/ai/tasks/2026-12-05-ap2-scratch-r10.md)。
 - 区块恢复 / Codex：独占 D:/CodexBuilds/radar-claude-1202；world/FlightChunkRadius、FlightChunkSendingBridge、FlightRadiusState、FlightChunkPlayer。修未来圈队列互等及繁忙服永久不扩圈；44项专项与reobf/seal通过；海猴已备份替换B7FC9A18（5d7116dfcbc9）；[记录](docs/ai/tasks/2026-12-03-player-chunk-recovery-investigation.md)，专服实机待验。

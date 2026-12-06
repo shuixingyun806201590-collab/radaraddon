@@ -13,3 +13,7 @@
 首轮 a67f816 / 82278658：完整 reobf/seal 通过；9 组原始 Lua 满杆对照及限幅/超时共 161697 断言通过。后台原生 VMod 导入、真实座椅乘坐成功；被脚本身份门控拒绝，未飞行。原因是分析副本写入 Windows CRLF 后取了文件 hash；现改用原 NBT 字符串 LF hash 并归一化 CRLF。测试已请求正常退出，exit=0。原始证据 D:/CodexBuilds/radar-bench-1129/weather-1203/runs/20261206-112635-candidate-90520。该轮 session END 是旧探针停止标签，flight=0，不计为验收通过。
 
 第二轮 479000913 / FBF83801：实际发动机驱动达到 222.8m/s，旧物理租约始终 false；手动满杆暴露原作者输入命名与实机俯仰相反，随后带俯冲视线切鼠标导致撞地，不计通过。第三轮同包改为平视鼠标起飞与短脉冲：负作者 pitch 确认机头向上（forward.y 0.0668→0.3000）；鼠标/手动/退出均持续响应，END 后正常保存。自动油门积分超调至约180m/s（目标100），因此改用限速误差比例需求、升油门缓变/收油门更快；同时修正实际抬头符号、模式切换保持油门、闲置零列表分配。第三轮路径 D:/CodexBuilds/radar-bench-1129/weather-1203/runs/20261206-113910-candidate-38391。新版待编译实飞，不覆盖正式包。
+
+交付：源码2ff685b46e78，jar FC737BD2217C3D18129D8F369AB5C53AD5288595AFEE16AD4F0AA30F74A0BEEF，完整reobf/seal/CRC通过。第四轮原蓝图真实部件实飞END，退出0；100m/s目标在t160–240稳定99.082–99.228，手动抬头forward.y从0.0573到0.2055，切模式/转向/退出通过，oldLease始终false。手动加速后收油仍有惯性，不承诺瞬时降速。单人短程已验，专服/长时间飞行及跑道起飞待验。
+[原始实飞](../evidence/f15-control-20261206/04-corrected.txt)。已替换海猴客户端，旧81D2F749备份D:/CodexBuilds/releases/f15-craft-20261206-115035/previous；原蓝图/配置/存档未改。专服未部署，正式游戏未打开。
+使用：坐上此F15座椅，OP执行 /radar_fly craft mouse 100 或 /radar_fly craft manual；右Alt切换，PageUp/PageDown油门或目标速度，下方向键抬头、上方向键低头、左右滚转，/radar_fly off交还原飞控。联网需双端同版。
