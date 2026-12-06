@@ -34,7 +34,9 @@ public abstract class MixinContraptionEyeFluid {
 
     @Unique
     private FluidState radaraddon$loadedEyeFluid(Level level, BlockPos pos) {
-        if ((Object) this instanceof AbstractContraptionEntity && level instanceof ServerLevel server
+        if (((Object) this instanceof AbstractContraptionEntity
+                || this instanceof com.yourname.radaraddon.world.LoadedEyeFluidProbe)
+                && level instanceof ServerLevel server
                 && server.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4) == null) {
             return Fluids.EMPTY.defaultFluidState();
         }

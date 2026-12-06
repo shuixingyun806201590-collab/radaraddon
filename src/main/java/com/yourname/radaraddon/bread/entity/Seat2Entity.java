@@ -32,7 +32,7 @@ import net.minecraft.core.BlockPos;
 import com.yourname.radaraddon.bread.procedures.Seatoff2Procedure;
 import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModEntities;
 
-public class Seat2Entity extends PathfinderMob {
+public class Seat2Entity extends PathfinderMob implements com.yourname.radaraddon.world.LoadedEyeFluidProbe {
 	public Seat2Entity(PlayMessages.SpawnEntity packet, Level world) {
 		this(MianbaosModernwarfareModEntities.SEAT_2.get(), world);
 	}
