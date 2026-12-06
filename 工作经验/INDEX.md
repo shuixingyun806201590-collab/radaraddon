@@ -3,6 +3,7 @@
 [模板](../docs/ai/templates/lesson.md)·[技术卡](tech/INDEX.md)
 
 ## 定位
+- `召唤AI 天气channel空指针 FakePlayer`→[假玩家发包保护](lessons/weather-fake-player-channel.md)
 - `AESA漏点 干扰框冻结 TWS窄窗 ESM续龄 PPI点不中 型号/量程/候选扩展`→[机载观测](lessons/airborne-observation-hud.md)
 - `机载HUD重复读数 REJ丢目标 告警 误归因普通卡顿`→[HUD开销归因](lessons/airborne-hud-cost-attribution.md)
 - `本车在途 回收串弹 同弹观察仍线控`→[来源与视角](lessons/2026-12-02-crew-roster.md)
