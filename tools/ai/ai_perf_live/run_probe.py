@@ -57,7 +57,7 @@ def run(mode='count-baseline',hull_ids='',heap_mib=15360):
   rc=proc.wait()
  print('CLIENT EXIT',rc,flush=True)
  trace=OUT/'probe.log'
- marker='END flight-check' if mode=='flight-check' else 'END stages=8'
+ marker='END flight-check' if mode=='flight-check' else ('END stages=2' if mode=='pilot-functional' else 'END stages=8')
  complete=trace.is_file() and marker in trace.read_text(encoding='utf-8') and 'FAIL ' not in trace.read_text(encoding='utf-8')
  if complete and mode=='flight-check':
   summary=OUT/'flight-summary.json'
@@ -66,6 +66,6 @@ def run(mode='count-baseline',hull_ids='',heap_mib=15360):
  if not complete:raise RuntimeError('Client exited without the complete requested measurement; inspect probe.log')
  raise SystemExit(rc)
 if __name__=='__main__':
- parser=argparse.ArgumentParser();parser.add_argument('--stage',action='store_true');parser.add_argument('--run',action='store_true');parser.add_argument('--mode',choices=['count-baseline','cull-ab','flight-check'],default='count-baseline');parser.add_argument('--hull-ids',default='');parser.add_argument('--heap-mib',type=int,default=15360);a=parser.parse_args()
+ parser=argparse.ArgumentParser();parser.add_argument('--stage',action='store_true');parser.add_argument('--run',action='store_true');parser.add_argument('--mode',choices=['count-baseline','cull-ab','flight-check','pilot-functional'],default='count-baseline');parser.add_argument('--hull-ids',default='');parser.add_argument('--heap-mib',type=int,default=15360);a=parser.parse_args()
  if a.stage:stage()
  if a.run:run(a.mode,a.hull_ids,a.heap_mib)

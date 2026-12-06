@@ -20,3 +20,5 @@
 - 隔离启动候选0768/2EF1378C失败：项目正式包不含refmap，MixinAiPilotClientTracking的Mojmap move目标未解析。改为已核对1.20.1正式SRG m_140184_/f_140126_，require=1继续保留。失败仅隔离实例，正式eaa/1FF0未动。前次dirty=true仅构建时新增测试工具（随后5b9c17909提交），游戏源码无差异；本次干净提交重建。
 
 - 第二次隔离启动越过ChunkMap注入，加载世界时发现TrackedEntity字段被整合包访问变换器开放，Mixin禁止非private目标的aliases。不再依赖字段别名，Shadow直接采用正式SRG字段名；清理算法不变，不重跑其2005逻辑检查。候选5771仍未部署。
+
+- CCA1E772候选实际0/1/4/8完整END、正常退出，8架客户端登记、两项裁剪累计15999。但截图看不见机体，不能判显示/FPS通过。日志每架ArenaAI.forceTeleport均destLevel=null；实际基线仍使用旧维度字符串，而d0321ec2c已修此处。仅带入forceTeleportTo→现有VsPhysics.teleportPose，不带入旧分支其余20km或雷达差异。下一轮仅直接8架功能/显示复核；一次暂停菜单污染1架前视采样已标无效。

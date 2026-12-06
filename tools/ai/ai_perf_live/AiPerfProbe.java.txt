@@ -21,8 +21,9 @@ import jdk.jfr.Configuration;
 @Mod("aiperfprobe")
 public class AiPerfProbe {
     static final Path OUT=Path.of(System.getProperty("aiperf.output"));
+    static final boolean FUNCTIONAL="pilot-functional".equals(System.getProperty("aiperf.mode"));
     static final boolean CULL_AB="cull-ab".equals(System.getProperty("aiperf.mode"));
-    static final int[] COUNTS=CULL_AB?new int[]{8,8,8,8}:new int[]{0,1,4,8};
+    static final int[] COUNTS=FUNCTIONAL?new int[]{8}:CULL_AB?new int[]{8,8,8,8}:new int[]{0,1,4,8};
     static volatile int modeRequest=-1;
     static int modeApplied=-1;
     static Method considered,rejected;
@@ -65,12 +66,13 @@ public class AiPerfProbe {
                 log("SETUP blueprint=default-noxes-FOX3 poses=held naturalTAOV=false mode="+(CULL_AB?"cull-ab-eight-held":"count-baseline"));
                 return;
             }
-            if(now-worldAt<90_000_000_000L)return;
+            if(now-worldAt<(FUNCTIONAL?30_000_000_000L:90_000_000_000L))return;
             if(index>=COUNTS.length*2){finished=true;return;}
             if(pendingId>0){
                 Object ship=VsPhysics.shipById(level,pendingId);
                 if(ship==null){if(now-pendingAt>10_000_000_000L)throw new IllegalStateException("spawn hull not queryable within ten seconds id="+pendingId);return;}
                 VsPhysics.setStatic(ship,true);long[] copy=Arrays.copyOf(ids,ids.length+1);copy[ids.length]=pendingId;ids=copy;
+                log("SERVER_POSE id="+pendingId+" pos="+VsPhysics.worldPos(ship)+" bounds="+VsPhysics.worldBounds(ship));
                 log("SPAWN id="+pendingId+" count="+ids.length+" milliseconds="+pendingMillis+" readyWaitMs="+(now-pendingAt)/1e6);
                 pendingId=0;stageAt=0;return;
             }
@@ -89,13 +91,13 @@ public class AiPerfProbe {
                 try { log("FAKE_WORK "+Class.forName("com.yourname.radaraddon.ai.AiPilotClientWork").getMethod("counters").invoke(null)); } catch (ClassNotFoundException baseline) { log("FAKE_WORK unavailable-baseline"); }
                 log("SETTLE count="+wanted+" view="+(index%2==0?"front":"back"));return;
             }
-            if(now-stageAt<20_000_000_000L)return;
+            if(now-stageAt<(FUNCTIONAL?10_000_000_000L:20_000_000_000L))return;
             if(stage!=index){stage=index;request=index;return;}
             if(request==-2){
                 if(acknowledged==-2){index++;stageAt=0;stage=-1;request=-1;acknowledged=-1;}
                 return;
             }
-            if(acknowledged!=index||now-sampleAt<22_000_000_000L)return;
+            if(acknowledged!=index||now-sampleAt<(FUNCTIONAL?8_000_000_000L:22_000_000_000L))return;
             request=-2;
         }catch(Throwable t){fail(t);}
     }
@@ -105,7 +107,7 @@ public class AiPerfProbe {
         try{
             if(finished||failed){
                 if(recording!=null){recording.stop();recording.dump(OUT.resolve("client.jfr"));recording.close();recording=null;}
-                log(failed?"EXIT_FAILED":"END stages=8 mode="+(CULL_AB?"cull-ab-eight-held":"count-baseline")+" held-pose-only");mc.m_91395_();return;
+                log(failed?"EXIT_FAILED":"END stages="+(COUNTS.length*2)+" mode="+(CULL_AB?"cull-ab-eight-held":"count-baseline")+" held-pose-only");mc.m_91395_();return;
             }
             if(CULL_AB&&modeRequest>=0&&modeApplied!=modeRequest){
                 ClassLoader cl=net.minecraftforge.fml.ModList.get().getModContainerById("radaraddon").orElseThrow().getMod().getClass().getClassLoader();
@@ -120,6 +122,7 @@ public class AiPerfProbe {
             if(request>=0&&acknowledged!=request){
                 int loaded=0;for(long id:ids){Object ship=VsPhysics.shipById(mc.f_91073_,id);if(ship!=null)loaded++;}
                 if(loaded!=ids.length)return;
+                for(long id:ids){Object hull=VsPhysics.shipById(mc.f_91073_,id);log("CLIENT_POSE id="+id+" pos="+VsPhysics.worldPos(hull)+" bounds="+VsPhysics.worldBounds(hull));}
                 current="n"+(CULL_AB?request/2:COUNTS[request/2])+"-"+(request%2==0?"front":"back");
                 if(startTrace==null){
                     ClassLoader cl=net.minecraftforge.fml.ModList.get().getModContainerById("radaraddon").orElseThrow().getMod().getClass().getClassLoader();
