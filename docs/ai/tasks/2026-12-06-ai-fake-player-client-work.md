@@ -18,3 +18,5 @@
 - 最终候选首次编译发现私有内部类 updatePlayer 无注解处理器映射，未部署失败产物。改用已核对实际 SRG 的双方法名与私有字段别名，保持原版 seenBy.remove + ServerEntity.removePairing 清理路径。仅重跑受改动影响的观察关系专项：2005 项及泄漏反例通过。
 
 - 隔离启动候选0768/2EF1378C失败：项目正式包不含refmap，MixinAiPilotClientTracking的Mojmap move目标未解析。改为已核对1.20.1正式SRG m_140184_/f_140126_，require=1继续保留。失败仅隔离实例，正式eaa/1FF0未动。前次dirty=true仅构建时新增测试工具（随后5b9c17909提交），游戏源码无差异；本次干净提交重建。
+
+- 第二次隔离启动越过ChunkMap注入，加载世界时发现TrackedEntity字段被整合包访问变换器开放，Mixin禁止非private目标的aliases。不再依赖字段别名，Shadow直接采用正式SRG字段名；清理算法不变，不重跑其2005逻辑检查。候选5771仍未部署。
