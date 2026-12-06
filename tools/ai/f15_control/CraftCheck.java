@@ -24,7 +24,7 @@ public class CraftCheck {
    for(int i=0;i<devices.length;i++){
     LuaValue expected=g.get("outs").get(devices[i]+":"+ports[i]);
     if(expected.isnil())throw new AssertionError("Lua output missing "+devices[i]+":"+ports[i]);
-    eq(CraftMix.output(f,devices[i],ports[i],123),expected.todouble(),pitch+"/"+roll+" "+devices[i]+":"+ports[i]);
+    eq(CraftMix.output(f,devices[i],ports[i],123),expected.todouble() * (ports[i].equals("angle") || ports[i].equals("vertical") ? .5 : 1),pitch+"/"+roll+" "+devices[i]+":"+ports[i]);
    }
   }
   CraftFrame expired=new CraftFrame(System.nanoTime()-1000000000L,false,1,1,1,0,0,1);
@@ -36,9 +36,9 @@ public class CraftCheck {
   for(int p=-100;p<=100;p++)for(int q=-100;q<=100;q++){
    CraftFrame f=new CraftFrame(System.nanoTime()+10000000000L,true,.5,p/100.,q/100.,0,0,1);
    for(String dev:new String[]{"left","right","left_b","right_b"}){
-    double angle=CraftMix.output(f,dev,"angle",0);checks++;if(Math.abs(angle)>15)throw new AssertionError("surface limit");
+    double angle=CraftMix.output(f,dev,"angle",0);checks++;if(Math.abs(angle)>7.5)throw new AssertionError("surface limit");
    }
   }
-  System.out.println("PASS "+checks+" assertions; 9 actual author-Lua full-stick combinations, expiry and bounded axes. Not a VS flight test.");
+  System.out.println("PASS "+checks+" assertions; 9 actual author-Lua full-stick combinations at half manual authority, expiry and bounded axes. Not a VS flight test.");
  }
 }
