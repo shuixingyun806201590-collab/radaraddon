@@ -41,3 +41,5 @@
 
 首候选7de0d4bcad9e完整reobf/seal通过3m38s、zipCRC/封存检查过，SHA f625aa35a1f4e4ed3bd8bdd259a4b481ec701bd50a044f548523464a029b6549。未部署：构建后发现正式包已由天气会话更新为eaa915bc4c7e/1FF0A3A6（排除无网络的假玩家天气发包，且已保留Seat2修复）。已合入该提交，需重建整合候选，不重复未变化的体素专项。当前用户使用游戏，只改代码。
 后续同候选jar用 -Dradar.vspeed.noPrepareDense=true/false 单变量A/B，视距13、实际DH64、相同IF配置；记录真实VS速度、Y/已加载列AGL（缺块标unknown）、>50/100ms帧/服务端tick，以及JFR give/ask/sweep、urgent missing。先固定低空路线，再原F15控制学部件低于250m下降/回升；原484ms仍未定位完，实飞和专服待验。
+
+最终合并候选8df75a83c：dirty=false、完整reobf/seal通过2m01s，SHA256 7fa41aa9643f2f9a0f503c81d9b3cd685935315811a4ab8943a181d989d5c300。离线真实VS体素16,036项与JFR诊断开关专项通过；未重跑未改动的专项。候选本机目录 D:/CodexBuilds/releases/lowflight-assembly-20261206；未部署、未实飞、专服/独立审查未验。已保留eaa915天气崩溃修复。Git HTTPS两次被连接重置，改用GitHub连接器发布同一源码树；若提交元数据不同，以本机候选内8df75a83c和源码树校验对应，不伪造提交身份。
