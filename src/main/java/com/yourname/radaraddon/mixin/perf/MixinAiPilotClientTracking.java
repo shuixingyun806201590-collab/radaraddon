@@ -17,12 +17,12 @@ import org.spongepowered.asm.mixin.injection.At;
  */
 @Mixin(ChunkMap.class)
 public abstract class MixinAiPilotClientTracking {
-    @ModifyExpressionValue(method = "move(Lnet/minecraft/server/level/ServerPlayer;)V",
-        at = @At(value = "FIELD", target = "Lnet/minecraft/server/level/ChunkMap;viewDistance:I", ordinal = 0), require = 1)
+    @ModifyExpressionValue(method = "m_140184_(Lnet/minecraft/server/level/ServerPlayer;)V", remap = false,
+        at = @At(value = "FIELD", target = "Lnet/minecraft/server/level/ChunkMap;f_140126_:I", ordinal = 0, remap = false), require = 1)
     private int radar$pilotSendRadius(int radius, ServerPlayer player) {
         return AiPilotClientWork.sendLoopRadius(radius, player);
     }
-    @WrapOperation(method = "move(Lnet/minecraft/server/level/ServerPlayer;)V",
+    @WrapOperation(method = "m_140184_(Lnet/minecraft/server/level/ServerPlayer;)V", remap = false,
         at = @At(value = "INVOKE", target = "Lit/unimi/dsi/fastutil/ints/Int2ObjectMap;values()Lit/unimi/dsi/fastutil/objects/ObjectCollection;", remap = false), require = 1)
     private ObjectCollection<?> radar$pilotObserverCandidates(Int2ObjectMap<?> trackers,
             Operation<ObjectCollection<?>> original, ServerPlayer player) {
