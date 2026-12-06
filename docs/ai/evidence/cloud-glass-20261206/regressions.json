@@ -1,0 +1,256 @@
+{
+  "pixel_probe_sha256": "0bc99079d4724997e37c5fe037170490cb3d4834332a225c09c4491945f6f34d",
+  "storm_footprint": {
+    "renderer": "llvmpipe (LLVM 19.1.7, 256 bits)",
+    "grid": [
+      192,
+      192
+    ],
+    "baseline_grid_spacing": 128.0,
+    "candidate_grid_spacing": 512.0,
+    "weather_noise_sha256": "c5717ef0cba3f171348d3a79659a610ebfd9013163f30815718203434579b32f",
+    "shape_sha256": "af5cd13bf0408f6b8e69f2d849fd9c17ce9ca5be508e2af8c7b2f9de62cfb803",
+    "volume_sha256": [
+      "77a40c6164be67ce63b7e249c671d595ca012bb39e42cb4215709cc2b937d7f8",
+      "ff2a4e948245e41e82a73df17ba378b87c7dc3a2f07ab100a46830b6ba64d299"
+    ],
+    "checks": [
+      {
+        "name": "outside_storm_vertical_band_y110",
+        "passed": true
+      },
+      {
+        "name": "horizontal_density_and_area_y425",
+        "passed": true,
+        "baseline_occupied": 1442,
+        "candidate_occupied": 1442,
+        "baseline_square_blocks": 23625728.0,
+        "candidate_square_blocks": 378011648.0,
+        "sampled_area_ratio": 16.0,
+        "mismatched_cells": 0,
+        "maximum_density_error": 9.834766387939453e-07
+      },
+      {
+        "name": "horizontal_density_and_area_y850",
+        "passed": true,
+        "baseline_occupied": 6570,
+        "candidate_occupied": 6570,
+        "baseline_square_blocks": 107642880.0,
+        "candidate_square_blocks": 1722286080.0,
+        "sampled_area_ratio": 16.0,
+        "mismatched_cells": 0,
+        "maximum_density_error": 1.0989606380462646e-06
+      },
+      {
+        "name": "regional_storm_dilation",
+        "passed": true,
+        "storm_pixels": 12862,
+        "pixels": 36864,
+        "maximum_strength_error": 0.0
+      },
+      {
+        "name": "storm_base_variation_dilation",
+        "passed": true,
+        "maximum_variation_error": 0.0
+      },
+      {
+        "name": "horizontal_density_and_area_y1500",
+        "passed": true,
+        "baseline_occupied": 6414,
+        "candidate_occupied": 6414,
+        "baseline_square_blocks": 105086976.0,
+        "candidate_square_blocks": 1681391616.0,
+        "sampled_area_ratio": 16.0,
+        "mismatched_cells": 0,
+        "maximum_density_error": 1.087784767150879e-06
+      },
+      {
+        "name": "horizontal_density_and_area_y2050",
+        "passed": true,
+        "baseline_occupied": 6604,
+        "candidate_occupied": 6604,
+        "baseline_square_blocks": 108199936.0,
+        "candidate_square_blocks": 1731198976.0,
+        "sampled_area_ratio": 16.0,
+        "mismatched_cells": 0,
+        "maximum_density_error": 1.0728836059570312e-06
+      },
+      {
+        "name": "horizontal_density_and_area_y2500",
+        "passed": true,
+        "baseline_occupied": 8664,
+        "candidate_occupied": 8664,
+        "baseline_square_blocks": 141950976.0,
+        "candidate_square_blocks": 2271215616.0,
+        "sampled_area_ratio": 16.0,
+        "mismatched_cells": 0,
+        "maximum_density_error": 8.344650268554688e-07
+      },
+      {
+        "name": "horizontal_density_and_area_y2815",
+        "passed": true,
+        "baseline_occupied": 8415,
+        "candidate_occupied": 8415,
+        "baseline_square_blocks": 137871360.0,
+        "candidate_square_blocks": 2205941760.0,
+        "sampled_area_ratio": 16.0,
+        "mismatched_cells": 0,
+        "maximum_density_error": 0.0
+      },
+      {
+        "name": "outside_storm_vertical_band_y3350",
+        "passed": true
+      },
+      {
+        "name": "ordinary_density_same_coordinates_y80",
+        "passed": true,
+        "calm_pixels": 17112,
+        "occupied": 8121,
+        "maximum_density_error": 0.0
+      },
+      {
+        "name": "ordinary_density_same_coordinates_y500",
+        "passed": true,
+        "calm_pixels": 17112,
+        "occupied": 9654,
+        "maximum_density_error": 8.530914783477783e-07
+      },
+      {
+        "name": "ordinary_density_same_coordinates_y850",
+        "passed": true,
+        "calm_pixels": 17112,
+        "occupied": 5277,
+        "maximum_density_error": 7.301568984985352e-07
+      },
+      {
+        "name": "ordinary_density_same_coordinates_y3120",
+        "passed": true,
+        "calm_pixels": 17112,
+        "occupied": 5989,
+        "maximum_density_error": 0.0
+      }
+    ],
+    "passed": true
+  },
+  "motion": {
+    "checks": 24311,
+    "failed_checks": 0,
+    "groups": {
+      "exact_absolute_rational_reference": 4492,
+      "periodicity_and_boundary_continuity": 242,
+      "accurate_tick_delta_and_long_limits": 28,
+      "subframe_motion_matches_real_clock": 6820,
+      "original_formula_counterexamples": 9,
+      "invalid_input_contract": 14,
+      "actual_renderer_uniform_uploads": 6622,
+      "actual_renderer_recovery_routing": 5365,
+      "actual_renderer_cut_boundaries_and_commit": 546,
+      "actual_renderer_precipitation_history": 169,
+      "renderer_routing_text_checks": 4
+    },
+    "source_sha256": {
+      "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudMotion.java": "571243fb9742037c75f2e14b7d296028df47149b007eadffe482bb9a1d9da1b3",
+      "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CumulusRenderer.java": "5c09af47bf7c390ea536239f44666a1b1ba17a55959f272d328d6329c2b6bf4e",
+      "src/main/java/com/yourname/radaraddon/weather/RegionalWeatherField.java": "c62ddea99a0acf740f0e3f762ea001983171ceccb78ff11631c7aa3bf29a0394",
+      "src/main/java/com/yourname/radaraddon/weather/WeatherMotion.java": "30ff8620a121a62fc18aa65aa4f43afa143b396d00cf9e653dba68931df5f3c9",
+      "src/main/java/com/yourname/radaraddon/weather/WeatherNoise.java": "899c21285d968075339aeefdd01f670d5a7f755aeb1b9804e2f60ded661cafb4",
+      "src/main/java/com/yourname/radaraddon/weather/WeatherSample.java": "6cee3463b3cfeb33eb74454f14a44d2d691e45a0b74e21ce201fc68bb5e8870c"
+    }
+  },
+  "prefix": {
+    "checks": 50,
+    "failed": 0,
+    "renderer": "llvmpipe (LLVM 19.1.7, 256 bits)",
+    "results": {
+      "clear": {
+        "last_transmittance": 1.0
+      },
+      "uniform": {
+        "last_transmittance": 0.0169830322265625
+      },
+      "uniform32": {
+        "last_transmittance": 0.98828125
+      },
+      "uniform256": {
+        "last_transmittance": 0.91162109375
+      },
+      "uniform4000": {
+        "last_transmittance": 0.23681640625
+      },
+      "slab_max_error": 0.0016347496386954763,
+      "slab": {
+        "last_transmittance": 0.697265625
+      },
+      "far": {
+        "last_transmittance": 0.030426025390625
+      }
+    },
+    "front_inside_behind": [
+      [
+        1.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      [
+        0.8689746856689453,
+        0.08168251067399979,
+        0.13066759705543518,
+        1.0
+      ],
+      [
+        0.757781982421875,
+        0.1512451171875,
+        0.2420654296875,
+        1.0
+      ]
+    ],
+    "scope": "production compute/consumer GLSL with analytical medium fixtures; real volume programs compile; not Minecraft visuals or performance"
+  },
+  "dh_api": [
+    "legacy: 99 production depth/geometry checks passed",
+    "modern: 101 production depth/geometry checks passed"
+  ],
+  "history_contract_scenes": [
+    "static_edge_valid_history",
+    "static_edge_history_always_invalid",
+    "static_edge_history_invalid_every_four",
+    "continuous_edge_quarter_pixel",
+    "continuous_edge_half_pixel",
+    "history_age_four_hard_cut",
+    "linear_colour_nearest_validity_boundary"
+  ],
+  "history_gate": {
+    "kind": "named_repair_contracts_and_finite_outputs_only_not_visual_acceptance",
+    "expected_original_guard_failures": false,
+    "guard_result": true,
+    "finite": true
+  },
+  "isolated_java_event_replay": {
+    "old": [
+      "AFTER_WEATHER capture",
+      "AFTER_LEVEL cloud"
+    ],
+    "new": [
+      "AFTER_BLOCK_ENTITIES capture",
+      "AFTER_BLOCK_ENTITIES cloud",
+      "AFTER_BLOCK_ENTITIES backdrop",
+      "AFTER_WEATHER effectDepth",
+      "AFTER_LEVEL effects",
+      "AFTER_LEVEL particles",
+      "AFTER_LEVEL sprites",
+      "AFTER_BLOCK_ENTITIES capture",
+      "AFTER_BLOCK_ENTITIES cloud",
+      "AFTER_BLOCK_ENTITIES backdrop",
+      "AFTER_LEVEL particles",
+      "AFTER_LEVEL sprites"
+    ],
+    "old_failed_scenes": [
+      "blue stained glass",
+      "clear pane writing depth",
+      "glass without depth writes",
+      "two coloured panes"
+    ],
+    "new_failed_scenes": []
+  }
+}

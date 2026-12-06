@@ -11,6 +11,7 @@ import com.yourname.radaraddon.dhground.DhGroundConfig;
 import com.yourname.radaraddon.dhground.DhGroundNetwork;
 import com.yourname.radaraddon.dhground.DhGroundRings;
 import com.yourname.radaraddon.dhground.DhGroundTile;
+import com.yourname.radaraddon.dhground.client.cloud.CumulusRenderer;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -765,6 +766,7 @@ public final class DhGroundMesh {
 		if (e.getStage() == RenderLevelStageEvent.Stage.AFTER_SKY) {
 			frames++;
 			FarFxDepth.beginFrame();
+			cloudWaterFrame = false;
 			compFrame = false;
 			dhFrame = false;
 			dhReady = false;
@@ -1259,7 +1261,7 @@ public final class DhGroundMesh {
 	}
 
 	/** Unified composite: this frame goes the two-pass way; what AFTER_SKY worked out for the passes. */
-	private static boolean compFrame, compArt;
+	private static boolean compFrame, compArt, cloudWaterFrame;
 	private static final Matrix4f COMP_VIEW = new Matrix4f(), COMP_PROJ = new Matrix4f();
 	private static final float[] COMP_FOG = new float[4];
 	private static Vec3 compCam;
@@ -1295,7 +1297,10 @@ public final class DhGroundMesh {
 			return;
 		}
 		// (W ends the frame's composite: nothing of it carried into stages dispatched before the next AFTER_SKY)
-		if (water) compFrame = false;
+		if (water) {
+			compFrame = false;
+			FarFxDepth.endCloudGround();
+		}
 		ShaderInstance shader = DhGroundMeshShader.get();
 		if (shader == null || compCam == null) {
 			DhGroundComposite.failed(water ? "water pass (no shader)" : "ground pass (no shader)");
@@ -1303,6 +1308,7 @@ public final class DhGroundMesh {
 		}
 		long t0 = System.nanoTime();
 		int pass = water ? DhGroundComposite.PASS_W : DhGroundComposite.PASS_G;
+		boolean previousStencilTest = GL11.glIsEnabled(GL11.GL_STENCIL_TEST);
 		Minecraft mc = Minecraft.getInstance();
 		// (the scene's depth: the main target's; with Fabulous at W the translucent target's, which has vanilla's water in it)
 		int sceneDepth = mc.getMainRenderTarget().getDepthTextureId();
@@ -1322,6 +1328,12 @@ public final class DhGroundMesh {
 		try {
 			DhGroundComposite.gpuBegin(pass);
 			DhGroundComposite.bind(!water);
+			// This FBO now carries W's private stencil. External stencil state belongs to its original target.
+			if (previousStencilTest) GL11.glDisable(GL11.GL_STENCIL_TEST);
+			if (!water && CumulusRenderer.active()) {
+				FarWaterCloudCoverage.prepare(DhGroundComposite.width(), DhGroundComposite.height(), DhGroundComposite.terrainDepth());
+				cloudWaterFrame = true;
+			}
 			// (water owner mask, debug: W's code from the main depth now against G's kept one, before W's prime)
 			if (water) DhGroundComposite.ownerPass(1, sceneDepth, m32 / (m22 - 1f), m32 / (m22 + 1f), dh ? DhGroundMeshDh.depthTex : 0, DhGroundMeshDh.near, DhGroundMeshDh.far);
 			// (loaded yield: at G only; W keeps G's depth, so the mesh's water gives way there too, vanilla's own water being there)
@@ -1346,15 +1358,27 @@ public final class DhGroundMesh {
 			RenderSystem.depthMask(true);
 			shader.safeGetUniform("FarPass").set(water ? 2f : 1f);
 			shader.safeGetUniform("FarDh").set(0f, 0f, 0f, 0f);
-			drawTiers(shader, COMP_VIEW, COMP_PROJ, compCam, false, water);
+			if (water && cloudWaterFrame) FarWaterCloudCoverage.begin();
+			int drawnParts = drawTiers(shader, COMP_VIEW, COMP_PROJ, compCam, false, water);
+			boolean repairWater = water && cloudWaterFrame && drawnParts > 0;
+			if (water && cloudWaterFrame) FarWaterCloudCoverage.restrictToWater();
 			VertexBuffer.unbind();
 			shader.safeGetUniform("FarPass").set(0f);
-			if (water && compArt) {
-				// (the band over the mesh's far edge and the far clouds: our depth has the scene's in it now, so a nearer hill of
-				// vanilla's or DH's stands in front of them as one of ours does)
+			// G draws the horizon underneath the early clouds. W erased that horizon only on
+			// actual water writes, so stencil confines the second haze draw and cloud repair there.
+			boolean drawHaze = water ? !cloudWaterFrame || repairWater : cloudWaterFrame;
+			if (compArt && drawHaze) {
 				DhGroundMeshSky.hazeBand(COMP_VIEW, COMP_PROJ, compDip, BAND, BAND_BASE, sunSideX, compReach * 0.5, DhGroundConfig.meshSky() && mc.level != null && mc.level.dimension() == net.minecraft.world.level.Level.OVERWORLD ? 1f - compHighSky : 1f);
-				if ((DhGroundConfig.meshClouds() && !com.yourname.radaraddon.dhground.client.cloud.CumulusRenderer.active())) DhGroundMeshClouds.draw(COMP_VIEW, COMP_PROJ, compCam.x, compCam.y, compCam.z, DhGroundConfig.meshCloudY(), compCurve, compReach, COMP_FOG, HAZE, compHazeL, compTime, compRain);
 			}
+			if (water && compArt && DhGroundConfig.meshClouds() && !CumulusRenderer.active()) {
+				if (cloudWaterFrame) FarWaterCloudCoverage.restore();
+				DhGroundMeshClouds.draw(COMP_VIEW, COMP_PROJ, compCam.x, compCam.y, compCam.z, DhGroundConfig.meshCloudY(), compCurve, compReach, COMP_FOG, HAZE, compHazeL, compTime, compRain);
+			}
+			if (repairWater && CumulusRenderer.active()) {
+				int coverage = FarWaterCloudCoverage.finishMask();
+				CumulusRenderer.repairFarWater(e, coverage, DhGroundComposite.terrainDepth());
+			}
+			if (water && cloudWaterFrame) FarWaterCloudCoverage.restore();
 			if (water) DhGroundComposite.ownerOverlay();
 			DhGroundComposite.gpuEnd(pass);
 			ok = true;
@@ -1362,6 +1386,8 @@ public final class DhGroundMesh {
 			RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH composite: {} pass threw {}", water ? "water" : "ground", ex.toString());
 		} finally {
 			try {
+				if (water && cloudWaterFrame) FarWaterCloudCoverage.restore();
+				if (previousStencilTest) GL11.glEnable(GL11.GL_STENCIL_TEST);
 				try { shader.safeGetUniform("FarPass").set(0f); }
 				finally { VertexBuffer.unbind(); }
 			} finally {
@@ -1379,6 +1405,7 @@ public final class DhGroundMesh {
 				}
 			}
 		}
+		if (ok && !water && cloudWaterFrame) FarFxDepth.publishCloudGround(DhGroundComposite.terrainDepth(), compNear, compFar);
 		if (ok && water) FarFxDepth.publish(DhGroundComposite.terrainDepth(), compNear, compFar);
 		if (!ok) {
 			compFrame = false;
@@ -2617,4 +2644,3 @@ public final class DhGroundMesh {
 		return colourer;
 	}
 }
-

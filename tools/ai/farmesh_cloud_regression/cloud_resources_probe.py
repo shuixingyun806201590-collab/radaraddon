@@ -42,6 +42,7 @@ public final class GL33C {
     public static final Map<Integer,int[]> images=new HashMap<>(),drawBuffers=new HashMap<>();
     public static final Map<Integer,Map<Integer,Integer>> parameters=new HashMap<>(),attachments=new HashMap<>();
     public static final int[] texture2=new int[16],texture3=new int[16],samplers=new int[16],viewport=new int[4];
+    public static final int[][] masks=new int[8][4];
     public static final Map<Integer,Integer> values=new HashMap<>();
     public static final Set<Integer> enabled=new HashSet<>();
     public static int active,read,draw,program,vao,unpackBuffer,next=100,checks,uploads,failCheck,failUpload;
@@ -51,6 +52,7 @@ public final class GL33C {
     public static void reset(){
         textures.clear();fbos.clear();vaos.clear();images.clear();drawBuffers.clear();parameters.clear();attachments.clear();
         values.clear();enabled.clear();Arrays.fill(texture2,0);Arrays.fill(texture3,0);Arrays.fill(samplers,0);Arrays.fill(viewport,0);
+        for(int[] mask:masks)Arrays.fill(mask,1);
         active=read=draw=program=vao=unpackBuffer=checks=uploads=failCheck=failUpload=0;depthWrite=uploadError=false;
     }
     public static int glGenTextures(){int id=++next;textures.add(id);return id;}
@@ -86,6 +88,13 @@ public final class GL33C {
         return values.getOrDefault(key,0);
     }
     public static void glGetIntegerv(int key,IntBuffer out){for(int i=0;i<4;i++)out.put(i,viewport[i]);}
+    public static void glGetIntegeri_v(int key,int index,IntBuffer out){
+        if(key!=GL_COLOR_WRITEMASK)throw new AssertionError("unexpected indexed query");
+        for(int i=0;i<4;i++)out.put(i,masks[index][i]);
+    }
+    public static void glColorMaski(int index,boolean r,boolean g,boolean b,boolean a){
+        masks[index]=new int[]{r?1:0,g?1:0,b?1:0,a?1:0};
+    }
     public static boolean glGetBoolean(int key){return depthWrite;}
     public static boolean glIsEnabled(int key){return enabled.contains(key);}
     public static void glEnable(int key){enabled.add(key);}public static void glDisable(int key){enabled.remove(key);}
@@ -95,7 +104,7 @@ public final class GL33C {
     public static void glBlendFuncSeparate(int a,int b,int c,int d){values.put(GL_BLEND_SRC_RGB,a);values.put(GL_BLEND_DST_RGB,b);values.put(GL_BLEND_SRC_ALPHA,c);values.put(GL_BLEND_DST_ALPHA,d);}
     public static void glBlendEquationSeparate(int a,int b){values.put(GL_BLEND_EQUATION_RGB,a);values.put(GL_BLEND_EQUATION_ALPHA,b);}
     public static String state(){return active+"/"+read+"/"+draw+"/"+program+"/"+vao+"/"+depthWrite+"/"+Arrays.toString(viewport)+
-        Arrays.toString(texture2)+Arrays.toString(texture3)+Arrays.toString(samplers)+new TreeMap<>(values)+new TreeSet<>(enabled)+"/"+unpackBuffer;}
+        Arrays.toString(texture2)+Arrays.toString(texture3)+Arrays.toString(samplers)+Arrays.deepToString(masks)+new TreeMap<>(values)+new TreeSet<>(enabled)+"/"+unpackBuffer;}
 }
 '''
 
@@ -114,7 +123,7 @@ public final class CloudResourcesProbe {
     private static Object world;
     private static int noise,shape,vao,depthTarget,sceneDepth,width,height,halfWidth,halfHeight;
     private static int traceTarget,traceColor,traceMeta;
-    private static boolean validHistory,sceneReady,failed,frameActive;
+    private static boolean validHistory,cloudReady,effectsDepthReady,failed,frameActive;
     private static int assertions,failures;
     private static String group;
     private static final Map<String,Integer> groups=new LinkedHashMap<>();
@@ -124,7 +133,7 @@ public final class CloudResourcesProbe {
     private static void fresh(){
         GL33C.reset();Arrays.fill(TARGETS,0);Arrays.fill(COLORS,0);Arrays.fill(META,0);
         noise=shape=vao=depthTarget=sceneDepth=width=height=halfWidth=halfHeight=traceTarget=traceColor=traceMeta=0;
-        march=resolve=composite=null;validHistory=sceneReady=failed=frameActive=false;world=null;
+        march=resolve=composite=null;validHistory=cloudReady=effectsDepthReady=failed=frameActive=false;world=null;
         RenderSystem.pending.clear();CloudProgram.closed=0;
     }
     private static void unpackSeed(){
@@ -137,7 +146,7 @@ public final class CloudResourcesProbe {
     private static void checkReleased(String label){
         check(textures.isEmpty()&&fbos.isEmpty(),label+" all texture/FBO handles released");
         check(width==0&&height==0&&halfWidth==0&&halfHeight==0,label+" all extents cleared");
-        check(!validHistory&&!sceneReady,label+" old history and scene invalidated");
+        check(!validHistory&&!cloudReady&&!effectsDepthReady,label+" old history and scene invalidated");
     }
     private static void image(int id,int format,int w,int h,int filter,String label){
         int[] value=images.get(id);check(value!=null&&value[0]==format&&value[2]==w&&value[3]==h,label+" format and size");
@@ -150,12 +159,12 @@ public final class CloudResourcesProbe {
         int[][] sizes={{2,2},{3,5},{127,65},{1920,1080},{2561,1441},{7680,4320},{2,4096}};
         for(int[] size:sizes){
             Set<Integer> oldTextures=new HashSet<>(textures),oldFbos=new HashSet<>(fbos);
-            validHistory=sceneReady=true;resize(size[0],size[1]);
+            validHistory=cloudReady=effectsDepthReady=true;resize(size[0],size[1]);
             check(Collections.disjoint(oldTextures,textures)&&Collections.disjoint(oldFbos,fbos),"resize releases prior generation");
             check(textures.size()==7&&fbos.size()==4,"bounded seven textures/four FBOs");
             check(width==size[0]&&height==size[1],"display dimensions retained");
             check(halfWidth>=2&&halfWidth<=960&&halfHeight>=2&&halfHeight<=600&&(halfWidth&1)==0&&(halfHeight&1)==0,"capped even internal extent");
-            check(!validHistory&&!sceneReady,"resize invalidates both inputs");
+            check(!validHistory&&!cloudReady&&!effectsDepthReady,"resize invalidates both inputs");
             image(sceneDepth,GL_DEPTH_COMPONENT24,width,height,GL_NEAREST,"scene");
             image(traceColor,GL_RGBA16F,halfWidth/2,halfHeight/2,GL_NEAREST,"compact trace");
             image(traceMeta,GL_RG32F,halfWidth/2,halfHeight/2,GL_NEAREST,"compact metadata");
@@ -193,21 +202,26 @@ public final class CloudResourcesProbe {
             glActiveTexture(GL_TEXTURE0+random.nextInt(16));glBindFramebuffer(GL_READ_FRAMEBUFFER,6001);glBindFramebuffer(GL_DRAW_FRAMEBUFFER,6002);
             glViewport(3,7,1920+n,1080);glUseProgram(617);glBindVertexArray(618);
             glBlendFuncSeparate(4,5,6,7);glBlendEquationSeparate(8,9);glDepthMask((n&1)==0);
-            for(int c:new int[]{GL_DEPTH_TEST,GL_BLEND,GL_CULL_FACE,GL_SCISSOR_TEST})if(random.nextBoolean())glEnable(c);
+            for(int c:new int[]{GL_DEPTH_TEST,GL_BLEND,GL_CULL_FACE,GL_SCISSOR_TEST,GL_STENCIL_TEST})if(random.nextBoolean())glEnable(c);
+            for(int i=0;i<masks.length;i++)glColorMaski(i,random.nextBoolean(),random.nextBoolean(),random.nextBoolean(),random.nextBoolean());
+            int[] foreign=masks[2].clone();
             String before=GL33C.state();CloudGlState guard=new CloudGlState();guard.save();
-            for(int i=0;i<7;i++)check(samplers[i]==0,"all cloud sampler units unbound, including DH unit 6");
-            check(samplers[7]==3007,"unit 7 remains foreign-owned");
+            check(!glIsEnabled(GL_STENCIL_TEST),"stencil predicate is suspended for cloud drawing");
+            check(Arrays.equals(masks[0],new int[]{1,1,1,1})&&Arrays.equals(masks[1],masks[0]),"cloud color and metadata are writable");
+            check(Arrays.equals(masks[2],foreign),"external draw buffer mask remains intact");
+            for(int i=0;i<8;i++)check(samplers[i]==0,"all cloud sampler units unbound, including the water repair mask");
+            check(samplers[8]==3008,"unit 8 remains foreign-owned");
             glBindFramebuffer(GL_FRAMEBUFFER,123);glViewport(0,0,9,13);glUseProgram(70);glBindVertexArray(71);
             glBlendFuncSeparate(11,12,13,14);glBlendEquationSeparate(15,16);glDepthMask(!GL33C.depthWrite);
             for(int c:new int[]{GL_DEPTH_TEST,GL_BLEND,GL_CULL_FACE,GL_SCISSOR_TEST}){if(glIsEnabled(c))glDisable(c);else glEnable(c);}
-            for(int i=0;i<7;i++){glActiveTexture(GL_TEXTURE0+i);glBindTexture(GL_TEXTURE_2D,8100+i);glBindTexture(GL_TEXTURE_3D,8200+i);glBindSampler(i,8300+i);}
+            for(int i=0;i<8;i++){glActiveTexture(GL_TEXTURE0+i);glBindTexture(GL_TEXTURE_2D,8100+i);glBindTexture(GL_TEXTURE_3D,8200+i);glBindSampler(i,8300+i);}
             guard.restore();check(before.equals(GL33C.state()),"all captured state restored exactly, case "+n);
         }
     }
     private static void reloading(){
         group="deferred_reload";fresh();resize(128,64);noise=glGenTextures();shape=glGenTextures();vao=glGenVertexArrays();
         march=new CloudProgram();resolve=new CloudProgram();composite=new CloudProgram();
-        world=new Object();failed=frameActive=validHistory=sceneReady=true;reload();
+        world=new Object();failed=frameActive=validHistory=cloudReady=effectsDepthReady=true;reload();
         check(RenderSystem.pending.size()==1,"reload scheduled on render queue");check(!textures.isEmpty()&&CloudProgram.closed==0,"no resource mutation before queued task");
         RenderSystem.runPending();checkReleased("reload");check(vaos.isEmpty(),"reload releases VAO");
         check(CloudProgram.closed==3,"reload closes all three programs");

@@ -96,11 +96,14 @@ public final class CloudMotionProbe {
 
     @@SQUARE@@
 
-    private static void actualDrawBody(RenderEvent event,MinecraftFixture mc) {
-        var main=mc.getMainRenderTarget();
+    private static void actualDrawBody(RenderEvent event,MinecraftFixture fixture) {
+        Minecraft.current=fixture;
         @@DRAW_BODY@@
     }
 
+    @@DRAW_HELPERS@@
+
+    private static void groundDepthInputs(CloudProgram shader) {depthInputs(shader);}
     private static void depthInputs(CloudProgram shader) {shader.pair("Resolution",halfWidth,halfHeight);}
     private static void glDisable(int ignored) {}
     private static void glEnable(int ignored) {}
@@ -459,7 +462,7 @@ public final class CloudMotionProbe {
         Map<String,Object> result=new LinkedHashMap<>();
         result.put("history_size",new int[]{64,32});result.put("display_size",new int[]{128,64});
         result.put("scenarios",scenarios);result.put("cut_cases",cases);
-        result.put("scope","verbatim AFTER_LEVEL try body and phase/square declarations; external inputs and GL calls are fixtures; outer event gating, resize/depth capture, matrix math and catch/finally are not executed");
+        result.put("scope","production cloud draw body and phase/square declarations; external inputs and GL calls are fixtures; outer event gating, resize/depth capture, matrix math and catch/finally are not executed");
         return result;
     }
     private static String quote(String value){return "\""+value.replace("\\","\\\\").replace("\"","\\\"")+"\"";}
@@ -522,6 +525,7 @@ final class RenderEvent {
 final class CameraFixture {
     final Vec3 position;CameraFixture(Vec3 position){this.position=position;}Vec3 getPosition(){return position;}
 }
+final class Minecraft {static MinecraftFixture current;static MinecraftFixture getInstance(){return current;}}
 final class MinecraftFixture {
     final LevelFixture level;MinecraftFixture(long ticks){level=new LevelFixture(ticks);}
     RenderTargetFixture getMainRenderTarget(){return new RenderTargetFixture();}
@@ -533,7 +537,7 @@ final class LevelFixture {
 }
 final class RenderTargetFixture {final int frameBufferId=101;}
 final class DhGroundComposite {
-    static final int CLOUD_MARCH=1,CLOUD_RESOLVE=2,CLOUD_COMPOSITE=3,CLOUD_PREFIX=4;
+    static final int CLOUD_MARCH=1,CLOUD_RESOLVE=2,CLOUD_COMPOSITE=3,CLOUD_PREFIX=4,CLOUD_WATER_REPAIR=5;
     static void gpuBegin(int pass){}static void gpuEnd(int pass){}
 }
 final class DrawRecord {
@@ -553,14 +557,24 @@ def execute(root=ROOT):
     renderer_bytes = renderer.read_bytes()
     motion_bytes = motion.read_bytes()
     renderer_text = renderer_bytes.decode()
+    split_draw = "private static void drawClouds(" in renderer_text
+    if split_draw:
+        production = method(renderer_text, "drawClouds")
+        body = production[production.index("{") + 1:-1]
+        helpers = method(renderer_text, "setupDraw") + "\n" + method(renderer_text, "compositeCloud")
+    else:
+        body, helpers = draw_body(renderer_text), ""
+    draw_key = "opaqueDrawBody" if split_draw else "afterLevelDrawBody"
     parts = {"volumeInputs": method(renderer_text, "volumeInputs"),
              "windPhase": method(renderer_text, "windPhase"),
-             "afterLevelDrawBody": draw_body(renderer_text),
+             draw_key: body,
+             "drawHelpers": helpers,
              "phaseDeclaration": re.search(r"private static final int\[\] PHASES\s*=\s*\{[^}]+\};", renderer_text).group(),
              "square": re.search(r"private static double square\(double value\)\s*\{[^}]+\}", renderer_text).group()}
     java = (JAVA.replace("@@VOLUME_INPUTS@@", parts["volumeInputs"])
             .replace("@@WIND_PHASE@@", parts["windPhase"])
-            .replace("@@DRAW_BODY@@", parts["afterLevelDrawBody"])
+            .replace("@@DRAW_BODY@@", body if split_draw else "var mc=fixture; var main=mc.getMainRenderTarget();\n" + body)
+            .replace("@@DRAW_HELPERS@@", helpers)
             .replace("@@PHASES@@", parts["phaseDeclaration"])
             .replace("@@SQUARE@@", parts["square"]))
     routing = {
@@ -605,14 +619,14 @@ def execute(root=ROOT):
         "extracted_methods_sha256": {name: hashlib.sha256(text.encode()).hexdigest() for name, text in parts.items()},
         "phase_error_tolerance_cycles": 2**-24,
         "fixture_contract": "scenarios contain actual Java float uniform uploads; routing.scenarios contain actual draw-body decisions recorded at GL calls; ticks are decimal strings to preserve signed 64-bit values; old_time_seconds reproduces the original float-tick expression and uniform cast",
-        "scope": "real helper plus verbatim volumeInputs/windPhase and AFTER_LEVEL try body compiled as Java 17 with recorded external calls; no full renderer, Forge build, event ordering, matrix accuracy, or game performance claim",
+        "scope": "real helper plus verbatim volumeInputs/windPhase and cloud draw body compiled as Java 17 with recorded external calls; no full renderer, Forge build, event ordering, matrix accuracy, or game performance claim",
         "limits": ["periodic horizontal coordinates only; world-space height is preserved",
                    "finite double camera inputs cannot recover precision already absent from the source camera coordinate",
                    "phase accuracy is bounded by normalized float uploads; circular comparisons account for repeat seams",
                    "integer wind model is 6 and 1.8 blocks/second at 20 TPS; period/rate changes require updating the contract"],
     })
     report["routing"]["renderer_sha256"] = report["source_sha256"][RENDERER]
-    report["routing"]["extracted_body_sha256"] = report["extracted_methods_sha256"]["afterLevelDrawBody"]
+    report["routing"]["extracted_body_sha256"] = report["extracted_methods_sha256"][draw_key]
     return report
 
 

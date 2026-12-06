@@ -51,6 +51,7 @@ public final class DhGroundComposite {
 	/** Each AFTER_SKY first: no composite until {@link #decide} says so (the mesh off, another dimension, a shader pack). */
 	static void frameStart() {
 		way = OFF;
+		FarWaterCloudCoverage.beginFrame();
 	}
 
 	/** At AFTER_SKY: how this frame goes. on: the mesh is drawn at all; shaderOk: its shader loaded. */
@@ -121,10 +122,16 @@ public final class DhGroundComposite {
 			GL11.glBindTexture(GL11.GL_TEXTURE_2D, depthTexture);
 			GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST);
 			GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
-			GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL30.GL_DEPTH_COMPONENT24, w, h, 0, GL11.GL_DEPTH_COMPONENT, GL11.GL_UNSIGNED_INT, 0L);
+			int unpack = GL11.glGetInteger(org.lwjgl.opengl.GL21.GL_PIXEL_UNPACK_BUFFER_BINDING);
+			if (unpack != 0) GL15.glBindBuffer(org.lwjgl.opengl.GL21.GL_PIXEL_UNPACK_BUFFER, 0);
+			try {
+				GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL30.GL_DEPTH24_STENCIL8, w, h, 0, GL30.GL_DEPTH_STENCIL, GL30.GL_UNSIGNED_INT_24_8, 0L);
+			} finally {
+				if (unpack != 0) GL15.glBindBuffer(org.lwjgl.opengl.GL21.GL_PIXEL_UNPACK_BUFFER, unpack);
+			}
 			GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, fbo);
 			GL30.glFramebufferTexture2D(GL30.GL_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D, colour, 0);
-			GL30.glFramebufferTexture2D(GL30.GL_FRAMEBUFFER, GL30.GL_DEPTH_ATTACHMENT, GL11.GL_TEXTURE_2D, depthTexture, 0);
+			GL30.glFramebufferTexture2D(GL30.GL_FRAMEBUFFER, GL30.GL_DEPTH_STENCIL_ATTACHMENT, GL11.GL_TEXTURE_2D, depthTexture, 0);
 			int status = GL30.glCheckFramebufferStatus(GL30.GL_FRAMEBUFFER);
 			if (status != GL30.GL_FRAMEBUFFER_COMPLETE) {
 				fboBroken = true;
@@ -165,6 +172,12 @@ public final class DhGroundComposite {
 		}
 	}
 
+	/** Snapshot between the opaque and translucent batches, only for this frame's far-water pass. */
+	public static void captureCloudBackdrop(RenderTarget main, int opaqueDepth) {
+		if (FarFxDepth.cloudGroundTexture() != 0 && main.width == fboW && main.height == fboH)
+			FarWaterCloudCoverage.captureBackdrop(main.frameBufferId, main.getColorTextureId(), opaqueDepth);
+	}
+
 	static int width() {
 		return fboW;
 	}
@@ -175,13 +188,26 @@ public final class DhGroundComposite {
 
 	// ---- the depth prime: the scene's depth, less the bias, into the mesh's own depth (far_cover.glsl farLimitZ)
 	private static int program, vao, uMc, uDh, uScene, uBias, uProj, uUp, uYield, uGap, uDhYield;
+	private static int uGuard, uBackdrop, uCurrentColor, uOpaqueDepth;
 	private static boolean programBroken;
 	private static String programError = "";
-	private static final String PRIME_VSH = "#version 150\nvoid main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.0-1.0,0.0,1.0);}\n";
+	static final String PRIME_VSH = "#version 150\nvoid main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.0-1.0,0.0,1.0);}\n";
 	private static final String PRIME_MAIN = """
 			uniform sampler2D Mc; uniform sampler2D Dh;
+			uniform sampler2D CloudBackdrop, CurrentSceneColor, OpaqueDepth;
+			uniform int GuardForeground;
 			uniform vec4 FarScene; uniform vec4 FarBias; uniform vec4 FarProj; uniform vec4 FarUp; uniform vec4 FarYield; uniform float FarDhYield;
 			void main() {
+			    if (GuardForeground != 0) {
+			        ivec2 p = ivec2(gl_FragCoord.xy);
+			        // A visible tint with unchanged depth belongs to a colour-only foreground draw.
+			        // Depth-writing water and geometry retain the existing distance and ownership tests.
+			        if (any(notEqual(texelFetch(CloudBackdrop, p, 0).rgb, texelFetch(CurrentSceneColor, p, 0).rgb))
+			                && abs(texelFetch(Mc, p, 0).r - texelFetch(OpaqueDepth, p, 0).r) <= 1.0 / 16777215.0) {
+			            gl_FragDepth = 0.0;
+			            return;
+			        }
+			    }
 			    // loaded yield (pass G, AIRC 11-25): where vanilla's own ground is inside the loaded square (half side FarYield.w,
 			    // horizontally about the camera; FarYield.xyz the world's east in eye space) the mesh gives way whatever its height:
 			    // a ray from the square's middle meets all of the square before anything outside it (convex), so no mesh tile out
@@ -251,6 +277,10 @@ public final class DhGroundComposite {
 		vao = GL30.glGenVertexArrays();
 		uMc = org.lwjgl.opengl.GL20.glGetUniformLocation(p, "Mc");
 		uDh = org.lwjgl.opengl.GL20.glGetUniformLocation(p, "Dh");
+		uGuard = org.lwjgl.opengl.GL20.glGetUniformLocation(p, "GuardForeground");
+		uBackdrop = org.lwjgl.opengl.GL20.glGetUniformLocation(p, "CloudBackdrop");
+		uCurrentColor = org.lwjgl.opengl.GL20.glGetUniformLocation(p, "CurrentSceneColor");
+		uOpaqueDepth = org.lwjgl.opengl.GL20.glGetUniformLocation(p, "OpaqueDepth");
 		uScene = org.lwjgl.opengl.GL20.glGetUniformLocation(p, "FarScene");
 		uBias = org.lwjgl.opengl.GL20.glGetUniformLocation(p, "FarBias");
 		uProj = org.lwjgl.opengl.GL20.glGetUniformLocation(p, "FarProj");
@@ -268,7 +298,7 @@ public final class DhGroundComposite {
 		return false;
 	}
 
-	private static int shader(int type, String src) {
+	static int shader(int type, String src) {
 		int s = org.lwjgl.opengl.GL20.glCreateShader(type);
 		org.lwjgl.opengl.GL20.glShaderSource(s, src);
 		org.lwjgl.opengl.GL20.glCompileShader(s);
@@ -320,7 +350,16 @@ public final class DhGroundComposite {
 		org.lwjgl.opengl.GL20.glUniform4f(uYield, eastX, eastY, eastZ, loadedHalf);
 		org.lwjgl.opengl.GL20.glUniform1f(uGap, emptyGap);
 		org.lwjgl.opengl.GL20.glUniform1f(uDhYield, com.yourname.radaraddon.dhground.DhGroundConfig.meshYieldToDh() ? 1f : 0f);
-		GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, 3);
+		boolean guard = water && FarWaterCloudCoverage.bindForeground();
+		try {
+			org.lwjgl.opengl.GL20.glUniform1i(uGuard, guard ? 1 : 0);
+			org.lwjgl.opengl.GL20.glUniform1i(uBackdrop, guard ? 2 : 0);
+			org.lwjgl.opengl.GL20.glUniform1i(uCurrentColor, guard ? 3 : 0);
+			org.lwjgl.opengl.GL20.glUniform1i(uOpaqueDepth, guard ? 4 : 0);
+			GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, 3);
+		} finally {
+			if (guard) FarWaterCloudCoverage.unbindForeground();
+		}
 		if (dhCompare != GL11.GL_NONE) GL11.glTexParameteri(GL11.GL_TEXTURE_2D, org.lwjgl.opengl.GL14.GL_TEXTURE_COMPARE_MODE, dhCompare);
 		com.mojang.blaze3d.platform.GlStateManager._activeTexture(org.lwjgl.opengl.GL13.GL_TEXTURE0);
 		if (mcCompare != GL11.GL_NONE) GL11.glTexParameteri(GL11.GL_TEXTURE_2D, org.lwjgl.opengl.GL14.GL_TEXTURE_COMPARE_MODE, mcCompare);
@@ -494,9 +533,10 @@ public final class DhGroundComposite {
 	static boolean packPrime;
 
 	// ---- GPU time: GL_TIMESTAMP pairs per pass, a ring of frames, read when available
-	static final int PASS_G = 0, PASS_W = 1, PASSES = 9, RING = 4;
+	static final int PASS_G = 0, PASS_W = 1, PASSES = 11, RING = 4;
 	public static final int CLOUD_DEPTH = 2, CLOUD_MARCH = 3, CLOUD_COMPOSITE = 4;
 	public static final int CLOUD_RESOLVE = 5, CLOUD_PREFIX = 6, PRECIPITATION = 7, LIGHTNING = 8;
+	public static final int EFFECT_DEPTH = 9, CLOUD_WATER_REPAIR = 10;
 	static boolean gpuTiming = Boolean.getBoolean("radar.farmesh.gpuTiming");
 	private static final int[][] Q = new int[PASSES][RING * 2];
 	private static final boolean[][] PENDING = new boolean[PASSES][RING];
@@ -577,7 +617,7 @@ public final class DhGroundComposite {
 			}
 		}
 		b.append("; GPU timing ").append(gpuTiming ? "on" : "off (manual only; cached samples below)");
-		String[] names = {"G", "W", "cloud depth", "cloud march", "cloud composite", "cloud resolve", "cloud effect prefix", "regional precipitation", "regional lightning"};
+		String[] names = {"G", "W", "cloud depth", "cloud march", "cloud composite", "cloud resolve", "cloud effect prefix", "regional precipitation", "regional lightning", "effect depth", "cloud water repair"};
 		for (int p = 0; p < PASSES; p++)
 			b.append(String.format(Locale.ROOT, "; %s cpu avg %.3f max %.3f ms, gpu last %.3f avg %.3f max %.3f ms (%d)", names[p], CPU_N[p] == 0 ? 0 : CPU_SUM[p] / CPU_N[p], CPU_MOST[p], GPU_LAST[p], GPU_N[p] == 0 ? 0 : GPU_SUM[p] / GPU_N[p], GPU_MOST[p], GPU_N[p]));
 		b.append("; ").append(releases).append(" releases");
@@ -592,6 +632,7 @@ public final class DhGroundComposite {
 		boolean queries = false;
 		for (int p = 0; p < PASSES; p++) queries |= Q[p][0] != 0;
 		if (fbo == 0 && depthTexture == 0 && program == 0 && !queries) return;
+		FarWaterCloudCoverage.release();
 		if (fbo != 0) GL30.glDeleteFramebuffers(fbo);
 		if (depthTexture != 0) GL11.glDeleteTextures(depthTexture);
 		fbo = depthTexture = 0;

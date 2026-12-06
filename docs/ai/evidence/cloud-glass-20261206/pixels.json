@@ -1,0 +1,114 @@
+{
+  "renderer": "llvmpipe (LLVM 19.1.7, 256 bits)",
+  "version": "4.5 (Core Profile) Mesa 25.0.7-2+deb13u1",
+  "scope": "Java source hooks; native GL trace, composite, far-water fragments, D24 and R8; no Forge client",
+  "checks": {
+    "java_wiring": "cloud after opaque entity and block-entity batches, repair after W, late effect depth and draw",
+    "unobstructed_min_cloud_difference_from_clear_sky": 0.6615123707252795,
+    "zero_alpha_depth_writer": {
+      "max_fixed_rgb_error": 0.0,
+      "max_late_rgb_error": 0.5260658711194992
+    },
+    "clear_glass": {
+      "max_fixed_rgb_error": 1.2874603272372553e-08,
+      "max_late_rgb_error": 0.452416626405716
+    },
+    "stained_glass": {
+      "max_fixed_rgb_error": 8.740425117004236e-08,
+      "max_late_rgb_error": 0.305118177652359
+    },
+    "cockpit_canopy": {
+      "max_fixed_rgb_error": 2.2125244136805833e-08,
+      "max_late_rgb_error": 0.1893837284684181
+    },
+    "two_panes": {
+      "max_fixed_rgb_error": 6.443977351722197e-08,
+      "max_late_rgb_error": 0.26240163747406015
+    },
+    "canopy_and_near_particle": {
+      "max_fixed_rgb_error": 3.514075275212747e-08,
+      "max_late_rgb_error": 0.035982935007572214
+    },
+    "near_particle_only": {
+      "max_fixed_rgb_error": 3.218650812542023e-08,
+      "max_late_rgb_error": 0.4958397300243378
+    },
+    "near_opaque_entity_under_BER_glass_depth_write_True": {
+      "after_block_entities": 2.2315979009146503e-08,
+      "after_cutout": 2.2315979009146503e-08,
+      "late": 2.2315979009146503e-08
+    },
+    "near_opaque_entity_under_BER_glass_depth_write_False": {
+      "after_block_entities": 2.2315979009146503e-08,
+      "after_cutout": 2.2315979009146503e-08,
+      "late": 2.2315979009146503e-08
+    },
+    "distant_opaque_entity_under_BER_glass_depth_write_True": {
+      "after_block_entities": 8.507966997584049e-08,
+      "after_cutout": 0.29784505841732023,
+      "late": 0.29784505841732023
+    },
+    "distant_opaque_entity_under_BER_glass_depth_write_False": {
+      "after_block_entities": 8.507966997584049e-08,
+      "after_cutout": 0.29784505841732023,
+      "late": 0.21274192411899562
+    },
+    "wall_behind_tinted_glass_max_error": 2.2315979009146503e-08,
+    "cutout_frame_and_holes": {
+      "opaque_max_error": 4.768371586472142e-09,
+      "aperture_max_error": 0.00037163715362542593
+    },
+    "Dh_opaque_depth_under_glass": {
+      "clipped_max_error": 4.7588348373039935e-08,
+      "visible_max_error": 0.00019798111915586558
+    },
+    "Far_opaque_depth_under_glass": {
+      "clipped_max_error": 4.7588348373039935e-08,
+      "visible_max_error": 0.00019798111915586558
+    },
+    "far_water_repair": {
+      "pre_water_depthless_glass_max_error": 0.0,
+      "one_code_pixel_protected": true,
+      "farther_depth_writing_pixels_owned_by_water": 8,
+      "zero_alpha_water_pixels": 16,
+      "after_water_depthless_glass_max_error": 8.740425117004236e-08,
+      "water_coverage_pixels": 63,
+      "total_pixels": 160,
+      "masked_max_error": 0.0,
+      "skipping_repair_max_error": 0.6553542017936707,
+      "unmasked_with_open_far_depth_glass_error": 0.21484413743019104
+    },
+    "water_guard_off_negative": {
+      "pre_water_depthless_glass_max_error": 0.21127501130104065,
+      "one_code_pixel_protected": false,
+      "farther_depth_writing_pixels_owned_by_water": 8,
+      "zero_alpha_water_pixels": 16,
+      "after_water_depthless_glass_max_error": 8.740425117004236e-08,
+      "water_coverage_pixels": 80,
+      "total_pixels": 160,
+      "masked_max_error": 0.0,
+      "skipping_repair_max_error": 0.6553542017936707,
+      "unmasked_with_open_far_depth_glass_error": 0.21320033073425293
+    },
+    "minecraft_texture_glass": {
+      "fixed_max_error": 0.0006375908851623535,
+      "late_max_error": 0.0006375908851623535
+    },
+    "minecraft_texture_glass_pane_top": {
+      "fixed_max_error": 0.0005167722702026367,
+      "late_max_error": 0.0005167722702026367
+    },
+    "minecraft_texture_blue_stained_glass": {
+      "fixed_max_error": 0.0,
+      "late_max_error": 0.31563955545425415
+    },
+    "minecraft_texture_tinted_glass": {
+      "fixed_max_error": 0.0,
+      "late_max_error": 0.2991355061531067
+    },
+    "minecraft_texture_ice": {
+      "fixed_max_error": 0.0,
+      "late_max_error": 0.1340952217578888
+    }
+  }
+}

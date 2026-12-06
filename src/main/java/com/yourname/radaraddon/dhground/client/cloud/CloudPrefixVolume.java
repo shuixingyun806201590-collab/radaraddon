@@ -22,9 +22,10 @@ public final class CloudPrefixVolume {
         if (!Double.isFinite(distance) || distance < 0) return;
         requested = true; reach = Math.max(reach, (float)Math.min(14000, Math.max(32, distance)));
     }
+    static boolean needsDispatch() { return requested && supported(); }
     static void beginFrame() { ready = false; requested = false; reach = 32; }
     static CloudProgram prepare(int screenWidth, int screenHeight) throws IOException {
-        if (!requested || !supported()) return null;
+        if (!needsDispatch()) return null;
         if (program == null) program = new CloudProgram("prefix.comp", true);
         double scale = Math.min(160.0 / screenWidth, 90.0 / screenHeight);
         int w = Math.max(16, (int)Math.ceil(screenWidth * scale));
