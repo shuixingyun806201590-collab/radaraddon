@@ -10,3 +10,7 @@
 
 - 新专项tools/ai/test_ai_pilot_client_work.py：实际helper21项通过；old-radius和lose-own-tracker两个反例均检出。实际Forge ChunkMap.move字节码验证DistanceManager/PlayerMap更新在首处发送半径读取之前；实际TAOV内层取消发送验证通过。首轮测试方法范围提取误包含后续方法已纠正，无生产代码回退。
 - 本批开始一次reobf/seal构建，尚未部署/实测；不将候选2000→自身1个的离线结果描述为FPS提升。
+
+- 审查新增发现：仅缩小move实体候选会让其他入口建立的假人seenBy配对滞留。增加TrackedEntity.updatePlayer接收者门，调用原版removePlayer清理已有配对后取消；真人观察AI仍保留，VS独立观察者不变。首包9b6a34499已编译封存但不部署，待此保护与用户新改名一起完成。
+- 用户追加6雷达去真实代号/名字：中英文方块/物品名与AirborneRadarProfile控制台显示一致改名；注册ID、参数和模型不变。名称为机载雷达、倒卡雷达、机械扫描雷达、无源相控阵雷达、高性能无源相控阵雷达、有源相控阵雷达。
+- 新观察关系专项tools/ai/test_ai_pilot_audience.py：实际Mixin回调2005项通过（其中2000个旧配对清理且保留真人），移除removePlayer反例检出；不重复原21项。两种语言各12项显示名及6个控制台名称已检查仅字符串变化。
