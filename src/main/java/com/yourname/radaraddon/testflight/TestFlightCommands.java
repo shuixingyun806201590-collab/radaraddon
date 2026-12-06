@@ -40,7 +40,7 @@ public final class TestFlightCommands {
         source.sendSuccess(() -> Component.literal(
                 "坐上 VS 飞机坐垫后：/radar_fly on [速度]（默认 60 m/s）；"
                         + "/radar_fly speed <0–1000>；hover 或 stop 减速悬停；off 解除辅助；status 查看状态。"
-                        + "机身保持启用时姿态，沿当前准星方向移动。"), false);
+                        + "机身保持启用时姿态，沿当前准星方向移动。控制学实体飞行：/radar_fly craft mouse [速度] 或 craft manual。"), false);
         return 1;
     }
 

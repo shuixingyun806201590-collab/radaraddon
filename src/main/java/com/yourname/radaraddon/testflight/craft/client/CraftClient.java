@@ -24,6 +24,6 @@ public final class CraftClient {
         }
         CraftNetwork.CHANNEL.sendToServer(new CraftInputPacket(state.token(),keys));
         if(mc.player.tickCount%10==0)mc.player.displayClientMessage(Component.literal(String.format(java.util.Locale.ROOT,
-            "控制学 · %s  |  油门 %.0f%%  |  目标 %.0f m/s",state.mode()==1?"鼠标辅助":"键盘手动",state.throttle()*100,state.speed())),true);
+            "控制学 · %s  |  油门 %.0f%%",state.mode()==1?String.format(java.util.Locale.ROOT,"鼠标辅助 · 目标 %.0f m/s",state.speed()):"键盘手动",state.throttle()*100)),true);
     }
 }
