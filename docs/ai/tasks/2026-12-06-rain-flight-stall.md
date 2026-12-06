@@ -25,4 +25,6 @@
 - b9e7cd363：22专项和reobf/seal通过。初包9C742C1A已备份替换，但构建前尚有上轮部署文档未提交，导致build.properties标dirty，标准部署日志拒绝。现在提交遗留文档后重打同一代码，不重复跑已过的专项；最终SHA以deploy-log为准。
 - 正式游戏已正常退出。旧55A89E32及IF配置备份D:/CodexBuilds/releases/seat-eye-if-compat-20261206-163557/previous。
 - 正式IF 1.2.18+1.20.4仍开启fast_buffer_upload。用既有校验工具只改该字段为false，配置a9192ef0→eb8ae0ff；自动备份radaraddon-backups/if-upload-999812c8e92d48dab9ac35f45fb5ebce。依据旧R7原机兼容验证；本版收益仍待同航线复测。
-- 13区块、用户DH68未改；专服未部署；雨声和雷暴显示仍未修完。
+- 13区块未改；本次实际DH配置为64，原样保留；专服未部署；雨声和雷暴显示仍未修完。
+
+最终正式构建 f88e45f80271，dirty=false，reobf/seal成功2m03s；已核验替换海猴SHA256 F159381589111A18AE7F1F9C519DE9E98D4AB3F14D8FF50D85EBF43B3CBD7417。标准deploy-log写入成功。未启动、同航线改善待验。用户已明确批准上传本轮帧记录/筛选栈/修复说明到既定项目分支，完整JFR不上传。
