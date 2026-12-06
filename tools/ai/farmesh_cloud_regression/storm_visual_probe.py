@@ -3,22 +3,23 @@ from pathlib import Path
 import numpy as np,ctypes as C,json
 from gl_harness import GL,read_shader,perspective,depth_for
 ROOT=Path(__file__).resolve().parents[3];OUT=ROOT/'build/weather-tests';SH=ROOT/'src/main/resources/assets/radaraddon/shaders/cloud'
+OUT.mkdir(parents=True,exist_ok=True)
 gl=GL();checks=0
 def ok(v,why):
  global checks
  checks+=1
  if not v:raise AssertionError(why)
 source=read_shader(SH/'depth.glsl')+'\n'+read_shader(SH/'volume.glsl')
-p=gl.program(read_shader(SH/'cumulus.vert'),'#version 330 core\nin vec2 uv;out vec4 result;uniform float Height,Distance;uniform vec4 WeatherFixed;\n'+source+'\nvoid main(){vec3 p=vec3(uv.x*24000.0,Height,uv.y*24000.0);result=vec4(density(p,WeatherFixed,true),rainExtinction(p,WeatherFixed,Distance),0,1);}','morphology + rain')
+p=gl.program(read_shader(SH/'cumulus.vert'),'#version 330 core\nin vec2 uv;out vec4 result;uniform float Height,Distance;uniform vec4 WeatherFixed;\n'+source+'\nvoid main(){vec3 p=vec3(uv.x*24000.0,Height,uv.y*24000.0);result=vec4(density(p,WeatherFixed,WeatherFixed.w,true),rainExtinction(p,WeatherFixed,regionalRain(WeatherFixed.xy),Distance),0,1);}','morphology + rain')
 shape=np.frombuffer((ROOT/'src/main/resources/assets/radaraddon/clouds/shape128.rgba8').read_bytes(),np.uint8).reshape(128,128,128,4).astype(np.float32)/255
 noise=np.full((32,32,32,4),.6,np.float32);textures={'Shape':gl.texture3d(shape),'Noise':gl.texture3d(noise)}
 results={}
 for name,height,weather in [('stratus',430,[.2,.9,0,.1]),('cirrus',3120,[.45,.9,0,.5]),('anvil',2550,[.9,.9,1,.5]),('mist',70,[.3,.9,0,.5])]:
- image=gl.draw(p,128,64,textures=textures,uniforms={'Height':float(height),'Distance':1000.,'WeatherFixed':weather,'SeaLevel':63.,'ImpulseCount':0,'StormCount':0})
+ image=gl.draw(p,128,64,textures=textures,uniforms={'Height':float(height),'Distance':1000.,'WeatherFixed':weather,'RainEnabled':1,'SeaLevel':63.,'ImpulseCount':0,'StormCount':0})
  density=image[:,:,0];ok(np.isfinite(image).all(),name+' finite');ok(float(density.max())>.002,name+' has density');ok(float(density.min())>=0 and float(density.max())<=1,name+' bounded');results[name]={'max':float(density.max()),'occupied':int(np.count_nonzero(density>.002)),'stddev':float(density.std())}
 ok(200<results['cirrus']['occupied']<7800,'cirrus remains broken, not a solid slab');ok(results['stratus']['stddev']>.01,'stratus retains structure');ok(results['anvil']['stddev']>.01,'anvil retains structure')
 for distance,weather,expected in [(20.,[.8,.8,1,.5],False),(1000.,[.8,.8,1,.5],True),(1000.,[.2,.8,0,.5],False)]:
- image=gl.draw(p,8,8,textures=textures,uniforms={'Height':100.,'Distance':distance,'WeatherFixed':weather,'SeaLevel':63.,'ImpulseCount':0,'StormCount':0})
+ image=gl.draw(p,8,8,textures=textures,uniforms={'Height':100.,'Distance':distance,'WeatherFixed':weather,'RainEnabled':1,'SeaLevel':63.,'ImpulseCount':0,'StormCount':0})
  ok(bool(np.any(image[:,:,1]>0))==expected,'rain curtain range/region gate')
 # Actual instanced branched bolts and scene depth.
 gl.glDrawArraysInstanced=C.CFUNCTYPE(None,C.c_uint,C.c_int,C.c_int,C.c_int)(gl.egl.eglGetProcAddress(b'glDrawArraysInstanced'))

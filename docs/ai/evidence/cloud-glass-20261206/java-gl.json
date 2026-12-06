@@ -1,0 +1,79 @@
+{
+  "base": "1d95895b1309c37fb4314df894ec443e0c6e781a",
+  "minecraft": "1.20.1 client, official mappings",
+  "forge": "1.20.1-47.3.32, universal verified against installer profile",
+  "lwjgl": "3.3.1",
+  "mode": "Complete changed classes compiled with actual API jars. Collaborator method signatures used in the isolated compile are generated from integration-base source files. Current production RegionalWeatherField and WeatherSample also compiled. Host: OpenJDK 21; -source 17 -target 17 (classfile 61), not a JDK17 runtime. No complete reobf/seal build, modpack client, or cockpit repeat.",
+  "production_build": {
+    "command": "repository Gradle Wrapper reobfJar --offline",
+    "status": "BLOCKED",
+    "reason": "Gradle 8.1.1 distribution is absent from the local cache. Wrapper bootstrap failed at DNS lookup of services.gradle.org before task execution. The workspace lacks project libs/ including the edited CBC and pinned VS jars. The Windows deployment target is not mounted here."
+  },
+  "source_sha256": {
+    "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundMesh.java": "0986217a46e8228f003e42b21c4d7766bc99faaa2c6845bb510e75fbec153d16",
+    "src/main/java/com/yourname/radaraddon/dhground/client/FarWaterCloudCoverage.java": "7b872160fc7f7e6bec2073c630215ebbd061af7f6f9e293082c327ed43394d29",
+    "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundComposite.java": "6dd3c423a29e5023f72cabad668be65e7e90109a087e6deacc4e6c8bfeb2c49d",
+    "src/main/java/com/yourname/radaraddon/dhground/client/FarFxDepth.java": "24d266f93112bc568e4dd17e971c33d5abc36f661a0fd0fb2298476f9d5a4c26",
+    "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudGlState.java": "8d3ce2d49a0922c533d5b8389d485766cd8f303da39deb836eeb5dae2356a374",
+    "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CumulusRenderer.java": "5c09af47bf7c390ea536239f44666a1b1ba17a55959f272d328d6329c2b6bf4e",
+    "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudPrefixVolume.java": "4ebd31a00b6271da0fd3edcd512a5deab6e4e008fd8345d55ab17cd24d8d7e64",
+    "src/main/resources/assets/radaraddon/shaders/cloud/composite.frag": "12e8d07db97f02c75e10faec381250f39512633cecae33107a447ffaf2729a47"
+  },
+  "class": {
+    "DhGroundComposite.class": {
+      "sha256": "4e0bbb378c4740694992656ac952449fff8dfa699f9a44334957848ec66c6898",
+      "size": 29624,
+      "major": 61
+    },
+    "FarWaterCloudCoverage.class": {
+      "sha256": "21863186f438201c9e3625cc57b78787be592129b423ba9b9a902617fabbbd63",
+      "size": 6720,
+      "major": 61
+    },
+    "FarFxDepth.class": {
+      "sha256": "0eb6aca78b70962bd1688d5286777291124ec8d83360fecce332cf53eda48342",
+      "size": 6569,
+      "major": 61
+    },
+    "DhGroundMesh.class": {
+      "sha256": "bb109e0d40dceaae90153bae8ea398406b9ce4e008eb31fcf97e951fdc924fe2",
+      "size": 112546,
+      "major": 61
+    },
+    "CloudGlState.class": {
+      "sha256": "f134fa5a7ed6de19d60a14dcfb80d71205516ff34278140e0936cd0b5489d6da",
+      "size": 3130,
+      "major": 61
+    },
+    "CloudPrefixVolume.class": {
+      "sha256": "6f84691956b206c0a04510db8066ef136472b825f55b29d8a34be693e18568ea",
+      "size": 5028,
+      "major": 61
+    },
+    "CumulusRenderer.class": {
+      "sha256": "b19c7a0d30b92cf4008154ba62c25a75d5d599f41786d8c5f88364cb4fa03f6b",
+      "size": 20895,
+      "major": 61
+    }
+  },
+  "isolated_compile_log": [
+    "warning: [options] system modules path not set in conjunction with -source 17",
+    "Note: glass-work/src/main/java/com/yourname/radaraddon/dhground/client/DhGroundMesh.java uses or overrides a deprecated API.",
+    "Note: Recompile with -Xlint:deprecation for details.",
+    "1 warning"
+  ],
+  "mesa_java": [
+    "[LWJGL] [ThreadLocalUtil] Unsupported JNI version detected, this may result in a crash. Please inform LWJGL developers.",
+    "llvmpipe (LLVM 19.1.7, 256 bits) / 4.5 (Core Profile) Mesa 25.0.7-2+deb13u1",
+    "actual CloudGlState restored 8 texture/sampler units, separate read/draw FBO, viewport, depth mask, blend, scissor, independent color masks, unused attachment and rejecting stencil",
+    "guard cycle 1: 2048 RGBA bytes verified from two before/current pairs; read/draw targets, attachment identity and units 2-5 restored",
+    "cycle 1 at 16x8: 24 actual color writes; rejected/discarded 104; state and GL errors checked",
+    "guard cycle 2: 640 RGBA bytes verified from two before/current pairs; read/draw targets, attachment identity and units 2-5 restored",
+    "cycle 2 at 10x4: 12 actual color writes; rejected/discarded 28; state and GL errors checked",
+    "guard cycle 3: 512 RGBA bytes verified from two before/current pairs; read/draw targets, attachment identity and units 2-5 restored",
+    "cycle 3 at 8x4: 12 actual color writes; rejected/discarded 20; state and GL errors checked",
+    "over-limit allocation rejected by production size check; old size successfully retried; FBO, unpack PBO and texture bindings preserved",
+    "guard cycle 4: 512 RGBA bytes verified from two before/current pairs; read/draw targets, attachment identity and units 2-5 restored",
+    "cycle 4 at 8x4: 12 actual color writes; rejected/discarded 20; state and GL errors checked"
+  ]
+}

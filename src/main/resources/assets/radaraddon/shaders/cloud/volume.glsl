@@ -4,20 +4,31 @@ uniform mat4 InverseView;
 uniform vec3 Camera, Sun, CloudLight, SkyLight;
 uniform float SeaLevel, WeatherEvolution;
 uniform vec2 WeatherPhase, PatchLargePhase, PatchSmallPhase;
+uniform vec2 StormWeatherPhase, StormPatchLargePhase, StormPatchSmallPhase;
 uniform vec2 BodyPhase, StormBodyPhase, DetailPhase, StormDetailPhase, StratusPhase, CirrusPhase;
 uniform int SunSamples, RainEnabled;
 #include "disturbance.glsl"
 #include "storm_light.glsl"
 const vec3 WIND = vec3(6.0, 0.0, 1.8);
+// Match RegionalWeatherField.STORM_HORIZONTAL_SCALE. Y always stays in world blocks.
+const float STORM_HORIZONTAL_SCALE = 4.0;
 
 vec4 smoothNoise(vec3 p) {
     vec3 cell = p * 32.0 - 0.5, f = fract(cell);
     return textureLod(Noise, (floor(cell) + f * f * (3.0 - 2.0 * f) + 0.5) / 32.0, 0.0);
 }
-// A continuous world-space weather field. Regions drift with the same wind as the cloud volume.
-vec4 weatherAt(vec3 p) {
+float regionalRain(vec2 field) {
+    return smoothstep(0.49, 0.72, field.x) * smoothstep(0.38, 0.66, field.y);
+}
+// Return ordinary coverage/humidity, thunder strength and ordinary height variation.
+// The extra pair carries thunder height variation and combined rain for this sample.
+vec4 weatherAt(vec3 p, out vec2 stormExtras) {
     vec4 field = smoothNoise(vec3(p.xz / 96000.0 + WeatherPhase, 0.17 + WeatherEvolution));
-    return vec4(field.rg, smoothstep(0.62, 0.80, field.r), field.b);
+    vec4 front = smoothNoise(vec3(p.xz / (96000.0 * STORM_HORIZONTAL_SCALE) + StormWeatherPhase,
+                                  0.17 + WeatherEvolution));
+    float storm = smoothstep(0.62, 0.80, front.r);
+    stormExtras = vec2(front.b, max(regionalRain(field.rg), storm * regionalRain(front.rg)));
+    return vec4(field.rg, storm, field.b);
 }
 // All authored layers are strictly inside this global slab, including rain and low mist.
 // Keep this conservative bound in sync when adding another altitude band.
@@ -73,29 +84,29 @@ float cloudBody(vec3 q, vec3 scale, float h, float cover, float patchAmount, boo
     }
     return d * 3.0;
 }
-float density(vec3 p, vec4 weather, bool detail) {
+float cloudPatch(vec2 xz, vec2 largePhase, vec2 smallPhase) {
+    return smoothNoise(vec3(xz / 48000.0 + largePhase, 0.41)).r * 0.7
+         + smoothNoise(vec3(xz / 20000.0 + smallPhase, 0.61)).g * 0.3;
+}
+float density(vec3 p, vec4 weather, float stormVariation, bool detail) {
     vec2 bounds=weatherHeightBounds();if(p.y<=bounds.x || p.y>=bounds.y)return 0.0;
-    vec3 q = p;
+    vec3 stormPoint = vec3(p.x / STORM_HORIZONTAL_SCALE, p.y, p.z / STORM_HORIZONTAL_SCALE);
     float d = 0.0;
     float base = 180.0 + weather.w * 140.0;
     float h = (p.y - base) / 950.0;
     float sheet = smoothstep(.52,.82,weather.y)*(1.0-smoothstep(.35,.65,weather.w))*(1.0-weather.z);
     float cover = smoothstep(0.28, 0.62, weather.x)*(1.0-.55*sheet);
     float storm = weather.z;
-    float sh = (p.y - (120.0 + weather.w * 220.0)) / 2800.0;
+    float sh = (p.y - (120.0 + stormVariation * 220.0)) / 2800.0;
     bool ordinary = h > 0.0 && h < 1.0 && cover > 0.001;
     bool thunder = storm > 0.001 && sh > 0.0 && sh < 1.0;
-    if (ordinary) ordinary = cloudBodyCouldContribute(h, cover, false);
-    if (thunder) thunder = cloudBodyCouldContribute(sh, storm, true);
-    if (ordinary || thunder) {
-        // The two overlapping cloud layers use the same unwarped regional patchAmount.
-        // Sample it once per density query, including all five sunlight queries.
-        float patchAmount = smoothNoise(vec3(q.xz / 48000.0 + PatchLargePhase, 0.41)).r * 0.7
-                    + smoothNoise(vec3(q.xz / 20000.0 + PatchSmallPhase, 0.61)).g * 0.3;
-        if (ordinary)
-            d = cloudBody(q, vec3(8000.0, 5000.0, 8000.0), h, cover, patchAmount, false, detail);
-        if (thunder)
-            d = max(d, cloudBody(q, vec3(10000.0, 8000.0, 10000.0), sh, storm, patchAmount, true, detail));
+    if (ordinary && cloudBodyCouldContribute(h, cover, false)) {
+        float patchAmount = cloudPatch(p.xz, PatchLargePhase, PatchSmallPhase);
+        d = cloudBody(p, vec3(8000.0, 5000.0, 8000.0), h, cover, patchAmount, false, detail);
+    }
+    if (thunder && cloudBodyCouldContribute(sh, storm, true)) {
+        float patchAmount = cloudPatch(stormPoint.xz, StormPatchLargePhase, StormPatchSmallPhase);
+        d = max(d, cloudBody(stormPoint, vec3(10000.0, 8000.0, 10000.0), sh, storm, patchAmount, true, detail));
     }
     // Broad humid layers and high wind-stretched ice filaments occupy separate altitude bands.
     // They add no texture fetches outside those bands, including sunlight queries.
@@ -119,7 +130,7 @@ float density(vec3 p, vec4 weather, bool detail) {
     // Anvil spreads horizontally at the upper storm band; the existing rising body remains below it.
     float ah=(p.y-2250.0)/650.0;
     if(storm>.15 && ah>0.0 && ah<1.0){
-        vec4 anvil=textureLod(Shape,p/vec3(10000.0,9000.0,10000.0)+vec3(StormBodyPhase.x,0,StormBodyPhase.y),0.0);
+        vec4 anvil=textureLod(Shape,stormPoint/vec3(10000.0,9000.0,10000.0)+vec3(StormBodyPhase.x,0,StormBodyPhase.y),0.0);
         float spread=smoothstep(.84,.96,normalizedShape(anvil));
         d=max(d,storm*spread*smoothstep(0.0,.18,ah)*(1.0-smoothstep(.55,1.0,ah))*.65);
     }
@@ -135,10 +146,9 @@ float density(vec3 p, vec4 weather, bool detail) {
     return clamp(d * impulseAt(p).x, 0.0, 1.0);
 }
 // Rain curtains use cheap single-scattering extinction, not five cloud shadow probes per rain sample.
-float rainExtinction(vec3 p,vec4 weather,float distance){
+float rainExtinction(vec3 p,vec4 weather,float rain,float distance){
     if(RainEnabled==0)return 0.0;
     if(distance<=60.0)return 0.0; // Near rain is exclusively the instanced pass; previous smoothstep was exactly zero.
-    float rain=smoothstep(.49,.72,weather.x)*smoothstep(.38,.66,weather.y);
     if(rain<.01 || p.y<SeaLevel-12.0)return 0.0;
     float base=180.0+weather.w*140.0,top=base+600.0+weather.z*1800.0;
     if(p.y>=top)return 0.0;
@@ -151,13 +161,13 @@ vec3 rainLighting(){return mix(CloudLight*vec3(.38,.44,.52),SkyLight,.45);}
 float phase(float cosine, float g) {
     return (1.0 - g*g) / pow(1.0 + g*g - 2.0*g*cosine, 1.5);
 }
-vec3 cloudLighting(vec3 point, vec4 weather, float d, float scatter, float distance) {
+vec3 cloudLighting(vec3 point, vec4 weather, float stormVariation, float d, float scatter, float distance) {
     // Same five samples and weights, in the same order. A uniform bound
     // keeps the driver from cloning the large density body five times.
     float shadow = 0.0;
     float sunDistance = 16.0, sunStride = 48.0, sunWeight = 32.0;
     for (int s = 0; s < SunSamples; ++s) {
-        shadow += density(point + Sun * sunDistance, weather, s < 4) * sunWeight;
+        shadow += density(point + Sun * sunDistance, weather, stormVariation, s < 4) * sunWeight;
         sunDistance += sunStride;
         sunStride *= 2.0;
         sunWeight *= 2.0;
@@ -200,17 +210,18 @@ vec4 traceCloudPrepared(vec3 ray, float scene, vec2 samplePixel, float jitterFra
         float stepSize = min(finish - t, fineStep * (searching ? 4.0 : 1.0));
         float sampleT = t + stepSize * jitter;
         vec3 point = Camera + ray * sampleT;
-        vec4 weather = weatherAt(point);
-        float d = density(point, weather, true) * (1.0 - smoothstep(REACH * 0.65, REACH, sampleT));
+        vec2 stormExtras;
+        vec4 weather = weatherAt(point, stormExtras);
+        float d = density(point, weather, stormExtras.x, true) * (1.0 - smoothstep(REACH * 0.65, REACH, sampleT));
         // Discover with coarse steps, then revisit that interval at fine spacing. This keeps
         // the first illuminated edge sharp instead of hiding coarse integration with blur.
         if (searching && d > 0.002) { searching = false; emptySteps = 0; continue; }
-        float rain=rainExtinction(point,weather,sampleT)*(1.0-smoothstep(REACH*.65,REACH,sampleT));
+        float rain=rainExtinction(point,weather,stormExtras.y,sampleT)*(1.0-smoothstep(REACH*.65,REACH,sampleT));
         if (d > 0.002 || rain > 0.000001) {
             float cloudK=d>.002?d*.06:0.0;
             if(cloudK>0.0)emptySteps=0;else if(++emptySteps>=6)searching=true;
             float extinction=cloudK+rain;
-            vec3 cloudLight=cloudK>0.0?cloudLighting(point,weather,d,scatter,sampleT):vec3(0);
+            vec3 cloudLight=cloudK>0.0?cloudLighting(point,weather,stormExtras.x,d,scatter,sampleT):vec3(0);
             vec3 light=(cloudK*cloudLight+rain*rainLighting())/extinction;
             float alpha = 1.0 - exp(-extinction * stepSize);
             float contribution = trans * alpha;

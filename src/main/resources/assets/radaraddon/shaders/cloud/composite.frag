@@ -4,6 +4,8 @@ out vec4 result;
 #include "depth.glsl"
 #include "volume.glsl"
 uniform sampler2D Cloud, Metadata;
+uniform sampler2D WaterCoverage;
+uniform int RepairWaterOnly;
 uniform vec2 Resolution;
 
 vec4 homogeneousCloud(vec2 origin, vec3 wx, vec3 wy, ivec2 extent) {
@@ -22,6 +24,7 @@ vec4 homogeneousCloud(vec2 origin, vec3 wx, vec3 wy, ivec2 extent) {
 }
 
 void main() {
+    if (RepairWaterOnly != 0 && texelFetch(WaterCoverage, ivec2(gl_FragCoord.xy), 0).r < 0.5) discard;
     vec3 eyeRay = cloudEyeRay(uv);
     float scene = cloudSceneDistance(uv, eyeRay);
     float sceneTolerance = max(1.0, scene * 0.012);

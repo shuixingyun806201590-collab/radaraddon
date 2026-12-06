@@ -1,0 +1,26 @@
+{
+  "checks": 1104,
+  "failed": 0,
+  "groups": {
+    "resize_and_reuse": 195,
+    "allocation_failure_cleanup": 63,
+    "full_state_restore": 832,
+    "deferred_reload": 14
+  },
+  "failures": [],
+  "scope": "Production resize/texture/release/reload/bind methods and complete CloudGlState/CloudPixelUnpack compiled as Java 17; recorded GL and render queue boundaries. Not full Forge or native driver validation.",
+  "source_sha256": {
+    "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CumulusRenderer.java": "5c09af47bf7c390ea536239f44666a1b1ba17a55959f272d328d6329c2b6bf4e",
+    "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudGlState.java": "8d3ce2d49a0922c533d5b8389d485766cd8f303da39deb836eeb5dae2356a374",
+    "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudPixelUnpack.java": "f6232762a203fc4b8c85d607ff3c6006bc011125c08fa3f029e188be4ca480b0"
+  },
+  "extracted_methods_sha256": {
+    "bindTexture": "cdfd7c0d3f25b0299b099299ad07c9655a67a484fdc0ffab4f6767cec121ad01",
+    "texture": "78f9b7a689240461dd23567413a7aaac40723e92706d1d4b9687bcefa0c7149a",
+    "resize": "410316c2534a14538264ff85572a7e7a45aba70ee4847efc393916b85e482eda",
+    "checkFramebuffer": "4e2a07e1bee6d2903cdc363d79a43d90af440413ce363d45aae54e1c703f0670",
+    "releaseTargets": "4c0f46a60d891d8fc08f3550e4402f21209074114d4e93239366dc180814ac3a",
+    "reload": "d2c18c91cef31ae23b86ca55a108dd5aaf0934537a55dc4957e3685c56ba5790"
+  },
+  "root": "/workspace/scratch/2254691bcbf0/glass-work"
+}

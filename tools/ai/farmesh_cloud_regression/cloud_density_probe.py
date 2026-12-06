@@ -50,9 +50,11 @@ def fragment(folder, operation, counters=False):
         body += ("bool storm=p.w>.5;float actual=cloudBody(vec3(0),vec3(8000,5000,8000),"
                  "p.x,p.y,p.z,storm,false);result=vec4(cloudBodyCouldContribute(p.x,p.y,storm)?1:0,actual,0,1);")
     else:
-        body += "vec4 weather=texelFetch(ProbeWeather,ivec2(gl_FragCoord.xy),0);float d=density(p.xyz,weather,p.w>.5);"
+        variation = "weather.w," if "StormWeatherPhase" in source else ""
+        body += ("vec4 weather=texelFetch(ProbeWeather,ivec2(gl_FragCoord.xy),0);"
+                 f"float d=density(p.xyz,weather,{variation}p.w>.5);")
         if operation == "lighting":
-            body += "result=vec4(d>.002?cloudLighting(p.xyz,weather,d,1.0,512.0):vec3(0),d);"
+            body += f"result=vec4(d>.002?cloudLighting(p.xyz,weather,{variation}d,1.0,512.0):vec3(0),d);"
         else:
             body += "result=vec4(d);"
     if counters:
@@ -202,11 +204,18 @@ def execute(root, baseline):
     for i in range(8):
         impulse_uniforms[f"ImpulseCenterAge[{i}]"] = [float((i-4)*900), float(400+i*150), float((3-i)*700), float(i*8+.25)]
         impulse_uniforms[f"ImpulseRadiusStrength[{i}]"] = [float(1800+i*120), .75]
+    # A frozen pre-dilation shader is an oracle for the unchanged layers. The
+    # storm footprint probe compares the enlarged geometry at matched X/Z coordinates.
+    same_storm_footprint = ("StormWeatherPhase" in (baseline / "volume.glsl").read_text()) == (
+        "StormWeatherPhase" in (folder / "volume.glsl").read_text())
+    random_weather = weather.copy()
+    if not same_storm_footprint:
+        random_weather[..., 2] = 0.
     for sea in (63., -40., 4000.):
         for label, shape in (("pattern", patterned), ("maximum", bright)):
-            compare(f"density_{label}_sea_{int(sea)}", "density", points, weather, shape,
+            compare(f"density_{label}_sea_{int(sea)}", "density", points, random_weather, shape,
                     {"SeaLevel": sea, **impulse_uniforms}, calls=sea == 63.)
-    compare("lighting_primary_and_five_shadow_samples", "lighting", points[:8], weather[:8], bright,
+    compare("lighting_primary_and_five_shadow_samples", "lighting", points[:8], random_weather[:8], bright,
             impulse_uniforms, calls=True)
 
     point = lambda y: np.array([[[0., y, 0., 1.]]], np.float32)
@@ -285,6 +294,7 @@ def execute(root, baseline):
             "gl_version": gl.version, "passed": sum(t["passed"] for t in tests),
             "failed": sum(not t["passed"] for t in tests), "tests": tests,
             "comparisons": comparisons, "logical_call_witnesses": witnesses,
+            "randomized_density_field": "all layers" if same_storm_footprint else "nonstorm layers",
             "source_sha256": {str(SHADERS / name): captured[str(SHADERS / name)] for name in dependencies},
             "probe_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
             "bound": "ordinary c<=.34*cover; storm c<=.32*cover and c^e<=1-e+e*c for c in[0,1], e in[.65,1]; .0001 envelope guard retains float boundary cases",

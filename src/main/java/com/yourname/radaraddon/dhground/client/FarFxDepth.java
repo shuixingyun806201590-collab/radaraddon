@@ -13,16 +13,32 @@ public final class FarFxDepth {
     static ShaderInstance color, tex, particle, smoke, model;
     private static int depth, legacy, width, height, demand;
     private static float near, far;
+    private static int cloudGround;
+    private static float groundNear, groundFar;
     private static ClientLevel level;
     private FarFxDepth() {}
 
     static void beginFrame() {
         if (com.yourname.radaraddon.client.ParticleWaterDepth.skipFrame() || ShaderPipelineCompat.shadowPass()) return;
-        depth = 0;
+        depth = cloudGround = 0;
         dhTaken = false;
         level = Minecraft.getInstance().level;
         if (demand > 0) demand--;
     }
+    static void publishCloudGround(int texture, float n, float f) {
+        cloudGround = texture;
+        groundNear = n;
+        groundFar = f;
+    }
+    static void endCloudGround() { cloudGround = 0; }
+
+    /** Only G owns this image before W re-primes it with translucent depths. */
+    public static int cloudGroundTexture() {
+        return level != null && level == Minecraft.getInstance().level ? cloudGround : 0;
+    }
+    public static float cloudGroundNear() { return groundNear; }
+    public static float cloudGroundFar() { return groundFar; }
+
     static void publish(int texture, float nearPlane, float farPlane) {
         if (com.yourname.radaraddon.client.ParticleWaterDepth.skipFrame() || ShaderPipelineCompat.shadowPass()) return;
         depth = texture;
@@ -93,7 +109,7 @@ public final class FarFxDepth {
         }
     }
     static void release() {
-        depth = 0; level = null; demand = 0; dhTex = 0; dhLevel = null;
+        depth = cloudGround = 0; level = null; demand = 0; dhTex = 0; dhLevel = null;
         if (legacy != 0) GL11.glDeleteTextures(legacy);
         legacy = width = height = 0;
     }
