@@ -12,7 +12,7 @@ import net.minecraft.world.level.ChunkPos;
 /** Activation-only, loaded-BE lookup. Unknown scripts/APIs or ambiguous control buses are refused. */
 final class CraftController {
     static final String LUA="com.verr1.controlcraft.content.links.integration.LuaBlockEntity";
-    static final String SCRIPT="e263bf5e8c440721b151ea979bf64bb0016dae6071c58737812ad4c03e8fdc3e";
+    static final String SCRIPT="faa261e98581911c7a471d1a646a1380a16398229ee6cbd3291ac5f55958885c";
     static final List<String> DEVICES=List.of("jet","left","right","left_b","right_b","mid_f");
     private CraftController() {}
     static Object call(Object o,String method) throws ReflectiveOperationException {return o.getClass().getMethod(method).invoke(o);}
@@ -38,7 +38,7 @@ final class CraftController {
         Object component=component(found);
         if(!Boolean.TRUE.equals(call(component,"initialized")))throw new IllegalStateException("飞机飞控尚未初始化，请稍后重试。");
         String code=(String)call(call(component,"script"),"code");
-        String hash=HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(code.getBytes(StandardCharsets.UTF_8)));
+        String hash=HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(code.replace("\r\n","\n").getBytes(StandardCharsets.UTF_8)));
         if(!SCRIPT.equals(hash))throw new IllegalStateException("当前仅适配你提供的 F15C AC0 原飞控；此脚本不同，未接管。");
         boolean inputHook=Arrays.stream(component.getClass().getDeclaredMethods()).anyMatch(m->m.getName().contains("radar$craftInput"));
         boolean busHook=Arrays.stream(found.getClass().getDeclaredMethods()).anyMatch(m->m.getName().contains("radar$craftOutput"));

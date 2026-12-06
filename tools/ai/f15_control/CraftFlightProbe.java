@@ -60,9 +60,9 @@ public class CraftFlightProbe {
     if(error==null){started=true;log("MANUAL enabled");}else{lastError=error;log("WAIT "+error);VsPhysics.setStatic(ship,true);}
    }
    if(started){
-    flight++;Vec3 v=VsPhysics.linearVelocity(ship);speed=Math.sqrt(v.f_82479_*v.f_82479_+v.f_82480_*v.f_82480_+v.f_82481_*v.f_82481_);
+    flight++;if(flight<460 && !CraftSessions.active(p))throw new IllegalStateException("Control lease unexpectedly ended");Vec3 v=VsPhysics.linearVelocity(ship);speed=Math.sqrt(v.f_82479_*v.f_82479_+v.f_82480_*v.f_82480_+v.f_82481_*v.f_82481_);
     if(flight%20==0)log("SAMPLE t="+flight+" status="+CraftSessions.status(p)+" mps="+speed+" pos="+VsPhysics.worldPos(ship)+" rot="+VsPhysics.testFlightRotation(ship)+" oldLease="+VsPhysics.testFlightActive(VsPhysics.shipId(ship)));
-    if(flight==160){photo=2;log("MANUAL engine sample "+CraftSessions.status(p));}
+    if(flight==160){if(speed<5)throw new IllegalStateException("No powered flight response, mps="+speed);photo=2;log("MANUAL engine sample "+CraftSessions.status(p));}
     if(flight==240){String err=CraftSessions.enable(p,false,100);if(err!=null)throw new IllegalStateException(err);log("MOUSE enabled");photo=3;}
     if(flight==460){photo=4;CraftSessions.stop(p);log("OFF "+CraftSessions.status(p));}
     if(flight==500){done=true;log("END");}
@@ -74,13 +74,13 @@ public class CraftFlightProbe {
  @SubscribeEvent public static void client(TickEvent.ClientTickEvent e){
   if(e.phase!=TickEvent.Phase.END)return;var mc=Minecraft.m_91087_();
   if(mc.f_91074_!=null && mc.f_91074_.m_20202_()!=null){
-   mc.f_91066_.m_92176_();
+   mc.f_91066_.m_92157_(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
    CraftKeys.UP.m_7249_(flight>0 && flight<150);
    CraftKeys.PITCH_UP.m_7249_(flight>=170 && flight<185);
    CraftKeys.RIGHT.m_7249_(flight>=200 && flight<210);
    if(flight>=280 && flight<300)mc.f_91074_.m_146922_(mc.f_91074_.m_146908_()+.3f);
   }
-  if(Files.exists(OUT.resolve("stop.request")))done=true;
+  if(Files.exists(OUT.resolve("stop.request"))){error=true;done=true;}
   if(done&&!exiting){exiting=true;try{Files.writeString(OUT.resolve("session.txt"),"result="+(error?"ERROR":"END")+"\nflight="+flight+"\n");}catch(Exception ex){throw new RuntimeException(ex);}mc.m_91395_();}
  }
  @SubscribeEvent public static void frame(TickEvent.RenderTickEvent e){

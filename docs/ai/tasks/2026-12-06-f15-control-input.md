@@ -4,8 +4,10 @@
 
 用户提供 F15C AC0.vschem，要求鼠标辅助与键盘手动两种模式。原蓝图只读，SHA256 eb41de5c44ec26a0d678a56480bb77b38bbd6236ae8999049273048ce097c681。
 
-已核实：22 jet、23 compact_flap、2 jet_rudder、1 luacuit；部分翼面 lift=0。蓝图含作者 NeriandNori_v18 飞控 Lua，799 行、SHA256 e263bf5e8c440721b151ea979bf64bb0016dae6071c58737812ad4c03e8fdc3e。原脚本按 jet/left/right/left_b/right_b/mid_f 等名字分发。海猴控制学为 2.25.6，编译依赖 2.24.13，不硬引用新增类。
+已核实：22 jet、23 compact_flap、2 jet_rudder、1 luacuit；部分翼面 lift=0。蓝图含作者 NeriandNori_v18 飞控 Lua，799 行、SHA256 faa261e98581911c7a471d1a646a1380a16398229ee6cbd3291ac5f55958885c（原始 Lua 字符串，LF）。原脚本按 jet/left/right/left_b/right_b/mid_f 等名字分发。海猴控制学为 2.25.6，编译依赖 2.24.13，不硬引用新增类。
 
 本阶段：只接入此已核对脚本，运行时身份及端口校验；原蓝图、代码、命名、接线不改。鼠标辅助复用原姿态混控并驱动真实推力，键盘手动按同样舵面正负号分配。独立输入通道、座椅/维度/权限/所有权/失联校验，退出交还原控制器；不启用旧 testFlight 物理租约，不额外施力、消重力或锁姿态。全局未知脚本拒绝接管。
 
 待验：生产编译/封存、作者 Lua 对照、实际蓝图载入、单人/服务端输入生命周期、两种模式实飞。不得把静态接口验证写成飞行验证；仅通过实飞后替换正式包。
+
+首轮 a67f816 / 82278658：完整 reobf/seal 通过；9 组原始 Lua 满杆对照及限幅/超时共 161697 断言通过。后台原生 VMod 导入、真实座椅乘坐成功；被脚本身份门控拒绝，未飞行。原因是分析副本写入 Windows CRLF 后取了文件 hash；现改用原 NBT 字符串 LF hash 并归一化 CRLF。测试已请求正常退出，exit=0。原始证据 D:/CodexBuilds/radar-bench-1129/weather-1203/runs/20261206-112635-candidate-90520。该轮 session END 是旧探针停止标签，flight=0，不计为验收通过。
