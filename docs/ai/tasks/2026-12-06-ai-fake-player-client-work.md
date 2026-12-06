@@ -14,3 +14,4 @@
 - 审查新增发现：仅缩小move实体候选会让其他入口建立的假人seenBy配对滞留。增加TrackedEntity.updatePlayer接收者门，调用原版removePlayer清理已有配对后取消；真人观察AI仍保留，VS独立观察者不变。首包9b6a34499已编译封存但不部署，待此保护与用户新改名一起完成。
 - 用户追加6雷达去真实代号/名字：中英文方块/物品名与AirborneRadarProfile控制台显示一致改名；注册ID、参数和模型不变。名称为机载雷达、倒卡雷达、机械扫描雷达、无源相控阵雷达、高性能无源相控阵雷达、有源相控阵雷达。
 - 新观察关系专项tools/ai/test_ai_pilot_audience.py：实际Mixin回调2005项通过（其中2000个旧配对清理且保留真人），移除removePlayer反例检出；不重复原21项。两种语言各12项显示名及6个控制台名称已检查仅字符串变化。
+`n- 最终候选首次编译发现私有内部类 updatePlayer 无注解处理器映射，未部署失败产物。改用已核对实际 SRG 的双方法名与私有字段别名，保持原版 seenBy.remove + ServerEntity.removePairing 清理路径。仅重跑受改动影响的观察关系专项：2005 项及泄漏反例通过。
