@@ -1,0 +1,132 @@
+{
+  "renderer": "llvmpipe (LLVM 19.1.7, 256 bits)",
+  "grid": [
+    192,
+    192
+  ],
+  "baseline_grid_spacing": 128.0,
+  "candidate_grid_spacing": 512.0,
+  "weather_noise_sha256": "c5717ef0cba3f171348d3a79659a610ebfd9013163f30815718203434579b32f",
+  "shape_sha256": "af5cd13bf0408f6b8e69f2d849fd9c17ce9ca5be508e2af8c7b2f9de62cfb803",
+  "volume_sha256": [
+    "77a40c6164be67ce63b7e249c671d595ca012bb39e42cb4215709cc2b937d7f8",
+    "62094b50dc154566f8d7e97968ca5d28696afc28297e0674b8becd14adaba2d9"
+  ],
+  "checks": [
+    {
+      "name": "outside_storm_vertical_band_y110",
+      "passed": true
+    },
+    {
+      "name": "horizontal_density_and_area_y425",
+      "passed": true,
+      "baseline_occupied": 1442,
+      "candidate_occupied": 1442,
+      "baseline_square_blocks": 23625728.0,
+      "candidate_square_blocks": 378011648.0,
+      "sampled_area_ratio": 16.0,
+      "mismatched_cells": 0,
+      "maximum_density_error": 9.834766387939453e-07
+    },
+    {
+      "name": "horizontal_density_and_area_y850",
+      "passed": true,
+      "baseline_occupied": 6570,
+      "candidate_occupied": 6570,
+      "baseline_square_blocks": 107642880.0,
+      "candidate_square_blocks": 1722286080.0,
+      "sampled_area_ratio": 16.0,
+      "mismatched_cells": 0,
+      "maximum_density_error": 1.0989606380462646e-06
+    },
+    {
+      "name": "regional_storm_dilation",
+      "passed": true,
+      "storm_pixels": 12862,
+      "pixels": 36864,
+      "maximum_strength_error": 0.0
+    },
+    {
+      "name": "storm_base_variation_dilation",
+      "passed": true,
+      "maximum_variation_error": 0.0
+    },
+    {
+      "name": "horizontal_density_and_area_y1500",
+      "passed": true,
+      "baseline_occupied": 6414,
+      "candidate_occupied": 6414,
+      "baseline_square_blocks": 105086976.0,
+      "candidate_square_blocks": 1681391616.0,
+      "sampled_area_ratio": 16.0,
+      "mismatched_cells": 0,
+      "maximum_density_error": 1.087784767150879e-06
+    },
+    {
+      "name": "horizontal_density_and_area_y2050",
+      "passed": true,
+      "baseline_occupied": 6604,
+      "candidate_occupied": 6604,
+      "baseline_square_blocks": 108199936.0,
+      "candidate_square_blocks": 1731198976.0,
+      "sampled_area_ratio": 16.0,
+      "mismatched_cells": 0,
+      "maximum_density_error": 1.0728836059570312e-06
+    },
+    {
+      "name": "horizontal_density_and_area_y2500",
+      "passed": true,
+      "baseline_occupied": 8664,
+      "candidate_occupied": 8664,
+      "baseline_square_blocks": 141950976.0,
+      "candidate_square_blocks": 2271215616.0,
+      "sampled_area_ratio": 16.0,
+      "mismatched_cells": 0,
+      "maximum_density_error": 8.344650268554688e-07
+    },
+    {
+      "name": "horizontal_density_and_area_y2815",
+      "passed": true,
+      "baseline_occupied": 8415,
+      "candidate_occupied": 8415,
+      "baseline_square_blocks": 137871360.0,
+      "candidate_square_blocks": 2205941760.0,
+      "sampled_area_ratio": 16.0,
+      "mismatched_cells": 0,
+      "maximum_density_error": 0.0
+    },
+    {
+      "name": "outside_storm_vertical_band_y3350",
+      "passed": true
+    },
+    {
+      "name": "ordinary_density_same_coordinates_y80",
+      "passed": true,
+      "calm_pixels": 17112,
+      "occupied": 8121,
+      "maximum_density_error": 0.0
+    },
+    {
+      "name": "ordinary_density_same_coordinates_y500",
+      "passed": true,
+      "calm_pixels": 17112,
+      "occupied": 9654,
+      "maximum_density_error": 8.530914783477783e-07
+    },
+    {
+      "name": "ordinary_density_same_coordinates_y850",
+      "passed": true,
+      "calm_pixels": 17112,
+      "occupied": 5277,
+      "maximum_density_error": 7.301568984985352e-07
+    },
+    {
+      "name": "ordinary_density_same_coordinates_y3120",
+      "passed": true,
+      "calm_pixels": 17112,
+      "occupied": 5989,
+      "maximum_density_error": 0.0
+    }
+  ],
+  "passed": true
+}

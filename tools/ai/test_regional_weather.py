@@ -19,7 +19,8 @@ double v=WeatherNoise.channel((i+.5)/32.,.5/32.,.5/32.,c);
 ok(Math.abs(v-(((data[i*4+c]&255)*1024+127)/255)/1024.)<1e-12,"texel centre");
 ok(Math.abs(v-WeatherNoise.channel((i+.5)/32.+7,-3+.5/32.,5+.5/32.,c))<1e-10,"repeat wrapping");}
 WeatherSample a=new WeatherSample(),other=new WeatherSample();int dry=0,wet=0,storm=0;double maxJump=0;
-var rows=new StringBuilder("x,z,evolution,r,g,b,storm,rain\n");
+var rows=new StringBuilder("x,z,stormX,stormZ,offsetX,offsetZ,evolution,r,g,b,storm,stormVariation,rain\n");
+int stormAddsRain=0;
 for(int i=0;i<10000;i++){
 long t=9876543210L+i;double x=(i*9973.13)%60000000-30000000,z=(i*3991.73)%60000000-30000000;
 RegionalWeatherField.sample(t,.3,x,z,a);RegionalWeatherField.sample(t,.3,x,z,other);
@@ -27,8 +28,27 @@ ok(a.coverage==other.coverage&&a.rain==other.rain,"independent clients same weat
 ok(Double.isFinite(a.rain)&&a.rain>=0&&a.rain<=1&&a.storm>=0&&a.storm<=1,"bounded sample");
 if(a.rain<.01)dry++;if(a.rain>.3)wet++;if(a.storm>.7)storm++;
 RegionalWeatherField.sample(t,.301,x,z,other);maxJump=Math.max(maxJump,Math.abs(other.rain-a.rain));
-if(i<128)rows.append(WeatherMotion.phaseX(t,.3,x,96000)).append(',').append(WeatherMotion.phaseZ(t,.3,z,96000)).append(',').append((float)(.17f+WeatherMotion.evolution(t,.3))).append(',').append(a.coverage).append(',').append(a.humidity).append(',').append(a.variation).append(',').append(a.storm).append(',').append(a.rain).append('\n');
+float clock=WeatherMotion.evolution(t,.3),evolution=.17f+clock;
+double stormX=WeatherMotion.phaseX(t,.3,x,384000),stormZ=WeatherMotion.phaseZ(t,.3,z,384000);
+double stormCoverage=WeatherNoise.channel(stormX,stormZ,evolution,0);
+double stormHumidity=WeatherNoise.channel(stormX,stormZ,evolution,1);
+double mask=RegionalWeatherField.smooth(.62,.80,stormCoverage);
+double localRain=RegionalWeatherField.smooth(.49,.72,a.coverage)*RegionalWeatherField.smooth(.38,.66,a.humidity);
+double stormRain=mask*RegionalWeatherField.smooth(.49,.72,stormCoverage)*RegionalWeatherField.smooth(.38,.66,stormHumidity);
+ok(a.storm==mask,"4x world period on both storm axes");
+ok(Math.abs(a.rain-Math.max(localRain,stormRain))<1e-12,"ordinary rain and enlarged storm rain");
+if(a.rain>localRain+.1)stormAddsRain++;
+if(i<128){
+    int offsetX=(i%7-3)*1024,offsetZ=(i%5-2)*2048;
+    double cameraX=x-offsetX,cameraZ=z-offsetZ;
+    rows.append(WeatherMotion.phaseX(t,.3,cameraX,96000)).append(',').append(WeatherMotion.phaseZ(t,.3,cameraZ,96000)).append(',')
+        .append(WeatherMotion.phaseX(t,.3,cameraX,384000)).append(',').append(WeatherMotion.phaseZ(t,.3,cameraZ,384000)).append(',')
+        .append(offsetX).append(',').append(offsetZ).append(',').append(clock).append(',')
+        .append(a.coverage).append(',').append(a.humidity).append(',').append(a.variation).append(',').append(a.storm).append(',')
+        .append(WeatherNoise.channel(stormX,stormZ,evolution,2)).append(',').append(a.rain).append('\n');
 }
+}
+ok(stormAddsRain>0,"enlarged storm reaches beyond ordinary rain");
 ok(dry>0&&wet>0&&storm>0,"clear/rain/storm regions exist");ok(maxJump<.0001,"smooth sub-tick evolution");
 RegionalWeatherField.sample(71999,.99999,3000,-2000,a);RegionalWeatherField.sample(72000,0,3000,-2000,other);
 ok(Math.abs(a.coverage-other.coverage)<.00001,"evolution cycle does not jump");

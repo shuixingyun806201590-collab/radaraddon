@@ -3,7 +3,7 @@ from pathlib import Path
 import ctypes as C,json,re
 import numpy as np
 from gl_harness import GL,read_shader,function,perspective,depth_for
-ROOT=Path(__file__).resolve().parents[3];SH=ROOT/'src/main/resources/assets/radaraddon/shaders';OUT=ROOT/'build/weather-tests';OUT.mkdir(exist_ok=True)
+ROOT=Path(__file__).resolve().parents[3];SH=ROOT/'src/main/resources/assets/radaraddon/shaders';OUT=ROOT/'build/weather-tests';OUT.mkdir(parents=True,exist_ok=True)
 gl=GL()
 for n,result,args in [
  ('glBindImageTexture',None,[C.c_uint,C.c_uint,C.c_int,C.c_ubyte,C.c_int,C.c_uint,C.c_uint]),
@@ -41,7 +41,10 @@ for case,density in programs.items():
  reach=float(case.removeprefix("uniform")) if case.startswith("uniform") and case!="uniform" else 14000.
  distances=16*(np.exp(np.arange(slices)/63*np.log(1+reach/16))-1)
  # Analytic media deliberately fill arbitrary heights; separately test the real authored bounds.
- fixture=source.replace(old_bounds,'vec2 weatherHeightBounds(){return vec2(-1e9,1e9);}').replace(old_segment,'bool weatherAlongSegment(vec3 origin,vec3 ray,float distance){return true;}').replace(old_rain,'float rainExtinction(vec3 p,vec4 weather,float distance){return 0.0;}').replace(old_density,'float density(vec3 p,vec4 weather,bool detail){'+density+'}').replace(old_light,'vec3 cloudLighting(vec3 point,vec4 weather,float d,float scatter,float distance){return vec3(.2,.5,.8);}')
+ fixture=source
+ for original,body in [(old_bounds,"return vec2(-1e9,1e9);"),(old_segment,"return true;"),
+                       (old_rain,"return 0.0;"),(old_density,density),(old_light,"return vec3(.2,.5,.8);")]:
+  fixture=fixture.replace(original,original.split("{",1)[0]+"{"+body+"}")
  p=compute(fixture,case);target=C.c_uint();gl.glGenTextures(1,C.byref(target));gl.glBindTexture(0x0DE1,target.value)
  gl.glTexImage2D(0x0DE1,0,0x881A,width,height*slices,0,0x1908,0x1406,None)
  for parameter in (0x2801,0x2800):gl.glTexParameteri(0x0DE1,parameter,0x2601)

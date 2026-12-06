@@ -53,14 +53,18 @@ def draw_body(source):
 JAVA = r'''
 package com.yourname.radaraddon.dhground.client.cloud;
 
+import com.yourname.radaraddon.weather.RegionalWeatherField;
 import com.yourname.radaraddon.weather.WeatherMotion;
 import java.math.*;
 import java.util.*;
 
 public final class CloudMotionProbe {
-    private static final int[] PERIODS = {96000,48000,20000,8000,10000,900,1800,24000};
-    private static final String[] NAMES = {"WeatherPhase","PatchLargePhase","PatchSmallPhase",
-            "BodyPhase","StormBodyPhase","DetailPhase","StormDetailPhase","StratusPhase"};
+    private static final int[] PERIODS = {
+            96000, 384000, 48000, 20000, 192000, 80000, 8000, 40000, 900, 7200, 24000};
+    private static final String[] NAMES = {
+            "WeatherPhase", "StormWeatherPhase", "PatchLargePhase", "PatchSmallPhase",
+            "StormPatchLargePhase", "StormPatchSmallPhase", "BodyPhase", "StormBodyPhase",
+            "DetailPhase", "StormDetailPhase", "StratusPhase"};
     private static final double PHASE_ERROR = 0x1.0p-24;
     private static final Map<String,Integer> groups = new LinkedHashMap<>();
     private static final List<String> failures = new ArrayList<>();
@@ -277,7 +281,7 @@ public final class CloudMotionProbe {
         check(Arrays.equals(bindings.get(4),new int[]{GL_TEXTURE_3D,noise})&&
                 Arrays.equals(bindings.get(5),new int[]{GL_TEXTURE_3D,shape}),"actual volume texture bindings");
         int phaseCount=0;for(String key:output.uniforms.keySet())if(key.endsWith("Phase"))phaseCount++;
-        check(phaseCount==9,"exactly nine independent texture phases");
+        check(phaseCount==NAMES.length+1,"all horizontal texture phases plus anisotropic cirrus");
         float[] cirrus=(float[])output.uniforms.get("CirrusPhase");
         check(circular(cirrus[0],reference(ticks,partial,camera.x,28000,30))<=PHASE_ERROR,"cirrus X stretched period");
         check(circular(cirrus[1],reference(ticks,partial,camera.z,6000,9))<=PHASE_ERROR,"cirrus Z stretched period");
@@ -565,12 +569,16 @@ def execute(root=ROOT):
         "composite_uses_same_snapshot": "volumeInputs(composite, camera, gameTime, partialTick, seaLevel, sunAngle, light);" in renderer_text,
         "history_keeps_tick_and_partial_separate": "previousGameTime = gameTime; previousPartialTick = partialTick;" in renderer_text,
     }
+    weather_dir = Path("src/main/java/com/yourname/radaraddon/weather")
+    weather_sources = {weather_dir / name: (root / weather_dir / name).read_bytes()
+                       for name in ("RegionalWeatherField.java", "WeatherMotion.java", "WeatherNoise.java", "WeatherSample.java")}
     with tempfile.TemporaryDirectory(prefix="cloud-motion-probe-") as temporary:
         temporary = Path(temporary)
         sources = temporary / PACKAGE
         sources.mkdir(parents=True)
         (sources / motion.name).write_bytes(motion_bytes)
-        (sources / "WeatherMotion.java").write_bytes((root / "src/main/java/com/yourname/radaraddon/weather/WeatherMotion.java").read_bytes())
+        for path, content in weather_sources.items():
+            (sources / path.name).write_bytes(content)
         (sources / "CloudMotionProbe.java").write_text(java)
         classes = temporary / "classes"
         subprocess.run(["java", "-XX:-UsePerfData", "-m", "jdk.compiler/com.sun.tools.javac.Main",
@@ -592,7 +600,7 @@ def execute(root=ROOT):
         "kind": "actual_CloudMotion_numeric_and_extracted_renderer_uniform_recovery_regression",
         "source_sha256": {MOTION: hashlib.sha256(motion_bytes).hexdigest(),
                           RENDERER: hashlib.sha256(renderer_bytes).hexdigest(),
-                          "src/main/java/com/yourname/radaraddon/weather/WeatherMotion.java": hashlib.sha256((root / "src/main/java/com/yourname/radaraddon/weather/WeatherMotion.java").read_bytes()).hexdigest()},
+                          **{path.as_posix(): hashlib.sha256(content).hexdigest() for path, content in weather_sources.items()}},
         "probe_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
         "extracted_methods_sha256": {name: hashlib.sha256(text.encode()).hexdigest() for name, text in parts.items()},
         "phase_error_tolerance_cycles": 2**-24,

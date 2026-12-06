@@ -8,6 +8,7 @@ import com.yourname.radaraddon.dhground.DhGroundConfig;
 import com.yourname.radaraddon.dhground.client.FarFxDepth;
 import com.yourname.radaraddon.dhground.client.DhGroundComposite;
 import java.nio.ByteBuffer;
+import com.yourname.radaraddon.weather.RegionalWeatherField;
 import com.yourname.radaraddon.weather.WeatherNoise;
 import com.yourname.radaraddon.weather.WeatherMotion;
 import net.minecraft.client.Minecraft;
@@ -252,15 +253,19 @@ public final class CumulusRenderer {
         // receives its world/wind phase in double precision before the float upload;
         // absolute world age and distant coordinates never enter the GPU advection sum.
         shader.vector("Camera", 0.0f, (float)camera.y, 0.0f);
-        windPhase(shader, "WeatherPhase", camera, gameTime, partialTick, 96000);
+        int stormScale = RegionalWeatherField.STORM_HORIZONTAL_SCALE;
+        windPhase(shader, "WeatherPhase", camera, gameTime, partialTick, RegionalWeatherField.WEATHER_PERIOD);
+        windPhase(shader, "StormWeatherPhase", camera, gameTime, partialTick, RegionalWeatherField.STORM_PERIOD);
         windPhase(shader, "PatchLargePhase", camera, gameTime, partialTick, 48000);
         windPhase(shader, "PatchSmallPhase", camera, gameTime, partialTick, 20000);
+        windPhase(shader, "StormPatchLargePhase", camera, gameTime, partialTick, 48000 * stormScale);
+        windPhase(shader, "StormPatchSmallPhase", camera, gameTime, partialTick, 20000 * stormScale);
         windPhase(shader, "StratusPhase", camera, gameTime, partialTick, 24000);
         shader.pair("CirrusPhase",CloudMotion.phaseX(gameTime,partialTick,camera.x,28000),CloudMotion.phaseZ(gameTime,partialTick,camera.z,6000));
         windPhase(shader, "BodyPhase", camera, gameTime, partialTick, 8000);
-        windPhase(shader, "StormBodyPhase", camera, gameTime, partialTick, 10000);
+        windPhase(shader, "StormBodyPhase", camera, gameTime, partialTick, 10000 * stormScale);
         windPhase(shader, "DetailPhase", camera, gameTime, partialTick, 900);
-        windPhase(shader, "StormDetailPhase", camera, gameTime, partialTick, 1800);
+        windPhase(shader, "StormDetailPhase", camera, gameTime, partialTick, 1800 * stormScale);
         shader.scalar("WeatherEvolution", WeatherMotion.evolution(gameTime, partialTick));
         shader.scalar("SeaLevel", seaLevel);
         shader.vector("Sun", (float)(-Math.sin(sunAngle) / Math.sqrt(1.04)),
