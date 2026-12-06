@@ -14,9 +14,15 @@
 - 原JFR留本机 C:/Users/3k9s/AppData/Local/Temp/rain-flight-stall-1206.jfr；只入库选定调用栈，避免上传整份诊断元信息。原始用户CSV与摘要在 ../evidence/flight-stall-20261206/。
 
 ## 修复与验收
-- [ ] Seat2眼部探测只读已加载块；已加载水仍走原查询；未知返回空流体。普通生物/弹体查询保持原行为。
-- [ ] 专项覆盖缺块、水、空气、VS多次变换查询、非标记实体；完整reobf/seal。
+- [x] Seat2眼部探测只读已加载块；已加载水仍走原查询；未知返回空流体。普通生物/弹体查询保持原行为。
+- [x] 22项专项覆盖缺块、水、空气、VS多次变换查询、非标记实体；完整reobf/seal。
 - [ ] 同航线实机对比服务端长tick、>100ms帧与VS真实速度。未完成前不宣布不卡。
 - [ ] 原始484ms帧还缺调用栈；下次trace stacks需覆盖该窗口，区分GL提交/回收、DH锁和调度等待。不能仅按后续JFR推断原始帧。
 - [ ] 雨声：原版rain1..8约1.97–2.19s、首尾100ms RMS仅中段12–25%，直接loop周期淡出。待无缝衔接实现与真实听感验收。
 - [ ] 雷暴：云storm仅coverage，而雨还受humidity/生物群系/高度约束，闪电又需rain>=.25；需共同场景验证再改，尚未宣布根因。
+
+## 构建与替换记录
+- b9e7cd363：22专项和reobf/seal通过。初包9C742C1A已备份替换，但构建前尚有上轮部署文档未提交，导致build.properties标dirty，标准部署日志拒绝。现在提交遗留文档后重打同一代码，不重复跑已过的专项；最终SHA以deploy-log为准。
+- 正式游戏已正常退出。旧55A89E32及IF配置备份D:/CodexBuilds/releases/seat-eye-if-compat-20261206-163557/previous。
+- 正式IF 1.2.18+1.20.4仍开启fast_buffer_upload。用既有校验工具只改该字段为false，配置a9192ef0→eb8ae0ff；自动备份radaraddon-backups/if-upload-999812c8e92d48dab9ac35f45fb5ebce。依据旧R7原机兼容验证；本版收益仍待同航线复测。
+- 13区块、用户DH68未改；专服未部署；雨声和雷暴显示仍未修完。
