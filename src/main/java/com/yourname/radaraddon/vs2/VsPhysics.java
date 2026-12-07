@@ -765,7 +765,12 @@ public final class VsPhysics {
       return VsDeckInducer.getOrCreate(ship);
    }
 
-   /** GRP-1：钩锁绳两端的船挂这个（发布带逆惯量的快照、收反作用力、算分给本船的绳）；业务代码只经此取得。 */
+   /** Explicit diagnostic: bounded native read on physics thread, no world loading or force changes. */
+   public static ShipVoxelReadback probeShipVoxel(@Nullable Object ship, int x, int y, int z) {
+      return ShipVoxelReadbackInducer.request(ship, x, y, z);
+   }
+
+   /** GRP-1：钩锁绳两端的船发布快照与反作用力；业务代码只经此取得。 */
    @Nullable
    public static VsTetherInducer tetherController(@Nullable Object ship) {
       return VsTetherInducer.getOrCreate(ship);
