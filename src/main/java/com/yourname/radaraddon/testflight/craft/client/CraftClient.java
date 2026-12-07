@@ -13,9 +13,10 @@ public final class CraftClient {
     private static double wheel;
     private static final CraftAim aim=new CraftAim();
     private static boolean aimReady;
+    private static boolean cameraBroken;
     public static boolean ownsView(){
         var mc=Minecraft.getInstance();
-        return state!=null&&state.mode()==1&&mc.level==level&&mc.player!=null&&mc.player.getVehicle()!=null
+        return !cameraBroken&&state!=null&&state.mode()==1&&mc.level==level&&mc.player!=null&&mc.player.getVehicle()!=null
             &&!com.yourname.radaraddon.client.CameraOwnership.observerBlocked()
             &&!com.yourname.radaraddon.client.CameraOwnership.feedCapturing()
             &&!com.yourname.radaraddon.client.observer.ObserverController.active();
@@ -35,7 +36,37 @@ public final class CraftClient {
     public static void camera(net.minecraftforge.client.event.ViewportEvent.ComputeCameraAngles e){
         var mc=Minecraft.getInstance();
         if(!ownsView()||e.getCamera()!=mc.gameRenderer.getMainCamera())return;
-        initAim();e.setYaw((float)aim.yaw());e.setPitch((float)aim.pitch());e.setRoll(0);
+        initAim();
+        try {
+            var ship=com.yourname.radaraddon.vs2.VsPhysics.seatedShip(mc.player);
+            net.minecraft.world.phys.Vec3 at;
+            if(mc.options.getCameraType().isFirstPerson()){
+                at=mc.player.getEyePosition((float)e.getPartialTick());
+                if(com.yourname.radaraddon.vs2.VsPhysics.isShipyardBlock(mc.level,mc.player.blockPosition()))
+                    at=com.yourname.radaraddon.vs2.VsPhysics.pointToWorld(ship,at,true);
+            }else{
+                var bounds=com.yourname.radaraddon.vs2.VsPhysics.localBounds(ship);if(bounds==null)return;
+                var pivot=com.yourname.radaraddon.vs2.VsPhysics.pointToWorld(ship,bounds.getCenter(),true);if(pivot==null)return;
+                double distance=CraftMix.clamp(Math.max(bounds.getXsize(),bounds.getZsize())*.9,12,64);
+                var look=net.minecraft.world.phys.Vec3.directionFromRotation((float)aim.pitch(),(float)aim.yaw());
+                var up=net.minecraft.world.phys.Vec3.directionFromRotation((float)aim.pitch()-90,(float)aim.yaw());
+                at=pivot.subtract(look.scale(distance)).add(up.scale(distance*.16));
+                // Same loaded client-side ray as the crew orbit camera, excluding our own aircraft.
+                var hit=org.valkyrienskies.mod.common.world.RaycastUtilsKt.clipIncludeShips(mc.level,
+                    new net.minecraft.world.level.ClipContext(pivot,at,net.minecraft.world.level.ClipContext.Block.VISUAL,
+                    net.minecraft.world.level.ClipContext.Fluid.NONE,mc.player),true,com.yourname.radaraddon.vs2.VsPhysics.shipId(ship));
+                if(hit!=null&&hit.getType()!=net.minecraft.world.phys.HitResult.Type.MISS){
+                    var ray=at.subtract(pivot);double length=ray.length();
+                    if(length>1e-5)at=pivot.add(ray.scale(Math.max(0,pivot.distanceTo(hit.getLocation())-.3)/length));
+                }
+            }
+            if(at==null)return;
+            com.yourname.radaraddon.client.CameraPositions.set(e.getCamera(),at);
+            e.setYaw((float)aim.yaw());e.setPitch((float)aim.pitch());e.setRoll(0);
+        }catch(ReflectiveOperationException|RuntimeException ex){
+            cameraBroken=true;
+            com.yourname.radaraddon.RadarAddonMod.LOGGER.error("[CraftFly] camera disabled after failure",ex);
+        }
     }
     @SubscribeEvent public static void scroll(net.minecraftforge.client.event.InputEvent.MouseScrollingEvent e){
         var mc=Minecraft.getInstance();
@@ -43,7 +74,7 @@ public final class CraftClient {
         if(Double.isFinite(e.getScrollDelta()))wheel=CraftMix.clamp(wheel+e.getScrollDelta(),-8,8);
         e.setCanceled(true);
     }
-    public static void receive(CraftStatePacket p){if(state==null || state.token()!=p.token()||state.mode()!=p.mode()){wheel=0;aimReady=false;}state=p.mode()==1 || p.mode()==2?p:null;level=Minecraft.getInstance().level;}
+    public static void receive(CraftStatePacket p){if(state==null || state.token()!=p.token()||state.mode()!=p.mode()){wheel=0;aimReady=false;cameraBroken=false;}state=p.mode()==1 || p.mode()==2?p:null;level=Minecraft.getInstance().level;}
     @SubscribeEvent public static void tick(TickEvent.ClientTickEvent e){
         if(e.phase!=TickEvent.Phase.END)return;var mc=Minecraft.getInstance();
         boolean levelKey=false;while(CraftKeys.LEVEL.consumeClick())levelKey=true;

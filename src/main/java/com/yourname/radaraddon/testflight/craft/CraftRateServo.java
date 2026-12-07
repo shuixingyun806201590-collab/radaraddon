@@ -6,7 +6,9 @@ public final class CraftRateServo {
     public void reset(){integral=0;}
     public double step(double demand,double measured,double gain,double authority,double limit){
         double error=demand-measured;
-        double proposed=CraftMix.clamp(integral+error*.05*.035,-.06,.06);
+        // Learn trim only near capture. Integrating a long saturated turn stores a second, unwanted turn.
+        boolean trim=Math.abs(demand)<.15 && Math.abs(measured)<.25;
+        double proposed=trim?CraftMix.clamp(integral+error*.05*.015,-.06,.06):integral*.9;
         double output=(error*gain+proposed)*authority;
         if(Math.abs(output)<limit || Math.signum(error)!=Math.signum(output))integral=proposed;
         return CraftMix.clamp((error*gain+integral)*authority,-limit,limit);
