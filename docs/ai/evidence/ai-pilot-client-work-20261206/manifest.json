@@ -1,0 +1,18 @@
+{
+  "baseline": "1ff0a3a674aa8c59bbc5c234be8d8a2cb028667af9d2942ef58ccffdfa673f4a",
+  "probe": "29b738774f2fa7eb8f83137f371e13a0c3b76738ea9905673f74008c438ee101",
+  "modCount": 135,
+  "seedFixture": "8799d65b99d28d9fcad407b0300e67dffd4587958c006dc56413b6a805b0382e",
+  "window": [
+    1280,
+    720
+  ],
+  "settings": "copied unchanged; isolated spectator viewpoint; native graphics",
+  "mode": "pilot-functional",
+  "candidate": "7cfc382c24a64ea9c6d6ff9f924541486bbe1e8b0756a684d3cbec9bb6015ef2",
+  "scope": "Eight real hulls only: verify corrected spawn, client pose and visibility; no FPS comparison",
+  "buildMetadata": "b04ef0949 dirty=false",
+  "heapMiB": 10240,
+  "fps_comparison_valid": false,
+  "comparisonLimitation": "Functional run only. No matched old-build control; below normal 15360 MiB heap."
+}

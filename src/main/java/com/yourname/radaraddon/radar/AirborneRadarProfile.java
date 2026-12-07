@@ -11,22 +11,22 @@ public final class AirborneRadarProfile {
             2, "机载 AESA", 900.0, true, 8000.0, 4500.0, 8, 10,
             60f, 30f, 60f, 20f, true, 1.40, 2, 10);
     public static final AirborneRadarProfile SAPFIR_23 = new AirborneRadarProfile(
-            3, "蓝宝石-23", 120.0, false, 6000.0, 2000.0, 2, 20,
+            3, "机载雷达", 120.0, false, 6000.0, 2000.0, 2, 20,
             45f, 20f, 45f, 15f, false, 0.65, 4, 60);
     public static final AirborneRadarProfile N001 = new AirborneRadarProfile(
-            4, "N001 倒卡雷达", 360.0, false, 8000.0, 3300.0, 4, 15,
+            4, "倒卡雷达", 360.0, false, 8000.0, 3300.0, 4, 15,
             60f, 25f, 60f, 20f, false, 0.85, 3, 40);
     public static final AirborneRadarProfile ZHUK_ME = new AirborneRadarProfile(
-            5, "Zhuk-ME 甲虫雷达", 520.0, false, 8000.0, 3800.0, 6, 12,
+            5, "机械扫描雷达", 520.0, false, 8000.0, 3800.0, 6, 12,
             60f, 25f, 60f, 20f, false, 1.05, 3, 30);
     public static final AirborneRadarProfile N011M_BARS = new AirborneRadarProfile(
-            6, "N011M Bars 雷达", 800.0, true, 12000.0, 4800.0, 8, 12,
+            6, "无源相控阵雷达", 800.0, true, 12000.0, 4800.0, 8, 12,
             60f, 30f, 60f, 20f, true, 1.25, 3, 24);
     public static final AirborneRadarProfile N035_IRBIS = new AirborneRadarProfile(
-            7, "N035 雪豹雷达", 1300.0, true, 16000.0, 6000.0, 10, 10,
+            7, "高性能无源相控阵雷达", 1300.0, true, 16000.0, 6000.0, 10, 10,
             60f, 30f, 60f, 20f, true, 1.55, 2, 12);
     public static final AirborneRadarProfile N036_BYELKA = new AirborneRadarProfile(
-            8, "N036 松鼠雷达", 1600.0, true, 16000.0, 7000.0, 12, 8,
+            8, "有源相控阵雷达", 1600.0, true, 16000.0, 7000.0, 12, 8,
             60f, 30f, 60f, 20f, true, 1.80, 2, 8);
 
     public final int id;

@@ -8,3 +8,7 @@
 - 封存构建与部署：待完成。实机召唤/重进含AI世界、多人及天气正常同步待验。部署前核对正式包未被其他会话替换并确保游戏退出；保留原包，不操作存档。
 
 - 首包62cbf135ea6e封存构建通过2m55s，SHA3D6319A3；替换前比对发现正式包更新为f88e45f80271/F1593815，已拒绝覆盖，首包不部署。已合入f88e45f80（Seat2修复及记录）再构建；天气生产方法不变，不重复专项。
+
+- 最终源码eaa915bc4c7e，dirty=false，reobfJar/sealCores通过2m；SHA256 1ff0a3a674aa8c59bbc5c234be8d8a2cb028667af9d2942ef58ccffdfa673f4a。确认无MC进程且正式包仍F1593815后，已备份并部署海猴，替换后哈希一致；没有修改存档或其他整合包。实机召唤仍待验。
+- 原包备份build/deployment-backups/20261206-weather-fake-player/early-warning-0.1.7.0-before.jar，清单manifest.json。deploy-log工具被未更新的TAOV2包缺少build.properties中断，故仅手动登记此次已核实的海猴部署，不标记其他目标。
+- 假人后续性能依据：TAOV0.7.21 AiBoundFakePlayer.m_8119_没有super玩家tick；每拍寿命/归属查询、List.contains、位置更新及ServerChunkCache.move。不可将其直接描述为执行完整真人tick；优先取证外部玩家循环和区块移动开销。

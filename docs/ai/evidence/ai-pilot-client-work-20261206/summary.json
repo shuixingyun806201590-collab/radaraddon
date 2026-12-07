@@ -1,0 +1,16 @@
+{
+  "source": "b04ef09496e3",
+  "sha256": "7cfc382c24a64ea9c6d6ff9f924541486bbe1e8b0756a684d3cbec9bb6015ef2",
+  "heapMiB": 10240,
+  "nativeFunctional": true,
+  "visibleHulls": 8,
+  "clientHulls": 8,
+  "normalExit": true,
+  "fpsComparison": false,
+  "notes": [
+    "0/1/4/8 first run completed, one paused segment invalid for timing",
+    "Full-scale screenshot initially misread; enlarged image confirms two rows of four aircraft",
+    "Existing forceTeleport destLevel=null independently confirmed and corrected using prior AI branch fix",
+    "Not autonomous combat or 20km acceptance"
+  ]
+}

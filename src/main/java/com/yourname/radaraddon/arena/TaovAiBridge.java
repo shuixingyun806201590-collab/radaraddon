@@ -397,38 +397,13 @@ public final class TaovAiBridge {
             @SuppressWarnings("unchecked")
             Optional<?> opt = (Optional<?>) getShipOf.invoke(manager, shipId);
             if (opt == null || opt.isEmpty()) return;
-            Object ship = opt.get();
-            String dim = level.dimension().location().toString();
-            Object world = VS2ShipOps.getShipObjectWorld(level);
-            if (world == null) {
-                VS2ShipOps.teleportShip(level, ship, pos);
-                return;
-            }
-            Class<?> v3dc = Class.forName("org.joml.Vector3dc");
-            Class<?> qdc = Class.forName("org.joml.Quaterniondc");
-            Class<?> impl = Class.forName("org.valkyrienskies.core.impl.game.ShipTeleportDataImpl");
-            Vector3d p = new Vector3d(pos.x, pos.y, pos.z);
-            Quaterniond r = rot != null ? rot : new Quaterniond();
-            Vector3d z = new Vector3d();
-            Object data = impl.getConstructor(v3dc, qdc, v3dc, v3dc, String.class, Double.class)
-                    .newInstance(p, r, z, z, dim, Double.valueOf(1.0));
-            Method tp = null;
-            for (Method m : world.getClass().getMethods()) {
-                if ("teleportShip".equals(m.getName()) && m.getParameterCount() == 2) {
-                    tp = m;
-                    break;
-                }
-            }
-            if (tp != null) {
-                tp.invoke(world, ship, data);
-            } else {
-                VS2ShipOps.teleportShip(level, ship, pos);
+            // Use the shared VS path: it resolves the VS dimension id and preserves the complete requested rotation.
+            // The old registry-key id entered VS's cross-dimension branch, threw after changing the pose, then retried.
+            if (!VsPhysics.teleportPose(level, opt.get(), pos, rot != null ? rot : new Quaterniond())) {
+                RadarAddonMod.LOGGER.warn("[ArenaAI] forceTeleport rejected id={}", shipId);
             }
         } catch (Throwable t) {
-            Throwable cause = t.getCause() != null ? t.getCause() : t;
-            RadarAddonMod.LOGGER.warn("[ArenaAI] forceTeleport failed id={}: {}", shipId, cause.toString());
-            Object ship = VS2ReflectionHelper.getShipById(level, shipId);
-            VS2ShipOps.teleportShip(level, ship, pos);
+            RadarAddonMod.LOGGER.warn("[ArenaAI] forceTeleport failed id=" + shipId, t);
         }
     }
 

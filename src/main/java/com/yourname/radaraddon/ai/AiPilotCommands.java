@@ -41,6 +41,10 @@ public final class AiPilotCommands {
 	public static void onRegister(RegisterCommandsEvent event) {
 		event.getDispatcher().register(Commands.literal("radar_ai")
 				.requires(s -> s.hasPermission(2))
+                .then(Commands.literal("fake_work").executes(c -> {
+                    c.getSource().sendSuccess(() -> Component.literal(AiPilotClientWork.counters()), false);
+                    return 1;
+                }))
 				.then(Commands.literal("pilot")
 						.executes(c -> list(c.getSource()))
 						.then(Commands.argument("ship", LongArgumentType.longArg(1L))

@@ -1,0 +1,42 @@
+1796549393908 SETUP blueprint=default-noxes-FOX3 poses=held naturalTAOV=false mode=count-baseline
+1796549483917 FAKE_WORK TAOV假人客户端工作裁剪：区块发送遍历=0，实体观察者遍历=0（累计命中，不是FPS成绩；坐标/加载票/VS观察者保持原流程）
+1796549483918 SETTLE count=0 view=front
+1796549504693 START n0-front clientHulls=0 allClientShips=0 nano=14002458769600
+1796549526900 STOP n0-front [DhGround] saved farmesh-flight-1796549526824.txt and farmesh-flight-1796549526824-frames.csv (1771 frames)
+1796549526970 FAKE_WORK TAOV假人客户端工作裁剪：区块发送遍历=0，实体观察者遍历=0（累计命中，不是FPS成绩；坐标/加载票/VS观察者保持原流程）
+1796549526971 SETTLE count=0 view=back
+1796549547027 START n0-back clientHulls=0 allClientShips=0 nano=14044808206600
+1796549569116 STOP n0-back [DhGround] saved farmesh-flight-1796549569074.txt and farmesh-flight-1796549569074-frames.csv (2600 frames)
+1796549570835 SPAWN id=6 count=1 milliseconds=1427.6013 readyWaitMs=155.2227
+1796549571509 FAKE_WORK TAOV假人客户端工作裁剪：区块发送遍历=1，实体观察者遍历=1（累计命中，不是FPS成绩；坐标/加载票/VS观察者保持原流程）
+1796549571510 SETTLE count=1 view=front
+1796549591529 START n1-front clientHulls=1 allClientShips=1 nano=14089309794900
+1796549755659 STOP n1-front [DhGround] saved farmesh-flight-1796549755485.txt and farmesh-flight-1796549755485-frames.csv (19271 frames)
+1796549755722 FAKE_WORK TAOV假人客户端工作裁剪：区块发送遍历=582，实体观察者遍历=582（累计命中，不是FPS成绩；坐标/加载票/VS观察者保持原流程）
+1796549755722 SETTLE count=1 view=back
+1796549775785 START n1-back clientHulls=1 allClientShips=1 nano=14273566233200
+1796549797895 STOP n1-back [DhGround] saved farmesh-flight-1796549797838.txt and farmesh-flight-1796549797838-frames.csv (2603 frames)
+1796549798203 SPAWN id=7 count=2 milliseconds=219.3874 readyWaitMs=14.9818
+1796549800551 SPAWN id=8 count=3 milliseconds=298.1652 readyWaitMs=29.5822
+1796549802760 SPAWN id=9 count=4 milliseconds=179.5186 readyWaitMs=11.2521
+1796549802786 FAKE_WORK TAOV假人客户端工作裁剪：区块发送遍历=1659，实体观察者遍历=1659（累计命中，不是FPS成绩；坐标/加载票/VS观察者保持原流程）
+1796549802786 SETTLE count=4 view=front
+1796549822835 START n4-front clientHulls=4 allClientShips=4 nano=14320615953500
+1796549844910 STOP n4-front [DhGround] saved farmesh-flight-1796549844886.txt and farmesh-flight-1796549844886-frames.csv (2595 frames)
+1796549844970 FAKE_WORK TAOV假人客户端工作裁剪：区块发送遍历=5035，实体观察者遍历=5035（累计命中，不是FPS成绩；坐标/加载票/VS观察者保持原流程）
+1796549844970 SETTLE count=4 view=back
+1796549865038 START n4-back clientHulls=4 allClientShips=4 nano=14362819263400
+1796549887111 STOP n4-back [DhGround] saved farmesh-flight-1796549887088.txt and farmesh-flight-1796549887088-frames.csv (2603 frames)
+1796549887368 SPAWN id=10 count=5 milliseconds=176.1278 readyWaitMs=20.5044
+1796549889589 SPAWN id=11 count=6 milliseconds=206.1871 readyWaitMs=12.4809
+1796549891867 SPAWN id=12 count=7 milliseconds=176.7452 readyWaitMs=68.0847
+1796549894047 SPAWN id=13 count=8 milliseconds=193.2782 readyWaitMs=31.5673
+1796549894089 FAKE_WORK TAOV假人客户端工作裁剪：区块发送遍历=9223，实体观察者遍历=9223（累计命中，不是FPS成绩；坐标/加载票/VS观察者保持原流程）
+1796549894089 SETTLE count=8 view=front
+1796549914135 START n8-front clientHulls=8 allClientShips=8 nano=14411916238000
+1796549936207 STOP n8-front [DhGround] saved farmesh-flight-1796549936184.txt and farmesh-flight-1796549936184-frames.csv (2590 frames)
+1796549936294 FAKE_WORK TAOV假人客户端工作裁剪：区块发送遍历=15999，实体观察者遍历=15999（累计命中，不是FPS成绩；坐标/加载票/VS观察者保持原流程）
+1796549936294 SETTLE count=8 view=back
+1796549956330 START n8-back clientHulls=8 allClientShips=8 nano=14454112151500
+1796549978403 STOP n8-back [DhGround] saved farmesh-flight-1796549978381.txt and farmesh-flight-1796549978381-frames.csv (2597 frames)
+1796549978651 END stages=8 mode=count-baseline held-pose-only
