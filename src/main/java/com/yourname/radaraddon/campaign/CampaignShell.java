@@ -105,7 +105,7 @@ public final class CampaignShell {
 
     /** A freshly bound or a cooled-down physics unit that should fly as a shell. */
     static boolean wants(ServerLevel l, CampaignSavedData d, CampaignUnit u) {
-        return !CampaignEncounter.participating(u) && !u.shell && kind(u.kind) && room(d) && CampaignRuntime.near(l, u.pos) > d.config.get("shell_near");
+        return !CampaignEncounter.participating(u) && !CampaignWeaponRetention.holds(l,u) && !u.shell && kind(u.kind) && room(d) && CampaignRuntime.near(l, u.pos) > d.config.get("shell_near");
     }
 
     public static boolean isShell(ServerLevel l, long shipId) {
@@ -113,8 +113,8 @@ public final class CampaignShell {
         return u != null && u.shell && u.shipId == shipId;
     }
 
-    static void enter(ServerLevel l, CampaignSavedData d, CampaignUnit u, Object ship) {
-        if (ship == null || CampaignEncounter.participating(u)) return;
+    static boolean enter(ServerLevel l, CampaignSavedData d, CampaignUnit u, Object ship) {
+        if (ship == null || CampaignEncounter.participating(u) || CampaignWeaponRetention.holdsNow(l,u)) return false;
         VsPhysics.setStatic(ship, true); // a hold: QoS / control wake never clear it
         u.shell = true;
         com.yourname.radaraddon.munition.terrain.AmmoChunkLeases.release(l, u.id);
@@ -122,6 +122,7 @@ public final class CampaignShell {
         KinematicShipVelocity.put(u.shipId, u.vel);
         VS2ShipOps.teleportKinematic(l, ship, u.pos, hull(u), u.vel);
         d.setDirty();
+        return true;
     }
 
     /** Hand the hull to physics / TAOV, flying at the computed velocity. */
@@ -144,7 +145,7 @@ public final class CampaignShell {
         if (VsPhysics.knownElsewhere(l, ship)) return; // DIM-1: a hull in another dimension is not flown; schedule() lets it go (CampaignBodies.exiles)
         double near = d.config.get("shell_near");
         boolean slot = CampaignShell.physics(d) < d.config.get("live_limit");
-        if (CampaignEncounter.participating(u)) {
+        if (CampaignEncounter.participating(u) || CampaignWeaponRetention.holds(l,u)) {
             // Existing shells from older saves queue for a real slot; never fire or pose a combat stand-in.
             if (slot) release(l,d,u,ship);
             else u.diagnostic="waiting_encounter_physics";

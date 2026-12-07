@@ -75,7 +75,7 @@ check("if (!slot) holdOutside(l, u, near + 100);" in tick, "no slot: wait outsid
 check(tick.index("CampaignRuntime.move(l, d, u);") < tick.index("teleportKinematic(l, ship, u.pos, hull(u), u.vel)"), "move then teleport")
 check("KinematicShipVelocity.put(id, u.vel);" in tick and "if (!u.alive()) { teardown(l, d, u, id); return; }" in tick, "velocity published; retired hull removed")
 check("if (!VsPhysics.isStaticHeld(u.shipId)) VsPhysics.setStatic(ship, true);" in tick, "re-held after a restart")
-enter = body(SHELL, "static void enter(ServerLevel l, CampaignSavedData d, CampaignUnit u, Object ship) {")
+enter = body(SHELL, "static boolean enter(ServerLevel l, CampaignSavedData d, CampaignUnit u, Object ship) {")
 check("VsPhysics.setStatic(ship, true)" in enter and "AmmoChunkLeases.release(l, u.id)" in enter and "AiFarKeep.release(l, u.shipId)" in enter,
       "static hold, leases and follow ticket dropped")
 rel = body(SHELL, "static void release(ServerLevel l, CampaignSavedData d, CampaignUnit u, Object ship) {")

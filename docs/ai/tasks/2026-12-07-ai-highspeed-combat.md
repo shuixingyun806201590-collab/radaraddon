@@ -130,3 +130,13 @@ python tools/ai/ai_perf_live/run_probe.py --run --mode highspeed-native --native
 - 剩余：原生默认AI速度、真实机体驻留/物理回调、20km目标取得与武器伤害/显示链及2–4/8机FPS；平静返航仍按旧规则释放，远距在途导弹对返航目标的生命周期保护还须在武器链核对，不能把本阶段当完整20km交战验收。
 
 - 本阶段集中`compileJava --offline`通过，1m9s，日志`build/ai-campaign-encounter-20261207-compile.log`；未重新打包或覆盖正式游戏。
+
+
+## 在途武器生命周期（12-07）
+
+- 本会话占用`CampaignWeaponRetention/Pins`与战役回收/静态转换接线。在20.5km内，真实、存活、移动的战役单位若是活动导弹的target_ship/launch_ship，或逻辑战役弹的target/source contact，保持真实机体；非参战的RETURN等任务也适用。不据此生成原本不存在的机体，不扩展探测、开火权限或玩家可见性。
+- 活动弹通过现有ActiveMissileIndex解析（含逻辑实体），排除不存在/死亡/已移除实体；逻辑CampaignShot排除ended。来源只读既有launch_ship戳或CampaignSource，不用弹经过的附近船体猜来源。
+- 同一维度/游戏拍普通查询共用一次快照；实际virtualize或enter shell前，缓存否定结果强制刷新，避免同拍后发的导弹漏保活；肯定结果最多保守多留一拍。新拍、时间回退、维度卸载、服务器停止刷新或清理。
+- shell.enter改为返回是否真正转换；收到同拍新导弹而拒绝转换时，调度器不再错误live--，避免物理名额账少算。旧壳有活动武器依赖时也等物理名额，不继续当静态攻击替身。
+- `test_campaign_weapon_retention.py`33项过：缓存次数、同拍晚发、改目标、发射来源、死亡/移除/失联索引、逻辑弹目标/来源/结束、20.5km边界、维度/回退/卸载/停止、虚拟/死亡/固定单位/FakeLevel/线程排除及生产回收/转换接线。编译真实新helper与最小索引/单位夹具；不是原生导弹运动或伤害证据。
+- 已过飞控/驻留/战役范围套件未重复；对应旧检查仅同步签名/接线字符串。准备将免世界票、船坞驻留、战役范围与武器依赖集中封存；不再单独compileJava再重复整包。

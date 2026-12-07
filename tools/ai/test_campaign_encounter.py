@@ -52,9 +52,9 @@ shell=(SRC/'CampaignShell.java').read_text(encoding='utf-8')
 assert 'gap<=CampaignShell.spawnRange(d,u)' in bodies and 'distance>CampaignShell.dropRange(d,u)' in bodies
 virtualize=bodies.split('private static boolean virtualize(')[1].split('static boolean spawnChunksReady(')[0]
 assert virtualize.index('CampaignEncounter.keepPhysical')<virtualize.index('CampaignAiPilots.release')
-assert '!CampaignEncounter.keepPhysical(CampaignEncounter.participating(x),CampaignRuntime.near(l,x.pos))&&x.alive()' in bodies
+assert '!CampaignEncounter.keepPhysical(CampaignEncounter.participating(x),CampaignRuntime.near(l,x.pos))&&!CampaignWeaponRetention.holds(l,x)&&x.alive()' in bodies
 assert '&&!(CampaignShell.wants(l,d,u))' in bodies
-assert 'return !CampaignEncounter.participating(u) && !u.shell' in shell
+assert 'return !CampaignEncounter.participating(u) && !CampaignWeaponRetention.holds(l,u) && !u.shell' in shell
 tick=shell.split('static void tick(')[1].split('static final com.yourname')[0]
 assert tick.index('waiting_encounter_physics')<tick.index('CampaignRuntime.move(')<tick.index('fire(l, d, u)')
 for name in ('CampaignCitySiege','CampaignHerald'):

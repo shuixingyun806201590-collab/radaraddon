@@ -281,7 +281,7 @@ public final class CampaignBodies {
                 }else{u.farSince=-1;
                     // A physics aircraft that has left the fight back out past shell_near (+400 hysteresis) becomes a shell again.
                     if(!u.shell&&CampaignShell.wants(l,d,u)&&distance>d.config.get("shell_near")+400&&d.clock-u.lastHit>=QUIET_TICKS&&!CampaignCombat.engagedNear(l,u.pos,256)){
-                        Object hull=VsPhysics.shipById(l,u.shipId);if(hull!=null&&!com.yourname.radaraddon.blueprint.BlueprintIO.hasPlayerOnShip(l,hull)){CampaignShell.enter(l,d,u,hull);live--;}}
+                        Object hull=VsPhysics.shipById(l,u.shipId);if(hull!=null&&!com.yourname.radaraddon.blueprint.BlueprintIO.hasPlayerOnShip(l,hull)){if(CampaignShell.enter(l,d,u,hull))live--;}}
                 }
                 continue;
             }
@@ -320,7 +320,7 @@ public final class CampaignBodies {
             // SPAWN_MIN_AIR. Before, only one past `materialize` was freed, so a wave's slots sat virtual behind idle hulls near the players.
             boolean siegeWaits=!transportWaits&&candidates.stream().anyMatch(u->CampaignFront.capExempt(d,u));
             // Farthest first; one that cannot be torn down right now (a ship or entity touching it) no longer blocks the next.
-            List<CampaignUnit> far=d.units.values().stream().filter(x->!CampaignEncounter.keepPhysical(CampaignEncounter.participating(x),CampaignRuntime.near(l,x.pos))&&x.alive()&&x.kind.mobile()&&x.live()&&!x.shell&&!x.task.equals("SUPPLY")&&d.clock-x.lastHit>=QUIET_TICKS
+            List<CampaignUnit> far=d.units.values().stream().filter(x->!CampaignEncounter.keepPhysical(CampaignEncounter.participating(x),CampaignRuntime.near(l,x.pos))&&!CampaignWeaponRetention.holds(l,x)&&x.alive()&&x.kind.mobile()&&x.live()&&!x.shell&&!x.task.equals("SUPPLY")&&d.clock-x.lastHit>=QUIET_TICKS
                     &&(transportWaits?!x.task.equals("RAID")&&!x.task.equals("EGRESS")&&CampaignRuntime.near(l,x.pos)>CampaignRuntime.SPAWN_MIN_AIR
                       :CampaignRuntime.near(l,x.pos)>d.config.get("materialize")||siegeWaits&&x.kind!=CampaignKind.SHIP&&!CampaignFront.capExempt(d,x)&&!CampaignRuntime.committed(x)&&CampaignRuntime.near(l,x.pos)>CampaignRuntime.SPAWN_MIN_AIR))
                 .sorted(Comparator.comparingDouble((CampaignUnit x)->CampaignRuntime.near(l,x.pos)).reversed()).limit(3).toList();
@@ -624,6 +624,7 @@ public final class CampaignBodies {
     }
     private static boolean virtualize(ServerLevel l,CampaignSavedData d,CampaignUnit u){
         if(CampaignEncounter.keepPhysical(CampaignEncounter.participating(u),CampaignRuntime.near(l,u.pos))){u.diagnostic="encounter_physics";return false;}
+        if(CampaignWeaponRetention.holdsNow(l,u)){u.diagnostic="weapon_in_flight";return false;}
         Object ship=VsPhysics.shipById(l,u.shipId);if(ship==null)return false;
         if(com.yourname.radaraddon.blueprint.BlueprintIO.hasPlayerOnShip(l,ship)){u.diagnostic="occupied_ship";return false;}
         var box=VsPhysics.worldBounds(ship);if(box!=null){
