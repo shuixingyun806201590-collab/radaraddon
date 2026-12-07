@@ -275,7 +275,7 @@ public interface LevelHeightAccessor {
 public class ChunkGenerator {}
 ''',
  'net/minecraft/world/level/levelgen/Heightmap.java': '''package net.minecraft.world.level.levelgen;
-public class Heightmap { public enum Types { WORLD_SURFACE_WG } }
+public class Heightmap { public enum Types { WORLD_SURFACE_WG, OCEAN_FLOOR_WG } }
 ''',
  'net/minecraft/world/level/levelgen/DensityFunction.java': '''package net.minecraft.world.level.levelgen;
 public interface DensityFunction {
@@ -504,6 +504,24 @@ public class BaseHeightHarness {
         java.util.concurrent.BlockingQueue<?> results = (java.util.concurrent.BlockingQueue<?>) resultsField.get(null);
         TerrainHarness.check(jobs.size() + jobs.remainingCapacity() == 128, "job queue has a physical cap");
         TerrainHarness.check(results.size() + results.remainingCapacity() == 128, "result queue has a physical cap");
+        NoiseBasedChunkGenerator.hold = true;
+        ServerLevel priority = noise();
+        for (int column = 0; column < 100; column++) AmmoBaseHeightService.offer(priority, column, 0);
+        AmmoBaseHeightService.setChunkFreeEnabled(true);
+        AmmoBaseHeightService.offerChunkFree(priority, 99, 0);
+        TerrainHarness.check(((AmmoHeightJob) jobs.peek()).chunkX() == 99,
+                "actual collision column overtakes old flight lookahead without duplicating the job");
+        TerrainHarness.check(AmmoBaseHeightService.pending(priority) == 100, "promotion preserves pending accounting");
+        AmmoBaseHeightService.discard(priority);
+        ServerLevel reserve = noise();
+        AmmoBaseHeightService.prefetch(reserve, new Vec3(0, 500, 0), new Vec3(10000, 0, 0));
+        TerrainHarness.check(AmmoBaseHeightService.pending(reserve) <= 112, "speculative corridor reserves collision slots");
+        TerrainHarness.check(AmmoBaseHeightService.offerChunkFree(reserve, -100, -100), "actual curved trajectory admitted under prefetch pressure");
+        TerrainHarness.check(((AmmoHeightJob) jobs.peek()).chunkX() == -100, "new critical column precedes speculative work");
+        AmmoBaseHeightService.discard(reserve);
+        AmmoBaseHeightService.setChunkFreeEnabled(false);
+        NoiseBasedChunkGenerator.hold = false;
+        awaitIdle();
         NoiseBasedChunkGenerator.hold = true;
         ServerLevel churn = noise();
         for (int round = 0; round < 20; round++) {

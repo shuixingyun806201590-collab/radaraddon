@@ -128,6 +128,15 @@ public final class AirbornePpiPainter {
             PpiFx.drawSweepFan(c, cx, cy, R - 2, dispScan, signed, C_ACCENT);
         }
 
+        if (f.scan.profileId >= 3 && f.mode == AirborneRadarBlockEntity.AirborneMode.TWS) {
+            float center = AirbornePpiGeom.scanAzCenter(f, ownHdg);
+            int half = AirbornePpiGeom.scanAzHalf(f);
+            for (int side = -1; side <= 1; side += 2) {
+                double edge = Math.toRadians(AirbornePpiGeom.worldToDisplayAngle(center + side * half, ownHdg));
+                c.line(cx, cy, cx + (int) (R * Math.cos(edge)), cy + (int) (R * Math.sin(edge)), 0x6600E5FF);
+            }
+        }
+
         if (f.mode == AirborneRadarBlockEntity.AirborneMode.SCR) {
             float left = AirbornePpiGeom.worldToDisplayAngle(f.scrScanAngle - 20f, ownHdg);
             float right = AirbornePpiGeom.worldToDisplayAngle(f.scrScanAngle + 20f, ownHdg);

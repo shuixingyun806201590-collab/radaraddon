@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.LinkedBlockingDeque;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
@@ -24,7 +25,7 @@ public final class AmmoBaseHeightService {
     public static final int GRID = 9;
     public static final double LOOKAHEAD_SECONDS = 2.0;
 
-    private static final BlockingQueue<AmmoHeightJob> QUEUE = new ArrayBlockingQueue<>(MAX_PENDING);
+    private static final LinkedBlockingDeque<AmmoHeightJob> QUEUE = new LinkedBlockingDeque<>(MAX_PENDING);
     private static final BlockingQueue<AmmoHeightSample> RESULTS = new ArrayBlockingQueue<>(MAX_PENDING);
     private static final Map<ServerLevel, AmmoHeightDimension> LEVELS = new IdentityHashMap<>();
     private static final ConcurrentHashMap<Integer, AmmoHeightDimension> BY_ID = new ConcurrentHashMap<>();
@@ -97,14 +98,14 @@ public final class AmmoBaseHeightService {
     public static boolean offer(ServerLevel level, int chunkX, int chunkZ) {
         if (!enabled || level == null) return false;
         prepareInternal(level);
-        return enqueue(level, chunkX, chunkZ) >= 0;
+        return enqueue(level, chunkX, chunkZ, false, false) >= 0;
     }
 
     /** Native flight remains enabled when the separate logical-ammunition runtime is disabled. */
     public static boolean offerChunkFree(ServerLevel level, int chunkX, int chunkZ) {
         if (!chunkFreeEnabled || level == null) return false;
         prepareInternal(level);
-        return enqueue(level, chunkX, chunkZ) >= 0;
+        return enqueue(level, chunkX, chunkZ, true, false) >= 0;
     }
 
     /**
@@ -270,6 +271,11 @@ public final class AmmoBaseHeightService {
 
     /** 1 queued, 0 already pending or cached, -1 rejected or unsupported. */
     private static int enqueue(ServerLevel level, int chunkX, int chunkZ) {
+        return enqueue(level, chunkX, chunkZ, false, true);
+    }
+
+    /** Actual swept columns precede speculative two-second lookahead; never wait or add workers. */
+    private static int enqueue(ServerLevel level, int chunkX, int chunkZ, boolean urgent, boolean speculative) {
         if (!running() || level == null || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) return -1;
         AmmoTerrainProvider.requireThread(level);
         if (Math.abs((long) chunkX) > 1_875_000L || Math.abs((long) chunkZ) > 1_875_000L) {
@@ -286,15 +292,28 @@ public final class AmmoBaseHeightService {
         AmmoHeightSample cached = dim.cache.getAndMoveToLast(chunk);
         if (cached != null && cached.generation() == dim.generation.get()
                 && cached.configVersion() == dim.configVersion) return 0;
-        if (dim.pending.contains(chunk)) return 0;
-        if (pendingCount >= MAX_PENDING) {
+        if (dim.pending.contains(chunk)) {
+            if (urgent) {
+                // At most 128 entries, server thread is the sole producer. A running job is not duplicated.
+                for (AmmoHeightJob queued : QUEUE) {
+                    if (queued.dimensionId() == dim.id && queued.chunkKey() == chunk
+                            && queued.generation() == dim.generation.get()) {
+                        if (QUEUE.remove(queued)) QUEUE.addFirst(queued);
+                        break;
+                    }
+                }
+            }
+            return 0;
+        }
+        if (pendingCount >= (speculative ? MAX_PENDING - 16 : MAX_PENDING)) {
             dim.rejected++;
             return -1;
         }
         dim.pending.add(chunk);
         pendingCount++;
-        if (!QUEUE.offer(new AmmoHeightJob(dim.id, chunk, chunkX, chunkZ, dim.generation.get(),
-                dim.configVersion, dim.column))) {
+        AmmoHeightJob job = new AmmoHeightJob(dim.id, chunk, chunkX, chunkZ, dim.generation.get(),
+                dim.configVersion, dim.column);
+        if (!(urgent ? QUEUE.offerFirst(job) : QUEUE.offerLast(job))) {
             dim.pending.remove(chunk);
             pendingCount--;
             dim.rejected++;

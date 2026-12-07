@@ -97,6 +97,29 @@ public final class TierKernelProbe {
  private static int checks;
  private static void require(boolean value,String name){checks++;if(!value)throw new AssertionError(name);}
  private static void near(double a,double b,String name){require(Math.abs(a-b)<1e-7,name+": "+a+" vs "+b);}
+ private static RadarDetectionTrace angle(AirborneRadarProfile p,double az,double el){
+  double a=Math.toRadians(az),e=Math.toRadians(el),x=1000*Math.cos(a)*Math.cos(e),y=1000*Math.sin(e),z=1000*Math.sin(a)*Math.cos(e);
+  SensorBody body=new SensorBody(42,x,3000+y,z,x*.08,y*.08,z*.08,12,4,12,100,null,false,false,false,"angle");
+  SensorSnapshot snapshot=new SensorSnapshot(1,1,1,1,100,123,63,new SensorBody[]{body},SensorHeightGrid.empty(63),new SensorJamSource[0]);
+  RadarQuery q=new RadarQuery();q.dimKey=1;q.oy=3000;q.halfAzDeg=p.maxAzHalf;q.halfElDeg=p.maxElHalf;q.elBelowDeg=p.maxElHalf;
+  q.maxRange=p.searchCap;q.peakPower=.35;q.gain=18;q.lambda=.03;q.prfHz=8000;q.procGain=p.procGain;q.multiPrf=p.multiPrf;
+  q.altObsM=2937;q.worldTick=100;q.worldSeed=123;q.seaLevel=63;q.trace=new RadarDetectionTrace(42);
+  RadarKernel.query(snapshot,q);return q.trace;
+ }
+ private static void angularVolumes(){
+  for(int id=3;id<=8;id++){
+   AirborneRadarProfile p=AirborneRadarProfile.fromId(id);
+   for(int side:new int[]{-1,1}){
+    RadarDetectionTrace inside=angle(p,side*(p.maxAzHalf-1),0);
+    require(inside.airborneAccepted,"inside_az_"+id+" "+inside.summary());
+    require(angle(p,side*(p.maxAzHalf+1),0).reason.equals("az"),"outside_az_"+id);
+    require(angle(p,0,side*(p.maxElHalf-1)).airborneAccepted,"inside_el_"+id);
+    require(angle(p,0,side*(p.maxElHalf+2)).reason.equals("el"),"outside_el_"+id);
+   }
+  }
+  require(angle(AirborneRadarProfile.N036_BYELKA,110,0).airborneAccepted,"240_degree_rear_quarter");
+  require(angle(AirborneRadarProfile.N036_BYELKA,121,0).reason.equals("az"),"240_degree_outer_gate");
+ }
  private static RadarDetectionTrace observe(AirborneRadarProfile p,double range,double altitude,double radial){
   double y=63+altitude;
   SensorBody body=new SensorBody(42,range,y,0,radial,0,0,12,4,12,100,null,false,false,false,"probe");
@@ -130,6 +153,7 @@ public final class TierKernelProbe {
   AirborneRadarProfile[] fits={AirborneRadarProfile.ZHUK_ME,AirborneRadarProfile.N011M_BARS,
       AirborneRadarProfile.N035_IRBIS,AirborneRadarProfile.N036_BYELKA};
   require(AirborneRadarProfile.MAX_ID==8 && AirborneRadarProfile.MAX_CANDIDATES==12,"wire_or_candidate_contract");
+  angularVolumes();
   for(int id=1;id<=8;id++)require(AirborneRadarProfile.isKnownId(id)
       && AirborneRadarProfile.fromId(id).id==id,"lost_valid_profile_"+id);
   for(int id:new int[]{-1,0,9,255}){

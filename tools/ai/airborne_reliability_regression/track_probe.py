@@ -90,7 +90,25 @@ public final class TrackBehaviorProbe {
  private static void near(double a,double b,String name){require(Math.abs(a-b)<1e-7,name);}
  private static boolean observe(AirborneTrackFile f,long tick,double x,float q,boolean jam){
   return f.observe(7,x,200,0,40,0,0,tick,jam,false,q);}
+ private static void captures(){
+  for(int id=3;id<=8;id++){
+   AirborneRadarProfile p=AirborneRadarProfile.fromId(id);
+   AirborneTrackFile tracks=new AirborneTrackFile();tracks.setCapturePolicy(p.captureSamples,p.captureMinTicks);
+   observe(tracks,0,0,.95f,false);require(tracks.requestCapture(7,0),"capture_request_"+id);
+   for(int repeat=0;repeat<10;repeat++)observe(tracks,0,0,.95f,false);
+   require(tracks.observation(7,0).captureState!=AirborneCaptureState.TRACKING,"same_tick_is_not_multiple_echoes_"+id);
+   int expected=Math.max(p.captureSamples-1,(p.captureMinTicks+p.dwellTicks-1)/p.dwellTicks)*p.dwellTicks;
+   int locked=-1;
+   for(int tick=p.dwellTicks;tick<=200;tick+=p.dwellTicks){
+    observe(tracks,tick,tick*2,.95f,false);
+    if(tracks.observation(7,tick).captureState==AirborneCaptureState.TRACKING){locked=tick;break;}
+   }
+   require(locked==expected,"capture_dwell_schedule_"+id+" actual="+locked+" expected="+expected);
+   System.out.println("CAPTURE profile="+id+" ideal_ticks="+locked+" dwell="+p.dwellTicks);
+  }
+ }
  public static void main(String[] args){
+  captures();
   AirborneTrackFile f=new AirborneTrackFile();
   f.setRevisitTicks(80);
   require(observe(f,100,0,.9f,false),"reliable_sample_not_accepted");

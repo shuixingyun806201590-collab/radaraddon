@@ -65,7 +65,7 @@ public final class ShipRayQuery implements AutoCloseable {
 
     static LevelChunk fetch(Level world, int columnX, int columnZ) {
         if (world instanceof ServerLevel server) {
-            return server.getChunkSource().getChunkNow(columnX, columnZ);
+            return ShipLoadedChunk.find(server, columnX, columnZ);
         }
         if (!world.getChunkSource().hasChunk(columnX, columnZ)) return null;
         return world.getChunk(columnX, columnZ);

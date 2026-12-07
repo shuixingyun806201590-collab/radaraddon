@@ -381,7 +381,7 @@ public final class WorldShipRayClip {
         BlockHitResult hit = BlockGetter.traverseBlocks(walkFrom, walkTo, Boolean.TRUE, (ctx, pos) -> {
             BlockState state;
             if (level instanceof ServerLevel sl) {
-                var chunk = sl.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
+                var chunk = loadedChunk(sl, pos.getX() >> 4, pos.getZ() >> 4);
                 if (chunk == null) return null;
                 state = chunk.getBlockState(pos);
             } else {
@@ -485,7 +485,7 @@ public final class WorldShipRayClip {
         BlockPos bp = BlockPos.containing(yard);
         BlockState st;
         if (yardLevel instanceof ServerLevel sl) {
-            var ch = sl.getChunkSource().getChunkNow(bp.getX() >> 4, bp.getZ() >> 4);
+            var ch = loadedChunk(sl, bp.getX() >> 4, bp.getZ() >> 4);
             if (ch == null) {
                 return false;
             }
