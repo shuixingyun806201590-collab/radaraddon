@@ -355,3 +355,4 @@
 - 2026-12-06 海猴天气假玩家崩溃热修：source eaa915bc4c7e / clean，SHA256 1ff0a3a674aa8c59bbc5c234be8d8a2cb028667af9d2942ef58ccffdfa673f4a；旧包F1593815已备份，保留Seat2更新。封存/专项通过，实际替换后哈希验证一致；游戏待验，其他包/专服未同步。细节见tasks/2026-12-06-weather-fake-player-crash.md。
 
 - 2026-12-06 海猴假驾驶员客户端工作裁剪+六雷达去型号名：source b04ef09496e3 / clean，SHA256 7cfc382c24a64ea9c6d6ff9f924541486bbe1e8b0756a684d3cbec9bb6015ef2；旧1FF0A3A6已备份；保留天气/Seat2，补回维度安全传送。专项/封存、8真实机体可见与正常退出通过；FPS对照待验，其他包/专服未同步。见tasks/2026-12-06-ai-fake-player-client-work.md。
+| 2026-12-07 08:51:58 | `大冒险海权论V2.3 海猴V1.0/mods/early-warning-0.1.7.0.jar` | 109513642 | `EF595E332A9AFCA70E9C1E5D60057FF1E8008FAB4C55EFBC719D39F6D2212DFC` | main=383 eo=9 munition=11 ext=15 rcws=3 radionet=5 track=7 dsAsset=7 dsFigurine=5 dsPolicy=11 bread=4 | 53e8109ad36a | 鼠标机头姿态控制/滚轮5%油门/H回平；craft_input=2双端需同步；保留正式29c315 AI/雷达/天气/低空修复；原专项复用，合线封存通过；新飞控实飞待验；备份D:\CodexBuilds\releases\f15-mouse-deploy-20261207-085157\previous |
