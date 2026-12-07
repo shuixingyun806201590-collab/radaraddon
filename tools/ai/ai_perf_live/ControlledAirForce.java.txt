@@ -16,7 +16,8 @@ public abstract class ControlledAirForce {
     @Unique private static long radar$benchSuppressedCount(){return radar$benchSuppressed.get();}
     @Inject(method="consume(Lorg/valkyrienskies/core/api/ships/PhysShip;Lkotlin/jvm/functions/Function1;Lcom/verr1/taov/foundation/vs/contexts/LogicalAir;)V",at=@At("HEAD"),cancellable=true,require=1,remap=false)
     private void radar$controlledOnly(@Coerce Object ship,@Coerce Object lookup,@Coerce Object context,CallbackInfo ci)throws ReflectiveOperationException {
-        if(!"flight-check".equals(System.getProperty("aiperf.mode")))return;
+        String mode=System.getProperty("aiperf.mode");
+        if(!"flight-check".equals(mode)&&!"residency-check".equals(mode))return;
         var method=ship.getClass().getMethod("getId");method.setAccessible(true);long id=((Number)method.invoke(ship)).longValue();
         if(!Boolean.getBoolean("aiperf.controlledHull."+id))return;
         radar$benchSuppressed.incrementAndGet();ci.cancel();

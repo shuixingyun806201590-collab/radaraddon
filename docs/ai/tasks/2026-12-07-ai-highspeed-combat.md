@@ -148,3 +148,21 @@ python tools/ai/ai_perf_live/run_probe.py --run --mode highspeed-native --native
 - 集中reobf命令中的compileJava已通过；`reobfJar`子进程失败，Windows os::commit_memory申请68157440 bytes失败，errno1455（页面文件太小）。日志`build/ai-encounter-lifecycle-20261207-package.log`；sealCores未完成，**build/libs当前产物不可交付，不得复制到任何游戏目录**。未循环重试，已结束进程句柄30318退出1。
 - 当时BrokenArrow PID7484私有内存约17345MiB，失败后约12118MiB；当前物理余11498MiB/提交余8783MiB，依然不满足原生门槛15360/18432MiB。无Java/Minecraft进程遗留。已向用户询问何时退出BrokenArrow，未关闭其他程序，等待实际资源变化，不把经过时间当作同意或空闲。
 - 正式包仍e3f9d7ae8165，未启动隔离夹具仍C5D91C67；此次没有替换，后者不含后续免世界票/20km生命周期。下一步先准备20km原生驻留夹具，游戏退出后重验资源，再从失败构建继续完成封存并更新隔离候选；不重复纯专项。
+
+## 20km原生驻留验收工具（12-07，运行待验）
+
+- 新增独立 `AiResidencyProbe.java.txt` / `residency-check` 模式，可选1–8架真实NOXES；先逐架生成、短暂停放，再用现有 `VsPhysics.cruise` 施加测试力。只对这些机体屏蔽TAOV重复飞控力，真实VS物理、方块实体和假驾驶员继续工作。出生后不传送机体、不直接设置速度；此模式不证明自主空战或FPS收益。
+- 观察者固定在(0,320,0)。逐架记录三维位置、距离、水平位移、水平速度、loaded/static、最近一秒真实 `VsCruiseInducer.applyForces` 回调数。所有机体需持续loaded且非静态、高度100–500m；稳定高速样本要求每秒水平位移至少20m、物理回调大于0、机体船坞票存在、世界follow/lead/terrain票与假玩家视距登记为0、存活驾驶员数等于实际机数。
+- 不是“有一架飞到就过”：所有机体水平距离均达到20km才结束飞行段；任何机体先超过20.5km则失败。至少20个稳定高速样本、10个全队在8km外的样本。CSV可核对1.5/1.6/8/20km经过过程，不用缓存速度或船体ID代替物理持续证据。
+- 飞行完成后才冻结机体、把**观察者**移到范围外，继续归属心跳100tick，检查船坞票按距离门控全部释放；随后release/purge并再等100tick，要求没有残留机体/AI票/驾驶员。工具只报告这一组物理/票生命周期验收，不代替战役调度、目标取得、导弹伤害、渲染或性能测试。
+- 专用probe对正式安装SRG API编译通过，输出 `build/ai-residency-native-20261207/probe.jar`；Python入口语法检查通过。只编译测试模组，没有重跑已通过专项或游戏Gradle。现有flight-check仍固定8架并保留旧流程，只扩展共用票观测数组的body计数。
+- 本轮资源复核：BrokenArrow PID7484仍运行，物理可用11758MiB、提交余8216MiB；没有重试此前失败的reobf或强启Minecraft。正式/隔离候选未更换，尚无本模式实机结果。
+
+资源释放且新的生命周期候选完成封存后，先更新未运行的highspeed-native夹具测默认自主加速；另为驻留测试建立空白夹具。`$candidateJar`必须指向届时核验后的新封存包，不能使用当前未封存build/libs或旧C5D91C67：
+
+```powershell
+python tools/ai/ai_perf_live/run_probe.py --stage --candidate $candidateJar --base build/ai-residency-native-20261207
+python tools/ai/ai_perf_live/run_probe.py --run --mode residency-check --native-count 1 --heap-mib 10240 --base build/ai-residency-native-20261207
+```
+
+1架完成后再用独立空白base做4/8架，保留各轮probe.log、residency.csv、residency-summary.json及候选/配置指纹；不把已使用世界当空白世界复测。

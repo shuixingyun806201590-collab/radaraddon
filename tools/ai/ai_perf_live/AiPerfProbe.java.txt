@@ -38,7 +38,7 @@ public class AiPerfProbe {
     static Recording recording;
     static Method startTrace,stopTrace;
     static String current;
-    public AiPerfProbe(){String mode=System.getProperty("aiperf.mode");MinecraftForge.EVENT_BUS.register("flight-check".equals(mode)?AiFlightProbe.class:"highspeed-native".equals(mode)?AiNativeFlightProbe.class:AiPerfProbe.class);}
+    public AiPerfProbe(){String mode=System.getProperty("aiperf.mode");MinecraftForge.EVENT_BUS.register("residency-check".equals(mode)?AiResidencyProbe.class:"flight-check".equals(mode)?AiFlightProbe.class:"highspeed-native".equals(mode)?AiNativeFlightProbe.class:AiPerfProbe.class);}
     static synchronized void log(String s){try{Files.writeString(OUT.resolve("probe.log"),System.currentTimeMillis()+" "+s+"\n",StandardOpenOption.CREATE,StandardOpenOption.APPEND);}catch(Exception e){throw new RuntimeException(e);}}
     static void command(MinecraftServer server,String command){server.m_129892_().m_230957_(server.m_129893_(),command);}
     static void fail(Throwable t){failed=true;log("FAIL "+t);try{var w=new java.io.PrintWriter(OUT.resolve("error.txt").toFile());t.printStackTrace(w);w.close();}catch(Exception e){}}

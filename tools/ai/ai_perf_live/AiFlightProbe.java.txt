@@ -50,12 +50,13 @@ public final class AiFlightProbe {
             pilotOwner=Class.forName("com.verr1.taov.unstable.blocks.AiBoundFakePlayer").getDeclaredField("ownerId");pilotOwner.setAccessible(true);
         }
         Object dm=distanceManager.get(level.m_7726_());
-        Map<?,?> table=(Map<?,?>)tickets.get(dm);int[] counts=new int[5];
+        Map<?,?> table=(Map<?,?>)tickets.get(dm);int[] counts=new int[6];
         for(Object value:table.values())for(Object entry:(Iterable<?>)value){
             String type=((Ticket<?>)entry).m_9428_().toString();
             if(type.equals("radaraddon_ai_air"))counts[0]++;
             else if(type.equals("radaraddon_ai_air_lead"))counts[1]++;
             else if(type.equals("radaraddon_ai_air_terrain"))counts[2]++;
+            else if(type.equals("radaraddon_ai_body"))counts[5]++;
         }
         Set<Object> pilots=Collections.newSetFromMap(new IdentityHashMap<>());
         for(long id:ids){Object ship=VsPhysics.shipById(level,id);if(ship==null)continue;

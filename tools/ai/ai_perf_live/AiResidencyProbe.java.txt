@@ -1,0 +1,141 @@
+package aiperf;
+
+import java.lang.reflect.Method;
+import java.nio.file.Files;
+import java.nio.file.StandardOpenOption;
+import java.util.*;
+import net.minecraft.client.Minecraft;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.common.util.FakePlayer;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import com.yourname.radaraddon.ai.AiFarKeep;
+import com.yourname.radaraddon.arena.TaovAiBridge;
+import com.yourname.radaraddon.vs2.VsPhysics;
+
+/** Disposable native physics/residency measurement. Controlled forces, not autonomous combat or FPS.
+ * Fly every hull beyond 20 km from the stationary observer, then stop hulls and move ONLY the observer
+ * outside the release radius. No post-spawn hull teleport, imposed velocity or production config edits. */
+public final class AiResidencyProbe {
+    static final int COUNT=Integer.getInteger("aiperf.nativeCount",1);
+    static final List<Long> ids=AiFlightProbe.ids;
+    static final Map<Long,Vec3> previous=new HashMap<>();
+    static final Set<Long> retired=new HashSet<>();
+    static long started,tick,pending,pendingAt,nextSpawn,readyAt,phaseAt,fastSince;
+    static int phase,fastSamples,farSamples;
+    static double allHullMaxRange;
+    static boolean released,closing;
+    static volatile boolean finished;
+    static Method suppressed;
+    private AiResidencyProbe(){}
+    static void log(String s){AiPerfProbe.log(s);}
+    static boolean finite(Vec3 p){return p!=null&&Double.isFinite(p.f_82479_)&&Double.isFinite(p.f_82480_)&&Double.isFinite(p.f_82481_);}
+    static double distance(Vec3 a,Vec3 b){double x=a.f_82479_-b.f_82479_,y=a.f_82480_-b.f_82480_,z=a.f_82481_-b.f_82481_;return Math.sqrt(x*x+y*y+z*z);}
+    static double horizontal(Vec3 a,Vec3 b){return Math.hypot(a.f_82479_-b.f_82479_,a.f_82481_-b.f_82481_);}
+    static Vec3 observer(ServerLevel level){
+        var players=level.m_6907_().stream().filter(p->!(p instanceof FakePlayer)).toList();
+        if(players.size()!=1)throw new IllegalStateException("fixture requires exactly one real observer");
+        Vec3 p=players.get(0).m_20182_();if(!finite(p))throw new IllegalStateException("invalid observer pose");return p;
+    }
+    @SubscribeEvent public static void server(TickEvent.ServerTickEvent e){
+        if(e.phase!=TickEvent.Phase.END||finished||AiPerfProbe.failed)return;
+        var server=e.getServer();var level=server.m_129783_();if(level.m_6907_().isEmpty())return;
+        long now=System.nanoTime();tick++;
+        try{
+            if(started==0){
+                started=now;
+                if(COUNT<1||COUNT>8||!VsPhysics.allShips(level).isEmpty())throw new IllegalStateException("requires 1..8 hulls and fresh empty disposable world");
+                if(!TaovAiBridge.isSchematicLoaded("default-noxes-FOX3"))throw new IllegalStateException("NOXES blueprint unavailable");
+                var natural=Class.forName("com.verr1.taov.workers.ShipGenerator").getDeclaredField("shouldGenerateAI");natural.setAccessible(true);
+                if(natural.getBoolean(null))throw new IllegalStateException("disable natural spawning in fixture config first");
+                suppressed=Class.forName("com.verr1.taov.foundation.vs.attachments.AIAirForceInducer").getDeclaredMethod("radar$benchSuppressedCount");suppressed.setAccessible(true);
+                AiPerfProbe.command(server,"gamerule doMobSpawning false");AiPerfProbe.command(server,"gamerule doDaylightCycle false");
+                AiPerfProbe.command(server,"gamerule doWeatherCycle false");AiPerfProbe.command(server,"time set noon");AiPerfProbe.command(server,"weather clear");
+                AiPerfProbe.command(server,"gamemode spectator AiPerfBench");AiPerfProbe.command(server,"tp AiPerfBench 0 320 0 0 12");
+                Files.writeString(AiPerfProbe.OUT.resolve("residency.csv"),"tick,id,x,y,z,range,horizontalStepMetres,horizontalSpeed,carried,loaded,static,physicsStepsLastSecond\n");
+                log("SETUP mode=residency-check hulls="+COUNT+" cruise=200m/s observer=stationary forceIsolation=true noHullTeleport=true");return;
+            }
+            if(now-started>600_000_000_000L)throw new IllegalStateException("residency watchdog exceeded ten minutes");
+            if(now-started<30_000_000_000L)return;
+            if(phase<3&&tick%5==0)for(long id:ids){
+                Object ship=VsPhysics.shipById(level,id);if(ship==null)throw new IllegalStateException("hull disappeared "+id);
+                AiFarKeep.touch(level,ship,id,null,true);
+            }
+            if(pending>0){
+                Object ship=VsPhysics.shipById(level,pending);
+                if(ship==null){if(now-pendingAt>10_000_000_000L)throw new IllegalStateException("spawn not queryable "+pending);return;}
+                VsPhysics.setStatic(ship,true);ids.add(pending);log("SPAWN id="+pending+" count="+ids.size());pending=0;readyAt=now;return;
+            }
+            if(ids.size()<COUNT){
+                if(now<nextSpawn)return;
+                String[] error=new String[1];int n=ids.size();
+                long id=TaovAiBridge.spawn(level,"default-noxes-FOX3",new Vec3((n-(COUNT-1)/2.0)*120,300,100),error);
+                if(id<=0)throw new IllegalStateException("spawn rejected "+Arrays.toString(error));
+                TaovAiBridge.setShipStatic(id,true);pending=id;pendingAt=now;nextSpawn=now+2_000_000_000L;return;
+            }
+            if(phase==0){
+                if(now-readyAt<5_000_000_000L)return;
+                int[] c=AiFlightProbe.ticketCounts(level);
+                if(AiFlightProbe.total(c)==0||c[5]==0)throw new IllegalStateException("warm world/body tickets not observed");
+                AiFlightProbe.cruise(level,200);phase=1;phaseAt=tick;log("RESIDENCY_START bodyTickets="+c[5]);return;
+            }
+            if(phase==1&&tick%20==0){
+                Vec3 eye=observer(level);if(distance(eye,new Vec3(0,320,0))>1)throw new IllegalStateException("observer moved during flight");
+                double minRange=Double.POSITIVE_INFINITY,minHorizontal=Double.POSITIVE_INFINITY,maxRange=0,minSpeed=Double.POSITIVE_INFINITY,minStep=Double.POSITIVE_INFINITY;
+                int minPhysicsSteps=Integer.MAX_VALUE;
+                boolean allCarried=true;StringBuilder rows=new StringBuilder();
+                for(long id:ids){
+                    Object ship=VsPhysics.shipById(level,id);if(ship==null)throw new IllegalStateException("missing hull "+id);
+                    Vec3 pos=VsPhysics.worldPos(ship);if(!finite(pos)||pos.f_82480_<100||pos.f_82480_>500)throw new IllegalStateException("invalid hull pose / lost flight altitude "+id);
+                    boolean loaded=VsPhysics.loadedShipById(level,id)!=null,stationary=VsPhysics.isStaticNow(ship),carried=VsPhysics.tooFastForChunks(level,id);
+                    if(!loaded||stationary)throw new IllegalStateException("lost native physical body "+id+" loaded="+loaded+" static="+stationary);
+                    double range=distance(pos,eye),v=AiFlightProbe.speed(ship);Vec3 old=previous.put(id,pos);double step=old==null?0:horizontal(pos,old);
+                    int physicsSteps=VsPhysics.cruiseStepsPerSecond(ship);minPhysicsSteps=Math.min(minPhysicsSteps,physicsSteps);minHorizontal=Math.min(minHorizontal,horizontal(pos,eye));
+                    if(!Double.isFinite(v))throw new IllegalStateException("invalid native velocity "+id);
+                    minRange=Math.min(minRange,range);maxRange=Math.max(maxRange,range);minSpeed=Math.min(minSpeed,v);minStep=Math.min(minStep,step);allCarried&=carried;
+                    rows.append(tick).append(',').append(id).append(',').append(pos.f_82479_).append(',').append(pos.f_82480_).append(',').append(pos.f_82481_).append(',').append(range).append(',').append(step).append(',').append(v).append(',').append(carried).append(',').append(loaded).append(',').append(stationary).append(',').append(physicsSteps).append('\n');
+                }
+                Files.writeString(AiPerfProbe.OUT.resolve("residency.csv"),rows,StandardOpenOption.APPEND);
+                if(minSpeed>=100&&allCarried){if(fastSince==0)fastSince=tick;}else fastSince=0;
+                int[] c=AiFlightProbe.ticketCounts(level);boolean eligible=fastSince>0&&tick-fastSince>=120;
+                log("RESIDENCY_SAMPLE tick="+tick+" minRange="+minRange+" minHorizontal="+minHorizontal+" maxRange="+maxRange+" minSpeed="+minSpeed+" minStep="+minStep+" minPhysicsSteps="+minPhysicsSteps+" eligible="+eligible+" follow="+c[0]+" lead="+c[1]+" terrain="+c[2]+" pilotView="+c[3]+" livePilots="+c[4]+" body="+c[5]);
+                if(maxRange>20500)throw new IllegalStateException("formation crossed lease release radius before all hulls proved 20km");
+                if(eligible){
+                    if(minStep<20||minPhysicsSteps<=0||AiFlightProbe.total(c)!=0||c[3]!=0||c[4]!=COUNT||c[5]==0||((Number)suppressed.invoke(null)).longValue()==0)
+                        throw new IllegalStateException("moving physics / world ticket / pilot / body ticket gate failed");
+                    fastSamples++;allHullMaxRange=Math.max(allHullMaxRange,minHorizontal);if(minHorizontal>=8000)farSamples++;
+                    if(minHorizontal>=20000){
+                        if(fastSamples<20||farSamples<10)throw new IllegalStateException("insufficient sustained flight evidence");
+                        for(long id:ids){Object ship=VsPhysics.shipById(level,id);VsPhysics.cruiseStop(ship);VsPhysics.setStatic(ship,true);}
+                        // Move the spectator only after the flight measurement; retain ownership heartbeats to exercise distance release.
+                        AiPerfProbe.command(server,"tp AiPerfBench 0 320 -30000 0 12");phase=2;phaseAt=tick;log("RELEASE_OBSERVER_MOVED allHullRange="+minRange);
+                    }
+                }
+                return;
+            }
+            if(phase==2&&tick-phaseAt>=100){
+                Vec3 eye=observer(level);
+                for(long id:ids){Vec3 pos=VsPhysics.worldPos(VsPhysics.shipById(level,id));if(!finite(pos)||distance(pos,eye)<=20500)throw new IllegalStateException("observer did not leave lease range");}
+                if(AiFlightProbe.ticketCounts(level)[5]!=0)throw new IllegalStateException("body tickets survived out-of-range ownership heartbeats and TTL");
+                released=true;for(long id:ids)AiFarKeep.release(level,id);phase=3;phaseAt=tick;log("RELEASE_PASSED purgeStarting=true");
+            }
+            if(phase==3&&tick%20==0){
+                if(retired.size()==COUNT){phase=4;phaseAt=tick;return;}
+                for(long id:ids)if(!retired.contains(id)&&TaovAiBridge.purge(level,id)){retired.add(id);System.clearProperty("aiperf.controlledHull."+id);}
+                if(tick-phaseAt>200&&retired.size()!=COUNT)throw new IllegalStateException("purge incomplete "+retired.size());
+            }
+            if(phase==4&&tick-phaseAt>=100){
+                int[] c=AiFlightProbe.ticketCounts(level);
+                if(!VsPhysics.allShips(level).isEmpty()||AiFlightProbe.total(c)!=0||c[5]!=0||c[3]!=0||c[4]!=0)throw new IllegalStateException("residual hulls/tickets/pilots after purge");
+                Files.writeString(AiPerfProbe.OUT.resolve("residency-summary.json"),"{\"complete\":true,\"hulls\":"+COUNT+",\"purged\":"+retired.size()+",\"fastSamples\":"+fastSamples+",\"farSamples\":"+farSamples+",\"allHullRange\":"+allHullMaxRange+",\"distanceRelease\":"+released+",\"scope\":\"controlled native 20km motion and residency, zero fast world tickets, distance release and purge; not autonomous combat or FPS\"}");
+                finished=true;
+            }
+        }catch(Throwable t){AiPerfProbe.fail(t);}
+    }
+    @SubscribeEvent public static void client(TickEvent.ClientTickEvent e){
+        if(e.phase!=TickEvent.Phase.END||closing||(!finished&&!AiPerfProbe.failed))return;
+        var mc=Minecraft.m_91087_();if(mc.f_91073_==null)return;closing=true;
+        log(AiPerfProbe.failed?"EXIT_FAILED":"END residency-check controlled-native-20km-only");mc.m_91395_();
+    }
+}

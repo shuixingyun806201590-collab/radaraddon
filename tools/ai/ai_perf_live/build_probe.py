@@ -18,7 +18,7 @@ parser=argparse.ArgumentParser();parser.add_argument('--output',type=Path,defaul
 out=args.output;out.parent.mkdir(parents=True,exist_ok=True)
 with tempfile.TemporaryDirectory() as tmp:
  p=Path(tmp);sources=[]
- for name in ['AiPerfProbe','AiFlightProbe','AiNativeFlightProbe','ControlledAirForce']:
+ for name in ['AiPerfProbe','AiFlightProbe','AiResidencyProbe','AiNativeFlightProbe','ControlledAirForce']:
   src=p/(name+'.java');src.write_text(Path(__file__).with_name(name+'.java.txt').read_text(encoding='utf-8-sig'),encoding='utf-8');sources.append(str(src))
  subprocess.run(['javac','-J-Xmx256m','--release','17','-proc:none','-encoding','UTF-8','-cp',os.pathsep.join(map(str,cp)),'-d',str(p/'classes'),*sources],check=True,creationflags=subprocess.BELOW_NORMAL_PRIORITY_CLASS if os.name=='nt' else 0)
  with zipfile.ZipFile(out,'w',zipfile.ZIP_DEFLATED) as z:

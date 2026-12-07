@@ -43,7 +43,7 @@ def stage(candidate=None):
 def run(mode='count-baseline',hull_ids='',heap_mib=15360,native_count=1):
  if not 1<=native_count<=8:raise ValueError('native_count must be 1..8')
  if not 4096<=heap_mib<=24576:raise ValueError('heap_mib outside isolated test safety bounds')
- if mode=='flight-check' and hull_ids:raise ValueError('flight-check requires a fresh empty fixture; no reused hull ids')
+ if mode in ('flight-check','residency-check','highspeed-native') and hull_ids:raise ValueError(mode+' requires a fresh empty fixture; no reused hull ids')
  if mode=='cull-ab' and hull_ids:
   ids=[int(x) for x in hull_ids.split(',') if x]
   if len(ids)!=8 or len(set(ids))!=8 or min(ids)<=0:raise ValueError('cull-ab requires eight distinct fixture hull ids')
@@ -68,7 +68,7 @@ def run(mode='count-baseline',hull_ids='',heap_mib=15360,native_count=1):
   rc=proc.wait()
  print('CLIENT EXIT',rc,flush=True)
  trace=OUT/'probe.log'
- marker='END highspeed-native' if mode=='highspeed-native' else ('END flight-check' if mode=='flight-check' else ('END stages=2' if mode=='pilot-functional' else 'END stages=8'))
+ marker='END '+mode if mode in ('highspeed-native','flight-check','residency-check') else ('END stages=2' if mode=='pilot-functional' else 'END stages=8')
  complete=trace.is_file() and marker in trace.read_text(encoding='utf-8') and 'FAIL ' not in trace.read_text(encoding='utf-8')
  if complete and mode=='flight-check':
   summary=OUT/'flight-summary.json'
@@ -77,10 +77,15 @@ def run(mode='count-baseline',hull_ids='',heap_mib=15360,native_count=1):
  if complete and mode=='highspeed-native':
   data=json.loads((OUT/'native-flight-summary.json').read_text(encoding='utf-8'))
   complete=data.get('complete') is True and data.get('speedGatePassed') is True and data.get('hulls')==native_count
+ if complete and mode=='residency-check':
+  data=json.loads((OUT/'residency-summary.json').read_text(encoding='utf-8'))
+  complete=(data.get('complete') is True and data.get('hulls')==native_count and data.get('purged')==native_count
+   and data.get('fastSamples',0)>=20 and data.get('farSamples',0)>=10
+   and 20000<=data.get('allHullRange',0)<=20500 and data.get('distanceRelease') is True)
  if not complete:raise RuntimeError('Client exited without the complete requested measurement; inspect probe.log')
  raise SystemExit(rc)
 if __name__=='__main__':
- parser=argparse.ArgumentParser();parser.add_argument('--stage',action='store_true');parser.add_argument('--run',action='store_true');parser.add_argument('--mode',choices=['count-baseline','cull-ab','flight-check','pilot-functional','highspeed-native'],default='count-baseline');parser.add_argument('--hull-ids',default='');parser.add_argument('--heap-mib',type=int,default=15360);parser.add_argument('--native-count',type=int,default=1);parser.add_argument('--base',type=Path);parser.add_argument('--candidate',type=Path);a=parser.parse_args()
+ parser=argparse.ArgumentParser();parser.add_argument('--stage',action='store_true');parser.add_argument('--run',action='store_true');parser.add_argument('--mode',choices=['count-baseline','cull-ab','flight-check','residency-check','pilot-functional','highspeed-native'],default='count-baseline');parser.add_argument('--hull-ids',default='');parser.add_argument('--heap-mib',type=int,default=15360);parser.add_argument('--native-count',type=int,default=1);parser.add_argument('--base',type=Path);parser.add_argument('--candidate',type=Path);a=parser.parse_args()
  if a.base:BASE=a.base.resolve();GAME=BASE/'game';OUT=BASE/'run'
  if a.stage:stage(a.candidate)
  if a.run:run(a.mode,a.hull_ids,a.heap_mib,a.native_count)
