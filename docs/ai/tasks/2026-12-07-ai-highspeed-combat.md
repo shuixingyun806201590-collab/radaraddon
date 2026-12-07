@@ -174,3 +174,12 @@ python tools/ai/ai_perf_live/run_probe.py --run --mode residency-check --native-
 - 新增`test_acm_highspeed.py --formation`独立入口：200/260/300/301/360/400m/s到位速度匹配、近距超前/落后、远距超前不加速、远距落后追位、8个站位槽位输入，以及真实station+energy的理想质点跟随。43256个逐拍/场景断言通过；从落后1km、同初速跟随150s后误差0.03–2.35m，到位保持30s误差0。
 - 旧HEAD生产源码单独编译反例明确失败：`stationed wingman must match leader at 400.0 m/s; got 440.0`；更早还复现远距超前继续加速。日志`build/ai-highspeed-formation-before-20261207.log`、`build/ai-highspeed-formation-20261207.log`。修复源码编入纯Java专项通过，未重复既有高速专项/Gradle打包。
 - 上述不是原生TAOV跟随、八机协同或避碰证据；A3/A4其他旧低速机动场景仍待适配。原生验收仍被资源阻塞：BrokenArrow PID7484存在，最近提交余5778MiB，物理余11004MiB；不重试已知内存失败。正式与隔离游戏未更新。
+
+## 集中封存完成，等待当前对照实测释放（12-07）
+
+- BrokenArrow退出后，实际进程消失、提交余量回升到16356MiB，才继续此前失败的构建。`reobfJar --offline`和三个核心的`sealCores`全部成功，耗时2m49s；日志`build/ai-encounter-lifecycle-20261207-package-retry.log`。没有重跑专项。
+- 新候选源码`2f5702007b07`、dirty=false，构建时间`2026-12-07T10:48:38.704120700Z`，SHA256 **0182ea80d925382292b995aa959198e260a1819d9d397d0c42b3f4e4ddfdd7f3**。归档`build/releases/ai-encounter-lifecycle-2f5702007/early-warning-0.1.7.0.jar`及identity.json。按SealJar.SEAL中三个真实路径核验dat存在/明文核心不存在，不能用泛化`*Work.class`误杀普通业务类。
+- 本包包含全部高速路径、免世界飞行票、20km船坞驻留/战役门控/武器依赖保活及此次编队站位修复。旧C5D91C67已从**尚未运行**的highspeed-native隔离目录替换，旧manifest另存`manifest-staged-72838dff3.json`；probe更新为含residency-check版本。正式包再次读回仍e3f9d7ae8165，未覆盖。
+- 新的`build/ai-residency-native-20261207/game`也已完成135模组和专用空白种子staging，使用同一0182EA80候选；两种实测独立世界，不共享已飞过的存档。
+- 构建期间另一个聊天「接替并完成剩余工作」启动了飞控/雷达后台旧包对照，已核实Java PID31496及实际gameDir；该轮退出后又进入候选对照PID11716、`.../weather-1203/runs/20261207-185226-candidate-6fe38/game`。此目录名沿用weather台架，不能误判为AI测试已启动。AI的10240MiB启动命令被“现有Minecraft进程”门控拒绝，未创建AI进程/结果。
+- 依用户先完成其他实测再测AI的顺序，继续跟踪该实际进程/聊天完成状态；不强杀、不同时压测、不降低启动余量门槛。当前不是构建失败，剩余是原生加速/驻留/多机交战及FPS验收。
