@@ -183,3 +183,9 @@ python tools/ai/ai_perf_live/run_probe.py --run --mode residency-check --native-
 - 新的`build/ai-residency-native-20261207/game`也已完成135模组和专用空白种子staging，使用同一0182EA80候选；两种实测独立世界，不共享已飞过的存档。
 - 构建期间另一个聊天「接替并完成剩余工作」启动了飞控/雷达后台旧包对照，已核实Java PID31496及实际gameDir；该轮退出后又进入候选对照PID11716、`.../weather-1203/runs/20261207-185226-candidate-6fe38/game`。此目录名沿用weather台架，不能误判为AI测试已启动。AI的10240MiB启动命令被“现有Minecraft进程”门控拒绝，未创建AI进程/结果。
 - 依用户先完成其他实测再测AI的顺序，继续跟踪该实际进程/聊天完成状态；不强杀、不同时压测、不降低启动余量门槛。当前不是构建失败，剩余是原生加速/驻留/多机交战及FPS验收。
+
+### 恢复实测后的资源核查
+
+- 对照11716和BrokenArrow均已退出，恢复目标后再次确认无Java/Minecraft进程；物理余量约19.3–19.8GiB，但系统提交余量仍约15.6–16.1GiB，低于既定18432MiB门槛。此前实际AI启动门控返回16575/18432MiB，未启动客户端。物理空闲不等于Windows可提交额度。
+- 为判断能否合理改用8GiB堆，核对刚结束的候选对照`.../weather-1203/runs/20261207-185226-candidate-6fe38/game/bench-gc.log`（396行、先按workspace.py分组）。该独立测试使用10547MiB堆/分代ZGC，100条带堆大小的GC完成记录中峰值9726MiB；Major完成后最高7798MiB；134条Allocation Stall日志包含启动资源重载阶段Render thread的1019.887ms。不是134次独立卡顿，也不能把并发Major的16.193秒时长说成停顿时长。
+- 该证据不代表AI测试的堆峰值，更不证明多AI掉帧根因；但不足以支持“8GiB肯定够用”。因此保持10GiB堆和额外提交余量，不以缩小堆/修改正式配置强行开测。未重复编译、打包、纯专项；候选0182EA80和两份空白隔离夹具不变。

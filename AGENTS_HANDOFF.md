@@ -4,7 +4,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
-- AI 高速空战 / Codex：本树feat/ai-highspeed-combat-20261207，基于正式e3f9d7ae8165。默认/ACM/TAC/V2/王牌提速、免世界票、20km船坞/战役/武器保活及编队站位修复已合；专项过。BrokenArrow退出后集中reobf/seal成功：2f5702007b07/0182EA80，已封存并更新两份未运行隔离夹具，正式未换。另聊天旧包对照31496结束、候选对照11716仍运行，AI启动被已有MC门控拒绝；等其结束再测，不降门槛。原生速度/20km交战/多机FPS未验。占用acm飞控、AiFarKeep、vs2/AiBodyResidency及campaign生命周期门控；见[任务卡](docs/ai/tasks/2026-12-07-ai-highspeed-combat.md)。
+- AI 高速空战 / Codex：本树feat/ai-highspeed-combat-20261207，基于正式e3f9d7ae8165。默认/ACM/TAC/V2/王牌提速、免世界票、20km船坞/战役/武器保活及编队站位修复已合；专项过。BrokenArrow退出后集中reobf/seal成功：2f5702007b07/0182EA80，已封存并更新两份未运行隔离夹具，正式未换。另聊天对照31496/11716均退出，当前无MC；提交余仍约16GiB不足18GiB，恢复后等待释放资源。GC证据不支持强缩8GiB堆，不降门槛。原生速度/20km交战/多机FPS未验。占用acm飞控、AiFarKeep、vs2/AiBodyResidency及campaign生命周期门控；见[任务卡](docs/ai/tasks/2026-12-07-ai-highspeed-combat.md)。
 - 低空卡顿 / Codex：独立 integrate/f15-cloud-fixes-20261206；占用 vs2/VsAhead*、VsTerrainAhead，[任务](docs/ai/tasks/2026-12-06-rain-flight-stall.md)。Seat2眼部缺块已部署F159；本轮碰撞体素后台组装候选，真实VS输出/并发专项过，8df75a83c整包封存过并保留eaa915天气修复。12-07用户要求替换鼠标飞控候选，先合入正式29c315 AI/雷达更新再构建；低空实飞待验。
 - AI+低空合线 / Codex：integrate/ai-lowflight-20261206，当前AI acc684569 合低空远端9b6208a13；源码无冲突，部署记录合并保留。游戏运行中不覆盖，候选构建/部署状态见[卡](docs/ai/tasks/2026-12-06-ai-lowflight-integration.md)。
 - AI假驾驶员性能 / Codex：D:/CodexBuilds/radar-weather-fakeplayer-1206，perf/ai-fake-player-client-work-20261206；b04ef09496e3，海猴7CFC382C已部署，旧1FF0备份。六雷达改名；21/2005专项、封存和8架原生可见/正常退出过，FPS前后对照与20km未过。见[任务卡](docs/ai/tasks/2026-12-06-ai-fake-player-client-work.md)。
