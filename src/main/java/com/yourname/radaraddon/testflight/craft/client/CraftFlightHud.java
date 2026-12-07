@@ -9,7 +9,9 @@ import net.minecraftforge.client.event.*;
 import net.minecraftforge.client.gui.overlay.VanillaGuiOverlay;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
-import org.joml.*;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
+import org.joml.Vector4f;
 
 /** Third-person mouse target ring and actual nose marker, projected from this frame's rendered VS pose. */
 @Mod.EventBusSubscriber(modid="radaraddon",value=Dist.CLIENT)

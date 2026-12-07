@@ -63,6 +63,7 @@ public class CraftFlightProbe {
     flight++;if(flight<2160 && !CraftSessions.active(p))throw new IllegalStateException("Control lease unexpectedly ended");Vec3 v=VsPhysics.linearVelocity(ship);speed=Math.sqrt(v.f_82479_*v.f_82479_+v.f_82480_*v.f_82480_+v.f_82481_*v.f_82481_);
     if(flight%5==0)log("TRACK t="+flight+" mps="+speed+" "+CraftSessions.diagnostic(p));
     if(flight==160){if(speed<5)throw new IllegalStateException("No powered flight");photo=2;}
+    if(flight==540||flight==940||flight==1340||flight==1740||flight==2140)photo=10+flight/400;
     if(flight==960){CraftSessions.speed(p,180);log("SPEED 180");}
     if(flight==2160){photo=4;CraftSessions.stop(p);log("OFF "+CraftSessions.status(p));}
     if(flight==2200){if(VsPhysics.worldPos(ship).f_82480_<300)throw new IllegalStateException("Flight hit terrain");done=true;log("END");}
