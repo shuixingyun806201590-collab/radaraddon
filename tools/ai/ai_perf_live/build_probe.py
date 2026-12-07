@@ -1,6 +1,6 @@
 """Build only the isolated AI FPS probe against the installed SRG API (no game rebuild)."""
 from pathlib import Path
-import json,subprocess,tempfile,zipfile,os
+import argparse,json,subprocess,tempfile,zipfile,os
 ROOT=Path(__file__).resolve().parents[3]
 PACK=Path('C:/Users/3k9s/Desktop/mcmc/.minecraft/versions/大冒险海权论V2.3 海猴V1.0')
 LIB=PACK.parents[1]/'libraries'
@@ -14,10 +14,11 @@ for item in profile['libraries']:
 for artifact in ['forge','fmlcore','javafmllanguage']:
  suffix='-universal' if artifact=='forge' else ''
  cp.append(LIB/f'net/minecraftforge/{artifact}/{VERSION}/{artifact}-{VERSION}{suffix}.jar')
-out=ROOT/'build/ai-perf-live/probe.jar';out.parent.mkdir(parents=True,exist_ok=True)
+parser=argparse.ArgumentParser();parser.add_argument('--output',type=Path,default=ROOT/'build/ai-perf-live/probe.jar');args=parser.parse_args()
+out=args.output;out.parent.mkdir(parents=True,exist_ok=True)
 with tempfile.TemporaryDirectory() as tmp:
  p=Path(tmp);sources=[]
- for name in ['AiPerfProbe','AiFlightProbe','ControlledAirForce']:
+ for name in ['AiPerfProbe','AiFlightProbe','AiNativeFlightProbe','ControlledAirForce']:
   src=p/(name+'.java');src.write_text(Path(__file__).with_name(name+'.java.txt').read_text(encoding='utf-8-sig'),encoding='utf-8');sources.append(str(src))
  subprocess.run(['javac','-J-Xmx256m','--release','17','-proc:none','-encoding','UTF-8','-cp',os.pathsep.join(map(str,cp)),'-d',str(p/'classes'),*sources],check=True,creationflags=subprocess.BELOW_NORMAL_PRIORITY_CLASS if os.name=='nt' else 0)
  with zipfile.ZipFile(out,'w',zipfile.ZIP_DEFLATED) as z:

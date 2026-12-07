@@ -43,3 +43,13 @@
 - 原 A1/A2 编译工具未纳入 RadarObservation 新依赖；现纳入真实五个纯雷达契约类，未使用伪造雷达实现。
 
 尚无本次高速空战实机结果，不能据纯数学模型宣称能打赢玩家或 FPS 已改善。
+
+## 原生验收准备（12-07，续）
+
+- 本轮新增 `tools/ai/ai_perf_live/AiNativeFlightProbe.java.txt`，`highspeed-native` 模式。可选 1–8 架真实 NOXES；出生定位后不强制速度、不接管物理力、不注入虚假目标，记录真实速度、TAOV ideal/command speed、驱动 owner、ghost 与静态状态。
+- 首轮先测 1 架默认无目标飞行 35 秒。最后十秒全部样本要求水平速度 ≥200 m/s、垂直速度绝对值 <60 m/s、高度 >100 m、LEGACY 驾驶且非静态；测到加速成立再扩到 4/8 架和真实交战。不能用此测试证明命中率或 FPS 改善。
+- 测试工具对实际安装的 SRG API 编译通过。`run_probe.py` 支持独立 `--base` 和 `--candidate`，复制前拒绝缺失文件、unknown/dirty 提交号、缺失封存的候选。
+- 第一轮 `reobfJar --offline` / sealCores 在 3m7s 完成，但包内提交号 **unknown**，作废，不部署、不作为验收候选。根因：构建未设 `GIT_CONFIG_COUNT=0`，继承桌面 Git 配置导致 `ewIdentity()` 退回 unknown；重建必须先设该变量。没有重跑逻辑测试。
+- 失败 staging 留在隔离目录的 `game-stage-incomplete` / `run-stage-incomplete`，只有复制的 mods、没有用户存档；修正工具为候选检查失败时不产生新目录。
+- 打包完成后的系统检查：可用物理内存 12646 MiB，但提交余量仅 4512 MiB。按现有原生测试门槛不足，尚未启动游戏，不通过缩减门槛强启。
+- 源码已上传 GitHub `feat/ai-highspeed-combat-20261207`：远端 `8379fa50700e` 与本地 `825a8bfea6ed` 的完整 tree 同为 `cf627ab40ec39904c2e6fa9c20f0e8b15ec96002`。Git HTTPS push 超时，使用 GitHub 连接上传并读回分支 SHA。

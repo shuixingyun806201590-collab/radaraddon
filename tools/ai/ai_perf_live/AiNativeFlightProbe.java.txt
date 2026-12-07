@@ -1,0 +1,108 @@
+package aiperf;
+
+import java.nio.file.Files;
+import java.nio.file.StandardOpenOption;
+import java.util.*;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import com.yourname.radaraddon.arena.TaovAiBridge;
+import com.yourname.radaraddon.ai.BvrAirGhost;
+import com.yourname.radaraddon.compat.taov.TaovAirFlightBridge;
+import com.yourname.radaraddon.compat.taov.TaovPilotAuthority;
+import com.yourname.radaraddon.vs2.VsPhysics;
+
+/** Real TAOV idle fighter flight. No force override, imposed velocity, teleport after spawn or fake target.
+ * Measures native acceleration first; not a missile-combat or FPS acceptance test. Disposable fixture only. */
+public final class AiNativeFlightProbe {
+    static final int COUNT=Integer.getInteger("aiperf.nativeCount",1);
+    static final List<Long> ids=new ArrayList<>();
+    static final Map<Long,Double> finalSpeeds=new HashMap<>();
+    static long started,nextSpawn,pending,pendingAt,ticks,flightAt,readyAt;
+    static int stableSamples,goodSamples;
+    static volatile boolean finished;
+    static boolean closing;
+    private AiNativeFlightProbe(){}
+    static void log(String text){AiPerfProbe.log(text);}
+    static double speed(Vec3 v){return Math.sqrt(v.f_82479_*v.f_82479_+v.f_82480_*v.f_82480_+v.f_82481_*v.f_82481_);}
+    @SubscribeEvent public static void server(TickEvent.ServerTickEvent e){
+        if(e.phase!=TickEvent.Phase.END||finished||AiPerfProbe.failed)return;
+        var server=e.getServer();var level=server.m_129783_();if(level.m_6907_().isEmpty())return;
+        long now=System.nanoTime();ticks++;
+        try{
+            if(started==0){
+                started=now;
+                if(COUNT<1||COUNT>8)throw new IllegalArgumentException("nativeCount must be 1..8");
+                if(!VsPhysics.allShips(level).isEmpty())throw new IllegalStateException("native flight requires empty disposable fixture");
+                if(!TaovAiBridge.isSchematicLoaded("default-noxes-FOX3"))throw new IllegalStateException("NOXES blueprint missing");
+                var natural=Class.forName("com.verr1.taov.workers.ShipGenerator").getDeclaredField("shouldGenerateAI");natural.setAccessible(true);
+                if(natural.getBoolean(null))throw new IllegalStateException("natural TAOV spawn must be disabled");
+                AiPerfProbe.command(server,"gamerule doMobSpawning false");AiPerfProbe.command(server,"gamerule doDaylightCycle false");
+                AiPerfProbe.command(server,"gamerule doWeatherCycle false");AiPerfProbe.command(server,"time set noon");
+                AiPerfProbe.command(server,"weather clear");AiPerfProbe.command(server,"gamemode spectator AiPerfBench");
+                AiPerfProbe.command(server,"tp AiPerfBench 0 300 0 0 10");
+                Files.writeString(AiPerfProbe.OUT.resolve("native-flight.csv"),"tick,id,x,y,z,vx,vy,vz,speed,idealSpeed,commandSpeed,maxDeltaV,gainVelocity,ghost,owner,static\n");
+                log("SETUP mode=highspeed-native count="+COUNT+" forces=native-TAOV target=none naturalSpawn=false");return;
+            }
+            if(now-started>300_000_000_000L)throw new IllegalStateException("native flight watchdog exceeded five minutes");
+            if(now-started<30_000_000_000L)return;
+            if(pending>0){
+                Object ship=VsPhysics.shipById(level,pending);
+                if(ship==null){if(now-pendingAt>10_000_000_000L)throw new IllegalStateException("spawn not queryable "+pending);return;}
+                VsPhysics.setStatic(ship,true);ids.add(pending);log("SPAWN id="+pending+" pos="+VsPhysics.worldPos(ship));
+                pending=0;readyAt=now;return;
+            }
+            if(ids.size()<COUNT){
+                if(now<nextSpawn)return;
+                int n=ids.size();String[] error=new String[1];
+                long id=TaovAiBridge.spawn(level,"default-noxes-FOX3",new Vec3((n%4-1.5)*120,300,150+(n/4)*200),error);
+                if(id<=0)throw new IllegalStateException("spawn rejected "+Arrays.toString(error));
+                TaovAiBridge.setShipStatic(id,true);pending=id;pendingAt=now;nextSpawn=now+2_000_000_000L;return;
+            }
+            if(flightAt==0){
+                if(now-readyAt<5_000_000_000L)return;
+                for(long id:ids){Object ship=VsPhysics.shipById(level,id);VsPhysics.setStatic(ship,false);VsPhysics.wake(ship);}
+                flightAt=ticks;log("FLIGHT_START tick="+ticks+" native physics and default fighter brain");return;
+            }
+            long elapsed=ticks-flightAt;
+            if(elapsed%10==0){
+                StringBuilder csv=new StringBuilder();double min=Double.POSITIVE_INFINITY,max=0;
+                for(long id:ids){
+                    Object ship=VsPhysics.shipById(level,id);if(ship==null)throw new IllegalStateException("hull disappeared "+id);
+                    Vec3 p=VsPhysics.worldPos(ship),v=VsPhysics.linearVelocity(ship);if(p==null)throw new IllegalStateException("missing pose "+id);
+                    double s=speed(v);if(!Double.isFinite(s))throw new IllegalStateException("nonfinite speed "+id);
+                    double[] fp=TaovAirFlightBridge.flightParams(level,ship);
+                    if(fp==null||fp.length<7)throw new IllegalStateException("missing flight parameters "+id);
+                    var lease=TaovPilotAuthority.holder(TaovAirFlightBridge.worldKey(level),id);
+                    csv.append(String.format(Locale.ROOT,"%d,%d,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%s,%s,%s%n",
+                            elapsed,id,p.f_82479_,p.f_82480_,p.f_82481_,v.f_82479_,v.f_82480_,v.f_82481_,s,fp[3],fp[4],fp[5],fp[6],
+                            BvrAirGhost.isPiloted(id),lease==null?"none":lease.owner.name(),VsPhysics.isStaticNow(ship)));
+                    double horizontal=Math.hypot(v.f_82479_,v.f_82481_);
+                    min=Math.min(min,s);max=Math.max(max,s);finalSpeeds.put(id,horizontal);
+                    if(elapsed>=500){
+                        stableSamples++;
+                        if(horizontal>=200&&Math.abs(v.f_82480_)<60&&p.f_82480_>100
+                                &&BvrAirGhost.isPiloted(id)&&lease!=null&&lease.owner.name().equals("LEGACY")
+                                &&!VsPhysics.isStaticNow(ship))goodSamples++;
+                    }
+                }
+                Files.writeString(AiPerfProbe.OUT.resolve("native-flight.csv"),csv.toString(),StandardOpenOption.APPEND);
+                if(elapsed%100==0)log("SAMPLE seconds="+(elapsed/20.0)+" speedMin="+min+" speedMax="+max);
+            }
+            if(elapsed>=700){
+                double min=finalSpeeds.values().stream().mapToDouble(Double::doubleValue).min().orElse(0);
+                boolean passed=finalSpeeds.size()==COUNT&&min>=200&&stableSamples>=20*COUNT&&goodSamples==stableSamples;
+                Files.writeString(AiPerfProbe.OUT.resolve("native-flight-summary.json"),"{\"complete\":true,\"speedGatePassed\":"+passed+",\"hulls\":"+COUNT+",\"flightTicks\":"+elapsed+",\"minFinalHorizontalSpeed\":"+min+",\"stableSamples\":"+stableSamples+",\"goodSamples\":"+goodSamples+",\"scope\":\"native default fighter idle flight; not combat or FPS\"}");
+                log("RESULT speedGatePassed="+passed+" minFinalSpeed="+min+" count="+COUNT);
+                // Preserve measured hulls in the disposable world for diagnosis; no production world is touched.
+                finished=true;
+            }
+        }catch(Throwable failure){AiPerfProbe.fail(failure);}
+    }
+    @SubscribeEvent public static void client(TickEvent.ClientTickEvent e){
+        if(e.phase!=TickEvent.Phase.END||closing||(!finished&&!AiPerfProbe.failed))return;
+        var mc=Minecraft.m_91087_();if(mc.f_91073_==null)return;closing=true;
+        log(AiPerfProbe.failed?"EXIT_FAILED":"END highspeed-native");mc.m_91395_();
+    }
+}
