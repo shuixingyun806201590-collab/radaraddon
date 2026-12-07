@@ -151,10 +151,10 @@ public final class CraftSessions {
                     // CC wing authority grows with speed. This is speed scheduling, not a claim of measured IAS.
                     double speed=VsPhysics.linearVelocity(s.ship).length();
                     double authority=CraftRateServo.feedbackScale(speed);
-                    if((k&12)==0)pitch=s.pitchServo.step(rates.pitch(),bodyOmega.x,.12,Math.min(1,authority*VsPhysics.craftAeroResponse(s.shipId,0)),.9);else s.pitchServo.reset();
-                    if((k&48)==0)roll=s.rollServo.step(rates.roll(),bodyOmega.z,.14,Math.min(1,authority*VsPhysics.craftAeroResponse(s.shipId,2)),.9);else s.rollServo.reset();
+                    if((k&12)==0)pitch=s.pitchServo.maneuver(rates.pitch(),bodyOmega.x,.12,Math.min(1,authority*VsPhysics.craftAeroResponse(s.shipId,0)),.9,speed,VsPhysics.craftAeroArm(s.shipId,0),12);else s.pitchServo.reset();
+                    if((k&48)==0)roll=s.rollServo.maneuver(rates.roll(),bodyOmega.z,.14,Math.min(1,authority*VsPhysics.craftAeroResponse(s.shipId,2)),.9,speed,VsPhysics.craftAeroArm(s.shipId,2),12);else s.rollServo.reset();
                     // Author yaw actuator has the opposite sign to positive body-Y rotation.
-                    yaw=-s.yawServo.step(rates.yaw(),bodyOmega.y,.65,Math.min(1,authority*VsPhysics.craftAeroResponse(s.shipId,1)),.5);
+                    yaw=-s.yawServo.maneuver(rates.yaw(),bodyOmega.y,.65,Math.min(1,authority*VsPhysics.craftAeroResponse(s.shipId,1)),.5,speed,VsPhysics.craftAeroArm(s.shipId,1),15);
                 }
                 // Manual smoothing remains. Mouse damping must be able to brake immediately, without a slew delay.
                 if(s.manual){pitch=s.frame.pitch()+CraftMix.clamp(pitch-s.frame.pitch(),-.15,.15);

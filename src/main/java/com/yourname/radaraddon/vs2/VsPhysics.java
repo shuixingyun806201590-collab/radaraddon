@@ -20,6 +20,7 @@ import net.minecraftforge.server.ServerLifecycleHooks;
 public final class VsPhysics {
    public static boolean craftAero(Object subject,Object value,int phase){return CraftAeroImplicit.bridge(subject,value,phase);}
    public static double craftAeroResponse(long id,int axis){return CraftAeroImplicit.response(id,axis);}
+   public static double craftAeroArm(long id,int axis){return CraftAeroImplicit.arm(id,axis);}
    public static void craftAeroLease(long shipId,boolean live){CraftAeroImplicit.lease(shipId,live);}
 
    private static final String[] SET_STATIC_NAMES = new String[]{"setStatic", "setIsStatic", "setPhysicallyStatic"};

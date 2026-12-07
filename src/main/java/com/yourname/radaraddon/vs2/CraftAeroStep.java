@@ -9,11 +9,13 @@ import java.util.Arrays;
 final class CraftAeroStep {
  boolean active;PhysShipWrapper ship;double dt;CraftAeroTuning tuning;
  final double[] damping=new double[36],inverseMass=new double[36],raw=new double[6],matrix=new double[36],rhs=new double[6],g=new double[6];
+ final double[] armSquared=new double[3],armAbsolute=new double[3];
  final Matrix3d rotation=new Matrix3d(),inverseI=new Matrix3d(),transpose=new Matrix3d();
  final Vector3d r=new Vector3d(),normal=new Vector3d(),velocity=new Vector3d(),arm=new Vector3d(),force=new Vector3d(),torque=new Vector3d();
  void begin(PhysShipWrapper w,double step,CraftAeroTuning tuning){
   this.tuning=tuning;
   ship=w;dt=step;Arrays.fill(damping,0);Arrays.fill(inverseMass,0);Arrays.fill(raw,0);
+  Arrays.fill(armSquared,0);Arrays.fill(armAbsolute,0);
   double mass=w.getMass();if(!(mass>0)||!Double.isFinite(mass))return;
   rotation.set(w.getTransform().getShipToWorldRotation());
   inverseI.set(w.getMomentOfInertia()).invert();inverseI.mulLocal(rotation).mul(transpose.set(rotation).transpose());
@@ -33,6 +35,10 @@ final class CraftAeroStep {
   if(!(k>0)||!Double.isFinite(k))return;
   arm.set(r).cross(normal);g[0]=normal.x;g[1]=normal.y;g[2]=normal.z;g[3]=arm.x;g[4]=arm.y;g[5]=arm.z;
   for(int i=0;i<6;i++)for(int j=0;j<6;j++)damping[i*6+j]+=k*g[i]*g[j];
+  // Body-axis effective moment arm: damping / coherent surface-angle authority.
+  // This only calibrates the instructor; the original CC force remains authoritative.
+  rotation.transformTranspose(arm);
+  for(int axis=0;axis<3;axis++){double a=arm.get(axis);armSquared[axis]+=k*a*a;armAbsolute[axis]+=k*Math.abs(a);}
  }
  void add(Vector3dc v,int offset){raw[offset]+=v.x();raw[offset+1]+=v.y();raw[offset+2]+=v.z();}
  void finish(){
@@ -46,6 +52,9 @@ final class CraftAeroStep {
    double response=0;for(int i=0;i<3;i++)for(int j=0;j<3;j++)response+=rotation.get(axis,i)*matrix[(i+3)*6+j+3]*rotation.get(axis,j);
    response=Double.isFinite(response)?Math.max(1,Math.min(16,response)):1;
    if(axis==0)tuning.pitch=response;else if(axis==1)tuning.yaw=response;else tuning.roll=response;
+   double effective=armAbsolute[axis]>1e-6?armSquared[axis]/armAbsolute[axis]:0;
+   effective=Double.isFinite(effective)?Math.min(32,effective):0;
+   if(axis==0)tuning.pitchArm=effective;else if(axis==1)tuning.yawArm=effective;else tuning.rollArm=effective;
   }
   System.arraycopy(raw,0,rhs,0,6);
   if(!CraftAeroSolve.solve(matrix,rhs))System.arraycopy(raw,0,rhs,0,6);

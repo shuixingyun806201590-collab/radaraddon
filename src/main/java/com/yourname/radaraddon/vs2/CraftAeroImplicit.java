@@ -10,6 +10,7 @@ public final class CraftAeroImplicit {
  private static final ThreadLocal<CraftAeroStep> STEP=ThreadLocal.withInitial(CraftAeroStep::new);
  public static void lease(long id,boolean live){if(live)ACTIVE.computeIfAbsent(id,k->new CraftAeroTuning()).deadline=System.nanoTime()+1500000000L;else ACTIVE.remove(id);}
  public static double response(long id,int axis){var t=ACTIVE.get(id);return t==null?1:axis==0?t.pitch:axis==1?t.yaw:t.roll;}
+ public static double arm(long id,int axis){var t=ACTIVE.get(id);return t==null?0:axis==0?t.pitchArm:axis==1?t.yawArm:t.rollArm;}
  public static boolean bridge(Object subject,Object value,int phase){
   CraftAeroStep s=STEP.get();
   if(phase==0){s.active=false;var w=PhysShipWrapper.of((PhysShip)subject);CraftAeroTuning tuning=ACTIVE.get(w.getId());
