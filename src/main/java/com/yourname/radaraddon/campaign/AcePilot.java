@@ -1,6 +1,10 @@
 package com.yourname.radaraddon.campaign;
 
 import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.ai.acm.AcmCommand;
+import com.yourname.radaraddon.ai.acm.AcmUnits;
+import com.yourname.radaraddon.ai.acm.maneuver.AcmVec;
+import com.yourname.radaraddon.ai.acm.maneuver.FighterCombatEnvelope;
 import com.yourname.radaraddon.compat.taov.TaovAirFlightBridge;
 import com.yourname.radaraddon.compat.taov.TaovPilotOwner;
 import com.yourname.radaraddon.deadlystrike.DsNoxesSpar;
@@ -60,15 +64,10 @@ public final class AcePilot {
 	 * widened every turn and overran the target.
 	 */
 	static final double BOOST_ACC = 12, BOOST_TOP = 115, BOOST_CONE = .8, BOOST_MIN = 250;
-	/**
-	 * TAOV flight knobs for the ace (tune): ideal speed m/s, yaw / pitch rate (fighter-program units, / 5 = rad/s; gun dogfight 52 / 12 /
-	 * 6). 10-25 (TK-006 fix #6): 90 m/s left noxes2 (48-52) no way to stay with it (tools/ai/ace_viewer.html, TAOV law); 72 keeps the
-	 * ace the faster one but inside a turning fight. Yaw = pitch: TAOV caps yaw at maxYaw x wm / maxPitch and roll at
-	 * twist x wm / maxPitch, so 18 / 10 put the yaw cap at 7.4 rad/s (14 / 14: every axis 4.0, roll 11).
-	 */
-	static final float TUNE_SPEED = 72, TUNE_YAW = 14, TUNE_PITCH = 14;
-	/** Figure exit speed cap (m/s, fix #5): back to physics no faster than the far pursuit speed. */
-	static final double EXIT_SPEED_MAX = TUNE_SPEED + 20;
+	/** Native fallback cruise; actual feud pursuit is shaped by AceFlightEnvelope. Native axis knobs unchanged. */
+	static final float TUNE_SPEED = (float) FighterCombatEnvelope.CRUISE, TUNE_YAW = 14, TUNE_PITCH = 14;
+	/** Old low-speed scripted figures retain their tested exit cap, independent of cruise. */
+	static final double EXIT_SPEED_MAX = 92;
 	/** After a figure, count TAOV's dropped physics steps (TaovStepWatch) for this many ticks and trace them. */
 	static final long EXIT_WATCH = 40;
 	static final long RETUNE = 600;
@@ -110,6 +109,7 @@ public final class AcePilot {
 	static final double REVERSE_MIN = 120;
 
 	private static final Map<Long, AceManeuver> ACTIVE = new HashMap<>();
+	private static final Map<Long, AceFlightEnvelope> FLIGHT = new HashMap<>();
 	private static final Map<Long, long[]> READY = new HashMap<>();
 	private static final Map<Long, Long> LAST = new HashMap<>(), STOCKED = new HashMap<>(), TICKED = new HashMap<>();
 	private static final Set<Long> HEADON = new HashSet<>();
@@ -148,7 +148,7 @@ public final class AcePilot {
 			long sid = row.getKey();
 			Object ship = VsPhysics.shipById(l, sid);
 			if (ship == null) {
-				if (now - row.getValue() > 200) it.remove(); // gone
+				if (now - row.getValue() > 200) { it.remove(); FLIGHT.remove(sid); } // gone
 				continue;
 			}
 			// VS finds a ship from any level: fly it only in its own (10-25 trace: every hull flown once per dimension, six times a tick,
@@ -177,8 +177,11 @@ public final class AcePilot {
 			// pursuit ourselves); the nearest player when the ace has no feud.
 			Object rival = rival(l, sid, now);
 			AceManeuver fig = tick(l, sid, ship, rival != null ? rival : nearestFoe(l, VsPhysics.worldPos(ship), sid), true);
-			if (fig == null && rival != null) dogfight(l, sid, ship, rival);
-			else if (STEERING.remove(sid)) TaovAirFlightBridge.release(l, ship, TaovPilotOwner.ACE);
+			if (fig == null && !flying(sid) && rival != null) dogfight(l, sid, ship, rival);
+			else if (STEERING.remove(sid)) {
+				TaovAirFlightBridge.release(l, ship, TaovPilotOwner.ACE);
+				FLIGHT.remove(sid);
+			}
 		}
 	}
 
@@ -226,7 +229,7 @@ public final class AcePilot {
 	/**
 	 * Gun pursuit of a rival hull through TAOV's flight controller (TaovAirFlightBridge, as the fighter AI steers): nose at where it will
 	 * be after the rounds' flight time, speed set to sit GUN_GAP of air behind it (its speed + (gap - GUN_GAP) / 8, within -15..+20);
-	 * fast while far; under BREAK_GAP a break-away to the side and up for BREAK_TICKS; never down near the ground. The guns fire from
+	 * fast while far with bounded intercept lead and the shared measured-speed actuator; under BREAK_GAP a break-away to the side and up for BREAK_TICKS; never down near the ground. The guns fire from
 	 * tick() when it sits in the cone.
 	 */
 	private static void dogfight(ServerLevel l, long sid, Object ship, Object foe) {
@@ -241,24 +244,16 @@ public final class AcePilot {
 			BREAK.put(sid, now + BREAK_TICKS);
 			AceTrace.event(l, sid, "too close to the rival (" + Math.round(gap) + " m between hulls): break away");
 		}
-		Vec3 dir;
-		double speed;
-		if (now < BREAK.getOrDefault(sid, 0L)) {
-			Vec3 away = pos.subtract(fp).multiply(1, 0, 1), nose = nose(ship);
-			if (away.lengthSqr() < 1e-4) away = new Vec3(nose.x, 0, nose.z);
-			Vec3 side = new Vec3(-away.z, 0, away.x);
-			if (side.dot(nose) < 0) side = side.scale(-1);
-			dir = away.normalize().add(side.normalize()).add(0, .5, 0);
-			speed = TUNE_SPEED + 20;
-		} else {
-			Vec3 aim = fp.add(fv.scale(Math.min(1.5, d / 300.0)));
-			dir = aim.subtract(pos);
-			speed = d > 600 ? TUNE_SPEED + 20 : Math.max(50, Math.min(TUNE_SPEED + 20, fv.length() + Math.max(-15, Math.min(20, (gap - GUN_GAP) / 8))));
-		}
-		if (dir.lengthSqr() < 1e-6) return;
-		dir = dir.normalize();
-		if (agl(l, pos) < DOGFIGHT_FLOOR && dir.y < .3) dir = new Vec3(dir.x, .3, dir.z).normalize();
-		TaovAirFlightBridge.tickTakeover(l, ship, TaovPilotOwner.ACE, dir.x, dir.y, dir.z, speed);
+		Vec3 measured = VsPhysics.pointVelocity(ship, pos);
+		if (measured == null) return;
+		AceFlightEnvelope flight = FLIGHT.get(sid);
+		if (flight == null) { flight = new AceFlightEnvelope(); FLIGHT.put(sid, flight); }
+		Vec3 nose = nose(ship);
+		AcmCommand applied = flight.command(now, new AcmVec(pos.x, pos.y, pos.z),
+				new AcmVec(nose.x, nose.y, nose.z), measured.length(), new AcmVec(fp.x, fp.y, fp.z),
+				new AcmVec(fv.x, fv.y, fv.z), gap, now < BREAK.getOrDefault(sid, 0L), agl(l, pos) < DOGFIGHT_FLOOR);
+		TaovAirFlightBridge.tickTakeover(l, ship, TaovPilotOwner.ACE, applied.dx, applied.dy, applied.dz,
+				AcmUnits.toTaovSpeed(applied.speed));
 		STEERING.add(sid);
 	}
 
@@ -431,8 +426,19 @@ public final class AcePilot {
 		if (now - LAST.getOrDefault(sid, -GAP) < GAP) return null;
 		double agl = agl(l, pos);
 		if (agl < MIN_AGL || vel.length() < FIG_SPEED_MIN) return null;
-		// A missile about to arrive: roll and flare, breaking away from it.
+		// Posed figures were authored for <=130 m/s. Never teleport a fast fighter down to that speed.
 		Entity missile = incoming(l, sid, pos, vel);
+		if (!AceFlightEnvelope.figureAllowed(vel.length(), FIG_SPEED_MIN, FIGURE_SPEED_MAX)) {
+			// Fast flight keeps physics active: flare and request the bounded break-away instead of posing a roll.
+			if (missile != null && ready(sid, AceManeuver.ROLL, now)) {
+				flares(l, sid, pos, vel, nose);
+				if (BREAK.size() > 64) BREAK.clear();
+				BREAK.put(sid, now + BREAK_TICKS);
+				cooldown(sid, AceManeuver.ROLL, now);
+			}
+			return null;
+		}
+		// A missile about to arrive: low-speed roll and flare, breaking away from it.
 		if (missile != null && ready(sid, AceManeuver.ROLL, now)) {
 			Vec3 to = missile.position().subtract(pos);
 			double side = nose.x * to.z - nose.z * to.x;
@@ -479,9 +485,11 @@ public final class AcePilot {
 		if (STEERING.remove(sid)) TaovAirFlightBridge.release(l, ship, TaovPilotOwner.ACE);
 		RIVAL.remove(sid);
 		BREAK.remove(sid);
+		FLIGHT.remove(sid);
 	}
 
 	private static void forget(long sid) {
+		FLIGHT.remove(sid);
 		ACTIVE.remove(sid);
 		EXIT.remove(sid);
 		READY.remove(sid);
@@ -499,7 +507,17 @@ public final class AcePilot {
 		return r == null || now >= r[type];
 	}
 
+	private static void cooldown(long sid, int type, long now) {
+		long[] r = READY.get(sid);
+		if (r == null) {
+			r = new long[AceManeuver.TYPES];
+			READY.put(sid, r);
+		}
+		r[type] = now + (type == AceManeuver.ROLL ? ROLL_COOLDOWN : COOLDOWN);
+	}
+
 	private static void start(ServerLevel l, long sid, Object ship, int type, Vec3 pos, Vec3 vel, double breakYaw, long now) {
+		if (!AceFlightEnvelope.figureAllowed(vel.length(), FIG_SPEED_MIN, FIGURE_SPEED_MAX)) return;
 		Vec3 flat = new Vec3(vel.x, 0, vel.z);
 		Vec3 fwd = flat.lengthSqr() < 1 ? nose(ship).multiply(1, 0, 1) : flat;
 		if (fwd.lengthSqr() < 1e-6) return;
@@ -507,12 +525,7 @@ public final class AcePilot {
 		double speed = Math.max(25, Math.min(FIGURE_SPEED_MAX, vel.length()));
 		ACTIVE.put(sid, new AceManeuver(type, now, pos, fwd, speed, breakYaw));
 		LAST.put(sid, now);
-		long[] r = READY.get(sid);
-		if (r == null) {
-			r = new long[AceManeuver.TYPES];
-			READY.put(sid, r);
-		}
-		r[type] = now + (type == AceManeuver.ROLL ? ROLL_COOLDOWN : COOLDOWN);
+		cooldown(sid, type, now);
 		VsPhysics.setStatic(ship, true);
 		RadarAddonMod.LOGGER.info("Ace ship {}: {} at {} m/s", sid, AceManeuver.NAME[type], Math.round(speed));
 		AceTrace.event(l, sid, "start " + AceManeuver.NAME[type] + " at " + Math.round(speed) + " m/s, pos " + Math.round(pos.x) + "," + Math.round(pos.y)
@@ -720,11 +733,15 @@ public final class AcePilot {
 
 	/** Two flares behind and below, through the countermeasure index IR seekers already read. */
 	private static void flares(ServerLevel l, long sid, AceManeuver m) {
-		Vec3 back = m.vel.lengthSqr() < 1e-6 ? m.fwd.scale(-1) : m.vel.normalize().scale(-1);
+		flares(l, sid, m.pos, m.vel, m.fwd);
+	}
+
+	private static void flares(ServerLevel l, long sid, Vec3 pos, Vec3 velocity, Vec3 forward) {
+		Vec3 back = velocity.lengthSqr() < 1e-6 ? forward.scale(-1) : velocity.normalize().scale(-1);
 		for (int i = -1; i <= 1; i += 2) {
 			Vec3 dir = back.add(new Vec3(back.z, 0, -back.x).scale(.6 * i)).add(0, -.4, 0).normalize();
-			Vec3 at = m.pos.add(dir.scale(4));
-			Vec3 v = com.yourname.radaraddon.guidance.aam.DecoyCloudIndex.shootVel(l, dir, 1.2f, 8f).add(m.vel.scale(1 / 20.0));
+			Vec3 at = pos.add(dir.scale(4));
+			Vec3 v = com.yourname.radaraddon.guidance.aam.DecoyCloudIndex.shootVel(l, dir, 1.2f, 8f).add(velocity.scale(1 / 20.0));
 			com.yourname.radaraddon.guidance.aam.DecoyCloudIndex.spawn(l, at, v, com.yourname.radaraddon.guidance.aam.CountermeasureCloud.TYPE_FLARE, sid);
 			l.sendParticles(ParticleTypes.FLAME, at.x, at.y, at.z, 4, .3, .3, .3, .02);
 		}
@@ -744,6 +761,7 @@ public final class AcePilot {
 	public static void onUnload(LevelEvent.Unload e) {
 		if (!(e.getLevel() instanceof ServerLevel)) return;
 		ACTIVE.clear();
+		FLIGHT.clear();
 		READY.clear();
 		LAST.clear();
 		STOCKED.clear();

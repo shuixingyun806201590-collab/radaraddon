@@ -76,3 +76,17 @@ python tools/ai/ai_perf_live/run_probe.py --run --mode highspeed-native --native
 - `test_ds_v2_model.py` 51项过，含实际V2 runtime输出260、新转换档440、显式200/52上限、32直升机/48轰炸机隔离。
 - 本轮集中 compileJava 通过（BUILD SUCCESSFUL，1m7s；日志 build/ai-highspeed-routes-20261207-compile.log），不重新打包；C0A434A3隔离候选继续用于默认AI原生测速。王牌FV-80仍有独立72/92 m/s路径及静态姿态机动，尚未修改，不算完成。
 - 本轮开工内存复查提交余量5326 MiB，原生测试条件仍不满足；没有启动游戏。
+
+
+## FV-80 王牌高速适配（12-07，后续源码）
+
+- 执行/构建：本会话 Codex；本段基线本地5479d4983，远端121a0e822eeb，tree一致7efad8e2e46e。范围`campaign/AcePilot,AceFlightEnvelope`与对应专项；没有改玩家飞控/武器射程/探测权限。
+- 原生备用巡航72改260；feud追击从92上限切到共享360–440档，远距采用截获提前量。每架王牌的执行器以VsPhysics实测速度为基准，逐拍限加速/限转弯；释放、船消失、重用ID、卸载时清理状态。
+- 原特技用静态姿态脚本，进入时截130、退出截92。高速200–440时直接触发会瞬间丢失速度，因此仅45–130 m/s允许旧特技，入口和执行起点均门控；保留原低速特技轨迹和92退出档。高速来袭弹触发冷却内热焰弹与feud受限脱离指令，不冻结或瞬间重置速度。普通玩家目标仍沿原有默认战斗机/TAOV控制路径，未新增全知20km目标搜索。
+- 修正旧时序：本拍start已写ACTIVE但tick返回null时，feud追击不得覆盖新开始的特技；检查`!flying(sid)`。
+- `test_acm_highspeed.py --ace`：48,323检查过，实际生产AceFlightEnvelope +共享执行包线理想质点；初速200，从6km追至500m，目标200/300/400同向分别38.0/101.4/182.8s、交叉21.7/70.7/132.1s；1000目标240s脱离。含0–1100速度特技准入、低空脱离方向、无瞬时速度跳变、转弯限制。不是原生/胜率/FPS证据。
+- `test_campaign_ace.py`：46项过；原43低速特技/接线检查更新受影响的旧72常量与新执行器接线，另加3条测量单位、起始时序、高速准入检查。ACM/TAC/V2已过测试未重跑。
+- 原生启动条件复查：无Java/Minecraft进程，可用物理约9584 MiB，OS FreeVirtualMemory约2685 MiB；不足以启动既定10GB堆原生夹具，未启动。没有替换正式mods，也没有新实机结果。
+
+- `compileJava --offline`已过（1GB编译堆；日志`build/ai-highspeed-ace-20261207-compile-fixed.log`）。首次编译抓到抽取热焰弹函数时误改旧轨迹积分变量，已恢复`m.vel`后针对失败项重编；没有重跑此前通过的纯测试。未运行reobf/未打包。
+- 正式运行包复核仍为`e3f9d7ae8165`、dirty=false；本轮未覆盖。下一步集中封存 TAC/V2/ACE 全路径候选；资源允许后验默认原生速度，再做多机FPS与20km实机验收。

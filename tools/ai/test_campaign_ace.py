@@ -23,6 +23,18 @@ def check(ok, msg):
         print("FAIL", msg)
 
 
+check("AcmUnits.toTaovSpeed(applied.speed)" in ace and "measured.length()" in ace
+      and "private static final Map<Long, AceFlightEnvelope> FLIGHT" in ace,
+      "ace actuator uses per-hull state, measured native speed and one unit conversion")
+check("if (fig == null && !flying(sid) && rival != null) dogfight" in ace
+      and "flares(l, sid, pos, vel, nose);" in ace and "cooldown(sid, AceManeuver.ROLL, now);" in ace,
+      "newly started figure is not overwritten; fast evasion retains flares and cooldown")
+start_body = ace[ace.index("private static void start("):ace.index("/** One tick of a figure")]
+check(start_body.index("figureAllowed") < start_body.index("VsPhysics.setStatic(ship, true)")
+      and "static final double EXIT_SPEED_MAX = 92;" in ace,
+      "high-speed script admission precedes static handoff; low-speed exit stays independent of cruise")
+
+
 def rd(n):
     return (C / n).read_text(encoding="utf-8")
 
@@ -117,7 +129,7 @@ nose = (ROOT / "src/main/java/com/yourname/radaraddon/ai/AiNoseGun.java").read_t
 check("if (!VS2ReflectionHelper.isShipInDimension(ship, l)) continue;" in ace
       and ace.index("isShipInDimension(ship, l)) continue;") < ace.index("AceManeuver fig = tick(l, sid, ship, rival != null ? rival : nearestFoe(")
       and "DsTaovTuneApply.apply(l, sid, new com.yourname.radaraddon.deadlystrike.DsGraphProgram(nodes));" in ace
-      and "TUNE_SPEED = 72" in ace and "if (vel.y < 0 && aglNow + vel.y * FLOOR_LOOK < FLOOR_AGL && now - FLOORED.getOrDefault(sid, -100L) >= FLOOR_EVERY) {" in ace,
+      and "TUNE_SPEED = (float) FighterCombatEnvelope.CRUISE" in ace and "if (vel.y < 0 && aglNow + vel.y * FLOOR_LOOK < FLOOR_AGL && now - FLOORED.getOrDefault(sid, -100L) >= FLOOR_EVERY) {" in ace,
       "ace flown once a tick in its own dimension, never against itself; TAOV speed / turn knobs raised; terrain floor between figures")
 mode = (ROOT / "src/main/java/com/yourname/radaraddon/ai/AiWeaponMode.java").read_text(encoding="utf-8")
 check("return level == null || shipId <= 0L || !CampaignBodies.member(level, shipId);" in mode
@@ -228,7 +240,7 @@ check(near(nose, (-fwd[0], 0, -fwd[2])) and near(up, (0, 1, 0)) and pos[1] > 40,
 
 check("Object rival = rival(l, sid, now);" in ace and "long peer = com.yourname.radaraddon.ai.AiFeud.peer(l, sid);" in ace
       and "DsNoxesSpar.rivals" not in ace and "aceNear" not in ace
-      and "if (fig == null && rival != null) dogfight(l, sid, ship, rival);" in ace and "TaovAirFlightBridge.tickTakeover(l, ship, TaovPilotOwner.ACE, dir.x, dir.y, dir.z, speed);" in ace
+      and "if (fig == null && !flying(sid) && rival != null) dogfight(l, sid, ship, rival);" in ace and "TaovAirFlightBridge.tickTakeover(l, ship, TaovPilotOwner.ACE, applied.dx, applied.dy, applied.dz," in ace
       and "double d = fp.distanceTo(pos), gap = d - bodyRadius(ship) - bodyRadius(foe);" in ace and "(gap - GUN_GAP) / 8" in ace and 'String fl = AcePilot.foeLabel(l, foe);' in trace and "fl: o.fl ||" in viewer
       and "String live = com.yourname.radaraddon.ai.AiInfoName.of(foe);" in ace,
       "user 10-25: the FV-80 hunts its /radar_ai feud enemy (we steer the pursuit, TAOV leaves one team alone); the trace names the foe by its live blueprint")
