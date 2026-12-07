@@ -264,27 +264,31 @@ public final class AiFarKeep {
 		int dimKey = System.identityHashCode(sl.dimension());
 		Integer oldDim = DIM.get(shipId);
 		if (old != null && oldDim != null && oldDim == dimKey && near(old, here, SLACK)) next = old;
-		// VSPEED-2: a hull too fast for chunks to be made about it (config noNewChunksSpeed) has its physics ground from
-		// VsTerrainAhead and asks the world only for what is saved already: a ticket there loads and generates nothing. Over land
-		// that was never made it holds no ticket at all (every chunk once asked for is generated to the end, long after the hull
-		// has gone: 11-18, container). TICKETS / DIM are kept all the same: the hull is still ours to keep (holdsChunksFor), its
-		// TAOV pilot must not get its own view-distance tickets back.
+		// AI-PERF: once VS provides fast-flight terrain, request no world chunks,
+		// including saved chunks (loading those still costs IO, tickets and ticking).
+		// Keep logical custody so the fake pilot cannot regain view-distance tickets.
+		// Do not remove the old position's tickets here: their ChunkPos key is shared
+		// with other hulls. Stop refreshing; the existing 60/80-tick TTL drains them.
 		boolean carried = com.yourname.radaraddon.vs2.VsPhysics.tooFastForChunks(sl, shipId);
-		boolean ask = !carried || com.yourname.radaraddon.world.ChunkDemand.saved(sl, next.x, next.z, RADIUS + 2);
-		if (old != null && (!ask || oldDim == null || oldDim != dimKey || old.x != next.x || old.z != next.z)) {
+		if (carried) {
+			TICKETS.put(shipId, next);
+			DIM.put(shipId, dimKey);
+			return;
+		}
+		if (old != null && (oldDim == null || oldDim != dimKey || old.x != next.x || old.z != next.z)) {
 			try {
 				sl.getChunkSource().removeRegionTicket(TICKET, old, RADIUS, old, true);
 			} catch (Throwable ignored) {
 			}
 		}
 		try {
-			if (ask) sl.getChunkSource().addRegionTicket(TICKET, next, RADIUS, next, true);
+			sl.getChunkSource().addRegionTicket(TICKET, next, RADIUS, next, true);
 			TICKETS.put(shipId, next);
 			DIM.put(shipId, dimKey);
 		} catch (Throwable ignored) {
 		}
-		lead(sl, shipId, x, z, here, carried);
-		terrain(sl, shipId, x, z, carried);
+		lead(sl, shipId, x, z, here);
+		terrain(sl, shipId, x, z);
 	}
 
 	/** Chebyshev distance between two chunks at most d. */
@@ -293,7 +297,7 @@ public final class AiFarKeep {
 	}
 
 	/** Moves the lead ticket to where the hull will be LEAD_TICKS from now (velocity from the last two pulses). */
-	private static void lead(ServerLevel sl, long shipId, double x, double z, ChunkPos here, boolean carried) {
+	private static void lead(ServerLevel sl, long shipId, double x, double z, ChunkPos here) {
 		long now = sl.getGameTime();
 		double[] last = LAST.get(shipId);
 		if (last != null && now == (long) last[2]) return; // several callers pulse in one tick
@@ -310,7 +314,6 @@ public final class AiFarKeep {
 				|| VS2ReflectionHelper.chunkRegionTouchesShipyard(sl, next.x, next.z, RADIUS)) { dropLead(sl, shipId); return; }
 		ChunkPos held = LEADS.get(shipId);
 		if (held != null && near(held, next, SLACK)) next = held; // within a chunk of the ticket: keep it (see SLACK)
-		if (carried && !com.yourname.radaraddon.world.ChunkDemand.saved(sl, next.x, next.z, RADIUS + 2)) { dropLead(sl, shipId); return; } // see pulse
 		if (!next.equals(held)) dropLead(sl, shipId); // re-adding the same ticket only refreshes its 80-tick lifespan
 		try {
 			sl.getChunkSource().addRegionTicket(LEAD_TICKET, next, RADIUS, next, true);
@@ -329,7 +332,7 @@ public final class AiFarKeep {
 	}
 
 	/** One radius-1 ticket per chunk the hull needs as physics terrain; near chunks first, new ones within the per-tick budget. */
-	private static void terrain(ServerLevel sl, long shipId, double x, double z, boolean carried) {
+	private static void terrain(ServerLevel sl, long shipId, double x, double z) {
 		long now = sl.getGameTime();
 		Long at = TERRAIN_AT.put(shipId, now);
 		if (at != null && at == now) return; // several callers pulse in one tick
@@ -346,7 +349,6 @@ public final class AiFarKeep {
 		Set<Long> had = HELD.getOrDefault(shipId, Set.of());
 		Set<Long> held = new HashSet<>(want.length * 2);
 		for (long p : want) {
-			if (carried && !com.yourname.radaraddon.world.ChunkDemand.saved(sl, AiTerrainChunks.x(p), AiTerrainChunks.z(p), TERRAIN_R + 2)) continue; // see pulse
 			if (!had.contains(p)) {
 				if (budgetUsed >= TERRAIN_BUDGET) continue; // the rest next pulse; the near ones were first
 				if (VS2ReflectionHelper.isShipyardClaimChunk(sl, AiTerrainChunks.x(p), AiTerrainChunks.z(p))) continue;

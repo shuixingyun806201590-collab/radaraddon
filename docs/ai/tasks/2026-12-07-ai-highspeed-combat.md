@@ -27,7 +27,7 @@
 - ACM：解除 58 m/s 出口限制，防御共用高速档；能量模型从实测零速起步、有限加速，原生旧 5–6 度/拍上限不得突破新包线。account 现在将受限方向实际返回，避免只记转弯能量却原样下发大转角。
 - BVR：快目标追击时按剩余接近速度收小偏置角，并平滑展开；否则固定 25 度偏置会使 440 m/s 的径向速度不足 400 m/s。
 - 默认 FighterAirPilot 的 drive / cruiseHold 已接同一能量包线，不依赖 ACM 开关；已有空战机型判定排除直升机/攻击机/纯轰炸机，显式 SPEED 指令和低速滑行不重标。旧自动机动 44/48/52/58 对应 220/260/360/440；大于 120 的高速配置按实际 m/s 保留（最大 440）。无新增世界扫描，全用已有目标/机型缓存和自身状态。
-- **仍待接通/核验**：TAC、V2 显式机体档案、王牌等独立持杆者；默认 BVR 全部图节点追击效果；低空/高度上限与高速避障；实机加速/转向/4–8 架交战与性能。
+- **当前未验**：TAC/V2/王牌源码现已接通（见后续结果）；默认 BVR 全部图节点与低空高速避障、原生加速/转向/4–8 架交战与性能仍待验。20km相关旧改动未全进入正式基线，见本卡末尾合线核查。
 
 ## 已执行验证
 
@@ -90,3 +90,16 @@ python tools/ai/ai_perf_live/run_probe.py --run --mode highspeed-native --native
 
 - `compileJava --offline`已过（1GB编译堆；日志`build/ai-highspeed-ace-20261207-compile-fixed.log`）。首次编译抓到抽取热焰弹函数时误改旧轨迹积分变量，已恢复`m.vel`后针对失败项重编；没有重跑此前通过的纯测试。未运行reobf/未打包。
 - 正式运行包复核仍为`e3f9d7ae8165`、dirty=false；本轮未覆盖。下一步集中封存 TAC/V2/ACE 全路径候选；资源允许后验默认原生速度，再做多机FPS与20km实机验收。
+
+
+## 全控制路径封存与20km合线核查（12-07）
+
+- 全路径候选`72838dff38bc`（本地），对应GitHub源码`6b6615c782a2887a00e93f143171442f02042484`，tree `96c30a89381c21088dc850447401a2b4ffe777c2`。一次集中`reobfJar --offline`+`sealCores`过，3m12s，日志`build/ai-highspeed-allroutes-20261207-package.log`。
+- 候选SHA256 `c5d91c67a5a9ba62c51e97f6d328df2bf6deeb528a01f06d33e94d1cbdf8196d`，dirty=false，三核心加密存在、明文Work.class不存在。封存`build/releases/ai-highspeed-allroutes-72838dff3/early-warning-0.1.7.0.jar`与identity.json；不是20km完成版。
+- 已更新此前**从未启动**的`build/ai-highspeed-native-20261207/game`候选与manifest；先断言没有probe.log/process.json，旧staging manifest另存，未复制135模组或重建世界。原生测速启动命令不变。正式海猴仍e3f9d7ae8165，未替换。
+- 构建后资源：物理余11560 MiB/提交余8393 MiB，仍低于原生夹具15360/18432 MiB门槛。未启动Minecraft，没有新的飞行/FPS结果。
+- **明确遗漏**：当前正式基线AiFarKeep.EXPIRE仍8000，高速在saved区域仍加世界票；旧`fix/ai-runtime-perf-20261203`的ad93f398b（高速停止所有世界飞行票）和d0321ec2c（21km管理器/20km船坞租约）未随假驾驶员修复合入。本次不能用旧分支的受控4.5km记录替代当前树验收。
+- 已补合ad93f398b的AiFarKeep与对应工具，保持现有高速代理启用条件：高速停止follow/lead/terrain新增及续期，保持逻辑归属以阻止假驾驶员重新挂视距票；旧共享票按60/80tick TTL排空，减速恢复。实际新树`test_ai_terrain_tickets.py`29项过，含saved/unseen区域、高低速转换、共享票不误删及恢复。**这份源码在C5D91C67候选之后，未重复打包。**
+- d0321ec2c的AiBodyResidency尚未直接合入：旧实现使用玩家原始坐标，坐VS座位时可能在船坞、导致距离拒绝；预算与campaign虚化路径也未补齐。接续时修world-space玩家中心、生命周期/预算，并核验真实LoadedServerShip与物理回调，不以票账本存在代替保活。
+- 已复核当前实际VS beta.10字节码：ChunkManagement解除船体强制块使用ServerChunkCache.m_6692_(ChunkPos,false)，与玩家unwatch分开；当前诊断输出`build/ai-vs-chunkmanagement-20261207.txt`及serverworld-api/bytecode。同样不能单凭这一步证明票能维持全部物理。
+- 下一步优先处理船坞真实实体驻留和CampaignConfig materialize1800/virtualize2400的对局虚化门；20km是对局能力范围，雷达探测仍遵守10km基础/高度/RCS/EW，不授予全知目标。
