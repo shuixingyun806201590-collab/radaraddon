@@ -140,3 +140,11 @@ python tools/ai/ai_perf_live/run_probe.py --run --mode highspeed-native --native
 - shell.enter改为返回是否真正转换；收到同拍新导弹而拒绝转换时，调度器不再错误live--，避免物理名额账少算。旧壳有活动武器依赖时也等物理名额，不继续当静态攻击替身。
 - `test_campaign_weapon_retention.py`33项过：缓存次数、同拍晚发、改目标、发射来源、死亡/移除/失联索引、逻辑弹目标/来源/结束、20.5km边界、维度/回退/卸载/停止、虚拟/死亡/固定单位/FakeLevel/线程排除及生产回收/转换接线。编译真实新helper与最小索引/单位夹具；不是原生导弹运动或伤害证据。
 - 已过飞控/驻留/战役范围套件未重复；对应旧检查仅同步签名/接线字符串。准备将免世界票、船坞驻留、战役范围与武器依赖集中封存；不再单独compileJava再重复整包。
+
+
+### 本轮构建受内存阻塞
+
+- 武器保活源码本地`706d16f82`，GitHub`d3f0531ff23848844680d45dc83273cfb01ec674`，完整tree `cc8124638e5e993c1aea2e90ac73cd193bfa79c3`一致并读回分支核实。
+- 集中reobf命令中的compileJava已通过；`reobfJar`子进程失败，Windows os::commit_memory申请68157440 bytes失败，errno1455（页面文件太小）。日志`build/ai-encounter-lifecycle-20261207-package.log`；sealCores未完成，**build/libs当前产物不可交付，不得复制到任何游戏目录**。未循环重试，已结束进程句柄30318退出1。
+- 当时BrokenArrow PID7484私有内存约17345MiB，失败后约12118MiB；当前物理余11498MiB/提交余8783MiB，依然不满足原生门槛15360/18432MiB。无Java/Minecraft进程遗留。已向用户询问何时退出BrokenArrow，未关闭其他程序，等待实际资源变化，不把经过时间当作同意或空闲。
+- 正式包仍e3f9d7ae8165，未启动隔离夹具仍C5D91C67；此次没有替换，后者不含后续免世界票/20km生命周期。下一步先准备20km原生驻留夹具，游戏退出后重验资源，再从失败构建继续完成封存并更新隔离候选；不重复纯专项。
