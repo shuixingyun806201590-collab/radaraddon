@@ -1,0 +1,47 @@
+[
+  {
+    "end": 560,
+    "lastError": 0.557,
+    "meanError": 0.8588333333333333,
+    "bankMin": -0.908,
+    "bankMax": 0.338,
+    "angularRateMean": 0.010166666666666668,
+    "lastSpeed": 109.42528823076384
+  },
+  {
+    "end": 960,
+    "lastError": 3.946,
+    "meanError": 6.280166666666667,
+    "bankMin": 2.799,
+    "bankMax": 6.819,
+    "angularRateMean": 0.041916666666666665,
+    "lastSpeed": 112.14030580611288
+  },
+  {
+    "end": 1360,
+    "lastError": 1.96,
+    "meanError": 1.7950833333333334,
+    "bankMin": 0.423,
+    "bankMax": 0.463,
+    "angularRateMean": 0.00225,
+    "lastSpeed": 181.78489807720635
+  },
+  {
+    "end": 1760,
+    "lastError": 2.815,
+    "meanError": 3.5465,
+    "bankMin": -5.685,
+    "bankMax": -2.983,
+    "angularRateMean": 0.020275,
+    "lastSpeed": 196.39323347003165
+  },
+  {
+    "end": 2160,
+    "lastError": 2.446,
+    "meanError": 2.5615833333333335,
+    "bankMin": 0.644,
+    "bankMax": 1.142,
+    "angularRateMean": 0.0038166666666666666,
+    "lastSpeed": 206.58006651264003
+  }
+]
