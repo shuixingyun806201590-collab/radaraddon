@@ -17,7 +17,7 @@ public final class CraftCommands {
     private static int start(CommandSourceStack s,boolean manual,double speed)throws com.mojang.brigadier.exceptions.CommandSyntaxException{
         String error=CraftSessions.enable(s.getPlayerOrException(),manual,speed);
         if(error!=null){s.sendFailure(Component.literal(error));return 0;}
-        return say(s,"已接入控制学飞控："+(manual?"键盘手动":"鼠标辅助")+"。方向键俯仰/滚转，PageUp/PageDown油门或目标速度，右Alt切换模式；均可在按键设置调整。off交还原控制器。");
+        return say(s,"已接入控制学飞控："+(manual?"键盘手动":"鼠标辅助")+"。方向键俯仰/滚转，滚轮每格5%油门（PageUp/PageDown亦可），H一键回平，右Alt切换模式；均可在按键设置调整。off交还原控制器。");
     }
     private static int say(CommandSourceStack s,String text){s.sendSuccess(()->Component.literal(text),false);return 1;}
 }

@@ -31,7 +31,7 @@ public final class CraftSessions {
             var bus=CraftController.find(p,ship);Object component=CraftController.component(bus);
             CraftLease existing=ACTIVE.get(p.getUUID());
             if(existing!=null && existing.bus==bus && existing.component==component && riding(p,existing)){
-                existing.targetSpeed=speed;changeMode(p,existing,manual);return null;
+                existing.targetSpeed=speed;existing.autoThrottle=!manual;changeMode(p,existing,manual);return null;
             }
             stop(p);TestFlightSessions.disable(p,"",false);
             CraftLease s=new CraftLease(p,id,ship,bus,component,++serial,manual,speed);
@@ -57,15 +57,23 @@ public final class CraftSessions {
             && VsPhysics.loadedShipById(p.serverLevel(),s.shipId)==s.ship && !VsPhysics.isStaticHeld(s.shipId)
             && !VsPhysics.testFlightActive(s.shipId) && VsPhysics.cruiseStepsPerSecond(s.ship)<0;
     }
-    public static void input(ServerPlayer p,long token,int keys) {
+    public static void input(ServerPlayer p,long token,int keys){input(p,token,keys,0);}
+    public static void input(ServerPlayer p,long token,int keys,int wheel) {
         CraftLease s=p==null?null:ACTIVE.get(p.getUUID());
-        if(s==null || s.token!=token || (keys & ~127)!=0 || !riding(p,s))return;
+        if(s==null || s.token!=token || (keys & ~255)!=0 || wheel < -8 || wheel > 8 || !riding(p,s))return;
         long tick=p.serverLevel().getGameTime();if(tick==s.lastPacketTick)return;
         s.lastPacketTick=tick;s.lastInput=System.nanoTime();s.keys=keys&63;
         if((keys&64)!=0)changeMode(p,s,!s.manual);
+        if(wheel!=0){s.autoThrottle=false;s.throttle=CraftMix.clamp(s.throttle+wheel*.05,0,1);}
+        if((keys&128)!=0 && !s.manual){
+            var rotation=VsPhysics.testFlightRotation(s.ship);
+            if(rotation!=null){var forward=rotation.transform(new org.joml.Vector3d(0,0,1));
+                if(Math.hypot(forward.x,forward.z)>.05)s.aimYaw=Math.toDegrees(Math.atan2(-forward.x,forward.z));
+                s.aimPitch=0;s.rawYaw=p.getYRot();s.rawPitch=p.getXRot();}
+        }
     }
     private static void changeMode(ServerPlayer p,CraftLease s,boolean manual) {
-        s.manual=manual;s.keys=0;s.rawYaw=p.getYRot();s.rawPitch=p.getXRot();
+        s.manual=manual;if(manual)s.autoThrottle=false;s.keys=0;s.rawYaw=p.getYRot();s.rawPitch=p.getXRot();
         var look=p.getLookAngle();
         s.aimYaw=Math.toDegrees(Math.atan2(-look.x,look.z));
         s.aimPitch=Math.toDegrees(Math.asin(-CraftMix.clamp(look.y,-1,1)));
@@ -75,12 +83,12 @@ public final class CraftSessions {
     public static String speed(ServerPlayer p,double speed) {
         CraftLease s=ACTIVE.get(p.getUUID());if(s==null)return "请先执行 /radar_fly craft mouse 或 manual。";
         if(!Double.isFinite(speed)||speed<1||speed>1000)return "目标速度范围为 1–1000 m/s。";
-        s.targetSpeed=speed;sync(p,s);return null;
+        s.targetSpeed=speed;s.autoThrottle=true;sync(p,s);return null;
     }
-    private static void sync(ServerPlayer p,CraftLease s){CraftNetwork.send(p,new CraftStatePacket(s.token,s.manual?2:1,s.targetSpeed,s.throttle));}
+    private static void sync(ServerPlayer p,CraftLease s){CraftNetwork.send(p,new CraftStatePacket(s.token,s.manual?2:1,s.autoThrottle?s.targetSpeed:0,s.throttle));}
     public static String status(ServerPlayer p) {
         CraftLease s=ACTIVE.get(p.getUUID());if(s==null)return "控制学飞行：未接管。";
-        return String.format(Locale.ROOT,"控制学飞行：%s；目标 %.0f m/s；油门 %.0f%%；真实发动机/舵面驱动。",s.manual?"键盘手动":"鼠标辅助",s.targetSpeed,s.throttle*100);
+        return String.format(Locale.ROOT,"控制学飞行：%s；%s；油门 %.0f%%；真实发动机/舵面驱动。",s.manual?"键盘手动":"机头鼠标辅助",s.autoThrottle?String.format(Locale.ROOT,"控速 %.0f m/s",s.targetSpeed):"直接油门",s.throttle*100);
     }
     public static void tick(MinecraftServer current) {
         if(server!=null && server!=current){shutdown();return;}
@@ -99,9 +107,10 @@ public final class CraftSessions {
                 s.rawYaw=p.getYRot();s.rawPitch=p.getXRot();
                 Vec3 look=Vec3.directionFromRotation((float)s.aimPitch,(float)s.aimYaw);
                 int k=now-s.lastInput>400000000L?0:s.keys;
-                if(s.manual)s.throttle=CraftMix.clamp(s.throttle+(((k&1)!=0?1:0)-((k&2)!=0?1:0))*.01,0,1);
+                if((k&3)!=0)s.autoThrottle=false;
+                if(!s.autoThrottle)s.throttle=CraftMix.clamp(s.throttle+(((k&1)!=0?1:0)-((k&2)!=0?1:0))*.01,0,1);
                 else {
-                    s.targetSpeed=CraftMix.clamp(s.targetSpeed+(((k&1)!=0?1:0)-((k&2)!=0?1:0)),1,1000);
+                    // Explicit speed command retains auto-throttle until wheel/PageUp/PageDown input.
                     var q=VsPhysics.testFlightRotation(s.ship);if(q==null)throw new IllegalStateException("Missing attitude");
                     var forward=q.transform(new org.joml.Vector3d(0,0,1));Vec3 v=VsPhysics.linearVelocity(s.ship);
                     double actual=v.x*forward.x+v.y*forward.y+v.z*forward.z;
@@ -110,9 +119,20 @@ public final class CraftSessions {
                 }
                 // F15 physical mount: negative author pitch raises the nose (native flight verified).
                 double pitch=((k&8)!=0?1:0)-((k&4)!=0?1:0),roll=((k&16)!=0?1:0)-((k&32)!=0?1:0);
+                double yaw=0;
+                if(!s.manual){
+                    var rotation=VsPhysics.testFlightRotation(s.ship);if(rotation==null)throw new IllegalStateException("Missing attitude");
+                    var inverse=new org.joml.Quaterniond(rotation).conjugate();
+                    var aim=inverse.transform(new org.joml.Vector3d(look.x,look.y,look.z));
+                    var up=inverse.transform(new org.joml.Vector3d(0,1,0));
+                    var omega=VsPhysics.angularVelocity(s.ship);var bodyOmega=inverse.transform(new org.joml.Vector3d(omega.x,omega.y,omega.z));
+                    var axes=CraftAttitude.solve(aim.x,aim.y,aim.z,up.x,up.y,bodyOmega.x,bodyOmega.y,bodyOmega.z);
+                    if((k&12)==0)pitch=axes.pitch();if((k&48)==0)roll=axes.roll();
+                    yaw=s.frame.yaw()+CraftMix.clamp(axes.yaw()-s.frame.yaw(),-.08,.08);
+                }
                 pitch=s.frame.pitch()+CraftMix.clamp(pitch-s.frame.pitch(),-.15,.15);
                 roll=s.frame.roll()+CraftMix.clamp(roll-s.frame.roll(),-.15,.15);
-                s.frame=new CraftFrame(now+1500000000L,s.manual,s.throttle,pitch,roll,look.x,look.y,look.z);
+                s.frame=new CraftFrame(now+1500000000L,s.manual,s.throttle,pitch,roll,look.x,look.y,look.z,yaw);
                 if(current.getTickCount()%10==0)sync(p,s);
             }catch(Exception|LinkageError ex){RadarAddonMod.LOGGER.warn("[CraftFly] released after control failure",ex);if(p!=null)stop(p);else{ACTIVE.remove(s.player);release(s);}}
         }
