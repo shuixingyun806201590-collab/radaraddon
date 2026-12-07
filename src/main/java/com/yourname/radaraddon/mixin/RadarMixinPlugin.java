@@ -28,6 +28,8 @@ public class RadarMixinPlugin implements IMixinConfigPlugin {
 
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
+        if (mixinClassName.endsWith(".MixinCraftAeroBatch") || mixinClassName.endsWith(".MixinCraftAeroForce"))
+            return matchesResource("com/verr1/controlcraft/content/valkyrienskies/attachments/FlapForceInducer.class", "318dbb869c61aac77257810f8df100a710283501c4518e2d365d298439875516") && matchesResource("com/verr1/controlcraft/content/valkyrienskies/controls/InducerControls.class", "0adad63d2809c41fcde49ae4d227cdb713f3bc93b371c82a708732840b791e74");
         if (mixinClassName.endsWith(".MixinDensityAddScratch"))
             return Boolean.getBoolean("radar.perf.ap2Reuse");
         if (mixinClassName.endsWith(".MixinCraftLuaInput") || mixinClassName.endsWith(".MixinCraftLuaBus"))

@@ -18,6 +18,9 @@ import net.minecraft.world.phys.AABB;
 import net.minecraftforge.server.ServerLifecycleHooks;
 
 public final class VsPhysics {
+   public static boolean craftAero(Object subject,Object value,int phase){return CraftAeroImplicit.bridge(subject,value,phase);}
+   public static void craftAeroLease(long shipId,boolean live){CraftAeroImplicit.lease(shipId,live);}
+
    private static final String[] SET_STATIC_NAMES = new String[]{"setStatic", "setIsStatic", "setPhysicallyStatic"};
    private static final String[] NESTED_SHIP_GETTERS = new String[]{"getPhysShip", "getShipData", "asPhysShip"};
    /** 每个具体类解析一次 setStatic 系列方法（含未命中），不再每次调用都抛 NoSuchMethodException。 */

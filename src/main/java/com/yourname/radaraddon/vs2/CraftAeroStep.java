@@ -1,0 +1,45 @@
+package com.yourname.radaraddon.vs2;
+import com.verr1.controlcraft.foundation.vsapi.PhysShipWrapper;
+import com.verr1.controlcraft.foundation.data.logical.LogicalFlap;
+import org.joml.*;
+import java.util.Arrays;
+/** Reused per physical thread: six coupled translational/rotational degrees, no per-flap heap allocation. */
+final class CraftAeroStep {
+ boolean active;PhysShipWrapper ship;double dt;
+ final double[] damping=new double[36],inverseMass=new double[36],raw=new double[6],matrix=new double[36],rhs=new double[6],g=new double[6];
+ final Matrix3d rotation=new Matrix3d(),inverseI=new Matrix3d(),transpose=new Matrix3d();
+ final Vector3d r=new Vector3d(),normal=new Vector3d(),velocity=new Vector3d(),arm=new Vector3d(),force=new Vector3d(),torque=new Vector3d();
+ void begin(PhysShipWrapper w,double step){
+  ship=w;dt=step;Arrays.fill(damping,0);Arrays.fill(inverseMass,0);Arrays.fill(raw,0);
+  double mass=w.getMass();if(!(mass>0)||!Double.isFinite(mass))return;
+  rotation.set(w.getTransform().getShipToWorldRotation());
+  inverseI.set(w.getMomentOfInertia()).invert();inverseI.mulLocal(rotation).mul(transpose.set(rotation).transpose());
+  for(int i=0;i<3;i++)inverseMass[i*6+i]=1/mass;
+  for(int i=0;i<3;i++)for(int j=0;j<3;j++){double v=inverseI.get(j,i);if(!Double.isFinite(v))return;inverseMass[(i+3)*6+j+3]=v;}
+  active=true;
+ }
+ void flap(LogicalFlap flap){
+  var p=flap.posInShip();var center=ship.getTransform().getPositionInShip();
+  r.set(p.getX()+.5-center.x(),p.getY()+.5-center.y(),p.getZ()+.5-center.z());rotation.transform(r);
+  normal.set(flap.normal());rotation.transform(normal).normalize();
+  velocity.set(ship.getAngularVelocity()).cross(r).add(ship.getVelocity());
+  double vn=velocity.dot(normal),vt2=Math.max(0,velocity.lengthSquared()-vn*vn),vt=Math.sqrt(vt2);
+  if(vt<1e-6)return;
+  double cos2=(vt2-vn*vn)/(vt2+vn*vn);
+  double k=2*Math.max(0,flap.lift())*vt*Math.max(0,cos2);
+  if(!(k>0)||!Double.isFinite(k))return;
+  arm.set(r).cross(normal);g[0]=normal.x;g[1]=normal.y;g[2]=normal.z;g[3]=arm.x;g[4]=arm.y;g[5]=arm.z;
+  for(int i=0;i<6;i++)for(int j=0;j<6;j++)damping[i*6+j]+=k*g[i]*g[j];
+ }
+ void add(Vector3dc v,int offset){raw[offset]+=v.x();raw[offset+1]+=v.y();raw[offset+2]+=v.z();}
+ void finish(){
+  active=false;
+  // Solve (1 + dt D M^-1) impulse = explicit force. The whole wing set is coupled:
+  // independent per-wing limits can still overcorrect when several wings act on the same axis.
+  for(int i=0;i<6;i++)for(int j=0;j<6;j++){double sum=0;for(int k=0;k<6;k++)sum+=damping[i*6+k]*inverseMass[k*6+j];matrix[i*6+j]=(i==j?1:0)+dt*sum;}
+  System.arraycopy(raw,0,rhs,0,6);
+  if(!CraftAeroSolve.solve(matrix,rhs))System.arraycopy(raw,0,rhs,0,6);
+  force.set(rhs[0],rhs[1],rhs[2]);torque.set(rhs[3],rhs[4],rhs[5]);
+  ship.applyInvariantForce(force);ship.applyInvariantTorque(torque);
+ }
+}

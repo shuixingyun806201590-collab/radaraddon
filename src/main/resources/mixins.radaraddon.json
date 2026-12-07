@@ -10,6 +10,8 @@
         "perf.MixinAiPilotEntityAudience",
         "MixinDensityAddScratch",
         "controlcraft.MixinCraftLuaInput",
+        "controlcraft.MixinCraftAeroBatch",
+        "controlcraft.MixinCraftAeroForce",
         "controlcraft.MixinCraftLuaBus",
         "MixinEntityChunkFree",
         "MixinRegionalWeather",

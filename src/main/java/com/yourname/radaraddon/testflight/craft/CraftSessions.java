@@ -43,6 +43,7 @@ public final class CraftSessions {
         release(s);CraftNetwork.send(p,new CraftStatePacket(0,0,0,0));return true;
     }
     private static void release(CraftLease s) {
+        VsPhysics.craftAeroLease(s.shipId,false);
         // Expire first: concurrent Lua writes become neutral before native ownership resumes.
         s.frame=new CraftFrame(0,true,0,0,0,0,0,1);
         try {if(!s.bus.isRemoved())CraftController.neutral(s.bus);}catch(ReflectiveOperationException|RuntimeException e){RadarAddonMod.LOGGER.warn("[CraftFly] neutral handback failed",e);}
@@ -124,6 +125,7 @@ public final class CraftSessions {
                 else if(now-Math.max(s.born,s.lastOutput)>3000000000L)failure="原飞机飞控没有持续输出，请检查 Lua 电路运行状态。";
                 else if(CraftController.component(s.bus)!=s.component)failure="飞机飞控已重编译或替换。";
                 if(failure!=null){if(p!=null){stop(p);p.sendSystemMessage(Component.literal(failure+" 已解除控制学辅助。"));}else{ACTIVE.remove(s.player);release(s);}continue;}
+                VsPhysics.craftAeroLease(s.shipId,true);
                 Vec3 look=Vec3.directionFromRotation((float)s.aimPitch,(float)s.aimYaw);
                 int k=now-s.lastInput>400000000L?0:s.keys;
                 if((k&3)!=0)s.autoThrottle=false;
