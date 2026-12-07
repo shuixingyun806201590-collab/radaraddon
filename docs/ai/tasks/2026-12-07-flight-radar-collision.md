@@ -46,3 +46,4 @@
 - JFR稳态分配样本提示起落架Vector4f及DH事件派发临时集合值得优化；采样权重仅估计，不能当精确分配统计。首个线程分配样本包含录制前区间，已经排除。完整JFR保留本机，报告不上传巨大JSON导出。
 - 用户再次要求尽量一次做完、集中测试：当前不因每个小改启动MC；统一构建、确认探针/场景完整性后再串行验证。正式画质配置不变。
 - 本批源码41aebaf4e227：`reobfJar --offline` / `sealCores` 成功（2m02s），CRC与三份封存/无明文核心校验通过，build.properties dirty=false。候选 `D:/CodexBuilds/flight-radar-1207/candidate-41aebaf4e.jar` SHA256 `a9a6370302fb1c10891f6d189885f02a8c935ae79c8ca1f2717d0771aff2aa1b`。修订合并探针也已编译；尚未再次启动MC，不把构建算实机通过。
+- 原版VS2.3 native离线可行性：`tools/ai/ShipVoxelReadProbe.java` 创建真实Krunch体素shape，copyVoxel16Chunk副本中读取getLod1SolidBlockStateId；100次复制/关闭、每次4096体素，仅(3,4,5)为实心，其余空气，409600次核对通过。注册表能解出真实solidBoxes/negativeBoxes。运行脚本和输出在本机 `D:/CodexBuilds/flight-radar-1207/check_native_read.py`、`native-read/result.txt`。这证明存在不依赖Minecraft Level读块的底层读取路径；**不证明卸载船坞之后物理shape仍驻留**。下一步先通过VsPhysics入口在物理线程读取有界副本，返回不可变结果，所有爆炸/方块破坏仍在服务端线程；禁止跨线程操作Level或直接持有unsafe native指针。未接生产，未启动MC。
