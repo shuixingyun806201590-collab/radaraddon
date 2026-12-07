@@ -28,7 +28,7 @@ import java.util.concurrent.ConcurrentHashMap;
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class AiFarKeep {
 
-	public static final double EXPIRE = 8000.0;
+	public static final double EXPIRE = 21000.0; // 20km encounter plus high-speed exit margin
 	private static final TicketType<ChunkPos> TICKET = TicketType.create(
 			"radaraddon_ai_air",
 			Comparator.comparingLong(ChunkPos::toLong),
@@ -149,7 +149,7 @@ public final class AiFarKeep {
 			note(id, campaign ? "campaign" : "owned");
 			if (lvl instanceof ServerLevel osl) noteOurs(osl, id);
 			apply(be);
-			// A campaign shell (static, flown by teleport) keeps TAOV's 8000 expire range but no world-chunk ticket.
+			// A campaign shell (static, flown by teleport) keeps the extended TAOV expire range but no world-chunk ticket.
 			if (campaign && com.yourname.radaraddon.campaign.CampaignShell.isShell((ServerLevel) lvl, id)) return true;
 			Object level = levelOf(be);
 			if (level instanceof ServerLevel sl && VS2ReflectionHelper.isLiveMinecraftLevel(sl)) {
@@ -180,6 +180,7 @@ public final class AiFarKeep {
 
 	/** Drop this ship's follow ticket (campaign shell: no world chunks needed). */
 	public static void release(ServerLevel sl, long shipId) {
+		com.yourname.radaraddon.vs2.AiBodyResidency.release(sl, shipId);
 		ChunkPos pos = TICKETS.remove(shipId);
 		DIM.remove(shipId);
 		LAST.remove(shipId);
@@ -222,6 +223,7 @@ public final class AiFarKeep {
 	private static void noteOurs(ServerLevel sl, long id) {
 		if (OURS.size() > 4096) OURS.clear();
 		OURS.put(id, sl.getGameTime());
+		com.yourname.radaraddon.vs2.AiBodyResidency.touch(sl, id);
 	}
 
 	/**

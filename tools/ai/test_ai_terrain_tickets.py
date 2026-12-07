@@ -76,6 +76,7 @@ public class VS2ReflectionHelper { public static int yardX=Integer.MAX_VALUE;
  public static boolean chunkRegionTouchesShipyard(Level l,int cx,int cz,int r){return cx+r>=yardX;} public static boolean isShipyardClaimChunk(Level l,int cx,int cz){return cx>=yardX;}
  public static Vec3 getShipPos(Object s){return null;} public static Vec3 shipyardPosToWorld(Object s,double x,double y,double z){return null;} public static Object getShipById(ServerLevel l,long id){return null;} }""",
     # VSPEED-2: which hulls are too fast for chunks to be made about them, and which chunks are saved (x below a line)
+    "com/yourname/radaraddon/vs2/AiBodyResidency.java": "package com.yourname.radaraddon.vs2;public class AiBodyResidency {public static void touch(net.minecraft.server.level.ServerLevel l,long id){} public static void release(net.minecraft.server.level.ServerLevel l,long id){}}",
     "com/yourname/radaraddon/vs2/VsPhysics.java": """package com.yourname.radaraddon.vs2; import java.util.*;
 public class VsPhysics { public static final Set<Long> tooFast=new HashSet<>(); public static boolean tooFastForChunks(net.minecraft.server.level.ServerLevel l,long id){return tooFast.contains(id);} }""",
     "com/yourname/radaraddon/world/ChunkDemand.java": """package com.yourname.radaraddon.world;

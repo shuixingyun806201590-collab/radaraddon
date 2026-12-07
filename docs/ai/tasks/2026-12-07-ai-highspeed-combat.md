@@ -103,3 +103,16 @@ python tools/ai/ai_perf_live/run_probe.py --run --mode highspeed-native --native
 - d0321ec2c的AiBodyResidency尚未直接合入：旧实现使用玩家原始坐标，坐VS座位时可能在船坞、导致距离拒绝；预算与campaign虚化路径也未补齐。接续时修world-space玩家中心、生命周期/预算，并核验真实LoadedServerShip与物理回调，不以票账本存在代替保活。
 - 已复核当前实际VS beta.10字节码：ChunkManagement解除船体强制块使用ServerChunkCache.m_6692_(ChunkPos,false)，与玩家unwatch分开；当前诊断输出`build/ai-vs-chunkmanagement-20261207.txt`及serverworld-api/bytecode。同样不能单凭这一步证明票能维持全部物理。
 - 下一步优先处理船坞真实实体驻留和CampaignConfig materialize1800/virtualize2400的对局虚化门；20km是对局能力范围，雷达探测仍遵守10km基础/高度/RCS/EW，不授予全知目标。
+
+
+## 20km船坞驻留接入（12-07，晚于C5D91C67）
+
+- Owner：本会话；在当前树带入d0321ec2c的`AiBodyResidency/AiBodyLease`并修正，不整分支覆盖。AiFarKeep管理器范围8000→21000；认领续期接入船坞租约，release同步清理。
+- 准入20km、存续释放20.5km、20tick续票、60tick票TTL、心跳40tick失效；只给本模组已管理的AI、正确维度的ServerShip船坞activeChunks挂半径2票。没有给沿途世界地形、所有野生船或客户端远端跟踪挂票，不新增玩家船尺寸上限。
+- 距离判断改用现有`CampaignIntel.playerPos`世界坐标，排除假玩家/非有限值/未转换船坞坐标。补`TaovAiBridge.pooled`门控，回池立即释放；失去归属、变维、shell、超距、时间回退、卸载/关服均处理释放。
+- 每维度每tick最多刷新8架机体的chunk集合，其他心跳顺延；这是机体刷新次数预算，**不是任意尺寸机体的区块总数硬上限**。不为控制预算截断机体必要区块。尚未续票的排队租约不能提前享用20.5km滞回。
+- `test_ai_body_residency.py`29项通过：原19生命周期加座位world/raw坐标差异、回池、未转换/NaN玩家坐标、9架队列的8架刷新预算/下一拍补齐/后续续票及卸载清票。夹具编译真实helper、模拟票账本；不是VS原生物理证据。AiFarKeep地形票工具仅补新helper stub，已过的29项地形行为未重跑。
+- 原生仍需验证：1.5/1.6、8、20km边界LoadedServerShip/物理回调持续与释放；旧d032的纯账本结果不能当作此验收已过。
+- 战役部分继续：当前默认materialize1800/virtualize2400，live_limit6/fighter_cap2；同场cap允许配到8，不能把为支持20km而扩大实体范围误写成自动增加敌人数量。优先按实际参战单位保留物理，贯通spawn/drop/RETURN/shell与调度告警；不向全图未发现目标授予坐标。
+
+- 本阶段`compileJava --offline`通过，日志`build/ai-body-residency-20261207-compile.log`；未重打包/未替换隔离或正式包。
