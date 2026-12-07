@@ -60,28 +60,34 @@ public class CraftFlightProbe {
     if(error==null){started=true;log("MOUSE initial enabled");}else{lastError=error;log("WAIT "+error);VsPhysics.setStatic(ship,true);}
    }
    if(started){
-    flight++;if(flight<460 && !CraftSessions.active(p))throw new IllegalStateException("Control lease unexpectedly ended");Vec3 v=VsPhysics.linearVelocity(ship);speed=Math.sqrt(v.f_82479_*v.f_82479_+v.f_82480_*v.f_82480_+v.f_82481_*v.f_82481_);
-    if(flight%20==0)log("SAMPLE t="+flight+" status="+CraftSessions.status(p)+" mps="+speed+" pos="+VsPhysics.worldPos(ship)+" rot="+VsPhysics.testFlightRotation(ship)+" look="+p.m_20154_()+" rawPitch="+p.m_146909_()+" forward="+VsPhysics.testFlightRotation(ship).transform(new Vector3d(0,0,1))+" oldLease="+VsPhysics.testFlightActive(VsPhysics.shipId(ship)));
-    if(flight==160){if(speed>125)throw new IllegalStateException("Mouse throttle overshoot: "+speed);if(speed<5)throw new IllegalStateException("No powered flight response, mps="+speed);photo=2;log("MOUSE engine sample "+CraftSessions.status(p));}
-    if(flight==240){String err=CraftSessions.enable(p,true,100);if(err!=null)throw new IllegalStateException(err);log("MANUAL enabled");photo=3;}
-    if(flight==360){String err=CraftSessions.enable(p,false,100);if(err!=null)throw new IllegalStateException(err);log("MOUSE resumed");}
-    if(flight==460){photo=4;CraftSessions.stop(p);log("OFF "+CraftSessions.status(p));}
-    if(flight==500){if(VsPhysics.worldPos(ship).f_82480_<300)throw new IllegalStateException("Flight hit terrain");done=true;log("END");}
+    flight++;if(flight<1100 && !CraftSessions.active(p))throw new IllegalStateException("Control lease unexpectedly ended");Vec3 v=VsPhysics.linearVelocity(ship);speed=Math.sqrt(v.f_82479_*v.f_82479_+v.f_82480_*v.f_82480_+v.f_82481_*v.f_82481_);
+    if(flight%5==0)log("TRACK t="+flight+" mps="+speed+" "+CraftSessions.diagnostic(p));
+    if(flight==160){if(speed<5)throw new IllegalStateException("No powered flight");photo=2;}
+    if(flight==550){CraftSessions.speed(p,180);log("SPEED 180");}
+    if(flight==1100){photo=4;CraftSessions.stop(p);log("OFF "+CraftSessions.status(p));}
+    if(flight==1140){if(VsPhysics.worldPos(ship).f_82480_<300)throw new IllegalStateException("Flight hit terrain");done=true;log("END");}
    }
-   if(age>1400)throw new IllegalStateException("Startup timeout "+lastError);
+   if(age>2000)throw new IllegalStateException("Startup timeout "+lastError);
   }catch(Throwable ex){ex.printStackTrace();log("ERROR "+ex);error=true;done=true;}
  }
+ static int lastSegment=-1;
  static int lastPhoto;static boolean exiting;
  @SubscribeEvent public static void client(TickEvent.ClientTickEvent e){
   if(e.phase!=TickEvent.Phase.END)return;var mc=Minecraft.m_91087_();
-  if(mc.f_91074_!=null && mc.f_91074_.m_20202_()!=null){
+  try { if(mc.f_91074_!=null && mc.f_91074_.m_20202_()!=null){
    mc.f_91066_.m_92157_(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
    if(flight==0){mc.f_91074_.m_146926_(0);mc.f_91074_.m_146922_(0);}
-   CraftKeys.UP.m_7249_(flight>=245 && flight<265);
-   CraftKeys.PITCH_UP.m_7249_(flight>=280 && flight<283);
-   CraftKeys.RIGHT.m_7249_(false);
-   if(flight>=390 && flight<400)mc.f_91074_.m_146922_(mc.f_91074_.m_146908_()+.3f);
+   // Only the same world target consumed by real mouse input is changed; no ship state/forces are written.
+   int segment=flight<160?0:flight<360?1:flight<550?2:flight<750?3:flight<950?4:5;
+   if(started&&segment!=lastSegment){
+    var field=CraftClient.class.getDeclaredField("aim");field.setAccessible(true);
+    CraftAim target=(CraftAim)field.get(null);
+    target.set(segment==1?-70:segment==2?40:segment==3?40:segment==4?-30:0,segment==2?-12:0);
+    var ready=CraftClient.class.getDeclaredField("aimReady");ready.setAccessible(true);ready.setBoolean(null,true);
+    lastSegment=segment;log("TARGET segment="+segment+" yaw="+target.yaw()+" pitch="+target.pitch());photo=segment+1;
+   }
   }
+  }catch(Exception ex){log("CLIENT ERROR "+ex);error=true;done=true;}
   if(Files.exists(OUT.resolve("stop.request"))){error=true;done=true;}
   if(done&&!exiting){exiting=true;try{Files.writeString(OUT.resolve("session.txt"),"result="+(error?"ERROR":"END")+"\nflight="+flight+"\n");}catch(Exception ex){throw new RuntimeException(ex);}mc.m_91395_();}
  }

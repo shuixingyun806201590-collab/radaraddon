@@ -26,3 +26,8 @@
 候选1dc49b8d8：reobfJar/sealCores完整构建通过2m39s；dirty=false，CRC/封存核验过。SHA256 ef82c6f3fd024532ded5e797ada7a0f142685076359f9cee935e4122e2ce44b6；本机D:/CodexBuilds/releases/f15-mouse-instructor-20261207。未替换正在使用的游戏，未实飞，不能宣称稳定性/手感已验收。craft_input=2，双端同版。下一轮原蓝图核对：水平/上仰/下俯瞄准时机头夹角收敛、左右转弯与转后回平、H恢复、滚轮0/100%保持和菜单不截获、模式切换/失联；同步对照相机世界变换，禁止用速度直写代替姿态响应。
 
 2026-12-07 08:51 用户要求替换：部署前发现正式包29c315461cf2/8BE65D50含AI性能/雷达名称更新，先合并保留，唯一冲突交接条目双方均保留。最终53e8109ad36a，完整reobf/seal通过1m59s、dirty=false，SHA EF595E332A9AFCA70E9C1E5D60057FF1E8008FAB4C55EFBC719D39F6D2212DFC。两次确认无MC进程后，旧包备份D:/CodexBuilds/releases/f15-mouse-deploy-20261207-085157/previous，原子替换海猴并回读SHA一致，标准部署日志已记。存档/配置未修改，游戏未启动，专服未部署，新飞控实飞待验。
+
+## 12-07 R2：持续世界准星与转速环（待实飞）
+用户反馈大幅准星只转一段、持续摆翼。确认旧版服务器累加乘员yaw/pitch，与已有ControlCraftCameraCompat的船体坐标警告相冲突；改为客户端独立世界准星，既有鼠标捕获点输入，渲染相机与协议3上传同一目标，不随座椅转动。回平H同步客户端目标；武器/观察相机优先。控制改为有界姿态→角速度→PI舵面，积分限幅和抗饱和，移除鼠标制动的舵量斜率延迟，按速度降低高速增益；不额外施力，不写姿态/速度，手动半力度不变。13,013项世界目标/简化闭环检查通过，不能代替真飞机验证。
+参考：Gaijin https://warthunder.com/en/news/4366-wiki-article-how-the-instructor-works-en （鼠标目标由教官持续操纵舵面实现）；PX4 https://docs.px4.io/main/en/flight_stack/controller_diagrams （串级姿态/角速度及速度调度）。并非复刻战雷私有控制参数。
+本地工作树分支ref被发现为41字节全零；已备份并依据该工作树最后reflog1869026d8恢复，未改索引/工作树。

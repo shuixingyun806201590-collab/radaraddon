@@ -17,11 +17,11 @@ final class CraftLease {
     int keys;
     long lastInput, lastPacketTick=Long.MIN_VALUE;
     double targetSpeed, throttle, aimYaw, aimPitch;
-    float rawYaw, rawPitch;
+    final CraftRateServo pitchServo=new CraftRateServo(),rollServo=new CraftRateServo(),yawServo=new CraftRateServo();
     CraftLease(ServerPlayer p,long id,Object ship,BlockEntity bus,Object component,long token,boolean manual,double speed) {
         this.player=p.getUUID();this.seat=p.getVehicle().getUUID();this.shipId=id;this.ship=ship;
         this.bus=bus;this.component=component;this.token=token;this.manual=manual;this.autoThrottle=!manual;this.targetSpeed=speed;
-        lastInput=born;rawYaw=p.getYRot();rawPitch=p.getXRot();
+        lastInput=born;
         var look=p.getLookAngle();aimYaw=Math.toDegrees(Math.atan2(-look.x,look.z));
         aimPitch=Math.toDegrees(Math.asin(-CraftMix.clamp(look.y,-1,1)));
         frame=new CraftFrame(born+1500000000L,manual,0,0,0,look.x,look.y,look.z);

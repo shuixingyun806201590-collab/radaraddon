@@ -20,7 +20,8 @@ public final class EoMouseInput {
         if (com.yourname.radaraddon.client.observer.ObserverController.captureMouse(yaw * .15, pitch * .15)) return true;
         // An uncaged rack seeker (cockpit corner tile) owns the mouse until it is released with I.
         if (RackSeekerTile.captureMouse(yaw * 0.15, pitch * 0.15)) return true;
-        if (!LaserPodClientController.isActive() && !MissileChaseCamController.isActive()) return false;
+        if (!LaserPodClientController.isActive() && !MissileChaseCamController.isActive())
+            return com.yourname.radaraddon.testflight.craft.client.CraftClient.mouse(yaw,pitch);
         if (net.minecraft.client.Minecraft.getInstance().screen != null) { BUFFER.clear(); return true; }
         if (!MissileChaseCamController.isActive() || MissileChaseCamController.isMitlSteer()) {
             // Entity.turn normally converts these input units to degrees with the same factor.
