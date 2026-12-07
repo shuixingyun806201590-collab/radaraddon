@@ -1,18 +1,27 @@
 package com.yourname.radaraddon.testflight.craft;
 
-/** Bounded rate PI, fixed server dt. Integrator cannot wind up against an actuator limit. */
+/** Rate PI. Trim is stored in actuator units, independently of the speed-scheduled feedback. */
 public final class CraftRateServo {
     private double integral;
     public void reset(){integral=0;}
+    public double trim(){return integral;}
+    public static double feedbackScale(double speed){
+        if(!Double.isFinite(speed)||speed<0)throw new IllegalArgumentException("non-finite speed");
+        // CC 2.25.6 flapTickControls uses velocity squared. A 4% floor stops damping
+        // compensation at 400 m/s while the actual aerodynamic gain keeps increasing.
+        double ratio=80/Math.max(80,speed);
+        return ratio*ratio;
+    }
     public double step(double demand,double measured,double gain,double authority,double limit){
         double error=demand-measured;
-        if(!Double.isFinite(error))throw new IllegalArgumentException("non-finite body rate");
-        // An old trim must not cancel a new turn while the body is stationary short of the target.
-        if(Math.abs(demand)>.02 && Math.abs(measured)<.05 && demand*integral<0)integral=0;
-        // Slow continuous trim: a hard capture gate can strand a weak actuator short of the target.
-        double proposed=CraftMix.clamp(integral+error*.05*.0035,-.06,.06);
-        double output=(error*gain+proposed)*authority;
-        if(Math.abs(output)<limit || Math.signum(error)!=Math.signum(output))integral=proposed;
-        return CraftMix.clamp((error*gain+integral)*authority,-limit,limit);
+        if(!Double.isFinite(error)||!Double.isFinite(gain)||gain<0||!Double.isFinite(authority)||authority<=0||authority>1
+            ||!Double.isFinite(limit)||limit<=0)throw new IllegalArgumentException("invalid rate control input");
+        // Schedule the rate of learning, not the already learned physical trim angle.
+        // Persistent aerodynamic/engine moments may require the same trim at high speed.
+        double proposed=CraftMix.clamp(integral+error*.05*.035*authority,-limit*.5,limit*.5);
+        double feedback=error*gain*authority;
+        double output=feedback+proposed;
+        if(Math.abs(output)<limit || error*output<0)integral=proposed;
+        return CraftMix.clamp(feedback+integral,-limit,limit);
     }
 }

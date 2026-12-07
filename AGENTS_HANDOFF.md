@@ -7,7 +7,7 @@
 - 低空卡顿 / Codex：独立 integrate/f15-cloud-fixes-20261206；占用 vs2/VsAhead*、VsTerrainAhead，[任务](docs/ai/tasks/2026-12-06-rain-flight-stall.md)。Seat2眼部缺块已部署F159；本轮碰撞体素后台组装候选，真实VS输出/并发专项过，8df75a83c整包封存过并保留eaa915天气修复。12-07用户要求替换鼠标飞控候选，先合入正式29c315 AI/雷达更新再构建；低空实飞待验。
 - AI+低空合线 / Codex：integrate/ai-lowflight-20261206，当前AI acc684569 合低空远端9b6208a13；源码无冲突，部署记录合并保留。游戏运行中不覆盖，候选构建/部署状态见[卡](docs/ai/tasks/2026-12-06-ai-lowflight-integration.md)。
 - AI假驾驶员性能 / Codex：D:/CodexBuilds/radar-weather-fakeplayer-1206，perf/ai-fake-player-client-work-20261206；b04ef09496e3，海猴7CFC382C已部署，旧1FF0备份。六雷达改名；21/2005专项、封存和8架原生可见/正常退出过，FPS前后对照与20km未过。见[任务卡](docs/ai/tasks/2026-12-06-ai-fake-player-client-work.md)。
-- F15 双模式飞控 / Codex：integrate/f15-cloud-fixes-20261206，源码2947604a6239；世界准星/独立轨道相机/转速反馈/第三人称引导圈。原蓝图2200tick实飞END、正常退出；海猴243CE5CD已备份替换，craft_input=3双端同换，专服未部署、正式游戏未开。[卡](docs/ai/tasks/2026-12-06-f15-control-input.md)。
+- F15 双模式飞控 / Codex：integrate/f15-cloud-fixes-20261206；R5正式243CE5CD，用户反馈400m/s失控及低速机动慢。R6候选修速度补偿/执行器配平并提高目标角速，25,833专项与高速探针编译过，实飞待验。用户正在玩，只改代码，不退出/部署/开第二个MC。[卡](docs/ai/tasks/2026-12-06-f15-control-input.md)。
 - 普通渲染 / GPT：[R4](docs/ai/tasks/2026-12-03-render-memory-pressure-r4.md) PR25@a78898c9已合；颜色复用实省25,664B/次，像素/并发/恢复及远端复验过；附分配JFR。整包/实机待验，分配来源/177ms待查。
 - 区域天气/R10 / Codex：8ce9a4fd0；结构密度数组复用已封存/6轮实飞，low三对升、中位31.26→37.24；加速B3仍28.82；12-06用户授权海猴已部署81D2F749，PCL开启复用，旧包/启动配置已备份；未启动/专服未同步。[报告](docs/ai/tasks/2026-12-05-ap2-scratch-r10.md)。
 - 雷暴云：水平面积×16（1d95895b1），离屏验证通过；本轮与玻璃遮云一起构建部署，原机画面待验。

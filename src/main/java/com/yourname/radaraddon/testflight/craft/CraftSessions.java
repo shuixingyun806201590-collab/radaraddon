@@ -60,9 +60,7 @@ public final class CraftSessions {
         if(!Float.isFinite(packet.aimYaw())||!Float.isFinite(packet.aimPitch())||Math.abs(packet.aimYaw())>180.01||Math.abs(packet.aimPitch())>89.01)return;
         CraftLease s=p==null?null:ACTIVE.get(p.getUUID());
         if(s==null||s.token!=packet.token()||(packet.keys()&~255)!=0||packet.wheel() < -8||packet.wheel()>8||!riding(p,s))return;
-        var oldAim=Vec3.directionFromRotation((float)s.aimPitch,(float)s.aimYaw);
-        var newAim=Vec3.directionFromRotation(packet.aimPitch(),packet.aimYaw());
-        if(oldAim.dot(newAim)<.9902680687){s.pitchServo.reset();s.rollServo.reset();s.yawServo.reset();}
+        // Retain physical trim across target changes: a new aim does not remove engine/aero moments.
         // Absolute world target: latest packet remains valid even when the seat turns or packets arrive in a batch.
         s.aimYaw=packet.aimYaw();s.aimPitch=packet.aimPitch();
         input(p,packet.token(),packet.keys(),packet.wheel());
@@ -108,9 +106,11 @@ public final class CraftSessions {
         var up=new org.joml.Quaterniond(q).conjugate().transform(new org.joml.Vector3d(0,1,0));
         var target=Vec3.directionFromRotation((float)s.aimPitch,(float)s.aimYaw);
         var w=VsPhysics.angularVelocity(s.ship);
-        return String.format(Locale.ROOT,"aim=%.2f,%.2f error=%.3f bank=%.3f omega=%.4f outputs=%.4f,%.4f,%.4f",
+        return String.format(Locale.ROOT,"aim=%.2f,%.2f error=%.3f bank=%.3f omega=%.4f outputs=%.4f,%.4f,%.4f throttle=%.4f scale=%.6f trim=%.5f,%.5f,%.5f outputAgeMs=%.2f y=%.2f nosePitch=%.2f",
             s.aimYaw,s.aimPitch,Math.toDegrees(Math.acos(CraftMix.clamp(f.x*target.x+f.y*target.y+f.z*target.z,-1,1))),
-            Math.toDegrees(Math.atan2(up.x,up.y)),w.length(),s.frame.pitch(),s.frame.roll(),s.frame.yaw());
+            Math.toDegrees(Math.atan2(up.x,up.y)),w.length(),s.frame.pitch(),s.frame.roll(),s.frame.yaw(),s.throttle,
+            CraftRateServo.feedbackScale(VsPhysics.linearVelocity(s.ship).length()),s.pitchServo.trim(),s.rollServo.trim(),s.yawServo.trim(),
+            (System.nanoTime()-s.lastOutput)/1e6,VsPhysics.worldPos(s.ship).y,Math.toDegrees(Math.asin(CraftMix.clamp(f.y,-1,1))));
     }
     public static void tick(MinecraftServer current) {
         if(server!=null && server!=current){shutdown();return;}
@@ -148,7 +148,7 @@ public final class CraftSessions {
                     var rates=CraftAttitude.rates(aim.x,aim.y,aim.z,up.x,up.y,up.z);
                     // CC wing authority grows with speed. This is speed scheduling, not a claim of measured IAS.
                     double speed=VsPhysics.linearVelocity(s.ship).length();
-                    double authority=CraftMix.clamp(6400/Math.max(6400,speed*speed),.04,1);
+                    double authority=CraftRateServo.feedbackScale(speed);
                     if((k&12)==0)pitch=s.pitchServo.step(rates.pitch(),bodyOmega.x,.12,authority,.9);else s.pitchServo.reset();
                     if((k&48)==0)roll=s.rollServo.step(rates.roll(),bodyOmega.z,.14,authority,.9);else s.rollServo.reset();
                     // Author yaw actuator has the opposite sign to positive body-Y rotation.
