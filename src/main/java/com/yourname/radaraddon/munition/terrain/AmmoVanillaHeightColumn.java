@@ -37,7 +37,8 @@ public final class AmmoVanillaHeightColumn implements AmmoHeightColumn {
         try {
             AmmoVanillaHeightSampler sampler = samplers.computeIfAbsent(Thread.currentThread(),
                     unused -> new AmmoVanillaHeightSampler(biomes, settings, noises, seed));
-            return sampler.generator.getBaseHeight(blockX, blockZ, Heightmap.Types.WORLD_SURFACE_WG, height, sampler.random);
+            // Match native projectile block collision: water is traversable, the seabed is not.
+            return sampler.generator.getBaseHeight(blockX, blockZ, Heightmap.Types.OCEAN_FLOOR_WG, height, sampler.random);
         } catch (Throwable ignored) {
             return Integer.MIN_VALUE;
         }

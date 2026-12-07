@@ -338,7 +338,7 @@ public final class ScanContext {
                         Vec3 n = to.normalize();
                         double azOff = Math.abs(normalizeAngle(headingOf(n) - headingOf(bore)));
                         double elOff = Math.abs(pitchOf(n) - pitchOf(bore));
-                        if (n.dot(bore) > 0 && azOff <= profile.maxAzHalf && elOff <= profile.maxElHalf) beam = n;
+                        if (azOff <= profile.maxAzHalf && elOff <= profile.maxElHalf) beam = n;
                     }
                 }
             }

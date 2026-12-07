@@ -759,7 +759,7 @@ public final class SensorDisplayClientInteract {
             double relX = observed.x - feed.radarPos.x;
             double relZ = observed.z - feed.radarPos.z;
             if (!AirbornePpiGeom.inPpiView(feed, t.shipId(), relX, relZ, ownHdg)) continue;
-            float[] uv = AirbornePpiGeom.ppiUv(relX, relZ, ownHdg, range, canvasSize, feed.aesa);
+            float[] uv = AirbornePpiGeom.ppiUv(relX, relZ, ownHdg, range, canvasSize, feed);
             if (uv[0] < 0f || uv[0] > 1f || uv[1] < 0f || uv[1] > 1f) continue;
             double d = Math.hypot(uv[0] - u, uv[1] - v);
             if (d < bestD) {

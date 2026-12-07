@@ -200,16 +200,16 @@ public final class TrackBehaviorProbe {
   require(s.procGain<a.procGain && !s.multiPrf && a.multiPrf,"profile_signal_tiers_not_distinct");
   require(s.dwellTicks>a.dwellTicks && s.candidates<a.candidates,"profile_scan_tiers_not_distinct");
   require(s.defaultAzHalf<=s.maxAzHalf && s.defaultElHalf<=s.maxElHalf,"sapfir_volume_outside_limits");
-  require(AirborneRadarProfile.labelOf(3).contains("23"),"sapfir_label_missing");
+  require(AirborneRadarProfile.labelOf(3).equals("机载雷达"),"sapfir_label_missing");
   require(AirborneRadarProfile.shortLabelOf(1).equals("PD")
           && AirborneRadarProfile.shortLabelOf(2).equals("AESA")
           && AirborneRadarProfile.shortLabelOf(3).equals("SAPFIR-23")
           && AirborneRadarProfile.shortLabelOf(4).equals("N001"),"compact_profile_labels");
   AirborneRadarProfile n=AirborneRadarProfile.N001;
-  require(AirborneRadarProfile.labelOf(4).equals("N001 倒卡雷达"),"n001_label");
+  require(AirborneRadarProfile.labelOf(4).equals("倒卡雷达"),"n001_label");
   require(n.procGain==360 && !n.multiPrf && n.searchCap==8000 && n.lockRange==3300,
           "n001_gameplay_signal_contract");
-  require(n.candidates==4 && n.dwellTicks==15 && n.defaultAzHalf==60 && n.defaultElHalf==20
+  require(n.candidates==4 && n.dwellTicks==15 && n.defaultAzHalf==60 && n.defaultElHalf==25
           && n.maxAzHalf==60 && n.maxElHalf==25,"n001_gameplay_scan_contract");
   AirborneTrackFile n001=new AirborneTrackFile();n001.setRevisitTicks(5*n.dwellTicks);
   observe(n001,100,0,.9f,false);

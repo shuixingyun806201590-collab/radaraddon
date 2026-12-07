@@ -3,7 +3,6 @@ package com.yourname.radaraddon.world;
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.WeaponFlightChunkSupport;
 import com.yourname.radaraddon.munition.terrain.AmmoBaseHeightService;
-import com.yourname.radaraddon.munition.terrain.AmmoHeightSample;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import com.yourname.radaraddon.vs2.VsAheadConfig;
 import net.minecraft.core.BlockPos;
@@ -186,23 +185,36 @@ public final class ChunkFreeWeapons {
                 }
                 continue;
             }
+            Vec3 current=e.position();
+            Vec3 previous=entry.previous==null?new Vec3(e.xo,e.yo,e.zo):entry.previous;
+            entry.previous=current;
+            // A teleport/rebase is not a missile flight segment.
+            double sane=Math.max(64,e.getDeltaMovement().length()*4+4);
+            if(previous.distanceToSqr(current)>sane*sane) previous=current;
             int cx = e.getBlockX() >> 4, cz = e.getBlockZ() >> 4;
-            if (level.getChunkSource().getChunkNow(cx, cz) != null) continue;
+            int px=net.minecraft.util.Mth.floor(previous.x)>>4,pz=net.minecraft.util.Mth.floor(previous.z)>>4;
+            if ((entry.ground==null || !entry.ground.pending()) && cx==px && cz==pz
+                    && level.getChunkSource().getChunkNow(cx, cz) != null) {
+                entry.ground=null;
+                continue;
+            }
             // Do not interpret VS shipyard storage coordinates as terrain.
             if (com.yourname.radaraddon.vs2.VS2ShipOps.looksLikeShipyardCoord(e.position())) continue;
             if (!heightPrepared) {
                 AmmoBaseHeightService.prepareChunkFreePass(level);
                 heightPrepared = true;
             }
-            AmmoHeightSample sample = AmmoBaseHeightService.surfaceForMotion(level, e.position(), e.getDeltaMovement());
-            if (sample == null) { table.missingSamples++; continue; }
-            int ceiling = sample.maxHeight();
-            if (!ChunkFreePolicy.contact(false, true, e.getY(), ceiling)) continue;
+            AmmoBaseHeightService.surfaceForMotion(level,current,e.getDeltaMovement());
+            if(entry.ground==null) entry.ground=new ChunkFreeGroundContact(level);
+            long expired=entry.ground.expired;
+            Vec3 pos=entry.ground.check(previous,current,now);
+            table.unresolvedExpired+=entry.ground.expired-expired;
+            if(entry.ground.pending()) table.missingSamples++;
+            if(pos==null) continue;
             entry.impactAt = now;
             table.contacts++;
             RiderChunkGate.enter(e, 1);
             try {
-                Vec3 pos = new Vec3(e.getX(), ceiling, e.getZ());
                 e.setPos(pos.x, pos.y, pos.z);
                 if (e instanceof Projectile) {
                     try {
@@ -247,6 +259,6 @@ public final class ChunkFreeWeapons {
         return "ready=" + serverReady + " hooks=" + ChunkFreeHookAudit.applied()
                 + (t == null ? " active=0" : " active=" + t.entries.size() + " overflow=" + t.overflow
                 + " contacts=" + t.contacts + " hitFailures=" + t.hitFailures + " forced=" + t.forcedRemoval
-                + " missingHeight=" + t.missingSamples + " visualSent=" + t.visualSent);
+                + " missingHeight=" + t.missingSamples + " unresolvedExpired=" + t.unresolvedExpired + " visualSent=" + t.visualSent);
     }
 }

@@ -7,5 +7,7 @@ final class ChunkFreeFlightEntry {
     final java.util.UUID id;
     final WeakReference<Entity> entity;
     long impactAt = Long.MIN_VALUE;
+    net.minecraft.world.phys.Vec3 previous;
+    ChunkFreeGroundContact ground;
     ChunkFreeFlightEntry(Entity e) { id = e.getUUID(); entity = new WeakReference<>(e); }
 }

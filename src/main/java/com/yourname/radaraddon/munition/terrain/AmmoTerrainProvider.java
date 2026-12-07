@@ -187,7 +187,7 @@ public final class AmmoTerrainProvider {
         if (!chunkFree || (state != 2 && state != 3 && state != 4)
                 || !com.yourname.radaraddon.world.ChunkDemand.ungeneratedForFlight(level, x, z)) return state;
         AmmoHeightSample surface = AmmoBaseHeightService.lookupChunkFree(level, x, z);
-        if (surface == null) AmmoBaseHeightService.offer(level, x, z);
+        if (surface == null) AmmoBaseHeightService.offerChunkFree(level, x, z);
         return surface == null || lowY > surface.maxHeight() ? 5 : 6;
     }
 

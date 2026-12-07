@@ -31,6 +31,7 @@ public final class CraftClient {
     public static boolean mouse(double yaw,double pitch){
         var mc=Minecraft.getInstance();
         if(!ownsView()||mc.screen!=null||!mc.isWindowActive())return false;
+        if(com.yourname.radaraddon.client.HeadTrackRenderer.captureCraftHudMouse(yaw*.15,pitch*.15))return true;
         initAim();aim.move(yaw*.15,pitch*.15);return true;
     }
     @SubscribeEvent(priority=net.minecraftforge.eventbus.api.EventPriority.LOWEST)
@@ -51,7 +52,7 @@ public final class CraftClient {
                 double distance=CraftMix.clamp(Math.max(bounds.getXsize(),bounds.getZsize())*.9,12,64);
                 var look=net.minecraft.world.phys.Vec3.directionFromRotation((float)aim.pitch(),(float)aim.yaw());
                 var up=net.minecraft.world.phys.Vec3.directionFromRotation((float)aim.pitch()-90,(float)aim.yaw());
-                at=pivot.subtract(look.scale(distance)).add(up.scale(distance*.16));
+                at=pivot.subtract(look.scale(distance)).add(up.scale(distance*.16)).add(0,6,0);
                 // Same loaded client-side ray as the crew orbit camera, excluding our own aircraft.
                 var hit=org.valkyrienskies.mod.common.world.RaycastUtilsKt.clipIncludeShips(mc.level,
                     new net.minecraft.world.level.ClipContext(pivot,at,net.minecraft.world.level.ClipContext.Block.VISUAL,
@@ -77,6 +78,7 @@ public final class CraftClient {
     @SubscribeEvent public static void scroll(net.minecraftforge.client.event.InputEvent.MouseScrollingEvent e){
         var mc=Minecraft.getInstance();
         if(state==null || mc.level!=level || mc.player==null || mc.player.getVehicle()==null || mc.screen!=null || !mc.isWindowActive())return;
+        if(com.yourname.radaraddon.client.HeadTrackRenderer.altInteractionWanted())return;
         if(Double.isFinite(e.getScrollDelta()))wheel=CraftMix.clamp(wheel+e.getScrollDelta(),-8,8);
         e.setCanceled(true);
     }
@@ -95,7 +97,7 @@ public final class CraftClient {
             if(CraftKeys.LEFT.isDown())keys|=16;if(CraftKeys.RIGHT.isDown())keys|=32;if(toggle)keys|=64;if(levelKey)keys|=128;
         }
         int steps=0;
-        if(mc.screen==null && mc.isWindowActive()){steps=(int)wheel;wheel-=steps;}else wheel=0;
+        if(mc.screen==null && mc.isWindowActive()&&!com.yourname.radaraddon.client.HeadTrackRenderer.altInteractionWanted()){steps=(int)wheel;wheel-=steps;}else wheel=0;
         if((keys&128)!=0&&state.mode()==1){
             var ship=com.yourname.radaraddon.vs2.VsPhysics.seatedShip(mc.player);
             var forward=com.yourname.radaraddon.vs2.VsPhysics.directionToWorld(ship,new net.minecraft.world.phys.Vec3(0,0,1),true);

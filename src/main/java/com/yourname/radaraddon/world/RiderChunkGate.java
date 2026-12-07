@@ -142,11 +142,11 @@ public final class RiderChunkGate {
 				// carries then moves next to nothing from one tick to the next though it is as fast as ever. Reckoned by the
 				// tick, the gate shut in just those ticks, the server waited for chunks again, fell further behind, and so on:
 				// seconds-long halts in the container.)
-				was.add(now, p.getX(), p.getZ());
+				was.add(now, p.getX(), p.getY(), p.getZ());
 				// (the ship that carries the player, as VS has it this moment: right in the first tick of a take-off and after
 				// a tick that took seconds, when what is measured over the last half second is not)
 				var velocity = VsPhysics.carrierVelocity(p);
-				double carried = velocity == null ? -1 : velocity.x * velocity.x + velocity.z * velocity.z;
+				double carried = velocity == null ? -1 : velocity.lengthSqr();
 				Entity seat = p.getVehicle();
 				was.movingSeat = seat != null && Double.isFinite(carried) && carried >= CARRIED * CARRIED ? seat.getId() : -1;
 				if (was.faster(speed) || carried >= speed * speed) {
@@ -181,8 +181,8 @@ public final class RiderChunkGate {
 					if (tick <= was.brakeTraceUntil) com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[ChunkDemand] brake normal view restored tick {} nano {} feet {}", tick, System.nanoTime(), p.position());
 					was.brakeTraceUntil = 0;
 				}
-				boolean startedBraking = was.braking(brakeSeat, velocity == null ? 0 : velocity.x, velocity == null ? 0 : velocity.z, tooFast, lingering);
-				double forward = was.forwardBrakeDistance(brakeSeat, velocity == null ? 0 : velocity.x, velocity == null ? 0 : velocity.z, tooFast);
+				boolean startedBraking = was.braking(brakeSeat, velocity == null ? 0 : velocity.x, velocity == null ? 0 : velocity.y, velocity == null ? 0 : velocity.z, tooFast, lingering);
+				double forward = was.forwardBrakeDistance(brakeSeat, velocity == null ? 0 : velocity.x, velocity == null ? 0 : velocity.y, velocity == null ? 0 : velocity.z, tooFast);
 				if (forward > 0 || startedBraking || was.needsBrakePosition || was.needsRecoveryPosition) {
 					// Slice & Dice reads this ServerPlayer's blockPosition. Use its actual world position.
 					// If the player still carries shipyard coordinates, use the transformed Create seat.
@@ -192,11 +192,12 @@ public final class RiderChunkGate {
 					var view = FastPlayerPlace.center(l.getChunkSource().chunkMap.getDistanceManager(), p);
 					was.brakeViewX = view.x();
 					was.brakeViewZ = view.z();
-					double horizontal = Math.sqrt(carried);
+					// The gate uses 3D speed; chunk-column coordinates still need an XZ unit direction.
+					double horizontal = velocity == null ? 0 : Math.hypot(velocity.x, velocity.z);
 					if (forward > 0 && lingering && horizontal > 0 && Double.isFinite(feet.x) && Double.isFinite(feet.z)) {
 						int fx = RiderTrack.brakeChunk(feet.x, velocity.x / horizontal, forward);
 						int fz = RiderTrack.brakeChunk(feet.z, velocity.z / horizontal, forward);
-						if (ChunkDemand.primeForward(l, was, fx, fz)) was.lead.used(velocity.x, velocity.z);
+						if (ChunkDemand.primeForward(l, was, fx, fz)) was.lead.used(velocity.x, velocity.y, velocity.z);
 					}
 					was.brakeColumnCount = 0;
 					if (lingering && horizontal > 0 && Double.isFinite(feet.x) && Double.isFinite(feet.z)) {

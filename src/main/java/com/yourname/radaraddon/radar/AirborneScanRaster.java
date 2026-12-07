@@ -26,9 +26,9 @@ public final class AirborneScanRaster {
     public static final float BEAM_EL_PAD = 1f;
 
     public static final float AZ_HALF_MIN = 10f;
-    public static final float AZ_HALF_MAX = 60f;
+    public static final float AZ_HALF_MAX = 120f;
     public static final float EL_HALF_MIN = 5f;
-    public static final float EL_HALF_MAX = 30f;
+    public static final float EL_HALF_MAX = 60f;
     public static final float DEFAULT_AZ_HALF = 60f;
     public static final float DEFAULT_EL_HALF = 20f;
     /** SCR 单目标搜索：空域收到这么大。 */
@@ -40,8 +40,8 @@ public final class AirborneScanRaster {
     /** 扫描中心俯仰可调范围（相对天线法向）。 */
     public static final float CENTER_EL_MAX = 25f;
 
-    private static final float[] AZ_STEPS = {10f, 20f, 30f, 45f, 60f};
-    private static final float[] EL_STEPS = {5f, 10f, 15f, 20f, 30f};
+    private static final float[] AZ_STEPS = {10f, 20f, 30f, 45f, 60f, 75f, 90f, 105f, 120f};
+    private static final float[] EL_STEPS = {5f, 10f, 15f, 20f, 25f, 30f, 35f, 45f, 60f};
 
     private AirborneScanRaster() {}
 
@@ -61,7 +61,8 @@ public final class AirborneScanRaster {
     }
 
     public static int bars(float elHalf) {
-        return Math.max(1, (int) Math.ceil(clampElHalf(elHalf) / BAR_EL_HALF - 1e-4));
+        // Wide electronic fits aggregate taller swept cells instead of increasing query frequency.
+        return Math.max(1, Math.min(6,(int) Math.ceil(clampElHalf(elHalf) / BAR_EL_HALF - 1e-4)));
     }
 
     /** 一条 bar 的 tick 数：方位宽度比例，取 {@link #DWELL_TICKS} 的整数倍，整帧不快于 {@link #MIN_FRAME_TICKS}。 */
@@ -73,7 +74,7 @@ public final class AirborneScanRaster {
         int dwell = Math.max(1, dwellTicks);
         int b = Math.max(1, bars);
         // Faster fits shorten a bar as well as its query interval; old 10/15/20-tick fits retain their timing.
-        double raw = Math.min(DWELL_TICKS, dwell) * (clampAzHalf(azHalf) / FULL_AZ_HALF);
+        double raw = Math.min(DWELL_TICKS, dwell) * (Math.min(FULL_AZ_HALF,clampAzHalf(azHalf)) / FULL_AZ_HALF);
         int bt = (int) Math.ceil(raw / dwell - 1e-6) * dwell;
         bt = Math.max(dwell, bt);
         int minFrame = Math.min(MIN_FRAME_TICKS, dwell);

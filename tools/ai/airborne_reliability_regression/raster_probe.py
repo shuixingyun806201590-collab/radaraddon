@@ -43,9 +43,9 @@ public final class RasterScheduleProbe {
   AirborneRadarProfile n001=AirborneRadarProfile.N001;
   require(n001.dwellTicks==15 && AirborneScanRaster.dwellStart(15,n001.dwellTicks)
           && !AirborneScanRaster.dwellStart(10,n001.dwellTicks),"n001_15_tick_dwell");
-  require(AirborneScanRaster.bars(n001.defaultElHalf)==4
-          && AirborneScanRaster.frameTicks(n001.defaultAzHalf,n001.defaultElHalf,n001.dwellTicks)==60,
-          "n001_default_4_bar_60_tick_frame");
+  require(AirborneScanRaster.bars(n001.defaultElHalf)==5
+          && AirborneScanRaster.frameTicks(n001.defaultAzHalf,n001.defaultElHalf,n001.dwellTicks)==75,
+          "n001_default_5_bar_75_tick_frame");
   require(AirborneScanRaster.bars(n001.maxElHalf)==5
           && AirborneScanRaster.frameTicks(n001.maxAzHalf,n001.maxElHalf,n001.dwellTicks)==75,
           "n001_max_5_bar_75_tick_frame");
@@ -103,7 +103,18 @@ public final class RasterScheduleProbe {
   require(AirborneScanRaster.dwellStart(0,0),"invalid_dwell_should_not_divide_by_zero");
   require(AirborneRadarProfile.SAPFIR_23.dwellTicks==20 && AirborneRadarProfile.AESA.dwellTicks==10,
           "profile_schedule_contract");
-  int[] normalFrames={48,48,40,32},wideFrames={60,72,60,48};
+  float[] azTargets={45,60,75,90,105,120},elTargets={20,25,30,35,45,60};
+  for(int id=3;id<=8;id++){
+   var fit=AirborneRadarProfile.fromId(id);
+   near(fit.maxAzHalf,azTargets[id-3],"tier_horizontal_"+id);
+   near(fit.maxElHalf,elTargets[id-3],"tier_vertical_"+id);
+   near(fit.defaultAzHalf,fit.maxAzHalf,"fresh_default_sector_"+id);
+   require(fit.captureSamples>=2,"capture_still_requires_distinct_echoes");
+   int full=AirborneScanRaster.frameTicks(fit.maxAzHalf,fit.maxElHalf,fit.dwellTicks);
+   require((fit.interleavedTws?AirborneScanSchedule.mixedFrameTicks(full,fit.dwellTicks):full)<160,"search_revisit_before_memory_expiry");
+  }
+  require(AirborneScanRaster.clampAzHalf(120)==120&&AirborneScanRaster.clampElHalf(60)==60,"wide_network_limits");
+  int[] normalFrames={72,72,60,48},wideFrames={72,72,60,48};
   for(int id=5;id<=8;id++){
    AirborneRadarProfile fit=AirborneRadarProfile.fromId(id);
    require(AirborneScanRaster.frameTicks(fit.defaultAzHalf,fit.defaultElHalf,fit.dwellTicks)==normalFrames[id-5],

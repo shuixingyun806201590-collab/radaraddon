@@ -100,6 +100,13 @@ public final class AmmoBaseHeightService {
         return enqueue(level, chunkX, chunkZ) >= 0;
     }
 
+    /** Native flight remains enabled when the separate logical-ammunition runtime is disabled. */
+    public static boolean offerChunkFree(ServerLevel level, int chunkX, int chunkZ) {
+        if (!chunkFreeEnabled || level == null) return false;
+        prepareInternal(level);
+        return enqueue(level, chunkX, chunkZ) >= 0;
+    }
+
     /**
      * Enqueue chunks along the two-second horizontal flight corridor.
      * Velocity is blocks/second. Unsampled gaps stay unknown.
@@ -151,6 +158,16 @@ public final class AmmoBaseHeightService {
 
     public static AmmoHeightSample lookupChunkFree(ServerLevel level, int chunkX, int chunkZ) {
         return chunkFreeEnabled ? lookupInternal(level, chunkX, chunkZ) : null;
+    }
+
+    /** Owning server thread, after prepareChunkFreePass/drain; the inner sweep must not re-prepare each column. */
+    public static AmmoHeightSample peekChunkFree(ServerLevel level, int chunkX, int chunkZ) {
+        if (!chunkFreeEnabled) return null;
+        AmmoHeightDimension dim=LEVELS.get(level);
+        if(dim==null) return null;
+        AmmoHeightSample sample=dim.cache.getAndMoveToLast(ChunkPos.asLong(chunkX,chunkZ));
+        return sample!=null && sample.generation()==dim.generation.get()
+                && sample.configVersion()==dim.configVersion ? sample : null;
     }
 
     private static AmmoHeightSample lookupInternal(ServerLevel level, int chunkX, int chunkZ) {

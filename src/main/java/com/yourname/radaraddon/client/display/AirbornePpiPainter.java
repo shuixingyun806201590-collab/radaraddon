@@ -278,7 +278,7 @@ public final class AirbornePpiPainter {
     }
 
     private static void paintAesa(PixelCanvas c, SensorFeedCache.AirborneFeed f, boolean hudGlass) {
-        AirbornePpiGeom.AesaFan fan = AirbornePpiGeom.aesaFan(c.size);
+        AirbornePpiGeom.AesaFan fan = AirbornePpiGeom.aesaFan(c.size,AirbornePpiGeom.scanAzHalf(f));
         int pad = fan.pad();
         int scope = fan.scope();
         int ox = fan.ox();

@@ -660,9 +660,26 @@ public class HeadTrackRenderer {
     private static float altHoldYaw;
     private static float altHoldPitch;
 
+    public static boolean altInteractionWanted() {
+        Minecraft mc=Minecraft.getInstance();
+        return (activeRadarPos != null || activeFcrPos != null) && mc.screen == null && mc.player != null
+                && mc.isWindowActive() && !mc.player.isDeadOrDying() && !otherOverlayActive() && altHeld(mc);
+    }
+
+    /** The craft camera owns the player's look; move the HUD's virtual cursor directly. */
+    public static boolean captureCraftHudMouse(double yaw,double pitch) {
+        if(!altInteractionWanted())return false;
+        Minecraft mc=Minecraft.getInstance();
+        tickAltCursor(mc);
+        if(!Double.isFinite(yaw)||!Double.isFinite(pitch))return true;
+        double s=mc.options.sensitivity().get()*.6+.2,k=s*s*48;
+        altMx=Mth.clamp(altMx+yaw*k,0,mc.getWindow().getGuiScaledWidth()-1);
+        altMy=Mth.clamp(altMy+pitch*k,0,mc.getWindow().getGuiScaledHeight()-1);
+        return true;
+    }
+
     private static void tickAltCursor(Minecraft mc) {
-        boolean want = (activeRadarPos != null || activeFcrPos != null) && mc.screen == null && mc.player != null
-                && !mc.player.isDeadOrDying() && !otherOverlayActive() && altHeld(mc);
+        boolean want = altInteractionWanted();
         if (want && !altCursor) {
             // 不调用 releaseMouse：VS 船上松鼠标会把镜头甩到船坞真实坐标（二十万格），
             // 并和 vscontrolcraft:camera 抢视角。
@@ -687,6 +704,7 @@ public class HeadTrackRenderer {
 
     private static void driveAltCursor(Minecraft mc) {
         if (mc.player == null) return;
+        if (com.yourname.radaraddon.testflight.craft.client.CraftClient.ownsView()) return;
         float yaw = mc.player.getYRot();
         float pitch = mc.player.getXRot();
         float dyaw = yaw - altHoldYaw;

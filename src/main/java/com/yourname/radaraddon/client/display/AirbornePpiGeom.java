@@ -82,12 +82,12 @@ public final class AirbornePpiGeom {
 
     public static int scanAzHalf(@Nullable SensorFeedCache.AirborneFeed f) {
         if (f != null && f.scan != null && f.scan.interleaved)
-            return Math.max(5, Math.min(90, Math.round(f.scan.userAzHalf)));
+            return Math.max(5, Math.min(120, Math.round(f.scan.userAzHalf)));
         if (f != null && f.scan != null && Float.isFinite(f.scan.volAzWorld))
-            return Math.max(5, Math.min(90, Math.round(f.scan.volAzHalf)));
+            return Math.max(5, Math.min(120, Math.round(f.scan.volAzHalf)));
         if (f != null && f.mode == AirborneRadarBlockEntity.AirborneMode.STT && f.primaryLockedId != 0L) return 15;
         float half = f != null && f.scan != null ? f.scan.userAzHalf : 60f;
-        return Math.max(5, Math.min(90, Math.round(half)));
+        return Math.max(5, Math.min(120, Math.round(half)));
     }
 
     public static int scanElHalf(@Nullable SensorFeedCache.AirborneFeed f) {
@@ -131,8 +131,16 @@ public final class AirbornePpiGeom {
 
     /** Exact painter origin/radius, before the texture is scaled into a GUI or wall assembly. */
     public static int[] ppiOrigin(int canvasSize, boolean aesa) {
+        return ppiOrigin(canvasSize,aesa,60f);
+    }
+
+    public static int[] ppiOrigin(int canvasSize, SensorFeedCache.AirborneFeed f) {
+        return ppiOrigin(canvasSize,isAesa(f),scanAzHalf(f));
+    }
+
+    private static int[] ppiOrigin(int canvasSize, boolean aesa,float half) {
         if (aesa) {
-            AesaFan fan = aesaFan(canvasSize);
+            AesaFan fan = aesaFan(canvasSize,half);
             return new int[]{fan.ox(), fan.oy(), fan.fanR()};
         }
         int pad = Math.max(4, canvasSize / 40);
@@ -141,7 +149,14 @@ public final class AirbornePpiGeom {
     }
 
     public static float[] ppiUv(double dx, double dz, float ownHdg, double range, int canvasSize, boolean aesa) {
-        int[] origin = ppiOrigin(canvasSize, aesa);
+        return ppiUv(dx,dz,ownHdg,range,ppiOrigin(canvasSize,aesa),canvasSize);
+    }
+
+    public static float[] ppiUv(double dx, double dz, float ownHdg, double range, int canvasSize, SensorFeedCache.AirborneFeed f) {
+        return ppiUv(dx,dz,ownHdg,range,ppiOrigin(canvasSize,f),canvasSize);
+    }
+
+    private static float[] ppiUv(double dx,double dz,float ownHdg,double range,int[] origin,int canvasSize) {
         int[] pixel = new int[2];
         toPixels(dx, dz, ownHdg, origin[2] / Math.max(1.0, range), origin[0], origin[1], pixel);
         return new float[]{pixel[0] / (float) canvasSize, pixel[1] / (float) canvasSize};
@@ -166,28 +181,35 @@ public final class AirbornePpiGeom {
      * AESA 120° 扇形：原点在显示区底边中点，半径吃满标题与底栏之间的高度
      * （原先半径被限制成半宽，扇形只占下半格）。
      */
-    public record AesaFan(int ox, int oy, int fanR, int pad, int scope, int top, int foot) {
+    public record AesaFan(int ox, int oy, int fanR, int pad, int scope, int top, int foot, float fovHalf) {
         public static final float NOSE = 270f;
-        public static final float FOV_HALF = 60f;
 
         public boolean inFan(int x, int y) {
             double dx = x - ox;
             double dy = y - oy;
             if (Math.hypot(dx, dy) > fanR + 1.5) return false;
             float disp = (float) Math.toDegrees(Math.atan2(dy, dx));
-            return Math.abs(PpiFx.wrapDeg(disp - NOSE)) <= FOV_HALF + 1.5f;
+            return Math.abs(PpiFx.wrapDeg(disp - NOSE)) <= fovHalf + 1.5f;
         }
     }
 
     public static AesaFan aesaFan(int size) {
+        return aesaFan(size,60f);
+    }
+
+    public static AesaFan aesaFan(int size,float half) {
         int pad = Math.max(4, size / 40);
         int scope = size - pad * 2;
         int ox = pad + scope / 2;
         int top = pad + Math.max(16, size / 26);
         int foot = Math.max(14, size / 28);
-        int oy = pad + scope - foot;
-        int fanR = Math.max(36, oy - top);
-        return new AesaFan(ox, oy, fanR, pad, scope, top, foot);
+        half=Math.max(5,Math.min(120,half));
+        double radians=Math.toRadians(half);
+        double widest=Math.sin(Math.min(Math.PI/2,radians));
+        double vertical=1-Math.min(0,Math.cos(radians));
+        int fanR=Math.max(1,(int)Math.floor(Math.min(scope*.5/widest,(pad+scope-foot-top)/vertical)));
+        int oy=top+fanR;
+        return new AesaFan(ox, oy, fanR, pad, scope, top, foot,half);
     }
 
     public static boolean isAesa(@Nullable SensorFeedCache.AirborneFeed f) {

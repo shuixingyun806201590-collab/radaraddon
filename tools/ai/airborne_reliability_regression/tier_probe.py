@@ -83,9 +83,9 @@ public final class NewFitTimingProbe {
   int narrow=AirborneScanRaster.frameTicks(10,5,p.dwellTicks);
   int normal=AirborneScanRaster.frameTicks(p.defaultAzHalf,p.defaultElHalf,p.dwellTicks);
   int wide=AirborneScanRaster.frameTicks(p.maxAzHalf,p.maxElHalf,p.dwellTicks);
-  if(narrow!=8 || normal!=32 || wide!=48)
-   throw new AssertionError("N036 frame ticks expected 8/32/48; actual "+narrow+"/"+normal+"/"+wide);
-  System.out.println("PASS N036 actual raster: narrow/default/max = 8/32/48 ticks");
+  if(narrow!=8 || normal!=48 || wide!=48)
+   throw new AssertionError("N036 frame ticks expected 8/48/48; actual "+narrow+"/"+normal+"/"+wide);
+  System.out.println("PASS N036 actual raster: narrow/default/max = 8/48/48 ticks");
  }
 }
 """

@@ -17,7 +17,7 @@ public final class RiderTrack {
 	public static final long HALF = 200_000_000L;
 	private static final long SPACING = 20_000_000L;
 	private final long[] at = new long[KEPT];
-	private final double[] xs = new double[KEPT], zs = new double[KEPT];
+	private final double[] xs = new double[KEPT], ys = new double[KEPT], zs = new double[KEPT];
 	private int next, kept;
 	private long now;
 	/** The world (its key's hash) the places are in. */
@@ -34,14 +34,14 @@ public final class RiderTrack {
 	/** That wait is for one that a ship carried slowly: kept open for its own reads only. */
 	public boolean waitsOwnOnly;
 	/** The place last added, and where vanilla has the player's view centred (chunks). */
-	public double x, z;
+	public double x, y, z;
 	public int viewX, viewZ;
 	private int brakeSeat = -1, highTicks, lowTicks;
 	private boolean brakeArmed;
-	private double priorVx, priorVz;
+	private double priorVx, priorVy, priorVz;
 	long brakeSampleTick = Long.MIN_VALUE / 2;
 	private boolean brakeApproach;
-	private double approachVx, approachVz, leastSpeed2;
+	private double approachVx, approachVy, approachVz, leastSpeed2;
 	private long priorVelocityTime;
 	BrakeLead lead;
 	private double brakingRate;
@@ -76,16 +76,18 @@ public final class RiderTrack {
 		brakeArmed = false;
 	}
 
-	double forwardBrakeDistance(int seat, double vx, double vz, double threshold) {
+	double forwardBrakeDistance(int seat, double vx, double vz, double threshold) { return forwardBrakeDistance(seat,vx,0,vz,threshold); }
+
+	double forwardBrakeDistance(int seat, double vx, double vy, double vz, double threshold) {
 		if (seat < 0) {
 			lead = null;
 			return 0;
 		}
 		if (lead == null) {
-			if (Math.hypot(vx, vz) < 1.5 * threshold) return 0;
+			if (Math.hypot(Math.hypot(vx,vy), vz) < 1.5 * threshold) return 0;
 			lead = new BrakeLead();
 		}
-		return lead.distance(seat, vx, vz, threshold, now);
+		return lead.distance(seat, vx, vy, vz, threshold, now);
 	}
 
 	boolean beforeFullArea(int x, int z) {
@@ -94,7 +96,11 @@ public final class RiderTrack {
 
 	/** One opportunity during the linger, after a sustained fast ride and three physically slow ticks in the same seat. */
 	boolean braking(int seat, double vx, double vz, double threshold, boolean lingering) {
-		if (seat != brakeSeat || seat < 0 || !Double.isFinite(vx) || !Double.isFinite(vz)) {
+		return braking(seat,vx,0,vz,threshold,lingering);
+	}
+
+	boolean braking(int seat, double vx, double vy, double vz, double threshold, boolean lingering) {
+		if (seat != brakeSeat || seat < 0 || !Double.isFinite(vx) || !Double.isFinite(vy) || !Double.isFinite(vz)) {
 			brakeApproach = false;
 			priorVelocityTime = 0;
 			brakingRate = 0;
@@ -102,20 +108,21 @@ public final class RiderTrack {
 			highTicks = lowTicks = 0;
 			brakeSeat = seat;
 			priorVx = vx;
+			priorVy = vy;
 			priorVz = vz;
-			if (seat < 0 || !Double.isFinite(vx) || !Double.isFinite(vz)) return false;
+			if (seat < 0 || !Double.isFinite(vx) || !Double.isFinite(vy) || !Double.isFinite(vz)) return false;
 		}
-		double speed2 = vx * vx + vz * vz, prior2 = priorVx * priorVx + priorVz * priorVz;
+		double speed2 = vx * vx + vy * vy + vz * vz, prior2 = priorVx * priorVx + priorVy * priorVy + priorVz * priorVz;
 		double dt = (now - priorVelocityTime) / 1e9;
 		if (priorVelocityTime != 0 && dt >= .01 && dt <= .25 && speed2 > 1 && prior2 > 1) {
 			double rate = prior2 > speed2 ? Math.min(4, .5 * Math.log(prior2 / speed2) / dt) : 0;
 			brakingRate += Math.min(1, dt / .15) * (rate - brakingRate);
 		}
 		priorVelocityTime = now;
-		double dot = vx * priorVx + vz * priorVz;
+		double dot = vx * priorVx + vy * priorVy + vz * priorVz;
 		if (brakeApproach) {
-			double forward = vx * approachVx + vz * approachVz;
-			double original2 = approachVx * approachVx + approachVz * approachVz;
+			double forward = vx * approachVx + vy * approachVy + vz * approachVz;
+			double original2 = approachVx * approachVx + approachVy * approachVy + approachVz * approachVz;
 			if (speed2 > leastSpeed2 * 1.21 + 1 || (original2 >= 4 && speed2 >= 4
 					&& (forward <= 0 || forward * forward < .25 * original2 * speed2))) {
 				brakeApproach = false;
@@ -123,6 +130,7 @@ public final class RiderTrack {
 			leastSpeed2 = Math.min(leastSpeed2, speed2);
 		}
 		priorVx = vx;
+		priorVy = vy;
 		priorVz = vz;
 		if (speed2 >= threshold * threshold) {
 			if (highTicks == 0) brakeArmed = false;
@@ -141,6 +149,7 @@ public final class RiderTrack {
 		brakeArmed = false;
 		brakeApproach = true;
 		approachVx = vx;
+		approachVy = vy;
 		approachVz = vz;
 		leastSpeed2 = speed2;
 		return true;
@@ -180,18 +189,24 @@ public final class RiderTrack {
 	 * other do not push the half second that is looked back over out of what is kept.
 	 */
 	public void add(long now, double x, double z) {
+		add(now,x,0,z);
+	}
+
+	public void add(long now, double x, double y, double z) {
 		this.x = x;
+		this.y = y;
 		this.z = z;
 		this.now = now;
 		if (kept > 0 && now - at[(next - 1 + KEPT) % KEPT] < SPACING) return;
 		at[next] = now;
 		xs[next] = x;
+		ys[next] = y;
 		zs[next] = z;
 		next = (next + 1) % KEPT;
 		if (kept < KEPT) kept++;
 	}
 
-	/** At least `speed` m/s over the ground over each of the last two stretches, the same way? (As of the place last added.) */
+	/** At least `speed` m/s in 3D over each of the last two stretches, the same way? */
 	public boolean faster(double speed) {
 		if (kept < 2) return false;
 		int a = -1, b = -1;
@@ -206,8 +221,8 @@ public final class RiderTrack {
 		}
 		if (b < 0) return false;
 		double t1 = (now - at[a]) / 1.0e9, t2 = (at[a] - at[b]) / 1.0e9;
-		double ax = x - xs[a], az = z - zs[a], bx = xs[a] - xs[b], bz = zs[a] - zs[b];
-		double la = Math.sqrt(ax * ax + az * az), lb = Math.sqrt(bx * bx + bz * bz), need = 0.8 * speed;
-		return la >= need * t1 && lb >= need * t2 && ax * bx + az * bz >= 0.5 * la * lb;
+		double ax = x - xs[a], ay = y - ys[a], az = z - zs[a], bx = xs[a] - xs[b], by = ys[a] - ys[b], bz = zs[a] - zs[b];
+		double la = Math.sqrt(ax * ax + ay * ay + az * az), lb = Math.sqrt(bx * bx + by * by + bz * bz), need = 0.8 * speed;
+		return la >= need * t1 && lb >= need * t2 && ax * bx + ay * by + az * bz >= 0.5 * la * lb;
 	}
 }

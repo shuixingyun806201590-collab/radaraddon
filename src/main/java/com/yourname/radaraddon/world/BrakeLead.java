@@ -4,10 +4,10 @@ package com.yourname.radaraddon.world;
 final class BrakeLead {
     private static final int SAMPLES = 40;
     private final long[] times = new long[SAMPLES];
-    private final double[] speeds = new double[SAMPLES], dx = new double[SAMPLES], dz = new double[SAMPLES];
+    private final double[] speeds = new double[SAMPLES], dx = new double[SAMPLES], dy = new double[SAMPLES], dz = new double[SAMPLES];
     private int seat = -1, highTicks, count, next, traced;
     private boolean armed, used;
-    private double minimum, headingX, headingZ;
+    private double minimum, headingX, headingY, headingZ;
 
     void reset() {
         seat = -1;
@@ -23,22 +23,27 @@ final class BrakeLead {
         return true;
     }
 
-    void used(double vx, double vz) {
-        minimum = Math.hypot(vx, vz);
+    void used(double vx, double vz) { used(vx,0,vz); }
+
+    void used(double vx, double vy, double vz) {
+        minimum = Math.hypot(Math.hypot(vx,vy), vz);
         headingX = vx / minimum;
+        headingY = vy / minimum;
         headingZ = vz / minimum;
         used = true;
         armed = false;
     }
 
-    double distance(int currentSeat, double vx, double vz, double threshold, long now) {
-        double speed = Math.hypot(vx, vz);
+    double distance(int currentSeat, double vx, double vz, double threshold, long now) { return distance(currentSeat,vx,0,vz,threshold,now); }
+
+    double distance(int currentSeat, double vx, double vy, double vz, double threshold, long now) {
+        double speed = Math.hypot(Math.hypot(vx,vy), vz);
         if (currentSeat != seat || currentSeat < 0 || !Double.isFinite(speed)) {
             reset();
             if (currentSeat < 0 || !Double.isFinite(speed)) return 0;
             seat = currentSeat;
         }
-        if (used && (speed > minimum * 1.1 + 1 || (speed >= 2 && vx * headingX + vz * headingZ < .975 * speed))) used = false;
+        if (used && (speed > minimum * 1.1 + 1 || (speed >= 2 && vx * headingX + vy * headingY + vz * headingZ < .975 * speed))) used = false;
         if (used) minimum = Math.min(minimum, speed);
         if (speed >= 1.5 * threshold) {
             if (highTicks < SAMPLES && ++highTicks == SAMPLES) {
@@ -51,6 +56,7 @@ final class BrakeLead {
             times[next] = now;
             speeds[next] = speed;
             dx[next] = speed == 0 ? 0 : vx / speed;
+            dy[next] = speed == 0 ? 0 : vy / speed;
             dz[next] = speed == 0 ? 0 : vz / speed;
             count = Math.min(SAMPLES, count + 1);
             next = (next + 1) % SAMPLES;
@@ -64,7 +70,7 @@ final class BrakeLead {
             if (age >= 900_000_000L) { older = idx; break; }
         }
         if (recent < 0 || older < 0 || recent == older || now - times[recent] > 700_000_000L || times[recent] - times[older] > 700_000_000L) return 0;
-        if (vx * dx[recent] + vz * dz[recent] < .975 * speed || vx * dx[older] + vz * dz[older] < .975 * speed) return 0;
+        if (vx * dx[recent] + vy * dy[recent] + vz * dz[recent] < .975 * speed || vx * dx[older] + vy * dy[older] + vz * dz[older] < .975 * speed) return 0;
         double rate = (speeds[recent] - speed) / ((now - times[recent]) * 1e-9);
         double previous = (speeds[older] - speeds[recent]) / ((times[recent] - times[older]) * 1e-9);
         double slow = Math.min(rate, previous);
@@ -72,7 +78,9 @@ final class BrakeLead {
         double decel = (speeds[older] - speed) / ((now - times[older]) * 1e-9);
         double horizon = Math.min(2 + Math.max(0, (speed - threshold) / decel), speed / decel);
         // Centre the returning ticket two chunks past the projected feet; FULL extends two chunks in each direction.
-        return speed * horizon - .5 * decel * horizon * horizon + 32;
+        // Tickets are columns: project the 3D braking distance back onto XZ.
+        double horizontal = Math.hypot(vx,vz);
+        return horizontal < 1e-6 ? 0 : (speed * horizon - .5 * decel * horizon * horizon) * horizontal / speed + 32;
     }
 
     /** Travel time at current velocity until the passenger first enters the ticket's actual five-by-five FULL area. */

@@ -43,6 +43,20 @@ public class RiderProbe {
   int events=0; for(int i=0;i<ticks;i++) if(r.braking(seat,vx,vz,100,lingering)) events++; return events;
  }
  public static void main(String[] a){
+  for(double[] v:new double[][]{{0,250,0},{0,-250,0},{150,200,0},{0,200,150},{250,0,0}}){
+   fresh();for(int i=0;i<50;i++){t+=TICK;r.add(t,i*v[0]*.05,i*v[1]*.05,i*v[2]*.05);}
+   if(!r.faster(100)||r.faster(400))throw new AssertionError("3D flight misclassified");
+  }
+  fresh();for(int i=0;i<100;i++){t+=TICK;r.add(t,0,i*10.,0);if(r.braking(7,0,200,0,100,true))throw new AssertionError("vertical flight treated as braking");}
+  for(int i=0;i<100;i++){t+=TICK;r.add(t,0,1000,0);}
+  if(r.faster(100))throw new AssertionError("3D stop remains fast");
+  BrakeLead lift=new BrakeLead();long clock=0;
+  for(int i=0;i<150;i++){
+   double angle=i<50?0:Math.min(Math.PI/2,(i-50)*Math.PI/160);
+   if(lift.distance(7,300*Math.cos(angle),300*Math.sin(angle),0,100,clock+=TICK)>0)
+    throw new AssertionError("constant-speed pitch triggers brake prefetch");
+  }
+
   fresh(); boolean stable=brake(100,7,0,-160,true)==0;
   int two=brake(2,7,0,-50,true), three=brake(1,7,0,-45,true), rest=brake(100,7,0,-40,true);
   boolean steady=brake(5,7,0,-160,true)==0 && brake(4,7,0,-45,true)==0;
@@ -97,7 +111,7 @@ public class RiderProbe {
  } }"""
 
 MUTATIONS = [
-    ("the two stretches need not go the same way", "&& ax * bx + az * bz >= 0.5 * la * lb", "", "BACKFORTH"),
+    ("the two stretches need not go the same way", "&& ax * bx + ay * by + az * bz >= 0.5 * la * lb", "", "BACKFORTH"),
     ("the stretch before the last is not looked at", "la >= need * t1 && lb >= need * t2 &&", "la >= need * t1 &&", "TELEPORT"),
     ("the last stretch is not looked at", "la >= need * t1 && lb >= need * t2 &&", "lb >= need * t2 &&", "STOP"),
     ("the last stretch is a tick, not a time", "if (now - at[k] >= HALF) a = k;", "a = k;", "TELEPORT"),

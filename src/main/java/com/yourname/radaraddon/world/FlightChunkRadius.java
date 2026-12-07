@@ -128,7 +128,8 @@ public final class FlightChunkRadius {
         Vec3 velocity = ship != null ? VsPhysics.pointVelocity(ship, at)
                 : s.previous == null ? Vec3.ZERO : at.subtract(s.previous).scale(20.0 / Math.max(1, tick - s.lastTick));
         s.previous = at; s.lastTick = tick;
-        double speed = velocity.horizontalDistance();
+        // Flight mode follows 3D carrier speed; a fast dive/climb is not a landing.
+        double speed = velocity.length();
         if (!Double.isFinite(speed) || speed > 10000) { velocity = Vec3.ZERO; speed = 0; }
         s.vx = velocity.x; s.vy = velocity.y; s.vz = velocity.z;
         double ground = ground(p, at.x, at.z);

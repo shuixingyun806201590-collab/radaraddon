@@ -805,10 +805,13 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
         double yawC;
         double pitchC;
         if (trackDwell) {
-            azHalf = Math.min(azHalf, AirborneScanRaster.TRACK_AZ_HALF);
-            elHalf = Math.min(elHalf, AirborneScanRaster.TRACK_EL_HALF);
+            // This slot follows an observed/extrapolated track, not another mini search raster.
+            // Keep query cadence unchanged and illuminate its known direction every tracking slot.
+            azHalf = Math.min(azHalf, AirborneScanRaster.BEAM_AZ_HALF);
+            elHalf = Math.min(elHalf, AirborneScanRaster.BAR_EL_HALF + AirborneScanRaster.BEAM_EL_PAD);
             yawC = ScanContext.normalizeAngle(scanCue.az() - refAz);
-            pitchC = net.minecraft.util.Mth.clamp(scanCue.el() - refEl, -45.0, 45.0);
+            pitchC = net.minecraft.util.Mth.clamp(scanCue.el() - refEl,
+                    -radarProfile.maxElHalf, radarProfile.maxElHalf);
         } else {
             yawC = manualCueHeld ? ScanContext.normalizeAngle(scrScanAngle - refAz) : 0.0;
             pitchC = AirborneScanRaster.clampCenterEl(scrScanEl);
@@ -829,6 +832,7 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
         long dwellTick = mixed && !trackDwell
                 ? (long) Math.floor(AirborneScanSchedule.searchTick(scanTick, radarProfile.dwellTicks)) : scanTick;
         float[] d = AirborneScanRaster.dwell(dwellTick, azHalf, elHalf, radarProfile.dwellTicks);
+        if(trackDwell){d[0]=0;d[1]=azHalf;d[2]=0;d[3]=elHalf;}
         double yaw = net.minecraft.util.Mth.clamp(yawC + d[0], -radarProfile.maxAzHalf, radarProfile.maxAzHalf);
         double pitch = net.minecraft.util.Mth.clamp(pitchC + d[2], -radarProfile.maxElHalf, radarProfile.maxElHalf);
         Vec3 beam = aesa != null ? ScanContext.steer(ref, yaw, pitch)
