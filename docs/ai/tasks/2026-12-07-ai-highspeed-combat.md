@@ -53,3 +53,14 @@
 - 失败 staging 留在隔离目录的 `game-stage-incomplete` / `run-stage-incomplete`，只有复制的 mods、没有用户存档；修正工具为候选检查失败时不产生新目录。
 - 打包完成后的系统检查：可用物理内存 12646 MiB，但提交余量仅 4512 MiB。按现有原生测试门槛不足，尚未启动游戏，不通过缩减门槛强启。
 - 源码已上传 GitHub `feat/ai-highspeed-combat-20261207`：远端 `8379fa50700e` 与本地 `825a8bfea6ed` 的完整 tree 同为 `cf627ab40ec39904c2e6fa9c20f0e8b15ec96002`。Git HTTPS push 超时，使用 GitHub 连接上传并读回分支 SHA。
+- 修正 Git 构建环境后，候选 **23ba721fed01 / C0A434A3D172** 已完整封存，`dirty=false`；三个加密核心存在且明文 Work.class 不在包内。封存候选位于 `build/releases/ai-highspeed-23ba721fe/early-warning-0.1.7.0.jar`，SHA256 `c0a434a3d17228ecd40c63953fbc9917fabe32d1e50496c86f6bc4ad87d2ed50`。未覆盖正式游戏。
+- 独立 `build/ai-highspeed-native-20261207/game` 已就绪，复制 135 个运行模组及专用种子夹具；正式存档、mods 未动。已调用 1 架原生测试启动命令，但内存门槛拒绝启动：物理可用 10451/所需15360 MiB，提交余量 5414/所需18432 MiB。**没有 Minecraft 测试进程，也没有原生飞行结果。**
+- 本轮测试工具远端 `603653a062a6` 与本地 `23ba721fed01` 完整 tree 同为 `740237703ae0c3ddbe25d38da29c819f9a52fc5e`；已读回远端分支核实。
+
+后续在内存满足时直接运行（无需重新复制目录、无需重新打包这份候选）：
+
+```powershell
+python tools/ai/ai_perf_live/run_probe.py --run --mode highspeed-native --native-count 1 --heap-mib 10240 --base build/ai-highspeed-native-20261207
+```
+
+内存不足时可继续 TAC/V2/王牌控制路径与旧高速场景适配。TAC 已确认还有 `nativeCruise` 的旧 48 m/s 与 planner 的 cruise+25 上限；V2 fighter migration 为 52 m/s，runtime.speedOf 另有 48 m/s 上限；尚未修改，不能把当前候选当作这些模式的高速验收版。

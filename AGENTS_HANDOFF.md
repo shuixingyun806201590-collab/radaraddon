@@ -4,7 +4,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
-- AI 高速空战 / Codex：本工作树 feat/ai-highspeed-combat-20261207，基于正式 e3f9d7ae8165；占用 FighterAirPilot 与 ACM 包线/拦截类。ACM+默认机动包线已改，53,336/875/40 专项及 compileJava 通过；TAC/V2/王牌、默认图完整接敌及原生实机仍待验，不部署未验候选。见[任务卡](docs/ai/tasks/2026-12-07-ai-highspeed-combat.md)。
+- AI 高速空战 / Codex：本工作树 feat/ai-highspeed-combat-20261207，基于正式 e3f9d7ae8165；占用 FighterAirPilot 与 ACM 包线/拦截类。ACM+默认包线 53,336/875/40 专项过；23ba721f/C0A434A3封存候选与隔离单机原生测速已准备，未部署。启动被内存门槛拦截（提交余量5414/所需18432 MiB），无测试MC进程。TAC/V2/王牌及实机交战/FPS待验；源码和工具已推GitHub。见[任务卡](docs/ai/tasks/2026-12-07-ai-highspeed-combat.md)。
 - 低空卡顿 / Codex：独立 integrate/f15-cloud-fixes-20261206；占用 vs2/VsAhead*、VsTerrainAhead，[任务](docs/ai/tasks/2026-12-06-rain-flight-stall.md)。Seat2眼部缺块已部署F159；本轮碰撞体素后台组装候选，真实VS输出/并发专项过，8df75a83c整包封存过并保留eaa915天气修复。12-07用户要求替换鼠标飞控候选，先合入正式29c315 AI/雷达更新再构建；低空实飞待验。
 - AI+低空合线 / Codex：integrate/ai-lowflight-20261206，当前AI acc684569 合低空远端9b6208a13；源码无冲突，部署记录合并保留。游戏运行中不覆盖，候选构建/部署状态见[卡](docs/ai/tasks/2026-12-06-ai-lowflight-integration.md)。
 - AI假驾驶员性能 / Codex：D:/CodexBuilds/radar-weather-fakeplayer-1206，perf/ai-fake-player-client-work-20261206；b04ef09496e3，海猴7CFC382C已部署，旧1FF0备份。六雷达改名；21/2005专项、封存和8架原生可见/正常退出过，FPS前后对照与20km未过。见[任务卡](docs/ai/tasks/2026-12-06-ai-fake-player-client-work.md)。
