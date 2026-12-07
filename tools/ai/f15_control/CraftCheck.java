@@ -30,7 +30,7 @@ public class CraftCheck {
   CraftFrame expired=new CraftFrame(System.nanoTime()-1000000000L,false,1,1,1,0,0,1);
   for(int i=0;i<devices.length;i++)eq(CraftMix.output(expired,devices[i],ports[i],500000),0,"expired neutral");
   CraftFrame mouse=new CraftFrame(System.nanoTime()+10000000000L,false,.4,0,0,0,0,1);
-  eq(CraftMix.output(mouse,"left","angle",8.7),8.7,"author autopilot retained");
+  eq(CraftMix.output(mouse,"left","angle",8.7),0,"aligned instructor neutralizes old autopilot");
   eq(CraftMix.output(mouse,"jet","thrust",0),200000,"throttle through actual engine");
   eq(CraftMix.output(mouse,"unknown","unknown",77),77,"unowned unchanged");
   for(int p=-100;p<=100;p++)for(int q=-100;q<=100;q++){

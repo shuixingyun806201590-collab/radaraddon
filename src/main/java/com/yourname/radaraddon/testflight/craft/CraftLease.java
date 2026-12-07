@@ -13,14 +13,14 @@ final class CraftLease {
     final long born=System.nanoTime();
     volatile CraftFrame frame;
     volatile long lastOutput;
-    boolean manual;
+    boolean manual, autoThrottle;
     int keys;
     long lastInput, lastPacketTick=Long.MIN_VALUE;
     double targetSpeed, throttle, aimYaw, aimPitch;
     float rawYaw, rawPitch;
     CraftLease(ServerPlayer p,long id,Object ship,BlockEntity bus,Object component,long token,boolean manual,double speed) {
         this.player=p.getUUID();this.seat=p.getVehicle().getUUID();this.shipId=id;this.ship=ship;
-        this.bus=bus;this.component=component;this.token=token;this.manual=manual;this.targetSpeed=speed;
+        this.bus=bus;this.component=component;this.token=token;this.manual=manual;this.autoThrottle=!manual;this.targetSpeed=speed;
         lastInput=born;rawYaw=p.getYRot();rawPitch=p.getXRot();
         var look=p.getLookAngle();aimYaw=Math.toDegrees(Math.atan2(-look.x,look.z));
         aimPitch=Math.toDegrees(Math.asin(-CraftMix.clamp(look.y,-1,1)));
