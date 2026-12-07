@@ -116,3 +116,17 @@ python tools/ai/ai_perf_live/run_probe.py --run --mode highspeed-native --native
 - 战役部分继续：当前默认materialize1800/virtualize2400，live_limit6/fighter_cap2；同场cap允许配到8，不能把为支持20km而扩大实体范围误写成自动增加敌人数量。优先按实际参战单位保留物理，贯通spawn/drop/RETURN/shell与调度告警；不向全图未发现目标授予坐标。
 
 - 本阶段`compileJava --offline`通过，日志`build/ai-body-residency-20261207-compile.log`；未重打包/未替换隔离或正式包。
+
+
+## 20km战役实体调度（12-07，晚于C5D91C67）
+
+- 执行/构建：本会话；范围`campaign/CampaignEncounter,CampaignBodies,CampaignShell,CampaignHerald,CampaignCitySiege`及对应工具。基于本地aa3674ef2（GitHub447eb78da938），没有改战役配置/NBT、雷达权限或武器参数。
+- 参战范围沿用生产`CampaignRuntime.committed`：存活移动单位的ENGAGE/INVESTIGATE/REINFORCE/RAID；新实体化范围至少20km，虚化范围至少20.5km。巡逻/供应/返航等非参战任务仍按已有配置；显式更大的配置保留。不是全图增加生成，也不等于20km自动发现敌人。
+- 所有战役`virtualize`入口先保护20.5km内的参战单位，防远距/腾名额流程提前删除；腾名额最远三架候选前也先排除受保护单位，避免它们挡住可回收空闲单位。默认fighter_cap2/live_limit6及可配置到8的规则没有提高。
+- 参战单位不再转静态shell；已有shell参战后，有物理名额才交回物理，没有则记waiting_encounter_physics并等待，不移动或发射静态替身武器。物理名额已满时只允许真正会转shell的非参战候选进入，保留原运输超额特例。
+- 战役预告/城市围攻诊断使用单位级范围，不再用旧类型级1.8km判断候选卡住。旧kind级范围函数保留给配置基础策略。
+- `test_campaign_encounter.py`：656项纯策略检查过，使用真实新策略/种类及从生产提取的committed方法，覆盖各移动/固定类型与8种任务、死亡、1.5/2.4/8/20/20.5km边界、无效距离、较大显式范围；附生产入口接线检查。最小CampaignUnit夹具，**不是完整调度器或原生运行**。
+- 相关`test_campaign_shell.py`62项过；capture工具只同步受影响的范围调用字符串，未重跑无关套件。未重跑此前飞控/驻留/地形票已过专项。
+- 剩余：原生默认AI速度、真实机体驻留/物理回调、20km目标取得与武器伤害/显示链及2–4/8机FPS；平静返航仍按旧规则释放，远距在途导弹对返航目标的生命周期保护还须在武器链核对，不能把本阶段当完整20km交战验收。
+
+- 本阶段集中`compileJava --offline`通过，1m9s，日志`build/ai-campaign-encounter-20261207-compile.log`；未重新打包或覆盖正式游戏。

@@ -272,10 +272,10 @@ public final class CampaignBodies {
                 // Flying home out past `materialize`: no player will meet it, so it gives its physics slot back now (10-23: six live aircraft going
                 // home to a node 3300 blocks out sat inside dropRange 4100 for good, "实体上限 6/6", and nothing new became real near the player).
                 if(u.task.equals("RETURN")&&!u.shell&&distance>d.config.get("materialize")&&d.clock-u.lastHit>=QUIET_TICKS&&!CampaignCombat.engagedNear(l,u.pos,256)){if(virtualize(l,d,u))live--;continue;}
-                if(distance>CampaignShell.dropRange(d,u.kind)){if(u.farSince<0)u.farSince=d.clock;boolean wasShell=u.shell;
+                if(distance>CampaignShell.dropRange(d,u)){if(u.farSince<0)u.farSince=d.clock;boolean wasShell=u.shell;
                     // Why it is still real goes in its diagnostic (/campaign debug shows it in brackets): 10-24 five hulls 16 km out held every slot, none marked.
                     // Out past twice dropRange for FAR_FORCE: nobody can see it, so a stale hit or a round index entry no longer pins it (10-24: five hulls 16-19 km out).
-                    boolean forced=distance>2*CampaignShell.dropRange(d,u.kind)&&d.clock-u.farSince>=FAR_FORCE;
+                    boolean forced=distance>2*CampaignShell.dropRange(d,u)&&d.clock-u.farSince>=FAR_FORCE;
                     if(d.clock-u.farSince<d.config.ticks("virtualize_delay"))u.diagnostic="far_wait";else if(!forced&&d.clock-u.lastHit<QUIET_TICKS)u.diagnostic="far_recently_hit";else if(!forced&&CampaignCombat.engagedNear(l,u.pos,256))u.diagnostic="far_round_nearby";
                     else if(virtualize(l,d,u)&&!wasShell)live--;
                 }else{u.farSince=-1;
@@ -289,7 +289,7 @@ public final class CampaignBodies {
             // Fighters and bombers only become real once committed (engaging/reinforcing/raiding): a patrol passing a player stays virtual (caps, user 10-19).
             // Aircraft never pop up inside SPAWN_MIN_AIR of a player (in-face spawns); the virtual mover holds them out on the standoff ring meanwhile.
             double gap=CampaignRuntime.near(l,u.pos);
-            if(d.clock>=u.spawnRetryAt&&gap<=CampaignShell.spawnRange(d,u.kind)&&(u.kind==CampaignKind.SHIP||gap>=CampaignRuntime.SPAWN_MIN_AIR||repooled(d,u))&&(!CampaignRuntime.capped(u.kind)||CampaignRuntime.committed(u)||u.task.equals("SUPPLY")))candidates.add(u); // the stronghold transport is not "committed" but must become real (10-23: it waited on the 0.9 km ring for good)
+            if(d.clock>=u.spawnRetryAt&&gap<=CampaignShell.spawnRange(d,u)&&(u.kind==CampaignKind.SHIP||gap>=CampaignRuntime.SPAWN_MIN_AIR||repooled(d,u))&&(!CampaignRuntime.capped(u.kind)||CampaignRuntime.committed(u)||u.task.equals("SUPPLY")))candidates.add(u); // the stronghold transport is not "committed" but must become real (10-23: it waited on the 0.9 km ring for good)
         }
         // At most fighter_cap real fighters+helicopters / bomber_cap real bombers at once: a committed one replaces a live one that has left the fight
         // (patrol/return), else waits virtual on the standoff ring.
@@ -320,7 +320,7 @@ public final class CampaignBodies {
             // SPAWN_MIN_AIR. Before, only one past `materialize` was freed, so a wave's slots sat virtual behind idle hulls near the players.
             boolean siegeWaits=!transportWaits&&candidates.stream().anyMatch(u->CampaignFront.capExempt(d,u));
             // Farthest first; one that cannot be torn down right now (a ship or entity touching it) no longer blocks the next.
-            List<CampaignUnit> far=d.units.values().stream().filter(x->x.alive()&&x.kind.mobile()&&x.live()&&!x.shell&&!x.task.equals("SUPPLY")&&d.clock-x.lastHit>=QUIET_TICKS
+            List<CampaignUnit> far=d.units.values().stream().filter(x->!CampaignEncounter.keepPhysical(CampaignEncounter.participating(x),CampaignRuntime.near(l,x.pos))&&x.alive()&&x.kind.mobile()&&x.live()&&!x.shell&&!x.task.equals("SUPPLY")&&d.clock-x.lastHit>=QUIET_TICKS
                     &&(transportWaits?!x.task.equals("RAID")&&!x.task.equals("EGRESS")&&CampaignRuntime.near(l,x.pos)>CampaignRuntime.SPAWN_MIN_AIR
                       :CampaignRuntime.near(l,x.pos)>d.config.get("materialize")||siegeWaits&&x.kind!=CampaignKind.SHIP&&!CampaignFront.capExempt(d,x)&&!CampaignRuntime.committed(x)&&CampaignRuntime.near(l,x.pos)>CampaignRuntime.SPAWN_MIN_AIR))
                 .sorted(Comparator.comparingDouble((CampaignUnit x)->CampaignRuntime.near(l,x.pos)).reversed()).limit(3).toList();
@@ -335,7 +335,7 @@ public final class CampaignBodies {
         for(CampaignUnit u:candidates){
             if(formation!=0&&u.group!=formation)continue; // after a formation hull: only its mates this tick
             // Physics full: only a unit that will be a shell (outside shell_near) may come in.
-            if(physicsFull&&!(transportOver&&mustBeReal(d,u))&&!(CampaignShell.kind(u.kind)&&CampaignRuntime.near(l,u.pos)>d.config.get("shell_near")))continue;
+            if(physicsFull&&!(transportOver&&mustBeReal(d,u))&&!(CampaignShell.wants(l,d,u)))continue;
             // PERF2-S (log 10-30: one 9.1 Mt ship spawn 1384 ms inside TAOV, 41 ticks behind): a big hull only as the first heavy work of a fresh
             // tick, nothing after it this tick, the next spawn after the catch-up. Order and choice of hulls unchanged: a waiting one keeps its turn.
             int pace=PACE.admit(d.clock,u.blueprint,u.kind==CampaignKind.SHIP,formation!=0,CampaignBudget.fresh());
@@ -623,6 +623,7 @@ public final class CampaignBodies {
         d.setDirty();return true;
     }
     private static boolean virtualize(ServerLevel l,CampaignSavedData d,CampaignUnit u){
+        if(CampaignEncounter.keepPhysical(CampaignEncounter.participating(u),CampaignRuntime.near(l,u.pos))){u.diagnostic="encounter_physics";return false;}
         Object ship=VsPhysics.shipById(l,u.shipId);if(ship==null)return false;
         if(com.yourname.radaraddon.blueprint.BlueprintIO.hasPlayerOnShip(l,ship)){u.diagnostic="occupied_ship";return false;}
         var box=VsPhysics.worldBounds(ship);if(box!=null){

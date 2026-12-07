@@ -81,7 +81,7 @@ public final class CampaignHerald {
             boolean alive=u!=null&&u.alive(),leaving=alive&&(u.task.equals("RETURN")||u.task.equals("EGRESS"));
             boolean live=alive&&u.live(),settling=alive&&!live&&!u.representation.equals("VIRTUAL");
             long dt=Math.max(0,d.clock-e.lastAt);e.lastAt=d.clock;
-            if(live)e.stuck=0;else if(alive&&!settling&&CampaignRuntime.near(l,u.pos)<=CampaignShell.spawnRange(d,u.kind))e.stuck+=dt;
+            if(live)e.stuck=0;else if(alive&&!settling&&CampaignRuntime.near(l,u.pos)<=CampaignShell.spawnRange(d,u))e.stuck+=dt;
             int step=HeraldRules.step(siteWave,alive,leaving,live,settling,e.announced,e.stuck,alive&&u.spawnFails>0&&e.what!=FORMATION,e.rerolls,e.what!=TRANSPORT); // a formation is not rerolled member by member (it would scatter); stuck members are given up
             switch(step){
                 case HeraldRules.ANNOUNCE->{e.announced=true;announce(l,d,s,u,e);}

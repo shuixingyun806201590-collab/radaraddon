@@ -831,7 +831,7 @@ public final class CampaignCitySiege {
             String why = u.diagnostic == null ? "" : u.diagnostic;
             if (u.representation.equals("VIRTUAL") && d.spawnWhy != null && !d.spawnWhy.isEmpty()) why = (why.isEmpty() ? "" : why + "; ") + "spawns: " + d.spawnWhy;
             if (!u.alive()) why = u.destroyed ? "shot down" : u.retired ? "retired (" + u.task + ")" : why;
-            String line = SiegeAirTrace.step(e.getValue(), u.representation, u.task, u.alive(), near, CampaignShell.spawnRange(d, u.kind), CampaignRuntime.SPAWN_MIN_AIR, why);
+            String line = SiegeAirTrace.step(e.getValue(), u.representation, u.task, u.alive(), near, CampaignShell.spawnRange(d, u), CampaignRuntime.SPAWN_MIN_AIR, why);
             if (line != null) RadarAddonMod.LOGGER.info("[Siege] town {} air {} {}{}: {} at {} {} {}", slot, u.kind, u.contact,
                     u.shipId > 0 ? " ship " + u.shipId : "", line, Math.round(u.pos.x), Math.round(u.pos.y), Math.round(u.pos.z));
             if (!u.alive()) it.remove();

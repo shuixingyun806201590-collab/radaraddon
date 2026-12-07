@@ -79,6 +79,15 @@ public final class CampaignShell {
         return on(d) && kind(k) ? Math.max(virtualize, d.config.get("shell_far") + 600) : virtualize;
     }
 
+    /** A committed encounter keeps physical representation throughout the 20km arena. */
+    static double spawnRange(CampaignSavedData d, CampaignUnit u) {
+        return CampaignEncounter.spawnRange(spawnRange(d,u.kind), CampaignEncounter.participating(u));
+    }
+
+    static double dropRange(CampaignSavedData d, CampaignUnit u) {
+        return CampaignEncounter.dropRange(dropRange(d,u.kind), CampaignEncounter.participating(u));
+    }
+
     static int shells(CampaignSavedData d) {
         int n = 0;
         for (CampaignUnit u : d.units.values()) if (u.alive() && u.live() && u.shell) n++;
@@ -96,7 +105,7 @@ public final class CampaignShell {
 
     /** A freshly bound or a cooled-down physics unit that should fly as a shell. */
     static boolean wants(ServerLevel l, CampaignSavedData d, CampaignUnit u) {
-        return !u.shell && kind(u.kind) && room(d) && CampaignRuntime.near(l, u.pos) > d.config.get("shell_near");
+        return !CampaignEncounter.participating(u) && !u.shell && kind(u.kind) && room(d) && CampaignRuntime.near(l, u.pos) > d.config.get("shell_near");
     }
 
     public static boolean isShell(ServerLevel l, long shipId) {
@@ -105,7 +114,7 @@ public final class CampaignShell {
     }
 
     static void enter(ServerLevel l, CampaignSavedData d, CampaignUnit u, Object ship) {
-        if (ship == null) return;
+        if (ship == null || CampaignEncounter.participating(u)) return;
         VsPhysics.setStatic(ship, true); // a hold: QoS / control wake never clear it
         u.shell = true;
         com.yourname.radaraddon.munition.terrain.AmmoChunkLeases.release(l, u.id);
@@ -135,6 +144,12 @@ public final class CampaignShell {
         if (VsPhysics.knownElsewhere(l, ship)) return; // DIM-1: a hull in another dimension is not flown; schedule() lets it go (CampaignBodies.exiles)
         double near = d.config.get("shell_near");
         boolean slot = CampaignShell.physics(d) < d.config.get("live_limit");
+        if (CampaignEncounter.participating(u)) {
+            // Existing shells from older saves queue for a real slot; never fire or pose a combat stand-in.
+            if (slot) release(l,d,u,ship);
+            else u.diagnostic="waiting_encounter_physics";
+            return;
+        }
         if (!on(d) || CampaignRuntime.near(l, u.pos) <= near && slot) { release(l, d, u, ship); return; }
         if (!VsPhysics.isStaticHeld(u.shipId)) VsPhysics.setStatic(ship, true); // after a restart the hold set is empty
         long id = u.shipId;
