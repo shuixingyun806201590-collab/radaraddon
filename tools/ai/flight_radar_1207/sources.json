@@ -1,0 +1,10 @@
+{
+  "batch-src/CraftFlightProbe.java": "75f800b6133674d992d65ccbd5ef6a4c7bb4a441475a91e1040582c847318072",
+  "batch-src/FlightRadarProbe.java": "3df404ac1e3f4c2e3b67c8b135b090d444aa77904d714cf83dca564be7413c70",
+  "batch-src/AeroMixin.java": "86d5592d6305fd0a4b82a889da6be46a18f5dbdbecbf35cac2e91d16968a386e",
+  "batch-src/AeroRecorder.java": "1ba16c329baa94f17304737400a1615003e1baddc1b9b1b4b3afc796902c9918",
+  "build_batch.py": "aa1ade0f3189c6301026b571d489726619273577cfdf0b286d0bd5ada2f52954",
+  "launch_batch.py": "723697e2962f0abe9caabbd603a9db2c5297c34acdc23633f03a52a5ac71858c",
+  "analyze_batch.py": "1583ec9d5ac1aebf8459d64aac1de39cced188a4e6294c84086d1ce5ec64d35d",
+  "check_native_read.py": "a4e26c8105cbcdc77c4b68e7a05385fed9719e8f93c7e73504ba0f4a3267dd3b"
+}
