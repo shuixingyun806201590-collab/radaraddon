@@ -24,7 +24,8 @@ import org.joml.Quaterniond;
 public class CraftFlightProbe {
  static final Path OUT=Path.of(System.getProperty("transition.out"));
  static final boolean HIGH="true".equalsIgnoreCase(System.getenv("F15_HIGH_SPEED"));
- static final int STOP=HIGH?4400:2160, END=STOP+40;
+ static final boolean NEUTRAL="true".equalsIgnoreCase(System.getenv("F15_NEUTRAL_DIAG"));
+ static final int STOP=NEUTRAL?1400:HIGH?4400:2160, END=STOP+40;
  static volatile long serverStart,lastServerNs;
  static long lastFrame;static int frameCount;
  static final long[] frameNs=new long[60000],serverNs=new long[60000];
@@ -78,6 +79,7 @@ public class CraftFlightProbe {
     if(flight==160){if(speed<5)throw new IllegalStateException("No powered flight");photo=2;}
     if(flight==540||flight==940||flight==1340||flight==1740||flight==2140)photo=10+flight/400;
     if(!HIGH&&flight==960){CraftSessions.speed(p,180);log("SPEED 180");}
+    if(NEUTRAL&&flight==1000){CraftSessions.enable(p,true,350);CraftSessions.speed(p,350);log("NEUTRAL surfaces/vector, native throttle speed350 remains");}
     if(HIGH&&(flight==800||flight==1600||flight==2400||flight==3200)){
      double request=flight==800?350:flight==1600?450:flight==2400?550:600;
      CraftSessions.speed(p,request);log("SPEED "+request);
@@ -85,7 +87,7 @@ public class CraftFlightProbe {
     if(HIGH&&flight%400==395)photo=20+flight/400;
     if(flight==STOP){photo=99;CraftSessions.stop(p);log("OFF "+CraftSessions.status(p));}
     if(flight==END){if(VsPhysics.worldPos(ship).f_82480_<300)throw new IllegalStateException("Flight hit terrain");
-     if(HIGH&&(above400<400||above500<400))throw new IllegalStateException("INCOMPLETE high-speed sample counts: "+above400+","+above500);
+     if(HIGH&&!NEUTRAL&&(above400<400||above500<400))throw new IllegalStateException("INCOMPLETE high-speed sample counts: "+above400+","+above500);
      done=true;log("END above400="+above400+" above500="+above500);}
    }
    if(age>END+800)throw new IllegalStateException("Startup timeout "+lastError);

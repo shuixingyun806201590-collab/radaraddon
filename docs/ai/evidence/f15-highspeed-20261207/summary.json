@@ -1,0 +1,41 @@
+{
+  "base": {
+    "maxSpeed": 346.4327988703854,
+    "maxOmega": 8.4186,
+    "turnEnd": [
+      1595.0,
+      338.16421155377344,
+      71.989,
+      5.4493
+    ],
+    "sampleFrames900_2300": 5198,
+    "maxFrameMs": 212.093,
+    "over50ms": 69,
+    "p99FrameMs": 57.5721,
+    "runtime": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261207-113015-base-eec3a",
+    "verdict": "FAILED",
+    "jfr": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261207-113015-base-eec3a\\craft-control.jfr"
+  },
+  "r6": {
+    "maxSpeed": 357.2413067245596,
+    "maxOmega": 9.2358,
+    "turnEnd": [
+      1595.0,
+      331.45670326361966,
+      10.412,
+      4.675
+    ],
+    "sampleFrames900_2300": 6951,
+    "maxFrameMs": 74.1175,
+    "over50ms": 1,
+    "p99FrameMs": 20.55,
+    "runtime": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261207-113826-candidate-21d18",
+    "verdict": "FAILED",
+    "jfr": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261207-113826-candidate-21d18\\craft-control.jfr"
+  },
+  "caveats": [
+    "Neither reached 400 m/s; no qualified >400 performance acceptance.",
+    "R6 early flight overlapped a diagnostic JSON export, deleted afterward; do not claim FPS A/B gains.",
+    "Screenshot frames and ground impact are not excluded from raw frame summary; do not use it as gameplay low FPS."
+  ]
+}
