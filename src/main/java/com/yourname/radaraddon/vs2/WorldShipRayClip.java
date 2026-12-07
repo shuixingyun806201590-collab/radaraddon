@@ -142,7 +142,8 @@ public final class WorldShipRayClip {
 
     /**
      * 只测船（LANCE 远射，TK-015 规则 2）：沿 from→to 测所有已加载的船（跳过 skipShipId），不看世界地形、不加载区块。
-     * 船已加载即其船坞数据已加载，与中间的世界区块是否加载无关。未命中返回 null。
+     * 船对象已加载不代表船坞方块已驻留；只读已经完成的船坞区块。
+     * 中间世界区块不影响坐标变换，但缺少船坞体素时不能把包围盒当作命中。未命中返回 null。
      */
     @Nullable
     public static WorldShipRayHit clipShips(Level level, Vec3 from, Vec3 to, long skipShipId) {

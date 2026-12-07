@@ -121,10 +121,13 @@ public final class CraftSessions {
             try {
                 String failure=null;
                 if(!riding(p,s))failure="已离座、切换世界或其他控制器接管。";
-                else if(now-s.lastInput>2000000000L)failure="客户端输入已失联。";
-                else if(now-Math.max(s.born,s.lastOutput)>3000000000L)failure="原飞机飞控没有持续输出，请检查 Lua 电路运行状态。";
+                else if(s.inputDeadline.expired(now,s.lastInput,2000000000L))failure="客户端输入已失联。";
+                else if(s.outputDeadline.expired(now,Math.max(s.born,s.lastOutput),3000000000L))failure="原飞机飞控没有持续输出，请检查 Lua 电路运行状态。";
                 else if(CraftController.component(s.bus)!=s.component)failure="飞机飞控已重编译或替换。";
-                if(failure!=null){if(p!=null){stop(p);p.sendSystemMessage(Component.literal(failure+" 已解除控制学辅助。"));}else{ACTIVE.remove(s.player);release(s);}continue;}
+                if(failure!=null){
+                    RadarAddonMod.LOGGER.info("[CraftFly] release ship={} reason={} inputAgeMs={} outputAgeMs={}",
+                            s.shipId,failure,(now-s.lastInput)/1e6,(now-Math.max(s.born,s.lastOutput))/1e6);
+                    if(p!=null){stop(p);p.sendSystemMessage(Component.literal(failure+" 已解除控制学辅助。"));}else{ACTIVE.remove(s.player);release(s);}continue;}
                 VsPhysics.craftAeroLease(s.shipId,true);
                 Vec3 look=Vec3.directionFromRotation((float)s.aimPitch,(float)s.aimYaw);
                 int k=now-s.lastInput>400000000L?0:s.keys;

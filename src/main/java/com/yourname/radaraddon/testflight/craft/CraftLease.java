@@ -11,6 +11,8 @@ final class CraftLease {
     final Object ship, component;
     final BlockEntity bus;
     final long born=System.nanoTime();
+    final CraftActivityDeadline inputDeadline = new CraftActivityDeadline(born);
+    final CraftActivityDeadline outputDeadline = new CraftActivityDeadline(born);
     volatile CraftFrame frame;
     volatile long lastOutput;
     boolean manual, autoThrottle;

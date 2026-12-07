@@ -26,6 +26,15 @@ import software.bernie.geckolib.renderer.GeoBlockRenderer;
  */
 public class LandingGearRenderer extends GeoBlockRenderer<LandingGearBlockEntity> {
 
+	private final GearVertexWriter vertices = new GearVertexWriter();
+
+	@Override
+	public void createVerticesOfQuad(software.bernie.geckolib.cache.object.GeoQuad quad,
+			org.joml.Matrix4f pose, org.joml.Vector3f normal, VertexConsumer buffer,
+			int light, int overlay, float red, float green, float blue, float alpha) {
+		vertices.write(quad, pose, normal, buffer, light, overlay, red, green, blue, alpha);
+	}
+
 	public LandingGearRenderer(BlockEntityRendererProvider.Context ctx) {
 		super(new LandingGearGeoModel());
 	}
