@@ -59,7 +59,7 @@ public final class CraftSessions {
     public static void inputAim(ServerPlayer p,CraftInputPacket packet){
         if(!Float.isFinite(packet.aimYaw())||!Float.isFinite(packet.aimPitch())||Math.abs(packet.aimYaw())>180.01||Math.abs(packet.aimPitch())>89.01)return;
         CraftLease s=p==null?null:ACTIVE.get(p.getUUID());
-        if(s==null||s.token!=packet.token()||!riding(p,s))return;
+        if(s==null||s.token!=packet.token()||(packet.keys()&~255)!=0||packet.wheel() < -8||packet.wheel()>8||!riding(p,s))return;
         // Absolute world target: latest packet remains valid even when the seat turns or packets arrive in a batch.
         s.aimYaw=packet.aimYaw();s.aimPitch=packet.aimPitch();
         input(p,packet.token(),packet.keys(),packet.wheel());
@@ -146,10 +146,10 @@ public final class CraftSessions {
                     // CC wing authority grows with speed. This is speed scheduling, not a claim of measured IAS.
                     double speed=VsPhysics.linearVelocity(s.ship).length();
                     double authority=CraftMix.clamp(6400/Math.max(6400,speed*speed),.04,1);
-                    if((k&12)==0)pitch=s.pitchServo.step(rates.pitch(),bodyOmega.x,1.2,authority,.9);else s.pitchServo.reset();
-                    if((k&48)==0)roll=s.rollServo.step(rates.roll(),bodyOmega.z,1.4,authority,.9);else s.rollServo.reset();
+                    if((k&12)==0)pitch=s.pitchServo.step(rates.pitch(),bodyOmega.x,.12,authority,.9);else s.pitchServo.reset();
+                    if((k&48)==0)roll=s.rollServo.step(rates.roll(),bodyOmega.z,.14,authority,.9);else s.rollServo.reset();
                     // Author yaw actuator has the opposite sign to positive body-Y rotation.
-                    yaw=-s.yawServo.step(rates.yaw(),bodyOmega.y,1.2,authority,.5);
+                    yaw=-s.yawServo.step(rates.yaw(),bodyOmega.y,.65,authority,.5);
                 }
                 // Manual smoothing remains. Mouse damping must be able to brake immediately, without a slew delay.
                 if(s.manual){pitch=s.frame.pitch()+CraftMix.clamp(pitch-s.frame.pitch(),-.15,.15);

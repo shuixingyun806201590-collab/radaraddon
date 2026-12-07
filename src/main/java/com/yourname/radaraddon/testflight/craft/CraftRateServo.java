@@ -6,7 +6,7 @@ public final class CraftRateServo {
     public void reset(){integral=0;}
     public double step(double demand,double measured,double gain,double authority,double limit){
         double error=demand-measured;
-        double proposed=CraftMix.clamp(integral+error*.05*.35,-.2,.2);
+        double proposed=CraftMix.clamp(integral+error*.05*.035,-.06,.06);
         double output=(error*gain+proposed)*authority;
         if(Math.abs(output)<limit || Math.signum(error)!=Math.signum(output))integral=proposed;
         return CraftMix.clamp((error*gain+integral)*authority,-limit,limit);

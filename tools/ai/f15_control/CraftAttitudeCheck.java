@@ -17,7 +17,7 @@ public class CraftAttitudeCheck {
    double scale=1/Math.max(1,plant);
    for(int n=0;n<2400;n++){
     var target=CraftAttitude.rates(0,0,1,Math.sin(roll),Math.cos(roll),0);
-    double u=servo.step(target.roll(),rate,1.4,scale,.9);
+    double u=servo.step(target.roll(),rate,.14,scale,.9);
     rate+=(plant*u-.35*rate+.015)*.05;roll+=rate*.05;
     ok(Double.isFinite(roll)&&Math.abs(roll)<1);
    }

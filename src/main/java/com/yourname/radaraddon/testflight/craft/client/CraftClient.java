@@ -13,7 +13,7 @@ public final class CraftClient {
     private static double wheel;
     private static final CraftAim aim=new CraftAim();
     private static boolean aimReady;
-    private static boolean ownsView(){
+    public static boolean ownsView(){
         var mc=Minecraft.getInstance();
         return state!=null&&state.mode()==1&&mc.level==level&&mc.player!=null&&mc.player.getVehicle()!=null
             &&!com.yourname.radaraddon.client.CameraOwnership.observerBlocked()

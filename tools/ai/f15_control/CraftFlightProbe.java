@@ -60,14 +60,14 @@ public class CraftFlightProbe {
     if(error==null){started=true;log("MOUSE initial enabled");}else{lastError=error;log("WAIT "+error);VsPhysics.setStatic(ship,true);}
    }
    if(started){
-    flight++;if(flight<1100 && !CraftSessions.active(p))throw new IllegalStateException("Control lease unexpectedly ended");Vec3 v=VsPhysics.linearVelocity(ship);speed=Math.sqrt(v.f_82479_*v.f_82479_+v.f_82480_*v.f_82480_+v.f_82481_*v.f_82481_);
+    flight++;if(flight<2160 && !CraftSessions.active(p))throw new IllegalStateException("Control lease unexpectedly ended");Vec3 v=VsPhysics.linearVelocity(ship);speed=Math.sqrt(v.f_82479_*v.f_82479_+v.f_82480_*v.f_82480_+v.f_82481_*v.f_82481_);
     if(flight%5==0)log("TRACK t="+flight+" mps="+speed+" "+CraftSessions.diagnostic(p));
     if(flight==160){if(speed<5)throw new IllegalStateException("No powered flight");photo=2;}
-    if(flight==550){CraftSessions.speed(p,180);log("SPEED 180");}
-    if(flight==1100){photo=4;CraftSessions.stop(p);log("OFF "+CraftSessions.status(p));}
-    if(flight==1140){if(VsPhysics.worldPos(ship).f_82480_<300)throw new IllegalStateException("Flight hit terrain");done=true;log("END");}
+    if(flight==960){CraftSessions.speed(p,180);log("SPEED 180");}
+    if(flight==2160){photo=4;CraftSessions.stop(p);log("OFF "+CraftSessions.status(p));}
+    if(flight==2200){if(VsPhysics.worldPos(ship).f_82480_<300)throw new IllegalStateException("Flight hit terrain");done=true;log("END");}
    }
-   if(age>2000)throw new IllegalStateException("Startup timeout "+lastError);
+   if(age>3000)throw new IllegalStateException("Startup timeout "+lastError);
   }catch(Throwable ex){ex.printStackTrace();log("ERROR "+ex);error=true;done=true;}
  }
  static int lastSegment=-1;
@@ -78,7 +78,7 @@ public class CraftFlightProbe {
    mc.f_91066_.m_92157_(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
    if(flight==0){mc.f_91074_.m_146926_(0);mc.f_91074_.m_146922_(0);}
    // Only the same world target consumed by real mouse input is changed; no ship state/forces are written.
-   int segment=flight<160?0:flight<360?1:flight<550?2:flight<750?3:flight<950?4:5;
+   int segment=flight<160?0:flight<560?1:flight<960?2:flight<1360?3:flight<1760?4:5;
    if(started&&segment!=lastSegment){
     var field=CraftClient.class.getDeclaredField("aim");field.setAccessible(true);
     CraftAim target=(CraftAim)field.get(null);
