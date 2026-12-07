@@ -16,11 +16,16 @@ def main():
     for path in (core.ACM / 'maneuver').glob('*.java'):
         sources['maneuver/' + path.stem] = path.read_text(encoding='utf-8')
     sources['AcmHighSpeedHarness'] = (ROOT / 'tools/ai/acm/AcmHighSpeedHarness.java').read_text(encoding='utf-8')
+    if '--tac' in sys.argv:
+        for name in ('TacV', 'TacMode', 'TacPicture', 'TacMemory', 'TacCommand', 'TacPlanner'):
+            sources['../tac/' + name] = (core.ACM.parent / 'tac' / (name + '.java')).read_text(encoding='utf-8')
+        sources['../../compat/taov/TaovFlightEnvelope'] = (core.ACM.parent.parent / 'compat/taov/TaovFlightEnvelope.java').read_text(encoding='utf-8')
+        sources['TacHighSpeedHarness'] = (ROOT / 'tools/ai/acm/TacHighSpeedHarness.java').read_text(encoding='utf-8')
     with tempfile.TemporaryDirectory(prefix='acm-highspeed-') as tmp:
         if not core.build(Path(tmp), sources):
             return 1
         result = subprocess.run([core.tool('java'), '-Xmx256m', '-cp', str(Path(tmp) / 'out'),
-                                 'com.yourname.radaraddon.ai.acm.AcmHighSpeedHarness'] +
+                                 'com.yourname.radaraddon.ai.acm.' + ('TacHighSpeedHarness' if '--tac' in sys.argv else 'AcmHighSpeedHarness')] +
                                 (['legacy'] if '--legacy' in sys.argv else []), check=False)
         return result.returncode
 

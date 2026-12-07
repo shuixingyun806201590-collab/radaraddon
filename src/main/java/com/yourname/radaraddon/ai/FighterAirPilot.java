@@ -4156,7 +4156,13 @@ public final class FighterAirPilot {
         int move = FighterManeuver.PURE;
         int sign = 1;
         double maxSpeed = runtime == null ? 48 : runtime.compiled.spec.airframe.maxSpeedMps;
-        double speed = Math.min(maxSpeed, proposal.speedMps <= 0 ? 48 : proposal.speedMps);
+        boolean fastFighter = runtime != null && runtime.compiled.spec.airframe.fighter() && maxSpeed > 120;
+        double cruiseSpeed = runtime == null ? 48 : runtime.compiled.spec.airframe.cruiseSpeedMps();
+        double speed = Math.min(maxSpeed, proposal.speedMps <= 0 ? cruiseSpeed : proposal.speedMps);
+        if (fastFighter && !ground && target != null && own.distanceToSqr(target) > 1500.0 * 1500.0
+                && (proposal.kind == DsActionKind.FLIGHT_MANEUVER || proposal.kind == DsActionKind.GRAPH_ENGAGE)) {
+            speed = Math.min(maxSpeed, FighterCombatEnvelope.MAX);
+        }
         if (proposal.kind == DsActionKind.GRAPH_TURN) {
             double rad = Math.toRadians(proposal.maneuverArg);
             double nx = nose.x;
@@ -4185,13 +4191,20 @@ public final class FighterAirPilot {
             move = FighterManeuver.NOTCH;
         } else if (proposal.kind == DsActionKind.GRAPH_WAIT) {
             move = FighterManeuver.BEAM;
-            speed = Math.min(speed, 32);
+            speed = Math.min(speed, fastFighter ? FighterCombatEnvelope.TURN : 32);
         }
         Vec3 dir = FighterManeuver.aim(sl, own, nose, aim, Vec3.ZERO, move, sign, floor, 0);
         if (dir == null || !Double.isFinite(dir.x) || !Double.isFinite(dir.y) || !Double.isFinite(dir.z)) return false;
         double horizontal = Math.hypot(dir.x, dir.z);
         double pitchLimit = Math.tan(Math.toRadians(Math.min(85, runtime == null ? 65 : runtime.compiled.spec.airframe.maxPitchDeg))) * horizontal;
         double dy = Math.max(-pitchLimit, Math.min(pitchLimit, dir.y));
+        if (fastFighter) {
+            Vec3 velocity = VsPhysics.linearVelocity(ship);
+            AcmCommand shaped = legacyFlightEnvelope.command(sl.getGameTime(),
+                    new AcmVec(nose.x, nose.y, nose.z), new AcmVec(dir.x, dy, dir.z), velocity.length(), speed);
+            return TaovAirFlightBridge.tickTakeover(sl, ship, shaped.dx, shaped.dy, shaped.dz,
+                    Math.min(maxSpeed, AcmUnits.toTaovSpeed(shaped.speed)));
+        }
         return TaovAirFlightBridge.tickTakeover(sl, ship, dir.x, dy, dir.z, speed);
     }
 

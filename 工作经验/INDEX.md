@@ -3,6 +3,7 @@
 [模板](../docs/ai/templates/lesson.md)·[技术卡](tech/INDEX.md)
 
 ## 定位
+- `AI很慢 48/58m/s ACM TAC V2 追不上玩家`→[战斗机速度指令链](lessons/ai-fighter-speed-pipeline.md)
 - `TAOV假驾驶员 多AI FPS 客户端遍历 seenBy`→[假驾驶员客户端工作裁剪](lessons/ai-fake-player-client-work.md)
 - `召唤AI 天气channel空指针 FakePlayer`→[假玩家发包保护](lessons/weather-fake-player-channel.md)
 - `AESA漏点 干扰框冻结 TWS窄窗 ESM续龄 PPI点不中 型号/量程/候选扩展`→[机载观测](lessons/airborne-observation-hud.md)

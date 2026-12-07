@@ -3,6 +3,11 @@ package com.yourname.radaraddon.ai.tac;
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.ai.AiFarKeep;
 import com.yourname.radaraddon.ai.AiNoseGun;
+import com.yourname.radaraddon.ai.acm.AcmCommand;
+import com.yourname.radaraddon.ai.acm.AcmUnits;
+import com.yourname.radaraddon.ai.acm.maneuver.AcmVec;
+import com.yourname.radaraddon.ai.acm.maneuver.FighterCombatEnvelope;
+import com.yourname.radaraddon.ai.acm.maneuver.FighterLegacyEnvelope;
 import com.yourname.radaraddon.compat.taov.TaovAirFlightBridge;
 import com.yourname.radaraddon.compat.taov.TaovPilotAuthority;
 import com.yourname.radaraddon.compat.taov.TaovPilotLease;
@@ -18,7 +23,7 @@ import java.util.List;
  * One aircraft flown by the tactical AI (TAC-1): sense, {@link TacPlanner#plan}, steer through TaovAirFlightBridge as
  * {@link TaovPilotOwner#PROGRAM}, fire the virtual weapons ({@link TacWeapons}). Virtual magazine FAR_ROUNDS radar + CLOSE_ROUNDS heat
  * missiles, refilled after REFILL_IDLE s without a target (the old AI's virtual stock came back on its RTB refresh); gun unlimited.
- * Cruise speed = the hull's own idealSpeed before the first takeover (lease snapshot), 48 when unknown. Top-level class.
+	 * Legacy fighter blueprints use the shared high-speed cruise; existing high-speed cruise values are retained. Top-level class.
  */
 public final class TacPilot {
 	static final int FAR_ROUNDS = 4, CLOSE_ROUNDS = 4, LOG_KEEP = 24;
@@ -32,6 +37,7 @@ public final class TacPilot {
 
 	final long shipId;
 	final TacMemory memory = new TacMemory();
+	final FighterLegacyEnvelope flightEnvelope = new FighterLegacyEnvelope();
 	final AiNoseGun gun = new AiNoseGun();
 	final ArrayDeque<String> log = new ArrayDeque<>();
 	int far = FAR_ROUNDS, close = CLOSE_ROUNDS;
@@ -57,7 +63,7 @@ public final class TacPilot {
 		if (!TacSense.own(l, ship, p)) return;
 		// The old brain kept the hull's flight ticket (AiFarKeep.touch every 20 ticks) and now stands down: keep it here.
 		if (ticks % 5 == 1) AiFarKeep.touch(l, ship, shipId, TacSense.brainPos(ship)); // physics terrain ahead (AiFarKeep.terrain)
-		if (!Double.isFinite(cruise)) cruise = nativeCruise(l, ship);
+		if (!Double.isFinite(cruise)) cruise = FighterCombatEnvelope.tacticalCruise(nativeCruise(l, ship));
 		p.cruise = cruise;
 		targetId = support != null ? GaSupport.tacTarget(l, ship, shipId, targetId, p, support)
 				: TacSense.target(l, ship, shipId, targetId, ticks % TacSense.RETARGET == 0, p);
@@ -85,7 +91,10 @@ public final class TacPilot {
 		TacCommand c = TacPlanner.plan(p, memory);
         p.close = close;
 		if (c.mode != was) note(l, c.mode.label + "：" + c.why);
-		steering = TaovAirFlightBridge.tickTakeover(l, ship, TaovPilotOwner.PROGRAM, c.dir.x, c.dir.y, c.dir.z, c.speed);
+		AcmCommand flight = flightEnvelope.command(l.getGameTime(), new AcmVec(p.nose.x, p.nose.y, p.nose.z),
+				new AcmVec(c.dir.x, c.dir.y, c.dir.z), p.vel.len(), c.speed);
+		steering = TaovAirFlightBridge.tickTakeover(l, ship, TaovPilotOwner.PROGRAM,
+				flight.dx, flight.dy, flight.dz, AcmUnits.toTaovSpeed(flight.speed));
 		Vec3 own = new Vec3(p.pos.x, p.pos.y, p.pos.z), nose = new Vec3(p.nose.x, p.nose.y, p.nose.z);
         // One line per aircraft per two seconds, including target loss; "R6 开火" may only mean gunfire.
         if (ticks % 40 == 0 && RadarAddonMod.LOGGER.isDebugEnabled()) {

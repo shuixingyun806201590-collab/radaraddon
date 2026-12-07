@@ -166,7 +166,8 @@ public final class DsLegacyMigration {
 	}
 
 	private static DsBrainSpec fighter(boolean far, boolean close, boolean gun, boolean tail, boolean chaff, boolean nose) {
-		DsAirframeProfile wing = new DsAirframeProfile(DsAirframeKind.FIXED_WING, 52, 25, "radaraddon:fighter_steer");
+		DsAirframeProfile wing = new DsAirframeProfile(DsAirframeKind.FIXED_WING,
+				com.yourname.radaraddon.ai.acm.maneuver.FighterCombatEnvelope.MAX, 25, "radaraddon:fighter_steer");
 		List<DsModuleInstance> items = new ArrayList<>();
 		List<String> order = new ArrayList<>();
 		String main = far ? "bvr" : close ? "fox2" : "gun_attack";

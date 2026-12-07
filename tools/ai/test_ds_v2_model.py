@@ -14,7 +14,21 @@ public class DsV2Harness {
   static int n;
   static void check(boolean v, String m) { if (!v) throw new AssertionError(m); n++; }
   public static void main(String[] args) throws Exception {
+    DsMigrationReport fighter = DsLegacyMigration.convert(List.of(), List.of("flag:dsBvr"));
+    check(fighter.spec != null && fighter.spec.airframe.fighter(), "BVR migration has fighter controller");
+    check(fighter.spec.airframe.maxSpeedMps == 440 && fighter.spec.airframe.cruiseSpeedMps() == 260,
+          "new fighter migration uses high-speed envelope");
+    DsBrainRuntime fast = new DsBrainRuntime(DsModuleCompiler.compile(fighter.spec).brain);
+    DsActionFrame fastCoast = fast.tick(DsSituationSnapshot.cruise(1), (p,s) -> DsExecutionReceipt.accepted(p));
+    check(fastCoast.granted.stream().anyMatch(p -> p.speedMps == 260), "runtime no longer clips fighter cruise to 48");
+    DsAirframeProfile custom = new DsAirframeProfile(DsAirframeKind.FIXED_WING, 200, 25, "radaraddon:fighter_steer");
+    check(custom.cruiseSpeedMps() == 200 && custom.maxSpeedMps == 200, "explicit 200 m/s airframe limit retained");
+    DsAirframeProfile slow = new DsAirframeProfile(DsAirframeKind.FIXED_WING, 52, 25, "radaraddon:fighter_steer");
+    check(slow.cruiseSpeedMps() == 52 && slow.copy().maxSpeedMps == 52, "saved/custom slow airframe is not silently upgraded");
+    DsAirframeProfile rotor = new DsAirframeProfile(DsAirframeKind.ROTORCRAFT, 32, 20, "radaraddon:rotor_steer");
+    check(!rotor.fighter() && rotor.cruiseSpeedMps() == 32, "helicopter does not inherit fighter profile");
     DsBrainSpec bomber = DsBrainSpec.bomber();
+    check(!bomber.airframe.fighter() && bomber.airframe.cruiseSpeedMps() == 48, "bomber cruise retained");
     double speed = bomber.airframe.maxSpeedMps;
     DsWorkbenchModel desk = new DsWorkbenchModel(bomber);
     DsCompileResult cold = DsModuleCompiler.compile(desk.spec());
@@ -142,6 +156,7 @@ def main():
     java = work / "DsV2Harness.java"
     java.write_text(HARNESS, encoding="utf-8")
     files = list(SRC.glob("*.java")) + list((SRC / "blocks").glob("*.java"))
+    files.append(SRC.parents[1] / 'ai/acm/maneuver/FighterCombatEnvelope.java')
     subprocess.run([str(JAVA / "javac.exe"), "-encoding", "UTF-8", "-d", str(work), str(java), *map(str, files)], check=True)
     subprocess.run([str(JAVA / "java.exe"), "-cp", str(work), "DsV2Harness"], check=True)
 

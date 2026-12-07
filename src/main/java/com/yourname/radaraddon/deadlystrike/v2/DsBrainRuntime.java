@@ -256,7 +256,7 @@ public final class DsBrainRuntime {
 	}
 
 	private double speedOf(boolean locomotion) {
-		return locomotion ? Math.min(compiled.spec.airframe.maxSpeedMps, 48) : 0;
+		return locomotion ? compiled.spec.airframe.cruiseSpeedMps() : 0;
 	}
 
 	private static String airId(DsSituationSnapshot snap) {

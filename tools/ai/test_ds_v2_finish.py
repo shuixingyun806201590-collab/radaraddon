@@ -214,6 +214,7 @@ def main():
     java = work / "DsFinishHarness.java"
     java.write_text(HARNESS, encoding="utf-8")
     files = list(SRC.glob("*.java")) + list((SRC / "blocks").glob("*.java"))
+    files.append(SRC.parents[1] / 'ai/acm/maneuver/FighterCombatEnvelope.java')
     subprocess.run([str(JAVA / "javac.exe"), "-encoding", "UTF-8", "-d", str(work), str(java), *map(str, files)], check=True)
     subprocess.run([str(JAVA / "java.exe"), "-cp", str(work), "DsFinishHarness",
                     str(ROOT / "src" / "main" / "resources" / "data" / "radaraddon" / "ai_schematics")], check=True)

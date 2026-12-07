@@ -61,7 +61,7 @@ def random_case(rng, i):
     t = rng.uniform(0, 300)
     pos = [rng.uniform(-2000, 2000), rng.uniform(20, 900), rng.uniform(-2000, 2000)]
     nose = unitv([rng.uniform(-1, 1), rng.uniform(-0.5, 0.5), rng.uniform(-1, 1)])
-    spd = rng.choice([rng.uniform(0, 30), rng.uniform(30, 90)])
+    spd = rng.choice([rng.uniform(0, 30), rng.uniform(30, 90), rng.uniform(200, 440)])
     vel = [nose[k] * spd + rng.uniform(-5, 5) for k in range(3)]
     agl = rng.choice([rng.uniform(5, 80), rng.uniform(80, 800)])
     ahead = agl - rng.choice([0, rng.uniform(0, 200)])
@@ -74,14 +74,14 @@ def random_case(rng, i):
         d = unitv([rng.uniform(-1, 1), rng.uniform(-0.3, 0.3), rng.uniform(-1, 1)])
     tpos = [pos[k] + d[k] * rng_band * rng.uniform(0.8, 1.2) for k in range(3)]
     tdir = unitv([pos[k] - tpos[k] for k in range(3)]) if rng.random() < 0.3 else unitv([rng.uniform(-1, 1), rng.uniform(-0.2, 0.2), rng.uniform(-1, 1)])
-    tspd = rng.uniform(0, 80)
+    tspd = rng.choice([rng.uniform(0, 80), rng.uniform(200, 400), 1000])
     tvel = [tdir[k] * tspd for k in range(3)]
     has_m = rng.random() < 0.25
     mdir = unitv([rng.uniform(-1, 1), rng.uniform(-0.3, 0.3), rng.uniform(-1, 1)])
     mdist = rng.uniform(100, 2000)
     mpos = [pos[k] + mdir[k] * mdist for k in range(3)]
     mvel = [-mdir[k] * rng.uniform(150, 350) for k in range(3)]
-    pic = [t] + pos + vel + nose + [agl, ahead, rng.choice([1.0, 0.05, 1.2, 2.0]), rng.choice([1.0, 2.4]), 8.0, rng.choice([48.0, 52.0, 72.0, 0.0]),
+    pic = [t] + pos + vel + nose + [agl, ahead, rng.choice([1.0, 0.05, 1.2, 2.0]), rng.choice([1.0, 2.4]), 8.0, rng.choice([48.0, 52.0, 72.0, 0.0, 260.0, 360.0]),
                                      1 if has_t else 0] + tpos + tvel + [1 if rng.random() < 0.8 else 0, 1 if has_m else 0] + mpos + mvel + [
         rng.choice([0, 4]), rng.choice([0, 4]), 1 if rng.random() < 0.9 else 0, rng.choice([2.0, 30.0, 60.0])]
     has_n = rng.random() < 0.3
@@ -103,6 +103,12 @@ BASE = dict(t=100, px=0, py=500, pz=0, vx=0, vy=0, vz=48, nx=0, ny=0, nz=1, agl=
 BMEM = dict(mode=0, modeSince=-1e9, lastFar=-1e9, lastClose=-1e9, lastFlare=-1e9, crankUntil=-1e9, crankSide=1, extendUntil=-1e9, extendTo=0,
             anchorSet=1, ax=0, ay=500, az=0, lastTarget=-1e9)
 TARGETED = [
+    ("high-speed intercept 400 m/s target", dict(cruise=260, vz=300, tz=6000, tvz=400), {},
+     lambda c: c["mode"] == "INTERCEPT" and c["speed"] == 440),
+    ("1000 m/s target does not raise fighter maximum", dict(cruise=260, vz=300, tz=6000, tvz=1000), {},
+     lambda c: c["mode"] == "INTERCEPT" and c["speed"] == 440),
+    ("high-speed patrol", dict(cruise=260, vz=260, hasTarget=0), {},
+     lambda c: c["mode"] == "PATROL" and c["speed"] == 260),
     ("ground ahead", dict(agl=200, aglAhead=40, vy=-30), {}, lambda c: c["mode"] == "FLOOR" and c["dir"][1] > 0.39),
     ("hard floor", dict(agl=20, aglAhead=20), {}, lambda c: c["mode"] == "FLOOR"),
     ("missile 3 s out", dict(hasThreat=1, mx=600, my=500, mz=0, mvx=-200), {}, lambda c: c["mode"] == "DEFEND_MISSILE" and c["flare"]
@@ -260,6 +266,7 @@ def run():
         srcs = [str(p) for p in (SRC / "ai/tac").glob("Tac*.java") if p.name in ("TacV.java", "TacMode.java", "TacPicture.java", "TacMemory.java",
                                                                             "TacCommand.java", "TacPlanner.java")]
         srcs.append(str(SRC / "compat/taov/TaovFlightEnvelope.java"))
+        srcs.append(str(SRC / "ai/acm/maneuver/FighterCombatEnvelope.java"))
         h = tmp / "TacHarness.java"
         h.write_text(JAVA_HARNESS, encoding="utf-8")
         out = tmp / "out"
@@ -286,12 +293,14 @@ def run():
         flags = sum(1 for c in java if c["fireFar"]), sum(1 for c in java if c["fireClose"]), sum(1 for c in java if c["fireGun"]), sum(1 for c in java if c["flare"])
         check(all(f > 5 for f in flags), f"weapons decided in the random set: radar {flags[0]}, heat {flags[1]}, gun {flags[2]}, flares {flags[3]}")
         finite = all(all(math.isfinite(x) for x in c["dir"]) and abs(math.sqrt(sum(x * x for x in c["dir"])) - 1) < 1e-9 and math.isfinite(c["speed"]) for c in java)
-        speeds = all(max(25, 0.55 * (cases[i][0][15] if cases[i][0][15] > 1 else 48)) - 1e-9 <= c["speed"] <= (cases[i][0][15] if cases[i][0][15] > 1 else 48) + 25 + 1e-9
+        speeds = all(max(25, 0.55 * (cases[i][0][15] if cases[i][0][15] > 1 else 48)) - 1e-9 <= c["speed"] <= (440 if cases[i][0][15] > 120 else (cases[i][0][15] if cases[i][0][15] > 1 else 48) + 25) + 1e-9
                      for i, c in enumerate(java))
-        check(finite and speeds, "always a finite unit direction and a speed inside [max(25, cruise x 0.55), cruise + 25]")
+        check(finite and speeds, "finite unit direction and speed within the selected low/high-speed profile")
         base = len(cases) - len(TARGETED)
         for k, (name, _, _, want) in enumerate(TARGETED):
             check(bool(want(java[base + k])), f"targeted: {name} ({java[base + k]['mode']})")
+        if '--planner-only' in sys.argv:
+            return  # The unchanged old-speed simulator has already passed; no need to repeat it for bound assertions.
         # closed loop
         sim_file = tmp / "sim.js"
         sim_file.write_text(taov + "\n" + plan + "\n" + sim + "\n" + SIM_DRIVER, encoding="utf-8")

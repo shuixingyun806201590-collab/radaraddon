@@ -19,6 +19,19 @@ public final class FighterCombatEnvelope {
         return Math.toDegrees(Math.sqrt(MAX_G * MAX_G - 1.0) * GRAVITY / CORNER) / 20.0;
     }
 
+    /** Planning limit, rad/s, matching the default energy model's lift/g curve. */
+    public static double turnRateRadians(double speed) {
+        double peak = cornerTurnDegPerTick();
+        double deg = speed > CORNER ? peak * CORNER / speed
+                : 0.15 + (peak - 0.15) * Math.max(0.0, (speed - STALL) / (CORNER - STALL));
+        return Math.toRadians(deg) * 20.0;
+    }
+
+    /** TAC is an explicit fighter controller; old blueprint cruise values select its new default. */
+    public static double tacticalCruise(double nativeCruise) {
+        return Double.isFinite(nativeCruise) && nativeCruise > 120.0 ? Math.min(MAX, nativeCruise) : CRUISE;
+    }
+
     /** Add closure only within the fighter's own envelope; a 1000 m/s target can escape. */
     public static double interceptSpeed(double trackedSpeedMps) {
         if (!Double.isFinite(trackedSpeedMps) || trackedSpeedMps < 0) return FAST;

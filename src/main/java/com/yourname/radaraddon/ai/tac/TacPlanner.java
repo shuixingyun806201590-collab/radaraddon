@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.ai.tac;
 
 import com.yourname.radaraddon.compat.taov.TaovFlightEnvelope;
+import com.yourname.radaraddon.ai.acm.maneuver.FighterCombatEnvelope;
 
 /**
  * The new tactical fighter AI (user 10-25 "先写死一套新的战术ai 且加3D机动台演示"; TAC-1). One pure decision per tick from a
@@ -60,9 +61,13 @@ public final class TacPlanner {
 		return p.cruise > 1 ? p.cruise : 48;
 	}
 
+	static double maximum(TacPicture p) {
+		return cruise(p) > 120 ? FighterCombatEnvelope.MAX : cruise(p) + SPEED_MAX_ADD;
+	}
+
 	static TacCommand decide(TacPicture p, TacMemory m) {
 		if (m.anchor == null) m.anchor = p.pos;
-		double cruise = cruise(p), vmax = cruise + SPEED_MAX_ADD, speedNow = p.vel.len();
+		double cruise = cruise(p), vmax = maximum(p), speedNow = p.vel.len();
 		TacV nose = p.nose.unit().len() < 0.5 ? new TacV(0, 0, 1) : p.nose.unit();
 		boolean flare = false;
 		double tti = Double.POSITIVE_INFINITY;
@@ -111,12 +116,14 @@ public final class TacPlanner {
 		}
 		// 3 no target
 		if (!p.hasTarget) {
+			double patrolRadius = cruise > 120 ? Math.max(PATROL_RADIUS,
+					1.25 * cruise / FighterCombatEnvelope.turnRateRadians(cruise)) : PATROL_RADIUS;
 			TacV to = m.anchor.sub(p.pos).flat();
 			double d = to.len();
 			TacV in = to.unit(), dirH;
 			if (d < 1) dirH = nose.flat().unit();
-			else if (d > PATROL_RADIUS * 1.5) dirH = in;
-			else dirH = in.yaw(90 * DEG).add(in.scale((d - PATROL_RADIUS) / PATROL_RADIUS)).unit();
+			else if (d > patrolRadius * 1.5) dirH = in;
+			else dirH = in.yaw(90 * DEG).add(in.scale((d - patrolRadius) / patrolRadius)).unit();
 			if (dirH.len() < 0.5) dirH = new TacV(0, 0, 1);
 			double y = p.agl < PATROL_AGL_LO ? 0.25 : p.agl > PATROL_AGL_HI ? -0.15 : 0;
 			TacCommand c = new TacCommand(TacMode.PATROL, dirH.add(new TacV(0, y, 0)).unit(), cruise, "无目标，盘旋");
@@ -130,6 +137,7 @@ public final class TacPlanner {
 		double vz = Math.max(0, p.vel.dot(nose));
 		double[] caps = TaovFlightEnvelope.caps(p.maxPitch, p.maxYaw, p.maxTwist, cruise, vz);
 		double rate = Math.max(caps[1], caps[2]);
+		if (cruise > 120) rate = Math.min(rate, FighterCombatEnvelope.turnRateRadians(speedNow));
 		double radius = rate > 1e-6 && Double.isFinite(rate) ? Math.max(speedNow, 30) / rate : 1e9;
 		TacV gunAim = gunLead(p.pos, p.tpos, p.tvel);
 		// weapons from the current nose
@@ -246,7 +254,7 @@ public final class TacPlanner {
 		double cruise = cruise(p), s = Double.isFinite(c.speed) ? c.speed : cruise;
 		double vz = p.vel.dot(nose);
 		if (nose.angle(d) > TURN_ANGLE && vz > 20) s = Math.min(s, vz / TaovFlightEnvelope.WM_KNEE);
-		c.speed = clamp(s, Math.max(25, cruise * SPEED_MIN_K), cruise + SPEED_MAX_ADD);
+		c.speed = clamp(s, Math.max(25, cruise * SPEED_MIN_K), maximum(p));
 		return c;
 	}
 

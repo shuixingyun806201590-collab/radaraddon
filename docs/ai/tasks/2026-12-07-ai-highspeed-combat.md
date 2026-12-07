@@ -64,3 +64,15 @@ python tools/ai/ai_perf_live/run_probe.py --run --mode highspeed-native --native
 ```
 
 内存不足时可继续 TAC/V2/王牌控制路径与旧高速场景适配。TAC 已确认还有 `nativeCruise` 的旧 48 m/s 与 planner 的 cruise+25 上限；V2 fighter migration 为 52 m/s，runtime.speedOf 另有 48 m/s 上限；尚未修改，不能把当前候选当作这些模式的高速验收版。
+
+## TAC / V2 接通（12-07，后续源码；不在 C0A434A3 候选内）
+
+- Owner 范围扩展到 `ai/tac/TacPilot,TacPlanner`、`deadlystrike/v2/DsAirframeProfile,DsBrainRuntime,DsLegacyMigration` 及对应工具；保留 V2 资产序列化格式和显式机体速度上限。
+- TAC 驾驶器将旧蓝图巡航值转为260 m/s，已有大于120的高速巡航值保留（最多440）；规划器高速档最大440，按速度相关转弯率扩大盘旋/滞后追击半径；实际执行走同一有限加速/转弯能量包线。仍以 PROGRAM 租约接管和释放。
+- V2 新战斗机转换档440 m/s；runtime不再统一限48，战斗机巡航min(机体上限,260)，轰炸机/直升机原档保留。V2远距空战接敌可加速到本机上限与440的较小值，等待指令保留220的机动档。高速V2命令也经实测速度执行包线。
+- **存量 V2 资产明确写52 m/s时仍限52**：这是资产机体上限，不能由战术模块突破；需通过已有工作台修改机体/重新转换生成新档，未自动重写存档。不能说所有存量自定义机体已经自动提速。
+- `test_acm_highspeed.py --tac` 34,982项过：初速200、6km间距，追入1.3km；目标200/300/400同向分别26.9/46.3/162.0s，交叉17.3/24.0/57.3s；1000m/s目标240s成功脱离。仍为理想质点，非原生。
+- `test_tac_planner.py --planner-only` 54项过，含Java/JS在随机高低速输入上的决策一致和新增400/1000m/s案例。首次全测59项过，仅旧speed-bound断言仍把高速上限当cruise+25失败；更新该断言后只跑规划层，不重跑已过的旧低速闭环演示。
+- `test_ds_v2_model.py` 51项过，含实际V2 runtime输出260、新转换档440、显式200/52上限、32直升机/48轰炸机隔离。
+- 本轮集中 compileJava 通过（BUILD SUCCESSFUL，1m7s；日志 build/ai-highspeed-routes-20261207-compile.log），不重新打包；C0A434A3隔离候选继续用于默认AI原生测速。王牌FV-80仍有独立72/92 m/s路径及静态姿态机动，尚未修改，不算完成。
+- 本轮开工内存复查提交余量5326 MiB，原生测试条件仍不满足；没有启动游戏。
