@@ -1,0 +1,2 @@
+D:\CodexBuilds\radar-bench-1129\weather-1203\runs\20261207-130906-candidate-9d499
+Same original F15 schematic and R9 jar as r9/; no physics/visual settings changed.

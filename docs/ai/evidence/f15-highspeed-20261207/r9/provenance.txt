@@ -1,0 +1,3 @@
+D:\CodexBuilds\radar-bench-1129\weather-1203\runs\20261207-130212-candidate-ab18b
+F15 original schematic SHA256 eb41de5c44ec26a0d678a56480bb77b38bbd6236ae8999049273048ce097c681
+Inherited settings planeSha256 refers to terrain harness aircraft, not the F15.

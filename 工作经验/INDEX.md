@@ -46,4 +46,4 @@
 - [DH radius bounds and distinct vanilla ownership](lessons/dh-radius-bound.md)
 - `飞行落地不加载 个人重连恢复 CHUNK-R1 未来圈互等`→[扩圈恢复](lessons/flight-radius-recovery-liveness.md)；策略已验，专服待验
 
-- `F15 控制学 俯仰反向 油门超调`→[实飞校准](lessons/f15-controlcraft-native-flight.md)
+- `F15 控制学 俯仰反向 油门超调 高速翻摆 隐式气动阻尼`→[实飞校准](lessons/f15-controlcraft-native-flight.md)

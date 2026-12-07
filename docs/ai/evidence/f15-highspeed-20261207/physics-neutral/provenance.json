@@ -1,0 +1,6 @@
+{
+  "localRun": "D:\\CodexBuilds\\radar-bench-1129\\weather-1203\\runs\\20261207-121702-candidate-d9f5e",
+  "aircraft": "native VMod F15C AC0.vschem",
+  "schematicSha256": "eb41de5c44ec26a0d678a56480bb77b38bbd6236ae8999049273048ce097c681",
+  "note": "settings planeSha256 is inherited terrain harness metadata, NOT the F15 schematic; probe source is authoritative"
+}
