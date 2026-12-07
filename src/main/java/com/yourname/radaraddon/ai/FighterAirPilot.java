@@ -5,6 +5,9 @@ import com.yourname.radaraddon.ai.acm.AcmCommand;
 import com.yourname.radaraddon.ai.acm.AcmPilot;
 import com.yourname.radaraddon.ai.acm.AcmToggle;
 import com.yourname.radaraddon.ai.acm.AcmUnits;
+import com.yourname.radaraddon.ai.acm.maneuver.AcmVec;
+import com.yourname.radaraddon.ai.acm.maneuver.FighterCombatEnvelope;
+import com.yourname.radaraddon.ai.acm.maneuver.FighterLegacyEnvelope;
 import com.yourname.radaraddon.RadarBand;
 import com.yourname.radaraddon.RadarRegistry;
 import com.yourname.radaraddon.bread.cannon.CountermeasureLauncherOps;
@@ -70,6 +73,7 @@ import com.yourname.radaraddon.radar.SearchEchoQuality;
 import com.yourname.radaraddon.vs2.ShipScanResult;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import com.yourname.radaraddon.vs2.VsShipCache;
+import com.yourname.radaraddon.vs2.VsPhysics;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
@@ -321,6 +325,7 @@ public final class FighterAirPilot {
 	private AcmPilot acm;
 	private int acmEligibleAt = Integer.MIN_VALUE;
 	private boolean acmEligible;
+	private final FighterLegacyEnvelope legacyFlightEnvelope = new FighterLegacyEnvelope();
 	/** The hull this pilot last flew: onRemoved gives its stick back to TAOV (S0, TaovPilotOwner.LEGACY never expires on its own). */
 	private long taovShipId;
 	/** AGGR-1: campaign noxes fighters press instead of holding the BVR standoff (CampaignFighterPress); every other hull: off. */
@@ -1720,7 +1725,7 @@ public final class FighterAirPilot {
 				TaovAirFlightBridge.tickHoverYaw(sl, ship, graphYawOmega);
 				graphHeliYaw = false;
 			} else {
-				TaovAirFlightBridge.tickTakeover(sl, ship, graphDx, graphDy, graphDz, graphSpd);
+				driveLegacyFlight(sl, ship, worldPosition, graphDx, graphDy, graphDz, graphSpd);
 			}
 			graphSteer = false;
 			return;
@@ -1745,7 +1750,36 @@ public final class FighterAirPilot {
 			aimVel = Vec3.ZERO;
 		}
 		Vec3 dir = FighterManeuver.aim(sl, own, nose, tgt, aimVel, fly, sign, floor, laneDeg);
-		TaovAirFlightBridge.tickTakeover(sl, ship, dir.x, dir.y, dir.z, FighterManeuver.speed(move));
+		driveLegacyFlight(sl, ship, worldPosition, dir.x, dir.y, dir.z, FighterManeuver.speed(move));
+	}
+
+	/** Automatic air-to-air flight only. Helicopters, bombers and explicit SPEED graph actions keep their semantics. */
+	private void driveLegacyFlight(ServerLevel sl, Object ship, BlockPos worldPosition,
+			double dx, double dy, double dz, double legacySpeed) {
+		long id = VsPhysics.shipId(ship);
+		if (!acmEligible(sl, worldPosition, id) || graphKind == DsIntentKind.SPEED || legacySpeed <= 12.0) {
+			TaovAirFlightBridge.tickTakeover(sl, ship, dx, dy, dz, legacySpeed);
+			return;
+		}
+		double throttle = FighterCombatEnvelope.legacyManeuverSpeed(legacySpeed);
+		Vec3 own = VsPhysics.worldPos(ship);
+		Vec3 velocity = VsPhysics.linearVelocity(ship);
+		Vec3 nose = VS2ReflectionHelper.getShipNose(ship);
+		if (nose == null) nose = VS2ReflectionHelper.getShipForward(ship);
+		if (nose == null || own == null) return;
+		// A straight pursuit of a fast target must not retain the old cruising throttle.
+		if (targetShipId != 0L && (move == FighterManeuver.PURE || move == FighterManeuver.LEAD
+				|| move == FighterManeuver.LAG) && own.distanceToSqr(new Vec3(tx, ty, tz)) > 1500.0 * 1500.0) {
+			var target = VsShipCache.get(sl, targetShipId);
+			if (target.isPresent() && target.get().vel() != null) {
+				throttle = Math.max(throttle, FighterCombatEnvelope
+						.interceptSpeed(target.get().vel().length()));
+			}
+		}
+		AcmCommand shaped = legacyFlightEnvelope.command(sl.getGameTime(),
+				new AcmVec(nose.x, nose.y, nose.z),
+				new AcmVec(dx, dy, dz), velocity.length(), throttle);
+		TaovAirFlightBridge.tickTakeover(sl, ship, shaped.dx, shaped.dy, shaped.dz, AcmUnits.toTaovSpeed(shaped.speed));
 	}
 
 	private void applyGraphMotion(ServerLevel sl, Object ship, BlockPos worldPosition, boolean lowClimb) {
@@ -4641,7 +4675,7 @@ public final class FighterAirPilot {
 		}
 		keepLevelRun(sl, ship, worldPosition);
 		if (graphSteer) {
-			TaovAirFlightBridge.tickTakeover(sl, ship, graphDx, graphDy, graphDz, graphSpd);
+			driveLegacyFlight(sl, ship, worldPosition, graphDx, graphDy, graphDz, graphSpd);
 			graphSteer = false;
 		}
 		// #region agent log

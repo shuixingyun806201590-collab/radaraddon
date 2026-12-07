@@ -19,8 +19,8 @@ public final class AcmDefense {
 	public static final int BREAK = 3;
 	public static final int M39 = 4;
 
-	public static final double SPEED_MAX = 2.9;
-	public static final double SPEED_BREAK = 2.2;
+	public static final double SPEED_MAX = AcmBrain.SPEED_MAX;
+	public static final double SPEED_BREAK = AcmBrain.SPEED_TURN;
 	public static final double BEAM_AGL = 45.0;
 	public static final double DRAG_AGL = 90.0;
 	public static final double M39_USE_DEFAULT = 0.85;
@@ -56,7 +56,7 @@ public final class AcmDefense {
 
 	public static AcmDefenseChoice choose(AcmSelf self, AcmThreatView v, boolean dragDefeats, int missileKind,
 			AcmGenome g) {
-		if (v == null || !v.present) return new AcmDefenseChoice(NONE, self.nx, self.ny, self.nz, 2.4, 0);
+		if (v == null || !v.present) return new AcmDefenseChoice(NONE, self.nx, self.ny, self.nz, AcmBrain.SPEED_CRUISE, 0);
 		double bx;
 		double bz;
 		if (v.hasBearing()) {

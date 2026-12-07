@@ -37,6 +37,7 @@ FIGHTER = ROOT / 'src/main/java/com/yourname/radaraddon/ai/FighterAirPilot.java'
 WEZ = ROOT / 'src/main/resources/data/radaraddon/acm/wez.json'
 HARNESS = ROOT / 'tools/ai/acm/AcmHarness.java'
 PURE = [
+    'maneuver/FighterCombatEnvelope',
     'AcmSelf', 'AcmContact', 'AcmThreatView', 'AcmCommand', 'AcmManeuverHook', 'AcmManeuvers', 'AcmKinds',
     'AcmMissileSpec', 'AcmMissileModel', 'AcmObservation', 'AcmTrack', 'AcmRwr', 'AcmPerception',
     'AcmDatalinkEntry', 'AcmDatalink', 'AcmMissileSighting', 'AcmMissileTrack', 'AcmThreat', 'AcmGeo',
@@ -134,6 +135,13 @@ def strip_comments(text):
 
 
 def build(tmp: Path, sources: dict) -> bool:
+    # ACM observations now carry the shared radar contract. Compile the real pure types.
+    radar = tmp / 'src/com/yourname/radaraddon/radar'
+    radar.mkdir(parents=True, exist_ok=True)
+    for name in ('RadarObservation', 'AirborneTrackSlot', 'AirborneTrackFile',
+                 'AirborneTrackQuality', 'AirborneCaptureState'):
+        (radar / (name + '.java')).write_text(
+            (ACM.parent.parent / 'radar' / (name + '.java')).read_text(encoding='utf-8'), encoding='utf-8')
     for rel, body in STUBS.items():
         p = tmp / 'src' / rel
         p.parent.mkdir(parents=True, exist_ok=True)
@@ -141,6 +149,7 @@ def build(tmp: Path, sources: dict) -> bool:
     pkg = tmp / 'src/com/yourname/radaraddon/ai/acm'
     pkg.mkdir(parents=True, exist_ok=True)
     for name, text in sources.items():
+        (pkg / (name + '.java')).parent.mkdir(parents=True, exist_ok=True)
         (pkg / (name + '.java')).write_text(text, encoding='utf-8')
     (pkg / 'AcmHarness.java').write_text(HARNESS.read_text(encoding='utf-8'), encoding='utf-8')
     files = [str(p) for p in (tmp / 'src').rglob('*.java')]

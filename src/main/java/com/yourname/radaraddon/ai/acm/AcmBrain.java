@@ -1,5 +1,7 @@
 package com.yourname.radaraddon.ai.acm;
 
+import com.yourname.radaraddon.ai.acm.maneuver.FighterCombatEnvelope;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -18,10 +20,10 @@ public final class AcmBrain {
 	public static final int EXTEND = 5;
 	private static final String[] MODE_NAMES = {"search", "intercept", "wvr", "support", "defend", "extend"};
 
-	public static final double SPEED_CRUISE = 2.4;
-	public static final double SPEED_FAST = 2.7;
-	public static final double SPEED_MAX = 2.9;
-	public static final double SPEED_TURN = 2.3;
+	public static final double SPEED_CRUISE = FighterCombatEnvelope.CRUISE / AcmUnits.TICKS_PER_SECOND;
+	public static final double SPEED_FAST = FighterCombatEnvelope.FAST / AcmUnits.TICKS_PER_SECOND;
+	public static final double SPEED_MAX = FighterCombatEnvelope.MAX / AcmUnits.TICKS_PER_SECOND;
+	public static final double SPEED_TURN = FighterCombatEnvelope.TURN / AcmUnits.TICKS_PER_SECOND;
 	public static final double CRANK_DEG = 45.0;
 	public static final double WVR_RANGE = 1500.0;
 	public static final double GUN_RANGE = 250.0;
@@ -371,15 +373,18 @@ public final class AcmBrain {
 		boolean wvr = range <= AcmGenome.value(genome, AcmGenome.WVR_RANGE, WVR_RANGE) && tgt.visual;
 		setMode(wvr ? WVR : INTERCEPT, self, String.format("r=%.0f", range));
 
-		// Lead pursuit on the estimated track.
-		double lead = AcmGeo.clamp(range / Math.max(1.0, self.speed + 3.0), 0.0, 60.0);
+		// Lead pursuit on the perceived track, using measured speed rather than instant maximum speed.
+		double lead = FighterCombatEnvelope.interceptLeadSeconds(tgt.x - self.x, tgt.y - self.y, tgt.z - self.z,
+				AcmUnits.toPerSecond(tgt.vx), AcmUnits.toPerSecond(tgt.vy), AcmUnits.toPerSecond(tgt.vz),
+				AcmUnits.toPerSecond(self.speed)) * AcmUnits.TICKS_PER_SECOND;
 		double ax = tgt.x + tgt.vx * lead;
 		double ay = tgt.y + tgt.vy * lead;
 		double az = tgt.z + tgt.vz * lead;
 		double floorY = self.groundY + FLOOR_SOFT + 20.0;
 		if (ay < floorY) ay = floorY;
 		double[] d = AcmGeo.norm(ax - self.x, ay - self.y, az - self.z);
-		double speed = range > 3000.0 ? SPEED_FAST : (wvr ? SPEED_TURN : SPEED_CRUISE);
+		double speed = wvr ? SPEED_TURN
+				: AcmUnits.toPerTick(FighterCombatEnvelope.interceptSpeed(AcmUnits.toPerSecond(tgt.speed())));
 		AcmCommand proposed = new AcmCommand(d[0], d[1], d[2], speed, false, 0L, 0, wvr ? "wvr" : "intercept");
 		if (in.spiked && !wvr && range > AcmGenome.value(genome, AcmGenome.SPIKED_CRANK_RANGE, SPIKED_CRANK_RANGE)) {
 			proposed = crank(self, tgt, "spiked-crank");

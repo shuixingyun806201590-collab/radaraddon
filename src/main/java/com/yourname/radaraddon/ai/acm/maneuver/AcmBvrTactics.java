@@ -124,6 +124,21 @@ public final class AcmBvrTactics {
 		AcmVec ip = AcmGeometry.leadPoint(own, ownVel, pred, tgtVel, 0.0, MAX_INTERCEPT_SEC);
 		AcmVec toIp = ip.sub(own).horizontal().norm(los.horizontal().norm(AcmVec.NORTH));
 		double off = offsetDeg(twoShip, uncertainty, range, wvrRange, p);
+		if (en.airframe == AcmEnergy.FIGHTER) {
+			// Preserve closure against a fast cold target. A fixed 25-degree offset at 440 m/s
+			// only gives 399 m/s along the pursuit axis and can never catch a 400 m/s target.
+			double along = tgtVel.dot(toIp);
+			if (along > 0.0) {
+				// Keep most of the available closure; merely keeping it positive causes minutes of tail chase.
+				double closure = Math.max(20.0, (v - along) * 0.85);
+				double required = (along + closure) / Math.max(1.0, v);
+				double closureOffset = required >= 1.0 ? 0.0 : Math.toDegrees(Math.acos(required));
+				off = Math.min(off, closureOffset);
+				// Smooth the onset near zero margin. The acos boundary alone toggles full-rate turns
+				// on successive ticks, spending all available thrust and pinning speed near target+20.
+				off *= clamp((v - along - 20.0) / 80.0, 0.0, 1.0);
+			}
+		}
 		AcmVec h = toIp.rotateY(off * side);
 		double bias = p == null ? 0.0 : p.altitudeBias;
 		double wantY = pred.y + ALT_ADVANTAGE + bias + altOffset;

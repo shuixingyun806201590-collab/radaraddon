@@ -60,11 +60,14 @@ public final class AcmEnergy {
 	}
 
 	/**
-	 * 战斗机默认：角点 46、极速 60（对齐 FighterManeuver 44–58），角点最大 6 度/拍（对齐偏航默认 5–6），
-	 * 最佳持续转弯约 4 度/拍 @ 36 格/秒，角点满拉每秒掉约 6 格/秒，直线从 30 恢复到 50 约 6 秒。
+	 * 战斗机高速包线：角点 260 m/s、平飞极速 440 m/s；转弯受 9 g 水平协调转弯上限约束。
+	 * 推力与诱导阻力仍逐拍积分，不能把目标极速直接当作实测速度。
 	 */
 	public static AcmEnergy fighter() {
-		return new AcmEnergy(FIGHTER, 18.0, 46.0, 60.0, 0.8, 6.0, 0.30, 0.012, 0.35, 9.8, 16.0);
+		return new AcmEnergy(FIGHTER, FighterCombatEnvelope.STALL, FighterCombatEnvelope.CORNER,
+				FighterCombatEnvelope.MAX, 0.15, FighterCombatEnvelope.cornerTurnDegPerTick(),
+				FighterCombatEnvelope.ACCELERATION / TICKS_PER_SECOND, 1.4, 0.5,
+				FighterCombatEnvelope.GRAVITY, FighterCombatEnvelope.FLOOR);
 	}
 
 	/** 攻击机/轰炸机：更慢、更钝、推重比更低。 */
@@ -85,9 +88,17 @@ public final class AcmEnergy {
 
 	/** 按 TAOV 实际偏航上限（度/拍）缩放转弯率，其余不变。 */
 	public AcmEnergy withMaxTurn(double rMaxDegPerTick) {
+		if (!(rMaxDegPerTick > 0.0) || !Double.isFinite(rMaxDegPerTick)) return this;
+		rMaxDegPerTick = boundedMaxTurn(airframe, rMaxDegPerTick);
+		if (Math.abs(rMaxDegPerTick - rMax) < 1.0e-6) return this;
 		double k = rMaxDegPerTick / rMax;
 		return new AcmEnergy(airframe, vStall, vCorner, vMax, rMin * k, rMaxDegPerTick, thrust,
 				inducedK / (k * k), idleDecel, gravity, vFloor);
+	}
+
+	/** Native/graph turn settings may reduce a fighter's authority, never defeat its g limit. */
+	public static double boundedMaxTurn(int airframe, double requested) {
+		return airframe == FIGHTER ? Math.min(requested, FighterCombatEnvelope.cornerTurnDegPerTick()) : requested;
 	}
 
 	/** 当前速度下的最大瞬时转弯率（度/拍），峰值在角点速度。 */
@@ -175,8 +186,8 @@ public final class AcmEnergy {
 			turnCmd = 0.0;
 		}
 		double v = state.speed;
-		if (!(v > 0.0) || !Double.isFinite(v)) {
-			v = vCorner;
+		if (!(v >= 0.0) || !Double.isFinite(v) || (v == 0.0 && airframe != FIGHTER)) {
+			v = airframe == FIGHTER ? 0.0 : vCorner;
 		}
 		double bleedSum = 0.0;
 		double climbSum = 0.0;
@@ -201,8 +212,10 @@ public final class AcmEnergy {
 				// 收油只收到油门目标为止
 				next = passive < throttle ? passive : throttle;
 			}
-			if (next < vFloor) {
-				next = vFloor;
+			// A newly spawned slow fighter must accelerate through the floor, not jump to it in one tick.
+			double lower = airframe == FIGHTER ? Math.min(v, vFloor) : vFloor;
+			if (next < lower) {
+				next = lower;
 			}
 			if (next > vMax * 1.25) {
 				next = vMax * 1.25;

@@ -99,7 +99,8 @@ public final class AcmManeuverBrain implements AcmManeuverHook {
 		Long key = Long.valueOf(shipId);
 		turnCaps.put(key, Double.valueOf(degPerTick));
 		AcmPilotMemory m = pilots.get(key);
-		if (m != null && m.energy != null && Math.abs(m.energy.rMax - degPerTick) > 1.0e-6) {
+		if (m != null && m.energy != null
+				&& Math.abs(m.energy.rMax - AcmEnergy.boundedMaxTurn(m.energy.airframe, degPerTick)) > 1.0e-6) {
 			m.energy = baseEnergy(key).withMaxTurn(degPerTick);
 			if (m.state != null) {
 				m.state.maxTurnDeg = m.energy.maxTurnRateDeg(m.state.speed);
@@ -454,16 +455,16 @@ public final class AcmManeuverBrain implements AcmManeuverHook {
 		}
 		en.step(m.state, turnDeg, climb, dt, throttle);
 		m.label = cmd.mode;
-		return new AcmCommand(cmd.dx, cmd.dy, cmd.dz, AcmUnits.toPerTick(m.state.speed), cmd.fire, cmd.fireTarget,
+		return new AcmCommand(next.x, next.y, next.z, AcmUnits.toPerTick(m.state.speed), cmd.fire, cmd.fireTarget,
 				cmd.decoy, cmd.mode);
 	}
 
 	/** 能量账初始化 / 与实测速度（格/秒）同步：偏差超过 syncTolerance 时每步拉近 syncGain。 */
 	private void syncEnergy(AcmPilotMemory m, AcmEnergy en, double measured) {
 		if (m.state == null) {
-			m.state = new AcmEnergyState(measured > 0.0 ? measured : en.vCorner);
+			m.state = new AcmEnergyState(measured >= 0.0 && Double.isFinite(measured) ? measured : 0.0);
 			m.state.maxTurnDeg = en.maxTurnRateDeg(m.state.speed);
-		} else if (measured > 0.0 && Math.abs(measured - m.state.speed) > syncTolerance) {
+		} else if (measured >= 0.0 && Double.isFinite(measured) && Math.abs(measured - m.state.speed) > syncTolerance) {
 			m.state.speed += (measured - m.state.speed) * AcmGenome.value(m.genome, AcmGenome.SYNC_GAIN, syncGain);
 		}
 	}
