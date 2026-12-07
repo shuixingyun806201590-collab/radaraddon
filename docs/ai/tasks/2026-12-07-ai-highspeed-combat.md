@@ -166,3 +166,11 @@ python tools/ai/ai_perf_live/run_probe.py --run --mode residency-check --native-
 ```
 
 1架完成后再用独立空白base做4/8架，保留各轮probe.log、residency.csv、residency-summary.json及候选/配置指纹；不把已使用世界当空白世界复测。
+
+## 高速编队站位误加速（12-07）
+
+- 在待补A3/A4场景梳理中发现实际生产错误：`AcmFlight.station` 用带2秒速度提前量的瞄准距离触发600m全速追位。400m/s长机下，实际站位误差0也被当成800m落后，僚机要求440m/s；位于站位前方很远也会再次全速冲前。
+- 修复只改站位追速条件：用实际站位误差，并要求沿参考航向未超前。提前量仍服务航向预测；已有±8m/s小误差修正保留。无新扫描、无逐帧缓存或网络字段。
+- 新增`test_acm_highspeed.py --formation`独立入口：200/260/300/301/360/400m/s到位速度匹配、近距超前/落后、远距超前不加速、远距落后追位、8个站位槽位输入，以及真实station+energy的理想质点跟随。43256个逐拍/场景断言通过；从落后1km、同初速跟随150s后误差0.03–2.35m，到位保持30s误差0。
+- 旧HEAD生产源码单独编译反例明确失败：`stationed wingman must match leader at 400.0 m/s; got 440.0`；更早还复现远距超前继续加速。日志`build/ai-highspeed-formation-before-20261207.log`、`build/ai-highspeed-formation-20261207.log`。修复源码编入纯Java专项通过，未重复既有高速专项/Gradle打包。
+- 上述不是原生TAOV跟随、八机协同或避碰证据；A3/A4其他旧低速机动场景仍待适配。原生验收仍被资源阻塞：BrokenArrow PID7484存在，最近提交余5778MiB，物理余11004MiB；不重试已知内存失败。正式与隔离游戏未更新。

@@ -71,7 +71,8 @@ public final class AcmFlight {
 	}
 
 	/**
-	 * 保持站位：朝"站位点 + 参考速度提前 2 秒"飞，速度按前后距离加减（±8），到位后与参考航向并行。
+	 * 保持站位：朝"站位点 + 参考速度提前 2 秒"飞，速度按实际站位前后误差加减（±8）。
+	 * 只有实际落后/侧向偏离超过600格时才全速追位；提前量不能当成落后距离，超前不能全速越飞越远。
 	 */
 	public static AcmSteer station(AcmVec own, AcmVec nose, AcmVec point, AcmVec refVel, double refSpeed,
 								   AcmEnergy en, String label) {
@@ -85,7 +86,8 @@ public final class AcmFlight {
 		} else {
 			dir = to.norm(nose);
 		}
-		double along = point.sub(own).dot(refDir);
+		AcmVec stationError = point.sub(own);
+		double along = stationError.dot(refDir);
 		double adj = along * 0.05;
 		if (adj > 8.0) {
 			adj = 8.0;
@@ -94,7 +96,7 @@ public final class AcmFlight {
 			adj = -8.0;
 		}
 		double spd = (refSpeed > 0.0 ? refSpeed : en.vCorner) + adj;
-		if (dist > 600.0) {
+		if (stationError.length() > 600.0 && along >= 0.0) {
 			spd = en.vMax;
 		}
 		if (spd > en.vMax) {
