@@ -7,11 +7,12 @@ import org.joml.Vector3dc;
 import java.util.Arrays;
 /** Reused per physical thread: six coupled translational/rotational degrees, no per-flap heap allocation. */
 final class CraftAeroStep {
- boolean active;PhysShipWrapper ship;double dt;
+ boolean active;PhysShipWrapper ship;double dt;CraftAeroTuning tuning;
  final double[] damping=new double[36],inverseMass=new double[36],raw=new double[6],matrix=new double[36],rhs=new double[6],g=new double[6];
  final Matrix3d rotation=new Matrix3d(),inverseI=new Matrix3d(),transpose=new Matrix3d();
  final Vector3d r=new Vector3d(),normal=new Vector3d(),velocity=new Vector3d(),arm=new Vector3d(),force=new Vector3d(),torque=new Vector3d();
- void begin(PhysShipWrapper w,double step){
+ void begin(PhysShipWrapper w,double step,CraftAeroTuning tuning){
+  this.tuning=tuning;
   ship=w;dt=step;Arrays.fill(damping,0);Arrays.fill(inverseMass,0);Arrays.fill(raw,0);
   double mass=w.getMass();if(!(mass>0)||!Double.isFinite(mass))return;
   rotation.set(w.getTransform().getShipToWorldRotation());
@@ -39,6 +40,13 @@ final class CraftAeroStep {
   // Solve (1 + dt D M^-1) impulse = explicit force. The whole wing set is coupled:
   // independent per-wing limits can still overcorrect when several wings act on the same axis.
   for(int i=0;i<6;i++)for(int j=0;j<6;j++){double sum=0;for(int k=0;k<6;k++)sum+=damping[i*6+k]*inverseMass[k*6+j];matrix[i*6+j]=(i==j?1:0)+dt*sum;}
+  // Report the actual body-axis attenuation so the outer controller does not
+  // keep using its old explicit-force calibration after implicit stabilization.
+  for(int axis=0;axis<3;axis++){
+   double response=0;for(int i=0;i<3;i++)for(int j=0;j<3;j++)response+=rotation.get(axis,i)*matrix[(i+3)*6+j+3]*rotation.get(axis,j);
+   response=Double.isFinite(response)?Math.max(1,Math.min(16,response)):1;
+   if(axis==0)tuning.pitch=response;else if(axis==1)tuning.yaw=response;else tuning.roll=response;
+  }
   System.arraycopy(raw,0,rhs,0,6);
   if(!CraftAeroSolve.solve(matrix,rhs))System.arraycopy(raw,0,rhs,0,6);
   force.set(rhs[0],rhs[1],rhs[2]);torque.set(rhs[3],rhs[4],rhs[5]);
