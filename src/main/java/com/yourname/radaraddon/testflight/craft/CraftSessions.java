@@ -60,6 +60,9 @@ public final class CraftSessions {
         if(!Float.isFinite(packet.aimYaw())||!Float.isFinite(packet.aimPitch())||Math.abs(packet.aimYaw())>180.01||Math.abs(packet.aimPitch())>89.01)return;
         CraftLease s=p==null?null:ACTIVE.get(p.getUUID());
         if(s==null||s.token!=packet.token()||(packet.keys()&~255)!=0||packet.wheel() < -8||packet.wheel()>8||!riding(p,s))return;
+        var oldAim=Vec3.directionFromRotation((float)s.aimPitch,(float)s.aimYaw);
+        var newAim=Vec3.directionFromRotation(packet.aimPitch(),packet.aimYaw());
+        if(oldAim.dot(newAim)<.9902680687){s.pitchServo.reset();s.rollServo.reset();s.yawServo.reset();}
         // Absolute world target: latest packet remains valid even when the seat turns or packets arrive in a batch.
         s.aimYaw=packet.aimYaw();s.aimPitch=packet.aimPitch();
         input(p,packet.token(),packet.keys(),packet.wheel());

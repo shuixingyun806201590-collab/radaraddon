@@ -9,15 +9,13 @@ import net.minecraftforge.client.event.*;
 import net.minecraftforge.client.gui.overlay.VanillaGuiOverlay;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
-import org.joml.Quaternionf;
-import org.joml.Vector3f;
+import org.joml.Matrix4f;
 import org.joml.Vector4f;
 
 /** Third-person mouse target ring and actual nose marker, projected from this frame's rendered VS pose. */
 @Mod.EventBusSubscriber(modid="radaraddon",value=Dist.CLIENT)
 public final class CraftFlightHud {
-    private static final Quaternionf inverse=new Quaternionf();
-    private static final Vector3f direction=new Vector3f();
+    private static final Matrix4f view=new Matrix4f();
     private static final Vector4f projected=new Vector4f();
     private static double nx,ny;
     private static boolean behind,valid;
@@ -25,13 +23,14 @@ public final class CraftFlightHud {
     private static final int[] BIG=ring(10),SMALL=ring(4);
     private static boolean active(){var mc=Minecraft.getInstance();return CraftClient.ownsView()&&!mc.options.getCameraType().isFirstPerson()&&!mc.options.hideGui;}
     @SubscribeEvent public static void sample(RenderLevelStageEvent e){
-        if(e.getStage()!=RenderLevelStageEvent.Stage.AFTER_LEVEL)return;
+        if(e.getStage()!=RenderLevelStageEvent.Stage.AFTER_PARTICLES
+            ||com.yourname.radaraddon.client.ShaderPipelineCompat.shadowPass())return;
         valid=false;if(!active())return;
         var mc=Minecraft.getInstance();var ship=VsPhysics.seatedShip(mc.player);
         Vec3 nose=VsPhysics.directionToWorld(ship,new Vec3(0,0,1),true);if(nose==null)return;
-        inverse.set(e.getCamera().rotation()).conjugate();
-        direction.set((float)nose.x,(float)nose.y,(float)nose.z);inverse.transform(direction);
-        projected.set(direction.x,direction.y,direction.z,0);e.getProjectionMatrix().transform(projected);
+        // Forge AFTER_LEVEL has a projection-building PoseStack. Use the actual world view at particles instead.
+        view.set(com.mojang.blaze3d.systems.RenderSystem.getModelViewMatrix()).mul(e.getPoseStack().last().pose());
+        projected.set((float)nose.x,(float)nose.y,(float)nose.z,0);view.transform(projected);e.getProjectionMatrix().transform(projected);
         behind=projected.w<=0;
         double depth=Math.max(.001,Math.abs(projected.w));nx=projected.x/depth;ny=-projected.y/depth;
         if(behind&&Math.hypot(nx,ny)<.001)ny=2;

@@ -7,6 +7,8 @@ public final class CraftRateServo {
     public double step(double demand,double measured,double gain,double authority,double limit){
         double error=demand-measured;
         if(!Double.isFinite(error))throw new IllegalArgumentException("non-finite body rate");
+        // An old trim must not cancel a new turn while the body is stationary short of the target.
+        if(Math.abs(demand)>.02 && Math.abs(measured)<.05 && demand*integral<0)integral=0;
         // Slow continuous trim: a hard capture gate can strand a weak actuator short of the target.
         double proposed=CraftMix.clamp(integral+error*.05*.0035,-.06,.06);
         double output=(error*gain+proposed)*authority;

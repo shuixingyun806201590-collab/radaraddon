@@ -14,6 +14,7 @@ public final class CraftClient {
     private static final CraftAim aim=new CraftAim();
     private static boolean aimReady;
     private static boolean cameraBroken;
+    private static java.lang.reflect.Method cameraRotation;
     public static boolean ownsView(){
         var mc=Minecraft.getInstance();
         return !cameraBroken&&state!=null&&state.mode()==1&&mc.level==level&&mc.player!=null&&mc.player.getVehicle()!=null
@@ -62,9 +63,14 @@ public final class CraftClient {
             }
             if(at==null)return;
             com.yourname.radaraddon.client.CameraPositions.set(e.getCamera(),at);
+            // Viewport angles alone change the render matrix, not Camera's look/up vectors used by HUDs and weapons.
+            if(cameraRotation==null)cameraRotation=net.minecraftforge.fml.util.ObfuscationReflectionHelper.findMethod(
+                net.minecraft.client.Camera.class,"m_90572_",float.class,float.class);
+            cameraRotation.invoke(e.getCamera(),(float)aim.yaw(),(float)aim.pitch());
             e.setYaw((float)aim.yaw());e.setPitch((float)aim.pitch());e.setRoll(0);
         }catch(ReflectiveOperationException|RuntimeException ex){
             cameraBroken=true;
+            state=null; // Stop heartbeat: the server safely releases the lease if view ownership fails.
             com.yourname.radaraddon.RadarAddonMod.LOGGER.error("[CraftFly] camera disabled after failure",ex);
         }
     }

@@ -16,9 +16,9 @@ public final class CraftAttitude {
         rollError=Math.atan2(Math.sin(rollError),Math.cos(rollError));
         double pitchError=-Math.atan2(y,Math.hypot(x,z));
         double yawError=Math.atan2(x,z);
-        return new CraftAxes(CraftMix.clamp(dead(pitchError,.003)*.9,-.45,.45),
-            CraftMix.clamp(dead(rollError,.007)*.9*horizon,-.65,.65),
-            CraftMix.clamp(dead(yawError,.003)*.65,-.3,.3));
+        return new CraftAxes(CraftMix.clamp(dead(pitchError,.003)*1.3,-.45,.45),
+            CraftMix.clamp(dead(rollError,.007)*1.2*horizon,-.65,.65),
+            CraftMix.clamp(dead(yawError,.003)*1.2,-.3,.3));
     }
     private static double dead(double e,double zone){return Math.copySign(Math.max(0,Math.abs(e)-zone),e);}
 }

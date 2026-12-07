@@ -26,6 +26,8 @@ public class CraftAttitudeCheck {
   CraftRateServo servo=new CraftRateServo();
   for(int n=0;n<200;n++)servo.step(100,0,1,1,.9);
   ok(servo.step(0,1,1,1,.9)<0); // Immediate braking after saturation; no delayed slew/integral windup.
+  servo.reset();for(int n=0;n<2000;n++)servo.step(-.3,0,.14,1,.9);
+  ok(servo.step(.1,0,.14,1,.9)>0); // A held new target must not be cancelled by old trim at zero rate.
   System.out.println("PASS "+checks+" world aim/rate/closed-loop surrogate checks; NOT a real VS flight proof");
  }
 }
