@@ -1,7 +1,9 @@
 package com.yourname.radaraddon.vs2;
 import com.verr1.controlcraft.foundation.vsapi.PhysShipWrapper;
 import com.verr1.controlcraft.foundation.data.logical.LogicalFlap;
-import org.joml.*;
+import org.joml.Matrix3d;
+import org.joml.Vector3d;
+import org.joml.Vector3dc;
 import java.util.Arrays;
 /** Reused per physical thread: six coupled translational/rotational degrees, no per-flap heap allocation. */
 final class CraftAeroStep {
@@ -43,3 +45,4 @@ final class CraftAeroStep {
   ship.applyInvariantForce(force);ship.applyInvariantTorque(torque);
  }
 }
+
