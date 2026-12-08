@@ -28,6 +28,11 @@ public class RadarMixinPlugin implements IMixinConfigPlugin {
 
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
+        if (mixinClassName.endsWith(".MixinDhEmptyEventDispatch"))
+            return matchesResource("com/seibel/distanthorizons/coreapi/DependencyInjection/ApiEventInjector.class",
+                    "43e64ee864686562c389bdc77624b83715bb0dd8a002734492b8d8a402cd12f7")
+                && matchesResource("com/seibel/distanthorizons/coreapi/DependencyInjection/DependencyInjector.class",
+                    "4416e6ce5bb6c954d9cf856908d4dffffb7a997307c7f741fb282877c612064b");
         if (mixinClassName.endsWith(".MixinImpactShipWatch"))
             return !VsVersion.isVs24OrNewer() && resourcePresent("org/valkyrienskies/mod/common/util/MinecraftPlayer.class");
         if (mixinClassName.endsWith(".MixinCraftAeroBatch") || mixinClassName.endsWith(".MixinCraftAeroForce"))
@@ -343,6 +348,10 @@ public class RadarMixinPlugin implements IMixinConfigPlugin {
 
     @Override
     public void postApply(String targetClassName, ClassNode targetClass, String mixinClassName, IMixinInfo mixinInfo) {
+        if (mixinClassName.endsWith(".MixinDhEmptyEventDispatch")) {
+            boolean applied = com.yourname.radaraddon.compat.DhEmptyEventPatch.apply(targetClass);
+            System.out.println("[RadarAddon] DH empty-event dispatch matched=" + applied);
+        }
         if (mixinClassName != null && mixinClassName.endsWith(".MixinCanaryRiderWorldHeight")) {
             boolean applied = com.yourname.radaraddon.compat.canary.CanaryHeightPatch.apply(targetClass);
             if (Boolean.getBoolean("hse.transitionDiagnostics"))

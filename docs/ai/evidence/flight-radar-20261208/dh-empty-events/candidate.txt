@@ -1,0 +1,1 @@
+SEMANTICS PASS 9 emptyDispatchAllocated=0 calls=100000
