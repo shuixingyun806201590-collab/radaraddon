@@ -32,6 +32,7 @@ public class CraftFlightProbe {
  static final int[] frameTick=new int[60000];static final double[] frameSpeed=new double[60000];
  static int above400,above500,wheelAttempts;static boolean directThrottle;
  static jdk.jfr.Recording recording;
+ static volatile boolean diveRecovery;
  static volatile int age,flight;static volatile boolean done;static volatile Object ship;static BlockPos seat;
  static volatile int photo;static String lastError="";static boolean error;static boolean mounted,started;static volatile double speed;
  static void log(String s){try{Files.writeString(OUT.resolve("craft-flight.txt"),s+"\n",StandardOpenOption.CREATE,StandardOpenOption.APPEND);}catch(Exception e){throw new RuntimeException(e);}}
@@ -53,7 +54,7 @@ public class CraftFlightProbe {
     Class<?> fn=Class.forName("kotlin.jvm.functions.Function1");
     Object callback=Proxy.newProxyInstance(fn.getClassLoader(),new Class[]{fn},(o,m,a)->{if(m.getName().equals("invoke")){ship=((List<?>)a[0]).get(0);VsPhysics.setStatic(ship,true);log("PLACED ship="+VsPhysics.shipId(ship));}return Class.forName("kotlin.Unit").getField("INSTANCE").get(null);});
     for(Method method:Class.forName("net.spaceeye.vmod.schematic.VModShipSchematicV2Kt").getMethods())if(method.getName().equals("placeAt")){
-     Object ok=method.invoke(null,schem,level,p,p.m_20148_(),new Vector3d(0,HIGH?30000:1200,0),new Quaterniond(),callback);log("PLACE queued="+ok);
+     Object ok=method.invoke(null,schem,level,p,p.m_20148_(),new Vector3d(0,HIGH?3000:1200,0),new Quaterniond(),callback);log("PLACE queued="+ok);
     }
    }
    if(ship!=null && !mounted && age%10==0){
@@ -73,6 +74,9 @@ public class CraftFlightProbe {
    }
    if(started){
     flight++;if(flight<STOP && !CraftSessions.active(p))throw new IllegalStateException("Control lease unexpectedly ended");Vec3 v=VsPhysics.linearVelocity(ship);speed=Math.sqrt(v.f_82479_*v.f_82479_+v.f_82480_*v.f_82480_+v.f_82481_*v.f_82481_);
+    if(HIGH && flight>=2800 && flight<3600 && VsPhysics.worldPos(ship).f_82480_<6000 && !diveRecovery){
+     diveRecovery=true;log("DIVE recovery target level y="+VsPhysics.worldPos(ship).f_82480_);
+    }
     flightbench.CarrierHullProbe.tick(level,p,ship,flight,speed);
     if(speed>=400)above400++;if(speed>=500)above500++;
     if(flight%5==0)log("TRACK t="+flight+" mps="+speed+" vx="+v.f_82479_+" vy="+v.f_82480_+" vz="+v.f_82481_+" gate="+com.yourname.radaraddon.world.RiderChunkGate.fast(p)+" radius="+com.yourname.radaraddon.world.FlightChunkRadius.status(p)+" wallNs="+System.nanoTime()+" tickEventMs="+lastServerNs/1e6+" "+CraftSessions.diagnostic(p));
@@ -111,6 +115,7 @@ public class CraftFlightProbe {
    if(flight==0){mc.f_91074_.m_146926_(0);mc.f_91074_.m_146922_(0);}
    // Only the same world target consumed by real mouse input is changed; no ship state/forces are written.
    int segment=HIGH?flight/400:flight<160?0:flight<560?1:flight<960?2:flight<1360?3:flight<1760?4:5;
+   if(HIGH && diveRecovery && segment>=7 && segment<9)segment=9;
    if(started&&segment!=lastSegment){
     var field=CraftClient.class.getDeclaredField("aim");field.setAccessible(true);
     CraftAim target=(CraftAim)field.get(null);

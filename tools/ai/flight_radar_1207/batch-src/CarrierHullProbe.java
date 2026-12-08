@@ -60,7 +60,7 @@ public final class CarrierHullProbe {
             var rotation=new org.joml.Quaterniond().rotationTo(new org.joml.Vector3d(0,0,1),
                     new org.joml.Vector3d(direction.f_82479_,direction.f_82480_,direction.f_82481_));
             if(target==null||!VsPhysics.teleportPose(level,target,aim,rotation))
-                throw new IllegalStateException("target placement failed");
+                throw new IllegalStateException("target placement failed: target="+target+" aim="+aim+" reasonable="+VS2ShipOps.isReasonableWorldPos(aim));
             // This is an isolated aerial hull collision case, not a ground-attack guidance claim.
             var launcher=(FleetLauncherBlockEntity)level.getExistingBlockEntity(rack);
             launcher.getPersistentData().m_128362_("NavalLoader",player.m_20148_());
