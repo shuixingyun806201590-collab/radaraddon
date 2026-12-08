@@ -1,0 +1,70 @@
+{
+  "run": "20261208-110022-candidate-5176c",
+  "flight_after_warmup": {
+    "frames": 19954,
+    "mean_fps": 98.46409813788067,
+    "one_percent_low": 21.639204352423008,
+    "p99_ms": 25.675,
+    "max_ms": 405.691,
+    "over50": 33,
+    "over100": 11
+  },
+  "horizontal": {
+    "frames": 7135,
+    "mean_fps": 86.32332091455913,
+    "one_percent_low": 13.633198565378516,
+    "p99_ms": 36.8691,
+    "max_ms": 405.691,
+    "over50": 32,
+    "over100": 11
+  },
+  "climb": {
+    "frames": 4081,
+    "mean_fps": 102.01969191542963,
+    "one_percent_low": 37.64916069460681,
+    "p99_ms": 22.085,
+    "max_ms": 43.5602,
+    "over50": 0,
+    "over100": 0
+  },
+  "dive": {
+    "frames": 4396,
+    "mean_fps": 109.8970723419928,
+    "one_percent_low": 49.37194952885134,
+    "p99_ms": 17.2223,
+    "max_ms": 31.0909,
+    "over50": 0,
+    "over100": 0
+  },
+  "recover": {
+    "frames": 2132,
+    "mean_fps": 106.63488933626748,
+    "one_percent_low": 40.1341136134731,
+    "p99_ms": 20.3985,
+    "max_ms": 58.1935,
+    "over50": 1,
+    "over100": 0
+  },
+  "vertical_qualified_samples": 284,
+  "vertical_gate_false": 0,
+  "vertical_flying_false": 0,
+  "vertical_radius_examples": [
+    "TRACK t=2070 mps=439.2316768295689 vx=43.2998810056597 vy=428.19226261228323 vz=87.75518488604575 gate=true radius=flight terrain radius 5/13 target=5 flying=true high=true agl=30883.416931644235 recoveryDebt=false recoveryBusy=false eligibleExternalQueue=0 meshCoverage=true known=0 sent=0 queue=0 externalQueue=0 held=0 unload=1066 delivered=1067 peakPaced=6 wallNs=38307409065400 tickEventMs=5.1761 aim=0.00,-89.00 error=11.719 bank=45.326 omega=0.3969 outputs=-0.0188,-0.0168,-0.0134 throttle=0.2155 scale=0.033174 trim=-0.00036,-0.00001,0.00014 outputAgeMs=13.68 y=31195.91 nosePitch=77.39",
+    "TRACK t=2350 mps=439.89947777933844 vx=1.0912362020462751 vy=439.873201623559 vz=4.682547119446099 gate=true radius=flight terrain radius 5/13 target=5 flying=true high=true agl=37034.66662714655 recoveryDebt=false recoveryBusy=false eligibleExternalQueue=0 meshCoverage=true known=0 sent=0 queue=0 externalQueue=0 held=0 unload=1066 delivered=1067 peakPaced=6 wallNs=38321407212500 tickEventMs=5.7785 aim=0.00,-89.00 error=0.421 bank=6.349 omega=0.0021 outputs=0.0002,0.0001,0.0000 throttle=0.2020 scale=0.033073 trim=-0.00022,-0.00021,0.00020 outputAgeMs=7.23 y=37346.69 nosePitch=89.37",
+    "TRACK t=2630 mps=539.8959011568471 vx=1.491520218551159 vy=539.8530190810561 vz=6.639069397933781 gate=true radius=flight terrain radius 5/13 target=5 flying=true high=true agl=44077.5805643097 recoveryDebt=false recoveryBusy=false eligibleExternalQueue=0 meshCoverage=true known=0 sent=0 queue=0 externalQueue=0 held=0 unload=1066 delivered=1067 peakPaced=6 wallNs=38335411969500 tickEventMs=10.9781 aim=0.00,-89.00 error=0.340 bank=8.282 omega=0.0022 outputs=0.0001,0.0001,0.0000 throttle=0.2021 scale=0.021956 trim=0.00001,-0.00008,0.00013 outputAgeMs=6.56 y=44389.61 nosePitch=89.28",
+    "TRACK t=3030 mps=600.7622731502062 vx=-10.659755989909172 vy=-600.6540673971176 vz=4.045956269837916 gate=true radius=flight terrain radius 5/13 target=5 flying=true high=true agl=46678.96528030553 recoveryDebt=false recoveryBusy=false eligibleExternalQueue=0 meshCoverage=true known=0 sent=0 queue=0 externalQueue=0 held=0 unload=1066 delivered=1067 peakPaced=6 wallNs=38355406184400 tickEventMs=4.3342 aim=70.00,89.00 error=0.137 bank=1.084 omega=0.0033 outputs=0.0002,-0.0001,-0.0001 throttle=0.0000 scale=0.017733 trim=0.00019,-0.00009,0.00018 outputAgeMs=5.53 y=47007.00 nosePitch=-88.91",
+    "TRACK t=3310 mps=740.5807956829882 vx=-7.876947848126292 vy=-740.5081416293979 vz=6.749874637462199 gate=true radius=flight terrain radius 5/13 target=5 flying=true high=true agl=37301.64257782008 recoveryDebt=false recoveryBusy=false eligibleExternalQueue=0 meshCoverage=true known=1 sent=0 queue=0 externalQueue=0 held=0 unload=1067 delivered=1068 peakPaced=6 wallNs=38369408496500 tickEventMs=7.7518 aim=70.00,89.00 error=0.390 bank=19.463 omega=0.0009 outputs=-0.0000,-0.0000,0.0000 throttle=0.0000 scale=0.011669 trim=0.00009,-0.00006,0.00013 outputAgeMs=7.59 y=37629.67 nosePitch=-89.20",
+    "TRACK t=3590 mps=880.3999981461665 vx=-9.878561524674296 vy=-880.3089570777956 vz=7.9190180310979486 gate=true radius=flight terrain radius 5/13 target=5 flying=true high=true agl=25969.356189394446 recoveryDebt=false recoveryBusy=false eligibleExternalQueue=0 meshCoverage=true known=0 sent=0 queue=0 externalQueue=0 held=0 unload=1067 delivered=1068 peakPaced=6 wallNs=38383407785900 tickEventMs=5.5214 aim=70.00,89.00 error=0.359 bank=17.277 omega=0.0000 outputs=-0.0000,-0.0000,0.0000 throttle=0.0000 scale=0.008257 trim=0.00004,-0.00003,0.00009 outputAgeMs=3.09 y=26297.38 nosePitch=-89.18"
+  ],
+  "contact_results": [
+    "RESULT stage=0 removed=true terminal=true destroyed=49/49 unavailable=0 at=(0.5, 240.46516021102283, 2.82157168687473) ready=true hooks=127 active=0 overflow=0 contacts=0 hitFailures=0 forced=0 missingHeight=0 unresolvedExpired=0 visualSent=0",
+    "RAY_READONLY cell=BlockPos{x=-28669952, y=240, z=12290056} now=null holder=null last=null state=null full=null from=(-2.86699515E7, 240.42150619342985, 1.229003520387509E7) to=(-2.86699515E7, 240.50881484049486, 1.2290066438689735E7)",
+    "RAY_READONLY cell=BlockPos{x=-28669952, y=240, z=12290056} now=null holder=null last=null state=null full=null from=(-2.86699515E7, 240.42128258746956, 1.2290050933711363E7) to=(-2.86699515E7, 240.59634709352017, 1.2290081943668107E7)",
+    "RESULT stage=1 removed=false terminal=false destroyed=0/49 unavailable=49 at=(48000.000000074506, 388.2435157696343, 49226.99977232583) ready=true hooks=127 active=1 overflow=0 contacts=0 hitFailures=0 forced=0 missingHeight=100 unresolvedExpired=44 visualSent=0",
+    "RESULT stage=2 removed=true terminal=true destroyed=0/0 unavailable=0 at=(48041.233863976864, 32.0, 48200.0) ready=true hooks=127 active=0 overflow=0 contacts=1 hitFailures=0 forced=0 missingHeight=113 unresolvedExpired=44 visualSent=0",
+    "END contactCases=3 failed=true"
+  ],
+  "flight_terminal": [
+    "END above400=2759 above500=1948"
+  ]
+}

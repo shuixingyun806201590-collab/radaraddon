@@ -1,0 +1,118 @@
+START native collision fingerprint=1533664408
+FIRE stage=0 type=KH31 uuid=d2099097-6caf-4987-8de0-c6f1df644a53 from=(0.5, 240.5, -91.5) target=(0.5, 240.5, 8.5) full=true free=true blocks=49 heightCached=0 heightRejected=0 heightUnsupported=0
+ROUND stage=0 dt=1 pos=(0.5, 240.5, -60.63) delta=(0.0, -0.015342094698444506, 15.999718935118214) removed=false terminal=false
+ROUND stage=0 dt=2 pos=(0.5, 240.48465790530156, -44.630281064881785) delta=(0.0, -0.01956054547940098, 15.91097304879976) removed=false terminal=false
+ROUND stage=0 dt=3 pos=(0.5, 240.46509735982215, -28.719308016082024) delta=(0.0, -0.01062827529237142, 15.819061966149063) removed=false terminal=false
+ROUND stage=0 dt=4 pos=(0.5, 240.4544690845298, -12.900246049932962) delta=(0.0, 0.010691126493055954, 15.721817736807692) removed=false terminal=false
+ROUND stage=0 dt=5 pos=(0.5, 240.46516021102283, 2.82157168687473) delta=(0.0, 0.0436540218298114, 15.617597357086895) removed=false terminal=false
+ROUND stage=0 dt=6 pos=(0.5, 240.46516021102283, 2.82157168687473) delta=(0.0, 0.0436540218298114, 15.617597357086895) removed=true terminal=true
+ROUND stage=0 dt=7 pos=(0.5, 240.46516021102283, 2.82157168687473) delta=(0.0, 0.0436540218298114, 15.617597357086895) removed=true terminal=true
+ROUND stage=0 dt=8 pos=(0.5, 240.46516021102283, 2.82157168687473) delta=(0.0, 0.0436540218298114, 15.617597357086895) removed=true terminal=true
+ROUND stage=0 dt=9 pos=(0.5, 240.46516021102283, 2.82157168687473) delta=(0.0, 0.0436540218298114, 15.617597357086895) removed=true terminal=true
+ROUND stage=0 dt=10 pos=(0.5, 240.46516021102283, 2.82157168687473) delta=(0.0, 0.0436540218298114, 15.617597357086895) removed=true terminal=true
+ROUND stage=0 dt=11 pos=(0.5, 240.46516021102283, 2.82157168687473) delta=(0.0, 0.0436540218298114, 15.617597357086895) removed=true terminal=true
+ROUND stage=0 dt=12 pos=(0.5, 240.46516021102283, 2.82157168687473) delta=(0.0, 0.0436540218298114, 15.617597357086895) removed=true terminal=true
+ROUND stage=0 dt=13 pos=(0.5, 240.46516021102283, 2.82157168687473) delta=(0.0, 0.0436540218298114, 15.617597357086895) removed=true terminal=true
+ROUND stage=0 dt=14 pos=(0.5, 240.46516021102283, 2.82157168687473) delta=(0.0, 0.0436540218298114, 15.617597357086895) removed=true terminal=true
+ROUND stage=0 dt=15 pos=(0.5, 240.46516021102283, 2.82157168687473) delta=(0.0, 0.0436540218298114, 15.617597357086895) removed=true terminal=true
+ROUND stage=0 dt=16 pos=(0.5, 240.46516021102283, 2.82157168687473) delta=(0.0, 0.0436540218298114, 15.617597357086895) removed=true terminal=true
+ROUND stage=0 dt=17 pos=(0.5, 240.46516021102283, 2.82157168687473) delta=(0.0, 0.0436540218298114, 15.617597357086895) removed=true terminal=true
+ROUND stage=0 dt=18 pos=(0.5, 240.46516021102283, 2.82157168687473) delta=(0.0, 0.0436540218298114, 15.617597357086895) removed=true terminal=true
+ROUND stage=0 dt=19 pos=(0.5, 240.46516021102283, 2.82157168687473) delta=(0.0, 0.0436540218298114, 15.617597357086895) removed=true terminal=true
+ROUND stage=0 dt=20 pos=(0.5, 240.46516021102283, 2.82157168687473) delta=(0.0, 0.0436540218298114, 15.617597357086895) removed=true terminal=true
+ROUND stage=0 dt=40 pos=(0.5, 240.46516021102283, 2.82157168687473) delta=(0.0, 0.0436540218298114, 15.617597357086895) removed=true terminal=true
+RESULT stage=0 removed=true terminal=true destroyed=49/49 unavailable=0 at=(0.5, 240.46516021102283, 2.82157168687473) ready=true hooks=127 active=0 overflow=0 contacts=0 hitFailures=0 forced=0 missingHeight=0 unresolvedExpired=0 visualSent=0
+FIRE stage=1 type=KH31 uuid=8d2d9c71-6e24-442b-8c94-18137858e169 from=(48000.000000074506, 239.99999999999966, 47899.9999999851) target=(48000.000000074506, 239.99999999999966, 47999.9999999851) full=false free=true blocks=49 heightCached=28 heightRejected=0 heightUnsupported=0
+ROUND stage=1 dt=1 pos=(48000.000000074506, 239.99999999999966, 47930.8699999851) delta=(0.0, -0.01534211365869008, 15.999718935062868) removed=false terminal=false
+PHYSICS_READBACK dt=1 result=static-ship-callback-not-supported
+HULL dt=1 loaded=true bounds=AABB[47996.500000074506, 236.49999999999966, 47999.4999999851] -> [48003.500000074506, 243.49999999999966, 48000.4999999851] localBounds=AABB[-2.8669955E7, 237.0, 1.2290056E7] -> [-2.8669948E7, 244.0, 1.2290057E7] missileLocal=(-2.86699515E7, 240.5, 1.228998737E7) armed=true ray=null
+ROUND stage=1 dt=2 pos=(48000.000000074506, 239.98465788634095, 47946.86971892016) delta=(0.0, -0.019560517468743027, 15.910924103170682) removed=false terminal=false
+PHYSICS_READBACK dt=2 result=static-ship-callback-not-supported
+HULL dt=2 loaded=true bounds=AABB[47996.500000074506, 236.49999999999966, 47999.4999999851] -> [48003.500000074506, 243.49999999999966, 48000.4999999851] localBounds=AABB[-2.8669955E7, 237.0, 1.2290056E7] -> [-2.8669948E7, 244.0, 1.2290057E7] missileLocal=(-2.86699515E7, 240.4846578863413, 1.2290003369718935E7) armed=true ray=null
+ROUND stage=1 dt=3 pos=(48000.000000074506, 239.96509736887222, 47962.78064302333) delta=(0.0, -0.010628174029828292, 15.81896527301367) removed=false terminal=false
+PHYSICS_READBACK dt=3 result=static-ship-callback-not-supported
+HULL dt=3 loaded=true bounds=AABB[47996.500000074506, 236.49999999999966, 47999.4999999851] -> [48003.500000074506, 243.49999999999966, 48000.4999999851] localBounds=AABB[-2.8669955E7, 237.0, 1.2290056E7] -> [-2.8669948E7, 244.0, 1.2290057E7] missileLocal=(-2.86699515E7, 240.46509736887256, 1.2290019280643038E7) armed=true ray=null
+ROUND stage=1 dt=4 pos=(48000.000000074506, 239.9544691948424, 47978.59960829635) delta=(0.0, 0.010691322119604366, 15.721674101808656) removed=false terminal=false
+PHYSICS_READBACK dt=4 result=static-ship-callback-not-supported
+HULL dt=4 loaded=true bounds=AABB[47996.500000074506, 236.49999999999966, 47999.4999999851] -> [48003.500000074506, 243.49999999999966, 48000.4999999851] localBounds=AABB[-2.8669955E7, 237.0, 1.2290056E7] -> [-2.8669948E7, 244.0, 1.2290057E7] missileLocal=(-2.86699515E7, 240.45446919484274, 1.2290035099608311E7) armed=true ray=null
+ROUND stage=1 dt=5 pos=(48000.000000074506, 239.96516051696202, 47994.32128239815) delta=(0.0, 0.04365432353250766, 15.617407321455966) removed=false terminal=false
+PHYSICS_READBACK dt=5 result=static-ship-callback-not-supported
+RAY_READONLY cell=BlockPos{x=-28669952, y=240, z=12290056} now=null holder=null last=null state=null full=null from=(-2.86699515E7, 240.42150619342985, 1.229003520387509E7) to=(-2.86699515E7, 240.50881484049486, 1.2290066438689735E7)
+HULL dt=5 loaded=true bounds=AABB[47996.500000074506, 236.49999999999966, 47999.4999999851] -> [48003.500000074506, 243.49999999999966, 48000.4999999851] localBounds=AABB[-2.8669955E7, 237.0, 1.2290056E7] -> [-2.8669948E7, 244.0, 1.2290057E7] missileLocal=(-2.86699515E7, 240.46516051696236, 1.2290050821282413E7) armed=true ray=null
+ROUND stage=1 dt=6 pos=(48000.000000074506, 240.00881484049452, 48009.93868971961) delta=(0.0, 0.08753225302531305, 15.504978371852399) removed=false terminal=false
+PHYSICS_READBACK dt=6 result=static-ship-callback-not-supported
+RAY_READONLY cell=BlockPos{x=-28669952, y=240, z=12290056} now=null holder=null last=null state=null full=null from=(-2.86699515E7, 240.42128258746956, 1.2290050933711363E7) to=(-2.86699515E7, 240.59634709352017, 1.2290081943668107E7)
+HULL dt=6 loaded=true bounds=AABB[47996.500000074506, 236.49999999999966, 47999.4999999851] -> [48003.500000074506, 243.49999999999966, 48000.4999999851] localBounds=AABB[-2.8669955E7, 237.0, 1.2290056E7] -> [-2.8669948E7, 244.0, 1.2290057E7] missileLocal=(-2.86699515E7, 240.50881484049486, 1.2290066438689735E7) armed=true ray=null
+ROUND stage=1 dt=7 pos=(48000.000000074506, 240.09634709351982, 48025.44366809146) delta=(0.0, 0.14160945862098825, 15.383596625879703) removed=false terminal=false
+PHYSICS_READBACK dt=7 result=static-ship-callback-not-supported
+HULL dt=7 loaded=true bounds=AABB[47996.500000074506, 236.49999999999966, 47999.4999999851] -> [48003.500000074506, 243.49999999999966, 48000.4999999851] localBounds=AABB[-2.8669955E7, 237.0, 1.2290056E7] -> [-2.8669948E7, 244.0, 1.2290057E7] missileLocal=(-2.86699515E7, 240.59634709352017, 1.2290081943668107E7) armed=true ray=null
+ROUND stage=1 dt=8 pos=(48000.000000074506, 240.23795655214082, 48040.827264717336) delta=(0.0, 0.2051830779532158, 15.252812353434509) removed=false terminal=false
+PHYSICS_READBACK dt=8 result=static-ship-callback-not-supported
+HULL dt=8 loaded=true bounds=AABB[47996.500000074506, 236.49999999999966, 47999.4999999851] -> [48003.500000074506, 243.49999999999966, 48000.4999999851] localBounds=AABB[-2.8669955E7, 237.0, 1.2290056E7] -> [-2.8669948E7, 244.0, 1.2290057E7] missileLocal=(-2.86699515E7, 240.73795655214116, 1.2290097327264732E7) armed=true ray=null
+ROUND stage=1 dt=9 pos=(48000.000000074506, 240.44313963009404, 48056.08007707077) delta=(0.0, 0.2775643154498858, 15.112466266131392) removed=false terminal=false
+PHYSICS_READBACK dt=9 result=static-ship-callback-not-supported
+HULL dt=9 loaded=true bounds=AABB[47996.500000074506, 236.49999999999966, 47999.4999999851] -> [48003.500000074506, 243.49999999999966, 48000.4999999851] localBounds=AABB[-2.8669955E7, 237.0, 1.2290056E7] -> [-2.8669948E7, 244.0, 1.2290057E7] missileLocal=(-2.86699515E7, 240.94313963009438, 1.2290112580077086E7) armed=true ray=null
+ROUND stage=1 dt=10 pos=(48000.000000074506, 240.72070394554393, 48071.1925433369) delta=(0.0, 0.3580806384480275, 14.962642969694658) removed=false terminal=false
+PHYSICS_READBACK dt=10 result=static-ship-callback-not-supported
+HULL dt=10 loaded=true bounds=AABB[47996.500000074506, 236.49999999999966, 47999.4999999851] -> [48003.500000074506, 243.49999999999966, 48000.4999999851] localBounds=AABB[-2.8669955E7, 237.0, 1.2290056E7] -> [-2.8669948E7, 244.0, 1.2290057E7] missileLocal=(-2.86699515E7, 241.22070394554427, 1.2290127692543352E7) armed=true ray=null
+ROUND stage=1 dt=11 pos=(48000.000000074506, 241.07878458399196, 48086.1551863066) delta=(0.0, 0.4460784865381677, 14.803627978208763) removed=false terminal=false
+PHYSICS_READBACK dt=11 result=static-ship-callback-not-supported
+HULL dt=11 loaded=true bounds=AABB[47996.500000074506, 236.49999999999966, 47999.4999999851] -> [48003.500000074506, 243.49999999999966, 48000.4999999851] localBounds=AABB[-2.8669955E7, 237.0, 1.2290056E7] -> [-2.8669948E7, 244.0, 1.2290057E7] missileLocal=(-2.86699515E7, 241.5787845839923, 1.2290142655186322E7) armed=true ray=null
+ROUND stage=1 dt=12 pos=(48000.000000074506, 241.52486307053013, 48100.95881428481) delta=(0.0, 0.5409261664732571, 14.63586815138399) removed=false terminal=false
+PHYSICS_READBACK dt=12 result=static-ship-callback-not-supported
+HULL dt=12 loaded=true bounds=AABB[47996.500000074506, 236.49999999999966, 47999.4999999851] -> [48003.500000074506, 243.49999999999966, 48000.4999999851] localBounds=AABB[-2.8669955E7, 237.0, 1.2290056E7] -> [-2.8669948E7, 244.0, 1.2290057E7] missileLocal=(-2.86699515E7, 242.02486307053047, 1.22901574588143E7) armed=true ray=null
+ROUND stage=1 dt=13 pos=(48000.000000074506, 242.0657892370034, 48115.59468243619) delta=(0.0, 0.6373306365873762, 14.470455489716814) removed=false terminal=false
+ROUND stage=1 dt=14 pos=(48000.000000074506, 242.70311987359077, 48130.06513792591) delta=(0.0, 0.7271731750102141, 14.323741079503337) removed=false terminal=false
+ROUND stage=1 dt=15 pos=(48000.000000074506, 243.430293048601, 48144.38887900541) delta=(0.0, 0.8109205918984763, 14.193520252593919) removed=false terminal=false
+ROUND stage=1 dt=16 pos=(48000.000000074506, 244.24121364049947, 48158.582399258004) delta=(0.0, 0.8890303539992495, 14.07775411740945) removed=false terminal=false
+ROUND stage=1 dt=17 pos=(48000.000000074506, 245.13024399449873, 48172.660153375415) delta=(0.0, 0.9619152347394567, 13.974687014928117) removed=false terminal=false
+ROUND stage=1 dt=18 pos=(48000.000000074506, 246.09215922923818, 48186.63484039034) delta=(0.0, 1.0299497796506312, 13.882802410970235) removed=false terminal=false
+ROUND stage=1 dt=19 pos=(48000.000000074506, 247.1221090088888, 48200.51764280131) delta=(0.0, 1.0934755328001262, 13.800786517939676) removed=false terminal=false
+ROUND stage=1 dt=20 pos=(48000.000000074506, 248.2155845416889, 48214.318429319246) delta=(0.0, 1.1528052917627671, 13.727498118738461) removed=false terminal=false
+ROUND stage=1 dt=40 pos=(48000.000000074506, 278.610049002351, 48481.637073025355) delta=(0.0, 1.7812821814700943, 13.167020852838014) removed=false terminal=false
+PHYSICS_READBACK final=static-ship-callback-not-supported
+ROUND stage=1 dt=60 pos=(48000.000000074506, 315.68176237390884, 48741.66231214395) delta=(0.0, 1.8576979184428732, 12.618702706084623) removed=false terminal=false
+ROUND stage=1 dt=80 pos=(48000.000000074506, 352.36639574470644, 48988.25574002903) delta=(0.0, 1.810218709713371, 12.077504623278886) removed=false terminal=false
+ROUND stage=1 dt=100 pos=(48000.000000074506, 388.2435157696343, 49226.99977232583) delta=(0.0, 1.778928161040544, 11.816280979288612) removed=false terminal=false
+RESULT stage=1 removed=false terminal=false destroyed=0/49 unavailable=49 at=(48000.000000074506, 388.2435157696343, 49226.99977232583) ready=true hooks=127 active=1 overflow=0 contacts=0 hitFailures=0 forced=0 missingHeight=100 unresolvedExpired=44 visualSent=0
+GROUND cached=74 pending=84
+FIRE stage=2 type=KH31 uuid=b9e118be-54e9-4a58-aa65-b3c73e9593fb from=(48000.0, 500.0, 48200.0) target=(48000.0, 40.0, 48200.0) full=false free=true blocks=0 heightCached=90 heightRejected=0 heightUnsupported=0
+ROUND stage=2 dt=1 pos=(48000.0, 469.13, 48200.0) delta=(0.006315001047375145, -15.999764145559489, 0.0) removed=false terminal=false
+ROUND stage=2 dt=2 pos=(48000.00631500105, 453.1302358544405, 48200.0) delta=(0.025268207287436492, -15.957249379607271, 0.0) removed=false terminal=false
+ROUND stage=2 dt=3 pos=(48000.031583208336, 437.17298647483324, 48200.0) delta=(0.055903584918236715, -15.90967601538251, 0.0) removed=false terminal=false
+ROUND stage=2 dt=4 pos=(48000.08748679325, 421.26331045945074, 48200.0) delta=(0.09750097900627362, -15.85539196666198, 0.0) removed=false terminal=false
+ROUND stage=2 dt=5 pos=(48000.184987772256, 405.4079184927888, 48200.0) delta=(0.1493581786025533, -15.79310026617541, 0.0) removed=false terminal=false
+HEIGHT dt=5 sample=AmmoHeightSample[dimensionId=1, chunkKey=12936441498552, generation=2, configVersion=1533664408, maxHeight=33] cached=92 pending=66 unsupported=0
+ROUND stage=2 dt=6 pos=(48000.33434595086, 389.61481822661335, 48200.0) delta=(0.21078829908796037, -15.721821018938462, 0.0) removed=false terminal=false
+ROUND stage=2 dt=7 pos=(48000.54513424995, 373.8929972076749, 48200.0) delta=(0.28111876429871885, -15.640856960752428, 0.0) removed=false terminal=false
+ROUND stage=2 dt=8 pos=(48000.82625301425, 358.25214024692247, 48200.0) delta=(0.35969148675505275, -15.549761667917, 0.0) removed=false terminal=false
+ROUND stage=2 dt=9 pos=(48001.185944501005, 342.7023785790055, 48200.0) delta=(0.44586390721763725, -15.448309791248604, 0.0) removed=false terminal=false
+ROUND stage=2 dt=10 pos=(48001.63180840822, 327.25406878775686, 48200.0) delta=(0.5390106070332831, -15.336468933335052, 0.0) removed=false terminal=false
+HEIGHT dt=10 sample=AmmoHeightSample[dimensionId=1, chunkKey=12936441498552, generation=2, configVersion=1533664408, maxHeight=33] cached=95 pending=64 unsupported=0
+ROUND stage=2 dt=11 pos=(48002.17081901526, 311.91759985442184, 48200.0) delta=(0.6385252519985718, -15.214372968980898, 0.0) removed=false terminal=false
+ROUND stage=2 dt=12 pos=(48002.809344267254, 296.7032268854409, 48200.0) delta=(0.7438226670408313, -15.08229673739754, 0.0) removed=false terminal=false
+ROUND stage=2 dt=13 pos=(48003.553166934296, 281.6209301480434, 48200.0) delta=(0.8543408781599203, -14.940632120716526, 0.0) removed=false terminal=false
+ROUND stage=2 dt=14 pos=(48004.40750781246, 266.68029802732684, 48200.0) delta=(0.9695429923769266, -14.789865575066083, 0.0) removed=false terminal=false
+ROUND stage=2 dt=15 pos=(48005.37705080483, 251.89043245226077, 48200.0) delta=(1.0889188180424767, -14.63055720485986, 0.0) removed=false terminal=false
+HEIGHT dt=15 sample=AmmoHeightSample[dimensionId=1, chunkKey=12936441498552, generation=2, configVersion=1533664408, maxHeight=33] cached=98 pending=63 unsupported=0
+ROUND stage=2 dt=16 pos=(48006.46596962288, 237.2598752474009, 48200.0) delta=(1.211986156662635, -14.463321474387694, 0.0) removed=false terminal=false
+ROUND stage=2 dt=17 pos=(48007.67795577954, 222.79655377301322, 48200.0) delta=(1.338291723190234, -14.28880963885149, 0.0) removed=false terminal=false
+ROUND stage=2 dt=18 pos=(48009.01624750273, 208.50774413416173, 48200.0) delta=(1.467411674283497, -14.107693954563343, 0.0) removed=false terminal=false
+ROUND stage=2 dt=19 pos=(48010.483659177014, 194.4000501795984, 48200.0) delta=(1.5989517431925073, -13.920653699340605, 0.0) removed=false terminal=false
+ROUND stage=2 dt=20 pos=(48012.08261092021, 180.47939648025778, 48200.0) delta=(1.7325469956375072, -13.728363002717904, 0.0) removed=false terminal=false
+HEIGHT dt=20 sample=AmmoHeightSample[dimensionId=1, chunkKey=12936441498552, generation=2, configVersion=1533664408, maxHeight=33] cached=100 pending=63 unsupported=0
+HEIGHT dt=25 sample=null cached=104 pending=61 unsupported=0
+HEIGHT dt=30 sample=null cached=106 pending=62 unsupported=0
+HEIGHT dt=35 sample=AmmoHeightSample[dimensionId=1, chunkKey=12936441498554, generation=2, configVersion=1533664408, maxHeight=32] cached=109 pending=61 unsupported=0
+ROUND stage=2 dt=40 pos=(48041.233863976864, 32.0, 48200.0) delta=(3.819087667166651, -10.601071095117257, 0.0) removed=true terminal=true
+HEIGHT dt=40 sample=AmmoHeightSample[dimensionId=1, chunkKey=12936441498554, generation=2, configVersion=1533664408, maxHeight=32] cached=111 pending=59 unsupported=0
+HEIGHT dt=45 sample=AmmoHeightSample[dimensionId=1, chunkKey=12936441498554, generation=2, configVersion=1533664408, maxHeight=32] cached=113 pending=57 unsupported=0
+HEIGHT dt=50 sample=AmmoHeightSample[dimensionId=1, chunkKey=12936441498554, generation=2, configVersion=1533664408, maxHeight=32] cached=116 pending=54 unsupported=0
+HEIGHT dt=55 sample=AmmoHeightSample[dimensionId=1, chunkKey=12936441498554, generation=2, configVersion=1533664408, maxHeight=32] cached=119 pending=51 unsupported=0
+ROUND stage=2 dt=60 pos=(48041.233863976864, 32.0, 48200.0) delta=(3.819087667166651, -10.601071095117257, 0.0) removed=true terminal=true
+HEIGHT dt=60 sample=AmmoHeightSample[dimensionId=1, chunkKey=12936441498554, generation=2, configVersion=1533664408, maxHeight=32] cached=121 pending=49 unsupported=0
+HEIGHT dt=65 sample=AmmoHeightSample[dimensionId=1, chunkKey=12936441498554, generation=2, configVersion=1533664408, maxHeight=32] cached=122 pending=48 unsupported=0
+HEIGHT dt=70 sample=AmmoHeightSample[dimensionId=1, chunkKey=12936441498554, generation=2, configVersion=1533664408, maxHeight=32] cached=124 pending=46 unsupported=0
+HEIGHT dt=75 sample=AmmoHeightSample[dimensionId=1, chunkKey=12936441498554, generation=2, configVersion=1533664408, maxHeight=32] cached=126 pending=44 unsupported=0
+RESULT stage=2 removed=true terminal=true destroyed=0/0 unavailable=0 at=(48041.233863976864, 32.0, 48200.0) ready=true hooks=127 active=0 overflow=0 contacts=1 hitFailures=0 forced=0 missingHeight=113 unresolvedExpired=44 visualSent=0
+END contactCases=3 failed=true
