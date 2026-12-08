@@ -9,5 +9,6 @@ final class ChunkFreeFlightEntry {
     long impactAt = Long.MIN_VALUE;
     net.minecraft.world.phys.Vec3 previous;
     ChunkFreeGroundContact ground;
+    ChunkFreeShipContact hull;
     ChunkFreeFlightEntry(Entity e) { id = e.getUUID(); entity = new WeakReference<>(e); }
 }

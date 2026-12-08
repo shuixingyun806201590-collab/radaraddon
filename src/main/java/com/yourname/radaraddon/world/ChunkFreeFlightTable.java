@@ -8,6 +8,8 @@ final class ChunkFreeFlightTable {
     final ConcurrentHashMap<UUID, ChunkFreeFlightEntry> entries = new ConcurrentHashMap<>();
     private volatile ChunkFreeFlightEntry[] snapshot = EMPTY;
     long overflow, contacts, forcedRemoval, missingSamples, unresolvedExpired, visualSent, hitFailures;
+    long hullContacts, hullUnresolved;
+    int shipRayBudget;
 
     synchronized boolean add(UUID id, ChunkFreeFlightEntry entry) {
         if (!ChunkFreePolicy.admit(true, true, true, true, false, true, entries.size())) {

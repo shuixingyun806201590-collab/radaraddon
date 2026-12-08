@@ -169,6 +169,7 @@ public final class ChunkFreeWeapons {
         ChunkFreeFlightTable table = ACTIVE.get(level);
         if (table == null || table.entries.isEmpty()) return;
         boolean heightPrepared = false;
+        table.shipRayBudget = 32;
         for (ChunkFreeFlightEntry entry : table.snapshot()) {
             Entity e = entry.entity.get();
             if (e == null || e.isRemoved() || e.level() != level || !active(e)
@@ -191,26 +192,39 @@ public final class ChunkFreeWeapons {
             // A teleport/rebase is not a missile flight segment.
             double sane=Math.max(64,e.getDeltaMovement().length()*4+4);
             if(previous.distanceToSqr(current)>sane*sane) previous=current;
+            // Hull results are consumed only while this exact live entity remains registered.
+            if (com.yourname.radaraddon.vs2.VS2ShipOps.looksLikeShipyardCoord(current)) continue;
+            if (entry.hull == null) entry.hull = new ChunkFreeShipContact();
+            long unresolvedHull = entry.hull.unresolved;
+            BlockHitResult hullHit = entry.hull.poll(now);
+            entry.hull.submit(level, e, previous, current, now, table);
+            table.hullUnresolved += entry.hull.unresolved - unresolvedHull;
+            // Keep the existing arming, own-airframe, dud and decoy rules.
+            if (hullHit != null && com.yourname.radaraddon.BreadMissileVsSafety.shouldIgnoreImpact(e, hullHit))
+                hullHit = null;
+            if (e.isRemoved()) continue;
+            Vec3 pos = hullHit == null ? null : hullHit.getLocation();
             int cx = e.getBlockX() >> 4, cz = e.getBlockZ() >> 4;
             int px=net.minecraft.util.Mth.floor(previous.x)>>4,pz=net.minecraft.util.Mth.floor(previous.z)>>4;
-            if ((entry.ground==null || !entry.ground.pending()) && cx==px && cz==pz
-                    && level.getChunkSource().getChunkNow(cx, cz) != null) {
-                entry.ground=null;
-                continue;
+            if (pos == null) {
+                if ((entry.ground==null || !entry.ground.pending()) && cx==px && cz==pz
+                        && level.getChunkSource().getChunkNow(cx, cz) != null) {
+                    entry.ground=null;
+                    continue;
+                }
+                if (!heightPrepared) {
+                    AmmoBaseHeightService.prepareChunkFreePass(level);
+                    heightPrepared = true;
+                }
+                AmmoBaseHeightService.surfaceForMotion(level,current,e.getDeltaMovement());
+                if(entry.ground==null) entry.ground=new ChunkFreeGroundContact(level);
+                long expired=entry.ground.expired;
+                pos=entry.ground.check(previous,current,now);
+                table.unresolvedExpired+=entry.ground.expired-expired;
+                if(entry.ground.pending()) table.missingSamples++;
+                if(pos==null) continue;
             }
-            // Do not interpret VS shipyard storage coordinates as terrain.
-            if (com.yourname.radaraddon.vs2.VS2ShipOps.looksLikeShipyardCoord(e.position())) continue;
-            if (!heightPrepared) {
-                AmmoBaseHeightService.prepareChunkFreePass(level);
-                heightPrepared = true;
-            }
-            AmmoBaseHeightService.surfaceForMotion(level,current,e.getDeltaMovement());
-            if(entry.ground==null) entry.ground=new ChunkFreeGroundContact(level);
-            long expired=entry.ground.expired;
-            Vec3 pos=entry.ground.check(previous,current,now);
-            table.unresolvedExpired+=entry.ground.expired-expired;
-            if(entry.ground.pending()) table.missingSamples++;
-            if(pos==null) continue;
+            if (hullHit != null) table.hullContacts++;
             entry.impactAt = now;
             table.contacts++;
             RiderChunkGate.enter(e, 1);
@@ -218,7 +232,7 @@ public final class ChunkFreeWeapons {
                 e.setPos(pos.x, pos.y, pos.z);
                 if (e instanceof Projectile) {
                     try {
-                        ON_HIT.invoke(e, new BlockHitResult(pos, Direction.UP, BlockPos.containing(pos), false));
+                        ON_HIT.invoke(e, hullHit != null ? hullHit : new BlockHitResult(pos, Direction.UP, BlockPos.containing(pos), false));
                     } catch (ReflectiveOperationException | RuntimeException ex) {
                         Throwable cause = ex instanceof InvocationTargetException ite && ite.getCause() != null
                                 ? ite.getCause() : ex;
@@ -258,7 +272,7 @@ public final class ChunkFreeWeapons {
         ChunkFreeFlightTable t = ACTIVE.get(level);
         return "ready=" + serverReady + " hooks=" + ChunkFreeHookAudit.applied()
                 + (t == null ? " active=0" : " active=" + t.entries.size() + " overflow=" + t.overflow
-                + " contacts=" + t.contacts + " hitFailures=" + t.hitFailures + " forced=" + t.forcedRemoval
+                + " hullContacts=" + t.hullContacts + " hullUnresolved=" + t.hullUnresolved + " contacts=" + t.contacts + " hitFailures=" + t.hitFailures + " forced=" + t.forcedRemoval
                 + " missingHeight=" + t.missingSamples + " unresolvedExpired=" + t.unresolvedExpired + " visualSent=" + t.visualSent);
     }
 }

@@ -10,7 +10,7 @@ public final class NativeShipRayRequest {
     /** Null means pending. Expiration is never reported as a geometric miss. */
     public NativeShipRayResult result(){
         NativeShipRayResult ready=result;
-        return ready!=null?ready:System.nanoTime()>deadline?new NativeShipRayResult("expired",null,0,0,0):null;
+        return System.nanoTime()>deadline?new NativeShipRayResult("expired",null,0,0,0):ready;
     }
     void fail(String reason){result=new NativeShipRayResult(reason,null,0,0,0);}
 }
