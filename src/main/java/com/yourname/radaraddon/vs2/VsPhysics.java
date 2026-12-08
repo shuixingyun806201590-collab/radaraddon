@@ -771,6 +771,12 @@ public final class VsPhysics {
       return ShipVoxelReadbackInducer.request(driver, targetShip, x, y, z);
    }
 
+   /** Submit on server thread; poll immutable result there. Never waits for physics or loads chunks. */
+   public static NativeShipRayRequest traceNativeShipVia(@Nullable Object driver,long targetShip,
+         double ax,double ay,double az,double bx,double by,double bz) {
+      return NativeShipRayInducer.submit(driver,targetShip,ax,ay,az,bx,by,bz);
+   }
+
    public static ShipVoxelReadback probeShipVoxel(@Nullable Object ship, int x, int y, int z) {
       return ShipVoxelReadbackInducer.request(ship, x, y, z);
    }
