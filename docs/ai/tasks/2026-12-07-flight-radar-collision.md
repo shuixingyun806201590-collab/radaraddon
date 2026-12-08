@@ -107,3 +107,11 @@
 
 - 12-08 移动靶补修：服务器提交时捕获prevTick/current姿态，将弹道两个端点分别转入对应船体局部坐标；不可变NativeShipRayFrame随请求与重试保留，物理阶段不再拿排队后的新姿态重解释旧弹道。静止弹体也检查移动船体。结果保留局部接触点，最终起爆时重新投影到当前船体位置，避免对着船已离开的旧世界位置起爆。该方法是tick内相对线段近似，不宣称任意高速旋转的连续曲线精确求交；现有粗筛64格余量不等于无限速度保证。
 - 使用实际Krunch体素的批处理检查15项通过，新增横穿静止弹体、输入矩阵后续变更隔离、重试沿用姿态、旋转端点和局部接触点；不是游戏验收。初次完整编译暴露本地Ship编译接口缺少两姿态getter，已改VsPhysics内部缓存反射获取，实际运行VS2.3 javap确认接口存在。最终compileJava成功51s。
+
+- 综合封存eca12e17a，reobfJar/sealCores成功2m37s，CRC/三seal/无Work通过，SHA256 e4571ddd52e66279712422015b340a06176d675c959ec80f36b9a2bfd0c41337。隔离运行20261208-142949-candidate-bc977正常END/exit0，flight4440、above400=2764、above500=1953。HUD synthetic9项+相机6m通过（真实调用生产输入处理器，不代替物理鼠标点击完整雷达面板）；相机lift6.0、horizontalError0，六档实际profile已记录。
+- 碰撞结果：普通墙49/49拆除；静态无driver诊断nativeContacts1、terminal=true，末次625块均unavailable所以不能声称该诊断拆块已核实；未加载陆地terminal=true。真实KH31挂架FIRE338.02m/s/full=false/ticking=false，native命中后起爆，dt80读取确认250/625拆除、unavailable0；dt160已释放关注导致625不可读，不能覆盖前次成功或解释成修复丢块。载机持续约350m/s。完整证据candidate-bc977；本轮含靶场、爆炸和HUD操作，平均102.44/low14.96不是性能对照，不据此宣称FPS收益。
+
+- 同一探针、同一航线、13/DH64、单MC、无碰撞/HUD操作的一对性能复测：base-02be2与candidate-eba05均END/exit0。400..4400tick平均81.93→97.99 FPS，1% low13.20→20.90，>50ms66→38，>100ms19→11，最长580.59→355.95ms。爬升low15.44→50.46，俯冲21.37→45.52；垂直合格249/250样本，误判183→0。水平段>50ms36→37，不能宣称水平长帧已稳定减少；本轮是高空航线，不冒充低空证据，单对不等于多轮稳定保证。
+- 新版筛选JFR未抓到Render/Server>=70ms的ZAllocationStall/ThreadPark/MonitorEnter；DH读锁等待累计39ms（>=15ms事件），SamNode绘制等为CPU采样热点。并发GC的178..324ms事件不是同长STW暂停，不据此认定356ms帧根因。JFR全量留本机，只归档过滤文本。
+
+- 15:09 按既有授权备份替换海猴为eca12e17a/E4571DDD，回读一致，备份deployment-backups/20261208-150912。仅海猴客户端，未同步专服/未启动正式游戏，13/DH64与存档不改。当前仍不宣布全部验收完成：六雷达实际目标侧后扇区/锁定耗时、物理HUD点击、移动靶实机、水平与低空长帧稳定性尚缺完整证据；代码及本批已有实机结果交付，不以部署代替这些结论。

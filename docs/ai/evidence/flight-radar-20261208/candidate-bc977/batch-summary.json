@@ -1,0 +1,77 @@
+{
+  "run": "20261208-142949-candidate-bc977",
+  "flight_after_warmup": {
+    "frames": 20510,
+    "mean_fps": 102.43880283318278,
+    "one_percent_low": 14.964404403701684,
+    "p99_ms": 23.9022,
+    "max_ms": 448.8693,
+    "over50": 77,
+    "over100": 36
+  },
+  "horizontal": {
+    "frames": 6845,
+    "mean_fps": 85.32270416615594,
+    "one_percent_low": 7.468367566814939,
+    "p99_ms": 58.8651,
+    "max_ms": 448.8693,
+    "over50": 76,
+    "over100": 36
+  },
+  "climb": {
+    "frames": 4550,
+    "mean_fps": 113.75736436737574,
+    "one_percent_low": 60.030174297611076,
+    "p99_ms": 13.7787,
+    "max_ms": 31.1227,
+    "over50": 0,
+    "over100": 0
+  },
+  "dive": {
+    "frames": 4570,
+    "mean_fps": 114.26086735109376,
+    "one_percent_low": 65.18713597058756,
+    "p99_ms": 13.517,
+    "max_ms": 21.7985,
+    "over50": 0,
+    "over100": 0
+  },
+  "recover": {
+    "frames": 2257,
+    "mean_fps": 112.83935135041307,
+    "one_percent_low": 52.162155358402764,
+    "p99_ms": 14.2138,
+    "max_ms": 64.8875,
+    "over50": 1,
+    "over100": 0
+  },
+  "vertical_qualified_samples": 251,
+  "vertical_gate_false": 0,
+  "vertical_flying_false": 0,
+  "vertical_radius_examples": [
+    "TRACK t=2070 mps=439.228897350436 vx=43.10893642657902 vy=428.1996868891292 vz=87.79904336552136 gate=true radius=flight terrain radius 5/13 target=5 flying=true high=true agl=3885.37477374677 recoveryDebt=false recoveryBusy=false eligibleExternalQueue=0 meshCoverage=true known=0 sent=0 queue=0 externalQueue=0 held=0 unload=1028 delivered=1028 peakPaced=6 wallNs=50870497207400 tickEventMs=4.4078 aim=0.00,-89.00 error=11.713 bank=45.217 omega=0.3965 outputs=-0.0188,-0.0168,-0.0133 throttle=0.2155 scale=0.033174 trim=-0.00036,-0.00001,0.00014 outputAgeMs=11.86 y=4197.87 nosePitch=77.39",
+    "TRACK t=2320 mps=439.8922744209652 vx=1.0461395879974589 vy=439.86713116115425 vz=4.5853692619130015 gate=true radius=flight terrain radius 5/13 target=5 flying=true high=true agl=9376.74985941873 recoveryDebt=false recoveryBusy=false eligibleExternalQueue=0 meshCoverage=true known=0 sent=0 queue=0 externalQueue=0 held=0 unload=1028 delivered=1028 peakPaced=6 wallNs=50882999488800 tickEventMs=5.5645 aim=0.00,-89.00 error=0.431 bank=6.618 omega=0.0012 outputs=0.0002,0.0001,-0.0000 throttle=0.2022 scale=0.033074 trim=-0.00025,-0.00022,0.00021 outputAgeMs=10.19 y=9688.77 nosePitch=89.39",
+    "TRACK t=2570 mps=539.7963323999404 vx=1.5451314387610182 vy=539.7547956003109 vz=6.515647913329303 gate=true radius=flight terrain radius 5/13 target=5 flying=true high=true agl=15468.74398573435 recoveryDebt=false recoveryBusy=false eligibleExternalQueue=0 meshCoverage=true known=0 sent=0 queue=0 externalQueue=0 held=0 unload=1028 delivered=1028 peakPaced=6 wallNs=50895497748600 tickEventMs=5.1737 aim=0.00,-89.00 error=0.354 bank=7.229 omega=0.0034 outputs=0.0001,0.0001,0.0000 throttle=0.2042 scale=0.021964 trim=-0.00001,-0.00010,0.00015 outputAgeMs=5.07 y=15780.77 nosePitch=89.29",
+    "TRACK t=2820 mps=539.3578082223642 vx=-73.12390640436206 vy=532.8217130550183 vz=40.75244409497827 gate=true radius=flight terrain radius 5/13 target=5 flying=true high=true agl=22205.57798945293 recoveryDebt=false recoveryBusy=false eligibleExternalQueue=0 meshCoverage=true known=0 sent=0 queue=0 externalQueue=0 held=0 unload=1028 delivered=1028 peakPaced=6 wallNs=50907998030400 tickEventMs=4.3047 aim=70.00,89.00 error=169.752 bank=68.468 omega=0.7236 outputs=0.0054,-0.0306,0.0182 throttle=0.2123 scale=0.022000 trim=0.00011,-0.00005,0.00010 outputAgeMs=1.45 y=22517.80 nosePitch=80.74",
+    "TRACK t=3190 mps=679.8915852783512 vx=-6.86697217694018 vy=-679.8263332934584 vz=6.447401507757604 gate=true radius=flight terrain radius 5/13 target=5 flying=true high=true agl=14659.739093246784 recoveryDebt=false recoveryBusy=false eligibleExternalQueue=0 meshCoverage=true known=1 sent=1 queue=0 externalQueue=0 held=0 unload=1028 delivered=1029 peakPaced=6 wallNs=50926498137100 tickEventMs=4.1111 aim=70.00,89.00 error=0.426 bank=22.559 omega=0.0015 outputs=-0.0000,-0.0001,0.0000 throttle=0.0000 scale=0.013845 trim=0.00014,-0.00007,0.00018 outputAgeMs=12.69 y=14987.76 nosePitch=-89.21",
+    "TRACK t=3440 mps=803.9977495847806 vx=-54.69971818907652 vy=-800.3076281046378 vz=54.111205539666116 gate=true radius=flight terrain radius 5/13 target=5 flying=true high=true agl=5381.113879396685 recoveryDebt=false recoveryBusy=false eligibleExternalQueue=0 meshCoverage=true known=1 sent=0 queue=0 externalQueue=0 held=0 unload=1029 delivered=1029 peakPaced=6 wallNs=50938997378900 tickEventMs=4.4384 aim=0.00,0.00 error=85.783 bank=22.617 omega=0.5460 outputs=-0.0253,-0.0129,-0.0119 throttle=0.0000 scale=0.009901 trim=0.00007,-0.00005,0.00013 outputAgeMs=8.22 y=5709.26 nosePitch=-84.09"
+  ],
+  "contact_results": [
+    "RESULT stage=0 removed=true terminal=true destroyed=49/49 unavailable=0 at=(0.5, 240.46516021102283, 2.82157168687473) ready=true hooks=127 active=0 overflow=0 hullContacts=0 hullUnresolved=0 hullExpired=0 hullNoDriver=0 hullIncomplete=0 hullWatch=0/0 contacts=0 hitFailures=0 forced=0 missingHeight=0 unresolvedExpired=0 visualSent=0",
+    "RAY_READONLY cell=BlockPos{x=-28669952, y=240, z=12290056} now=null holder=null last=null state=null full=null from=(-2.86699515E7, 240.42150619342985, 1.229003520387509E7) to=(-2.86699515E7, 240.50881484049486, 1.2290066438689735E7)",
+    "RAY_READONLY cell=BlockPos{x=-28669952, y=240, z=12290056} now=null holder=null last=null state=null full=null from=(-2.86699515E7, 240.42128258746956, 1.2290050933711363E7) to=(-2.86699515E7, 240.59634709352017, 1.2290081943668107E7)",
+    "RESULT stage=1 removed=true terminal=true destroyed=0/625 unavailable=625 at=(48000.0000000149, 239.97963624960929, 47999.49999990687) ready=true hooks=127 active=0 overflow=0 hullContacts=1 hullUnresolved=0 hullExpired=0 hullNoDriver=0 hullIncomplete=0 hullWatch=1/0 contacts=1 hitFailures=0 forced=0 missingHeight=25 unresolvedExpired=5 visualSent=0",
+    "RESULT stage=2 removed=true terminal=true destroyed=0/0 unavailable=0 at=(48041.233863976864, 32.0, 48200.0) ready=true hooks=127 active=0 overflow=0 hullContacts=1 hullUnresolved=0 hullExpired=0 hullNoDriver=0 hullIncomplete=0 hullWatch=1/0 contacts=2 hitFailures=0 forced=0 missingHeight=37 unresolvedExpired=5 visualSent=0",
+    "END contactCases=3 failed=false"
+  ],
+  "carrier_results": [
+    "CARRIER FIRE t=950 accepted=true joined=true mps=338.01955016522066 full=false ticking=false rackWorld=(-110.12843879775532, 2835.3801991235814, 5453.142055072936) targetPending=true targetShip=6",
+    "CARRIER RESULT dt=80 terminal=true destroyed=250/625 unavailable=0 passed=true",
+    "CARRIER RESULT dt=160 terminal=true destroyed=0/625 unavailable=625 passed=true"
+  ],
+  "carrier_passed": true,
+  "comparison_validated": false,
+  "flight_terminal": [
+    "END above400=2764 above500=1953"
+  ]
+}

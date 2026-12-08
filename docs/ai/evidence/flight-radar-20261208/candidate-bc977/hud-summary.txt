@@ -1,0 +1,18 @@
+HUD_SYNTHETIC craft-owns-view passed=true
+HUD_SYNTHETIC no-alt-hud-does-not-steal-wheel passed=true
+HUD_SYNTHETIC no-alt-wheel-reaches-throttle passed=true
+HUD_SYNTHETIC same-poll-alt-button-activates-cursor passed=true
+HUD_SYNTHETIC alt-mouse-consumed passed=true
+HUD_SYNTHETIC alt-cursor-moves passed=true
+HUD_SYNTHETIC alt-keeps-flight-target passed=true
+HUD_SYNTHETIC alt-wheel-does-not-change-throttle passed=true
+HUD_SYNTHETIC release-alt-restores-aim-input passed=true
+RADAR_RUNTIME id=3 horizontal=90.0 vertical=40.0 dwell=20 samples=3 minimumTicks=30
+RADAR_RUNTIME id=4 horizontal=120.0 vertical=50.0 dwell=15 samples=2 minimumTicks=20
+RADAR_RUNTIME id=5 horizontal=150.0 vertical=60.0 dwell=12 samples=2 minimumTicks=15
+RADAR_RUNTIME id=6 horizontal=180.0 vertical=70.0 dwell=12 samples=2 minimumTicks=10
+RADAR_RUNTIME id=7 horizontal=210.0 vertical=90.0 dwell=10 samples=2 minimumTicks=6
+RADAR_RUNTIME id=8 horizontal=240.0 vertical=120.0 dwell=8 samples=2 minimumTicks=4
+HUD_SYNTHETIC third-person-six-block-lift passed=true
+CAMERA_RUNTIME lift=6.0 horizontalError=0.0
+END above400=2764 above500=1953
