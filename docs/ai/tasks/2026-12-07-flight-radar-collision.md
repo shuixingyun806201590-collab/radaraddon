@@ -85,3 +85,7 @@
 - 船体诊断细分hullExpired/hullNoDriver/hullIncomplete，保留总unresolved与已有所有失败，下一轮可区分请求期限、无活动回调和不完整体素，不能统称未命中。compileJava --offline成功1m10s，未封存/部署；日志D:/CodexBuilds/flight-radar-1207/contact-lifetime-compile.log。
 - 同批探针：F15_CONTACT=false只跑原F15航线，不造靶/发弹/加挂架，避免碰撞破坏性能对照。碰撞模式保留原失败诊断：真实弹发射后dt40..60，仅当预测靶点距载机未来六秒直线轨迹>=80m时，固定靶墙一次到导弹当前速度预测6tick的位置；不改弹体运动，之后不追弹移动靶墙，记录PLANE_CROSS和径向偏移。该布置是碰撞专项，不是对地制导验收；尚需实机确认确实穿过真实体素、native接触和拆块。初次探针编译发现跨包CONTACT引用，已改环境开关读取，最终SRG探针编译通过。没有启动新MC。
 - 下一轮前仍需解决/审查：静态目标无活动driver、未决原生结果是否需补查、弹体真实命中与拆块、HUD左Alt/抬高6m及六雷达实机边界；性能模式A/B必须同probe与航线。本轮不降低原验收门槛，不把静态诊断从结果里隐藏。
+
+- 12-08 静态目标查询改为统一物理阶段候选：实际VS2.3 Aq.a(Vector3dc,double,boolean)依次处理拓扑队列、全船pose快照、动态船force callbacks，最后唯一一次runBlocking启动异步simulation。新增MixinNativeShipRayPhase仅在该runBlocking之前读取h维度→PhysShip表；原类SHA256=15676a04b2efe8925374ef27c6f2627f9507cc4da09e0c88f2b2c1383a949f00严格匹配才启用。静态船无需force callback，亦不调用唤醒/施力/静态切换/区块加载。现有KrunchQueuedSnapshot改的是b(Aj)，注入目标不同，仍需实机验证组合挂接。
+- NativeShipRayBatch全局有界队列64，物理阶段每次最多4条、条间检查2ms预算（不是单条硬中断）；500ms发布期限/取消语义保留。请求只含维度字符串、shipId、线段和结果，无Level/Entity/native指针跨线程；查询按维度查表，未知目标维度拒绝。关闭世界取消实体请求，ServerStopped清队列。已挂接时不依赖活动载机；未匹配的VS版本保留旧载机路径，不宣称静态目标支持。
+- 离线真实Krunch形状+静态PhysShip包装测试：精准x=3命中、错误维度不命中、取消、非法坐标、64队列上限、每批<=4、全批完成、退出取消共9项通过。包装对象拒绝任何施力/唤醒调用；这不等于实际VS场景验收。原始字节码4项结构核对通过（哈希、唯一边界、拓扑/姿态/回调/步进顺序、h字段）；证据native-phase目录。compileJava通过1m3s。未开MC、未reobf/部署、未声称穿船爆炸已修好。

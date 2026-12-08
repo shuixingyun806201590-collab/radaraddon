@@ -34,18 +34,25 @@ public final class NativeShipRayInducer implements ShipForcesInducer {
             try{
                 PhysShip target=driver.getId()==request.targetShip?driver:lookup.invoke(request.targetShip);
                 if(target==null){request.fail("target-absent");continue;}
+                read(request,target);
+            }catch(Exception failure){request.fail("read-error:"+failure.getClass().getSimpleName());}
+        }
+    }
+    static void read(NativeShipRayRequest request, PhysShip target) {
+        if (request.inactive()) { request.fail("expired"); return; }
+        try {
                 var body=(PhysicsBodyReference<?>)target.getClass().getMethod("getRigidBodyReference").invoke(target);
-                if(!(body.getCollisionShape() instanceof VoxelShapeReference shape)){request.fail("unsupported-shape");continue;}
+                if(!(body.getCollisionShape() instanceof VoxelShapeReference shape)){request.fail("unsupported-shape");return;}
                 var transform=target.getTransform();
                 var a=transform.getWorldToShip().transformPosition(new Vector3d(request.ax,request.ay,request.az));
                 var b=transform.getWorldToShip().transformPosition(new Vector3d(request.bx,request.by,request.bz));
                 var hit=NativeVoxelRay.trace(shape,a.x,a.y,a.z,b.x,b.y,b.z);
-                if(request.inactive()){request.fail("expired");continue;}
-                if(!hit.complete()){request.fail("incomplete");continue;}
-                if(!hit.hit()){request.complete(new NativeShipRayResult("miss",hit,0,0,0));continue;}
+                if(request.inactive()){request.fail("expired");return;}
+                if(!hit.complete()){request.fail("incomplete");return;}
+                if(!hit.hit()){request.complete(new NativeShipRayResult("miss",hit,0,0,0));return;}
                 double t=hit.fraction();
                 request.complete(new NativeShipRayResult("hit",hit,request.ax+(request.bx-request.ax)*t,request.ay+(request.by-request.ay)*t,request.az+(request.bz-request.az)*t));
-            }catch(Exception failure){request.fail("read-error:"+failure.getClass().getSimpleName());}
-        }
+        } catch(Exception failure) { request.fail("read-error:"+failure.getClass().getSimpleName()); }
     }
+
 }

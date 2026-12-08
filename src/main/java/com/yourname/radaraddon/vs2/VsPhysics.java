@@ -778,7 +778,7 @@ public final class VsPhysics {
       return IMPACT_WATCHES.merge(player, original, System.nanoTime());
    }
 
-   public static void clearImpactWatches() { IMPACT_WATCHES.clear(); }
+   public static void clearImpactWatches() { IMPACT_WATCHES.clear(); NativeShipRayBatch.clear(); }
 
    /** Exact hull contact only: use a real player's VS adapter, never a fake IPlayer or shipyard ticket. */
    public static boolean requestImpactWatch(ServerLevel level, net.minecraft.world.entity.Entity projectile, long target) {
@@ -797,6 +797,28 @@ public final class VsPhysics {
          }
       }
       return viewer != null && IMPACT_WATCHES.request(viewer.getUUID(), target, System.nanoTime());
+   }
+
+   /** Dimension-scoped physics-phase query; older unsupported VS keeps its carrier attachment path. */
+   public static NativeShipRayRequest traceNativeShip(ServerLevel level, @Nullable Object driver, long targetShip,
+         double ax,double ay,double az,double bx,double by,double bz) {
+      Object target = shipById(level, targetShip);
+      if (!isShipInDimension(level, target)) {
+         var refused = new NativeShipRayRequest(targetShip,ax,ay,az,bx,by,bz);
+         refused.fail("invalid-target-dimension");
+         return refused;
+      }
+      if (NativeShipRayBatch.available()) {
+         try {
+            Method dimension = ReflectCache.publicMethod(target.getClass(), "getChunkClaimDimension");
+            Object key = dimension == null ? null : dimension.invoke(target);
+            if (key instanceof String name)
+               return NativeShipRayBatch.submit(name,targetShip,ax,ay,az,bx,by,bz);
+         } catch (ReflectiveOperationException failure) {
+            com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[HSE-FLY-1] native ray dimension lookup failed", failure);
+         }
+      }
+      return traceNativeShipVia(driver,targetShip,ax,ay,az,bx,by,bz);
    }
 
    /** Submit on server thread; poll immutable result there. Never waits for physics or loads chunks. */

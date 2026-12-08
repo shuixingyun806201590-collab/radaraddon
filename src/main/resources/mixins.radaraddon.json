@@ -8,6 +8,7 @@
     "mixins": [
         "perf.MixinDhEmptyEventDispatch",
         "vs.MixinImpactShipWatch",
+        "vs.MixinNativeShipRayPhase",
         "perf.MixinAiPilotClientTracking",
         "perf.MixinAiPilotEntityAudience",
         "MixinDensityAddScratch",

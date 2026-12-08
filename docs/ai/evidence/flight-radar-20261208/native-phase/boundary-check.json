@@ -1,0 +1,10 @@
+{
+  "sha256": "15676a04b2efe8925374ef27c6f2627f9507cc4da09e0c88f2b2c1383a949f00",
+  "checks": {
+    "exact_class_sha": true,
+    "one_simulation_boundary": true,
+    "topology_before_pose_before_force_before_simulation": true,
+    "dimension_map_h": true
+  },
+  "scope": "Original VS bytecode only. Does not prove live Mixin injection or world hit/destruction."
+}

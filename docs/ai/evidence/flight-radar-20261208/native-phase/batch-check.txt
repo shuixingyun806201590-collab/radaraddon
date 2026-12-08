@@ -1,0 +1,1 @@
+NativeShipRayBatchCheck PASS 9; real voxel/static wrapper, dimension isolation, bounds, cancellation, no force calls

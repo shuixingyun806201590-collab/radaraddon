@@ -67,7 +67,7 @@ final class ChunkFreeShipContact {
             if (id == 0 || !BreadMissileVsSafety.fuzeTargetOk(entity, id)) continue;
             if (table.shipRayBudget <= 0 || pending.size() >= 16) { unresolved++; break; }
             table.shipRayBudget--;
-            pending.addLast(new ChunkFreeShipRay(now, VsPhysics.traceNativeShipVia(
+            pending.addLast(new ChunkFreeShipRay(now, VsPhysics.traceNativeShip(level,
                     driver != null ? driver : VsPhysics.loadedShipById(level, id), id,
                     from.x, from.y, from.z, to.x, to.y, to.z)));
         }

@@ -28,6 +28,9 @@ public class RadarMixinPlugin implements IMixinConfigPlugin {
 
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
+        if (mixinClassName.endsWith(".MixinNativeShipRayPhase"))
+            return matchesResource("org/valkyrienskies/core/impl/shadow/Aq.class",
+                    "15676a04b2efe8925374ef27c6f2627f9507cc4da09e0c88f2b2c1383a949f00");
         if (mixinClassName.endsWith(".MixinDhEmptyEventDispatch"))
             return matchesResource("com/seibel/distanthorizons/coreapi/DependencyInjection/ApiEventInjector.class",
                     "43e64ee864686562c389bdc77624b83715bb0dd8a002734492b8d8a402cd12f7")

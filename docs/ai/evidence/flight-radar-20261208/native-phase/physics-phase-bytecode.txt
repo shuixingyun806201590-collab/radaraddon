@@ -1,0 +1,232 @@
+  public final org.valkyrienskies.core.impl.shadow.Ao a(org.joml.Vector3dc, double, boolean);
+    Code:
+       0: aload_1
+       1: ldc           #222                // String
+       3: invokestatic  #228                // Method kotlin/jvm/internal/Intrinsics.checkNotNullParameter:(Ljava/lang/Object;Ljava/lang/String;)V
+       6: aload_0
+       7: getfield      #237                // Field c:Ljava/util/concurrent/ConcurrentLinkedQueue;
+      10: checkcast     #584                // class java/util/Collection
+      13: invokeinterface #587,  1          // InterfaceMethod java/util/Collection.isEmpty:()Z
+      18: ifne          25
+      21: iconst_1
+      22: goto          26
+      25: iconst_0
+      26: ifeq          57
+      29: aload_0
+      30: getfield      #237                // Field c:Ljava/util/concurrent/ConcurrentLinkedQueue;
+      33: invokevirtual #590                // Method java/util/concurrent/ConcurrentLinkedQueue.remove:()Ljava/lang/Object;
+      36: checkcast     #592                // class org/valkyrienskies/core/impl/shadow/Aj
+      39: astore        5
+      41: aload_0
+      42: aload         5
+      44: ldc           #222                // String
+      46: invokestatic  #437                // Method kotlin/jvm/internal/Intrinsics.checkNotNullExpressionValue:(Ljava/lang/Object;Ljava/lang/String;)V
+      49: aload         5
+      51: invokespecial #594                // Method b:(Lorg/valkyrienskies/core/impl/shadow/Aj;)V
+      54: goto          6
+      57: aload_0
+      58: getfield      #308                // Field h:Ljava/util/Map;
+      61: invokeinterface #598,  1          // InterfaceMethod java/util/Map.values:()Ljava/util/Collection;
+      66: checkcast     #479                // class java/lang/Iterable
+      69: astore        5
+      71: iconst_0
+      72: istore        6
+      74: aload         5
+      76: invokeinterface #483,  1          // InterfaceMethod java/lang/Iterable.iterator:()Ljava/util/Iterator;
+      81: astore        7
+      83: aload         7
+      85: invokeinterface #488,  1          // InterfaceMethod java/util/Iterator.hasNext:()Z
+      90: ifeq          197
+      93: aload         7
+      95: invokeinterface #491,  1          // InterfaceMethod java/util/Iterator.next:()Ljava/lang/Object;
+     100: astore        8
+     102: aload         8
+     104: checkcast     #600                // class it/unimi/dsi/fastutil/longs/Long2ObjectMap
+     107: astore        9
+     109: iconst_0
+     110: istore        10
+     112: aload         9
+     114: invokeinterface #601,  1          // InterfaceMethod it/unimi/dsi/fastutil/longs/Long2ObjectMap.values:()Ljava/util/Collection;
+     119: dup
+     120: ldc           #222                // String
+     122: invokestatic  #437                // Method kotlin/jvm/internal/Intrinsics.checkNotNullExpressionValue:(Ljava/lang/Object;Ljava/lang/String;)V
+     125: checkcast     #479                // class java/lang/Iterable
+     128: astore        11
+     130: iconst_0
+     131: istore        12
+     133: aload         11
+     135: invokeinterface #483,  1          // InterfaceMethod java/lang/Iterable.iterator:()Ljava/util/Iterator;
+     140: astore        13
+     142: aload         13
+     144: invokeinterface #488,  1          // InterfaceMethod java/util/Iterator.hasNext:()Z
+     149: ifeq          191
+     152: aload         13
+     154: invokeinterface #491,  1          // InterfaceMethod java/util/Iterator.next:()Ljava/lang/Object;
+     159: astore        14
+     161: aload         14
+     163: checkcast     #603                // class org/valkyrienskies/core/impl/game/ships/PhysShipImpl
+     166: astore        15
+     168: iconst_0
+     169: istore        16
+     171: aload         15
+     173: aload         15
+     175: invokevirtual #607                // Method org/valkyrienskies/core/impl/game/ships/PhysShipImpl.getRigidBodyReference:()Lorg/valkyrienskies/physics_api/PhysicsBodyReference;
+     178: invokeinterface #613,  1          // InterfaceMethod org/valkyrienskies/physics_api/PhysicsBodyReference.getPoseVel:()Lorg/valkyrienskies/physics_api/PoseVel;
+     183: invokevirtual #617                // Method org/valkyrienskies/core/impl/game/ships/PhysShipImpl.setPoseVel:(Lorg/valkyrienskies/physics_api/PoseVel;)V
+     186: nop
+     187: nop
+     188: goto          142
+     191: nop
+     192: nop
+     193: nop
+     194: goto          83
+     197: nop
+     198: aload_0
+     199: getfield      #308                // Field h:Ljava/util/Map;
+     202: invokeinterface #598,  1          // InterfaceMethod java/util/Map.values:()Ljava/util/Collection;
+     207: checkcast     #479                // class java/lang/Iterable
+     210: astore        5
+     212: iconst_0
+     213: istore        6
+     215: aload         5
+     217: invokeinterface #483,  1          // InterfaceMethod java/lang/Iterable.iterator:()Ljava/util/Iterator;
+     222: astore        7
+     224: aload         7
+     226: invokeinterface #488,  1          // InterfaceMethod java/util/Iterator.hasNext:()Z
+     231: ifeq          517
+     234: aload         7
+     236: invokeinterface #491,  1          // InterfaceMethod java/util/Iterator.next:()Ljava/lang/Object;
+     241: astore        8
+     243: aload         8
+     245: checkcast     #600                // class it/unimi/dsi/fastutil/longs/Long2ObjectMap
+     248: astore        9
+     250: iconst_0
+     251: istore        10
+     253: aload         9
+     255: invokeinterface #601,  1          // InterfaceMethod it/unimi/dsi/fastutil/longs/Long2ObjectMap.values:()Ljava/util/Collection;
+     260: dup
+     261: ldc           #222                // String
+     263: invokestatic  #437                // Method kotlin/jvm/internal/Intrinsics.checkNotNullExpressionValue:(Ljava/lang/Object;Ljava/lang/String;)V
+     266: checkcast     #479                // class java/lang/Iterable
+     269: astore        11
+     271: iconst_0
+     272: istore        12
+     274: aload         11
+     276: invokeinterface #483,  1          // InterfaceMethod java/lang/Iterable.iterator:()Ljava/util/Iterator;
+     281: astore        13
+     283: aload         13
+     285: invokeinterface #488,  1          // InterfaceMethod java/util/Iterator.hasNext:()Z
+     290: ifeq          511
+     293: aload         13
+     295: invokeinterface #491,  1          // InterfaceMethod java/util/Iterator.next:()Ljava/lang/Object;
+     300: astore        14
+     302: aload         14
+     304: checkcast     #603                // class org/valkyrienskies/core/impl/game/ships/PhysShipImpl
+     307: astore        15
+     309: iconst_0
+     310: istore        16
+     312: aload         15
+     314: invokevirtual #620                // Method org/valkyrienskies/core/impl/game/ships/PhysShipImpl.isStatic:()Z
+     317: ifne          507
+     320: aload         15
+     322: invokevirtual #623                // Method org/valkyrienskies/core/impl/game/ships/PhysShipImpl.getForceInducers:()Ljava/util/List;
+     325: checkcast     #479                // class java/lang/Iterable
+     328: astore        17
+     330: iconst_0
+     331: istore        18
+     333: aload         17
+     335: invokeinterface #483,  1          // InterfaceMethod java/lang/Iterable.iterator:()Ljava/util/Iterator;
+     340: astore        19
+     342: aload         19
+     344: invokeinterface #488,  1          // InterfaceMethod java/util/Iterator.hasNext:()Z
+     349: ifeq          419
+     352: aload         19
+     354: invokeinterface #491,  1          // InterfaceMethod java/util/Iterator.next:()Ljava/lang/Object;
+     359: astore        20
+     361: aload         20
+     363: checkcast     #625                // class org/valkyrienskies/core/api/ships/ShipForcesInducer
+     366: astore        21
+     368: iconst_0
+     369: istore        22
+     371: aload         21
+     373: aload         15
+     375: ldc           #222                // String
+     377: invokestatic  #437                // Method kotlin/jvm/internal/Intrinsics.checkNotNullExpressionValue:(Ljava/lang/Object;Ljava/lang/String;)V
+     380: aload         15
+     382: checkcast     #627                // class org/valkyrienskies/core/api/ships/PhysShip
+     385: invokeinterface #631,  2          // InterfaceMethod org/valkyrienskies/core/api/ships/ShipForcesInducer.applyForces:(Lorg/valkyrienskies/core/api/ships/PhysShip;)V
+     390: aload         21
+     392: aload         15
+     394: checkcast     #627                // class org/valkyrienskies/core/api/ships/PhysShip
+     397: new           #167                // class org/valkyrienskies/core/impl/shadow/Aq$4
+     400: dup
+     401: aload         9
+     403: invokespecial #634                // Method org/valkyrienskies/core/impl/shadow/Aq$4."<init>":(Lit/unimi/dsi/fastutil/longs/Long2ObjectMap;)V
+     406: checkcast     #636                // class kotlin/jvm/functions/Function1
+     409: invokeinterface #640,  3          // InterfaceMethod org/valkyrienskies/core/api/ships/ShipForcesInducer.applyForcesAndLookupPhysShips:(Lorg/valkyrienskies/core/api/ships/PhysShip;Lkotlin/jvm/functions/Function1;)V
+     414: nop
+     415: nop
+     416: goto          342
+     419: nop
+     420: aload         15
+     422: invokevirtual #644                // Method org/valkyrienskies/core/impl/game/ships/PhysShipImpl.getTransform:()Lorg/valkyrienskies/core/api/ships/properties/ShipTransform;
+     425: astore        17
+     427: aload         15
+     429: invokevirtual #645                // Method org/valkyrienskies/core/impl/game/ships/PhysShipImpl.getPoseVel:()Lorg/valkyrienskies/physics_api/PoseVel;
+     432: astore        18
+     434: aload         15
+     436: invokevirtual #649                // Method org/valkyrienskies/core/impl/game/ships/PhysShipImpl.getWingManager$impl:()Lorg/valkyrienskies/core/impl/game/ships/WingManagerImpl;
+     439: astore        19
+     441: aload         15
+     443: invokevirtual #653                // Method org/valkyrienskies/core/impl/game/ships/PhysShipImpl.get_inertia:()Lorg/valkyrienskies/core/impl/game/ships/PhysInertia;
+     446: invokevirtual #659                // Method org/valkyrienskies/core/impl/game/ships/PhysInertia.getMomentOfInertiaTensor:()Lorg/joml/Matrix3dc;
+     449: astore        20
+     451: getstatic     #664                // Field org/valkyrienskies/core/impl/game/ships/WingPhysicsSolver.INSTANCE:Lorg/valkyrienskies/core/impl/game/ships/WingPhysicsSolver;
+     454: aload         17
+     456: aload         18
+     458: aload         19
+     460: aload         20
+     462: invokevirtual #668                // Method org/valkyrienskies/core/impl/game/ships/WingPhysicsSolver.applyWingForces:(Lorg/valkyrienskies/core/api/ships/properties/ShipTransform;Lorg/valkyrienskies/physics_api/PoseVel;Lorg/valkyrienskies/core/impl/game/ships/WingManagerImpl;Lorg/joml/Matrix3dc;)Lkotlin/Pair;
+     465: astore        21
+     467: aload         21
+     469: invokevirtual #671                // Method kotlin/Pair.component1:()Ljava/lang/Object;
+     472: checkcast     #507                // class org/joml/Vector3dc
+     475: astore        22
+     477: aload         21
+     479: invokevirtual #674                // Method kotlin/Pair.component2:()Ljava/lang/Object;
+     482: checkcast     #507                // class org/joml/Vector3dc
+     485: astore        23
+     487: aload         15
+     489: aload         22
+     491: invokevirtual #678                // Method org/valkyrienskies/core/impl/game/ships/PhysShipImpl.applyInvariantForce:(Lorg/joml/Vector3dc;)V
+     494: aload         15
+     496: aload         23
+     498: invokevirtual #681                // Method org/valkyrienskies/core/impl/game/ships/PhysShipImpl.applyInvariantTorque:(Lorg/joml/Vector3dc;)V
+     501: aload         15
+     503: invokevirtual #684                // Method org/valkyrienskies/core/impl/game/ships/PhysShipImpl.applyQueuedForces:()V
+     506: nop
+     507: nop
+     508: goto          283
+     511: nop
+     512: nop
+     513: nop
+     514: goto          224
+     517: nop
+     518: aconst_null
+     519: new           #169                // class org/valkyrienskies/core/impl/shadow/Aq$e
+     522: dup
+     523: aload_0
+     524: aload_1
+     525: dload_2
+     526: iload         4
+     528: aconst_null
+     529: invokespecial #687                // Method org/valkyrienskies/core/impl/shadow/Aq$e."<init>":(Lorg/valkyrienskies/core/impl/shadow/Aq;Lorg/joml/Vector3dc;DZLkotlin/coroutines/Continuation;)V
+     532: checkcast     #689                // class kotlin/jvm/functions/Function2
+     535: iconst_1
+     536: aconst_null
+     537: invokestatic  #695                // Method kotlinx/coroutines/BuildersKt.runBlocking$default:(Lkotlin/coroutines/CoroutineContext;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)Ljava/lang/Object;
+     540: pop
+     541: aload_0
+     542: invokespecial #698                // Method h:()Lorg/valkyrienskies/core/impl/shadow/Ao;
+     545: areturn
+
