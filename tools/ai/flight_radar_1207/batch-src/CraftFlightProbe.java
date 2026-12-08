@@ -125,6 +125,7 @@ public class CraftFlightProbe {
     var ready=CraftClient.class.getDeclaredField("aimReady");ready.setAccessible(true);ready.setBoolean(null,true);
     lastSegment=segment;log("TARGET segment="+segment+" yaw="+target.yaw()+" pitch="+target.pitch());photo=segment+1;
    }
+   HudInputCheck.tick();
    if(HIGH&&flight>=4000&&flight<STOP&&flight%12==0&&!directThrottle){
     // Real client wheel input path: request approximately 30%, no ship or actuator state write.
     var stateField=CraftClient.class.getDeclaredField("state");stateField.setAccessible(true);
@@ -147,6 +148,7 @@ public class CraftFlightProbe {
  }
  @SubscribeEvent public static void frame(TickEvent.RenderTickEvent e){
   if(e.phase!=TickEvent.Phase.END)return;
+  try{HudInputCheck.frame();}catch(Exception ex){log("HUD_CHECK ERROR "+ex);error=true;}
   long now=System.nanoTime();if(started&&!done&&lastFrame!=0&&frameCount<frameNs.length){
    frameNs[frameCount]=now-lastFrame;serverNs[frameCount]=lastServerNs;frameTick[frameCount]=flight;frameSpeed[frameCount]=speed;frameCount++;}
   lastFrame=now;

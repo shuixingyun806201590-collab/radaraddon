@@ -473,6 +473,9 @@ public class HeadTrackRenderer {
         Minecraft mc = Minecraft.getInstance();
         BlockPos seat = activeFcrPos != null ? activeFcrPos : activeRadarPos;
         if (seat == null || mc.screen != null || mc.player == null) return;
+        // Craft wheel ownership must not depend on Forge subscriber registration order.
+        if (com.yourname.radaraddon.testflight.craft.client.CraftClient.ownsView() && !altInteractionWanted()) return;
+        tickAltCursor(mc); // Alt and wheel can arrive in the same event poll, before the client tick.
         if (event.getScrollDelta() == 0) return;
         int[] m = mouseGui(mc);
         if (altCursor && HudFcrMapPanel.zoom(m[0], m[1], event.getScrollDelta())) {
@@ -502,6 +505,7 @@ public class HeadTrackRenderer {
         if (activeRadarPos == null && activeFcrPos == null) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) return;
+        if (mc.screen == null) tickAltCursor(mc);
         if (event.getAction() == GLFW.GLFW_RELEASE) {
             if (HudRadarScope.isDraggingScan()) {
                 HudRadarScope.endDragScan();

@@ -89,3 +89,6 @@
 - 12-08 静态目标查询改为统一物理阶段候选：实际VS2.3 Aq.a(Vector3dc,double,boolean)依次处理拓扑队列、全船pose快照、动态船force callbacks，最后唯一一次runBlocking启动异步simulation。新增MixinNativeShipRayPhase仅在该runBlocking之前读取h维度→PhysShip表；原类SHA256=15676a04b2efe8925374ef27c6f2627f9507cc4da09e0c88f2b2c1383a949f00严格匹配才启用。静态船无需force callback，亦不调用唤醒/施力/静态切换/区块加载。现有KrunchQueuedSnapshot改的是b(Aj)，注入目标不同，仍需实机验证组合挂接。
 - NativeShipRayBatch全局有界队列64，物理阶段每次最多4条、条间检查2ms预算（不是单条硬中断）；500ms发布期限/取消语义保留。请求只含维度字符串、shipId、线段和结果，无Level/Entity/native指针跨线程；查询按维度查表，未知目标维度拒绝。关闭世界取消实体请求，ServerStopped清队列。已挂接时不依赖活动载机；未匹配的VS版本保留旧载机路径，不宣称静态目标支持。
 - 离线真实Krunch形状+静态PhysShip包装测试：精准x=3命中、错误维度不命中、取消、非法坐标、64队列上限、每批<=4、全批完成、退出取消共9项通过。包装对象拒绝任何施力/唤醒调用；这不等于实际VS场景验收。原始字节码4项结构核对通过（哈希、唯一边界、拓扑/姿态/回调/步进顺序、h字段）；证据native-phase目录。compileJava通过1m3s。未开MC、未reobf/部署、未声称穿船爆炸已修好。
+
+- HUD集中补修：HeadTrackRenderer.onScroll在鼠标飞控ownsView且未按Alt时直接让出滚轮，避免原activeFcrPos无条件cycleArm分支与CraftClient抢输入（不依赖Forge同优先级注册顺序）。滚轮/鼠标按钮入口先tickAltCursor，修正同次事件轮询先按Alt再操作、客户端tick尚未更新altCursor的问题。
+- 合并探针新增F15_HUD=true可选检查，生产包无注入：测试Mixin只提供明确标记的synthetic Alt状态，真实游戏内调用HeadTrackRenderer/CraftClient原处理器，验证未Alt滚轮归油门、Alt游标移动且aim不变、Alt滚轮不改油门、释放后继续aim；字段/输入在finally恢复，异常记验收失败。不代替真实面板点击/实体锁定验收。RenderTick另核对高空第三人称6m高度与横向误差；记录实际六型号profile/dwell参数，仅作为部署运行参数证据。探针SRG编译通过，未启动游戏。

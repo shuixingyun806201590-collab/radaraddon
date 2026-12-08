@@ -1,11 +1,13 @@
 {
-  "batch-src/CraftFlightProbe.java": "74e313c33ed31dfcb5b712912968c7248aaece0752d1b2232ff793f94e36462f",
+  "batch-src/CraftFlightProbe.java": "9baca39456e356175783a2e88326bb03e22f38d8d0d9bc6ac92e630f29900b2d",
   "batch-src/FlightRadarProbe.java": "4485a44c71c8d0227b82ab141028260f93a90fbec6559996e2dc32dcb538f196",
   "batch-src/AeroMixin.java": "86d5592d6305fd0a4b82a889da6be46a18f5dbdbecbf35cac2e91d16968a386e",
   "batch-src/AeroRecorder.java": "1ba16c329baa94f17304737400a1615003e1baddc1b9b1b4b3afc796902c9918",
-  "build_batch.py": "fa225cfe18e4b11099402e2a9591a68ecaeaff2686a759c1c2569106c838e99a",
+  "build_batch.py": "d414f985d5df9748fe68666392e94ac7b855ecf49f9fbcb8083d88470940ef1f",
   "launch_batch.py": "723697e2962f0abe9caabbd603a9db2c5297c34acdc23633f03a52a5ac71858c",
   "analyze_batch.py": "7694db240585fe2c792bc4ce7d934fb9070d963ad1d7f45ca0e2adbda2978d03",
   "check_native_read.py": "627034afbfe26e956bb0c393ba4ad21f1149a1e75dbad2115ff8db9abc24c908",
-  "batch-src/CarrierHullProbe.java": "f37561f394f3a7d2ad6663527efdde5227bde2b024d47913401d92a1be337f40"
+  "batch-src/CarrierHullProbe.java": "f37561f394f3a7d2ad6663527efdde5227bde2b024d47913401d92a1be337f40",
+  "batch-src/HudAltMixin.java": "f0e802bedbfd403d63ed729aa02067abe870a14129d06c37b19b697e0e05b1c1",
+  "batch-src/HudInputCheck.java": "7762f5171a464ffca9a09d66ac39e229faa363fd9d8d7a316ac2f88e006fb755"
 }
