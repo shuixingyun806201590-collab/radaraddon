@@ -1,0 +1,2 @@
+result=END
+passed=8

@@ -1,0 +1,98 @@
+TARGET_READY id=6
+CASE 0 bore=(0.0, 0.0, -1.0) target=(-1.5896186232566833E-4, 271.26597249230986, -116.49916907958686)
+SAMPLE index=0 dt=0 target=(-1.5896186232566833E-4, 271.26597249230986, -116.49916907958686) player=(2.0, 251.0, 3.0) gate=true rf=false profile=1 angles=60.0,20.0 obs=none locks=[]
+SAMPLE index=0 dt=40 target=(-1.5896186232566833E-4, 271.26597249230986, -116.49916907958686) player=(2.0, 251.0, 3.0) gate=true rf=true profile=3 angles=45.0,20.0 obs=age=4 state=1 quality=0.99966455 margin=1000000.0 locks=[6]
+SAMPLE index=0 dt=80 target=(-1.5896186232566833E-4, 271.26597249230986, -116.49916907958686) player=(2.0, 251.0, 3.0) gate=true rf=true profile=3 angles=45.0,20.0 obs=age=4 state=2 quality=0.99966455 margin=1000000.0 locks=[6]
+SAMPLE index=0 dt=120 target=(-1.5896186232566833E-4, 271.26597249230986, -116.49916907958686) player=(2.0, 251.0, 3.0) gate=true rf=true profile=3 angles=45.0,20.0 obs=age=4 state=2 quality=0.99966455 margin=1000000.0 locks=[6]
+SAMPLE index=0 dt=160 target=(-1.5896186232566833E-4, 271.26597249230986, -116.49916907958686) player=(2.0, 251.0, 3.0) gate=true rf=true profile=3 angles=45.0,20.0 obs=age=4 state=2 quality=0.99966455 margin=1000000.0 locks=[6]
+SAMPLE index=0 dt=200 target=(-1.5896186232566833E-4, 271.26597249230986, -116.49916907958686) player=(2.0, 251.0, 3.0) gate=true rf=true profile=3 angles=45.0,20.0 obs=age=4 state=2 quality=0.99966455 margin=1000000.0 locks=[6]
+SAMPLE index=0 dt=240 target=(-1.5896186232566833E-4, 271.26597249230986, -116.49916907958686) player=(2.0, 251.0, 3.0) gate=true rf=true profile=3 angles=45.0,20.0 obs=age=4 state=2 quality=0.99966455 margin=1000000.0 locks=[6]
+SAMPLE index=0 dt=280 target=(-1.5896186232566833E-4, 271.26597249230986, -116.49916907958686) player=(2.0, 251.0, 3.0) gate=true rf=true profile=3 angles=45.0,20.0 obs=age=4 state=2 quality=0.99966455 margin=1000000.0 locks=[6]
+SAMPLE index=0 dt=320 target=(-1.5896186232566833E-4, 271.26597249230986, -116.49916907958686) player=(2.0, 251.0, 3.0) gate=true rf=true profile=3 angles=45.0,20.0 obs=age=4 state=2 quality=0.99966455 margin=1000000.0 locks=[6]
+SAMPLE index=0 dt=360 target=(-1.5896186232566833E-4, 271.26597249230986, -116.49916907958686) player=(2.0, 251.0, 3.0) gate=true rf=true profile=3 angles=45.0,20.0 obs=age=4 state=2 quality=0.99966455 margin=1000000.0 locks=[6]
+RESULT index=0 model=sapfir_23 first=36 stable=76 pass=true
+CASE 1 bore=(0.0, 0.0, -1.0) target=(-1.5896186232566833E-4, 271.26597249230986, -116.49916907958686)
+SAMPLE index=1 dt=0 target=(-1.5896186232566833E-4, 271.26597249230986, -116.49916907958686) player=(2.0, 251.0, 3.0) gate=true rf=false profile=1 angles=60.0,20.0 obs=none locks=[]
+SAMPLE index=1 dt=40 target=(-1.5896186232566833E-4, 271.26597249230986, -116.49916907958686) player=(2.0, 251.0, 3.0) gate=true rf=true profile=4 angles=60.0,25.0 obs=age=14 state=1 quality=0.99966455 margin=1000000.0 locks=[6]
+SAMPLE index=1 dt=80 target=(-1.5896186232566833E-4, 271.26597249230986, -116.49916907958686) player=(2.0, 251.0, 3.0) gate=true rf=true profile=4 angles=60.0,25.0 obs=age=9 state=2 quality=0.99966455 margin=1000000.0 locks=[6]
+SAMPLE index=1 dt=120 target=(-1.5896186232566833E-4, 271.26597249230986, -116.49916907958686) player=(2.0, 251.0, 3.0) gate=true rf=true profile=4 angles=60.0,25.0 obs=age=4 state=2 quality=0.99966455 margin=1000000.0 locks=[6]
+SAMPLE index=1 dt=160 target=(-1.5896186232566833E-4, 271.26597249230986, -116.49916907958686) player=(2.0, 251.0, 3.0) gate=true rf=true profile=4 angles=60.0,25.0 obs=age=14 state=2 quality=0.99966455 margin=1000000.0 locks=[6]
+SAMPLE index=1 dt=200 target=(-1.5896186232566833E-4, 271.26597249230986, -116.49916907958686) player=(2.0, 251.0, 3.0) gate=true rf=true profile=4 angles=60.0,25.0 obs=age=9 state=2 quality=0.99966455 margin=1000000.0 locks=[6]
+SAMPLE index=1 dt=240 target=(-1.5896186232566833E-4, 271.26597249230986, -116.49916907958686) player=(2.0, 251.0, 3.0) gate=true rf=true profile=4 angles=60.0,25.0 obs=age=4 state=2 quality=0.99966455 margin=1000000.0 locks=[6]
+SAMPLE index=1 dt=280 target=(-1.5896186232566833E-4, 271.26597249230986, -116.49916907958686) player=(2.0, 251.0, 3.0) gate=true rf=true profile=4 angles=60.0,25.0 obs=age=14 state=2 quality=0.99966455 margin=1000000.0 locks=[6]
+SAMPLE index=1 dt=320 target=(-1.5896186232566833E-4, 271.26597249230986, -116.49916907958686) player=(2.0, 251.0, 3.0) gate=true rf=true profile=4 angles=60.0,25.0 obs=age=9 state=2 quality=0.99966455 margin=1000000.0 locks=[6]
+SAMPLE index=1 dt=360 target=(-1.5896186232566833E-4, 271.26597249230986, -116.49916907958686) player=(2.0, 251.0, 3.0) gate=true rf=true profile=4 angles=60.0,25.0 obs=age=4 state=2 quality=0.99966455 margin=1000000.0 locks=[6]
+RESULT index=1 model=n001 first=11 stable=41 pass=true
+CASE 2 bore=(0.0, 0.0, -1.0) target=(-1.5896186232566833E-4, 271.26597249230986, -116.49916907958686)
+SAMPLE index=2 dt=0 target=(-1.5896186232566833E-4, 271.26597249230986, -116.49916907958686) player=(2.0, 251.0, 3.0) gate=true rf=false profile=1 angles=60.0,20.0 obs=none locks=[]
+SAMPLE index=2 dt=40 target=(-1.5896186232566833E-4, 271.26597249230986, -116.49916907958686) player=(2.0, 251.0, 3.0) gate=true rf=true profile=5 angles=75.0,30.0 obs=age=0 state=1 quality=0.99966455 margin=1000000.0 locks=[6]
+SAMPLE index=2 dt=80 target=(-1.5896186232566833E-4, 271.26597249230986, -116.49916907958686) player=(2.0, 251.0, 3.0) gate=true rf=true profile=5 angles=75.0,30.0 obs=age=4 state=2 quality=0.99966455 margin=1000000.0 locks=[6]
+SAMPLE index=2 dt=120 target=(-1.5896186232566833E-4, 271.26597249230986, -116.49916907958686) player=(2.0, 251.0, 3.0) gate=true rf=true profile=5 angles=75.0,30.0 obs=age=8 state=2 quality=0.99966455 margin=1000000.0 locks=[6]
+SAMPLE index=2 dt=160 target=(-1.5896186232566833E-4, 271.26597249230986, -116.49916907958686) player=(2.0, 251.0, 3.0) gate=true rf=true profile=5 angles=75.0,30.0 obs=age=0 state=2 quality=0.99966455 margin=1000000.0 locks=[6]
+SAMPLE index=2 dt=200 target=(-1.5896186232566833E-4, 271.26597249230986, -116.49916907958686) player=(2.0, 251.0, 3.0) gate=true rf=true profile=5 angles=75.0,30.0 obs=age=4 state=2 quality=0.99966455 margin=1000000.0 locks=[6]
+SAMPLE index=2 dt=240 target=(-1.5896186232566833E-4, 271.26597249230986, -116.49916907958686) player=(2.0, 251.0, 3.0) gate=true rf=true profile=5 angles=75.0,30.0 obs=age=8 state=2 quality=0.99966455 margin=1000000.0 locks=[6]
+SAMPLE index=2 dt=280 target=(-1.5896186232566833E-4, 271.26597249230986, -116.49916907958686) player=(2.0, 251.0, 3.0) gate=true rf=true profile=5 angles=75.0,30.0 obs=age=0 state=2 quality=0.99966455 margin=1000000.0 locks=[6]
+SAMPLE index=2 dt=320 target=(-1.5896186232566833E-4, 271.26597249230986, -116.49916907958686) player=(2.0, 251.0, 3.0) gate=true rf=true profile=5 angles=75.0,30.0 obs=age=4 state=2 quality=0.99966455 margin=1000000.0 locks=[6]
+SAMPLE index=2 dt=360 target=(-1.5896186232566833E-4, 271.26597249230986, -116.49916907958686) player=(2.0, 251.0, 3.0) gate=true rf=true profile=5 angles=75.0,30.0 obs=age=8 state=2 quality=0.99966455 margin=1000000.0 locks=[6]
+RESULT index=2 model=zhuk_me first=28 stable=52 pass=true
+CASE 3 bore=(0.0, 0.0, -1.0) target=(-1.5896186232566833E-4, 271.26597249230986, -116.49916907958686)
+SAMPLE index=3 dt=0 target=(-1.5896186232566833E-4, 271.26597249230986, -116.49916907958686) player=(2.0, 251.0, 3.0) gate=true rf=false profile=1 angles=60.0,20.0 obs=none locks=[]
+SAMPLE index=3 dt=40 target=(-1.5896186232566833E-4, 271.26597249230986, -116.49916907958686) player=(2.0, 251.0, 3.0) gate=true rf=true profile=6 angles=90.0,35.0 obs=none locks=[]
+SAMPLE index=3 dt=80 target=(-1.5896186232566833E-4, 271.26597249230986, -116.49916907958686) player=(2.0, 251.0, 3.0) gate=true rf=true profile=6 angles=90.0,35.0 obs=age=8 state=2 quality=0.99966455 margin=1000000.0 locks=[6]
+SAMPLE index=3 dt=120 target=(-1.5896186232566833E-4, 271.26597249230986, -116.49916907958686) player=(2.0, 251.0, 3.0) gate=true rf=true profile=6 angles=90.0,35.0 obs=age=12 state=2 quality=0.99966455 margin=1000000.0 locks=[6]
+SAMPLE index=3 dt=160 target=(-1.5896186232566833E-4, 271.26597249230986, -116.49916907958686) player=(2.0, 251.0, 3.0) gate=true rf=true profile=6 angles=90.0,35.0 obs=age=4 state=2 quality=0.99966455 margin=1000000.0 locks=[6]
+SAMPLE index=3 dt=200 target=(-1.5896186232566833E-4, 271.26597249230986, -116.49916907958686) player=(2.0, 251.0, 3.0) gate=true rf=true profile=6 angles=90.0,35.0 obs=age=20 state=2 quality=0.99966455 margin=1000000.0 locks=[6]
+SAMPLE index=3 dt=240 target=(-1.5896186232566833E-4, 271.26597249230986, -116.49916907958686) player=(2.0, 251.0, 3.0) gate=true rf=true profile=6 angles=90.0,35.0 obs=age=0 state=2 quality=0.99966455 margin=1000000.0 locks=[6]
+SAMPLE index=3 dt=280 target=(-1.5896186232566833E-4, 271.26597249230986, -116.49916907958686) player=(2.0, 251.0, 3.0) gate=true rf=true profile=6 angles=90.0,35.0 obs=age=16 state=2 quality=0.99966455 margin=1000000.0 locks=[6]
+SAMPLE index=3 dt=320 target=(-1.5896186232566833E-4, 271.26597249230986, -116.49916907958686) player=(2.0, 251.0, 3.0) gate=true rf=true profile=6 angles=90.0,35.0 obs=age=32 state=2 quality=0.99966455 margin=1000000.0 locks=[6]
+SAMPLE index=3 dt=360 target=(-1.5896186232566833E-4, 271.26597249230986, -116.49916907958686) player=(2.0, 251.0, 3.0) gate=true rf=true profile=6 angles=90.0,35.0 obs=age=0 state=2 quality=0.99966455 margin=1000000.0 locks=[6]
+RESULT index=3 model=n011m_bars first=60 stable=72 pass=true
+CASE 4 bore=(0.0, 0.0, -1.0) target=(-1.5896186232566833E-4, 271.26597249230986, -116.49916907958686)
+SAMPLE index=4 dt=0 target=(-1.5896186232566833E-4, 271.26597249230986, -116.49916907958686) player=(2.0, 251.0, 3.0) gate=true rf=false profile=1 angles=60.0,20.0 obs=none locks=[]
+SAMPLE index=4 dt=40 target=(-1.5896186232566833E-4, 271.26597249230986, -116.49916907958686) player=(2.0, 251.0, 3.0) gate=true rf=true profile=7 angles=105.0,45.0 obs=age=4 state=2 quality=0.99966455 margin=1000000.0 locks=[6]
+SAMPLE index=4 dt=80 target=(-1.5896186232566833E-4, 271.26597249230986, -116.49916907958686) player=(2.0, 251.0, 3.0) gate=true rf=true profile=7 angles=105.0,45.0 obs=age=24 state=2 quality=0.99966455 margin=1000000.0 locks=[6]
+SAMPLE index=4 dt=120 target=(-1.5896186232566833E-4, 271.26597249230986, -116.49916907958686) player=(2.0, 251.0, 3.0) gate=true rf=true profile=7 angles=105.0,45.0 obs=age=4 state=2 quality=0.99966455 margin=1000000.0 locks=[6]
+SAMPLE index=4 dt=160 target=(-1.5896186232566833E-4, 271.26597249230986, -116.49916907958686) player=(2.0, 251.0, 3.0) gate=true rf=true profile=7 angles=105.0,45.0 obs=age=14 state=2 quality=0.99966455 margin=1000000.0 locks=[6]
+SAMPLE index=4 dt=200 target=(-1.5896186232566833E-4, 271.26597249230986, -116.49916907958686) player=(2.0, 251.0, 3.0) gate=true rf=true profile=7 angles=105.0,45.0 obs=age=24 state=2 quality=0.99966455 margin=1000000.0 locks=[6]
+SAMPLE index=4 dt=240 target=(-1.5896186232566833E-4, 271.26597249230986, -116.49916907958686) player=(2.0, 251.0, 3.0) gate=true rf=true profile=7 angles=105.0,45.0 obs=age=4 state=2 quality=0.99966455 margin=1000000.0 locks=[6]
+SAMPLE index=4 dt=280 target=(-1.5896186232566833E-4, 271.26597249230986, -116.49916907958686) player=(2.0, 251.0, 3.0) gate=true rf=true profile=7 angles=105.0,45.0 obs=age=14 state=2 quality=0.99966455 margin=1000000.0 locks=[6]
+SAMPLE index=4 dt=320 target=(-1.5896186232566833E-4, 271.26597249230986, -116.49916907958686) player=(2.0, 251.0, 3.0) gate=true rf=true profile=7 angles=105.0,45.0 obs=age=14 state=2 quality=0.99966455 margin=1000000.0 locks=[6]
+SAMPLE index=4 dt=360 target=(-1.5896186232566833E-4, 271.26597249230986, -116.49916907958686) player=(2.0, 251.0, 3.0) gate=true rf=true profile=7 angles=105.0,45.0 obs=age=4 state=2 quality=0.99966455 margin=1000000.0 locks=[6]
+RESULT index=4 model=n035_irbis first=26 stable=36 pass=true
+CASE 5 bore=(0.0, 0.0, -1.0) target=(-1.5896186232566833E-4, 271.26597249230986, -116.49916907958686)
+SAMPLE index=5 dt=0 target=(-1.5896186232566833E-4, 271.26597249230986, -116.49916907958686) player=(2.0, 251.0, 3.0) gate=true rf=false profile=1 angles=60.0,20.0 obs=none locks=[]
+SAMPLE index=5 dt=40 target=(-1.5896186232566833E-4, 271.26597249230986, -116.49916907958686) player=(2.0, 251.0, 3.0) gate=true rf=true profile=8 angles=120.0,60.0 obs=age=8 state=1 quality=0.99966455 margin=1000000.0 locks=[6]
+SAMPLE index=5 dt=80 target=(-1.5896186232566833E-4, 271.26597249230986, -116.49916907958686) player=(2.0, 251.0, 3.0) gate=true rf=true profile=8 angles=120.0,60.0 obs=age=0 state=2 quality=0.99966455 margin=1000000.0 locks=[6]
+SAMPLE index=5 dt=120 target=(-1.5896186232566833E-4, 271.26597249230986, -116.49916907958686) player=(2.0, 251.0, 3.0) gate=true rf=true profile=8 angles=120.0,60.0 obs=age=16 state=2 quality=0.99966455 margin=1000000.0 locks=[6]
+SAMPLE index=5 dt=160 target=(-1.5896186232566833E-4, 271.26597249230986, -116.49916907958686) player=(2.0, 251.0, 3.0) gate=true rf=true profile=8 angles=120.0,60.0 obs=age=8 state=2 quality=0.99966455 margin=1000000.0 locks=[6]
+SAMPLE index=5 dt=200 target=(-1.5896186232566833E-4, 271.26597249230986, -116.49916907958686) player=(2.0, 251.0, 3.0) gate=true rf=true profile=8 angles=120.0,60.0 obs=age=0 state=2 quality=0.99966455 margin=1000000.0 locks=[6]
+SAMPLE index=5 dt=240 target=(-1.5896186232566833E-4, 271.26597249230986, -116.49916907958686) player=(2.0, 251.0, 3.0) gate=true rf=true profile=8 angles=120.0,60.0 obs=age=16 state=2 quality=0.99966455 margin=1000000.0 locks=[6]
+SAMPLE index=5 dt=280 target=(-1.5896186232566833E-4, 271.26597249230986, -116.49916907958686) player=(2.0, 251.0, 3.0) gate=true rf=true profile=8 angles=120.0,60.0 obs=age=0 state=2 quality=0.99966455 margin=1000000.0 locks=[6]
+SAMPLE index=5 dt=320 target=(-1.5896186232566833E-4, 271.26597249230986, -116.49916907958686) player=(2.0, 251.0, 3.0) gate=true rf=true profile=8 angles=120.0,60.0 obs=age=0 state=2 quality=0.99966455 margin=1000000.0 locks=[6]
+SAMPLE index=5 dt=360 target=(-1.5896186232566833E-4, 271.26597249230986, -116.49916907958686) player=(2.0, 251.0, 3.0) gate=true rf=true profile=8 angles=120.0,60.0 obs=age=8 state=2 quality=0.99966455 margin=1000000.0 locks=[6]
+RESULT index=5 model=n036_byelka first=32 stable=56 pass=true
+CASE 6 bore=(0.0, 0.0, -1.0) target=(-112.76327345520258, 271.26597249230986, 44.54324811883271)
+SAMPLE index=6 dt=0 target=(-112.76327345520258, 271.26597249230986, 44.54324811883271) player=(2.0, 251.0, 3.0) gate=true rf=false profile=1 angles=60.0,20.0 obs=none locks=[]
+SAMPLE index=6 dt=40 target=(-112.76327345520258, 271.26597249230986, 44.54324811883271) player=(2.0, 251.0, 3.0) gate=true rf=true profile=8 angles=120.0,60.0 obs=age=0 state=2 quality=0.99966455 margin=1000000.0 locks=[6]
+SAMPLE index=6 dt=80 target=(-112.76327345520258, 271.26597249230986, 44.54324811883271) player=(2.0, 251.0, 3.0) gate=true rf=true profile=8 angles=120.0,60.0 obs=age=16 state=2 quality=0.99966455 margin=1000000.0 locks=[6]
+SAMPLE index=6 dt=120 target=(-112.76327345520258, 271.26597249230986, 44.54324811883271) player=(2.0, 251.0, 3.0) gate=true rf=true profile=8 angles=120.0,60.0 obs=age=8 state=2 quality=0.99966455 margin=1000000.0 locks=[6]
+SAMPLE index=6 dt=160 target=(-112.76327345520258, 271.26597249230986, 44.54324811883271) player=(2.0, 251.0, 3.0) gate=true rf=true profile=8 angles=120.0,60.0 obs=age=0 state=2 quality=0.99966455 margin=1000000.0 locks=[6]
+SAMPLE index=6 dt=200 target=(-112.76327345520258, 271.26597249230986, 44.54324811883271) player=(2.0, 251.0, 3.0) gate=true rf=true profile=8 angles=120.0,60.0 obs=age=16 state=2 quality=0.99966455 margin=1000000.0 locks=[6]
+SAMPLE index=6 dt=240 target=(-112.76327345520258, 271.26597249230986, 44.54324811883271) player=(2.0, 251.0, 3.0) gate=true rf=true profile=8 angles=120.0,60.0 obs=age=0 state=2 quality=0.99966455 margin=1000000.0 locks=[6]
+SAMPLE index=6 dt=280 target=(-112.76327345520258, 271.26597249230986, 44.54324811883271) player=(2.0, 251.0, 3.0) gate=true rf=true profile=8 angles=120.0,60.0 obs=age=0 state=2 quality=0.99966455 margin=1000000.0 locks=[6]
+SAMPLE index=6 dt=320 target=(-112.76327345520258, 271.26597249230986, 44.54324811883271) player=(2.0, 251.0, 3.0) gate=true rf=true profile=8 angles=120.0,60.0 obs=age=8 state=2 quality=0.99966455 margin=1000000.0 locks=[6]
+SAMPLE index=6 dt=360 target=(-112.76327345520258, 271.26597249230986, 44.54324811883271) player=(2.0, 251.0, 3.0) gate=true rf=true profile=8 angles=120.0,60.0 obs=age=8 state=2 quality=0.99966455 margin=1000000.0 locks=[6]
+RESULT index=6 model=n036_byelka first=16 stable=24 pass=true
+CASE 7 bore=(0.0, 0.0, -1.0) target=(-91.92549213767052, 271.26597249230986, 80.63534408248961)
+SAMPLE index=7 dt=0 target=(-91.92549213767052, 271.26597249230986, 80.63534408248961) player=(2.0, 251.0, 3.0) gate=true rf=false profile=1 angles=60.0,20.0 obs=none locks=[]
+SAMPLE index=7 dt=40 target=(-91.92549213767052, 271.26597249230986, 80.63534408248961) player=(2.0, 251.0, 3.0) gate=true rf=true profile=8 angles=120.0,60.0 obs=none locks=[]
+SAMPLE index=7 dt=80 target=(-91.92549213767052, 271.26597249230986, 80.63534408248961) player=(2.0, 251.0, 3.0) gate=true rf=true profile=8 angles=120.0,60.0 obs=none locks=[]
+SAMPLE index=7 dt=120 target=(-91.92549213767052, 271.26597249230986, 80.63534408248961) player=(2.0, 251.0, 3.0) gate=true rf=true profile=8 angles=120.0,60.0 obs=none locks=[]
+SAMPLE index=7 dt=160 target=(-91.92549213767052, 271.26597249230986, 80.63534408248961) player=(2.0, 251.0, 3.0) gate=true rf=true profile=8 angles=120.0,60.0 obs=none locks=[]
+SAMPLE index=7 dt=200 target=(-91.92549213767052, 271.26597249230986, 80.63534408248961) player=(2.0, 251.0, 3.0) gate=true rf=true profile=8 angles=120.0,60.0 obs=none locks=[]
+SAMPLE index=7 dt=240 target=(-91.92549213767052, 271.26597249230986, 80.63534408248961) player=(2.0, 251.0, 3.0) gate=true rf=true profile=8 angles=120.0,60.0 obs=none locks=[]
+SAMPLE index=7 dt=280 target=(-91.92549213767052, 271.26597249230986, 80.63534408248961) player=(2.0, 251.0, 3.0) gate=true rf=true profile=8 angles=120.0,60.0 obs=none locks=[]
+SAMPLE index=7 dt=320 target=(-91.92549213767052, 271.26597249230986, 80.63534408248961) player=(2.0, 251.0, 3.0) gate=true rf=true profile=8 angles=120.0,60.0 obs=none locks=[]
+SAMPLE index=7 dt=360 target=(-91.92549213767052, 271.26597249230986, 80.63534408248961) player=(2.0, 251.0, 3.0) gate=true rf=true profile=8 angles=120.0,60.0 obs=none locks=[]
+RESULT index=7 model=n036_byelka first=-1 stable=-1 pass=true
+END passed=8/8
