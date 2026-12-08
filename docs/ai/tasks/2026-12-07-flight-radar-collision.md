@@ -67,3 +67,6 @@
 - 注意引用准确性：上游https://github.com/ValkyrienSkies/Valkyrien-Skies-2/issues/1563描述通过船坞坐标传送到卸载船时穿透；它本身不是region-ticket移除破坏的证据。现存项目关于票的防护依据另保留，不把本次查到的issue标题当作新机制安全证明。
 
 - 合并探针补CarrierHullProbe：在用户F15蓝图的已加载船坞范围添加一个真实KH31P挂架，正常reload并经LaserPodRackScan.fire发射，未改弹体位置/速度/引信年龄，载机控制持续。仅speed>=200、挂架世界区块full=false/ticking=false时释放，记录出生UUID、launchShip、首20tick位置与载机速度、80/160tick真实拆块/不可读数。静态靶船移到预计发射方向800m，故这是高空船体碰撞专项，不是对地制导验收；原普通墙、未加载地形诊断仍保留。VS靶墙扩大25×25用于穿越容差，不隐藏未知格。探针SRG编译通过；sources.json与外部台架源码同步，尚未启动本批游戏。
+
+- 12-08 本批reobfJar/sealCores通过2m58s，封存候选candidate-f0433d5.jar，代码f0433d5418bd dirty=false，SHA256 472cacdad36cd8c069c8040a8345d633d12d1f7e06c8f48bb3148abd1c9bd880。zipCRC和三份seal资产校验通过，正式B13CBAA8未替换，Gradle已停止，无MC。启动前发现BrokenArrow PID15896于11:11:43（上一轮MC完成后）重新启动、工作集约12GB，空闲物理内存5.72GB；已异步询问是否正在使用，不把之前“已经不用”的答复当作新进程的状态。等待答复期间继续源码/已有证据分析，不同时启动MC。
+- 复查candidate-5176c的JFR（本机latest-jfr-top.txt）：共7次>=70ms的Render/Server等待，均ZAllocationStall，包括渲染217ms与服务端201ms近同时发生、126/116ms近同时发生。不是把这些被卡住的分配点认定为主要分配源。加权分配汇总里DH ApiEventInjector->DependencyInjector->ArrayList.grow在4个worldgen线程均有624/683/668/689样本，需检查无监听事件派发；当前源码未见该路径的优化Mixin。初始JFR instrumentation单样本41GB权重明显跨越启动统计窗口，不能计入稳定阶段速率，后续统计需显式排除启动窗口，不使用其总和作精确分配量。此分析未再次开游戏，也未宣称FPS提升。
