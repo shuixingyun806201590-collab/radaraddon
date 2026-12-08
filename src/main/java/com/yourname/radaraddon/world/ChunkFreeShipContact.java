@@ -16,23 +16,45 @@ final class ChunkFreeShipContact {
     long unresolved;
     long expiredResults, noDriver, incomplete;
 
-    BlockHitResult poll(long now) {
+    boolean pendingAtOrBefore(long tick) { return !pending.isEmpty() && pending.peekFirst().tick <= tick; }
+
+    ChunkFreeImpact poll(ServerLevel level, Entity entity, ChunkFreeFlightTable table, long now) {
         // Wait for all targets of a segment, then select its nearest exact surface.
         while (!pending.isEmpty()) {
             long tick = pending.peekFirst().tick;
             boolean expired = now - tick > 10 || now < tick;
+            boolean waiting = false;
             if (!expired) for (ChunkFreeShipRay ray : pending) {
                 if (ray.tick != tick) break;
-                if (ray.request.result() == null) return null;
+                var result = ray.request.result();
+                if (result == null) { waiting = true; continue; }
+                if (!result.hit() && ChunkFreePolicy.retryHull(result.status(),ray.attempts,ray.tick,now)) {
+                    // Retry the original segment, never replace it with the round's current position.
+                    // All retries share the existing world budget and original ten-tick deadline.
+                    waiting = true;
+                    if (table.shipRayBudget > 0) {
+                        ray.request.cancel();
+                        table.shipRayBudget--;
+                        Object driver = VsPhysics.loadedShipById(level, BreadMissileVsSafety.launchShipId(entity));
+                        ray.request = VsPhysics.traceNativeShip(level, driver, ray.target,
+                                ray.from.x, ray.from.y, ray.from.z, ray.to.x, ray.to.y, ray.to.z);
+                        ray.attempts++;
+                    }
+                }
             }
+            if (waiting) return null;
             com.yourname.radaraddon.vs2.NativeShipRayResult nearest = null;
+            long nearestShip = 0;
             while (!pending.isEmpty() && pending.peekFirst().tick == tick) {
-                var request = pending.removeFirst().request;
+                var ray = pending.removeFirst();
+                var request = ray.request;
                 var result = request.result();
                 request.cancel(); // Removed segments must not keep consuming physics work.
                 if (expired || result == null) { unresolved++; expiredResults++; continue; }
                 if (result.hit()) {
-                    if (nearest == null || result.voxel().fraction() < nearest.voxel().fraction()) nearest = result;
+                    if (nearest == null || result.voxel().fraction() < nearest.voxel().fraction()) {
+                        nearest = result; nearestShip = ray.target;
+                    }
                 } else if (!"miss".equals(result.status())) {
                     unresolved++;
                     switch (result.status()) {
@@ -45,8 +67,9 @@ final class ChunkFreeShipContact {
             }
             if (nearest != null) {
                 var voxel = nearest.voxel();
-                return new BlockHitResult(new Vec3(nearest.worldX(), nearest.worldY(), nearest.worldZ()),
-                        Direction.UP, new BlockPos(voxel.x(), voxel.y(), voxel.z()), false);
+                return new ChunkFreeImpact(tick, voxel.fraction(),
+                        new BlockHitResult(new Vec3(nearest.worldX(), nearest.worldY(), nearest.worldZ()),
+                            Direction.UP, new BlockPos(voxel.x(), voxel.y(), voxel.z()), false), nearestShip);
             }
         }
         return null;
@@ -58,16 +81,17 @@ final class ChunkFreeShipContact {
     }
 
     void submit(ServerLevel level, Entity entity, Vec3 from, Vec3 to, long now, ChunkFreeFlightTable table) {
-        if (from.distanceToSqr(to) < 1.0e-12 || pending.size() >= 16) return;
+        if (from.distanceToSqr(to) < 1.0e-12) return;
+        if (pending.size() >= 16) { unresolved++; return; }
         long launch = BreadMissileVsSafety.launchShipId(entity);
         Object driver = VsPhysics.loadedShipById(level, launch);
-        // Static targets need an active carrier callback in VS 2.3. No force/wake or chunk tickets.
+        // The fingerprinted physics phase also handles static targets; carrier is the compatibility fallback.
         for (Object target : VsPhysics.rayShips(level, from, to)) {
             long id = VsPhysics.shipId(target);
             if (id == 0 || !BreadMissileVsSafety.fuzeTargetOk(entity, id)) continue;
             if (table.shipRayBudget <= 0 || pending.size() >= 16) { unresolved++; break; }
             table.shipRayBudget--;
-            pending.addLast(new ChunkFreeShipRay(now, VsPhysics.traceNativeShip(level,
+            pending.addLast(new ChunkFreeShipRay(now, id, from, to, VsPhysics.traceNativeShip(level,
                     driver != null ? driver : VsPhysics.loadedShipById(level, id), id,
                     from.x, from.y, from.z, to.x, to.y, to.z)));
         }

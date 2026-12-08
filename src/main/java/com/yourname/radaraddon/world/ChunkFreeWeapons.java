@@ -191,55 +191,65 @@ public final class ChunkFreeWeapons {
             entry.previous=current;
             // A teleport/rebase is not a missile flight segment.
             double sane=Math.max(64,e.getDeltaMovement().length()*4+4);
-            if(previous.distanceToSqr(current)>sane*sane) previous=current;
+            if(previous.distanceToSqr(current)>sane*sane || entry.candidate!=null && now<entry.candidate.tick()) {
+                previous=current;
+                if(entry.hull!=null)entry.hull.cancel();
+                entry.ground=null;
+                entry.candidate=null;
+            }
             // Hull results are consumed only while this exact live entity remains registered.
             if (com.yourname.radaraddon.vs2.VS2ShipOps.looksLikeShipyardCoord(current)) continue;
             if (entry.hull == null) entry.hull = new ChunkFreeShipContact();
             long unresolvedHull = entry.hull.unresolved;
             long expiredHull = entry.hull.expiredResults, noDriverHull = entry.hull.noDriver, incompleteHull = entry.hull.incomplete;
-            BlockHitResult hullHit = entry.hull.poll(now);
+            ChunkFreeImpact hullImpact = entry.hull.poll(level,e,table,now);
             entry.hull.submit(level, e, previous, current, now, table);
             table.hullUnresolved += entry.hull.unresolved - unresolvedHull;
             table.hullExpired += entry.hull.expiredResults - expiredHull;
             table.hullNoDriver += entry.hull.noDriver - noDriverHull;
             table.hullIncomplete += entry.hull.incomplete - incompleteHull;
             // Keep the existing arming, own-airframe, dud and decoy rules.
-            if (hullHit != null && com.yourname.radaraddon.BreadMissileVsSafety.shouldIgnoreImpact(e, hullHit))
-                hullHit = null;
+            if (hullImpact != null && com.yourname.radaraddon.BreadMissileVsSafety.shouldIgnoreImpact(e, hullImpact.hit()))
+                hullImpact = null;
             if (e.isRemoved()) continue;
-            Vec3 pos = hullHit == null ? null : hullHit.getLocation();
+            entry.candidate=ChunkFreeImpact.first(entry.candidate,hullImpact);
             int cx = e.getBlockX() >> 4, cz = e.getBlockZ() >> 4;
             int px=net.minecraft.util.Mth.floor(previous.x)>>4,pz=net.minecraft.util.Mth.floor(previous.z)>>4;
-            if (pos == null) {
-                // Do not construct/sample a world-generator column for a missile in empty high sky.
-                // Native hull polling/submission above still runs, including ships above world height.
-                boolean sampleNewGround = ChunkFreePolicy.needsGroundSamples(previous.y, current.y,
-                        e.getDeltaMovement().y, level.getMaxBuildHeight(), false);
-                if (!sampleNewGround && (entry.ground == null || !entry.ground.pending())) continue;
-                if ((entry.ground==null || !entry.ground.pending()) && cx==px && cz==pz
-                        && level.getChunkSource().getChunkNow(cx, cz) != null) {
-                    entry.ground=null;
-                    continue;
-                }
+            boolean pendingGround=entry.ground!=null && entry.ground.pending();
+            boolean sampleNewGround=ChunkFreePolicy.needsGroundSamples(previous.y,current.y,
+                    e.getDeltaMovement().y,level.getMaxBuildHeight(),false);
+            boolean vanillaColumn=!pendingGround && cx==px && cz==pz && level.getChunkSource().getChunkNow(cx,cz)!=null;
+            if (!vanillaColumn && (sampleNewGround || pendingGround)) {
                 if (!heightPrepared) {
                     AmmoBaseHeightService.prepareChunkFreePass(level);
                     heightPrepared = true;
                 }
-                if (sampleNewGround) AmmoBaseHeightService.surfaceForMotion(level,current,e.getDeltaMovement());
-                if(entry.ground==null) entry.ground=new ChunkFreeGroundContact(level);
+                if(sampleNewGround)AmmoBaseHeightService.surfaceForMotion(level,current,e.getDeltaMovement());
+                if(entry.ground==null)entry.ground=new ChunkFreeGroundContact(level);
                 long expired=entry.ground.expired;
-                pos=entry.ground.check(previous,current,now);
+                entry.candidate=ChunkFreeImpact.first(entry.candidate,entry.ground.check(previous,current,now));
                 table.unresolvedExpired+=entry.ground.expired-expired;
-                if(entry.ground.pending()) table.missingSamples++;
-                if(pos==null) continue;
+                if(entry.ground.pending())table.missingSamples++;
+            } else if(vanillaColumn)entry.ground=null;
+            ChunkFreeImpact impact=entry.candidate;
+            if(impact==null)continue;
+            // A quicker ground reply must not beat a nearer hull, nor may a newer hull
+            // beat an older unresolved ground segment. Keep flying while bounded work completes.
+            if(entry.hull.pendingAtOrBefore(impact.tick())
+                    || entry.ground!=null && entry.ground.pendingAtOrBefore(impact.tick()))continue;
+            BlockHitResult hullHit=impact.shipId()!=0?impact.hit():null;
+            if(hullHit!=null && com.yourname.radaraddon.BreadMissileVsSafety.shouldIgnoreImpact(e,hullHit)) {
+                entry.candidate=null;
+                continue;
             }
-            if (hullHit != null) {
+            if(e.isRemoved())continue;
+            Vec3 pos=impact.hit().getLocation();
+            if(hullHit!=null) {
                 table.hullContacts++;
-                Object target = com.yourname.radaraddon.vs2.VsPhysics.shipAt(level, hullHit.getBlockPos());
-                if (com.yourname.radaraddon.vs2.VsPhysics.requestImpactWatch(level, e,
-                        com.yourname.radaraddon.vs2.VsPhysics.shipId(target))) table.hullWatchAccepted++;
+                if(com.yourname.radaraddon.vs2.VsPhysics.requestImpactWatch(level,e,impact.shipId()))table.hullWatchAccepted++;
                 else table.hullWatchRefused++;
             }
+            entry.candidate=null;
             entry.hull.cancel();
             entry.impactAt = now;
             table.contacts++;
@@ -248,7 +258,7 @@ public final class ChunkFreeWeapons {
                 e.setPos(pos.x, pos.y, pos.z);
                 if (e instanceof Projectile) {
                     try {
-                        ON_HIT.invoke(e, hullHit != null ? hullHit : new BlockHitResult(pos, Direction.UP, BlockPos.containing(pos), false));
+                        ON_HIT.invoke(e, impact.hit());
                     } catch (ReflectiveOperationException | RuntimeException ex) {
                         Throwable cause = ex instanceof InvocationTargetException ite && ite.getCause() != null
                                 ? ite.getCause() : ex;

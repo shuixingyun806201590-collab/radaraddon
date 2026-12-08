@@ -7,12 +7,19 @@ import java.util.function.IntBinaryOperator;
  * No allocation per query. Unknown columns do not become solid or stop flight. */
 public final class ChunkFreeGroundSweep {
     public boolean missing;
-    public double hitX, hitY, hitZ;
+    public double hitX, hitY, hitZ, hitFraction;
 
     public boolean sweep(double x, double y, double z, double ex, double ey, double ez,
                          IntBinaryOperator heights) {
+        return sweep(x,y,z,ex,ey,ez,heights,1);
+    }
+
+    /** Only unresolved columns before a confirmed exact hit may delay that hit. */
+    public boolean sweep(double x, double y, double z, double ex, double ey, double ez,
+                         IntBinaryOperator heights, double limit) {
         missing = false;
-        if (!Double.isFinite(x+y+z+ex+ey+ez)) return false;
+        if (!Double.isFinite(x+y+z+ex+ey+ez) || !Double.isFinite(limit)) return false;
+        limit=Math.max(0,Math.min(1,limit));
         double dx=ex-x, dy=ey-y, dz=ez-z;
         int cx=(int)Math.floor(x/16), cz=(int)Math.floor(z/16);
         int sx=Double.compare(dx,0), sz=Double.compare(dz,0);
@@ -22,9 +29,9 @@ public final class ChunkFreeGroundSweep {
         double dtz=sz==0?Double.POSITIVE_INFINITY:16/Math.abs(dz);
         double enter=0;
         for(int n=0;n<256;n++) {
-            double exit=Math.min(1,Math.min(tx,tz));
+            double exit=Math.min(limit,Math.min(tx,tz));
             if(contact(x,y,z,dx,dy,dz,enter,exit,heights.applyAsInt(cx,cz))) return true;
-            if(exit>=1) return false;
+            if(exit>=limit) return false;
             boolean crossX=tx<=tz, crossZ=tz<=tx;
             if(crossX && crossZ && sx!=0 && sz!=0) {
                 if(contact(x,y,z,dx,dy,dz,exit,exit,heights.applyAsInt(cx+sx,cz))) return true;
@@ -43,7 +50,7 @@ public final class ChunkFreeGroundSweep {
         if(height==Integer.MIN_VALUE){missing=true;return false;}
         if(height==Integer.MAX_VALUE || Math.min(y+dy*enter,y+dy*exit)>height) return false;
         double t=dy<0?Math.max(enter,Math.min(exit,(height-y)/dy)):enter;
-        hitX=x+dx*t;hitY=height;hitZ=z+dz*t;
+        hitX=x+dx*t;hitY=height;hitZ=z+dz*t;hitFraction=t;
         return true;
     }
 }

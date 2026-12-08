@@ -16,6 +16,13 @@ public final class ChunkFreePolicy {
     public static boolean expire(long now, long impactAt) {
         return impactAt != Long.MIN_VALUE && now >= impactAt && now - impactAt >= 2;
     }
+    public static boolean retryHull(String status, int attempts, long born, long now) {
+        if (attempts >= 3 || now < born || now - born > 10) return false;
+        return switch (status) {
+            case "expired", "queue-full", "target-absent", "incomplete", "no-active-driver" -> true;
+            default -> false;
+        };
+    }
     public static boolean contact(boolean loaded, boolean sample, double y, int ceiling) {
         return !loaded && sample && Double.isFinite(y) && y <= ceiling;
     }
