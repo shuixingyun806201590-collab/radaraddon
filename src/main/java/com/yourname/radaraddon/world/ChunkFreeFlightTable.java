@@ -23,6 +23,7 @@ final class ChunkFreeFlightTable {
 
     synchronized boolean remove(UUID id, ChunkFreeFlightEntry entry) {
         if (!entries.remove(id, entry)) return false;
+        if (entry.hull != null) entry.hull.cancel();
         snapshot = entries.isEmpty() ? EMPTY : null;
         return true;
     }

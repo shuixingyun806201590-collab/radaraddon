@@ -59,3 +59,5 @@
 - VsPhysics.traceNativeShipVia异步入口已实现：主线程提交纯坐标/目标ID，活动driver物理回调查目标并按当时transform转局部射线；返回不可变命中/未命中/失败状态，无Level或native句柄跨线程。每driver队列32、每回调最多2条，回调间检查2ms预算（非单次native硬超时），500ms过期，原生调用返回后再检查过期。compileJava离线通过1m；尚需队列/过期/移动目标回归以及导弹消费、原生爆炸与卸载船体破坏链路接入，不能声称武器已修。未再次开游戏或部署。
 
 - 批量修复续进：ChunkFreeWeapons已接异步船体扫掠消费，保留原生命中回调和引信/本机保护。每世界tick最多提交32条、每弹最多16条，按弹道tick等待同组结果并取最近真实表面；结果超过500ms或10tick不触发，已移除实体不消费。报告新增hullContacts/hullUnresolved。compileJava离线通过58s，未启动游戏、未封存部署。仍待：移动目标时序、同段被忽略的本机子结构与后方敌船、未知结果重试、原生回调对船坞BlockPos的加载影响及真正卸载船体破坏。不得据此宣称穿船已完全修好。破坏服务sample当前会在shipWaitOver后把不可读船体当空，下一步需解决此链路；禁止以加载全船/大范围船坞票绕过。
+
+- 异步生命周期续修：新增cancel，实体离开/失效、起爆、世界卸载和服务器停止均取消尚未消费的查询；物理线程取队列与native返回后检查取消/到期。排队结果即使在取消之后回写hit也不能重新触发。NativeShipRayRequestCheck 8项离线检查通过，覆盖迟到hit、过期hit和受控双线程取消/完成交错。提交前用fuzeTargetOk过滤发射载机、出生载机及OwnAirframe子结构，避免本机子结构占据最近命中后把后方敌船丢掉。本批未开游戏，未打包部署；上述变更待与下一批一起编译。实际KH31 onHitBlock走FleetCruisemissileEntity原生burst，未调用父类方块碰撞；其余弹型仍须逐类核对。VS静态靶船的原测试先于活动F15启动，没有可用physics driver；下一轮需把真正载机发射放在飞行期间，不能把地面发射的失败混作高速VS载机验收。

@@ -225,6 +225,7 @@ public final class ChunkFreeWeapons {
                 if(pos==null) continue;
             }
             if (hullHit != null) table.hullContacts++;
+            entry.hull.cancel();
             entry.impactAt = now;
             table.contacts++;
             RiderChunkGate.enter(e, 1);
@@ -254,14 +255,20 @@ public final class ChunkFreeWeapons {
     @SubscribeEvent
     public static void unload(LevelEvent.Unload event) {
         if (event.getLevel() instanceof Level level) {
-            ACTIVE.remove(level);
+            ChunkFreeFlightTable removed = ACTIVE.remove(level);
+            if (removed != null) for (ChunkFreeFlightEntry entry : removed.snapshot())
+                if (entry.hull != null) entry.hull.cancel();
             if (serverReady && level instanceof ServerLevel sl && VS2ReflectionHelper.isLiveMinecraftLevel(sl))
                 AmmoBaseHeightService.discard(sl);
         }
     }
     @SubscribeEvent
     public static void stop(ServerStoppedEvent event) {
-        ACTIVE.keySet().removeIf(l -> !l.isClientSide);
+        for (var pair : ACTIVE.entrySet()) if (!pair.getKey().isClientSide) {
+            for (ChunkFreeFlightEntry entry : pair.getValue().snapshot())
+                if (entry.hull != null) entry.hull.cancel();
+            ACTIVE.remove(pair.getKey(), pair.getValue());
+        }
         serverReady = false;
         ON_HIT = null;
         WARNED.clear();

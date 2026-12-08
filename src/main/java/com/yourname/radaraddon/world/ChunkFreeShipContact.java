@@ -41,6 +41,11 @@ final class ChunkFreeShipContact {
         return null;
     }
 
+    void cancel() {
+        for (ChunkFreeShipRay ray : pending) ray.request.cancel();
+        pending.clear();
+    }
+
     void submit(ServerLevel level, Entity entity, Vec3 from, Vec3 to, long now, ChunkFreeFlightTable table) {
         if (from.distanceToSqr(to) < 1.0e-12 || pending.size() >= 16) return;
         long launch = BreadMissileVsSafety.launchShipId(entity);
@@ -48,7 +53,7 @@ final class ChunkFreeShipContact {
         // Static targets need an active carrier callback in VS 2.3. No force/wake or chunk tickets.
         for (Object target : VsPhysics.rayShips(level, from, to)) {
             long id = VsPhysics.shipId(target);
-            if (id == 0 || id == launch) continue;
+            if (id == 0 || !BreadMissileVsSafety.fuzeTargetOk(entity, id)) continue;
             if (table.shipRayBudget <= 0 || pending.size() >= 16) { unresolved++; break; }
             table.shipRayBudget--;
             pending.addLast(new ChunkFreeShipRay(now, VsPhysics.traceNativeShipVia(

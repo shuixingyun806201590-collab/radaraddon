@@ -20,8 +20,7 @@ public final class NativeShipRayInducer implements ShipForcesInducer {
         try{
             var reader=ship.getAttachment(NativeShipRayInducer.class);
             if(reader==null){reader=new NativeShipRayInducer();ship.setAttachment(NativeShipRayInducer.class,reader);}
-            long now=System.nanoTime();
-            reader.queue.removeIf(old->{if(now>old.deadline){old.fail("expired");return true;}return false;});
+            reader.queue.removeIf(old->{if(old.inactive()){old.fail("expired");return true;}return false;});
             if(!reader.queue.offer(request))request.fail("queue-full");
         }catch(RuntimeException failure){request.fail("attachment-error:"+failure.getClass().getSimpleName());}
         return request;
@@ -31,7 +30,7 @@ public final class NativeShipRayInducer implements ShipForcesInducer {
         long start=System.nanoTime();
         for(int count=0;count<2 && System.nanoTime()-start<2_000_000L;count++){
             var request=queue.poll();if(request==null)return;
-            if(System.nanoTime()>request.deadline){request.fail("expired");continue;}
+            if(request.inactive()){request.fail("expired");continue;}
             try{
                 PhysShip target=driver.getId()==request.targetShip?driver:lookup.invoke(request.targetShip);
                 if(target==null){request.fail("target-absent");continue;}
@@ -41,7 +40,7 @@ public final class NativeShipRayInducer implements ShipForcesInducer {
                 var a=transform.getWorldToShip().transformPosition(new Vector3d(request.ax,request.ay,request.az));
                 var b=transform.getWorldToShip().transformPosition(new Vector3d(request.bx,request.by,request.bz));
                 var hit=NativeVoxelRay.trace(shape,a.x,a.y,a.z,b.x,b.y,b.z);
-                if(System.nanoTime()>request.deadline){request.fail("expired");continue;}
+                if(request.inactive()){request.fail("expired");continue;}
                 if(!hit.complete()){request.fail("incomplete");continue;}
                 if(!hit.hit()){request.result=new NativeShipRayResult("miss",hit,0,0,0);continue;}
                 double t=hit.fraction();
