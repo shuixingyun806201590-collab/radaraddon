@@ -7,6 +7,7 @@ import com.yourname.radaraddon.client.display.SensorFeedCache;
 import com.yourname.radaraddon.guidance.aam.AamProfile;
 import com.yourname.radaraddon.network.AirbornePylonSnap;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
+import com.yourname.radaraddon.vs2.VsPhysics;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -56,11 +57,8 @@ public final class AamWarmupClient {
     private static boolean wasSpace;
     private static boolean spaceArmed;
     private static long lastLockTick = Long.MIN_VALUE;
-    private static Vec3 tickOwn;
-    private static Vec3 tickFwd;
     private static AamProfile tickProf;
-    private static int tickSmallR;
-    private static int emptyTicks;
+    private static long emptySince = Long.MIN_VALUE;
     /** 服务端挂架导引头（IR-R2）：光轴（世界方向）、锁定、信号 0..1、收到时的客户端 tick。 */
     private static Vec3 seekAxis;
     private static boolean seekLocked;
@@ -77,7 +75,13 @@ public final class AamWarmupClient {
     }
 
     public static boolean isLocked() {
-        return AamFireGate.isLocked(warm, irMode, lockShipId, serverCode, serverShip, serverTick, lastLockTick,
+        long now = lastLockTick;
+        if (emptySince != Long.MIN_VALUE) {
+            var level = Minecraft.getInstance().level;
+            if (level == null) return false;
+            now = level.getGameTime();
+        }
+        return AamFireGate.isLocked(warm, irMode, lockShipId, serverCode, serverShip, serverTick, now,
                 rackKey(serverRack), rackKey(lastRack), serverSession, sessionEpoch);
     }
 
@@ -118,8 +122,8 @@ public final class AamWarmupClient {
         seekTick = lastLockTick;
     }
 
-    private static boolean seekFresh() {
-        return seekAxis != null && seekTick != Long.MIN_VALUE && lastLockTick - seekTick <= SEEK_FRESH;
+    private static boolean seekFresh(long now) {
+        return seekAxis != null && seekTick != Long.MIN_VALUE && now >= seekTick && now - seekTick <= SEEK_FRESH;
     }
 
     private static void clearServerAck() {
@@ -162,11 +166,8 @@ public final class AamWarmupClient {
         wasSpace = true;
         spaceArmed = false;
         lastLockTick = Long.MIN_VALUE;
-        tickOwn = null;
-        tickFwd = null;
         tickProf = null;
-        tickSmallR = 0;
-        emptyTicks = 0;
+        emptySince = Long.MIN_VALUE;
     }
 
     public static void toggle(BlockPos seat, AirbornePylonSnap pylon) {
@@ -179,6 +180,7 @@ public final class AamWarmupClient {
             return;
         }
         warm = true;
+        tickProf = AamProfile.of(pylon.aamKind());
         lastSeat = seat == null ? null : seat.immutable();
         lastKind = pylon.kind();
         lastRail = pylon.rail;
@@ -189,7 +191,7 @@ public final class AamWarmupClient {
         dingedShip = 0L;
         acquireTicks = 0;
         loseTicks = 0;
-        emptyTicks = 0;
+        emptySince = Long.MIN_VALUE;
         spaceArmed = false;
         wasSpace = true;
     }
@@ -240,26 +242,24 @@ public final class AamWarmupClient {
 
     public static void tickAndDraw(GuiGraphics g, Font font, Minecraft mc, BlockPos seat,
                                    @Nullable SensorFeedCache.AirborneFeed feed, float alpha, boolean draw) {
-        AirbornePylonSnap pylon = HudRadarScope.selectedAam(seat);
-        if (pylon == null) pylon = HudRadarScope.firstLoadedAam(seat);
-        if (pylon == null || !pylon.loaded() || !pylon.aamFamily()) {
-            if (warm) {
-                emptyTicks++;
-                if (emptyTicks > EMPTY_HOLD) {
-                    reset();
-                    return;
-                }
-                if (!draw) return;
-                drawHeldRings(g, font, mc, alpha);
-            }
-            return;
-        }
-        emptyTicks = 0;
         if (!warm) return;
-        if (lastSeat != null && seat != null && !lastSeat.equals(seat)) {
+        if (mc.level == null || (lastSeat != null && !lastSeat.equals(seat))) {
             reset();
             return;
         }
+        long gt = mc.level.getGameTime();
+        AirbornePylonSnap pylon = HudRadarScope.selectedAam(seat);
+        if (pylon == null) pylon = HudRadarScope.firstLoadedAam(seat);
+        if (pylon == null || !pylon.loaded() || !pylon.aamFamily()) {
+            if (emptySince == Long.MIN_VALUE || gt < emptySince) emptySince = gt;
+            if (gt - emptySince >= EMPTY_HOLD) {
+                reset();
+            } else if (draw) {
+                drawRings(g, font, mc, seat, feed, alpha, true);
+            }
+            return;
+        }
+        emptySince = Long.MIN_VALUE;
         if (pylon.kind() != lastKind || pylon.rail != lastRail) {
             lastKind = pylon.kind();
             lastRail = pylon.rail;
@@ -279,20 +279,10 @@ public final class AamWarmupClient {
             lastSeat = seat == null ? null : seat.immutable();
         }
 
-        int sw = mc.getWindow().getGuiScaledWidth();
-        int sh = mc.getWindow().getGuiScaledHeight();
-        int cx = sw / 2;
-        int cy = sh / 2;
-
-        long gt = mc.level != null ? mc.level.getGameTime() : lastLockTick;
         if (gt != lastLockTick) {
             lastLockTick = gt;
             tickProf = AamProfile.of(pylon.aamKind());
-            tickOwn = ownPos(mc, seat, feed);
-            tickFwd = shipNose(mc, seat);
             double railCone = tickProf.railHalfConeDeg();
-            int largeRTick = coneRadiusPx(railCone, sh);
-            tickSmallR = Mth.clamp(coneRadiusPx(IR_GATE_DEG, sh), 10, Math.max(12, largeRTick / 3));
             long lok = radarLok(feed);
             if (irMode) {
                 // IR-R2: no client-side target pick. The server rack seeker looks for heat; the radar lock is only a pointing cue.
@@ -307,7 +297,7 @@ public final class AamWarmupClient {
                 }
             } else {
                 long cand = 0L;
-                if (lok != 0L && inSeekerPos(mc, lok, feed, tickOwn, tickFwd,
+                if (lok != 0L && inSeekerPos(mc, lok, feed, ownPos(mc, seat, feed), shipNose(mc, seat),
                         railCone, tickProf.seekerRange())) {
                     cand = lok;
                 }
@@ -315,55 +305,58 @@ public final class AamWarmupClient {
             }
         }
 
-        AamProfile prof = tickProf != null ? tickProf : AamProfile.of(pylon.aamKind());
-        Vec3 own = tickOwn != null ? tickOwn : ownPos(mc, seat, feed);
-        Vec3 fwd = tickFwd != null ? tickFwd : shipNose(mc, seat);
-        int largeR = coneRadiusPx(prof.railHalfConeDeg(), sh);
-        int smallR = tickSmallR > 0 ? tickSmallR : Mth.clamp(coneRadiusPx(IR_GATE_DEG, sh), 10, Math.max(12, largeR / 3));
+        if (draw) drawRings(g, font, mc, seat, feed, alpha, false);
+    }
 
-        AirborneHmdHudPos bore = projectBoresight(mc, own, fwd, cx, cy, sw, sh);
-        int lcx = bore.onScreen ? bore.x : cx;
-        int lcy = bore.onScreen ? bore.y : cy;
+    private static void drawRings(GuiGraphics g, Font font, Minecraft mc, BlockPos seat,
+                                  @Nullable SensorFeedCache.AirborneFeed feed, float alpha, boolean held) {
+        int sw = mc.getWindow().getGuiScaledWidth();
+        int sh = mc.getWindow().getGuiScaledHeight();
+        int largeR = coneRadiusPx(tickProf.railHalfConeDeg(), sh);
+        int smallR = Mth.clamp(coneRadiusPx(IR_GATE_DEG, sh), 10, Math.max(12, largeR / 3));
 
-        int scx = cx;
-        int scy = cy;
-        if (irMode) {
-            // Seeker circle follows the server seeker axis: flares/sun can drag it off the target.
-            scx = lcx;
-            scy = lcy;
-            if (seekFresh() && own != null) {
-                int[] on = HudWorldProjector.projectOnScreen(mc, own.add(seekAxis.scale(80.0)), sw, sh);
-                if (on != null) {
-                    scx = on[0];
-                    scy = on[1];
-                }
-            }
-        } else {
-            long lok = radarLok(feed);
-            if (lok != 0L) {
-                AirborneHmdHudPos hp = projectShip(mc, lok, feed, cx, cy, sw, sh);
-                if (hp != null) {
-                    scx = hp.x;
-                    scy = hp.y;
-                } else {
-                    scx = lcx;
-                    scy = lcy;
-                }
-            } else {
-                scx = lcx;
-                scy = lcy;
-            }
+        // Read the aircraft where VS drew it this frame. The radar feed can be old or come from another antenna.
+        Object owner = seat == null ? null : VS2ReflectionHelper.getShipManagingPos(mc.level, seat);
+        Object ship = owner == null ? null : VsPhysics.loadedShipById(mc.level, VsPhysics.shipId(owner));
+        Vec3 origin = null;
+        if (ship != null) {
+            origin = VS2ReflectionHelper.shipyardPosToWorld(ship,
+                    seat.getX() + 0.5, seat.getY() + 0.5, seat.getZ() + 0.5);
+        } else if (owner == null && seat != null && !VsPhysics.isShipyardBlock(mc.level, seat)) {
+            origin = Vec3.atCenterOf(seat);
+        }
+        Vec3 nose = ship != null ? VS2ReflectionHelper.getShipNose(ship) : ControlCraftCameraCompat.lookVec(mc);
+        AirborneHmdHudPos bore = projectAxis(mc, origin, nose, sw, sh);
+        boolean locked = isLocked();
+        int base = locked ? HmdSymbology.MISSILE : (irMode && !held ? 0xFFE8F0F8 : HmdSymbology.PHOS);
+        int col = HmdSymbology.withAlpha(base, alpha);
+        if (bore != null) {
+            HmdSymbology.drawHudRing(g, bore.x, bore.y, largeR, col);
+            drawCardinals(g, bore.x, bore.y, largeR, col);
         }
 
-        boolean locked = isLocked();
-        int col = HmdSymbology.withAlpha(locked ? HmdSymbology.MISSILE : (irMode ? 0xFFE8F0F8 : HmdSymbology.PHOS), alpha);
-        if (!draw) return;
-
-        HmdSymbology.drawHudRing(g, lcx, lcy, largeR, col);
-        drawCardinals(g, lcx, lcy, largeR, col);
+        AirborneHmdHudPos small = bore;
+        if (irMode) {
+            if (seekFresh(mc.level.getGameTime())) {
+                small = projectAxis(mc, origin, seekAxis, sw, sh);
+            }
+        } else {
+            long targetId = radarLok(feed);
+            if (targetId != 0L) {
+                AirborneHmdHudPos target = projectShip(mc, targetId, feed, sw / 2, sh / 2, sw, sh);
+                if (target != null) small = target;
+            }
+        }
+        if (small == null) return;
+        int scx = small.x;
+        int scy = small.y;
         HmdSymbology.drawHudRing(g, scx, scy, smallR, col);
+        if (held) {
+            HmdSymbology.textCentered(g, font, locked ? "LOCK" : "CUE", scx, scy - smallR - 10, col);
+            return;
+        }
 
-        boolean cue = irMode && (seekLocked || radarLok(feed) != 0L);
+        boolean cue = irMode && ((seekLocked && seekFresh(mc.level.getGameTime())) || radarLok(feed) != 0L);
         String lab = locked ? "LOCK" : (cue
                 ? (serverCode == com.yourname.radaraddon.guidance.aam.IrCaptureRules.WARMUP ? "捕获中" : "CUE")
                 : (irMode ? "IR RDY" : "SLV"));
@@ -377,21 +370,6 @@ public final class AamWarmupClient {
             HmdSymbology.textCentered(g, font, why, scx, scy + smallR + 4,
                     HmdSymbology.withAlpha(HmdSymbology.AMBER, alpha));
         }
-    }
-
-    private static void drawHeldRings(GuiGraphics g, Font font, Minecraft mc, float alpha) {
-        int sw = mc.getWindow().getGuiScaledWidth();
-        int sh = mc.getWindow().getGuiScaledHeight();
-        int cx = sw / 2;
-        int cy = sh / 2;
-        AamProfile prof = tickProf;
-        int largeR = prof != null ? coneRadiusPx(prof.railHalfConeDeg(), sh) : Math.max(48, sh / 4);
-        int smallR = tickSmallR > 0 ? tickSmallR : Math.max(12, largeR / 3);
-        int col = HmdSymbology.withAlpha(isLocked() ? HmdSymbology.MISSILE : HmdSymbology.PHOS, alpha);
-        HmdSymbology.drawHudRing(g, cx, cy, largeR, col);
-        drawCardinals(g, cx, cy, largeR, col);
-        HmdSymbology.drawHudRing(g, cx, cy, smallR, col);
-        HmdSymbology.textCentered(g, font, isLocked() ? "LOCK" : "CUE", cx, cy - smallR - 10, col);
     }
 
     private static void applyLock(Minecraft mc, long cand) {
@@ -443,7 +421,7 @@ public final class AamWarmupClient {
     private static void tone(Minecraft mc) {
         if (mc.player == null || !irMode || !warm) return;
         toneTicks++;
-        boolean fresh = seekFresh();
+        boolean fresh = seekFresh(lastLockTick);
         if (isLocked()) {
             if (toneTicks % 2 == 0) mc.player.playSound(SoundEvents.NOTE_BLOCK_BIT.value(), 0.35f, 1.9f);
             return;
@@ -515,13 +493,13 @@ public final class AamWarmupClient {
         return look == null ? new Vec3(0, 0, 1) : look.normalize();
     }
 
-    private static AirborneHmdHudPos projectBoresight(Minecraft mc, Vec3 own, Vec3 fwd,
-                                                      int cx, int cy, int sw, int sh) {
-        if (own == null || fwd == null) return new AirborneHmdHudPos(cx, cy, false);
-        Vec3 pin = own.add(fwd.normalize().scale(80.0));
-        int[] p = HudWorldProjector.projectOnScreen(mc, pin, sw, sh);
-        if (p == null) return new AirborneHmdHudPos(cx, cy, false);
-        return new AirborneHmdHudPos(p[0], p[1], true);
+    @Nullable
+    private static AirborneHmdHudPos projectAxis(Minecraft mc, @Nullable Vec3 origin, @Nullable Vec3 axis,
+                                                 int sw, int sh) {
+        if (origin == null || axis == null || !Double.isFinite(origin.lengthSqr())
+                || !Double.isFinite(axis.lengthSqr()) || axis.lengthSqr() < 1e-8) return null;
+        int[] xy = HudWorldProjector.projectOnScreen(mc, origin.add(axis.normalize().scale(80.0)), sw, sh);
+        return xy == null ? null : new AirborneHmdHudPos(xy[0], xy[1], true);
     }
 
     @Nullable
