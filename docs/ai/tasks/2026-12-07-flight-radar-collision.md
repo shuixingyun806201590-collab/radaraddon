@@ -77,3 +77,6 @@
 
 - 本批代码e6962e8cb209统一封存成功2m1s，dirty=false，候选candidate-e6962e8cb.jar SHA256 5c0afc6db049b9d5304845ee629d81fe034b57abd0770efdc8df3a056ecc09c0。实际BrokenArrow退出、空闲20.62GB后串行启动20261208-121721-candidate-262d5。DH补丁matched=true、VS关注Mixin挂接成功；普通墙49/49、未加载地形nativeContacts1通过；旧静态无driver诊断仍失败。真实F15挂架创建/装弹成功，飞到950tick时探针target placement failed主动退出；process-exit exit0，cleanedSavedResidue=false，不是游戏崩溃或完整验收。根因已核对VS2ShipOps.isReasonableWorldPos要求Y<4096，旧探针起点30000，静态靶船在飞行120/160tick仍可原生读到solid1908，不得误报目标丢失。
 - 探针修正起点3000；俯冲阶段7/8当高度低于6000时只通过现有鼠标目标改为平飞，不写力/姿态/速度，保留足够垂直高速样本同时避免撞地。诊断增加aim与位置范围，SRG编译通过。候选jar不变；前后版本必须同此新探针/航线，不能用旧30km航线比较FPS。已启动20261208-122834-candidate-8c7f6（启动session80371，须按真实存活状态续查，禁止重复启动）；正式包未动，尚待终态。
+
+- 12-08 12:35 综合运行8c7f6已END，启动命令80371终态exit0，无新MC启动。250个垂直高速样本全部gate=true/flying=true；普通墙49/49与未加载陆地terminal通过。真实挂架338.45m/s、full=false/ticking=false成功离架，但目标在(−99.12,2856.35,6249.90)，导弹dt40→60从y2888.82升至2930.77、z6065.08→6360.67，从靶墙上方经过，不能认定为穿靶漏碰撞。载机同期速度降至2.08m/s，疑似撞靶干扰，尚需几何/接触日志核实。该设置不适合性能对照，必须把靶体避开载机航线，并核对真实弹道相交。静态无active-driver诊断仍未通过。
+- 本轮原始统计平均58.16FPS、1%low8.69、>50ms246帧、最长572.12ms；不是有效A/B，不能宣称优化收益或把全部慢帧归因于碰撞。证据candidate-8c7f6已本地归档，未上传完整JFR/世界。分析器新增carrier_results/carrier_passed及comparison_validated=false，防止把飞行END误当整体验收。遵循用户集中修改后统一测试要求：暂不再开相同场景或立即跑无效基线，正式包未替换。下一批需一起处理静态原生查询驱动/未决结果、无干扰命中布置、HUD/雷达实机验收后再统一测试。

@@ -23,6 +23,9 @@ for arg in sys.argv[1:]:
  data["vertical_radius_examples"]=[r[6] for r in vertical[::max(1,len(vertical)//5)]][:6]
  contact=(p/"flight-radar-cases.txt").read_text(encoding="utf-8").splitlines() if (p/"flight-radar-cases.txt").exists() else []
  data["contact_results"]=[s for s in contact if s.startswith(("RESULT", "END", "RAY_READONLY"))]
+ data["carrier_results"]=[s for s in contact if s.startswith(("CARRIER FIRE", "CARRIER RESULT", "CARRIER INCOMPLETE"))]
+ data["carrier_passed"]=any(s.startswith("CARRIER RESULT") and "passed=true" in s for s in contact)
+ data["comparison_validated"]=False # Requires an undisturbed, identical-route paired run; never inferred from END.
  data["flight_terminal"]=[s for s in lines if s.startswith(("END", "ERROR"))]
  (p/"batch-summary.json").write_text(json.dumps(data,indent=2),encoding="utf-8")
  print(json.dumps(data,ensure_ascii=False))
