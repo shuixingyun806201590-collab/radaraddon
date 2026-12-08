@@ -92,3 +92,7 @@
 
 - HUD集中补修：HeadTrackRenderer.onScroll在鼠标飞控ownsView且未按Alt时直接让出滚轮，避免原activeFcrPos无条件cycleArm分支与CraftClient抢输入（不依赖Forge同优先级注册顺序）。滚轮/鼠标按钮入口先tickAltCursor，修正同次事件轮询先按Alt再操作、客户端tick尚未更新altCursor的问题。
 - 合并探针新增F15_HUD=true可选检查，生产包无注入：测试Mixin只提供明确标记的synthetic Alt状态，真实游戏内调用HeadTrackRenderer/CraftClient原处理器，验证未Alt滚轮归油门、Alt游标移动且aim不变、Alt滚轮不改油门、释放后继续aim；字段/输入在finally恢复，异常记验收失败。不代替真实面板点击/实体锁定验收。RenderTick另核对高空第三人称6m高度与横向误差；记录实际六型号profile/dwell参数，仅作为部署运行参数证据。探针SRG编译通过，未启动游戏。
+
+- 综合封存a87c3eb1c70e完成3m05s，dirty=false，CRC/三seal通过；candidate-a87c3eb1c.jar SHA256 077b12494527e56dd1b98a12aa881a0ea81c8d2fd5dbe15efa431b0ccc5ce718，未部署。发现BrokenArrow新PID35944工作集约10GiB、创建时间2026-12-08 12:32:57.923+08，与8c7f6后半程重叠，因此该轮全程FPS另有外部干扰，不能用于提升结论；已询问用户是否仍在使用，未关闭它，没开MC，Gradle已退出。
+- 8c7f6 JFR起始04:31:32 UTC、218s。部分Render/Server ZAllocationStall在04:32:03(124/106ms)及04:32:25(96ms)发生，早于BrokenArrow启动，不能全归因于外部游戏。显式分配窗口04:31:37..04:32:50，丢弃每线程窗口首样本后，radaraddon-base-height-0/1中CubicSpline流式映射、NoiseChunk临时函数为主要采样项：单栈约897..1082MiB加权估计、101..146样本，不是精确分配量。过滤栈与窗口输出已归档，完整JFR未复制上传。JfrAlloc新增可选结束时间参数。
+- 因此追加同批高空采样裁剪：船体native查询后，仅当上一点/当前点均高于维度maxBuildHeight+1且按当前下降速度20tick后仍高于上限，才停止新的地形请求。已排队旧低空段继续补查；GroundContact补查旧段之后，不把整段位于世界最高建筑高度之上的新段加入队列。不会关实体tick、渲染或船体查询；接近地形提前恢复，世界自定义高度按实际level读取。GroundSamplingCheck 103727个边界组合通过（不是这么多功能），涵盖跨越高度界、快速下降、自定义4096、pending与非有限值。此追加改动尚未重封存，a87包不含它；下轮应统一封存后测收益。

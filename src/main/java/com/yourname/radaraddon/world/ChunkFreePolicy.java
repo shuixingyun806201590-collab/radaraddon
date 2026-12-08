@@ -19,4 +19,13 @@ public final class ChunkFreePolicy {
     public static boolean contact(boolean loaded, boolean sample, double y, int ceiling) {
         return !loaded && sample && Double.isFinite(y) && y <= ceiling;
     }
+    /** World blocks cannot exist above maxBuildHeight. Hull rays are a separate, unconditional path. */
+    public static boolean needsGroundSamples(double previousY, double currentY, double velocityY,
+                                              int maxBuildHeight, boolean pending) {
+        if (pending || !Double.isFinite(previousY) || !Double.isFinite(currentY) || !Double.isFinite(velocityY)) return true;
+        // Keep a one-second descent lead plus a block of margin; never discard old unresolved segments.
+        double limit = (double) maxBuildHeight + 1;
+        return Math.min(previousY, currentY) <= limit
+                || currentY + Math.min(0, velocityY) * 20 <= limit;
+    }
 }

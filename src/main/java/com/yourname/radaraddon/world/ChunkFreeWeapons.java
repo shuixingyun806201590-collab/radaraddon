@@ -211,6 +211,11 @@ public final class ChunkFreeWeapons {
             int cx = e.getBlockX() >> 4, cz = e.getBlockZ() >> 4;
             int px=net.minecraft.util.Mth.floor(previous.x)>>4,pz=net.minecraft.util.Mth.floor(previous.z)>>4;
             if (pos == null) {
+                // Do not construct/sample a world-generator column for a missile in empty high sky.
+                // Native hull polling/submission above still runs, including ships above world height.
+                boolean sampleNewGround = ChunkFreePolicy.needsGroundSamples(previous.y, current.y,
+                        e.getDeltaMovement().y, level.getMaxBuildHeight(), false);
+                if (!sampleNewGround && (entry.ground == null || !entry.ground.pending())) continue;
                 if ((entry.ground==null || !entry.ground.pending()) && cx==px && cz==pz
                         && level.getChunkSource().getChunkNow(cx, cz) != null) {
                     entry.ground=null;
@@ -220,7 +225,7 @@ public final class ChunkFreeWeapons {
                     AmmoBaseHeightService.prepareChunkFreePass(level);
                     heightPrepared = true;
                 }
-                AmmoBaseHeightService.surfaceForMotion(level,current,e.getDeltaMovement());
+                if (sampleNewGround) AmmoBaseHeightService.surfaceForMotion(level,current,e.getDeltaMovement());
                 if(entry.ground==null) entry.ground=new ChunkFreeGroundContact(level);
                 long expired=entry.ground.expired;
                 pos=entry.ground.check(previous,current,now);

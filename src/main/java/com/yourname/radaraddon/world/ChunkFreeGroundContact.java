@@ -26,6 +26,9 @@ final class ChunkFreeGroundContact implements IntBinaryOperator {
                 remove(i);
             } else i++;
         }
+        // Finish old low-altitude segments above, but do not enqueue impossible high-sky contacts.
+        if (Double.isFinite(from.y) && Double.isFinite(to.y)
+                && Math.min(from.y,to.y)>level.getMaxBuildHeight()) return null;
         if(sweep.sweep(from.x,from.y,from.z,to.x,to.y,to.z,this)) return hit();
         if(sweep.missing) {
             if(count==pending.length){expired++;remove(0);}
