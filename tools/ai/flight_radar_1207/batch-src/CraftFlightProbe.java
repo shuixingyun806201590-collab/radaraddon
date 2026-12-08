@@ -65,6 +65,7 @@ public class CraftFlightProbe {
     }
     mounted=p.m_20202_()!=null; if(mounted){log("MOUNT seat="+seat+" vehicle="+p.m_20202_().m_20148_());photo=1;}
    }
+   if(mounted && !started) flightbench.CarrierHullProbe.prepare(level,ship);
    if(mounted && !started && age>160 && age%20==0){
     VsPhysics.setStatic(ship,false);
     String error=CraftSessions.enable(p,false,100);
@@ -72,6 +73,7 @@ public class CraftFlightProbe {
    }
    if(started){
     flight++;if(flight<STOP && !CraftSessions.active(p))throw new IllegalStateException("Control lease unexpectedly ended");Vec3 v=VsPhysics.linearVelocity(ship);speed=Math.sqrt(v.f_82479_*v.f_82479_+v.f_82480_*v.f_82480_+v.f_82481_*v.f_82481_);
+    flightbench.CarrierHullProbe.tick(level,p,ship,flight,speed);
     if(speed>=400)above400++;if(speed>=500)above500++;
     if(flight%5==0)log("TRACK t="+flight+" mps="+speed+" vx="+v.f_82479_+" vy="+v.f_82480_+" vz="+v.f_82481_+" gate="+com.yourname.radaraddon.world.RiderChunkGate.fast(p)+" radius="+com.yourname.radaraddon.world.FlightChunkRadius.status(p)+" wallNs="+System.nanoTime()+" tickEventMs="+lastServerNs/1e6+" "+CraftSessions.diagnostic(p));
     if(flight==100 && flightbench.FlightRadarProbe.targetCell!=null){
@@ -134,7 +136,7 @@ public class CraftFlightProbe {
    if(recording!=null){recording.stop();recording.dump(OUT.resolve("craft-control.jfr"));recording.close();}
    try(var writer=Files.newBufferedWriter(OUT.resolve("craft-frames.csv"))){writer.write("flightTick,frameNs,serverEventSpanNs,mps\n");
     for(int i=0;i<frameCount;i++)writer.write(frameTick[i]+","+frameNs[i]+","+serverNs[i]+","+frameSpeed[i]+"\n");}
-   Files.writeString(OUT.resolve("session.txt"),"result="+(error || flightbench.FlightRadarProbe.failed?"INCOMPLETE":"END")+"\nflight="+flight+"\nabove400="+above400+"\nabove500="+above500+"\n");
+   Files.writeString(OUT.resolve("session.txt"),"result="+(error || flightbench.FlightRadarProbe.failed || !flightbench.CarrierHullProbe.passed?"INCOMPLETE":"END")+"\nflight="+flight+"\nabove400="+above400+"\nabove500="+above500+"\n");
   }catch(Exception ex){throw new RuntimeException(ex);}mc.m_91395_();}
  }
  @SubscribeEvent public static void frame(TickEvent.RenderTickEvent e){

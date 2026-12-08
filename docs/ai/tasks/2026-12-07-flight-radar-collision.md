@@ -65,3 +65,5 @@
 - 卸载船体破坏候选：核对实际VS2.3-beta10中IPlayer.getForceWatchingShips、MinecraftPlayer的HashSet实现，以及core.impl.chunk_tracking.h字节码324..356，确认该集合参与远距离船体watch判定。新增MixinImpactShipWatch，按UUID把短时关注集合合并到返回副本，原集合不改；通过VsPhysics统一入口，仅精确native hull命中请求。优先弹体实际玩家owner，否则同维度最近的真实在线玩家；无玩家/上限拒绝明确计数。每玩家2艘、全服8个关注项、5秒墙钟TTL，服务器停止清除，不发船坞region ticket、不直接调用forced加载、不造假IPlayer。原生VS watch仍可能传送整个目标船体，性能和生命周期必须实机验证，不能把有限关注数量等同于有限船体字节数。
 - ImpactWatchLeaseCheck 23项通过：无活动时返回原集合、不改外部关注、逐玩家/全服上限、续期、过期、与外部同ID关注共存、清除及nanoTime回绕。连同此前取消查询变更compileJava离线通过1m2s；没有启动MC或部署。尚未证明方块及时加载/实际破坏/释放后船体完整；Native目标moving pose时序、未知重试和无活动driver仍待验。报告增加hullWatch接受/拒绝计数。外部Mixin仅桥接VsPhysics MethodHandle，2.4及更新版本不启用此2.3专用Mixin。
 - 注意引用准确性：上游https://github.com/ValkyrienSkies/Valkyrien-Skies-2/issues/1563描述通过船坞坐标传送到卸载船时穿透；它本身不是region-ticket移除破坏的证据。现存项目关于票的防护依据另保留，不把本次查到的issue标题当作新机制安全证明。
+
+- 合并探针补CarrierHullProbe：在用户F15蓝图的已加载船坞范围添加一个真实KH31P挂架，正常reload并经LaserPodRackScan.fire发射，未改弹体位置/速度/引信年龄，载机控制持续。仅speed>=200、挂架世界区块full=false/ticking=false时释放，记录出生UUID、launchShip、首20tick位置与载机速度、80/160tick真实拆块/不可读数。静态靶船移到预计发射方向800m，故这是高空船体碰撞专项，不是对地制导验收；原普通墙、未加载地形诊断仍保留。VS靶墙扩大25×25用于穿越容差，不隐藏未知格。探针SRG编译通过；sources.json与外部台架源码同步，尚未启动本批游戏。

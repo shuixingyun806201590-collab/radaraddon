@@ -20,6 +20,7 @@ import com.yourname.radaraddon.munition.terrain.*;
 public final class FlightRadarProbe {
  static final Path OUT=Path.of(System.getProperty("transition.out"));
  public static long targetShip; public static BlockPos targetCell;
+ public static java.util.List<BlockPos> targetBlocks=java.util.List.of();
  static int tick,stage,stageAt,fired,removedAt; static Object ship,voxelReadback;static Entity round;
  static Vec3 target;static final List<BlockPos> blocks=new ArrayList<>();
  public static volatile boolean done,failed;static boolean exiting;
@@ -45,7 +46,7 @@ public final class FlightRadarProbe {
    if(stage==1 && age<=12){
     if(age==1){
      BlockPos probe=blocks.get(blocks.size()/2);
-     targetShip=VsPhysics.shipId(ship);targetCell=probe;
+     targetShip=VsPhysics.shipId(ship);targetCell=probe;targetBlocks=java.util.List.copyOf(blocks);
      try{voxelReadback=VsPhysics.class.getMethod("probeShipVoxel",Object.class,int.class,int.class,int.class).invoke(null,ship,probe.m_123341_(),probe.m_123342_(),probe.m_123343_());}
      catch(NoSuchMethodException baseline){log("PHYSICS_READBACK unavailable-in-baseline");}
     }
@@ -91,7 +92,8 @@ public final class FlightRadarProbe {
   }
   var block=ForgeRegistries.BLOCKS.getValue(new ResourceLocation("minecraft","white_wool"));
   BlockPos origin=new BlockPos(stage*32,240,8);
-  for(int x=-3;x<=3;x++)for(int y=-3;y<=3;y++){
+  int radius=stage==1?12:3;
+  for(int x=-radius;x<=radius;x++)for(int y=-radius;y<=radius;y++){
    BlockPos p=origin.m_7918_(x,y,0);if(!level.m_46597_(p,block.m_49966_()))throw new IllegalStateException("wall placement");blocks.add(p);
   }
   if(stage==0){target=Vec3.m_82512_(origin);return;}
