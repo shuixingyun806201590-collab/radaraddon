@@ -244,7 +244,17 @@ public final class ChunkFreeWeapons {
             }
             if(e.isRemoved())continue;
             Vec3 pos=impact.hit().getLocation();
+            BlockHitResult committedHit=impact.hit();
             if(hullHit!=null) {
+                Object target=com.yourname.radaraddon.vs2.VsPhysics.shipById(level,impact.shipId());
+                Vec3 attached=com.yourname.radaraddon.vs2.VsPhysics.pointToWorld(target,impact.localPoint(),false);
+                if(attached==null || !Double.isFinite(attached.x+attached.y+attached.z)) {
+                    entry.candidate=null;
+                    table.hullUnresolved++;
+                    continue;
+                }
+                pos=attached;
+                committedHit=new BlockHitResult(pos,hullHit.getDirection(),hullHit.getBlockPos(),hullHit.isInside());
                 table.hullContacts++;
                 if(com.yourname.radaraddon.vs2.VsPhysics.requestImpactWatch(level,e,impact.shipId()))table.hullWatchAccepted++;
                 else table.hullWatchRefused++;
@@ -258,7 +268,7 @@ public final class ChunkFreeWeapons {
                 e.setPos(pos.x, pos.y, pos.z);
                 if (e instanceof Projectile) {
                     try {
-                        ON_HIT.invoke(e, impact.hit());
+                        ON_HIT.invoke(e, committedHit);
                     } catch (ReflectiveOperationException | RuntimeException ex) {
                         Throwable cause = ex instanceof InvocationTargetException ite && ite.getCause() != null
                                 ? ite.getCause() : ex;

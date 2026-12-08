@@ -9,7 +9,7 @@ exec(source.split("src=Path(")[0],context)
 cp=context["classpath"]+os.pathsep+str(root/"build/classes/java/main")
 out=context["out"]
 production=root/"src/main/java/com/yourname/radaraddon/vs2"
-names=["NativeShipRayRequest.java","NativeShipRayResult.java","NativeShipRayTask.java","NativeShipRayBatch.java","NativeShipRayInducer.java","NativeVoxelRay.java","NativeVoxelRayHit.java","VoxelShapeRay.java"]
+names=["NativeShipRayFrame.java","NativeShipRayRequest.java","NativeShipRayResult.java","NativeShipRayTask.java","NativeShipRayBatch.java","NativeShipRayInducer.java","NativeVoxelRay.java","NativeVoxelRayHit.java","VoxelShapeRay.java"]
 cmd=["javac","--release","17","-proc:none","-cp",cp,"-d",str(out),*[str(production/n) for n in names],str(P/"NativeRayTestBody.java"),str(P/"NativeShipRayBatchCheck.java")]
 r=subprocess.run(cmd,capture_output=True,text=True,errors="replace")
 if r.returncode:print(r.stderr[-3500:]);raise SystemExit(r.returncode)

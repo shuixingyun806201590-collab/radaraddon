@@ -36,8 +36,7 @@ final class ChunkFreeShipContact {
                         ray.request.cancel();
                         table.shipRayBudget--;
                         Object driver = VsPhysics.loadedShipById(level, BreadMissileVsSafety.launchShipId(entity));
-                        ray.request = VsPhysics.traceNativeShip(level, driver, ray.target,
-                                ray.from.x, ray.from.y, ray.from.z, ray.to.x, ray.to.y, ray.to.z);
+                        ray.request = VsPhysics.retryNativeShip(level, driver, ray.request);
                         ray.attempts++;
                     }
                 }
@@ -69,7 +68,8 @@ final class ChunkFreeShipContact {
                 var voxel = nearest.voxel();
                 return new ChunkFreeImpact(tick, voxel.fraction(),
                         new BlockHitResult(new Vec3(nearest.worldX(), nearest.worldY(), nearest.worldZ()),
-                            Direction.UP, new BlockPos(voxel.x(), voxel.y(), voxel.z()), false), nearestShip);
+                            Direction.UP, new BlockPos(voxel.x(), voxel.y(), voxel.z()), false), nearestShip,
+                        new Vec3(nearest.localX(),nearest.localY(),nearest.localZ()));
             }
         }
         return null;
@@ -81,7 +81,7 @@ final class ChunkFreeShipContact {
     }
 
     void submit(ServerLevel level, Entity entity, Vec3 from, Vec3 to, long now, ChunkFreeFlightTable table) {
-        if (from.distanceToSqr(to) < 1.0e-12) return;
+        // Even a stationary projectile can be crossed by a moving hull.
         if (pending.size() >= 16) { unresolved++; return; }
         long launch = BreadMissileVsSafety.launchShipId(entity);
         Object driver = VsPhysics.loadedShipById(level, launch);

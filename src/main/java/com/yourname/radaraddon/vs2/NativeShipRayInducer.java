@@ -1,7 +1,6 @@
 package com.yourname.radaraddon.vs2;
 
 import java.util.concurrent.ArrayBlockingQueue;
-import org.joml.Vector3d;
 import org.valkyrienskies.core.api.ships.LoadedServerShip;
 import org.valkyrienskies.core.api.ships.PhysShip;
 import org.valkyrienskies.core.api.ships.ShipForcesInducer;
@@ -14,7 +13,10 @@ public final class NativeShipRayInducer implements ShipForcesInducer {
     public NativeShipRayInducer() {}
     static NativeShipRayRequest submit(Object driver,long target,double ax,double ay,double az,double bx,double by,double bz){
         var request=new NativeShipRayRequest(target,ax,ay,az,bx,by,bz);
-        for(double v:new double[]{ax,ay,az,bx,by,bz})if(!Double.isFinite(v)||Math.abs(v)>100_000_000){request.fail("invalid-segment");return request;}
+        return submit(driver,request);
+    }
+    static NativeShipRayRequest submit(Object driver,NativeShipRayRequest request){
+        for(double v:new double[]{request.ax,request.ay,request.az,request.bx,request.by,request.bz})if(!Double.isFinite(v)||Math.abs(v)>100_000_000){request.fail("invalid-segment");return request;}
         Object loaded=driver==null?null:VS2ReflectionHelper.asLoadedServerShip(driver);
         if(!(loaded instanceof LoadedServerShip ship)||ship.isStatic()){request.fail("no-active-driver");return request;}
         try{
@@ -43,15 +45,19 @@ public final class NativeShipRayInducer implements ShipForcesInducer {
         try {
                 var body=(PhysicsBodyReference<?>)target.getClass().getMethod("getRigidBodyReference").invoke(target);
                 if(!(body.getCollisionShape() instanceof VoxelShapeReference shape)){request.fail("unsupported-shape");return;}
-                var transform=target.getTransform();
-                var a=transform.getWorldToShip().transformPosition(new Vector3d(request.ax,request.ay,request.az));
-                var b=transform.getWorldToShip().transformPosition(new Vector3d(request.bx,request.by,request.bz));
-                var hit=NativeVoxelRay.trace(shape,a.x,a.y,a.z,b.x,b.y,b.z);
+                var frame=request.frame;
+                if(frame==null){
+                    var transform=target.getTransform();
+                    frame=NativeShipRayFrame.capture(transform.getWorldToShip(),transform.getWorldToShip(),
+                            request.ax,request.ay,request.az,request.bx,request.by,request.bz);
+                }
+                var hit=NativeVoxelRay.trace(shape,frame.ax(),frame.ay(),frame.az(),frame.bx(),frame.by(),frame.bz());
                 if(request.inactive()){request.fail("expired");return;}
                 if(!hit.complete()){request.fail("incomplete");return;}
                 if(!hit.hit()){request.complete(new NativeShipRayResult("miss",hit,0,0,0));return;}
                 double t=hit.fraction();
-                request.complete(new NativeShipRayResult("hit",hit,request.ax+(request.bx-request.ax)*t,request.ay+(request.by-request.ay)*t,request.az+(request.bz-request.az)*t));
+                request.complete(new NativeShipRayResult("hit",hit,request.ax+(request.bx-request.ax)*t,request.ay+(request.by-request.ay)*t,request.az+(request.bz-request.az)*t,
+                        frame.ax()+(frame.bx()-frame.ax())*t,frame.ay()+(frame.by()-frame.ay())*t,frame.az()+(frame.bz()-frame.az())*t));
         } catch(Exception failure) { request.fail("read-error:"+failure.getClass().getSimpleName()); }
     }
 

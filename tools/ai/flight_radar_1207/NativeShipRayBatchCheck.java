@@ -53,6 +53,23 @@ public final class NativeShipRayBatchCheck {
         var staticHit=submit("A");NativeShipRayBatch.drain(worlds);
         check(staticHit.result()!=null && staticHit.result().hit());
         check(Math.abs(staticHit.result().worldX()-3)<1e-9);
+        // Target sweeps across a stationary world point. Looking only at its current
+        // pose misses; delayed physics consumption must use the captured relative ray.
+        var previous=new Matrix4d().translation(10,0,0);
+        var current=new Matrix4d();
+        var frame=NativeShipRayFrame.capture(previous,current,.5,4.5,5.5,.5,4.5,5.5);
+        previous.translation(1000,0,0);current.translation(2000,0,0);
+        check(frame.ax()==10.5 && frame.bx()==.5);
+        var moving=new NativeShipRayRequest(7,.5,4.5,5.5,.5,4.5,5.5,frame);
+        NativeShipRayBatch.submit("A",moving);NativeShipRayBatch.drain(worlds);
+        check(moving.result()!=null && moving.result().hit());
+        check(Math.abs(moving.result().worldX()-.5)<1e-9);
+        check(Math.abs(moving.result().localX()-4)<1e-9 && Math.abs(moving.result().localY()-4.5)<1e-9);
+        var retry=new NativeShipRayRequest(7,.5,4.5,5.5,.5,4.5,5.5,moving.frame);
+        moving.cancel();NativeShipRayBatch.submit("A",retry);NativeShipRayBatch.drain(worlds);
+        check(retry.result()!=null && retry.result().hit());
+        var rotation=NativeShipRayFrame.capture(new Matrix4d(),new Matrix4d().rotationZ(Math.PI/2),1,0,0,1,0,0);
+        check(Math.abs(rotation.ax()-1)<1e-9 && Math.abs(rotation.bx())<1e-9 && Math.abs(rotation.by()-1)<1e-9);
         var wrongDimension=submit("B");NativeShipRayBatch.drain(worlds);
         check("target-absent".equals(wrongDimension.result().status()));
         var removed=submit("A");removed.cancel();NativeShipRayBatch.drain(worlds);

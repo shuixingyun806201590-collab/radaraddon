@@ -808,17 +808,46 @@ public final class VsPhysics {
          refused.fail("invalid-target-dimension");
          return refused;
       }
+      NativeShipRayFrame frame;
+      try {
+         if (!(target instanceof org.valkyrienskies.core.api.ships.Ship ship)) {
+            var refused=new NativeShipRayRequest(targetShip,ax,ay,az,bx,by,bz);
+            refused.fail("unsupported-target-pose"); return refused;
+         }
+         var previous=(org.valkyrienskies.core.api.ships.properties.ShipTransform)
+               ReflectCache.publicMethod(ship.getClass(),"getPrevTickTransform").invoke(ship);
+         var current=(org.valkyrienskies.core.api.ships.properties.ShipTransform)
+               ReflectCache.publicMethod(ship.getClass(),"getTransform").invoke(ship);
+         frame=NativeShipRayFrame.capture(previous.getWorldToShip(),current.getWorldToShip(),
+               ax,ay,az,bx,by,bz);
+      } catch (ReflectiveOperationException | RuntimeException failure) {
+         var refused=new NativeShipRayRequest(targetShip,ax,ay,az,bx,by,bz);
+         refused.fail("invalid-target-pose"); return refused;
+      }
+      return submitNativeShip(target,driver,new NativeShipRayRequest(targetShip,ax,ay,az,bx,by,bz,frame));
+   }
+
+   /** A retry must preserve the original tick's relative segment, not capture today's pose. */
+   public static NativeShipRayRequest retryNativeShip(ServerLevel level,@Nullable Object driver,NativeShipRayRequest original) {
+      var request=new NativeShipRayRequest(original.targetShip,original.ax,original.ay,original.az,
+            original.bx,original.by,original.bz,original.frame);
+      Object target=shipById(level,original.targetShip);
+      if(!isShipInDimension(level,target)){request.fail("invalid-target-dimension");return request;}
+      return submitNativeShip(target,driver,request);
+   }
+
+   private static NativeShipRayRequest submitNativeShip(Object target,@Nullable Object driver,NativeShipRayRequest request) {
       if (NativeShipRayBatch.available()) {
          try {
             Method dimension = ReflectCache.publicMethod(target.getClass(), "getChunkClaimDimension");
             Object key = dimension == null ? null : dimension.invoke(target);
             if (key instanceof String name)
-               return NativeShipRayBatch.submit(name,targetShip,ax,ay,az,bx,by,bz);
+               return NativeShipRayBatch.submit(name,request);
          } catch (ReflectiveOperationException failure) {
             com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[HSE-FLY-1] native ray dimension lookup failed", failure);
          }
       }
-      return traceNativeShipVia(driver,targetShip,ax,ay,az,bx,by,bz);
+      return NativeShipRayInducer.submit(driver,request);
    }
 
    /** Submit on server thread; poll immutable result there. Never waits for physics or loads chunks. */

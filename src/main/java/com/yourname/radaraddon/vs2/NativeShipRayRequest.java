@@ -3,12 +3,17 @@ package com.yourname.radaraddon.vs2;
 public final class NativeShipRayRequest {
     final long targetShip,deadline=System.nanoTime()+500_000_000L;
     final double ax,ay,az,bx,by,bz;
+    final NativeShipRayFrame frame;
     private static final NativeShipRayResult CANCELLED = new NativeShipRayResult("cancelled",null,0,0,0);
     private static final NativeShipRayResult EXPIRED = new NativeShipRayResult("expired",null,0,0,0);
     private volatile NativeShipRayResult result;
     private volatile boolean cancelled;
     NativeShipRayRequest(long targetShip,double ax,double ay,double az,double bx,double by,double bz){
+        this(targetShip,ax,ay,az,bx,by,bz,null);
+    }
+    NativeShipRayRequest(long targetShip,double ax,double ay,double az,double bx,double by,double bz,NativeShipRayFrame frame){
         this.targetShip=targetShip;this.ax=ax;this.ay=ay;this.az=az;this.bx=bx;this.by=by;this.bz=bz;
+        this.frame=frame;
     }
     /** Null means pending. Expiration is never reported as a geometric miss. */
     public NativeShipRayResult result(){
