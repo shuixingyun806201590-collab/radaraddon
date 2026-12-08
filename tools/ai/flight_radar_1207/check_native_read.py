@@ -16,7 +16,7 @@ for p in [vs,*(pack/'mods').glob('*kotlin*.jar')]:
     dest=out/Path(n).name;dest.write_bytes(z.read(n));cp.append(dest)
 classpath=os.pathsep.join(map(str,cp))
 src=Path('D:/CodexBuilds/radar-claude-1202/tools/ai/ShipVoxelReadProbe.java')
-r=subprocess.run(['javac','--release','17','-proc:none','-cp',classpath,'-d',str(out),str(src)],capture_output=True,text=True,errors='replace')
+r=subprocess.run(['javac','--release','17','-proc:none','-cp',classpath,'-d',str(out),str(src),*[str(Path('D:/CodexBuilds/radar-claude-1202/src/main/java/com/yourname/radaraddon/vs2')/n) for n in ['NativeVoxelRay.java','NativeVoxelRayHit.java','VoxelShapeRay.java']]],capture_output=True,text=True,errors='replace')
 if r.returncode: print(r.stderr[-2500:]);raise SystemExit(r.returncode)
 r=subprocess.run(['java','-Xmx256m','-Djava.library.path='+str(out),'-cp',classpath,'ShipVoxelReadProbe'],capture_output=True,text=True,errors='replace')
 (out/'result.txt').write_text(r.stdout+r.stderr,encoding='utf-8');print((r.stdout+r.stderr)[-3500:]);raise SystemExit(r.returncode)
