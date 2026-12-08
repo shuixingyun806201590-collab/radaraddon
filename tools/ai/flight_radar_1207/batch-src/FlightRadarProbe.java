@@ -26,6 +26,7 @@ public final class FlightRadarProbe {
  public static volatile boolean done,failed;static boolean exiting;
  static void log(String s){try{Files.writeString(OUT.resolve("flight-radar-cases.txt"),s+"\n",StandardOpenOption.CREATE,StandardOpenOption.APPEND);}catch(Exception e){throw new RuntimeException(e);}}
  @SubscribeEvent public static void server(TickEvent.ServerTickEvent e){
+  if("false".equalsIgnoreCase(System.getenv("F15_CONTACT"))){done=true;return;}
   if(done||e.phase!=TickEvent.Phase.END)return;
   var level=e.getServer().m_129783_();if(level.m_6907_().isEmpty())return;
   try{

@@ -9,6 +9,7 @@ final class ChunkFreeFlightTable {
     private volatile ChunkFreeFlightEntry[] snapshot = EMPTY;
     long overflow, contacts, forcedRemoval, missingSamples, unresolvedExpired, visualSent, hitFailures;
     long hullContacts, hullUnresolved, hullWatchAccepted, hullWatchRefused;
+    long hullExpired, hullNoDriver, hullIncomplete;
     int shipRayBudget;
 
     synchronized boolean add(UUID id, ChunkFreeFlightEntry entry) {

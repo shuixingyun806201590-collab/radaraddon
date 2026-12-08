@@ -23,6 +23,7 @@ import org.joml.Quaterniond;
 @Mod.EventBusSubscriber(modid="hsebenchprobe")
 public class CraftFlightProbe {
  static final Path OUT=Path.of(System.getProperty("transition.out"));
+ static final boolean CONTACT=!"false".equalsIgnoreCase(System.getenv("F15_CONTACT"));
  static final boolean HIGH="true".equalsIgnoreCase(System.getenv("F15_HIGH_SPEED"));
  static final boolean NEUTRAL="true".equalsIgnoreCase(System.getenv("F15_NEUTRAL_DIAG"));
  static final int STOP=NEUTRAL?1400:HIGH?4400:2160, END=STOP+40;
@@ -45,7 +46,7 @@ public class CraftFlightProbe {
   try{
    age++;
    if(age==20){
-    log("START native VMod user blueprint highSpeed="+HIGH);level.m_8615_(6000);p.m_143403_(net.minecraft.world.level.GameType.CREATIVE);p.m_6021_(0,650,0);
+    log("START native VMod user blueprint highSpeed="+HIGH+" contact="+CONTACT);level.m_8615_(6000);p.m_143403_(net.minecraft.world.level.GameType.CREATIVE);p.m_6021_(0,650,0);
     server.m_6846_().m_5749_(p.m_36316_());
     byte[] raw=Files.readAllBytes(Path.of("D:/CodexBuilds/f15-control-1206/F15C AC0.vschem"));
     CompoundTag tag=NbtIo.m_128939_(new ByteArrayInputStream(raw,55,raw.length-55));
@@ -66,7 +67,7 @@ public class CraftFlightProbe {
     }
     mounted=p.m_20202_()!=null; if(mounted){log("MOUNT seat="+seat+" vehicle="+p.m_20202_().m_20148_());photo=1;}
    }
-   if(mounted && !started) flightbench.CarrierHullProbe.prepare(level,ship);
+   if(CONTACT && mounted && !started) flightbench.CarrierHullProbe.prepare(level,ship);
    if(mounted && !started && age>160 && age%20==0){
     VsPhysics.setStatic(ship,false);
     String error=CraftSessions.enable(p,false,100);
@@ -77,7 +78,7 @@ public class CraftFlightProbe {
     if(HIGH && flight>=2800 && flight<3600 && VsPhysics.worldPos(ship).f_82480_<6000 && !diveRecovery){
      diveRecovery=true;log("DIVE recovery target level y="+VsPhysics.worldPos(ship).f_82480_);
     }
-    flightbench.CarrierHullProbe.tick(level,p,ship,flight,speed);
+    if(CONTACT) flightbench.CarrierHullProbe.tick(level,p,ship,flight,speed);
     if(speed>=400)above400++;if(speed>=500)above500++;
     if(flight%5==0)log("TRACK t="+flight+" mps="+speed+" vx="+v.f_82479_+" vy="+v.f_82480_+" vz="+v.f_82481_+" gate="+com.yourname.radaraddon.world.RiderChunkGate.fast(p)+" radius="+com.yourname.radaraddon.world.FlightChunkRadius.status(p)+" wallNs="+System.nanoTime()+" tickEventMs="+lastServerNs/1e6+" "+CraftSessions.diagnostic(p));
     if(flight==100 && flightbench.FlightRadarProbe.targetCell!=null){
@@ -141,7 +142,7 @@ public class CraftFlightProbe {
    if(recording!=null){recording.stop();recording.dump(OUT.resolve("craft-control.jfr"));recording.close();}
    try(var writer=Files.newBufferedWriter(OUT.resolve("craft-frames.csv"))){writer.write("flightTick,frameNs,serverEventSpanNs,mps\n");
     for(int i=0;i<frameCount;i++)writer.write(frameTick[i]+","+frameNs[i]+","+serverNs[i]+","+frameSpeed[i]+"\n");}
-   Files.writeString(OUT.resolve("session.txt"),"result="+(error || flightbench.FlightRadarProbe.failed || !flightbench.CarrierHullProbe.passed?"INCOMPLETE":"END")+"\nflight="+flight+"\nabove400="+above400+"\nabove500="+above500+"\n");
+   Files.writeString(OUT.resolve("session.txt"),"result="+(error || CONTACT && (flightbench.FlightRadarProbe.failed || !flightbench.CarrierHullProbe.passed)?"INCOMPLETE":"END")+"\nflight="+flight+"\nabove400="+above400+"\nabove500="+above500+"\n");
   }catch(Exception ex){throw new RuntimeException(ex);}mc.m_91395_();}
  }
  @SubscribeEvent public static void frame(TickEvent.RenderTickEvent e){

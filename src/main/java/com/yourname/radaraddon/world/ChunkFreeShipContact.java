@@ -14,6 +14,7 @@ import net.minecraft.world.phys.Vec3;
 final class ChunkFreeShipContact {
     private final ArrayDeque<ChunkFreeShipRay> pending = new ArrayDeque<>();
     long unresolved;
+    long expiredResults, noDriver, incomplete;
 
     BlockHitResult poll(long now) {
         // Wait for all targets of a segment, then select its nearest exact surface.
@@ -26,11 +27,21 @@ final class ChunkFreeShipContact {
             }
             com.yourname.radaraddon.vs2.NativeShipRayResult nearest = null;
             while (!pending.isEmpty() && pending.peekFirst().tick == tick) {
-                var result = pending.removeFirst().request.result();
-                if (expired || result == null) { unresolved++; continue; }
+                var request = pending.removeFirst().request;
+                var result = request.result();
+                request.cancel(); // Removed segments must not keep consuming physics work.
+                if (expired || result == null) { unresolved++; expiredResults++; continue; }
                 if (result.hit()) {
                     if (nearest == null || result.voxel().fraction() < nearest.voxel().fraction()) nearest = result;
-                } else if (!"miss".equals(result.status())) unresolved++;
+                } else if (!"miss".equals(result.status())) {
+                    unresolved++;
+                    switch (result.status()) {
+                        case "expired" -> expiredResults++;
+                        case "no-active-driver" -> noDriver++;
+                        case "incomplete" -> incomplete++;
+                        default -> { }
+                    }
+                }
             }
             if (nearest != null) {
                 var voxel = nearest.voxel();

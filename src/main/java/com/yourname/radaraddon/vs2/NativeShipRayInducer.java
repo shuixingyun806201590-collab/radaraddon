@@ -42,9 +42,9 @@ public final class NativeShipRayInducer implements ShipForcesInducer {
                 var hit=NativeVoxelRay.trace(shape,a.x,a.y,a.z,b.x,b.y,b.z);
                 if(request.inactive()){request.fail("expired");continue;}
                 if(!hit.complete()){request.fail("incomplete");continue;}
-                if(!hit.hit()){request.result=new NativeShipRayResult("miss",hit,0,0,0);continue;}
+                if(!hit.hit()){request.complete(new NativeShipRayResult("miss",hit,0,0,0));continue;}
                 double t=hit.fraction();
-                request.result=new NativeShipRayResult("hit",hit,request.ax+(request.bx-request.ax)*t,request.ay+(request.by-request.ay)*t,request.az+(request.bz-request.az)*t);
+                request.complete(new NativeShipRayResult("hit",hit,request.ax+(request.bx-request.ax)*t,request.ay+(request.by-request.ay)*t,request.az+(request.bz-request.az)*t));
             }catch(Exception failure){request.fail("read-error:"+failure.getClass().getSimpleName());}
         }
     }

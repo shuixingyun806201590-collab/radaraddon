@@ -196,9 +196,13 @@ public final class ChunkFreeWeapons {
             if (com.yourname.radaraddon.vs2.VS2ShipOps.looksLikeShipyardCoord(current)) continue;
             if (entry.hull == null) entry.hull = new ChunkFreeShipContact();
             long unresolvedHull = entry.hull.unresolved;
+            long expiredHull = entry.hull.expiredResults, noDriverHull = entry.hull.noDriver, incompleteHull = entry.hull.incomplete;
             BlockHitResult hullHit = entry.hull.poll(now);
             entry.hull.submit(level, e, previous, current, now, table);
             table.hullUnresolved += entry.hull.unresolved - unresolvedHull;
+            table.hullExpired += entry.hull.expiredResults - expiredHull;
+            table.hullNoDriver += entry.hull.noDriver - noDriverHull;
+            table.hullIncomplete += entry.hull.incomplete - incompleteHull;
             // Keep the existing arming, own-airframe, dud and decoy rules.
             if (hullHit != null && com.yourname.radaraddon.BreadMissileVsSafety.shouldIgnoreImpact(e, hullHit))
                 hullHit = null;
@@ -286,7 +290,9 @@ public final class ChunkFreeWeapons {
         ChunkFreeFlightTable t = ACTIVE.get(level);
         return "ready=" + serverReady + " hooks=" + ChunkFreeHookAudit.applied()
                 + (t == null ? " active=0" : " active=" + t.entries.size() + " overflow=" + t.overflow
-                + " hullContacts=" + t.hullContacts + " hullUnresolved=" + t.hullUnresolved + " hullWatch=" + t.hullWatchAccepted + "/" + t.hullWatchRefused + " contacts=" + t.contacts + " hitFailures=" + t.hitFailures + " forced=" + t.forcedRemoval
+                + " hullContacts=" + t.hullContacts + " hullUnresolved=" + t.hullUnresolved
+                + " hullExpired=" + t.hullExpired + " hullNoDriver=" + t.hullNoDriver + " hullIncomplete=" + t.hullIncomplete
+                + " hullWatch=" + t.hullWatchAccepted + "/" + t.hullWatchRefused + " contacts=" + t.contacts + " hitFailures=" + t.hitFailures + " forced=" + t.forcedRemoval
                 + " missingHeight=" + t.missingSamples + " unresolvedExpired=" + t.unresolvedExpired + " visualSent=" + t.visualSent);
     }
 }

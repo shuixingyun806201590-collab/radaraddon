@@ -18,20 +18,29 @@ public final class NativeShipRayRequestCheck {
     public static void main(String[] args) throws Exception {
         var pending = request();
         check(pending.result() == null);
-        pending.result = hit();
+        pending.complete(hit());
         check(pending.result().hit());
         pending.cancel();
         check(!pending.result().hit() && pending.inactive());
-        pending.result = hit(); // Physics finishes after the entity was removed.
+        pending.complete(hit()); // Physics finishes after the entity was removed.
         check("cancelled".equals(pending.result().status()));
 
         var expired = request();
         var deadline = NativeShipRayRequest.class.getDeclaredField("deadline");
         deadline.setAccessible(true);
         deadline.setLong(expired, System.nanoTime() - 1);
-        expired.result = hit(); // A completed result is not valid forever.
+        expired.complete(hit()); // Physics may not publish a new hit after its deadline.
         check(expired.inactive());
         check("expired".equals(expired.result().status()));
+
+        var delayedConsumer = request();
+        delayedConsumer.complete(hit());
+        deadline.setLong(delayedConsumer, System.nanoTime() - 1);
+        check(delayedConsumer.result().hit()); // Computed before the server stalled.
+        delayedConsumer.fail("expired");
+        check(delayedConsumer.result().hit()); // A late failure cannot overwrite success.
+        delayedConsumer.cancel();
+        check("cancelled".equals(delayedConsumer.result().status()));
 
         var unknown = request();
         unknown.fail("incomplete");
@@ -43,7 +52,7 @@ public final class NativeShipRayRequestCheck {
         Thread physics = new Thread(() -> {
             started.countDown();
             try { release.await(); } catch (InterruptedException e) { throw new AssertionError(e); }
-            concurrent.result = hit();
+            concurrent.complete(hit());
         });
         physics.start();
         started.await();

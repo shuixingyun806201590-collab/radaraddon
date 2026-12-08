@@ -21,7 +21,8 @@ public final class CarrierHullProbe {
     static boolean capturing, prepared, fired;
     public static boolean passed;
     static int fireTick;
-    static Vec3 birth;
+    static Vec3 birth, targetAt, targetNormal, previousRound;
+    static boolean targetPlaced, crossed;
     static void log(String s) { FlightRadarProbe.log("CARRIER " + s); }
     public static void prepare(ServerLevel level, Object carrier) {
         if (prepared) return;
@@ -55,25 +56,50 @@ public final class CarrierHullProbe {
             direction=VsPhysics.directionToWorld(carrier,direction,false).m_82541_();
             var state=level.m_8055_(rack).m_61124_(FleetLauncherBlock.FACING,facing);
             level.m_46597_(rack,state);
-            Object target=VsPhysics.shipById(level,FlightRadarProbe.targetShip);
-            Vec3 aim=at.m_82549_(direction.m_82490_(800));
-            var rotation=new org.joml.Quaterniond().rotationTo(new org.joml.Vector3d(0,0,1),
-                    new org.joml.Vector3d(direction.f_82479_,direction.f_82480_,direction.f_82481_));
-            if(target==null||!VsPhysics.teleportPose(level,target,aim,rotation))
-                throw new IllegalStateException("target placement failed: target="+target+" aim="+aim+" reasonable="+VS2ShipOps.isReasonableWorldPos(aim));
-            // This is an isolated aerial hull collision case, not a ground-attack guidance claim.
+            // Target stays remote until a measured trajectory can place it clear of the carrier.
             var launcher=(FleetLauncherBlockEntity)level.getExistingBlockEntity(rack);
             launcher.getPersistentData().m_128362_("NavalLoader",player.m_20148_());
             fired=true;fireTick=tick;capturing=true;
             boolean accepted;
             try{accepted=com.yourname.radaraddon.LaserPodRackScan.fire(level,rack);}finally{capturing=false;}
             log("FIRE t="+tick+" accepted="+accepted+" joined="+(round!=null)+" mps="+speed
-                    +" full=false ticking=false rackWorld="+at+" target="+aim+" targetShip="+FlightRadarProbe.targetShip);
+                    +" full=false ticking=false rackWorld="+at+" targetPending=true targetShip="+FlightRadarProbe.targetShip);
             if(!accepted||round==null)throw new IllegalStateException("real rack release failed");
         }
         if(!fired&&tick==1150)log("INCOMPLETE no qualified unloaded high-speed release window");
         if(round==null)return;
         int dt=tick-fireTick;
+        if(!targetPlaced && dt>=40 && dt<=60 && !round.m_213877_()) {
+            Vec3 velocity=round.m_20184_();
+            Vec3 aim=round.m_20182_().m_82549_(velocity.m_82490_(6));
+            Vec3 carrierAt=VsPhysics.worldPos(carrier), travel=VsPhysics.linearVelocity(carrier).m_82490_(6);
+            Vec3 offset=aim.m_82546_(carrierAt);
+            double t=Math.max(0,Math.min(1,offset.m_82526_(travel)/Math.max(1e-9,travel.m_82556_())));
+            double clearance=aim.m_82554_(carrierAt.m_82549_(travel.m_82490_(t)));
+            // Reject the fixture if its 25x25 wall approaches the next six seconds of carrier travel.
+            if(clearance>=80 && velocity.m_82556_()>1) {
+                targetNormal=velocity.m_82541_();targetAt=aim;
+                Object target=VsPhysics.shipById(level,FlightRadarProbe.targetShip);
+                var rotation=new org.joml.Quaterniond().rotationTo(new org.joml.Vector3d(0,0,1),
+                        new org.joml.Vector3d(targetNormal.f_82479_,targetNormal.f_82480_,targetNormal.f_82481_));
+                if(target==null||!VsPhysics.teleportPose(level,target,aim,rotation))
+                    throw new IllegalStateException("target placement failed: "+aim);
+                targetPlaced=true;
+                log("TARGET dt="+dt+" fixed="+aim+" normal="+targetNormal+" carrierClearance="+clearance
+                        +" predictionTicks=6 actualProjectileMotionUnchanged=true");
+            }
+        }
+        if(dt==61&&!targetPlaced)log("INCOMPLETE no carrier-clear target placement");
+        Vec3 now=round.m_20182_();
+        if(targetPlaced&&!crossed&&previousRound!=null){
+            double a=previousRound.m_82546_(targetAt).m_82526_(targetNormal),b=now.m_82546_(targetAt).m_82526_(targetNormal);
+            if(a<=0&&b>=0&&b>a){
+                Vec3 cross=previousRound.m_82549_(now.m_82546_(previousRound).m_82490_(-a/(b-a)));
+                crossed=true;log("PLANE_CROSS dt="+dt+" at="+cross+" radial="+cross.m_82554_(targetAt));
+            }
+        }
+        previousRound=now;
+
         if(dt<=20||dt%20==0&&dt<=200)log("ROUND dt="+dt+" uuid="+round.m_20148_()+" pos="+round.m_20182_()
                 +" delta="+round.m_20182_().m_82554_(birth)+" removed="+round.m_213877_()+" carrierMps="+speed
                 +" launchShip="+com.yourname.radaraddon.BreadMissileVsSafety.launchShipId(round)+" "+ChunkFreeWeapons.report(level));
