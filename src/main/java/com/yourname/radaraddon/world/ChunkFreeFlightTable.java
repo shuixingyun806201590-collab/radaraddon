@@ -8,7 +8,7 @@ final class ChunkFreeFlightTable {
     final ConcurrentHashMap<UUID, ChunkFreeFlightEntry> entries = new ConcurrentHashMap<>();
     private volatile ChunkFreeFlightEntry[] snapshot = EMPTY;
     long overflow, contacts, forcedRemoval, missingSamples, unresolvedExpired, visualSent, hitFailures;
-    long hullContacts, hullUnresolved;
+    long hullContacts, hullUnresolved, hullWatchAccepted, hullWatchRefused;
     int shipRayBudget;
 
     synchronized boolean add(UUID id, ChunkFreeFlightEntry entry) {

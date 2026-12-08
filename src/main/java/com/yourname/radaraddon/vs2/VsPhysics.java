@@ -771,6 +771,34 @@ public final class VsPhysics {
       return ShipVoxelReadbackInducer.request(driver, targetShip, x, y, z);
    }
 
+   private static final ImpactWatchLeaseBook IMPACT_WATCHES = new ImpactWatchLeaseBook();
+
+   /** Called by VS's normal player adapter; preserve every watch owned by other code. */
+   public static java.util.HashSet<Long> impactWatches(java.util.UUID player, java.util.HashSet<Long> original) {
+      return IMPACT_WATCHES.merge(player, original, System.nanoTime());
+   }
+
+   public static void clearImpactWatches() { IMPACT_WATCHES.clear(); }
+
+   /** Exact hull contact only: use a real player's VS adapter, never a fake IPlayer or shipyard ticket. */
+   public static boolean requestImpactWatch(ServerLevel level, net.minecraft.world.entity.Entity projectile, long target) {
+      Object ship = shipById(level, target);
+      if (ship == null || !isShipInDimension(level, ship)) return false;
+      net.minecraft.server.level.ServerPlayer viewer = null;
+      if (projectile instanceof net.minecraft.world.entity.projectile.Projectile round
+            && round.getOwner() instanceof net.minecraft.server.level.ServerPlayer owner && owner.level() == level)
+         viewer = owner;
+      if (viewer == null) {
+         double best = Double.POSITIVE_INFINITY;
+         for (var player : level.getServer().getPlayerList().getPlayers()) {
+            if (player.level() != level) continue;
+            double distance = player.distanceToSqr(projectile);
+            if (distance < best) { best = distance; viewer = player; }
+         }
+      }
+      return viewer != null && IMPACT_WATCHES.request(viewer.getUUID(), target, System.nanoTime());
+   }
+
    /** Submit on server thread; poll immutable result there. Never waits for physics or loads chunks. */
    public static NativeShipRayRequest traceNativeShipVia(@Nullable Object driver,long targetShip,
          double ax,double ay,double az,double bx,double by,double bz) {

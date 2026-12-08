@@ -61,3 +61,7 @@
 - 批量修复续进：ChunkFreeWeapons已接异步船体扫掠消费，保留原生命中回调和引信/本机保护。每世界tick最多提交32条、每弹最多16条，按弹道tick等待同组结果并取最近真实表面；结果超过500ms或10tick不触发，已移除实体不消费。报告新增hullContacts/hullUnresolved。compileJava离线通过58s，未启动游戏、未封存部署。仍待：移动目标时序、同段被忽略的本机子结构与后方敌船、未知结果重试、原生回调对船坞BlockPos的加载影响及真正卸载船体破坏。不得据此宣称穿船已完全修好。破坏服务sample当前会在shipWaitOver后把不可读船体当空，下一步需解决此链路；禁止以加载全船/大范围船坞票绕过。
 
 - 异步生命周期续修：新增cancel，实体离开/失效、起爆、世界卸载和服务器停止均取消尚未消费的查询；物理线程取队列与native返回后检查取消/到期。排队结果即使在取消之后回写hit也不能重新触发。NativeShipRayRequestCheck 8项离线检查通过，覆盖迟到hit、过期hit和受控双线程取消/完成交错。提交前用fuzeTargetOk过滤发射载机、出生载机及OwnAirframe子结构，避免本机子结构占据最近命中后把后方敌船丢掉。本批未开游戏，未打包部署；上述变更待与下一批一起编译。实际KH31 onHitBlock走FleetCruisemissileEntity原生burst，未调用父类方块碰撞；其余弹型仍须逐类核对。VS静态靶船的原测试先于活动F15启动，没有可用physics driver；下一轮需把真正载机发射放在飞行期间，不能把地面发射的失败混作高速VS载机验收。
+
+- 卸载船体破坏候选：核对实际VS2.3-beta10中IPlayer.getForceWatchingShips、MinecraftPlayer的HashSet实现，以及core.impl.chunk_tracking.h字节码324..356，确认该集合参与远距离船体watch判定。新增MixinImpactShipWatch，按UUID把短时关注集合合并到返回副本，原集合不改；通过VsPhysics统一入口，仅精确native hull命中请求。优先弹体实际玩家owner，否则同维度最近的真实在线玩家；无玩家/上限拒绝明确计数。每玩家2艘、全服8个关注项、5秒墙钟TTL，服务器停止清除，不发船坞region ticket、不直接调用forced加载、不造假IPlayer。原生VS watch仍可能传送整个目标船体，性能和生命周期必须实机验证，不能把有限关注数量等同于有限船体字节数。
+- ImpactWatchLeaseCheck 23项通过：无活动时返回原集合、不改外部关注、逐玩家/全服上限、续期、过期、与外部同ID关注共存、清除及nanoTime回绕。连同此前取消查询变更compileJava离线通过1m2s；没有启动MC或部署。尚未证明方块及时加载/实际破坏/释放后船体完整；Native目标moving pose时序、未知重试和无活动driver仍待验。报告增加hullWatch接受/拒绝计数。外部Mixin仅桥接VsPhysics MethodHandle，2.4及更新版本不启用此2.3专用Mixin。
+- 注意引用准确性：上游https://github.com/ValkyrienSkies/Valkyrien-Skies-2/issues/1563描述通过船坞坐标传送到卸载船时穿透；它本身不是region-ticket移除破坏的证据。现存项目关于票的防护依据另保留，不把本次查到的issue标题当作新机制安全证明。

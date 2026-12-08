@@ -224,7 +224,13 @@ public final class ChunkFreeWeapons {
                 if(entry.ground.pending()) table.missingSamples++;
                 if(pos==null) continue;
             }
-            if (hullHit != null) table.hullContacts++;
+            if (hullHit != null) {
+                table.hullContacts++;
+                Object target = com.yourname.radaraddon.vs2.VsPhysics.shipAt(level, hullHit.getBlockPos());
+                if (com.yourname.radaraddon.vs2.VsPhysics.requestImpactWatch(level, e,
+                        com.yourname.radaraddon.vs2.VsPhysics.shipId(target))) table.hullWatchAccepted++;
+                else table.hullWatchRefused++;
+            }
             entry.hull.cancel();
             entry.impactAt = now;
             table.contacts++;
@@ -269,6 +275,7 @@ public final class ChunkFreeWeapons {
                 if (entry.hull != null) entry.hull.cancel();
             ACTIVE.remove(pair.getKey(), pair.getValue());
         }
+        com.yourname.radaraddon.vs2.VsPhysics.clearImpactWatches();
         serverReady = false;
         ON_HIT = null;
         WARNED.clear();
@@ -279,7 +286,7 @@ public final class ChunkFreeWeapons {
         ChunkFreeFlightTable t = ACTIVE.get(level);
         return "ready=" + serverReady + " hooks=" + ChunkFreeHookAudit.applied()
                 + (t == null ? " active=0" : " active=" + t.entries.size() + " overflow=" + t.overflow
-                + " hullContacts=" + t.hullContacts + " hullUnresolved=" + t.hullUnresolved + " contacts=" + t.contacts + " hitFailures=" + t.hitFailures + " forced=" + t.forcedRemoval
+                + " hullContacts=" + t.hullContacts + " hullUnresolved=" + t.hullUnresolved + " hullWatch=" + t.hullWatchAccepted + "/" + t.hullWatchRefused + " contacts=" + t.contacts + " hitFailures=" + t.hitFailures + " forced=" + t.forcedRemoval
                 + " missingHeight=" + t.missingSamples + " unresolvedExpired=" + t.unresolvedExpired + " visualSent=" + t.visualSent);
     }
 }
