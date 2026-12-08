@@ -74,6 +74,12 @@ public class CraftFlightProbe {
     flight++;if(flight<STOP && !CraftSessions.active(p))throw new IllegalStateException("Control lease unexpectedly ended");Vec3 v=VsPhysics.linearVelocity(ship);speed=Math.sqrt(v.f_82479_*v.f_82479_+v.f_82480_*v.f_82480_+v.f_82481_*v.f_82481_);
     if(speed>=400)above400++;if(speed>=500)above500++;
     if(flight%5==0)log("TRACK t="+flight+" mps="+speed+" vx="+v.f_82479_+" vy="+v.f_82480_+" vz="+v.f_82481_+" gate="+com.yourname.radaraddon.world.RiderChunkGate.fast(p)+" radius="+com.yourname.radaraddon.world.FlightChunkRadius.status(p)+" wallNs="+System.nanoTime()+" tickEventMs="+lastServerNs/1e6+" "+CraftSessions.diagnostic(p));
+    if(flight==100 && flightbench.FlightRadarProbe.targetCell!=null){
+     var cell=flightbench.FlightRadarProbe.targetCell;
+     try{targetVoxelRead=VsPhysics.class.getMethod("probeShipVoxelVia",Object.class,long.class,int.class,int.class,int.class).invoke(null,ship,flightbench.FlightRadarProbe.targetShip,cell.m_123341_(),cell.m_123342_(),cell.m_123343_());}
+     catch(NoSuchMethodException baseline){log("STATIC_TARGET_READ unavailable-in-baseline");}
+    }
+    if((flight==120||flight==160)&&targetVoxelRead!=null)log("STATIC_TARGET_READ t="+flight+" result="+targetVoxelRead.getClass().getMethod("result").invoke(targetVoxelRead));
     if(flight==160&&"true".equalsIgnoreCase(System.getenv("F15_JFR"))){
      recording=new jdk.jfr.Recording(jdk.jfr.Configuration.getConfiguration("profile"));recording.setMaxSize(256L*1024*1024);recording.start();log("JFR started; diagnostic run");}
     if(flight==160){if(speed<5)throw new IllegalStateException("No powered flight");photo=2;}
@@ -93,6 +99,7 @@ public class CraftFlightProbe {
    if(age>END+800)throw new IllegalStateException("Startup timeout "+lastError);
   }catch(Throwable ex){ex.printStackTrace();log("ERROR "+ex);error=true;done=true;}
  }
+ static Object targetVoxelRead;
  static int lastSegment=-1;
  static int lastPhoto;static boolean exiting;
  @SubscribeEvent public static void client(TickEvent.ClientTickEvent e){

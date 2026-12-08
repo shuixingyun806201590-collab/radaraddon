@@ -19,6 +19,7 @@ import com.yourname.radaraddon.munition.terrain.*;
 @Mod.EventBusSubscriber(modid="hsebenchprobe")
 public final class FlightRadarProbe {
  static final Path OUT=Path.of(System.getProperty("transition.out"));
+ public static long targetShip; public static BlockPos targetCell;
  static int tick,stage,stageAt,fired,removedAt; static Object ship,voxelReadback;static Entity round;
  static Vec3 target;static final List<BlockPos> blocks=new ArrayList<>();
  public static volatile boolean done,failed;static boolean exiting;
@@ -44,6 +45,7 @@ public final class FlightRadarProbe {
    if(stage==1 && age<=12){
     if(age==1){
      BlockPos probe=blocks.get(blocks.size()/2);
+     targetShip=VsPhysics.shipId(ship);targetCell=probe;
      try{voxelReadback=VsPhysics.class.getMethod("probeShipVoxel",Object.class,int.class,int.class,int.class).invoke(null,ship,probe.m_123341_(),probe.m_123342_(),probe.m_123343_());}
      catch(NoSuchMethodException baseline){log("PHYSICS_READBACK unavailable-in-baseline");}
     }
@@ -65,9 +67,14 @@ public final class FlightRadarProbe {
    }
    if(round.m_213877_() && removedAt==0)removedAt=tick;
    if((!round.m_213877_() && age<100) || (removedAt>0 && tick-removedAt<40))return;
-   int destroyed=0;for(BlockPos b:blocks)if(level.m_46859_(b))destroyed++;
+   int destroyed=0,unavailable=0;
+   for(BlockPos b:blocks){
+    var chunk=level.m_7726_().m_7131_(b.m_123341_()>>4,b.m_123343_()>>4);
+    if(chunk==null){unavailable++;continue;}
+    if(chunk.m_8055_(b).m_60795_())destroyed++;
+   }
    boolean terminal=round.getPersistentData().m_128471_("radaraddon_destruction_terminal");
-   log("RESULT stage="+stage+" removed="+round.m_213877_()+" terminal="+terminal+" destroyed="+destroyed+"/"+blocks.size()+" at="+round.m_20182_()+" "+ChunkFreeWeapons.report(level));
+   log("RESULT stage="+stage+" removed="+round.m_213877_()+" terminal="+terminal+" destroyed="+destroyed+"/"+blocks.size()+" unavailable="+unavailable+" at="+round.m_20182_()+" "+ChunkFreeWeapons.report(level));
    if(!round.m_213877_())round.m_146870_();
    if(!terminal)failed=true;
    if(++stage>=3){done=true;log("END contactCases="+stage+" failed="+failed);return;}

@@ -766,6 +766,11 @@ public final class VsPhysics {
    }
 
    /** Explicit diagnostic: bounded native read on physics thread, no world loading or force changes. */
+   /** Queries a possibly static target using an already active driver's physics callback. */
+   public static ShipVoxelReadback probeShipVoxelVia(@Nullable Object driver, long targetShip, int x, int y, int z) {
+      return ShipVoxelReadbackInducer.request(driver, targetShip, x, y, z);
+   }
+
    public static ShipVoxelReadback probeShipVoxel(@Nullable Object ship, int x, int y, int z) {
       return ShipVoxelReadbackInducer.request(ship, x, y, z);
    }

@@ -13,9 +13,14 @@ public final class ShipVoxelReadbackInducer implements ShipForcesInducer {
     private final AtomicReference<ShipVoxelReadback> pending = new AtomicReference<>();
     public ShipVoxelReadbackInducer() {}
     static ShipVoxelReadback request(Object ship, int x, int y, int z) {
-        ShipVoxelReadback request=new ShipVoxelReadback(x,y,z);
+        return request(ship, VsPhysics.shipId(ship), x, y, z);
+    }
+    static ShipVoxelReadback request(Object ship, long targetShip, int x, int y, int z) {
+        ShipVoxelReadback request=new ShipVoxelReadback(targetShip,x,y,z);
         Object loaded=ship==null?null:VS2ReflectionHelper.asLoadedServerShip(ship);
         if (!(loaded instanceof LoadedServerShip s)) { request.result="ship-not-loaded"; return request; }
+        // VS 2.3 Aq skips both force callbacks for static bodies. An absent callback is not absent voxel data.
+        if (s.isStatic()) { request.result="static-ship-callback-not-supported"; return request; }
         try {
             ShipVoxelReadbackInducer reader=s.getAttachment(ShipVoxelReadbackInducer.class);
             if(reader==null){reader=new ShipVoxelReadbackInducer();s.setAttachment(ShipVoxelReadbackInducer.class,reader);}
@@ -25,11 +30,14 @@ public final class ShipVoxelReadbackInducer implements ShipForcesInducer {
         } catch(RuntimeException failure){request.result="attachment-error:"+failure.getClass().getSimpleName();}
         return request;
     }
-    @Override public void applyForces(PhysShip ship) {
+    @Override public void applyForces(PhysShip ship) { }
+    @Override public void applyForcesAndLookupPhysShips(PhysShip driver, kotlin.jvm.functions.Function1<? super Long, ? extends PhysShip> lookup) {
         ShipVoxelReadback request=pending.getAndSet(null);
         if(request==null)return;
         if(System.nanoTime()>request.deadline){request.result="expired";return;}
         try {
+            PhysShip ship=driver.getId()==request.targetShip?driver:lookup.invoke(request.targetShip);
+            if(ship==null){request.result="target-absent-in-physics-world";return;}
             var method=ship.getClass().getMethod("getRigidBodyReference");
             var body=(PhysicsBodyReference<?>)method.invoke(ship);
             if(!(body.getCollisionShape() instanceof VoxelShapeReference shape)){request.result="not-voxel-shape";return;}
