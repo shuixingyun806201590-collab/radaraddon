@@ -129,7 +129,7 @@ public final class RadarKernelWork {
                 trace.az = SensorMath.azDeg(dx, dz);
                 trace.el = SensorMath.elDeg(dx, dy, dz);
             }
-            if (R < q.minRange || R > q.maxRange) {
+            if ((q.closeAirborneHulls && !(R > 0.0)) || R < q.minRange || R > q.maxRange) {
                 if (trace != null) trace.reason = "range";
                 continue;
             }
@@ -152,6 +152,10 @@ public final class RadarKernelWork {
                 evaluated++;
             }
 
+            // Two distinct VS ships can have overlapping coarse world boxes during a close pass.
+            // From inside such a box its outward normals all point away from the receiver.
+            boolean insideBox = q.closeAirborneHulls && Math.abs(dx) <= b.dx * 0.5
+                    && Math.abs(dy) <= b.dy * 0.5 && Math.abs(dz) <= b.dz * 0.5;
             SensorFace[] faces = b.faces;
             double sigma = 0, wx = 0, wy = 0, wz = 0;
             double minAz = 1e9, maxAz = -1e9, minR = 1e9, maxR = -1e9;
@@ -183,10 +187,10 @@ public final class RadarKernelWork {
                 double fx = x + f.ox, fy = y + f.oy, fz = z + f.oz;
                 double fdx = fx - q.ox, fdy = fy - q.oy, fdz = fz - q.oz;
                 double fR = Math.sqrt(fdx * fdx + fdy * fdy + fdz * fdz);
-                if (fR < 4) continue;
+                if (q.closeAirborneHulls ? !(fR > 0.0) : fR < 4.0) continue;
                 double inv = 1.0 / fR;
                 double ndot = f.nx * fdx * inv + f.ny * fdy * inv + f.nz * fdz * inv;
-                double vis = Math.max(0, -ndot);
+                double vis = insideBox ? Math.abs(ndot) : Math.max(0, -ndot);
                 if (vis < 0.02) continue;
                 float clear = ridgeClarity(snap, q, fx, fy, fz);
                 if (clear < minClear) {
@@ -212,7 +216,9 @@ public final class RadarKernelWork {
                 if (trace != null) trace.reason = visFaces == 0 && anyMasked ? "terrain" : "noEcho";
                 continue;
             }
-            double cx = wx / sigma, cy = wy / sigma, cz = wz / sigma;
+            double cx = insideBox ? x : wx / sigma;
+            double cy = insideBox ? y : wy / sigma;
+            double cz = insideBox ? z : wz / sigma;
 
             double snrLin = K_EQ * q.peakPower * (q.gain * q.gain) * (q.lambda * q.lambda) * sigma
                     / Math.max(1.0, R * R * R * R);

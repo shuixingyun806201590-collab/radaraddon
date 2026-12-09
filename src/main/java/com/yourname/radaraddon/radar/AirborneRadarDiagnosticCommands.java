@@ -19,6 +19,12 @@ public final class AirborneRadarDiagnosticCommands {
     public static void register(RegisterCommandsEvent event) {
         event.getDispatcher().register(Commands.literal("radar_airborne")
                 .requires(source -> source.hasPermission(2))
+                .then(Commands.literal("ir")
+                        .executes(context -> IrRackProbe.start(context.getSource(), 0L))
+                        .then(Commands.argument("shipId", LongArgumentType.longArg(1L))
+                                .executes(context -> IrRackProbe.start(context.getSource(),
+                                        LongArgumentType.getLong(context, "shipId"))))
+                        .then(Commands.literal("off").executes(context -> IrRackProbe.stop(context.getSource()))))
                 .then(Commands.literal("trace")
                         .then(Commands.argument("targetId", LongArgumentType.longArg())
                                 .executes(context -> AirborneRadarDiagnostics.start(context.getSource(),
@@ -29,16 +35,21 @@ public final class AirborneRadarDiagnosticCommands {
 
     @SubscribeEvent
     public static void onTick(TickEvent.ServerTickEvent event) {
-        if (event.phase == TickEvent.Phase.END) AirborneRadarDiagnostics.tick();
+        if (event.phase == TickEvent.Phase.END) {
+            AirborneRadarDiagnostics.tick();
+            IrRackProbe.tick();
+        }
     }
 
     @SubscribeEvent
     public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
+        IrRackProbe.logout(event.getEntity().getUUID());
         AirborneRadarDiagnostics.logout(event.getEntity().getUUID());
     }
 
     @SubscribeEvent
     public static void onServerStopped(ServerStoppedEvent event) {
+        IrRackProbe.clear();
         AirborneRadarDiagnostics.clear();
     }
 }

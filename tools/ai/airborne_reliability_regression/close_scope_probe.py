@@ -92,7 +92,7 @@ public class CloseScopeProbe extends HudRenderProbe {
     }
 
     public static void main(String[] args) throws Exception {
-        for (int distance : new int[]{50, 120, 300, 800}) {
+        for (int distance : new int[]{1, 3, 8, 15, 16, 25, 39, 50, 120, 300, 800}) {
             for (Vec3 receiver : new Vec3[]{new Vec3(5000,90,300), Vec3.ZERO}) {
                 StationFixture screen = new StationFixture();
                 var feed = reset(0);
@@ -133,14 +133,23 @@ public class CloseScopeProbe extends HudRenderProbe {
         feed.radarPos = new Vec3(500,90,300);
         for (boolean friend : new boolean[]{false,true}) {
             feed.targets = List.of(target(7,feed.radarPos.add(8,0,0),Vec3.ZERO,8,0,0,false,friend));
-            check((hud(feed,1)!=null)==friend, "8-block reported friend="+friend);
-            check(HudRadarScope.contactDiagnostic(POS,7).endsWith(friend ? "gate=shown" : "gate=minimum-range"),
+            check(hud(feed,1)!=null, "8-block reported friend="+friend);
+            check(HudRadarScope.contactDiagnostic(POS,7).endsWith("gate=shown"),
                     "8-block diagnostic friend="+friend);
         }
         check(hud(feed,1)!=null, "IFF before expiry");
         feed.targets = List.of(target(7,feed.radarPos.add(120,0,0),Vec3.ZERO,120,0,0,false,false));
         feed.observationUpdatedAtMs = probe.Clock.millis()-120_000;
         check(hud(feed,1)==null && HudRadarScope.contactDiagnostic(POS,7).endsWith("gate=expired"), "expired RF");
+        for (int distance : new int[]{1,3,8,15,16,25,39,40}) {
+            feed = reset(0);
+            feed.targets = List.of(target(71,new Vec3(distance,0,0),Vec3.ZERO,distance,0,0,false,false),
+                                   target(72,new Vec3(500,0,20),Vec3.ZERO,500,0,0,false,false),
+                                   target(73,new Vec3(10,0,0),Vec3.ZERO,10,0,0,false,true));
+            HudRadarScope.tickCues(MC, POS, false);
+            check(HudRadarScope.isCue(71), "near candidate with another contact at " + distance);
+            check(!HudRadarScope.isCue(73), "friendly excluded at " + distance);
+        }
         System.out.println("close scopes "+(checks-failures.size())+"/"+checks);
         if (!failures.isEmpty()) throw new AssertionError(failures.size()+" failed: "+failures.subList(0,Math.min(8,failures.size())));
     }
@@ -158,8 +167,19 @@ def execute(root):
         hud_path = stubs / HMD / 'HudRadarScope.java'
         hud_source = (source / HMD / 'HudRadarScope.java').read_text()
         diagnostic = java_block(hud_source, 'public static String contactDiagnostic')
-        hud_path.write_text(hud_path.read_text().rstrip()[:-1] + diagnostic.replace(
-            'System.currentTimeMillis()', 'probe.Clock.millis()') + '\n}')
+        scope = hud_path.read_text()
+        # Run cue selection on the real server-reported contact list as well as rendering it.
+        selection = java_block(hud_source, 'public static void tickCues(Minecraft mc, BlockPos radarPos, boolean sync)')
+        scope = scope.replace('public static void tickCues(Minecraft m,BlockPos p,boolean sync){probe.Record.count("cue_tick");}', selection)
+        helpers = [java_block(hud_source, sig) for sig in (
+            'private static int twsCueMax(', 'private static long lockedId(',
+            'private static boolean inFeed(', 'private static double lookDot(')]
+        hud_path.write_text(scope.rstrip()[:-1] + diagnostic.replace(
+            'System.currentTimeMillis()', 'probe.Clock.millis()') + '\n' + '\n'.join(helpers) + '\n}')
+        cues = stubs / PKG / 'network/SetHudCuesPacket.java'
+        cues.write_text('package com.yourname.radaraddon.network; public record SetHudCuesPacket('
+                        'net.minecraft.core.BlockPos position, java.util.List<Long> contacts) {}')
+        paths.append(cues)
         # A live resolver on the moving ship is far from the valid packet origin (0,0,0).
         boundary = stubs / HMD / 'AirborneHmdHud.java'
         boundary.write_text(boundary.read_text().replace('radarWorldPos(Level l,BlockPos p){return Vec3.ZERO;}',

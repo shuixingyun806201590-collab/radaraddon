@@ -1,0 +1,147 @@
+import java.util.List;
+import com.yourname.radaraddon.combat.CombatRangeConfig;
+import com.yourname.radaraddon.radar.*;
+import com.yourname.radaraddon.sensor.*;
+
+public class ClosePictureControl {
+    static class Vec3 {
+        double x,y,z;
+        Vec3(double x,double y,double z) { this.x=x; this.y=y; this.z=z; }
+        double lengthSqr() { return x*x+y*y+z*z; }
+        Vec3 normalize() { return this; }
+    }
+    static class ServerLevel { long getGameTime(){ return 100; } long getSeed(){ return 123; } }
+    enum RadarBand { L }
+    static class SensorPlatform { static long dimKey(ServerLevel level){ return 1; } }
+    static class IffRegistry { static int get(ServerLevel level,long id){ return 0; } }
+    static class SensorCore { static boolean iffInSnapshot(){ return false; } }
+    static void applyRf(RadarQuery q,ScanContext ctx,RadarBand band) {}
+    static void applyObservationModel(RadarQuery q,ScanContext ctx) { q.referenceRangeM=10000; }
+    static void fillJamFields(RadarQuery q,ServerLevel level,long own,Vec3 origin,boolean air,boolean blind) {}
+
+    static class ScanContext {
+        ServerLevel level;
+        Object radarBlock, antennaBlock;
+        Vec3 origin=new Vec3(0,863,0), beamDir=new Vec3(1,0,0), observerVelocity=new Vec3(0,0,0);
+        int seaLevel=63,aperture,apW,apH;
+        RadarBand band=RadarBand.L;
+        long ownShipId=999,measurementKey;
+        long[] ownIds={999,998};
+        double maxRange=64000,headingDeg,pitchDeg,halfAngleDeg=8,halfElDeg=8,elBelowDeg=8,procGain,
+               referenceRangeM,prevHeadingDeg,measurementPrecision,observerAltM=800,physicalHalfDeg,
+               freqGhz,apertureEff,feedHpbw;
+        byte elPattern=RadarQuery.EL_PENCIL;
+        boolean multiPrf,rotatingBeam,physicalAntenna,dishBound,feedOk;
+        ScanContext(Object... fields) {}
+        double headingOf(Vec3 b){ return 0; }
+        long[] ownIds(){ return ownIds; }
+        /*CONTEXT_FIELDS*/
+        /*PROFILE*/
+        /*BEAM*/
+    }
+    /*QUERY*/
+
+    static class AirborneRadarBlockEntity {
+        final AirborneTrackFile tracks=new AirborneTrackFile();
+        long now;
+        List<Long> locked=List.of();
+        boolean isRfReady(){ return true; }
+        List<Long> getRadarLockedShipIds(){ return locked; }
+        RadarObservation getRadarObservation(long id){ return tracks.observation(id,now); }
+        /*ALLOW_REQUEST*/
+    }
+    /*ALLOW_RACK*/
+
+    static SensorBody body(RadarQuery q,long id,double distance,boolean hull,boolean friend) {
+        // A real VS fallback box is 16 blocks long. At eight blocks the receiver touches it.
+        SensorFace[] faces=hull ? SensorAabbFaces.box(16,6,12)
+                : new SensorFace[]{new SensorFace(0,0,0,-1,0,0,48)};
+        return new SensorBody(id,distance,q.oy,0,0,0,0,16,6,12,q.worldTick,faces,friend,false,false,"VS");
+    }
+    static RadarQuery setup(AirborneRadarProfile profile) {
+        ScanContext scan=ScanContext.profileRf(new ScanContext(),profile);
+        RadarQuery query=queryFrom(scan.withBeam(scan.beamDir,8,8),new ServerLevel(),RadarQueryMode.TWS);
+        query.prfHz=0; query.lambda=.03;
+        return query;
+    }
+    static boolean capture(RadarQuery query,AirborneRadarProfile fit,long id,double distance,boolean hull,boolean friend) {
+        int sweep=AirborneScanRaster.frameTicks(fit.defaultAzHalf,fit.defaultElHalf,fit.dwellTicks);
+        AirborneRadarBlockEntity be=new AirborneRadarBlockEntity();
+        be.tracks.setCapturePolicy(fit.captureSamples,fit.captureMinTicks);
+        for(int elapsed=0;elapsed<sweep+160;elapsed+=fit.dwellTicks) {
+            query.worldTick+=fit.dwellTicks;
+            be.now=query.worldTick;
+            // Search for a full raster, then keep following the same measured contact.
+            if(be.locked.isEmpty()) {
+                float[] cell=AirborneScanRaster.dwell(query.worldTick,fit.defaultAzHalf,fit.defaultElHalf,fit.dwellTicks);
+                query.headingDeg=cell[0]; query.halfAzDeg=cell[1]; query.pitchDeg=cell[2]; query.halfElDeg=query.elBelowDeg=cell[3];
+            } else {
+                query.headingDeg=query.pitchDeg=0;
+                query.halfAzDeg=query.halfElDeg=query.elBelowDeg=8;
+            }
+            RadarSpan span=UnifiedKernelProbe.frame(query,body(query,id,distance,hull,friend)).spanOf(id);
+            if(span==null) continue;
+            be.tracks.observe(id,span.cx,span.cy,span.cz,span.vx,span.vy,span.vz,span.measurementTick,
+                    false,span.friend,span.pd,span.margin,span.positionErrorMeters,span.velocityErrorMps);
+            if(be.locked.isEmpty() && be.inLockRange(null,id) && be.tracks.requestCapture(id,be.now)) be.locked=List.of(id);
+            if(stableRadarShot(be,id)) return true;
+        }
+        return false;
+    }
+
+    public static void main(String[] args) {
+        double[] distances={0,.25,1,2,3,4,7.99,8,15.99,16,25,39.99,40,120,320,1000};
+        int cases=0, failures=0;
+        for(int id=1;id<=AirborneRadarProfile.MAX_ID;id++) {
+            AirborneRadarProfile fit=AirborneRadarProfile.fromId(id);
+            for(boolean hull:new boolean[]{false,true}) {
+                for(boolean approach:new boolean[]{false,true}) {
+                    RadarQuery q=setup(fit);
+                    for(int i=0;i<distances.length;i++) {
+                        double distance=distances[approach?distances.length-1-i:i];
+                        boolean result=capture(q,fit,42,distance,hull,false);
+                        if(result!=(distance>0)) {
+                            if(failures<5) System.out.println("unexpected lock="+result+" fit="+id+" distance="+distance+" hull="+hull);
+                            failures++;
+                        }
+                        cases++;
+                    }
+                }
+            }
+            RadarQuery q=setup(fit);
+            if(capture(q,fit,999,2,true,false)) failures++;
+            if(capture(q,fit,998,2,true,false)) failures++;
+            if(capture(q,fit,42,2,true,true)) failures++;
+            if(capture(q,fit,42,-3,true,false)) failures++;
+            cases+=4;
+        }
+        RadarQuery ground=queryFrom(new ScanContext(),new ServerLevel(),RadarQueryMode.RWS);
+        if(ground.minRange!=CombatRangeConfig.SEARCH_MIN_EFFECTIVE) failures++;
+        cases++;
+        RadarQuery aircraft=setup(AirborneRadarProfile.AESA);
+        // CampaignIntel creates a fresh query and explicitly sets minRange to zero.
+        RadarQuery campaign=new RadarQuery();
+        campaign.minRange=0;
+        campaign.oy=863;
+        campaign.worldTick=100;
+        campaign.prfHz=0;
+        for(boolean airborne:new boolean[]{false,true}) {
+            RadarQuery original=airborne?aircraft:campaign;
+            for(RadarQuery query:new RadarQuery[]{original,original.copy()}) {
+                for(boolean hull:new boolean[]{false,true}) {
+                    for(double distance:new double[]{2,64}) {
+                        boolean seen=UnifiedKernelProbe.frame(query,body(query,42,distance,hull,false)).spanOf(42)!=null;
+                        if(seen!=(airborne || distance==64)) {
+                            failures++;
+                            System.out.printf("geometry airborne=%b copy=%b hull=%b distance=%.0f seen=%b%n",
+                                    airborne,query!=original,hull,distance,seen);
+                        }
+                        cases++;
+                    }
+                }
+            }
+        }
+        System.out.printf("Close-range scan and rack authorization %d/%d%n",cases-failures,cases);
+        if(failures!=0) throw new AssertionError("unmet close-range cases: "+failures);
+    }
+}

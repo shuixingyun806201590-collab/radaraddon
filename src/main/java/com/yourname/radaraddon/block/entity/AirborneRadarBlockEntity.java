@@ -1403,11 +1403,9 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
         Vec3 pos = getTargetWorldPos(level, shipId);
         if (pos == null) return;
         Vec3 eye = player.getEyePosition(1.0f);
-        double dist = eye.distanceTo(pos);
-        if (dist < 3.0 || dist > HMS_RANGE) return;
         Vec3 to = pos.subtract(eye);
         double len = to.length();
-        if (len < 1e-4) return;
+        if (!(len > 0.0) || len > HMS_RANGE) return;
         if (player.getLookAngle().dot(to.scale(1.0 / len)) < HMS_LOCK_COS) return;
         applyLock(shipId, this.level instanceof ServerLevel sl ? sl : level, player);
     }

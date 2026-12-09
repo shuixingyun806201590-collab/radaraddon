@@ -7,6 +7,7 @@ import tempfile
 parser = argparse.ArgumentParser()
 parser.add_argument("source", type=Path, nargs="?", help="AamWarmupClient.java to test (defaults to the checkout copy)")
 controls = parser.add_mutually_exclusive_group()
+controls.add_argument("--close-baseline", action="store_true", help="require reproduction of the old close radar blind zone and rack direction mismatch")
 controls.add_argument("--radar-pose-baseline", action="store_true", help="require reproduction of the high-speed radar lock defect")
 controls.add_argument("--status-baseline", action="store_true", help="require reproduction of the pre-fix HUD status/axis defects")
 controls.add_argument("--baseline", action="store_true", help="require reproduction of the pre-fix defects")
@@ -43,7 +44,33 @@ stub("net.minecraft.core", "BlockPos", """public record BlockPos(int getX,int ge
     public BlockPos immutable(){ return this; }
     public long asLong(){return getX*100000L+getY*100+getZ;}
 }""")
+stub("net.minecraft.core","Direction","""public record Direction(int getStepX, int getStepY, int getStepZ) {}""")
+stub("net.minecraft.world.level.block.state","BlockState","""public class BlockState {
+    public Object getBlock(){return this;} public boolean isAir(){return false;}
+}""")
+stub("com.yourname.radaraddon.fleet","FleetLauncherKind","public enum FleetLauncherKind {KH38MT_RACK}")
+stub("com.yourname.radaraddon.fleet","FleetLauncherBlock","public class FleetLauncherBlock {public FleetLauncherKind kind;}")
+stub("com.yourname.radaraddon.fleet","Kh38Mount","""public class Kh38Mount {
+    public static net.minecraft.world.phys.Vec3 seekerOrigin(net.minecraft.core.BlockPos p,net.minecraft.core.Direction f){return null;}
+}""")
+rack_source = (production / "bread/procedures/RackVsLaunch.java").read_text(encoding="utf-8")
+point_method = ""
+point_start = rack_source.find("    public static Vec3 localOpticalOrigin(")
+if point_start >= 0:
+    point_end = rack_source.index("\n    }", point_start) + len("\n    }")
+    point_method = rack_source[point_start:point_end]
+stub("com.yourname.radaraddon.bread.procedures","RackVsLaunch","""import net.minecraft.core.*;
+import net.minecraft.world.phys.Vec3;import net.minecraft.world.level.block.state.BlockState;
+public class RackVsLaunch{
+    public static Direction direction = new Direction(0,0,1);
+    public static Direction facing(BlockState state){return direction;}
+""" + point_method + "\n}")
 stub("net.minecraft.world.level", "Level", """public class Level {
+    public boolean rackChunk;
+    public boolean hasChunkAt(net.minecraft.core.BlockPos p){return rackChunk;}
+    public net.minecraft.world.level.block.state.BlockState getBlockState(net.minecraft.core.BlockPos p){
+        if (!rackChunk) throw new AssertionError("unloaded rack"); return new net.minecraft.world.level.block.state.BlockState();
+    }
     public long tick; public long getGameTime() { return tick; }
 }""")
 stub("net.minecraft.client", "Minecraft", """public class Minecraft {
@@ -134,7 +161,7 @@ public class VS2ReflectionHelper {
     public static final Object OWNER = new Object(), CLIENT_SHIP = new Object();
     public static boolean present = true, clientLoaded = true;
     public static boolean isVS2Present(){return true;}
-    public static Object getShipManagingPos(Level level,BlockPos pos){return present && SEAT.equals(pos) ? OWNER : null;}
+    public static Object getShipManagingPos(Level level,BlockPos pos){return present && (SEAT.equals(pos) || level.rackChunk) ? OWNER : null;}
     public static Vec3 getShipNose(Object s){return s==OWNER || s==CLIENT_SHIP ? nose : null;}
     public static Vec3 shipyardPosToWorld(Object ship,double x,double y,double z){
         if ((ship!=OWNER && ship!=CLIENT_SHIP) || x!=SEAT.getX()+.5 || y!=SEAT.getY()+.5 || z!=SEAT.getZ()+.5) return null;
@@ -186,6 +213,18 @@ public class HudWorldProjector {
 }""")
 stub(base+"vs2","VsPhysics","""import net.minecraft.core.BlockPos; import net.minecraft.world.level.Level;
 public class VsPhysics {
+    public static net.minecraft.world.phys.Vec3 rackAxis=new net.minecraft.world.phys.Vec3(0,0,1);
+    public static net.minecraft.world.phys.Vec3 directionToWorld(Object ship,net.minecraft.world.phys.Vec3 v,boolean render) {
+        if (ship!=VS2ReflectionHelper.CLIENT_SHIP || !render || v.x!=1) throw new AssertionError("rack facing/render ship");
+        return rackAxis;
+    }
+    public static net.minecraft.world.phys.Vec3 pointToWorld(Object ship,net.minecraft.world.phys.Vec3 v,boolean render) {
+        var p=VS2ReflectionHelper.SEAT;
+        if (ship!=VS2ReflectionHelper.CLIENT_SHIP || !render || Math.abs(v.x-(p.getX()+6.1))>1e-5
+                || v.y!=p.getY() || v.z!=p.getZ()+.5) throw new AssertionError("local optical point");
+        return VS2ReflectionHelper.origin.add(6.1,-.5,0);
+    }
+
     public static long shipId(Object ship){return ship==VS2ReflectionHelper.OWNER || ship==VS2ReflectionHelper.CLIENT_SHIP ? 29 : 0;}
     public static Object loadedShipById(Level level,long id){
         return id==29 && VS2ReflectionHelper.clientLoaded ? VS2ReflectionHelper.CLIENT_SHIP : null;
@@ -206,4 +245,6 @@ with tempfile.TemporaryDirectory() as tmp:
     mode = "baseline" if args.baseline else "status-baseline" if args.status_baseline else "candidate"
     if args.radar_pose_baseline:
         mode = "radar-pose-baseline"
+    if args.close_baseline:
+        mode = "close-baseline"
     subprocess.run(["java","-cp",str(out),"com.yourname.radaraddon.client.hmd.Probe",mode],check=True)

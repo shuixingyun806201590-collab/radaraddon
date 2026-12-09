@@ -67,10 +67,12 @@ public final class IrSeekerLogic {
         // Search: caged back toward the nose (or slaved to a cue), lock the hottest source above threshold inside the search window.
         Vec3 home=cage!=null&&cage.lengthSqr()>1e-9&&angleDeg(nose,cage)<=spec.gimbalDeg?cage.normalize():nose;
         s.axis=rotateToward(s.axis,home,spec.trackRateDegPerTick*dt);
+        // The aircraft rack searches the complete HUD bore circle, even while a cue moves the small ring.
+        Vec3 searchAxis = spec == IrSeekerSpec.AIRCRAFT_RACK ? nose : s.axis;
         IrHeatSource pick=null;double best=0;
         for(IrHeatSource h:candidates){
             Vec3 to=h.pos.subtract(missilePos);if(to.lengthSqr()<1e-6)continue;
-            if(angleDeg(s.axis,to)>spec.searchHalfDeg||angleDeg(nose,to)>spec.gimbalDeg)continue;
+            if(angleDeg(searchAxis,to)>spec.searchHalfDeg||angleDeg(nose,to)>spec.gimbalDeg)continue;
             double w=weight(h,spec);if(h.apparent>=spec.lockApparent&&w>best){best=w;pick=h;}
         }
         if(pick==null)return new IrSeekerStep(IrSeekerStep.SEARCH,s.axis,0,Vec3.ZERO,null);

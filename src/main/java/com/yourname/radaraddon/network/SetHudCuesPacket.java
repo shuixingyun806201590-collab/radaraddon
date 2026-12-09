@@ -2,6 +2,8 @@ package com.yourname.radaraddon.network;
 
 import com.yourname.radaraddon.block.entity.AirborneRadarBlockEntity;
 import com.yourname.radaraddon.radar.AirborneRadarProfile;
+import com.yourname.radaraddon.radar.IrRackProbe;
+import com.yourname.radaraddon.guidance.ir.IrProbeSample;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerLevel;
@@ -100,7 +102,12 @@ public class SetHudCuesPacket {
             var sender = ctx.get().getSender();
             if (sender == null) return;
             if (pkt.irObserve) {
-                observeIr(sender, pkt);
+                IrProbeSample probe = IrRackProbe.begin(sender, pkt.rack, pkt.rail, pkt.requestSeq, pkt.sessionEpoch);
+                try {
+                    observeIr(sender, pkt);
+                } finally {
+                    IrRackProbe.finish(probe);
+                }
                 return;
             }
             var level = sender.level();
@@ -135,6 +142,8 @@ public class SetHudCuesPacket {
                 level, level.getBlockState(pkt.rack), pkt.rack, level.getBlockEntity(pkt.rack));
         if (slot == null) slot = com.yourname.radaraddon.bread.cannon.ContraptionRackAccess.classifyAt(level, pkt.rack);
         if (slot != null && pkt.rail != 0) slot = slot.selectedRail(pkt.rail, slot.railKind(pkt.rail));
+        IrProbeSample probe = IrProbeSample.current();
+        if (probe != null && slot != null) probe.kind = slot.kind();
         if (slot == null || (com.yourname.radaraddon.fleet.FleetRackKinds.base(slot.kind()) != 13 && com.yourname.radaraddon.fleet.FleetRackKinds.base(slot.kind()) != 16)) {
             deny(sender, pkt, slot == null ? "rack-empty" : "rack-kind-" + slot.kind());
             return;
@@ -147,6 +156,7 @@ public class SetHudCuesPacket {
         long ship = view.cue != null ? view.cue.shipOrZero() : 0L;
         RadarAddonNetwork.sendToClient(sender, new HandoffAckPacket(
                 pkt.pos, ship, view.captured(), view.detail, code, pkt.rack, pkt.requestSeq, pkt.sessionEpoch));
+        IrProbeSample.reply(view.detail, ship);
         // Seeker circle + growl for the HUD operator only, ~10 Hz.
         if (view.axis != null && (level.getGameTime() & 1L) == 0L) {
             ExtNetwork.sendToClient(sender, new IrSeekerHudPacket(pkt.rack, pkt.requestSeq, pkt.sessionEpoch,
@@ -161,5 +171,6 @@ public class SetHudCuesPacket {
         RadarAddonNetwork.sendToClient(sender, new HandoffAckPacket(
                 pkt.pos, 0L, false, com.yourname.radaraddon.guidance.aam.IrCaptureDetail.guard(why),
                 com.yourname.radaraddon.guidance.aam.IrCaptureRules.DENIED, pkt.rack, pkt.requestSeq, pkt.sessionEpoch));
+        IrProbeSample.reply(com.yourname.radaraddon.guidance.aam.IrCaptureDetail.guard(why), 0L);
     }
 }

@@ -70,8 +70,6 @@ public final class HudRadarScope {
     private static final float VIEW_ENTER_COS = 0.7660f;
     private static final float VIEW_KEEP_COS = 0.5000f;
     private static final float AIM_COS = 0.9397f; // 20° 兜底锥（主路径走面罩 TD 框）
-    /** 雷达距过近不当黄框（机翼/本舰碎片）。周围就一艘时不卡。 */
-    private static final double CUE_MIN_DIST = 40.0;
     private static long lastLockSentId;
     private static long lastLockSentMs;
     /** 0 藏按钮，1 带字，2 只有框。 */
@@ -406,8 +404,6 @@ public final class HudRadarScope {
             }
             int zeroY = L.gy + L.gh - 1;
             g.fill(L.gx, zeroY, L.gx + L.gw, zeroY + 1, HmdSymbology.withAlpha(HmdSymbology.PHOS, alpha * 0.55f));
-            int deadY = rangeToY(L, CombatRangeConfig.SEARCH_MIN_EFFECTIVE, rangeM);
-            g.fill(L.gx, deadY, L.gx + L.gw, deadY + 1, lim);
         }
         paintClutter(g, L, feed, displayAz, azHalf, beam, scanRel, mode, rangeM);
         boolean radarOn = feed != null && feed.powered;
@@ -467,8 +463,6 @@ public final class HudRadarScope {
                 }
                 if (!direct && doppler == 1 && vc <= 0) continue;
                 if (!direct && doppler == 2 && Math.abs(vc) <= notchMs) continue;
-                if (!direct && !t.iffFriend() && viewMode == 1
-                        && t.distance() < CombatRangeConfig.SEARCH_MIN_EFFECTIVE) continue;
                 double dx = displayPos.x - origin.x;
                 double dy = displayPos.y - origin.y;
                 double dz = displayPos.z - origin.z;
@@ -1202,9 +1196,6 @@ public final class HudRadarScope {
             }
         }
         boolean lone = eligible.size() == 1;
-        if (!lone) {
-            eligible.removeIf(t -> t.distance() < CUE_MIN_DIST);
-        }
         List<AirborneRadarTarget> ranked = new ArrayList<>();
         for (AirborneRadarTarget t : eligible) {
             double dot = lookDot(mc, t, feed, camPos, lookDir);
@@ -1595,8 +1586,6 @@ public final class HudRadarScope {
                             && target.shipId() != feed.primaryLockedId ? "stt-secondary"
                     : !direct && doppler == 1 && vc <= 0 ? "receding"
                     : !direct && doppler == 2 && Math.abs(vc) <= AamSeekerLogic.NOTCH_CLOSING_MAX * 20.0 ? "velocity"
-                    : !direct && !target.iffFriend() && viewMode == 1
-                            && target.distance() < CombatRangeConfig.SEARCH_MIN_EFFECTIVE ? "minimum-range"
                     : Math.abs(az) > AirbornePpiGeom.scanAzHalf(feed) + 2 ? "azimuth"
                     : !direct && viewMode == 0 && Math.abs(el) > AirbornePpiGeom.scanElHalf(feed) + 2 ? "elevation" : "shown";
             return header + String.format(java.util.Locale.ROOT,

@@ -1,0 +1,85 @@
+package com.yourname.radaraddon.client.hmd;
+
+import java.util.*;
+import com.yourname.radaraddon.block.entity.*;
+import com.yourname.radaraddon.client.display.*;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.phys.*;
+import org.jetbrains.annotations.Nullable;
+
+public final class HmsClosePick {
+    private record Ship(long id, Vec3 pos, double radius) {}
+    private static final Minecraft MC = new Minecraft();
+    private static final BlockPos RADAR = new BlockPos(0, 0, 0);
+    private static final Ship OWN = ship(1, 0.5, 0.0);
+    private static List<Ship> ships;
+    private static int passed, total;
+
+    /* PICKER */
+    /* HELPERS */
+
+    // Valkyrien Skies provides ship identity, positions and game-space bounding boxes.
+    private static class VS2ReflectionHelper {
+        static boolean isVS2Present() { return true; }
+        static Object getShipManagingPos(Object level, BlockPos pos) { return OWN; }
+        static Iterable<Ship> getAllShips(Object level) { return ships; }
+        static long getShipId(Object value) { return ((Ship) value).id; }
+        static AABB getShipAABB(Object value) {
+            Ship ship = (Ship) value;
+            return new AABB(ship.pos.x, ship.pos.y, ship.pos.z, ship.radius);
+        }
+    }
+
+    private static Vec3 visorCenter(Minecraft mc, long id, Vec3 fallback) {
+        return ships.stream().filter(s -> s.id == id).findFirst().map(Ship::pos).orElse(fallback);
+    }
+
+    // Camera looks along +X. A forward ship's Z/X ratio sets its horizontal reticle offset.
+    private static AirborneHmdHudPos projectHud(Minecraft mc, Vec3 pin, int cx, int cy, int width, int height) {
+        return new AirborneHmdHudPos(cx + (int) Math.round(100 * pin.z / pin.x), cy, pin.x > 0);
+    }
+
+    private static Ship ship(long id, double forward, double side) {
+        return new Ship(id, new Vec3(forward, 0, side), 2);
+    }
+
+    private static AirborneRadarTarget report(Ship ship, boolean friend, int age) {
+        return new AirborneRadarTarget(ship.id, ship.pos, Vec3.ZERO, ship.pos.length(),
+                false, friend, age, 1f, 0);
+    }
+
+    private static void check(String name, long expected, List<AirborneRadarTarget> reports, Ship... visible) {
+        ships = Arrays.asList(visible);
+        SensorFeedCache.feed = reports == null ? null : new SensorFeedCache.AirborneFeed();
+        if (reports != null) {
+            SensorFeedCache.feed.targets = reports;
+            SensorFeedCache.feed.observationUpdatedAtMs = System.currentTimeMillis();
+        }
+        long picked = pickHmsShip(MC, RADAR, 200, 100, 14);
+        total++;
+        if (picked == expected) passed++;
+        else System.err.printf("%s: expected %d, picked %d%n", name, expected, picked);
+    }
+
+    public static void main(String[] args) {
+        Ship surface = ship(2, 1.0, 0.0);
+        Ship close = ship(3, 2.0, 0.02);
+        Ship distant = ship(4, 80, 6.0);
+        Ship friend = ship(5, 2.0, 0.0);
+        var reports = List.of(report(close, false, 0), report(distant, false, 0), report(friend, true, 0));
+        check("measured overlap beats own surface and off-axis contact", close.id, reports, OWN, surface, friend, distant, close);
+        check("reversed ship iteration", close.id, reports, close, distant, friend, surface, OWN);
+        check("no radar feed, only crossing aircraft", close.id, null, OWN, close);
+        check("unreported surface and clear aircraft", distant.id, List.of(), OWN, surface, distant);
+        check("expired report has no priority", distant.id, List.of(report(close, false, 999)), OWN, close, distant);
+        check("known friend alone", 0, List.of(report(friend, true, 0)), OWN, friend);
+        check("own ship alone", 0, null, OWN);
+        check("coincident", 0, null, ship(6, 0, 0));
+        check("outside cockpit sight", 0, null, ship(6, 2, 1));
+        check("behind cockpit", 0, null, ship(6, -2, 0));
+        check("beyond configured HMS limit", 0, null, ship(6, AirborneRadarBlockEntity.HMS_RANGE + 1, 0));
+        System.out.printf("HMS close target selection %d/%d%n", passed, total);
+        if (passed != total) throw new AssertionError("HMS target selection controls failed");
+    }
+}

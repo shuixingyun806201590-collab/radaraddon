@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.client.hmd;
 
 import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.bread.procedures.RackVsLaunch;
 import com.yourname.radaraddon.client.ControlCraftCameraCompat;
 import com.yourname.radaraddon.client.HeadTrackRenderer;
 import com.yourname.radaraddon.client.display.SensorFeedCache;
@@ -269,10 +270,28 @@ public final class AamWarmupClient {
         Vec3 origin = null;
         Vec3 nose = null;
         if (needsPose) {
-            Object owner = seat == null ? null : VS2ReflectionHelper.getShipManagingPos(mc.level, seat);
+            boolean infrared = empty ? irMode : pylon.irAam();
+            BlockPos rack = empty ? lastRack : pylon.pos();
+            var state = infrared && rack != null && mc.level.hasChunkAt(rack) ? mc.level.getBlockState(rack) : null;
+            boolean haveRack = state != null && !state.isAir();
+            BlockPos anchor = haveRack ? rack : seat;
+            Object owner = anchor == null ? null : VS2ReflectionHelper.getShipManagingPos(mc.level, anchor);
             Object ship = owner == null ? null : VsPhysics.loadedShipById(mc.level, VsPhysics.shipId(owner));
-            origin = seatOrigin(mc, seat, owner, ship);
-            nose = ship != null ? VS2ReflectionHelper.getShipNose(ship) : ControlCraftCameraCompat.lookVec(mc);
+            if (haveRack) {
+                var facing = RackVsLaunch.facing(state);
+                Vec3 local = RackVsLaunch.localOpticalOrigin(rack, state, facing);
+                Vec3 axis = new Vec3(facing.getStepX(), facing.getStepY(), facing.getStepZ());
+                if (ship != null) {
+                    origin = VsPhysics.pointToWorld(ship, local, true);
+                    nose = VsPhysics.directionToWorld(ship, axis, true);
+                } else if (owner == null && !VsPhysics.isShipyardBlock(mc.level, rack)) {
+                    origin = local;
+                    nose = axis;
+                }
+            } else {
+                origin = seatOrigin(mc, seat, owner, ship);
+                nose = ship != null ? VS2ReflectionHelper.getShipNose(ship) : ControlCraftCameraCompat.lookVec(mc);
+            }
         }
         if (empty) {
             if (emptySince == Long.MIN_VALUE || gt < emptySince) emptySince = gt;
@@ -476,7 +495,7 @@ public final class AamWarmupClient {
         if (pin == null) return false;
         Vec3 to = pin.subtract(own);
         double dist = to.length();
-        if (dist < 8.0 || dist > range + 8.0) return false;
+        if (!(dist > 0.0 && dist <= range + 8.0)) return false;
         double cos = fwd.normalize().dot(to.scale(1.0 / dist));
         cos = Mth.clamp(cos, -1.0, 1.0);
         return Math.toDegrees(Math.acos(cos)) <= halfCone + 0.75;

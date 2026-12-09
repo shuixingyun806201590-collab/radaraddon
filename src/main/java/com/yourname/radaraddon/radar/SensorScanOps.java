@@ -195,6 +195,9 @@ public final class SensorScanOps {
                                       long shipId, net.minecraft.world.entity.Entity missile) {
         if (sl == null || pos == null || dir == null || shipId == 0) return false;
         if (!VS2ReflectionHelper.isLiveMinecraftLevel(sl)) return false;
+        boolean airToAir = AirTargetCheck.airOnly(missile);
+        if (airToAir && OwnAirframe.isOwn(sl,
+                com.yourname.radaraddon.BreadMissileVsSafety.launchShipId(missile), shipId)) return false;
         Vec3 tgt = com.yourname.radaraddon.radar.RadarContactResolve.pos(sl, shipId);
         boolean cone = coneSees(pos, dir, halfCone, range, tgt);
         if (!SensorCore.enabled()) {
@@ -231,7 +234,8 @@ public final class SensorScanOps {
             q.lambda = 0.03;
             q.peakPower = 0.7;
             q.rayBudget = 8;
-            q.minRange = 8;
+            q.minRange = airToAir ? 0.0 : 8.0;
+            q.closeAirborneHulls = airToAir;
             RadarFrame f = SensorCore.query(q);
             boolean hit = f.spanOf(shipId) != null;
             if (hit) {
@@ -247,7 +251,8 @@ public final class SensorScanOps {
     private static boolean coneSees(Vec3 pos, Vec3 dir, double halfCone, double range, Vec3 tgt) {
         if (tgt == null || dir.lengthSqr() < 1.0e-12) return false;
         Vec3 to = tgt.subtract(pos);
-        if (to.lengthSqr() > range * range) return false;
+        double distanceSqr = to.lengthSqr();
+        if (!(distanceSqr > 0.0) || distanceSqr > range * range) return false;
         double c = Math.max(-1.0, Math.min(1.0, dir.normalize().dot(to.normalize())));
         return Math.toDegrees(Math.acos(c)) <= halfCone;
     }
@@ -282,6 +287,8 @@ public final class SensorScanOps {
         q.maxRange = range;
         q.ownId = ctx != null ? ctx.ownShipId : 0;
         if (ctx != null) {
+            q.closeAirborneHulls = ctx.closeAirborneHulls;
+            q.minRange = ctx.closeAirborneHulls ? 0.0 : CombatRangeConfig.SEARCH_MIN_EFFECTIVE;
             q.ownIds = ctx.ownIds();
             q.procGain = ctx.procGain;
             q.multiPrf = ctx.multiPrf;
@@ -381,7 +388,8 @@ public final class SensorScanOps {
         q.worldTick = sl.getGameTime();
         q.worldSeed = sl.getSeed();
         q.mode = mode;
-        q.minRange = CombatRangeConfig.SEARCH_MIN_EFFECTIVE;
+        q.closeAirborneHulls = ctx.closeAirborneHulls;
+        q.minRange = ctx.closeAirborneHulls ? 0.0 : CombatRangeConfig.SEARCH_MIN_EFFECTIVE;
         q.lookDown = (ctx.pitchDeg - ctx.elBelowDeg) < -2.0 && ctx.origin.y > ctx.seaLevel + 8;
         q.prevHeadingDeg = ctx.prevHeadingDeg;
         q.dwellPaint = ctx.rotatingBeam && mode == RadarQueryMode.RWS;
@@ -447,7 +455,7 @@ public final class SensorScanOps {
         }
         for (var c : com.yourname.radaraddon.wingman.WingmanContactRegistry.inRange(sl, origin, range)) {
             if (c == null) continue;
-            if (c.pos.distanceToSqr(origin) < 4.0) continue;
+            if (!ctx.closeAirborneHulls && c.pos.distanceToSqr(origin) < 4.0) continue;
             if (ctx.isOwn(c.hostShipId)) continue;
             extra.add(SensorPlatform.ghost(c.id, c.pos, c.vel, c.dx, c.dy, c.dz, gt,
                     IffRegistry.isFriend(sl, my, c.hostShipId)));
@@ -508,6 +516,10 @@ public final class SensorScanOps {
             return RadarFrame.empty();
         long own = com.yourname.radaraddon.BreadMissileVsSafety.launchShipId(missile);
         RadarQuery q = mobileQuery(sl, origin, velocityMps, direction, own, referenceRange, RadarQueryMode.PITBULL);
+        if (AirTargetCheck.airOnly(missile)) {
+            q.minRange = 0.0;
+            q.closeAirborneHulls = true;
+        }
         q.halfAzDeg = Math.max(2.0, halfCone);
         q.halfElDeg = q.halfAzDeg;
         q.elBelowDeg = q.halfAzDeg;
@@ -536,6 +548,8 @@ public final class SensorScanOps {
         RadarQuery q = mobileQuery(sl, origin, velocityMps, nose, observerId,
                 com.yourname.radaraddon.sensor.RadarSignalModel.AIRBORNE_REFERENCE_METERS,
                 focusId == 0L ? RadarQueryMode.RWS : RadarQueryMode.STT);
+        q.minRange = 0.0;
+        q.closeAirborneHulls = true;
         q.halfAzDeg = profile.defaultAzHalf;
         q.halfElDeg = profile.defaultElHalf;
         q.elBelowDeg = profile.defaultElHalf;

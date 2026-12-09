@@ -1122,14 +1122,14 @@ public final class AirborneHmdHud {
         return best;
     }
 
-    private static boolean isFeedFriend(BlockPos radarPos, long shipId) {
-        if (radarPos == null || shipId == 0) return false;
-        SensorFeedCache.AirborneFeed feed = SensorFeedCache.getAirborne(radarPos);
-        if (feed == null || feed.targets == null) return false;
-        for (AirborneRadarTarget t : feed.targets) {
-            if (t.shipId() == shipId && t.iffFriend()) return true;
+    @Nullable
+    private static AirborneRadarTarget feedContact(@Nullable SensorFeedCache.AirborneFeed feed, long id) {
+        if (feed != null && feed.targets != null) {
+            for (AirborneRadarTarget target : feed.targets) {
+                if (target != null && target.shipId() == id) return target;
+            }
         }
-        return false;
+        return null;
     }
 
     public static long pickHmsShip(Minecraft mc, BlockPos radarPos, int cx, int cy, int half) {
@@ -1142,31 +1142,39 @@ public final class AirborneHmdHud {
         int sh = mc.getWindow().getGuiScaledHeight();
         long best = 0;
         double bestD = Double.MAX_VALUE;
-        // 客户端读不到伺服/铰接连接：和本机包围盒贴在一起的船按自己的襟翼/舵面处理（服务端按连接图再拒一次）。
+        // Nearby hulls may be another aircraft or a control surface. Prefer a clear target;
+        // if only overlapping hulls are in sight, the server checks its actual attachment graph.
+        long overlapping = 0;
+        double bestOverlapping = Double.MAX_VALUE;
         net.minecraft.world.phys.AABB ownBox = ownShip != null ? VS2ReflectionHelper.getShipAABB(ownShip) : null;
         if (ownBox != null) ownBox = ownBox.inflate(2.0);
+        var feed = SensorFeedCache.getAirborne(radarPos);
         for (Object ship : VS2ReflectionHelper.getAllShips(mc.level)) {
             long id = VS2ReflectionHelper.getShipId(ship);
             if (id == 0 || id == own) continue;
-            if (ownBox != null) {
-                net.minecraft.world.phys.AABB box = VS2ReflectionHelper.getShipAABB(ship);
-                if (box != null && ownBox.intersects(box)) continue;
-            }
-            if (isFeedFriend(radarPos, id)) continue;
+
             Vec3 pin = visorCenter(mc, id, null);
             if (pin == null) continue;
             double dist = pin.distanceTo(cam);
-            if (dist < 3.0 || dist > AirborneRadarBlockEntity.HMS_RANGE) continue;
+            if (!(dist > 0 && dist <= AirborneRadarBlockEntity.HMS_RANGE)) continue;
             AirborneHmdHudPos hp = projectHud(mc, pin, cx, cy, sw, sh);
             if (!hp.onScreen) continue;
             if (Math.abs(hp.x - cx) > half || Math.abs(hp.y - cy) > half) continue;
             double d = Math.hypot(hp.x - cx, hp.y - cy);
-            if (d < bestD) {
+            var contact = feedContact(feed, id);
+            if (contact != null && contact.iffFriend()) continue;
+            var box = ownBox != null ? VS2ReflectionHelper.getShipAABB(ship) : null;
+            if (box != null && ownBox.intersects(box) && !AirborneContactView.selectable(contact, feed)) {
+                if (d < bestOverlapping) {
+                    bestOverlapping = d;
+                    overlapping = id;
+                }
+            } else if (d < bestD) {
                 bestD = d;
                 best = id;
             }
         }
-        return best;
+        return best != 0 ? best : overlapping;
     }
 
     /**

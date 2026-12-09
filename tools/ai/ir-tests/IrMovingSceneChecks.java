@@ -1,4 +1,8 @@
+import com.yourname.radaraddon.IffRegistry;
 import com.yourname.radaraddon.guidance.aam.IrCaptureRules;
+import com.yourname.radaraddon.guidance.aam.IrHeatIndex;
+import com.yourname.radaraddon.radar.AirTargetCheck;
+import com.yourname.radaraddon.radar.SensorScanOps;
 import com.yourname.radaraddon.guidance.aam.IrLaunchCueService;
 import com.yourname.radaraddon.bread.procedures.RackVsLaunch;
 import net.minecraft.core.BlockPos;
@@ -7,6 +11,7 @@ import com.yourname.radaraddon.vs2.VsPhysics;
 import com.yourname.radaraddon.vs2.VsShipCache;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.Vec3;
+import java.util.ArrayList;
 import java.util.List;
 
 public final class IrMovingSceneChecks {
@@ -102,6 +107,132 @@ public final class IrMovingSceneChecks {
         check(VsPhysics.velocityReads == 1, "64 distant hulls skip velocity and near hull sampled only once");
     }
 
+    private enum Target { AIR, FRIEND, SELF, GROUND, OCCLUDED, LOW_FLYING }
+
+    private static void rackRange(byte kind, double distance, double angle, double heat, Target condition, boolean expected) {
+        var rack = new BlockPos();
+        var carrier = new VsPhysics.Hull(7, LEVEL.dimension());
+        var aircraft = new VsPhysics.Hull(42, LEVEL.dimension());
+        IrRackSeeker.clear();
+        IrSceneShips.clear();
+        LEVEL.tick += 20;
+        RackVsLaunch.bore = FORWARD;
+        RackVsLaunch.origin = new Vec3(0, 280, 0);
+        carrier.position = RackVsLaunch.origin;
+        double radians = Math.toRadians(angle);
+        Vec3 direction = new Vec3(Math.sin(radians), 0, Math.cos(radians));
+        if (condition == Target.LOW_FLYING) {
+            RackVsLaunch.bore = new Vec3(0, -.1, Math.sqrt(.99));
+            RackVsLaunch.origin = new Vec3(0, 75 + .1 * distance, 0);
+            direction = RackVsLaunch.bore;
+        }
+        aircraft.position = RackVsLaunch.origin.add(direction.scale(distance));
+        if (condition == Target.SELF) carrier.position = aircraft.position;
+        VsPhysics.members = condition == Target.SELF ? List.of(carrier) : List.of(aircraft, carrier);
+        IrHeatIndex.heat = heat;
+        IffRegistry.friendId = condition == Target.FRIEND ? 42 : 0;
+        AirTargetCheck.surfaceId = condition == Target.GROUND ? 42 : 0;
+        SensorScanOps.clear = condition != Target.OCCLUDED;
+
+        var first = IrLaunchCueService.observeView(LEVEL, null, rack, rack, 0, true, kind);
+        LEVEL.tick += 2;
+        var second = IrLaunchCueService.observeView(LEVEL, null, rack, rack, 0, true, kind);
+        var fireCheck = IrLaunchCueService.evaluate(LEVEL, null, rack, rack, 0, 0, true, true, kind);
+        String name = kind + " d=" + distance + " bearing=" + angle + " heat=" + heat + " " + condition;
+        check(!first.captured(), "two observations required " + name);
+        check(second.captured() == expected && (!expected || second.cue.shipId == 42), "HUD capture " + name);
+        check(fireCheck.captured() == expected && (!expected || fireCheck.targetId == 42), "rack handoff " + name);
+
+        IrHeatIndex.heat = IrSignature.JET;
+        IffRegistry.friendId = 0;
+        AirTargetCheck.surfaceId = 0;
+        SensorScanOps.clear = true;
+        RackVsLaunch.bore = FORWARD;
+    }
+
+    private static void movingRackCircle(byte kind) {
+        // Search at the left edge with an off-axis cue; then turn the actual rack to the right.
+        // No old cue or old optical axis should exclude the right edge of the new large circle.
+        IrRackSeeker.clear();
+        IrSceneShips.clear();
+        var rack = new BlockPos();
+        var carrier = new VsPhysics.Hull(7, LEVEL.dimension());
+        var marker = new VsPhysics.Hull(22, LEVEL.dimension());
+        RackVsLaunch.origin = new Vec3(0,280,0);
+        carrier.position = RackVsLaunch.origin;
+        marker.position = RackVsLaunch.origin.add(-2000,0,2100);
+        VsPhysics.members = List.of(carrier, marker);
+        for (int i = 0; i < 15; i++) {
+            LEVEL.tick += 2;
+            IrLaunchCueService.observeView(LEVEL, null, rack, rack, 22, true, kind);
+        }
+        var target = new VsPhysics.Hull(42, LEVEL.dimension());
+        double a = Math.toRadians(44);
+        RackVsLaunch.bore = new Vec3(1,0,0);
+        target.position = RackVsLaunch.origin.add(1190 * Math.cos(a),0,1190 * Math.sin(a));
+        VsPhysics.members = List.of(carrier, marker, target);
+        IrRackView seen = null;
+        for (int i = 0; i < 2; i++) {
+            LEVEL.tick += 2;
+            seen = IrLaunchCueService.observeView(LEVEL, null, rack, rack, 22, true, kind);
+        }
+        check(seen.captured() && seen.cue.shipId == 42, "turned rack captures same-tick in-circle hull " + kind);
+        RackVsLaunch.bore = FORWARD;
+    }
+
+    private static void avoidOwnAndFriendlyShips(byte kind) {
+        IrRackSeeker.clear();
+        IrSceneShips.clear();
+        LEVEL.tick += 20;
+        var rack = new BlockPos();
+        RackVsLaunch.origin = new Vec3(0, 280, 0);
+        RackVsLaunch.bore = FORWARD;
+        var carrier = new VsPhysics.Hull(7, LEVEL.dimension());
+        carrier.position = RackVsLaunch.origin;
+        var flap = new VsPhysics.Hull(8, LEVEL.dimension());
+        flap.position = carrier.position.add(0, 0, 15);
+        var hulls = new ArrayList<>(List.of(carrier, flap));
+        for (int i = 0; i < 10; i++) {
+            var friendly = new VsPhysics.Hull(100 + i, LEVEL.dimension());
+            friendly.position = carrier.position.add(0, 0, 60 + i);
+            hulls.add(friendly);
+        }
+        VsPhysics.members = hulls;
+        IrRackView view = null;
+        for (int i = 0; i < 3; i++) {
+            LEVEL.tick += 2;
+            view = IrLaunchCueService.observeView(LEVEL, null, rack, rack, 0, true, kind);
+        }
+        check(view.code == IrCaptureRules.FRIEND && !view.captured(), "friendly-only report excludes own flap " + kind);
+        var enemy = new VsPhysics.Hull(42, LEVEL.dimension());
+        enemy.position = carrier.position.add(550, 0, 900);
+        hulls.add(enemy);
+        for (int i = 0; i < 2; i++) {
+            LEVEL.tick += 2;
+            view = IrLaunchCueService.observeView(LEVEL, null, rack, rack, 0, true, kind);
+        }
+        check(view.captured() && view.cue.shipId == 42, "ten nearby friends and own flap reveal eligible enemy " + kind);
+    }
+
+    private static void rackCases() {
+        for (byte kind : new byte[]{13, 16}) {
+            for (double heat : new double[]{0, IrSignature.JET}) {
+                rackRange(kind, 600, 32, heat, Target.AIR, true);
+                rackRange(kind, 1199, -44.9, heat, Target.AIR, true);
+                rackRange(kind, 1200, 0, heat, Target.AIR, true);
+                rackRange(kind, 1200, 45, heat, Target.AIR, true);
+                rackRange(kind, 1201, 0, heat, Target.AIR, false);
+                rackRange(kind, 900, 46, heat, Target.AIR, false);
+                rackRange(kind, 1200, 0, heat, Target.LOW_FLYING, true);
+            }
+            for (Target target : new Target[]{Target.SELF, Target.FRIEND, Target.GROUND, Target.OCCLUDED}) {
+                rackRange(kind, 700, 0, IrSignature.JET, target, false);
+            }
+            movingRackCircle(kind);
+            avoidOwnAndFriendlyShips(kind);
+        }
+    }
+
     public static void main(String[] args) {
         soloHighSpeed(new Vec3(400, 0, 0));
         soloHighSpeed(new Vec3(0, 0, 1000));
@@ -110,6 +241,7 @@ public final class IrMovingSceneChecks {
         flight(400);
         flight(1000);
         workPerTick();
+        rackCases();
         System.out.printf("%d/%d assertions passed%n", checks - failures, checks);
         if (failures != 0) System.exit(1);
     }

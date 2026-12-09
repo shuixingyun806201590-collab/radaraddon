@@ -40,6 +40,8 @@ public final class RadarQuery {
     public long focusId;
     public SensorBody[] overlay = new SensorBody[0];
     public double minRange = 16;
+    /** Opt in to close-pass hull geometry for airborne contacts. A zero minimum alone keeps legacy geometry. */
+    public boolean closeAirborneHulls;
     /** NaN = no previous dwell (first paint uses current heading only). */
     public double prevHeadingDeg = Double.NaN;
     /** RWS searchlight: only this beam / swept arc this query. */
@@ -112,6 +114,7 @@ public final class RadarQuery {
         q.focusId = focusId;
         q.overlay = overlay;
         q.minRange = minRange;
+        q.closeAirborneHulls = closeAirborneHulls;
         q.prevHeadingDeg = prevHeadingDeg;
         q.dwellPaint = dwellPaint;
         q.ownIff = ownIff;

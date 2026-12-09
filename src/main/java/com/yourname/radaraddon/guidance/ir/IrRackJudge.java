@@ -19,11 +19,21 @@ public final class IrRackJudge {
         IrSeekerStep step=IrSeekerLogic.step(st.seeker,spec,origin,bore,seen,dtTicks,cueDir);
         double hottest=0;
         double window=st.seeker.locked?spec.gateHalfDeg:spec.searchHalfDeg;
-        for(IrHeatSource h:seen){Vec3 to=h.pos.subtract(origin);if(IrSeekerLogic.angleDeg(st.seeker.axis,to)<=window+1)hottest=Math.max(hottest,h.apparent);}
+        Vec3 signalAxis = !st.seeker.locked && spec == IrSeekerSpec.AIRCRAFT_RACK ? bore : st.seeker.axis;
+        for(IrHeatSource h:seen){Vec3 to=h.pos.subtract(origin);if(IrSeekerLogic.angleDeg(signalAxis,to)<=window+1)hottest=Math.max(hottest,h.apparent);}
         double signal=hottest/(spec.lockApparent*SIGNAL_FULL);
         int code;IrCue cue=null;
         if(step.outcome==IrSeekerStep.TRACK&&step.primary!=null){
-            if(friend){st.goodObs=0;st.goodKey="";code=IrCaptureRules.FRIEND;}
+            if (friend || step.primary.friendlyToRack) {
+                st.goodObs = 0;
+                st.goodKey = "";
+                code = IrCaptureRules.FRIEND;
+                if (step.primary.friendlyToRack) {
+                    // A friendly-only view reports its IFF. Search the full rack circle again on the next sample.
+                    st.seeker.locked = false;
+                    st.seeker.key = "";
+                }
+            }
             else{
                 if(step.primary.key.equals(st.goodKey))st.goodObs=Math.min(CAPTURE_OBS,st.goodObs+1);else{st.goodKey=step.primary.key;st.goodObs=1;}
                 code=st.goodObs>=CAPTURE_OBS?IrCaptureRules.CAPTURED:IrCaptureRules.WARMUP;

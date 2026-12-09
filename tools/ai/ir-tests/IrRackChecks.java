@@ -43,10 +43,10 @@ public class IrRackChecks {
         check(cold.code==IrCaptureRules.COLD,"heat below the lock threshold reads COLD");
         IrRackView none=obs(new IrRackSeekerState(),aam,null,List.of(),0);
         check(none.code==IrCaptureRules.NONE&&none.signal==0,"empty view reads NONE with no growl");
-        // 5 radar cue only points the seeker: a hot source 25 deg off the rack is found only when cued there
+        // 5 radar cue only points the seeker: a source inside the displayed rack circle is available with and without a cue
         IrHeatSource side=src(IrHeatSource.SHIP,"ship:5",at(25,500),1.5);side.shipId=5;
         st=new IrRackSeekerState();IrRackView uncued=null;for(int t=0;t<12;t+=2)uncued=obs(st,aam,null,List.of(side),t);
-        check(!uncued.captured(),"caged seeker does not see a source 25 deg off boresight");
+        check(uncued.captured()&&uncued.cue.shipOrZero()==5,"aircraft rack captures an uncued source 25 deg off boresight");
         st=new IrRackSeekerState();IrRackView cued=null;for(int t=0;t<40&&(cued==null||!cued.captured());t+=2)cued=obs(st,aam,at(25,1),List.of(side),t);
         check(cued.captured()&&cued.cue.shipOrZero()==5,"radar cue slews the seeker there; the IR seeker still makes the lock");
         IrRackSeekerState cueCold=new IrRackSeekerState();IrRackView cc=null;

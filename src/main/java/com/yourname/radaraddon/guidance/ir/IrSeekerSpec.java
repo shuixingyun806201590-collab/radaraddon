@@ -15,6 +15,9 @@ public final class IrSeekerSpec {
     }
     /** 近距空空（全向，中等抗干扰）：1 台喷口尾后约 900 格可锁，迎头约 450 格。 */
     public static final IrSeekerSpec AAM=new IrSeekerSpec(12,2.5,40,1.5,1200,.25,.35,5,.37,10);
+    /** 机载挂架 13/16 的游戏锁定圈；飞行中的弹体使用 AAM。 */
+    public static final IrSeekerSpec AIRCRAFT_RACK = new IrSeekerSpec(
+            45, 7, 45, 3.5, 1200, AAM.frontAspect, AAM.ccm, AAM.fuseRadius, .10, AAM.memoryTicks);
     /** 舰载红外防空。 */
     public static final IrSeekerSpec SHIP_AA=new IrSeekerSpec(14,3,45,1.8,900,.25,.30,5,.45,10);
     /** 单兵防空（尾追为主，抗干扰差）：鞘翅玩家约 120 格可锁。 */
@@ -38,7 +41,9 @@ public final class IrSeekerSpec {
         return forAirframe(className,manpads);
     }
     /** 挂架 13（近距红外）与 16（近距红外二型）发射的都是近距空空弹体，用同一导引头（修 16 号曾按双模 4000 格算的不一致）。 */
-    public static IrSeekerSpec forRack(int rackKind){return AAM;}
+    public static IrSeekerSpec forRack(int rackKind) {
+        return rackKind == 13 || rackKind == 16 ? AIRCRAFT_RACK : AAM;
+    }
 
     public static IrSeekerSpec forAirframe(String className,boolean manpads){
         String n=className==null?"":className.toLowerCase();

@@ -38,6 +38,7 @@ public final class ScanContext {
     public final double elBelowDeg;
     public final byte elPattern;
     public final double maxRange;
+    public boolean closeAirborneHulls;
     public final Vec3 beamDir;
     public final boolean physicalAntenna;
     public final boolean dishBound;
@@ -368,6 +369,7 @@ public final class ScanContext {
     }
 
     private static ScanContext profileRf(ScanContext ctx, AirborneRadarProfile profile) {
+        ctx.closeAirborneHulls = true;
         ctx.procGain = profile.procGain;
         ctx.multiPrf = profile.multiPrf;
         ctx.measurementPrecision = profile.precision;
@@ -466,6 +468,7 @@ public final class ScanContext {
         c.apH = apH;
         c.procGain = procGain;
         c.multiPrf = multiPrf;
+        c.closeAirborneHulls = closeAirborneHulls;
         c.referenceRangeM = referenceRangeM;
         c.measurementPrecision = measurementPrecision;
         c.measurementKey = measurementKey;

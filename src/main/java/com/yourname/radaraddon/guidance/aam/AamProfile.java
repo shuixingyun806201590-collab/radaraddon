@@ -53,7 +53,8 @@ public record AamProfile(
      */
     public double railHalfConeDeg() {
         return switch (kind) {
-            case IR_FOX2, AA_IR_RADAR -> 45.0;
+            case IR_FOX2 -> com.yourname.radaraddon.guidance.ir.IrSeekerSpec.AIRCRAFT_RACK.searchHalfDeg;
+            case AA_IR_RADAR -> 45.0;
             case SARH_FOX1, ARH_FOX3_MED -> 62.0;
             case ARH_FOX3_FAR -> 58.0;
             case VLS_SAM -> 36.0;

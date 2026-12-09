@@ -367,6 +367,38 @@ public class Probe {
         }
     }
 
+    static int closeChecks, closeFailures;
+    static void checkClose(boolean pass, String name) {
+        closeChecks++;
+        if (!pass) { closeFailures++; System.out.println("close mismatch: " + name); }
+    }
+
+    static void closeContactsAndRack() {
+        for (double distance : new double[]{0, .5, 1, 2.9, 7.99, 8, 15.9, 40}) {
+            init(false);
+            VS2ReflectionHelper.origin = new Vec3(12, 80, 20);
+            VS2ReflectionHelper.nose = new Vec3(0, 0, 1);
+            feed.radarPos = VS2ReflectionHelper.origin;
+            AirborneHmdHud.liveTarget = VS2ReflectionHelper.origin.add(0, 0, distance);
+            for (int i = 0; i < 3; i++) { mc.level.tick = 800 + i; draw(seat, false); }
+            checkClose(AamWarmupClient.isLocked() == (distance > 0), "radar distance " + distance);
+        }
+        AirborneHmdHud.liveTarget = null;
+        init(true);
+        mc.level.rackChunk = true;
+        com.yourname.radaraddon.bread.procedures.RackVsLaunch.direction = new net.minecraft.core.Direction(1,0,0);
+        Vec3 rackAxis = new Vec3(.2, .05, 1).normalize();
+        com.yourname.radaraddon.vs2.VsPhysics.rackAxis = rackAxis;
+        for (int i = 0; i < 6; i++) {
+            scene(i * .05, 550, 20, true, true);
+            if (i == 3) HudRadarScope.pylon = null;
+            draw(seat, true);
+            Vec3 pin = VS2ReflectionHelper.origin.add(6.1, -.5, 0).add(rackAxis.scale(80));
+            checkClose(err(0, pin) <= 1, "interpolated mounted rack at tick " + i);
+        }
+        mc.level.rackChunk = false;
+    }
+
     public static void main(String[] args) {
         boolean baseline=args[0].equals("baseline");
         for(int fps:new int[]{30,60,144})
@@ -381,6 +413,10 @@ public class Probe {
                 for(boolean hide:List.of(false,true)) gap(fps,ir,hide);
         recover(true); recover(false); invalidPose(); edgeCases(); staleOwner(); snapshotAndExpiry(); input();
         serverFeedback();
+        closeContactsAndRack();
+        System.out.printf("nearAndRack=%d/%d%n", closeChecks-closeFailures, closeChecks);
+        if (args[0].equals("close-baseline") ? closeFailures==0 : args[0].equals("candidate") && closeFailures!=0)
+            throw new AssertionError("unexpected close radar or mounted rack geometry");
         radarReacquisition();
         packetOnlyFlight();
         System.out.printf("radarPoseChecks=%d radarPoseFailures=%d%n",poseChecks,poseFailures);

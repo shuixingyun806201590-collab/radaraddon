@@ -104,15 +104,20 @@ public final class RackVsLaunch {
 
     /** Read-only seeker origin, without launch side effects or per-observation launch logging. */
     public static Vec3 opticalOrigin(Level level,BlockPos rack) {
-        Direction face=facing(level.getBlockState(rack));
-        Vec3 local=new Vec3(rack.getX()+.5+face.getStepX()*2.6,rack.getY()-1+face.getStepY()*2.6,
-                rack.getZ()+.5+face.getStepZ()*2.6);
-        if(level.getBlockState(rack).getBlock() instanceof com.yourname.radaraddon.fleet.FleetLauncherBlock f
-                && f.kind==com.yourname.radaraddon.fleet.FleetLauncherKind.KH38MT_RACK)
-            local=com.yourname.radaraddon.fleet.Kh38Mount.seekerOrigin(rack,face);
+        BlockState state = level.getBlockState(rack);
+        Vec3 local = localOpticalOrigin(rack, state, facing(state));
         Object ship=com.yourname.radaraddon.vs2.VsPhysics.shipAt(level,rack);
         Vec3 transformed=ship==null?local:com.yourname.radaraddon.vs2.VsPhysics.pointToWorld(ship,local,false);
         return transformed==null?local:transformed;
+    }
+
+    /** Local optical point shared by the server observation and the interpolated pilot HUD. */
+    public static Vec3 localOpticalOrigin(BlockPos rack, BlockState state, Direction face) {
+        if (state.getBlock() instanceof com.yourname.radaraddon.fleet.FleetLauncherBlock f
+                && f.kind == com.yourname.radaraddon.fleet.FleetLauncherKind.KH38MT_RACK)
+            return com.yourname.radaraddon.fleet.Kh38Mount.seekerOrigin(rack, face);
+        return new Vec3(rack.getX() + .5 + face.getStepX() * 2.6, rack.getY() - 1 + face.getStepY() * 2.6,
+                rack.getZ() + .5 + face.getStepZ() * 2.6);
     }
 
     public static Direction facing(BlockState bs) {

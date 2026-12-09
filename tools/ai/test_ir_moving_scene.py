@@ -96,6 +96,7 @@ stub(VS+"VS2ReflectionHelper", """class $ {
     public static List<Object> getAllShips(Level l){return VsPhysics.allShips(l);}
     public static long getShipId(Object h){return VsPhysics.shipId(h);}
     public static Vec3 getShipPos(Object h){return VsPhysics.worldPos(h);}
+    public static Vec3 getShipNose(Object h){return new Vec3(0,0,1);}
     public static Vec3 getShipVelocity(Object h){return ((VsPhysics.Hull)h).velocity;}
     public static AABB getShipAABB(Object h){return VsPhysics.worldBounds(h);}
     public static AABB getShipyardAABB(Object h){return null;}
@@ -104,10 +105,14 @@ stub(VS+"VS2ReflectionHelper", """class $ {
     public static Vec3 shipyardPosToWorld(Object h,double x,double y,double z){return null;}
 }""")
 stub(SERVER+"ServerPlayer","class $ { public UUID getUUID(){return null;} }")
-stub(P+"bread.procedures.RackVsLaunch","""class $ { public static Vec3 origin;
+stub(P+"bread.procedures.RackVsLaunch","""class $ { public static Vec3 origin, bore = new Vec3(0,0,1);
     public static Vec3 opticalOrigin(Level l,BlockPos p){return origin;}
-    public static Vec3 seekerBoresight(Level l,double x,double y,double z){return new Vec3(0,0,1);} }""")
-stub(P+"IffRegistry","class $ {public static boolean isFriend(Level l,long a,long b){return false;}}")
+    public static Vec3 seekerBoresight(Level l,double x,double y,double z){return bore;} }""")
+stub(P+"sensor.AirframeGraph", """class $ {public static final long[] NONE = new long[0];
+    public static boolean contains(long[] group,long id){ for(long member:group) if(member==id) return true; return false;} }""")
+stub(P+"radar.OwnAirframe", """class $ { public static long[] members(Level l,long own){
+    return own==7 ? new long[]{7,8} : new long[]{own};} }""")
+stub(P+"IffRegistry","class $ {public static long friendId; public static boolean isFriend(Level l,long a,long b){return b==friendId || b>=100;}}")
 stub(P+"RadarAddonMod","""class $ {public static Logger LOGGER = new Logger();
     public static class Logger {public void debug(String m,Object... args){}} }""")
 stub(AAM+"IrShotTrace","class $ {public static void note(long id,String key,String value){}}")
@@ -116,9 +121,9 @@ for rel, method in [("radar.SensorAiLease","release"),("ai.AiRadarEvade","releas
                     ("ai.AiRwrSense","releaseShip"),("munitions.AiCombatMass","clear")]:
     stub(P+rel,f"class $ {{ public static void {method}(long id){{}} }}")
 stub(P+"BreadMissileVsSafety","class $ { public static long launchShipId(Object e){return 0;} }")
-stub(P+"radar.AirTargetCheck","""class $ { public static boolean isAir(Level l,long id){return true;}
+stub(P+"radar.AirTargetCheck","""class $ { public static long surfaceId; public static boolean isAir(Level l,long id){return id!=surfaceId;}
     public static boolean isAirLiving(Level l,Object e){return false;} public static boolean airOnly(Object e){return true;} }""")
-stub(P+"radar.SensorScanOps","class $ { public static boolean irClear(Level l,Vec3 a,Vec3 b){return true;} }")
+stub(P+"radar.SensorScanOps","class $ { public static boolean clear=true; public static boolean irClear(Level l,Vec3 a,Vec3 b){return clear;} }")
 stub(CMP+"CampaignCombat","class $ { public static UUID owner(Object e){return null;} }")
 stub(CMP+"CampaignRuntime","""class $ { public static boolean enabled(Level l){return false;}
     public static CampaignSavedData.Unit unit(Level l,long id){return null;} }""")
@@ -132,7 +137,7 @@ stub(CMP+"CampaignSavedData","""class $ {
 stub(CMP+"CampaignIntel","""class $ { public static Vec3 sharedPos(Level l,Object u){return null;}
     public static Vec3 sharedVel(Level l,Object u){return null;} }""")
 stub(CMP+"PlayerAirFeel","class $ { public static boolean aircraft(Object k){return true;} }")
-stub(AAM+"IrHeatIndex","class $ { public static double heatOfShip(Level l,long id){return 300000;} }")
+stub(AAM+"IrHeatIndex","class $ { public static double heat=300000; public static double heatOfShip(Level l,long id){return heat;} }")
 stub(AAM+"AamSeekerLogic","class $ { public static Vec3 sunDirection(Level l){return null;} }")
 stub(AAM+"CountermeasureCloud","class $ { public static final int TYPE_FLARE=1; }")
 stub(AAM+"DecoyCloudIndex","class $ { public static List<DecoySim> query(Level l,Vec3 p,double r,int t){return List.of();} }")
@@ -169,18 +174,18 @@ def load_vs_adapter(src):
     STUBS[h] = STUBS[h][:STUBS[h].rindex("}")] + "\n".join(method(helper, sig) for sig in signatures) + "}"
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--source-root", type=Path, default=LOCAL.parents[1])
-    root = parser.parse_args().source_root
+def run_fixture(root, main_class="IrMovingSceneChecks", extra_sources=()):
     src = root / "src/main/java/com/yourname/radaraddon"
     load_vs_adapter(src)
     names = "IrRackSeeker IrScanBudget IrScanBudgetSlot IrSceneScan IrSceneShips IrSceneShipsSnap IrSignature IrHeatSource IrRackJudge IrRackView IrRackSeekerState IrSeekerLogic IrSeekerState IrSeekerSpec IrSeekerStep IrCue"
+    if (src / "guidance/ir/IrProbeSample.java").exists():
+        names += " IrProbeSample"
     files = [src / "guidance/ir" / (name+".java") for name in names.split()]
     files += [src / "guidance/aam" / (name+".java") for name in
               ("IrLaunchCueService", "IrCaptureKey", "IrCaptureSession", "IrObserveResult", "IrLaunchDecision")]
     files += [src/"vs2/VsShipCache.java", src/"guidance/aam/IrCaptureRules.java", src/"guidance/aam/IrCaptureDetail.java",
-              LOCAL/"ir-tests/IrMovingSceneChecks.java"]
+              LOCAL/"ir-tests"/(main_class+".java")]
+    files += [src / path for path in extra_sources]
     with tempfile.TemporaryDirectory() as tmp:
         base = Path(tmp)
         for rel, body in STUBS.items():
@@ -190,8 +195,10 @@ def main():
             files.append(target)
         subprocess.run(["java","-m","jdk.compiler/com.sun.tools.javac.Main","-encoding","UTF-8",
                         "-source","17","-target","17","-Xlint:-options","-d",str(base/"out"),*map(str,files)],check=True)
-        return subprocess.run(["java","-cp",str(base/"out"),"IrMovingSceneChecks"]).returncode
+        return subprocess.run(["java","-cp",str(base/"out"),main_class]).returncode
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--source-root", type=Path, default=LOCAL.parents[1])
+    raise SystemExit(run_fixture(parser.parse_args().source_root))
