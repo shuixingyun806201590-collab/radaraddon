@@ -1,0 +1,438 @@
+{
+  "sourceCommit": "6f24df48d82d7afe78dec3e7ff755cca7901abca",
+  "tree": "485c13bc05499ab87598e0202099eafef134a33d",
+  "manifest_sha256": "922e3c952a585b25a6bf19a10543a9897379ea19aafc8047b2aef152bb695a77",
+  "manifest_blob": "ceb641742bdcf6713fc9ded10e0105cda76225ad",
+  "remote_manifest_blob": "ceb641742bdcf6713fc9ded10e0105cda76225ad",
+  "manifest_match": true,
+  "production_count": 41,
+  "production_all_match": true,
+  "rows": [
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundConfig.java",
+      "expected": "45f3ab3952ba097aedc44043b6a0e0c881388f88581d3cebc52bf4959ceac48a",
+      "sha256": "45f3ab3952ba097aedc44043b6a0e0c881388f88581d3cebc52bf4959ceac48a",
+      "blob": "65971dbaaca4379a798b27879901fe32e798ce98",
+      "match": true,
+      "remote_blob": "65971dbaaca4379a798b27879901fe32e798ce98",
+      "remote_match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundNetwork.java",
+      "expected": "2977eebc6da49b1ef3f0804910e4a827b3cd46601aec19949a53ee17b95d8e99",
+      "sha256": "2977eebc6da49b1ef3f0804910e4a827b3cd46601aec19949a53ee17b95d8e99",
+      "blob": "573f373f401769de41ff7ff7a85f215f54be1053",
+      "match": true,
+      "remote_blob": "573f373f401769de41ff7ff7a85f215f54be1053",
+      "remote_match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectCapture.java",
+      "expected": "465800f6e1eb277d37ffd851b03e305d81a6be84700f0e7b9d0395f98b5976ce",
+      "sha256": "465800f6e1eb277d37ffd851b03e305d81a6be84700f0e7b9d0395f98b5976ce",
+      "blob": "0dc7cfd802ea68586622f33cac234233b531746a",
+      "match": true,
+      "remote_blob": "0dc7cfd802ea68586622f33cac234233b531746a",
+      "remote_match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectChunk.java",
+      "expected": "74ba6f0693ea96d41558aa7316c7168e4ea4dc057440a54a69748e75e8f120c5",
+      "sha256": "74ba6f0693ea96d41558aa7316c7168e4ea4dc057440a54a69748e75e8f120c5",
+      "blob": "b9b9eac186479073f3a39ee621a8d867edbf6ae3",
+      "match": true,
+      "remote_blob": "b9b9eac186479073f3a39ee621a8d867edbf6ae3",
+      "remote_match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectCodec.java",
+      "expected": "4fe634e55e6e29dc07d80ad03b23f9bdcabee23f4735e4b08011536a639972c8",
+      "sha256": "4fe634e55e6e29dc07d80ad03b23f9bdcabee23f4735e4b08011536a639972c8",
+      "blob": "aaf30e8b9877dbc18407a8bea978d0e6903c8ecc",
+      "match": true,
+      "remote_blob": "aaf30e8b9877dbc18407a8bea978d0e6903c8ecc",
+      "remote_match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectDelivery.java",
+      "expected": "2c834f43387df3264a8b67c44d7145fd619706262b29148ad0b71170be7f4deb",
+      "sha256": "2c834f43387df3264a8b67c44d7145fd619706262b29148ad0b71170be7f4deb",
+      "blob": "9121dc643ba4f3607f44f44dfa3fef9efeb3d7e1",
+      "match": true,
+      "remote_blob": "9121dc643ba4f3607f44f44dfa3fef9efeb3d7e1",
+      "remote_match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectDemandPacket.java",
+      "expected": "6507968a7da13573d055f778302f787004fc15117611a5b31c8afd9626697cf1",
+      "sha256": "6507968a7da13573d055f778302f787004fc15117611a5b31c8afd9626697cf1",
+      "blob": "9d52281fcb17eefad4ba6e009765c0828baad459",
+      "match": true,
+      "remote_blob": "9d52281fcb17eefad4ba6e009765c0828baad459",
+      "remote_match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectDisk.java",
+      "expected": "eaef764aa0afaf3951f24c2a0132cf09bb35d2bb4cf637dc0d65330cd4d67224",
+      "sha256": "eaef764aa0afaf3951f24c2a0132cf09bb35d2bb4cf637dc0d65330cd4d67224",
+      "blob": "8f7eee84ff11453b3234f61e89cfa7afe3352ebd",
+      "match": true,
+      "remote_blob": "8f7eee84ff11453b3234f61e89cfa7afe3352ebd",
+      "remote_match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectDiskFile.java",
+      "expected": "2b91c870e19b4adc8770d8c47df56fa631b31151a7b94d99d456ee1f4c765263",
+      "sha256": "2b91c870e19b4adc8770d8c47df56fa631b31151a7b94d99d456ee1f4c765263",
+      "blob": "38fe210ec9161bf511fe5810af6836a66faed17d",
+      "match": true,
+      "remote_blob": "38fe210ec9161bf511fe5810af6836a66faed17d",
+      "remote_match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectDiskLoad.java",
+      "expected": "1e2fb3f65fcb37b8a113aa2d77718cddccc41a5e09eb988934c487924b8b6ac6",
+      "sha256": "1e2fb3f65fcb37b8a113aa2d77718cddccc41a5e09eb988934c487924b8b6ac6",
+      "blob": "894fa1be52a091a603e603940ba7f8f2402dd17b",
+      "match": true,
+      "remote_blob": "894fa1be52a091a603e603940ba7f8f2402dd17b",
+      "remote_match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectDiskRead.java",
+      "expected": "11f4cd9a3bae08be70720663055437ca9901807054f6cdaa912a577b025afe05",
+      "sha256": "11f4cd9a3bae08be70720663055437ca9901807054f6cdaa912a577b025afe05",
+      "blob": "761834fefef0e19a7fb3f6c98d0b0a1c9f0a93a0",
+      "match": true,
+      "remote_blob": "761834fefef0e19a7fb3f6c98d0b0a1c9f0a93a0",
+      "remote_match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectEntry.java",
+      "expected": "9b741c25f4eb2abfb031a58c2bcce7710429c393cd1dc69c4c60f1274e4d6f08",
+      "sha256": "9b741c25f4eb2abfb031a58c2bcce7710429c393cd1dc69c4c60f1274e4d6f08",
+      "blob": "2247eb2b37fc2faa3c49aa7f3491fa87d97ce01b",
+      "match": true,
+      "remote_blob": "2247eb2b37fc2faa3c49aa7f3491fa87d97ce01b",
+      "remote_match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectJob.java",
+      "expected": "082f0be1e84d646bd45503e0af8d9df343e05c14d471da0c0eae587ace87fb5c",
+      "sha256": "082f0be1e84d646bd45503e0af8d9df343e05c14d471da0c0eae587ace87fb5c",
+      "blob": "61aba6626cdd92add51d8d21d7c98beff58535e1",
+      "match": true,
+      "remote_blob": "61aba6626cdd92add51d8d21d7c98beff58535e1",
+      "remote_match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectMaterial.java",
+      "expected": "642a2f3e7f03ee96ae55813373711427286c2b8bc5ad0afabf282a9141106a48",
+      "sha256": "642a2f3e7f03ee96ae55813373711427286c2b8bc5ad0afabf282a9141106a48",
+      "blob": "e908f0b9e4bc4fa71d8f0b2a7ce4b18dcffad8b3",
+      "match": true,
+      "remote_blob": "e908f0b9e4bc4fa71d8f0b2a7ce4b18dcffad8b3",
+      "remote_match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectPacket.java",
+      "expected": "76096cd3ee5b3c35a16b5ce1e1f0ceb35db12583ad973e0706852f97d986f6db",
+      "sha256": "76096cd3ee5b3c35a16b5ce1e1f0ceb35db12583ad973e0706852f97d986f6db",
+      "blob": "4987ee5b38263a4c5db906e39837402267769f46",
+      "match": true,
+      "remote_blob": "4987ee5b38263a4c5db906e39837402267769f46",
+      "remote_match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectScan.java",
+      "expected": "dab6051e8ead1043dd378906a40100876ab12be5504e41a68363f61cfdcb3dbb",
+      "sha256": "dab6051e8ead1043dd378906a40100876ab12be5504e41a68363f61cfdcb3dbb",
+      "blob": "6483c9fd40820f9a456eb17d3d7fd9f43fc9132a",
+      "match": true,
+      "remote_blob": "6483c9fd40820f9a456eb17d3d7fd9f43fc9132a",
+      "remote_match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectServer.java",
+      "expected": "4b06d471325b6d468e5e470c12ecfcbab9f4eac9c1853d45560669987e0357c8",
+      "sha256": "4b06d471325b6d468e5e470c12ecfcbab9f4eac9c1853d45560669987e0357c8",
+      "blob": "0597f380d713a49341d2e381a06e4fa947ad2ab7",
+      "match": true,
+      "remote_blob": "0597f380d713a49341d2e381a06e4fa947ad2ab7",
+      "remote_match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectSnapshot.java",
+      "expected": "0014ccefc18cf38606545c332a5c89ff7f7f80ec00280eadb0aba71067ecc18a",
+      "sha256": "0014ccefc18cf38606545c332a5c89ff7f7f80ec00280eadb0aba71067ecc18a",
+      "blob": "9efa7b38ad9aeeb9b78e758efd672a69ef8a47c8",
+      "match": true,
+      "remote_blob": "9efa7b38ad9aeeb9b78e758efd672a69ef8a47c8",
+      "remote_match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectStore.java",
+      "expected": "59ed1daf91055af0ebb1d754478aba8a1dfbf42f36cb44c3f65ab4deddba6249",
+      "sha256": "59ed1daf91055af0ebb1d754478aba8a1dfbf42f36cb44c3f65ab4deddba6249",
+      "blob": "6939f3e2331412499ee1c1e07b53b199bfbab31b",
+      "match": true,
+      "remote_blob": "6939f3e2331412499ee1c1e07b53b199bfbab31b",
+      "remote_match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectWatch.java",
+      "expected": "f5b30abd9ebcd712f5eee4f6ccac298962698e5f9d1e31d3d9e19ac677e74f8c",
+      "sha256": "f5b30abd9ebcd712f5eee4f6ccac298962698e5f9d1e31d3d9e19ac677e74f8c",
+      "blob": "77211c3847f77ac7458a894b63c68b159a362915",
+      "match": true,
+      "remote_blob": "77211c3847f77ac7458a894b63c68b159a362915",
+      "remote_match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectWorld.java",
+      "expected": "fa079bb71f7d016cd7243737e265f6686a1939c101eebe85cd8cb8da3d0126b2",
+      "sha256": "fa079bb71f7d016cd7243737e265f6686a1939c101eebe85cd8cb8da3d0126b2",
+      "blob": "9f3ea19efe397e48386abdeeeb0918ea8ce02852",
+      "match": true,
+      "remote_blob": "9f3ea19efe397e48386abdeeeb0918ea8ce02852",
+      "remote_match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundClient.java",
+      "expected": "6dce5387020c317f312a908cb3d143f418aee2535e0977b327f7219950989b70",
+      "sha256": "6dce5387020c317f312a908cb3d143f418aee2535e0977b327f7219950989b70",
+      "blob": "09076c53b70ce259e247a4968f379cdb967899f5",
+      "match": true,
+      "remote_blob": "09076c53b70ce259e247a4968f379cdb967899f5",
+      "remote_match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundClientHooks.java",
+      "expected": "5556aa81218689acc7f899b45f40bf3f0ff9219ebf83201d1ef594e324f91b03",
+      "sha256": "5556aa81218689acc7f899b45f40bf3f0ff9219ebf83201d1ef594e324f91b03",
+      "blob": "5621915179a3e0e3c9adac18f2827709cefdb459",
+      "match": true,
+      "remote_blob": "5621915179a3e0e3c9adac18f2827709cefdb459",
+      "remote_match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundDhCoverageAtlas.java",
+      "expected": "50915a961955a9e0617683a5324fdf22ee17933f566584ea2b7d57b28af0ba02",
+      "sha256": "50915a961955a9e0617683a5324fdf22ee17933f566584ea2b7d57b28af0ba02",
+      "blob": "14616ba24ea24b337da1d71cc41c9914f1b52da8",
+      "match": true,
+      "remote_blob": "14616ba24ea24b337da1d71cc41c9914f1b52da8",
+      "remote_match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundDhCoverageTexture.java",
+      "expected": "abf188fc5c85534e7fb3c92e6485baed20f48852323cf3b25edb364e958e54e7",
+      "sha256": "abf188fc5c85534e7fb3c92e6485baed20f48852323cf3b25edb364e958e54e7",
+      "blob": "158eaa8506ab3bd48745073a3a7c52e207b3df2f",
+      "match": true,
+      "remote_blob": "158eaa8506ab3bd48745073a3a7c52e207b3df2f",
+      "remote_match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundMesh.java",
+      "expected": "aedf7cccdd4fbd2b38af1f6630c9fe7cdf8eed0a8e276567b1a2c0c21af2c75c",
+      "sha256": "aedf7cccdd4fbd2b38af1f6630c9fe7cdf8eed0a8e276567b1a2c0c21af2c75c",
+      "blob": "a35a5aa44e5bc81d7ad4cf0749754ad616e13457",
+      "match": true,
+      "remote_blob": "a35a5aa44e5bc81d7ad4cf0749754ad616e13457",
+      "remote_match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundMeshShader.java",
+      "expected": "ce4ab7ec3b875a30f07d706d2addcae5919677dbed26df9e7836a0cba76795ba",
+      "sha256": "ce4ab7ec3b875a30f07d706d2addcae5919677dbed26df9e7836a0cba76795ba",
+      "blob": "3cd87d17b9e4ff2af5b718deca843881cf2d2060",
+      "match": true,
+      "remote_blob": "3cd87d17b9e4ff2af5b718deca843881cf2d2060",
+      "remote_match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectBufferPart.java",
+      "expected": "6e675175ce335f77d2d4b2388e05f1d280157032c692a5ea4b40a7ee7a879442",
+      "sha256": "6e675175ce335f77d2d4b2388e05f1d280157032c692a5ea4b40a7ee7a879442",
+      "blob": "1848345f68a2f7322072244826cccbf9c82d821d",
+      "match": true,
+      "remote_blob": "1848345f68a2f7322072244826cccbf9c82d821d",
+      "remote_match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectBuilt.java",
+      "expected": "cb0a42ecf3b5811bfce1cc7f5d11baf9926c199d3e9595c292415513a5f4ac43",
+      "sha256": "cb0a42ecf3b5811bfce1cc7f5d11baf9926c199d3e9595c292415513a5f4ac43",
+      "blob": "36627d857264c8ced231fa7c508c4fea6d0fe04f",
+      "match": true,
+      "remote_blob": "36627d857264c8ced231fa7c508c4fea6d0fe04f",
+      "remote_match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectClient.java",
+      "expected": "8d4a9e85b693ae1ee0a4e9d1f50b7c45f8e30dd00177ef72fab3b7796bbb3b67",
+      "sha256": "8d4a9e85b693ae1ee0a4e9d1f50b7c45f8e30dd00177ef72fab3b7796bbb3b67",
+      "blob": "0e5734b8d8844f30928fa18e1d316713d5796b38",
+      "match": true,
+      "remote_blob": "0e5734b8d8844f30928fa18e1d316713d5796b38",
+      "remote_match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectFaceKey.java",
+      "expected": "90d59a030d182921b8c354c23aedde22b15b0b20dfa40807205afa937a806320",
+      "sha256": "90d59a030d182921b8c354c23aedde22b15b0b20dfa40807205afa937a806320",
+      "blob": "6186beef5e23f79dca9aa7d8d32e54b1795430cb",
+      "match": true,
+      "remote_blob": "6186beef5e23f79dca9aa7d8d32e54b1795430cb",
+      "remote_match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectFaceSink.java",
+      "expected": "da5e38b3407d343fc243e0446922ddde5b29624e772d0cf8227a8ecc4b6a91a3",
+      "sha256": "da5e38b3407d343fc243e0446922ddde5b29624e772d0cf8227a8ecc4b6a91a3",
+      "blob": "e9cc91d1783a607588ae681bb168b5ad93a10c2a",
+      "match": true,
+      "remote_blob": "e9cc91d1783a607588ae681bb168b5ad93a10c2a",
+      "remote_match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectGeometry.java",
+      "expected": "bae661c03fb2effb3953082c0613c63f34007838c5dedf485af475ef64ecce55",
+      "sha256": "bae661c03fb2effb3953082c0613c63f34007838c5dedf485af475ef64ecce55",
+      "blob": "19934223d92297aaae17a045b55e91a97c0e9777",
+      "match": true,
+      "remote_blob": "19934223d92297aaae17a045b55e91a97c0e9777",
+      "remote_match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectGpuPart.java",
+      "expected": "409c57d64fbf3e1d5a358bdc42f7b5ec043f257d9519bfe8f8df902370c5f9b2",
+      "sha256": "409c57d64fbf3e1d5a358bdc42f7b5ec043f257d9519bfe8f8df902370c5f9b2",
+      "blob": "2b31787083d714717dd6320485c783fe59e835fd",
+      "match": true,
+      "remote_blob": "2b31787083d714717dd6320485c783fe59e835fd",
+      "remote_match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectJob.java",
+      "expected": "a76a7a0a494f0823387f06fe1bee88d820f343a4c4fc8529e245467dd703e7ef",
+      "sha256": "a76a7a0a494f0823387f06fe1bee88d820f343a4c4fc8529e245467dd703e7ef",
+      "blob": "da2dc6e18742e4dbc57443750eb3218cb90ee5a2",
+      "match": true,
+      "remote_blob": "da2dc6e18742e4dbc57443750eb3218cb90ee5a2",
+      "remote_match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectLive.java",
+      "expected": "303144120510742690dd529c522db3bb938324c9cfbe239449dabba29b177780",
+      "sha256": "303144120510742690dd529c522db3bb938324c9cfbe239449dabba29b177780",
+      "blob": "cd2fecdde029d6e675052469164afbeb7f629cec",
+      "match": true,
+      "remote_blob": "cd2fecdde029d6e675052469164afbeb7f629cec",
+      "remote_match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectMeshBuild.java",
+      "expected": "34d8af28d9dac8bcfb901dda9ffbfb65a12c51e124b487aaf07c7588f6c74196",
+      "sha256": "34d8af28d9dac8bcfb901dda9ffbfb65a12c51e124b487aaf07c7588f6c74196",
+      "blob": "9173475f74d4461228902f4fa895a32d4a5e0278",
+      "match": true,
+      "remote_blob": "9173475f74d4461228902f4fa895a32d4a5e0278",
+      "remote_match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectUpload.java",
+      "expected": "d50abaa6a33e369cb067dc40c4154a97beec2493265eac871ca7eae72d2402dd",
+      "sha256": "d50abaa6a33e369cb067dc40c4154a97beec2493265eac871ca7eae72d2402dd",
+      "blob": "7a669c0523add5dcb80421f43ae35a23af14b01f",
+      "match": true,
+      "remote_blob": "7a669c0523add5dcb80421f43ae35a23af14b01f",
+      "remote_match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundUploadPacer.java",
+      "expected": "d16106d0bba8e27eda70052577ace957ab69d7710035ec4d6511951e9ea3651f",
+      "sha256": "d16106d0bba8e27eda70052577ace957ab69d7710035ec4d6511951e9ea3651f",
+      "blob": "963ab8721640970823d36c0dbf331ed72e9ca1d0",
+      "match": true,
+      "remote_blob": "963ab8721640970823d36c0dbf331ed72e9ca1d0",
+      "remote_match": true
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/core/far_mesh.fsh",
+      "expected": "641d4a52a9d9616ccd38217c4fa2f5be982b1969c833f327784ec32cb6b75f04",
+      "sha256": "641d4a52a9d9616ccd38217c4fa2f5be982b1969c833f327784ec32cb6b75f04",
+      "blob": "2afb4486687bfeb597838bc135e838dd41afafbb",
+      "match": true,
+      "remote_blob": "2afb4486687bfeb597838bc135e838dd41afafbb",
+      "remote_match": true
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/core/far_mesh.json",
+      "expected": "f1958bd6645ef67221a02d9fe62dd1ad52c77b0097a7dbc755e9d63c64933789",
+      "sha256": "f1958bd6645ef67221a02d9fe62dd1ad52c77b0097a7dbc755e9d63c64933789",
+      "blob": "5a3a0d14a1100eba18de0ecd907c39a1b206464d",
+      "match": true,
+      "remote_blob": "5a3a0d14a1100eba18de0ecd907c39a1b206464d",
+      "remote_match": true
+    }
+  ],
+  "baseline_shaders": [
+    {
+      "name": "far_mesh.vsh",
+      "blob": "57cd6e7445fc0c8d31fdfdf5c148352ede676c96",
+      "sha256": "d266724c7229281a78eee37bd3964f4cbdc3855819084adb1053619ee24ad04f",
+      "remote_blob": "57cd6e7445fc0c8d31fdfdf5c148352ede676c96",
+      "remote_match": true
+    },
+    {
+      "name": "far_mesh.fsh",
+      "blob": "0c9d6c8163bcd8b1604ae5b340e4cdbd0eea7c82",
+      "sha256": "1ad15e48e1e8dc93f02a5b0c6f5a370e16e69cda768d0407f357a422cec26718",
+      "remote_blob": "0c9d6c8163bcd8b1604ae5b340e4cdbd0eea7c82",
+      "remote_match": true
+    },
+    {
+      "name": "far_mesh.json",
+      "blob": "8c62862e347eab4d7e82eb773376dc4fd17c83a8",
+      "sha256": "23c3250ccbac74465031ec74308c20d1cfde50ce6359ed62102101729649e12d",
+      "remote_blob": "8c62862e347eab4d7e82eb773376dc4fd17c83a8",
+      "remote_match": true
+    }
+  ],
+  "baseline_all_match": true,
+  "reviewHead": "88f872529530cf45644f88bf0ff587d26a7912a1",
+  "reviewTree": "8d2413dff93447003e39f03941b7fc5be4526afa",
+  "sourceParent": [
+    "c57c2044605964261ce9250d631cb0f65562fa44"
+  ],
+  "pr": {
+    "number": 29,
+    "head": "88f872529530cf45644f88bf0ff587d26a7912a1",
+    "headRef": "fix/farmesh-objects-20261210",
+    "base": "c57c2044605964261ce9250d631cb0f65562fa44",
+    "baseRef": "integrate-20261014",
+    "mergeable": true,
+    "mergeable_state": "clean"
+  },
+  "serverTrialMerge": {
+    "sha": "38ca1222c78f70d3fc93794878b0e9c2ae5ea7fd",
+    "tree": "8d2413dff93447003e39f03941b7fc5be4526afa",
+    "parents": [
+      "c57c2044605964261ce9250d631cb0f65562fa44",
+      "88f872529530cf45644f88bf0ff587d26a7912a1"
+    ]
+  },
+  "docsOnlyCommit": [
+    {
+      "filename": "docs/ai/tasks/2026-12-10-farmesh-observed-objects.md",
+      "status": "modified"
+    }
+  ],
+  "localMergeTree": {
+    "exit": 1,
+    "output": "merge-tree: c57c2044605964261ce9250d631cb0f65562fa44 - not something we can merge\n"
+  }
+}
+

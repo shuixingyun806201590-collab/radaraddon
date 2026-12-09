@@ -15,7 +15,7 @@
 4. 新 VBO 完整上传后，和对应 16×16 覆盖掩码一并发布。B 通道只让旧地形/水让位；新对象仍服从实际 vanilla G / DH R 覆盖。DH 数据库命中不是绘制证明。
 5. 对象从自身 RGB 取色，绕开草地/海床 atlas；使用同一大气/光照/曲率/合成流程。专服不加载客户端草叶色表，零色需有效 biome override 或稳定默认色。
 6. CPU/GPU 缓存淘汰后，靠近时从已缓存快照重建；CPU 数据丢弃后用软订阅重放。不依赖服务端同修订再次自然发送。移动锚点只随 token 更新，不能每次心跳重置，否则慢速累计移动永不重订阅。
-7. 新旧连接 identity、Level epoch、subscription token、chunk revision 分别验证。服务端节流应合并最新 token，不能直接丢掉更新。磁盘写入/trim 在真正替换或删除时复核目录 owner。
+7. 新旧连接 identity、Level epoch、subscription token、chunk revision 分别验证。服务端节流应合并最新 token，不能直接丢掉更新。磁盘写入/trim 在真正替换或删除时复核目录 owner。磁盘恢复保持原 revision；写失败后该 owner 的旧盘读取变为 miss，保留完成通知以清 loading，防旧高 revision 复活旧几何。
 8. 所有限额按全服或整个客户端计算，不按每世界复制一份 tick 时间；完整复制不可跨 tick 拼接。deadline 只能在步骤间检查，不能承诺硬消除 JVM/GL/GC 停顿。
 
 ## 无效方案

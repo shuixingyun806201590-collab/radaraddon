@@ -45,7 +45,7 @@ meshObjectsRadius = 2048
 | 材质/完整列/缓存/编码 | [采集报告](capture.md)、[原始输出](capture-checks.txt) | 官方 MC primitives；Forge/VS 集成仅编译边界，无 live Forge 世界 |
 | 服务端接口/范围/订阅 | [服务端报告](server.md)、[原始输出](server-checks.txt) | 真实 MC API/Netty；没有真实多人传输或 TPS 测量 |
 | 客户端几何/上传/驻留 | [客户端报告](client.md) | 官方 client API/真实 BufferBuilder 与生命周期边界台架，非整合包画面 |
-| 独立复核 | [基线原因](independent-baseline.md)、[最终审查](independent-review.md) | 真实 GLSL 软件 GL 像素、实际生产采集/几何与源码生命周期复核 |
+| 独立复核 | [基线原因](independent-baseline.md)、[预审记录](independent-review.md)、[正式远端审查](remote-review.md) | 真实 GLSL 软件 GL 像素、实际生产采集/几何与源码生命周期复核 |
 | 完整打包 | [构建输出](full-build.txt) | `GradleWrapperMain` 缺失，Gradle tasks 未启动，未 reobf/seal/部署 |
 
 原始普通地层/洞穴/房屋/树林组合组成完整 4×4 chunk 分组后，分别为 9114 和 22536 顶点；未碰到本轮几何上限。性能数字只解释台架成本，不代替实际地图/光影/多人服验证。
@@ -54,7 +54,7 @@ meshObjectsRadius = 2048
 
 ## 集成与实机剩余项
 
-发布以远端完整 tree 为 base，仅提交明确差异，绝不推本地稀疏树/假祖先。最终提交与合线状态写回任务卡。
+发布以远端完整 tree 为 base，仅提交明确差异，未推本地稀疏树/假祖先。PR [#29](https://github.com/shuixingyun806201590-collab/radaraddon/pull/29) 已合入 `integrate-20261014`；源码提交 `6f24df48d82d7afe78dec3e7ff755cca7901abca`，审查的交付head为 `88f872529530cf45644f88bf0ff587d26a7912a1`，合线提交 `48e09bacb6380aeb4fc4151a697fadb051e365d7`。合线tree `8d2413dff93447003e39f03941b7fc5be4526afa` 与被审tree一致。正式审查确认41/41生产blob相符，后续仅追加本批审查/交付文档。
 
 当前无 Windows 整合包目录和完整构建链。尚需在真实整合包核验：首次采集村庄/森林后离开、RD32 外环补绘、拆建/树木烧毁、F3+T、DH 开关和 BSL、20km 飞行后返航、多人与专服。这里“待实机验收”不意味着源码合线未做；也不意味着游戏中的 jar 已自动替换。
 

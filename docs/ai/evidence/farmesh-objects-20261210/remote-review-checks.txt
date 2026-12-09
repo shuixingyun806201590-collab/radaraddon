@@ -1,0 +1,125 @@
+Formal independent rerun after remote source identity verification.
+Candidate production: 6f24df48d82d7afe78dec3e7ff755cca7901abca
+Review head: 88f872529530cf45644f88bf0ff587d26a7912a1
+Date: 2026-12-10 (Asia/Shanghai); JVM raw log clock left unmodified.
+
+## client production geometry + lifecycle (fresh classes)
+ObjectGeometryReview PASS 80 scene/geometry/vertex/ownership assertions; no game or GPU claim
+ObjectClientReview PASS 79 lifecycle/subscription/residency/fault-injection assertions; Minecraft/GL boundaries are fixtures
+
+## official MC common capture + codec + actual disk + store (fresh classes)
+[0.001s][warning][perf,memops] Cannot use file /tmp/hsperfdata_agent/5 because it is locked by another process (errno = 11)
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+BUILD scenario=terrain_1.2pct_ores_cave_house_tree height=384 spans=1922 payload=15654 coldMs=14.733 medianMs=1.212 p95Ms=1.669
+COPY scenario=typical_24sections medianMs=0.014 p95Ms=0.039 maxMs=0.305 allocatedBytes=26776
+BUILD scenario=terrain_5.5pct_ores_cave_house_tree height=384 spans=3467 payload=28014 coldMs=1.789 medianMs=1.351 p95Ms=2.244
+COPY scenario=complex_24sections medianMs=0.068 p95Ms=0.142 maxMs=0.700 allocatedBytes=26776
+COPY scenario=maximum_4096height_globalpalette medianMs=0.125 p95Ms=0.347 maxMs=6.041 allocatedBytes=2161688
+[02:36:13] [radaraddon-object-disk/INFO]: [STDOUT]: EXPECTED_IO_FAILURE Observed object disk cache disabled after write failure: FileSystemException: /workspace/scratch/9486b68cb995/far-objects-formal-review/capture/disk/revisions/failure/o.17770958526480860161.tmp -> /workspace/scratch/9486b68cb995/far-objects-formal-review/capture/disk/revisions/failure/o.999.-5.bin: Is a directory
+[02:36:13] [main/INFO]: [STDOUT]: OBSERVED_CAPTURE_CHECKS_PASS assertions=195
+Scope: official MC primitives + production observed common code; source/target17 on host JDK. No live world, Forge seal/reobf, or game rendering assertion.
+
+## official MC server API + watch + scan + actual ByteBuf
+[0.002s][warning][perf,memops] Cannot use file /tmp/hsperfdata_agent/5 because it is locked by another process (errno = 11)
+Note: /workspace/scratch/9486b68cb995/radaraddon-far-objects/src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectCapture.java uses or overrides a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+[02:36:10] [main/WARN]: [DhGround] the other side sends far ground object demand in layout 11, this side reads 12: radaraddon differs between server and client; far ground skipped (both need the same radaraddon jar)
+OBJECT_SERVER_CHECKS PASS assertions=1329639 cases=spiral/range/queue/revisions/renew/teleport/bounds/channel/packets
+Production server API compile: real MC. Forge wrappers/transport are compile fixtures; no live-world or TPS claim.
+
+## actual old shader counterexample (verified blob-identical to remote base)
+BASELINE c002e5b far_mesh.vsh sha256=d266724c7229281a78eee37bd3964f4cbdc3855819084adb1053619ee24ad04f
+BASELINE c002e5b far_mesh.fsh sha256=1ad15e48e1e8dc93f02a5b0c6f5a370e16e69cda768d0407f357a422cec26718
+BASELINE c002e5b far_mesh.json sha256=23c3250ccbac74465031ec74308c20d1cfde50ce6359ed62102101729649e12d
+EGL 1 5
+OpenGL vendor: Mesa
+OpenGL renderer: llvmpipe (LLVM 19.1.7, 256 bits)
+OpenGL version: 4.5 (Core Profile) Mesa 25.0.7-2+deb13u1
+far_mesh.vsh: PASS sha256=d266724c7229281a78eee37bd3964f4cbdc3855819084adb1053619ee24ad04f
+far_mesh.fsh: PASS sha256=1ad15e48e1e8dc93f02a5b0c6f5a370e16e69cda768d0407f357a422cec26718
+far_mesh vertex/fragment link: PASS
+EXPECTED OLD-BEHAVIOR FAILURE: observed roof uses actual red RGB: FAIL pixel=(47, 140, 47, 255)
+BASELINE_COUNTEREXAMPLE PASS: unmodified old shader fails red roof preservation; current strict shader probes pass separately.
+
+## actual current shader pixels
+EGL 1 5
+OpenGL vendor: Mesa
+OpenGL renderer: llvmpipe (LLVM 19.1.7, 256 bits)
+OpenGL version: 4.5 (Core Profile) Mesa 25.0.7-2+deb13u1
+far_mesh.vsh: PASS sha256=d266724c7229281a78eee37bd3964f4cbdc3855819084adb1053619ee24ad04f
+far_mesh.fsh: PASS sha256=641d4a52a9d9616ccd38217c4fa2f5be982b1969c833f327784ec32cb6b75f04
+far_mesh vertex/fragment link: PASS
+PIXEL PASS baseline terrain still uses green atlas: (47, 140, 47, 255)
+PIXEL PASS observed roof uses actual red RGB: (218, 36, 12, 255)
+PIXEL PASS object ownership clips old ground: (0, 0, 0, 0)
+PIXEL PASS object ownership clips old water: (0, 0, 0, 0)
+PIXEL PASS observed roof bypasses own ownership: (218, 36, 12, 255)
+PIXEL PASS observed water bypasses own ownership: (213, 36, 12, 255)
+PIXEL PASS ground pass keeps observed solid: (218, 36, 12, 255)
+PIXEL PASS ground pass rejects observed water: (0, 0, 0, 0)
+PIXEL PASS water pass rejects observed solid: (0, 0, 0, 0)
+PIXEL PASS water pass keeps observed water: (213, 36, 12, 255)
+PIXEL PASS vanilla ownership still clips objects: (0, 0, 0, 0)
+PIXEL PASS visible DH ownership still clips objects: (0, 0, 0, 0)
+PIXEL PASS unavailable DH draw does not hide objects: (218, 36, 12, 255)
+PIXEL PASS neighboring unknown chunk remains visible: (47, 140, 47, 255)
+PIXEL PASS negative neighboring unknown chunk remains visible: (47, 140, 47, 255)
+PIXEL PASS vertical wall keeps actual material hue: (165, 28, 9, 255)
+PIXEL PASS terrain seabed depth cannot darken a real wall: (165, 28, 9, 255)
+PIXEL PASS artistic haze does not blur objects into terrain atlas: (167, 176, 195, 255)
+PIXEL PASS ordinary observed wall follows night lighting: (5, 1, 0, 255)
+PIXEL PASS observed lava retains emission at night: (255, 76, 5, 255)
+FarMesh actual shader pixel probes: 20 passed
+Scope: one-pixel controlled software-GL fixtures; not a game screenshot, full scene, or performance result.
+Scope: real software-driver compilation/link and the named pixel probes; no game, GPU pacing, or visual acceptance claim.
+
+## independent actual material fixture (fresh classes)
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+[02:37:38] [main/INFO]: [STDOUT]: PASS one-block structure sampling
+[02:37:38] [main/INFO]: [STDOUT]: PASS separate one-block roof span
+[02:37:38] [main/INFO]: [STDOUT]: PASS hollow house air survives capture
+[02:37:38] [main/INFO]: [STDOUT]: PASS wooden building logs survive
+[02:37:38] [main/INFO]: [STDOUT]: PASS odd-coordinate one-block trunk survives
+[02:37:38] [main/INFO]: [STDOUT]: PASS canopy remains a distinct solid layer
+[02:37:38] [main/INFO]: [STDOUT]: PASS green leaves use captured biome tint
+[02:37:38] [main/INFO]: [STDOUT]: PASS trunk and canopy material differ
+[02:37:38] [main/INFO]: [STDOUT]: PASS air under leaf overhang survives
+[02:37:38] [main/INFO]: [STDOUT]: PASS cherry canopy retains leaf semantics
+[02:37:38] [main/INFO]: [STDOUT]: PASS pink canopy is not biome-green
+[02:37:38] [main/INFO]: [STDOUT]: PASS water receives captured biome water tint
+[02:37:38] [main/INFO]: [STDOUT]: PASS lava is not water
+[02:37:38] [main/INFO]: [STDOUT]: PASS waterlogged stairs stay building material
+[02:37:38] [main/INFO]: [STDOUT]: PASS visible MapColor.NONE glass remains visible
+[02:37:38] [main/INFO]: [STDOUT]: PASS real ground retains captured grass tint
+[02:37:38] [main/INFO]: [STDOUT]: PASS material-only edit changes complete snapshot
+[02:37:38] [main/INFO]: [STDOUT]: PASS revision alone is not a material change
+[02:37:38] [main/INFO]: [STDOUT]: PASS red roof becomes blue at same height
+[02:37:38] [main/INFO]: [STDOUT]: PASS complete empty observation is a valid replacement
+[02:37:38] [main/INFO]: [STDOUT]: PASS enclosed mixed strata fit bounded fallback
+[02:37:38] [main/INFO]: [STDOUT]: PASS only enclosed interior material is coalesced
+[02:37:38] [main/INFO]: [STDOUT]: PASS unknown-neighbor chunk boundary keeps exact colour
+[02:37:38] [main/INFO]: [STDOUT]: PASS exposed top keeps exact colour during fallback
+[02:37:38] [main/INFO]: [STDOUT]: PASS interior cavity air survives fallback
+[02:37:38] [main/INFO]: [STDOUT]: PASS cavity floor retains its real material
+[02:37:38] [main/INFO]: [STDOUT]: PASS cavity wall retains its real material
+[02:37:38] [main/INFO]: [STDOUT]: PASS whole-chunk run overflow rejected
+[02:37:38] [main/INFO]: [STDOUT]: PASS per-column run overflow rejected
+[02:37:38] [main/INFO]: [STDOUT]: OBSERVED_MATERIAL_REVIEW_PASS assertions=29 spans=641
+[02:37:38] [main/INFO]: [STDOUT]: Actual production material/build + official Minecraft 1.20.1 palettes/states. Live chunk copy, Forge, networking and game visuals are outside this fixture.
+Scope: source/target 17 production compile on host JDK; official MC primitives. No --release17, Forge boot or live render claim.
+
+## official client API + actual BufferBuilder rerun
+Official mapped Minecraft 1.20.1 client API compilation: PASS; Forge/unrelated modules are boundaries
+ObjectGeometryReview PASS 80 scene/geometry/vertex/ownership assertions; no game or GPU claim
+
+## local merge-tree command (unavailable full git object database)
+merge-tree: c57c2044605964261ce9250d631cb0f65562fa44 - not something we can merge
+
+
+## exact full capture fixture into sixteen-chunk geometry rerun
+GROUP PASS ores=0.012 chunks=16 height=384 spansPerChunk=1922 totalSpans=30752 rawFaces=15544/262144 quads=1519 vertices=9114/262140 parts=1 bytes=291648 geometryColdMs=29.691 vertexBuildMs=31.523
+GROUP PASS ores=0.055 chunks=16 height=384 spansPerChunk=3467 totalSpans=55472 rawFaces=17216/262144 quads=3756 vertices=22536/262140 parts=1 bytes=721152 geometryColdMs=7.651 vertexBuildMs=18.453
+[02:38:00] [main/INFO]: [STDOUT]: OBJECT_TERRAIN_BUDGET_PASS: exact capture fixture -> sixteen positioned immutable chunks -> production geometry and vertex writer.
+[02:38:00] [main/INFO]: [STDOUT]: Scope: official MC capture primitives; BufferBuilder boundary captures real writer output. CPU times are one cold fixture execution, not game/GPU performance acceptance.

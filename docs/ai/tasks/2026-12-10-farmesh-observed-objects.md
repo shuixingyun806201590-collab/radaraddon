@@ -24,7 +24,7 @@
 
 ## 5 交付与证据
 
-源码候选已推送：`6f24df48d82d7afe78dec3e7ff755cca7901abca`，分支 `fix/farmesh-objects-20261210`，PR [#29](https://github.com/shuixingyun806201590-collab/radaraddon/pull/29)。其 parent 为卡头基线 c57c2044，完整 tree 为 `485c13bc05499ab87598e0202099eafef134a33d`。随后只补本卡的交付记录；生产代码仍以该候选 SHA 为审查对象。本地 snapshot commit 仅用于差异比较，不作为发布祖先。
+源码候选已推送：`6f24df48d82d7afe78dec3e7ff755cca7901abca`，分支 `fix/farmesh-objects-20261210`，PR [#29](https://github.com/shuixingyun806201590-collab/radaraddon/pull/29)。其 parent 为卡头基线 c57c2044，完整 tree 为 `485c13bc05499ab87598e0202099eafef134a33d`。文档交付提交 `88f872529530cf45644f88bf0ff587d26a7912a1` 已完成正式审查；PR29 已合入 `integrate-20261014`，合线提交 `48e09bacb6380aeb4fc4151a697fadb051e365d7`，合线 tree 与被审 tree 一致。生产代码仍以该候选 SHA 为审查对象。本地 snapshot commit 仅用于差异比较，不作为发布祖先。
 
 [汇总报告](../evidence/farmesh-objects-20261210/README.md)包含默认设置、预算、旧地图首次采集、验证边界与全部证据链接。专项工具位于 `tools/ai/farmesh_objects_capture/`、`farmesh_objects_server/`、`farmesh_objects_review/`。
 
@@ -34,7 +34,7 @@
 | 2 完整性/预算/磁盘 | 完成模块验证：同 tick 深复制、旧任务拒绝、CRC、revision 稳定、写失败禁读旧盘；正常与最大高度复制成本分别记录 |
 | 3 几何/shader | 80 几何/顶点/atlas 检查通过；官方 client 真 BufferBuilder 执行同组通过；20 项真实软件 GL 像素通过。完整4×4场景9114/22536顶点，低于上限 |
 | 4 订阅/恢复 | 79 客户端状态检查及服务端真实字节包/扫描/队列场景通过；RD32 驻留、热 sent 元数据、软 token/资源 reload/覆盖收缩恢复已修。真实多人/高楼section交接未测 |
-| 5 编译/审查分层 | 官方 server/client API 模块编译通过，Forge/网络/VS仍有明确边界替身；独立预审完成，待远端交付后正式复核 |
+| 5 编译/审查分层 | 官方 server/client API 模块编译通过，Forge/网络/VS仍有明确边界替身；独立正式审查通过源码合线，PR29已合；整包/实机仍未验 |
 
 旧版未改动 shader 的实际离屏反例：同一个红屋顶输入输出 `(47,140,47,255)`，红色材质断言失败；新版严格像素测试通过。见 [反例输出](../evidence/farmesh-objects-20261210/baseline-counterexample.txt)。没有放宽现版断言。
 
@@ -48,4 +48,6 @@
 
 ## 8 审查结论
 
-[独立预审](../evidence/farmesh-objects-20261210/independent-review.md)记录实施中发现并修复的真实问题。正式结论在远端分支提交/关键 blob 核对后补充；本段不把本地预审冒充交付通过。
+**通过源码合线。** [正式远端审查](../evidence/farmesh-objects-20261210/remote-review.md)核对41/41生产blob、源码manifest、真实parent及GitHub试合并tree，并亲自复跑最终专项和旧版失败反例。任务卡交付doc提交未改变生产代码；PR29已经以审查的head合入。
+
+[独立预审](../evidence/farmesh-objects-20261210/independent-review.md)保留实施期排障原始记录。此结论仅是源码合线，不把缺失的完整Forge/seal/整合包实机验收改成通过。
