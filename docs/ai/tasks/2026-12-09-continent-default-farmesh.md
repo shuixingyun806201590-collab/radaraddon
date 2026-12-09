@@ -1,6 +1,6 @@
 # CONTINENT-FM 默认大陆与远景地形一致性
 
-- 状态：§1～8 的默认/FarMesh 工作已合线；§9 的保留原群岛和城市岩浆池修复已完成代码与模块复验，进入发布合线。本会话未完成整包构建、封存与游戏部署；过渡冷远景仍有额外计算成本。
+- 状态：§1～8 的默认/FarMesh 工作已合线；§9 的保留原群岛和城市岩浆池修复已通过 PR #28 合入 integrate-20261014，代码提交7ff7aae3、合线32225ee7。本会话未完成整包构建、封存与游戏部署；过渡冷远景仍有额外计算成本。
 - 来源：用户 2026-12-09 明确要求“把这个功能默认开启”“相关功能适配好，比如远景网格”。本次直接授权 GPT 实施，取代 TERR-2 历史卡的默认关闭要求；不改历史卡的验收结论。
 - 执行 / 构建负责人：GPT 当前会话；默认选择与生命周期、FarMesh 两个隔离文件范围并行实现。独立审查：另一个只读审查代理，非实现者。
 - 基线：`fix/airborne-near-contact-display-20261209@f2c5e683aeba49a0005c8bf4c8e6d51cd4535ea8`。
@@ -139,3 +139,11 @@
 截图的旧池塘新增主世界OP入口：先 `/campaign cities status`，在12格内瞄准岩浆池或荷叶，再 `/campaign cities pond <城市编号>`。该命令只转一处符合范围限制的连通池，不自动重建城市或烧毁的树。
 
 发布基线的40个已有修改路径已逐一与真实远端核对：34个原blob一致，另外6个仅有稀疏导入时的末尾空行差异，无语义旧版本覆盖。发布使用远端完整tree叠加显式增删改，父提交取真实远端SHA；本地稀疏快照的tree和历史不用于推送。见 [发布基线核对](../evidence/continent-islands-20261209/publication-base-check.txt)。
+
+### 9.3 已完成 GitHub 合线
+
+[PR #28](https://github.com/shuixingyun806201590-collab/radaraddon/pull/28) 已按用户“那就你来合线吧”的授权合入 `integrate-20261014`。代码提交 [7ff7aae351e56dfdcc5c92509592e69fe82d4ba8](https://github.com/shuixingyun806201590-collab/radaraddon/commit/7ff7aae351e56dfdcc5c92509592e69fe82d4ba8)，合线提交 [32225ee75ad64dbf606ec26393dbdb057923010d](https://github.com/shuixingyun806201590-collab/radaraddon/commit/32225ee75ad64dbf606ec26393dbdb057923010d)。
+
+发布前后确认：191个显式增删改路径（GitHub检测七组重命名后为184个变更文件），没有额外或遗漏路径；六份关键远端源码/资源blob与发布快照完全一致。合线tree `4f7ad5889f8b0cb903413dc8403db64de37bb957` 与已验证的代码提交tree相同，父提交为原集成 `0d2afa2a` 和新代码 `7ff7aae3`。未强推、未覆盖其它分支；截图26a的两处既有兼容修复保留。
+
+本次GitHub合线完成；本地完整构建、sealCores、双端同版替换与实机验证仍需既定Windows构建环境。没有修改真实存档。若原群岛资源仍在，更新会恢复区外新生成地形对该底图的使用；若原资源本身被删改，还需从旧整合包/旧存档恢复。已生成区块不会自动回滚。
