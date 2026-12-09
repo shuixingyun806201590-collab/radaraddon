@@ -280,7 +280,6 @@ public final class BombDropSafe {
                 flushHangSync(entity);
             }
             ACTIVE.put(entity.getId(), level.dimension());
-            RackVsLaunch.logEntityOrient("bombDrop", entity, rackPos, hang);
         }
     }
 

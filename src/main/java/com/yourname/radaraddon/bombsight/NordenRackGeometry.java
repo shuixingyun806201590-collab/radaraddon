@@ -88,7 +88,7 @@ public final class NordenRackGeometry {
         Block b = level.getBlockState(rack).getBlock();
         if (b instanceof HeavyBombRackBlock hb) {
             return RackVsLaunch.resolve(level, rack.getX(), rack.getY(), rack.getZ(), hb.type.rackMid, 9.0 / 16.0 - hb.type.rackHeight,
-                    RackVsLaunch.pitchBiasAt(level, rack.getX(), rack.getY(), rack.getZ()), false);
+                    RackVsLaunch.pitchBiasAt(level, rack.getX(), rack.getY(), rack.getZ()));
         }
         return RackVsLaunch.resolveBombDropQuiet(level, rack.getX(), rack.getY(), rack.getZ());
     }
