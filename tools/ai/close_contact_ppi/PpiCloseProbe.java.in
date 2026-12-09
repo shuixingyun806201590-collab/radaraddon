@@ -1,0 +1,129 @@
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.core.BlockPos;
+import net.minecraft.client.Minecraft;
+import com.yourname.radaraddon.block.entity.*;
+import com.yourname.radaraddon.client.display.*;
+import com.yourname.radaraddon.network.AirborneScanWire;
+import java.util.Arrays;
+import java.util.List;
+
+public final class PpiCloseProbe {
+    private static final int size = 256;
+    /*HIT_RADIUS*/
+    private static int guideCases, guideErrors;
+    private static int cases, visibilityErrors, positionErrors, pickErrors, stationPickErrors;
+    private static Object airborneSpan(SensorFeedCache.AirborneFeed feed, long id) { return null; }
+
+    private static int[] plot(SensorFeedCache.AirborneFeed f, long now) {
+        float ownHdg = AirbornePpiGeom.ownHeadingDeg(null, f.pos);
+        int[] ori = AirbornePpiGeom.ppiOrigin(size, f);
+        int cx = ori[0], cy = ori[1], R = ori[2], ox = cx, oy = cy, fanR = R;
+        double scale = R / AirbornePpiGeom.rangeMeters(f);
+        float fovHalf = AirbornePpiGeom.scanAzHalf(f);
+        float nose = AirbornePpiGeom.worldToDisplayAngle(AirbornePpiGeom.scanAzCenter(f, ownHdg), ownHdg);
+        int[] xy = new int[2];
+        if (f.aesa) { /*FAN_PROJECTION*/ }
+        /*DISK_PROJECTION*/
+    }
+
+    /*WALL_PICK*/
+
+    private static float[] arcs(SensorFeedCache.AirborneFeed f, float nose, float fovHalf) {
+        float beamHalf = f.mode == AirborneRadarBlockEntity.AirborneMode.STT ? 8f
+                : f.mode == AirborneRadarBlockEntity.AirborneMode.SCR ? 25f : fovHalf;
+        /*SCOPE_ARCS*/
+        return new float[] {ring0,ring1};
+    }
+
+    private static boolean sweepInside(float sweep, float nose, float fovHalf) {
+        return /*SWEEP_GATE*/;
+    }
+
+    private static void guides(SensorFeedCache.AirborneFeed f) {
+        for (var mode : List.of(AirborneRadarBlockEntity.AirborneMode.TWS,
+                AirborneRadarBlockEntity.AirborneMode.SCR, AirborneRadarBlockEntity.AirborneMode.STT)) {
+            f.mode=mode;
+            for(int center : new int[]{0,1,90,270,359}) for(int half : new int[]{5,30,60,120}) {
+                int expectedHalf = Math.min(half, mode == AirborneRadarBlockEntity.AirborneMode.STT ? 8 :
+                        mode == AirborneRadarBlockEntity.AirborneMode.SCR ? 25 : half);
+                float[] edges = arcs(f,center,half);
+                guideCases++;
+                if (edges[0]!=center-expectedHalf || edges[1]!=center+expectedHalf) guideErrors++;
+                for(int off : new int[]{-179,-half-2,-half,-4,0,4,half,half+2,179}) {
+                    guideCases++;
+                    if (sweepInside(Math.floorMod(center+off,360),center,half)!=(Math.abs(off)<=half+1)) guideErrors++;
+                }
+            }
+        }
+    }
+
+    private static long stationPick(SensorFeedCache.AirborneFeed feed, int mx, int my) {
+        float ownHdg = AirbornePpiGeom.ownHeadingDeg(null, feed.pos);
+        int[] origin = AirbornePpiGeom.ppiOrigin(size, feed);
+        int cx = origin[0], cy = origin[1], R = origin[2];
+        double s = R/AirbornePpiGeom.rangeMeters(feed);
+        int[] xy = new int[2];
+        int ppiX=0, plotY=0, plotSize=size;
+        double bestDist = Double.MAX_VALUE;
+        long bestId = 0, now=System.currentTimeMillis();
+        AirborneRadarTarget hit=null;
+        var targets = feed.targets;
+        var plots = feed.targets;
+        Vec3 radarPos = feed.radarPos;
+        /*STATION_PICK*/
+        return hit != null ? hit.shipId() : bestId;
+    }
+
+    private static void sample(SensorFeedCache.AirborneFeed f, long now, double range, int angle,
+                               int velocity, boolean vertical, boolean expectVisible) {
+        double heading = Math.toRadians(f.scan.volAzWorld + angle);
+        double dx = vertical ? 0 : range*Math.cos(heading);
+        double dz = vertical ? 0 : range*Math.sin(heading);
+        f.radarPos = new Vec3(812.5, 260.5, -915.0);
+        Vec3 point = f.radarPos.add(new Vec3(dx, vertical ? 18 : 0, dz));
+        f.targets = List.of(new AirborneRadarTarget(11, point, new Vec3(velocity, 0, 0), range, false, false));
+        f.observationUpdatedAtMs = now-350;
+        int[] result = plot(f, now);
+        int[] origin = AirbornePpiGeom.ppiOrigin(size, f);
+        int[] expected = new int[2];
+        AirbornePpiGeom.toPixels(dx, dz, AirbornePpiGeom.ownHeadingDeg(null, f.pos),
+                origin[2]/AirbornePpiGeom.rangeMeters(f), origin[0], origin[1], expected);
+        if ((result != null) != expectVisible) visibilityErrors++;
+        if (expectVisible && result!=null && !Arrays.equals(result,expected)) positionErrors++;
+        Long picked = findAirborneTarget(f, expected[0]/(float)size, expected[1]/(float)size, size);
+        if ((picked != null && picked == 11L) != expectVisible) pickErrors++;
+        if ((stationPick(f,expected[0],expected[1]) == 11L) != expectVisible) stationPickErrors++;
+        cases++;
+    }
+
+    public static void main(String[] args) {
+        SensorFeedCache.AirborneFeed f = new SensorFeedCache.AirborneFeed(new BlockPos(31,80,19));
+        f.scan = new AirborneScanWire();
+        f.displayRange=8000;
+        f.scan.volAzHalf=30;
+        for (boolean fan : new boolean[]{false,true}) {
+            f.aesa=fan;
+            for (int center : new int[]{270,359}) {
+                f.scan.volAzWorld=center;
+                for (int velocity : new int[]{0,400}) {
+                    // Follow an approach across several center pixels and back out, including both sides of the sector.
+                    for (int range : new int[]{1500,500,100,50,16,2,16,50,100,500,1500}) {
+                        for (int angle : new int[]{-35,-29,-10,0,10,29,35}) {
+                            sample(f,System.currentTimeMillis(),range,angle,velocity,false,!fan || Math.abs(angle)<=30);
+                        }
+                    }
+                    sample(f,System.currentTimeMillis(),0,0,velocity,true,true);
+                    sample(f,System.currentTimeMillis(),8100,0,velocity,false,false);
+                }
+            }
+        }
+        f.primaryLockedId=99; f.mode=AirborneRadarBlockEntity.AirborneMode.STT;
+        sample(f,System.currentTimeMillis(),12,0,0,false,false);
+        guides(f);
+        boolean baseline=args[0].equals("baseline");
+        System.out.printf("%s cases=%d visibilityErrors=%d positionErrors=%d wallPickErrors=%d stationPickErrors=%d%n",args[0],cases,visibilityErrors,positionErrors,pickErrors,stationPickErrors);
+        System.out.printf("guideCases=%d guideErrors=%d%n",guideCases,guideErrors);
+        if (baseline ? guideErrors==0 || visibilityErrors==0 || positionErrors==0 || pickErrors==0 || stationPickErrors==0
+                     : visibilityErrors+positionErrors+pickErrors+stationPickErrors+guideErrors!=0) throw new AssertionError("unexpected PPI result");
+    }
+}

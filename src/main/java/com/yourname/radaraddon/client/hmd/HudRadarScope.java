@@ -432,7 +432,7 @@ public final class HudRadarScope {
             HmdSymbology.line(g, L.gx + L.gw, L.gy + L.gh - m, L.gx + L.gw, L.gy + L.gh, acm);
         }
 
-        Vec3 origin = feed != null && feed.radarPos != null && feed.radarPos.lengthSqr() > 1
+        Vec3 origin = feed != null && feed.radarPos != null
                 ? feed.radarPos : AirborneHmdHud.radarWorldPos(mc.level, radarPos);
         boolean jamSnow = false;
         long nowMs = System.currentTimeMillis();
@@ -448,7 +448,8 @@ public final class HudRadarScope {
                 if (t.shipId() == 0L && !t.iffFriend()) continue;
                 float confidenceAlpha = AirborneContactView.opacity(t, feed, nowMs);
                 if (confidenceAlpha <= 0.01f) continue;
-                Vec3 displayPos = AirborneContactView.position(t, feed, nowMs);
+                // Scope plots use the target and receiver from the same picture.
+                Vec3 displayPos = t.pos();
                 if (displayPos == null) continue;
                 if (mode == AirborneRadarBlockEntity.AirborneMode.STT
                         && feed.primaryLockedId != 0 && t.shipId() != feed.primaryLockedId) {
@@ -466,7 +467,8 @@ public final class HudRadarScope {
                 }
                 if (!direct && doppler == 1 && vc <= 0) continue;
                 if (!direct && doppler == 2 && Math.abs(vc) <= notchMs) continue;
-                if (!direct && viewMode == 1 && t.distance() < CombatRangeConfig.SEARCH_MIN_EFFECTIVE) continue;
+                if (!direct && !t.iffFriend() && viewMode == 1
+                        && t.distance() < CombatRangeConfig.SEARCH_MIN_EFFECTIVE) continue;
                 double dx = displayPos.x - origin.x;
                 double dy = displayPos.y - origin.y;
                 double dz = displayPos.z - origin.z;
@@ -1573,8 +1575,8 @@ public final class HudRadarScope {
                 feed.scan != null ? feed.scan.queryEnvelopeMeters : 0f);
         if (feed.targets != null) for (AirborneRadarTarget target : feed.targets) {
             if (target.shipId() != targetId) continue;
-            Vec3 p = AirborneContactView.position(target, feed);
-            Vec3 origin = feed.radarPos != null ? feed.radarPos : Vec3.ZERO;
+            Vec3 p = target.pos();
+            Vec3 origin = feed.radarPos != null ? feed.radarPos : AirborneHmdHud.radarWorldPos(mc.level, radarPos);
             if (p == null) return header + " target=" + targetId + " observation=invalid";
             Vec3 d = p.subtract(origin);
             float az = HmdSymbology.wrap180(PpiFx.worldDirToPpiHeading(d.x, d.z) - centerAz);
@@ -1589,7 +1591,8 @@ public final class HudRadarScope {
                             && target.shipId() != feed.primaryLockedId ? "stt-secondary"
                     : !direct && doppler == 1 && vc <= 0 ? "receding"
                     : !direct && doppler == 2 && Math.abs(vc) <= AamSeekerLogic.NOTCH_CLOSING_MAX * 20.0 ? "velocity"
-                    : !direct && viewMode == 1 && target.distance() < CombatRangeConfig.SEARCH_MIN_EFFECTIVE ? "minimum-range"
+                    : !direct && !target.iffFriend() && viewMode == 1
+                            && target.distance() < CombatRangeConfig.SEARCH_MIN_EFFECTIVE ? "minimum-range"
                     : Math.abs(az) > AirbornePpiGeom.scanAzHalf(feed) + 2 ? "azimuth"
                     : !direct && viewMode == 0 && Math.abs(el) > AirbornePpiGeom.scanElHalf(feed) + 2 ? "elevation" : "shown";
             return header + String.format(java.util.Locale.ROOT,

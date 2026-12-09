@@ -163,7 +163,8 @@ public final class AirbornePpiGeom {
     }
 
     public static boolean inPpiSector(@Nullable SensorFeedCache.AirborneFeed f, double dx, double dz, float ownHdg) {
-        if (!isAesa(f)) return true;
+        // A vertical displacement has no plan-view bearing; its return belongs at the origin.
+        if (!isAesa(f) || dx == 0.0 && dz == 0.0) return true;
         float worldAz = (float) Math.toDegrees(Math.atan2(dz, dx));
         return Math.abs(AirborneContactStyle.relativeAz(worldAz, scanAzCenter(f, ownHdg))) <= scanAzHalf(f) + 1f;
     }

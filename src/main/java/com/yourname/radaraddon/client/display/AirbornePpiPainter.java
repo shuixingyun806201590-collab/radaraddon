@@ -160,7 +160,8 @@ public final class AirbornePpiPainter {
             if (t.shipId() == 0L && !t.iffFriend()) continue;
             float confidenceAlpha = AirborneContactView.opacity(t, f, now);
             if (confidenceAlpha <= 0.01f) continue;
-            Vec3 displayPos = AirborneContactView.position(t, f, now);
+            // The scope origin and contact share the receiver's packet-time coordinate frame.
+            Vec3 displayPos = t.pos();
             if (displayPos == null) continue;
             boolean degraded = AirborneContactView.degraded(t, f);
             if (f.mode == AirborneRadarBlockEntity.AirborneMode.STT
@@ -174,7 +175,6 @@ public final class AirbornePpiPainter {
             AirbornePpiGeom.toPixels(relX, relZ, ownHdg, scale, cx, cy, xy);
             int px = xy[0];
             int py = xy[1];
-            if (Math.hypot(px - cx, py - cy) > R) continue;
             contactN++;
 
             float[] uv = AirbornePpiGeom.toUv(relX, relZ, ownHdg, range);
@@ -306,29 +306,9 @@ public final class AirbornePpiPainter {
         if (!hudGlass) c.fill(pad, pad, pad + scope, pad + scope, C_BG);
         float a0 = nose - fovHalf;
         float a1 = nose + fovHalf;
-        float beamCenter = nose;
-        float ring0 = a0;
-        float ring1 = a1;
-        if (f.mode == AirborneRadarBlockEntity.AirborneMode.STT
-                || f.mode == AirborneRadarBlockEntity.AirborneMode.SCR) {
-            ring0 = beamCenter - beamHalf;
-            ring1 = beamCenter + beamHalf;
-            float o0 = PpiFx.wrapDeg(ring0 - nose);
-            float o1 = PpiFx.wrapDeg(ring1 - nose);
-            if (o0 > o1) {
-                float swap = o0;
-                o0 = o1;
-                o1 = swap;
-            }
-            if (o0 < -fovHalf) o0 = -fovHalf;
-            if (o1 > fovHalf) o1 = fovHalf;
-            if (o0 > o1) {
-                o0 = 0f;
-                o1 = 0f;
-            }
-            ring0 = nose + o0;
-            ring1 = nose + o1;
-        }
+        float ringHalf = Math.min(beamHalf, fovHalf);
+        float ring0 = nose - ringHalf;
+        float ring1 = nose + ringHalf;
         fillFan(c, ox, oy, fanR, a0, a1, 0x1800E5FF);
         if (f.mode == AirborneRadarBlockEntity.AirborneMode.STT) {
             fillFan(c, ox, oy, fanR, ring0, ring1, 0x2800E5FF);
@@ -369,7 +349,7 @@ public final class AirbornePpiPainter {
         }
         if (f.scan.rfReady) {
             float sweep = AirbornePpiGeom.worldToDisplayAngle(resolveScanAngle(f), ownHdg);
-            if (Math.abs(PpiFx.wrapDeg(sweep - nose)) <= fovHalf + 1f) {
+            if (PpiFx.angularDiffDeg(sweep, nose) <= fovHalf + 1f) {
                 double rad = Math.toRadians(sweep);
                 c.line(ox, oy, ox + (int) (fanR * Math.cos(rad)), oy + (int) (fanR * Math.sin(rad)), C_ACCENT);
             }
@@ -386,7 +366,8 @@ public final class AirbornePpiPainter {
             if (t.shipId() == 0L && !t.iffFriend()) continue;
             float confidenceAlpha = AirborneContactView.opacity(t, f, now);
             if (confidenceAlpha <= 0.01f) continue;
-            Vec3 displayPos = AirborneContactView.position(t, f, now);
+            // The scope origin and contact share the receiver's packet-time coordinate frame.
+            Vec3 displayPos = t.pos();
             if (displayPos == null) continue;
             boolean degraded = AirborneContactView.degraded(t, f);
             if (f.mode == AirborneRadarBlockEntity.AirborneMode.STT
@@ -399,11 +380,7 @@ public final class AirbornePpiPainter {
             AirbornePpiGeom.toPixels(relX, relZ, ownHdg, scale, ox, oy, xy);
             int px = xy[0];
             int py = xy[1];
-            double dx = px - ox;
-            double dy = py - oy;
-            if (Math.hypot(dx, dy) > fanR) continue;
-            float disp = (float) Math.toDegrees(Math.atan2(dy, dx));
-            if (Math.abs(PpiFx.wrapDeg(disp - nose)) > fovHalf + 1f) continue;
+            // inPpiView checked the unrounded bearing. Close plots can share the origin pixel.
             boolean selected = t.shipId() == SensorDisplayClientInteract.selectedShipId;
             boolean eo = AirborneScopeMarks.eo(f.scan.eoLockId, t);
             int mark = AirborneScopeMarks.kind(t, f.primaryLockedId, f.lockedShipIds, selected, false,

@@ -3,6 +3,7 @@
 [模板](../docs/ai/templates/lesson.md)·[技术卡](tech/INDEX.md)
 
 ## 定位
+- `机载雷达 近处消失 拉远出现 左侧漏点 雷达屏中心点不中`→[近距离航迹显示](lessons/airborne-close-contact-display.md)
 - `超速飞机 X 预热圈停在原地 挂架数据中断回中`→[机载预热圈逐帧投影](lessons/aam-warmup-render-pose.md)
 - `静态船回调 超时丢命中 靶墙干扰`→[原生接触结果](lessons/native-contact-publication.md)
 - `TAOV假驾驶员 多AI FPS 客户端遍历 seenBy`→[假驾驶员客户端工作裁剪](lessons/ai-fake-player-client-work.md)

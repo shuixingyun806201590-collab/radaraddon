@@ -196,14 +196,15 @@ public class ContactAdapterProbe {
   f.scan.volAzWorld=90;
   check(AirbornePpiGeom.inPpiSector(f,0,100,0),"clutter and target sector follows steered scan");
   check(!AirbornePpiGeom.inPpiSector(f,100,0,0),"old nose sector does not leak clutter outside steered fan");
+  // The fitted 120-degree fan is width-limited: floor(244 / sin(60 degrees)) = 281.
   int[] fanOrigin=AirbornePpiGeom.ppiOrigin(512,true);
-  check(fanOrigin[0]==256 && fanOrigin[1]==482 && fanOrigin[2]==451,"wall AESA uses exact painter origin and radius");
+  check(fanOrigin[0]==256 && fanOrigin[1]==312 && fanOrigin[2]==281,"wall AESA uses exact painter origin and radius");
   float[] fanUv=AirbornePpiGeom.ppiUv(4000,0,0,8000,512,true);
   near(fanUv[0],.5,"nose-axis target stays horizontally centered");
-  near(fanUv[1],257.0/512,"half-range wall AESA pick is at the drawn point");
+  near(fanUv[1],172.0/512,"half-range wall AESA pick is at the drawn point");
   float[] circleUv=AirbornePpiGeom.ppiUv(4000,0,0,8000,512,false);
   near(circleUv[1],136.0/512,"mechanical PPI uses its own centered circle radius");
-  check(Math.abs(circleUv[1]-fanUv[1])>.2,"AESA cannot reuse the old circle pick projection");
+  near(fanUv[1]-circleUv[1],36.0/512,"AESA and the centered circle retain distinct pick projections");
   f.fromRadar=false;f.scan.profileId=0;
   check(AirborneContactView.status(f).equals("WSO DATA"),"remote WSO feed is not mislabeled as disconnected RF hardware");
   f.powered=false;
@@ -212,13 +213,13 @@ public class ContactAdapterProbe {
   // Hardware identity/candidate/dwell rules come from profileId, independently of this layout flag.
   f.fromRadar=true;f.powered=true;f.aesa=true;f.primaryLockedId=0;
   f.scan.profileId=4;f.scan.volAzWorld=115;f.scan.volElWorld=35;f.scan.volAzHalf=60;f.scan.volElHalf=25;
-  check(AirborneContactView.status(f).equals("N001 倒卡雷达 SEARCH"),"N001 model is shown through the actual status adapter");
+  check(AirborneContactView.status(f).equals("倒卡雷达 SEARCH"),"N001 model is shown through the actual status adapter");
   near(AirbornePpiGeom.scanElHalf(f),25,"N001 final elevation setting survives the display adapter");
   near(AirbornePpiGeom.scanElCenter(f),35,"N001 pitched scan window stays centered on the real scan axis");
   double forwardX=3000*Math.cos(Math.toRadians(115)),forwardZ=3000*Math.sin(Math.toRadians(115));
   float[] n001Uv=AirbornePpiGeom.ppiUv(forwardX,forwardZ,115,8000,512,f.aesa);
   near(n001Uv[0],.5,"actual N001 fixed-nose layout centers a forward observation");
-  near(n001Uv[1],313.0/512,"actual N001 uses the painter's front-fan origin/radius");
+  near(n001Uv[1],207.0/512,"actual N001 uses the painter's front-fan origin/radius");
   check(AirbornePpiGeom.inPpiView(f,7,forwardX,forwardZ,115),"N001 forward target remains inside the actual fan");
   check(!AirbornePpiGeom.inPpiView(f,7,3000,0,115),"N001 fixed-nose fan clips a retained out-of-sector target");
   for(int fixedProfile:new int[]{2,3,4,5,6,7,8}){
@@ -228,11 +229,11 @@ public class ContactAdapterProbe {
    near(fixedUv[1],n001Uv[1],"fixed nose radar model changes do not jump the target vertically");
   }
   f.scan.profileId=4;
-  check(AirborneContactView.status(f).startsWith("N001 倒卡雷达"),"legacy aesa layout flag does not mislabel N001 as AESA");
+  check(AirborneContactView.status(f).startsWith("倒卡雷达"),"legacy aesa layout flag does not mislabel N001 as AESA");
   f.scan.profileId=1;f.aesa=false;
   float[] pdUv=AirbornePpiGeom.ppiUv(forwardX,forwardZ,115,8000,512,f.aesa);
   near(pdUv[1],166.0/512,"ordinary antenna PD retains the separate false-flag circular layout");
-  check(Math.abs(pdUv[1]-n001Uv[1])>.2,"different antenna mounting layouts are not silently conflated");
+  near(n001Uv[1]-pdUv[1],41.0/512,"different antenna mounting layouts retain their measured separation");
   f.aesa=true;f.scan.volAzWorld=0;f.scan.volElWorld=0;f.scan.volAzHalf=60;f.scan.volElHalf=20;
   f.scan.userAzWorld=0;f.scan.userElWorld=0;f.scan.userAzHalf=60;f.scan.userElHalf=20;
   f.updatedAtMs=f.observationUpdatedAtMs=10000;

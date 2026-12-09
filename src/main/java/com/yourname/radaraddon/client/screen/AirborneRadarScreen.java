@@ -509,8 +509,7 @@ public class AirborneRadarScreen extends AbstractContainerScreen<AirborneRadarMe
                             + " cache=" + com.yourname.radaraddon.client.display.SensorFeedCache.airborneBrief());
             return;
         }
-        Vec3 radarPos = lastReceivedRadarWorldPos.lengthSqr() > 0
-                ? lastReceivedRadarWorldPos : Vec3.atCenterOf(menu.getBlockPos());
+        Vec3 radarPos = pictureOrigin();
         float ownHdg = AirbornePpiGeom.ownHeadingDeg(Minecraft.getInstance().level, menu.getBlockPos());
         double useRange = feed != null ? AirbornePpiGeom.rangeMeters(feed) : rangeMeters;
         double s = R / useRange;
@@ -553,15 +552,14 @@ public class AirborneRadarScreen extends AbstractContainerScreen<AirborneRadarMe
             g.fill(x0 + 4, y, x0 + s - 4, y + 1, 0x553CFF6A);
             g.drawString(this.font, String.valueOf(el), x0 + 4, y - 4, RadarWorkstationUi.MIL_MUTED, false);
         }
-        Vec3 origin = lastReceivedRadarWorldPos.lengthSqr() > 0
-                ? lastReceivedRadarWorldPos : Vec3.atCenterOf(menu.getBlockPos());
+        Vec3 origin = pictureOrigin();
         float ownHdg = AirbornePpiGeom.ownHeadingDeg(Minecraft.getInstance().level, menu.getBlockPos());
         float centerAz = AirbornePpiGeom.scanAzCenter(feed, ownHdg);
         float centerEl = AirbornePpiGeom.scanElCenter(feed);
         for (var t : targets) {
             float confidenceAlpha = AirborneContactView.opacity(t, feed, System.currentTimeMillis());
             if (confidenceAlpha <= 0.01f) continue;
-            Vec3 observed = AirborneContactView.position(t, feed);
+            Vec3 observed = t.pos();
             if (observed == null) continue;
             if (mode == AirborneRadarBlockEntity.AirborneMode.STT
                     && primaryLockedId != 0 && t.shipId() != primaryLockedId) {
@@ -649,8 +647,7 @@ public class AirborneRadarScreen extends AbstractContainerScreen<AirborneRadarMe
         int mark = bx + (int) (bw * attkBar01);
         g.fill(bx, by, bx + (int) (bw * attkBar01), by + 8, 0xAA3CFF6A);
         g.fill(mark - 1, by - 2, mark + 2, by + 10, RadarWorkstationUi.MIL_AMBER);
-        Vec3 origin = lastReceivedRadarWorldPos.lengthSqr() > 0
-                ? lastReceivedRadarWorldPos : Vec3.atCenterOf(menu.getBlockPos());
+        Vec3 origin = pictureOrigin();
         int vc = primaryLockedId != 0
                 ? (int) Math.round(AirborneHmdHud.closingMs(origin, ownVel(), targetPos, targetVel)) : 0;
         String line = primaryLockedId == 0 ? "NO CONTACT"
@@ -666,6 +663,11 @@ public class AirborneRadarScreen extends AbstractContainerScreen<AirborneRadarMe
         blitPpiAndLead(g);
         this.ppiSize = old;
         this.ppiY = oldY;
+    }
+
+    private Vec3 pictureOrigin() {
+        return powerKnown && lastReceivedRadarWorldPos != null
+                ? lastReceivedRadarWorldPos : Vec3.atCenterOf(menu.getBlockPos());
     }
 
     private Vec3 ownVel() {
@@ -702,8 +704,7 @@ public class AirborneRadarScreen extends AbstractContainerScreen<AirborneRadarMe
         g.fill(needleX, by - 2, needleX + 1, by + 8, RadarWorkstationUi.MIL_AMBER);
         ly = by + 18;
         if (primaryLockedId != 0) {
-            Vec3 origin = lastReceivedRadarWorldPos.lengthSqr() > 0
-                    ? lastReceivedRadarWorldPos : Vec3.atCenterOf(menu.getBlockPos());
+            Vec3 origin = pictureOrigin();
             int vc = (int) Math.round(AirborneHmdHud.closingMs(origin, ownVel(), targetPos, targetVel));
             g.drawString(this.font, String.format("R %.1f  VC %+d", targetDistance / 1000.0, vc),
                     lx, ly, RadarWorkstationUi.MIL_AMBER, false);
@@ -734,8 +735,7 @@ public class AirborneRadarScreen extends AbstractContainerScreen<AirborneRadarMe
                     RadarWorkstationUi.MIL_MUTED, false);
             return;
         }
-        Vec3 origin = lastReceivedRadarWorldPos.lengthSqr() > 0
-                ? lastReceivedRadarWorldPos : Vec3.atCenterOf(menu.getBlockPos());
+        Vec3 origin = pictureOrigin();
         float ownHdg = AirbornePpiGeom.ownHeadingDeg(Minecraft.getInstance().level, menu.getBlockPos());
         Vec3 ov = ownVel();
         int sea = RadarSeaMask.seaLevel(Minecraft.getInstance().level, origin);
@@ -971,12 +971,12 @@ public class AirborneRadarScreen extends AbstractContainerScreen<AirborneRadarMe
         }
         if (button == 0 && mx >= ppiX && mx <= ppiX + ppiSize && my >= ppiY && my <= ppiY + ppiSize
                 && format != Format.AZEL) {
-            Vec3 radarPos = lastReceivedRadarWorldPos.lengthSqr() > 0
-                    ? lastReceivedRadarWorldPos : Vec3.atCenterOf(menu.getBlockPos());
             SensorFeedCache.AirborneFeed feed = SensorFeedCache.getAirborne(menu.getBlockPos());
+            Vec3 radarPos = feed != null ? feed.radarPos : pictureOrigin();
             if (feed != null) feed.displayRange = rangeMeters;
             double useRange = feed != null ? AirbornePpiGeom.rangeMeters(feed) : rangeMeters;
-            float ownHdg = AirbornePpiGeom.ownHeadingDeg(Minecraft.getInstance().level, menu.getBlockPos());
+            float ownHdg = AirbornePpiGeom.ownHeadingDeg(Minecraft.getInstance().level,
+                    feed != null ? feed.pos : menu.getBlockPos());
             int plotSize = format == Format.ATTK ? ppiSize - 44 : ppiSize;
             int plotY = format == Format.ATTK ? ppiY + 40 : ppiY;
             if (mx > ppiX + plotSize || my < plotY || my > plotY + plotSize) return true;
@@ -986,30 +986,30 @@ public class AirborneRadarScreen extends AbstractContainerScreen<AirborneRadarMe
             int R = ori[2];
             double s = R / useRange;
             int[] xy = new int[2];
-            long bestId = 0;
+            AirborneRadarTarget hit = null;
             double bestDist = Double.MAX_VALUE;
-            for (var t : targets) {
-                if (!AirborneContactView.selectable(t, feed)) continue;
-                Vec3 observed = AirborneContactView.position(t, feed);
+            long now = System.currentTimeMillis();
+            var plots = feed != null && feed.powered ? feed.targets : List.<AirborneRadarTarget>of();
+            for (var t : plots) {
+                if (!AirborneContactView.selectable(t, feed) || AirborneContactView.opacity(t, feed, now) <= 0.01f) continue;
+                Vec3 observed = t.pos();
                 if (observed == null) continue;
                 double relX = observed.x - radarPos.x, relZ = observed.z - radarPos.z;
                 if (!AirbornePpiGeom.inPpiView(feed, t.shipId(), relX, relZ, ownHdg)) continue;
                 AirbornePpiGeom.toPixels(relX, relZ, ownHdg, s, cx, cy, xy);
                 if (xy[0] < ppiX || xy[0] >= ppiX + plotSize || xy[1] < plotY || xy[1] >= plotY + plotSize) continue;
-                if ((xy[0] - cx) * (xy[0] - cx) + (xy[1] - cy) * (xy[1] - cy) > R * R) continue;
                 double d = Math.hypot(mx - xy[0], my - xy[1]);
                 if (d < bestDist && d <= 14.0) {
                     bestDist = d;
-                    bestId = t.shipId();
+                    hit = t;
                 }
             }
-            if (bestId != 0) {
-                AirborneRadarTarget hit = findTarget(bestId);
-                if (hit != null && hit.iffFriend()) {
+            if (hit != null) {
+                if (hit.iffFriend()) {
                     iffFlashUntil = System.currentTimeMillis() + 600;
                     return true;
                 }
-                RadarAddonNetwork.INSTANCE.sendToServer(new LockAirborneTargetPacket(menu.getBlockPos(), bestId));
+                RadarAddonNetwork.INSTANCE.sendToServer(new LockAirborneTargetPacket(menu.getBlockPos(), hit.shipId()));
                 return true;
             }
             if (mode == AirborneRadarBlockEntity.AirborneMode.SCR) {

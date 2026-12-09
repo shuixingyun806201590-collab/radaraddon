@@ -751,10 +751,11 @@ public final class SensorDisplayClientInteract {
         Minecraft mc = Minecraft.getInstance();
         float ownHdg = AirbornePpiGeom.ownHeadingDeg(mc.level, feed.pos);
         double range = AirbornePpiGeom.rangeMeters(feed);
+        long now = System.currentTimeMillis();
 
         for (AirborneRadarTarget t : feed.targets) {
-            if (!AirborneContactView.selectable(t, feed)) continue;
-            var observed = AirborneContactView.position(t, feed);
+            if (!AirborneContactView.selectable(t, feed) || AirborneContactView.opacity(t, feed, now) <= 0.01f) continue;
+            var observed = t.pos();
             if (observed == null) continue;
             double relX = observed.x - feed.radarPos.x;
             double relZ = observed.z - feed.radarPos.z;
