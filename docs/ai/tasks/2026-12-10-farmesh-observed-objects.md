@@ -24,7 +24,7 @@
 
 ## 5 交付与证据
 
-代码候选已冻结，远端提交号将在创建真实基线分支后写回。本地 snapshot commit 仅用于差异比较，不作为发布祖先。
+源码候选已推送：`6f24df48d82d7afe78dec3e7ff755cca7901abca`，分支 `fix/farmesh-objects-20261210`，PR [#29](https://github.com/shuixingyun806201590-collab/radaraddon/pull/29)。其 parent 为卡头基线 c57c2044，完整 tree 为 `485c13bc05499ab87598e0202099eafef134a33d`。随后只补本卡的交付记录；生产代码仍以该候选 SHA 为审查对象。本地 snapshot commit 仅用于差异比较，不作为发布祖先。
 
 [汇总报告](../evidence/farmesh-objects-20261210/README.md)包含默认设置、预算、旧地图首次采集、验证边界与全部证据链接。专项工具位于 `tools/ai/farmesh_objects_capture/`、`farmesh_objects_server/`、`farmesh_objects_review/`。
 
