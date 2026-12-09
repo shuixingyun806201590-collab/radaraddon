@@ -4,6 +4,7 @@ import com.yourname.radaraddon.guidance.ir.*;
 import com.yourname.radaraddon.network.*;
 import com.yourname.radaraddon.radar.IrRackProbe;
 import com.yourname.radaraddon.radar.SensorScanOps;
+import com.yourname.radaraddon.compat.taov.TaovAllyIff;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
@@ -79,6 +80,51 @@ public final class IrRackProbeChecks {
         world.tick += 21; IrRackProbe.tick();
         check(pilot.chat.size() == 1, "changing dimension clears the probe");
     }
+
+    static void reportedAircraft(VsPhysics.Hull target, VsPhysics.Hull own) throws Exception {
+        // These distance/angle pairs came from the pilot's 2026-12-09 server trace.
+        // TAOV 0.7.21 /cai spawn defaults even an ai_flight aircraft's blackboard to "ship".
+        double[][] observations = {
+                {186,10.27},{236,7.98},{99,25.93},{821,30.47},{801,8.51},{773,.37},
+                {739,1.94},{704,5.61},{666,7.72},{627,7.81},{584,5.82},{540,5.37},{495,5.58}
+        };
+        VsPhysics.members = List.of(own, target);
+        TaovAllyIff.types.put(42L, "taov_core:ship");
+        TaovAllyIff.flightControllers.add(42L);
+        long tick = 2000;
+        for (double[] observation : observations) {
+            IrRackSeeker.clear();
+            IrSceneShips.clear();
+            world.tick = tick;
+            double radians = Math.toRadians(observation[1]);
+            target.position = new Vec3(observation[0]*Math.sin(radians), 250,
+                    observation[0]*Math.cos(radians));
+            start(42);
+            request(pilot);
+            world.tick += 2;
+            request(pilot);
+            check(RadarAddonNetwork.last.captured(), "default-ship aircraft captures at " + observation[0]);
+            String line = report(tick+20);
+            check(line.contains("回执=WARM") && line.contains("分类来源=TAOV飞行控制器")
+                    && line.contains("TAOV类型=taov_core:ship"), line);
+            tick += 40;
+        }
+        TaovAllyIff.flightControllers.clear();
+        target.position = new Vec3(0,250,186);
+        String line = sampleAt(tick,42);
+        check(line.contains("空中分类未通过") && line.contains("分类来源=TAOV类型")
+                && line.contains("回执=NONE S0"), "surface type without flight controller: " + line);
+        check(pilot.chat.get(pilot.chat.size()-1).contains("（TAOV类型）"), "reason reaches cockpit");
+        TaovAllyIff.types.put(42L,"taov_core:bomber");
+        line = sampleAt(tick+40,42);
+        check(line.contains("回执=WARM") && line.contains("TAOV类型=taov_core:bomber"), line);
+        TaovAllyIff.types.clear();
+        target.position = new Vec3(0,65,186);
+        line = sampleAt(tick+80,42);
+        check(line.contains("空中分类未通过") && line.contains("船底/地表=61.00/63.00")
+                && line.contains("净空=-2.00") && line.contains("地形已加载=true"), line);
+    }
+
     public static void main(String[] args) throws Exception {
         var own = new VsPhysics.Hull(7, world.dimension());
         var target = new VsPhysics.Hull(42, world.dimension());
@@ -152,6 +198,7 @@ public final class IrRackProbeChecks {
         world.tick += 21; IrRackProbe.tick();
         check(pilot.chat.size() == 1, "logout clears probe");
         gameplayBoundaries(target, own);
+        reportedAircraft(target, own);
         System.out.println("IR cockpit probe: " + checks + " checks passed");
     }
 }

@@ -105,7 +105,14 @@ public final class TaovAllyIff {
         if (!ensure() || level == null || shipId == 0L) return false;
         begin(level);
         Snap snap = aiSnap(level, shipId);
-        return snap != null && snap.hasBb && isAircraftType(snap.type);
+        return snap != null && (snap.flightController || snap.hasBb && isAircraftType(snap.type));
+    }
+
+    /** Live aircraft controller identity also covers /cai spawns whose blackboard defaults to "ship". */
+    public static boolean hasFlightController(ServerLevel level, long shipId) {
+        if (!ensure() || level == null || shipId == 0L) return false;
+        begin(level);
+        return aiSnap(level, shipId).flightController;
     }
 
     /** BAL-2: TAOV AI blackboard type ("" when the board has none), or null when no AI board was read. */
@@ -118,10 +125,11 @@ public final class TaovAllyIff {
 
     public static boolean isAircraftType(String type) {
         if (type == null || type.isEmpty()) return false;
-        String t = type.toLowerCase();
+        String t = type.toLowerCase(java.util.Locale.ROOT);
         // CV-1: TAOV attack / transport helicopters ("...helicopter", HA-1 rseji / ch53) are aircraft too: the CIWS
         // skipped them unless "engage hostile VS" was on, and then hit them with the surface-ship share (0.2 %, not 1.2 %).
-        return t.contains("aircraft") || t.contains("plane") || t.contains("seaplane") || t.contains("heli");
+        return t.contains("aircraft") || t.contains("plane") || t.contains("seaplane")
+                || t.contains("heli") || t.equals("taov_core:bomber");
     }
 
     private static boolean containsTeam(List<?> list, String team) {
@@ -206,6 +214,8 @@ public final class TaovAllyIff {
             if (ship != null) {
                 Object net = networkGet.invoke(null, ship);
                 if (net != null) {
+                    boolean flight = TaovAirFlightBridge.flightFacing(level, ship) != null;
+                    snap = new Snap(false, false, "", Collections.emptyList(), "", flight);
                     Object bb = attachedData.invoke(net);
                     Object info = bbGet.invoke(bb, aiInfoAddr);
                     if (info != null) {
@@ -217,7 +227,7 @@ public final class TaovAllyIff {
                         List<?> allies = alliesObj instanceof List<?> list ? list : Collections.emptyList();
                         Object typeObj = typeField != null ? typeField.get(info) : null;
                         String type = typeObj instanceof String s ? s : "";
-                        snap = new Snap(true, hired || friendly, team, allies, type);
+                        snap = new Snap(true, hired || friendly, team, allies, type, flight);
                     }
                 }
             }
@@ -286,7 +296,7 @@ public final class TaovAllyIff {
         return present;
     }
 
-    private record Snap(boolean hasBb, boolean allyLike, String team, List<?> allies, String type) {
-        static final Snap NONE = new Snap(false, false, "", Collections.emptyList(), "");
+    private record Snap(boolean hasBb, boolean allyLike, String team, List<?> allies, String type, boolean flightController) {
+        static final Snap NONE = new Snap(false, false, "", Collections.emptyList(), "", false);
     }
 }

@@ -110,6 +110,7 @@ class AiCombatMass { static boolean isTaovAi(long id) { return AirFixtures.level
 class TaovAllyIff {
     static String aiType(ServerLevel l,long id) { return l.taov; }
     static boolean isAircraftType(String type) { return "aircraft".equals(type); }
+    static boolean hasFlightController(ServerLevel l,long id) { return false; }
 }
 class ServerLevel {
     long tick;

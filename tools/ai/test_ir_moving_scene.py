@@ -122,6 +122,7 @@ for rel, method in [("radar.SensorAiLease","release"),("ai.AiRadarEvade","releas
     stub(P+rel,f"class $ {{ public static void {method}(long id){{}} }}")
 stub(P+"BreadMissileVsSafety","class $ { public static long launchShipId(Object e){return 0;} }")
 stub(P+"radar.AirTargetCheck","""class $ { public static long surfaceId; public static boolean isAir(Level l,long id){return id!=surfaceId;}
+    public static boolean isAir(Level l,long id,Object diagnostic){return isAir(l,id);}
     public static boolean isAirLiving(Level l,Object e){return false;} public static boolean airOnly(Object e){return true;} }""")
 stub(P+"radar.SensorScanOps","class $ { public static boolean clear=true; public static boolean irClear(Level l,Vec3 a,Vec3 b){return clear;} }")
 stub(CMP+"CampaignCombat","class $ { public static UUID owner(Object e){return null;} }")
@@ -181,6 +182,9 @@ def run_fixture(root, main_class="IrMovingSceneChecks", extra_sources=()):
     if (src / "guidance/ir/IrProbeSample.java").exists():
         names += " IrProbeSample"
     files = [src / "guidance/ir" / (name+".java") for name in names.split()]
+    diagnostic = src / "radar/AirTargetDiagnostic.java"
+    if diagnostic.exists():
+        files.append(diagnostic)
     files += [src / "guidance/aam" / (name+".java") for name in
               ("IrLaunchCueService", "IrCaptureKey", "IrCaptureSession", "IrObserveResult", "IrLaunchDecision")]
     files += [src/"vs2/VsShipCache.java", src/"guidance/aam/IrCaptureRules.java", src/"guidance/aam/IrCaptureDetail.java",

@@ -7,7 +7,7 @@ package com.yourname.radaraddon.radar;
  *   <li>战役单位（虚拟或已实体化）：按种类，战斗机/轰炸机/直升机算空中（PlayerAirFeel.aircraft），舰艇和节点部件
  *       （PAC/雷达/TOR/猎豹/T-72/火箭炮…）不算。</li>
  *   <li>不是 VS 船体的航迹（舰载机幽灵、僚机、诱饵、虚拟目标、未加载的船）：判不出来，按旧行为算空中。</li>
- *   <li>TAOV AI 船读得到黑板类型：以类型为准（TaovAllyIff.isAircraftType，直升机算飞机），与 BAL-2 一致。</li>
+ *   <li>已注册 TAOV 飞行控制器的船算飞机。其他 TAOV 船按黑板类型；原生 /cai spawn 的默认 ship 类型不能覆盖实际飞控。</li>
  *   <li>其他 VS 船：船底高出地面/海面超过 AIR_CLEARANCE=6 格（CampaignCiws.airborne / CampaignIntel.AIR_CLEARANCE，
  *       T-72 不打飞机用的同一判断）。</li>
  * </ol>

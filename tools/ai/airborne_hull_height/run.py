@@ -37,15 +37,23 @@ fixture = (here / "Probe.java.in").read_text(encoding="utf-8")
 fields = re.findall(r'^    private static (?:final Map|WeakReference|long fallbackTick).*?;$', check, re.M)
 replacements = {
     "AIR": "\n".join(fields + [production(check, "public static boolean isAir("),
+                             production(check, "public static boolean isAir(ServerLevel l, long id, AirTargetDiagnostic diagnostic)", True),
                              production(check, "private static boolean hullAir(", True),
                              production(check, "private static boolean usable(", True)]),
     "RULE": production(read("radar/AirTargetRule.java"), "public static boolean air("),
     "CLEARANCE": production(ciws, "public static boolean airborne(ServerLevel l,long id)")
-                 + production(ciws, "public static boolean airborne(ServerLevel l,@Nullable AABB box)", True),
+                 + production(ciws, "public static boolean airborne(ServerLevel l,@Nullable AABB box)", True)
+                 + production(ciws, "public static boolean airborne(ServerLevel l,@Nullable AABB box,", True),
     "TRANSFORM": production(vs, "public static AABB transformedHullBounds(", True),
 }
 for key, body in replacements.items():
     fixture = fixture.replace("/*" + key + "*/", body.replace("@Nullable ", ""))
+diagnostic_path = sources / "radar/AirTargetDiagnostic.java"
+if not diagnostic_path.exists():
+    diagnostic_path = here.parents[2] / "src/main/java/com/yourname/radaraddon/radar/AirTargetDiagnostic.java"
+diagnostic = diagnostic_path.read_text(encoding="utf-8")
+fixture = fixture.replace("com.yourname.radaraddon.radar.AirTargetDiagnostic", "AirTargetDiagnostic")
+fixture += diagnostic[diagnostic.index("/**"):].replace("public final class AirTargetDiagnostic", "final class AirTargetDiagnostic")
 with tempfile.TemporaryDirectory() as tmp:
     path = Path(tmp) / "Probe.java"
     path.write_text(fixture, encoding="utf-8")

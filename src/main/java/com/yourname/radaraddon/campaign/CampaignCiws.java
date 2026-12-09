@@ -80,10 +80,14 @@ public final class CampaignCiws {
     }
     /** Same terrain/sea comparison for an already resolved world-space hull. */
     public static boolean airborne(ServerLevel l,@Nullable AABB box){
+        return airborne(l,box,null);
+    }
+    public static boolean airborne(ServerLevel l,@Nullable AABB box,com.yourname.radaraddon.radar.AirTargetDiagnostic diagnostic){
         if(box==null||!Double.isFinite(box.minY))return false;
         int x=net.minecraft.util.Mth.floor((box.minX+box.maxX)/2),z=net.minecraft.util.Mth.floor((box.minZ+box.maxZ)/2);
         double floor=l.getSeaLevel();var c=l.getChunkSource().getChunkNow(x>>4,z>>4);
         if(c!=null)floor=Math.max(floor,c.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,x&15,z&15)+1);
+        if(diagnostic!=null){diagnostic.bottom=box.minY;diagnostic.floor=floor;diagnostic.terrainLoaded=c!=null;}
         return CampaignIntel.airborne(box.minY,floor);
     }
     @Nullable private static CiwsVsTargeting.Aim aim(ServerLevel l,CampaignSavedData d,Vec3 muzzle,VsShipCache.CachedShip s,double range){

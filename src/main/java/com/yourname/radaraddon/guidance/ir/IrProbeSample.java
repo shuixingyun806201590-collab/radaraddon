@@ -1,5 +1,6 @@
 package com.yourname.radaraddon.guidance.ir;
 
+import com.yourname.radaraddon.radar.AirTargetDiagnostic;
 import net.minecraft.world.phys.Vec3;
 import java.util.Locale;
 
@@ -19,6 +20,7 @@ public final class IrProbeSample {
     private double range, half, distance, angle, apparent, threshold, finalAngle, finalHalf, mountAngle;
     private Vec3 selectedDirection, mountDirection;
     private String stage, primary;
+    private AirTargetDiagnostic classification;
 
     public IrProbeSample(long wanted, String rack, int rail, int sequence, int epoch) {
         this.wanted = wanted;
@@ -64,6 +66,11 @@ public final class IrProbeSample {
         angle = a;
         apparent = Double.NaN;
         stage = reason;
+        classification = null;
+    }
+
+    public void classification(long id, AirTargetDiagnostic result) {
+        if (id == selected) classification = result;
     }
 
     public void countRange() { insideRange++; }
@@ -109,7 +116,8 @@ public final class IrProbeSample {
         if (!scanned) return "[IR] " + reply + (reuse == null ? "" : " · " + reuse);
         if (selected == 0) return "[IR] " + (wanted == 0 ? "无其他有坐标船体" : "#" + wanted + " 未在已加载船表") + " · " + reply;
         return "[IR] #" + selected + (Double.isFinite(distance) ? " " + Math.round(distance) + "m" : "")
-                + " " + stage + " · " + reply;
+                + " " + stage + (classification != null && !classification.airborne
+                ? "（" + classification.source + "）" : "") + " · " + reply;
     }
 
     public String summary() {
@@ -124,7 +132,18 @@ public final class IrProbeSample {
                 + "° 视在热/初捕阈值=" + number(apparent) + "/" + number(threshold));
         return prefix + " 自机=" + own + " 射程=" + number(range) + " 架/机夹角=" + number(mountAngle)
                 + "° 船表/距内/圈内/空中/可见=" + loaded + "/" + insideRange + "/" + insideCone + "/" + airborne + "/" + clear
-                + " " + target + " 跟踪键=" + (primary == null || primary.isEmpty() ? "-" : primary) + " 确认=" + confirmations;
+                + " " + target + classificationDetails()
+                + " 跟踪键=" + (primary == null || primary.isEmpty() ? "-" : primary) + " 确认=" + confirmations;
+    }
+
+    private String classificationDetails() {
+        if (classification == null) return "";
+        return " 分类来源=" + classification.source + " 空中=" + classification.airborne
+                + " TAOV类型=" + classification.taovType + " 战役类型=" + classification.campaignKind
+                + " 船底/地表=" + number(classification.bottom) + "/" + number(classification.floor)
+                + " 净空=" + number(classification.bottom - classification.floor)
+                + " 原包围盒底=" + number(classification.reportedBottom)
+                + " 地形已加载=" + classification.terrainLoaded;
     }
 
     private static String number(double n) {

@@ -70,3 +70,37 @@ python tools/ai/airborne_reliability_regression/hms_close_pick.py
 ```
 
 本次未生成或部署 jar。实机验收需用项目构建环境重新打包，客户端和服务端更换同一版并重启。复飞时保留截图所示时刻前后的探针行，可把这架飞机的现场表现与上表的离线结果对照。
+
+## 实机探针显示空中分类拒绝
+
+本轮执行和整合由 Codex 主会话负责，另两个独立审查任务分别核对挂架方向与分类接线，源码基线为 `573bedfdc7b11f73b4972a3688bfbf8a1b189d53`。用户提交了 12 月 9 日的截图与 `latest.log`。相关原始日志已摘录在 [probe.log](../evidence/ir-classification-20261209/probe.log)。
+
+目标 #7 的 40 条服务端探针中，13 条在 99–821 米、轴线夹角 0.37–30.47° 时被空中分类拒绝，27 条的角度为 53.73–164.73°，处于扫描圈外。所有记录的搜索半角均为 45°、挂架与机头夹角均为 0°。以下三行均有有效的预热请求与 `NONE S0` 回执。
+
+| 日志时间 | 距离 | 夹角 | 服务端结果 |
+| --- | ---: | ---: | --- |
+| 14:35:54.632 | 186 米 | 10.27° | 空中分类未通过 |
+| 14:37:17.437 | 773 米 | 0.37° | 空中分类未通过 |
+| 14:37:24.434 | 495 米 | 5.58° | 空中分类未通过 |
+
+14:38:27 的 TAOV 回池日志确认 #7 是 `noxes-FOX3`。游戏日志记录的依赖为 TAOV 0.7.21，仓库内该蓝图的 `vehicleType` 为 `taov_core:aircraft`，NBT 含 `ai_flight` 与 `ai_air`。本次核对了已有 TAOV 0.7.21 源码档案，该版本的 `/cai spawn` 从默认黑板创建单位，仅写入名称和命名空间，留下 `taov_core:ship` 类型。旧分类把该非空类型直接当成地面或水面目标。源代码见 [默认黑板](https://github.com/shuixingyun806201590-collab/radaraddon/blob/36b8bfeab652ae9c6427ce4d2d2d989962125d71/docs/ai/reference/decompiled/taov-0.7.21/src/com/verr1/taov/foundation/data/battles/AIVehicleBlackboard.java#L152) 和 [生成入口](https://github.com/shuixingyun806201590-collab/radaraddon/blob/36b8bfeab652ae9c6427ce4d2d2d989962125d71/docs/ai/reference/decompiled/taov-0.7.21/src/com/verr1/taov/unstable/commands/AIServerCommands.java#L121)。
+
+现有日志能确定拒绝发生在空中分类，并确认这架飞机的身份。#7 的实际黑板值和最初使用的生成入口需要新版诊断补齐。已发现的默认类型路径在离线回放中能复现同类拒绝。
+
+### 修改与验证
+
+- `TaovAllyIff` 复用现有 `TaovAirFlightBridge.flightFacing`，从该船已登记的 AI 网络读取真实飞行控制器。飞控身份进入原有同世界、同游戏刻缓存，供 `AirTargetCheck` 优先确认飞机。该路径处理已生成的船体，并补上 TAOV 原生的 `taov_core:bomber` 类型。
+- 原生 TAOV 反射调用回归在基线为 15/25，本次为 25/25。检查包括默认船舶类型与真实飞控同时存在、同船 ID 换附件、下一刻移除控制器、切换世界和无黑板飞机。同一游戏刻重复读取只枚举一次，接口调用使用 TAOV 0.7.21 已核对的签名。
+- 探针回放现在编译实际 `AirTargetCheck`、`AirTargetRule` 和高度判定方法，通过玩家预热请求执行到挂架回执。103 项通过，包含日志中全部 13 组圈内距离与角度。默认船舶类型加飞控时，两次连续观测进入 `CAPT`。无飞控的船舶类型会收到分类拒绝，普通低空船体的诊断输出实际船底和地表高度。
+- 新版探针记录同一次分类使用的来源、原始 TAOV 类型、战役类型、船底高度、地表高度和地形是否已加载。聊天显示简短拒绝来源，完整数据仍写在 `[ir-probe]` 行。
+
+原有红外移动场景 621/621、船底高度 23/23 通过，旧空地套件为前述 89/96。新专项可在仓库根目录运行。
+
+```text
+python tools/ai/taov_air_identity/run.py
+python tools/ai/test_ir_rack_probe.py
+python tools/ai/test_ir_moving_scene.py
+python tools/ai/airborne_hull_height/run.py
+```
+
+本轮完成源码与离线回放，整包 Forge 构建、jar 部署和用户实机复飞仍待项目构建环境执行。现有运行日志的构建字段为 `build=unknown`，后续打包应记录实际提交。新的探针命令仍为 `/radar_airborne ir`，也可用 `/radar_airborne ir 7` 固定本次目标船号，若目标已回池重生应使用它的新船号。

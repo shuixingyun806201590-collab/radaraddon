@@ -85,13 +85,19 @@ public final class IrSceneScan {
                 continue;
             }
             if (probe != null) probe.countCone();
-            if (airOnly && !com.yourname.radaraddon.radar.AirTargetCheck.isAir(l, id)) {
-                if (probe != null) probe.hull(id, to, d, angle, "空中分类未通过");
+            var classification = airOnly && probe != null
+                    ? new com.yourname.radaraddon.radar.AirTargetDiagnostic() : null;
+            if (airOnly && !com.yourname.radaraddon.radar.AirTargetCheck.isAir(l, id, classification)) {
+                if (probe != null) {
+                    probe.hull(id, to, d, angle, "空中分类未通过");
+                    probe.classification(id, classification);
+                }
                 continue;
             }
             if (probe != null) {
                 probe.countAir();
                 probe.hull(id, to, d, angle, "可见性排序未轮到");
+                probe.classification(id, classification);
             }
             Vec3 velocity = snap.velocity(l, i);
             double heat = IrSignature.ship(IrSceneShips.heat(l, snap, i), velocity, to, spec.frontAspect);
