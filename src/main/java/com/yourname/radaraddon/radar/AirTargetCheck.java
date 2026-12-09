@@ -10,13 +10,17 @@ import com.yourname.radaraddon.munitions.AiCombatMass;
 import com.yourname.radaraddon.sensor.RadarFrame;
 import com.yourname.radaraddon.sensor.RadarSpan;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
+import com.yourname.radaraddon.vs2.VsPhysics;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.levelgen.Heightmap;
 
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.List;
 
 /**
@@ -24,6 +28,11 @@ import java.util.List;
  * FakeLevel / 非真实世界一律"判不出来"→ 按旧行为当空中（不改变任何结果）。顶层类，勿写内部类型。
  */
 public final class AirTargetCheck {
+    // Server-thread only. A missing world box can be queried by several displays in the same tick.
+    private static final Map<Long, Boolean> fallbackHeights = new HashMap<>();
+    private static WeakReference<ServerLevel> fallbackLevel = new WeakReference<>(null);
+    private static long fallbackTick = Long.MIN_VALUE;
+
     private AirTargetCheck() {}
 
     /** 这个航迹号（VS 船 / 战役单位 / 幽灵 / 虚拟目标）是不是空中目标；判不出来按空中。 */
@@ -35,16 +44,40 @@ public final class AirTargetCheck {
         Boolean taov = null;
         boolean height = false;
         if (campaign == null && id > 0L && VS2ReflectionHelper.isVS2Present()) {
-            hull = VS2ReflectionHelper.getLoadedShipById(l, id) != null;
+            Object ship = VsPhysics.loadedShipById(l, id);
+            hull = ship != null;
             if (hull) {
                 if (AiCombatMass.isTaovAi(id)) {
                     String type = TaovAllyIff.aiType(l, id);
                     if (type != null && !type.isEmpty()) taov = TaovAllyIff.isAircraftType(type);
                 }
-                if (taov == null) height = CampaignCiws.airborne(l, id);
+                if (taov == null) height = hullAir(l, id, ship);
             }
         }
         return AirTargetRule.air(campaign, hull, taov, height);
+    }
+
+    private static boolean hullAir(ServerLevel level, long id, Object ship) {
+        var box = VsPhysics.worldBounds(ship);
+        if (usable(box)) return CampaignCiws.airborne(level, box);
+
+        long now = level.getGameTime();
+        if (fallbackLevel.get() != level || fallbackTick != now) {
+            fallbackHeights.clear();
+            if (fallbackLevel.get() != level) fallbackLevel = new WeakReference<>(level);
+            fallbackTick = now;
+        }
+        Boolean measured = fallbackHeights.get(id);
+        if (measured != null) return measured;
+        box = VsPhysics.transformedHullBounds(ship);
+        boolean air = !usable(box) || CampaignCiws.airborne(level, box);
+        fallbackHeights.put(id, air);
+        return air;
+    }
+
+    private static boolean usable(net.minecraft.world.phys.AABB box) {
+        return box != null && Double.isFinite(box.minX) && Double.isFinite(box.maxX)
+                && Double.isFinite(box.minZ) && Double.isFinite(box.maxZ) && Double.isFinite(box.minY);
     }
 
     /** 不在 VS 载具里的生物 / 玩家：站地、在水里不算；鞘翅算；否则脚底离地面（不含树叶）/海面超过 6 格。 */

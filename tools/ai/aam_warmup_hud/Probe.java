@@ -282,6 +282,91 @@ public class Probe {
         AamWarmupClient.acceptServer(0,IrCaptureRules.WARMUP,rack,fresh.seq(),fresh.session()+1,"other session");
         draw(seat,true);status(HmdSymbology.labels.equals(List.of("等待回执","ACK REJ")),"rejected reply uses receipt tick");
     }
+    static int poseChecks, poseFailures;
+
+    static void radarLockPhase(int start, int duration, int speed, boolean listed, boolean inside,
+                               boolean loaded, boolean remote, boolean expectLock, String phase) {
+        VS2ReflectionHelper.clientLoaded = loaded;
+        feed.primaryLockedId = listed ? 77 : 0;
+        for (int tick = start; tick < start + duration; tick++) {
+            mc.level.tick = 300 + tick;
+            // Both aircraft translate together. The radar sample is seven ticks old.
+            Vec3 own = new Vec3(400 + speed * tick / 20.0, 240, 600);
+            Vec3 radar = remote ? new Vec3(-8000, 180, 7400) : own.add(-speed * .35, 0, 0);
+            Vec3 offset = inside ? new Vec3(0, 0, 120) : new Vec3(180, 0, 120);
+            VS2ReflectionHelper.origin = own;
+            VS2ReflectionHelper.nose = new Vec3(0, 0, 1);
+            ControlCraftCameraCompat.eye = own;
+            AirborneHmdHud.liveTarget = own.add(offset);
+            feed.radarPos = radar;
+            feed.targetPos = own.add(-speed * .35, 0, 0).add(offset);
+            draw(seat, tick % 2 == 0);
+        }
+        poseChecks++;
+        if (AamWarmupClient.isLocked() != expectLock || AamWarmupClient.fireShipId() != (expectLock ? 77 : 0)) {
+            poseFailures++;
+            System.out.println("radar pose mismatch: " + phase + ", speed=" + speed + ", remote=" + remote);
+        }
+    }
+
+    static void radarReacquisition() {
+        for (int speed : new int[]{0, 200, 550, 1000}) {
+            for (boolean remote : List.of(false, true)) {
+                init(false);
+                radarLockPhase(0, 3, speed, true, true, true, remote, true, "initial lock");
+                radarLockPhase(3, 32, speed, false, true, true, remote, false, "radar track lost");
+                radarLockPhase(35, 4, speed, true, false, true, remote, false, "outside ring");
+                radarLockPhase(39, 4, speed, true, true, true, remote, true, "same ID inside ring again");
+                radarLockPhase(43, 32, speed, true, true, false, remote, false, "seat transform unavailable");
+                radarLockPhase(75, 3, speed, true, true, true, remote, true, "seat transform restored");
+            }
+        }
+        // Outside VS client sync there is no live ship. Keep the server-supplied track usable
+        // and do not substitute the location of a remote receiving antenna for the ownship.
+        init(false);
+        AirborneHmdHud.liveTarget = null;
+        VS2ReflectionHelper.origin = new Vec3(600, 200, 800);
+        VS2ReflectionHelper.nose = new Vec3(0, 0, 1);
+        feed.radarPos = new Vec3(-8000, 200, 7500);
+        feed.targetPos = VS2ReflectionHelper.origin.add(0, 0, 2000);
+        for (int tick = 0; tick < 4; tick++) {
+            mc.level.tick = 500 + tick;
+            draw(seat, false);
+        }
+        poseChecks++;
+        if (!AamWarmupClient.isLocked() || AamWarmupClient.fireShipId() != 77) {
+            poseFailures++;
+            System.out.println("radar pose mismatch: packet-only track");
+        }
+    }
+
+    static void packetOnlyFlight() {
+        // A server-only contact at 2 km with a 20-tick radar cadence. Status updates are
+        // deliberately more recent than the target list and carry no new position.
+        for (int speed : new int[]{200, 550, 1000}) {
+            init(false);
+            AirborneHmdHud.liveTarget = null;
+            VS2ReflectionHelper.nose = new Vec3(0, 0, 1);
+            feed.targetVel = new Vec3(speed, 0, 0);
+            for (int tick = 0; tick <= 20; tick++) {
+                mc.level.tick = 600 + tick;
+                AirborneHmdHud.nowMillis = 10000 + tick * 50L;
+                feed.observationUpdatedAtMs = 10000L;
+                feed.updatedAtMs = AirborneHmdHud.nowMillis;
+                VS2ReflectionHelper.origin = new Vec3(speed * tick / 20.0, 200, 600);
+                ControlCraftCameraCompat.eye = VS2ReflectionHelper.origin;
+                feed.targetPos = new Vec3(0, 200, 2600);
+                feed.radarPos = new Vec3(-8000, 210, 7400);
+                draw(seat, true);
+                if (tick < 2) continue;
+                double age = Math.min(.35, tick / 20.0);
+                Vec3 expectedPin = feed.targetPos.add(feed.targetVel.scale(age));
+                poseChecks++;
+                if (!AamWarmupClient.isLocked() || err(1, expectedPin) > 1) poseFailures++;
+            }
+        }
+    }
+
     public static void main(String[] args) {
         boolean baseline=args[0].equals("baseline");
         for(int fps:new int[]{30,60,144})
@@ -296,6 +381,11 @@ public class Probe {
                 for(boolean hide:List.of(false,true)) gap(fps,ir,hide);
         recover(true); recover(false); invalidPose(); edgeCases(); staleOwner(); snapshotAndExpiry(); input();
         serverFeedback();
+        radarReacquisition();
+        packetOnlyFlight();
+        System.out.printf("radarPoseChecks=%d radarPoseFailures=%d%n",poseChecks,poseFailures);
+        if (args[0].equals("radar-pose-baseline") ? poseFailures == 0 : args[0].equals("candidate") && poseFailures != 0)
+            throw new AssertionError("unexpected radar pose result");
         System.out.printf("statusCases=%d statusMismatches=%d%n",statusCases,statusMismatches);
         System.out.printf("case=%s frames=%d largeErrorFrames=%d irErrorFrames=%d radarErrorFrames=%d maxLargePx=%.2f maxSmallPx=%.2f%n",
                 args[0],frames,largeMismatch,irMismatch,radarMismatch,maxLargeError,maxSmallError);

@@ -849,7 +849,7 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
     /** 机头方向（世界）。绑普通雷达天线块（非 AESA）时扫描空域相对它；不在船上时用玩家设的方位。 */
     private Vec3 noseDir(ServerLevel level) {
         Object ship = VS2ReflectionHelper.getShipManagingPos(level, worldPosition);
-        Vec3 fwd = ship != null ? VS2ReflectionHelper.getShipForward(ship) : null;
+        Vec3 fwd = ship != null ? VS2ReflectionHelper.getShipNose(ship) : null;
         if (fwd != null && fwd.lengthSqr() > 1e-8) return fwd;
         return ScanContext.headingToDir(scrScanAngle);
     }

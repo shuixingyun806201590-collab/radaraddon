@@ -1,0 +1,166 @@
+import java.lang.ref.WeakReference;
+import java.lang.reflect.Method;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Set;
+
+public class Probe {
+    static int checks;
+    static Set<String> failures = new java.util.LinkedHashSet<>();
+    static void expect(String name, boolean actual, boolean expected) {
+        checks++;
+        if (actual != expected) failures.add(name);
+    }
+    public static void main(String[] args) {
+        ServerLevel level = new ServerLevel();
+        Hull hull = level.hull;
+        expect("reported-air", AirTargetCheck.isAir(level, 1), true);
+        expect("reported avoids fallback", hull.reads == 0, true);
+        hull.world = null;
+        level.tick++;
+        expect("missing-world-air", AirTargetCheck.isAir(level, 1), true);
+        int reads = hull.reads;
+        expect("same-tick second consumer", AirTargetCheck.isAir(level, 1), true);
+        expect("one fallback for both consumers", reads == hull.reads, true);
+        expect("CIWS rejects missing bounds", CampaignCiws.airborne(level, 1), false);
+        level.tick++;
+        hull.y = 69;
+        expect("strict six blocks above sea", AirTargetCheck.isAir(level, 1), false);
+        level.tick++;
+        hull.y = 69.01;
+        expect("just above boundary", AirTargetCheck.isAir(level, 1), true);
+        level.tick++;
+        hull.y = 61;
+        expect("waterline", AirTargetCheck.isAir(level, 1), false);
+        level.height = 100;
+        level.tick++;
+        hull.y = 105;
+        expect("resident hill", AirTargetCheck.isAir(level, 1), false);
+        // Roll 90 degrees: the long local X axis lowers the world bottom by 20 blocks.
+        level.tick++;
+        hull.bank = true;
+        hull.y = 120;
+        expect("banked hull touches hill", AirTargetCheck.isAir(level, 1), false);
+        level.tick++;
+        hull.y = 130;
+        expect("banked hull clears hill", AirTargetCheck.isAir(level, 1), true);
+        level.tick++;
+        hull.local = null;
+        expect("geometry unknown", AirTargetCheck.isAir(level, 1), true);
+        hull.world = new AABB(0, 10, 0, 2, 12, 2);
+        expect("fresh measured low overrides fallback", AirTargetCheck.isAir(level, 1), false);
+        expect("CIWS below", CampaignCiws.airborne(level, 1), false);
+        hull.world = new AABB(0, 180, 0, 2, 182, 2);
+        expect("CIWS above", CampaignCiws.airborne(level, 1), true);
+        level.tick++;
+        hull.world = null;
+        hull.local = new AABB(-20, 0, -2, 20, 2, 2);
+        hull.y = Double.NaN;
+        expect("invalid pose unknown", AirTargetCheck.isAir(level, 1), true);
+        ServerLevel other = new ServerLevel();
+        other.tick = level.tick;
+        other.hull.world = null;
+        other.hull.y = 62;
+        expect("separate level at same tick", AirTargetCheck.isAir(other, 1), false);
+        level.taov = "ship";
+        expect("explicit TAOV surface", AirTargetCheck.isAir(level, 1), false);
+        level.taov = "aircraft";
+        expect("explicit TAOV air", AirTargetCheck.isAir(level, 1), true);
+        level.campaign = new CampaignUnit(false);
+        expect("campaign priority", AirTargetCheck.isAir(level, 1), false);
+        level.campaign = null;
+        level.hull = null;
+        expect("unloaded remains unknown", AirTargetCheck.isAir(level, 1), true);
+        expect("fake world", AirTargetCheck.isAir(null, 1), true);
+        Set<String> expected = args[0].equals("baseline")
+                ? Set.of("missing-world-air", "same-tick second consumer", "just above boundary",
+                         "banked hull clears hill", "geometry unknown", "invalid pose unknown")
+                : Set.of();
+        System.out.printf("%d/%d passed; failed=%s%n", checks - failures.size(), checks, failures);
+        if (!failures.equals(expected)) throw new AssertionError("Unexpected result");
+    }
+}
+class AirTargetCheck { /*AIR*/ }
+class CampaignCiws { /*CLEARANCE*/ }
+class AirTargetRule { /*RULE*/ }
+class VsPhysics {
+    static Object loadedShipById(ServerLevel l, long id) { return l.hull; }
+    static AABB worldBounds(Object h) { return ((Hull) h).world; }
+    static AABB localBounds(Object h) { return ((Hull) h).local; }
+    /*TRANSFORM*/
+}
+class VS2ReflectionHelper {
+    static boolean isLiveMinecraftLevel(ServerLevel l) { return true; }
+    static boolean isVS2Present() { return true; }
+    static Object getLoadedShipById(ServerLevel l, long id) { return l.hull; }
+    static AABB getShipAABB(Object h) { return ((Hull) h).world; }
+}
+class AirFixtures {
+    static ServerLevel level;
+}
+class CampaignUnit {
+    boolean kind;
+    CampaignUnit(boolean kind) { this.kind = kind; }
+}
+class CampaignRuntime {
+    static CampaignUnit unit(ServerLevel l, long id) { AirFixtures.level = l; return l.campaign; }
+}
+class PlayerAirFeel { static boolean aircraft(boolean kind) { return kind; } }
+class AiCombatMass { static boolean isTaovAi(long id) { return AirFixtures.level.taov != null; } }
+class TaovAllyIff {
+    static String aiType(ServerLevel l,long id) { return l.taov; }
+    static boolean isAircraftType(String type) { return "aircraft".equals(type); }
+}
+class ServerLevel {
+    long tick;
+    int height = -1;
+    String taov;
+    CampaignUnit campaign;
+    Hull hull = new Hull();
+    long getGameTime() { return tick; }
+    int getSeaLevel() { return 63; }
+    ServerLevel getChunkSource() { return this; }
+    ServerLevel getChunkNow(int x, int z) {
+        if (Math.abs(x)>4 || Math.abs(z)>4) throw new AssertionError("Shipyard offset leaked to the terrain query");
+        return height < 0 ? null : this;
+    }
+    int getHeight(int type, int x, int z) { return height; }
+}
+class Mth { static int floor(double x) { return (int) Math.floor(x); } }
+class Heightmap { static class Types { static int MOTION_BLOCKING_NO_LEAVES; } }
+class CampaignIntel { static boolean airborne(double y, double floor) { return y-floor>6; } }
+class AABB {
+    final double minX,minY,minZ,maxX,maxY,maxZ;
+    AABB(double x,double y,double z,double X,double Y,double Z) {
+        minX=x; minY=y; minZ=z; maxX=X; maxY=Y; maxZ=Z;
+    }
+}
+class Vector3d {
+    double x,y,z;
+    boolean isFinite() { return Double.isFinite(x)&&Double.isFinite(y)&&Double.isFinite(z); }
+}
+class ReflectCache {
+    static Method publicMethod(Class<?> cls, String name) throws NoSuchMethodException { return cls.getMethod(name); }
+}
+class Hull implements ShipTransform {
+    double y=150;
+    boolean bank;
+    int reads;
+    static final double YARD=12000000;
+    AABB local=new AABB(YARD-20, 0, -2, YARD+20, 2, 2);
+    AABB world=new AABB(-20, y, -2, 20, y+2, 2);
+    public ShipTransform getTransform() { reads++; return this; }
+    public Hull getShipToWorld() { return this; }
+    // Boundary substitute for JOML's transformAab; enumerate physical hull corners.
+    public void transformAab(double x, double y0, double z, double X, double Y, double Z, Vector3d min, Vector3d max) {
+        min.x=min.y=min.z=Double.POSITIVE_INFINITY;
+        max.x=max.y=max.z=Double.NEGATIVE_INFINITY;
+        for (double a : new double[]{x-YARD, X-YARD}) for (double b : new double[]{y0,Y}) for (double c : new double[]{z,Z}) {
+            double wx = bank ? -b : a, wy = y + (bank ? a : b);
+            min.x=Math.min(min.x,wx); max.x=Math.max(max.x,wx);
+            min.y=Math.min(min.y,wy); max.y=Math.max(max.y,wy);
+            min.z=Math.min(min.z,c); max.z=Math.max(max.z,c);
+        }
+    }
+}
+interface ShipTransform { Hull getShipToWorld(); }

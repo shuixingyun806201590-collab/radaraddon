@@ -2,6 +2,7 @@ package com.yourname.radaraddon.guidance.aam;
 
 import com.yourname.radaraddon.bread.procedures.RackVsLaunch;
 import com.yourname.radaraddon.guidance.ir.IrCue;
+import com.yourname.radaraddon.guidance.ir.IrSceneShips;
 import com.yourname.radaraddon.guidance.ir.IrRackSeeker;
 import com.yourname.radaraddon.guidance.ir.IrRackView;
 import com.yourname.radaraddon.guidance.ir.IrSeekerSpec;
@@ -115,8 +116,10 @@ public final class IrLaunchCueService {
         // Radar lock = pointing cue only.
         Vec3 cueDir = null;
         if (cue != 0L && cue != own && from != null) {
-            var c = VsShipCache.get(level, cue);
-            if (c.isPresent()) cueDir = c.get().pos().subtract(from);
+            Vec3 target = com.yourname.radaraddon.campaign.CampaignSavedData.contactId(cue)
+                    ? VsShipCache.get(level, cue).map(VsShipCache.CachedShip::pos).orElse(null)
+                    : IrSceneShips.get(level).position(cue);
+            if (target != null) cueDir = target.subtract(from);
         }
         return IrRackSeeker.observe(level, new IrCaptureKey(player, rackPos.asLong()), from, nose, cueDir,
                 IrSeekerSpec.forRack(rackKind), own, null, true); // AIR-GND-1: aircraft IR racks see air heat only

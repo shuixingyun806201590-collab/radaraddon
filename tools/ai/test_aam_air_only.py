@@ -276,7 +276,9 @@ def checks(src, table=False):
     isair = method(chk, "public static boolean isAir(ServerLevel l, long id)")
     ok(re.search(r"isLiveMinecraftLevel\(l\)\)\s*return true;", isair), "W isAir: FakeLevel guard first, unknown = air")
     ok("CampaignRuntime.unit(l, id)" in isair and "PlayerAirFeel.aircraft(u.kind)" in isair, "W isAir: campaign kind rule")
-    ok("TaovAllyIff.isAircraftType(type)" in isair and "CampaignCiws.airborne(l, id)" in isair, "W isAir: TAOV type, then hull height")
+    hull_air = method(chk, "private static boolean hullAir(")
+    ok("TaovAllyIff.isAircraftType(type)" in isair and "if (taov == null) height = hullAir" in isair
+       and "CampaignCiws.airborne(level, box)" in hull_air, "W isAir: TAOV type, then measured hull clearance")
     ok("public static boolean airborne(ServerLevel l,long id)" in src["ciws"], "W CampaignCiws.airborne reused (public)")
     for bad in ("discard(", "setPos(", ".pin(", "class ") :
         n = chk.count(bad)
@@ -327,7 +329,7 @@ def checks(src, table=False):
     drop = method(mgs, "private static void dropSurfaceTarget(")
     ok('remove("target_ship")' in drop and "discard" not in drop and "setPos" not in drop, "W drop only removes target keys")
     sc = method(scene, "public static List<IrHeatSource> scan(ServerLevel l,Vec3 pos,Vec3 axis,double halfDeg,IrSeekerSpec spec,long ownShip,UUID ownEntity,boolean airOnly)")
-    ok("airOnly&&!com.yourname.radaraddon.radar.AirTargetCheck.isAir(l,ship.id())" in sc, "W IR: ships filtered")
+    ok("if (airOnly && !com.yourname.radaraddon.radar.AirTargetCheck.isAir(l, id)) continue;" in sc, "W IR: ships filtered")
     ok("airOnly&&!com.yourname.radaraddon.radar.AirTargetCheck.isAirLiving(l,e)" in sc, "W IR: living filtered")
     ok("airOnly&&!com.yourname.radaraddon.campaign.PlayerAirFeel.aircraft(u.kind)" in sc, "W IR: campaign units filtered")
     flare = sc[sc.find("// Flares"):sc.find("// Campaign virtual")]
@@ -364,7 +366,7 @@ MUTANTS = [
     ("scope", "        HudWeaponClassSync.tick(radarPos);", "", "client never reports weapon"),
     ("mgs", 'dropSurfaceTarget(entity, shipId, "register");', "", "register gate removed"),
     ("mgs", "            if (surfaceTarget) shipId = 0L; // AIR-GND-1: no ground / surface cue; the seeker searches the air\n", "", "IR cue on ground"),
-    ("scene", "if(airOnly&&!com.yourname.radaraddon.radar.AirTargetCheck.isAir(l,ship.id()))continue;", "", "IR ship filter removed"),
+    ("scene", "if (airOnly && !com.yourname.radaraddon.radar.AirTargetCheck.isAir(l, id)) continue;", "", "IR ship filter removed"),
     ("scene", "double heat=IrSignature.flare(f.age);", "if(airOnly)continue;double heat=IrSignature.flare(f.age);", "flares filtered"),
     ("cue", "own, null, true);", "own, null, false);", "aircraft rack not air-only"),
     ("check", "isLiveMinecraftLevel(l)) return true;", "isLiveMinecraftLevel(l)) return false;", "FakeLevel = ground"),

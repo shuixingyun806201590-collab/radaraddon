@@ -262,12 +262,24 @@ public final class AamWarmupClient {
         long gt = mc.level.getGameTime();
         AirbornePylonSnap pylon = HudRadarScope.selectedAam(seat);
         if (pylon == null) pylon = HudRadarScope.firstLoadedAam(seat);
-        if (pylon == null || !pylon.loaded() || !pylon.aamFamily()) {
+        boolean empty = pylon == null || !pylon.loaded() || !pylon.aamFamily();
+        // The lock check and the displayed ring must use the same aircraft pose. A remote radar can
+        // report its own position, and even an onboard radar packet can be several ticks old.
+        boolean needsPose = draw || (!empty && !pylon.irAam() && gt != lastLockTick);
+        Vec3 origin = null;
+        Vec3 nose = null;
+        if (needsPose) {
+            Object owner = seat == null ? null : VS2ReflectionHelper.getShipManagingPos(mc.level, seat);
+            Object ship = owner == null ? null : VsPhysics.loadedShipById(mc.level, VsPhysics.shipId(owner));
+            origin = seatOrigin(mc, seat, owner, ship);
+            nose = ship != null ? VS2ReflectionHelper.getShipNose(ship) : ControlCraftCameraCompat.lookVec(mc);
+        }
+        if (empty) {
             if (emptySince == Long.MIN_VALUE || gt < emptySince) emptySince = gt;
             if (gt - emptySince >= EMPTY_HOLD) {
                 reset();
             } else if (draw) {
-                drawRings(g, font, mc, seat, feed, alpha, true);
+                drawRings(g, font, mc, origin, nose, feed, alpha, true);
             }
             return;
         }
@@ -309,7 +321,7 @@ public final class AamWarmupClient {
                 }
             } else {
                 long cand = 0L;
-                if (lok != 0L && inSeekerPos(mc, lok, feed, ownPos(mc, seat, feed), shipNose(mc, seat),
+                if (lok != 0L && inSeekerPos(mc, lok, feed, origin, nose,
                         railCone, tickProf.seekerRange())) {
                     cand = lok;
                 }
@@ -317,27 +329,16 @@ public final class AamWarmupClient {
             }
         }
 
-        if (draw) drawRings(g, font, mc, seat, feed, alpha, false);
+        if (draw) drawRings(g, font, mc, origin, nose, feed, alpha, false);
     }
 
-    private static void drawRings(GuiGraphics g, Font font, Minecraft mc, BlockPos seat,
+    private static void drawRings(GuiGraphics g, Font font, Minecraft mc, @Nullable Vec3 origin, @Nullable Vec3 nose,
                                   @Nullable SensorFeedCache.AirborneFeed feed, float alpha, boolean held) {
         int sw = mc.getWindow().getGuiScaledWidth();
         int sh = mc.getWindow().getGuiScaledHeight();
         int largeR = coneRadiusPx(tickProf.railHalfConeDeg(), sh);
         int smallR = Mth.clamp(coneRadiusPx(IR_GATE_DEG, sh), 10, Math.max(12, largeR / 3));
 
-        // Read the aircraft where VS drew it this frame. The radar feed can be old or come from another antenna.
-        Object owner = seat == null ? null : VS2ReflectionHelper.getShipManagingPos(mc.level, seat);
-        Object ship = owner == null ? null : VsPhysics.loadedShipById(mc.level, VsPhysics.shipId(owner));
-        Vec3 origin = null;
-        if (ship != null) {
-            origin = VS2ReflectionHelper.shipyardPosToWorld(ship,
-                    seat.getX() + 0.5, seat.getY() + 0.5, seat.getZ() + 0.5);
-        } else if (owner == null && seat != null && !VsPhysics.isShipyardBlock(mc.level, seat)) {
-            origin = Vec3.atCenterOf(seat);
-        }
-        Vec3 nose = ship != null ? VS2ReflectionHelper.getShipNose(ship) : ControlCraftCameraCompat.lookVec(mc);
         AirborneHmdHudPos bore = projectAxis(mc, origin, nose, sw, sh);
         boolean locked = isLocked();
         int base = locked ? HmdSymbology.MISSILE : (irMode && !held ? 0xFFE8F0F8 : HmdSymbology.PHOS);
@@ -458,7 +459,7 @@ public final class AamWarmupClient {
         Vec3 fb = null, fv = Vec3.ZERO;
         long at = 0L;
         if (feed != null) {
-            at = feed.updatedAtMs;
+            at = feed.observationUpdatedAtMs > 0L ? feed.observationUpdatedAtMs : feed.updatedAtMs;
             if (id == feed.primaryLockedId && feed.targetPos != null && feed.targetPos.lengthSqr() > 1) {
                 fb = feed.targetPos;
                 fv = feed.targetVel;
@@ -490,22 +491,15 @@ public final class AamWarmupClient {
         return 0L;
     }
 
-    private static Vec3 ownPos(Minecraft mc, BlockPos seat, @Nullable SensorFeedCache.AirborneFeed feed) {
-        if (feed != null && feed.radarPos != null && feed.radarPos.lengthSqr() > 1) return feed.radarPos;
-        if (mc.level != null && seat != null) return AirborneHmdHud.radarWorldPos(mc.level, seat);
-        return ControlCraftCameraCompat.eyePos(mc);
-    }
-
-    private static Vec3 shipNose(Minecraft mc, BlockPos seat) {
-        if (mc.level != null && VS2ReflectionHelper.isVS2Present() && seat != null) {
-            Object ship = VS2ReflectionHelper.getShipManagingPos(mc.level, seat);
-            if (ship != null) {
-                Vec3 f = VS2ReflectionHelper.getShipNose(ship);
-                if (f != null && f.lengthSqr() > 1e-8) return f;
-            }
+    @Nullable
+    private static Vec3 seatOrigin(Minecraft mc, @Nullable BlockPos seat, @Nullable Object owner, @Nullable Object ship) {
+        if (seat == null) return null;
+        if (ship != null) {
+            return VS2ReflectionHelper.shipyardPosToWorld(ship,
+                    seat.getX() + 0.5, seat.getY() + 0.5, seat.getZ() + 0.5);
         }
-        Vec3 look = ControlCraftCameraCompat.lookVec(mc);
-        return look == null ? new Vec3(0, 0, 1) : look.normalize();
+        if (owner != null || VsPhysics.isShipyardBlock(mc.level, seat)) return null;
+        return Vec3.atCenterOf(seat);
     }
 
     @Nullable

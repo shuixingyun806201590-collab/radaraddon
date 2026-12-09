@@ -114,6 +114,15 @@ public final class VsPhysics {
       return list == null ? Collections.emptyList() : list;
    }
 
+   /** Read the current dimension's loaded hulls without touching terrain or the global saved-ship index. */
+   public static List<Object> loadedShips(Level level) {
+      List<Object> ships = VS2ReflectionHelper.loadedShipSnapshot(level);
+      if (ships.isEmpty()) return ships;
+      String dimension = levelDimension(level);
+      ships.removeIf(ship -> dimension == null || !dimension.equals(shipDimension(ship)));
+      return ships;
+   }
+
    /** Shared VS spatial broadphase, copied because the helper's scratch view is reused. */
    public static List<Object> rayShips(Level level, Vec3 from, Vec3 to) {
       if (!isLiveLevel(level)) return Collections.emptyList();
@@ -246,6 +255,24 @@ public final class VsPhysics {
 
    @Nullable
    public static AABB worldBounds(Object ship) { return ship == null ? null : VS2ReflectionHelper.getShipAABB(ship); }
+   /** Rebuild a server hull's world box from its local bounds and current simulation pose. */
+   @Nullable
+   public static AABB transformedHullBounds(Object ship) {
+      AABB local = localBounds(ship);
+      if (local == null) return null;
+      try {
+         Method getter = ReflectCache.publicMethod(ship.getClass(), "getTransform");
+         if (getter == null || !(getter.invoke(ship) instanceof org.valkyrienskies.core.api.ships.properties.ShipTransform pose)) return null;
+         org.joml.Vector3d min = new org.joml.Vector3d(), max = new org.joml.Vector3d();
+         pose.getShipToWorld().transformAab(local.minX, local.minY, local.minZ,
+               local.maxX, local.maxY, local.maxZ, min, max);
+         if (!min.isFinite() || !max.isFinite()) return null;
+         return new AABB(min.x, min.y, min.z, max.x, max.y, max.z);
+      } catch (ReflectiveOperationException | RuntimeException unavailable) {
+         return null;
+      }
+   }
+
    public static boolean isShipyardBlock(Level level, BlockPos pos) {
       return pos != null && VS2ReflectionHelper.isOfficialShipyardChunk(level, pos.getX() >> 4, pos.getZ() >> 4);
    }

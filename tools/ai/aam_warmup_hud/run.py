@@ -7,6 +7,7 @@ import tempfile
 parser = argparse.ArgumentParser()
 parser.add_argument("source", type=Path, nargs="?", help="AamWarmupClient.java to test (defaults to the checkout copy)")
 controls = parser.add_mutually_exclusive_group()
+controls.add_argument("--radar-pose-baseline", action="store_true", help="require reproduction of the high-speed radar lock defect")
 controls.add_argument("--status-baseline", action="store_true", help="require reproduction of the pre-fix HUD status/axis defects")
 controls.add_argument("--baseline", action="store_true", help="require reproduction of the pre-fix defects")
 parser.add_argument("--checkout", type=Path, default=Path.cwd(), help="repository root (default: current working directory)")
@@ -94,7 +95,7 @@ stub(base+"client.display","SensorFeedCache","""import java.util.*;
 import net.minecraft.world.phys.Vec3;
 public class SensorFeedCache {
     public static class AirborneFeed {
-        public Vec3 radarPos,targetPos,targetVel; public long updatedAtMs,primaryLockedId;
+        public Vec3 radarPos,targetPos,targetVel; public long updatedAtMs,observationUpdatedAtMs,primaryLockedId;
         public List<Long> lockedShipIds = List.of();
         public List<Contact> targets = List.of();
     }
@@ -140,12 +141,19 @@ public class VS2ReflectionHelper {
         return ship==CLIENT_SHIP ? origin : origin.add(7,2,-9);
     }
 }""")
+hud_source = (production / "client/hmd/AirborneHmdHud.java").read_text(encoding="utf-8")
+pin_start = hud_source.index("    static Vec3 visorPin(")
+pin_end = hud_source.index("\n    }", pin_start) + len("\n    }")
+pin_method = hud_source[pin_start:pin_end].replace("System.currentTimeMillis()", "nowMillis")
 stub(base+"client.hmd","AirborneHmdHud","""import net.minecraft.world.phys.Vec3;
 import net.minecraft.core.BlockPos; import net.minecraft.world.level.Level; import net.minecraft.client.Minecraft;
+import net.minecraft.util.Mth;
 public class AirborneHmdHud{
-    public static Vec3 visorPin(Minecraft mc,long id,Vec3 fb,Vec3 fv,long at){return fb;}
+    public static Vec3 liveTarget;
+    public static long nowMillis;
+    static Vec3 visorCenter(Minecraft mc,long id,Vec3 fallback){return liveTarget;}
     public static Vec3 radarWorldPos(Level l,BlockPos p){return com.yourname.radaraddon.vs2.VS2ReflectionHelper.origin;}
-}""")
+""" + pin_method + "\n}")
 stub(base+"client.hmd","HudRadarScope","""import net.minecraft.core.BlockPos;
 import com.yourname.radaraddon.network.AirbornePylonSnap;
 public class HudRadarScope {
@@ -196,4 +204,6 @@ with tempfile.TemporaryDirectory() as tmp:
     classes += [str(source_under_test), str(production/"client/hmd/AamFireGate.java"), str(production/"client/hmd/AirborneHmdHudPos.java"), str(Path(__file__).with_name("Probe.java"))]
     subprocess.run(["java","-m","jdk.compiler/com.sun.tools.javac.Main","-source","17","-target","17","-Xlint:-options","-encoding","UTF-8","-d",str(out),*classes],check=True)
     mode = "baseline" if args.baseline else "status-baseline" if args.status_baseline else "candidate"
+    if args.radar_pose_baseline:
+        mode = "radar-pose-baseline"
     subprocess.run(["java","-cp",str(out),"com.yourname.radaraddon.client.hmd.Probe",mode],check=True)

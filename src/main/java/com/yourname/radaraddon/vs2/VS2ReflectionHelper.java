@@ -1599,12 +1599,29 @@ public class VS2ReflectionHelper {
         return null;
     }
 
+    /** Current loaded membership only. Enumerating ShipData would include unloaded and stored hulls. */
+    static List<Object> loadedShipSnapshot(Level level) {
+        List<Object> ships = new ArrayList<>();
+        if (!isVS2Present() || !isLiveMinecraftLevel(level)) return ships;
+        try {
+            Object loaded = loadedShipCollection(level);
+            if (loaded != null) appendShips(loaded, ships);
+        } catch (ReflectiveOperationException | RuntimeException unavailable) {
+            return ships;
+        }
+        return ships;
+    }
+
+    private static Object loadedShipCollection(Level level) throws ReflectiveOperationException {
+        Object world = invokeShipObjectWorld(level);
+        return world == null ? null
+                : classMethod(SW_GET_LOADED_SHIPS, world.getClass(), "getLoadedShips").invoke(world);
+    }
+
     public static Object getLoadedShipById(Level level, long shipId) {
         if (!isVS2Present() || level == null || shipId <= 0L) return null;
         try {
-            Object world = invokeShipObjectWorld(level);
-            if (world == null) return null;
-            Object loaded = classMethod(SW_GET_LOADED_SHIPS, world.getClass(), "getLoadedShips").invoke(world);
+            Object loaded = loadedShipCollection(level);
             if (loaded == null) return null;
             Object found = classMethod(LOADED_SHIPS_GET_BY_ID, loaded.getClass(), "getById", long.class)
                     .invoke(loaded, shipId);

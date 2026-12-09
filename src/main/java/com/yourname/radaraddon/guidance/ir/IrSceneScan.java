@@ -4,8 +4,6 @@ import com.yourname.radaraddon.guidance.aam.AamSeekerLogic;
 import com.yourname.radaraddon.guidance.aam.CountermeasureCloud;
 import com.yourname.radaraddon.guidance.aam.DecoyCloudIndex;
 import com.yourname.radaraddon.guidance.aam.DecoySim;
-import com.yourname.radaraddon.guidance.aam.IrHeatIndex;
-import com.yourname.radaraddon.vs2.VsShipCache;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
@@ -53,14 +51,24 @@ public final class IrSceneScan {
         double cosHalf=Math.cos(Math.toRadians(Math.min(89,halfDeg+1.5))),rangeSq=spec.range*spec.range;
         // VS ships and aircraft: one shared per-tick snapshot, no per-scan query/sort
         IrSceneShipsSnap snap=IrSceneShips.get(l);
-        for(int i=0;i<snap.ships.length;i++){
-            VsShipCache.CachedShip ship=snap.ships[i];
-            if(ship.id()==ownShip||ship.id()==0)continue;Vec3 to=ship.pos().subtract(pos);double dSq=to.lengthSqr();if(dSq>rangeSq||dSq<1e-6)continue;
-            double d=Math.sqrt(dSq),allow=Math.toDegrees(Math.atan2(.5*Math.max(ship.dx(),ship.dz()),d));
-            if(IrSeekerLogic.angleDeg(axis,to)>halfDeg+allow)continue;
-            if(airOnly&&!com.yourname.radaraddon.radar.AirTargetCheck.isAir(l,ship.id()))continue;
-            double heat=IrSignature.ship(IrSceneShips.heat(l,snap,i),ship.vel(),to,spec.frontAspect);
-            IrHeatSource h=new IrHeatSource(IrHeatSource.SHIP,"ship:"+ship.id(),ship.pos(),ship.vel(),IrSignature.apparent(heat,d));h.shipId=ship.id();out.add(h);
+        for (int i = 0; i < snap.size(); i++) {
+            long id = snap.id(i);
+            if (id == ownShip || id == 0) continue;
+            Vec3 center = snap.position(i);
+            if (center == null) continue;
+            Vec3 to = center.subtract(pos);
+            double dSq = to.lengthSqr();
+            if (dSq > rangeSq || dSq < 1e-6) continue;
+            double d = Math.sqrt(dSq);
+            double angle = IrSeekerLogic.angleDeg(axis, to);
+            if (angle > halfDeg && angle > halfDeg + Math.toDegrees(Math.atan2(snap.halfWidth(l, i), d))) continue;
+            if (airOnly && !com.yourname.radaraddon.radar.AirTargetCheck.isAir(l, id)) continue;
+            Vec3 velocity = snap.velocity(l, i);
+            double heat = IrSignature.ship(IrSceneShips.heat(l, snap, i), velocity, to, spec.frontAspect);
+            IrHeatSource hull = new IrHeatSource(IrHeatSource.SHIP, "ship:" + id, center, velocity,
+                    IrSignature.apparent(heat, d));
+            hull.shipId = id;
+            out.add(hull);
         }
         // Players and mobs (players aboard a VS ship are inside that ship's signature); box bounded to the cone
         double lr=Math.min(LIVING_RANGE,spec.range);Vec3 far=pos.add(axis.scale(lr));double pad=lr*Math.tan(Math.toRadians(Math.min(60,halfDeg)))+4;
