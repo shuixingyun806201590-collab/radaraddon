@@ -470,7 +470,7 @@ public final class SensorFeedCache {
         for (AirborneFeed f : AIRBORNE.values()) {
             if (f == null || !f.fromRadar || f.pos == null) continue;
             if (now - f.updatedAtMs > maxAgeMs) continue;
-            if (view != null && !sameAirframe(view, f.pos)) continue;
+            if (view != null && !isRadarBlockAlias(view, f.pos)) continue;
             if (f.updatedAtMs >= bestAt) {
                 bestAt = f.updatedAtMs;
                 best = f.pos;
@@ -604,8 +604,36 @@ public final class SensorFeedCache {
         return pos == null ? null : TRACKING.get(pos);
     }
 
+    /** 新面板可能在同一个世界方块上打开另一架飞机的雷达。 */
+    public static void beginRadarView(BlockPos view) {
+        if (view == null) return;
+        BlockPos previous = AIRBORNE_ALIAS.get(view);
+        if (previous != null && !isRadarBlockAlias(view, previous)) {
+            AIRBORNE_ALIAS.remove(view, previous);
+        }
+    }
+
+    /** 与服务端 menuIsThis 一致，世界坐标必须落在这块雷达上。另一副同机天线也有独立画面。 */
+    private static boolean isRadarBlockAlias(BlockPos view, BlockPos source) {
+        if (view.equals(source)) return true;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc == null || mc.level == null || !VS2ReflectionHelper.isVS2Present()) return false;
+        if (VS2ReflectionHelper.getShipManagingPos(mc.level, view) != null) return false;
+        Object ship = VS2ReflectionHelper.getShipManagingPos(mc.level, source);
+        return ship != null && source.equals(VS2ReflectionHelper.worldToShipyard(ship, view));
+    }
+
+    /** 一个视图只使用自己的数据包，已确认的坐标对应关系随飞行保持。 */
+    public static boolean matchesRadarPicture(BlockPos view, BlockPos source) {
+        if (view == null || source == null) return false;
+        if (view.equals(source)) return true;
+        AirborneFeed selected = getAirborne(view);
+        if (selected != null && selected.fromRadar) return source.equals(selected.pos);
+        return isRadarBlockAlias(view, source);
+    }
+
     public static void aliasAirborne(BlockPos view, BlockPos real) {
-        if (view == null || real == null || view.equals(real)) return;
+        if (view == null || view.equals(real) || !matchesRadarPicture(view, real)) return;
         AIRBORNE_ALIAS.put(view.immutable(), real.immutable());
     }
 
@@ -618,7 +646,7 @@ public final class SensorFeedCache {
         for (AirborneFeed f : AIRBORNE.values()) {
             if (f == null || !f.fromRadar || f.pos == null) continue;
             if (now - f.updatedAtMs > maxAgeMs) continue;
-            if (!sameAirframe(view, f.pos)) continue;
+            if (!isRadarBlockAlias(view, f.pos)) continue;
             n++;
             only = f.pos;
             if (n > 1) return;

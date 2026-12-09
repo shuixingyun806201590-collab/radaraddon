@@ -5,6 +5,7 @@ import com.yourname.radaraddon.client.ControlCraftCameraCompat;
 import com.yourname.radaraddon.client.HeadTrackRenderer;
 import com.yourname.radaraddon.client.display.SensorFeedCache;
 import com.yourname.radaraddon.guidance.aam.AamProfile;
+import com.yourname.radaraddon.guidance.aam.IrCaptureRules;
 import com.yourname.radaraddon.network.AirbornePylonSnap;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import com.yourname.radaraddon.vs2.VsPhysics;
@@ -48,6 +49,8 @@ public final class AamWarmupClient {
     private static int serverSeq;
     private static int serverSession;
     private static String serverDetail = "";
+    // Receipt timestamps are for HUD text only. The action gate retains its original observation clock.
+    private static long displayAckTick = Long.MIN_VALUE;
     private static long rejectTick = Long.MIN_VALUE;
     private static int observeSeq;
     private static int sessionEpoch;
@@ -61,7 +64,7 @@ public final class AamWarmupClient {
     private static long emptySince = Long.MIN_VALUE;
     /** 服务端挂架导引头（IR-R2）：光轴（世界方向）、锁定、信号 0..1、收到时的客户端 tick。 */
     private static Vec3 seekAxis;
-    private static boolean seekLocked;
+    private static int seekSeq;
     private static double seekSignal;
     private static long seekTick = Long.MIN_VALUE;
     private static int toneTicks;
@@ -97,9 +100,10 @@ public final class AamWarmupClient {
         if (!warm) return;
         if (!AamFireGate.ackAcceptable(session, sessionEpoch, rackKey(rack), rackKey(lastRack),
                 seq, observeSeq, serverSeq)) {
-            rejectTick = lastLockTick;
+            rejectTick = clientTick();
             return;
         }
+        if (seq != serverSeq) displayAckTick = clientTick();
         serverDetail = detail == null ? "" : detail;
         serverShip = ship;
         serverCode = code;
@@ -114,12 +118,19 @@ public final class AamWarmupClient {
                                     boolean locked, double signal, int code) {
         if (!warm || !irMode) return;
         if (session == 0 || session != sessionEpoch || rack == null || lastRack == null || !rack.equals(lastRack)) return;
+        long now = clientTick();
+        if (now == Long.MIN_VALUE || seq <= seekSeq || seq > observeSeq) return;
         Vec3 a = new Vec3(ax, ay, az);
         if (!Double.isFinite(a.lengthSqr()) || a.lengthSqr() < 0.25) return;
         seekAxis = a.normalize();
-        seekLocked = locked;
+        seekSeq = seq;
         seekSignal = Math.max(0.0, Math.min(1.0, signal));
-        seekTick = lastLockTick;
+        seekTick = now;
+    }
+
+    private static long clientTick() {
+        var level = Minecraft.getInstance().level;
+        return level == null ? Long.MIN_VALUE : level.getGameTime();
     }
 
     private static boolean seekFresh(long now) {
@@ -134,9 +145,10 @@ public final class AamWarmupClient {
         serverSeq = 0;
         serverSession = 0;
         serverDetail = "";
+        displayAckTick = Long.MIN_VALUE;
         rejectTick = Long.MIN_VALUE;
         seekAxis = null;
-        seekLocked = false;
+        seekSeq = 0;
         seekSignal = 0.0;
         seekTick = Long.MIN_VALUE;
     }
@@ -351,24 +363,27 @@ public final class AamWarmupClient {
         int scx = small.x;
         int scy = small.y;
         HmdSymbology.drawHudRing(g, scx, scy, smallR, col);
-        if (held) {
-            HmdSymbology.textCentered(g, font, locked ? "LOCK" : "CUE", scx, scy - smallR - 10, col);
-            return;
-        }
-
-        boolean cue = irMode && ((seekLocked && seekFresh(mc.level.getGameTime())) || radarLok(feed) != 0L);
-        String lab = locked ? "LOCK" : (cue
-                ? (serverCode == com.yourname.radaraddon.guidance.aam.IrCaptureRules.WARMUP ? "捕获中" : "CUE")
-                : (irMode ? "IR RDY" : "SLV"));
-        HmdSymbology.textCentered(g, font, lab, scx, scy - smallR - 10, col);
         if (locked) {
-            HmdSymbology.textCentered(g, font, "SPC FIRE", scx, scy + smallR + 4,
+            HmdSymbology.textCentered(g, font, "LOCK", scx, scy - smallR - 10, col);
+            if (!held) HmdSymbology.textCentered(g, font, "SPC FIRE", scx, scy + smallR + 4,
                     HmdSymbology.withAlpha(HmdSymbology.AMBER, alpha));
         } else if (irMode) {
-            // Server's reason, not a fixed "GATE": the pilot (and a bug report) can see which check refuses.
-            String why = AamFireGate.reason(serverCode, serverTick, rejectTick, lastLockTick, serverDetail);
+            long now = mc.level.getGameTime();
+            boolean fresh = displayAckTick != Long.MIN_VALUE && now >= displayAckTick
+                    && now - displayAckTick <= AamFireGate.ACK_HOLD_TICKS;
+            String label = !fresh ? "等待回执" : switch (serverCode) {
+                case IrCaptureRules.WARMUP -> "捕获中";
+                case IrCaptureRules.CAPTURED -> "捕获回执";
+                case IrCaptureRules.DENIED -> "挂架观测被拒绝";
+                default -> IrCaptureRules.message(serverCode);
+            };
+            HmdSymbology.textCentered(g, font, label, scx, scy - smallR - 10, col);
+            String why = AamFireGate.reason(serverCode, fresh ? displayAckTick : Long.MIN_VALUE,
+                    rejectTick <= now ? rejectTick : Long.MIN_VALUE, now, serverDetail);
             HmdSymbology.textCentered(g, font, why, scx, scy + smallR + 4,
                     HmdSymbology.withAlpha(HmdSymbology.AMBER, alpha));
+        } else {
+            HmdSymbology.textCentered(g, font, held ? "CUE" : "SLV", scx, scy - smallR - 10, col);
         }
     }
 

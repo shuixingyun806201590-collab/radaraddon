@@ -141,6 +141,7 @@ public class AirborneRadarScreen extends AbstractContainerScreen<AirborneRadarMe
 
     public AirborneRadarScreen(AirborneRadarMenu menu, Inventory inv, Component title) {
         super(menu, inv, title);
+        SensorFeedCache.beginRadarView(menu.getBlockPos());
         this.imageWidth = 640;
         this.imageHeight = 380;
     }

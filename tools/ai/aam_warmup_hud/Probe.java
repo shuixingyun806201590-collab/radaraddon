@@ -6,6 +6,7 @@ import java.util.TreeSet;
 import com.yourname.radaraddon.client.ControlCraftCameraCompat;
 import com.yourname.radaraddon.client.display.SensorFeedCache.AirborneFeed;
 import com.yourname.radaraddon.network.*;
+import com.yourname.radaraddon.guidance.aam.IrCaptureRules;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.client.Minecraft;
@@ -58,6 +59,7 @@ public class Probe {
     }
     static void draw(BlockPos origin, boolean visible) {
         HmdSymbology.rings.clear();
+        HmdSymbology.labels.clear();
         AamWarmupClient.tickAndDraw(graphics,font,mc,origin,feed,1,visible);
         if (!visible && !HmdSymbology.rings.isEmpty()) renderedWhileHidden++;
     }
@@ -158,16 +160,16 @@ public class Probe {
         if(HmdSymbology.rings.size()!=1 || err(0,mountPin(seeker))>1) edgeMismatches++;
 
         // If only the direction is outside the field of view, leave the bore ring visible.
-        scene(.1,400,20,false,false);
+        scene(.15,400,20,false,false); draw(seat,false);
         SetHudCuesPacket p=RadarAddonNetwork.last;
         AamWarmupClient.acceptSeeker(rack,p.seq(),p.session(),0,0,-1,false,0,0);
         draw(seat,true);
         if(HmdSymbology.rings.size()!=1 || err(0,mountPin(VS2ReflectionHelper.nose))>1) edgeMismatches++;
 
         // A stale axis while pylon data is missing collapses back to the moving nose.
-        acceptAxis();
+        scene(.20,400,20,false,false); draw(seat,false); acceptAxis();
         HudRadarScope.pylon=null;
-        scene(.70,400,20,false,true); draw(seat,true);
+        scene(.80,400,20,false,true); draw(seat,true);
         if(HmdSymbology.rings.size()!=2 || err(1,mountPin(VS2ReflectionHelper.nose))>1) edgeMismatches++;
         // A seat change with missing pylon data must not carry rings into the next seat.
         draw(new BlockPos(7,8,9),true);
@@ -198,7 +200,7 @@ public class Probe {
         draw(seat,true); acceptAxis(); draw(seat,true);
         if(err(0,mountPin(VS2ReflectionHelper.nose))>1 || err(1,mountPin(seeker))>1) edgeMismatches++;
         SetHudCuesPacket ack=RadarAddonNetwork.last;
-        AamWarmupClient.acceptServer(0,3,rack,ack.seq(),ack.session(),"ok");
+        AamWarmupClient.acceptServer(0,IrCaptureRules.CAPTURED,rack,ack.seq(),ack.session(),"ok");
         HudRadarScope.pylon=null;
         for(int age=1;age<=11;age++){
             scene((age+1)*.05,550,20,true,true);
@@ -214,7 +216,7 @@ public class Probe {
         for(int i=0;i<30;i++) draw(seat,i%2==0);
         if(RadarAddonNetwork.sends!=1) packetRateErrors++;
         SetHudCuesPacket p=RadarAddonNetwork.last;
-        AamWarmupClient.acceptServer(0,3,rack,p.seq(),p.session(),"ok");
+        AamWarmupClient.acceptServer(0,IrCaptureRules.CAPTURED,rack,p.seq(),p.session(),"ok");
         if(!AamWarmupClient.isLocked() || AamWarmupClient.spaceAction()!=2) wrongInput++;
         // Only the rising edge after release is accepted.
         GLFW.key=1;if(AamWarmupClient.pollSpaceEdge(mc)) wrongInput++;
@@ -223,8 +225,62 @@ public class Probe {
         if(AamWarmupClient.pollSpaceEdge(mc)) wrongInput++;
         GLFW.key=0;
         AamWarmupClient.toggle(seat,pylon);AamWarmupClient.toggle(seat,pylon);
-        AamWarmupClient.acceptServer(0,3,rack,p.seq(),p.session(),"late");
+        AamWarmupClient.acceptServer(0,IrCaptureRules.CAPTURED,rack,p.seq(),p.session(),"late");
         if(AamWarmupClient.isLocked()) badSession++;
+    }
+    static int statusCases, statusMismatches;
+    static void status(boolean condition,String caseName) {
+        statusCases++;
+        if(!condition) {statusMismatches++; System.out.println("status mismatch: "+caseName);}
+    }
+    static void serverFeedback() {
+        init(true); scene(0,400,20,false,false); draw(seat,true);
+        SetHudCuesPacket p1=RadarAddonNetwork.last;
+        status(HmdSymbology.labels.equals(List.of("等待回执","NO ACK")), "before first reply");
+        AamWarmupClient.acceptServer(0,IrCaptureRules.WARMUP,rack,p1.seq(),p1.session(),"WAIT");
+        draw(seat,true);
+        status(HmdSymbology.labels.equals(List.of("捕获中","WAIT")),"server warmup with no radar cue or axis");
+        feed.primaryLockedId=77;
+        scene(.45,400,20,false,false); draw(seat,true);
+        status(HmdSymbology.labels.equals(List.of("等待回执","NO ACK")),"old warmup with radar cue");
+        SetHudCuesPacket p2=RadarAddonNetwork.last;
+        AamWarmupClient.acceptServer(0,IrCaptureRules.DENIED,rack,p2.seq(),p2.session(),"DENY seat-far");
+        HudRadarScope.pylon=null; draw(seat,true);
+        status(HmdSymbology.labels.equals(List.of("挂架观测被拒绝","DENY seat-far")),"reason retained while pylon data is missing");
+
+        init(true); scene(0,400,20,false,false); draw(seat,true);
+        p1=RadarAddonNetwork.last;
+        // The HUD is hidden for twelve game ticks; the reply arrives just before the next draw.
+        scene(.6,400,20,false,false);
+        AamWarmupClient.acceptServer(0,IrCaptureRules.WARMUP,rack,p1.seq(),p1.session(),"WAIT");
+        acceptAxis(); draw(seat,true);
+        status(err(1,mountPin(seeker))<=1,"new direction after no draw");
+        status(HmdSymbology.labels.equals(List.of("捕获中","WAIT")),"reply tick independent of last draw");
+        p2=RadarAddonNetwork.last;
+        AamWarmupClient.acceptSeeker(rack,p2.seq(),p2.session(),.25f,0,1,false,0,0);
+        Vec3 wanted=new Vec3(.25,0,1).normalize();
+        AamWarmupClient.acceptSeeker(rack,p1.seq(),p1.session(),0,0,-1,false,0,0);
+        draw(seat,true); status(err(1,mountPin(wanted))<=1,"late axis cannot hide a newer ring");
+        AamWarmupClient.acceptSeeker(rack,p2.seq()+1,p2.session(),0,0,-1,false,0,0);
+        draw(seat,true); status(err(1,mountPin(wanted))<=1,"unissued direction dropped");
+        AamWarmupClient.acceptSeeker(rack,p2.seq(),p2.session(),0,0,-1,false,0,0);
+        draw(seat,true); status(err(1,mountPin(wanted))<=1,"duplicate does not replace display axis");
+        scene(1.15,400,20,false,false);
+        AamWarmupClient.acceptSeeker(rack,p2.seq(),p2.session(),.25f,0,1,false,0,0);
+        draw(seat,true); status(err(1,mountPin(VS2ReflectionHelper.nose))<=1,"duplicate cannot extend freshness");
+        SetHudCuesPacket p3=RadarAddonNetwork.last;
+        AamWarmupClient.acceptServer(0,IrCaptureRules.CAPTURED,rack,p3.seq(),p3.session(),"ok");
+        draw(seat,true);status(HmdSymbology.labels.equals(List.of("LOCK","SPC FIRE")),"actual accepted gate owns LOCK");
+        init(true); scene(0,400,20,false,false); draw(seat,true); p1=RadarAddonNetwork.last;
+        scene(.6,400,20,false,false);
+        AamWarmupClient.acceptServer(0,IrCaptureRules.CAPTURED,rack,p1.seq(),p1.session(),"ok");
+        draw(seat,true);
+        status(!AamWarmupClient.isLocked() && HmdSymbology.labels.equals(List.of("捕获回执","ok")),
+                "late acknowledgement shown without claiming action gate is open");
+        SetHudCuesPacket fresh=RadarAddonNetwork.last;
+        scene(1.1,400,20,false,false);
+        AamWarmupClient.acceptServer(0,IrCaptureRules.WARMUP,rack,fresh.seq(),fresh.session()+1,"other session");
+        draw(seat,true);status(HmdSymbology.labels.equals(List.of("等待回执","ACK REJ")),"rejected reply uses receipt tick");
     }
     public static void main(String[] args) {
         boolean baseline=args[0].equals("baseline");
@@ -239,6 +295,8 @@ public class Probe {
             for(boolean ir:List.of(false,true))
                 for(boolean hide:List.of(false,true)) gap(fps,ir,hide);
         recover(true); recover(false); invalidPose(); edgeCases(); staleOwner(); snapshotAndExpiry(); input();
+        serverFeedback();
+        System.out.printf("statusCases=%d statusMismatches=%d%n",statusCases,statusMismatches);
         System.out.printf("case=%s frames=%d largeErrorFrames=%d irErrorFrames=%d radarErrorFrames=%d maxLargePx=%.2f maxSmallPx=%.2f%n",
                 args[0],frames,largeMismatch,irMismatch,radarMismatch,maxLargeError,maxSmallError);
         System.out.printf("holdFrames=%d holdLargeMismatch=%d holdSmallMismatch=%d holdLifeMismatch=%d firstExpiredTicks=%s invalidPoseVisible=%d recoveredMismatch=%d staticMismatch=%d%n",
@@ -246,6 +304,8 @@ public class Probe {
         System.out.printf("edgeCaseMismatches=%d%n",edgeMismatches);
         System.out.printf("packetRateErrors=%d inputErrors=%d oldSessionErrors=%d hiddenDraws=%d%n",packetRateErrors,wrongInput,badSession,renderedWhileHidden);
         if (radarMismatch+packetRateErrors+wrongInput+badSession+renderedWhileHidden+staticMismatch != 0) throw new AssertionError("regression in existing behavior");
+        if(args[0].equals("status-baseline") ? statusMismatches==0 : !baseline && statusMismatches!=0)
+            throw new AssertionError("unexpected status negative control/result");
         if (baseline) {
             if (largeMismatch==0 || irMismatch==0 || holdLifeMismatch==0 || expiry.size()<2) throw new AssertionError("expected to reproduce baseline defect");
         } else if(largeMismatch+irMismatch+holdSmallMismatch+holdLargeMismatch+holdLifeMismatch+invalidPoseVisible+recoveredMismatch+edgeMismatches!=0 || expiry.size()!=1) {

@@ -6,7 +6,9 @@ import tempfile
 
 parser = argparse.ArgumentParser()
 parser.add_argument("source", type=Path, nargs="?", help="AamWarmupClient.java to test (defaults to the checkout copy)")
-parser.add_argument("--baseline", action="store_true", help="require reproduction of the pre-fix defects")
+controls = parser.add_mutually_exclusive_group()
+controls.add_argument("--status-baseline", action="store_true", help="require reproduction of the pre-fix HUD status/axis defects")
+controls.add_argument("--baseline", action="store_true", help="require reproduction of the pre-fix defects")
 parser.add_argument("--checkout", type=Path, default=Path.cwd(), help="repository root (default: current working directory)")
 args = parser.parse_args()
 production = args.checkout/"src/main/java/com/yourname/radaraddon"
@@ -103,8 +105,6 @@ stub(base+"guidance.aam","AamProfile","""public class AamProfile {
     public static AamProfile of(AamKind k){return new AamProfile();}
     public double railHalfConeDeg(){return 30;} public double seekerRange(){return 16000;}
 }""")
-stub(base+"guidance.aam","IrCaptureRules","public class IrCaptureRules {public static final int CAPTURED=3, WARMUP=1;}")
-stub(base+"guidance.aam","IrCaptureDetail","public class IrCaptureDetail {public static String shortCode(int i){return \"test\";}}")
 stub(base+"network","AirbornePylonSnap","""import net.minecraft.core.BlockPos;
 import com.yourname.radaraddon.guidance.aam.AamKind;
 public class AirbornePylonSnap {
@@ -157,9 +157,10 @@ stub(base+"client.hmd","HmdSymbology","""import net.minecraft.client.gui.*; impo
 public class HmdSymbology {
     public static final int MISSILE=1,PHOS=2,AMBER=4;
     public static final List<int[]> rings=new ArrayList<>();
+    public static final List<String> labels=new ArrayList<>();
     public static void drawHudRing(GuiGraphics g,int x,int y,int radius,int c){rings.add(new int[]{x,y,radius});}
     public static int withAlpha(int c,float a){return c;}
-    public static void textCentered(GuiGraphics g,Font f,String s,int x,int y,int c){}
+    public static void textCentered(GuiGraphics g,Font f,String s,int x,int y,int c){labels.add(s);}
     public static void line(GuiGraphics g,int a,int b,int c,int d,int color){}
 }""")
 stub(base+"client.hmd","HudWorldProjector","""import net.minecraft.client.Minecraft;
@@ -191,6 +192,8 @@ with tempfile.TemporaryDirectory() as tmp:
         target.parent.mkdir(parents=True,exist_ok=True)
         target.write_text(body)
     classes = [str(path) for path in src.rglob("*.java")]
+    classes += [str(production/"guidance/aam/IrCaptureRules.java"), str(production/"guidance/aam/IrCaptureDetail.java")]
     classes += [str(source_under_test), str(production/"client/hmd/AamFireGate.java"), str(production/"client/hmd/AirborneHmdHudPos.java"), str(Path(__file__).with_name("Probe.java"))]
     subprocess.run(["java","-m","jdk.compiler/com.sun.tools.javac.Main","-source","17","-target","17","-Xlint:-options","-encoding","UTF-8","-d",str(out),*classes],check=True)
-    subprocess.run(["java","-cp",str(out),"com.yourname.radaraddon.client.hmd.Probe","baseline" if args.baseline else "candidate"],check=True)
+    mode = "baseline" if args.baseline else "status-baseline" if args.status_baseline else "candidate"
+    subprocess.run(["java","-cp",str(out),"com.yourname.radaraddon.client.hmd.Probe",mode],check=True)

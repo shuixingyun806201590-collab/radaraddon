@@ -197,6 +197,7 @@ def build_sources(root, work):
     stubs[PKG+'client/display/SensorFeedCache.java'] = '''package com.yourname.radaraddon.client.display;
 import java.util.*;import net.minecraft.core.*;import net.minecraft.world.phys.*;import com.yourname.radaraddon.block.entity.*;import com.yourname.radaraddon.network.*;
 public class SensorFeedCache {'''+feed+'''
+ public static boolean sameAirframe(BlockPos view,BlockPos source){return view!=null && view.equals(source);}
  public static AirborneFeed CURRENT;public static void bindSoleRecent(BlockPos p,long age){}public static AirborneFeed getAirborne(BlockPos p){probe.Record.count("feed_lookup");return CURRENT;}}
 '''
     marks = (source/PKG/'client/display/AirborneScopeMarks.java').read_text()

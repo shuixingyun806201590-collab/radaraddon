@@ -1351,11 +1351,15 @@ public final class HudRadarScope {
         SensorFeedCache.AirborneFeed feed = SensorFeedCache.getAirborne(radarPos);
         if (feed != null && feed.pylons != null && !feed.pylons.isEmpty()) return feed;
         BlockPos crewR = com.yourname.radaraddon.client.CrewBusClient.radarPos;
+        BlockPos crewF = com.yourname.radaraddon.client.CrewBusClient.fcrPos;
+        // The crew snapshot can still belong to the seat we just left.
+        if (!SensorFeedCache.sameAirframe(radarPos, crewR) && !SensorFeedCache.sameAirframe(radarPos, crewF)) {
+            return feed;
+        }
         if (crewR != null) {
             SensorFeedCache.AirborneFeed alt = SensorFeedCache.getAirborne(crewR);
             if (alt != null && alt.pylons != null && !alt.pylons.isEmpty()) return alt;
         }
-        BlockPos crewF = com.yourname.radaraddon.client.CrewBusClient.fcrPos;
         if (crewF != null) {
             SensorFeedCache.AirborneFeed alt = SensorFeedCache.getAirborne(crewF);
             if (alt != null && alt.pylons != null && !alt.pylons.isEmpty()) return alt;

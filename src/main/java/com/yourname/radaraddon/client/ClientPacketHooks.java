@@ -115,12 +115,15 @@ public final class ClientPacketHooks {
          pictureSeen = true;
          com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[AirborneRadar] picture arrived {}", pkt.pos.toShortString());
       }
+      AirborneRadarScreen screen = null;
+      if (mc.screen instanceof AirborneRadarScreen open && open.getMenu() != null
+            && SensorFeedCache.matchesRadarPicture(open.getMenu().getBlockPos(), pkt.pos)) {
+         screen = open;
+      }
       if (placeholder(pkt)) {
          SensorFeedCache.AirborneFeed had = SensorFeedCache.getAirborne(pkt.pos);
          if (had != null && had.fromRadar && had.radarPos != null && had.radarPos.lengthSqr() > 1.0) {
-            if (mc.screen instanceof AirborneRadarScreen open && open.getMenu() != null) {
-               open.holdPicture(pkt.pos);
-            }
+            if (screen != null) screen.holdPicture(pkt.pos);
             com.yourname.radaraddon.AirborneRadarTrace.line("got",
                     "client drop placeholder pos=" + pkt.pos.toShortString());
             return;
@@ -134,10 +137,8 @@ public final class ClientPacketHooks {
       if (HeadTrackRenderer.activeRadarPos != null) {
          SensorFeedCache.aliasAirborne(HeadTrackRenderer.activeRadarPos, pkt.pos);
       }
-      if (mc.screen instanceof AirborneRadarScreen open && open.getMenu() != null) {
-         open.holdPicture(pkt.pos);
-      }
-      if (mc.screen instanceof AirborneRadarScreen screen && screen.getMenu() != null) {
+      if (screen != null) {
+         screen.holdPicture(pkt.pos);
          screen.lastReceivedRadarWorldPos = pkt.radarPos;
          screen.targets = new ArrayList<>(pkt.targets);
          screen.lockedShipIds = new ArrayList<>(pkt.lockedShipIds);

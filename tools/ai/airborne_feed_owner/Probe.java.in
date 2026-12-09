@@ -1,0 +1,172 @@
+import java.util.*;
+
+record BlockPos(int x) {
+    BlockPos immutable() { return this; }
+    String toShortString() { return String.valueOf(x); }
+    int distManhattan(BlockPos other) { return Math.abs(x - other.x); }
+}
+record Vec3(double x) { static final Vec3 ZERO = new Vec3(0); double lengthSqr(){return x*x;} }
+class Fields {
+    List<Integer> targets=List.of(), lockedShipIds=List.of(), missiles=List.of(), candidates=List.of(), pylons=List.of(), spans=List.of(), clutter=List.of();
+    Vec3 radarPos=Vec3.ZERO, lastReceivedRadarWorldPos=Vec3.ZERO, targetPos=Vec3.ZERO, targetVel=Vec3.ZERO;
+    long primaryLockedId;
+    double antennaAngle, targetDistance, scrScanAngle, scrScanEl, displayRange;
+    int threatDirection, missileThreatDir;
+    boolean headTrackEnabled=true, powered=true, hasLinkedLaserPod, burnThrough, missileThreatActive, isLocked, illuminated, scanAuto, aesa, budgetExhausted, lookDown, raining, ducting, thunderNoise;
+    String guidanceMode="", mode="", channelShortName="";
+    Object scan, ew, linkedLaserPod;
+}
+class AirborneRadarDataPacket extends Fields {
+    final BlockPos pos;
+    AirborneRadarDataPacket(BlockPos origin, int id, boolean placeholder) {
+        pos=origin;
+        targets=id==0?List.of():List.of(id);
+        radarPos=placeholder?Vec3.ZERO:new Vec3(origin.x());
+    }
+}
+record AirborneRadarMenu(BlockPos getBlockPos) {}
+class Inventory {}
+class Component {}
+class BaseScreen extends Fields {
+    final AirborneRadarMenu menu;
+    int imageWidth, imageHeight;
+    BaseScreen(AirborneRadarMenu menu, Inventory inv, Component title){this.menu=menu;}
+}
+class AirborneRadarScreen extends BaseScreen {
+    BlockPos pictureKey;
+    /*CONSTRUCTOR*/
+    AirborneRadarMenu getMenu(){return menu;}
+    /*HOLD*/
+}
+class Minecraft {
+    static final Minecraft mc = new Minecraft();
+    Object screen, level = new Object();
+    static Minecraft getInstance(){return mc;}
+    boolean isSameThread(){return true;}
+    void execute(Runnable r){r.run();}
+}
+class VS2ReflectionHelper {
+    static final Map<BlockPos, Long> owner = new HashMap<>();
+    static final Map<Long, Map<BlockPos, BlockPos>> yard = new HashMap<>();
+    static boolean isVS2Present() {return true;}
+    static Object getShipManagingPos(Object level,BlockPos view){return owner.get(view);}
+    static long getShipId(Object ship){return (long)ship;}
+    static BlockPos worldToShipyard(Object ship, BlockPos view){return yard.getOrDefault(ship,Map.of()).get(view);}
+}
+class SensorFeedCache {
+    static final Map<BlockPos, AirborneFeed> AIRBORNE = new HashMap<>();
+    static final Map<BlockPos, BlockPos> AIRBORNE_ALIAS = new HashMap<>();
+    static class AirborneFeed extends Fields {
+        final BlockPos pos;
+        long generation, updatedAtMs, observationUpdatedAtMs;
+        boolean fromRadar;
+        AirborneFeed(BlockPos pos){this.pos=pos;}
+    }
+    /*CACHE*/
+}
+class ClientPacketHooks { static boolean pictureSeen; /*HOOKS*/ }
+class AirborneHmdHud { static final long BIT_MS=1200L; }
+class HeadTrackRenderer {
+    static long bitUntilMs;
+    static BlockPos activeRadarPos;
+    /*ACTIVATE*/
+    static void deactivateIfMatches(BlockPos pos){if(pos.equals(activeRadarPos))activeRadarPos=null;}
+    static void updateRadarData(Object... unused){}
+}
+class NoLog {static void line(Object... a){} static void info(Object... a){} }
+class AirborneRadarAudio {static void onPacket(Object... a){}}
+class GuidanceMode {static String fromString(String s){return s;}}
+class AirborneContactView {static void applyHmsObservation(Object f){}}
+class AirborneDisplayRange {static double snap(double a, double b){return a;}}
+public class Probe {
+    static final BlockPos a=new BlockPos(10010), b=new BlockPos(20010);
+    static final BlockPos av=new BlockPos(100), bv=new BlockPos(101), aHull=new BlockPos(10028), staticLand=new BlockPos(250), neighbor=new BlockPos(a.x()+1);
+    static int fails=0, total=0;
+    static void reset(){
+        SensorFeedCache.AIRBORNE.clear(); SensorFeedCache.AIRBORNE_ALIAS.clear();
+        VS2ReflectionHelper.owner.clear(); VS2ReflectionHelper.yard.clear();
+        VS2ReflectionHelper.owner.put(a,1L); VS2ReflectionHelper.owner.put(b,2L); VS2ReflectionHelper.owner.put(aHull,1L); VS2ReflectionHelper.owner.put(neighbor,1L);
+        VS2ReflectionHelper.yard.put(1L,Map.of(av,a)); VS2ReflectionHelper.yard.put(2L,Map.of(bv,b));
+        Minecraft.mc.screen=null; HeadTrackRenderer.activeRadarPos=null;
+    }
+    static AirborneRadarScreen open(BlockPos p){
+        AirborneRadarScreen s=new AirborneRadarScreen(new AirborneRadarMenu(p), new Inventory(), new Component());
+        Minecraft.mc.screen=s;
+        return s;
+    }
+    static void pkt(BlockPos pos,int target){ClientPacketHooks.airborneRadarData(new AirborneRadarDataPacket(pos,target,false));}
+    static List<Integer> targets(BlockPos pos){
+        SensorFeedCache.AirborneFeed f=SensorFeedCache.getAirborne(pos);
+        return f==null?List.of():f.targets;
+    }
+    static void check(boolean ok,String name){total++;if(!ok){fails++;System.out.println("  FAIL "+name);} }
+    public static void main(String... args) {
+        reset();
+        HeadTrackRenderer.activeRadarPos=av;
+        AirborneRadarScreen s=open(av);
+        pkt(b,17);
+        check(s.pictureKey==null && s.targets.isEmpty(),"B arrives first: no console picture on A");
+        check(targets(av).isEmpty(),"B arrives first: no HUD feed on A");
+        pkt(a,31);
+        check(s.targets.equals(List.of(31)) && a.equals(s.pictureKey),"world/shipyard alias admits A");
+        check(targets(av).equals(List.of(31)),"world/shipyard alias selects A on HUD");
+        pkt(b,0);
+        check(s.targets.equals(List.of(31)) && a.equals(s.pictureKey),"empty foreign scan cannot wipe A panel");
+        check(targets(av).equals(List.of(31)),"empty foreign scan cannot wipe A HUD");
+        pkt(b,44);
+        check(targets(a).equals(List.of(31)) && targets(b).equals(List.of(44)),"both source-key caches stay current");
+        ClientPacketHooks.airborneRadarData(new AirborneRadarDataPacket(b,0,true));
+        check(a.equals(s.pictureKey),"foreign decode placeholder cannot switch panel source");
+        check(targets(b).equals(List.of(44)),"placeholder preserves its own good cache");
+        Minecraft.mc.screen=null;
+        pkt(a,32);pkt(b,45);
+        check(targets(av).equals(List.of(32)),"closed panel: A HUD survives newest packet B");
+        // A world's fixed menu position no longer maps to its ship after movement.
+        VS2ReflectionHelper.yard.remove(1L);
+        pkt(a,33); pkt(b,46);
+        check(targets(av).equals(List.of(33)),"established A alias survives movement and B packets");
+        HeadTrackRenderer.activeRadarPos=bv;
+        s=open(bv); pkt(b,47); pkt(a,34);
+        check(s.targets.equals(List.of(47)) && b.equals(s.pictureKey),"open B menu: late A packet leaves B panel");
+        check(targets(bv).equals(List.of(47)),"switch to B HUD: late A packet leaves B HUD");
+        reset();
+        HeadTrackRenderer.activeRadarPos=a; s=open(a); pkt(a,59); pkt(b,0);
+        check(s.targets.equals(List.of(59)) && a.equals(s.pictureKey),"direct A menu unaffected by empty B");
+        check(targets(a).equals(List.of(59)),"direct A cache wins");
+        reset();
+        s=open(aHull); pkt(a,65);
+        check(s.pictureKey==null, "different shipyard block on same hull cannot claim console");
+        s=open(av); pkt(neighbor,66);
+        check(s.pictureKey==null, "neighboring same-ship antenna cannot bind a world view");
+        pkt(a,65);
+        check(s.targets.equals(List.of(65)) && a.equals(s.pictureKey), "actual radar block's world alias remains valid");
+        Minecraft.mc.screen=null;
+        VS2ReflectionHelper.yard.clear(); VS2ReflectionHelper.yard.put(2L,Map.of(av,b));
+        s=open(av); pkt(a,72);
+        check(s.pictureKey==null && targets(av).isEmpty(), "same world block reused after A left: stale A alias removed");
+        pkt(b,73); pkt(a,74);
+        check(s.targets.equals(List.of(73)) && targets(av).equals(List.of(73)), "B owns a reopened world alias despite late A packet");
+        reset();
+        HeadTrackRenderer.activeRadarPos=staticLand; s=open(staticLand); pkt(b,79);
+        check(s.pictureKey==null && targets(staticLand).isEmpty(),"unrelated static view never accepts B");
+        pkt(staticLand,71);pkt(b,80);
+        check(s.targets.equals(List.of(71)) && targets(staticLand).equals(List.of(71)),"static view keeps its direct source");
+        reset();
+        pkt(a,81); pkt(neighbor,82); pkt(b,83);
+        SensorFeedCache.getAirborne(neighbor).updatedAtMs=SensorFeedCache.getAirborne(a).updatedAtMs+1;
+        check(a.equals(SensorFeedCache.newestRadarPos(5000L,av)), "newest cache fallback chooses radar block, excluding newer adjacent antenna");
+        SensorFeedCache.bindSoleRecent(av,5000L);
+        check(targets(av).equals(List.of(81)), "one confirmed block in multi-source cache still binds");
+        reset();
+        s=open(av); pkt(a,90);
+        VS2ReflectionHelper.yard.remove(1L);
+        HeadTrackRenderer.activate(av); pkt(a,91); pkt(b,92);
+        check(targets(av).equals(List.of(91)), "HUD activated in the flying plane's open menu inherits its confirmed source");
+        HeadTrackRenderer.activeRadarPos=null; Minecraft.mc.screen=null;
+        VS2ReflectionHelper.yard.put(2L,Map.of(av,b));
+        HeadTrackRenderer.activate(av); pkt(a,93); pkt(b,94); pkt(a,95);
+        check(targets(av).equals(List.of(94)), "fresh HUD without open menu can bind a new craft at the same world position");
+        System.out.println("  "+(total-fails)+"/"+total+" passed");
+        System.exit(fails==0?0:1);
+    }
+}

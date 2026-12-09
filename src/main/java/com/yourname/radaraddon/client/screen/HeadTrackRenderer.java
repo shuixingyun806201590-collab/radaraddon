@@ -9,6 +9,7 @@ import com.yourname.radaraddon.client.hmd.AirborneHmdHud;
 import com.yourname.radaraddon.client.hmd.HudFcrMapPanel;
 import com.yourname.radaraddon.client.hmd.HudRadarScope;
 import com.yourname.radaraddon.client.hmd.HudStoresBar;
+import com.yourname.radaraddon.client.screen.AirborneRadarScreen;
 import com.yourname.radaraddon.client.screen.HudScaleScreen;
 import com.yourname.radaraddon.network.NetworkGuards;
 import com.yourname.radaraddon.network.AirbornePylonSnap;
@@ -66,7 +67,14 @@ public class HeadTrackRenderer {
     public static void activate(BlockPos pos) {
         boolean fresh = activeRadarPos == null || !activeRadarPos.equals(pos);
         activeRadarPos = pos;
-        if (fresh) bitUntilMs = System.currentTimeMillis() + AirborneHmdHud.BIT_MS;
+        if (fresh) {
+            // A HUD opened from this panel continues its already verified picture while the aircraft moves.
+            if (!(Minecraft.getInstance().screen instanceof AirborneRadarScreen panel
+                    && panel.getMenu() != null && pos != null && pos.equals(panel.getMenu().getBlockPos()))) {
+                SensorFeedCache.beginRadarView(pos);
+            }
+            bitUntilMs = System.currentTimeMillis() + AirborneHmdHud.BIT_MS;
+        }
     }
 
     public static void activateFcr(BlockPos pos) {
