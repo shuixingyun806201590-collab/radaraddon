@@ -55,4 +55,6 @@ final class DhGroundUploadPacer {
         return previous<=0?measured:Math.max(measured,(previous*7+measured)/8);
     }
     static int next(int lane) { return (lane+1)%3; }
+    static int next(int lane, int lanes) { return (lane+1)%lanes; }
 }
+

@@ -33,6 +33,14 @@
   ],
   "uniforms": [
     {
+      "name": "FarObject",
+      "type": "float",
+      "count": 1,
+      "values": [
+        0
+      ]
+    },
+    {
       "name": "FarDhCoverageLevels",
       "type": "int",
       "count": 1,

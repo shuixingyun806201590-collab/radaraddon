@@ -18,4 +18,12 @@ public final class DhGroundClientHooks {
     public static void radius(com.yourname.radaraddon.dhground.DhGroundRadiusPacket m) {
         DhGroundFlightRadius.received(m);
     }
+
+    public static void objects(com.yourname.radaraddon.dhground.DhGroundObjectDelivery delivery) {
+        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+        if (mc.getConnection() == null || mc.getConnection().getConnection() != delivery.connection()) return;
+        com.yourname.radaraddon.dhground.DhGroundObjectPacket packet = delivery.packet();
+        DhGroundObjectClient.accept(packet.dimension, packet.epoch, packet.subscription, packet.chunk);
+    }
 }
+

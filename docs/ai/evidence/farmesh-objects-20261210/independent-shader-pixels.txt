@@ -1,0 +1,30 @@
+EGL 1 5
+OpenGL vendor: Mesa
+OpenGL renderer: llvmpipe (LLVM 19.1.7, 256 bits)
+OpenGL version: 4.5 (Core Profile) Mesa 25.0.7-2+deb13u1
+far_mesh.vsh: PASS sha256=d266724c7229281a78eee37bd3964f4cbdc3855819084adb1053619ee24ad04f
+far_mesh.fsh: PASS sha256=641d4a52a9d9616ccd38217c4fa2f5be982b1969c833f327784ec32cb6b75f04
+far_mesh vertex/fragment link: PASS
+PIXEL PASS baseline terrain still uses green atlas: (47, 140, 47, 255)
+PIXEL PASS observed roof uses actual red RGB: (218, 36, 12, 255)
+PIXEL PASS object ownership clips old ground: (0, 0, 0, 0)
+PIXEL PASS object ownership clips old water: (0, 0, 0, 0)
+PIXEL PASS observed roof bypasses own ownership: (218, 36, 12, 255)
+PIXEL PASS observed water bypasses own ownership: (213, 36, 12, 255)
+PIXEL PASS ground pass keeps observed solid: (218, 36, 12, 255)
+PIXEL PASS ground pass rejects observed water: (0, 0, 0, 0)
+PIXEL PASS water pass rejects observed solid: (0, 0, 0, 0)
+PIXEL PASS water pass keeps observed water: (213, 36, 12, 255)
+PIXEL PASS vanilla ownership still clips objects: (0, 0, 0, 0)
+PIXEL PASS visible DH ownership still clips objects: (0, 0, 0, 0)
+PIXEL PASS unavailable DH draw does not hide objects: (218, 36, 12, 255)
+PIXEL PASS neighboring unknown chunk remains visible: (47, 140, 47, 255)
+PIXEL PASS negative neighboring unknown chunk remains visible: (47, 140, 47, 255)
+PIXEL PASS vertical wall keeps actual material hue: (165, 28, 9, 255)
+PIXEL PASS terrain seabed depth cannot darken a real wall: (165, 28, 9, 255)
+PIXEL PASS artistic haze does not blur objects into terrain atlas: (167, 176, 195, 255)
+PIXEL PASS ordinary observed wall follows night lighting: (5, 1, 0, 255)
+PIXEL PASS observed lava retains emission at night: (255, 76, 5, 255)
+FarMesh actual shader pixel probes: 20 passed
+Scope: one-pixel controlled software-GL fixtures; not a game screenshot, full scene, or performance result.
+Scope: real software-driver compilation/link and the named pixel probes; no game, GPU pacing, or visual acceptance claim.

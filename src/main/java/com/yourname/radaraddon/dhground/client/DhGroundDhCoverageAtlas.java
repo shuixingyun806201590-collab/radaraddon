@@ -16,6 +16,7 @@ final class DhGroundDhCoverageAtlas {
     private final boolean[] used = new boolean[MAX_LEVELS];
     private int[] pixels = new int[8];
     private int width = 1, height = 2, levels;
+    private long externalFingerprint;
 
     /** Return true only when texels changed. Inputs are (min block X, min block Z, width). */
     boolean update(int[] rectangles, int count, int maxTextureSize) {
@@ -24,7 +25,13 @@ final class DhGroundDhCoverageAtlas {
 
     /** Keep DH and vanilla proofs distinct so a DH range cap never removes real vanilla ownership. */
     boolean update(int[] rectangles, int count, int maxTextureSize, int dhCount) {
+        return update(rectangles, count, maxTextureSize, dhCount, count - dhCount);
+    }
+
+    /** B belongs only to complete uploaded object transactions, separately from R/G external owners. */
+    boolean update(int[] rectangles, int count, int maxTextureSize, int dhCount, int nearCount) {
         if (dhCount < 0 || dhCount > count) throw new IllegalArgumentException("Invalid DH rectangle count");
+        if (nearCount < 0 || nearCount > count - dhCount) throw new IllegalArgumentException("Invalid vanilla rectangle count");
         if (count < 0 || count > MAX_RECTANGLES || (long) count * 3 > rectangles.length)
             throw new IllegalArgumentException("DH ownership rectangle capacity: " + count);
         if (maxTextureSize < MAX_LEVELS) throw new IllegalArgumentException("DH ownership texture limit: " + maxTextureSize);
@@ -35,7 +42,8 @@ final class DhGroundDhCoverageAtlas {
                     || (long) x + size > Integer.MAX_VALUE || (long) z + size > Integer.MAX_VALUE)
                 throw new IllegalArgumentException("Invalid DH ownership rectangle: " + x + "," + z + "/" + size);
             pending[i] = (((long) (x >> 4) & CELL_MASK) << 33)
-                    | (((long) (z >> 4) & CELL_MASK) << 5) | (Integer.numberOfTrailingZeros(size) - 4) | (i < dhCount ? 0L : (1L << 61));
+                    | (((long) (z >> 4) & CELL_MASK) << 5) | (Integer.numberOfTrailingZeros(size) - 4)
+                    | ((long) (i < dhCount ? 0 : i < dhCount + nearCount ? 1 : 2) << 61);
         }
         Arrays.sort(pending, 0, count);
         int unique = 0;
@@ -76,10 +84,14 @@ final class DhGroundDhCoverageAtlas {
         for (int i = 0; i < unique; i++) {
             long key = pending[i]; int level = (int) (key & 31);
             int cx = (x(key) - minimumX[level]) >> level, cz = (z(key) - minimumZ[level]) >> level;
-            pixels[((offset[level] + cz) * nextWidth + cx) * 4 + ((key & (1L << 61)) == 0 ? 0 : 1)] = 1;
+            pixels[((offset[level] + cz) * nextWidth + cx) * 4 + (int) ((key >>> 61) & 3)] = 1;
         }
         long[] old = previous; previous = pending; pending = old;
         previousCount = unique; width = nextWidth; height = nextHeight; levels = nextLevels;
+        long fingerprint = 0xcbf29ce484222325L;
+        for (int i = 0; i < unique; i++) if (((previous[i] >>> 61) & 3) < 2)
+            fingerprint = (fingerprint ^ previous[i]) * 0x100000001b3L;
+        externalFingerprint = fingerprint;
         return true;
     }
 
@@ -90,4 +102,24 @@ final class DhGroundDhCoverageAtlas {
     int height() { return height; }
     int levels() { return levels; }
     int[] pixels() { return pixels; }
+    /** R/G only: adding or retiring an object B claim must not wake a residency retry loop. */
+    long externalFingerprint() { return externalFingerprint; }
+
+    /** Exact integer lookup for scheduling only; fragment ownership remains the shader's decision. */
+    int owners(int chunkX, int chunkZ) {
+        int owners = 0;
+        for (int level = 0; level < levels; level++) {
+            int h = level * 4, size = (width + level) * 4;
+            long dx = (long) chunkX - pixels[h], dz = (long) chunkZ - pixels[h + 1];
+            if (dx < 0 || dz < 0) continue;
+            long x = dx >> pixels[h + 2], z = dz >> pixels[h + 2];
+            if (x >= pixels[size] || z >= pixels[size + 1]) continue;
+            int at = (int) ((z + pixels[h + 3]) * width + x) * 4;
+            if (pixels[at] != 0) owners |= 1;
+            if (pixels[at + 1] != 0) owners |= 2;
+            if (pixels[at + 2] != 0) owners |= 4;
+        }
+        return owners;
+    }
 }
+

@@ -1115,10 +1115,14 @@ public final class DhGroundMesh {
 	private static final java.util.List<DhGroundMeshPart>[] WATER_LIVE = new java.util.List[DhGroundTile.TIERS];
 	private static final int[] TIER_OWNERSHIP_BINDING = new int[4], DISK_OWNERSHIP_BINDING = new int[4];
 	private static int drawTiers(ShaderInstance shader, Matrix4f camView, Matrix4f proj, Vec3 cam, boolean afterPack) {
-		return drawTiers(shader, camView, proj, cam, afterPack, false);
+		return drawTiers(shader, camView, proj, cam, afterPack, false, false);
 	}
 
 	private static int drawTiers(ShaderInstance shader, Matrix4f camView, Matrix4f proj, Vec3 cam, boolean afterPack, boolean waterPass) {
+		return drawTiers(shader, camView, proj, cam, afterPack, waterPass, true);
+	}
+
+	private static int drawTiers(ShaderInstance shader, Matrix4f camView, Matrix4f proj, Vec3 cam, boolean afterPack, boolean waterPass, boolean compositePass) {
 		// ShaderInstance binds the ownership texture at unit 6. Restore both the real GL binding and
 		// the game's cache, including the legacy path which has no outer DhGroundGlState transaction.
 		DhGroundDhCoverageTexture.saveBinding(TIER_OWNERSHIP_BINDING);
@@ -1126,13 +1130,14 @@ public final class DhGroundMesh {
 			if (!DhGroundDhCoverageTexture.bind(shader, cam)) return 0;
 			org.lwjgl.opengl.GL13.glActiveTexture(TIER_OWNERSHIP_BINDING[0]);
 			com.mojang.blaze3d.platform.GlStateManager._activeTexture(TIER_OWNERSHIP_BINDING[0]);
-			return drawOwnedTiers(shader, camView, proj, cam, afterPack, waterPass);
+			return drawOwnedTiers(shader, camView, proj, cam, afterPack, waterPass, compositePass);
 		} finally {
 			DhGroundDhCoverageTexture.restoreBinding(TIER_OWNERSHIP_BINDING);
 		}
 	}
 
-	private static int drawOwnedTiers(ShaderInstance shader, Matrix4f camView, Matrix4f proj, Vec3 cam, boolean afterPack, boolean waterPass) {
+	private static int drawOwnedTiers(ShaderInstance shader, Matrix4f camView, Matrix4f proj, Vec3 cam, boolean afterPack, boolean waterPass, boolean compositePass) {
+		shader.safeGetUniform("FarObject").set(0f);
 		DhGroundNearCoverage.bind(shader, cam);
 		boolean waterOnly = WATER_PART_CULL && waterPass;
 		int drawn = 0;
@@ -1195,6 +1200,9 @@ public final class DhGroundMesh {
 				}
 			}
 		}
+		int objects = DhGroundObjectClient.draw(shader, camView, proj, cam, afterPack, waterPass, compositePass, drawCurve, drawCurveFrom);
+		drawn += objects;
+		frameShaderApplies += objects;
 		framePartDraws+=drawn;
 		return drawn;
 	}
@@ -1956,16 +1964,18 @@ public final class DhGroundMesh {
 			int misses=0;
 			do {
 				int lane=uploadLane;
-				uploadLane=DhGroundUploadPacer.next(uploadLane);
-				boolean did=lane==0?colourTimed():lane==1?uploadTimed():DhGroundMeshTruth.colourStep();
+				uploadLane=DhGroundUploadPacer.next(uploadLane,4);
+				boolean did=lane==0?colourTimed():lane==1?uploadTimed():lane==2?DhGroundMeshTruth.colourStep():DhGroundObjectClient.uploadStep();
 				misses=did?0:misses+1;
-			} while(misses<3 && System.nanoTime()-start<laneBudget);
+			} while(misses<4 && System.nanoTime()-start<laneBudget);
 		} else {
 			boolean c=colourTimed(), p=uploadTimed(), x=DhGroundMeshTruth.colourStep();
-			while((c||p||x) && System.nanoTime()-start<budget) {
+			boolean o=System.nanoTime()-start<budget && DhGroundObjectClient.uploadStep();
+			while((c||p||x||o) && System.nanoTime()-start<budget) {
 				if(c) c=colourTimed();
 				if(p && System.nanoTime()-start<budget) p=uploadTimed();
 				if(x && System.nanoTime()-start<budget) x=DhGroundMeshTruth.colourStep();
+				if(o && System.nanoTime()-start<budget) o=DhGroundObjectClient.uploadStep();
 			}
 		}
 		} finally { uploadPressure=false; }
@@ -2307,6 +2317,7 @@ public final class DhGroundMesh {
 	}
 
 	static void forget() {
+		DhGroundObjectClient.forget();
 		compFrame = dhFrame = dhReady = false;
 		compCam = dhCam = null;
 		arrivedThisFrame = false;
@@ -2572,7 +2583,7 @@ public final class DhGroundMesh {
 			+ (DhGroundConfig.meshTruthHeights() ? "; " + DhGroundMeshTruth.status() + "; " + DhGroundL1Feed.status() : "")
 			+ String.format(Locale.ROOT, "; near backfill %s (camera %.1f blocks/s, server flight/recovery %s); %s",
 				nearBackfillFrame ? "on" : "off", NEAR_BACKFILL.speed(), DhGroundFlightRadius.active(), DhGroundNearCoverage.status())
-			+ DhGroundFrameClock.status() + DhGroundMacroLod.status();
+			+ DhGroundObjectClient.status() + DhGroundFrameClock.status() + DhGroundMacroLod.status();
 	}
 
 	// FM2-1b (11-25): what DhGroundMeshTruth needs of the mesh (client and render thread, but had() and firstLive(): any thread)

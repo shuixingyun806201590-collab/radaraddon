@@ -126,9 +126,11 @@ public final class DhGroundClient {
 			Camera camera = mc.gameRenderer.getMainCamera();
 			long t0 = System.nanoTime();
 			DhGroundMesh.tick(mc, camera.isInitialized() ? camera.getPosition() : mc.player.position(), t0);
+			DhGroundObjectClient.tick(mc, camera.isInitialized() ? camera.getPosition() : mc.player.position());
 			DhGroundSelfCheck.tickTime(System.nanoTime() - t0);
 			return;
 		}
+		DhGroundObjectClient.tick(mc, mc.player == null ? Vec3.ZERO : mc.player.position());
 		if (!DhGroundMesh.on() && mc.level == null) DhGroundMesh.forget();
 		if (mc.level == null || mc.player == null || !DhGroundConfig.client() || !ModList.get().isLoaded("distanthorizons")) {
 			if (level != null) drop();
@@ -700,3 +702,4 @@ public final class DhGroundClient {
 			dhLevel == null ? "waiting for Distant Horizons" : "on", MOTION.speed(), DhGroundConfig.minSpeed(), n[DhGroundShown.SHOWN], bare, n[DhGroundShown.REAL], n[DhGroundShown.ASKED], n[DhGroundShown.WANTED], lookingNow, n[DhGroundShown.BUILDING], drawn, takenAway, notTakenAway.get(), goneWithWorld.get(), asked, answered, nothing, failed, dhHas, dhHasNot, dhUnknown, lookGivenUp, chunksThere, known * 100, byTier[0], byTier[1], byTier[2], byTier[3], replaced, leftBehind, groups(), rebuilt, drawnBoxes(), DhGroundConfig.tierAhead(0) / 1000, DhGroundConfig.tierAhead(1) / 1000, DhGroundConfig.tierAhead(2) / 1000, DhGroundConfig.tierAhead(3) / 1000, p.isEmpty() ? "" : "; " + p);
 	}
 }
+

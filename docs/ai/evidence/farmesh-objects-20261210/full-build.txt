@@ -1,0 +1,5 @@
+Command: bash gradlew reobfJar --offline
+Exit: 1 (before Gradle tasks)
+Error: Could not find or load main class org.gradle.wrapper.GradleWrapperMain
+Caused by: java.lang.ClassNotFoundException: org.gradle.wrapper.GradleWrapperMain
+No reobf/seal/game deployment executed.

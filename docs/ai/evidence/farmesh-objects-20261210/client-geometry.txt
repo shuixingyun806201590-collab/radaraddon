@@ -1,0 +1,1 @@
+ObjectGeometryReview PASS 80 scene/geometry/vertex/ownership assertions; no game or GPU claim
