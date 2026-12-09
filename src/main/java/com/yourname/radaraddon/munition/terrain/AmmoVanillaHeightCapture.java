@@ -2,6 +2,7 @@ package com.yourname.radaraddon.munition.terrain;
 
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import com.yourname.radaraddon.worldgen.continent.ContinentField;
+import com.yourname.radaraddon.worldgen.continent.ContinentWorldOverlay;
 import com.yourname.radaraddon.worldgen.zone.TerrainWorldSnapshot;
 import com.yourname.radaraddon.worldgen.zone.ZoneFieldFunction;
 import net.minecraft.core.registries.Registries;
@@ -36,7 +37,7 @@ public final class AmmoVanillaHeightCapture {
     public static int fingerprint(ServerLevel level) {
         NoiseBasedChunkGenerator noise = vanillaGenerator(level);
         if (noise == null) return 0;
-        var settings = noise.generatorSettings();
+        var settings = ContinentWorldOverlay.originalSettings(noise);
         if (settings == null) return 0;
         var key = settings instanceof net.minecraft.core.Holder.Reference<?> reference
                 ? reference.key() : settings.unwrapKey().orElse(null);

@@ -6,6 +6,7 @@ import com.yourname.radaraddon.campaign.CampaignZoneSpec;
 import com.yourname.radaraddon.worldgen.zone.ZoneTerrain;
 import com.yourname.radaraddon.worldgen.zone.TerrainWorldSnapshot;
 import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.LevelHeightAccessor;
@@ -33,7 +34,7 @@ import java.nio.file.StandardCopyOption;
 /**
  * TERR-2 (card 3.1): the continent guide for a world with the TERR-2 pack enabled, ready before any chunk is generated. Runs at
  * server start after ZONE-1 (HIGHEST, zone file) and TERR-1 (HIGH, distance table). Reads {@code data/radaraddon_continent.bin};
- * without it builds the guide (stage 1), samples the ground at each river cell once with the overworld generator and a
+ * without it builds the guide (stage 1), samples the ground at each river cell once with the private v2 generator and a
  * RandomState of its own (levels do not exist yet; the guide without rivers is live meanwhile), sets the water levels,
  * installs the guide, then writes the file (a failed write only warns: the build is deterministic). The file is never rewritten;
  * an unreadable one is rebuilt in memory (ERROR). A different guide version/polygon, or a failed build, stops startup before
@@ -65,15 +66,20 @@ public final class ContinentTerrainEvents {
 			// read a saved guide or leave river/fill features using another world's state in a superflat/custom world.
 			return;
 		}
-		if (!ContinentRouterReview.containsFinal(generator.generatorSettings().value().noiseRouter().finalDensity())) {
-			// A custom noise preset can ignore minecraft:overworld, or a higher-priority data pack can replace its router.
-			// Without the river-cut density the water/fill features would modify unrelated terrain: deactivate together.
+		Holder<NoiseGeneratorSettings> original = ContinentWorldOverlay.originalSettings(generator);
+		NoiseGeneratorSettings continent = ContinentWorldOverlay.recipe(server.registryAccess()).value();
+		if (!ContinentRouterReview.containsFinal(continent.noiseRouter().finalDensity()))
+			throw new IllegalStateException("The private continent recipe is missing its river density; refusing partial terrain generation");
+		if (!ContinentWorldOverlay.compatibleBase(original.value(), continent)) {
+			// v2 uses sea 63, overworld cells and water/stone. Never reset an unusual base preset's global scalar settings.
 			ZoneTerrain.set(null);
 			ContinentTerrain.set(null);
 			TerrainWorldSnapshot.publish(server, server.getWorldData().worldGenOptions().seed(), null, null);
-			LOG.warn("[TERR2] not applicable: overworld router does not contain the continent final density; preserving its terrain and disabling continent features");
+			LOG.warn("[TERR2] not applicable: original overworld height/cell, block/fluid, sea or random settings differ from v2; preserving its terrain and disabling continent features");
 			return;
 		}
+		long baseFingerprint = TerrainBaseFingerprint.compute(server.registryAccess(), server.getResourceManager(),
+				original.value(), generator.getBiomeSource());
 		CampaignZoneSpec.Spec spec = CampaignZoneSpec.current();
 		if (spec == null || ZoneTerrain.table() == null) {
 			throw new IllegalStateException("Continent terrain pack is enabled but its campaign zone table is not ready");
@@ -97,7 +103,7 @@ public final class ContinentTerrainEvents {
 				if (!loaded.matches(spec.seed, spec.xs(), spec.zs()))
 					throw new IllegalStateException("Continent guide " + file
 							+ " belongs to a different seed or zone polygon; both files preserved and world generation stopped");
-				publish(server, spec, loaded);
+				publish(server, spec, loaded, generator, original.value(), continent, baseFingerprint);
 				LOG.info("[TERR2] read {}", loaded);
 				return;
 			}
@@ -112,7 +118,7 @@ public final class ContinentTerrainEvents {
 		}
 		if (g == null) throw new IllegalStateException("Continent guide was not built for the selected overworld generator");
 		long ms = (System.nanoTime() - t0) / 1_000_000;
-		publish(server, spec, g);                                  // installed first: a failed write must not change the terrain
+		publish(server, spec, g, generator, original.value(), continent, baseFingerprint); // a failed write must not change terrain
 		if (ms > SLOW_MS) LOG.warn("[TERR2] built {} in {} ms (slow)", g, ms);
 		else LOG.info("[TERR2] built {} in {} ms", g, ms);
 		if (exists) return;
@@ -128,13 +134,21 @@ public final class ContinentTerrainEvents {
 		}
 	}
 
-	private static void publish(MinecraftServer server, CampaignZoneSpec.Spec spec, ContinentGuide guide) {
+	private static void publish(MinecraftServer server, CampaignZoneSpec.Spec spec, ContinentGuide guide,
+			NoiseBasedChunkGenerator generator, NoiseGeneratorSettings original, NoiseGeneratorSettings continent, long fingerprint) {
 		ContinentTerrain.set(guide);
-		TerrainWorldSnapshot.publish(server, server.getWorldData().worldGenOptions().seed(), ZoneTerrain.table(), guide,
-				spec.xs(), spec.zs());
+		long seed = server.getWorldData().worldGenOptions().seed();
+		TerrainWorldSnapshot.publish(server, seed, ZoneTerrain.table(), guide, spec.xs(), spec.zs(), fingerprint);
+		TerrainWorldSnapshot snapshot = TerrainWorldSnapshot.capture(server, seed);
+		ContinentTransitionSampler sampler = new ContinentTransitionSampler(original, continent, generator.getBiomeSource(),
+				server.registryAccess().lookupOrThrow(Registries.NOISE), seed, snapshot);
+		ContinentWorldOverlay.install(generator, continent, sampler);
+		LOG.info("[TERR2] installed regional continent; original settings={}, full until {} blocks outside zone, original beyond {}; base fingerprint={}",
+				ContinentWorldOverlay.originalSettings(generator).unwrapKey().map(key -> key.location().toString()).orElse("inline"),
+				ContinentRegion.INNER, ContinentRegion.OUTER, Long.toUnsignedString(fingerprint, 16));
 	}
 
-	/** Builds the guide with the world's overworld generator (null when the overworld is not a noise generator). */
+	/** Build existing v2 guides from the private recipe, independently of the modpack's surrounding island densities. */
 	static ContinentGuide build(RegistryAccess ra, long seed, double[] xs, double[] zs) {
 		LevelStem stem = ra.registryOrThrow(Registries.LEVEL_STEM).get(LevelStem.OVERWORLD);
 		ChunkGenerator cg = stem == null ? null : stem.generator();
@@ -142,10 +156,12 @@ public final class ContinentTerrainEvents {
 			LOG.warn("[TERR2] the overworld is not a noise generator: no continent guide");
 			return null;
 		}
-		NoiseGeneratorSettings ns = gen.generatorSettings().value();
+		Holder<NoiseGeneratorSettings> recipe = ContinentWorldOverlay.recipe(ra);
+		NoiseGeneratorSettings ns = recipe.value();
+		NoiseBasedChunkGenerator inner = new NoiseBasedChunkGenerator(gen.getBiomeSource(), recipe);
 		RandomState rs = RandomState.create(ns, ra.lookupOrThrow(Registries.NOISE), seed);
 		LevelHeightAccessor h = LevelHeightAccessor.create(ns.noiseSettings().minY(), ns.noiseSettings().height());
-		return ContinentGuideBuilder.buildAll(seed, xs, zs, (x, z) -> gen.getBaseHeight(x, z, Heightmap.Types.OCEAN_FLOOR_WG, h, rs) - 1);
+		return ContinentGuideBuilder.buildAll(seed, xs, zs, (x, z) -> inner.getBaseHeight(x, z, Heightmap.Types.OCEAN_FLOOR_WG, h, rs) - 1);
 	}
 
 }

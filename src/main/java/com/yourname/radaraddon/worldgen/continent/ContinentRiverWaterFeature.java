@@ -9,6 +9,7 @@ import net.minecraft.world.level.levelgen.feature.Feature;
 import net.minecraft.world.level.levelgen.feature.FeaturePlaceContext;
 import net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConfiguration;
 import net.minecraft.world.level.material.Fluids;
+import com.yourname.radaraddon.worldgen.zone.TerrainWorldSnapshot;
 
 /**
  * TERR-2 (card 3.3) {@code radaraddon:continent_river_water}, in the {@code fluid_springs} step of every overworld biome (Forge
@@ -24,11 +25,13 @@ public final class ContinentRiverWaterFeature extends Feature<NoneFeatureConfigu
 
 	@Override
 	public boolean place(FeaturePlaceContext<NoneFeatureConfiguration> ctx) {
-		ContinentGuide g = ContinentTerrain.guide();
-		if (g == null || !g.hasRivers()) return false;
 		WorldGenLevel level = ctx.level();
 		// review must-do 3: the biome modifier adds this to overworld biomes; another dimension using them gets nothing
 		if (level.getLevel().dimension() != net.minecraft.world.level.Level.OVERWORLD) return false;
+		TerrainWorldSnapshot snapshot = TerrainWorldSnapshot.capture(level.getLevel().getServer(), level.getSeed());
+		if (snapshot == null || snapshot.table() == null) return false;
+		ContinentGuide g = snapshot.guide();
+		if (g == null || !g.hasRivers()) return false;
 		int cx = ctx.origin().getX() & ~15, cz = ctx.origin().getZ() & ~15;
 		if (!g.nearRiver(cx, cz) && !g.nearRiver(cx + 15, cz) && !g.nearRiver(cx, cz + 15) && !g.nearRiver(cx + 15, cz + 15)) return false;
 		double[] r = new double[3];
@@ -38,6 +41,7 @@ public final class ContinentRiverWaterFeature extends Feature<NoneFeatureConfigu
 		for (int dx = 0; dx < 16; dx++)
 			for (int dz = 0; dz < 16; dz++) {
 				int x = cx + dx, z = cz + dz;
+				if (snapshot.table().distance(x, z) > ContinentRegion.INNER) continue;
 				if (!g.river(x, z, r) || r[0] >= r[1] / 2) continue;
 				int wl = (int) Math.floor(Math.max(63, r[2]));
 				int bed = (int) ContinentShaping.bedY(wl, r[1]);
@@ -60,3 +64,4 @@ public final class ContinentRiverWaterFeature extends Feature<NoneFeatureConfigu
 		return any;
 	}
 }
+

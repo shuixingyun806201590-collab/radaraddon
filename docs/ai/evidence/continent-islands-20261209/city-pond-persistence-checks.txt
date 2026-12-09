@@ -1,0 +1,2 @@
+[00:34:49] [main/INFO]: [STDOUT]: POND_PERSISTENCE PASS checks=190 original_component=157 first_slice=57 resumed_fill=100 orphan_lava=0 water_writes=0 resumed_slices=6 budget=17 actual_file_io=true
+[00:34:49] [main/INFO]: [STDOUT]: BOUNDARIES production intent store/fill and actual Minecraft block states; world/journal campaign boundary fixtures; no live ServerLevel, command dispatch, fluid-tick or full undo-disk run

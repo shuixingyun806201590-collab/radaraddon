@@ -79,6 +79,7 @@ public final class CampaignDebug {
     }
     /** Terrain is selected before world generation, independently of /campaign enable. */
     static String terrainLine(ServerLevel level){
+        if(level.dimension()!=net.minecraft.world.level.Level.OVERWORLD)return "大陆地形 §r仅作用于主世界战区及附近；当前维度保留原生成器";
         var packs=level.getServer().getWorldData().getDataConfiguration().dataPacks();
         boolean continent=packs.getEnabled().contains(com.yourname.radaraddon.worldgen.zone.TerrainPackPolicy.CONTINENT);
         boolean legacy=packs.getEnabled().contains(com.yourname.radaraddon.worldgen.zone.TerrainPackPolicy.LEGACY);
@@ -87,9 +88,9 @@ public final class CampaignDebug {
             (packs.getDisabled().contains(com.yourname.radaraddon.worldgen.zone.TerrainPackPolicy.CONTINENT)?"（存档已禁用）":"（按当前世界生成器）");
         var terrain=com.yourname.radaraddon.worldgen.zone.TerrainWorldSnapshot.capture(level.getServer(),level.getSeed());
         if(terrain==null)return "大陆地形 §c尚未就绪：未取得当前世界的地形快照";
-        if(terrain.table()==null||continent&&terrain.guide()==null)return "大陆地形 §e不适用于当前生成器（如超平坦）；保留原地形";
+        if(terrain.table()==null||continent&&terrain.guide()==null)return "大陆地形 §e不适用于当前生成器或高度/海平面设置；保留原地形（详见 TERR2 启动日志）";
         String mode=continent?"TERR-2 v"+com.yourname.radaraddon.worldgen.continent.ContinentGuide.VERSION:"旧 TERR-1";
-        return "大陆地形 §a已启用（"+mode+"）§r · 新地形与远景预测使用同一方案，已生成区块保留";
+        return "大陆地形 §a已启用（"+mode+"）§r · "+(continent?"仅战区及附近240格，区外沿用原主世界；":"")+"远景同步，已生成区块保留";
     }
     private static void line(CommandSourceStack s,String t){s.sendSuccess(()->Component.literal(t),false);}
 }

@@ -37,6 +37,9 @@ public final class ZoneTerrainEvents {
 		TerrainWorldSnapshot.begin(server, seed);
 		ZoneTerrain.set(null);
 		ContinentTerrain.set(null);
+		LevelStem originalOverworld = server.registryAccess().registryOrThrow(Registries.LEVEL_STEM).get(LevelStem.OVERWORLD);
+		if (originalOverworld != null && originalOverworld.generator() instanceof NoiseBasedChunkGenerator generator)
+			com.yourname.radaraddon.worldgen.continent.ContinentWorldOverlay.clear(generator);
 		var enabled = server.getWorldData().getDataConfiguration().dataPacks().getEnabled();
 		// TERR-2: its continent pack needs the same table
 		boolean legacy = enabled.contains(TerrainPackPolicy.LEGACY);

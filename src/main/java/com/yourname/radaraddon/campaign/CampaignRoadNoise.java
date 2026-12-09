@@ -75,7 +75,9 @@ final class CampaignRoadNoise implements RoadTerrain {
     }
 
     private int riverSurface(int x, int z, int value) {
-        return ContinentSurface.height(terrain == null ? null : terrain.guide(), x, z, value);
+        if (terrain == null || terrain.table() == null
+                || terrain.table().distance(x, z) > com.yourname.radaraddon.worldgen.continent.ContinentRegion.INNER) return value;
+        return ContinentSurface.height(terrain.guide(), x, z, value);
     }
 
     /** {floor, surface} from one noise column: the first block from the top matching each heightmap's predicate, +1 (getBaseHeight's rule). */

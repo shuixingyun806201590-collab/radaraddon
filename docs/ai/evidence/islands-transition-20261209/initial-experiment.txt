@@ -1,0 +1,12 @@
+EXPERIMENT seed=12345 samplePoints=3580 actualTERR2=true actualNativeColumns=true proposedBlend=64..240 userIslandsPack=false
+EXTRA_STEP outer=overworld from=-32546,8390 to=-32546,8391 d=159.750000 outer=98/97 inner=33/48 mixed=21/49 extra=13
+NEW_EXPOSED_CAP outer=overworld x=-33175 z=3825 d=159.250000 w=0.438350 heights=110/49/96 cap=Cap[top=96, bottom=96, airBottom=64, airTop=95, neighbourMinTop=59] inputsHaveVisibleCap=false
+EXTRA_STEP outer=overworld from=-33175,3825 to=-33174,3825 d=159.250000 outer=110/111 inner=49/49 mixed=96/59 extra=36
+NEW_EXPOSED_CAP outer=overworld x=-32781 z=2761 d=160.625000 w=0.426727 heights=80/47/72 cap=Cap[top=72, bottom=72, airBottom=64, airTop=71, neighbourMinTop=53] inputsHaveVisibleCap=false
+RESULT outer=overworld examined=666 landSeaColumns=70 newVisibleCaps=2 maxAddedNeighbourStep=36 nativeColumns=224
+NEW_EXPOSED_CAP outer=amplified x=-32213 z=11177 d=192.125000 w=0.181725 heights=117/56/82 cap=Cap[top=82, bottom=79, airBottom=69, airTop=78, neighbourMinTop=68] inputsHaveVisibleCap=false
+EXTRA_STEP outer=amplified from=-32213,11177 to=-32213,11178 d=192.125000 outer=117/118 inner=56/56 mixed=82/68 extra=13
+NEW_EXPOSED_CAP outer=amplified x=-31519 z=2545 d=143.765625 w=0.569975 heights=268/52/256 cap=Cap[top=256, bottom=256, airBottom=64, airTop=255, neighbourMinTop=58] inputsHaveVisibleCap=false
+EXTRA_STEP outer=amplified from=-31519,2545 to=-31519,2546 d=143.765625 outer=268/268 inner=52/53 mixed=256/58 extra=197
+RESULT outer=amplified examined=715 landSeaColumns=133 newVisibleCaps=2 maxAddedNeighbourStep=197 nativeColumns=511
+[23:38:37] [main/INFO]: [STDOUT]: EXPERIMENT_FINISHED explicitWitnesses=4; not an assertion of production/Forge/user-pack correctness

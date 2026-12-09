@@ -182,6 +182,7 @@
         "MixinLevelGuardEntityTick",
         "MixinMinecraftServerActivityGate",
         "MixinMinecraftServerTerrainPacks",
+        "MixinNoiseBasedChunkGeneratorTerrain",
         "MixinServerLevelActivityGate",
         "mapsyncer.MixinMapSyncerSpeedLimit",
         "mapsyncer.MixinMapSyncerBatchSize",

@@ -1,0 +1,159 @@
+package com.yourname.radaraddon.worldgen.continent;
+
+import net.minecraft.world.level.LevelHeightAccessor;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Aquifer;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
+import net.minecraft.world.level.levelgen.NoiseSettings;
+import net.minecraft.world.level.levelgen.RandomState;
+
+import java.util.LinkedHashMap;
+import java.util.Arrays;
+import java.util.Map;
+import java.util.Objects;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Predicate;
+
+/**
+ * Exact OCEAN_FLOOR_WG columns with detached vanilla noise buffers. The caller binds its immutable terrain snapshot.
+ * Each thread owns a bounded LRU of 16-block buffers; no NoiseChunk, interpolator or aquifer is shared between threads.
+ */
+public final class ContinentNativeColumns {
+	static final int BUFFER_CAPACITY = 64;
+	private static final Predicate<BlockState> SOLID = Heightmap.Types.OCEAN_FLOOR_WG.isOpaque();
+	private final NoiseGeneratorSettings settings;
+	private final RandomState state;
+	private final NoiseSettings range;
+	private final Aquifer.FluidPicker fluids;
+	private final int cells, span, missing;
+	private final AtomicLong builds = new AtomicLong();
+	// The static value class and constructor reference deliberately do not retain this object or its ThreadLocal key.
+	private final ThreadLocal<Buffers> buffers = ThreadLocal.withInitial(Buffers::new);
+
+	ContinentNativeColumns(NoiseGeneratorSettings settings, RandomState state, LevelHeightAccessor height) {
+		this.settings = Objects.requireNonNull(settings, "noise settings");
+		this.state = Objects.requireNonNull(state, "random state");
+		range = settings.noiseSettings().clampToHeightAccessor(Objects.requireNonNull(height, "height accessor"));
+		int width = range.getCellWidth();
+		// The supported overworld recipe uses width 4. For other widths, never combine cells across an aquifer chunk.
+		cells = 16 % width == 0 ? 16 / width : 1;
+		span = cells * width;
+		missing = height.getMinBuildHeight() - 1;
+		int sea = settings.seaLevel();
+		Aquifer.FluidStatus lava = new Aquifer.FluidStatus(-54, Blocks.LAVA.defaultBlockState());
+		Aquifer.FluidStatus fluid = new Aquifer.FluidStatus(sea, settings.defaultFluid());
+		// Identical to NoiseBasedChunkGenerator.createFluidPicker, including the strict lava cutoff.
+		fluids = (x, y, z) -> y < Math.min(-54, sea) ? lava : fluid;
+	}
+
+	int top(int x, int z) {
+		if (Math.floorDiv(range.height(), range.getCellHeight()) <= 0) return missing;
+		int bx = Math.floorDiv(x, span), bz = Math.floorDiv(z, span);
+		long key = ((long) bx << 32) | (bz & 0xffffffffL);
+		Buffers local = buffers.get();
+		try {
+			Buffer buffer = local.get(key);
+			if (buffer == null) {
+				builds.incrementAndGet();
+				buffer = new Buffer(cells, bx * span, bz * span, range, settings, state, fluids, missing);
+				local.put(key, buffer);
+			}
+			return buffer.top(x, z);
+		} catch (RuntimeException | Error failure) {
+			// A density/feature failure may leave a half-written slice or fillingCell=true. Never reuse that state.
+			local.remove(key);
+			throw failure;
+		}
+	}
+
+	long builds() { return builds.get(); }
+	int bufferCount() { return buffers.get().size(); }
+
+	private static final class Buffers extends LinkedHashMap<Long, Buffer> {
+		Buffers() { super(16, .75f, true); }
+		@Override protected boolean removeEldestEntry(Map.Entry<Long, Buffer> entry) { return size() > BUFFER_CAPACITY; }
+	}
+
+	private static final class Buffer {
+		private final ContinentNoiseChunk noise;
+		private final BlockState defaultBlock;
+		private final int x0, z0, width, height, span, minCellY, countY, missing;
+		private final int[] tops;
+		private int cellX = -1;
+
+		Buffer(int cells, int x, int z, NoiseSettings range, NoiseGeneratorSettings settings,
+				RandomState state, Aquifer.FluidPicker fluids, int missing) {
+			x0 = x;
+			z0 = z;
+			width = range.getCellWidth();
+			height = range.getCellHeight();
+			span = cells * width;
+			tops = new int[span * span];
+			Arrays.fill(tops, Integer.MIN_VALUE);
+			minCellY = Math.floorDiv(range.minY(), height);
+			countY = Math.floorDiv(range.height(), height);
+			this.missing = missing;
+			defaultBlock = settings.defaultBlock();
+			noise = new ContinentNoiseChunk(cells, state, x, z, range, settings, fluids);
+			// Keep one interpolation session for this buffer's lifetime. Reinitializing resets CacheOnce's counter.
+			noise.initializeForFirstCellX();
+		}
+
+		int top(int x, int z) {
+			int lx = x - x0, lz = z - z0, index = lx * span + lz;
+			if (tops[index] != Integer.MIN_VALUE) return tops[index];
+			int cx = Math.floorDiv(lx, width), cz = Math.floorDiv(lz, width);
+			fill(cx, cz);
+			return tops[index];
+		}
+
+		private void fill(int cx, int cz) {
+			selectX(cx);
+			int left = width * width;
+			// selectCellYZ already computes all density values in the cell. Find the exact native top of every
+			// column in this horizontal cell during one descent, retaining aquifers and the original solid predicate.
+			for (int cy = countY - 1; cy >= 0; cy--) {
+				noise.selectCellYZ(cy, cz);
+				for (int iy = height - 1; iy >= 0; iy--) {
+					int y = (minCellY + cy) * height + iy;
+					noise.updateForY(y, iy / (double) height);
+					for (int ix = 0; ix < width; ix++) {
+						int lx = cx * width + ix;
+						noise.updateForX(x0 + lx, ix / (double) width);
+						for (int iz = 0; iz < width; iz++) {
+							int lz = cz * width + iz, index = lx * span + lz;
+							if (tops[index] != Integer.MIN_VALUE) continue;
+							noise.updateForZ(z0 + lz, iz / (double) width);
+							BlockState block = noise.state();
+							if (SOLID.test(block == null ? defaultBlock : block)) {
+								tops[index] = y;
+								if (--left == 0) return;
+							}
+						}
+					}
+				}
+			}
+			for (int ix = 0; ix < width; ix++) for (int iz = 0; iz < width; iz++) {
+				int index = (cx * width + ix) * span + cz * width + iz;
+				if (tops[index] == Integer.MIN_VALUE) tops[index] = missing;
+			}
+		}
+
+		private void selectX(int target) {
+			if (target == cellX) return;
+			if (target == cellX + 1) {
+				if (cellX >= 0) noise.swapSlices();
+				noise.advanceCellX(target);
+			} else {
+				// advance fills slice1 at first+index+1. Rebuild both endpoints for backwards or skipped cells.
+				// target=0 deliberately uses -1 to fill the first slice, then restores the correct block origin.
+				noise.advanceCellX(target - 1);
+				noise.swapSlices();
+				noise.advanceCellX(target);
+			}
+			cellX = target;
+		}
+	}
+}

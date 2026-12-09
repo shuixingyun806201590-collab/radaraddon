@@ -1,0 +1,8 @@
+Production build attempt in this sparse Linux source workspace:
+1. ./gradlew reobfJar --offline -> exit 126; downloaded gradlew has no executable bit.
+2. bash gradlew reobfJar --offline -> exit 1:
+Error: Could not find or load main class org.gradle.wrapper.GradleWrapperMain
+Caused by: java.lang.ClassNotFoundException: org.gradle.wrapper.GradleWrapperMain
+The sparse snapshot has no Gradle wrapper jar; no production compilation/seal task ran.
+
+No Windows D:/5 or configured modpack targets are mounted; local Forge/mod dependencies and seal environment are not present in this workspace. The actual API/module checks use the separately verified official MC 1.20.1 runtime. No deploy or real-save edit was performed.

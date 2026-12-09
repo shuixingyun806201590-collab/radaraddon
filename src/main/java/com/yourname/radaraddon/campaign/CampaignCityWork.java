@@ -79,6 +79,10 @@ final class CampaignCityWork {
 
     /** CITY-15: the trees each chunk takes down once its plan blocks are in (not saved: a restart looks again). */
     final Map<Long, CampaignCityFelling> felling = new HashMap<>();
+    /** Actual water scenery is made safe before this chunk plants trees or places its first ornament. */
+    private CampaignCityPonds ponds = new CampaignCityPonds();
+
+    void clearPondWork() { ponds = new CampaignCityPonds(); }
 
     /** Takes the plan apart: arrays of its blocks, grouped by chunk, each chunk from the bottom up (foundations before roofs). */
     void unpack(CityPlan p) {
@@ -112,6 +116,7 @@ final class CampaignCityWork {
         orderedAt = Long.MIN_VALUE;
         felling.clear();
         curvesDone.clear();
+        ponds = new CampaignCityPonds();
     }
 
     /**
@@ -167,14 +172,18 @@ final class CampaignCityWork {
         int[] list = byChunk.get(chunk);
         done[0] = false;
         if (list == null) { done[0] = true; return 0; }
-        int at = list[0], written = 0;
+        CampaignCityPondStep safe = ponds.beforeChunk(l, journal, ground, this, chunk, budget, stateOf);
+        int at = list[0], written = safe.writes();
+        if (!safe.ready() || written >= budget) return written;
         while (at < list.length - 1 && written < budget) {
             int i = list[1 + at++];
             pos.set(ox[i], oy[i], oz[i]);
-            if (journal.placed.containsKey(pos.asLong())) continue;                                                   // written once
+            if (journal.placed.containsKey(pos.asLong()) && !CampaignCityPonds.preparedPondBlock(journal, pos.asLong(), l.getBlockState(pos))) continue; // written once; prepared pond ground can receive its planned block
             if (ground.classify(ox[i], oy[i], oz[i]) == RoadGroundProbe.KEEP && !CampaignRoads.placedByRoads(l, pos, l.getBlockState(pos))) continue;  // someone's since
             BlockState want = stateOf.apply(oid[i]), cur = l.getBlockState(pos);
             if (want == null) continue;
+            if (ponds.skipScenery(chunk, soft[i], plan.embankment.contains(CityPlan.cell(ox[i], oz[i])), want)
+                    || !CampaignCityPonds.waterSupport(l, pos, want, cur)) continue;
             if (soft[i] && cur != want) {
                 // CITY-36: the land's own stands - its trees, rocks and whatever else is there now; a trunk, a cane or a cactus not
                 // begun is not gone on with higher up (no piece of stem over a branch of the land's own tree)
@@ -206,3 +215,4 @@ final class CampaignCityWork {
         return written;
     }
 }
+

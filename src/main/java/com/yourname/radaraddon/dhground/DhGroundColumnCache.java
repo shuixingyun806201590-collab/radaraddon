@@ -60,6 +60,9 @@ public final class DhGroundColumnCache implements DensityFunction {
 		// depend on y inside it, even when all sixteen outside probes happen to agree. Never turn them into a 2-D cache.
 		boolean[] vertical = {false};
 		part.mapAll(f -> {
+			// The original branch can be flat at every probe while the continent branch varies with y. Keep caches inside
+			// each branch, but never infer that a marker around the whole regional choice is two-dimensional.
+			if (f instanceof com.yourname.radaraddon.worldgen.continent.ContinentRegionDensity) vertical[0] = true;
 			if (f instanceof com.yourname.radaraddon.worldgen.continent.ContinentField c) {
 				vertical[0] |= switch (c.role()) {
 					case FINAL, TOP_SLIDE, BASE_3D, ENTRANCES -> true;

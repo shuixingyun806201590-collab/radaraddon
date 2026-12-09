@@ -18,7 +18,8 @@ SOURCES = [P + "dhground/" + name + ".java" for name in (
     "DhGroundTruthApply", "DhGroundSurfaceRule", "DhGroundDiskCache",
 )] + [P + "worldgen/continent/" + name + ".java" for name in (
     "ContinentField", "ContinentGuide", "ContinentGuideBuilder", "ContinentShaping", "ContinentTerrain",
-    "ContinentSurface", "GuideMath", "GapFill",
+    "ContinentSurface", "ContinentRegion", "ContinentRegionDensity", "ContinentWorldOverlay", "ContinentTransitionSampler",
+    "ContinentNativeColumns", "ContinentNoiseChunk", "GuideMath", "GapFill",
 )] + [P + "worldgen/zone/" + name + ".java" for name in (
     "ZoneDistanceTable", "ZoneFieldConstants", "ZoneTerrain", "TerrainWorldSnapshot", "TerrainWorldScope",
 )] + [P + "campaign/CampaignSingleZone.java"]
@@ -74,7 +75,16 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--source-target", action="store_true")
     parser.add_argument("--compile-only", action="store_true")
+    parser.add_argument("--timing", action="store_true", help="Only time cold transition/outside tiles with verification disabled; not the full regression suite")
+    parser.add_argument("--cache-keys", action="store_true", help="With --timing, only make the transition tile and report its cached-column phases")
+    parser.add_argument("--point", action="store_true", help="Only diagnose the fixed transition column's density/native blocks")
+    parser.add_argument("--transition-table", action="store_true", help="Only print all 81 transition-column errors and sea classifications")
+    parser.add_argument("--native-columns", action="store_true", help="Only compare the exact native buffer against fresh vanilla getBaseHeight calls")
     args = parser.parse_args()
+    if args.cache_keys and not args.timing:
+        parser.error("--cache-keys requires --timing")
+    if sum((args.point, args.timing, args.transition_table, args.native_columns)) > 1:
+        parser.error("Diagnostic modes are mutually exclusive")
     args.output.mkdir(parents=True, exist_ok=True)
     classes = args.output / "classes"
     classes.mkdir(exist_ok=True)
@@ -98,6 +108,14 @@ def main():
     if args.compile_only:
         return 0
     command = ["java", "-ea", "-Xms256m", "-Xmx1536m", "-cp", str(classes) + ":" + cp, "FarMeshMakerReview", str(args.guide)]
+    if args.timing:
+        command.append("timing-keys" if args.cache_keys else "timing")
+    elif args.point:
+        command.append("point")
+    elif args.transition_table:
+        command.append("transition-table")
+    elif args.native_columns:
+        command.append("native-columns")
     result = subprocess.run(command, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, cwd=args.output)
     (args.output / "review.log").write_text(result.stdout)
     print(result.stdout, end="", flush=True)

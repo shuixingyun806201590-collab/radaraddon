@@ -148,7 +148,8 @@ public final class CampaignTerrain {
     private static int riverSurface(ServerLevel l,int x,int z,int height){
         if(l.dimension()!=net.minecraft.world.level.Level.OVERWORLD)return height;
         var terrain=com.yourname.radaraddon.worldgen.zone.TerrainWorldSnapshot.capture(l.getServer(),l.getSeed());
-        return com.yourname.radaraddon.worldgen.continent.ContinentSurface.height(terrain==null?null:terrain.guide(),x,z,height);
+        if(terrain==null||terrain.table()==null||terrain.table().distance(x,z)>com.yourname.radaraddon.worldgen.continent.ContinentRegion.INNER)return height;
+        return com.yourname.radaraddon.worldgen.continent.ContinentSurface.height(terrain.guide(),x,z,height);
     }
     private static int generator(ServerLevel l,int x,int z,Heightmap.Types type){
         if(!l.getServer().isSameThread())return l.getChunkSource().getGenerator().getBaseHeight(x,z,type,l,l.getChunkSource().randomState());

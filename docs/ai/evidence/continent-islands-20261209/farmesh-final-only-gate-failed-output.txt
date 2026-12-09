@@ -1,0 +1,9 @@
+[00:11:45] [main/INFO]: [STDOUT]: TILE -19650,12105 localWater=true fine=54
+[00:11:47] [main/INFO]: [STDOUT]: TILE -25598,7123 localWater=true fine=18
+[00:11:50] [main/INFO]: [STDOUT]: TILE -23137,13654 localWater=false fine=64
+[00:11:51] [main/INFO]: [STDOUT]: TILE 0,0 localWater=false fine=19
+[00:11:52] [main/INFO]: [STDOUT]: TILE -40000,-40000 localWater=false fine=13
+Exception in thread "main" [00:12:16] [main/INFO]: [STDERR]: java.lang.AssertionError: Maker did not sample the native monotone transition at -33152,3800: 59/61
+[00:12:16] [main/INFO]: [STDERR]: 	at FarMeshMakerReview.require(FarMeshMakerReview.java:37)
+[00:12:16] [main/INFO]: [STDERR]: 	at FarMeshMakerReview.transitionTile(FarMeshMakerReview.java:207)
+[00:12:16] [main/INFO]: [STDERR]: 	at FarMeshMakerReview.main(FarMeshMakerReview.java:361)

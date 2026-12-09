@@ -2,9 +2,9 @@ package com.yourname.radaraddon.dhground;
 
 import com.yourname.radaraddon.worldgen.continent.ContinentField;
 import com.yourname.radaraddon.worldgen.continent.ContinentGuide;
+import com.yourname.radaraddon.worldgen.continent.ContinentRegion;
 import com.yourname.radaraddon.worldgen.continent.ContinentShaping;
 import com.yourname.radaraddon.worldgen.zone.TerrainWorldSnapshot;
-import com.yourname.radaraddon.worldgen.zone.ZoneFieldConstants;
 import java.io.DataOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
@@ -45,11 +45,16 @@ public final class DhGroundContinent {
 
 	/** Force final-density refinement only in the terrain region, even if a user chose rough/coast-only LODs. */
 	public boolean refine(int x, int z) {
-		return guide != null && snapshot.table().distance(x, z) < ZoneFieldConstants.OUTER;
+		return weight(x, z) > 0;
+	}
+
+	/** Use the captured table even if this bridge is queried without its Maker's thread scope. */
+	private double weight(int x, int z) {
+		return guide == null ? 0 : ContinentRegion.weight(snapshot.table().distance(x, z));
 	}
 
 	private boolean river(int x, int z, double[] out) {
-		return guide != null && guide.nearRiver(x, z) && guide.river(x, z, out);
+		return weight(x, z) == 1 && guide.nearRiver(x, z) && guide.river(x, z, out);
 	}
 
 	/** Exact channel floor, or NONE when this is not a channel. Uses FINAL's fractional level, not a rounded approximation. */
@@ -68,13 +73,14 @@ public final class DhGroundContinent {
 
 	/** ContinentRiverWaterFeature fills through this water block, including levels above the sea. */
 	public short riverWater(int x, int z) {
+		if (weight(x, z) != 1) return DhGroundTile.NO_WATER;
 		int w = com.yourname.radaraddon.worldgen.continent.ContinentSurface.riverWater(guide, x, z);
 		return w == com.yourname.radaraddon.worldgen.continent.ContinentSurface.NO_WATER ? DhGroundTile.NO_WATER : (short) w;
 	}
 
 	/** Landmark top_slide can lie above both vanilla's y256 and rough+64. Start above its actual upper bound there only. */
 	public int ceiling(int x, int z, int ordinary) {
-		if (guide == null) return ordinary;
+		if (weight(x, z) <= 0) return ordinary;
 		double shift = guide.slide(x, z) * ContinentShaping.weight(snapshot.table().distance(x, z));
 		return shift > 0 ? Math.max(ordinary, (int) Math.ceil(256 + shift) + 8) : ordinary;
 	}
@@ -119,7 +125,7 @@ public final class DhGroundContinent {
 	public long fingerprint() throws IOException {
 		CRC32 crc = new CRC32();
 		try (DataOutputStream out = new DataOutputStream(new CheckedOutputStream(OutputStream.nullOutputStream(), crc))) {
-			out.writeInt(2); // FarMesh terrain fingerprint layout, independent of the unchanged TERR guide version.
+			out.writeInt(3); // FarMesh terrain fingerprint layout, independent of the unchanged TERR guide version.
 			out.writeBoolean(snapshot.table() != null);
 			out.writeBoolean(guide != null);
 			double[] x = snapshot.polygonX(), z = snapshot.polygonZ();
@@ -127,6 +133,9 @@ public final class DhGroundContinent {
 			for (int k = 0; k < x.length; k++) { out.writeDouble(x[k]); out.writeDouble(z[k]); }
 			out.writeDouble(ContinentShaping.TILT);
 			out.writeDouble(ContinentShaping.TILT_TO);
+			out.writeDouble(ContinentRegion.INNER);
+			out.writeDouble(ContinentRegion.OUTER);
+			out.writeLong(snapshot.baseTerrainFingerprint());
 			// The full guide (about 24 MB) was hashed once before this snapshot was published at startup, not on a tick.
 			if (guide != null) out.writeLong(snapshot.guideFingerprint());
 		}

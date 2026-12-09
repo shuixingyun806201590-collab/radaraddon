@@ -28,10 +28,11 @@ public final class TerrainWorldSnapshot {
 	private final double[] polygonX;
 	private final double[] polygonZ;
 	private final long guideFingerprint;
+	private final long baseTerrainFingerprint;
 	private final boolean ready;
 
 	private TerrainWorldSnapshot(Object owner, long seed, ZoneDistanceTable table, ContinentGuide guide,
-			double[] polygonX, double[] polygonZ, boolean ready) {
+			double[] polygonX, double[] polygonZ, long baseTerrainFingerprint, boolean ready) {
 		this.owner = new WeakReference<>(Objects.requireNonNull(owner, "terrain owner"));
 		this.seed = seed;
 		this.table = table;
@@ -39,12 +40,13 @@ public final class TerrainWorldSnapshot {
 		this.polygonX = polygonX.clone();
 		this.polygonZ = polygonZ.clone();
 		this.guideFingerprint = ready ? fingerprint(guide) : 0L;
+		this.baseTerrainFingerprint = baseTerrainFingerprint;
 		this.ready = ready;
 	}
 
 	/** Called before preparing this server's table/guide. Old captured snapshots remain readable, but become obsolete. */
 	public static void begin(Object owner, long seed) {
-		ACTIVE.set(new TerrainWorldSnapshot(owner, seed, null, null, new double[0], new double[0], false));
+		ACTIVE.set(new TerrainWorldSnapshot(owner, seed, null, null, new double[0], new double[0], 0L, false));
 	}
 
 	/** Publish exactly once, after both inputs are ready; null inputs deliberately describe terrain disabled/not applicable. */
@@ -55,11 +57,16 @@ public final class TerrainWorldSnapshot {
 
 	public static void publish(Object owner, long seed, ZoneDistanceTable table, ContinentGuide guide,
 			double[] polygonX, double[] polygonZ) {
+		publish(owner, seed, table, guide, polygonX, polygonZ, 0L);
+	}
+
+	public static void publish(Object owner, long seed, ZoneDistanceTable table, ContinentGuide guide,
+			double[] polygonX, double[] polygonZ, long baseTerrainFingerprint) {
 		if (polygonX.length != polygonZ.length) throw new IllegalArgumentException("Terrain polygon lengths differ");
 		TerrainWorldSnapshot previous = ACTIVE.get();
 		if (previous == null || previous.owner.get() != owner || previous.seed != seed || previous.ready)
 			throw new IllegalStateException("Terrain initialization belongs to a different or completed server");
-		if (!ACTIVE.compareAndSet(previous, new TerrainWorldSnapshot(owner, seed, table, guide, polygonX, polygonZ, true)))
+		if (!ACTIVE.compareAndSet(previous, new TerrainWorldSnapshot(owner, seed, table, guide, polygonX, polygonZ, baseTerrainFingerprint, true)))
 			throw new IllegalStateException("Terrain server changed while its inputs were being prepared");
 	}
 
@@ -83,6 +90,8 @@ public final class TerrainWorldSnapshot {
 	public double[] polygonZ() { return polygonZ.clone(); }
 	/** Stable serialized-guide checksum, computed once during startup, never on a sampling/request tick. */
 	public long guideFingerprint() { return guideFingerprint; }
+	/** Effective original settings/resources, computed before installing the regional overlay; zero disables disk prediction. */
+	public long baseTerrainFingerprint() { return baseTerrainFingerprint; }
 
 	private static long fingerprint(ContinentGuide guide) {
 		if (guide == null) return 0L;

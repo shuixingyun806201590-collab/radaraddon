@@ -165,17 +165,21 @@ public final class CampaignCities {
         TOWN_JOB = null;
         if (s == null) { TOWN_NEXT = l.getGameTime() + TOWN_RETRY; RadarAddonMod.LOGGER.info("Campaign cities: no place for a town round the player (next try in {} s)", TOWN_RETRY / 20); return; }
         int x = s[0], z = s[1], zone = s[2], r = s[3];
+        int replace = -1;
         if (s[4] >= 0 && s[4] < TOWN_PLACES.length) {               // the zone was full: a town only sited far from everyone gives its place up
             int k = TOWN_PLACES[s[4]];
             if (cd.state[k] == CampaignCityData.SITED && !CampaignCityBuild.begun(k) && CampaignCityBuild.roadEnd(l, k, cd) == null && cd.radius[k] < CityParams.CAPITAL_SAVED) {
-                RadarAddonMod.LOGGER.info("Campaign cities: town {} at {},{} (only sited, far from every player) gives its place up for one at {},{}", k, cd.x[k], cd.z[k], x, z);
-                CampaignCityBuild.drop(l, k);
-                cd.unsite(k);
+                replace = k;
             }
         }
         int slot = cd.freeSlot(zone, perZone(d));
+        if (slot < 0) slot = replace;
         if (slot < 0) { TOWN_NEXT = l.getGameTime() + TOWN_RETRY; return; }
-        CampaignCityBuild.drop(l, slot);
+        if (!CampaignCityBuild.drop(l, slot)) { TOWN_NEXT = l.getGameTime() + TOWN_RETRY; return; }
+        if (slot == replace) {
+            RadarAddonMod.LOGGER.info("Campaign cities: town {} at {},{} (only sited, far from every player) gives its place up for one at {},{}", slot, cd.x[slot], cd.z[slot], x, z);
+            cd.unsite(slot);
+        }
         cd.resite(slot, x, z, r, ((long) s[8] << 32) | (s[9] & 0xFFFFFFFFL), s[5], s[7], s[6]);
         cd.own[slot] = true;
         cd.setDirty();
@@ -224,6 +228,8 @@ public final class CampaignCities {
     static com.mojang.brigadier.builder.LiteralArgumentBuilder<net.minecraft.commands.CommandSourceStack> node() {
         return net.minecraft.commands.Commands.literal("cities").requires(s -> s.hasPermission(2))
             .then(net.minecraft.commands.Commands.literal("status").executes(c -> { for (String line : CampaignCityBuild.status(c.getSource().getServer().overworld(), c.getSource().getPosition()).split("\n")) c.getSource().sendSuccess(() -> net.minecraft.network.chat.Component.literal(line), false); return 1; }))
+            .then(net.minecraft.commands.Commands.literal("pond").then(net.minecraft.commands.Commands.argument("city", com.mojang.brigadier.arguments.IntegerArgumentType.integer(0, CampaignCityData.SLOTS - 1))
+                .executes(c -> CampaignCityPonds.repair(c.getSource(), com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c, "city")))))
             .then(net.minecraft.commands.Commands.literal("undo").then(net.minecraft.commands.Commands.argument("city", com.mojang.brigadier.arguments.IntegerArgumentType.integer(0, CampaignCityData.SLOTS - 1))
                 .executes(c -> { String r = CampaignCityBuild.undo(c.getSource().getServer().overworld(), com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c, "city")); c.getSource().sendSuccess(() -> net.minecraft.network.chat.Component.literal(r), true); return 1; })))
             .then(net.minecraft.commands.Commands.literal("mend").then(net.minecraft.commands.Commands.argument("city", com.mojang.brigadier.arguments.IntegerArgumentType.integer(0, CampaignCityData.SLOTS - 1))   // CITY-33 test: damage due now
@@ -326,7 +332,7 @@ public final class CampaignCities {
                     && CampaignCityBuild.roadEnd(l, k, cd) == null) {
                 if (take) {
                     RadarAddonMod.LOGGER.info("Campaign cities: town {} at {},{} (only sited) gives its place up to the capital", k, cd.x[k], cd.z[k]);
-                    CampaignCityBuild.drop(l, k);
+                    if (!CampaignCityBuild.drop(l, k)) return -1;
                     cd.unsite(k);
                 }
                 return k;
@@ -404,21 +410,27 @@ public final class CampaignCities {
             return;
         }
         int x = pick[0], z = pick[1], zone = pick[3], ex = x + pick[4], ez = z + pick[5];
-        int slot = place(l, cd, zone, perZone(CampaignSavedData.get(l)), true);   // CITY-31: a place in the zone (a town only sited may give its up)
+        int slot = place(l, cd, zone, perZone(CampaignSavedData.get(l)), false); // select only; retire intents before changing any site
         if (slot < 0) {
             tell(l, -1, "选好的区 " + zone + " 这期间城位都有城镇在建了" + (AUTO ? "，稍后再找" : "，重新执行 /campaign cities capital"));
             return;
         }
-        for (int k = 0; k < CampaignCityData.SLOTS; k++)      // one capital: another that is only sited gives its place up
-            if (k != slot && cd.state[k] == CampaignCityData.SITED && cd.radius[k] >= CityParams.CAPITAL_SAVED) {
-                RadarAddonMod.LOGGER.info("Campaign cities: capital site {} at {},{} given up for the new one in zone {}", k, cd.x[k], cd.z[k], zone);
-                CampaignCityBuild.drop(l, k);
-                cd.unsite(k);
-            }
+        java.util.List<Integer> abandoned = new java.util.ArrayList<>();
+        for (int k = 0; k < CampaignCityData.SLOTS; k++)
+            if (k != slot && cd.state[k] == CampaignCityData.SITED && cd.radius[k] >= CityParams.CAPITAL_SAVED) abandoned.add(k);
+        if (!CampaignCityBuild.forced(l, slot, abandoned)) {
+            tell(l, -1, "城市填土记录尚未安全保存，保留原选址与计划；稍后重试 /campaign cities capital");
+            return;
+        }
+        if (cd.state[slot] == CampaignCityData.SITED)
+            RadarAddonMod.LOGGER.info("Campaign cities: town {} at {},{} (only sited) gives its place up to the capital", slot, cd.x[slot], cd.z[slot]);
+        for (int k : abandoned) {
+            RadarAddonMod.LOGGER.info("Campaign cities: capital site {} at {},{} given up for the new one in zone {}", k, cd.x[k], cd.z[k], zone);
+            cd.unsite(k);
+        }
         CityTerrain t = terrain(l);
         cd.resite(slot, x, z, CityParams.CAPITAL_RADIUS, l.getSeed() ^ (0xC17L * (slot + 1)), ex, t.ground(ex, ez), ez);
         cd.own[slot] = true;                                  // CITY-31: its way in is its own (the roads come to it)
-        CampaignCityBuild.forced(l, slot);
         int dist = (int) Math.hypot(x - j.px, z - j.pz), y = t.ground(x, z) + 1;
         RadarAddonMod.LOGGER.info("Campaign cities: capital {} (zone {}) sited {} at {},{} radius {} (fit {}), way in at {},{}, {} from the player", slot, zone, AUTO ? "by itself" : "by command", x, z, CityParams.CAPITAL_RADIUS, pick[2] / 10.0, ex, ez, dist);
         if (AUTO) {                                          // CITY-31: everyone told, each where it lies from him (no teleport: not an operator's test)
@@ -572,3 +584,4 @@ public final class CampaignCities {
         CampaignCityBuild.clear();
     }
 }
+

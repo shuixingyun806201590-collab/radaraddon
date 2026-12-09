@@ -1,0 +1,7 @@
+INTEGRATED_FOCUSED original=overworld witnessColumns=18 fullEndpointColumns=12 pairs=138 nativeBufferBuilds=26 nativeBufferCount=26
+INTEGRATED_FOCUSED original=amplified witnessColumns=18 fullEndpointColumns=12 pairs=138 nativeBufferBuilds=26 nativeBufferCount=26
+INTEGRATED_CONCURRENT threads=4 columns=256 heightCache=256 pairsIncludingRaces=260 nativeBufferBuilds=8 mainNativeBuffers=0
+[00:37:57] [main/INFO]: [STDOUT]: FAILURE_RECOVERY runtimeExceptionAndErrorDiscard=true retryMatchesNative=true
+CACHE capacity=2048 size=2048 nativePairs=2052 INITIAL_nativePairs=0 repeatedFinalYs=384
+[00:37:57] [main/INFO]: [STDOUT]: EPOCH actualNativeWorkerCancelled=true staleCacheSize=0 noZoneSamplerRejected=true
+PASS nativeSamplerIntegration checks=10770 elapsedSeconds=4.924 actualProductionSampler=true broadWindowsRepeated=false ForgeBoot=false

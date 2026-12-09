@@ -1,6 +1,6 @@
 {
   "pack": {
     "pack_format": 15,
-    "description": "RadarAddon TERR-2: default campaign continent (coast, ranges, plateau, rivers); replaces TERR-1; existing chunks are preserved"
+    "description": "RadarAddon TERR-2: regional campaign continent; preserves the world's original terrain outside the transition band and all existing chunks"
   }
 }

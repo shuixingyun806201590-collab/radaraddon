@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.munition.terrain;
 
 import com.yourname.radaraddon.worldgen.zone.TerrainWorldSnapshot;
+import com.yourname.radaraddon.worldgen.continent.ContinentRegionDensity;
 import net.minecraft.world.level.levelgen.DensityFunction;
 
 /** Main-thread walk. Returning the same node avoids rewriting the live router. */
@@ -17,7 +18,8 @@ final class AmmoDensityReview implements DensityFunction.Visitor {
     public DensityFunction apply(DensityFunction function) {
         Class<?> type = function == null ? null : function.getClass();
         if (!AmmoVanillaHeightCapture.vanillaFunction(type)) {
-            if (AmmoVanillaHeightCapture.terrainFunction(type, terrain)) usesTerrain = true;
+            if (AmmoVanillaHeightCapture.terrainFunction(type, terrain)
+                    || ContinentRegionDensity.belongsTo(function, terrain)) usesTerrain = true;
             else allowed = false;
         }
         return function;

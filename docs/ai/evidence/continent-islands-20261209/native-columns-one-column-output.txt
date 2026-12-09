@@ -1,0 +1,3 @@
+[00:31:43] [main/INFO]: [STDOUT]: NATIVE_COLUMNS branch=alternate_original unique_columns=410 exact_queries=820 vanilla_ms=1145.464719 buffered_ms=740.928563 buffers=18 builds=18
+[00:31:45] [main/INFO]: [STDOUT]: NATIVE_COLUMNS branch=continent unique_columns=410 exact_queries=820 vanilla_ms=906.035619 buffered_ms=697.888843 buffers=18 builds=18
+[00:31:45] [main/INFO]: [STDOUT]: NATIVE_COLUMNS PASS checks=1641 unchanged_production_sampler=true

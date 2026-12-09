@@ -1,0 +1,7 @@
+NATIVE_EXACT name=official-overworld uniquePoints=655 repeatedAndShuffled=1965 concurrentWorkers=4 mainBuffers=64 evictionCapacity=64 builds=90
+NATIVE_EXACT name=official-amplified uniquePoints=655 repeatedAndShuffled=1965 concurrentWorkers=4 mainBuffers=64 evictionCapacity=64 builds=90
+NATIVE_EXACT name=private-TERR2-v2 uniquePoints=655 repeatedAndShuffled=1965 concurrentWorkers=4 mainBuffers=64 evictionCapacity=64 builds=90
+NATIVE_EXACT name=adversarial-cache-once uniquePoints=655 repeatedAndShuffled=1965 concurrentWorkers=4 mainBuffers=64 evictionCapacity=64 builds=90
+NATIVE_EXACT name=adversarial-interpolated-cache-once uniquePoints=655 repeatedAndShuffled=1965 concurrentWorkers=4 mainBuffers=64 evictionCapacity=64 builds=90
+[00:45:33] [main/INFO]: [STDOUT]: FAILURE_RECOVERY runtimeExceptionAndErrorDiscard=true incompleteConstructorPublished=false completedTileRetainsNoiseChunk=false retryMatchesNative=true
+PASS nativeCache checks=24301 elapsedSeconds=14.097 actualProductionHelpers=true actualNativeOracle=true samplerIntegration=false ForgeBoot=false

@@ -475,16 +475,20 @@ public final class DhGroundServer {
 	private static DhGroundDiskCache disk(ServerLevel level, DhGroundMaker maker) {
 		int mb = DhGroundConfig.meshDiskCacheMB();
 		if (mb <= 0) return null;
+		var terrain = com.yourname.radaraddon.worldgen.zone.TerrainWorldSnapshot.capture(level.getServer(), level.getSeed());
+		// A third-party input that cannot be fingerprinted still renders, but must not reuse predictions across restarts.
+		if (terrain != null && terrain.guide() != null && terrain.baseTerrainFingerprint() == 0) return null;
 		try {
 			long h = level.getSeed();
 			h = h * 31 + level.getChunkSource().getGenerator().getClass().getName().hashCode();
 			if (level.getChunkSource().getGenerator() instanceof net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator g)
-				h = h * 31 + g.generatorSettings().unwrapKey().map(k -> k.location().toString()).orElse("?").hashCode();
+				h = h * 31 + com.yourname.radaraddon.worldgen.continent.ContinentWorldOverlay.originalSettings(g)
+						.unwrapKey().map(k -> k.location().toString()).orElse("?").hashCode();
 			h = h * 31 + level.getMinBuildHeight();
 			h = h * 31 + level.getHeight();
 			h = h * 31 + level.getSeaLevel();
-			// The settings registry name remains minecraft:overworld when a terrain pack replaces its contents.
-			// Include effective packs and immutable terrain contents; L0's separate truthDisk stamp deliberately does not.
+			// The runtime overlay is an anonymous holder. Preserve the original registry identity, then fingerprint the
+			// effective resources/region separately; L0's observed-terrain stamp deliberately does not include that overlay.
 			h = h * 31 + maker.terrainFingerprint();
 			for (String pack : level.getServer().getWorldData().getDataConfiguration().dataPacks().getEnabled()) h = h * 31 + pack.hashCode();
 			var biomes = level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.BIOME);
@@ -498,10 +502,21 @@ public final class DhGroundServer {
 			for (Class<?> c : new Class<?>[] {DhGroundMaker.class, DhGroundColours.class, DhGroundTile.class, DhGroundColumnCache.class, DhGroundMeshMath.class, DhGroundFine.class, DhGroundSplit.class,
 					DhGroundContinent.class, DhGroundWater.class, DhGroundFineSurface.class, com.yourname.radaraddon.worldgen.continent.ContinentField.class,
 					com.yourname.radaraddon.worldgen.continent.ContinentSurface.class,
+					com.yourname.radaraddon.worldgen.continent.ContinentRegion.class, com.yourname.radaraddon.worldgen.continent.ContinentRegionDensity.class,
+					com.yourname.radaraddon.worldgen.continent.ContinentWorldOverlay.class,
+					com.yourname.radaraddon.worldgen.continent.ContinentTransitionSampler.class,
+					com.yourname.radaraddon.worldgen.continent.ContinentNativeColumns.class,
+					com.yourname.radaraddon.worldgen.continent.ContinentNoiseChunk.class,
 					com.yourname.radaraddon.worldgen.continent.ContinentShaping.class, com.yourname.radaraddon.worldgen.continent.ContinentGuide.class,
 					com.yourname.radaraddon.worldgen.zone.ZoneFieldConstants.class, com.yourname.radaraddon.worldgen.zone.ZoneDistanceTable.class}) {
-				try (var in = c.getResourceAsStream(c.getSimpleName() + ".class")) {
-					if (in != null) code.update(in.readAllBytes());
+				// Marker visitors/gates have their own class files. A change confined to one must invalidate predictions too.
+				Class<?>[] members = c.getNestMembers();
+				java.util.Arrays.sort(members, java.util.Comparator.comparing(Class::getName));
+				for (Class<?> member : members) {
+					String resource = member.getName().substring(member.getPackageName().length() + 1) + ".class";
+					try (var in = member.getResourceAsStream(resource)) {
+						if (in != null) code.update(in.readAllBytes());
+					}
 				}
 			}
 			h = h * 31 + code.getValue();
@@ -528,7 +543,8 @@ public final class DhGroundServer {
 			long h = level.getSeed();
 			h = h * 31 + level.getChunkSource().getGenerator().getClass().getName().hashCode();
 			if (level.getChunkSource().getGenerator() instanceof net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator g)
-				h = h * 31 + g.generatorSettings().unwrapKey().map(k -> k.location().toString()).orElse("?").hashCode();
+				h = h * 31 + com.yourname.radaraddon.worldgen.continent.ContinentWorldOverlay.originalSettings(g)
+						.unwrapKey().map(k -> k.location().toString()).orElse("?").hashCode();
 			h = h * 31 + level.getMinBuildHeight();
 			h = h * 31 + level.getHeight();
 			h = h * 31 + level.getSeaLevel();

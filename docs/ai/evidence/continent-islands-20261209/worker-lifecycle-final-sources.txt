@@ -1,0 +1,62 @@
+Final worker/lifecycle source identity — regional-original update
+
+Implementation: final lazy 4x4-cell native batches; eager 16x16 candidate not included.
+The three native helper/sampler hashes match the final freeze supplied by continent_farmesh.
+All listed source hashes were checked before workers, after workers, before lifecycle,
+after lifecycle, and immediately before copying the evidence: no changes.
+
+Results:
+- TerrainWorkerCheck PASS 81 real-Minecraft router/ship-worker checks; columns=28.
+- LIFECYCLE_API_COMPILE PASS against official Minecraft 1.20.1 APIs and real Sponge annotations.
+- Both process exit codes: 0. Commands and complete output are in the adjacent two logs.
+
+Scope:
+The list is the union of production sources explicitly compiled by the two runners,
+plus the runners and worker harness. Worker dependencies from runtime/classes remain
+an explicit existing-runtime boundary; no full-repository compilation is claimed.
+VS2 live-level predicate and Forge event/config/setup boundaries are declared fixtures.
+No live ServerLevel, Forge launch, Mixin weaving, feature placement, complete modpack
+build, Windows deployment, or user's islands-pack gameplay acceptance was performed.
+
+SHA-256  repository-relative source path
+6799e1ee7e71b890785d846ef093723cd17bc2e5b1bb1bbb1ad3dc95da08cc8c  src/main/java/com/yourname/radaraddon/ai/ship/ShipDepthCapture.java
+8bdbabd3fce87f354a7e1de83cd590c8bdc447b8d332ca3d1205c442f2f035ba  src/main/java/com/yourname/radaraddon/ai/ship/ShipDepthJob.java
+d8c8a5c2f5a7de061d2f2e89c207985fc37073ce70c25cb898984798a23bf211  src/main/java/com/yourname/radaraddon/ai/ship/ShipDepthWorker.java
+791b0d2b0e1d89f3d1f4ae31fffb2f620b1c32547cb8ca332ae8f18cf4272d24  src/main/java/com/yourname/radaraddon/campaign/CampaignSingleZone.java
+149a35af83d04bda7546400b98315ea2777b43de11806bb8e121bd8367d27b5f  src/main/java/com/yourname/radaraddon/campaign/CampaignZoneSpec.java
+3fe06547fced440de3078dbf81c5b42c66545eb6f47f98b08c3290ece91faff0  src/main/java/com/yourname/radaraddon/mixin/MixinNoiseBasedChunkGeneratorTerrain.java
+3a89c43b304b9929b6a9f869ffad919180cd50c20e5399bca93624d00e7728c4  src/main/java/com/yourname/radaraddon/munition/terrain/AmmoDensityReview.java
+23e5386b179bf0f008712bd47bfb6f8b020fccca112f3fa2f8703230561efcb6  src/main/java/com/yourname/radaraddon/munition/terrain/AmmoHeightCapture.java
+f73f5d85c1b873894078f72eaa3957fb989e78e7594935a114959ea821595177  src/main/java/com/yourname/radaraddon/munition/terrain/AmmoHeightColumn.java
+7bf1a98b3b83d4f8da5cfce9c11455c653bb66cc4ed9b9cd77d841f27b11b411  src/main/java/com/yourname/radaraddon/munition/terrain/AmmoVanillaHeightCapture.java
+c3245bbc6abc29c716600437f9a094ca4f702ee016210428818989b5a00bd2d9  src/main/java/com/yourname/radaraddon/munition/terrain/AmmoVanillaHeightColumn.java
+955a790632a9d3315dd4266e7ae94fb87c8b519e994fd0c76f6b25ac887e69eb  src/main/java/com/yourname/radaraddon/munition/terrain/AmmoVanillaHeightSampler.java
+66fd84fe6057c12ddd6922baa361a477ad70a4f00f1f4acb0bc46bdf28ae1c1f  src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentField.java
+a1cfbf1bb663947e6ea99935a8fa6987fd271834c0d1758bc35e67c9f2c56509  src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentFillGapsFeature.java
+56c734464d18c6cd7557b02b0f698aba972fd0cb9022ba3e3a4b8ac721e9e0c9  src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentGuide.java
+d33743b4c28ddc47acf1bda9f77b73ddbeada9760361787577e797c9533c99a1  src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentGuideBuilder.java
+01dd7c33b43b7c2454f6865f0c5776319522522d1c93157ccc81c23293fdea86  src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentNativeColumns.java
+b6b0abdb52208a7eb3b8d51388eb5e84f3121b44be7e8f0233f6589d0ae1b219  src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentNoiseChunk.java
+046a3fd11d0c5aa78ebe6f9b694e74600a0e96e0b416769940a755f88606b324  src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentRegion.java
+c0c867b92f0271eb010c9704749de1a034f84b77557ecc505828c899ed57c060  src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentRegionDensity.java
+18ed3fd9e26243a86592477a94c2c2dbd759f919f8a8549932a3a3d6579962d4  src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentRiverWaterFeature.java
+8cd483e54686a4ac4d40f08e69c65a6159aeec4c9c800794e2b0bd018183b077  src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentRouterReview.java
+0a15cb02a5b582452c7f5ab6b1df6fd4909234d65c602ce99036edc35913e822  src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentShaping.java
+2b23a1ad916120aeca492eb6bf61739ca74c2a6eb2bea3f9715423aa79645863  src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentTerrain.java
+4a87b3a6a6117b8b009e3d39e57ed51017cc77eeee3bcce502eaddbcd93c0bae  src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentTerrainEvents.java
+0347c3230b53706684f1d7f95170877c00f6778edd24f4a5450646f0edc09f6b  src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentTransitionSampler.java
+5474b8e2646fb11e2cdaa7dda8609b3521abc41e9405f8a07f2c1f2028ea1ba5  src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentWorldOverlay.java
+49b3163e597866cf847cbf12bddd5164d9272aa3110b9817e967ea9fd35fb989  src/main/java/com/yourname/radaraddon/worldgen/continent/GapFill.java
+b8b9363328ea7502c093542545a11f81f0b283d17dbf68dad2db84b483df014b  src/main/java/com/yourname/radaraddon/worldgen/continent/GuideMath.java
+56afbe35eb6305d81051fd541154c5aa3886fac7e64412d1199cd1cb90129e7c  src/main/java/com/yourname/radaraddon/worldgen/continent/TerrainBaseFingerprint.java
+7b63de8a64c2c040b1848349ee2cdd843733c7867a323d024e9faa93a82dc282  src/main/java/com/yourname/radaraddon/worldgen/zone/TerrainPackPolicy.java
+5174325940133f20dd7175653a573038cadd434a741ad280a98794494f76074d  src/main/java/com/yourname/radaraddon/worldgen/zone/TerrainWorldScope.java
+06c73ab0706ac61b5c281345d05304af5e9e5c0063c65baf1839f63cfd77b397  src/main/java/com/yourname/radaraddon/worldgen/zone/TerrainWorldSnapshot.java
+a998b305e95ec59cfcfac260f613fc51963febdcdaac5bbe070863c5363821fc  src/main/java/com/yourname/radaraddon/worldgen/zone/ZoneDistanceTable.java
+f367c3eabd49b0bc2bcd7e78bdee9ec8e5c84a0315d3894bdc268f32d878644f  src/main/java/com/yourname/radaraddon/worldgen/zone/ZoneFieldConstants.java
+8469f128c35563bcb8fb6e3ce2de4cc59a4feceea14bbafb7878a15a481ac13d  src/main/java/com/yourname/radaraddon/worldgen/zone/ZoneFieldFunction.java
+ecda630b1376d18c2f1684c2de27daee502b96f8517df6c71e77465b757fc712  src/main/java/com/yourname/radaraddon/worldgen/zone/ZoneTerrain.java
+e55c32fbfc761aac49f2f37fbf27351d57f036bb7cb461433b94ca30bee2422a  src/main/java/com/yourname/radaraddon/worldgen/zone/ZoneTerrainEvents.java
+e71ec0a4611ee08f814c5e530f746f8c0562be55da833598e6d90aeab1c021b2  tools/ai/islands_lifecycle_review/compile_lifecycle.py
+41ad28949de8d2a2e472badecb5be5843602c4f074b91be0a54d3402279c0123  tools/ai/terrain-defaults/TerrainWorkerCheck.java
+ee7af7d07685612f3779ede8bdd59897ec219f6556873c63ee25ab94e3f7bf62  tools/ai/test_terrain_workers.py
