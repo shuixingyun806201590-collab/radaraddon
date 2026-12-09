@@ -1,0 +1,5 @@
+Command: python tools/ai/test_ir_flight_handoff.py
+[0.001s][warning][perf,memops] Cannot use file /tmp/hsperfdata_agent/7 because it is locked by another process (errno = 11)
+IR flight handoff checks: 799/799
+
+exit_code=0

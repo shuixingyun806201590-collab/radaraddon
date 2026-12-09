@@ -1,0 +1,4 @@
+COMMAND: python tools/ai/radar_seeker_reacquire/run.py
+CHECKS=502 FAILED=0
+
+EXIT_CODE=0

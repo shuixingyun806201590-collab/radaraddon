@@ -102,6 +102,7 @@ public final class WeaponDestruction {
         long seed=DestructionMath.mix(id.getMostSignificantBits()^id.getLeastSignificantBits());
         WeaponDestructionService.rememberLaunch(id,com.yourname.radaraddon.combat.ShipDamageEvents.launchShipOf(source));
         boolean submitted=WeaponDestructionService.get(level).submit(level,new DestructionRequest(id,sourceId,owner,seed,center,direction,profile,incident,snapUsed),true,blocksAllowed);
+        com.yourname.radaraddon.guidance.aam.RadarFlightDiagnostics.blastSubmitted(source,id,submitted);
         if(submitted){
             com.yourname.radaraddon.observer.ReplayCombatHooks.blast(level,id,source);
             UUID shooter=com.yourname.radaraddon.campaign.CampaignCombat.owner(source);

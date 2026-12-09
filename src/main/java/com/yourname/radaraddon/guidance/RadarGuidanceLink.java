@@ -6,6 +6,7 @@ import com.yourname.radaraddon.ai.acm.AcmRadarPicture;
 import com.yourname.radaraddon.airborne.AirborneCrewBus;
 import com.yourname.radaraddon.block.entity.AirborneRadarBlockEntity;
 import com.yourname.radaraddon.guidance.aam.AamKind;
+import com.yourname.radaraddon.guidance.aam.AamProfile;
 import com.yourname.radaraddon.radar.RadarObservation;
 import com.yourname.radaraddon.sensor.RadarFrame;
 import com.yourname.radaraddon.sensor.RadarSpan;
@@ -227,11 +228,63 @@ public final class RadarGuidanceLink {
             runtime.seekerTracks.observe(target, span.cx, span.cy, span.cz, span.vx, span.vy, span.vz,
                     span.measurementTick, false, false, span.pd, span.margin, span.positionErrorMeters, span.velocityErrorMps);
         }
-        if (runtime.seekerTarget != target && runtime.seekerTracks.requestCapture(target, now)) {
-            if (runtime.seekerTarget != 0L) runtime.seekerTracks.releaseCapture(runtime.seekerTarget);
+        // prune() releases an expired capture without changing the assigned target identity.
+        // requestCapture is idempotent while live, and starts fresh acquisition after that expiry.
+        if (runtime.seekerTracks.requestCapture(target, now)) {
+            if (runtime.seekerTarget != 0L && runtime.seekerTarget != target)
+                runtime.seekerTracks.releaseCapture(runtime.seekerTarget);
             runtime.seekerTarget = target;
         }
         runtime.seekerTracks.prune(now);
+        return runtime.seekerTracks.observation(target, now);
+    }
+
+    /** Only an already-active ARH may search again without a surviving platform estimate. */
+    public static boolean canReacquireActive(Entity missile, long target) {
+        if (missile == null || !missile.isAlive() || target == 0L
+                || !(missile.level() instanceof ServerLevel level)
+                || !VS2ReflectionHelper.isLiveMinecraftLevel(level)
+                || BreadMissileVsSafety.isSameAsLaunchShip(missile, target)
+                || com.yourname.radaraddon.AamDropSafe.isDud(missile)
+                || com.yourname.radaraddon.AamDropSafe.inFreefall(missile)
+                || com.yourname.radaraddon.AamDropSafe.suppressProximity(missile)
+                || SeekerGLimit.overshot(missile)
+                || com.yourname.radaraddon.guidance.aam.CountermeasureCloud.isCommitted(missile)) return false;
+        if (bound(missile) && missile.getPersistentData().getLong(NBT_TARGET) != target) return false;
+        // fromEntity cleans legacy VLS kind tags; an unrelated loss check must not mutate those rounds.
+        if (AamKind.isVlsMunitionName(missile.getClass().getName())) return false;
+        AamKind kind = AamKind.fromEntity(missile);
+        return (kind == AamKind.ARH_FOX3_MED || kind == AamKind.ARH_FOX3_FAR)
+                && MissileSeekerRuntime.get(missile.getUUID()).seekerActive;
+    }
+
+    /**
+     * The MGS observation gate precedes normal seeker evaluation. Once all memories expire,
+     * keep this receiver sampling its present field of view; an expired aim is never a new observation.
+     */
+    public static RadarObservation reacquireActive(ServerLevel level, Entity missile, long target) {
+        if (level == null || !canReacquireActive(missile, target) || missile.level() != level) return null;
+        MissileSeekerRuntime runtime = MissileSeekerRuntime.get(missile.getUUID());
+        long now = level.getGameTime();
+        if (runtime.lastSeekerQueryTick < 0L || now < runtime.lastSeekerQueryTick
+                || now - runtime.lastSeekerQueryTick >= MissileSeekerRuntime.MID_PERIOD) {
+            Vec3 pos = com.yourname.radaraddon.flight.MunitionKinematics.worldPos(missile);
+            Vec3 vel = com.yourname.radaraddon.flight.MunitionKinematics.worldDelta(missile);
+            // AbstractArrow's rendered look uses a different attitude convention; keep the world-space rack bore.
+            Vec3 bore = com.yourname.radaraddon.AamDropSafe.getLaunchDir(missile);
+            Vec3 dir = vel.lengthSqr() > 1.0e-8 ? vel.normalize() : bore;
+            if (dir == null || dir.lengthSqr() < 1.0e-8) return null;
+            if (SeekerBrain.enabled()) dir = SeekerBrain.gimbalWorldDir(missile, dir);
+            AamProfile profile = AamProfile.of(AamKind.fromEntity(missile));
+            // Same loss-search cone and sampling period as AamSeekerLogic's normal active query.
+            RadarFrame frame = com.yourname.radaraddon.radar.SensorScanOps.seekerFrame(
+                    level, missile, pos, vel.scale(20.0), dir,
+                    profile.seekerHalfConeDeg() + 4.0, profile.seekerRange(), target);
+            runtime.lastSeekerQueryTick = now;
+            RadarObservation observation = observeSeeker(level, missile, target, frame);
+            SeekerBrain.noteRf(missile, observation != null && observation.stable());
+            return observation;
+        }
         return runtime.seekerTracks.observation(target, now);
     }
 

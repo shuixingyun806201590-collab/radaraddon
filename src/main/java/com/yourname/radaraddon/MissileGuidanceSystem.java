@@ -580,6 +580,8 @@ public class MissileGuidanceSystem {
             if (!com.yourname.radaraddon.munition.runtime.MunitionRuntime.managed(missile)
                     && com.yourname.radaraddon.munition.MissileBurnout.shouldExpire(missile, 0)) {
                 detonateGuidedMissile(missile, level);
+                if (missile != null) com.yourname.radaraddon.guidance.aam.RadarFlightDiagnostics.ended(
+                        missile, terminalBegan(missile));
                 it.remove();
                 TRACK_DATA.remove(uuid);
                 SMOOTH_TARGET_VEL.remove(uuid);
@@ -692,18 +694,32 @@ public class MissileGuidanceSystem {
 
             boolean measuredRf = RadarGuidanceLink.managed(missile);
             SharedTargetPredictSnap snap = resolveTargetPrediction(level, missile, trackIdFinal, shipIdFinal);
+            boolean reacquiringRf = snap == null && measuredRf
+                    && RadarGuidanceLink.canReacquireActive(missile, shipIdFinal);
+            if (reacquiringRf) {
+                RadarGuidanceLink.reacquireActive(level, missile, shipIdFinal);
+                snap = resolveTargetPrediction(level, missile, trackIdFinal, shipIdFinal);
+            }
 
             if (snap == null) {
+                com.yourname.radaraddon.guidance.aam.RadarFlightDiagnostics.waiting(
+                        missile,
+                        reacquiringRf ? "active_reacquisition" : "no_observation", shipIdFinal);
                 if (measuredRf) {
                     runtime.markLostMemory();
                     com.yourname.radaraddon.flight.FlightPublisher.hold(missile);
                 }
-                if (fadongji % 20 == 0) {
+                if (reacquiringRf && ++lostTicks < ARM_LOST_KEEP_TICKS) {
+                    TRACK_DATA.put(uuid, new MissileTrackSnap(track.dimension(), track.shipId(),
+                            track.className(), fadongji, lostTicks));
+                    continue;
+                }
+                if (reacquiringRf || fadongji % 20 == 0) {
                     missile.getPersistentData().remove("target_ship");
                     it.remove();
                     TRACK_DATA.remove(uuid);
                     SMOOTH_TARGET_VEL.remove(uuid);
-                PREV_TARGET_VEL_MPS.remove(uuid);
+                    PREV_TARGET_VEL_MPS.remove(uuid);
                     ActiveMissileIndex.remove(level, uuid);
                     MissileSeekerRuntime.remove(uuid);
                 }
@@ -780,8 +796,12 @@ public class MissileGuidanceSystem {
                     airburst = false;
                 }
                 if (airburst) {
+                    com.yourname.radaraddon.guidance.aam.RadarFlightDiagnostics.sample(
+                            missile, aamKind, aamRes.outcome().name(), shipIdFinal, null, distNow);
                     logMissileDetonate(missile, "aam_airburst", impactAim, centerPos, shipDx, shipDy, shipDz, shipIdFinal);
                     detonateGuidedMissile(missile, level);
+                    if (missile != null) com.yourname.radaraddon.guidance.aam.RadarFlightDiagnostics.ended(
+                            missile, terminalBegan(missile));
                     it.remove();
                     TRACK_DATA.remove(uuid);
                     SMOOTH_TARGET_VEL.remove(uuid);
@@ -791,6 +811,8 @@ public class MissileGuidanceSystem {
                     continue;
                 }
                 if (aamRes.outcome() == AamSeekerOutcome.LOST) {
+                    com.yourname.radaraddon.guidance.aam.RadarFlightDiagnostics.sample(
+                            missile, aamKind, aamRes.outcome().name(), shipIdFinal, null, distNow);
                     if (fadongji % 20 == 0) {
                         RadarAddonMod.LOGGER.info(
                                 "[AamSeeker] LOST skip-guide {} kind={} dist={} outCone={} illum={} mode={}",
@@ -824,6 +846,9 @@ public class MissileGuidanceSystem {
                         impactAim = centerPos;
                         RadarGuidanceLink.writeAim(missile, observation);
                     }
+                    com.yourname.radaraddon.guidance.aam.RadarFlightDiagnostics.sample(
+                            missile, aamKind, aamRes.outcome().name(), shipIdFinal,
+                            observation, missile.position().distanceTo(impactAim));
                 }
                 if (aamRes.outcome() == AamSeekerOutcome.SEDUCED && aamRes.aimOverride() != null) {
                     impactAim = aamRes.aimOverride();
@@ -881,6 +906,8 @@ public class MissileGuidanceSystem {
                 }
                 logMissileDetonate(missile, "nan_recover_detonate", impactAim, centerPos, shipDx, shipDy, shipDz, shipIdFinal);
                 detonateGuidedMissile(missile, level);
+                if (missile != null) com.yourname.radaraddon.guidance.aam.RadarFlightDiagnostics.ended(
+                        missile, terminalBegan(missile));
                 it.remove();
                 TRACK_DATA.remove(uuid);
                 SMOOTH_TARGET_VEL.remove(uuid);
@@ -902,6 +929,8 @@ public class MissileGuidanceSystem {
             if (fuseReason != null) {
                 logMissileDetonate(missile, fuseReason, impactAim, centerPos, shipDx, shipDy, shipDz, shipIdFinal);
                 detonateGuidedMissile(missile, level);
+                if (missile != null) com.yourname.radaraddon.guidance.aam.RadarFlightDiagnostics.ended(
+                        missile, terminalBegan(missile));
                 it.remove();
                 TRACK_DATA.remove(uuid);
                 SMOOTH_TARGET_VEL.remove(uuid);
@@ -1050,6 +1079,8 @@ public class MissileGuidanceSystem {
     /** 幽灵弹落地：走面包爆炸过程。 */
     public static void explodeNow(Entity missile, ServerLevel level) {
         detonateGuidedMissile(missile, level);
+        if (missile != null) com.yourname.radaraddon.guidance.aam.RadarFlightDiagnostics.ended(
+                missile, terminalBegan(missile));
         if (missile != null) com.yourname.radaraddon.guidance.ir.IrFlightDiagnostics.ended(missile, terminalBegan(missile));
     }
 
@@ -1280,6 +1311,9 @@ public class MissileGuidanceSystem {
 
     private static void logMissileDetonate(Entity missile, String reason, Vec3 impactAim, Vec3 center,
                                            double dx, double dy, double dz, long shipId) {
+        // surface below is an AABB hint, not a measured hull distance.
+        com.yourname.radaraddon.guidance.aam.RadarFlightDiagnostics.result(
+                missile, reason, shipId, Double.NaN);
         Vec3 pos = missile.position();
         var nbt = missile.getPersistentData();
         Vec3 radar = new Vec3(
@@ -1416,6 +1450,16 @@ public class MissileGuidanceSystem {
                     // blocks off the hull, no-dose (log 11-02). Burst at the closest approach, as IR / PlayerAirFuze do.
                     missile.setPos(closest.x, closest.y, closest.z);
                     return aam ? "aam_anchor_proximity" : "he_anchor_proximity";
+                }
+                // Measured RF guidance intentionally has no ShipAimAnchor. Keep its normal 5 m fuze functional
+                // without feeding physical hull coordinates back into the seeker or changing BAL1's AI-only rules.
+                if (aam && distAim <= gate && AamKind.fromEntity(missile).isRadar()
+                        && RadarGuidanceLink.managed(missile)) {
+                    Vec3 hullClosest = ShipAimContact.hullProximityPoint(sl, missile, sid, radius);
+                    if (hullClosest != null) {
+                        missile.setPos(hullClosest.x, hullClosest.y, hullClosest.z);
+                        return "aam_radar_hull_proximity";
+                    }
                 }
                 // BAL1: a player's AAM at a live campaign aircraft also bursts on the real hull (the anchor is one voxel).
                 if (aam && distAim <= gate

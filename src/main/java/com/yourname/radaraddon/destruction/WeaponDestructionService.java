@@ -789,6 +789,8 @@ public final class WeaponDestructionService extends SavedData {
         if(tag!=null)RadarAddonMod.LOGGER.info(TaggedBlastTrace.line(tag,r.id().toString().substring(0,8),c.x,c.y,c.z,
             r.profile().power(),job.broken,job.shipBroken,job.absoluteCells,dosed,level.getGameTime()-job.createdTick));
         if(line==null)return;
+        // Keep the projectile UUID, not attackerOf's owner fallback; join native impacts to bounded flight records.
+        line+=" blastId="+r.id()+" sourceUuid="+(r.source()==null?"none":r.source());
         if(job.absoluteRadius>0)line+=String.format(java.util.Locale.ROOT," absR=%.1f abs=%d",job.absoluteRadius,job.absoluteCells);
         // An all-faint ground blast (no ship, nothing committed): at most one line a minute, like refusal().
         if(ships.length()==0&&dropped.length()==0&&dosed==0){

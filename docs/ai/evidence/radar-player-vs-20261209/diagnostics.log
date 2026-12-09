@@ -1,0 +1,8 @@
+Command: python tools/ai/radar_flight_diagnostics/run.py
+Radar flight diagnostics: 62 checks passed.
+Production MGS explodeNow/terminalBegan: accepted markers, declined retry, removal-only, null, exception and IR callback checks passed.
+Production logMissileDetonate: bounded result, target/UUID, unknown hull distance and unchanged legacy diagnostics checks passed.
+Native trace source/owner separation and waiting overload non-mutating VLS exclusions passed.
+Scope: actual extracted methods with a simulated detonation boundary; no Forge flight/hit/damage simulation.
+
+exit_code=0

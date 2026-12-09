@@ -120,6 +120,56 @@ public final class ShipAimContact {
         return closest.distanceToSqr(aim) <= radius * radius ? closest : null;
     }
 
+    /**
+     * RF guidance deliberately uses measured positions and has no physical aim anchor. Its fuze may still sense a
+     * real target voxel within the existing fuze radius. These three bounded rays only return a burst point; they
+     * never save an anchor or change the guidance coordinates. Empty ship bounds are not collision evidence.
+     */
+    @Nullable
+    public static Vec3 hullProximityPoint(ServerLevel level, Entity missile, long shipId, double radius) {
+        if (level == null || missile == null || shipId == 0L || !Double.isFinite(radius) || radius <= 0.0
+                || !VS2ReflectionHelper.isLiveMinecraftLevel(level)
+                || !com.yourname.radaraddon.BreadMissileVsSafety.fuzeTargetOk(missile, shipId)) return null;
+        Object ship = VsPhysics.loadedShipById(level, shipId);
+        Vec3 center = ship == null ? null : VsPhysics.worldPos(ship);
+        Vec3 now = missile.position(), old = new Vec3(missile.xo, missile.yo, missile.zo);
+        Vec3 vel = missile.getDeltaMovement();
+        if (vel == null) vel = Vec3.ZERO;
+        if (!finite(center) || !finite(now) || !finite(old) || !finite(vel)) return null;
+        double sane = Math.max(16.0, vel.length() * 4.0 + 4.0);
+        if (old.distanceToSqr(now) > sane * sane) old = now;
+        Vec3 next = now.add(vel);
+        Vec3 pointVelocity = VsPhysics.pointVelocity(ship, center);
+        Vec3 step = pointVelocity == null ? Vec3.ZERO : pointVelocity.scale(1.0 / 20.0);
+        if (finite(step) && step.lengthSqr() <= 64.0) {
+            old = old.add(step);
+            next = next.subtract(step);
+        }
+        Vec3 closest = closestOnSegment(old, next, center);
+        Vec3 segment = next.subtract(old);
+        double length = segment.length();
+        Vec3 direction = length > 1.0e-6 ? segment.scale(1.0 / length) : Vec3.ZERO;
+        double along = closest.subtract(old).dot(direction);
+        for (double offset : new double[]{0.0, -2.0, 2.0}) {
+            Vec3 p = old.add(direction.scale(Math.max(0.0, Math.min(length, along + offset))));
+            Vec3 toward = center.subtract(p);
+            double distance = toward.length();
+            if (distance <= 1.0e-6) {
+                // ShipHullRange's centre shortcut is not enough: the centre can be a hole in a real VS aircraft.
+                if (WorldShipRayClip.hasCollisionVoxel(level, p, shipId)) return p;
+                continue;
+            }
+            Vec3 end = p.add(toward.scale(Math.min(radius, distance) / distance));
+            ShipAimContact contact = raycast(level, shipId, p, end);
+            if (contact != null && p.distanceToSqr(contact.worldLocation) <= radius * radius) return p;
+        }
+        return null;
+    }
+
+    private static boolean finite(Vec3 p) {
+        return p != null && Double.isFinite(p.x) && Double.isFinite(p.y) && Double.isFinite(p.z);
+    }
+
     public static boolean isArmorPiercing(Entity missile) {
         if (missile instanceof OrdinanceMissileEntity ordinance) {
             return OrdinanceWarhead.noseOf(ordinance) == OrdinanceKind.NOSE_AP;
@@ -174,3 +224,4 @@ public final class ShipAimContact {
         return a.add(ab.scale(t));
     }
 }
+

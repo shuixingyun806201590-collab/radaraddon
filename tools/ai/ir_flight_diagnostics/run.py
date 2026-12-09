@@ -111,6 +111,10 @@ stub(BASE + ".guidance.ir", "IrSeekerFlight", """public class IrSeekerFlight {
 """)
 stub(BASE + ".guidance.ir", "IrHeatSource", "public class IrHeatSource {}")
 stub(BASE + ".munition", "MissileDetonateGate", "public class MissileDetonateGate { public static final String NBT=\"fixture_gate_marker\"; }")
+stub(BASE + ".guidance.aam", "RadarFlightDiagnostics", """public class RadarFlightDiagnostics {
+    public static void ended(net.minecraft.world.entity.Entity missile, boolean terminalStarted) {}
+}
+""")
 # The normal production entry and terminal marker reader are real source, with only the detonation boundary simulated.
 guidance = (JAVA / "com/yourname/radaraddon/MissileGuidanceSystem.java").read_text(encoding="utf-8")
 explode = method(guidance, "public static void explodeNow(Entity missile, ServerLevel level)")

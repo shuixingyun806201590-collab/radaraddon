@@ -1,0 +1,55 @@
+Command: python tools/ai/test_radar_player_vs_fuze.py --baseline /workspace/scratch/f936af7e0969/base5
+FAIL real MGS branch must fuze frozen player VS 4 m near pass
+PASS fuze does not create anchor or overwrite observed aim
+PASS BAL1 still excludes player target
+PASS actual BAL1 branch still covers campaign aircraft
+PASS real direct sweep catches 30 m/tick crossing
+FAIL exact existing 5 m surface boundary must fuze
+PASS 5.01 m from true surface never bursts
+PASS ordinary unanchored non-RF round unchanged
+PASS real AamKind excludes pure IR from new RF-only hull branch even if managed
+PASS existing valid-anchor path keeps priority
+PASS decoy-committed round does not recover target fuze
+PASS unarmed does not query contact
+PASS real OwnShipGuard rejects launch hull before queries
+PASS real OwnShipGuard rejects spawn hull before queries
+PASS real OwnShipGuard rejects attached subship before queries
+PASS empty target AABB and exact centre are never a real voxel
+PASS hollow irregular hull crossing its empty centre is not a false contact
+PASS irregular disconnected hull direct sweep chooses first real block
+FAIL moving hull must fuze along the same target-relative segment
+16 PASS, 3 FAIL: baseline real-code fuze checks; MC/VS boundaries substituted; no Forge/runtime claim
+Baseline exits nonzero on the same 4 m / 5 m / moving-hull requirements, as required for this before/after proof.
+PASS real MGS branch must fuze frozen player VS 4 m near pass
+PASS fuze does not create anchor or overwrite observed aim
+PASS BAL1 still excludes player target
+PASS actual BAL1 branch still covers campaign aircraft
+PASS real direct sweep catches 30 m/tick crossing
+PASS exact existing 5 m surface boundary must fuze
+PASS 5.01 m from true surface never bursts
+PASS ordinary unanchored non-RF round unchanged
+PASS real AamKind excludes pure IR from new RF-only hull branch even if managed
+PASS existing valid-anchor path keeps priority
+PASS decoy-committed round does not recover target fuze
+PASS unarmed does not query contact
+PASS real OwnShipGuard rejects launch hull before queries
+PASS real OwnShipGuard rejects spawn hull before queries
+PASS real OwnShipGuard rejects attached subship before queries
+PASS empty target AABB and exact centre are never a real voxel
+PASS hollow irregular hull crossing its empty centre is not a false contact
+PASS irregular disconnected hull direct sweep chooses first real block
+PASS moving hull must fuze along the same target-relative segment
+PASS new fuze uses at most three true rays of existing 5 m reach
+PASS standalone helper also rejects own hull before world read
+PASS FakeLevel guard precedes every helper world access
+PASS unloaded target with stale ship data and solid yard centre cannot fuze
+PASS loaded ship in a different dimension cannot reach any collision query
+PASS zero missile velocity has finite fuze geometry
+PASS nonfinite radius rejected before reads
+PASS nonfinite path never reaches collision service
+PASS existing observation-distance gate includes exact radius + 2v + 2 boundary
+PASS outside observation-distance gate does not issue hull proximity rays
+PASS large hull surface outside current measured-centre gate stays gated
+30 PASS, 0 FAIL: candidate real-code fuze checks; MC/VS boundaries substituted; no Forge/runtime claim
+
+exit_code=0

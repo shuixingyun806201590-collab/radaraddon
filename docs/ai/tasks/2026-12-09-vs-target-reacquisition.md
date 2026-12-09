@@ -171,3 +171,60 @@ python tools/ai/ir_flight_diagnostics/run.py
 闭环编译执行真实 PN、限 G、`MissileDynamics`、`FlightPublisher` 与 legacy 飞行积分，封存加载器用直接调用实际飞行核方法的适配器替代。12 个预设初态为 150/450 米、0/10/30°、4.7/16.5 格/tick，速度倍率 2.5、加速倍率 2。旧版非采样目标点偏差约 9.56–33 米，新版为 0；但两版的这 12 条轨迹都从目标点 0.21 米内经过，没有复现绕圈。这里证明修正了坐标误差，不能据此报告现场擦过已被唯一归因、命中率已提高或真实 VS 损伤已验证。managed 路径只验证分流前的输入，未把 legacy 结果当成刚体积分验证。
 
 独立审查已复跑正负对照并核对旧 NBT/诱饵边界，未发现阻塞；主会话整合后的交接 799/799、末段 744/744、诊断 77/77 通过。此轮保留引信范围、转向/G 和能量参数，后续依靠同一 shot 的实际飞行记录核对用户现场。
+
+
+## 红外已命中玩家载具，雷达弹仍未命中
+
+用户最新反馈 AI 飞机打击似乎已经恢复，玩家 VS 载具由红外弹命中，雷达弹未中。继续基线 `2542193fd5dff2923e3055e47cb0cd46e4d39f5e`，主会话负责整合/审查/提交；并行责任范围分别为 RF 航迹重捕、玩家 VS 引信、逐发诊断。共享 `MissileGuidanceSystem` 按重捕、引信、诊断顺序合入；保持既有红外接续和本舰保护。
+
+### 新日志的确定事实与边界
+
+[本次原始摘录](../evidence/radar-player-vs-20261209/runtime-excerpt.log)来自 `latest(1).log`。16:00:40 的红外实体 2136（shot 3）连续追踪 `ship:118`，观测距离由 996.69 降至 675.18、305.43 米；16:00:44 的原生终止和破坏记录确认 `ships=[118] shipBroken=60`。118 为玩家载具的身份由用户说明；119 是发射平台。该发未经过既有 IR 诊断的 end 回调，说明不能因缺少 end 就认定未爆炸。另一发 IR 实体 1360 确认对 AI 船6造成破坏，不能把这条证据写成雷达打 AI 已经实机验证。
+
+三枚雷达弹发射类型均为 `farmissile_1tanshe`，实体为984、1720、2015。类型映射默认远距主动雷达弹，最终枚举标签未记录。附近 PN 日志曾记录 932.61→108.14 米，但不含实体/目标船号；两次 `power=18 ships=[]` 地面爆炸也缺少源实体关联。仅凭这些记录不能判定哪枚弹因何未命中。运行包显示 `build=unknown dirty=true`，已出现新版 IR 诊断和朝向行为，但不能证明整个运行包与基线提交逐字一致。
+
+### 源码缺口与修改
+
+1. **玩家 VS 船体近炸。** `RadarGuidanceLink.managed` 路径以接收器观测点制导，刻意跳过 `ShipAimSelector`，没有 `ShipAimAnchor`。原 `ShipAimContact.proximityPoint` 必须有锚点；`PlayerAirFuze` 的 BAL1 分支又只接受战役 AI 飞机，玩家载具因此只剩真实撞击等原生路径。本轮在 MGS 既有 AAM、雷达种类、managed RF、已解除保险、本组船排除、未提交诱饵和观测距离 gate 内，补 `ShipAimContact.hullProximityPoint`。它使用当前世界已加载目标和最多三条、每条不超过原 5 米半径的真实碰撞射线；空包围盒和空船心不算接触。进入半径时沿用 TC-1，把爆点放在此次近接位置，原因记为 `aam_radar_hull_proximity`。不补写制导锚点/目标真值，不改 BAL1 的目标身份规则。
+2. **同一目标再次捕获。** 航迹过期清除 capture 后，`runtime.seekerTarget` 仍保留旧船号；旧 `observeSeeker` 只有船号变化才申请 capture。现每次调用幂等的 `requestCapture`：活跃捕获不重置，过期后用新样本重建，仍须足够的新回波才稳定跟踪。
+3. **主动导引头失测后停扫。** MGS 在没有可用预测时先于 `AamSeekerLogic` 返回，真实 RF 查询永远到不了；旧20 tick节点还会删掉接管记录。已主动工作的 ARH 现可在原有200 tick丢锁窗口内，按既有3 tick节奏向当前光轴查询；没有有效新回波仍 hold/continue，不进入制导引信。有限窗口到期正常清理。半主动、纯红外、垂发/双模、过靶、哑弹/自由落体、已被诱饵接管的情况不增加此自搜路径。零速度回退与正常导引头一致，只用已存世界发射光轴，无有效光轴不查询。
+
+缺失锚点是本次玩家载具擦过场景的直接可复现缺口；另外两项解决此前“丢失后扫不回来”的状态机问题。原日志不能证明三次雷达发射各自触发了哪一项，修复结论不扩写为现场唯一归因。雷达弹自搜原来已经使用 `minRange=0` 和机载近距目标规则，此轮没有重新增加最小捕获距离，也没有修改转向、G、速度、爆炸威力或红外1200米规格。
+
+### 雷达逐弹诊断与原生爆炸关联
+
+新增 `[radar-flight]` 只对既有机载挂架标记、机载 RF 接收器来源、非 AI 的 SARH/ARH 默认输出 INFO。记录实体ID/完整UUID、最终弹种、发射提示/当前合同目标/观测目标、捕获状态、观测时间年龄、瞄点距离及引信原因。MGS 使用既有 `effective` 返回值，缺失观测明确为未知，不为探针重查场景。`resultHullDistance` 没有实际船壳测量时为 NaN，原 AABB 的 surface 提示不能冒充船壳距离。
+
+每弹过程最多32行，20 tick或状态变化采样；引信尝试、终止、首次成功提交各保留1条，总上限35条。额度只存在 `radaraddon_rf_diag` 子项中，实体重载仍保留；没有静态实体缓存或额外清理监听。`ended` 在既有MGS引爆调用返回后读取原标记，`blast_submit` 在原生破坏服务接受/拒绝后记录；两者均不等于造成伤害。原有破坏结果行新增完整 `blastId` 与弹体 `sourceUuid`，不使用owner作源弹兜底，不改变原日志频率、破坏请求和伤害。缺少某个end回调仍不能证明没有原生爆炸。
+
+### 独立审查修正与保留边界
+
+审查纠正两处候选问题：零速度自搜不能用普通实体的 `getLookAngle` 反解箭弹姿态；船体引信不能用可返回离线数据的 `VsPhysics.shipById`，改为含加载和维度校验的 `loadedShipById`。诊断/新重捕检查在解析弹种前排除垂发类，避免 `AamKind.fromEntity` 对历史错误标签的清理副作用被新调用触发。
+
+新引信保留原观测中心距离 gate，三条朝船心的有限射线不是任意不规则船体的完整扫体。大机翼距观测中心过远时仍可能不在本次近炸检查范围；没有扩大半径来掩盖这项边界。新helper对未加载/异维目标拒绝，不代表原MGS的 `unloaded_target_fallback` 等所有既有起爆分支都被移除。本轮未重写这些行为。
+
+### 最终离线验证与交付
+
+| 范围 | 基线与候选 | 输出 |
+| --- | --- | --- |
+| 真实MGS空预测入口、RF航迹与重捕 | 同一502项：基线217项失败；候选502/502 | [候选](../evidence/radar-player-vs-20261209/rf-positive.log)、[负对照](../evidence/radar-player-vs-20261209/rf-negative.log) |
+| 玩家VS近炸生产分支 | 共同19项：基线16通过/3失败；候选另加11项helper边界，30/30 | [前后输出](../evidence/radar-player-vs-20261209/fuze.log) |
+| 逐弹诊断、真实MGS终止/结果入口与原生源标识 | 62/62 | [诊断](../evidence/radar-player-vs-20261209/diagnostics.log) |
+| 原红外挂架→在飞交接 | 799/799 | [IR交接](../evidence/radar-player-vs-20261209/ir-handoff.log) |
+| 原IR诊断与真实MGS回调 | 77/77；只为新增RF调用补no-op边界 | [IR诊断](../evidence/radar-player-vs-20261209/ir-diagnostics.log) |
+
+基线为2542193原文，负对照并未更改验收期待来接受旧bug。近炸共同失败为固定船4米、精确5米和运动船擦过；候选另验5.01米拒绝、本组船、纯IR排除、真实anchor优先、空洞、FakeLevel、异维/未加载和原gate边界。重捕用例执行实际MGS提取块→生产RadarGuidanceLink方法→真实航迹类，RF查询为确定性边界；200 tick无回波仅67次查询，随后清理，单回波不冒充稳定捕获。诊断编译执行真实 `explodeNow`、`terminalBegan` 和 `logMissileDetonate`，实际起爆由边界替身替代，验证拒绝后重试、两种原标记、仅移除、异常未返回、IR回调顺序，以及9米AABB提示不能冒充船壳测距。
+
+复跑命令：
+
+```text
+python tools/ai/radar_seeker_reacquire/run.py
+python tools/ai/test_radar_player_vs_fuze.py
+python tools/ai/radar_flight_diagnostics/run.py
+python tools/ai/test_ir_flight_handoff.py
+python tools/ai/ir_flight_diagnostics/run.py
+```
+
+独立审查已核对真实玩家VS发射链、近炸和两处原生爆炸接点，复跑前后对照；主会话检查共享文件合入及最终诊断/IR回归。源码候选推送同一fix分支，整包构建仍需项目Windows依赖环境。没有生成、封存或部署新的jar，没有宣称已做客户端/专服实飞、固定玩家目标实际损伤或任意形状船体命中验证。后续验收用同一固定玩家载具，核对实际安装提交、`radar-flight`完整UUID、`aam_radar_hull_proximity`/原生接触及对应 `weapon-destruction` 的真实船号与破坏数。
+
+新增经验与索引均在预算内；本轮只核新增文档链接和变更范围，不重复把已知缺依赖/超预算的局部检出 `workspace.py check` 当全仓通过。
