@@ -1,0 +1,58 @@
+public final class Probe {
+    static class Entity {
+        float yaw, pitch, yRotO, xRotO;
+        Entity(float yaw, float pitch) { this.yaw = yaw; this.pitch = pitch; }
+        float getYRot() { return yaw; }
+        float getXRot() { return pitch; }
+        void setYRot(float value) { yaw = value; }
+        void setXRot(float value) { pitch = value; }
+    }
+    static final class AbstractArrow extends Entity {
+        AbstractArrow(float yaw, float pitch) { super(yaw, pitch); }
+    }
+    record Vec3(double x, double y, double z) {
+        double lengthSqr() { return x*x + y*y + z*z; }
+        Vec3 normalize() {
+            double length = Math.sqrt(lengthSqr());
+            return new Vec3(x/length, y/length, z/length);
+        }
+        double dot(Vec3 other) { return x*other.x + y*other.y + z*other.z; }
+    }
+    // READER
+    // WRITER
+    static int checks, failures;
+    static void expect(String label, Entity entity, Vec3 expected, double minDot) {
+        float yaw = entity.yaw, pitch = entity.pitch, oldYaw = entity.yRotO, oldPitch = entity.xRotO;
+        double dot = lookFromRot(entity).dot(expected.normalize());
+        boolean ok = dot > minDot && entity.yaw == yaw && entity.pitch == pitch
+                && entity.yRotO == oldYaw && entity.xRotO == oldPitch;
+        checks++;
+        if (!ok) failures++;
+        System.out.printf("%s %s dot=%.9f%n", ok ? "PASS" : "FAIL", label, dot);
+    }
+    public static void main(String[] args) {
+        // Independent expected axes from the uploaded log, not calculated by the production writer.
+        expect("log 14:38:52 id5657", new AbstractArrow(-109.959f, -15.791f),
+                new Vec3(-.904, -.272, -.328), .99999);
+        expect("log 14:39:50 id5856", new AbstractArrow(-179.068f, 12.250f),
+                new Vec3(-.016, .212, -.977), .99999);
+        // Exercise AamDropSafe's actual writer across compass and pitch changes, including the zenith.
+        Vec3[] directions = {
+                new Vec3(1,0,0), new Vec3(-1,0,0), new Vec3(0,0,1), new Vec3(0,0,-1),
+                new Vec3(0,1,0), new Vec3(0,-1,0), new Vec3(1,1,1), new Vec3(-1,1,-1),
+                new Vec3(1,-1,-1), new Vec3(-1,-1,1), new Vec3(.001,10,-.001)
+        };
+        for (int i = 0; i < directions.length; i++) {
+            Entity arrow = new AbstractArrow(0,0);
+            applyLook(arrow, directions[i].normalize(), true);
+            expect("production writer roundtrip " + i, arrow, directions[i], .999999);
+        }
+        // Non-arrow entities retain the standard Entity view convention.
+        expect("Entity east", new Entity(-90, 0), new Vec3(1,0,0), .999999);
+        expect("Entity west", new Entity(90, 0), new Vec3(-1,0,0), .999999);
+        expect("Entity up", new Entity(0, -90), new Vec3(0,1,0), .999999);
+        expect("Entity down", new Entity(0, 90), new Vec3(0,-1,0), .999999);
+        System.out.printf("AAM orientation %d/%d passed%n", checks-failures, checks);
+        if (failures != 0) throw new AssertionError("orientation diagnostic failures " + failures);
+    }
+}

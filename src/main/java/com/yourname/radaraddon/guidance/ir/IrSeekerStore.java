@@ -13,6 +13,7 @@ public final class IrSeekerStore {
         s.locked=t.getBoolean(P+"lock");s.lostTicks=t.getInt(P+"lost");s.key=t.getString(P+"key");s.outcome=t.getInt(P+"out");
         s.aimDir=vec(t,"d");s.aimVel=vec(t,"v");s.aimRange=t.getDouble(P+"range");
         s.lastStep=t.contains(P+"at")?t.getLong(P+"at"):Long.MIN_VALUE;s.minDist=t.contains(P+"min")?t.getDouble(P+"min"):Double.MAX_VALUE;s.fuzeKey=t.getString(P+"fk");
+        if(t.contains(P+"spx")&&t.contains(P+"spy")&&t.contains(P+"spz")){Vec3 p=new Vec3(t.getDouble(P+"spx"),t.getDouble(P+"spy"),t.getDouble(P+"spz"));if(Double.isFinite(p.lengthSqr()))s.samplePoint=p;}
         if(t.contains(P+"mpx"))s.minAt=vec(t,"mp");
         s.fuzeShip=t.getLong(P+"fsh");if(t.contains(P+"fpx"))s.fuzePrev=vec(t,"fp");if(t.contains(P+"fcx"))s.fuzeShipAt=vec(t,"fc");
         if(t.contains(P+"tpx")){s.trackPoint=vec(t,"tp");s.trackAt=t.getLong(P+"tat");}
@@ -24,6 +25,7 @@ public final class IrSeekerStore {
         t.putBoolean(P+"lock",s.locked);t.putInt(P+"lost",s.lostTicks);t.putString(P+"key",s.key);t.putInt(P+"out",s.outcome);
         put(t,"d",s.aimDir);put(t,"v",s.aimVel);t.putDouble(P+"range",s.aimRange);
         if(s.lastStep!=Long.MIN_VALUE)t.putLong(P+"at",s.lastStep);t.putDouble(P+"min",s.minDist);t.putString(P+"fk",s.fuzeKey);
+        if(s.samplePoint!=null)put(t,"sp",s.samplePoint);else drop(t,"sp");
         if(s.minAt!=null)put(t,"mp",s.minAt);else drop(t,"mp");
         if(s.fuzeShip!=0)t.putLong(P+"fsh",s.fuzeShip);else t.remove(P+"fsh");
         if(s.fuzePrev!=null)put(t,"fp",s.fuzePrev);else drop(t,"fp");

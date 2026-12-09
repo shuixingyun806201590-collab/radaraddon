@@ -74,10 +74,12 @@ public final class IrShotTrace {
     @SubscribeEvent
     public static void onUnload(LevelEvent.Unload event) {
         clear();
+        com.yourname.radaraddon.guidance.ir.IrFlightDiagnostics.clear();
     }
 
     @SubscribeEvent
     public static void onStop(ServerStoppingEvent event) {
         clear();
+        com.yourname.radaraddon.guidance.ir.IrFlightDiagnostics.clear();
     }
 }

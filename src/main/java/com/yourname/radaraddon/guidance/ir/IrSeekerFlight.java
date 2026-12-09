@@ -91,9 +91,12 @@ public final class IrSeekerFlight {
         else if(t.getLong("target_ship")!=0||t.getLong("ai_target_ship")!=0){ // 发射后旧接口补写的船号只算一次指向提示
             if(t.getLong(NBT_CUE_SHIP)==0)t.putLong(NBT_CUE_SHIP,t.getLong("target_ship")!=0?t.getLong("target_ship"):t.getLong("ai_target_ship"));
             t.remove("target_ship");t.remove("ai_target_ship");}
-        if(AamDropSafe.inFreefall(m)||AamDropSafe.isDud(m)||m.tickCount<RAIL_TICKS)return true;
+        if(AamDropSafe.inFreefall(m)){IrFlightDiagnostics.waiting(m,"freefall");return true;}
+        if(AamDropSafe.isDud(m)){IrFlightDiagnostics.waiting(m,"dud");return true;}
+        if(m.tickCount<RAIL_TICKS){IrFlightDiagnostics.waiting(m,"rail");return true;}
         AamKind kind=AamKind.fromEntity(m);
-        IrSeekerSpec spec=IrSeekerSpec.forMissile(kind,m.getClass().getName(),t.getBoolean("radaraddon_manpads"))
+        IrSeekerSpec spec=IrSeekerSpec.forMissile(kind,m.getClass().getName(),t.getBoolean("radaraddon_manpads"),
+                com.yourname.radaraddon.radar.AirTargetCheck.airOnly(m))
                 .trackScaled(com.yourname.radaraddon.flight.MissileTuning.get(m).speed());
         IrSeekerState s=IrSeekerStore.load(t);
         Vec3 pos=MunitionKinematics.worldPos(m),vel=MunitionKinematics.worldDelta(m);
@@ -108,7 +111,9 @@ public final class IrSeekerFlight {
         // the radar track only points the seeker (and the missile); it never becomes the lock.
         Vec3 midcourse=kind==AamKind.AA_IR_RADAR&&!s.locked?radarMidcourse(l,t):null;
         // Budgeted + staggered: first sample immediately, then every STEP_TICKS on this missile's phase; over budget = reuse last result.
-        boolean first=s.lastStep==Long.MIN_VALUE;
+        // A restored old save has no world-space observation. Resample it before steering; rebasing its
+        // old relative vector onto today's missile position would invent a moving target.
+        boolean first=s.lastStep==Long.MIN_VALUE||(s.outcome==IrSeekerStep.TRACK&&s.samplePoint==null);
         if(first||(now-s.lastStep>=STEP_TICKS&&(IrScanBudget.due(now,m.getUUID(),STEP_TICKS)||now-s.lastStep>STEP_TICKS))&&(simpleAi||IrScanBudget.tryAcquire(l))){
             int dt=first?STEP_TICKS:(int)Math.min(20,now-s.lastStep);
             IrSeekerStep step;
@@ -120,6 +125,7 @@ public final class IrSeekerFlight {
                 step=IrSeekerLogic.step(s,spec,pos,body,seen,dt,midcourse==null?null:midcourse.subtract(pos));
             }
             s.outcome=step.outcome;s.aimDir=step.aimDir;s.aimRange=step.range;s.aimVel=step.aimVel;s.lastStep=now;
+            s.samplePoint=step.outcome==IrSeekerStep.TRACK?pos.add(step.aimDir.scale(step.range)):null;
             if(step.outcome==IrSeekerStep.TRACK&&step.primary!=null&&!step.primary.decoy()){
                 s.trackPoint=pos.add(step.aimDir.scale(step.range));s.trackAt=now;
                 if(fuze(l,m,s,step.primary,pos,spec)){IrSeekerStore.save(t,s);return true;}
@@ -135,8 +141,8 @@ public final class IrSeekerFlight {
         campaignContact(l,m,pos,vel);
         if(!m.isAlive()){return true;}
         Vec3 memory=s.outcome==IrSeekerStep.MEMORY?memoryPoint(s,now):null;
-        if(s.outcome==IrSeekerStep.TRACK&&s.aimRange>0){
-            Vec3 aim=pos.add(s.aimDir.scale(s.aimRange)).add(s.aimVel.scale((now-s.lastStep)/20.0));
+        if(s.outcome==IrSeekerStep.TRACK&&s.aimRange>0&&s.samplePoint!=null){
+            Vec3 aim=s.samplePoint.add(s.aimVel.scale((now-s.lastStep)/20.0));
             // Logical rounds keep their observation unbiased; their consumer checks coverage every physics tick.
             long target=ircmTargetShip(s);
             if(target!=0&&!com.yourname.radaraddon.munition.runtime.MunitionRuntime.managed(m))
@@ -177,7 +183,13 @@ public final class IrSeekerFlight {
     }
     private static Vec3 cuePos(ServerLevel l,CompoundTag t){
         long ship=t.getLong(NBT_CUE_SHIP);
-        if(ship!=0){var c=VsShipCache.get(l,ship);if(c.isPresent())return c.get().pos();}
+        // The first flight observation uses the same current loaded pose as the rack and scene scan.
+        // A fast hull can already be outside the tracking gate around an older general radar-cache pose.
+        if(ship!=0){
+            if(com.yourname.radaraddon.campaign.CampaignSavedData.contactId(ship)){
+                var c=VsShipCache.get(l,ship);if(c.isPresent())return c.get().pos();
+            }else{Vec3 p=IrSceneShips.get(l).position(ship);if(p!=null)return p;}
+        }
         String ent=t.getString(NBT_CUE_ENTITY);
         if(!ent.isEmpty())try{Entity e=l.getEntity(UUID.fromString(ent));if(e!=null)return e.position().add(0,e.getBbHeight()*.5,0);}catch(IllegalArgumentException badUuid){t.remove(NBT_CUE_ENTITY);}
         long contact=t.getLong(NBT_CUE_CONTACT);
@@ -240,6 +252,8 @@ public final class IrSeekerFlight {
         s.minDist=Math.min(s.minDist,d);
         if(d>spec.fuseRadius&&!pass)return false;
         if(h.kind==IrHeatSource.CAMPAIGN)hitCampaign(l,m,h.contact);
+        IrFlightDiagnostics.result(m,pass?"source_pass":"source_radius",s,
+                h.kind==IrHeatSource.CAMPAIGN?h.contact:0L,Double.NaN);
         MissileGuidanceSystem.explodeNow(m,l);return true;
     }
     /**
@@ -255,7 +269,10 @@ public final class IrSeekerFlight {
     private static boolean fuzeShip(ServerLevel l,Entity m,IrSeekerState s,long shipId,Vec3 pos,IrSeekerSpec spec){
         // TC-2 rule 2: a heat source on the launch ship / its group never fuzes the round.
         if(!com.yourname.radaraddon.BreadMissileVsSafety.fuzeTargetOk(m,shipId))return false;
-        if(com.yourname.radaraddon.vs2.ShipAimContact.placeAtDirectContact(l,m,shipId)){MissileGuidanceSystem.explodeNow(m,l);return true;}
+        if(com.yourname.radaraddon.vs2.ShipAimContact.placeAtDirectContact(l,m,shipId)){
+            IrFlightDiagnostics.result(m,"direct_voxel",s,shipId,0);
+            MissileGuidanceSystem.explodeNow(m,l);return true;
+        }
         Object hull=VsPhysics.shipById(l,shipId);Vec3 shipNow=hull==null?null:VsPhysics.worldPos(hull);   // same centre ShipHullRange looks toward
         Vec3 prev=s.fuzePrev,prevShip=s.fuzeShipAt;s.fuzePrev=pos;s.fuzeShipAt=shipNow;
         if(prev!=null&&prevShip!=null&&shipNow!=null){
@@ -265,21 +282,31 @@ public final class IrSeekerFlight {
                 if(boxDistance(l,shipId,p)<=spec.fuseRadius*3){
                     double d=com.yourname.radaraddon.vs2.ShipHullRange.toHull(l,shipId,p,spec.fuseRadius*4);
                     if(d<s.minDist){s.minDist=d;s.minAt=p;}
-                    if(d<=spec.fuseRadius){m.setPos(p.x,p.y,p.z);MissileGuidanceSystem.explodeNow(m,l);return true;}
+                    if(d<=spec.fuseRadius){
+                        m.setPos(p.x,p.y,p.z);
+                        IrFlightDiagnostics.result(m,"swept_hull",s,shipId,d);
+                        MissileGuidanceSystem.explodeNow(m,l);return true;
+                    }
                 }
             }
         }
         double box=boxDistance(l,shipId,pos);
         if(box>spec.fuseRadius*3){   // far from the hull's box: nothing to measure, unless a close pass happened between seeker steps
             if(s.minAt==null||s.minDist>spec.fuseRadius*1.6)return false;
-            m.setPos(s.minAt.x,s.minAt.y,s.minAt.z);MissileGuidanceSystem.explodeNow(m,l);return true;
+            m.setPos(s.minAt.x,s.minAt.y,s.minAt.z);
+            IrFlightDiagnostics.result(m,"pass_after_near_hull",s,shipId,s.minDist);
+            MissileGuidanceSystem.explodeNow(m,l);return true;
         }
         double d=com.yourname.radaraddon.vs2.ShipHullRange.toHull(l,shipId,pos,box+spec.fuseRadius*4);
         boolean pass=s.minDist<=spec.fuseRadius*1.6&&d>s.minDist+1.0&&s.minAt!=null;
         if(d<s.minDist){s.minDist=d;s.minAt=pos;}
-        if(d<=spec.fuseRadius){MissileGuidanceSystem.explodeNow(m,l);return true;}
+        if(d<=spec.fuseRadius){
+            IrFlightDiagnostics.result(m,"hull_radius",s,shipId,d);
+            MissileGuidanceSystem.explodeNow(m,l);return true;
+        }
         if(!pass)return false;
         m.setPos(s.minAt.x,s.minAt.y,s.minAt.z);   // closest approach of the pass
+        IrFlightDiagnostics.result(m,"closest_pass",s,shipId,s.minDist);
         MissileGuidanceSystem.explodeNow(m,l);return true;
     }
     /**
@@ -312,7 +339,9 @@ public final class IrSeekerFlight {
     private static void campaignContact(ServerLevel l,Entity m,Vec3 pos,Vec3 vel){
         if(!m.isAlive()||vel.lengthSqr()<1e-8)return;
         var hit=com.yourname.radaraddon.campaign.CampaignCollision.trace(l,pos,pos.add(vel));
-        if(hit==null)return;hitCampaign(l,m,hit.unit().contact);MissileGuidanceSystem.explodeNow(m,l);
+        if(hit==null)return;hitCampaign(l,m,hit.unit().contact);
+        IrFlightDiagnostics.result(m,"campaign_contact",null,hit.unit().contact,Double.NaN);
+        MissileGuidanceSystem.explodeNow(m,l);
     }
     private static void hitCampaign(ServerLevel l,Entity m,long contact){
         var u=com.yourname.radaraddon.campaign.CampaignRuntime.unit(l,contact);if(u==null||!u.alive()||u.live())return;

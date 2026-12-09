@@ -19,6 +19,7 @@
 - `光电卡手 假锁 解锁误发 无人机横滚 串弹`→[光电](lessons/eo-observation-authority.md)
 - `导弹过靶 AGM回追 关车悬停`→[气动](lessons/missile-aero-energy.md)；`弹入海`→[海面](lessons/fleet-sea-level.md)；`目标点-64 抢锁`→[ONX](lessons/onx-target-point.md)
 - 红外/AI/乘员→[排错](lessons/ir-ai-vehicle-capture.md)
+- `固定VS CAPT后打不中 擦过绕圈 目标点随弹偏移 离架MEMORY 无引擎热 旧船位 AamOrient反号`→[红外发射接续](lessons/ir-rack-flight-handoff.md)
 - `工坊 上传 下载串包 付费重放 dsDeploy 船坞坐标 假发射`→[部署](lessons/ds-workbench-deployment.md)；V2未放行
 - `jh17/直升机/串台/战区机拉开距离`→[瞄准](lessons/ga-aim.md)/[直升机](lessons/heli-aim.md)/[逼近](lessons/aggr1.md)
 - `虚拟IR丢跟踪 模块点火延迟 无尾烟 反复装配 powered`→[适配](lessons/munition-adapter-audit.md)

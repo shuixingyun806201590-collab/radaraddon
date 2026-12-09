@@ -54,8 +54,9 @@ public final class IrSceneScan {
         double cosHalf=Math.cos(Math.toRadians(Math.min(89,halfDeg+1.5))),rangeSq=spec.range*spec.range;
         // Rounding a point on the range sphere can put its squared length one ULP above the boundary.
         boolean aircraftRack = airOnly && spec == IrSeekerSpec.AIRCRAFT_RACK;
-        if (aircraftRack) rangeSq = Math.nextUp(rangeSq);
-        long[] ownParts = aircraftRack ? OwnAirframe.members(l, ownShip) : AirframeGraph.NONE;
+        boolean aircraftHull = airOnly && spec.aircraftHullHeat;
+        if (aircraftHull) rangeSq = Math.nextUp(rangeSq);
+        long[] ownParts = aircraftHull ? OwnAirframe.members(l, ownShip) : AirframeGraph.NONE;
         // VS ships and aircraft: one shared per-tick snapshot, no per-scan query/sort
         IrSceneShipsSnap snap=IrSceneShips.get(l);
         IrProbeSample probe = IrProbeSample.current();
@@ -102,8 +103,9 @@ public final class IrSceneScan {
             Vec3 velocity = snap.velocity(l, i);
             double heat = IrSignature.ship(IrSceneShips.heat(l, snap, i), velocity, to, spec.frontAspect);
             // Some modded planes fly with no engine recognized by IrHeatIndex. Give their visible hull
-            // one game-engine unit on aircraft racks so they remain eligible through the advertised range.
-            if (aircraftRack) heat = Math.max(heat, IrSignature.JET);
+            // one game-engine unit both on the aircraft rack and in flight. A captured stationary hull must
+            // not go cold solely because the round spawned, including when trackScaled copied its spec.
+            if (aircraftHull) heat = Math.max(heat, IrSignature.JET);
             IrHeatSource hull = new IrHeatSource(IrHeatSource.SHIP, "ship:" + id, center, velocity,
                     IrSignature.apparent(heat, d));
             hull.shipId = id;

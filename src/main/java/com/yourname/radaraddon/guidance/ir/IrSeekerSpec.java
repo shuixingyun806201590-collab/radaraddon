@@ -9,15 +9,24 @@ package com.yourname.radaraddon.guidance.ir;
 public final class IrSeekerSpec {
     public final double searchHalfDeg,gateHalfDeg,gimbalDeg,trackRateDegPerTick,range,frontAspect,ccm,fuseRadius,lockApparent;
     public final int memoryTicks;
+    /** 机载游戏锁定规则：已通过空中分类的 VS 机体保留基础热，不依赖其模组是否登记引擎。 */
+    public final boolean aircraftHullHeat;
     public IrSeekerSpec(double searchHalfDeg,double gateHalfDeg,double gimbalDeg,double trackRateDegPerTick,double range,double frontAspect,double ccm,double fuseRadius,double lockApparent,int memoryTicks){
+        this(searchHalfDeg,gateHalfDeg,gimbalDeg,trackRateDegPerTick,range,frontAspect,ccm,fuseRadius,lockApparent,memoryTicks,false);
+    }
+    private IrSeekerSpec(double searchHalfDeg,double gateHalfDeg,double gimbalDeg,double trackRateDegPerTick,double range,double frontAspect,double ccm,double fuseRadius,double lockApparent,int memoryTicks,boolean aircraftHullHeat){
         this.searchHalfDeg=searchHalfDeg;this.gateHalfDeg=gateHalfDeg;this.gimbalDeg=gimbalDeg;this.trackRateDegPerTick=trackRateDegPerTick;this.range=range;
         this.frontAspect=frontAspect;this.ccm=ccm;this.fuseRadius=fuseRadius;this.lockApparent=lockApparent;this.memoryTicks=memoryTicks;
+        this.aircraftHullHeat=aircraftHullHeat;
     }
     /** 近距空空（全向，中等抗干扰）：1 台喷口尾后约 900 格可锁，迎头约 450 格。 */
     public static final IrSeekerSpec AAM=new IrSeekerSpec(12,2.5,40,1.5,1200,.25,.35,5,.37,10);
-    /** 机载挂架 13/16 的游戏锁定圈；飞行中的弹体使用 AAM。 */
-    public static final IrSeekerSpec AIRCRAFT_RACK = new IrSeekerSpec(
-            45, 7, 45, 3.5, 1200, AAM.frontAspect, AAM.ccm, AAM.fuseRadius, .10, AAM.memoryTicks);
+    /** 机载挂架 13/16 与在飞近距空空弹使用一致的游戏锁定范围、门限和机体基础热。 */
+    public static final IrSeekerSpec AIRCRAFT_RACK = aircraftAam();
+    public static final IrSeekerSpec AIRCRAFT_FLIGHT = aircraftAam();
+    private static IrSeekerSpec aircraftAam(){
+        return new IrSeekerSpec(45,7,45,3.5,1200,AAM.frontAspect,AAM.ccm,AAM.fuseRadius,.10,AAM.memoryTicks,true);
+    }
     /** 舰载红外防空。 */
     public static final IrSeekerSpec SHIP_AA=new IrSeekerSpec(14,3,45,1.8,900,.25,.30,5,.45,10);
     /** 单兵防空（尾追为主，抗干扰差）：鞘翅玩家约 120 格可锁。 */
@@ -32,13 +41,18 @@ public final class IrSeekerSpec {
      */
     public IrSeekerSpec trackScaled(double k){
         if(!(k>1.0)||!Double.isFinite(k))return this;
-        return new IrSeekerSpec(searchHalfDeg,gateHalfDeg,gimbalDeg,trackRateDegPerTick*k,range,frontAspect,ccm,fuseRadius,lockApparent,memoryTicks);
+        return new IrSeekerSpec(searchHalfDeg,gateHalfDeg,gimbalDeg,trackRateDegPerTick*k,range,frontAspect,ccm,fuseRadius,lockApparent,memoryTicks,aircraftHullHeat);
     }
 
     /** 按弹种选导引头：双模弹 DUAL，其余按弹体。 */
     public static IrSeekerSpec forMissile(com.yourname.radaraddon.guidance.aam.AamKind kind,String className,boolean manpads){
         if(kind==com.yourname.radaraddon.guidance.aam.AamKind.AA_IR_RADAR)return DUAL;
         return forAirframe(className,manpads);
+    }
+    /** 仅机载纯红外弹接续挂架规则；舰载、单兵和双模弹保留各自规格。 */
+    public static IrSeekerSpec forMissile(com.yourname.radaraddon.guidance.aam.AamKind kind,String className,boolean manpads,boolean airOnly){
+        IrSeekerSpec spec=forMissile(kind,className,manpads);
+        return airOnly&&kind==com.yourname.radaraddon.guidance.aam.AamKind.IR_FOX2&&spec==AAM?AIRCRAFT_FLIGHT:spec;
     }
     /** 挂架 13（近距红外）与 16（近距红外二型）发射的都是近距空空弹体，用同一导引头（修 16 号曾按双模 4000 格算的不一致）。 */
     public static IrSeekerSpec forRack(int rackKind) {

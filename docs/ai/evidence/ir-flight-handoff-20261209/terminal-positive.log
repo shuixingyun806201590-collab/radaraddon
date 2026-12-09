@@ -1,0 +1,14 @@
+[0.001s][warning][perf,memops] Cannot use file /tmp/hsperfdata_agent/6 because it is locked by another process (errno = 11)
+CLOSED range=150 angle=0 speed=4.7 closest=0.123520 offSampleError=0.000000 turn=6.862 ticks=52 observations=26 memoryTicks=10
+CLOSED range=150 angle=0 speed=16.5 closest=0.011951 offSampleError=0.000000 turn=5.228 ticks=41 observations=20 memoryTicks=10
+CLOSED range=150 angle=10 speed=4.7 closest=0.089126 offSampleError=0.000000 turn=15.498 ticks=52 observations=26 memoryTicks=10
+CLOSED range=150 angle=10 speed=16.5 closest=0.111217 offSampleError=0.000000 turn=16.705 ticks=41 observations=20 memoryTicks=10
+CLOSED range=150 angle=30 speed=4.7 closest=0.031829 offSampleError=0.000000 turn=36.288 ticks=52 observations=26 memoryTicks=10
+CLOSED range=150 angle=30 speed=16.5 closest=0.057770 offSampleError=0.000000 turn=49.536 ticks=43 observations=21 memoryTicks=12
+CLOSED range=450 angle=0 speed=4.7 closest=0.128478 offSampleError=0.000000 turn=5.759 ticks=76 observations=38 memoryTicks=10
+CLOSED range=450 angle=0 speed=16.5 closest=0.121865 offSampleError=0.000000 turn=5.912 ticks=59 observations=29 memoryTicks=10
+CLOSED range=450 angle=10 speed=4.7 closest=0.082577 offSampleError=0.000000 turn=14.713 ticks=76 observations=38 memoryTicks=10
+CLOSED range=450 angle=10 speed=16.5 closest=0.099115 offSampleError=0.000000 turn=16.098 ticks=59 observations=29 memoryTicks=10
+CLOSED range=450 angle=30 speed=4.7 closest=0.131961 offSampleError=0.000000 turn=36.385 ticks=78 observations=39 memoryTicks=10
+CLOSED range=450 angle=30 speed=16.5 closest=0.051507 offSampleError=0.000000 turn=39.216 ticks=63 observations=31 memoryTicks=10
+IR terminal observation checks: 744/744

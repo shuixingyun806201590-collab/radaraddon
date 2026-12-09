@@ -9,6 +9,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -542,7 +543,10 @@ public final class RackVsLaunch {
         float yr = missile.getYRot() * ((float) Math.PI / 180f);
         float xr = missile.getXRot() * ((float) Math.PI / 180f);
         float cosX = (float) Math.cos(xr);
-        Vec3 dir = new Vec3(-Math.sin(yr) * cosX, -Math.sin(xr), Math.cos(yr) * cosX);
+        // AbstractArrow / AamDropSafe store projectile yaw and pitch with the opposite signs to Entity's view.
+        // This is the rendered body axis; interpreting it as getLookAngle falsely reports a reversed launch.
+        double sign = missile instanceof AbstractArrow ? 1.0 : -1.0;
+        Vec3 dir = new Vec3(sign * Math.sin(yr) * cosX, sign * Math.sin(xr), Math.cos(yr) * cosX);
         if (dir.lengthSqr() < 1.0e-6) return new Vec3(0, 0, 1);
         return dir.normalize();
     }

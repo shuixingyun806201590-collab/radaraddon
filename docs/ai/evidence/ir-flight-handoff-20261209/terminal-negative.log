@@ -1,0 +1,42 @@
+FAIL non-sample point excludes missile motion; targetVelocity=0.0 managed=false
+FAIL complete world point is persisted
+FAIL non-sample point excludes missile motion; targetVelocity=20.0 managed=false
+FAIL complete world point is persisted
+FAIL non-sample point excludes missile motion; targetVelocity=0.0 managed=true
+FAIL complete world point is persisted
+FAIL non-sample point excludes missile motion; targetVelocity=20.0 managed=true
+FAIL complete world point is persisted
+FAIL old/incomplete observation is freshly scanned old
+FAIL restored TRACK uses newly observed world point old
+FAIL old/incomplete observation is freshly scanned partial
+FAIL restored TRACK uses newly observed world point partial
+FAIL old/incomplete observation is freshly scanned nan
+FAIL restored TRACK uses newly observed world point nan
+FAIL old/incomplete observation is freshly scanned old-unloaded
+FAIL old save cannot manufacture TRACK from unloaded cue
+FAIL decoy world point only follows its own velocity
+CLOSED range=150 angle=0 speed=4.7 closest=0.134181 offSampleError=9.660405 turn=7.591 ticks=52 observations=26 memoryTicks=10
+FAIL closed loop PN input remains world anchored
+CLOSED range=150 angle=0 speed=16.5 closest=0.035215 offSampleError=32.999997 turn=5.184 ticks=41 observations=20 memoryTicks=10
+FAIL closed loop PN input remains world anchored
+CLOSED range=150 angle=10 speed=4.7 closest=0.145226 offSampleError=9.701023 turn=18.327 ticks=52 observations=26 memoryTicks=10
+FAIL closed loop PN input remains world anchored
+CLOSED range=150 angle=10 speed=16.5 closest=0.201454 offSampleError=31.986799 turn=19.562 ticks=41 observations=20 memoryTicks=10
+FAIL closed loop PN input remains world anchored
+CLOSED range=150 angle=30 speed=4.7 closest=0.084613 offSampleError=9.563752 turn=38.813 ticks=52 observations=26 memoryTicks=10
+FAIL closed loop PN input remains world anchored
+CLOSED range=150 angle=30 speed=16.5 closest=0.013227 offSampleError=31.512908 turn=49.976 ticks=43 observations=21 memoryTicks=12
+FAIL closed loop PN input remains world anchored
+CLOSED range=450 angle=0 speed=4.7 closest=0.010171 offSampleError=13.266845 turn=4.830 ticks=76 observations=38 memoryTicks=10
+FAIL closed loop PN input remains world anchored
+CLOSED range=450 angle=0 speed=16.5 closest=0.101809 offSampleError=32.999995 turn=6.081 ticks=59 observations=29 memoryTicks=10
+FAIL closed loop PN input remains world anchored
+CLOSED range=450 angle=10 speed=4.7 closest=0.001171 offSampleError=13.230226 turn=14.390 ticks=76 observations=38 memoryTicks=10
+FAIL closed loop PN input remains world anchored
+CLOSED range=450 angle=10 speed=16.5 closest=0.090987 offSampleError=32.554217 turn=17.896 ticks=59 observations=29 memoryTicks=10
+FAIL closed loop PN input remains world anchored
+CLOSED range=450 angle=30 speed=4.7 closest=0.114100 offSampleError=13.175349 turn=38.131 ticks=78 observations=39 memoryTicks=10
+FAIL closed loop PN input remains world anchored
+CLOSED range=450 angle=30 speed=16.5 closest=0.105281 offSampleError=31.618525 turn=40.723 ticks=63 observations=31 memoryTicks=10
+FAIL closed loop PN input remains world anchored
+IR terminal observation checks: 715/744

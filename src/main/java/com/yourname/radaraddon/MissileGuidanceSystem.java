@@ -1050,6 +1050,7 @@ public class MissileGuidanceSystem {
     /** 幽灵弹落地：走面包爆炸过程。 */
     public static void explodeNow(Entity missile, ServerLevel level) {
         detonateGuidedMissile(missile, level);
+        if (missile != null) com.yourname.radaraddon.guidance.ir.IrFlightDiagnostics.ended(missile, terminalBegan(missile));
     }
 
     /** 按实体类名映射到面包军火库爆炸过程并反射调用 */
