@@ -20,7 +20,7 @@ public final class IrRackJudge {
         double hottest=0;
         double window=st.seeker.locked?spec.gateHalfDeg:spec.searchHalfDeg;
         Vec3 signalAxis = !st.seeker.locked && spec == IrSeekerSpec.AIRCRAFT_RACK ? bore : st.seeker.axis;
-        for(IrHeatSource h:seen){Vec3 to=h.pos.subtract(origin);if(IrSeekerLogic.angleDeg(signalAxis,to)<=window+1)hottest=Math.max(hottest,h.apparent);}
+        for(IrHeatSource h:seen){if(h.kind==IrHeatSource.SUN)continue;Vec3 to=h.pos.subtract(origin);if(IrSeekerLogic.angleDeg(signalAxis,to)<=window+1)hottest=Math.max(hottest,h.apparent);}
         double signal=hottest/(spec.lockApparent*SIGNAL_FULL);
         int code;IrCue cue=null;
         if(step.outcome==IrSeekerStep.TRACK&&step.primary!=null){

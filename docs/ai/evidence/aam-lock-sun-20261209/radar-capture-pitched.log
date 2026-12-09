@@ -1,0 +1,2 @@
+[0.001s][warning][perf,memops] Cannot use file /tmp/hsperfdata_agent/32 because it is locked by another process (errno = 11)
+Pitched search/re-entry cases: 16/16

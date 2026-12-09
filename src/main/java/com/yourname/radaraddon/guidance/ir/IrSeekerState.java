@@ -12,6 +12,11 @@ public final class IrSeekerState {
     /** 最近一次导引头输出：视线方向、质心距离、质心速度（格/秒）、结果。 */
     public Vec3 aimDir=Vec3.ZERO,aimVel=Vec3.ZERO;public double aimRange;public int outcome=IrSeekerStep.SEARCH;
     public long lastStep=Long.MIN_VALUE;
+    /** Sun competition is earned against one observed real target, never by searching the sky. */
+    public String sunTargetKey="";
+    public long sunOverlapSince=Long.MIN_VALUE,sunSampleTick=Long.MIN_VALUE;
+    /** A qualified sun takeover may keep tracking that same observed sun after the real target leaves its gate. */
+    public boolean sunCaptured;
     /** World-space centroid at the last TRACK sample, including decoys; never grants MEMORY or a fuze target. */
     public Vec3 samplePoint;
     /** 引信：对主热源的最近距离。 */
@@ -29,4 +34,15 @@ public final class IrSeekerState {
     /** IR-1: the target point at the last TRACK step and its game tick; MEMORY flies and slews the head to its extrapolation. */
     public Vec3 trackPoint;
     public long trackAt;
+
+    public void clearSun(){
+        sunTargetKey="";sunOverlapSince=Long.MIN_VALUE;sunSampleTick=Long.MIN_VALUE;sunCaptured=false;
+    }
+
+    /** Discard an unqualified or stale solar aim, including the off-sample steering and MEMORY caches. */
+    public void clearSunLock(){
+        axis=null;locked=false;key="";lostTicks=0;outcome=IrSeekerStep.SEARCH;lastStep=Long.MIN_VALUE;
+        aimDir=Vec3.ZERO;aimVel=Vec3.ZERO;aimRange=0;samplePoint=null;trackPoint=null;trackAt=0;
+        fuzeKey="";minDist=Double.MAX_VALUE;minAt=null;fuzeShip=0;fuzePrev=null;fuzeShipAt=null;clearSun();
+    }
 }

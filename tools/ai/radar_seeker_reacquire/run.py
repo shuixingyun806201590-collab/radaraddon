@@ -118,10 +118,6 @@ put(PKG + ".guidance.aam", "CountermeasureCloud", """public class Countermeasure
  public static boolean isCommitted(net.minecraft.world.entity.Entity e){return e.committed;}
 }
 """)
-put(PKG + ".guidance.aam", "RadarFlightDiagnostics", """public class RadarFlightDiagnostics {
- public static void waiting(net.minecraft.world.entity.Entity e,String reason,long target){}
-}
-""")
 put(PKG + ".guidance.aam", "AamKind", """public enum AamKind { NONE,SARH_FOX1,ARH_FOX3_MED,ARH_FOX3_FAR,IR_FOX2,VLS_SAM,AA_IR_RADAR;
  public static int fromCalls;
  public static AamKind fromEntity(net.minecraft.world.entity.Entity e){

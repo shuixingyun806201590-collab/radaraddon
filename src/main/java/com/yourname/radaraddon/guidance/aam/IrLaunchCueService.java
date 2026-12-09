@@ -2,7 +2,6 @@ package com.yourname.radaraddon.guidance.aam;
 
 import com.yourname.radaraddon.bread.procedures.RackVsLaunch;
 import com.yourname.radaraddon.guidance.ir.IrCue;
-import com.yourname.radaraddon.guidance.ir.IrProbeSample;
 import com.yourname.radaraddon.guidance.ir.IrSceneShips;
 import com.yourname.radaraddon.guidance.ir.IrRackSeeker;
 import com.yourname.radaraddon.guidance.ir.IrRackView;
@@ -114,8 +113,6 @@ public final class IrLaunchCueService {
         Object rackShip = VS2ReflectionHelper.getShipManagingPos(level, rackPos);
         Object radarShip = radarPos == null ? null : VS2ReflectionHelper.getShipManagingPos(level, radarPos);
         long own = rackShip != null ? VS2ReflectionHelper.getShipId(rackShip) : radarShip != null ? VS2ReflectionHelper.getShipId(radarShip) : 0L;
-        IrProbeSample trace = IrProbeSample.current();
-        if (trace != null) trace.mount(nose, rackShip == null ? null : VS2ReflectionHelper.getShipNose(rackShip));
         // Radar lock = pointing cue only.
         Vec3 cueDir = null;
         if (cue != 0L && cue != own && from != null) {

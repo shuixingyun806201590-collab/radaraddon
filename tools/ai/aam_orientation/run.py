@@ -1,7 +1,7 @@
-"""Compile the production orientation reader/writer slices and reproduce the two uploaded launch snapshots.
+"""Compile the production launch-orientation writer and check the native arrow render axes.
 
-This deterministic fixture checks logging conventions, not a Forge launch or a simulated missile hit.
-An optional RackVsLaunch.java path runs the same assertions against the unmodified source.
+No temporary orientation logger is compiled. The reader in the fixture is the arrow rendering
+convention, independent of the production atan2 writer. This is not a Forge launch test.
 """
 from pathlib import Path
 import argparse
@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[3]
 JAVA = ROOT / "src/main/java/com/yourname/radaraddon"
 parser = argparse.ArgumentParser()
 parser.add_argument("source", nargs="?", type=Path,
-                    default=JAVA / "bread/procedures/RackVsLaunch.java")
+                    default=JAVA / "AamDropSafe.java")
 args = parser.parse_args()
 
 
@@ -27,14 +27,10 @@ def method(source, signature):
     raise AssertionError("unterminated method " + signature)
 
 
-reader_source = args.source.read_text(encoding="utf-8")
-reader = method(reader_source, "private static Vec3 lookFromRot(Entity missile)")
-logger = method(reader_source, "public static void logEntityOrient(")
-assert "Vec3 look = lookFromRot(missile);" in logger, "fixture reader must be the real log entry"
-writer = method((JAVA / "AamDropSafe.java").read_text(encoding="utf-8"),
+writer = method(args.source.read_text(encoding="utf-8"),
                 "private static void applyLook(Entity missile, Vec3 dir, boolean snapOld)")
 harness = Path(__file__).with_name("Probe.java.in").read_text(encoding="utf-8")
-harness = harness.replace("// READER", reader).replace("// WRITER", writer)
+harness = harness.replace("// WRITER", writer)
 with tempfile.TemporaryDirectory(prefix="aam-orientation-") as tmp:
     temp = Path(tmp)
     source = temp / "Probe.java"

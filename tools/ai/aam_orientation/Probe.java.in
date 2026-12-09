@@ -18,12 +18,18 @@ public final class Probe {
         }
         double dot(Vec3 other) { return x*other.x + y*other.y + z*other.z; }
     }
-    // READER
+    // Minecraft arrow rendering axis; the production writer is tested against this convention.
+    static Vec3 renderedBodyAxis(Entity missile) {
+        double yaw = Math.toRadians(missile.getYRot()), pitch = Math.toRadians(missile.getXRot());
+        double sign = missile instanceof AbstractArrow ? 1 : -1;
+        return new Vec3(sign*Math.sin(yaw)*Math.cos(pitch), sign*Math.sin(pitch),
+                Math.cos(yaw)*Math.cos(pitch));
+    }
     // WRITER
     static int checks, failures;
     static void expect(String label, Entity entity, Vec3 expected, double minDot) {
         float yaw = entity.yaw, pitch = entity.pitch, oldYaw = entity.yRotO, oldPitch = entity.xRotO;
-        double dot = lookFromRot(entity).dot(expected.normalize());
+        double dot = renderedBodyAxis(entity).dot(expected.normalize());
         boolean ok = dot > minDot && entity.yaw == yaw && entity.pitch == pitch
                 && entity.yRotO == oldYaw && entity.xRotO == oldPitch;
         checks++;
@@ -53,6 +59,6 @@ public final class Probe {
         expect("Entity up", new Entity(0, -90), new Vec3(0,1,0), .999999);
         expect("Entity down", new Entity(0, 90), new Vec3(0,-1,0), .999999);
         System.out.printf("AAM orientation %d/%d passed%n", checks-failures, checks);
-        if (failures != 0) throw new AssertionError("orientation diagnostic failures " + failures);
+        if (failures != 0) throw new AssertionError("launch orientation failures " + failures);
     }
 }

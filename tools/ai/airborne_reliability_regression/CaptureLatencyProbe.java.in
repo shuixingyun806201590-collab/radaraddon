@@ -1,0 +1,284 @@
+import java.util.*;
+import net.minecraft.world.phys.Vec3;
+import com.yourname.radaraddon.radar.*;
+import com.yourname.radaraddon.sensor.*;
+import com.yourname.radaraddon.block.entity.AirborneRadarTarget;
+
+/** Production methods are inserted unchanged. Only game/platform boundaries below are fixtures. */
+public class CaptureLatencyProbe {
+    static int checks;
+    static void require(boolean condition, String name) {
+        checks++;
+        if (!condition) throw new AssertionError(name);
+    }
+    enum AirborneMode { TWS, SCR, STT, HMS }
+    static class ServerLevel { long now; long getGameTime() { return now; } }
+    static class BlockPos { public int hashCode() { return 0; } }
+    static class ScanContext {
+        double headingDeg, pitchDeg, azHalf, elHalf;
+        ScanContext withBeam(Vec3 beam, float az, float el) {
+            ScanContext value = new ScanContext();
+            value.headingDeg = headingOf(beam); value.pitchDeg = pitchOf(beam);
+            value.azHalf = az; value.elHalf = el;
+            return value;
+        }
+        /*SCAN_METHODS*/
+    }
+    static class AesaArrayBlockEntity {
+        Vec3 boresightWorld() { return new Vec3(1, 0, 0); }
+        double headingDeg() { return 0; }
+    }
+    static class AntennaIndex {
+        static AesaArrayBlockEntity findAesaForConsole(ServerLevel ignored, BlockPos position) {
+            return new AesaArrayBlockEntity();
+        }
+    }
+    static class AirborneRadarBlockEntity {
+        /*MECH_INTERVAL*/
+        final BlockPos worldPosition = new BlockPos();
+        final AirborneTrackFile trackFile = new AirborneTrackFile();
+        final AirborneScanCue scanCue = new AirborneScanCue();
+        final List<Long> lockedShipIds = new ArrayList<>();
+        final Map<Long, Long> decoyHoldUntil = new HashMap<>();
+        final Map<Long, Boolean> burnByTarget = new HashMap<>();
+        final ServerLevel level = new ServerLevel();
+        final Vec3 origin = new Vec3(0, 863, 0);
+        RadarJamVerdict lastJam = RadarJamVerdict.NONE;
+        AirborneRadarProfile radarProfile;
+        AirborneMode mode;
+        float scanAzHalf, scanElHalf, scrScanAngle, scrScanEl, userAzWorld, userElWorld;
+        float volAzWorld, volElWorld, volAzHalfEff, volElHalfEff;
+        boolean scanAuto = true, manualCueHeld, trackDwell, rfReady = true, powered = true, lockPainted;
+        int tickCounter, paintSerial;
+        AirborneRadarBlockEntity(int fit, AirborneMode selectedMode) {
+            radarProfile = AirborneRadarProfile.fromId(fit); mode = selectedMode;
+            scanAzHalf = radarProfile.defaultAzHalf; scanElHalf = radarProfile.defaultElHalf;
+            trackFile.setSourceKey(9123);
+            trackFile.setCapturePolicy(radarProfile.captureSamples, radarProfile.captureMinTicks);
+            trackFile.setRevisitTicks(AirborneScanRaster.frameTicks(scanAzHalf, scanElHalf, radarProfile.dwellTicks));
+        }
+        Vec3 noseDir(ServerLevel ignored) { return new Vec3(1, 0, 0); }
+        boolean isRfReady() { return rfReady; }
+        Vec3 airborneOrigin(ServerLevel ignored) { return origin; }
+        List<Long> getRadarLockedShipIds() { return lockedShipIds; }
+        void unlock(long id, ServerLevel ignored) { lockedShipIds.remove(id); trackFile.releaseCapture(id); }
+        /*BE_METHODS*/
+        boolean scanDue() {
+            AirborneRadarBlockEntity e = this;
+            BlockPos pos = worldPosition;
+            ServerLevel sl = level;
+            /*QUERY_GATE*/
+            return scanned;
+        }
+        void request(long id) {
+            if (inLockRange(level, id) && trackFile.requestCapture(id, level.now) && !lockedShipIds.contains(id)) {
+                lockedShipIds.clear(); lockedShipIds.add(id);
+            }
+        }
+    }
+    /*RACK_GATE*/
+
+    static boolean priority(AirborneTrackFile file, long id, long now, int dwell) {
+        try {
+            return (boolean) AirborneTrackFile.class.getMethod("prioritizeCapture", long.class, long.class, int.class)
+                    .invoke(file, id, now, dwell);
+        } catch (NoSuchMethodException missingInBaseline) { return false; }
+        catch (ReflectiveOperationException failure) { throw new AssertionError(failure); }
+    }
+    static RadarQuery query(AirborneRadarBlockEntity radar, ScanContext beam) {
+        RadarQuery query = UnifiedKernelProbe.q();
+        query.oy = radar.origin.y; query.worldTick = radar.level.now;
+        query.headingDeg = beam.headingDeg; query.pitchDeg = beam.pitchDeg;
+        query.halfAzDeg = beam.azHalf; query.halfElDeg = query.elBelowDeg = beam.elHalf;
+        query.procGain = radar.radarProfile.procGain; query.multiPrf = radar.radarProfile.multiPrf;
+        query.measurementPrecision = radar.radarProfile.precision;
+        return query;
+    }
+    static RadarFrame frame(RadarQuery query, Vec3 target) {
+        SensorBody body = new SensorBody(42, target.x, target.y, target.z, 0, 0, 0, 16, 6, 12,
+                query.worldTick, SensorAabbFaces.box(16, 6, 12), false, false, false, "VS-fixture");
+        return UnifiedKernelProbe.frame(query, body);
+    }
+
+    static void replay(AirborneMode mode, int fit, int phase, int delay, boolean strict) {
+        AirborneRadarBlockEntity radar = new AirborneRadarBlockEntity(fit, mode);
+        int dwell = radar.radarProfile.dwellTicks;
+        long start = (long) phase * dwell;
+        radar.level.now = start;
+        ScanContext firstBeam = radar.rasterContext(radar.level, new ScanContext(), start);
+        // The first sample is an actual production-kernel hit in this search dwell, not a fabricated lock.
+        Vec3 target = radar.origin.add(ScanContext.dirFromHeadingPitch(firstBeam.headingDeg, firstBeam.pitchDeg).scale(450));
+        long first = -1, requested = -1, locked = -1;
+        int queries = 0, rays = 0, postSearch = 0, postTrack = 0;
+        StringBuilder queryTicks = new StringBuilder();
+        Set<Long> reliableTimes = new HashSet<>();
+        for (long tick = start; tick <= start + 360; tick++) {
+            radar.level.now = tick;
+            radar.tickCounter++;
+            if (first >= 0 && tick >= first + delay) {
+                radar.request(42); // Real clients and weapon runtimes can repeat this every tick.
+                if (requested < 0 && !radar.lockedShipIds.isEmpty()) requested = tick;
+            }
+            if (radar.scanDue()) {
+                queries++; queryTicks.append(tick).append(':');
+                ScanContext beam = radar.rasterContext(radar.level, new ScanContext(), tick);
+                RadarFrame measured = frame(query(radar, beam), target);
+                rays += measured.quality.raysUsed;
+                radar.acceptMeasuredFrame(measured, radar.origin, tick);
+                RadarObservation observation = radar.getRadarObservation(42);
+                if (observation != null && observation.fresh() && observation.measurementTick == tick) reliableTimes.add(tick);
+                if (first < 0 && observation != null && observation.fresh()) {
+                    first = tick;
+                    if (delay == 0) { radar.request(42); requested = tick; }
+                }
+                if (locked >= 0 && tick > locked + 2L * dwell && mode == AirborneMode.TWS
+                        && radar.radarProfile.interleavedTws && radar.scanCue.following()) {
+                    require(radar.trackDwell == AirborneScanSchedule.trackDwell(tick + radar.rasterStagger(), dwell),
+                            "normal TWS schedule did not resume after capture");
+                    if (radar.trackDwell) postTrack++; else postSearch++;
+                }
+            }
+            if (locked < 0 && stableRadarShot(radar, 42)) {
+                locked = tick;
+                require(reliableTimes.size() >= 2, "locked without two independent actual measurements");
+                if (strict) require(!priority(radar.trackFile, 42, tick, dwell), "confirmed capture kept priority");
+            }
+            radar.trackFile.prune(tick);
+            radar.tickLockFollow(radar.level);
+        }
+        require(first == start, "first production search dwell did not provide the seed measurement");
+        require(locked >= requested && requested >= first, "no server-authorized radar shot");
+        if (strict) {
+            long ceiling = Math.max(2L * dwell, radar.radarProfile.captureMinTicks + dwell);
+            require(locked - requested <= ceiling, "capture still waited through unrelated TWS search slots: fit="
+                    + fit + " mode=" + mode + " phase=" + phase + " delay=" + delay
+                    + " elapsed=" + (locked - requested) + " ceiling=" + ceiling);
+        }
+        if (mode == AirborneMode.TWS && radar.radarProfile.interleavedTws) {
+            require(postSearch > 0 && postTrack > 0, "confirmed capture starved TWS search or track");
+            require(Math.abs(postSearch - 2 * postTrack) <= 2, "normal two-search/one-track fairness changed");
+        }
+        System.out.println("ROW," + mode + "," + fit + "," + phase + "," + delay + "," + first + "," + requested
+                + "," + locked + "," + queries + "," + queryTicks + "," + rays + "," + postSearch + "," + postTrack);
+    }
+
+    static boolean echo(AirborneTrackFile file, long id, long tick, float quality, double margin, boolean jammed) {
+        return file.observe(id, 450, 863, 0, 0, 0, 0, tick, jammed, false, quality, margin, 1, 1);
+    }
+    static AirborneTrackFile seeded(AirborneRadarProfile fit) {
+        AirborneTrackFile file = new AirborneTrackFile();
+        file.setCapturePolicy(fit.captureSamples, fit.captureMinTicks);
+        echo(file, 42, 100, .95f, 3, false);
+        require(file.requestCapture(42, 100), "seed request rejected");
+        return file;
+    }
+    static void safety() {
+        for (int fitId = 1; fitId <= 8; fitId++) {
+            AirborneRadarProfile fit = AirborneRadarProfile.fromId(fitId);
+            int dwell = fit.dwellTicks;
+            AirborneTrackFile one = seeded(fit);
+            require(priority(one, 42, 100, dwell), "fresh newly selected echo did not receive bounded priority");
+            for (int tick = 100; tick <= 100 + 3 * dwell; tick++) {
+                one.requestCapture(42, tick);
+                echo(one, 42, 100, .95f, 3, false);
+                require(!one.observation(42, tick).stable(), "duplicate/idle packet became another echo");
+                if (tick > 100 + 2 * dwell) require(!priority(one, 42, tick, dwell), "repeated request renewed priority");
+            }
+            require(!priority(one, 42, 99, dwell) && !priority(one, 43, 100, dwell), "wrong time/target priority");
+            echo(one, 42, 101 + 3 * dwell, .95f, 3, false);
+            one.requestCapture(42, 101 + 3 * dwell);
+            require(!priority(one, 42, 101 + 3 * dwell, dwell), "late echo renewed an expired priority window");
+
+            for (boolean jam : new boolean[]{false, true}) {
+                AirborneTrackFile weak = seeded(fit);
+                echo(weak, 42, 101, jam ? .99f : .3f, 3, jam);
+                require(!weak.observation(42, 101).stable(), "weak/jammed return authorized fire");
+                require(!priority(weak, 42, 101, dwell), "weak/jammed return kept capture priority");
+                echo(weak, 42, 102, .95f, 3, false);
+                weak.requestCapture(42, 102);
+                require(!priority(weak, 42, 102, dwell), "same selection restarted priority after loss");
+                require(!weak.observation(42, 102).stable(), "single recovery echo relocked");
+            }
+            AirborneTrackFile margin = seeded(fit);
+            echo(margin, 42, 101, .95f, .9, false);
+            require(!margin.observation(42, 101).stable() && !priority(margin, 42, 101, dwell), "sub-threshold margin locked");
+            AirborneTrackFile outage = seeded(fit);
+            outage.loseObservations(); echo(outage, 42, 101, .95f, 3, false); outage.requestCapture(42, 101);
+            require(!priority(outage, 42, 101, dwell) && !outage.observation(42, 101).stable(), "receiver outage retained capture");
+            AirborneTrackFile expired = seeded(fit);
+            expired.prune(100 + AirborneTrackFile.MEMORY_TICKS);
+            require(!expired.requestCapture(42, 100 + AirborneTrackFile.MEMORY_TICKS), "expired track requested lock");
+            require(!priority(expired, 42, 100 + AirborneTrackFile.MEMORY_TICKS, dwell), "expired track kept priority");
+            AirborneTrackFile stale = new AirborneTrackFile();
+            stale.setCapturePolicy(fit.captureSamples, fit.captureMinTicks);
+            echo(stale, 42, 100, .95f, 3, false);
+            require(stale.requestCapture(42, 170), "usable stale selection unexpectedly rejected");
+            require(!priority(stale, 42, 170, dwell), "stale measurement received acquisition priority");
+            echo(stale, 42, 171, .95f, 3, false);
+            require(!stale.observation(42, 171).stable(), "single new echo inherited stale capture evidence");
+            AirborneTrackFile changedSource = seeded(fit);
+            changedSource.setSourceKey(777);
+            require(changedSource.observation(42, 101) == null && !priority(changedSource, 42, 101, dwell), "source change kept capture");
+            AirborneTrackFile phantom = new AirborneTrackFile();
+            echo(phantom, 42, 100, .99f, 100, true);
+            require(phantom.get(42) == null && !phantom.requestCapture(42, 100), "jam-only phantom created a lockable track");
+            AirborneTrackFile stable = seeded(fit);
+            echo(stable, 42, 100 + Math.max(dwell, fit.captureMinTicks), .95f, 3, false);
+            require(stable.observation(42, 100 + Math.max(dwell, fit.captureMinTicks)).stable(), "two valid independent returns did not capture");
+            long confirmedTick = 100 + Math.max(dwell, fit.captureMinTicks);
+            echo(stable, 42, confirmedTick + 1, .3f, 3, false);
+            echo(stable, 42, confirmedTick + 2, .95f, 3, false);
+            stable.requestCapture(42, confirmedTick + 2);
+            require(!stable.observation(42, confirmedTick + 2).stable()
+                    && !priority(stable, 42, confirmedTick + 2, dwell), "post-confirmation loss renewed priority or skipped reacquisition");
+            stable.releaseCapture(42);
+            require(!priority(stable, 42, 100 + dwell, dwell), "release kept priority");
+
+            if (fit.interleavedTws) {
+                AirborneRadarBlockEntity failed = new AirborneRadarBlockEntity(fitId, AirborneMode.TWS);
+                failed.level.now = 100;
+                echo(failed.trackFile, 42, 100, .95f, 3, false);
+                failed.request(42); failed.tickLockFollow(failed.level);
+                int searchAfterTimeout = 0;
+                for (long tick = 101; tick <= 100 + 6L * dwell; tick++) {
+                    failed.level.now = tick; failed.tickCounter++; failed.request(42);
+                    if (failed.scanDue()) {
+                        failed.rasterContext(failed.level, new ScanContext(), tick);
+                        if (tick > 100 + 2L * dwell) {
+                            require(failed.trackDwell == AirborneScanSchedule.trackDwell(tick, dwell), "failed capture kept stealing search dwells");
+                            if (!failed.trackDwell) searchAfterTimeout++;
+                        }
+                    }
+                    require(!stableRadarShot(failed, 42), "missing echoes authorized fire");
+                    failed.tickLockFollow(failed.level);
+                }
+                require(searchAfterTimeout > 0, "no search resumed after failed acquisition");
+            }
+
+            for (int sampleOffset : new int[]{-6, 1}) {
+                AirborneRadarBlockEntity ingest = new AirborneRadarBlockEntity(fitId, AirborneMode.TWS);
+                ingest.level.now = 100;
+                ScanContext pointing = new ScanContext().withBeam(new Vec3(1, 0, 0), 8, 8);
+                RadarQuery q = query(ingest, pointing); q.worldTick = 100 + sampleOffset;
+                RadarFrame outOfDate = frame(q, new Vec3(450, 863, 0));
+                ingest.acceptMeasuredFrame(outOfDate, ingest.origin, 100);
+                ingest.request(42);
+                require(ingest.trackFile.get(42) == null && !stableRadarShot(ingest, 42), "stale/future frame entered server capture");
+            }
+        }
+    }
+    public static void main(String[] args) {
+        boolean strict = args.length > 0 && !args[0].equals("measure");
+        if (args.length > 0 && args[0].equals("strict")) safety();
+        for (AirborneMode mode : new AirborneMode[]{AirborneMode.TWS, AirborneMode.SCR}) {
+            for (int fit = 1; fit <= 8; fit++) {
+                AirborneRadarProfile profile = AirborneRadarProfile.fromId(fit);
+                int phases = 3 * AirborneScanRaster.bars(profile.defaultElHalf);
+                for (int phase = 0; phase < phases; phase++) {
+                    for (int delay : new int[]{0, 1, profile.dwellTicks - 1}) replay(mode, fit, phase, delay, strict);
+                }
+            }
+        }
+        System.out.println("PASS " + checks + " capture safety, real kernel/ingest/raster/follow/rack-gate checks; game boundaries substituted");
+    }
+}

@@ -1,0 +1,18 @@
+PASS 11636 capture safety, real kernel/ingest/raster/follow/rack-gate checks; game boundaries substituted
+COMPARE TWS fit=1 echo_to_lock=30..40->20..30 ticks request_to_lock=30..39->19..21 improved=36/36 queries_per_361_ticks=37..37 query_ticks=identical
+COMPARE TWS fit=2 echo_to_lock=10..40->10..20 ticks request_to_lock=10..39->9..11 improved=24/36 queries_per_361_ticks=37..37 query_ticks=identical
+COMPARE TWS fit=3 echo_to_lock=40..60->20..40 ticks request_to_lock=39..41->19..21 improved=36/36 queries_per_361_ticks=19..19 query_ticks=identical
+COMPARE TWS fit=4 echo_to_lock=30..45->15..30 ticks request_to_lock=29..31->14..16 improved=45/45 queries_per_361_ticks=25..25 query_ticks=identical
+COMPARE TWS fit=5 echo_to_lock=24..36->12..24 ticks request_to_lock=23..25->11..13 improved=54/54 queries_per_361_ticks=31..31 query_ticks=identical
+COMPARE TWS fit=6 echo_to_lock=12..48->12..24 ticks request_to_lock=11..37->11..13 improved=30/54 queries_per_361_ticks=31..31 query_ticks=identical
+COMPARE TWS fit=7 echo_to_lock=10..40->10..20 ticks request_to_lock=9..31->9..11 improved=30/54 queries_per_361_ticks=37..37 query_ticks=identical
+COMPARE TWS fit=8 echo_to_lock=8..32->8..16 ticks request_to_lock=7..25->7..9 improved=30/54 queries_per_361_ticks=46..46 query_ticks=identical
+COMPARE SCR fit=1 echo_to_lock=30..40->20..30 ticks request_to_lock=30..39->19..21 improved=36/36 queries_per_361_ticks=37..37 query_ticks=identical
+COMPARE SCR fit=2 echo_to_lock=10..20->10..20 ticks request_to_lock=10..19->9..11 improved=12/36 queries_per_361_ticks=37..37 query_ticks=identical
+COMPARE SCR fit=3 echo_to_lock=40..60->20..40 ticks request_to_lock=39..41->19..21 improved=36/36 queries_per_361_ticks=19..19 query_ticks=identical
+COMPARE SCR fit=4 echo_to_lock=30..45->15..30 ticks request_to_lock=29..31->14..16 improved=45/45 queries_per_361_ticks=25..25 query_ticks=identical
+COMPARE SCR fit=5 echo_to_lock=24..36->12..24 ticks request_to_lock=23..25->11..13 improved=54/54 queries_per_361_ticks=31..31 query_ticks=identical
+COMPARE SCR fit=6 echo_to_lock=12..24->12..24 ticks request_to_lock=11..13->11..13 improved=0/54 queries_per_361_ticks=31..31 query_ticks=identical
+COMPARE SCR fit=7 echo_to_lock=10..20->10..20 ticks request_to_lock=9..11->9..11 improved=0/54 queries_per_361_ticks=37..37 query_ticks=identical
+COMPARE SCR fit=8 echo_to_lock=8..16->8..16 ticks request_to_lock=7..9->7..9 improved=0/54 queries_per_361_ticks=46..46 query_ticks=identical
+PASS same-state comparison: 738 old/new cases; original query count and tick sequence preserved

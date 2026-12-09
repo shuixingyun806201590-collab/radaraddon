@@ -1,4 +1,4 @@
-"""Replay cockpit packets through the production probe, server handler, IR scene and rack judge."""
+"""Replay cockpit packets through the production handler, IR scene and rack judge; no temporary diagnostics."""
 from test_ir_moving_scene import LOCAL, MC, P, SERVER, STUBS, method, run_fixture, stub
 
 NET = P + "network."
@@ -105,14 +105,6 @@ def main():
     """)
     stub(MC+"network.chat.Component", """record $(String text) {
         public static Component literal(String text){return new Component(text);} }""")
-    stub("com.mojang.brigadier.exceptions.CommandSyntaxException", "class $ extends Exception {}")
-    stub(MC+"commands.CommandSourceStack", """class $ {
-        final net.minecraft.server.level.ServerPlayer p;
-        public CommandSourceStack(net.minecraft.server.level.ServerPlayer p){this.p=p;}
-        public boolean hasPermission(int n){return p.hasPermissions(n);}
-        public net.minecraft.server.level.ServerPlayer getPlayerOrException(){return p;}
-        public void sendSuccess(java.util.function.Supplier<net.minecraft.network.chat.Component> s, boolean b){p.sendSystemMessage(s.get());}
-    }""")
     stub(SERVER+"ServerPlayer", """class $ {
         final UUID id=UUID.randomUUID(); public boolean op=true; public Object containerMenu;
         public ServerLevel world; public List<String> chat=new ArrayList<>();
@@ -125,8 +117,8 @@ def main():
         public static class Context {
             public net.minecraft.server.level.ServerPlayer p;
             public Context(net.minecraft.server.level.ServerPlayer p){this.p=p;}
-            public void enqueueWork(Runnable work){work.run();}
-            public net.minecraft.server.level.ServerPlayer getSender(){return p;} public void setPacketHandled(boolean b){}
+            public boolean handled; public void enqueueWork(Runnable work){work.run();}
+            public net.minecraft.server.level.ServerPlayer getSender(){return p;} public void setPacketHandled(boolean b){handled=b;}
         } }""")
     stub(MC+"network.FriendlyByteBuf", """class $ {
         public void writeBlockPos(BlockPos p){} public void writeByte(int v){} public void writeVarLong(long v){}
@@ -156,14 +148,14 @@ def main():
     stub(NET+"HandoffAckPacket","record $(BlockPos pos,long ship,boolean captured,String detail,int code,BlockPos rack,int seq,int session) {}")
     stub(NET+"IrSeekerHudPacket","class $ {public IrSeekerHudPacket(Object... values){}}")
     stub(NET+"RadarAddonNetwork","""class $ {public static HandoffAckPacket last;
-        public static void sendToClient(Object p,HandoffAckPacket v){last=v;}}""")
-    stub(NET+"ExtNetwork","class $ {public static void sendToClient(Object p,IrSeekerHudPacket v){}}")
+        public static int sends; public static void sendToClient(Object p,HandoffAckPacket v){sends++;last=v;}}""")
+    stub(NET+"ExtNetwork","class $ {public static int sends;public static void sendToClient(Object p,IrSeekerHudPacket v){sends++;}}")
     stub(P+"RadarAddonMod","""class $ {public static Logger LOGGER=new Logger();
-        public static class Logger {public String line; public void debug(String m,Object... v){} public void info(String m,Object... v){line=(String)v[0];} }}""")
+        public static class Logger {public void debug(String m,Object... v){} public void info(String m,Object... v){throw new AssertionError("unexpected automatic INFO "+m);} }}""")
     stub(P+"radar.SensorScanOps","class $ {public static boolean clear=true;public static boolean irClear(Level l,Vec3 a,Vec3 b){return clear;}}")
     classifier = use_air_classifier()
-    return run_fixture(LOCAL.parents[1], "IrRackProbeChecks",
-                       ["network/SetHudCuesPacket.java", "radar/IrRackProbe.java", *classifier])
+    return run_fixture(LOCAL.parents[1], "IrRackHandoffChecks",
+                       ["network/SetHudCuesPacket.java", *classifier])
 
 
 if __name__ == "__main__":

@@ -8,7 +8,7 @@ and execute; this is a state/observation regression, not a live hit test.
 import argparse
 from pathlib import Path
 from test_ir_moving_scene import LOCAL, MC, P, SERVER, STUBS, run_fixture, stub
-from test_ir_rack_probe import extend_stub, use_air_classifier
+from test_ir_rack_handoff import extend_stub, use_air_classifier
 
 
 def main():
@@ -94,11 +94,6 @@ def main():
     stub(P+"guidance.ir.AiIrGuidance", """class $ {
         public static boolean owns(Object e){return false;}
         public static IrSeekerStep sample(ServerLevel l,Object e,Vec3 p,IrSeekerState s,IrSeekerSpec spec){throw new AssertionError("player path required");}
-    }""")
-    stub(P+"guidance.ir.IrFlightDiagnostics", """class $ {
-        public static void sample(Object e,IrSeekerState s,Vec3 v){}
-        public static void waiting(net.minecraft.world.entity.Entity e,String reason){}
-        public static void result(net.minecraft.world.entity.Entity e,String reason,IrSeekerState s,long ship,double distance){}
     }""")
     extend_stub(P+"guidance.aam.AamSeekerLogic", "public static boolean isStillIlluminated(ServerLevel l,long ship){return false;}")
     stub(P+"campaign.PlayerAirFuze", "class $ {public static void discountFlares(ServerLevel l,Object e,List<com.yourname.radaraddon.guidance.ir.IrHeatSource> h){}}")

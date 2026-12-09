@@ -1,6 +1,5 @@
 package com.yourname.radaraddon.bread.procedures;
 
-import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.aam.AamRackSettings;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import com.yourname.radaraddon.vs2.VsShipCache;
@@ -9,7 +8,6 @@ import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -146,19 +144,6 @@ public final class RackVsLaunch {
      */
     public static RackLaunchSpawn resolve(LevelAccessor world, double x, double y, double z,
                                 double alongFacing, double dropY, double pitchBias) {
-        return resolve(world, x, y, z, alongFacing, dropY, pitchBias, true);
-    }
-
-    /** Same spawn as {@link #resolveBombDrop} without the INFO log line: the NB-1 bombsight asks every tick. */
-    public static RackLaunchSpawn resolveBombDropQuiet(LevelAccessor world, double x, double y, double z) {
-        BlockPos pos = BlockPos.containing(x, y, z);
-        AamRackSettings.Data cfg = com.yourname.radaraddon.aam.RackTune.read(world, pos);
-        return resolve(world, x, y, z, BOMB_ALONG, BOMB_DROP_Y, AamRackSettings.pitchBiasFromDeg(cfg.pitchDeg()), false);
-    }
-
-    /** {@link #resolve(LevelAccessor, double, double, double, double, double, double)}; log=false skips the [AamOrient] line. */
-    public static RackLaunchSpawn resolve(LevelAccessor world, double x, double y, double z,
-                                double alongFacing, double dropY, double pitchBias, boolean log) {
         Direction face = facingAt(world, x, y, z);
         double sdx = face.getStepX();
         double sdy = face.getStepY();
@@ -173,11 +158,8 @@ public final class RackVsLaunch {
 
         BlockPos rackPos = BlockPos.containing(x, y, z);
         Object ship = null;
-        long shipId = 0L;
-        boolean transformed = false;
         if (world instanceof Level level) {
             ship = VS2ReflectionHelper.shipManaging(level, rackPos);
-            if (ship != null) shipId = VS2ReflectionHelper.getShipId(ship);
         }
         Vec3 mount = null;
         if (ship != null) {
@@ -194,22 +176,17 @@ public final class RackVsLaunch {
                 shootDx = worldDir.x / len;
                 shootDy = worldDir.y / len;
                 shootDz = worldDir.z / len;
-                transformed = true;
             }
         }
 
-        RackLaunchSpawn spawn = new RackLaunchSpawn(yardSx, yardSy, yardSz, shootDx, shootDy, shootDz, mount);
-        if (!log) return spawn;
-        RadarAddonMod.LOGGER.info(
-                "[AamOrient] rack resolve rack={} face={} yardStep=({},{},{}) worldDir=({},{},{}) shipId={} transformed={} spawn=({},{},{})",
-                rackPos,
-                face,
-                fmt(sdx), fmt(sdy), fmt(sdz),
-                fmt(shootDx), fmt(shootDy), fmt(shootDz),
-                shipId,
-                transformed,
-                fmt(yardSx), fmt(yardSy), fmt(yardSz));
-        return spawn;
+        return new RackLaunchSpawn(yardSx, yardSy, yardSz, shootDx, shootDy, shootDz, mount);
+    }
+
+    /** Bombsight spawn query: uses the same mount geometry as the release path. */
+    public static RackLaunchSpawn resolveBombDropQuiet(LevelAccessor world, double x, double y, double z) {
+        BlockPos pos = BlockPos.containing(x, y, z);
+        AamRackSettings.Data cfg = com.yourname.radaraddon.aam.RackTune.read(world, pos);
+        return resolve(world, x, y, z, BOMB_ALONG, BOMB_DROP_Y, AamRackSettings.pitchBiasFromDeg(cfg.pitchDeg()));
     }
 
     /**
@@ -502,56 +479,4 @@ public final class RackVsLaunch {
         return VS2ReflectionHelper.shipManaging(level, pos);
     }
 
-    /** 发射后实体姿态快照（服务端） */
-    public static void logEntityOrient(String stage, Entity missile, BlockPos rackPos, @Nullable Vec3 wantDir) {
-        if (missile == null || missile.level().isClientSide()) return;
-        Vec3 vel = missile.getDeltaMovement();
-        Vec3 look = lookFromRot(missile);
-        long shipId = missile.getPersistentData().getLong(com.yourname.radaraddon.BreadMissileVsSafety.NBT_LAUNCH_SHIP);
-        var nbt = missile.getPersistentData();
-        String launchNbt = nbt.contains("radaraddon_aam_ldx")
-                ? String.format("(%.3f,%.3f,%.3f)",
-                nbt.getDouble("radaraddon_aam_ldx"),
-                nbt.getDouble("radaraddon_aam_ldy"),
-                nbt.getDouble("radaraddon_aam_ldz"))
-                : "none";
-        String want = wantDir == null ? "n/a" : String.format("(%.3f,%.3f,%.3f)", wantDir.x, wantDir.y, wantDir.z);
-        double dotWantLook = wantDir != null && wantDir.lengthSqr() > 1e-8 && look.lengthSqr() > 1e-8
-                ? wantDir.normalize().dot(look.normalize()) : Double.NaN;
-        double dotWantVel = wantDir != null && wantDir.lengthSqr() > 1e-8 && vel.lengthSqr() > 1e-8
-                ? wantDir.normalize().dot(vel.normalize()) : Double.NaN;
-        RadarAddonMod.LOGGER.info(
-                "[AamOrient] {} type={} id={} rack={} shipId={} wantDir={} launchNbt={} yRot={} xRot={} look={} vel={} |v|={} dot(want,look)={} dot(want,vel)={} pos=({},{},{})",
-                stage,
-                missile.getType().toShortString(),
-                missile.getId(),
-                rackPos,
-                shipId,
-                want,
-                launchNbt,
-                fmt(missile.getYRot()),
-                fmt(missile.getXRot()),
-                String.format("(%.3f,%.3f,%.3f)", look.x, look.y, look.z),
-                String.format("(%.3f,%.3f,%.3f)", vel.x, vel.y, vel.z),
-                fmt(vel.length()),
-                Double.isNaN(dotWantLook) ? "n/a" : fmt(dotWantLook),
-                Double.isNaN(dotWantVel) ? "n/a" : fmt(dotWantVel),
-                fmt(missile.getX()), fmt(missile.getY()), fmt(missile.getZ()));
-    }
-
-    private static Vec3 lookFromRot(Entity missile) {
-        float yr = missile.getYRot() * ((float) Math.PI / 180f);
-        float xr = missile.getXRot() * ((float) Math.PI / 180f);
-        float cosX = (float) Math.cos(xr);
-        // AbstractArrow / AamDropSafe store projectile yaw and pitch with the opposite signs to Entity's view.
-        // This is the rendered body axis; interpreting it as getLookAngle falsely reports a reversed launch.
-        double sign = missile instanceof AbstractArrow ? 1.0 : -1.0;
-        Vec3 dir = new Vec3(sign * Math.sin(yr) * cosX, sign * Math.sin(xr), Math.cos(yr) * cosX);
-        if (dir.lengthSqr() < 1.0e-6) return new Vec3(0, 0, 1);
-        return dir.normalize();
-    }
-
-    private static String fmt(double v) {
-        return String.format("%.3f", v);
-    }
 }

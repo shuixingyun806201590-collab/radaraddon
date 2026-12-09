@@ -91,7 +91,6 @@ public final class SeekerGLimit {
         if (isAi(e) && AamKind.fromEntity(e) == AamKind.IR_FOX2) {
             return;
         }
-        com.yourname.radaraddon.guidance.aam.RadarFlightDiagnostics.controlExit(e, "overshoot_mark");
         e.getPersistentData().putBoolean(NBT_OVERSHOOT, true);
         e.getPersistentData().remove("target_ship");
         e.getPersistentData().remove("ai_target_ship");

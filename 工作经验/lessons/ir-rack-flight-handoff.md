@@ -18,13 +18,13 @@
 
 AbstractArrow 和普通 Entity 的 yaw/pitch 反解符号不同。旧 AamOrient 用普通实体公式读箭弹，产生负点积，但实际速度和导引轴正确。仅修日志反解，不由这一行推断飞反。
 
-逐发日志分观测、fuze_trigger 和 end。引信请求不等于爆炸已执行，terminalStarted 也不等于目标已受损。缓存距离带观测年龄，未知记 unknown/NaN；限制每发数量，日志不能额外扫船或加载地形。
+排错阶段的逐发日志区分观测、fuze_trigger 和 end；引信请求不等于爆炸已执行，terminalStarted 也不等于目标已受损。用户反馈改善后已移除这轮临时逐发/朝向探针，历史日志仅作历史证据；正常导引、引信与永久毁伤结果保留。
 
 ## 复验
 
 - [真实交接回放](../../tools/ai/test_ir_flight_handoff.py)：基线 664/799，修复 799/799。静止 VS 的 24 组全部由首帧无 TRACK 改为 TRACK 并进入 steer；还有高速旧位、丢失/恢复与不同弹种对照。
 - [静止 VS 引信](../../tools/ai/test_ir_static_vs_fuze.py)：8/8，真实引信/船壳方法加 Minecraft/VS 边界替身，覆盖高速跨越、近炸、两次采样间掠过、本舰及未加载反例。
-- [方向日志](../../tools/ai/aam_orientation/run.py)：6/17 → 17/17，只读诊断。
+- [发射姿态检查](../../tools/ai/aam_orientation/run.py)：保留实际方向写入的回归，临时方向日志已移除。
 
 生产入口：guidance/ir/IrSeekerSpec、IrSceneScan、IrSeekerFlight；airborne/PendingPgBind；bread/procedures/RackVsLaunch。用户旧日志没有最后一发的热场状态，不将上述复现问题直接写成该次现场失效的唯一原因。
 
@@ -34,3 +34,9 @@ AbstractArrow 和普通 Entity 的 yaw/pitch 反解符号不同。旧 AamOrient 
 用户补充“朝目标飞但擦过或绕圈”后，确认 TRACK 曾把旧相对方向与距离加到弹体新位置上，使固定目标点随弹体移动。每次实际 TRACK 单独保存世界 samplePoint，之后只按目标速度外推；它不替代非诱饵 MEMORY 的 trackPoint。旧/部分/非有限 NBT 必须真实重扫后再指导，不能补造坐标。
 
 [末段回归](../../tools/ai/test_ir_terminal_observation.py)为 744/744，隔离旧实现 715/744。非采样目标点误差 9.56–33 米降为 0。但 12 组真实 legacy 积分闭环中，旧新版都从目标点 0.21 米内经过，未复现绕圈；只能确认坐标错误已消除，不能声称现场唯一根因或命中率提升。managed 刚体积分和 VS 实际碰撞/伤害仍待实机。
+
+## 太阳竞争的阶段边界
+
+用户要求挂架不锁太阳，在飞目标与太阳重合几秒才可能诱偏。发射前 step 排除SUN搜索、质心与信号；在飞 stepFlight 传真实gameTime，只对同一非诱饵主目标、有效热观测、两条LOS夹角≤2度连续60tick开放太阳竞争。分离/换目标/失测/断采样重计时，不能按调用次数或大dt补足3秒。正常热焰弹规则保留。
+
+太阳资格与最后采样时间独立存取；成功诱偏后仍需持续太阳观测。旧NBT的无资格太阳锁及失效太阳瞄点/记忆/引信缓存必须清掉，普通目标MEMORY保持。在非采样tick转向之前也检查资格时效。见当前[任务收尾记录](../../docs/ai/tasks/2026-12-09-vs-target-reacquisition.md)及 test_ir_sun_gate.py、test_ir_sun_flight.py。

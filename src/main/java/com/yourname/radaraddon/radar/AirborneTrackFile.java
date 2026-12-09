@@ -35,6 +35,8 @@ public final class AirborneTrackFile {
     private int captureRequired = 3;
     private int captureMinTicks = 20;
     private boolean captureConfirmed;
+    /** One bounded acquisition window per selection, never renewed by repeated capture requests. */
+    private long capturePriorityStartedTick = Long.MIN_VALUE;
 
     /** Changing receiver/antenna identity cannot inherit another receiver's old lock. */
     public void setSourceKey(long key) {
@@ -49,6 +51,7 @@ public final class AirborneTrackFile {
         if (count == captureRequired && ticks == captureMinTicks) return;
         captureRequired = count;
         captureMinTicks = ticks;
+        capturePriorityStartedTick = Long.MIN_VALUE;
         resetCaptureSamples(captureStartedTick);
     }
 
@@ -57,6 +60,7 @@ public final class AirborneTrackFile {
         if (slot == null || now < slot.tick || age(id, now) >= MEMORY_TICKS) return false;
         if (captureId == id) return true;
         captureId = id;
+        capturePriorityStartedTick = now;
         resetCaptureSamples(now);
         if (!slot.jammed && slot.hasReliable && slot.quality >= AirborneTrackQuality.RELIABLE_MIN
                 && slot.echoMargin >= 1.0 && AirborneTrackQuality.age(slot.observedTick, now) <= freshWindow()) {
@@ -69,7 +73,23 @@ public final class AirborneTrackFile {
     public void releaseCapture(long id) {
         if (id != captureId) return;
         captureId = 0L;
+        capturePriorityStartedTick = Long.MIN_VALUE;
         resetCaptureSamples(0L);
+    }
+
+    /**
+     * Temporarily spend existing TWS query slots on the selected fresh echo. This changes
+     * beam allocation only: at most two dwell intervals, with no extra receiver queries.
+     * Confirmation, an unreliable return, receiver loss or expiry restores the normal schedule.
+     */
+    public boolean prioritizeCapture(long id, long now, int dwellTicks) {
+        if (id == 0L || id != captureId || captureConfirmed
+                || capturePriorityStartedTick == Long.MIN_VALUE || now < capturePriorityStartedTick
+                || AirborneTrackQuality.age(capturePriorityStartedTick, now) > 2L * Math.max(1, dwellTicks)) {
+            return false;
+        }
+        RadarObservation observation = observation(id, now);
+        return observation != null && observation.fresh();
     }
 
     public RadarObservation observation(long id, long now) {
@@ -95,11 +115,13 @@ public final class AirborneTrackFile {
     private void captureSample(long id, long tick, boolean reliable, double margin) {
         if (id != captureId) return;
         if (!reliable || !Double.isFinite(margin) || margin < 1.0) {
+            capturePriorityStartedTick = Long.MIN_VALUE;
             resetCaptureSamples(tick);
             return;
         }
         if (tick <= captureLastGoodTick) return;
         if (captureLastGoodTick != Long.MIN_VALUE && AirborneTrackQuality.age(captureLastGoodTick, tick) > freshWindow()) {
+            capturePriorityStartedTick = Long.MIN_VALUE;
             resetCaptureSamples(tick);
         }
         // Time waiting for the first reliable measurement (including receiver outage) is not acquisition evidence.
@@ -107,6 +129,7 @@ public final class AirborneTrackFile {
         captureCount = Math.min(captureRequired, captureCount + 1);
         captureLastGoodTick = tick;
         captureConfirmed = captureCount >= captureRequired && tick - captureStartedTick >= captureMinTicks;
+        if (captureConfirmed) capturePriorityStartedTick = Long.MIN_VALUE;
     }
 
     /** Expected full-volume revisit, not the interval between individual bars. */
@@ -125,6 +148,7 @@ public final class AirborneTrackFile {
 
     /** Receiver loss ends live observation without inventing interference or renewing any track time. */
     public void loseObservations() {
+        capturePriorityStartedTick = Long.MIN_VALUE;
         resetCaptureSamples(captureStartedTick);
         for (Map.Entry<Long, AirborneTrackSlot> entry : slots.entrySet()) {
             AirborneTrackSlot slot = entry.getValue();
@@ -324,6 +348,7 @@ public final class AirborneTrackFile {
         associationAnchors.clear();
         retired.clear();
         captureId = 0L;
+        capturePriorityStartedTick = Long.MIN_VALUE;
         resetCaptureSamples(0L);
     }
 

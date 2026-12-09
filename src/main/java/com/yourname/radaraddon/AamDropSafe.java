@@ -220,7 +220,6 @@ public final class AamDropSafe {
         // RLV-5: an ejected round's puff is drawn by the client at the DRAWN pylon (RackReleaseVisualClient); a
         // server world-space puff lands ahead of the drawn aircraft by its speed x the draw lag.
         if (!ejected) com.yourname.radaraddon.bread.procedures.RackLaunchFx.coldEject(missile);
-        RackVsLaunch.logEntityOrient("markFromRack", missile, rackPos, worldShootDir);
         if (!level.isClientSide()) {
             if (missile.isAddedToWorld()) {
                 flushLaunchDirSync(missile);
@@ -481,10 +480,6 @@ public final class AamDropSafe {
             if (launchDir(missile) == null) setLaunchDir(missile, dirFromLook(missile));
             stabilizeFreefall(missile);
             trackFreefall(missile);
-            if (missile.tickCount == 1 && !missile.level().isClientSide()) {
-                RackVsLaunch.logEntityOrient("freefall_t1", missile,
-                        BlockPos.containing(missile.position()), launchDir(missile));
-            }
             if (com.yourname.radaraddon.munition.MissileBurnout.overRange(missile, 0)) {
                 com.yourname.radaraddon.munition.MissileBurnout.cutMotor(missile);
                 return false;

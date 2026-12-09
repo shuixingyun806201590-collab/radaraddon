@@ -1,0 +1,12 @@
+[0.005s][warning][perf,memops] Cannot use file /tmp/hsperfdata_agent/7 because it is locked by another process (errno = 11)
+CANDIDATE analytic_level         closest=0.3123m tick=137 overshoot=137 commands=127 speed88=314.00m/s range128=124.55m terminal=true
+CANDIDATE analytic_above         closest=0.0681m tick=137 overshoot=137 commands=127 speed88=315.17m/s range128=137.52m terminal=true
+CANDIDATE analytic_crossing      closest=0.3794m tick=139 overshoot=139 commands=129 speed88=313.77m/s range128=157.03m terminal=true
+CANDIDATE near_log_offset_0      closest=0.0066m tick=137 overshoot=137 commands=127 speed88=310.61m/s range128=133.40m terminal=true
+CANDIDATE near_log_offset_1      closest=0.3937m tick=138 overshoot=138 commands=128 speed88=310.62m/s range128=152.66m terminal=true
+CANDIDATE near_log_offset_2      closest=0.1323m tick=136 overshoot=136 commands=126 speed88=310.61m/s range128=114.19m terminal=true
+CANDIDATE near_log_offset_3      closest=0.4211m tick=137 overshoot=137 commands=127 speed88=310.66m/s range128=134.32m terminal=true
+CANDIDATE near_log_offset_4      closest=0.0301m tick=137 overshoot=137 commands=127 speed88=310.57m/s range128=132.53m terminal=true
+CANDIDATE near_log_offset_5      closest=0.1389m tick=137 overshoot=137 commands=127 speed88=310.60m/s range128=129.67m terminal=true
+CANDIDATE near_log_offset_6      closest=0.3847m tick=138 overshoot=138 commands=128 speed88=310.63m/s range128=137.40m terminal=true
+48 PASS: actual RF schedule/PN/G/publisher/kernel; world and observations substituted; no Forge or exact-shot claim

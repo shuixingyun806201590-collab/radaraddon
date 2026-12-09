@@ -298,3 +298,102 @@ python tools/ai/ir_flight_diagnostics/run.py
 第二条预期失败；第一条是同批前后比较，无baseline参数可只跑候选验收。独立审查复跑修正后的核心闭环并核对19个未改飞行依赖，主会话再跑最终合并候选，无阻断项。
 
 本轮继续交付同一fix分支的源码、回归和证据，未生成、封存或部署jar。整包Forge/Windows依赖与真实VS世界仍不在当前环境，尚不能报告实机命中或损伤成功。下次用实际打包该提交的版本复测同一固定玩家载具，按完整UUID关联 `control_exit`、引信/原生接触、`blast_submit` 和最终 `weapon-destruction`；界面“稳定跟踪”单独不能作为命中验收。仅核本轮文档链接/预算，既有局部检出综合检查阻塞未伪报通过。
+
+## 用户反馈改善后的收尾：探针、雷达捕获与太阳诱偏
+
+用户原话：“应该修好了，把探针去掉吧”，并要求继续缩短雷达导弹锁定时间；挂架阶段不能锁太阳，仅允许目标与太阳方向持续重合几秒后被太阳诱偏。本阶段直接授权上述源码修改。远端基线为 `fix/airborne-near-contact-display-20261209@f2c5e683aeba49a0005c8bf4c8e6d51cd4535ea8`；执行与专责整合为本会话 GPT 6 Astra，各独立子会话负责探针清理、雷达捕获、红外太阳策略，交叉审查后统一交付。隔离局部检出保留远端未修改树内容，不触碰其他会话目录或整合分支。
+
+本阶段验收项（保留原任务历史验收）：
+
+1. 删除这轮自动逐弹飞行、挂架捕获与朝向探针及其临时状态/入口，正常火控、转向、引信与毁伤流程继续执行；原有手动通用雷达诊断与永久错误/毁伤结果保留。
+2. 从真实服务端捕获和调度流程缩短锁定等待，并测量前后变化；至少保留两次独立有效回波确认，弱回波、假回波、过期观测、丢失后的重新捕获继续遵守原边界，不用HUD提前显示代替锁定。
+3. 发射前太阳既不能成为锁定目标，也不能拉偏捕获光轴或抬高捕获信号。飞行中，已经跟踪的真实目标与太阳视线角差不超过2度并持续60个游戏刻后，太阳才参与原有热源竞争；分离、失去有效目标或换目标重新计时。
+4. 太阳延迟使用真实游戏刻处理重复调用/采样间隔/暂停/旧状态；不能将无目标搜寻直接变成太阳捕获；正常目标、热焰弹、前后端捕获回执与近炸不因此回归。
+5. 用生产Java逻辑做有区分力的正负对照，记录已通过/未运行边界；当前环境仍缺整包真实依赖，不能将专项检查写成已构建、已封存或已部署。
+
+新增附件 `2026-12-09-1.log(1).gz` 解压为7,165行，SHA256 `fcedb68815b770daa3e49b61e1e469b49ce265b2eacad255960a8e24a6839853`，含19:50:57启动记录、`build=unknown dirty=true`；没有逐弹飞行或毁伤结果。本阶段按用户现场反馈继续，不将这个附件写成独立命中验证。
+
+文件范围：`radar/AirborneRadarProfile` 及必要捕获/调度入口；`guidance/ir/IrSeekerLogic`、`IrSeekerState`、`IrSeekerStore`、`IrRackJudge`；各临时探针类及调用点；必要专项测试。具体差异、数值与验证结果随完成记录补充。
+
+### 收尾实现与验收结果
+
+**探针清理。** 删除 `RadarFlightDiagnostics`、`IrFlightDiagnostics`、`IrFlightDiagState`、`IrProbeSample`、`IrRackProbe`，清理相关调用、临时 NBT、缓存、聊天提示与 `/radar_airborne ir` 入口；同时删除逐弹朝向、PN、LOST skip-guide 和 picture sent 的自动调试输出。原正常 HUD、发射回执、PN/气动控制、逐 tick RF 转向、真实目标引信、原生爆炸及永久毁伤结果记录保留。`/radar_airborne trace/status/off` 与手动 `IrShotTrace` 保留。`AirTargetDiagnostic` 还参与实际目标分类缓存，不当成纯日志删除；`terminalBegan()` 也仍被原末段功能使用。
+
+本卡前文的逐弹日志、control_exit 配额及其命令是以前阶段的历史证据；此阶段明确退役这些临时探针，不再将已删除的诊断脚本列为当前验收入口。原功能回归继续保留，挂架回归改名为 `test_ir_rack_handoff.py`，其断言要求无自动 INFO/聊天探针输出。
+
+**雷达捕获。** `captureSamples` 在普通 PD、SAPFIR-23 由 3 改为 2，其余型号保持 2；只有独立且可靠的新回波能够计数。`captureMinTicks` 调整如下，但它只是证据跨度门槛，实际捕获还受原雷达回波节拍约束。
+
+| ID | 型号 | 可靠回波数，旧→新 | 最小证据跨度，旧→新（tick） |
+| --- | --- | ---: | ---: |
+| 1 | 普通 PD | 3→2 | 30→15 |
+| 2 | AESA | 2→2 | 10→5 |
+| 3 | SAPFIR-23 | 3→2 | 30→15 |
+| 4 | N001 | 2→2 | 20→10 |
+| 5 | ZHUK-ME | 2→2 | 15→8 |
+| 6 | BARS | 2→2 | 10→5 |
+| 7 | N035 | 2→2 | 6→3 |
+| 8 | N036 | 2→2 | 4→2 |
+
+选择已有新鲜回波后，`AirborneTrackFile` 提供最多 2 个 dwell 间隔的捕获优先窗口；`AirborneRadarBlockEntity.rasterContext` 在此期间把现有 TWS 查询槽用于跟随该目标。重复申请相同目标不能延长窗口；确认、弱/干扰回波、接收器失测、来源改变、过期、解除选择会撤销优先。查询频率、查询 tick、射程、角度与回波质量门槛未改。代价是短暂占用原搜索槽，少数搜索 bar 可能延后到下一轮，不声称广域搜索完全无影响。
+
+下表为同初态生产路径回放中，已有首次可靠回波后提交捕获申请，到服务端首次允许发射的等待。覆盖 TWS 全部槽位相位和申请延迟；按 20 TPS 换算，不包含首次发现目标、客户端 HUD/同步和网络延迟。
+
+| 型号 | 旧版（tick） | 本次（tick） | 20 TPS 下旧→新（秒） |
+| --- | ---: | ---: | ---: |
+| 普通 PD | 30–39 | 19–21 | 1.50–1.95→0.95–1.05 |
+| AESA | 10–39 | 9–11 | 0.50–1.95→0.45–0.55 |
+| SAPFIR-23 | 39–41 | 19–21 | 1.95–2.05→0.95–1.05 |
+| N001 | 29–31 | 14–16 | 1.45–1.55→0.70–0.80 |
+| ZHUK-ME | 23–25 | 11–13 | 1.15–1.25→0.55–0.65 |
+| BARS | 11–37 | 11–13 | 0.55–1.85→0.55–0.65 |
+| N035 | 9–31 | 9–11 | 0.45–1.55→0.45–0.55 |
+| N036 | 7–25 | 7–9 | 0.35–1.25→0.35–0.45 |
+
+SCR 中 BARS、N035、N036 已达到原连续照射的独立回波节拍下限，本轮没有额外缩短；其余结果详见原始回放。738 组旧/新对照逐一核对了查询次数和完整查询 tick 序列，全部相同。
+
+**太阳规则。** 挂架/发射前的无时钟 `step` 路径排除太阳的搜索、跟踪质心与信号统计。飞行使用新的 `stepFlight(..., gameTime)`：同一真实目标已有有效热观测、目标和太阳 LOS 夹角不超过 2°，连续满 60 个游戏刻后，太阳才可参加原热源竞争，并非到时无条件强制改锁太阳。搜寻只有太阳、尚未变成实际观测的发射提示点，以及一次很大的 dt 均不能获得资格。目标变化、分离、热度不足、失测或太阳消失会重新计时；重复 tick 不积累，超过 3 tick 的采样间隙和时钟回退使旧资格失效。3 tick 容差只兼容正常 2 tick 采样与首次错峰。
+
+合法诱偏后可继续跟随实际观测到的太阳，但不继承真实目标的 MEMORY 点或船体引信；太阳样本失效时清除其缓存转向。资格使用 4 个可选 NBT 字段保存；缺少合法资格的旧 SUN TRACK/MEMORY 会清除太阳锁与缓存，普通目标状态照常恢复。飞行入口在缓存转向前执行资格刷新，时钟回退强制当前采样。正常热焰弹规则保持原行为，无新增世界真值查询或协议变更。
+
+### 合并后验证与独立审查
+
+专项执行真实生产 Java 类或直接提取的生产方法；Minecraft/VS 世界、天空、网络、推进和碰撞等外部边界按各测试说明使用夹具。下表区分最终合并复跑与独立分项验证，不作为完整 Forge/实飞证据。
+
+| 检查 | 结果与执行范围 | 原始证据 |
+| --- | --- | --- |
+| 太阳纯逻辑、真实时钟、NBT | 合并后 984/984 | [sun-gate](../evidence/aam-lock-sun-20261209/sun-gate.log) |
+| 真实 IR Flight→scan→logic→store 与 rack 入口 | 合并后 493/493 | [sun-flight](../evidence/aam-lock-sun-20261209/sun-flight.log) |
+| 旧太阳代码按相同要求执行 | 预期 exit 1；22/984，962 项行为失败，不靠缺 API 编译失败 | [太阳负对照](../evidence/aam-lock-sun-20261209/sun-negative.log) |
+| 雷达捕获时序与原门槛保护 | 合并后 11,636 条检查、738 组同初态旧/新对照通过 | [capture](../evidence/aam-lock-sun-20261209/radar-capture-positive.log) |
+| 旧雷达按相同快速捕获要求执行 | 分项预期 exit 1；AESA/TWS phase 1、delay 1 等待 39 tick，超过 20 tick 要求 | [雷达负对照](../evidence/aam-lock-sun-20261209/radar-capture-negative.log) |
+| 原航迹捕获/失锁、俯仰重新进入、近距扫描/发射资格 | 分项 124、16/16、561/561 | [航迹](../evidence/aam-lock-sun-20261209/radar-capture-tracks.log)、[俯仰](../evidence/aam-lock-sun-20261209/radar-capture-pitched.log)、[近距](../evidence/aam-lock-sun-20261209/radar-capture-close.log) |
+| 去探针后的真实挂架/HUD/发射交接 | 合并后 199 条，无自动日志/聊天 | [rack-handoff](../evidence/aam-lock-sun-20261209/rack-handoff.log) |
+| IR 飞行交接、末段观测/缓存控制 | 合并后 799/799、744/744 | [IR 交接](../evidence/aam-lock-sun-20261209/ir-handoff.log)、[IR 末段](../evidence/aam-lock-sun-20261209/ir-terminal.log) |
+| RF 连续控制、玩家 VS 引信 | 合并后 48、30 条通过 | [RF 控制](../evidence/aam-lock-sun-20261209/radar-motion.log)、[RF 引信](../evidence/aam-lock-sun-20261209/radar-fuze.log) |
+| 清理接线、真实 explodeNow/markOvershoot | 探针合入后 8 条通过；后续没有改这两处方法 | [cleanup](../evidence/aam-lock-sun-20261209/cleanup.log) |
+
+独立审查先检查太阳策略，再只读审查最终合并：`IrSeekerFlight` 的时钟/资格刷新、回退重扫、`stepFlight` 与探针删除共存；`AirborneRadarBlockEntity` 的捕获优先与正常画面发送共存；生产 Java/资源没有已删探针、临时 NBT 或自动标记的残留引用；手动通用诊断入口保留。没有阻断项。最后新增两项太阳缓存保护由最终合并 493 项入口检查覆盖，未把此前 449 项的独立运行冒充最终复跑。
+
+当前复现入口（负对照基线使用精确 `f2c5e683aeba49a0005c8bf4c8e6d51cd4535ea8`）：
+
+```text
+python tools/ai/test_ir_sun_gate.py
+python tools/ai/test_ir_sun_gate.py --baseline-ref f2c5e683aeba49a0005c8bf4c8e6d51cd4535ea8
+python tools/ai/test_ir_sun_flight.py
+python tools/ai/test_ir_rack_handoff.py
+python tools/ai/test_ir_flight_handoff.py
+python tools/ai/test_ir_terminal_observation.py
+python tools/ai/airborne_reliability_regression/capture_latency_probe.py --baseline-root <f2c5e68源码目录>
+python tools/ai/airborne_reliability_regression/capture_latency_probe.py --baseline-root <f2c5e68源码目录> --baseline-only
+python tools/ai/aam_probe_cleanup/run.py
+python tools/ai/test_radar_motion_replay.py
+python tools/ai/test_radar_player_vs_fuze.py
+```
+
+第二、八条预期失败。局部检出的负对照使用与远端逐字核对的对应生产文件；最终捕获回放的未改 `AirborneScanCue` 依赖已按远端 blob `d40ce189f6c0d258b599839e054fe19793c64ff4` 补齐，没有将其当成远端改动。运行并行 JVM 时个别日志出现临时 hsperfdata 文件锁警告，编译及断言正常完成。
+
+### 交付与运行边界
+
+本阶段交付同一 fix 分支的源码、专项回归及证据。完整 Forge/VS 依赖与项目 Windows 构建环境不可用，未生成、封存、替换客户端/服务端 JAR，未做本轮实飞。用户“应该修好了”保留为现场反馈，附件不能独立证明新命中。
+
+本地集成需在现有 `integrate-*` 基线上合入本次源码，执行项目 `reobfJar --offline` 与 `sealCores`，按既定流程生成同一 JAR 并用于客户端/服务端。最小实机验收：挂架正对太阳不能锁，目标短暂掠过太阳不诱偏，连续重合约 3 秒后可参加竞争，移开后重新计时；雷达锁定能按型号更快获得发射资格，先前玩家 VS 命中能力继续正常。源码验证与真实运行验收分别记录。

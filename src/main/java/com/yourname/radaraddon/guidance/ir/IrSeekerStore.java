@@ -18,6 +18,19 @@ public final class IrSeekerStore {
         s.fuzeShip=t.getLong(P+"fsh");if(t.contains(P+"fpx"))s.fuzePrev=vec(t,"fp");if(t.contains(P+"fcx"))s.fuzeShipAt=vec(t,"fc");
         if(t.contains(P+"tpx")){s.trackPoint=vec(t,"tp");s.trackAt=t.getLong(P+"tat");}
         if(!Double.isFinite(s.aimRange)||s.aimRange<0){s.aimRange=0;s.outcome=IrSeekerStep.SEARCH;}
+        if(t.contains(P+"sun_since")&&t.contains(P+"sun_at")){
+            String key=t.getString(P+"sun_key");long since=t.getLong(P+"sun_since"),at=t.getLong(P+"sun_at");
+            boolean captured=t.getBoolean(P+"sun_lock")&&"sun".equals(s.key)
+                    &&at>=since&&at-since>=IrSeekerLogic.SUN_DWELL_TICKS;
+            if(s.locked&&!key.isEmpty()&&!"sun".equals(key)&&since>=0&&at>=since
+                    &&(key.equals(s.key)||captured)){
+                s.sunTargetKey=key;s.sunOverlapSince=since;s.sunSampleTick=at;s.sunCaptured=captured;
+            }
+        }
+        if("sun".equals(s.key)&&!s.sunCaptured){
+            // Legacy solar TRACK/MEMORY has no proof of the new 3-second gate. Never fly its cached aim.
+            s.clearSunLock();
+        }
         return s;
     }
     public static void save(CompoundTag t,IrSeekerState s){
@@ -31,6 +44,10 @@ public final class IrSeekerStore {
         if(s.fuzePrev!=null)put(t,"fp",s.fuzePrev);else drop(t,"fp");
         if(s.fuzeShipAt!=null)put(t,"fc",s.fuzeShipAt);else drop(t,"fc");
         if(s.trackPoint!=null){put(t,"tp",s.trackPoint);t.putLong(P+"tat",s.trackAt);}else{drop(t,"tp");t.remove(P+"tat");}
+        if(s.sunTargetKey!=null&&!s.sunTargetKey.isEmpty()&&s.sunOverlapSince>=0&&s.sunSampleTick>=s.sunOverlapSince){
+            t.putString(P+"sun_key",s.sunTargetKey);t.putLong(P+"sun_since",s.sunOverlapSince);
+            t.putLong(P+"sun_at",s.sunSampleTick);t.putBoolean(P+"sun_lock",s.sunCaptured);
+        }else{t.remove(P+"sun_key");t.remove(P+"sun_since");t.remove(P+"sun_at");t.remove(P+"sun_lock");}
     }
     /** IR-1: a locked seeker (TRACK or MEMORY) is an aimed round for MissileBurnout, not an aimless one. */
     public static boolean locked(CompoundTag t){return t!=null&&t.getBoolean(P+"lock");}

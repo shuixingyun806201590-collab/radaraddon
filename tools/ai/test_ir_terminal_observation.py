@@ -8,7 +8,7 @@ collision are fixtures; the sealed loader and unused rigid-body API are omitted.
 import re
 import test_ir_flight_handoff as handoff
 from test_ir_moving_scene import MC, P, SERVER, STUBS, method, stub
-from test_ir_rack_probe import extend_stub
+from test_ir_rack_handoff import extend_stub
 
 base_runner = handoff.run_fixture
 

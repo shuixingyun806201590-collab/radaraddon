@@ -227,7 +227,6 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
     /** 正在看画面的人对应的雷达方块。坐标查找失败时锁定包直接用它。 */
     public static final Map<UUID, AirborneRadarBlockEntity> PICTURE_HELD = new ConcurrentHashMap<>();
     private static String lastViewerMiss;
-    private static boolean pictureSent;
     /** ?????????????? TRACKING_CHUNK ?? */
     private int lastSyncFingerprint = Integer.MIN_VALUE;
 
@@ -801,7 +800,10 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
         float elHalf = scr ? Math.min(scanElHalf, AirborneScanRaster.SCR_EL_HALF) : scanElHalf;
         long scanTick = now + rasterStagger();
         boolean mixed = interleavedSearch();
-        trackDwell = scanCue.following() && (!mixed || AirborneScanSchedule.trackDwell(scanTick, radarProfile.dwellTicks));
+        // A brief capture can postpone a search bar until a later sweep; query cadence stays unchanged.
+        boolean acquiring = mixed && trackFile.prioritizeCapture(getPrimaryRadarLockId(), now, radarProfile.dwellTicks);
+        trackDwell = scanCue.following() && (!mixed || acquiring
+                || AirborneScanSchedule.trackDwell(scanTick, radarProfile.dwellTicks));
         double yawC;
         double pitchC;
         if (trackDwell) {
@@ -2307,10 +2309,6 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
         double heading = airbornePktHeading(sl);
         handPicture(player, buildPacket(radarPos, targets, missiles, tPos, tVel, dist, burnThrough, primaryLocked, shortName,
                 aesa, heading, key, true), panel);
-        if (!pictureSent) {
-            pictureSent = true;
-            com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[AirborneRadar] picture sent {}", key.toShortString());
-        }
         RadarAddonNetwork.sendToClient(player,
                 com.yourname.radaraddon.radar.AntennaBindOps.buildDirectory(sl, worldPosition,
                         com.yourname.radaraddon.radar.AntennaBindOps.Kind.AIRBORNE, boundAnt, antennaExclusive));

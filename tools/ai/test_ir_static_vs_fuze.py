@@ -113,11 +113,7 @@ public class BreadMissileVsSafety { public static boolean fuzeTargetOk(Entity m,
 add('com.yourname.radaraddon.MissileGuidanceSystem', '''package com.yourname.radaraddon;
 import net.minecraft.world.entity.Entity; import net.minecraft.server.level.ServerLevel;
 public class MissileGuidanceSystem { public static void explodeNow(Entity m,ServerLevel l){m.exploded=true;} }''')
-add('com.yourname.radaraddon.guidance.ir.IrFlightDiagnostics', '''package com.yourname.radaraddon.guidance.ir;
-import net.minecraft.world.entity.Entity;
-public class IrFlightDiagnostics {
- public static void result(Entity m,String reason,IrSeekerState s,long ship,double hullDistance){}
-}''')
+
 
 flight = (SRC / 'guidance/ir/IrSeekerFlight.java').read_text(encoding='utf-8')
 fuze_methods = [method(flight, sig) for sig in (

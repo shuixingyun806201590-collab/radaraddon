@@ -59,47 +59,26 @@ public final class IrSceneScan {
         long[] ownParts = aircraftHull ? OwnAirframe.members(l, ownShip) : AirframeGraph.NONE;
         // VS ships and aircraft: one shared per-tick snapshot, no per-scan query/sort
         IrSceneShipsSnap snap=IrSceneShips.get(l);
-        IrProbeSample probe = IrProbeSample.current();
-        if (probe != null) probe.scan(ownShip, snap.size(), spec.range, halfDeg);
         for (int i = 0; i < snap.size(); i++) {
             long id = snap.id(i);
             if (id == ownShip || id == 0 || AirframeGraph.contains(ownParts, id)) {
-                if (probe != null) probe.hull(id, null, Double.NaN, Double.NaN, id == ownShip ? "本机" : "本机附属结构");
                 continue;
             }
             Vec3 center = snap.position(i);
             if (center == null) {
-                if (probe != null) probe.hull(id, null, Double.NaN, Double.NaN, "缺世界坐标");
                 continue;
             }
             Vec3 to = center.subtract(pos);
             double dSq = to.lengthSqr();
             if (dSq > rangeSq || dSq < 1e-6) {
-                if (probe != null) probe.hull(id, to, Math.sqrt(dSq), Double.NaN, dSq > rangeSq ? "超出射程" : "与挂架重合");
                 continue;
             }
-            if (probe != null) probe.countRange();
             double d = Math.sqrt(dSq);
             double angle = IrSeekerLogic.angleDeg(axis, to);
             if (angle > halfDeg && angle > halfDeg + Math.toDegrees(Math.atan2(snap.halfWidth(l, i), d))) {
-                if (probe != null) probe.hull(id, to, d, angle, "扫描圈外");
                 continue;
             }
-            if (probe != null) probe.countCone();
-            var classification = airOnly && probe != null
-                    ? new com.yourname.radaraddon.radar.AirTargetDiagnostic() : null;
-            if (airOnly && !com.yourname.radaraddon.radar.AirTargetCheck.isAir(l, id, classification)) {
-                if (probe != null) {
-                    probe.hull(id, to, d, angle, "空中分类未通过");
-                    probe.classification(id, classification);
-                }
-                continue;
-            }
-            if (probe != null) {
-                probe.countAir();
-                probe.hull(id, to, d, angle, "可见性排序未轮到");
-                probe.classification(id, classification);
-            }
+            if (airOnly && !com.yourname.radaraddon.radar.AirTargetCheck.isAir(l, id)) continue;
             Vec3 velocity = snap.velocity(l, i);
             double heat = IrSignature.ship(IrSceneShips.heat(l, snap, i), velocity, to, spec.frontAspect);
             // Some modded planes fly with no engine recognized by IrHeatIndex. Give their visible hull
@@ -110,7 +89,6 @@ public final class IrSceneScan {
                     IrSignature.apparent(heat, d));
             hull.shipId = id;
             if (aircraftRack && ownShip != 0) hull.friendlyToRack = IffRegistry.isFriend(l, ownShip, id);
-            if (probe != null && hull.friendlyToRack) probe.friendly(hull.shipId);
             out.add(hull);
         }
         // Players and mobs (players aboard a VS ship are inside that ship's signature); box bounded to the cone
@@ -167,7 +145,6 @@ public final class IrSceneScan {
             // Keep the friendly-only report when no other eligible source is visible.
             if (h.friendlyToRack && !seen.isEmpty() && !seen.get(0).friendlyToRack) break;
             boolean clear = com.yourname.radaraddon.radar.SensorScanOps.irClear(l, pos, h.pos);
-            if (probe != null) probe.visibility(h, clear);
             if (clear) seen.add(h);
         }
         // Sun in the field of view outshines everything

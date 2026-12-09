@@ -157,8 +157,7 @@ public class BreadMissileVsSafety {
  public static long spawnShipId(Entity m){return m.spawn;} public static long[] launchGroup(ServerLevel l,long id){return GROUP;}
  public static long[] GROUP={99}; public static void clearInGround(net.minecraft.world.entity.projectile.AbstractArrow m){}
 ''' + method(safety, 'public static boolean fuzeTargetOk(') + '\n}')
-# Remove inherited IR-only placeholders: neither their result nor their callbacks is used here.
-STUBS.pop('com/yourname/radaraddon/guidance/ir/IrFlightDiagnostics.java', None)
+# Replace the inherited explosion boundary with this fixture's real MGS branch.
 STUBS.pop('com/yourname/radaraddon/MissileGuidanceSystem.java', None)
 
 checks = r'''import net.minecraft.server.level.ServerLevel;

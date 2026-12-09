@@ -1,0 +1,15 @@
+PASS legacy-compatible observation and coast contract
+CAPTURE profile=3 ideal_ticks=20 dwell=20
+CAPTURE profile=4 ideal_ticks=15 dwell=15
+CAPTURE profile=5 ideal_ticks=12 dwell=12
+CAPTURE profile=6 ideal_ticks=12 dwell=12
+CAPTURE profile=7 ideal_ticks=10 dwell=10
+CAPTURE profile=8 ideal_ticks=8 dwell=8
+PASS 124 observation/loss/profile assertions
+PASS class flags AirborneTrackFile: major 61, public final top-level
+PASS class flags AirborneTrackSlot: major 61, public final top-level
+PASS class flags AirborneTrackQuality: major 61, public final top-level
+PASS class flags AirborneRadarProfile: major 61, public final top-level
+PASS class flags AirborneCaptureState: major 61, public final top-level
+PASS class flags RadarObservation: major 61, public final top-level
+PASS old-code negative control (fixture): jam creates/leaks/renews, coasting stays linear (4 failures reproduced)

@@ -15,7 +15,7 @@ import sys
 import test_ir_terminal_observation as terminal
 import test_ir_flight_handoff as handoff
 from test_ir_moving_scene import STUBS,stub,method,P,MC,SERVER
-from test_ir_rack_probe import extend_stub
+from test_ir_rack_handoff import extend_stub
 runner=terminal.base_runner
 baseline=None
 baseline_only=False
@@ -51,7 +51,6 @@ def replay(root,main,extra):
  stub(P+'RadarAddonMod','class $ {public static Logger LOGGER = new Logger();public static class Logger {public void debug(String m,Object... args){}public void info(String m,Object... args){}}}')
  stub(P+'guidance.aam.AamSeekerOutcome','enum $ {OK,LOST,SEDUCED,AIRBURST;}')
  stub(P+'guidance.aam.AamSeekerResult','record $(AamSeekerOutcome outcome){}')
- stub(P+'guidance.aam.RadarFlightDiagnostics','class $ {public static void waiting(Object... args){}public static void sample(Object... args){}public static void controlExit(Object... args){}}')
  stub(P+'ActiveMissileIndex','class $ {public static void remove(Object... args){}}')
  stub(P+'guidance.AntiRadiationHelper','class $ {public static void applyLostBallistics(Object e){}}')
  extend_stub(P+'guidance.aam.AamSeekerLogic','public static boolean isStillIlluminated(ServerLevel l,long id,net.minecraft.world.entity.Entity e){return false;}')

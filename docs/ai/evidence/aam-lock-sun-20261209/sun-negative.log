@@ -1,0 +1,25 @@
+FAIL pre-launch sun alone cannot lock or add a signal 0
+FAIL sun never biases the rack's real capture 0
+FAIL pre-launch sun alone cannot lock or add a signal 2
+FAIL sun never biases the rack's real capture 2
+FAIL pre-launch sun alone cannot lock or add a signal 4
+FAIL sun never biases the rack's real capture 4
+FAIL pre-launch sun alone cannot lock or add a signal 6
+FAIL sun never biases the rack's real capture 6
+FAIL pre-launch sun alone cannot lock or add a signal 8
+FAIL sun never biases the rack's real capture 8
+FAIL pre-launch sun alone cannot lock or add a signal 10
+FAIL sun never biases the rack's real capture 10
+FAIL pre-launch sun alone cannot lock or add a signal 12
+FAIL sun never biases the rack's real capture 12
+FAIL pre-launch sun alone cannot lock or add a signal 14
+FAIL sun never biases the rack's real capture 14
+FAIL pre-launch sun alone cannot lock or add a signal 16
+FAIL sun never biases the rack's real capture 16
+FAIL pre-launch sun alone cannot lock or add a signal 18
+FAIL sun never biases the rack's real capture 18
+FAIL pre-launch sun alone cannot lock or add a signal 20
+FAIL sun never biases the rack's real capture 20
+FAIL pre-launch sun alone cannot lock or add a signal 22
+FAIL sun never biases the rack's real capture 22
+IR sun gate: 22/984 passed; failures=962; clocked=false

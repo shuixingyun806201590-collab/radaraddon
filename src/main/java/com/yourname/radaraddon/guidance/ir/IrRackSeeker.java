@@ -38,8 +38,6 @@ public final class IrRackSeeker {
             if (st.last != null) {
                 boolean betweenScans = now - st.lastScanTick < STEP_TICKS;
                 if (betweenScans || !IrScanBudget.tryAcquire(l)) {
-                    IrProbeSample probe = IrProbeSample.current();
-                    if (probe != null) probe.reuse = betweenScans ? "采样间隔" : "本刻预算耗尽";
                     return st.last;
                 }
             }
@@ -51,8 +49,6 @@ public final class IrRackSeeker {
                 half = spec.searchHalfDeg;
             }
             List<IrHeatSource> seen=IrSceneScan.scan(l,origin,axis,half,spec,ownShip,ownEntity,airOnly);
-            IrProbeSample sample = IrProbeSample.current();
-            if (sample != null && spec == IrSeekerSpec.AIRCRAFT_RACK && !st.seeker.locked) sample.searchWindow(bore, spec);
             IrRackView prev=st.last;
             IrRackView v=IrRackJudge.observe(st,spec,origin,bore.normalize(),cueDir,seen,dt,false,now);
             // Friendly ships are visible heat but never a launch solution.
@@ -60,8 +56,6 @@ public final class IrRackSeeker {
                 st.goodObs=0;st.goodKey="";
                 v=new IrRackView(IrCaptureRules.FRIEND,"FRND",v.axis,v.locked,v.signal,null,now);st.last=v;
             }
-            if (sample != null) sample.judged(v.axis, st.seeker.locked ? spec.gateHalfDeg : spec.searchHalfDeg,
-                    spec.lockApparent, st.goodObs, st.seeker.key);
             if(prev==null||prev.code!=v.code)com.yourname.radaraddon.RadarAddonMod.LOGGER.debug("[ir-capture] {} {} owner={} source={}",
                     key.rack,v.detail,key.player,st.seeker.key);
             return v;

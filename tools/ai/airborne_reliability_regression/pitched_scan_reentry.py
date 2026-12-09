@@ -9,7 +9,7 @@ import tempfile
 from contact_adapter_probe import java_block
 from kernel_probe import SEAL_STUB, SENSOR, SOURCES
 from tier_probe import java_sources
-from track_probe import compile_probe, run
+from track_probe import CLASSES, compile_probe, run
 from unified_kernel_probe import PROBE
 
 
@@ -70,6 +70,7 @@ public class PitchReentry {
     }
     final Object worldPosition=new Object();
     final Cue scanCue=new Cue();
+    final AirborneTrackFile trackFile=new AirborneTrackFile();
     AirborneRadarProfile radarProfile=AirborneRadarProfile.MECHANICAL_PD;
     float scanAzHalf=radarProfile.defaultAzHalf, scanElHalf=radarProfile.defaultElHalf;
     float userAzWorld,userElWorld,volAzWorld,volElWorld,volAzHalfEff,volElHalfEff,scrScanAngle,scrScanEl;
@@ -77,6 +78,7 @@ public class PitchReentry {
     boolean manualCueHeld,trackDwell;
     int rasterStagger() { return 0; }
     boolean interleavedSearch() { return false; }
+    long getPrimaryRadarLockId() { return 0L; }
     @BE@
     long time;
     boolean see(double targetPitch) {
@@ -139,7 +141,7 @@ def main():
     harness = harness.replace("@BE@", methods(directory, "block/entity/AirborneRadarBlockEntity.java",
         "private Vec3 noseDir(", "private ScanContext rasterContext("))
     sources = java_sources(root, SENSOR, (*SOURCES, "RadarJamRules", "JamLockState"))
-    sources += java_sources(root, "com.yourname.radaraddon.radar", ("AirborneRadarProfile", "AirborneScanRaster", "AirborneScanSchedule"))
+    sources += java_sources(root, "com.yourname.radaraddon.radar", (*CLASSES, "AirborneScanRaster", "AirborneScanSchedule"))
     mth = "package net.minecraft.util; public class Mth { public static double clamp(double v,double lo,double hi){return Math.max(lo,Math.min(hi,v));} }"
     with tempfile.TemporaryDirectory() as temp:
         output = compile_probe(Path(temp), sources, {
