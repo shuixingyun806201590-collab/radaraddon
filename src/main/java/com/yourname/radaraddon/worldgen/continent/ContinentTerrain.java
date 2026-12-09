@@ -1,5 +1,7 @@
 package com.yourname.radaraddon.worldgen.continent;
 
+import com.yourname.radaraddon.worldgen.zone.TerrainWorldSnapshot;
+
 /**
  * TERR-2: the continent guide of the running server, set once at server start before any chunk is generated
  * ({@link ContinentTerrainEvents}) and held in a volatile field; density functions and features read it while computing. No
@@ -11,10 +13,12 @@ public final class ContinentTerrain {
 	private ContinentTerrain() {}
 
 	public static ContinentGuide guide() {
-		return guide;
+		TerrainWorldSnapshot bound = TerrainWorldSnapshot.bound();
+		return bound == null ? guide : bound.guide();
 	}
 
 	public static void set(ContinentGuide g) {
 		guide = g;
 	}
 }
+

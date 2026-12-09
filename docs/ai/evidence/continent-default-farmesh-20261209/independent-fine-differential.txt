@@ -1,0 +1,5 @@
+COMMAND: python3 tools/ai/continent_farmesh_review/run_fine_surface_review.py --base-ref cf96c5e --source-target
+EXPECTED_EXIT: 0
+ACTUAL_EXIT: 0
+
+FINE_SURFACE_REFACTOR_RESULT checks=30208 failed=0; original git classes vs current classes; templates exact, heights within 1e-9

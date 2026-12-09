@@ -1,0 +1,135 @@
+package com.yourname.radaraddon.dhground;
+
+import com.yourname.radaraddon.worldgen.continent.ContinentField;
+import com.yourname.radaraddon.worldgen.continent.ContinentGuide;
+import com.yourname.radaraddon.worldgen.continent.ContinentShaping;
+import com.yourname.radaraddon.worldgen.zone.TerrainWorldSnapshot;
+import com.yourname.radaraddon.worldgen.zone.ZoneFieldConstants;
+import java.io.DataOutputStream;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.util.zip.CRC32;
+import java.util.zip.CheckedOutputStream;
+import net.minecraft.world.level.levelgen.DensityFunction;
+
+/**
+ * Read-only FarMesh view of a captured world's TERR inputs. The actual router must contain TERR-2's final-density role;
+ * merely enabling a pack in a custom preset is not enough to invent continent water. This class never generates/loads a
+ * chunk, changes the guide, or substitutes an unseeded vanilla router.
+ */
+public final class DhGroundContinent {
+	private final TerrainWorldSnapshot snapshot;
+	private final ContinentGuide guide;
+	private final ThreadLocal<double[]> river = ThreadLocal.withInitial(() -> new double[3]);
+	private final DensityFunction surfaceDensity;
+
+	public DhGroundContinent(TerrainWorldSnapshot snapshot, boolean overworld, DensityFunction finalDensity) {
+		this.snapshot = snapshot;
+		boolean[] found = {false};
+		// FINAL is a per-block carve outside vanilla's interpolation. Scan the actual seeded input, then apply its exact
+		// channel/bank rule; interpolating across FINAL's discontinuity would put the river bed several blocks too high.
+		DensityFunction withoutCarve = finalDensity.mapAll(f -> {
+			if (f instanceof ContinentField c && c.role() == ContinentField.Role.FINAL) {
+				found[0] = true;
+				return c.input();
+			}
+			return f;
+		});
+		this.guide = overworld && found[0] && snapshot.table() != null ? snapshot.guide() : null;
+		this.surfaceDensity = guide == null ? finalDensity : withoutCarve;
+	}
+
+	public boolean active() { return guide != null; }
+	public DensityFunction surfaceDensity() { return surfaceDensity; }
+	public TerrainWorldSnapshot snapshot() { return snapshot; }
+
+	/** Force final-density refinement only in the terrain region, even if a user chose rough/coast-only LODs. */
+	public boolean refine(int x, int z) {
+		return guide != null && snapshot.table().distance(x, z) < ZoneFieldConstants.OUTER;
+	}
+
+	private boolean river(int x, int z, double[] out) {
+		return guide != null && guide.nearRiver(x, z) && guide.river(x, z, out);
+	}
+
+	/** Exact channel floor, or NONE when this is not a channel. Uses FINAL's fractional level, not a rounded approximation. */
+	public int channelBed(int x, int z) {
+		double[] r = river.get();
+		if (!river(x, z, r) || r[0] >= r[1] / 2) return DhGroundTile.NONE;
+		return (int) Math.floor(ContinentShaping.bedY(Math.max(63, r[2]), r[1]));
+	}
+
+	/** The exact solid lower bound imposed outside the channel by FINAL; the input's higher terrain is retained. */
+	public int bankTop(int x, int z, int top) {
+		double[] r = river.get();
+		if (!river(x, z, r) || r[0] < r[1] / 2 || r[2] <= 63 || r[0] >= r[1] / 2 + ContinentGuide.BANK_REACH) return top;
+		return Math.max(top, (int) Math.floor(r[2] + 1 - (r[0] - r[1] / 2) * 0.5));
+	}
+
+	/** ContinentRiverWaterFeature fills through this water block, including levels above the sea. */
+	public short riverWater(int x, int z) {
+		int w = com.yourname.radaraddon.worldgen.continent.ContinentSurface.riverWater(guide, x, z);
+		return w == com.yourname.radaraddon.worldgen.continent.ContinentSurface.NO_WATER ? DhGroundTile.NO_WATER : (short) w;
+	}
+
+	/** Landmark top_slide can lie above both vanilla's y256 and rough+64. Start above its actual upper bound there only. */
+	public int ceiling(int x, int z, int ordinary) {
+		if (guide == null) return ordinary;
+		double shift = guide.slide(x, z) * ContinentShaping.weight(snapshot.table().distance(x, z));
+		return shift > 0 ? Math.max(ordinary, (int) Math.ceil(256 + shift) + 8) : ordinary;
+	}
+
+	/** Water on the existing samples. Tiles without any guide channel keep the unchanged ocean-only path. */
+	public DhGroundTile water(DhGroundTile tile) {
+		if (guide == null || tile.corners == null) return tile;
+		short[] cw = DhGroundWater.corners(tile), hw = DhGroundWater.middles(tile);
+		int cell = tile.cell(), x0 = tile.tx * tile.size(), z0 = tile.tz * tile.size();
+		boolean found = false;
+		for (int i = -1; i <= DhGroundTile.N + 1; i++) for (int j = -1; j <= DhGroundTile.N + 1; j++) {
+			short w = riverWater(x0 + i * cell, z0 + j * cell);
+			if (w != DhGroundTile.NO_WATER) { cw[(i + 1) * DhGroundTile.CORNERS + j + 1] = w; found = true; }
+		}
+		for (int i = -1; i <= DhGroundTile.N; i++) for (int j = -1; j <= DhGroundTile.N; j++) {
+			short w = riverWater(x0 + i * cell + cell / 2, z0 + j * cell + cell / 2);
+			if (w != DhGroundTile.NO_WATER) { hw[DhGroundTile.at(i, j)] = w; found = true; }
+		}
+		DhGroundFine fine = tile.fine;
+		short[] wx = fine == null ? null : new short[fine.edgeX.length], wz = fine == null ? null : new short[fine.edgeZ.length];
+		if (fine != null) {
+			java.util.Arrays.fill(wx, DhGroundTile.NO_WATER);
+			java.util.Arrays.fill(wz, DhGroundTile.NO_WATER);
+			for (int i = 0; i < DhGroundTile.N; i++) for (int j = 0; j <= DhGroundTile.N; j++) if (fine.hasEdgeX(i, j)) {
+				int k = DhGroundFine.edgeXAt(i, j);
+				short w = riverWater(x0 + i * cell + cell / 2, z0 + j * cell);
+				wx[k] = w == DhGroundTile.NO_WATER ? DhGroundWater.seaTop(fine.edgeX[k], tile.sea) : w;
+				found |= w != DhGroundTile.NO_WATER;
+			}
+			for (int i = 0; i <= DhGroundTile.N; i++) for (int j = 0; j < DhGroundTile.N; j++) if (fine.hasEdgeZ(i, j)) {
+				int k = DhGroundFine.edgeZAt(i, j);
+				short w = riverWater(x0 + i * cell, z0 + j * cell + cell / 2);
+				wz[k] = w == DhGroundTile.NO_WATER ? DhGroundWater.seaTop(fine.edgeZ[k], tile.sea) : w;
+				found |= w != DhGroundTile.NO_WATER;
+			}
+		}
+		if (found && fine != null) tile = tile.withFine(fine.withWater(wx, wz));
+		return found ? tile.withWater(cw, hw) : tile;
+	}
+
+	/** Stable across restart: full persisted guide + polygon + effective shaping settings, never guide.id or server epoch. */
+	public long fingerprint() throws IOException {
+		CRC32 crc = new CRC32();
+		try (DataOutputStream out = new DataOutputStream(new CheckedOutputStream(OutputStream.nullOutputStream(), crc))) {
+			out.writeInt(2); // FarMesh terrain fingerprint layout, independent of the unchanged TERR guide version.
+			out.writeBoolean(snapshot.table() != null);
+			out.writeBoolean(guide != null);
+			double[] x = snapshot.polygonX(), z = snapshot.polygonZ();
+			out.writeInt(x.length);
+			for (int k = 0; k < x.length; k++) { out.writeDouble(x[k]); out.writeDouble(z[k]); }
+			out.writeDouble(ContinentShaping.TILT);
+			out.writeDouble(ContinentShaping.TILT_TO);
+			// The full guide (about 24 MB) was hashed once before this snapshot was published at startup, not on a tick.
+			if (guide != null) out.writeLong(snapshot.guideFingerprint());
+		}
+		return crc.getValue();
+	}
+}

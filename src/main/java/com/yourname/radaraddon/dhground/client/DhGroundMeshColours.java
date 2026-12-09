@@ -277,6 +277,10 @@ public final class DhGroundMeshColours {
 	 */
 	static int[] pixels(DhGroundTile t, Registry<Biome> biomes, Map<Integer, DhGroundLook> looks) {
 		int side = DhGroundColours.SIDE;
+		boolean localWater = com.yourname.radaraddon.dhground.DhGroundWater.local(t);
+		// Source corrections can change only the water (including known dry) without changing a ground height. Keep the
+		// server's biome/snow choice, but refresh its water classification from exactly the geometry now being drawn.
+		int[] correctedKinds = t.cornerFrom != null || t.heightFrom != null ? DhGroundColours.kinds(t) : null;
 		int[] out = new int[2 * side * side];
 		// (meshArt, Fable 11-24: the restrained palette, DhGroundPalette)
 		boolean art = com.yourname.radaraddon.dhground.DhGroundConfig.meshArt();
@@ -289,7 +293,10 @@ public final class DhGroundMeshColours {
 		{
 			for (int a = 0; a < side; a++) for (int b = 0; b < side; b++) {
 				double sum = 0;
-				for (int da = -1; da <= 1; da++) for (int db = -1; db <= 1; db++) sum += t.sea - DhGroundColours.height(t, (a + 0.5 + da) / DhGroundColours.SUB, (b + 0.5 + db) / DhGroundColours.SUB);
+				for (int da = -1; da <= 1; da++) for (int db = -1; db <= 1; db++) {
+					double fx = (a + 0.5 + da) / DhGroundColours.SUB, fz = (b + 0.5 + db) / DhGroundColours.SUB;
+					sum += localWater ? com.yourname.radaraddon.dhground.DhGroundWater.depth(t, fx, fz) : t.sea - DhGroundColours.height(t, fx, fz);
+				}
 				depth[a * side + b] = Math.max(0, sum / 9) / 8.0;
 			}
 		}
@@ -298,12 +305,13 @@ public final class DhGroundMeshColours {
 		{
 			boolean[] isWater = scratch.isWater;
 			for (int k = 0; k < side * side; k++) {
-				isWater[k] = (t.colours != null ? DhGroundColours.kind(t.colours[k]) : DhGroundColours.GROUND) >= DhGroundColours.WATER;
+				isWater[k] = (correctedKinds != null ? correctedKinds[k] : t.colours != null ? DhGroundColours.kind(t.colours[k]) : DhGroundColours.GROUND) >= DhGroundColours.WATER;
 				bedDepth[k] = depth[k] * 8;
 				// (a shore texel: its 3 x 3 about it higher, itself at the sea's level or under: shallow, known, not filled)
 				if (isWater[k] && !(bedDepth[k] > 0)) {
 					double h = DhGroundColours.height(t, (k / side + 0.5) / DhGroundColours.SUB, (k % side + 0.5) / DhGroundColours.SUB);
-					if (h < t.sea + 1) bedDepth[k] = Math.max(0.5, t.sea - h);
+					if (localWater) bedDepth[k] = com.yourname.radaraddon.dhground.DhGroundWater.depth(t, (k / side + 0.5) / DhGroundColours.SUB, (k % side + 0.5) / DhGroundColours.SUB);
+					else if (h < t.sea + 1) bedDepth[k] = Math.max(0.5, t.sea - h);
 				}
 			}
 			depthKnown(bedDepth, isWater, side, t.tier, scratch.near);
@@ -323,6 +331,7 @@ public final class DhGroundMeshColours {
 					id = t.biome(si / DhGroundColours.SUB, sj / DhGroundColours.SUB);
 					kind = DhGroundColours.GROUND;
 				}
+				if (correctedKinds != null && (correctedKinds[si * side + sj] >= DhGroundColours.WATER || kind >= DhGroundColours.WATER)) kind = correctedKinds[si * side + sj];
 				DhGroundLook look = looks.computeIfAbsent(id, k -> DhGroundLook.of(biomes, k));
 				// ground colour everywhere (under water the sea bed by depth), water colour everywhere (on land the shallows'): what
 				// is ground and what is water is the shape's alone, the shader takes one or the other (Fable 11-23)
@@ -340,7 +349,8 @@ public final class DhGroundMeshColours {
 				// water colour through the water texture over the lit bed, DhGroundPalette.vanillaWater), not the art's own steel
 				// blue; the air over it in the shader as before. Ice where the biome freezes at the sea, its leads this water)
 				int open = seenWater(look, depth[si * side + sj], band);
-				int water = art && look.snowFrom <= t.sea + 1 ? iceArea(open, wx0 + si * sample, wz0 + sj * sample, sample) : open;
+				double waterY = localWater ? com.yourname.radaraddon.dhground.DhGroundWater.surface(t, (si + 0.5) / DhGroundColours.SUB, (sj + 0.5) / DhGroundColours.SUB) : t.sea;
+				int water = art && look.snowFrom <= waterY + 1 ? iceArea(open, wx0 + si * sample, wz0 + sj * sample, sample) : open;
 				// (truth, Fable 11-24: the world's own top where the server read it; ground only, the water's face as before but ice)
 				int truth = t.truth == null ? 0 : t.truth[si * side + sj];
 				boolean openWater = (truth & 0xFFFFFF) == net.minecraft.world.level.material.MapColor.WATER.col && (truth & 0xFF000000) == DhGroundTile.TRUTH_RGB;
@@ -625,3 +635,4 @@ public final class DhGroundMeshColours {
 		RenderSystem.setShaderTexture(1, WATER[t] == null ? 0 : WATER[t].getId());
 	}
 }
+

@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.yourname.radaraddon.dhground.DhGroundColours;
 import com.yourname.radaraddon.dhground.DhGroundMeshMath;
 import com.yourname.radaraddon.dhground.DhGroundTile;
+import com.yourname.radaraddon.dhground.DhGroundWater;
 
 /**
  * FAR-MESH: one tile's triangles into a buffer (v7, 11-25: TRIANGLES; tile() returns the vertices written) (see DhGroundMesh): positions, the light as the vertex colour (grey), how far into
@@ -174,6 +175,11 @@ public final class DhGroundMeshBuild {
 			}
 		}
 		int[] faceLight = sc.faceLight;
+		if (DhGroundWater.local(t)) {
+			// True dry samples and elevated rivers have their own coverage. Do not union in the old predicted water while
+			// ground morphs: that would re-flood an old chunk whose true column explicitly removed the river.
+			verts += localWater(bb, t, sc, ox, oy, oz, westThere, east, northThere, south, waterWritten);
+		} else {
 		// the water: its own flat face at sea level over the whole tile, wherever the ground goes under the sea (user 11-23: "why
 		// does the sea rise and fall"); the shore is where the ground comes out of it, flat in every tier, stand-in or not
 		// (FM2-1b: while a correction morphs, water where it was or where it will be: the sea bed never shows through for a second)
@@ -210,6 +216,7 @@ public final class DhGroundMeshBuild {
 				verts += 6;
 			}
 		}
+		}
 		// skirts: down from the edges where the same tier's tile next to it is not drawn (a ring's end, a tile on its way), lit as
 		// the ground at their top (a darker one showed as a thin dark line along a tier's edge, high up; 11-23)
 		// (FM2-1b: a morphing tile's skirts morph with its edge)
@@ -229,6 +236,27 @@ public final class DhGroundMeshBuild {
 		CELLS.addAndGet(cells);
 		FANNED.addAndGet(fanned);
 		return verts;
+	}
+
+	private static int localWater(BufferBuilder bb, DhGroundTile t, DhGroundMeshScratch sc, double ox, double oy, double oz,
+			boolean west, boolean east, boolean north, boolean south, boolean[] waterWritten) {
+		int count = 0, m = DhGroundTile.CORNERS, c = t.cell();
+		double x0 = (double) t.tx * t.size(), z0 = (double) t.tz * t.size();
+		for (int i = 0; i < DhGroundTile.N; i++) for (int j = 0; j < DhGroundTile.N; j++) {
+			int n = DhGroundWater.vertices(t, i, j, sc.water);
+			if (n == 0) continue;
+			if (waterWritten != null) waterWritten[0] = true;
+			int a = (i + 1) * m + j + 1, b = a + m, d = a + 1, e = b + 1;
+			for (int k = 0; k < n * 3; k += 3) {
+				double fx = sc.water[k], fz = sc.water[k + 2], u = fx - i, v = fz - j;
+				double band = (sc.w[a] * (1 - u) + sc.w[b] * u) * (1 - v) + (sc.w[d] * (1 - u) + sc.w[e] * u) * v;
+				water(bb, (float) (x0 + fx * c - ox), (float) (sc.water[k + 1] - oy), (float) (z0 + fz * c - oz),
+						DhGroundMeshMath.WATER_LIGHT, band, uv(t, true, fx * DhGroundColours.SUB, west, east),
+						uv(t, false, fz * DhGroundColours.SUB, north, south));
+			}
+			count += n;
+		}
+		return count;
 	}
 
 	/**
@@ -694,3 +722,4 @@ public final class DhGroundMeshBuild {
 		bb.vertex(x, y, z).uv(u, v).color(light, 0, 255, (int) Math.round(127 * Math.max(0, Math.min(1, band)))).normal(0f, 1f, 0f).uv2(0, fadeArrival).endVertex();
 	}
 }
+

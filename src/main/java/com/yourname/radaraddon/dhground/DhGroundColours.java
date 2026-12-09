@@ -243,7 +243,7 @@ public final class DhGroundColours {
 	public static double height(DhGroundTile t, double fx, double fz) {
 		// (v7: with corners, the surface exactly as drawn, two or four triangles a cell (DhGroundMeshMath.surfaceAt); the top block, not its top)
 		if (t.corners != null) {
-			double h = DhGroundMeshMath.surfaceAt(t, fx, fz);
+			double h = t.fine == null ? DhGroundMeshMath.surfaceAt(t, fx, fz) : DhGroundFineSurface.surface(t, fx, fz);
 			return Double.isNaN(h) ? t.sea - 32 : h - 1;
 		}
 		int i = (int) Math.floor(fx), j = (int) Math.floor(fz);
@@ -272,6 +272,9 @@ public final class DhGroundColours {
 		double step = 1.0 / (SUB * SUBS), blocks = (double) t.cell() / (SUB * SUBS);
 		double[] hs = new double[wide * wide];
 		for (int a = 0; a < wide; a++) for (int b = 0; b < wide; b++) hs[a * wide + b] = height(t, (a - margin + 0.5) * step, (b - margin + 0.5) * step);
+		double[] water = DhGroundWater.local(t) ? new double[hs.length] : null;
+		if (water != null) for (int a = 0; a < wide; a++) for (int b = 0; b < wide; b++)
+			water[a * wide + b] = DhGroundWater.surface(t, (a - margin + 0.5) * step, (b - margin + 0.5) * step);
 		int[] out = new int[SIDE * SIDE];
 		int[] count = new int[5];
 		for (int si = 0; si < SIDE; si++) {
@@ -281,17 +284,17 @@ public final class DhGroundColours {
 				int wet = 0;
 				for (int da = 0; da < SUBS; da++) for (int db = 0; db < SUBS; db++) {
 					int a = si * SUBS + da + margin, b = sj * SUBS + db + margin;
-					int k = kind(t, hs, wide, a, b, blocks);
+					int k = kind(t, hs, water, wide, a, b, blocks);
 					count[k]++;
 					if (k == WATER) {
-						depth += t.sea - hs[a * wide + b];
+						depth += (water == null ? t.sea : water[a * wide + b] - FACE_OVER) - hs[a * wide + b];
 						wet++;
 					}
 				}
 				// water or land first, by most of the sub-samples (half and half: the sample's middle); then the land's most kind
 				int best;
 				int all = SUBS * SUBS;
-				if (2 * wet > all || 2 * wet == all && water(height(t, (si + 0.5) / SUB, (sj + 0.5) / SUB), t.sea)) best = WATER;
+				if (2 * wet > all || 2 * wet == all && !Double.isNaN(DhGroundWater.surface(t, (si + 0.5) / SUB, (sj + 0.5) / SUB))) best = WATER;
 				else {
 					best = GROUND;
 					for (int k = 0; k < WATER; k++) if (count[k] > count[best]) best = k;
@@ -303,16 +306,20 @@ public final class DhGroundColours {
 	}
 
 	/** A sub-sample's kind (WATER for any water). */
-	private static int kind(DhGroundTile t, double[] hs, int wide, int a, int b, double blocks) {
+	private static int kind(DhGroundTile t, double[] hs, double[] water, int wide, int a, int b, double blocks) {
 		double h = hs[a * wide + b];
-		if (water(h, t.sea)) return WATER;
+		if (water == null ? water(h, t.sea) : !Double.isNaN(water[a * wide + b])) return WATER;
 		double gx = (hs[(a + 1) * wide + b] - hs[(a - 1) * wide + b]) / (2 * blocks), gz = (hs[a * wide + b + 1] - hs[a * wide + b - 1]) / (2 * blocks);
 		if (Math.sqrt(gx * gx + gz * gz) > 1.0) return STONE;
-		if (h <= t.sea + BEACH) {
+		if (water != null || h <= t.sea + BEACH) {
 			// (water within two samples)
 			int r = 2 * SUBS;
-			for (int da = -r; da <= r; da++) for (int db = -r; db <= r; db++) if (water(hs[(a + da) * wide + b + db], t.sea)) return SAND;
+			for (int da = -r; da <= r; da++) for (int db = -r; db <= r; db++) {
+				int k = (a + da) * wide + b + db;
+				if (water == null ? water(hs[k], t.sea) : !Double.isNaN(water[k]) && h <= water[k] - FACE_OVER + BEACH) return SAND;
+			}
 		}
 		return GROUND;
 	}
 }
+

@@ -103,6 +103,9 @@ final class DhGroundMeshTruthLay {
 
 	/** Do two tiles draw the same ground (their samples the same)? */
 	static boolean same(DhGroundTile a, DhGroundTile b) {
-		return a != null && b != null && Arrays.equals(a.heights, b.heights) && Arrays.equals(a.corners, b.corners);
+		return a != null && b != null && Arrays.equals(a.heights, b.heights) && Arrays.equals(a.corners, b.corners)
+				&& Arrays.equals(a.cornerWater, b.cornerWater) && Arrays.equals(a.heightWater, b.heightWater)
+				&& Arrays.equals(a.cornerFrom, b.cornerFrom) && Arrays.equals(a.heightFrom, b.heightFrom) && a.fine == b.fine;
 	}
 }
+

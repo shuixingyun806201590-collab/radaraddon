@@ -1,0 +1,17 @@
+Retained successful tool output from this session (not a claim that unchanged checks were rerun to create this file).
+Working directory: /workspace/scratch/9486b68cb995/radaraddon-continent
+
+$ python tools/ai/test_terrain_defaults.py
+warning: [options] system modules path not set in conjunction with -source 17
+1 warning
+TerrainDefaultsCheck PASS 45 checks
+
+$ python tools/ai/test_terrain_pack_hook.py
+warning: [options] system modules path not set in conjunction with -source 17
+1 warning
+TerrainPackHookCheck PASS 8 API-fixture checks (not game weaving)
+
+$ python tools/ai/test_terrain_workers.py /workspace/scratch/9486b68cb995/continent-real-runtime
+warning: [options] system modules path not set in conjunction with -source 17
+1 warning
+[21:56:23] [main/INFO]: [STDOUT]: TerrainWorkerCheck PASS 65 real-Minecraft router/ship-worker checks; columns=22

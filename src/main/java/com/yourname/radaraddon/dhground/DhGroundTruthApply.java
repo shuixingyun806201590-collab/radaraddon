@@ -18,6 +18,43 @@ public final class DhGroundTruthApply {
 	/** Sources, best first. */
 	public static final byte L0 = 0, L1 = 1, L2 = 2;
 
+	/**
+	 * A repeated server tile may carry new colours but older generator heights. Keep existing samples only when their
+	 * source is strictly better (L0 before L1 before L2); equal-priority incoming observations are the fresh authority.
+	 * Returns incoming itself when nothing needs retaining, so a colour worker can detect a stale result cheaply.
+	 */
+	public static DhGroundTile retain(DhGroundTile incoming, DhGroundTile existing) {
+		if (existing == null || incoming.key() != existing.key() || existing.cornerFrom == null && existing.heightFrom == null) return incoming;
+		Work w = null;
+		if (incoming.corners != null && existing.corners != null && existing.cornerFrom != null) {
+			for (int i = -1; i <= DhGroundTile.N + 1; i++) for (int j = -1; j <= DhGroundTile.N + 1; j++) {
+				int k = (i + 1) * DhGroundTile.CORNERS + j + 1;
+				if (existing.cornerFrom[k] >= (incoming.cornerFrom == null ? L2 : incoming.cornerFrom[k])) continue;
+				if (w == null) w = new Work(incoming);
+				w.groundChanged |= w.corners[k] != existing.corners[k];
+				w.corners[k] = existing.corners[k];
+				w.cornerFrom[k] = existing.cornerFrom[k];
+				short water = DhGroundWater.cornerTop(existing, i, j);
+				w.waterChanged |= w.cornerWater[k] != water;
+				w.cornerWater[k] = water;
+			}
+		}
+		if (existing.heightFrom != null) {
+			for (int i = -1; i <= DhGroundTile.N; i++) for (int j = -1; j <= DhGroundTile.N; j++) {
+				int k = DhGroundTile.at(i, j);
+				if (existing.heightFrom[k] >= (incoming.heightFrom == null ? L2 : incoming.heightFrom[k])) continue;
+				if (w == null) w = new Work(incoming);
+				w.groundChanged |= w.heights[k] != existing.heights[k];
+				w.heights[k] = existing.heights[k];
+				w.heightFrom[k] = existing.heightFrom[k];
+				short water = DhGroundWater.middleTop(existing, i, j);
+				w.waterChanged |= w.heightWater[k] != water;
+				w.heightWater[k] = water;
+			}
+		}
+		return w == null ? incoming : w.build();
+	}
+
 	/** One column: where, its ground (the top block's y), its water's top (DhGroundSurfaceRule.NO_WATER: none) and its source. */
 	public record Column(int x, int z, int ground, int water, byte from) {
 	}
@@ -79,9 +116,10 @@ public final class DhGroundTruthApply {
 	/** A tile's samples copied once, changed, made into a new tile. */
 	private static final class Work {
 		final DhGroundTile tile;
-		final short[] heights, corners, cornerWater;
+		final short[] heights, corners, cornerWater, heightWater;
 		final byte[] heightFrom, cornerFrom;
 		boolean changed;
+		boolean groundChanged, waterChanged;
 
 		Work(DhGroundTile t) {
 			tile = t;
@@ -89,9 +127,8 @@ public final class DhGroundTruthApply {
 			heightFrom = t.heightFrom != null ? t.heightFrom.clone() : filled(heights.length);
 			corners = t.corners == null ? null : t.corners.clone();
 			cornerFrom = corners == null ? null : t.cornerFrom != null ? t.cornerFrom.clone() : filled(corners.length);
-			short[] w = corners == null ? null : t.cornerWater != null ? t.cornerWater.clone() : new short[corners.length];
-			if (w != null && t.cornerWater == null) java.util.Arrays.fill(w, DhGroundTile.NO_WATER);
-			cornerWater = w;
+			cornerWater = DhGroundWater.corners(t);
+			heightWater = DhGroundWater.middles(t);
 		}
 
 		static byte[] filled(int n) {
@@ -103,22 +140,33 @@ public final class DhGroundTruthApply {
 		void corner(int i, int j, Column c) {
 			int k = (i + 1) * DhGroundTile.CORNERS + j + 1;
 			if (c.from() > cornerFrom[k]) return;
+			groundChanged |= corners[k] != c.ground();
 			corners[k] = (short) c.ground();
 			cornerFrom[k] = c.from();
-			cornerWater[k] = c.water() == DhGroundSurfaceRule.NO_WATER ? DhGroundTile.NO_WATER : (short) c.water();
+			short water = c.water() == DhGroundSurfaceRule.NO_WATER ? DhGroundTile.NO_WATER : (short) c.water();
+			waterChanged |= cornerWater[k] != water;
+			cornerWater[k] = water;
 			changed = true;
 		}
 
 		void middle(int i, int j, Column c) {
 			int k = DhGroundTile.at(i, j);
 			if (c.from() > heightFrom[k]) return;
+			groundChanged |= heights[k] != c.ground();
 			heights[k] = (short) c.ground();
 			heightFrom[k] = c.from();
+			short water = c.water() == DhGroundSurfaceRule.NO_WATER ? DhGroundTile.NO_WATER : (short) c.water();
+			waterChanged |= heightWater[k] != water;
+			heightWater[k] = water;
 			changed = true;
 		}
 
 		DhGroundTile build() {
-			return tile.withSamples(heights, corners, heightFrom, cornerFrom, cornerWater);
+			DhGroundTile changed = tile.withSamples(heights, corners, heightFrom, cornerFrom, cornerWater, heightWater);
+			// Fine samples are generator predictions. Once true terrain changes the base lattice (e.g. old islands), those
+			// unchecked sub-cell peaks must not stand above the corrected ground. The existing unsplit/neighbour rules apply.
+			return (groundChanged || waterChanged) && tile.fine != null ? changed.withFine(null) : changed;
 		}
 	}
 }
+

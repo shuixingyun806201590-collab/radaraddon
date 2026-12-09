@@ -11,6 +11,7 @@ import com.yourname.radaraddon.dhground.DhGroundConfig;
 import com.yourname.radaraddon.dhground.DhGroundNetwork;
 import com.yourname.radaraddon.dhground.DhGroundRings;
 import com.yourname.radaraddon.dhground.DhGroundTile;
+import com.yourname.radaraddon.dhground.DhGroundTruthApply;
 import com.yourname.radaraddon.dhground.client.cloud.CumulusRenderer;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.HashMap;
@@ -492,7 +493,7 @@ public final class DhGroundMesh {
 	private static long colourFailed, buildFailed;
 	/** When each tier's build now being made was handed to the filling thread (ns; 0: none). */
 	private static final long[] BUILD_SINCE = new long[DhGroundTile.TIERS];
-	/** From the colour threads: {tile, int[] texels (null: failed), generation, ns}. */
+	/** From the colour threads: {tile, texels, generation, ns, token, rank, order, original packet, borrowed truth}. */
 	private static final DhGroundCountedQueue<Object[]> COLOURED = new DhGroundCountedQueue<>();
 	private static java.util.concurrent.ExecutorService colourer;
 	private static final int COLOUR_THREADS = Math.max(1, Math.min(3, Runtime.getRuntime().availableProcessors() / 8));
@@ -527,38 +528,43 @@ public final class DhGroundMesh {
 				lateDropped++;
 				continue;
 			}
-			if (level == null) continue;
-			// (AIRC review 11-24: each entry its own time, so a late result of an earlier one (another generation) never clears it)
-			long since = System.nanoTime();
-			if (FLIGHT_GUARD && COLOURING.putIfAbsent(key, since) != null) { duplicateAnswers++; continue; }
-			if (!FLIGHT_GUARD) COLOURING.put(key, since);
-			Registry<Biome> biomes = level.registryAccess().registryOrThrow(Registries.BIOME);
-			int g = generation;
-			if (colourer == null) colourer = java.util.concurrent.Executors.newFixedThreadPool(COLOUR_THREADS, r -> {
-				Thread th = new Thread(r, "radaraddon-far-mesh-colour");
-				th.setDaemon(true);
-				th.setPriority(Thread.NORM_PRIORITY - 1);
-				return th;
-			});
-			colourer.execute(() -> {
-				long c0 = System.nanoTime(), al = DhGroundFrameClock.threadAllocated();
-				int[] px = null;
-				// (AIRC review 11-24: whatever happens the result is handed back, failed or not: a tile left "being worked out" for
-				// ever would never be asked again, a hole for good)
-				try {
-					if(CANCEL_COLOUR && (g!=generation || !colourDemand.needs(key) || !java.util.Objects.equals(COLOURING.get(key),since))) px=CANCELLED_COLOUR;
-					else px = DhGroundMeshColours.pixels(t, biomes, LOOKS);
-				} catch (Throwable ex) {
-					RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH: a tile's colours could not be worked out", ex);
-				} finally {
-					DhGroundFrameClock.workerAllocated(al);
-					if(g==generation) {
-						COLOURED.add(new Object[] {t,px,g,System.nanoTime()-c0,since,null,null});
-						if(px!=CANCELLED_COLOUR) COLOURED_IN.incrementAndGet();
-					}
-				}
-			});
+			queueColour(t);
 		}
+	}
+
+	/** A new packet or a result superseded by stronger truth. Pixel work always stays on the colour pool. */
+	private static void queueColour(DhGroundTile incoming) {
+		if (level == null) return;
+		long key = incoming.key();
+		// Each entry owns its token: finishing an old generation must never remove a newer queued result.
+		long since = System.nanoTime();
+		if (FLIGHT_GUARD && COLOURING.putIfAbsent(key, since) != null) { duplicateAnswers++; return; }
+		if (!FLIGHT_GUARD) COLOURING.put(key, since);
+		Registry<Biome> biomes = level.registryAccess().registryOrThrow(Registries.BIOME);
+		int g = generation;
+		colourPool().execute(() -> {
+			long c0 = System.nanoTime(), al = DhGroundFrameClock.threadAllocated();
+			int[] px = null;
+			DhGroundTile t = incoming;
+			DhGroundTile borrowed = null;
+			// Every admitted job returns a result, including failure, so it cannot leave a permanent queued hole.
+			try {
+				if(CANCEL_COLOUR && (g!=generation || !colourDemand.needs(key) || !java.util.Objects.equals(COLOURING.get(key),since))) px=CANCELLED_COLOUR;
+				else {
+					borrowed = HAVE.get(key);
+					t = DhGroundTruthApply.retain(incoming, borrowed);
+					px = DhGroundMeshColours.pixels(t, biomes, LOOKS);
+				}
+			} catch (Throwable ex) {
+				RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH: a tile's colours could not be worked out", ex);
+			} finally {
+				DhGroundFrameClock.workerAllocated(al);
+				if(g==generation) {
+					COLOURED.add(new Object[] {t,px,g,System.nanoTime()-c0,since,null,null,incoming,borrowed});
+					if(px!=CANCELLED_COLOUR) COLOURED_IN.incrementAndGet();
+				}
+			}
+		});
 	}
 
 	/**
@@ -645,6 +651,14 @@ public final class DhGroundMesh {
 			}
 			if (!wanted.contains(key) && !split.contains(key)) {
 				lateDropped++;
+				continue;
+			}
+			DhGroundTile borrowed = (DhGroundTile) r[8], current = HAVE.get(key);
+			if (borrowed != current && !DhGroundMeshTruthLay.same(borrowed, current)) {
+				// Truth changed while colours ran, possibly L0 -> newer L0. Rebase the ORIGINAL packet on the worker:
+				// t already contains borrowed old L0 and must not masquerade as a new equal-priority observation.
+				// Equal samples do not requeue merely because another immutable object was published.
+				queueColour((DhGroundTile) r[7]);
 				continue;
 			}
 			long s0 = System.nanoTime();
@@ -2644,3 +2658,4 @@ public final class DhGroundMesh {
 		return colourer;
 	}
 }
+

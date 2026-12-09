@@ -1,0 +1,14 @@
+COMMAND: python3 tools/ai/continent_farmesh_review/run_review.py --source-target --against-ref cf96c5e
+EXPECTED_EXIT: 1
+ACTUAL_EXIT: 1
+
+FAIL disk-roundtrip-preserves-sparse-river-water: java.lang.AssertionError: binary encode/decode: river levels or explicit dry mask lost
+FAIL disk-roundtrip-preserves-adaptive-samples-after-water: java.lang.AssertionError: water plus adaptive geometry: river levels or explicit dry mask lost
+FAIL disk-reopen-keeps-water-and-new-epoch-rejects-old-tiles: java.lang.AssertionError: same stamp after restart: river levels or explicit dry mask lost
+FAIL colours-recognize-elevated-river: java.lang.AssertionError: elevated river classified as dry at color sample 0
+PASS colours-keep-legacy-sea-fallback
+FAIL explicit-dry-truth-does-not-become-ocean: java.lang.AssertionError: loaded dry basin below sea flooded at color sample 0
+PASS loaded-truth-overrides-prediction-at-negative-coordinates
+PASS shared-edge-truth-updates-neighbor-tiles-identically
+PASS tile-copy-operations-keep-local-water
+REVIEW_RESULT passed=4 failed=5

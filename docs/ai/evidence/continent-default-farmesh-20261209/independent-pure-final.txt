@@ -1,0 +1,19 @@
+COMMAND: python3 tools/ai/continent_farmesh_review/run_review.py --source-target
+EXPECTED_EXIT: 0
+ACTUAL_EXIT: 0
+
+[0.002s][warning][perf,memops] Cannot use file /tmp/hsperfdata_agent/7 because it is locked by another process (errno = 11)
+PASS disk-roundtrip-preserves-sparse-river-water
+PASS disk-roundtrip-preserves-adaptive-samples-after-water
+PASS disk-reopen-keeps-water-and-new-epoch-rejects-old-tiles
+PASS colours-recognize-elevated-river
+PASS colours-keep-legacy-sea-fallback
+PASS explicit-dry-truth-does-not-become-ocean
+PASS loaded-truth-overrides-prediction-at-negative-coordinates
+PASS shared-edge-truth-updates-neighbor-tiles-identically
+PASS tile-copy-operations-keep-local-water
+REVIEW_RESULT passed=9 failed=0
+WATER_GEOMETRY_RESULT checks=170 failed=0
+RETENTION_EPOCH_RESULT checks=12 failed=0
+NARROW_RIVER_RESULT checks=167 failed=0; exact shared-edge geometry and query coverage
+CLIENT_TRUTH_RESULT checks=9 failed=0; actual equality/retention primitives, no GPU claim

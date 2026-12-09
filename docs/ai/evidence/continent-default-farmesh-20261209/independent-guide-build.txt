@@ -1,0 +1,10 @@
+Production ContinentBench guideonly on the real official Minecraft 1.20.1 generator.
+Seed: 12345; -Xmx2g; -XX:ActiveProcessorCount=8; -Djava.util.concurrent.ForkJoinPool.common.parallelism=8.
+Command suffix: ContinentBench all 12345 out12345 40 guideonly
+No Minecraft or terrain implementation substitutes; registry bindings use the existing project bench.
+
+GUIDE continent guide v2 1095x911 every 32, 26367 river points in 16 reaches, 24.7 MB; build incl. ground sampling 3.68 s (8 cores); heap delta 26.1 MB; file 24363268 bytes
+CHECK PASS guide build <= 10 s: 3.68 s
+CHECK PASS guide memory <= 32 MB: 24.7 MB
+CHECK PASS guide file round trip: read back
+CHECK PASS guide deterministic: two builds bit for bit
