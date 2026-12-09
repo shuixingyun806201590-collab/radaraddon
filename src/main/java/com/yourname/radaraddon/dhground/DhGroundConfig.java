@@ -10,6 +10,8 @@ public final class DhGroundConfig {
 	public static final String FILE = "radaraddon-dhground.toml";
 	public static final ForgeConfigSpec SPEC;
 	private static final ForgeConfigSpec.BooleanValue VOLUME_CLOUDS;
+	private static final ForgeConfigSpec.BooleanValue MESH_OBJECTS;
+	private static final ForgeConfigSpec.IntValue MESH_OBJECTS_RADIUS;
 	private static final ForgeConfigSpec.BooleanValue MESH_CURVATURE, MESH_SKY, PREFETCH_AHEAD, MESH_TEXTURE_SLOTS, VERIFY_COLUMN_CACHE, SERVER_ON, CLIENT_ON, CLIENT_LOG, MESH, MESH_DETAIL, HORIZON_DISK, MESH_HOLE_LOG;
 	public static final int DEFAULT_PLANET_KM = 5000;
 	private static final ForgeConfigSpec.BooleanValue MESH_PLANET_3000_MIGRATED, MESH_PLANET_5000_MIGRATED;
@@ -41,6 +43,10 @@ public final class DhGroundConfig {
 		MESH_CLIMATE_LERP = b.comment("FAR-MESH (Fable 11-24): the climate sampler run on a sparse lattice a tile, each colour sample's six climate values interpolated from it and its biome looked up from them (each sample its own biome; a sample's edge moves far less than a sample). Off until the bench has the agreement.").define("meshClimateLerp", false);
 		MESH_CLIMATE_CHECK = b.comment("FAR-MESH bench: with meshClimateLerp, every sample asked exactly too and the agreement counted in /radar_dhground (slow).").define("meshClimateCheck", false);
 		RANGE = b.comment("A player is answered only for ground within this many blocks of where it (or the ship that carries it) is.").defineInRange("rangeBlocks", 6144, 512, 32768);
+		b.pop();
+		b.push("objects");
+		MESH_OBJECTS = b.comment("FarMesh observed surface details: retain real roofs, walls, tree trunks and leaves as coloured 1-block columns from already loaded chunks. The server captures within a bounded budget and keeps a separate disk cache; the client draws prepared geometry beyond vanilla/DH coverage. Both ends may disable it; no chunks are generated or force-loaded for this feature.").define("meshObjects", true);
+		MESH_OBJECTS_RADIUS = b.comment("Horizontal reach in blocks for observed FarMesh buildings and trees. Client requests are capped by the server's setting. Unknown chunks remain procedural terrain; memory, work and upload limits still apply.").defineInRange("meshObjectsRadius", 2048, 256, 4096);
 		b.pop();
 		b.push("client");
 		CLIENT_ON = b.comment("With Distant Horizons installed: flying faster than minSpeed, the ground ahead is asked of the server and drawn by Distant Horizons as plain coloured blocks 16 wide, where neither chunks nor Distant Horizons' own far terrain are there yet. Off: nothing is asked or drawn.").define("enabled", true);
@@ -138,6 +144,14 @@ public final class DhGroundConfig {
 
 	public static boolean mesh() {
 		return on(MESH, true);
+	}
+
+	public static boolean meshObjects() {
+		return on(MESH_OBJECTS, true);
+	}
+
+	public static int meshObjectsRadius() {
+		return Math.max(256, Math.min(4096, of(MESH_OBJECTS_RADIUS, 2048)));
 	}
 
 	/** /radar_farmesh: switched and written back to the file. */
@@ -597,3 +611,4 @@ public final class DhGroundConfig {
 		return of(AHEAD, 12);
 	}
 }
+

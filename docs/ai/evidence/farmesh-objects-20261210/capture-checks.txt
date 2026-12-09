@@ -1,0 +1,7 @@
+BUILD scenario=terrain_1.2pct_ores_cave_house_tree height=384 spans=1922 payload=15654 coldMs=14.921 medianMs=2.286 p95Ms=2.859
+COPY scenario=typical_24sections medianMs=0.130 p95Ms=0.317 maxMs=1.618 allocatedBytes=26776
+BUILD scenario=terrain_5.5pct_ores_cave_house_tree height=384 spans=3467 payload=28014 coldMs=2.294 medianMs=2.257 p95Ms=23.281
+COPY scenario=complex_24sections medianMs=0.004 p95Ms=0.006 maxMs=0.007 allocatedBytes=26776
+COPY scenario=maximum_4096height_globalpalette medianMs=0.114 p95Ms=0.846 maxMs=6.799 allocatedBytes=2161688
+[02:24:06] [radaraddon-object-disk/INFO]: [STDOUT]: EXPECTED_IO_FAILURE Observed object disk cache disabled after write failure: FileSystemException: /workspace/scratch/9486b68cb995/farmesh-object-capture-checks/disk/revisions/failure/o.5590171941732556444.tmp -> /workspace/scratch/9486b68cb995/farmesh-object-capture-checks/disk/revisions/failure/o.999.-5.bin: Is a directory
+[02:24:06] [main/INFO]: [STDOUT]: OBSERVED_CAPTURE_CHECKS_PASS assertions=195

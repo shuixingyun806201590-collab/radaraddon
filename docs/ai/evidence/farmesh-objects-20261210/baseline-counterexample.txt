@@ -1,0 +1,15 @@
+Command: python tools/ai/farmesh_objects_review/run_baseline_counterexample.py --ref c002e5b
+Local sparse base shader blobs verified equal to published c57c2044 (verification recorded with publication checks).
+BASELINE c002e5b far_mesh.vsh sha256=d266724c7229281a78eee37bd3964f4cbdc3855819084adb1053619ee24ad04f
+BASELINE c002e5b far_mesh.fsh sha256=1ad15e48e1e8dc93f02a5b0c6f5a370e16e69cda768d0407f357a422cec26718
+BASELINE c002e5b far_mesh.json sha256=23c3250ccbac74465031ec74308c20d1cfde50ce6359ed62102101729649e12d
+Recorded output excerpt (duplicate shader hash lines omitted):
+EGL 1 5
+OpenGL vendor: Mesa
+OpenGL renderer: llvmpipe (LLVM 19.1.7, 256 bits)
+OpenGL version: 4.5 (Core Profile) Mesa 25.0.7-2+deb13u1
+far_mesh.vsh: PASS
+far_mesh.fsh: PASS
+far_mesh vertex/fragment link: PASS
+EXPECTED OLD-BEHAVIOR FAILURE: observed roof uses actual red RGB: FAIL pixel=(47, 140, 47, 255)
+BASELINE_COUNTEREXAMPLE PASS: unmodified old shader fails red roof preservation; current strict shader probes pass separately.

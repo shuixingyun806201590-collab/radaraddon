@@ -1,0 +1,29 @@
+package com.yourname.radaraddon.dhground.client;
+
+import com.mojang.blaze3d.vertex.BufferBuilder;
+
+/** Worker-produced CPU ownership, handed once to the render-thread uploader. */
+final class DhGroundObjectBufferPart {
+    final BufferBuilder builder;
+    BufferBuilder.RenderedBuffer rendered;
+    final DhGroundPartBounds bounds;
+    final boolean water;
+    final int vertices;
+    final long bytes;
+
+    DhGroundObjectBufferPart(BufferBuilder builder, BufferBuilder.RenderedBuffer rendered, boolean water) {
+        this.builder = builder;
+        this.rendered = rendered;
+        this.water = water;
+        this.vertices = rendered.drawState().vertexCount();
+        this.bytes = rendered.vertexBuffer().remaining();
+        this.bounds = DhGroundPartBounds.read(rendered.vertexBuffer(), 32);
+    }
+
+    void release() {
+        if (rendered == null) return;
+        rendered.release();
+        rendered = null;
+        DhGroundObjectMeshBuild.recycle(builder);
+    }
+}

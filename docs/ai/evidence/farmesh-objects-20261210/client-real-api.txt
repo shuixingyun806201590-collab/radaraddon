@@ -1,0 +1,9 @@
+Official mapped Minecraft 1.20.1 client API compilation: PASS
+Production object client/geometry/VBO lifecycle classes; Forge/channel and unrelated mod boundaries are fixtures.
+client.jar SHA1 0c3ec587af28e5a785c0b4a7b8a30f9a8f78f838
+client mappings SHA1 6c48521eed01fe2e8ecdadbd5ae348415f3c47da
+Compiled with -source 17 -target 17 on OpenJDK 21.0.13.1 (ct.sym unavailable).
+Minecraft BufferBuilder/VertexFormat/LWJGL allocator are actual runtime dependencies in client-real-buffer.log.
+VertexBuffer.upload bytecode: normal path calls RenderedBuffer.release before return; try-region exception handler also releases and rethrows.
+Full Forge build, sealCores, game execution, and target GPU visual checks: NOT RUN.
+compiler_exit_code=0

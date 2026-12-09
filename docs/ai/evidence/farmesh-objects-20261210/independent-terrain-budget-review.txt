@@ -1,0 +1,4 @@
+GROUP PASS ores=0.012 chunks=16 height=384 spansPerChunk=1922 totalSpans=30752 rawFaces=15544/262144 quads=1519 vertices=9114/262140 parts=1 bytes=291648 geometryColdMs=29.992 vertexBuildMs=30.117
+GROUP PASS ores=0.055 chunks=16 height=384 spansPerChunk=3467 totalSpans=55472 rawFaces=17216/262144 quads=3756 vertices=22536/262140 parts=1 bytes=721152 geometryColdMs=7.437 vertexBuildMs=17.129
+[02:29:22] [main/INFO]: [STDOUT]: OBJECT_TERRAIN_BUDGET_PASS: exact capture fixture -> sixteen positioned immutable chunks -> production geometry and vertex writer.
+[02:29:23] [main/INFO]: [STDOUT]: Scope: official MC capture primitives; BufferBuilder boundary captures real writer output. CPU times are one cold fixture execution, not game/GPU performance acceptance.

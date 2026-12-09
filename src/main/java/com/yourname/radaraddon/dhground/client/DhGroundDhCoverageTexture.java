@@ -48,6 +48,7 @@ final class DhGroundDhCoverageTexture {
 
     /** The fog disk shares far_mesh, but is background rather than owned terrain. */
     static boolean bindBackground(ShaderInstance shader) {
+        shader.safeGetUniform("FarObject").set(0f);
         shader.safeGetUniform("FarDhCoverageLevels").set(0);
         shader.safeGetUniform("FarNearOrigin").set(0f, 0f, 0f);
         try {
@@ -81,7 +82,8 @@ final class DhGroundDhCoverageTexture {
         try {
             int dhCount = dhReady ? DhGroundDhCoverage.count() : 0;
             int nearCount = DhGroundNearCoverage.count();
-            int count = dhCount + nearCount;
+            int objectCount = DhGroundObjectClient.prepareCoverage(camera);
+            int count = dhCount + nearCount + objectCount;
             if (count > DhGroundDhCoverageAtlas.MAX_RECTANGLES) throw new IllegalStateException("DH ownership rectangle capacity: " + count);
             if (rectangles.length < count * 3) rectangles = new int[count * 3];
             for (int i = 0; i < dhCount; i++) {
@@ -90,8 +92,9 @@ final class DhGroundDhCoverageTexture {
                 rectangles[i * 3 + 2] = DhGroundDhCoverage.width(i);
             }
             DhGroundNearCoverage.copyRectangles(rectangles, dhCount * 3);
+            DhGroundObjectClient.copyCoverage(rectangles, (dhCount + nearCount) * 3);
             if (maxSize == 0) maxSize = GL11.glGetInteger(GL11.GL_MAX_TEXTURE_SIZE);
-            boolean changed = atlas.update(rectangles, count, maxSize, dhCount);
+            boolean changed = atlas.update(rectangles, count, maxSize, dhCount, nearCount);
             if (!allocated || changed) upload();
             int cx = (int) Math.floor(camera.x / 16.0), cz = (int) Math.floor(camera.z / 16.0);
             shader.setSampler("FarDhCoverage", texture);
@@ -99,8 +102,10 @@ final class DhGroundDhCoverageTexture {
             shader.safeGetUniform("FarDhCoverageCameraFraction").set((float) (camera.x - cx * 16.0), (float) (camera.z - cz * 16.0));
             shader.safeGetUniform("FarDhCoverageLevels").set(atlas.levels());
             shader.safeGetUniform("FarDhOwnershipRadius").set(required ? DhGroundDhRange.blocks() : 0f);
+            DhGroundObjectClient.priorityCoverage(atlas, camera, required ? DhGroundDhRange.blocks() : 0f,
+                    Minecraft.getInstance().options.getEffectiveRenderDistance());
             state = (dhReady ? dhCount + " DH rectangles" : required ? "DH ownership pending; no claimed coverage" : "DH rendering inactive") + "; "
-                    + nearCount + " vanilla rectangles / " + atlas.levels() + " shared atlas levels"
+                    + nearCount + " vanilla rectangles / " + objectCount + " uploaded object chunks / " + atlas.levels() + " shared atlas levels"
                     + (nearReady ? "" : "; local near hold: " + DhGroundNearCoverage.status());
             lastFailure = null;
             return true;
@@ -111,6 +116,7 @@ final class DhGroundDhCoverageTexture {
     }
 
     private static void unavailable(RuntimeException ex) {
+        DhGroundObjectClient.priorityCoverage(null, null, 0f, -1);
         atlas.invalidate();
         state = "DH ownership atlas unavailable; far terrain held: " + ex.getMessage();
         if (!state.equals(lastFailure)) RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH: {}", state, ex);
@@ -154,3 +160,4 @@ final class DhGroundDhCoverageTexture {
     static void reset() { world = null; atlas.invalidate(); state = "reset"; }
     static String status() { return state; }
 }
+

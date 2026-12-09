@@ -1,0 +1,1 @@
+ObjectClientReview PASS 79 lifecycle/subscription/residency/fault-injection assertions; Minecraft/GL boundaries are fixtures

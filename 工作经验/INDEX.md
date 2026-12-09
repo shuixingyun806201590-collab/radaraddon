@@ -3,6 +3,7 @@
 [模板](../docs/ai/templates/lesson.md)·[技术卡](tech/INDEX.md)
 
 ## 定位
+- `FarMesh 建筑树林 绿色突起 屋顶 竖墙 一格树干 桥下空气 缓存淘汰返航 subscription token`→[真实地物远景](lessons/farmesh-observed-objects.md)
 - `大陆默认 TERR2 全局覆盖 群岛主世界 薄壳 INITIAL 高位河水 远景缓存 L0晚覆盖 世界快照`→[大陆生成与远景一致性](lessons/continent-farmesh-consistency.md)
 - `城市 岩浆池 荷叶 流动岩浆 填土预算 断渠重启 整池清单 undo取消`→[城市液体景观](lessons/city-lava-ponds.md)
 - `雷达弹擦过玩家VS 红外命中 无anchor 同目标重捕 snap空停扫 radar-flight 分频hold 连续舵令 control_exit`→[雷达船体近炸与重捕](lessons/radar-player-vs-fuze-reacquire.md)
