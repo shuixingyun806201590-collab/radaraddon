@@ -1,0 +1,46 @@
+STRAIGHT n=12 distinct=12 behind=true far=true tooFar=false tooWide=false nearFirst=true middleFirst=true
+ASKEW holes=0 twice=0 outside=0 most=212 still=0
+ORDER bad=0 away=10 awayNeg=0
+FLY vx=250 vz=-50 speed=255
+BUNCHED worst=0 stopped=0
+TELEPORT after=0 after2=0 later=100
+STILL speed=0
+BUDGET first=60 half=30 idle=120 back=0
+LANEBUDGET lane=208 idle=120 small=60 partLater=120
+QUIET silentAt=20 backAt=40 answered=0 g239=true g240=false g240later=true mixed=true idle=true silences=1 resumed=true
+RATE none=0 one=0 a=5.0 b=0.0 forgot=0
+TILE x=-5 z=7 x2=-536870912 z2=536870911 key=true middle=-632,376,-8 foot=38,-64,28,68 slots=3 last=99
+VOID foot=68 has=false,true empty=false allEmpty=true
+VOID1 empty=false
+TRUTHCACHE g=true,true,false mixed=true,true,true none=false went=511 near=true far=true push=8,0,8 merged=10 restart=true
+TIERKEY bad=0 kids=4 top=true centre=-128,448 far=256,0 sizes=64/8/512/64
+TIERS twice=0 overlap=0 holes=0 multi=0 nearCoarse=0 farFine=0 most=713 cells=45632 n=120/166/203/177 nearFirst=true still=0
+ONETIER missing=0
+MERGE bad=0 fewer=true one=1 round=-8,64,1248
+BOXES sea=1693 plain=9698 mountains=23090
+BOXESFULL sea=713 plain=9349 mountains=21875
+BOXESNONE sea=9533 plain=16633 mountains=26835
+GROUPS decide=02020110111 ops=1210 cell=0,-1,0,1 cells=47
+QUEUE way=true sizes=true nearFront=true before=36 left=0 stale=true took=10,10 most=4096 nearKept=true reach=true
+CORNERS edgeBad=0 ringBad=0 tierBad=0 vertBad=0 midBad=0 fans=true flatFans=0
+TRUTH rule=70,70/2,70/8,57/63/1,49/63/5,70/4,85/0,70/0,147/2 laid=true notLaid=0 edgeAfter=0 changed=true worse=0
+TRUTHDISK first=true early=false back=70/62/1,50/none/4,33/none/0,-40/-41/2 off=true lazy=true other=true tmp=0
+SPLIT templates=33 badArea=0 neg=0 inner=0 edges=100000 differ=0 midShare=true splitShare=42 ringDiffer=0 selfMask=15
+FINE roundTrip=0 flags=0 edge=0 shared=true bytes=211 level=0,0,2,1,0 edgeRule=0 edgeSome=true cache=0 insideShore=true needMissing=0
+RINGS twice=0 over=0 holes=0 multi=0 nearCoarse=0 most=1158 verts=296448 none=0 top=8 reach=98304
+MESHMATH sea=63 land=81 none=true water=true,false light=0.87..0.97 flat=0.93 noise=-0.90..0.88 same=true cont=true
+SEAM same=0.0000 edge=1.00 in=0.00 mid=0.50 corner=0.0000 line=0.0000 mean=0.0000 curve=0.0000
+COVER bare=0 looked=150518 settled=true have=24 wanted=19
+COVERFAST bare=0
+AHEADTRUST r=cut,true,true,true
+FRONT first=ahead plain=behind
+AHEADKEYS slow=0 fast=552 far=0 coarse=0 soonFirst=true
+WATERFACE all62=1024 all63=0 under=true over=true rule=true
+MAJORITY bad=0 mixed=25
+COLOURS code=27,6 mid=65.0,64.0 kinds=6,1,0,3,0,0 torus=true uv=1.0039
+MAJBIOME row14=2 row13=1 uniform=true
+BIOMES4 oneAsks=81 river=0 line=0 lineAsks=202
+MAJ3 frag=0 edge=0 asks=377
+BIOMES wrong=0 asks=361 one=true oneAsks=289 allWrong=0
+SHAPE threw=true
+DISKCACHE miss=true same=true other=true bad=true trimmed=true clean=true gone=true

@@ -1,6 +1,8 @@
 package com.yourname.radaraddon.dhground;
 
 import java.util.concurrent.ConcurrentHashMap;
+import com.yourname.radaraddon.worldgen.zone.TerrainWorldSnapshot;
+import com.yourname.radaraddon.worldgen.zone.TerrainWorldScope;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
@@ -39,6 +41,8 @@ public final class DhGroundMaker {
 	private static final ThreadLocal<boolean[]> TILE_DIFFERS = ThreadLocal.withInitial(() -> new boolean[1]);
 	private final Registry<Biome> biomes;
 	private final int minY, maxY, sea;
+	private final TerrainWorldSnapshot terrain;
+	private final DhGroundContinent continent;
 	/** By place (the edge of a tile is the next tile's inside: a third of all heights are asked twice). */
 	private final ConcurrentHashMap<Long, Short> heights = new ConcurrentHashMap<>();
 
@@ -48,6 +52,7 @@ public final class DhGroundMaker {
 	public static final int HEIGHTS_BASE = 3;
 	/** For HEIGHTS_BASE: the level (the generator's height accessor). */
 	private final ServerLevel level;
+	private final net.minecraft.world.level.LevelHeightAccessor heightAccessor;
 	/** Blocks under and over the sea within which (by the rough guess) HEIGHTS_COAST asks the final density. */
 	public static final int COAST_BELOW = 24, COAST_ABOVE = 24;
 	private final int coastBelow, coastAbove;
@@ -67,14 +72,32 @@ public final class DhGroundMaker {
 	}
 
 	private DhGroundMaker(ServerLevel level, NoiseBasedChunkGenerator generator, int heightsBy, int cacheBits, int coastBelow, int coastAbove) {
+		this(level, generator, level.getChunkSource().randomState(), level.registryAccess().registryOrThrow(Registries.BIOME), level,
+				level.dimension().equals(net.minecraft.world.level.Level.OVERWORLD), TerrainWorldSnapshot.capture(level.getServer(), level.getSeed()),
+				heightsBy, cacheBits, coastBelow, coastAbove);
+	}
+
+	/** Existing offline generator benches can use the identical production sampler without constructing a game server. */
+	DhGroundMaker(NoiseBasedChunkGenerator generator, RandomState random, Registry<Biome> biomes,
+			net.minecraft.world.level.LevelHeightAccessor height, boolean overworld, TerrainWorldSnapshot terrain, int heightsBy) {
+		this(null, generator, random, biomes, height, overworld, terrain, heightsBy, CACHE_BITS, COAST_BELOW, COAST_ABOVE);
+	}
+
+	private DhGroundMaker(ServerLevel level, NoiseBasedChunkGenerator generator, RandomState random, Registry<Biome> biomes,
+			net.minecraft.world.level.LevelHeightAccessor height, boolean overworld, TerrainWorldSnapshot terrain,
+			int heightsBy, int cacheBits, int coastBelow, int coastAbove) {
+		this.terrain = java.util.Objects.requireNonNull(terrain, "terrain inputs not ready");
+		try (TerrainWorldScope scope = TerrainWorldSnapshot.bind(terrain)) {
 		this.heightsBy = heightsBy;
 		this.level = level;
+		this.heightAccessor = height;
 		this.coastBelow = coastBelow;
 		this.coastAbove = coastAbove;
 		this.cacheBits = cacheBits;
 		this.biomeCache = new java.util.concurrent.atomic.AtomicLongArray(1 << cacheBits);
 		this.generator = generator;
-		this.random = level.getChunkSource().randomState();
+		this.random = random;
+		this.continent = new DhGroundContinent(terrain, overworld, random.router().finalDensity());
 		// (its two-dimensional parts once a column, not once a height: DhGroundColumnCache; the same values)
 		// (a copy of the router's function for this class's own asking only: the router, the random state and chunk making
 		// are not touched)
@@ -82,18 +105,27 @@ public final class DhGroundMaker {
 		// shore's snow under the sea: initialDensityWithoutJaggedness is vanilla's rough first guess. finalDensity (the real
 		// one, slower) where meshFinalDensity is on)
 		this.plain = random.router().initialDensityWithoutJaggedness();
-		this.density = DhGroundColumnCache.wrap(plain, level.getMinBuildHeight(), level.getMaxBuildHeight());
+		this.density = DhGroundColumnCache.wrap(plain, height.getMinBuildHeight(), height.getMaxBuildHeight());
 		// (Fable 11-24: the final density has caves and aquifers, not one way along y: never halved; looked down from over the
 		// rough guess, see ground)
-		this.finalPlain = heightsBy == HEIGHTS_COAST || heightsBy == HEIGHTS_FINAL ? random.router().finalDensity() : null;
-		this.finalCached = finalPlain == null ? null : DhGroundColumnCache.wrap(finalPlain, level.getMinBuildHeight(), level.getMaxBuildHeight());
-		this.biomes = level.registryAccess().registryOrThrow(Registries.BIOME);
+		this.finalPlain = heightsBy == HEIGHTS_COAST || heightsBy == HEIGHTS_FINAL || continent.active() ? continent.surfaceDensity() : null;
+		this.finalCached = finalPlain == null ? null : DhGroundColumnCache.wrap(finalPlain, height.getMinBuildHeight(), height.getMaxBuildHeight());
+		this.biomes = biomes;
 		net.minecraft.world.level.biome.Climate.Sampler s = random.sampler();
-		DensityFunction[] c = DhGroundColumnCache.wrapShared(new DensityFunction[] {s.temperature(), s.humidity(), s.continentalness(), s.erosion(), s.depth(), s.weirdness()}, level.getMinBuildHeight(), level.getMaxBuildHeight());
+		DensityFunction[] c = DhGroundColumnCache.wrapShared(new DensityFunction[] {s.temperature(), s.humidity(), s.continentalness(), s.erosion(), s.depth(), s.weirdness()}, height.getMinBuildHeight(), height.getMaxBuildHeight());
 		this.climate = DhGroundConfig.meshSharedClimate() ? new net.minecraft.world.level.biome.Climate.Sampler(c[0], c[1], c[2], c[3], c[4], c[5], s.spawnTarget()) : s;
-		this.minY = level.getMinBuildHeight();
-		this.maxY = level.getMaxBuildHeight();
+		this.minY = height.getMinBuildHeight();
+		this.maxY = height.getMaxBuildHeight();
 		this.sea = generator.getSeaLevel();
+		}
+	}
+
+	/** An old world's task is allowed to finish computing, but may not publish or populate another world's cache. */
+	public boolean current() { return terrain.isCurrent(); }
+	public boolean current(ServerLevel other) { return level == other && current(); }
+	public long terrainFingerprint() throws java.io.IOException { return continent.fingerprint(); }
+	private void checkCurrent() {
+		if (!current()) throw new java.util.concurrent.CancellationException("far terrain world changed");
 	}
 
 	/**
@@ -116,18 +148,19 @@ public final class DhGroundMaker {
 
 	/** Null for a world whose ground cannot be had this way: not made from noise, or with a roof (the first solid from the top is no ground there). */
 	public static DhGroundMaker of(ServerLevel level) {
-		if (level.dimensionType().hasCeiling()) return null;
+		if (level.dimensionType().hasCeiling() || TerrainWorldSnapshot.capture(level.getServer(), level.getSeed()) == null) return null;
 		return level.getChunkSource().getGenerator() instanceof NoiseBasedChunkGenerator g ? new DhGroundMaker(level, g) : null;
 	}
 
 	/** The same with the heights had a given way (HEIGHTS_*; the bench compares them). */
 	public static DhGroundMaker of(ServerLevel level, int heightsBy) {
-		if (level.dimensionType().hasCeiling()) return null;
+		if (level.dimensionType().hasCeiling() || TerrainWorldSnapshot.capture(level.getServer(), level.getSeed()) == null) return null;
 		return level.getChunkSource().getGenerator() instanceof NoiseBasedChunkGenerator g ? new DhGroundMaker(level, g, heightsBy) : null;
 	}
 
 	/** The bench: heights had a given way, a biome cache of 2^cacheBits, the coast band from `below` under the sea to `above` over it. */
 	static DhGroundMaker of(ServerLevel level, int heightsBy, int cacheBits, int below, int above) {
+		if (TerrainWorldSnapshot.capture(level.getServer(), level.getSeed()) == null) return null;
 		return level.getChunkSource().getGenerator() instanceof NoiseBasedChunkGenerator g ? new DhGroundMaker(level, g, heightsBy, cacheBits, below, above) : null;
 	}
 
@@ -140,7 +173,7 @@ public final class DhGroundMaker {
 	 */
 	private int finer(DensityFunction rough, DensityFunction fine, int x, int z, int guess) {
 		if (fine == null || guess == DhGroundTile.NONE) return guess;
-		if (heightsBy == HEIGHTS_FINAL || guess >= sea - coastBelow && guess <= sea + coastAbove) return scan(fine, x, z, guess);
+		if (heightsBy == HEIGHTS_FINAL || continent.refine(x, z) || heightsBy == HEIGHTS_COAST && guess >= sea - coastBelow && guess <= sea + coastAbove) return scan(fine, x, z, guess);
 		return guess;
 	}
 
@@ -155,13 +188,17 @@ public final class DhGroundMaker {
 
 	/** `colours`: with colour codes (FAR-MESH; about twice the rest's work: a biome for each of 32 x 32 samples). */
 	public DhGroundTile make(int tier, int tx, int tz, boolean colours) {
+		checkCurrent();
+		try (TerrainWorldScope scope = TerrainWorldSnapshot.bind(terrain)) {
 		TILE_DIFFERS.get()[0] = false;
 		DhGroundTile made = makeTile(tier, tx, tz, colours);
 		if (DhGroundConfig.verifyColumnCache()) {
 			TILES_CHECKED.incrementAndGet();
 			if (TILE_DIFFERS.get()[0]) TILES_DIFFERENT.incrementAndGet();
 		}
+		checkCurrent();
 		return made;
+		}
 	}
 
 	private DhGroundTile makeTile(int tier, int tx, int tz, boolean colours) {
@@ -194,15 +231,15 @@ public final class DhGroundMaker {
 		// decided and the samples taken by the same column heights as the corners, so a cell is split the same in every tile)
 		DhGroundFine fine = tier == 0 && DhGroundConfig.meshAdaptive() && DhGroundServer.adaptiveLevel() >= 2 ? DhGroundFine.make(this::ground, plain, ADAPTIVE_EDGE_OFF, true, true, splits) : null;
 		if (splits.size() > SPLITS_KEPT) splits.clear();
-		STAGE[0].addAndGet(cpu() - c0);
-		STAGED.incrementAndGet();
-		DhGroundTile coloured = colours(plain);
 		if (fine != null) {
 			ADAPTIVE_TILES.incrementAndGet();
 			ADAPTIVE_CELLS.addAndGet(fine.splitCells());
-			coloured = coloured.withFine(fine);
+			plain = plain.withFine(fine);
 		}
-		return coloured;
+		plain = continent.water(plain);
+		STAGE[0].addAndGet(cpu() - c0);
+		STAGED.incrementAndGet();
+		return colours(plain);
 	}
 
 	/**
@@ -306,7 +343,8 @@ public final class DhGroundMaker {
 		int n = DhGroundTile.N, mid = DhGroundColours.SUB / 2;
 		for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) if (cells[i * n + j] != -1) cells[i * n + j] = (short) ids[(i * DhGroundColours.SUB + mid) * side + j * DhGroundColours.SUB + mid];
 		STAGE[4].addAndGet(cpu() - c3);
-		return new DhGroundTile(t.tier, t.tx, t.tz, t.sea, t.floor, t.heights, cells, java.util.Arrays.copyOf(palette, used), codes, null, t.corners);
+		return new DhGroundTile(t.tier, t.tx, t.tz, t.sea, t.floor, t.heights, cells, java.util.Arrays.copyOf(palette, used), codes, null, t.corners,
+				t.cornerFrom, t.heightFrom, t.cornerWater, t.fine, t.heightWater);
 	}
 
 	/** About 15% of a mountain's snow bare rock, in patches of some 24 blocks, by the world's place (smooth value noise). */
@@ -437,6 +475,10 @@ public final class DhGroundMaker {
 			// (11-25, v7 bench: on steep cells the drawn surface is up to 10-20 blocks under the real one: still 120 cave samples at
 			// tier 0 on ridges; a biome asked over the ground is the surface's, under it a cave's: the highest of the cell's samples)
 			int top = Math.max((int) Math.max(DhGroundColours.height(t, fx, fz), cellTop(t, fx, fz)), sea);
+			if (DhGroundWater.local(t)) {
+				double water = DhGroundWater.surface(t, fx, fz);
+				if (!Double.isNaN(water)) top = Math.max(top, (int) Math.floor(water));
+			}
 			count.incrementAndGet();
 			id = cachedBiome(x >> 2, top >> 2, z >> 2);
 			quarts.put(q, id);
@@ -448,10 +490,10 @@ public final class DhGroundMaker {
 		long key = (long) x << 32 | (z & 0xFFFFFFFFL);
 		Short was = heights.get(key);
 		if (was != null) return was;
-		int lo = heightsBy == HEIGHTS_BASE ? base(x, z) : finer(density, finalCached, x, z, search(density, x, z));
+		int lo = surface(density, finalCached, x, z);
 		if (DhGroundConfig.verifyColumnCache()) {
 			COLUMNS_CHECKED.incrementAndGet();
-			int direct = finer(plain, finalPlain, x, z, search(plain, x, z));
+			int direct = surface(plain, finalPlain, x, z);
 			if (direct != lo) {
 				COLUMNS_DIFFERENT.incrementAndGet();
 				TILE_DIFFERS.get()[0] = true;
@@ -460,6 +502,13 @@ public final class DhGroundMaker {
 		if (heights.size() > HEIGHTS_KEPT) heights.clear();
 		heights.put(key, (short) lo);
 		return (short) lo;
+	}
+
+	private int surface(DensityFunction rough, DensityFunction fine, int x, int z) {
+		int channel = continent.channelBed(x, z);
+		if (channel != DhGroundTile.NONE) return Math.max(minY, Math.min(maxY - 1, channel));
+		int top = heightsBy == HEIGHTS_BASE ? base(x, z) : finer(rough, fine, x, z, search(rough, x, z));
+		return continent.bankTop(x, z, top);
 	}
 
 	/**
@@ -485,8 +534,9 @@ public final class DhGroundMaker {
 		// density asked a block at a time: vanilla asks it at cell corners (y a multiple of 8 over the floor) and interpolates
 		// between, the column's blocks by that line. Now the same up and down the column: 8 at a time, then where the line
 		// between the last solid and the first open corner crosses 0)
-		int hiCap = Math.min(maxY - 1, from + 64), floor = Math.max(minY + BOTTOM, from - 72);
-		int y = minY + Math.floorDiv(Math.min(hiCap, from + SCAN_FROM) - minY, CELL_Y) * CELL_Y;
+		int start = continent.ceiling(x, z, from + SCAN_FROM);
+		int hiCap = Math.min(maxY - 1, Math.max(from + 64, start)), floor = Math.max(minY + BOTTOM, from - 72);
+		int y = minY + Math.floorDiv(Math.min(hiCap, start) - minY, CELL_Y) * CELL_Y;
 		double d = density(f, x, y, z);
 		if (d > 0) {
 			while (y + CELL_Y <= hiCap) {
@@ -525,7 +575,9 @@ public final class DhGroundMaker {
 
 	/** The bench (FM2-1b (b)): column (x, z) worked out afresh (no cache), as ground() does. */
 	int groundFresh(int x, int z) {
-		return heightsBy == HEIGHTS_BASE ? base(x, z) : finer(density, finalCached, x, z, search(density, x, z));
+		try (TerrainWorldScope scope = TerrainWorldSnapshot.bind(terrain)) {
+			return surface(density, finalCached, x, z);
+		}
 	}
 
 	/** Seeded scan: further than this from its seed, the full search is asked instead (blocks). */
@@ -533,6 +585,8 @@ public final class DhGroundMaker {
 
 	/** The bench (FM2-1b (b)): column (x, z) by the final density's scan from `seed` (no rough search), uncached. */
 	int groundSeeded(int x, int z, int seed) {
+		if (continent.refine(x, z)) return groundFresh(x, z);
+		try (TerrainWorldScope scope = TerrainWorldSnapshot.bind(terrain)) {
 		if (finalCached == null || seed == DhGroundTile.NONE) return groundFresh(x, z);
 		// (the rough density still solid where the scan would start: the ground is higher than the seed (a ravine's floor at both
 		// ends of an edge, the land between): the full search's answer; bench seeded3 11-25)
@@ -540,16 +594,19 @@ public final class DhGroundMaker {
 		int r = scan(finalCached, x, z, seed);
 		// (far from its seed: a different surface (a river's bed by its bank, a ledge): the full search's answer)
 		return Math.abs(r - seed) > SEED_GUARD ? groundFresh(x, z) : r;
+		}
 	}
 
 	/** The bench (corner sampling prototype): column (x, z)'s top solid block as this maker has heights, cached as tiles are. */
 	int heightAt(int x, int z) {
-		return ground(x, z);
+		try (TerrainWorldScope scope = TerrainWorldSnapshot.bind(terrain)) {
+			return ground(x, z);
+		}
 	}
 
 	/** The generator's own top solid block (fluids not counted), or NONE where the world's bottom is open. */
 	private int base(int x, int z) {
-		int y = generator.getBaseHeight(x, z, net.minecraft.world.level.levelgen.Heightmap.Types.OCEAN_FLOOR_WG, level, random) - 1;
+		int y = generator.getBaseHeight(x, z, net.minecraft.world.level.levelgen.Heightmap.Types.OCEAN_FLOOR_WG, heightAccessor, random) - 1;
 		return y <= minY + BOTTOM ? DhGroundTile.NONE : y;
 	}
 
@@ -571,3 +628,4 @@ public final class DhGroundMaker {
 		return lo;
 	}
 }
+

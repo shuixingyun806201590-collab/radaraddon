@@ -35,6 +35,8 @@ public final class DhGroundAsker {
 	}
 	/** The world (its name, hashed) the tiles in `ready` are of; another world, and they are dropped. */
 	public volatile int world;
+	/** Identity of this session's terrain, not just its dimension hash (same dimension/seed can belong to a new server). */
+	public volatile Object terrainWorld;
 	/** FAR-MESH: whether its client last asked with colour codes (the mesh) or without (the boxes); tiles kept for later go as that. */
 	public volatile boolean colours;
 	/** DhGroundAhead: where the player (or its ship) was at the last look, when (ns), and its way (blocks a second). Server thread. */
@@ -56,3 +58,4 @@ public final class DhGroundAsker {
 	public final java.util.LinkedHashSet<Long> columnsToSend = new java.util.LinkedHashSet<>();
 	public int heightCursor;
 }
+

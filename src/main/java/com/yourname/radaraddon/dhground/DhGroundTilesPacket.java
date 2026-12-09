@@ -72,6 +72,11 @@ public final class DhGroundTilesPacket {
 					}
 				}
 			}
+			try {
+				DhGroundWater.write(new io.netty.buffer.ByteBufOutputStream(b), t);
+			} catch (java.io.IOException e) {
+				throw new java.io.UncheckedIOException(e);
+			}
 		}
 	}
 
@@ -125,6 +130,11 @@ public final class DhGroundTilesPacket {
 					throw new IllegalArgumentException("rough ground fine samples", e);
 				}
 			}
+			try {
+				tiles[i] = DhGroundWater.read(new io.netty.buffer.ByteBufInputStream(b), tiles[i]);
+			} catch (java.io.IOException e) {
+				throw new IllegalArgumentException("rough ground water samples", e);
+			}
 		}
 		return new DhGroundTilesPacket(world, tiles);
 	}
@@ -147,3 +157,4 @@ public final class DhGroundTilesPacket {
 		ctx.get().setPacketHandled(true);
 	}
 }
+

@@ -1,6 +1,10 @@
 package com.yourname.radaraddon.ai.ship;
 
 import com.yourname.radaraddon.munition.terrain.AmmoVanillaHeightCapture;
+import com.yourname.radaraddon.munition.terrain.AmmoHeightCapture;
+import com.yourname.radaraddon.munition.terrain.AmmoVanillaHeightColumn;
+import com.yourname.radaraddon.worldgen.zone.TerrainWorldScope;
+import com.yourname.radaraddon.worldgen.zone.TerrainWorldSnapshot;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.LevelHeightAccessor;
@@ -18,7 +22,7 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 /**
  * One background thread that answers ShipDepth's generator probes ahead of need (PERF2-T). Only for worlds whose generator passes the
  * reviewed-vanilla gate of the RD-1 sampler (AmmoVanillaHeightCapture.tryCapture: plain NoiseBasedChunkGenerator, vanilla settings id,
- * every density function a vanilla levelgen class); the worker builds its own NoiseBasedChunkGenerator and RandomState from the captured
+ * every density function a reviewed vanilla/active campaign-terrain class); the worker builds its own NoiseBasedChunkGenerator and RandomState from the captured
  * settings and seed and never touches the live world, its generator or a chunk. Answers go back through a queue the server thread
  * drains; ShipDepthBook checks the first ones against the live generator and drops the worker on any difference. Off with
  * {@code -Dradaraddon.shipDepthWorker=false}. Top-level class.
@@ -47,12 +51,15 @@ public final class ShipDepthWorker implements Runnable {
 		if (id != null) return id;
 		int got = 0;
 		try {
-			if (ENABLED && AmmoVanillaHeightCapture.tryCapture(l) != null
+			AmmoHeightCapture reviewed = ENABLED ? AmmoVanillaHeightCapture.tryCapture(l) : null;
+			if (reviewed != null
 					&& l.getChunkSource().getGenerator() instanceof NoiseBasedChunkGenerator noise) {
+				TerrainWorldSnapshot terrain = reviewed.column() instanceof AmmoVanillaHeightColumn column ? column.terrainSnapshot() : null;
+				if (terrain != null && !terrain.isCurrent(l.getServer(), l.getSeed())) return 0;
 				got = nextId++;
 				CAPTURES.put(got, new ShipDepthCapture(got, noise.getBiomeSource(), noise.generatorSettings(),
 						l.registryAccess().lookupOrThrow(Registries.NOISE), l.getSeed(),
-						LevelHeightAccessor.create(l.getMinBuildHeight(), l.getHeight())));
+						LevelHeightAccessor.create(l.getMinBuildHeight(), l.getHeight()), terrain));
 			}
 		} catch (Throwable t) {
 			got = 0;
@@ -114,8 +121,8 @@ public final class ShipDepthWorker implements Runnable {
 				return;
 			}
 			ShipDepthCapture c = CAPTURES.get(job.capture);
-			if (c != null) {
-				try {
+			if (c != null && (c.terrain == null || c.terrain.isCurrent())) {
+				try (TerrainWorldScope ignored = c.terrain == null ? null : TerrainWorldSnapshot.bind(c.terrain)) {
 					if (samplerId != c.id) {
 						generator = new NoiseBasedChunkGenerator(c.biomes, c.settings);
 						random = RandomState.create(c.settings.value(), c.noises, c.seed);
@@ -123,6 +130,7 @@ public final class ShipDepthWorker implements Runnable {
 					}
 					job.height = generator.getBaseHeight(job.x, job.z,
 							job.kind == ShipDepthJob.AIR ? Heightmap.Types.WORLD_SURFACE_WG : Heightmap.Types.OCEAN_FLOOR_WG, c.height, random);
+					if (CAPTURES.get(job.capture) != c || c.terrain != null && !c.terrain.isCurrent()) job.height = Double.NaN;
 				} catch (Throwable ignored) {
 					samplerId = 0;
 					job.height = Double.NaN;
@@ -132,3 +140,4 @@ public final class ShipDepthWorker implements Runnable {
 		}
 	}
 }
+

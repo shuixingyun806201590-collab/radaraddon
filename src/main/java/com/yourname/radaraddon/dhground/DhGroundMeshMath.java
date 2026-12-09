@@ -27,7 +27,7 @@ public final class DhGroundMeshMath {
 
 	/** Under the sea? */
 	public static boolean water(DhGroundTile t, int i, int j) {
-		return t.has(i, j) && DhGroundColours.water(t.height(i, j), t.sea);
+		return t.has(i, j) && DhGroundWater.face(DhGroundWater.middleTop(t, i, j)) > t.height(i, j) + 1;
 	}
 
 	/** Light of vertex (i, j), 0.55 to 1: the slope, from the vertices on either side, against a sun high in the south-east. */
@@ -251,3 +251,4 @@ public final class DhGroundMeshMath {
 		return ((h >>> 11) * 0x1.0p-53) * 2 - 1;
 	}
 }
+

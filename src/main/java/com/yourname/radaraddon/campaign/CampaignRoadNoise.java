@@ -2,6 +2,10 @@ package com.yourname.radaraddon.campaign;
 
 import com.yourname.radaraddon.campaign.road.RoadArea;
 import com.yourname.radaraddon.campaign.road.RoadTerrain;
+import com.yourname.radaraddon.munition.terrain.AmmoVanillaHeightColumn;
+import com.yourname.radaraddon.worldgen.continent.ContinentSurface;
+import com.yourname.radaraddon.worldgen.zone.TerrainWorldScope;
+import com.yourname.radaraddon.worldgen.zone.TerrainWorldSnapshot;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderGetter;
 import net.minecraft.core.registries.Registries;
@@ -19,7 +23,8 @@ import net.minecraft.world.level.levelgen.synth.NormalNoise;
 /**
  * Planner terrain on a detached copy of the vanilla noise generator (same recipe as AmmoVanillaHeightColumn: immutable settings
  * captured on the server thread, generator + RandomState built on the worker that samples). Never touches the live level or a
- * chunk. Only reviewed vanilla noise dimensions qualify (AmmoVanillaHeightCapture.tryCapture); otherwise the road job runs on
+ * chunk. Reviewed vanilla noise and the matching campaign terrain snapshot qualify (AmmoVanillaHeightCapture.tryCapture);
+ * otherwise the road job runs on
  * the server thread in time slices on CampaignRoadLevelTerrain. One probe = one {@code getBaseColumn} scanned for both heights
  * (RD-2: 2.5 ms on vanilla 1.20.1; the RD-1 floor + surface pair was two getBaseHeight columns, 4.5 ms; same results on 1500
  * sampled columns). Top-level class.
@@ -32,19 +37,21 @@ final class CampaignRoadNoise implements RoadTerrain {
     private final LevelHeightAccessor height;
     private final RoadArea area;
     private final Thread owner;
+    private final TerrainWorldSnapshot terrain;
     private NoiseBasedChunkGenerator generator;
     private RandomState random;
 
-    private CampaignRoadNoise(BiomeSource biomes, Holder<NoiseGeneratorSettings> settings, HolderGetter<NormalNoise.NoiseParameters> noises, long seed, LevelHeightAccessor height, RoadArea area, Thread owner) {
-        this.biomes = biomes; this.settings = settings; this.noises = noises; this.seed = seed; this.height = height; this.area = area; this.owner = owner;
+    private CampaignRoadNoise(BiomeSource biomes, Holder<NoiseGeneratorSettings> settings, HolderGetter<NormalNoise.NoiseParameters> noises, long seed, LevelHeightAccessor height, RoadArea area, Thread owner, TerrainWorldSnapshot terrain) {
+        this.biomes = biomes; this.settings = settings; this.noises = noises; this.seed = seed; this.height = height; this.area = area; this.owner = owner; this.terrain = terrain;
     }
 
-    /** Server thread. null when this level's generator is not reviewed vanilla noise. {@code owner} is the worker allowed to sample. */
+    /** Server thread. null for an unreviewed generator. {@code owner} is the worker allowed to sample. */
     static CampaignRoadNoise capture(ServerLevel l, RoadArea area, Thread owner) {
-        if (com.yourname.radaraddon.munition.terrain.AmmoVanillaHeightCapture.tryCapture(l) == null) return null;
+        var captured = com.yourname.radaraddon.munition.terrain.AmmoVanillaHeightCapture.tryCapture(l);
+        if (captured == null || !(captured.column() instanceof AmmoVanillaHeightColumn column)) return null;
         if (!(l.getChunkSource().getGenerator() instanceof NoiseBasedChunkGenerator noise)) return null;
         return new CampaignRoadNoise(noise.getBiomeSource(), noise.generatorSettings(), l.registryAccess().lookupOrThrow(Registries.NOISE), l.getSeed(),
-                LevelHeightAccessor.create(l.getMinBuildHeight(), l.getHeight()), area, owner);
+                LevelHeightAccessor.create(l.getMinBuildHeight(), l.getHeight()), area, owner, column.terrainSnapshot());
     }
 
     private void ensure() {
@@ -53,22 +60,41 @@ final class CampaignRoadNoise implements RoadTerrain {
     }
 
     private int sample(int x, int z, Heightmap.Types type) {
-        ensure();
-        return generator.getBaseHeight(x, z, type, height, random);
+        requireCurrent();
+        try (TerrainWorldScope scope = terrain == null ? null : TerrainWorldSnapshot.bind(terrain)) {
+            ensure();
+            int result = generator.getBaseHeight(x, z, type, height, random);
+            if (type == Heightmap.Types.WORLD_SURFACE_WG) result = riverSurface(x, z, result);
+            requireCurrent();
+            return result;
+        }
+    }
+
+    private void requireCurrent() {
+        if (terrain != null && !terrain.isCurrent()) throw new IllegalStateException("road terrain world has closed or changed");
+    }
+
+    private int riverSurface(int x, int z, int value) {
+        return ContinentSurface.height(terrain == null ? null : terrain.guide(), x, z, value);
     }
 
     /** {floor, surface} from one noise column: the first block from the top matching each heightmap's predicate, +1 (getBaseHeight's rule). */
     @Override public int[] column(int x, int z) {
-        ensure();
-        NoiseColumn c = generator.getBaseColumn(x, z, height, random);
-        int min = height.getMinBuildHeight(), floor = min, surface = min;
-        boolean haveSurface = false;
-        for (int y = height.getMaxBuildHeight() - 1; y >= min; y--) {
-            BlockState s = c.getBlock(y);
-            if (!haveSurface && Heightmap.Types.WORLD_SURFACE_WG.isOpaque().test(s)) { surface = y + 1; haveSurface = true; }
-            if (Heightmap.Types.OCEAN_FLOOR_WG.isOpaque().test(s)) { floor = y + 1; break; }
+        requireCurrent();
+        try (TerrainWorldScope scope = terrain == null ? null : TerrainWorldSnapshot.bind(terrain)) {
+            ensure();
+            NoiseColumn c = generator.getBaseColumn(x, z, height, random);
+            int min = height.getMinBuildHeight(), floor = min, surface = min;
+            boolean haveSurface = false;
+            for (int y = height.getMaxBuildHeight() - 1; y >= min; y--) {
+                BlockState s = c.getBlock(y);
+                if (!haveSurface && Heightmap.Types.WORLD_SURFACE_WG.isOpaque().test(s)) { surface = y + 1; haveSurface = true; }
+                if (Heightmap.Types.OCEAN_FLOOR_WG.isOpaque().test(s)) { floor = y + 1; break; }
+            }
+            surface = riverSurface(x, z, surface);
+            requireCurrent();
+            return new int[]{floor, surface};
         }
-        return new int[]{floor, surface};
     }
 
     @Override public int floor(int x, int z) { return sample(x, z, Heightmap.Types.OCEAN_FLOOR_WG); }

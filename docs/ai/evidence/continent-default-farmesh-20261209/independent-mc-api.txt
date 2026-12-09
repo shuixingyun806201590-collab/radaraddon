@@ -1,0 +1,203 @@
+Official Mojang server 1.20.1, official mappings, real bytecode; not a Forge injection test.
+COMMAND: java -m jdk.jdeps/com.sun.tools.javap.Main -classpath /workspace/scratch/9486b68cb995/continent-real-runtime/server-mojmap-1.20.1.jar -p -c net.minecraft.server.WorldLoader$PackConfig net.minecraft.world.level.DataPackConfig
+
+Compiled from "SourceFile"
+public final class net.minecraft.server.WorldLoader$PackConfig extends java.lang.Record {
+  private final net.minecraft.server.packs.repository.PackRepository packRepository;
+
+  private final net.minecraft.world.level.WorldDataConfiguration initialDataConfig;
+
+  private final boolean safeMode;
+
+  private final boolean initMode;
+
+  public net.minecraft.server.WorldLoader$PackConfig(net.minecraft.server.packs.repository.PackRepository, net.minecraft.world.level.WorldDataConfiguration, boolean, boolean);
+    Code:
+       0: aload_0
+       1: invokespecial #29                 // Method java/lang/Record."<init>":()V
+       4: aload_0
+       5: aload_1
+       6: putfield      #31                 // Field packRepository:Lnet/minecraft/server/packs/repository/PackRepository;
+       9: aload_0
+      10: aload_2
+      11: putfield      #33                 // Field initialDataConfig:Lnet/minecraft/world/level/WorldDataConfiguration;
+      14: aload_0
+      15: iload_3
+      16: putfield      #35                 // Field safeMode:Z
+      19: aload_0
+      20: iload         4
+      22: putfield      #37                 // Field initMode:Z
+      25: return
+
+  public com.mojang.datafixers.util.Pair<net.minecraft.world.level.WorldDataConfiguration, net.minecraft.server.packs.resources.CloseableResourceManager> createResourceManager();
+    Code:
+       0: aload_0
+       1: getfield      #37                 // Field initMode:Z
+       4: ifeq          16
+       7: getstatic     #48                 // Field net/minecraft/world/flag/FeatureFlags.REGISTRY:Lnet/minecraft/world/flag/FeatureFlagRegistry;
+      10: invokevirtual #54                 // Method net/minecraft/world/flag/FeatureFlagRegistry.allFlags:()Lnet/minecraft/world/flag/FeatureFlagSet;
+      13: goto          23
+      16: aload_0
+      17: getfield      #33                 // Field initialDataConfig:Lnet/minecraft/world/level/WorldDataConfiguration;
+      20: invokevirtual #59                 // Method net/minecraft/world/level/WorldDataConfiguration.enabledFeatures:()Lnet/minecraft/world/flag/FeatureFlagSet;
+      23: astore_1
+      24: aload_0
+      25: getfield      #31                 // Field packRepository:Lnet/minecraft/server/packs/repository/PackRepository;
+      28: aload_0
+      29: getfield      #33                 // Field initialDataConfig:Lnet/minecraft/world/level/WorldDataConfiguration;
+      32: invokevirtual #65                 // Method net/minecraft/world/level/WorldDataConfiguration.dataPacks:()Lnet/minecraft/world/level/DataPackConfig;
+      35: aload_0
+      36: getfield      #35                 // Field safeMode:Z
+      39: aload_1
+      40: invokestatic  #71                 // Method net/minecraft/server/MinecraftServer.configurePackRepository:(Lnet/minecraft/server/packs/repository/PackRepository;Lnet/minecraft/world/level/DataPackConfig;ZLnet/minecraft/world/flag/FeatureFlagSet;)Lnet/minecraft/world/level/WorldDataConfiguration;
+      43: astore_2
+      44: aload_0
+      45: getfield      #37                 // Field initMode:Z
+      48: ifne          63
+      51: aload_2
+      52: aload_0
+      53: getfield      #33                 // Field initialDataConfig:Lnet/minecraft/world/level/WorldDataConfiguration;
+      56: invokevirtual #59                 // Method net/minecraft/world/level/WorldDataConfiguration.enabledFeatures:()Lnet/minecraft/world/flag/FeatureFlagSet;
+      59: invokevirtual #75                 // Method net/minecraft/world/level/WorldDataConfiguration.expandFeatures:(Lnet/minecraft/world/flag/FeatureFlagSet;)Lnet/minecraft/world/level/WorldDataConfiguration;
+      62: astore_2
+      63: aload_0
+      64: getfield      #31                 // Field packRepository:Lnet/minecraft/server/packs/repository/PackRepository;
+      67: invokevirtual #81                 // Method net/minecraft/server/packs/repository/PackRepository.openAllSelected:()Ljava/util/List;
+      70: astore_3
+      71: new           #83                 // class net/minecraft/server/packs/resources/MultiPackResourceManager
+      74: dup
+      75: getstatic     #89                 // Field net/minecraft/server/packs/PackType.SERVER_DATA:Lnet/minecraft/server/packs/PackType;
+      78: aload_3
+      79: invokespecial #92                 // Method net/minecraft/server/packs/resources/MultiPackResourceManager."<init>":(Lnet/minecraft/server/packs/PackType;Ljava/util/List;)V
+      82: astore        4
+      84: aload_2
+      85: aload         4
+      87: invokestatic  #98                 // Method com/mojang/datafixers/util/Pair.of:(Ljava/lang/Object;Ljava/lang/Object;)Lcom/mojang/datafixers/util/Pair;
+      90: areturn
+
+  public final java.lang.String toString();
+    Code:
+       0: aload_0
+       1: invokedynamic #120,  0            // InvokeDynamic #0:toString:(Lnet/minecraft/server/WorldLoader$PackConfig;)Ljava/lang/String;
+       6: areturn
+
+  public final int hashCode();
+    Code:
+       0: aload_0
+       1: invokedynamic #125,  0            // InvokeDynamic #0:hashCode:(Lnet/minecraft/server/WorldLoader$PackConfig;)I
+       6: ireturn
+
+  public final boolean equals(java.lang.Object);
+    Code:
+       0: aload_0
+       1: aload_1
+       2: invokedynamic #130,  0            // InvokeDynamic #0:equals:(Lnet/minecraft/server/WorldLoader$PackConfig;Ljava/lang/Object;)Z
+       7: ireturn
+
+  public net.minecraft.server.packs.repository.PackRepository packRepository();
+    Code:
+       0: aload_0
+       1: getfield      #31                 // Field packRepository:Lnet/minecraft/server/packs/repository/PackRepository;
+       4: areturn
+
+  public net.minecraft.world.level.WorldDataConfiguration initialDataConfig();
+    Code:
+       0: aload_0
+       1: getfield      #33                 // Field initialDataConfig:Lnet/minecraft/world/level/WorldDataConfiguration;
+       4: areturn
+
+  public boolean safeMode();
+    Code:
+       0: aload_0
+       1: getfield      #35                 // Field safeMode:Z
+       4: ireturn
+
+  public boolean initMode();
+    Code:
+       0: aload_0
+       1: getfield      #37                 // Field initMode:Z
+       4: ireturn
+}
+Compiled from "SourceFile"
+public class net.minecraft.world.level.DataPackConfig {
+  public static final net.minecraft.world.level.DataPackConfig DEFAULT;
+
+  public static final com.mojang.serialization.Codec<net.minecraft.world.level.DataPackConfig> CODEC;
+
+  private final java.util.List<java.lang.String> enabled;
+
+  private final java.util.List<java.lang.String> disabled;
+
+  public net.minecraft.world.level.DataPackConfig(java.util.List<java.lang.String>, java.util.List<java.lang.String>);
+    Code:
+       0: aload_0
+       1: invokespecial #37                 // Method java/lang/Object."<init>":()V
+       4: aload_0
+       5: aload_1
+       6: invokestatic  #43                 // Method com/google/common/collect/ImmutableList.copyOf:(Ljava/util/Collection;)Lcom/google/common/collect/ImmutableList;
+       9: putfield      #45                 // Field enabled:Ljava/util/List;
+      12: aload_0
+      13: aload_2
+      14: invokestatic  #43                 // Method com/google/common/collect/ImmutableList.copyOf:(Ljava/util/Collection;)Lcom/google/common/collect/ImmutableList;
+      17: putfield      #47                 // Field disabled:Ljava/util/List;
+      20: return
+
+  public java.util.List<java.lang.String> getEnabled();
+    Code:
+       0: aload_0
+       1: getfield      #45                 // Field enabled:Ljava/util/List;
+       4: areturn
+
+  public java.util.List<java.lang.String> getDisabled();
+    Code:
+       0: aload_0
+       1: getfield      #47                 // Field disabled:Ljava/util/List;
+       4: areturn
+
+  private static com.mojang.datafixers.kinds.App lambda$static$2(com.mojang.serialization.codecs.RecordCodecBuilder$Instance);
+    Code:
+       0: aload_0
+       1: getstatic     #60                 // Field com/mojang/serialization/Codec.STRING:Lcom/mojang/serialization/codecs/PrimitiveCodec;
+       4: invokeinterface #66,  1           // InterfaceMethod com/mojang/serialization/codecs/PrimitiveCodec.listOf:()Lcom/mojang/serialization/Codec;
+       9: ldc           #68                 // String Enabled
+      11: invokeinterface #72,  2           // InterfaceMethod com/mojang/serialization/Codec.fieldOf:(Ljava/lang/String;)Lcom/mojang/serialization/MapCodec;
+      16: invokedynamic #91,  0             // InvokeDynamic #0:apply:()Ljava/util/function/Function;
+      21: invokevirtual #97                 // Method com/mojang/serialization/MapCodec.forGetter:(Ljava/util/function/Function;)Lcom/mojang/serialization/codecs/RecordCodecBuilder;
+      24: getstatic     #60                 // Field com/mojang/serialization/Codec.STRING:Lcom/mojang/serialization/codecs/PrimitiveCodec;
+      27: invokeinterface #66,  1           // InterfaceMethod com/mojang/serialization/codecs/PrimitiveCodec.listOf:()Lcom/mojang/serialization/Codec;
+      32: ldc           #99                 // String Disabled
+      34: invokeinterface #72,  2           // InterfaceMethod com/mojang/serialization/Codec.fieldOf:(Ljava/lang/String;)Lcom/mojang/serialization/MapCodec;
+      39: invokedynamic #104,  0            // InvokeDynamic #1:apply:()Ljava/util/function/Function;
+      44: invokevirtual #97                 // Method com/mojang/serialization/MapCodec.forGetter:(Ljava/util/function/Function;)Lcom/mojang/serialization/codecs/RecordCodecBuilder;
+      47: invokevirtual #108                // Method com/mojang/serialization/codecs/RecordCodecBuilder$Instance.group:(Lcom/mojang/datafixers/kinds/App;Lcom/mojang/datafixers/kinds/App;)Lcom/mojang/datafixers/Products$P2;
+      50: aload_0
+      51: invokedynamic #118,  0            // InvokeDynamic #2:apply:()Ljava/util/function/BiFunction;
+      56: invokevirtual #121                // Method com/mojang/datafixers/Products$P2.apply:(Lcom/mojang/datafixers/kinds/Applicative;Ljava/util/function/BiFunction;)Lcom/mojang/datafixers/kinds/App;
+      59: areturn
+
+  private static java.util.List lambda$static$1(net.minecraft.world.level.DataPackConfig);
+    Code:
+       0: aload_0
+       1: getfield      #47                 // Field disabled:Ljava/util/List;
+       4: areturn
+
+  private static java.util.List lambda$static$0(net.minecraft.world.level.DataPackConfig);
+    Code:
+       0: aload_0
+       1: getfield      #45                 // Field enabled:Ljava/util/List;
+       4: areturn
+
+  static {};
+    Code:
+       0: new           #2                  // class net/minecraft/world/level/DataPackConfig
+       3: dup
+       4: ldc           #125                // String vanilla
+       6: invokestatic  #129                // Method com/google/common/collect/ImmutableList.of:(Ljava/lang/Object;)Lcom/google/common/collect/ImmutableList;
+       9: invokestatic  #132                // Method com/google/common/collect/ImmutableList.of:()Lcom/google/common/collect/ImmutableList;
+      12: invokespecial #112                // Method "<init>":(Ljava/util/List;Ljava/util/List;)V
+      15: putstatic     #134                // Field DEFAULT:Lnet/minecraft/world/level/DataPackConfig;
+      18: invokedynamic #139,  0            // InvokeDynamic #3:apply:()Ljava/util/function/Function;
+      23: invokestatic  #143                // Method com/mojang/serialization/codecs/RecordCodecBuilder.create:(Ljava/util/function/Function;)Lcom/mojang/serialization/Codec;
+      26: putstatic     #145                // Field CODEC:Lcom/mojang/serialization/Codec;
+      29: return
+}

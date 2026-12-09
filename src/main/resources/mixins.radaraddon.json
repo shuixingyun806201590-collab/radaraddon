@@ -181,6 +181,7 @@
         "cbc.MixinPartialBlockDamageUnloaded",
         "MixinLevelGuardEntityTick",
         "MixinMinecraftServerActivityGate",
+        "MixinMinecraftServerTerrainPacks",
         "MixinServerLevelActivityGate",
         "mapsyncer.MixinMapSyncerSpeedLimit",
         "mapsyncer.MixinMapSyncerBatchSize",

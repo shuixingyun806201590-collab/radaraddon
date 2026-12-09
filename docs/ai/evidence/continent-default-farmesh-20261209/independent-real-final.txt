@@ -1,0 +1,12 @@
+COMMAND: python3 tools/ai/continent_farmesh_review/run_real_review.py --runtime /workspace/scratch/9486b68cb995/continent-real-runtime --source-target
+EXPECTED_EXIT: 0
+ACTUAL_EXIT: 0
+
+[0.003s][warning][perf,memops] Cannot use file /tmp/hsperfdata_agent/7 because it is locked by another process (errno = 11)
+Note: /workspace/scratch/9486b68cb995/radaraddon-continent/tools/ai/terr2/ContinentBench.java uses or overrides a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+REAL_MC_API_RESULT checks=9 failed=0; official Minecraft 1.20.1 classes, actual adapter and handler; no Forge injection claim
+CONTINENT_SURFACE_RESULT checks=12 failed=0
+[22:09:42] [main/INFO]: [STDOUT]: REAL_PRODUCTION_RESULT checks=2719 failed=0; river_columns=272 elevated=264 banks=80 mountains_above_255=42 highest=294 detached_columns=48
+[22:09:42] [main/INFO]: [STDOUT]: HIGH_MOUNTAIN_POINT x=-23137 z=13654 ground=293
+REAL_REVIEW_COMPLETE: clean production module compile; real Minecraft generation; no Forge/GPU/full-mod claim

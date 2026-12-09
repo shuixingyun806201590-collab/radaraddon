@@ -4,6 +4,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
+- 大陆默认/FarMesh / GPT：PR27 已合，源码 `478ce4ff`；`integrate-20261014` 已非强制快进接入，保留 `6edb6ec` 雷达/IR 修复。TERR-2 v2 默认、网格/河水/缓存/真值适配完成；独立审查、真 Maker 7639/CPU 3403/原功能43组过，dh_ground 11。本会话未整包/部署；截图本地26a/F4C9D39E未上传，未知补丁不冒认。见[任务§8](docs/ai/tasks/2026-12-09-continent-default-farmesh.md#8-github-合线记录2026-12-09)。
 - 飞行/雷达/碰撞 / Codex：41aebaf4e/A9A63703已reobf+seal，集中含雷达/三维速度/HUD、KH31高度优先补判、起落架向量复用、飞控卡顿恢复宽限。上批KH31陆地原生爆炸过，完全卸载VS船坞仍漏判；F15对照未完整，不能报FPS提升。本批未实机/未部署；海猴仍B13CBAA8。用户要求集中修改再统一测试，当前无MC。[完整任务](docs/ai/tasks/2026-12-07-flight-radar-collision.md)。
 - 低空卡顿 / Codex：独立 integrate/f15-cloud-fixes-20261206；占用 vs2/VsAhead*、VsTerrainAhead，[任务](docs/ai/tasks/2026-12-06-rain-flight-stall.md)。Seat2眼部缺块已部署F159；本轮碰撞体素后台组装候选，真实VS输出/并发专项过，8df75a83c整包封存过并保留eaa915天气修复。12-07用户要求替换鼠标飞控候选，先合入正式29c315 AI/雷达更新再构建；低空实飞待验。
 - AI+低空合线 / Codex：integrate/ai-lowflight-20261206，当前AI acc684569 合低空远端9b6208a13；源码无冲突，部署记录合并保留。游戏运行中不覆盖，候选构建/部署状态见[卡](docs/ai/tasks/2026-12-06-ai-lowflight-integration.md)。
@@ -68,4 +69,5 @@
 
 ## 索引
 - [经验](工作经验/INDEX.md) · [旧交接](docs/ai/ARCHIVE.md)。
+
 

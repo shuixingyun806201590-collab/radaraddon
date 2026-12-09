@@ -29,7 +29,7 @@ import java.util.zip.InflaterInputStream;
  * No game types (tested offline).
  */
 public final class DhGroundDiskCache {
-	public static final int REGION = 32, MAGIC = 0x464D4443, VERSION = 1;
+	public static final int REGION = 32, MAGIC = 0x464D4443, VERSION = 2;
 	/** Regions kept in memory at most. */
 	static final int REGIONS_KEPT = 48;
 	/** A dirty region written this long after its last new tile (ms), or at once when it leaves memory or on close. */
@@ -38,6 +38,8 @@ public final class DhGroundDiskCache {
 	private final Path dir;
 	private final long stamp, maxBytes;
 	private final Consumer<String> say;
+	private final java.util.function.BooleanSupplier current;
+	private final String temporary = "." + java.util.UUID.randomUUID() + ".tmp";
 	private final java.util.concurrent.ScheduledExecutorService writer;
 	private volatile boolean writing = true;
 	/** Region name -> its tiles (local index -> encoded tile), access ordered. */
@@ -50,10 +52,16 @@ public final class DhGroundDiskCache {
 	private long sinceTrim;
 
 	public DhGroundDiskCache(Path dir, long stamp, long maxBytes, Consumer<String> say) {
+		this(dir, stamp, maxBytes, say, () -> true);
+	}
+
+	/** The captured terrain epoch is checked at reads, admission, and immediately before a physical write/rename. */
+	public DhGroundDiskCache(Path dir, long stamp, long maxBytes, Consumer<String> say, java.util.function.BooleanSupplier current) {
 		this.dir = dir;
 		this.stamp = stamp;
 		this.maxBytes = maxBytes;
 		this.say = say;
+		this.current = current;
 		this.writer = java.util.concurrent.Executors.newSingleThreadScheduledExecutor(r -> {
 			Thread t = new Thread(r, "radaraddon-dh-ground-disk");
 			t.setDaemon(true);
@@ -73,6 +81,7 @@ public final class DhGroundDiskCache {
 
 	/** Tile `key` from disk, or null. */
 	public DhGroundTile get(long key, boolean colours) {
+		if (!current.getAsBoolean()) return null;
 		byte[] b;
 		synchronized (this) {
 			b = load(region(key, colours)).get(local(key));
@@ -85,7 +94,7 @@ public final class DhGroundDiskCache {
 			DhGroundTile t = decode(b);
 			if (t.key() != key || (t.colours != null) != colours) throw new IOException("wrong tile");
 			hits.incrementAndGet();
-			return t;
+			return current.getAsBoolean() ? t : null;
 		} catch (IOException | RuntimeException e) {
 			misses.incrementAndGet();
 			return null;
@@ -94,7 +103,7 @@ public final class DhGroundDiskCache {
 
 	/** Keeps tile t (written a while later by the writer). */
 	public void put(DhGroundTile t, boolean colours) {
-		if (!writing || t == null || (t.colours != null) != colours) return;
+		if (!writing || !current.getAsBoolean() || t == null || (t.colours != null) != colours) return;
 		byte[] b;
 		try {
 			b = encode(t);
@@ -103,13 +112,17 @@ public final class DhGroundDiskCache {
 		}
 		String name = region(t.key(), colours);
 		synchronized (this) {
-			load(name).put(local(t.key()), b);
+			if (!writing || !current.getAsBoolean()) return;
+			Map<Integer, byte[]> region = load(name);
+			if (!writing || !current.getAsBoolean()) return;
+			region.put(local(t.key()), b);
 			dirty.put(name, System.currentTimeMillis());
 		}
 	}
 
 	/** Region `name`'s tiles, read from disk the first time (none if no file, a bad one or another stamp). Under the lock. */
 	private Map<Integer, byte[]> load(String name) {
+		if (!current.getAsBoolean()) return new HashMap<>();
 		Map<Integer, byte[]> r = regions.get(name);
 		if (r != null) return r;
 		r = new HashMap<>();
@@ -185,7 +198,7 @@ public final class DhGroundDiskCache {
 	}
 
 	private void write(String name, Map<Integer, byte[]> tiles) {
-		if (!writing) return;
+		if (!writing || !current.getAsBoolean()) return;
 		try {
 			Files.createDirectories(dir);
 			ByteArrayOutputStream bytes = new ByteArrayOutputStream();
@@ -200,8 +213,10 @@ public final class DhGroundDiskCache {
 					out.write(e.getValue());
 				}
 			}
-			Path tmp = dir.resolve(name + ".tmp");
+			if (!writing || !current.getAsBoolean()) return;
+			Path tmp = dir.resolve(name + temporary);
 			Files.write(tmp, bytes.toByteArray());
+			if (!writing || !current.getAsBoolean()) { Files.deleteIfExists(tmp); return; }
 			try {
 				Files.move(tmp, dir.resolve(name), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
 			} catch (java.nio.file.AtomicMoveNotSupportedException e) {
@@ -218,6 +233,7 @@ public final class DhGroundDiskCache {
 
 	/** The files over maxBytes, the least lately used first, deleted (to 90% of it). */
 	void trim() {
+		if (!writing || !current.getAsBoolean()) return;
 		try (var s = Files.list(dir)) {
 			List<Path> files = new ArrayList<>(s.filter(p -> p.getFileName().toString().endsWith(".bin")).toList());
 			long total = 0;
@@ -234,6 +250,7 @@ public final class DhGroundDiskCache {
 				inMemory = new HashSet<>(dirty.keySet());
 			}
 			for (Path p : files) {
+				if (!writing || !current.getAsBoolean()) return;
 				if (total <= maxBytes * 0.9) break;
 				if (inMemory.contains(p.getFileName().toString())) continue;
 				Files.deleteIfExists(p);
@@ -271,6 +288,14 @@ public final class DhGroundDiskCache {
 			say.accept("[DhGround] far ground disk cache: not all written on stopping (" + e.getClass().getSimpleName() + "); the rest is worked out again next time");
 		}
 		writer.shutdown();
+		writing = false;
+	}
+
+	/** Obsolete world's pending predictions are discarded without blocking the server tick on disk work. */
+	public void invalidate() {
+		writing = false;
+		synchronized (this) { dirty.clear(); regions.clear(); }
+		writer.shutdownNow();
 	}
 
 	static byte[] encode(DhGroundTile t) throws IOException {
@@ -295,6 +320,7 @@ public final class DhGroundDiskCache {
 		// (FM2-1b adaptive cells: none, or the fine samples)
 		out.writeBoolean(t.fine != null);
 		if (t.fine != null) DhGroundFine.write(out, t);
+		DhGroundWater.write(out, t);
 		return bytes.toByteArray();
 	}
 
@@ -321,7 +347,10 @@ public final class DhGroundDiskCache {
 			for (int i = 0; i < corners.length; i++) corners[i] = in.readShort();
 		}
 		DhGroundTile t = new DhGroundTile(tier, tx, tz, sea, floor, heights, biomes, palette, colours, null, corners);
-		if (corners != null && in.readBoolean()) t = t.withFine(DhGroundFine.read(in, t));
-		return t;
+		boolean fine = in.readBoolean();
+		if (fine && corners == null) throw new IOException("fine samples without corners");
+		if (fine) t = t.withFine(DhGroundFine.read(in, t));
+		return DhGroundWater.read(in, t);
 	}
 }
+

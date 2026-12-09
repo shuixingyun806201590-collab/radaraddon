@@ -12,12 +12,13 @@ public final class ZoneTerrain {
 	private ZoneTerrain() {}
 
 	public static ZoneDistanceTable table() {
-		return table;
+		TerrainWorldSnapshot bound = TerrainWorldSnapshot.bound();
+		return bound == null ? table : bound.table();
 	}
 
 	/** TERR-0 name kept for {@code zone_blend}. */
 	public static ZoneDistanceTable current() {
-		return table;
+		return table();
 	}
 
 	public static void set(ZoneDistanceTable t) {
@@ -26,7 +27,8 @@ public final class ZoneTerrain {
 
 	/** Surface rule test ({@code in_zone}): inside the zone border (signed distance below 0). */
 	public static boolean inZone(int x, int z) {
-		ZoneDistanceTable t = table;
+		ZoneDistanceTable t = table();
 		return t != null && t.distance(x, z) < 0.0;
 	}
 }
+

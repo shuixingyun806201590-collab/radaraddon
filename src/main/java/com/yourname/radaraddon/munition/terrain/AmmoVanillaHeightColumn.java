@@ -1,5 +1,7 @@
 package com.yourname.radaraddon.munition.terrain;
 
+import com.yourname.radaraddon.worldgen.zone.TerrainWorldScope;
+import com.yourname.radaraddon.worldgen.zone.TerrainWorldSnapshot;
 import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.core.Holder;
@@ -20,12 +22,23 @@ public final class AmmoVanillaHeightColumn implements AmmoHeightColumn {
     private final long seed;
     private final ConcurrentHashMap<Thread, AmmoVanillaHeightSampler> samplers = new ConcurrentHashMap<>();
     private final LevelHeightAccessor height;
+    private final TerrainWorldSnapshot terrain;
 
     public AmmoVanillaHeightColumn(BiomeSource biomes, Holder<NoiseGeneratorSettings> settings,
                                    HolderGetter<NormalNoise.NoiseParameters> noises, long seed, LevelHeightAccessor height) {
+        this(biomes, settings, noises, seed, height, null);
+    }
+
+    public AmmoVanillaHeightColumn(BiomeSource biomes, Holder<NoiseGeneratorSettings> settings,
+                                   HolderGetter<NormalNoise.NoiseParameters> noises, long seed, LevelHeightAccessor height,
+                                   TerrainWorldSnapshot terrain) {
         this.biomes = biomes; this.settings = settings; this.noises = noises; this.seed = seed;
         this.height = height;
+        this.terrain = terrain;
     }
+
+    /** The same immutable terrain inputs approved by the main-thread router gate; null for plain vanilla density. */
+    public TerrainWorldSnapshot terrainSnapshot() { return terrain; }
 
     @Override
     public int sample(int blockX, int blockZ) {
@@ -34,13 +47,16 @@ public final class AmmoVanillaHeightColumn implements AmmoHeightColumn {
         if (Math.abs((long) blockX) > 30_000_000L || Math.abs((long) blockZ) > 30_000_000L) {
             return Integer.MIN_VALUE;
         }
-        try {
+        if (terrain != null && !terrain.isCurrent()) return Integer.MIN_VALUE;
+        try (TerrainWorldScope ignored = terrain == null ? null : TerrainWorldSnapshot.bind(terrain)) {
             AmmoVanillaHeightSampler sampler = samplers.computeIfAbsent(Thread.currentThread(),
                     unused -> new AmmoVanillaHeightSampler(biomes, settings, noises, seed));
             // Match native projectile block collision: water is traversable, the seabed is not.
-            return sampler.generator.getBaseHeight(blockX, blockZ, Heightmap.Types.OCEAN_FLOOR_WG, height, sampler.random);
+            int result = sampler.generator.getBaseHeight(blockX, blockZ, Heightmap.Types.OCEAN_FLOOR_WG, height, sampler.random);
+            return terrain == null || terrain.isCurrent() ? result : Integer.MIN_VALUE;
         } catch (Throwable ignored) {
             return Integer.MIN_VALUE;
         }
     }
 }
+

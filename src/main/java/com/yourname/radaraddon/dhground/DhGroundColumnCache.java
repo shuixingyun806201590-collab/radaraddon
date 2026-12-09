@@ -56,6 +56,19 @@ public final class DhGroundColumnCache implements DensityFunction {
 
 	/** 16 columns spread wide, each at two heights: the same? (a part that is not: left alone, said once) */
 	private static boolean flat(DensityFunction part, int minY, int maxY) {
+		// A finite probe can entirely miss the campaign polygon or a narrow river. These registered roles are known to
+		// depend on y inside it, even when all sixteen outside probes happen to agree. Never turn them into a 2-D cache.
+		boolean[] vertical = {false};
+		part.mapAll(f -> {
+			if (f instanceof com.yourname.radaraddon.worldgen.continent.ContinentField c) {
+				vertical[0] |= switch (c.role()) {
+					case FINAL, TOP_SLIDE, BASE_3D, ENTRANCES -> true;
+					default -> false;
+				};
+			}
+			return f;
+		});
+		if (vertical[0]) return false;
 		for (int k = 0; k < 16; k++) {
 			int x = (k * 7919 % 64 - 32) * 997, z = (k * 104729 % 64 - 32) * 1013;
 			double a = part.compute(new SinglePointContext(x, minY + 8, z)), b = part.compute(new SinglePointContext(x, maxY - 8, z));
@@ -112,3 +125,4 @@ public final class DhGroundColumnCache implements DensityFunction {
 		return wrapped.codec();
 	}
 }
+

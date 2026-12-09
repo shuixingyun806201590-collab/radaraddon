@@ -14,6 +14,7 @@ public final class CampaignDebug {
         ServerPlayer p;try{p=s.getPlayerOrException();}catch(Exception e){s.sendFailure(Component.literal("需要玩家执行"));return 0;}
         ServerLevel l=s.getServer().overworld();CampaignSavedData d=CampaignSavedData.get(l);
         line(s,"§b[战役诊断] 战役 "+(!d.enabled?"§c停用（OP 执行 /campaign enable）":d.paused?"§e暂停":"§a运行")+"§b · 你在"+(p.serverLevel()==l?"主世界":"§c其他维度"));
+        line(s,terrainLine(l));
         if(p.serverLevel()!=l){line(s,"§c战役只在主世界运行，回主世界再查");return 1;}
         long ship=CampaignIntel.playerShip(p);line(s,"载具识别 "+CampaignPlayerShip.how(p));line(s,CampaignIntel.playerPosReport(p));
         line(s,"载具 "+(ship==0?"无（按人算：空中 2500 格/地面 900 格内有视线就会被发现）":"#"+ship)+"§r · 在天上 "+CampaignIntel.airborne(l,p)
@@ -76,5 +77,20 @@ public final class CampaignDebug {
         String quad=q.length>=3?"象限 "+q[0]+"（"+(CampaignSingleZone.qx(q[0])>0?"+x":"-x")+(CampaignSingleZone.qz(q[0])>0?"+z":"-z")+"）· 中心 ("+q[1]+","+q[2]+")":"象限 ?";
         return "布局 单区 · "+quad+" · 面积 "+Math.round(CampaignSingleZone.area(r.x,r.z)/1e6)+" km² · 离原点最近 "+Math.round(CampaignSingleZone.distance(r.x,r.z,0,0))+" 格 · 顶点 "+v;
     }
+    /** Terrain is selected before world generation, independently of /campaign enable. */
+    static String terrainLine(ServerLevel level){
+        var packs=level.getServer().getWorldData().getDataConfiguration().dataPacks();
+        boolean continent=packs.getEnabled().contains(com.yourname.radaraddon.worldgen.zone.TerrainPackPolicy.CONTINENT);
+        boolean legacy=packs.getEnabled().contains(com.yourname.radaraddon.worldgen.zone.TerrainPackPolicy.LEGACY);
+        if(continent&&legacy)return "大陆地形 §c配置冲突：TERR-1 与 TERR-2 同时启用";
+        if(!continent&&!legacy)return "大陆地形 §e未启用"+
+            (packs.getDisabled().contains(com.yourname.radaraddon.worldgen.zone.TerrainPackPolicy.CONTINENT)?"（存档已禁用）":"（按当前世界生成器）");
+        var terrain=com.yourname.radaraddon.worldgen.zone.TerrainWorldSnapshot.capture(level.getServer(),level.getSeed());
+        if(terrain==null)return "大陆地形 §c尚未就绪：未取得当前世界的地形快照";
+        if(terrain.table()==null||continent&&terrain.guide()==null)return "大陆地形 §e不适用于当前生成器（如超平坦）；保留原地形";
+        String mode=continent?"TERR-2 v"+com.yourname.radaraddon.worldgen.continent.ContinentGuide.VERSION:"旧 TERR-1";
+        return "大陆地形 §a已启用（"+mode+"）§r · 新地形与远景预测使用同一方案，已生成区块保留";
+    }
     private static void line(CommandSourceStack s,String t){s.sendSuccess(()->Component.literal(t),false);}
 }
+

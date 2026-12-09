@@ -1,0 +1,8 @@
+[22:05:56] [main/INFO]: [STDOUT]: TILE -19650,12105 localWater=true fine=54
+[22:05:58] [main/INFO]: [STDOUT]: TILE -25598,7123 localWater=true fine=18
+[22:06:00] [main/INFO]: [STDOUT]: TILE -23137,13654 localWater=false fine=64
+[22:06:00] [main/INFO]: [STDOUT]: TILE 0,0 localWater=false fine=23
+[22:06:01] [main/INFO]: [STDOUT]: TILE -40000,-40000 localWater=false fine=18
+[22:06:01] [main/INFO]: [STDOUT]: PACKET tiles=6 bytes=12149 format=11 real_Minecraft_FriendlyByteBuf=true
+[22:06:01] [main/INFO]: [STDOUT]: MAKER PASS checks=7639 channel_columns=83 elevated_water=83 native_max=294 mesh_max=294 existing_LOD_abs_error_p95=1 existing_LOD_abs_error_max=9 cached_plain_checked=9500
+[22:06:01] [main/INFO]: [STDOUT]: LIMITS: genuine Minecraft generator and full production Maker; config/server-budget/Forge tags/dispatch are fixtures; no Forge feature placement or GPU replay; source-target17 does not verify Java17 platform API.

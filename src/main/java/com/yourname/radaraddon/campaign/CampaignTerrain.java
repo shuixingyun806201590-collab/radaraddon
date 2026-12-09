@@ -93,7 +93,8 @@ public final class CampaignTerrain {
         if(p.y<=ceiling+48){u.vel=new Vec3(u.vel.x*.9,Math.max(8,u.vel.y),u.vel.z*.9);u.pos=u.pos.add(0,.4,0);return false;}return true;
     }
     /**
-     * Generator (noise) height, memoised on a 4-block grid: noise heights never change for a world, and the campaign asks for the same
+     * Generator height (including TERR-2's predicted river water for surface queries), memoised on a 4-block grid: heights
+     * never change for a world, and the campaign asks for the same
      * columns over and over (cruise floors, coast/dry/deep-water checks, virtual aircraft). Cleared on level unload.
      */
     static int genHeight(ServerLevel l,int x,int z,Heightmap.Types type){
@@ -103,6 +104,7 @@ public final class CampaignTerrain {
         chargeProbe(l);
         // PERF-2b (spark 11-03, 1.51 %): a surface column the worker built ahead (checked, identical) instead of building it here; same charge, same memo
         int h=type==Heightmap.Types.WORLD_SURFACE_WG?com.yourname.radaraddon.ai.ship.AirHeightAhead.surface(l,x,z):generator(l,x,z,type);
+        if(type==Heightmap.Types.WORLD_SURFACE_WG)h=riverSurface(l,x,z,h);
         memo.put(key,h);return h;
     }
     /**
@@ -130,7 +132,24 @@ public final class CampaignTerrain {
     /** AirHeightAhead (PERF-2b): the live generator surface (WORLD_SURFACE_WG) at (x, z), unmemoised and uncharged (genHeight does both). */
     public static int surfaceGen(ServerLevel l,int x,int z){return generator(l,x,z,Heightmap.Types.WORLD_SURFACE_WG);}
     /** CITY-21: the generator's height at (x, z), unmemoised and uncharged (the capital search on the planner's thread keeps its own memo). */
-    static int genRaw(ServerLevel l,int x,int z,Heightmap.Types type){return generator(l,x,z,type);}
+    static int genRaw(ServerLevel l,int x,int z,Heightmap.Types type){
+        var terrain=com.yourname.radaraddon.worldgen.zone.TerrainWorldSnapshot.capture(l.getServer(),l.getSeed());
+        if(l.dimension()==net.minecraft.world.level.Level.OVERWORLD&&terrain==null)
+            throw new IllegalStateException("campaign terrain world is not ready or has closed");
+        try(var scope=terrain==null?null:com.yourname.radaraddon.worldgen.zone.TerrainWorldSnapshot.bind(terrain)){
+            int height=generator(l,x,z,type);
+            if(type==Heightmap.Types.WORLD_SURFACE_WG)height=riverSurface(l,x,z,height);
+            if(terrain!=null&&!terrain.isCurrent())throw new IllegalStateException("campaign terrain world changed during probe");
+            return height;
+        }
+    }
+
+    /** A feature's water is absent from noise columns; use only this overworld's completed terrain inputs. */
+    private static int riverSurface(ServerLevel l,int x,int z,int height){
+        if(l.dimension()!=net.minecraft.world.level.Level.OVERWORLD)return height;
+        var terrain=com.yourname.radaraddon.worldgen.zone.TerrainWorldSnapshot.capture(l.getServer(),l.getSeed());
+        return com.yourname.radaraddon.worldgen.continent.ContinentSurface.height(terrain==null?null:terrain.guide(),x,z,height);
+    }
     private static int generator(ServerLevel l,int x,int z,Heightmap.Types type){
         if(!l.getServer().isSameThread())return l.getChunkSource().getGenerator().getBaseHeight(x,z,type,l,l.getChunkSource().randomState());
         // CAMP-PERF: timed by caller on the server thread; a line in the log a minute when it took more than a second (CampaignGenClock)
@@ -157,6 +176,7 @@ public final class CampaignTerrain {
             if(!haveSurface&&Heightmap.Types.WORLD_SURFACE_WG.isOpaque().test(st)){surface=y+1;haveSurface=true;}
             if(Heightmap.Types.OCEAN_FLOOR_WG.isOpaque().test(st)){floor=y+1;break;}}
         if(main){long t1=System.nanoTime();String line=CLOCK.add(t1,l.getGameTime(),t1-t0,CampaignGenClock.caller());if(line!=null)com.yourname.radaraddon.RadarAddonMod.LOGGER.info(line);}
+        surface=riverSurface(l,x,z,surface);
         memo.put(kf,floor);memo.put(ks,surface);return new int[]{floor,surface};
     }
     /** CAMP-PERF: server-thread generator time (ns) so far this tick. */
