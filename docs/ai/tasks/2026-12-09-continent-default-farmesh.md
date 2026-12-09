@@ -1,6 +1,6 @@
 # CONTINENT-FM 默认大陆与远景地形一致性
 
-- 状态：源码与针对性模块验证完成，独立审查通过；整包构建、封存与游戏部署未运行。
+- 状态：源码与针对性模块验证完成，独立审查通过；2026-12-09 按用户明确要求完成 GitHub 合线。本会话未运行整包构建、封存与游戏部署。
 - 来源：用户 2026-12-09 明确要求“把这个功能默认开启”“相关功能适配好，比如远景网格”。本次直接授权 GPT 实施，取代 TERR-2 历史卡的默认关闭要求；不改历史卡的验收结论。
 - 执行 / 构建负责人：GPT 当前会话；默认选择与生命周期、FarMesh 两个隔离文件范围并行实现。独立审查：另一个只读审查代理，非实现者。
 - 基线：`fix/airborne-near-contact-display-20261209@f2c5e683aeba49a0005c8bf4c8e6d51cd4535ea8`。
@@ -89,3 +89,13 @@
 独立审查者 `/root/continent_history` 已对最终差异、原基线反例及真实运行结果完成审查并冻结报告，本范围无待修阻塞。实现者分别为 `/root/warzone_command`（默认/生命周期/关联 worker）、`/root/continent_farmesh`（远景数据与几何），主会话负责 Campaign 消费者、客户端颜色队列时序修复与最终集成。
 
 审查修正了磁盘 load 期间 epoch 失效时向不可变空 Map 写入，以及颜色 worker 借来的旧 L0 在新 L0 到达后覆盖新真值的两处时序问题；也验证了细河共享边、水位单独变干时 fine 失效和细分几何抽取前后相等。完整范围与限制见 [独立审查记录](../evidence/continent-default-farmesh-20261209/independent-review.md)。
+
+## 8 GitHub 合线记录（2026-12-09）
+
+用户随后明确要求“那就你来合线吧”。[PR #27](https://github.com/shuixingyun806201590-collab/radaraddon/pull/27) 已从草稿转为正式并合并到 `fix/airborne-near-contact-display-20261209`，源码合线提交为 [478ce4ffcb08c7a79eef71909b6dffe2285dc9df](https://github.com/shuixingyun806201590-collab/radaraddon/commit/478ce4ffcb08c7a79eef71909b6dffe2285dc9df)。父提交为 `6edb6ec` 和 `f810ebc1`；合并 tree `9e65168f347f5913a3dcd5a253c505dc6d36a1cb` 与已验证的大陆提交完全一致，没有附带新的源码变化。
+
+已核实传统整合分支 `integrate-20261014@8b951768834213a13fa40a11fda94b8dd36a223b` 完全是 `6edb6ec` 的祖先（ahead 82 / behind 0），随后使用 expected SHA 与非强制快进将其接入同一源码合线提交。没有合入已分叉的其他短期候选分支，也没有改动 `main`。
+
+合线前再次核对默认/Ammo/ShipDepth/Campaign 与 FarMesh 的既有可见接口、构造器及相关调用点；旧重载保留，无可复现的接口缺失，未添加猜测补丁。远端 FarMesh 的 115 个 Java 文件中，本轮 22 个修改文件与已验证本地文件逐字节一致。仅文档记录随后的更新，不重复已经通过且源码未变的测试。
+
+用户截图报告另一会话已在本地整合、封存并将海猴替换为 `26a4460e1 / F4C9D39E`，补了两处旧接口调用，但 GitHub 推送失败、专用服未替换。远端查询 `26a4460e1` 返回未找到，截图未列这两处文件或合入来源。因此本会话的“未部署”仅表示本会话未执行部署，不能否定另一会话后续本地操作；本次远端合线也不宣称包含该未上传本地提交中的未知修复或复用了它的整包构建结果。
