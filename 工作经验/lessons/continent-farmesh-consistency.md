@@ -1,21 +1,28 @@
-# 大陆默认与远景一致性
+# 大陆默认、原群岛与远景一致性
 
-2026-12-09；[任务与完整证据](../../docs/ai/tasks/2026-12-09-continent-default-farmesh.md)。源码与模块验证完成，完整 Forge/封存/游戏待验。
+2026-12-09；[任务与证据](../../docs/ai/tasks/2026-12-09-continent-default-farmesh.md)。模块验证与生产构建/游戏验收必须分开。
 
 ## 已证根因
 
-- 内置 TERR-2 包原先受 JVM 开关和手动选包双重门禁；`/campaign enable` 只开战役。必须在配置世界数据包、构建注册表前选择，而不是服务器已启动后再补注册。
-- 同一噪声 router 不代表同一远景：大陆 final_density、y 相关 top_slide、feature 后河水都要被正确消费。原粗采样及旧 y 相关性探测会漏掉河床/高山；河水不包含在 WG 原始高度里。
-- 局部水位若只存在部分 tile 字段，磁盘/网络/复制会丢失；只传角点和中心会让四角干、边中点湿的细河变成分离水面。复用原有 fine 边中点即可保持共享边连续，不需要额外 density 样本。
-- 颜色线程借用旧 L0 后，新的 L0 可能先提交；再合并一次已混入旧 L0 的结果会把它误当新同源 incoming。保留原 packet 与借用的 HAVE，提交前比较内容，变化则从原 packet 重排，pixel 仍在 worker 线程计算。
-- 磁盘 `put` 前的 epoch 检查不能覆盖 `load` 期间切世界；返回空不可变 map 后再 put 会抛异常。load 后重新检查，过期结果不入缓存、不落盘、不发包。
+- 选包必须在注册表解析之前决定。`/campaign enable` 只开战役；启动后补注册无法改变已加载的地形图。尊重 saved disabled、旧 TERR-1、safeMode；JVM false 只抑制自动加入。
+- **区外返回 input 不等于保留原世界。** 旧 TERR-2 整份覆盖 `minecraft:overworld` noise settings 与六个全局密度，input 本身已被还原为 vanilla。以 vanilla 作“区外不变”对照漏掉了整合包默认主世界为群岛的事实。必须与实际原 settings/资源比较；没有原包时，明确非 vanilla fixture 也只是替代场景，不能冒认用户原群岛已验。
+- 私有大陆模板需搬迁完整 density 依赖闭包，不能只搬六个根节点；NormalNoise 参数键参与随机种子，不能随 density 一起改名。实际 1.20.1 验证闭包19项、资源27份且无全局 minecraft 覆盖。
+- 两套含洞穴的 final density 直接线性混合，会产生输入两侧都没有的露天薄壳/悬浮岩片。真实 vanilla/AMPLIFIED 反例已记录。只在64～240格局部过渡使用两套独立 native 地表高度构造单调 FINAL；内外端点仍走各自原图。INITIAL 是 aquifer 的邻域辅助采样，应保留廉价混合。它停止索要 native 高度后，完整 FarMesh 冷块仍有609个不同目标列、约2.7秒，不能把辅助预取减少当作整体性能修复。
+- 同一 router 仍须适配 final 河床、y 相关 top_slide 与 feature 后河水。只给河谷填颜色或把水面压到 sea level 不够；高位/细河水位须贯通 tile、网络、磁盘、细分、复制与真值覆盖。
+- 异步任务只保护最后一个 getter 不够：generator/RandomState 构造、marker预填与整段采样都绑定同一 immutable snapshot；过期结果不入缓存/磁盘/发包。颜色线程借用旧 L0 后须在提交时核对新 L0，变化则从原 packet 重排。
 
-## 保持的约束
+## 已实施边界
 
-保存的 TERR-1/禁用/safeMode 选择优先；JVM false 只抑制自动加入，不能移除已选存档包。保留 guide VERSION 2 的现行算法，不能合入未升版本的 shaping 变化。实际旧区块与明确干地优先于预测；只升级预测缓存身份，不清空真实列缓存。快照覆盖生成器/RandomState 构造与完整采样，不只保护最后一个 getter。缓存指纹用稳定内容，不用每次运行变化的实例 id。
+运行时只替换实际主世界 generator 的 settings getter，原 private settings 字段不变；真实 generator CODEC直接读原字段，因此存档不写 runtime graph，共享同一holder的其它维度不受该安装影响。保留原海平面、fluid、bounds、surface rule、biome source等；v2不支持的标量组合明确停用大陆，不能为兼容偷偷改全局值。新recipe只为v2 guide和内区提供原算法，不重新设计已有guide VERSION 2。
 
-## 证据与排除的办法
+所有河水/填洞/道路消费使用匹配server/seed的snapshot和局部范围。区外原生对照应留出插值裕量（此次256格），并检查完整native列/气候，不能只比单点高度。尚未真正运行Forge注入或feature放置时如实写待验。
 
-同组回归在旧基线 4 PASS / 5 FAIL，在新实现 9/9 通过。真 Minecraft Maker/packet 7,639 检查、CPU 网格 3,403、独立真实地形/道路/弹药 2,719、原细分几何差分 30,208 均通过。详见任务卡，不把重复断言计作独立场景。
+预测缓存包含原settings及有效density/noise资源内容、区域和guide，不能只记pack名字或minecraft:overworld键。无法稳定编码时停用预测磁盘；原实际区块真值缓存不因启用大陆而清空。runtime holder为direct，身份查询须回原holder。类CRC需覆盖私有marker/visitor等nest成员，避免只改内部类仍复用旧预测。
 
-仅打开 JVM 标志、只改大陆颜色、把所有水压到 sea level、只升缓存文件版本、只测数组中有水，都不能证明完整适配。原地形算法文件保持不变；最终图形驱动/光影与游戏性能仍需实机。已生成群岛不会自动重建，不能用删存档掩盖未生效问题。
+精确采样可在每线程有界16格buffer内按需批量求4×4列顶面，保留原版NoiseChunk/aquifer。只初始化一次，乱序X访问须重建左右切片；异常淘汰整buffer，防CacheOnce旧计数和半成品复用。最终逐列oracle/并发/epoch已验，但冷过渡块仍约1.824秒、复访2.77毫秒；整16格预取只改善约18%且稀疏点约8倍，已否决。不能只量密集tile便默认全量预取，不能把正确性断言数当性能通过。
+
+## 证据与限制
+
+真实模块覆盖原大陆/非vanilla区外、完整Maker/packet、两端native列、过渡反例、存档codec、原资源指纹、worker隔离与水面几何；具体命令、最终结果和测具边界见任务卡。实际Forge/Mixin、reobfJar/sealCores、用户原群岛包、光影/GPU与飞行性能必须另验，不能把fixture或单次worker计时说成实机通过。
+
+已生成区块不会因恢复生成器而自动变回群岛，也不会自动重建为大陆。不能通过删存档/区块掩盖未生效问题。

@@ -1,0 +1,9 @@
+Command: python tools/ai/islands_lifecycle_review/compile_lifecycle.py --runtime /workspace/scratch/9486b68cb995/continent-real-runtime --output /workspace/scratch/9486b68cb995/islands-worker-lifecycle-final-20261209/lifecycle-final
+Started (Asia/Shanghai): 2026-12-10T00:50:36+08:00
+Final source SHA-256 manifest: worker-lifecycle-final-sources.txt
+
+Note: /workspace/scratch/9486b68cb995/radaraddon-islands/src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentWorldOverlay.java uses or overrides a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+LIFECYCLE_API_COMPILE PASS: real Minecraft feature/lifecycle APIs and real Mixin annotations; Forge boundary fixtures only
+
+Exit code: 0

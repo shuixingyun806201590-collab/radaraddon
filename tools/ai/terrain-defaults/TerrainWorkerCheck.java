@@ -4,6 +4,9 @@ import com.yourname.radaraddon.worldgen.continent.ContinentField;
 import com.yourname.radaraddon.worldgen.continent.ContinentGuide;
 import com.yourname.radaraddon.worldgen.continent.ContinentRouterReview;
 import com.yourname.radaraddon.worldgen.continent.ContinentTerrain;
+import com.yourname.radaraddon.worldgen.continent.ContinentWorldOverlay;
+import com.yourname.radaraddon.worldgen.continent.ContinentTransitionSampler;
+import com.yourname.radaraddon.worldgen.continent.ContinentRegionDensity;
 import com.yourname.radaraddon.worldgen.zone.TerrainWorldSnapshot;
 import com.yourname.radaraddon.worldgen.zone.ZoneDistanceTable;
 import com.yourname.radaraddon.worldgen.zone.ZoneFieldFunction;
@@ -20,6 +23,8 @@ import net.minecraft.world.level.levelgen.DensityFunction;
 import net.minecraft.world.level.levelgen.DensityFunctions;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.NoiseRouter;
+import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
+import net.minecraft.world.level.levelgen.RandomState;
 
 import java.io.BufferedInputStream;
 import java.io.DataInputStream;
@@ -65,6 +70,16 @@ public final class TerrainWorkerCheck {
 		check(reviewed != null, "active continent router accepted");
 		Field uses = reviewed.getClass().getDeclaredField("usesTerrain"); uses.setAccessible(true);
 		check(uses.getBoolean(reviewed), "accepted router requests bound terrain inputs");
+		var regionalSampler = new ContinentTransitionSampler(vanilla.gen().generatorSettings().value(),
+				continent.gen().generatorSettings().value(), vanilla.bs(), noises, seed, snapshot);
+		var regionalSettings = ContinentWorldOverlay.combine(vanilla.gen().generatorSettings().value(),
+				continent.gen().generatorSettings().value(), regionalSampler);
+		var regionalState = RandomState.create(regionalSettings, noises, seed);
+		check(accepted(regionalState.router(), snapshot), "regional graph and private marker gates accepted for their own snapshot");
+		check(!accepted(regionalState.router(), null), "regional graph rejected without its captured snapshot");
+		check(!accepted(withFinal(vanilla.rs().router(), new ContinentRegionDensity(new TerrainUnknownDensity(),
+				continent.rs().router().finalDensity(), regionalSampler, ContinentRegionDensity.Mode.FINAL)), snapshot),
+				"regional wrapper cannot hide an unreviewed outer child");
 		check(!accepted(withFinal(vanilla.rs().router(), new ContinentField(ContinentField.Role.FINAL, new TerrainUnknownDensity())), snapshot),
 				"unknown child cannot hide inside a reviewed continent wrapper");
 		check(!accepted(withFinal(vanilla.rs().router(), new TerrainUnknownDensity()), snapshot), "third-party density remains rejected");
@@ -83,27 +98,37 @@ public final class TerrainWorkerCheck {
 				DensityFunctions.constant(0))), legacy), "reviewed legacy density accepted with matching table");
 		check(!accepted(continent.rs().router(), legacy), "legacy-only table cannot substitute for continent guide");
 		check(!accepted(continent.rs().router(), snapshot), "stale old-world snapshot cannot pass router gate");
+		check(!accepted(regionalState.router(), snapshot), "old regional sampler rejected after world changes");
 
 		Object workerOwner = new Object();
 		TerrainWorldSnapshot.begin(workerOwner, seed);
 		TerrainWorldSnapshot.publish(workerOwner, seed, table, guide, xs, zs);
 		TerrainWorldSnapshot workerState = TerrainWorldSnapshot.capture(workerOwner, seed);
+		var workerSampler = new ContinentTransitionSampler(vanilla.gen().generatorSettings().value(),
+				continent.gen().generatorSettings().value(), vanilla.bs(), noises, seed, workerState);
+		var workerSettings = Holder.direct(ContinentWorldOverlay.combine(vanilla.gen().generatorSettings().value(),
+				continent.gen().generatorSettings().value(), workerSampler));
+		var workerGenerator = new NoiseBasedChunkGenerator(vanilla.bs(), workerSettings);
+		var workerRandom = RandomState.create(workerSettings.value(), noises, seed);
 		check(workerState.guideFingerprint() == snapshot.guideFingerprint(), "guide fingerprint is stable across owner/epoch changes");
 		check(legacy.guideFingerprint() == 0L, "no guide has zero guide checksum");
 		List<int[]> points = new ArrayList<>();
 		for (int k = 0; k < guide.riverPoints() && points.size() < 8; k += 200)
 			points.add(new int[]{Math.round(guide.pointX(k)), Math.round(guide.pointZ(k))});
 		for (int x = -22945; x <= -22433; x += 256) points.add(new int[]{x, 13142});
+		points.add(new int[]{0, 0});
+		points.add(new int[]{-33175, 3825});
+		points.add(new int[]{-32781, 2761});
 		List<int[]> expected = new ArrayList<>();
 		for (int[] point : points) expected.add(new int[]{point[0], point[1],
-				continent.gen().getBaseHeight(point[0], point[1], Heightmap.Types.OCEAN_FLOOR_WG, ContinentBench.H, continent.rs()),
-				continent.gen().getBaseHeight(point[0], point[1], Heightmap.Types.WORLD_SURFACE_WG, ContinentBench.H, continent.rs())});
+				workerGenerator.getBaseHeight(point[0], point[1], Heightmap.Types.OCEAN_FLOOR_WG, ContinentBench.H, workerRandom),
+				workerGenerator.getBaseHeight(point[0], point[1], Heightmap.Types.WORLD_SURFACE_WG, ContinentBench.H, workerRandom)});
 
 		Class<?> captureType = Class.forName("com.yourname.radaraddon.ai.ship.ShipDepthCapture");
 		Constructor<?> constructor = captureType.getDeclaredConstructor(int.class, BiomeSource.class, Holder.class,
 				HolderGetter.class, long.class, LevelHeightAccessor.class, TerrainWorldSnapshot.class);
 		constructor.setAccessible(true);
-		Object capture = constructor.newInstance(31001, continent.bs(), continent.gen().generatorSettings(), noises,
+		Object capture = constructor.newInstance(31001, vanilla.bs(), workerSettings, noises,
 				seed, ContinentBench.H, workerState);
 		Class<?> workerType = Class.forName("com.yourname.radaraddon.ai.ship.ShipDepthWorker");
 		Field capturesField = workerType.getDeclaredField("CAPTURES"); capturesField.setAccessible(true);

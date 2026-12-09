@@ -1,0 +1,12 @@
+[00:15:59] [main/INFO]: [STDOUT]: PRODUCTION actualCombine=true actualSampler=true actualPrivateJson=true globalInputsCleared=true userIslandsPack=false
+WITNESS outer=overworld x=-33175 z=3825 d=159.250000 originalTop=110 innerTop=49 actualTop=83 visibleCap=false
+WITNESS outer=overworld x=-32781 z=2761 d=160.625000 originalTop=80 innerTop=47 actualTop=66 visibleCap=false
+WINDOWS outer=overworld columns=578 visibleTopCaps=0 maxAddedNeighbourStep=1 fluidAboveGroundAndSea=0 nativePairs=880
+ENDPOINT outer=overworld columns=288 blockDifferences=0 fluidDifferences=0 auxiliaryNativePairs=442
+WITNESS outer=amplified x=-32213 z=11177 d=192.125000 originalTop=117 innerTop=56 actualTop=106 visibleCap=false
+WITNESS outer=amplified x=-31519 z=2545 d=143.765625 originalTop=268 innerTop=52 actualTop=145 visibleCap=false
+WINDOWS outer=amplified columns=578 visibleTopCaps=0 maxAddedNeighbourStep=3 fluidAboveGroundAndSea=0 nativePairs=880
+ENDPOINT outer=amplified columns=288 blockDifferences=0 fluidDifferences=0 auxiliaryNativePairs=442
+CACHE capacity=2048 size=2048 nativePairs=2052 INITIAL_nativePairs=0 repeatedFinalYs=384
+[00:16:47] [main/INFO]: [STDOUT]: EPOCH actualNativeWorkerCancelled=true staleCacheSize=0 noZoneSamplerRejected=true
+PASS productionTransition checks=293598 nativeColumns=2312 elapsedSeconds=49.810 sourceTarget17=true ForgeBoot=false actualIslandsPack=false

@@ -17,13 +17,14 @@ GROUPS = {
     "worldgen/zone": ["ZoneDistanceTable", "ZoneTerrain", "ZoneFieldConstants", "ZoneFieldFunction",
                       "TerrainWorldSnapshot", "TerrainWorldScope", "TerrainPackPolicy", "TerrainPackSelection"],
     "worldgen/continent": ["ContinentGuide", "ContinentGuideBuilder", "ContinentTerrain", "ContinentShaping",
-                           "ContinentField", "GuideMath", "GapFill", "ContinentSurface", "ContinentRouterReview"],
+                           "ContinentField", "GuideMath", "GapFill", "ContinentSurface", "ContinentRouterReview",
+                           "ContinentRegion", "ContinentRegionDensity", "ContinentTransitionSampler", "ContinentWorldOverlay", "ContinentNativeColumns", "ContinentNoiseChunk"],
     "dhground": ["DhGroundContinent", "DhGroundTile", "DhGroundFine", "DhGroundSplit", "DhGroundMeshMath",
                  "DhGroundColours", "DhGroundWater", "DhGroundFineSurface"],
     "munition/terrain": ["AmmoHeightColumn", "AmmoHeightCapture", "AmmoVanillaHeightColumn", "AmmoVanillaHeightSampler",
                          "AmmoVanillaHeightCapture", "AmmoDensityReview"],
     "campaign": ["CampaignSingleZone", "CampaignRoadNoise"],
-    "mixin": ["MixinMinecraftServerTerrainPacks"],
+    "mixin": ["MixinMinecraftServerTerrainPacks", "MixinNoiseBasedChunkGeneratorTerrain"],
 }
 
 

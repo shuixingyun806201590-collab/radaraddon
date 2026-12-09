@@ -1,0 +1,8 @@
+HOOK_FIXTURE cleared_only_class_ACC_FINAL=true methods_fields_codec_unchanged=true
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+[00:05:52] [main/WARN]: [TERR2] original terrain fingerprint unavailable; disabling persistent predictions: java.lang.UnsupportedOperationException: Intentional unavailable third-party codec fixture
+[00:05:52] [main/WARN]: [TERR2] original terrain fingerprint unavailable; disabling persistent predictions: java.lang.UnsupportedOperationException: Intentional unavailable third-party codec fixture
+[00:05:52] [main/INFO]: [STDOUT]: TERRAIN_FINGERPRINT stable_restart=true settings=true density_same_key=true noise_same_key=true effective_resource=true unsupported_codec=0
+[00:05:53] [main/INFO]: [STDOUT]: RUNTIME_HOOK actual_codec_original_holder=true shared_holder_isolation=true clear=true fixture_only=true
+[00:05:53] [main/INFO]: [STDOUT]: RUNTIME_REVIEW PASS checks=38; actual production helper/MC codec/registries/resources; getter-setter fixture only, no Forge injection or user-pack claim

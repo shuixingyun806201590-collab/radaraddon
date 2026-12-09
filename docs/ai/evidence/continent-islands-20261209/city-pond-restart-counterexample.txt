@@ -1,0 +1,1 @@
+RESTART_COUNTEREXAMPLE initial_component=157 first_fill=57 restarted_component=50 automatically_watered=50 orphan_lava=50 original_65plus_landfill_intent_persisted=false

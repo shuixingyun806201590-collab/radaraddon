@@ -1,0 +1,8 @@
+EXPERIMENT seed=12345 samplePoints=3580 actualTERR2=true actualNativeColumns=true proposedBlend=64..240 heightPrototype=true userIslandsPack=false
+HEIGHT_WITNESS outer=overworld x=-33175 z=3825 outerTop=110 innerTop=49 newTop=83 exposed=null
+HEIGHT_WITNESS outer=overworld x=-32781 z=2761 outerTop=80 innerTop=47 newTop=66 exposed=null
+HEIGHT_RESULT outer=overworld checked=578 exposedTopCaps=0 maxAddedNeighbourStep=1 branchHeightCacheMisses=928
+HEIGHT_WITNESS outer=amplified x=-32213 z=11177 outerTop=117 innerTop=56 newTop=106 exposed=null
+HEIGHT_WITNESS outer=amplified x=-31519 z=2545 outerTop=268 innerTop=52 newTop=145 exposed=null
+HEIGHT_RESULT outer=amplified checked=578 exposedTopCaps=0 maxAddedNeighbourStep=3 branchHeightCacheMisses=928
+[23:46:13] [main/INFO]: [STDOUT]: EXPERIMENT_FINISHED explicitWitnesses=0; not an assertion of production/Forge/user-pack correctness

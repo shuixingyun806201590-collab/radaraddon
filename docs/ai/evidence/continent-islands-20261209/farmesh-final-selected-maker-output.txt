@@ -1,0 +1,11 @@
+[00:50:36] [main/INFO]: [STDOUT]: TILE -19650,12105 localWater=true fine=54
+[00:50:37] [main/INFO]: [STDOUT]: TILE -25598,7123 localWater=true fine=18
+[00:50:40] [main/INFO]: [STDOUT]: TILE -23137,13654 localWater=false fine=64
+[00:50:42] [main/INFO]: [STDOUT]: TILE 0,0 localWater=false fine=19
+[00:50:43] [main/INFO]: [STDOUT]: TILE -40000,-40000 localWater=false fine=13
+[00:50:47] [main/INFO]: [STDOUT]: SUBMERGED_AQUIFER_DIFFERENCE x=-33152 z=3800 mesh=59 native=61 sea=63 final_at_native_top=-0.23364436653303322 native_block=Block{minecraft:stone} classification_unchanged=true
+[00:50:47] [main/INFO]: [STDOUT]: TRANSITION_TILE columns=81 above_sea_columns=77 maker_native_max_error=2 air_under_cap=0 exact_columns=80 underwater_differences=1 maker_ms=2172.317945 maker_native_pairs=609 comparison_ms=2210.365913 cache_size=2048
+[00:50:47] [main/INFO]: [STDOUT]: PACKET tiles=6 bytes=12087 format=11 real_Minecraft_FriendlyByteBuf=true
+[00:50:48] [main/INFO]: [STDOUT]: MAKER PASS checks=11555 channel_columns=83 elevated_water=83 native_max=294 mesh_max=294 existing_LOD_abs_error_p95=1 existing_LOD_abs_error_max=20 cached_plain_checked=12966
+[00:50:48] [main/INFO]: [STDOUT]: REGION: production settings composer, alternate non-vanilla original retained outside, existing TERR2 retained inside; original fixture is NOT the user's islands pack.
+[00:50:48] [main/INFO]: [STDOUT]: LIMITS: genuine Minecraft generator and full production Maker; config/server-budget/Forge tags/dispatch are fixtures; no Forge feature placement or GPU replay; source-target17 does not verify Java17 platform API.

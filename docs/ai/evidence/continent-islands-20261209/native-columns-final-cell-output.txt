@@ -1,0 +1,5 @@
+[00:50:00] [main/INFO]: [STDOUT]: NATIVE_COLUMNS branch=alternate_original unique_columns=410 exact_queries=820 vanilla_ms=1114.196012 buffered_ms=356.197572 buffers=18 builds=18
+[00:50:00] [main/INFO]: [STDOUT]: NATIVE_SPARSE branch=alternate_original requested_columns=16 distinct_buffers=16 vanilla_ms=48.506326 buffered_ms=72.975949 relative_cost=1.5044625107248897
+[00:50:01] [main/INFO]: [STDOUT]: NATIVE_COLUMNS branch=continent unique_columns=410 exact_queries=820 vanilla_ms=804.734727 buffered_ms=225.503404 buffers=18 builds=18
+[00:50:02] [main/INFO]: [STDOUT]: NATIVE_SPARSE branch=continent requested_columns=16 distinct_buffers=16 vanilla_ms=33.467288 buffered_ms=67.29582 relative_cost=2.0107939430287867
+[00:50:02] [main/INFO]: [STDOUT]: NATIVE_COLUMNS PASS checks=1673 compared_direct_helper_not_regional_overlay=true

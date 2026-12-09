@@ -1,0 +1,6 @@
+[00:05:19] [main/INFO]: [STDOUT]: COLD_TIMING area=transition tx=-519 tz=59 verify=false adaptive=2 mode=final colours=true direct_reference=existing_TERR2 direct_make_ms=109.953062 regional_make_ms=3561.47906 native_pairs_before=0 native_pairs_during=609 cache_size=609
+[00:05:19] [main/INFO]: [STDOUT]: CACHED_COLUMN_PHASE step=4 columns=609 x_mod=[441, 0, 168, 0] z_mod=[441, 0, 168, 0] on_grid=441 distinct_cells=441 unique_grid_points_for_bilinear=441
+[00:05:19] [main/INFO]: [STDOUT]: CACHED_COLUMN_PHASE step=8 columns=609 x_mod=[231, 0, 84, 0, 210, 0, 84, 0] z_mod=[231, 0, 84, 0, 210, 0, 84, 0] on_grid=121 distinct_cells=121 unique_grid_points_for_bilinear=121
+[00:05:19] [main/INFO]: [STDOUT]: CACHED_COLUMN_PHASE step=16 columns=609 x_mod=[105, 0, 38, 0, 105, 0, 38, 0, 126, 0, 46, 0, 105, 0, 46, 0] z_mod=[105, 0, 40, 0, 105, 0, 40, 0, 126, 0, 44, 0, 105, 0, 44, 0] on_grid=25 distinct_cells=36 unique_grid_points_for_bilinear=49
+[00:05:19] [main/INFO]: [STDOUT]: TIMING_LIMITS: one cold tile per area, default verification disabled, same production Maker/official Minecraft;
+[00:05:19] [main/INFO]: [STDOUT]: TIMING_LIMITS: detached sampler and Maker recreated for each regional run; no feature/GPU/flight FPS or repeated benchmark; alternate original is NOT the user's islands pack.

@@ -1,0 +1,16 @@
+{
+  "argument": {
+    "type": "radaraddon:continent_field",
+    "role": "continents",
+    "input": {
+      "xz_scale": 0.25,
+      "y_scale": 0.0,
+      "noise": "minecraft:continentalness",
+      "shift_x": "radaraddon:continent_v2/shift_x",
+      "shift_y": 0.0,
+      "shift_z": "radaraddon:continent_v2/shift_z",
+      "type": "minecraft:shifted_noise"
+    }
+  },
+  "type": "minecraft:flat_cache"
+}

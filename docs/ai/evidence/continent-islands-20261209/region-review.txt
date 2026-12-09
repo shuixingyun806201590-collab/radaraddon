@@ -1,0 +1,5 @@
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+[00:08:50] [main/INFO]: [STDOUT]: ENDPOINT_NEIGHBOUR_SAMPLES native_height_pairs=109
+[00:08:50] [main/INFO]: [STDOUT]: MARKER_PREFILL outside_original=196 outside_continent=0 inside_original=0 inside_continent=196
+[00:08:50] [main/INFO]: [STDOUT]: REGION_REVIEW PASS checks=31597 native_endpoint_columns=66 router_parts=15 final_height_pair=1 initial_height_pairs=0; actual production classes/native MC; no Forge or user-pack claim

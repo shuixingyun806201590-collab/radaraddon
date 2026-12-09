@@ -1,7 +1,7 @@
 package com.yourname.radaraddon.worldgen.continent;
 
 import com.yourname.radaraddon.worldgen.zone.ZoneDistanceTable;
-import com.yourname.radaraddon.worldgen.zone.ZoneTerrain;
+import com.yourname.radaraddon.worldgen.zone.TerrainWorldSnapshot;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.block.state.BlockState;
@@ -24,12 +24,12 @@ public final class ContinentFillGapsFeature extends Feature<NoneFeatureConfigura
 
 	@Override
 	public boolean place(FeaturePlaceContext<NoneFeatureConfiguration> ctx) {
-		ContinentGuide g = ContinentTerrain.guide();
-		ZoneDistanceTable t = ZoneTerrain.table();
-		if (g == null || t == null) return false;
 		WorldGenLevel level = ctx.level();
 		// review must-do 3: the biome modifier adds this to overworld biomes; another dimension using them gets nothing
 		if (level.getLevel().dimension() != net.minecraft.world.level.Level.OVERWORLD) return false;
+		TerrainWorldSnapshot snapshot = TerrainWorldSnapshot.capture(level.getLevel().getServer(), level.getSeed());
+		if (snapshot == null || snapshot.guide() == null || snapshot.table() == null) return false;
+		ZoneDistanceTable t = snapshot.table();
 		int cx = ctx.origin().getX() & ~15, cz = ctx.origin().getZ() & ~15;
 		if (t.distance(cx + 8, cz + 8) > 16) return false;        // the whole chunk is outside the zone
 		int minY = level.getMinBuildHeight();
@@ -58,3 +58,4 @@ public final class ContinentFillGapsFeature extends Feature<NoneFeatureConfigura
 		return any;
 	}
 }
+

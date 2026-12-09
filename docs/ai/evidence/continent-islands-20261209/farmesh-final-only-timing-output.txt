@@ -1,0 +1,4 @@
+[00:21:26] [main/INFO]: [STDOUT]: COLD_TIMING area=transition tx=-519 tz=59 verify=false adaptive=2 mode=final colours=true direct_reference=existing_TERR2 direct_make_ms=73.852774 regional_make_ms=2748.742832 native_pairs_before=0 native_pairs_during=609 cache_size=609
+[00:21:26] [main/INFO]: [STDOUT]: COLD_TIMING area=outside tx=-625 tz=-625 verify=false adaptive=2 mode=final colours=true direct_reference=alternate_original direct_make_ms=19.530607 regional_make_ms=27.718539 native_pairs_before=0 native_pairs_during=0 cache_size=0
+[00:21:26] [main/INFO]: [STDOUT]: TIMING_LIMITS: one cold tile per area, default verification disabled, same production Maker/official Minecraft;
+[00:21:26] [main/INFO]: [STDOUT]: TIMING_LIMITS: detached sampler and Maker recreated for each regional run; no feature/GPU/flight FPS or repeated benchmark; alternate original is NOT the user's islands pack.

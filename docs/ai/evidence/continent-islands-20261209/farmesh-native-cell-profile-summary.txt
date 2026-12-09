@@ -1,0 +1,76 @@
+JFR profile of one cold transition tile; sampled stacks, not exact nanosecond accounting.
+all_samples=302 maker_timing_samples=154 native_buffer_samples=149 truncated_maker_stacks=0
+Native categories:
+fill_x_slices=84
+native_block_aquifer_query=41
+other_fill=11
+fill_cell_density=7
+other_native=4
+native_graph_build=2
+Top native self frames:
+42 net.minecraft.util.Mth.lerp3
+29 net.minecraft.world.level.levelgen.synth.ImprovedNoise.noise
+18 net.minecraft.world.level.levelgen.XoroshiroRandomSource$XoroshiroPositionalRandomFactory.at
+16 net.minecraft.world.level.levelgen.Aquifer$NoiseBasedAquifer.computeSubstance
+8 java.util.ArrayList.forEach
+6 net.minecraft.world.level.levelgen.NoiseChunk.lambda$new$0
+5 net.minecraft.world.level.levelgen.DensityFunctions$Ap2.compute
+4 net.minecraft.world.level.levelgen.synth.PerlinNoise.getValue
+3 com.yourname.radaraddon.worldgen.continent.ContinentField.apply
+2 net.minecraft.world.level.levelgen.synth.PerlinNoise.getOctaveNoise
+2 net.minecraft.world.level.levelgen.DensityFunctions$PureTransformer.compute
+2 net.minecraft.world.level.levelgen.NoiseChunk.fillAllDirectly
+2 net.minecraft.world.level.levelgen.NoiseChunk$1.fillAllDirectly
+1 net.minecraft.world.level.levelgen.DensityFunctions$YClampedGradient.compute
+1 net.minecraft.world.level.levelgen.NoiseChunk.fillSlice
+1 jdk.internal.misc.Unsafe.allocateInstance
+1 com.yourname.radaraddon.worldgen.continent.ContinentNativeColumns$Buffer.fill
+1 net.minecraft.world.level.levelgen.NoiseChunk$NoiseInterpolator.fillArray
+1 net.minecraft.world.level.levelgen.DensityFunctions$Spline$Coordinate.mapAll
+1 net.minecraft.world.level.levelgen.NoiseChunk$FlatCache.compute
+Top native inclusive frames:
+149 com.yourname.radaraddon.worldgen.continent.ContinentTransitionSampler.height
+149 com.yourname.radaraddon.dhground.DhGroundMaker.make
+149 com.yourname.radaraddon.dhground.DhGroundMaker.surface
+149 com.yourname.radaraddon.dhground.DhGroundMaker.finer
+149 FarMeshMakerReview.timing
+149 com.yourname.radaraddon.worldgen.continent.ContinentNativeColumns.top
+149 com.yourname.radaraddon.dhground.DhGroundMaker.scan
+149 com.yourname.radaraddon.dhground.DhGroundMaker.ground
+149 com.yourname.radaraddon.worldgen.continent.ContinentTransitionSampler.heights
+149 FarMeshMakerReview.main
+149 com.yourname.radaraddon.dhground.DhGroundMaker.density
+149 com.yourname.radaraddon.dhground.DhGroundMaker.makeTile
+149 com.yourname.radaraddon.worldgen.continent.ContinentRegionDensity.compute
+143 com.yourname.radaraddon.worldgen.continent.ContinentNativeColumns$Buffer.top
+143 com.yourname.radaraddon.worldgen.continent.ContinentNativeColumns$Buffer.fill
+89 net.minecraft.world.level.levelgen.NoiseChunk$NoiseInterpolator.fillArray
+88 net.minecraft.world.level.levelgen.NoiseChunk.fillSlice
+85 com.yourname.radaraddon.worldgen.continent.ContinentNativeColumns$Buffer.selectX
+84 net.minecraft.world.level.levelgen.DensityFunctions$Ap2.fillArray
+84 net.minecraft.world.level.levelgen.NoiseChunk.advanceCellX
+82 net.minecraft.world.level.levelgen.DensityFunctions$PureTransformer.fillArray
+80 net.minecraft.world.level.levelgen.DensityFunctions$PureTransformer.compute
+78 net.minecraft.world.level.levelgen.DensityFunctions$RangeChoice.compute
+78 net.minecraft.world.level.levelgen.DensityFunctions$Ap2.compute
+77 net.minecraft.world.level.levelgen.DensityFunctions$TransformerWithContext.fillArray
+70 com.yourname.radaraddon.dhground.DhGroundFine.make
+70 com.yourname.radaraddon.dhground.DhGroundSplit.splitByEdges
+70 com.yourname.radaraddon.dhground.DhGroundMaker$$Lambda.0x00007f4fd0772fe8.applyAsInt
+70 com.yourname.radaraddon.dhground.DhGroundSplit.flagsByEdges
+68 net.minecraft.world.level.levelgen.synth.ImprovedNoise.noise
+42 net.minecraft.util.Mth.lerp3
+41 net.minecraft.world.level.levelgen.synth.BlendedNoise.compute
+41 com.yourname.radaraddon.worldgen.continent.ContinentNoiseChunk.state
+41 net.minecraft.world.level.levelgen.NoiseChunk$$Lambda.0x00007f4fd07853d8.calculate
+41 net.minecraft.world.level.levelgen.material.MaterialRuleList.calculate
+41 net.minecraft.world.level.levelgen.NoiseChunk.getInterpolatedState
+41 net.minecraft.world.level.levelgen.NoiseChunk.lambda$new$0
+39 net.minecraft.world.level.levelgen.synth.ImprovedNoise.sampleAndLerp
+36 com.yourname.radaraddon.worldgen.continent.ContinentField.compute
+35 net.minecraft.world.level.levelgen.Aquifer$NoiseBasedAquifer.computeSubstance
+33 net.minecraft.world.level.levelgen.synth.PerlinNoise.getValue
+33 net.minecraft.world.level.levelgen.synth.NormalNoise.getValue
+33 net.minecraft.world.level.levelgen.DensityFunction$NoiseHolder.getValue
+30 net.minecraft.world.level.levelgen.DensityFunctions$Noise.compute
+20 net.minecraft.world.level.levelgen.NoiseChunk$CacheOnce.compute

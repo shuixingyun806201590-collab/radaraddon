@@ -123,10 +123,10 @@ public record ContinentField(Role role, DensityFunction input, java.util.Optiona
 		};
 	}
 
-	/** The river cut; the zone table is not needed (rivers lie deep inside the zone by construction). */
+	/** River carving applies only to the full-continent area; the transition has its own monotone surface. */
 	private static double carve(double v, int x, int y, int z) {
 		ContinentGuide g = ContinentTerrain.guide();
-		if (g == null || !g.nearRiver(x, z)) return v;
+		if (g == null || !g.nearRiver(x, z) || !ContinentRegion.full(x, z)) return v;
 		Scratch s = SCRATCH.get();
 		if (s.owner != g.id) { java.util.Arrays.fill(s.valid, false); s.owner = g.id; }
 		int slot = (x & 3) | ((z & 3) << 2);
@@ -178,3 +178,4 @@ public record ContinentField(Role role, DensityFunction input, java.util.Optiona
 		return CODEC;
 	}
 }
+

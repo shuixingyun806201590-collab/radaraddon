@@ -1,0 +1,49 @@
+Publication base: integrate-20261014@0d2afa2a68483f0a8768df924c93a751f4087068
+Remote full tree: 72dc0388ed66f234f912694f73fa8624f33413a5
+Local sparse baseline: 65b7a5b (never publish its tree or ancestry)
+Read-only comparison: 40 changed existing paths verified against the exact remote base.
+34 raw Git blob IDs matched. Six imported files had one extra terminal blank line locally;
+their complete text matched after trimming only final CR/LF. No semantic baseline difference.
+Publication must apply the explicit changed/new/deleted paths to the remote full base tree,
+with the real remote parent SHA, and recheck the integration head before merge.
+
+BLOB_IDENTICAL AGENTS_HANDOFF.md
+BLOB_IDENTICAL docs/ai/tasks/2026-12-09-continent-default-farmesh.md
+BLOB_IDENTICAL docs/campaign-quickstart.md
+TERMINAL_BLANK_LINE_ONLY src/main/java/com/yourname/radaraddon/campaign/CampaignCities.java
+TERMINAL_BLANK_LINE_ONLY src/main/java/com/yourname/radaraddon/campaign/CampaignCityBuild.java
+TERMINAL_BLANK_LINE_ONLY src/main/java/com/yourname/radaraddon/campaign/CampaignCityWork.java
+BLOB_IDENTICAL src/main/java/com/yourname/radaraddon/campaign/CampaignDebug.java
+BLOB_IDENTICAL src/main/java/com/yourname/radaraddon/campaign/CampaignRoadNoise.java
+BLOB_IDENTICAL src/main/java/com/yourname/radaraddon/campaign/CampaignTerrain.java
+BLOB_IDENTICAL src/main/java/com/yourname/radaraddon/dhground/DhGroundColumnCache.java
+BLOB_IDENTICAL src/main/java/com/yourname/radaraddon/dhground/DhGroundContinent.java
+BLOB_IDENTICAL src/main/java/com/yourname/radaraddon/dhground/DhGroundServer.java
+BLOB_IDENTICAL src/main/java/com/yourname/radaraddon/munition/terrain/AmmoDensityReview.java
+BLOB_IDENTICAL src/main/java/com/yourname/radaraddon/munition/terrain/AmmoVanillaHeightCapture.java
+TERMINAL_BLANK_LINE_ONLY src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentField.java
+TERMINAL_BLANK_LINE_ONLY src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentFillGapsFeature.java
+TERMINAL_BLANK_LINE_ONLY src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentRiverWaterFeature.java
+BLOB_IDENTICAL src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentTerrainEvents.java
+BLOB_IDENTICAL src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentTerrainSetup.java
+BLOB_IDENTICAL src/main/java/com/yourname/radaraddon/worldgen/zone/TerrainWorldSnapshot.java
+BLOB_IDENTICAL src/main/java/com/yourname/radaraddon/worldgen/zone/ZoneTerrainEvents.java
+BLOB_IDENTICAL src/main/resources/mixins.radaraddon.json
+BLOB_IDENTICAL src/main/resources/radaraddon_packs/continent_terrain/data/minecraft/worldgen/density_function/overworld/base_3d_noise.json
+BLOB_IDENTICAL src/main/resources/radaraddon_packs/continent_terrain/data/minecraft/worldgen/density_function/overworld/caves/entrances.json
+BLOB_IDENTICAL src/main/resources/radaraddon_packs/continent_terrain/data/minecraft/worldgen/density_function/overworld/continents.json
+BLOB_IDENTICAL src/main/resources/radaraddon_packs/continent_terrain/data/minecraft/worldgen/density_function/overworld/erosion.json
+BLOB_IDENTICAL src/main/resources/radaraddon_packs/continent_terrain/data/minecraft/worldgen/density_function/overworld/offset.json
+BLOB_IDENTICAL src/main/resources/radaraddon_packs/continent_terrain/data/minecraft/worldgen/density_function/overworld/ridges.json
+BLOB_IDENTICAL src/main/resources/radaraddon_packs/continent_terrain/data/minecraft/worldgen/noise_settings/overworld.json
+BLOB_IDENTICAL src/main/resources/radaraddon_packs/continent_terrain/pack.mcmeta
+BLOB_IDENTICAL tools/ai/continent_farmesh_review/FarMeshMakerReview.java
+BLOB_IDENTICAL tools/ai/continent_farmesh_review/README.md
+BLOB_IDENTICAL tools/ai/continent_farmesh_review/run_maker.py
+BLOB_IDENTICAL tools/ai/continent_farmesh_review/run_real_review.py
+BLOB_IDENTICAL tools/ai/terr2/ContinentPackGen.java
+BLOB_IDENTICAL tools/ai/terr2/README.md
+BLOB_IDENTICAL tools/ai/terrain-defaults/TerrainWorkerCheck.java
+BLOB_IDENTICAL tools/ai/test_terrain_workers.py
+BLOB_IDENTICAL 工作经验/INDEX.md
+BLOB_IDENTICAL 工作经验/lessons/continent-farmesh-consistency.md

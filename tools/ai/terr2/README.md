@@ -1,7 +1,8 @@
 # TERR-2 大陆引导图：离线台与容器真游戏
 
-## 现行（11-24 实现，调用仓库真类）
-- `ContinentPackGen.java`：从原版 1.20.1 注册表生成 `src/main/resources/radaraddon_packs/continent_terrain`。
+## 现行（v2 算法；12-09 资源隔离，调用仓库真类）
+- `ContinentPackGen.java`：从原版 1.20.1 注册表重建现行 v2 大陆图，生成 `src/main/resources/radaraddon_packs/continent_terrain`。主世界模板位于 `radaraddon:continent_v2/overworld`，依赖的 19 个密度函数全在 `radaraddon:continent_v2/...`；不再覆盖任何 `minecraft` 世界生成资源。NormalNoise 参数键不改，保持种子对应关系。再次运行会删除该生成器原来拥有的 7 份全局覆盖文件。
+- `python tools/ai/terr2/check_private_pack.py --runtime <真实1.20.1运行目录>`：清洁编译生产地形类，复生成并对照已提交资源；用真正 Minecraft codec 解析私有闭包，然后与未变的 v2 台架/已存 seed-12345 guide 比较 15 路密度和原生完整列。运行目录需含 `classpath.txt` 和 `out12345/guide.bin`。独立测试只临时开放静态类型 registry 注册真实 `ContinentField` codec，再立即冻结；不启动 Forge、不代表用户群岛包实机验收。
 - `ContinentBench.java`：真生成器 + `worldgen/continent`、`worldgen/zone` 真类（重绑注册表持有者模拟数据包）。准备同 TERR-1 台（`mapped-at.jar` + 服务端 jar 的库）。
   - `all <种子> <输出目录> [格距=40]`：建引导图（时间、内存、确定性）、区外与无区 = 原版、全图审计与出图、3D 列检查（补洞后）、河的全部检查、两块 4 格局部图；写 `poi.txt`（最大落差、平原河、峡湾、山口）。`-Dbench.quick=true` 只跑列检查和河。
   - `all <种子> <目录> 40 probe x z ...`：打印列；`... view 名 x z ...`：8 格 200×200 局部图；`cmp <种子> <目录> <tsv>`：真游戏列高度对离线。

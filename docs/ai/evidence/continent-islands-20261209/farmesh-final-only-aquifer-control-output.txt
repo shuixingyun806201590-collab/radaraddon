@@ -1,0 +1,13 @@
+[00:18:33] [main/INFO]: [STDOUT]: TRANSITION_POINT x=-33152 z=3800 distance=133.0 weight=0.659415573934072 original_top=116 inner_top=29 target=58.630845067735734 native_top=61 maker_top=59
+[00:18:33] [main/INFO]: [STDOUT]: TRANSITION_POINT_CONTROL aquifers_disabled_native_top=59 production_settings_unchanged=true
+[00:18:33] [main/INFO]: [STDOUT]: TRANSITION_POINT_BLOCK y=55 final=0.5163556334669668 initial=1.5567322051194452 native=Block{minecraft:stone}
+[00:18:33] [main/INFO]: [STDOUT]: TRANSITION_POINT_BLOCK y=56 final=0.3913556334669668 initial=1.4948889128399347 native=Block{minecraft:stone}
+[00:18:33] [main/INFO]: [STDOUT]: TRANSITION_POINT_BLOCK y=57 final=0.2663556334669668 initial=1.4330456205604234 native=Block{minecraft:stone}
+[00:18:33] [main/INFO]: [STDOUT]: TRANSITION_POINT_BLOCK y=58 final=0.14135563346696678 initial=1.371202328280913 native=Block{minecraft:stone}
+[00:18:33] [main/INFO]: [STDOUT]: TRANSITION_POINT_BLOCK y=59 final=0.01635563346696678 initial=1.3093590360014016 native=Block{minecraft:stone}
+[00:18:33] [main/INFO]: [STDOUT]: TRANSITION_POINT_BLOCK y=60 final=-0.10864436653303322 initial=1.2475157437218911 native=Block{minecraft:stone}
+[00:18:33] [main/INFO]: [STDOUT]: TRANSITION_POINT_BLOCK y=61 final=-0.23364436653303322 initial=1.1856724514423798 native=Block{minecraft:stone}
+[00:18:33] [main/INFO]: [STDOUT]: TRANSITION_POINT_BLOCK y=62 final=-0.3586443665330332 initial=1.1238291591628693 native=Block{minecraft:water}[level=0]
+[00:18:33] [main/INFO]: [STDOUT]: TRANSITION_POINT_BLOCK y=63 final=-0.4836443665330332 initial=1.061985866883358 native=Block{minecraft:air}
+[00:18:33] [main/INFO]: [STDOUT]: TRANSITION_POINT_BLOCK y=64 final=-0.6086443665330332 initial=1.0001425746038475 native=Block{minecraft:air}
+[00:18:33] [main/INFO]: [STDOUT]: TRANSITION_POINT_BLOCK y=65 final=-0.7336443665330332 initial=0.9382992823243361 native=Block{minecraft:air}

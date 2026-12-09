@@ -147,7 +147,12 @@ final class CampaignCityBuild {
                     int x = x0 + w.snapX / size, z = z0 + w.snapX % size;
                     w.snapX++; done++;
                     int floor = ground.floor(x, z), water = Integer.MIN_VALUE;
-                    if (!l.getFluidState(p.set(x, floor, z)).isEmpty()) { int y = floor; while (y < l.getMaxBuildHeight() - 1 && !l.getFluidState(p.set(x, y + 1, z)).isEmpty()) y++; water = y; }
+                    var fluid = l.getFluidState(p.set(x, floor, z));
+                    if (CampaignCityPonds.landscapeFluid(fluid)) {
+                        int y = floor;
+                        while (y < l.getMaxBuildHeight() - 1 && CampaignCityPonds.landscapeFluid(l.getFluidState(p.set(x, y + 1, z)))) y++;
+                        water = y; // lava remains a convertible pond; CampaignCityPonds clears its whole component before scenery
+                    } else if (!fluid.isEmpty()) w.heights.blocked.add(com.yourname.radaraddon.campaign.city.CityPlan.cell(x, z));
                     w.heights.set(x, z, floor - 1, water);
                 }
                 if (w.snapX >= size * size) { nextBand(l, zone, w); startPlan(cd, zone, w); }   // the plan needs no chunk
@@ -485,6 +490,7 @@ final class CampaignCityBuild {
 
     private static void reset(ServerLevel l, int zone, CampaignCityWork w) {
         AmmoChunkLeases.release(l, OWNERS[zone]);
+        w.clearPondWork(); // explicit undo/drop/forced paths retire the persistent intent before reaching this reset
         w.phase = 0; w.plan = null; w.future = null; w.heights = null; w.requested = false; w.band = 0; w.loaded = false; w.vorder = null; w.vstart = null;
     }
 
@@ -582,6 +588,7 @@ final class CampaignCityBuild {
     static String undo(ServerLevel l, int zone) {
         CampaignCityData cd = CampaignCityData.get(l);
         if (zone < 0 || zone >= SLOTS || !cd.sited(zone)) return "城 " + zone + " 没有城镇（/campaign cities status 看编号）";
+        if (!CampaignCityPondIntents.cancel(l, zone)) return "城 " + zone + " 的填土记录未能安全取消，尚未开始 undo；请检查服务端保存错误后重试";
         UNDO[zone] = true;
         cd.fixtures[zone].clear();                                  // undo frees them (the undo itself puts the ground back)
         cd.clearGuns(zone);                                         // PL-016 S4a: its guns fall silent
@@ -604,16 +611,31 @@ final class CampaignCityBuild {
     private static final boolean[] FORCED = new boolean[SLOTS];
 
     /** CITY-21 test command: the zone was sited anew by /campaign cities capital - its work in hand dropped, its way in as given. */
-    static void forced(ServerLevel l, int zone) {
+    static boolean forced(ServerLevel l, int zone) {
+        return forced(l, zone, java.util.List.of());
+    }
+
+    /** Retire every affected intent before changing any site's in-memory work or the caller's saved city coordinates. */
+    static boolean forced(ServerLevel l, int zone, java.util.List<Integer> abandoned) {
+        if (!CampaignCityPondIntents.replace(l, zone)) return false;
+        for (int old : abandoned) if (!CampaignCityPondIntents.cancel(l, old)) return false;
+        for (int old : abandoned) dropWork(l, old);
         if (WORK[zone] != null) reset(l, zone, WORK[zone]);
         WORK[zone] = null;
         FORCED[zone] = true;
         STALE[zone] = false;
         EMPTY_CHECKED[zone] = false;
+        return true;
     }
 
     /** CITY-21 §10: a zone's preparation dropped (its capital's site given up for the test command's in another zone). */
-    static void drop(ServerLevel l, int zone) {
+    static boolean drop(ServerLevel l, int zone) {
+        if (!CampaignCityPondIntents.cancel(l, zone)) return false;
+        dropWork(l, zone);
+        return true;
+    }
+
+    private static void dropWork(ServerLevel l, int zone) {
         if (WORK[zone] != null) reset(l, zone, WORK[zone]);
         WORK[zone] = null;
         FORCED[zone] = false;
@@ -639,3 +661,4 @@ final class CampaignCityBuild {
         CampaignCityClimate.clear();
     }
 }
+

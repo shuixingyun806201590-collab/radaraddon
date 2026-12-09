@@ -1,0 +1,11 @@
+Command: python tools/ai/test_terrain_workers.py /workspace/scratch/9486b68cb995/continent-real-runtime
+Started (Asia/Shanghai): 2026-12-10T00:50:20+08:00
+Final source SHA-256 manifest: worker-lifecycle-final-sources.txt
+
+warning: [options] system modules path not set in conjunction with -source 17
+Note: /workspace/scratch/9486b68cb995/radaraddon-islands/src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentWorldOverlay.java uses or overrides a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+1 warning
+[00:50:29] [main/INFO]: [STDOUT]: TerrainWorkerCheck PASS 81 real-Minecraft router/ship-worker checks; columns=28
+
+Exit code: 0

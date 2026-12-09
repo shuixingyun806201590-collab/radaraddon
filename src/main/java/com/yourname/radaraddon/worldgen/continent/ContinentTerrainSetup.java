@@ -22,8 +22,8 @@ import java.nio.file.Path;
 /**
  * TERR-2 registration (new names only): density function type {@code radaraddon:continent_field}, features
  * {@code radaraddon:continent_river_water} and {@code radaraddon:continent_fill_gaps}, and the built-in optional data pack
- * {@code radaraddon_continent_terrain} (overrides six overworld density functions and {@code noise_settings/overworld}, where
- * only temperature, vegetation and final_density are wrapped; adds the two features through Forge biome modifiers). Like TERR-1's
+ * {@code radaraddon_continent_terrain} (private v2 settings/density closure; no minecraft worldgen overrides). Its regional
+ * router is installed at server start over the original overworld; two features use Forge biome modifiers. Like TERR-1's
  * pack it is a FEATURE source (listed on the create-world screen). The world-loading selection policy enables TERR-2 by
  * default, without a JVM flag, while respecting a saved/manual choice. Both enabled in one world is rejected before terrain
  * generation instead of combining two incompatible overrides.

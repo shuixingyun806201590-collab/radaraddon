@@ -1,10 +1,27 @@
 # TERR2 / FarMesh regression evidence (2026-12-09)
 
+## Regional-original update
+
+The current `run_maker.py` exercises the production regional composer with a deliberately non-vanilla original
+fixture. Outside equivalence means equivalence to that original generator, not to vanilla. The final selected version
+passes **11,555 checks**, including complete production Maker tiles, packet round trips and the corrected transition.
+It uses lazy exact 4×4 native-height batches in bounded per-thread buffers. Full 16×16 eager prefetch was tested and
+rejected because its sparse-access cost was too high.
+
+The transition comparison is **80 of 81 exact**, with one diagnosed two-block underwater aquifer difference and zero
+changed shore classifications. The selected cold transition tile takes about **1.824 seconds** in the focused run;
+an immediate identical revisit takes **2.77 ms**. These are not an FPS benchmark or a claim that the cold cost has been
+eliminated. Results, tradeoffs, retained failed diagnostics and reproduction details are in
+[`farmesh-regional-maker.md`](../../../docs/ai/evidence/continent-islands-20261209/farmesh-regional-maker.md).
+
+This fixture does not represent or claim validation of the user's unavailable islands pack. The figures below are
+historical evidence from the preceding continent/water integration, before the regional-original correction.
+
 These runners execute production Java classes. They do not substitute a second implementation of the height scan,
 river shaping, water clipping, packet codec, or adaptive ground geometry. The source baseline was
 `f2c5e683aeba49a0005c8bf4c8e6d51cd4535ea8` on `fix/airborne-near-contact-display-20261209`.
 
-## Completed focused gates
+## Historical focused gates before the regional-original correction
 
 | Gate | Result | What is exercised |
 | --- | --- | --- |
@@ -102,9 +119,10 @@ Neither runner proves a full Forge/reobfuscated build, actual placed features/st
 dedicated/integrated-server session, OpenGL rendering, screenshots, or flight FPS. Those results must not be inferred
 from these passes.
 
-The change preserves the current TERR2 version-2 terrain algorithm and the existing adaptive sample budget. River
+The preceding water adaptation preserves the current TERR2 version-2 terrain algorithm and the existing adaptive sample budget. River
 water is looked up at the already sampled corners, centres, and adaptive edge midpoints; it does not add density
-samples or force chunk loads. Water payload costs up to **442 bytes** for the corner/centre lattices and up to
+samples or force chunk loads. The later regional transition separately adds exact native column work; its measured
+cold and sparse-query costs are in the current report above. Water payload costs up to **442 bytes** for the corner/centre lattices and up to
 **288 bytes** for existing fine edges, **730 bytes per affected tile** plus presence flags. Provenance, when present,
 adds at most 221 bytes separately. Uniform ocean geometry keeps its fast path; a mixed wet/dry fine cell has a bounded
 maximum of 48 water vertices.

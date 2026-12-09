@@ -13,13 +13,14 @@ import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
-import java.util.Set;
+import java.util.*;
 
 /**
  * TERR-2: writes src/main/resources/radaraddon_packs/continent_terrain from the real 1.20.1 registries (no third-party data).
- * Six overworld density functions are overridden with the vanilla definition wrapped in radaraddon:continent_field (inside the
- * cache markers, like TERR-1); noise_settings/overworld is vanilla except temperature, vegetation and final_density (wrapped).
- * Plus the two features (configured + placed) and their Forge biome modifiers. Usage: java ContinentPackGen <packDir>
+ * Keeps the existing TERR-2 v2 graph in a private namespace, including every density-function dependency. The runtime overlay
+ * takes the world's untouched generator as its outer branch; this pack must never override minecraft worldgen resources.
+ * Only density references are renamed. NormalNoise resource keys stay unchanged because RandomState uses them as noise seeds.
+ * Plus the existing two features and Forge biome modifiers. Usage: java ContinentPackGen <packDir>
  */
 public class ContinentPackGen {
     static final Set<String> MARKERS = Set.of("minecraft:flat_cache", "minecraft:cache_2d", "minecraft:cache_once", "minecraft:cache_all_in_cell", "minecraft:interpolated");
@@ -33,11 +34,13 @@ public class ContinentPackGen {
         java.util.function.Function<String, JsonElement> enc = k -> DensityFunction.DIRECT_CODEC.encodeStart(ops,
                 df.getOrThrow(ResourceKey.create(Registries.DENSITY_FUNCTION, new ResourceLocation(k))).value()).getOrThrow(false, System.err::println);
         Path pack = Path.of(a[0]);
+        Map<String, JsonElement> definitions = new TreeMap<>();
+        df.listElements().forEach(h -> definitions.put(h.key().location().toString(), enc.apply(h.key().location().toString())));
         String[][] fns = {{"overworld/continents", "continents"}, {"overworld/erosion", "erosion"}, {"overworld/ridges", "ridges"},
                 {"overworld/offset", "offset"}, {"overworld/base_3d_noise", "base_3d"}, {"overworld/caves/entrances", "entrances"}};
         for (String[] f : fns) {
             JsonElement w = wrap(enc.apply(f[0]), f[1]);
-            json(pack.resolve("data/minecraft/worldgen/density_function/" + f[0] + ".json"), w);
+            definitions.put("minecraft:" + f[0], w);
         }
         JsonObject ow = NoiseGeneratorSettings.DIRECT_CODEC.encodeStart(ops, p.lookupOrThrow(Registries.NOISE_SETTINGS)
                 .getOrThrow(NoiseGeneratorSettings.OVERWORLD).value()).getOrThrow(false, System.err::println).getAsJsonObject();
@@ -49,7 +52,21 @@ public class ContinentPackGen {
         r.add("vegetation", wrap(r.get("vegetation"), "vegetation"));
         wrapTopSlide(r.get("final_density"));
         r.add("final_density", field(r.get("final_density"), "final"));
-        json(pack.resolve("data/minecraft/worldgen/noise_settings/overworld.json"), ow);
+        Set<String> needed = new LinkedHashSet<>();
+        ow.add("noise_router", privateReferences(r, definitions, needed, ""));
+        Map<String, JsonElement> closure = new TreeMap<>();
+        while (closure.size() < needed.size()) {
+            String key = needed.stream().filter(k -> !closure.containsKey(k)).findFirst().orElseThrow();
+            closure.put(key, privateReferences(definitions.get(key), definitions, needed, ""));
+        }
+        for (var entry : closure.entrySet()) {
+            ResourceLocation privateId = privateId(entry.getKey());
+            json(pack.resolve("data/" + privateId.getNamespace() + "/worldgen/density_function/" + privateId.getPath() + ".json"), entry.getValue());
+        }
+        json(pack.resolve("data/radaraddon/worldgen/noise_settings/continent_v2/overworld.json"), ow);
+        // Remove only the seven legacy files owned by this generator, after the private graph was written successfully.
+        for (String[] f : fns) Files.deleteIfExists(pack.resolve("data/minecraft/worldgen/density_function/" + f[0] + ".json"));
+        Files.deleteIfExists(pack.resolve("data/minecraft/worldgen/noise_settings/overworld.json"));
         for (String[] f : new String[][]{{"continent_river_water", "fluid_springs"}, {"continent_fill_gaps", "raw_generation"}}) {
             JsonObject cf = new JsonObject();
             cf.addProperty("type", "radaraddon:" + f[0]);
@@ -68,9 +85,38 @@ public class ContinentPackGen {
         }
         JsonObject meta = new JsonObject(), pk = new JsonObject();
         pk.addProperty("pack_format", 15);
-        pk.addProperty("description", "RadarAddon TERR-2: campaign zone continent (guide map: coast, ranges, plateau, own rivers); replaces TERR-1's pack, new worlds only");
+        pk.addProperty("description", "RadarAddon TERR-2: regional campaign continent; preserves the world's original terrain outside the transition band and all existing chunks");
         meta.add("pack", pk);
         json(pack.resolve("pack.mcmeta"), meta);
+        System.out.println("PRIVATE_CONTINENT_PACK density_closure=" + closure.size() + " global_overrides=0 normal_noise_keys_preserved=true");
+    }
+
+    static ResourceLocation privateId(String original) {
+        ResourceLocation key = new ResourceLocation(original);
+        if (!"minecraft".equals(key.getNamespace())) throw new IllegalArgumentException("unexpected vanilla density namespace " + original);
+        return new ResourceLocation("radaraddon", "continent_v2/" + key.getPath());
+    }
+
+    /** Density references occur in router entries, function arguments, and spline coordinates. Noise/type strings are not densities. */
+    static JsonElement privateReferences(JsonElement value, Map<String, JsonElement> definitions, Set<String> needed, String field) {
+        if ("noise".equals(field) || "type".equals(field)) return value.deepCopy();
+        if (value.isJsonPrimitive() && value.getAsJsonPrimitive().isString()) {
+            String name = value.getAsString();
+            if (!definitions.containsKey(name)) return value.deepCopy();
+            needed.add(name);
+            return new JsonPrimitive(privateId(name).toString());
+        }
+        if (value.isJsonObject()) {
+            JsonObject out = new JsonObject();
+            value.getAsJsonObject().entrySet().forEach(e -> out.add(e.getKey(), privateReferences(e.getValue(), definitions, needed, e.getKey())));
+            return out;
+        }
+        if (value.isJsonArray()) {
+            JsonArray out = new JsonArray();
+            value.getAsJsonArray().forEach(v -> out.add(privateReferences(v, definitions, needed, field)));
+            return out;
+        }
+        return value.deepCopy();
     }
 
     /** The role wrapper goes inside the outer cache markers (they must stay outermost for the noise chunk). */
