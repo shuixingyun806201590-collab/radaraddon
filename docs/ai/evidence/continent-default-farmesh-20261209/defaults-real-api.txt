@@ -1,0 +1,1 @@
+REAL_MC_API_RESULT checks=9 failed=0; official Minecraft 1.20.1 classes, actual adapter and handler; no Forge injection claim

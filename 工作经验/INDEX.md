@@ -3,6 +3,7 @@
 [模板](../docs/ai/templates/lesson.md)·[技术卡](tech/INDEX.md)
 
 ## 定位
+- `大陆默认 TERR2 群岛未变 高位河水 细河断开 远景旧缓存 L0晚覆盖 世界快照`→[大陆生成与远景一致性](lessons/continent-farmesh-consistency.md)
 - `雷达弹擦过玩家VS 红外命中 无anchor 同目标重捕 snap空停扫 radar-flight 分频hold 连续舵令 control_exit`→[雷达船体近炸与重捕](lessons/radar-player-vs-fuze-reacquire.md)
 - `机载雷达 近处消失 拉远出现 雷达屏中心点不中 黄框没出现 红外圈一直捕获中 临近雷达串图 高速 NONE S0 红外探针 空中分类未通过 TAOV默认船舶 1200m 雷达贴脸 丢失后 SLV`→[近距离航迹显示](lessons/airborne-close-contact-display.md)
 - `超速飞机 X 预热圈停在原地 挂架数据中断回中`→[机载预热圈逐帧投影](lessons/aam-warmup-render-pose.md)

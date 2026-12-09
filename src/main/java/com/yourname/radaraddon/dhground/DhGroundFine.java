@@ -22,13 +22,27 @@ public final class DhGroundFine {
 	public static final int N = DhGroundTile.N, F = N + 2;
 	public final boolean[] split;
 	public final short[] edgeX, edgeZ, sub;
+	/** Water's highest block at sampled edge middles; null: generator sea fallback, NO_WATER: known dry. */
+	public final short[] waterX, waterZ;
 
 	public DhGroundFine(boolean[] split, short[] edgeX, short[] edgeZ, short[] sub) {
+		this(split, edgeX, edgeZ, sub, null, null);
+	}
+
+	public DhGroundFine(boolean[] split, short[] edgeX, short[] edgeZ, short[] sub, short[] waterX, short[] waterZ) {
 		if (split.length != F * F || edgeX.length != N * (N + 1) || edgeZ.length != (N + 1) * N || sub.length != N * N * 4) throw new IllegalArgumentException("rough ground fine samples");
+		if ((waterX == null) != (waterZ == null) || waterX != null && (waterX.length != N * (N + 1) || waterZ.length != (N + 1) * N)) throw new IllegalArgumentException("rough ground fine water");
 		this.split = split;
 		this.edgeX = edgeX;
 		this.edgeZ = edgeZ;
 		this.sub = sub;
+		this.waterX = waterX;
+		this.waterZ = waterZ;
+	}
+
+	/** Keeps the same ground arrays; completed fine samples are not mutated after publication. */
+	public DhGroundFine withWater(short[] waterX, short[] waterZ) {
+		return new DhGroundFine(split, edgeX, edgeZ, sub, waterX, waterZ);
 	}
 
 	/** Cell (i, j), -1 to N, split? */
@@ -95,7 +109,7 @@ public final class DhGroundFine {
 		return d == -128 ? in.readShort() : (short) (guess + d);
 	}
 
-	/** Tile t's fine samples (t has corners and its heights): flags as F*F bits, then the had samples. */
+	/** Tile t's fine samples: flags, ground samples, then optional water at the same sampled edges (at most 288 bytes). */
 	public static void write(DataOutput out, DhGroundTile t) throws IOException {
 		DhGroundFine f = t.fine;
 		byte[] bits = new byte[(F * F + 7) / 8];
@@ -104,6 +118,11 @@ public final class DhGroundFine {
 		for (int i = 0; i < N; i++) for (int j = 0; j <= N; j++) if (f.hasEdgeX(i, j)) put(out, f.edgeX[edgeXAt(i, j)], guessEdgeX(t, i, j));
 		for (int i = 0; i <= N; i++) for (int j = 0; j < N; j++) if (f.hasEdgeZ(i, j)) put(out, f.edgeZ[edgeZAt(i, j)], guessEdgeZ(t, i, j));
 		for (int i = 0; i < N; i++) for (int j = 0; j < N; j++) if (f.split(i, j)) for (int k = 0; k < 4; k++) put(out, f.sub[subAt(i, j, k)], guessSub(t, i, j, k));
+		out.writeBoolean(f.waterX != null);
+		if (f.waterX != null) {
+			for (int i = 0; i < N; i++) for (int j = 0; j <= N; j++) if (f.hasEdgeX(i, j)) out.writeShort(f.waterX[edgeXAt(i, j)]);
+			for (int i = 0; i <= N; i++) for (int j = 0; j < N; j++) if (f.hasEdgeZ(i, j)) out.writeShort(f.waterZ[edgeZAt(i, j)]);
+		}
 	}
 
 	/** What {@link #write} wrote, for tile t (its corners and heights already read). */
@@ -117,7 +136,15 @@ public final class DhGroundFine {
 		for (int i = 0; i < N; i++) for (int j = 0; j <= N; j++) if (f.hasEdgeX(i, j)) ex[edgeXAt(i, j)] = get(in, guessEdgeX(t, i, j));
 		for (int i = 0; i <= N; i++) for (int j = 0; j < N; j++) if (f.hasEdgeZ(i, j)) ez[edgeZAt(i, j)] = get(in, guessEdgeZ(t, i, j));
 		for (int i = 0; i < N; i++) for (int j = 0; j < N; j++) if (f.split(i, j)) for (int k = 0; k < 4; k++) sub[subAt(i, j, k)] = get(in, guessSub(t, i, j, k));
-		return f;
+		int water = in.readUnsignedByte();
+		if (water == 0) return f;
+		if (water != 1) throw new IOException("rough ground fine water flag " + water);
+		short[] wx = new short[N * (N + 1)], wz = new short[(N + 1) * N];
+		java.util.Arrays.fill(wx, DhGroundTile.NO_WATER);
+		java.util.Arrays.fill(wz, DhGroundTile.NO_WATER);
+		for (int i = 0; i < N; i++) for (int j = 0; j <= N; j++) if (f.hasEdgeX(i, j)) wx[edgeXAt(i, j)] = in.readShort();
+		for (int i = 0; i <= N; i++) for (int j = 0; j < N; j++) if (f.hasEdgeZ(i, j)) wz[edgeZAt(i, j)] = in.readShort();
+		return f.withWater(wx, wz);
 	}
 
 	static short[] filled(int n) {
@@ -153,3 +180,4 @@ public final class DhGroundFine {
 		return f;
 	}
 }
+

@@ -1,9 +1,13 @@
 package com.yourname.radaraddon.munition.terrain;
 
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
+import com.yourname.radaraddon.worldgen.continent.ContinentField;
+import com.yourname.radaraddon.worldgen.zone.TerrainWorldSnapshot;
+import com.yourname.radaraddon.worldgen.zone.ZoneFieldFunction;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.LevelHeightAccessor;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.DensityFunction;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
@@ -13,8 +17,8 @@ import net.minecraft.world.level.levelgen.RandomState;
 import java.util.Set;
 
 /**
- * Main-thread gate for the vanilla noise column. Custom generators, missing settings keys,
- * and density functions outside reviewed Minecraft levelgen classes stay unsupported.
+ * Main-thread gate for the reviewed noise column. Vanilla functions and this mod's TERR-1/TERR-2 fields are accepted; the
+ * latter require the current overworld's immutable terrain snapshot. Unknown generators/settings/functions stay unsupported.
  */
 public final class AmmoVanillaHeightCapture {
     static final Set<String> VANILLA_SETTINGS = Set.of(
@@ -47,6 +51,8 @@ public final class AmmoVanillaHeightCapture {
         hash = 31 * hash + Long.hashCode(level.getSeed());
         hash = 31 * hash + System.identityHashCode(random);
         hash = 31 * hash + System.identityHashCode(noise);
+        TerrainWorldSnapshot terrain = terrainSnapshot(level);
+        if (terrain != null) hash = 31 * hash + System.identityHashCode(terrain);
         return hash == 0 ? 1 : hash;
     }
 
@@ -57,10 +63,19 @@ public final class AmmoVanillaHeightCapture {
         NoiseBasedChunkGenerator noise = vanillaGenerator(level);
         if (noise == null) return null;
         RandomState random = level.getChunkSource().randomState();
-        if (random == null || !vanillaRouter(random.router())) return null;
+        if (random == null) return null;
+        TerrainWorldSnapshot terrain = terrainSnapshot(level);
+        AmmoDensityReview review = reviewedRouter(random.router(), terrain);
+        if (review == null) return null;
+        TerrainWorldSnapshot captured = review.usesTerrain ? terrain : null;
+        if (captured != null && !captured.isCurrent(level.getServer(), level.getSeed())) return null;
         LevelHeightAccessor height = LevelHeightAccessor.create(level.getMinBuildHeight(), level.getHeight());
         return new AmmoHeightCapture(new AmmoVanillaHeightColumn(noise.getBiomeSource(), noise.generatorSettings(),
-                level.registryAccess().lookupOrThrow(Registries.NOISE), level.getSeed(), height), fingerprint);
+                level.registryAccess().lookupOrThrow(Registries.NOISE), level.getSeed(), height, captured), fingerprint);
+    }
+
+    private static TerrainWorldSnapshot terrainSnapshot(ServerLevel level) {
+        return level.dimension() == Level.OVERWORLD ? TerrainWorldSnapshot.capture(level.getServer(), level.getSeed()) : null;
     }
 
     static boolean vanillaFunction(Class<?> type) {
@@ -71,6 +86,12 @@ public final class AmmoVanillaHeightCapture {
                 || "net.minecraft.world.level.levelgen.Beardifier".equals(name);
     }
 
+    /** Exact reviewed implementations only; their child functions still pass through the complete visitor below. */
+    static boolean terrainFunction(Class<?> type, TerrainWorldSnapshot terrain) {
+        if (type == null || terrain == null || !terrain.isCurrent() || terrain.table() == null) return false;
+        return type == ZoneFieldFunction.class || type == ContinentField.class && terrain.guide() != null;
+    }
+
     private static NoiseBasedChunkGenerator vanillaGenerator(ServerLevel level) {
         if (level == null || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) return null;
         ChunkGenerator generator = level.getChunkSource().getGenerator();
@@ -78,9 +99,9 @@ public final class AmmoVanillaHeightCapture {
         return (NoiseBasedChunkGenerator) generator;
     }
 
-    private static boolean vanillaRouter(NoiseRouter router) {
-        if (router == null) return false;
-        AmmoDensityReview review = new AmmoDensityReview();
+    static AmmoDensityReview reviewedRouter(NoiseRouter router, TerrainWorldSnapshot terrain) {
+        if (router == null) return null;
+        AmmoDensityReview review = new AmmoDensityReview(terrain);
         DensityFunction[] parts = {
                 router.barrierNoise(), router.fluidLevelFloodednessNoise(), router.fluidLevelSpreadNoise(),
                 router.lavaNoise(), router.temperature(), router.vegetation(), router.continents(),
@@ -88,14 +109,15 @@ public final class AmmoVanillaHeightCapture {
                 router.finalDensity(), router.veinToggle(), router.veinRidged(), router.veinGap()
         };
         for (DensityFunction part : parts) {
-            if (part == null) return false;
+            if (part == null) return null;
             try {
                 part.mapAll(review);
             } catch (Throwable ignored) {
-                return false;
+                return null;
             }
-            if (!review.allowed) return false;
+            if (!review.allowed) return null;
         }
-        return true;
+        return review;
     }
 }
+

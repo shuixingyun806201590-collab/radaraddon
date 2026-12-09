@@ -121,9 +121,15 @@ public final class DhGroundServer {
 			if (!m.isEmpty()) RadarAddonMod.LOGGER.info("[DhGround] config brought up to its new defaults:{}", m);
 		}
 		DhGroundWorld world = WORLDS.get(level.dimension());
+		if (com.yourname.radaraddon.worldgen.zone.TerrainWorldSnapshot.capture(level.getServer(), level.getSeed()) == null) return;
+		if (world != null && world.maker != null && !world.maker.current(level)) {
+			if (world.disk != null) world.disk.invalidate();
+			WORLDS.remove(level.dimension());
+			world = null;
+		}
 		if (world == null) {
 			WORLDS.put(level.dimension(), world = new DhGroundWorld(level.dimension().location().hashCode(), DhGroundMaker.of(level)));
-			if (world.maker != null) world.disk = disk(level);
+			if (world.maker != null) world.disk = disk(level, world.maker);
 			if (world.maker != null && DhGroundConfig.meshTruthHeights()) world.heights.disk = truthDisk(level);
 		}
 		if (world.maker == null) {
@@ -132,11 +138,14 @@ public final class DhGroundServer {
 		}
 		DhGroundAsker asker = ASKERS.get(player);
 		if (asker == null) ASKERS.put(player, asker = new DhGroundAsker());
-		if (asker.world != world.name) {
+		if (asker.world != world.name || asker.terrainWorld != world) {
 			asker.ready.clear();
 			asker.columnsToSend.clear();
 			asker.queue.clear();
+			asker.awaiting.clear();
+			asker.sentColoured.clear();
 			asker.world = world.name;
+			asker.terrainWorld = world;
 		}
 		asker.colours = colours;
 		java.util.concurrent.ConcurrentHashMap<Long, CompletableFuture<DhGroundTile>> kept = colours ? world.coloured : world.tiles;
@@ -181,7 +190,7 @@ public final class DhGroundServer {
 			}
 			if (tile != null) {
 				// (being made, for another or made ahead: to this one too when done, once)
-				attach(asker, key, tile, world.name);
+				attach(asker, key, tile, world);
 				continue;
 			}
 			long before = asker.queue.overflow;
@@ -242,13 +251,13 @@ public final class DhGroundServer {
 	}
 
 	/** Tile `key` being made goes to `asker` when done (once, however often it asks meanwhile). */
-	private static void attach(DhGroundAsker asker, long key, CompletableFuture<DhGroundTile> tile, int of) {
+	private static void attach(DhGroundAsker asker, long key, CompletableFuture<DhGroundTile> tile, DhGroundWorld world) {
 		if (!asker.awaiting.add(key)) return;
 		asker.waiting.incrementAndGet();
 		tile.whenComplete((t, error) -> {
-			asker.awaiting.remove(key);
+			if (asker.terrainWorld == world) asker.awaiting.remove(key);
 			asker.waiting.decrementAndGet();
-			if (t != null && asker.world == of) asker.ready.add(t);
+			if (t != null && asker.terrainWorld == world && world.maker.current()) asker.ready.add(t);
 		});
 	}
 
@@ -263,7 +272,7 @@ public final class DhGroundServer {
 		if (!(player.level() instanceof ServerLevel level)) return;
 		DhGroundWorld world = WORLDS.get(level.dimension());
 		asker.queue.tick(now);
-		if (world == null || world.maker == null || world.name != asker.world) return;
+		if (world == null || world.maker == null || asker.terrainWorld != world || !world.maker.current(level)) return;
 		allowance(asker);
 		wake(world, asker);
 	}
@@ -300,7 +309,7 @@ public final class DhGroundServer {
 		try {
 			int n = 0;
 			for (; n < TAKES_A_TURN; n++) {
-				if (asker.world != world.name || asker.waiting.get() >= WAITING_EACH || waiting.get() >= WAITING) break;
+				if (asker.terrainWorld != world || !world.maker.current() || asker.waiting.get() >= WAITING_EACH || waiting.get() >= WAITING) break;
 				long key = asker.queue.take(System.nanoTime());
 				if (key == DhGroundQueue.NONE) break;
 				boolean colours = asker.colours;
@@ -318,10 +327,10 @@ public final class DhGroundServer {
 					if (had.isDone() && t != null) {
 						asker.ready.add(t);
 						known.incrementAndGet();
-					} else attach(asker, key, had, world.name);
+					} else attach(asker, key, had, world);
 					continue;
 				}
-				attach(asker, key, tile, world.name);
+				attach(asker, key, tile, world);
 				waiting.incrementAndGet();
 				// (held here: the server stopping sets the field to null under a thread still at work)
 				java.util.concurrent.Semaphore g = gate;
@@ -355,7 +364,7 @@ public final class DhGroundServer {
 		// Speculative visual work must not compete with overdue collision terrain.
 		if (VS_PRIORITY && tick < vsPriorityUntil) { vsPrefetchSkipped++; return; }
 		DhGroundWorld world = WORLDS.get(level.dimension());
-		if (world == null || world.maker == null || world.name != asker.world) return;
+		if (world == null || world.maker == null || asker.terrainWorld != world || !world.maker.current(level)) return;
 		double x = player.getX(), z = player.getZ(), y = player.getEyeY();
 		Vec3 ship = com.yourname.radaraddon.vs2.VsPhysics.worldPos(com.yourname.radaraddon.vs2.VsPhysics.entityShip(player));
 		if (ship != null) {
@@ -463,7 +472,7 @@ public final class DhGroundServer {
 		return any ? String.format(Locale.ROOT, "%d hits, %d misses, %d tiles in %d files written, %d stale files, %d dropped", hits, misses, written, files, stale, dropped) : "off";
 	}
 
-	private static DhGroundDiskCache disk(ServerLevel level) {
+	private static DhGroundDiskCache disk(ServerLevel level, DhGroundMaker maker) {
 		int mb = DhGroundConfig.meshDiskCacheMB();
 		if (mb <= 0) return null;
 		try {
@@ -474,6 +483,10 @@ public final class DhGroundServer {
 			h = h * 31 + level.getMinBuildHeight();
 			h = h * 31 + level.getHeight();
 			h = h * 31 + level.getSeaLevel();
+			// The settings registry name remains minecraft:overworld when a terrain pack replaces its contents.
+			// Include effective packs and immutable terrain contents; L0's separate truthDisk stamp deliberately does not.
+			h = h * 31 + maker.terrainFingerprint();
+			for (String pack : level.getServer().getWorldData().getDataConfiguration().dataPacks().getEnabled()) h = h * 31 + pack.hashCode();
 			var biomes = level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.BIOME);
 			// (diskd2 11-24: no hits on a restart, 42 files stale: the registry's entries are not in the same order from run to run;
 			// by number now)
@@ -482,7 +495,11 @@ public final class DhGroundServer {
 			java.util.Collections.sort(named);
 			for (String n : named) h = h * 31 + n.hashCode();
 			java.util.zip.CRC32 code = new java.util.zip.CRC32();
-			for (Class<?> c : new Class<?>[] {DhGroundMaker.class, DhGroundColours.class, DhGroundTile.class, DhGroundColumnCache.class, DhGroundMeshMath.class, DhGroundFine.class, DhGroundSplit.class}) {
+			for (Class<?> c : new Class<?>[] {DhGroundMaker.class, DhGroundColours.class, DhGroundTile.class, DhGroundColumnCache.class, DhGroundMeshMath.class, DhGroundFine.class, DhGroundSplit.class,
+					DhGroundContinent.class, DhGroundWater.class, DhGroundFineSurface.class, com.yourname.radaraddon.worldgen.continent.ContinentField.class,
+					com.yourname.radaraddon.worldgen.continent.ContinentSurface.class,
+					com.yourname.radaraddon.worldgen.continent.ContinentShaping.class, com.yourname.radaraddon.worldgen.continent.ContinentGuide.class,
+					com.yourname.radaraddon.worldgen.zone.ZoneFieldConstants.class, com.yourname.radaraddon.worldgen.zone.ZoneDistanceTable.class}) {
 				try (var in = c.getResourceAsStream(c.getSimpleName() + ".class")) {
 					if (in != null) code.update(in.readAllBytes());
 				}
@@ -491,7 +508,7 @@ public final class DhGroundServer {
 			h = h * 31 + (DhGroundConfig.meshFinalDensity() ? 1 : 0) + (DhGroundConfig.meshClimateLerp() ? 2 : 0) + (DhGroundConfig.meshBiomeLattice4() ? 4 : 0) + (DhGroundConfig.meshSharedClimate() ? 8 : 0) + (DhGroundConfig.meshCornerCurve() ? 16 : 0) + (DhGroundMaker.heightsConfigured() == DhGroundMaker.HEIGHTS_COAST ? 32 : 0) + (DhGroundConfig.meshAdaptive() ? 64 : 0);
 			String dim = level.dimension().location().toString().replaceAll("[^a-zA-Z0-9_.-]", "_");
 			java.nio.file.Path dir = level.getServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).resolve("radaraddon_farmesh").resolve(dim);
-			return new DhGroundDiskCache(dir, h, mb * 1024L * 1024L, RadarAddonMod.LOGGER::warn);
+			return new DhGroundDiskCache(dir, h, mb * 1024L * 1024L, RadarAddonMod.LOGGER::warn, maker::current);
 		} catch (RuntimeException | java.io.IOException e) {
 			RadarAddonMod.LOGGER.warn("[DhGround] far ground disk cache not had: {}", e.toString());
 			return null;
@@ -546,17 +563,22 @@ public final class DhGroundServer {
 			long t0 = System.nanoTime(), c0 = CPU.isCurrentThreadCpuTimeSupported() ? CPU.getCurrentThreadCpuTime() : -1;
 			DhGroundTile t = null;
 			try {
+				if (!world.maker.current()) return;
 				DhGroundDiskCache disk = world.disk;
 				t = disk == null ? null : disk.get(key, colours);
 				if (t != null) fromDisk.incrementAndGet();
 				else {
 					t = world.maker.make(DhGroundTile.keyTier(key), DhGroundTile.keyX(key), DhGroundTile.keyZ(key), colours);
+					if (!world.maker.current()) { t = null; return; }
 					if (disk != null) disk.put(t, colours);
 				}
+				if (!world.maker.current()) { t = null; return; }
 				made.incrementAndGet();
 				if (t.empty()) empty.incrementAndGet();
 				nanos.addAndGet(System.nanoTime() - t0);
 				if (c0 >= 0) cpuNanos.addAndGet(CPU.getCurrentThreadCpuTime() - c0);
+			} catch (java.util.concurrent.CancellationException obsolete) {
+				t = null;
 			} catch (Throwable error) {
 				failed.incrementAndGet();
 				if (!saidFailed) {
@@ -565,7 +587,7 @@ public final class DhGroundServer {
 				}
 			} finally {
 				waiting.decrementAndGet();
-				tile.complete(t);
+				tile.complete(world.maker.current() ? t : null);
 			}
 		}
 	}
@@ -678,6 +700,12 @@ public final class DhGroundServer {
 				continue;
 			}
 			if (asker.ready.isEmpty()) continue;
+			DhGroundWorld serving = WORLDS.get(p.level().dimension());
+			if (!(p.level() instanceof ServerLevel servingLevel) || serving == null || serving.maker == null
+					|| asker.terrainWorld != serving || !serving.maker.current(servingLevel)) {
+				asker.ready.clear();
+				continue;
+			}
 			int here = p.level().dimension().location().hashCode();
 			// (four packets a tick at the most: 32 tiles, about 11 KB)
 			for (int packets = 0; packets < 4 && !asker.ready.isEmpty(); packets++) {
@@ -700,6 +728,7 @@ public final class DhGroundServer {
 						batch.set(i, DhGroundTruthHeights.overlay(w.heights, b));
 					}
 				}
+				if (!serving.maker.current(servingLevel)) { asker.ready.clear(); break; }
 				DhGroundNetwork.CHANNEL.send(PacketDistributor.PLAYER.with(() -> p), new DhGroundTilesPacket(here, batch.toArray(new DhGroundTile[0])));
 				sent += batch.size();
 			}
@@ -720,7 +749,7 @@ public final class DhGroundServer {
 			DhGroundAsker asker = at.getValue();
 			if (p.hasDisconnected() || !(p.level() instanceof ServerLevel level)) continue;
 			DhGroundWorld world = WORLDS.get(level.dimension());
-			if (world == null || world.name != asker.world) continue;
+			if (world == null || world.maker == null || asker.terrainWorld != world || !world.maker.current(level)) continue;
 			double reach = loadedReach(level);
 			if (DhGroundTruth.budget() && !asker.sentColoured.isEmpty()) {
 				int keyCount = asker.sentColoured.size();
@@ -757,7 +786,7 @@ public final class DhGroundServer {
 				f[k] = kept.flags();
 				k++;
 			}
-			if (k == 0) continue;
+			if (k == 0 || !world.maker.current(level)) continue;
 			DhGroundNetwork.CHANNEL.send(PacketDistributor.PLAYER.with(() -> p), new DhGroundTruthPacket(world.name, java.util.Arrays.copyOf(xs, k), java.util.Arrays.copyOf(zs, k), java.util.Arrays.copyOf(g, k), java.util.Arrays.copyOf(w, k), java.util.Arrays.copyOf(f, k)));
 			columnsSent += k;
 		}
@@ -827,7 +856,7 @@ public final class DhGroundServer {
 			DhGroundAsker asker = at.getValue();
 			if (p.hasDisconnected() || !(p.level() instanceof ServerLevel level)) continue;
 			DhGroundWorld world = WORLDS.get(level.dimension());
-			if (world == null || world.name != asker.world) continue;
+			if (world == null || world.maker == null || asker.terrainWorld != world || !world.maker.current(level)) continue;
 			double reach = loadedReach(level);
 			// (read again every fifth tick: chunks load slowly; the sending each tick)
 			int keyCount = tick % 5 == 0 && DhGroundTruth.budget() ? asker.sentColoured.size() : 0;
@@ -850,7 +879,10 @@ public final class DhGroundServer {
 				DhGroundTile t = made == null || !made.isDone() ? null : made.getNow(null);
 				int[] kept = world.truth.get(key);
 				if (t == null || kept == null) continue;
-				DhGroundNetwork.CHANNEL.send(PacketDistributor.PLAYER.with(() -> p), new DhGroundTilesPacket(world.name, new DhGroundTile[] {t.withTruth(kept.clone())}));
+				if (!world.maker.current(level)) break;
+				DhGroundTile fresh = t.withTruth(kept.clone());
+				if (DhGroundConfig.meshTruthHeights()) fresh = DhGroundTruthHeights.overlay(world.heights, fresh);
+				DhGroundNetwork.CHANNEL.send(PacketDistributor.PLAYER.with(() -> p), new DhGroundTilesPacket(world.name, new DhGroundTile[] {fresh}));
 				DhGroundTruth.pushed++;
 			}
 		}
@@ -917,3 +949,4 @@ public final class DhGroundServer {
 			+ (DhGroundMaker.TILES_CHECKED.get() > 0 ? String.format(Locale.ROOT, "; column cache proof: tiles %d checked, %d different; columns %d checked, %d different", DhGroundMaker.TILES_CHECKED.get(), DhGroundMaker.TILES_DIFFERENT.get(), DhGroundMaker.COLUMNS_CHECKED.get(), DhGroundMaker.COLUMNS_DIFFERENT.get()) : "");
 	}
 }
+

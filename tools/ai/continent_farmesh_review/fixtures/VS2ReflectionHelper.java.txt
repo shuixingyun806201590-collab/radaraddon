@@ -1,0 +1,11 @@
+package com.yourname.radaraddon.vs2;
+
+import net.minecraft.world.level.Level;
+
+/** Compile-only boundary for an unrelated VS2 live-level guard. This offline harness never calls level capture.
+ * Throwing makes any accidental invocation fail instead of pretending to implement a live Minecraft/VS2 session. */
+public final class VS2ReflectionHelper {
+    public static boolean isLiveMinecraftLevel(Level level) {
+        throw new AssertionError("This offline review must not invoke the live VS2/Minecraft level guard");
+    }
+}

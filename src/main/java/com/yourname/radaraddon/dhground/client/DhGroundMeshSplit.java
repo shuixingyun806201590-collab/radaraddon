@@ -83,13 +83,7 @@ final class DhGroundMeshSplit {
 	 * cell's middle; not where all five are under the sea (the water's flat face is what is seen there, as DhGroundMeshMath.fan).
 	 */
 	static boolean subFan(DhGroundTile t, DhGroundFine f, int i, int j, int k) {
-		int du = k & 1, dv = k >> 1;
-		double a = at(t, f, i, j, du * 2, dv * 2), b = at(t, f, i, j, du * 2 + 2, dv * 2), d = at(t, f, i, j, du * 2, dv * 2 + 2), e = at(t, f, i, j, du * 2 + 2, dv * 2 + 2);
-		double m = at(t, f, i, j, du * 2 + 1, dv * 2 + 1);
-		if (Double.isNaN(a) || Double.isNaN(b) || Double.isNaN(d) || Double.isNaN(e) || Double.isNaN(m)) return false;
-		double sea = t.sea + DhGroundColours.FACE_OVER;
-		if (m < sea && a < sea && b < sea && d < sea && e < sea) return false;
-		return Math.abs(m - (a + b + d + e) / 4) > DhGroundMeshMath.FAN_EPS * (t.cell() / 2.0) / 8.0;
+		return com.yourname.radaraddon.dhground.DhGroundFineSurface.subFan(t, i, j, k);
 	}
 
 	/**
@@ -146,12 +140,7 @@ final class DhGroundMeshSplit {
 	static final int SAMPLE = 0, DIAGONAL = 1, SUB_DIAGONAL = 16;
 
 	static int kind(int u, int v, boolean split, int subs, boolean fan) {
-		if (u == 2 && v == 2) return split || fan ? SAMPLE : DIAGONAL;
-		if (u % 2 == 1 && v % 2 == 1) {
-			int k = (u >> 1) + (v >> 1) * 2;
-			return (subs >> k & 1) != 0 ? SAMPLE : SUB_DIAGONAL | k;
-		}
-		return SAMPLE;
+		return com.yourname.radaraddon.dhground.DhGroundFineSurface.kind(u, v, split, subs, fan);
 	}
 
 	/** The two places whose middle a DIAGONAL or SUB_DIAGONAL place sits at, as {u0, v0, u1, v1}. */
@@ -196,3 +185,4 @@ final class DhGroundMeshSplit {
 		return (at(t, t.fine, i, j, d[0], d[1], tiles) + at(t, t.fine, i, j, d[2], d[3], tiles)) / 2;
 	}
 }
+

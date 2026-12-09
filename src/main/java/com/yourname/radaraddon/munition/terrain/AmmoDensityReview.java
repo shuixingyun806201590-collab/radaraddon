@@ -1,16 +1,26 @@
 package com.yourname.radaraddon.munition.terrain;
 
+import com.yourname.radaraddon.worldgen.zone.TerrainWorldSnapshot;
 import net.minecraft.world.level.levelgen.DensityFunction;
 
 /** Main-thread walk. Returning the same node avoids rewriting the live router. */
 final class AmmoDensityReview implements DensityFunction.Visitor {
     boolean allowed = true;
+    boolean usesTerrain;
+    private final TerrainWorldSnapshot terrain;
+
+    AmmoDensityReview() { this(null); }
+
+    AmmoDensityReview(TerrainWorldSnapshot terrain) { this.terrain = terrain; }
 
     @Override
     public DensityFunction apply(DensityFunction function) {
-        if (!AmmoVanillaHeightCapture.vanillaFunction(function == null ? null : function.getClass())) {
-            allowed = false;
+        Class<?> type = function == null ? null : function.getClass();
+        if (!AmmoVanillaHeightCapture.vanillaFunction(type)) {
+            if (AmmoVanillaHeightCapture.terrainFunction(type, terrain)) usesTerrain = true;
+            else allowed = false;
         }
         return function;
     }
 }
+

@@ -20,14 +20,13 @@ import java.nio.file.Path;
 /**
  * TERR-0/TERR-1 registration: the names {@code radaraddon:zone_blend} (TERR-0 sample, registered but unused),
  * {@code radaraddon:in_zone} and {@code radaraddon:zone_field} (TERR-1), and the built-in optional data pack that wraps vanilla
- * {@code overworld/continents}, {@code overworld/erosion} and {@code overworld/offset}. The pack is a FEATURE source, so it is listed on the create-world
- * data pack screen but never enabled by itself: without it the overworld settings are untouched. It is only offered at all with
- * the JVM switch {@code -Dradaraddon.zoneTerrainPack=true} (TERR-0 review, must-do 1); the integration session decides when the
- * switch goes.
+ * {@code overworld/continents}, {@code overworld/erosion} and {@code overworld/offset}. Both terrain packs remain discoverable
+ * so existing selections can be reopened without launcher flags. FEATURE prevents Minecraft from adding both on its own;
+ * {@link TerrainPackSelection} chooses TERR-2 by default while respecting explicit disablement and existing TERR-1 saves.
  */
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.MOD)
 public final class ZoneTerrainSetup {
-	public static final String PACK_ID = "radaraddon_zone_terrain";
+	public static final String PACK_ID = TerrainPackPolicy.LEGACY;
 	static final String PACK_DIR = "radaraddon_packs/zone_terrain";
 
 	private ZoneTerrainSetup() {}
@@ -42,29 +41,29 @@ public final class ZoneTerrainSetup {
 				h.register(new ResourceLocation(RadarAddonMod.MOD_ID, "in_zone"), InZoneCondition.CODEC.codec()));
 	}
 
-	/** JVM switch for offering TERR-1's pack: {@code -Dradaraddon.zoneTerrainPack=terr1} (default off). Since TERR-2 (Fable review
-	 *  11-24 must-do 1) one switch value offers one pack: {@code =true} offers only TERR-2's continent pack, so the two packs (both
-	 *  override continents/erosion/offset) are never offered together. */
+	/** Compatibility accessor: the legacy pack is always discoverable; selection is decided per world. */
 	public static boolean packSwitchOn() {
-		return "terr1".equals(System.getProperty(PACK_SWITCH));
+		return true;
 	}
 
-	/** {@code -Dradaraddon.zoneTerrainPack=true}: offer TERR-2's continent pack. */
+	/** The continent pack is always discoverable, including when a launch switch suppresses its default selection. */
 	public static boolean continentSwitchOn() {
-		return "true".equals(System.getProperty(PACK_SWITCH));
+		return true;
 	}
 
-	public static final String PACK_SWITCH = "radaraddon.zoneTerrainPack";
+	public static final String PACK_SWITCH = TerrainPackPolicy.SWITCH;
 
 	@SubscribeEvent
 	public static void onAddPackFinders(AddPackFindersEvent event) {
 		if (event.getPackType() != PackType.SERVER_DATA || !packSwitchOn()) return;
 		Path root = ModList.get().getModFileById(RadarAddonMod.MOD_ID).getFile().findResource(PACK_DIR.split("/"));
-		if (!Files.isDirectory(root)) return;
+		if (!Files.isDirectory(root)) throw new IllegalStateException("Missing bundled terrain data pack: " + PACK_DIR);
 		event.addRepositorySource(consumer -> {
 			Pack pack = Pack.readMetaAndCreate(PACK_ID, Component.literal("RadarAddon: campaign zone terrain (TERR-1)"), false,
 					id -> new PathPackResources(id, root, true), PackType.SERVER_DATA, Pack.Position.TOP, PackSource.FEATURE);
-			if (pack != null) consumer.accept(pack);
+			if (pack == null) throw new IllegalStateException("Cannot read bundled terrain data pack: " + PACK_ID);
+			consumer.accept(pack);
 		});
 	}
 }
+
