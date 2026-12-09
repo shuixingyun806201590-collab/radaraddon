@@ -7,6 +7,7 @@ import com.yourname.radaraddon.radar.AirborneCaptureState;
 import com.yourname.radaraddon.radar.RadarObservation;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.UUID;
 
@@ -18,6 +19,8 @@ import java.util.UUID;
  */
 public final class RadarFlightDiagnostics {
     public static final int SAMPLE_TICKS = 20, MAX_PROCESS_LINES = 32;
+    /** The last process slot belongs to the first control exit, even after a long sampled flight. */
+    public static final int MAX_ORDINARY_PROCESS_LINES = MAX_PROCESS_LINES - 1;
     private static final String NBT = "radaraddon_rf_diag";
     // Existing exact launch receiver contract (AIRBORNE=1), not a new target or ownership tag.
     private static final String CUE_TAG = "radaraddon_rf_source_target";
@@ -64,6 +67,59 @@ public final class RadarFlightDiagnostics {
     /** The caller may reuse a kind it has already resolved for guidance. */
     public static void waiting(Entity missile, AamKind kind, String reason, long currentShip) {
         sample(missile, kind, "waiting:" + text(reason), currentShip, null, Double.NaN);
+    }
+
+    /** Fallback for a shared control-exit marker with no already-resolved world kinematics. */
+    public static void controlExit(Entity missile, String reason) {
+        if (nativeKind(missile) == null) return;
+        CompoundTag tag = missile.getPersistentData();
+        long target = tag.getLong("target_ship");
+        if (target == 0L) target = tag.getLong("ai_target_ship");
+        controlExit(missile, reason, target, null, null, null, null,
+                Double.NaN, Double.NaN, Double.NaN);
+    }
+
+    /**
+     * Call before a control decision clears the target/contract. All kinematics and thresholds come from that
+     * existing decision; this is not a new observation or a terminal event. Missile velocity is blocks/tick,
+     * target velocity and available lateral acceleration are already in m/s and m/s^2 respectively.
+     */
+    public static void controlExit(Entity missile, String reason, long currentShip,
+                                   Vec3 worldPos, Vec3 missileVelocityBpt, Vec3 aimWorld, Vec3 targetVelocityMps,
+                                   double losRad, double limitRad, double availableAccelMps2) {
+        AamKind kind = nativeKind(missile);
+        if (kind == null) return;
+        CompoundTag d = ledger(missile);
+        if (d.getBoolean("controlExit") || d.getBoolean("end") || !processLine(d, true)) return;
+        d.putBoolean("controlExit", true);
+        boolean position = finite(worldPos), aim = finite(aimWorld);
+        Vec3 velocityMps = finite(missileVelocityBpt) ? missileVelocityBpt.scale(20.0) : null;
+        boolean velocity = finite(velocityMps), targetVelocity = finite(targetVelocityMps);
+        Vec3 toAim = position && aim ? aimWorld.subtract(worldPos) : null;
+        double range = finite(toAim) ? distance(toAim.length()) : Double.NaN;
+        double speed = velocity ? distance(velocityMps.length()) : Double.NaN;
+        double targetSpeed = targetVelocity ? distance(targetVelocityMps.length()) : Double.NaN;
+        double closing = velocity && targetVelocity && Double.isFinite(range) && range > 1.0e-9
+                ? number(velocityMps.subtract(targetVelocityMps).dot(toAim.scale(1.0 / range))) : Double.NaN;
+        double accel = distance(availableAccelMps2);
+        double turnRadius = Double.isFinite(speed) && accel > 0.0 ? distance(speed * speed / accel) : Double.NaN;
+        boolean snapshot = d.contains("sampleAge");
+        RadarAddonMod.LOGGER.info("[radar-flight] entity={} uuid={} type={} kind={} age={} stage={} reason={} "
+                        + "state={} cueShip={} currentShip={} stateSource={} stateAgeTicks={} "
+                        + "posX={} posY={} posZ={} aimX={} aimY={} aimZ={} "
+                        + "velXMps={} velYMps={} velZMps={} targetVelXMps={} targetVelYMps={} targetVelZMps={} "
+                        + "range={} speedMps={} targetSpeedMps={} closingMps={} losDeg={} limitDeg={} "
+                        + "availableAccelMps2={} turnRadius={} alive={} removed={}",
+                missile.getId(), missile.getUUID(), missile.getType().toShortString(), kind.name(), missile.tickCount,
+                "control_exit", text(reason), snapshot ? d.getString("state") : "unknown", missile.getPersistentData().getLong(CUE_TAG),
+                currentShip, snapshotSource(d), snapshot ? age(missile.tickCount, d.getInt("sampleAge")) : "unknown",
+                position ? worldPos.x : Double.NaN, position ? worldPos.y : Double.NaN, position ? worldPos.z : Double.NaN,
+                aim ? aimWorld.x : Double.NaN, aim ? aimWorld.y : Double.NaN, aim ? aimWorld.z : Double.NaN,
+                velocity ? velocityMps.x : Double.NaN, velocity ? velocityMps.y : Double.NaN, velocity ? velocityMps.z : Double.NaN,
+                targetVelocity ? targetVelocityMps.x : Double.NaN, targetVelocity ? targetVelocityMps.y : Double.NaN,
+                targetVelocity ? targetVelocityMps.z : Double.NaN,
+                range, speed, targetSpeed, closing, degrees(losRad), degrees(limitRad), accel, turnRadius,
+                missile.isAlive(), missile.isRemoved());
     }
 
     /** One attempted fuze per entity, reserved independently of the process quota. */
@@ -141,8 +197,13 @@ public final class RadarFlightDiagnostics {
     }
 
     private static boolean processLine(CompoundTag d) {
+        return processLine(d, false);
+    }
+
+    private static boolean processLine(CompoundTag d, boolean controlExit) {
         int lines = Math.max(0, d.getInt("lines"));
-        if (lines >= MAX_PROCESS_LINES) return false;
+        int limit = controlExit || d.getBoolean("controlExit") ? MAX_PROCESS_LINES : MAX_ORDINARY_PROCESS_LINES;
+        if (lines >= limit) return false;
         d.putInt("lines", lines + 1);
         return true;
     }
@@ -174,6 +235,16 @@ public final class RadarFlightDiagnostics {
 
     private static double distance(double value) {
         return Double.isFinite(value) && value >= 0.0 && value < Double.MAX_VALUE ? value : Double.NaN;
+    }
+
+    private static double number(double value) { return Double.isFinite(value) ? value : Double.NaN; }
+
+    private static double degrees(double radians) {
+        return Double.isFinite(radians) && radians >= 0.0 ? number(Math.toDegrees(radians)) : Double.NaN;
+    }
+
+    private static boolean finite(Vec3 v) {
+        return v != null && Double.isFinite(v.x) && Double.isFinite(v.y) && Double.isFinite(v.z);
     }
 
     private static void emit(Entity missile, AamKind kind, CompoundTag d, String stage, String reason,

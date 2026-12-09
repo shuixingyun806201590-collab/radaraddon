@@ -1,0 +1,21 @@
+CANDIDATE analytic_level         closest=0.3123m tick=137 overshoot=137 commands=127 speed88=314.00m/s range128=124.55m terminal=true
+BASELINE  analytic_level         closest=109.4612m tick=138 overshoot=140 commands=44 speed88=307.84m/s range128=181.39m terminal=false
+CANDIDATE analytic_above         closest=0.0681m tick=137 overshoot=137 commands=127 speed88=315.17m/s range128=137.52m terminal=true
+BASELINE  analytic_above         closest=188.3720m tick=139 overshoot=140 commands=44 speed88=307.46m/s range128=248.37m terminal=false
+CANDIDATE analytic_crossing      closest=0.3794m tick=139 overshoot=139 commands=129 speed88=313.77m/s range128=157.03m terminal=true
+BASELINE  analytic_crossing      closest=166.1509m tick=140 overshoot=140 commands=44 speed88=306.72m/s range128=242.84m terminal=false
+CANDIDATE near_log_offset_0      closest=0.0066m tick=137 overshoot=137 commands=127 speed88=310.61m/s range128=133.40m terminal=true
+BASELINE  near_log_offset_0      closest=131.1059m tick=139 overshoot=140 commands=44 speed88=303.69m/s range128=204.81m terminal=false
+CANDIDATE near_log_offset_1      closest=0.3937m tick=138 overshoot=138 commands=128 speed88=310.62m/s range128=152.66m terminal=true
+BASELINE  near_log_offset_1      closest=131.8806m tick=140 overshoot=140 commands=44 speed88=303.70m/s range128=220.51m terminal=false
+CANDIDATE near_log_offset_2      closest=0.1323m tick=136 overshoot=136 commands=126 speed88=310.61m/s range128=114.19m terminal=true
+BASELINE  near_log_offset_2      closest=130.3473m tick=137 overshoot=137 commands=43 speed88=303.69m/s range128=189.81m terminal=false
+CANDIDATE near_log_offset_3      closest=0.4211m tick=137 overshoot=137 commands=127 speed88=310.66m/s range128=134.32m terminal=true
+BASELINE  near_log_offset_3      closest=133.9104m tick=139 overshoot=140 commands=44 speed88=303.68m/s range128=207.50m terminal=false
+CANDIDATE near_log_offset_4      closest=0.0301m tick=137 overshoot=137 commands=127 speed88=310.57m/s range128=132.53m terminal=true
+BASELINE  near_log_offset_4      closest=128.4725m tick=139 overshoot=140 commands=44 speed88=303.71m/s range128=202.22m terminal=false
+CANDIDATE near_log_offset_5      closest=0.1389m tick=137 overshoot=137 commands=127 speed88=310.60m/s range128=129.67m terminal=true
+BASELINE  near_log_offset_5      closest=131.8852m tick=139 overshoot=140 commands=44 speed88=303.66m/s range128=202.57m terminal=false
+CANDIDATE near_log_offset_6      closest=0.3847m tick=138 overshoot=138 commands=128 speed88=310.63m/s range128=137.40m terminal=true
+BASELINE  near_log_offset_6      closest=130.6064m tick=139 overshoot=140 commands=44 speed88=303.72m/s range128=207.48m terminal=false
+78 PASS: actual RF schedule/PN/G/publisher/kernel; world and observations substituted; no Forge or exact-shot claim

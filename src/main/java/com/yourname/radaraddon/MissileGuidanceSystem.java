@@ -861,7 +861,16 @@ public class MissileGuidanceSystem {
             double distAim = missile.position().distanceTo(impactAim);
             boolean forceTerm = runtime.phase == SeekerPhase.TERMINAL
                     || runtime.phase == SeekerPhase.LOST_MEMORY;
-            if (!runtime.shouldSteerThisTick(level.getGameTime(), distAim, forceTerm)) {
+            boolean steerDue = runtime.shouldSteerThisTick(level.getGameTime(), distAim, forceTerm);
+            // RF observations stay rate-limited, but the legacy aero controller needs a command every tick.
+            // hold() aims along the current velocity: using it between PN updates cancels the turn while
+            // gravity keeps acting. IR already separates observation sampling from continuous steering.
+            boolean continuousRadarAam = measuredRf
+                    && (aamKind == AamKind.SARH_FOX1 || aamKind == AamKind.ARH_FOX3_MED
+                    || aamKind == AamKind.ARH_FOX3_FAR)
+                    && com.yourname.radaraddon.fleet.FleetRound.of(missile) == null
+                    && !com.yourname.radaraddon.munition.runtime.MunitionRuntime.managed(missile);
+            if (!steerDue && !continuousRadarAam) {
                 if (com.yourname.radaraddon.fleet.FleetRound.of(missile) != null
                         && !AamDropSafe.inFreefall(missile) && !AamDropSafe.isDud(missile)) {
                     com.yourname.radaraddon.fleet.FleetRadarGuidance.continueCommand(missile);
@@ -1527,6 +1536,10 @@ public class MissileGuidanceSystem {
                     com.yourname.radaraddon.guidance.SeekerGLimit.overshootRad(
                             com.yourname.radaraddon.guidance.SeekerGLimit.isAi(missile)),
                     vel.length(), gateG, losLen)) {
+                com.yourname.radaraddon.guidance.aam.RadarFlightDiagnostics.controlExit(
+                        missile, "recover_rejected", passId, pos, vel, impactAim, targetVelMps,
+                        losRad, com.yourname.radaraddon.guidance.SeekerGLimit.overshootRad(
+                                com.yourname.radaraddon.guidance.SeekerGLimit.isAi(missile)), gateG);
                 com.yourname.radaraddon.guidance.SeekerGLimit.markOvershoot(missile);
                 com.yourname.radaraddon.flight.FlightPublisher.hold(missile);
                 return null;

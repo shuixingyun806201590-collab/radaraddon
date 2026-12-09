@@ -228,3 +228,73 @@ python tools/ai/ir_flight_diagnostics/run.py
 独立审查已核对真实玩家VS发射链、近炸和两处原生爆炸接点，复跑前后对照；主会话检查共享文件合入及最终诊断/IR回归。源码候选推送同一fix分支，整包构建仍需项目Windows依赖环境。没有生成、封存或部署新的jar，没有宣称已做客户端/专服实飞、固定玩家目标实际损伤或任意形状船体命中验证。后续验收用同一固定玩家载具，核对实际安装提交、`radar-flight`完整UUID、`aam_radar_hull_proximity`/原生接触及对应 `weapon-destruction` 的真实船号与破坏数。
 
 新增经验与索引均在预算内；本轮只核新增文档链接和变更范围，不重复把已知缺依赖/超预算的局部检出 `workspace.py check` 当全仓通过。
+
+
+## 再次反馈雷达未中：保持中段控制连续
+
+用户提供 `latest(2).log` 和稳定跟踪截图，继续同一修复授权。基线为已交付的 `827aeb05efbbdceb14e423afe24da80aa520e69a`。主会话整合、验证与提交；独立任务分别负责飞行闭环、生命周期/观测单位审查、退出诊断。生产改动限 `MissileGuidanceSystem` 的调度和拒绝回转日志、`SeekerGLimit` 的清除前日志、`RadarFlightDiagnostics` 的有界事件；飞行积分、射程和引信参数未修改。
+
+已复查 [TK-002](../../../工作经验/tech/TK-002-fleet-guidance-altitude.md)、[导弹气动经验](../../../工作经验/lessons/missile-aero-energy.md) 与 [TK-012](../../../工作经验/tech/TK-012-own-ship-guard.md)。本轮是“观测分频不能中断逐tick舵令”在机载RF路径的再次复发，故同时更新原技术卡和雷达经验，未另造任务卡。
+
+### 现场可确定的阶段
+
+[原始记录摘录](../evidence/radar-control-cadence-20261209/runtime-excerpt.log)保留上传文件SHA256及原行号。19:47:14发射的是实体1803、UUID `647ade47-d5b2-48f0-844b-b8ce7626b1ca`，最终类型明确为 `ARH_FOX3_FAR`；144为发射平台，118为目标。
+
+该弹9条逐发样本的cue/current/observed目标均为118，距离1774.46→1659.44→1623.39→1594.41→1354.90→1066.54→768.82→472.29→197.77米。age25由弹上接收器开始ACQUIRING，age28进入TRACKING。最后age128仍为TRACKING，观测仅旧1 tick，实体alive=true、removed=false。其后没有同UUID的fuze/end/blast_submit，也没有用完日志额度。由此可排除“这些已记录阶段根本没有锁到118”，但不能由缺日志推断实体已消失或已经爆炸。
+
+19:48:14的IR实体2695以 `direct_voxel` 命中118，后续 `sourceUuid=107e00e9-df2e-4d10-b764-dc87b1dcd31f` 的破坏结果为 `shipBroken=325`，不属于雷达实体1803。RF记录的 `positionError=1.72` 是观测误差字段，不是脱靶距离。运行包仍是 `build=unknown dirty=true`，新诊断证明对应路径存在，不能证明完整运行包逐字等于某个提交。
+
+### 可复现的控制缺口与修复
+
+原MGS中段调用 `shouldSteerThisTick`，每3 tick才进入PN/转向；其余刻调用 `FlightPublisher.hold`。hold会按当前速度方向重新生成气动指令，并没有保持上一刻PN要求的转向，重力却每刻继续作用。闭环里目标观测持续有效，旧调度仍从侧面或下方擦过；最近距超过原80米末段门槛时，一直无法进入原本逐tick更新的TERMINAL阶段。
+
+候选先照常执行 `shouldSteerThisTick` 更新年龄和阶段，然后让已由managed RF接管的纯SARH、ARH MED/FAR legacy空空弹每tick继续执行原PN/气动控制。传感器采样保持原3 tick，无新命令缓存。IR、双模、VLS、fleet自有控制和managed刚体弹体不进入新路径；上游缺观测/LOST/本舰/过靶等早退，以及下游冷落、哑弹和每维度64枚末段预算保留。没有加第二次积分、移除重力、提高G或扩大近炸半径。
+
+运行链审查未发现age128寿命截止，也未发现RF/IR世界位置或m/s速度来源的重复转换；实际far1为legacy原生实体，chunk-free hooks已就绪，AAM重新加入有恢复登记。现有证据不支持顺手修改生命周期或回波模型。上述控制缺口能够制造本次症状，但现有记录没有末段全轨迹，仍不把它写成1803现场唯一且已完全证实的因果链。
+
+### 清除目标前补齐退出证据
+
+旧路径在 `AamRecover.allow` 拒绝回转后调用 `markOvershoot`，清掉目标与合同；下刻在 `shipId==0 && overshot` 分支提前退出，位置早于所有常规sample，形成诊断盲区。
+
+现于拒绝段清除前记录一次 `stage=control_exit reason=recover_rejected`，直接复用该判定已有的passId、世界位置/瞄点、弹速、目标速度、LOS和限制角、可用横向加速度；弹速从blocks/tick转换一次，目标速度原本已为m/s。由这些数值计算距离、闭合率和转弯半径，无额外世界或雷达查询。项目旧变量名gateG实际为m/s²，因此日志字段明确为 `availableAccelMps2`。中央 `markOvershoot` 提供 `overshoot_mark` 去重兜底，未知几何保持NaN，不用实体船坞坐标冒充世界值。
+
+32条过程额度改为普通最多31条、首个control_exit保留1条；引信/终止/首次成功提交仍各1条，总上限35。详情与兜底合计仅一条，实体NBT持久额度不重置；AI、IR、客户端和VLS资格仍由原诊断门排除。control_exit表示原控制决策，既不是新观测，也不是爆炸或伤害证据。
+
+### 最终验证
+
+新增回放直接提取两版MGS调度块及当前运动分支，执行生产runtime、PN、G限制、飞行档案、WORLD_DEFAULT倍率、FlightPublisher、step guard、气动核和ColdEject数学。加入10 tick冷落、点火后发动机计数、分段推力和原生实体0.99阻力；同一组初态只隔离旧/新调度，未按候选修改G、推力或验收阈值。
+
+| 同初态场景 | 基线调度最近距 | 候选最近距 |
+| --- | ---: | ---: |
+| 静止同高度目标 | 109.4612米 | 0.3123米 |
+| 静止高200米目标 | 188.3720米 | 0.0681米 |
+| 横向移动目标 | 166.1509米 | 0.3794米 |
+| 日志附近参考点及六个偏移 | 128.4725–133.9104米 | 0.0066–0.4211米 |
+
+旧调度10组均未进入5米几何邻域并触发过靶；候选10组均进入，且真实runtime到达TERMINAL。回放不执行VS接触或起爆，继续飞过参考点后仍可能触发原过靶保护，这不是实际弹体已命中后的运行结果。附近参考点取后来的IR爆点，并非已知RF精确船心；对应旧回放age128距离204.81米，只能与日志197.77米作量级/趋势核对，不能冒充1803逐刻复演。
+
+独立审查纠正初版夹具的两个问题：`everyTick || shouldSteerThisTick` 的短路会漏掉阶段更新，且最早回放未包括冷发射。最终两版均调用真实阶段更新并加入冷落，前面简化回放约80米对1–2米的数字不再作为验收证据。Minecraft箭实体首拍重力和冷发射的精确先后仍为夹具边界，默认倍率也不能视为从该日志读取的实际存档配置。
+
+| 检查 | 合并后结果 | 证据 |
+| --- | --- | --- |
+| 实际调度/运动闭环及LOST、空观测、类型、冷落、哑弹、预算边界 | 78项通过；10组旧/新闭环同批比较 | [正对照](../evidence/radar-control-cadence-20261209/replay-positive.log) |
+| 独立旧调度按同一小于5米要求验收 | 真实exit 1，首个场景109.46米而失败 | [负对照](../evidence/radar-control-cadence-20261209/replay-negative.log) |
+| 实际退出/清除接线与有界诊断 | 109项通过 | [诊断](../evidence/radar-control-cadence-20261209/diagnostics.log) |
+| 原RF重新捕获与玩家VS引信 | 502/502、30/30 | [重捕](../evidence/radar-control-cadence-20261209/rf-recapture.log)、[引信](../evidence/radar-control-cadence-20261209/rf-fuze.log) |
+| 原红外交接与诊断 | 799/799、77/77 | [交接](../evidence/radar-control-cadence-20261209/ir-handoff.log)、[IR诊断](../evidence/radar-control-cadence-20261209/ir-diagnostics.log) |
+
+诊断台架编译真实 `AamRecover`，提取真实MGS拒绝段和 `SeekerGLimit.markOvershoot/isAi/overshootRad`，确认发出日志时原目标/合同尚未清除，随后按原逻辑清除并hold，详细调用和中央兜底只产生一条；还核对AI纯IR豁免及其他IR/AI原行为。世界、合同常量和hold/爆炸边界采用替身，未把接线验证冒充完整Forge集成。
+
+```text
+python tools/ai/test_radar_motion_replay.py --baseline <827aeb05源码目录>
+python tools/ai/test_radar_motion_replay.py --baseline <827aeb05源码目录> --baseline-only
+python tools/ai/radar_flight_diagnostics/run.py
+python tools/ai/radar_seeker_reacquire/run.py
+python tools/ai/test_radar_player_vs_fuze.py
+python tools/ai/test_ir_flight_handoff.py
+python tools/ai/ir_flight_diagnostics/run.py
+```
+
+第二条预期失败；第一条是同批前后比较，无baseline参数可只跑候选验收。独立审查复跑修正后的核心闭环并核对19个未改飞行依赖，主会话再跑最终合并候选，无阻断项。
+
+本轮继续交付同一fix分支的源码、回归和证据，未生成、封存或部署jar。整包Forge/Windows依赖与真实VS世界仍不在当前环境，尚不能报告实机命中或损伤成功。下次用实际打包该提交的版本复测同一固定玩家载具，按完整UUID关联 `control_exit`、引信/原生接触、`blast_submit` 和最终 `weapon-destruction`；界面“稳定跟踪”单独不能作为命中验收。仅核本轮文档链接/预算，既有局部检出综合检查阻塞未伪报通过。

@@ -1,7 +1,7 @@
 # TK-002 新舰载弹雷达制导不转向、不抬升
 
-- 状态：代码/数值已修，实机待验｜首次：2026-10-16｜最近复发：2026-11-02｜约4轮
-- 关键词：鱼叉 玛瑙 冥河 长钉 垂发 直射 坠地 负闭合 PN hold 地形
+- 状态：代码/数值已修，实机待验｜首次：2026-10-16｜最近复发：2026-12-09｜舰载约4轮，机载RF复发1轮
+- 关键词：鱼叉 玛瑙 冥河 长钉 垂发 直射 坠地 负闭合 PN hold 地形 雷达弹擦过 分频 连续舵令
 - 模块：MissileGuidanceSystem、FleetRadarGuidance、FleetAimCommand、FlightPublisher、FlightKernelWork
 - [任务/证据](../../docs/ai/tasks/2026-10-16-fleet-runtime-fixes.md)；[模型接缝经验](../lessons/fleet-model-rendering.md)
 
@@ -25,3 +25,4 @@
 ## 复发记录
 2026-10-16｜前轮遗漏雷达有目标和分频连续控制｜见第三轮任务卡。
 2026-11-02｜未加载区块固定0.25爬升无上限，远航段爬到y=232+，末24格俯冲过靶入海｜[FSL-1](../../docs/ai/tasks/2026-11-02-fleet-sea-level.md)、`test_fleet_sea_level.py`。
+2026-12-09｜机载SARH/ARH legacy弹复用MGS中段3 tick调度，空档hold仍按当前速度方向积分，取消转向后触发过靶清目标。RF观测正常不等于控制连续；原近炸补丁不能修复百米级脱靶。现先更新原runtime阶段，再对已有managed RF观测的纯雷达AAM逐tick控制，扫描/物理参数不改；fleet/刚体/IR及失测、冷落、哑弹、末段预算原门保留。`test_radar_motion_replay.py` 含真实PN/G/气动与10tick冷落，78项通过，旧调度同验收真实失败；附近参考点不是精确实飞还原。新增清目标前control_exit限额记录。见[任务证据](../../docs/ai/tasks/2026-12-09-vs-target-reacquisition.md)、[经验](../lessons/radar-player-vs-fuze-reacquire.md)。

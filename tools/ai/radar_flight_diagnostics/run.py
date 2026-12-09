@@ -1,7 +1,8 @@
 """Run production RF diagnostics with minimal entity/NBT/logging fixtures, no scene or terrain APIs.
 
-This verifies diagnostic bounds, freshness, identities and side effects, plus the real MGS diagnostic callbacks
-around a simulated detonation boundary. It does not simulate Forge integration, missile flight or damage.
+This verifies diagnostic bounds, freshness, identities and side effects, plus real MGS diagnostic callbacks
+around a simulated detonation boundary and the actual recovery-reject/overshoot transitions. It does not
+simulate Forge integration, missile flight or damage.
 """
 from pathlib import Path
 import re
@@ -57,11 +58,15 @@ stub("net.minecraft.world.level", "Level", """public class Level {
 }
 """)
 stub("net.minecraft.server.level", "ServerLevel", "public class ServerLevel extends net.minecraft.world.level.Level {}")
+stub("org.jetbrains.annotations", "Nullable", "public @interface Nullable {}")
 stub("net.minecraft.world.phys", "Vec3", """public class Vec3 {
     public static final Vec3 ZERO=new Vec3(0,0,0);
     public final double x,y,z;
     public Vec3(double x,double y,double z){this.x=x;this.y=y;this.z=z;}
     public double length(){return Math.sqrt(x*x+y*y+z*z);}
+    public Vec3 scale(double n){return new Vec3(x*n,y*n,z*n);}
+    public Vec3 subtract(Vec3 v){return new Vec3(x-v.x,y-v.y,z-v.z);}
+    public double dot(Vec3 v){return x*v.x+y*v.y+z*v.z;}
     public double distanceTo(Vec3 v){double a=x-v.x,b=y-v.y,c=z-v.z;return Math.sqrt(a*a+b*b+c*c);}
 }
 """)
@@ -79,14 +84,15 @@ public class Entity {
     public final net.minecraft.server.level.ServerLevel world=new net.minecraft.server.level.ServerLevel();
     public Vec3 pos=Vec3.ZERO,velocity=Vec3.ZERO;
     public int tickCount;
+    public int positionReads,velocityReads;
     public boolean alive=true,removed;
     public CompoundTag getPersistentData(){return tag;}
     public UUID getUUID(){return uuid;}
     public int getId(){return id;}
     public Level level(){return world;}
     public EntityType getType(){return new EntityType();}
-    public Vec3 position(){return pos;}
-    public Vec3 getDeltaMovement(){return velocity;}
+    public Vec3 position(){positionReads++;return pos;}
+    public Vec3 getDeltaMovement(){velocityReads++;return velocity;}
     public boolean isAlive(){return alive;}
     public boolean isRemoved(){return removed;}
 }
@@ -96,6 +102,7 @@ public class RadarAddonMod {
     public static final Log LOGGER=new Log();
     public static class Log {
         public boolean enabled=true;
+        public net.minecraft.world.entity.Entity watch;
         public final List<Map<String,Object>> lines=new ArrayList<>();
         public final List<Object[]> warnings=new ArrayList<>();
         public boolean isInfoEnabled(){return enabled;}
@@ -106,6 +113,15 @@ public class RadarAddonMod {
                 row.put(token.substring(0,token.length()-3),args[i++]);
             if(i!=args.length)throw new AssertionError("placeholder count");
             row.put("_boundaryReturned",MissileGuidanceSystem.boundaryReturned);
+            if(watch!=null){
+                var tag=watch.getPersistentData();
+                row.put("_targetAtEmit",tag.getLong("target_ship"));
+                row.put("_overshotAtEmit",tag.getBoolean(com.yourname.radaraddon.guidance.SeekerGLimit.NBT_OVERSHOOT));
+                row.put("_guidedAtEmit",tag.getBoolean("radaraddon_guided"));
+                row.put("_ownsAtEmit",tag.getBoolean(com.yourname.radaraddon.guidance.GuidanceContract.NBT_OWNS));
+                row.put("_contractAtEmit",tag.contains(com.yourname.radaraddon.guidance.GuidanceContract.NBT_CONTRACT));
+                row.put("_holdsAtEmit",com.yourname.radaraddon.flight.FlightPublisher.calls);
+            }
             lines.add(row);
         }
         public void warn(String format,Object... args){
@@ -134,6 +150,35 @@ stub(BASE + ".guidance.aam", "Groundmissile2Fixture", "public class Groundmissil
 # These MGS methods are extracted unchanged. Only the unavailable actual detonation is a boundary fixture;
 # diagnostic calls, their ordering, marker resolution and the legacy detonation log all execute real source.
 guidance = (JAVA / "com/yourname/radaraddon/MissileGuidanceSystem.java").read_text(encoding="utf-8")
+# Compile the exact production rejection block and shared marker, with their real recovery predicate.
+# Contract storage names and hold() are fixtures; neither contract ownership nor flight physics is simulated.
+recover_reject = method(guidance, "if (!com.yourname.radaraddon.guidance.AamRecover.allow(")
+seeker = (JAVA / "com/yourname/radaraddon/guidance/SeekerGLimit.java").read_text(encoding="utf-8")
+seeker_constants = []
+for name in ("AI_OVERSHOOT_DEG", "PLAYER_OVERSHOOT_DEG", "NBT_AI", "NBT_OVERSHOOT"):
+    declaration = re.search(r"public static final (?:double|String) " + name + r"\s*=[^;]+;", seeker)
+    assert declaration is not None, "missing production seeker constant " + name
+    seeker_constants.append(declaration.group(0))
+seeker_methods = [method(seeker, signature) for signature in (
+    "public static boolean isAi(@Nullable Entity e)",
+    "public static boolean overshot(@Nullable Entity e)",
+    "public static void markOvershoot(@Nullable Entity e)",
+    "public static double overshootRad(boolean ai)")]
+stub(BASE + ".guidance", "SeekerGLimit", """import net.minecraft.world.entity.Entity;
+import org.jetbrains.annotations.Nullable;import com.yourname.radaraddon.guidance.aam.AamKind;
+public final class SeekerGLimit {
+""" + "\n".join(seeker_constants + seeker_methods) + "\n}")
+stub(BASE + ".guidance", "GuidanceContract", """public final class GuidanceContract {
+    public static final String NBT_OWNS="fixture_guidance_owns",NBT_CONTRACT="fixture_guidance_contract";
+}
+""")
+stub(BASE + ".flight", "FlightPublisher", """import net.minecraft.world.entity.Entity;
+public final class FlightPublisher {
+    public static int calls;public static Entity source;
+    public static void hold(Entity missile){calls++;source=missile;}
+    public static void reset(){calls=0;source=null;}
+}
+""")
 extracted = [method(guidance, signature) for signature in (
     "public static void explodeNow(Entity missile, ServerLevel level)",
     "static boolean terminalBegan(Entity missile)",
@@ -181,7 +226,9 @@ public class MissileGuidanceSystem {
                                           double dx,double dy,double dz,long shipId){
         logMissileDetonate(missile,reason,aim,center,dx,dy,dz,shipId);
     }
-""" + "\n".join(extracted) + "\n}")
+    public static String recoverForTest(Entity missile,long passId,Vec3 pos,Vec3 vel,
+            Vec3 impactAim,Vec3 targetVelMps,double losRad,double gateG,double losLen){
+""" + recover_reject + '\nreturn "continue";\n}\n' + "\n".join(extracted) + "\n}")
 
 # Exercise the real appended trace expression with distinct source/owner UUIDs. Never resolve owner as source.
 destruction = (JAVA / "com/yourname/radaraddon/destruction/WeaponDestruction.java").read_text(encoding="utf-8")
@@ -208,7 +255,8 @@ with tempfile.TemporaryDirectory(prefix="radar-flight-diagnostics-") as tmp:
         path.write_text(body, encoding="utf-8")
         sources.append(str(path))
     sources += [str(JAVA / "com/yourname/radaraddon" / rel) for rel in (
-        "guidance/aam/RadarFlightDiagnostics.java", "guidance/aam/AamKind.java", "radar/AirborneCaptureState.java")]
+        "guidance/aam/RadarFlightDiagnostics.java", "guidance/aam/AamKind.java", "guidance/AamRecover.java",
+        "radar/AirborneCaptureState.java")]
     sources.append(str(Path(__file__).with_name("Probe.java")))
     classes = temp / "classes"
     subprocess.run(["java", "-m", "jdk.compiler/com.sun.tools.javac.Main", "-source", "17", "-target", "17",

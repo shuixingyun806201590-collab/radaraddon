@@ -1,0 +1,7 @@
+Radar flight diagnostics: 109 checks passed.
+Production MGS explodeNow/terminalBegan: accepted markers, declined retry, removal-only, null, exception and IR callback checks passed.
+Production logMissileDetonate: bounded result, target/UUID, unknown hull distance and unchanged legacy diagnostics checks passed.
+Native trace source/owner separation and waiting overload non-mutating VLS exclusions passed.
+Control exit: caller world kinematics, unit conversion, unknown fallback, no gameplay mutation and original 32-process/35-total limits passed.
+Production markOvershoot and MGS recovery rejection: pre-clear ordering, detailed/fallback deduplication, units, hold/return, AI/IR behavior and reserved control slot passed.
+Scope: actual extracted methods/branch and real recovery predicate; detonation/hold/contract boundaries are fixtures, no Forge flight/hit/damage simulation.

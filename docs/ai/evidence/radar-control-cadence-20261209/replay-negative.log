@@ -1,0 +1,7 @@
+[0.001s][warning][perf,memops] Cannot use file /tmp/hsperfdata_agent/6 because it is locked by another process (errno = 11)
+[0.001s][warning][perf,memops] Cannot use file /tmp/hsperfdata_agent/30 because it is locked by another process (errno = 11)
+OLD-ENTRY analytic_level         closest=109.4612m tick=138 overshoot=140 commands=44 speed88=307.84m/s range128=181.39m terminal=false
+Exception in thread "main" java.lang.AssertionError: analytic_level: production command path must enter existing 5 m neighbourhood, got 109.46121417788528
+	at RadarMotionReplay.require(RadarMotionReplay.java:18)
+	at RadarMotionReplay.compare(RadarMotionReplay.java:64)
+	at RadarMotionReplay.main(RadarMotionReplay.java:117)
