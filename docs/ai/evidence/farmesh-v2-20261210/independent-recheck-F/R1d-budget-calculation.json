@@ -1,0 +1,11 @@
+{
+  "flat": 5800,
+  "8192_span": 148648,
+  "512_material_filler": 292992,
+  "original451Total": 67046048,
+  "regression229Total": 67100968,
+  "afterRejectOldEviction": 67095168,
+  "maxCPU": 67108864,
+  "originalNeeds": 67188896,
+  "regressionNeeds": 67243816
+}

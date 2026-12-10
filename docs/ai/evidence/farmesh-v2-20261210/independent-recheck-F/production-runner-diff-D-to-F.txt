@@ -1,0 +1,102 @@
+--- D/DhGroundObjectClient.java
++++ F/DhGroundObjectClient.java
+@@ -130,6 +130,12 @@
+                 if (distance >= farthest) { farthest = distance; victim = cached; }
+             }
+             if (victim == null) {
++                if (coarseAccepted && old != null) {
++                    // The new truth fits its parent but not this fine working set. Do not rebuild the stale fine
++                    // snapshot over that parent forever; keep its LIVE VBO until committedReplacement permits retirement.
++                    CACHE.remove(chunk.key()); AUTHORITATIVE.remove(chunk.key()); cpuBytes -= replacedBytes; evicted++;
++                    changed(group(chunk.chunkX, chunk.chunkZ));
++                }
+                 rememberHidden(chunk.chunkX, chunk.chunkZ);
+                 if (FINE_REJECTED.size() < MAX_CHUNKS) FINE_REJECTED.add(chunk.key());
+                 return coarseAccepted;
+@@ -200,9 +206,8 @@
+         if (currentGroup != cameraGroup) {
+             cameraGroup = currentGroup; FINE_REJECTED.clear();
+ 
+-            // Revisit already received CPU snapshots after GPU eviction without requiring a newer server revision.
+-            for (long key : WAITING_ROOM) if (hasMembers(key)) DIRTY.add(key);
+-            WAITING_ROOM.clear();
++            // CPU candidates and GPU-only deferred retirements both need another opportunity.
++            wakeWaiting();
+         }
+         takeCompleted();
+         if (!uploadBlocked && !busy && completed == null && ready == null && staging == null) startBuild();
+@@ -294,8 +299,7 @@
+         priorityFingerprint = fingerprint; priorityAt = System.nanoTime();
+         if (changed) {
+             DhGroundObjectCoarse.coverageChanged();
+-            for (long key : WAITING_ROOM) if (hasMembers(key)) DIRTY.add(key);
+-            WAITING_ROOM.clear();
++            wakeWaiting();
+         }
+         if (policyShrank) missingScanLeft = HIDDEN_MISSING.size();
+     }
+@@ -489,8 +493,7 @@
+                 if ((old != null && replacement.bytes < old.bytes) || replacement.chunks.length == 0) {
+                     // Actual committed capacity was released. Wake cached candidates even while the camera is stationary;
+                     // do not do this while evicting for an incoming group, which would thrash the same victims.
+-                    for (long key : WAITING_ROOM) if (hasMembers(key)) DIRTY.add(key);
+-                    WAITING_ROOM.clear();
++                    wakeWaiting();
+                 }
+                 committed++;
+             }
+@@ -503,7 +506,7 @@
+         if (replacement != null) for (long key : replacement.chunks) {
+             boolean alreadyFine = false;
+             if (previous != null) for (long old : previous.chunks) if (old == key) { alreadyFine = true; break; }
+-            if (!alreadyFine && !DhGroundObjectCoarse.allowsFine(key, replacement.proof, camera)) return false;
++            if (!alreadyFine && !DhGroundObjectCoarse.allowsFine(key, replacement.proof)) return false;
+         }
+         if (previous == null) return true;
+         for (long key : previous.chunks) {
+@@ -517,6 +520,10 @@
+     }
+     /** A real committed parent can unblock deferred candidates without a new packet or camera movement. */
+     static void parentCommitted() {
++        wakeWaiting();
++    }
++    /** Every wake source must preserve LIVE-only groups whose CPU samples have already been evicted. */
++    private static void wakeWaiting() {
+         for (long key : WAITING_ROOM) if (hasMembers(key) || LIVE.containsKey(key)) DIRTY.add(key);
+         WAITING_ROOM.clear();
+     }
+
+--- D/DhGroundObjectCoarse.java
++++ F/DhGroundObjectCoarse.java
+@@ -56,11 +56,11 @@
+         DhGroundObjectLive live = LIVE.get(key);
+         return live != null && near(key, at, DhGroundConfig.meshObjectsRadius()) && live.proof.replaces(previous, chunk);
+     }
+-    /** A newly introduced fine member must not hide newer/server GPU truth after CPU eviction and reimport. */
+-    static boolean allowsFine(long chunk, DhGroundObjectProof candidate, Vec3 at) {
++    /** Resident GPU identity remains authoritative outside today's draw radius: the camera can re-enter next frame. */
++    static boolean allowsFine(long chunk, DhGroundObjectProof candidate) {
+         long key = page(DhGroundObjectChunk.x(chunk), DhGroundObjectChunk.z(chunk));
+         DhGroundObjectLive live = LIVE.get(key);
+-        if (live != null && near(key, at, DhGroundConfig.meshObjectsRadius()))
++        if (live != null)
+             for (long member : live.chunks) if (member == chunk) return candidate.replaces(live.proof, chunk);
+         return true;
+     }
+
+--- D/tools/ai/farmesh_v2_render/run_lifecycle_checks.py
++++ F/tools/ai/farmesh_v2_render/run_lifecycle_checks.py
+@@ -19,11 +19,11 @@
+     files+=[ROOT/'src/main/java'/C/(n+'.java') for n in ['DhGroundPartBounds','DhGroundDhCoverageAtlas']]
+     for name,body in stubs.items():
+         file=a.output/'fixtures'/name;file.parent.mkdir(parents=True,exist_ok=True);file.write_text(body);files.append(file)
+-    files += [Path(__file__).with_name(name+'.java') for name in ['LifecycleV2Checks','RetirementV2Checks']];classes=a.output/'classes';classes.mkdir(exist_ok=True)
++    files += [Path(__file__).with_name(name+'.java') for name in ['LifecycleV2Checks','RetirementV2Checks','BoundaryWakeChecks','AuthorityPressureRegression']];classes=a.output/'classes';classes.mkdir(exist_ok=True)
+     r=subprocess.run(['java','-m','jdk.compiler/com.sun.tools.javac.Main','-source','17','-target','17','-Xlint:-options','-encoding','UTF-8','-cp',str(a.joml),'-d',str(classes),*map(str,files)],text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
+     (a.output/'compile.log').write_text('compiler_exit_code='+str(r.returncode)+'\n'+r.stdout);print(r.stdout,end='')
+     if r.returncode:return r.returncode
+-    for name,log in [('LifecycleV2Checks','lifecycle.log'),('RetirementV2Checks','retirement.log')]:
++    for name,log in [('LifecycleV2Checks','lifecycle.log'),('RetirementV2Checks','retirement.log'),('BoundaryWakeChecks','boundary-wake.log'),('AuthorityPressureRegression','authority-pressure.log')]:
+         r=subprocess.run(['java','-ea','-Xmx768m','-cp',str(classes)+':'+str(a.joml),'com.yourname.radaraddon.dhground.client.'+name],text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
+         (a.output/log).write_text(r.stdout);print(r.stdout,end='')
+         if r.returncode:return r.returncode

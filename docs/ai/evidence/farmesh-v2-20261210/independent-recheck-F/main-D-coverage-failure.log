@@ -1,0 +1,5 @@
+process_exit_code=1
+Exception in thread "main" java.lang.AssertionError: wake event coverage must schedule GPU-only work before clearing its waiting key
+	at com.yourname.radaraddon.dhground.client.BoundaryWakeChecks.check(BoundaryWakeChecks.java:16)
+	at com.yourname.radaraddon.dhground.client.BoundaryWakeChecks.wake(BoundaryWakeChecks.java:89)
+	at com.yourname.radaraddon.dhground.client.BoundaryWakeChecks.main(BoundaryWakeChecks.java:109)

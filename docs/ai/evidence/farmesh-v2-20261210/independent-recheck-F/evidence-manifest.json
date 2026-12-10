@@ -1,0 +1,215 @@
+{
+  "reviewedHead": "f6790ea692fe10569ec2906fac4b75883f654e2f",
+  "files": [
+    {
+      "path": "remote-F.json",
+      "origin": "/workspace/scratch/9486b68cb995/farmesh-v2-independent/recheck-F-remote/remote-F.json",
+      "sha256": "ae2883221c5cc7ebee45a4988db69feceac5bebd7006ddd5172ce1f36ddd2f89",
+      "bytes": 194925
+    },
+    {
+      "path": "local-remote-F.json",
+      "origin": "/workspace/scratch/9486b68cb995/farmesh-v2-independent/recheck-F-remote/local-remote-F.json",
+      "sha256": "845ffa631a64925a71ae94c1721fcaa304f8161dc03141b8014baed7b917ef5c",
+      "bytes": 128767
+    },
+    {
+      "path": "end-remote-F.json",
+      "origin": "/workspace/scratch/9486b68cb995/farmesh-v2-independent/recheck-F-remote/end-remote-F.json",
+      "sha256": "296a5c965a0357248e4858a15d15082a8661fdf7083d25154b4e574131f4ebac",
+      "bytes": 26799
+    },
+    {
+      "path": "task-F.json",
+      "origin": "/workspace/scratch/9486b68cb995/farmesh-v2-independent/recheck-F-remote/task-F.json",
+      "sha256": "1217cd7e14d36b09900f930cfbddaea558c6391ed2a93a486d9a5854a0de1bdd",
+      "bytes": 17041
+    },
+    {
+      "path": "final-code-identity.json",
+      "origin": "/workspace/scratch/9486b68cb995/farmesh-v2-independent/recheck-F-remote/final-code-identity.json",
+      "sha256": "d6f75121a9920a9e3ccd85a2e00115ff158234cd059aa8992a030a3df843c6b0",
+      "bytes": 28906
+    },
+    {
+      "path": "production-runner-diff-D-to-F.txt",
+      "origin": "/workspace/scratch/9486b68cb995/farmesh-v2-independent/recheck-F-remote/production-runner-diff-D-to-F.txt",
+      "sha256": "5d3ba06ff9187dfb61214579926f3d9d15ed0b16f0cebd42a013f8fd514afad0",
+      "bytes": 6450
+    },
+    {
+      "path": "unchanged-old-tests.json",
+      "origin": "/workspace/scratch/9486b68cb995/farmesh-v2-independent/recheck-F-remote/unchanged-old-tests.json",
+      "sha256": "8154529d0813169787d3566ea9ca26695c69a5f86b44e4b1ce0d156ee8ddc6ef",
+      "bytes": 384
+    },
+    {
+      "path": "current-compile.log",
+      "origin": "/workspace/scratch/9486b68cb995/farmesh-v2-independent/recheck-F-lifecycle/compile.log",
+      "sha256": "cc6dcd2068ba676a600bafa30e4f7d5c2518a5565e4601a6da80f3f4c8b98811",
+      "bytes": 220
+    },
+    {
+      "path": "current-lifecycle-26.log",
+      "origin": "/workspace/scratch/9486b68cb995/farmesh-v2-independent/recheck-F-lifecycle/lifecycle.log",
+      "sha256": "5cd9b4685d0c6cacec1904dcb7163c38b707cdd11e41294f86b3a41f2b408e7c",
+      "bytes": 138
+    },
+    {
+      "path": "current-retirement-1047.log",
+      "origin": "/workspace/scratch/9486b68cb995/farmesh-v2-independent/recheck-F-lifecycle/retirement.log",
+      "sha256": "ee849052fef43e221640a022bbb75d96efd220bda0257c250071237497447eb7",
+      "bytes": 1105
+    },
+    {
+      "path": "current-boundary-wake-28.log",
+      "origin": "/workspace/scratch/9486b68cb995/farmesh-v2-independent/recheck-F-lifecycle/boundary-wake.log",
+      "sha256": "3f255c09231a5a5a1928945ff7ef3e24c1977f7c630ec781fdd808f9d8b3834a",
+      "bytes": 606
+    },
+    {
+      "path": "current-authority-pressure-46.log",
+      "origin": "/workspace/scratch/9486b68cb995/farmesh-v2-independent/recheck-F-lifecycle/authority-pressure.log",
+      "sha256": "cabbf93af346930598dd5e29c41cd7dd00ce35eb00e73205d129c037ba6fa948",
+      "bytes": 792
+    },
+    {
+      "path": "official-client-compile.log",
+      "origin": "/workspace/scratch/9486b68cb995/farmesh-v2-independent/recheck-F-official/compile.log",
+      "sha256": "b4bdc1f6a8d2a8f09ec5040a0499322067932900a79e4e5284871dffbc54475c",
+      "bytes": 145
+    },
+    {
+      "path": "official-client-command.json",
+      "origin": "/workspace/scratch/9486b68cb995/farmesh-v2-independent/recheck-F-official/commands.json",
+      "sha256": "ffd7af1ea702731b9d7d59ecdb1a46a1f6fdcfc752fbb45117053aeddd95a2fe",
+      "bytes": 5688
+    },
+    {
+      "path": "main-D-compile.log",
+      "origin": "/workspace/scratch/9486b68cb995/farmesh-v2-independent/recheck-F-main-old-D/compile.log",
+      "sha256": "cc6dcd2068ba676a600bafa30e4f7d5c2518a5565e4601a6da80f3f4c8b98811",
+      "bytes": 220
+    },
+    {
+      "path": "main-D-range-failure.log",
+      "origin": "/workspace/scratch/9486b68cb995/farmesh-v2-independent/recheck-F-main-old-D/BoundaryWakeChecks-range.log",
+      "sha256": "567470b2b69d2f5c20b5f5d37abf7b882964ed04611aa8d2c523e547b88cbd2f",
+      "bytes": 552
+    },
+    {
+      "path": "main-D-coverage-failure.log",
+      "origin": "/workspace/scratch/9486b68cb995/farmesh-v2-independent/recheck-F-main-old-D/BoundaryWakeChecks-coverage.log",
+      "sha256": "4f8139544770e182ffea358d3e358838c1b892d175432d4bc6a0594f8af6e039",
+      "bytes": 443
+    },
+    {
+      "path": "main-D-move-failure.log",
+      "origin": "/workspace/scratch/9486b68cb995/farmesh-v2-independent/recheck-F-main-old-D/BoundaryWakeChecks-move.log",
+      "sha256": "e1264f9ad953c02051b6a9d04ccbd161f32a201fdb957a1e7971c2f590c993ee",
+      "bytes": 439
+    },
+    {
+      "path": "main-D-shrink-failure.log",
+      "origin": "/workspace/scratch/9486b68cb995/farmesh-v2-independent/recheck-F-main-old-D/BoundaryWakeChecks-shrink.log",
+      "sha256": "75943776beb42bc230df4f366b119c66ba11da51525eb4fcc2a18d5a32e0a2ba",
+      "bytes": 441
+    },
+    {
+      "path": "main-D-pressure-server-failure.log",
+      "origin": "/workspace/scratch/9486b68cb995/farmesh-v2-independent/recheck-F-main-old-D/AuthorityPressureRegression-server.log",
+      "sha256": "aafee0fa4ad2717066b0f53860407cc57f9e6faa664e5a8b98fc1f76fdfab687",
+      "bytes": 679
+    },
+    {
+      "path": "main-D-commands.json",
+      "origin": "/workspace/scratch/9486b68cb995/farmesh-v2-independent/recheck-F-main-old-D/commands.json",
+      "sha256": "a35fd2f9968910da51922a4da02e460b2b20f2580cd3eb43ae9cbbf7adbb316f",
+      "bytes": 3324
+    },
+    {
+      "path": "main-probes-compile.log",
+      "origin": "/workspace/scratch/9486b68cb995/farmesh-v2-independent/recheck-F-main-probes/compile.log",
+      "sha256": "a58ff431da753c2fb6b739abffa0783d814681f4fc363b33c264171be61057c4",
+      "bytes": 214
+    },
+    {
+      "path": "main-range-regression-pass.log",
+      "origin": "/workspace/scratch/9486b68cb995/farmesh-v2-independent/recheck-F-main-probes/RangeAuthorityRegression.log",
+      "sha256": "df23f980c23ae42ef834d984480982ca5938dc91c869e4640208eb6857dee339",
+      "bytes": 201
+    },
+    {
+      "path": "main-wake-regression-pass.log",
+      "origin": "/workspace/scratch/9486b68cb995/farmesh-v2-independent/recheck-F-main-probes/WaitingWakeCheck.log",
+      "sha256": "c729f9df07cd62b8f66056c9bdea5d3157839d98599c9bf60facb90c40a5b083",
+      "bytes": 207
+    },
+    {
+      "path": "main-probes-commands.json",
+      "origin": "/workspace/scratch/9486b68cb995/farmesh-v2-independent/recheck-F-main-probes/commands.json",
+      "sha256": "380383be4ed8574bc63e5fc9f0ba9ca19bece6b825143b6afa3bdaf971629322",
+      "bytes": 1562
+    },
+    {
+      "path": "child-D-pressure-compile.log",
+      "origin": "/workspace/scratch/9486b68cb995/farmesh-v2-independent/recheck-F-r1d/old-D-compile.log",
+      "sha256": "bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120",
+      "bytes": 12
+    },
+    {
+      "path": "child-D-pressure-server-failure.log",
+      "origin": "/workspace/scratch/9486b68cb995/farmesh-v2-independent/recheck-F-r1d/old-D-server.log",
+      "sha256": "1f34739fffac053afd3e64424a7b99f073fcacadb591cf3a8c19ba5a1a292277",
+      "bytes": 671
+    },
+    {
+      "path": "child-D-pressure-dh-failure.log",
+      "origin": "/workspace/scratch/9486b68cb995/farmesh-v2-independent/recheck-F-r1d/old-D-dh.log",
+      "sha256": "e384318b6100b3344b7e52bb60af1160a2a53bc19342d058cb2cbe632a30cbe4",
+      "bytes": 793
+    },
+    {
+      "path": "child-D-commands.json",
+      "origin": "/workspace/scratch/9486b68cb995/farmesh-v2-independent/recheck-F-r1d/commands.json",
+      "sha256": "21b8c744d3b747e185acb818a99e21f687585c307ab26aefa45c377927dde6e2",
+      "bytes": 1652
+    },
+    {
+      "path": "R1d-focused-review.md",
+      "origin": "/workspace/scratch/9486b68cb995/farmesh-v2-independent/recheck-F-r1d/review.md",
+      "sha256": "1dcd0e5d00270d61296943d2521a3386856a9b6dd5710458b27c1fe4a1d19e77",
+      "bytes": 6585
+    },
+    {
+      "path": "R1d-budget-calculation.json",
+      "origin": "/workspace/scratch/9486b68cb995/farmesh-v2-independent/recheck-F-r1d/budget-calculation.json",
+      "sha256": "384f3e71f296b8f66156a4166eac8aea6937b9f671870a97ea3b68f4b48ed1bd",
+      "bytes": 261
+    },
+    {
+      "path": "R1d-current-manifest-check.json",
+      "origin": "/workspace/scratch/9486b68cb995/farmesh-v2-independent/recheck-F-r1d/current-manifest-check.json",
+      "sha256": "f16b0f416bc4a1e60c7ab70ed7cbf9dcb427cec0e8b54b06295be1ffd61df23e",
+      "bytes": 3368
+    },
+    {
+      "path": "R1d-input-identity.json",
+      "origin": "/workspace/scratch/9486b68cb995/farmesh-v2-independent/recheck-F-r1d/input-identity.json",
+      "sha256": "71b2274929070acc5709eafe4c19399615cc6d74609e81595cef86521230c8fc",
+      "bytes": 1300
+    },
+    {
+      "path": "R1d-old-D-source-check.json",
+      "origin": "/workspace/scratch/9486b68cb995/farmesh-v2-independent/recheck-F-r1d/old-D-source-check.json",
+      "sha256": "a9cfd3528fce077b98ed7d1b169b44e3bed08346dcd92b5a4bf89aa8176171f4",
+      "bytes": 2106
+    },
+    {
+      "path": "R1d-original-intermediate-source-check.json",
+      "origin": "/workspace/scratch/9486b68cb995/farmesh-v2-independent/recheck-F-r1d/original-pressure-source-check.json",
+      "sha256": "f9dcbebbe61d5526c840e792d48f03841cf96166684fa3468e15aeb086224564",
+      "bytes": 1197
+    }
+  ]
+}

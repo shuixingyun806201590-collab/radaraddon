@@ -1,0 +1,3 @@
+compiler_exit_code=0
+Note: /workspace/scratch/9486b68cb995/farmesh-v2-independent/main-r1-range/RangeAuthorityRegression.java uses unchecked or unsafe operations.
+Note: Recompile with -Xlint:unchecked for details.

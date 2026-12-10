@@ -1,0 +1,732 @@
+{
+  "files": 121,
+  "mismatches": [],
+  "details": [
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignCityBuild.java",
+      "expected": "7abf9f480f6ae7df768563a3cc60cad33c0a0bc1",
+      "actual": "7abf9f480f6ae7df768563a3cc60cad33c0a0bc1",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignCityFarWork.java",
+      "expected": "0e436b0f2ee10f1db0061d61e9218caddf5e2cb5",
+      "actual": "0e436b0f2ee10f1db0061d61e9218caddf5e2cb5",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignCityFellLevel.java",
+      "expected": "655b62b09e8cf9cd5b02d70aa1222b6280564a38",
+      "actual": "655b62b09e8cf9cd5b02d70aa1222b6280564a38",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignCityPondAccess.java",
+      "expected": "e539effc9904dd4ee9adf5d1b9cb91765c9a3b18",
+      "actual": "e539effc9904dd4ee9adf5d1b9cb91765c9a3b18",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignCityPondLevel.java",
+      "expected": "d01bdc065ecafbf5c6f84042b839076c4a0e50e3",
+      "actual": "d01bdc065ecafbf5c6f84042b839076c4a0e50e3",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignCityPonds.java",
+      "expected": "9c9a8e2253b74044faa41acc47e5ccba09ff7ee9",
+      "actual": "9c9a8e2253b74044faa41acc47e5ccba09ff7ee9",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignCityWork.java",
+      "expected": "4736bec23913e90efe9aafaccf904420f015a551",
+      "actual": "4736bec23913e90efe9aafaccf904420f015a551",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/city/CityPondDependencies.java",
+      "expected": "9add0af530c81e6c506cad44841cca7091e5b2d3",
+      "actual": "9add0af530c81e6c506cad44841cca7091e5b2d3",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/city/CityPondDependencyAccess.java",
+      "expected": "7420bcd0906a311568759635024ec4706089b54e",
+      "actual": "7420bcd0906a311568759635024ec4706089b54e",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CityFarWindow.java",
+      "expected": "c7d685e74176a30b786e39f3c5f53d3c643bdf91",
+      "actual": "c7d685e74176a30b786e39f3c5f53d3c643bdf91",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundDhCoverageAtlas.java",
+      "expected": "3aea0d7e75307649c08c12f342914cc841e7587d",
+      "actual": "3aea0d7e75307649c08c12f342914cc841e7587d",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundDhCoverageTexture.java",
+      "expected": "1b5fbe843e8c949f85f22ff09c3368dc044dc726",
+      "actual": "1b5fbe843e8c949f85f22ff09c3368dc044dc726",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundGlState.java",
+      "expected": "1741b9753604159ccfdaf6f2e36d76aa2528ac7b",
+      "actual": "1741b9753604159ccfdaf6f2e36d76aa2528ac7b",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundMesh.java",
+      "expected": "a176cd7e83e1c4c834e4c91835bfb2f1247523a9",
+      "actual": "a176cd7e83e1c4c834e4c91835bfb2f1247523a9",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectBuilt.java",
+      "expected": "9a11f8484c3273c48559e9407620c98df8cea73c",
+      "actual": "9a11f8484c3273c48559e9407620c98df8cea73c",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectClient.java",
+      "expected": "92ef44545cff2d9e95eec1b7cabe74d97b0b73b8",
+      "actual": "92ef44545cff2d9e95eec1b7cabe74d97b0b73b8",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectCoarse.java",
+      "expected": "d9d0df8ca41f7915b8087434f27f453007243b9b",
+      "actual": "d9d0df8ca41f7915b8087434f27f453007243b9b",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectCoarseChunk.java",
+      "expected": "54c8d745a45d5bbccaa8fc8d495424055e6dbf13",
+      "actual": "54c8d745a45d5bbccaa8fc8d495424055e6dbf13",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectCoarseColumn.java",
+      "expected": "0d4f59e49111dd5914a1b85e06cc9d02e4272375",
+      "actual": "0d4f59e49111dd5914a1b85e06cc9d02e4272375",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectCoarseGeometry.java",
+      "expected": "f72756df91c3ca54fe3f3208dc54851ce2fe436f",
+      "actual": "f72756df91c3ca54fe3f3208dc54851ce2fe436f",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectCoarseJob.java",
+      "expected": "136a133a9488b285421378d3bd6fd3ae1177e8bc",
+      "actual": "136a133a9488b285421378d3bd6fd3ae1177e8bc",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectDhSource.java",
+      "expected": "634e935f8416d6ad26e177e1984ddaeb971597a5",
+      "actual": "634e935f8416d6ad26e177e1984ddaeb971597a5",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectDhWork.java",
+      "expected": "7c5cdb88167d7fc8f7e230b5cb9864e11c7c95d9",
+      "actual": "7c5cdb88167d7fc8f7e230b5cb9864e11c7c95d9",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectFaceBatch.java",
+      "expected": "6ce87c1704be063468d117e04ce4cc837147af44",
+      "actual": "6ce87c1704be063468d117e04ce4cc837147af44",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectFaceKey.java",
+      "expected": "18ea680427acf7410475893bba249e34a62c2e4a",
+      "actual": "18ea680427acf7410475893bba249e34a62c2e4a",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectFaceMaterial.java",
+      "expected": "babdaacf039880fb825fc0ae607a31278f8ebdfd",
+      "actual": "babdaacf039880fb825fc0ae607a31278f8ebdfd",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectFaceSink.java",
+      "expected": "905442d1a291bc830a8452a79439b87611ee5a26",
+      "actual": "905442d1a291bc830a8452a79439b87611ee5a26",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectGeometry.java",
+      "expected": "3cc999b16f50d7670384a926c65c442e7193cf57",
+      "actual": "3cc999b16f50d7670384a926c65c442e7193cf57",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectJob.java",
+      "expected": "b3085cf70d7693a67d5741f5e9e640518dad0351",
+      "actual": "b3085cf70d7693a67d5741f5e9e640518dad0351",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectLive.java",
+      "expected": "b55c95a61a68fb1278d64c3bddc9b956839f1ca2",
+      "actual": "b55c95a61a68fb1278d64c3bddc9b956839f1ca2",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectMaterials.java",
+      "expected": "72125e36a9fe6b4d49abd64279e69d2818e0e707",
+      "actual": "72125e36a9fe6b4d49abd64279e69d2818e0e707",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectMeshBuild.java",
+      "expected": "8b5c9ef002ab6d2f81d9e78b9158e741eaf7e951",
+      "actual": "8b5c9ef002ab6d2f81d9e78b9158e741eaf7e951",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectProof.java",
+      "expected": "a3c2de9f6077608e671d1e9f34694eeab3c88107",
+      "actual": "a3c2de9f6077608e671d1e9f34694eeab3c88107",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectShadowReplay.java",
+      "expected": "caf95c4631da10059a5b52d4ef18e5c324883304",
+      "actual": "caf95c4631da10059a5b52d4ef18e5c324883304",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectShadows.java",
+      "expected": "01436cc8ac391c2e3d4c26868863efdeace6da4c",
+      "actual": "01436cc8ac391c2e3d4c26868863efdeace6da4c",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectShadowStamp.java",
+      "expected": "00497644e4fc1847a56b073d8e259de980ca4b66",
+      "actual": "00497644e4fc1847a56b073d8e259de980ca4b66",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectShadowUpdate.java",
+      "expected": "0fc3d89ba9ad18515aaecfde34b59eba8616fb5f",
+      "actual": "0fc3d89ba9ad18515aaecfde34b59eba8616fb5f",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundConfig.java",
+      "expected": "fd1dc946454911103d6802c4b8933e8bcfb7e2be",
+      "actual": "fd1dc946454911103d6802c4b8933e8bcfb7e2be",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundNetwork.java",
+      "expected": "d7a1d7c6b7ed9341aa7c3c72ca25d64f137f163e",
+      "actual": "d7a1d7c6b7ed9341aa7c3c72ca25d64f137f163e",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectBiomeTint.java",
+      "expected": "b820e2f90c5839691fa9f3d462eb56e8031452ca",
+      "actual": "b820e2f90c5839691fa9f3d462eb56e8031452ca",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectCapture.java",
+      "expected": "79610f0c4bca23589a32c5e7a6e2ab0ff977df23",
+      "actual": "79610f0c4bca23589a32c5e7a6e2ab0ff977df23",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectChunk.java",
+      "expected": "f018a1fd5fbbbc12fe80fbdefdadb73d39332dd6",
+      "actual": "f018a1fd5fbbbc12fe80fbdefdadb73d39332dd6",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectCodec.java",
+      "expected": "ed9495b5ecee9b7935ee2d7eb4d2bede18f32887",
+      "actual": "ed9495b5ecee9b7935ee2d7eb4d2bede18f32887",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectColumnData.java",
+      "expected": "5611d35f67c5936c8a026c1cc8963d89a34aed88",
+      "actual": "5611d35f67c5936c8a026c1cc8963d89a34aed88",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectDhAccess.java",
+      "expected": "c05232343b992ef22967cddf9f31ff5a33a0f3a6",
+      "actual": "c05232343b992ef22967cddf9f31ff5a33a0f3a6",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectDhContext.java",
+      "expected": "34491e3dd992376c3b59756b93ca3e61fad7e27d",
+      "actual": "34491e3dd992376c3b59756b93ca3e61fad7e27d",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectDisk.java",
+      "expected": "7ce620bde12ae126ccd7308456429841984522fd",
+      "actual": "7ce620bde12ae126ccd7308456429841984522fd",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectEdit.java",
+      "expected": "75eaa95c716d083db5c7b723b52268123c89b1f7",
+      "actual": "75eaa95c716d083db5c7b723b52268123c89b1f7",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectGenerationGate.java",
+      "expected": "0b71d66af17dc0c87569ed79768b10abbdf1a277",
+      "actual": "0b71d66af17dc0c87569ed79768b10abbdf1a277",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectGenerationPermit.java",
+      "expected": "18ecd7bfd801f437933a2dcfef6f8f3531939747",
+      "actual": "18ecd7bfd801f437933a2dcfef6f8f3531939747",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectLightSnapshot.java",
+      "expected": "f463a2d2ce324ac7ae28c30c50a93415caa55247",
+      "actual": "f463a2d2ce324ac7ae28c30c50a93415caa55247",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectMaterial.java",
+      "expected": "3aade51a3dfbc5d2565bec9441afd2509ee3a82e",
+      "actual": "3aade51a3dfbc5d2565bec9441afd2509ee3a82e",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectPacket.java",
+      "expected": "bb8a45810d709f0d588b2703f49ef9f623be56b2",
+      "actual": "bb8a45810d709f0d588b2703f49ef9f623be56b2",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectPrepareBackend.java",
+      "expected": "d829a0541d79bfdd9b12e790b0fbbd5dc79a9cdc",
+      "actual": "d829a0541d79bfdd9b12e790b0fbbd5dc79a9cdc",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry.java",
+      "expected": "a1ccc467bae2ac2b34150f60ed7bd675e2501604",
+      "actual": "a1ccc467bae2ac2b34150f60ed7bd675e2501604",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectPrepareKey.java",
+      "expected": "2d16893a462c4939ac8033b665e12ee4193090e5",
+      "actual": "2d16893a462c4939ac8033b665e12ee4193090e5",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectPrepareMinecraft.java",
+      "expected": "65a6542c7b3c772209e5b12e436a81957f374bcd",
+      "actual": "65a6542c7b3c772209e5b12e436a81957f374bcd",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectPrepareQueue.java",
+      "expected": "7366cf91c41e9c7bf5cccec5fe07e7fdc3654054",
+      "actual": "7366cf91c41e9c7bf5cccec5fe07e7fdc3654054",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectPrepareRequest.java",
+      "expected": "d2ee72b301ce5a820f1669414057ea15cac82fac",
+      "actual": "d2ee72b301ce5a820f1669414057ea15cac82fac",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectReadGate.java",
+      "expected": "f73a370d54e27b88f02898a796ae8a36acd1c11b",
+      "actual": "f73a370d54e27b88f02898a796ae8a36acd1c11b",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectReadTask.java",
+      "expected": "322ca4b87f3bd3511273bc03674b3ae8a23d4e47",
+      "actual": "322ca4b87f3bd3511273bc03674b3ae8a23d4e47",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectSavedChunkProbe.java",
+      "expected": "02bd7d7d6fd637d251c83239e78a9c19564bb8a3",
+      "actual": "02bd7d7d6fd637d251c83239e78a9c19564bb8a3",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectServer.java",
+      "expected": "c0765a9ddd6005c4fb68de216c81afcfd8a9e603",
+      "actual": "c0765a9ddd6005c4fb68de216c81afcfd8a9e603",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectSnapshot.java",
+      "expected": "961a978e6b75ca10c0b8a7d3cbc59bdee1630d1a",
+      "actual": "961a978e6b75ca10c0b8a7d3cbc59bdee1630d1a",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectStore.java",
+      "expected": "5ef98aa7e55f1d7444e08b86999366ac268b96e7",
+      "actual": "5ef98aa7e55f1d7444e08b86999366ac268b96e7",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectWatch.java",
+      "expected": "a99b932aa095e97424735b1ab5290afd8bebbd71",
+      "actual": "a99b932aa095e97424735b1ab5290afd8bebbd71",
+      "match": true
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/core/far_mesh.fsh",
+      "expected": "cbd873bb95e24d1e88cea0aaaf0df01168f82218",
+      "actual": "cbd873bb95e24d1e88cea0aaaf0df01168f82218",
+      "match": true
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/core/far_mesh.json",
+      "expected": "88d0bd6bf0eccc6dcdeb9ce411fda48350a1ad07",
+      "actual": "88d0bd6bf0eccc6dcdeb9ce411fda48350a1ad07",
+      "match": true
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/core/far_mesh.vsh",
+      "expected": "3f813ed4fb1e2ab165be2f11af05616a2afbfecf",
+      "actual": "3f813ed4fb1e2ab165be2f11af05616a2afbfecf",
+      "match": true
+    },
+    {
+      "path": "tools/ai/city_pond_review/run.py",
+      "expected": "1d2545bb02a17d05f366b9a2dbd3bb87c9b8d67f",
+      "actual": "1d2545bb02a17d05f366b9a2dbd3bb87c9b8d67f",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_objects_capture/ObservedCaptureChecks.java",
+      "expected": "6e0a36813ccb4bb19a6b1fc7bf0eaf1e84865511",
+      "actual": "6e0a36813ccb4bb19a6b1fc7bf0eaf1e84865511",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_objects_capture/run_capture_checks.py",
+      "expected": "a8af2efcf58a914255b28a76cc62d46b5d666522",
+      "actual": "a8af2efcf58a914255b28a76cc62d46b5d666522",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_objects_review/ObservedMaterialReview.java",
+      "expected": "f7a768c31bcf985e3fcb22bd004a892dc5752d15",
+      "actual": "f7a768c31bcf985e3fcb22bd004a892dc5752d15",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_objects_server/ObjectServerChecks.java",
+      "expected": "04fb1cfcdd74597f4b917f6c0226f77c631ff742",
+      "actual": "04fb1cfcdd74597f4b917f6c0226f77c631ff742",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_objects_server/run_server_checks.py",
+      "expected": "e1e5369b8b1057b396075837a50148c191667a0e",
+      "actual": "e1e5369b8b1057b396075837a50148c191667a0e",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_capture/fixtures/vanilla-seed848291-c128-z-128.fsn.gz.b64",
+      "expected": "e09edab1d6f2ffdb0d3a060547c2258650fe1738",
+      "actual": "e09edab1d6f2ffdb0d3a060547c2258650fe1738",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_capture/LightingCounterexample.java",
+      "expected": "a7e12b7207fab8f9f940abf761a3214d2b657e31",
+      "actual": "a7e12b7207fab8f9f940abf761a3214d2b657e31",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_capture/LitTerrainChecks.java",
+      "expected": "abeb0b222495365cb89a7e7262806a4122a37724",
+      "actual": "abeb0b222495365cb89a7e7262806a4122a37724",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_capture/ObjectSnapshotReplay.java",
+      "expected": "59f9b20fb76d1fa729f87e4e8b61cbfdf3d6e814",
+      "actual": "59f9b20fb76d1fa729f87e4e8b61cbfdf3d6e814",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_capture/ObjectV2Checks.java",
+      "expected": "6196e0bfd80e63e6ad6578128f02222701ed095e",
+      "actual": "6196e0bfd80e63e6ad6578128f02222701ed095e",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_capture/run_baseline_counterexample.py",
+      "expected": "de75687068fce369de6d44721dee4909aeaafbe9",
+      "actual": "de75687068fce369de6d44721dee4909aeaafbe9",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_capture/run_checks.py",
+      "expected": "f7ce562f3c7861567a7c6924b97909a0301c9141",
+      "actual": "f7ce562f3c7861567a7c6924b97909a0301c9141",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_capture/run_snapshot_replay.py",
+      "expected": "434c78daef09f3999de04a21750388ce4a0c8b9e",
+      "actual": "434c78daef09f3999de04a21750388ce4a0c8b9e",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_city/CityFarChecks.java",
+      "expected": "61b19c1f84d7ce465b716306d15e06b88275e41d",
+      "actual": "61b19c1f84d7ce465b716306d15e06b88275e41d",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_city/entry_fixtures.py",
+      "expected": "bb0a489ef53dfc0dd49b35c8c87338f16e6596fc",
+      "actual": "bb0a489ef53dfc0dd49b35c8c87338f16e6596fc",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_city/NearShapeCompletionChecks.java",
+      "expected": "9d6c9ebc280211d999925a6f1bf9b1406f946559",
+      "actual": "9d6c9ebc280211d999925a6f1bf9b1406f946559",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_city/run_city_checks.py",
+      "expected": "34b86e3a31207754938290b0395eb85418becf72",
+      "actual": "34b86e3a31207754938290b0395eb85418becf72",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_city/ShapeEditBetweenSlicesChecks.java",
+      "expected": "b7f36780c06d734d09406be84df40076731f3228",
+      "actual": "b7f36780c06d734d09406be84df40076731f3228",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_pond/CityPondRemoteChecks.java",
+      "expected": "ccf8c87603f809ab057efe62331e93a39481fba8",
+      "actual": "ccf8c87603f809ab057efe62331e93a39481fba8",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_pond/run_remote.py",
+      "expected": "b0f7e71b87e1ad186cfb084762ee48fdb6b35483",
+      "actual": "b0f7e71b87e1ad186cfb084762ee48fdb6b35483",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_render/AuthorityPressureRegression.java",
+      "expected": "f7722bc9af3a66a8f2c9941f5a4b499d5236572c",
+      "actual": "f7722bc9af3a66a8f2c9941f5a4b499d5236572c",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_render/BoundaryWakeChecks.java",
+      "expected": "3312aa10a5177cf72190750969c16e40698a1600",
+      "actual": "3312aa10a5177cf72190750969c16e40698a1600",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_render/ExportRenderScene.java",
+      "expected": "211d946dd2d4fece752c8796a9c69823afbb163e",
+      "actual": "211d946dd2d4fece752c8796a9c69823afbb163e",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_render/gl_fixture.py",
+      "expected": "fd613580d0b6f6b9176f64e903992acbc53137ff",
+      "actual": "fd613580d0b6f6b9176f64e903992acbc53137ff",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_render/LifecycleV2Checks.java",
+      "expected": "6d8ad909edf75e4aba33254ff78e83dbba98684d",
+      "actual": "6d8ad909edf75e4aba33254ff78e83dbba98684d",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_render/RenderV2Checks.java",
+      "expected": "d747bea1beaeb989b422be3471d22a8ff2a78251",
+      "actual": "d747bea1beaeb989b422be3471d22a8ff2a78251",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_render/RenderV2Stress.java",
+      "expected": "a677c5a68fbe2db359552926ad0ad9355d2985af",
+      "actual": "a677c5a68fbe2db359552926ad0ad9355d2985af",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_render/RetirementV2Checks.java",
+      "expected": "82f3fb18649e23be8df071d439f8eb89e9058443",
+      "actual": "82f3fb18649e23be8df071d439f8eb89e9058443",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_render/run_gl_checks.py",
+      "expected": "380e862d2724e57e9d50a7fd4942f656393cd35e",
+      "actual": "380e862d2724e57e9d50a7fd4942f656393cd35e",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_render/run_gl_scene.py",
+      "expected": "54b9730595d2cfd06e4dbeb842a626ac6151e70f",
+      "actual": "54b9730595d2cfd06e4dbeb842a626ac6151e70f",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_render/run_lifecycle_checks.py",
+      "expected": "a98096e4f39658dd2451638cbb5ff67ebd575467",
+      "actual": "a98096e4f39658dd2451638cbb5ff67ebd575467",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_render/run_render_checks.py",
+      "expected": "baeba6b2f3b5d0799a89ea2faefb680e31ee3ea3",
+      "actual": "baeba6b2f3b5d0799a89ea2faefb680e31ee3ea3",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_sources/check_official_bytecode.py",
+      "expected": "2d78e321c3f4cc2bf27a857310749ef3e728ffc4",
+      "actual": "2d78e321c3f4cc2bf27a857310749ef3e728ffc4",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_sources/live/ObjectLiveWorldgenProbe.java",
+      "expected": "479aeba833be42852ab01d3fc1cd7a45a9745fa6",
+      "actual": "479aeba833be42852ab01d3fc1cd7a45a9745fa6",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_sources/live/ObjectSnapshotDump.java",
+      "expected": "af398bfd31666d0b9c3d7607335363dac6741f60",
+      "actual": "af398bfd31666d0b9c3d7607335363dac6741f60",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_sources/live/ObjectWorldgenAgent.java",
+      "expected": "359fa59fa4a8cbf01e335ca06a932c3e013c186d",
+      "actual": "359fa59fa4a8cbf01e335ca06a932c3e013c186d",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_sources/ObjectEditChecks.java",
+      "expected": "280951053534250792035c4f3219a890c8ec7e13",
+      "actual": "280951053534250792035c4f3219a890c8ec7e13",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_sources/ObjectSourcesChecks.java",
+      "expected": "5fc4cd13f29b517d4311318aa162015a27a0a774",
+      "actual": "5fc4cd13f29b517d4311318aa162015a27a0a774",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_sources/ReadyLeaseCounterexample.java",
+      "expected": "36f4f02b451d9fac0000cefb1197989327d3b1dc",
+      "actual": "36f4f02b451d9fac0000cefb1197989327d3b1dc",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_sources/run_live_worldgen.py",
+      "expected": "a1e0af8e1c4d99e9820b11603c33dac740808e12",
+      "actual": "a1e0af8e1c4d99e9820b11603c33dac740808e12",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_sources/run_sources_checks.py",
+      "expected": "a205f670d8dbbcc9691f22850bca10be237ef3f3",
+      "actual": "a205f670d8dbbcc9691f22850bca10be237ef3f3",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_tint/fixtures/before/captured-biomes.json",
+      "expected": "f56215e694a55e9d7ccf9e4002b65e7448e2b16e",
+      "actual": "f56215e694a55e9d7ccf9e4002b65e7448e2b16e",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_tint/fixtures/before/captured-tint.bin.b64",
+      "expected": "c50bcfd45457b3645027b7c61e4afcfd700d16ee",
+      "actual": "c50bcfd45457b3645027b7c61e4afcfd700d16ee",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_tint/fixtures/current/captured-biomes.json",
+      "expected": "f56215e694a55e9d7ccf9e4002b65e7448e2b16e",
+      "actual": "f56215e694a55e9d7ccf9e4002b65e7448e2b16e",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_tint/fixtures/current/captured-tint.bin.b64",
+      "expected": "b9bc2f4e4fc5d91ee1216f26ca12e3343c9e30bf",
+      "actual": "b9bc2f4e4fc5d91ee1216f26ca12e3343c9e30bf",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_tint/live/ObjectLiveWorldgenProbe.java",
+      "expected": "40a21b0dec9598be6fbb94f1238cb0959729cc37",
+      "actual": "40a21b0dec9598be6fbb94f1238cb0959729cc37",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_tint/run_client_checks.py",
+      "expected": "ff120e64b6cd04dec2d19b06416dea2bf1c0d82f",
+      "actual": "ff120e64b6cd04dec2d19b06416dea2bf1c0d82f",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_tint/run_palette_checks.py",
+      "expected": "b9774aa0106f872af4d032a5f8e59dc466d6d22a",
+      "actual": "b9774aa0106f872af4d032a5f8e59dc466d6d22a",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_tint/run_server_export.py",
+      "expected": "91ebb6c99cdcc97c7302c33df0941c4b00d437db",
+      "actual": "91ebb6c99cdcc97c7302c33df0941c4b00d437db",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_tint/TintClientChecks.java",
+      "expected": "4ee30a34023ea93502b8045fbce7c64af867897d",
+      "actual": "4ee30a34023ea93502b8045fbce7c64af867897d",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_tint/TintPaletteChecks.java",
+      "expected": "1afd4a26ccc1cfa6cddde60cf6cf37d63a2f80d7",
+      "actual": "1afd4a26ccc1cfa6cddde60cf6cf37d63a2f80d7",
+      "match": true
+    }
+  ]
+}

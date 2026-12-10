@@ -1,0 +1,4 @@
+process_exit_code=0
+all CPU members evicted: WAITING=true, DIRTY=false
+unrelated external coverage change: WAITING=false, DIRTY=true
+actual parent commit: WAITING=false, DIRTY=true, fine still retained=true

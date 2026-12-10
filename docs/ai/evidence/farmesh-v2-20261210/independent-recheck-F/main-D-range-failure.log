@@ -1,0 +1,6 @@
+process_exit_code=1
+RANGE_REENTRY source=DH revision=9000 admitted=true owners=12 supersedesParent=false
+Exception in thread "main" java.lang.AssertionError: draw-radius crossing cannot admit stale fine over resident truth; newer authoritative fine still works
+	at com.yourname.radaraddon.dhground.client.BoundaryWakeChecks.check(BoundaryWakeChecks.java:16)
+	at com.yourname.radaraddon.dhground.client.BoundaryWakeChecks.range(BoundaryWakeChecks.java:62)
+	at com.yourname.radaraddon.dhground.client.BoundaryWakeChecks.main(BoundaryWakeChecks.java:106)

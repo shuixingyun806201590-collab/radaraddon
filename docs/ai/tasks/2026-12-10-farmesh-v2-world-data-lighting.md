@@ -80,3 +80,14 @@ R1 二次返修源码 E 已发布为 [`28dc7dcbabeb24fb8d553169d224b9f3785ebc2b`
 - **R1c 中，须修**：相机/外部 coverage/别组缩小时的旧唤醒分支只看 hasMembers 后 clear，丢掉 LIVE-only 等待组；真实父提交再也无法唤醒。主审亲跑外部 coverage 场景 compile 0 / behavior 1。须统一有限等待项的唤醒条件并覆盖三个入口。
 - **R2/R2b、R3、R4 在源码专项范围关闭**：主审 city 370+18+214、旧 capture 195 通过；B 三份真实源配同一新 city 断言编译成功后行为失败。R4 独立客户端 PNG/重载 67397、palette 795、common 74+14+29、DH3.4 195 通过；旧色真实行为 `7fb238 != 79c05a` 失败。原 R1 lifecycle 26+retirement 1047 通过，但不能抵消本轮新增失败。数量含大量逐项枚举，非同等数量独立游戏场景；主审核对 13 个旧工具/测试差异，未见放宽断言。
 - 固定七项：1、2、4、5、6 仍为部分；3 为部分且 R1b/R1c 未通过；7 未完成实机对照。专服普通气候恢复不再是未实现项，完整 Forge/自定义染色/群系 blend/BSL/多人仍未验。正规代理可达的构建前提更新已核，但缺完整本地源树、17 项 pinned 依赖和既有封存配置，仍无整包 reobf/seal、无新 jar、未部署。已有冷路径/容量和 DH 同画质性能限制不变。
+
+### 2026-12-10：E / F 正式独立复审——源码集成通过
+
+正式独立主审 GPT `/root/v2_independent_review`，只读 R1d 子审 `r1d_review`：**通过，允许将 F `f6790ea692fe10569ec2906fac4b75883f654e2f` 的已审源码集成至本轮未推进的 target `46068567dff2feaa89b531ae1cfbf71cabaa4a99`。** F 生产/工具与 E `28dc7dcbabeb24fb8d553169d224b9f3785ebc2b` 完全相同。B/D 驳回及原失败保留，不追改成通过。完整判断、固定七项和原始输出见 [E / F 独立复审](../evidence/farmesh-v2-20261210/independent-recheck-F.md)。
+
+- 远端身份：E 唯一 parent 为 D，F 唯一 parent 为 E；D→E 100 项，E→F 仅 3 文档。主审直接比较 D/F Git tree 的 29 个变化目录，100 个变化文件与增量 compare 完全相同，无额外路径、无删除；从已核 D 累加得到 388 个交付文件，388/388 本地 Git blob 相同。生产 69 / 工具 52，收尾 121 个代码/工具身份再次全匹配；§4 七项未改。没有误用超过 300 文件的截断全量 compare。
+- 合并验证：target 开始/收尾均为 `46068567`；PR 仍草稿、`mergeable=true / clean`。真实 GitHub 测试合并 `7f7c9798d53474629ec5ce449b91c53a9ab4914e` 的 parents 为 target 与 F，tree 精确等于 F 的 `017805f5d89f01784ec095d016670a8661a6518f`。未伪造本地稀疏 merge-tree。
+- **R1b/R1c/R1d 在本轮范围关闭**：驻留 coarse 身份不再因当前 draw 半径外而豁免；四个触发统一唤醒 CPU 或 LIVE 等待项；coarse 已收新数据但 fine 无容量时准确剔除旧 CPU/authority 并标脏，旧 VBO 等真实范围内父 proof 才退场，父上传失败仍保留旧画面。
+- 主审重新编译并亲跑原 26、1047 与新增 28、46 次断言全过，原独立 range/wake 探针在 F 也通过；两个生产文件对实际官方 MC client API 编译通过。同一新测试在冻结 D 编译成功后，主审 range/coverage/move/shrink/pressure-server 五路分别真实行为失败；子审另独立跑 D 的 server/DH 两种压力失败。压力计数由真实数据求和，67,100,968→67,095,168 B；没有改容量、注入字节数或放宽旧断言。原 26/1047 测试 Git blob 与 D 完全相同。
+- R2/R2b、R3、R4 沿用 D 已通过的相应不变文件与专项证据，本轮没有重复城市/PNG/全圆/GL 压力。保留既有真正 fine 建网格失败时留最后完整 LIVE 的策略，不宣称任意失败都能自动采用最新父页。
+- 固定七项 1–6 仍为部分，7 未完成实机对照。此处只通过源码集成；完整 Forge reobf/seal、可部署 jar、部署、BSL/Create/VS/多人实机、用户最终画面和 DH 同画质性能均未通过。构建依赖/既有封存缺项、1.824 秒大陆冷路径和容量/驻留限制继续保留。若目标推进或被审源码/工具改变，须重核；只补本次审查文档的后续提交由执行者确认其 src/tools 子树不变后再合线。

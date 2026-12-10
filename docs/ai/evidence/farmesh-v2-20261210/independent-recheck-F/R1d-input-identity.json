@@ -1,0 +1,27 @@
+[
+  {
+    "path": "/workspace/scratch/9486b68cb995/radaraddon-farmesh-v2/tools/ai/farmesh_v2_render/AuthorityPressureRegression.java",
+    "sha256": "e0450747008a1059d5ed9dfbeadfb5f725e744986d9149e4243dfe506b7e02c9",
+    "bytes": 8426
+  },
+  {
+    "path": "/workspace/scratch/9486b68cb995/farmesh-v2-independent/recheck-r1/classes/com/yourname/radaraddon/dhground/client/DhGroundObjectClient.class",
+    "sha256": "5b802188004b7ceb4c10be931f88a791c103e31a51ba5503d040edd729401c00",
+    "bytes": 29341
+  },
+  {
+    "path": "/workspace/scratch/9486b68cb995/farmesh-v2-independent/recheck-r1/classes/com/yourname/radaraddon/dhground/client/DhGroundObjectCoarse.class",
+    "sha256": "617e2ce896c707aa543bf0d9844d607ac41d5e3806532ef8d9453fb071addc02",
+    "bytes": 23201
+  },
+  {
+    "path": "/workspace/scratch/9486b68cb995/farmesh-v2-independent/recheck-r1/classes/com/yourname/radaraddon/dhground/client/RetirementV2Checks.class",
+    "sha256": "90d817240682e4941cf1adddc804d572820a15f4395204338be855ecd8c1f769",
+    "bytes": 19203
+  },
+  {
+    "path": "/workspace/scratch/9486b68cb995/farmesh-v2-independent/recheck-r1/classes/com/yourname/radaraddon/dhground/client/LifecycleV2Checks.class",
+    "sha256": "212d7e25e745095281bc60e532e37644c4dd558d2c1f16b88f4a91d8e1d44115",
+    "bytes": 11455
+  }
+]
