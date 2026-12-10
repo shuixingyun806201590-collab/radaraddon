@@ -33,6 +33,8 @@ public class FlightPerfProbe {
  static final boolean INLAND="inland".equals(System.getenv("FLIGHT_CASE"));
  static final boolean VALIDATE_HEIGHT="1".equals(System.getenv("FLIGHT_VALIDATE_HEIGHT"));
  static boolean heightValidated;
+ static final boolean VALIDATE_ICONS="1".equals(System.getenv("FLIGHT_VALIDATE_ICONS"));
+ static volatile boolean iconsValidated;
  static final boolean DH_DIAGNOSTICS="1".equals(System.getenv("FLIGHT_DH_DIAGNOSTICS"));
  static int dhLastPhoto;
  // Inside the actual frozen campaign polygon; 126/128 sampled circle columns are absent from the saved region headers.
@@ -86,7 +88,7 @@ public class FlightPerfProbe {
    }
    // Start recording while stationary: first-use JFR work must not consume an active control lease.
    if(mounted&&!started&&recording==null&&age-setupAge>=160){recording=new jdk.jfr.Recording(jdk.jfr.Configuration.getConfiguration("profile"));recording.setMaxSize(256L*1024*1024);recording.enable("jdk.ZAllocationStall").withThreshold(java.time.Duration.ZERO);recording.start();log("JFR_WARM ns="+System.nanoTime());}
-   if(mounted&&!started&&recording!=null&&age-setupAge>=320&&age%20==0&&(!PAC||!CampaignSavedData.get(level).pacTestReset)){
+   if(mounted&&!started&&recording!=null&&age-setupAge>=320&&age%20==0&&(!VALIDATE_ICONS||iconsValidated)&&(!PAC||!CampaignSavedData.get(level).pacTestReset)){
     VsPhysics.setStatic(ship,false);String why=CraftSessions.enable(p,false,100);
     if(why==null){started=true;log("FLIGHT_BEGIN epoch="+java.time.Instant.now()+" ns="+System.nanoTime());}else{VsPhysics.setStatic(ship,true);log("WAIT "+why);}
    }
@@ -137,6 +139,10 @@ public class FlightPerfProbe {
   }catch(Throwable t){log("CLIENT_ERROR "+t);t.printStackTrace();error=true;done=true;}
  }
  @SubscribeEvent public static void frame(TickEvent.RenderTickEvent e){
+  if(VALIDATE_ICONS&&e.phase==TickEvent.Phase.END&&mounted&&!started&&!done&&!iconsValidated){
+   try{iconsValidated=FlightIconValidation.tick(OUT);if(iconsValidated)log("ICON_VALIDATION_PASS");}
+   catch(Throwable t){log("CLIENT_ERROR icon validation "+t);t.printStackTrace();error=true;done=true;}
+  }
   if(DH_DIAGNOSTICS&&e.phase==TickEvent.Phase.END&&started&&!done&&flight>=600&&flight/600>dhLastPhoto){dhLastPhoto=flight/600;var mc=Minecraft.m_91087_();net.minecraft.client.Screenshot.m_92295_(OUT.toFile(),"dh-flight-"+flight+".png",mc.m_91385_(),message->log("DH_SCREENSHOT "+message.getString()));}
   if(e.phase!=TickEvent.Phase.END)return;long now=System.nanoTime(),cpu=FlightStallMonitor.cpu();FlightStallMonitor.frame(now);
   if(started&&!photo&&flight>=100){photo=true;var mc=Minecraft.m_91087_();net.minecraft.client.Screenshot.m_92295_(OUT.toFile(),"flight.png",mc.m_91385_(),message->log("SCREENSHOT "+message.getString()));}

@@ -15,6 +15,9 @@ if env.get('FLIGHT_VALIDATE_CITY')=='1':
 if env.get('FLIGHT_DH_DIAGNOSTICS')=='1':
     assert env.get('FLIGHT_VALIDATE_HEIGHT')!='1'
     env['FLIGHT_PROBE']=str(p/'probe-dh-v1.jar')
+if env.get('FLIGHT_VALIDATE_ICONS')=='1':
+    assert env.get('FLIGHT_VALIDATE_HEIGHT')!='1' and env.get('FLIGHT_DH_DIAGNOSTICS')!='1'
+    env['FLIGHT_PROBE']=str(p/'probe-icons-v1.jar')
 env.update(HAIHOU_TERRAIN='snapshot',FLIGHT_CASE=case,AP2_REUSE='true',CLOUD_WIDTH='1600',CLOUD_HEIGHT='900',CLOUD_PHOTOS='false',CLOUD_DIAGNOSTICS='user-'+case+'-turns+jfr',DH_AB_JAR=str(dh),DH_AB_SHA=hashlib.sha256(dh.read_bytes()).hexdigest(),DH_AB_VERSION='2.4.5-b',PYTHONUTF8='1')
 print('Starting',case,role,flush=True)
 raise SystemExit(subprocess.run([sys.executable,'-X','utf8',str(p/'launch.py'),'--mod',str(jar),'--role',role,'--manual-spark'],env=env).returncode)
