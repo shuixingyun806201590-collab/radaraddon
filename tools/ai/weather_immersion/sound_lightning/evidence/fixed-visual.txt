@@ -1,0 +1,1 @@
+PASS visual-entry assertions=8 actual prepare, vanilla sky, render-rate gate, fallback and owner cleanup

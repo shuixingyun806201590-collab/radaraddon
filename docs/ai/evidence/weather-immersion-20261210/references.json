@@ -1,0 +1,37 @@
+{
+  "reference": "Official BSL v8.4, only as research input; not a claim about the users currently installed binary",
+  "official_author_download_page": "https://capttatsu.com/bslshaders/download.html",
+  "release_page": "https://modrinth.com/shader/bsl-shaders/version/8.4",
+  "download": "https://cdn.modrinth.com/data/Q1vvjJYV/versions/53F1SOEu/BSL_v8.4.zip",
+  "sha1": "ee9a262f6f284e581dd946644704d299d1f735d5",
+  "sha256": "f57821c6f0d744ca72b41d3ad9762452e53d5b0eb3a888c0636ad29b7d0d1548",
+  "size": 1105442,
+  "read_paths": [
+    "shaders/program/gbuffers_weather.glsl",
+    "shaders/lib/reflections/rainPuddles.glsl"
+  ],
+  "method_notes": [
+    "BSL weather uses the supplied rain geometry and texture, with ambient/block light and opacity shaping.",
+    "Puddle details vary their local seed with time, expand and decay, then contribute surface normal changes.",
+    "This implementation uses independently written bounded impact instances; it does not claim the full BSL material/reflection pipeline."
+  ],
+  "redistributed_reference_code": false,
+  "minecraft_jars": [
+    {
+      "name": "client-1.20.1.jar",
+      "sha256": "56b71336d2b4fdffd197f56595b0da93e32a946f78f382a299b8f4b92758bb0f",
+      "size": 23028853
+    },
+    {
+      "name": "client-mojmap-1.20.1.jar",
+      "sha256": "bbd20e81a8fc555b3b72cf6a904fc1c7bddee9d6b265ba35ea08e53d577bb9d9",
+      "size": 25258323
+    }
+  ],
+  "minecraft_method_references": [
+    "net.minecraft.client.renderer.LevelRenderer.tickRain",
+    "net.minecraft.world.entity.LightningBolt.tick"
+  ],
+  "game_audio_device_tested": false,
+  "live_bsl_tested": false
+}

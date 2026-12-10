@@ -1,0 +1,6 @@
+Traceback (most recent call last):
+  File "/workspace/scratch/723b5641ed0e/radaraddon-weather-20261210/tools/ai/weather_20261210/rain/gpu_checks.py", line 144, in <module>
+    ok(np.all(alignment > .9995), 'rain long axis must match its actual position delta')
+  File "/workspace/scratch/723b5641ed0e/radaraddon-weather-20261210/tools/ai/weather_20261210/rain/gpu_checks.py", line 130, in ok
+    raise AssertionError(reason)
+AssertionError: rain long axis must match its actual position delta

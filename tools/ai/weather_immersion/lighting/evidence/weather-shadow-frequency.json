@@ -1,0 +1,102 @@
+{
+  "scope": "One frequency experiment, fixed 64x64x8 R16F cache/16 samples and unchanged cloud shaders. Software EGL, not in-game FPS.",
+  "renderer": "llvmpipe (LLVM 19.1.7, 256 bits)",
+  "weather_motion": "Actual Java WeatherMotion --release17 exports; same frozen generation values bind production GLSL.",
+  "sun_input_scope": "Controlled daylight trajectories at average 1200-second cycle; test inputs, not a claim that all vanilla time-of-day derivatives are constant.",
+  "temporal_scope": "Actual production composite alpha steps across adjacent complete generations, with phase and sun moving; .02 acceptance bounds pixel change, not human visual approval.",
+  "motion_results": [
+    {
+      "sun_angle_start": 0.0,
+      "interval_ticks": 4,
+      "generation_changes": 10,
+      "max_alpha_step": 0.018105030059814453,
+      "max_mean_alpha_step": 0.0015422768192365766
+    },
+    {
+      "sun_angle_start": 0.0,
+      "interval_ticks": 10,
+      "generation_changes": 4,
+      "max_alpha_step": 0.040956079959869385,
+      "max_mean_alpha_step": 0.003488840302452445
+    },
+    {
+      "sun_angle_start": 1.1,
+      "interval_ticks": 4,
+      "generation_changes": 10,
+      "max_alpha_step": 1.7881393432617188e-07,
+      "max_mean_alpha_step": 2.6171619538217783e-08
+    },
+    {
+      "sun_angle_start": 1.1,
+      "interval_ticks": 10,
+      "generation_changes": 4,
+      "max_alpha_step": 3.5762786865234375e-07,
+      "max_mean_alpha_step": 6.478512659668922e-08
+    }
+  ],
+  "temporal_pass_2hz": false,
+  "timings": [
+    {
+      "order_intervals": [
+        0,
+        4,
+        10
+      ],
+      "ms_per_frame": {
+        "0": 16.39217189166402,
+        "4": 19.105236583330527,
+        "10": 18.79417617500015
+      },
+      "2hz_over_5hz": 0.9837185785701403,
+      "2hz_over_old": 1.1465336197796725
+    },
+    {
+      "order_intervals": [
+        10,
+        0,
+        4
+      ],
+      "ms_per_frame": {
+        "10": 18.731015866668105,
+        "0": 16.219966500000282,
+        "4": 18.78447465833233
+      },
+      "2hz_over_5hz": 0.997154097059589,
+      "2hz_over_old": 1.1548122412378459
+    },
+    {
+      "order_intervals": [
+        4,
+        10,
+        0
+      ],
+      "ms_per_frame": {
+        "4": 19.122259541666153,
+        "10": 18.831574041666954,
+        "0": 16.297647791664833
+      },
+      "2hz_over_5hz": 0.9847985799290186,
+      "2hz_over_old": 1.1554780347688
+    }
+  ],
+  "median_ms": {
+    "0": 16.297647791664833,
+    "4": 19.105236583330527,
+    "10": 18.79417617500015
+  },
+  "lower_cost_2hz_in_this_probe": true,
+  "same_quality": true,
+  "shadow_samples": 16,
+  "cache_size_layers": [
+    64,
+    64,
+    8
+  ],
+  "source_sha256": {
+    "src/main/resources/assets/radaraddon/shaders/cloud/ground_shadow.frag": "f242596681f6291152295acdb4aa3d6264d5839952cae452f91670ab898dcf70",
+    "src/main/resources/assets/radaraddon/shaders/cloud/ground_shadow.glsl": "e52eeec880c0cdd8f93d42a7bd550b47ea535e867ac28d5493012545d16e653a",
+    "src/main/resources/assets/radaraddon/shaders/cloud/composite.frag": "b978545726944bbfd0f24771afa309e6d89ff888a62035a2d6f3025dc3533938",
+    "src/main/resources/assets/radaraddon/shaders/cloud/volume.glsl": "62094b50dc154566f8d7e97968ca5d28696afc28297e0674b8becd14adaba2d9",
+    "src/main/java/com/yourname/radaraddon/weather/WeatherMotion.java": "30ff8620a121a62fc18aa65aa4f43afa143b396d00cf9e653dba68931df5f3c9"
+  }
+}

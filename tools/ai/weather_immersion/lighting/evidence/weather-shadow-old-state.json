@@ -1,0 +1,16 @@
+{
+  "scope": "Four complete production classes; actual official MC1.20.1 Vec3; GL/program/logging/config recorded boundaries. Not full Forge.",
+  "before_state": "/workspace/scratch/723b5641ed0e/weather-shadow-baseline/src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudGlState.java",
+  "toolchain": "/workspace/scratch/723b5641ed0e/weather-build-runtime/jdk-17.0.21.1+2",
+  "release17": true,
+  "compile_exit": 0,
+  "compile_output": "",
+  "run_exit": 1,
+  "run_output": "Exception in thread \"main\" java.lang.AssertionError: all nine texture/sampler slots and GL ownership restored\n\tat com.yourname.radaraddon.dhground.client.cloud.CloudGroundShadowChecks.check(CloudGroundShadowChecks.java:15)\n\tat com.yourname.radaraddon.dhground.client.cloud.CloudGroundShadowChecks.state(CloudGroundShadowChecks.java:211)\n\tat com.yourname.radaraddon.dhground.client.cloud.CloudGroundShadowChecks.main(CloudGroundShadowChecks.java:215)\n",
+  "source_sha256": {
+    "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudGroundShadow.java": "7eefe2bc90305063a7b4e9c40a04568f7ecc08d62482abb80f49754317a8096d",
+    "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudGroundShadowPlan.java": "fdbe35b81efbac61d7717047bb30945f6890d230d1af0d5772881e7d51d58166",
+    "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudGlState.java": "8d3ce2d49a0922c533d5b8389d485766cd8f303da39deb836eeb5dae2356a374",
+    "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudPixelUnpack.java": "f6232762a203fc4b8c85d607ff3c6006bc011125c08fa3f029e188be4ca480b0"
+  }
+}

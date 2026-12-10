@@ -209,12 +209,12 @@ public final class CloudResourcesProbe {
             check(!glIsEnabled(GL_STENCIL_TEST),"stencil predicate is suspended for cloud drawing");
             check(Arrays.equals(masks[0],new int[]{1,1,1,1})&&Arrays.equals(masks[1],masks[0]),"cloud color and metadata are writable");
             check(Arrays.equals(masks[2],foreign),"external draw buffer mask remains intact");
-            for(int i=0;i<8;i++)check(samplers[i]==0,"all cloud sampler units unbound, including the water repair mask");
-            check(samplers[8]==3008,"unit 8 remains foreign-owned");
+            for(int i=0;i<9;i++)check(samplers[i]==0,"all cloud sampler units unbound, including water repair and ground lighting");
+            check(samplers[9]==3009,"unit 9 remains foreign-owned");
             glBindFramebuffer(GL_FRAMEBUFFER,123);glViewport(0,0,9,13);glUseProgram(70);glBindVertexArray(71);
             glBlendFuncSeparate(11,12,13,14);glBlendEquationSeparate(15,16);glDepthMask(!GL33C.depthWrite);
             for(int c:new int[]{GL_DEPTH_TEST,GL_BLEND,GL_CULL_FACE,GL_SCISSOR_TEST}){if(glIsEnabled(c))glDisable(c);else glEnable(c);}
-            for(int i=0;i<8;i++){glActiveTexture(GL_TEXTURE0+i);glBindTexture(GL_TEXTURE_2D,8100+i);glBindTexture(GL_TEXTURE_3D,8200+i);glBindSampler(i,8300+i);}
+            for(int i=0;i<9;i++){glActiveTexture(GL_TEXTURE0+i);glBindTexture(GL_TEXTURE_2D,8100+i);glBindTexture(GL_TEXTURE_3D,8200+i);glBindSampler(i,8300+i);}
             guard.restore();check(before.equals(GL33C.state()),"all captured state restored exactly, case "+n);
         }
     }
@@ -240,6 +240,7 @@ public final class CloudResourcesProbe {
 }
 final class CloudProgram{static int closed;void close(){closed++;}}
 final class CloudPrefixVolume{static void release(){}}
+final class CloudGroundShadow{static void invalidate(){}static void release(){}}
 final class RegionalPrecipitationRenderer{static void release(){}}
 final class StormWeatherVisual{static void release(){}}
 '''

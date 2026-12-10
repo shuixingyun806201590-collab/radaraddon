@@ -1,0 +1,4 @@
+Exception in thread "main" java.lang.AssertionError: thunder uses vanilla event-specific pitch instead of a fixed pitch
+	at com.yourname.radaraddon.dhground.client.cloud.WeatherAudioChecks.ok(WeatherAudioChecks.java:19)
+	at com.yourname.radaraddon.dhground.client.cloud.WeatherAudioChecks.thunder(WeatherAudioChecks.java:88)
+	at com.yourname.radaraddon.dhground.client.cloud.WeatherAudioChecks.main(WeatherAudioChecks.java:160)

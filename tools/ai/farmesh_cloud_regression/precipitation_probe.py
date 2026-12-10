@@ -11,6 +11,7 @@ for name,result,args in [('glGenBuffers',None,[C.c_int,C.POINTER(C.c_uint)]),('g
 def buffer_surface(data):
  data=np.ascontiguousarray(data,dtype=np.float32);buffer=C.c_uint();texture=C.c_uint();gl.glGenBuffers(1,C.byref(buffer));gl.glBindBuffer(0x8892,buffer.value);gl.glBufferData(0x8892,data.nbytes,data.ctypes.data,0x88E0);gl.glGenTextures(1,C.byref(texture));gl.glBindTexture(0x8C2A,texture.value);gl.glTexBuffer(0x8C2A,0x8814,buffer.value);return (0x8C2A,texture.value)
 reference=vertex.replace('uniform samplerBuffer Surface;','uniform sampler2D Surface;').replace('texelFetch(Surface,(cell.x&15)+((cell.y&15)<<4))','texelFetch(Surface,cell&ivec2(15),0)')
+reference=reference.replace('texelFetch(Surface,256+event*2)','texelFetch(Surface,ivec2((256+event*2)&15,(256+event*2)>>4),0)').replace('texelFetch(Surface,257+event*2)','texelFetch(Surface,ivec2((257+event*2)&15,(257+event*2)>>4),0)')
 reference_program=gl.program(reference,fragment,'previous texture column reference')
 checks=0
 def ok(v,why):
@@ -36,9 +37,11 @@ for amount in [.45,.45001]:
  data=surface.copy();data[:,:,1]=amount
  near.append(gl.draw(p,512,256,textures={'SceneDepth':np.ones((256,512,1),np.float32),'Surface':buffer_surface(data)},uniforms=uniforms))
 ok(float(np.max(np.abs(near[0]-near[1])))<.01,'continuous intensity without category pop')
-# Directly exercise real vertex cellHash/jitter on the GPU, including distant/negative origin.
+# Directly exercise the CPU-sampled anchor and cellHash on the GPU, including distant/negative origin.
+# Individual layer/cycle positions now vary inside that same sampled block. Their actual trajectories,
+# block containment and world anchoring are checked separately in weather_20261210/rain/gpu_checks.py.
 diagnostic=vertex.replace('out vec2 tex;','out vec2 tex;\nout vec2 sampleXZ;flat out uint sampleHash;')
-diagnostic=diagnostic.replace('gl_Position=strength>0.0?clip:vec4(2.0,2.0,2.0,1.0);','sampleXZ=horizontal;sampleHash=hash;gl_Position=vec4((float(gl_InstanceID)+.5)/1024.0-1.0,0,0,1);gl_PointSize=1.0;')
+diagnostic=diagnostic.replace('gl_Position=strength>0.0?clip:vec4(2.0,2.0,2.0,1.0);','sampleXZ=GridRelative+vec2(local)*4.0+sampled;sampleHash=hash;gl_Position=vec4((float(gl_InstanceID)+.5)/1024.0-1.0,0,0,1);gl_PointSize=1.0;')
 q=gl.program(diagnostic,'#version 330 core\nin vec2 sampleXZ;flat in uint sampleHash;out vec4 result;void main(){result=vec4(sampleXZ,float(sampleHash&65535u),float(sampleHash>>16u));}','GPU column layout')
 gl.glDrawArrays=lambda mode,first,count:gl.glDrawArraysInstanced(0x0000,0,1,2048)
 rows=np.loadtxt(OUT/'precipitation-layout-oracle.csv',delimiter=',',skiprows=1);error=0.

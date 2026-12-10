@@ -1,8 +1,14 @@
-"""Production cache/budget/loaded-only weather decisions with narrow Minecraft fixtures."""
+"""Existing cache/budget/loaded-only checks, with their original assertions retained.
+
+The old synthetic Minecraft world has no collision/fluid shapes, so its RainSurface boundary
+rejects impacts. Actual impact surfaces/pool and the combined 64-read budget are exercised with
+official MC classes in tools/ai/weather_20261210/rain/run_java_checks.py.
+"""
 from pathlib import Path
 import subprocess,tempfile,shutil
 ROOT=Path(__file__).resolve().parents[2]
 STUBS={
+'com/yourname/radaraddon/weather/client/RainSurface.java':r'package com.yourname.radaraddon.weather.client;final class RainSurface{double height;int kind;boolean read(net.minecraft.world.level.Level level,net.minecraft.world.level.chunk.LevelChunk chunk,int bx,int bz,double px,double pz,int roof){return false;}}',
 'com/yourname/radaraddon/weather/server/RegionalWeatherServer.java':r'package com.yourname.radaraddon.weather.server;public final class RegionalWeatherServer{public static com.yourname.radaraddon.weather.WeatherTimeline events;public static com.yourname.radaraddon.weather.WeatherTimeline timeline(net.minecraft.server.level.ServerLevel level){return events;}}',
 'net/minecraft/core/BlockPos.java':r'package net.minecraft.core; public class BlockPos{protected int x,y,z;public BlockPos(int x,int y,int z){this.x=x;this.y=y;this.z=z;}public int getX(){return x;}public int getY(){return y;}public int getZ(){return z;}public static class MutableBlockPos extends BlockPos{public MutableBlockPos(){super(0,0,0);}public void set(int x,int y,int z){this.x=x;this.y=y;this.z=z;}}}',
 'net/minecraft/world/level/biome/Biome.java':r'package net.minecraft.world.level.biome; import net.minecraft.core.BlockPos;public class Biome{public enum Precipitation{NONE,RAIN,SNOW}public Precipitation type=Precipitation.RAIN;public Precipitation getPrecipitationAt(BlockPos p){return type;}public Biome value(){return this;}}',
@@ -95,7 +101,7 @@ if __name__=='__main__':
   for name,text in STUBS.items():
    p=td/name;p.parent.mkdir(parents=True,exist_ok=True);p.write_text(text,encoding='utf8')
   (td/'RainProbe.java').write_text(JAVA,encoding='utf8')
-  sources=[p for p in (ROOT/'src/main/java/com/yourname/radaraddon/weather').glob('*.java') if p.name!='WeatherConfig.java']+[ROOT/'src/main/java/com/yourname/radaraddon/weather/client/PrecipitationCache.java']+list(td.rglob('*.java'))
+  sources=[p for p in (ROOT/'src/main/java/com/yourname/radaraddon/weather').glob('*.java') if p.name!='WeatherConfig.java']+[ROOT/'src/main/java/com/yourname/radaraddon/weather/client'/name for name in ['PrecipitationCache.java','RainImpactPool.java','RainAudioSample.java']]+list(td.rglob('*.java'))
   r=subprocess.run([shutil.which('javac'),'--release','17','-encoding','UTF-8','-d',str(td),*[str(p) for p in sources]],capture_output=True,text=True);assert r.returncode==0,r.stderr
   r=subprocess.run([shutil.which('java'),'-cp',str(td),'RainProbe',str(out)],capture_output=True,text=True)
   (out/'precipitation-test.txt').write_text(r.stdout+r.stderr,encoding='utf8');print(r.stdout+r.stderr,end='');assert r.returncode==0
