@@ -44,6 +44,7 @@ public class FleetLauncherBlock extends BaseEntityBlock {
  }
  @Override public void neighborChanged(BlockState s,Level l,BlockPos p,Block b,BlockPos from,boolean moving){
   if(l.isClientSide||!(l.getBlockEntity(p) instanceof FleetLauncherBlockEntity be))return;
+  if(be.fillingCampaignStructure)return;
   boolean powered=FleetRedstone.powered(l,p,s);if(powered&&!be.powered)be.request(null,p,p);be.powered=powered;be.setChanged();
  }
  @Override public void onRemove(BlockState s,Level l,BlockPos p,BlockState next,boolean moving){

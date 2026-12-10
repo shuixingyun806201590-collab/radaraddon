@@ -45,6 +45,25 @@ public final class FleetStructure {
   if(level.getBlockEntity(root) instanceof FleetLauncherBlockEntity be){be.structured=true;be.setChanged();}
   return true;
  }
+ /** Campaign launchers reject ordinary redstone launch requests. During their synchronous
+  * assembly, retain every block notification but scan this launcher's final power only once. */
+ public static boolean fillCampaign(Level level,BlockPos root,BlockState state){
+  if(com.yourname.radaraddon.campaign.CampaignBases.at(level,root)==null
+    ||!(level.getBlockEntity(root) instanceof FleetLauncherBlockEntity be))return fill(level,root,state,null);
+  boolean previous=be.fillingCampaignStructure;
+  boolean filled;
+  be.fillingCampaignStructure=true;
+  try{filled=fill(level,root,state,null);}
+  finally{be.fillingCampaignStructure=previous;}
+  // An exception from fill propagates unchanged. A rolled-back false result still
+  // reconciles the surviving root; a removed/replaced root must not be touched.
+  if(!previous&&level.getBlockEntity(root)==be){
+   BlockState current=level.getBlockState(root);
+   if(current.is(state.getBlock())&&current.getBlock() instanceof FleetLauncherBlock block)
+    block.neighborChanged(current,level,root,block,root,false);
+  }
+  return filled;
+ }
  /**
   * Root gone: each collision cell checks itself next tick and goes if the root is still gone (FleetPartBlock.tick).
   * Not removed here: VS assembly / yard deploy moves blocks one by one with moving=false, and removing the cells not

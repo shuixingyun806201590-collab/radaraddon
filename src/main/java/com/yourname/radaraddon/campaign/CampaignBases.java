@@ -381,7 +381,7 @@ public final class CampaignBases {
         List<BlockPos> made=new ArrayList<>();
         for(var entry:writes.entrySet()){
             if(!l.setBlock(entry.getKey(),entry.getValue(),3)){n.diagnostic="placement_failed";rollback(l,d,n,made,olds,partial?ownership.keySet():null);return;}made.add(entry.getKey());
-            if(entry.getValue().getBlock() instanceof FleetLauncherBlock&&!FleetStructure.fill(l,entry.getKey(),entry.getValue(),null)){n.diagnostic="structure_failed";rollback(l,d,n,made,olds,partial?ownership.keySet():null);return;}
+            if(entry.getValue().getBlock() instanceof FleetLauncherBlock&&!FleetStructure.fillCampaign(l,entry.getKey(),entry.getValue())){n.diagnostic="structure_failed";rollback(l,d,n,made,olds,partial?ownership.keySet():null);return;}
         }
         for(BlockPos p:ownership.keySet())CampaignScars.notePlaced(l,n.id,p,l.getBlockState(p));
         n.placing=false;n.placed=true;if(!partial)n.seatFails=0;n.diagnostic="";d.setDirty();

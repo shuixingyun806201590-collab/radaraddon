@@ -28,6 +28,8 @@ public class FleetLauncherBlockEntity extends BlockEntity implements com.yournam
  private final float[] manualFrom=new float[16];
  private int manualMask;
  public boolean powered;
+ // Main-thread, transient campaign assembly guard. Never persisted or shared across launchers.
+ boolean fillingCampaignStructure;
  public boolean structured;
  /** Set when the chunk loads: the next structure check refills lost collision cells (not saved). */
  public boolean repairOnCheck;
