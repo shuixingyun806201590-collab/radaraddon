@@ -24,18 +24,18 @@ SeatblockBlock.sit 在座椅原方块坐标创建 Seat2Entity，正常 startRidi
 
 1. 用真实非FakePlayer、真实座椅与客户端相机验证测试链。level.players的第一个对象可能是战役假驾驶员。
 2. 同一冻结探针/世界/依赖/VM配置前后对照；PAC要检查具体PAC2/PAC3库存、发射和命中，全局导弹数不足以证明PAC参与。
-3. 新旧生产方法专项：56读取检查、36两座椅湿空气边界、29真实ASM/JVM；ae87旧方法在seat_2正向准确失败。ff1b4f6a9构建封存过，实机复测进行中。
+3. 新旧生产方法专项：56读取、36两座椅湿空气边界、29真实ASM/JVM；ae87旧方法在seat_2正向准确失败。封存包实机确认身份条件命中。
 4. 交战自然击毁飞机导致离座时保留INCOMPLETE；可以分析共同存活窗口，不冒充完整航线通过。
 5. 低空诊断841ms长帧仅188ms线程CPU、无GC暂停，且整机CPU曾99%；不能把所有长帧都归为GC。背景桌面、线程竞争和图形提交仍需对照验证。
 6. JFR默认ThreadPark阈值会漏掉managed-block内部短轮询；没有>20ms park不等于没有等块。结合真实日志、服务器CPU/墙钟和调用点判断。
 
 ## 导弹地形采样的持续开销
 
-交战时两个base-height worker持续重建NoiseChunk；AmmoHeightWorker的9×9网格使每区块重复构图81次。改复用既有ContinentNativeColumns的逐线程64-buffer LRU与原生插值/含水层，保留全部采样点、OCEAN_FLOOR_WG高度+1语义及snapshot前后失效检查。真实MC573项、7种settings/裁剪/负坐标/区域快照专项过；4×81点冷CPU328–375→31–47ms、分配304–308→16–17MB。cf8d5b08dc13完整整包324点同输入旧路径差分也过（真实高度33–120）。该微测不代表整包FPS；固定PAC探针交战单对TPS13.9→17.6，但FPS仍13，整体目标未完成。
+AmmoHeightWorker每区块9×9点重复构建NoiseChunk；复用ContinentNativeColumns逐线程64-buffer缓存，保留原采样和snapshot失效。真实MC573项与整包324点差分过；4×81点冷CPU328–375→31–47ms。微测不等于整包流畅；固定PAC单对TPS13.9→17.6、FPS仍13。网格稠密度与道路/城市边界另见[高度缓存](terrain-height-cache-density.md)。
 
 独立Forge mapped runtime仅Bootstrap不足：必须初始化真实BlockState.initCache，并断言石头solid、水非solid和采样海陆高度非空；否则新旧两侧都会回最小高度，形成假的等价通过。首轮此类成绩已作废。工具tools/ai/flight_stalls_1211/test_ammo_height_cache.py固定旧源码ref，避免提交后把新路径误作基线。
 
 入口：RiderWorldHeight、MixinEntityRiderNoSyncChunk、MixinEntityWetAirNoWait、WetAirReadTransform、FlightReadScope；专项 tools/ai/flight_stalls_1211。
 
-眼部也须单独核对：052609完整包tick810同步等块栈经MixinContraptionEyeFluid；旧判断仅含Create contraption/探针，漏真实乘员。新增复用missingFluidCell的窄分支，pending票不算FULL。独立69项含旧码反例、旧22/身体108回归过；新分支实机待验，完整状态见任务卡。
-后续isInWall也出现同步等块；独立WALL作用域只包原anyMatch，混合已加载墙仍判true。独立98项过，实机待验。
+眼部旧MixinContraptionEyeFluid只含contraption/探针，漏真实乘员；复用missingFluidCell窄分支，pending票不算FULL。随后实飞依次暴露isInWall与getBlockStateOnLegacy等待：WALL只包原anyMatch，混合已加载墙仍true；floor只包原脚下精确格，保留float 0.2F、异位support/VS分支。getOnPos缓存support的前序读取不在此覆盖范围。
+眼部69/旧22/身体108、Wall98、Floor230独立项过；三处封存包均正式启动。060859约100速/290米转弯，最长tick由前轮714降至176ms，原长刻窗口未见legacy阻塞栈；平均53FPS/最大302ms长帧，整体仍未验收。不能用单轮无长park断言永不等块。
