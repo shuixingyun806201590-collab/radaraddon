@@ -116,3 +116,5 @@
 - 062252图标逐像素实测失败并终止（未开始飞行）：scale3前三款RGBA零差异、非空且无裁剪；N036 1072个实像素中1068个cached比raw亮0–2RGB、alpha及轮廓一致。四模型均静态且路径相同，可能旧热栏缓存与新queue的缓存年龄/实时光照不同；未确认根因，不能只排N036或放宽断言冒充全通过。
 - 7e8cf3b3e已推，撤下Tiered图标atlas候选，FleetIconCache恢复原状态；原失败PNG/报告与外部FlightIconValidation归档保留。改BBModelRenderer.renderFaces逐调用复用Vector4f/Vector3f，保留真实矩阵乘法与RGBA/UV/NO_OVERLAY/light/normal，并走完整VertexConsumer接口；继续每帧实时光照/动画/纹理，不做图像缓存。独立真实MC顶点差分和依赖接口审查进行中，尚未构建。
 - 台架新增显式FLIGHT_GC=g1|zgen，仅副本诊断选项、默认仍原G1；zgen为Java21 UseZGC+ZGenerational且不带G1专用flags、堆上限仍15360m，metadata单独记录。当前只做Java21.0.7参数启动与Python语法检查，尚未跑该模式游戏、未采纳到正式启动配置。
+- BB独立验证1254项PASS（test_bb_vertices.py/BBVerticesCheck.java，build/bb-vertices-independent.log）：真实生产新旧renderFaces→真实MC VertexConsumer/BufferBuilder NEW_ENTITY逐属性与逐字节一致；250随机矩阵含负/非均匀/非仿射、非1RGBA/随机light/非单位normal、空/无纹理/cull/order、真实VertexMultiConsumer双分发过。实际Embeddium MatrixHelper旧矩阵路径0差异，安装SodiumBufferBuilder完整vertex仍调用endVertex、Oculus fillExtendedData hook未绕过。真实vanilla BufferBuilder微测1600面×300旧CPU93.75–109.375ms→31.25ms；分配两边相同30,760,840B，不宣称减少分配或已改善游戏FPS。待clean封存/整包实测。
+- workspace check：本轮lesson4971B；历史handoff17KiB及另外五篇非本任务lesson超预算仍报FAIL，未修改他人交接或经验，不是本轮运行阻断。
