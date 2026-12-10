@@ -42,6 +42,8 @@ TK-023 的旧“服务端只取高度、不生成区块”适用于高速粗地�
 
 R1 二次返修源码 E 已发布为 [`28dc7dcbabeb24fb8d553169d224b9f3785ebc2b`](https://github.com/shuixingyun806201590-collab/radaraddon/commit/28dc7dcbabeb24fb8d553169d224b9f3785ebc2b)，完整 tree `cdcc2d45c9bace82762162c3ca9aa5fce549634a`，唯一 parent 为 D `5642f0eb0d6e724a75f12bb395092e30c7967289`。D→E 的 100 项差异已逐路径核对：只有 Client/Coarse 两个生产文件、runner 与两份新增回归三个工具文件；其余为二次返修、D 审查和技术复发记录，无删除。修复 R1b/R1c 及实际预算反例 R1d，最终新鲜 lifecycle 26+retirement 1047+boundary/wake 28+capacity 46 通过；同一新测试在旧 D 的范围/三唤醒/两来源容量路径编译成功后运行失败。见 [二次返修证据](../evidence/farmesh-v2-20261210/r1bc/README.md)。本次交付记录仅补 E 身份与状态，不修改生产或工具；正式复审在第 8 段绑定准确远端 head。
 
+**合线已完成：** [PR #30](https://github.com/shuixingyun806201590-collab/radaraddon/pull/30) 已合入 `integrate-20261014`，合并提交 [`5121391cc4e9f384bbedf1e99df9035ba92060e8`](https://github.com/shuixingyun806201590-collab/radaraddon/commit/5121391cc4e9f384bbedf1e99df9035ba92060e8)。F 独立复审允许源码集成，后续 G `3c10c8f7e26064f9041191562b44908b56d5db4f` 仅补 38 项审查文档/证据；F→G 逐 blob 核对，完整 `src`/`tools` 子树相同。实际合并 parents 为卡头 target 与 G，tree `ad03b8f46e487c43e2518a288caaf981069cfafd` 精确等于 G。本次后续记录只补已发生的合线状态，不改已审源码/工具。完整 reobf/seal、jar、部署和实机验收仍未完成。
+
 发布以卡头完整 tree 为基底，不推送本地稀疏 Git 历史。原基线文件核对见 [base-identity.json](../evidence/farmesh-v2-20261210/base-identity.json)。
 
 实现及限制总览：[交付说明](../evidence/farmesh-v2-20261210/README.md)。当前返修独立协议 `dh_ground=14`、对象编解码/磁盘格式 3，双端应使用同一构建。此处源码候选不等于已部署的游戏版本。
@@ -55,7 +57,7 @@ R1 二次返修源码 E 已发布为 [`28dc7dcbabeb24fb8d553169d224b9f3785ebc2b`
 | 3 多层交接与恢复 | 部分完成 | 原渲染 51,550 次断言（51,468 次为逐块保留）记录保留；[R1](../evidence/farmesh-v2-20261210/r1/README.md) 补实际 GPU 逐块身份，1047 次定向断言与 26 项生命周期通过，真实旧失败记录保留。二次返修增加范围/三个唤醒入口的 28 次断言，旧 D 四路编译成功后行为失败；容量拒绝路径新增 46 断言（四种来源/上传场景），旧 D 同一正向测试两种来源均运行失败；最终新鲜生产回归全过。真实高速/落地、DH 共存整图仍待验。 |
 | 4 城市一致性 | 部分完成 | [城市入口 370 项](../evidence/farmesh-v2-20261210/city.md)、[R2/R2b 18+214 次断言](../evidence/farmesh-v2-20261210/revision-r2-r3.md)、[跨块池依赖](../evidence/farmesh-v2-20261210/pond-dependencies.md)、原池/持久化回归通过；214 中含 200 次等待断言，非独立场景数。原局部大陆规则未改。真实 Create/Forge 城市完成与撤销未验。 |
 | 5 生命周期与预算 | 部分完成 | 网络/磁盘版本与硬上限已验；真实服务器取消、非 ticking、物理请求归还及停服闭环通过；长时间持有后的最后一次改灯确认新增反例验证。实机多玩家压力未验。 |
-| 6 独立审查与构建 | 部分完成 | 官方 MC/DH 编译、行为与旧缺陷反例已有原始输出；B 首审、D 复审驳回均保留；二次返修需按新 SHA 正式复审。历史完整构建停在 wrapper 下载；[后续前提复核](../evidence/farmesh-v2-20261210/build-prerequisites/README.md)确认正规代理可达，但完整本地源树、项目依赖/既有封存配置仍缺，未到 `reobfJar` 编译/`sealCores`；未产出/部署新 jar。 |
+| 6 独立审查与构建 | 部分完成 | 官方 MC/DH 编译、行为与旧缺陷反例已有原始输出；B/D 驳回均保留；E/F 正式源码复审已通过，PR30 已合线，后续审查记录未改代码。历史完整构建停在 wrapper 下载；[后续前提复核](../evidence/farmesh-v2-20261210/build-prerequisites/README.md)确认正规代理可达，但完整本地源树、项目依赖/既有封存配置仍缺，未到 `reobfJar` 编译/`sealCores`；未产出/部署新 jar。 |
 | 7 DH 同画质性能 | 未完成实机对照 | 保留覆盖/来源/上传/容量诊断和[对照步骤](../evidence/farmesh-v2-20261210/real-game-acceptance.md)。2048 格细节默认、4096 格可配置；超远粗地形距离不算建筑细节距离。没有宣称快于 DH 或达到截图最终画质。 |
 
 外部整合包构建、部署和画面仍须完整 Windows 环境。既有区域大陆冷路径约 1.824 秒的风险没有被本轮不含战区 Mixin 的原版服务端测试消除。
