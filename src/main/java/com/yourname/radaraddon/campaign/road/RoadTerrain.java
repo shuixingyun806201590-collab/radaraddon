@@ -23,6 +23,9 @@ public interface RoadTerrain {
         return new int[]{floor(x, z), surface(x, z)};
     }
 
+    /** Grid spacing is a sampling-cost hint only; implementations must return the same exact column. */
+    default int[] column(int x, int z, int spacing) { return column(x, z); }
+
     default int waterDepth(int x, int z) {
         return Math.max(0, surface(x, z) - floor(x, z));
     }

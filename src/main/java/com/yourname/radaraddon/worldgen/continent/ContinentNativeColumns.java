@@ -17,22 +17,31 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Predicate;
 
 /**
- * Exact OCEAN_FLOOR_WG columns with detached vanilla noise buffers. The caller binds its immutable terrain snapshot.
+ * Exact OCEAN_FLOOR_WG and WORLD_SURFACE_WG columns with detached vanilla noise buffers.
+ * The caller binds its immutable terrain snapshot.
  * Each thread owns a bounded LRU of 16-block buffers; no NoiseChunk, interpolator or aquifer is shared between threads.
  */
 public final class ContinentNativeColumns {
 	static final int BUFFER_CAPACITY = 64;
 	private static final Predicate<BlockState> SOLID = Heightmap.Types.OCEAN_FLOOR_WG.isOpaque();
+	private static final Predicate<BlockState> SURFACE = Heightmap.Types.WORLD_SURFACE_WG.isOpaque();
 	private final NoiseGeneratorSettings settings;
 	private final RandomState state;
 	private final NoiseSettings range;
 	private final Aquifer.FluidPicker fluids;
 	private final int cells, span, missing;
+	private final boolean batchCell;
 	private final AtomicLong builds = new AtomicLong();
 	// The static value class and constructor reference deliberately do not retain this object or its ThreadLocal key.
 	private final ThreadLocal<Buffers> buffers = ThreadLocal.withInitial(Buffers::new);
 
 	public ContinentNativeColumns(NoiseGeneratorSettings settings, RandomState state, LevelHeightAccessor height) {
+		this(settings, state, height, true);
+	}
+
+	/** Dense grids benefit from computing the whole interpolation cell; sparse searches only need the requested column. */
+	public ContinentNativeColumns(NoiseGeneratorSettings settings, RandomState state, LevelHeightAccessor height, boolean batchCell) {
+		this.batchCell = batchCell;
 		this.settings = Objects.requireNonNull(settings, "noise settings");
 		this.state = Objects.requireNonNull(state, "random state");
 		range = settings.noiseSettings().clampToHeightAccessor(Objects.requireNonNull(height, "height accessor"));
@@ -51,8 +60,14 @@ public final class ContinentNativeColumns {
 	/** Native OCEAN_FLOOR_WG height (first air above solid), for an already reviewed detached recipe.
 	 * The owner must bind the same immutable terrain snapshot on every call. */
 	public int floorHeight(int x, int z) { return top(x, z) + 1; }
+	/** Native WORLD_SURFACE_WG height, sampled in the same descent as the solid floor. */
+	public int surfaceHeight(int x, int z) { return sample(x, z, true) + 1; }
 
 	int top(int x, int z) {
+		return sample(x, z, false);
+	}
+
+	private int sample(int x, int z, boolean surface) {
 		if (Math.floorDiv(range.height(), range.getCellHeight()) <= 0) return missing;
 		int bx = Math.floorDiv(x, span), bz = Math.floorDiv(z, span);
 		long key = ((long) bx << 32) | (bz & 0xffffffffL);
@@ -64,7 +79,7 @@ public final class ContinentNativeColumns {
 				buffer = new Buffer(cells, bx * span, bz * span, range, settings, state, fluids, missing);
 				local.put(key, buffer);
 			}
-			return buffer.top(x, z);
+			return buffer.top(x, z, surface, batchCell);
 		} catch (RuntimeException | Error failure) {
 			// A density/feature failure may leave a half-written slice or fillingCell=true. Never reuse that state.
 			local.remove(key);
@@ -84,7 +99,7 @@ public final class ContinentNativeColumns {
 		private final ContinentNoiseChunk noise;
 		private final BlockState defaultBlock;
 		private final int x0, z0, width, height, span, minCellY, countY, missing;
-		private final int[] tops;
+		private final int[] tops, surfaces;
 		private int cellX = -1;
 
 		Buffer(int cells, int x, int z, NoiseSettings range, NoiseGeneratorSettings settings,
@@ -96,6 +111,8 @@ public final class ContinentNativeColumns {
 			span = cells * width;
 			tops = new int[span * span];
 			Arrays.fill(tops, Integer.MIN_VALUE);
+			surfaces = new int[span * span];
+			Arrays.fill(surfaces, Integer.MIN_VALUE);
 			minCellY = Math.floorDiv(range.minY(), height);
 			countY = Math.floorDiv(range.height(), height);
 			this.missing = missing;
@@ -105,17 +122,40 @@ public final class ContinentNativeColumns {
 			noise.initializeForFirstCellX();
 		}
 
-		int top(int x, int z) {
+		int top(int x, int z, boolean surface, boolean batchCell) {
 			int lx = x - x0, lz = z - z0, index = lx * span + lz;
-			if (tops[index] != Integer.MIN_VALUE) return tops[index];
+			if (tops[index] != Integer.MIN_VALUE && surfaces[index] != Integer.MIN_VALUE)
+				return surface ? surfaces[index] : tops[index];
 			int cx = Math.floorDiv(lx, width), cz = Math.floorDiv(lz, width);
-			fill(cx, cz);
-			return tops[index];
+			if (batchCell) fill(cx, cz);
+			else fillColumn(lx, lz);
+			return surface ? surfaces[index] : tops[index];
+		}
+
+		private void fillColumn(int lx, int lz) {
+			selectX(Math.floorDiv(lx, width));
+			int cz = Math.floorDiv(lz, width), index = lx * span + lz;
+			for (int cy = countY - 1; cy >= 0; cy--) {
+				noise.selectCellYZ(cy, cz);
+				for (int iy = height - 1; iy >= 0; iy--) {
+					int y = (minCellY + cy) * height + iy;
+					noise.updateForY(y, iy / (double) height);
+					noise.updateForX(x0 + lx, (lx % width) / (double) width);
+					noise.updateForZ(z0 + lz, (lz % width) / (double) width);
+					BlockState block = noise.state();
+					if (block == null) block = defaultBlock;
+					if (surfaces[index] == Integer.MIN_VALUE && SURFACE.test(block)) surfaces[index] = y;
+					if (tops[index] == Integer.MIN_VALUE && SOLID.test(block)) tops[index] = y;
+					if (tops[index] != Integer.MIN_VALUE && surfaces[index] != Integer.MIN_VALUE) return;
+				}
+			}
+			if (tops[index] == Integer.MIN_VALUE) tops[index] = missing;
+			if (surfaces[index] == Integer.MIN_VALUE) surfaces[index] = missing;
 		}
 
 		private void fill(int cx, int cz) {
 			selectX(cx);
-			int left = width * width;
+			int left = 2 * width * width;
 			// selectCellYZ already computes all density values in the cell. Find the exact native top of every
 			// column in this horizontal cell during one descent, retaining aquifers and the original solid predicate.
 			for (int cy = countY - 1; cy >= 0; cy--) {
@@ -128,13 +168,19 @@ public final class ContinentNativeColumns {
 						noise.updateForX(x0 + lx, ix / (double) width);
 						for (int iz = 0; iz < width; iz++) {
 							int lz = cz * width + iz, index = lx * span + lz;
-							if (tops[index] != Integer.MIN_VALUE) continue;
+							if (tops[index] != Integer.MIN_VALUE && surfaces[index] != Integer.MIN_VALUE) continue;
 							noise.updateForZ(z0 + lz, iz / (double) width);
 							BlockState block = noise.state();
-							if (SOLID.test(block == null ? defaultBlock : block)) {
-								tops[index] = y;
-								if (--left == 0) return;
+							if (block == null) block = defaultBlock;
+							if (surfaces[index] == Integer.MIN_VALUE && SURFACE.test(block)) {
+								surfaces[index] = y;
+								left--;
 							}
+							if (tops[index] == Integer.MIN_VALUE && SOLID.test(block)) {
+								tops[index] = y;
+								left--;
+							}
+							if (left == 0) return;
 						}
 					}
 				}
@@ -142,6 +188,7 @@ public final class ContinentNativeColumns {
 			for (int ix = 0; ix < width; ix++) for (int iz = 0; iz < width; iz++) {
 				int index = (cx * width + ix) * span + cz * width + iz;
 				if (tops[index] == Integer.MIN_VALUE) tops[index] = missing;
+				if (surfaces[index] == Integer.MIN_VALUE) surfaces[index] = missing;
 			}
 		}
 

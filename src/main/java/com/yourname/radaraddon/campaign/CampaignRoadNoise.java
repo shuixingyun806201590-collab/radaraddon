@@ -4,6 +4,7 @@ import com.yourname.radaraddon.campaign.road.RoadArea;
 import com.yourname.radaraddon.campaign.road.RoadTerrain;
 import com.yourname.radaraddon.munition.terrain.AmmoVanillaHeightColumn;
 import com.yourname.radaraddon.worldgen.continent.ContinentSurface;
+import com.yourname.radaraddon.worldgen.continent.ContinentNativeColumns;
 import com.yourname.radaraddon.worldgen.zone.TerrainWorldScope;
 import com.yourname.radaraddon.worldgen.zone.TerrainWorldSnapshot;
 import net.minecraft.core.Holder;
@@ -24,10 +25,9 @@ import net.minecraft.world.level.levelgen.synth.NormalNoise;
  * Planner terrain on a detached copy of the vanilla noise generator (same recipe as AmmoVanillaHeightColumn: immutable settings
  * captured on the server thread, generator + RandomState built on the worker that samples). Never touches the live level or a
  * chunk. Reviewed vanilla noise and the matching campaign terrain snapshot qualify (AmmoVanillaHeightCapture.tryCapture);
- * otherwise the road job runs on
- * the server thread in time slices on CampaignRoadLevelTerrain. One probe = one {@code getBaseColumn} scanned for both heights
- * (RD-2: 2.5 ms on vanilla 1.20.1; the RD-1 floor + surface pair was two getBaseHeight columns, 4.5 ms; same results on 1500
- * sampled columns). Top-level class.
+ * otherwise the road job runs on the server thread in time slices on CampaignRoadLevelTerrain.
+ * Fine grids reuse native interpolation/aquifer buffers within a 16-block tile. Sparse and unspecified grids retain the
+ * original single-column path. Sampling coordinates, height predicates and river-water corrections remain unchanged.
  */
 final class CampaignRoadNoise implements RoadTerrain {
     private final BiomeSource biomes;
@@ -38,6 +38,7 @@ final class CampaignRoadNoise implements RoadTerrain {
     private final RoadArea area;
     private final Thread owner;
     private final TerrainWorldSnapshot terrain;
+    private ContinentNativeColumns columns;
     private NoiseBasedChunkGenerator generator;
     private RandomState random;
 
@@ -80,7 +81,7 @@ final class CampaignRoadNoise implements RoadTerrain {
         return ContinentSurface.height(terrain.guide(), x, z, value);
     }
 
-    /** {floor, surface} from one noise column: the first block from the top matching each heightmap's predicate, +1 (getBaseHeight's rule). */
+    /** {floor, surface}: the first block from the top matching each heightmap's predicate, +1 (getBaseHeight's rule). */
     @Override public int[] column(int x, int z) {
         requireCurrent();
         try (TerrainWorldScope scope = terrain == null ? null : TerrainWorldSnapshot.bind(terrain)) {
@@ -93,6 +94,22 @@ final class CampaignRoadNoise implements RoadTerrain {
                 if (!haveSurface && Heightmap.Types.WORLD_SURFACE_WG.isOpaque().test(s)) { surface = y + 1; haveSurface = true; }
                 if (Heightmap.Types.OCEAN_FLOOR_WG.isOpaque().test(s)) { floor = y + 1; break; }
             }
+            surface = riverSurface(x, z, surface);
+            requireCurrent();
+            return new int[]{floor, surface};
+        }
+    }
+
+    @Override public int[] column(int x, int z, int spacing) {
+        if (spacing <= 0 || spacing >= 16) return column(x, z);
+        requireCurrent();
+        try (TerrainWorldScope scope = terrain == null ? null : TerrainWorldSnapshot.bind(terrain)) {
+            ensure();
+            if (columns == null) columns = new ContinentNativeColumns(settings.value(), random, height, false);
+            int floor = columns.floorHeight(x, z), surface = columns.surfaceHeight(x, z);
+            // The previous paired scan ended at the first solid block. A custom air-but-solid block may
+            // stop that scan before any WORLD_SURFACE match; keep its original missing-surface result.
+            if (surface < floor) surface = height.getMinBuildHeight();
             surface = riverSurface(x, z, surface);
             requireCurrent();
             return new int[]{floor, surface};

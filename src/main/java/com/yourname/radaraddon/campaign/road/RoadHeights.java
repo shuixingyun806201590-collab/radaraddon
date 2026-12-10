@@ -96,7 +96,7 @@ public final class RoadHeights {
             }
             columns.fetchedThisSlice = true;
             if (p != null && p.mut(RoadParams.MUT_SPLIT_COLUMN)) { columns.probes++; v = new int[]{terrain.floor(x, z), terrain.surface(x, z)}; }
-            else v = terrain.column(x, z);
+            else v = terrain.column(x, z, cell);
             columns.probeNanos += System.nanoTime() - t0;
             columns.probes++;
             columns.memo.put(k, v[0], v[1]);

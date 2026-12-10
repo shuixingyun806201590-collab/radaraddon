@@ -5,8 +5,8 @@
 - 输入：用户 farmesh-flight-1796922751492.txt / frames.csv；Spark https://spark.lucko.me/HDNLNkAU7J，原始采样与调用树在 build/perf-20261211。latest.log 分组后读取同时间段。
 - 81.8s/2547帧，均32.10ms、1%low6.4、max431.51ms，108次GC累计计数5839ms（不可直接等同全部停顿）。最长两帧Render CPU328/265ms；Spark仅Server thread，无客户端函数采样，客户端根因仍待定。
 - 服务端107320ms采样：约12%在tickChunk的生物群系读取等块；4.5%乘员findSupportingBlock等块；4.5%其他Entity.baseTick等块；2.7%草蔓延等块。37.2%的park是服务器正常等待，不能一起归为阻塞。日志01:16:42报落后4967ms。
-- 本阶段：限定天气getBiome调用的只读scope，保留VS坐标转换、BiomeManager和原版uncached回退；限定移动CreateSeat乘员的findSupportingBlock只查就绪世界列。不得放宽全局RiderNoWait的hasChunk守卫（历史CC空BE崩溃）。不改天气开关、地形/区块票、存档或雷达筛选。
-- 验证：scope嵌套/异常/线程隔离、真实生产hook及loaded/missing/shipyard/非乘员边界、编译封存、独立审查；游戏在运行，完成候选后才请求安全退出。客户端额外阻塞与草蔓延保留待确认，不能宣称全部问题已解决。
+- 当前阶段：已修特定天气/乘员等块读取、导弹高度重复构图；正验证道路按网格选择缓存、城市固定8格缓存和后台并发预算。不得放宽全局RiderNoWait的hasChunk守卫（历史CC空BE崩溃），保留地形/河水/路由结果和画质。正式存档/配置/安装包未改。
+- 验证：自主使用冻结世界副本和真实F15，约100m/s、低于300m并持续转弯；分别记录新/旧区域和真实PAC交战。独立方法检查、构建封存、真实Forge/C2ME差分和相同探针飞行对照须分别记录，不能用局部通过冒充全部流畅；无需用户再提供材料或确认。最新源码/实机/未验状态见末节。
 
 ## 用户补充与自主实机
 - 用户明确追加目标：约100m/s，低于300m并转弯机动掉帧；PAC发射后TPS卡顿。无需再问问题，自行读日志、技术卡并运行测试。已读TK-017与现有Windows完整包台架；原进程已自行退出，不强杀或修改正式世界。
@@ -69,3 +69,9 @@
 - 固定PAC v4复测042503-candidate-8e5bf / 同cf源：真实交战1826离座INCOMPLETE；300–1000 TPS17.56、FPS13.16、max tick347ms/max frame295ms。对应旧08的034936同v4为13.91TPS/10.21FPS，单对有所改善但仍不流畅，尤其FPS未解决。
 - 客户端CPU/墙钟041817平均57/75ms每帧，GPU两次飞行读数15–25%、约1.1GiB显存；进程Normal优先级/FFFFFFFF亲和32线程全开。042503交战整机CPU Time76%、Utility137%、性能179%基频；CPU竞争仍是候选因素，不能仅因低GPU利用率确定单一根因。
 - 当前043033-candidate-e8fca / cf / 固定PAC v4，外部会话50146、PID44232：仅测试副本组合预算DH4→1、自研ground auto8→2、C2ME9→4，画质/视距/存档模板不变；目的是检验后台总并发竞争，不能将组合结果分别归因给某一项。正式配置/世界/安装jar未改，目标仍未完成。
+- 043033已结束，1968离座INCOMPLETE；同300–1000窗口20.00TPS、21.50FPS、P99帧131ms/max153ms、max tick370ms。对照042503相同jar/探针，组合后台预算改善明显但仍不流畅，需新区域/既有区域复核；未正式修改配置。C2ME启动日志确认4→4；GPU29%、CPU Time61%/Utility123%（瞬时取样不当全程平均）。
+- 下一步owner扩展ContinentNativeColumns+CampaignRoadNoise双高度缓存初稿：复用原生含水层/插值，一次获取floor与surface，保持Road owner/snapshot/river修正及原采样坐标。独立review_pac验证真实双高度、共享Ammo回归，以及32格稀疏/8格细网/密集探针CPU与分配；不得只拿密集81点成绩证明路网收益。未构建/未进游戏，City尚未改。城市现genTerrain的floor/water在8格memo两次genRaw取高度，也有重复构图，但需先证明新双高度在对应网格有效。
+- 独立审查发现双高度首稿阻断：32格256点冷CPU旧313–328ms→新500–531ms，分配247→287MB；8格旧328–344→281ms/246→111MB；2格明显改善。不能全量替换。另旧road.column遇air-but-solid会在surface尚未找到时结束，必须保留其minHeight语义。已返修：NativeColumns新增batchCell=false按请求单列下降，仍复用16-block图/切片；原3参true用于Ammo不变；Road.column在river修正前surface<floor时恢复minHeight。新稿未构建、独立复验中，原573共享Ammo回归首稿已过但不代替新稿验证。City仍未改。
+- 单列模式第二轮32格仍慢30–36%（344–359→469ms，分配持平），8格改为203–219ms/71.9MB，说明仍需按实际网格分流。第三稿新增owner road/RoadTerrain、RoadHeights：3参column(x,z,spacing)默认透传旧2参；RoadHeights传当前cell；RoadNoise spacing<=0或>=16和无spacing的旧2参全部保留原整列扫描，单独floor/surface也恢复原getBaseHeight。仅0<spacing<16使用单列缓存；不改任何采样坐标/网格/路由参数。四文件未提交/未构建，review_pac正在验证第三稿真实入口、默认透传、稀疏/细网性能和必要道路算法回归；无MC进程。两轮失败日志已保留，City尚未改。
+- 第三稿经真实RoadHeights入口基准：32格旧313–344/新313–344ms，约247MB两侧相同；8格旧313–328/新188ms、246→72–73MB；2格旧344/新31–47ms、248→14.7MB。余等价性/算法回归仍由review_pac完成。随后新增owner CampaignCityNoise+CampaignCities：主线程批准门捕获脱离Level的输入，每worker原生缓存；原固定8格memo/floor/water、世界河水修正和未知生成器fallback保留。两城市文件未提交/未构建，等待独立审查与双查询基准；后续需整包城市/道路与旧genRaw差分，不能只拿独立计算成绩算FPS完成。
+- 最终独立review_pac无剩余阻断：道路1413、旧切片9、共享Ammo573、城市598项过（真实私有包区域配方、河水、两worker、失效、原8格gen入口）。城市256点512查询最终CPU562–609→187–203ms，分配482→74MB；capture实际ServerLevel与Forge/C2ME混入待整包验证。探针height-v2已实际SRG编译：预热期增加实际CampaignCities.genTerrain ground/water对旧CampaignTerrain.genRaw的324点差分，并验证实际RoadNoise.capture后2/8/32三spacing对旧2参整列路径972点；不在飞行测量期间做这些额外计算。准备提交及完整封存。

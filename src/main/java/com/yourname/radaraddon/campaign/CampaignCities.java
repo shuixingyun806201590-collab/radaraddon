@@ -542,8 +542,9 @@ public final class CampaignCities {
      */
     static CityTerrain genTerrain(ServerLevel l) {
         java.util.concurrent.ConcurrentHashMap<Long, Integer> memo = new java.util.concurrent.ConcurrentHashMap<>();   // the search reads it from several threads
-        java.util.function.IntBinaryOperator floor = (x, z) -> gen(l, memo, x, z, Heightmap.Types.OCEAN_FLOOR_WG, 0);
-        java.util.function.IntBinaryOperator top = (x, z) -> gen(l, memo, x, z, Heightmap.Types.WORLD_SURFACE_WG, 1L << 62);
+        CampaignCityNoise noise = CampaignCityNoise.capture(l);
+        java.util.function.IntBinaryOperator floor = (x, z) -> gen(l, noise, memo, x, z, Heightmap.Types.OCEAN_FLOOR_WG, 0);
+        java.util.function.IntBinaryOperator top = (x, z) -> gen(l, noise, memo, x, z, Heightmap.Types.WORLD_SURFACE_WG, 1L << 62);
         return new CityTerrain() {
             @Override public int ground(int x, int z) { return floor.applyAsInt(x, z) - 1; }
             @Override public int water(int x, int z) {
@@ -561,12 +562,12 @@ public final class CampaignCities {
     static final int SEARCH_GRID = 3;
 
     /** One generator height of the search's memo (looked up, else read and kept: no lock held over the generator). */
-    private static int gen(ServerLevel l, java.util.concurrent.ConcurrentHashMap<Long, Integer> memo, int x, int z, Heightmap.Types type, long tag) {
+    private static int gen(ServerLevel l, CampaignCityNoise noise, java.util.concurrent.ConcurrentHashMap<Long, Integer> memo, int x, int z, Heightmap.Types type, long tag) {
         long k = ((long) (x >> SEARCH_GRID) << 32) ^ ((z >> SEARCH_GRID) & 0xFFFFFFFFL) ^ tag;
         Integer v = memo.get(k);
         if (v == null) {
             int m = ~((1 << SEARCH_GRID) - 1);
-            v = CampaignTerrain.genRaw(l, x & m, z & m, type);
+            v = noise == null ? CampaignTerrain.genRaw(l, x & m, z & m, type) : noise.height(x & m, z & m, type);
             memo.putIfAbsent(k, v);
         }
         return v;

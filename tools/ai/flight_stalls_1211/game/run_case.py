@@ -9,6 +9,9 @@ jar=Path(sys.argv[3]) if len(sys.argv)>3 else p/'baseline-529ca4787d33.jar'
 env=os.environ.copy()
 env['FLIGHT_PROBE']=str(p/('probe-low-ff995.jar' if case=='low' else 'probe-pac-prepared-v4.jar' if case in ('pac','pac-full') else 'probe-diag-8f.jar' if case=='diag' else 'probe-inland-v2.jar' if case=='inland' else 'probe.jar'))
 if env.get('FLIGHT_VALIDATE_HEIGHT')=='1':env['FLIGHT_PROBE']=str(p/'probe-height-v1.jar')
+if env.get('FLIGHT_VALIDATE_CITY')=='1':
+    assert env.get('FLIGHT_VALIDATE_HEIGHT')=='1'
+    env['FLIGHT_PROBE']=str(p/'probe-height-v2.jar')
 env.update(HAIHOU_TERRAIN='snapshot',FLIGHT_CASE=case,AP2_REUSE='true',CLOUD_WIDTH='1600',CLOUD_HEIGHT='900',CLOUD_PHOTOS='false',CLOUD_DIAGNOSTICS='user-'+case+'-turns+jfr',DH_AB_JAR=str(dh),DH_AB_SHA=hashlib.sha256(dh.read_bytes()).hexdigest(),DH_AB_VERSION='2.4.5-b',PYTHONUTF8='1')
 print('Starting',case,role,flush=True)
 raise SystemExit(subprocess.run([sys.executable,'-X','utf8',str(p/'launch.py'),'--mod',str(jar),'--role',role,'--manual-spark'],env=env).returncode)
