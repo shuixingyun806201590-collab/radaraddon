@@ -1,0 +1,35 @@
+{
+  "behavioral_checks": "PASS",
+  "output": [
+    "PASS 101 assertions: actual DH POI service, prepare queue/backend, revision and lifecycle behavior"
+  ],
+  "actual_minecraft_api_compilation": "PASS (18 actual production sources; Forge and project boundaries are fixtures)",
+  "source_target": 17,
+  "release_17_api_symbols": "NOT_RUN: host JDK lacks Java 17 ct.sym",
+  "production_sha256": {
+    "src/main/java/com/yourname/radaraddon/dh/DhConfig.java": "3be5facdf2623351a1c3f3df6fc501375f5d56e5101a1b97d39629829fdf8219",
+    "src/main/java/com/yourname/radaraddon/dh/DhPoiServer.java": "ce3c51615e52492322294668d4861158b943b09d43a2a57a61d57a282e3c658c",
+    "src/main/java/com/yourname/radaraddon/dh/DhPoiPrepareBackend.java": "5f12f92603657ed3004cf62936793d1668b805ce3bab5ff7cfd12d6ac97f09b1",
+    "src/main/java/com/yourname/radaraddon/dh/DhPoiChunkRequest.java": "df73ec7d2579f64fb73726e6d2c54d21402596f9c2cb75c3f65667685f492b82",
+    "src/main/java/com/yourname/radaraddon/dh/DhPoiGenerationGate.java": "59d6fc19a043cfe57f89638f7290f427cb5e6bfe3c2cb5f38789ae5248aef3e5",
+    "src/main/java/com/yourname/radaraddon/dh/DhPoiGenerationPermit.java": "933955c64dedad386430715c2dfd777a543f0c3af5488d8b9bbc3daf6feb4e23",
+    "src/main/java/com/yourname/radaraddon/dh/DhPoiWorld.java": "8cf2db36cca14af289ccc62aeb488abb64eef07759a317442e2ebc7c6a188b3c",
+    "src/main/java/com/yourname/radaraddon/dh/DhPoiWatch.java": "fe5f51655e6c2e63fb8c6d92536939df984bbbe49cbbd071f578cfaa240bfb86",
+    "src/main/java/com/yourname/radaraddon/dh/DhPoiUpdates.java": "ee460770686dbaaf665f7d118646dd905212c107fd104b51405a08c56ad84dab",
+    "src/main/java/com/yourname/radaraddon/dh/DhPoiUpdate.java": "57b5264101e807108b30861eeffcff0438f17142c556c63226647bfba1c4856e",
+    "src/main/java/com/yourname/radaraddon/dh/DhPoiDhAccess.java": "dbfec00472c7c937edd4ae2a0dce9fbfb6994ad1832517c822ea00a1c8426095",
+    "src/main/java/com/yourname/radaraddon/dh/DhPoiDhBridge.java": "ed048fd70fc7ae227ab674dcd57abbd148c1ee404c1878cb3954ced471e2ac1a",
+    "src/main/java/com/yourname/radaraddon/dh/DhPoiPublishHandle.java": "97f9882ecae57aa39b4ae184923bfca041bd27712335e0090d1a2daef3f23c0e",
+    "src/main/java/com/yourname/radaraddon/dh/DhPoiPublishState.java": "a4785443bc5520f7fe6de48f89b7fc8b2bcea99e64f76bf108478276a01510b4",
+    "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectPrepareBackend.java": "ea93b1b7cef1181bc039022b10a8b1104a7ff89ea168e1849a93492ebb0bc304",
+    "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectPrepareQueue.java": "694014d9ebc3837dbcdf7a34adfeac08ade28e689c2249ad705703d19ef81ba0",
+    "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry.java": "e283a63e6e1e51b8ef6ed77570bb89e77a8edaf53d9dda86ce90b7838f64d6bd",
+    "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectPrepareKey.java": "8012b30d74dab2a6a18334613f53043f035c7dba1ad8634cce9271f124ce79f2"
+  },
+  "boundaries": [
+    "Behavioral Minecraft futures/tickets, Forge events/config and VS helpers are controlled fixtures",
+    "DH bridge implementations are controlled; actual optional adapter and publication state run",
+    "Real API compiler pass uses no net.minecraft fixture",
+    "Forge boot, whole-mod reobf/seal, real DH database/network/rendering, VS and multiplayer game behavior were not run"
+  ]
+}

@@ -1,0 +1,4 @@
+Exception in thread "main" java.lang.AssertionError: regional lightning drives vanilla's short sky/lightmap flash
+	at com.yourname.radaraddon.dhground.client.cloud.WeatherAudioChecks.ok(WeatherAudioChecks.java:19)
+	at com.yourname.radaraddon.dhground.client.cloud.WeatherAudioChecks.visual(WeatherAudioChecks.java:148)
+	at com.yourname.radaraddon.dhground.client.cloud.WeatherAudioChecks.main(WeatherAudioChecks.java:160)

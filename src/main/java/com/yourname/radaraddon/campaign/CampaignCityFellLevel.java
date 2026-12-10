@@ -55,6 +55,6 @@ final class CampaignCityFellLevel implements CampaignCityFellWorld {
     @Override public void clear(int x, int y, int z) {
         // A remote city's explicit canopy sweep already decides the tree blocks to remove. Neighbour updates here
         // could synchronously request a chunk outside its small preparation lease; near-player felling keeps vanilla updates.
-        level.setBlock(new BlockPos(x, y, z), Blocks.AIR.defaultBlockState(), remote ? CampaignCityWork.FLAGS : Block.UPDATE_ALL);
+        CampaignFarPreparation.setBlock(level, new BlockPos(x, y, z), Blocks.AIR.defaultBlockState(), remote ? CampaignCityWork.FLAGS : Block.UPDATE_ALL);
     }
 }

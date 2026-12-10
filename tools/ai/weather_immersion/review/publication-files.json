@@ -1,0 +1,184 @@
+{
+  "final_reviewed_candidate": "40041578643632545d44249012aabea5a5300d00",
+  "tree": "72c492cc8c05e2bed3d8cff4b0c97166433cdb36",
+  "only_publish_listed_files": true,
+  "files": [
+    {
+      "path": "tools/ai/weather_immersion/review/FINAL.md",
+      "bytes": 8158,
+      "sha256": "793d8ad639d711f7e70dca1883d8094fb1dbe0ca5b87f7bcf171176aad103b50"
+    },
+    {
+      "path": "tools/ai/weather_immersion/review/ROUND1.md",
+      "bytes": 5436,
+      "sha256": "3edc2ce8a389ff31111c99156e3a95810c187e69abbe9707984a675bf50d169f"
+    },
+    {
+      "path": "tools/ai/weather_immersion/review/identity.json",
+      "bytes": 6879,
+      "sha256": "b2d67eb0d7193cd1c3d2c73017a06cdfe9aa6a635817f927e1fbbbde2f3ebb7f"
+    },
+    {
+      "path": "tools/ai/weather_immersion/review/fix-remote-identity.json",
+      "bytes": 5059,
+      "sha256": "4a6bcb0f09260eef0f0df7b5a940436a2636d8e1a3d400ff0804eb5c57ea740d"
+    },
+    {
+      "path": "tools/ai/weather_immersion/review/fix-local-identity.json",
+      "bytes": 11102,
+      "sha256": "8b2f8e8841b8ed70ba0c0ee133ab9e34974262050a1b5e94dd94e44eec6726b5"
+    },
+    {
+      "path": "tools/ai/weather_immersion/review/integration-identity.json",
+      "bytes": 934,
+      "sha256": "d3aaaeec06dc4ab374dc09535bea021a54087b0bd39b77c45bfe2df9d49f3666"
+    },
+    {
+      "path": "tools/ai/weather_immersion/review/main-rain-surface-confirmation/commands.json",
+      "bytes": 11380,
+      "sha256": "35330ced49d95a554ffad8aa04b082f5241d1ef3ce01f4a405e8ae55aa824f6e"
+    },
+    {
+      "path": "tools/ai/weather_immersion/review/main-rain-surface-confirmation/compile.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "tools/ai/weather_immersion/review/main-rain-surface-confirmation/run.txt",
+      "bytes": 1759,
+      "sha256": "b28f8687a1a635b6f936368289549ffa66c66c5ae29319c6495e9c53fe570689"
+    },
+    {
+      "path": "tools/ai/weather_immersion/review/combined-client/results.json",
+      "bytes": 22287,
+      "sha256": "5be7f7cc0935522124171dfd3f3dea2b6344c683bbc57c818f9120c2153f8b33"
+    },
+    {
+      "path": "tools/ai/weather_immersion/review/combined-client/compile.txt",
+      "bytes": 124,
+      "sha256": "6522b5fabc69dd031417391068341349ec2b6e85c4084a5e72a067f47e42f618"
+    },
+    {
+      "path": "tools/ai/weather_immersion/review/cloud/REVIEW.md",
+      "bytes": 5392,
+      "sha256": "2e72c73a58777bf7e4d6cff0df3217429c5e61ba9e1000adae781e308687bb7c"
+    },
+    {
+      "path": "tools/ai/weather_immersion/review/cloud/gpu-current.json",
+      "bytes": 5307,
+      "sha256": "baec83561efb98609638c5dcc76bfe9092118d0c48477c22b4d4a023bd6c0704"
+    },
+    {
+      "path": "tools/ai/weather_immersion/review/cloud/gpu-old.json",
+      "bytes": 5192,
+      "sha256": "896dd4d335ffedfe3f16297a73fd6e79e2923be1a30082b3203991c58babe66a"
+    },
+    {
+      "path": "tools/ai/weather_immersion/review/cloud/java-current.json",
+      "bytes": 1092,
+      "sha256": "7a7cc5afdb19cc46f45158725f74b269b2bab88e2a157550a0300b4a19bfa6e2"
+    },
+    {
+      "path": "tools/ai/weather_immersion/review/cloud/routes-current.json",
+      "bytes": 911,
+      "sha256": "889b013440150550dfec3b68b12df5447fc7ef23f042c817200fea521b2a833a"
+    },
+    {
+      "path": "tools/ai/weather_immersion/review/cloud/old-identity.json",
+      "bytes": 4897,
+      "sha256": "308842d109ede53cd481ee4358077e2afa8648e6240e1851366bcdf11a2e9ffd"
+    },
+    {
+      "path": "tools/ai/weather_immersion/review/rain/RAIN_REVIEW_a3a515e.md",
+      "bytes": 6198,
+      "sha256": "942b9edd0e36aa2e209326589f6bb31c524bfb866b78e9a07bd1ee7f2dc9c01f"
+    },
+    {
+      "path": "tools/ai/weather_immersion/review/rain/RainSurfaceReviewProbe.java",
+      "bytes": 1948,
+      "sha256": "86de55e51d40183d3ef19eeec08b88939c2f8bfc06fe625fa70fdd1d6ff47184"
+    },
+    {
+      "path": "tools/ai/weather_immersion/review/rain/run_surface_probe.py",
+      "bytes": 2432,
+      "sha256": "e4bc71da4661d94400c2ce72869c36bf9f8c03d9b74d010622dd9bb1c7ade9bd"
+    },
+    {
+      "path": "tools/ai/weather_immersion/review/rain/asymmetric-a3a515e/identity.json",
+      "bytes": 546,
+      "sha256": "e04303f93387c7a4fb0e5d445abbc255aeac5e5a2702a742110a3064f63d5cba"
+    },
+    {
+      "path": "tools/ai/weather_immersion/review/rain/asymmetric-a3a515e/result.txt",
+      "bytes": 1759,
+      "sha256": "55188c603743e4bb5da54626c67d274564f82cfd50bf0105051902058e3da638"
+    },
+    {
+      "path": "tools/ai/weather_immersion/review/rain/asymmetric-4004157/identity.json",
+      "bytes": 546,
+      "sha256": "b7fa7d0c994b786a9c66b940bb614d29ff542109ca827859450989ec9cf81646"
+    },
+    {
+      "path": "tools/ai/weather_immersion/review/rain/asymmetric-4004157/result.txt",
+      "bytes": 1482,
+      "sha256": "8821e89debcb7bd7a84b51c9695524ab4bd1684f7ce872e50070eab752bb831a"
+    },
+    {
+      "path": "tools/ai/weather_immersion/review/rain/asymmetric-4004157/compile.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "tools/ai/weather_immersion/review/rain/gpu/gpu-results.json",
+      "bytes": 484,
+      "sha256": "4c0927dc69ecce2a0812b5104388e5ef87c19d795a028cd6dff37dee4fd43359"
+    },
+    {
+      "path": "tools/ai/weather_immersion/review/rain/gpu/trajectory.json",
+      "bytes": 259,
+      "sha256": "77ef8d31c266711bb2bd312da097e113b3b580635c2887337b891c287e5f6946"
+    },
+    {
+      "path": "tools/ai/weather_immersion/review/rain/old-gpu/trajectory.json",
+      "bytes": 273,
+      "sha256": "73ea40773ab98cf9bd711142a4691da7d6c8b71738e8c264d3310fa2d58d410c"
+    },
+    {
+      "path": "tools/ai/weather_immersion/review/rain/java/java-results.json",
+      "bytes": 3442,
+      "sha256": "f53f1f0c2c706ae6637889306916c634fb88e91655c4daf31d2ce9b8a78c5b37"
+    },
+    {
+      "path": "tools/ai/weather_immersion/review/rain/java/checks.txt",
+      "bytes": 194,
+      "sha256": "5b4599f4af31d8de5fb64d912a5c43faaf51ac84f65c2f0841ac88b00032d260"
+    },
+    {
+      "path": "tools/ai/weather_immersion/review/rain/java/compile.txt",
+      "bytes": 3593,
+      "sha256": "e7bb94c980ac5c46d2e4a4a1fc1729a5e48352461ac813d6a90af110ab8d172a"
+    },
+    {
+      "path": "tools/ai/weather_immersion/review/rain/java/lifecycle.txt",
+      "bytes": 1201,
+      "sha256": "b9408038550c25441959e9ba409ac4277e468d24e5b65159fac962b7d9a4d4ac"
+    },
+    {
+      "path": "tools/ai/weather_immersion/review/sound_lightning/independent-results.json",
+      "bytes": 11584,
+      "sha256": "05a655f4c06a0645d5be6b17f6322abfa64035e05bf6a5b005df76135e7f8933"
+    },
+    {
+      "path": "tools/ai/weather_immersion/review/sound_lightning/gpu/results.json",
+      "bytes": 2138,
+      "sha256": "986be20bc0dc7288d04beac3f8fd3dbd472058468b71660b2073774703d45035"
+    },
+    {
+      "path": "tools/ai/weather_immersion/review/rain/surface-probe-result.txt",
+      "bytes": 1759,
+      "sha256": "5a08d0c4fd02235e847555fbf6c54b34b9fc8156b83f8a23710ebba7d2d2f98b"
+    }
+  ],
+  "also_publish_manifest": "tools/ai/weather_immersion/review/publication-files.json",
+  "exclude": "Generated classes, fixture source/classes, old-source copies, remote-production.json and unpublished intermediate files are intentionally omitted."
+}

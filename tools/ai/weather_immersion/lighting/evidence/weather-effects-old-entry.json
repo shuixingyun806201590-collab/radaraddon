@@ -1,0 +1,14 @@
+{
+  "scope": "Verbatim production Cumulus begin/render/updateGroundShadow methods; client, Forge and GL boundary fixtures. Not full Forge.",
+  "source": "/workspace/scratch/723b5641ed0e/weather-shadow-baseline/src/main/java/com/yourname/radaraddon/dhground/client/cloud/CumulusRenderer.java",
+  "source_sha256": "5c09af47bf7c390ea536239f44666a1b1ba17a55959f272d328d6329c2b6bf4e",
+  "method_sha256": [
+    "b8cb5452b37316c6768d20a999620f3e423fe8e85d20244560297f436b51f6ba",
+    "b9e50e1639af58ef4ca8ee00c09f55e7cb4495861fa67a63411f261a8aab0b57"
+  ],
+  "release17": true,
+  "compile_exit": 0,
+  "compile_output": "",
+  "run_exit": 1,
+  "run_output": "Exception in thread \"main\" java.lang.AssertionError: actual AFTER_WEATHER capture includes optional rain/lightning without prefix, mask=2\n\tat com.yourname.radaraddon.dhground.client.cloud.CloudEffectRoutes.check(CloudEffectRoutes.java:106)\n\tat com.yourname.radaraddon.dhground.client.cloud.CloudEffectRoutes.route(CloudEffectRoutes.java:121)\n\tat com.yourname.radaraddon.dhground.client.cloud.CloudEffectRoutes.main(CloudEffectRoutes.java:149)\n"
+}

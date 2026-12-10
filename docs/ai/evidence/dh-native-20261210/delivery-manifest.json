@@ -1,0 +1,480 @@
+{
+  "baseline": "4f1098cbe0bb630d0b32b144108753b67ea4880d",
+  "base_tree": "4cd99f9c4129411db75d6319382b104bf6b6452f",
+  "source_candidate": "98ed99108d3402e1f3ffddc8fe7269b9d18b811d",
+  "source_tree": "64e29eaaec619d10f25b7ea8d7d2d58031378b1f",
+  "github_compare": {
+    "ahead_by": 1,
+    "behind_by": 0,
+    "changed_files": 93,
+    "unexpected_files": [],
+    "removed_files": []
+  },
+  "files": [
+    {
+      "path": "AGENTS_HANDOFF.md",
+      "sha": "0dd5bf2f10c6e38602666fd8fae40a358ebe4b3f",
+      "size": 14026
+    },
+    {
+      "path": "docs/ai/evidence/dh-native-20261210/build-attempt.md",
+      "sha": "f10b5f92455a9c8c6464daa4de3d2dae8a263207",
+      "size": 1875
+    },
+    {
+      "path": "docs/ai/tasks/2026-12-10-dh-native-warzone.md",
+      "sha": "f5bed5d1e56a4a91b7b810b8be09f33721fe1888",
+      "size": 9833
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignCityBuild.java",
+      "sha": "a72a6f13210e952f4194b4a02228c0c744ab67bd",
+      "size": 47345
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignCityFarWork.java",
+      "sha": "46e6fdc9386901d2f50e0b31b0f22fbef3680a42",
+      "size": 12457
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignCityFellLevel.java",
+      "sha": "87598b60c15524c2fbbedaeb8429db0561b4295a",
+      "size": 2422
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignCityPondAccess.java",
+      "sha": "70c2a4a47eeca3af5be268ca1fe2153227a7bf30",
+      "size": 1177
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignCityPondLevel.java",
+      "sha": "1bf3c1a5ed9205d177ed0d7b671044ba2eb421e4",
+      "size": 3039
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignCityPonds.java",
+      "sha": "da194b944c7369d3002bcfcd8c5a394ed0e46dcd",
+      "size": 20498
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignCityRepair.java",
+      "sha": "3a764bea2ac87bb867b4963d26640d6c32925b17",
+      "size": 26494
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignCityRoofFix.java",
+      "sha": "2698a970bfa4e2538bd6ee4d4e9a356c79083045",
+      "size": 6994
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignCityWireFix.java",
+      "sha": "8f91f63b6c1bd03e0a9a9808cc34f34e26c2e8fd",
+      "size": 7001
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignCityWork.java",
+      "sha": "543509903d3b144133c7a955b5302b1772b2bd29",
+      "size": 14911
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignFarLease.java",
+      "sha": "91e6c21309104c5b71192ce501f802b4d31710e9",
+      "size": 1582
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignFarPreparation.java",
+      "sha": "4960285783c31d4826fd5f237a63ec62121dc7b7",
+      "size": 1812
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignRoadBuilder.java",
+      "sha": "15016e495e0803ac74f3e81e3d8673dc646a22e7",
+      "size": 22311
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignRoadJournal.java",
+      "sha": "491fc29641d9efd85ece53ee395a8102defdd238",
+      "size": 12672
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignRoadQuery.java",
+      "sha": "8f1da7371f5ed0af3548f59fecd0ee1848163511",
+      "size": 6028
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignRuntime.java",
+      "sha": "5076fc0a186f4689d9cffa115b5c1c5a6dba1771",
+      "size": 64013
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignVillageAccess.java",
+      "sha": "067e15e6ef9766676fa96ea8aed8a29ad831a91e",
+      "size": 3038
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignVillageFarJob.java",
+      "sha": "4fbd6d4b661fe8b2fd46e409b22d55b4b5bab936",
+      "size": 17278
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignVillageFarWork.java",
+      "sha": "2ab5d7bba7486c91b7d90d886964c9782722a089",
+      "size": 5694
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignVillagePath.java",
+      "sha": "162045c7f7fac16bdefe75ed1de6f4345750a309",
+      "size": 5221
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignVillagePlan.java",
+      "sha": "5fe53fbe18d01747b427b8880d3e2b35e08d622b",
+      "size": 1787
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignVillagePlot.java",
+      "sha": "813dff348a53fd08ccd445e6aa453b7b26d25978",
+      "size": 3133
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignVillageRoadSearch.java",
+      "sha": "dca1e3fd01f15ed7d1e8074cc5946e965ef9b141",
+      "size": 2007
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignVillageTemplate.java",
+      "sha": "a981997701bb07414bd02142354899879d39fd2d",
+      "size": 2879
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignVillageTemplateIo.java",
+      "sha": "8bf16680262ae06c6532f32b65cd94ef7c356ef1",
+      "size": 2397
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignVillageTemplateLoad.java",
+      "sha": "91563a4a6af0232890d45fc917b2927aacc42e5d",
+      "size": 6684
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignVillageTemplateRead.java",
+      "sha": "3a05d1889760b28719b2f81632dbf165f23bfa2d",
+      "size": 672
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignVillageTemplateReader.java",
+      "sha": "6f417c37bf28ab082397a3f5656a8c9da233a2f9",
+      "size": 863
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignVillageTemplateSource.java",
+      "sha": "2faed629b16bdaf29fb9c9f78ba47f8b39d13406",
+      "size": 296
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignVillageWorld.java",
+      "sha": "ce88135d85480958502f934b2a62a4bb8dbae83d",
+      "size": 710
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignVillages.java",
+      "sha": "9894b8828255ae1be86d88a2f49618437fbdfd2c",
+      "size": 32717
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/road/RoadGraph.java",
+      "sha": "3045fef2f6dca30f106a885ec930138cf140c79c",
+      "size": 13363
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dh/DhConfig.java",
+      "sha": "30556d97d40796c20ab8d553f8d6c4ff4087619a",
+      "size": 5220
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dh/DhPoiChunkRequest.java",
+      "sha": "efee89ae2493aed9877a02db38451a1db46cd75e",
+      "size": 1652
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dh/DhPoiDhAccess.java",
+      "sha": "32ba77ecff9064a6a5ec588176367f3708dfccfc",
+      "size": 16245
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dh/DhPoiDhBridge.java",
+      "sha": "dc7f2846c6178f31c0426a9e980b2c003683a1b8",
+      "size": 5311
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dh/DhPoiGenerationGate.java",
+      "sha": "df240be1cc544a80a3b316bf4d15064f6745582f",
+      "size": 716
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dh/DhPoiGenerationPermit.java",
+      "sha": "140e717547c8d984d427bfa8a888a62853ffd128",
+      "size": 455
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dh/DhPoiPrepareBackend.java",
+      "sha": "fd72d4247884800ad94104cc7459dbba3897e400",
+      "size": 4334
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dh/DhPoiPublishHandle.java",
+      "sha": "ffc37cc65a0d21c5d8c148c77a8d26b6029c3001",
+      "size": 1106
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dh/DhPoiPublishState.java",
+      "sha": "4af58b7fb7c0d1f9dbff9d7e8d96132558112ed7",
+      "size": 371
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dh/DhPoiServer.java",
+      "sha": "8fd2aec8fac90266f874db30fb8ae4aa22cc4198",
+      "size": 13478
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dh/DhPoiUpdate.java",
+      "sha": "530bd50a15b15f5a6ba880b6a94d5040a4e743d3",
+      "size": 1069
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dh/DhPoiUpdates.java",
+      "sha": "c38dad9efc1b6093137be8476095e70977394bf5",
+      "size": 3311
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dh/DhPoiWatch.java",
+      "sha": "dcc891d5bdedec5ba9b5019ba775192a3f3f938d",
+      "size": 716
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dh/DhPoiWorld.java",
+      "sha": "6ce6279f1ec27ce2de4281a3dc5d124cd7399be1",
+      "size": 341
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundConfig.java",
+      "sha": "85019b8c873bbb1bbe923edfa93462aa531b20e6",
+      "size": 40649
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundNetwork.java",
+      "sha": "7d3b07294cb6ceda816c2de5a1aaa6f925334efd",
+      "size": 4524
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhPoiDemandPacket.java",
+      "sha": "efdac13f032a22e361acd25c68f151e545ae36e1",
+      "size": 1593
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundClient.java",
+      "sha": "9fb32a5fe26572329dbd16a5b94ee6680c6be84f",
+      "size": 36430
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundClientHooks.java",
+      "sha": "f20bd85fd79d6ff20c3297baae34e2f5a8dee8ff",
+      "size": 1246
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundDhCoverage.java",
+      "sha": "eb02658b4eb4375f83d3493c727a18e990a8104a",
+      "size": 15158
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundDhFootprint.java",
+      "sha": "5b5c3ce6d04ef1220ecf63c5e24b8d8c5f0a2cfa",
+      "size": 7929
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundFrameTrace.java",
+      "sha": "7e67d2e7461480a507e8fa1b97bdbb8dd0962799",
+      "size": 14009
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundMesh.java",
+      "sha": "26823f0f10a2284b86ca3c5625560cabae859319",
+      "size": 146711
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectClient.java",
+      "sha": "3a2c46297f5f38421c0892a5868bda230bcf2cd9",
+      "size": 38313
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundPackHdr.java",
+      "sha": "b0609abb32fb0edc4d8eed203721a1ff2cf92126",
+      "size": 22969
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundSelfCheck.java",
+      "sha": "f2a4c7c551ad24056c79a2b010e207ed6a35818f",
+      "size": 12273
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhPoiClient.java",
+      "sha": "737f1fba0056cfc3e3575bc58d338609e2e6eca4",
+      "size": 2639
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhPoiClientLease.java",
+      "sha": "eea24f552431f7a4a463c3fbe7d31f239c49a348",
+      "size": 1662
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/FarAtmosphereScreen.java",
+      "sha": "7d4ad21a6fdb9ad4c945dd11abb53c9ee99abfaa",
+      "size": 2884
+    },
+    {
+      "path": "tools/ai/dh_native_poi/README.md",
+      "sha": "5a1c520ff726350fbf96bf70e3d7d438ea85b9e4",
+      "size": 3104
+    },
+    {
+      "path": "tools/ai/dh_native_poi/access/DhPoiDhAccessTest.java",
+      "sha": "ff701e9454a51ca7b8e83d70018facb0a83214ec",
+      "size": 16358
+    },
+    {
+      "path": "tools/ai/dh_native_poi/access/README.md",
+      "sha": "92d90c8354bfeaa6af97fd711769c62a0959d9c5",
+      "size": 2950
+    },
+    {
+      "path": "tools/ai/dh_native_poi/access/results.json",
+      "sha": "c4f6a52fd3b7ade179a41fd257fccd1f3ee03d22",
+      "size": 1056
+    },
+    {
+      "path": "tools/ai/dh_native_poi/access/run.py",
+      "sha": "c99b409b50162755f319b2f2563f5b9feeee72a7",
+      "size": 6318
+    },
+    {
+      "path": "tools/ai/dh_native_poi/campaign/CityFarChecks.java",
+      "sha": "78d0c1ea4a46738a87d32a96875eb58aeac6addf",
+      "size": 16075
+    },
+    {
+      "path": "tools/ai/dh_native_poi/campaign/NativeCityRoutingChecks.java",
+      "sha": "28adcad283de998b2415eea24b97f2b8c3037843",
+      "size": 3755
+    },
+    {
+      "path": "tools/ai/dh_native_poi/campaign/NativeVillageChecks.java",
+      "sha": "6ebaa338937c2acfba23f71e6597fac1c1f57c09",
+      "size": 15871
+    },
+    {
+      "path": "tools/ai/dh_native_poi/campaign/NearShapeCompletionChecks.java",
+      "sha": "9d6c9ebc280211d999925a6f1bf9b1406f946559",
+      "size": 6357
+    },
+    {
+      "path": "tools/ai/dh_native_poi/campaign/README.md",
+      "sha": "2b55bc82976cf7aaebf372991ce88d13a0b2ba24",
+      "size": 5461
+    },
+    {
+      "path": "tools/ai/dh_native_poi/campaign/ShapeEditBetweenSlicesChecks.java",
+      "sha": "c81daa8a0899215e67c229717ddf7a1b7822f121",
+      "size": 4502
+    },
+    {
+      "path": "tools/ai/dh_native_poi/campaign/city_entry_fixtures.py",
+      "sha": "bb0a489ef53dfc0dd49b35c8c87338f16e6596fc",
+      "size": 7967
+    },
+    {
+      "path": "tools/ai/dh_native_poi/campaign/city_pond_fixtures.py",
+      "sha": "8490270d364c224786df1dc5281a0ce668d4ab9e",
+      "size": 5446
+    },
+    {
+      "path": "tools/ai/dh_native_poi/campaign/results.json",
+      "sha": "efe314fc1c51afeb9f5a0963a71525d54203b0c0",
+      "size": 1778
+    },
+    {
+      "path": "tools/ai/dh_native_poi/campaign/run_city_checks.py",
+      "sha": "a1a4bd48828c2a83f23877134defb1cb2a1e31a2",
+      "size": 7379
+    },
+    {
+      "path": "tools/ai/dh_native_poi/campaign/run_village_checks.py",
+      "sha": "8b971ae7e16cdd0c0b5dce1a9eea4231166bb4e0",
+      "size": 2456
+    },
+    {
+      "path": "tools/ai/dh_native_poi/campaign/village_fixtures.py",
+      "sha": "22ed463edda73dedab418a03f06bcde7d06659fe",
+      "size": 5845
+    },
+    {
+      "path": "tools/ai/dh_native_poi/client/CHECK_RESULTS.md",
+      "sha": "86c382aa632656db1f7c283bb3ec223ffde20422",
+      "size": 2387
+    },
+    {
+      "path": "tools/ai/dh_native_poi/client/DhNativeRoutingChecks.java",
+      "sha": "c85c8a486fb6a2480758d096b1476d440efc57b1",
+      "size": 9075
+    },
+    {
+      "path": "tools/ai/dh_native_poi/client/DhPoiLeaseChecks.java",
+      "sha": "8d535080e2669c8cb4b9998348fc6fe7839753e5",
+      "size": 7134
+    },
+    {
+      "path": "tools/ai/dh_native_poi/client/README.md",
+      "sha": "f7f37088d1da6bf0cc0328d47789b24df647a4a4",
+      "size": 4015
+    },
+    {
+      "path": "tools/ai/dh_native_poi/client/run_client_checks.py",
+      "sha": "7fa08eaeb5659ca7c71261f7c2baf2d93ef2b847",
+      "size": 21230
+    },
+    {
+      "path": "tools/ai/dh_native_poi/server/DhPoiServerTest.java",
+      "sha": "40167b0a5b0c9d05dd9388bec69460d2ff009489",
+      "size": 31933
+    },
+    {
+      "path": "tools/ai/dh_native_poi/server/README.md",
+      "sha": "234861910a800b1a53bace9255e8f02503b53ed7",
+      "size": 4408
+    },
+    {
+      "path": "tools/ai/dh_native_poi/server/fixtures.py",
+      "sha": "12cc39dfac447341ca693967305ca1febbf8b612",
+      "size": 13379
+    },
+    {
+      "path": "tools/ai/dh_native_poi/server/results.json",
+      "sha": "e74d885302a51ecf08f1915111d131880ed88c0b",
+      "size": 3331
+    },
+    {
+      "path": "tools/ai/dh_native_poi/server/run.py",
+      "sha": "f8cd4cdd5364699a189682c80e60c6f0547457d6",
+      "size": 4627
+    },
+    {
+      "path": "工作经验/lessons/dh-native-lifecycle.md",
+      "sha": "b22d91b2e35b4fac885a351aaeb4720ba65f080b",
+      "size": 2434
+    },
+    {
+      "path": "工作经验/tech/INDEX.md",
+      "sha": "5cce48a078a36ed13bc290a21f1c2034a193d151",
+      "size": 11554
+    }
+  ]
+}

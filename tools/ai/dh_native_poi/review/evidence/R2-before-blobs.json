@@ -1,0 +1,29 @@
+{
+  "source": "74ce4f62d87991ed03bf0c8c956a41ff770c622d",
+  "files": [
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignCityBuild.java",
+      "sha": "a72a6f13210e952f4194b4a02228c0c744ab67bd"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignCityPondLevel.java",
+      "sha": "1bf3c1a5ed9205d177ed0d7b671044ba2eb421e4"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignCityPonds.java",
+      "sha": "da194b944c7369d3002bcfcd8c5a394ed0e46dcd"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignCityWork.java",
+      "sha": "543509903d3b144133c7a955b5302b1772b2bd29"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignFarPreparation.java",
+      "sha": "4960285783c31d4826fd5f237a63ec62121dc7b7"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/city/CityPondDependencies.java",
+      "sha": "9add0af530c81e6c506cad44841cca7091e5b2d3"
+    }
+  ]
+}

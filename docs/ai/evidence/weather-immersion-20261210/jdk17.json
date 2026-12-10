@@ -1,0 +1,10 @@
+{
+  "metadata_source": "https://api.github.com/repos/adoptium/temurin17-binaries/releases/latest",
+  "download_source": "https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.21.1%2B2/OpenJDK17U-jdk_x64_linux_hotspot_17.0.21.1_2.tar.gz",
+  "checksum_source": "https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.21.1%2B2/OpenJDK17U-jdk_x64_linux_hotspot_17.0.21.1_2.tar.gz.sha256.txt",
+  "sha256": "0b0ac5eab6db6abaec68c9913bcddb31321e5da411c45073d520d9c125e6f7b4",
+  "bytes": 193630735,
+  "version": "jdk-17.0.21.1+2",
+  "java_home": "/workspace/scratch/723b5641ed0e/weather-build-runtime/jdk-17.0.21.1+2",
+  "verified": true
+}

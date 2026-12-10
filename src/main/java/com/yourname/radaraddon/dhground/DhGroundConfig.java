@@ -10,6 +10,8 @@ public final class DhGroundConfig {
 	public static final String FILE = "radaraddon-dhground.toml";
 	public static final ForgeConfigSpec SPEC;
 	private static final ForgeConfigSpec.BooleanValue VOLUME_CLOUDS;
+	private static final ForgeConfigSpec.ConfigValue<String> TERRAIN_MODE;
+	private static final ForgeConfigSpec.IntValue POI_RADIUS;
 	private static final ForgeConfigSpec.BooleanValue MESH_OBJECTS;
 	private static final ForgeConfigSpec.IntValue MESH_OBJECTS_RADIUS;
 	private static final ForgeConfigSpec.BooleanValue MESH_OBJECTS_GENERATE, MESH_OBJECTS_DH_IMPORT, MESH_OBJECTS_CITIES;
@@ -57,7 +59,9 @@ public final class DhGroundConfig {
 		MESH_OBJECTS_CITIES = b.comment("Allow existing campaign city preparation and construction to progress for nearby subscribed FarMesh viewers before they physically reach the city. Uses the city's real protected/journaled plan and existing work limits. Requires meshObjectsGenerate.").define("meshObjectsCities", true);
 		b.pop();
 		b.push("client");
-		CLIENT_ON = b.comment("With Distant Horizons installed: flying faster than minSpeed, the ground ahead is asked of the server and drawn by Distant Horizons as plain coloured blocks 16 wide, where neither chunks nor Distant Horizons' own far terrain are there yet. Off: nothing is asked or drawn.").define("enabled", true);
+		CLIENT_ON = b.comment("Enable this addon's terrain extension and POI preparation requests. Independent volumetric clouds keep their own switch. Does not change Distant Horizons settings.").define("enabled", true);
+		TERRAIN_MODE = b.comment("native (default): Distant Horizons owns far terrain; request bounded preparation of real campaign cities/bases, with no FarMesh terrain, object importer or rough-box fallback. Without DH, this extension stops and vanilla remains. legacy: explicitly opt into the old FarMesh/rough-box pipeline. off: stop this addon's terrain and POI requests; does not turn DH or independent clouds off. /radar_dhview native|legacy|off|status.").defineInList("terrainMode", "native", java.util.Arrays.asList("native", "legacy", "off"));
+		POI_RADIUS = b.comment("Requested horizontal range in blocks for native-mode city/base preparation. Server limits also apply. This is not Distant Horizons' rendering or multiplayer synchronization distance, and never changes either setting.").defineInRange("poiRadius", 4096, 512, 16384);
 		MIN_SPEED = b.comment("Speed over the ground (blocks a second) from which that happens.").defineInRange("minSpeed", 30, 0, 1000);
 		HALF = b.comment("The near tier (tiles of 128 blocks, cells of 16): tiles to either side of the way one flies.").defineInRange("halfWidthTiles", 6, 1, 16);
 		AHEAD = b.comment("The near tier: tiles ahead.").defineInRange("aheadTiles", 12, 2, 32);
@@ -65,7 +69,7 @@ public final class DhGroundConfig {
 		FINE_SIDE_KM = b.comment("DH-B2-P2: the finest tier reaches this many km to either side.").defineInRange("fineSideKm", 0.3, 0.05, 1.0);
 		FAR_KM = b.comment("DH-B2-P2: the coarse tier (tiles of 512 blocks, cells of 64) reaches this many km ahead; the tier between (256, cells of 32) half as far. The server answers that far whatever rangeBlocks says.").defineInRange("farKm", 7.0, 2.0, 12.0);
 		SIDE_KM = b.comment("DH-B2-P2: the coarse tier reaches this many km to either side; the tier between half as far. (3.0, not 3.5: over real land the boxes came to 31 700 at 3.5, over the 27 000 they may be; PL-025 7c says the coarse tier gives way first.)").defineInRange("sideKm", 3.0, 1.0, 6.0);
-		MESH = b.comment("FAR-MESH (PL-025 7d, a sample): the rough ground drawn by this mod itself as one sloped surface in rings about the camera, far out (meshKm), behind everything else (Distant Horizons and real chunks are drawn over it); instead of the boxes Distant Horizons draws. On by default; /radar_farmesh on|off|status.").define("mesh", true);
+		MESH = b.comment("Legacy terrainMode only: draw the old FarMesh surface instead of the rough DH boxes. /radar_farmesh on selects legacy; off returns to native. Ignored in native/off mode.").define("mesh", true);
 		MESH_KM = b.comment("FAR-MESH: km out to which the rings reach (the server answers that far).").defineInRange("meshKm", 64, 4, 128);
 		MESH_CELLS = b.comment("FAR-MESH: each tier's ring reaches this many of its own cells from the camera.").defineInRange("meshCells", 48, 16, 256);
 		HORIZON_DISK = b.comment("A sea-coloured disk at sea level far out, fading into the sky's colour, drawn right after the sky (everything else is drawn over it): the dark lower half of the vanilla sky no longer shows below the horizon past the far terrain (user 11-23). With the boxes and with the mesh.").define("horizonDisk", true);
@@ -148,6 +152,32 @@ public final class DhGroundConfig {
 
 	public static boolean client() {
 		return on(CLIENT_ON, true);
+	}
+
+	public static String terrainMode() {
+		try {
+			String mode = TERRAIN_MODE.get();
+			return "legacy".equals(mode) || "off".equals(mode) ? mode : "native";
+		} catch (IllegalStateException notLoaded) {
+			return "native";
+		}
+	}
+
+	public static boolean nativeTerrain() { return client() && "native".equals(terrainMode()); }
+	public static boolean legacyTerrain() { return client() && "legacy".equals(terrainMode()); }
+	public static int poiRadius() { return Math.max(512, Math.min(16384, of(POI_RADIUS, 4096))); }
+
+	/** A mode selection never writes DH's configuration or the independent cloud switch. */
+	public static void setTerrainMode(String mode) {
+		if (!"native".equals(mode) && !"legacy".equals(mode) && !"off".equals(mode))
+			throw new IllegalArgumentException("Unknown terrain mode: " + mode);
+		try {
+			TERRAIN_MODE.set(mode);
+			if ("legacy".equals(mode)) MESH.set(true);
+			SPEC.save();
+		} catch (IllegalStateException notLoaded) {
+			// Forge has not loaded this side's config yet.
+		}
 	}
 
 	public static boolean mesh() {

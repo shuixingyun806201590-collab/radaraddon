@@ -1,0 +1,25 @@
+{
+  "baseline": "4f1098cbe0bb630d0b32b144108753b67ea4880d",
+  "date": "2026-12-10",
+  "runtime": "official Minecraft 1.20.1 types",
+  "live_forge_dh": false,
+  "results": {
+    "village": [
+      "[18:24:13] [main/INFO]: [STDOUT]: PASS NativeVillageChecks 184 checks; official MC types with explicit world/service boundaries, no live Forge/DH claim"
+    ],
+    "city": [
+      "[18:22:37] [main/INFO]: [STDOUT]: PASS remote_city_checks=370 actualMC=BlockState,FluidState,ChunkPos,ShapeUpdate apiCompile=ServerLevel,ServerChunkCache explicitBoundary=level,tickets,road,planner liveServer=false",
+      "[18:22:37] [main/INFO]: [STDOUT]: PASS NativeCityRoutingChecks 14 additional native/mixed/pond lifecycle checks; no live Forge/DH claim"
+    ],
+    "near_shapes": [
+      "[18:22:41] [main/INFO]: [STDOUT]: NEAR_SHAPE_COMPLETION absentTicks=8 loadedTicks=20 state=BUILDING->BUILT actualWest=true expectedWest=true chunkPreparationCalls=0 liveServer=false",
+      "[18:22:41] [main/INFO]: [STDOUT]: NEAR_SHAPE_COMPLETION absentTicks=240 loadedTicks=120 state=BUILDING->BUILT actualWest=true expectedWest=true chunkPreparationCalls=0 liveServer=false",
+      "[18:22:41] [main/INFO]: [STDOUT]: PASS near_city_completion_checks=18 actualMC=BlockState,ShapeUpdate actualBuilder=true explicitBoundary=level,player,pondReady"
+    ],
+    "shape_edits": [
+      "[18:22:44] [main/INFO]: [STDOUT]: SHAPE_EDIT_SAFE remote=false completed=true west=true claims=0 available=2",
+      "[18:22:44] [main/INFO]: [STDOUT]: SHAPE_EDIT_SAFE remote=true completed=true west=true claims=306 available=2",
+      "[18:22:44] [main/INFO]: [STDOUT]: PASS shape_edit_between_slices_checks=214 repeatedWaitAssertions=200 actualMC=ShapeUpdate explicitBoundary=level,tickets liveServer=false"
+    ]
+  }
+}

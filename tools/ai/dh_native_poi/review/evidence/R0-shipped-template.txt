@@ -1,0 +1,21 @@
+Independent campaign review R0: real shipped template rejected
+Candidate source: 98ed99108d3402e1f3ffddc8fe7269b9d18b811d
+Production loader Git blob: 91563a4a6af0232890d45fc917b2927aacc42e5d
+Shipped command_l.json Git blob: 326315dd90f857d0ff1c239a561fe547448e4fea
+Source path: src/main/resources/data/radaraddon/campaign_structures/clusters/command_l.json
+Test: tools/ai/dh_native_poi/review/ActualVillageTemplateCheck.java
+Boundary: actual production loader and official MC types; palette lambda deliberately uses vanilla stone to isolate metadata acceptance, not full palette validation.
+Original suite compilation command:
+python tools/ai/dh_native_poi/campaign/run_village_checks.py --runtime /workspace/scratch/9486b68cb995/continent-real-runtime --output /workspace/scratch/723b5641ed0e/dh-native-independent-village-checks
+Reproduction compile command (CP = classes path plus the runtime classpath.txt contents):
+java -m jdk.compiler/com.sun.tools.javac.Main -source 17 -target 17 -cp <CP> -d /workspace/scratch/723b5641ed0e/dh-native-independent-village-checks/classes tools/ai/dh_native_poi/review/ActualVillageTemplateCheck.java
+Reproduction execution command:
+java -ea -Xmx512m -cp <CP> com.yourname.radaraddon.campaign.ActualVillageTemplateCheck /workspace/scratch/723b5641ed0e/dh-native-independent-command-l.json
+Exit code: 1 (expected pre-fix regression)
+Test source SHA256: eff873ae1945df2f414277db771e979be46be5decf513280b163d8d6b909bbf0
+Original result log SHA256: 9858ed2db18b12c3e327884b198dfb4a052754877cb374c747acb273b851da8b
+
+Original result:
+Exception in thread "main" [18:30:27] [main/INFO]: [STDERR]: java.io.IOException: unsupported template metadata: type
+[18:30:27] [main/INFO]: [STDERR]: 	at com.yourname.radaraddon.campaign.CampaignVillageTemplateLoad.step(CampaignVillageTemplateLoad.java:107)
+[18:30:27] [main/INFO]: [STDERR]: 	at com.yourname.radaraddon.campaign.ActualVillageTemplateCheck.main(ActualVillageTemplateCheck.java:15)

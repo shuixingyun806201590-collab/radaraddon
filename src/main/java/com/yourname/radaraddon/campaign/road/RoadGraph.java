@@ -85,6 +85,9 @@ public final class RoadGraph {
     }
 
     /** Per-block mask of the built-or-planned pavement (GV terrain queries). Cached until invalidate(). */
+    /** Read-only readiness check for optional bounded far preparation; never builds the graph mask. */
+    public boolean blockMaskReady(RoadParams p) { return blockMask != null && blockMaskHalf == p.halfWidth; }
+
     public RoadMask blockMask(RoadParams p) {
         if (blockMask != null && blockMaskHalf == p.halfWidth) return blockMask;
         RoadMask m = new RoadMask();

@@ -13,18 +13,26 @@ public final class FarAtmosphereScreen extends Screen {
         super(Component.literal("远景与天气"));
         this.parent = parent;
     }
-    private static Component meshLabel() {
-        return Component.literal("超远距离网格：" + (DhGroundConfig.mesh() ? "开启" : "关闭"));
+    private static Component terrainLabel() {
+        return Component.literal("远景模式：" + switch (DhGroundConfig.terrainMode()) {
+            case "legacy" -> "旧版 FarMesh";
+            case "off" -> "扩展关闭";
+            default -> "DH 原生";
+        });
     }
     private static Component cloudLabel() {
         return Component.literal("动态云层：" + (DhGroundConfig.cloudsEnabled() ? "开启" : "关闭"));
     }
     @Override protected void init() {
         int x = width / 2 - 110, y = height / 2 - 36;
-        addRenderableWidget(Button.builder(meshLabel(), b -> {
-            DhGroundConfig.setMesh(!DhGroundConfig.mesh());
-            if (!DhGroundConfig.mesh()) DhGroundMesh.forget();
-            b.setMessage(meshLabel());
+        addRenderableWidget(Button.builder(terrainLabel(), b -> {
+            String next = switch (DhGroundConfig.terrainMode()) {
+                case "native" -> "legacy";
+                case "legacy" -> "off";
+                default -> "native";
+            };
+            DhGroundClient.selectTerrainMode(next);
+            b.setMessage(terrainLabel());
         }).bounds(x, y, 220, 20).build());
         addRenderableWidget(Button.builder(cloudLabel(), b -> {
             DhGroundConfig.setClouds(!DhGroundConfig.cloudsEnabled());
@@ -36,7 +44,14 @@ public final class FarAtmosphereScreen extends Screen {
     @Override public void render(GuiGraphics g, int mouseX, int mouseY, float partial) {
         renderBackground(g);
         g.drawCenteredString(font, title, width / 2, height / 2 - 68, 0xffffff);
-        g.drawCenteredString(font, "开关立即生效，并记住你的选择。", width / 2, height / 2 + 20, 0xb8c5d1);
+        String hint = switch (DhGroundConfig.terrainMode()) {
+            case "legacy" -> "旧版网格与其天空效果；切入后重进世界刷新 DH 覆盖";
+            case "off" -> "停用扩展地形与据点预备；DH 保持原设置";
+            default -> net.minecraftforge.fml.ModList.get().isLoaded("distanthorizons")
+                    ? "DH 绘制远景，扩展预备城市与据点；云层单独控制"
+                    : "未安装 DH：扩展停用，保留原版与独立云层开关";
+        };
+        g.drawCenteredString(font, hint, width / 2, height / 2 + 20, 0xb8c5d1);
         super.render(g, mouseX, mouseY, partial);
     }
     @Override public void onClose() { if (minecraft != null) minecraft.setScreen(parent); }

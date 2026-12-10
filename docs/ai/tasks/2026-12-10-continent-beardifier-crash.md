@@ -15,6 +15,12 @@
 
 ## 验证与交付
 - `continentStructureChecks` 40 项通过，日志 build/continent-structure-checks.log；实际 MC 噪声对照及 4 线程结果。
-- 旧实现反例运行中。首次运行 Gradle -P 路径未引用导致 PowerShell 把 .java 拆成任务，已引用修正；不是源码失败。
+- 旧实现反例已在危险 Beardifier 类型断言处预期失败（build/continent-before-checks.log）。首次运行 Gradle -P 路径未引用导致 PowerShell 把 .java 拆成任务，已引用修正；不是源码失败。
 - diff --check 通过；workspace.py check 仍报既有交接/其他经验文件超预算，未改他人归档；本次新增经验未超预算。
 - 完整 reobf/seal 与独立审查待完成；整合包运行待验，不把原版真实采样专项当作完整模组环境验证。
+
+## 部署基线核对与合线
+- 替换前发现海猴实际已是 E153149D（build identity unknown/dirty），与 D:/CodexBuilds/radar-claude-1202/build/libs/early-warning-0.1.7.0.jar 完全相同；对应工作树干净，HEAD 013489afb，已含 PR31 DH 原生与 PR32 天气，却不含 PAC cycle。此前 416042EC 已被另一轮组包替换。
+- 为保留现有功能，将 013489afb 合入本分支；仅 CampaignRuntime 卸载附近冲突，保留 VillageFarWork.clear 和 preparePacTest 两者，交接同时保留最新 DH/天气条目与本轮条目。
+- d6dd95869 已完整 reobf/seal 通过，但缺上述现装更新，明确不部署；合线后重新运行 PAC 与大陆专项并完整构建。
+- review_pac 独立只读审查 d6dd95869 未见阻断，核对真实 MC 源码及 Integrated API 字节码；未运行游戏。

@@ -1,0 +1,73 @@
+{
+  "production_sources": [
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/PrecipitationLayout.java",
+      "sha256": "3a80b44f1fd7e4a6dd146ce4bdbe70d5ae4126cb66356f9e1be1089b77980e9f"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/RegionalWeatherAccess.java",
+      "sha256": "eef2156c4fe2dd7dbc72daade912be9642a4bb609944059dfd88e46476a5d769"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/RegionalWeatherField.java",
+      "sha256": "c62ddea99a0acf740f0e3f762ea001983171ceccb78ff11631c7aa3bf29a0394"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/WeatherNoise.java",
+      "sha256": "899c21285d968075339aeefdd01f670d5a7f755aeb1b9804e2f60ded661cafb4"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/WeatherMotion.java",
+      "sha256": "30ff8620a121a62fc18aa65aa4f43afa143b396d00cf9e653dba68931df5f3c9"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/WeatherSample.java",
+      "sha256": "6cee3463b3cfeb33eb74454f14a44d2d691e45a0b74e21ce201fc68bb5e8870c"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/WeatherImpulse.java",
+      "sha256": "68640214c154e507833db6f091f7adb20dbd11173ff1c70d7e928eb2bad04e4c"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/WeatherImpulseSample.java",
+      "sha256": "cfbba52722f44dae26b62f43d2c392cc23ba154fcff7240c1011a0533d6d39a4"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/WeatherTimeline.java",
+      "sha256": "fcb76d6f51f4cff7a23c28c6e65efa3e84bddfe0f9f054a409b9b0d3b6706f4b"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/client/PrecipitationCache.java",
+      "sha256": "3c7d01360fa42b3ed09b7da780f99f18ee9bd93ce6655bfa277d9de646a4093d"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/client/RainImpactPool.java",
+      "sha256": "668ddce8151e0c19e0fa0a792a1b74d5de2d3a962e39359c526ee2396994eca2"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/client/RainSurface.java",
+      "sha256": "fa1928447cb6af4cd9c9e0ed28171929df89af75658374ded1a9692dce660ce7"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/client/RainSurfaceView.java",
+      "sha256": "eae9d3767d992176690301aaae3e5e7025f57ff221842265c539c161d7d0562c"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/client/RainAudioSample.java",
+      "sha256": "e150a133c411dab68975dbe284065ddcd9f4f4df6eebbba4a81f4b3b3bffd5aa"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/RegionalPrecipitationRenderer.java",
+      "sha256": "69d182c138208b6251fb41bb4d5a4e2f34039496f90c29ee719c3ed34f87f9d2"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/RainColumnStream.java",
+      "sha256": "b2df1fac62539c0dc5aaeeca5406d3cbb625cbc07d6dd75136d09f869233f84d"
+    }
+  ],
+  "api_compile_exit": 0,
+  "behavior_exit": 0,
+  "renderer_lifecycle_exit": 0,
+  "boundary": "Actual MC classes and actual block/fluid/collision behavior; controlled ClientLevel/ChunkCache/LevelChunk subclasses, Forge config/VS/server adapters. Renderer entry additionally models Minecraft singleton/options and GL program/state. Not a live game",
+  "java": "--release 17 using supplied JDK; targeted API compile, not whole mod/reobf/seal"
+}

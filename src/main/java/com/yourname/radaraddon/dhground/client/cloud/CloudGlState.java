@@ -9,7 +9,7 @@ final class CloudGlState {
     // Reused native storage avoids the JNI heap-array copy on every capture/composite.
     private final IntBuffer viewport = BufferUtils.createIntBuffer(4);
     private final IntBuffer[] colorMasks = {BufferUtils.createIntBuffer(4), BufferUtils.createIntBuffer(4)};
-    private final int[] textures2 = new int[8], textures3 = new int[8], samplers = new int[8];
+    private final int[] textures2 = new int[9], textures3 = new int[9], samplers = new int[9];
     private int read, draw, program, vao, active, srcRgb, dstRgb, srcAlpha, dstAlpha, equationRgb, equationAlpha;
     private boolean depth, blend, cull, scissor, depthWrite, stencil;
 

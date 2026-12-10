@@ -12,8 +12,12 @@ import java.util.*;
 
 /** Vanilla block templates shared with the actual 3D preview; no new block/item registrations. */
 final class CampaignVillageTemplate {
-    final int width,height,depth;final int[] entrance;final int[][] columnTop;final List<int[]> blocks=new ArrayList<>();final List<BlockState> palette=new ArrayList<>();
+    final int width,height,depth;final int[] entrance;final int[][] columnTop;final List<int[]> blocks;final List<BlockState> palette;
+    CampaignVillageTemplate(int[] size,int[] entrance,int[][] top,List<int[]> blocks,List<BlockState> palette) {
+        width=size[0];height=size[1];depth=size[2];this.entrance=entrance;columnTop=top;this.blocks=blocks;this.palette=palette;
+    }
     CampaignVillageTemplate(ServerLevel l,String id) throws Exception {
+        blocks=new ArrayList<>();palette=new ArrayList<>();
         try(Reader reader=l.getServer().getResourceManager().openAsReader(new ResourceLocation("radaraddon","campaign_structures/"+id+".json"))){
             JsonObject j=JsonParser.parseReader(reader).getAsJsonObject();if(j.get("schema").getAsInt()!=1)throw new IllegalArgumentException("template schema");
             JsonArray size=j.getAsJsonArray("size");width=size.get(0).getAsInt();height=size.get(1).getAsInt();depth=size.get(2).getAsInt();if(width<1||depth<1||height<1||width>45||depth>45||height>24)throw new IllegalArgumentException("template bounds");columnTop=new int[width][depth];

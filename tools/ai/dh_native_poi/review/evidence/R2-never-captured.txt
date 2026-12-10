@@ -1,0 +1,14 @@
+Independent campaign review R2 never-confirmed capture boundary
+Candidate: fb1928b763f10c7f307ee9a4ebf81040ea8b5528
+Source: tools/ai/dh_native_poi/review/DurablePondSlowCaptureCheck.java
+Compile: java -m jdk.compiler/com.sun.tools.javac.Main -source 17 -target 17 -proc:none -encoding UTF-8 -d <classes> <the 8 source files listed in R2-results.json>
+Run: java -ea -cp <classes> com.yourname.radaraddon.campaign.DurablePondSlowCaptureCheck
+Boundary: actual generic PrepareQueue and CityPondDependencies, immediate physical preparation backend with captured() permanently false. Caller retirement is emulated; this test is additional to the actual CityBuild entry test, not a replacement.
+
+Compile output:
+warning: [options] system modules path not set in conjunction with -source 17
+1 warning
+
+Execution output:
+PASS cities=6 fills=12 completedTick=433 maxActive=6 maxPending=6 capturedAlwaysFalse=true drained=true
+PASS cities=8 fills=16 completedTick=635 maxActive=6 maxPending=8 capturedAlwaysFalse=true drained=true

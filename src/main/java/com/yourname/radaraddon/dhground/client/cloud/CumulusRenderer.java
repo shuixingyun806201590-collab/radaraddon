@@ -62,8 +62,15 @@ public final class CumulusRenderer {
         var level = Minecraft.getInstance().level;
         frameActive = level != null && level.dimension() == Level.OVERWORLD
                 && DhGroundConfig.volumeClouds() && !ShaderPipelineCompat.packInUse() && !failed;
-        if (!frameActive) { validHistory = false; return; }
-        if (world != level) { world = level; validHistory = false; }
+        if (!frameActive) {
+            validHistory = false;
+            world = null;
+            CloudGroundShadow.invalidate();
+            RegionalPrecipitationRenderer.suspend();
+            StormWeatherVisual.suspend();
+            return;
+        }
+        if (world != level) { world = level; validHistory = false; CloudGroundShadow.invalidate(); }
         if (march != null) { FarFxDepth.request(); RegionalPrecipitationRenderer.prepare(event); StormWeatherVisual.prepare(event); return; }
         STATE.save();
         try {
@@ -111,7 +118,9 @@ public final class CumulusRenderer {
             } finally { STATE.restore(); }
         } else if (stage == RenderLevelStageEvent.Stage.AFTER_WEATHER && cloudReady) {
             // Deferred particles and lightning still need the final world depth.
-            if (width != main.width || height != main.height || !CloudPrefixVolume.needsDispatch()) return;
+            if (width != main.width || height != main.height
+                    || (!CloudPrefixVolume.needsDispatch() && !StormWeatherVisual.needsDraw()
+                        && !RegionalPrecipitationRenderer.needsDraw())) return;
             try {
                 captureDepth(main.frameBufferId, DhGroundComposite.EFFECT_DEPTH);
                 effectsDepthReady = true;
@@ -162,6 +171,10 @@ public final class CumulusRenderer {
         boolean precipitationActive = RegionalPrecipitationRenderer.active();
         if (previousPrecipitation != precipitationActive) validHistory = false;
         boolean fullRefresh = !validHistory;
+        double sunAngle = mc.level.getSunAngle(event.getPartialTick());
+        Vec3 light = mc.level.getCloudColor(event.getPartialTick());
+        float seaLevel = mc.level.getSeaLevel();
+        updateGroundShadow(camera, gameTime, partialTick, seaLevel, sunAngle, light);
         // A cut has no complete image to reproject. Refill the existing capped
         // history target once; subsequent frames return to quarter-size traces.
         glBindFramebuffer(GL_FRAMEBUFFER, fullRefresh ? TARGETS[write] : traceTarget);
@@ -169,9 +182,6 @@ public final class CumulusRenderer {
                 fullRefresh ? halfHeight : halfHeight / 2);
         int phase = PHASES[frame & 3];
         int traceFrame = frame++ & 1023;
-        double sunAngle = mc.level.getSunAngle(event.getPartialTick());
-        Vec3 light = mc.level.getCloudColor(event.getPartialTick());
-        float seaLevel = mc.level.getSeaLevel();
         march.use();
         groundDepthInputs(march);
         volumeInputs(march, camera, gameTime, partialTick, seaLevel, sunAngle, light);
@@ -210,12 +220,32 @@ public final class CumulusRenderer {
         composite.use();
         groundDepthInputs(composite);
         volumeInputs(composite, camera, gameTime, partialTick, seaLevel, sunAngle, light);
+        CloudGroundShadow.bind(composite, camera, gameTime, partialTick);
         compositeCloud(mc.getMainRenderTarget().frameBufferId, write, 0);
         previousX = camera.x; previousY = camera.y; previousZ = camera.z;
         previousGameTime = gameTime; previousPartialTick = partialTick;
         PREVIOUS.set(CURRENT); PREVIOUS_INVERSE.set(CURRENT).invert();
         previousPrecipitation = precipitationActive;
         validHistory = true; write = 1 - write; drawn++;
+    }
+
+    private static void updateGroundShadow(Vec3 camera, long gameTime, double partialTick,
+                                           float seaLevel, double sunAngle, Vec3 light) {
+        // One frozen light-field layer per frame; old complete generations remain
+        // available until all new layers exist. No synchronous readback or world scan.
+        CloudProgram groundShadow = CloudGroundShadow.prepare(camera, gameTime, partialTick, seaLevel, sunAngle);
+        if (groundShadow != null) {
+            if (CloudGroundShadow.firstLayer()) {
+                // Also freeze the impulse uniforms: a late network event must not
+                // enter only the later slices of this generation.
+                volumeInputs(groundShadow, CloudGroundShadow.camera(), CloudGroundShadow.tick(),
+                        CloudGroundShadow.partial(), CloudGroundShadow.sea(), CloudGroundShadow.sunAngle(), light);
+            } else {
+                bindTexture(4, GL_TEXTURE_3D, noise);
+                bindTexture(5, GL_TEXTURE_3D, shape);
+            }
+            CloudGroundShadow.drawLayer();
+        }
     }
 
     /** Far water draws later for vanilla/Fabulous water ownership. Reuse this frame's
@@ -240,6 +270,7 @@ public final class CumulusRenderer {
         glViewport(0, 0, width, height);
         bindTexture(2, GL_TEXTURE_2D, COLORS[historyIndex]); bindTexture(3, GL_TEXTURE_2D, META[historyIndex]);
         composite.integer("Cloud", 2); composite.integer("Metadata", 3);
+        CloudGroundShadow.bindTexture(composite);
         // Unit 7 carries only the repair mask. Always assign its sampler to a 2D unit.
         bindTexture(7, GL_TEXTURE_2D, coverageTexture);
         composite.integer("WaterCoverage", 7); composite.integer("RepairWaterOnly", coverageTexture == 0 ? 0 : 1);
@@ -450,6 +481,7 @@ public final class CumulusRenderer {
     private static void releaseTargets() {
         validHistory = false;
         cloudReady = effectsDepthReady = false;
+        CloudGroundShadow.invalidate();
         for (int i = 0; i < 2; i++) {
             if (TARGETS[i] != 0) glDeleteFramebuffers(TARGETS[i]);
             if (COLORS[i] != 0) glDeleteTextures(COLORS[i]);
@@ -468,6 +500,7 @@ public final class CumulusRenderer {
         RenderSystem.recordRenderCall(() -> {
             releaseTargets();
             CloudPrefixVolume.release();
+            CloudGroundShadow.release();
             RegionalPrecipitationRenderer.release();
             StormWeatherVisual.release();
             com.yourname.radaraddon.client.WeatherParticlePass.beginFrame();

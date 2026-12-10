@@ -1,0 +1,26 @@
+{
+  "production_classes_compiled_source_target": 17,
+  "release_17_jdk_api_symbol_check": "NOT_RUN: host JDK does not contain Java 17 ct.sym",
+  "behavioral_and_public_api_contract_checks": "PASS",
+  "actual_minecraft_api_compilation": "PASS (actual Minecraft API; only project logging is a fixture)",
+  "output": [
+    "PASS official jar API 5.1.0: dh-extension-research-2.4.5b.jar",
+    "PASS official jar API 7.0.1: dh-extension-research-3.2.0b.jar",
+    "PASS 151 assertions: actual adapter behavior and official public-API contracts"
+  ],
+  "official_jars": [
+    {
+      "name": "dh-extension-research-2.4.5b.jar",
+      "sha1": "ce3814dd5971edda4d04c3a42ef0df5c6cf8e10d"
+    },
+    {
+      "name": "dh-extension-research-3.2.0b.jar",
+      "sha1": "5667440fdca4d4543c345c9ba6fda2dda64928ca"
+    }
+  ],
+  "limits": [
+    "Minecraft world classes and logging are boundary fixtures",
+    "DH interface implementations are controlled test proxies",
+    "Forge boot, DH storage/network/rendering, full mod compile and game visibility were not run"
+  ]
+}

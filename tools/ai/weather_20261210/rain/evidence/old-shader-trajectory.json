@@ -1,0 +1,8 @@
+{
+  "baseline": true,
+  "renderer": "llvmpipe (LLVM 19.1.7, 256 bits)",
+  "actual_glsl": true,
+  "visible_trajectories": 1238,
+  "minimum_velocity_axis_alignment": 0.9741499423980713,
+  "scope": "Actual GLSL feedback/pixels on Mesa; not Minecraft, BSL or FPS acceptance"
+}

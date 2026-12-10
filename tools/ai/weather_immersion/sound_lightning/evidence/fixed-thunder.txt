@@ -1,0 +1,1 @@
+PASS thunder assertions=14 birth delay, dedupe, direction, vanilla pitch, bounds and lifecycle

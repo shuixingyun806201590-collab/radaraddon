@@ -1,0 +1,38 @@
+{
+  "source_ref": "98ed99108d3402e1f3ffddc8fe7269b9d18b811d",
+  "resources_verified": 12,
+  "runtime": "official Minecraft 1.20.1 palette parser",
+  "live_forge_dh": false,
+  "before": {
+    "status": "EXPECTED_FAILURE",
+    "exit_code": 1
+  },
+  "after": {
+    "status": "PASS",
+    "exit_code": 0
+  },
+  "before_loader_blob": "91563a4a6af0232890d45fc917b2927aacc42e5d",
+  "before_log": [
+    "Exception in thread \"main\" [18:35:06] [main/INFO]: [STDERR]: java.io.IOException: unsupported template metadata: type",
+    "[18:35:06] [main/INFO]: [STDERR]: \tat com.yourname.radaraddon.campaign.CampaignVillageTemplateLoad.step(CampaignVillageTemplateLoad.java:107)",
+    "[18:35:06] [main/INFO]: [STDERR]: \tat com.yourname.radaraddon.campaign.ShippedVillageTemplateChecks.decode(ShippedVillageTemplateChecks.java:28)",
+    "[18:35:06] [main/INFO]: [STDERR]: \tat com.yourname.radaraddon.campaign.ShippedVillageTemplateChecks.main(ShippedVillageTemplateChecks.java:91)"
+  ],
+  "after_log": [
+    "[18:35:10] [main/INFO]: [STDOUT]: PASS shipped aid_post.json blocks=369 steps=417",
+    "[18:35:10] [main/INFO]: [STDOUT]: PASS shipped barracks_long.json blocks=846 steps=902",
+    "[18:35:10] [main/INFO]: [STDOUT]: PASS shipped barracks_short.json blocks=476 steps=524",
+    "[18:35:10] [main/INFO]: [STDOUT]: PASS shipped command_compact.json blocks=718 steps=768",
+    "[18:35:10] [main/INFO]: [STDOUT]: PASS shipped command_l.json blocks=1336 steps=1407",
+    "[18:35:10] [main/INFO]: [STDOUT]: PASS shipped garage_twin.json blocks=1766 steps=1830",
+    "[18:35:10] [main/INFO]: [STDOUT]: PASS shipped mess_kitchen.json blocks=750 steps=808",
+    "[18:35:10] [main/INFO]: [STDOUT]: PASS shipped repair_canopy.json blocks=780 steps=826",
+    "[18:35:10] [main/INFO]: [STDOUT]: PASS shipped sentry.json blocks=246 steps=293",
+    "[18:35:10] [main/INFO]: [STDOUT]: PASS shipped signals_room.json blocks=446 steps=499",
+    "[18:35:10] [main/INFO]: [STDOUT]: PASS shipped supply_bunker.json blocks=584 steps=639",
+    "[18:35:10] [main/INFO]: [STDOUT]: PASS shipped supply_store.json blocks=486 steps=535",
+    "[18:35:10] [main/INFO]: [STDOUT]: PASS all_shipped_clusters=12 blocks=8803",
+    "[18:35:10] [main/INFO]: [STDOUT]: PASS bounded_metadata_and_construction_guards",
+    "[18:35:10] [main/INFO]: [STDOUT]: PASS ShippedVillageTemplateChecks assertions=9017; official MC palette parser, all bundled resources unchanged; no Forge world claim"
+  ]
+}

@@ -1,0 +1,8 @@
+source_candidate=98ed99108d3402e1f3ffddc8fe7269b9d18b811d
+production=DhGroundObjectPrepareQueue + CityPondDependencies; backend immediate-completion fixture
+command=java -ea -cp <review-classes> com.yourname.radaraddon.campaign.DurablePondContentionCheck
+exit_code=1 (expected failure on the rejected candidate)
+active=6 pending=6 dependencyAcquires=0 after1000Ticks=true
+Exception in thread "main" java.lang.AssertionError: all durable pond cities hold base chunks while their required next chunks starve
+	at com.yourname.radaraddon.campaign.DurablePondContentionCheck.run(DurablePondContentionCheck.java:54)
+	at com.yourname.radaraddon.campaign.DurablePondContentionCheck.main(DurablePondContentionCheck.java:56)

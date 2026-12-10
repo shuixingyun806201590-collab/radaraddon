@@ -1,0 +1,20 @@
+facing=north x=0.2 z=0.2 expected=64.012 actual=64.012 actual_present=true match=true
+facing=north x=0.2 z=0.8 expected=63.512 actual=64.012 actual_present=true match=false
+facing=north x=0.8 z=0.2 expected=64.012 actual=63.512 actual_present=true match=false
+facing=north x=0.8 z=0.8 expected=63.512 actual=63.512 actual_present=true match=true
+facing=south x=0.2 z=0.2 expected=63.512 actual=63.512 actual_present=true match=true
+facing=south x=0.2 z=0.8 expected=64.012 actual=63.512 actual_present=true match=false
+facing=south x=0.8 z=0.2 expected=63.512 actual=64.012 actual_present=true match=false
+facing=south x=0.8 z=0.8 expected=64.012 actual=64.012 actual_present=true match=true
+facing=east x=0.2 z=0.2 expected=63.512 actual=63.512 actual_present=true match=true
+facing=east x=0.2 z=0.8 expected=63.512 actual=64.012 actual_present=true match=false
+facing=east x=0.8 z=0.2 expected=64.012 actual=63.512 actual_present=true match=false
+facing=east x=0.8 z=0.8 expected=64.012 actual=64.012 actual_present=true match=true
+facing=west x=0.2 z=0.2 expected=64.012 actual=64.012 actual_present=true match=true
+facing=west x=0.2 z=0.8 expected=64.012 actual=63.512 actual_present=true match=false
+facing=west x=0.8 z=0.2 expected=63.512 actual=64.012 actual_present=true match=false
+facing=west x=0.8 z=0.8 expected=63.512 actual=63.512 actual_present=true match=true
+checks=16 mismatches=8 actualProduction=RainSurface actualMC=VoxelShape,BlockState controlledBoundary=world,chunk
+[20:54:21] [main/INFO]: [STDERR]: java.lang.AssertionError: Asymmetric stair splash height mismatches: 8
+[20:54:21] [main/INFO]: [STDERR]: 	at com.yourname.radaraddon.weather.client.RainSurfaceReviewProbe.main(RainSurfaceReviewProbe.java:33)
+Exception in thread "main" 

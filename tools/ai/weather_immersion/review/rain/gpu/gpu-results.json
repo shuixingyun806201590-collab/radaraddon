@@ -1,0 +1,20 @@
+{
+  "baseline": false,
+  "renderer": "llvmpipe (LLVM 19.1.7, 256 bits)",
+  "actual_glsl": true,
+  "visible_trajectories": 1240,
+  "minimum_velocity_axis_alignment": 1.0,
+  "scope": "Actual GLSL feedback/pixels on Mesa; not Minecraft, BSL or FPS acceptance",
+  "checks": 1300,
+  "pixels": {
+    "water": 132,
+    "water_later": 342,
+    "ground": 50,
+    "expired": 0,
+    "missing": 0,
+    "occluded": 0
+  },
+  "instances_per_draw": 2176,
+  "stream_bytes": 8192,
+  "result": "PASS"
+}
