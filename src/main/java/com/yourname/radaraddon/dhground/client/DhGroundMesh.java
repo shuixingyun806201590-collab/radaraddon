@@ -228,13 +228,14 @@ public final class DhGroundMesh {
 	 * pipeline yet (card 2026-11-24-farmesh-shaderpack-plan, B).
 	 */
 	public static boolean on() {
-		return DhGroundConfig.mesh() && (!shaderPack() || DhGroundConfig.meshWithShaders());
+		return DhGroundConfig.legacyTerrain() && DhGroundConfig.mesh() && (!shaderPack() || DhGroundConfig.meshWithShaders());
 	}
 
 	/** Client tick: switched on but a shader pack came on: what the mesh had is let go (once), said in the log. */
 	private static boolean migratedHere;
 
 	static void fallBack() {
+		if (!DhGroundConfig.legacyTerrain()) return;
 		// (bench B 11-25: the file was brought up to its new defaults only when the server was first asked for a tile; with a
 		// shader pack on and meshWithShaders still off from an older file no tile is ever asked, so it stayed off for good. Once
 		// a session, in a world, on the client too; nothing done when it is up to date)
@@ -777,9 +778,11 @@ public final class DhGroundMesh {
 	}
 
 	private static void render(RenderLevelStageEvent e) {
+		// Independent volumetric clouds still consume this frame's DH/vanilla depth in native/off mode.
+		if (e.getStage() == RenderLevelStageEvent.Stage.AFTER_SKY) FarFxDepth.beginFrame();
+		if (!DhGroundConfig.legacyTerrain()) return;
 		if (e.getStage() == RenderLevelStageEvent.Stage.AFTER_SKY) {
 			frames++;
-			FarFxDepth.beginFrame();
 			cloudWaterFrame = false;
 			compFrame = false;
 			dhFrame = false;
@@ -1555,6 +1558,7 @@ public final class DhGroundMesh {
 
 	@SubscribeEvent
 	public static void onRenderTick(net.minecraftforge.event.TickEvent.RenderTickEvent e) {
+		if (!DhGroundConfig.legacyTerrain()) return;
 		if (e.phase == net.minecraftforge.event.TickEvent.Phase.START) {
 			DhGroundMeshAfterPack.frameStart();
 			lastPartDraws=framePartDraws; lastShaderApplies=frameShaderApplies;
@@ -2420,14 +2424,13 @@ public final class DhGroundMesh {
 	public static void onCommands(RegisterClientCommandsEvent e) {
 		e.getDispatcher().register(Commands.literal("radar_farmesh")
 			.then(Commands.literal("on").executes(c -> {
-				DhGroundConfig.setMesh(true);
-				c.getSource().sendSuccess(() -> Component.literal("[DhGround] FAR-MESH on (written to the config)" + (shaderPack() && !DhGroundConfig.meshWithShaders() ? "; " + PACK_NOTE : "")), false);
+				DhGroundClient.selectTerrainMode("legacy");
+				c.getSource().sendSuccess(() -> Component.literal(DhPoiClient.status() + (shaderPack() && !DhGroundConfig.meshWithShaders() ? "; " + PACK_NOTE : "")), false);
 				return 1;
 			}))
 			.then(Commands.literal("off").executes(c -> {
-				DhGroundConfig.setMesh(false);
-				forget();
-				c.getSource().sendSuccess(() -> Component.literal("[DhGround] FAR-MESH off (written to the config)"), false);
+				DhGroundClient.selectTerrainMode("native");
+				c.getSource().sendSuccess(() -> Component.literal(DhPoiClient.status()), false);
 				return 1;
 			}))
 			.then(Commands.literal("debug").then(Commands.argument("mode", com.mojang.brigadier.arguments.IntegerArgumentType.integer(0, 3)).executes(c -> {
@@ -2566,6 +2569,7 @@ public final class DhGroundMesh {
 	}
 
 	public static String status() {
+		if (!DhGroundConfig.legacyTerrain()) return DhPoiClient.status();
 		int verts = 0;
 		StringBuilder by = new StringBuilder();
 		for (int t = 0; t < DhGroundTile.TIERS; t++) {

@@ -53,7 +53,7 @@ public final class DhGroundPackHdr {
 
         Minecraft mc = Minecraft.getInstance();
         var level = mc.level;
-        if (level == null || level.dimension() != Level.OVERWORLD || !DhGroundConfig.mesh()
+        if (level == null || level.dimension() != Level.OVERWORLD || !DhGroundConfig.legacyTerrain() || !DhGroundConfig.mesh()
                 || !DhGroundConfig.meshWithShaders() || !DhGroundConfig.meshSky()
                 || !"blend".equals(DhGroundConfig.meshShaderClouds()) || !DhGroundConfig.meshCurvature()) return;
         RenderTarget main = mc.getMainRenderTarget();

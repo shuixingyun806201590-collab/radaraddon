@@ -219,6 +219,20 @@ public final class DhGroundObjectClient {
                 && !mc.level.dimensionType().hasCeiling();
     }
 
+    /** Retire the old object subscription immediately when leaving legacy mode or the connection. */
+    static void stopDemand(Minecraft mc) {
+        Object current = currentConnection(mc);
+        if (advertisedEnabled && current != null && current == lastDemandConnection
+                && mc.getConnection().getConnection().isConnected()
+                && DhGroundNetwork.CHANNEL.isRemotePresent(mc.getConnection().getConnection())) {
+            DhGroundNetwork.CHANNEL.sendToServer(new DhGroundObjectDemandPacket(false, DhGroundConfig.meshObjectsRadius(), subscription));
+        }
+        advertisedEnabled = demandEnabled = false;
+        lastDemandConnection = null;
+        heartbeat = 0;
+        demandSpacing = 10;
+    }
+
     private static Object currentConnection(Minecraft mc) {
         return mc.getConnection() == null ? null : mc.getConnection().getConnection();
     }

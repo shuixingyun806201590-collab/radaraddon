@@ -60,7 +60,7 @@ final class CampaignCityRoofFix {
             Direction d = Direction.byName(to);
             if (d == null) continue;
             BlockState round = mine.setValue(StairBlock.FACING, d);
-            if (!l.setBlock(p, round, CampaignCityWork.FLAGS)) continue;
+            if (!CampaignFarPreparation.setBlock(l, p, round, CampaignCityWork.FLAGS)) continue;
             j.placed.put(k, Block.getId(round));
             j.dirty = true;
             fixedHere++;

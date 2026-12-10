@@ -123,6 +123,9 @@ final class CampaignRoadBuilder {
         }
     }
 
+    /** Optional far scenery may reuse a line, but must not trigger a whole-edge build on the server thread. */
+    RoadLine cachedLine(RoadEdge e) { return lines.get(e.id); }
+
     RoadLine line(RoadEdge e) {
         return lines.computeIfAbsent(e.id, k -> RoadCenterline.build(e, params));
     }

@@ -36,7 +36,8 @@ final class CampaignCityPonds {
     private boolean intentLoaded, intentFailed;
     private Set<Long> fillingChunks = Set.of();
     private Set<CityPondPos> fillingCells = Set.of();
-    private final CityPondDependencies<ServerLevel> dependencies = new CityPondDependencies<>(new CampaignCityPondAccess());
+    private final CampaignCityPondAccess dependencyAccess = new CampaignCityPondAccess();
+    private final CityPondDependencies<ServerLevel> dependencies = new CityPondDependencies<>(dependencyAccess);
     static final int MAX_AUTOMATIC_BLOCKS = 64;
 
     /** Accepted snapshot fluids: lava is a convertible pond, other mod fluids are not water scenery. */
@@ -58,7 +59,10 @@ final class CampaignCityPonds {
                      long chunk, int budget, IntFunction<BlockState> stateOf) {
         CityPlan plan = work.plan;
         if (!loadIntent(level, journal)) return omitScenery(chunk, "pond intent unavailable; no automatic fluid edits", 0);
-        if (work.remoteWriting) dependencies.begin(level, chunk, level.getGameTime(), filling != null);
+        if (work.remoteWriting) {
+            if (dependencyAccess.route(work.far != null && work.far.nativeDh())) dependencies.release();
+            dependencies.begin(level, chunk, level.getGameTime(), filling != null);
+        }
         else dependencies.release();
         CampaignCityPondLevel world = new CampaignCityPondLevel(level, journal, ground, plan.cx, plan.cz, plan.radius + CityFarms.OUT,
                 work.remoteWriting ? dependencies::missing : null);

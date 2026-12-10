@@ -52,7 +52,7 @@ final class CampaignCityPondLevel implements CityPondWorld {
         BlockState before = level.getBlockState(q);
         if (!level.setBlock(q, want, CampaignCityWork.FLAGS)) return false;
         journal.note(q, before, want);
-        if (missing != null) com.yourname.radaraddon.dhground.DhGroundObjectServer.changed(level, p.x() >> 4, p.z() >> 4);
+        CampaignFarPreparation.changed(level, p.x() >> 4, p.z() >> 4);
         return true;
     }
 }

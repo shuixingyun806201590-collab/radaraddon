@@ -75,7 +75,11 @@ final class CampaignCityWork {
             long ca = ChunkPos.asLong((int) Math.floor(c[0]) >> 4, (int) Math.floor(c[2]) >> 4), cb = ChunkPos.asLong((int) Math.floor(c[3]) >> 4, (int) Math.floor(c[5]) >> 4);
             boolean ready = (finished.contains(ca) || !byChunk.containsKey(ca)) && (finished.contains(cb) || !byChunk.containsKey(cb))
                     && l.getChunkSource().getChunkNow(ChunkPos.getX(ca), ChunkPos.getZ(ca)) != null && l.getChunkSource().getChunkNow(ChunkPos.getX(cb), ChunkPos.getZ(cb)) != null;
-            if (ready && CampaignRailBlocks.curve(l, c)) curvesDone.add(i);
+            if (ready && CampaignRailBlocks.curve(l, c)) {
+                curvesDone.add(i);
+                CampaignFarPreparation.changed(l, ChunkPos.getX(ca), ChunkPos.getZ(ca));
+                CampaignFarPreparation.changed(l, ChunkPos.getX(cb), ChunkPos.getZ(cb));
+            }
             else left++;
         }
         return left;
@@ -155,7 +159,7 @@ final class CampaignCityWork {
                 // Do not force a synchronous chunk load merely to update a window or wall.
                 if (!shapeNeighboursLoaded(l, pos)) continue;
                 BlockState want = Block.updateFromNeighbourShapes(cur, l, pos);
-                if (want != cur && l.setBlock(pos, want, FLAGS)) changed++;
+                if (want != cur && CampaignFarPreparation.setBlock(l, pos, want, FLAGS)) changed++;
             }
         }
         return changed;
@@ -217,7 +221,7 @@ final class CampaignCityWork {
                 continue;
             }
             journal.note(pos.immutable(), cur, want);
-            if (l.setBlock(pos, want, FLAGS)) {
+            if (CampaignFarPreparation.setBlock(l, pos, want, FLAGS)) {
                 written++;
                 // CITY-17: the station's train station and buffer stop target its track (their block entities' data)
                 if (want.hasBlockEntity()) CampaignRailBlocks.bind(l, pos.immutable(), want, plan);   // CITY-28: and the goods siding's

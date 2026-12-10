@@ -286,7 +286,7 @@ final class CampaignCityRepair {
         boolean empty = cur.isAir() || cur.getBlock() instanceof BaseFireBlock || cur.getBlock() instanceof LiquidBlock;
         String id = BuiltInRegistries.BLOCK.getKey(want.getBlock()).getPath();
         if (want.isAir() || !CityRepair.restore(r.state, j.placed.get(r.pos), empty, CityRepair.ground(id))) return false;
-        return l.setBlock(p, want, CampaignCityWork.FLAGS);
+        return CampaignFarPreparation.setBlock(l, p, want, CampaignCityWork.FLAGS);
     }
 
     /** Ground due (CREW or later): put back, lowest first. */
@@ -325,7 +325,7 @@ final class CampaignCityRepair {
             for (int[] c : CityRepair.scaffold(world, broken, room)) {
                 for (int y = c[2]; y <= c[3]; y++) {
                     m.set(c[0], y, c[1]);
-                    if (!l.getBlockState(m).isAir() || !l.setBlock(m, scaffold, CampaignCityWork.FLAGS)) break;
+                    if (!l.getBlockState(m).isAir() || !CampaignFarPreparation.setBlock(l, m, scaffold, CampaignCityWork.FLAGS)) break;
                     Scaffold f = new Scaffold();
                     f.pos = m.asLong(); f.t = newest; f.due = CityRepair.CREW;
                     t.scaffolds.add(f);
@@ -357,7 +357,7 @@ final class CampaignCityRepair {
             if (budget <= 0) break;
             budget--;
             m.set(f.pos);
-            if (l.getBlockState(m).is(Blocks.SCAFFOLDING)) { l.setBlock(m, Blocks.AIR.defaultBlockState(), CampaignCityWork.FLAGS); counts[2]++; }
+            if (l.getBlockState(m).is(Blocks.SCAFFOLDING)) { CampaignFarPreparation.setBlock(l, m, Blocks.AIR.defaultBlockState(), CampaignCityWork.FLAGS); counts[2]++; }
             gone.add(f.pos);
         }
         if (!gone.isEmpty()) { t.scaffolds.removeIf(f -> gone.contains(f.pos)); t.scaffoldAt.removeAll(gone); }
@@ -389,7 +389,7 @@ final class CampaignCityRepair {
             if (!loadedAt(l, pos)) continue;
             used++;
             m.set(pos);
-            if (l.getBlockState(m).is(Blocks.SCAFFOLDING)) l.setBlock(m, Blocks.AIR.defaultBlockState(), CampaignCityWork.FLAGS);
+            if (l.getBlockState(m).is(Blocks.SCAFFOLDING)) CampaignFarPreparation.setBlock(l, m, Blocks.AIR.defaultBlockState(), CampaignCityWork.FLAGS);
             it.remove();
             dirty = true;
         }

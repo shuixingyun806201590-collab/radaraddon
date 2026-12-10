@@ -102,16 +102,16 @@ final class CampaignCityBuild {
         int r = cd.radius[zone], size = CityHeights.span(r), x0 = cd.x[zone] - size / 2, z0 = cd.z[zone] - size / 2;
         boolean close = near(l, cd.x[zone], cd.z[zone], r + NEAR);
         boolean remote = CampaignCityFarWork.allowed(l, cd.x[zone], cd.z[zone], size);
-        if (w.far != null && !remote) {
+        if (w.far != null && !w.far.observed(l)) {
             // No committed city has been changed during preparation. Release an abandoned remote job instead of
             // leaving its phase permanently blocking every other city's preparation. A nearby player resumes the normal path.
             reset(l, zone, w);
             if (!close) return 0;
         }
-        if (w.far != null && !CampaignCityFarWork.hasBudget(l)) { w.far.release(l); w.releasePondDependencies(); return 0; }
+        if (w.far != null && !w.far.hasBudget(l)) { w.far.release(l); w.releasePondDependencies(); return 0; }
         switch (w.phase) {
             case 0: {
-                if (!close && (!remote || !CampaignCityFarWork.hasBudget(l))) return 0;
+                if (!close && (!remote || !CampaignCityFarWork.hasBudget(l, cd.x[zone], cd.z[zone], size))) return 0;
                 // CITY-21: a test capital's way in, as /campaign cities capital gave it, also after a restart (it lies CAPITAL_WAY_IN past
                 // the rim; a capital whose stored way in is a road's end there loses nothing by keeping it)
                 boolean byCommand = FORCED[zone] || cd.radius[zone] >= CityParams.CAPITAL_SAVED
@@ -138,7 +138,7 @@ final class CampaignCityBuild {
                 }
                 cd.ex[zone] = entry[0]; cd.ez[zone] = entry[1]; cd.ey[zone] = entry[2];
                 w.heights = new CityHeights(x0, z0, size, l.getSeaLevel());
-                if (!close) w.far = new CampaignCityFarWork(x0, z0, size, OWNERS[zone]);
+                if (!close) w.far = new CampaignCityFarWork(l, x0, z0, size, OWNERS[zone]);
                 w.attempts = 0; w.snapX = 0; w.phase = 1; w.band = 0; w.requested = false; w.loaded = false;
                 CampaignCities.tell(l, zone, "开始准备" + (cd.own[zone] ? "（还没有路通到，自己开进城口）" : "")
                         + (w.far == null ? "：分 " + bands(x0, size) + " 片读取地形，然后规划" : "：提前逐区块读取地形，完成后规划并施工"));
@@ -370,10 +370,13 @@ final class CampaignCityBuild {
 
     private static int build(ServerLevel l, CampaignCityData cd, int zone, CampaignCityWork w, int budget) {
         int size = CityHeights.span(cd.radius[zone]);
-        boolean remote = CampaignCityFarWork.allowed(l, cd.x[zone], cd.z[zone], size) && CampaignCityFarWork.hasBudget(l);
+        if (w.far != null && !w.far.observed(l)) {
+            w.far.release(l); w.releasePondDependencies(); w.far = null;
+        }
+        boolean remote = CampaignCityFarWork.allowed(l, cd.x[zone], cd.z[zone], size) && (w.far != null ? w.far.hasBudget(l) : CampaignCityFarWork.hasBudget(l, cd.x[zone], cd.z[zone], size));
         if (remote && w.far == null && !near(l, cd.x[zone], cd.z[zone], cd.radius[zone] + NEAR)) {
             if (w.localShapes != null) { w.localShapes.release(l); w.localShapes = null; }
-            w.far = new CampaignCityFarWork(cd.x[zone] - size / 2, cd.z[zone] - size / 2, size, OWNERS[zone]);
+            w.far = new CampaignCityFarWork(l, cd.x[zone] - size / 2, cd.z[zone] - size / 2, size, OWNERS[zone]);
         }
         if (w.far != null && !remote) {
             w.far.pause(l);
@@ -419,7 +422,7 @@ final class CampaignCityBuild {
                 w.remoteWriting = w.far != null && remote;
                 int changed = w.write(l, j, ground, c, budget - written, id -> state(w.plan.palette.get(id)), done, cd.doneChunks[zone]);
                 written += changed;
-                if (changed > 0) com.yourname.radaraddon.dhground.DhGroundObjectServer.changed(l, ChunkPos.getX(c), ChunkPos.getZ(c));
+                if (changed > 0) CampaignFarPreparation.changed(l, ChunkPos.getX(c), ChunkPos.getZ(c));
                 if (done[0]) {
                     cd.doneChunks[zone].add(c); cd.setDirty();
                     if (w.far == null || !remote) w.reshape(l, c, cd.doneChunks[zone]);

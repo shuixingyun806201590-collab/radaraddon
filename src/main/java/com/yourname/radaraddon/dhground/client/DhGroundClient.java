@@ -30,6 +30,7 @@ import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RegisterClientCommandsEvent;
+import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.ModList;
@@ -80,7 +81,7 @@ public final class DhGroundClient {
 	private static final Map<Long, DhGroundShown> TILES = new HashMap<>();
 	/** From the thread that talks to Distant Horizons: {key, what (0: has it terrain there, 1: drawn), answer, generation}. */
 	private static final ConcurrentLinkedQueue<long[]> DONE = new ConcurrentLinkedQueue<>();
-	private static final ConcurrentHashMap<Integer, DhGroundLook> LOOKS = new ConcurrentHashMap<>();
+	private static ConcurrentHashMap<Integer, DhGroundLook> LOOKS = new ConcurrentHashMap<>();
 	private static final DhGroundMotion MOTION = new DhGroundMotion();
 	private static ExecutorService drawer, looker;
 	private static ClientLevel level;
@@ -93,7 +94,7 @@ public final class DhGroundClient {
 	private static final java.util.concurrent.atomic.AtomicLong notTakenAway = new java.util.concurrent.atomic.AtomicLong(), goneWithWorld = new java.util.concurrent.atomic.AtomicLong();
 	/** Distant Horizons' handle of the world that was dropped last: for boxes that were being made at that moment. */
 	private static volatile Object droppedLevel;
-	private static boolean saidOn, planetRadiusChecked;
+	private static boolean saidOn, planetRadiusChecked, legacyActive;
 	/** How much of what Distant Horizons was lately asked about it had terrain for (0 to 1, the last twenty or so answers; status and log only since DH-B2-P0). */
 	private static double known;
 	/** When nothing is asked (no answers for ten seconds, or answers without ground). */
@@ -115,6 +116,15 @@ public final class DhGroundClient {
 	public static void onClientTick(TickEvent.ClientTickEvent e) {
 		if (e.phase != TickEvent.Phase.END) return;
 		Minecraft mc = Minecraft.getInstance();
+		DhPoiClient.tick(mc);
+		// Native/off never enters the old terrain/object pipeline, including its rough-box fallback.
+		// Cleanup belongs to the transition; repeatedly clearing each tick would churn shared cloud resources.
+		if (!DhGroundConfig.legacyTerrain() || mc.level == null || mc.player == null) {
+			stopLegacy(mc);
+			if (mc.player != null) DhGroundSelfCheck.clientTick(mc);
+			return;
+		}
+		legacyActive = true;
 		if (!planetRadiusChecked && mc.player != null) planetRadiusChecked = DhGroundConfig.migratePlanetRadius();
 		DhGroundMesh.fallBack();
 		// (FM2-0 bench 11-24: the self-check runs its course mesh on or off (case A: DH only); it was only ticked with the mesh on, so
@@ -131,7 +141,6 @@ public final class DhGroundClient {
 			return;
 		}
 		DhGroundObjectClient.tick(mc, mc.player == null ? Vec3.ZERO : mc.player.position());
-		if (!DhGroundMesh.on() && mc.level == null) DhGroundMesh.forget();
 		if (mc.level == null || mc.player == null || !DhGroundConfig.client() || !ModList.get().isLoaded("distanthorizons")) {
 			if (level != null) drop();
 			return;
@@ -220,6 +229,30 @@ public final class DhGroundClient {
 			QUIET.asked(now);
 			DhGroundNetwork.CHANNEL.sendToServer(new DhGroundAskPacket(java.util.Arrays.copyOf(ask, asks), false));
 		}
+	}
+
+	private static void stopLegacy(Minecraft mc) {
+		if (!legacyActive && level == null) return;
+		DhGroundObjectClient.stopDemand(mc);
+		if (level != null) drop();
+		DhGroundMesh.forget();
+		legacyActive = false;
+	}
+
+	/** Shared by the command and settings screen. Drawing gates change immediately; caches retire once. */
+	static void selectTerrainMode(String mode) {
+		DhGroundConfig.setTerrainMode(mode);
+		Minecraft mc = Minecraft.getInstance();
+		if (!DhGroundConfig.legacyTerrain()) stopLegacy(mc);
+		DhPoiClient.tick(mc);
+	}
+
+	@SubscribeEvent
+	public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+		Minecraft mc = Minecraft.getInstance();
+		DhPoiClient.stop(mc);
+		if (!legacyActive && level == null) FarFxDepth.release();
+		stopLegacy(mc);
 	}
 
 	/**
@@ -397,7 +430,12 @@ public final class DhGroundClient {
 				drawer().execute(() -> {
 					long made = all.isEmpty() || g != generation ? -1 : DhGroundDraw.group(dh, name, all);
 					if (old >= 0 && !DhGroundDraw.remove(dh, old)) notTakenAway.incrementAndGet();
-					DONE.add(new long[] {key, 1, made, g});
+					// Native/off no longer drains the old draw loop. Retire a late group by its original world
+					// handle even if the player never enables legacy again; no DH call runs on the main thread.
+					Minecraft.getInstance().execute(() -> {
+						if (g != generation) { if (made >= 0) stale(dh, made); }
+						else DONE.add(new long[] {key, 1, made, g});
+					});
 				});
 			}
 		}
@@ -548,12 +586,15 @@ public final class DhGroundClient {
 			} finally {
 				lookStarted = 0;
 			}
-			DONE.add(new long[] {key, 0, answer, g});
+			Minecraft.getInstance().execute(() -> {
+				if (g == generation) DONE.add(new long[] {key, 0, answer, g});
+			});
 		});
 	}
 
 	/** The server's answer (client thread). */
 	static void tiles(DhGroundTilesPacket m) {
+		if (!DhGroundConfig.legacyTerrain()) return;
 		if (DhGroundMesh.on()) {
 			Minecraft mc = Minecraft.getInstance();
 			if (mc.level != null && m.world == mc.level.dimension().location().hashCode()) DhGroundMesh.accept(m.tiles);
@@ -564,6 +605,7 @@ public final class DhGroundClient {
 		Object dh = dhLevel;
 		int g = generation;
 		Registry<Biome> biomes = level.registryAccess().registryOrThrow(Registries.BIOME);
+		ConcurrentHashMap<Integer, DhGroundLook> worldLooks = LOOKS;
 		QUIET.answered();
 		for (DhGroundTile t : m.tiles) {
 			answered++;
@@ -576,10 +618,13 @@ public final class DhGroundClient {
 				DhGroundLook[] looks = new DhGroundLook[t.biomes.length];
 				for (int i = 0; i < looks.length; i++) {
 					int id = t.biomes[i];
-					looks[i] = LOOKS.computeIfAbsent(id, k -> DhGroundLook.of(biomes, k));
+					looks[i] = worldLooks.computeIfAbsent(id, k -> DhGroundLook.of(biomes, k));
 				}
 				// (only the boxes: they are drawn with their block's group, see regroup)
-				BUILT.add(new Object[] {t.key(), DhGroundDraw.boxes(t, looks), g});
+				Object boxes = DhGroundDraw.boxes(t, looks);
+				Minecraft.getInstance().execute(() -> {
+					if (g == generation) BUILT.add(new Object[] {t.key(), boxes, g});
+				});
 			});
 		}
 	}
@@ -628,7 +673,7 @@ public final class DhGroundClient {
 		long[] d;
 		while ((d = DONE.poll()) != null) if (d[1] == 1 && d[2] >= 0) stale(was, d[2]);
 		droppedLevel = was;
-		LOOKS.clear();
+		LOOKS = new ConcurrentHashMap<>();
 		MOTION.forget();
 		known = 0;
 		QUIET.forget();
@@ -676,6 +721,22 @@ public final class DhGroundClient {
 
 	@SubscribeEvent
 	public static void onCommands(RegisterClientCommandsEvent e) {
+		var modes = Commands.literal("radar_dhview").executes(c -> {
+			c.getSource().sendSuccess(() -> Component.literal(DhPoiClient.status()), false);
+			return 1;
+		});
+		for (String mode : new String[] {"native", "legacy", "off"}) {
+			modes.then(Commands.literal(mode).executes(c -> {
+				selectTerrainMode(mode);
+				c.getSource().sendSuccess(() -> Component.literal(DhPoiClient.status()), false);
+				return 1;
+			}));
+		}
+		modes.then(Commands.literal("status").executes(c -> {
+			c.getSource().sendSuccess(() -> Component.literal(DhPoiClient.status()), false);
+			return 1;
+		}));
+		e.getDispatcher().register(modes);
 		e.getDispatcher().register(Commands.literal("radar_dhground_client").executes(c -> {
 			c.getSource().sendSuccess(() -> Component.literal(status()), false);
 			return 1;
@@ -683,6 +744,8 @@ public final class DhGroundClient {
 	}
 
 	public static String status() {
+		if (!DhGroundConfig.legacyTerrain()) return DhPoiClient.status();
+		if (DhGroundMesh.on()) return DhPoiClient.status() + "; " + DhGroundMesh.status();
 		if (!ModList.get().isLoaded("distanthorizons")) return "[DhGround] Distant Horizons is not installed: nothing is drawn";
 		if (!DhGroundConfig.client()) return "[DhGround] off (client.enabled = false)";
 		int[] n = new int[7];

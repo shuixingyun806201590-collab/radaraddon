@@ -98,6 +98,12 @@ public final class DhGroundDhCoverage {
             far = f;
             observedPass = true;
             observations++;
+            // Independent volumetric clouds only need this camera's depth planes. Native mode does
+            // not scan DH's section/buffer ownership or build an atlas for the retired mesh.
+            if (!com.yourname.radaraddon.dhground.DhGroundConfig.legacyTerrain()) {
+                state = "current DH depth; FarMesh ownership disabled";
+                return;
+            }
             if (failed) return; // Ownership reflection failure must not discard valid DH depth planes.
             if (handlerType != handler.getClass()) {
                 getBuffers = handler.getClass().getMethod("getColumnRenderBuffers");

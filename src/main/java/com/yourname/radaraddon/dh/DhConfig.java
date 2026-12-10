@@ -8,6 +8,8 @@ public final class DhConfig {
 	public static final ForgeConfigSpec SPEC;
 	private static final ForgeConfigSpec.BooleanValue MANAGE, PREGEN;
 	private static final ForgeConfigSpec.IntValue PLAYER_KB, GLOBAL_KB, REQUESTS, DISTANCE, BUSY_MS, EASY_MS, IDLE_MS, RADIUS, DISK_MB;
+	private static final ForgeConfigSpec.BooleanValue POI;
+	private static final ForgeConfigSpec.IntValue POI_RADIUS, POI_CONCURRENCY, POI_MSPT;
 
 	static {
 		ForgeConfigSpec.Builder b = new ForgeConfigSpec.Builder();
@@ -23,6 +25,12 @@ public final class DhConfig {
 		IDLE_MS = b.comment("Idle means: nobody online, and a tick averaging less than this many milliseconds.").defineInRange("idleTickMs", 25, 5, 200);
 		RADIUS = b.comment("How far from the spawn that goes, in chunks (256 chunks are about 4 km).").defineInRange("pregenRadiusChunks", 256, 16, 4096);
 		DISK_MB = b.comment("It stops for good once DH's database for the overworld is larger than this many megabytes.").defineInRange("pregenDiskLimitMb", 4096, 64, 1000000);
+		b.pop();
+		b.push("warzonePreparation");
+		POI = b.comment("Prepare already-sited campaign cities and static node buildings for native DH viewers. Requires a matching real DH server level. FULL leases do not enable entity/block ticking; weapons and AI keep their existing activation rules.").define("enabled", true);
+		POI_RADIUS = b.comment("Maximum accepted native viewer radius, in blocks. A whole building footprint must fit. DH's own render/network radius still determines what the viewer can see.").defineInRange("maxRadiusBlocks", 8192, 512, 16384);
+		POI_CONCURRENCY = b.comment("Maximum physically outstanding vanilla FULL chunk requests across all native POI worlds. At most one new request is issued per server tick.").defineInRange("generationConcurrency", 2, 1, 4);
+		POI_MSPT = b.comment("Pause new preparation and building work above this average server tick time. Existing leases, cancellation and timeouts still get serviced.").defineInRange("maxTickMs", 35, 5, 100);
 		b.pop();
 		SPEC = b.build();
 	}
@@ -89,4 +97,9 @@ public final class DhConfig {
 	public static int diskMb() {
 		return of(DISK_MB, 4096);
 	}
+
+	public static boolean poi() { return on(POI, true); }
+	public static int poiRadius() { return of(POI_RADIUS, 8192); }
+	public static int poiConcurrency() { return of(POI_CONCURRENCY, 2); }
+	public static int poiMaxMspt() { return of(POI_MSPT, 35); }
 }

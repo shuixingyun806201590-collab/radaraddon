@@ -19,35 +19,43 @@ public final class CampaignVillages {
     public static boolean owns(ServerLevel l,BlockPos pos){return VS2ReflectionHelper.isLiveMinecraftLevel(l)&&l.dimension()==Level.OVERWORLD&&CampaignVillageData.get(l).owned.contains(pos.asLong());}
     private static String key(CampaignNode n){return n.id+":"+BlockPos.containing(n.pos).asLong()+":"+n.type;}
     public static void tick(ServerLevel l,CampaignSavedData campaign){
-        if(!VS2ReflectionHelper.isLiveMinecraftLevel(l)||l.dimension()!=Level.OVERWORLD||!campaign.enabled||campaign.paused)return;
+        if(!VS2ReflectionHelper.isLiveMinecraftLevel(l)||l.dimension()!=Level.OVERWORLD)return;
+        if(!campaign.enabled||campaign.paused){CampaignVillageFarWork.clear(l);return;}
+        CampaignVillageFarWork.maintain(l,campaign);
         CampaignVillageData data=CampaignVillageData.get(l);
-        if(CampaignFortifications.tick(l,campaign,data))return; // a single 64-write allowance shared by works and compounds
+        if(CampaignFortifications.tick(l,campaign,data)){CampaignVillageFarWork.pause(l);return;} // a single 64-write allowance shared by works and compounds
         // Round-robin selection; one site per tick, one full plot preflight per second globally.
         List<CampaignNode> nodes=new ArrayList<>(campaign.nodes.values());if(nodes.isEmpty())return;
         int start=(int)Math.floorMod(campaign.clock/200,nodes.size());
         for(int i=0;i<nodes.size();i++){
             CampaignNode n=nodes.get((start+i)%nodes.size());if(n.disabled||n.placing||!n.placed||CampaignBases.nearFlat(l,n.pos)>320)continue;
-            String key=key(n);CampaignVillageSite site=data.sites.get(key);
-            // A role change at the same physical site must not mint another compound or change a half-built old village.
-            if(site==null)for(CampaignVillageSite prior:data.sites.values())if(prior.node==n.id&&prior.anchor==BlockPos.containing(n.pos).asLong()){site=prior;break;}
-            if(site==null){
-                for(CampaignVillageSite old:data.sites.values())if(old.node==n.id){if(!old.compacted)compact(old);old.slot=99;old.links.clear();}
-                if(data.sites.values().stream().filter(old->!old.compacted).count()>=MAX_ACTIVE_SITES)continue; // completed history never blocks new villages
-                site=new CampaignVillageSite();site.node=n.id;site.anchor=BlockPos.containing(n.pos).asLong();site.type=n.type;site.layoutSeed=CampaignVillageLayout.seed(l.getSeed(),n.id,(int)n.pos.x,(int)n.pos.z);site.variant=CampaignVillageLayout.variant(site.layoutSeed);site.combinationKey=CampaignVillageClusters.plan(site.type,site.layoutSeed).key();data.sites.put(key,site);data.setDirty();
-            }
+            CampaignVillageSite site=site(l,data,n);if(site==null)continue;
             if(site.cursor<site.writes.size()){
-                if(!CampaignBudget.take())return;place(l,campaign,n,data,site);return;
+                CampaignVillageFarWork.pause(l);if(!CampaignBudget.take())return;place(l,campaign,n,data,site);return;
             }
             String[] buildings=site.layoutRevision>=3?CampaignVillageClusters.plan(site.type,site.layoutSeed).pieces().stream().map(CampaignClusterPiece::id).toArray(String[]::new):CampaignVillageLayout.buildings(site.type,site.variant,site.layoutRevision);
             if(site.slot>=buildings.length){
                 if(!site.compacted){compact(site);data.setDirty();}
-                if(!site.links.isEmpty()&&campaign.clock>=site.retry&&campaign.clock%200==0&&campaign.config.get("roads")>0&&CampaignBudget.take()){connect(l,campaign,n,data,site);return;}
+                if(!site.links.isEmpty()&&campaign.clock>=site.retry&&campaign.clock%200==0&&campaign.config.get("roads")>0&&CampaignBudget.take()){CampaignVillageFarWork.pause(l);connect(l,campaign,n,data,site);return;}
                 continue;
             }
             if(campaign.clock<site.retry||campaign.clock%20!=0)continue;
-            if(!CampaignBudget.take())return;
+            CampaignVillageFarWork.pause(l);if(!CampaignBudget.take())return;
             if(site.layoutRevision>=3)planCluster(l,campaign,n,data,site);else plan(l,campaign,n,data,site,buildings[site.slot]);return;
         }
+        CampaignVillageFarWork.tick(l,campaign,data);
+    }
+    /** Same persistent identity for near activation and native far scenery, including node-role changes. */
+    static CampaignVillageSite site(ServerLevel l,CampaignVillageData data,CampaignNode n){
+        String key=key(n);CampaignVillageSite site=data.sites.get(key);
+        // A role change at the same physical site must not mint another compound or change a half-built old village.
+        if(site==null)for(CampaignVillageSite prior:data.sites.values())if(prior.node==n.id&&prior.anchor==BlockPos.containing(n.pos).asLong()){site=prior;break;}
+        if(site==null){
+            for(CampaignVillageSite old:data.sites.values())if(old.node==n.id){if(!old.compacted)compact(old);old.slot=99;old.links.clear();}
+            if(data.sites.values().stream().filter(old->!old.compacted).count()>=MAX_ACTIVE_SITES)return null; // completed history never blocks new villages
+            site=new CampaignVillageSite();site.node=n.id;site.anchor=BlockPos.containing(n.pos).asLong();site.type=n.type;site.layoutSeed=CampaignVillageLayout.seed(l.getSeed(),n.id,(int)n.pos.x,(int)n.pos.z);site.variant=CampaignVillageLayout.variant(site.layoutSeed);site.combinationKey=CampaignVillageClusters.plan(site.type,site.layoutSeed).key();data.sites.put(key,site);data.setDirty();
+        }
+        return site;
     }
     /** Lock a single common site before any module writes; later failures can only skip a local module. */
     private static boolean chooseCluster(ServerLevel l,CampaignSavedData campaign,CampaignNode n,CampaignVillageData data,CampaignVillageSite site,CampaignClusterPlan layout)throws Exception{
@@ -150,12 +158,12 @@ public final class CampaignVillages {
         }catch(Exception failure){site.retry=campaign.clock+1200;data.setDirty();RadarAddonMod.LOGGER.error("Campaign module layout {} for node {} failed; retry in 60 seconds",site.combinationKey,n.id,failure);}
     }
     private static void skipCluster(CampaignSavedData campaign,CampaignVillageData data,CampaignVillageSite site){site.slot++;site.attempt=0;site.retry=campaign.clock+20;data.setDirty();}
-    private static int[] clusterXZ(CampaignVillageSite site,int x,int z){int[] p=CampaignVillageLayout.rotate(x,z,site.clusterQuarter);return new int[]{site.clusterX+p[0],site.clusterZ+p[1]};}
-    private static boolean reserved(CampaignClusterPlan layout,CampaignVillageSite site,int x,int z){int[] p=CampaignVillageLayout.rotate(x-site.clusterX,z-site.clusterZ,4-site.clusterQuarter);return layout.reserved(p[0],p[1]);}
+    static int[] clusterXZ(CampaignVillageSite site,int x,int z){int[] p=CampaignVillageLayout.rotate(x,z,site.clusterQuarter);return new int[]{site.clusterX+p[0],site.clusterZ+p[1]};}
+    static boolean reserved(CampaignClusterPlan layout,CampaignVillageSite site,int x,int z){int[] p=CampaignVillageLayout.rotate(x-site.clusterX,z-site.clusterZ,4-site.clusterQuarter);return layout.reserved(p[0],p[1]);}
     private static BlockPos pathFloor(ServerLevel l,Map<BlockPos,BlockState> planned,int x,int z){
         int y=surface(l,x,z)-1;for(var e:planned.entrySet())if(e.getKey().getX()==x&&e.getKey().getZ()==z&&!e.getValue().isAir())y=Math.max(y,e.getKey().getY());return new BlockPos(x,y,z);
     }
-    private static void compact(CampaignVillageSite site){
+    static void compact(CampaignVillageSite site){
         // Keep only successfully processed path ownership. A completion/old-site marker prevents resource respawns forever.
         List<CampaignVillageWrite> paths=new ArrayList<>();for(int i=0;i<site.cursor;i++)if(site.writes.get(i).path()&&site.owned.contains(site.writes.get(i).pos().asLong()))paths.add(site.writes.get(i));
         site.writes.clear();site.writes.addAll(paths);site.cursor=paths.size();site.compacted=true;
@@ -316,23 +324,29 @@ public final class CampaignVillages {
         return 0;
     }
     private static void place(ServerLevel l,CampaignSavedData campaign,CampaignNode n,CampaignVillageData data,CampaignVillageSite site){
-        int remaining=BLOCKS_PER_TICK;
-        while(site.cursor<site.writes.size()&&remaining-->0){
-            CampaignVillageWrite w=site.writes.get(site.cursor);BlockState current=state(l,w.pos());if(current==null)return;
-            // Advance regardless of mismatch: a player edit/destruction never triggers an auto-repair or clearing retry.
-            site.cursor++;data.setDirty();
-            if(!current.equals(w.expected())||!replaceable(l,campaign,w.pos(),current))continue;
-            if(l.setBlock(w.pos(),w.placed(),2)){
-                site.owned.add(w.pos().asLong());data.owned.add(w.pos().asLong());
-                if(w.path())data.paths.put(w.pos().asLong(),w.placed());
-            }
-        }
+        place(l,campaign,n,data,site,Long.MAX_VALUE);
     }
-    private static BlockPos world(int cx,int y,int cz,CampaignVillageTemplate t,int x,int dy,int z,int q){int[] r=CampaignVillageLayout.rotate(x-t.width/2,z-t.depth/2,q);return new BlockPos(cx+r[0],y+dy,cz+r[1]);}
+    static void place(ServerLevel l,CampaignSavedData campaign,CampaignNode n,CampaignVillageData data,CampaignVillageSite site,long sliceNanos){
+        int remaining=BLOCKS_PER_TICK;long started=System.nanoTime();Set<Long> changed=new HashSet<>();
+        try{
+            while(site.cursor<site.writes.size()&&remaining-->0&&(remaining==BLOCKS_PER_TICK-1||System.nanoTime()-started<sliceNanos)){
+                CampaignVillageWrite w=site.writes.get(site.cursor);BlockState current=state(l,w.pos());if(current==null)return;
+                // Advance regardless of mismatch: a player edit/destruction never triggers an auto-repair or clearing retry.
+                site.cursor++;data.setDirty();
+                if(!current.equals(w.expected())||!replaceable(l,campaign,w.pos(),current))continue;
+                if(l.setBlock(w.pos(),w.placed(),2)){
+                    site.owned.add(w.pos().asLong());data.owned.add(w.pos().asLong());
+                    if(w.path())data.paths.put(w.pos().asLong(),w.placed());
+                    changed.add(net.minecraft.world.level.ChunkPos.asLong(w.pos().getX()>>4,w.pos().getZ()>>4));
+                }
+            }
+        }finally{for(long chunk:changed)CampaignFarPreparation.changed(l,net.minecraft.world.level.ChunkPos.getX(chunk),net.minecraft.world.level.ChunkPos.getZ(chunk));}
+    }
+    static BlockPos world(int cx,int y,int cz,CampaignVillageTemplate t,int x,int dy,int z,int q){int[] r=CampaignVillageLayout.rotate(x-t.width/2,z-t.depth/2,q);return new BlockPos(cx+r[0],y+dy,cz+r[1]);}
     static LevelChunk chunk(ServerLevel l,int x,int z){if(VS2ReflectionHelper.isShipyardClaimChunk(l,x>>4,z>>4))return null;return l.getChunkSource().getChunkNow(x>>4,z>>4);}
     static BlockState state(ServerLevel l,BlockPos p){LevelChunk c=chunk(l,p.getX(),p.getZ());return c==null?null:c.getBlockState(p);}
     static int surface(ServerLevel l,int x,int z){LevelChunk c=chunk(l,x,z);return c==null?Integer.MIN_VALUE:c.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,x&15,z&15)+1;}
-    private static boolean forbidden(ServerLevel l,CampaignSavedData d,int x,int z){
+    static boolean forbidden(ServerLevel l,CampaignSavedData d,int x,int z){
         if(CampaignRoadQuery.isPlanned(l,x,z)||CampaignRoadQuery.isRoad(l,x,z))return true;
         for(CampaignUnit u:d.units.values())if(!u.retired&&u.alive()&&!u.kind.mobile()&&!CampaignVehicles.vehicle(u.kind)){
             int radius=CampaignBases.extent(u.kind)+3;if(Math.abs(u.pos.x-x)<=radius&&Math.abs(u.pos.z-z)<=radius)return true;
@@ -340,7 +354,7 @@ public final class CampaignVillages {
         return false;
     }
     static boolean naturalGround(BlockState s){return s.is(BlockTags.DIRT)||s.is(BlockTags.SAND)||s.is(Blocks.STONE)||s.is(Blocks.GRAVEL)||s.is(Blocks.CLAY)||s.is(Blocks.SNOW_BLOCK)||s.is(Blocks.TERRACOTTA)||s.is(Blocks.DEEPSLATE);}
-    private static boolean soft(BlockState s){return s.getFluidState().isEmpty()&&(s.isAir()||s.canBeReplaced()&&!s.is(BlockTags.LEAVES));}
+    static boolean soft(BlockState s){return s.getFluidState().isEmpty()&&(s.isAir()||s.canBeReplaced()&&!s.is(BlockTags.LEAVES));}
     static boolean replaceable(ServerLevel l,CampaignSavedData d,BlockPos p,BlockState s){
         return !CampaignVillageData.get(l).owned.contains(p.asLong())&&!s.hasBlockEntity()&&!CampaignProtection.locked(l,p)&&!CampaignTerrain.protectedArea(l,p.getX(),p.getZ())
                 &&!forbidden(l,d,p.getX(),p.getZ())&&s.getFluidState().isEmpty()&&(soft(s)||naturalGround(s));
