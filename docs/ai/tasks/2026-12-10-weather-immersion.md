@@ -1,10 +1,10 @@
 # WX-IMMERSION-1：雨滴、雨雷声音、闪电与云下光照
 
-- 状态：源码候选已推[Draft PR32](https://github.com/shuixingyun806201590-collab/radaraddon/pull/32)，独立源码复验已关闭RAIN-1，所审源码无已知遗留；完整发行构建阻塞，实机未验。
+- 状态：用户于2026-12-10明确要求“直接合线”，PR32已合入integrate-20261014@1e31611bdcff52d48ae0aaf19944692954bbb07f；独立源码复验已关闭RAIN-1，所审源码无已知遗留；完整发行构建阻塞，实机未验。
 - 来源：2026-12-10 用户要求现在开始优化云与天气，明确提出雨滴方向与落点效果、原版风格雨雷声音、可见闪电与随机降雨、晴天区与云下亮度区分四项。
 - 执行/构建负责人：GPT /root；并行实现 weather_rain_audit、weather_sound_lightning、weather_cloud_lighting。用户直接指派本会话，按当前授权执行，不另请求一般模型分工许可。
 - 独立审查：交付已推候选后由全新独立会话审查，实施者不签自己的通过结论。
-- 冻结基线：feat/dh-native-warzone-20261210@8644982798f18b74bed14a4f5e202c7a0d0b6e86，完整tree bf65db71a433dd07ef69d19f3dd523e0039daf6f；该版本基于integrate-20261014@4f1098cbe0bb630d0b32b144108753b67ea4880d，DH PR31尚未合线。
+- 冻结基线：feat/dh-native-warzone-20261210@8644982798f18b74bed14a4f5e202c7a0d0b6e86，完整tree bf65db71a433dd07ef69d19f3dd523e0039daf6f；该版本基于integrate-20261014@4f1098cbe0bb630d0b32b144108753b67ea4880d，冻结基线时DH PR31尚未合线；当前合线结果见文末。
 - 分支：feat/weather-immersion-20261210；隔离目录 /workspace/scratch/723b5641ed0e/radaraddon-weather-20261210。天气改动接续DH原生模式，保留其63个生产文件和审查状态。
 - 本地是可校验的稀疏副本，local Git仅用于差异；发布必须基于上述完整远端tree，不推稀疏本地祖先。
 - 范围：weather/、dhground/client/cloud/ 的雨雷、合成与有限云影接点，相关GLSL和专项。CumulusRenderer/CloudGlState/composite归光照组；PrecipitationCache/Layout归雨组；StormFlash/Field/Visual与音频归雨雷组。
@@ -84,3 +84,11 @@
 独立主审 /root/weather_independent_review 及全新雨/云影子审，先审已推a3a515e，再针对已推 `40041578643632545d44249012aabea5a5300d00` 复验RAIN-1。远端父提交/完整tree、最终23生产blob与永久回归，以及固定8条SHA256 `d8479a7b1f01d6c4f4ca1a858333c8ac9ce6eef5f127ccddd94f9369bacd9e67` 均已独立核验。
 
 主审结论：RAIN-1已关闭，所审源码无已知遗留；完整发行构建、Forge/BSL/多人/实际音频/实机帧时间门槛未闭，继续Draft，不据此合线或部署。完整逐项结论、独立复跑和旧失败见[FINAL](../../../tools/ai/weather_immersion/review/FINAL.md)。根会话只归档主审提供的结论，后续收尾仅文档/证据，不改变已审生产字节。
+
+## 用户确认合线（2026-12-10）
+
+用户在获知源码、构建和实机分层结论后明确回复“直接合线”。PR31先合入integrate-20261014@`20d9b76576a382522ce604ada09b846adfba97e3`；PR32随后将base从DH分支调整为整合线，通过正常PR合并操作合入 `1e31611bdcff52d48ae0aaf19944692954bbb07f`。两条PR均merged/closed。
+
+最终合并tree `f50e9aea92c3d7cc8b7078d9bd62a59ffc5c802f` 与0ca14c7候选完整tree逐值相同，最终审查生产源码4004157和既有测试没有新增差异。上文及独立报告中的“待合线/保持Draft”是此前审查时状态；本记录补充用户后续决定，不改审查结论或固定8项验收。
+
+完整Forge/reobf/seal、当前BSL、多人、连续听感和实机帧时间仍未验；没有生成发行jar、没有部署。后续应从整合线继续构建和实机验收。
