@@ -1,0 +1,245 @@
+{
+  "candidate": "ff9bc3282e4c63a32ffb8293a671774fa640bcdc",
+  "tree": "721580f1e38b298a1a9e47619c23aacd7120e3e0",
+  "parent": "013489afba8ce2a3cdba4e2b4b80539472e3eecc",
+  "base_tree": "a980a847ca423f424f4b46da928482759353bd71",
+  "candidate_and_base_src_tree": "d17db11be7573d0cba38c4f02da5ef2a0769730a",
+  "fixed_section4_sha256": "dce12c4b3ac8ff7889c44724884610a25efd34171d7acc0f40d5b2b0d1b1ef49",
+  "changed_files": [
+    {
+      "path": "tools/ai/weather_perf/README.md",
+      "sha": "f1eaa34341899bc44ac870f5b2532d5a042ea2fe",
+      "sha256": "00a3e008c2ca44a1ee49c339888b491e0b37af18345063ac529d70a69cfad4d7",
+      "bytes": 8902
+    },
+    {
+      "path": "tools/ai/weather_perf/cache/README.md",
+      "sha": "29134d37b23d92c5f96ec455422e27d2cc4cc965",
+      "sha256": "c6c0f47274095faea296ce14126a9efdb6fc97a3b935772cf473e0639e17b241",
+      "bytes": 4802
+    },
+    {
+      "path": "tools/ai/weather_perf/cache/identity.json",
+      "sha": "1488cbaeb28a3d1f577bc167d8d54558517afbbe",
+      "sha256": "d9083f043a00d50b0c029f86bf037d662a0aab47c7998807a4c919434531d52f",
+      "bytes": 9035
+    },
+    {
+      "path": "tools/ai/weather_perf/gpu/README.md",
+      "sha": "3c9a523a55b2af0bf0adeed65b47d63f835d52bd",
+      "sha256": "0ac83cf51560dae1090ddba2e1a3d005317e56f67999a18ff02bae76669f6abd",
+      "bytes": 13397
+    },
+    {
+      "path": "tools/ai/weather_perf/gpu/drift_compare.py",
+      "sha": "ff4892bb0a23d72725f7c8b3b70c201ffecdf742",
+      "sha256": "ff62f13cca0203c15b8a0a40006c3eabceb8c6765bd08fccff8b3c713b94cac9",
+      "bytes": 7714
+    },
+    {
+      "path": "tools/ai/weather_perf/gpu/shadow_compare.py",
+      "sha": "812cdd3ad730e914ec75fea1e481d2ce7b3b7168",
+      "sha256": "e0e10d9aff31e6e0f79490b044a20a7ded8b01757056f1623d3547c53f05aa79",
+      "bytes": 22843
+    },
+    {
+      "path": "tools/ai/weather_perf/java/draw_bindings.py",
+      "sha": "30cdddc2cf87636db9611560067c66b8bb445764",
+      "sha256": "d6374baa03c525f1366092f4ec451081eeffa409c9b5cac21c8bd4faa46fe9d1",
+      "bytes": 13143
+    },
+    {
+      "path": "tools/ai/weather_perf/evidence/document-check.json",
+      "sha": "951219c27d9d051f4a72335a8976935fd55c80dd",
+      "sha256": "c37ad36a6730ecd134d33989850e5b43f300967b5b8e522626068ba6b1250b32",
+      "bytes": 5200
+    },
+    {
+      "path": "tools/ai/weather_perf/evidence/java-cumulus-routes.json",
+      "sha": "c0490f906ccd28f2187a4d37e8a7e0f1c012b15e",
+      "sha256": "f5a5400834635afbeacfb497bdecabc1c7049bef7441bf27d501bd08a01fb08a",
+      "bytes": 791
+    },
+    {
+      "path": "tools/ai/weather_perf/evidence/java-draw-bindings-3d.json",
+      "sha": "78faa6a23c4a86e7f818d30a2adbbb7a2e5f9b93",
+      "sha256": "72e7cc3cd621cb4d0e7479140d02f7228f1c00ca5e40f00c6500ca67ef1dd962",
+      "bytes": 1735
+    },
+    {
+      "path": "tools/ai/weather_perf/evidence/java-draw-bindings-fixture-counter-error.json",
+      "sha": "7ebe840fdcdff81378b853f36681fb4f80e25aeb",
+      "sha256": "19f5b8f6541550b8c21e2fdf6b8bd65c2c4379941ff6e026b9b9e0bb2e628e74",
+      "bytes": 2127
+    },
+    {
+      "path": "tools/ai/weather_perf/evidence/java-owner-3d.json",
+      "sha": "634145406cf59dcfece24db4d9932a4a08ae4cf9",
+      "sha256": "89ed2ba10fec0f6c7c7679ffb69808231903655250736a96dfcc024f90e4eaf7",
+      "bytes": 1131
+    },
+    {
+      "path": "tools/ai/weather_perf/evidence/quality-3d.json",
+      "sha": "6103b99d73c7c968a74be3d4406fa629f6bc9e92",
+      "sha256": "9c30f8aa2e2d010977064a3836c6fafb126adf49ab518e3b08920c1d2b602094",
+      "bytes": 44703
+    },
+    {
+      "path": "tools/ai/weather_perf/evidence/real-resources-3d.json",
+      "sha": "7ba7e5d755dcb091acde2122932b4426316c99ca",
+      "sha256": "0baad96e83f7f0e5f1e67f24bbb78dc4cd2df322cd4f402487c8351a4aa2e90c",
+      "bytes": 18173
+    },
+    {
+      "path": "tools/ai/weather_perf/evidence/real-resources-atlas-abba.json",
+      "sha": "2b8ff1217ede8dacd5ef8140e0bf160ff0ab0a10",
+      "sha256": "3a15a366ed99629c2ef03c2a4dc2c29540ad281befb025fe69af1b817c308f1a",
+      "bytes": 39064
+    },
+    {
+      "path": "tools/ai/weather_perf/evidence/real-resources-low-sun-3d.json",
+      "sha": "09f78af4c4ce21f17b5552f6e415b743b362f3db",
+      "sha256": "38bbd8b4672e01d00046935261b5570c05b027af7c551bdfa1c3b2c5bf08224d",
+      "bytes": 18281
+    },
+    {
+      "path": "tools/ai/weather_perf/evidence/rollback-identity.json",
+      "sha": "8fcd5bd08bfb99153549ddaf4c4dd9bd88e94e5f",
+      "sha256": "cd9fa0e85790a60bffa87f6d2c265708751fff9d7812e0d5f6a7e6be546668ba",
+      "bytes": 2636
+    },
+    {
+      "path": "tools/ai/weather_perf/evidence/timing-3d.json",
+      "sha": "cdcceb1e2e21a5ac013d0b3e9b7e6e599df6d762",
+      "sha256": "ee47e1dabea00c7940d574601c762571c449692176b9a28c703ff491542d1390",
+      "bytes": 57997
+    },
+    {
+      "path": "tools/ai/weather_perf/evidence/variant-identities.json",
+      "sha": "49c370a26cbe27226dac109922ac1e19dff3526b",
+      "sha256": "86230d3c565b357b1133efccd3e4f36af7a7b03511d59e0cf51bd42a22632741",
+      "bytes": 10114
+    },
+    {
+      "path": "tools/ai/weather_perf/evidence/workspace-check.txt",
+      "sha": "6b994f3e61f358f45032abcab03e5253926ec936",
+      "sha256": "0be234e21f431f824502c31b9341fba142a64c18fe4fcf1fef35a035972d2555",
+      "bytes": 18573
+    },
+    {
+      "path": "tools/ai/weather_perf/reference/README.md",
+      "sha": "8c6059d61da5e2987eef52a81377895db257dc61",
+      "sha256": "1f9b84703cbe05009932f8e396c78d4ec823837aa0a7ee76369e6626e402024e",
+      "bytes": 2893
+    },
+    {
+      "path": "tools/ai/weather_perf/reference/WeatherNoiseExport.java",
+      "sha": "4fe7d22680169e4221a3eccfa9e2c80fb38bf747",
+      "sha256": "683099437848bc5ee0a32e8a0e0b6d9105403db57c6b07d5a702df554dbd54de",
+      "bytes": 603
+    },
+    {
+      "path": "tools/ai/weather_perf/reference/api-probe-results.json",
+      "sha": "b266a4982d5f1c8d449e78c51f9c310f197f4b8b",
+      "sha256": "ca4d7d8240fe33b7378b0ef4c2cbb0a3784702619c988d0f3d22ff5c5a0b0312",
+      "bytes": 14618
+    },
+    {
+      "path": "tools/ai/weather_perf/reference/input-assets.json",
+      "sha": "375c49b595b3216e964fd63bfe32f7fb7731b2f1",
+      "sha256": "bd7edd9bf6380c5fb55293fa6ea0fdd45f757019d46cad6e626a98d25ad8e7be",
+      "bytes": 2241
+    },
+    {
+      "path": "tools/ai/weather_perf/reference/remap-provenance.json",
+      "sha": "4ca701bde935c81fcec902940cb8df907f78d62b",
+      "sha256": "30a1b20a66f9f325a8479e78cadc85a6104fb32eb418333f21383fbcf5bc317a",
+      "bytes": 9779
+    },
+    {
+      "path": "tools/ai/weather_perf/reference/runtime-provenance.json",
+      "sha": "90f1adc25a53f49e324c7c26781ce55ba219ca21",
+      "sha256": "ef9bf4779b6ddb678cc54a950f0abe0b030903480d909182fb950b28c9991d8a",
+      "bytes": 40026
+    },
+    {
+      "path": "tools/ai/weather_perf/reference/verified-base.json",
+      "sha": "d1ef2d5ec5cb0383efa7d94aab6437b89084cd39",
+      "sha256": "8f3ad43146f1743fe63053962e0a0412d042106b1404d209c004fff3c1afb2c9",
+      "bytes": 6007
+    },
+    {
+      "path": "tools/ai/weather_perf/variants/3d-fixtures.patch",
+      "sha": "011c0442181dd657b449594582f151138494ef34",
+      "sha256": "88ad398183aee454a65600821ea31ed18526974bbed7ce81cad38309ea7ed20d",
+      "bytes": 15962
+    },
+    {
+      "path": "tools/ai/weather_perf/variants/bind-dedup.patch",
+      "sha": "ba67c7a38cd3646acd0bf58bf55c9f040ca09d78",
+      "sha256": "0bde7658859a24b9bc45ea633a8377005416f944c8468ca3cb9367d937c354d0",
+      "bytes": 834
+    },
+    {
+      "path": "tools/ai/weather_perf/variants/cache-only.patch",
+      "sha": "74c1d99c7c95dfd86fd9412d70aeb0312cd6d68c",
+      "sha256": "602c4b2ba8674f31485b2bb679370ebc2fc06e84d5e7bc05b25ad40d3338b21a",
+      "bytes": 1265
+    },
+    {
+      "path": "tools/ai/weather_perf/variants/candidate-3d.patch",
+      "sha": "a168c1167c66e4e96fe08befc7a98c3d31dd42a3",
+      "sha256": "773c023c4e0a59a4de8d72f191ab4a90720e897cf9f6a181bf4d8cda3e255d1f",
+      "bytes": 7604
+    },
+    {
+      "path": "tools/ai/weather_perf/variants/draw_bindings_3d.py",
+      "sha": "4648e75ecc7f0bafa6f9b2cb884b95c409ceb268",
+      "sha256": "2e380498ff09b3fb5ab24820f1dd488e3386c997db2a1bcfce972be3db44440f",
+      "bytes": 12363
+    },
+    {
+      "path": "tools/ai/weather_perf/variants/final-atlas-candidate.patch",
+      "sha": "31aee1c11f56777765520f7fd5c7c335d9a8464c",
+      "sha256": "b5ee9919b58a3e9516e15895c35a42bd5cc51c3dabe23f86c953c2305bd0b149",
+      "bytes": 2099
+    },
+    {
+      "path": "tools/ai/weather_perf/variants/final-atlas-fixtures.patch",
+      "sha": "8c4d48a19d7dceed480187c72f74c80b429f601d",
+      "sha256": "ade7af5249a773b33119c54b8101440e90383e014ee81ab034820a14a7df1cdb",
+      "bytes": 7674
+    },
+    {
+      "path": "tools/ai/weather_perf/variants/shadow_compare_high_sun.py",
+      "sha": "e3b0dd1f7ed25e010217740f80387255fbacd22b",
+      "sha256": "63f725fae049aed3d77d4fceacdfce7e21ab2d6350cee94de57f7cae0e9b27fb",
+      "bytes": 22692
+    },
+    {
+      "path": "docs/ai/tasks/2026-12-10-weather-shadow-performance.md",
+      "sha": "d97ee29b99a095d12ab4889614fc43b7f849f710",
+      "sha256": "fefd6f7f003d34d49e1ec3e6f10f0183fdf41185b2073988aea41b056e1b97c8",
+      "bytes": 7634
+    },
+    {
+      "path": "工作经验/INDEX.md",
+      "sha": "1a24272f02632962a83122ae84164b80770febcc",
+      "sha256": "be6a4b98615d8c0caf907cc3fcba5ebb77e6a0814ed81c18c52454f363396f19",
+      "bytes": 9248
+    },
+    {
+      "path": "工作经验/lessons/weather-shadow-performance.md",
+      "sha": "09c55d512bac6606537e72068caabda38ae200c5",
+      "sha256": "ac33d94727056fe9aebe570cf85c69cccba4218699ba1941cd916b25206a5448",
+      "bytes": 2426
+    },
+    {
+      "path": "AGENTS_HANDOFF.md",
+      "sha": "16eb777a1e566afcdd428375249d8a306dc65635",
+      "sha256": "8b2e89b4425aeddc4d75e809bb97affda85750551a42d3374414480cc663230f",
+      "bytes": 15386
+    }
+  ],
+  "existing_production_or_fixture_changes": false
+}

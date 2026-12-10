@@ -1,0 +1,32 @@
+{
+  "reviewed_candidate": "ff9bc3282e4c63a32ffb8293a671774fa640bcdc",
+  "scope": "Artifact-only admission; no accepted production performance optimization. Task section 8 updated separately; publication status is owned by root.",
+  "files": [
+    {
+      "path": "tools/ai/weather_perf/review/FINAL.md",
+      "bytes": 6524,
+      "sha256": "6e23cdfbe01b32b13bac6e28bd8afaf4ac6095ee981ba43427c0d96f9a150efe"
+    },
+    {
+      "path": "tools/ai/weather_perf/review/identity.json",
+      "bytes": 9874,
+      "sha256": "ff1d23cfa1131a6a90501a2dbe21264810edf9221713426caa67815d0922b24f"
+    },
+    {
+      "path": "tools/ai/weather_perf/review/patch-replay.json",
+      "bytes": 11785,
+      "sha256": "5143754bc397de14fd3d70a91ddf62e714064010de7f8f49d57732cc98a2c9f8"
+    },
+    {
+      "path": "tools/ai/weather_perf/review/data-check.json",
+      "bytes": 10360,
+      "sha256": "dd306204661e438475dd5180fba2d79f721c4bc78a40283b4883815126913036"
+    },
+    {
+      "path": "tools/ai/weather_perf/review/quality-only.json",
+      "bytes": 10156,
+      "sha256": "973d83a25e108e7c75cf66474aba839844916cf1e6aea8f18ec93097898779de"
+    }
+  ],
+  "self_hash_excluded": true
+}
