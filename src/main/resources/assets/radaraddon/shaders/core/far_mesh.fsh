@@ -20,6 +20,14 @@ uniform float FarMode;
 // Complete observed chunk surfaces carry actual block/biome RGB and axis faces.
 // They replace the estimated heightfield only after their entire GPU transaction is live.
 uniform float FarObject;
+uniform float FarObjectLod;
+uniform float FarObjectLighting;
+uniform float FarObjectShadowReady;
+uniform isampler2D FarObjectShadow;
+uniform sampler2D FarObjectLightmap;
+in vec2 objectLight;
+in float objectWorldY;
+in vec3 objectNormal;
 // meshArt (user / Fable 11-24, War Thunder's far views): FarArt 1 = aerial perspective from near on, T = exp(-d / FarHaze.x): the
 // ground desaturated by (1 - T)^FarHaze.y and gone over into FarHazeColor (the horizon's sky, paler); the sea paler at grazing
 // angles; colour edges softer far off. Without a pack only (FarMode 0)
@@ -425,12 +433,60 @@ vec3 edgeSky(vec3 fog) {
     c = outerCloudColour(c, surfaceFog, ray, FarCurve, FarCurveFrom, OuterCloud, OuterCloudLight);
     return mix(fog,c,FarSkyParams.y * atmosphereOpacity(elev,FarSkyParams.x,sun.y));
 }
+// Two independent toroidal height cascades. Absolute cell tags reject wrapped/stale texels;
+// unknown samples cannot cast a shadow. Height-only occlusion is deliberately bounded and approximate.
+bool objectOccluder(vec2 relative, out float height, out float bias) {
+    ivec2 nearCell = FarDhCoverageCameraCell * 8 + ivec2(floor((relative + FarDhCoverageCameraFraction) / 2.0));
+    ivec2 nearAt = ((nearCell % 256) + 256) % 256;
+    ivec4 nearSample = texelFetch(FarObjectShadow, ivec2(nearAt.x, nearAt.y + 512), 0);
+    if (nearSample.w != 0 && all(equal(nearSample.yz, nearCell))) {
+        height = float(nearSample.x); bias = 1.25; return true;
+    }
+    ivec2 farCell = FarDhCoverageCameraCell * 2 + ivec2(floor((relative + FarDhCoverageCameraFraction) / 8.0));
+    ivec2 farAt = ((farCell % 512) + 512) % 512;
+    ivec4 farSample = texelFetch(FarObjectShadow, farAt, 0);
+    height = float(farSample.x); bias = 3.0;
+    return farSample.w != 0 && all(equal(farSample.yz, farCell));
+}
+float objectSunVisibility() {
+    if (FarObjectShadowReady < 0.5 || objectLight.y < 0.5) return 1.0;
+    vec3 sun = meshAirSun();
+    if (sun.y <= 0.015) return 1.0;
+    // Fixed 24 taps, at most 592 blocks. Geometry moves neither with weather nor with its stored light level.
+    for (int i = 0; i < 24; i++) {
+        float d = i < 8 ? float(i + 1) * 2.0 : i < 16 ? 16.0 + float(i - 7) * 8.0 : 80.0 + float(i - 15) * 64.0;
+        float height, bias;
+        if (objectOccluder(relXZ + sun.xz * d, height, bias) && height > objectWorldY + sun.y * d + bias) return 0.0;
+    }
+    return 1.0;
+}
+vec3 objectBlockLight() {
+    return vec3(1.0, 0.78, 0.53) * skyLightOf(objectLight.x) * (objectLight.x > 0.5 ? 1.0 : 0.0);
+}
+vec3 objectWorldLight(float shadow, bool water) {
+    ivec2 sampleAt = ivec2(clamp(floor(objectLight + 0.5), 0.0, 15.0));
+    vec3 fullLight, blockLight;
+    if (FarObjectLighting > 0.5) {
+        fullLight = texelFetch(FarObjectLightmap, sampleAt, 0).rgb;
+        blockLight = texelFetch(FarObjectLightmap, ivec2(sampleAt.x, 0), 0).rgb;
+    } else {
+        blockLight = max(vec3(0.03), objectBlockLight());
+        fullLight = max(blockLight, FarWaterLight * skyLightOf(objectLight.y));
+    }
+    // Vanilla's per-axis diffuse factors keep adjacent real/far walls and roof tops in the same tonal family.
+    float face = water ? 0.93 : objectNormal.y > 0.5 ? 1.0 : objectNormal.y < -0.5 ? 0.5 : abs(objectNormal.x) > 0.5 ? 0.6 : 0.8;
+    float sunlight = smoothstep(0.015, 0.18, meshAirSun().y) * clamp(FarSkyParams.z, 0.0, 1.0);
+    float visibility = 1.0 - 0.58 * (1.0 - shadow) * sunlight;
+    return mix(blockLight, fullLight, visibility) * face;
+}
 void main() {
     if (FarDhCoverageLevels < 0) discard;
     bool observed = FarObject > 0.5;
     bool emissive = observed && texCoord0.x > 0.5;
     // Keep the large world origin integer; only the small camera-relative remainder is floating point.
-    ivec2 worldCell = FarDhCoverageCameraCell + ivec2(floor((relXZ + FarDhCoverageCameraFraction) / 16.0));
+    vec2 ownershipXZ = observed ? relXZ - objectNormal.xz * 0.01 : relXZ;
+    ivec2 worldCell = FarDhCoverageCameraCell + ivec2(floor((ownershipXZ + FarDhCoverageCameraFraction) / 16.0));
+    bool coarseSource = false;
     for (int level = 0; level < FarDhCoverageLevels && level < 27; level++) {
         ivec4 h = texelFetch(FarDhCoverage, ivec2(level, 0), 0);
         ivec2 size = texelFetch(FarDhCoverage, ivec2(level, 1), 0).xy;
@@ -438,15 +494,19 @@ void main() {
         if (any(lessThan(delta, ivec2(0)))) continue;
         ivec2 at = delta >> h.z;
         if (all(lessThan(at, size))) {
-            ivec3 owners = texelFetch(FarDhCoverage, ivec2(at.x, at.y + h.w), 0).rgb;
+            ivec4 owners = texelFetch(FarDhCoverage, ivec2(at.x, at.y + h.w), 0);
             if (owners.y != 0 || (owners.x != 0 && FarDhOwnershipRadius > 0.0
                     && dot(relXZ, relXZ) < FarDhOwnershipRadius * FarDhOwnershipRadius)) discard;
-            if (!observed && owners.z != 0) discard;
+            coarseSource = coarseSource || owners.w == 1;
+            if (observed && FarObjectLod > 0.5 && (owners.w & 2) != 0) discard;
+            if (!observed && (owners.z != 0 || owners.w != 0)) discard;
+            if (observed && FarObjectLod > 0.5 && owners.z != 0) discard;
         }
     }
+    if (observed && FarObjectLod > 0.5 && !coarseSource) discard;
     // If the vanilla lookup is unavailable, keep only its finite near region out
     // of the approximation. A failed near lookup must not hide the whole far mesh.
-    vec2 nearLocal = relXZ - FarNearOrigin.xy;
+    vec2 nearLocal = ownershipXZ - FarNearOrigin.xy;
     if (FarNearOrigin.z < 0.0 && all(greaterThanEqual(nearLocal, vec2(0.0)))
             && all(lessThan(nearLocal, vec2(-FarNearOrigin.z)))) discard;
     vec2 cell = nearLocal * (1.0 / 16.0);
@@ -522,7 +582,9 @@ void main() {
     // (AO, the stutter/water session's DhGroundMeshBuild 00b69118f: the blue channel the valleys' shade, 1 none, 0.6 at most;
     // a buffer with 0 there (built before) none)
     // (candidate 11-25, AIRC: AO not in this version unless meshArtAo: FarAo 0 none)
-    float ao = observed || water || FarAo < 0.5 || vertexColor.b < 1.0 / 255.0 ? 1.0 : vertexColor.b;
+    float ao = observed ? (water || emissive || texCoord0.y <= 0.0 ? 1.0 : clamp(texCoord0.y, 0.6, 1.0))
+        : water || FarAo < 0.5 || vertexColor.b < 1.0 / 255.0 ? 1.0 : vertexColor.b;
+    float objectShadow = observed && !emissive ? objectSunVisibility() : 1.0;
     // (WATER-1, FM-WATER 11-25: the sea bed (ground where the server called it water) lit as vanilla lights a block under
     // water, by sky light 15 - depth over full sky light (its depth in the water texel's alpha, DhGroundMeshColours.depthAlpha,
     // 6 to a block, fractional (smooth, as vanilla's smooth light); nearest so the shore's land 255 is not mixed in; 0 not known,
@@ -566,6 +628,10 @@ void main() {
         float skyL = dot(sky, vec3(0.2126, 0.7152, 0.0722));
         vec3 skyLight = max(mix(vec3(skyL), sky, 0.7) * Ambient, AmbientFloor * (skyL / 0.7));
         vec3 illumination=skyLight+SunColour*max(dot(n,SunDir),0.0);
+        if (observed) {
+            float skyAccess = skyLightOf(objectLight.y);
+            illumination = skyLight * skyAccess + SunColour * max(dot(n, SunDir), 0.0) * skyAccess * objectShadow * (objectLight.y > 0.5 ? 1.0 : 0.0) + objectBlockLight();
+        }
         float sunY=meshAirSun().y;
         float day=planetIllumination(sunY);
         float tw=FarHighAir*(1.0-smoothstep(0.15,0.25,sunY));
@@ -591,7 +657,7 @@ void main() {
         fragColor = vec4(mix(lit, sky, fa * fa * (3.0 - 2.0 * fa)), water ? 0.75 : 1.0);
         return;
     }
-    if (FarArt > 0.5 && FarLight.x > 0.5 && !water && !emissive) {
+    if (FarArt > 0.5 && FarLight.x > 0.5 && !water && !emissive && !observed) {
         // (near flat tiers: by their own normal; the far smooth ones keep their baked shade's relief, as a share of its flat value)
         vec3 n = normalize(normalV), up = normalize(upV);
         float flatSun = max(dot(up, SunDir), 0.0);
@@ -623,6 +689,7 @@ void main() {
         float peak=max(wl.r,max(wl.g,wl.b))*max(light,0.001);
         wl*=mix(1.0,min(1.0,day/max(peak,0.001)),twilightWeight);
     }
+    if (observed) { light = 1.0; wl = objectWorldLight(objectShadow, water); }
     if (emissive) { light = 1.0; wl = vec3(1.0); }
     vec3 ground = colour * light * ao * wl;
     if (FarArt > 0.5 && FarMode < 0.5) {

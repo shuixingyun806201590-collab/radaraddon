@@ -18,11 +18,22 @@ public final class DhGroundObjectSnapshot implements BlockGetter {
     public final int chunkX, chunkZ, minY, maxY;
     private final PalettedContainer<BlockState>[] sections;
     private final int[] grass, foliage, water;
+    private final DhGroundObjectLightSnapshot lights;
 
     DhGroundObjectSnapshot(int chunkX, int chunkZ, int minY, int maxY, PalettedContainer<BlockState>[] sections,
             int[] grass, int[] foliage, int[] water) {
+        this(chunkX, chunkZ, minY, maxY, sections, grass, foliage, water, null);
+    }
+
+    DhGroundObjectSnapshot(int chunkX, int chunkZ, int minY, int maxY, PalettedContainer<BlockState>[] sections,
+            int[] grass, int[] foliage, int[] water, DhGroundObjectLightSnapshot lights) {
+        if (maxY <= minY || maxY - minY > DhGroundObjectChunk.MAX_HEIGHT || grass.length != 16
+                || foliage.length != 16 || water.length != 16
+                || sections.length != Math.floorDiv(maxY - 1, 16) - Math.floorDiv(minY, 16) + 1)
+            throw new IllegalArgumentException("Invalid detached object snapshot");
         this.chunkX = chunkX; this.chunkZ = chunkZ; this.minY = minY; this.maxY = maxY;
         this.sections = sections.clone(); this.grass = grass.clone(); this.foliage = foliage.clone(); this.water = water.clone();
+        this.lights = lights;
     }
     @Override public int getMinBuildHeight() { return minY; }
     @Override public int getHeight() { return maxY - minY; }
@@ -58,4 +69,7 @@ public final class DhGroundObjectSnapshot implements BlockGetter {
             default -> fallback;
         };
     }
+
+    /** Full-bright only exists for explicit legacy test/import snapshots; live capture always supplies measured light. */
+    public int light(int x, int y, int z) { return lights == null ? 0xf0 : lights.sample(x, y, z); }
 }

@@ -11,12 +11,18 @@ import net.minecraft.world.level.levelgen.Heightmap;
 /** CITY-15: {@link CampaignCityFellWorld} on a server level (loaded chunks only; server thread). */
 final class CampaignCityFellLevel implements CampaignCityFellWorld {
     private final ServerLevel level;
+    private final boolean remote;
     private final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
     private LevelChunk last;
     private int lastX = Integer.MIN_VALUE, lastZ = Integer.MIN_VALUE;
 
     CampaignCityFellLevel(ServerLevel level) {
+        this(level, false);
+    }
+
+    CampaignCityFellLevel(ServerLevel level, boolean remote) {
         this.level = level;
+        this.remote = remote;
     }
 
     private LevelChunk chunk(int x, int z) {
@@ -47,6 +53,8 @@ final class CampaignCityFellLevel implements CampaignCityFellWorld {
     }
 
     @Override public void clear(int x, int y, int z) {
-        level.setBlock(new BlockPos(x, y, z), Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+        // A remote city's explicit canopy sweep already decides the tree blocks to remove. Neighbour updates here
+        // could synchronously request a chunk outside its small preparation lease; near-player felling keeps vanilla updates.
+        level.setBlock(new BlockPos(x, y, z), Blocks.AIR.defaultBlockState(), remote ? CampaignCityWork.FLAGS : Block.UPDATE_ALL);
     }
 }

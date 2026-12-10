@@ -1113,7 +1113,7 @@ public final class DhGroundMesh {
 	private static final boolean WATER_PART_CACHE = !Boolean.getBoolean("radar.farmesh.opt.noWaterPartCache");
 	@SuppressWarnings("unchecked")
 	private static final java.util.List<DhGroundMeshPart>[] WATER_LIVE = new java.util.List[DhGroundTile.TIERS];
-	private static final int[] TIER_OWNERSHIP_BINDING = new int[4], DISK_OWNERSHIP_BINDING = new int[4];
+	private static final int[] TIER_OWNERSHIP_BINDING = new int[8], DISK_OWNERSHIP_BINDING = new int[8];
 	private static int drawTiers(ShaderInstance shader, Matrix4f camView, Matrix4f proj, Vec3 cam, boolean afterPack) {
 		return drawTiers(shader, camView, proj, cam, afterPack, false, false);
 	}

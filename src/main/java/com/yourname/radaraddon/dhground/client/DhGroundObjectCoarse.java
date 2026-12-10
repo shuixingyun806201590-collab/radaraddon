@@ -1,0 +1,392 @@
+package com.yourname.radaraddon.dhground.client;
+
+import com.mojang.blaze3d.vertex.VertexBuffer;
+import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.dhground.DhGroundConfig;
+import com.yourname.radaraddon.dhground.DhGroundObjectChunk;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import net.minecraft.client.renderer.ShaderInstance;
+import net.minecraft.world.phys.Vec3;
+import org.joml.FrustumIntersection;
+import org.joml.Matrix4f;
+
+/** Persistent lower-detail ring, independent of the fine 4096-chunk working set. No generated or missing columns are invented. */
+final class DhGroundObjectCoarse {
+    static final int MAX_CHUNKS = 262144, MAX_GROUPS = 1024;
+    static final long MAX_CPU_BYTES = 64L << 20, MAX_GPU_BYTES = 32L << 20;
+    private static final Object GATE = new Object();
+    private static final Map<Long, DhGroundObjectCoarseChunk> CACHE = new LinkedHashMap<>();
+    private static final Map<Long, DhGroundObjectLive> LIVE = new HashMap<>();
+    private static final Map<Long, Long> VERSIONS = new HashMap<>();
+    private static final Map<Long, Integer> STEPS = new HashMap<>(), MINIMUM_STEP = new HashMap<>();
+    private static final Set<Long> FINE_PARENTS = new HashSet<>();
+    private static final Set<Long> DIRTY = new HashSet<>(), WAITING = new HashSet<>();
+    private static final java.util.LinkedHashSet<Long> EXPANDED = new java.util.LinkedHashSet<>();
+    private static final List<DhGroundObjectLive> DRAW = new ArrayList<>();
+    private static final Matrix4f MV = new Matrix4f(), CLIP = new Matrix4f();
+    private static final FrustumIntersection FRUSTUM = new FrustumIntersection();
+    private static ThreadPoolExecutor worker;
+    private static volatile long generation;
+    private static volatile DhGroundObjectCoarseJob completed;
+    private static boolean busy, blocked;
+    private static DhGroundObjectBuilt ready;
+    private static int readyStep, stagingStep;
+    private static DhGroundObjectUpload staging;
+    private static long serial, cpuBytes, gpuBytes, committed, rejected;
+    private static Vec3 camera = Vec3.ZERO;
+    private static long cameraPage = Long.MIN_VALUE;
+    private static int pruneTicker, surfaceCoverage;
+    private static long downgrades;
+    private DhGroundObjectCoarse() {}
+
+    static DhGroundObjectCoarseChunk cached(int x, int z) { return CACHE.get(DhGroundObjectChunk.key(x, z)); }
+    static boolean contains(int x, int z) { return CACHE.containsKey(DhGroundObjectChunk.key(x, z)); }
+    static boolean hasData() { return !CACHE.isEmpty() || !LIVE.isEmpty() || busy || ready != null || staging != null; }
+    static boolean stale(DhGroundObjectChunk chunk, boolean authoritative) {
+        DhGroundObjectCoarseChunk old = CACHE.get(chunk.key());
+        return old != null && ((old.authoritative && !authoritative)
+                || (old.authoritative == authoritative && chunk.revision < old.revision));
+    }
+    static boolean authoritative(int x, int z) {
+        DhGroundObjectCoarseChunk c = CACHE.get(DhGroundObjectChunk.key(x, z)); return c != null && c.authoritative;
+    }
+    static boolean needsDetail(int cx, int cz, Vec3 at) {
+        DhGroundObjectCoarseChunk c = CACHE.get(DhGroundObjectChunk.key(cx, cz));
+        return c != null && c.compact && chunkDistance(cx, cz, at) < 896.0 * 896.0;
+    }
+    static boolean newer(DhGroundObjectChunk chunk, boolean authoritative) {
+        DhGroundObjectCoarseChunk old = CACHE.get(chunk.key());
+        return old == null || (authoritative && !old.authoritative)
+                || (authoritative == old.authoritative && chunk.revision > old.revision);
+    }
+    static boolean accept(DhGroundObjectChunk chunk, boolean authoritative, Vec3 at) {
+        DhGroundObjectCoarseChunk previous = CACHE.get(chunk.key());
+        boolean compact = chunkDistance(chunk.chunkX, chunk.chunkZ, at) > 1024.0 * 1024.0;
+        boolean refine = previous != null && previous.compact && !compact && previous.authoritative == authoritative && chunk.revision == previous.revision;
+        if (!newer(chunk, authoritative) && !refine) return false;
+        DhGroundObjectCoarseChunk candidate = new DhGroundObjectCoarseChunk(chunk, authoritative, compact);
+        DhGroundObjectCoarseChunk old = CACHE.get(chunk.key());
+        long replaced = old == null ? 0 : old.bytes;
+        int attempts = 0;
+        while ((old == null && CACHE.size() >= MAX_CHUNKS) || cpuBytes - replaced + candidate.bytes > MAX_CPU_BYTES) {
+            if (++attempts > 8) { rejected++; return false; }
+            // Reclaim spatial detail before losing an already known world column. Each compact record still preserves
+            // one complete real vertical column, all its air gaps, source identity and exact per-chunk ownership.
+            DhGroundObjectCoarseChunk compress = null; double compressionDistance = -1;
+            int scanned = 0;
+            for (long key : EXPANDED) {
+                if (++scanned > 128) break;
+                DhGroundObjectCoarseChunk cached = CACHE.get(key);
+                if (cached == old || cached == null || cached.compact) continue;
+                double distance = chunkDistance(cached.chunkX, cached.chunkZ, at);
+                if (distance > compressionDistance) { compressionDistance = distance; compress = cached; }
+            }
+            if (!candidate.compact && chunkDistance(candidate.chunkX, candidate.chunkZ, at) >= compressionDistance) {
+                candidate = candidate.compacted(); continue;
+            }
+            if (compress != null) {
+                DhGroundObjectCoarseChunk smaller = compress.compacted(); CACHE.put(smaller.key(), smaller); EXPANDED.remove(smaller.key());
+                cpuBytes += smaller.bytes - compress.bytes; changed(page(smaller.chunkX, smaller.chunkZ)); continue;
+            }
+            DhGroundObjectCoarseChunk victim = null; double worst = chunkDistance(chunk.chunkX, chunk.chunkZ, at);
+            scanned = 0;
+            for (DhGroundObjectCoarseChunk cached : CACHE.values()) {
+                if (++scanned > 128) break;
+                if (cached == old) continue;
+                double distance = chunkDistance(cached.chunkX, cached.chunkZ, at);
+                if (distance >= worst) { worst = distance; victim = cached; }
+            }
+            if (victim == null) { rejected++; return false; }
+            CACHE.remove(victim.key()); EXPANDED.remove(victim.key()); cpuBytes -= victim.bytes; changed(page(victim.chunkX, victim.chunkZ));
+        }
+        CACHE.put(chunk.key(), candidate); cpuBytes += candidate.bytes - replaced;
+        if (candidate.compact) EXPANDED.remove(chunk.key()); else EXPANDED.add(chunk.key());
+        changed(page(chunk.chunkX, chunk.chunkZ));
+        DhGroundObjectShadows.accept(chunk, candidate, at);
+        return true;
+    }
+    static void tick(Vec3 at) {
+        camera = at;
+        if (++pruneTicker >= 20) { pruneTicker = 0; prune(); }
+        long page = page((int) Math.floor(at.x / 16), (int) Math.floor(at.z / 16));
+        if (page != cameraPage) {
+            cameraPage = page;
+            DIRTY.addAll(WAITING); WAITING.clear();
+            for (long key : LIVE.keySet()) {
+                int old = STEPS.getOrDefault(key, 8), next = step(key, old);
+                if (old != next) changed(key);
+            }
+        }
+        DhGroundObjectCoarseJob job;
+        synchronized (GATE) { job = completed; completed = null; }
+        if (job != null) {
+            if (!current(job.generation, job.group, job.version)) { if (job.built != null) job.built.release(); }
+            else if (job.failure != null) {
+                if (!degrade(job.group, job.step)) {
+                    DIRTY.remove(job.group); WAITING.add(job.group);
+                    if (++rejected == 1) RadarAddonMod.LOGGER.warn("[DhGround] Coarse object page failed; keeping complete previous page", job.failure);
+                }
+            } else if (job.built.bytes > pageQuota() && !FINE_PARENTS.contains(job.group) && degrade(job.group, job.step)) {
+                job.built.release();
+            } else { ready = job.built; readyStep = job.step; }
+        }
+        if (!blocked && !busy && completed == null && ready == null && staging == null) start();
+    }
+    static void coverageChanged() { DIRTY.addAll(WAITING); WAITING.clear(); }
+    private static long pageQuota() {
+        double radius = DhGroundConfig.meshObjectsRadius() + 362.0;
+        long pages = Math.max(1, (long) Math.ceil(Math.PI * radius * radius / (256.0 * 256.0)));
+        return Math.max(16384, MAX_GPU_BYTES * 3 / 4 / pages);
+    }
+    private static boolean degrade(long key, int previous) {
+        int maximum = FINE_PARENTS.contains(key) ? 16 : 256;
+        if (previous >= maximum) return false;
+        MINIMUM_STEP.put(key, Math.min(maximum, previous * 2)); changed(key); downgrades++; return true;
+    }
+    /** Fine masks may only cut through a page with per-chunk seam skirts. Keep an existing wide parent until it is ready. */
+    static boolean prepareFine(long[] chunks) {
+        boolean ready = true;
+        for (long chunk : chunks) {
+            long key = page(DhGroundObjectChunk.x(chunk), DhGroundObjectChunk.z(chunk));
+            if (FINE_PARENTS.add(key) && MINIMUM_STEP.getOrDefault(key, 8) > 16) { MINIMUM_STEP.put(key, 16); changed(key); }
+            DhGroundObjectLive live = LIVE.get(key);
+            if (live != null && STEPS.getOrDefault(key, 8) > 16) {
+                if (!DIRTY.contains(key) && !WAITING.contains(key)) changed(key);
+                ready = false;
+            }
+        }
+        return ready;
+    }
+    static void releaseFine(long[] chunks) {
+        for (long chunk : chunks) {
+            long key = page(DhGroundObjectChunk.x(chunk), DhGroundObjectChunk.z(chunk));
+            if (!DhGroundObjectClient.hasFineInPage(key)) FINE_PARENTS.remove(key);
+        }
+    }
+    private static long page(int cx, int cz) { return DhGroundObjectChunk.key(Math.floorDiv(cx, 16), Math.floorDiv(cz, 16)); }
+    private static double distance(long page, Vec3 at) {
+        double x = DhGroundObjectChunk.x(page) * 256.0 + 128 - at.x, z = DhGroundObjectChunk.z(page) * 256.0 + 128 - at.z;
+        return x * x + z * z;
+    }
+    private static double chunkDistance(int x, int z, Vec3 at) { double dx = x * 16.0 + 8 - at.x, dz = z * 16.0 + 8 - at.z; return dx * dx + dz * dz; }
+    private static boolean near(long key, Vec3 at, int radius) {
+        double x = Math.max(0, Math.abs(DhGroundObjectChunk.x(key) * 256.0 + 128 - at.x) - 128);
+        double z = Math.max(0, Math.abs(DhGroundObjectChunk.z(key) * 256.0 + 128 - at.z) - 128);
+        return x * x + z * z <= (double) radius * radius;
+    }
+    private static int step(long key, int previous) {
+        double d = distance(key, camera), split = previous >= 16 ? 896 : 1024;
+        return Math.max(d > split * split ? 16 : 8, MINIMUM_STEP.getOrDefault(key, 8));
+    }
+    private static void changed(long key) { VERSIONS.put(key, ++serial); DIRTY.add(key); WAITING.remove(key); }
+    private static DhGroundObjectCoarseChunk[] members(long key) {
+        DhGroundObjectCoarseChunk[] chunks = new DhGroundObjectCoarseChunk[256];
+        int x = DhGroundObjectChunk.x(key) * 16, z = DhGroundObjectChunk.z(key) * 16;
+        for (int dx = 0; dx < 16; dx++) for (int dz = 0; dz < 16; dz++) chunks[dx * 16 + dz] = CACHE.get(DhGroundObjectChunk.key(x + dx, z + dz));
+        return chunks;
+    }
+    private static boolean externallyCovered(long key) {
+        return externallyCovered(key, null);
+    }
+    private static boolean externallyCovered(long key, long[] liveMembers) {
+        if (liveMembers != null) {
+            for (long member : liveMembers) if (!DhGroundObjectClient.externallyOwned(DhGroundObjectChunk.x(member), DhGroundObjectChunk.z(member))) return false;
+            return liveMembers.length > 0;
+        }
+        int x = DhGroundObjectChunk.x(key) * 16, z = DhGroundObjectChunk.z(key) * 16; boolean any = false;
+        for (int dx = 0; dx < 16; dx++) for (int dz = 0; dz < 16; dz++) {
+            if (!CACHE.containsKey(DhGroundObjectChunk.key(x + dx, z + dz))) continue;
+            any = true; if (!DhGroundObjectClient.externallyOwned(x + dx, z + dz)) return false;
+        }
+        return any;
+    }
+    private static void start() {
+        long nearest = 0; double best = Double.POSITIVE_INFINITY;
+        Iterator<Long> it = DIRTY.iterator();
+        while (it.hasNext()) {
+            long key = it.next();
+            if (externallyCovered(key)) { it.remove(); WAITING.add(key); continue; }
+            double score = distance(key, camera);
+            // Fill uncovered pages before refining already visible ones.
+            if (LIVE.containsKey(key)) score += 1e12;
+            if (score < best) { best = score; nearest = key; }
+        }
+        if (!Double.isFinite(best)) return;
+        DhGroundObjectCoarseChunk[] chunks = members(nearest);
+        if (!DhGroundObjectMaterials.prepare(chunks)) return;
+        int detail = step(nearest, STEPS.getOrDefault(nearest, 8));
+        for (DhGroundObjectCoarseChunk chunk : chunks) if (chunk != null && chunk.compact) { detail = Math.max(16, detail); break; }
+        if (FINE_PARENTS.contains(nearest)) detail = Math.min(16, detail);
+        DhGroundObjectCoarseJob job = new DhGroundObjectCoarseJob(generation, nearest, VERSIONS.get(nearest), chunks,
+                DhGroundObjectMaterials.snapshot(), detail);
+        if (worker == null) worker = new ThreadPoolExecutor(1, 1, 0, TimeUnit.MILLISECONDS, new ArrayBlockingQueue<>(1), task -> {
+            Thread thread = new Thread(task, "radaraddon-far-object-lod"); thread.setDaemon(true); thread.setPriority(Thread.NORM_PRIORITY - 1); return thread;
+        });
+        busy = true;
+        try {
+            worker.execute(() -> {
+                try { job.built = DhGroundObjectMeshBuild.coarse(job.generation, job.group, job.version, job.chunks, () -> generation != job.generation, job.materials, job.step); }
+                catch (RuntimeException failure) { job.failure = failure; }
+                synchronized (GATE) {
+                    if (generation == job.generation) { completed = job; busy = false; }
+                    else if (job.built != null) job.built.release();
+                }
+            });
+        } catch (RuntimeException failure) {
+            busy = false;
+            if (++rejected == 1) RadarAddonMod.LOGGER.warn("[DhGround] Coarse worker submission failed; keeping complete previous page", failure);
+        }
+    }
+    private static boolean current(long gen, long key, long version) { return gen == generation && java.util.Objects.equals(VERSIONS.get(key), version); }
+    static boolean uploadStep() {
+        if (blocked) return false;
+        if (staging == null) {
+            if (ready == null) return false;
+            DhGroundObjectBuilt candidate = ready; ready = null;
+            if (!current(candidate.generation, candidate.group, candidate.version)) { candidate.release(); return true; }
+            if (!makeRoom(candidate)) {
+                candidate.release();
+                if (java.util.Objects.equals(VERSIONS.get(candidate.group), candidate.version)) { DIRTY.remove(candidate.group); WAITING.add(candidate.group); }
+                return true;
+            }
+            staging = new DhGroundObjectUpload(candidate); stagingStep = readyStep;
+        }
+        DhGroundObjectUpload upload = staging;
+        if (!current(upload.built.generation, upload.built.group, upload.built.version)) { abort(); return true; }
+        if (upload.next < upload.built.parts.size()) {
+            DhGroundObjectBufferPart part = upload.built.parts.get(upload.next); VertexBuffer buffer = null; boolean entered = false, success = false;
+            try {
+                buffer = new VertexBuffer(VertexBuffer.Usage.STATIC); buffer.bind(); entered = true;
+                buffer.upload(part.rendered); success = true; part.rendered = null; DhGroundObjectMeshBuild.recycle(part.builder);
+                int error = org.lwjgl.opengl.GL11.glGetError();
+                if (error != org.lwjgl.opengl.GL11.GL_NO_ERROR) throw new IllegalStateException("Coarse object upload GL error " + error);
+                upload.parts.add(new DhGroundObjectGpuPart(buffer, part.bounds, part.water, part.bytes));
+                upload.uploadedBytes += part.bytes; upload.next++; DhGroundFrameClock.uploaded(part.bytes);
+            } catch (RuntimeException failure) {
+                if (buffer != null) buffer.close();
+                if (entered && !success) part.rendered = null;
+                blocked = true; abort(); rejected++;
+                RadarAddonMod.LOGGER.warn("[DhGround] Coarse upload failed; old page retained until resource reset", failure);
+                return true;
+            } finally { VertexBuffer.unbind(); }
+        }
+        if (upload.next == upload.built.parts.size()) {
+            DhGroundObjectLive replacement = new DhGroundObjectLive(upload.built.group, upload.built.chunks, upload.parts, upload.uploadedBytes, upload.built.surfaceChunks);
+            DhGroundObjectLive old = LIVE.put(replacement.group, replacement); gpuBytes += replacement.bytes;
+            if (old != null) retire(old);
+            if (old != null && replacement.bytes < old.bytes) { DIRTY.addAll(WAITING); WAITING.clear(); }
+            STEPS.put(replacement.group, stagingStep); DIRTY.remove(replacement.group); staging = null; committed++;
+            if (replacement.chunks.length == 0) {
+                LIVE.remove(replacement.group); VERSIONS.remove(replacement.group); STEPS.remove(replacement.group);
+                MINIMUM_STEP.remove(replacement.group); FINE_PARENTS.remove(replacement.group);
+            }
+        }
+        return true;
+    }
+    private static boolean makeRoom(DhGroundObjectBuilt candidate) {
+        DhGroundObjectLive previous = LIVE.get(candidate.group);
+        if (previous != null) {
+            java.util.BitSet included = new java.util.BitSet(256);
+            for (long key : candidate.chunks) included.set(Math.floorMod(DhGroundObjectChunk.x(key), 16) * 16 + Math.floorMod(DhGroundObjectChunk.z(key), 16));
+            for (long key : previous.chunks) if (!included.get(Math.floorMod(DhGroundObjectChunk.x(key), 16) * 16 + Math.floorMod(DhGroundObjectChunk.z(key), 16))) {
+                // CPU pressure can retire samples without retiring their already published truth. Wait for complete
+                // source replay instead of replacing the page with holes that would expose the old predicted hills.
+                return false;
+            }
+        }
+        if (gpuBytes + candidate.bytes <= MAX_GPU_BYTES && (LIVE.containsKey(candidate.group) || LIVE.size() < MAX_GROUPS)) return true;
+        // First simplify this candidate. Then simplify an existing farther parent atomically; never punch a known hole.
+        if (degrade(candidate.group, readyStep)) return false;
+        DhGroundObjectLive victim = null; double farthest = -1;
+        for (DhGroundObjectLive live : LIVE.values()) {
+            int maximum = FINE_PARENTS.contains(live.group) ? 16 : 256;
+            if (live.group == candidate.group || STEPS.getOrDefault(live.group, 8) >= maximum) continue;
+            double d = distance(live.group, camera);
+            if (d > farthest) { victim = live; farthest = d; }
+        }
+        if (victim != null) degrade(victim.group, STEPS.getOrDefault(victim.group, 8));
+        return false;
+    }
+    private static void retire(DhGroundObjectLive live) { gpuBytes -= live.bytes; for (DhGroundObjectGpuPart part : live.parts) part.buffer().close(); }
+    private static void abort() {
+        DhGroundObjectUpload upload = staging; staging = null; if (upload == null) return;
+        for (DhGroundObjectGpuPart part : upload.parts) part.buffer().close(); upload.built.release();
+    }
+    private static void prune() {
+        int radius = DhGroundConfig.meshObjectsRadius();
+        Iterator<DhGroundObjectCoarseChunk> it = CACHE.values().iterator();
+        while (it.hasNext()) {
+            DhGroundObjectCoarseChunk c = it.next();
+            if (chunkDistance(c.chunkX, c.chunkZ, camera) < (radius + 512.0) * (radius + 512.0)) continue;
+            it.remove(); EXPANDED.remove(c.key()); cpuBytes -= c.bytes; changed(page(c.chunkX, c.chunkZ));
+        }
+        Iterator<DhGroundObjectLive> shown = LIVE.values().iterator();
+        while (shown.hasNext()) {
+            DhGroundObjectLive live = shown.next(); if (near(live.group, camera, radius + 256)) continue;
+            shown.remove(); retire(live); DIRTY.remove(live.group); WAITING.remove(live.group); VERSIONS.remove(live.group); STEPS.remove(live.group); MINIMUM_STEP.remove(live.group); FINE_PARENTS.remove(live.group);
+        }
+        // Cancel metadata-only candidates too; an unbuilt/out-of-budget page is not present in LIVE.
+        Iterator<Long> versions = VERSIONS.keySet().iterator();
+        while (versions.hasNext()) {
+            long key = versions.next(); if (near(key, camera, radius + 512)) continue;
+            versions.remove(); DIRTY.remove(key); WAITING.remove(key); STEPS.remove(key); MINIMUM_STEP.remove(key); FINE_PARENTS.remove(key);
+        }
+    }
+    static void clearPrepared() { DRAW.clear(); surfaceCoverage = 0; }
+    static int surfaceCoverage() { return surfaceCoverage; }
+    static int prepareCoverage(Vec3 at) {
+        DRAW.clear(); int count = 0; surfaceCoverage = 0;
+        for (DhGroundObjectLive live : LIVE.values()) if (near(live.group, at, DhGroundConfig.meshObjectsRadius())) {
+            DRAW.add(live); count += live.chunks.length; surfaceCoverage += live.surfaceChunks;
+        }
+        return count;
+    }
+    static void copyCoverage(int[] target, int offset) {
+        for (int empty = 0; empty < 2; empty++) for (DhGroundObjectLive live : DRAW) {
+            int begin = empty == 0 ? 0 : live.surfaceChunks, end = empty == 0 ? live.surfaceChunks : live.chunks.length;
+            for (int i = begin; i < end; i++) {
+                long key = live.chunks[i];
+                target[offset++] = DhGroundObjectChunk.x(key) * 16; target[offset++] = DhGroundObjectChunk.z(key) * 16; target[offset++] = 16;
+            }
+        }
+    }
+    static int draw(ShaderInstance shader, Matrix4f view, Matrix4f projection, Vec3 camera,
+            boolean afterPack, boolean waterPass, boolean compositePass, float curve, float curveFrom) {
+        shader.safeGetUniform("FarObjectLod").set(1f); int calls = 0;
+        for (DhGroundObjectLive live : DRAW) {
+            if (externallyCovered(live.group, live.chunks)) continue;
+            float x = (float) (DhGroundObjectChunk.x(live.group) * 256.0 - camera.x), z = (float) (DhGroundObjectChunk.z(live.group) * 256.0 - camera.z);
+            Matrix4f mv = MV.set(view).translate(x, (float) -camera.y, z); FRUSTUM.set(CLIP.set(projection).mul(mv), false);
+            shader.safeGetUniform("FarOrigin").set(x, (float) -camera.y, z);
+            for (DhGroundObjectGpuPart part : live.parts) {
+                if (compositePass && part.water() != waterPass) continue;
+                if (!afterPack && part.bounds() != null && !part.bounds().visible(FRUSTUM, x, z, curve, curveFrom)) continue;
+                part.buffer().bind();
+                if (afterPack) DhGroundMeshAfterPack.draw(part.buffer(), mv, projection, shader); else part.buffer().drawWithShader(mv, projection, shader);
+                calls++;
+            }
+        }
+        shader.safeGetUniform("FarObjectLod").set(0f); return calls;
+    }
+    static void clear() {
+        synchronized (GATE) {
+            generation++; if (completed != null && completed.built != null) completed.built.release(); completed = null; busy = false;
+            if (worker != null) worker.getQueue().clear();
+        }
+        if (ready != null) { ready.release(); ready = null; } abort();
+        for (DhGroundObjectLive live : LIVE.values()) retire(live);
+        CACHE.clear(); EXPANDED.clear(); LIVE.clear(); DIRTY.clear(); WAITING.clear(); VERSIONS.clear(); STEPS.clear(); MINIMUM_STEP.clear(); FINE_PARENTS.clear(); DRAW.clear();
+        cpuBytes = gpuBytes = 0; blocked = false; cameraPage = Long.MIN_VALUE;
+    }
+    static String status() { return "LOD8..256 chunks " + CACHE.size() + " pages " + LIVE.size() + " CPU/GPU MiB " + cpuBytes / 1048576.0 + "/" + gpuBytes / 1048576.0 + " commits " + committed + " reductions " + downgrades + " rejects " + rejected; }
+}

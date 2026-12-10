@@ -98,8 +98,9 @@ public final class ObservedMaterialReview {
         check(reduced.color(span(reduced, 4, 5, 24)) == stone, "cavity wall retains its real material");
 
         // Excessively detailed observations must fail atomically, never publish a truncated occupied chunk as complete.
-        PalettedContainer<BlockState>[] crowded = sections(4);
-        for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) for (int y = 0; y < 64; y += 2)
+        int layers = DhGroundObjectChunk.MAX_SPANS / DhGroundObjectChunk.COLUMNS + 1;
+        PalettedContainer<BlockState>[] crowded = sections((layers * 2 + 15) / 16);
+        for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) for (int y = 0; y < layers * 2; y += 2)
             put(crowded, x, y, z, Blocks.STONE.defaultBlockState());
         reject(() -> build(crowded, 6), "whole-chunk run overflow rejected");
         PalettedContainer<BlockState>[] tall = sections(9);

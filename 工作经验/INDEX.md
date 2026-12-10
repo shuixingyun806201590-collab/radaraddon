@@ -3,6 +3,7 @@
 [模板](../docs/ai/templates/lesson.md)·[技术卡](tech/INDEX.md)
 
 ## 定位
+- `FarMesh 未探索 光照 managedBlock FULL票 物理在途许可 4096段 DH-only细节恢复 LOD驻留`→[真实远距数据与光照](lessons/farmesh-world-data-lighting.md)
 - `FarMesh 建筑树林 绿色突起 屋顶 竖墙 一格树干 桥下空气 缓存淘汰返航 subscription token`→[真实地物远景](lessons/farmesh-observed-objects.md)
 - `大陆默认 TERR2 全局覆盖 群岛主世界 薄壳 INITIAL 高位河水 远景缓存 L0晚覆盖 世界快照`→[大陆生成与远景一致性](lessons/continent-farmesh-consistency.md)
 - `城市 岩浆池 荷叶 流动岩浆 填土预算 断渠重启 整池清单 undo取消`→[城市液体景观](lessons/city-lava-ponds.md)

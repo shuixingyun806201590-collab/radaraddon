@@ -1,13 +1,20 @@
 package com.yourname.radaraddon.dhground;
 
 import java.util.Arrays;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.IdentityHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
+import net.minecraft.commands.arguments.blocks.BlockStateParser;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.FoliageColor;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -26,7 +33,7 @@ public final class DhGroundObjectCapture {
                 || !level.getServer().isSameThread() || System.nanoTime() >= deadline
                 || com.yourname.radaraddon.vs2.VS2ReflectionHelper.isShipyardClaimChunk(level, cx, cz)) return null;
         LevelChunk chunk = level.getChunkSource().getChunkNow(cx, cz);
-        if (chunk == null) return null;
+        if (chunk == null || !chunk.isLightCorrect() || !chunk.hasPrimedHeightmap(Heightmap.Types.WORLD_SURFACE)) return null;
         int minY = level.getMinBuildHeight(), maxY = level.getMaxBuildHeight();
         if (minY < Short.MIN_VALUE || maxY > Short.MAX_VALUE || maxY - minY > DhGroundObjectChunk.MAX_HEIGHT) return null;
         LevelChunkSection[] live = chunk.getSections();
@@ -35,6 +42,8 @@ public final class DhGroundObjectCapture {
             if (System.nanoTime() >= deadline) return null; // discard everything; never publish an incomplete occupancy copy
             if (!live[i].hasOnlyAir()) copies[i] = live[i].getStates().copy();
         }
+        DhGroundObjectLightSnapshot lights = DhGroundObjectLightSnapshot.copy(level, cx, cz, deadline);
+        if (lights == null) return null;
         int[] grass = new int[16], foliage = new int[16], water = new int[16];
         for (int x = 0; x < 4; x++) for (int z = 0; z < 4; z++) {
             if (System.nanoTime() >= deadline) return null;
@@ -48,7 +57,7 @@ public final class DhGroundObjectCapture {
             if (grass[at] == 0) grass[at] = biome.getSpecialEffects().getGrassColorOverride().orElse(MapColor.GRASS.col);
             if (foliage[at] == 0) foliage[at] = biome.getSpecialEffects().getFoliageColorOverride().orElse(FoliageColor.getDefaultColor());
         }
-        return System.nanoTime() >= deadline ? null : new DhGroundObjectSnapshot(cx, cz, minY, maxY, copies, grass, foliage, water);
+        return System.nanoTime() >= deadline ? null : new DhGroundObjectSnapshot(cx, cz, minY, maxY, copies, grass, foliage, water, lights);
     }
 
     /** Called on the server thread. A detached getter prevents custom material lookup from loading neighbours or BEs. */
@@ -69,19 +78,37 @@ public final class DhGroundObjectCapture {
         if (kind == DhGroundObjectChunk.WATER) { rgb = MapColor.WATER.col; tint = DhGroundObjectMaterial.WATER; }
         else if (kind == DhGroundObjectChunk.LAVA) rgb = MapColor.FIRE.col;
         else if (kind == DhGroundObjectChunk.LEAVES && (map == MapColor.PLANT || map == MapColor.GRASS)) {
-            if (state.is(Blocks.BIRCH_LEAVES)) rgb = FoliageColor.getBirchColor();
-            else if (state.is(Blocks.SPRUCE_LEAVES)) rgb = FoliageColor.getEvergreenColor();
+            if (state.is(Blocks.BIRCH_LEAVES)) { rgb = FoliageColor.getBirchColor(); tint = DhGroundObjectMaterial.FIXED; }
+            else if (state.is(Blocks.SPRUCE_LEAVES)) { rgb = FoliageColor.getEvergreenColor(); tint = DhGroundObjectMaterial.FIXED; }
             else tint = DhGroundObjectMaterial.FOLIAGE;
         } else if (state.is(Blocks.GRASS_BLOCK)) tint = DhGroundObjectMaterial.GRASS;
         // Visible custom/glass blocks with MapColor.NONE must not become green or disappear.
         if (map == MapColor.NONE && kind == DhGroundObjectChunk.SOLID) rgb = 0x9a9a9a;
-        return new DhGroundObjectMaterial(kind, rgb & 0xffffff, tint);
+        return new DhGroundObjectMaterial(kind, rgb & 0xffffff, tint, BlockStateParser.serialize(state));
     }
 
     /** Worker-only immutable processing. Throws on overflow; the caller keeps its previous complete snapshot. */
     public static DhGroundObjectChunk build(DhGroundObjectSnapshot snapshot, Map<BlockState, DhGroundObjectMaterial> materials, long revision) {
         int height = snapshot.maxY - snapshot.minY;
         int[] cells = new int[DhGroundObjectChunk.COLUMNS * height];
+        short[] materialIds = new short[cells.length];
+        int[] sideLight = new int[cells.length];
+        boolean[] opaque = new boolean[cells.length];
+        TreeMap<String, Integer> paletteOrder = new TreeMap<>();
+        paletteOrder.put("", DhGroundObjectMaterial.NONE); // only used for invisible buried interiors
+        for (var entry : materials.entrySet()) if (entry.getValue().kind() != 0) {
+            String name = stateName(entry.getKey(), entry.getValue());
+            paletteOrder.put(name, entry.getValue().tint());
+        }
+        if (paletteOrder.size() > DhGroundObjectChunk.MAX_MATERIALS)
+            throw new IllegalArgumentException("Observed material palette exceeds bounded snapshot");
+        String[] palette = paletteOrder.keySet().toArray(String[]::new);
+        byte[] tints = new byte[palette.length];
+        Map<String, Integer> indices = new java.util.HashMap<>();
+        for (int i = 0; i < palette.length; i++) { indices.put(palette[i], i); tints[i] = paletteOrder.get(palette[i]).byteValue(); }
+        Map<BlockState, Integer> stateIndices = new IdentityHashMap<>();
+        for (var entry : materials.entrySet()) if (entry.getValue().kind() != 0)
+            stateIndices.put(entry.getKey(), indices.get(stateName(entry.getKey(), entry.getValue())));
         for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) {
             checkInterrupted();
             int base = (x * 16 + z) * height;
@@ -90,10 +117,20 @@ public final class DhGroundObjectCapture {
                 if (state.isAir()) continue;
                 DhGroundObjectMaterial m = materials.get(state);
                 if (m == null) throw new IllegalStateException("Missing captured object material");
-                if (m.kind() != 0) cells[base + y - snapshot.minY] = (m.kind() << 24) | (snapshot.tint(m.tint(), x, z, m.rgb()) & 0xffffff);
+                if (m.kind() != 0) {
+                    int at = base + y - snapshot.minY;
+                    cells[at] = (m.kind() << 24) | (snapshot.tint(m.tint(), x, z, m.rgb()) & 0xffffff);
+                    materialIds[at] = stateIndices.get(state).shortValue();
+                    int ownBlock = Math.max(snapshot.light(x, y, z) & 15, state.getLightEmission());
+                    sideLight[at] = packedFace(snapshot.light(x - 1, y, z), ownBlock)
+                            | (packedFace(snapshot.light(x + 1, y, z), ownBlock) << 8)
+                            | (packedFace(snapshot.light(x, y, z - 1), ownBlock) << 16)
+                            | (packedFace(snapshot.light(x, y, z + 1), ownBlock) << 24);
+                    opaque[at] = state.canOcclude() && (m.kind() == DhGroundObjectChunk.SOLID || m.kind() == DhGroundObjectChunk.LOG);
+                }
             }
         }
-        DhGroundObjectChunk exact = compress(snapshot, cells, revision);
+        DhGroundObjectChunk exact = compress(snapshot, cells, materialIds, sideLight, palette, tints, revision);
         if (exact != null) return exact;
         // Deep ores and mixed strata can exhaust a surface cache despite having no visible faces. Only normalize a cell
         // whose SIX neighbours are occupied solids; preserve every air gap, boundary face, fluid and exposed material.
@@ -103,46 +140,138 @@ public final class DhGroundObjectCapture {
             int base = (x * 16 + z) * height;
             for (int y = 1; y < height - 1; y++) {
                 int at = base + y;
-                if ((cells[at] >>> 24) == DhGroundObjectChunk.SOLID
-                        && solid(cells[at - 1]) && solid(cells[at + 1])
-                        && solid(cells[at - height]) && solid(cells[at + height])
-                        && solid(cells[at - height * 16]) && solid(cells[at + height * 16]))
+                if ((cells[at] >>> 24) == DhGroundObjectChunk.SOLID && opaque[at]
+                        && opaque[at - 1] && opaque[at + 1]
+                        && opaque[at - height] && opaque[at + height]
+                        && opaque[at - height * 16] && opaque[at + height * 16]) {
                     cells[at] = (DhGroundObjectChunk.SOLID << 24) | 0x777777;
+                    materialIds[at] = 0; sideLight[at] = 0;
+                }
             }
         }
-        DhGroundObjectChunk reduced = compress(snapshot, cells, revision);
-        if (reduced == null) throw new IllegalArgumentException("Observed object spans exceed bounded snapshot");
+        DhGroundObjectChunk reduced = compress(snapshot, cells, materialIds, sideLight, palette, tints, revision);
+        if (reduced == null) throw new IllegalArgumentException("Observed object spans exceed bounded snapshot "
+                + spanDemand(cells, materialIds, sideLight, height));
         return reduced;
     }
 
-    private static boolean solid(int code) {
-        int kind = code >>> 24;
-        return kind >= DhGroundObjectChunk.SOLID && kind <= DhGroundObjectChunk.LOG;
+    private static String spanDemand(int[] cells, short[] materials, int[] lights, int height) {
+        int total = 0, maximum = 0;
+        for (int column = 0; column < DhGroundObjectChunk.COLUMNS; column++) {
+            int n = 0, code = 0, material = 0, light = 0;
+            for (int y = 0; y < height; y++) {
+                int at = column * height + y;
+                if (cells[at] != 0 && (cells[at] != code || materials[at] != material || lights[at] != light)) n++;
+                code = cells[at]; material = materials[at]; light = lights[at];
+            }
+            total += n; maximum = Math.max(maximum, n);
+        }
+        return "(required=" + total + ", maxColumn=" + maximum + ")";
+    }
+
+    private static String stateName(BlockState state, DhGroundObjectMaterial material) {
+        return material.state().isEmpty() ? BlockStateParser.serialize(state) : material.state();
     }
 
     /** Null means whole-chunk overflow, never a truncated success. */
-    private static DhGroundObjectChunk compress(DhGroundObjectSnapshot snapshot, int[] cells, long revision) {
+    private static DhGroundObjectChunk compress(DhGroundObjectSnapshot snapshot, int[] cells, short[] materialIds,
+            int[] sideLights, String[] palette, byte[] tints, long revision) {
         int[] offsets = new int[DhGroundObjectChunk.COLUMNS + 1], colors = new int[DhGroundObjectChunk.MAX_SPANS];
         short[] bottom = new short[colors.length], top = new short[colors.length]; byte[] kind = new byte[colors.length];
+        short[] ids = new short[colors.length]; byte[] lights = new byte[colors.length * DhGroundObjectChunk.FACE_COUNT];
         int n = 0, height = snapshot.maxY - snapshot.minY;
         for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) {
             checkInterrupted();
             int column = x * 16 + z; offsets[column] = n;
-            int runBottom = snapshot.minY, runCode = 0;
+            int runBottom = snapshot.minY, runCode = 0, runMaterial = 0, runSides = 0;
             for (int y = snapshot.minY; y <= snapshot.maxY; y++) {
-                int code = y == snapshot.maxY ? 0 : cells[column * height + y - snapshot.minY];
-                if (code == runCode) continue;
+                int at = column * height + y - snapshot.minY;
+                int code = y == snapshot.maxY ? 0 : cells[at];
+                int id = code == 0 ? 0 : materialIds[at] & 0xffff;
+                int sides = code == 0 ? 0 : sideLights[at];
+                if (code == runCode && id == runMaterial && sides == runSides) continue;
                 if (runCode != 0) {
                     if (n == colors.length || n - offsets[column] == DhGroundObjectChunk.MAX_COLUMN_SPANS)
                         return null;
-                    bottom[n] = (short) runBottom; top[n] = (short) y; colors[n] = runCode & 0xffffff; kind[n] = (byte) (runCode >>> 24); n++;
+                    bottom[n] = (short) runBottom; top[n] = (short) y; colors[n] = runCode & 0xffffff; kind[n] = (byte) (runCode >>> 24);
+                    ids[n] = (short) runMaterial;
+                    int l = n * DhGroundObjectChunk.FACE_COUNT;
+                    lights[l] = (byte) runSides; lights[l + 1] = (byte) (runSides >>> 8);
+                    lights[l + 2] = (byte) faceLight(snapshot, x, runBottom, z, 2);
+                    lights[l + 3] = (byte) faceLight(snapshot, x, y - 1, z, 3);
+                    lights[l + 4] = (byte) (runSides >>> 16); lights[l + 5] = (byte) (runSides >>> 24);
+                    n++;
                 }
-                runCode = code; runBottom = y;
+                runCode = code; runBottom = y; runMaterial = id; runSides = sides;
             }
         }
         offsets[DhGroundObjectChunk.COLUMNS] = n;
         return new DhGroundObjectChunk(snapshot.chunkX, snapshot.chunkZ, snapshot.minY, snapshot.maxY, revision, offsets,
-                Arrays.copyOf(bottom, n), Arrays.copyOf(top, n), Arrays.copyOf(colors, n), Arrays.copyOf(kind, n));
+                Arrays.copyOf(bottom, n), Arrays.copyOf(top, n), Arrays.copyOf(colors, n), Arrays.copyOf(kind, n),
+                palette, tints, Arrays.copyOf(ids, n), Arrays.copyOf(lights, n * DhGroundObjectChunk.FACE_COUNT));
+    }
+
+    private static int faceLight(DhGroundObjectSnapshot snapshot, int x, int y, int z, int face) {
+        int nx = x + (face == 0 ? -1 : face == 1 ? 1 : 0);
+        int ny = y + (face == 2 ? -1 : face == 3 ? 1 : 0);
+        int nz = z + (face == 4 ? -1 : face == 5 ? 1 : 0);
+        int near = snapshot.light(nx, ny, nz), own = snapshot.light(x, y, z);
+        return packedFace(near, Math.max(own & 15, snapshot.state(x, y, z).getLightEmission()));
+    }
+
+    private static int packedFace(int neighbor, int ownBlock) { return (neighbor & 0xf0) | Math.max(neighbor & 15, ownBlock); }
+
+    /**
+     * Complete DH/API columns, ordered x*16+z. Null columns are unknown and rejected; an empty list is a known empty column.
+     * Inputs and registry states are detached. This does not load a Level, request a chunk, or depend on DH classes.
+     */
+    @SuppressWarnings("unchecked")
+    public static DhGroundObjectChunk fromColumns(int cx, int cz, int minY, int maxY, long revision,
+            List<DhGroundObjectColumnData>[] columns, int[] grass, int[] foliage, int[] water, boolean hasSkyLight) {
+        if (columns == null || columns.length != 256 || minY < Short.MIN_VALUE || maxY > Short.MAX_VALUE
+                || maxY <= minY || maxY - minY > DhGroundObjectChunk.MAX_HEIGHT)
+            throw new IllegalArgumentException("Incomplete or invalid imported object columns");
+        int height = maxY - minY, minSection = Math.floorDiv(minY, 16);
+        PalettedContainer<BlockState>[] sections = (PalettedContainer<BlockState>[]) new PalettedContainer<?>[
+                Math.floorDiv(maxY - 1, 16) - minSection + 1];
+        byte[] light = new byte[256 * height]; boolean[] supplied = new boolean[light.length];
+        int[] heights = new int[256]; Arrays.fill(heights, minY);
+        for (int column = 0; column < 256; column++) {
+            checkInterrupted();
+            List<DhGroundObjectColumnData> input = columns[column];
+            if (input == null || input.size() > DhGroundObjectChunk.MAX_COLUMN_SPANS * 8)
+                throw new IllegalArgumentException("Unknown or excessive imported column");
+            for (DhGroundObjectColumnData run : input) if (run == null)
+                throw new IllegalArgumentException("Unknown imported segment");
+            List<DhGroundObjectColumnData> sorted = new ArrayList<>(input);
+            sorted.sort(Comparator.comparingInt(DhGroundObjectColumnData::bottom));
+            int previous = minY, x = column / 16, z = column & 15;
+            for (DhGroundObjectColumnData run : sorted) {
+                if (run.bottom() < previous || run.top() > maxY)
+                    throw new IllegalArgumentException("Overlapping or out-of-world imported column");
+                previous = run.top();
+                if (!run.state().isAir()) heights[column] = Math.max(heights[column], run.top());
+                for (int y = run.bottom(); y < run.top(); y++) {
+                    int at = column * height + y - minY;
+                    light[at] = (byte) ((run.skyLight() << 4) | run.blockLight()); supplied[at] = true;
+                    if (!run.state().isAir()) {
+                        int s = Math.floorDiv(y, 16) - minSection;
+                        if (sections[s] == null) sections[s] = new PalettedContainer<>(Block.BLOCK_STATE_REGISTRY,
+                                Blocks.AIR.defaultBlockState(), PalettedContainer.Strategy.SECTION_STATES);
+                        sections[s].set(x, y & 15, z, run.state());
+                    }
+                }
+            }
+            if (hasSkyLight) for (int y = heights[column]; y < maxY; y++) {
+                int at = column * height + y - minY;
+                if (!supplied[at]) light[at] = (byte) 0xf0;
+            }
+        }
+        DhGroundObjectSnapshot snapshot = new DhGroundObjectSnapshot(cx, cz, minY, maxY, sections, grass, foliage, water,
+                DhGroundObjectLightSnapshot.fromDense(minY, maxY, hasSkyLight, light, heights));
+        Map<BlockState, DhGroundObjectMaterial> materials = new IdentityHashMap<>();
+        for (BlockState state : snapshot.palette()) materials.put(state, material(snapshot, state));
+        return build(snapshot, materials, revision);
     }
 
     private static void checkInterrupted() {

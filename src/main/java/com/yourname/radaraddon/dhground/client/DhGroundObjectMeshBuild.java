@@ -5,25 +5,34 @@ import com.mojang.blaze3d.vertex.VertexFormat;
 import com.yourname.radaraddon.dhground.DhGroundObjectChunk;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.function.BooleanSupplier;
 
 /** Worker-only assembly. No live level, chunk manager, block model or GL reads. */
 final class DhGroundObjectMeshBuild implements DhGroundObjectFaceSink {
     static final int PART_VERTICES = 32766, MAX_VERTICES = 262140;
+    static final int MAX_COARSE_VERTICES = 786420; // one complex 256-block parent; still below the 32 MiB coarse GPU cap
     private static final ArrayBlockingQueue<BufferBuilder> FREE = new ArrayBlockingQueue<>(18);
     private final List<DhGroundObjectBufferPart> parts = new ArrayList<>();
     private final BufferBuilder[] current = new BufferBuilder[2];
     private final int[] counts = new int[2];
     private final float[] vertices = new float[12];
     private int total;
+    private int vertexLimit = MAX_VERTICES;
+    private int faceLight = 0xf0, faceAo = 15;
 
     static DhGroundObjectBuilt build(long generation, long group, long version, DhGroundObjectChunk[] chunks,
             BooleanSupplier cancelled) {
+        return build(generation, group, version, chunks, cancelled, Map.of());
+    }
+
+    static DhGroundObjectBuilt build(long generation, long group, long version, DhGroundObjectChunk[] chunks,
+            BooleanSupplier cancelled, Map<String, DhGroundObjectFaceMaterial> materials) {
         DhGroundObjectMeshBuild build = new DhGroundObjectMeshBuild();
         boolean success = false;
         try {
-            DhGroundObjectGeometry.build(chunks, cancelled, build);
+            DhGroundObjectGeometry.build(chunks, cancelled, build, materials);
             build.finish(0);
             build.finish(1);
             long[] members = java.util.Arrays.stream(chunks).filter(java.util.Objects::nonNull)
@@ -45,6 +54,41 @@ final class DhGroundObjectMeshBuild implements DhGroundObjectFaceSink {
         }
     }
 
+    static DhGroundObjectBuilt coarse(long generation, long group, long version, DhGroundObjectCoarseChunk[] chunks,
+            BooleanSupplier cancelled, Map<String, DhGroundObjectFaceMaterial> materials) {
+        return coarse(generation, group, version, chunks, cancelled, materials, 8);
+    }
+    static DhGroundObjectBuilt coarse(long generation, long group, long version, DhGroundObjectCoarseChunk[] chunks,
+            BooleanSupplier cancelled, Map<String, DhGroundObjectFaceMaterial> materials, int step) {
+        DhGroundObjectMeshBuild build = new DhGroundObjectMeshBuild();
+        build.vertexLimit = MAX_COARSE_VERTICES;
+        boolean success = false;
+        try {
+            DhGroundObjectCoarseGeometry.build(chunks, cancelled, build, materials, step);
+            build.finish(0); build.finish(1);
+            long[] visible = java.util.Arrays.stream(chunks).filter(c -> c != null && !c.empty).mapToLong(DhGroundObjectCoarseChunk::key).toArray();
+            long[] empty = java.util.Arrays.stream(chunks).filter(c -> c != null && c.empty).mapToLong(DhGroundObjectCoarseChunk::key).toArray();
+            long[] members = new long[visible.length + empty.length];
+            System.arraycopy(visible, 0, members, 0, visible.length); System.arraycopy(empty, 0, members, visible.length, empty.length);
+            DhGroundObjectBuilt result = new DhGroundObjectBuilt(generation, group, version, members, build.parts, visible.length);
+            success = true; return result;
+        } finally {
+            if (!success) {
+                for (int lane = 0; lane < 2; lane++) if (build.current[lane] != null) {
+                    BufferBuilder bb = build.current[lane]; build.current[lane] = null;
+                    bb.end().release(); recycle(bb);
+                }
+                for (DhGroundObjectBufferPart part : build.parts) part.release();
+            }
+        }
+    }
+
+    @Override
+    public void quadLit(int axis, int plane, int u0, int v0, int u1, int v1, int rgb, int kind, int light, int ao) {
+        faceLight = light; faceAo = ao;
+        quad(axis, plane, u0, v0, u1, v1, rgb, kind);
+    }
+
     static void recycle(BufferBuilder builder) { FREE.offer(builder); }
 
     private void finish(int lane) {
@@ -58,7 +102,7 @@ final class DhGroundObjectMeshBuild implements DhGroundObjectFaceSink {
 
     @Override
     public void quad(int axis, int plane, int u0, int v0, int u1, int v1, int rgb, int kind) {
-        if (total + 6 > MAX_VERTICES) throw new IllegalArgumentException("Object vertex budget");
+        if (total + 6 > vertexLimit) throw new IllegalArgumentException("Object vertex budget");
         int lane = kind == DhGroundObjectChunk.WATER ? 1 : 0;
         if (counts[lane] + 6 > PART_VERTICES) finish(lane);
         BufferBuilder bb = current[lane];
@@ -97,8 +141,8 @@ final class DhGroundObjectMeshBuild implements DhGroundObjectFaceSink {
     private void vertex(BufferBuilder bb, int corner, int rgb, int kind, float nx, float ny, float nz) {
         int i = corner * 3;
         bb.vertex(vertices[i], vertices[i + 1], vertices[i + 2])
-                .uv(kind == DhGroundObjectChunk.LAVA ? 1f : 0f, 0f)
+                .uv(kind == DhGroundObjectChunk.LAVA ? 1f : 0f, faceAo / 15f)
                 .color((rgb >>> 16) & 255, (rgb >>> 8) & 255, rgb & 255, kind == DhGroundObjectChunk.WATER ? 64 : 255)
-                .normal(nx, ny, nz).uv2(0, -1).endVertex();
+                .normal(nx, ny, nz).uv2(faceLight, -1).endVertex();
     }
 }

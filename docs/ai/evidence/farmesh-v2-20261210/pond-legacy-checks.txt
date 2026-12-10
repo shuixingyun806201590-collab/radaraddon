@@ -1,0 +1,3 @@
+[13:05:38] [main/WARN]: City landscape chunk 7 omitted unsafe scenery: test protected pond. Roads/buildings continue; /campaign cities pond <city> can repair a selected eligible pond.
+[13:05:38] [main/INFO]: [STDOUT]: PASS checks=12112 actualProduction=CityPondSafety,CampaignCityPonds,CampaignCityWork actualMC=BlockState,FluidState,BlockIDs commandAdapterCompile=true liveServerLevel=false
+[13:05:38] [main/INFO]: [STDOUT]: BOUNDARIES campaign services/data in compile fixtures; no Forge startup, actual chunk writes, undo disk IO or client fluid-tick observation claimed.

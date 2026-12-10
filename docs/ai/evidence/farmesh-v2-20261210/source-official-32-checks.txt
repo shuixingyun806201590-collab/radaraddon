@@ -1,0 +1,3 @@
+[0.001s][warning][perf,memops] Cannot use file /tmp/hsperfdata_agent/30 because it is locked by another process (errno = 11)
+[13:31:42] [main/INFO]: [STDOUT]: EDIT_STATE_PASS assertions=27 cases=repeat-before-first/repeat-during-confirmation/stale-result/late-release/finite-timeout/stack-throttle/fatal-cleanup fixture=controlled-job-completion
+[13:31:42] [main/INFO]: [STDOUT]: FARMESH_V2_SOURCES_PASS assertions=192 cases=global-cap/lease/promotion/backpressure/cancel/watchdog/DH-real-api/complete-columns/world-identity/negative-Y/material/light/biome

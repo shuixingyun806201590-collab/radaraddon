@@ -1,0 +1,14 @@
+package com.yourname.radaraddon.dhground;
+
+import java.util.concurrent.CompletableFuture;
+
+/** The scheduler owns no Minecraft threads. Every method is called by the server tick owner. */
+public interface DhGroundObjectPrepareBackend<W> {
+    boolean wanted(W world, int x, int z);
+    boolean captured(W world, int x, int z);
+    double millisPerTick(W world);
+    CompletableFuture<Boolean> acquire(W world, int x, int z, long ticket, boolean actualWorld);
+    void ready(W world, int x, int z, long tick);
+    void release(W world, int x, int z, long ticket);
+    void failure(W world, int x, int z, Throwable failure);
+}

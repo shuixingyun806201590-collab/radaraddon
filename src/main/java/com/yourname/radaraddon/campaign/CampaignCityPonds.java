@@ -36,6 +36,7 @@ final class CampaignCityPonds {
     private boolean intentLoaded, intentFailed;
     private Set<Long> fillingChunks = Set.of();
     private Set<CityPondPos> fillingCells = Set.of();
+    private final CityPondDependencies<ServerLevel> dependencies = new CityPondDependencies<>(new CampaignCityPondAccess());
     static final int MAX_AUTOMATIC_BLOCKS = 64;
 
     /** Accepted snapshot fluids: lava is a convertible pond, other mod fluids are not water scenery. */
@@ -50,18 +51,26 @@ final class CampaignCityPonds {
 
     /**
      * Before any block in this chunk, including a tree's trunk/leaves: check the real ponds beside the planned landscape.
-     * A missing neighbour chunk defers this chunk; it never loads one. No alteration to the saved city plan/version is needed.
+     * Nearby work remains loaded-only. The remote builder may prepare only a bounded set of actually missing dependencies.
+     * No alteration to the saved city plan/version is needed.
      */
     CampaignCityPondStep beforeChunk(ServerLevel level, CampaignRoadJournal journal, RoadGroundProbe ground, CampaignCityWork work,
                      long chunk, int budget, IntFunction<BlockState> stateOf) {
         CityPlan plan = work.plan;
-        CampaignCityPondLevel world = new CampaignCityPondLevel(level, journal, ground, plan.cx, plan.cz, plan.radius + CityFarms.OUT);
         if (!loadIntent(level, journal)) return omitScenery(chunk, "pond intent unavailable; no automatic fluid edits", 0);
-        if (filling != null && fillingChunks.contains(chunk)) {
+        if (work.remoteWriting) dependencies.begin(level, chunk, level.getGameTime(), filling != null);
+        else dependencies.release();
+        CampaignCityPondLevel world = new CampaignCityPondLevel(level, journal, ground, plan.cx, plan.cz, plan.radius + CityFarms.OUT,
+                work.remoteWriting ? dependencies::missing : null);
+        // A restored fill can belong to a later construction chunk. Resume its complete intent first, otherwise the first
+        // unfinished chunk can wait forever for "another pending pond" which the single-chunk builder never visits.
+        if (filling != null) {
             if (retryAt.getOrDefault(filling.chunk, Long.MIN_VALUE) > level.getGameTime()) return new CampaignCityPondStep(false, 0);
             return advanceFill(level, world, budget);
         }
-        if (ready.contains(chunk)) return new CampaignCityPondStep(true, 0);
+        if (ready.contains(chunk)) { dependencies.release(); return new CampaignCityPondStep(true, 0); }
+        String refused = dependencies.refusal();
+        if (refused != null) return omitScenery(chunk, refused, 0);
         if (retryAt.getOrDefault(chunk, Long.MIN_VALUE) > level.getGameTime()) return new CampaignCityPondStep(false, 0);
         int[] list = work.byChunk.get(chunk);
         if (list == null) return new CampaignCityPondStep(true, 0);
@@ -90,7 +99,7 @@ final class CampaignCityPonds {
             int x = CityPlan.cellX(cell), z = CityPlan.cellZ(cell), top = heights.water(x, z);
             for (int y = top; y > heights.ground(x, z) && y >= top - CityPondSafety.MAX_DEPTH; y--) {
                 CityPondPos seed = new CityPondPos(x, y, z);
-                if (!world.loaded(seed)) { retryAt.put(chunk, level.getGameTime() + 20); return new CampaignCityPondStep(false, writes); }
+                if (!world.loaded(seed)) return awaitDependency(level, chunk, writes);
                 int fluid = world.fluid(seed);
                 if (fluid == CityPondSafety.OTHER) return omitScenery(chunk, "unknown fluid", writes);
                 if (fluid == CityPondSafety.NONE) break;
@@ -108,6 +117,7 @@ final class CampaignCityPonds {
                             intent = selected;
                             restoreFill(selected.pending());
                             unsafe.addAll(selected.omittedChunks());
+                            if (work.remoteWriting) dependencies.begin(level, chunk, level.getGameTime(), true);
                         } catch (IOException | IllegalArgumentException failure) {
                             RadarAddonMod.LOGGER.error("City pond intent could not be saved; terrain untouched: {}", failure.toString());
                             return omitScenery(chunk, "could not persist complete pond fill", writes);
@@ -120,14 +130,28 @@ final class CampaignCityPonds {
                 CityPondApplied result = CityPondSafety.apply(world, pond);
                 writes += result.writes();
                 if (result.status() != CityPondStatus.READY) {
-                    if (result.status() == CityPondStatus.UNLOADED) { retryAt.put(chunk, level.getGameTime() + 20); return new CampaignCityPondStep(false, writes); }
+                    if (result.status() == CityPondStatus.UNLOADED) return awaitDependency(level, chunk, writes);
                     return omitScenery(chunk, result.status().name(), writes);
                 }
+                // A later independent pond in the same construction chunk may have different neighbours. Do not retain
+                // already-completed components and accidentally count their old holds against the next pond's bound.
+                dependencies.release();
+                if (work.remoteWriting) dependencies.begin(level, chunk, level.getGameTime(), false);
             }
         }
         ready.add(chunk);
+        dependencies.release();
         return new CampaignCityPondStep(true, writes);
     }
+
+    private CampaignCityPondStep awaitDependency(ServerLevel level, long chunk, int writes) {
+        String refused = dependencies.refusal();
+        if (refused != null) return omitScenery(chunk, refused, writes);
+        retryAt.put(chunk, level.getGameTime() + 20);
+        return new CampaignCityPondStep(false, writes);
+    }
+
+    void releaseDependencies() { dependencies.release(); }
 
     private boolean loadIntent(ServerLevel level, CampaignRoadJournal journal) {
         if (intentLoaded) return !intentFailed;
@@ -183,6 +207,7 @@ final class CampaignCityPonds {
             }
             filling = null;
             fillingChunks = Set.of(); fillingCells = Set.of();
+            dependencies.release();
             ready.addAll(intent.omittedChunks());
             unsafe.addAll(intent.omittedChunks());
             if (result.status() != CityPondStatus.READY) omitScenery(chunk, "pond fill " + result.status(), result.writes());
@@ -196,6 +221,7 @@ final class CampaignCityPonds {
 
     /** Permanent refusal omits the affected chunk's scenery while ordinary city construction continues. */
     CampaignCityPondStep omitScenery(long chunk, String why, int writes) {
+        dependencies.release();
         if (unsafe.add(chunk)) RadarAddonMod.LOGGER.warn("City landscape chunk {} omitted unsafe scenery: {}. Roads/buildings continue; /campaign cities pond <city> can repair a selected eligible pond.", chunk, why);
         ready.add(chunk);
         return new CampaignCityPondStep(true, writes);

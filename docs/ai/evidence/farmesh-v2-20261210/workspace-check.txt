@@ -1,0 +1,6 @@
+Command: python3 tools/ai/workspace.py check
+Result: FAIL (exit 1), not recorded as PASS.
+Baseline AGENTS_HANDOFF.md: 13867 bytes; current: 13934 bytes; configured cap10240.
+Unrelated owner entries retained. Sparse snapshot omits many referenced files and tools/ai/check_ai_sense_guard.py; no broken-link repair applied to unrelated work.
+New lesson: 3073 bytes /5120 cap. All new task/evidence entry points checked in the candidate file manifest.
+DH reflection legacy tool had no configured DH_JAR; V2 sources compile and official DH3.2/3.4 behavior checks are recorded separately.

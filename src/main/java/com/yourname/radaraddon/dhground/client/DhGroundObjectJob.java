@@ -6,6 +6,7 @@ import com.yourname.radaraddon.dhground.DhGroundObjectChunk;
 final class DhGroundObjectJob {
     final long generation, group, version;
     final DhGroundObjectChunk[] chunks;
+    java.util.Map<String, DhGroundObjectFaceMaterial> materials = java.util.Map.of();
     DhGroundObjectBuilt built;
     RuntimeException failure;
 

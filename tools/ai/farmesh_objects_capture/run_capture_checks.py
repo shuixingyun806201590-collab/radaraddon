@@ -37,7 +37,7 @@ public final class VS2ReflectionHelper {
         "SafeClientDispatch": """package com.yourname.radaraddon.network;
 public final class SafeClientDispatch { public static void run(String c,String m,Class<?> p,Object a) { throw new AssertionError("No client launch in compile boundary"); } }""",
         "DhGroundNetwork": """package com.yourname.radaraddon.dhground;
-public final class DhGroundNetwork { public static final int FORMAT=12; public static final String CLIENT_HOOKS="fixture";
+public final class DhGroundNetwork { public static final int FORMAT=13; public static final String CLIENT_HOOKS="fixture";
  public static boolean sameFormat(int version,String what) { return version==FORMAT; } }""",
         "NetworkEvent": """package net.minecraftforge.network;
 public final class NetworkEvent { public static class Context {
@@ -51,7 +51,7 @@ public final class NetworkEvent { public static class Context {
         path.write_text(content)
         sources.append(str(path))
     package = ROOT / "src/main/java/com/yourname/radaraddon/dhground"
-    names = ("Chunk", "Snapshot", "Material", "Capture", "Codec", "Packet", "Delivery", "Disk", "DiskRead", "DiskLoad", "DiskFile", "Entry", "Job", "Store")
+    names = ("Chunk", "Snapshot", "LightSnapshot", "ColumnData", "Material", "Capture", "Codec", "Packet", "Delivery", "Disk", "DiskRead", "DiskLoad", "DiskFile", "Entry", "Job", "Store")
     sources += [str(package / ("DhGroundObject" + name + ".java")) for name in names]
     sources += [str(HERE / "ObservedCaptureChecks.java")]
     cp = (runtime / "classpath.txt").read_text().strip()

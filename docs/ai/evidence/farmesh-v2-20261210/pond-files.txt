@@ -1,0 +1,8 @@
+src/main/java/com/yourname/radaraddon/campaign/CampaignCityPondAccess.java
+src/main/java/com/yourname/radaraddon/campaign/CampaignCityPondLevel.java
+src/main/java/com/yourname/radaraddon/campaign/CampaignCityPonds.java
+src/main/java/com/yourname/radaraddon/campaign/CampaignCityWork.java
+src/main/java/com/yourname/radaraddon/campaign/city/CityPondDependencies.java
+src/main/java/com/yourname/radaraddon/campaign/city/CityPondDependencyAccess.java
+tools/ai/farmesh_v2_pond/CityPondRemoteChecks.java
+tools/ai/farmesh_v2_pond/run_remote.py

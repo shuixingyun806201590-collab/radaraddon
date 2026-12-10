@@ -1,0 +1,20 @@
+[13:09:21] [main/INFO]: [STDOUT]: PASS complete lit terrain fits bounded span budget
+[13:09:21] [main/INFO]: [STDOUT]: PASS house and deep cavern air survive light splitting
+[13:09:21] [main/INFO]: [STDOUT]: PASS roof material retained with underground ore pressure
+[13:09:21] [main/INFO]: [STDOUT]: PASS lit terrain roof sees exterior sky
+[13:09:21] [main/INFO]: [STDOUT]: PASS house interior and exterior retain exposure contrast
+[13:09:21] [main/INFO]: [STDOUT]: PASS wall splits where neighboring lamp light changes vertically
+[13:09:21] [main/INFO]: [STDOUT]: PASS full lit terrain survives codec round trip
+LIT_TERRAIN oreDensity=0.012 height=384 spans=2482 palette=13 body=40335 coldMs=27.391 medianMs=2.602 p95Ms=13.869
+[13:09:21] [main/INFO]: [STDOUT]: PASS complete lit terrain fits bounded span budget
+[13:09:21] [main/INFO]: [STDOUT]: PASS house and deep cavern air survive light splitting
+[13:09:21] [main/INFO]: [STDOUT]: PASS roof material retained with underground ore pressure
+[13:09:21] [main/INFO]: [STDOUT]: PASS lit terrain roof sees exterior sky
+[13:09:21] [main/INFO]: [STDOUT]: PASS house interior and exterior retain exposure contrast
+[13:09:21] [main/INFO]: [STDOUT]: PASS wall splits where neighboring lamp light changes vertically
+[13:09:21] [main/INFO]: [STDOUT]: PASS full lit terrain survives codec round trip
+LIT_TERRAIN oreDensity=0.055 height=384 spans=4981 palette=13 body=80319 coldMs=2.439 medianMs=2.356 p95Ms=2.723
+LIGHT_STORAGE_COPY columns=5 sections=26 bothLayers=true mixed=three_sections_per_layer medianMs=0.022 p95Ms=0.037 maxMs=0.252 allocatedBytes=69329
+LIGHT_STORAGE_COPY columns=5 sections=26 bothLayers=true mixed=all medianMs=0.034 p95Ms=0.087 maxMs=7.225 allocatedBytes=544048
+LIGHT_STORAGE_COPY columns=5 sections=258 bothLayers=true mixed=all medianMs=0.400 p95Ms=13.827 maxMs=17.868 allocatedBytes=5397488
+[13:09:21] [main/INFO]: [STDOUT]: LIT_TERRAIN_CHECKS_PASS assertions=14

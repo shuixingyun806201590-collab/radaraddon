@@ -56,24 +56,24 @@ public final class ObservedCaptureChecks {
     private static void codec() {
         DhGroundObjectChunk chunk = one(-7, 0xab12ef, 99);
         byte[] body = DhGroundObjectCodec.encode(chunk);
-        check(body.length == DhGroundObjectCodec.HEADER_BYTES + 8, "fixed exact body size");
+        check(body.length == DhGroundObjectCodec.HEADER_BYTES + 3 + DhGroundObjectCodec.SPAN_BYTES, "fixed exact V2 body size including fallback palette");
         DhGroundObjectChunk decoded = DhGroundObjectCodec.decode(body);
         check(chunk.sameContent(decoded) && decoded.revision == 99, "codec material/coordinates/revision round trip");
         check(DhGroundObjectChunk.x(chunk.key()) == -7 && DhGroundObjectChunk.z(chunk.key()) == -5, "negative chunk key round trip");
-        byte[] invalid = body.clone(); invalid[22] = 65;
+        byte[] invalid = body.clone(); invalid[29] = 65;
         reject(() -> DhGroundObjectCodec.decode(invalid), "per-column bound before spans allocated");
-        byte[] count = body.clone(); count[20] = (byte) 0xff; count[21] = (byte) 0xff;
+        byte[] count = body.clone(); count[25] = (byte) 0xff; count[26] = (byte) 0xff;
         reject(() -> DhGroundObjectCodec.decode(count), "global span bound before allocation");
         byte[] trailing = Arrays.copyOf(body, body.length + 1);
         reject(() -> DhGroundObjectCodec.decode(trailing), "trailing bytes rejected");
-        byte[] kind = body.clone(); kind[kind.length - 1] = 0;
+        byte[] kind = body.clone(); kind[kind.length - DhGroundObjectCodec.SPAN_BYTES + 7] = 0;
         reject(() -> DhGroundObjectCodec.decode(kind), "unknown material rejected");
         reject(() -> DhGroundObjectCodec.decode(new byte[DhGroundObjectCodec.MAX_BYTES + 1]), "oversize payload rejected");
         int[] offsets = new int[257]; for (int c = 0; c < 257; c++) offsets[c] = c * 16;
         short[] bottom = new short[4096], top = new short[4096]; int[] colors = new int[4096]; byte[] kinds = new byte[4096];
         for (int i = 0; i < 4096; i++) { bottom[i] = (short)((i & 15) * 2); top[i] = (short)(bottom[i] + 1); colors[i] = i; kinds[i] = 1; }
         DhGroundObjectChunk max = new DhGroundObjectChunk(0, 0, -64, 320, 1, offsets, bottom, top, colors, kinds);
-        check(DhGroundObjectCodec.encode(max).length == 33046, "maximum body is 33046 bytes");
+        check(DhGroundObjectCodec.encode(max).length == 65824, "4096-span fallback-palette V2 body is exactly 65824 bytes");
         check(max.sameContent(DhGroundObjectCodec.decode(DhGroundObjectCodec.encode(max))), "maximum complete chunk round trip");
         offsets[1] = 0; colors[0] = 0xffffff;
         check(max.end(0) == 16 && max.color(0) == 0, "DTO owns immutable copies");

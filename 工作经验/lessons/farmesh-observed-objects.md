@@ -2,6 +2,7 @@
 
 - 状态：真实块材质/几何与离屏 shader 已验；整包/实机状态见[任务](../../docs/ai/tasks/2026-12-10-farmesh-observed-objects.md)。
 - 关键词：屋顶 树干 树冠 桥下 空洞 MapColor 绿色坡面 observed objects token 缓存淘汰返航。
+- 后续 V2 的材质/光照、未探索来源及分级驻留见[新增经验](farmesh-world-data-lighting.md)；捕获函数仍不强载，用户授权的后台生成走独立受限队列。
 
 ## 根因
 

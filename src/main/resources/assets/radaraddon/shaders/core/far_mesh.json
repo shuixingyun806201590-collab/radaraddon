@@ -29,6 +29,12 @@
     },
     {
       "name": "FarDhCoverage"
+    },
+    {
+      "name": "FarObjectShadow"
+    },
+    {
+      "name": "FarObjectLightmap"
     }
   ],
   "uniforms": [
@@ -579,6 +585,30 @@
     },
     {
       "name": "FarDhOwnershipRadius",
+      "type": "float",
+      "count": 1,
+      "values": [
+        0
+      ]
+    },
+    {
+      "name": "FarObjectLod",
+      "type": "float",
+      "count": 1,
+      "values": [
+        0
+      ]
+    },
+    {
+      "name": "FarObjectLighting",
+      "type": "float",
+      "count": 1,
+      "values": [
+        0
+      ]
+    },
+    {
+      "name": "FarObjectShadowReady",
       "type": "float",
       "count": 1,
       "values": [

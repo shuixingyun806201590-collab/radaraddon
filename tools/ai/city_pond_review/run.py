@@ -11,6 +11,13 @@ ROOT = Path(__file__).resolve().parents[3]
 HERE = Path(__file__).resolve().parent
 
 FIXTURES = {
+ "com/yourname/radaraddon/dhground/DhGroundObjectServer.java": """package com.yourname.radaraddon.dhground;
+import java.util.UUID; import net.minecraft.server.level.ServerLevel;
+public final class DhGroundObjectServer {
+ public static boolean prepareChunk(ServerLevel l,int x,int z,UUID owner){throw new AssertionError("no live source in pond component test");}
+ public static void releasePrepared(ServerLevel l,int x,int z,UUID owner){throw new AssertionError("no live source in pond component test");}
+ public static void changed(ServerLevel l,int x,int z){throw new AssertionError("no live source in pond component test");}
+}""",
  "com/yourname/radaraddon/RadarAddonMod.java": """package com.yourname.radaraddon;
 public final class RadarAddonMod { public static final org.slf4j.Logger LOGGER=org.slf4j.LoggerFactory.getLogger("pond-test"); }""",
  "com/yourname/radaraddon/campaign/city/CityFarms.java": """package com.yourname.radaraddon.campaign.city;
@@ -46,6 +53,7 @@ class CampaignCityBuild {
  static boolean undoing(int city){return false;}
  static CampaignRoadJournal journal(ServerLevel level,int city){throw new UnsupportedOperationException("no live command test");}
 }
+class CampaignCityFarWork {}
 class CampaignRoadJournal {
  int zone=100;
  final it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap prior=new it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap();
@@ -61,7 +69,7 @@ class CampaignNatural { static boolean plant(BlockState s){return false;} static
 class CampaignRailBlocks {
  static boolean curve(ServerLevel l,double[] c){return false;} static void bind(ServerLevel l,BlockPos p,BlockState s,CityPlan plan){}
 }
-class CampaignCityFellLevel { CampaignCityFellLevel(ServerLevel l){} }
+class CampaignCityFellLevel { CampaignCityFellLevel(ServerLevel l){} CampaignCityFellLevel(ServerLevel l,boolean remote){} }
 class CampaignCityFelling {
  CampaignCityFelling(CampaignCityWork w,long c){} static boolean log(BlockState s){return false;} static boolean part(BlockState s){return false;}
  int step(CampaignCityFellLevel l,CampaignCityWork w,CampaignRoadJournal j,long c,int b,java.util.Set<Long> f){return 0;}

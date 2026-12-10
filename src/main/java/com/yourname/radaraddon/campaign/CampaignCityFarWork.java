@@ -1,0 +1,204 @@
+package com.yourname.radaraddon.campaign;
+
+import com.yourname.radaraddon.campaign.city.CityPlan;
+import com.yourname.radaraddon.campaign.road.RoadGroundProbe;
+import com.yourname.radaraddon.dhground.DhGroundConfig;
+import com.yourname.radaraddon.dhground.DhGroundObjectServer;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.LinkedHashSet;
+import java.util.Set;
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.Block;
+
+/** Real remote city work. It borrows one chunk from FarMesh's global non-ticking preparation queue, never an entire band. */
+final class CampaignCityFarWork {
+    static final long SLICE_NANOS = 500_000L;
+    final CityFarWindow window;
+    final UUID owner;
+    int chunkIndex, columnAt, verifyIndex, verifyAt;
+    private long held = Long.MIN_VALUE;
+    private long secondHeld = Long.MIN_VALUE, pairSince, curveRetryAt;
+    private ServerLevel heldLevel;
+    private List<Long> verifyChunks = List.of();
+    private List<Long> shapeChunks;
+    private final Set<Long> shapeHeld = new LinkedHashSet<>();
+    private int shapeIndex, shapeAt = 1, shapeScanAt = 1;
+    private boolean shapeNeighboursKnown;
+    private boolean remoteLease;
+
+    CampaignCityFarWork(int x0, int z0, int size, UUID owner) {
+        this.window = new CityFarWindow(x0, z0, size);
+        this.owner = owner;
+    }
+
+    static boolean allowed(ServerLevel level, int x, int z, int size) {
+        // observes performs the live-Level/world/player checks before touching server state.
+        return DhGroundConfig.meshObjectsCities() && DhGroundConfig.meshObjectsGenerate()
+                && CityFarWindow.valid((long) x - size / 2, (long) z - size / 2, size)
+                && DhGroundObjectServer.observes(level, x, z, size * 0.7071067811865476 + 16.0);
+    }
+
+    static boolean hasBudget(ServerLevel level) {
+        return level.getServer().getAverageTickTime() <= DhGroundConfig.meshObjectsGenerationMaxMspt();
+    }
+
+    boolean claim(ServerLevel level, long key) {
+        if (heldLevel != level || held != key || secondHeld != Long.MIN_VALUE || !shapeHeld.isEmpty()) { release(level); heldLevel = level; held = key; }
+        remoteLease = true;
+        return DhGroundObjectServer.prepareChunk(level, ChunkPos.getX(key), ChunkPos.getZ(key), owner);
+    }
+
+    void pause(ServerLevel level) { if (remoteLease) release(level); }
+
+    void release(ServerLevel level) {
+        // Always retire through the level that acquired the ticket, even if a caller has already changed worlds.
+        ServerLevel acquired = heldLevel;
+        if (acquired != null && held != Long.MIN_VALUE) DhGroundObjectServer.releasePrepared(acquired, ChunkPos.getX(held), ChunkPos.getZ(held), owner);
+        if (acquired != null && secondHeld != Long.MIN_VALUE && secondHeld != held)
+            DhGroundObjectServer.releasePrepared(acquired, ChunkPos.getX(secondHeld), ChunkPos.getZ(secondHeld), owner);
+        if (acquired != null) for (long key : shapeHeld) if (key != held && key != secondHeld)
+            DhGroundObjectServer.releasePrepared(acquired, ChunkPos.getX(key), ChunkPos.getZ(key), owner);
+        shapeHeld.clear(); shapeNeighboursKnown = false; shapeScanAt = 1;
+        held = Long.MIN_VALUE;
+        secondHeld = Long.MIN_VALUE;
+        heldLevel = null;
+        remoteLease = false;
+    }
+
+    /** Reads the same real columns as the near-city path. Returns true only after the entire rectangle is captured. */
+    boolean snapshot(ServerLevel level, CampaignCityWork work) {
+        if (chunkIndex >= window.chunks()) return true;
+        if (!claim(level, window.key(chunkIndex))) return false;
+        CampaignRoadGround ground = new CampaignRoadGround(level);
+        BlockPos.MutableBlockPos pos = work.pos;
+        long started = System.nanoTime();
+        int count = 0;
+        while (columnAt < window.cells(chunkIndex) && count < 256 && (count == 0 || System.nanoTime() - started < SLICE_NANOS)) {
+            int x = window.blockX(chunkIndex, columnAt), z = window.blockZ(chunkIndex, columnAt);
+            int floor = ground.floor(x, z), water = Integer.MIN_VALUE;
+            var fluid = level.getFluidState(pos.set(x, floor, z));
+            if (CampaignCityPonds.landscapeFluid(fluid)) {
+                int y = floor;
+                while (y < level.getMaxBuildHeight() - 1 && CampaignCityPonds.landscapeFluid(level.getFluidState(pos.set(x, y + 1, z)))) y++;
+                water = y;
+            } else if (!fluid.isEmpty()) work.heights.blocked.add(CityPlan.cell(x, z));
+            work.heights.set(x, z, floor - 1, water);
+            columnAt++; work.snapX++; count++;
+        }
+        if (columnAt == window.cells(chunkIndex)) { release(level); columnAt = 0; chunkIndex++; }
+        return chunkIndex == window.chunks();
+    }
+
+    void startVerify(CampaignCityWork work) {
+        verifyChunks = new ArrayList<>(work.byChunk.keySet());
+        verifyChunks.sort(Comparator.comparingInt((Long key) -> ChunkPos.getX(key)).thenComparingInt(ChunkPos::getZ));
+        verifyIndex = 0; verifyAt = 1;
+    }
+
+    /** The original protected-column check, now with one real chunk held throughout the slice. */
+    boolean verify(ServerLevel level, CampaignCityWork work) {
+        if (verifyIndex >= verifyChunks.size()) return true;
+        long key = verifyChunks.get(verifyIndex);
+        if (!claim(level, key)) return false;
+        int[] indices = work.byChunk.get(key);
+        CampaignRoadGround ground = new CampaignRoadGround(level);
+        long started = System.nanoTime();
+        int count = 0;
+        while (verifyAt < indices.length && count < 256 && (count == 0 || System.nanoTime() - started < SLICE_NANOS)) {
+            int i = indices[verifyAt++]; count++; work.verifyAt++;
+            if (ground.classify(work.ox[i], work.oy[i], work.oz[i]) != RoadGroundProbe.KEEP) continue;
+            work.pos.set(work.ox[i], work.oy[i], work.oz[i]);
+            if (!CampaignRoads.placedByRoads(level, work.pos, level.getBlockState(work.pos)))
+                work.blockedSome |= work.heights.blocked.add(CityPlan.cell(work.ox[i], work.oz[i]));
+        }
+        if (verifyAt == indices.length) { release(level); verifyIndex++; verifyAt = 1; }
+        return verifyIndex == verifyChunks.size();
+    }
+
+    boolean holdsCurvePair() { return remoteLease && (secondHeld != Long.MIN_VALUE || !shapeHeld.isEmpty()); }
+
+    /** Final connections use only this chunk and the cardinal neighbours actually touched by its panes/walls/stairs. */
+    boolean shapes(ServerLevel level, CampaignCityWork work, boolean groupAvailable, boolean remote) {
+        if (shapeChunks == null) {
+            shapeChunks = new ArrayList<>(work.byChunk.keySet());
+            shapeChunks.sort(Comparator.comparingInt((Long key) -> ChunkPos.getX(key)).thenComparingInt(ChunkPos::getZ));
+        }
+        if (shapeIndex >= shapeChunks.size()) return true;
+        if (!groupAvailable || level.getGameTime() < curveRetryAt) return false;
+        long key = shapeChunks.get(shapeIndex);
+        if (heldLevel != level || held != key || secondHeld != Long.MIN_VALUE) {
+            release(level); heldLevel = level; held = key; pairSince = level.getGameTime();
+        }
+        shapeHeld.add(key);
+        remoteLease = remote;
+        if (remote ? !DhGroundObjectServer.prepareChunk(level, ChunkPos.getX(key), ChunkPos.getZ(key), owner)
+                : level.getChunkSource().getChunkNow(ChunkPos.getX(key), ChunkPos.getZ(key)) == null) return false;
+        int[] indices = work.byChunk.get(key);
+        if (!shapeNeighboursKnown) {
+            int count = 0;
+            long started = System.nanoTime();
+            while (shapeScanAt < indices.length && count < 256 && (count == 0 || System.nanoTime() - started < SLICE_NANOS)) {
+                int i = indices[shapeScanAt++], x = work.ox[i], z = work.oz[i]; count++;
+                if (!CampaignCityWork.connects(level.getBlockState(work.pos.set(x, work.oy[i], z)))) continue;
+                shapeHeld.add(ChunkPos.asLong((x - 1) >> 4, z >> 4));
+                shapeHeld.add(ChunkPos.asLong((x + 1) >> 4, z >> 4));
+                shapeHeld.add(ChunkPos.asLong(x >> 4, (z - 1) >> 4));
+                shapeHeld.add(ChunkPos.asLong(x >> 4, (z + 1) >> 4));
+            }
+            if (shapeScanAt < indices.length) return false;
+            shapeNeighboursKnown = true; pairSince = level.getGameTime();
+        }
+        boolean ready = true;
+        for (long neighbour : shapeHeld)
+            ready &= remote ? DhGroundObjectServer.prepareChunk(level, ChunkPos.getX(neighbour), ChunkPos.getZ(neighbour), owner)
+                    : level.getChunkSource().getChunkNow(ChunkPos.getX(neighbour), ChunkPos.getZ(neighbour)) != null;
+        if (!ready) {
+            if (level.getGameTime() - pairSince >= 100) { release(level); curveRetryAt = level.getGameTime() + 100; }
+            return false;
+        }
+        int count = 0; boolean changed = false;
+        long started = System.nanoTime();
+        while (shapeAt < indices.length && count < 256 && (count == 0 || System.nanoTime() - started < SLICE_NANOS)) {
+            int i = indices[shapeAt++]; count++;
+            work.pos.set(work.ox[i], work.oy[i], work.oz[i]);
+            var before = level.getBlockState(work.pos);
+            if (!CampaignCityWork.connects(before)) continue;
+            var after = Block.updateFromNeighbourShapes(before, level, work.pos);
+            if (before != after) changed |= level.setBlock(work.pos, after, CampaignCityWork.FLAGS);
+        }
+        if (changed) DhGroundObjectServer.changed(level, ChunkPos.getX(key), ChunkPos.getZ(key));
+        if (shapeAt >= indices.length) { release(level); shapeIndex++; shapeAt = 1; }
+        return shapeIndex == shapeChunks.size();
+    }
+
+    /** Only one city may reserve a curve pair at once, avoiding two one-ticket holders waiting on each other. */
+    int curves(ServerLevel level, CampaignCityWork work, java.util.Set<Long> finished, boolean pairAvailable) {
+        int left = work.plan.railCurves.size() - work.curvesDone.size();
+        if (left == 0 || !pairAvailable || level.getGameTime() < curveRetryAt) return left;
+        for (int i = 0; i < work.plan.railCurves.size(); i++) {
+            if (work.curvesDone.contains(i)) continue;
+            double[] curve = work.plan.railCurves.get(i);
+            long a = ChunkPos.asLong((int) Math.floor(curve[0]) >> 4, (int) Math.floor(curve[2]) >> 4);
+            long b = ChunkPos.asLong((int) Math.floor(curve[3]) >> 4, (int) Math.floor(curve[5]) >> 4);
+            if (!(finished.contains(a) || !work.byChunk.containsKey(a)) || !(finished.contains(b) || !work.byChunk.containsKey(b))) continue;
+            if (heldLevel != level || held != a || secondHeld != b) { release(level); heldLevel = level; held = a; secondHeld = b; pairSince = level.getGameTime(); }
+            remoteLease = true;
+            boolean readyA = DhGroundObjectServer.prepareChunk(level, ChunkPos.getX(a), ChunkPos.getZ(a), owner);
+            boolean readyB = DhGroundObjectServer.prepareChunk(level, ChunkPos.getX(b), ChunkPos.getZ(b), owner);
+            if (readyA && readyB && CampaignRailBlocks.curve(level, curve)) {
+                work.curvesDone.add(i);
+                DhGroundObjectServer.changed(level, ChunkPos.getX(a), ChunkPos.getZ(a));
+                DhGroundObjectServer.changed(level, ChunkPos.getX(b), ChunkPos.getZ(b));
+                release(level); return left - 1;
+            }
+            if (level.getGameTime() - pairSince >= 100) { release(level); curveRetryAt = level.getGameTime() + 100; }
+            break;
+        }
+        return left;
+    }
+}

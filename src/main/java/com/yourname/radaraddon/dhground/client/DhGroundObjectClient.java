@@ -34,9 +34,10 @@ import org.joml.Matrix4f;
  */
 public final class DhGroundObjectClient {
     static final int MAX_CHUNKS = 4096, MAX_GROUPS = 192;
-    static final long MAX_CPU_BYTES = 64L << 20, MAX_GPU_BYTES = 64L << 20;
+    static final long MAX_CPU_BYTES = 64L << 20, MAX_GPU_BYTES = 32L << 20;
     private static final Object GATE = new Object();
     private static final LinkedHashMap<Long, DhGroundObjectChunk> CACHE = new LinkedHashMap<>();
+    private static final Set<Long> AUTHORITATIVE = new HashSet<>(), FINE_REJECTED = new HashSet<>();
     private static final Map<Long, Long> VERSIONS = new HashMap<>();
     private static final Set<Long> DIRTY = new HashSet<>();
     private static final Set<Long> WAITING_ROOM = new HashSet<>();
@@ -63,7 +64,7 @@ public final class DhGroundObjectClient {
     private static ThreadPoolExecutor worker;
     private static boolean busy, uploadBlocked, demandEnabled, advertisedEnabled;
     private static int heartbeat, coverageCount, lastDraws, subscriptionRadius, demandSpacing = 10;
-    private static int missingScanLeft;
+    private static int missingScanLeft, uploadLane;
     private static boolean coverageReplay;
     private static volatile DhGroundObjectJob completed;
     private static DhGroundObjectBuilt ready;
@@ -84,10 +85,40 @@ public final class DhGroundObjectClient {
             clearData();
             sessionEpoch = epoch;
         }
+        store(chunk, true);
+    }
+
+    /** Main-thread handoff from a read-only DH worker. Independent source revisions never supersede server truth. */
+    public static boolean acceptImported(ClientLevel expectedWorld, Object expectedConnection, DhGroundObjectChunk chunk) {
+        Minecraft mc = Minecraft.getInstance();
+        if (!mc.isSameThread() || !enabled(mc) || expectedWorld != world || mc.level != world
+                || expectedConnection != connection || currentConnection(mc) != connection) { stale++; return false; }
+        return store(chunk, false);
+    }
+
+    /** Observed retained data or actual external draw proof; this never treats a DH repository hit as drawn geometry. */
+    public static boolean hasObserved(int chunkX, int chunkZ) {
+        long key = DhGroundObjectChunk.key(chunkX, chunkZ);
+        if (CACHE.containsKey(key) || externallyOwned(chunkX, chunkZ) || FINE_REJECTED.contains(key)) return true;
+        if (!DhGroundObjectCoarse.contains(chunkX, chunkZ)) return false;
+        if (DhGroundObjectCoarse.authoritative(chunkX, chunkZ)) return true; // the authoritative replay owns refinement
+        // A DH-only session must import full detail again when a formerly distant retained LOD approaches the camera.
+        return chunkDistance(chunkX, chunkZ, camera) > 512.0 * 512.0 && !DhGroundObjectCoarse.needsDetail(chunkX, chunkZ, camera);
+    }
+
+    private static boolean store(DhGroundObjectChunk chunk, boolean authoritative) {
         if (Math.abs((long) chunk.chunkX) > 1875000 || Math.abs((long) chunk.chunkZ) > 1875000
-                || !nearChunk(chunk.chunkX, chunk.chunkZ, camera, DhGroundConfig.meshObjectsRadius() + 128)) return;
+                || !nearChunk(chunk.chunkX, chunk.chunkZ, camera, DhGroundConfig.meshObjectsRadius() + 128)) return false;
+        if (DhGroundObjectCoarse.stale(chunk, authoritative)) { stale++; return false; }
         DhGroundObjectChunk old = CACHE.get(chunk.key());
-        if (old != null && old.revision >= chunk.revision) { stale++; return; }
+        boolean oldAuthority = AUTHORITATIVE.contains(chunk.key());
+        if (old != null && ((oldAuthority && !authoritative)
+                || (oldAuthority == authoritative && old.revision >= chunk.revision))) { stale++; return false; }
+        // Retain real coarse geometry BEFORE any near-detail eviction. The lower-detail ring has its own bounded memory.
+        boolean coarseAccepted = DhGroundObjectCoarse.accept(chunk, authoritative, camera);
+        if (externallyOwned(chunk.chunkX, chunk.chunkZ) && old == null) {
+            rememberHidden(chunk.chunkX, chunk.chunkZ); received++; return coarseAccepted;
+        }
         long bytes = bytes(chunk);
         long replacedBytes = old == null ? 0 : bytes(old);
         while ((old == null && CACHE.size() >= MAX_CHUNKS) || cpuBytes - replacedBytes + bytes > MAX_CPU_BYTES) {
@@ -98,18 +129,22 @@ public final class DhGroundObjectClient {
                 double distance = chunkScore(cached.chunkX, cached.chunkZ, camera);
                 if (distance >= farthest) { farthest = distance; victim = cached; }
             }
-            // A farther arrival cannot push the nearby city/forest out of the bounded cache.
-            if (victim == null) { rememberHidden(chunk.chunkX, chunk.chunkZ); return; }
-            CACHE.remove(victim.key()); cpuBytes -= bytes(victim); evicted++;
+            if (victim == null) {
+                rememberHidden(chunk.chunkX, chunk.chunkZ);
+                if (FINE_REJECTED.size() < MAX_CHUNKS) FINE_REJECTED.add(chunk.key());
+                return coarseAccepted;
+            }
+            CACHE.remove(victim.key()); AUTHORITATIVE.remove(victim.key()); cpuBytes -= bytes(victim); evicted++;
             rememberHidden(victim.chunkX, victim.chunkZ);
             changed(group(victim.chunkX, victim.chunkZ));
         }
         if (old != null) { CACHE.remove(chunk.key()); cpuBytes -= replacedBytes; }
         CACHE.put(chunk.key(), chunk);
-        HIDDEN_MISSING.remove(chunk.key());
+        if (authoritative) AUTHORITATIVE.add(chunk.key()); else AUTHORITATIVE.remove(chunk.key());
+        HIDDEN_MISSING.remove(chunk.key()); FINE_REJECTED.remove(chunk.key());
         cpuBytes += bytes;
         changed(group(chunk.chunkX, chunk.chunkZ));
-        received++;
+        received++; return true;
     }
 
     /** Client tick, also called while disabled so a lease is explicitly retired once. */
@@ -152,15 +187,19 @@ public final class DhGroundObjectClient {
             }
         }
         if (!on) {
-            if (!CACHE.isEmpty() || !LIVE.isEmpty() || ready != null || staging != null || busy) {
+            if (!CACHE.isEmpty() || !LIVE.isEmpty() || DhGroundObjectCoarse.hasData() || ready != null || staging != null || busy) {
                 clearData(); subscription++;
             }
             return;
         }
+        DhGroundObjectShadows.tick(position);
+        DhGroundObjectDhSource.tick(world, connection, position, requestedRadius);
+        DhGroundObjectCoarse.tick(position);
         prune();
         long currentGroup = group((int) Math.floor(position.x / 16), (int) Math.floor(position.z / 16));
         if (currentGroup != cameraGroup) {
-            cameraGroup = currentGroup;
+            cameraGroup = currentGroup; FINE_REJECTED.clear();
+
             // Revisit already received CPU snapshots after GPU eviction without requiring a newer server revision.
             for (long key : WAITING_ROOM) if (hasMembers(key)) DIRTY.add(key);
             WAITING_ROOM.clear();
@@ -179,7 +218,7 @@ public final class DhGroundObjectClient {
         return mc.getConnection() == null ? null : mc.getConnection().getConnection();
     }
 
-    private static long bytes(DhGroundObjectChunk chunk) { return 64L + (DhGroundObjectChunk.COLUMNS + 1) * 4L + chunk.size() * 9L; }
+    private static long bytes(DhGroundObjectChunk chunk) { return chunk.estimatedBytes(); }
     private static long group(int cx, int cz) { return DhGroundObjectChunk.key(Math.floorDiv(cx, 4), Math.floorDiv(cz, 4)); }
     private static double distance(long group, Vec3 cam) {
         double dx = DhGroundObjectChunk.x(group) * 64.0 + 32 - cam.x;
@@ -216,7 +255,7 @@ public final class DhGroundObjectClient {
             HIDDEN_MISSING.add(key);
         }
     }
-    private static boolean externallyOwned(int cx, int cz) {
+    static boolean externallyOwned(int cx, int cz) {
         // A previous frame may inform residency for at most one second; it never creates or removes a draw mask.
         if (priorityAtlas == null || priorityCamera == null || System.nanoTime() - priorityAt > 1_000_000_000L) return false;
         int owners = priorityAtlas.owners(cx, cz);
@@ -254,6 +293,7 @@ public final class DhGroundObjectClient {
         priorityAtlas = atlas; priorityCamera = at; priorityDhRadius = dhRadius;
         priorityFingerprint = fingerprint; priorityAt = System.nanoTime();
         if (changed) {
+            DhGroundObjectCoarse.coverageChanged();
             for (long key : WAITING_ROOM) if (hasMembers(key)) DIRTY.add(key);
             WAITING_ROOM.clear();
         }
@@ -295,7 +335,7 @@ public final class DhGroundObjectClient {
         while (cache.hasNext()) {
             DhGroundObjectChunk chunk = cache.next().getValue();
             if (nearChunk(chunk.chunkX, chunk.chunkZ, camera, reach + 128)) continue;
-            cache.remove(); cpuBytes -= bytes(chunk); evicted++;
+            cache.remove(); AUTHORITATIVE.remove(chunk.key()); cpuBytes -= bytes(chunk); evicted++;
             changed(group(chunk.chunkX, chunk.chunkZ));
         }
         Iterator<Map.Entry<Long, DhGroundObjectLive>> live = LIVE.entrySet().iterator();
@@ -311,12 +351,17 @@ public final class DhGroundObjectClient {
     private static void startBuild() {
         long nearest = 0;
         double best = Double.POSITIVE_INFINITY;
-        for (long key : DIRTY) {
+        Iterator<Long> candidates = DIRTY.iterator();
+        while (candidates.hasNext()) {
+            long key = candidates.next();
             double d = groupScore(key, camera, null);
+            if (d >= 1e18) { candidates.remove(); WAITING_ROOM.add(key); continue; }
             if (d < best) { best = d; nearest = key; }
         }
         if (!Double.isFinite(best)) return;
         DhGroundObjectJob job = new DhGroundObjectJob(generation, nearest, VERSIONS.get(nearest), members(nearest));
+        if (!DhGroundObjectMaterials.prepare(job.chunks)) return;
+        job.materials = DhGroundObjectMaterials.snapshot();
         if (worker == null) worker = new ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS,
                 new ArrayBlockingQueue<>(1), task -> {
                     Thread thread = new Thread(task, "radaraddon-far-objects");
@@ -326,7 +371,7 @@ public final class DhGroundObjectClient {
         try {
             worker.execute(() -> {
                 try { job.built = DhGroundObjectMeshBuild.build(job.generation, job.group, job.version, job.chunks,
-                        () -> generation != job.generation); }
+                        () -> generation != job.generation, job.materials); }
                 catch (RuntimeException failure) { job.failure = failure; }
                 synchronized (GATE) {
                     if (job.generation == generation) { completed = job; busy = false; }
@@ -362,16 +407,31 @@ public final class DhGroundObjectClient {
 
     /** One bounded GPU operation in FarMesh's shared upload budget, never a second unbounded upload loop. */
     static boolean uploadStep() {
+        if (!enabled(Minecraft.getInstance())) return false;
+        // Each caller still consumes only one of FarMesh's four global slots, irrespective of detail layer.
+        for (int tries = 0; tries < 3; tries++) {
+            int lane = uploadLane++ % 3;
+            if (lane == 0) { if (uploadFineStep()) return true; continue; }
+            long started = System.nanoTime();
+            try {
+                if (lane == 1 ? DhGroundObjectCoarse.uploadStep() : DhGroundObjectShadows.uploadStep()) return true;
+            } finally { DhGroundFrameClock.sub(DhGroundFrameClock.UPLOAD, System.nanoTime() - started); }
+        }
+        return false;
+    }
+    private static boolean uploadFineStep() {
         if (uploadBlocked || !enabled(Minecraft.getInstance())) return false;
         long started = System.nanoTime();
         try {
             if (staging == null) {
                 DhGroundObjectBuilt candidate = ready;
                 if (candidate == null) return false;
+                if (!current(candidate.generation, candidate.group, candidate.version)) { ready = null; candidate.release(); cancelled++; return true; }
+                if (!DhGroundObjectCoarse.prepareFine(candidate.chunks)) return false;
                 ready = null;
-                if (!current(candidate.generation, candidate.group, candidate.version)) { candidate.release(); cancelled++; return true; }
                 if (!makeRoom(candidate)) {
-                    candidate.release(); DIRTY.remove(candidate.group); WAITING_ROOM.add(candidate.group); return true;
+                    candidate.release(); DhGroundObjectCoarse.releaseFine(candidate.chunks);
+                    DIRTY.remove(candidate.group); WAITING_ROOM.add(candidate.group); return true;
                 }
                 staging = new DhGroundObjectUpload(candidate);
             }
@@ -457,7 +517,7 @@ public final class DhGroundObjectClient {
 
     /** Same prepared set is used by the ownership atlas and the subsequent object draw. */
     static int prepareCoverage(Vec3 cam) {
-        DRAW.clear(); coverageCount = 0;
+        DRAW.clear(); DhGroundObjectCoarse.clearPrepared(); coverageCount = 0;
         Minecraft mc = Minecraft.getInstance();
         if (!enabled(mc) || mc.level != world || currentConnection(mc) != connection) return 0;
         int reach = DhGroundConfig.meshObjectsRadius();
@@ -465,8 +525,10 @@ public final class DhGroundObjectClient {
             if (!nearGroup(shown.group, cam, reach)) continue;
             DRAW.add(shown); coverageCount += shown.chunks.length;
         }
-        return coverageCount;
+        return coverageCount + DhGroundObjectCoarse.prepareCoverage(cam);
     }
+
+    static int fineCoverageCount() { return coverageCount; }
 
     static void copyCoverage(int[] target, int offset) {
         for (DhGroundObjectLive shown : DRAW) for (long key : shown.chunks) {
@@ -474,14 +536,17 @@ public final class DhGroundObjectClient {
             target[offset++] = DhGroundObjectChunk.z(key) * 16;
             target[offset++] = 16;
         }
+        DhGroundObjectCoarse.copyCoverage(target, offset);
     }
 
     static int draw(ShaderInstance shader, Matrix4f view, Matrix4f projection, Vec3 cam,
             boolean afterPack, boolean waterPass, boolean compositePass, float curve, float curveFrom) {
         int calls = 0;
         shader.safeGetUniform("FarObject").set(1f);
+        shader.safeGetUniform("FarObjectLod").set(0f);
         try {
             for (DhGroundObjectLive shown : DRAW) {
+                if (groupScore(shown.group, cam, shown.chunks) >= 1e18) continue;
                 float x = (float) (DhGroundObjectChunk.x(shown.group) * 64.0 - cam.x);
                 float z = (float) (DhGroundObjectChunk.z(shown.group) * 64.0 - cam.z);
                 Matrix4f mv = MV.set(view).translate(x, (float) -cam.y, z);
@@ -496,7 +561,9 @@ public final class DhGroundObjectClient {
                     calls++;
                 }
             }
+            calls += DhGroundObjectCoarse.draw(shader, view, projection, cam, afterPack, waterPass, compositePass, curve, curveFrom);
         } finally {
+            shader.safeGetUniform("FarObjectLod").set(0f);
             shader.safeGetUniform("FarObject").set(0f);
             VertexBuffer.unbind();
         }
@@ -504,6 +571,12 @@ public final class DhGroundObjectClient {
         return calls;
     }
 
+    static DhGroundObjectChunk cachedSnapshot(int x, int z) { return CACHE.get(DhGroundObjectChunk.key(x, z)); }
+    static boolean hasFineInPage(long page) {
+        for (long key : LIVE.keySet()) if (Math.floorDiv(DhGroundObjectChunk.x(key), 4) == DhGroundObjectChunk.x(page)
+                && Math.floorDiv(DhGroundObjectChunk.z(key), 4) == DhGroundObjectChunk.z(page)) return true;
+        return false;
+    }
     private static void close(VertexBuffer buffer) {
         try { buffer.close(); }
         catch (RuntimeException failure) {
@@ -511,6 +584,7 @@ public final class DhGroundObjectClient {
         }
     }
     private static void retire(DhGroundObjectLive shown) {
+        DhGroundObjectCoarse.releaseFine(shown.chunks);
         gpuBytes -= shown.bytes;
         for (DhGroundObjectGpuPart part : shown.parts) close(part.buffer());
     }
@@ -525,8 +599,9 @@ public final class DhGroundObjectClient {
         if (ready != null) { ready.release(); ready = null; }
         abortStaging();
         for (DhGroundObjectLive shown : LIVE.values()) retire(shown);
-        CACHE.clear(); VERSIONS.clear(); DIRTY.clear(); WAITING_ROOM.clear(); HIDDEN_MISSING.clear(); LIVE.clear(); DRAW.clear();
-        cpuBytes = gpuBytes = 0; coverageCount = 0; uploadBlocked = false;
+        DhGroundObjectDhSource.clear(); DhGroundObjectCoarse.clear(); DhGroundObjectShadows.clear(); DhGroundObjectMaterials.reset();
+        CACHE.clear(); AUTHORITATIVE.clear(); FINE_REJECTED.clear(); VERSIONS.clear(); DIRTY.clear(); WAITING_ROOM.clear(); HIDDEN_MISSING.clear(); LIVE.clear(); DRAW.clear();
+        cpuBytes = gpuBytes = 0; coverageCount = 0; uploadLane = 0; uploadBlocked = false;
         cameraGroup = Long.MIN_VALUE;
         priorityAtlas = null; priorityCamera = null; priorityFingerprint = 0; priorityAt = 0; priorityDhRadius = 0;
         policyDhRadius = 0; policyVanillaDistance = -1;
@@ -550,6 +625,8 @@ public final class DhGroundObjectClient {
                 + " received " + received + " committed " + committed + " stale " + stale + " evicted " + evicted
                 + " failed " + failed + " cancelled " + cancelled + " draws " + drawn
                 + " pending " + DIRTY.size() + " waiting for residency " + WAITING_ROOM.size()
-                + (uploadBlocked ? " upload quarantined until reset" : "");
+                + (uploadBlocked ? " upload quarantined until reset" : "")
+                + "; " + DhGroundObjectCoarse.status() + "; " + DhGroundObjectMaterials.status()
+                + "; " + DhGroundObjectShadows.status() + "; " + DhGroundObjectDhSource.status();
     }
 }

@@ -1,0 +1,40 @@
+Raw logs copied without editing; initial/saved/automatic are earlier successful runs reused in this finalization.
+source-official-32-compile.txt
+  origin=/workspace/scratch/9486b68cb995/farmesh-v2-sources-final-32/compile.log
+  sha256=d6db66745e95df40348b204b914948cd54ffb2d7dc1edaa2cfc8f58c1c1a7711
+source-official-32-checks.txt
+  origin=/workspace/scratch/9486b68cb995/farmesh-v2-sources-final-32/checks.log
+  sha256=392ce603fd8da03d33c3cdbe159881d84445a7c9b4896341698d7c5e9c015e44
+source-official-34-compile.txt
+  origin=/workspace/scratch/9486b68cb995/farmesh-v2-sources-final-34/compile.log
+  sha256=99c5adad0b7161513d95dc9256a827ea881abaada1a5680fb40917409012a138
+source-official-34-checks.txt
+  origin=/workspace/scratch/9486b68cb995/farmesh-v2-sources-final-34/checks.log
+  sha256=5686f79c86c3d40ed5df3b44f5ec12bab0ad646cf13bc6f17d76fde6bee7e686
+source-live-light-compile.txt
+  origin=/workspace/scratch/9486b68cb995/farmesh-v2-live-light-final/compile.log
+  sha256=d6db66745e95df40348b204b914948cd54ffb2d7dc1edaa2cfc8f58c1c1a7711
+source-live-light-server.txt
+  origin=/workspace/scratch/9486b68cb995/farmesh-v2-live-light-final/server.log
+  sha256=223213d1bd17d4a45c9163d5ea645a513cae941b5b4a1cfc78d95e2a3e43481c
+source-live-light-result.txt
+  origin=/workspace/scratch/9486b68cb995/farmesh-v2-live-light-final/server/live-worldgen-result.txt
+  sha256=366dd91d3e51b24b59b0aa0a9f37911debc80443ae1ee43d35a84f487165ffb7
+source-live-initial-generation.txt
+  origin=/workspace/scratch/9486b68cb995/farmesh-v2-live-worldgen-8192/server.log
+  sha256=9667ba84bfe1785446635bc18cb2d7fdcc79d2ad090a389920524d388f9995c8
+source-live-initial-result.txt
+  origin=/workspace/scratch/9486b68cb995/farmesh-v2-live-worldgen-8192/server/live-worldgen-result.txt
+  sha256=10244e4e7a3412c1b8056acdcd39049a25d2a845975feccc216448bdad0482b8
+source-live-saved-world.txt
+  origin=/workspace/scratch/9486b68cb995/farmesh-v2-live-existing/server.log
+  sha256=3d5fee24a3cb7dd4d2470419b07f2b9038e594272daa68333e6368429c0cdf22
+source-live-saved-result.txt
+  origin=/workspace/scratch/9486b68cb995/farmesh-v2-live-existing/server/live-worldgen-result.txt
+  sha256=36a0ed7281fabcbc69c0b3a89d626a772a91a7c85957469e3339ec717d55754a
+source-live-automatic.txt
+  origin=/workspace/scratch/9486b68cb995/farmesh-v2-live-automatic/server.log
+  sha256=248d8c9680b69b2932535255627c1a089f8b8da1f716c35edb9a854b0fd66265
+source-live-automatic-result.txt
+  origin=/workspace/scratch/9486b68cb995/farmesh-v2-live-automatic/server/live-worldgen-result.txt
+  sha256=fa08abaeb129aa96c1525c74f68ae508b4528a4fd38566ef84809f0fe6665727

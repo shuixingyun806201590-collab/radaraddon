@@ -1,0 +1,18 @@
+Command: bash gradlew reobfJar --offline
+Exit code: 1
+Error: Could not find or load main class org.gradle.wrapper.GradleWrapperMain
+Caused by: java.lang.ClassNotFoundException: org.gradle.wrapper.GradleWrapperMain
+
+No new reobfuscated/sealed game jar produced by this attempt.
+
+Attempt 2 (new evidence; restored the unmodified repository wrapper):
+- Pinned wrapper git blob: e6441136f3d4ba8a0da8d277868979cfbc8ad796; 43,453 bytes, verified with Git blob SHA1.
+- Command: bash gradlew reobfJar --offline
+- Exit code: 1
+Observed output:
+Downloading https://services.gradle.org/distributions/gradle-8.1.1-bin.zip
+Exception in thread "main" java.net.SocketException: Network is unreachable
+ at java.base/sun.nio.ch.Net.connect0(Native Method)
+ at org.gradle.wrapper.GradleWrapperMain.main(SourceFile:67)
+The wrapper requires its Gradle distribution before Gradle can honor --offline.
+No compiler or sealCores was reached. The original Windows libs/key/build environment is not mounted; no deployed jar was produced.
