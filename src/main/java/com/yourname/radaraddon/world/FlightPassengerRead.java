@@ -61,6 +61,14 @@ public final class FlightPassengerRead {
                 && missing(player, level, pos.getX() >> 4, pos.getZ() >> 4);
     }
 
+    /** Only getOnPos's already selected support, within a passenger's immediate feet neighbourhood. */
+    public static boolean missingSupportCell(ServerPlayer player, ServerLevel level, BlockPos pos) {
+        long dx = (long) pos.getX() - player.getBlockX(), dz = (long) pos.getZ() - player.getBlockZ();
+        long dy = (long) pos.getY() - player.getBlockY();
+        return !(player instanceof FakePlayer) && dx >= -1 && dx <= 1 && dz >= -1 && dz <= 1
+                && dy >= -2 && dy <= 0 && missing(player, level, pos.getX() >> 4, pos.getZ() >> 4);
+    }
+
     private static boolean missing(ServerPlayer player, ServerLevel level, int cx, int cz) {
         // Validate the real world, server thread, current seat and ready-column boundary
         // before consulting the main-thread movement history. No global chunk gate changes.

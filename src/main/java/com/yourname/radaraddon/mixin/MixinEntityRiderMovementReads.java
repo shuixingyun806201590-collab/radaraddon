@@ -73,6 +73,29 @@ public abstract class MixinEntityRiderMovementReads {
         return original.call(level, pos);
     }
 
+    @Group(name = "radaraddonMoveSupport", min = 1, max = 1)
+    @WrapOperation(method = "m_216986_(F)Lnet/minecraft/core/BlockPos;", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/world/level/Level;m_8055_(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/block/state/BlockState;"),
+            remap = false, require = 0)
+    private BlockState radaraddon$supportSrg(Level level, BlockPos pos, Operation<BlockState> original) {
+        return radaraddon$supportCell(level, pos, original);
+    }
+
+    @Group(name = "radaraddonMoveSupport", min = 1, max = 1)
+    @WrapOperation(method = "getOnPos(F)Lnet/minecraft/core/BlockPos;", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/world/level/Level;getBlockState(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/block/state/BlockState;"),
+            remap = false, require = 0)
+    private BlockState radaraddon$supportNamed(Level level, BlockPos pos, Operation<BlockState> original) {
+        return radaraddon$supportCell(level, pos, original);
+    }
+
+    @Unique
+    private BlockState radaraddon$supportCell(Level level, BlockPos pos, Operation<BlockState> original) {
+        if ((Object) this instanceof ServerPlayer player && level instanceof ServerLevel server
+                && FlightPassengerRead.missingSupportCell(player, server, pos)) return Blocks.AIR.defaultBlockState();
+        return original.call(level, pos);
+    }
+
     @Unique
     private BlockState radaraddon$speedCell(Level level, BlockPos pos, Operation<BlockState> original) {
         if ((Object) this instanceof ServerPlayer player && level instanceof ServerLevel server
