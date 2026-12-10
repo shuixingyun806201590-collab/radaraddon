@@ -1,0 +1,244 @@
+{
+  "base_commit": "013489afba8ce2a3cdba4e2b4b80539472e3eecc",
+  "base_tree": "a980a847ca423f424f4b46da928482759353bd71",
+  "frozen_cache_only_directory": "/workspace/scratch/723b5641ed0e/weather-perf-cache-only",
+  "frozen_shader_directory": "/workspace/scratch/723b5641ed0e/weather-perf-cache-only/src/main/resources/assets/radaraddon/shaders/cloud",
+  "changed_production": [
+    "src/main/resources/assets/radaraddon/shaders/cloud/ground_shadow.frag"
+  ],
+  "shader_files": [
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/composite.frag",
+      "before": {
+        "bytes": 4506,
+        "sha256": "b978545726944bbfd0f24771afa309e6d89ff888a62035a2d6f3025dc3533938",
+        "git_blob": "7efc2b04cd665038694e4397dd0fdfd818d7f3ed"
+      },
+      "cache_only": {
+        "bytes": 4506,
+        "sha256": "b978545726944bbfd0f24771afa309e6d89ff888a62035a2d6f3025dc3533938",
+        "git_blob": "7efc2b04cd665038694e4397dd0fdfd818d7f3ed"
+      },
+      "changed": false
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/cumulus.frag",
+      "before": {
+        "bytes": 1017,
+        "sha256": "e04b07558edd47339f6600c7a9d5e0e5e36df1a603ab25990ec2649b40efb834",
+        "git_blob": "67a4245f161227b8e5dadd08d680f2c93a039c43"
+      },
+      "cache_only": {
+        "bytes": 1017,
+        "sha256": "e04b07558edd47339f6600c7a9d5e0e5e36df1a603ab25990ec2649b40efb834",
+        "git_blob": "67a4245f161227b8e5dadd08d680f2c93a039c43"
+      },
+      "changed": false
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/cumulus.vert",
+      "before": {
+        "bytes": 168,
+        "sha256": "f4ba1109ac9179d56d05f02d2f1852b7b251394d8e4c36aec1ffe9a1462af119",
+        "git_blob": "bf3bbc9f9363a6eff962c6cfd2c578627c152e56"
+      },
+      "cache_only": {
+        "bytes": 168,
+        "sha256": "f4ba1109ac9179d56d05f02d2f1852b7b251394d8e4c36aec1ffe9a1462af119",
+        "git_blob": "bf3bbc9f9363a6eff962c6cfd2c578627c152e56"
+      },
+      "changed": false
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/depth.glsl",
+      "before": {
+        "bytes": 2273,
+        "sha256": "b703f50e375a12749b47b611465072559e73aa1bc8197277bb4e8cd8881f0ce9",
+        "git_blob": "13a01cbbc90f9ecfaeccda1658ec114119503f3e"
+      },
+      "cache_only": {
+        "bytes": 2273,
+        "sha256": "b703f50e375a12749b47b611465072559e73aa1bc8197277bb4e8cd8881f0ce9",
+        "git_blob": "13a01cbbc90f9ecfaeccda1658ec114119503f3e"
+      },
+      "changed": false
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/disturbance.glsl",
+      "before": {
+        "bytes": 1124,
+        "sha256": "cdf907dec1e0471cc3cd109706b258db801fbb0ac94431a950d295ee3db19caf",
+        "git_blob": "b06ce9f731048aa9b92fd15d00f697560cffea46"
+      },
+      "cache_only": {
+        "bytes": 1124,
+        "sha256": "cdf907dec1e0471cc3cd109706b258db801fbb0ac94431a950d295ee3db19caf",
+        "git_blob": "b06ce9f731048aa9b92fd15d00f697560cffea46"
+      },
+      "changed": false
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/ground_shadow.frag",
+      "before": {
+        "bytes": 1007,
+        "sha256": "f242596681f6291152295acdb4aa3d6264d5839952cae452f91670ab898dcf70",
+        "git_blob": "cf87330cf847db0c8cc50355f956fe7ff71d2431"
+      },
+      "cache_only": {
+        "bytes": 1371,
+        "sha256": "77eed58e7b58d59dd413a12146c89d9a837f7b746f8bcac34a4cd33347c1dc5d",
+        "git_blob": "360cb0024937938e9f9671d3886340bc35c47661"
+      },
+      "changed": true
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/ground_shadow.glsl",
+      "before": {
+        "bytes": 2108,
+        "sha256": "e52eeec880c0cdd8f93d42a7bd550b47ea535e867ac28d5493012545d16e653a",
+        "git_blob": "1b91dc8507df7471337b21a804c9f64e957f6f95"
+      },
+      "cache_only": {
+        "bytes": 2108,
+        "sha256": "e52eeec880c0cdd8f93d42a7bd550b47ea535e867ac28d5493012545d16e653a",
+        "git_blob": "1b91dc8507df7471337b21a804c9f64e957f6f95"
+      },
+      "changed": false
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/lightning.frag",
+      "before": {
+        "bytes": 552,
+        "sha256": "5235a261ea705c9b35b3499b816dc2376e678c6ffeca9de50cd06f9075d1b250",
+        "git_blob": "3421def344d9db2b0c81a54d3aac94c4dc9a4d32"
+      },
+      "cache_only": {
+        "bytes": 552,
+        "sha256": "5235a261ea705c9b35b3499b816dc2376e678c6ffeca9de50cd06f9075d1b250",
+        "git_blob": "3421def344d9db2b0c81a54d3aac94c4dc9a4d32"
+      },
+      "changed": false
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/lightning.vert",
+      "before": {
+        "bytes": 1885,
+        "sha256": "3357726ee01f45fcbc6fc117a7e25b7325cae60c3aa615d67bf3d6519945a481",
+        "git_blob": "403c7f016fb026090c78fb399b35ea1b20050526"
+      },
+      "cache_only": {
+        "bytes": 1885,
+        "sha256": "3357726ee01f45fcbc6fc117a7e25b7325cae60c3aa615d67bf3d6519945a481",
+        "git_blob": "403c7f016fb026090c78fb399b35ea1b20050526"
+      },
+      "changed": false
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/precipitation.frag",
+      "before": {
+        "bytes": 1398,
+        "sha256": "d26f158f166685cce04bc846e00c0dfd2410116bacb404217bbe8728a69e4840",
+        "git_blob": "04697b3a299a7acb8786a8a2f858919b2dd9e7dd"
+      },
+      "cache_only": {
+        "bytes": 1398,
+        "sha256": "d26f158f166685cce04bc846e00c0dfd2410116bacb404217bbe8728a69e4840",
+        "git_blob": "04697b3a299a7acb8786a8a2f858919b2dd9e7dd"
+      },
+      "changed": false
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/precipitation.vert",
+      "before": {
+        "bytes": 4166,
+        "sha256": "6a9dfcd21488649edbd2a4d2dbbbddd0ead44f777cfb52c7822c8e74448e1faf",
+        "git_blob": "122cf51881c633ef81c8a26ad1e833b29877e10f"
+      },
+      "cache_only": {
+        "bytes": 4166,
+        "sha256": "6a9dfcd21488649edbd2a4d2dbbbddd0ead44f777cfb52c7822c8e74448e1faf",
+        "git_blob": "122cf51881c633ef81c8a26ad1e833b29877e10f"
+      },
+      "changed": false
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/prefix.comp",
+      "before": {
+        "bytes": 2600,
+        "sha256": "74d8f22e729e2e4918614252d3ac31e80f181c399fc7d438fdb6a4258b9ca6f1",
+        "git_blob": "293fbd8ab779a83963ec815fdf55a78606c97ea1"
+      },
+      "cache_only": {
+        "bytes": 2600,
+        "sha256": "74d8f22e729e2e4918614252d3ac31e80f181c399fc7d438fdb6a4258b9ca6f1",
+        "git_blob": "293fbd8ab779a83963ec815fdf55a78606c97ea1"
+      },
+      "changed": false
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/resolve.frag",
+      "before": {
+        "bytes": 11385,
+        "sha256": "f596b7773cf27135b6d6e431e8979337025ef98bc9aa325f49d9c147e900d461",
+        "git_blob": "83efdee1b3e37907c96a04b4a38656b2b73e3e14"
+      },
+      "cache_only": {
+        "bytes": 11385,
+        "sha256": "f596b7773cf27135b6d6e431e8979337025ef98bc9aa325f49d9c147e900d461",
+        "git_blob": "83efdee1b3e37907c96a04b4a38656b2b73e3e14"
+      },
+      "changed": false
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/storm_light.glsl",
+      "before": {
+        "bytes": 405,
+        "sha256": "5cd27626fd05d9569313bbc5828d409115982cd2ff4574f314dd6e506f3f7805",
+        "git_blob": "207e4f6d95f9dd20deef13bc91219484715464a1"
+      },
+      "cache_only": {
+        "bytes": 405,
+        "sha256": "5cd27626fd05d9569313bbc5828d409115982cd2ff4574f314dd6e506f3f7805",
+        "git_blob": "207e4f6d95f9dd20deef13bc91219484715464a1"
+      },
+      "changed": false
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/volume.glsl",
+      "before": {
+        "bytes": 14573,
+        "sha256": "62094b50dc154566f8d7e97968ca5d28696afc28297e0674b8becd14adaba2d9",
+        "git_blob": "ea391629a7633427189fde6a2929a6384bb257ef"
+      },
+      "cache_only": {
+        "bytes": 14573,
+        "sha256": "62094b50dc154566f8d7e97968ca5d28696afc28297e0674b8becd14adaba2d9",
+        "git_blob": "ea391629a7633427189fde6a2929a6384bb257ef"
+      },
+      "changed": false
+    }
+  ],
+  "top_layer": "exact clear transmission; all original density samples at upper authored bound",
+  "truncation": {
+    "optical_threshold": 512.0,
+    "maximum_unquantized_transmission": 2.7607725720371986e-06,
+    "r16f_half_rounding_guard": 2.9802322387695312e-08,
+    "maximum_surface_light_error": 8.371724683274682e-07,
+    "fixed_gpu_cache_tolerance": 3e-06,
+    "fixed_composite_alpha_tolerance": 2e-06
+  },
+  "limits_unchanged": {
+    "size": [
+      64,
+      64,
+      8
+    ],
+    "max_samples": 16,
+    "double_r16f_bytes": 131072,
+    "interval_ticks": 4
+  },
+  "gpu_quality_executed": false,
+  "gpu_timing_executed": false,
+  "performance_gain_established": false,
+  "measurement_owner": "weather_perf_composite_audit"
+}

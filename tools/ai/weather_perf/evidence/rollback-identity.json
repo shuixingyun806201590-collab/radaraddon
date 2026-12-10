@@ -1,0 +1,51 @@
+{
+  "baseline_commit": "013489afba8ce2a3cdba4e2b4b80539472e3eecc",
+  "baseline_tree": "a980a847ca423f424f4b46da928482759353bd71",
+  "decision": "All production candidates withdrawn: no stable full-chain benefit established. All prior modified production and fixture bytes restored.",
+  "restored": {
+    "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudGroundShadow.java": {
+      "sha256": "7eefe2bc90305063a7b4e9c40a04568f7ecc08d62482abb80f49754317a8096d",
+      "git_blob": "ba8b398108320df1dc61ca9229cf10dc3b8e8ef1",
+      "bytes": 6552,
+      "matches_frozen_baseline": true
+    },
+    "src/main/resources/assets/radaraddon/shaders/cloud/ground_shadow.frag": {
+      "sha256": "f242596681f6291152295acdb4aa3d6264d5839952cae452f91670ab898dcf70",
+      "git_blob": "cf87330cf847db0c8cc50355f956fe7ff71d2431",
+      "bytes": 1007,
+      "matches_frozen_baseline": true
+    },
+    "src/main/resources/assets/radaraddon/shaders/cloud/ground_shadow.glsl": {
+      "sha256": "e52eeec880c0cdd8f93d42a7bd550b47ea535e867ac28d5493012545d16e653a",
+      "git_blob": "1b91dc8507df7471337b21a804c9f64e957f6f95",
+      "bytes": 2108,
+      "matches_frozen_baseline": true
+    },
+    "tools/ai/farmesh_cloud_regression/cloud_resources_probe.py": {
+      "sha256": "0f9a732ebdbe62e0ce5d74524abaee8baa0cea18748ff8ea99c095af9f2f88cd",
+      "git_blob": "3b079f6d33b58691c3852fa20ebb0487366dcb9d",
+      "bytes": 21561,
+      "matches_frozen_baseline": true
+    },
+    "tools/ai/weather_immersion/lighting/CloudGroundShadowChecks.java": {
+      "sha256": "ca9ada7538c88f763c3d30de48c7cedc817e96fbc3f9e3798f790a76b0319921",
+      "git_blob": "16c485867e7fc57b8d7d57cd74e73f7fde709f74",
+      "bytes": 13852,
+      "matches_frozen_baseline": true
+    },
+    "tools/ai/weather_immersion/lighting/run_cloud_ground_java.py": {
+      "sha256": "f1421cfe288b5fec0d1a7c261d0cc365cb1a113fe9e18a0ca571506389131536",
+      "git_blob": "206fb47aef36d582f293f6a112e4feb204c70411",
+      "bytes": 5852,
+      "matches_frozen_baseline": true
+    }
+  },
+  "patches": {
+    "candidate-3d.patch": "773c023c4e0a59a4de8d72f191ab4a90720e897cf9f6a181bf4d8cda3e255d1f",
+    "final-atlas-candidate.patch": "b5ee9919b58a3e9516e15895c35a42bd5cc51c3dabe23f86c953c2305bd0b149",
+    "cache-only.patch": "602c4b2ba8674f31485b2bb679370ebc2fc06e84d5e7bc05b25ad40d3338b21a",
+    "final-atlas-fixtures.patch": "ade7af5249a773b33119c54b8101440e90383e014ee81ab034820a14a7df1cdb",
+    "bind-dedup.patch": "0bde7658859a24b9bc45ea633a8377005416f944c8468ca3cb9367d937c354d0",
+    "3d-fixtures.patch": "88ad398183aee454a65600821ea31ed18526974bbed7ce81cad38309ea7ed20d"
+  }
+}
