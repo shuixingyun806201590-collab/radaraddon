@@ -1,0 +1,19 @@
+EGL 1 5
+OpenGL vendor: Mesa
+OpenGL renderer: llvmpipe (LLVM 19.1.7, 256 bits)
+OpenGL version: 4.5 (Core Profile) Mesa 25.0.7-2+deb13u1
+far_mesh.vsh: PASS sha256=196d8e67dccacfa85e50cfe3fda7d3b449d8d36ca246bf80f1d796c45c9c1fd8
+far_mesh.fsh: PASS sha256=7ee4f60e3fcd68a1fbfc1e39457a64888fcd7344401497a25ead888aa870b114
+far_mesh vertex/fragment link: PASS
+{
+  "production_vertices": 27486,
+  "occupied_pixels": 293430,
+  "red_roof_pixels": 24024,
+  "leaf_grass_pixels": 153513,
+  "shadow_changed_pixels_gt8": 65501,
+  "sun_direction_changed_pixels_gt8": 97241,
+  "day_mean_on_geometry": 52.723212804871125,
+  "night_mean_on_geometry": 4.779881629917414
+}
+Full-frame controlled scene PASS
+Scope: real software-driver compilation/link and the named pixel probes; no game, GPU pacing, or visual acceptance claim.

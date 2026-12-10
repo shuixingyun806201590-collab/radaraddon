@@ -1,0 +1,20 @@
+expected_failure_exit_code=1
+EGL 1 5
+OpenGL vendor: Mesa
+OpenGL renderer: llvmpipe (LLVM 19.1.7, 256 bits)
+OpenGL version: 4.5 (Core Profile) Mesa 25.0.7-2+deb13u1
+far_mesh.vsh: PASS sha256=d266724c7229281a78eee37bd3964f4cbdc3855819084adb1053619ee24ad04f
+far_mesh.fsh: PASS sha256=641d4a52a9d9616ccd38217c4fa2f5be982b1969c833f327784ec32cb6b75f04
+far_mesh vertex/fragment link: PASS
+Traceback (most recent call last):
+  File "/workspace/scratch/9486b68cb995/radaraddon-farmesh-v2/tools/ai/farmesh_v2_render/run_gl_checks.py", line 55, in <module>
+    compile_module.main(probe)
+  File "/workspace/scratch/9486b68cb995/radaraddon-farmesh-v2/tools/ai/farmesh_objects_review/run_shader_compile.py", line 119, in main
+    probe(gl, program)
+  File "/workspace/scratch/9486b68cb995/radaraddon-farmesh-v2/tools/ai/farmesh_v2_render/run_gl_checks.py", line 13, in probe
+    f.constants(ao=.6);ao=pixel();check('captured contact AO darkens same face',ao[0]<daytime[0]*.65,ao);f.constants()
+                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/9486b68cb995/radaraddon-farmesh-v2/tools/ai/farmesh_v2_render/run_gl_checks.py", line 10, in check
+    if not ok:raise AssertionError(name+': '+str(data))
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: captured contact AO darkens same face: (194, 36, 12, 255)
