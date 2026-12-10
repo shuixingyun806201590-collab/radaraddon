@@ -1,6 +1,6 @@
 # WX-IMMERSION-1：雨滴、雨雷声音、闪电与云下光照
 
-- 状态：实现已冻结，候选即将推送供独立复审；源码专项已执行，完整发行构建阻塞，实机未验。
+- 状态：源码候选已推[Draft PR32](https://github.com/shuixingyun806201590-collab/radaraddon/pull/32)，独立源码复验已关闭RAIN-1，所审源码无已知遗留；完整发行构建阻塞，实机未验。
 - 来源：2026-12-10 用户要求现在开始优化云与天气，明确提出雨滴方向与落点效果、原版风格雨雷声音、可见闪电与随机降雨、晴天区与云下亮度区分四项。
 - 执行/构建负责人：GPT /root；并行实现 weather_rain_audit、weather_sound_lightning、weather_cloud_lighting。用户直接指派本会话，按当前授权执行，不另请求一般模型分工许可。
 - 独立审查：交付已推候选后由全新独立会话审查，实施者不签自己的通过结论。
@@ -48,13 +48,13 @@
 
 ## 5 当前自检与源码身份
 
-- [x] 实现冻结；实际生产文件指纹见[源码清单](../evidence/weather-immersion-20261210/source-identity.json)。候选SHA推送后单独补录，尚未独立签审。
+- [x] 最终源码候选 `40041578643632545d44249012aabea5a5300d00`，完整tree `72c492cc8c05e2bed3d8cff4b0c97166433cdb36`。初次a3a515e[发布回执](../evidence/weather-immersion-20261210/publication.json)核对88路径、23生产文件、无删除；RAIN-1随后只改1生产文件并增加永久回归与10份证据。最终23生产文件指纹见[源码清单](../evidence/weather-immersion-20261210/source-identity.json)。
 - [x] 实际Java/GLSL专项、旧失败对照已执行；[总验证入口](../../../tools/ai/weather_immersion/README.md)分列雨、声音/闪电和云影证据。
 - [x] 固定8项验收保持；原雨/云运动/资源断言保留，仅增加明确的新边界夹具和已有诊断兼容。资源/状态/世界切换专项执行记录在各组证据。
-- [x] 完整协作类34份生产源码用真实MC1.20.1/LWJGL及JDK17 --release 17联合编译通过；[结果](../evidence/weather-immersion-20261210/combined-client-compile.json)保留显式Forge/未改服务边界，无net.minecraft或LWJGL替身。
+- [x] 完整协作类34份生产源码用真实MC1.20.1/LWJGL及JDK17 --release 17联合编译通过；[最终结果](../evidence/weather-immersion-20261210/rain-r1/combined-client-compile.json)保留显式Forge/未改服务边界，无net.minecraft或LWJGL替身。
 - [x] 已实际尝试完整reobfJar --offline：[原始输出](../evidence/weather-immersion-20261210/full-build-attempt.txt)。JDK17/Gradle8.1.1已验证；ForgeGradle [6.0,6.2) 离线插件缺缓存，配置阶段失败，未进入reobf/seal。无发行jar。
-- [x] 生产范围只在weather/、dhground/client/cloud/与cloud shader；云形核心资源、天气协议2、继承DH协议15、AI/VS/持久化均未变。以DH完整tree发布，远端差异核对与候选绑定随推送补录。
-- [ ] 全新独立审查完成，审查结论由审查者提供。
+- [x] 生产范围只在weather/、dhground/client/cloud/与cloud shader；云形核心资源、天气协议2、继承DH协议15、AI/VS/持久化均未变。以DH完整tree发布；首轮单父8644982、全部88路径与预期一致；RAIN-1修订单父a3a515e、12路径符合预期且只改1生产文件；整合线仍4f1098cb。
+- [x] 全新独立源码审查完成并在已推4004157复验关闭RAIN-1；[审查报告](../../../tools/ai/weather_immersion/review/FINAL.md)。完整发行/实机门槛仍未闭，不作为合线许可。
 
 ## 6 结果
 
@@ -68,6 +68,8 @@
 
 专项：雨真实MC表面/预算14777、renderer入口15、GLSL1300；保留原Java1724/GLSL27。声音最终JDK17调度344、视觉入口8；雷声14/事件4853为之前Java21运行记录，未冒称JDK17重跑；实际闪电GLSL16。云影GL18、JDK17 helper255、实际提取入口32、原资源1168/云运动24311。各旧源码负对照实际编译/执行后在行为断言失败，详情及工具链边界以原始证据为准，不把断言数量当作完整游戏覆盖。
 
+独立审查找到了初版未覆盖的不对称楼梯高度错误RAIN-1。VoxelShape.max(Y)的横参数需按Z/X传入，已更正并加四朝向16点独立AABB oracle；永久新测试在原a3a源编译成功后失败，4004157上全套雨14825/入口15及34类组合编译通过。同一独立探针从16点8错变为0错，旧失败保留于[返修证据](../evidence/weather-immersion-20261210/rain-r1/README.md)。
+
 尚无Forge游戏、实际音频设备/连续听感、当前BSL包、多人或实机FPS证据。新源联合编译与这些运行门槛分开记录，不交付未封存包、不合线、不部署。
 
 ## 7 风险与未知
@@ -79,4 +81,6 @@
 
 ## 8 独立审查
 
-待已推源码候选；实施会话不填写无条件通过。
+独立主审 /root/weather_independent_review 及全新雨/云影子审，先审已推a3a515e，再针对已推 `40041578643632545d44249012aabea5a5300d00` 复验RAIN-1。远端父提交/完整tree、最终23生产blob与永久回归，以及固定8条SHA256 `d8479a7b1f01d6c4f4ca1a858333c8ac9ce6eef5f127ccddd94f9369bacd9e67` 均已独立核验。
+
+主审结论：RAIN-1已关闭，所审源码无已知遗留；完整发行构建、Forge/BSL/多人/实际音频/实机帧时间门槛未闭，继续Draft，不据此合线或部署。完整逐项结论、独立复跑和旧失败见[FINAL](../../../tools/ai/weather_immersion/review/FINAL.md)。根会话只归档主审提供的结论，后续收尾仅文档/证据，不改变已审生产字节。

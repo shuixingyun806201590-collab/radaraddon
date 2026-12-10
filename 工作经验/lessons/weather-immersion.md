@@ -22,3 +22,5 @@
 ## 验证入口
 
 [汇总](../../tools/ai/weather_immersion/README.md)保留真实Java/GLSL、旧生产失败和边界。完整Cumulus/雨/雷/云影协作类需同批JDK17实际MC/LWJGL API编译，抽取方法或helper编译不能冒称整条入口已编。正式reobf/seal、听感、Forge/BSL/多人/实机FPS仍以任务卡实际状态为准。
+
+独立审查RAIN-1：MC1.20.1的VoxelShape.max(Y, first, second)按Z、X取横位置；误按X、Z传参会在四朝向楼梯16点中错8点，却通过平面/半砖等对称形状检查。永久断言必须用非对称形状与独立AABB包含关系取top，不能重复max来造期望。4004157已修并经同探针复验16点0错；初次缺陷与失败证据保留。

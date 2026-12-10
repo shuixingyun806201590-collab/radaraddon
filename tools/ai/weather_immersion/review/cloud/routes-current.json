@@ -1,0 +1,15 @@
+{
+  "scope": "Verbatim production Cumulus begin/render/updateGroundShadow methods; client, Forge and GL boundary fixtures. Not full Forge.",
+  "source": "/workspace/scratch/723b5641ed0e/radaraddon-weather-20261210/src/main/java/com/yourname/radaraddon/dhground/client/cloud/CumulusRenderer.java",
+  "source_sha256": "46c265917c6e8046e09fc01046a1125180c18e9b79c042134e817a620bbd1f72",
+  "method_sha256": [
+    "dfb34b732fcc8f7cb3a4dff6deeaa07b7128464f54832cfff30718106f0cf800",
+    "37facc67a47d187967772bb504f58b509a3c63fd7129c96a7f004565c1c20c44",
+    "78ba75e60200700135a8a1c81f7e8dbd0ce7f13aeac5fddf4feeeda236a73b29"
+  ],
+  "release17": true,
+  "compile_exit": 0,
+  "compile_output": "[0.001s][warning][perf,memops] Cannot use file /tmp/hsperfdata_agent/5 because it is locked by another process (errno = 11)\n",
+  "run_exit": 0,
+  "run_output": "PASS actual_cumulus_routes=32 ForgeGL=explicit_boundary\n"
+}

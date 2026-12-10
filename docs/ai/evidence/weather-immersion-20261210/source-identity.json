@@ -69,8 +69,8 @@
     },
     {
       "path": "src/main/java/com/yourname/radaraddon/weather/client/RainSurface.java",
-      "sha256": "bb903ab6badd1f08bc3dd328ba6c88dc9e62be3ea84533e0256cfc042602f0ff",
-      "git_blob": "034bb551a46a01720df3af61eaca61d7947e81cc"
+      "sha256": "fa1928447cb6af4cd9c9e0ed28171929df89af75658374ded1a9692dce660ce7",
+      "git_blob": "e97147679ed6f72be538a5eb5e46b2838690f2e8"
     },
     {
       "path": "src/main/java/com/yourname/radaraddon/weather/client/RainSurfaceView.java",
@@ -125,5 +125,10 @@
   "sealed_jar": false,
   "deployed": false,
   "live_game_fps": false,
-  "independent_review": "awaiting pushed candidate"
+  "independent_review": "RAIN-1 closed against pushed 4004157; no known remaining defects in reviewed source; release/live gates open",
+  "candidate_commit": "40041578643632545d44249012aabea5a5300d00",
+  "candidate_tree": "72c492cc8c05e2bed3d8cff4b0c97166433cdb36",
+  "pull_request": "https://github.com/shuixingyun806201590-collab/radaraddon/pull/32",
+  "initial_candidate_commit": "a3a515e727a8413a0397cf2b752d4d67da750d3b",
+  "review_report": "tools/ai/weather_immersion/review/FINAL.md"
 }

@@ -1,6 +1,6 @@
 # 天气沉浸修复与验证入口
 
-任务：[WX-IMMERSION-1](../../../docs/ai/tasks/2026-12-10-weather-immersion.md)。基于已推DH原生扩展 `8644982798f18b74bed14a4f5e202c7a0d0b6e86`，本目录与雨专项记录实际源码、受控Java/GL验证和未验边界。
+任务：[WX-IMMERSION-1](../../../docs/ai/tasks/2026-12-10-weather-immersion.md)。基于已推DH原生扩展 `8644982798f18b74bed14a4f5e202c7a0d0b6e86`，本目录与雨专项记录实际源码、受控Java/GL验证和未验边界。已推[Draft PR32](https://github.com/shuixingyun806201590-collab/radaraddon/pull/32)；最终源码候选 `40041578643632545d44249012aabea5a5300d00`，23个生产文件；[独立审查](review/FINAL.md)已关闭RAIN-1，源码无已知遗留，发行/实机门槛未闭。
 
 ## 玩家可见行为
 
@@ -19,6 +19,10 @@
 这项视觉新增有成本。软件GL完整缓存加合成的首批相对旧合成增加约8.6–10.3%，后续批次约17.2%；全部结果保留，不择优报数。只把整代频率降到2Hz的尝试，在同样风/日照下明暗阶跃超出既定0.02阈值，节省有限，未采用。这里比较的是软件离屏的该渲染阶段，不是整场游戏FPS或用户显卡成绩。
 
 BSL开启时继续由其现有管线负责云/天气渲染，未取消兼容门控，也未修改或发布BSL包。研究参考来自官方BSL8.4发布及项目历史版本记录，不能据此断言当前安装包已测。[参考身份](../../../docs/ai/evidence/weather-immersion-20261210/references.json)。无G-buffer的地面衰减是直射份额近似，自发光和复杂透明材质仍需实机复核。
+
+## 独立返修
+
+初次a3a515e的水花高度采样在非XZ对称楼梯上把MC API横坐标顺序用反。RAIN-1只更正RainSurface的Y轴参数约定，永久回归补四朝向16点独立AABB oracle；旧源实际失败、修后雨14825/renderer15/34类联合编译通过。独立探针16点从8错降为0错。[保留的旧失败与修复证据](../../../docs/ai/evidence/weather-immersion-20261210/rain-r1/README.md)。其余未变GL/声音/云影结果继续绑定原字节，未重复跑性能择优。
 
 ## 验证入口
 

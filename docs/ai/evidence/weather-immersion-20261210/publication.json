@@ -1,0 +1,385 @@
+{
+  "candidate": "a3a515e727a8413a0397cf2b752d4d67da750d3b",
+  "tree": "c8bdde578a8af05d0440bdafa66549506f24a951",
+  "base": "8644982798f18b74bed14a4f5e202c7a0d0b6e86",
+  "base_tree": "bf65db71a433dd07ef69d19f3dd523e0039daf6f",
+  "branch": "feat/weather-immersion-20261210",
+  "pr": "https://github.com/shuixingyun806201590-collab/radaraddon/pull/32",
+  "pr_number": 32,
+  "pr_draft": true,
+  "merged": false,
+  "changed_files": 88,
+  "production_files": 23,
+  "remote_expected_paths_exact": true,
+  "removed_files": 0,
+  "integration_head": "4f1098cbe0bb630d0b32b144108753b67ea4880d",
+  "blob_expectations": [
+    {
+      "path": "AGENTS_HANDOFF.md",
+      "git_blob": "e80763c9f5904b4e69d683003e010ddfe5380bba"
+    },
+    {
+      "path": "docs/ai/evidence/weather-immersion-20261210/combined-client-compile.json",
+      "git_blob": "e30bb3987cdc5094b8a7caf3f94b12d1209773a3"
+    },
+    {
+      "path": "docs/ai/evidence/weather-immersion-20261210/combined-client-compile.txt",
+      "git_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+    },
+    {
+      "path": "docs/ai/evidence/weather-immersion-20261210/distribution.json",
+      "git_blob": "baf63806a19dd48973d84ea36f7baa094afd34d8"
+    },
+    {
+      "path": "docs/ai/evidence/weather-immersion-20261210/full-build-attempt.json",
+      "git_blob": "d0a8f3abbd338c71751c0905ee8b32b1a7b1dfb3"
+    },
+    {
+      "path": "docs/ai/evidence/weather-immersion-20261210/full-build-attempt.txt",
+      "git_blob": "ceb1ac7aba53f7378d9de2b2158476fec03cb818"
+    },
+    {
+      "path": "docs/ai/evidence/weather-immersion-20261210/jdk17.json",
+      "git_blob": "cc9b8165d8e5d5d1db92887e52ed7249f85a9a47"
+    },
+    {
+      "path": "docs/ai/evidence/weather-immersion-20261210/references.json",
+      "git_blob": "ec4ab080c92e8616d33afad0ceb9c3b8433e7896"
+    },
+    {
+      "path": "docs/ai/evidence/weather-immersion-20261210/source-identity.json",
+      "git_blob": "0acf3d055e80b0f1311abedc81d34c15899b5a65"
+    },
+    {
+      "path": "docs/ai/tasks/2026-12-10-weather-immersion.md",
+      "git_blob": "06ac18f47f37155b712d71e355740bd247e00bb4"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudGlState.java",
+      "git_blob": "8d968a6be1ea208059f0530c0bc9b231356047bd"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudGroundShadow.java",
+      "git_blob": "ba8b398108320df1dc61ca9229cf10dc3b8e8ef1"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudGroundShadowPlan.java",
+      "git_blob": "8d42aac4a5545c2c31d3c1da7d0e228ebe2972c7"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CumulusRenderer.java",
+      "git_blob": "e29ee204b2eb4efd45c2844e5001d67ca7532a19"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/RainColumnStream.java",
+      "git_blob": "de1ce287f5b83a50693ad0bf9a55ab452526f9de"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/RegionalPrecipitationRenderer.java",
+      "git_blob": "244a85988d5a33160bc7bcf0ca1285e028cad163"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/StormWeatherVisual.java",
+      "git_blob": "2b785d47b3a06df514c855872aa579625f07ff37"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/PrecipitationLayout.java",
+      "git_blob": "5695b6a174be4499fa1e7f001741a91b187b7cd7"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/StormFlashField.java",
+      "git_blob": "b4ddde56dd1a5c07ebb3b4baf28b23158a01348c"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/WeatherConfig.java",
+      "git_blob": "5fdd4de0f363f3b5636c5350a7ec17a29c82bffd"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/client/PrecipitationCache.java",
+      "git_blob": "6fea424bcfd086c380a842d3bbce75b9916932be"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/client/RainAudioSample.java",
+      "git_blob": "21811d6bcfac2b4cae16e88aee2c5466c23a0dd2"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/client/RainImpactPool.java",
+      "git_blob": "bb2d47c5eb7eb8ab4d90eb07564e09fdc1569f58"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/client/RainSurface.java",
+      "git_blob": "034bb551a46a01720df3af61eaca61d7947e81cc"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/client/RainSurfaceView.java",
+      "git_blob": "f874f05d1deb349bfe5e27912122085aa3657c65"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/client/RegionalRainAudio.java",
+      "git_blob": "1e65c8e7995aaa4249cc077f0966a3806e502f0f"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/client/RegionalRainSound.java",
+      "git_blob": "6a83386a748f450847fda7b01618f684e3534b68"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/client/StormThunderAudio.java",
+      "git_blob": "a58b9305f9d1ed681f53b8fc77fc1de6a3a8b030"
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/composite.frag",
+      "git_blob": "7efc2b04cd665038694e4397dd0fdfd818d7f3ed"
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/ground_shadow.frag",
+      "git_blob": "cf87330cf847db0c8cc50355f956fe7ff71d2431"
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/ground_shadow.glsl",
+      "git_blob": "1b91dc8507df7471337b21a804c9f64e957f6f95"
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/precipitation.frag",
+      "git_blob": "04697b3a299a7acb8786a8a2f858919b2dd9e7dd"
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/precipitation.vert",
+      "git_blob": "122cf51881c633ef81c8a26ad1e833b29877e10f"
+    },
+    {
+      "path": "tools/ai/farmesh_cloud_regression/cloud_motion_probe.py",
+      "git_blob": "8994ae2f421bc1fe9bda57468d3e87b7b56d62cb"
+    },
+    {
+      "path": "tools/ai/farmesh_cloud_regression/cloud_resources_probe.py",
+      "git_blob": "3b079f6d33b58691c3852fa20ebb0487366dcb9d"
+    },
+    {
+      "path": "tools/ai/farmesh_cloud_regression/precipitation_probe.py",
+      "git_blob": "fc8cd21c016370bade751fc987c7058278cbc9b7"
+    },
+    {
+      "path": "tools/ai/test_regional_precipitation.py",
+      "git_blob": "a0aba1656718c1af11b985b22edc216ac71aa0c1"
+    },
+    {
+      "path": "tools/ai/weather_20261210/rain/README.md",
+      "git_blob": "558c2449e964bc6a96de86702d76b6f400532d96"
+    },
+    {
+      "path": "tools/ai/weather_20261210/rain/RainBehaviorChecks.java",
+      "git_blob": "75ce096d08c702c10c418575ec2a2c0316583ae3"
+    },
+    {
+      "path": "tools/ai/weather_20261210/rain/RainRendererLifecycleChecks.java",
+      "git_blob": "5003babf0ae9587089bd8e8bc7e4c96ce376bb25"
+    },
+    {
+      "path": "tools/ai/weather_20261210/rain/evidence/actual-mc-api-compile.txt",
+      "git_blob": "fc29e8393378af3a6470bec935d48f1f49c1b8d9"
+    },
+    {
+      "path": "tools/ai/weather_20261210/rain/evidence/cache-surface-checks.txt",
+      "git_blob": "0e33f128b937b92e0695fb54b3cb839bf3c0313e"
+    },
+    {
+      "path": "tools/ai/weather_20261210/rain/evidence/gpu-results.json",
+      "git_blob": "e1a0fef849776a304c56e67ac96dea4a8a1def4c"
+    },
+    {
+      "path": "tools/ai/weather_20261210/rain/evidence/java-results.json",
+      "git_blob": "1b4c9424975e5e5ed9ad9d559bfe7d5d644e2b50"
+    },
+    {
+      "path": "tools/ai/weather_20261210/rain/evidence/old-shader-failure.txt",
+      "git_blob": "2e1da5664fb9e8775d8c3d3fefd5822d23d31003"
+    },
+    {
+      "path": "tools/ai/weather_20261210/rain/evidence/old-shader-trajectory.json",
+      "git_blob": "2fcfa8eed5c1894f7483fd79f0a44966210f7fe1"
+    },
+    {
+      "path": "tools/ai/weather_20261210/rain/evidence/renderer-lifecycle-checks.txt",
+      "git_blob": "e3aaee33243b87cd071aa3b859e040372dab6e54"
+    },
+    {
+      "path": "tools/ai/weather_20261210/rain/evidence/retained-cache-checks.txt",
+      "git_blob": "e552c344545c981750c5a81240b2972c1bc75ef1"
+    },
+    {
+      "path": "tools/ai/weather_20261210/rain/evidence/retained-gpu-results.json",
+      "git_blob": "b67389bf7d851c518e6e18d86b100bff703b3584"
+    },
+    {
+      "path": "tools/ai/weather_20261210/rain/evidence/summary.json",
+      "git_blob": "c49a7c75cc95dacaa769c69bb8218ff872158839"
+    },
+    {
+      "path": "tools/ai/weather_20261210/rain/gpu_checks.py",
+      "git_blob": "ec99d055a49720e9fa9656b2acf83beb4bdd9ef7"
+    },
+    {
+      "path": "tools/ai/weather_20261210/rain/run_java_checks.py",
+      "git_blob": "49399df6720a73c523f102091755265c26ac42b6"
+    },
+    {
+      "path": "tools/ai/weather_immersion/README.md",
+      "git_blob": "5bb699d90e6b69edbae5888c7d411193958ecc48"
+    },
+    {
+      "path": "tools/ai/weather_immersion/compile_client.py",
+      "git_blob": "9a37e976a17301651f22b1ed6b4f9dac9cbd8f21"
+    },
+    {
+      "path": "tools/ai/weather_immersion/lighting/CloudGroundShadowChecks.java",
+      "git_blob": "16c485867e7fc57b8d7d57cd74e73f7fde709f74"
+    },
+    {
+      "path": "tools/ai/weather_immersion/lighting/README.md",
+      "git_blob": "0b46be4cd4e54298aff20cc2674e184347792aea"
+    },
+    {
+      "path": "tools/ai/weather_immersion/lighting/cloud_effect_routes.py",
+      "git_blob": "93eae3a3226a253a29e7e0f0a93099d83b25d09c"
+    },
+    {
+      "path": "tools/ai/weather_immersion/lighting/cloud_ground_gpu.py",
+      "git_blob": "38a2c6f7566c30b1b306ebfb56ea194b327ed955"
+    },
+    {
+      "path": "tools/ai/weather_immersion/lighting/cloud_shadow_frequency.py",
+      "git_blob": "d7dc1d94a3264d244c563d74152caac1a2c7be41"
+    },
+    {
+      "path": "tools/ai/weather_immersion/lighting/evidence/manifest.json",
+      "git_blob": "8aff01a779d97abea7c37610a4d03327397b514e"
+    },
+    {
+      "path": "tools/ai/weather_immersion/lighting/evidence/weather-cloud-motion.json",
+      "git_blob": "764bf9b2236c7fd8f1b52206a8957560daaf794d"
+    },
+    {
+      "path": "tools/ai/weather_immersion/lighting/evidence/weather-cloud-resources.json",
+      "git_blob": "be90a08b3848b39f4f46fb2b8ef45f873c838784"
+    },
+    {
+      "path": "tools/ai/weather_immersion/lighting/evidence/weather-effect-routes.json",
+      "git_blob": "e8e9a437311171c29ef80397a46de3584497b300"
+    },
+    {
+      "path": "tools/ai/weather_immersion/lighting/evidence/weather-effects-old-entry.json",
+      "git_blob": "66fe5d5e6d084987e89bc201e5e29bbc6f618431"
+    },
+    {
+      "path": "tools/ai/weather_immersion/lighting/evidence/weather-shadow-frequency.json",
+      "git_blob": "c2268ea56d8a6b15a01683eb72b2df079747f3ef"
+    },
+    {
+      "path": "tools/ai/weather_immersion/lighting/evidence/weather-shadow-gpu-cost.json",
+      "git_blob": "2d4b60519564199fe89daf090688eec63dc404d5"
+    },
+    {
+      "path": "tools/ai/weather_immersion/lighting/evidence/weather-shadow-java17.json",
+      "git_blob": "b3f925f205912d9df435171a75b7ea90149f8d21"
+    },
+    {
+      "path": "tools/ai/weather_immersion/lighting/evidence/weather-shadow-old-composite.json",
+      "git_blob": "8e624edc5d535a17da0e7471ed2d9843eec37991"
+    },
+    {
+      "path": "tools/ai/weather_immersion/lighting/evidence/weather-shadow-old-state.json",
+      "git_blob": "08f85d4418e88bd04c5a3f00f82cbdc22b75e572"
+    },
+    {
+      "path": "tools/ai/weather_immersion/lighting/run_cloud_ground_java.py",
+      "git_blob": "206fb47aef36d582f293f6a112e4feb204c70411"
+    },
+    {
+      "path": "tools/ai/weather_immersion/sound_lightning/README.md",
+      "git_blob": "c085f550feb5bb3ac116c51ca5313f83fd6f6ad9"
+    },
+    {
+      "path": "tools/ai/weather_immersion/sound_lightning/WeatherAudioChecks.java",
+      "git_blob": "ce19655e118a74da5b6e19277fcd5125036d017e"
+    },
+    {
+      "path": "tools/ai/weather_immersion/sound_lightning/evidence/fixed-field.txt",
+      "git_blob": "3228fee693ab9b0d89d73d803743605fa51c9aa2"
+    },
+    {
+      "path": "tools/ai/weather_immersion/sound_lightning/evidence/fixed-rain.txt",
+      "git_blob": "af32b4663b2b8ef726f649afb2eb6d4d78a08cd3"
+    },
+    {
+      "path": "tools/ai/weather_immersion/sound_lightning/evidence/fixed-thunder.txt",
+      "git_blob": "21aa44827b3859262b0707e92287af898c3548d3"
+    },
+    {
+      "path": "tools/ai/weather_immersion/sound_lightning/evidence/fixed-visual.txt",
+      "git_blob": "b3c5cf0362e8c5f7c8ffe73d57f2a3ab0db635f6"
+    },
+    {
+      "path": "tools/ai/weather_immersion/sound_lightning/evidence/lightning-gpu.json",
+      "git_blob": "3fd9d333e7a76a854893981df63bd63b441bd43a"
+    },
+    {
+      "path": "tools/ai/weather_immersion/sound_lightning/evidence/old-field.txt",
+      "git_blob": "721c22476c5dfeebd35d5f4b864c8a1ae615aba5"
+    },
+    {
+      "path": "tools/ai/weather_immersion/sound_lightning/evidence/old-rain.txt",
+      "git_blob": "f80cf5a3de6d1f474a350bc063a92f96dfd04bb5"
+    },
+    {
+      "path": "tools/ai/weather_immersion/sound_lightning/evidence/old-thunder.txt",
+      "git_blob": "8c31a393666517612d04b370d5bc661f2cd72e4c"
+    },
+    {
+      "path": "tools/ai/weather_immersion/sound_lightning/evidence/old-visual.txt",
+      "git_blob": "64a1a1f9700fa48802c8c271bb5f752380ad24f4"
+    },
+    {
+      "path": "tools/ai/weather_immersion/sound_lightning/evidence/results.json",
+      "git_blob": "24e10925e79500f5dddd2fa240166845ecc6b97b"
+    },
+    {
+      "path": "tools/ai/weather_immersion/sound_lightning/evidence/vanilla-reference.json",
+      "git_blob": "832497c7b583a559bc323be090b81f40360e8463"
+    },
+    {
+      "path": "tools/ai/weather_immersion/sound_lightning/fixtures.py",
+      "git_blob": "37a819648c035640213ce9472e2885671bc38ced"
+    },
+    {
+      "path": "tools/ai/weather_immersion/sound_lightning/lightning_gpu.py",
+      "git_blob": "743c5474d492c4a516077c1dc104fe5124bfd550"
+    },
+    {
+      "path": "tools/ai/weather_immersion/sound_lightning/run.py",
+      "git_blob": "c50ddf339dbdf6cc785a752012ff4d507d4a5915"
+    },
+    {
+      "path": "工作经验/INDEX.md",
+      "git_blob": "3b66c470795fa12360c526c2443d32138676b35d"
+    },
+    {
+      "path": "工作经验/lessons/weather-immersion.md",
+      "git_blob": "df7e536fd0cef519110df1e35783a6c5df34efb4"
+    }
+  ],
+  "followup": {
+    "candidate": "40041578643632545d44249012aabea5a5300d00",
+    "tree": "72c492cc8c05e2bed3d8cff4b0c97166433cdb36",
+    "parent": "a3a515e727a8413a0397cf2b752d4d67da750d3b",
+    "changed_files": 12,
+    "production_files_changed": [
+      "src/main/java/com/yourname/radaraddon/weather/client/RainSurface.java"
+    ],
+    "finding": "RAIN-1",
+    "independent_review": "tools/ai/weather_immersion/review/FINAL.md",
+    "reviewed_source_no_known_remaining_defects": true,
+    "full_release_gate_closed": false,
+    "live_game_gate_closed": false
+  }
+}
+
