@@ -29,6 +29,8 @@
         "MixinEntityWetAirNoWait",
         "MixinEntityRiderFluidScope",
         "MixinLevelRiderFluidNoWait",
+        "MixinEntityRiderWallScope",
+        "MixinLevelRiderWallNoWait",
         "MixinGrassReadyArea",
         "MixinRiderWorldBlockCollisions",
         "MixinCanaryRiderWorldHeight",

@@ -5,6 +5,7 @@ public final class FlightReadScope {
     private static final ThreadLocal<Object> WEATHER = new ThreadLocal<>();
     private static final ThreadLocal<Object> SUPPORT = new ThreadLocal<>();
     private static final ThreadLocal<Object> FLUID = new ThreadLocal<>();
+    private static final ThreadLocal<Object> WALL = new ThreadLocal<>();
     private FlightReadScope() {}
 
     public static Object enterWeather(Object level) { Object previous = WEATHER.get(); WEATHER.set(level); return previous; }
@@ -16,4 +17,7 @@ public final class FlightReadScope {
     public static Object enterFluid(Object player) { Object previous = FLUID.get(); FLUID.set(player); return previous; }
     public static void leaveFluid(Object previous) { FLUID.set(previous); }
     public static Object fluid() { return FLUID.get(); }
+    public static Object enterWall(Object player) { Object previous = WALL.get(); WALL.set(player); return previous; }
+    public static void leaveWall(Object previous) { WALL.set(previous); }
+    public static Object wall() { return WALL.get(); }
 }
