@@ -45,3 +45,5 @@
 - 新范围：RiderWorldHeight.isFlightSeat统一识别上述两个已审阅座椅，support/wet-air沿用全部原世界/船坞/驻留/速度限制；其他座椅仍排除。56生产方法检查和旧750反例过；独立审查补充实际座椅与ae87反例中。
 - 030950-candidate-18f4e运行诊断探针：逐帧CPU与>70ms线程栈，仅定位、不纳入FPS验收。已观察到纹理/顶点上传native调用及客户端tick追赶，尚未证明单一根因。JFR ThreadAllocationStatistics在024317记录111s约173GiB实际线程分配，道路worker占42.35GiB；不是ObjectAllocationSample估算。未擅自关闭道路、降低画质或改正式配置。
 - seat_2独立复核无阻断：SeatblockBlock.sit在原船坞block创建座椅并正常startRiding，座椅无positionRider坐标改写；既有双船坞边界成立。36项两种座椅湿空气边界、29实际ASM/JVM、56读路径与旧支持反例过；ae87真实旧missingWorldColumn在seat_2正向准确失败。030950诊断已END2200；下一步封存含座椅修复的候选实测。
+- ff1b4f6a9d9c / clean reobf+seal通过，SHA256 a5a7af2dc593b6a82b7cbcf0a524aad538c37bd82e61db060d78603b55f5ecce。031747-candidate-41e7f正在同PAC冻结探针复测；截图确认真实座椅/战区低空/100m/s飞控。正式包仍C6405611未替换。
+- 030950最长采样帧flight331为840.76ms，线程CPU187.5ms；JFR该窗口无GC，18个SafepointBegin合26.54ms、VM操作合5.61ms。03:13:02附近machineTotal98.72%/JVM94.70%，线程CPU热点主要道路与4个DH World Gen。尚不能由单次相关性判定唯一根因。准备了FLIGHT_VISIBLE=1前台窗口对照路径（语法过，运行待验），其余冻结世界/画质/依赖/静音patch不变。

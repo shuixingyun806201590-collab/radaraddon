@@ -53,7 +53,8 @@ def immutable(src,dst):
 
 def worker(args,run):
     cfg,base,probe,options=paths()
-    desktop=bg.check_private()
+    visible=os.environ.get('FLIGHT_VISIBLE')=='1'
+    desktop=bg.input_name() if visible else bg.check_private()
     physically_available(args.heap)
     if os.environ.get('CLOUD_RUNTIME')=='java25':
         bg.verify_openal()
@@ -66,6 +67,17 @@ def worker(args,run):
         with receipt.open('wb') as fout:
             rc=bg.start([cfg['java'],*flags,'-cp',str(audio/'helpers'),'SilentProbe'],BENCH,fout,desktop).wait()
         assert rc==0 and 'mixer=HSE Silent softwareBytes=17640 frames=4410' in receipt.read_text()
+    elif visible:
+        bg.verify_openal()
+        audio=BENCH/'background-audio/game'
+        patch=audio/'hse-silent.jar'
+        spec=json.loads((audio/'verified.json').read_text(encoding='utf8'))
+        flags=['--patch-module=java.desktop='+str(patch)]
+        assert Path(cfg['java']).samefile(spec['java']) and flags==spec['flags'] and digest(patch)==spec['sha256']
+        receipt=run/'silent-java.log'
+        with receipt.open('wb') as fout:
+            rc=subprocess.run([cfg['java'],*flags,str(audio/'SilentProbe.java')],cwd=BENCH,stdout=fout,stderr=subprocess.STDOUT,creationflags=subprocess.CREATE_NO_WINDOW).returncode
+        assert rc==0 and 'mixer=HSE Silent softwareBytes=17640 frames=4410' in receipt.read_text(encoding='utf8')
     else:
         flags=bg.silent_jvm_flags(cfg['java'])
     game=run/'game'
@@ -113,7 +125,7 @@ def worker(args,run):
     (run/'mods.txt').write_text('\n'.join(names)+'\n',encoding='utf8')
     meta={'role':args.role,'seed':1035533366142517453,'probe':digest(probe),'jarSha256':digest(args.mod),'diagnostics':os.environ.get('CLOUD_DIAGNOSTICS','none'),
        'templateSha256':digest(base),'planeSha256':digest(game/'noxes.tsv'),'heapMB':args.heap,'jfr':'off',
-       'privateDesktop':desktop,'viewDistance':13,'distant':64,'seedInputFiles':['level.dat'],'modCount':len(names)+2,'safepointLogging':True,
+       'privateDesktop':None if visible else desktop,'visibleDesktop':desktop if visible else None,'viewDistance':13,'distant':64,'seedInputFiles':['level.dat'],'modCount':len(names)+2,'safepointLogging':True,
        'case':os.environ['FLIGHT_CASE'],'optionsSha256':digest(game/'options.txt'),'dhConfigSha256':digest(game/'config/DistantHorizons.toml'),
        'riderConfigSha256':digest(game/'config/radaraddon-vsahead.toml'),'options':{k:re.search('(?m)^'+k+':(.*)$',options)[1].strip() for k in ('renderDistance','simulationDistance','enableVsync','maxFps','graphicsMode','resourcePacks')}}
     meta.update(dhVersion=os.environ['DH_AB_VERSION'],dhJarSha256=digest(dh),dhFilename=dh.name)
@@ -165,7 +177,8 @@ def worker(args,run):
         '--fml.forgeGroup','net.minecraftforge','--fml.mcpVersion','20230612.114412','--width',os.environ.get('CLOUD_WIDTH','1600'),'--height',os.environ.get('CLOUD_HEIGHT','900'),'--quickPlaySingleplayer',world.name]
     with (run/'console.log').open('wb') as fout:
         physically_available(args.heap)
-        proc=bg.start(argv,game,fout,desktop)
+        proc=subprocess.Popen(argv,cwd=game,stdin=subprocess.DEVNULL,stdout=fout,stderr=subprocess.STDOUT,creationflags=subprocess.CREATE_NO_WINDOW) if visible else bg.start(argv,game,fout,desktop)
+        if visible: proc.handle=int(proc._handle) # Existing Windows saved-world cleanup reads the process handle.
         print('Transition client',proc.pid,run,flush=True)
         sys.path.insert(0,str(BENCH/'weather-1203'))
         import dh_ab_cleanup
@@ -206,6 +219,10 @@ def main():
     name='HseFlight_'+uuid.uuid4().hex
     run=HERE/'runs'/(datetime.now().strftime('%Y%m%d-%H%M%S')+'-'+args.role+'-'+name[-5:])
     run.mkdir(parents=True)
+    if os.environ.get('FLIGHT_VISIBLE')=='1':
+        os.environ.update({bg.EVIDENCE:str(run),'ALSOFT_DRIVERS':'null','ALSOFT_LOGLEVEL':'3','ALSOFT_LOGFILE':str(run/'openal.log')})
+        print(run,flush=True)
+        return worker(args,run)
     handle=bg.checked(bg.create_desktop(name,None,None,0,0x00CF,None))
     try:
         os.environ.update({bg.PRIVATE:name,bg.EVIDENCE:str(run),'ALSOFT_DRIVERS':'null','ALSOFT_LOGLEVEL':'3','ALSOFT_LOGFILE':str(run/'openal.log')})
