@@ -16,3 +16,12 @@
 - compileJava 首轮通过；26项PAC状态/NBT检查通过。复核补充真实repairReady边界、旧记录丢失迁移、reset/convert清状态与雷达等待后，最终检查待执行。
 - 独立审查 /root/review_pac：阻断为旧挑战已prune的组件无法恢复，已补缺失重建；其余复核点已修。无实机结论。
 - PAC3为战役逻辑库存16发，现有模型仍12个槽位，未改玩家发射架；授权和扣弹均受逻辑库存与pending UUID保护。
+
+## 最终结果
+- 源码提交：integrate-sead-dead-20261210@68625539b7e3，已推 GitHub。
+- 最后雷达等待断言曾在编译进行中新增，旧class触发失败；冻结源码后统一重编译，最终36项全部通过（build/pac-release.log）。没有删除或放宽该断言。
+- 独立源码复核提出的阻断已修完；实机玩法、地图和发射表现未验。
+- `pacCycleChecks reobfJar --offline`：BUILD SUCCESSFUL，36项过、sealCores三核心封存过；包内commit=68625539b7e3，dirty=false。
+- 海猴已替换：SHA256 C26017A3AF5DB4AC43C83429A7DF512012CF157D740150BF28AD1740E3A01876；旧D7F7FA44已备份。
+- 备份/构建证据：D:/CodexBuilds/releases/pac-sead-dead-20261210-68625539b。
+- 部署前无Minecraft进程，未启动正式存档；只替换海猴，专服/其他整合包未同步，双端须同包。战役协议12。
