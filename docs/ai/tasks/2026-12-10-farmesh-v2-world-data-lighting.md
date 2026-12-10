@@ -38,7 +38,7 @@ TK-023 的旧“服务端只取高度、不生成区块”适用于高速粗地�
 
 初始源码 A 已推送：[`1789d7a10607c261c877dc45dc1a914077273352`](https://github.com/shuixingyun806201590-collab/radaraddon/commit/1789d7a10607c261c877dc45dc1a914077273352)，独立分支 `fix/farmesh-v2-20261210`；完整源码 tree 为 `0196cfe1ba7192b73cc308fcc2c3ed42e1b54091`。GitHub compare 证实唯一 parent / merge-base 为卡头 `46068567`，166 个增量文件与发布清单相同，没有无关删除。交付记录 B `f879b986dbb5692579b98d8c7d3ade99c6c452b7` 只补文档与证据，首审驳回及原始失败保留于第 8 段。
 
-返修内容：R1 完整 GPU 交接证明；R2 近城完成连接待办与 R2b 分片间编辑依赖；R3 旧 capture runner 依赖；R4 专服气候取色。返修源码提交与交付 head 待发布后在本段记录，不将本地未发布代码当交付。
+返修源码 C 已发布为 [`fa0549cab509dc408d68bada485d5ffe4295d9a7`](https://github.com/shuixingyun806201590-collab/radaraddon/commit/fa0549cab509dc408d68bada485d5ffe4295d9a7)，完整 tree `d32ccb9e4a75f1e855928264889777bc662ce98e`，唯一 parent 为 B。C 对 B 的 156 项差异与发布清单逐项一致，其中 21 个生产文件、26 个测试/工具；其余为文档和证据，没有删除。C 包含 R1 完整 GPU 交接证明、R2 近城完成连接待办与 R2b 分片间编辑依赖、R3 runner 依赖、R4 专服气候取色。此次交付记录只补 C 身份/状态，不改生产及工具；正式复审在第 8 段记录其准确远端 head。
 
 发布以卡头完整 tree 为基底，不推送本地稀疏 Git 历史。原基线文件核对见 [base-identity.json](../evidence/farmesh-v2-20261210/base-identity.json)。
 
