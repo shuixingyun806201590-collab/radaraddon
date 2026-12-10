@@ -46,6 +46,14 @@ public final class FlightPassengerRead {
                 && missing(player, level, pos.getX() >> 4, pos.getZ() >> 4);
     }
 
+    /** The no-support getOnPos(0.500001F) cell used for LivingEntity.travel friction. */
+    public static boolean missingTravelFloor(ServerPlayer player, ServerLevel level, BlockPos pos) {
+        return !(player instanceof FakePlayer)
+                && pos.getX() == player.getBlockX() && pos.getZ() == player.getBlockZ()
+                && pos.getY() == Mth.floor(player.getY() - (double) 0.500001F)
+                && missing(player, level, pos.getX() >> 4, pos.getZ() >> 4);
+    }
+
     private static boolean missing(ServerPlayer player, ServerLevel level, int cx, int cz) {
         // Validate the real world, server thread, current seat and ready-column boundary
         // before consulting the main-thread movement history. No global chunk gate changes.
