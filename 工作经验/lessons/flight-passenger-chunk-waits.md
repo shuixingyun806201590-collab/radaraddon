@@ -31,11 +31,11 @@ SeatblockBlock.sit 在座椅原方块坐标创建 Seat2Entity，正常 startRidi
 
 ## 导弹地形采样的持续开销
 
-AmmoHeightWorker每区块9×9点重复构建NoiseChunk；复用ContinentNativeColumns逐线程64-buffer缓存，保留原采样和snapshot失效。真实MC573项与整包324点差分过；4×81点冷CPU328–375→31–47ms。微测不等于整包流畅；固定PAC单对TPS13.9→17.6、FPS仍13。网格稠密度与道路/城市边界另见[高度缓存](terrain-height-cache-density.md)。
+AmmoHeightWorker的9×9网格复用ContinentNativeColumns逐线程64-buffer，保留采样和snapshot失效；真实MC573项/整包324点差分过。微测收益不等于交战流畅；道路/城市稠密度边界见[高度缓存](terrain-height-cache-density.md)。
 
 独立Forge mapped runtime仅Bootstrap不足：必须初始化真实BlockState.initCache，并断言石头solid、水非solid和采样海陆高度非空；否则新旧两侧都会回最小高度，形成假的等价通过。首轮此类成绩已作废。工具tools/ai/flight_stalls_1211/test_ammo_height_cache.py固定旧源码ref，避免提交后把新路径误作基线。
 
 入口：RiderWorldHeight、MixinEntityRiderNoSyncChunk、MixinEntityWetAirNoWait、WetAirReadTransform、FlightReadScope；专项 tools/ai/flight_stalls_1211。
 
-眼部旧MixinContraptionEyeFluid漏真实乘员；pending票不算FULL。WALL只包原anyMatch，混合已加载墙仍true；floor保留float 0.2F与异位support/VS分支，前序getOnPos缓存support读仍未覆盖。后续body碰撞和Slice&Dice雨水HEAD再次等块：只对乘员小body扫掠/原feet与头顶两格，未就绪世界列才跳过，保留原雨水短路及已加载列。
-眼部69/旧22/身体108、Wall98、Floor230、body/rain166专项过且封存包实飞。065902约100速/290米转弯58FPS/20TPS，仍有169ms长帧；下一轮又抓到isInBubbleColumn等待7.8秒，修复待验见任务卡。不能用单轮无长park断言永不等块，也不能把GC参数对照中的所有停顿归因GC。
+眼部旧MixinContraptionEyeFluid漏真实乘员；pending票不算FULL。WALL只包原anyMatch，已加载墙仍true；floor保留float 0.2F。travel自身液体、摩擦、攀爬feet缓存及getOnPos前序support读须分别审；临时AIR不得写feet缓存。body小扫掠/雨水原feet和头顶格保留FULL与短路；VS船坞/HEAD及远处support保持原读。
+眼部/Wall/Floor/body/rain专项及封存启动过。065902为58FPS/20TPS，下一轮气泡柱仍等7.8秒；气泡179项修补后实飞又抓到travel液体读等2.9秒（31FPS/18.6TPS），移动后续路径待验见卡。熔岩randomTick已有isLoaded/hasChunkAt也只验票；只加强原守卫FULL检查，3251项证明已加载RNG/Forge点火一致，整包待验。不能凭单轮无长park断言解决，或把GC对照的所有停顿归因GC。
