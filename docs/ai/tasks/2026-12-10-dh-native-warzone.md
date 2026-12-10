@@ -1,9 +1,9 @@
 # DH-NATIVE-1：DH 原生远景与战区城市、据点提前准备
 
-- 状态：源码实现与专项完成；候选待推送/独立审查，整包与实机未验
+- 状态：源码与专项已推，独立审查中；整包与实机未验
 - 用户：2026-12-10 明确将远景路线收回 DH 扩展；要求提前显示战区据点、城市，并回复“按你的思路来吧”。本次直接指派 GPT 执行，覆盖一般模型分工；沿用独立分支开发授权。
 - 执行/构建负责人：GPT /root；并行实现 dh_native_client（客户端）、dh_current_path_audit（城市/据点）、dh_extension_research（DH 适配）。
-- 独立审查：实现交付并推送后另启独立会话；实现者不填审查通过。
+- 独立审查：/root/dh_native_independent_review（全新会话，绑定已推源码候选）；实现者不填审查通过。
 - 基线：integrate-20261014@4f1098cbe0bb630d0b32b144108753b67ea4880d；完整 tree 4cd99f9c4129411db75d6319382b104bf6b6452f。
 - 分支：feat/dh-native-warzone-20261210；本地隔离目录 /workspace/scratch/723b5641ed0e/radaraddon-dh-native-20261210。
 - 本地为按 GitHub blob 验证的稀疏工作副本，不得推送本地根提交或用稀疏 tree 覆盖完整仓库。
@@ -52,7 +52,7 @@ DH 负责地形、建筑和树林的 LOD、网格与绘制。扩展独立提出�
 
 - 基线文件逐 blob 校验 259/259，追加只读编译依赖同样比对 GitHub blob；发布从完整远端 tree 构造补丁，不推稀疏本地祖先。
 - 代码实现：客户端 native/legacy/off、独立协议15需求、服务端有界 FULL/更新队列、公共 DH 适配、城市固定后端与静态据点分片已完成；专项已完成。
-- GitHub：已创建 `feat/dh-native-warzone-20261210`；候选提交将在推送后记录。
+- GitHub：`feat/dh-native-warzone-20261210` 源码候选 **98ed99108d3402e1f3ffddc8fe7269b9d18b811d**，tree `64e29eaaec619d10f25b7ea8d7d2d58031378b1f`。随后文档提交只记录此候选。GitHub compare 为 ahead1/behind0、merge-base=冻结基线，93文件仅新增/修改、没有无关删除；[文件身份清单](../evidence/dh-native-20261210/delivery-manifest.json)。
 - 整包构建已尝试但止于 Gradle bootstrap；`sealCores` 未执行、发行 jar 未产生、未部署。见 [完整构建记录](../evidence/dh-native-20261210/build-attempt.md)。
 
 ## 6 结果与自检
@@ -64,7 +64,8 @@ DH 负责地形、建筑和树林的 LOD、网格与绘制。扩展独立提出�
 - [x] DH 适配严格真实世界身份，唯一受限worker、超时熔断；成功仅SUBMITTED_UNCONFIRMED。
 - [x] 旧客户端生产入口在回归条件下按预期失败；服务端grace/实际世界边界两项先观察失败再修复。
 - [x] 已把实际API编译、边界fixture、完整构建失败与实机未验分开记录；没有FPS提升声明。
-- [ ] 推送候选后独立审查（不得由实现者填写通过）。
+- [x] 候选已推远端并核对完整tree基底/祖先/文件清单。
+- [ ] 全新会话已接独立审查；结果待审查者签署。
 
 已完成专项：
 
@@ -87,4 +88,4 @@ DH 负责地形、建筑和树林的 LOD、网格与绘制。扩展独立提出�
 
 ## 8 独立审查
 
-未开始。
+全新审查会话已开始核对源码候选 `98ed99108d3402e1f3ffddc8fe7269b9d18b811d`；尚未出具结论。
