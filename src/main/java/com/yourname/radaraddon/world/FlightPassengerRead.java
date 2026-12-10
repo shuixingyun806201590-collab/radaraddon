@@ -1,0 +1,41 @@
+package com.yourname.radaraddon.world;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Mth;
+import net.minecraft.world.phys.AABB;
+import net.minecraftforge.common.util.FakePlayer;
+
+/** Passenger-only world reads. The existing carried gate may linger through a brief terrain wait. */
+public final class FlightPassengerRead {
+    private FlightPassengerRead() {}
+
+    /** A small world-body sweep; never an arbitrary collision search or shipyard query. */
+    public static boolean bodyQuery(ServerPlayer player, AABB query) {
+        if (player instanceof FakePlayer || !RiderWorldHeight.isFlightSeat(player.getVehicle())) return false;
+        AABB body = player.getBoundingBox();
+        return query.minX >= body.minX - 1 && query.maxX <= body.maxX + 1
+                && query.minY >= body.minY - 1 && query.maxY <= body.maxY + 1
+                && query.minZ >= body.minZ - 1 && query.maxZ <= body.maxZ + 1;
+    }
+
+    public static boolean missingBodyColumn(ServerPlayer player, ServerLevel level, AABB query, int cx, int cz) {
+        return bodyQuery(player, query) && missing(player, level, cx, cz);
+    }
+
+    /** The two positions used by Entity.isInRain: feet, then the top of its body. */
+    public static boolean missingRainCell(ServerPlayer player, ServerLevel level, BlockPos pos) {
+        return !(player instanceof FakePlayer)
+                && pos.getX() == player.getBlockX() && pos.getZ() == player.getBlockZ()
+                && (pos.getY() == player.getBlockY() || pos.getY() == Mth.floor(player.getBoundingBox().maxY))
+                && missing(player, level, pos.getX() >> 4, pos.getZ() >> 4);
+    }
+
+    private static boolean missing(ServerPlayer player, ServerLevel level, int cx, int cz) {
+        // Validate the real world, server thread, current seat and ready-column boundary
+        // before consulting the main-thread movement history. No global chunk gate changes.
+        return RiderWorldHeight.missingWorldColumn(player, level, cx, cz)
+                && (RiderChunkGate.movingSeat(player, player.getVehicle()) || RiderChunkGate.fast(player));
+    }
+}

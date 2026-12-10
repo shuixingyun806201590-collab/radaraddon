@@ -3,6 +3,7 @@ package com.yourname.radaraddon.mixin;
 import com.yourname.radaraddon.world.RiderSupportHeight;
 import com.yourname.radaraddon.world.FlightReadScope;
 import com.yourname.radaraddon.world.RiderWorldHeight;
+import com.yourname.radaraddon.world.FlightPassengerRead;
 import java.util.function.BiFunction;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Cursor3D;
@@ -32,6 +33,7 @@ public abstract class MixinRiderWorldBlockCollisions {
     @Shadow(aliases = "f_186394_", remap = false) @Final private Cursor3D cursor;
     @Unique private ServerPlayer radaraddon$heightRider;
     @Unique private ServerPlayer radaraddon$supportRider;
+    @Unique private ServerPlayer radaraddon$bodyRider;
 
     @Inject(method = "<init>", at = @At("RETURN"), remap = false, require = 1)
     private void radaraddon$worldBox(CollisionGetter world, Entity entity, AABB input, boolean suffocatingOnly,
@@ -41,6 +43,8 @@ public abstract class MixinRiderWorldBlockCollisions {
             radaraddon$heightRider = p;
         if (entity instanceof ServerPlayer p && world == p.level() && FlightReadScope.support(p))
             radaraddon$supportRider = p;
+        if (entity instanceof ServerPlayer p && world == p.level() && world.getClass() == ServerLevel.class
+                && FlightPassengerRead.bodyQuery(p, input)) radaraddon$bodyRider = p;
     }
 
     @Group(name = "radaraddonWorldCollisionColumn", min = 1, max = 1)
@@ -60,6 +64,10 @@ public abstract class MixinRiderWorldBlockCollisions {
     }
 
     @Unique private BlockGetter radaraddon$column(CollisionGetter world, int cx, int cz, int x, int z) {
+        ServerPlayer body = radaraddon$bodyRider;
+        if (body != null && world instanceof ServerLevel level
+                && FlightPassengerRead.missingBodyColumn(body, level, box, cx, cz))
+            return EmptyBlockGetter.INSTANCE;
         ServerPlayer support = radaraddon$supportRider;
         if (support != null && FlightReadScope.support(support) && world instanceof ServerLevel level
                 && RiderWorldHeight.missingWorldColumn(support, level, cx, cz))
