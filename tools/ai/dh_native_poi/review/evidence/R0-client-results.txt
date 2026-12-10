@@ -1,0 +1,35 @@
+source_candidate=98ed99108d3402e1f3ffddc8fe7269b9d18b811d
+review=independent production client rerun
+
+
+## real-api
+
+compile.log
+compiler_exit_code=0
+
+checks.log
+exit_code=0
+[18:30:34] [main/WARN]: [DhGround] the other side sends far ground native DH POI demand in layout 14, this side reads 15: radaraddon differs between server and client; far ground skipped (both need the same radaraddon jar)
+Native config + lease + real 1.20.1 FriendlyByteBuf: 227 assertions; Forge/server dispatch are explicit fixtures
+
+
+## client-boundaries
+
+compile.log
+compiler_exit_code=0
+
+checks.log
+exit_code=0
+Actual DhGroundClient native/legacy/off routing and delayed-group cleanup: 37 assertions; Minecraft/render/DH calls are explicit fixture boundaries
+
+
+## before-entry-point-fixed-name
+
+compile.log
+compiler_exit_code=0
+
+checks.log
+exit_code=1
+Exception in thread "main" java.lang.AssertionError: native executed legacy terrain/object/fallback work
+	at com.yourname.radaraddon.dhground.client.DhNativeRoutingChecks.require(DhNativeRoutingChecks.java:14)
+	at com.yourname.radaraddon.dhground.client.DhNativeRoutingChecks.main(DhNativeRoutingChecks.java:27)

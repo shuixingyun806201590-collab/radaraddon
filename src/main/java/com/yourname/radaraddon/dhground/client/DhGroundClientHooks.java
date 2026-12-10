@@ -13,7 +13,7 @@ public final class DhGroundClientHooks {
 
 	/** FM2-1b: true columns, for the mesh to lay in (DhGroundTruthClient). */
 	public static void truth(com.yourname.radaraddon.dhground.DhGroundTruthPacket m) {
-		DhGroundTruthClient.received(m);
+		if (DhGroundMesh.on()) DhGroundTruthClient.received(m);
 	}
     public static void radius(com.yourname.radaraddon.dhground.DhGroundRadiusPacket m) {
         DhGroundFlightRadius.received(m);

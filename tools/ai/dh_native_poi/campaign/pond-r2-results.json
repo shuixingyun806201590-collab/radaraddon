@@ -1,0 +1,98 @@
+{
+  "scope": "R2 durable pond contention and native campaign pause gate",
+  "before_source": "Six preserved pre-R2 production files; exact Git blobs listed below",
+  "live_forge_dh": false,
+  "runtime": "Official Minecraft 1.20.1 classes; actual CityBuild, pond, intent-store and prepare-queue production source",
+  "boundaries": [
+    "Probe world/player",
+    "Physical chunk/ticket backend",
+    "Pond world-path and identity adapter",
+    "Unrelated planner/campaign services"
+  ],
+  "before": {
+    "status": "EXPECTED_FAILURE",
+    "stage": "checks",
+    "exit_code": 1,
+    "baseline_source": "/workspace/scratch/723b5641ed0e/pond-r2-baseline",
+    "reason": "pending durable fill retained unrelated construction lease"
+  },
+  "after": {
+    "status": "PASS",
+    "exit_code": 0,
+    "assertions": 86761,
+    "unchanged_resident_bound": 6
+  },
+  "before_log": [
+    "Exception in thread \"main\" [18:58:26] [main/INFO]: [STDERR]: java.lang.AssertionError: pending durable fill retained unrelated construction lease",
+    "[18:58:26] [main/INFO]: [STDERR]: \tat com.yourname.radaraddon.campaign.DurablePondProgressChecks.check(DurablePondProgressChecks.java:31)",
+    "[18:58:26] [main/INFO]: [STDERR]: \tat com.yourname.radaraddon.campaign.DurablePondProgressChecks$Scenario.step(DurablePondProgressChecks.java:123)",
+    "[18:58:26] [main/INFO]: [STDERR]: \tat com.yourname.radaraddon.campaign.DurablePondProgressChecks$Scenario.finish(DurablePondProgressChecks.java:139)",
+    "[18:58:26] [main/INFO]: [STDERR]: \tat com.yourname.radaraddon.campaign.DurablePondProgressChecks.main(DurablePondProgressChecks.java:172)"
+  ],
+  "after_log": [
+    "[18:58:26] [main/INFO]: [STDOUT]: PASS durable_city_entry cities=6 preloaded=false captureLag=0 elapsedTicks=195 peakReadyAndFlight=6 dependencyAcquires=36 allBuilt=true",
+    "[18:58:26] [main/INFO]: [STDOUT]: PASS durable_city_entry cities=8 preloaded=true captureLag=0 elapsedTicks=236 peakReadyAndFlight=6 dependencyAcquires=48 allBuilt=true",
+    "[18:58:26] [main/INFO]: [STDOUT]: PASS durable_city_entry cities=8 preloaded=true captureLag=300 elapsedTicks=2235 peakReadyAndFlight=6 dependencyAcquires=48 allBuilt=true",
+    "[18:58:26] [main/INFO]: [STDOUT]: PASS durable_city_entry cities=1 preloaded=true captureLag=0 elapsedTicks=189 peakReadyAndFlight=1 dependencyAcquires=6 allBuilt=true",
+    "[18:58:26] [main/INFO]: [STDOUT]: PASS durable_city_entry cities=1 preloaded=true captureLag=0 elapsedTicks=203 peakReadyAndFlight=1 dependencyAcquires=11 allBuilt=true",
+    "[18:58:26] [main/INFO]: [STDOUT]: PASS durable_intent_pause_pressure_disable_backend_near_reload_clear",
+    "[18:58:26] [main/INFO]: [STDOUT]: PASS DurablePondProgressChecks assertions=86761 actualCityBuild=true actualQueue=true actualIntentStore=true officialMC=true liveForgeDH=false"
+  ],
+  "city_regression_log": [
+    "[18:58:26] [main/INFO]: [STDOUT]: PASS remote_city_checks=370 actualMC=BlockState,FluidState,ChunkPos,ShapeUpdate apiCompile=ServerLevel,ServerChunkCache explicitBoundary=level,tickets,road,planner liveServer=false",
+    "[18:58:26] [main/INFO]: [STDOUT]: PASS NativeCityRoutingChecks 14 additional native/mixed/pond lifecycle checks; no live Forge/DH claim",
+    "[18:58:30] [main/INFO]: [STDOUT]: PASS near_city_completion_checks=18 actualMC=BlockState,ShapeUpdate actualBuilder=true explicitBoundary=level,player,pondReady",
+    "[18:58:33] [main/INFO]: [STDOUT]: PASS shape_edit_between_slices_checks=214 repeatedWaitAssertions=200 actualMC=ShapeUpdate explicitBoundary=level,tickets liveServer=false"
+  ],
+  "production_files": [
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignCityBuild.java",
+      "before_blob": "a72a6f13210e952f4194b4a02228c0c744ab67bd",
+      "after_blob": "2c6e9b8a9eed86a04918738819f88e1200863f1f",
+      "after_sha256": "acc57f572b6c4c1897f5ad7942acfba8c1857c9a597ec0365bfc9e16444bb4ef"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignCityPondLevel.java",
+      "before_blob": "1bf3c1a5ed9205d177ed0d7b671044ba2eb421e4",
+      "after_blob": "0f5a9247c8054176035f65ba9c87bb05ba8d536f",
+      "after_sha256": "b65bfeac3e9969b0a2b59866865f20e3f28d4e49a784d56e30f550b29291c29f"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignCityPonds.java",
+      "before_blob": "da194b944c7369d3002bcfcd8c5a394ed0e46dcd",
+      "after_blob": "4b4e81045b2c144f8a5e6ef5831319bf8def241d",
+      "after_sha256": "b30a6aa06de75ced2efeb3c4ffa6c2575d11dd74d4193994bf3c2ec3b275aabc"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignCityWork.java",
+      "before_blob": "543509903d3b144133c7a955b5302b1772b2bd29",
+      "after_blob": "52581249c85159ef688bb21d72f6c3569b1ac739",
+      "after_sha256": "b7ed8fb383534cd39cf6bd31629c4636c51ad590a5d1984563425dcedd30a066"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignFarPreparation.java",
+      "before_blob": "4960285783c31d4826fd5f237a63ec62121dc7b7",
+      "after_blob": "dea8ca6f73a57c87c173ab485839231e36ae5d7d",
+      "after_sha256": "c2e97269b6cd448df84ea686eba32fe09c95574cc5af16be360247808bfdd6b3"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/city/CityPondDependencies.java",
+      "before_blob": "9add0af530c81e6c506cad44841cca7091e5b2d3",
+      "after_blob": "9586c4320cab94e446312138f5c7317b906f4fcc",
+      "after_sha256": "feb2ed347b77b120ae92d1a0bdbdce7f4a3e670fbe642daccee14e93496ad470"
+    }
+  ],
+  "r1_source_sha256": {
+    "CampaignVillageTemplateLoad.java": "67019d77e457c6c2c4f605cd06890d46fa9b61e835fd5bc5cbff2717d22722c8",
+    "CampaignVillageTemplateMetadata.java": "7b4bbde2c0e97430c13679ee8e4e2c22dbc13eb0c0f4b8702dab7c2145894881"
+  },
+  "not_rerun": [
+    "R1 shipped templates",
+    "Unchanged protocol/client/DH-service checks"
+  ],
+  "not_established": [
+    "Live Forge/DH loading, persistence and rendering",
+    "Whole modpack build",
+    "Same-scene FPS/MSPT"
+  ]
+}

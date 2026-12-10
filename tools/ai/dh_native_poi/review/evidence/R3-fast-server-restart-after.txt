@@ -1,0 +1,30 @@
+Independent R3 repair verification
+
+Reviewed pushed candidate: 74ce4f62d87991ed03bf0c8c956a41ff770c622d
+Compared against 6084967554e81ce52bcb057e2d62107a90c27bcb: only two production files changed, independently retrieved from GitHub and matched to local Git blob hashes.
+DhPoiServer blob: d3ef84697e6c64b6ceb3072b95dcfb49a5f1271c
+DhPoiDhAccess blob: 7cef15ad9d7e6c57f0e0cd339bd29f2a51aa9711
+Same commands and test source as R3-fast-server-restart-before.txt.
+
+Normal case; exit 0
+Boundaries: actual production service/adapter/scheduler; MC/Forge/project fixtures; official DH API interfaces with controlled proxies.
+DhPoiServer.java sha256=ce3c51615e52492322294668d4861158b943b09d43a2a57a61d57a282e3c658c
+DhPoiDhAccess.java sha256=dbfec00472c7c937edd4ae2a0dce9fbfb6994ad1832517c822ea00a1c8426095
+DH jar sha1=5667440fdca4d4543c345c9ba6fda2dda64928ca
+Compilation exit=0
+[0.001s][warning][perf,memops] Cannot use file /tmp/hsperfdata_agent/31 because it is locked by another process (errno = 11)
+normalClose=true oldWorkerTerminated=true poisoned=false factoryReplacementReady=true serviceCachesClosedOld=false newWorldAvailable=true
+PASS normal server restart resumes only after old worker termination
+Behavior exit=0
+
+Poisoned case; exit 0
+Boundaries: actual production service/adapter/scheduler; MC/Forge/project fixtures; official DH API interfaces with controlled proxies.
+DhPoiServer.java sha256=ce3c51615e52492322294668d4861158b943b09d43a2a57a61d57a282e3c658c
+DhPoiDhAccess.java sha256=dbfec00472c7c937edd4ae2a0dce9fbfb6994ad1832517c822ea00a1c8426095
+DH jar sha1=5667440fdca4d4543c345c9ba6fda2dda64928ca
+Compilation exit=0
+PASS poisoned=true terminated=true optionalReturnsOld=true newWorldAvailable=false
+Behavior exit=0
+
+Conclusion: R3 source/lifecycle finding CLOSED. Whole-mod build and live game behavior remain NOT VERIFIED. No unaffected suite was repeated for this independent recheck.
+

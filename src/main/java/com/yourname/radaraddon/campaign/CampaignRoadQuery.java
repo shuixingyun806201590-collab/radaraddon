@@ -72,6 +72,14 @@ public final class CampaignRoadQuery {
         return false;
     }
 
+    /** Optional far scenery must not trigger blockMask's first full graph scan. */
+    static boolean planningReady(ServerLevel l) {
+        if (!live(l)) return false;
+        for (RoadGraph graph : CampaignRoadData.get(l).graphs)
+            if (graph != null && !graph.blockMaskReady(CampaignRoads.PARAMS)) return false;
+        return true;
+    }
+
     /** The zone's graph (vertices = campaign node ids, 1000+site, 200+zone gate; edges with coarse waypoints). Do not modify. */
     public static RoadGraph graph(ServerLevel l, int zone) {
         if (!live(l) || zone < 0 || zone >= CampaignRoads.ZONES) return null;

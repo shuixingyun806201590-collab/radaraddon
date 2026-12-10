@@ -1,0 +1,408 @@
+{
+  "repository": "shuixingyun806201590-collab/radaraddon",
+  "branch": "feat/dh-native-warzone-20261210",
+  "pull_request": "https://github.com/shuixingyun806201590-collab/radaraddon/pull/31",
+  "base_commit": "4f1098cbe0bb630d0b32b144108753b67ea4880d",
+  "base_tree": "4cd99f9c4129411db75d6319382b104bf6b6452f",
+  "reviewed_source_candidate": "fb1928b763f10c7f307ee9a4ebf81040ea8b5528",
+  "candidate_tree": "1b517e7c77fc6f0055870006fc91395378aad895",
+  "source_file_count": 63,
+  "identity_scope": "All changed src/ files; local bytes match the published Git tree request. Independent review verifies the pushed candidates and repair blobs. Later documentation-only commits do not change these source identities.",
+  "full_repository_compare": {
+    "ahead_by": 5,
+    "behind_by": 0,
+    "merge_base": "4f1098cbe0bb630d0b32b144108753b67ea4880d",
+    "files": 119,
+    "added": 86,
+    "modified": 33,
+    "removed": 0,
+    "unexpected_paths": []
+  },
+  "release_gate": {
+    "full_reobf_build": "BLOCKED at Gradle distribution bootstrap",
+    "sealCores": "NOT RUN",
+    "distributable_jar": "NOT PRODUCED",
+    "deployed": "NO",
+    "live_forge_dh_bsl_multiplayer_fps": "NOT RUN"
+  },
+  "files": [
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignCityBuild.java",
+      "blob": "2c6e9b8a9eed86a04918738819f88e1200863f1f",
+      "sha256": "acc57f572b6c4c1897f5ad7942acfba8c1857c9a597ec0365bfc9e16444bb4ef",
+      "size": 47544
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignCityFarWork.java",
+      "blob": "46e6fdc9386901d2f50e0b31b0f22fbef3680a42",
+      "sha256": "4a45306d702deed54d00c7b1a68dd084b418e17ff8f1dc2daa084c7db4c2a94e",
+      "size": 12457
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignCityFellLevel.java",
+      "blob": "87598b60c15524c2fbbedaeb8429db0561b4295a",
+      "sha256": "1dc108c5008e26403d627f85a8fe8b6d0a920f34cbfa69e61fbe38470c8ab09e",
+      "size": 2422
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignCityPondAccess.java",
+      "blob": "70c2a4a47eeca3af5be268ca1fe2153227a7bf30",
+      "sha256": "fe7c8f7b04cb16283a10b51df83b6eeea986919c626dcd9d738119bffa7cdfa8",
+      "size": 1177
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignCityPondLevel.java",
+      "blob": "0f5a9247c8054176035f65ba9c87bb05ba8d536f",
+      "sha256": "b65bfeac3e9969b0a2b59866865f20e3f28d4e49a784d56e30f550b29291c29f",
+      "size": 3648
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignCityPonds.java",
+      "blob": "4b4e81045b2c144f8a5e6ef5831319bf8def241d",
+      "sha256": "b30a6aa06de75ced2efeb3c4ffa6c2575d11dd74d4193994bf3c2ec3b275aabc",
+      "size": 21279
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignCityRepair.java",
+      "blob": "3a764bea2ac87bb867b4963d26640d6c32925b17",
+      "sha256": "f2d4b4671d767479fd46c9bcb34449dfde282aaed0cbf37db1837cfcfae8d1a3",
+      "size": 26494
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignCityRoofFix.java",
+      "blob": "2698a970bfa4e2538bd6ee4d4e9a356c79083045",
+      "sha256": "e3840682918291ff765928551b5113143a3ea0451f75e3f5a8654fcb9b2edd6c",
+      "size": 6994
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignCityWireFix.java",
+      "blob": "8f91f63b6c1bd03e0a9a9808cc34f34e26c2e8fd",
+      "sha256": "2ae5b0acd1decb0235d44792b64ea35aed24d38f50e028ce7c15a466126b264b",
+      "size": 7001
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignCityWork.java",
+      "blob": "52581249c85159ef688bb21d72f6c3569b1ac739",
+      "sha256": "b7ed8fb383534cd39cf6bd31629c4636c51ad590a5d1984563425dcedd30a066",
+      "size": 15121
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignFarLease.java",
+      "blob": "91e6c21309104c5b71192ce501f802b4d31710e9",
+      "sha256": "7b4332792db9e2b2540b66e925cc8f66d6ce76b35c2b25329164f61d19a2e50f",
+      "size": 1582
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignFarPreparation.java",
+      "blob": "dea8ca6f73a57c87c173ab485839231e36ae5d7d",
+      "sha256": "c2e97269b6cd448df84ea686eba32fe09c95574cc5af16be360247808bfdd6b3",
+      "size": 2005
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignRoadBuilder.java",
+      "blob": "15016e495e0803ac74f3e81e3d8673dc646a22e7",
+      "sha256": "be7ac90d7f2842d4cfb6a6d2ea0d684d654fde93aeb30746f7a470454b8906f6",
+      "size": 22311
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignRoadJournal.java",
+      "blob": "491fc29641d9efd85ece53ee395a8102defdd238",
+      "sha256": "6508c4da542731de7f20e72de9f2a60b4d3190d7b6e36d2bbf56b79cb4377287",
+      "size": 12672
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignRoadQuery.java",
+      "blob": "8f1da7371f5ed0af3548f59fecd0ee1848163511",
+      "sha256": "2ab3e89a0bfe2786a8e32098bd2c6edbc95d033bbb2495c8c03b1db19fe490f1",
+      "size": 6028
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignRuntime.java",
+      "blob": "5076fc0a186f4689d9cffa115b5c1c5a6dba1771",
+      "sha256": "cd82d7ab3d4edafcbb239104d300e8b18e94c14059e957dc0d5731c4c9e2bbb1",
+      "size": 64013
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignVillageAccess.java",
+      "blob": "067e15e6ef9766676fa96ea8aed8a29ad831a91e",
+      "sha256": "b0874259ca04a7c9c785a5f0b3e957a4c38ef3043a4b20201132a8c74ff49532",
+      "size": 3038
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignVillageFarJob.java",
+      "blob": "4fbd6d4b661fe8b2fd46e409b22d55b4b5bab936",
+      "sha256": "4be7ac83b1bdd02056f8920368f9c477a0f9228e4d2efea0028dadf9f6422d0e",
+      "size": 17278
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignVillageFarWork.java",
+      "blob": "2ab5d7bba7486c91b7d90d886964c9782722a089",
+      "sha256": "37b7b5948f9abdb9be49768c9f7b116d7a6fa1a04b93bccf42e157c124a66043",
+      "size": 5694
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignVillagePath.java",
+      "blob": "162045c7f7fac16bdefe75ed1de6f4345750a309",
+      "sha256": "fefa995bbe144bc44f009858c1ab576355e3a2effa73d01b379c5a49b19dda7e",
+      "size": 5221
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignVillagePlan.java",
+      "blob": "5fe53fbe18d01747b427b8880d3e2b35e08d622b",
+      "sha256": "043ddbed30f903d89358223428c66573fc94fb760f16f44fe28ff4f82c8e389f",
+      "size": 1787
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignVillagePlot.java",
+      "blob": "813dff348a53fd08ccd445e6aa453b7b26d25978",
+      "sha256": "01c2a50924d16a11102021c58f439e95f96f2fd781284f01787bfb2dd7c5d390",
+      "size": 3133
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignVillageRoadSearch.java",
+      "blob": "dca1e3fd01f15ed7d1e8074cc5946e965ef9b141",
+      "sha256": "520f66ffaa0521e2925d1e8aeba80f15dad5e96eda30ae7bc335b01122caf5d6",
+      "size": 2007
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignVillageTemplate.java",
+      "blob": "a981997701bb07414bd02142354899879d39fd2d",
+      "sha256": "6b54dd0246d37a3726eb60a65d6c3f4e03e985581b91afc3cc5b375a9cdb9388",
+      "size": 2879
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignVillageTemplateIo.java",
+      "blob": "8bf16680262ae06c6532f32b65cd94ef7c356ef1",
+      "sha256": "387fba544a0c0f1a817290f715da8750bd8a0204b7410786ddf5032953a0e995",
+      "size": 2397
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignVillageTemplateLoad.java",
+      "blob": "7d30fb218613892d0ab143a26eb114486a7482b9",
+      "sha256": "67019d77e457c6c2c4f605cd06890d46fa9b61e835fd5bc5cbff2717d22722c8",
+      "size": 7214
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignVillageTemplateRead.java",
+      "blob": "3a05d1889760b28719b2f81632dbf165f23bfa2d",
+      "sha256": "82296d337f64aa3a6d7ad3f627650f23d0fc111c8944189be00203a19a5777e0",
+      "size": 672
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignVillageTemplateReader.java",
+      "blob": "6f417c37bf28ab082397a3f5656a8c9da233a2f9",
+      "sha256": "2d2823db80d868301c876c55c7d25e64486d2fa5c4533f367727a9d7974e324b",
+      "size": 863
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignVillageTemplateSource.java",
+      "blob": "2faed629b16bdaf29fb9c9f78ba47f8b39d13406",
+      "sha256": "6e422c53a8bd2ea74df27e87d42478e864241189c5c4c29f45acc12055ec220c",
+      "size": 296
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignVillageWorld.java",
+      "blob": "ce88135d85480958502f934b2a62a4bb8dbae83d",
+      "sha256": "ba6101484829938f7a17c1fb6b6f43e8cff1ddd2d01844d46ca2cbd0f3110e35",
+      "size": 710
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignVillages.java",
+      "blob": "9894b8828255ae1be86d88a2f49618437fbdfd2c",
+      "sha256": "bca40d859a26793df8d749a99b3cf2bb839312b2c45de0650f6de29a7f8e0af4",
+      "size": 32717
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/road/RoadGraph.java",
+      "blob": "3045fef2f6dca30f106a885ec930138cf140c79c",
+      "sha256": "7da25bf3259959353a655891bac81b38864ae779a6c57bb76a590dd0b3c54e83",
+      "size": 13363
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dh/DhConfig.java",
+      "blob": "30556d97d40796c20ab8d553f8d6c4ff4087619a",
+      "sha256": "3be5facdf2623351a1c3f3df6fc501375f5d56e5101a1b97d39629829fdf8219",
+      "size": 5220
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dh/DhPoiChunkRequest.java",
+      "blob": "efee89ae2493aed9877a02db38451a1db46cd75e",
+      "sha256": "df73ec7d2579f64fb73726e6d2c54d21402596f9c2cb75c3f65667685f492b82",
+      "size": 1652
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dh/DhPoiDhAccess.java",
+      "blob": "7cef15ad9d7e6c57f0e0cd339bd29f2a51aa9711",
+      "sha256": "dbfec00472c7c937edd4ae2a0dce9fbfb6994ad1832517c822ea00a1c8426095",
+      "size": 16498
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dh/DhPoiDhBridge.java",
+      "blob": "dc7f2846c6178f31c0426a9e980b2c003683a1b8",
+      "sha256": "ed048fd70fc7ae227ab674dcd57abbd148c1ee404c1878cb3954ced471e2ac1a",
+      "size": 5311
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dh/DhPoiGenerationGate.java",
+      "blob": "df240be1cc544a80a3b316bf4d15064f6745582f",
+      "sha256": "59d6fc19a043cfe57f89638f7290f427cb5e6bfe3c2cb5f38789ae5248aef3e5",
+      "size": 716
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dh/DhPoiGenerationPermit.java",
+      "blob": "140e717547c8d984d427bfa8a888a62853ffd128",
+      "sha256": "933955c64dedad386430715c2dfd777a543f0c3af5488d8b9bbc3daf6feb4e23",
+      "size": 455
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dh/DhPoiPrepareBackend.java",
+      "blob": "fd72d4247884800ad94104cc7459dbba3897e400",
+      "sha256": "5f12f92603657ed3004cf62936793d1668b805ce3bab5ff7cfd12d6ac97f09b1",
+      "size": 4334
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dh/DhPoiPublishHandle.java",
+      "blob": "ffc37cc65a0d21c5d8c148c77a8d26b6029c3001",
+      "sha256": "97f9882ecae57aa39b4ae184923bfca041bd27712335e0090d1a2daef3f23c0e",
+      "size": 1106
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dh/DhPoiPublishState.java",
+      "blob": "4af58b7fb7c0d1f9dbff9d7e8d96132558112ed7",
+      "sha256": "a4785443bc5520f7fe6de48f89b7fc8b2bcea99e64f76bf108478276a01510b4",
+      "size": 371
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dh/DhPoiServer.java",
+      "blob": "d3ef84697e6c64b6ceb3072b95dcfb49a5f1271c",
+      "sha256": "ce3c51615e52492322294668d4861158b943b09d43a2a57a61d57a282e3c658c",
+      "size": 13753
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dh/DhPoiUpdate.java",
+      "blob": "530bd50a15b15f5a6ba880b6a94d5040a4e743d3",
+      "sha256": "57b5264101e807108b30861eeffcff0438f17142c556c63226647bfba1c4856e",
+      "size": 1069
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dh/DhPoiUpdates.java",
+      "blob": "c38dad9efc1b6093137be8476095e70977394bf5",
+      "sha256": "ee460770686dbaaf665f7d118646dd905212c107fd104b51405a08c56ad84dab",
+      "size": 3311
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dh/DhPoiWatch.java",
+      "blob": "dcc891d5bdedec5ba9b5019ba775192a3f3f938d",
+      "sha256": "fe5f51655e6c2e63fb8c6d92536939df984bbbe49cbbd071f578cfaa240bfb86",
+      "size": 716
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dh/DhPoiWorld.java",
+      "blob": "6ce6279f1ec27ce2de4281a3dc5d124cd7399be1",
+      "sha256": "8cf2db36cca14af289ccc62aeb488abb64eef07759a317442e2ebc7c6a188b3c",
+      "size": 341
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundConfig.java",
+      "blob": "85019b8c873bbb1bbe923edfa93462aa531b20e6",
+      "sha256": "76db4ade8f10e18af48c1cedc00b9f3aa01dd13d08317a59c6c36543814680b8",
+      "size": 40649
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundNetwork.java",
+      "blob": "7d3b07294cb6ceda816c2de5a1aaa6f925334efd",
+      "sha256": "fe05eeacb0330c9db542cf51ede46829b1cd0e536416a497943bcc166f22d36b",
+      "size": 4524
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhPoiDemandPacket.java",
+      "blob": "efdac13f032a22e361acd25c68f151e545ae36e1",
+      "sha256": "d7dabc85469b5a05a4080de2e62efe3a2d3139b8209db81c22de44549998e8fc",
+      "size": 1593
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundClient.java",
+      "blob": "9fb32a5fe26572329dbd16a5b94ee6680c6be84f",
+      "sha256": "448261d48fe90a10b6744c95e5f23ef90c36b6761af7cda252ae506b00a03bdc",
+      "size": 36430
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundClientHooks.java",
+      "blob": "f20bd85fd79d6ff20c3297baae34e2f5a8dee8ff",
+      "sha256": "bcd3435bae2626efd0c52a2cbb338915055dcd5e03481f06aea30b68a8f398b1",
+      "size": 1246
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundDhCoverage.java",
+      "blob": "eb02658b4eb4375f83d3493c727a18e990a8104a",
+      "sha256": "813047116dd990168fa733a4fdc3c6a89e3d905a74826909f6475a5556b050d2",
+      "size": 15158
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundDhFootprint.java",
+      "blob": "5b5c3ce6d04ef1220ecf63c5e24b8d8c5f0a2cfa",
+      "sha256": "f03e33185ca0b725d1a28d24b035dad4c27c50411c3d4144e3ca0b6997f12718",
+      "size": 7929
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundFrameTrace.java",
+      "blob": "7e67d2e7461480a507e8fa1b97bdbb8dd0962799",
+      "sha256": "13d711dad18a2df352814164e01409c3c6941ba8013144936e07d460c8e606e7",
+      "size": 14009
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundMesh.java",
+      "blob": "26823f0f10a2284b86ca3c5625560cabae859319",
+      "sha256": "282a6e98cd57f00ab23d18a38a375b21cefad9582776d5007eeeaa90da0467d1",
+      "size": 146711
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectClient.java",
+      "blob": "3a2c46297f5f38421c0892a5868bda230bcf2cd9",
+      "sha256": "bd8ac5cd1d3249a9fa9ab26d539ef446bb3d50b2216a069c197c427023e60861",
+      "size": 38313
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundPackHdr.java",
+      "blob": "b0609abb32fb0edc4d8eed203721a1ff2cf92126",
+      "sha256": "2d42875aa3e3a3b5e13279babe06add1355f2b6b01a559f08c79556002cf0534",
+      "size": 22969
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundSelfCheck.java",
+      "blob": "f2a4c7c551ad24056c79a2b010e207ed6a35818f",
+      "sha256": "971fbd36c91fe426bd36c866a7d6341a5b2c1393509e6201c81e86a4ac7e3161",
+      "size": 12273
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhPoiClient.java",
+      "blob": "737f1fba0056cfc3e3575bc58d338609e2e6eca4",
+      "sha256": "985facf56e3198fb411e9a4394f7bc1f3160484e31f77fa777309c3d3f3541c9",
+      "size": 2639
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhPoiClientLease.java",
+      "blob": "eea24f552431f7a4a463c3fbe7d31f239c49a348",
+      "sha256": "2fe1137e63e2f3bc7a6c0c06227df08dcdb04f65e1a7307794642e7f2ab3b532",
+      "size": 1662
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/FarAtmosphereScreen.java",
+      "blob": "7d4ad21a6fdb9ad4c945dd11abb53c9ee99abfaa",
+      "sha256": "db8a6f29252749f694c6780f338c2ec14d25076f43a61611911cd2367336bb8b",
+      "size": 2884
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignVillageTemplateMetadata.java",
+      "blob": "a78b94858a4fcc570d0cef0270e18e7f089ce25a",
+      "sha256": "7b4bbde2c0e97430c13679ee8e4e2c22dbc13eb0c0f4b8702dab7c2145894881",
+      "size": 2086
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/city/CityPondDependencies.java",
+      "blob": "9586c4320cab94e446312138f5c7317b906f4fcc",
+      "sha256": "feb2ed347b77b120ae92d1a0bdbdce7f4a3e670fbe642daccee14e93496ad470",
+      "size": 3773
+    }
+  ]
+}

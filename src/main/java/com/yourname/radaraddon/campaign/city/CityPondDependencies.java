@@ -16,7 +16,7 @@ public final class CityPondDependencies<W> {
 
     public CityPondDependencies(CityPondDependencyAccess<W> access) { this.access = java.util.Objects.requireNonNull(access); }
 
-    /** The original builder retains taskChunk; this owner never borrows another city's holds. */
+    /** Ordinary inspection borrows only missing neighbours. A durable fill owns its current chunk independently. */
     public void begin(W nextWorld, long nextTask, long now, boolean fill) {
         if (world != nextWorld || taskChunk != nextTask || sequential != fill) {
             release(); world = nextWorld; taskChunk = nextTask; sequential = fill; lastProgress = now;
@@ -32,15 +32,32 @@ public final class CityPondDependencies<W> {
     /** Called only after the live loaded-block check failed; no neighborhood is guessed or preloaded. */
     public void missing(CityPondPos position) {
         if (world == null) return;
+        if (sequential) { holdFill(position); return; }
         long key = chunk(position);
         if (!waiting) { waiting = true; lastProgress = tick; }
         if (key == taskChunk) return; // the caller renews its own construction chunk
         if (requested.containsKey(key)) return;
-        if (sequential) retireRequests();
-        else if (requested.size() == MAX_EXTRA_CHUNKS) { excessive = true; return; }
+        if (requested.size() == MAX_EXTRA_CHUNKS) { excessive = true; return; }
         boolean ready = access.prepare(world, key, owner);
         requested.put(key, ready);
         if (ready) lastProgress = tick;
+    }
+
+    /**
+     * A durable fill holds exactly the chunk of its next actual position, even when somebody else loaded it.
+     * Retire the previous chunk BEFORE offering the next one: no city may hold its construction chunk while
+     * waiting for another fill chunk. The caller releases its separate construction lease before entering this path.
+     */
+    public boolean holdFill(CityPondPos position) {
+        if (world == null || !sequential) return false;
+        long key = chunk(position);
+        Boolean held = requested.get(key);
+        if (held != null) return held;
+        retireRequests();
+        boolean ready = access.prepare(world, key, owner);
+        requested.put(key, ready);
+        if (ready) lastProgress = tick;
+        return ready;
     }
 
     /** A fresh inspection may safely omit scenery; a durable fill must retain its complete intent instead. */

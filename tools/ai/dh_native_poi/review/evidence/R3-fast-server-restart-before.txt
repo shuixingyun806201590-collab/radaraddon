@@ -1,0 +1,30 @@
+Independent review R3 — normal closed DH adapter cached across server restart
+
+Reviewed pushed candidate: 6084967554e81ce52bcb057e2d62107a90c27bcb
+DhPoiServer and DhPoiDhAccess production content is unchanged since initial 98ed99108d3402e1f3ffddc8fe7269b9d18b811d.
+Command (run separately with --case normal and --case poison):
+python tools/ai/dh_native_poi/review/run_fast_restart_check.py --minecraft-classpath /workspace/scratch/9486b68cb995/continent-real-runtime/classpath.txt --dh-jar /workspace/scratch/9486b68cb995/farmesh-v2-runtime/DistantHorizons-3.2.0-b-1.20.1-fabric-forge.jar --case normal
+
+NORMAL expected-to-recover case; exit 1
+Boundaries: actual production service/adapter/scheduler; MC/Forge/project fixtures; official DH API interfaces with controlled proxies.
+DhPoiServer.java sha256=0c633a2e7d2fc1542f58dcea0a0c0a2d4aa9cc083d57b926d48b7a9763aaad54
+DhPoiDhAccess.java sha256=98d6703f76c04ebde42db270962a699c5083443c48be56cd7f203a9a2a1fef15
+DH jar sha1=5667440fdca4d4543c345c9ba6fda2dda64928ca
+Compilation exit=0
+Exception in thread "main" java.lang.AssertionError: service permanently cached a normally closed adapter across server restart
+	at com.yourname.radaraddon.dh.FastServerRestartCheck.main(FastServerRestartCheck.java:68)
+normalClose=true oldWorkerTerminated=true poisoned=false factoryReplacementReady=true serviceCachesClosedOld=true newWorldAvailable=false
+Behavior exit=1
+
+POISONED must-stay-quarantined control; exit 0
+Boundaries: actual production service/adapter/scheduler; MC/Forge/project fixtures; official DH API interfaces with controlled proxies.
+DhPoiServer.java sha256=0c633a2e7d2fc1542f58dcea0a0c0a2d4aa9cc083d57b926d48b7a9763aaad54
+DhPoiDhAccess.java sha256=98d6703f76c04ebde42db270962a699c5083443c48be56cd7f203a9a2a1fef15
+DH jar sha1=5667440fdca4d4543c345c9ba6fda2dda64928ca
+Compilation exit=0
+[0.001s][warning][perf,memops] Cannot use file /tmp/hsperfdata_agent/31 because it is locked by another process (errno = 11)
+PASS poisoned=true terminated=true optionalReturnsOld=true newWorldAvailable=false
+Behavior exit=0
+
+Limits: controlled boundary behavior, not a Forge boot, live DH database, network, rendering, or observed in-game restart. The normal case uses actual service and adapter lifecycle, delayed finite worker return, and exact new-world identity through official DH interfaces.
+

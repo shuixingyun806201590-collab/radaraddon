@@ -121,7 +121,7 @@ final class DhGroundFrameTrace {
 
 	private static boolean DhGroundConfig_mesh() {
 		try {
-			return com.yourname.radaraddon.dhground.DhGroundConfig.mesh();
+			return DhGroundMesh.on();
 		} catch (RuntimeException notLoaded) {
 			return false;
 		}

@@ -54,7 +54,7 @@ final class CampaignCityWireFix {
             if (!(mine.getBlock() instanceof ChainBlock)) continue;
             if (l.getChunkSource().getChunkNow(p.getX() >> 4, p.getZ() >> 4) == null) { waiting++; continue; }
             if (l.getBlockState(p) != mine) continue;                      // someone's since
-            if (!l.setBlock(p, AIR, CampaignCityWork.FLAGS)) continue;
+            if (!CampaignFarPreparation.setBlock(l, p, AIR, CampaignCityWork.FLAGS)) continue;
             j.placed.put(k, Block.getId(AIR));
             j.dirty = true;
             takenHere++;

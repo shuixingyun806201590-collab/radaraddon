@@ -1,0 +1,46 @@
+Independent campaign review R2 before
+Candidate: fb1928b763f10c7f307ee9a4ebf81040ea8b5528
+Pre-R2 source: 74ce4f62d87991ed03bf0c8c956a41ff770c622d
+Exact six source identities: R2-source-blobs.json / R2-before-blobs.json
+Command: python tools/ai/dh_native_poi/campaign/run_durable_pond_checks.py --runtime /workspace/scratch/9486b68cb995/continent-real-runtime --output /workspace/scratch/723b5641ed0e/dh-native-independent-r2-before --baseline-source /workspace/scratch/723b5641ed0e/pond-r2-baseline
+Boundary: actual CityBuild -> Work -> Ponds -> Safety -> IntentStore -> PrepareQueue; official MC types. Physical world/ticket backend, world-path identity and unrelated project services are controlled fixtures. No live Forge/DH claim.
+
+Compile output:
+warning: [options] system modules path not set in conjunction with -source 17
+/workspace/scratch/723b5641ed0e/radaraddon-dh-native-20261210/tools/ai/dh_native_poi/campaign/CityFarChecks.java:22: warning: Unsafe is internal proprietary API and may be removed in a future release
+import sun.misc.Unsafe;
+               ^
+/workspace/scratch/723b5641ed0e/radaraddon-dh-native-20261210/tools/ai/dh_native_poi/campaign/DurablePondProgressChecks.java:23: warning: Unsafe is internal proprietary API and may be removed in a future release
+import sun.misc.Unsafe;
+               ^
+/workspace/scratch/723b5641ed0e/radaraddon-dh-native-20261210/tools/ai/dh_native_poi/campaign/CityFarChecks.java:28: warning: Unsafe is internal proprietary API and may be removed in a future release
+    private static Unsafe unsafe;
+                   ^
+/workspace/scratch/723b5641ed0e/radaraddon-dh-native-20261210/tools/ai/dh_native_poi/campaign/CityFarChecks.java:206: warning: Unsafe is internal proprietary API and may be removed in a future release
+        Field field = Unsafe.class.getDeclaredField("theUnsafe"); field.setAccessible(true); unsafe = (Unsafe) field.get(null);
+                      ^
+/workspace/scratch/723b5641ed0e/radaraddon-dh-native-20261210/tools/ai/dh_native_poi/campaign/CityFarChecks.java:206: warning: Unsafe is internal proprietary API and may be removed in a future release
+        Field field = Unsafe.class.getDeclaredField("theUnsafe"); field.setAccessible(true); unsafe = (Unsafe) field.get(null);
+                                                                                                       ^
+/workspace/scratch/723b5641ed0e/radaraddon-dh-native-20261210/tools/ai/dh_native_poi/campaign/DurablePondProgressChecks.java:28: warning: Unsafe is internal proprietary API and may be removed in a future release
+    private static Unsafe unsafe;
+                   ^
+/workspace/scratch/723b5641ed0e/radaraddon-dh-native-20261210/tools/ai/dh_native_poi/campaign/DurablePondProgressChecks.java:170: warning: Unsafe is internal proprietary API and may be removed in a future release
+        root=Path.of(args[0]);Files.createDirectories(root);Field f=Unsafe.class.getDeclaredField("theUnsafe");f.setAccessible(true);unsafe=(Unsafe)f.get(null);Field u=CityFarChecks.class.getDeclaredField("unsafe");u.setAccessible(true);u.set(null,unsafe);
+                                                                    ^
+/workspace/scratch/723b5641ed0e/radaraddon-dh-native-20261210/tools/ai/dh_native_poi/campaign/DurablePondProgressChecks.java:170: warning: Unsafe is internal proprietary API and may be removed in a future release
+        root=Path.of(args[0]);Files.createDirectories(root);Field f=Unsafe.class.getDeclaredField("theUnsafe");f.setAccessible(true);unsafe=(Unsafe)f.get(null);Field u=CityFarChecks.class.getDeclaredField("unsafe");u.setAccessible(true);u.set(null,unsafe);
+                                                                                                                                             ^
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+Note: /workspace/scratch/723b5641ed0e/dh-native-independent-r2-before/fixtures/com/yourname/radaraddon/campaign/BoundaryFixtures.java uses unchecked or unsafe operations.
+Note: Recompile with -Xlint:unchecked for details.
+9 warnings
+
+Execution output:
+[19:06:58] [main/INFO]: City 0 restored complete pond fill intent (66 positions)
+Exception in thread "main" [19:06:58] [main/INFO]: [STDERR]: java.lang.AssertionError: pending durable fill retained unrelated construction lease
+[19:06:58] [main/INFO]: [STDERR]: 	at com.yourname.radaraddon.campaign.DurablePondProgressChecks.check(DurablePondProgressChecks.java:31)
+[19:06:58] [main/INFO]: [STDERR]: 	at com.yourname.radaraddon.campaign.DurablePondProgressChecks$Scenario.step(DurablePondProgressChecks.java:123)
+[19:06:58] [main/INFO]: [STDERR]: 	at com.yourname.radaraddon.campaign.DurablePondProgressChecks$Scenario.finish(DurablePondProgressChecks.java:139)
+[19:06:58] [main/INFO]: [STDERR]: 	at com.yourname.radaraddon.campaign.DurablePondProgressChecks.main(DurablePondProgressChecks.java:172)

@@ -99,7 +99,7 @@ public final class DhGroundSelfCheck {
 		// own version apart, the second pass's state only with the mesh on)
 		var dh = net.minecraftforge.fml.ModList.get().getModContainerById("distanthorizons");
 		out.append("Distant Horizons: ").append(dh.isEmpty() ? "not installed" : "installed " + dh.get().getModInfo().getVersion()
-			+ (DhGroundConfig.mesh() ? "; mesh's second pass: " + DhGroundMeshDh.status() : "; mesh off (no second pass)")).append('\n');
+			+ (DhGroundMesh.on() ? "; mesh's second pass: " + DhGroundMeshDh.status() : "; mesh off (no second pass)")).append('\n');
 		out.append("cores ").append(Runtime.getRuntime().availableProcessors()).append(", max heap ").append(Runtime.getRuntime().maxMemory() >> 20).append(" MB\n");
 		out.append("\n== status at the start ==\n").append(DhGroundMesh.status()).append('\n');
 		if (mc.hasSingleplayerServer()) out.append(DhGroundServer.status()).append('\n');

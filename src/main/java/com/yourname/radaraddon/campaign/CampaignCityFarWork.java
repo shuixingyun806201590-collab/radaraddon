@@ -2,8 +2,6 @@ package com.yourname.radaraddon.campaign;
 
 import com.yourname.radaraddon.campaign.city.CityPlan;
 import com.yourname.radaraddon.campaign.road.RoadGroundProbe;
-import com.yourname.radaraddon.dhground.DhGroundConfig;
-import com.yourname.radaraddon.dhground.DhGroundObjectServer;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -15,11 +13,13 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
 
-/** Real remote city work. It borrows one chunk from FarMesh's global non-ticking preparation queue, never an entire band. */
+/** Real remote city work. It borrows one chunk from the active DH/FarMesh global non-ticking preparation queue, never an entire band. */
 final class CampaignCityFarWork {
     static final long SLICE_NANOS = 500_000L;
     final CityFarWindow window;
     final UUID owner;
+    private final CampaignFarLease lease;
+    private final boolean nativeDh;
     int chunkIndex, columnAt, verifyIndex, verifyAt;
     private long held = Long.MIN_VALUE;
     private long secondHeld = Long.MIN_VALUE, pairSince, curveRetryAt;
@@ -31,43 +31,48 @@ final class CampaignCityFarWork {
     private boolean shapeNeighboursKnown;
     private boolean remoteLease;
 
-    CampaignCityFarWork(int x0, int z0, int size, UUID owner) {
+    CampaignCityFarWork(ServerLevel level, int x0, int z0, int size, UUID owner) {
         this.window = new CityFarWindow(x0, z0, size);
         this.owner = owner;
+        this.nativeDh = level != null && CampaignFarPreparation.nativeObserved(level, x0 + size / 2, z0 + size / 2, size * 0.7071067811865476 + 16.0);
+        this.lease = new CampaignFarLease(owner, nativeDh);
     }
 
     /** The loaded-only final shape cursor never reads its snapshot rectangle or acquires preparation tickets. */
     static CampaignCityFarWork loadedShapes(UUID owner) {
-        return new CampaignCityFarWork(0, 0, 1, owner);
+        return new CampaignCityFarWork(null, 0, 0, 1, owner);
     }
 
     static boolean allowed(ServerLevel level, int x, int z, int size) {
         // observes performs the live-Level/world/player checks before touching server state.
-        return DhGroundConfig.meshObjectsCities() && DhGroundConfig.meshObjectsGenerate()
-                && CityFarWindow.valid((long) x - size / 2, (long) z - size / 2, size)
-                && DhGroundObjectServer.observes(level, x, z, size * 0.7071067811865476 + 16.0);
+        return CityFarWindow.valid((long) x - size / 2, (long) z - size / 2, size)
+                && CampaignFarPreparation.observes(level, x, z, size * 0.7071067811865476 + 16.0);
     }
 
-    static boolean hasBudget(ServerLevel level) {
-        return level.getServer().getAverageTickTime() <= DhGroundConfig.meshObjectsGenerationMaxMspt();
+    static boolean hasBudget(ServerLevel level, int x, int z, int size) {
+        return CampaignFarPreparation.hasBudget(level, CampaignFarPreparation.nativeObserved(level, x, z, size * 0.7071067811865476 + 16.0));
+    }
+
+    boolean nativeDh() { return nativeDh; }
+    boolean hasBudget(ServerLevel level) { return CampaignFarPreparation.hasBudget(level, nativeDh); }
+    boolean observed(ServerLevel level) {
+        double x = window.x0 + window.size / 2, z = window.z0 + window.size / 2;
+        double extent = window.size * 0.7071067811865476 + 16.0;
+        return nativeDh ? CampaignFarPreparation.nativeObserved(level, x, z, extent)
+                : CampaignFarPreparation.legacyObserved(level, x, z, extent);
     }
 
     boolean claim(ServerLevel level, long key) {
         if (heldLevel != level || held != key || secondHeld != Long.MIN_VALUE || !shapeHeld.isEmpty()) { release(level); heldLevel = level; held = key; }
         remoteLease = true;
-        return DhGroundObjectServer.prepareChunk(level, ChunkPos.getX(key), ChunkPos.getZ(key), owner);
+        return lease.prepare(level, key);
     }
 
     void pause(ServerLevel level) { if (remoteLease) release(level); }
 
     void release(ServerLevel level) {
-        // Always retire through the level that acquired the ticket, even if a caller has already changed worlds.
-        ServerLevel acquired = heldLevel;
-        if (acquired != null && held != Long.MIN_VALUE) DhGroundObjectServer.releasePrepared(acquired, ChunkPos.getX(held), ChunkPos.getZ(held), owner);
-        if (acquired != null && secondHeld != Long.MIN_VALUE && secondHeld != held)
-            DhGroundObjectServer.releasePrepared(acquired, ChunkPos.getX(secondHeld), ChunkPos.getZ(secondHeld), owner);
-        if (acquired != null) for (long key : shapeHeld) if (key != held && key != secondHeld)
-            DhGroundObjectServer.releasePrepared(acquired, ChunkPos.getX(key), ChunkPos.getZ(key), owner);
+        // The lease remembers its original level/backend even after a mode or world change.
+        lease.release();
         shapeHeld.clear(); shapeNeighboursKnown = false; shapeScanAt = 1;
         held = Long.MIN_VALUE;
         secondHeld = Long.MIN_VALUE;
@@ -141,7 +146,7 @@ final class CampaignCityFarWork {
         }
         shapeHeld.add(key);
         remoteLease = remote;
-        if (remote ? !DhGroundObjectServer.prepareChunk(level, ChunkPos.getX(key), ChunkPos.getZ(key), owner)
+        if (remote ? !lease.prepare(level, key)
                 : level.getChunkSource().getChunkNow(ChunkPos.getX(key), ChunkPos.getZ(key)) == null) return false;
         int[] indices = work.byChunk.get(key);
         if (!shapeNeighboursKnown) {
@@ -157,7 +162,7 @@ final class CampaignCityFarWork {
         }
         boolean ready = true;
         for (long neighbour : shapeHeld)
-            ready &= remote ? DhGroundObjectServer.prepareChunk(level, ChunkPos.getX(neighbour), ChunkPos.getZ(neighbour), owner)
+            ready &= remote ? lease.prepare(level, neighbour)
                     : level.getChunkSource().getChunkNow(ChunkPos.getX(neighbour), ChunkPos.getZ(neighbour)) != null;
         if (!ready) {
             if (level.getGameTime() - pairSince >= 100) { release(level); curveRetryAt = level.getGameTime() + 100; }
@@ -182,7 +187,7 @@ final class CampaignCityFarWork {
             if (before != after) changed |= level.setBlock(work.pos, after, CampaignCityWork.FLAGS);
             shapeAt++;
         }
-        if (changed) DhGroundObjectServer.changed(level, ChunkPos.getX(key), ChunkPos.getZ(key));
+        if (changed) CampaignFarPreparation.changed(level, ChunkPos.getX(key), ChunkPos.getZ(key));
         if (shapeAt >= indices.length) { release(level); shapeIndex++; shapeAt = 1; }
         return shapeIndex == shapeChunks.size();
     }
@@ -206,12 +211,12 @@ final class CampaignCityFarWork {
             if (!(finished.contains(a) || !work.byChunk.containsKey(a)) || !(finished.contains(b) || !work.byChunk.containsKey(b))) continue;
             if (heldLevel != level || held != a || secondHeld != b) { release(level); heldLevel = level; held = a; secondHeld = b; pairSince = level.getGameTime(); }
             remoteLease = true;
-            boolean readyA = DhGroundObjectServer.prepareChunk(level, ChunkPos.getX(a), ChunkPos.getZ(a), owner);
-            boolean readyB = DhGroundObjectServer.prepareChunk(level, ChunkPos.getX(b), ChunkPos.getZ(b), owner);
+            boolean readyA = lease.prepare(level, a);
+            boolean readyB = lease.prepare(level, b);
             if (readyA && readyB && CampaignRailBlocks.curve(level, curve)) {
                 work.curvesDone.add(i);
-                DhGroundObjectServer.changed(level, ChunkPos.getX(a), ChunkPos.getZ(a));
-                DhGroundObjectServer.changed(level, ChunkPos.getX(b), ChunkPos.getZ(b));
+                CampaignFarPreparation.changed(level, ChunkPos.getX(a), ChunkPos.getZ(a));
+                CampaignFarPreparation.changed(level, ChunkPos.getX(b), ChunkPos.getZ(b));
                 release(level); return left - 1;
             }
             if (level.getGameTime() - pairSince >= 100) { release(level); curveRetryAt = level.getGameTime() + 100; }

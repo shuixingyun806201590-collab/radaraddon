@@ -35,6 +35,9 @@ public final class DhGroundDhFootprint {
 
     /** Called at the upload entry, while the producer still owns all CPU bytes. */
     public static Object capture(long pos, Object opaqueBuffers) {
+        // Only FarMesh needs world-footprint ownership. Native DH/clouds use the pass depth metadata,
+        // so do not parse DH's uploaded vertices in native/off mode.
+        if (!com.yourname.radaraddon.dhground.DhGroundConfig.legacyTerrain()) return null;
         try {
             Class<?> positions = Class.forName("com.seibel.distanthorizons.core.pos.DhSectionPos");
             int width = ((Number) positions.getMethod("getBlockWidth", long.class).invoke(null, pos)).intValue();

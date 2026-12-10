@@ -1,17 +1,28 @@
 package com.yourname.radaraddon.campaign;
 
 import com.yourname.radaraddon.campaign.city.CityPondDependencyAccess;
-import com.yourname.radaraddon.dhground.DhGroundObjectServer;
 import java.util.UUID;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.level.ChunkPos;
 
 /** Uses the same global FULL/non-ticking queue as remote city construction, under an independent pond owner. */
 final class CampaignCityPondAccess implements CityPondDependencyAccess<ServerLevel> {
+    private CampaignFarLease lease;
+    private UUID leaseOwner;
+    private boolean nativeDh;
+    boolean route(boolean next) {
+        if (nativeDh == next) return false;
+        if (lease != null) lease.release();
+        lease = null; leaseOwner = null; nativeDh = next;
+        return true;
+    }
     @Override public boolean prepare(ServerLevel level, long chunk, UUID owner) {
-        return DhGroundObjectServer.prepareChunk(level, ChunkPos.getX(chunk), ChunkPos.getZ(chunk), owner);
+        if (lease == null || !owner.equals(leaseOwner)) {
+            if (lease != null) lease.release();
+            lease = new CampaignFarLease(owner, nativeDh); leaseOwner = owner;
+        }
+        return lease.prepare(level, chunk);
     }
     @Override public void release(ServerLevel level, long chunk, UUID owner) {
-        DhGroundObjectServer.releasePrepared(level, ChunkPos.getX(chunk), ChunkPos.getZ(chunk), owner);
+        if (lease != null && owner.equals(leaseOwner)) lease.release(chunk);
     }
 }
