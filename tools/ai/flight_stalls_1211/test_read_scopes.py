@@ -48,7 +48,7 @@ public class ReadScopesProbe {
  static class VsAheadConfig {static boolean enabled=true;static boolean riders(){return enabled;}}
  static class RiderSupportHeight {static boolean outside(double a,double b,int min,int max){return b<=min||a>=max;}}
  static class VS2ReflectionHelper {static boolean official;static boolean isOfficialShipyardChunk(ServerLevel l,int x,int z){return official;}}
- static class RiderWorldHeight {static final ResourceLocation SEAT=new ResourceLocation("create","seat");static final boolean TRACE=false;__MISSING__ static void trace(int i,ServerPlayer p,ServerLevel l,int x,int y,int z,AABB box){}}
+ static class RiderWorldHeight {static final ResourceLocation SEAT=new ResourceLocation("create","seat"),FLIGHT_SEAT=new ResourceLocation("radaraddon","seat_2");static final boolean TRACE=false;__SEAT__ __MISSING__ static void trace(int i,ServerPlayer p,ServerLevel l,int x,int y,int z,AABB box){}}
  static class ChunkPos {static long asLong(int x,int z){return (long)x<<32|(z&0xffffffffL);}}
  static class ChunkStatus {static final ChunkStatus BIOMES=new ChunkStatus();}
  static class Value {ChunkAccess chunk;Value(ChunkAccess c){chunk=c;}Optional<ChunkAccess> left(){return Optional.ofNullable(chunk);}}
@@ -122,6 +122,13 @@ public class ReadScopesProbe {
   player.seat.type=new ResourceLocation("other","seat");check(!RiderWorldHeight.missingWorldColumn(player,world,0,0),"other seat preserved");player.seat.type=new ResourceLocation("create","seat");
   world.server.same=false;check(!RiderWorldHeight.missingWorldColumn(player,world,0,0),"off-thread column preserved");world.server.same=true;
   ServerLevel otherWorld=new ServerLevel();check(!RiderWorldHeight.missingWorldColumn(player,otherWorld,0,0),"other world preserved");
+  player.seat.type=new ResourceLocation("radaraddon","seat_2");world.expected=player;box.minY=100;box.maxY=101;
+  check(RiderWorldHeight.missingWorldColumn(player,world,0,0),"actual F15 seat uses no-wait world column");
+  check(support.radaraddon$support(world,player,box,true,null).isPresent(),"F15 support scope preserves loaded support");
+  outer=FlightReadScope.enterSupport(player);check(columns.radaraddon$column(world,1,2,16,32)==EmptyBlockGetter.INSTANCE,"F15 missing collision column does not load");FlightReadScope.leaveSupport(outer);
+  world.cache.full=new ChunkAccess();check(!RiderWorldHeight.missingWorldColumn(player,world,0,0),"F15 resident column preserved");world.cache.full=null;
+  player.seat.pos.shipyard=false;check(!RiderWorldHeight.missingWorldColumn(player,world,0,0),"F15 ground seat preserved");player.seat.pos.shipyard=true;
+  player.seat.type=new ResourceLocation("radaraddon","bread_hmg_seat");check(!RiderWorldHeight.isFlightSeat(player.seat),"unreviewed seat remains excluded");
   System.out.println("PASS "+checks+" production scope/hook-method checks");
  }
 }
@@ -140,6 +147,7 @@ def main():
     for marker, (filename, signature) in methods.items():
         harness = harness.replace(marker, java_block((sources / 'mixin' / filename).read_text(encoding='utf-8'), signature))
     harness = harness.replace('__MISSING__', java_block((sources / 'world/RiderWorldHeight.java').read_text(encoding='utf-8'), 'public static boolean missingWorldColumn('))
+    harness = harness.replace('__SEAT__', java_block((sources / 'world/RiderWorldHeight.java').read_text(encoding='utf-8'), 'public static boolean isFlightSeat('))
     with tempfile.TemporaryDirectory(prefix='flight-read-scopes-') as td:
         work = Path(td)
         out = compile_probe(work, [sources / 'world/FlightReadScope.java'], {'ReadScopesProbe': harness})

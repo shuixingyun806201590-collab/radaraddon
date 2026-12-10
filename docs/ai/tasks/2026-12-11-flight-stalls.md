@@ -30,3 +30,18 @@
 - 有效海岸A/B（同探针、真实HseBench、END2200、tick300起）：原包022514平均40.73FPS、1%low7.12、35帧>100ms、墙钟TPS18.75、最大tick事件3.75s；候选021946平均40.16、low5.08、89帧>100ms、TPS17.06、最大11.76s。仅一对且轨迹受卡顿影响，不支持候选整体收益；禁止以旧作废样本报提升。GC事件原111次/5.14s→候选89次/4.22s，仍未解决流畅性。
 - 候选tick328按epoch/nano与JFR窗口对应18:22:52.617–18:23:04.377Z；Server阻塞栈Entity.handler$bej000$baseTick→Level.getBlockState→同步等块。debug.log混入列表+实际sliceanddice-forge-3.2.0.jar字节码定位WET_AIR灭火判断。新增owner范围compat/WetAirReadTransform、MixinEntityWetAirNoWait、plugin+json：指纹+MixinMerged来源限定单一调用，真实移动乘员缺失脚下世界列只延后湿空气判定，保留已加载/客户端/普通实体/船坞读取。
 - 正则匹配merged handler方案经独立审查否决：Mixin0.8.5 MemberMatcher maxMatchCount为MAX，InjectionInfo跳过MixinMerged方法。改用已有Canary式postApply单调用桥接，不用require=0掩盖未命中。第二候选仍在验证构建，未部署。
+
+- 第二候选源码ae87b9d9745a / clean，reobf+seal过，SHA256 9afd8b6a4e0aba3e23a8afb0912bdb74a1683fbb1c89c51d45bf6598dab985ac。024317真实启动打印wet-air read bridge matched=1，海岸同FF995探针END2200：TPS19.62、最大tick事件748.9ms（原包18.75/3749.5ms）；FPS36.54、1%low3.25、max1217ms，客户端仍未达标。仅一对，不报稳定收益。
+- 第二候选frame400的1.217s窗口（18:46:27.696–18:46:28.914Z）只有约114.5ms GC，Render CPU采样很少，无Render ThreadPark/Monitor/Sleep事件；尚不能归因Java热点，需补帧CPU/GLFW阶段或前台运行排除后台窗口调度。别继续把GC当全部长帧原因。
+- 023350 PAC 3000m真实玩家END但全程无PAC发射，radar无航迹，节点placed=false；此场景不满足交战验收。
+- 最新PAC隔离探针：700m圆周/290m高度、节点49块强制驻留、测试副本tor_range=500，飞行300tick重置PAC；pac-full则重置时恢复tor_range=2500。不改正式存档或生产防空规则；仍需验证真实PAC2/PAC3发射与库存下降。024855-base-d1b91当前运行中（会话1151），不要并行另开MC。
+- low保持冻结FF9956218563B2A1E388DE30B959F034E9E5713C1072A2A2CBBF6609C54680ED探针，不与后续PAC探针混配。工具源码归档tools/ai/flight_stalls_1211/game，原数据/世界仍只在外部D:/CodexBuilds/flight-stalls-1211。正式海猴仍C6405611，未部署候选；目标未完成。
+- 更新：024855 PAC隔离试验已在准备阶段超时退出，持续提示未找到已加载的控制学Lua飞控；没有进入采样或交战，禁止纳入结果。下一步先分组该轮日志确定准备失败原因；目前没有测试MC在运行。
+
+## 真实 PAC 交战与座椅漏项
+- 024855 的 Lua 查找失败经日志确认是预热阶段 PAC 已击中静止飞机，不是控制器加载故障。新隔离探针先重置节点、预热暂停防空、flight300 恢复防空；冻结 probe-pac-prepared-v3.jar / E2AF0AC5F0BB42C12FF88C426626A5F2C5F3678A22648A940655AB5FA678BC1E。真实 PAC2/PAC3 库存下降并命中，未禁用伤害。
+- 025437-base-df415 与 030026-candidate-c705f 均真实转弯飞行并交战，分别因飞机受损离座在1303/1009结束（INCOMPLETE，不能冒充END验收）。共同300..1000窗口原包/ae87：墙钟TPS13.33/14.68，tick事件max3.53s/7.06s，FPS13.08/13.31；只有一对且轨迹/受损时刻不同，不支持目标完成。
+- 候选tick320（19:04:00.022–19:04:07.082Z）的JFR仍有 Entity.radaraddon$wetAir→同步getChunkBlocking；发现真实飞机为radaraddon:seat_2，而原RiderWorldHeight和support guard仅接受create:seat。此前海岸运行没有证明乘员窄修复实际命中，不能把TPS变化直接归因于该修复。
+- 新范围：RiderWorldHeight.isFlightSeat统一识别上述两个已审阅座椅，support/wet-air沿用全部原世界/船坞/驻留/速度限制；其他座椅仍排除。56生产方法检查和旧750反例过；独立审查补充实际座椅与ae87反例中。
+- 030950-candidate-18f4e运行诊断探针：逐帧CPU与>70ms线程栈，仅定位、不纳入FPS验收。已观察到纹理/顶点上传native调用及客户端tick追赶，尚未证明单一根因。JFR ThreadAllocationStatistics在024317记录111s约173GiB实际线程分配，道路worker占42.35GiB；不是ObjectAllocationSample估算。未擅自关闭道路、降低画质或改正式配置。
+- seat_2独立复核无阻断：SeatblockBlock.sit在原船坞block创建座椅并正常startRiding，座椅无positionRider坐标改写；既有双船坞边界成立。36项两种座椅湿空气边界、29实际ASM/JVM、56读路径与旧支持反例过；ae87真实旧missingWorldColumn在seat_2正向准确失败。030950诊断已END2200；下一步封存含座椅修复的候选实测。

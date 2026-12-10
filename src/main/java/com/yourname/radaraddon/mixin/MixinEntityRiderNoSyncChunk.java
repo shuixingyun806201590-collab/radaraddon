@@ -6,11 +6,10 @@ import com.yourname.radaraddon.munition.runtime.MunitionRuntime;
 import com.yourname.radaraddon.vs2.VsAheadConfig;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import com.yourname.radaraddon.world.RiderSupportHeight;
+import com.yourname.radaraddon.world.RiderWorldHeight;
 import com.yourname.radaraddon.world.FlightReadScope;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
@@ -30,7 +29,6 @@ import org.spongepowered.asm.mixin.injection.Redirect;
  */
 @Mixin(value = Entity.class, priority = 1090)
 public abstract class MixinEntityRiderNoSyncChunk {
-	@Unique private static final ResourceLocation radaraddon$createSeat = new ResourceLocation("create", "seat");
 
 	// setOnGround(true) has already marked contact with the VS deck. Only its subsequent
 	// lookup for a supporting *world block* can be empty by construction.
@@ -52,7 +50,7 @@ public abstract class MixinEntityRiderNoSyncChunk {
 				&& player.level() == server && !server.isDebug()
 				&& RiderChunkGate.onServerThread() && VsAheadConfig.riders()) {
 			Entity seat = player.getVehicle();
-			if (seat != null && RiderChunkGate.movingSeat(player, seat) && radaraddon$createSeat.equals(BuiltInRegistries.ENTITY_TYPE.getKey(seat.getType()))
+			if (RiderWorldHeight.isFlightSeat(seat) && RiderChunkGate.movingSeat(player, seat)
 					&& VsPhysics.isShipyardBlock(server, seat.blockPosition()) && !VsPhysics.isShipyardBlock(server, player.blockPosition())) {
 				if (RiderSupportHeight.outside(feet.minY, feet.maxY, server.getMinBuildHeight(), server.getMaxBuildHeight()))
 					return Optional.empty();

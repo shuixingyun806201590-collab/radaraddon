@@ -13,9 +13,10 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 
-/** The player's world column and the mounted Create seat's shipyard column are distinct. */
+/** The player's world column and the mounted flight seat's shipyard column are distinct. */
 public final class RiderWorldHeight {
     private static final ResourceLocation SEAT = new ResourceLocation("create", "seat");
+    private static final ResourceLocation FLIGHT_SEAT = new ResourceLocation("radaraddon", "seat_2");
     public static final boolean TRACE = Boolean.getBoolean("hse.transitionDiagnostics");
     private static final long[] hits = new long[4], reportedTick = new long[4];
     private static final int[] lines = new int[4];
@@ -23,11 +24,17 @@ public final class RiderWorldHeight {
 
     private RiderWorldHeight() {}
 
+    public static boolean isFlightSeat(Entity seat) {
+        if (seat == null) return false;
+        ResourceLocation type = BuiltInRegistries.ENTITY_TYPE.getKey(seat.getType());
+        return SEAT.equals(type) || FLIGHT_SEAT.equals(type);
+    }
+
     public static boolean missingWorldColumn(ServerPlayer player, ServerLevel level, int cx, int cz) {
         if (player.level() != level || level.getClass() != ServerLevel.class || level.isDebug()
                 || !level.getServer().isSameThread() || !VsAheadConfig.riders()) return false;
         Entity seat = player.getVehicle();
-        if (seat == null || !SEAT.equals(BuiltInRegistries.ENTITY_TYPE.getKey(seat.getType()))) return false;
+        if (!isFlightSeat(seat)) return false;
         var feet = player.blockPosition();
         if (Math.abs((long) (feet.getX() >> 4) - cx) > 2 || Math.abs((long) (feet.getZ() >> 4) - cz) > 2)
             return false;

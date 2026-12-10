@@ -1,0 +1,13 @@
+from pathlib import Path
+import os, subprocess, hashlib, sys
+p=Path(__file__).resolve().parent
+pack=Path('C:/Users/3k9s/Desktop/mcmc/.minecraft/versions/大冒险海权论V2.3 海猴V1.0')
+dh=next((pack/'mods').glob('DistantHorizons*.jar'))
+case=sys.argv[1] if len(sys.argv)>1 else 'low'
+role=sys.argv[2] if len(sys.argv)>2 else 'base'
+jar=Path(sys.argv[3]) if len(sys.argv)>3 else p/'baseline-529ca4787d33.jar'
+env=os.environ.copy()
+env['FLIGHT_PROBE']=str(p/('probe-low-ff995.jar' if case=='low' else 'probe-pac-prepared-v3.jar' if case in ('pac','pac-full') else 'probe.jar'))
+env.update(HAIHOU_TERRAIN='snapshot',FLIGHT_CASE=case,AP2_REUSE='true',CLOUD_WIDTH='1600',CLOUD_HEIGHT='900',CLOUD_PHOTOS='false',CLOUD_DIAGNOSTICS='user-'+case+'-turns+jfr',DH_AB_JAR=str(dh),DH_AB_SHA=hashlib.sha256(dh.read_bytes()).hexdigest(),DH_AB_VERSION='2.4.5-b',PYTHONUTF8='1')
+print('Starting',case,role,flush=True)
+raise SystemExit(subprocess.run([sys.executable,'-X','utf8',str(p/'launch.py'),'--mod',str(jar),'--role',role,'--manual-spark'],env=env).returncode)
