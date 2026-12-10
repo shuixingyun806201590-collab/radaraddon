@@ -1,0 +1,53 @@
+{
+  "source_ref": "98ed99108d3402e1f3ffddc8fe7269b9d18b811d",
+  "files": [
+    {
+      "path": "src/main/resources/data/radaraddon/campaign_structures/clusters/aid_post.json",
+      "sha": "9b30db647d44d609916efeda66df2434946cab09"
+    },
+    {
+      "path": "src/main/resources/data/radaraddon/campaign_structures/clusters/barracks_long.json",
+      "sha": "8e887d05567c08bc6039e656aed7b408f8eb1eb5"
+    },
+    {
+      "path": "src/main/resources/data/radaraddon/campaign_structures/clusters/barracks_short.json",
+      "sha": "22f25f77b156b0fc17b4a375992c71c9f4ce7b1c"
+    },
+    {
+      "path": "src/main/resources/data/radaraddon/campaign_structures/clusters/command_compact.json",
+      "sha": "2a4a61da68199dc5e7c7064d7c769dca7f89a652"
+    },
+    {
+      "path": "src/main/resources/data/radaraddon/campaign_structures/clusters/command_l.json",
+      "sha": "326315dd90f857d0ff1c239a561fe547448e4fea"
+    },
+    {
+      "path": "src/main/resources/data/radaraddon/campaign_structures/clusters/garage_twin.json",
+      "sha": "8795c586f9a2a44760eb8d92b1dd618b84857b88"
+    },
+    {
+      "path": "src/main/resources/data/radaraddon/campaign_structures/clusters/mess_kitchen.json",
+      "sha": "199e293e0c1a3a0040433786ae2a161e4bd83adb"
+    },
+    {
+      "path": "src/main/resources/data/radaraddon/campaign_structures/clusters/repair_canopy.json",
+      "sha": "b4b8469244cd38abf0e2d43d556f872506294e83"
+    },
+    {
+      "path": "src/main/resources/data/radaraddon/campaign_structures/clusters/sentry.json",
+      "sha": "43e88915362dbfe7a378480410227fb47048894a"
+    },
+    {
+      "path": "src/main/resources/data/radaraddon/campaign_structures/clusters/signals_room.json",
+      "sha": "adbae608248f87591921ca69cc4b8df0abee80b1"
+    },
+    {
+      "path": "src/main/resources/data/radaraddon/campaign_structures/clusters/supply_bunker.json",
+      "sha": "3a8d3263e45aa922187eb3a01c936ac8cbb72a1e"
+    },
+    {
+      "path": "src/main/resources/data/radaraddon/campaign_structures/clusters/supply_store.json",
+      "sha": "31e727e81fb742820201c2e79ea507d5803088bc"
+    }
+  ]
+}

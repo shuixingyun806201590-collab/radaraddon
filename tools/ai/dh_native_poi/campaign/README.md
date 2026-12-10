@@ -9,7 +9,7 @@ Baseline: `integrate-20261014@4f1098cbe0bb630d0b32b144108753b67ea4880d`.
 - One optional static compound is active at a time. Plot columns, clearance blocks, road samples/cross-sections, template decoding, plan construction and journal validation are resumable. Each tick is limited to 128 planning steps and a 0.5 ms elapsed-time check between steps. Write slices keep the existing maximum of 64 attempted writes and the same elapsed-time check. These are cooperative budgets, not a hard real-time latency guarantee for an individual Minecraft method.
 - Current preparation dependencies are limited to four chunks. Waits stop after 200 ticks and back off. Plan memory is capped at 65,536 cells, per-job planning at 2,000,000 steps, template totals/site writes at 262,144. Original near `plotFloor` and `path` methods remain text-identical to the frozen baseline; only the shared persistent identity and writer refresh hooks are reused.
 - Optional far work reads only already prepared road masks/centerlines, so it cannot accidentally initiate the old whole-road lazy scans. Cold caches wait for the existing road lifecycle. No-road graphs need no such cache.
-- Resource I/O uses one fixed daemon worker and a queue of one. Cancellation retires queued requests without making a replacement worker for a blocked reader. The worker captures the resource manager/name, not a world; main-thread code only polls its own finished future, then resolves palettes and decodes the in-memory string incrementally. Inputs are bounded at 4 MiB characters, 48,600 blocks and 256 palette entries. The shipped metadata order is supported. Unsupported resource-pack metadata/order pauses this optional far path; the original near loader remains unchanged.
+- Resource I/O uses one fixed daemon worker and a queue of one. Cancellation retires queued requests without making a replacement worker for a blocked reader. The worker captures the resource manager/name, not a world; main-thread code only polls its own finished future, then resolves palettes and decodes the in-memory string incrementally. Inputs are bounded at 4 MiB characters, 48,600 blocks and 256 palette entries. Non-construction metadata is skipped one JSON token per step, including the shipped role/tags/walkTargets/doorways/roofStyle/verticalAccess fields. The whole template permits at most 65,536 metadata tokens, 32 nested levels, 4,096 characters per metadata string, and 128 top-level fields. Construction size/palette must precede blocks. Malformed or oversized overrides pause this optional far path; the original near loader remains unchanged.
 - Construction, tree removal, repairs, shape/curve completion, roof/wire fixes, undo/restore/teardown and static placement notify native DH refresh through the campaign boundary. Player-edit protections and no-respawn journals remain in effect. Campaign pause/disable, viewer withdrawal, world unload/change and node relocation release transient preparation.
 
 ## Reproduce
@@ -44,3 +44,21 @@ The city regression scripts are adapted from the existing `farmesh_v2_city` and 
 ## Not established by these checks
 
 This is not a complete Forge/modpack compile or `reobfJar` result, a live DH persistence/synchronization/render result, a restart acceptance test of the user's world, or a same-scene FPS/MSPT measurement. Official MC API compilation and isolated behavior checks do not establish DH visual success or a performance improvement. The root task owns full-build and integration evidence.
+
+## R1: real shipped-template regression
+
+The independent review found that the original loader rejected real shipped metadata after the block list. The original 184 village assertions used a minimal synthetic resource and did not establish compatibility with the shipped templates. R1 corrects only the template metadata path and its tests.
+
+- The exact `98ed991` production loader blob `91563a4a6af0232890d45fc917b2927aacc42e5d` fails on the actual `command_l.json` blob `326315dd90f857d0ff1c239a561fe547448e4fea`, with `unsupported template metadata: type`. This failure was reproduced before compiling the fix.
+- All 12 shipped cluster resource Git blobs are pinned in `shipped-clusters-manifest.json` and verified before testing; resource contents were not changed.
+- The fixed production loader accepts all 12 resources and preserves all 8,803 block coordinates/indices, dimensions, entrances, column heights and actual vanilla palette states. The official MC `BlockStateParser` parses the palettes; a constant substitute state is not used.
+- A 4,096-element unknown metadata array requires exactly 4,099 additional calls. Nested metadata cannot replace construction fields. Cumulative token, depth and string limits reject excessive metadata. Invalid schema, duplicate fields, out-of-range coordinates, non-vanilla palettes and block entities are still rejected.
+- Result: 9,017 assertions passed. Unchanged protocol, DH service and city shape suites were not rerun for this localized fix. These checks still do not claim live Forge/DH behavior.
+
+```bash
+python tools/ai/dh_native_poi/campaign/run_shipped_template_checks.py --runtime "$RUNTIME" --output /tmp/native-template-checks
+# To include the exact historical failure, first export CampaignVillageTemplateLoad.java from commit 98ed991, then add:
+# --baseline-loader /tmp/native-template-before/CampaignVillageTemplateLoad.java
+```
+
+The before/after results and logs are recorded in `template-r1-results.json`.

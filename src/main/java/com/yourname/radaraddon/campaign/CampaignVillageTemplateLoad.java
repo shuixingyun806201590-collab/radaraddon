@@ -16,7 +16,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.state.BlockState;
 
-/** Streaming template decode: one palette entry, block or metadata field per step, with finite input/list bounds. */
+/** Streaming template decode: one palette entry, block or metadata token per step, with finite input/list bounds. */
 final class CampaignVillageTemplateLoad implements AutoCloseable {
     static final int MAX_BLOCKS = 45 * 45 * 24, MAX_PALETTE = 256, MAX_CHARS = 4 * 1024 * 1024;
     private JsonReader reader;
@@ -30,6 +30,7 @@ final class CampaignVillageTemplateLoad implements AutoCloseable {
     private int[][] top;
     private boolean started, schema, closed;
     private int section;
+    private final CampaignVillageTemplateMetadata metadata = new CampaignVillageTemplateMetadata();
     CampaignVillageTemplate result;
 
     CampaignVillageTemplateLoad(ServerLevel level, String id) throws IOException {
@@ -63,6 +64,10 @@ final class CampaignVillageTemplateLoad implements AutoCloseable {
         }
         progressed = true;
         if (!started) { reader.beginObject(); started = true; return false; }
+        if (section == 3) {
+            if (metadata.step(reader)) section = 0;
+            return false;
+        }
         if (section != 0) {
             if (!reader.hasNext()) { reader.endArray(); section = 0; return false; }
             if (section == 1) {
@@ -88,6 +93,7 @@ final class CampaignVillageTemplateLoad implements AutoCloseable {
             result = new CampaignVillageTemplate(size, entrance, top, blocks, palette); close(); return true;
         }
         String name = reader.nextName();
+        if (name.length() > 512 || fields.size() >= 128) throw new IOException("template field bound");
         if (!fields.add(name)) throw new IOException("duplicate template field");
         switch (name) {
             case "schema" -> { if (reader.nextInt() != 1) throw new IOException("template schema"); schema = true; }
@@ -104,7 +110,9 @@ final class CampaignVillageTemplateLoad implements AutoCloseable {
                 if (size == null || palette.isEmpty()) throw new IOException("template metadata must precede blocks for incremental decode");
                 reader.beginArray(); section = 2;
             }
-            default -> throw new IOException("unsupported template metadata: " + name);
+            // Shipped modules include role/tags/walkTargets/doorways/roofStyle/verticalAccess and future preview metadata.
+            // Only these non-construction values are ignored; palette, coordinates and schema above remain strict.
+            default -> { metadata.begin(); section = 3; }
         }
         return false;
     }
