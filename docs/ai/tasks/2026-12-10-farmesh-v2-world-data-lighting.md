@@ -38,9 +38,9 @@ TK-023 的旧“服务端只取高度、不生成区块”适用于高速粗地�
 
 初始源码 A 已推送：[`1789d7a10607c261c877dc45dc1a914077273352`](https://github.com/shuixingyun806201590-collab/radaraddon/commit/1789d7a10607c261c877dc45dc1a914077273352)，独立分支 `fix/farmesh-v2-20261210`；完整源码 tree 为 `0196cfe1ba7192b73cc308fcc2c3ed42e1b54091`。GitHub compare 证实唯一 parent / merge-base 为卡头 `46068567`，166 个增量文件与发布清单相同，没有无关删除。交付记录 B `f879b986dbb5692579b98d8c7d3ade99c6c452b7` 只补文档与证据，首审驳回及原始失败保留于第 8 段。
 
-返修源码 C 已发布为 [`fa0549cab509dc408d68bada485d5ffe4295d9a7`](https://github.com/shuixingyun806201590-collab/radaraddon/commit/fa0549cab509dc408d68bada485d5ffe4295d9a7)，完整 tree `d32ccb9e4a75f1e855928264889777bc662ce98e`，唯一 parent 为 B。C 对 B 的 156 项差异与发布清单逐项一致，其中 21 个生产文件、26 个测试/工具；其余为文档和证据，没有删除。C 包含 R1 完整 GPU 交接证明、R2 近城完成连接待办与 R2b 分片间编辑依赖、R3 runner 依赖、R4 专服气候取色。此次交付记录只补 C 身份/状态，不改生产及工具；正式复审在第 8 段记录其准确远端 head。
+返修源码 C 已发布为 [`fa0549cab509dc408d68bada485d5ffe4295d9a7`](https://github.com/shuixingyun806201590-collab/radaraddon/commit/fa0549cab509dc408d68bada485d5ffe4295d9a7)，完整 tree `d32ccb9e4a75f1e855928264889777bc662ce98e`，唯一 parent 为 B。C 对 B 的 156 项差异与发布清单逐项一致，其中 21 个生产文件、26 个测试/工具；其余为文档和证据，没有删除。C 包含 R1 完整 GPU 交接证明、R2 近城完成连接待办与 R2b 分片间编辑依赖、R3 runner 依赖、R4 专服气候取色。C 后的交付记录 D 只补 C 身份/状态，不改生产及工具；正式复审在第 8 段记录其准确远端 head。
 
-R1 二次返修源码待发布：D 正式复审中的范围权威与 LIVE-only 唤醒已修，定向收尾又复现并修复“新粗结果接受、旧细 CPU 因容量拒绝而长期遮盖”的路径，见 [二次返修证据](../evidence/farmesh-v2-20261210/r1bc/README.md)。D 的正式驳回历史保持原样，新的精确源码提交发布后再独立复审。
+R1 二次返修源码 E 已发布为 [`28dc7dcbabeb24fb8d553169d224b9f3785ebc2b`](https://github.com/shuixingyun806201590-collab/radaraddon/commit/28dc7dcbabeb24fb8d553169d224b9f3785ebc2b)，完整 tree `cdcc2d45c9bace82762162c3ca9aa5fce549634a`，唯一 parent 为 D `5642f0eb0d6e724a75f12bb395092e30c7967289`。D→E 的 100 项差异已逐路径核对：只有 Client/Coarse 两个生产文件、runner 与两份新增回归三个工具文件；其余为二次返修、D 审查和技术复发记录，无删除。修复 R1b/R1c 及实际预算反例 R1d，最终新鲜 lifecycle 26+retirement 1047+boundary/wake 28+capacity 46 通过；同一新测试在旧 D 的范围/三唤醒/两来源容量路径编译成功后运行失败。见 [二次返修证据](../evidence/farmesh-v2-20261210/r1bc/README.md)。本次交付记录仅补 E 身份与状态，不修改生产或工具；正式复审在第 8 段绑定准确远端 head。
 
 发布以卡头完整 tree 为基底，不推送本地稀疏 Git 历史。原基线文件核对见 [base-identity.json](../evidence/farmesh-v2-20261210/base-identity.json)。
 

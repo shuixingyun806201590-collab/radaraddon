@@ -9,7 +9,7 @@
 - 近处详细几何、远处缩并几何共享同一份真实数据。几何完整上传后才移交覆盖；DH、原版已绘制区域与本层协调，缺失数据与完整空地分开处理。
 - 城市通过原有真实规划、日志和施工路径提前生成；增加逐块准备、跨块池塘依赖、窗墙连接与铁路端点准备。原战区局部大陆和战区外原世界生成规则没有在本轮被替换。
 
-详细来源与边界分别见 [采集](capture.md)、[数据来源与增量照明](source.md)、[渲染](render.md)、[城市](city.md)和[池塘依赖](pond-dependencies.md)。A/B 与 C/D 两轮驳回记录保留；D 的 R1b/R1c 及收尾发现的容量拒绝问题已进入[二次返修](r1bc/README.md)。新源码发布身份及正式复审、合线状态见[任务卡](../../tasks/2026-12-10-farmesh-v2-world-data-lighting.md)。
+详细来源与边界分别见 [采集](capture.md)、[数据来源与增量照明](source.md)、[渲染](render.md)、[城市](city.md)和[池塘依赖](pond-dependencies.md)。A/B 与 C/D 两轮驳回记录保留；D 的 R1b/R1c 及收尾发现的容量拒绝问题已进入[二次返修](r1bc/README.md)。二次返修源码 E 已发布为 [`28dc7dcb`](https://github.com/shuixingyun806201590-collab/radaraddon/commit/28dc7dcbabeb24fb8d553169d224b9f3785ebc2b)，正式复审及合线状态见[任务卡](../../tasks/2026-12-10-farmesh-v2-world-data-lighting.md)。
 
 ## 返修记录
 
