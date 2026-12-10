@@ -1,0 +1,12 @@
+diff --git a/src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudGroundShadow.java b/src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudGroundShadow.java
+index ba8b398..57736aa 100644
+--- a/src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudGroundShadow.java
++++ b/src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudGroundShadow.java
+@@ -69,7 +69,6 @@ final class CloudGroundShadow {
+         shader.quartet("GroundShadowBounds", available ? (float)PLAN.offsetX(camera.x) : 0.0f,
+                 available ? (float)PLAN.offsetZ(camera.z) : 0.0f, (float)CloudGroundShadowPlan.HALF_EXTENT,
+                 (float)PLAN.fade(tick, partial));
+-        bindTexture(shader);
+     }
+ 
+     /** The water repair reuses this frame's uniforms but must restore its own texture binding. */

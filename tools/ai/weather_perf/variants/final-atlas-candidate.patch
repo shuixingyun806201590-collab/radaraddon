@@ -1,0 +1,40 @@
+diff --git a/src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudGroundShadow.java b/src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudGroundShadow.java
+index ba8b398..57736aa 100644
+--- a/src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudGroundShadow.java
++++ b/src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudGroundShadow.java
+@@ -69,7 +69,6 @@ final class CloudGroundShadow {
+         shader.quartet("GroundShadowBounds", available ? (float)PLAN.offsetX(camera.x) : 0.0f,
+                 available ? (float)PLAN.offsetZ(camera.z) : 0.0f, (float)CloudGroundShadowPlan.HALF_EXTENT,
+                 (float)PLAN.fade(tick, partial));
+-        bindTexture(shader);
+     }
+ 
+     /** The water repair reuses this frame's uniforms but must restore its own texture binding. */
+diff --git a/src/main/resources/assets/radaraddon/shaders/cloud/ground_shadow.frag b/src/main/resources/assets/radaraddon/shaders/cloud/ground_shadow.frag
+index cf87330..360cb00 100644
+--- a/src/main/resources/assets/radaraddon/shaders/cloud/ground_shadow.frag
++++ b/src/main/resources/assets/radaraddon/shaders/cloud/ground_shadow.frag
+@@ -8,6 +8,11 @@ uniform float ShadowExtent;
+ uniform int ShadowLayer, ShadowSamples;
+ 
+ void main() {
++    // The top receiver is at the authored density bound: every integration step is zero.
++    if (ShadowLayer == int(ShadowLayout.y) - 1) {
++        sunlight = 1.0;
++        return;
++    }
+     vec2 cell = vec2(gl_FragCoord.x, gl_FragCoord.y - float(ShadowLayer) * ShadowLayout.x);
+     vec2 xz = ShadowOrigin + (cell / ShadowLayout.x * 2.0 - 1.0) * ShadowExtent;
+     vec2 heights = weatherHeightBounds();
+@@ -21,6 +26,11 @@ void main() {
+         vec2 extras;
+         vec4 weather = weatherAt(point, extras);
+         optical += density(point, weather, extras.x, false) * (stepY / sunY);
++        // Remaining nonnegative extinction cannot raise transmission above exp(-12.8).
++        if (optical >= 512.0) {
++            sunlight = 0.0;
++            return;
++        }
+     }
+     sunlight = exp(-optical * 0.025);
+ }

@@ -1,0 +1,99 @@
+diff --git a/tools/ai/farmesh_cloud_regression/cloud_resources_probe.py b/tools/ai/farmesh_cloud_regression/cloud_resources_probe.py
+index 3b079f6..e9f4bb7 100644
+--- a/tools/ai/farmesh_cloud_regression/cloud_resources_probe.py
++++ b/tools/ai/farmesh_cloud_regression/cloud_resources_probe.py
+@@ -45,7 +45,7 @@ public final class GL33C {
+     public static final int[][] masks=new int[8][4];
+     public static final Map<Integer,Integer> values=new HashMap<>();
+     public static final Set<Integer> enabled=new HashSet<>();
+-    public static int active,read,draw,program,vao,unpackBuffer,next=100,checks,uploads,failCheck,failUpload;
++    public static int active,read,draw,program,vao,unpackBuffer,next=100,checks,uploads,failCheck,failUpload,textureBinds;
+     public static boolean depthWrite,uploadError;
+     public static final RuntimeException UPLOAD_FAILURE=new IllegalStateException("injected texture upload");
+     public static final Error UPLOAD_ERROR=new AssertionError("injected native allocation error");
+@@ -53,7 +53,7 @@ public final class GL33C {
+         textures.clear();fbos.clear();vaos.clear();images.clear();drawBuffers.clear();parameters.clear();attachments.clear();
+         values.clear();enabled.clear();Arrays.fill(texture2,0);Arrays.fill(texture3,0);Arrays.fill(samplers,0);Arrays.fill(viewport,0);
+         for(int[] mask:masks)Arrays.fill(mask,1);
+-        active=read=draw=program=vao=unpackBuffer=checks=uploads=failCheck=failUpload=0;depthWrite=uploadError=false;
++        active=read=draw=program=vao=unpackBuffer=checks=uploads=failCheck=failUpload=textureBinds=0;depthWrite=uploadError=false;
+     }
+     public static int glGenTextures(){int id=++next;textures.add(id);return id;}
+     public static int glGenFramebuffers(){int id=++next;fbos.add(id);attachments.put(id,new HashMap<>());return id;}
+@@ -62,7 +62,7 @@ public final class GL33C {
+     public static void glDeleteFramebuffers(int id){if(!fbos.remove(id))throw new AssertionError("double/foreign FBO delete "+id);attachments.remove(id);drawBuffers.remove(id);}
+     public static void glDeleteVertexArrays(int id){if(!vaos.remove(id))throw new AssertionError("double/foreign VAO delete "+id);}
+     public static void glActiveTexture(int value){active=value-GL_TEXTURE0;}
+-    public static void glBindTexture(int target,int id){(target==GL_TEXTURE_2D?texture2:texture3)[active]=id;}
++    public static void glBindTexture(int target,int id){(target==GL_TEXTURE_2D?texture2:texture3)[active]=id;textureBinds++;}
+     public static void glBindSampler(int unit,int id){samplers[unit]=id;}
+     public static void glBindFramebuffer(int target,int id){if(target==GL_FRAMEBUFFER||target==GL_READ_FRAMEBUFFER)read=id;if(target==GL_FRAMEBUFFER||target==GL_DRAW_FRAMEBUFFER)draw=id;}
+     public static void glFramebufferTexture2D(int target,int attachment,int textureTarget,int id,int level){attachments.get(draw).put(attachment,id);}
+diff --git a/tools/ai/weather_immersion/lighting/CloudGroundShadowChecks.java b/tools/ai/weather_immersion/lighting/CloudGroundShadowChecks.java
+index 16c4858..de0f367 100644
+--- a/tools/ai/weather_immersion/lighting/CloudGroundShadowChecks.java
++++ b/tools/ai/weather_immersion/lighting/CloudGroundShadowChecks.java
+@@ -10,6 +10,13 @@ import static org.lwjgl.opengl.GL33C.*;
+ /** Full production scheduler, cache resource owner and GL guard; recorded GL boundary. */
+ public final class CloudGroundShadowChecks {
+     private static int checks;
++    private static void bindForDraw(CloudProgram shader, Vec3 camera, long tick, double partial) {
++        int bindings = GL33C.textureBinds;
++        CloudGroundShadow.bind(shader, camera, tick, partial);
++        check(GL33C.textureBinds == bindings, "uniform preparation performs no duplicate texture binding");
++        CloudGroundShadow.bindTexture(shader);
++        check(GL33C.textureBinds == bindings + 1, "draw boundary performs exactly one field binding");
++    }
+     private static void check(boolean value, String label) {
+         checks++;
+         if (!value) throw new AssertionError(label);
+@@ -90,7 +97,7 @@ public final class CloudGroundShadowChecks {
+                     && CloudGroundShadow.partial() == 0, "uniform snapshot remains frozen");
+             int previous = GL33C.draws; CloudGroundShadow.drawLayer();
+             check(GL33C.draws == previous + 1, "one cache draw per prepare");
+-            CloudGroundShadow.bind(display, new Vec3(0, 100, 0), 100, i * .1);
++            bindForDraw(display, new Vec3(0, 100, 0), 100, i * .1);
+             check((int)display.uniforms.get("GroundShadowReady") == (i == 7 ? 1 : 0), "front readiness generation fence");
+             check((int)display.uniforms.get("GroundShadowMap") == 8, "dedicated two-dimensional sampler slot");
+             if (i < 7) check(GL33C.texture2[8] == 0, "incomplete generation texture never exposed");
+@@ -106,11 +113,11 @@ public final class CloudGroundShadowChecks {
+             int back = GL33C.attachments.get(GL33C.draw).get(GL_COLOR_ATTACHMENT0);
+             check(back != firstFront, "write target differs from sampled complete front");
+             CloudGroundShadow.drawLayer();
+-            CloudGroundShadow.bind(display, new Vec3(600, 100, 400), 104, i * .1);
++            bindForDraw(display, new Vec3(600, 100, 400), 104, i * .1);
+             check((GL33C.texture2[8] == firstFront) == (i < 7), "front changes only once at final slice");
+         }
+         check(GL33C.draws == 16 && CloudProgram.created == 1, "no hidden extra draws or program churn");
+-        CloudGroundShadow.invalidate(); CloudGroundShadow.bind(display, Vec3.ZERO, 105, 0);
++        CloudGroundShadow.invalidate(); bindForDraw(display, Vec3.ZERO, 105, 0);
+         check((int)display.uniforms.get("GroundShadowReady") == 0 && GL33C.texture2[8] == 0,
+                 "world/mode invalidation removes stale sampler use");
+         CloudGroundShadow.release(); CloudGroundShadow.release();
+@@ -157,14 +164,14 @@ public final class CloudGroundShadowChecks {
+             CloudGroundShadow.drawLayer();
+         }
+         CloudProgram display = new CloudProgram();
+-        CloudGroundShadow.bind(display, Vec3.ZERO, 101, .8);
++        bindForDraw(display, Vec3.ZERO, 101, .8);
+         check((int)display.uniforms.get("GroundShadowReady") == 1, "enabled complete front is available");
+         WeatherConfig.groundShadows = false;
+-        CloudGroundShadow.bind(display, Vec3.ZERO, 102, 0);
++        bindForDraw(display, Vec3.ZERO, 102, 0);
+         check((int)display.uniforms.get("GroundShadowReady") == 0 && GL33C.texture2[8] == 0,
+                 "disable before bind removes attenuation immediately");
+         WeatherConfig.groundShadows = true;
+-        CloudGroundShadow.bind(display, Vec3.ZERO, 102, .1);
++        bindForDraw(display, Vec3.ZERO, 102, .1);
+         check((int)display.uniforms.get("GroundShadowReady") == 0 && GL33C.texture2[8] == 0,
+                 "reenable cannot reuse stale complete front");
+         check(CloudGroundShadow.prepare(new Vec3(1000, 100, 0), 102, .2, 63, 0) != null
+@@ -180,7 +187,7 @@ public final class CloudGroundShadowChecks {
+             check(CloudGroundShadow.camera().x == 2000, "disabled partial generation is discarded");
+             CloudGroundShadow.drawLayer();
+         }
+-        CloudGroundShadow.bind(display, new Vec3(2000, 100, 0), 104, 0);
++        bindForDraw(display, new Vec3(2000, 100, 0), 104, 0);
+         check((int)display.uniforms.get("GroundShadowReady") == 1,
+                 "fresh complete front resumes ground shading");
+         check(CloudProgram.created == 1 && GL33C.textures.size() == 2 && GL33C.fbos.size() == 2,

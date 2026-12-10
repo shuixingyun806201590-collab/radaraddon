@@ -1,0 +1,28 @@
+diff --git a/src/main/resources/assets/radaraddon/shaders/cloud/ground_shadow.frag b/src/main/resources/assets/radaraddon/shaders/cloud/ground_shadow.frag
+index cf87330..360cb00 100644
+--- a/src/main/resources/assets/radaraddon/shaders/cloud/ground_shadow.frag
++++ b/src/main/resources/assets/radaraddon/shaders/cloud/ground_shadow.frag
+@@ -8,6 +8,11 @@ uniform float ShadowExtent;
+ uniform int ShadowLayer, ShadowSamples;
+ 
+ void main() {
++    // The top receiver is at the authored density bound: every integration step is zero.
++    if (ShadowLayer == int(ShadowLayout.y) - 1) {
++        sunlight = 1.0;
++        return;
++    }
+     vec2 cell = vec2(gl_FragCoord.x, gl_FragCoord.y - float(ShadowLayer) * ShadowLayout.x);
+     vec2 xz = ShadowOrigin + (cell / ShadowLayout.x * 2.0 - 1.0) * ShadowExtent;
+     vec2 heights = weatherHeightBounds();
+@@ -21,6 +26,11 @@ void main() {
+         vec2 extras;
+         vec4 weather = weatherAt(point, extras);
+         optical += density(point, weather, extras.x, false) * (stepY / sunY);
++        // Remaining nonnegative extinction cannot raise transmission above exp(-12.8).
++        if (optical >= 512.0) {
++            sunlight = 0.0;
++            return;
++        }
+     }
+     sunlight = exp(-optical * 0.025);
+ }

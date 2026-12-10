@@ -1,0 +1,339 @@
+{
+  "candidate": "ff9bc3282e4c63a32ffb8293a671774fa640bcdc",
+  "recalculation_only": true,
+  "new_performance_measurements": 0,
+  "formal_six_order_reports": [
+    {
+      "report": "real-resources-3d.json",
+      "report_sha256": "0baad96e83f7f0e5f1e67f24bbb78dc4cd2df322cd4f402487c8351a4aa2e90c",
+      "harness": "tools/ai/weather_perf/variants/shadow_compare_high_sun.py",
+      "harness_sha256": "63f725fae049aed3d77d4fceacdfce7e21ab2d6350cee94de57f7cae0e9b27fb",
+      "batches": 18,
+      "all_six_orders_preserved": true,
+      "recomputed_summaries_match": true,
+      "recomputed_paired_statistics": [
+        {
+          "stage": "cache",
+          "median_ms": {
+            "baseline": 0.8402444687500104,
+            "cache_only": 0.7526252499990467,
+            "candidate": 2.100825968751015
+          },
+          "paired": {
+            "cache_only": {
+              "all_ratios": [
+                0.988195522834556,
+                1.0437038368561606,
+                0.6623598636198623,
+                0.916501108886998,
+                0.8155388675585384,
+                0.8803186115500218
+              ],
+              "median_ratio": 0.8984098602185099,
+              "faster_rounds": 5,
+              "rounds": 6
+            },
+            "candidate": {
+              "all_ratios": [
+                2.2690436682819377,
+                2.8536985406842628,
+                2.2510232986399203,
+                3.8359905743076603,
+                2.3354997480664137,
+                2.389518061521841
+              ],
+              "median_ratio": 2.3625089047941277,
+              "faster_rounds": 0,
+              "rounds": 6
+            }
+          }
+        },
+        {
+          "stage": "composite",
+          "median_ms": {
+            "baseline": 27.7737334479203,
+            "cache_only": 26.188250645835375,
+            "candidate": 26.931014812499633
+          },
+          "paired": {
+            "cache_only": {
+              "all_ratios": [
+                0.9359806387505982,
+                0.8180846829715763,
+                1.081537723776025,
+                0.9975195222463891,
+                0.882314191623109,
+                0.989264326429745
+              ],
+              "median_ratio": 0.9626224825901717,
+              "faster_rounds": 5,
+              "rounds": 6
+            },
+            "candidate": {
+              "all_ratios": [
+                0.9556729857485823,
+                0.8246327100173009,
+                1.0379174955048374,
+                0.9691647512939547,
+                0.8927999144670584,
+                1.0823180912116541
+              ],
+              "median_ratio": 0.9624188685212685,
+              "faster_rounds": 4,
+              "rounds": 6
+            }
+          }
+        },
+        {
+          "stage": "total",
+          "median_ms": {
+            "baseline": 36.79567112499882,
+            "cache_only": 32.44490713541619,
+            "candidate": 34.90156328125001
+          },
+          "paired": {
+            "cache_only": {
+              "all_ratios": [
+                0.995586823201588,
+                1.056823517055483,
+                0.7986085022339376,
+                0.9349649474663647,
+                1.0342968268864887,
+                0.9048092119738894
+              ],
+              "median_ratio": 0.9652758853339763,
+              "faster_rounds": 4,
+              "rounds": 6
+            },
+            "candidate": {
+              "all_ratios": [
+                1.0213456002507708,
+                0.9774992145829061,
+                0.9512574857642317,
+                0.9340718320270883,
+                0.9716134428432436,
+                0.9102280237467989
+              ],
+              "median_ratio": 0.9614354643037377,
+              "faster_rounds": 5,
+              "rounds": 6
+            }
+          }
+        }
+      ]
+    },
+    {
+      "report": "real-resources-low-sun-3d.json",
+      "report_sha256": "38bbd8b4672e01d00046935261b5570c05b027af7c551bdfa1c3b2c5bf08224d",
+      "harness": "tools/ai/weather_perf/gpu/shadow_compare.py",
+      "harness_sha256": "e0e10d9aff31e6e0f79490b044a20a7ded8b01757056f1623d3547c53f05aa79",
+      "batches": 18,
+      "all_six_orders_preserved": true,
+      "recomputed_summaries_match": true,
+      "recomputed_paired_statistics": [
+        {
+          "stage": "cache",
+          "median_ms": {
+            "baseline": 0.8077373645842083,
+            "cache_only": 0.5249026770831241,
+            "candidate": 1.335666958335461
+          },
+          "paired": {
+            "cache_only": {
+              "all_ratios": [
+                0.5787999279265279,
+                0.7391082329699907,
+                0.7778612113632201,
+                0.669332859179401,
+                0.5853436839076863,
+                0.6168443698052043
+              ],
+              "median_ratio": 0.6430886144923027,
+              "faster_rounds": 6,
+              "rounds": 6
+            },
+            "candidate": {
+              "all_ratios": [
+                1.7483462668071186,
+                1.7937235070791329,
+                1.8665447443696035,
+                1.646918154578091,
+                1.635933287715284,
+                1.562701108862355
+              ],
+              "median_ratio": 1.6976322106926047,
+              "faster_rounds": 0,
+              "rounds": 6
+            }
+          }
+        },
+        {
+          "stage": "composite",
+          "median_ms": {
+            "baseline": 28.133231041666797,
+            "cache_only": 26.622870958332122,
+            "candidate": 27.281798885418596
+          },
+          "paired": {
+            "cache_only": {
+              "all_ratios": [
+                1.0177991516509728,
+                0.7587759734041288,
+                0.8781484533957017,
+                1.027070277788413,
+                1.0506452624971847,
+                1.0102245560883167
+              ],
+              "median_ratio": 1.0140118538696448,
+              "faster_rounds": 2,
+              "rounds": 6
+            },
+            "candidate": {
+              "all_ratios": [
+                0.9872092871948281,
+                0.948502466624475,
+                0.8607939002988223,
+                0.9801680578766283,
+                1.046357561776467,
+                1.07936578832315
+              ],
+              "median_ratio": 0.9836886725357282,
+              "faster_rounds": 4,
+              "rounds": 6
+            }
+          }
+        },
+        {
+          "stage": "total",
+          "median_ms": {
+            "baseline": 36.448992989586294,
+            "cache_only": 35.56685243749769,
+            "candidate": 34.43093724999831
+          },
+          "paired": {
+            "cache_only": {
+              "all_ratios": [
+                0.9744302549737094,
+                1.1687158879269957,
+                0.9780711157778037,
+                0.9281334010106569,
+                0.8769575321311073,
+                0.9696417840595967
+              ],
+              "median_ratio": 0.9720360195166531,
+              "faster_rounds": 5,
+              "rounds": 6
+            },
+            "candidate": {
+              "all_ratios": [
+                0.9640439241891248,
+                1.0508892811102042,
+                0.9771946870368696,
+                0.8881199056808086,
+                1.0778059923244927,
+                0.9145892924714031
+              ],
+              "median_ratio": 0.9706193056129973,
+              "faster_rounds": 4,
+              "rounds": 6
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "final_abba": {
+    "report_sha256": "3a15a366ed99629c2ef03c2a4dc2c29540ad281befb025fe69af1b817c308f1a",
+    "paired_rounds": 24,
+    "mini_batches": 96,
+    "all_orders_generations_fronts_and_statistics_match": true,
+    "summaries": [
+      {
+        "sun": "high",
+        "stage": "total",
+        "paired_median_ratio": 0.9935705248269373,
+        "faster_rounds": 3,
+        "rounds": 6,
+        "all_paired_ratios": [
+          0.9746797942907216,
+          0.9798330895504131,
+          1.0085764027987698,
+          1.0097345731184668,
+          1.0073079601034616,
+          0.8618778064518081
+        ]
+      },
+      {
+        "sun": "high",
+        "stage": "unchanged_composite",
+        "paired_median_ratio": 1.0074129672312595,
+        "faster_rounds": 2,
+        "rounds": 6,
+        "all_paired_ratios": [
+          1.014090456047629,
+          1.192770761679753,
+          1.0318846948806442,
+          1.00073547841489,
+          0.981989954774877,
+          0.997304607673521
+        ]
+      },
+      {
+        "sun": "low",
+        "stage": "total",
+        "paired_median_ratio": 0.9817543581455601,
+        "faster_rounds": 5,
+        "rounds": 6,
+        "all_paired_ratios": [
+          0.9764629104887583,
+          0.9875456945988502,
+          0.9632878277731534,
+          1.0416023187978634,
+          0.9870458058023618,
+          0.9033187791139986
+        ]
+      },
+      {
+        "sun": "low",
+        "stage": "unchanged_composite",
+        "paired_median_ratio": 1.0097764937561486,
+        "faster_rounds": 0,
+        "rounds": 6,
+        "all_paired_ratios": [
+          1.010736450234038,
+          1.073834477950225,
+          1.0055874001379552,
+          1.0088165372782594,
+          1.000638801600539,
+          1.0355342570104098
+        ]
+      }
+    ]
+  },
+  "independent_quality_replay": {
+    "report": "quality-only.json",
+    "report_sha256": "973d83a25e108e7c75cf66474aba839844916cf1e6aea8f18ec93097898779de",
+    "checks": 18,
+    "failed": 0,
+    "reused_quality_evidence": false,
+    "timing_performed": false,
+    "exact_metrics_match_original_formal_report": true,
+    "maximum_errors": {
+      "cache_max_error": 2.7418136596679688e-06,
+      "alpha_max_error": 2.980232238769531e-07,
+      "cloud_rgb_max_error": 0.0,
+      "cache_top_max_error": 0.0
+    },
+    "actual_input_hashes": {
+      "noise": {
+        "bytes": 524288,
+        "sha256": "c5717ef0cba3f171348d3a79659a610ebfd9013163f30815718203434579b32f"
+      },
+      "shape": {
+        "bytes": 8388608,
+        "sha256": "af5cd13bf0408f6b8e69f2d849fd9c17ce9ca5be508e2af8c7b2f9de62cfb803"
+      }
+    }
+  },
+  "conclusion": "No stable complete-stage performance improvement is established. Artifact-only merge eligibility; no production optimization accepted."
+}
