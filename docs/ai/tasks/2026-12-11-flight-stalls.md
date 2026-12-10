@@ -141,3 +141,5 @@
 - 独立test_travel_reads.py最终1222项PASS（build/travel-independent.log），生产travel/helper/MovementReads三整类真实MC+MixinExtras0.3.5编译通过。原fluid同步等待、原feet缓存空读、原cached support反例保留；真实水/熔岩/自注册模组液体对象、摩擦块同身份、原call次数/异常，精确float 0.2F/0.500001F，feet不污染缓存/FULL同位置恢复/已有缓存、完整getOnPos算法与真实fence/wall/gate竖向行为、support边界/long溢出均过。真实VS move HEAD/collide与getOnPos/getBlockPosBelow HEAD不被新hook抢占。当前只有fixture+真实类/字节码验证，组合封存与实飞待验；无MC运行。
 
 - Travel最终1222包含898之后固化的实际VS字节码检查，以及把原身份资格矩阵应用到move/speed/support/feet缓存、三wrapper异常身份；未放宽断言。review_pac已停止写工具，无运行任务，可clean构建。
+
+- bcfac2144405及前序2b均已成功推送；clean完整reobf+seal成功1m57s，candidate-bcfac2144.jar SHA256 102b5f4aedf072f60be54c7d72c66e032a7ce64b479094efa1d954393765a6a5，三.dat与精确Work移除核对过。074408-candidate-33533正在同inland-v2/G1=20/legacy/DH1/ground2/C2ME4低空复测组合lava+travel+MovementReads，session25858；尚未出结果。原C640包/配置/存档未改，后续仍需完整防空持续负载优化与交战复测。
