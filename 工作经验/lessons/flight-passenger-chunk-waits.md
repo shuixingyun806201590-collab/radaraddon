@@ -31,7 +31,7 @@ SeatblockBlock.sit 在座椅原方块坐标创建 Seat2Entity，正常 startRidi
 
 ## 导弹地形采样的持续开销
 
-交战时两个base-height worker持续重建NoiseChunk；AmmoHeightWorker的9×9网格使每区块重复构图81次。改复用既有ContinentNativeColumns的逐线程64-buffer LRU与原生插值/含水层，保留全部采样点、OCEAN_FLOOR_WG高度+1语义及snapshot前后失效检查。真实MC573项、7种settings/裁剪/负坐标/区域快照专项过；4×81点冷CPU328–375→31–47ms、分配304–308→16–17MB。该微测不代表整包FPS，实际混入/交战仍待验。
+交战时两个base-height worker持续重建NoiseChunk；AmmoHeightWorker的9×9网格使每区块重复构图81次。改复用既有ContinentNativeColumns的逐线程64-buffer LRU与原生插值/含水层，保留全部采样点、OCEAN_FLOOR_WG高度+1语义及snapshot前后失效检查。真实MC573项、7种settings/裁剪/负坐标/区域快照专项过；4×81点冷CPU328–375→31–47ms、分配304–308→16–17MB。cf8d5b08dc13完整整包324点同输入旧路径差分也过（真实高度33–120）。该微测不代表整包FPS；固定PAC探针交战单对TPS13.9→17.6，但FPS仍13，整体目标未完成。
 
 独立Forge mapped runtime仅Bootstrap不足：必须初始化真实BlockState.initCache，并断言石头solid、水非solid和采样海陆高度非空；否则新旧两侧都会回最小高度，形成假的等价通过。首轮此类成绩已作废。工具tools/ai/flight_stalls_1211/test_ammo_height_cache.py固定旧源码ref，避免提交后把新路径误作基线。
 
