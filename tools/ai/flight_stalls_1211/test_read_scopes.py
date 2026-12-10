@@ -69,9 +69,11 @@ public class ReadScopesProbe {
   __SUPPORT__
  }
  static class CollisionHook {
-  ServerPlayer radaraddon$supportRider,radaraddon$heightRider;AABB box=new AABB();Cursor cursor=new Cursor();
+  ServerPlayer radaraddon$supportRider,radaraddon$heightRider,radaraddon$bodyRider;AABB box=new AABB();Cursor cursor=new Cursor();
   __COLUMN__
  }
+ // This legacy probe never initializes the new body-reader field; its old support/height assertions stay unchanged.
+ static class FlightPassengerRead {static boolean missingBodyColumn(ServerPlayer p,ServerLevel l,AABB b,int x,int z){throw new AssertionError("legacy support/height probe unexpectedly reached new body branch");}}
  public static void main(String[] args)throws Exception {
   Object a=new Object(),b=new Object();
   check(!FlightReadScope.weather(a)&&!FlightReadScope.support(a),"scope initially closed");
