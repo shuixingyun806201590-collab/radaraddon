@@ -16,6 +16,7 @@ final class CampaignCityPondLevel implements CityPondWorld {
     private final RoadGroundProbe ground;
     private final int cx, cz, radius;
     private final java.util.function.Consumer<CityPondPos> missing;
+    private final java.util.function.Predicate<CityPondPos> prepared;
     private final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
 
     CampaignCityPondLevel(ServerLevel level, CampaignRoadJournal journal, RoadGroundProbe ground, int cx, int cz, int radius) {
@@ -24,12 +25,19 @@ final class CampaignCityPondLevel implements CityPondWorld {
 
     CampaignCityPondLevel(ServerLevel level, CampaignRoadJournal journal, RoadGroundProbe ground, int cx, int cz, int radius,
             java.util.function.Consumer<CityPondPos> missing) {
+        this(level, journal, ground, cx, cz, radius, missing, null);
+    }
+
+    CampaignCityPondLevel(ServerLevel level, CampaignRoadJournal journal, RoadGroundProbe ground, int cx, int cz, int radius,
+            java.util.function.Consumer<CityPondPos> missing, java.util.function.Predicate<CityPondPos> prepared) {
         this.level = level; this.journal = journal; this.ground = ground; this.cx = cx; this.cz = cz; this.radius = radius;
-        this.missing = missing;
+        this.missing = missing; this.prepared = prepared;
     }
 
     private BlockPos at(CityPondPos p) { return pos.set(p.x(), p.y(), p.z()); }
     @Override public boolean loaded(CityPondPos p) {
+        // A durable fill cannot borrow the incidental residency of another city/player and then wait while keeping its old hold.
+        if (prepared != null && !prepared.test(p)) return false;
         if (level.getChunkSource().getChunkNow(p.x() >> 4, p.z() >> 4) != null) return true;
         if (missing != null) missing.accept(p);
         return false;

@@ -51,6 +51,25 @@ final class CampaignCityPonds {
     }
 
     /**
+     * Resume a durable component before the caller claims any construction chunk. Returns null when none is pending.
+     * Every invocation is an entire builder turn, including the final one: normal construction must re-claim its chunk later.
+     */
+    CampaignCityPondStep resumePending(ServerLevel level, CampaignRoadJournal journal, RoadGroundProbe ground,
+                                      CampaignCityWork work, int budget) {
+        if (!loadIntent(level, journal) || filling == null) return null;
+        if (work.far != null) work.far.release(level);
+        if (work.remoteWriting) {
+            if (dependencyAccess.route(work.far != null && work.far.nativeDh())) dependencies.release();
+            dependencies.begin(level, filling.chunk, level.getGameTime(), true);
+        } else dependencies.release();
+        if (retryAt.getOrDefault(filling.chunk, Long.MIN_VALUE) > level.getGameTime()) return new CampaignCityPondStep(false, 0);
+        CityPlan plan = work.plan;
+        CampaignCityPondLevel world = new CampaignCityPondLevel(level, journal, ground, plan.cx, plan.cz,
+                plan.radius + CityFarms.OUT, null, work.remoteWriting ? dependencies::holdFill : null);
+        return advanceFill(level, world, budget);
+    }
+
+    /**
      * Before any block in this chunk, including a tree's trunk/leaves: check the real ponds beside the planned landscape.
      * Nearby work remains loaded-only. The remote builder may prepare only a bounded set of actually missing dependencies.
      * No alteration to the saved city plan/version is needed.
@@ -59,19 +78,14 @@ final class CampaignCityPonds {
                      long chunk, int budget, IntFunction<BlockState> stateOf) {
         CityPlan plan = work.plan;
         if (!loadIntent(level, journal)) return omitScenery(chunk, "pond intent unavailable; no automatic fluid edits", 0);
+        if (filling != null) return resumePending(level, journal, ground, work, budget);
         if (work.remoteWriting) {
             if (dependencyAccess.route(work.far != null && work.far.nativeDh())) dependencies.release();
-            dependencies.begin(level, chunk, level.getGameTime(), filling != null);
+            dependencies.begin(level, chunk, level.getGameTime(), false);
         }
         else dependencies.release();
         CampaignCityPondLevel world = new CampaignCityPondLevel(level, journal, ground, plan.cx, plan.cz, plan.radius + CityFarms.OUT,
                 work.remoteWriting ? dependencies::missing : null);
-        // A restored fill can belong to a later construction chunk. Resume its complete intent first, otherwise the first
-        // unfinished chunk can wait forever for "another pending pond" which the single-chunk builder never visits.
-        if (filling != null) {
-            if (retryAt.getOrDefault(filling.chunk, Long.MIN_VALUE) > level.getGameTime()) return new CampaignCityPondStep(false, 0);
-            return advanceFill(level, world, budget);
-        }
         if (ready.contains(chunk)) { dependencies.release(); return new CampaignCityPondStep(true, 0); }
         String refused = dependencies.refusal();
         if (refused != null) return omitScenery(chunk, refused, 0);
@@ -121,12 +135,11 @@ final class CampaignCityPonds {
                             intent = selected;
                             restoreFill(selected.pending());
                             unsafe.addAll(selected.omittedChunks());
-                            if (work.remoteWriting) dependencies.begin(level, chunk, level.getGameTime(), true);
                         } catch (IOException | IllegalArgumentException failure) {
                             RadarAddonMod.LOGGER.error("City pond intent could not be saved; terrain untouched: {}", failure.toString());
                             return omitScenery(chunk, "could not persist complete pond fill", writes);
                         }
-                        CampaignCityPondStep filled = advanceFill(level, world, budget - writes);
+                        CampaignCityPondStep filled = resumePending(level, journal, ground, work, budget - writes);
                         return new CampaignCityPondStep(false, writes + filled.writes());
                     }
                     if (decision == 0) return new CampaignCityPondStep(false, writes);

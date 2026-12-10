@@ -1,6 +1,6 @@
 # DH-NATIVE-1：DH 原生远景与战区城市、据点提前准备
 
-- 状态：首轮独立审查退回两项高缺陷，正在定向返修；另修正常重开存档适配活性；整包与实机未验
+- 状态：独立首审 R1/R3 已复验关闭；R2 多城市填塘修复与定向回归完成，待本次推送后的独立复验；整包与实机未验
 - 用户：2026-12-10 明确将远景路线收回 DH 扩展；要求提前显示战区据点、城市，并回复“按你的思路来吧”。本次直接指派 GPT 执行，覆盖一般模型分工；沿用独立分支开发授权。
 - 执行/构建负责人：GPT /root；并行实现 dh_native_client（客户端）、dh_current_path_audit（城市/据点）、dh_extension_research（DH 适配）。
 - 独立审查：/root/dh_native_independent_review（全新会话，绑定已推源码候选）；实现者不填审查通过。
@@ -91,10 +91,10 @@ DH 负责地形、建筑和树林的 LOD、网格与绘制。扩展独立提出�
 全新会话对源码 `98ed99108d3402e1f3ffddc8fe7269b9d18b811d` 首审退回，见 [R0](../../../tools/ai/dh_native_poi/review/R0.md)。失败记录保留，不用后续通过覆盖：
 
 - R1：真实随包cluster存在type/tags等metadata，旧增量loader误拒绝；原184合成JSON断言未覆盖该资源。已改逐token有界跳过，全部12真实模板/8803方块/真实palette核对，9017定向断言通过；旧源码真实command_l反例失败。已推 `6084967554e81ce52bcb057e2d62107a90c27bcb`，独立真实资源复验通过，见 [CAMPAIGN_R1](../../../tools/ai/dh_native_poi/review/CAMPAIGN_R1.md)。
-- R2：多城市恢复durable填塘同时续持施工chunk，可占满6个READY槽并等待下一chunk，1000tick无进展。真实队列反例已确认；保留完整intent的让出票据/公平进度修复进行中，未标通过。
+- R2：多城市恢复durable填塘同时续持施工chunk，可占满6个READY槽并等待下一chunk，1000tick无进展。修复先恢复完整持久填塘、释放无关施工票，每城只持当前填充chunk且换块先退旧票；未扩大队列。实际CityBuild/准备队列/二进制intent入口的修前反例失败，修后6城与8城、已加载chunk、300tick捕获延迟、暂停/禁用/压力/切模式/恢复/clear检查通过，86,761断言含重复tick与租约检查；受影响城市370+14+18+214回归通过。见 [R2结果与源码身份](../../../tools/ai/dh_native_poi/campaign/pond-r2-results.json)。本次推送后交独立复验，尚不签关闭。
 
 主审已独立复跑服务端101、客户端227+37及旧客户端反例，并核对61个生产blob与远端候选一致。完整Forge/reobf/seal/实机限制仍成立。
 
 ### R3 正常快速重开存档
 
-主审另复现已关闭的正常DH adapter被服务永久缓存（poisoned=false、旧worker已退出，provider已可提供新实例，service仍不可用），见 [R3失败](../../../tools/ai/dh_native_poi/review/R3.md)。最小修复在本地闭合时重新询问原factory；卡死熔断的实例仍不替换。根会话复跑normal/poison均通过，server101与18生产源码真实MC API编译通过；[结果](../evidence/dh-native-20261210/restart-r3.json)。等待此修复推送SHA后的独立复验，R2仍未关闭。
+主审另复现已关闭的正常DH adapter被服务永久缓存（poisoned=false、旧worker已退出，provider已可提供新实例，service仍不可用），见 [R3完整记录](../../../tools/ai/dh_native_poi/review/R3.md)。最小修复在本地闭合时重新询问原factory；卡死熔断的实例仍不替换。根会话复跑normal/poison均通过，server101与18生产源码真实MC API编译通过；[结果](../evidence/dh-native-20261210/restart-r3.json)。已推 `74ce4f62d87991ed03bf0c8c956a41ff770c622d`，主审核对远端两个生产blob并独立重编译、复跑normal与poison对照，R3关闭；[独立修后输出](../../../tools/ai/dh_native_poi/review/evidence/R3-fast-server-restart-after.txt)。R2仍待本次推送后的独立复验。

@@ -16,7 +16,7 @@ P+'campaign/road/RoadGraph.java': '''package com.yourname.radaraddon.campaign.ro
 P+'campaign/BoundaryFixtures.java': '''package com.yourname.radaraddon.campaign;
 import java.util.*;import net.minecraft.core.BlockPos;import net.minecraft.server.level.ServerLevel;import net.minecraft.world.level.block.state.BlockState;import net.minecraft.world.phys.Vec3;
 class CampaignConfig {double roads;double get(String key){return roads;}}
-class CampaignSavedData {boolean enabled=true,paused;long clock;final CampaignConfig config=new CampaignConfig();final Map<Integer,CampaignNode> nodes=new LinkedHashMap<>();final Map<Long,CampaignUnit> units=new LinkedHashMap<>();}
+class CampaignSavedData {static CampaignSavedData get(ServerLevel l){return new CampaignSavedData();}boolean enabled=true,paused;long clock;final CampaignConfig config=new CampaignConfig();final Map<Integer,CampaignNode> nodes=new LinkedHashMap<>();final Map<Long,CampaignUnit> units=new LinkedHashMap<>();}
 class CampaignVillageData {final Map<String,CampaignVillageSite> sites=new LinkedHashMap<>();final Set<Long> owned=new HashSet<>();final Map<Long,BlockState> paths=new HashMap<>();int dirty;void setDirty(){dirty++;}static CampaignVillageData get(ServerLevel l){return ((NativeVillageChecks.ProbeLevel)l).data;}}
 class CampaignUnit {boolean retired;CampaignKind kind=new CampaignKind();Vec3 pos=Vec3.ZERO;boolean alive(){return true;}static void vector(net.minecraft.nbt.CompoundTag t,String n,Vec3 v){}static Vec3 vector(net.minecraft.nbt.CompoundTag t,String n){return Vec3.ZERO;}}
 class CampaignKind {boolean mobile(){return false;}}

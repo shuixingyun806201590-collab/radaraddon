@@ -92,6 +92,10 @@ final class CampaignCityWork {
     /** Set only by the bounded remote write path; ordinary nearby work does not acquire pond dependency tickets. */
     boolean remoteWriting;
 
+    CampaignCityPondStep resumePendingPond(ServerLevel level, CampaignRoadJournal journal, RoadGroundProbe ground, int budget) {
+        return ponds.resumePending(level, journal, ground, this, budget);
+    }
+
     void releasePondDependencies() { ponds.releaseDependencies(); remoteWriting = false; }
     void clearPondWork() { releasePondDependencies(); ponds = new CampaignCityPonds(); }
 

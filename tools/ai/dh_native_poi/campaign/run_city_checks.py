@@ -16,16 +16,7 @@ HERE = Path(__file__).resolve().parent
 P = "com/yourname/radaraddon/"
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--runtime", type=Path, required=True)
-    parser.add_argument("--reference", type=Path, help="Missing sparse files, copied unchanged from the pinned full repository")
-    parser.add_argument("--output", type=Path, required=True)
-    args = parser.parse_args()
-    out = args.output.resolve()
-    classes = out / "classes"
-    if classes.exists(): shutil.rmtree(classes)
-    classes.mkdir(parents=True)
+def make_fixtures():
     spec = importlib.util.spec_from_file_location("pond_fixture", HERE / "city_pond_fixtures.py")
     old = importlib.util.module_from_spec(spec); spec.loader.exec_module(old)
     fixtures = dict(old.FIXTURES)
@@ -66,6 +57,20 @@ public static boolean available(ServerLevel l){return enabled;}public static boo
 public static boolean hasBudget(ServerLevel l){return budget;}public static boolean prepareChunk(ServerLevel l,int x,int z,UUID owner){claims++;return CityFarChecks.prepare(l,x,z,owner);}
 public static void releasePrepared(ServerLevel l,int x,int z,UUID owner){releases++;CityFarChecks.release(l,x,z,owner);}public static void changed(ServerLevel l,int x,int z){if(enabled)CityFarChecks.changed(l,x,z);}}
 """
+    return fixtures
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--runtime", type=Path, required=True)
+    parser.add_argument("--reference", type=Path, help="Missing sparse files, copied unchanged from the pinned full repository")
+    parser.add_argument("--output", type=Path, required=True)
+    args = parser.parse_args()
+    out = args.output.resolve()
+    classes = out / "classes"
+    if classes.exists(): shutil.rmtree(classes)
+    classes.mkdir(parents=True)
+    fixtures = make_fixtures()
     base = ROOT / "src/main/java" / P / "campaign"
     files = [*base.glob("city/CityPond*.java"), *base.glob("CampaignCityPond*.java"),
              *[base / (n + ".java") for n in ("CampaignCityBuild", "CampaignCityWork", "CampaignCityFarWork", "CityFarWindow", "CampaignCityFellLevel", "CampaignFarLease", "CampaignFarPreparation")],

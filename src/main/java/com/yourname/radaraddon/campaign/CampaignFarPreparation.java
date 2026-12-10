@@ -23,8 +23,10 @@ final class CampaignFarPreparation {
     }
 
     static boolean hasBudget(ServerLevel level, boolean nativeDh) {
-        return nativeDh ? DhPoiServer.hasBudget(level)
-                : level.getServer().getAverageTickTime() <= DhGroundConfig.meshObjectsGenerationMaxMspt();
+        if (!nativeDh) return level.getServer().getAverageTickTime() <= DhGroundConfig.meshObjectsGenerationMaxMspt();
+        if (!DhPoiServer.hasBudget(level)) return false; // validates the live server/world before SavedData access
+        CampaignSavedData campaign = CampaignSavedData.get(level);
+        return campaign.enabled && !campaign.paused;
     }
 
     static boolean setBlock(ServerLevel level, net.minecraft.core.BlockPos pos,

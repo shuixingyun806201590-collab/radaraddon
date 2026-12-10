@@ -62,3 +62,32 @@ python tools/ai/dh_native_poi/campaign/run_shipped_template_checks.py --runtime 
 ```
 
 The before/after results and logs are recorded in `template-r1-results.json`.
+
+## R2: durable pond progress under preparation contention
+
+The independent review reproduced six restored large ponds each retaining an unrelated construction chunk while requesting another fill chunk. Those six held READY entries occupied the original queue bound indefinitely. R2 makes a pending durable fill an entire builder turn before construction claims: its independent owner holds only the chunk containing its current actual position, retires the old hold before offering another, and obtains its own READY ticket even when that chunk was already loaded. The final fill turn also returns; ordinary construction must claim its chunk on a later turn. The queue limits and complete persisted fill intent are unchanged.
+
+Native remote work additionally uses the existing campaign enabled/paused flags in its budget boundary. The existing remote pause path releases construction and pond owners. Nearby and legacy pause policy remains as before.
+
+`DurablePondProgressChecks` calls actual `CampaignCityBuild.tick`/`build`, actual pond resume/write logic, the unchanged production `DhGroundObjectPrepareQueue`, and the actual binary intent store against official MC 1.20.1 classes. Its explicit boundaries are the physical chunk/ticket backend, world-path identity, probe world/player, planner and unrelated services. These are controlled queue ticks, not measured live-server timings.
+
+| Scenario | Result |
+| --- | --- |
+| Same regression against the saved six pre-R2 production files | FAIL as expected: pending durable fill retained unrelated construction lease |
+| Six restored cities, initially unloaded fill chunks | All built in 195 ticks; resident peak 6 |
+| Eight restored cities, fill chunks already loaded by others | All built in 236 ticks; resident peak 6 |
+| Eight restored cities, capture unavailable for 300 ticks after acquisition | All built in 2,235 ticks; resident peak 6 |
+| Fresh large-pond selection through normal construction | Complete intent saved first; fill and city complete |
+| Pause, campaign disable, pressure, backend change, near continuation, intent reload, clear | Owners retired through their original backend/world; complete intent preserved and resumed |
+| Focused production-entry assertions | PASS, 86,761 assertions, including repeated tick/intent/ownership checks |
+| Existing affected city regression | PASS, 370 remote + 14 routing + 18 nearby completion + 214 shape edit assertions |
+
+Every remote durable write asserts its own READY ownership; every new offer asserts the previous chunk was already released. All pending saves retain the original 66-cell component, including cells already filled. The tests assert that the final fill turn does not advance the ordinary construction cursor. The original independent 1,000-tick stall counterexample remains unchanged under `tools/ai/dh_native_poi/review/`.
+
+```bash
+python tools/ai/dh_native_poi/campaign/run_durable_pond_checks.py --runtime "$RUNTIME" --output /tmp/native-durable-pond-checks
+# To reproduce the earlier failure, export the six pre-R2 campaign files with their campaign-relative paths, then add:
+# --baseline-source /tmp/native-pond-before/campaign
+```
+
+R2 results and source digests are recorded in `pond-r2-results.json`. The R1 production loader/metadata sources remain frozen; unrelated protocol, client, DH service and shipped-template suites were not rerun. Full Forge/DH behavior and FPS/MSPT acceptance remain unestablished by these checks.

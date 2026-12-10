@@ -47,7 +47,7 @@ class CampaignCityData {
  int[] state=new int[24],x=new int[24],z=new int[24],radius=new int[24],planner=new int[24]; long[] seed=new long[24];
  static CampaignCityData get(ServerLevel level){throw new UnsupportedOperationException("no live level test");}
 }
-class CampaignSavedData { CampaignConfig config=new CampaignConfig(); static CampaignSavedData get(ServerLevel l){return new CampaignSavedData();} }
+class CampaignSavedData { boolean enabled=true,paused; CampaignConfig config=new CampaignConfig(); static final java.util.Map<ServerLevel,CampaignSavedData> WORLD=new java.util.IdentityHashMap<>(); static CampaignSavedData get(ServerLevel l){return WORLD.computeIfAbsent(l,k->new CampaignSavedData());} }
 class CampaignConfig { double get(String key){return 128;} }
 class CampaignCityBuild {
  static boolean undoing(int city){return false;}

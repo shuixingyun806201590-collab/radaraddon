@@ -413,6 +413,9 @@ final class CampaignCityBuild {
         CampaignCityLock.writing = zone;                             // this city's own fixtures do not stop its builder
         long t0 = System.nanoTime();
         try {
+            w.remoteWriting = w.far != null && remote;
+            CampaignCityPondStep filling = w.resumePendingPond(l, j, ground, budget);
+            if (filling != null) return filling.writes();
             for (long c : w.order) {
                 // CITY-15: a chunk felling its trees looks round more than it writes; the time cap keeps the tick short
                 if (written >= budget || System.nanoTime() - t0 > TICK_NANOS) break;
