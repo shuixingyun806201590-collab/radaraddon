@@ -106,7 +106,9 @@ public final class DhGroundObjectDhAccess {
             if (data == null || !data.getClass().isArray() || Array.getLength(data) != 16) return null;
             List<DhGroundObjectColumnData>[] columns = (List<DhGroundObjectColumnData>[]) new List<?>[256];
             int[] grass = new int[16], foliage = new int[16], water = new int[16];
+            byte[] grassKinds = new byte[16], foliageKinds = new byte[16];
             Arrays.fill(grass, MapColor.GRASS.col); Arrays.fill(foliage, FoliageColor.getDefaultColor()); Arrays.fill(water, MapColor.WATER.col);
+            Arrays.fill(grassKinds, (byte) DhGroundObjectMaterial.GRASS); Arrays.fill(foliageKinds, (byte) DhGroundObjectMaterial.FOLIAGE);
             for (int x = 0; x < 16; x++) {
                 Object row = Array.get(data, x);
                 if (row == null || !row.getClass().isArray() || Array.getLength(row) != 16) return null;
@@ -146,15 +148,14 @@ public final class DhGroundObjectDhAccess {
                     columns[x * 16 + z] = points;
                     if ((x & 3) == 2 && (z & 3) == 2 && tint != null) {
                         int index = (x >> 2) * 4 + (z >> 2);
-                        grass[index] = tint.getGrassColor(cx * 16.0 + x, cz * 16.0 + z);
-                        foliage[index] = tint.getFoliageColor(); water[index] = tint.getWaterColor();
-                        if (grass[index] == 0) grass[index] = tint.getSpecialEffects().getGrassColorOverride().orElse(MapColor.GRASS.col);
-                        if (foliage[index] == 0) foliage[index] = tint.getSpecialEffects().getFoliageColorOverride().orElse(FoliageColor.getDefaultColor());
+                        DhGroundObjectBiomeTint captured = DhGroundObjectBiomeTint.capture(tint, cx * 16.0 + x, cz * 16.0 + z);
+                        grass[index] = captured.grass(); foliage[index] = captured.foliage(); water[index] = captured.water();
+                        grassKinds[index] = (byte) captured.grassKind(); foliageKinds[index] = (byte) captured.foliageKind();
                     }
                 }
             }
             return DhGroundObjectCapture.fromColumns(cx, cz, context.minY(), context.maxY(), revision,
-                    columns, grass, foliage, water, context.skyLight());
+                    columns, grass, foliage, water, context.skyLight(), grassKinds, foliageKinds);
         } finally { closeCache.invoke(cache); }
     }
 }

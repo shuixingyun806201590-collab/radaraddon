@@ -28,6 +28,8 @@ final class CampaignCityWork {
     int phase;
     /** Optional FarMesh preparation: exact same plan, but one bounded non-ticking chunk at a time. */
     CampaignCityFarWork far;
+    /** Nearby cities also finish deferred neighbour-dependent shapes before becoming BUILT; this cursor never requests chunks. */
+    CampaignCityFarWork localShapes;
     CityHeights heights;
     int snapX, attempts, verifyAt;
     boolean blockedSome, requested;
@@ -149,8 +151,8 @@ final class CampaignCityWork {
                 pos.set(ox[i], oy[i], oz[i]);
                 BlockState cur = l.getBlockState(pos);
                 if (!connects(cur)) continue;
-                // Far preparation holds only a small set of chunks. Shape queries must never synchronously load a neighbour.
-                // Its final shape pass returns with the required neighbour chunks held; nearby construction is unchanged.
+                // Missing neighbours are retried by the bounded final shape pass, for nearby and remote cities alike.
+                // Do not force a synchronous chunk load merely to update a window or wall.
                 if (!shapeNeighboursLoaded(l, pos)) continue;
                 BlockState want = Block.updateFromNeighbourShapes(cur, l, pos);
                 if (want != cur && l.setBlock(pos, want, FLAGS)) changed++;

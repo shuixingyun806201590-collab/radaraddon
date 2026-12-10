@@ -1,0 +1,42 @@
+package com.yourname.radaraddon.campaign;
+import java.lang.reflect.Field;
+import java.util.UUID;
+import net.minecraft.SharedConstants;
+import net.minecraft.server.Bootstrap;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.Blocks;
+import sun.misc.Unsafe;
+
+/** Read-only review probe: a live block edit occurs between the bounded dependency scan and application. */
+public final class ShapeEditBetweenSlicesCheck {
+ public static void main(String[] args) throws Exception {
+  Field f=Unsafe.class.getDeclaredField("theUnsafe");f.setAccessible(true);
+  Field u=CityFarChecks.class.getDeclaredField("unsafe");u.setAccessible(true);u.set(null,f.get(null));
+  SharedConstants.tryDetectVersion();Bootstrap.bootStrap();
+  CityFarChecks.ProbeLevel level=CityFarChecks.ProbeLevel.create();level.autoReady=false;
+  long chunk=ChunkPos.asLong(0,0);level.available.add(chunk);
+  CampaignCityWork work=new CampaignCityWork();int count=512;
+  work.ox=new int[count];work.oy=new int[count];work.oz=new int[count];int[] indices=new int[count+1];
+  for(int i=0;i<count;i++){work.ox[i]=i&15;work.oz[i]=(i>>4)&15;work.oy[i]=64+(i>>8);indices[i+1]=i;}
+  int border=8*16+15;
+  for(int[] axis:new int[][]{work.ox,work.oy,work.oz}){int a=axis[0];axis[0]=axis[border];axis[border]=a;}
+  for(int i=0;i<count;i++)level.blocks.put(BlockPos.asLong(work.ox[i],work.oy[i],work.oz[i]),Blocks.STONE.defaultBlockState());
+  work.byChunk.put(chunk,indices);
+  CampaignCityFarWork cursor=CampaignCityFarWork.loadedShapes(UUID.fromString("70000000-0000-0000-0000-000000000009"));
+  boolean finished=cursor.shapes(level,work,true,false);
+  Field scan=CampaignCityFarWork.class.getDeclaredField("shapeScanAt");scan.setAccessible(true);
+  Field at=CampaignCityFarWork.class.getDeclaredField("shapeAt");at.setAccessible(true);
+  if(finished||scan.getInt(cursor)<=1||at.getInt(cursor)!=1)throw new AssertionError("expected real scan slice before applying any shape");
+  System.out.println("AFTER_SCAN scanAt="+scan.getInt(cursor)+" shapeAt="+at.getInt(cursor)+" claims="+level.claims);
+  // Commands or other server logic may change a block between ticks; its new connection dependencies were not scanned.
+  level.blocks.put(BlockPos.asLong(15,64,8),Blocks.GLASS_PANE.defaultBlockState());
+  for(int i=0;i<100;i++){level.time++;if(cursor.shapes(level,work,true,false))throw new AssertionError("new missing shape dependency cannot be discarded as complete");}
+  if(level.claims!=0||level.available.size()!=1)throw new AssertionError("loaded-only work acquired a missing neighbour");
+  level.available.add(ChunkPos.asLong(1,0));boolean completed=false;
+  for(int i=0;i<220;i++){level.time++;if(cursor.shapes(level,work,true,false)){completed=true;break;}}
+  boolean west=level.getBlockState(new BlockPos(15,64,8)).getValue(net.minecraft.world.level.block.IronBarsBlock.WEST);
+  if(!completed||!west||level.claims!=0)throw new AssertionError("deferred new dependency failed to resume its actual shape");
+  System.out.println("SHAPE_EDIT_SAFE completed="+completed+" west="+west+" claims="+level.claims+" available="+level.available.size());
+ }
+}

@@ -30,7 +30,7 @@ import java.util.zip.CRC32;
  * No game classes, Level or Chunk references are ever retained by the IO worker.
  */
 public final class DhGroundObjectDisk implements AutoCloseable {
-    public static final int MAGIC = 0x44484f42, VERSION = 2, FILE_HEADER_BYTES = 24;
+    public static final int MAGIC = 0x44484f42, VERSION = 3, FILE_HEADER_BYTES = 24;
     public static final int MAX_PENDING_WRITES = 64, MAX_PENDING_READS = 16, MAX_FILES = 8192;
     public static final long MAX_DISK_BYTES = 128L * 1024 * 1024;
     private static final Map<Path, DhGroundObjectDisk> OWNERS = new HashMap<>();

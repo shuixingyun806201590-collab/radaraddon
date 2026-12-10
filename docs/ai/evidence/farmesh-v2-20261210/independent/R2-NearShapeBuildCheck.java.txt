@@ -1,0 +1,52 @@
+package com.yourname.radaraddon.campaign;
+import java.lang.reflect.Field;
+import java.util.List;
+import java.util.Set;
+import net.minecraft.SharedConstants;
+import net.minecraft.server.Bootstrap;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.IronBarsBlock;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.Vec3;
+import com.yourname.radaraddon.campaign.city.CityPlan;
+import com.yourname.radaraddon.dhground.DhGroundConfig;
+import sun.misc.Unsafe;
+public final class NearShapeBuildCheck {
+ public static void main(String[] args) throws Exception {
+  Field f=Unsafe.class.getDeclaredField("theUnsafe");f.setAccessible(true);Unsafe unsafe=(Unsafe)f.get(null);
+  Field u=CityFarChecks.class.getDeclaredField("unsafe");u.setAccessible(true);u.set(null,unsafe);
+  SharedConstants.tryDetectVersion();Bootstrap.bootStrap();
+  CityFarChecks.ProbeLevel level=CityFarChecks.ProbeLevel.create();
+  ServerPlayer player=(ServerPlayer)unsafe.allocateInstance(ServerPlayer.class);
+  Field position=Entity.class.getDeclaredField("position");position.setAccessible(true);position.set(player,new Vec3(8,64,8));
+  level.nearbyPlayers=List.of(player);DhGroundConfig.cities=false;
+  long chunk=ChunkPos.asLong(0,0);level.available.add(chunk);
+  BlockPos pane=new BlockPos(15,64,8);BlockPos west=new BlockPos(14,64,8);
+  level.blocks.put(pane.asLong(),Blocks.GLASS_PANE.defaultBlockState());
+  level.blocks.put(west.asLong(),Blocks.GLASS.defaultBlockState());
+  CampaignCityBuild.clear();
+  CampaignCityWork w=new CampaignCityWork();w.phase=5;w.plan=new CityPlan();w.plan.palette.add("minecraft:glass_pane");
+  w.ox=new int[]{15};w.oy=new int[]{64};w.oz=new int[]{8};w.oid=new int[]{0};w.soft=new boolean[]{false};
+  w.byChunk.put(chunk,new int[]{0,0});w.order=List.of(chunk);w.orderedAt=0;
+  Field ponds=CampaignCityWork.class.getDeclaredField("ponds");ponds.setAccessible(true);Object pondState=ponds.get(w);
+  Field loaded=CampaignCityPonds.class.getDeclaredField("intentLoaded");loaded.setAccessible(true);loaded.setBoolean(pondState,true);
+  Field ready=CampaignCityPonds.class.getDeclaredField("ready");ready.setAccessible(true);((Set<Long>)ready.get(pondState)).add(chunk);
+  Field works=CampaignCityBuild.class.getDeclaredField("WORK");works.setAccessible(true);((CampaignCityWork[])works.get(null))[0]=w;
+  CampaignCityData cd=new CampaignCityData();cd.state[0]=CampaignCityData.BUILDING;cd.radius[0]=1;
+  CampaignSavedData data=new CampaignSavedData();
+  int calls=0;while(cd.state[0]==CampaignCityData.BUILDING && calls++<10){CampaignCityBuild.tick(level,data,cd,0,128);level.time++;}
+  if(cd.state[0]!=CampaignCityData.BUILT || !cd.doneChunks[0].contains(chunk) || w.byChunk.get(chunk)[0]!=1)
+   throw new AssertionError("production BUILDING completion did not run");
+  boolean beforeLoad=level.getBlockState(pane).getValue(IronBarsBlock.WEST);
+  level.available.add(ChunkPos.asLong(1,0));
+  for(int i=0;i<10;i++){level.time++;CampaignCityBuild.tick(level,data,cd,0,128);}
+  boolean observed=level.getBlockState(pane).getValue(IronBarsBlock.WEST);
+  boolean expected=Block.updateFromNeighbourShapes(level.getBlockState(pane),level,pane).getValue(IronBarsBlock.WEST);
+  System.out.println("NEAR_SHAPE_BUILD state=BUILDING->BUILT calls="+calls+" completedChunks="+cd.doneChunks[0].size()+" planCursor="+w.byChunk.get(chunk)[0]+" beforeLoadWest="+beforeLoad+" observedWest="+observed+" expectedWest="+expected+" postLoadTicks=10");
+  if(observed!=expected)throw new AssertionError("near city completion dropped deferred shape work");
+ }
+}

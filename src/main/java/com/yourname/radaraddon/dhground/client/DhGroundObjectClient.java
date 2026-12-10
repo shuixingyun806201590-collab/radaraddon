@@ -362,6 +362,9 @@ public final class DhGroundObjectClient {
         DhGroundObjectJob job = new DhGroundObjectJob(generation, nearest, VERSIONS.get(nearest), members(nearest));
         if (!DhGroundObjectMaterials.prepare(job.chunks)) return;
         job.materials = DhGroundObjectMaterials.snapshot();
+        job.sources = new byte[job.chunks.length];
+        for (int i = 0; i < job.chunks.length; i++) if (job.chunks[i] != null)
+            job.sources[i] = AUTHORITATIVE.contains(job.chunks[i].key()) ? DhGroundObjectProof.SERVER : DhGroundObjectProof.DH;
         if (worker == null) worker = new ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS,
                 new ArrayBlockingQueue<>(1), task -> {
                     Thread thread = new Thread(task, "radaraddon-far-objects");
@@ -371,7 +374,7 @@ public final class DhGroundObjectClient {
         try {
             worker.execute(() -> {
                 try { job.built = DhGroundObjectMeshBuild.build(job.generation, job.group, job.version, job.chunks,
-                        () -> generation != job.generation, job.materials); }
+                        () -> generation != job.generation, job.materials, job.sources); }
                 catch (RuntimeException failure) { job.failure = failure; }
                 synchronized (GATE) {
                     if (job.generation == generation) { completed = job; busy = false; }
@@ -471,8 +474,12 @@ public final class DhGroundObjectClient {
                 } finally { VertexBuffer.unbind(); }
             }
             if (upload.next == upload.built.parts.size()) {
+                if (!canRetire(LIVE.get(upload.built.group), upload.built)) {
+                    long group = upload.built.group;
+                    abortStaging(); DIRTY.remove(group); WAITING_ROOM.add(group); return true;
+                }
                 DhGroundObjectLive replacement = new DhGroundObjectLive(upload.built.group, upload.built.chunks,
-                        upload.parts, upload.uploadedBytes);
+                        upload.parts, upload.uploadedBytes, upload.built.surfaceChunks, upload.built.proof);
                 DhGroundObjectLive old = LIVE.put(replacement.group, replacement);
                 gpuBytes += replacement.bytes;
                 if (old != null) retire(old);
@@ -491,12 +498,35 @@ public final class DhGroundObjectClient {
         } finally { DhGroundFrameClock.sub(DhGroundFrameClock.UPLOAD, System.nanoTime() - started); }
     }
 
+    /** One gate protects capacity victims, omitted members, and newly masked authoritative parent members. */
+    private static boolean canRetire(DhGroundObjectLive previous, DhGroundObjectBuilt replacement) {
+        if (replacement != null) for (long key : replacement.chunks) {
+            boolean alreadyFine = false;
+            if (previous != null) for (long old : previous.chunks) if (old == key) { alreadyFine = true; break; }
+            if (!alreadyFine && !DhGroundObjectCoarse.allowsFine(key, replacement.proof, camera)) return false;
+        }
+        if (previous == null) return true;
+        for (long key : previous.chunks) {
+            boolean retained = false;
+            if (replacement != null) for (long next : replacement.chunks) if (next == key) { retained = true; break; }
+            if (retained) {
+                if (!replacement.proof.replaces(previous.proof, key)) return false;
+            } else if (!DhGroundObjectCoarse.committedReplacement(key, previous.proof, camera)) return false;
+        }
+        return true;
+    }
+    /** A real committed parent can unblock deferred candidates without a new packet or camera movement. */
+    static void parentCommitted() {
+        for (long key : WAITING_ROOM) if (hasMembers(key) || LIVE.containsKey(key)) DIRTY.add(key);
+        WAITING_ROOM.clear();
+    }
     private static boolean makeRoom(DhGroundObjectBuilt candidate) {
+        if (!canRetire(LIVE.get(candidate.group), candidate)) return false;
         while (gpuBytes + candidate.bytes > MAX_GPU_BYTES || (!LIVE.containsKey(candidate.group) && LIVE.size() >= MAX_GROUPS)) {
             DhGroundObjectLive victim = null;
             double farthest = groupScore(candidate.group, camera, candidate.chunks);
             for (DhGroundObjectLive shown : LIVE.values()) {
-                if (shown.group == candidate.group) continue;
+                if (shown.group == candidate.group || !canRetire(shown, null)) continue;
                 double d = groupScore(shown.group, camera, shown.chunks);
                 if (d >= farthest) { farthest = d; victim = shown; }
             }

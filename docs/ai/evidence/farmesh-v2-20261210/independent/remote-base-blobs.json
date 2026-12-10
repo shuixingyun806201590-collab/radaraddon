@@ -1,0 +1,166 @@
+[
+  {
+    "path": "AGENTS_HANDOFF.md",
+    "git_blob": "8940e125720652d50ef03e804460c2dc247616c3"
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignCityBuild.java",
+    "git_blob": "b3b63ab73a3d61a6ac9e6830b9000c4ee15e6c6c"
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignCityFellLevel.java",
+    "git_blob": "fd3f48e7b98e34fc08032ce8d672f9614ff7ba44"
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignCityPondLevel.java",
+    "git_blob": "6bc4a51bbb23b5a0d4f395e84723d94f65ec3adb"
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignCityPonds.java",
+    "git_blob": "9e8515c6125968a9bdafaa97a9755153c4b342ed"
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignCityWork.java",
+    "git_blob": "d4bb243a836456672080b946cd3ca54015df2cdc"
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundConfig.java",
+    "git_blob": "65971dbaaca4379a798b27879901fe32e798ce98"
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundNetwork.java",
+    "git_blob": "573f373f401769de41ff7ff7a85f215f54be1053"
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectCapture.java",
+    "git_blob": "0dc7cfd802ea68586622f33cac234233b531746a"
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectChunk.java",
+    "git_blob": "b9b9eac186479073f3a39ee621a8d867edbf6ae3"
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectCodec.java",
+    "git_blob": "aaf30e8b9877dbc18407a8bea978d0e6903c8ecc"
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectDisk.java",
+    "git_blob": "8f7eee84ff11453b3234f61e89cfa7afe3352ebd"
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectMaterial.java",
+    "git_blob": "e908f0b9e4bc4fa71d8f0b2a7ce4b18dcffad8b3"
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectPacket.java",
+    "git_blob": "4987ee5b38263a4c5db906e39837402267769f46"
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectServer.java",
+    "git_blob": "0597f380d713a49341d2e381a06e4fa947ad2ab7"
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectSnapshot.java",
+    "git_blob": "9efa7b38ad9aeeb9b78e758efd672a69ef8a47c8"
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectStore.java",
+    "git_blob": "6939f3e2331412499ee1c1e07b53b199bfbab31b"
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectWatch.java",
+    "git_blob": "77211c3847f77ac7458a894b63c68b159a362915"
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundDhCoverageAtlas.java",
+    "git_blob": "14616ba24ea24b337da1d71cc41c9914f1b52da8"
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundDhCoverageTexture.java",
+    "git_blob": "158eaa8506ab3bd48745073a3a7c52e207b3df2f"
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundGlState.java",
+    "git_blob": "2fad373e1493df1830cc0475aacaab78931b4edf"
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundMesh.java",
+    "git_blob": "a35a5aa44e5bc81d7ad4cf0749754ad616e13457"
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectBuilt.java",
+    "git_blob": "36627d857264c8ced231fa7c508c4fea6d0fe04f"
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectClient.java",
+    "git_blob": "0e5734b8d8844f30928fa18e1d316713d5796b38"
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectFaceKey.java",
+    "git_blob": "6186beef5e23f79dca9aa7d8d32e54b1795430cb"
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectFaceSink.java",
+    "git_blob": "e9cc91d1783a607588ae681bb168b5ad93a10c2a"
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectGeometry.java",
+    "git_blob": "19934223d92297aaae17a045b55e91a97c0e9777"
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectJob.java",
+    "git_blob": "da2dc6e18742e4dbc57443750eb3218cb90ee5a2"
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectLive.java",
+    "git_blob": "cd2fecdde029d6e675052469164afbeb7f629cec"
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectMeshBuild.java",
+    "git_blob": "9173475f74d4461228902f4fa895a32d4a5e0278"
+  },
+  {
+    "path": "src/main/resources/assets/radaraddon/shaders/core/far_mesh.fsh",
+    "git_blob": "2afb4486687bfeb597838bc135e838dd41afafbb"
+  },
+  {
+    "path": "src/main/resources/assets/radaraddon/shaders/core/far_mesh.json",
+    "git_blob": "5a3a0d14a1100eba18de0ecd907c39a1b206464d"
+  },
+  {
+    "path": "src/main/resources/assets/radaraddon/shaders/core/far_mesh.vsh",
+    "git_blob": "57cd6e7445fc0c8d31fdfdf5c148352ede676c96"
+  },
+  {
+    "path": "tools/ai/city_pond_review/run.py",
+    "git_blob": "51d5afa010aeb7d0c513a40e1d7a5e01caee8b13"
+  },
+  {
+    "path": "tools/ai/farmesh_objects_capture/ObservedCaptureChecks.java",
+    "git_blob": "a38ac2a18f850ab00d21b12715f8ef5e1c1ee2b3"
+  },
+  {
+    "path": "tools/ai/farmesh_objects_capture/run_capture_checks.py",
+    "git_blob": "df59a1b96573856afee32b83e367edbd7da83bb3"
+  },
+  {
+    "path": "tools/ai/farmesh_objects_review/ObservedMaterialReview.java",
+    "git_blob": "85b307f725111029bf8a9a231c0d6651bdf9789f"
+  },
+  {
+    "path": "tools/ai/farmesh_objects_server/ObjectServerChecks.java",
+    "git_blob": "7da1b569d09251c3e887f6d1d016688b8368c2a0"
+  },
+  {
+    "path": "tools/ai/farmesh_objects_server/run_server_checks.py",
+    "git_blob": "e819ca9e1f3864a79b8a34edcbb8ceb273e223cb"
+  },
+  {
+    "path": "工作经验/INDEX.md",
+    "git_blob": "75b8811f3a29468dc5996078aa5e83d697ab0265"
+  },
+  {
+    "path": "工作经验/lessons/farmesh-observed-objects.md",
+    "git_blob": "0f705e8d73bcac79223197294920057400952c07"
+  }
+]

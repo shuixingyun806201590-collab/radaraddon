@@ -1,0 +1,5 @@
+exit_code=1
+[13:54:46] [main/INFO]: Campaign city of zone 0 complete (0 blocks journaled)
+[13:54:46] [main/INFO]: [STDOUT]: NEAR_SHAPE_BUILD state=BUILDING->BUILT calls=1 completedChunks=1 planCursor=1 beforeLoadWest=false observedWest=false expectedWest=true postLoadTicks=10
+Exception in thread "main" [13:54:46] [main/INFO]: [STDERR]: java.lang.AssertionError: near city completion dropped deferred shape work
+[13:54:46] [main/INFO]: [STDERR]: 	at com.yourname.radaraddon.campaign.NearShapeBuildCheck.main(NearShapeBuildCheck.java:50)

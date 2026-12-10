@@ -45,19 +45,19 @@ public final class DhGroundObjectCapture {
         DhGroundObjectLightSnapshot lights = DhGroundObjectLightSnapshot.copy(level, cx, cz, deadline);
         if (lights == null) return null;
         int[] grass = new int[16], foliage = new int[16], water = new int[16];
+        byte[] grassKinds = new byte[16], foliageKinds = new byte[16];
         for (int x = 0; x < 4; x++) for (int z = 0; z < 4; z++) {
             if (System.nanoTime() >= deadline) return null;
             int bx = (cx << 4) + x * 4 + 2, bz = (cz << 4) + z * 4 + 2;
             int y = chunk.getHeight(Heightmap.Types.WORLD_SURFACE, bx & 15, bz & 15);
             var biome = chunk.getNoiseBiome(bx >> 2, y >> 2, bz >> 2).value();
             int at = x * 4 + z;
-            grass[at] = biome.getGrassColor(bx, bz); foliage[at] = biome.getFoliageColor(); water[at] = biome.getWaterColor();
-            // Dedicated servers do not load the client grass/foliage colour-map textures. Keep explicit biome overrides,
-            // otherwise use real map/foliage defaults instead of serializing an uninitialised table's black (zero).
-            if (grass[at] == 0) grass[at] = biome.getSpecialEffects().getGrassColorOverride().orElse(MapColor.GRASS.col);
-            if (foliage[at] == 0) foliage[at] = biome.getSpecialEffects().getFoliageColorOverride().orElse(FoliageColor.getDefaultColor());
+            DhGroundObjectBiomeTint tint = DhGroundObjectBiomeTint.capture(biome, bx, bz);
+            grass[at] = tint.grass(); foliage[at] = tint.foliage(); water[at] = tint.water();
+            grassKinds[at] = (byte) tint.grassKind(); foliageKinds[at] = (byte) tint.foliageKind();
         }
-        return System.nanoTime() >= deadline ? null : new DhGroundObjectSnapshot(cx, cz, minY, maxY, copies, grass, foliage, water, lights);
+        return System.nanoTime() >= deadline ? null : new DhGroundObjectSnapshot(cx, cz, minY, maxY, copies,
+                grass, foliage, water, lights, grassKinds, foliageKinds);
     }
 
     /** Called on the server thread. A detached getter prevents custom material lookup from loading neighbours or BEs. */
@@ -94,19 +94,29 @@ public final class DhGroundObjectCapture {
         short[] materialIds = new short[cells.length];
         int[] sideLight = new int[cells.length];
         boolean[] opaque = new boolean[cells.length];
-        TreeMap<String, Integer> paletteOrder = new TreeMap<>();
-        paletteOrder.put("", DhGroundObjectMaterial.NONE); // only used for invisible buried interiors
+        TreeMap<String, java.util.SortedSet<Integer>> paletteOrder = new TreeMap<>();
+        paletteOrder.put("", new java.util.TreeSet<>(List.of(DhGroundObjectMaterial.NONE))); // invisible buried interiors
         for (var entry : materials.entrySet()) if (entry.getValue().kind() != 0) {
             String name = stateName(entry.getKey(), entry.getValue());
-            paletteOrder.put(name, entry.getValue().tint());
+            var modes = paletteOrder.computeIfAbsent(name, ignored -> new java.util.TreeSet<>());
+            int tint = entry.getValue().tint();
+            if (tint == DhGroundObjectMaterial.GRASS || tint == DhGroundObjectMaterial.FOLIAGE)
+                for (int x = 0; x < 16; x += 4) for (int z = 0; z < 16; z += 4) modes.add(snapshot.tintKind(tint, x, z));
+            else modes.add(tint);
         }
-        if (paletteOrder.size() > DhGroundObjectChunk.MAX_MATERIALS)
+        int paletteSize = paletteOrder.values().stream().mapToInt(java.util.Set::size).sum();
+        if (paletteSize > DhGroundObjectChunk.MAX_MATERIALS)
             throw new IllegalArgumentException("Observed material palette exceeds bounded snapshot");
-        String[] palette = paletteOrder.keySet().toArray(String[]::new);
+        String[] palette = new String[paletteSize];
         byte[] tints = new byte[palette.length];
-        Map<String, Integer> indices = new java.util.HashMap<>();
-        for (int i = 0; i < palette.length; i++) { indices.put(palette[i], i); tints[i] = paletteOrder.get(palette[i]).byteValue(); }
-        Map<BlockState, Integer> stateIndices = new IdentityHashMap<>();
+        Map<String, int[]> indices = new java.util.HashMap<>();
+        int next = 0;
+        for (var entry : paletteOrder.entrySet()) {
+            int[] byTint = new int[8]; Arrays.fill(byTint, -1);
+            for (int tint : entry.getValue()) { palette[next] = entry.getKey(); tints[next] = (byte) tint; byTint[tint] = next++; }
+            indices.put(entry.getKey(), byTint);
+        }
+        Map<BlockState, int[]> stateIndices = new IdentityHashMap<>();
         for (var entry : materials.entrySet()) if (entry.getValue().kind() != 0)
             stateIndices.put(entry.getKey(), indices.get(stateName(entry.getKey(), entry.getValue())));
         for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) {
@@ -120,7 +130,7 @@ public final class DhGroundObjectCapture {
                 if (m.kind() != 0) {
                     int at = base + y - snapshot.minY;
                     cells[at] = (m.kind() << 24) | (snapshot.tint(m.tint(), x, z, m.rgb()) & 0xffffff);
-                    materialIds[at] = stateIndices.get(state).shortValue();
+                    materialIds[at] = (short) stateIndices.get(state)[snapshot.tintKind(m.tint(), x, z)];
                     int ownBlock = Math.max(snapshot.light(x, y, z) & 15, state.getLightEmission());
                     sideLight[at] = packedFace(snapshot.light(x - 1, y, z), ownBlock)
                             | (packedFace(snapshot.light(x + 1, y, z), ownBlock) << 8)
@@ -225,9 +235,15 @@ public final class DhGroundObjectCapture {
      * Complete DH/API columns, ordered x*16+z. Null columns are unknown and rejected; an empty list is a known empty column.
      * Inputs and registry states are detached. This does not load a Level, request a chunk, or depend on DH classes.
      */
-    @SuppressWarnings("unchecked")
     public static DhGroundObjectChunk fromColumns(int cx, int cz, int minY, int maxY, long revision,
             List<DhGroundObjectColumnData>[] columns, int[] grass, int[] foliage, int[] water, boolean hasSkyLight) {
+        return fromColumns(cx, cz, minY, maxY, revision, columns, grass, foliage, water, hasSkyLight, null, null);
+    }
+
+    @SuppressWarnings("unchecked")
+    public static DhGroundObjectChunk fromColumns(int cx, int cz, int minY, int maxY, long revision,
+            List<DhGroundObjectColumnData>[] columns, int[] grass, int[] foliage, int[] water, boolean hasSkyLight,
+            byte[] grassKinds, byte[] foliageKinds) {
         if (columns == null || columns.length != 256 || minY < Short.MIN_VALUE || maxY > Short.MAX_VALUE
                 || maxY <= minY || maxY - minY > DhGroundObjectChunk.MAX_HEIGHT)
             throw new IllegalArgumentException("Incomplete or invalid imported object columns");
@@ -268,7 +284,7 @@ public final class DhGroundObjectCapture {
             }
         }
         DhGroundObjectSnapshot snapshot = new DhGroundObjectSnapshot(cx, cz, minY, maxY, sections, grass, foliage, water,
-                DhGroundObjectLightSnapshot.fromDense(minY, maxY, hasSkyLight, light, heights));
+                DhGroundObjectLightSnapshot.fromDense(minY, maxY, hasSkyLight, light, heights), grassKinds, foliageKinds);
         Map<BlockState, DhGroundObjectMaterial> materials = new IdentityHashMap<>();
         for (BlockState state : snapshot.palette()) materials.put(state, material(snapshot, state));
         return build(snapshot, materials, revision);

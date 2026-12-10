@@ -30,7 +30,7 @@ public final class VS2ReflectionHelper {
  public static boolean isShipyardClaimChunk(Level l,int x,int z){throw new AssertionError("Replay does not simulate VS");}
 }''')
     package = ROOT / "src/main/java/com/yourname/radaraddon/dhground"
-    sources = [package / ("DhGroundObject" + n + ".java") for n in ("Chunk", "Snapshot", "LightSnapshot", "ColumnData", "Material", "Capture", "Codec")]
+    sources = [package / ("DhGroundObject" + n + ".java") for n in ("Chunk", "Snapshot", "LightSnapshot", "ColumnData", "Material", "BiomeTint", "Capture", "Codec")]
     manifest = [hashlib.sha256(p.read_bytes()).hexdigest() + "  " + str(p.relative_to(ROOT)) for p in sources]
     manifest.append(hashlib.sha256(snapshot.read_bytes()).hexdigest() + "  detached-snapshot.fsn.gz")
     (output / "source-sha256.txt").write_text("\n".join(manifest) + "\n")

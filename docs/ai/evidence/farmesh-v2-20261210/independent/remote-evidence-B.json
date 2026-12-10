@@ -1,0 +1,3226 @@
+{
+  "base": {
+    "sha": "46068567dff2feaa89b531ae1cfbf71cabaa4a99",
+    "node_id": "C_kwDOVGK6OtoAKDQ2MDY4NTY3ZGZmMmZlYWE4OWI1MzFhZTFjZmJmNzFjYWJhYTRhOTk",
+    "url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/commits/46068567dff2feaa89b531ae1cfbf71cabaa4a99",
+    "html_url": "https://github.com/shuixingyun806201590-collab/radaraddon/commit/46068567dff2feaa89b531ae1cfbf71cabaa4a99",
+    "author": {
+      "name": "shuixingyun806201590-collab",
+      "email": "shuixingyun806201590@icloud.com",
+      "date": "2026-12-09T18:41:52Z"
+    },
+    "committer": {
+      "name": "shuixingyun806201590-collab",
+      "email": "shuixingyun806201590@icloud.com",
+      "date": "2026-12-09T18:41:52Z"
+    },
+    "tree": {
+      "sha": "a8f7b6c19dffdd4e166c4c840f19264910480866",
+      "url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/trees/a8f7b6c19dffdd4e166c4c840f19264910480866"
+    },
+    "message": "Record PR #29 merge and independent FarMesh object verification\n\nPublish the formal remote identity/blob audit and final test reruns. Record source 6f24df48, reviewed delivery 88f8725 and merge 48e09bac. Keep full Forge/reobf/seal, deployment and real-game acceptance explicitly pending; production code is unchanged.",
+    "parents": [
+      {
+        "sha": "48e09bacb6380aeb4fc4151a697fadb051e365d7",
+        "url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/commits/48e09bacb6380aeb4fc4151a697fadb051e365d7",
+        "html_url": "https://github.com/shuixingyun806201590-collab/radaraddon/commit/48e09bacb6380aeb4fc4151a697fadb051e365d7"
+      }
+    ],
+    "verification": {
+      "verified": false,
+      "reason": "unsigned",
+      "signature": null,
+      "payload": null,
+      "verified_at": null
+    }
+  },
+  "source": {
+    "sha": "1789d7a10607c261c877dc45dc1a914077273352",
+    "node_id": "C_kwDOVGK6OtoAKDE3ODlkN2ExMDYwN2MyNjFjODc3ZGM0NWRjMWE5MTQwNzcyNzMzNTI",
+    "url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/commits/1789d7a10607c261c877dc45dc1a914077273352",
+    "html_url": "https://github.com/shuixingyun806201590-collab/radaraddon/commit/1789d7a10607c261c877dc45dc1a914077273352",
+    "author": {
+      "name": "shuixingyun806201590-collab",
+      "email": "shuixingyun806201590@icloud.com",
+      "date": "2026-12-10T05:43:16Z"
+    },
+    "committer": {
+      "name": "shuixingyun806201590-collab",
+      "email": "shuixingyun806201590@icloud.com",
+      "date": "2026-12-10T05:43:16Z"
+    },
+    "tree": {
+      "sha": "0196cfe1ba7192b73cc308fcc2c3ed42e1b54091",
+      "url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/trees/0196cfe1ba7192b73cc308fcc2c3ed42e1b54091"
+    },
+    "message": "Implement FarMesh V2 real world data, material lighting and bounded LODs\n\nPrepare unvisited FULL chunks through a non-ticking bounded producer; reuse saved world and public DH data, preserve real block identities and face lighting, and add distance-dependent geometry with atomic ownership. Advance real city work by chunk with pond/shape dependencies. Retain official API, vanilla server, controlled GL and lifecycle evidence. Full Forge/reobf/seal, deployment and same-quality DH performance acceptance remain pending.",
+    "parents": [
+      {
+        "sha": "46068567dff2feaa89b531ae1cfbf71cabaa4a99",
+        "url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/commits/46068567dff2feaa89b531ae1cfbf71cabaa4a99",
+        "html_url": "https://github.com/shuixingyun806201590-collab/radaraddon/commit/46068567dff2feaa89b531ae1cfbf71cabaa4a99"
+      }
+    ],
+    "verification": {
+      "verified": false,
+      "reason": "unsigned",
+      "signature": null,
+      "payload": null,
+      "verified_at": null
+    }
+  },
+  "head": {
+    "sha": "f879b986dbb5692579b98d8c7d3ade99c6c452b7",
+    "node_id": "C_kwDOVGK6OtoAKGY4NzliOTg2ZGJiNTY5MjU3OWI5OGQ4YzdkM2FkZTk5YzZjNDUyYjc",
+    "url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/commits/f879b986dbb5692579b98d8c7d3ade99c6c452b7",
+    "html_url": "https://github.com/shuixingyun806201590-collab/radaraddon/commit/f879b986dbb5692579b98d8c7d3ade99c6c452b7",
+    "author": {
+      "name": "shuixingyun806201590-collab",
+      "email": "shuixingyun806201590@icloud.com",
+      "date": "2026-12-10T05:45:25Z"
+    },
+    "committer": {
+      "name": "shuixingyun806201590-collab",
+      "email": "shuixingyun806201590@icloud.com",
+      "date": "2026-12-10T05:45:25Z"
+    },
+    "tree": {
+      "sha": "d2b44dc3d12a53d4909989bd975e66ced47f504a",
+      "url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/trees/d2b44dc3d12a53d4909989bd975e66ced47f504a"
+    },
+    "message": "Record FarMesh V2 source identity and controlled render evidence\n\nDocument source 1789d7a1, fixed acceptance statuses and explicit full-build/real-game limits. Add the production-GLSL town lighting image, raw render logs and current source hashes. Production and test code are unchanged from the source candidate; independent review is still pending.",
+    "parents": [
+      {
+        "sha": "1789d7a10607c261c877dc45dc1a914077273352",
+        "url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/commits/1789d7a10607c261c877dc45dc1a914077273352",
+        "html_url": "https://github.com/shuixingyun806201590-collab/radaraddon/commit/1789d7a10607c261c877dc45dc1a914077273352"
+      }
+    ],
+    "verification": {
+      "verified": false,
+      "reason": "unsigned",
+      "signature": null,
+      "payload": null,
+      "verified_at": null
+    }
+  },
+  "target": {
+    "ref": "refs/heads/integrate-20261014",
+    "node_id": "REF_kwDOVGK6Or1yZWZzL2hlYWRzL2ludGVncmF0ZS0yMDI2MTAxNA",
+    "url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/refs/heads/integrate-20261014",
+    "object": {
+      "sha": "46068567dff2feaa89b531ae1cfbf71cabaa4a99",
+      "type": "commit",
+      "url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/commits/46068567dff2feaa89b531ae1cfbf71cabaa4a99"
+    }
+  },
+  "pr": {
+    "url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/pulls/30",
+    "id": 5748403440,
+    "node_id": "PR_kwDOVGK6Os8AAAABVqGs8A",
+    "html_url": "https://github.com/shuixingyun806201590-collab/radaraddon/pull/30",
+    "diff_url": "https://github.com/shuixingyun806201590-collab/radaraddon/pull/30.diff",
+    "patch_url": "https://github.com/shuixingyun806201590-collab/radaraddon/pull/30.patch",
+    "issue_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/issues/30",
+    "commits_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/pulls/30/commits",
+    "review_comments_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/pulls/30/comments",
+    "review_comment_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/pulls/comments{/number}",
+    "comments_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/issues/30/comments",
+    "statuses_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/statuses/f879b986dbb5692579b98d8c7d3ade99c6c452b7",
+    "number": 30,
+    "state": "open",
+    "locked": false,
+    "title": "FarMesh V2：真实远距数据、材质光照与有界层级渲染",
+    "user": {
+      "login": "shuixingyun806201590-collab",
+      "id": 332966619,
+      "node_id": "U_kgDOE9iq2w",
+      "avatar_url": "https://avatars.githubusercontent.com/u/332966619?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/shuixingyun806201590-collab",
+      "html_url": "https://github.com/shuixingyun806201590-collab",
+      "followers_url": "https://api.github.com/users/shuixingyun806201590-collab/followers",
+      "following_url": "https://api.github.com/users/shuixingyun806201590-collab/following{/other_user}",
+      "gists_url": "https://api.github.com/users/shuixingyun806201590-collab/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/shuixingyun806201590-collab/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/shuixingyun806201590-collab/subscriptions",
+      "organizations_url": "https://api.github.com/users/shuixingyun806201590-collab/orgs",
+      "repos_url": "https://api.github.com/users/shuixingyun806201590-collab/repos",
+      "events_url": "https://api.github.com/users/shuixingyun806201590-collab/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/shuixingyun806201590-collab/received_events",
+      "type": "User",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "body": "## 问题\n\n原 FarMesh 对象层主要保留走过或已加载的区块，材质与光照不足，远处建筑、树林容易消失或变成与近景不同色的粗地面。用户要求以 DH 截图为画质基准，扩大距离，并在同画质下比较性能。\n\n## 改动\n\n- 复用真实已存区块及 DH 完整列；缺失区域通过有界、非 ticking 的 FULL 准备取得实际世界数据，保留当前世界生成器和战区局部大陆规则。\n- 对象格式增加方块状态、群系 tint 和六向天空/方块光；资源包材质、lightmap、AO、有限太阳遮挡；独立协议升至 13、磁盘格式升至 2。\n- 细节与缩并层共享真实数据，完整上传后交接覆盖；复用原版/DH 已绘制覆盖，缓存与上传有总量限制。\n- 城市沿原规划、日志和施工路径提前推进，补齐逐块快照、跨块池塘依赖、形状连接和铁路端点准备。\n\n## 已有证据\n\n任务卡：`docs/ai/tasks/2026-12-10-farmesh-v2-world-data-lighting.md`。\n完整证据：`docs/ai/evidence/farmesh-v2-20261210/`。\n\n- 官方 MC 1.20.1 与 DH 3.2.0-b/3.4.0 的编译和行为检查；数据源各 192 项，公共采集、格式、磁盘及旧行为回归保留。\n- 真实原版 DedicatedServer 的未探索生成、树木采集、放灯后的重复编辑确认、非 ticking、票据及物理请求释放、正常停服。\n- 城市实际入口 370 项、跨块池依赖 566 项及原池/持久化回归。\n- 真实客户端模型/BufferBuilder/GLSL 的受控场景及层级/容量检查；该图不是整合包截图。\n\n## 尚未完成的验收\n\n完整 `reobfJar --offline` 已尝试；补齐原始 wrapper 后，Gradle 8.1.1 分发获取报网络不可达，未进入编译/`sealCores`。当前工作区也没有完整 Windows 本地依赖，未产出或部署新游戏 jar。\n\nForge/战区 Mixin/Create 整合包、BSL 实机画面、多人压力和 DH 同画质帧时间对照仍未验。已有约 1.824 秒的区域大陆冷路径风险没有被原版服务端测试消除。2048 格为默认对象细节半径、4096 格为可配置上限；超远粗地形不等于同距离建筑细节。容量压力下的画质退让不记为目标画质达标，未声明性能超过 DH。\n\n候选仅以真实基线 `46068567dff2feaa89b531ae1cfbf71cabaa4a99` 的完整 tree 增量构造，保留仓库其余内容，未推送本地稀疏快照历史。正式独立审查结果写入任务卡 §8 后再决定源码合线。\n\n\n源码提交：`1789d7a10607c261c877dc45dc1a914077273352`；交付记录 head：`f879b986dbb5692579b98d8c7d3ade99c6c452b7`（仅追加证据/状态，生产与测试代码一致）。",
+    "labels": [],
+    "milestone": null,
+    "active_lock_reason": null,
+    "created_at": "2026-12-10T05:45:36Z",
+    "updated_at": "2026-12-10T05:45:36Z",
+    "closed_at": null,
+    "merged_at": null,
+    "merge_commit_sha": "9aad0bb487bb365c9af6421c917516e43ffe8181",
+    "assignee": null,
+    "assignees": [],
+    "requested_reviewers": [],
+    "requested_teams": [],
+    "head": {
+      "label": "shuixingyun806201590-collab:fix/farmesh-v2-20261210",
+      "ref": "fix/farmesh-v2-20261210",
+      "repo": {
+        "id": 1415756346,
+        "node_id": "R_kgDOVGK6Og",
+        "name": "radaraddon",
+        "full_name": "shuixingyun806201590-collab/radaraddon",
+        "owner": {
+          "login": "shuixingyun806201590-collab",
+          "id": 332966619,
+          "node_id": "U_kgDOE9iq2w",
+          "avatar_url": "https://avatars.githubusercontent.com/u/332966619?v=4",
+          "gravatar_id": "",
+          "url": "https://api.github.com/users/shuixingyun806201590-collab",
+          "html_url": "https://github.com/shuixingyun806201590-collab",
+          "followers_url": "https://api.github.com/users/shuixingyun806201590-collab/followers",
+          "following_url": "https://api.github.com/users/shuixingyun806201590-collab/following{/other_user}",
+          "gists_url": "https://api.github.com/users/shuixingyun806201590-collab/gists{/gist_id}",
+          "starred_url": "https://api.github.com/users/shuixingyun806201590-collab/starred{/owner}{/repo}",
+          "subscriptions_url": "https://api.github.com/users/shuixingyun806201590-collab/subscriptions",
+          "organizations_url": "https://api.github.com/users/shuixingyun806201590-collab/orgs",
+          "repos_url": "https://api.github.com/users/shuixingyun806201590-collab/repos",
+          "events_url": "https://api.github.com/users/shuixingyun806201590-collab/events{/privacy}",
+          "received_events_url": "https://api.github.com/users/shuixingyun806201590-collab/received_events",
+          "type": "User",
+          "user_view_type": "public",
+          "site_admin": false
+        },
+        "private": true,
+        "fork": false,
+        "archived": false,
+        "disabled": false,
+        "description": "Forge 1.20.1 radaraddon for the Valkyrien adventure pack",
+        "homepage": null,
+        "language": "Java",
+        "visibility": "private",
+        "is_template": false,
+        "topics": [],
+        "forks_count": 0,
+        "forks": 0,
+        "stargazers_count": 0,
+        "watchers_count": 0,
+        "watchers": 0,
+        "open_issues_count": 8,
+        "open_issues": 8,
+        "size": 3164464,
+        "default_branch": "main",
+        "has_issues": true,
+        "has_projects": true,
+        "has_wiki": false,
+        "has_pages": false,
+        "has_downloads": false,
+        "has_discussions": false,
+        "has_pull_requests": true,
+        "pushed_at": "2026-12-10T05:45:27Z",
+        "created_at": "2026-10-12T15:01:56Z",
+        "updated_at": "2026-10-25T08:32:57Z",
+        "allow_forking": true,
+        "web_commit_signoff_required": false,
+        "pull_request_creation_policy": "all",
+        "license": null,
+        "url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon",
+        "html_url": "https://github.com/shuixingyun806201590-collab/radaraddon",
+        "archive_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/{archive_format}{/ref}",
+        "assignees_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/assignees{/user}",
+        "blobs_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/blobs{/sha}",
+        "branches_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/branches{/branch}",
+        "collaborators_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/collaborators{/collaborator}",
+        "comments_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/comments{/number}",
+        "commits_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/commits{/sha}",
+        "compare_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/compare/{base}...{head}",
+        "contents_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/contents/{+path}",
+        "contributors_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/contributors",
+        "deployments_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/deployments",
+        "downloads_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/downloads",
+        "events_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/events",
+        "forks_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/forks",
+        "git_commits_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/commits{/sha}",
+        "git_refs_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/refs{/sha}",
+        "git_tags_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/tags{/sha}",
+        "git_url": "git://github.com/shuixingyun806201590-collab/radaraddon.git",
+        "issue_comment_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/issues/comments{/number}",
+        "issue_events_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/issues/events{/number}",
+        "issues_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/issues{/number}",
+        "keys_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/keys{/key_id}",
+        "labels_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/labels{/name}",
+        "languages_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/languages",
+        "merges_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/merges",
+        "milestones_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/milestones{/number}",
+        "notifications_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/notifications{?since,all,participating}",
+        "pulls_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/pulls{/number}",
+        "releases_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/releases{/id}",
+        "ssh_url": "git@github.com:shuixingyun806201590-collab/radaraddon.git",
+        "stargazers_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/stargazers",
+        "statuses_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/statuses/{sha}",
+        "subscribers_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/subscribers",
+        "subscription_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/subscription",
+        "tags_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/tags",
+        "teams_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/teams",
+        "trees_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/trees{/sha}",
+        "clone_url": "https://github.com/shuixingyun806201590-collab/radaraddon.git",
+        "mirror_url": null,
+        "hooks_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/hooks",
+        "svn_url": "https://github.com/shuixingyun806201590-collab/radaraddon"
+      },
+      "sha": "f879b986dbb5692579b98d8c7d3ade99c6c452b7",
+      "user": {
+        "login": "shuixingyun806201590-collab",
+        "id": 332966619,
+        "node_id": "U_kgDOE9iq2w",
+        "avatar_url": "https://avatars.githubusercontent.com/u/332966619?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/shuixingyun806201590-collab",
+        "html_url": "https://github.com/shuixingyun806201590-collab",
+        "followers_url": "https://api.github.com/users/shuixingyun806201590-collab/followers",
+        "following_url": "https://api.github.com/users/shuixingyun806201590-collab/following{/other_user}",
+        "gists_url": "https://api.github.com/users/shuixingyun806201590-collab/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/shuixingyun806201590-collab/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/shuixingyun806201590-collab/subscriptions",
+        "organizations_url": "https://api.github.com/users/shuixingyun806201590-collab/orgs",
+        "repos_url": "https://api.github.com/users/shuixingyun806201590-collab/repos",
+        "events_url": "https://api.github.com/users/shuixingyun806201590-collab/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/shuixingyun806201590-collab/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      }
+    },
+    "base": {
+      "label": "shuixingyun806201590-collab:integrate-20261014",
+      "ref": "integrate-20261014",
+      "repo": {
+        "id": 1415756346,
+        "node_id": "R_kgDOVGK6Og",
+        "name": "radaraddon",
+        "full_name": "shuixingyun806201590-collab/radaraddon",
+        "owner": {
+          "login": "shuixingyun806201590-collab",
+          "id": 332966619,
+          "node_id": "U_kgDOE9iq2w",
+          "avatar_url": "https://avatars.githubusercontent.com/u/332966619?v=4",
+          "gravatar_id": "",
+          "url": "https://api.github.com/users/shuixingyun806201590-collab",
+          "html_url": "https://github.com/shuixingyun806201590-collab",
+          "followers_url": "https://api.github.com/users/shuixingyun806201590-collab/followers",
+          "following_url": "https://api.github.com/users/shuixingyun806201590-collab/following{/other_user}",
+          "gists_url": "https://api.github.com/users/shuixingyun806201590-collab/gists{/gist_id}",
+          "starred_url": "https://api.github.com/users/shuixingyun806201590-collab/starred{/owner}{/repo}",
+          "subscriptions_url": "https://api.github.com/users/shuixingyun806201590-collab/subscriptions",
+          "organizations_url": "https://api.github.com/users/shuixingyun806201590-collab/orgs",
+          "repos_url": "https://api.github.com/users/shuixingyun806201590-collab/repos",
+          "events_url": "https://api.github.com/users/shuixingyun806201590-collab/events{/privacy}",
+          "received_events_url": "https://api.github.com/users/shuixingyun806201590-collab/received_events",
+          "type": "User",
+          "user_view_type": "public",
+          "site_admin": false
+        },
+        "private": true,
+        "fork": false,
+        "archived": false,
+        "disabled": false,
+        "description": "Forge 1.20.1 radaraddon for the Valkyrien adventure pack",
+        "homepage": null,
+        "language": "Java",
+        "visibility": "private",
+        "is_template": false,
+        "topics": [],
+        "forks_count": 0,
+        "forks": 0,
+        "stargazers_count": 0,
+        "watchers_count": 0,
+        "watchers": 0,
+        "open_issues_count": 8,
+        "open_issues": 8,
+        "size": 3164464,
+        "default_branch": "main",
+        "has_issues": true,
+        "has_projects": true,
+        "has_wiki": false,
+        "has_pages": false,
+        "has_downloads": false,
+        "has_discussions": false,
+        "has_pull_requests": true,
+        "pushed_at": "2026-12-10T05:45:27Z",
+        "created_at": "2026-10-12T15:01:56Z",
+        "updated_at": "2026-10-25T08:32:57Z",
+        "allow_forking": true,
+        "web_commit_signoff_required": false,
+        "pull_request_creation_policy": "all",
+        "license": null,
+        "url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon",
+        "html_url": "https://github.com/shuixingyun806201590-collab/radaraddon",
+        "archive_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/{archive_format}{/ref}",
+        "assignees_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/assignees{/user}",
+        "blobs_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/blobs{/sha}",
+        "branches_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/branches{/branch}",
+        "collaborators_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/collaborators{/collaborator}",
+        "comments_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/comments{/number}",
+        "commits_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/commits{/sha}",
+        "compare_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/compare/{base}...{head}",
+        "contents_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/contents/{+path}",
+        "contributors_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/contributors",
+        "deployments_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/deployments",
+        "downloads_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/downloads",
+        "events_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/events",
+        "forks_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/forks",
+        "git_commits_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/commits{/sha}",
+        "git_refs_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/refs{/sha}",
+        "git_tags_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/tags{/sha}",
+        "git_url": "git://github.com/shuixingyun806201590-collab/radaraddon.git",
+        "issue_comment_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/issues/comments{/number}",
+        "issue_events_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/issues/events{/number}",
+        "issues_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/issues{/number}",
+        "keys_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/keys{/key_id}",
+        "labels_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/labels{/name}",
+        "languages_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/languages",
+        "merges_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/merges",
+        "milestones_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/milestones{/number}",
+        "notifications_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/notifications{?since,all,participating}",
+        "pulls_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/pulls{/number}",
+        "releases_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/releases{/id}",
+        "ssh_url": "git@github.com:shuixingyun806201590-collab/radaraddon.git",
+        "stargazers_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/stargazers",
+        "statuses_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/statuses/{sha}",
+        "subscribers_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/subscribers",
+        "subscription_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/subscription",
+        "tags_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/tags",
+        "teams_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/teams",
+        "trees_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/trees{/sha}",
+        "clone_url": "https://github.com/shuixingyun806201590-collab/radaraddon.git",
+        "mirror_url": null,
+        "hooks_url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/hooks",
+        "svn_url": "https://github.com/shuixingyun806201590-collab/radaraddon"
+      },
+      "sha": "46068567dff2feaa89b531ae1cfbf71cabaa4a99",
+      "user": {
+        "login": "shuixingyun806201590-collab",
+        "id": 332966619,
+        "node_id": "U_kgDOE9iq2w",
+        "avatar_url": "https://avatars.githubusercontent.com/u/332966619?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/shuixingyun806201590-collab",
+        "html_url": "https://github.com/shuixingyun806201590-collab",
+        "followers_url": "https://api.github.com/users/shuixingyun806201590-collab/followers",
+        "following_url": "https://api.github.com/users/shuixingyun806201590-collab/following{/other_user}",
+        "gists_url": "https://api.github.com/users/shuixingyun806201590-collab/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/shuixingyun806201590-collab/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/shuixingyun806201590-collab/subscriptions",
+        "organizations_url": "https://api.github.com/users/shuixingyun806201590-collab/orgs",
+        "repos_url": "https://api.github.com/users/shuixingyun806201590-collab/repos",
+        "events_url": "https://api.github.com/users/shuixingyun806201590-collab/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/shuixingyun806201590-collab/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      }
+    },
+    "_links": {
+      "comments": {
+        "href": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/issues/30/comments"
+      },
+      "commits": {
+        "href": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/pulls/30/commits"
+      },
+      "statuses": {
+        "href": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/statuses/f879b986dbb5692579b98d8c7d3ade99c6c452b7"
+      },
+      "html": {
+        "href": "https://github.com/shuixingyun806201590-collab/radaraddon/pull/30"
+      },
+      "issue": {
+        "href": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/issues/30"
+      },
+      "review_comments": {
+        "href": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/pulls/30/comments"
+      },
+      "review_comment": {
+        "href": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/pulls/comments{/number}"
+      },
+      "self": {
+        "href": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/pulls/30"
+      }
+    },
+    "author_association": "OWNER",
+    "auto_merge": null,
+    "draft": true,
+    "merged": false,
+    "mergeable": true,
+    "rebaseable": true,
+    "mergeable_state": "clean",
+    "merged_by": null,
+    "comments": 0,
+    "review_comments": 0,
+    "maintainer_can_modify": false,
+    "commits": 2,
+    "additions": 9437,
+    "deletions": 203,
+    "changed_files": 179
+  },
+  "compareA": {
+    "repository_full_name": "shuixingyun806201590-collab/radaraddon",
+    "base": "46068567dff2feaa89b531ae1cfbf71cabaa4a99",
+    "head": "1789d7a10607c261c877dc45dc1a914077273352",
+    "status": "ahead",
+    "ahead_by": 1,
+    "behind_by": 0,
+    "total_commits": 1,
+    "too_large": null,
+    "base_commit": {
+      "sha": "46068567dff2feaa89b531ae1cfbf71cabaa4a99",
+      "url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/commits/46068567dff2feaa89b531ae1cfbf71cabaa4a99",
+      "html_url": "https://github.com/shuixingyun806201590-collab/radaraddon/commit/46068567dff2feaa89b531ae1cfbf71cabaa4a99"
+    },
+    "merge_base_commit": {
+      "sha": "46068567dff2feaa89b531ae1cfbf71cabaa4a99",
+      "url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/commits/46068567dff2feaa89b531ae1cfbf71cabaa4a99",
+      "html_url": "https://github.com/shuixingyun806201590-collab/radaraddon/commit/46068567dff2feaa89b531ae1cfbf71cabaa4a99"
+    },
+    "files": [
+      {
+        "filename": "AGENTS_HANDOFF.md",
+        "status": "modified",
+        "additions": 1,
+        "deletions": 1,
+        "changes": 2,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/farmesh-v2-20261210/README.md",
+        "status": "added",
+        "additions": 41,
+        "deletions": 0,
+        "changes": 41,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/farmesh-v2-20261210/base-identity.json",
+        "status": "added",
+        "additions": 55,
+        "deletions": 0,
+        "changes": 55,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/farmesh-v2-20261210/capture-baseline-compile.txt",
+        "status": "added",
+        "additions": 2,
+        "deletions": 0,
+        "changes": 2,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/farmesh-v2-20261210/capture-baseline-counterexample.txt",
+        "status": "added",
+        "additions": 2,
+        "deletions": 0,
+        "changes": 2,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/farmesh-v2-20261210/capture-baseline-sha256.txt",
+        "status": "added",
+        "additions": 4,
+        "deletions": 0,
+        "changes": 4,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/farmesh-v2-20261210/capture-checks.txt",
+        "status": "added",
+        "additions": 74,
+        "deletions": 0,
+        "changes": 74,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/farmesh-v2-20261210/capture-compile.txt",
+        "status": "added",
+        "additions": 2,
+        "deletions": 0,
+        "changes": 2,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/farmesh-v2-20261210/capture-counterexample-current.txt",
+        "status": "added",
+        "additions": 1,
+        "deletions": 0,
+        "changes": 1,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/farmesh-v2-20261210/capture-files.txt",
+        "status": "added",
+        "additions": 19,
+        "deletions": 0,
+        "changes": 19,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/farmesh-v2-20261210/capture-legacy-checks.txt",
+        "status": "added",
+        "additions": 7,
+        "deletions": 0,
+        "changes": 7,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/farmesh-v2-20261210/capture-lit-terrain.txt",
+        "status": "added",
+        "additions": 20,
+        "deletions": 0,
+        "changes": 20,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/farmesh-v2-20261210/capture-material-regression.txt",
+        "status": "added",
+        "additions": 31,
+        "deletions": 0,
+        "changes": 31,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/farmesh-v2-20261210/capture-real-snapshot-current.txt",
+        "status": "added",
+        "additions": 63,
+        "deletions": 0,
+        "changes": 63,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/farmesh-v2-20261210/capture-real-snapshot-previous.txt",
+        "status": "added",
+        "additions": 65,
+        "deletions": 0,
+        "changes": 65,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/farmesh-v2-20261210/capture-real-snapshot-sha256.txt",
+        "status": "added",
+        "additions": 8,
+        "deletions": 0,
+        "changes": 8,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/farmesh-v2-20261210/capture-runtime-sha256.txt",
+        "status": "added",
+        "additions": 1,
+        "deletions": 0,
+        "changes": 1,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/farmesh-v2-20261210/capture-source-sha256.txt",
+        "status": "added",
+        "additions": 19,
+        "deletions": 0,
+        "changes": 19,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/farmesh-v2-20261210/capture.md",
+        "status": "added",
+        "additions": 89,
+        "deletions": 0,
+        "changes": 89,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/farmesh-v2-20261210/city-checks.txt",
+        "status": "added",
+        "additions": 2,
+        "deletions": 0,
+        "changes": 2,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/farmesh-v2-20261210/city-compile.txt",
+        "status": "added",
+        "additions": 17,
+        "deletions": 0,
+        "changes": 17,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/farmesh-v2-20261210/city.md",
+        "status": "added",
+        "additions": 40,
+        "deletions": 0,
+        "changes": 40,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/farmesh-v2-20261210/full-build.txt",
+        "status": "added",
+        "additions": 18,
+        "deletions": 0,
+        "changes": 18,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/farmesh-v2-20261210/pond-dependencies.md",
+        "status": "added",
+        "additions": 44,
+        "deletions": 0,
+        "changes": 44,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/farmesh-v2-20261210/pond-files.txt",
+        "status": "added",
+        "additions": 8,
+        "deletions": 0,
+        "changes": 8,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/farmesh-v2-20261210/pond-legacy-checks.txt",
+        "status": "added",
+        "additions": 3,
+        "deletions": 0,
+        "changes": 3,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/farmesh-v2-20261210/pond-persistence-checks.txt",
+        "status": "added",
+        "additions": 2,
+        "deletions": 0,
+        "changes": 2,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/farmesh-v2-20261210/pond-persistence.txt",
+        "status": "added",
+        "additions": 2,
+        "deletions": 0,
+        "changes": 2,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/farmesh-v2-20261210/pond-regression.txt",
+        "status": "added",
+        "additions": 3,
+        "deletions": 0,
+        "changes": 3,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/farmesh-v2-20261210/pond-remote-checks.txt",
+        "status": "added",
+        "additions": 8,
+        "deletions": 0,
+        "changes": 8,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/farmesh-v2-20261210/pond-remote-compile.txt",
+        "status": "added",
+        "additions": 2,
+        "deletions": 0,
+        "changes": 2,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/farmesh-v2-20261210/pond-source-sha256.txt",
+        "status": "added",
+        "additions": 8,
+        "deletions": 0,
+        "changes": 8,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/farmesh-v2-20261210/real-game-acceptance.md",
+        "status": "added",
+        "additions": 38,
+        "deletions": 0,
+        "changes": 38,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/farmesh-v2-20261210/root-source-sha256.txt",
+        "status": "added",
+        "additions": 17,
+        "deletions": 0,
+        "changes": 17,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/farmesh-v2-20261210/source-evidence-sha256.txt",
+        "status": "added",
+        "additions": 22,
+        "deletions": 0,
+        "changes": 22,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/farmesh-v2-20261210/source-files.txt",
+        "status": "added",
+        "additions": 28,
+        "deletions": 0,
+        "changes": 28,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/farmesh-v2-20261210/source-lease-before-bytecode.txt",
+        "status": "added",
+        "additions": 1019,
+        "deletions": 0,
+        "changes": 1019,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/farmesh-v2-20261210/source-lease-counterexample-before.txt",
+        "status": "added",
+        "additions": 27,
+        "deletions": 0,
+        "changes": 27,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/farmesh-v2-20261210/source-lease-counterexample-current.txt",
+        "status": "added",
+        "additions": 26,
+        "deletions": 0,
+        "changes": 26,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/farmesh-v2-20261210/source-live-automatic-result.txt",
+        "status": "added",
+        "additions": 1,
+        "deletions": 0,
+        "changes": 1,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/farmesh-v2-20261210/source-live-automatic.txt",
+        "status": "added",
+        "additions": 67,
+        "deletions": 0,
+        "changes": 67,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/farmesh-v2-20261210/source-live-initial-generation.txt",
+        "status": "added",
+        "additions": 67,
+        "deletions": 0,
+        "changes": 67,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/farmesh-v2-20261210/source-live-initial-result.txt",
+        "status": "added",
+        "additions": 1,
+        "deletions": 0,
+        "changes": 1,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/farmesh-v2-20261210/source-live-light-compile.txt",
+        "status": "added",
+        "additions": 4,
+        "deletions": 0,
+        "changes": 4,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/farmesh-v2-20261210/source-live-light-result.txt",
+        "status": "added",
+        "additions": 1,
+        "deletions": 0,
+        "changes": 1,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/farmesh-v2-20261210/source-live-light-server.txt",
+        "status": "added",
+        "additions": 70,
+        "deletions": 0,
+        "changes": 70,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/farmesh-v2-20261210/source-live-saved-result.txt",
+        "status": "added",
+        "additions": 1,
+        "deletions": 0,
+        "changes": 1,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/farmesh-v2-20261210/source-live-saved-world.txt",
+        "status": "added",
+        "additions": 67,
+        "deletions": 0,
+        "changes": 67,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/farmesh-v2-20261210/source-official-32-checks.txt",
+        "status": "added",
+        "additions": 3,
+        "deletions": 0,
+        "changes": 3,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/farmesh-v2-20261210/source-official-32-compile.txt",
+        "status": "added",
+        "additions": 4,
+        "deletions": 0,
+        "changes": 4,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/farmesh-v2-20261210/source-official-34-checks.txt",
+        "status": "added",
+        "additions": 2,
+        "deletions": 0,
+        "changes": 2,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/farmesh-v2-20261210/source-official-34-compile.txt",
+        "status": "added",
+        "additions": 5,
+        "deletions": 0,
+        "changes": 5,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/farmesh-v2-20261210/source-official-bytecode.txt",
+        "status": "added",
+        "additions": 171,
+        "deletions": 0,
+        "changes": 171,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/farmesh-v2-20261210/source-raw-origins.txt",
+        "status": "added",
+        "additions": 40,
+        "deletions": 0,
+        "changes": 40,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/farmesh-v2-20261210/source-runtime-sha256.txt",
+        "status": "added",
+        "additions": 3,
+        "deletions": 0,
+        "changes": 3,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/farmesh-v2-20261210/source-sha256.txt",
+        "status": "added",
+        "additions": 28,
+        "deletions": 0,
+        "changes": 28,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/farmesh-v2-20261210/source.md",
+        "status": "added",
+        "additions": 107,
+        "deletions": 0,
+        "changes": 107,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/farmesh-v2-20261210/workspace-check.txt",
+        "status": "added",
+        "additions": 6,
+        "deletions": 0,
+        "changes": 6,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/tasks/2026-12-10-farmesh-v2-world-data-lighting.md",
+        "status": "added",
+        "additions": 59,
+        "deletions": 0,
+        "changes": 59,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/campaign/CampaignCityBuild.java",
+        "status": "modified",
+        "additions": 80,
+        "deletions": 15,
+        "changes": 95,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/campaign/CampaignCityFarWork.java",
+        "status": "added",
+        "additions": 204,
+        "deletions": 0,
+        "changes": 204,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/campaign/CampaignCityFellLevel.java",
+        "status": "modified",
+        "additions": 9,
+        "deletions": 1,
+        "changes": 10,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/campaign/CampaignCityPondAccess.java",
+        "status": "added",
+        "additions": 17,
+        "deletions": 0,
+        "changes": 17,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/campaign/CampaignCityPondLevel.java",
+        "status": "modified",
+        "additions": 13,
+        "deletions": 1,
+        "changes": 14,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/campaign/CampaignCityPonds.java",
+        "status": "modified",
+        "additions": 32,
+        "deletions": 6,
+        "changes": 38,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/campaign/CampaignCityWork.java",
+        "status": "modified",
+        "additions": 18,
+        "deletions": 2,
+        "changes": 20,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/campaign/CityFarWindow.java",
+        "status": "added",
+        "additions": 33,
+        "deletions": 0,
+        "changes": 33,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/campaign/city/CityPondDependencies.java",
+        "status": "added",
+        "additions": 66,
+        "deletions": 0,
+        "changes": 66,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/campaign/city/CityPondDependencyAccess.java",
+        "status": "added",
+        "additions": 9,
+        "deletions": 0,
+        "changes": 9,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/dhground/DhGroundConfig.java",
+        "status": "modified",
+        "additions": 16,
+        "deletions": 2,
+        "changes": 18,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/dhground/DhGroundNetwork.java",
+        "status": "modified",
+        "additions": 3,
+        "deletions": 3,
+        "changes": 6,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectCapture.java",
+        "status": "modified",
+        "additions": 152,
+        "deletions": 23,
+        "changes": 175,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectChunk.java",
+        "status": "modified",
+        "additions": 60,
+        "deletions": 4,
+        "changes": 64,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectCodec.java",
+        "status": "modified",
+        "additions": 47,
+        "deletions": 5,
+        "changes": 52,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectColumnData.java",
+        "status": "added",
+        "additions": 11,
+        "deletions": 0,
+        "changes": 11,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectDhAccess.java",
+        "status": "added",
+        "additions": 160,
+        "deletions": 0,
+        "changes": 160,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectDhContext.java",
+        "status": "added",
+        "additions": 5,
+        "deletions": 0,
+        "changes": 5,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectDisk.java",
+        "status": "modified",
+        "additions": 1,
+        "deletions": 1,
+        "changes": 2,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectEdit.java",
+        "status": "added",
+        "additions": 9,
+        "deletions": 0,
+        "changes": 9,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectGenerationGate.java",
+        "status": "added",
+        "additions": 15,
+        "deletions": 0,
+        "changes": 15,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectGenerationPermit.java",
+        "status": "added",
+        "additions": 12,
+        "deletions": 0,
+        "changes": 12,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectLightSnapshot.java",
+        "status": "added",
+        "additions": 104,
+        "deletions": 0,
+        "changes": 104,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectMaterial.java",
+        "status": "modified",
+        "additions": 3,
+        "deletions": 2,
+        "changes": 5,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectPacket.java",
+        "status": "modified",
+        "additions": 1,
+        "deletions": 1,
+        "changes": 2,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectPrepareBackend.java",
+        "status": "added",
+        "additions": 14,
+        "deletions": 0,
+        "changes": 14,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry.java",
+        "status": "added",
+        "additions": 22,
+        "deletions": 0,
+        "changes": 22,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectPrepareKey.java",
+        "status": "added",
+        "additions": 4,
+        "deletions": 0,
+        "changes": 4,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectPrepareMinecraft.java",
+        "status": "added",
+        "additions": 162,
+        "deletions": 0,
+        "changes": 162,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectPrepareQueue.java",
+        "status": "added",
+        "additions": 175,
+        "deletions": 0,
+        "changes": 175,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectPrepareRequest.java",
+        "status": "added",
+        "additions": 19,
+        "deletions": 0,
+        "changes": 19,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectReadGate.java",
+        "status": "added",
+        "additions": 35,
+        "deletions": 0,
+        "changes": 35,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectReadTask.java",
+        "status": "added",
+        "additions": 16,
+        "deletions": 0,
+        "changes": 16,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectSavedChunkProbe.java",
+        "status": "added",
+        "additions": 22,
+        "deletions": 0,
+        "changes": 22,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectServer.java",
+        "status": "modified",
+        "additions": 77,
+        "deletions": 13,
+        "changes": 90,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectSnapshot.java",
+        "status": "modified",
+        "additions": 14,
+        "deletions": 0,
+        "changes": 14,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectStore.java",
+        "status": "modified",
+        "additions": 110,
+        "deletions": 14,
+        "changes": 124,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectWatch.java",
+        "status": "modified",
+        "additions": 1,
+        "deletions": 1,
+        "changes": 2,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundDhCoverageAtlas.java",
+        "status": "modified",
+        "additions": 16,
+        "deletions": 2,
+        "changes": 18,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundDhCoverageTexture.java",
+        "status": "modified",
+        "additions": 19,
+        "deletions": 11,
+        "changes": 30,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundGlState.java",
+        "status": "modified",
+        "additions": 2,
+        "deletions": 1,
+        "changes": 3,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundMesh.java",
+        "status": "modified",
+        "additions": 1,
+        "deletions": 1,
+        "changes": 2,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectBuilt.java",
+        "status": "modified",
+        "additions": 5,
+        "deletions": 0,
+        "changes": 5,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectClient.java",
+        "status": "modified",
+        "additions": 100,
+        "deletions": 23,
+        "changes": 123,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectCoarse.java",
+        "status": "added",
+        "additions": 392,
+        "deletions": 0,
+        "changes": 392,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectCoarseChunk.java",
+        "status": "added",
+        "additions": 65,
+        "deletions": 0,
+        "changes": 65,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectCoarseColumn.java",
+        "status": "added",
+        "additions": 33,
+        "deletions": 0,
+        "changes": 33,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectCoarseGeometry.java",
+        "status": "added",
+        "additions": 104,
+        "deletions": 0,
+        "changes": 104,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectCoarseJob.java",
+        "status": "added",
+        "additions": 16,
+        "deletions": 0,
+        "changes": 16,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectDhSource.java",
+        "status": "added",
+        "additions": 135,
+        "deletions": 0,
+        "changes": 135,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectDhWork.java",
+        "status": "added",
+        "additions": 22,
+        "deletions": 0,
+        "changes": 22,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectFaceBatch.java",
+        "status": "added",
+        "additions": 45,
+        "deletions": 0,
+        "changes": 45,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectFaceKey.java",
+        "status": "modified",
+        "additions": 1,
+        "deletions": 1,
+        "changes": 2,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectFaceMaterial.java",
+        "status": "added",
+        "additions": 23,
+        "deletions": 0,
+        "changes": 23,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectFaceSink.java",
+        "status": "modified",
+        "additions": 3,
+        "deletions": 0,
+        "changes": 3,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectGeometry.java",
+        "status": "modified",
+        "additions": 43,
+        "deletions": 47,
+        "changes": 90,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectJob.java",
+        "status": "modified",
+        "additions": 1,
+        "deletions": 0,
+        "changes": 1,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectLive.java",
+        "status": "modified",
+        "additions": 5,
+        "deletions": 0,
+        "changes": 5,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectMaterials.java",
+        "status": "added",
+        "additions": 152,
+        "deletions": 0,
+        "changes": 152,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectMeshBuild.java",
+        "status": "modified",
+        "additions": 48,
+        "deletions": 4,
+        "changes": 52,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectShadowReplay.java",
+        "status": "added",
+        "additions": 10,
+        "deletions": 0,
+        "changes": 10,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectShadowStamp.java",
+        "status": "added",
+        "additions": 3,
+        "deletions": 0,
+        "changes": 3,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectShadowUpdate.java",
+        "status": "added",
+        "additions": 4,
+        "deletions": 0,
+        "changes": 4,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectShadows.java",
+        "status": "added",
+        "additions": 254,
+        "deletions": 0,
+        "changes": 254,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/resources/assets/radaraddon/shaders/core/far_mesh.fsh",
+        "status": "modified",
+        "additions": 73,
+        "deletions": 6,
+        "changes": 79,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/resources/assets/radaraddon/shaders/core/far_mesh.json",
+        "status": "modified",
+        "additions": 30,
+        "deletions": 0,
+        "changes": 30,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/resources/assets/radaraddon/shaders/core/far_mesh.vsh",
+        "status": "modified",
+        "additions": 6,
+        "deletions": 0,
+        "changes": 6,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/city_pond_review/run.py",
+        "status": "modified",
+        "additions": 9,
+        "deletions": 1,
+        "changes": 10,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/farmesh_objects_capture/ObservedCaptureChecks.java",
+        "status": "modified",
+        "additions": 5,
+        "deletions": 5,
+        "changes": 10,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/farmesh_objects_capture/run_capture_checks.py",
+        "status": "modified",
+        "additions": 2,
+        "deletions": 2,
+        "changes": 4,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/farmesh_objects_review/ObservedMaterialReview.java",
+        "status": "modified",
+        "additions": 3,
+        "deletions": 2,
+        "changes": 5,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/farmesh_objects_server/ObjectServerChecks.java",
+        "status": "modified",
+        "additions": 1,
+        "deletions": 1,
+        "changes": 2,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/farmesh_objects_server/run_server_checks.py",
+        "status": "modified",
+        "additions": 3,
+        "deletions": 1,
+        "changes": 4,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/farmesh_v2_capture/LightingCounterexample.java",
+        "status": "added",
+        "additions": 45,
+        "deletions": 0,
+        "changes": 45,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/farmesh_v2_capture/LitTerrainChecks.java",
+        "status": "added",
+        "additions": 138,
+        "deletions": 0,
+        "changes": 138,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/farmesh_v2_capture/ObjectSnapshotReplay.java",
+        "status": "added",
+        "additions": 99,
+        "deletions": 0,
+        "changes": 99,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/farmesh_v2_capture/ObjectV2Checks.java",
+        "status": "added",
+        "additions": 253,
+        "deletions": 0,
+        "changes": 253,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/farmesh_v2_capture/fixtures/vanilla-seed848291-c128-z-128.fsn.gz.b64",
+        "status": "added",
+        "additions": 222,
+        "deletions": 0,
+        "changes": 222,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/farmesh_v2_capture/run_baseline_counterexample.py",
+        "status": "added",
+        "additions": 54,
+        "deletions": 0,
+        "changes": 54,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/farmesh_v2_capture/run_checks.py",
+        "status": "added",
+        "additions": 53,
+        "deletions": 0,
+        "changes": 53,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/farmesh_v2_capture/run_snapshot_replay.py",
+        "status": "added",
+        "additions": 57,
+        "deletions": 0,
+        "changes": 57,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/farmesh_v2_city/CityFarChecks.java",
+        "status": "added",
+        "additions": 214,
+        "deletions": 0,
+        "changes": 214,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/farmesh_v2_city/entry_fixtures.py",
+        "status": "added",
+        "additions": 74,
+        "deletions": 0,
+        "changes": 74,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/farmesh_v2_city/run_city_checks.py",
+        "status": "added",
+        "additions": 86,
+        "deletions": 0,
+        "changes": 86,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/farmesh_v2_pond/CityPondRemoteChecks.java",
+        "status": "added",
+        "additions": 222,
+        "deletions": 0,
+        "changes": 222,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/farmesh_v2_pond/run_remote.py",
+        "status": "added",
+        "additions": 40,
+        "deletions": 0,
+        "changes": 40,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/farmesh_v2_render/ExportRenderScene.java",
+        "status": "added",
+        "additions": 77,
+        "deletions": 0,
+        "changes": 77,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/farmesh_v2_render/LifecycleV2Checks.java",
+        "status": "added",
+        "additions": 76,
+        "deletions": 0,
+        "changes": 76,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/farmesh_v2_render/RenderV2Checks.java",
+        "status": "added",
+        "additions": 144,
+        "deletions": 0,
+        "changes": 144,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/farmesh_v2_render/RenderV2Stress.java",
+        "status": "added",
+        "additions": 57,
+        "deletions": 0,
+        "changes": 57,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/farmesh_v2_render/gl_fixture.py",
+        "status": "added",
+        "additions": 117,
+        "deletions": 0,
+        "changes": 117,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/farmesh_v2_render/run_gl_checks.py",
+        "status": "added",
+        "additions": 55,
+        "deletions": 0,
+        "changes": 55,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/farmesh_v2_render/run_gl_scene.py",
+        "status": "added",
+        "additions": 58,
+        "deletions": 0,
+        "changes": 58,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/farmesh_v2_render/run_lifecycle_checks.py",
+        "status": "added",
+        "additions": 28,
+        "deletions": 0,
+        "changes": 28,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/farmesh_v2_render/run_render_checks.py",
+        "status": "added",
+        "additions": 60,
+        "deletions": 0,
+        "changes": 60,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/farmesh_v2_sources/ObjectEditChecks.java",
+        "status": "added",
+        "additions": 160,
+        "deletions": 0,
+        "changes": 160,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/farmesh_v2_sources/ObjectSourcesChecks.java",
+        "status": "added",
+        "additions": 250,
+        "deletions": 0,
+        "changes": 250,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/farmesh_v2_sources/ReadyLeaseCounterexample.java",
+        "status": "added",
+        "additions": 34,
+        "deletions": 0,
+        "changes": 34,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/farmesh_v2_sources/check_official_bytecode.py",
+        "status": "added",
+        "additions": 45,
+        "deletions": 0,
+        "changes": 45,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/farmesh_v2_sources/live/ObjectLiveWorldgenProbe.java",
+        "status": "added",
+        "additions": 182,
+        "deletions": 0,
+        "changes": 182,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/farmesh_v2_sources/live/ObjectSnapshotDump.java",
+        "status": "added",
+        "additions": 34,
+        "deletions": 0,
+        "changes": 34,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/farmesh_v2_sources/live/ObjectWorldgenAgent.java",
+        "status": "added",
+        "additions": 42,
+        "deletions": 0,
+        "changes": 42,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/farmesh_v2_sources/run_live_worldgen.py",
+        "status": "added",
+        "additions": 79,
+        "deletions": 0,
+        "changes": 79,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/farmesh_v2_sources/run_sources_checks.py",
+        "status": "added",
+        "additions": 62,
+        "deletions": 0,
+        "changes": 62,
+        "previous_filename": null
+      },
+      {
+        "filename": "工作经验/INDEX.md",
+        "status": "modified",
+        "additions": 1,
+        "deletions": 0,
+        "changes": 1,
+        "previous_filename": null
+      },
+      {
+        "filename": "工作经验/lessons/farmesh-observed-objects.md",
+        "status": "modified",
+        "additions": 1,
+        "deletions": 0,
+        "changes": 1,
+        "previous_filename": null
+      },
+      {
+        "filename": "工作经验/lessons/farmesh-world-data-lighting.md",
+        "status": "added",
+        "additions": 19,
+        "deletions": 0,
+        "changes": 19,
+        "previous_filename": null
+      }
+    ]
+  },
+  "compareB": {
+    "repository_full_name": "shuixingyun806201590-collab/radaraddon",
+    "base": "1789d7a10607c261c877dc45dc1a914077273352",
+    "head": "f879b986dbb5692579b98d8c7d3ade99c6c452b7",
+    "status": "ahead",
+    "ahead_by": 1,
+    "behind_by": 0,
+    "total_commits": 1,
+    "too_large": null,
+    "base_commit": {
+      "sha": "1789d7a10607c261c877dc45dc1a914077273352",
+      "url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/commits/1789d7a10607c261c877dc45dc1a914077273352",
+      "html_url": "https://github.com/shuixingyun806201590-collab/radaraddon/commit/1789d7a10607c261c877dc45dc1a914077273352"
+    },
+    "merge_base_commit": {
+      "sha": "1789d7a10607c261c877dc45dc1a914077273352",
+      "url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/commits/1789d7a10607c261c877dc45dc1a914077273352",
+      "html_url": "https://github.com/shuixingyun806201590-collab/radaraddon/commit/1789d7a10607c261c877dc45dc1a914077273352"
+    },
+    "files": [
+      {
+        "filename": "AGENTS_HANDOFF.md",
+        "status": "modified",
+        "additions": 1,
+        "deletions": 1,
+        "changes": 2,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/farmesh-v2-20261210/README.md",
+        "status": "modified",
+        "additions": 1,
+        "deletions": 1,
+        "changes": 2,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/farmesh-v2-20261210/render-baseline-counterexample.log",
+        "status": "added",
+        "additions": 20,
+        "deletions": 0,
+        "changes": 20,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/farmesh-v2-20261210/render-client-api.log",
+        "status": "added",
+        "additions": 1,
+        "deletions": 0,
+        "changes": 1,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/farmesh-v2-20261210/render-geometry.log",
+        "status": "added",
+        "additions": 2,
+        "deletions": 0,
+        "changes": 2,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/farmesh-v2-20261210/render-gl.log",
+        "status": "added",
+        "additions": 34,
+        "deletions": 0,
+        "changes": 34,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/farmesh-v2-20261210/render-lifecycle.log",
+        "status": "added",
+        "additions": 1,
+        "deletions": 0,
+        "changes": 1,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/farmesh-v2-20261210/render-production-files.json",
+        "status": "added",
+        "additions": 140,
+        "deletions": 0,
+        "changes": 140,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/farmesh-v2-20261210/render-scene-baseline.json",
+        "status": "added",
+        "additions": 10,
+        "deletions": 0,
+        "changes": 10,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/farmesh-v2-20261210/render-scene-baseline.log",
+        "status": "added",
+        "additions": 19,
+        "deletions": 0,
+        "changes": 19,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/farmesh-v2-20261210/render-scene-current.json",
+        "status": "added",
+        "additions": 10,
+        "deletions": 0,
+        "changes": 10,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/farmesh-v2-20261210/render-scene-current.log",
+        "status": "added",
+        "additions": 19,
+        "deletions": 0,
+        "changes": 19,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/farmesh-v2-20261210/render-stress.log",
+        "status": "added",
+        "additions": 5,
+        "deletions": 0,
+        "changes": 5,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/farmesh-v2-20261210/render.md",
+        "status": "added",
+        "additions": 106,
+        "deletions": 0,
+        "changes": 106,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/farmesh-v2-20261210/town-lighting-matrix.png",
+        "status": "added",
+        "additions": 0,
+        "deletions": 0,
+        "changes": 0,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/tasks/2026-12-10-farmesh-v2-world-data-lighting.md",
+        "status": "modified",
+        "additions": 5,
+        "deletions": 3,
+        "changes": 8,
+        "previous_filename": null
+      }
+    ]
+  },
+  "files": [
+    {
+      "path": "AGENTS_HANDOFF.md",
+      "git_blob": "66bfa03641a8c988210d74f501e37d8bba887728",
+      "size": 13849,
+      "mode": "100644"
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/README.md",
+      "git_blob": "b744e103e77ab2112654ab249ef2a8881e5093b7",
+      "size": 4549,
+      "mode": "100644"
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/base-identity.json",
+      "git_blob": "9ebf0ceba55c65065f6e9ca5b1a18689ae4093eb",
+      "size": 5695,
+      "mode": "100644"
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/capture-baseline-compile.txt",
+      "git_blob": "7f4f99bbcf7206cd8ebe7d24b48c4c38db926c0c",
+      "size": 224,
+      "mode": "100644"
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/capture-baseline-counterexample.txt",
+      "git_blob": "61fc7fd0bf3dfa6cf74a4f11dd37d8ad98f64310",
+      "size": 289,
+      "mode": "100644"
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/capture-baseline-sha256.txt",
+      "git_blob": "fe22746fb7a11ad35d55fd0e4e4a1c64d6237bfe",
+      "size": 372,
+      "mode": "100644"
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/capture-checks.txt",
+      "git_blob": "2207a21f3c4d2e6e49a486c72a93ff56e25cbc20",
+      "size": 6328,
+      "mode": "100644"
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/capture-compile.txt",
+      "git_blob": "b62eafded24aa085912b55874b9142b94514dd94",
+      "size": 110,
+      "mode": "100644"
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/capture-counterexample-current.txt",
+      "git_blob": "8bdfa2f273372a581e41347514ee2b687e8c1509",
+      "size": 138,
+      "mode": "100644"
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/capture-files.txt",
+      "git_blob": "d0aeafbc81d6c250d27af02e99b19091a1c908bc",
+      "size": 1209,
+      "mode": "100644"
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/capture-legacy-checks.txt",
+      "git_blob": "a1a25cf1cfff56cc10d51109b9bd93d4f10ff4c0",
+      "size": 1014,
+      "mode": "100644"
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/capture-lit-terrain.txt",
+      "git_blob": "58dab14c62990e950390242c82bf9738a3f5b2ed",
+      "size": 1934,
+      "mode": "100644"
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/capture-material-regression.txt",
+      "git_blob": "f012c35d4e4072f4cfb1e8e021d4ac2f99428606",
+      "size": 2504,
+      "mode": "100644"
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/capture-real-snapshot-current.txt",
+      "git_blob": "f7943d5c60f342a2ee4261bde50494c6ad46e282",
+      "size": 6487,
+      "mode": "100644"
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/capture-real-snapshot-previous.txt",
+      "git_blob": "e88c5a175c8fbd23a05428793a4905d29ef505b3",
+      "size": 6757,
+      "mode": "100644"
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/capture-real-snapshot-sha256.txt",
+      "git_blob": "dcf65e3f8c80facf0cd7408398d69c05ea975c37",
+      "size": 1078,
+      "mode": "100644"
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/capture-runtime-sha256.txt",
+      "git_blob": "b0383749ab9409708a8e705d1f293d67c48f2ec8",
+      "size": 91,
+      "mode": "100644"
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/capture-source-sha256.txt",
+      "git_blob": "4222b492ae00c6bc83ac319f9fd7a4a25e4ca2f4",
+      "size": 2463,
+      "mode": "100644"
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/capture.md",
+      "git_blob": "278b72c6a53e163d6c2a19c0ff01c763365c3a2f",
+      "size": 10148,
+      "mode": "100644"
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/city-checks.txt",
+      "git_blob": "a51870490e577cd14cb2e03d1fc1e43da4373397",
+      "size": 322,
+      "mode": "100644"
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/city-compile.txt",
+      "git_blob": "a23e56d7adf34312efa873b2aa1c9a91b87e1eb6",
+      "size": 1648,
+      "mode": "100644"
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/city.md",
+      "git_blob": "041d29f0415edc2588b9ef57cdef438a147b7273",
+      "size": 3912,
+      "mode": "100644"
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/full-build.txt",
+      "git_blob": "c74b962c3e4747d73d46e0abc6a66fe63b36d78c",
+      "size": 1012,
+      "mode": "100644"
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/pond-dependencies.md",
+      "git_blob": "54c83d20e756f2c1e05c9826965d51a6aafe9c5b",
+      "size": 5218,
+      "mode": "100644"
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/pond-files.txt",
+      "git_blob": "5d256e559838b0dd28e2775c41a9cf1d828b72ef",
+      "size": 538,
+      "mode": "100644"
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/pond-legacy-checks.txt",
+      "git_blob": "c903c5ae8dbe614ba1333bcca0409bbe76f70ce0",
+      "size": 575,
+      "mode": "100644"
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/pond-persistence-checks.txt",
+      "git_blob": "46db1b195057430086b4566e0c0bfc5c79eed41f",
+      "size": 421,
+      "mode": "100644"
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/pond-persistence.txt",
+      "git_blob": "6761b77468fcf03654c7470bc6996ad6b621c233",
+      "size": 421,
+      "mode": "100644"
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/pond-regression.txt",
+      "git_blob": "5051bb85800ee4d9cd493fec529dbad057dc0045",
+      "size": 575,
+      "mode": "100644"
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/pond-remote-checks.txt",
+      "git_blob": "c1daf7a9fb013844849afcc7254965832d1d355f",
+      "size": 1204,
+      "mode": "100644"
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/pond-remote-compile.txt",
+      "git_blob": "295140f95c62c20f23b6157fb0cd4c013f52674c",
+      "size": 200,
+      "mode": "100644"
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/pond-source-sha256.txt",
+      "git_blob": "d6299e7b1036a8eb95c99336c74d1b564a689b9f",
+      "size": 1066,
+      "mode": "100644"
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/real-game-acceptance.md",
+      "git_blob": "001ca867c67467cf141a634381fbf24191291e9e",
+      "size": 3797,
+      "mode": "100644"
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/root-source-sha256.txt",
+      "git_blob": "de97e09ecd42f6930e689268b9c113ff26b8fdb4",
+      "size": 2224,
+      "mode": "100644"
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/source-evidence-sha256.txt",
+      "git_blob": "b29e8896475f9796bfda0fcb1e0cd0d9a6c1c91c",
+      "size": 2893,
+      "mode": "100644"
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/source-files.txt",
+      "git_blob": "9e16002269ce282748edf01d4d9399cc9b6c614f",
+      "size": 1969,
+      "mode": "100644"
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/source-lease-before-bytecode.txt",
+      "git_blob": "4f1119c5ec0ae80def87ccd8462b6a8c372fbb61",
+      "size": 56229,
+      "mode": "100644"
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/source-lease-counterexample-before.txt",
+      "git_blob": "517332c42f4f32246cfd3a0f8d9e9d96bc8ee8fb",
+      "size": 2032,
+      "mode": "100644"
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/source-lease-counterexample-current.txt",
+      "git_blob": "72ff427c1a8f96d3b736b32f57c52d0f7bb860d9",
+      "size": 1960,
+      "mode": "100644"
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/source-live-automatic-result.txt",
+      "git_blob": "7445933227b5fe26b835e26672ff873b4bde31c3",
+      "size": 224,
+      "mode": "100644"
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/source-live-automatic.txt",
+      "git_blob": "09525a8a4c161d71ef3696da5c867e0edd18ca02",
+      "size": 6413,
+      "mode": "100644"
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/source-live-initial-generation.txt",
+      "git_blob": "5f9db294397bfa884f0eaba322a72ce14938fc90",
+      "size": 6379,
+      "mode": "100644"
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/source-live-initial-result.txt",
+      "git_blob": "68293a2675489fb60746034559d3c04e2f04eb7b",
+      "size": 191,
+      "mode": "100644"
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/source-live-light-compile.txt",
+      "git_blob": "7ed512ee18769c9335450048be72a3a452b1cc7e",
+      "size": 311,
+      "mode": "100644"
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/source-live-light-result.txt",
+      "git_blob": "886e93a9b661e0a4532eea069f7c212877d41d09",
+      "size": 224,
+      "mode": "100644"
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/source-live-light-server.txt",
+      "git_blob": "f96a5f3b1550443173b859d5ad48a92132e9a849",
+      "size": 6908,
+      "mode": "100644"
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/source-live-saved-result.txt",
+      "git_blob": "6ac7623056e05b8e803f2e7bdd73407ee865c005",
+      "size": 223,
+      "mode": "100644"
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/source-live-saved-world.txt",
+      "git_blob": "926c61eb846c311e9f71da46192d24512958944e",
+      "size": 6411,
+      "mode": "100644"
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/source-official-32-checks.txt",
+      "git_blob": "774a1dda2761902d6b1124cf555720af5ab54e6b",
+      "size": 557,
+      "mode": "100644"
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/source-official-32-compile.txt",
+      "git_blob": "7ed512ee18769c9335450048be72a3a452b1cc7e",
+      "size": 311,
+      "mode": "100644"
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/source-official-34-checks.txt",
+      "git_blob": "e4c1d6940909329a0da07d54cbb744c176c01457",
+      "size": 432,
+      "mode": "100644"
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/source-official-34-compile.txt",
+      "git_blob": "5e10c1d106a5186d53957ae5cc151e75d76b8302",
+      "size": 435,
+      "mode": "100644"
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/source-official-bytecode.txt",
+      "git_blob": "b5dcc661336e949d43fd32d7062aeabb2f049704",
+      "size": 9917,
+      "mode": "100644"
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/source-raw-origins.txt",
+      "git_blob": "e96c2013d7261e94e84e54d630f1674f796c9e18",
+      "size": 2589,
+      "mode": "100644"
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/source-runtime-sha256.txt",
+      "git_blob": "21dec778d7e0e92837f7dcb8af8758f8a66c1f50",
+      "size": 474,
+      "mode": "100644"
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/source-sha256.txt",
+      "git_blob": "fb5acf67a0c9ebc87eb971b4eed9fd41fc05f6d1",
+      "size": 3817,
+      "mode": "100644"
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/source.md",
+      "git_blob": "b3f3601135c6fb2d09c9b317a32715d75e66fdb8",
+      "size": 12146,
+      "mode": "100644"
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/workspace-check.txt",
+      "git_blob": "8feb44dfeadb914469b9b5ecb08e428511ee9a5e",
+      "size": 583,
+      "mode": "100644"
+    },
+    {
+      "path": "docs/ai/tasks/2026-12-10-farmesh-v2-world-data-lighting.md",
+      "git_blob": "deef1351863db86958482dfad7ff998d8127284f",
+      "size": 8560,
+      "mode": "100644"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignCityBuild.java",
+      "git_blob": "664c377e63d6a1236561dd0aa04a72d06cf651d1",
+      "size": 46295,
+      "mode": "100644"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignCityFarWork.java",
+      "git_blob": "6eb0a3868135fcf807f74af46be38da00204f266",
+      "size": 11812,
+      "mode": "100644"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignCityFellLevel.java",
+      "git_blob": "655b62b09e8cf9cd5b02d70aa1222b6280564a38",
+      "size": 2398,
+      "mode": "100644"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignCityPondAccess.java",
+      "git_blob": "e539effc9904dd4ee9adf5d1b9cb91765c9a3b18",
+      "size": 876,
+      "mode": "100644"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignCityPondLevel.java",
+      "git_blob": "d01bdc065ecafbf5c6f84042b839076c4a0e50e3",
+      "size": 3091,
+      "mode": "100644"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignCityPonds.java",
+      "git_blob": "9c9a8e2253b74044faa41acc47e5ccba09ff7ee9",
+      "size": 20291,
+      "mode": "100644"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignCityWork.java",
+      "git_blob": "d88094491efca3766a275675c19fff142ad156f6",
+      "size": 14523,
+      "mode": "100644"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CityFarWindow.java",
+      "git_blob": "c7d685e74176a30b786e39f3c5f53d3c643bdf91",
+      "size": 2051,
+      "mode": "100644"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/city/CityPondDependencies.java",
+      "git_blob": "9add0af530c81e6c506cad44841cca7091e5b2d3",
+      "size": 2977,
+      "mode": "100644"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/city/CityPondDependencyAccess.java",
+      "git_blob": "7420bcd0906a311568759635024ec4706089b54e",
+      "size": 337,
+      "mode": "100644"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundConfig.java",
+      "git_blob": "fd1dc946454911103d6802c4b8933e8bcfb7e2be",
+      "size": 38917,
+      "mode": "100644"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundNetwork.java",
+      "git_blob": "fda583f99e7894dd3ff9d9d7fe0469d41dce6525",
+      "size": 4353,
+      "mode": "100644"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectCapture.java",
+      "git_blob": "1ee7edc8cb75dae648aea5deb72e3c2d953d0eef",
+      "size": 18841,
+      "mode": "100644"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectChunk.java",
+      "git_blob": "c64684d721f3d0eebba74ae4719dcd8f1ffb8c75",
+      "size": 7323,
+      "mode": "100644"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectCodec.java",
+      "git_blob": "548ba537f8946d97f7f0f2a98b1f70f3ba3b04bd",
+      "size": 6277,
+      "mode": "100644"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectColumnData.java",
+      "git_blob": "5611d35f67c5936c8a026c1cc8963d89a34aed88",
+      "size": 574,
+      "mode": "100644"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectDhAccess.java",
+      "git_blob": "b0b87c7d95cf5f4d8c48c393e696b364b864e5e0",
+      "size": 10433,
+      "mode": "100644"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectDhContext.java",
+      "git_blob": "34491e3dd992376c3b59756b93ca3e61fad7e27d",
+      "size": 316,
+      "mode": "100644"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectDisk.java",
+      "git_blob": "49ff7e61a782c90f6dadc3ad0ee9c7b4515c5ca8",
+      "size": 10350,
+      "mode": "100644"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectEdit.java",
+      "git_blob": "75eaa95c716d083db5c7b723b52268123c89b1f7",
+      "size": 343,
+      "mode": "100644"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectGenerationGate.java",
+      "git_blob": "0b71d66af17dc0c87569ed79768b10abbdf1a277",
+      "size": 818,
+      "mode": "100644"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectGenerationPermit.java",
+      "git_blob": "18ecd7bfd801f437933a2dcfef6f8f3531939747",
+      "size": 617,
+      "mode": "100644"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectLightSnapshot.java",
+      "git_blob": "f463a2d2ce324ac7ae28c30c50a93415caa55247",
+      "size": 5999,
+      "mode": "100644"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectMaterial.java",
+      "git_blob": "e7aca6c82855aa4184ac2c98d7b0ff7e709a8a80",
+      "size": 400,
+      "mode": "100644"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectPacket.java",
+      "git_blob": "bb8a45810d709f0d588b2703f49ef9f623be56b2",
+      "size": 2437,
+      "mode": "100644"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectPrepareBackend.java",
+      "git_blob": "d829a0541d79bfdd9b12e790b0fbbd5dc79a9cdc",
+      "size": 625,
+      "mode": "100644"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry.java",
+      "git_blob": "a1ccc467bae2ac2b34150f60ed7bd675e2501604",
+      "size": 858,
+      "mode": "100644"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectPrepareKey.java",
+      "git_blob": "2d16893a462c4939ac8033b665e12ee4193090e5",
+      "size": 206,
+      "mode": "100644"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectPrepareMinecraft.java",
+      "git_blob": "65a6542c7b3c772209e5b12e436a81957f374bcd",
+      "size": 10133,
+      "mode": "100644"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectPrepareQueue.java",
+      "git_blob": "7366cf91c41e9c7bf5cccec5fe07e7fdc3654054",
+      "size": 10021,
+      "mode": "100644"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectPrepareRequest.java",
+      "git_blob": "d2ee72b301ce5a820f1669414057ea15cac82fac",
+      "size": 752,
+      "mode": "100644"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectReadGate.java",
+      "git_blob": "f73a370d54e27b88f02898a796ae8a36acd1c11b",
+      "size": 1773,
+      "mode": "100644"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectReadTask.java",
+      "git_blob": "322ca4b87f3bd3511273bc03674b3ae8a23d4e47",
+      "size": 677,
+      "mode": "100644"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectSavedChunkProbe.java",
+      "git_blob": "02bd7d7d6fd637d251c83239e78a9c19564bb8a3",
+      "size": 1175,
+      "mode": "100644"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectServer.java",
+      "git_blob": "8df47bb4e0be5102e326edf776ef035c19c22e5c",
+      "size": 15711,
+      "mode": "100644"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectSnapshot.java",
+      "git_blob": "9a19da160a4aa6feddfd1cccc5eef889df08a196",
+      "size": 4163,
+      "mode": "100644"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectStore.java",
+      "git_blob": "5ef98aa7e55f1d7444e08b86999366ac268b96e7",
+      "size": 16358,
+      "mode": "100644"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectWatch.java",
+      "git_blob": "a99b932aa095e97424735b1ab5290afd8bebbd71",
+      "size": 4951,
+      "mode": "100644"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundDhCoverageAtlas.java",
+      "git_blob": "3aea0d7e75307649c08c12f342914cc841e7587d",
+      "size": 8722,
+      "mode": "100644"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundDhCoverageTexture.java",
+      "git_blob": "1b5fbe843e8c949f85f22ff09c3368dc044dc726",
+      "size": 9748,
+      "mode": "100644"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundGlState.java",
+      "git_blob": "1741b9753604159ccfdaf6f2e36d76aa2528ac7b",
+      "size": 6082,
+      "mode": "100644"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundMesh.java",
+      "git_blob": "a176cd7e83e1c4c834e4c91835bfb2f1247523a9",
+      "size": 146355,
+      "mode": "100644"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectBuilt.java",
+      "git_blob": "f39123a866d9b8e5cb7b4fe3fa36dcb46d21c1e3",
+      "size": 1127,
+      "mode": "100644"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectClient.java",
+      "git_blob": "7184384e8d17e084ad834a5b51ed9b88a83bba28",
+      "size": 35196,
+      "mode": "100644"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectCoarse.java",
+      "git_blob": "f1c8dab352cbffcd60bf8812804a182f067d69a9",
+      "size": 24810,
+      "mode": "100644"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectCoarseChunk.java",
+      "git_blob": "54c8d745a45d5bbccaa8fc8d495424055e6dbf13",
+      "size": 3713,
+      "mode": "100644"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectCoarseColumn.java",
+      "git_blob": "0d4f59e49111dd5914a1b85e06cc9d02e4272375",
+      "size": 1811,
+      "mode": "100644"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectCoarseGeometry.java",
+      "git_blob": "f72756df91c3ca54fe3f3208dc54851ce2fe436f",
+      "size": 6528,
+      "mode": "100644"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectCoarseJob.java",
+      "git_blob": "136a133a9488b285421378d3bd6fd3ae1177e8bc",
+      "size": 777,
+      "mode": "100644"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectDhSource.java",
+      "git_blob": "634e935f8416d6ad26e177e1984ddaeb971597a5",
+      "size": 7913,
+      "mode": "100644"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectDhWork.java",
+      "git_blob": "7c5cdb88167d7fc8f7e230b5cb9864e11c7c95d9",
+      "size": 982,
+      "mode": "100644"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectFaceBatch.java",
+      "git_blob": "6ce87c1704be063468d117e04ce4cc837147af44",
+      "size": 2784,
+      "mode": "100644"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectFaceKey.java",
+      "git_blob": "18ea680427acf7410475893bba249e34a62c2e4a",
+      "size": 240,
+      "mode": "100644"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectFaceMaterial.java",
+      "git_blob": "babdaacf039880fb825fc0ae607a31278f8ebdfd",
+      "size": 1018,
+      "mode": "100644"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectFaceSink.java",
+      "git_blob": "905442d1a291bc830a8452a79439b87611ee5a26",
+      "size": 581,
+      "mode": "100644"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectGeometry.java",
+      "git_blob": "3cc999b16f50d7670384a926c65c442e7193cf57",
+      "size": 6270,
+      "mode": "100644"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectJob.java",
+      "git_blob": "82a261b549143e0f68e56ed04fb278bc05659b34",
+      "size": 674,
+      "mode": "100644"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectLive.java",
+      "git_blob": "6d30446f035a63a020d492e0598a260adc9e93ea",
+      "size": 792,
+      "mode": "100644"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectMaterials.java",
+      "git_blob": "648938534c8a9cfd5a550e0a99f02f104360210b",
+      "size": 8231,
+      "mode": "100644"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectMeshBuild.java",
+      "git_blob": "8623337172e5b12040962005b5e10f585fbb3220",
+      "size": 7769,
+      "mode": "100644"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectShadowReplay.java",
+      "git_blob": "caf95c4631da10059a5b52d4ef18e5c324883304",
+      "size": 622,
+      "mode": "100644"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectShadowStamp.java",
+      "git_blob": "00497644e4fc1847a56b073d8e259de980ca4b66",
+      "size": 234,
+      "mode": "100644"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectShadowUpdate.java",
+      "git_blob": "0fc3d89ba9ad18515aaecfde34b59eba8616fb5f",
+      "size": 238,
+      "mode": "100644"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectShadows.java",
+      "git_blob": "01436cc8ac391c2e3d4c26868863efdeace6da4c",
+      "size": 16673,
+      "mode": "100644"
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/core/far_mesh.fsh",
+      "git_blob": "cbd873bb95e24d1e88cea0aaaf0df01168f82218",
+      "size": 54031,
+      "mode": "100644"
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/core/far_mesh.json",
+      "git_blob": "88d0bd6bf0eccc6dcdeb9ce411fda48350a1ad07",
+      "size": 8735,
+      "mode": "100644"
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/core/far_mesh.vsh",
+      "git_blob": "3f813ed4fb1e2ab165be2f11af05616a2afbfecf",
+      "size": 3233,
+      "mode": "100644"
+    },
+    {
+      "path": "tools/ai/city_pond_review/run.py",
+      "git_blob": "1d2545bb02a17d05f366b9a2dbd3bb87c9b8d67f",
+      "size": 6901,
+      "mode": "100644"
+    },
+    {
+      "path": "tools/ai/farmesh_objects_capture/ObservedCaptureChecks.java",
+      "git_blob": "6e0a36813ccb4bb19a6b1fc7bf0eaf1e84865511",
+      "size": 30072,
+      "mode": "100644"
+    },
+    {
+      "path": "tools/ai/farmesh_objects_capture/run_capture_checks.py",
+      "git_blob": "10c8674a4d8fee0603f2aeba01d0e3a62b7e7ec6",
+      "size": 4070,
+      "mode": "100644"
+    },
+    {
+      "path": "tools/ai/farmesh_objects_review/ObservedMaterialReview.java",
+      "git_blob": "f7a768c31bcf985e3fcb22bd004a892dc5752d15",
+      "size": 10873,
+      "mode": "100644"
+    },
+    {
+      "path": "tools/ai/farmesh_objects_server/ObjectServerChecks.java",
+      "git_blob": "9b7f9ea02607e46d80f6664db4838ae68457dc4b",
+      "size": 6970,
+      "mode": "100644"
+    },
+    {
+      "path": "tools/ai/farmesh_objects_server/run_server_checks.py",
+      "git_blob": "e1e5369b8b1057b396075837a50148c191667a0e",
+      "size": 9556,
+      "mode": "100644"
+    },
+    {
+      "path": "tools/ai/farmesh_v2_capture/LightingCounterexample.java",
+      "git_blob": "a7e12b7207fab8f9f940abf761a3214d2b657e31",
+      "size": 2966,
+      "mode": "100644"
+    },
+    {
+      "path": "tools/ai/farmesh_v2_capture/LitTerrainChecks.java",
+      "git_blob": "abeb0b222495365cb89a7e7262806a4122a37724",
+      "size": 9634,
+      "mode": "100644"
+    },
+    {
+      "path": "tools/ai/farmesh_v2_capture/ObjectSnapshotReplay.java",
+      "git_blob": "c457bd784e37c194134e774a9d3390ffb710a789",
+      "size": 6966,
+      "mode": "100644"
+    },
+    {
+      "path": "tools/ai/farmesh_v2_capture/ObjectV2Checks.java",
+      "git_blob": "f68f2c7d8ae1105b6ddaf61e9138cb6387c15c1c",
+      "size": 20446,
+      "mode": "100644"
+    },
+    {
+      "path": "tools/ai/farmesh_v2_capture/fixtures/vanilla-seed848291-c128-z-128.fsn.gz.b64",
+      "git_blob": "e09edab1d6f2ffdb0d3a060547c2258650fe1738",
+      "size": 17022,
+      "mode": "100644"
+    },
+    {
+      "path": "tools/ai/farmesh_v2_capture/run_baseline_counterexample.py",
+      "git_blob": "de75687068fce369de6d44721dee4909aeaafbe9",
+      "size": 2946,
+      "mode": "100644"
+    },
+    {
+      "path": "tools/ai/farmesh_v2_capture/run_checks.py",
+      "git_blob": "57e180451562e937248692e39b2bf61d1860690b",
+      "size": 3243,
+      "mode": "100644"
+    },
+    {
+      "path": "tools/ai/farmesh_v2_capture/run_snapshot_replay.py",
+      "git_blob": "380e5203ff2d438e86a2d0cf41f48eacc7579ff4",
+      "size": 3968,
+      "mode": "100644"
+    },
+    {
+      "path": "tools/ai/farmesh_v2_city/CityFarChecks.java",
+      "git_blob": "1177a497bbf79158c166424daa3f3b329156ff94",
+      "size": 15938,
+      "mode": "100644"
+    },
+    {
+      "path": "tools/ai/farmesh_v2_city/entry_fixtures.py",
+      "git_blob": "bb0a489ef53dfc0dd49b35c8c87338f16e6596fc",
+      "size": 7967,
+      "mode": "100644"
+    },
+    {
+      "path": "tools/ai/farmesh_v2_city/run_city_checks.py",
+      "git_blob": "5cd6571e56c7e86c3b5fbe1dee8447ae8522289e",
+      "size": 5880,
+      "mode": "100644"
+    },
+    {
+      "path": "tools/ai/farmesh_v2_pond/CityPondRemoteChecks.java",
+      "git_blob": "ccf8c87603f809ab057efe62331e93a39481fba8",
+      "size": 16720,
+      "mode": "100644"
+    },
+    {
+      "path": "tools/ai/farmesh_v2_pond/run_remote.py",
+      "git_blob": "b0f7e71b87e1ad186cfb084762ee48fdb6b35483",
+      "size": 2404,
+      "mode": "100644"
+    },
+    {
+      "path": "tools/ai/farmesh_v2_render/ExportRenderScene.java",
+      "git_blob": "211d946dd2d4fece752c8796a9c69823afbb163e",
+      "size": 7747,
+      "mode": "100644"
+    },
+    {
+      "path": "tools/ai/farmesh_v2_render/LifecycleV2Checks.java",
+      "git_blob": "c7c2c14992494d0c8040b73984ccfdcf2b43939f",
+      "size": 8697,
+      "mode": "100644"
+    },
+    {
+      "path": "tools/ai/farmesh_v2_render/RenderV2Checks.java",
+      "git_blob": "d747bea1beaeb989b422be3471d22a8ff2a78251",
+      "size": 14213,
+      "mode": "100644"
+    },
+    {
+      "path": "tools/ai/farmesh_v2_render/RenderV2Stress.java",
+      "git_blob": "a677c5a68fbe2db359552926ad0ad9355d2985af",
+      "size": 6428,
+      "mode": "100644"
+    },
+    {
+      "path": "tools/ai/farmesh_v2_render/gl_fixture.py",
+      "git_blob": "fd613580d0b6f6b9176f64e903992acbc53137ff",
+      "size": 9533,
+      "mode": "100644"
+    },
+    {
+      "path": "tools/ai/farmesh_v2_render/run_gl_checks.py",
+      "git_blob": "380e862d2724e57e9d50a7fd4942f656393cd35e",
+      "size": 4860,
+      "mode": "100644"
+    },
+    {
+      "path": "tools/ai/farmesh_v2_render/run_gl_scene.py",
+      "git_blob": "54b9730595d2cfd06e4dbeb842a626ac6151e70f",
+      "size": 5231,
+      "mode": "100644"
+    },
+    {
+      "path": "tools/ai/farmesh_v2_render/run_lifecycle_checks.py",
+      "git_blob": "577bea28124fd95cfee2eaf147449882f74248d7",
+      "size": 4089,
+      "mode": "100644"
+    },
+    {
+      "path": "tools/ai/farmesh_v2_render/run_render_checks.py",
+      "git_blob": "49ef72042b35d9ea989b15be964ba00c328a93b2",
+      "size": 5551,
+      "mode": "100644"
+    },
+    {
+      "path": "tools/ai/farmesh_v2_sources/ObjectEditChecks.java",
+      "git_blob": "280951053534250792035c4f3219a890c8ec7e13",
+      "size": 12766,
+      "mode": "100644"
+    },
+    {
+      "path": "tools/ai/farmesh_v2_sources/ObjectSourcesChecks.java",
+      "git_blob": "9709962371b3fb99863defd5ea3b46f3aaad358f",
+      "size": 19843,
+      "mode": "100644"
+    },
+    {
+      "path": "tools/ai/farmesh_v2_sources/ReadyLeaseCounterexample.java",
+      "git_blob": "36f4f02b451d9fac0000cefb1197989327d3b1dc",
+      "size": 2591,
+      "mode": "100644"
+    },
+    {
+      "path": "tools/ai/farmesh_v2_sources/check_official_bytecode.py",
+      "git_blob": "2d78e321c3f4cc2bf27a857310749ef3e728ffc4",
+      "size": 2704,
+      "mode": "100644"
+    },
+    {
+      "path": "tools/ai/farmesh_v2_sources/live/ObjectLiveWorldgenProbe.java",
+      "git_blob": "479aeba833be42852ab01d3fc1cd7a45a9745fa6",
+      "size": 14524,
+      "mode": "100644"
+    },
+    {
+      "path": "tools/ai/farmesh_v2_sources/live/ObjectSnapshotDump.java",
+      "git_blob": "b6f19548a33910afdd6018929662ea5f31e46879",
+      "size": 2334,
+      "mode": "100644"
+    },
+    {
+      "path": "tools/ai/farmesh_v2_sources/live/ObjectWorldgenAgent.java",
+      "git_blob": "359fa59fa4a8cbf01e335ca06a932c3e013c186d",
+      "size": 2650,
+      "mode": "100644"
+    },
+    {
+      "path": "tools/ai/farmesh_v2_sources/run_live_worldgen.py",
+      "git_blob": "a1e0af8e1c4d99e9820b11603c33dac740808e12",
+      "size": 5861,
+      "mode": "100644"
+    },
+    {
+      "path": "tools/ai/farmesh_v2_sources/run_sources_checks.py",
+      "git_blob": "a205f670d8dbbcc9691f22850bca10be237ef3f3",
+      "size": 3136,
+      "mode": "100644"
+    },
+    {
+      "path": "工作经验/INDEX.md",
+      "git_blob": "4ec658e995a3ac5a0dcebb48b54e840d44feb567",
+      "size": 9126,
+      "mode": "100644"
+    },
+    {
+      "path": "工作经验/lessons/farmesh-observed-objects.md",
+      "git_blob": "9bdf0a28f7128b2b0b32c845e934101b80e77c13",
+      "size": 3223,
+      "mode": "100644"
+    },
+    {
+      "path": "工作经验/lessons/farmesh-world-data-lighting.md",
+      "git_blob": "e1a127cc3e6a3bc94ee21265657017228e735b47",
+      "size": 3073,
+      "mode": "100644"
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/render-baseline-counterexample.log",
+      "git_blob": "a60901024f7b33c66a9344a743874199cd4dbd5a",
+      "size": 1398,
+      "mode": "100644"
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/render-client-api.log",
+      "git_blob": "bd6210c42878d87c4f0c227ae1adfc752300f17f",
+      "size": 21,
+      "mode": "100644"
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/render-geometry.log",
+      "git_blob": "4b8ca6651deefdd14f475016b6503a7e5c2e8ca2",
+      "size": 211,
+      "mode": "100644"
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/render-gl.log",
+      "git_blob": "69d6c3f0ed4143e7ce4e0389f94561099b9b4de9",
+      "size": 2377,
+      "mode": "100644"
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/render-lifecycle.log",
+      "git_blob": "88edc4277f8259c9e4f75d16bdd408d966e4c9d9",
+      "size": 138,
+      "mode": "100644"
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/render-production-files.json",
+      "git_blob": "68c93e6fc6a3e4dc8fccd3682c47743fcaa10b83",
+      "size": 5853,
+      "mode": "100644"
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/render-scene-baseline.json",
+      "git_blob": "3ea72767b96a9172b1189d19b59a2dc148bb9d7c",
+      "size": 290,
+      "mode": "100644"
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/render-scene-baseline.log",
+      "git_blob": "f337620f6724c9440f7ae0c422e7189693b35ffe",
+      "size": 815,
+      "mode": "100644"
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/render-scene-current.json",
+      "git_blob": "6dc436e514fcb187b2ec58afeecd133e8a949d90",
+      "size": 299,
+      "mode": "100644"
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/render-scene-current.log",
+      "git_blob": "ed92e97ee9025192d3d045d73d7e6f654f59dcce",
+      "size": 807,
+      "mode": "100644"
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/render-stress.log",
+      "git_blob": "46ed303f51fd1084e858150ea693fdf122fcfdf3",
+      "size": 660,
+      "mode": "100644"
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/render.md",
+      "git_blob": "a951ac67bea8080057d0a035933806c5be1b0566",
+      "size": 13118,
+      "mode": "100644"
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/town-lighting-matrix.png",
+      "git_blob": "4d00f7412a8c484cd130ca93879cd1c67ff565fe",
+      "size": 193926,
+      "mode": "100644"
+    }
+  ],
+  "trees": {
+    "": {
+      "sha": "d2b44dc3d12a53d4909989bd975e66ced47f504a",
+      "truncated": false,
+      "entries": 21
+    },
+    "src": {
+      "sha": "bfffb4eb62a9903f49de3295403b93179b2c3e3e",
+      "truncated": false,
+      "entries": 1
+    },
+    "工作经验": {
+      "sha": "5bf7bb63cdf4c4d24eeef061175bc51b5abeea2e",
+      "truncated": false,
+      "entries": 9
+    },
+    "tools": {
+      "sha": "71786bc35b7606db79ff6f76b2b711a157388278",
+      "truncated": false,
+      "entries": 4
+    },
+    "docs": {
+      "sha": "00449bc52d5910d253a65a09cc5bb28ec1ac3131",
+      "truncated": false,
+      "entries": 9
+    },
+    "docs/ai": {
+      "sha": "1101ec8e958334a31a1dc4917bdf6943f1f67cc0",
+      "truncated": false,
+      "entries": 27
+    },
+    "src/main": {
+      "sha": "5b06f8f5afb21b285422c6e142ec2fba6152639c",
+      "truncated": false,
+      "entries": 2
+    },
+    "tools/ai": {
+      "sha": "339f86888c812e3b4f2c948ec778383c2c84761f",
+      "truncated": false,
+      "entries": 926
+    },
+    "工作经验/lessons": {
+      "sha": "e461782c66eb372f87052523e2bb1a666589b530",
+      "truncated": false,
+      "entries": 293
+    },
+    "tools/ai/farmesh_objects_server": {
+      "sha": "943bb34965a95b7d9c77343ff6cebd2210f2ba50",
+      "truncated": false,
+      "entries": 2
+    },
+    "tools/ai/farmesh_v2_render": {
+      "sha": "c3341ee05a2c8ed7d174153aadf950da62e46456",
+      "truncated": false,
+      "entries": 9
+    },
+    "tools/ai/farmesh_objects_review": {
+      "sha": "2b0eb9b1aee4088638d46ab174a466681da70485",
+      "truncated": false,
+      "entries": 12
+    },
+    "docs/ai/evidence": {
+      "sha": "1a5f6785c1dd48ceb997f802ae4eb8d73ad970a0",
+      "truncated": false,
+      "entries": 66
+    },
+    "tools/ai/farmesh_v2_sources": {
+      "sha": "48f94252042644e550ee2a76ca3eca957cb8f315",
+      "truncated": false,
+      "entries": 7
+    },
+    "tools/ai/city_pond_review": {
+      "sha": "fc1cafad402a57e5b7d0ffca483ee324353987d2",
+      "truncated": false,
+      "entries": 4
+    },
+    "tools/ai/farmesh_v2_capture": {
+      "sha": "735a192fb8b62d939587bc62249755f6ede6c2b3",
+      "truncated": false,
+      "entries": 8
+    },
+    "src/main/java": {
+      "sha": "bb1dce325e1717b50669f4981eedc99ec28769cc",
+      "truncated": false,
+      "entries": 1
+    },
+    "tools/ai/farmesh_v2_city": {
+      "sha": "dfce08e05f3ee156f81f232a99c5ed29903cdf2d",
+      "truncated": false,
+      "entries": 3
+    },
+    "tools/ai/farmesh_v2_pond": {
+      "sha": "38be0555a7004f77d9748c23e34a5abde04a696f",
+      "truncated": false,
+      "entries": 2
+    },
+    "docs/ai/tasks": {
+      "sha": "3f90000c3aa8d8c73a56225cbeaa0485e220fd3e",
+      "truncated": false,
+      "entries": 650
+    },
+    "src/main/resources": {
+      "sha": "e813738a842ce9a870d390095d0ed8d209a4137f",
+      "truncated": false,
+      "entries": 8
+    },
+    "tools/ai/farmesh_objects_capture": {
+      "sha": "dd5011b51c6002030d04a741e4bedf78a98979a1",
+      "truncated": false,
+      "entries": 2
+    },
+    "tools/ai/farmesh_v2_capture/fixtures": {
+      "sha": "0a5c92e08391492e9482dbd63ba18b36e6face49",
+      "truncated": false,
+      "entries": 1
+    },
+    "src/main/resources/assets": {
+      "sha": "f15077c2dcd21de554d993849599aec5984d8336",
+      "truncated": false,
+      "entries": 5
+    },
+    "docs/ai/evidence/farmesh-v2-20261210": {
+      "sha": "85caf63186994e007b0c08d42ab3887d20796d14",
+      "truncated": false,
+      "entries": 70
+    },
+    "src/main/java/com": {
+      "sha": "f921c9f995e38627bdf3cec68266c3816d565875",
+      "truncated": false,
+      "entries": 1
+    },
+    "tools/ai/farmesh_v2_sources/live": {
+      "sha": "526daf8929f32f59073259a37537c268a17a156e",
+      "truncated": false,
+      "entries": 3
+    },
+    "src/main/resources/assets/radaraddon": {
+      "sha": "e9b14aeb9141596642a25513f4d60cd6773f9b3a",
+      "truncated": false,
+      "entries": 25
+    },
+    "src/main/java/com/yourname": {
+      "sha": "e98db1c5b7fa7c480f5b61f9744cb26c8cdf2995",
+      "truncated": false,
+      "entries": 1
+    },
+    "src/main/resources/assets/radaraddon/shaders": {
+      "sha": "4690136478dd745fadacf031314e592de044a8c8",
+      "truncated": false,
+      "entries": 5
+    },
+    "src/main/java/com/yourname/radaraddon": {
+      "sha": "787c014a7e92d8d8247d0f2f504f7f997e40678a",
+      "truncated": false,
+      "entries": 169
+    },
+    "src/main/java/com/yourname/radaraddon/dhground": {
+      "sha": "e3b943833f8769d7959bb7c6bc52cc16c5cee6cf",
+      "truncated": false,
+      "entries": 78
+    },
+    "src/main/java/com/yourname/radaraddon/campaign": {
+      "sha": "6266a166a8247386276a1bf30d4d307b6e434b70",
+      "truncated": false,
+      "entries": 172
+    },
+    "src/main/resources/assets/radaraddon/shaders/core": {
+      "sha": "1131e4d93a7b69efcd7303f1d5282953d4f27a3f",
+      "truncated": false,
+      "entries": 36
+    },
+    "src/main/java/com/yourname/radaraddon/dhground/client": {
+      "sha": "bdc73cc8c0796cdd7418594ae14dd721d6aa9f76",
+      "truncated": false,
+      "entries": 99
+    },
+    "src/main/java/com/yourname/radaraddon/campaign/city": {
+      "sha": "8ba36866ad1d0ad7366bc1b7a06186c4b8ffe356",
+      "truncated": false,
+      "entries": 56
+    }
+  }
+}

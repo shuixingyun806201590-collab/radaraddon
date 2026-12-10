@@ -10,7 +10,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
 public final class DhGroundNetwork {
 	/** 1: a client asks for tiles by their place; the server answers with heights and biomes. 2 (DH-B2-P2): tiles of several tiers, a tier byte before each tile in both packets. 3 (FAR-MESH): each tile also carries its colour codes (DhGroundColours: a byte, 0 none or 1 + palette size; the palette's biome numbers; SIDE x SIDE codes); the ask's count byte has a "colours wanted" top bit. 4: an ask with colours carries the camera (x double, y float, z double) and its way (x, z floats, blocks a second) after the count byte (DhGroundAhead; untrusted: not a number is none told, more than the answering range from the player is ignored, the way is cut to 2000 blocks a second). 7 (corner sampling, 11-25; message 2, FM2-1b: true columns, DhGroundTruthPacket): each tile ends with its corners' heights (DhGroundTile.corners: a byte 0 none, or 1 and a byte each, the difference from the four cells' rounded mean, -128 and a short where it does not fit). Another version on the other side: Forge's handshake turns the connection away naming this channel (never read as the wrong layout). */
 	/** v13: material identities and directional sky/block light in complete object columns; message IDs unchanged. */
-	public static final String VERSION = "13";
+	public static final String VERSION = "14";
 	public static final String CLIENT_HOOKS = "com.yourname.radaraddon.dhground.client.DhGroundClientHooks";
 	public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(new ResourceLocation("radaraddon", "dh_ground"), () -> VERSION, DhGroundChannelVersion::accepts, DhGroundChannelVersion::accepts);
 
@@ -21,7 +21,7 @@ public final class DhGroundNetwork {
 	 * v7 on: each packet starts with its layout's number (AIRC 11-25: room for a later version to connect, skip what it cannot
 	 * read and say so, instead of Forge turning the connection away). Today another channel version is still turned away.
 	 */
-	public static final int FORMAT = 13;
+	public static final int FORMAT = 14;
 	private static volatile boolean saidFormat;
 
 	/** Is `format` this layout? Else said once in the log, and the packet is skipped. */

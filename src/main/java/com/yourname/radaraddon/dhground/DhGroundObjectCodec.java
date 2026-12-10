@@ -12,7 +12,7 @@ import java.nio.charset.StandardCharsets;
 
 /** Bounded binary body shared by network and the observed cache. No Minecraft or compression dependency. */
 public final class DhGroundObjectCodec {
-    public static final int MAGIC = 0x4f424a32, VERSION = 2, SPAN_BYTES = 16;
+    public static final int MAGIC = 0x4f424a32, VERSION = 3, SPAN_BYTES = 16;
     public static final int HEADER_BYTES = 29 + DhGroundObjectChunk.COLUMNS;
     public static final int MAX_BYTES = HEADER_BYTES + DhGroundObjectChunk.MAX_SPANS * SPAN_BYTES
             + DhGroundObjectChunk.MAX_MATERIALS * (3 + DhGroundObjectChunk.MAX_MATERIAL_BYTES);

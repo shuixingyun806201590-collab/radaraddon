@@ -149,6 +149,7 @@ public final class ObjectV2Checks {
         check(decoded.material(0).equals("minecraft:oak_log[axis=x]"), "serialized log axis survives network/disk codec");
         check(!one(0x20).sameContent(original), "new six-face light fields participate in equality");
         byte[] bad = encoded.clone(); bad[4] = 1; reject(() -> DhGroundObjectCodec.decode(bad), "old body format is rejected explicitly");
+        byte[] previous = encoded.clone(); previous[4] = 2; reject(() -> DhGroundObjectCodec.decode(previous), "pre-climate body format is rejected explicitly");
         byte[] magic = encoded.clone(); magic[0] = 0; reject(() -> DhGroundObjectCodec.decode(magic), "unknown body magic rejected");
         byte[] trailing = Arrays.copyOf(encoded, encoded.length + 1); reject(() -> DhGroundObjectCodec.decode(trailing), "trailing body bytes rejected");
         byte[] shortBody = Arrays.copyOf(encoded, encoded.length - 1); reject(() -> DhGroundObjectCodec.decode(shortBody), "truncated body rejected");
@@ -235,9 +236,13 @@ public final class ObjectV2Checks {
         DhGroundObjectDisk old = new DhGroundObjectDisk(path, 123456, s -> System.out.println("DISK " + s));
         old.request(2, -6, 100);
         check(await(old).chunk() == null, "V1 cache format is a miss, never misread as new lit geometry"); old.close();
-        bytes[7] = 2; bytes[bytes.length - 1] ^= 1; Files.write(file, bytes);
+        bytes[7] = 2; Files.write(file, bytes);
+        DhGroundObjectDisk previous = new DhGroundObjectDisk(path, 123456, s -> System.out.println("DISK " + s));
+        previous.request(2, -6, 101);
+        check(await(previous).chunk() == null, "pre-climate V2 cache is a miss, never reused as climate data"); previous.close();
+        bytes[7] = (byte) DhGroundObjectDisk.VERSION; bytes[bytes.length - 1] ^= 1; Files.write(file, bytes);
         DhGroundObjectDisk corrupt = new DhGroundObjectDisk(path, 123456, s -> System.out.println("DISK " + s));
-        corrupt.request(2, -6, 101);
+        corrupt.request(2, -6, 102);
         check(await(corrupt).chunk() == null, "light byte corruption is caught by CRC"); corrupt.close();
     }
     private static DhGroundObjectDiskLoad await(DhGroundObjectDisk disk) throws Exception {

@@ -30,7 +30,7 @@ public final class DhGroundNearCoverage {static boolean sample(net.minecraft.wor
     stubs[C+'DhGroundMeshDh.java']='''package com.yourname.radaraddon.dhground.client;public final class DhGroundMeshDh {static boolean ownershipRequired(){return false;}}'''
     stubs[C+'DhGroundDhRange.java']='''package com.yourname.radaraddon.dhground.client;public final class DhGroundDhRange {static float blocks(){return 0;}}'''
     stubs[C+'DhGroundDhCoverage.java']='''package com.yourname.radaraddon.dhground.client;public final class DhGroundDhCoverage {static boolean ready(){return false;}static int count(){return 0;}static int minX(int n){return 0;}static int minZ(int n){return 0;}static int width(int n){return 16;}}'''
-    files=[ROOT/'src/main/java'/D/'DhGroundObjectChunk.java',ROOT/'src/main/java'/D/'DhGroundObjectScan.java']
+    files=[ROOT/'src/main/java'/D/('DhGroundObject'+name+'.java') for name in ('Chunk','Scan','Material','BiomeTint')]
     files+=sorted(p for p in (ROOT/'src/main/java'/C).glob('DhGroundObject*.java') if p.name not in ('DhGroundObjectDhSource.java','DhGroundObjectDhWork.java'))
     files += [ROOT/'src/main/java'/C/(n+'.java') for n in ['DhGroundPartBounds','DhGroundDhCoverageAtlas','DhGroundDhCoverageTexture','DhGroundGlState','DhGroundUploadPacer']]
     for n,s in stubs.items():

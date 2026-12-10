@@ -41,7 +41,8 @@ public final class LifecycleV2Checks {
         Map<Long,Integer> steps=get(DhGroundObjectCoarse.class,"STEPS");steps.put(0L,32);
         Map<Long,Long> version=get(DhGroundObjectClient.class,"VERSIONS");long generation=get(DhGroundObjectClient.class,"generation");
         DhGroundObjectChunk[] source=new DhGroundObjectChunk[16];source[0]=flat(0,0,2);
-        DhGroundObjectBuilt candidate=DhGroundObjectMeshBuild.build(generation,0,version.get(0L),source,()->false);
+        byte[] sourceAuthority=new byte[source.length];sourceAuthority[0]=DhGroundObjectProof.SERVER;
+        DhGroundObjectBuilt candidate=DhGroundObjectMeshBuild.build(generation,0,version.get(0L),source,()->false,Map.of(),sourceAuthority);
         set(DhGroundObjectClient.class,"ready",candidate);
         boolean uploaded=(Boolean)invoke(DhGroundObjectClient.class,"uploadFineStep",new Class[]{});
         check(!uploaded&&ownership(0,0)==8,"wide parent stays complete while fine waits for per-chunk seam geometry");

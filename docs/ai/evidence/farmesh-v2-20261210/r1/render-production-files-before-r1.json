@@ -1,0 +1,140 @@
+{
+  "baseline": "46068567dff2feaa89b531ae1cfbf71cabaa4a99",
+  "files": [
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundDhCoverageAtlas.java",
+      "bytes": 8722,
+      "sha256": "2e4bb8b6fc3c814377fb152e345719badd336612532530fc8289d82b2669b2fa"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundDhCoverageTexture.java",
+      "bytes": 9748,
+      "sha256": "5f967ed793d281546b29715d20018cb654c26ac48490906a4421384be34f9885"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundGlState.java",
+      "bytes": 6082,
+      "sha256": "c864f1800e50fc7b00a4edb9fc9172261a85f012c0d3dedaf1cd6f230870bb3f"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundMesh.java",
+      "bytes": 146355,
+      "sha256": "e45ec2a2e53c51556ec5cd986aad9a2bb9747beba4b0f01b9e3b6bf486550591"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectBuilt.java",
+      "bytes": 1127,
+      "sha256": "c5d0b4eb183fe1db1172131acf884991c0f55c941ba71ee719578cfb51863efd"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectClient.java",
+      "bytes": 35196,
+      "sha256": "ed69a3c270f766a04725971e5d918451717d99de27f28cc08ed247dc13c93890"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectCoarse.java",
+      "bytes": 24810,
+      "sha256": "79968aca8047043782beb7113d3f6f8259a664f5fb7ae0b43d0af21ee651f662"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectCoarseChunk.java",
+      "bytes": 3713,
+      "sha256": "786b1eece6fb70865688d79ceb35e2130527af167276f50c16314abe20f1e3de"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectCoarseColumn.java",
+      "bytes": 1811,
+      "sha256": "52dc3c9ebe06f2a9461b6d61339db55bee997586a131d5b09fc1f51be71012d0"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectCoarseGeometry.java",
+      "bytes": 6528,
+      "sha256": "944c9fc068e801b1af3f5cb5f61daa2120dee5a53a146bb9b2a19fba93f614b9"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectCoarseJob.java",
+      "bytes": 777,
+      "sha256": "62b8e9704835e16768f6e9c8e1da045f68691b078433ba189dd7744566275d39"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectFaceBatch.java",
+      "bytes": 2784,
+      "sha256": "a9620748c9f5f74765d4cfad8fa8b44781abe8ada3dfe7c0593f3bb997534e2b"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectFaceKey.java",
+      "bytes": 240,
+      "sha256": "37df6d2ce981f9ffdf52c20253e76c491f047c16112efb5e58f1d890f8724df0"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectFaceMaterial.java",
+      "bytes": 1018,
+      "sha256": "31f67cc3480520eca356f8b0cd335ca34bb88b13b6dd2f9581875ddffb76d773"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectFaceSink.java",
+      "bytes": 581,
+      "sha256": "b30a21b86a0a86adc0eb338a57920ccd951a9ca8c5a09a0da3783accb5d30c84"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectGeometry.java",
+      "bytes": 6270,
+      "sha256": "ee7875fa4ad2497010d6aea91fb5c6a0961066cd6ac237628791c2a09893154b"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectJob.java",
+      "bytes": 674,
+      "sha256": "6d6e3ca743e148509254e728b86bf0783f62d35fa608245b182c12a5578df562"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectLive.java",
+      "bytes": 792,
+      "sha256": "0ca6c7157c92eed12fc3d64144c4914462d2c510fc70b346682233f1547423de"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectMaterials.java",
+      "bytes": 8231,
+      "sha256": "273c12b2b525e4acd09db1ae3b90039f042173c904fecd12144ef900e27ad8e8"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectMeshBuild.java",
+      "bytes": 7769,
+      "sha256": "b78afc9ef334b8412ecdf5af24367ff16506deba723b3126c41cbbe4ea0d116f"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectShadowReplay.java",
+      "bytes": 622,
+      "sha256": "fc9d71899b921224e7ec4c8433db89029fc0f55a51e9525dc3d97f7a0e21b9d4"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectShadowStamp.java",
+      "bytes": 234,
+      "sha256": "24c1701ce0330d990854030045d6c871cad724eaba4844a13cda2d819181050d"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectShadowUpdate.java",
+      "bytes": 238,
+      "sha256": "f1de71fe65acbc333bc5bb3958f0e4f8cabc150d429d2de7f2b3fd78b28f89a7"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectShadows.java",
+      "bytes": 16673,
+      "sha256": "55bceb521cd56405cef20ba06458fc8f0785c356469071aa7d36b58e2d995117"
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/core/far_mesh.fsh",
+      "bytes": 54031,
+      "sha256": "7ee4f60e3fcd68a1fbfc1e39457a64888fcd7344401497a25ead888aa870b114"
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/core/far_mesh.json",
+      "bytes": 8735,
+      "sha256": "7887ca2939fcf1176dce9e87c0eda77bcdc4676e0f3498d829a934ee2c1beab9"
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/core/far_mesh.vsh",
+      "bytes": 3233,
+      "sha256": "196d8e67dccacfa85e50cfe3fda7d3b449d8d36ca246bf80f1d796c45c9c1fd8"
+    }
+  ]
+}

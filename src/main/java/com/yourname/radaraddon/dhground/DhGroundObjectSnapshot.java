@@ -18,6 +18,7 @@ public final class DhGroundObjectSnapshot implements BlockGetter {
     public final int chunkX, chunkZ, minY, maxY;
     private final PalettedContainer<BlockState>[] sections;
     private final int[] grass, foliage, water;
+    private final byte[] grassKinds, foliageKinds;
     private final DhGroundObjectLightSnapshot lights;
 
     DhGroundObjectSnapshot(int chunkX, int chunkZ, int minY, int maxY, PalettedContainer<BlockState>[] sections,
@@ -27,12 +28,29 @@ public final class DhGroundObjectSnapshot implements BlockGetter {
 
     DhGroundObjectSnapshot(int chunkX, int chunkZ, int minY, int maxY, PalettedContainer<BlockState>[] sections,
             int[] grass, int[] foliage, int[] water, DhGroundObjectLightSnapshot lights) {
+        this(chunkX, chunkZ, minY, maxY, sections, grass, foliage, water, lights, null, null);
+    }
+
+    DhGroundObjectSnapshot(int chunkX, int chunkZ, int minY, int maxY, PalettedContainer<BlockState>[] sections,
+            int[] grass, int[] foliage, int[] water, DhGroundObjectLightSnapshot lights, byte[] grassKinds, byte[] foliageKinds) {
         if (maxY <= minY || maxY - minY > DhGroundObjectChunk.MAX_HEIGHT || grass.length != 16
                 || foliage.length != 16 || water.length != 16
                 || sections.length != Math.floorDiv(maxY - 1, 16) - Math.floorDiv(minY, 16) + 1)
             throw new IllegalArgumentException("Invalid detached object snapshot");
+        if ((grassKinds != null && grassKinds.length != 16) || (foliageKinds != null && foliageKinds.length != 16))
+            throw new IllegalArgumentException("Invalid detached biome tint modes");
+        for (int cell = 0; cell < 16; cell++) {
+            int g = grassKinds == null ? DhGroundObjectMaterial.GRASS : grassKinds[cell];
+            int f = foliageKinds == null ? DhGroundObjectMaterial.FOLIAGE : foliageKinds[cell];
+            if ((g != DhGroundObjectMaterial.GRASS && g != DhGroundObjectMaterial.CLIMATE_GRASS && g != DhGroundObjectMaterial.CLIMATE_DARK_FOREST)
+                    || (f != DhGroundObjectMaterial.FOLIAGE && f != DhGroundObjectMaterial.CLIMATE_FOLIAGE)
+                    || !DhGroundObjectBiomeTint.valid(grass[cell], g) || !DhGroundObjectBiomeTint.valid(foliage[cell], f))
+                throw new IllegalArgumentException("Invalid detached biome tint descriptor");
+        }
         this.chunkX = chunkX; this.chunkZ = chunkZ; this.minY = minY; this.maxY = maxY;
         this.sections = sections.clone(); this.grass = grass.clone(); this.foliage = foliage.clone(); this.water = water.clone();
+        this.grassKinds = grassKinds == null ? null : grassKinds.clone();
+        this.foliageKinds = foliageKinds == null ? null : foliageKinds.clone();
         this.lights = lights;
     }
     @Override public int getMinBuildHeight() { return minY; }
@@ -68,6 +86,13 @@ public final class DhGroundObjectSnapshot implements BlockGetter {
             case DhGroundObjectMaterial.WATER -> water[cell];
             default -> fallback;
         };
+    }
+
+    int tintKind(int materialKind, int x, int z) {
+        int cell = (x >> 2) * 4 + (z >> 2);
+        if (materialKind == DhGroundObjectMaterial.GRASS && grassKinds != null) return grassKinds[cell];
+        if (materialKind == DhGroundObjectMaterial.FOLIAGE && foliageKinds != null) return foliageKinds[cell];
+        return materialKind;
     }
 
     /** Full-bright only exists for explicit legacy test/import snapshots; live capture always supplies measured light. */

@@ -50,6 +50,20 @@ final class DhGroundObjectCoarse {
     private DhGroundObjectCoarse() {}
 
     static DhGroundObjectCoarseChunk cached(int x, int z) { return CACHE.get(DhGroundObjectChunk.key(x, z)); }
+    /** Only an in-range published GPU page is a replacement; CPU/ready/staging records are not proof. */
+    static boolean committedReplacement(long chunk, DhGroundObjectProof previous, Vec3 at) {
+        long key = page(DhGroundObjectChunk.x(chunk), DhGroundObjectChunk.z(chunk));
+        DhGroundObjectLive live = LIVE.get(key);
+        return live != null && near(key, at, DhGroundConfig.meshObjectsRadius()) && live.proof.replaces(previous, chunk);
+    }
+    /** A newly introduced fine member must not hide newer/server GPU truth after CPU eviction and reimport. */
+    static boolean allowsFine(long chunk, DhGroundObjectProof candidate, Vec3 at) {
+        long key = page(DhGroundObjectChunk.x(chunk), DhGroundObjectChunk.z(chunk));
+        DhGroundObjectLive live = LIVE.get(key);
+        if (live != null && near(key, at, DhGroundConfig.meshObjectsRadius()))
+            for (long member : live.chunks) if (member == chunk) return candidate.replaces(live.proof, chunk);
+        return true;
+    }
     static boolean contains(int x, int z) { return CACHE.containsKey(DhGroundObjectChunk.key(x, z)); }
     static boolean hasData() { return !CACHE.isEmpty() || !LIVE.isEmpty() || busy || ready != null || staging != null; }
     static boolean stale(DhGroundObjectChunk chunk, boolean authoritative) {
@@ -281,11 +295,12 @@ final class DhGroundObjectCoarse {
             } finally { VertexBuffer.unbind(); }
         }
         if (upload.next == upload.built.parts.size()) {
-            DhGroundObjectLive replacement = new DhGroundObjectLive(upload.built.group, upload.built.chunks, upload.parts, upload.uploadedBytes, upload.built.surfaceChunks);
+            DhGroundObjectLive replacement = new DhGroundObjectLive(upload.built.group, upload.built.chunks, upload.parts, upload.uploadedBytes, upload.built.surfaceChunks, upload.built.proof);
             DhGroundObjectLive old = LIVE.put(replacement.group, replacement); gpuBytes += replacement.bytes;
             if (old != null) retire(old);
             if (old != null && replacement.bytes < old.bytes) { DIRTY.addAll(WAITING); WAITING.clear(); }
             STEPS.put(replacement.group, stagingStep); DIRTY.remove(replacement.group); staging = null; committed++;
+            DhGroundObjectClient.parentCommitted();
             if (replacement.chunks.length == 0) {
                 LIVE.remove(replacement.group); VERSIONS.remove(replacement.group); STEPS.remove(replacement.group);
                 MINIMUM_STEP.remove(replacement.group); FINE_PARENTS.remove(replacement.group);
@@ -298,7 +313,8 @@ final class DhGroundObjectCoarse {
         if (previous != null) {
             java.util.BitSet included = new java.util.BitSet(256);
             for (long key : candidate.chunks) included.set(Math.floorMod(DhGroundObjectChunk.x(key), 16) * 16 + Math.floorMod(DhGroundObjectChunk.z(key), 16));
-            for (long key : previous.chunks) if (!included.get(Math.floorMod(DhGroundObjectChunk.x(key), 16) * 16 + Math.floorMod(DhGroundObjectChunk.z(key), 16))) {
+            for (long key : previous.chunks) if (!included.get(Math.floorMod(DhGroundObjectChunk.x(key), 16) * 16 + Math.floorMod(DhGroundObjectChunk.z(key), 16))
+                    || !candidate.proof.replaces(previous.proof, key)) {
                 // CPU pressure can retire samples without retiring their already published truth. Wait for complete
                 // source replay instead of replacing the page with holes that would expose the old predicted hills.
                 return false;

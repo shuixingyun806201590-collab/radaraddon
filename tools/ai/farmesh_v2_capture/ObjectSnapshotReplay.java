@@ -54,7 +54,8 @@ public final class ObjectSnapshotReplay {
     @SuppressWarnings("unchecked")
     static DhGroundObjectSnapshot read(Path path) throws Exception {
         try (DataInputStream in = new DataInputStream(new GZIPInputStream(Files.newInputStream(path)))) {
-            if (in.readInt() != 0x46534e32) throw new IllegalArgumentException("Not a detached snapshot dump");
+            int format = in.readInt();
+            if (format != 0x46534e32 && format != 0x46534e33) throw new IllegalArgumentException("Not a detached snapshot dump");
             int cx = in.readInt(), cz = in.readInt(), min = in.readInt(), max = in.readInt();
             int count = in.readInt();
             BlockState[] palette = new BlockState[count];
@@ -74,6 +75,8 @@ public final class ObjectSnapshotReplay {
             for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) for (int y = min; y < max; y++)
                 sections[Math.floorDiv(y, 16) - lowSection].set(x, y & 15, z, palette[in.readUnsignedShort()]);
             int[] grass = ints(in, 16), foliage = ints(in, 16), water = ints(in, 16);
+            byte[] grassKinds = format == 0x46534e33 ? in.readNBytes(16) : null;
+            byte[] foliageKinds = format == 0x46534e33 ? in.readNBytes(16) : null;
             boolean hasSky = in.readBoolean();
             DataLayer[][] sky = layers(in), block = layers(in);
             int[] surface = ints(in, in.readInt());
@@ -82,7 +85,7 @@ public final class ObjectSnapshotReplay {
                     DataLayer[][].class, DataLayer[][].class, int[].class, byte[].class);
             ctor.setAccessible(true);
             DhGroundObjectLightSnapshot light = ctor.newInstance(min, max, hasSky, sky, block, surface, null);
-            return new DhGroundObjectSnapshot(cx, cz, min, max, sections, grass, foliage, water, light);
+            return new DhGroundObjectSnapshot(cx, cz, min, max, sections, grass, foliage, water, light, grassKinds, foliageKinds);
         }
     }
     private static int[] ints(DataInputStream in, int count) throws Exception {

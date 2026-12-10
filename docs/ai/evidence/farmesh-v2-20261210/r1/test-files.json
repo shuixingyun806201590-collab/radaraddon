@@ -1,0 +1,19 @@
+{
+  "files": [
+    {
+      "path": "tools/ai/farmesh_v2_render/LifecycleV2Checks.java",
+      "bytes": 8824,
+      "sha256": "b45527a476fb1327a473357609c3a0156f7d6a5e57739e8e5258dbef0d4ac0d0"
+    },
+    {
+      "path": "tools/ai/farmesh_v2_render/RetirementV2Checks.java",
+      "bytes": 19996,
+      "sha256": "7d63f34f07a49e812f8e4a527b336dd81a526d87f5bd0101ce41593af4b0f6a4"
+    },
+    {
+      "path": "tools/ai/farmesh_v2_render/run_lifecycle_checks.py",
+      "bytes": 4251,
+      "sha256": "5b8adca7ddf0cfe821dd5245b66ac9946b2e4a1a34b15ea42afa0415f133975d"
+    }
+  ]
+}

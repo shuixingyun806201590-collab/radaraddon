@@ -1,0 +1,2 @@
+ff48b0f5e15ae3d47d76eeab90811a54a761f49d84b25d78a09c9608e9a914fd  tools/ai/farmesh_v2_tint/TintPaletteChecks.java
+13930f66e7040972a2c208c5465384cefe6bf67480bf5d1ac4b523bb583a7350  tools/ai/farmesh_v2_tint/run_palette_checks.py

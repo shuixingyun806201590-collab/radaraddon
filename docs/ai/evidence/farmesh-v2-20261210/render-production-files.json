@@ -23,18 +23,18 @@
     },
     {
       "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectBuilt.java",
-      "bytes": 1127,
-      "sha256": "c5d0b4eb183fe1db1172131acf884991c0f55c941ba71ee719578cfb51863efd"
+      "bytes": 1476,
+      "sha256": "7a1f81285e898c9b64d74d88a21a426c45781d6a705f8e8652e70ec992138def"
     },
     {
       "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectClient.java",
-      "bytes": 35196,
-      "sha256": "ed69a3c270f766a04725971e5d918451717d99de27f28cc08ed247dc13c93890"
+      "bytes": 37204,
+      "sha256": "4352eabb7b3b6547f7cc1891043803ceb6ed43d95abf1d01e3b46bc7e419ca3c"
     },
     {
       "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectCoarse.java",
-      "bytes": 24810,
-      "sha256": "79968aca8047043782beb7113d3f6f8259a664f5fb7ae0b43d0af21ee651f662"
+      "bytes": 25960,
+      "sha256": "2f4ba009efe85c09ebf259354046021ceab9a6fc07f42afd4cce3bc704c0eb23"
     },
     {
       "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectCoarseChunk.java",
@@ -83,23 +83,28 @@
     },
     {
       "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectJob.java",
-      "bytes": 674,
-      "sha256": "6d6e3ca743e148509254e728b86bf0783f62d35fa608245b182c12a5578df562"
+      "bytes": 694,
+      "sha256": "4bfaa89ace274acc19b3d69147071a55a5fa3beeeebc38100ad5fbce8966b6af"
     },
     {
       "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectLive.java",
-      "bytes": 792,
-      "sha256": "0ca6c7157c92eed12fc3d64144c4914462d2c510fc70b346682233f1547423de"
+      "bytes": 1104,
+      "sha256": "ce83ef7bcd7f14ee6fe34742616abab8e276dc99f82666d648738b076c95b842"
     },
     {
       "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectMaterials.java",
-      "bytes": 8231,
-      "sha256": "273c12b2b525e4acd09db1ae3b90039f042173c904fecd12144ef900e27ad8e8"
+      "bytes": 8364,
+      "sha256": "ec9626392b66aa07620a98c2d044ddac69a0b493cb6522480f4da5d0ecf1f685"
     },
     {
       "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectMeshBuild.java",
-      "bytes": 7769,
-      "sha256": "b78afc9ef334b8412ecdf5af24367ff16506deba723b3126c41cbbe4ea0d116f"
+      "bytes": 8217,
+      "sha256": "cf9c6f4dbd54a4c459a9ef58492b793dd7f38e30221798a36a4a259cfeb9e162"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectProof.java",
+      "bytes": 2657,
+      "sha256": "9390d8cdf1bd1d678facde0475cb604f1635eae01b33dde375360e5429f74628"
     },
     {
       "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectShadowReplay.java",
@@ -136,5 +141,7 @@
       "bytes": 3233,
       "sha256": "196d8e67dccacfa85e50cfe3fda7d3b449d8d36ca246bf80f1d796c45c9c1fd8"
     }
-  ]
+  ],
+  "update": "R1 repair: committed source/revision proofs and bounded parent-backed retirement; other renderer entries retain pre-R1 identities (R4 material owner must refresh its final entry).",
+  "previous_manifest": "r1/render-production-files-before-r1.json"
 }

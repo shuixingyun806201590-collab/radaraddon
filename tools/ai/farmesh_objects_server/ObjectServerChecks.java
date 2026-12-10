@@ -61,7 +61,7 @@ public final class ObjectServerChecks {
         check(DhGroundNetwork.CHANNEL.registrations.get(5)==DhGroundObjectPacket.class && DhGroundNetwork.CHANNEL.registrations.get(6)==DhGroundObjectDemandPacket.class
                 && DhGroundNetwork.CHANNEL.directions.get(5)==net.minecraftforge.network.NetworkDirection.PLAY_TO_CLIENT
                 && DhGroundNetwork.CHANNEL.directions.get(6)==net.minecraftforge.network.NetworkDirection.PLAY_TO_SERVER,"new packet directions registered at dedicated ids");
-        check(DhGroundChannelVersion.accepts("13") && !DhGroundChannelVersion.accepts("12"),"layout handshake rejects old peer");
+        check(DhGroundChannelVersion.accepts("14") && !DhGroundChannelVersion.accepts("13"),"layout handshake rejects pre-climate peer");
         FriendlyByteBuf buffer=new FriendlyByteBuf(Unpooled.buffer());
         try {
             DhGroundObjectDemandPacket demand=new DhGroundObjectDemandPacket(true,2048,391);

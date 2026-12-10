@@ -1,0 +1,8 @@
+exit_code=0
+/workspace/scratch/9486b68cb995/farmesh-v2-independent/r2-followup/ShapeEditBetweenSlicesCheck.java:9: warning: Unsafe is internal proprietary API and may be removed in a future release
+import sun.misc.Unsafe;
+               ^
+/workspace/scratch/9486b68cb995/farmesh-v2-independent/r2-followup/ShapeEditBetweenSlicesCheck.java:14: warning: Unsafe is internal proprietary API and may be removed in a future release
+  Field f=Unsafe.class.getDeclaredField("theUnsafe");f.setAccessible(true);
+          ^
+2 warnings

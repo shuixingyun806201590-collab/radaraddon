@@ -63,7 +63,7 @@ public final class DhGroundObjectServer {
             String directory = Base64.getUrlEncoder().withoutPadding().encodeToString(dimension.getBytes(StandardCharsets.UTF_8));
             Path dir = level.getServer().getWorldPath(LevelResource.ROOT).resolve("radaraddon_farmesh").resolve("objects").resolve(directory);
             // Revision of material/occupancy semantics. Bump this constant if those rules change.
-            long stamp = (((level.getSeed() * 31 + dimension.hashCode()) * 31 + level.getMinBuildHeight()) * 31 + level.getHeight()) * 31 + 2;
+            long stamp = (((level.getSeed() * 31 + dimension.hashCode()) * 31 + level.getMinBuildHeight()) * 31 + level.getHeight()) * 31 + 3;
             DhGroundObjectStore store = new DhGroundObjectStore(dir, stamp, epoch, RadarAddonMod.LOGGER::warn);
             world = new DhGroundObjectWorld(level, store, epoch, tick);
             WORLDS.put(level, world);

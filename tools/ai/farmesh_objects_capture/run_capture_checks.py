@@ -51,7 +51,7 @@ public final class NetworkEvent { public static class Context {
         path.write_text(content)
         sources.append(str(path))
     package = ROOT / "src/main/java/com/yourname/radaraddon/dhground"
-    names = ("Chunk", "Snapshot", "LightSnapshot", "ColumnData", "Material", "Capture", "Codec", "Packet", "Delivery", "Disk", "DiskRead", "DiskLoad", "DiskFile", "Entry", "Job", "Store")
+    names = ("Chunk", "Snapshot", "LightSnapshot", "ColumnData", "Material", "BiomeTint", "Capture", "Codec", "Packet", "Delivery", "Disk", "DiskRead", "DiskLoad", "DiskFile", "Entry", "Job", "Edit", "Store")
     sources += [str(package / ("DhGroundObject" + name + ".java")) for name in names]
     sources += [str(HERE / "ObservedCaptureChecks.java")]
     cp = (runtime / "classpath.txt").read_text().strip()

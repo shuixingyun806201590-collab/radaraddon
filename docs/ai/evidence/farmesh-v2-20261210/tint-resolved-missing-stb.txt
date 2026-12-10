@@ -1,0 +1,20 @@
+exit_code=1
+[0.001s][warning][perf,memops] Cannot use file /tmp/hsperfdata_agent/29 because it is locked by another process (errno = 11)
+Exception in thread "main" [14:14:40] [main/INFO]: [STDERR]: java.lang.reflect.InvocationTargetException
+[14:14:40] [main/INFO]: [STDERR]: 	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:118)
+[14:14:40] [main/INFO]: [STDERR]: 	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+[14:14:40] [main/INFO]: [STDERR]: 	at com.yourname.radaraddon.dhground.client.TintClientChecks.reload(TintClientChecks.java:89)
+[14:14:40] [main/INFO]: [STDERR]: 	at com.yourname.radaraddon.dhground.client.TintClientChecks.main(TintClientChecks.java:56)
+[14:14:40] [main/INFO]: [STDERR]: Caused by: java.lang.NoClassDefFoundError: org/lwjgl/stb/STBImage
+[14:14:40] [main/INFO]: [STDERR]: 	at com.mojang.blaze3d.platform.NativeImage.read(SourceFile:136)
+[14:14:40] [main/INFO]: [STDERR]: 	at com.mojang.blaze3d.platform.NativeImage.read(SourceFile:103)
+[14:14:40] [main/INFO]: [STDERR]: 	at com.mojang.blaze3d.platform.NativeImage.read(SourceFile:94)
+[14:14:40] [main/INFO]: [STDERR]: 	at net.minecraft.client.resources.LegacyStuffWrapper.getPixels(SourceFile:15)
+[14:14:40] [main/INFO]: [STDERR]: 	at net.minecraft.client.resources.GrassColorReloadListener.prepare(SourceFile:17)
+[14:14:40] [main/INFO]: [STDERR]: 	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+[14:14:40] [main/INFO]: [STDERR]: 	... 3 more
+[14:14:40] [main/INFO]: [STDERR]: Caused by: java.lang.ClassNotFoundException: org.lwjgl.stb.STBImage
+[14:14:40] [main/INFO]: [STDERR]: 	at java.base/jdk.internal.loader.BuiltinClassLoader.loadClass(BuiltinClassLoader.java:641)
+[14:14:40] [main/INFO]: [STDERR]: 	at java.base/jdk.internal.loader.ClassLoaders$AppClassLoader.loadClass(ClassLoaders.java:188)
+[14:14:40] [main/INFO]: [STDERR]: 	at java.base/java.lang.ClassLoader.loadClass(ClassLoader.java:526)
+[14:14:40] [main/INFO]: [STDERR]: 	... 9 more

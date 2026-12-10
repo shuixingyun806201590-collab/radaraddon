@@ -3,6 +3,7 @@ package com.yourname.radaraddon.dhground.client;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.dhground.DhGroundObjectChunk;
+import com.yourname.radaraddon.dhground.DhGroundObjectBiomeTint;
 import java.lang.reflect.Field;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
@@ -143,6 +144,7 @@ final class DhGroundObjectMaterials {
     }
 
     static int color(Map<String, DhGroundObjectFaceMaterial> materials, String id, int face, int fallback, int tint) {
+        fallback = DhGroundObjectBiomeTint.resolve(fallback, tint);
         DhGroundObjectFaceMaterial material = materials.get(id);
         if (material == null || !material.valid) return fallback;
         return material.color(face, fallback, tint != 0);

@@ -1,0 +1,60 @@
+{
+  "method": "GitHub test merge object; exact target ancestor; not local sparse merge-tree",
+  "merge": {
+    "sha": "9aad0bb487bb365c9af6421c917516e43ffe8181",
+    "node_id": "C_kwDOVGK6OtoAKDlhYWQwYmI0ODdiYjM2NWM5YWY2NDIxYzkxNzUxNmU0M2ZmZTgxODE",
+    "url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/commits/9aad0bb487bb365c9af6421c917516e43ffe8181",
+    "html_url": "https://github.com/shuixingyun806201590-collab/radaraddon/commit/9aad0bb487bb365c9af6421c917516e43ffe8181",
+    "author": {
+      "name": "shuixingyun806201590-collab",
+      "email": "shuixingyun806201590@icloud.com",
+      "date": "2026-12-10T05:45:37Z"
+    },
+    "committer": {
+      "name": "GitHub",
+      "email": "noreply@github.com",
+      "date": "2026-12-10T05:45:37Z"
+    },
+    "tree": {
+      "sha": "d2b44dc3d12a53d4909989bd975e66ced47f504a",
+      "url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/trees/d2b44dc3d12a53d4909989bd975e66ced47f504a"
+    },
+    "message": "Merge f879b986dbb5692579b98d8c7d3ade99c6c452b7 into 46068567dff2feaa89b531ae1cfbf71cabaa4a99",
+    "parents": [
+      {
+        "sha": "46068567dff2feaa89b531ae1cfbf71cabaa4a99",
+        "url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/commits/46068567dff2feaa89b531ae1cfbf71cabaa4a99",
+        "html_url": "https://github.com/shuixingyun806201590-collab/radaraddon/commit/46068567dff2feaa89b531ae1cfbf71cabaa4a99"
+      },
+      {
+        "sha": "f879b986dbb5692579b98d8c7d3ade99c6c452b7",
+        "url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/commits/f879b986dbb5692579b98d8c7d3ade99c6c452b7",
+        "html_url": "https://github.com/shuixingyun806201590-collab/radaraddon/commit/f879b986dbb5692579b98d8c7d3ade99c6c452b7"
+      }
+    ],
+    "verification": {
+      "verified": true,
+      "reason": "valid",
+      "signature": "-----BEGIN PGP SIGNATURE-----\n\nwsFcBAABCAAQBQJrGjyBCRC1aQ7uu5UhlAAAC3YQAJVEJFt0w6nQYSEtmc9Zn78t\nsh3Cskmqj4KpnQ0ollw73Dikf5G0F67sEHAIYwymwy3ymXe4kI/Fu08CAaDRA5q/\nx+9p5MesmCjVaEVi4B/2dOrw6m1MzB0FopzMapcLkoo1ndfQq9NP0w77cMt+lSHO\nKPy6s/XrZNOp6nEa9sUHrsB4TtolLWga49AhTW+xBxVCAwsN0yXlBFcYS8xOi6H2\nIVntGlun5dVUikR+7FQiugadTawUmougmAldOIKPYirwvfh3qP8ITWr6S7Z5XBVe\nVTZkJHnRAGGkpwcjeg/FmJwG6xFt5Gedy0BLTi6Z7DsZXpu5gw2q3KJn2/ksdeh5\n/9t+6jVoi0mtUvjfg9GVrLsHS+XS5W0LBp46aTc3RtTfe8AYwqi7n52clbPdO2Df\n6CkIAO8uzKOcB9EVUG43pEPeZNmzXkY2i3hSy+bfXrjD7jOWXJH69lqhI9G+j2i9\nP4aAUxdw3nk/Zc7VvFAriwlsTynGTrg6N/bjvIGV99LpUlP5h5l0Fv+VNTZBPOhX\ntKTeJE+26+4+nhwjoXPEW8lqOSSNOjFzfgY4L5XoJvJpBaNU/4OqxsXSOLUTe9vt\nmlc91YczyCne5B7pbOrZQeCXLezVCAYgUcdGlJ2WQvjmzf4s4YCz3fu3JUO/cRcr\n4m/aWsHOrN37SfkTMNaP\n=q2Xr\n-----END PGP SIGNATURE-----\n",
+      "payload": "tree d2b44dc3d12a53d4909989bd975e66ced47f504a\nparent 46068567dff2feaa89b531ae1cfbf71cabaa4a99\nparent f879b986dbb5692579b98d8c7d3ade99c6c452b7\nauthor shuixingyun806201590-collab <shuixingyun806201590@icloud.com> 1796881537 +0800\ncommitter GitHub <noreply@github.com> 1796881537 +0800\n\nMerge f879b986dbb5692579b98d8c7d3ade99c6c452b7 into 46068567dff2feaa89b531ae1cfbf71cabaa4a99\n",
+      "verified_at": "2026-12-10T05:45:38Z"
+    }
+  },
+  "a_root": "0196cfe1ba7192b73cc308fcc2c3ed42e1b54091",
+  "b_root": "d2b44dc3d12a53d4909989bd975e66ced47f504a",
+  "src": {
+    "path": "src",
+    "mode": "040000",
+    "type": "tree",
+    "sha": "bfffb4eb62a9903f49de3295403b93179b2c3e3e",
+    "url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/trees/bfffb4eb62a9903f49de3295403b93179b2c3e3e"
+  },
+  "tools": {
+    "path": "tools",
+    "mode": "040000",
+    "type": "tree",
+    "sha": "71786bc35b7606db79ff6f76b2b711a157388278",
+    "url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/trees/71786bc35b7606db79ff6f76b2b711a157388278"
+  },
+  "fixed_acceptance_unchanged": true
+}

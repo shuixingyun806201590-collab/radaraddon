@@ -1,0 +1,10 @@
+warning: [options] system modules path not set in conjunction with -source 17
+/workspace/scratch/9486b68cb995/radaraddon-farmesh-v2/tools/ai/farmesh_v2_city/ShapeEditBetweenSlicesChecks.java:11: warning: Unsafe is internal proprietary API and may be removed in a future release
+import sun.misc.Unsafe;
+               ^
+/workspace/scratch/9486b68cb995/radaraddon-farmesh-v2/tools/ai/farmesh_v2_city/ShapeEditBetweenSlicesChecks.java:65: warning: Unsafe is internal proprietary API and may be removed in a future release
+        Field unsafe = Unsafe.class.getDeclaredField("theUnsafe"); unsafe.setAccessible(true);
+                       ^
+3 warnings
+
+exit=0

@@ -1,0 +1,7 @@
+exit_code=0
+[14:24:32] [main/INFO]: [STDOUT]: TINT_CAPTURE_CLIENT_MATCH profile=vanilla grass=250 climateLeaves=20 fixedLeaves=278
+[14:24:32] [main/INFO]: [STDOUT]: TINT_BIOME_CASES profile=vanilla cases=83 swampBranches=2 blackOverride=true darkForest=true
+[14:24:32] [main/INFO]: [STDOUT]: TINT_INDEX_SPACE_PASS validIndices=32896 maps=grass,foliage source=official-PNG
+[14:24:32] [main/INFO]: [STDOUT]: TINT_CAPTURE_CLIENT_MATCH profile=reloaded grass=250 climateLeaves=20 fixedLeaves=278
+[14:24:32] [main/INFO]: [STDOUT]: TINT_BIOME_CASES profile=reloaded cases=83 swampBranches=2 blackOverride=true darkForest=true
+[14:24:32] [main/INFO]: [STDOUT]: TINT_CLIENT_PASS assertions=67397 baseGrass=91bd59 reloadedGrass=77ab2f source=actual-dedicated-capture colorTables=official-client-PNG reload=actual-Minecraft-listeners scene=not-rendered

@@ -41,7 +41,7 @@ public final class DhGroundObjectChunk {
             throw new IllegalArgumentException("Invalid object material/light arrays");
         int wireBytes = 0;
         for (int i = 0; i < palette.length; i++) {
-            if (palette[i] == null || tintKinds[i] < 0 || tintKinds[i] > 4)
+            if (palette[i] == null || tintKinds[i] < 0 || tintKinds[i] > 7)
                 throw new IllegalArgumentException("Invalid object material descriptor");
             int bytes = palette[i].getBytes(StandardCharsets.UTF_8).length;
             if (bytes > MAX_MATERIAL_BYTES) throw new IllegalArgumentException("Invalid object material descriptor");
@@ -58,6 +58,9 @@ public final class DhGroundObjectChunk {
                         || kinds[i] < SOLID || kinds[i] > LAVA || (colors[i] & 0xff000000) != 0
                         || (materialIds[i] & 0xffff) >= palette.length)
                     throw new IllegalArgumentException("Invalid object span");
+                if (tintKinds[materialIds[i] & 0xffff] >= 5
+                        && ((colors[i] & ~0xffff) != 0 || (colors[i] >>> 8) < (colors[i] & 255)))
+                    throw new IllegalArgumentException("Invalid object climate colormap index");
                 previous = tops[i];
             }
         }

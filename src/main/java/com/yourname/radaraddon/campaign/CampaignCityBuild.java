@@ -371,8 +371,10 @@ final class CampaignCityBuild {
     private static int build(ServerLevel l, CampaignCityData cd, int zone, CampaignCityWork w, int budget) {
         int size = CityHeights.span(cd.radius[zone]);
         boolean remote = CampaignCityFarWork.allowed(l, cd.x[zone], cd.z[zone], size) && CampaignCityFarWork.hasBudget(l);
-        if (remote && w.far == null && !near(l, cd.x[zone], cd.z[zone], cd.radius[zone] + NEAR))
+        if (remote && w.far == null && !near(l, cd.x[zone], cd.z[zone], cd.radius[zone] + NEAR)) {
+            if (w.localShapes != null) { w.localShapes.release(l); w.localShapes = null; }
             w.far = new CampaignCityFarWork(cd.x[zone] - size / 2, cd.z[zone] - size / 2, size, OWNERS[zone]);
+        }
         if (w.far != null && !remote) {
             w.far.pause(l);
             w.releasePondDependencies();
@@ -432,10 +434,20 @@ final class CampaignCityBuild {
         int curvesLeft = w.plan.railCurves.isEmpty() ? 0
                 : w.far != null && remote && cd.doneChunks[zone].size() >= w.byChunk.size()
                     ? w.far.curves(l, w, cd.doneChunks[zone], !farPairBusy(zone)) : w.curves(l, cd.doneChunks[zone]);
-        boolean shaped = cd.doneChunks[zone].size() >= w.byChunk.size()
-                && (w.far == null || curvesLeft == 0 && w.far.shapes(l, w, !remote || !farPairBusy(zone), remote));
+        boolean shaped = false;
+        if (cd.doneChunks[zone].size() >= w.byChunk.size() && curvesLeft == 0) {
+            CampaignCityFarWork finishing = w.far;
+            if (finishing == null) {
+                if (w.localShapes == null) w.localShapes = CampaignCityFarWork.loadedShapes(UUID.nameUUIDFromBytes(
+                        ("radaraddon-city-local-shapes-" + zone).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+                finishing = w.localShapes;
+            }
+            boolean remoteShapes = w.far != null && remote;
+            shaped = finishing.shapes(l, w, !remoteShapes || !farPairBusy(zone), remoteShapes);
+        }
         if (shaped && curvesLeft == 0) {
             if (w.far != null) w.far.release(l);
+            if (w.localShapes != null) { w.localShapes.release(l); w.localShapes = null; }
             w.releasePondDependencies();
             cd.state[zone] = CampaignCityData.BUILT;
             cd.setDirty();
@@ -537,6 +549,7 @@ final class CampaignCityBuild {
             if (w.future != null) w.future.cancel(true);
             if (w.entry != null) { w.entry.cancel(true); w.entry = null; }
         }
+        if (w.localShapes != null) { w.localShapes.release(l); w.localShapes = null; }
         w.clearPondWork(); // explicit undo/drop/forced paths retire the persistent intent before reaching this reset
         w.phase = 0; w.plan = null; w.future = null; w.heights = null; w.requested = false; w.band = 0; w.loaded = false; w.vorder = null; w.vstart = null;
     }
@@ -713,6 +726,7 @@ final class CampaignCityBuild {
     static void clear() {
         for (CampaignCityWork w : WORK) if (w != null) {
             if (w.far != null) w.far.release(null);
+            if (w.localShapes != null) { w.localShapes.release(null); w.localShapes = null; }
             w.releasePondDependencies();
             if (w.future != null) w.future.cancel(true);
             if (w.entry != null) w.entry.cancel(true);

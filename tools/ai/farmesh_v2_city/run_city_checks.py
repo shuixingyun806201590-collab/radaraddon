@@ -61,7 +61,7 @@ public static double meshObjectsGenerationMaxMspt(){return 35.0;}}
     base = ROOT / "src/main/java" / P / "campaign"
     files = [*base.glob("city/CityPond*.java"), *base.glob("CampaignCityPond*.java"),
              *[base / (n + ".java") for n in ("CampaignCityBuild", "CampaignCityWork", "CampaignCityFarWork", "CityFarWindow", "CampaignCityFellLevel")],
-             HERE / "CityFarChecks.java"]
+             HERE / "CityFarChecks.java", HERE / "NearShapeCompletionChecks.java", HERE / "ShapeEditBetweenSlicesChecks.java"]
     for name in ("city/CityHeights.java", "city/CityTerrain.java"):
         file = base / name
         if not file.exists() and args.reference: file = args.reference / "campaign" / name
@@ -76,6 +76,10 @@ public static double meshObjectsGenerationMaxMspt(){return 35.0;}}
                      "-proc:none", "-encoding", "UTF-8", "-cp", cp, "-d", str(classes), *map(str, files)]),
         ("checks", ["java", "-ea", "-Xmx768m", "-XX:ActiveProcessorCount=4", "-cp", str(classes) + ":" + cp,
                     "com.yourname.radaraddon.campaign.CityFarChecks"]),
+        ("near-shapes", ["java", "-ea", "-Xmx768m", "-XX:ActiveProcessorCount=4", "-cp", str(classes) + ":" + cp,
+                    "com.yourname.radaraddon.campaign.NearShapeCompletionChecks"]),
+        ("shape-edits", ["java", "-ea", "-Xmx768m", "-XX:ActiveProcessorCount=4", "-cp", str(classes) + ":" + cp,
+                    "com.yourname.radaraddon.campaign.ShapeEditBetweenSlicesChecks"]),
     ]
     for name, command in jobs:
         result = subprocess.run(command, cwd=out, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)

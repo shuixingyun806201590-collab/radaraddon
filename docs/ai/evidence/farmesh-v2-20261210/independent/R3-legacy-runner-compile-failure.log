@@ -1,0 +1,33 @@
+/workspace/scratch/9486b68cb995/radaraddon-farmesh-v2/src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectStore.java:36: error: cannot find symbol
+    private final LinkedHashMap<Long, DhGroundObjectEdit> edits = new LinkedHashMap<>();
+                                      ^
+  symbol:   class DhGroundObjectEdit
+  location: class DhGroundObjectStore
+/workspace/scratch/9486b68cb995/radaraddon-farmesh-v2/src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectStore.java:88: error: cannot find symbol
+            DhGroundObjectEdit edit = edits.get(e.key);
+            ^
+  symbol:   class DhGroundObjectEdit
+  location: class DhGroundObjectStore
+/workspace/scratch/9486b68cb995/radaraddon-farmesh-v2/src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectStore.java:96: error: cannot find symbol
+        if (e != null) { DhGroundObjectEdit edit = new DhGroundObjectEdit(tick); edits.put(e.key, edit); e.retryAt = edit.readyAt; }
+                         ^
+  symbol:   class DhGroundObjectEdit
+  location: class DhGroundObjectStore
+/workspace/scratch/9486b68cb995/radaraddon-farmesh-v2/src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectStore.java:96: error: cannot find symbol
+        if (e != null) { DhGroundObjectEdit edit = new DhGroundObjectEdit(tick); edits.put(e.key, edit); e.retryAt = edit.readyAt; }
+                                                       ^
+  symbol:   class DhGroundObjectEdit
+  location: class DhGroundObjectStore
+/workspace/scratch/9486b68cb995/radaraddon-farmesh-v2/src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectStore.java:149: error: cannot find symbol
+            DhGroundObjectEdit edit = edits.get(e.key);
+            ^
+  symbol:   class DhGroundObjectEdit
+  location: class DhGroundObjectStore
+/workspace/scratch/9486b68cb995/radaraddon-farmesh-v2/src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectStore.java:194: error: cannot find symbol
+            DhGroundObjectEdit edit = edits.get(active.entry.key);
+            ^
+  symbol:   class DhGroundObjectEdit
+  location: class DhGroundObjectStore
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+6 errors

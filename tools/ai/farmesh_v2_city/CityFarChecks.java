@@ -40,6 +40,7 @@ public final class CityFarChecks {
         long time;
         double extent;
         net.minecraft.server.MinecraftServer server;
+        java.util.List<net.minecraft.server.level.ServerPlayer> nearbyPlayers;
         private ProbeLevel() { super(null, null, null, null, null, null, null, false, 0L, List.of(), false, null); }
         static ProbeLevel create() {
             ProbeLevel level = allocate(ProbeLevel.class);
@@ -48,6 +49,7 @@ public final class CityFarChecks {
             level.chunks = allocate(ProbeChunks.class); level.chunks.level = level; level.chunks.chunk = allocate(LevelChunk.class);
             level.autoReady = level.observing = level.curveSucceeds = true;
             level.server = allocate(net.minecraft.server.dedicated.DedicatedServer.class);
+            level.nearbyPlayers = List.of();
             return level;
         }
         void require(int x, int z) { if (!available.contains(ChunkPos.asLong(x >> 4, z >> 4))) throw new AssertionError("synchronous read of absent chunk " + x + "," + z); }
@@ -62,7 +64,7 @@ public final class CityFarChecks {
         @Override public ServerChunkCache getChunkSource() { return chunks; }
         @Override public int getSeaLevel() { return 63; }
         @Override public net.minecraft.server.MinecraftServer getServer() { return server; }
-        @Override public java.util.List<net.minecraft.server.level.ServerPlayer> players() { return List.of(); }
+        @Override public java.util.List<net.minecraft.server.level.ServerPlayer> players() { return nearbyPlayers; }
     }
     public static final class ProbeChunks extends ServerChunkCache {
         ProbeLevel level; LevelChunk chunk;

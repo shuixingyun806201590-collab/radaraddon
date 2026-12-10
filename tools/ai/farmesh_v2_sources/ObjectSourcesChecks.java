@@ -204,8 +204,9 @@ public final class ObjectSourcesChecks {
                 .specialEffects(new BiomeSpecialEffects.Builder().fogColor(0).waterColor(0x123abc).waterFogColor(0).skyColor(0)
                         .grassColorOverride(0x247a39).foliageColorOverride(0x357b2a).build())
                 .mobSpawnSettings(MobSpawnSettings.EMPTY).generationSettings(BiomeGenerationSettings.EMPTY).build();
+        Biome[] suppliedBiome = {biome};
         IDhApiBiomeWrapper bw=proxy(IDhApiBiomeWrapper.class,(o,m,a)->{
-            if(m.getName().equals("getWrappedMcObject"))return Holder.direct(biome);throw new AssertionError(m);});
+            if(m.getName().equals("getWrappedMcObject"))return Holder.direct(suppliedBiome[0]);throw new AssertionError(m);});
         IDhApiBlockStateWrapper air=block(Blocks.AIR.defaultBlockState()), stone=block(Blocks.STONE.defaultBlockState()),
                 grass=block(Blocks.GRASS_BLOCK.defaultBlockState()), roof=block(Blocks.RED_TERRACOTTA.defaultBlockState());
         DhApiTerrainDataPoint[][][] data=new DhApiTerrainDataPoint[16][16][];
@@ -237,6 +238,17 @@ public final class ObjectSourcesChecks {
         check(result.material(roofSpan).equals("minecraft:red_terracotta"),"actual material identity survives DH API");
         check(result.light(floor,DhGroundObjectChunk.UP)==0x37,"neighbor air sky and block light survives");
         check(result.light(roofSpan,DhGroundObjectChunk.UP)==0xf0,"roof receives real above-air sky light");
+        suppliedBiome[0] = new Biome.BiomeBuilder().hasPrecipitation(true).temperature(.8f).downfall(.4f)
+                .specialEffects(new BiomeSpecialEffects.Builder().fogColor(0).waterColor(0x123abc).waterFogColor(0).skyColor(0).build())
+                .mobSpawnSettings(MobSpawnSettings.EMPTY).generationSettings(BiomeGenerationSettings.EMPTY).build();
+        DhGroundObjectChunk climate = api.read(ctx, -19, 11, 74);
+        int climateFloor = at(climate, 0, 0, -1);
+        check(climate.tintKind(climateFloor) == DhGroundObjectMaterial.CLIMATE_GRASS
+                        && climate.color(climateFloor) == DhGroundObjectBiomeTint.capture(suppliedBiome[0], -302, 178).grass(),
+                "DH ordinary biome retains exact client-colormap descriptor without initialized server color tables");
+        check(DhGroundObjectCodec.decode(DhGroundObjectCodec.encode(climate)).sameContent(climate),
+                "DH climate descriptors survive the shared network and disk body");
+        suppliedBiome[0] = biome;
         DhApiTerrainDataPoint[] saved=data[4][5]; data[4][5]=new DhApiTerrainDataPoint[0];
         check(api.read(ctx,0,0,0)==null,"successful DH empty/missing column cannot erase terrain");
         data[4][5]=null;check(api.read(ctx,0,0,0)==null,"null column rejected");

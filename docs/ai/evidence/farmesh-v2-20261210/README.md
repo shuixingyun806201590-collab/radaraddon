@@ -9,7 +9,13 @@
 - 近处详细几何、远处缩并几何共享同一份真实数据。几何完整上传后才移交覆盖；DH、原版已绘制区域与本层协调，缺失数据与完整空地分开处理。
 - 城市通过原有真实规划、日志和施工路径提前生成；增加逐块准备、跨块池塘依赖、窗墙连接与铁路端点准备。原战区局部大陆和战区外原世界生成规则没有在本轮被替换。
 
-详细来源与边界分别见 [采集](capture.md)、[数据来源与增量照明](source.md)、[渲染](render.md)、[城市](city.md)和[池塘依赖](pond-dependencies.md)。源码候选 [`1789d7a1`](https://github.com/shuixingyun806201590-collab/radaraddon/commit/1789d7a10607c261c877dc45dc1a914077273352) 已推送；正式独立审查及合线状态见任务卡。
+详细来源与边界分别见 [采集](capture.md)、[数据来源与增量照明](source.md)、[渲染](render.md)、[城市](city.md)和[池塘依赖](pond-dependencies.md)。初始源码候选 [`1789d7a1`](https://github.com/shuixingyun806201590-collab/radaraddon/commit/1789d7a10607c261c877dc45dc1a914077273352) 与交付记录 B 已推送；B 首审驳回记录保留。当前返修的准确提交、正式复审及合线状态见[任务卡](../../tasks/2026-12-10-farmesh-v2-world-data-lighting.md)。
+
+## 首审返修
+
+- [R1：已提交几何交接](r1/README.md)：用真实 GPU 提交的逐块来源/revision 证明退场，覆盖容量淘汰、部分成员替换、新细成员入场与最终上传前复查。替代未就绪时保留原细节，父提交后自动恢复；不能以 CPU 中已有数据冒充已绘制覆盖。
+- [R2/R2b 与 R3](revision-r2-r3.md)：补近城缺邻块的连接待办，以及分片期间方块变更后的依赖复查；旧 capture runner 补齐真实生产依赖。
+- [R4：专服群系取色](tint-fix.md)：普通草/叶传精确气候色表索引，客户端按真实资源包还原；保留显式群系色、沼泽变化、黑森林处理和固定树叶色。双端语义和本模组对象缓存一起升版。原 A/B 记录仍是当时证据，不倒填成返修结果。
 
 ## 距离、质量与资源限制
 
@@ -19,7 +25,7 @@
 
 默认启用 `meshObjects`、`meshObjectsGenerate`、`meshObjectsDhImport` 和 `meshObjectsCities`。生成并发默认 2，服务器平均 tick 时间超过 35 ms 时不再启动新的背景生成；已有任务仍按生命周期完成或释放。这里的 35 ms 是准入阈值，不是保证实际 tick 永远低于该值。
 
-本次 `dh_ground` 独立协议升至 13，对象磁盘格式升至 2；旧对象缓存会被当作缺失重新取得。客户端与服务端应使用同一构建版本。
+当前返修 `dh_ground` 独立协议为 14，对象编解码及磁盘格式为 3；本模组的旧对象缓存会被当作缺失重新取得。客户端与服务端应使用同一构建版本。
 
 ## 证据等级
 
@@ -30,11 +36,17 @@
 | 真实客户端 BufferBuilder、材质资源与 GLSL 的受控离屏场景 | 光照/覆盖/几何在所测输入下的实际渲染结果 | Minecraft 实机截图、BSL 支持完成、同 DH 的帧时间优势 |
 | 城市真实入口与算法加明确边界夹具 | 分片流程、依赖与保护调用、状态推进 | 实际存档整座城市完成和撤销验收 |
 
-完整构建曾执行 `bash gradlew reobfJar --offline`：补齐并核验原始 wrapper 后，获取 Gradle 8.1.1 分发时报网络不可达，未进入编译或 `sealCores`。同时此工作区没有 Windows 整合包的本地 `libs/`。见 [原始输出](full-build.txt)。本轮未产出或部署新游戏 jar。
+完整构建曾执行 `bash gradlew reobfJar --offline`：补齐并核验原始 wrapper 后，Java wrapper 获取 Gradle 8.1.1 分发时报网络不可达，未进入编译或 `sealCores`，见[历史原始输出](full-build.txt)。后续[构建前提复核](build-prerequisites/README.md)已确认经正规代理的官方分发 HEAD 可达，网络不再是准确的唯一阻塞描述；当前仍缺完整本地源树、17 项项目本地依赖及既有封存配置，不能用其他版本或替身补成可部署包。本轮未产出或部署新游戏 jar。
 
 全局工作区检查见 [原始输出](workspace-check.txt)，当前为失败：稀疏快照缺少其他任务的引用文件/工具，基线交接文件已超该检查的容量上限，旧 DH 检查缺本地环境变量；没有把这些项记为通过，也没有删改其他任务内容来制造绿灯。
 
 既有战区大陆冷路径曾观察到约 1.824 秒的风险，本轮原版服务端测试没有加载该 Mixin，不能宣布该风险已解决。
+
+## 文件身份与历史证据
+
+`candidate-code-sha256.txt` 给出当前返修所有交付生产源及测试/工具的 SHA256。`revision-root-sha256.txt`、`r1/production-files.json` 与 R4 的 `tint-*` 清单分别对应其最终返修；`render-production-files.json` 已同步 R1 与 R4 的最新渲染文件身份。
+
+原 `capture-source-sha256.txt`、`source-sha256.txt`、`root-source-sha256.txt`、池塘清单及对应日志保留为 A/B 时的历史证据，其旧哈希不能用来断言当前代码仍相同。新提交的远端文件身份由发布清单和正式复审另行核实。既往失败日志保留，不通过改写日志使旧候选变成已通过。
 
 ## 整合包最终对照
 

@@ -29,6 +29,11 @@ final class DhGroundObjectMeshBuild implements DhGroundObjectFaceSink {
 
     static DhGroundObjectBuilt build(long generation, long group, long version, DhGroundObjectChunk[] chunks,
             BooleanSupplier cancelled, Map<String, DhGroundObjectFaceMaterial> materials) {
+        return build(generation, group, version, chunks, cancelled, materials, null);
+    }
+    static DhGroundObjectBuilt build(long generation, long group, long version, DhGroundObjectChunk[] chunks,
+            BooleanSupplier cancelled, Map<String, DhGroundObjectFaceMaterial> materials, byte[] sources) {
+        DhGroundObjectProof proof = DhGroundObjectProof.fine(chunks, sources);
         DhGroundObjectMeshBuild build = new DhGroundObjectMeshBuild();
         boolean success = false;
         try {
@@ -37,7 +42,7 @@ final class DhGroundObjectMeshBuild implements DhGroundObjectFaceSink {
             build.finish(1);
             long[] members = java.util.Arrays.stream(chunks).filter(java.util.Objects::nonNull)
                     .mapToLong(DhGroundObjectChunk::key).toArray();
-            DhGroundObjectBuilt result = new DhGroundObjectBuilt(generation, group, version, members, build.parts);
+            DhGroundObjectBuilt result = new DhGroundObjectBuilt(generation, group, version, members, build.parts, members.length, proof);
             success = true;
             return result;
         } finally {
@@ -70,7 +75,7 @@ final class DhGroundObjectMeshBuild implements DhGroundObjectFaceSink {
             long[] empty = java.util.Arrays.stream(chunks).filter(c -> c != null && c.empty).mapToLong(DhGroundObjectCoarseChunk::key).toArray();
             long[] members = new long[visible.length + empty.length];
             System.arraycopy(visible, 0, members, 0, visible.length); System.arraycopy(empty, 0, members, visible.length, empty.length);
-            DhGroundObjectBuilt result = new DhGroundObjectBuilt(generation, group, version, members, build.parts, visible.length);
+            DhGroundObjectBuilt result = new DhGroundObjectBuilt(generation, group, version, members, build.parts, visible.length, DhGroundObjectProof.coarse(chunks));
             success = true; return result;
         } finally {
             if (!success) {

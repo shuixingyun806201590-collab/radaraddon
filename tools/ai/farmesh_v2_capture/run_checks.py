@@ -27,7 +27,7 @@ public final class VS2ReflectionHelper {
  public static boolean isLiveMinecraftLevel(Level level) { throw new AssertionError("Live-world boundary not exercised"); }
  public static boolean isShipyardClaimChunk(Level level,int x,int z) { throw new AssertionError("Live VS boundary not exercised"); }
 }''')
-    names = ("Chunk", "Snapshot", "LightSnapshot", "ColumnData", "Material", "Capture", "Codec", "Disk", "DiskRead", "DiskLoad", "DiskFile")
+    names = ("Chunk", "Snapshot", "LightSnapshot", "ColumnData", "Material", "BiomeTint", "Capture", "Codec", "Disk", "DiskRead", "DiskLoad", "DiskFile")
     package = ROOT / "src/main/java/com/yourname/radaraddon/dhground"
     sources = [str(package / ("DhGroundObject" + name + ".java")) for name in names]
     sources += [str(boundary), str(HERE / "ObjectV2Checks.java"), str(HERE / "LightingCounterexample.java"), str(HERE / "LitTerrainChecks.java"),

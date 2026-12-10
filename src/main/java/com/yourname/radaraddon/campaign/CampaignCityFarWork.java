@@ -36,6 +36,11 @@ final class CampaignCityFarWork {
         this.owner = owner;
     }
 
+    /** The loaded-only final shape cursor never reads its snapshot rectangle or acquires preparation tickets. */
+    static CampaignCityFarWork loadedShapes(UUID owner) {
+        return new CampaignCityFarWork(0, 0, 1, owner);
+    }
+
     static boolean allowed(ServerLevel level, int x, int z, int size) {
         // observes performs the live-Level/world/player checks before touching server state.
         return DhGroundConfig.meshObjectsCities() && DhGroundConfig.meshObjectsGenerate()
@@ -145,10 +150,7 @@ final class CampaignCityFarWork {
             while (shapeScanAt < indices.length && count < 256 && (count == 0 || System.nanoTime() - started < SLICE_NANOS)) {
                 int i = indices[shapeScanAt++], x = work.ox[i], z = work.oz[i]; count++;
                 if (!CampaignCityWork.connects(level.getBlockState(work.pos.set(x, work.oy[i], z)))) continue;
-                shapeHeld.add(ChunkPos.asLong((x - 1) >> 4, z >> 4));
-                shapeHeld.add(ChunkPos.asLong((x + 1) >> 4, z >> 4));
-                shapeHeld.add(ChunkPos.asLong(x >> 4, (z - 1) >> 4));
-                shapeHeld.add(ChunkPos.asLong(x >> 4, (z + 1) >> 4));
+                shapeNeighbours(x, z);
             }
             if (shapeScanAt < indices.length) return false;
             shapeNeighboursKnown = true; pairSince = level.getGameTime();
@@ -164,16 +166,32 @@ final class CampaignCityFarWork {
         int count = 0; boolean changed = false;
         long started = System.nanoTime();
         while (shapeAt < indices.length && count < 256 && (count == 0 || System.nanoTime() - started < SLICE_NANOS)) {
-            int i = indices[shapeAt++]; count++;
+            int i = indices[shapeAt]; count++;
             work.pos.set(work.ox[i], work.oy[i], work.oz[i]);
             var before = level.getBlockState(work.pos);
-            if (!CampaignCityWork.connects(before)) continue;
+            if (!CampaignCityWork.connects(before)) { shapeAt++; continue; }
+            // The pre-scan spans ticks: another server action can introduce a new pane/wall/stair afterwards.
+            // Register its current dependencies and keep this exact operation pending until they are loaded.
+            // The remote path prepares newly discovered dependencies on its next bounded step.
+            shapeNeighbours(work.ox[i], work.oz[i]);
+            if (!CampaignCityWork.shapeNeighboursLoaded(level, work.pos)) {
+                pairSince = level.getGameTime();
+                break;
+            }
             var after = Block.updateFromNeighbourShapes(before, level, work.pos);
             if (before != after) changed |= level.setBlock(work.pos, after, CampaignCityWork.FLAGS);
+            shapeAt++;
         }
         if (changed) DhGroundObjectServer.changed(level, ChunkPos.getX(key), ChunkPos.getZ(key));
         if (shapeAt >= indices.length) { release(level); shapeIndex++; shapeAt = 1; }
         return shapeIndex == shapeChunks.size();
+    }
+
+    private void shapeNeighbours(int x, int z) {
+        shapeHeld.add(ChunkPos.asLong((x - 1) >> 4, z >> 4));
+        shapeHeld.add(ChunkPos.asLong((x + 1) >> 4, z >> 4));
+        shapeHeld.add(ChunkPos.asLong(x >> 4, (z - 1) >> 4));
+        shapeHeld.add(ChunkPos.asLong(x >> 4, (z + 1) >> 4));
     }
 
     /** Only one city may reserve a curve pair at once, avoiding two one-ticket holders waiting on each other. */

@@ -1,0 +1,2 @@
+Exception in thread "main" [13:50:54] [main/INFO]: [STDERR]: java.lang.AssertionError: REGRESSION: lit and sheltered geometry lose their lighting distinction
+[13:50:54] [main/INFO]: [STDERR]: 	at com.yourname.radaraddon.dhground.LightingCounterexample.main(LightingCounterexample.java:22)
