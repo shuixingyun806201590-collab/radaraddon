@@ -15,9 +15,15 @@ public final class FlightPassengerRead {
     public static boolean bodyQuery(ServerPlayer player, AABB query) {
         if (player instanceof FakePlayer || !RiderWorldHeight.isFlightSeat(player.getVehicle())) return false;
         AABB body = player.getBoundingBox();
-        return query.minX >= body.minX - 1 && query.maxX <= body.maxX + 1
+        return finite(query) && finite(body)
+                && query.minX >= body.minX - 1 && query.maxX <= body.maxX + 1
                 && query.minY >= body.minY - 1 && query.maxY <= body.maxY + 1
                 && query.minZ >= body.minZ - 1 && query.maxZ <= body.maxZ + 1;
+    }
+
+    private static boolean finite(AABB box) {
+        return Double.isFinite(box.minX) && Double.isFinite(box.minY) && Double.isFinite(box.minZ)
+                && Double.isFinite(box.maxX) && Double.isFinite(box.maxY) && Double.isFinite(box.maxZ);
     }
 
     public static boolean missingBodyColumn(ServerPlayer player, ServerLevel level, AABB query, int cx, int cz) {

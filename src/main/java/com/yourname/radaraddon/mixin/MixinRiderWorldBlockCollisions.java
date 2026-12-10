@@ -64,10 +64,6 @@ public abstract class MixinRiderWorldBlockCollisions {
     }
 
     @Unique private BlockGetter radaraddon$column(CollisionGetter world, int cx, int cz, int x, int z) {
-        ServerPlayer body = radaraddon$bodyRider;
-        if (body != null && world instanceof ServerLevel level
-                && FlightPassengerRead.missingBodyColumn(body, level, box, cx, cz))
-            return EmptyBlockGetter.INSTANCE;
         ServerPlayer support = radaraddon$supportRider;
         if (support != null && FlightReadScope.support(support) && world instanceof ServerLevel level
                 && RiderWorldHeight.missingWorldColumn(support, level, cx, cz))
@@ -81,6 +77,10 @@ public abstract class MixinRiderWorldBlockCollisions {
             // can keep its normal last-column cache without a chunk request or a synthetic LevelChunk.
             return EmptyBlockGetter.INSTANCE;
         }
+        ServerPlayer body = radaraddon$bodyRider;
+        if (body != null && world instanceof ServerLevel level
+                && FlightPassengerRead.missingBodyColumn(body, level, box, cx, cz))
+            return EmptyBlockGetter.INSTANCE;
         return world.getChunkForCollisions(cx, cz);
     }
 }
