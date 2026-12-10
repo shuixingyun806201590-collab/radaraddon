@@ -1,0 +1,5 @@
+[20:55:22] [main/INFO]: [STDERR]: java.lang.AssertionError: asymmetric stair height facing=north x=0.2 z=0.8
+[20:55:22] [main/INFO]: [STDERR]: 	at com.yourname.radaraddon.weather.client.RainBehaviorChecks.ok(RainBehaviorChecks.java:34)
+[20:55:22] [main/INFO]: [STDERR]: 	at com.yourname.radaraddon.weather.client.RainBehaviorChecks.asymmetricSurfaceChecks(RainBehaviorChecks.java:99)
+[20:55:22] [main/INFO]: [STDERR]: 	at com.yourname.radaraddon.weather.client.RainBehaviorChecks.main(RainBehaviorChecks.java:127)
+Exception in thread "main" 

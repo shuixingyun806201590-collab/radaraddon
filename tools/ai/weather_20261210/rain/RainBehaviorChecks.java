@@ -6,6 +6,7 @@ import net.minecraft.server.Bootstrap;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ClientChunkCache;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
@@ -85,6 +86,22 @@ public final class RainBehaviorChecks {
   fluids.bindTags(Map.of(net.minecraft.tags.FluidTags.WATER,java.util.List.of(fluids.wrapAsHolder(net.minecraft.world.level.material.Fluids.WATER),fluids.wrapAsHolder(net.minecraft.world.level.material.Fluids.FLOWING_WATER)),
     net.minecraft.tags.FluidTags.LAVA,java.util.List.of(fluids.wrapAsHolder(net.minecraft.world.level.material.Fluids.LAVA),fluids.wrapAsHolder(net.minecraft.world.level.material.Fluids.FLOWING_LAVA))));
  }
+ static void asymmetricSurfaceChecks(ProbeWorld w,RainSurface surface){
+  RainSurfaceView view=new RainSurfaceView();view.bind(w.chunks.chunk,w.getMinBuildHeight(),w.getHeight());
+  try{
+   for(Direction facing:new Direction[]{Direction.NORTH,Direction.SOUTH,Direction.EAST,Direction.WEST}){
+    w.chunks.chunk.material=Blocks.STONE_STAIRS.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING,facing);
+    var boxes=w.chunks.chunk.material.getCollisionShape(view,new BlockPos(2,63,2)).toAabbs();
+    for(double x:new double[]{.2,.8})for(double z:new double[]{.2,.8}){
+     // Independent X/Z box-intersection oracle: do not repeat VoxelShape.max's axis ordering.
+     double top=Double.NEGATIVE_INFINITY;
+     for(var box:boxes)if(x>=box.minX&&x<box.maxX&&z>=box.minZ&&z<box.maxZ)top=Math.max(top,box.maxY);
+     ok(surface.read(w,w.chunks.chunk,2,2,2+x,2+z,64)&&surface.kind==RainImpactPool.GROUND
+       &&Math.abs(surface.height-(63+top+.012))<1e-6,"asymmetric stair height facing="+facing+" x="+x+" z="+z);
+    }
+   }
+  }finally{view.clear();}
+ }
  public static void main(String[] args){
   bootstrap();
   ProbeWorld w=world();WeatherSample sample=new WeatherSample();int wetX=0,wetZ=0;boolean found=false;
@@ -107,6 +124,7 @@ public final class RainBehaviorChecks {
   ok(surface.read(w,w.chunks.chunk,2,2,2.3,2.7,64)&&surface.kind==RainImpactPool.GROUND,"solid top slab above fluid gets ground splash");
   w.chunks.chunk.material=Blocks.LAVA.defaultBlockState();ok(!surface.read(w,w.chunks.chunk,2,2,2.3,2.7,64),"lava never gets water ripple");
   w.chunks.chunk.material=Blocks.AIR.defaultBlockState();ok(!surface.read(w,w.chunks.chunk,2,2,2.3,2.7,64),"empty collision and fluid get no floating impact");
+  asymmetricSurfaceChecks(w,surface);
   w.chunks.chunk.material=Blocks.STONE.defaultBlockState();
   cache.impactBudget(0);for(int t=0;t<20;t++)tick(cache,w,wetX,66,wetZ);ok(!cache.impacts(),"minimal particles expire all old events without spawning");
   cache.impactBudget(8);w.chunks.missing=true;for(int t=0;t<20;t++)tick(cache,w,wetX,66,wetZ);ok(!cache.impacts(),"unloaded terrain never creates impact or loads a chunk");

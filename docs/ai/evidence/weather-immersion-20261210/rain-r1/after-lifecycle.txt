@@ -1,0 +1,11 @@
+[20:55:45] [main/ERROR]: [RegionalWeather] precipitation unavailable; vanilla fallback
+java.io.IOException: injected shader compile failure
+	at com.yourname.radaraddon.dhground.client.cloud.CloudProgram.<init>(CloudProgram.java:1) ~[classes/:?]
+	at com.yourname.radaraddon.dhground.client.cloud.RegionalPrecipitationRenderer.prepare(RegionalPrecipitationRenderer.java:41) ~[classes/:?]
+	at jdk.internal.reflect.GeneratedMethodAccessor1.invoke(Unknown Source) ~[?:?]
+	at jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43) ~[?:?]
+	at java.lang.reflect.Method.invoke(Method.java:569) ~[?:?]
+	at com.yourname.radaraddon.weather.client.RainRendererLifecycleChecks.call(RainRendererLifecycleChecks.java:20) ~[classes/:?]
+	at com.yourname.radaraddon.weather.client.RainRendererLifecycleChecks.prepare(RainRendererLifecycleChecks.java:29) ~[classes/:?]
+	at com.yourname.radaraddon.weather.client.RainRendererLifecycleChecks.main(RainRendererLifecycleChecks.java:54) ~[classes/:?]
+[20:55:45] [main/INFO]: [STDOUT]: PASS actual_renderer_lifecycle_checks=15 boundaries=Minecraft singleton/options,Forge event,GL program/state; actual cache and MC world types retained

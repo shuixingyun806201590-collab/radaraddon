@@ -20,7 +20,8 @@ final class RainSurface {
    var state=view.getBlockState(pos);var fluid=view.getFluidState(pos);
    if(fluid.is(FluidTags.LAVA))return false;
    var shape=state.getCollisionShape(view,pos);
-   double solid=shape.isEmpty()?Double.NEGATIVE_INFINITY:shape.max(Direction.Axis.Y,px-bx,pz-bz);
+   // VoxelShape.max(Y, first, second) takes Z then X, including asymmetric stair shapes.
+   double solid=shape.isEmpty()?Double.NEGATIVE_INFINITY:shape.max(Direction.Axis.Y,pz-bz,px-bx);
    double water=fluid.is(FluidTags.WATER)?fluid.getHeight(view,pos):Double.NEGATIVE_INFINITY;
    double surface=Math.max(solid,water);
    if(!Double.isFinite(surface)||surface<=0)return false;
