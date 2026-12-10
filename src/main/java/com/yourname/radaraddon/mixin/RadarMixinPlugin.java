@@ -28,6 +28,9 @@ public class RadarMixinPlugin implements IMixinConfigPlugin {
 
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
+        if (mixinClassName.endsWith(".MixinEntityWetAirNoWait"))
+            return matchesResource("com/possible_triangle/sliceanddice/mixins/EntityMixin.class",
+                    "f7c6d1aab81d8ac4b14ce49c819faa9f01869e4febcd7c8afa9960aeeb9e71fe");
         if (mixinClassName.endsWith(".MixinNativeShipRayPhase"))
             return matchesResource("org/valkyrienskies/core/impl/shadow/Aq.class",
                     "15676a04b2efe8925374ef27c6f2627f9507cc4da09e0c88f2b2c1383a949f00");
@@ -351,6 +354,10 @@ public class RadarMixinPlugin implements IMixinConfigPlugin {
 
     @Override
     public void postApply(String targetClassName, ClassNode targetClass, String mixinClassName, IMixinInfo mixinInfo) {
+        if (mixinClassName.endsWith(".MixinEntityWetAirNoWait")) {
+            com.yourname.radaraddon.compat.WetAirReadTransform.apply(targetClass);
+            System.out.println("[RadarAddon] Reviewed Slice & Dice wet-air read bridge matched=1");
+        }
         if (mixinClassName.endsWith(".MixinDhEmptyEventDispatch")) {
             boolean applied = com.yourname.radaraddon.compat.DhEmptyEventPatch.apply(targetClass);
             System.out.println("[RadarAddon] DH empty-event dispatch matched=" + applied);

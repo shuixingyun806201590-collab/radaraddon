@@ -26,6 +26,7 @@
         "engineersdecor.MixinDecorLadderCheck",
         "MixinServerChunkCacheRiderNoWait",
         "MixinEntityRiderNoSyncChunk",
+        "MixinEntityWetAirNoWait",
         "MixinRiderWorldBlockCollisions",
         "MixinCanaryRiderWorldHeight",
         "MixinFluidFaceKeys",

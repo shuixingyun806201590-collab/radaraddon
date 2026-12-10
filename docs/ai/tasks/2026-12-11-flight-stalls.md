@@ -21,3 +21,12 @@
 - 初始JFR仅作热点线索：DH地形采样ThreadLocalMap.Entry估计多GB分配；道路worker持续getBaseColumn重建NoiseChunk；机载挂载模型占Render采样较多。不能把分配权重当精确实际分配或把线程采样当全部帧耗时。
 - 扩大本会话范围：TerrainWorldSnapshot.close保留null槽、SamNode普通draw改SamMeshVertices完整顶点接口。快照真实生产类独立25项生命周期新旧均过；每次绑定64B→32B微测，不保留world/snapshot/scope。模型真实MC默认接口500项位置/法线/颜色/UV/light/overlay/顺序相同；独立审查实际Embeddium/Oculus完整接口仍触发endVertex扩展。尚无游戏收益结论。
 - 显式Shadow别名m_8364_已按真实SRG字节码核对；此项目发行jar无refmap，不能依赖默认remap。构建与真实启动待验。
+
+- 候选源码d6638c07dda7 / clean，reobfJar+sealCores通过，SHA256 0869c4306a5b095ee909fd27c812772ae00ed65209f016144c6415ece70a6955；仅外部隔离测试，未部署正式包。最终jar显式Shadow别名已核验；候选真游戏已加载世界并真实HseBench驾驶。
+- 020806基线真实玩家起飞50tick被近距S400/TOR击毁，记录INCOMPLETE，不作为A/B。后续PAC改为3000m距离、飞行300tick后调用真实重置；需确认实际节点和PAC2/PAC3参与，不能只看全局导弹数。
+- 021946候选低空位于大陆海岸，截图确认F15与真实相机；首圈出现减速。仍需同探针原包对照，以及大陆腹地/新区域和PAC发射场景，不能仅凭海岸环绕验收。
+- workspace.py check存在历史交接/经验长度超限，未扩大任务去重写其他会话记录。
+
+- 有效海岸A/B（同探针、真实HseBench、END2200、tick300起）：原包022514平均40.73FPS、1%low7.12、35帧>100ms、墙钟TPS18.75、最大tick事件3.75s；候选021946平均40.16、low5.08、89帧>100ms、TPS17.06、最大11.76s。仅一对且轨迹受卡顿影响，不支持候选整体收益；禁止以旧作废样本报提升。GC事件原111次/5.14s→候选89次/4.22s，仍未解决流畅性。
+- 候选tick328按epoch/nano与JFR窗口对应18:22:52.617–18:23:04.377Z；Server阻塞栈Entity.handler$bej000$baseTick→Level.getBlockState→同步等块。debug.log混入列表+实际sliceanddice-forge-3.2.0.jar字节码定位WET_AIR灭火判断。新增owner范围compat/WetAirReadTransform、MixinEntityWetAirNoWait、plugin+json：指纹+MixinMerged来源限定单一调用，真实移动乘员缺失脚下世界列只延后湿空气判定，保留已加载/客户端/普通实体/船坞读取。
+- 正则匹配merged handler方案经独立审查否决：Mixin0.8.5 MemberMatcher maxMatchCount为MAX，InjectionInfo跳过MixinMerged方法。改用已有Canary式postApply单调用桥接，不用require=0掩盖未命中。第二候选仍在验证构建，未部署。
