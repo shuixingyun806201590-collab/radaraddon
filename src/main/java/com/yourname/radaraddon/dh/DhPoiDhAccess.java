@@ -157,6 +157,12 @@ public final class DhPoiDhAccess implements AutoCloseable {
         synchronized (lock) { maintainLocked(); return serviceDetail; }
     }
 
+    /** Local lifecycle state only. Callers may retry optional() after a normal close;
+     * its factory still quarantines poisoned or physically running workers. */
+    public boolean isClosed() {
+        synchronized (lock) { return closed; }
+    }
+
     /** Drops references and queued work for exactly this world identity. */
     public void cancelLevel(ServerLevel level) {
         synchronized (lock) {

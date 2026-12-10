@@ -70,3 +70,9 @@ contracts are covered separately by `../access/` using the official jars.
 The available JDK contains `jdk.compiler` but no Java 17 `ct.sym`; compilation uses
 `-source 17 -target 17`. This validates Java syntax/class output and the supplied
 Minecraft symbols, and does not constitute a `--release 17` JDK API-symbol gate.
+
+## R3 normal server restart lifecycle
+
+Independent review reproduced a normal close followed by a quick new server: optional() temporarily returned the closed adapter while its worker was still stopping, and the service cached it permanently. The service now rechecks the existing factory when the cached adapter is closed. The factory still waits for physical termination and permanently refuses replacement of a poisoned worker.
+
+The independent normal/poison reproducer both pass after the fix; service regression remains 101 assertions and 18 production-source real MC API compilation pass. Source hashes are in `results-r3.json`, with root executable outputs in `docs/ai/evidence/dh-native-20261210/restart-r3.json`. Original failures remain under `review/`. This does not establish an in-game restart acceptance result.

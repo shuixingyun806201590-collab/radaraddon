@@ -48,7 +48,10 @@ public final class DhPoiServer {
         return VS2ReflectionHelper.isLiveMinecraftLevel(level) && level.getServer().isSameThread();
     }
     private static boolean apiReady(ServerLevel level) {
-        if (access == null) access = DhPoiDhAccess.optional().orElse(null);
+        // A quick server restart can observe the normally closed adapter before its
+        // worker terminates. Recheck the provider on later ticks instead of caching
+        // that closed instance forever. Poisoned workers remain quarantined there.
+        if (access == null || access.isClosed()) access = DhPoiDhAccess.optional().orElse(null);
         return access != null && access.ready(level);
     }
     static long tick() { return ticks; }

@@ -1,0 +1,23 @@
+{
+  "status": "PASS",
+  "scope": "Root rerun of the independent executable reproducer after the minimal lifecycle fix",
+  "minecraft": "Actual production service/adapter/scheduler; MC/Forge/project fixtures; official DH 3.2 API interfaces with controlled proxies",
+  "source_sha256": {
+    "DhPoiServer": "ce3c51615e52492322294668d4861158b943b09d43a2a57a61d57a282e3c658c",
+    "DhPoiDhAccess": "dbfec00472c7c937edd4ae2a0dce9fbfb6994ad1832517c822ea00a1c8426095"
+  },
+  "cases": [
+    {
+      "case": "normal",
+      "exit_code": 0,
+      "output": "Compilation exit=0\n[0.001s][warning][perf,memops] Cannot use file /tmp/hsperfdata_agent/31 because it is locked by another process (errno = 11)\nnormalClose=true oldWorkerTerminated=true poisoned=false factoryReplacementReady=true serviceCachesClosedOld=false newWorldAvailable=true\nPASS normal server restart resumes only after old worker termination\nBehavior exit=0\n"
+    },
+    {
+      "case": "poison",
+      "exit_code": 0,
+      "output": "Compilation exit=0\nPASS poisoned=true terminated=true optionalReturnsOld=true newWorldAvailable=false\nBehavior exit=0\n"
+    }
+  ],
+  "server_regression": "101 assertions PASS; 18 production sources compiled against actual MC 1.20.1 API",
+  "live_game": false
+}

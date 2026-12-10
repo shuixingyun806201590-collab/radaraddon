@@ -1,0 +1,30 @@
+Candidate: 6084967554e81ce52bcb057e2d62107a90c27bcb
+Independent reviewer: /root/dh_native_independent_review/campaign_review
+Production blobs verified against GitHub: loader 7d30fb218613892d0ab143a26eb114486a7482b9; metadata a78b94858a4fcc570d0cef0270e18e7f089ce25a
+Actual resource command_l blob: 326315dd90f857d0ff1c239a561fe547448e4fea
+Command: python tools/ai/dh_native_poi/campaign/run_shipped_template_checks.py --runtime /workspace/scratch/9486b68cb995/continent-real-runtime --output /workspace/scratch/723b5641ed0e/dh-native-independent-r1-template
+Boundary: official Minecraft 1.20.1 palette parser and production streaming loader. Fixtures do not establish live Forge or DH rendering.
+
+Targeted suite compile:
+warning: [options] system modules path not set in conjunction with -source 17
+1 warning
+
+Targeted suite execution (exit 0):
+[18:46:34] [main/INFO]: [STDOUT]: PASS shipped aid_post.json blocks=369 steps=417
+[18:46:34] [main/INFO]: [STDOUT]: PASS shipped barracks_long.json blocks=846 steps=902
+[18:46:34] [main/INFO]: [STDOUT]: PASS shipped barracks_short.json blocks=476 steps=524
+[18:46:34] [main/INFO]: [STDOUT]: PASS shipped command_compact.json blocks=718 steps=768
+[18:46:34] [main/INFO]: [STDOUT]: PASS shipped command_l.json blocks=1336 steps=1407
+[18:46:34] [main/INFO]: [STDOUT]: PASS shipped garage_twin.json blocks=1766 steps=1830
+[18:46:34] [main/INFO]: [STDOUT]: PASS shipped mess_kitchen.json blocks=750 steps=808
+[18:46:34] [main/INFO]: [STDOUT]: PASS shipped repair_canopy.json blocks=780 steps=826
+[18:46:34] [main/INFO]: [STDOUT]: PASS shipped sentry.json blocks=246 steps=293
+[18:46:34] [main/INFO]: [STDOUT]: PASS shipped signals_room.json blocks=446 steps=499
+[18:46:34] [main/INFO]: [STDOUT]: PASS shipped supply_bunker.json blocks=584 steps=639
+[18:46:34] [main/INFO]: [STDOUT]: PASS shipped supply_store.json blocks=486 steps=535
+[18:46:34] [main/INFO]: [STDOUT]: PASS all_shipped_clusters=12 blocks=8803
+[18:46:34] [main/INFO]: [STDOUT]: PASS bounded_metadata_and_construction_guards
+[18:46:34] [main/INFO]: [STDOUT]: PASS ShippedVillageTemplateChecks assertions=9017; official MC palette parser, all bundled resources unchanged; no Forge world claim
+
+Same independent R0 command_l test on fixed production (exit 0; isolated constant-stone palette):
+[18:47:19] [main/INFO]: [STDOUT]: PASS actual shipped template: /workspace/scratch/723b5641ed0e/radaraddon-dh-native-20261210/src/main/resources/data/radaraddon/campaign_structures/clusters/command_l.json; blocks=1336; steps=1406
