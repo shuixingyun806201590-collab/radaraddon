@@ -33,6 +33,7 @@
         "MixinLevelRiderWallNoWait",
         "MixinEntityRiderFloorNoWait",
         "MixinEntityRiderRainNoWait",
+        "MixinEntityRiderBubbleNoWait",
         "MixinGrassReadyArea",
         "MixinRiderWorldBlockCollisions",
         "MixinCanaryRiderWorldHeight",

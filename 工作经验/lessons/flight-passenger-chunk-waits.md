@@ -37,5 +37,5 @@ AmmoHeightWorker每区块9×9点重复构建NoiseChunk；复用ContinentNativeCo
 
 入口：RiderWorldHeight、MixinEntityRiderNoSyncChunk、MixinEntityWetAirNoWait、WetAirReadTransform、FlightReadScope；专项 tools/ai/flight_stalls_1211。
 
-眼部旧MixinContraptionEyeFluid只含contraption/探针，漏真实乘员；复用missingFluidCell窄分支，pending票不算FULL。随后实飞依次暴露isInWall与getBlockStateOnLegacy等待：WALL只包原anyMatch，混合已加载墙仍true；floor只包原脚下精确格，保留float 0.2F、异位support/VS分支。getOnPos缓存support的前序读取不在此覆盖范围。
-眼部69/旧22/身体108、Wall98、Floor230独立项过；三处封存包均正式启动。060859约100速/290米转弯，最长tick由前轮714降至176ms，原长刻窗口未见legacy阻塞栈；平均53FPS/最大302ms长帧，整体仍未验收。不能用单轮无长park断言永不等块。
+眼部旧MixinContraptionEyeFluid漏真实乘员；pending票不算FULL。WALL只包原anyMatch，混合已加载墙仍true；floor保留float 0.2F与异位support/VS分支，前序getOnPos缓存support读仍未覆盖。后续body碰撞和Slice&Dice雨水HEAD再次等块：只对乘员小body扫掠/原feet与头顶两格，未就绪世界列才跳过，保留原雨水短路及已加载列。
+眼部69/旧22/身体108、Wall98、Floor230、body/rain166专项过且封存包实飞。065902约100速/290米转弯58FPS/20TPS，仍有169ms长帧；下一轮又抓到isInBubbleColumn等待7.8秒，修复待验见任务卡。不能用单轮无长park断言永不等块，也不能把GC参数对照中的所有停顿归因GC。
