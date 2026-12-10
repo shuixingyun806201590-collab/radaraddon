@@ -30,6 +30,18 @@ public final class RiderWorldHeight {
         return SEAT.equals(type) || FLIGHT_SEAT.equals(type);
     }
 
+    /** Only world cells touching this scoped passenger; nearby ships retain their actual fluid readers. */
+    public static boolean missingFluidCell(ServerPlayer player, ServerLevel level, BlockPos pos) {
+        if (player instanceof net.minecraftforge.common.util.FakePlayer) return false;
+        Entity seat = player.getVehicle();
+        if (!isFlightSeat(seat) || !RiderChunkGate.movingSeat(player, seat)) return false;
+        AABB body = player.getBoundingBox();
+        int x = pos.getX(), y = pos.getY(), z = pos.getZ();
+        return x + 1.0 > body.minX && x < body.maxX && y + 1.0 > body.minY && y < body.maxY
+                && z + 1.0 > body.minZ && z < body.maxZ
+                && missingWorldColumn(player, level, x >> 4, z >> 4);
+    }
+
     public static boolean missingWorldColumn(ServerPlayer player, ServerLevel level, int cx, int cz) {
         if (player.level() != level || level.getClass() != ServerLevel.class || level.isDebug()
                 || !level.getServer().isSameThread() || !VsAheadConfig.riders()) return false;

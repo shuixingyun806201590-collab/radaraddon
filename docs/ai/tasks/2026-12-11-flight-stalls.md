@@ -47,3 +47,9 @@
 - seat_2独立复核无阻断：SeatblockBlock.sit在原船坞block创建座椅并正常startRiding，座椅无positionRider坐标改写；既有双船坞边界成立。36项两种座椅湿空气边界、29实际ASM/JVM、56读路径与旧支持反例过；ae87真实旧missingWorldColumn在seat_2正向准确失败。030950诊断已END2200；下一步封存含座椅修复的候选实测。
 - ff1b4f6a9d9c / clean reobf+seal通过，SHA256 a5a7af2dc593b6a82b7cbcf0a524aad538c37bd82e61db060d78603b55f5ecce。031747-candidate-41e7f正在同PAC冻结探针复测；截图确认真实座椅/战区低空/100m/s飞控。正式包仍C6405611未替换。
 - 030950最长采样帧flight331为840.76ms，线程CPU187.5ms；JFR该窗口无GC，18个SafepointBegin合26.54ms、VM操作合5.61ms。03:13:02附近machineTotal98.72%/JVM94.70%，线程CPU热点主要道路与4个DH World Gen。尚不能由单次相关性判定唯一根因。准备了FLIGHT_VISIBLE=1前台窗口对照路径（语法过，运行待验），其余冻结世界/画质/依赖/静音patch不变。
+- ff1b PAC 031747真实PAC2/PAC3多次命中后1309离座结束。共同300..1000窗口TPS12.19、FPS14.30，最大tick4.41s：整体仍未解决。tick666完整栈是真实ServerPlayer→Forge body-fluid→VS afterFluidStateUpdate→Level.getFluidState等块；tick626=3.74s来自草方块随机tick setBlockAndUpdate→邻居读取等块，暂不动草传播语义。湿空气仍有少量等块事件，需按发生时间区分座椅失效/低速等原边界，不可简单扩大全局门。
+- 新owner范围：FlightReadScope.FLUID、RiderWorldHeight.missingFluidCell、MixinEntityRiderFluidScope、MixinLevelRiderFluidNoWait、json。仅非Fake移动两种船坞座椅玩家、与当前身体相交的未加载世界格，延后流体检测；已加载和船上流体原读、AircDry原调用保留。独立字节码确认真实Forge47.3.32/编译47.2.0均有无参和Predicate两个方法，VS原混入指向无参HEAD，必须双wrapper+finally，不能只凭JFR同名栈猜描述符。实现已写，独立专项进行中。
+- 前台诊断032340因静音自检源码路径写错在启动MC前失败；已修为background-audio/SilentProbe.java，032356-candidate-a2ca4/PID4120启动中，候选仍ff1b，FLIGHT_STACKS=1，仅诊断不是FPS验收。
+- 草方块增加单独ReadyGrassArea/MixinGrassReadyArea：仅强化原随机tick的两处isAreaLoaded守卫，原false直接保留，原true还需原radius1/3涵盖的至多4个列全部getChunkNow就绪；否则延后本次随机tick。没有改全局hasChunk或丢弃邻居更新。此改动不保证覆盖守卫前canBeGrass读取或更远递归邻居链。
+- 独立review_pac复核：fluid真实Forge/VS方法描述符与无参HEAD覆盖检查、100项生产scope/helper/hook边界过；草真实两个调用点、10115项生产整类与wrapper检查过，包括极值/负坐标、原false、已加载、异常、非真实world。完整Mixin/游戏待下一候选验证，测试不能代替实机。
+- 前台032356已END2200：300起FPS33.36/low3.04/max1042ms，TPS19.73；1000起FPS44.78/low8.98/max194ms、TPS20.00。仍不流畅，不能仅归为后台桌面。后续准备单一配置变量FLIGHT_DH_THREADS=2（只改测试副本DH并发4→2，画质/视距不变，尚未运行），检验后台竞争假设。

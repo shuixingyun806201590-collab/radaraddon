@@ -76,7 +76,7 @@ def worker(args,run):
         assert Path(cfg['java']).samefile(spec['java']) and flags==spec['flags'] and digest(patch)==spec['sha256']
         receipt=run/'silent-java.log'
         with receipt.open('wb') as fout:
-            rc=subprocess.run([cfg['java'],*flags,str(audio/'SilentProbe.java')],cwd=BENCH,stdout=fout,stderr=subprocess.STDOUT,creationflags=subprocess.CREATE_NO_WINDOW).returncode
+            rc=subprocess.run([cfg['java'],*flags,str(audio.parent/'SilentProbe.java')],cwd=BENCH,stdout=fout,stderr=subprocess.STDOUT,creationflags=subprocess.CREATE_NO_WINDOW).returncode
         assert rc==0 and 'mixer=HSE Silent softwareBytes=17640 frames=4410' in receipt.read_text(encoding='utf8')
     else:
         flags=bg.silent_jvm_flags(cfg['java'])
@@ -105,6 +105,13 @@ def worker(args,run):
     for folder in ('config','defaultconfigs','kubejs'):
         if (INSTALL/folder).is_dir():shutil.copytree(INSTALL/folder,game/folder)
     if os.environ['DH_AB_VERSION']=='3.2.0-b':shutil.copy2(HERE/'dh-ab-1205/DistantHorizons-3.2-matched.toml',game/'config/DistantHorizons.toml')
+    dh_threads=os.environ.get('FLIGHT_DH_THREADS')
+    if dh_threads is not None:
+        assert dh_threads in ('1','2','3','4')
+        dh_config=game/'config/DistantHorizons.toml'
+        changed,count=re.subn(r'^([ \t]*numberOfThreads[ \t]*=[ \t]*)\d+[ \t]*$',lambda m:m[1]+dh_threads,dh_config.read_text(encoding='utf8'),flags=re.M)
+        assert count==1
+        dh_config.write_text(changed,encoding='utf8')
     spark_config=game/'config/spark/config.json'
     spark=json.loads(spark_config.read_text(encoding='utf8'))
     if args.manual_spark:
@@ -126,7 +133,7 @@ def worker(args,run):
     meta={'role':args.role,'seed':1035533366142517453,'probe':digest(probe),'jarSha256':digest(args.mod),'diagnostics':os.environ.get('CLOUD_DIAGNOSTICS','none'),
        'templateSha256':digest(base),'planeSha256':digest(game/'noxes.tsv'),'heapMB':args.heap,'jfr':'off',
        'privateDesktop':None if visible else desktop,'visibleDesktop':desktop if visible else None,'viewDistance':13,'distant':64,'seedInputFiles':['level.dat'],'modCount':len(names)+2,'safepointLogging':True,
-       'case':os.environ['FLIGHT_CASE'],'optionsSha256':digest(game/'options.txt'),'dhConfigSha256':digest(game/'config/DistantHorizons.toml'),
+       'case':os.environ['FLIGHT_CASE'],'dhThreadsOverride':dh_threads,'optionsSha256':digest(game/'options.txt'),'dhConfigSha256':digest(game/'config/DistantHorizons.toml'),
        'riderConfigSha256':digest(game/'config/radaraddon-vsahead.toml'),'options':{k:re.search('(?m)^'+k+':(.*)$',options)[1].strip() for k in ('renderDistance','simulationDistance','enableVsync','maxFps','graphicsMode','resourcePacks')}}
     meta.update(dhVersion=os.environ['DH_AB_VERSION'],dhJarSha256=digest(dh),dhFilename=dh.name)
     meta.update(chunkPhotos='false',entityWitness='false',groundCase='false',transitionDiagnostics=False)
