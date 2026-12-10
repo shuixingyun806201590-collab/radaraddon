@@ -12,6 +12,9 @@ public final class DhGroundConfig {
 	private static final ForgeConfigSpec.BooleanValue VOLUME_CLOUDS;
 	private static final ForgeConfigSpec.BooleanValue MESH_OBJECTS;
 	private static final ForgeConfigSpec.IntValue MESH_OBJECTS_RADIUS;
+	private static final ForgeConfigSpec.BooleanValue MESH_OBJECTS_GENERATE, MESH_OBJECTS_DH_IMPORT, MESH_OBJECTS_CITIES;
+	private static final ForgeConfigSpec.IntValue MESH_OBJECTS_GENERATION_CONCURRENCY;
+	private static final ForgeConfigSpec.DoubleValue MESH_OBJECTS_GENERATION_MAX_MSPT;
 	private static final ForgeConfigSpec.BooleanValue MESH_CURVATURE, MESH_SKY, PREFETCH_AHEAD, MESH_TEXTURE_SLOTS, VERIFY_COLUMN_CACHE, SERVER_ON, CLIENT_ON, CLIENT_LOG, MESH, MESH_DETAIL, HORIZON_DISK, MESH_HOLE_LOG;
 	public static final int DEFAULT_PLANET_KM = 5000;
 	private static final ForgeConfigSpec.BooleanValue MESH_PLANET_3000_MIGRATED, MESH_PLANET_5000_MIGRATED;
@@ -45,8 +48,13 @@ public final class DhGroundConfig {
 		RANGE = b.comment("A player is answered only for ground within this many blocks of where it (or the ship that carries it) is.").defineInRange("rangeBlocks", 6144, 512, 32768);
 		b.pop();
 		b.push("objects");
-		MESH_OBJECTS = b.comment("FarMesh observed surface details: retain real roofs, walls, tree trunks and leaves as coloured 1-block columns from already loaded chunks. The server captures within a bounded budget and keeps a separate disk cache; the client draws prepared geometry beyond vanilla/DH coverage. Both ends may disable it; no chunks are generated or force-loaded for this feature.").define("meshObjects", true);
-		MESH_OBJECTS_RADIUS = b.comment("Horizontal reach in blocks for observed FarMesh buildings and trees. Client requests are capped by the server's setting. Unknown chunks remain procedural terrain; memory, work and upload limits still apply.").defineInRange("meshObjectsRadius", 2048, 256, 4096);
+		MESH_OBJECTS = b.comment("FarMesh world details: retain real roofs, walls, tree trunks and leaves with materials and light, and draw distance-dependent LODs beyond actual vanilla/DH coverage. Both ends may disable it. Data, workers, transfer and GPU uploads are bounded.").define("meshObjects", true);
+		MESH_OBJECTS_RADIUS = b.comment("Horizontal reach in blocks for FarMesh world details. Client requests are capped by the server. Fine details are kept near the viewer; farther data uses coarser geometry. Unknown data stays distinct from complete empty terrain.").defineInRange("meshObjectsRadius", 2048, 256, 4096);
+		MESH_OBJECTS_GENERATE = b.comment("Server: prepare real terrain beyond loaded chunks for subscribed FarMesh viewers, using bounded asynchronous non-ticking chunk requests. Uses this world's actual generator and saves its results; existing data is reused. Stops starting work while the server is busy. Independent of the old rough-height sampler.").define("meshObjectsGenerate", true);
+		MESH_OBJECTS_GENERATION_CONCURRENCY = b.comment("Maximum simultaneous FarMesh terrain preparation requests across all dimensions and viewers. A prepared chunk is released after its immutable snapshot is captured or its lease expires.").defineInRange("meshObjectsGenerationConcurrency", 2, 1, 4);
+		MESH_OBJECTS_GENERATION_MAX_MSPT = b.comment("Do not start background FarMesh terrain generation while the server's average tick time exceeds this many milliseconds. Existing work is drained and leases still expire.").defineInRange("meshObjectsGenerationMaxMspt", 35.0, 10.0, 45.0);
+		MESH_OBJECTS_DH_IMPORT = b.comment("Client: read complete already available Distant Horizons columns, including materials and light, on a dedicated bounded worker. Does not write DH settings or its database. Unsupported APIs or a stuck query disable this source without blocking rendering.").define("meshObjectsDhImport", true);
+		MESH_OBJECTS_CITIES = b.comment("Allow existing campaign city preparation and construction to progress for nearby subscribed FarMesh viewers before they physically reach the city. Uses the city's real protected/journaled plan and existing work limits. Requires meshObjectsGenerate.").define("meshObjectsCities", true);
 		b.pop();
 		b.push("client");
 		CLIENT_ON = b.comment("With Distant Horizons installed: flying faster than minSpeed, the ground ahead is asked of the server and drawn by Distant Horizons as plain coloured blocks 16 wide, where neither chunks nor Distant Horizons' own far terrain are there yet. Off: nothing is asked or drawn.").define("enabled", true);
@@ -153,6 +161,12 @@ public final class DhGroundConfig {
 	public static int meshObjectsRadius() {
 		return Math.max(256, Math.min(4096, of(MESH_OBJECTS_RADIUS, 2048)));
 	}
+
+	public static boolean meshObjectsGenerate() { return on(MESH_OBJECTS_GENERATE, true); }
+	public static boolean meshObjectsDhImport() { return on(MESH_OBJECTS_DH_IMPORT, true); }
+	public static boolean meshObjectsCities() { return on(MESH_OBJECTS_CITIES, true); }
+	public static int meshObjectsGenerationConcurrency() { return Math.max(1, Math.min(4, of(MESH_OBJECTS_GENERATION_CONCURRENCY, 2))); }
+	public static double meshObjectsGenerationMaxMspt() { return Math.max(10.0, Math.min(45.0, of(MESH_OBJECTS_GENERATION_MAX_MSPT, 35.0))); }
 
 	/** /radar_farmesh: switched and written back to the file. */
 	public static void setMesh(boolean v) {

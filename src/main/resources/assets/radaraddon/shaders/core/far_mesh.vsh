@@ -34,7 +34,13 @@ out float curveSagV;
 out vec3 normalV;
 out vec3 upV;
 out vec3 viewPos;
+out vec2 objectLight;
+out float objectWorldY;
+out vec3 objectNormal;
 void main() {
+    objectLight = vec2(float(UV2.x & 15), float((UV2.x >> 4) & 15));
+    objectWorldY = Position.y;
+    objectNormal = Normal;
     vec3 rel = Position + FarOrigin;
     vec3 p = Position;
     fadeV = 1.0;

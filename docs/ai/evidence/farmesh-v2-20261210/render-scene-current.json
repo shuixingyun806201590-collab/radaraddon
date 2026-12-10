@@ -1,0 +1,10 @@
+{
+  "production_vertices": 27486,
+  "occupied_pixels": 293430,
+  "red_roof_pixels": 24024,
+  "leaf_grass_pixels": 153513,
+  "shadow_changed_pixels_gt8": 65501,
+  "sun_direction_changed_pixels_gt8": 97241,
+  "day_mean_on_geometry": 52.723212804871125,
+  "night_mean_on_geometry": 4.779881629917414
+}

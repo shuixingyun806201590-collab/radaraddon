@@ -1,10 +1,13 @@
 package com.yourname.radaraddon.dhground;
 
+import java.io.PrintWriter;
+import java.io.StringWriter;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutionException;
@@ -29,6 +32,11 @@ public final class DhGroundObjectStore implements AutoCloseable {
     private final LinkedHashMap<Long, DhGroundObjectEntry> entries = new LinkedHashMap<>(64, .75f, true);
     private final LinkedHashMap<Long, DhGroundObjectEntry> pending = new LinkedHashMap<>();
     private final LinkedHashMap<Long, DhGroundObjectChunk> complete = new LinkedHashMap<>();
+    private final LinkedHashSet<Long> missing = new LinkedHashSet<>();
+    private final LinkedHashMap<Long, DhGroundObjectEdit> edits = new LinkedHashMap<>();
+    // Retain only revision proofs, not chunk arrays. A restored cache is provisional until real-world/DH source is checked.
+    private final LinkedHashMap<Long, Long> verified = new LinkedHashMap<>(64, .75f, true);
+    private Long priorityKey;
     private DhGroundObjectJob job;
     private long sequence, clock, warnedAt = Long.MIN_VALUE;
     private boolean closed;
@@ -57,6 +65,46 @@ public final class DhGroundObjectStore implements AutoCloseable {
                 && (job == null || job.entry != e) && pending.size() < MAX_REQUESTS) pending.put(key, e);
     }
 
+    /** Missing is emitted only after this cache's on-disk lookup has completed. */
+    public List<Long> drainMissing(int max) {
+        List<Long> out = new ArrayList<>();
+        for (var it = missing.iterator(); it.hasNext() && out.size() < Math.max(0, Math.min(32, max));) {
+            out.add(it.next()); it.remove();
+        }
+        return out;
+    }
+    private void needWorld(DhGroundObjectEntry e) {
+        if (e.diskKnown && e.captured == Long.MIN_VALUE && missing.size() < MAX_REQUESTS) missing.add(e.key);
+    }
+    public boolean current(int cx, int cz) {
+        DhGroundObjectEntry e = entries.get(DhGroundObjectChunk.key(cx, cz));
+        return e != null && e.chunk != null && e.captured != Long.MIN_VALUE && !edits.containsKey(e.key);
+    }
+    /** Keeps the lease request alive without discarding a detached in-progress copy. */
+    public void prepared(int cx, int cz, long tick) {
+        request(cx, cz, tick);
+        DhGroundObjectEntry e = entries.get(DhGroundObjectChunk.key(cx, cz));
+        if (e != null && !current(cx, cz) && (job == null || job.entry != e)) {
+            DhGroundObjectEdit edit = edits.get(e.key);
+            e.retryAt = edit == null ? 0 : edit.readyAt;
+            if (tick >= e.retryAt && pending.size() < MAX_REQUESTS) pending.put(e.key, e);
+        }
+    }
+    public void changed(int cx, int cz, long tick) {
+        request(cx, cz, tick); dirty(cx, cz); priorityKey = DhGroundObjectChunk.key(cx, cz);
+        DhGroundObjectEntry e = entries.get(priorityKey);
+        if (e != null) { DhGroundObjectEdit edit = new DhGroundObjectEdit(tick); edits.put(e.key, edit); e.retryAt = edit.readyAt; }
+    }
+    /** Owner-thread import; actual captures/edits and already complete local records always win. */
+    public boolean importExisting(DhGroundObjectChunk chunk, long tick) {
+        if (closed || chunk == null) return false;
+        request(chunk.chunkX, chunk.chunkZ, tick);
+        DhGroundObjectEntry e = entries.get(chunk.key());
+        if (e == null || !e.diskKnown || e.loading || e.captured != Long.MIN_VALUE || e.generation != 0 || (job != null && job.entry == e)) return false;
+        e.captured = tick; e.retryAt = tick + REFRESH_TICKS; e.diskKnown = true;
+        pending.remove(e.key); missing.remove(e.key); install(e, chunk, true); validated(e); return true;
+    }
+
     public DhGroundObjectChunk get(int cx, int cz) {
         DhGroundObjectEntry e = entries.get(DhGroundObjectChunk.key(cx, cz)); return e == null ? null : e.chunk;
     }
@@ -65,7 +113,7 @@ public final class DhGroundObjectStore implements AutoCloseable {
     public void dirty(int cx, int cz) {
         DhGroundObjectEntry e = entries.get(DhGroundObjectChunk.key(cx, cz));
         if (closed || e == null) return;
-        e.generation++; e.captured = Long.MIN_VALUE; e.retryAt = 0; e.diskKnown = true; e.requested = clock;
+        verified.remove(e.key); e.generation++; e.captured = Long.MIN_VALUE; e.retryAt = 0; e.diskKnown = true; e.requested = clock;
         if (pending.size() < MAX_REQUESTS) pending.put(e.key, e);
     }
 
@@ -89,21 +137,26 @@ public final class DhGroundObjectStore implements AutoCloseable {
         clock = tick;
         for (DhGroundObjectDiskLoad loaded : disk.drain(4)) restored(loaded);
         flush(4);
+        scheduleEdits(tick, deadlineNanos);
         if (job != null) advance(tick, deadlineNanos);
         if (job != null || System.nanoTime() >= deadlineNanos) return false;
         int skipped = 0;
         while (!pending.isEmpty() && skipped++ < 16 && System.nanoTime() < deadlineNanos) {
-            var it = pending.entrySet().iterator(); DhGroundObjectEntry e = it.next().getValue(); it.remove();
+            DhGroundObjectEntry e = priorityKey == null ? null : pending.remove(priorityKey);
+            priorityKey = null;
+            if (e == null) { var it = pending.entrySet().iterator(); e = it.next().getValue(); it.remove(); }
             if (entries.get(e.key) != e || tick - e.requested > REQUEST_TTL_TICKS || tick < e.retryAt) continue;
+            DhGroundObjectEdit edit = edits.get(e.key);
+            if (edit != null && tick < edit.readyAt) continue;
             // A cheap non-loading check prevents a queue of disk-only, unloaded chunks consuming all copy attempts.
             if (level.getChunkSource().getChunkNow(e.x, e.z) == null
                     || com.yourname.radaraddon.vs2.VS2ReflectionHelper.isShipyardClaimChunk(level, e.x, e.z)) {
-                e.retryAt = tick + RETRY_TICKS; continue;
+                needWorld(e); e.retryAt = tick + RETRY_TICKS; continue;
             }
             long start = System.nanoTime(); copyAttempts++;
             DhGroundObjectSnapshot snapshot;
             try { snapshot = DhGroundObjectCapture.copy(level, e.x, e.z, deadlineNanos); }
-            catch (RuntimeException failure) { snapshot = null; warning("Observed copy rejected: " + failure, tick); }
+            catch (RuntimeException | LinkageError failure) { snapshot = null; warning("Observed copy rejected", failure, tick); }
             lastCopyNanos = System.nanoTime() - start; maxCopyNanos = Math.max(maxCopyNanos, lastCopyNanos);
             if (snapshot == null) { copyRejected++; e.retryAt = tick + RETRY_TICKS; return true; }
             DhGroundObjectJob next = new DhGroundObjectJob(e, snapshot); job = next;
@@ -138,11 +191,26 @@ public final class DhGroundObjectStore implements AutoCloseable {
             if (!active.buildFuture.isDone()) return;
             DhGroundObjectChunk built = active.buildFuture.get();
             active.entry.captured = tick; active.entry.retryAt = tick + REFRESH_TICKS; active.entry.diskKnown = true;
-            install(active.entry, built, true); job = null;
-        } catch (ExecutionException | RuntimeException failure) {
-            buildRejected++; active.entry.retryAt = tick + REFRESH_TICKS; job = null;
-            warning("Observed chunk retained previous complete geometry: " + failure.getClass().getSimpleName() + ": " + failure.getMessage(), tick);
+            DhGroundObjectEdit edit = edits.get(active.entry.key);
+            if (edit != null) {
+                if (edit.confirming) edits.remove(active.entry.key);
+                else { edit.confirming = true; edit.readyAt = Math.max(tick + 2, edit.confirmAt); active.entry.retryAt = edit.readyAt; }
+            }
+            install(active.entry, built, true); validated(active.entry); job = null;
+        } catch (ExecutionException failure) {
+            Throwable cause = failure.getCause() == null ? failure : failure.getCause();
+            rejected(active, tick);
+            if (cause instanceof Error fatal && !(fatal instanceof LinkageError)) throw fatal;
+            warning("Observed chunk retained previous complete geometry", cause, tick);
+        } catch (RuntimeException | LinkageError failure) {
+            rejected(active, tick);
+            warning("Observed chunk retained previous complete geometry", failure, tick);
         } catch (InterruptedException failure) { Thread.currentThread().interrupt(); active.cancel(); job = null; }
+        catch (Error fatal) { active.cancel(); job = null; throw fatal; }
+    }
+
+    private void rejected(DhGroundObjectJob active, long tick) {
+        buildRejected++; active.entry.retryAt = tick + REFRESH_TICKS; active.cancel(); job = null;
     }
 
     private void restored(DhGroundObjectDiskLoad loaded) {
@@ -153,10 +221,15 @@ public final class DhGroundObjectStore implements AutoCloseable {
         e.loading = false;
         if (e.generation != loaded.generation()) return;
         e.diskKnown = true;
-        if (e.chunk == null && loaded.chunk() != null) install(e, loaded.chunk(), false);
+        if (e.chunk == null && loaded.chunk() != null) {
+            install(e, loaded.chunk(), false);
+            if (verified.getOrDefault(e.key, -1L) == e.chunk.revision) e.captured = clock;
+        }
+        needWorld(e);
     }
 
     private void install(DhGroundObjectEntry e, DhGroundObjectChunk next, boolean persist) {
+        missing.remove(e.key);
         if (e.chunk != null && e.chunk.sameContent(next)) return;
         if (persist) {
             if (sequence == Long.MAX_VALUE) throw new IllegalStateException("Observed revision exhausted");
@@ -173,12 +246,31 @@ public final class DhGroundObjectStore implements AutoCloseable {
         if (e.dirty && disk.put(e.chunk)) e.dirty = false;
     }
 
+    private void scheduleEdits(long tick, long deadline) {
+        int examined = 0;
+        for (var it = edits.entrySet().iterator(); it.hasNext() && examined++ < MAX_REQUESTS && System.nanoTime() < deadline;) {
+            var next = it.next(); DhGroundObjectEntry e = entries.get(next.getKey());
+            if (e == null) { it.remove(); continue; }
+            if (tick - e.requested > REQUEST_TTL_TICKS && (job == null || job.entry != e)) {
+                e.captured = Long.MIN_VALUE; verified.remove(e.key); it.remove(); continue;
+            }
+            if (tick >= next.getValue().readyAt && (job == null || job.entry != e) && pending.size() < MAX_REQUESTS) pending.put(e.key, e);
+        }
+    }
+
+    private void validated(DhGroundObjectEntry e) {
+        if (edits.containsKey(e.key)) return;
+        verified.put(e.key, e.chunk.revision);
+        while (verified.size() > 8192) { var it = verified.entrySet().iterator(); it.next(); it.remove(); }
+    }
+
     private boolean evict() {
         for (var it = entries.entrySet().iterator(); it.hasNext();) {
             DhGroundObjectEntry e = it.next().getValue();
-            if (e.loading || pending.containsKey(e.key) || (job != null && job.entry == e)) continue;
+            if (e.loading || pending.containsKey(e.key) || (job != null && job.entry == e)
+                    || (edits.containsKey(e.key) && clock - e.requested <= REQUEST_TTL_TICKS)) continue;
             if (e.dirty && disk.isWriting() && !disk.put(e.chunk)) continue;
-            it.remove(); return true;
+            missing.remove(e.key); edits.remove(e.key); it.remove(); return true;
         }
         return false;
     }
@@ -191,8 +283,12 @@ public final class DhGroundObjectStore implements AutoCloseable {
         }
     }
 
-    private void warning(String message, long tick) {
-        if (warn != null && (warnedAt == Long.MIN_VALUE || tick - warnedAt >= 200)) { warnedAt = tick; warn.accept(message); }
+    private void warning(String message, Throwable failure, long tick) {
+        if (warn != null && (warnedAt == Long.MIN_VALUE || tick - warnedAt >= 200)) {
+            warnedAt = tick;
+            StringWriter stack = new StringWriter(); failure.printStackTrace(new PrintWriter(stack));
+            warn.accept(message + "\n" + stack);
+        }
     }
 
     @Override public void close() {
@@ -200,6 +296,6 @@ public final class DhGroundObjectStore implements AutoCloseable {
         closed = true;
         if (job != null) { job.cancel(); job = null; }
         worker.shutdownNow(); flush(DhGroundObjectDisk.MAX_PENDING_WRITES); disk.close();
-        entries.clear(); pending.clear(); complete.clear();
+        entries.clear(); pending.clear(); complete.clear(); missing.clear(); edits.clear(); verified.clear(); priorityKey = null;
     }
 }

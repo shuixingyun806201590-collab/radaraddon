@@ -1,0 +1,6 @@
+exit=1
+BEFORE realBytes=67046048 chunks=452 incomingExtra=142848 max=67108864
+AFTER fineCPU=19 fineLIVEsame=true coarseCPU=20 parentReplacesFine=true fineReplacesParent=false owners=12 dirty=false->false waiting=false->false
+Exception in thread "main" java.lang.AssertionError: older retained fine may not mask newer committed authoritative parent indefinitely without pending replacement
+	at com.yourname.radaraddon.dhground.client.AuthorityPressureCheck.check(AuthorityPressureCheck.java:15)
+	at com.yourname.radaraddon.dhground.client.AuthorityPressureCheck.main(AuthorityPressureCheck.java:59)

@@ -100,14 +100,23 @@ final class CampaignCityBuild {
 
     private static int prepare(ServerLevel l, CampaignSavedData d, CampaignCityData cd, int zone, CampaignCityWork w) {
         int r = cd.radius[zone], size = CityHeights.span(r), x0 = cd.x[zone] - size / 2, z0 = cd.z[zone] - size / 2;
+        boolean close = near(l, cd.x[zone], cd.z[zone], r + NEAR);
+        boolean remote = CampaignCityFarWork.allowed(l, cd.x[zone], cd.z[zone], size);
+        if (w.far != null && !remote) {
+            // No committed city has been changed during preparation. Release an abandoned remote job instead of
+            // leaving its phase permanently blocking every other city's preparation. A nearby player resumes the normal path.
+            reset(l, zone, w);
+            if (!close) return 0;
+        }
+        if (w.far != null && !CampaignCityFarWork.hasBudget(l)) { w.far.release(l); w.releasePondDependencies(); return 0; }
         switch (w.phase) {
             case 0: {
-                if (!near(l, cd.x[zone], cd.z[zone], r + NEAR)) return 0;
+                if (!close && (!remote || !CampaignCityFarWork.hasBudget(l))) return 0;
                 // CITY-21: a test capital's way in, as /campaign cities capital gave it, also after a restart (it lies CAPITAL_WAY_IN past
                 // the rim; a capital whose stored way in is a road's end there loses nothing by keeping it)
                 boolean byCommand = FORCED[zone] || cd.radius[zone] >= CityParams.CAPITAL_SAVED
                         && Math.abs(Math.hypot(cd.ex[zone] - cd.x[zone], cd.ez[zone] - cd.z[zone]) - (r + CampaignCities.CAPITAL_WAY_IN)) < 1.5;
-                if (preparing(zone)) return 0;                       // CITY-31: one city prepared at a time (the chunk leases' cap)
+                if (preparing(zone, !close)) return 0;                // one remote preparation; nearby player work may take priority
                 int[] entry = byCommand ? new int[]{cd.ex[zone], cd.ez[zone], cd.ey[zone]} : roadEnd(l, zone, cd);
                 // CITY-31 (user 11-05 "开始做自动刷出了"): no road fixed to it yet - the town does not wait: its own way in, chosen when it was
                 // sited (towards the player it was sited for), or for a town sited before CITY-31 worked out now towards the nearest player
@@ -129,11 +138,14 @@ final class CampaignCityBuild {
                 }
                 cd.ex[zone] = entry[0]; cd.ez[zone] = entry[1]; cd.ey[zone] = entry[2];
                 w.heights = new CityHeights(x0, z0, size, l.getSeaLevel());
+                if (!close) w.far = new CampaignCityFarWork(x0, z0, size, OWNERS[zone]);
                 w.attempts = 0; w.snapX = 0; w.phase = 1; w.band = 0; w.requested = false; w.loaded = false;
-                CampaignCities.tell(l, zone, "开始准备" + (cd.own[zone] ? "（还没有路通到，自己开进城口）" : "") + "：分 " + bands(x0, size) + " 片借区块、读地形（要几分钟，人别走远），然后规划约十几秒");
+                CampaignCities.tell(l, zone, "开始准备" + (cd.own[zone] ? "（还没有路通到，自己开进城口）" : "")
+                        + (w.far == null ? "：分 " + bands(x0, size) + " 片读取地形，然后规划" : "：提前逐区块读取地形，完成后规划并施工"));
                 return 0;
             }
             case 1: {                                                // CITY-21: borrow the band's chunks (renewed every 20 ticks), wait until all are loaded
+                if (w.far != null) { if (w.far.snapshot(l, w)) startPlan(cd, zone, w); return 0; }
                 if (borrow(l, zone, w, x0, z0, size)) w.phase = 2;
                 return 0;
             }
@@ -173,11 +185,14 @@ final class CampaignCityBuild {
                     CampaignCities.capitalFailed(l, zone, sx, sz, why);
                     return 0;
                 }
-                verifyOrder(w, x0, size);
+                if (w.far == null) verifyOrder(w, x0, size); else w.far.startVerify(w);
                 w.verifyAt = 0; w.blockedSome = false; w.phase = 4; w.band = 0; w.requested = false; w.loaded = false;
                 return 0;
             }
             case 4: {                                                // virtual run against the real blocks, a band of chunks at a time
+                if (w.far != null) {
+                    if (!w.far.verify(l, w)) return 0;
+                } else {
                 while (w.band < bands(x0, size) && w.verifyAt >= w.vstart[w.band + 1]) nextBand(l, zone, w);   // bands with no block of the plan
                 if (w.band < bands(x0, size)) {
                     if (!borrow(l, zone, w, x0, z0, size)) return 0;
@@ -193,6 +208,7 @@ final class CampaignCityBuild {
                     w.verifyAt = k;
                     if (k >= stop) nextBand(l, zone, w);
                     return 0;
+                }
                 }
                 if (w.blockedSome && ++w.attempts < MAX_ATTEMPTS) {
                     RadarAddonMod.LOGGER.info("Campaign city zone {}: virtual run met {} kept columns; planned again round them ({}/{})", zone, w.heights.blocked.size(), w.attempts, MAX_ATTEMPTS);
@@ -218,6 +234,7 @@ final class CampaignCityBuild {
                 cd.state[zone] = CampaignCityData.BUILDING;
                 cd.setDirty();
                 AmmoChunkLeases.release(l, OWNERS[zone]);
+                if (w.far != null) w.far.release(l);
                 w.phase = 5;
                 RadarAddonMod.LOGGER.info("Campaign city zone {} planned for good: {} houses, {} blocks, {} kept columns left out", zone, w.plan.houses.size(), w.ox.length, w.heights.blocked.size());
                 if (FORCED[zone] || w.plan.airport != null) {
@@ -226,7 +243,7 @@ final class CampaignCityBuild {
                     boolean made = w.plan.log.stream().anyMatch(s0 -> s0.contains("ground made for it")), drained = w.plan.log.stream().anyMatch(s0 -> s0.contains("ground drained"));
                     CampaignCities.tell(l, zone, "规划完成：" + w.plan.name + w.plan.styleWords() + "，" + w.plan.houses.size() + " 栋房子" + w.plan.squareWords() + w.plan.portWords() + (w.plan.airport != null ? "，机场在中心以外 " + (int) Math.hypot(w.plan.airport.x((int) com.yourname.radaraddon.campaign.city.CityAirport.AC, 60) - cd.x[zone], w.plan.airport.z((int) com.yourname.radaraddon.campaign.city.CityAirport.AC, 60) - cd.z[zone]) + " 格" : "")
                             + (made ? "，机场场地是改地形造出来的" : "") + (drained ? "，城里的浅水塘填平了" : "") + (fill + cut > 0 ? "，场地四周修坡（填 " + fill + "、挖 " + cut + " 方块）" : "")
-                            + "，共 " + w.ox.length + " 个方块。开始施工：离你近的区块先盖，人要在附近");
+                            + "，共 " + w.ox.length + " 个方块。开始施工：离你近的区块先盖");
                 } else CampaignCities.tell(l, zone, "规划完成：" + w.plan.name + w.plan.styleWords() + "（" + CityIdentity.zh(w.plan.kind, w.plan.province, false) + "），" + w.plan.houses.size() + " 栋房子"
                         + w.plan.squareWords() + w.plan.portWords() + "，共 " + w.ox.length + " 个方块。开始施工：离人近的区块先盖");
                 w.requested = false;
@@ -352,6 +369,17 @@ final class CampaignCityBuild {
     // ------------------------------------------------------------------ building
 
     private static int build(ServerLevel l, CampaignCityData cd, int zone, CampaignCityWork w, int budget) {
+        int size = CityHeights.span(cd.radius[zone]);
+        boolean remote = CampaignCityFarWork.allowed(l, cd.x[zone], cd.z[zone], size) && CampaignCityFarWork.hasBudget(l);
+        if (remote && w.far == null && !near(l, cd.x[zone], cd.z[zone], cd.radius[zone] + NEAR)) {
+            if (w.localShapes != null) { w.localShapes.release(l); w.localShapes = null; }
+            w.far = new CampaignCityFarWork(cd.x[zone] - size / 2, cd.z[zone] - size / 2, size, OWNERS[zone]);
+        }
+        if (w.far != null && !remote) {
+            w.far.pause(l);
+            w.releasePondDependencies();
+            if (!near(l, cd.x[zone], cd.z[zone], cd.radius[zone] + NEAR)) return 0;
+        }
         if (w.phase != 5 || w.plan == null) {
             if (w.phase == 3 && w.future != null) {               // a building city re-plans from its saved snapshot after a restart
                 if (!w.future.isDone()) return 0;
@@ -385,16 +413,42 @@ final class CampaignCityBuild {
             for (long c : w.order) {
                 // CITY-15: a chunk felling its trees looks round more than it writes; the time cap keeps the tick short
                 if (written >= budget || System.nanoTime() - t0 > TICK_NANOS) break;
-                if (cd.doneChunks[zone].contains(c) || l.getChunkSource().getChunkNow(ChunkPos.getX(c), ChunkPos.getZ(c)) == null) continue;
-                written += w.write(l, j, ground, c, budget - written, id -> state(w.plan.palette.get(id)), done, cd.doneChunks[zone]);
-                if (done[0]) { cd.doneChunks[zone].add(c); cd.setDirty(); w.reshape(l, c, cd.doneChunks[zone]); }
+                if (cd.doneChunks[zone].contains(c)) continue;
+                if (w.far != null && remote && !w.far.claim(l, c)) break;
+                if (l.getChunkSource().getChunkNow(ChunkPos.getX(c), ChunkPos.getZ(c)) == null) continue;
+                w.remoteWriting = w.far != null && remote;
+                int changed = w.write(l, j, ground, c, budget - written, id -> state(w.plan.palette.get(id)), done, cd.doneChunks[zone]);
+                written += changed;
+                if (changed > 0) com.yourname.radaraddon.dhground.DhGroundObjectServer.changed(l, ChunkPos.getX(c), ChunkPos.getZ(c));
+                if (done[0]) {
+                    cd.doneChunks[zone].add(c); cd.setDirty();
+                    if (w.far == null || !remote) w.reshape(l, c, cd.doneChunks[zone]);
+                    w.releasePondDependencies();
+                }
+                if (w.far != null && remote) { if (done[0]) w.far.release(l); break; }
             }
         } finally {
             CampaignCityLock.writing = -1;
         }
         // CITY-28: the freight line's curves into their end blocks once both are built (the city stays building until they are in)
-        int curvesLeft = w.plan.railCurves.isEmpty() ? 0 : w.curves(l, cd.doneChunks[zone]);
+        int curvesLeft = w.plan.railCurves.isEmpty() ? 0
+                : w.far != null && remote && cd.doneChunks[zone].size() >= w.byChunk.size()
+                    ? w.far.curves(l, w, cd.doneChunks[zone], !farPairBusy(zone)) : w.curves(l, cd.doneChunks[zone]);
+        boolean shaped = false;
         if (cd.doneChunks[zone].size() >= w.byChunk.size() && curvesLeft == 0) {
+            CampaignCityFarWork finishing = w.far;
+            if (finishing == null) {
+                if (w.localShapes == null) w.localShapes = CampaignCityFarWork.loadedShapes(UUID.nameUUIDFromBytes(
+                        ("radaraddon-city-local-shapes-" + zone).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+                finishing = w.localShapes;
+            }
+            boolean remoteShapes = w.far != null && remote;
+            shaped = finishing.shapes(l, w, !remoteShapes || !farPairBusy(zone), remoteShapes);
+        }
+        if (shaped && curvesLeft == 0) {
+            if (w.far != null) w.far.release(l);
+            if (w.localShapes != null) { w.localShapes.release(l); w.localShapes = null; }
+            w.releasePondDependencies();
             cd.state[zone] = CampaignCityData.BUILT;
             cd.setDirty();
             RadarAddonMod.LOGGER.info("Campaign city of zone {} complete ({} blocks journaled)", zone, j.size());
@@ -490,6 +544,12 @@ final class CampaignCityBuild {
 
     private static void reset(ServerLevel l, int zone, CampaignCityWork w) {
         AmmoChunkLeases.release(l, OWNERS[zone]);
+        if (w.far != null) {
+            w.far.release(l); w.far = null;
+            if (w.future != null) w.future.cancel(true);
+            if (w.entry != null) { w.entry.cancel(true); w.entry = null; }
+        }
+        if (w.localShapes != null) { w.localShapes.release(l); w.localShapes = null; }
         w.clearPondWork(); // explicit undo/drop/forced paths retire the persistent intent before reaching this reset
         w.phase = 0; w.plan = null; w.future = null; w.heights = null; w.requested = false; w.band = 0; w.loaded = false; w.vorder = null; w.vstart = null;
     }
@@ -501,10 +561,18 @@ final class CampaignCityBuild {
     }
 
     /** CITY-31: another city is in its preparation (borrowing chunks, reading the ground, planning, its virtual run). */
-    private static boolean preparing(int self) {
+    private static boolean preparing(int self, boolean remote) {
         for (int k = 0; k < SLOTS; k++) {
             CampaignCityWork w = WORK[k];
-            if (k != self && w != null && w.phase >= 1 && w.phase <= 4) return true;
+            if (k != self && w != null && w.phase >= 1 && w.phase <= 4 && (remote || w.far == null)) return true;
+        }
+        return false;
+    }
+
+    private static boolean farPairBusy(int self) {
+        for (int k = 0; k < SLOTS; k++) {
+            CampaignCityWork other = WORK[k];
+            if (k != self && other != null && other.far != null && other.far.holdsCurvePair()) return true;
         }
         return false;
     }
@@ -550,7 +618,7 @@ final class CampaignCityBuild {
     static String status(ServerLevel l, net.minecraft.world.phys.Vec3 at) {
         CampaignCityData cd = CampaignCityData.get(l);
         StringBuilder sb = new StringBuilder();
-        String[] phases = {"等玩家靠近", "借区块", "读地面", "规划中", "虚拟施工", "施工"};
+        String[] phases = {"等候准备", "借区块", "读地面", "规划中", "虚拟施工", "施工"};
         for (int z = 0; z < SLOTS; z++) {
             if (cd.state[z] == CampaignCityData.NONE && !UNDO[z]) continue;   // CITY-31: the places in use only
             sb.append("城").append(z).append("（区").append(CampaignCityData.zoneOf(z)).append("）").append(' ').append(CampaignCityData.STATES[Math.min(cd.state[z], CampaignCityData.STATES.length - 1)]);
@@ -565,11 +633,15 @@ final class CampaignCityBuild {
             if (at != null && cd.sited(z)) {
                 int dist = (int) Math.hypot(at.x - cd.x[z], at.z - cd.z[z]), need = cd.radius[z] + NEAR;
                 sb.append(" 离你 ").append(dist).append(" 格");
-                if (cd.state[z] == CampaignCityData.SITED && dist > need) sb.append("（要走到 ").append(need).append(" 格内才开始准备）");
+                if (cd.state[z] == CampaignCityData.SITED && dist > need) {
+                    if (CampaignCityFarWork.allowed(l, cd.x[z], cd.z[z], CityHeights.span(cd.radius[z]))) sb.append("（远景范围内，可提前准备）");
+                    else sb.append("（走到 ").append(need).append(" 格内可开始准备）");
+                }
             }
             if (w != null && (w.phase == 1 || w.phase == 2 || w.phase == 4) && cd.state[z] == CampaignCityData.SITED) {   // CITY-21: which band of the square
                 int size = CityHeights.span(cd.radius[z]);
-                sb.append(" 第").append(Math.min(w.band + 1, bands(cd.x[z] - size / 2, size))).append('/').append(bands(cd.x[z] - size / 2, size)).append("片");
+                if (w.far != null) sb.append(" 提前逐区块准备");
+                else sb.append(" 第").append(Math.min(w.band + 1, bands(cd.x[z] - size / 2, size))).append('/').append(bands(cd.x[z] - size / 2, size)).append("片");
             }
             if (cd.state[z] >= CampaignCityData.BUILDING && w != null && w.byChunk != null) sb.append(" 区块 ").append(cd.doneChunks[z].size()).append('/').append(w.byChunk.size());
             sb.append(CampaignCityGuns.words(cd, z));                // PL-016 S4a: its air defence
@@ -652,6 +724,13 @@ final class CampaignCityBuild {
     }
 
     static void clear() {
+        for (CampaignCityWork w : WORK) if (w != null) {
+            if (w.far != null) w.far.release(null);
+            if (w.localShapes != null) { w.localShapes.release(null); w.localShapes = null; }
+            w.releasePondDependencies();
+            if (w.future != null) w.future.cancel(true);
+            if (w.entry != null) w.entry.cancel(true);
+        }
         for (int z = 0; z < SLOTS; z++) { WORK[z] = null; JOURNALS[z] = null; UNDO[z] = false; STALE[z] = false; EMPTY_CHECKED[z] = false; WHO[z] = null; WHO_FUTURE[z] = null; WHO_SITE[z] = 0; FORCED[z] = false; }
         STATES.clear();
         CampaignCityAnnounce.clear();

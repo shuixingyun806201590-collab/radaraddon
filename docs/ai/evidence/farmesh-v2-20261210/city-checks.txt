@@ -1,0 +1,2 @@
+[13:11:18] [main/INFO]: Campaign city zone 0 planned for good: 0 houses, 1 blocks, 0 kept columns left out
+[13:11:18] [main/INFO]: [STDOUT]: PASS remote_city_checks=370 actualMC=BlockState,FluidState,ChunkPos,ShapeUpdate apiCompile=ServerLevel,ServerChunkCache explicitBoundary=level,tickets,road,planner liveServer=false

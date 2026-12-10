@@ -1,0 +1,24 @@
+{
+  "minecraft": "1.20.1",
+  "source": "/workspace/scratch/9486b68cb995/continent-real-runtime/version-1.20.1.json",
+  "libraries": [
+    {
+      "artifact": {
+        "path": "org/lwjgl/lwjgl-stb/3.3.1/lwjgl-stb-3.3.1.jar",
+        "sha1": "b119297cf8ed01f247abe8685857f8e7fcf5980f",
+        "size": 112380,
+        "url": "https://libraries.minecraft.net/org/lwjgl/lwjgl-stb/3.3.1/lwjgl-stb-3.3.1.jar"
+      },
+      "verified": true
+    },
+    {
+      "artifact": {
+        "path": "org/lwjgl/lwjgl-stb/3.3.1/lwjgl-stb-3.3.1-natives-linux.jar",
+        "sha1": "3ee7aec8686e52867677110415566a5342a80230",
+        "size": 227237,
+        "url": "https://libraries.minecraft.net/org/lwjgl/lwjgl-stb/3.3.1/lwjgl-stb-3.3.1-natives-linux.jar"
+      },
+      "verified": true
+    }
+  ]
+}

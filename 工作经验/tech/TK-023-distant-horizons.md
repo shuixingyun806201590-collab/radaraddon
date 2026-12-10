@@ -1,6 +1,6 @@
 # TK-023 与 Distant Horizons 对接（远景、高速地面、服务端限流）
 
-- 状态：已缓解（容器已验，用户整合包待验）｜首次：2026-11-18｜最近复发：—｜耗时：约 6 轮
+- 状态：已缓解（容器已验，用户整合包待验）｜首次：2026-11-18｜最近复发：2026-12-10（V2 驻留交接）｜耗时：约 6 轮
 - 关键词：DH Distant Horizons 2.4.5 远景 LOD 高速没有地面 飞行 地平线 服务器装DH卡 pregen 预生成 playerBandwidthLimit setApiValue overwriteChunkDataAsync registerWorldGeneratorOverride N-sized 低精度 customRenderObjectFactory DhApiRenderableBox getColumnDataAtBlockPos setPosRaw 同步加载
 - 牵涉模块：`dh/`（DH-A）、`dhground/`（DH-B）、`vs2/` 的高速保护（VSPEED-2 / 2b）
 - 相关任务卡 / 经验：策划卡 PL-024（分支 `plan/pl024-dh-ground-at-speed`，`docs/ai/tasks/2026-11-18-pl024-dh-ground-at-speed.md`）；[DH-B](../../docs/ai/tasks/2026-11-18-dh-b-rough-ground.md)；DH-A（`docs/ai/tasks/2026-11-18-dh-a-server-companion.md`，分支 `feat/dh-companion`）；[多船高速](../lessons/vs-many-fast-players.md)；[TK-017 台架](TK-017-real-game-test-in-container.md)
@@ -60,5 +60,7 @@
 - 容器台架：`tools/ai/vspeed2/dhground/README.md`。日志行：`[DhCompanion] looking after…`、`[DhGround] Distant Horizons found…`；命令 `/radar_dh`、`/radar_dhground`、`/radar_dhground_client`。
 
 ## 复发记录
+- 2026-12-10：V2 R1 首修后的范围/容量复发，见 [专项证据](../../docs/ai/evidence/farmesh-v2-20261210/r1bc/README.md)。驻留父页的来源/revision 权威不随 draw radius 消失；只有实际退场证明才要求父页当前可画。所有唤醒入口须保留 CPU 已退但 GPU 仍留的等待项，不能筛掉后清空。新粗数据已接受而细 CPU 因容量拒绝时，须去掉旧细 CPU 并标脏，保留旧 VBO 到真实父提交后交接；否则旧细几何永远遮新父。范围切换、三个唤醒入口及真实预算反例分别保留；最终源码/实机状态以本轮任务卡为准。
 - 2026-12-02：机场旧山、雾轮廓、高速近区与云闪烁；[根因/约束](../lessons/fm-dh-fog.md)、[任务](../../docs/ai/tasks/2026-12-02-farmesh-dh-cloud.md)。归属不等于像素深度/section 外框，raw near 不等于实际投影。高速放开两道名义近距禁画，真实列仍让位，原版编译槽核对绝对 origin。云需区分实测与缺测、统一历史足迹/平均年龄、用周期相位避免老世界 float 时间跳变，并在历史失效时完整恢复内部云图。近区/云 Java 与 GLSL 已隔离验证；opaque 海床误删水面等阻塞使整体仍重开，整包/实机未验。
+
 

@@ -1,0 +1,2724 @@
+{
+  "files": 388,
+  "production": 69,
+  "tools": 52,
+  "mismatches": [],
+  "details": [
+    {
+      "path": "AGENTS_HANDOFF.md",
+      "remote_blob": "2224d37dd557fd0d8b02b8544a4fd43785487772",
+      "local_blob": "2224d37dd557fd0d8b02b8544a4fd43785487772",
+      "sha256": "e5e5793065533bf9208a0a2bcbe61d5f08eb0b31c986f9e4de560ec1a71835d0",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/base-identity.json",
+      "remote_blob": "9ebf0ceba55c65065f6e9ca5b1a18689ae4093eb",
+      "local_blob": "9ebf0ceba55c65065f6e9ca5b1a18689ae4093eb",
+      "sha256": "e9ac767a7484e9eb6608a88f621f82905b6301c9f5db8afa189ffd7622e98034",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/build-prerequisites/head-results.json",
+      "remote_blob": "9f86b6127e7582265938b234c10da24dd7b1d3cb",
+      "local_blob": "9f86b6127e7582265938b234c10da24dd7b1d3cb",
+      "sha256": "b669820dfe74f3bb64128cdc105e98224805d56a3ac3dfee9ca166fbd5ef5b34",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/build-prerequisites/prerequisites.json",
+      "remote_blob": "65fb4618eb578bfe1369ebd04ad91b1b019c0695",
+      "local_blob": "65fb4618eb578bfe1369ebd04ad91b1b019c0695",
+      "sha256": "45112987ffd3cb3259d65b536ae454718cb73306be2fb14bf94da18c31c3f9b3",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/build-prerequisites/README.md",
+      "remote_blob": "2bf8c4109f8edf312adfa5ddfd651a6555b9c1f6",
+      "local_blob": "2bf8c4109f8edf312adfa5ddfd651a6555b9c1f6",
+      "sha256": "90277d0fd65e74149148459ae87f5330ee93dd0da50faf8973db45d13cd1fca3",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/candidate-code-sha256.txt",
+      "remote_blob": "64df87b0a84840a5febc8ab94eaebc014e30b2cf",
+      "local_blob": "64df87b0a84840a5febc8ab94eaebc014e30b2cf",
+      "sha256": "146d2b23560aaf8235b73edd1200e48966123a2597bafef1efc18736ff2640a8",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/capture-baseline-compile.txt",
+      "remote_blob": "7f4f99bbcf7206cd8ebe7d24b48c4c38db926c0c",
+      "local_blob": "7f4f99bbcf7206cd8ebe7d24b48c4c38db926c0c",
+      "sha256": "aa8d48ff9dadacb9b1925f67ae45754808e0234ef28697cd4ab0fee6df26803f",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/capture-baseline-counterexample.txt",
+      "remote_blob": "61fc7fd0bf3dfa6cf74a4f11dd37d8ad98f64310",
+      "local_blob": "61fc7fd0bf3dfa6cf74a4f11dd37d8ad98f64310",
+      "sha256": "1df44afe52db9998257706be2a9c3e5abca3156902eb67cc97ad796c53f51d0a",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/capture-baseline-sha256.txt",
+      "remote_blob": "fe22746fb7a11ad35d55fd0e4e4a1c64d6237bfe",
+      "local_blob": "fe22746fb7a11ad35d55fd0e4e4a1c64d6237bfe",
+      "sha256": "1ab5dbc1fc2df85b29fc783660268ef791899db1a8a795a0961ab38c6d2e9334",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/capture-checks.txt",
+      "remote_blob": "2207a21f3c4d2e6e49a486c72a93ff56e25cbc20",
+      "local_blob": "2207a21f3c4d2e6e49a486c72a93ff56e25cbc20",
+      "sha256": "a61126952cd827f556cdffa1c68b560361981cd081e33e424be1e526d4947406",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/capture-compile.txt",
+      "remote_blob": "b62eafded24aa085912b55874b9142b94514dd94",
+      "local_blob": "b62eafded24aa085912b55874b9142b94514dd94",
+      "sha256": "dece862a32d4e989fd23df958ea691a7e58fa3157857498e3049c7e8b6c37239",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/capture-counterexample-current.txt",
+      "remote_blob": "8bdfa2f273372a581e41347514ee2b687e8c1509",
+      "local_blob": "8bdfa2f273372a581e41347514ee2b687e8c1509",
+      "sha256": "9804b979d1190b65264f37a1d04a24b2a65ca975096c057b8fbe74fac9e67d4c",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/capture-files.txt",
+      "remote_blob": "d0aeafbc81d6c250d27af02e99b19091a1c908bc",
+      "local_blob": "d0aeafbc81d6c250d27af02e99b19091a1c908bc",
+      "sha256": "33ca2f76310640a3227d69a9fcba7c6e415b327f008595d7d42c7a5dca1a40ea",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/capture-legacy-checks.txt",
+      "remote_blob": "a1a25cf1cfff56cc10d51109b9bd93d4f10ff4c0",
+      "local_blob": "a1a25cf1cfff56cc10d51109b9bd93d4f10ff4c0",
+      "sha256": "1667b77d24a5943a10661885ce772775c2cf1288c7ec616fd137b3cc05b19ffb",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/capture-lit-terrain.txt",
+      "remote_blob": "58dab14c62990e950390242c82bf9738a3f5b2ed",
+      "local_blob": "58dab14c62990e950390242c82bf9738a3f5b2ed",
+      "sha256": "f6e1d382cc72267d70abc0e1824159990f4b8b5f596e928a66bb7296b0f3d67f",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/capture-material-regression.txt",
+      "remote_blob": "f012c35d4e4072f4cfb1e8e021d4ac2f99428606",
+      "local_blob": "f012c35d4e4072f4cfb1e8e021d4ac2f99428606",
+      "sha256": "9279d0c8b458172aad0b22ed3de5911e9809d779fb0aa79bb0d12c87a56de357",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/capture-real-snapshot-current.txt",
+      "remote_blob": "f7943d5c60f342a2ee4261bde50494c6ad46e282",
+      "local_blob": "f7943d5c60f342a2ee4261bde50494c6ad46e282",
+      "sha256": "9399ff1df58c08b433215b7037dd8e97ce7fb476cd5092bbffbcc15e60f38e11",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/capture-real-snapshot-previous.txt",
+      "remote_blob": "e88c5a175c8fbd23a05428793a4905d29ef505b3",
+      "local_blob": "e88c5a175c8fbd23a05428793a4905d29ef505b3",
+      "sha256": "96213eb5e086aaa917d2ad11b82ec6e30cdaf2f3ebbc30d0f7791001d02a7722",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/capture-real-snapshot-sha256.txt",
+      "remote_blob": "dcf65e3f8c80facf0cd7408398d69c05ea975c37",
+      "local_blob": "dcf65e3f8c80facf0cd7408398d69c05ea975c37",
+      "sha256": "3c518501db3c165b4a1bfff458704e770647825189669d011c7ebea253c177c3",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/capture-runtime-sha256.txt",
+      "remote_blob": "b0383749ab9409708a8e705d1f293d67c48f2ec8",
+      "local_blob": "b0383749ab9409708a8e705d1f293d67c48f2ec8",
+      "sha256": "fb6168eff5b6e12f5461e330c01d2d71e1c730486a7cf8aa5a392ac0a2584855",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/capture-source-sha256.txt",
+      "remote_blob": "4222b492ae00c6bc83ac319f9fd7a4a25e4ca2f4",
+      "local_blob": "4222b492ae00c6bc83ac319f9fd7a4a25e4ca2f4",
+      "sha256": "7d421a1fbe5957136c051e12362c8f22582c50aa28e7a8d3bf8b17378f3b40da",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/capture.md",
+      "remote_blob": "278b72c6a53e163d6c2a19c0ff01c763365c3a2f",
+      "local_blob": "278b72c6a53e163d6c2a19c0ff01c763365c3a2f",
+      "sha256": "d5b040990243048bf60b8321097849dbaf1c5f011bac23af97463eb6e3bf8086",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/city-checks.txt",
+      "remote_blob": "a51870490e577cd14cb2e03d1fc1e43da4373397",
+      "local_blob": "a51870490e577cd14cb2e03d1fc1e43da4373397",
+      "sha256": "faf426da7b2d2110bd5d85458becc4e78e9e0219f7dfa8a2f6cafe3626858b4f",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/city-compile.txt",
+      "remote_blob": "a23e56d7adf34312efa873b2aa1c9a91b87e1eb6",
+      "local_blob": "a23e56d7adf34312efa873b2aa1c9a91b87e1eb6",
+      "sha256": "7978cd913aad2919346966950bac54f230ddee60ff491a92618c0c7976405640",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/city.md",
+      "remote_blob": "9ac1e7c65d381157f950b445e01d3787b7ac64c2",
+      "local_blob": "9ac1e7c65d381157f950b445e01d3787b7ac64c2",
+      "sha256": "bd265c0f8147c651478c50adf57bb2470fd3fba9a5327bc5f540383020f59e61",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/full-build.txt",
+      "remote_blob": "c74b962c3e4747d73d46e0abc6a66fe63b36d78c",
+      "local_blob": "c74b962c3e4747d73d46e0abc6a66fe63b36d78c",
+      "sha256": "6896dfbd3666621301c7ad937faf798923a2a8b7127853430175fad4a600a963",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/independent-recheck-D.md",
+      "remote_blob": "e376d1204bbdfdd9ed0b02d1618ad5f48be7eab5",
+      "local_blob": "e376d1204bbdfdd9ed0b02d1618ad5f48be7eab5",
+      "sha256": "5baf1203f2d144944d3ab6fb75a6017fb3ed6a791e1ddacbe2b3c69f92f5d0c3",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/independent-recheck-D/city-370.txt",
+      "remote_blob": "5197f67377b6c367bc4ac5b915dccf8dafd81a7e",
+      "local_blob": "5197f67377b6c367bc4ac5b915dccf8dafd81a7e",
+      "sha256": "7a8fc5c008564cb261468dbd8981968c910113cd736b87351d5bf4c082fbd450",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/independent-recheck-D/city-B-compile.log",
+      "remote_blob": "34dc5768b7aec2cd7df1c83da12b6c6f9183aeb1",
+      "local_blob": "34dc5768b7aec2cd7df1c83da12b6c6f9183aeb1",
+      "sha256": "bd36778f6214d25ab56e32ccf4504cd8a42b3bf3ff04f6f4af2e472769758589",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/independent-recheck-D/city-B-edits-failure.log",
+      "remote_blob": "f790a90a987e75cce6412c6c105d3b29fdce18fc",
+      "local_blob": "f790a90a987e75cce6412c6c105d3b29fdce18fc",
+      "sha256": "bfcbc3c29189566b3ad41de1f8a6f2429acf5863895e253ea36af844d2f8de34",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/independent-recheck-D/city-B-near-failure.log",
+      "remote_blob": "248ec48e5573181e30f1562d3f0d3bea65d66545",
+      "local_blob": "248ec48e5573181e30f1562d3f0d3bea65d66545",
+      "sha256": "2599c75ef8c9bf632d164137a3d3a9a87512ee665bec2c082a3f332d0894294f",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/independent-recheck-D/city-compile.txt",
+      "remote_blob": "d7f2d8414e0495e2f47c46cb2d77d4781a531155",
+      "local_blob": "d7f2d8414e0495e2f47c46cb2d77d4781a531155",
+      "sha256": "d60fac581a4e59e6e5933858d82e96a369e3912666dcd3a9784aa61512e57ae7",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/independent-recheck-D/city-edits-214.txt",
+      "remote_blob": "fdad82032f6f66e2f5f2aff7b63490601bb358ea",
+      "local_blob": "fdad82032f6f66e2f5f2aff7b63490601bb358ea",
+      "sha256": "cc86a6b662a5b17c073dcd280a42a1c47d289df52308a7d4e8276a44d1330aad",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/independent-recheck-D/city-near-18.txt",
+      "remote_blob": "4ebe04febf9ef68790ed87ccbbbbb8cc5a1667d6",
+      "local_blob": "4ebe04febf9ef68790ed87ccbbbbb8cc5a1667d6",
+      "sha256": "a115e9fe84c244c682d4fbab52f0dae7b8f6da5d4b9d0d2c310e0203fce00551",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/independent-recheck-D/end-remote-D.json",
+      "remote_blob": "f62bd90f67d514413ff0584346665201f3dac53f",
+      "local_blob": "f62bd90f67d514413ff0584346665201f3dac53f",
+      "sha256": "042bdb0e374c0e606dd8f171aaba5d2a35c0c73445be89896b5aa0d72fd28d0f",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/independent-recheck-D/evidence-manifest.json",
+      "remote_blob": "517cd6ff60aea66878638aad1ed113831a5a5970",
+      "local_blob": "517cd6ff60aea66878638aad1ed113831a5a5970",
+      "sha256": "38badfbc7f7c8096ef7061470d42eb5f2f437aec85fa66b10f557c02f70b0880",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/independent-recheck-D/legacy-capture-195.log",
+      "remote_blob": "065665e3da36243ccd32ac330521d012b43b927b",
+      "local_blob": "065665e3da36243ccd32ac330521d012b43b927b",
+      "sha256": "999dccfe0e2109bc8cb769b3f4d5ccf2f7c1167521e296b0b8b4519f894eb905",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/independent-recheck-D/legacy-capture-compile.log",
+      "remote_blob": "b62eafded24aa085912b55874b9142b94514dd94",
+      "local_blob": "b62eafded24aa085912b55874b9142b94514dd94",
+      "sha256": "dece862a32d4e989fd23df958ea691a7e58fa3157857498e3049c7e8b6c37239",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/independent-recheck-D/local-remote-D.json",
+      "remote_blob": "878e69af6a4c482cea25730b2348e6598260895a",
+      "local_blob": "878e69af6a4c482cea25730b2348e6598260895a",
+      "sha256": "822c9235623e8335e631ef39941c105eca1e002b4a18ce4864c0b9ee681bbfea",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/independent-recheck-D/old-assertion-diff-B-to-D.txt",
+      "remote_blob": "55cb2010dca61bb41f814ca065bd25e7e172c015",
+      "local_blob": "55cb2010dca61bb41f814ca065bd25e7e172c015",
+      "sha256": "5735ff432eef9587763d9507c4b4ca5790756b8879c1d81c89e20f7b595c5ff1",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/independent-recheck-D/R1-D-source-identity.json",
+      "remote_blob": "7be52cd5958c902dc2e8cf3155fc95e243995e7f",
+      "local_blob": "7be52cd5958c902dc2e8cf3155fc95e243995e7f",
+      "sha256": "b8e9f32324ea604427cfa9595d9abbe6026cc2fe0629aabcb8adf9cb3c916265",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/independent-recheck-D/R1-focused-review.md",
+      "remote_blob": "08d599395eae5dcc28a4533e113892b585100032",
+      "local_blob": "08d599395eae5dcc28a4533e113892b585100032",
+      "sha256": "79ab52b489a482d722599d0b3eaeb0840b0aaeadde1ba8aa2eacab9359848f60",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/independent-recheck-D/R1-lifecycle-compile.log",
+      "remote_blob": "bd6210c42878d87c4f0c227ae1adfc752300f17f",
+      "local_blob": "bd6210c42878d87c4f0c227ae1adfc752300f17f",
+      "sha256": "b642c39d8dd7ce8ba22c61ec81e28f51f6a914e392dc89448127cfdf1aa12607",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/independent-recheck-D/R1-lifecycle.log",
+      "remote_blob": "88edc4277f8259c9e4f75d16bdd408d966e4c9d9",
+      "local_blob": "88edc4277f8259c9e4f75d16bdd408d966e4c9d9",
+      "sha256": "5cd9b4685d0c6cacec1904dcb7163c38b707cdd11e41294f86b3a41f2b408e7c",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/independent-recheck-D/R1-main-compile.log",
+      "remote_blob": "202d0f8e69971432476f4fa2796874f6ce4c809a",
+      "local_blob": "202d0f8e69971432476f4fa2796874f6ce4c809a",
+      "sha256": "d1e063d4e7bbc3d3f6316b06a4fff6dd366ea092aeac6e97a7e056def8b94edb",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/independent-recheck-D/R1-main-range-failure.log",
+      "remote_blob": "839da78889dab63687f36cc936b4f9659a9e49ed",
+      "local_blob": "839da78889dab63687f36cc936b4f9659a9e49ed",
+      "sha256": "158b2a797a90825bfd45d485b2f738201f25a8af7ba5e0bcc3392a011affa660",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/independent-recheck-D/R1-main-source-identity.json",
+      "remote_blob": "de3846c6a703cb812ca8e98382e6d7ed34750d4a",
+      "local_blob": "de3846c6a703cb812ca8e98382e6d7ed34750d4a",
+      "sha256": "2e102c20c04d1c916f8c4f76735a64931aab383d0e6d8f14eb04220b213bcc56",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/independent-recheck-D/R1-main-wake-compile.log",
+      "remote_blob": "bd6210c42878d87c4f0c227ae1adfc752300f17f",
+      "local_blob": "bd6210c42878d87c4f0c227ae1adfc752300f17f",
+      "sha256": "b642c39d8dd7ce8ba22c61ec81e28f51f6a914e392dc89448127cfdf1aa12607",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/independent-recheck-D/R1-main-wake-failure.log",
+      "remote_blob": "e4b6e62d5621351e8da3361dc186d72ebf580fcd",
+      "local_blob": "e4b6e62d5621351e8da3361dc186d72ebf580fcd",
+      "sha256": "a387d1ee770c8357c5868cd398c1758e4b48428359de54b21153fe32c69eb296",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/independent-recheck-D/R1-range-regression-compile.log",
+      "remote_blob": "62c1f557c3080c0f1044367b163edef53e2bd19a",
+      "local_blob": "62c1f557c3080c0f1044367b163edef53e2bd19a",
+      "sha256": "a58ff431da753c2fb6b739abffa0783d814681f4fc363b33c264171be61057c4",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/independent-recheck-D/R1-range-regression-D-failure.log",
+      "remote_blob": "427c677b74dace3ae35e96b639382b9a81121eb2",
+      "local_blob": "427c677b74dace3ae35e96b639382b9a81121eb2",
+      "sha256": "dbd15d53ffce86527d188bc36073104e143c8bf52837e7fb614b465360689825",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/independent-recheck-D/R1-RangeAuthorityCheck.java.txt",
+      "remote_blob": "da993fc7ec35d3ab0e3a56b2092f622fd48491b5",
+      "local_blob": "da993fc7ec35d3ab0e3a56b2092f622fd48491b5",
+      "sha256": "d0662e52c08e49a8c732629023ee00486b61ce48bdb939ee0a423f2916fe59e7",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/independent-recheck-D/R1-RangeAuthorityRegression.java.txt",
+      "remote_blob": "fa99259ad8e241e5eff633c00e8166b2f0fe97eb",
+      "local_blob": "fa99259ad8e241e5eff633c00e8166b2f0fe97eb",
+      "sha256": "ac8b515c5ef36f9288c9084dddde5d5b56ee5de90d87f64cca7404b64e421bcb",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/independent-recheck-D/R1-retirement.log",
+      "remote_blob": "a81a0315d419fe68d17b9800a365248f030f4b43",
+      "local_blob": "a81a0315d419fe68d17b9800a365248f030f4b43",
+      "sha256": "ee849052fef43e221640a022bbb75d96efd220bda0257c250071237497447eb7",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/independent-recheck-D/R1-WaitingWakeCheck.java.txt",
+      "remote_blob": "5cebfcae329172af644e250f1bd59e6a64ced138",
+      "local_blob": "5cebfcae329172af644e250f1bd59e6a64ced138",
+      "sha256": "7538b04e030a70e4238df0276c3117174180b97b510c6ff8f5328b209ccd53a7",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/independent-recheck-D/R4-before-client-compile.txt",
+      "remote_blob": "2c35166707523daf159def888c26d20d8fda885b",
+      "local_blob": "2c35166707523daf159def888c26d20d8fda885b",
+      "sha256": "09496c64e0debf5790eb56c0a176c1148ef5f0c846d58d88d4f0bea2fbb5b668",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/independent-recheck-D/R4-before-client-failure.txt",
+      "remote_blob": "711bfbcb5aed5ed6b4407ad54047d35523b7a815",
+      "local_blob": "711bfbcb5aed5ed6b4407ad54047d35523b7a815",
+      "sha256": "54191f24d10ee5870d868b7cd46cca7bc4613afcecc215aa5ddef0a8b06375a4",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/independent-recheck-D/R4-client-67397.txt",
+      "remote_blob": "8f003c188f79cd40b9ec569577e5457cd1aad7b8",
+      "local_blob": "8f003c188f79cd40b9ec569577e5457cd1aad7b8",
+      "sha256": "9589e85bb9b6e2e9f44322af3698b0ce51e12c20d56bb3d1df4714c855f0b6e4",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/independent-recheck-D/R4-client-compile.txt",
+      "remote_blob": "f0d29255953f8c9944c18b50c9eda092565656d6",
+      "local_blob": "f0d29255953f8c9944c18b50c9eda092565656d6",
+      "sha256": "42ea3f3636d10ae272ef91936a55afcb280b448e29b363c8cde8d335cee30bf2",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/independent-recheck-D/R4-commands.txt",
+      "remote_blob": "219da25463fbca18e00af57e2aaa9dffe803f4bc",
+      "local_blob": "219da25463fbca18e00af57e2aaa9dffe803f4bc",
+      "sha256": "925202d038d9aabd139bfd4f32c8ad5d42c727b15993b4518c36d04b76471cc8",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/independent-recheck-D/R4-common-74.txt",
+      "remote_blob": "c14078802adafe7b08371158e168746d1a6547ef",
+      "local_blob": "c14078802adafe7b08371158e168746d1a6547ef",
+      "sha256": "1f4fbb229cec18b7e79b303b48fb58f7035633952a1fb84b299e6de88518e39a",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/independent-recheck-D/R4-common-compile.txt",
+      "remote_blob": "b62eafded24aa085912b55874b9142b94514dd94",
+      "local_blob": "b62eafded24aa085912b55874b9142b94514dd94",
+      "sha256": "dece862a32d4e989fd23df958ea691a7e58fa3157857498e3049c7e8b6c37239",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/independent-recheck-D/R4-current-input-identity.txt",
+      "remote_blob": "11184fc2cbd669f2cffcd074501d3d5477727f59",
+      "local_blob": "11184fc2cbd669f2cffcd074501d3d5477727f59",
+      "sha256": "5d2a30b6ce2c76709970299e0ae4615f3abad413a5f8871ee40b03fa93311f71",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/independent-recheck-D/R4-lighting-counterexample-current.txt",
+      "remote_blob": "784c7ff05366536020797133be64990e7d336e37",
+      "local_blob": "784c7ff05366536020797133be64990e7d336e37",
+      "sha256": "b2bd71799635aec9a094ba0ceb646e57702d17e8e70185f07c3393c153417b57",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/independent-recheck-D/R4-lit-terrain-14.txt",
+      "remote_blob": "9b68526dca002660df889ea0f29f81c5178bd9ee",
+      "local_blob": "9b68526dca002660df889ea0f29f81c5178bd9ee",
+      "sha256": "43fb568c1b6e533eb6ecf4c5d86a5a5183e11e4974e4e298dcf3ce8f9ed555ab",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/independent-recheck-D/R4-material-29.txt",
+      "remote_blob": "9c139fd06c4dd6ffb4e18f378f5a0cce9b32dd60",
+      "local_blob": "9c139fd06c4dd6ffb4e18f378f5a0cce9b32dd60",
+      "sha256": "997af76d31baa0816a1ff43d0990f87786a3458b4f6ce8f3dd04adb5722fe26d",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/independent-recheck-D/R4-old-source-identity.txt",
+      "remote_blob": "463716c9358325f55dfb02d74117399b7a12712d",
+      "local_blob": "463716c9358325f55dfb02d74117399b7a12712d",
+      "sha256": "2b3b25653dc472d6036c6270df6320876612ba560e8a02629b8119528e7ecf83",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/independent-recheck-D/R4-palette-795.txt",
+      "remote_blob": "797b1df7a944b53264e37b7fc51de4260639a4d6",
+      "local_blob": "797b1df7a944b53264e37b7fc51de4260639a4d6",
+      "sha256": "d239dc3e54b45a4ad13f668f5c61ece10420ea2e5e25f8fa68bd828bdcad0da0",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/independent-recheck-D/R4-palette-compile.txt",
+      "remote_blob": "3e8007d33faa765434e3420f9a2d2c2fe44e8c1e",
+      "local_blob": "3e8007d33faa765434e3420f9a2d2c2fe44e8c1e",
+      "sha256": "b5967b31c0a33bbd8edf47832c8e0cf10f1b7aedf304be4abc381b2b449f63ca",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/independent-recheck-D/R4-source34-195.log",
+      "remote_blob": "ff5292fa488ae77cd6b513a298c513fe193292e9",
+      "local_blob": "ff5292fa488ae77cd6b513a298c513fe193292e9",
+      "sha256": "735a925f027872c5b929d1a9269d0533954d48b2775b75c252ac4496ef1fc655",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/independent-recheck-D/R4-source34-compile.log",
+      "remote_blob": "7ed512ee18769c9335450048be72a3a452b1cc7e",
+      "local_blob": "7ed512ee18769c9335450048be72a3a452b1cc7e",
+      "sha256": "d6db66745e95df40348b204b914948cd54ffb2d7dc1edaa2cfc8f58c1c1a7711",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/independent-recheck-D/remote-D.json",
+      "remote_blob": "c813c970e054817bfec4a3083a78530c8b7627ed",
+      "local_blob": "c813c970e054817bfec4a3083a78530c8b7627ed",
+      "sha256": "6b7059975c0b0934d8afda20733cce036ab7fb646f06b53ba703ec192da6502f",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/independent-recheck-D/task-fixed-acceptance.json",
+      "remote_blob": "6604e1c3a0d074750781c83c716c05f2e3ccfe91",
+      "local_blob": "6604e1c3a0d074750781c83c716c05f2e3ccfe91",
+      "sha256": "a27b343bb81d49a75723de0596b9b4a4fd1b256e85a584771b603ccf70c927b5",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/independent-review.md",
+      "remote_blob": "15cb691f94194cd0727e516598af772ccd685105",
+      "local_blob": "15cb691f94194cd0727e516598af772ccd685105",
+      "sha256": "17bd23f391d0b3fd41acb2c7d11cd5eea9f782fa36a4a5611e50a9f55a13f7f8",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/independent/base-identity-independent.json",
+      "remote_blob": "ebb5c8619504d041e29ab07fccfbba11eb8efd7d",
+      "local_blob": "ebb5c8619504d041e29ab07fccfbba11eb8efd7d",
+      "sha256": "fbea9a9055d0ab1040a8af76fa3fe903b885d8412b246db87e102a4d409c7e33",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/independent/capture-baseline-compile.txt",
+      "remote_blob": "0bd760116cc7c3b495b245ad44844dcc0373264e",
+      "local_blob": "0bd760116cc7c3b495b245ad44844dcc0373264e",
+      "sha256": "4ac6ff958ff759c8af2820dcf0510e44fb9b7706d65f59be7ea793988cf16839",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/independent/capture-baseline-counterexample.txt",
+      "remote_blob": "5655c39bc5ce4c95c32d362f2a9b6b061b769a36",
+      "local_blob": "5655c39bc5ce4c95c32d362f2a9b6b061b769a36",
+      "sha256": "dde87604126c9b2ea184cf5828f5ca7a672299b1d77ab75f03ee8e2e36fac72a",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/independent/capture-baseline-source-sha256.txt",
+      "remote_blob": "fe22746fb7a11ad35d55fd0e4e4a1c64d6237bfe",
+      "local_blob": "fe22746fb7a11ad35d55fd0e4e4a1c64d6237bfe",
+      "sha256": "1ab5dbc1fc2df85b29fc783660268ef791899db1a8a795a0961ab38c6d2e9334",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/independent/capture-current-checks.txt",
+      "remote_blob": "e6f491e22651f7eb99eaf4f223daa807d8085723",
+      "local_blob": "e6f491e22651f7eb99eaf4f223daa807d8085723",
+      "sha256": "9105fb09d221e06cc6e7c9c330f9b67dc7dae1c476bbdde5d5bb3d14520c27ba",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/independent/capture-current-compile.txt",
+      "remote_blob": "2ff7420f69c0210b42500a98d7af7bb1435efd9d",
+      "local_blob": "2ff7420f69c0210b42500a98d7af7bb1435efd9d",
+      "sha256": "998f7c8dfaa858ee23581d6360f201abd60f741baaf6bf899534b023c98eda5f",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/independent/capture-current-counterexample.txt",
+      "remote_blob": "acc9be003cf6a9cb2877ad9f01db26d940ae702a",
+      "local_blob": "acc9be003cf6a9cb2877ad9f01db26d940ae702a",
+      "sha256": "06c3a810f1e1ba3ddf57cb8d2dfce53a4f3a0492bfc8649cde7c8c1f99375070",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/independent/capture-current-lit-terrain.txt",
+      "remote_blob": "8c5db352a9e6621b7d1e5b14bbf64622f8c60460",
+      "local_blob": "8c5db352a9e6621b7d1e5b14bbf64622f8c60460",
+      "sha256": "4577d5aa00f4a25192ffa0d79adbed7b9c2d2cc14a4c36165bc14c89656d53f9",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/independent/capture-current-material.txt",
+      "remote_blob": "0e97b9478ed84e60e8dd03e739b9cfb010518ec9",
+      "local_blob": "0e97b9478ed84e60e8dd03e739b9cfb010518ec9",
+      "sha256": "abc097e9e515188778cf98c5b8afb652c17b59a09a31450203a109af9b8e6f61",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/independent/city-B-checks.txt",
+      "remote_blob": "6f9225d6b2e17cd95a0e9bff36c7053c7ffbfe9a",
+      "local_blob": "6f9225d6b2e17cd95a0e9bff36c7053c7ffbfe9a",
+      "sha256": "7aa212edfa3d11001c9cae6890a384ed693f493a99023a449e2946a4164da21b",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/independent/city-B-compile.txt",
+      "remote_blob": "c74d47313d5856f6ac76815950ca30786447747e",
+      "local_blob": "c74d47313d5856f6ac76815950ca30786447747e",
+      "sha256": "747313b6960f5fe12eb65ccbfee8b0981dee7d7ec0622d156a9c16131181f474",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/independent/lifecycle-B.log",
+      "remote_blob": "88edc4277f8259c9e4f75d16bdd408d966e4c9d9",
+      "local_blob": "88edc4277f8259c9e4f75d16bdd408d966e4c9d9",
+      "sha256": "5cd9b4685d0c6cacec1904dcb7163c38b707cdd11e41294f86b3a41f2b408e7c",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/independent/local-remote-identity-B.json",
+      "remote_blob": "08501ef88f3e2b2c43cb813b5bee06e28cd1fdae",
+      "local_blob": "08501ef88f3e2b2c43cb813b5bee06e28cd1fdae",
+      "sha256": "202a7ee565f9094a419f6d65697c1ef4ee7fe1d6881d78d5fd559ac4cdc6bea4",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/independent/R1-EvictionCoverageCheck.java.txt",
+      "remote_blob": "669c7d8d597b70edca0e2604a30bf0c0c0caefd5",
+      "local_blob": "669c7d8d597b70edca0e2604a30bf0c0c0caefd5",
+      "sha256": "a3895ac9d2e7bc1f5cfb4290ebabffb4db7c6e3a691f56d23a296f00e5e9ddd5",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/independent/R1-main-compile.log",
+      "remote_blob": "500e57c8b79f5fdb41b3c6619ba258ed76e5ec30",
+      "local_blob": "500e57c8b79f5fdb41b3c6619ba258ed76e5ec30",
+      "sha256": "bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/independent/R1-main-failure.log",
+      "remote_blob": "726f50ba46256f3aa53503f77cdf084b76fac81f",
+      "local_blob": "726f50ba46256f3aa53503f77cdf084b76fac81f",
+      "sha256": "7d8089e1e1fe58d1b3de908a0c9acdd38b27a66f7a091caabcd050d9c4cfe6c4",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/independent/R2-main-compile.log",
+      "remote_blob": "7c5669de1608084b6236d86911afac59e4cf7b59",
+      "local_blob": "7c5669de1608084b6236d86911afac59e4cf7b59",
+      "sha256": "1514015733a06b983f0b1527db611a4c8b132169107b5fdc0f078cbae9cdef8f",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/independent/R2-main-failure.log",
+      "remote_blob": "55d81c708e59870747461e74e222e89b5a3a1ff6",
+      "local_blob": "55d81c708e59870747461e74e222e89b5a3a1ff6",
+      "sha256": "723869a1c697d10da4f4d850e363f31458a9f2088b30d894161cd0fc1d304d82",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/independent/R2-NearShapeBuildCheck.java.txt",
+      "remote_blob": "a034a9c0306e2780d63b6d28ddb53639f0fb897c",
+      "local_blob": "a034a9c0306e2780d63b6d28ddb53639f0fb897c",
+      "sha256": "439f6181ade8e1107fb596017a647493ead355cdd377c2b2e3ba053692420ea4",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/independent/R3-legacy-runner-compile-failure.log",
+      "remote_blob": "723ac1ab90a77bd8d22f117f6a487bf3ca4fd829",
+      "local_blob": "723ac1ab90a77bd8d22f117f6a487bf3ca4fd829",
+      "sha256": "7eb3e648242fcb6fe868eec5ff59583930f6583ee0f45cdadd3cd41a13299f5b",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/independent/remote-base-blobs.json",
+      "remote_blob": "ea8a36238a2829349a6e582de314fcf55ef90997",
+      "local_blob": "ea8a36238a2829349a6e582de314fcf55ef90997",
+      "sha256": "458f8b03fa9a88117fe51ad3188fa20ecb21d8a46c28d8552670e48a25c800ac",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/independent/remote-evidence-B.json",
+      "remote_blob": "d536283dcf20e58a232a21ab1f19a55702e5afed",
+      "local_blob": "d536283dcf20e58a232a21ab1f19a55702e5afed",
+      "sha256": "320aef2c6399f551e73d80929b79fb8ce9c54ea6a8dee103f6986add9247df22",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/independent/remote-merge-equivalence-B.json",
+      "remote_blob": "10b9e81aaed29dfd7a9299d6406bbc5452791dce",
+      "local_blob": "10b9e81aaed29dfd7a9299d6406bbc5452791dce",
+      "sha256": "75f2b4599134bf85405ae85d2366752753835e28ac55435b60e125e887147671",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/independent/source-34-checks.log",
+      "remote_blob": "5758beac1115b4582f7c92223cd516229ec97af4",
+      "local_blob": "5758beac1115b4582f7c92223cd516229ec97af4",
+      "sha256": "9018aef394eb5c646c3869dccc3d6e7bbce42d57d11583bdff7dbb2a6be57654",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/independent/source-34-compile.log",
+      "remote_blob": "7ed512ee18769c9335450048be72a3a452b1cc7e",
+      "local_blob": "7ed512ee18769c9335450048be72a3a452b1cc7e",
+      "sha256": "d6db66745e95df40348b204b914948cd54ffb2d7dc1edaa2cfc8f58c1c1a7711",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/pond-dependencies.md",
+      "remote_blob": "54c83d20e756f2c1e05c9826965d51a6aafe9c5b",
+      "local_blob": "54c83d20e756f2c1e05c9826965d51a6aafe9c5b",
+      "sha256": "35bea2b3570f4413bd4c77a4410e955364677f22b6da02122ef6c36cf2ead2fb",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/pond-files.txt",
+      "remote_blob": "5d256e559838b0dd28e2775c41a9cf1d828b72ef",
+      "local_blob": "5d256e559838b0dd28e2775c41a9cf1d828b72ef",
+      "sha256": "ded876699e0004f9cc1de768e04a9b62075600d0c4cd8b55272fe1ac18fb40c5",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/pond-legacy-checks.txt",
+      "remote_blob": "c903c5ae8dbe614ba1333bcca0409bbe76f70ce0",
+      "local_blob": "c903c5ae8dbe614ba1333bcca0409bbe76f70ce0",
+      "sha256": "019fc3580463859c13b6fcc17504ddde247c31c968320a99215b8521ba67f60f",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/pond-persistence-checks.txt",
+      "remote_blob": "46db1b195057430086b4566e0c0bfc5c79eed41f",
+      "local_blob": "46db1b195057430086b4566e0c0bfc5c79eed41f",
+      "sha256": "f4354f7793afd2544adc7e3f7472e83a56b3e7e2286b581d01555d420e77d34a",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/pond-persistence.txt",
+      "remote_blob": "6761b77468fcf03654c7470bc6996ad6b621c233",
+      "local_blob": "6761b77468fcf03654c7470bc6996ad6b621c233",
+      "sha256": "40e9485e485998423a814afdc41dcfe0c238f37f57f6b97dd7883bed6e824d84",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/pond-regression.txt",
+      "remote_blob": "5051bb85800ee4d9cd493fec529dbad057dc0045",
+      "local_blob": "5051bb85800ee4d9cd493fec529dbad057dc0045",
+      "sha256": "10337d9150c5409f4b7cc26a862754553e6ffe22df4ecd0441040b2761a5d409",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/pond-remote-checks.txt",
+      "remote_blob": "c1daf7a9fb013844849afcc7254965832d1d355f",
+      "local_blob": "c1daf7a9fb013844849afcc7254965832d1d355f",
+      "sha256": "0cf87607f6637ca86df362b522aa09b887a33b07515c243ff05596876c95dd44",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/pond-remote-compile.txt",
+      "remote_blob": "295140f95c62c20f23b6157fb0cd4c013f52674c",
+      "local_blob": "295140f95c62c20f23b6157fb0cd4c013f52674c",
+      "sha256": "433e6b142b020f5894f122bcbe2d83c94d92432f1e958f1ec09fa8dfecf59ae9",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/pond-source-sha256.txt",
+      "remote_blob": "d6299e7b1036a8eb95c99336c74d1b564a689b9f",
+      "local_blob": "d6299e7b1036a8eb95c99336c74d1b564a689b9f",
+      "sha256": "cb2e81e08ecfbd3593882b8c077f4f0cbd94cd34309f88e9cae1976ea4c7ea89",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/r1/baseline-eviction.log",
+      "remote_blob": "f7e1d672666008743e3351322e0d97c5c01e7220",
+      "local_blob": "f7e1d672666008743e3351322e0d97c5c01e7220",
+      "sha256": "9e0e2ae8810c1f2fccdcd242f78708ec2549e8ac74b8a702fde89b997f48ca57",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/r1/EvictionCoverageCheck.baseline.java.txt",
+      "remote_blob": "1875ac2dfb0fd20836534f4de4ad274947581fb8",
+      "local_blob": "1875ac2dfb0fd20836534f4de4ad274947581fb8",
+      "sha256": "addd25c1bcf4bb6bfbec14746672bc429faf766114eb1268e9eee3202581cfbe",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/r1/incremental-authority-counterexample.log",
+      "remote_blob": "5ebf51243dc80f31aadf2d453446e9206754cf28",
+      "local_blob": "5ebf51243dc80f31aadf2d453446e9206754cf28",
+      "sha256": "807e90cbe99ab9b62297a3646c4569207f3c0c37edb09c0d55c6ce04f9cef94c",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/r1/lifecycle-compile.log",
+      "remote_blob": "bd6210c42878d87c4f0c227ae1adfc752300f17f",
+      "local_blob": "bd6210c42878d87c4f0c227ae1adfc752300f17f",
+      "sha256": "b642c39d8dd7ce8ba22c61ec81e28f51f6a914e392dc89448127cfdf1aa12607",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/r1/lifecycle.log",
+      "remote_blob": "88edc4277f8259c9e4f75d16bdd408d966e4c9d9",
+      "local_blob": "88edc4277f8259c9e4f75d16bdd408d966e4c9d9",
+      "sha256": "5cd9b4685d0c6cacec1904dcb7163c38b707cdd11e41294f86b3a41f2b408e7c",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/r1/official-client-compile.log",
+      "remote_blob": "b050dbbaedbb76c09cad3c9a808a1cb229effad0",
+      "local_blob": "b050dbbaedbb76c09cad3c9a808a1cb229effad0",
+      "sha256": "cd6fff774504d8d6f5b4cfee1fed915543e307324b589f18fdaf1f4b974baa33",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/r1/official-client-geometry.log",
+      "remote_blob": "5d4e8a20f809de1e5c35c4c4622ab4481735e16b",
+      "local_blob": "5d4e8a20f809de1e5c35c4c4622ab4481735e16b",
+      "sha256": "fcf45dd0b8dfb6e0b484e0e5496c9a96b6874abca97247fa2dd7f55db2bb9c62",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/r1/official-client-module-compile.log",
+      "remote_blob": "4a3853586ff1df17ad2de4c4dd7ebe16c04148be",
+      "local_blob": "4a3853586ff1df17ad2de4c4dd7ebe16c04148be",
+      "sha256": "485c9f46b1badf066fe78d818c8011651e058731ca4a24e0e70efc421c6d0f59",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/r1/production-files.json",
+      "remote_blob": "72c742dcb4c685b643733f4b9d7c4e2736b0f051",
+      "local_blob": "72c742dcb4c685b643733f4b9d7c4e2736b0f051",
+      "sha256": "17925a933ba33d15d393fa3cac57c9d8a662d5c7bb73c3c935a987e1ac185df9",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/r1/README.md",
+      "remote_blob": "a48515820825292776728f1bea43a6a81208494c",
+      "local_blob": "a48515820825292776728f1bea43a6a81208494c",
+      "sha256": "a8903dfea6a663bbdd169767733d670a8b578939fa8e48d9a48a58e6be729259",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/r1/render-production-files-before-r1.json",
+      "remote_blob": "68c93e6fc6a3e4dc8fccd3682c47743fcaa10b83",
+      "local_blob": "68c93e6fc6a3e4dc8fccd3682c47743fcaa10b83",
+      "sha256": "0a0f25d647cc7d69f6524643e8b2f31d98cb395b9cbc8fe9522276e76bd90c01",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/r1/retirement.log",
+      "remote_blob": "a81a0315d419fe68d17b9800a365248f030f4b43",
+      "local_blob": "a81a0315d419fe68d17b9800a365248f030f4b43",
+      "sha256": "ee849052fef43e221640a022bbb75d96efd220bda0257c250071237497447eb7",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/r1/test-files.json",
+      "remote_blob": "e83586ebf6a2ecfdb86dfde69f7a1815522586c2",
+      "local_blob": "e83586ebf6a2ecfdb86dfde69f7a1815522586c2",
+      "sha256": "c1524454fc9fef9ba1e06b13da9b00dd3d5e70e26df1cefb66ecac6e10c91a78",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/r1bc/counterexamples/commands.json",
+      "remote_blob": "40969ac69882ed2fa055000196d2fbe9e40eca17",
+      "local_blob": "40969ac69882ed2fa055000196d2fbe9e40eca17",
+      "sha256": "fa8981fc4cc4745ce54de5e5df3269e3fafb7e6ae055ef42f9f307869b3c4424",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/r1bc/counterexamples/current-RangeAuthorityRegression.log",
+      "remote_blob": "542061052ff2782d5f44bed691129dc1d113f501",
+      "local_blob": "542061052ff2782d5f44bed691129dc1d113f501",
+      "sha256": "74df63ee608ecd3aef8af99dbfa8fac179bfffd24df4c4d493aa740c3e23731b",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/r1bc/counterexamples/current-review-probes-compile.log",
+      "remote_blob": "677dd3dbaad3df3d9c8ca2f850dbf1c2a3ce0e6a",
+      "local_blob": "677dd3dbaad3df3d9c8ca2f850dbf1c2a3ce0e6a",
+      "sha256": "b66309c8947707fff997e523e9f9136d6babf3f08c19aeb32806c6e16e0421aa",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/r1bc/counterexamples/current-WaitingWakeCheck.log",
+      "remote_blob": "7753625bd74a25280d58032c84ca05f6f8c1e6fd",
+      "local_blob": "7753625bd74a25280d58032c84ca05f6f8c1e6fd",
+      "sha256": "fcae8f0108c70e932ef807161b07c0431478a3c627fe4991d8a38cef52509b43",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/r1bc/counterexamples/final-review-probe-commands.json",
+      "remote_blob": "09a0ad18598d4cc7e956807bb8da59a2f4a52bcd",
+      "local_blob": "09a0ad18598d4cc7e956807bb8da59a2f4a52bcd",
+      "sha256": "c380075303eb22b2508a8fa24e5ecd533dafb1ae0fcd62321370d6a4081132d7",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/r1bc/counterexamples/old-compile.log",
+      "remote_blob": "349a2b6d3da672a16bea2e0dcb3775eb36dcd157",
+      "local_blob": "349a2b6d3da672a16bea2e0dcb3775eb36dcd157",
+      "sha256": "66ecae95b033d43f733f6823567dcc7153e806f10db0b93b535ce12a5ef81ac6",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/r1bc/counterexamples/old-coverage.log",
+      "remote_blob": "733e9dc20a11a301f6fe1d88f78e15374e7abd35",
+      "local_blob": "733e9dc20a11a301f6fe1d88f78e15374e7abd35",
+      "sha256": "851cf538be4b8e8bc961002b459887603bbbeeebcf44f21250428eaecd9a181e",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/r1bc/counterexamples/old-move.log",
+      "remote_blob": "5f8aeb64b872e1c15beaaafde81a623e2a29d0b7",
+      "local_blob": "5f8aeb64b872e1c15beaaafde81a623e2a29d0b7",
+      "sha256": "8e353fef0bd5f440578f2a567a47ffd62fe2240a866df22c0f8c3c7851292f3b",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/r1bc/counterexamples/old-range.log",
+      "remote_blob": "f523856c08a88e5e334aba40925cd8d9c33b059c",
+      "local_blob": "f523856c08a88e5e334aba40925cd8d9c33b059c",
+      "sha256": "07d486cfd65f249f9f15ba9e4f134895fab6b1b4cdd173a8ee9fc3f2494ee3b1",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/r1bc/counterexamples/old-shrink.log",
+      "remote_blob": "e749887d01a906df716b711ae9f0319e4af214a5",
+      "local_blob": "e749887d01a906df716b711ae9f0319e4af214a5",
+      "sha256": "adacd4ed016baae105fe191c14021e27d93d84cfd0337421cc01f1cdb36f228b",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/r1bc/counterexamples/results.json",
+      "remote_blob": "a0567250bb37e96c39216e5a2e69830104afe811",
+      "local_blob": "a0567250bb37e96c39216e5a2e69830104afe811",
+      "sha256": "1bbfcde88ebf9e7cd8e2deb6ce6d2edabfa8b974b447a9db9b2ba5f8ff8dea52",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/r1bc/evidence-sha256.txt",
+      "remote_blob": "2c87a815735d1685303c33afbe6a22d6dc9cc894",
+      "local_blob": "2c87a815735d1685303c33afbe6a22d6dc9cc894",
+      "sha256": "4bff0e57bee64a8c1bda4581211f5d618a3473a04afc44428a6f97524567d175",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/r1bc/lifecycle/authority-pressure.log",
+      "remote_blob": "2b4d3728072842edf26eab016783a635ee01423e",
+      "local_blob": "2b4d3728072842edf26eab016783a635ee01423e",
+      "sha256": "cabbf93af346930598dd5e29c41cd7dd00ce35eb00e73205d129c037ba6fa948",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/r1bc/lifecycle/boundary-wake.log",
+      "remote_blob": "a685ccc874703e3f3eb33cf05fcac407624565f7",
+      "local_blob": "a685ccc874703e3f3eb33cf05fcac407624565f7",
+      "sha256": "3f255c09231a5a5a1928945ff7ef3e24c1977f7c630ec781fdd808f9d8b3834a",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/r1bc/lifecycle/compile.log",
+      "remote_blob": "17c0f53a2c5b6179f5d773b11d453f2526f3628d",
+      "local_blob": "17c0f53a2c5b6179f5d773b11d453f2526f3628d",
+      "sha256": "cc6dcd2068ba676a600bafa30e4f7d5c2518a5565e4601a6da80f3f4c8b98811",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/r1bc/lifecycle/lifecycle.log",
+      "remote_blob": "88edc4277f8259c9e4f75d16bdd408d966e4c9d9",
+      "local_blob": "88edc4277f8259c9e4f75d16bdd408d966e4c9d9",
+      "sha256": "5cd9b4685d0c6cacec1904dcb7163c38b707cdd11e41294f86b3a41f2b408e7c",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/r1bc/lifecycle/retirement.log",
+      "remote_blob": "a81a0315d419fe68d17b9800a365248f030f4b43",
+      "local_blob": "a81a0315d419fe68d17b9800a365248f030f4b43",
+      "sha256": "ee849052fef43e221640a022bbb75d96efd220bda0257c250071237497447eb7",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/r1bc/official-client-compile/command.json",
+      "remote_blob": "0c647f12e2088022d3ef47221bc6456bdaa29135",
+      "local_blob": "0c647f12e2088022d3ef47221bc6456bdaa29135",
+      "sha256": "d3eb4445882d56f41daae03fc32b64d44fdac3f0eb1a8503168d36db7ff255d1",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/r1bc/official-client-compile/compile.log",
+      "remote_blob": "58ff4b1b957976b7838d69cd26e640fdff806c1d",
+      "local_blob": "58ff4b1b957976b7838d69cd26e640fdff806c1d",
+      "sha256": "b4bdc1f6a8d2a8f09ec5040a0499322067932900a79e4e5284871dffbc54475c",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/r1bc/pressure-D/commands.json",
+      "remote_blob": "d34fa666b7cdc5bf207084dbebc569e68a7dd599",
+      "local_blob": "d34fa666b7cdc5bf207084dbebc569e68a7dd599",
+      "sha256": "a04156a2133f1a04637b60c960caa42315ddfa1dfe31e9f8b33a538cb77ce3e0",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/r1bc/pressure-D/compile.log",
+      "remote_blob": "684c6416cb88292b2a124af7337533e4c688bbbf",
+      "local_blob": "684c6416cb88292b2a124af7337533e4c688bbbf",
+      "sha256": "495dfce342680f8fffd41339193a11bad3b9dd8c39d1e6b68fa9fb434d03b759",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/r1bc/pressure-D/old-D-dh.log",
+      "remote_blob": "eaffb461c150be07ccf6d66d007d3660c5bf1618",
+      "local_blob": "eaffb461c150be07ccf6d66d007d3660c5bf1618",
+      "sha256": "d7f36342b08cf74a8d1ba304dacb9d363dc40c8571d9e25d965c35aeb562b0da",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/r1bc/pressure-D/old-D-server.log",
+      "remote_blob": "1960ee3f3d65566f75417508f3a1dc27ec240935",
+      "local_blob": "1960ee3f3d65566f75417508f3a1dc27ec240935",
+      "sha256": "1f34739fffac053afd3e64424a7b99f073fcacadb591cf3a8c19ba5a1a292277",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/r1bc/pressure-original/AuthorityPressureCheck.java",
+      "remote_blob": "90b2f1066dc4598fdc812bf87ef782471b1e6395",
+      "local_blob": "90b2f1066dc4598fdc812bf87ef782471b1e6395",
+      "sha256": "2b4eeb49a4d4d1fc1e641841b1161e23403df3990c19a185cf9cb5104ca56291",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/r1bc/pressure-original/fresh-production-check.log",
+      "remote_blob": "73c1ab7120078e105e2fa4174100c265b4a11154",
+      "local_blob": "73c1ab7120078e105e2fa4174100c265b4a11154",
+      "sha256": "f71258f1ac1e12494db1d048621ddc638233040eb511e54ca2f848513201b0d0",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/r1bc/pressure-original/fresh-production-compile.log",
+      "remote_blob": "4404b33476c1b94216ea43fe63eaddc9dc628695",
+      "local_blob": "4404b33476c1b94216ea43fe63eaddc9dc628695",
+      "sha256": "88a7e4baf9c773c94cd6c99ac97342286e44903e728c034c7e54a5856c11bda1",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/r1bc/pressure-original/production-identity.json",
+      "remote_blob": "d422b7fd18e5a092cfbc478ad3353a11ee5680cf",
+      "local_blob": "d422b7fd18e5a092cfbc478ad3353a11ee5680cf",
+      "sha256": "54630ecca5957d8dd87816746d1b2834839add91fce2a7336b3d0337ff767d87",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/r1bc/pressure-original/production/DhGroundObjectBuilt.java",
+      "remote_blob": "9a11f8484c3273c48559e9407620c98df8cea73c",
+      "local_blob": "9a11f8484c3273c48559e9407620c98df8cea73c",
+      "sha256": "7a1f81285e898c9b64d74d88a21a426c45781d6a705f8e8652e70ec992138def",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/r1bc/pressure-original/production/DhGroundObjectClient.java",
+      "remote_blob": "bc2be1a67163ddb05bc47dd8d5b131c3fa20fe21",
+      "local_blob": "bc2be1a67163ddb05bc47dd8d5b131c3fa20fe21",
+      "sha256": "944db60fd8fe62716e19cafabfedc729329603c044f2bc68c4b79588f5f33983",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/r1bc/pressure-original/production/DhGroundObjectCoarse.java",
+      "remote_blob": "d9d0df8ca41f7915b8087434f27f453007243b9b",
+      "local_blob": "d9d0df8ca41f7915b8087434f27f453007243b9b",
+      "sha256": "c9dd1d1be3f58073efd5e493a04ac5bf8075ab453cf24e182238d946770a31fc",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/r1bc/pressure-original/production/DhGroundObjectJob.java",
+      "remote_blob": "b3085cf70d7693a67d5741f5e9e640518dad0351",
+      "local_blob": "b3085cf70d7693a67d5741f5e9e640518dad0351",
+      "sha256": "4bfaa89ace274acc19b3d69147071a55a5fa3beeeebc38100ad5fbce8966b6af",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/r1bc/pressure-original/production/DhGroundObjectLive.java",
+      "remote_blob": "b55c95a61a68fb1278d64c3bddc9b956839f1ca2",
+      "local_blob": "b55c95a61a68fb1278d64c3bddc9b956839f1ca2",
+      "sha256": "ce83ef7bcd7f14ee6fe34742616abab8e276dc99f82666d648738b076c95b842",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/r1bc/pressure-original/production/DhGroundObjectMeshBuild.java",
+      "remote_blob": "8b5c9ef002ab6d2f81d9e78b9158e741eaf7e951",
+      "local_blob": "8b5c9ef002ab6d2f81d9e78b9158e741eaf7e951",
+      "sha256": "cf9c6f4dbd54a4c459a9ef58492b793dd7f38e30221798a36a4a259cfeb9e162",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/r1bc/pressure-original/production/DhGroundObjectProof.java",
+      "remote_blob": "a3c2de9f6077608e671d1e9f34694eeab3c88107",
+      "local_blob": "a3c2de9f6077608e671d1e9f34694eeab3c88107",
+      "sha256": "9390d8cdf1bd1d678facde0475cb604f1635eae01b33dde375360e5429f74628",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/r1bc/production-test-files.json",
+      "remote_blob": "44a3c105ce9dbfd8e5d9728a87a2d0f44609f9d0",
+      "local_blob": "44a3c105ce9dbfd8e5d9728a87a2d0f44609f9d0",
+      "sha256": "675cc2f722566503f630de8495a5d3dd7d53ba0c7928edacd07e440ca2b6b396",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/r1bc/raw-origins.json",
+      "remote_blob": "e2f0388939d6de9357c7892f46cdff15e611cf55",
+      "local_blob": "e2f0388939d6de9357c7892f46cdff15e611cf55",
+      "sha256": "93c1b065fc4dfe79d7c0f4200c948a344524d3059dfd4d351a5e455bee5b543b",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/r1bc/README.md",
+      "remote_blob": "65f15c998543e007e642d280eb2eef0d7be909b1",
+      "local_blob": "65f15c998543e007e642d280eb2eef0d7be909b1",
+      "sha256": "ef2c956a470840c2205b67d425bf21a80f977e41b77c42531abab833b4f2b7d6",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/r1bc/render-production-files-current.json",
+      "remote_blob": "a822cfa0bd18956fcb2f98c17cd33f0a21e76548",
+      "local_blob": "a822cfa0bd18956fcb2f98c17cd33f0a21e76548",
+      "sha256": "3c3373590eed3886d23e5326f7c28e8c521c590acfafdc3310ee3897dc9d90fd",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/r1bc/review-probes/RangeAuthorityRegression.java",
+      "remote_blob": "fa99259ad8e241e5eff633c00e8166b2f0fe97eb",
+      "local_blob": "fa99259ad8e241e5eff633c00e8166b2f0fe97eb",
+      "sha256": "ac8b515c5ef36f9288c9084dddde5d5b56ee5de90d87f64cca7404b64e421bcb",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/r1bc/review-probes/WaitingWakeCheck.java",
+      "remote_blob": "5cebfcae329172af644e250f1bd59e6a64ced138",
+      "local_blob": "5cebfcae329172af644e250f1bd59e6a64ced138",
+      "sha256": "7538b04e030a70e4238df0276c3117174180b97b510c6ff8f5328b209ccd53a7",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/README.md",
+      "remote_blob": "eee4659f9b2e04fe8b92f8cefce4984e3c82b5e0",
+      "local_blob": "eee4659f9b2e04fe8b92f8cefce4984e3c82b5e0",
+      "sha256": "f1a17c89cf6c765d95aa8ea6d478e9f69db4b5d490b6a7ecfcae31d7ce0f1e4a",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/real-game-acceptance.md",
+      "remote_blob": "001ca867c67467cf141a634381fbf24191291e9e",
+      "local_blob": "001ca867c67467cf141a634381fbf24191291e9e",
+      "sha256": "95fbefb59cacf1dd22df733375022ab33ff1ac0945d84490a427c4ef0b76adbb",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/render-baseline-counterexample.log",
+      "remote_blob": "a60901024f7b33c66a9344a743874199cd4dbd5a",
+      "local_blob": "a60901024f7b33c66a9344a743874199cd4dbd5a",
+      "sha256": "79aeb4bc88c7ac42ca186a77a430d4f19e6e33c94ba18336c6a6f1194a699a6c",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/render-client-api.log",
+      "remote_blob": "bd6210c42878d87c4f0c227ae1adfc752300f17f",
+      "local_blob": "bd6210c42878d87c4f0c227ae1adfc752300f17f",
+      "sha256": "b642c39d8dd7ce8ba22c61ec81e28f51f6a914e392dc89448127cfdf1aa12607",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/render-geometry.log",
+      "remote_blob": "4b8ca6651deefdd14f475016b6503a7e5c2e8ca2",
+      "local_blob": "4b8ca6651deefdd14f475016b6503a7e5c2e8ca2",
+      "sha256": "64be4818a3b4d27afc0d22b7bcbc3b86cc646843f52cf4f0c99faf49b16ec39a",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/render-gl.log",
+      "remote_blob": "69d6c3f0ed4143e7ce4e0389f94561099b9b4de9",
+      "local_blob": "69d6c3f0ed4143e7ce4e0389f94561099b9b4de9",
+      "sha256": "9803885815adad75eb2bb9450cafd33274cef9b570ec3fce8d569a71e1c45aa9",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/render-lifecycle.log",
+      "remote_blob": "88edc4277f8259c9e4f75d16bdd408d966e4c9d9",
+      "local_blob": "88edc4277f8259c9e4f75d16bdd408d966e4c9d9",
+      "sha256": "5cd9b4685d0c6cacec1904dcb7163c38b707cdd11e41294f86b3a41f2b408e7c",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/render-production-files.json",
+      "remote_blob": "8b1ab519e7f1191d52bf60f668564b840baa3f75",
+      "local_blob": "8b1ab519e7f1191d52bf60f668564b840baa3f75",
+      "sha256": "1d3f8e7ac2de6a4d2a10c46828a561cef6cf681c431b84885557e56fee1d5970",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/render-scene-baseline.json",
+      "remote_blob": "3ea72767b96a9172b1189d19b59a2dc148bb9d7c",
+      "local_blob": "3ea72767b96a9172b1189d19b59a2dc148bb9d7c",
+      "sha256": "af0d0c2a7481d1bd0a276cefa6691f7606f2935c20d192ec9ad874df937e9731",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/render-scene-baseline.log",
+      "remote_blob": "f337620f6724c9440f7ae0c422e7189693b35ffe",
+      "local_blob": "f337620f6724c9440f7ae0c422e7189693b35ffe",
+      "sha256": "f3b3999560ab55bef7a84f1f895a5ac092c849a2391b6707772b4fbd1ce4c4c8",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/render-scene-current.json",
+      "remote_blob": "6dc436e514fcb187b2ec58afeecd133e8a949d90",
+      "local_blob": "6dc436e514fcb187b2ec58afeecd133e8a949d90",
+      "sha256": "bbbb0183f66dbc5466140c46ba73c125d7e38c905668b1c1a41ad1859beac57f",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/render-scene-current.log",
+      "remote_blob": "ed92e97ee9025192d3d045d73d7e6f654f59dcce",
+      "local_blob": "ed92e97ee9025192d3d045d73d7e6f654f59dcce",
+      "sha256": "3fabb1e56c1ad4b527c0b83f72884dab2dbd4ceb4879cf00e2464d1f58bcec92",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/render-stress.log",
+      "remote_blob": "46ed303f51fd1084e858150ea693fdf122fcfdf3",
+      "local_blob": "46ed303f51fd1084e858150ea693fdf122fcfdf3",
+      "sha256": "ea7bff637a419d3ab65250dba7554168e1bdf106f885c9588f8a7238a6744fd1",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/render.md",
+      "remote_blob": "a951ac67bea8080057d0a035933806c5be1b0566",
+      "local_blob": "a951ac67bea8080057d0a035933806c5be1b0566",
+      "sha256": "2429f9efa6b65af0f8c9aefae369d8d6a328a7c86b136c40117190d7e09892e0",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/revision-r2-baseline-compile.log",
+      "remote_blob": "0e290f3d518e304cb09f36bd8daa72beb1298ac3",
+      "local_blob": "0e290f3d518e304cb09f36bd8daa72beb1298ac3",
+      "sha256": "904c62cf8362047fbd84399641c87e8712c3047b26284432ebd28b765878a0e6",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/revision-r2-baseline-failure.log",
+      "remote_blob": "f53b3ecad6cfadf23e94fc55ebb55b741a08898f",
+      "local_blob": "f53b3ecad6cfadf23e94fc55ebb55b741a08898f",
+      "sha256": "72350ccfac7e3465fe891eef9dd37be7ab90f3e77e0485af3506b3cf0216a1fc",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/revision-r2-city-checks.txt",
+      "remote_blob": "8f13650772aca48852d2afb6e4dda1cf306d99ff",
+      "local_blob": "8f13650772aca48852d2afb6e4dda1cf306d99ff",
+      "sha256": "372ca510986c06a9b2055134c710140b5da635f9ea7c6fdd41754605f60c9aff",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/revision-r2-city-compile.txt",
+      "remote_blob": "31b8c4e11c44e843f18e2e8517e57962b31fae91",
+      "local_blob": "31b8c4e11c44e843f18e2e8517e57962b31fae91",
+      "sha256": "ed87829de9a7ce3c654b738ad93a3cf58d2ae5614f02fa456ad2a3e0b42c7bbb",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/revision-r2-near-shapes.txt",
+      "remote_blob": "0a5835ef69b024df34d495c8f4966933e819caca",
+      "local_blob": "0a5835ef69b024df34d495c8f4966933e819caca",
+      "sha256": "c0e9310337fc424ec24a441695dc4792bf0c31d70d6a41535f0888769a000dd1",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/revision-r2-pond-legacy.txt",
+      "remote_blob": "3c83b301f439289261b1db605f07f7fdc3337d09",
+      "local_blob": "3c83b301f439289261b1db605f07f7fdc3337d09",
+      "sha256": "315b46fa98953e02b5fe836aeefdaeeb186bc90e6f16b97fba852f250d94253b",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/revision-r2-r3.md",
+      "remote_blob": "c96dce4197f8fd0d48331f3f9e5666a918285fec",
+      "local_blob": "c96dce4197f8fd0d48331f3f9e5666a918285fec",
+      "sha256": "0c61b1989a7e4f25f954362127452eca75b4bf5788d20d7ba7683ba3fee0e776",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/revision-r2b-baseline-compile.log",
+      "remote_blob": "3a6549729802299ccdda984ddca81972130cf037",
+      "local_blob": "3a6549729802299ccdda984ddca81972130cf037",
+      "sha256": "09a5d87460056265655f468c7586057e569bfaa1d3962d5abde7aee704306c24",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/revision-r2b-baseline-failure.log",
+      "remote_blob": "7537d56ae861b25c9285f3f133e1237fd0dfa43e",
+      "local_blob": "7537d56ae861b25c9285f3f133e1237fd0dfa43e",
+      "sha256": "434a00a3e26c9b9890d5d4b382a62696229fcbbe1fa922af7324abe090420e46",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/revision-r2b-city-checks.txt",
+      "remote_blob": "7d66c7006c6c43705720f66ade6b9276b6d5ec12",
+      "local_blob": "7d66c7006c6c43705720f66ade6b9276b6d5ec12",
+      "sha256": "c31cecc44cea729f9389a90b85c3b0e99e402ed25d463eddd8abee75b42cd2b7",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/revision-r2b-city-compile.txt",
+      "remote_blob": "bcab20d9f0fa78635269adc8db048fe0a2807658",
+      "local_blob": "bcab20d9f0fa78635269adc8db048fe0a2807658",
+      "sha256": "cc028078ab6be3ea308400c3acbfadcb30b1ec5767227d10c236d55d58434fdb",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/revision-r2b-independent-compile.log",
+      "remote_blob": "86fbbd1a3e17494380a17dee7a933775db0b889d",
+      "local_blob": "86fbbd1a3e17494380a17dee7a933775db0b889d",
+      "sha256": "41675ea40ddb4cd65907c9d3ef97badbae48e974263a02076a795899f16be184",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/revision-r2b-independent-failure.log",
+      "remote_blob": "ce24f6f1c55d9543b027325d4dafab785968709d",
+      "local_blob": "ce24f6f1c55d9543b027325d4dafab785968709d",
+      "sha256": "b13935f1f5e7f26bd08922c91aa7010ef0b81749d6cffb8ff2ca232001b980b5",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/revision-r2b-independent-probe.java.txt",
+      "remote_blob": "c257c1ad16efc52c7926360edbfba1a5fcf15f62",
+      "local_blob": "c257c1ad16efc52c7926360edbfba1a5fcf15f62",
+      "sha256": "83b62739335ee49462938fa4910d5ac2f057ffc900faaa853264358b7e784a8d",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/revision-r2b-near-shapes.txt",
+      "remote_blob": "bab07832ba92e8a6a550374f8436ee9174a12bcc",
+      "local_blob": "bab07832ba92e8a6a550374f8436ee9174a12bcc",
+      "sha256": "e1b85597f1d5ad289f697c3a3236ca2865f09310e8d2eafdacf3ea7d1c52c6fe",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/revision-r2b-shape-edits.txt",
+      "remote_blob": "ac7488b1d8c3744e0f51b0544474607aba7f98e2",
+      "local_blob": "ac7488b1d8c3744e0f51b0544474607aba7f98e2",
+      "sha256": "8526658843811cb159d2bd9304d644160ec10ece1fd8e45ede769dc2d50203a3",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/revision-r3-checks.log",
+      "remote_blob": "943eafee9da8d63d3ea343b0939b3ba1f834c752",
+      "local_blob": "943eafee9da8d63d3ea343b0939b3ba1f834c752",
+      "sha256": "65c517433493f0fa367d80bf28201d624c3b7741e4a4c71d0d04a07b08782602",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/revision-r3-compile.log",
+      "remote_blob": "b62eafded24aa085912b55874b9142b94514dd94",
+      "local_blob": "b62eafded24aa085912b55874b9142b94514dd94",
+      "sha256": "dece862a32d4e989fd23df958ea691a7e58fa3157857498e3049c7e8b6c37239",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/revision-root-sha256.txt",
+      "remote_blob": "806379669db09b3721b57282e8c00e420eff4fe8",
+      "local_blob": "806379669db09b3721b57282e8c00e420eff4fe8",
+      "sha256": "3640736487a3c6a20a31636303790b899c983cc400f1240319a44e21c38dc8a7",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/root-source-sha256.txt",
+      "remote_blob": "de97e09ecd42f6930e689268b9c113ff26b8fdb4",
+      "local_blob": "de97e09ecd42f6930e689268b9c113ff26b8fdb4",
+      "sha256": "6ee08943f725f8f206f897ece17e886b8c9b1348e3830718291cd518f991980b",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/source-evidence-sha256.txt",
+      "remote_blob": "b29e8896475f9796bfda0fcb1e0cd0d9a6c1c91c",
+      "local_blob": "b29e8896475f9796bfda0fcb1e0cd0d9a6c1c91c",
+      "sha256": "961c44ae62fc0f041e356385e15aabe003ffbbbfeb660e4dd88e1d82b0aed4a1",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/source-files.txt",
+      "remote_blob": "9e16002269ce282748edf01d4d9399cc9b6c614f",
+      "local_blob": "9e16002269ce282748edf01d4d9399cc9b6c614f",
+      "sha256": "5218457eb029f8e2960971c668dc8d59e0b6d2515d963d455eed5898f1e97f10",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/source-lease-before-bytecode.txt",
+      "remote_blob": "4f1119c5ec0ae80def87ccd8462b6a8c372fbb61",
+      "local_blob": "4f1119c5ec0ae80def87ccd8462b6a8c372fbb61",
+      "sha256": "438181c922b9f229f8d208a3726a3cd91eabfc4b0d124cceedee866993838d84",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/source-lease-counterexample-before.txt",
+      "remote_blob": "517332c42f4f32246cfd3a0f8d9e9d96bc8ee8fb",
+      "local_blob": "517332c42f4f32246cfd3a0f8d9e9d96bc8ee8fb",
+      "sha256": "dedc0ec777ba2624a36448e935607d043c3c7cc9ca80821529ee29c47a34fe81",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/source-lease-counterexample-current.txt",
+      "remote_blob": "72ff427c1a8f96d3b736b32f57c52d0f7bb860d9",
+      "local_blob": "72ff427c1a8f96d3b736b32f57c52d0f7bb860d9",
+      "sha256": "ad42572b11595e5f626d2209a94e499f0b05ffbfdf328a286deef9fb523362ae",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/source-live-automatic-result.txt",
+      "remote_blob": "7445933227b5fe26b835e26672ff873b4bde31c3",
+      "local_blob": "7445933227b5fe26b835e26672ff873b4bde31c3",
+      "sha256": "fa08abaeb129aa96c1525c74f68ae508b4528a4fd38566ef84809f0fe6665727",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/source-live-automatic.txt",
+      "remote_blob": "09525a8a4c161d71ef3696da5c867e0edd18ca02",
+      "local_blob": "09525a8a4c161d71ef3696da5c867e0edd18ca02",
+      "sha256": "248d8c9680b69b2932535255627c1a089f8b8da1f716c35edb9a854b0fd66265",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/source-live-initial-generation.txt",
+      "remote_blob": "5f9db294397bfa884f0eaba322a72ce14938fc90",
+      "local_blob": "5f9db294397bfa884f0eaba322a72ce14938fc90",
+      "sha256": "9667ba84bfe1785446635bc18cb2d7fdcc79d2ad090a389920524d388f9995c8",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/source-live-initial-result.txt",
+      "remote_blob": "68293a2675489fb60746034559d3c04e2f04eb7b",
+      "local_blob": "68293a2675489fb60746034559d3c04e2f04eb7b",
+      "sha256": "10244e4e7a3412c1b8056acdcd39049a25d2a845975feccc216448bdad0482b8",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/source-live-light-compile.txt",
+      "remote_blob": "7ed512ee18769c9335450048be72a3a452b1cc7e",
+      "local_blob": "7ed512ee18769c9335450048be72a3a452b1cc7e",
+      "sha256": "d6db66745e95df40348b204b914948cd54ffb2d7dc1edaa2cfc8f58c1c1a7711",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/source-live-light-result.txt",
+      "remote_blob": "886e93a9b661e0a4532eea069f7c212877d41d09",
+      "local_blob": "886e93a9b661e0a4532eea069f7c212877d41d09",
+      "sha256": "366dd91d3e51b24b59b0aa0a9f37911debc80443ae1ee43d35a84f487165ffb7",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/source-live-light-server.txt",
+      "remote_blob": "f96a5f3b1550443173b859d5ad48a92132e9a849",
+      "local_blob": "f96a5f3b1550443173b859d5ad48a92132e9a849",
+      "sha256": "223213d1bd17d4a45c9163d5ea645a513cae941b5b4a1cfc78d95e2a3e43481c",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/source-live-saved-result.txt",
+      "remote_blob": "6ac7623056e05b8e803f2e7bdd73407ee865c005",
+      "local_blob": "6ac7623056e05b8e803f2e7bdd73407ee865c005",
+      "sha256": "36a0ed7281fabcbc69c0b3a89d626a772a91a7c85957469e3339ec717d55754a",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/source-live-saved-world.txt",
+      "remote_blob": "926c61eb846c311e9f71da46192d24512958944e",
+      "local_blob": "926c61eb846c311e9f71da46192d24512958944e",
+      "sha256": "3d5fee24a3cb7dd4d2470419b07f2b9038e594272daa68333e6368429c0cdf22",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/source-official-32-checks.txt",
+      "remote_blob": "774a1dda2761902d6b1124cf555720af5ab54e6b",
+      "local_blob": "774a1dda2761902d6b1124cf555720af5ab54e6b",
+      "sha256": "392ce603fd8da03d33c3cdbe159881d84445a7c9b4896341698d7c5e9c015e44",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/source-official-32-compile.txt",
+      "remote_blob": "7ed512ee18769c9335450048be72a3a452b1cc7e",
+      "local_blob": "7ed512ee18769c9335450048be72a3a452b1cc7e",
+      "sha256": "d6db66745e95df40348b204b914948cd54ffb2d7dc1edaa2cfc8f58c1c1a7711",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/source-official-34-checks.txt",
+      "remote_blob": "e4c1d6940909329a0da07d54cbb744c176c01457",
+      "local_blob": "e4c1d6940909329a0da07d54cbb744c176c01457",
+      "sha256": "5686f79c86c3d40ed5df3b44f5ec12bab0ad646cf13bc6f17d76fde6bee7e686",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/source-official-34-compile.txt",
+      "remote_blob": "5e10c1d106a5186d53957ae5cc151e75d76b8302",
+      "local_blob": "5e10c1d106a5186d53957ae5cc151e75d76b8302",
+      "sha256": "99c5adad0b7161513d95dc9256a827ea881abaada1a5680fb40917409012a138",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/source-official-bytecode.txt",
+      "remote_blob": "b5dcc661336e949d43fd32d7062aeabb2f049704",
+      "local_blob": "b5dcc661336e949d43fd32d7062aeabb2f049704",
+      "sha256": "eed662c2605b21c24fa527de1cedd4368b869db438194c496c4ffaae25c13d81",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/source-raw-origins.txt",
+      "remote_blob": "e96c2013d7261e94e84e54d630f1674f796c9e18",
+      "local_blob": "e96c2013d7261e94e84e54d630f1674f796c9e18",
+      "sha256": "a13df701465a53c4674ab0f241b597d816baf1856c13e4c9cc91d05ef07e03a2",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/source-runtime-sha256.txt",
+      "remote_blob": "21dec778d7e0e92837f7dcb8af8758f8a66c1f50",
+      "local_blob": "21dec778d7e0e92837f7dcb8af8758f8a66c1f50",
+      "sha256": "3525f02d73cfc5f58f282a92327530105a8ab6c669cd2a688ddd5d2114961689",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/source-sha256.txt",
+      "remote_blob": "fb5acf67a0c9ebc87eb971b4eed9fd41fc05f6d1",
+      "local_blob": "fb5acf67a0c9ebc87eb971b4eed9fd41fc05f6d1",
+      "sha256": "25f526b616e9aecf4935192ca4d109e56ebe8b5744d2b0de0d044c0a7689e0a7",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/source.md",
+      "remote_blob": "b3f3601135c6fb2d09c9b317a32715d75e66fdb8",
+      "local_blob": "b3f3601135c6fb2d09c9b317a32715d75e66fdb8",
+      "sha256": "49d56c24c380c5b75c9974e1a4465e1629c4d2b8ab3b472d0d20f45e641ad4f3",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/tint-before-client-compile.txt",
+      "remote_blob": "2c35166707523daf159def888c26d20d8fda885b",
+      "local_blob": "2c35166707523daf159def888c26d20d8fda885b",
+      "sha256": "09496c64e0debf5790eb56c0a176c1148ef5f0c846d58d88d4f0bea2fbb5b668",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/tint-before-client-counterexample.txt",
+      "remote_blob": "359997338b910b0b424b58b98bc828778027ce0b",
+      "local_blob": "359997338b910b0b424b58b98bc828778027ce0b",
+      "sha256": "924f9dccdec5fad7f5887eb4df6d0bc21c36ab8067728db9b3a10f7dd22d9438",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/tint-before-server-compile.txt",
+      "remote_blob": "c4d607f51d5d30fbd0532616255db118633dda97",
+      "local_blob": "c4d607f51d5d30fbd0532616255db118633dda97",
+      "sha256": "2592d628bb1eb280758a1bac34665890b76620c058d01933c6ba305e4496d8b7",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/tint-before-server-result.txt",
+      "remote_blob": "efa3b4da3dd3b5592427558ef6b17384e61d9953",
+      "local_blob": "efa3b4da3dd3b5592427558ef6b17384e61d9953",
+      "sha256": "a61ce1e73d590dd3333d1c3c46af1407a28d741b206b2fa3cf208738a9d14244",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/tint-before-server.txt",
+      "remote_blob": "57e2f84f1216fb284f3561e05468b1a2cc395fd5",
+      "local_blob": "57e2f84f1216fb284f3561e05468b1a2cc395fd5",
+      "sha256": "49183d919ac62715c1dbae6a98996f61b8b62f2c5447799e4f7b151d7927542d",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/tint-before-source-sha256.txt",
+      "remote_blob": "8132a1191dbc1a3822d3294a833bc0d7a4e295fd",
+      "local_blob": "8132a1191dbc1a3822d3294a833bc0d7a4e295fd",
+      "sha256": "441e97073d3da789c012f591bbdfaeb18a1ff7d0ef88774638906bb6375c4aff",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/tint-capture-checks.txt",
+      "remote_blob": "42fbe7be0b141bd03721dd15d2f06d38b7f529ee",
+      "local_blob": "42fbe7be0b141bd03721dd15d2f06d38b7f529ee",
+      "sha256": "b68712906c2a90cf5af869153d3430711a1090667592f5cab8b6af3273341e42",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/tint-capture-compile.txt",
+      "remote_blob": "b62eafded24aa085912b55874b9142b94514dd94",
+      "local_blob": "b62eafded24aa085912b55874b9142b94514dd94",
+      "sha256": "dece862a32d4e989fd23df958ea691a7e58fa3157857498e3049c7e8b6c37239",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/tint-current-client-checks.txt",
+      "remote_blob": "fb3a20762219b0cfbda0173f93a868e65d295854",
+      "local_blob": "fb3a20762219b0cfbda0173f93a868e65d295854",
+      "sha256": "a38c194442b59f7d466eed00a6a88635e00d458333b25c3e88b1eeb98d605ee1",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/tint-current-client-compile.txt",
+      "remote_blob": "f0d29255953f8c9944c18b50c9eda092565656d6",
+      "local_blob": "f0d29255953f8c9944c18b50c9eda092565656d6",
+      "sha256": "42ea3f3636d10ae272ef91936a55afcb280b448e29b363c8cde8d335cee30bf2",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/tint-current-server-compile.txt",
+      "remote_blob": "5e10c1d106a5186d53957ae5cc151e75d76b8302",
+      "local_blob": "5e10c1d106a5186d53957ae5cc151e75d76b8302",
+      "sha256": "99c5adad0b7161513d95dc9256a827ea881abaada1a5680fb40917409012a138",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/tint-current-server-result.txt",
+      "remote_blob": "efa3b4da3dd3b5592427558ef6b17384e61d9953",
+      "local_blob": "efa3b4da3dd3b5592427558ef6b17384e61d9953",
+      "sha256": "a61ce1e73d590dd3333d1c3c46af1407a28d741b206b2fa3cf208738a9d14244",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/tint-current-server.txt",
+      "remote_blob": "a0c962d36ed31e2e2a0787ae7e4e80675ee53ff3",
+      "local_blob": "a0c962d36ed31e2e2a0787ae7e4e80675ee53ff3",
+      "sha256": "ac0ece2129044829087bd25bbc1dea47e01ab6a834db44609c06b750d2ed8349",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/tint-evidence-sha256.txt",
+      "remote_blob": "d50c4c2e96fa0b5ba22e2efc39e69e78a7581104",
+      "local_blob": "d50c4c2e96fa0b5ba22e2efc39e69e78a7581104",
+      "sha256": "b885ac3040ac101e8a541c32340bbd63a68a4b6d1f4206e173165bfe0bc368af",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/tint-files.txt",
+      "remote_blob": "32758c831e6e8337b28fdd139e59e5bd430a2318",
+      "local_blob": "32758c831e6e8337b28fdd139e59e5bd430a2318",
+      "sha256": "f487a5810ec8bd09c3ec0653edacea42073f9726cc17d09bf716882804838c9d",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/tint-final-verification.txt",
+      "remote_blob": "ee8aad32f6740b5df405acaa9b9efacd8af406ac",
+      "local_blob": "ee8aad32f6740b5df405acaa9b9efacd8af406ac",
+      "sha256": "c9ddcdca1f6ee9f1977ac73352f8597c6c86ef93928649df30d62ed906f1a945",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/tint-fix.md",
+      "remote_blob": "5b52ce50baddb280a4489c913db1948105565328",
+      "local_blob": "5b52ce50baddb280a4489c913db1948105565328",
+      "sha256": "0fdd2524cf0ee24163fdc9cdf0561393884a4ccb84e840cb67f112d59eef4dfa",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/tint-initial-current-server.txt",
+      "remote_blob": "b9ec58cf57bd8a7ea66f7c98d4408364321d90cc",
+      "local_blob": "b9ec58cf57bd8a7ea66f7c98d4408364321d90cc",
+      "sha256": "f69840942cc4493f4d393f33066726dcb5bcfc5e56d7662327d905fee577c085",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/tint-legacy-capture-checks.txt",
+      "remote_blob": "b0a1c48444b1e54288a33a0d4494274234a742d3",
+      "local_blob": "b0a1c48444b1e54288a33a0d4494274234a742d3",
+      "sha256": "231cd5800f4cab98efe4042cf0572623c2bf218e2e0bfc6451235bcb365f786d",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/tint-legacy-capture-compile.txt",
+      "remote_blob": "b62eafded24aa085912b55874b9142b94514dd94",
+      "local_blob": "b62eafded24aa085912b55874b9142b94514dd94",
+      "sha256": "dece862a32d4e989fd23df958ea691a7e58fa3157857498e3049c7e8b6c37239",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/tint-lighting-regression.txt",
+      "remote_blob": "36c7b8b895e30127b0ccd8edc818625e3e8729a9",
+      "local_blob": "36c7b8b895e30127b0ccd8edc818625e3e8729a9",
+      "sha256": "9aa544af3c8bb2520cf6cb6001cf9fb9f9ed1f04192bca7455342837b23b72e4",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/tint-lit-terrain-checks.txt",
+      "remote_blob": "cdcf5e2f6d77c948770e01ea3728b2b53c75240d",
+      "local_blob": "cdcf5e2f6d77c948770e01ea3728b2b53c75240d",
+      "sha256": "22b45d287a6f204853888eda80ca7d1c8f7b40be85e4788604dde11904d8b895",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/tint-material-regression.txt",
+      "remote_blob": "24ce346de5654ac3e543cd1169d397195b95fd9a",
+      "local_blob": "24ce346de5654ac3e543cd1169d397195b95fd9a",
+      "sha256": "7f42c630bac211cc3d8d4e7a97e534560ff81b53b57d8612e6a7b9b385d6929d",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/tint-official-api.txt",
+      "remote_blob": "813b22258205760769af29eaf8e1797e239d7158",
+      "local_blob": "813b22258205760769af29eaf8e1797e239d7158",
+      "sha256": "d8051252036501aec582c88d1d53036f27bf5d5829a7b5d11f2eddf84b78731a",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/tint-palette-checks.txt",
+      "remote_blob": "dbaaf71d62003c1d85f68bd4fd9dab23997b9ebd",
+      "local_blob": "dbaaf71d62003c1d85f68bd4fd9dab23997b9ebd",
+      "sha256": "0c7070831a8721bd0a5818963ce3e9449648ee0541908e6449351ef744021a67",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/tint-palette-compile.txt",
+      "remote_blob": "7c7d5c5ee2f540b6179b7615ed11fe62b243d729",
+      "local_blob": "7c7d5c5ee2f540b6179b7615ed11fe62b243d729",
+      "sha256": "936b37818ae645c014b048c38d482e4a99a7af0f3e867b0ff89c7977ced0f655",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/tint-palette-input-sha256.txt",
+      "remote_blob": "1623da5a0390403b7f2cab1a999ffa2f9829498d",
+      "local_blob": "1623da5a0390403b7f2cab1a999ffa2f9829498d",
+      "sha256": "816bf0b0061c8559469b0225c0cae8633f569d24707530422f45160fb9ba6391",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/tint-palette-tool-sha256.txt",
+      "remote_blob": "b9d68d448c55aa0af0908f3cecda5c912ad907da",
+      "local_blob": "b9d68d448c55aa0af0908f3cecda5c912ad907da",
+      "sha256": "9acd193eb1dba4cbfd10a868b78ca6d05efc66205d24f8d73b33c28a9a97eb3f",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/tint-protocol14-checks.txt",
+      "remote_blob": "94de7ab10adcdd498dda8951d14177bb727fb9ac",
+      "local_blob": "94de7ab10adcdd498dda8951d14177bb727fb9ac",
+      "sha256": "a6ac7928ad01cb53def584bc93f0cbd805ce3c4c40378f808701aed7920adb17",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/tint-protocol14-compile.txt",
+      "remote_blob": "693a5c32c77dc4866de374325b4ede6a6faad1ab",
+      "local_blob": "693a5c32c77dc4866de374325b4ede6a6faad1ab",
+      "sha256": "47337fe9e62558448361665806894634e07f361cee438ce3045b4f6abf555160",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/tint-raw-origins.txt",
+      "remote_blob": "567e8605fa94cd56f0f8302e9e5243548ffb43c3",
+      "local_blob": "567e8605fa94cd56f0f8302e9e5243548ffb43c3",
+      "sha256": "8d027bd968bd4048a50d083588993a3826843743933d415685dbbb2f653c9c05",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/tint-render-checks.txt",
+      "remote_blob": "17bdfee5e6786be8c729b46c1d5cfa74bc0d78b9",
+      "local_blob": "17bdfee5e6786be8c729b46c1d5cfa74bc0d78b9",
+      "sha256": "9dc8da3aac22d889ee448fd6042e87f563caadc283af9246e656b3c6c4610ba2",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/tint-render-compile.txt",
+      "remote_blob": "bd6210c42878d87c4f0c227ae1adfc752300f17f",
+      "local_blob": "bd6210c42878d87c4f0c227ae1adfc752300f17f",
+      "sha256": "b642c39d8dd7ce8ba22c61ec81e28f51f6a914e392dc89448127cfdf1aa12607",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/tint-resolved-missing-stb.txt",
+      "remote_blob": "15356c981e3ac06c6b54dcdb8f2bb593107843ed",
+      "local_blob": "15356c981e3ac06c6b54dcdb8f2bb593107843ed",
+      "sha256": "cb1d2ba3bab16c8adb71025e1f77d2a484898af300dbc7737ec71291833e5cc5",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/tint-runtime-sha256.txt",
+      "remote_blob": "9bd3fe68bea74ae85c46e53916808ea61ae4869b",
+      "local_blob": "9bd3fe68bea74ae85c46e53916808ea61ae4869b",
+      "sha256": "5e04dc9c0f384608bff7e1cf749e2f323bd76bbc34c715fa99d871610246adf3",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/tint-sha256.txt",
+      "remote_blob": "f690897e2eed34d1d158ec94bf636068d4c3b805",
+      "local_blob": "f690897e2eed34d1d158ec94bf636068d4c3b805",
+      "sha256": "37ef69f12cfa426d78bcf10cd3b3561947bd74755ed4962bec5cc2046dcef503",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/tint-sources-32-checks.txt",
+      "remote_blob": "d18590244d698f75060a81a0c887ae3d92ee9b1b",
+      "local_blob": "d18590244d698f75060a81a0c887ae3d92ee9b1b",
+      "sha256": "c1a52f7a8d6b04c69ee67e9ac6fa6d8dfb0e1e1e19a780d23e3c6310ada85299",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/tint-sources-32-compile.txt",
+      "remote_blob": "7ed512ee18769c9335450048be72a3a452b1cc7e",
+      "local_blob": "7ed512ee18769c9335450048be72a3a452b1cc7e",
+      "sha256": "d6db66745e95df40348b204b914948cd54ffb2d7dc1edaa2cfc8f58c1c1a7711",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/tint-sources-34-checks.txt",
+      "remote_blob": "f0f1e8b8420096bf52364805a9cccea1673393b7",
+      "local_blob": "f0f1e8b8420096bf52364805a9cccea1673393b7",
+      "sha256": "c05afa7c77b76839abf2cd5f82e97d18d228978204183192c2db3c2ef3117294",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/tint-sources-34-compile.txt",
+      "remote_blob": "5e10c1d106a5186d53957ae5cc151e75d76b8302",
+      "local_blob": "5e10c1d106a5186d53957ae5cc151e75d76b8302",
+      "sha256": "99c5adad0b7161513d95dc9256a827ea881abaada1a5680fb40917409012a138",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/tint-stb-official-manifest.json",
+      "remote_blob": "aca4f542f7b0e0dc457aa33c4585bed6a9bd8be4",
+      "local_blob": "aca4f542f7b0e0dc457aa33c4585bed6a9bd8be4",
+      "sha256": "0e6a57bf0ba6464c21f8e979c7643758b26792693375c93fe48d531ccfe3d2b3",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/town-lighting-matrix.png",
+      "remote_blob": "4d00f7412a8c484cd130ca93879cd1c67ff565fe",
+      "local_blob": "4d00f7412a8c484cd130ca93879cd1c67ff565fe",
+      "sha256": "8a3f79f33f05e490080d5bd15ea4f37ddced2b954c183ccc53853e20aff576b1",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/farmesh-v2-20261210/workspace-check.txt",
+      "remote_blob": "8feb44dfeadb914469b9b5ecb08e428511ee9a5e",
+      "local_blob": "8feb44dfeadb914469b9b5ecb08e428511ee9a5e",
+      "sha256": "a52ecfaafc1022cc080d8aeba712a0a4516d0dadcd3fb87130462271a56b1ff0",
+      "match": true
+    },
+    {
+      "path": "docs/ai/tasks/2026-12-10-farmesh-v2-world-data-lighting.md",
+      "remote_blob": "a8f4a14a98127c70c55411bde2a47986058f0155",
+      "local_blob": "a8f4a14a98127c70c55411bde2a47986058f0155",
+      "sha256": "0e5ac5e19b98686491ccffc838aa7c4e83b8608232f116d7e26939dc1bdccb15",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignCityBuild.java",
+      "remote_blob": "7abf9f480f6ae7df768563a3cc60cad33c0a0bc1",
+      "local_blob": "7abf9f480f6ae7df768563a3cc60cad33c0a0bc1",
+      "sha256": "1f3aae1cb95126de299076c077e5a745671ed346ca3da68ee62adc7f8ba4663f",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignCityFarWork.java",
+      "remote_blob": "0e436b0f2ee10f1db0061d61e9218caddf5e2cb5",
+      "local_blob": "0e436b0f2ee10f1db0061d61e9218caddf5e2cb5",
+      "sha256": "388e74e0391a42db9ce922be1653e98b45049af909339bc853b56080e22679f9",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignCityFellLevel.java",
+      "remote_blob": "655b62b09e8cf9cd5b02d70aa1222b6280564a38",
+      "local_blob": "655b62b09e8cf9cd5b02d70aa1222b6280564a38",
+      "sha256": "a64f1222bb56a289960249d5f91bab5022b2aa7b0b0d737f5082077dfb43e9b5",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignCityPondAccess.java",
+      "remote_blob": "e539effc9904dd4ee9adf5d1b9cb91765c9a3b18",
+      "local_blob": "e539effc9904dd4ee9adf5d1b9cb91765c9a3b18",
+      "sha256": "a3e0c650f5bed9ddc054c36b90a42f6ed13dbf45e9c5c593569caf5d1402f07b",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignCityPondLevel.java",
+      "remote_blob": "d01bdc065ecafbf5c6f84042b839076c4a0e50e3",
+      "local_blob": "d01bdc065ecafbf5c6f84042b839076c4a0e50e3",
+      "sha256": "907556e1e0f8849c27f2ca6240f88f1a98027eea2437de8133c37f36d5225aac",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignCityPonds.java",
+      "remote_blob": "9c9a8e2253b74044faa41acc47e5ccba09ff7ee9",
+      "local_blob": "9c9a8e2253b74044faa41acc47e5ccba09ff7ee9",
+      "sha256": "2f11456411979abd9e74ad15f3afcaf60a5eff188aa5f0e100ef5b60f598c3ca",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignCityWork.java",
+      "remote_blob": "4736bec23913e90efe9aafaccf904420f015a551",
+      "local_blob": "4736bec23913e90efe9aafaccf904420f015a551",
+      "sha256": "0e4cadca3a0998d02a2d6b6410b9a75cebe9d8cf84da2efd40b757ee57ca9170",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/city/CityPondDependencies.java",
+      "remote_blob": "9add0af530c81e6c506cad44841cca7091e5b2d3",
+      "local_blob": "9add0af530c81e6c506cad44841cca7091e5b2d3",
+      "sha256": "46e710ee569156b94cd76fd9377738a21fc6e7ac8fa916539f6a0348e834183e",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/city/CityPondDependencyAccess.java",
+      "remote_blob": "7420bcd0906a311568759635024ec4706089b54e",
+      "local_blob": "7420bcd0906a311568759635024ec4706089b54e",
+      "sha256": "dcc41b0a83a38b456df9c97c1e6de596ab7cf7429107ffc3b74fecb3f6b6c5da",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CityFarWindow.java",
+      "remote_blob": "c7d685e74176a30b786e39f3c5f53d3c643bdf91",
+      "local_blob": "c7d685e74176a30b786e39f3c5f53d3c643bdf91",
+      "sha256": "f566f2d5d8f02d7e8289e8ed18268dc2f4fda028779fde3d00b943cbc1952c4c",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundDhCoverageAtlas.java",
+      "remote_blob": "3aea0d7e75307649c08c12f342914cc841e7587d",
+      "local_blob": "3aea0d7e75307649c08c12f342914cc841e7587d",
+      "sha256": "2e4bb8b6fc3c814377fb152e345719badd336612532530fc8289d82b2669b2fa",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundDhCoverageTexture.java",
+      "remote_blob": "1b5fbe843e8c949f85f22ff09c3368dc044dc726",
+      "local_blob": "1b5fbe843e8c949f85f22ff09c3368dc044dc726",
+      "sha256": "5f967ed793d281546b29715d20018cb654c26ac48490906a4421384be34f9885",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundGlState.java",
+      "remote_blob": "1741b9753604159ccfdaf6f2e36d76aa2528ac7b",
+      "local_blob": "1741b9753604159ccfdaf6f2e36d76aa2528ac7b",
+      "sha256": "c864f1800e50fc7b00a4edb9fc9172261a85f012c0d3dedaf1cd6f230870bb3f",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundMesh.java",
+      "remote_blob": "a176cd7e83e1c4c834e4c91835bfb2f1247523a9",
+      "local_blob": "a176cd7e83e1c4c834e4c91835bfb2f1247523a9",
+      "sha256": "e45ec2a2e53c51556ec5cd986aad9a2bb9747beba4b0f01b9e3b6bf486550591",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectBuilt.java",
+      "remote_blob": "9a11f8484c3273c48559e9407620c98df8cea73c",
+      "local_blob": "9a11f8484c3273c48559e9407620c98df8cea73c",
+      "sha256": "7a1f81285e898c9b64d74d88a21a426c45781d6a705f8e8652e70ec992138def",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectClient.java",
+      "remote_blob": "92ef44545cff2d9e95eec1b7cabe74d97b0b73b8",
+      "local_blob": "92ef44545cff2d9e95eec1b7cabe74d97b0b73b8",
+      "sha256": "2b62b1ca72a9c007cad6013d9ff9330f13e71099b7399915fbd27f7546c3ceb6",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectCoarse.java",
+      "remote_blob": "d9d0df8ca41f7915b8087434f27f453007243b9b",
+      "local_blob": "d9d0df8ca41f7915b8087434f27f453007243b9b",
+      "sha256": "c9dd1d1be3f58073efd5e493a04ac5bf8075ab453cf24e182238d946770a31fc",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectCoarseChunk.java",
+      "remote_blob": "54c8d745a45d5bbccaa8fc8d495424055e6dbf13",
+      "local_blob": "54c8d745a45d5bbccaa8fc8d495424055e6dbf13",
+      "sha256": "786b1eece6fb70865688d79ceb35e2130527af167276f50c16314abe20f1e3de",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectCoarseColumn.java",
+      "remote_blob": "0d4f59e49111dd5914a1b85e06cc9d02e4272375",
+      "local_blob": "0d4f59e49111dd5914a1b85e06cc9d02e4272375",
+      "sha256": "52dc3c9ebe06f2a9461b6d61339db55bee997586a131d5b09fc1f51be71012d0",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectCoarseGeometry.java",
+      "remote_blob": "f72756df91c3ca54fe3f3208dc54851ce2fe436f",
+      "local_blob": "f72756df91c3ca54fe3f3208dc54851ce2fe436f",
+      "sha256": "944c9fc068e801b1af3f5cb5f61daa2120dee5a53a146bb9b2a19fba93f614b9",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectCoarseJob.java",
+      "remote_blob": "136a133a9488b285421378d3bd6fd3ae1177e8bc",
+      "local_blob": "136a133a9488b285421378d3bd6fd3ae1177e8bc",
+      "sha256": "62b8e9704835e16768f6e9c8e1da045f68691b078433ba189dd7744566275d39",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectDhSource.java",
+      "remote_blob": "634e935f8416d6ad26e177e1984ddaeb971597a5",
+      "local_blob": "634e935f8416d6ad26e177e1984ddaeb971597a5",
+      "sha256": "0a338ae2304d3367ed5903f08c5e7cf01d08bfb4fbc1ae343cbcb1ba2bda75f3",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectDhWork.java",
+      "remote_blob": "7c5cdb88167d7fc8f7e230b5cb9864e11c7c95d9",
+      "local_blob": "7c5cdb88167d7fc8f7e230b5cb9864e11c7c95d9",
+      "sha256": "44a66a2a27eabda9902d61d64dfa17e7d337427991598f9ef47b73fbbc4b5790",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectFaceBatch.java",
+      "remote_blob": "6ce87c1704be063468d117e04ce4cc837147af44",
+      "local_blob": "6ce87c1704be063468d117e04ce4cc837147af44",
+      "sha256": "a9620748c9f5f74765d4cfad8fa8b44781abe8ada3dfe7c0593f3bb997534e2b",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectFaceKey.java",
+      "remote_blob": "18ea680427acf7410475893bba249e34a62c2e4a",
+      "local_blob": "18ea680427acf7410475893bba249e34a62c2e4a",
+      "sha256": "37df6d2ce981f9ffdf52c20253e76c491f047c16112efb5e58f1d890f8724df0",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectFaceMaterial.java",
+      "remote_blob": "babdaacf039880fb825fc0ae607a31278f8ebdfd",
+      "local_blob": "babdaacf039880fb825fc0ae607a31278f8ebdfd",
+      "sha256": "31f67cc3480520eca356f8b0cd335ca34bb88b13b6dd2f9581875ddffb76d773",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectFaceSink.java",
+      "remote_blob": "905442d1a291bc830a8452a79439b87611ee5a26",
+      "local_blob": "905442d1a291bc830a8452a79439b87611ee5a26",
+      "sha256": "b30a21b86a0a86adc0eb338a57920ccd951a9ca8c5a09a0da3783accb5d30c84",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectGeometry.java",
+      "remote_blob": "3cc999b16f50d7670384a926c65c442e7193cf57",
+      "local_blob": "3cc999b16f50d7670384a926c65c442e7193cf57",
+      "sha256": "ee7875fa4ad2497010d6aea91fb5c6a0961066cd6ac237628791c2a09893154b",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectJob.java",
+      "remote_blob": "b3085cf70d7693a67d5741f5e9e640518dad0351",
+      "local_blob": "b3085cf70d7693a67d5741f5e9e640518dad0351",
+      "sha256": "4bfaa89ace274acc19b3d69147071a55a5fa3beeeebc38100ad5fbce8966b6af",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectLive.java",
+      "remote_blob": "b55c95a61a68fb1278d64c3bddc9b956839f1ca2",
+      "local_blob": "b55c95a61a68fb1278d64c3bddc9b956839f1ca2",
+      "sha256": "ce83ef7bcd7f14ee6fe34742616abab8e276dc99f82666d648738b076c95b842",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectMaterials.java",
+      "remote_blob": "72125e36a9fe6b4d49abd64279e69d2818e0e707",
+      "local_blob": "72125e36a9fe6b4d49abd64279e69d2818e0e707",
+      "sha256": "ec9626392b66aa07620a98c2d044ddac69a0b493cb6522480f4da5d0ecf1f685",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectMeshBuild.java",
+      "remote_blob": "8b5c9ef002ab6d2f81d9e78b9158e741eaf7e951",
+      "local_blob": "8b5c9ef002ab6d2f81d9e78b9158e741eaf7e951",
+      "sha256": "cf9c6f4dbd54a4c459a9ef58492b793dd7f38e30221798a36a4a259cfeb9e162",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectProof.java",
+      "remote_blob": "a3c2de9f6077608e671d1e9f34694eeab3c88107",
+      "local_blob": "a3c2de9f6077608e671d1e9f34694eeab3c88107",
+      "sha256": "9390d8cdf1bd1d678facde0475cb604f1635eae01b33dde375360e5429f74628",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectShadowReplay.java",
+      "remote_blob": "caf95c4631da10059a5b52d4ef18e5c324883304",
+      "local_blob": "caf95c4631da10059a5b52d4ef18e5c324883304",
+      "sha256": "fc9d71899b921224e7ec4c8433db89029fc0f55a51e9525dc3d97f7a0e21b9d4",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectShadows.java",
+      "remote_blob": "01436cc8ac391c2e3d4c26868863efdeace6da4c",
+      "local_blob": "01436cc8ac391c2e3d4c26868863efdeace6da4c",
+      "sha256": "55bceb521cd56405cef20ba06458fc8f0785c356469071aa7d36b58e2d995117",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectShadowStamp.java",
+      "remote_blob": "00497644e4fc1847a56b073d8e259de980ca4b66",
+      "local_blob": "00497644e4fc1847a56b073d8e259de980ca4b66",
+      "sha256": "24c1701ce0330d990854030045d6c871cad724eaba4844a13cda2d819181050d",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectShadowUpdate.java",
+      "remote_blob": "0fc3d89ba9ad18515aaecfde34b59eba8616fb5f",
+      "local_blob": "0fc3d89ba9ad18515aaecfde34b59eba8616fb5f",
+      "sha256": "f1de71fe65acbc333bc5bb3958f0e4f8cabc150d429d2de7f2b3fd78b28f89a7",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundConfig.java",
+      "remote_blob": "fd1dc946454911103d6802c4b8933e8bcfb7e2be",
+      "local_blob": "fd1dc946454911103d6802c4b8933e8bcfb7e2be",
+      "sha256": "80a1187d9765f545e645743a796acc1cb2a952040cb0abffd8a0540c42d8c7ca",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundNetwork.java",
+      "remote_blob": "d7a1d7c6b7ed9341aa7c3c72ca25d64f137f163e",
+      "local_blob": "d7a1d7c6b7ed9341aa7c3c72ca25d64f137f163e",
+      "sha256": "59d212c4dd4ecfbd211a5a087a71ebc6627b5dbbaa71f947f573f6064c8532b5",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectBiomeTint.java",
+      "remote_blob": "b820e2f90c5839691fa9f3d462eb56e8031452ca",
+      "local_blob": "b820e2f90c5839691fa9f3d462eb56e8031452ca",
+      "sha256": "0f72c4ecfd26bca68ba57ad804173e129052504cd0ba88eff521ba53d65e3900",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectCapture.java",
+      "remote_blob": "79610f0c4bca23589a32c5e7a6e2ab0ff977df23",
+      "local_blob": "79610f0c4bca23589a32c5e7a6e2ab0ff977df23",
+      "sha256": "717ae2256309e1efdb3d92d1badb19c62040f3a01e07a478b64a8078a6996eb6",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectChunk.java",
+      "remote_blob": "f018a1fd5fbbbc12fe80fbdefdadb73d39332dd6",
+      "local_blob": "f018a1fd5fbbbc12fe80fbdefdadb73d39332dd6",
+      "sha256": "8d79a351ea51a8fb6cb2eb456ce30aabd50a48e436a62245a6dbbde92d059888",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectCodec.java",
+      "remote_blob": "ed9495b5ecee9b7935ee2d7eb4d2bede18f32887",
+      "local_blob": "ed9495b5ecee9b7935ee2d7eb4d2bede18f32887",
+      "sha256": "6a0e2a75f111b2c3b6770599f48fae5c90cbb9354ad8686d8af8a8321bc87342",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectColumnData.java",
+      "remote_blob": "5611d35f67c5936c8a026c1cc8963d89a34aed88",
+      "local_blob": "5611d35f67c5936c8a026c1cc8963d89a34aed88",
+      "sha256": "c3d7f29f006a9ef33256af809181dd3e8c3ab0a1ad9b14a1281c525f39513f35",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectDhAccess.java",
+      "remote_blob": "c05232343b992ef22967cddf9f31ff5a33a0f3a6",
+      "local_blob": "c05232343b992ef22967cddf9f31ff5a33a0f3a6",
+      "sha256": "3f64be2bb030056850d8739672ee6de0f0c7781359520ba24179eada0405190b",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectDhContext.java",
+      "remote_blob": "34491e3dd992376c3b59756b93ca3e61fad7e27d",
+      "local_blob": "34491e3dd992376c3b59756b93ca3e61fad7e27d",
+      "sha256": "90d7f1596018650536a5e88218cab5bfac7be415f3662a621a8ba2626970fd6a",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectDisk.java",
+      "remote_blob": "7ce620bde12ae126ccd7308456429841984522fd",
+      "local_blob": "7ce620bde12ae126ccd7308456429841984522fd",
+      "sha256": "41cbeff9ad416d4370f3ebba439d09dadff3c40744518ffa67aec02e4c2e0974",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectEdit.java",
+      "remote_blob": "75eaa95c716d083db5c7b723b52268123c89b1f7",
+      "local_blob": "75eaa95c716d083db5c7b723b52268123c89b1f7",
+      "sha256": "79cb34a04d751d8cbd5c1e5207a3ccfb9795ba03edecd867f0d04db164c8d4c2",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectGenerationGate.java",
+      "remote_blob": "0b71d66af17dc0c87569ed79768b10abbdf1a277",
+      "local_blob": "0b71d66af17dc0c87569ed79768b10abbdf1a277",
+      "sha256": "be31401c738e9dc2d859de89004336abdf842772cfe9c235266ba449558b678a",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectGenerationPermit.java",
+      "remote_blob": "18ecd7bfd801f437933a2dcfef6f8f3531939747",
+      "local_blob": "18ecd7bfd801f437933a2dcfef6f8f3531939747",
+      "sha256": "0962b430e13d382d770af199b40ac9b385db6435d378bcc72200325907217033",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectLightSnapshot.java",
+      "remote_blob": "f463a2d2ce324ac7ae28c30c50a93415caa55247",
+      "local_blob": "f463a2d2ce324ac7ae28c30c50a93415caa55247",
+      "sha256": "b47f4fabc25d61c0298398485f882f5657ae50dcf740a568f15f87ce0ed23282",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectMaterial.java",
+      "remote_blob": "3aade51a3dfbc5d2565bec9441afd2509ee3a82e",
+      "local_blob": "3aade51a3dfbc5d2565bec9441afd2509ee3a82e",
+      "sha256": "17c99fff55a014eef467577228faa93f31f084a9da4c7c066519026c1b7a9c52",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectPacket.java",
+      "remote_blob": "bb8a45810d709f0d588b2703f49ef9f623be56b2",
+      "local_blob": "bb8a45810d709f0d588b2703f49ef9f623be56b2",
+      "sha256": "be7058de08015729c15a4fd4338cb539827aee53b160a05b5bd2bc93380d20ff",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectPrepareBackend.java",
+      "remote_blob": "d829a0541d79bfdd9b12e790b0fbbd5dc79a9cdc",
+      "local_blob": "d829a0541d79bfdd9b12e790b0fbbd5dc79a9cdc",
+      "sha256": "ea93b1b7cef1181bc039022b10a8b1104a7ff89ea168e1849a93492ebb0bc304",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry.java",
+      "remote_blob": "a1ccc467bae2ac2b34150f60ed7bd675e2501604",
+      "local_blob": "a1ccc467bae2ac2b34150f60ed7bd675e2501604",
+      "sha256": "e283a63e6e1e51b8ef6ed77570bb89e77a8edaf53d9dda86ce90b7838f64d6bd",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectPrepareKey.java",
+      "remote_blob": "2d16893a462c4939ac8033b665e12ee4193090e5",
+      "local_blob": "2d16893a462c4939ac8033b665e12ee4193090e5",
+      "sha256": "8012b30d74dab2a6a18334613f53043f035c7dba1ad8634cce9271f124ce79f2",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectPrepareMinecraft.java",
+      "remote_blob": "65a6542c7b3c772209e5b12e436a81957f374bcd",
+      "local_blob": "65a6542c7b3c772209e5b12e436a81957f374bcd",
+      "sha256": "29e3274940fa28a65b19d4f4594bfb7009633350a344186b1108c1271feb4693",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectPrepareQueue.java",
+      "remote_blob": "7366cf91c41e9c7bf5cccec5fe07e7fdc3654054",
+      "local_blob": "7366cf91c41e9c7bf5cccec5fe07e7fdc3654054",
+      "sha256": "694014d9ebc3837dbcdf7a34adfeac08ade28e689c2249ad705703d19ef81ba0",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectPrepareRequest.java",
+      "remote_blob": "d2ee72b301ce5a820f1669414057ea15cac82fac",
+      "local_blob": "d2ee72b301ce5a820f1669414057ea15cac82fac",
+      "sha256": "c03ea2b1b1363b7f122ecbb9c9d87ef0e51527037db419d181cf34c4aab77e8b",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectReadGate.java",
+      "remote_blob": "f73a370d54e27b88f02898a796ae8a36acd1c11b",
+      "local_blob": "f73a370d54e27b88f02898a796ae8a36acd1c11b",
+      "sha256": "4a829dd8ec17f90e395f53bc8e55fd31dd5b54a72f176a4549ec8ae408837727",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectReadTask.java",
+      "remote_blob": "322ca4b87f3bd3511273bc03674b3ae8a23d4e47",
+      "local_blob": "322ca4b87f3bd3511273bc03674b3ae8a23d4e47",
+      "sha256": "84a831d85d3db767eab89382e0bf30cc65f65005f0e3dc63e01fd0f483df0fad",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectSavedChunkProbe.java",
+      "remote_blob": "02bd7d7d6fd637d251c83239e78a9c19564bb8a3",
+      "local_blob": "02bd7d7d6fd637d251c83239e78a9c19564bb8a3",
+      "sha256": "5cd8fbb59d5fe5dfac56b30c6a7f9ba589c04edb905bba6d480ba5e301abe5b1",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectServer.java",
+      "remote_blob": "c0765a9ddd6005c4fb68de216c81afcfd8a9e603",
+      "local_blob": "c0765a9ddd6005c4fb68de216c81afcfd8a9e603",
+      "sha256": "bbef737bc145a7ba99856d6ffb4bb859c75272789e84e52d8d2a242d08d4435a",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectSnapshot.java",
+      "remote_blob": "961a978e6b75ca10c0b8a7d3cbc59bdee1630d1a",
+      "local_blob": "961a978e6b75ca10c0b8a7d3cbc59bdee1630d1a",
+      "sha256": "e6d9765912b05745cd2f7db34d52e87531686a9e8cb624a222f3d795f21e33e6",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectStore.java",
+      "remote_blob": "5ef98aa7e55f1d7444e08b86999366ac268b96e7",
+      "local_blob": "5ef98aa7e55f1d7444e08b86999366ac268b96e7",
+      "sha256": "8275f247d57f8f6ac25212b68af0f2a897713139a5bafc9168077750a7fc41d1",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectWatch.java",
+      "remote_blob": "a99b932aa095e97424735b1ab5290afd8bebbd71",
+      "local_blob": "a99b932aa095e97424735b1ab5290afd8bebbd71",
+      "sha256": "389f99b5fc7f6270d38ecf3808944f0d50d313250e7e55708fe10e83916bc38a",
+      "match": true
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/core/far_mesh.fsh",
+      "remote_blob": "cbd873bb95e24d1e88cea0aaaf0df01168f82218",
+      "local_blob": "cbd873bb95e24d1e88cea0aaaf0df01168f82218",
+      "sha256": "7ee4f60e3fcd68a1fbfc1e39457a64888fcd7344401497a25ead888aa870b114",
+      "match": true
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/core/far_mesh.json",
+      "remote_blob": "88d0bd6bf0eccc6dcdeb9ce411fda48350a1ad07",
+      "local_blob": "88d0bd6bf0eccc6dcdeb9ce411fda48350a1ad07",
+      "sha256": "7887ca2939fcf1176dce9e87c0eda77bcdc4676e0f3498d829a934ee2c1beab9",
+      "match": true
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/core/far_mesh.vsh",
+      "remote_blob": "3f813ed4fb1e2ab165be2f11af05616a2afbfecf",
+      "local_blob": "3f813ed4fb1e2ab165be2f11af05616a2afbfecf",
+      "sha256": "196d8e67dccacfa85e50cfe3fda7d3b449d8d36ca246bf80f1d796c45c9c1fd8",
+      "match": true
+    },
+    {
+      "path": "tools/ai/city_pond_review/run.py",
+      "remote_blob": "1d2545bb02a17d05f366b9a2dbd3bb87c9b8d67f",
+      "local_blob": "1d2545bb02a17d05f366b9a2dbd3bb87c9b8d67f",
+      "sha256": "95fbad6bd72e48dc970109abe484739a0d90c2b1d6808c513209dce1d35932ee",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_objects_capture/ObservedCaptureChecks.java",
+      "remote_blob": "6e0a36813ccb4bb19a6b1fc7bf0eaf1e84865511",
+      "local_blob": "6e0a36813ccb4bb19a6b1fc7bf0eaf1e84865511",
+      "sha256": "13bfd7c0d5aef240fd419bd5dd0c65c88a264e46651f2c284a264c009ec63753",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_objects_capture/run_capture_checks.py",
+      "remote_blob": "a8af2efcf58a914255b28a76cc62d46b5d666522",
+      "local_blob": "a8af2efcf58a914255b28a76cc62d46b5d666522",
+      "sha256": "9580e06a5bf0ca3a4ceeaa09ad55509939b0320952e6188e0efe794f1207c648",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_objects_review/ObservedMaterialReview.java",
+      "remote_blob": "f7a768c31bcf985e3fcb22bd004a892dc5752d15",
+      "local_blob": "f7a768c31bcf985e3fcb22bd004a892dc5752d15",
+      "sha256": "c1409052305878737b23b586a979999c2427b0e15c9a3bce880eb2777b1d31f1",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_objects_server/ObjectServerChecks.java",
+      "remote_blob": "04fb1cfcdd74597f4b917f6c0226f77c631ff742",
+      "local_blob": "04fb1cfcdd74597f4b917f6c0226f77c631ff742",
+      "sha256": "0cb151c1bb641595ef6b3d79340c698342661a9e3a348af54859166da274d1ac",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_objects_server/run_server_checks.py",
+      "remote_blob": "e1e5369b8b1057b396075837a50148c191667a0e",
+      "local_blob": "e1e5369b8b1057b396075837a50148c191667a0e",
+      "sha256": "a3595a0b539798b622d6768b41d7c705eb7d269b476d9c024a9cb01456d9888e",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_capture/fixtures/vanilla-seed848291-c128-z-128.fsn.gz.b64",
+      "remote_blob": "e09edab1d6f2ffdb0d3a060547c2258650fe1738",
+      "local_blob": "e09edab1d6f2ffdb0d3a060547c2258650fe1738",
+      "sha256": "feb1e0939d73bf3e8a1f372c3613e1554c2ab584d9c7da82df55c3b5501ecd18",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_capture/LightingCounterexample.java",
+      "remote_blob": "a7e12b7207fab8f9f940abf761a3214d2b657e31",
+      "local_blob": "a7e12b7207fab8f9f940abf761a3214d2b657e31",
+      "sha256": "8098de984469404ff60d328f31249a9860be94fcaba34c50d0b6d2fea96172af",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_capture/LitTerrainChecks.java",
+      "remote_blob": "abeb0b222495365cb89a7e7262806a4122a37724",
+      "local_blob": "abeb0b222495365cb89a7e7262806a4122a37724",
+      "sha256": "a766bff622fb1e13642000cc171c25ac38c1ee3c3072f8642ba5f5cbbb33acf5",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_capture/ObjectSnapshotReplay.java",
+      "remote_blob": "59f9b20fb76d1fa729f87e4e8b61cbfdf3d6e814",
+      "local_blob": "59f9b20fb76d1fa729f87e4e8b61cbfdf3d6e814",
+      "sha256": "00af117872d312add4297e87df8702d150b1ab6f88f44637a7196b0e829cd84c",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_capture/ObjectV2Checks.java",
+      "remote_blob": "6196e0bfd80e63e6ad6578128f02222701ed095e",
+      "local_blob": "6196e0bfd80e63e6ad6578128f02222701ed095e",
+      "sha256": "8c5a779c629e3aec1406b33674f330e819e6e6f8c27baf10475e034ab122ce5e",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_capture/run_baseline_counterexample.py",
+      "remote_blob": "de75687068fce369de6d44721dee4909aeaafbe9",
+      "local_blob": "de75687068fce369de6d44721dee4909aeaafbe9",
+      "sha256": "994f71e62810760323406e672c2c6ab32dcdc59bdff270ca43fa7b00d8457afe",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_capture/run_checks.py",
+      "remote_blob": "f7ce562f3c7861567a7c6924b97909a0301c9141",
+      "local_blob": "f7ce562f3c7861567a7c6924b97909a0301c9141",
+      "sha256": "56bb40e32de94cc213f9d37adb33f3a17d69036d2211327cf0f25649221f145d",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_capture/run_snapshot_replay.py",
+      "remote_blob": "434c78daef09f3999de04a21750388ce4a0c8b9e",
+      "local_blob": "434c78daef09f3999de04a21750388ce4a0c8b9e",
+      "sha256": "e152a332079dd41b120751b1746ef25132c786174c2c54a1e152c7a92108b5c1",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_city/CityFarChecks.java",
+      "remote_blob": "61b19c1f84d7ce465b716306d15e06b88275e41d",
+      "local_blob": "61b19c1f84d7ce465b716306d15e06b88275e41d",
+      "sha256": "5b5b62792e2e079c68694a994595e3d04563cd0729983b04218611e024aaa771",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_city/entry_fixtures.py",
+      "remote_blob": "bb0a489ef53dfc0dd49b35c8c87338f16e6596fc",
+      "local_blob": "bb0a489ef53dfc0dd49b35c8c87338f16e6596fc",
+      "sha256": "67d46394b66a10fbc2d881bd7ff94a75afabb27647f690f2f37f1ed72b8ab0f0",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_city/NearShapeCompletionChecks.java",
+      "remote_blob": "9d6c9ebc280211d999925a6f1bf9b1406f946559",
+      "local_blob": "9d6c9ebc280211d999925a6f1bf9b1406f946559",
+      "sha256": "ae821a2cfa316988c6f2d4758d07f0b2f45d91e55262fdfcdc218bbab33df17c",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_city/run_city_checks.py",
+      "remote_blob": "34b86e3a31207754938290b0395eb85418becf72",
+      "local_blob": "34b86e3a31207754938290b0395eb85418becf72",
+      "sha256": "277deb6004131f4623610b5bb3beb67b82b86d6ee657dbe33b016c28e2dd38d1",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_city/ShapeEditBetweenSlicesChecks.java",
+      "remote_blob": "b7f36780c06d734d09406be84df40076731f3228",
+      "local_blob": "b7f36780c06d734d09406be84df40076731f3228",
+      "sha256": "37e8c462c62075be47e6fc3d15424674925e0add27823b06c0a13d3ff92d05fc",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_pond/CityPondRemoteChecks.java",
+      "remote_blob": "ccf8c87603f809ab057efe62331e93a39481fba8",
+      "local_blob": "ccf8c87603f809ab057efe62331e93a39481fba8",
+      "sha256": "2942f5a7f354d10d0d3f8e185e02b3e4bfbad3b8d6d8f9e5e4be504890eeef9d",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_pond/run_remote.py",
+      "remote_blob": "b0f7e71b87e1ad186cfb084762ee48fdb6b35483",
+      "local_blob": "b0f7e71b87e1ad186cfb084762ee48fdb6b35483",
+      "sha256": "becc0c21e5e51f4f6f84f53cbd14de7e22fa33f699aff69682c09d8e3a7788f7",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_render/AuthorityPressureRegression.java",
+      "remote_blob": "f7722bc9af3a66a8f2c9941f5a4b499d5236572c",
+      "local_blob": "f7722bc9af3a66a8f2c9941f5a4b499d5236572c",
+      "sha256": "e0450747008a1059d5ed9dfbeadfb5f725e744986d9149e4243dfe506b7e02c9",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_render/BoundaryWakeChecks.java",
+      "remote_blob": "3312aa10a5177cf72190750969c16e40698a1600",
+      "local_blob": "3312aa10a5177cf72190750969c16e40698a1600",
+      "sha256": "4516ba92b4174249f64dd94c919f40e090b6aafc0cd7a0a806c7074bb2d8f652",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_render/ExportRenderScene.java",
+      "remote_blob": "211d946dd2d4fece752c8796a9c69823afbb163e",
+      "local_blob": "211d946dd2d4fece752c8796a9c69823afbb163e",
+      "sha256": "dc6e1f8341b4c5661e151e1a4afd69e417812a3d28ca0f3a886903f8c638424c",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_render/gl_fixture.py",
+      "remote_blob": "fd613580d0b6f6b9176f64e903992acbc53137ff",
+      "local_blob": "fd613580d0b6f6b9176f64e903992acbc53137ff",
+      "sha256": "e0e8cb9c1717cd38103b7c775313bcf64b989586971372d0d3768f0bfd2e25bd",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_render/LifecycleV2Checks.java",
+      "remote_blob": "6d8ad909edf75e4aba33254ff78e83dbba98684d",
+      "local_blob": "6d8ad909edf75e4aba33254ff78e83dbba98684d",
+      "sha256": "b45527a476fb1327a473357609c3a0156f7d6a5e57739e8e5258dbef0d4ac0d0",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_render/RenderV2Checks.java",
+      "remote_blob": "d747bea1beaeb989b422be3471d22a8ff2a78251",
+      "local_blob": "d747bea1beaeb989b422be3471d22a8ff2a78251",
+      "sha256": "75e372fc9065fda113caf649aef8a7268aa9e40a53760c9432737babb703817b",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_render/RenderV2Stress.java",
+      "remote_blob": "a677c5a68fbe2db359552926ad0ad9355d2985af",
+      "local_blob": "a677c5a68fbe2db359552926ad0ad9355d2985af",
+      "sha256": "3505ac2b83caf7b6395c592441ee1a80a3a9336a4437035dede286c60a407a51",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_render/RetirementV2Checks.java",
+      "remote_blob": "82f3fb18649e23be8df071d439f8eb89e9058443",
+      "local_blob": "82f3fb18649e23be8df071d439f8eb89e9058443",
+      "sha256": "7d63f34f07a49e812f8e4a527b336dd81a526d87f5bd0101ce41593af4b0f6a4",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_render/run_gl_checks.py",
+      "remote_blob": "380e862d2724e57e9d50a7fd4942f656393cd35e",
+      "local_blob": "380e862d2724e57e9d50a7fd4942f656393cd35e",
+      "sha256": "08b787e66951803b83dfd818a1901bdfc10e3a0f2344664283cf0aacfda3d393",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_render/run_gl_scene.py",
+      "remote_blob": "54b9730595d2cfd06e4dbeb842a626ac6151e70f",
+      "local_blob": "54b9730595d2cfd06e4dbeb842a626ac6151e70f",
+      "sha256": "6202ed0c412d199e7171fb0c204244b4a215ad627fa35deb86007baddfd532cf",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_render/run_lifecycle_checks.py",
+      "remote_blob": "a98096e4f39658dd2451638cbb5ff67ebd575467",
+      "local_blob": "a98096e4f39658dd2451638cbb5ff67ebd575467",
+      "sha256": "fca73d7b6f378779e4c9d1aa1e4ac41ca3bcb60528b722802d0ac7e46f1ddef9",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_render/run_render_checks.py",
+      "remote_blob": "baeba6b2f3b5d0799a89ea2faefb680e31ee3ea3",
+      "local_blob": "baeba6b2f3b5d0799a89ea2faefb680e31ee3ea3",
+      "sha256": "4266997d28443b685d4b7f06e1dee8c06a31e33a8edb890f27b0e4508988ae71",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_sources/check_official_bytecode.py",
+      "remote_blob": "2d78e321c3f4cc2bf27a857310749ef3e728ffc4",
+      "local_blob": "2d78e321c3f4cc2bf27a857310749ef3e728ffc4",
+      "sha256": "1b9f635753593418de09bd549e357b19df8dc1935533d3cec99fc3765881c4b8",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_sources/live/ObjectLiveWorldgenProbe.java",
+      "remote_blob": "479aeba833be42852ab01d3fc1cd7a45a9745fa6",
+      "local_blob": "479aeba833be42852ab01d3fc1cd7a45a9745fa6",
+      "sha256": "a533d10db9767b6135f38cde9fabb4a77706c50675f7e4306917c22db95d5ba2",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_sources/live/ObjectSnapshotDump.java",
+      "remote_blob": "af398bfd31666d0b9c3d7607335363dac6741f60",
+      "local_blob": "af398bfd31666d0b9c3d7607335363dac6741f60",
+      "sha256": "fb140df01253baeda08e1a6c49d466207c8d2c24957af85c7c1774ad18d44010",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_sources/live/ObjectWorldgenAgent.java",
+      "remote_blob": "359fa59fa4a8cbf01e335ca06a932c3e013c186d",
+      "local_blob": "359fa59fa4a8cbf01e335ca06a932c3e013c186d",
+      "sha256": "81c765c71b677abfeae8da9b17ded0eee536a84a4576da82b32ed1fc6033e3aa",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_sources/ObjectEditChecks.java",
+      "remote_blob": "280951053534250792035c4f3219a890c8ec7e13",
+      "local_blob": "280951053534250792035c4f3219a890c8ec7e13",
+      "sha256": "9e34117ff4dae30f4e6c3728e1d49e28de4cad100a56f745834ca6ef55c7f6b3",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_sources/ObjectSourcesChecks.java",
+      "remote_blob": "5fc4cd13f29b517d4311318aa162015a27a0a774",
+      "local_blob": "5fc4cd13f29b517d4311318aa162015a27a0a774",
+      "sha256": "9471f0175f007c8bb5086930b3b0a9a84bc1cd3ec95c8db416d5573686c1e9b4",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_sources/ReadyLeaseCounterexample.java",
+      "remote_blob": "36f4f02b451d9fac0000cefb1197989327d3b1dc",
+      "local_blob": "36f4f02b451d9fac0000cefb1197989327d3b1dc",
+      "sha256": "cfb650e6c2fcfcffc3ed96fa367bb6ba8ac6efb74f425592f8010ffc5e879abb",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_sources/run_live_worldgen.py",
+      "remote_blob": "a1e0af8e1c4d99e9820b11603c33dac740808e12",
+      "local_blob": "a1e0af8e1c4d99e9820b11603c33dac740808e12",
+      "sha256": "6d85ae9f0d15a8f5e5acf4febcbe7dabdfea62c7118ff17c0cea28602c12e7b0",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_sources/run_sources_checks.py",
+      "remote_blob": "a205f670d8dbbcc9691f22850bca10be237ef3f3",
+      "local_blob": "a205f670d8dbbcc9691f22850bca10be237ef3f3",
+      "sha256": "8c82634d11aa754c4997b9015c4f2d90e727f568e57dc51186ed0a7feb33fc49",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_tint/fixtures/before/captured-biomes.json",
+      "remote_blob": "f56215e694a55e9d7ccf9e4002b65e7448e2b16e",
+      "local_blob": "f56215e694a55e9d7ccf9e4002b65e7448e2b16e",
+      "sha256": "62111c578a15353d6d157bb5d50b2873db0102130acf4c06f3ef76cb21ab144f",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_tint/fixtures/before/captured-tint.bin.b64",
+      "remote_blob": "c50bcfd45457b3645027b7c61e4afcfd700d16ee",
+      "local_blob": "c50bcfd45457b3645027b7c61e4afcfd700d16ee",
+      "sha256": "b06cd2e75a17987c495fd2047dba359b4fdbb9390db0a31a144b748459d3bfc2",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_tint/fixtures/current/captured-biomes.json",
+      "remote_blob": "f56215e694a55e9d7ccf9e4002b65e7448e2b16e",
+      "local_blob": "f56215e694a55e9d7ccf9e4002b65e7448e2b16e",
+      "sha256": "62111c578a15353d6d157bb5d50b2873db0102130acf4c06f3ef76cb21ab144f",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_tint/fixtures/current/captured-tint.bin.b64",
+      "remote_blob": "b9bc2f4e4fc5d91ee1216f26ca12e3343c9e30bf",
+      "local_blob": "b9bc2f4e4fc5d91ee1216f26ca12e3343c9e30bf",
+      "sha256": "54900abd917c0732e674d619bc5b68280cef139ae323a46decb3903c3c220750",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_tint/live/ObjectLiveWorldgenProbe.java",
+      "remote_blob": "40a21b0dec9598be6fbb94f1238cb0959729cc37",
+      "local_blob": "40a21b0dec9598be6fbb94f1238cb0959729cc37",
+      "sha256": "dbe917064a5f51065f8f39e9f0033900d2209caea32114281fa943facaeb0c84",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_tint/run_client_checks.py",
+      "remote_blob": "ff120e64b6cd04dec2d19b06416dea2bf1c0d82f",
+      "local_blob": "ff120e64b6cd04dec2d19b06416dea2bf1c0d82f",
+      "sha256": "ea24a5afad89f35bfb8c9a46d17e5085e3150b22157c0372e114d34193e470b5",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_tint/run_palette_checks.py",
+      "remote_blob": "b9774aa0106f872af4d032a5f8e59dc466d6d22a",
+      "local_blob": "b9774aa0106f872af4d032a5f8e59dc466d6d22a",
+      "sha256": "13930f66e7040972a2c208c5465384cefe6bf67480bf5d1ac4b523bb583a7350",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_tint/run_server_export.py",
+      "remote_blob": "91ebb6c99cdcc97c7302c33df0941c4b00d437db",
+      "local_blob": "91ebb6c99cdcc97c7302c33df0941c4b00d437db",
+      "sha256": "dd6fe33c38fda7f9d256fc916ce953c19f0c0e63f41980014fb5b1a73e54ec7f",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_tint/TintClientChecks.java",
+      "remote_blob": "4ee30a34023ea93502b8045fbce7c64af867897d",
+      "local_blob": "4ee30a34023ea93502b8045fbce7c64af867897d",
+      "sha256": "d7ffd5c1a3910f29cb1df2849dc3d93503eadf1cbbf92a38901ef72f5da4b633",
+      "match": true
+    },
+    {
+      "path": "tools/ai/farmesh_v2_tint/TintPaletteChecks.java",
+      "remote_blob": "1afd4a26ccc1cfa6cddde60cf6cf37d63a2f80d7",
+      "local_blob": "1afd4a26ccc1cfa6cddde60cf6cf37d63a2f80d7",
+      "sha256": "ff48b0f5e15ae3d47d76eeab90811a54a761f49d84b25d78a09c9608e9a914fd",
+      "match": true
+    },
+    {
+      "path": "工作经验/INDEX.md",
+      "remote_blob": "4ec658e995a3ac5a0dcebb48b54e840d44feb567",
+      "local_blob": "4ec658e995a3ac5a0dcebb48b54e840d44feb567",
+      "sha256": "8e17502f2c0e34fd7ce654efc02487b4db596567f1b877bc39554f91759eed4b",
+      "match": true
+    },
+    {
+      "path": "工作经验/lessons/farmesh-observed-objects.md",
+      "remote_blob": "9bdf0a28f7128b2b0b32c845e934101b80e77c13",
+      "local_blob": "9bdf0a28f7128b2b0b32c845e934101b80e77c13",
+      "sha256": "ef6ee4ae0b60a0a77f8afc0c10269ad7186ad2f0f94f6f783cbdbcb50557f099",
+      "match": true
+    },
+    {
+      "path": "工作经验/lessons/farmesh-world-data-lighting.md",
+      "remote_blob": "2ce3757ae3841af2494d850a78c972a86a05b752",
+      "local_blob": "2ce3757ae3841af2494d850a78c972a86a05b752",
+      "sha256": "f664b12f6b5fe37803c93e911d17c22feaf90e57de2710072ccaafeeefda12c4",
+      "match": true
+    },
+    {
+      "path": "工作经验/tech/INDEX.md",
+      "remote_blob": "d4b2ee921e105da8b3b53f2e5b7b6fb6e5428758",
+      "local_blob": "d4b2ee921e105da8b3b53f2e5b7b6fb6e5428758",
+      "sha256": "26e4b59b2f58c35a3de4c7c8e2c7c638fcf97d51c2a5a7c806cf979f1cef2ed2",
+      "match": true
+    },
+    {
+      "path": "工作经验/tech/TK-023-distant-horizons.md",
+      "remote_blob": "0a3129ece98066195e04e0898fe63e0b063531ca",
+      "local_blob": "0a3129ece98066195e04e0898fe63e0b063531ca",
+      "sha256": "57f11a8283f7074add8b99ba3ba67ea986f07bcbeee6b6af141971e32d450000",
+      "match": true
+    }
+  ]
+}

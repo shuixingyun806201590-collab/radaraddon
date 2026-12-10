@@ -56,7 +56,7 @@ final class DhGroundObjectWatch {
     }
     boolean within(int cx, int cz) { return positioned && DhGroundObjectScan.within(cx, cz, x, z, radius); }
     long next() { return (++turns & 3) == 0 ? far.next() : near.next(); }
-    static int wireBytes(DhGroundObjectChunk c) { return 1024 + c.size() * 8; }
+    static int wireBytes(DhGroundObjectChunk c) { return 1024 + DhGroundObjectCodec.encodedSize(c); }
     double distance(DhGroundObjectChunk c) {
         double dx = c.chunkX * 16.0 + 8 - x, dz = c.chunkZ * 16.0 + 8 - z;
         return dx * dx + dz * dz;

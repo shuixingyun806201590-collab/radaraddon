@@ -1,0 +1,31 @@
+#!/usr/bin/env python3
+"""Production fine/coarse lifecycle with explicit fault-injection GL/network/model boundaries."""
+from pathlib import Path
+import argparse,importlib.util,subprocess
+ROOT=Path(__file__).resolve().parents[3];D='com/yourname/radaraddon/dhground/';C=D+'client/'
+def main():
+    p=argparse.ArgumentParser();p.add_argument('--output',required=True,type=Path);p.add_argument('--joml',type=Path,default=ROOT.parent/'continent-real-runtime/bundled/META-INF/libraries/org/joml/joml/1.10.5/joml-1.10.5.jar');a=p.parse_args();a.output.mkdir(parents=True,exist_ok=True)
+    spec=importlib.util.spec_from_file_location('old_boundaries',ROOT/'tools/ai/farmesh_objects_review/run_client_review.py');b=importlib.util.module_from_spec(spec);spec.loader.exec_module(b);stubs=dict(b.STUBS)
+    stubs['net/minecraft/client/Minecraft.java']=stubs['net/minecraft/client/Minecraft.java'].replace(' public Object player=', ' public boolean MAIN_THREAD=true;public boolean isSameThread(){return MAIN_THREAD;}\n public Object player=')
+    stubs[C+'DhGroundObjectMaterials.java']='''package com.yourname.radaraddon.dhground.client;import java.util.*;import com.yourname.radaraddon.dhground.DhGroundObjectChunk;
+final class DhGroundObjectMaterials {static boolean prepare(DhGroundObjectChunk[]c){return true;}static boolean prepare(DhGroundObjectCoarseChunk[]c){return true;}static Map<String,DhGroundObjectFaceMaterial> snapshot(){return Map.of();}static int color(Map<String,DhGroundObjectFaceMaterial>m,String i,int f,int c,int t){return c;}static String canonical(String s){return s;}static long identityBytes(String s){return 0;}static void reset(){}static String status(){return "model boundary";}}'''
+    stubs[C+'DhGroundObjectShadows.java']='''package com.yourname.radaraddon.dhground.client;import com.yourname.radaraddon.dhground.DhGroundObjectChunk;import net.minecraft.world.phys.Vec3;
+final class DhGroundObjectShadows {static void accept(DhGroundObjectChunk c,DhGroundObjectCoarseChunk d,Vec3 v){}static void revisit(DhGroundObjectChunk c,Vec3 v){}static void tick(Vec3 v){}static boolean uploadStep(){return false;}static void clear(){}static String status(){return "GL boundary";}}'''
+    stubs[C+'DhGroundObjectDhSource.java']='''package com.yourname.radaraddon.dhground.client;final class DhGroundObjectDhSource {static void tick(net.minecraft.client.multiplayer.ClientLevel w,Object c,net.minecraft.world.phys.Vec3 v,int r){}static void clear(){}static String status(){return "DH worker boundary";}}'''
+    files=[ROOT/'src/main/java'/D/'DhGroundObjectChunk.java']
+    for path in sorted((ROOT/'src/main/java'/C).glob('DhGroundObject*.java')):
+        if path.name in ['DhGroundObjectMaterials.java','DhGroundObjectShadows.java','DhGroundObjectDhSource.java','DhGroundObjectDhWork.java','DhGroundObjectShadowReplay.java','DhGroundObjectShadowStamp.java','DhGroundObjectShadowUpdate.java']:continue
+        files.append(path)
+    files+=[ROOT/'src/main/java'/C/(n+'.java') for n in ['DhGroundPartBounds','DhGroundDhCoverageAtlas']]
+    for name,body in stubs.items():
+        file=a.output/'fixtures'/name;file.parent.mkdir(parents=True,exist_ok=True);file.write_text(body);files.append(file)
+    files += [Path(__file__).with_name(name+'.java') for name in ['LifecycleV2Checks','RetirementV2Checks','BoundaryWakeChecks','AuthorityPressureRegression']];classes=a.output/'classes';classes.mkdir(exist_ok=True)
+    r=subprocess.run(['java','-m','jdk.compiler/com.sun.tools.javac.Main','-source','17','-target','17','-Xlint:-options','-encoding','UTF-8','-cp',str(a.joml),'-d',str(classes),*map(str,files)],text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
+    (a.output/'compile.log').write_text('compiler_exit_code='+str(r.returncode)+'\n'+r.stdout);print(r.stdout,end='')
+    if r.returncode:return r.returncode
+    for name,log in [('LifecycleV2Checks','lifecycle.log'),('RetirementV2Checks','retirement.log'),('BoundaryWakeChecks','boundary-wake.log'),('AuthorityPressureRegression','authority-pressure.log')]:
+        r=subprocess.run(['java','-ea','-Xmx768m','-cp',str(classes)+':'+str(a.joml),'com.yourname.radaraddon.dhground.client.'+name],text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
+        (a.output/log).write_text(r.stdout);print(r.stdout,end='')
+        if r.returncode:return r.returncode
+    return 0
+if __name__=='__main__':raise SystemExit(main())

@@ -1,0 +1,34 @@
+[
+  {
+    "path": "/workspace/scratch/9486b68cb995/radaraddon-farmesh-v2/src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectProof.java",
+    "sha256": "9390d8cdf1bd1d678facde0475cb604f1635eae01b33dde375360e5429f74628"
+  },
+  {
+    "path": "/workspace/scratch/9486b68cb995/radaraddon-farmesh-v2/src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectClient.java",
+    "sha256": "4352eabb7b3b6547f7cc1891043803ceb6ed43d95abf1d01e3b46bc7e419ca3c"
+  },
+  {
+    "path": "/workspace/scratch/9486b68cb995/radaraddon-farmesh-v2/src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectCoarse.java",
+    "sha256": "2f4ba009efe85c09ebf259354046021ceab9a6fc07f42afd4cce3bc704c0eb23"
+  },
+  {
+    "path": "/workspace/scratch/9486b68cb995/radaraddon-farmesh-v2/src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectJob.java",
+    "sha256": "4bfaa89ace274acc19b3d69147071a55a5fa3beeeebc38100ad5fbce8966b6af"
+  },
+  {
+    "path": "/workspace/scratch/9486b68cb995/radaraddon-farmesh-v2/src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectBuilt.java",
+    "sha256": "7a1f81285e898c9b64d74d88a21a426c45781d6a705f8e8652e70ec992138def"
+  },
+  {
+    "path": "/workspace/scratch/9486b68cb995/radaraddon-farmesh-v2/src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectLive.java",
+    "sha256": "ce83ef7bcd7f14ee6fe34742616abab8e276dc99f82666d648738b076c95b842"
+  },
+  {
+    "path": "/workspace/scratch/9486b68cb995/radaraddon-farmesh-v2/src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectMeshBuild.java",
+    "sha256": "cf9c6f4dbd54a4c459a9ef58492b793dd7f38e30221798a36a4a259cfeb9e162"
+  },
+  {
+    "path": "/workspace/scratch/9486b68cb995/farmesh-v2-independent/recheck-r1/RangeAuthorityCheck.java",
+    "sha256": "d0662e52c08e49a8c732629023ee00486b61ce48bdb939ee0a423f2916fe59e7"
+  }
+]

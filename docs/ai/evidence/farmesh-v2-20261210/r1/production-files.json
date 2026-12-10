@@ -1,0 +1,40 @@
+{
+  "basis": "R1 repair of source candidate 1789d7a10607c261c877dc45dc1a914077273352; repair awaiting publication and independent re-review",
+  "files": [
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectBuilt.java",
+      "bytes": 1476,
+      "sha256": "7a1f81285e898c9b64d74d88a21a426c45781d6a705f8e8652e70ec992138def"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectClient.java",
+      "bytes": 37204,
+      "sha256": "4352eabb7b3b6547f7cc1891043803ceb6ed43d95abf1d01e3b46bc7e419ca3c"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectCoarse.java",
+      "bytes": 25960,
+      "sha256": "2f4ba009efe85c09ebf259354046021ceab9a6fc07f42afd4cce3bc704c0eb23"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectJob.java",
+      "bytes": 694,
+      "sha256": "4bfaa89ace274acc19b3d69147071a55a5fa3beeeebc38100ad5fbce8966b6af"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectLive.java",
+      "bytes": 1104,
+      "sha256": "ce83ef7bcd7f14ee6fe34742616abab8e276dc99f82666d648738b076c95b842"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectMeshBuild.java",
+      "bytes": 8217,
+      "sha256": "cf9c6f4dbd54a4c459a9ef58492b793dd7f38e30221798a36a4a259cfeb9e162"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectProof.java",
+      "bytes": 2657,
+      "sha256": "9390d8cdf1bd1d678facde0475cb604f1635eae01b33dde375360e5429f74628"
+    }
+  ]
+}

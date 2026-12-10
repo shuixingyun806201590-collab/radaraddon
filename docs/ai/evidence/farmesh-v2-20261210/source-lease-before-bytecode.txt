@@ -1,0 +1,1019 @@
+Actual pre-fix production queue bytecode
+Run UTC: 2026-12-10T05:34:48.402655+00:00
+Queue class: /workspace/scratch/9486b68cb995/farmesh-v2-sources-34/classes/com/yourname/radaraddon/dhground/DhGroundObjectPrepareQueue.class
+Queue class SHA-256: 178c92c476092d52fac31ad38933f4462d51356de339dc46fcd374165ca779c4
+Command: java -m jdk.jdeps/com.sun.tools.javap.Main -classpath /workspace/scratch/9486b68cb995/farmesh-v2-sources-34/classes -p -c -s -constants com.yourname.radaraddon.dhground.DhGroundObjectPrepareQueue
+Exit code: 0
+
+Compiled from "DhGroundObjectPrepareQueue.java"
+public final class com.yourname.radaraddon.dhground.DhGroundObjectPrepareQueue<W> {
+  public static final int MAX_PENDING = 256;
+    descriptor: I
+
+  public static final int MAX_ACTIVE = 4;
+    descriptor: I
+
+  public static final int MAX_READY = 4;
+    descriptor: I
+
+  public static final int MAX_HOLDERS = 4;
+    descriptor: I
+
+  public static final int HOLD_TICKS = 40;
+    descriptor: I
+
+  public static final int REQUEST_TICKS = 1200;
+    descriptor: I
+
+  public static final int COPY_TICKS = 200;
+    descriptor: I
+
+  public static final int RETRY_TICKS = 200;
+    descriptor: I
+
+  private final com.yourname.radaraddon.dhground.DhGroundObjectPrepareBackend<W> backend;
+    descriptor: Lcom/yourname/radaraddon/dhground/DhGroundObjectPrepareBackend;
+
+  private final java.util.LinkedHashMap<com.yourname.radaraddon.dhground.DhGroundObjectPrepareKey<W>, com.yourname.radaraddon.dhground.DhGroundObjectPrepareEntry<W>> pending;
+    descriptor: Ljava/util/LinkedHashMap;
+
+  private final java.util.LinkedHashMap<com.yourname.radaraddon.dhground.DhGroundObjectPrepareKey<W>, com.yourname.radaraddon.dhground.DhGroundObjectPrepareEntry<W>> active;
+    descriptor: Ljava/util/LinkedHashMap;
+
+  private final java.util.LinkedHashMap<com.yourname.radaraddon.dhground.DhGroundObjectPrepareKey<W>, java.lang.Long> retry;
+    descriptor: Ljava/util/LinkedHashMap;
+
+  private long ticketSequence;
+    descriptor: J
+
+  public long started;
+    descriptor: J
+
+  public long completed;
+    descriptor: J
+
+  public long cancelled;
+    descriptor: J
+
+  public long failed;
+    descriptor: J
+
+  public long timedOut;
+    descriptor: J
+
+  public long pressureTicks;
+    descriptor: J
+
+  public com.yourname.radaraddon.dhground.DhGroundObjectPrepareQueue(com.yourname.radaraddon.dhground.DhGroundObjectPrepareBackend<W>);
+    descriptor: (Lcom/yourname/radaraddon/dhground/DhGroundObjectPrepareBackend;)V
+    Code:
+       0: aload_0
+       1: invokespecial #1                  // Method java/lang/Object."<init>":()V
+       4: aload_0
+       5: new           #7                  // class java/util/LinkedHashMap
+       8: dup
+       9: invokespecial #9                  // Method java/util/LinkedHashMap."<init>":()V
+      12: putfield      #10                 // Field pending:Ljava/util/LinkedHashMap;
+      15: aload_0
+      16: new           #7                  // class java/util/LinkedHashMap
+      19: dup
+      20: invokespecial #9                  // Method java/util/LinkedHashMap."<init>":()V
+      23: putfield      #16                 // Field active:Ljava/util/LinkedHashMap;
+      26: aload_0
+      27: new           #7                  // class java/util/LinkedHashMap
+      30: dup
+      31: invokespecial #9                  // Method java/util/LinkedHashMap."<init>":()V
+      34: putfield      #19                 // Field retry:Ljava/util/LinkedHashMap;
+      37: aload_0
+      38: aload_1
+      39: putfield      #22                 // Field backend:Lcom/yourname/radaraddon/dhground/DhGroundObjectPrepareBackend;
+      42: return
+
+  public boolean offer(W, int, int, double, long, java.util.UUID);
+    descriptor: (Ljava/lang/Object;IIDJLjava/util/UUID;)Z
+    Code:
+       0: aload_1
+       1: ifnull        27
+       4: dload         4
+       6: invokestatic  #26                 // Method java/lang/Double.isFinite:(D)Z
+       9: ifeq          27
+      12: aload_0
+      13: getfield      #22                 // Field backend:Lcom/yourname/radaraddon/dhground/DhGroundObjectPrepareBackend;
+      16: aload_1
+      17: iload_2
+      18: iload_3
+      19: invokeinterface #32,  4           // InterfaceMethod com/yourname/radaraddon/dhground/DhGroundObjectPrepareBackend.wanted:(Ljava/lang/Object;II)Z
+      24: ifne          29
+      27: iconst_0
+      28: ireturn
+      29: new           #38                 // class com/yourname/radaraddon/dhground/DhGroundObjectPrepareKey
+      32: dup
+      33: aload_1
+      34: iload_2
+      35: iload_3
+      36: invokespecial #40                 // Method com/yourname/radaraddon/dhground/DhGroundObjectPrepareKey."<init>":(Ljava/lang/Object;II)V
+      39: astore        9
+      41: aload_0
+      42: getfield      #19                 // Field retry:Ljava/util/LinkedHashMap;
+      45: aload         9
+      47: ldc2_w        #45                 // long -9223372036854775808l
+      50: invokestatic  #47                 // Method java/lang/Long.valueOf:(J)Ljava/lang/Long;
+      53: invokevirtual #51                 // Method java/util/LinkedHashMap.getOrDefault:(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;
+      56: checkcast     #43                 // class java/lang/Long
+      59: invokevirtual #55                 // Method java/lang/Long.longValue:()J
+      62: lload         6
+      64: lcmp
+      65: ifle          70
+      68: iconst_0
+      69: ireturn
+      70: aload_0
+      71: getfield      #16                 // Field active:Ljava/util/LinkedHashMap;
+      74: aload         9
+      76: invokevirtual #59                 // Method java/util/LinkedHashMap.get:(Ljava/lang/Object;)Ljava/lang/Object;
+      79: checkcast     #63                 // class com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry
+      82: astore        10
+      84: aload         10
+      86: ifnonnull     103
+      89: aload_0
+      90: getfield      #10                 // Field pending:Ljava/util/LinkedHashMap;
+      93: aload         9
+      95: invokevirtual #59                 // Method java/util/LinkedHashMap.get:(Ljava/lang/Object;)Ljava/lang/Object;
+      98: checkcast     #63                 // class com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry
+     101: astore        10
+     103: aload         10
+     105: ifnonnull     281
+     108: aload         8
+     110: ifnonnull     130
+     113: aload_0
+     114: getfield      #22                 // Field backend:Lcom/yourname/radaraddon/dhground/DhGroundObjectPrepareBackend;
+     117: aload_1
+     118: iload_2
+     119: iload_3
+     120: invokeinterface #65,  4           // InterfaceMethod com/yourname/radaraddon/dhground/DhGroundObjectPrepareBackend.captured:(Ljava/lang/Object;II)Z
+     125: ifeq          130
+     128: iconst_0
+     129: ireturn
+     130: aload_0
+     131: getfield      #10                 // Field pending:Ljava/util/LinkedHashMap;
+     134: invokevirtual #68                 // Method java/util/LinkedHashMap.size:()I
+     137: sipush        256
+     140: if_icmplt     254
+     143: aconst_null
+     144: astore        11
+     146: aload_0
+     147: getfield      #10                 // Field pending:Ljava/util/LinkedHashMap;
+     150: invokevirtual #72                 // Method java/util/LinkedHashMap.values:()Ljava/util/Collection;
+     153: invokeinterface #76,  1           // InterfaceMethod java/util/Collection.iterator:()Ljava/util/Iterator;
+     158: astore        12
+     160: aload         12
+     162: invokeinterface #82,  1           // InterfaceMethod java/util/Iterator.hasNext:()Z
+     167: ifeq          218
+     170: aload         12
+     172: invokeinterface #88,  1           // InterfaceMethod java/util/Iterator.next:()Ljava/lang/Object;
+     177: checkcast     #63                 // class com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry
+     180: astore        13
+     182: aload         13
+     184: lload         6
+     186: invokevirtual #92                 // Method com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry.held:(J)Z
+     189: ifne          215
+     192: aload         11
+     194: ifnull        211
+     197: aload         13
+     199: getfield      #96                 // Field com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry.priority:D
+     202: aload         11
+     204: getfield      #96                 // Field com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry.priority:D
+     207: dcmpl
+     208: ifle          215
+     211: aload         13
+     213: astore        11
+     215: goto          160
+     218: aload         11
+     220: ifnull        239
+     223: aload         8
+     225: ifnonnull     241
+     228: aload         11
+     230: getfield      #96                 // Field com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry.priority:D
+     233: dload         4
+     235: dcmpg
+     236: ifgt          241
+     239: iconst_0
+     240: ireturn
+     241: aload_0
+     242: getfield      #10                 // Field pending:Ljava/util/LinkedHashMap;
+     245: aload         11
+     247: getfield      #100                // Field com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry.key:Lcom/yourname/radaraddon/dhground/DhGroundObjectPrepareKey;
+     250: invokevirtual #104                // Method java/util/LinkedHashMap.remove:(Ljava/lang/Object;)Ljava/lang/Object;
+     253: pop
+     254: new           #63                 // class com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry
+     257: dup
+     258: aload         9
+     260: lload         6
+     262: dload         4
+     264: invokespecial #107                // Method com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry."<init>":(Lcom/yourname/radaraddon/dhground/DhGroundObjectPrepareKey;JD)V
+     267: astore        10
+     269: aload_0
+     270: getfield      #10                 // Field pending:Ljava/util/LinkedHashMap;
+     273: aload         9
+     275: aload         10
+     277: invokevirtual #110                // Method java/util/LinkedHashMap.put:(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;
+     280: pop
+     281: aload         10
+     283: lload         6
+     285: putfield      #113                // Field com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry.requested:J
+     288: aload         10
+     290: aload         10
+     292: getfield      #96                 // Field com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry.priority:D
+     295: dload         4
+     297: invokestatic  #117                // Method java/lang/Math.min:(DD)D
+     300: putfield      #96                 // Field com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry.priority:D
+     303: aload         8
+     305: ifnull        424
+     308: aload         10
+     310: getfield      #123                // Field com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry.holds:Ljava/util/LinkedHashMap;
+     313: aload         8
+     315: invokevirtual #126                // Method java/util/LinkedHashMap.containsKey:(Ljava/lang/Object;)Z
+     318: ifne          335
+     321: aload         10
+     323: getfield      #123                // Field com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry.holds:Ljava/util/LinkedHashMap;
+     326: invokevirtual #68                 // Method java/util/LinkedHashMap.size:()I
+     329: iconst_4
+     330: if_icmplt     335
+     333: iconst_0
+     334: ireturn
+     335: aload         10
+     337: getfield      #123                // Field com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry.holds:Ljava/util/LinkedHashMap;
+     340: aload         8
+     342: lload         6
+     344: ldc2_w        #130                // long 40l
+     347: ladd
+     348: invokestatic  #47                 // Method java/lang/Long.valueOf:(J)Ljava/lang/Long;
+     351: invokevirtual #110                // Method java/util/LinkedHashMap.put:(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;
+     354: pop
+     355: aload_0
+     356: getfield      #16                 // Field active:Ljava/util/LinkedHashMap;
+     359: aload         9
+     361: invokevirtual #126                // Method java/util/LinkedHashMap.containsKey:(Ljava/lang/Object;)Z
+     364: ifeq          418
+     367: aload         10
+     369: getfield      #132                // Field com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry.actualWorld:Z
+     372: ifne          418
+     375: aload_0
+     376: aload         10
+     378: iconst_1
+     379: invokevirtual #136                // Method retire:(Lcom/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry;Z)V
+     382: aload_0
+     383: getfield      #16                 // Field active:Ljava/util/LinkedHashMap;
+     386: aload         9
+     388: invokevirtual #104                // Method java/util/LinkedHashMap.remove:(Ljava/lang/Object;)Ljava/lang/Object;
+     391: pop
+     392: aload         10
+     394: aconst_null
+     395: putfield      #140                // Field com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry.future:Ljava/util/concurrent/CompletableFuture;
+     398: aload         10
+     400: ldc2_w        #45                 // long -9223372036854775808l
+     403: putfield      #144                // Field com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry.ready:J
+     406: aload_0
+     407: getfield      #10                 // Field pending:Ljava/util/LinkedHashMap;
+     410: aload         9
+     412: aload         10
+     414: invokevirtual #110                // Method java/util/LinkedHashMap.put:(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;
+     417: pop
+     418: aload         10
+     420: iconst_1
+     421: putfield      #132                // Field com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry.actualWorld:Z
+     424: iconst_1
+     425: ireturn
+
+  public void releaseOwner(W, int, int, java.util.UUID);
+    descriptor: (Ljava/lang/Object;IILjava/util/UUID;)V
+    Code:
+       0: aload         4
+       2: ifnonnull     6
+       5: return
+       6: new           #38                 // class com/yourname/radaraddon/dhground/DhGroundObjectPrepareKey
+       9: dup
+      10: aload_1
+      11: iload_2
+      12: iload_3
+      13: invokespecial #40                 // Method com/yourname/radaraddon/dhground/DhGroundObjectPrepareKey."<init>":(Ljava/lang/Object;II)V
+      16: astore        5
+      18: aload_0
+      19: getfield      #16                 // Field active:Ljava/util/LinkedHashMap;
+      22: aload         5
+      24: invokevirtual #59                 // Method java/util/LinkedHashMap.get:(Ljava/lang/Object;)Ljava/lang/Object;
+      27: checkcast     #63                 // class com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry
+      30: astore        6
+      32: aload         6
+      34: ifnonnull     51
+      37: aload_0
+      38: getfield      #10                 // Field pending:Ljava/util/LinkedHashMap;
+      41: aload         5
+      43: invokevirtual #59                 // Method java/util/LinkedHashMap.get:(Ljava/lang/Object;)Ljava/lang/Object;
+      46: checkcast     #63                 // class com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry
+      49: astore        6
+      51: aload         6
+      53: ifnull        67
+      56: aload         6
+      58: getfield      #123                // Field com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry.holds:Ljava/util/LinkedHashMap;
+      61: aload         4
+      63: invokevirtual #104                // Method java/util/LinkedHashMap.remove:(Ljava/lang/Object;)Ljava/lang/Object;
+      66: pop
+      67: return
+
+  public void tick(long, int, double);
+    descriptor: (JID)V
+    Code:
+       0: aload_0
+       1: getfield      #16                 // Field active:Ljava/util/LinkedHashMap;
+       4: invokevirtual #72                 // Method java/util/LinkedHashMap.values:()Ljava/util/Collection;
+       7: invokeinterface #76,  1           // InterfaceMethod java/util/Collection.iterator:()Ljava/util/Iterator;
+      12: astore        6
+      14: aload         6
+      16: invokeinterface #82,  1           // InterfaceMethod java/util/Iterator.hasNext:()Z
+      21: ifeq          443
+      24: aload         6
+      26: invokeinterface #88,  1           // InterfaceMethod java/util/Iterator.next:()Ljava/lang/Object;
+      31: checkcast     #63                 // class com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry
+      34: astore        7
+      36: aload         7
+      38: lload_1
+      39: invokevirtual #92                 // Method com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry.held:(J)Z
+      42: istore        8
+      44: aload_0
+      45: getfield      #22                 // Field backend:Lcom/yourname/radaraddon/dhground/DhGroundObjectPrepareBackend;
+      48: aload         7
+      50: getfield      #100                // Field com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry.key:Lcom/yourname/radaraddon/dhground/DhGroundObjectPrepareKey;
+      53: invokevirtual #147                // Method com/yourname/radaraddon/dhground/DhGroundObjectPrepareKey.world:()Ljava/lang/Object;
+      56: aload         7
+      58: getfield      #100                // Field com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry.key:Lcom/yourname/radaraddon/dhground/DhGroundObjectPrepareKey;
+      61: invokevirtual #150                // Method com/yourname/radaraddon/dhground/DhGroundObjectPrepareKey.x:()I
+      64: aload         7
+      66: getfield      #100                // Field com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry.key:Lcom/yourname/radaraddon/dhground/DhGroundObjectPrepareKey;
+      69: invokevirtual #153                // Method com/yourname/radaraddon/dhground/DhGroundObjectPrepareKey.z:()I
+      72: invokeinterface #32,  4           // InterfaceMethod com/yourname/radaraddon/dhground/DhGroundObjectPrepareBackend.wanted:(Ljava/lang/Object;II)Z
+      77: ifne          107
+      80: aload_0
+      81: aload         7
+      83: iconst_1
+      84: invokevirtual #136                // Method retire:(Lcom/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry;Z)V
+      87: aload         6
+      89: invokeinterface #156,  1          // InterfaceMethod java/util/Iterator.remove:()V
+      94: aload_0
+      95: dup
+      96: getfield      #158                // Field cancelled:J
+      99: lconst_1
+     100: ladd
+     101: putfield      #158                // Field cancelled:J
+     104: goto          14
+     107: lload_1
+     108: aload         7
+     110: getfield      #161                // Field com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry.started:J
+     113: lsub
+     114: ldc2_w        #164                // long 1200l
+     117: lcmp
+     118: ifgt          152
+     121: aload         7
+     123: getfield      #144                // Field com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry.ready:J
+     126: ldc2_w        #45                 // long -9223372036854775808l
+     129: lcmp
+     130: ifeq          189
+     133: iload         8
+     135: ifne          189
+     138: lload_1
+     139: aload         7
+     141: getfield      #144                // Field com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry.ready:J
+     144: lsub
+     145: ldc2_w        #166                // long 200l
+     148: lcmp
+     149: ifle          189
+     152: aload_0
+     153: aload         7
+     155: iconst_1
+     156: invokevirtual #136                // Method retire:(Lcom/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry;Z)V
+     159: aload         6
+     161: invokeinterface #156,  1          // InterfaceMethod java/util/Iterator.remove:()V
+     166: aload_0
+     167: aload         7
+     169: getfield      #100                // Field com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry.key:Lcom/yourname/radaraddon/dhground/DhGroundObjectPrepareKey;
+     172: lload_1
+     173: invokevirtual #168                // Method cooldown:(Lcom/yourname/radaraddon/dhground/DhGroundObjectPrepareKey;J)V
+     176: aload_0
+     177: dup
+     178: getfield      #172                // Field timedOut:J
+     181: lconst_1
+     182: ladd
+     183: putfield      #172                // Field timedOut:J
+     186: goto          14
+     189: aload         7
+     191: getfield      #144                // Field com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry.ready:J
+     194: ldc2_w        #45                 // long -9223372036854775808l
+     197: lcmp
+     198: ifne          329
+     201: aload         7
+     203: getfield      #140                // Field com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry.future:Ljava/util/concurrent/CompletableFuture;
+     206: invokevirtual #175                // Method java/util/concurrent/CompletableFuture.isDone:()Z
+     209: ifeq          329
+     212: getstatic     #180                // Field java/lang/Boolean.TRUE:Ljava/lang/Boolean;
+     215: aload         7
+     217: getfield      #140                // Field com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry.future:Ljava/util/concurrent/CompletableFuture;
+     220: iconst_0
+     221: invokestatic  #186                // Method java/lang/Boolean.valueOf:(Z)Ljava/lang/Boolean;
+     224: invokevirtual #189                // Method java/util/concurrent/CompletableFuture.getNow:(Ljava/lang/Object;)Ljava/lang/Object;
+     227: invokevirtual #192                // Method java/lang/Boolean.equals:(Ljava/lang/Object;)Z
+     230: ifne          243
+     233: new           #195                // class java/lang/IllegalStateException
+     236: dup
+     237: ldc           #197                // String Chunk preparation unavailable
+     239: invokespecial #199                // Method java/lang/IllegalStateException."<init>":(Ljava/lang/String;)V
+     242: athrow
+     243: aload         7
+     245: lload_1
+     246: putfield      #144                // Field com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry.ready:J
+     249: goto          329
+     252: astore        9
+     254: aload_0
+     255: aload         7
+     257: iconst_0
+     258: invokevirtual #136                // Method retire:(Lcom/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry;Z)V
+     261: aload         6
+     263: invokeinterface #156,  1          // InterfaceMethod java/util/Iterator.remove:()V
+     268: aload_0
+     269: aload         7
+     271: getfield      #100                // Field com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry.key:Lcom/yourname/radaraddon/dhground/DhGroundObjectPrepareKey;
+     274: lload_1
+     275: invokevirtual #168                // Method cooldown:(Lcom/yourname/radaraddon/dhground/DhGroundObjectPrepareKey;J)V
+     278: aload_0
+     279: dup
+     280: getfield      #204                // Field failed:J
+     283: lconst_1
+     284: ladd
+     285: putfield      #204                // Field failed:J
+     288: aload_0
+     289: getfield      #22                 // Field backend:Lcom/yourname/radaraddon/dhground/DhGroundObjectPrepareBackend;
+     292: aload         7
+     294: getfield      #100                // Field com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry.key:Lcom/yourname/radaraddon/dhground/DhGroundObjectPrepareKey;
+     297: invokevirtual #147                // Method com/yourname/radaraddon/dhground/DhGroundObjectPrepareKey.world:()Ljava/lang/Object;
+     300: aload         7
+     302: getfield      #100                // Field com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry.key:Lcom/yourname/radaraddon/dhground/DhGroundObjectPrepareKey;
+     305: invokevirtual #150                // Method com/yourname/radaraddon/dhground/DhGroundObjectPrepareKey.x:()I
+     308: aload         7
+     310: getfield      #100                // Field com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry.key:Lcom/yourname/radaraddon/dhground/DhGroundObjectPrepareKey;
+     313: invokevirtual #153                // Method com/yourname/radaraddon/dhground/DhGroundObjectPrepareKey.z:()I
+     316: aload         9
+     318: invokestatic  #207                // Method unwrap:(Ljava/lang/RuntimeException;)Ljava/lang/Throwable;
+     321: invokeinterface #211,  5          // InterfaceMethod com/yourname/radaraddon/dhground/DhGroundObjectPrepareBackend.failure:(Ljava/lang/Object;IILjava/lang/Throwable;)V
+     326: goto          14
+     329: aload         7
+     331: getfield      #144                // Field com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry.ready:J
+     334: ldc2_w        #45                 // long -9223372036854775808l
+     337: lcmp
+     338: ifeq          440
+     341: aload_0
+     342: getfield      #22                 // Field backend:Lcom/yourname/radaraddon/dhground/DhGroundObjectPrepareBackend;
+     345: aload         7
+     347: getfield      #100                // Field com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry.key:Lcom/yourname/radaraddon/dhground/DhGroundObjectPrepareKey;
+     350: invokevirtual #147                // Method com/yourname/radaraddon/dhground/DhGroundObjectPrepareKey.world:()Ljava/lang/Object;
+     353: aload         7
+     355: getfield      #100                // Field com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry.key:Lcom/yourname/radaraddon/dhground/DhGroundObjectPrepareKey;
+     358: invokevirtual #150                // Method com/yourname/radaraddon/dhground/DhGroundObjectPrepareKey.x:()I
+     361: aload         7
+     363: getfield      #100                // Field com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry.key:Lcom/yourname/radaraddon/dhground/DhGroundObjectPrepareKey;
+     366: invokevirtual #153                // Method com/yourname/radaraddon/dhground/DhGroundObjectPrepareKey.z:()I
+     369: lload_1
+     370: invokeinterface #215,  6          // InterfaceMethod com/yourname/radaraddon/dhground/DhGroundObjectPrepareBackend.ready:(Ljava/lang/Object;IIJ)V
+     375: iload         8
+     377: ifne          440
+     380: aload_0
+     381: getfield      #22                 // Field backend:Lcom/yourname/radaraddon/dhground/DhGroundObjectPrepareBackend;
+     384: aload         7
+     386: getfield      #100                // Field com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry.key:Lcom/yourname/radaraddon/dhground/DhGroundObjectPrepareKey;
+     389: invokevirtual #147                // Method com/yourname/radaraddon/dhground/DhGroundObjectPrepareKey.world:()Ljava/lang/Object;
+     392: aload         7
+     394: getfield      #100                // Field com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry.key:Lcom/yourname/radaraddon/dhground/DhGroundObjectPrepareKey;
+     397: invokevirtual #150                // Method com/yourname/radaraddon/dhground/DhGroundObjectPrepareKey.x:()I
+     400: aload         7
+     402: getfield      #100                // Field com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry.key:Lcom/yourname/radaraddon/dhground/DhGroundObjectPrepareKey;
+     405: invokevirtual #153                // Method com/yourname/radaraddon/dhground/DhGroundObjectPrepareKey.z:()I
+     408: invokeinterface #65,  4           // InterfaceMethod com/yourname/radaraddon/dhground/DhGroundObjectPrepareBackend.captured:(Ljava/lang/Object;II)Z
+     413: ifeq          440
+     416: aload_0
+     417: aload         7
+     419: iconst_0
+     420: invokevirtual #136                // Method retire:(Lcom/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry;Z)V
+     423: aload         6
+     425: invokeinterface #156,  1          // InterfaceMethod java/util/Iterator.remove:()V
+     430: aload_0
+     431: dup
+     432: getfield      #218                // Field completed:J
+     435: lconst_1
+     436: ladd
+     437: putfield      #218                // Field completed:J
+     440: goto          14
+     443: iconst_0
+     444: iconst_4
+     445: iload_3
+     446: invokestatic  #221                // Method java/lang/Math.min:(II)I
+     449: invokestatic  #224                // Method java/lang/Math.max:(II)I
+     452: istore        6
+     454: iload         6
+     456: ifne          464
+     459: aload_0
+     460: invokevirtual #227                // Method clear:()V
+     463: return
+     464: iconst_0
+     465: istore        7
+     467: aload_0
+     468: invokevirtual #230                // Method inFlightCount:()I
+     471: iload         6
+     473: if_icmpge     968
+     476: aload_0
+     477: getfield      #16                 // Field active:Ljava/util/LinkedHashMap;
+     480: invokevirtual #68                 // Method java/util/LinkedHashMap.size:()I
+     483: iload         6
+     485: iconst_4
+     486: iadd
+     487: if_icmpge     968
+     490: aload_0
+     491: getfield      #10                 // Field pending:Ljava/util/LinkedHashMap;
+     494: invokevirtual #233                // Method java/util/LinkedHashMap.isEmpty:()Z
+     497: ifne          968
+     500: iload         7
+     502: bipush        16
+     504: if_icmpge     968
+     507: aconst_null
+     508: astore        8
+     510: ldc2_w        #236                // double Infinityd
+     513: dstore        9
+     515: aload_0
+     516: getfield      #10                 // Field pending:Ljava/util/LinkedHashMap;
+     519: invokevirtual #72                 // Method java/util/LinkedHashMap.values:()Ljava/util/Collection;
+     522: invokeinterface #76,  1           // InterfaceMethod java/util/Collection.iterator:()Ljava/util/Iterator;
+     527: astore        11
+     529: aload         11
+     531: invokeinterface #82,  1           // InterfaceMethod java/util/Iterator.hasNext:()Z
+     536: ifeq          597
+     539: aload         11
+     541: invokeinterface #88,  1           // InterfaceMethod java/util/Iterator.next:()Ljava/lang/Object;
+     546: checkcast     #63                 // class com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry
+     549: astore        12
+     551: aload         12
+     553: lload_1
+     554: invokevirtual #92                 // Method com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry.held:(J)Z
+     557: ifeq          566
+     560: ldc2_w        #238                // double -1.0E15d
+     563: goto          571
+     566: aload         12
+     568: getfield      #96                 // Field com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry.priority:D
+     571: dstore        13
+     573: aload         8
+     575: ifnull        586
+     578: dload         13
+     580: dload         9
+     582: dcmpg
+     583: ifge          594
+     586: aload         12
+     588: astore        8
+     590: dload         13
+     592: dstore        9
+     594: goto          529
+     597: aload         8
+     599: ifnonnull     603
+     602: return
+     603: aload         8
+     605: lload_1
+     606: invokevirtual #92                 // Method com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry.held:(J)Z
+     609: istore        11
+     611: aload_0
+     612: getfield      #22                 // Field backend:Lcom/yourname/radaraddon/dhground/DhGroundObjectPrepareBackend;
+     615: aload         8
+     617: getfield      #100                // Field com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry.key:Lcom/yourname/radaraddon/dhground/DhGroundObjectPrepareKey;
+     620: invokevirtual #147                // Method com/yourname/radaraddon/dhground/DhGroundObjectPrepareKey.world:()Ljava/lang/Object;
+     623: aload         8
+     625: getfield      #100                // Field com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry.key:Lcom/yourname/radaraddon/dhground/DhGroundObjectPrepareKey;
+     628: invokevirtual #150                // Method com/yourname/radaraddon/dhground/DhGroundObjectPrepareKey.x:()I
+     631: aload         8
+     633: getfield      #100                // Field com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry.key:Lcom/yourname/radaraddon/dhground/DhGroundObjectPrepareKey;
+     636: invokevirtual #153                // Method com/yourname/radaraddon/dhground/DhGroundObjectPrepareKey.z:()I
+     639: invokeinterface #32,  4           // InterfaceMethod com/yourname/radaraddon/dhground/DhGroundObjectPrepareBackend.wanted:(Ljava/lang/Object;II)Z
+     644: ifeq          702
+     647: lload_1
+     648: aload         8
+     650: getfield      #113                // Field com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry.requested:J
+     653: lsub
+     654: ldc2_w        #164                // long 1200l
+     657: lcmp
+     658: ifgt          702
+     661: iload         11
+     663: ifne          718
+     666: aload_0
+     667: getfield      #22                 // Field backend:Lcom/yourname/radaraddon/dhground/DhGroundObjectPrepareBackend;
+     670: aload         8
+     672: getfield      #100                // Field com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry.key:Lcom/yourname/radaraddon/dhground/DhGroundObjectPrepareKey;
+     675: invokevirtual #147                // Method com/yourname/radaraddon/dhground/DhGroundObjectPrepareKey.world:()Ljava/lang/Object;
+     678: aload         8
+     680: getfield      #100                // Field com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry.key:Lcom/yourname/radaraddon/dhground/DhGroundObjectPrepareKey;
+     683: invokevirtual #150                // Method com/yourname/radaraddon/dhground/DhGroundObjectPrepareKey.x:()I
+     686: aload         8
+     688: getfield      #100                // Field com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry.key:Lcom/yourname/radaraddon/dhground/DhGroundObjectPrepareKey;
+     691: invokevirtual #153                // Method com/yourname/radaraddon/dhground/DhGroundObjectPrepareKey.z:()I
+     694: invokeinterface #65,  4           // InterfaceMethod com/yourname/radaraddon/dhground/DhGroundObjectPrepareBackend.captured:(Ljava/lang/Object;II)Z
+     699: ifeq          718
+     702: aload_0
+     703: getfield      #10                 // Field pending:Ljava/util/LinkedHashMap;
+     706: aload         8
+     708: getfield      #100                // Field com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry.key:Lcom/yourname/radaraddon/dhground/DhGroundObjectPrepareKey;
+     711: invokevirtual #104                // Method java/util/LinkedHashMap.remove:(Ljava/lang/Object;)Ljava/lang/Object;
+     714: pop
+     715: goto          962
+     718: aload_0
+     719: getfield      #22                 // Field backend:Lcom/yourname/radaraddon/dhground/DhGroundObjectPrepareBackend;
+     722: aload         8
+     724: getfield      #100                // Field com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry.key:Lcom/yourname/radaraddon/dhground/DhGroundObjectPrepareKey;
+     727: invokevirtual #147                // Method com/yourname/radaraddon/dhground/DhGroundObjectPrepareKey.world:()Ljava/lang/Object;
+     730: invokeinterface #240,  2          // InterfaceMethod com/yourname/radaraddon/dhground/DhGroundObjectPrepareBackend.millisPerTick:(Ljava/lang/Object;)D
+     735: dstore        12
+     737: dload         12
+     739: invokestatic  #26                 // Method java/lang/Double.isFinite:(D)Z
+     742: ifeq          753
+     745: dload         12
+     747: dload         4
+     749: dcmpl
+     750: ifle          764
+     753: aload_0
+     754: dup
+     755: getfield      #244                // Field pressureTicks:J
+     758: lconst_1
+     759: ladd
+     760: putfield      #244                // Field pressureTicks:J
+     763: return
+     764: aload_0
+     765: getfield      #10                 // Field pending:Ljava/util/LinkedHashMap;
+     768: aload         8
+     770: getfield      #100                // Field com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry.key:Lcom/yourname/radaraddon/dhground/DhGroundObjectPrepareKey;
+     773: invokevirtual #104                // Method java/util/LinkedHashMap.remove:(Ljava/lang/Object;)Ljava/lang/Object;
+     776: pop
+     777: aload         8
+     779: aload_0
+     780: dup
+     781: getfield      #247                // Field ticketSequence:J
+     784: lconst_1
+     785: ladd
+     786: dup2_x1
+     787: putfield      #247                // Field ticketSequence:J
+     790: putfield      #250                // Field com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry.ticket:J
+     793: aload         8
+     795: lload_1
+     796: putfield      #161                // Field com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry.started:J
+     799: aload         8
+     801: aload_0
+     802: getfield      #22                 // Field backend:Lcom/yourname/radaraddon/dhground/DhGroundObjectPrepareBackend;
+     805: aload         8
+     807: getfield      #100                // Field com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry.key:Lcom/yourname/radaraddon/dhground/DhGroundObjectPrepareKey;
+     810: invokevirtual #147                // Method com/yourname/radaraddon/dhground/DhGroundObjectPrepareKey.world:()Ljava/lang/Object;
+     813: aload         8
+     815: getfield      #100                // Field com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry.key:Lcom/yourname/radaraddon/dhground/DhGroundObjectPrepareKey;
+     818: invokevirtual #150                // Method com/yourname/radaraddon/dhground/DhGroundObjectPrepareKey.x:()I
+     821: aload         8
+     823: getfield      #100                // Field com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry.key:Lcom/yourname/radaraddon/dhground/DhGroundObjectPrepareKey;
+     826: invokevirtual #153                // Method com/yourname/radaraddon/dhground/DhGroundObjectPrepareKey.z:()I
+     829: aload         8
+     831: getfield      #250                // Field com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry.ticket:J
+     834: aload         8
+     836: getfield      #132                // Field com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry.actualWorld:Z
+     839: invokeinterface #253,  7          // InterfaceMethod com/yourname/radaraddon/dhground/DhGroundObjectPrepareBackend.acquire:(Ljava/lang/Object;IIJZ)Ljava/util/concurrent/CompletableFuture;
+     844: putfield      #140                // Field com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry.future:Ljava/util/concurrent/CompletableFuture;
+     847: aload         8
+     849: getfield      #140                // Field com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry.future:Ljava/util/concurrent/CompletableFuture;
+     852: ifnonnull     866
+     855: new           #195                // class java/lang/IllegalStateException
+     858: dup
+     859: ldc_w         #257                // String No asynchronous chunk future
+     862: invokespecial #199                // Method java/lang/IllegalStateException."<init>":(Ljava/lang/String;)V
+     865: athrow
+     866: aload_0
+     867: getfield      #16                 // Field active:Ljava/util/LinkedHashMap;
+     870: aload         8
+     872: getfield      #100                // Field com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry.key:Lcom/yourname/radaraddon/dhground/DhGroundObjectPrepareKey;
+     875: aload         8
+     877: invokevirtual #110                // Method java/util/LinkedHashMap.put:(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;
+     880: pop
+     881: aload_0
+     882: dup
+     883: getfield      #259                // Field started:J
+     886: lconst_1
+     887: ladd
+     888: putfield      #259                // Field started:J
+     891: goto          961
+     894: astore        14
+     896: aload_0
+     897: aload         8
+     899: iconst_1
+     900: invokevirtual #136                // Method retire:(Lcom/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry;Z)V
+     903: aload_0
+     904: aload         8
+     906: getfield      #100                // Field com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry.key:Lcom/yourname/radaraddon/dhground/DhGroundObjectPrepareKey;
+     909: lload_1
+     910: invokevirtual #168                // Method cooldown:(Lcom/yourname/radaraddon/dhground/DhGroundObjectPrepareKey;J)V
+     913: aload_0
+     914: dup
+     915: getfield      #204                // Field failed:J
+     918: lconst_1
+     919: ladd
+     920: putfield      #204                // Field failed:J
+     923: aload_0
+     924: getfield      #22                 // Field backend:Lcom/yourname/radaraddon/dhground/DhGroundObjectPrepareBackend;
+     927: aload         8
+     929: getfield      #100                // Field com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry.key:Lcom/yourname/radaraddon/dhground/DhGroundObjectPrepareKey;
+     932: invokevirtual #147                // Method com/yourname/radaraddon/dhground/DhGroundObjectPrepareKey.world:()Ljava/lang/Object;
+     935: aload         8
+     937: getfield      #100                // Field com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry.key:Lcom/yourname/radaraddon/dhground/DhGroundObjectPrepareKey;
+     940: invokevirtual #150                // Method com/yourname/radaraddon/dhground/DhGroundObjectPrepareKey.x:()I
+     943: aload         8
+     945: getfield      #100                // Field com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry.key:Lcom/yourname/radaraddon/dhground/DhGroundObjectPrepareKey;
+     948: invokevirtual #153                // Method com/yourname/radaraddon/dhground/DhGroundObjectPrepareKey.z:()I
+     951: aload         14
+     953: invokestatic  #207                // Method unwrap:(Ljava/lang/RuntimeException;)Ljava/lang/Throwable;
+     956: invokeinterface #211,  5          // InterfaceMethod com/yourname/radaraddon/dhground/DhGroundObjectPrepareBackend.failure:(Ljava/lang/Object;IILjava/lang/Throwable;)V
+     961: return
+     962: iinc          7, 1
+     965: goto          467
+     968: return
+    Exception table:
+       from    to  target type
+         212   249   252   Class java/lang/RuntimeException
+         799   891   894   Class java/lang/RuntimeException
+
+  private static java.lang.Throwable unwrap(java.lang.RuntimeException);
+    descriptor: (Ljava/lang/RuntimeException;)Ljava/lang/Throwable;
+    Code:
+       0: aload_0
+       1: instanceof    #260                // class java/util/concurrent/CompletionException
+       4: ifeq          21
+       7: aload_0
+       8: invokevirtual #262                // Method java/lang/RuntimeException.getCause:()Ljava/lang/Throwable;
+      11: ifnull        21
+      14: aload_0
+      15: invokevirtual #262                // Method java/lang/RuntimeException.getCause:()Ljava/lang/Throwable;
+      18: goto          22
+      21: aload_0
+      22: areturn
+
+  private void cooldown(com.yourname.radaraddon.dhground.DhGroundObjectPrepareKey<W>, long);
+    descriptor: (Lcom/yourname/radaraddon/dhground/DhGroundObjectPrepareKey;J)V
+    Code:
+       0: aload_0
+       1: getfield      #19                 // Field retry:Ljava/util/LinkedHashMap;
+       4: aload_1
+       5: invokevirtual #104                // Method java/util/LinkedHashMap.remove:(Ljava/lang/Object;)Ljava/lang/Object;
+       8: pop
+       9: aload_0
+      10: getfield      #19                 // Field retry:Ljava/util/LinkedHashMap;
+      13: aload_1
+      14: lload_2
+      15: ldc2_w        #166                // long 200l
+      18: ladd
+      19: invokestatic  #47                 // Method java/lang/Long.valueOf:(J)Ljava/lang/Long;
+      22: invokevirtual #110                // Method java/util/LinkedHashMap.put:(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;
+      25: pop
+      26: aload_0
+      27: getfield      #19                 // Field retry:Ljava/util/LinkedHashMap;
+      30: invokevirtual #68                 // Method java/util/LinkedHashMap.size:()I
+      33: sipush        256
+      36: if_icmple     71
+      39: aload_0
+      40: getfield      #19                 // Field retry:Ljava/util/LinkedHashMap;
+      43: invokevirtual #266                // Method java/util/LinkedHashMap.entrySet:()Ljava/util/Set;
+      46: invokeinterface #270,  1          // InterfaceMethod java/util/Set.iterator:()Ljava/util/Iterator;
+      51: astore        4
+      53: aload         4
+      55: invokeinterface #88,  1           // InterfaceMethod java/util/Iterator.next:()Ljava/lang/Object;
+      60: pop
+      61: aload         4
+      63: invokeinterface #156,  1          // InterfaceMethod java/util/Iterator.remove:()V
+      68: goto          26
+      71: return
+
+  private void retire(com.yourname.radaraddon.dhground.DhGroundObjectPrepareEntry<W>, boolean);
+    descriptor: (Lcom/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry;Z)V
+    Code:
+       0: iload_2
+       1: ifeq          20
+       4: aload_1
+       5: getfield      #140                // Field com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry.future:Ljava/util/concurrent/CompletableFuture;
+       8: ifnull        20
+      11: aload_1
+      12: getfield      #140                // Field com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry.future:Ljava/util/concurrent/CompletableFuture;
+      15: iconst_0
+      16: invokevirtual #273                // Method java/util/concurrent/CompletableFuture.cancel:(Z)Z
+      19: pop
+      20: aload_0
+      21: getfield      #22                 // Field backend:Lcom/yourname/radaraddon/dhground/DhGroundObjectPrepareBackend;
+      24: aload_1
+      25: getfield      #100                // Field com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry.key:Lcom/yourname/radaraddon/dhground/DhGroundObjectPrepareKey;
+      28: invokevirtual #147                // Method com/yourname/radaraddon/dhground/DhGroundObjectPrepareKey.world:()Ljava/lang/Object;
+      31: aload_1
+      32: getfield      #100                // Field com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry.key:Lcom/yourname/radaraddon/dhground/DhGroundObjectPrepareKey;
+      35: invokevirtual #150                // Method com/yourname/radaraddon/dhground/DhGroundObjectPrepareKey.x:()I
+      38: aload_1
+      39: getfield      #100                // Field com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry.key:Lcom/yourname/radaraddon/dhground/DhGroundObjectPrepareKey;
+      42: invokevirtual #153                // Method com/yourname/radaraddon/dhground/DhGroundObjectPrepareKey.z:()I
+      45: aload_1
+      46: getfield      #250                // Field com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry.ticket:J
+      49: invokeinterface #277,  6          // InterfaceMethod com/yourname/radaraddon/dhground/DhGroundObjectPrepareBackend.release:(Ljava/lang/Object;IIJ)V
+      54: return
+
+  public void closeWorld(W);
+    descriptor: (Ljava/lang/Object;)V
+    Code:
+       0: aload_0
+       1: getfield      #10                 // Field pending:Ljava/util/LinkedHashMap;
+       4: invokevirtual #280                // Method java/util/LinkedHashMap.keySet:()Ljava/util/Set;
+       7: aload_1
+       8: invokedynamic #283,  0            // InvokeDynamic #0:test:(Ljava/lang/Object;)Ljava/util/function/Predicate;
+      13: invokeinterface #287,  2          // InterfaceMethod java/util/Set.removeIf:(Ljava/util/function/Predicate;)Z
+      18: pop
+      19: aload_0
+      20: getfield      #19                 // Field retry:Ljava/util/LinkedHashMap;
+      23: invokevirtual #280                // Method java/util/LinkedHashMap.keySet:()Ljava/util/Set;
+      26: aload_1
+      27: invokedynamic #291,  0            // InvokeDynamic #1:test:(Ljava/lang/Object;)Ljava/util/function/Predicate;
+      32: invokeinterface #287,  2          // InterfaceMethod java/util/Set.removeIf:(Ljava/util/function/Predicate;)Z
+      37: pop
+      38: aload_0
+      39: getfield      #16                 // Field active:Ljava/util/LinkedHashMap;
+      42: invokevirtual #266                // Method java/util/LinkedHashMap.entrySet:()Ljava/util/Set;
+      45: invokeinterface #270,  1          // InterfaceMethod java/util/Set.iterator:()Ljava/util/Iterator;
+      50: astore_2
+      51: aload_2
+      52: invokeinterface #82,  1           // InterfaceMethod java/util/Iterator.hasNext:()Z
+      57: ifeq          114
+      60: aload_2
+      61: invokeinterface #88,  1           // InterfaceMethod java/util/Iterator.next:()Ljava/lang/Object;
+      66: checkcast     #292                // class java/util/Map$Entry
+      69: invokeinterface #294,  1          // InterfaceMethod java/util/Map$Entry.getValue:()Ljava/lang/Object;
+      74: checkcast     #63                 // class com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry
+      77: astore_3
+      78: aload_3
+      79: getfield      #100                // Field com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry.key:Lcom/yourname/radaraddon/dhground/DhGroundObjectPrepareKey;
+      82: invokevirtual #147                // Method com/yourname/radaraddon/dhground/DhGroundObjectPrepareKey.world:()Ljava/lang/Object;
+      85: aload_1
+      86: if_acmpne     111
+      89: aload_0
+      90: aload_3
+      91: iconst_1
+      92: invokevirtual #136                // Method retire:(Lcom/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry;Z)V
+      95: aload_2
+      96: invokeinterface #156,  1          // InterfaceMethod java/util/Iterator.remove:()V
+     101: aload_0
+     102: dup
+     103: getfield      #158                // Field cancelled:J
+     106: lconst_1
+     107: ladd
+     108: putfield      #158                // Field cancelled:J
+     111: goto          51
+     114: return
+
+  public void clear();
+    descriptor: ()V
+    Code:
+       0: aload_0
+       1: getfield      #16                 // Field active:Ljava/util/LinkedHashMap;
+       4: invokevirtual #72                 // Method java/util/LinkedHashMap.values:()Ljava/util/Collection;
+       7: invokeinterface #76,  1           // InterfaceMethod java/util/Collection.iterator:()Ljava/util/Iterator;
+      12: astore_1
+      13: aload_1
+      14: invokeinterface #82,  1           // InterfaceMethod java/util/Iterator.hasNext:()Z
+      19: ifeq          51
+      22: aload_1
+      23: invokeinterface #88,  1           // InterfaceMethod java/util/Iterator.next:()Ljava/lang/Object;
+      28: checkcast     #63                 // class com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry
+      31: astore_2
+      32: aload_0
+      33: aload_2
+      34: iconst_1
+      35: invokevirtual #136                // Method retire:(Lcom/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry;Z)V
+      38: aload_0
+      39: dup
+      40: getfield      #158                // Field cancelled:J
+      43: lconst_1
+      44: ladd
+      45: putfield      #158                // Field cancelled:J
+      48: goto          13
+      51: aload_0
+      52: getfield      #16                 // Field active:Ljava/util/LinkedHashMap;
+      55: invokevirtual #297                // Method java/util/LinkedHashMap.clear:()V
+      58: aload_0
+      59: getfield      #10                 // Field pending:Ljava/util/LinkedHashMap;
+      62: invokevirtual #297                // Method java/util/LinkedHashMap.clear:()V
+      65: aload_0
+      66: getfield      #19                 // Field retry:Ljava/util/LinkedHashMap;
+      69: invokevirtual #297                // Method java/util/LinkedHashMap.clear:()V
+      72: return
+
+  public boolean holdsReady(W, int, int, java.util.UUID, long);
+    descriptor: (Ljava/lang/Object;IILjava/util/UUID;J)Z
+    Code:
+       0: aload_0
+       1: getfield      #16                 // Field active:Ljava/util/LinkedHashMap;
+       4: new           #38                 // class com/yourname/radaraddon/dhground/DhGroundObjectPrepareKey
+       7: dup
+       8: aload_1
+       9: iload_2
+      10: iload_3
+      11: invokespecial #40                 // Method com/yourname/radaraddon/dhground/DhGroundObjectPrepareKey."<init>":(Ljava/lang/Object;II)V
+      14: invokevirtual #59                 // Method java/util/LinkedHashMap.get:(Ljava/lang/Object;)Ljava/lang/Object;
+      17: checkcast     #63                 // class com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry
+      20: astore        7
+      22: aload         7
+      24: ifnull        79
+      27: aload         7
+      29: getfield      #132                // Field com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry.actualWorld:Z
+      32: ifeq          79
+      35: aload         7
+      37: getfield      #144                // Field com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry.ready:J
+      40: ldc2_w        #45                 // long -9223372036854775808l
+      43: lcmp
+      44: ifeq          79
+      47: aload         7
+      49: getfield      #123                // Field com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry.holds:Ljava/util/LinkedHashMap;
+      52: aload         4
+      54: ldc2_w        #45                 // long -9223372036854775808l
+      57: invokestatic  #47                 // Method java/lang/Long.valueOf:(J)Ljava/lang/Long;
+      60: invokevirtual #51                 // Method java/util/LinkedHashMap.getOrDefault:(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;
+      63: checkcast     #43                 // class java/lang/Long
+      66: invokevirtual #55                 // Method java/lang/Long.longValue:()J
+      69: lload         5
+      71: lcmp
+      72: iflt          79
+      75: iconst_1
+      76: goto          80
+      79: iconst_0
+      80: ireturn
+
+  public int inFlightCount();
+    descriptor: ()I
+    Code:
+       0: iconst_0
+       1: istore_1
+       2: aload_0
+       3: getfield      #16                 // Field active:Ljava/util/LinkedHashMap;
+       6: invokevirtual #72                 // Method java/util/LinkedHashMap.values:()Ljava/util/Collection;
+       9: invokeinterface #76,  1           // InterfaceMethod java/util/Collection.iterator:()Ljava/util/Iterator;
+      14: astore_2
+      15: aload_2
+      16: invokeinterface #82,  1           // InterfaceMethod java/util/Iterator.hasNext:()Z
+      21: ifeq          51
+      24: aload_2
+      25: invokeinterface #88,  1           // InterfaceMethod java/util/Iterator.next:()Ljava/lang/Object;
+      30: checkcast     #63                 // class com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry
+      33: astore_3
+      34: aload_3
+      35: getfield      #144                // Field com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry.ready:J
+      38: ldc2_w        #45                 // long -9223372036854775808l
+      41: lcmp
+      42: ifne          48
+      45: iinc          1, 1
+      48: goto          15
+      51: iload_1
+      52: ireturn
+
+  public int activeCount();
+    descriptor: ()I
+    Code:
+       0: aload_0
+       1: getfield      #16                 // Field active:Ljava/util/LinkedHashMap;
+       4: invokevirtual #68                 // Method java/util/LinkedHashMap.size:()I
+       7: ireturn
+
+  public int pendingCount();
+    descriptor: ()I
+    Code:
+       0: aload_0
+       1: getfield      #10                 // Field pending:Ljava/util/LinkedHashMap;
+       4: invokevirtual #68                 // Method java/util/LinkedHashMap.size:()I
+       7: ireturn
+
+  private static boolean lambda$closeWorld$1(java.lang.Object, com.yourname.radaraddon.dhground.DhGroundObjectPrepareKey);
+    descriptor: (Ljava/lang/Object;Lcom/yourname/radaraddon/dhground/DhGroundObjectPrepareKey;)Z
+    Code:
+       0: aload_1
+       1: invokevirtual #147                // Method com/yourname/radaraddon/dhground/DhGroundObjectPrepareKey.world:()Ljava/lang/Object;
+       4: aload_0
+       5: if_acmpne     12
+       8: iconst_1
+       9: goto          13
+      12: iconst_0
+      13: ireturn
+
+  private static boolean lambda$closeWorld$0(java.lang.Object, com.yourname.radaraddon.dhground.DhGroundObjectPrepareKey);
+    descriptor: (Ljava/lang/Object;Lcom/yourname/radaraddon/dhground/DhGroundObjectPrepareKey;)Z
+    Code:
+       0: aload_1
+       1: invokevirtual #147                // Method com/yourname/radaraddon/dhground/DhGroundObjectPrepareKey.world:()Ljava/lang/Object;
+       4: aload_0
+       5: if_acmpne     12
+       8: iconst_1
+       9: goto          13
+      12: iconst_0
+      13: ireturn
+}

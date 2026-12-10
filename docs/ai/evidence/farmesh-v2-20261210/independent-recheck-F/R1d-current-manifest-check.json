@@ -1,0 +1,86 @@
+[
+  {
+    "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectBuilt.java",
+    "sha256": "7a1f81285e898c9b64d74d88a21a426c45781d6a705f8e8652e70ec992138def",
+    "git_blob": "9a11f8484c3273c48559e9407620c98df8cea73c",
+    "bytes": 1476,
+    "manifest_match": true
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectClient.java",
+    "sha256": "2b62b1ca72a9c007cad6013d9ff9330f13e71099b7399915fbd27f7546c3ceb6",
+    "git_blob": "92ef44545cff2d9e95eec1b7cabe74d97b0b73b8",
+    "bytes": 37575,
+    "manifest_match": true
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectCoarse.java",
+    "sha256": "c9dd1d1be3f58073efd5e493a04ac5bf8075ab453cf24e182238d946770a31fc",
+    "git_blob": "d9d0df8ca41f7915b8087434f27f453007243b9b",
+    "bytes": 25906,
+    "manifest_match": true
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectJob.java",
+    "sha256": "4bfaa89ace274acc19b3d69147071a55a5fa3beeeebc38100ad5fbce8966b6af",
+    "git_blob": "b3085cf70d7693a67d5741f5e9e640518dad0351",
+    "bytes": 694,
+    "manifest_match": true
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectLive.java",
+    "sha256": "ce83ef7bcd7f14ee6fe34742616abab8e276dc99f82666d648738b076c95b842",
+    "git_blob": "b55c95a61a68fb1278d64c3bddc9b956839f1ca2",
+    "bytes": 1104,
+    "manifest_match": true
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectMeshBuild.java",
+    "sha256": "cf9c6f4dbd54a4c459a9ef58492b793dd7f38e30221798a36a4a259cfeb9e162",
+    "git_blob": "8b5c9ef002ab6d2f81d9e78b9158e741eaf7e951",
+    "bytes": 8217,
+    "manifest_match": true
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectProof.java",
+    "sha256": "9390d8cdf1bd1d678facde0475cb604f1635eae01b33dde375360e5429f74628",
+    "git_blob": "a3c2de9f6077608e671d1e9f34694eeab3c88107",
+    "bytes": 2657,
+    "manifest_match": true
+  },
+  {
+    "path": "tools/ai/farmesh_v2_render/run_lifecycle_checks.py",
+    "sha256": "fca73d7b6f378779e4c9d1aa1e4ac41ca3bcb60528b722802d0ac7e46f1ddef9",
+    "git_blob": "a98096e4f39658dd2451638cbb5ff67ebd575467",
+    "bytes": 4402,
+    "manifest_match": true
+  },
+  {
+    "path": "tools/ai/farmesh_v2_render/LifecycleV2Checks.java",
+    "sha256": "b45527a476fb1327a473357609c3a0156f7d6a5e57739e8e5258dbef0d4ac0d0",
+    "git_blob": "6d8ad909edf75e4aba33254ff78e83dbba98684d",
+    "bytes": 8824,
+    "manifest_match": true
+  },
+  {
+    "path": "tools/ai/farmesh_v2_render/RetirementV2Checks.java",
+    "sha256": "7d63f34f07a49e812f8e4a527b336dd81a526d87f5bd0101ce41593af4b0f6a4",
+    "git_blob": "82f3fb18649e23be8df071d439f8eb89e9058443",
+    "bytes": 19996,
+    "manifest_match": true
+  },
+  {
+    "path": "tools/ai/farmesh_v2_render/BoundaryWakeChecks.java",
+    "sha256": "4516ba92b4174249f64dd94c919f40e090b6aafc0cd7a0a806c7074bb2d8f652",
+    "git_blob": "3312aa10a5177cf72190750969c16e40698a1600",
+    "bytes": 7680,
+    "manifest_match": true
+  },
+  {
+    "path": "tools/ai/farmesh_v2_render/AuthorityPressureRegression.java",
+    "sha256": "e0450747008a1059d5ed9dfbeadfb5f725e744986d9149e4243dfe506b7e02c9",
+    "git_blob": "f7722bc9af3a66a8f2c9941f5a4b499d5236572c",
+    "bytes": 8426,
+    "manifest_match": true
+  }
+]

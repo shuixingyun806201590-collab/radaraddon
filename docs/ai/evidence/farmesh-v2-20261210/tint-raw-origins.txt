@@ -1,0 +1,85 @@
+Raw logs copied without editing. A/B source/capture historical files are unchanged.
+tint-before-server-compile.txt
+  source=/workspace/scratch/9486b68cb995/farmesh-v2-tint-before/compile.txt
+  sha256=2592d628bb1eb280758a1bac34665890b76620c058d01933c6ba305e4496d8b7
+tint-before-server.txt
+  source=/workspace/scratch/9486b68cb995/farmesh-v2-tint-before/server.txt
+  sha256=49183d919ac62715c1dbae6a98996f61b8b62f2c5447799e4f7b151d7927542d
+tint-before-server-result.txt
+  source=/workspace/scratch/9486b68cb995/farmesh-v2-tint-before/server/tint-server-result.txt
+  sha256=a61ce1e73d590dd3333d1c3c46af1407a28d741b206b2fa3cf208738a9d14244
+tint-before-client-compile.txt
+  source=/workspace/scratch/9486b68cb995/farmesh-v2-tint-client-before/compile.txt
+  sha256=09496c64e0debf5790eb56c0a176c1148ef5f0c846d58d88d4f0bea2fbb5b668
+tint-before-client-counterexample.txt
+  source=/workspace/scratch/9486b68cb995/farmesh-v2-tint-client-before/checks.txt
+  sha256=924f9dccdec5fad7f5887eb4df6d0bc21c36ab8067728db9b3a10f7dd22d9438
+tint-current-server-compile.txt
+  source=/workspace/scratch/9486b68cb995/farmesh-v2-tint-final/compile.txt
+  sha256=99c5adad0b7161513d95dc9256a827ea881abaada1a5680fb40917409012a138
+tint-current-server.txt
+  source=/workspace/scratch/9486b68cb995/farmesh-v2-tint-final/server.txt
+  sha256=ac0ece2129044829087bd25bbc1dea47e01ab6a834db44609c06b750d2ed8349
+tint-current-server-result.txt
+  source=/workspace/scratch/9486b68cb995/farmesh-v2-tint-final/server/tint-server-result.txt
+  sha256=a61ce1e73d590dd3333d1c3c46af1407a28d741b206b2fa3cf208738a9d14244
+tint-current-client-compile.txt
+  source=/workspace/scratch/9486b68cb995/farmesh-v2-tint-client-fixture/compile.txt
+  sha256=42ea3f3636d10ae272ef91936a55afcb280b448e29b363c8cde8d335cee30bf2
+tint-current-client-checks.txt
+  source=/workspace/scratch/9486b68cb995/farmesh-v2-tint-client-fixture/checks.txt
+  sha256=a38c194442b59f7d466eed00a6a88635e00d458333b25c3e88b1eeb98d605ee1
+tint-legacy-capture-compile.txt
+  source=/workspace/scratch/9486b68cb995/farmesh-v2-tint-legacy-capture/compile.log
+  sha256=dece862a32d4e989fd23df958ea691a7e58fa3157857498e3049c7e8b6c37239
+tint-legacy-capture-checks.txt
+  source=/workspace/scratch/9486b68cb995/farmesh-v2-tint-legacy-capture/checks.log
+  sha256=231cd5800f4cab98efe4042cf0572623c2bf218e2e0bfc6451235bcb365f786d
+tint-capture-compile.txt
+  source=/workspace/scratch/9486b68cb995/farmesh-v2-tint-capture-final/compile.txt
+  sha256=dece862a32d4e989fd23df958ea691a7e58fa3157857498e3049c7e8b6c37239
+tint-capture-checks.txt
+  source=/workspace/scratch/9486b68cb995/farmesh-v2-tint-capture-final/checks.txt
+  sha256=b68712906c2a90cf5af869153d3430711a1090667592f5cab8b6af3273341e42
+tint-lit-terrain-checks.txt
+  source=/workspace/scratch/9486b68cb995/farmesh-v2-tint-capture-final/lit-terrain.txt
+  sha256=22b45d287a6f204853888eda80ca7d1c8f7b40be85e4788604dde11904d8b895
+tint-material-regression.txt
+  source=/workspace/scratch/9486b68cb995/farmesh-v2-tint-capture-final/material-regression.txt
+  sha256=7f42c630bac211cc3d8d4e7a97e534560ff81b53b57d8612e6a7b9b385d6929d
+tint-lighting-regression.txt
+  source=/workspace/scratch/9486b68cb995/farmesh-v2-tint-capture-final/lighting-counterexample-current.txt
+  sha256=9aa544af3c8bb2520cf6cb6001cf9fb9f9ed1f04192bca7455342837b23b72e4
+tint-sources-32-compile.txt
+  source=/workspace/scratch/9486b68cb995/farmesh-v2-tint-sources-32/compile.log
+  sha256=d6db66745e95df40348b204b914948cd54ffb2d7dc1edaa2cfc8f58c1c1a7711
+tint-sources-32-checks.txt
+  source=/workspace/scratch/9486b68cb995/farmesh-v2-tint-sources-32/checks.log
+  sha256=c1a52f7a8d6b04c69ee67e9ac6fa6d8dfb0e1e1e19a780d23e3c6310ada85299
+tint-sources-34-compile.txt
+  source=/workspace/scratch/9486b68cb995/farmesh-v2-tint-sources-34/compile.log
+  sha256=99c5adad0b7161513d95dc9256a827ea881abaada1a5680fb40917409012a138
+tint-sources-34-checks.txt
+  source=/workspace/scratch/9486b68cb995/farmesh-v2-tint-sources-34/checks.log
+  sha256=c05afa7c77b76839abf2cd5f82e97d18d228978204183192c2db3c2ef3117294
+tint-protocol14-compile.txt
+  source=/workspace/scratch/9486b68cb995/farmesh-v2-tint-server-regression/compile.log
+  sha256=47337fe9e62558448361665806894634e07f361cee438ce3045b4f6abf555160
+tint-protocol14-checks.txt
+  source=/workspace/scratch/9486b68cb995/farmesh-v2-tint-server-regression/checks.log
+  sha256=a6ac7928ad01cb53def584bc93f0cbd805ce3c4c40378f808701aed7920adb17
+tint-render-compile.txt
+  source=/workspace/scratch/9486b68cb995/farmesh-v2-tint-render-integration/compile.log
+  sha256=b642c39d8dd7ce8ba22c61ec81e28f51f6a914e392dc89448127cfdf1aa12607
+tint-render-checks.txt
+  source=/workspace/scratch/9486b68cb995/farmesh-v2-tint-render-integration/checks.log
+  sha256=9dc8da3aac22d889ee448fd6042e87f563caadc283af9246e656b3c6c4610ba2
+tint-initial-current-server.txt
+  source=/workspace/scratch/9486b68cb995/farmesh-v2-tint-current/server.txt
+  sha256=f69840942cc4493f4d393f33066726dcb5bcfc5e56d7662327d905fee577c085
+tint-resolved-missing-stb.txt
+  source=/workspace/scratch/9486b68cb995/farmesh-v2-tint-client-current/checks-missing-stb.txt
+  sha256=cb1d2ba3bab16c8adb71025e1f77d2a484898af300dbc7737ec71291833e5cc5
+tint-before-source-sha256.txt
+  source=/workspace/scratch/9486b68cb995/farmesh-v2-tint-before-source/manifest.txt
+  sha256=441e97073d3da789c012f591bbdfaeb18a1ff7d0ef88774638906bb6375c4aff

@@ -12,6 +12,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicLong;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
@@ -30,15 +31,17 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.network.PacketDistributor;
 
-/** Bounded observed-geometry service. No pre-generation, tickets, getChunk or client-specified coordinates. */
+/** Bounded observed data plus a separately budgeted real-world producer; coordinates derive only from server-validated subscriptions. */
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class DhGroundObjectServer {
     private static final int MAX_WORLDS = 8, MAX_WATCHERS = 64, LOOKUPS = 64;
-    private static final int BYTES_PER_TICK = 128 * 1024, BYTES_PER_PLAYER_TICK = 64 * 1024;
-    private static final long CAPTURE_NANOS = 500_000L, SERVICE_NANOS = 1_000_000L;
+    private static final int BYTES_PER_TICK = 512 * 1024, BYTES_PER_PLAYER_TICK = 384 * 1024;
+    private static final long CAPTURE_NANOS = 2_000_000L, SERVICE_NANOS = 3_000_000L;
     private static final Map<ServerLevel, DhGroundObjectWorld> WORLDS = new IdentityHashMap<>();
     private static final Map<ServerPlayer, DhGroundObjectWatch> WATCHES = new LinkedHashMap<>();
     private static final AtomicLong EPOCH = new AtomicLong(System.nanoTime() & Long.MAX_VALUE);
+    private static final DhGroundObjectPrepareMinecraft PRODUCER = new DhGroundObjectPrepareMinecraft();
+    private static final DhGroundObjectPrepareQueue<DhGroundObjectWorld> PREPARE = new DhGroundObjectPrepareQueue<>(PRODUCER);
     private static long tick, packets, bytes;
     private static int scanCursor, sendCursor, worldCursor;
     private DhGroundObjectServer() {}
@@ -60,7 +63,7 @@ public final class DhGroundObjectServer {
             String directory = Base64.getUrlEncoder().withoutPadding().encodeToString(dimension.getBytes(StandardCharsets.UTF_8));
             Path dir = level.getServer().getWorldPath(LevelResource.ROOT).resolve("radaraddon_farmesh").resolve("objects").resolve(directory);
             // Revision of material/occupancy semantics. Bump this constant if those rules change.
-            long stamp = (((level.getSeed() * 31 + dimension.hashCode()) * 31 + level.getMinBuildHeight()) * 31 + level.getHeight()) * 31 + 1;
+            long stamp = (((level.getSeed() * 31 + dimension.hashCode()) * 31 + level.getMinBuildHeight()) * 31 + level.getHeight()) * 31 + 3;
             DhGroundObjectStore store = new DhGroundObjectStore(dir, stamp, epoch, RadarAddonMod.LOGGER::warn);
             world = new DhGroundObjectWorld(level, store, epoch, tick);
             WORLDS.put(level, world);
@@ -98,8 +101,10 @@ public final class DhGroundObjectServer {
         }
         if (tick % 200 == 0) for (Iterator<DhGroundObjectWorld> i = WORLDS.values().iterator(); i.hasNext();) {
             DhGroundObjectWorld w = i.next();
-            if (tick - w.lastWanted > 1200) { w.store.close(); i.remove(); }
+            if (tick - w.lastWanted > 1200) { PREPARE.closeWorld(w); w.store.close(); i.remove(); }
         }
+        PRODUCER.tick(tick);
+        PREPARE.tick(tick, DhGroundConfig.meshObjectsGenerationConcurrency(), DhGroundConfig.meshObjectsGenerationMaxMspt());
         if (WATCHES.isEmpty()) return;
         long started = System.nanoTime(), deadline = started + SERVICE_NANOS;
         List<DhGroundObjectWatch> watches = new ArrayList<>(WATCHES.values());
@@ -109,11 +114,16 @@ public final class DhGroundObjectServer {
         // One selected world, one deadline, at most one same-tick copy attempt across the entire server.
         DhGroundObjectWorld selected = worlds.get(Math.floorMod(worldCursor++, worlds.size()));
         selected.store.tick(selected.level, tick, started + CAPTURE_NANOS);
+        for (long key : selected.store.drainMissing(8)) {
+            int cx = DhGroundObjectChunk.x(key), cz = DhGroundObjectChunk.z(key);
+            if (selected.level.getChunkSource().getChunkNow(cx, cz) == null)
+                PREPARE.offer(selected, cx, cz, priority(selected, cx, cz), tick, null);
+        }
         for (DhGroundObjectChunk chunk : selected.store.drain(4))
             for (DhGroundObjectWatch w : watches) if (w.world == selected) w.offer(chunk);
 
         int allowance = BYTES_PER_TICK;
-        // Round-robin peers; multiple small records may fit, but a dense 33 KiB chunk is never starved by a smaller cap.
+        // Round-robin peers; multiple small records may fit, but a maximum-size 258 KiB material/light chunk is never starved by a smaller cap.
         for (int n = 0; n < watches.size() * 4 && allowance > 512 && System.nanoTime() < deadline; n++) {
             DhGroundObjectWatch w = watches.get(Math.floorMod(sendCursor++, watches.size()));
             DhGroundObjectChunk chunk = w.take(Math.min(allowance, BYTES_PER_PLAYER_TICK - w.sentThisTick));
@@ -138,6 +148,55 @@ public final class DhGroundObjectServer {
                 new DhGroundObjectPacket(w.world.level.dimension().location().toString(), w.world.epoch, w.subscription, chunk));
     }
 
+    /** True only when the requested footprint fits completely inside one live, server-validated subscription. */
+    public static boolean observes(ServerLevel level, double x, double z, double extent) {
+        if (!VS2ReflectionHelper.isLiveMinecraftLevel(level) || !level.getServer().isSameThread()
+                || !Double.isFinite(x) || !Double.isFinite(z) || !Double.isFinite(extent) || extent < 0) return false;
+        DhGroundObjectWorld world = WORLDS.get(level);
+        if (world == null || !DhGroundConfig.server() || !DhGroundConfig.meshObjects()) return false;
+        for (DhGroundObjectWatch watch : WATCHES.values()) if (watch.world == world && position(watch)
+                && Math.hypot(x - watch.x, z - watch.z) + extent <= watch.radius) return true;
+        return false;
+    }
+
+    static boolean wanted(DhGroundObjectWorld world, int cx, int cz) {
+        if (world == null || WORLDS.get(world.level) != world || !VS2ReflectionHelper.isLiveMinecraftLevel(world.level)
+                || !world.level.getServer().isSameThread() || Math.abs((long) cx) > 1_875_000 || Math.abs((long) cz) > 1_875_000
+                || !world.level.getWorldBorder().isWithinBounds(new net.minecraft.world.level.ChunkPos(cx, cz))
+                || VS2ReflectionHelper.isShipyardClaimChunk(world.level, cx, cz)) return false;
+        for (DhGroundObjectWatch watch : WATCHES.values())
+            if (watch.world == world && position(watch) && watch.within(cx, cz)) return true;
+        return false;
+    }
+    private static double priority(DhGroundObjectWorld world, int cx, int cz) {
+        double best = Double.MAX_VALUE;
+        for (DhGroundObjectWatch watch : WATCHES.values()) if (watch.world == world && position(watch)) {
+            double dx = cx * 16.0 + 8 - watch.x, dz = cz * 16.0 + 8 - watch.z;
+            best = Math.min(best, dx * dx + dz * dz);
+        }
+        return best;
+    }
+
+    /** Renew at least every 20 ticks. True requires a real FULL chunk and an established private non-ticking lease. */
+    public static boolean prepareChunk(ServerLevel level, int cx, int cz, UUID owner) {
+        if (owner == null || !VS2ReflectionHelper.isLiveMinecraftLevel(level) || !level.getServer().isSameThread()) return false;
+        DhGroundObjectWorld world = WORLDS.get(level);
+        if (world == null || !DhGroundConfig.meshObjectsGenerate() || !wanted(world, cx, cz)) return false;
+        boolean accepted = PREPARE.offer(world, cx, cz, priority(world, cx, cz), tick, owner);
+        return accepted && PREPARE.holdsReady(world, cx, cz, owner, tick) && level.getChunkSource().getChunkNow(cx, cz) != null;
+    }
+    public static void releasePrepared(ServerLevel level, int cx, int cz, UUID owner) {
+        if (owner == null || !VS2ReflectionHelper.isLiveMinecraftLevel(level) || !level.getServer().isSameThread()) return;
+        DhGroundObjectWorld world = WORLDS.get(level);
+        if (world != null) PREPARE.releaseOwner(world, cx, cz, owner);
+    }
+    /** A completed city edit must supersede earlier terrain/DH snapshots before the next background refresh. */
+    public static void changed(ServerLevel level, int cx, int cz) {
+        if (!VS2ReflectionHelper.isLiveMinecraftLevel(level) || !level.getServer().isSameThread()) return;
+        DhGroundObjectWorld world = WORLDS.get(level);
+        if (world != null && wanted(world, cx, cz)) world.store.changed(cx, cz, tick);
+    }
+
     private static void dirty(Object access, int cx, int cz) {
         if (!(access instanceof ServerLevel level) || !VS2ReflectionHelper.isLiveMinecraftLevel(level)
                 || !level.getServer().isSameThread()) return;
@@ -145,23 +204,28 @@ public final class DhGroundObjectServer {
         if (w != null) for (DhGroundObjectWatch watch : WATCHES.values())
             if (watch.world == w && watch.within(cx, cz)) { w.store.dirty(cx, cz); break; }
     }
-    @SubscribeEvent public static void onPlace(BlockEvent.EntityPlaceEvent e) { dirty(e.getLevel(), e.getPos().getX() >> 4, e.getPos().getZ() >> 4); }
-    @SubscribeEvent public static void onBreak(BlockEvent.BreakEvent e) { dirty(e.getLevel(), e.getPos().getX() >> 4, e.getPos().getZ() >> 4); }
-    @SubscribeEvent public static void onFluid(BlockEvent.FluidPlaceBlockEvent e) { dirty(e.getLevel(), e.getPos().getX() >> 4, e.getPos().getZ() >> 4); }
+    private static void edited(Object access, int cx, int cz) {
+        if (access instanceof ServerLevel level) changed(level, cx, cz);
+    }
+    @SubscribeEvent public static void onPlace(BlockEvent.EntityPlaceEvent e) { edited(e.getLevel(), e.getPos().getX() >> 4, e.getPos().getZ() >> 4); }
+    @SubscribeEvent public static void onBreak(BlockEvent.BreakEvent e) { edited(e.getLevel(), e.getPos().getX() >> 4, e.getPos().getZ() >> 4); }
+    @SubscribeEvent public static void onFluid(BlockEvent.FluidPlaceBlockEvent e) { edited(e.getLevel(), e.getPos().getX() >> 4, e.getPos().getZ() >> 4); }
     @SubscribeEvent public static void onLoad(ChunkEvent.Load e) { dirty(e.getLevel(), e.getChunk().getPos().x, e.getChunk().getPos().z); }
     @SubscribeEvent public static void onLogout(PlayerEvent.PlayerLoggedOutEvent e) { if (e.getEntity() instanceof ServerPlayer player) WATCHES.remove(player); }
     @SubscribeEvent public static void onLevelUnload(LevelEvent.Unload e) {
         if (!(e.getLevel() instanceof ServerLevel level) || !VS2ReflectionHelper.isLiveMinecraftLevel(level)
                 || !level.getServer().isSameThread()) return;
         DhGroundObjectWorld w = WORLDS.remove(level);
-        if (w != null) { WATCHES.values().removeIf(watch -> watch.world == w); w.store.close(); }
+        if (w != null) { WATCHES.values().removeIf(watch -> watch.world == w); PREPARE.closeWorld(w); w.store.close(); }
     }
-    @SubscribeEvent public static void onStopped(ServerStoppedEvent e) { closeAll(); tick = packets = bytes = 0; }
-    private static void closeAll() { WATCHES.clear(); for (DhGroundObjectWorld w : WORLDS.values()) w.store.close(); WORLDS.clear(); }
+    @SubscribeEvent public static void onStopped(ServerStoppedEvent e) { closeAll(); PRODUCER.stopped(); tick = packets = bytes = 0; }
+    private static void closeAll() { WATCHES.clear(); PREPARE.clear(); for (DhGroundObjectWorld w : WORLDS.values()) w.store.close(); WORLDS.clear(); }
     @SubscribeEvent public static void onCommands(RegisterCommandsEvent e) {
         e.getDispatcher().register(Commands.literal("radar_dhobjects").requires(s -> s.hasPermission(2)).executes(c -> {
             String text = "[FarMesh objects] enabled=" + DhGroundConfig.meshObjects() + " radius=" + DhGroundConfig.meshObjectsRadius()
-                    + " worlds=" + WORLDS.size() + " watchers=" + WATCHES.size() + " packets=" + packets + " bytes<=" + bytes;
+                    + " worlds=" + WORLDS.size() + " watchers=" + WATCHES.size() + " packets=" + packets + " bytes<=" + bytes
+                    + " prepare=" + PREPARE.inFlightCount() + "/" + PREPARE.activeCount() + "/" + PREPARE.pendingCount() + " pressure=" + PREPARE.pressureTicks
+                    + " timeout=" + PREPARE.timedOut + PRODUCER.status() + " dhApi=" + DhGroundObjectDhAccess.status();
             c.getSource().sendSuccess(() -> Component.literal(text), false); return 1;
         }));
     }

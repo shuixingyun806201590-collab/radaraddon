@@ -1,0 +1,26 @@
+Ready lease counterexample: unchanged behavioral assertion against production queue classes
+Run UTC: 2026-12-10T05:34:48.402655+00:00
+Scope: actual production PrepareQueue class; controllable backend fixture, not live Minecraft lighting.
+Working directory: /workspace/scratch/9486b68cb995/radaraddon-farmesh-v2
+Java runtime:
+openjdk version "21.0.13.1" 2026-11-17
+OpenJDK Runtime Environment (build 21.0.13.1+2-1-deb13u1-Debian)
+OpenJDK 64-Bit Server VM (build 21.0.13.1+2-1-deb13u1-Debian, mixed mode, sharing)
+Source: /workspace/scratch/9486b68cb995/radaraddon-farmesh-v2/tools/ai/farmesh_v2_sources/ReadyLeaseCounterexample.java
+Source SHA-256: cfb650e6c2fcfcffc3ed96fa367bb6ba8ac6efb74f425592f8010ffc5e879abb
+Queue class: /workspace/scratch/9486b68cb995/farmesh-v2-sources-final-34/classes/com/yourname/radaraddon/dhground/DhGroundObjectPrepareQueue.class
+Queue class SHA-256 before run: 81200f9262e6a0b3182403bd0728044edca5805bef1109b305163c924be8bfbb
+Queue class SHA-256 after run: 81200f9262e6a0b3182403bd0728044edca5805bef1109b305163c924be8bfbb
+Compile command: java -m jdk.compiler/com.sun.tools.javac.Main -source 17 -target 17 -proc:none -encoding UTF-8 -cp /workspace/scratch/9486b68cb995/farmesh-v2-sources-final-34/classes -d /workspace/scratch/9486b68cb995/farmesh-v2-lease-counterexample-review/current /workspace/scratch/9486b68cb995/radaraddon-farmesh-v2/tools/ai/farmesh_v2_sources/ReadyLeaseCounterexample.java
+Compile exit code: 0
+Compile output:
+warning: [options] system modules path not set in conjunction with -source 17
+1 warning
+
+Run command: java -ea -cp /workspace/scratch/9486b68cb995/farmesh-v2-lease-counterexample-review/current:/workspace/scratch/9486b68cb995/farmesh-v2-sources-final-34/classes ReadyLeaseCounterexample
+Expected run exit code: 0
+Actual run exit code: 0
+Run output:
+READY_LATE_EDIT captured=false active=1 releases=0 timeout=0
+READY_LEASE_COUNTEREXAMPLE_PASS current-generation edit retained until confirmed
+

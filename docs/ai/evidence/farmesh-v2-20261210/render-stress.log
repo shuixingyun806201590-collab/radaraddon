@@ -1,0 +1,5 @@
+8192-span synchronous reduction (alternating expanded/compact) n=4000 p50=0.0094ms p95=0.0177ms p99=0.0419ms max=3.2068ms
+8192-span full coarse ingress including shadow queue n=2000 p50=0.0091ms p95=0.0562ms p99=0.1295ms max=19.0463ms
+2km all-8192-span layered/cave fixture: 51468 chunks / 224 pages; compact=48785; CPU=64.00 MiB mesh=12.28 MiB; quota=90200 bytes; levels={32=8, 64=4, 128=212}; elapsed=5.96s
+One near complex parent + 223 ordinary far pages: parent16=1.37 MiB (2 parts), fine=0.73 MiB; ordinary page quota bypassed for pending fine
+RenderV2Stress PASS; controlled CPU timing and exact mesh sizes, not a Minecraft FPS result; checksum=12700000

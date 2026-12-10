@@ -4,7 +4,7 @@ import java.util.function.Supplier;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraftforge.network.NetworkEvent;
 
-/** One atomic S2C observed chunk, on the independent dh_ground v12 channel (message 5). */
+/** One atomic S2C material/light chunk, on the independent dh_ground v13 channel (message 5). */
 public final class DhGroundObjectPacket {
     public static final int MAX_PAYLOAD_BYTES = DhGroundObjectCodec.MAX_BYTES + 512;
     public final String dimension;

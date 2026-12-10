@@ -30,6 +30,18 @@ final class DhGroundDhCoverageAtlas {
 
     /** B belongs only to complete uploaded object transactions, separately from R/G external owners. */
     boolean update(int[] rectangles, int count, int maxTextureSize, int dhCount, int nearCount) {
+        return update(rectangles, count, maxTextureSize, dhCount, nearCount, count - dhCount - nearCount);
+    }
+
+    /** Fine B and coarse A both suppress prediction; only complete fine B suppresses a coarse parent. */
+    boolean update(int[] rectangles, int count, int maxTextureSize, int dhCount, int nearCount, int fineCount) {
+        return update(rectangles, count, maxTextureSize, dhCount, nearCount, fineCount, count - dhCount - nearCount - fineCount);
+    }
+
+    /** Coarse A=1 is renderable source, A=2 is a complete empty chunk: both remove prediction, only 1 admits a wide cell. */
+    boolean update(int[] rectangles, int count, int maxTextureSize, int dhCount, int nearCount, int fineCount, int coarseSurfaceCount) {
+        if (coarseSurfaceCount < 0 || coarseSurfaceCount > count - dhCount - nearCount - fineCount) throw new IllegalArgumentException("Invalid coarse surface rectangle count");
+        if (fineCount < 0 || fineCount > count - dhCount - nearCount) throw new IllegalArgumentException("Invalid fine rectangle count");
         if (dhCount < 0 || dhCount > count) throw new IllegalArgumentException("Invalid DH rectangle count");
         if (nearCount < 0 || nearCount > count - dhCount) throw new IllegalArgumentException("Invalid vanilla rectangle count");
         if (count < 0 || count > MAX_RECTANGLES || (long) count * 3 > rectangles.length)
@@ -43,7 +55,8 @@ final class DhGroundDhCoverageAtlas {
                 throw new IllegalArgumentException("Invalid DH ownership rectangle: " + x + "," + z + "/" + size);
             pending[i] = (((long) (x >> 4) & CELL_MASK) << 33)
                     | (((long) (z >> 4) & CELL_MASK) << 5) | (Integer.numberOfTrailingZeros(size) - 4)
-                    | ((long) (i < dhCount ? 0 : i < dhCount + nearCount ? 1 : 2) << 61);
+                    | ((long) (i < dhCount ? 0 : i < dhCount + nearCount ? 1 : i < dhCount + nearCount + fineCount ? 2 : 3) << 61)
+                    | (i >= dhCount + nearCount + fineCount + coarseSurfaceCount ? Long.MIN_VALUE : 0);
         }
         Arrays.sort(pending, 0, count);
         int unique = 0;
@@ -84,7 +97,7 @@ final class DhGroundDhCoverageAtlas {
         for (int i = 0; i < unique; i++) {
             long key = pending[i]; int level = (int) (key & 31);
             int cx = (x(key) - minimumX[level]) >> level, cz = (z(key) - minimumZ[level]) >> level;
-            pixels[((offset[level] + cz) * nextWidth + cx) * 4 + (int) ((key >>> 61) & 3)] = 1;
+            pixels[((offset[level] + cz) * nextWidth + cx) * 4 + (int) ((key >>> 61) & 3)] |= key < 0 ? 2 : 1;
         }
         long[] old = previous; previous = pending; pending = old;
         previousCount = unique; width = nextWidth; height = nextHeight; levels = nextLevels;
@@ -118,6 +131,7 @@ final class DhGroundDhCoverageAtlas {
             if (pixels[at] != 0) owners |= 1;
             if (pixels[at + 1] != 0) owners |= 2;
             if (pixels[at + 2] != 0) owners |= 4;
+            if (pixels[at + 3] != 0) owners |= 8;
         }
         return owners;
     }

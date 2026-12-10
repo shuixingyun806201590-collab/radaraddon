@@ -15,14 +15,25 @@ final class CampaignCityPondLevel implements CityPondWorld {
     private final CampaignRoadJournal journal;
     private final RoadGroundProbe ground;
     private final int cx, cz, radius;
+    private final java.util.function.Consumer<CityPondPos> missing;
     private final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
 
     CampaignCityPondLevel(ServerLevel level, CampaignRoadJournal journal, RoadGroundProbe ground, int cx, int cz, int radius) {
+        this(level, journal, ground, cx, cz, radius, null);
+    }
+
+    CampaignCityPondLevel(ServerLevel level, CampaignRoadJournal journal, RoadGroundProbe ground, int cx, int cz, int radius,
+            java.util.function.Consumer<CityPondPos> missing) {
         this.level = level; this.journal = journal; this.ground = ground; this.cx = cx; this.cz = cz; this.radius = radius;
+        this.missing = missing;
     }
 
     private BlockPos at(CityPondPos p) { return pos.set(p.x(), p.y(), p.z()); }
-    @Override public boolean loaded(CityPondPos p) { return level.getChunkSource().getChunkNow(p.x() >> 4, p.z() >> 4) != null; }
+    @Override public boolean loaded(CityPondPos p) {
+        if (level.getChunkSource().getChunkNow(p.x() >> 4, p.z() >> 4) != null) return true;
+        if (missing != null) missing.accept(p);
+        return false;
+    }
     @Override public boolean inside(CityPondPos p) {
         double dx = (double) p.x() - cx, dz = (double) p.z() - cz;
         return p.y() >= level.getMinBuildHeight() && p.y() < level.getMaxBuildHeight() && dx * dx + dz * dz <= (double) radius * radius;
@@ -41,6 +52,7 @@ final class CampaignCityPondLevel implements CityPondWorld {
         BlockState before = level.getBlockState(q);
         if (!level.setBlock(q, want, CampaignCityWork.FLAGS)) return false;
         journal.note(q, before, want);
+        if (missing != null) com.yourname.radaraddon.dhground.DhGroundObjectServer.changed(level, p.x() >> 4, p.z() >> 4);
         return true;
     }
 }

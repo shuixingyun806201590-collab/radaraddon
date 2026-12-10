@@ -1,0 +1,47 @@
+{
+  "head": "5642f0eb0d6e724a75f12bb395092e30c7967289",
+  "files": [
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectProof.java",
+      "saved": "/workspace/scratch/9486b68cb995/farmesh-v2-independent/remote-D-render-source/DhGroundObjectProof.java",
+      "git_blob": "a3c2de9f6077608e671d1e9f34694eeab3c88107",
+      "sha256": "9390d8cdf1bd1d678facde0475cb604f1635eae01b33dde375360e5429f74628"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectClient.java",
+      "saved": "/workspace/scratch/9486b68cb995/farmesh-v2-independent/remote-D-render-source/DhGroundObjectClient.java",
+      "git_blob": "08a2bf9b9e42aeaf256e704ca8210a1503ccea6d",
+      "sha256": "4352eabb7b3b6547f7cc1891043803ceb6ed43d95abf1d01e3b46bc7e419ca3c"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectCoarse.java",
+      "saved": "/workspace/scratch/9486b68cb995/farmesh-v2-independent/remote-D-render-source/DhGroundObjectCoarse.java",
+      "git_blob": "d353faecc53099cbfdbc0044eb649cc114ce3a34",
+      "sha256": "2f4ba009efe85c09ebf259354046021ceab9a6fc07f42afd4cce3bc704c0eb23"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectJob.java",
+      "saved": "/workspace/scratch/9486b68cb995/farmesh-v2-independent/remote-D-render-source/DhGroundObjectJob.java",
+      "git_blob": "b3085cf70d7693a67d5741f5e9e640518dad0351",
+      "sha256": "4bfaa89ace274acc19b3d69147071a55a5fa3beeeebc38100ad5fbce8966b6af"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectBuilt.java",
+      "saved": "/workspace/scratch/9486b68cb995/farmesh-v2-independent/remote-D-render-source/DhGroundObjectBuilt.java",
+      "git_blob": "9a11f8484c3273c48559e9407620c98df8cea73c",
+      "sha256": "7a1f81285e898c9b64d74d88a21a426c45781d6a705f8e8652e70ec992138def"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectLive.java",
+      "saved": "/workspace/scratch/9486b68cb995/farmesh-v2-independent/remote-D-render-source/DhGroundObjectLive.java",
+      "git_blob": "b55c95a61a68fb1278d64c3bddc9b956839f1ca2",
+      "sha256": "ce83ef7bcd7f14ee6fe34742616abab8e276dc99f82666d648738b076c95b842"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectMeshBuild.java",
+      "saved": "/workspace/scratch/9486b68cb995/farmesh-v2-independent/remote-D-render-source/DhGroundObjectMeshBuild.java",
+      "git_blob": "8b5c9ef002ab6d2f81d9e78b9158e741eaf7e951",
+      "sha256": "cf9c6f4dbd54a4c459a9ef58492b793dd7f38e30221798a36a4a259cfeb9e162"
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+[13:04:28] [main/INFO]: [STDOUT]: PASS cross-chunk conversion, old loaded-only counterexample, three exact dependencies and owner isolation
+[13:04:28] [main/WARN]: City landscape chunk 0 omitted unsafe scenery: remote pond exceeds four additional resident chunks. Roads/buildings continue; /campaign cities pond <city> can repair a selected eligible pond.
+[13:04:28] [main/INFO]: [STDOUT]: PASS bounded residency fallback, zero lava writes, suppressed scenery and continued buildings
+[13:04:28] [main/INFO]: [STDOUT]: PASS no-progress timeout without unauthorized neighboring generation
+[13:04:28] [main/INFO]: [STDOUT]: PASS persisted six-chunk fill, 17 pre-restart + 49 resumed writes, at most one extra lease
+[13:04:28] [main/INFO]: [STDOUT]: PASS cancel/world-change ownership isolation and negative-coordinate keys
+[13:04:28] [main/INFO]: [STDOUT]: POND_REMOTE_CHECKS_PASS assertions=566 generationConcurrency=1 additionalInspectionCap=4 sequentialFillCap=1
+[13:04:28] [main/INFO]: [STDOUT]: Production CityPondSafety/Dependencies/IntentStore/Fill + actual PrepareQueue. Official MC BlockState/FluidState; asynchronous FULL completion is a controlled boundary, no live ServerLevel/worldgen claimed.

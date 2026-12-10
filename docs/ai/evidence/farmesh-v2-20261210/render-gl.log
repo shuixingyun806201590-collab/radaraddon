@@ -1,0 +1,34 @@
+EGL 1 5
+OpenGL vendor: Mesa
+OpenGL renderer: llvmpipe (LLVM 19.1.7, 256 bits)
+OpenGL version: 4.5 (Core Profile) Mesa 25.0.7-2+deb13u1
+far_mesh.vsh: PASS sha256=196d8e67dccacfa85e50cfe3fda7d3b449d8d36ca246bf80f1d796c45c9c1fd8
+far_mesh.fsh: PASS sha256=7ee4f60e3fcd68a1fbfc1e39457a64888fcd7344401497a25ead888aa870b114
+far_mesh vertex/fragment link: PASS
+GL PASS actual day lightmap gives material red, not green heightfield (195, 37, 13, 255)
+GL PASS captured contact AO darkens same face (117, 22, 8, 255)
+GL PASS night uses actual low sky texel (12, 2, 1, 255)
+GL PASS block light persists in dark enclosed columns (204, 30, 7, 255)
+GL PASS emissive lava survives night (204, 38, 13, 255)
+GL PASS rain lightmap darkens geometry (82, 16, 5, 255)
+GL PASS height caster projects onto a separate face (86, 16, 6, 255)
+GL PASS moving sun moves projected shadow (195, 37, 13, 255)
+GL PASS wrapped stale occluder does not cast a false shadow (195, 37, 13, 255)
+GL PASS unknown height data is not a fabricated blocker (195, 37, 13, 255)
+GL PASS negative world shadow tags use floor and signed absolute cells (86, 16, 6, 255)
+GL PASS coarse A suppresses procedural old mountain (0, 0, 0, 0)
+GL PASS coarse draws behind its own A claim (195, 37, 13, 255)
+GL PASS complete empty A=2 clips wide coarse cell (0, 0, 0, 0)
+GL PASS complete empty A=2 also removes old mountain (0, 0, 0, 0)
+GL PASS unknown chunk cannot receive fabricated wide-cell geometry (0, 0, 0, 0)
+GL PASS max boundary wall uses inward source ownership (117, 22, 8, 255)
+GL PASS complete fine B atomically suppresses coarse parent (0, 0, 0, 0)
+GL PASS fine stays visible through own B claim (195, 37, 13, 255)
+GL PASS actual drawn DH owns the same region (0, 0, 0, 0)
+GL PASS DH repository without draw proof cannot blank objects (195, 37, 13, 255)
+GL PASS compiled vanilla owns the same region (0, 0, 0, 0)
+GL PASS after-pack path also uses independent projected occlusion ((76, 18, 7, 255), (189, 38, 12, 255))
+GL PASS zero-sky early-out preserves block-lit result in mode 0 ((204, 30, 7, 255), (204, 30, 7, 255))
+GL PASS zero-sky early-out preserves block-lit result in mode 1 ((204, 30, 7, 255), (204, 30, 7, 255))
+Production GLSL regression pixels: 25 passed; controlled lightmap / scene only
+Scope: real software-driver compilation/link and the named pixel probes; no game, GPU pacing, or visual acceptance claim.

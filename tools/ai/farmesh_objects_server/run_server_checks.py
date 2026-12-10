@@ -19,7 +19,9 @@ public final class RadarAddonMod { public static final String MOD_ID="radaraddon
 """,
     P + "dhground/DhGroundConfig.java": """package com.yourname.radaraddon.dhground;
 public final class DhGroundConfig { public static boolean server(){return true;} public static boolean meshObjects(){return true;}
- public static int meshObjectsRadius(){return 2048;} }
+ public static int meshObjectsRadius(){return 2048;}
+ public static boolean meshObjectsGenerate(){return true;} public static int meshObjectsGenerationConcurrency(){return 2;}
+ public static double meshObjectsGenerationMaxMspt(){return 35;} public static boolean meshObjectsDhImport(){return true;} }
 """,
     P + "vs2/VS2ReflectionHelper.java": """package com.yourname.radaraddon.vs2;
 public final class VS2ReflectionHelper {

@@ -1,0 +1,42 @@
+package com.yourname.radaraddon.dhground.client;
+import com.yourname.radaraddon.dhground.DhGroundObjectChunk;
+import com.mojang.blaze3d.vertex.VertexBuffer;
+import java.util.*;
+import net.minecraft.world.phys.Vec3;
+public final class EvictionCoverageCheck {
+  static final Class<?> C=DhGroundObjectClient.class, L=DhGroundObjectCoarse.class;
+  static void publish(int gx,int gz,long revision)throws Exception {
+    DhGroundObjectChunk ch=LifecycleV2Checks.flat(gx*4,gz*4,revision);
+    if(!DhGroundObjectClient.acceptImported(LifecycleV2Checks.MC.level,LifecycleV2Checks.MC.getConnection().getConnection(),ch))throw new AssertionError("accept");
+    Map<Long,Long> versions=LifecycleV2Checks.get(C,"VERSIONS"); long gen=LifecycleV2Checks.get(C,"generation"), group=DhGroundObjectChunk.key(gx,gz);
+    DhGroundObjectChunk[] input=new DhGroundObjectChunk[16];input[0]=ch;
+    DhGroundObjectBuilt built=DhGroundObjectMeshBuild.build(gen,group,versions.get(group),input,()->false);
+    LifecycleV2Checks.set(C,"ready",built);
+    for(int i=0;i<20;i++) { LifecycleV2Checks.invoke(C,"uploadFineStep",new Class[]{});if(LifecycleV2Checks.get(C,"ready")==null&&LifecycleV2Checks.get(C,"staging")==null)return; }
+    throw new AssertionError("fine upload progress");
+  }
+  public static void main(String[] args)throws Exception {
+    LifecycleV2Checks.tick(Vec3.ZERO);
+    publish(8,-7,1);
+    DhGroundObjectCoarseChunk[] cs=new DhGroundObjectCoarseChunk[256];
+    DhGroundObjectCoarseChunk first=DhGroundObjectCoarse.cached(32,-28);cs[4]=first;
+    long page=DhGroundObjectChunk.key(2,-2);Map<Long,Long> v=LifecycleV2Checks.get(L,"VERSIONS");long gen=LifecycleV2Checks.get(L,"generation");
+    DhGroundObjectBuilt b=DhGroundObjectMeshBuild.coarse(gen,page,v.get(page),cs,()->false,Map.of(),16);
+    LifecycleV2Checks.set(L,"ready",b);LifecycleV2Checks.set(L,"readyStep",16);
+    VertexBuffer.FAIL_AT=VertexBuffer.UPLOADS+1;DhGroundObjectCoarse.uploadStep();VertexBuffer.FAIL_AT=-1;
+    System.out.println("coarse upload failure entered quarantine="+LifecycleV2Checks.get(L,"blocked"));
+    int count=1;
+    outer:for(int gx=8;gx<=20;gx++)for(int gz=-7;gz<=7;gz++) { if(gx==8&&gz==-7)continue;publish(gx,gz,1);if(++count==192)break outer; }
+    Map<Long,DhGroundObjectLive> live=LifecycleV2Checks.get(C,"LIVE");Set<Long> before=new HashSet<>(live.keySet()); Map<Long,Integer> beforeOwnership=new HashMap<>(); for(long key:before)beforeOwnership.put(key,LifecycleV2Checks.ownership(DhGroundObjectChunk.x(key)*4,DhGroundObjectChunk.z(key)*4));Map<Long,Integer> beforeOwners=new HashMap<>();for(long key:before)beforeOwners.put(key,LifecycleV2Checks.ownership(DhGroundObjectChunk.x(key)*4,DhGroundObjectChunk.z(key)*4));
+    System.out.println("fine group count before="+live.size());
+    publish(0,0,1);
+    before.removeAll(live.keySet());if(before.size()!=1)throw new AssertionError("expected one eviction, got "+before);
+    long victim=before.iterator().next();int cx=DhGroundObjectChunk.x(victim)*4,cz=DhGroundObjectChunk.z(victim)*4;
+    int mask=LifecycleV2Checks.ownership(cx,cz);
+    Map<Long,DhGroundObjectChunk> cache=LifecycleV2Checks.get(C,"CACHE");
+    System.out.println("victim chunk="+cx+","+cz+" ownership before="+beforeOwners.get(victim)+" after="+mask+" fineCpu="+cache.containsKey(DhGroundObjectChunk.key(cx,cz))+" coarseCpu="+DhGroundObjectCoarse.contains(cx,cz)+" fineGroupsAfter="+live.size());
+    if(beforeOwnership.get(victim)!=4)throw new AssertionError("expected actually published fine ownership before eviction");
+    if(mask==0)throw new AssertionError("published true geometry was retired with no committed parent/external replacement: predicted terrain can re-enter");
+    DhGroundObjectClient.forget();
+  }
+}

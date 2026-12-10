@@ -1,0 +1,252 @@
+--- B/tools/ai/farmesh_objects_capture/run_capture_checks.py
++++ D/tools/ai/farmesh_objects_capture/run_capture_checks.py
+@@ -51,7 +51,7 @@
+         path.write_text(content)
+         sources.append(str(path))
+     package = ROOT / "src/main/java/com/yourname/radaraddon/dhground"
+-    names = ("Chunk", "Snapshot", "LightSnapshot", "ColumnData", "Material", "Capture", "Codec", "Packet", "Delivery", "Disk", "DiskRead", "DiskLoad", "DiskFile", "Entry", "Job", "Store")
++    names = ("Chunk", "Snapshot", "LightSnapshot", "ColumnData", "Material", "BiomeTint", "Capture", "Codec", "Packet", "Delivery", "Disk", "DiskRead", "DiskLoad", "DiskFile", "Entry", "Job", "Edit", "Store")
+     sources += [str(package / ("DhGroundObject" + name + ".java")) for name in names]
+     sources += [str(HERE / "ObservedCaptureChecks.java")]
+     cp = (runtime / "classpath.txt").read_text().strip()
+
+--- B/tools/ai/farmesh_objects_server/ObjectServerChecks.java
++++ D/tools/ai/farmesh_objects_server/ObjectServerChecks.java
+@@ -61,7 +61,7 @@
+         check(DhGroundNetwork.CHANNEL.registrations.get(5)==DhGroundObjectPacket.class && DhGroundNetwork.CHANNEL.registrations.get(6)==DhGroundObjectDemandPacket.class
+                 && DhGroundNetwork.CHANNEL.directions.get(5)==net.minecraftforge.network.NetworkDirection.PLAY_TO_CLIENT
+                 && DhGroundNetwork.CHANNEL.directions.get(6)==net.minecraftforge.network.NetworkDirection.PLAY_TO_SERVER,"new packet directions registered at dedicated ids");
+-        check(DhGroundChannelVersion.accepts("13") && !DhGroundChannelVersion.accepts("12"),"layout handshake rejects old peer");
++        check(DhGroundChannelVersion.accepts("14") && !DhGroundChannelVersion.accepts("13"),"layout handshake rejects pre-climate peer");
+         FriendlyByteBuf buffer=new FriendlyByteBuf(Unpooled.buffer());
+         try {
+             DhGroundObjectDemandPacket demand=new DhGroundObjectDemandPacket(true,2048,391);
+
+--- B/tools/ai/farmesh_v2_capture/ObjectSnapshotReplay.java
++++ D/tools/ai/farmesh_v2_capture/ObjectSnapshotReplay.java
+@@ -54,7 +54,8 @@
+     @SuppressWarnings("unchecked")
+     static DhGroundObjectSnapshot read(Path path) throws Exception {
+         try (DataInputStream in = new DataInputStream(new GZIPInputStream(Files.newInputStream(path)))) {
+-            if (in.readInt() != 0x46534e32) throw new IllegalArgumentException("Not a detached snapshot dump");
++            int format = in.readInt();
++            if (format != 0x46534e32 && format != 0x46534e33) throw new IllegalArgumentException("Not a detached snapshot dump");
+             int cx = in.readInt(), cz = in.readInt(), min = in.readInt(), max = in.readInt();
+             int count = in.readInt();
+             BlockState[] palette = new BlockState[count];
+@@ -74,6 +75,8 @@
+             for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) for (int y = min; y < max; y++)
+                 sections[Math.floorDiv(y, 16) - lowSection].set(x, y & 15, z, palette[in.readUnsignedShort()]);
+             int[] grass = ints(in, 16), foliage = ints(in, 16), water = ints(in, 16);
++            byte[] grassKinds = format == 0x46534e33 ? in.readNBytes(16) : null;
++            byte[] foliageKinds = format == 0x46534e33 ? in.readNBytes(16) : null;
+             boolean hasSky = in.readBoolean();
+             DataLayer[][] sky = layers(in), block = layers(in);
+             int[] surface = ints(in, in.readInt());
+@@ -82,7 +85,7 @@
+                     DataLayer[][].class, DataLayer[][].class, int[].class, byte[].class);
+             ctor.setAccessible(true);
+             DhGroundObjectLightSnapshot light = ctor.newInstance(min, max, hasSky, sky, block, surface, null);
+-            return new DhGroundObjectSnapshot(cx, cz, min, max, sections, grass, foliage, water, light);
++            return new DhGroundObjectSnapshot(cx, cz, min, max, sections, grass, foliage, water, light, grassKinds, foliageKinds);
+         }
+     }
+     private static int[] ints(DataInputStream in, int count) throws Exception {
+
+--- B/tools/ai/farmesh_v2_capture/ObjectV2Checks.java
++++ D/tools/ai/farmesh_v2_capture/ObjectV2Checks.java
+@@ -149,6 +149,7 @@
+         check(decoded.material(0).equals("minecraft:oak_log[axis=x]"), "serialized log axis survives network/disk codec");
+         check(!one(0x20).sameContent(original), "new six-face light fields participate in equality");
+         byte[] bad = encoded.clone(); bad[4] = 1; reject(() -> DhGroundObjectCodec.decode(bad), "old body format is rejected explicitly");
++        byte[] previous = encoded.clone(); previous[4] = 2; reject(() -> DhGroundObjectCodec.decode(previous), "pre-climate body format is rejected explicitly");
+         byte[] magic = encoded.clone(); magic[0] = 0; reject(() -> DhGroundObjectCodec.decode(magic), "unknown body magic rejected");
+         byte[] trailing = Arrays.copyOf(encoded, encoded.length + 1); reject(() -> DhGroundObjectCodec.decode(trailing), "trailing body bytes rejected");
+         byte[] shortBody = Arrays.copyOf(encoded, encoded.length - 1); reject(() -> DhGroundObjectCodec.decode(shortBody), "truncated body rejected");
+@@ -235,9 +236,13 @@
+         DhGroundObjectDisk old = new DhGroundObjectDisk(path, 123456, s -> System.out.println("DISK " + s));
+         old.request(2, -6, 100);
+         check(await(old).chunk() == null, "V1 cache format is a miss, never misread as new lit geometry"); old.close();
+-        bytes[7] = 2; bytes[bytes.length - 1] ^= 1; Files.write(file, bytes);
++        bytes[7] = 2; Files.write(file, bytes);
++        DhGroundObjectDisk previous = new DhGroundObjectDisk(path, 123456, s -> System.out.println("DISK " + s));
++        previous.request(2, -6, 101);
++        check(await(previous).chunk() == null, "pre-climate V2 cache is a miss, never reused as climate data"); previous.close();
++        bytes[7] = (byte) DhGroundObjectDisk.VERSION; bytes[bytes.length - 1] ^= 1; Files.write(file, bytes);
+         DhGroundObjectDisk corrupt = new DhGroundObjectDisk(path, 123456, s -> System.out.println("DISK " + s));
+-        corrupt.request(2, -6, 101);
++        corrupt.request(2, -6, 102);
+         check(await(corrupt).chunk() == null, "light byte corruption is caught by CRC"); corrupt.close();
+     }
+     private static DhGroundObjectDiskLoad await(DhGroundObjectDisk disk) throws Exception {
+
+--- B/tools/ai/farmesh_v2_capture/run_checks.py
++++ D/tools/ai/farmesh_v2_capture/run_checks.py
+@@ -27,7 +27,7 @@
+  public static boolean isLiveMinecraftLevel(Level level) { throw new AssertionError("Live-world boundary not exercised"); }
+  public static boolean isShipyardClaimChunk(Level level,int x,int z) { throw new AssertionError("Live VS boundary not exercised"); }
+ }''')
+-    names = ("Chunk", "Snapshot", "LightSnapshot", "ColumnData", "Material", "Capture", "Codec", "Disk", "DiskRead", "DiskLoad", "DiskFile")
++    names = ("Chunk", "Snapshot", "LightSnapshot", "ColumnData", "Material", "BiomeTint", "Capture", "Codec", "Disk", "DiskRead", "DiskLoad", "DiskFile")
+     package = ROOT / "src/main/java/com/yourname/radaraddon/dhground"
+     sources = [str(package / ("DhGroundObject" + name + ".java")) for name in names]
+     sources += [str(boundary), str(HERE / "ObjectV2Checks.java"), str(HERE / "LightingCounterexample.java"), str(HERE / "LitTerrainChecks.java"),
+
+--- B/tools/ai/farmesh_v2_capture/run_snapshot_replay.py
++++ D/tools/ai/farmesh_v2_capture/run_snapshot_replay.py
+@@ -30,7 +30,7 @@
+  public static boolean isShipyardClaimChunk(Level l,int x,int z){throw new AssertionError("Replay does not simulate VS");}
+ }''')
+     package = ROOT / "src/main/java/com/yourname/radaraddon/dhground"
+-    sources = [package / ("DhGroundObject" + n + ".java") for n in ("Chunk", "Snapshot", "LightSnapshot", "ColumnData", "Material", "Capture", "Codec")]
++    sources = [package / ("DhGroundObject" + n + ".java") for n in ("Chunk", "Snapshot", "LightSnapshot", "ColumnData", "Material", "BiomeTint", "Capture", "Codec")]
+     manifest = [hashlib.sha256(p.read_bytes()).hexdigest() + "  " + str(p.relative_to(ROOT)) for p in sources]
+     manifest.append(hashlib.sha256(snapshot.read_bytes()).hexdigest() + "  detached-snapshot.fsn.gz")
+     (output / "source-sha256.txt").write_text("\n".join(manifest) + "\n")
+
+--- B/tools/ai/farmesh_v2_city/CityFarChecks.java
++++ D/tools/ai/farmesh_v2_city/CityFarChecks.java
+@@ -40,6 +40,7 @@
+         long time;
+         double extent;
+         net.minecraft.server.MinecraftServer server;
++        java.util.List<net.minecraft.server.level.ServerPlayer> nearbyPlayers;
+         private ProbeLevel() { super(null, null, null, null, null, null, null, false, 0L, List.of(), false, null); }
+         static ProbeLevel create() {
+             ProbeLevel level = allocate(ProbeLevel.class);
+@@ -48,6 +49,7 @@
+             level.chunks = allocate(ProbeChunks.class); level.chunks.level = level; level.chunks.chunk = allocate(LevelChunk.class);
+             level.autoReady = level.observing = level.curveSucceeds = true;
+             level.server = allocate(net.minecraft.server.dedicated.DedicatedServer.class);
++            level.nearbyPlayers = List.of();
+             return level;
+         }
+         void require(int x, int z) { if (!available.contains(ChunkPos.asLong(x >> 4, z >> 4))) throw new AssertionError("synchronous read of absent chunk " + x + "," + z); }
+@@ -62,7 +64,7 @@
+         @Override public ServerChunkCache getChunkSource() { return chunks; }
+         @Override public int getSeaLevel() { return 63; }
+         @Override public net.minecraft.server.MinecraftServer getServer() { return server; }
+-        @Override public java.util.List<net.minecraft.server.level.ServerPlayer> players() { return List.of(); }
++        @Override public java.util.List<net.minecraft.server.level.ServerPlayer> players() { return nearbyPlayers; }
+     }
+     public static final class ProbeChunks extends ServerChunkCache {
+         ProbeLevel level; LevelChunk chunk;
+
+--- B/tools/ai/farmesh_v2_city/run_city_checks.py
++++ D/tools/ai/farmesh_v2_city/run_city_checks.py
+@@ -61,7 +61,7 @@
+     base = ROOT / "src/main/java" / P / "campaign"
+     files = [*base.glob("city/CityPond*.java"), *base.glob("CampaignCityPond*.java"),
+              *[base / (n + ".java") for n in ("CampaignCityBuild", "CampaignCityWork", "CampaignCityFarWork", "CityFarWindow", "CampaignCityFellLevel")],
+-             HERE / "CityFarChecks.java"]
++             HERE / "CityFarChecks.java", HERE / "NearShapeCompletionChecks.java", HERE / "ShapeEditBetweenSlicesChecks.java"]
+     for name in ("city/CityHeights.java", "city/CityTerrain.java"):
+         file = base / name
+         if not file.exists() and args.reference: file = args.reference / "campaign" / name
+@@ -76,6 +76,10 @@
+                      "-proc:none", "-encoding", "UTF-8", "-cp", cp, "-d", str(classes), *map(str, files)]),
+         ("checks", ["java", "-ea", "-Xmx768m", "-XX:ActiveProcessorCount=4", "-cp", str(classes) + ":" + cp,
+                     "com.yourname.radaraddon.campaign.CityFarChecks"]),
++        ("near-shapes", ["java", "-ea", "-Xmx768m", "-XX:ActiveProcessorCount=4", "-cp", str(classes) + ":" + cp,
++                    "com.yourname.radaraddon.campaign.NearShapeCompletionChecks"]),
++        ("shape-edits", ["java", "-ea", "-Xmx768m", "-XX:ActiveProcessorCount=4", "-cp", str(classes) + ":" + cp,
++                    "com.yourname.radaraddon.campaign.ShapeEditBetweenSlicesChecks"]),
+     ]
+     for name, command in jobs:
+         result = subprocess.run(command, cwd=out, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+
+--- B/tools/ai/farmesh_v2_render/LifecycleV2Checks.java
++++ D/tools/ai/farmesh_v2_render/LifecycleV2Checks.java
+@@ -41,7 +41,8 @@
+         Map<Long,Integer> steps=get(DhGroundObjectCoarse.class,"STEPS");steps.put(0L,32);
+         Map<Long,Long> version=get(DhGroundObjectClient.class,"VERSIONS");long generation=get(DhGroundObjectClient.class,"generation");
+         DhGroundObjectChunk[] source=new DhGroundObjectChunk[16];source[0]=flat(0,0,2);
+-        DhGroundObjectBuilt candidate=DhGroundObjectMeshBuild.build(generation,0,version.get(0L),source,()->false);
++        byte[] sourceAuthority=new byte[source.length];sourceAuthority[0]=DhGroundObjectProof.SERVER;
++        DhGroundObjectBuilt candidate=DhGroundObjectMeshBuild.build(generation,0,version.get(0L),source,()->false,Map.of(),sourceAuthority);
+         set(DhGroundObjectClient.class,"ready",candidate);
+         boolean uploaded=(Boolean)invoke(DhGroundObjectClient.class,"uploadFineStep",new Class[]{});
+         check(!uploaded&&ownership(0,0)==8,"wide parent stays complete while fine waits for per-chunk seam geometry");
+
+--- B/tools/ai/farmesh_v2_render/run_lifecycle_checks.py
++++ D/tools/ai/farmesh_v2_render/run_lifecycle_checks.py
+@@ -19,10 +19,13 @@
+     files+=[ROOT/'src/main/java'/C/(n+'.java') for n in ['DhGroundPartBounds','DhGroundDhCoverageAtlas']]
+     for name,body in stubs.items():
+         file=a.output/'fixtures'/name;file.parent.mkdir(parents=True,exist_ok=True);file.write_text(body);files.append(file)
+-    files.append(Path(__file__).with_name('LifecycleV2Checks.java'));classes=a.output/'classes';classes.mkdir(exist_ok=True)
++    files += [Path(__file__).with_name(name+'.java') for name in ['LifecycleV2Checks','RetirementV2Checks']];classes=a.output/'classes';classes.mkdir(exist_ok=True)
+     r=subprocess.run(['java','-m','jdk.compiler/com.sun.tools.javac.Main','-source','17','-target','17','-Xlint:-options','-encoding','UTF-8','-cp',str(a.joml),'-d',str(classes),*map(str,files)],text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
+     (a.output/'compile.log').write_text('compiler_exit_code='+str(r.returncode)+'\n'+r.stdout);print(r.stdout,end='')
+     if r.returncode:return r.returncode
+-    r=subprocess.run(['java','-ea','-Xmx768m','-cp',str(classes)+':'+str(a.joml),'com.yourname.radaraddon.dhground.client.LifecycleV2Checks'],text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
+-    (a.output/'lifecycle.log').write_text(r.stdout);print(r.stdout,end='');return r.returncode
++    for name,log in [('LifecycleV2Checks','lifecycle.log'),('RetirementV2Checks','retirement.log')]:
++        r=subprocess.run(['java','-ea','-Xmx768m','-cp',str(classes)+':'+str(a.joml),'com.yourname.radaraddon.dhground.client.'+name],text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
++        (a.output/log).write_text(r.stdout);print(r.stdout,end='')
++        if r.returncode:return r.returncode
++    return 0
+ if __name__=='__main__':raise SystemExit(main())
+
+--- B/tools/ai/farmesh_v2_render/run_render_checks.py
++++ D/tools/ai/farmesh_v2_render/run_render_checks.py
+@@ -30,7 +30,7 @@
+     stubs[C+'DhGroundMeshDh.java']='''package com.yourname.radaraddon.dhground.client;public final class DhGroundMeshDh {static boolean ownershipRequired(){return false;}}'''
+     stubs[C+'DhGroundDhRange.java']='''package com.yourname.radaraddon.dhground.client;public final class DhGroundDhRange {static float blocks(){return 0;}}'''
+     stubs[C+'DhGroundDhCoverage.java']='''package com.yourname.radaraddon.dhground.client;public final class DhGroundDhCoverage {static boolean ready(){return false;}static int count(){return 0;}static int minX(int n){return 0;}static int minZ(int n){return 0;}static int width(int n){return 16;}}'''
+-    files=[ROOT/'src/main/java'/D/'DhGroundObjectChunk.java',ROOT/'src/main/java'/D/'DhGroundObjectScan.java']
++    files=[ROOT/'src/main/java'/D/('DhGroundObject'+name+'.java') for name in ('Chunk','Scan','Material','BiomeTint')]
+     files+=sorted(p for p in (ROOT/'src/main/java'/C).glob('DhGroundObject*.java') if p.name not in ('DhGroundObjectDhSource.java','DhGroundObjectDhWork.java'))
+     files += [ROOT/'src/main/java'/C/(n+'.java') for n in ['DhGroundPartBounds','DhGroundDhCoverageAtlas','DhGroundDhCoverageTexture','DhGroundGlState','DhGroundUploadPacer']]
+     for n,s in stubs.items():
+
+--- B/tools/ai/farmesh_v2_sources/ObjectSourcesChecks.java
++++ D/tools/ai/farmesh_v2_sources/ObjectSourcesChecks.java
+@@ -204,8 +204,9 @@
+                 .specialEffects(new BiomeSpecialEffects.Builder().fogColor(0).waterColor(0x123abc).waterFogColor(0).skyColor(0)
+                         .grassColorOverride(0x247a39).foliageColorOverride(0x357b2a).build())
+                 .mobSpawnSettings(MobSpawnSettings.EMPTY).generationSettings(BiomeGenerationSettings.EMPTY).build();
++        Biome[] suppliedBiome = {biome};
+         IDhApiBiomeWrapper bw=proxy(IDhApiBiomeWrapper.class,(o,m,a)->{
+-            if(m.getName().equals("getWrappedMcObject"))return Holder.direct(biome);throw new AssertionError(m);});
++            if(m.getName().equals("getWrappedMcObject"))return Holder.direct(suppliedBiome[0]);throw new AssertionError(m);});
+         IDhApiBlockStateWrapper air=block(Blocks.AIR.defaultBlockState()), stone=block(Blocks.STONE.defaultBlockState()),
+                 grass=block(Blocks.GRASS_BLOCK.defaultBlockState()), roof=block(Blocks.RED_TERRACOTTA.defaultBlockState());
+         DhApiTerrainDataPoint[][][] data=new DhApiTerrainDataPoint[16][16][];
+@@ -237,6 +238,17 @@
+         check(result.material(roofSpan).equals("minecraft:red_terracotta"),"actual material identity survives DH API");
+         check(result.light(floor,DhGroundObjectChunk.UP)==0x37,"neighbor air sky and block light survives");
+         check(result.light(roofSpan,DhGroundObjectChunk.UP)==0xf0,"roof receives real above-air sky light");
++        suppliedBiome[0] = new Biome.BiomeBuilder().hasPrecipitation(true).temperature(.8f).downfall(.4f)
++                .specialEffects(new BiomeSpecialEffects.Builder().fogColor(0).waterColor(0x123abc).waterFogColor(0).skyColor(0).build())
++                .mobSpawnSettings(MobSpawnSettings.EMPTY).generationSettings(BiomeGenerationSettings.EMPTY).build();
++        DhGroundObjectChunk climate = api.read(ctx, -19, 11, 74);
++        int climateFloor = at(climate, 0, 0, -1);
++        check(climate.tintKind(climateFloor) == DhGroundObjectMaterial.CLIMATE_GRASS
++                        && climate.color(climateFloor) == DhGroundObjectBiomeTint.capture(suppliedBiome[0], -302, 178).grass(),
++                "DH ordinary biome retains exact client-colormap descriptor without initialized server color tables");
++        check(DhGroundObjectCodec.decode(DhGroundObjectCodec.encode(climate)).sameContent(climate),
++                "DH climate descriptors survive the shared network and disk body");
++        suppliedBiome[0] = biome;
+         DhApiTerrainDataPoint[] saved=data[4][5]; data[4][5]=new DhApiTerrainDataPoint[0];
+         check(api.read(ctx,0,0,0)==null,"successful DH empty/missing column cannot erase terrain");
+         data[4][5]=null;check(api.read(ctx,0,0,0)==null,"null column rejected");
+
+--- B/tools/ai/farmesh_v2_sources/live/ObjectSnapshotDump.java
++++ D/tools/ai/farmesh_v2_sources/live/ObjectSnapshotDump.java
+@@ -17,12 +17,14 @@
+     private static Object field(Object o,String n)throws Exception{Field f=o.getClass().getDeclaredField(n);f.setAccessible(true);return f.get(o);}
+     static void write(DhGroundObjectSnapshot snapshot,Path path)throws Exception{
+         try(DataOutputStream out=new DataOutputStream(new GZIPOutputStream(Files.newOutputStream(path)))){
+-            out.writeInt(0x46534e32);out.writeInt(snapshot.chunkX);out.writeInt(snapshot.chunkZ);out.writeInt(snapshot.minY);out.writeInt(snapshot.maxY);
++            out.writeInt(0x46534e33);out.writeInt(snapshot.chunkX);out.writeInt(snapshot.chunkZ);out.writeInt(snapshot.minY);out.writeInt(snapshot.maxY);
+             List<BlockState> palette=snapshot.palette();Map<BlockState,Integer> indices=new IdentityHashMap<>();out.writeInt(palette.size());
+             for(int i=0;i<palette.size();i++){indices.put(palette.get(i),i);out.writeUTF(BlockStateParser.serialize(palette.get(i)));}
+             for(int x=0;x<16;x++)for(int z=0;z<16;z++)for(int y=snapshot.minY;y<snapshot.maxY;y++)out.writeShort(indices.get(snapshot.state(x,y,z)));
+             for(int kind:new int[]{DhGroundObjectMaterial.GRASS,DhGroundObjectMaterial.FOLIAGE,DhGroundObjectMaterial.WATER})
+                 for(int x=0;x<4;x++)for(int z=0;z<4;z++)out.writeInt(snapshot.tint(kind,x*4,z*4,0));
++            for(int kind:new int[]{DhGroundObjectMaterial.GRASS,DhGroundObjectMaterial.FOLIAGE})
++                for(int x=0;x<4;x++)for(int z=0;z<4;z++)out.writeByte(snapshot.tintKind(kind,x*4,z*4));
+             Object lights=field(snapshot,"lights");out.writeBoolean((boolean)field(lights,"hasSky"));
+             for(String name:new String[]{"sky","block"}){
+                 DataLayer[][] layers=(DataLayer[][])field(lights,name);out.writeInt(layers.length);out.writeInt(layers[0].length);

@@ -1,0 +1,20 @@
+compiler_exit_code=0
+/workspace/scratch/9486b68cb995/radaraddon-farmesh-v2/tools/ai/farmesh_v2_city/NearShapeCompletionChecks.java:19: warning: Unsafe is internal proprietary API and may be removed in a future release
+import sun.misc.Unsafe;
+               ^
+/workspace/scratch/9486b68cb995/radaraddon-farmesh-v2/tools/ai/farmesh_v2_city/ShapeEditBetweenSlicesChecks.java:11: warning: Unsafe is internal proprietary API and may be removed in a future release
+import sun.misc.Unsafe;
+               ^
+/workspace/scratch/9486b68cb995/radaraddon-farmesh-v2/tools/ai/farmesh_v2_city/NearShapeCompletionChecks.java:27: warning: Unsafe is internal proprietary API and may be removed in a future release
+    private static Unsafe unsafe;
+                   ^
+/workspace/scratch/9486b68cb995/radaraddon-farmesh-v2/tools/ai/farmesh_v2_city/NearShapeCompletionChecks.java:98: warning: Unsafe is internal proprietary API and may be removed in a future release
+        Field field = Unsafe.class.getDeclaredField("theUnsafe"); field.setAccessible(true);
+                      ^
+/workspace/scratch/9486b68cb995/radaraddon-farmesh-v2/tools/ai/farmesh_v2_city/NearShapeCompletionChecks.java:99: warning: Unsafe is internal proprietary API and may be removed in a future release
+        unsafe = (Unsafe) field.get(null);
+                  ^
+/workspace/scratch/9486b68cb995/radaraddon-farmesh-v2/tools/ai/farmesh_v2_city/ShapeEditBetweenSlicesChecks.java:65: warning: Unsafe is internal proprietary API and may be removed in a future release
+        Field unsafe = Unsafe.class.getDeclaredField("theUnsafe"); unsafe.setAccessible(true);
+                       ^
+6 warnings

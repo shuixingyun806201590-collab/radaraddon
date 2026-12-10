@@ -1,0 +1,7 @@
+R4 production/tool/fixture/render-manifest entries=31
+R4 production files=11
+R4 existing tool files=9
+R4 new tool/fixture files=10
+Current render-production-files.json entries=28 all bytes/SHA256 match current tree
+Report relative links resolved (evidence manifest generated next)
+No additional runtime execution was required after final tests; final code frozen.

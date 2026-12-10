@@ -1,0 +1,5 @@
+[14:06:18] [main/INFO]: Campaign city of zone 0 complete (0 blocks journaled)
+[14:06:18] [main/INFO]: [STDOUT]: NEAR_SHAPE_COMPLETION absentTicks=8 loadedTicks=20 state=BUILDING->BUILT actualWest=true expectedWest=true chunkPreparationCalls=0 liveServer=false
+[14:06:18] [main/INFO]: Campaign city of zone 0 complete (0 blocks journaled)
+[14:06:18] [main/INFO]: [STDOUT]: NEAR_SHAPE_COMPLETION absentTicks=240 loadedTicks=120 state=BUILDING->BUILT actualWest=true expectedWest=true chunkPreparationCalls=0 liveServer=false
+[14:06:18] [main/INFO]: [STDOUT]: PASS near_city_completion_checks=18 actualMC=BlockState,ShapeUpdate actualBuilder=true explicitBoundary=level,player,pondReady

@@ -29,19 +29,25 @@ final class DhGroundDhCoverageTexture {
 
     static void saveBinding(int[] saved) {
         saved[0] = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
-        GL13.glActiveTexture(GL13.GL_TEXTURE0 + UNIT);
-        saved[1] = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
-        saved[2] = org.lwjgl.opengl.GL.getCapabilities().OpenGL33 ? 1 : 0;
-        saved[3] = saved[2] != 0 ? GL30.glGetIntegeri(org.lwjgl.opengl.GL33.GL_SAMPLER_BINDING, UNIT) : 0;
-        if (saved[2] != 0) org.lwjgl.opengl.GL33.glBindSampler(UNIT, 0);
+        saved[1] = org.lwjgl.opengl.GL.getCapabilities().OpenGL33 ? 1 : 0;
+        for (int n = 0; n < 3; n++) {
+            int unit = UNIT + n;
+            GL13.glActiveTexture(GL13.GL_TEXTURE0 + unit);
+            saved[2 + n * 2] = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+            saved[3 + n * 2] = saved[1] != 0 ? GL30.glGetIntegeri(org.lwjgl.opengl.GL33.GL_SAMPLER_BINDING, unit) : 0;
+            if (saved[1] != 0) org.lwjgl.opengl.GL33.glBindSampler(unit, 0);
+        }
     }
 
     static void restoreBinding(int[] saved) {
-        GL13.glActiveTexture(GL13.GL_TEXTURE0 + UNIT);
-        GL11.glBindTexture(GL11.GL_TEXTURE_2D, saved[1]);
-        com.mojang.blaze3d.platform.GlStateManager._activeTexture(GL13.GL_TEXTURE0 + UNIT);
-        com.mojang.blaze3d.platform.GlStateManager._bindTexture(saved[1]);
-        if (saved[2] != 0) org.lwjgl.opengl.GL33.glBindSampler(UNIT, saved[3]);
+        for (int n = 2; n >= 0; n--) {
+            int unit = UNIT + n, binding = saved[2 + n * 2];
+            GL13.glActiveTexture(GL13.GL_TEXTURE0 + unit);
+            GL11.glBindTexture(GL11.GL_TEXTURE_2D, binding);
+            com.mojang.blaze3d.platform.GlStateManager._activeTexture(GL13.GL_TEXTURE0 + unit);
+            com.mojang.blaze3d.platform.GlStateManager._bindTexture(binding);
+            if (saved[1] != 0) org.lwjgl.opengl.GL33.glBindSampler(unit, saved[3 + n * 2]);
+        }
         GL13.glActiveTexture(saved[0]);
         com.mojang.blaze3d.platform.GlStateManager._activeTexture(saved[0]);
     }
@@ -60,6 +66,7 @@ final class DhGroundDhCoverageTexture {
             // Even an unexecuted integer texture fetch needs a distinct sampler unit;
             // leaving this uniform at its initial zero conflicts with floating Sampler0.
             shader.setSampler("FarDhCoverage", texture);
+            DhGroundObjectShadows.bind(shader);
             return true;
         } catch (RuntimeException ex) {
             unavailable(ex);
@@ -94,10 +101,11 @@ final class DhGroundDhCoverageTexture {
             DhGroundNearCoverage.copyRectangles(rectangles, dhCount * 3);
             DhGroundObjectClient.copyCoverage(rectangles, (dhCount + nearCount) * 3);
             if (maxSize == 0) maxSize = GL11.glGetInteger(GL11.GL_MAX_TEXTURE_SIZE);
-            boolean changed = atlas.update(rectangles, count, maxSize, dhCount, nearCount);
+            boolean changed = atlas.update(rectangles, count, maxSize, dhCount, nearCount, DhGroundObjectClient.fineCoverageCount(), DhGroundObjectCoarse.surfaceCoverage());
             if (!allocated || changed) upload();
             int cx = (int) Math.floor(camera.x / 16.0), cz = (int) Math.floor(camera.z / 16.0);
             shader.setSampler("FarDhCoverage", texture);
+            DhGroundObjectShadows.bind(shader);
             shader.safeGetUniform("FarDhCoverageCameraCell").set(cx, cz);
             shader.safeGetUniform("FarDhCoverageCameraFraction").set((float) (camera.x - cx * 16.0), (float) (camera.z - cz * 16.0));
             shader.safeGetUniform("FarDhCoverageLevels").set(atlas.levels());

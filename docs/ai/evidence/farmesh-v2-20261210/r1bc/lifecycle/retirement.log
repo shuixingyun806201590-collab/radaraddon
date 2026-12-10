@@ -1,0 +1,9 @@
+capacity/coarse-upload-failure: groups=192, victim(80,-28) ownership 4 -> 4, all 192 live identities/VBOs retained, CPU presence not counted as proof
+parent-commit wake: stationary candidate committed, victim(80,-28) ownership=8, groups=192
+GPU-byte-pressure accounting fixture: prior live geometry retained; not a physical allocation benchmark
+partial/all-CPU-evicted: retained until actual parent commit, then ownership 4 -> 8 without movement or packets
+revision fence: LIVE19 + CPU30 + READY30 all rejected for fine20; committed30 permits ownership 12 -> 8
+authority fence: DH9000 never replaces server20; failed server30 upload leaves fine authoritative geometry intact
+proof identities: server dominance, same-source ordering, immutable snapshots, unknown and per-key reordered inputs passed
+multi-upload commit fence: withdrawn parent aborts staged replacement, old fine stays; restored parent wakes safely
+RetirementV2Checks PASS 1047 assertions (192 are per-chunk coverage, acceptance/fixture assertions included); production lifecycle/geometry, counted GL fault boundary; no real-game/FPS claim

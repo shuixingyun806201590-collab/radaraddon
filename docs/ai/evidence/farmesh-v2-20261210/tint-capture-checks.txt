@@ -1,0 +1,76 @@
+[14:23:32] [main/INFO]: [STDOUT]: PASS negative world coordinates retain exact chunk identity
+[14:23:32] [main/INFO]: [STDOUT]: PASS grass material preserves BlockState identity
+[14:23:32] [main/INFO]: [STDOUT]: PASS grass tint is separate from future client texture albedo
+[14:23:32] [main/INFO]: [STDOUT]: PASS roof texture identity is preserved instead of only map RGB
+[14:23:32] [main/INFO]: [STDOUT]: PASS air below roof remains actual air
+[14:23:32] [main/INFO]: [STDOUT]: PASS exposed ground samples sky from adjacent air
+[14:23:32] [main/INFO]: [STDOUT]: PASS roof shading captures reduced sky on underlying ground
+[14:23:32] [main/INFO]: [STDOUT]: PASS opaque roof top samples exterior sky instead of solid internal zero
+[14:23:32] [main/INFO]: [STDOUT]: PASS roof underside samples sheltered interior air
+[14:23:32] [main/INFO]: [STDOUT]: PASS east wall retains both neighbor sky and lamp light
+[14:23:32] [main/INFO]: [STDOUT]: PASS west and east wall lights are independent
+[14:23:32] [main/INFO]: [STDOUT]: PASS birch gray texture retains fixed foliage tint flag
+[14:23:32] [main/INFO]: [STDOUT]: PASS birch does not incorrectly inherit biome green
+[14:23:32] [main/INFO]: [STDOUT]: PASS spruce preserves fixed foliage color
+[14:23:32] [main/INFO]: [STDOUT]: PASS pink leaves stay untinted material
+[14:23:32] [main/INFO]: [STDOUT]: PASS lava remains emissive with missing emitted-light sample
+[14:23:32] [main/INFO]: [STDOUT]: PASS waterlogged stairs retain shape state and do not become water
+[14:23:32] [main/INFO]: [STDOUT]: PASS complete colored lit scene round trips through V2 codec
+[14:23:32] [main/INFO]: [STDOUT]: PASS revision change preserves material and all face light values
+[14:23:32] [main/INFO]: [STDOUT]: PASS light-only update invalidates content identity
+[14:23:32] [main/INFO]: [STDOUT]: PASS lamp change reaches neighboring wall face
+[14:23:32] [main/INFO]: [STDOUT]: PASS top-down DH columns yield deterministic palette and identical geometry
+[14:23:32] [main/INFO]: [STDOUT]: PASS missing DH column is not silently published as empty
+[14:23:32] [main/INFO]: [STDOUT]: PASS missing DH segment is not silently published as air
+[14:23:32] [main/INFO]: [STDOUT]: PASS overlapping imported spans are rejected
+[14:23:32] [main/INFO]: [STDOUT]: PASS out-of-world import is rejected instead of truncating
+[14:23:32] [main/INFO]: [STDOUT]: PASS known complete empty DH data is a valid removal snapshot
+[14:23:32] [main/INFO]: [STDOUT]: PASS dimension without sky supports complete empty data
+[14:23:32] [main/INFO]: [STDOUT]: PASS zero height source segment rejected
+[14:23:32] [main/INFO]: [STDOUT]: PASS invalid source light nibble rejected
+[14:23:32] [main/INFO]: [STDOUT]: SCENE spans=529 palette=9 body=9159
+[14:23:32] [main/INFO]: [STDOUT]: PASS network budget uses exact UTF8 palette-inclusive byte size
+[14:23:32] [main/INFO]: [STDOUT]: PASS wire preserves independent face 0
+[14:23:32] [main/INFO]: [STDOUT]: PASS wire preserves independent face 1
+[14:23:32] [main/INFO]: [STDOUT]: PASS wire preserves independent face 2
+[14:23:32] [main/INFO]: [STDOUT]: PASS wire preserves independent face 3
+[14:23:32] [main/INFO]: [STDOUT]: PASS wire preserves independent face 4
+[14:23:32] [main/INFO]: [STDOUT]: PASS wire preserves independent face 5
+[14:23:32] [main/INFO]: [STDOUT]: PASS serialized log axis survives network/disk codec
+[14:23:32] [main/INFO]: [STDOUT]: PASS new six-face light fields participate in equality
+[14:23:32] [main/INFO]: [STDOUT]: PASS old body format is rejected explicitly
+[14:23:32] [main/INFO]: [STDOUT]: PASS pre-climate body format is rejected explicitly
+[14:23:32] [main/INFO]: [STDOUT]: PASS unknown body magic rejected
+[14:23:32] [main/INFO]: [STDOUT]: PASS trailing body bytes rejected
+[14:23:32] [main/INFO]: [STDOUT]: PASS truncated body rejected
+[14:23:32] [main/INFO]: [STDOUT]: PASS span count validated before allocation
+[14:23:32] [main/INFO]: [STDOUT]: PASS palette count validated before allocation
+[14:23:32] [main/INFO]: [STDOUT]: PASS malformed UTF8 material rejected without replacement characters
+[14:23:32] [main/INFO]: [STDOUT]: PASS material control characters rejected
+[14:23:32] [main/INFO]: [STDOUT]: PASS unknown run kind rejected
+[14:23:32] [main/INFO]: [STDOUT]: PASS out-of-palette material id rejected
+[14:23:32] [main/INFO]: [STDOUT]: PASS unknown tint mode rejected
+[14:23:32] [main/INFO]: [STDOUT]: PASS absolute payload size bounded
+[14:23:32] [main/INFO]: [STDOUT]: PASS invalid face index rejected
+[14:23:32] [main/INFO]: [STDOUT]: PASS maximum allowed palette and spans encode to exact 263965-byte bound
+[14:23:32] [main/INFO]: [STDOUT]: PASS maximum complete payload round trip
+[14:23:32] [main/INFO]: [STDOUT]: PASS chunk owns detached palette ids and light arrays
+[14:23:32] [main/INFO]: [STDOUT]: PASS estimated payload residency accounts for added material and light data
+[14:23:32] [main/INFO]: [STDOUT]: PASS actual MC DataLayer is deep-copied by production light capture helper
+[14:23:32] [main/INFO]: [STDOUT]: PASS uniform sky DataLayer copy retains its detached constant
+[14:23:32] [main/INFO]: [STDOUT]: PASS missing light storage is explicit unknown/null
+[14:23:32] [main/INFO]: [STDOUT]: PASS omitted empty sky sections inherit next stored first-plane skylight
+[14:23:32] [main/INFO]: [STDOUT]: PASS present sky sections retain local Y rather than first-plane light
+[14:23:32] [main/INFO]: [STDOUT]: PASS no stored sky above uses explicit missing-column fallback
+[14:23:32] [main/INFO]: [STDOUT]: PASS detached light volume owns its data
+[14:23:32] [main/INFO]: [STDOUT]: PASS missing cardinal halo uses bounded surface-based fallback
+[14:23:32] [main/INFO]: [STDOUT]: PASS above/below-world light has explicit sky semantics
+[14:23:32] [main/INFO]: [STDOUT]: PASS no artificial skylight above nether-style dimension
+[14:23:32] [main/INFO]: [STDOUT]: PASS incomplete dense light volume rejected
+[14:23:32] [main/INFO]: [STDOUT]: PASS V2 chunk accepted by bounded disk queue
+[14:23:32] [main/INFO]: [STDOUT]: PASS V2 disk bytes written asynchronously
+[14:23:32] [main/INFO]: [STDOUT]: PASS disk restart retains six-face light and full material identity
+[14:23:32] [main/INFO]: [STDOUT]: PASS V1 cache format is a miss, never misread as new lit geometry
+[14:23:32] [main/INFO]: [STDOUT]: PASS pre-climate V2 cache is a miss, never reused as climate data
+[14:23:32] [main/INFO]: [STDOUT]: PASS light byte corruption is caught by CRC
+[14:23:32] [main/INFO]: [STDOUT]: FARMESH_V2_CAPTURE_PASS assertions=74

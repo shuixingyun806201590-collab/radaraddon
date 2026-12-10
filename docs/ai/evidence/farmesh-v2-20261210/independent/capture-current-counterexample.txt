@@ -1,0 +1,1 @@
+[13:51:06] [main/INFO]: [STDOUT]: LIGHTING_COUNTEREXAMPLE_PASS: identical blocks with changed exposure produce different captured content

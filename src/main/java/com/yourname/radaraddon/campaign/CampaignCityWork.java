@@ -26,6 +26,10 @@ final class CampaignCityWork {
 
     /** 0 idle, 1 leasing, 2 snapshot, 3 planning, 4 verifying, 5 building. */
     int phase;
+    /** Optional FarMesh preparation: exact same plan, but one bounded non-ticking chunk at a time. */
+    CampaignCityFarWork far;
+    /** Nearby cities also finish deferred neighbour-dependent shapes before becoming BUILT; this cursor never requests chunks. */
+    CampaignCityFarWork localShapes;
     CityHeights heights;
     int snapX, attempts, verifyAt;
     boolean blockedSome, requested;
@@ -81,8 +85,11 @@ final class CampaignCityWork {
     final Map<Long, CampaignCityFelling> felling = new HashMap<>();
     /** Actual water scenery is made safe before this chunk plants trees or places its first ornament. */
     private CampaignCityPonds ponds = new CampaignCityPonds();
+    /** Set only by the bounded remote write path; ordinary nearby work does not acquire pond dependency tickets. */
+    boolean remoteWriting;
 
-    void clearPondWork() { ponds = new CampaignCityPonds(); }
+    void releasePondDependencies() { ponds.releaseDependencies(); remoteWriting = false; }
+    void clearPondWork() { releasePondDependencies(); ponds = new CampaignCityPonds(); }
 
     /** Takes the plan apart: arrays of its blocks, grouped by chunk, each chunk from the bottom up (foundations before roofs). */
     void unpack(CityPlan p) {
@@ -144,6 +151,9 @@ final class CampaignCityWork {
                 pos.set(ox[i], oy[i], oz[i]);
                 BlockState cur = l.getBlockState(pos);
                 if (!connects(cur)) continue;
+                // Missing neighbours are retried by the bounded final shape pass, for nearby and remote cities alike.
+                // Do not force a synchronous chunk load merely to update a window or wall.
+                if (!shapeNeighboursLoaded(l, pos)) continue;
                 BlockState want = Block.updateFromNeighbourShapes(cur, l, pos);
                 if (want != cur && l.setBlock(pos, want, FLAGS)) changed++;
             }
@@ -155,6 +165,14 @@ final class CampaignCityWork {
     static boolean connects(BlockState s) {
         Block b = s.getBlock();
         return b instanceof net.minecraft.world.level.block.CrossCollisionBlock || b instanceof net.minecraft.world.level.block.WallBlock || b instanceof net.minecraft.world.level.block.StairBlock;
+    }
+
+    static boolean shapeNeighboursLoaded(ServerLevel level, BlockPos pos) {
+        int x = pos.getX(), z = pos.getZ();
+        return level.getChunkSource().getChunkNow((x - 1) >> 4, z >> 4) != null
+                && level.getChunkSource().getChunkNow((x + 1) >> 4, z >> 4) != null
+                && level.getChunkSource().getChunkNow(x >> 4, (z - 1) >> 4) != null
+                && level.getChunkSource().getChunkNow(x >> 4, (z + 1) >> 4) != null;
     }
 
     /**
@@ -209,7 +227,7 @@ final class CampaignCityWork {
         if (at >= list.length - 1 && written < budget) {
             CampaignCityFelling f = felling.get(chunk);
             if (f == null) felling.put(chunk, f = new CampaignCityFelling(this, chunk));
-            written += f.step(new CampaignCityFellLevel(l), this, journal, chunk, budget - written, finished);
+            written += f.step(new CampaignCityFellLevel(l, remoteWriting), this, journal, chunk, budget - written, finished);
             if (f.done()) { felling.remove(chunk); done[0] = true; }
         }
         return written;

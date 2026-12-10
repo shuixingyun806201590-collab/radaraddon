@@ -1,0 +1,6 @@
+process_exit_code=1
+PRESSURE source=server19 initialBytes=67100968 afterAdmission=67100968 oldFineRetained=true owners=12 replacementFineValid=false dirty=false waiting=false
+Exception in thread "main" java.lang.AssertionError: stationary automatic completion must stop obsolete fine masking committed server20 without new packets
+	at com.yourname.radaraddon.dhground.client.AuthorityPressureRegression.check(AuthorityPressureRegression.java:20)
+	at com.yourname.radaraddon.dhground.client.AuthorityPressureRegression.scenario(AuthorityPressureRegression.java:95)
+	at com.yourname.radaraddon.dhground.client.AuthorityPressureRegression.main(AuthorityPressureRegression.java:103)

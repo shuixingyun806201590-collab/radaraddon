@@ -1,0 +1,6 @@
+exit_code=1
+coarse upload failure entered quarantine=true
+fine group count before=192
+victim chunk=80,-28 ownership before=4 after=0 fineCpu=true coarseCpu=true fineGroupsAfter=192
+Exception in thread "main" java.lang.AssertionError: published true geometry was retired with no committed parent/external replacement: predicted terrain can re-enter
+	at com.yourname.radaraddon.dhground.client.EvictionCoverageCheck.main(EvictionCoverageCheck.java:39)
