@@ -4,6 +4,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
+- 天气沉浸 / GPT：[WX-IMMERSION-1](docs/ai/tasks/2026-12-10-weather-immersion.md)，[Draft PR32](https://github.com/shuixingyun806201590-collab/radaraddon/pull/32)，feat/weather-immersion-20261210 自 DH分支8644982（PR31上接续），源码40041578；owner weather雨雷、cloud雨/闪电/合成及新增云影，三个并行文件范围见卡。修雨滴方向/随机落点/地水反馈、原版雨雷声音、可见闪电与云下亮度；保留云形状和BSL门控。RAIN-1楼梯落点错高经独立复验关闭，源码无已知遗留；真实MC/JDK17组合34类及专项过；云影软件阶段新增成本8.6–17.2%，有独立开关。reobf实际尝试被离线ForgeGradle缺缓存阻塞，无jar/合线/部署，实机未验。
 - 大陆/城市/DH / GPT：用户改为 DH 扩展，[DH原生战区](docs/ai/tasks/2026-12-10-dh-native-warzone.md) 已推 [Draft PR31](https://github.com/shuixingyun806201590-collab/radaraddon/pull/31)，feat/dh-native-warzone-20261210，自 integrate-20261014@4f1098cb；最终源码fb1928b7。owner dh/DhPoi*、DhConfig、dhground 模式/独立订阅、campaign 城市/静态据点；native默认、独立云保留、协议15双端同换。R1/R2/R3独立复验关闭，源码专项无已知遗留；整包reobf/seal受环境阻塞，无发行jar，未合线/部署，实机/FPS未验。[最终审查](tools/ai/dh_native_poi/review/FINAL.md)；PR30基线/未验项保留于[V2任务](docs/ai/tasks/2026-12-10-farmesh-v2-world-data-lighting.md)。
 - 飞行/雷达/碰撞 / Codex：41aebaf4e/A9A63703已reobf+seal，集中含雷达/三维速度/HUD、KH31高度优先补判、起落架向量复用、飞控卡顿恢复宽限。上批KH31陆地原生爆炸过，完全卸载VS船坞仍漏判；F15对照未完整，不能报FPS提升。本批未实机/未部署；海猴仍B13CBAA8。用户要求集中修改再统一测试，当前无MC。[完整任务](docs/ai/tasks/2026-12-07-flight-radar-collision.md)。
 - 低空卡顿 / Codex：独立 integrate/f15-cloud-fixes-20261206；占用 vs2/VsAhead*、VsTerrainAhead，[任务](docs/ai/tasks/2026-12-06-rain-flight-stall.md)。Seat2眼部缺块已部署F159；本轮碰撞体素后台组装候选，真实VS输出/并发专项过，8df75a83c整包封存过并保留eaa915天气修复。12-07用户要求替换鼠标飞控候选，先合入正式29c315 AI/雷达更新再构建；低空实飞待验。

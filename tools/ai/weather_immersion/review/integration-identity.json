@@ -1,0 +1,18 @@
+{
+  "candidate": "a3a515e727a8413a0397cf2b752d4d67da750d3b",
+  "integration": {
+    "sha": "4f1098cbe0bb630d0b32b144108753b67ea4880d",
+    "url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/commits/4f1098cbe0bb630d0b32b144108753b67ea4880d",
+    "html_url": "https://github.com/shuixingyun806201590-collab/radaraddon/commit/4f1098cbe0bb630d0b32b144108753b67ea4880d"
+  },
+  "merge_base": {
+    "sha": "4f1098cbe0bb630d0b32b144108753b67ea4880d",
+    "url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/commits/4f1098cbe0bb630d0b32b144108753b67ea4880d",
+    "html_url": "https://github.com/shuixingyun806201590-collab/radaraddon/commit/4f1098cbe0bb630d0b32b144108753b67ea4880d"
+  },
+  "ahead_by": 7,
+  "behind_by": 0,
+  "source": "GitHub compare",
+  "local_merge_tree_executed": false,
+  "reason": "Sparse local snapshot; graph establishes ancestor relationship, not full merged build."
+}

@@ -1,0 +1,116 @@
+{
+  "base": "8644982798f18b74bed14a4f5e202c7a0d0b6e86",
+  "production_changes": [
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/client/RainAudioSample.java",
+      "sha256": "e150a133c411dab68975dbe284065ddcd9f4f4df6eebbba4a81f4b3b3bffd5aa",
+      "git_blob": "21811d6bcfac2b4cae16e88aee2c5466c23a0dd2",
+      "old_blob": null
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/client/RegionalRainAudio.java",
+      "sha256": "ceccfc59a5588796006d751d5fa3107cc96b62d6ec15e0fe2eb81023c772d535",
+      "git_blob": "1e65c8e7995aaa4249cc077f0966a3806e502f0f",
+      "old_blob": "fbb7d96e2d69e45ae608835b610550e302d2836e"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/client/RegionalRainSound.java",
+      "sha256": "159b1357834d47987a00b7b5b0b91d457d2f9390f31c96f1cefa1338f90cabad",
+      "git_blob": "6a83386a748f450847fda7b01618f684e3534b68",
+      "old_blob": "585bc73509fe2f203f8d4af5c32336c775410cb1"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/client/StormThunderAudio.java",
+      "sha256": "4a646e63f6e45dcdad7bedddd4f1ae5b2deb99ffb5b79e546d09fae46e065992",
+      "git_blob": "a58b9305f9d1ed681f53b8fc77fc1de6a3a8b030",
+      "old_blob": "547d6add529f903488276d560f5287adfb94ee56"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/StormFlashField.java",
+      "sha256": "1cbb82b97eef45114706174b61b2b965aa89e2f836430eafa3211ac22270fca6",
+      "git_blob": "b4ddde56dd1a5c07ebb3b4baf28b23158a01348c",
+      "old_blob": "3ac3cd15744c766d427be768f268fe9473871d15"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/StormWeatherVisual.java",
+      "sha256": "53622de99f465506a8eed7499f24ac69d5b9d8cfd077c93e421a4b98f0f81a25",
+      "git_blob": "2b785d47b3a06df514c855872aa579625f07ff37",
+      "old_blob": "6aa2629a7d838f730ea24f9eec44940e3e463c8a"
+    }
+  ],
+  "api_compile": {
+    "sources": 13,
+    "java": "OpenJDK17 17.0.21.1+2",
+    "flags": "--release 17",
+    "exit": 0,
+    "net_minecraft_behavior_doubles_used_for_api_compile": false
+  },
+  "final_java17_checks": {
+    "rain": {
+      "exit": 0,
+      "output": "PASS rain assertions=344 overlap, vanilla variants, randomized position, bounded recovery and lifecycle\n"
+    },
+    "visual": {
+      "exit": 0,
+      "output": "PASS visual-entry assertions=8 actual prepare, vanilla sky, render-rate gate, fallback and owner cleanup\n"
+    }
+  },
+  "unchanged_java21_checks": {
+    "thunder": {
+      "exit": 0,
+      "output": "PASS thunder assertions=14 birth delay, dedupe, direction, vanilla pitch, bounds and lifecycle\n"
+    },
+    "field": {
+      "exit": 0,
+      "output": "PASS field assertions=4853 lowSamples=270 intracloudSamples=18\n"
+    }
+  },
+  "old_production_counterexamples": {
+    "rain": {
+      "compile_exit": 0,
+      "exit": 1,
+      "output": "Exception in thread \"main\" java.lang.AssertionError: continuous rain must schedule overlapping one-shots before the previous sample ends\n\tat com.yourname.radaraddon.dhground.client.cloud.WeatherAudioChecks.ok(WeatherAudioChecks.java:19)\n\tat com.yourname.radaraddon.dhground.client.cloud.WeatherAudioChecks.rain(WeatherAudioChecks.java:38)\n\tat com.yourname.radaraddon.dhground.client.cloud.WeatherAudioChecks.main(WeatherAudioChecks.java:160)\n"
+    },
+    "thunder": {
+      "compile_exit": 0,
+      "exit": 1,
+      "output": "Exception in thread \"main\" java.lang.AssertionError: thunder uses vanilla event-specific pitch instead of a fixed pitch\n\tat com.yourname.radaraddon.dhground.client.cloud.WeatherAudioChecks.ok(WeatherAudioChecks.java:19)\n\tat com.yourname.radaraddon.dhground.client.cloud.WeatherAudioChecks.thunder(WeatherAudioChecks.java:88)\n\tat com.yourname.radaraddon.dhground.client.cloud.WeatherAudioChecks.main(WeatherAudioChecks.java:160)\n"
+    },
+    "field": {
+      "compile_exit": 0,
+      "exit": 1,
+      "output": "Exception in thread \"main\" java.lang.AssertionError: cloud-base fork emerges below the opaque cloud deck\n\tat com.yourname.radaraddon.dhground.client.cloud.WeatherAudioChecks.ok(WeatherAudioChecks.java:19)\n\tat com.yourname.radaraddon.dhground.client.cloud.WeatherAudioChecks.field(WeatherAudioChecks.java:125)\n\tat com.yourname.radaraddon.dhground.client.cloud.WeatherAudioChecks.main(WeatherAudioChecks.java:160)\n"
+    },
+    "visual": {
+      "compile_exit": 0,
+      "exit": 1,
+      "output": "Exception in thread \"main\" java.lang.AssertionError: regional lightning drives vanilla's short sky/lightmap flash\n\tat com.yourname.radaraddon.dhground.client.cloud.WeatherAudioChecks.ok(WeatherAudioChecks.java:19)\n\tat com.yourname.radaraddon.dhground.client.cloud.WeatherAudioChecks.visual(WeatherAudioChecks.java:148)\n\tat com.yourname.radaraddon.dhground.client.cloud.WeatherAudioChecks.main(WeatherAudioChecks.java:160)\n"
+    }
+  },
+  "bounds": {
+    "rain_cached_candidates_per_game_tick": 4,
+    "rain_voices": 16,
+    "rain_new_voices_per_tick": 1,
+    "voice_startup_grace_ticks": 20,
+    "thunder_pending": 8,
+    "thunder_voices": 8,
+    "thunder_recent_ids": 64,
+    "storm_events": 4,
+    "segments_per_event": 24,
+    "lightning_draws_per_frame_max": 1,
+    "sky_write_per_game_tick_max": 1
+  },
+  "behavior_boundaries": [
+    "Client world/camera/render target and audio device lifecycle",
+    "SoundEvent registry and unit-weight asset resolution",
+    "Forge event delivery and project owners/cache/prefix/program",
+    "Real Minecraft SoundInstance/SimpleSoundInstance/AbstractTickableSoundInstance/Sound/WeighedSoundEvents/ResourceLocation/RandomSource/Vec3 and JOML remain in executable checks"
+  ],
+  "not_established": [
+    "Full Forge/modpack compilation or packaging",
+    "Actual OpenAL audio/asset durations/heard continuity",
+    "In-game visual approval or shader pack rendering",
+    "Hardware FPS/MSPT improvement"
+  ],
+  "gpu": "lightning-gpu.json"
+}

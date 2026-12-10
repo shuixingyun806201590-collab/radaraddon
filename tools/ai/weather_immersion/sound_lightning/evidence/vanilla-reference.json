@@ -1,0 +1,20 @@
+{
+  "minecraft": "1.20.1",
+  "inspected_artifact": "/workspace/scratch/9486b68cb995/far-objects-client-runtime/client-mojmap-1.20.1.jar",
+  "sha256": "bbd20e81a8fc555b3b72cf6a904fc1c7bddee9d6b265ba35ea08e53d577bb9d9",
+  "source": "Actual locally available Mojang-mapped official Minecraft client classes, inspected with javap -p -c",
+  "methods": {
+    "net.minecraft.client.renderer.LevelRenderer.tickRain": [
+      "Uses nearby surface candidates within +/-10 blocks of camera height",
+      "Uses rainSoundTime and nextInt(3) to start independent overlapping samples",
+      "WEATHER_RAIN: WEATHER category, volume .2 and pitch 1",
+      "Sheltered WEATHER_RAIN_ABOVE: volume .1 and pitch .5"
+    ],
+    "net.minecraft.world.entity.LightningBolt.tick": [
+      "Client thunder uses LIGHTNING_BOLT_THUNDER and pitch .8 + random*.2",
+      "Visible client flashes call setSkyFlashTime(2)",
+      "Server entity also has fire/damage/rod operations; this extension never constructs that entity"
+    ]
+  },
+  "implementation_difference": "Cache-fed bounded rain candidates replace vanilla many random world reads. Regional thunder retains distance-based scheduling/volume and fixed voice limits. No vanilla sound file is copied or modified."
+}

@@ -1,0 +1,26 @@
+{
+  "checks": 1168,
+  "failed": 0,
+  "groups": {
+    "resize_and_reuse": 195,
+    "allocation_failure_cleanup": 63,
+    "full_state_restore": 896,
+    "deferred_reload": 14
+  },
+  "failures": [],
+  "scope": "Production resize/texture/release/reload/bind methods and complete CloudGlState/CloudPixelUnpack compiled as Java 17; recorded GL and render queue boundaries. Not full Forge or native driver validation.",
+  "source_sha256": {
+    "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CumulusRenderer.java": "46c265917c6e8046e09fc01046a1125180c18e9b79c042134e817a620bbd1f72",
+    "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudGlState.java": "8e2784599694453b15c5e55cf288bc9475964d94ceddb74190504e40942c4ca8",
+    "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudPixelUnpack.java": "f6232762a203fc4b8c85d607ff3c6006bc011125c08fa3f029e188be4ca480b0"
+  },
+  "extracted_methods_sha256": {
+    "bindTexture": "cdfd7c0d3f25b0299b099299ad07c9655a67a484fdc0ffab4f6767cec121ad01",
+    "texture": "78f9b7a689240461dd23567413a7aaac40723e92706d1d4b9687bcefa0c7149a",
+    "resize": "410316c2534a14538264ff85572a7e7a45aba70ee4847efc393916b85e482eda",
+    "checkFramebuffer": "4e2a07e1bee6d2903cdc363d79a43d90af440413ce363d45aae54e1c703f0670",
+    "releaseTargets": "98a1c22ab06fd67b61e6fe898efdfeb72c1a94af34931856ebbaa576418bd327",
+    "reload": "e2da9f80e63434923baa2438a1d6a45b70fe5e6734b0da61ecd17913f1bf6353"
+  },
+  "root": "/workspace/scratch/723b5641ed0e/radaraddon-weather-20261210"
+}

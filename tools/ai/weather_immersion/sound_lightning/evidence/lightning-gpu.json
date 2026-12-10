@@ -1,0 +1,78 @@
+{
+  "checks": 16,
+  "renderer": "llvmpipe (LLVM 19.1.7, 256 bits)",
+  "gl": "4.5 (Core Profile) Mesa 25.0.7-2+deb13u1",
+  "source_event_before": {
+    "tick": 1175,
+    "born": 1175,
+    "cellX": -84,
+    "cellZ": -44,
+    "seed": 38487,
+    "x": -499946.044921875,
+    "y": 1686.591279309,
+    "z": -259548.980712891,
+    "span": 382.192932129,
+    "base": 234.122779103,
+    "intensity": 0.585291803
+  },
+  "source_event_after": {
+    "tick": 1175,
+    "born": 1175,
+    "cellX": -84,
+    "cellZ": -44,
+    "seed": 38487,
+    "x": -499946.044921875,
+    "y": 362.707558035,
+    "z": -259548.980712891,
+    "span": 388.584777832,
+    "base": 234.122779103,
+    "intensity": 0.585291803
+  },
+  "pixels": {
+    "old_ground_horizon": {
+      "alpha_pixels": 0,
+      "emissive_pixels": 0,
+      "emission_sum": 0.0
+    },
+    "new_ground_horizon": {
+      "alpha_pixels": 373,
+      "emissive_pixels": 285,
+      "emission_sum": 171.14617919921875
+    },
+    "old_looking_up_no_cloud": {
+      "alpha_pixels": 252,
+      "emissive_pixels": 185,
+      "emission_sum": 101.37973022460938
+    },
+    "old_looking_up_opaque_cloud": {
+      "alpha_pixels": 252,
+      "emissive_pixels": 0,
+      "emission_sum": 0.0
+    },
+    "new_horizon_opaque_cloud": {
+      "alpha_pixels": 373,
+      "emissive_pixels": 246,
+      "emission_sum": 139.5692138671875
+    },
+    "new_near_scene_occludes": {
+      "alpha_pixels": 0,
+      "emissive_pixels": 0,
+      "emission_sum": 0.0
+    },
+    "new_dh_occludes": {
+      "alpha_pixels": 0,
+      "emissive_pixels": 0,
+      "emission_sum": 0.0
+    },
+    "expired_flash": {
+      "alpha_pixels": 0,
+      "emissive_pixels": 0,
+      "emission_sum": 0.0
+    }
+  },
+  "shader_sha256": {
+    "vertex_expanded": "caac8e963e64df0bf0e049c1f5f6ea338c869137698d21e75196d89c37607950",
+    "fragment_expanded": "9e161c93076916b05297759ebe7d4f3e1f136b98955b5a62839fd0b12202d3f7"
+  },
+  "scope": "Actual source-generated storm event and production lightning GLSL, short 256m projection, controlled scene/DH depth and analytic opaque cloud-prefix inputs. No real game, shader pack, audio device or FPS measurement."
+}

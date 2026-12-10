@@ -1,0 +1,215 @@
+{
+  "candidate": "a3a515e727a8413a0397cf2b752d4d67da750d3b",
+  "unchanged_in_final_candidate": "40041578643632545d44249012aabea5a5300d00",
+  "jdk": "17.0.21.1+2",
+  "release": 17,
+  "runtime_classpath_file": "/workspace/scratch/9486b68cb995/far-objects-client-runtime/classpath.txt",
+  "scope": "Real subscriber, field and visual prepare source. API compile uses official MC. Runtime world/device/Forge/registry boundaries controlled; no real sound device, game or FPS.",
+  "runs": {
+    "new": {
+      "expect_old": false,
+      "production": [
+        {
+          "path": "src/main/java/com/yourname/radaraddon/weather/client/RainAudioSample.java",
+          "sha256": "e150a133c411dab68975dbe284065ddcd9f4f4df6eebbba4a81f4b3b3bffd5aa",
+          "git_blob": "21811d6bcfac2b4cae16e88aee2c5466c23a0dd2"
+        },
+        {
+          "path": "src/main/java/com/yourname/radaraddon/weather/client/RegionalRainAudio.java",
+          "sha256": "ceccfc59a5588796006d751d5fa3107cc96b62d6ec15e0fe2eb81023c772d535",
+          "git_blob": "1e65c8e7995aaa4249cc077f0966a3806e502f0f"
+        },
+        {
+          "path": "src/main/java/com/yourname/radaraddon/weather/client/RegionalRainSound.java",
+          "sha256": "159b1357834d47987a00b7b5b0b91d457d2f9390f31c96f1cefa1338f90cabad",
+          "git_blob": "6a83386a748f450847fda7b01618f684e3534b68"
+        },
+        {
+          "path": "src/main/java/com/yourname/radaraddon/weather/client/StormThunderAudio.java",
+          "sha256": "4a646e63f6e45dcdad7bedddd4f1ae5b2deb99ffb5b79e546d09fae46e065992",
+          "git_blob": "a58b9305f9d1ed681f53b8fc77fc1de6a3a8b030"
+        },
+        {
+          "path": "src/main/java/com/yourname/radaraddon/weather/StormFlash.java",
+          "sha256": "9c2087b444b3c0e3c7b598b5c0fb4ede9a6cd87037a40ee42f5fe886805979d2",
+          "git_blob": "135556bcd2872e45ba2a6b537f8b15e601abc5bc"
+        },
+        {
+          "path": "src/main/java/com/yourname/radaraddon/weather/StormFlashField.java",
+          "sha256": "1cbb82b97eef45114706174b61b2b965aa89e2f836430eafa3211ac22270fca6",
+          "git_blob": "b4ddde56dd1a5c07ebb3b4baf28b23158a01348c"
+        },
+        {
+          "path": "src/main/java/com/yourname/radaraddon/weather/WeatherMotion.java",
+          "sha256": "30ff8620a121a62fc18aa65aa4f43afa143b396d00cf9e653dba68931df5f3c9",
+          "git_blob": "8f06efc6b7c8977efbae4ebec6fc72afdd0958a1"
+        },
+        {
+          "path": "src/main/java/com/yourname/radaraddon/weather/WeatherNoise.java",
+          "sha256": "899c21285d968075339aeefdd01f670d5a7f755aeb1b9804e2f60ded661cafb4",
+          "git_blob": "77db71672d2644bfa3c0625336e1f27481b1a221"
+        },
+        {
+          "path": "src/main/java/com/yourname/radaraddon/weather/WeatherSample.java",
+          "sha256": "6cee3463b3cfeb33eb74454f14a44d2d691e45a0b74e21ce201fc68bb5e8870c",
+          "git_blob": "0bfc734e5e3a63d6ae247c33dceedf526a830d9a"
+        },
+        {
+          "path": "src/main/java/com/yourname/radaraddon/weather/RegionalWeatherField.java",
+          "sha256": "c62ddea99a0acf740f0e3f762ea001983171ceccb78ff11631c7aa3bf29a0394",
+          "git_blob": "5e8131ec659a676987ed40fa72e4b9e027536679"
+        },
+        {
+          "path": "src/main/java/com/yourname/radaraddon/weather/PrecipitationLayout.java",
+          "sha256": "3a80b44f1fd7e4a6dd146ce4bdbe70d5ae4126cb66356f9e1be1089b77980e9f",
+          "git_blob": "5695b6a174be4499fa1e7f001741a91b187b7cd7"
+        },
+        {
+          "path": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/StormWeatherVisual.java",
+          "sha256": "53622de99f465506a8eed7499f24ac69d5b9d8cfd077c93e421a4b98f0f81a25",
+          "git_blob": "2b785d47b3a06df514c855872aa579625f07ff37"
+        },
+        {
+          "path": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/StormBoltVisibility.java",
+          "sha256": "7be83b4ae174a7ae67c74efde0a3f47f816e77078dafcd85c3acac7c0fca746f",
+          "git_blob": "4e2146fc790115b6afb67db987e48466a2a45c35"
+        }
+      ],
+      "stages": {
+        "api_compile": {
+          "exit": 0,
+          "invocation_kind": "javac --release 17"
+        },
+        "behavior_compile": {
+          "exit": 0,
+          "invocation_kind": "javac --release 17"
+        },
+        "rain": {
+          "exit": 0,
+          "output": "PASS rain assertions=354 overlap, vanilla variants, randomized position, bounded recovery and lifecycle\n",
+          "invocation_kind": "WeatherAudioChecks rain"
+        },
+        "thunder": {
+          "exit": 0,
+          "output": "PASS thunder assertions=14 birth delay, dedupe, direction, vanilla pitch, bounds and lifecycle\n",
+          "invocation_kind": "WeatherAudioChecks thunder"
+        },
+        "visual": {
+          "exit": 0,
+          "output": "PASS visual-entry assertions=8 actual prepare, vanilla sky, render-rate gate, fallback and owner cleanup\n",
+          "invocation_kind": "WeatherAudioChecks visual"
+        },
+        "field": {
+          "exit": 0,
+          "output": "PASS field assertions=4853 lowSamples=270 intracloudSamples=18\n",
+          "invocation_kind": "WeatherAudioChecks field"
+        },
+        "dump": {
+          "exit": 0,
+          "output": "{\"tick\":1175,\"born\":1175,\"cellX\":-84,\"cellZ\":-44,\"seed\":38487,\"x\":-499946.044921875,\"y\":362.707558035,\"z\":-259548.980712891,\"span\":388.584777832,\"base\":234.122779103,\"intensity\":0.585291803}\n",
+          "invocation_kind": "WeatherAudioChecks dump"
+        }
+      }
+    },
+    "old": {
+      "expect_old": true,
+      "production": [
+        {
+          "path": "src/main/java/com/yourname/radaraddon/weather/client/RainAudioSample.java",
+          "sha256": "e150a133c411dab68975dbe284065ddcd9f4f4df6eebbba4a81f4b3b3bffd5aa",
+          "git_blob": "21811d6bcfac2b4cae16e88aee2c5466c23a0dd2"
+        },
+        {
+          "path": "src/main/java/com/yourname/radaraddon/weather/client/RegionalRainAudio.java",
+          "sha256": "5cc2539ee1927e6b9983e741e99cf509ce6e319e75a4fbc87c94dd4201ad8c93",
+          "git_blob": "fbb7d96e2d69e45ae608835b610550e302d2836e"
+        },
+        {
+          "path": "src/main/java/com/yourname/radaraddon/weather/client/RegionalRainSound.java",
+          "sha256": "582eaee95168eadb2ea8d6301cb6b09548c9011c327b5f1f7189e9def8b75458",
+          "git_blob": "585bc73509fe2f203f8d4af5c32336c775410cb1"
+        },
+        {
+          "path": "src/main/java/com/yourname/radaraddon/weather/client/StormThunderAudio.java",
+          "sha256": "2e1fe7199cfa47af988ba9caa566d089a07e872703a18fe896442499ca65ec3d",
+          "git_blob": "547d6add529f903488276d560f5287adfb94ee56"
+        },
+        {
+          "path": "src/main/java/com/yourname/radaraddon/weather/StormFlash.java",
+          "sha256": "9c2087b444b3c0e3c7b598b5c0fb4ede9a6cd87037a40ee42f5fe886805979d2",
+          "git_blob": "135556bcd2872e45ba2a6b537f8b15e601abc5bc"
+        },
+        {
+          "path": "src/main/java/com/yourname/radaraddon/weather/StormFlashField.java",
+          "sha256": "7adbb042f81be2d9c0582030182b60618c60bb3f2434e66355b86d0569b13c69",
+          "git_blob": "3ac3cd15744c766d427be768f268fe9473871d15"
+        },
+        {
+          "path": "src/main/java/com/yourname/radaraddon/weather/WeatherMotion.java",
+          "sha256": "30ff8620a121a62fc18aa65aa4f43afa143b396d00cf9e653dba68931df5f3c9",
+          "git_blob": "8f06efc6b7c8977efbae4ebec6fc72afdd0958a1"
+        },
+        {
+          "path": "src/main/java/com/yourname/radaraddon/weather/WeatherNoise.java",
+          "sha256": "899c21285d968075339aeefdd01f670d5a7f755aeb1b9804e2f60ded661cafb4",
+          "git_blob": "77db71672d2644bfa3c0625336e1f27481b1a221"
+        },
+        {
+          "path": "src/main/java/com/yourname/radaraddon/weather/WeatherSample.java",
+          "sha256": "6cee3463b3cfeb33eb74454f14a44d2d691e45a0b74e21ce201fc68bb5e8870c",
+          "git_blob": "0bfc734e5e3a63d6ae247c33dceedf526a830d9a"
+        },
+        {
+          "path": "src/main/java/com/yourname/radaraddon/weather/RegionalWeatherField.java",
+          "sha256": "c62ddea99a0acf740f0e3f762ea001983171ceccb78ff11631c7aa3bf29a0394",
+          "git_blob": "5e8131ec659a676987ed40fa72e4b9e027536679"
+        },
+        {
+          "path": "src/main/java/com/yourname/radaraddon/weather/PrecipitationLayout.java",
+          "sha256": "3a80b44f1fd7e4a6dd146ce4bdbe70d5ae4126cb66356f9e1be1089b77980e9f",
+          "git_blob": "5695b6a174be4499fa1e7f001741a91b187b7cd7"
+        },
+        {
+          "path": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/StormWeatherVisual.java",
+          "sha256": "068e1a1e91bfb145d24bfbae6d97e5ae567252b2149bd6f87fa068b1858500fa",
+          "git_blob": "6aa2629a7d838f730ea24f9eec44940e3e463c8a"
+        },
+        {
+          "path": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/StormBoltVisibility.java",
+          "sha256": "7be83b4ae174a7ae67c74efde0a3f47f816e77078dafcd85c3acac7c0fca746f",
+          "git_blob": "4e2146fc790115b6afb67db987e48466a2a45c35"
+        }
+      ],
+      "stages": {
+        "api_compile": {
+          "exit": 0,
+          "invocation_kind": "javac --release 17"
+        },
+        "behavior_compile": {
+          "exit": 0,
+          "invocation_kind": "javac --release 17"
+        },
+        "rain": {
+          "exit": 1,
+          "output": "Exception in thread \"main\" java.lang.AssertionError: continuous rain must schedule overlapping one-shots before the previous sample ends\n\tat com.yourname.radaraddon.dhground.client.cloud.WeatherAudioChecks.ok(WeatherAudioChecks.java:19)\n\tat com.yourname.radaraddon.dhground.client.cloud.WeatherAudioChecks.rain(WeatherAudioChecks.java:38)\n\tat com.yourname.radaraddon.dhground.client.cloud.WeatherAudioChecks.main(WeatherAudioChecks.java:163)\n",
+          "invocation_kind": "WeatherAudioChecks rain"
+        },
+        "thunder": {
+          "exit": 1,
+          "output": "Exception in thread \"main\" java.lang.AssertionError: thunder uses vanilla event-specific pitch instead of a fixed pitch\n\tat com.yourname.radaraddon.dhground.client.cloud.WeatherAudioChecks.ok(WeatherAudioChecks.java:19)\n\tat com.yourname.radaraddon.dhground.client.cloud.WeatherAudioChecks.thunder(WeatherAudioChecks.java:88)\n\tat com.yourname.radaraddon.dhground.client.cloud.WeatherAudioChecks.main(WeatherAudioChecks.java:163)\n",
+          "invocation_kind": "WeatherAudioChecks thunder"
+        },
+        "field": {
+          "exit": 1,
+          "output": "Exception in thread \"main\" java.lang.AssertionError: cloud-base fork emerges below the opaque cloud deck\n\tat com.yourname.radaraddon.dhground.client.cloud.WeatherAudioChecks.ok(WeatherAudioChecks.java:19)\n\tat com.yourname.radaraddon.dhground.client.cloud.WeatherAudioChecks.field(WeatherAudioChecks.java:125)\n\tat com.yourname.radaraddon.dhground.client.cloud.WeatherAudioChecks.main(WeatherAudioChecks.java:163)\n",
+          "invocation_kind": "WeatherAudioChecks field"
+        },
+        "visual": {
+          "exit": 1,
+          "output": "Exception in thread \"main\" java.lang.AssertionError: regional lightning drives vanilla's short sky/lightmap flash\n\tat com.yourname.radaraddon.dhground.client.cloud.WeatherAudioChecks.ok(WeatherAudioChecks.java:19)\n\tat com.yourname.radaraddon.dhground.client.cloud.WeatherAudioChecks.visual(WeatherAudioChecks.java:148)\n\tat com.yourname.radaraddon.dhground.client.cloud.WeatherAudioChecks.main(WeatherAudioChecks.java:163)\n",
+          "invocation_kind": "WeatherAudioChecks visual"
+        }
+      }
+    }
+  }
+}

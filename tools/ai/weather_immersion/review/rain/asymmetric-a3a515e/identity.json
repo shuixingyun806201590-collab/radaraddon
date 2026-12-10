@@ -1,0 +1,9 @@
+{
+  "sources": {
+    "src/main/java/com/yourname/radaraddon/weather/client/RainSurface.java": "bb903ab6badd1f08bc3dd328ba6c88dc9e62be3ea84533e0256cfc042602f0ff",
+    "src/main/java/com/yourname/radaraddon/weather/client/RainSurfaceView.java": "eae9d3767d992176690301aaae3e5e7025f57ff221842265c539c161d7d0562c"
+  },
+  "compile_exit": 0,
+  "probe_exit": 1,
+  "scope": "Real production RainSurface/RainSurfaceView and official MC block/shape APIs. Controlled ClientLevel/LevelChunk from existing fixture, independent AABB oracle. Not live Forge."
+}

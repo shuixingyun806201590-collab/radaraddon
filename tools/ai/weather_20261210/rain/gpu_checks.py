@@ -1,0 +1,209 @@
+"""Actual production GLSL transform feedback and pixels; not game or FPS acceptance.
+
+The movement test captures the unchanged vertex outputs from the linked production shader.
+It does not substitute a Python trajectory for that shader. --baseline loads the exact frozen
+vertex/fragment files from git HEAD and is expected to fail the same movement assertion.
+"""
+from pathlib import Path
+import argparse
+import ctypes as C
+import json
+import subprocess
+import sys
+import numpy as np
+
+ROOT = Path(__file__).resolve().parents[4]
+sys.path.insert(0, str(ROOT / 'tools/ai/farmesh_cloud_regression'))
+from gl_harness import GL, read_shader, perspective, depth_for
+
+PARSER = argparse.ArgumentParser()
+PARSER.add_argument('--baseline', action='store_true')
+PARSER.add_argument('--output', type=Path, required=True)
+ARGS = PARSER.parse_args()
+ARGS.output.mkdir(parents=True, exist_ok=True)
+SH = ROOT / 'src/main/resources/assets/radaraddon/shaders/cloud'
+vertex = read_shader(SH / 'precipitation.vert')
+fragment = read_shader(SH / 'precipitation.frag')
+if ARGS.baseline:
+    vertex = subprocess.check_output(['git', 'show', 'HEAD:src/main/resources/assets/radaraddon/shaders/cloud/precipitation.vert'], cwd=ROOT, text=True)
+    old = subprocess.check_output(['git', 'show', 'HEAD:src/main/resources/assets/radaraddon/shaders/cloud/precipitation.frag'], cwd=ROOT, text=True)
+    for include in ('depth.glsl', 'shared/cloud_prefix.glsl'):
+        source = SH / include if include != 'shared/cloud_prefix.glsl' else SH.parent / 'include/cloud_prefix.glsl'
+        old = old.replace('#include "' + include + '"', read_shader(source))
+    fragment = old
+
+gl = GL()
+for name, result, arguments in [
+    ('glDrawArraysInstanced', None, [C.c_uint, C.c_int, C.c_int, C.c_int]),
+    ('glGenBuffers', None, [C.c_int, C.POINTER(C.c_uint)]),
+    ('glBindBuffer', None, [C.c_uint, C.c_uint]),
+    ('glBufferData', None, [C.c_uint, C.c_ssize_t, C.c_void_p, C.c_uint]),
+    ('glGetBufferSubData', None, [C.c_uint, C.c_ssize_t, C.c_ssize_t, C.c_void_p]),
+    ('glBindBufferBase', None, [C.c_uint, C.c_uint, C.c_uint]),
+    ('glTexBuffer', None, [C.c_uint, C.c_uint, C.c_uint]),
+    ('glTransformFeedbackVaryings', None, [C.c_uint, C.c_int, C.POINTER(C.c_char_p), C.c_uint]),
+    ('glBeginTransformFeedback', None, [C.c_uint]),
+    ('glEndTransformFeedback', None, []),
+    ('glEnable', None, [C.c_uint]),
+]:
+    setattr(gl, name, C.CFUNCTYPE(result, *arguments)(gl.egl.eglGetProcAddress(name.encode())))
+
+def program_feedback():
+    vs = gl.shader(vertex, 0x8B31, 'actual rain vertex')
+    fs = gl.shader(fragment, 0x8B30, 'actual rain fragment')
+    p = gl.glCreateProgram()
+    gl.glAttachShader(p, vs)
+    gl.glAttachShader(p, fs)
+    names = (C.c_char_p * 3)(b'relativePoint', b'strength', b'tex')
+    gl.glTransformFeedbackVaryings(p, 3, names, 0x8C8C)
+    gl.glLinkProgram(p)
+    status = C.c_int()
+    gl.glGetProgramiv(p, 0x8B82, C.byref(status))
+    if not status.value:
+        log = C.create_string_buffer(65536)
+        gl.glGetProgramInfoLog(p, len(log), None, log)
+        raise AssertionError(log.value.decode())
+    return p
+
+program = program_feedback()
+
+def buffer_surface(data):
+    data = np.ascontiguousarray(data, dtype=np.float32)
+    buffer, texture = C.c_uint(), C.c_uint()
+    gl.glGenBuffers(1, C.byref(buffer))
+    gl.glBindBuffer(0x8892, buffer.value)
+    gl.glBufferData(0x8892, data.nbytes, data.ctypes.data, 0x88E0)
+    gl.glGenTextures(1, C.byref(texture))
+    gl.glBindTexture(0x8C2A, texture.value)
+    gl.glTexBuffer(0x8C2A, 0x8814, buffer.value)
+    return (0x8C2A, texture.value)
+
+projection = perspective(.05, 30000, 2)
+surface = np.zeros((512, 4), np.float32)
+surface[:256, 1] = 1
+surface[:256, 2] = 300
+surface[:256, 3] = .6
+texture = buffer_surface(surface)
+
+def uniforms(tick=0, partial=0, camera=(0, 100, 0)):
+    x, y, z = camera
+    ox, oz = int(np.floor(x / 4)) - 8, int(np.floor(z / 4)) - 8
+    return {'GridOrigin': (ox, oz), 'GridRelative': [ox * 4 - x, oz * 4 - z],
+            'CameraHeight': float(y), 'FallPhase': [((tick % 128) * 3 / 128 + partial * 3 / 128) % 1,
+                                                    ((tick % 1600) * 3 / 1600 + partial * 3 / 1600) % 1],
+            'FallCycle': (tick // 128 * 3 + int(np.floor(((tick % 128) * 3 + partial * 3) / 128)),
+                          tick // 1600 * 3 + int(np.floor(((tick % 1600) * 3 + partial * 3) / 1600))),
+            'ViewProjection': projection, 'InverseView': np.eye(4), 'InverseProjection': np.linalg.inv(projection),
+            'Viewport': [512., 256.], 'Daylight': .85, 'HasFar': 0, 'HasDh': 0,
+            'CloudPrefixReady': 0, 'FarDepth': 0, 'DhDepth': 0, 'CloudPrefix': 0,
+            'CloudSceneDepth': 0, 'ImpactTime': float(tick % 4096) + partial}
+
+def capture(u, instances=2048):
+    result = np.empty((instances, 6, 6), dtype=np.float32)
+    output = C.c_uint()
+    gl.glGenBuffers(1, C.byref(output))
+    gl.glBindBuffer(0x8C8E, output.value)
+    gl.glBufferData(0x8C8E, result.nbytes, None, 0x88E1)
+    gl.glBindBufferBase(0x8C8E, 0, output.value)
+    gl.glUseProgram(program)
+    gl.glActiveTexture(0x84C2)
+    gl.glBindTexture(texture[0], texture[1])
+    gl.uniform(program, 'Surface', 2)
+    for name, value in u.items():
+        gl.uniform(program, name, value)
+    gl.glEnable(0x8C89)
+    gl.glBeginTransformFeedback(0x0004)
+    gl.glDrawArraysInstanced(0x0004, 0, 6, instances)
+    gl.glEndTransformFeedback()
+    gl.glDisable(0x8C89)
+    gl.glGetBufferSubData(0x8C8E, 0, result.nbytes, result.ctypes.data)
+    error = gl.glGetError()
+    if error:
+        raise AssertionError(f'transform feedback GL error {error:x}')
+    return result
+
+checks = 0
+def ok(value, reason):
+    global checks
+    checks += 1
+    if not value:
+        raise AssertionError(reason)
+
+a = capture(uniforms())
+b = capture(uniforms(partial=.5))
+ca, cb = a[:, :, :3].mean(axis=1), b[:, :, :3].mean(axis=1)
+movement = cb - ca
+long_axis = a[:, 2, :3] - a[:, 1, :3]
+live = (a[:, 0, 3] > .1) & (b[:, 0, 3] > .1) & (movement[:, 1] < -.1)
+alignment = np.abs(np.sum(movement[live] * long_axis[live], axis=1)) / (np.linalg.norm(movement[live], axis=1) * np.linalg.norm(long_axis[live], axis=1))
+report = {'baseline': ARGS.baseline, 'renderer': gl.renderer, 'actual_glsl': True,
+          'visible_trajectories': int(live.sum()), 'minimum_velocity_axis_alignment': float(alignment.min()),
+          'scope': 'Actual GLSL feedback/pixels on Mesa; not Minecraft, BSL or FPS acceptance'}
+(ARGS.output / 'trajectory.json').write_text(json.dumps(report, indent=2) + '\n')
+ok(live.sum() > 100, 'actual visible rain trajectories available')
+ok(np.all(alignment > .9995), 'rain long axis must match its actual position delta')
+ok(np.allclose(movement[live, 1], -1.125, atol=.0002), 'actual rain descent is 45 blocks/s')
+ok(np.allclose(movement[live][:, [0, 2]], 0, atol=.00002), 'same surviving rain particle has no fake horizontal movement')
+for column in range(256):
+    points = ca[column * 8:column * 8 + 8][:, [0, 2]]
+    ok(len(np.unique(points, axis=0)) >= 7, 'layers have independent landing positions')
+c = capture(uniforms(tick=128))[:, :, :3].mean(axis=1)
+ok(np.count_nonzero(np.linalg.norm(c[:, [0, 2]] - ca[:, [0, 2]], axis=1) > .01) > 1950, 'new drop cycles change landings')
+
+# A phase wrap keeps each surviving physical drop; it must not re-roll the whole rain field.
+u0, u1 = uniforms(42, 2 / 3 - .00001), uniforms(42, 2 / 3 + .00001)
+p0 = capture(u0)[:, :, :3].mean(axis=1)
+p1 = capture(u1)[:, :, :3].mean(axis=1)
+ok(float(np.max(np.abs(p1 - p0))) < .001, 'cycle carry preserves existing particles')
+
+shifted_camera = (5., 102., -5.)
+d = capture(uniforms(camera=shifted_camera))[:, :, :3].mean(axis=1)
+for wx, wz in [(0, 0), (-1, -1), (1, -2)]:
+    old = ((wz + 8) * 16 + wx + 8) * 8
+    ox, oz = uniforms(camera=shifted_camera)['GridOrigin']
+    new = ((wz - oz) * 16 + wx - ox) * 8
+    old_world = ca[old:old + 8] + np.array([0, 100, 0])
+    new_world = d[new:new + 8] + np.array(shifted_camera)
+    inside = np.abs(old_world[:, 1] - 101) < 42
+    ok(np.allclose(old_world[inside], new_world[inside], atol=.0001), 'camera translation does not drag the world rain field')
+
+# Oracle coordinates come from the real production PrecipitationLayout in the retained Java suite.
+# All moving layers must stay inside that sampled block, including +/-30M world coordinates.
+oracle = ROOT / 'build/weather-tests/precipitation-layout-oracle.csv'
+if not oracle.is_file():
+    raise AssertionError('Run tools/ai/test_regional_precipitation.py first to create the production Java anchor oracle')
+rows = np.loadtxt(oracle, delimiter=',', skiprows=1)
+for origin in np.unique(rows[:, :2], axis=0):
+    expected = rows[np.all(rows[:, :2] == origin, axis=1)]
+    camera = (origin[0] * 4 + 32, 100, origin[1] * 4 + 32)
+    actual = capture(uniforms(camera=camera))[:, :, :3].mean(axis=1).reshape(256, 8, 3)
+    for column in range(256):
+        ok(np.all(np.floor(actual[column][:, [0, 2]]) == np.floor(expected[column, 3:5])),
+           'every layer remains in the CPU-sampled block at positive/negative world-border origin')
+
+# Actual impact fragments, no additional compositor: the extra 128 instances share the rain draw.
+theta = np.deg2rad(30)
+view = np.array([[1, 0, 0, 0], [0, np.cos(theta), -np.sin(theta), 0], [0, np.sin(theta), np.cos(theta), 0], [0, 0, 0, 1]])
+u = uniforms(104, camera=(0, 65, 0))
+u['ViewProjection'], u['InverseView'] = projection @ view, np.linalg.inv(view)
+gl.glDrawArrays = lambda mode, first, count: gl.glDrawArraysInstanced(mode, first, 6, 2176)
+images = {}
+for kind, age in [('water', 4), ('water_later', 8), ('ground', 2), ('expired', 16), ('missing', 0), ('occluded', 4)]:
+    data = np.zeros((512, 4), np.float32)
+    if kind != 'missing':
+        data[256] = (32, 63.90, 30, 2 if kind == 'ground' else 1)
+        data[257] = (100, 1, .23, 8 if kind == 'ground' else 16)
+    u['ImpactTime'] = float(100 + age)
+    depth = float(depth_for(1, .05, 30000)) if kind == 'occluded' else 1.
+    images[kind] = gl.draw(program, 512, 256, textures={'SceneDepth': np.full((256, 512, 1), depth, np.float32),
+                            'Surface': buffer_surface(data)}, uniforms=u)
+    ok(np.isfinite(images[kind]).all(), kind + ' finite')
+pixels = {k: int(np.count_nonzero(v[:, :, 3] > .002)) for k, v in images.items()}
+ok(pixels['water'] > 5, 'water impact visibly renders a ring')
+ok(pixels['ground'] > 5, 'ground impact visibly renders droplets')
+ok(pixels['water_later'] > pixels['water'], 'water ring expands')
+ok(not np.array_equal(images['water'], images['ground']), 'ground and water feedback differ')
+ok(pixels['expired'] == pixels['missing'] == pixels['occluded'] == 0, 'expired, absent and hidden impacts do not render')
+report.update(checks=checks, pixels=pixels, instances_per_draw=2176, stream_bytes=8192, result='PASS')
+(ARGS.output / 'gpu-results.json').write_text(json.dumps(report, indent=2) + '\n')
+print(json.dumps(report))

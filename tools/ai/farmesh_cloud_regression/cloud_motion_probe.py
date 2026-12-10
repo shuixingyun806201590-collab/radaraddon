@@ -103,6 +103,9 @@ public final class CloudMotionProbe {
 
     @@DRAW_HELPERS@@
 
+    // Ground-light cache is an explicit separate boundary here. Its complete owner,
+    // frozen uniforms and native GL execution are tested by weather_immersion/lighting.
+    private static void updateGroundShadow(Vec3 c,long t,double p,float sea,double sun,Vec3 light) {}
     private static void groundDepthInputs(CloudProgram shader) {depthInputs(shader);}
     private static void depthInputs(CloudProgram shader) {shader.pair("Resolution",halfWidth,halfHeight);}
     private static void glDisable(int ignored) {}
@@ -503,6 +506,7 @@ final class StormWeatherVisual {static CloudProgram program(){return null;}stati
 final class RegionalPrecipitationRenderer {static boolean enabled;static boolean active(){return enabled;}static CloudProgram drawProgram(){return null;}static void draw(MatrixFixture v,MatrixFixture iv,Vec3 c,long t,double p,int w,int h){}}
 final class CloudWeatherUniforms {static void bind(CloudProgram s,Vec3 c,long t,double p){}static float historyRetain(long t,double p){return 1;}}
 final class CloudPrefixVolume {static CloudProgram prepare(int w,int h){return null;}static void dispatch(MatrixFixture inverse,int scene){}}
+final class CloudGroundShadow {static void bind(CloudProgram s,Vec3 c,long t,double p){}static void bindTexture(CloudProgram s){}}
 class CloudProgram {
     final Map<String,Object> uniforms=new LinkedHashMap<>();Object matrix;final String name;
     CloudProgram(){this("record-only");}CloudProgram(String name){this.name=name;}

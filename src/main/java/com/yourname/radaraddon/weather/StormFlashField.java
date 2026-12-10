@@ -1,6 +1,6 @@
 package com.yourname.radaraddon.weather;
 
-/** Deterministic intracloud lightning, shared game time; independent of loaded chunks and client random state. */
+/** Deterministic cloud-base forks and intracloud lightning; visual geometry never creates a world strike. */
 public final class StormFlashField {
  public static final int LIMIT=4,CELL=6000,PERIOD=240;
  private StormFlashField(){}
@@ -14,11 +14,17 @@ public final class StormFlashField {
    if(age<0||age>=18||tick<Long.MIN_VALUE+age)continue;
    double px=(double)x*CELL+((seed>>>16)&65535)*(CELL/65536.),pz=(double)z*CELL+((seed>>>32)&65535)*(CELL/65536.);
    double dx=px-eyeX,dz=pz-eyeZ,d2=dx*dx+dz*dz;if(d2>14000.*14000)continue;
-   RegionalWeatherField.sample(tick,0,px,pz,weather);if(weather.storm<.65||weather.rain<.25)continue;
+   RegionalWeatherField.sample(tick-age,0,px,pz,weather);if(weather.storm<.65||weather.rain<.25)continue;
    int slot=count;
    if(count==LIMIT){slot=0;for(int i=1;i<LIMIT;i++)if(out[i].distanceSquared>out[slot].distanceSquared)slot=i;if(d2>=out[slot].distanceSquared)continue;}else count++;
    StormFlash flash=out[slot];flash.cellX=x;flash.cellZ=z;flash.born=tick-age;flash.x=px;flash.z=pz;
-   flash.y=1300+weather.variation*1000;flash.span=(float)(350+weather.humidity*450);flash.seed=(int)(seed&65535);flash.distanceSquared=d2;
+   if(((seed>>>8)&3)!=0){
+    // The old 1300..2300m-only sources were buried inside opaque storm clouds from below.
+    // Most forks emerge through the actual cloud base; scene/DH depth clips real terrain.
+    flash.y=weather.cloudBase+120+weather.humidity*120;
+    flash.span=(float)(flash.y-Math.max(-32,weather.cloudBase-260));
+   }else{flash.y=1300+weather.variation*1000;flash.span=(float)(350+weather.humidity*450);}
+   flash.seed=(int)(seed&65535);flash.distanceSquared=d2;
   }
   return count;
  }

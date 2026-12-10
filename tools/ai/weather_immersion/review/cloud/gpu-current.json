@@ -1,0 +1,127 @@
+{
+  "scope": "Actual production GLSL on software EGL; controlled textures/depth. No Forge, BSL framebuffer or hardware FPS claim.",
+  "renderer": "llvmpipe (LLVM 19.1.7, 256 bits)",
+  "version": "4.5 (Core Profile) Mesa 25.0.7-2+deb13u1",
+  "old_composite_selected": false,
+  "checks": 18,
+  "failed": 0,
+  "tests": [
+    {
+      "name": "same_production_density_empty_field_transmits_all_layers",
+      "passed": true
+    },
+    {
+      "name": "actual_volume_cloud_attenuates_ground_but_not_above_slab",
+      "passed": true,
+      "ground_max": 1.7881393432617188e-07
+    },
+    {
+      "name": "shadow_moves_opposite_horizontal_sun_for_actual_density",
+      "passed": true,
+      "centroids": [
+        -11.51306509609666,
+        -412.26401778143986,
+        320.0
+      ]
+    },
+    {
+      "name": "cache_preserves_spatially_clear_and_cloudy_regions",
+      "passed": true
+    },
+    {
+      "name": "bounded_samples_retain_reference_cloud_footprint",
+      "passed": true,
+      "mean_error": 0.006244665011763573,
+      "maximum_error": 0.399658203125,
+      "missed_opaque_fraction": 0.0,
+      "reference_samples": 128
+    },
+    {
+      "name": "actual_composite_distinguishes_cloudy_and_sunny_surface",
+      "passed": true,
+      "cloudy_alpha": 0.30000001192092896,
+      "sunny_alpha": 0.0
+    },
+    {
+      "name": "old_composite_has_no_ground_contrast",
+      "passed": true
+    },
+    {
+      "name": "disabled_cache_preserves_original_composite",
+      "passed": true
+    },
+    {
+      "name": "night_and_above_cloud_slab_do_not_darken_surface",
+      "passed": true
+    },
+    {
+      "name": "sky_is_not_a_shadow_receiver",
+      "passed": true
+    },
+    {
+      "name": "world_position_not_screen_half_controls_shadow",
+      "passed": true,
+      "original_mean": 0.15000000596046448,
+      "shifted_mean": 0.021268129348754883
+    },
+    {
+      "name": "camera_rotation_preserves_world_attached_shadow",
+      "passed": true
+    },
+    {
+      "name": "native_and_dh_and_legacy_depth_planes_agree",
+      "passed": true,
+      "dh_error": 1.1324882507324219e-06,
+      "far_error": 1.1920928955078125e-06
+    },
+    {
+      "name": "cloud_scattering_rgb_is_preserved_over_shadow",
+      "passed": true
+    },
+    {
+      "name": "opaque_cloud_is_never_double_darkened",
+      "passed": true
+    },
+    {
+      "name": "outside_cached_footprint_fails_open",
+      "passed": true
+    },
+    {
+      "name": "water_repair_only_changes_pixels_owned_by_water",
+      "passed": true
+    },
+    {
+      "name": "production_density_cache_to_composite_chain_has_spatial_light",
+      "passed": true,
+      "alpha_max": 0.2999999523162842,
+      "alpha_std": 0.09170465916395187
+    }
+  ],
+  "cache_caps": {
+    "size": 64,
+    "layers": 8,
+    "samples": 16,
+    "draws_per_frame": 1,
+    "density_candidates_per_refresh_frame": 65536,
+    "two_r16f_atlases_bytes": 131072
+  },
+  "timing_scope": "1280x720 compositor with 640x360 RGBA16F/linear cloud history plus complete added R16F cache-layer work at 60fps/5Hz schedule; Mesa llvmpipe paired batches with external glFinish. Not total game time or a GPU speedup.",
+  "paired_timings": [],
+  "source_sha256": {
+    "src/main/resources/assets/radaraddon/shaders/cloud/cumulus.frag": "e04b07558edd47339f6600c7a9d5e0e5e36df1a603ab25990ec2649b40efb834",
+    "src/main/resources/assets/radaraddon/shaders/cloud/ground_shadow.frag": "f242596681f6291152295acdb4aa3d6264d5839952cae452f91670ab898dcf70",
+    "src/main/resources/assets/radaraddon/shaders/cloud/composite.frag": "b978545726944bbfd0f24771afa309e6d89ff888a62035a2d6f3025dc3533938",
+    "src/main/resources/assets/radaraddon/shaders/cloud/depth.glsl": "b703f50e375a12749b47b611465072559e73aa1bc8197277bb4e8cd8881f0ce9",
+    "src/main/resources/assets/radaraddon/shaders/cloud/prefix.comp": "74d8f22e729e2e4918614252d3ac31e80f181c399fc7d438fdb6a4258b9ca6f1",
+    "src/main/resources/assets/radaraddon/shaders/cloud/resolve.frag": "f596b7773cf27135b6d6e431e8979337025ef98bc9aa325f49d9c147e900d461",
+    "src/main/resources/assets/radaraddon/shaders/cloud/lightning.frag": "5235a261ea705c9b35b3499b816dc2376e678c6ffeca9de50cd06f9075d1b250",
+    "src/main/resources/assets/radaraddon/shaders/cloud/volume.glsl": "62094b50dc154566f8d7e97968ca5d28696afc28297e0674b8becd14adaba2d9",
+    "src/main/resources/assets/radaraddon/shaders/cloud/precipitation.vert": "6a9dfcd21488649edbd2a4d2dbbbddd0ead44f777cfb52c7822c8e74448e1faf",
+    "src/main/resources/assets/radaraddon/shaders/cloud/precipitation.frag": "d26f158f166685cce04bc846e00c0dfd2410116bacb404217bbe8728a69e4840",
+    "src/main/resources/assets/radaraddon/shaders/cloud/cumulus.vert": "f4ba1109ac9179d56d05f02d2f1852b7b251394d8e4c36aec1ffe9a1462af119",
+    "src/main/resources/assets/radaraddon/shaders/cloud/storm_light.glsl": "5cd27626fd05d9569313bbc5828d409115982cd2ff4574f314dd6e506f3f7805",
+    "src/main/resources/assets/radaraddon/shaders/cloud/ground_shadow.glsl": "e52eeec880c0cdd8f93d42a7bd550b47ea535e867ac28d5493012545d16e653a",
+    "src/main/resources/assets/radaraddon/shaders/cloud/lightning.vert": "3357726ee01f45fcbc6fc117a7e25b7325cae60c3aa615d67bf3d6519945a481",
+    "src/main/resources/assets/radaraddon/shaders/cloud/disturbance.glsl": "cdf907dec1e0471cc3cd109706b258db801fbb0ac94431a950d295ee3db19caf"
+  }
+}
