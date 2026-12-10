@@ -432,6 +432,25 @@ public final class CampaignFront {
     private static void close(CampaignSavedData d,CampaignSite s){s.state=CampaignSite.CLOSING;s.phase=CampaignSite.WAVE;s.animateTo(0,d.clock);s.transport=null;s.hover=0;d.setDirty();}
     /** 核弹命中的据点：直接关闭（洞收回、敌机撤回、支线撤掉），之后该处是核污染区。 */
     static void destroyByNuke(ServerLevel l,CampaignSavedData d,CampaignSite s){recall(l,d,s);clearSide(l,d,s);close(d,s);}
+    /** Test setup closes missions without synchronously tearing down their component blocks. */
+    static void closeForPacTest(ServerLevel l,CampaignSavedData d,CampaignSite s){
+        recall(l,d,s);for(int[] z:s.side)StrikeZoneOps.endCampaignZone(l,z[0]);
+        s.side.clear();s.sidePos.clear();s.mlrs.clear();close(d,s);
+    }
+    /** A single closed site's small pallet per second; unloaded blocks use a bounded lease, never a synchronous read. */
+    static boolean clearPacTestPallets(ServerLevel l,CampaignSavedData d){
+        for(CampaignSite s:new ArrayList<>(d.sites))if(s.state==CampaignSite.CLOSING){
+            UUID lease=UUID.nameUUIDFromBytes(("pac-test-pallet:"+s.id).getBytes(StandardCharsets.UTF_8));
+            Block b=palletBlock();
+            for(var it=s.pallet.iterator();it.hasNext();){BlockPos p=it.next();
+                if(!CampaignChunks.loaded(l,p)){com.yourname.radaraddon.munition.terrain.AmmoChunkLeases.request(l,lease,new net.minecraft.world.level.ChunkPos(p),com.yourname.radaraddon.munition.terrain.LeasePurpose.EVENT,1);continue;}
+                if(b!=null&&l.getBlockState(p).is(b))l.removeBlock(p,false);it.remove();
+            }
+            if(s.pallet.isEmpty()){com.yourname.radaraddon.munition.terrain.AmmoChunkLeases.release(l,lease);dropGone(l,s);d.sites.remove(s);updateHoles(d);}
+            d.setDirty();return true;
+        }
+        return false;
+    }
 
     // ---------------- 支线 ----------------
     private static void side(ServerLevel l,CampaignSavedData d,CampaignSite s){

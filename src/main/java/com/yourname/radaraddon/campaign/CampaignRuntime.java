@@ -39,6 +39,7 @@ public final class CampaignRuntime {
         com.yourname.radaraddon.munition.terrain.AmmoBaseHeightService.prepare(l);
         com.yourname.radaraddon.munition.terrain.AmmoBaseHeightService.drain(l);
         if(!d.initialized)initialize(l,d);
+        if(CampaignPacTest.prepare(l,d)){CampaignRewards.deliver(l,d);return;}
         long t=System.nanoTime();
         CampaignCombat.tick(l,d);t=CampaignBudget.mark(CampaignBudget.COMBAT,t);CampaignThreats.tick(l,d);t=CampaignBudget.mark(CampaignBudget.THREATS,t);boolean moved=false;
         for(CampaignUnit u:new ArrayList<>(d.units.values())){
@@ -53,16 +54,16 @@ public final class CampaignRuntime {
         t=CampaignBudget.mark(CampaignBudget.ANIMATE,t);
         CampaignWreck.tick(l,d); // shot-down aircraft spiral down before they are removed
         t=CampaignBudget.mark(CampaignBudget.WRECK,t);
-        CampaignMlrs.tick(l,d); // the MLRS side mission's batteries ripple their salvos round by round
+        if(!CampaignPacTest.active(d))CampaignMlrs.tick(l,d); // the MLRS side mission's batteries ripple their salvos round by round
         CampaignGroundTanks.tick(l,d); // GV-5: node T-72s as ground AI tanks (real near players, virtual elsewhere)
-        CampaignCityFlak.tick(l,d); // PL-016 S4b: town air-defence guns (city_siege; works four times a second)
+        if(!CampaignPacTest.active(d))CampaignCityFlak.tick(l,d); // PL-016 S4b: town air-defence guns (city_siege; works four times a second)
         t=CampaignBudget.mark(CampaignBudget.UNITS,t);
         CampaignVillages.tick(l,d); // village scenery is incremental; also covers formerly empty DEPOT/STRIKE nodes
         t=CampaignBudget.mark(CampaignBudget.BASES,t);
         if(d.clock%20!=0)return;
-        if(d.nodes.values().stream().filter(n->!n.depot()).count()<combatSlots(d))createNode(l,d);
-        else if(d.layout==CampaignSingleZone.LAYOUT_SINGLE&&!d.nodes.containsKey(CampaignSingleZone.DEPOT_ID))createDepot(l,d); // ZONE-1: the zone's one engineer depot, after its nine combat nodes
-        if(d.clock%200==0)rebalance(l,d);
+        if(!CampaignPacTest.active(d)&&d.nodes.values().stream().filter(n->!n.depot()).count()<combatSlots(d))createNode(l,d);
+        else if(!CampaignPacTest.active(d)&&d.layout==CampaignSingleZone.LAYOUT_SINGLE&&!d.nodes.containsKey(CampaignSingleZone.DEPOT_ID))createDepot(l,d); // ZONE-1: the zone's one engineer depot, after its nine combat nodes
+        if(!CampaignPacTest.active(d)&&d.clock%200==0)rebalance(l,d);
         t=CampaignBudget.mark(CampaignBudget.NODES,t);
         for(CampaignNode n:d.nodes.values()){
             CampaignPacCycle.tick(d,n);
@@ -71,12 +72,12 @@ public final class CampaignRuntime {
             updateNode(l,d,n);
             t=CampaignBudget.mark(CampaignBudget.NODES,t);
         }
-        CampaignFront.tick(l,d);t=CampaignBudget.mark(CampaignBudget.FRONT,t);
-        CampaignCitySiege.tick(l,d);t=CampaignBudget.mark(CampaignBudget.FRONT,t); // PL-016 S3: town sieges (city_siege, default off)
-        CampaignIntruders.tick(l,d);t=CampaignBudget.mark(CampaignBudget.INTRUDERS,t);
+        if(!CampaignPacTest.active(d))CampaignFront.tick(l,d);t=CampaignBudget.mark(CampaignBudget.FRONT,t);
+        if(!CampaignPacTest.active(d))CampaignCitySiege.tick(l,d);t=CampaignBudget.mark(CampaignBudget.FRONT,t); // PL-016 S3: town sieges (city_siege, default off)
+        if(!CampaignPacTest.active(d))CampaignIntruders.tick(l,d);t=CampaignBudget.mark(CampaignBudget.INTRUDERS,t);
         CampaignBodies.schedule(l,d);t=CampaignBudget.mark(CampaignBudget.SCHEDULE,t);
         CampaignIntel.tick(l,d);t=CampaignBudget.mark(CampaignBudget.INTEL,t);
-        CampaignRaids.tick(l,d);t=CampaignBudget.mark(CampaignBudget.RAIDS,t);
+        if(!CampaignPacTest.active(d))CampaignRaids.tick(l,d);t=CampaignBudget.mark(CampaignBudget.RAIDS,t);
         CampaignRewards.deliver(l,d);t=CampaignBudget.mark(CampaignBudget.REWARDS,t);
         CampaignPoolWarm.tick(l,d);CampaignBudget.mark(CampaignBudget.POOL,t);
         d.prune();
@@ -84,6 +85,7 @@ public final class CampaignRuntime {
         if(moved||d.clock%1200==0||d.nodes.values().stream().anyMatch(n->n.battleStart>=0||n.inTransit!=null||n.placing))d.setDirty();
     }
     @SubscribeEvent public static void unload(LevelEvent.Unload e){if(e.getLevel() instanceof ServerLevel l){CampaignIntel.clear(l);CampaignSight.clear();CampaignCombat.clear(l);com.yourname.radaraddon.vs2.KinematicShipVelocity.clear();CampaignEmcon.clear();java.util.Arrays.fill(COAST,null);java.util.Arrays.fill(SITE_MISSES,0);CampaignTerrain.clearCache(l);CampaignVehicles.clearEnsureBackoff();CampaignIntruders.clear();CampaignWreck.clear();CampaignFront.clearTransient();CampaignCitySiege.clear();}}
+    static void preparePacTest(ServerLevel l,CampaignSavedData d){if(!d.initialized)initialize(l,d);if(d.nodes.values().stream().noneMatch(n->!n.depot()))createNode(l,d);}
     private static void initialize(ServerLevel l,CampaignSavedData d){
         // ZONE-1 (PL-028, user 11-23): a new campaign is one large irregular zone from the world seed (card v2). Old saves
         // were initialized long ago and keep their four zones (layout 0); only this point writes layout 1.
@@ -338,6 +340,7 @@ public final class CampaignRuntime {
         // Coastal launchers also reload during a long battle: +1 per launcher every 2× battle_reload (they ran dry and stayed dry for the whole battle).
         if(supply&&n.coastal()&&n.battleStart>=0&&d.clock>n.battleStart&&d.clock%(reload*2)==0)for(CampaignUnit launcher:d.units.values())if(launcher.node==n.id&&launcher.kind==CampaignKind.ASM&&launcher.alive()&&launcher.ammo<CampaignUnit.ASM_ROUNDS){launcher.ammo++;d.setDirty();}
         if(!CampaignPacCycle.manages(n)&&supply&&n.battleStart>=0&&d.clock>n.battleStart&&d.clock%reload==0){boolean both=(d.clock/reload)%2==0;for(CampaignKind k:new CampaignKind[]{CampaignKind.PAC2,CampaignKind.PAC3}){if(k==CampaignKind.PAC2&&!both)continue;CampaignUnit launcher=component(d,n,k);if(launcher!=null&&launcher.alive()&&launcher.ammo<(k==CampaignKind.PAC3?12:4)){launcher.ammo++;d.setDirty();}}}
+        if(CampaignPacTest.active(d))return; // single-node fixture: no patrols, reinforcements or ambient raids
         if(!n.depot()&&supply&&componentAlive(d,n,CampaignKind.COMMAND)&&d.clock>=n.nextPatrol){d.setDirty();
             long groups=d.units.values().stream().filter(u->u.node==n.id&&u.kind==CampaignKind.FIGHTER&&u.alive()&&!u.reinforcement).map(u->u.group).distinct().count();
             Random r=new Random(l.getSeed()^d.clock^n.id);int count=d.config.patrolSize(r);

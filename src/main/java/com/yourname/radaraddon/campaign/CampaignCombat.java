@@ -23,6 +23,20 @@ public final class CampaignCombat {
         com.yourname.radaraddon.radar.SensorPlatform.ingest(l,origin,range);for(var span:com.yourname.radaraddon.sensor.SensorCore.query(q).spans)if(span.shipId==-31&&(span.pdPass||span.pd>=.28))return true;return false;
     }
     public static void clear(ServerLevel l){SHOTS.remove(l);}
+    /** Cancel hostile saved shots even before the runtime map has been hydrated. Player shots (source 0) survive. */
+    public static Set<UUID> cancelSavedEnemyShots(CampaignSavedData d){
+        Set<UUID> ids=new HashSet<>();
+        for(var it=d.shots.entrySet().iterator();it.hasNext();){var row=it.next();if(row.getValue().getLong("source")==0)continue;
+            ids.add(row.getKey());it.remove();d.impacts.put(row.getKey(),d.clock);}
+        if(!ids.isEmpty())d.setDirty();return ids;
+    }
+    static void cancelEnemyShots(ServerLevel l,CampaignSavedData d){
+        Set<UUID> ids=cancelSavedEnemyShots(d);Map<UUID,CampaignShot> map=SHOTS.get(l);
+        if(map!=null)for(var it=map.entrySet().iterator();it.hasNext();){var row=it.next();if(row.getValue().source==0)continue;
+            CampaignShot shot=row.getValue();ids.add(row.getKey());shot.ended=true;if(shot.shell!=null)shot.shell.discard();it.remove();}
+        for(UUID id:ids){d.shots.remove(id);d.impacts.put(id,d.clock);ActiveMissileIndex.remove(l,id);AmmoChunkLeases.release(l,id);WeaponFlightChunkSupport.forget(l,id);}
+        if(!ids.isEmpty())d.setDirty();
+    }
     public static Collection<CampaignShot> shots(ServerLevel l){return SHOTS.getOrDefault(l,Map.of()).values();}
     public static Entity resolve(ServerLevel l,UUID id){CampaignShot s=SHOTS.getOrDefault(l,Map.of()).get(id);if(s==null||s.ended||s.shell==null||s.shell.isRemoved())return null;
         CampaignSavedData d=CampaignSavedData.get(l);return d.enabled&&!d.paused?s.shell:null;} // a frozen (paused/disabled) shot is not an inbound threat

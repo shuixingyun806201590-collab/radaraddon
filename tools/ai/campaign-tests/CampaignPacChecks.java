@@ -57,6 +57,29 @@ public final class CampaignPacChecks {
         check(!CampaignPacCycle.repairReady(n,p2,100+CampaignPacCycle.REPAIR-1,18000,false,false,false),"partial PAC loss cannot repair in 15 minutes");
         check(CampaignPacCycle.repairReady(n,p2,100+CampaignPacCycle.REPAIR,18000,false,false,false),"partial PAC loss repaired at 3h");
         n.type="COASTAL";n.pacEmptyAt=-1;fresh2.ammo=0;fresh3.ammo=0;CampaignPacCycle.tick(d,n);check(n.pacEmptyAt==-1,"coastal lifecycle unchanged");
+        CampaignSavedData fixture=new CampaignSavedData();
+        check(CampaignPacTest.nearest(fixture,Vec3.ZERO)==null,"empty fixture has no bogus node");
+        CampaignNode near=new CampaignNode();near.id=2;near.zone=0;near.pos=new Vec3(100,900,0);near.disabled=true;
+        CampaignNode far=new CampaignNode();far.id=3;far.zone=0;far.pos=new Vec3(500,0,0);
+        CampaignNode radarOnly=new CampaignNode();radarOnly.id=4;radarOnly.zone=0;radarOnly.type="RADAR";radarOnly.pos=new Vec3(5,0,0);
+        fixture.nodes.put(2,near);fixture.nodes.put(3,far);fixture.nodes.put(4,radarOnly);
+        check(CampaignPacTest.nearest(fixture,Vec3.ZERO)==near,"nearest PAC includes destroyed nodes, ignores height and closer non-PAC");
+        near.type="RADAR";far.type="STRIKE";
+        check(CampaignPacTest.nearest(fixture,Vec3.ZERO)==radarOnly,"without PAC choose nearest combat-node position to rebuild");
+        fixture.pacTestNode=4;fixture.pacTestReset=true;fixture.pacTestCreative=0;
+        CampaignSavedData fixtureReload=CampaignSavedData.load(fixture.save(new CompoundTag()));
+        check(CampaignPacTest.active(fixtureReload)&&fixtureReload.pacTestNode==4&&fixtureReload.pacTestReset,"test cleanup survives reload");
+        check(fixtureReload.pacTestCreative==0,"previous creative hostility saved");
+        CompoundTag beforeFixture=fixture.save(new CompoundTag());beforeFixture.remove("pacTestNode");beforeFixture.remove("pacTestReset");
+        check(!CampaignPacTest.active(CampaignSavedData.load(beforeFixture)),"old saves do not accidentally enter test mode");
+        UUID enemyShot=UUID.randomUUID(),playerShot=UUID.randomUUID();
+        CompoundTag enemyTag=new CompoundTag();enemyTag.putLong("source",12);enemyTag.putBoolean("impactPending",true);
+        CompoundTag playerTag=new CompoundTag();playerTag.putLong("source",0);
+        fixture.shots.put(enemyShot,enemyTag);fixture.shots.put(playerShot,playerTag);
+        check(CampaignCombat.cancelSavedEnemyShots(fixture).contains(enemyShot),"test cancels persisted enemy shot before hydration");
+        check(!fixture.shots.containsKey(enemyShot)&&fixture.shots.containsKey(playerShot),"player shot preserved, pending hostile impact removed");
+        check(fixture.impacts.containsKey(enemyShot),"cancellation receipt prevents duplicate enemy re-adoption");
+        check(CampaignCombat.cancelSavedEnemyShots(fixture).isEmpty(),"enemy cancellation is idempotent");
         System.out.println("PASS PAC lifecycle: "+checks+" checks");
     }
 }
