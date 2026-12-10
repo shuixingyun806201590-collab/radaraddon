@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.mixin;
 
 import com.yourname.radaraddon.world.RiderSupportHeight;
+import com.yourname.radaraddon.world.FlightReadScope;
 import com.yourname.radaraddon.world.RiderWorldHeight;
 import java.util.function.BiFunction;
 import net.minecraft.core.BlockPos;
@@ -30,6 +31,7 @@ public abstract class MixinRiderWorldBlockCollisions {
     @Shadow(aliases = "f_186392_", remap = false) @Final private AABB box;
     @Shadow(aliases = "f_186394_", remap = false) @Final private Cursor3D cursor;
     @Unique private ServerPlayer radaraddon$heightRider;
+    @Unique private ServerPlayer radaraddon$supportRider;
 
     @Inject(method = "<init>", at = @At("RETURN"), remap = false, require = 1)
     private void radaraddon$worldBox(CollisionGetter world, Entity entity, AABB input, boolean suffocatingOnly,
@@ -37,6 +39,8 @@ public abstract class MixinRiderWorldBlockCollisions {
         if (entity instanceof ServerPlayer p && world == p.level() && world.getClass() == ServerLevel.class
                 && RiderSupportHeight.outside(input.minY, input.maxY, world.getMinBuildHeight(), world.getMaxBuildHeight()))
             radaraddon$heightRider = p;
+        if (entity instanceof ServerPlayer p && world == p.level() && FlightReadScope.support(p))
+            radaraddon$supportRider = p;
     }
 
     @Group(name = "radaraddonWorldCollisionColumn", min = 1, max = 1)
@@ -56,6 +60,10 @@ public abstract class MixinRiderWorldBlockCollisions {
     }
 
     @Unique private BlockGetter radaraddon$column(CollisionGetter world, int cx, int cz, int x, int z) {
+        ServerPlayer support = radaraddon$supportRider;
+        if (support != null && FlightReadScope.support(support) && world instanceof ServerLevel level
+                && RiderWorldHeight.missingWorldColumn(support, level, cx, cz))
+            return EmptyBlockGetter.INSTANCE;
         ServerPlayer player = radaraddon$heightRider;
         if (player != null && world instanceof ServerLevel level
                 && RiderSupportHeight.outside(box.minY, box.maxY, level.getMinBuildHeight(), level.getMaxBuildHeight())

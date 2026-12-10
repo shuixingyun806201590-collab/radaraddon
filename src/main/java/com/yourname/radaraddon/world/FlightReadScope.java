@@ -1,0 +1,15 @@
+package com.yourname.radaraddon.world;
+
+/** Narrow, nested read scopes; values are restored in finally, never shared across threads. */
+public final class FlightReadScope {
+    private static final ThreadLocal<Object> WEATHER = new ThreadLocal<>();
+    private static final ThreadLocal<Object> SUPPORT = new ThreadLocal<>();
+    private FlightReadScope() {}
+
+    public static Object enterWeather(Object level) { Object previous = WEATHER.get(); WEATHER.set(level); return previous; }
+    public static void leaveWeather(Object previous) { WEATHER.set(previous); }
+    public static boolean weather(Object level) { return level != null && WEATHER.get() == level; }
+    public static Object enterSupport(Object player) { Object previous = SUPPORT.get(); SUPPORT.set(player); return previous; }
+    public static void leaveSupport(Object previous) { SUPPORT.set(previous); }
+    public static boolean support(Object player) { return player != null && SUPPORT.get() == player; }
+}

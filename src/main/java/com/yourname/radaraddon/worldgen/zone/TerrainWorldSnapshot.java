@@ -127,7 +127,8 @@ public final class TerrainWorldSnapshot {
 
 	static void close(TerrainWorldScope scope, TerrainWorldScope previous) {
 		if (BOUND.get() != scope) throw new IllegalStateException("Terrain scopes must close in order on their owning thread");
-		if (previous == null) BOUND.remove();
-		else BOUND.set(previous);
+		// Keep an empty slot: the next unbound density query must not allocate a new
+		// ThreadLocalMap.Entry. A null value retains neither a scope nor a world.
+		BOUND.set(previous);
 	}
 }

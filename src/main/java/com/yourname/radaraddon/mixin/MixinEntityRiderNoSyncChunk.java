@@ -6,6 +6,7 @@ import com.yourname.radaraddon.munition.runtime.MunitionRuntime;
 import com.yourname.radaraddon.vs2.VsAheadConfig;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import com.yourname.radaraddon.world.RiderSupportHeight;
+import com.yourname.radaraddon.world.FlightReadScope;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -49,12 +50,17 @@ public abstract class MixinEntityRiderNoSyncChunk {
 	private Optional<BlockPos> radaraddon$support(Level level, Entity entity, AABB feet, boolean onGround, Vec3 movement) {
 		if (onGround && movement == null && entity instanceof ServerPlayer player && level instanceof ServerLevel server
 				&& player.level() == server && !server.isDebug()
-				&& RiderSupportHeight.outside(feet.minY, feet.maxY, server.getMinBuildHeight(), server.getMaxBuildHeight())
 				&& RiderChunkGate.onServerThread() && VsAheadConfig.riders()) {
 			Entity seat = player.getVehicle();
 			if (seat != null && RiderChunkGate.movingSeat(player, seat) && radaraddon$createSeat.equals(BuiltInRegistries.ENTITY_TYPE.getKey(seat.getType()))
 					&& VsPhysics.isShipyardBlock(server, seat.blockPosition()) && !VsPhysics.isShipyardBlock(server, player.blockPosition())) {
-				return Optional.empty();
+				if (RiderSupportHeight.outside(feet.minY, feet.maxY, server.getMinBuildHeight(), server.getMaxBuildHeight()))
+					return Optional.empty();
+				// A carried passenger's VS deck contact is already established. Query resident world
+				// supports normally, but never wait for terrain below the flying seat to become FULL.
+				Object previous = FlightReadScope.enterSupport(player);
+				try { return level.findSupportingBlock(entity, feet); }
+				finally { FlightReadScope.leaveSupport(previous); }
 			}
 		}
 		return level.findSupportingBlock(entity, feet);

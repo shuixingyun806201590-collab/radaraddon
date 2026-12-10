@@ -19,6 +19,7 @@
         "MixinEntityChunkFree",
         "MixinRegionalWeather",
         "MixinRegionalWeatherChunk",
+        "MixinWeatherBiomeNoWait",
         "MixinServerLevelChunkFreeTick",
         "MixinEntityAircDry",
         "create.MixinContraptionEyeFluid",

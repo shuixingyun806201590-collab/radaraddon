@@ -2,11 +2,16 @@ package com.yourname.radaraddon.mixin;
 
 import com.yourname.radaraddon.world.RiderChunkGate;
 import com.yourname.radaraddon.world.ChunkDemand;
+import com.yourname.radaraddon.world.FlightReadScope;
 import net.minecraft.server.level.ServerChunkCache;
+import net.minecraft.server.level.ChunkHolder;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.ChunkStatus;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
@@ -20,16 +25,37 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  */
 @Mixin(value = ServerChunkCache.class, priority = 2090)
 public abstract class MixinServerChunkCacheRiderNoWait {
+	@Shadow(aliases = "m_8364_", remap = false)
+	private ChunkHolder getVisibleChunkIfPresent(long pos) { throw new AssertionError(); }
+
+	@Unique
+	private ChunkAccess radaraddon$weatherBiomeNow(ServerChunkCache self, int x, int z) {
+		ChunkAccess ready = self.getChunkNow(x, z);
+		if (ready != null) return ready;
+		ChunkHolder holder = getVisibleChunkIfPresent(ChunkPos.asLong(x, z));
+		if (holder == null) return null;
+		// Preserve already-completed BIOMES even before FULL. Never schedule, ticket or join it.
+		var future = holder.getFutureIfPresent(ChunkStatus.BIOMES);
+		if (!future.isDone() || future.isCompletedExceptionally()) return null;
+		return future.getNow(ChunkHolder.UNLOADED_CHUNK).left().orElse(null);
+	}
+
 	@org.spongepowered.asm.mixin.Unique
 	private static final boolean radaraddon$traceBrakeRead = Boolean.getBoolean("hse.transitionDiagnostics");
 	@Inject(method = {"getChunk(IILnet/minecraft/world/level/chunk/ChunkStatus;Z)Lnet/minecraft/world/level/chunk/ChunkAccess;",
 			"m_7587_(IILnet/minecraft/world/level/chunk/ChunkStatus;Z)Lnet/minecraft/world/level/chunk/ChunkAccess;"}, at = @At("HEAD"), cancellable = true, remap = false, require = 0)
 	private void radaraddon$riderNoWait(int x, int z, ChunkStatus status, boolean create, CallbackInfoReturnable<ChunkAccess> cir) {
+		ServerChunkCache self = (ServerChunkCache) (Object) this;
+		// LevelReader.getNoiseBiome already falls back to getUncachedNoiseBiome on null.
+		// Only the weather biome operation may use this; FULL/BE reads keep their original guarantees.
+		if (!create && status == ChunkStatus.BIOMES && FlightReadScope.weather(self.getLevel())) {
+			cir.setReturnValue(radaraddon$weatherBiomeNow(self, x, z));
+			return;
+		}
 		if (!RiderChunkGate.onServerThread()) {
 			RiderChunkGate.offThread(1);
 			return;
 		}
-		ServerChunkCache self = (ServerChunkCache) (Object) this;
 		boolean traceBrake = radaraddon$traceBrakeRead && self.getLevel() instanceof ServerLevel level && ChunkDemand.tracingBrakeReads(level);
 		if (!traceBrake && !RiderChunkGate.needsChunkReadCheck()) return;
 		if (self.getChunkNow(x, z) != null) return;

@@ -54,7 +54,7 @@ public final class SamNode {
   p.mulPose(Axis.XP.rotationDegrees(rotation[0]+a[1].sample(t,0,0)));
   p.scale(sx,sy,sz);p.translate(-pivot[0],-pivot[1],-pivot[2]);
   var pose=p.last();
-  for(float[] q:icon&&iconQuads!=null?iconQuads:quads)for(int i=0;i<32;i+=8)out.vertex(pose.pose(),q[i],q[i+1],q[i+2]).color(1f,1f,1f,1f).uv(q[i+3],q[i+4]).overlayCoords(overlay).uv2(light).normal(pose.normal(),q[i+5],q[i+6],q[i+7]).endVertex();
+  SamMeshVertices.draw(icon&&iconQuads!=null?iconQuads:quads,pose,out,light,overlay);
   for(SamNode child:children)child.draw(p,out,light,overlay,mask,ages,icon);
   p.popPose();
  }
