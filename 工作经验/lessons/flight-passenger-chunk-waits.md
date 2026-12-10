@@ -38,3 +38,4 @@ SeatblockBlock.sit 在座椅原方块坐标创建 Seat2Entity，正常 startRidi
 入口：RiderWorldHeight、MixinEntityRiderNoSyncChunk、MixinEntityWetAirNoWait、WetAirReadTransform、FlightReadScope；专项 tools/ai/flight_stalls_1211。
 
 眼部也须单独核对：052609完整包tick810同步等块栈经MixinContraptionEyeFluid；旧判断仅含Create contraption/探针，漏真实乘员。新增复用missingFluidCell的窄分支，pending票不算FULL。独立69项含旧码反例、旧22/身体108回归过；新分支实机待验，完整状态见任务卡。
+后续isInWall也出现同步等块；独立WALL作用域只包原anyMatch，混合已加载墙仍判true。独立98项过，实机待验。
