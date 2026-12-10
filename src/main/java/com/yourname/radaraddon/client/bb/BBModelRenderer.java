@@ -9,6 +9,7 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
+import org.joml.Vector4f;
 
 public final class BBModelRenderer {
 
@@ -108,6 +109,10 @@ public final class BBModelRenderer {
         Pose last = matrixStack.last();
         Matrix4f positionMatrix = last.pose();
         Matrix3f normalMatrix = last.normal();
+        // Match VertexConsumer's matrix overloads without allocating transform
+        // scratch for every vertex. Keep the complete consumer path for shader wrappers.
+        Vector4f position = new Vector4f();
+        Vector3f normal = new Vector3f();
 
         for (BBFace face : cube.getFaces()) {
             if (face.texture == null) {
@@ -120,13 +125,10 @@ public final class BBModelRenderer {
 
             for (int i = 0; i < 4; i++) {
                 BBFace.BBVertex v = face.vertices[i];
-                vertexConsumer.vertex(positionMatrix, v.x, v.y, v.z)
-                        .color(red, green, blue, alpha)
-                        .uv(v.u, v.v)
-                        .overlayCoords(OverlayTexture.NO_OVERLAY)
-                        .uv2(light)
-                        .normal(normalMatrix, v.nx, v.ny, v.nz)
-                        .endVertex();
+                position.set(v.x, v.y, v.z, 1.0F).mul(positionMatrix);
+                normal.set(v.nx, v.ny, v.nz).mul(normalMatrix);
+                vertexConsumer.vertex(position.x(), position.y(), position.z(), red, green, blue, alpha,
+                        v.u, v.v, OverlayTexture.NO_OVERLAY, light, normal.x(), normal.y(), normal.z());
             }
         }
     }
