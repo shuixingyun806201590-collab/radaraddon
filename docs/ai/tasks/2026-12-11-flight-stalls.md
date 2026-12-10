@@ -53,3 +53,4 @@
 - 草方块增加单独ReadyGrassArea/MixinGrassReadyArea：仅强化原随机tick的两处isAreaLoaded守卫，原false直接保留，原true还需原radius1/3涵盖的至多4个列全部getChunkNow就绪；否则延后本次随机tick。没有改全局hasChunk或丢弃邻居更新。此改动不保证覆盖守卫前canBeGrass读取或更远递归邻居链。
 - 独立review_pac复核：fluid真实Forge/VS方法描述符与无参HEAD覆盖检查、100项生产scope/helper/hook边界过；草真实两个调用点、10115项生产整类与wrapper检查过，包括极值/负坐标、原false、已加载、异常、非真实world。完整Mixin/游戏待下一候选验证，测试不能代替实机。
 - 前台032356已END2200：300起FPS33.36/low3.04/max1042ms，TPS19.73；1000起FPS44.78/low8.98/max194ms、TPS20.00。仍不流畅，不能仅归为后台桌面。后续准备单一配置变量FLIGHT_DH_THREADS=2（只改测试副本DH并发4→2，画质/视距不变，尚未运行），检验后台竞争假设。
+- ebd328b10首次构建未过：项目编译MixinExtras0.3.5没有WrapMethod（真实运行别的依赖提供新版，不能据运行栈假定编译API）。已改现有WrapOperation包baseTick的唯一m_20073_()Z body-fluid调用，Named/SRG group min1/max1；该外层调用覆盖Forge两重载及VS无参HEAD，返回后的眼部读不在scope。不升级依赖。独立实际Forge调用链和0.3.5 API真实javac、108项最终生产方法边界过；compileJava过，准备重新封存。先前“双wrapper”方案已被此入口替代。

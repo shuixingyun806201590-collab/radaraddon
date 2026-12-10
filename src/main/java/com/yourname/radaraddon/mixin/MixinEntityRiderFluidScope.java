@@ -1,36 +1,43 @@
 package com.yourname.radaraddon.mixin;
 
-import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.yourname.radaraddon.world.FlightReadScope;
 import com.yourname.radaraddon.world.RiderChunkGate;
 import com.yourname.radaraddon.world.RiderWorldHeight;
-import java.util.function.Predicate;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Group;
 
-/** Covers the original Forge fluid scan and VS's installed after-scan hook, without skipping either. */
+/** The original base-tick body-fluid call covers both Forge overloads and VS's installed hook. */
 @Mixin(Entity.class)
 public abstract class MixinEntityRiderFluidScope {
-    @WrapMethod(method = "updateFluidHeightAndDoFluidPushing()V", remap = false, require = 1)
-    private void radaraddon$allFluidReader(Operation<Void> original) {
-        Object previous = FlightReadScope.enterFluid(radaraddon$fluidOwner());
-        try { original.call(); }
-        finally { FlightReadScope.leaveFluid(previous); }
+    @Group(name = "radaraddonBodyFluidRead", min = 1, max = 1)
+    @WrapOperation(method = "m_6075_()V", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;m_20073_()Z"),
+            remap = false, require = 0)
+    private boolean radaraddon$fluidBodySrg(Entity entity, Operation<Boolean> original) {
+        return radaraddon$fluidBody(entity, original);
     }
 
-    @WrapMethod(method = "updateFluidHeightAndDoFluidPushing(Ljava/util/function/Predicate;)V", remap = false, require = 1)
-    private void radaraddon$fluidReader(Predicate<?> predicate, Operation<Void> original) {
-        Object previous = FlightReadScope.enterFluid(radaraddon$fluidOwner());
-        try { original.call(predicate); }
+    @Group(name = "radaraddonBodyFluidRead", min = 1, max = 1)
+    @WrapOperation(method = "baseTick()V", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;updateInWaterStateAndDoFluidPushing()Z"),
+            remap = false, require = 0)
+    private boolean radaraddon$fluidBodyNamed(Entity entity, Operation<Boolean> original) {
+        return radaraddon$fluidBody(entity, original);
+    }
+
+    @Unique
+    private boolean radaraddon$fluidBody(Entity entity, Operation<Boolean> original) {
+        Object previous = FlightReadScope.enterFluid(radaraddon$fluidOwner(entity));
+        try { return original.call(entity); }
         finally { FlightReadScope.leaveFluid(previous); }
     }
 
     @Unique
-    private Object radaraddon$fluidOwner() {
-        Entity self = (Entity) (Object) this;
+    private static Object radaraddon$fluidOwner(Entity self) {
         if (self instanceof ServerPlayer player && !(player instanceof net.minecraftforge.common.util.FakePlayer)
                 && RiderChunkGate.onServerThread() && RiderWorldHeight.isFlightSeat(player.getVehicle())
                 && RiderChunkGate.movingSeat(player, player.getVehicle())) return player;
