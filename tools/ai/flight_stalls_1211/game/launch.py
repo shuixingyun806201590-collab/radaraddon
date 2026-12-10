@@ -119,6 +119,13 @@ def worker(args,run):
         changed,count=re.subn(r'^([ \t]*threads[ \t]*=[ \t]*)\d+[ \t]*$',lambda m:m[1]+ground_threads,ground_config.read_text(encoding='utf8'),flags=re.M)
         assert count==1
         ground_config.write_text(changed,encoding='utf8')
+    terrain_mode=os.environ.get('FLIGHT_TERRAIN_MODE')
+    if terrain_mode is not None:
+        assert terrain_mode in ('native','legacy')
+        ground_config=game/'config/radaraddon-dhground.toml'
+        changed,count=re.subn(r'^([ \t]*terrainMode[ \t]*=[ \t]*)"(?:native|legacy|off)"[ \t]*$',lambda m:m[1]+'"'+terrain_mode+'"',ground_config.read_text(encoding='utf8'),flags=re.M)
+        assert count==1
+        ground_config.write_text(changed,encoding='utf8')
     c2me_threads=os.environ.get('FLIGHT_C2ME_THREADS')
     if c2me_threads is not None:
         assert c2me_threads in ('2','3','4','6','8','9')
@@ -149,7 +156,7 @@ def worker(args,run):
        'privateDesktop':None if visible else desktop,'visibleDesktop':desktop if visible else None,'viewDistance':13,'distant':64,'seedInputFiles':['level.dat'],'modCount':len(names)+2,'safepointLogging':True,
        'case':os.environ['FLIGHT_CASE'],'dhThreadsOverride':dh_threads,'groundThreadsOverride':ground_threads,'groundConfigSha256':digest(game/'config/radaraddon-dhground.toml'),'optionsSha256':digest(game/'options.txt'),'dhConfigSha256':digest(game/'config/DistantHorizons.toml'),
        'riderConfigSha256':digest(game/'config/radaraddon-vsahead.toml'),'options':{k:re.search('(?m)^'+k+':(.*)$',options)[1].strip() for k in ('renderDistance','simulationDistance','enableVsync','maxFps','graphicsMode','resourcePacks')}}
-    meta.update(dhVersion=os.environ['DH_AB_VERSION'],dhJarSha256=digest(dh),dhFilename=dh.name,
+    meta.update(terrainModeOverride=terrain_mode,dhVersion=os.environ['DH_AB_VERSION'],dhJarSha256=digest(dh),dhFilename=dh.name,
                 c2meThreadsOverride=c2me_threads,c2meConfigSha256=digest(game/'config/c2me.toml'))
     meta.update(chunkPhotos='false',entityWitness='false',groundCase='false',transitionDiagnostics=False)
     meta['diagnosticLookDown']=os.environ.get('HAIHOU_TEST_LOOK_DOWN','0')=='1'

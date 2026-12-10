@@ -75,3 +75,10 @@
 - 单列模式第二轮32格仍慢30–36%（344–359→469ms，分配持平），8格改为203–219ms/71.9MB，说明仍需按实际网格分流。第三稿新增owner road/RoadTerrain、RoadHeights：3参column(x,z,spacing)默认透传旧2参；RoadHeights传当前cell；RoadNoise spacing<=0或>=16和无spacing的旧2参全部保留原整列扫描，单独floor/surface也恢复原getBaseHeight。仅0<spacing<16使用单列缓存；不改任何采样坐标/网格/路由参数。四文件未提交/未构建，review_pac正在验证第三稿真实入口、默认透传、稀疏/细网性能和必要道路算法回归；无MC进程。两轮失败日志已保留，City尚未改。
 - 第三稿经真实RoadHeights入口基准：32格旧313–344/新313–344ms，约247MB两侧相同；8格旧313–328/新188ms、246→72–73MB；2格旧344/新31–47ms、248→14.7MB。余等价性/算法回归仍由review_pac完成。随后新增owner CampaignCityNoise+CampaignCities：主线程批准门捕获脱离Level的输入，每worker原生缓存；原固定8格memo/floor/water、世界河水修正和未知生成器fallback保留。两城市文件未提交/未构建，等待独立审查与双查询基准；后续需整包城市/道路与旧genRaw差分，不能只拿独立计算成绩算FPS完成。
 - 最终独立review_pac无剩余阻断：道路1413、旧切片9、共享Ammo573、城市598项过（真实私有包区域配方、河水、两worker、失效、原8格gen入口）。城市256点512查询最终CPU562–609→187–203ms，分配482→74MB；capture实际ServerLevel与Forge/C2ME混入待整包验证。探针height-v2已实际SRG编译：预热期增加实际CampaignCities.genTerrain ground/water对旧CampaignTerrain.genRaw的324点差分，并验证实际RoadNoise.capture后2/8/32三spacing对旧2参整列路径972点；不在飞行测量期间做这些额外计算。准备提交及完整封存。
+
+## 05:19 同条件交战与腹地复测
+- 源码ffc9b19795f4 / clean完整reobf+seal成功，SHA256 872d4ad108c6761cf76b5bc26676e93fdbad9ef1aba849dc435c7ccbc3095cb5。候选candidate-ffc9b1979.jar，构建日志build/perf-20261211/build-ffc9b1979.log。
+- 050433-candidate（height-v2、DH1/ground2/C2ME4）：真实服务器主线程捕获后HEIGHT_RUNTIME_PASS checks=324 min=33 max=120 snapshot=true cityEntryChecks=324 roadChecks=972；实际Forge/C2ME环境新旧高度一致。PAC3真实命中后610离座，300–600仅18.54TPS/19.40FPS；诊断探针与短窗口不能冒充固定v4全程验收。
+- 050959-candidate-2cd6c使用冻结PAC v4、与043033相同DH1/ground2/C2ME4配置和世界模板；1911离座INCOMPLETE。300–1000墙钟TPS20.008，平均FPS18.818，tick均33.75/P95 69.14/max361.29ms，帧P99 143.93/max267.55ms。对照cf043033的20TPS/21.50FPS，未证明城市道路缓存带来整场FPS收益；后台处理更快仍可能持续占满worker。不可用微基准代替流畅验收。
+- 同窗JFR：town-search1658、base-height1470/1450、roads1451、Server813、Render666个样本；Render中BER139、FleetLauncher56、DhGroundMesh56、Xaero66，均为inclusive采样，不相加当精确CPU占比。道路线程已有历史MIN_PRIORITY饿死记录，不盲目恢复低优先级。
+- 051654-candidate-5584c / ffc / inland-v2已启动，DH1/ground2/C2ME4，真实腹地20000,290,9000，需核对实际速度/高度及转弯；不并行游戏/重构建。原包仍C6405611，原配置/存档未动。
