@@ -36,6 +36,7 @@
         "MixinEntityRiderBubbleNoWait",
         "MixinLavaReadyCells",
         "MixinLivingEntityRiderTravelNoWait",
+        "MixinEntityRiderMovementReads",
         "MixinGrassReadyArea",
         "MixinRiderWorldBlockCollisions",
         "MixinCanaryRiderWorldHeight",
