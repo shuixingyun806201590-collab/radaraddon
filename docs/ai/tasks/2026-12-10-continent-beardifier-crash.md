@@ -24,3 +24,13 @@
 - 为保留现有功能，将 013489afb 合入本分支；仅 CampaignRuntime 卸载附近冲突，保留 VillageFarWork.clear 和 preparePacTest 两者，交接同时保留最新 DH/天气条目与本轮条目。
 - d6dd95869 已完整 reobf/seal 通过，但缺上述现装更新，明确不部署；合线后重新运行 PAC 与大陆专项并完整构建。
 - review_pac 独立只读审查 d6dd95869 未见阻断，核对真实 MC 源码及 Integrated API 字节码；未运行游戏。
+
+## 最终交付
+- 游戏源码 e33c6b499208，clean；最终合线 `continentStructureChecks` 40 + `pacCycleChecks` 46 PASS，reobfJar/sealCores BUILD SUCCESSFUL 2m7s（build/continent-pac-integrated-release.log）。修复源码合线前后未变。
+- review_pac 独立复核合线：卸载清理和 preparePacTest 同时保留；DH 静态准备不创建防空节点/战役单位，测试模式仍限制城市防空发射。未实际启动游戏，未重复全面审查 PR31/32。
+- 封存 r/p/f 存在且 Work 明文类不在包中，包含 CampaignPacCycle 和 ContinentNoStructures；SHA256 9f8a42955c3e01dfe64e07ef4e4e53b24d0ffcdc417a1043c5d25bc01255af8a。
+- 已确认无 MC 进程，再校验旧包仍为 E153149D，备份后替换海猴，回读 hash 一致。证据/旧包/新包：D:/CodexBuilds/releases/continent-pac-integrated-20261210-e33c6b499208。其他整合包/专服/存档/配置未修改。
+- 协议 campaign=12、dh_ground=15；本次结构采样修复没有增加网络字段。
+- 本地源码已提交；git push origin 因 GitHub 连接 300 秒超时失败，未声称已推送。
+- 后续实机：进入同一大陆区域生成新块，测试 /campaign test pac，观察保存退出；Integrated API 空指针应不再由独立采样触发。PalettedContainer 矿物生成并发、其他模组日志不在本次实机已通过范围。
+- 合线 diff --check 命中 PR31/32 既有测试原文末尾空白，保留原始证据；本轮自行修改内容 diff --check 无问题。workspace.py check 既有文档预算失败已如上记录。
