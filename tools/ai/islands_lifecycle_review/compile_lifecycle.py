@@ -16,7 +16,7 @@ GROUPS = {
                       "TerrainPackPolicy", "ZoneTerrainEvents"],
     "worldgen/continent": ["ContinentGuide", "ContinentGuideBuilder", "ContinentTerrain", "ContinentField", "ContinentShaping",
                            "GuideMath", "GapFill", "ContinentRegion", "ContinentRegionDensity", "ContinentTransitionSampler",
-                           "ContinentNativeColumns", "ContinentNoiseChunk",
+                           "ContinentNativeColumns", "ContinentNoiseChunk", "ContinentNoStructures",
                            "ContinentWorldOverlay", "TerrainBaseFingerprint", "ContinentRouterReview", "ContinentTerrainEvents",
                            "ContinentRiverWaterFeature", "ContinentFillGapsFeature"],
     "campaign": ["CampaignZoneSpec", "CampaignSingleZone"],

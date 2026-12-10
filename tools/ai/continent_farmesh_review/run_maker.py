@@ -19,7 +19,7 @@ SOURCES = [P + "dhground/" + name + ".java" for name in (
 )] + [P + "worldgen/continent/" + name + ".java" for name in (
     "ContinentField", "ContinentGuide", "ContinentGuideBuilder", "ContinentShaping", "ContinentTerrain",
     "ContinentSurface", "ContinentRegion", "ContinentRegionDensity", "ContinentWorldOverlay", "ContinentTransitionSampler",
-    "ContinentNativeColumns", "ContinentNoiseChunk", "GuideMath", "GapFill",
+    "ContinentNativeColumns", "ContinentNoiseChunk", "ContinentNoStructures", "GuideMath", "GapFill",
 )] + [P + "worldgen/zone/" + name + ".java" for name in (
     "ZoneDistanceTable", "ZoneFieldConstants", "ZoneTerrain", "TerrainWorldSnapshot", "TerrainWorldScope",
 )] + [P + "campaign/CampaignSingleZone.java"]

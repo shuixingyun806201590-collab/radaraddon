@@ -18,7 +18,7 @@ GROUPS = {
                       "TerrainWorldSnapshot", "TerrainWorldScope", "TerrainPackPolicy", "TerrainPackSelection"],
     "worldgen/continent": ["ContinentGuide", "ContinentGuideBuilder", "ContinentTerrain", "ContinentShaping",
                            "ContinentField", "GuideMath", "GapFill", "ContinentSurface", "ContinentRouterReview",
-                           "ContinentRegion", "ContinentRegionDensity", "ContinentTransitionSampler", "ContinentWorldOverlay", "ContinentNativeColumns", "ContinentNoiseChunk"],
+                           "ContinentRegion", "ContinentRegionDensity", "ContinentTransitionSampler", "ContinentWorldOverlay", "ContinentNativeColumns", "ContinentNoiseChunk", "ContinentNoStructures"],
     "dhground": ["DhGroundContinent", "DhGroundTile", "DhGroundFine", "DhGroundSplit", "DhGroundMeshMath",
                  "DhGroundColours", "DhGroundWater", "DhGroundFineSurface"],
     "munition/terrain": ["AmmoHeightColumn", "AmmoHeightCapture", "AmmoVanillaHeightColumn", "AmmoVanillaHeightSampler",

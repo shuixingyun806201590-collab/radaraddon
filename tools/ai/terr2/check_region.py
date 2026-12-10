@@ -10,7 +10,7 @@ SOURCE = ROOT / "src/main/java/com/yourname/radaraddon"
 GROUPS = {
     "worldgen/zone": ["ZoneDistanceTable", "ZoneTerrain", "ZoneFieldConstants", "TerrainWorldSnapshot", "TerrainWorldScope"],
     "worldgen/continent": ["ContinentGuide", "ContinentGuideBuilder", "ContinentTerrain", "ContinentShaping", "ContinentField",
-                          "GuideMath", "GapFill", "ContinentRegion", "ContinentRegionDensity", "ContinentTransitionSampler", "ContinentWorldOverlay", "ContinentNativeColumns", "ContinentNoiseChunk"],
+                          "GuideMath", "GapFill", "ContinentRegion", "ContinentRegionDensity", "ContinentTransitionSampler", "ContinentWorldOverlay", "ContinentNativeColumns", "ContinentNoiseChunk", "ContinentNoStructures"],
     "campaign": ["CampaignSingleZone"],
 }
 

@@ -20,7 +20,7 @@ SOURCES = [
     "worldgen/continent/ContinentTerrain.java", "worldgen/continent/ContinentRouterReview.java",
     "worldgen/continent/ContinentField.java", "worldgen/continent/ContinentRegion.java",
     "worldgen/continent/ContinentRegionDensity.java", "worldgen/continent/ContinentTransitionSampler.java",
-    "worldgen/continent/ContinentNativeColumns.java", "worldgen/continent/ContinentNoiseChunk.java",
+    "worldgen/continent/ContinentNativeColumns.java", "worldgen/continent/ContinentNoiseChunk.java", "worldgen/continent/ContinentNoStructures.java",
     "worldgen/continent/ContinentWorldOverlay.java",
     "munition/terrain/AmmoHeightColumn.java", "munition/terrain/AmmoHeightCapture.java",
     "munition/terrain/AmmoVanillaHeightCapture.java", "munition/terrain/AmmoDensityReview.java",

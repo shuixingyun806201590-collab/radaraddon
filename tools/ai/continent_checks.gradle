@@ -1,0 +1,38 @@
+allprojects {
+ afterEvaluate {
+  tasks.register('compileContinentStructureChecks', JavaCompile) {
+   dependsOn tasks.named('compileJava')
+   source project.file('tools/ai/continent-tests/ContinentStructureChecks.java')
+   classpath = sourceSets.main.output.classesDirs + sourceSets.main.compileClasspath
+   destinationDirectory = layout.buildDirectory.dir('continent-checks')
+   options.encoding = 'UTF-8'
+   sourceCompatibility = '17'
+   targetCompatibility = '17'
+  }
+  tasks.register('continentStructureChecks', JavaExec) {
+   dependsOn tasks.named('compileContinentStructureChecks')
+   classpath = files(layout.buildDirectory.dir('continent-checks')) + sourceSets.main.output.classesDirs + sourceSets.main.compileClasspath
+   mainClass = 'com.yourname.radaraddon.worldgen.continent.ContinentStructureChecks'
+   maxHeapSize = '1g'
+  }
+  // Supply an extracted baseline source only for the expected-failure control.
+  if (project.hasProperty('continentBeforeSource')) {
+   tasks.register('compileContinentBefore', JavaCompile) {
+    dependsOn tasks.named('compileContinentStructureChecks')
+    source project.file(project.property('continentBeforeSource'))
+    classpath = sourceSets.main.output.classesDirs + sourceSets.main.compileClasspath
+    destinationDirectory = layout.buildDirectory.dir('continent-before-classes')
+    options.encoding = 'UTF-8'
+    options.compilerArgs += ['-proc:none']
+    sourceCompatibility = '17'
+    targetCompatibility = '17'
+   }
+   tasks.register('continentBeforeChecks', JavaExec) {
+    dependsOn tasks.named('compileContinentBefore')
+    classpath = files(layout.buildDirectory.dir('continent-before-classes')) + files(layout.buildDirectory.dir('continent-checks')) + sourceSets.main.output.classesDirs + sourceSets.main.compileClasspath
+    mainClass = 'com.yourname.radaraddon.worldgen.continent.ContinentStructureChecks'
+    maxHeapSize = '1g'
+   }
+  }
+ }
+}

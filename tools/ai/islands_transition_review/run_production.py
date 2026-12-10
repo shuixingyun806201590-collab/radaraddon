@@ -10,7 +10,7 @@ HERE=Path(__file__).resolve().parent
 SRC=ROOT/"src/main/java/com/yourname/radaraddon"
 GROUPS={
 "worldgen/zone":["ZoneDistanceTable","ZoneFieldConstants","ZoneTerrain","TerrainWorldSnapshot","TerrainWorldScope"],
-"worldgen/continent":["ContinentGuide","ContinentGuideBuilder","ContinentField","ContinentTerrain","ContinentShaping","GuideMath","GapFill","ContinentRegion","ContinentRegionDensity","ContinentTransitionSampler","ContinentWorldOverlay","ContinentNativeColumns","ContinentNoiseChunk"],
+"worldgen/continent":["ContinentGuide","ContinentGuideBuilder","ContinentField","ContinentTerrain","ContinentShaping","GuideMath","GapFill","ContinentRegion","ContinentRegionDensity","ContinentTransitionSampler","ContinentWorldOverlay","ContinentNativeColumns","ContinentNoiseChunk","ContinentNoStructures"],
 "campaign":["CampaignSingleZone"]}
 def main():
  p=argparse.ArgumentParser(description=__doc__);p.add_argument("--runtime",type=Path,required=True);p.add_argument("--output",type=Path,required=True);p.add_argument("--native-cache",action="store_true");p.add_argument("--native-integration",action="store_true")
