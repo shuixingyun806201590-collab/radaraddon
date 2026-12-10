@@ -56,11 +56,11 @@ final class DhGroundObjectCoarse {
         DhGroundObjectLive live = LIVE.get(key);
         return live != null && near(key, at, DhGroundConfig.meshObjectsRadius()) && live.proof.replaces(previous, chunk);
     }
-    /** A newly introduced fine member must not hide newer/server GPU truth after CPU eviction and reimport. */
-    static boolean allowsFine(long chunk, DhGroundObjectProof candidate, Vec3 at) {
+    /** Resident GPU identity remains authoritative outside today's draw radius: the camera can re-enter next frame. */
+    static boolean allowsFine(long chunk, DhGroundObjectProof candidate) {
         long key = page(DhGroundObjectChunk.x(chunk), DhGroundObjectChunk.z(chunk));
         DhGroundObjectLive live = LIVE.get(key);
-        if (live != null && near(key, at, DhGroundConfig.meshObjectsRadius()))
+        if (live != null)
             for (long member : live.chunks) if (member == chunk) return candidate.replaces(live.proof, chunk);
         return true;
     }

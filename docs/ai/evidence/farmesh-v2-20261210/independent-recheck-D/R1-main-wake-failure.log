@@ -1,0 +1,6 @@
+process_exit_code=1
+all CPU members evicted: WAITING=true, DIRTY=false
+unrelated external coverage change: WAITING=false, DIRTY=false
+actual parent commit: WAITING=false, DIRTY=false, fine still retained=true
+Exception in thread "main" java.lang.AssertionError: external coverage wake discarded LIVE-only blocked group before real parent commit
+	at com.yourname.radaraddon.dhground.client.WaitingWakeCheck.main(WaitingWakeCheck.java:27)

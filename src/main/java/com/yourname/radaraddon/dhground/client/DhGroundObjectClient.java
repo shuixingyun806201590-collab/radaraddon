@@ -130,6 +130,12 @@ public final class DhGroundObjectClient {
                 if (distance >= farthest) { farthest = distance; victim = cached; }
             }
             if (victim == null) {
+                if (coarseAccepted && old != null) {
+                    // The new truth fits its parent but not this fine working set. Do not rebuild the stale fine
+                    // snapshot over that parent forever; keep its LIVE VBO until committedReplacement permits retirement.
+                    CACHE.remove(chunk.key()); AUTHORITATIVE.remove(chunk.key()); cpuBytes -= replacedBytes; evicted++;
+                    changed(group(chunk.chunkX, chunk.chunkZ));
+                }
                 rememberHidden(chunk.chunkX, chunk.chunkZ);
                 if (FINE_REJECTED.size() < MAX_CHUNKS) FINE_REJECTED.add(chunk.key());
                 return coarseAccepted;
@@ -200,9 +206,8 @@ public final class DhGroundObjectClient {
         if (currentGroup != cameraGroup) {
             cameraGroup = currentGroup; FINE_REJECTED.clear();
 
-            // Revisit already received CPU snapshots after GPU eviction without requiring a newer server revision.
-            for (long key : WAITING_ROOM) if (hasMembers(key)) DIRTY.add(key);
-            WAITING_ROOM.clear();
+            // CPU candidates and GPU-only deferred retirements both need another opportunity.
+            wakeWaiting();
         }
         takeCompleted();
         if (!uploadBlocked && !busy && completed == null && ready == null && staging == null) startBuild();
@@ -294,8 +299,7 @@ public final class DhGroundObjectClient {
         priorityFingerprint = fingerprint; priorityAt = System.nanoTime();
         if (changed) {
             DhGroundObjectCoarse.coverageChanged();
-            for (long key : WAITING_ROOM) if (hasMembers(key)) DIRTY.add(key);
-            WAITING_ROOM.clear();
+            wakeWaiting();
         }
         if (policyShrank) missingScanLeft = HIDDEN_MISSING.size();
     }
@@ -489,8 +493,7 @@ public final class DhGroundObjectClient {
                 if ((old != null && replacement.bytes < old.bytes) || replacement.chunks.length == 0) {
                     // Actual committed capacity was released. Wake cached candidates even while the camera is stationary;
                     // do not do this while evicting for an incoming group, which would thrash the same victims.
-                    for (long key : WAITING_ROOM) if (hasMembers(key)) DIRTY.add(key);
-                    WAITING_ROOM.clear();
+                    wakeWaiting();
                 }
                 committed++;
             }
@@ -503,7 +506,7 @@ public final class DhGroundObjectClient {
         if (replacement != null) for (long key : replacement.chunks) {
             boolean alreadyFine = false;
             if (previous != null) for (long old : previous.chunks) if (old == key) { alreadyFine = true; break; }
-            if (!alreadyFine && !DhGroundObjectCoarse.allowsFine(key, replacement.proof, camera)) return false;
+            if (!alreadyFine && !DhGroundObjectCoarse.allowsFine(key, replacement.proof)) return false;
         }
         if (previous == null) return true;
         for (long key : previous.chunks) {
@@ -517,6 +520,10 @@ public final class DhGroundObjectClient {
     }
     /** A real committed parent can unblock deferred candidates without a new packet or camera movement. */
     static void parentCommitted() {
+        wakeWaiting();
+    }
+    /** Every wake source must preserve LIVE-only groups whose CPU samples have already been evicted. */
+    private static void wakeWaiting() {
         for (long key : WAITING_ROOM) if (hasMembers(key) || LIVE.containsKey(key)) DIRTY.add(key);
         WAITING_ROOM.clear();
     }

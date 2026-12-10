@@ -1,0 +1,34 @@
+{
+  "old-compile": {
+    "exit_code": 0,
+    "output": "Note: /workspace/scratch/9486b68cb995/radaraddon-farmesh-v2/tools/ai/farmesh_v2_render/BoundaryWakeChecks.java uses unchecked or unsafe operations.\nNote: Recompile with -Xlint:unchecked for details.\n"
+  },
+  "old-range": {
+    "exit_code": 1,
+    "output": "RANGE_REENTRY source=DH revision=9000 admitted=true owners=12 supersedesParent=false\nException in thread \"main\" java.lang.AssertionError: draw-radius crossing cannot admit stale fine over resident truth; newer authoritative fine still works\n\tat com.yourname.radaraddon.dhground.client.BoundaryWakeChecks.check(BoundaryWakeChecks.java:16)\n\tat com.yourname.radaraddon.dhground.client.BoundaryWakeChecks.range(BoundaryWakeChecks.java:62)\n\tat com.yourname.radaraddon.dhground.client.BoundaryWakeChecks.main(BoundaryWakeChecks.java:106)\n"
+  },
+  "old-coverage": {
+    "exit_code": 1,
+    "output": "Exception in thread \"main\" java.lang.AssertionError: wake event coverage must schedule GPU-only work before clearing its waiting key\n\tat com.yourname.radaraddon.dhground.client.BoundaryWakeChecks.check(BoundaryWakeChecks.java:16)\n\tat com.yourname.radaraddon.dhground.client.BoundaryWakeChecks.wake(BoundaryWakeChecks.java:89)\n\tat com.yourname.radaraddon.dhground.client.BoundaryWakeChecks.main(BoundaryWakeChecks.java:109)\n"
+  },
+  "old-move": {
+    "exit_code": 1,
+    "output": "Exception in thread \"main\" java.lang.AssertionError: wake event move must schedule GPU-only work before clearing its waiting key\n\tat com.yourname.radaraddon.dhground.client.BoundaryWakeChecks.check(BoundaryWakeChecks.java:16)\n\tat com.yourname.radaraddon.dhground.client.BoundaryWakeChecks.wake(BoundaryWakeChecks.java:89)\n\tat com.yourname.radaraddon.dhground.client.BoundaryWakeChecks.main(BoundaryWakeChecks.java:109)\n"
+  },
+  "old-shrink": {
+    "exit_code": 1,
+    "output": "Exception in thread \"main\" java.lang.AssertionError: wake event shrink must schedule GPU-only work before clearing its waiting key\n\tat com.yourname.radaraddon.dhground.client.BoundaryWakeChecks.check(BoundaryWakeChecks.java:16)\n\tat com.yourname.radaraddon.dhground.client.BoundaryWakeChecks.wake(BoundaryWakeChecks.java:89)\n\tat com.yourname.radaraddon.dhground.client.BoundaryWakeChecks.main(BoundaryWakeChecks.java:109)\n"
+  },
+  "current-review-probes-compile": {
+    "exit_code": 0,
+    "output": "Note: /workspace/scratch/9486b68cb995/farmesh-v2-independent/main-r1-range/RangeAuthorityRegression.java uses unchecked or unsafe operations.\nNote: Recompile with -Xlint:unchecked for details.\n"
+  },
+  "current-RangeAuthorityRegression": {
+    "exit_code": 0,
+    "output": "just outside draw radius: fine DH9000 admitted=false, server20 parent retained=true\ncamera moves 2 blocks inside: owners=8, fineCount=0, fine supersedes retained server parent=true\n"
+  },
+  "current-WaitingWakeCheck": {
+    "exit_code": 0,
+    "output": "all CPU members evicted: WAITING=true, DIRTY=false\nunrelated external coverage change: WAITING=false, DIRTY=true\nactual parent commit: WAITING=false, DIRTY=true, fine still retained=true\n"
+  }
+}

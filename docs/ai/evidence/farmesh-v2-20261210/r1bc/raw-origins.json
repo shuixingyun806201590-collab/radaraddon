@@ -1,0 +1,177 @@
+[
+  {
+    "path": "docs/ai/evidence/farmesh-v2-20261210/r1bc/lifecycle/boundary-wake.log",
+    "origin": "/workspace/scratch/9486b68cb995/farmesh-v2-r1-final-lifecycle/boundary-wake.log",
+    "sha256": "3f255c09231a5a5a1928945ff7ef3e24c1977f7c630ec781fdd808f9d8b3834a"
+  },
+  {
+    "path": "docs/ai/evidence/farmesh-v2-20261210/r1bc/lifecycle/compile.log",
+    "origin": "/workspace/scratch/9486b68cb995/farmesh-v2-r1-final-lifecycle/compile.log",
+    "sha256": "cc6dcd2068ba676a600bafa30e4f7d5c2518a5565e4601a6da80f3f4c8b98811"
+  },
+  {
+    "path": "docs/ai/evidence/farmesh-v2-20261210/r1bc/lifecycle/lifecycle.log",
+    "origin": "/workspace/scratch/9486b68cb995/farmesh-v2-r1-final-lifecycle/lifecycle.log",
+    "sha256": "5cd9b4685d0c6cacec1904dcb7163c38b707cdd11e41294f86b3a41f2b408e7c"
+  },
+  {
+    "path": "docs/ai/evidence/farmesh-v2-20261210/r1bc/lifecycle/retirement.log",
+    "origin": "/workspace/scratch/9486b68cb995/farmesh-v2-r1-final-lifecycle/retirement.log",
+    "sha256": "ee849052fef43e221640a022bbb75d96efd220bda0257c250071237497447eb7"
+  },
+  {
+    "path": "docs/ai/evidence/farmesh-v2-20261210/r1bc/counterexamples/commands.json",
+    "origin": "/workspace/scratch/9486b68cb995/farmesh-v2-r1bc-repro/commands.json",
+    "sha256": "fa8981fc4cc4745ce54de5e5df3269e3fafb7e6ae055ef42f9f307869b3c4424"
+  },
+  {
+    "path": "docs/ai/evidence/farmesh-v2-20261210/r1bc/counterexamples/current-RangeAuthorityRegression.log",
+    "origin": "/workspace/scratch/9486b68cb995/farmesh-v2-r1-final-review-probes/current-RangeAuthorityRegression.log",
+    "sha256": "74df63ee608ecd3aef8af99dbfa8fac179bfffd24df4c4d493aa740c3e23731b"
+  },
+  {
+    "path": "docs/ai/evidence/farmesh-v2-20261210/r1bc/counterexamples/current-WaitingWakeCheck.log",
+    "origin": "/workspace/scratch/9486b68cb995/farmesh-v2-r1-final-review-probes/current-WaitingWakeCheck.log",
+    "sha256": "fcae8f0108c70e932ef807161b07c0431478a3c627fe4991d8a38cef52509b43"
+  },
+  {
+    "path": "docs/ai/evidence/farmesh-v2-20261210/r1bc/counterexamples/current-review-probes-compile.log",
+    "origin": "/workspace/scratch/9486b68cb995/farmesh-v2-r1-final-review-probes/current-review-probes-compile.log",
+    "sha256": "b66309c8947707fff997e523e9f9136d6babf3f08c19aeb32806c6e16e0421aa"
+  },
+  {
+    "path": "docs/ai/evidence/farmesh-v2-20261210/r1bc/counterexamples/old-compile.log",
+    "origin": "/workspace/scratch/9486b68cb995/farmesh-v2-r1bc-repro/old-compile.log",
+    "sha256": "66ecae95b033d43f733f6823567dcc7153e806f10db0b93b535ce12a5ef81ac6"
+  },
+  {
+    "path": "docs/ai/evidence/farmesh-v2-20261210/r1bc/counterexamples/old-coverage.log",
+    "origin": "/workspace/scratch/9486b68cb995/farmesh-v2-r1bc-repro/old-coverage.log",
+    "sha256": "851cf538be4b8e8bc961002b459887603bbbeeebcf44f21250428eaecd9a181e"
+  },
+  {
+    "path": "docs/ai/evidence/farmesh-v2-20261210/r1bc/counterexamples/old-move.log",
+    "origin": "/workspace/scratch/9486b68cb995/farmesh-v2-r1bc-repro/old-move.log",
+    "sha256": "8e353fef0bd5f440578f2a567a47ffd62fe2240a866df22c0f8c3c7851292f3b"
+  },
+  {
+    "path": "docs/ai/evidence/farmesh-v2-20261210/r1bc/counterexamples/old-range.log",
+    "origin": "/workspace/scratch/9486b68cb995/farmesh-v2-r1bc-repro/old-range.log",
+    "sha256": "07d486cfd65f249f9f15ba9e4f134895fab6b1b4cdd173a8ee9fc3f2494ee3b1"
+  },
+  {
+    "path": "docs/ai/evidence/farmesh-v2-20261210/r1bc/counterexamples/old-shrink.log",
+    "origin": "/workspace/scratch/9486b68cb995/farmesh-v2-r1bc-repro/old-shrink.log",
+    "sha256": "adacd4ed016baae105fe191c14021e27d93d84cfd0337421cc01f1cdb36f228b"
+  },
+  {
+    "path": "docs/ai/evidence/farmesh-v2-20261210/r1bc/counterexamples/results.json",
+    "origin": "/workspace/scratch/9486b68cb995/farmesh-v2-r1bc-repro/results.json",
+    "sha256": "1bbfcde88ebf9e7cd8e2deb6ce6d2edabfa8b974b447a9db9b2ba5f8ff8dea52"
+  },
+  {
+    "path": "docs/ai/evidence/farmesh-v2-20261210/r1bc/official-client-compile/command.json",
+    "origin": "/workspace/scratch/9486b68cb995/farmesh-v2-r1-final-official-compile/command.json",
+    "sha256": "d3eb4445882d56f41daae03fc32b64d44fdac3f0eb1a8503168d36db7ff255d1"
+  },
+  {
+    "path": "docs/ai/evidence/farmesh-v2-20261210/r1bc/official-client-compile/compile.log",
+    "origin": "/workspace/scratch/9486b68cb995/farmesh-v2-r1-final-official-compile/compile.log",
+    "sha256": "b4bdc1f6a8d2a8f09ec5040a0499322067932900a79e4e5284871dffbc54475c"
+  },
+  {
+    "path": "docs/ai/evidence/farmesh-v2-20261210/r1bc/review-probes/RangeAuthorityRegression.java",
+    "origin": "/workspace/scratch/9486b68cb995/farmesh-v2-independent/main-r1-range/RangeAuthorityRegression.java",
+    "sha256": "ac8b515c5ef36f9288c9084dddde5d5b56ee5de90d87f64cca7404b64e421bcb"
+  },
+  {
+    "path": "docs/ai/evidence/farmesh-v2-20261210/r1bc/review-probes/WaitingWakeCheck.java",
+    "origin": "/workspace/scratch/9486b68cb995/farmesh-v2-independent/recheck-r1/WaitingWakeCheck.java",
+    "sha256": "7538b04e030a70e4238df0276c3117174180b97b510c6ff8f5328b209ccd53a7"
+  },
+  {
+    "path": "docs/ai/evidence/farmesh-v2-20261210/r1bc/lifecycle/authority-pressure.log",
+    "origin": "/workspace/scratch/9486b68cb995/farmesh-v2-r1-final-lifecycle/authority-pressure.log",
+    "sha256": "cabbf93af346930598dd5e29c41cd7dd00ce35eb00e73205d129c037ba6fa948"
+  },
+  {
+    "path": "docs/ai/evidence/farmesh-v2-20261210/r1bc/pressure-D/commands.json",
+    "origin": "/workspace/scratch/9486b68cb995/farmesh-v2-r1-pressure-D/commands.json",
+    "sha256": "a04156a2133f1a04637b60c960caa42315ddfa1dfe31e9f8b33a538cb77ce3e0"
+  },
+  {
+    "path": "docs/ai/evidence/farmesh-v2-20261210/r1bc/pressure-D/compile.log",
+    "origin": "/workspace/scratch/9486b68cb995/farmesh-v2-r1-pressure-D/compile.log",
+    "sha256": "495dfce342680f8fffd41339193a11bad3b9dd8c39d1e6b68fa9fb434d03b759"
+  },
+  {
+    "path": "docs/ai/evidence/farmesh-v2-20261210/r1bc/pressure-D/old-D-dh.log",
+    "origin": "/workspace/scratch/9486b68cb995/farmesh-v2-r1-pressure-D/old-D-dh.log",
+    "sha256": "d7f36342b08cf74a8d1ba304dacb9d363dc40c8571d9e25d965c35aeb562b0da"
+  },
+  {
+    "path": "docs/ai/evidence/farmesh-v2-20261210/r1bc/pressure-D/old-D-server.log",
+    "origin": "/workspace/scratch/9486b68cb995/farmesh-v2-r1-pressure-D/old-D-server.log",
+    "sha256": "1f34739fffac053afd3e64424a7b99f073fcacadb591cf3a8c19ba5a1a292277"
+  },
+  {
+    "path": "docs/ai/evidence/farmesh-v2-20261210/r1bc/counterexamples/final-review-probe-commands.json",
+    "origin": "/workspace/scratch/9486b68cb995/farmesh-v2-r1-final-review-probes/commands.json",
+    "sha256": "c380075303eb22b2508a8fa24e5ecd533dafb1ae0fcd62321370d6a4081132d7"
+  },
+  {
+    "path": "docs/ai/evidence/farmesh-v2-20261210/r1bc/pressure-original/AuthorityPressureCheck.java",
+    "origin": "/workspace/scratch/9486b68cb995/farmesh-v2-authority-edge/AuthorityPressureCheck.java",
+    "sha256": "2b4eeb49a4d4d1fc1e641841b1161e23403df3990c19a185cf9cb5104ca56291"
+  },
+  {
+    "path": "docs/ai/evidence/farmesh-v2-20261210/r1bc/pressure-original/fresh-production-compile.log",
+    "origin": "/workspace/scratch/9486b68cb995/farmesh-v2-authority-edge/fresh-production-compile.log",
+    "sha256": "88a7e4baf9c773c94cd6c99ac97342286e44903e728c034c7e54a5856c11bda1"
+  },
+  {
+    "path": "docs/ai/evidence/farmesh-v2-20261210/r1bc/pressure-original/fresh-production-check.log",
+    "origin": "/workspace/scratch/9486b68cb995/farmesh-v2-authority-edge/fresh-production-check.log",
+    "sha256": "f71258f1ac1e12494db1d048621ddc638233040eb511e54ca2f848513201b0d0"
+  },
+  {
+    "path": "docs/ai/evidence/farmesh-v2-20261210/r1bc/pressure-original/production-identity.json",
+    "origin": "/workspace/scratch/9486b68cb995/farmesh-v2-authority-edge/production-identity.json",
+    "sha256": "54630ecca5957d8dd87816746d1b2834839add91fce2a7336b3d0337ff767d87"
+  },
+  {
+    "path": "docs/ai/evidence/farmesh-v2-20261210/r1bc/pressure-original/production/DhGroundObjectBuilt.java",
+    "origin": "/workspace/scratch/9486b68cb995/farmesh-v2-authority-edge/production/DhGroundObjectBuilt.java",
+    "sha256": "7a1f81285e898c9b64d74d88a21a426c45781d6a705f8e8652e70ec992138def"
+  },
+  {
+    "path": "docs/ai/evidence/farmesh-v2-20261210/r1bc/pressure-original/production/DhGroundObjectClient.java",
+    "origin": "/workspace/scratch/9486b68cb995/farmesh-v2-authority-edge/production/DhGroundObjectClient.java",
+    "sha256": "944db60fd8fe62716e19cafabfedc729329603c044f2bc68c4b79588f5f33983"
+  },
+  {
+    "path": "docs/ai/evidence/farmesh-v2-20261210/r1bc/pressure-original/production/DhGroundObjectCoarse.java",
+    "origin": "/workspace/scratch/9486b68cb995/farmesh-v2-authority-edge/production/DhGroundObjectCoarse.java",
+    "sha256": "c9dd1d1be3f58073efd5e493a04ac5bf8075ab453cf24e182238d946770a31fc"
+  },
+  {
+    "path": "docs/ai/evidence/farmesh-v2-20261210/r1bc/pressure-original/production/DhGroundObjectJob.java",
+    "origin": "/workspace/scratch/9486b68cb995/farmesh-v2-authority-edge/production/DhGroundObjectJob.java",
+    "sha256": "4bfaa89ace274acc19b3d69147071a55a5fa3beeeebc38100ad5fbce8966b6af"
+  },
+  {
+    "path": "docs/ai/evidence/farmesh-v2-20261210/r1bc/pressure-original/production/DhGroundObjectLive.java",
+    "origin": "/workspace/scratch/9486b68cb995/farmesh-v2-authority-edge/production/DhGroundObjectLive.java",
+    "sha256": "ce83ef7bcd7f14ee6fe34742616abab8e276dc99f82666d648738b076c95b842"
+  },
+  {
+    "path": "docs/ai/evidence/farmesh-v2-20261210/r1bc/pressure-original/production/DhGroundObjectMeshBuild.java",
+    "origin": "/workspace/scratch/9486b68cb995/farmesh-v2-authority-edge/production/DhGroundObjectMeshBuild.java",
+    "sha256": "cf9c6f4dbd54a4c459a9ef58492b793dd7f38e30221798a36a4a259cfeb9e162"
+  },
+  {
+    "path": "docs/ai/evidence/farmesh-v2-20261210/r1bc/pressure-original/production/DhGroundObjectProof.java",
+    "origin": "/workspace/scratch/9486b68cb995/farmesh-v2-authority-edge/production/DhGroundObjectProof.java",
+    "sha256": "9390d8cdf1bd1d678facde0475cb604f1635eae01b33dde375360e5429f74628"
+  }
+]

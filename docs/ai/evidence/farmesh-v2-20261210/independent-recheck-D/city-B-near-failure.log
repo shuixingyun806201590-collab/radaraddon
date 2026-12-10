@@ -1,0 +1,6 @@
+process_exit_code=1
+[14:42:42] [main/INFO]: Campaign city of zone 0 complete (0 blocks journaled)
+Exception in thread "main" [14:42:42] [main/INFO]: [STDERR]: java.lang.AssertionError: near-city completion must remain pending while a shape neighbour is missing
+[14:42:42] [main/INFO]: [STDERR]: 	at com.yourname.radaraddon.campaign.NearShapeCompletionChecks.check(NearShapeCompletionChecks.java:30)
+[14:42:42] [main/INFO]: [STDERR]: 	at com.yourname.radaraddon.campaign.NearShapeCompletionChecks.completion(NearShapeCompletionChecks.java:72)
+[14:42:42] [main/INFO]: [STDERR]: 	at com.yourname.radaraddon.campaign.NearShapeCompletionChecks.main(NearShapeCompletionChecks.java:104)

@@ -1,0 +1,8 @@
+process_exit_code=1
+Exception in thread "main" [14:42:45] [main/INFO]: [STDERR]: java.lang.AssertionError: synchronous read of absent chunk 16,8
+[14:42:45] [main/INFO]: [STDERR]: 	at com.yourname.radaraddon.campaign.CityFarChecks$ProbeLevel.require(CityFarChecks.java:55)
+[14:42:45] [main/INFO]: [STDERR]: 	at com.yourname.radaraddon.campaign.CityFarChecks$ProbeLevel.getBlockState(CityFarChecks.java:56)
+[14:42:45] [main/INFO]: [STDERR]: 	at net.minecraft.world.level.block.Block.updateFromNeighbourShapes(SourceFile:147)
+[14:42:45] [main/INFO]: [STDERR]: 	at com.yourname.radaraddon.campaign.CampaignCityFarWork.shapes(CampaignCityFarWork.java:171)
+[14:42:45] [main/INFO]: [STDERR]: 	at com.yourname.radaraddon.campaign.ShapeEditBetweenSlicesChecks.edited(ShapeEditBetweenSlicesChecks.java:45)
+[14:42:45] [main/INFO]: [STDERR]: 	at com.yourname.radaraddon.campaign.ShapeEditBetweenSlicesChecks.main(ShapeEditBetweenSlicesChecks.java:68)

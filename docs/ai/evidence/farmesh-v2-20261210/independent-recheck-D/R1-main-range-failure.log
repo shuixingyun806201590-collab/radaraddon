@@ -1,0 +1,6 @@
+process_exit_code=1
+[0.001s][warning][perf,memops] Cannot use file /tmp/hsperfdata_agent/30 because it is locked by another process (errno = 11)
+just outside draw radius: fine DH9000 admitted=true, server20 parent retained=true
+camera moves 2 blocks inside: owners=12, fineCount=1, fine supersedes retained server parent=false
+Exception in thread "main" java.lang.AssertionError: range-gated admission lets DH fine mask stronger retained server LIVE after camera movement
+	at com.yourname.radaraddon.dhground.client.RangeAuthorityCheck.main(RangeAuthorityCheck.java:39)

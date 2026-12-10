@@ -1,0 +1,7 @@
+PRESSURE source=server19 initialBytes=67100968 afterAdmission=67095168 oldFineRetained=false owners=8 replacementFineValid=false dirty=false waiting=false
+PRESSURE_PASS source=server19 parentUpload=committed-replaced noNewPackets=true
+PRESSURE source=DH9000 initialBytes=67100968 afterAdmission=67095168 oldFineRetained=false owners=8 replacementFineValid=false dirty=false waiting=false
+PRESSURE_PASS source=DH9000 parentUpload=committed-replaced noNewPackets=true
+PRESSURE_PASS source=server19 parentUpload=failed-retained noNewPackets=true
+PRESSURE_PASS source=DH9000 parentUpload=failed-retained noNewPackets=true
+AuthorityPressureRegression PASS 46 assertions; four source/upload cases, actual bounded retained CPU data, production geometry/lifecycle, explicit GL/model/network boundary

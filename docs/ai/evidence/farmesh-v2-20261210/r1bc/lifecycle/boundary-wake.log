@@ -1,0 +1,7 @@
+RANGE_REENTRY source=DH revision=9000 admitted=false owners=8 supersedesParent=false
+RANGE_REENTRY source=server revision=19 admitted=false owners=8 supersedesParent=false
+RANGE_REENTRY source=server revision=21 admitted=true owners=12 supersedesParent=true
+LIVE_ONLY_WAKE event=coverage completed=true owners=8 noNewPackets=true
+LIVE_ONLY_WAKE event=move completed=true owners=8 noNewPackets=true
+LIVE_ONLY_WAKE event=shrink completed=true owners=8 noNewPackets=true
+BoundaryWakeChecks PASS 28 assertions scenarios=range-source/revision/coverage/move/shrink; production lifecycle and explicit GL boundary

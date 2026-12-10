@@ -1,0 +1,7 @@
+exit_code=1
+[0.001s][warning][perf,memops] Cannot use file /tmp/hsperfdata_agent/29 because it is locked by another process (errno = 11)
+[14:38:50] [main/INFO]: [STDOUT]: TINT_CAPTURE_MISMATCH profile=vanilla material=minecraft:grass_block[snowy=false] mode=1 payload=7fb238 actual=7fb238 expected=79c05a
+Exception in thread "main" [14:38:50] [main/INFO]: [STDERR]: java.lang.AssertionError: dedicated capture tint matches actual client biome colormap at column=0 profile=vanilla
+[14:38:50] [main/INFO]: [STDERR]: 	at com.yourname.radaraddon.dhground.client.TintClientChecks.check(TintClientChecks.java:42)
+[14:38:50] [main/INFO]: [STDERR]: 	at com.yourname.radaraddon.dhground.client.TintClientChecks.captured(TintClientChecks.java:108)
+[14:38:50] [main/INFO]: [STDERR]: 	at com.yourname.radaraddon.dhground.client.TintClientChecks.main(TintClientChecks.java:59)

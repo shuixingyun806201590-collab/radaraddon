@@ -1,0 +1,31 @@
+[14:39:48] [main/INFO]: [STDOUT]: PASS one-block structure sampling
+[14:39:48] [main/INFO]: [STDOUT]: PASS separate one-block roof span
+[14:39:48] [main/INFO]: [STDOUT]: PASS hollow house air survives capture
+[14:39:48] [main/INFO]: [STDOUT]: PASS wooden building logs survive
+[14:39:48] [main/INFO]: [STDOUT]: PASS odd-coordinate one-block trunk survives
+[14:39:48] [main/INFO]: [STDOUT]: PASS canopy remains a distinct solid layer
+[14:39:48] [main/INFO]: [STDOUT]: PASS green leaves use captured biome tint
+[14:39:48] [main/INFO]: [STDOUT]: PASS trunk and canopy material differ
+[14:39:48] [main/INFO]: [STDOUT]: PASS air under leaf overhang survives
+[14:39:48] [main/INFO]: [STDOUT]: PASS cherry canopy retains leaf semantics
+[14:39:48] [main/INFO]: [STDOUT]: PASS pink canopy is not biome-green
+[14:39:48] [main/INFO]: [STDOUT]: PASS water receives captured biome water tint
+[14:39:48] [main/INFO]: [STDOUT]: PASS lava is not water
+[14:39:48] [main/INFO]: [STDOUT]: PASS waterlogged stairs stay building material
+[14:39:48] [main/INFO]: [STDOUT]: PASS visible MapColor.NONE glass remains visible
+[14:39:48] [main/INFO]: [STDOUT]: PASS real ground retains captured grass tint
+[14:39:48] [main/INFO]: [STDOUT]: PASS material-only edit changes complete snapshot
+[14:39:48] [main/INFO]: [STDOUT]: PASS revision alone is not a material change
+[14:39:48] [main/INFO]: [STDOUT]: PASS red roof becomes blue at same height
+[14:39:48] [main/INFO]: [STDOUT]: PASS complete empty observation is a valid replacement
+[14:39:48] [main/INFO]: [STDOUT]: PASS enclosed mixed strata fit bounded fallback
+[14:39:48] [main/INFO]: [STDOUT]: PASS only enclosed interior material is coalesced
+[14:39:48] [main/INFO]: [STDOUT]: PASS unknown-neighbor chunk boundary keeps exact colour
+[14:39:48] [main/INFO]: [STDOUT]: PASS exposed top keeps exact colour during fallback
+[14:39:48] [main/INFO]: [STDOUT]: PASS interior cavity air survives fallback
+[14:39:48] [main/INFO]: [STDOUT]: PASS cavity floor retains its real material
+[14:39:48] [main/INFO]: [STDOUT]: PASS cavity wall retains its real material
+[14:39:48] [main/INFO]: [STDOUT]: PASS whole-chunk run overflow rejected
+[14:39:48] [main/INFO]: [STDOUT]: PASS per-column run overflow rejected
+[14:39:48] [main/INFO]: [STDOUT]: OBSERVED_MATERIAL_REVIEW_PASS assertions=29 spans=641
+[14:39:48] [main/INFO]: [STDOUT]: Actual production material/build + official Minecraft 1.20.1 palettes/states. Live chunk copy, Forge, networking and game visuals are outside this fixture.

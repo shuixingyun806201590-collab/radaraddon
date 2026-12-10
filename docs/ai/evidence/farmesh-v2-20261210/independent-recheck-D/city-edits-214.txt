@@ -1,0 +1,3 @@
+[14:41:11] [main/INFO]: [STDOUT]: SHAPE_EDIT_SAFE remote=false completed=true west=true claims=0 available=2
+[14:41:11] [main/INFO]: [STDOUT]: SHAPE_EDIT_SAFE remote=true completed=true west=true claims=306 available=2
+[14:41:11] [main/INFO]: [STDOUT]: PASS shape_edit_between_slices_checks=214 repeatedWaitAssertions=200 actualMC=ShapeUpdate explicitBoundary=level,tickets liveServer=false

@@ -1,0 +1,43 @@
+[
+  {
+    "tag": "current-review-probes-compile",
+    "argv": [
+      "java",
+      "-m",
+      "jdk.compiler/com.sun.tools.javac.Main",
+      "-source",
+      "17",
+      "-target",
+      "17",
+      "-Xlint:-options",
+      "-cp",
+      "/workspace/scratch/9486b68cb995/farmesh-v2-r1-final-lifecycle/classes:/workspace/scratch/9486b68cb995/continent-real-runtime/bundled/META-INF/libraries/org/joml/joml/1.10.5/joml-1.10.5.jar",
+      "-d",
+      "/workspace/scratch/9486b68cb995/farmesh-v2-r1-final-review-probes/classes",
+      "/workspace/scratch/9486b68cb995/farmesh-v2-independent/main-r1-range/RangeAuthorityRegression.java",
+      "/workspace/scratch/9486b68cb995/farmesh-v2-independent/recheck-r1/WaitingWakeCheck.java"
+    ]
+  },
+  {
+    "tag": "current-RangeAuthorityRegression",
+    "argv": [
+      "java",
+      "-ea",
+      "-Xmx768m",
+      "-cp",
+      "/workspace/scratch/9486b68cb995/farmesh-v2-r1-final-review-probes/classes:/workspace/scratch/9486b68cb995/farmesh-v2-r1-final-lifecycle/classes:/workspace/scratch/9486b68cb995/continent-real-runtime/bundled/META-INF/libraries/org/joml/joml/1.10.5/joml-1.10.5.jar",
+      "com.yourname.radaraddon.dhground.client.RangeAuthorityRegression"
+    ]
+  },
+  {
+    "tag": "current-WaitingWakeCheck",
+    "argv": [
+      "java",
+      "-ea",
+      "-Xmx768m",
+      "-cp",
+      "/workspace/scratch/9486b68cb995/farmesh-v2-r1-final-review-probes/classes:/workspace/scratch/9486b68cb995/farmesh-v2-r1-final-lifecycle/classes:/workspace/scratch/9486b68cb995/continent-real-runtime/bundled/META-INF/libraries/org/joml/joml/1.10.5/joml-1.10.5.jar",
+      "com.yourname.radaraddon.dhground.client.WaitingWakeCheck"
+    ]
+  }
+]
