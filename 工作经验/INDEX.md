@@ -15,7 +15,7 @@
 - `TAOV假驾驶员 多AI FPS 客户端遍历 seenBy`→[假驾驶员客户端工作裁剪](lessons/ai-fake-player-client-work.md)
 - `召唤AI 天气channel空指针 FakePlayer`→[假玩家发包保护](lessons/weather-fake-player-channel.md)
 - `AESA漏点 干扰框冻结 TWS窄窗 ESM续龄 PPI点不中 型号/量程/候选扩展`→[机载观测](lessons/airborne-observation-hud.md)
-- `机载HUD重复读数 REJ丢目标 告警 误归因普通卡顿`→[HUD开销归因](lessons/airborne-hud-cost-attribution.md)
+- `机载HUD重复读数 REJ丢目标 告警 地空大小筛选 僚机分类副本 误归因普通卡顿`→[HUD开销归因](lessons/airborne-hud-cost-attribution.md)
 - `本车在途 回收串弹 同弹观察仍线控`→[来源与视角](lessons/2026-12-02-crew-roster.md)
 - [云合成/判空/负优化](lessons/cloud-composite-work.md)·[上传兼容](lessons/weather-buffer-upload-compat.md)·[云深度与座舱玻璃](lessons/volumetric-cloud-depth.md)·[云雨](lessons/weather-cloud-interaction.md)·[DH](lessons/fm-dh-fog.md)·[凝结动画](lessons/vapor-animation.md)·[雨声/落点/闪电/云影](lessons/weather-immersion.md)
 - `FarMesh颜色 临时数组 分配等待 线程scratch`→[颜色工作区所有权](lessons/farmesh-colour-scratch.md)；实机收益见任务卡

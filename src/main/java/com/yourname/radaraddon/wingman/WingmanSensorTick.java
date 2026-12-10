@@ -108,7 +108,7 @@ public final class WingmanSensorTick {
 			out.add(new AirborneRadarTarget(o.targetId, pos, new Vec3(o.vx, o.vy, o.vz),
 					pos.distanceTo(wm.position()), o.jammed, o.friend, o.ageTicks, o.quality, state,
 					o.captureState, o.captureProgress, o.positionErrorMeters, o.velocityErrorMps,
-					o.echoMargin, o.measurementTick));
+					o.echoMargin, o.measurementTick, target.targetDomain, target.sizeClass));
 		}
 		out.sort(Comparator.comparingDouble(AirborneRadarTarget::distance));
 		return out.size() <= MAX_CONTACTS ? out : new ArrayList<>(out.subList(0, MAX_CONTACTS));
