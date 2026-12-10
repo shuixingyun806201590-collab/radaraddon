@@ -4,6 +4,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
+- PAC SEAD/DEAD / 本会话 Codex：integrate-sead-dead-20261210@4f1098cbe起，独立工作树；占用campaign PAC生命周期/地图/局部防空接线，[卡](docs/ai/tasks/2026-12-10-pac-sead-dead.md)。编译首轮过，状态与旧档迁移检查中，未部署。
 - 大陆/城市/FarMesh / GPT：PR28/29已合；[V2任务](docs/ai/tasks/2026-12-10-farmesh-v2-world-data-lighting.md) PR30已合integrate-20261014@5121391c；已审源码28dc7dcb，R1边界/唤醒/容量复审通过，B/D失败留档；R2/R3/R4源码专项已过。owner dhground/对象材质光照/LOD、far_mesh、城市逐块准备；协议14双端同换。真实MC远区/编辑/退票、官方API/GL/城市专项有证；缺项目libs/封存配置，整包/部署、BSL及DH同画质性能未验，冷过渡1.824s风险保留。
 - 飞行/雷达/碰撞 / Codex：41aebaf4e/A9A63703已reobf+seal，集中含雷达/三维速度/HUD、KH31高度优先补判、起落架向量复用、飞控卡顿恢复宽限。上批KH31陆地原生爆炸过，完全卸载VS船坞仍漏判；F15对照未完整，不能报FPS提升。本批未实机/未部署；海猴仍B13CBAA8。用户要求集中修改再统一测试，当前无MC。[完整任务](docs/ai/tasks/2026-12-07-flight-radar-collision.md)。
 - 低空卡顿 / Codex：独立 integrate/f15-cloud-fixes-20261206；占用 vs2/VsAhead*、VsTerrainAhead，[任务](docs/ai/tasks/2026-12-06-rain-flight-stall.md)。Seat2眼部缺块已部署F159；本轮碰撞体素后台组装候选，真实VS输出/并发专项过，8df75a83c整包封存过并保留eaa915天气修复。12-07用户要求替换鼠标飞控候选，先合入正式29c315 AI/雷达更新再构建；低空实飞待验。

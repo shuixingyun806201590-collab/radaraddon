@@ -65,6 +65,7 @@ public final class CampaignRuntime {
         if(d.clock%200==0)rebalance(l,d);
         t=CampaignBudget.mark(CampaignBudget.NODES,t);
         for(CampaignNode n:d.nodes.values()){
+            CampaignPacCycle.tick(d,n);
             CampaignBases.tick(l,d,n);
             t=CampaignBudget.mark(CampaignBudget.BASES,t);
             updateNode(l,d,n);
@@ -229,7 +230,7 @@ public final class CampaignRuntime {
         }
     }
     /** 可以改造的节点：没布置方块、没在布置、没开战、没被毁。 */
-    static boolean idle(CampaignNode n){return !n.disabled&&!n.placed&&!n.placing&&n.battleStart<0&&n.blocks.isEmpty();}
+    static boolean idle(CampaignNode n){return !n.disabled&&n.pacEmptyAt<0&&n.pacRepairAt<0&&!n.placed&&!n.placing&&n.battleStart<0&&n.blocks.isEmpty();}
     /** 换掉它本区仍有同类：雷达站随便换；PAC/岸舰要本区还有另一个同类。打击节点不动（绑着空袭战区）。 */
     static boolean surplus(CampaignSavedData d,CampaignNode n){
         if(n.type.equals("RADAR"))return true;if(!n.type.equals("PAC")&&!n.coastal())return false;
@@ -237,7 +238,7 @@ public final class CampaignRuntime {
     }
     private static void convert(ServerLevel l,CampaignSavedData d,CampaignNode n,String type,Vec3 site){
         for(CampaignUnit u:d.units.values())if(u.node==n.id&&!u.kind.mobile()&&!u.retired&&!CampaignSiegeTanks.siege(u)){u.retired=true;u.pending=new net.minecraft.nbt.CompoundTag();if(u.kind==CampaignKind.RADAR)com.yourname.radaraddon.guidance.RadiatingEmitterIndex.remove(l,net.minecraft.core.BlockPos.containing(u.pos));}
-        n.type=type;n.pos=site;n.diagnostic="";n.lockShip=0;n.lockSince=-1;n.fireWhy="";createComponents(l,d,n);d.setDirty();
+        n.type=type;n.pos=site;n.pacEmptyAt=-1;n.pacRepairAt=-1;n.diagnostic="";n.lockShip=0;n.lockSince=-1;n.fireWhy="";createComponents(l,d,n);d.setDirty();
         RadarAddonMod.LOGGER.info("Campaign node {} in zone {} converted to {} (zone composition)",n.id,n.zone,type);
     }
     /** 控制区内的陆地点：避开保护区/禁区/玩家 2500 格/其他节点 2200 格；找不到返回 null。 */
@@ -325,18 +326,18 @@ public final class CampaignRuntime {
         boolean weapons=(n.type.equals("PAC")||n.coastal())&&d.units.values().stream().anyMatch(u->u.node==n.id&&u.alive()&&(u.kind==CampaignKind.PAC2||u.kind==CampaignKind.PAC3||u.kind==CampaignKind.ASM));
         // Nuked (user 10-26): the node stays where it is while its light parts come back and its heavy launchers are locked - not written off.
         boolean nukeHold=CampaignNuke.holds(d,n);if(nukeHold){weapons=true;any=true;}
-        if(any&&eye!=null&&!eye.alive()&&!weapons){scuttle(l,d,n);any=false;n.diagnostic="radar_lost";}
-        if(!any){CampaignVehicles.abandon(l,d,n);n.disabled=true;n.recoverAt=d.clock+d.config.ticks("recovery");d.setDirty();CampaignFront.contest(l,d,n);return;}
-        if(n.battleStart<0&&d.clock%20==0){repairComponents(l,d,n);if(!n.strike())ensureCiws(l,d,n);CampaignVehicles.ensure(l,d,n);} // strike nodes: their T-72 group
+        if(!CampaignPacCycle.manages(n)&&any&&eye!=null&&!eye.alive()&&!weapons){scuttle(l,d,n);any=false;n.diagnostic="radar_lost";}
+        if(!any&&!CampaignPacCycle.manages(n)){CampaignVehicles.abandon(l,d,n);n.disabled=true;n.recoverAt=d.clock+d.config.ticks("recovery");d.setDirty();CampaignFront.contest(l,d,n);return;}
+        if((n.battleStart<0||CampaignPacCycle.manages(n))&&d.clock%20==0){repairComponents(l,d,n);if(!n.strike())ensureCiws(l,d,n);CampaignVehicles.ensure(l,d,n);} // strike nodes: their T-72 group
         boolean supply=componentAlive(d,n,CampaignKind.SUPPLY);
         if(n.nextRestock<=0){n.nextRestock=d.clock+restockPeriod(l,d,n);d.setDirty();}
-        if(supply&&n.battleStart<0&&d.clock>=n.nextRestock){d.setDirty();n.nextRestock=d.clock+restockPeriod(l,d,n);n.reserve=Math.min((int)d.config.get("reserve"),n.reserve+1);for(CampaignKind k:new CampaignKind[]{CampaignKind.PAC2,CampaignKind.PAC3}){CampaignUnit launcher=component(d,n,k);if(launcher!=null&&launcher.alive())launcher.ammo=Math.min(k==CampaignKind.PAC3?12:4,launcher.ammo+(k==CampaignKind.PAC3?4:2));} // each resupply: PAC-3 +4, PAC-2 +2
+        if(supply&&n.battleStart<0&&d.clock>=n.nextRestock){d.setDirty();n.nextRestock=d.clock+restockPeriod(l,d,n);n.reserve=Math.min((int)d.config.get("reserve"),n.reserve+1);for(CampaignKind k:CampaignPacCycle.manages(n)?new CampaignKind[0]:new CampaignKind[]{CampaignKind.PAC2,CampaignKind.PAC3}){CampaignUnit launcher=component(d,n,k);if(launcher!=null&&launcher.alive())launcher.ammo=Math.min(k==CampaignKind.PAC3?12:4,launcher.ammo+(k==CampaignKind.PAC3?4:2));} // each resupply: PAC-3 +4, PAC-2 +2
             for(CampaignUnit launcher:d.units.values())if(launcher.node==n.id&&launcher.kind==CampaignKind.ASM&&launcher.alive())launcher.ammo=Math.min(CampaignUnit.ASM_ROUNDS,launcher.ammo+1);}
         // In battle the supply truck still reloads slowly (user 10-19): PAC-3 +1 every battle_reload seconds, PAC-2 +1 every other time.
         long reload=20*Math.max(1,Math.round(d.config.get("battle_reload")));
         // Coastal launchers also reload during a long battle: +1 per launcher every 2× battle_reload (they ran dry and stayed dry for the whole battle).
         if(supply&&n.coastal()&&n.battleStart>=0&&d.clock>n.battleStart&&d.clock%(reload*2)==0)for(CampaignUnit launcher:d.units.values())if(launcher.node==n.id&&launcher.kind==CampaignKind.ASM&&launcher.alive()&&launcher.ammo<CampaignUnit.ASM_ROUNDS){launcher.ammo++;d.setDirty();}
-        if(supply&&n.battleStart>=0&&d.clock>n.battleStart&&d.clock%reload==0){boolean both=(d.clock/reload)%2==0;for(CampaignKind k:new CampaignKind[]{CampaignKind.PAC2,CampaignKind.PAC3}){if(k==CampaignKind.PAC2&&!both)continue;CampaignUnit launcher=component(d,n,k);if(launcher!=null&&launcher.alive()&&launcher.ammo<(k==CampaignKind.PAC3?12:4)){launcher.ammo++;d.setDirty();}}}
+        if(!CampaignPacCycle.manages(n)&&supply&&n.battleStart>=0&&d.clock>n.battleStart&&d.clock%reload==0){boolean both=(d.clock/reload)%2==0;for(CampaignKind k:new CampaignKind[]{CampaignKind.PAC2,CampaignKind.PAC3}){if(k==CampaignKind.PAC2&&!both)continue;CampaignUnit launcher=component(d,n,k);if(launcher!=null&&launcher.alive()&&launcher.ammo<(k==CampaignKind.PAC3?12:4)){launcher.ammo++;d.setDirty();}}}
         if(!n.depot()&&supply&&componentAlive(d,n,CampaignKind.COMMAND)&&d.clock>=n.nextPatrol){d.setDirty();
             long groups=d.units.values().stream().filter(u->u.node==n.id&&u.kind==CampaignKind.FIGHTER&&u.alive()&&!u.reinforcement).map(u->u.group).distinct().count();
             Random r=new Random(l.getSeed()^d.clock^n.id);int count=d.config.patrolSize(r);
@@ -432,14 +433,25 @@ public final class CampaignRuntime {
      * 旧单位退役（照常清理），新单位在原位置，方块由 CampaignBases.tick 在玩家靠近时只为它补放。雷达不在此列：雷达毁了节点整体失效。
      */
     static void repairComponents(ServerLevel l,CampaignSavedData d,CampaignNode n){
-        if(CampaignBases.nearFlat(l,n.pos)<=REPAIR_CLEAR)return;
+        boolean pac=CampaignPacCycle.manages(n);
+        if(!pac&&CampaignBases.nearFlat(l,n.pos)<=REPAIR_CLEAR)return;
+        // An old challenge may have pruned its dead launchers before this version was installed.
+        // Recreate only missing heavy records once repair is due, never all node components.
+        if(pac&&n.pacRepairAt>=0&&d.clock>=n.pacRepairAt&&!CampaignNuke.holds(d,n)&&!CampaignNuke.ruined(d,n.pos.x,n.pos.z)){
+            for(CampaignKind k:new CampaignKind[]{CampaignKind.PAC2,CampaignKind.PAC3,CampaignKind.RADAR})if(component(d,n,k)==null){
+                Vec3 p=n.pos.add(batteryOffset(l,n,k,0));
+                CampaignUnit fresh=newUnit(d,n,k,new Vec3(p.x,surfaceY(l,p.x,p.z),p.z));rememberBattery(l,n,fresh);d.setDirty();
+            }
+        }
         long componentWait=d.config.ticks("component_recovery"),vehicleWait=d.config.ticks("vehicle_recovery");
         for(CampaignUnit u:new ArrayList<>(d.units.values())){
             if(u.node!=n.id||u.kind.mobile()||u.retired||u.alive()||CampaignFront.sideVehicle(u))continue; // stronghold side-mission vehicles are never rebuilt
             if(u.kind==CampaignKind.RADAR&&!(n.type.equals("PAC")||n.coastal())&&!CampaignNuke.holds(d,n))continue; // a blind PAC/coastal node (launchers up) gets its radar back; so does a nuked node
-            long wait=CampaignVehicles.vehicle(u.kind)?vehicleWait:componentWait; // node vehicles come back sooner (user 10-21)
-            if(CampaignNuke.heavy(u.kind)&&(CampaignNuke.holds(d,n)||CampaignNuke.ruined(d,u.pos.x,u.pos.z)))continue; // nuked / fallout (user 10-26): no PAC or coastal launcher for 3 h; Tor, Gepard and the rest are repaired
-            if(d.clock-u.lastHit<wait||n.blocks.containsValue(u.id))continue; // lastHit = the killing blow; wreck blocks still in an unloaded chunk wait
+            long wait=CampaignVehicles.vehicle(u.kind)?vehicleWait:componentWait;
+            boolean nuclear=CampaignNuke.heavy(u.kind)&&(CampaignNuke.holds(d,n)||CampaignNuke.ruined(d,u.pos.x,u.pos.z));
+            if(pac){
+                if(!CampaignPacCycle.repairReady(n,u,d.clock,wait,CampaignBases.nearFlat(l,n.pos)<=REPAIR_CLEAR,n.blocks.containsValue(u.id),nuclear))continue;
+            }else if(nuclear||d.clock-u.lastHit<wait||n.blocks.containsValue(u.id))continue;
             u.retired=true;u.pending=new net.minecraft.nbt.CompoundTag();
             CampaignUnit fresh=newUnit(d,n,u.kind,u.pos);fresh.skill=u.skill;inheritBatteryHeading(l,u,fresh);CampaignScars.healAround(l,d,n,fresh); // fill its craters before the new pad is laid
             RadarAddonMod.LOGGER.info("Campaign node {} replaced destroyed {} ({} -> {})",n.id,u.kind,u.contact,fresh.contact);
@@ -474,7 +486,7 @@ public final class CampaignRuntime {
         CampaignScars.retire(l,n.id); // the old site's craters, pads and wrecks go back to the terrain it had (user 10-22)
         for(CampaignUnit u:d.units.values())if(u.node==n.id&&!u.kind.mobile()&&!CampaignSiegeTanks.siege(u)){u.retired=true;u.pending=new net.minecraft.nbt.CompoundTag();} // PL-016 S5 (11-12 audit): a town defender only anchors on the node; retiring it here left its hull in the street
         StrikeZoneOps.endCampaignZone(l,n.id);
-        n.zone=zone;n.pos=site;n.type=type;n.nuked=false;n.strikeHostile=null;n.strikeSeen=-1;n.diagnostic="";n.lockShip=0;n.lockSince=-1;n.seatFails=0;n.seatRetryAt=0;
+        n.zone=zone;n.pos=site;n.type=type;n.pacEmptyAt=-1;n.pacRepairAt=-1;n.nuked=false;n.strikeHostile=null;n.strikeSeen=-1;n.diagnostic="";n.lockShip=0;n.lockSince=-1;n.seatFails=0;n.seatRetryAt=0;
         n.disabled=false;d.setDirty();n.reserve=(int)d.config.get("reserve");n.placed=false;n.placing=false;n.nextRestock=0;createComponents(l,d,n);n.nextPatrol=d.clock+d.config.ticks("patrol_min");
     }
     /** 补员周期：12000 tick，同控制区每个存活打击节点按 strike_restock 加速，下限 3000。 */

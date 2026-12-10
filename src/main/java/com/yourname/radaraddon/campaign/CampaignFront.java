@@ -73,6 +73,7 @@ public final class CampaignFront {
 
     /** 节点刚被摧毁（发射架与雷达都没了）：PAC/岸舰节点变成据点；已有争夺时排队，不挖洞。 */
     public static void contest(ServerLevel l,CampaignSavedData d,CampaignNode n){
+        if(CampaignPacCycle.manages(n))return;
         if(!(n.type.equals("PAC")||n.coastal())||n.nuked||holdsNode(d,n.id)||n.zone<0||n.zone>=d.regions.size()||CampaignNuke.ruined(d,n.pos.x,n.pos.z))return;
         CampaignSite s=new CampaignSite();s.id=d.nextSite++;s.node=n.id;s.zone=n.zone;s.nodeType=n.type;s.pos=n.pos;s.state=CampaignSite.QUEUED;s.createdAt=d.clock;s.changedAt=d.clock;
         d.sites.add(s);d.setDirty();
@@ -124,6 +125,11 @@ public final class CampaignFront {
         // 旧版工兵夺回已取消：在途的工兵直升机返航。
         for(CampaignUnit u:d.units.values())if(u.alive()&&u.task.equals("RETAKE")){u.task="RETURN";d.setDirty();}
         for(CampaignSite s:new ArrayList<>(d.sites)){
+            if(s.nodeType.equals("PAC")&&(s.state==CampaignSite.QUEUED||s.state==CampaignSite.CONTESTED)){
+                destroyByNuke(l,d,s);clearPallet(l,s);
+                CampaignNode n=d.nodes.get(s.node);if(n!=null){n.disabled=false;n.invulnUntil=0;n.pacRepairAt=d.clock+CampaignPacCycle.REPAIR;n.pacEmptyAt=-1;}
+                d.setDirty();continue;
+            }
             if(s.state==CampaignSite.CONTESTED)siege(l,d,s);
             else if(s.state==CampaignSite.CLOSING&&d.clock-s.changedAt>CampaignSite.ANIM_TICKS){clearPallet(l,s);d.sites.remove(s);d.setDirty();}
         }

@@ -70,7 +70,7 @@ public final class CampaignThreats {
             if (radar.radiating && radar.pos.distanceToSqr(pos) <= radarRange * radarRange) bits |= 1 << RDR;
             for (CampaignKind k : new CampaignKind[]{CampaignKind.PAC2, CampaignKind.PAC3}) {
                 CampaignUnit u = CampaignRuntime.component(d, n, k);
-                if (u != null && u.alive() && u.pos.distanceToSqr(pos) <= pacRange * pacRange) bits |= 1 << PAC;
+                if ((!CampaignPacCycle.manages(n)||CampaignPacCycle.state(n)==CampaignPacCycle.READY) && u != null && u.alive() && u.ammo>0 && u.pos.distanceToSqr(pos) <= pacRange * pacRange) bits |= 1 << PAC;
             }
             // ASM: coastal battery with a live launcher, radar on, and the player on the water/ground (aircraft never trigger it)
             if (surface && n.coastal() && radar.radiating) for (CampaignUnit u : d.units.values())

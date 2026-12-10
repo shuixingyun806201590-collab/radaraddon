@@ -64,6 +64,7 @@ public final class CampaignSavedData extends SavedData {
         long ttl=config.ticks("prune_delay");boolean changed=false;Set<UUID> held=new HashSet<>();
         for(CampaignNode n:nodes.values()){held.addAll(n.blocks.values());if(n.inTransit!=null)held.add(n.inTransit);}
         for(Iterator<CampaignUnit> it=units.values().iterator();it.hasNext();){CampaignUnit u=it.next();
+            if(!u.retired&&!u.kind.mobile()&&CampaignPacCycle.manages(nodes.get(u.node))&&!CampaignFront.sideVehicle(u))continue;
             if(u.alive()||!(u.settled||u.retired)||u.shipId!=0||!u.pending.isEmpty()||held.contains(u.id))continue;
             if(u.endedAt<0||u.endedAt>clock){u.endedAt=clock;changed=true;continue;}
             if(clock-u.endedAt<ttl)continue;

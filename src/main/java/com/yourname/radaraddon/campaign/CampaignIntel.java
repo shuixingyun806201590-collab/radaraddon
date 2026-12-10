@@ -117,8 +117,8 @@ public final class CampaignIntel {
             if(!mobile)return;
             c.remove("kind");c.remove("faction");c.putByte("size",(byte)(kind.equals("SHIP")?2:kind.equals("BOMBER")?1:0));contacts.add(c);});
         data.put("contacts",contacts);
-        ListTag nodes=new ListTag();for(CampaignNode n:d.nodes.values()){CompoundTag a=new CompoundTag();a.putInt("id",n.id);a.putDouble("x",n.pos.x);a.putDouble("z",n.pos.z);a.putBoolean("off",n.disabled);a.putString("type",n.type);a.putBoolean("asm",!n.disabled&&n.coastal()&&d.units.values().stream().anyMatch(u->u.node==n.id&&u.kind==CampaignKind.ASM&&u.alive()));a.putInt("zone",n.zone);
-            a.putBoolean("pac",!n.disabled&&(CampaignRuntime.componentAlive(d,n,CampaignKind.PAC2)||CampaignRuntime.componentAlive(d,n,CampaignKind.PAC3)));if(n.invulnUntil>d.clock)a.putLong("inv",n.invulnUntil-d.clock);nodes.add(a);}
+        ListTag nodes=new ListTag();for(CampaignNode n:d.nodes.values()){CompoundTag a=new CompoundTag();a.putInt("id",n.id);a.putDouble("x",n.pos.x);a.putDouble("z",n.pos.z);a.putBoolean("off",n.disabled||CampaignPacCycle.manages(n)&&CampaignPacCycle.state(n)==CampaignPacCycle.DESTROYED);a.putBoolean("reload",CampaignPacCycle.manages(n)&&CampaignPacCycle.state(n)==CampaignPacCycle.RELOADING);a.putString("type",n.type);a.putBoolean("asm",!n.disabled&&n.coastal()&&d.units.values().stream().anyMatch(u->u.node==n.id&&u.kind==CampaignKind.ASM&&u.alive()));a.putInt("zone",n.zone);
+            a.putBoolean("pac",!n.disabled&&(!CampaignPacCycle.manages(n)||CampaignPacCycle.state(n)==CampaignPacCycle.READY)&&(CampaignRuntime.componentAlive(d,n,CampaignKind.PAC2)||CampaignRuntime.componentAlive(d,n,CampaignKind.PAC3)));if(n.invulnUntil>d.clock)a.putLong("inv",n.invulnUntil-d.clock);nodes.add(a);}
         data.put("nodes",nodes);
         // 据点（CampaignFront）：公开信息，所有人都看得到（控制区收缩动画、坚守进度、夺回状态）。
         ListTag front=new ListTag();int queue=0;for(CampaignSite s:d.sites){if(front.size()>=64)break;front.add(CampaignSiegeView.site(l,d,s,p,s.state==CampaignSite.QUEUED?++queue:0));}

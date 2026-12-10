@@ -62,7 +62,7 @@ public final class CampaignClient {
             if(me!=null&&n.getBoolean("asm")&&asmRange>0&&zone<zones.size()&&zones.get(zone).contains(me.getX(),me.getZ())
                     &&Math.hypot(me.getX()-wx,me.getZ()-wz)<=asmRange+PAC_RING_NEAR)c.bigRing(x,y,asmRange/div*scale,1,0x4FB6FF,.85f);
             if(x<-8||x>w+8||y<-8||y>h+8)continue;
-            boolean off=n.getBoolean("off");int col=off?0x8A8F96:0xFF5A4A;
+            boolean off=n.getBoolean("off");int col=off?0x8A8F96:n.getBoolean("reload")?0xFFC94A:0xFF5A4A;
             if(n.getLong("inv")>0){c.bigRing(x,y,9,1.6,0x6FE3FF,.9f);invulnerable.add(new double[]{x,y,n.getLong("inv")});} // W5: repaired after a lost stronghold
             String type=n.getString("type");
             if(type.equals("COASTAL")){double[] hex=new double[12];for(int k=0;k<6;k++){double a=Math.PI/3*k;hex[2*k]=x+5*Math.cos(a);hex[2*k+1]=y+5*Math.sin(a);}c.fill(hex,col,.3f);c.stroke(hex,true,1.2,col,1f);c.stroke(new double[]{x-3,y+1.5,x+3,y-1.5},false,1.2,col,1f);}

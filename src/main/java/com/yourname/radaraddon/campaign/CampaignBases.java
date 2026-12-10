@@ -44,11 +44,15 @@ public final class CampaignBases {
             if(!u.alive()){destroy(l,d,u);continue;}
             if(u.kind==CampaignKind.PAC2||u.kind==CampaignKind.PAC3||u.kind==CampaignKind.ASM){if(CampaignChunks.loaded(l,root)&&l.getBlockEntity(root) instanceof FleetLauncherBlockEntity be)be.campaignAmmo(u.ammo);}
         }
+        if(!n.disabled)CampaignVehicles.tor(l,d,n);
         CampaignUnit radar=CampaignRuntime.component(d,n,CampaignKind.RADAR);if(radar==null||!radar.alive()||n.disabled){for(CampaignUnit u:d.units.values())if(u.node==n.id)u.pending=new CompoundTag();n.lockShip=0;n.lockSince=-1;n.fireWhy=n.disabled?"节点已毁（重建中）":n.depot()?"工兵补给点（不设防空）":"雷达已毁";return;}
         // Fixed components forget a hostile after lost_contact (the hostile flag bypasses the zone/envelope gate below).
         long lost=d.config.ticks("lost_contact");for(CampaignUnit u:d.units.values())if(u.node==n.id&&!u.kind.mobile()&&u.hostile!=null&&d.clock-u.lastSeen>lost)u.hostile=null;
         // Emission control only reacts to anti-radiation missiles this radar has actually detected (CampaignEmcon).
-        CampaignEmcon.tick(l,d,n,radar);
+        if(CampaignPacCycle.manages(n)&&CampaignPacCycle.state(n)!=CampaignPacCycle.READY){
+            boolean on=CampaignPacCycle.radarOn(n,d.clock);if(radar.radiating!=on){radar.radiating=on;d.setDirty();}
+            radar.restartAfter=d.clock+20;
+        }else CampaignEmcon.tick(l,d,n,radar);
         BlockPos radarRoot=BlockPos.containing(radar.pos);if(CampaignChunks.loaded(l,radarRoot)&&l.getBlockEntity(radarRoot) instanceof com.yourname.radaraddon.array.ArrayCoreEntity be){var a=be.pose();float yaw=net.minecraft.util.Mth.wrapDegrees((float)(-90-(l.getGameTime()*1.8)%360));be.configure(new com.yourname.radaraddon.array.ArrayPose(a.yaw(),a.pitch(),a.roll(),a.x(),a.y(),a.z(),a.width(),a.height(),yaw,15),true);}
         double detect=n.coastal()?Math.max(FleetRound.PAC2.range,d.config.get("asm_range")):FleetRound.PAC2.range;
         if(radar.radiating)for(ServerPlayer p:l.players()){
@@ -62,7 +66,7 @@ public final class CampaignBases {
             }
         }
         lock(l,d,n,radar);
-        CampaignVehicles.tor(l,d,n); // own radar and fire control; needs only the node to be up
+        // Tor was ticked before the central-radar guard.
         // The emitter stays SEARCH: a TRACKING emitter told every RWR within 6 km it was locked. The lock itself is the targeted TRACK illumination from lock().
         RadiatingEmitterIndex.upsert(l,BlockPos.containing(radar.pos),radar.contact,RadiatingEmitterKind.SEARCH,radar.radiating);
         EmitterWatch.invalidate(l,BlockPos.containing(radar.pos));
@@ -226,7 +230,7 @@ public final class CampaignBases {
     }
     public static boolean authorized(ServerLevel l,Entity missile){CompoundTag t=new CompoundTag();missile.save(t);return authorized(l,t);}
     public static void confirmed(ServerLevel l,Entity missile){var d=CampaignSavedData.get(l);CampaignUnit u=CampaignRuntime.unit(l,missile.getPersistentData().getLong("CampaignSource"));if(u==null||u.pending.isEmpty()||!u.pending.hasUUID("UUID")||!u.pending.getUUID("UUID").equals(missile.getUUID()))return;
-        u.ammo=Math.max(0,u.ammo-1);u.pending=new CompoundTag();u.restartAfter=d.clock+100;d.setDirty();}
+        u.ammo=Math.max(0,u.ammo-1);u.pending=new CompoundTag();u.restartAfter=d.clock+100;CampaignPacCycle.tick(d,d.nodes.get(u.node));d.setDirty();}
     /** 发射架朝向：四个水平方向里，前方 48 格内地形最低（最开阔）的那个；区块没加载的方向不选。 */
     static Direction openFacing(ServerLevel l,BlockPos root){return openFacing(l,root,2);}
     static Direction openFacing(ServerLevel l,BlockPos root,int preferred){
