@@ -364,3 +364,5 @@
 - 2026-12-10 海猴单目标：PAC SEAD/DEAD与单节点测试指令，源码0f126c65824e / clean，SHA256 416042ecbacd612a02bdd0fa67cea32a27eed4d0585f209324ef9b1fd35121e8；46项生产状态/NBT、reobf/seal通过。旧C26017A3备份 D:/CodexBuilds/releases/pac-test-command-20261210-0f126c65824e（首轮旧D7F7FA44保留在pac-sead-dead-20261210-68625539b）。部署前无MC进程，覆盖后hash一致，正式世界/指令未运行，实机待验、专服未同步；campaign协议12。deploy-log工具因无关TAOV2包缺build.properties失败，本条只登记已核实海猴目标。
 
 - 2026-12-10 海猴单目标：源码 e33c6b499208 / clean，SHA256 9f8a42955c3e01dfe64e07ef4e4e53b24d0ffcdc417a1043c5d25bc01255af8a；修大陆独立采样 Integrated API 空指针，合入现装 PR31 DH/PR32天气，恢复完整 PAC SEAD/DEAD与测试命令。40+46专项、旧版反例及reobf/seal过，独立源码复核无阻断，实机待验。部署前无MC，旧E153149D及新包/日志备份 D:/CodexBuilds/releases/continent-pac-integrated-20261210-e33c6b499208，覆盖回读一致。仅海猴，专服未同步；campaign12、dh_ground15。GitHub连接超时，源码暂为本地提交；沿用已核实单目标手工部署登记，未再扫描无关包。
+
+- 2026-12-11 00:59 海猴单目标：HUD地空/大小组合筛选，源码529ca4787d33 / clean，SHA256 c6405611224d41ee4f54e3a0d7d0286621b9166c47241ecf04218e959ddfa476；199+30+39119+554+51检查、独立审查、reobf/seal通过。无MC，旧9F8A4295及新包/日志备份 D:/CodexBuilds/releases/hud-filter-20261211-529ca4787d33，原子替换回读一致。main384，专服未同步，真实字体/缩放/联网待验；源码已推送（此前大陆修复也已推送）。沿用单目标手工登记，未扫描无关包。

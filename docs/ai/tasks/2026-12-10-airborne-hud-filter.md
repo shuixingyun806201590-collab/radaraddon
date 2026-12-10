@@ -7,7 +7,7 @@
 - 分类取现有传感器地形快照/尺寸，随观测及记忆航迹传递；不增加射线、区块加载、世界遍历。网络结构改变须升级主通道并检查注册数。
 - 验收：交集/默认/未知/阈值；记忆和干扰不刷新分类；协议编解码；实际 HUD 绘制和命中筛选，最小面板布局；完整构建封存与安全部署。真实游戏/CJK字体/缩放单列待验。
 
-功能已实现；独立审查补齐僚机 FCR 转发分类，最终封存/部署进行中。
+已完成、推送并部署海猴；真实游戏字体/缩放和联网待验。
 
 ## 实现与验证
 - RadarKernelWork 利用现有快照给 RadarSpan 分类；尺寸沿 SensorAabbFaces 三档。AirborneRadarTarget/TrackSlot/TrackFile 保留分类，干扰、记忆、重访和接收器丢失不取隐藏真值更新。
@@ -21,3 +21,8 @@
 - 独立审查发现 WingmanSensorTick.picture 重建 FCR 接触时仍用旧构造器；已保留原观测 domain/size，避免无人机站开启筛选后全部隐藏。审查独立复跑 199/30/39119 项通过。
 - c3d3c7a0a 首次完整 reobf/seal 已成功（3m45s）；僚机修正后重新封存。旧 wingman_probe 的无关导引 fixture 缺少 9 处既有 API，未扩修或宣称通过；分类转发另以真实 picture 方法窄回归验证。
 - wingman_picture_filter_probe.py 的 51 项真实 picture 副本/状态检查通过；同一检查对 c3d3c7a0a 旧 picture 因分类丢失明确失败。独立复核一行修正正确，无剩余阻断；世界/观测查询是显式 fixture，实机僚机尚未运行。
+
+## 最终交付（2026-12-11）
+- 源码529ca4787d33，已推送GitHub；最终reobfJar/seal成功（2m08s），build.properties为对应提交且dirty=false，三内核封存且无明文Work class。
+- 海猴安装包SHA256：c6405611224d41ee4f54e3a0d7d0286621b9166c47241ecf04218e959ddfa476。部署前确认无MC进程、现装仍是9F8A4295；旧/新包及日志备份 D:/CodexBuilds/releases/hud-filter-20261211-529ca4787d33，原子替换后回读一致。专服未同步，主通道384要求双端同版。
+- 操作：按住Alt点击小雷达顶部类型/尺寸；地面+大型仅显示地面大型观测，海面归地面，保存本地设置。实际游戏字体、缩放及联网未验，不宣称性能提升。
