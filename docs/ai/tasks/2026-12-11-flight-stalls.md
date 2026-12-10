@@ -55,3 +55,12 @@
 - 前台032356已END2200：300起FPS33.36/low3.04/max1042ms，TPS19.73；1000起FPS44.78/low8.98/max194ms、TPS20.00。仍不流畅，不能仅归为后台桌面。后续准备单一配置变量FLIGHT_DH_THREADS=2（只改测试副本DH并发4→2，画质/视距不变，尚未运行），检验后台竞争假设。
 - ebd328b10首次构建未过：项目编译MixinExtras0.3.5没有WrapMethod（真实运行别的依赖提供新版，不能据运行栈假定编译API）。已改现有WrapOperation包baseTick的唯一m_20073_()Z body-fluid调用，Named/SRG group min1/max1；该外层调用覆盖Forge两重载及VS无参HEAD，返回后的眼部读不在scope。不升级依赖。独立实际Forge调用链和0.3.5 API真实javac、108项最终生产方法边界过；compileJava过，准备重新封存。先前“双wrapper”方案已被此入口替代。
 - 最新候选08ce1c11dad5 / clean，完整reobf+seal成功，SHA256 c6c49173defa7c91c78d706f06baf7a55edfec6df1074c1faf21232df2d9426b。033826-candidate-bb84e同冻结PAC探针启动中，外部进程会话22154；不要并行另开MC或在采样时重构建。之后仍需客户端DH并发对照及大陆腹地/重复航线，未部署正式包。
+
+## 04:05 继续定位（目标未完成）
+- 033826 的 JFR 在飞行160启动，启动延迟使控制输入超过2秒，162即INCOMPLETE；属于探针干扰，不作交战成绩。v4改在已坐稳、尚未开启飞控的预热期启动JFR，冻结SHA311CD7EA；保留产品飞控超时边界。
+- 034936-candidate-f887e / 08 / PAC v4真实交战至1541后INCOMPLETE。300–1000墙钟TPS13.91、平均FPS10.21、最大tick597ms；JFR未见旧body-fluid/grass的>20ms等块栈。不同探针不可直接作v3/v4总体A/B；持续TPS和FPS仍差，未验收。
+- 同ff候选/前台/冻结8f诊断探针：032356原DH4平均33.36FPS；034246 DH2平均40.02/max1199ms；035614 DH2+自研ground线程2（原auto=8）平均41.24/max1100ms、TPS20.43（含追赶）。均END2200，但长帧未消失，单次均值不代表稳定收益。只修改各测试副本，正式配置未改。
+- 当前040227-candidate-ed79e / 08 / inland-v2：起点(20000,290,9000)，原冻结世界该点未生成，名义环线128点仅2已生成；实际轨迹仍需复核。增加server CPU累计值和客户端wait/block计数，监控版只作诊断。此轮无DH/ground线程覆盖，保持原质量/并发。
+- 交战JFR 19:53:04–50Z两个base-height worker各约1280样本；生产AmmoHeightWorker每区块9×9=81点，旧AmmoVanillaHeightColumn逐点创建NoiseChunk图。新owner范围AmmoVanillaHeightColumn/Sampler与ContinentNativeColumns公开floorHeight：复用既有有界原生插值/含水层缓存，网格/地形snapshot/失效门不变。实现初稿，独立审查/逐点真实MC与分配基准待验；不把源码推断当性能完成。
+- 040227已END2200，tick300起43.21FPS/1%low9.25/max267.83ms、16帧>100ms、墙钟TPS20.32/max事件898ms；高度290.4–297.2，实际速度中位133.2（初期超速慢慢减速），不是精确100m/s验收。Server CPU/墙钟0.354；最大事件811中CPU203ms/墙钟898ms，同窗GC36ms、日志有RiderChunkGate已挂票未FULL等块及TAOV generate around；JFR没有>20ms Server park不等于没有较短managed-block轮询等待，不能由absence断言全部无阻塞。
+- Ammo复用独立review_pac无阻断，build/ammo-height-independent.log真实MC573项过：7种原版settings/裁剪/负坐标/64LRU/线程隔离/失效/私有包区域快照。真实4×81点冷采样旧CPU328–375ms、新31–47ms；旧分配304–308MB、新16–17MB。warm CPU低于Windows计时分辨率，不称零耗时。基线固定a5704da9570e原文仅类名重命名。首轮因独立Bootstrap未调用BlockState.initCache、所有固体谓词为false而无效，已加入真实24135状态初始化及石头/水/非空海陆断言。独立runtime不是实际整包混入证明；已准备FlightHeightValidation预热期324点同输入旧路径对照，待封存新包执行。

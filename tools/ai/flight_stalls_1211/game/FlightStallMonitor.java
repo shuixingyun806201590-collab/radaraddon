@@ -17,6 +17,7 @@ final class FlightStallMonitor {
     static void frame(long now) {
         lastEnd=now;sequence++;
         if(!ENABLED||started||FlightPerfProbe.flight<160)return;
+        if(CPU.isThreadContentionMonitoringSupported())CPU.setThreadContentionMonitoringEnabled(true);
         started=true;render=Thread.currentThread();
         Thread monitor=new Thread(FlightStallMonitor::run,"flight-slow-frame-observer");monitor.setDaemon(true);monitor.start();
     }
@@ -29,8 +30,9 @@ final class FlightStallMonitor {
                 long now=System.nanoTime(),current=sequence,elapsed=now-lastEnd;
                 if(elapsed<70_000_000L||(current==previousSequence&&now-previousTime<50_000_000L))continue;
                 previousSequence=current;previousTime=now;
-                StackTraceElement[] stack=render.getStackTrace();
-                writer.write("FRAME "+current+" flight="+FlightPerfProbe.flight+" ns="+now+" sinceEndMs="+elapsed/1e6+" cpu="+CPU.getThreadCpuTime(render.getId())+" state="+render.getState()+"\n");
+                var info=CPU.getThreadInfo(render.getId(),32);if(info==null)continue;
+                StackTraceElement[] stack=info.getStackTrace();
+                writer.write("FRAME "+current+" flight="+FlightPerfProbe.flight+" ns="+now+" sinceEndMs="+elapsed/1e6+" cpu="+CPU.getThreadCpuTime(render.getId())+" state="+info.getThreadState()+" waitedMs="+info.getWaitedTime()+" blockedMs="+info.getBlockedTime()+" waits="+info.getWaitedCount()+" blocks="+info.getBlockedCount()+"\n");
                 for(int i=0;i<Math.min(32,stack.length);i++)writer.write("  "+stack[i]+"\n");
                 writer.flush();
             }

@@ -1,0 +1,11 @@
+allprojects {
+ afterEvaluate {
+  tasks.register('exportAmmoHeightReviewClasspath') {
+   doLast {
+    def out = layout.buildDirectory.file('ammo-height-review/classpath.txt').get().asFile
+    out.parentFile.mkdirs()
+    out.setText((sourceSets.main.output.classesDirs + sourceSets.main.compileClasspath).asPath, 'UTF-8')
+   }
+  }
+ }
+}

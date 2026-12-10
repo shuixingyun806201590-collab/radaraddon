@@ -32,7 +32,7 @@ public final class ContinentNativeColumns {
 	// The static value class and constructor reference deliberately do not retain this object or its ThreadLocal key.
 	private final ThreadLocal<Buffers> buffers = ThreadLocal.withInitial(Buffers::new);
 
-	ContinentNativeColumns(NoiseGeneratorSettings settings, RandomState state, LevelHeightAccessor height) {
+	public ContinentNativeColumns(NoiseGeneratorSettings settings, RandomState state, LevelHeightAccessor height) {
 		this.settings = Objects.requireNonNull(settings, "noise settings");
 		this.state = Objects.requireNonNull(state, "random state");
 		range = settings.noiseSettings().clampToHeightAccessor(Objects.requireNonNull(height, "height accessor"));
@@ -47,6 +47,10 @@ public final class ContinentNativeColumns {
 		// Identical to NoiseBasedChunkGenerator.createFluidPicker, including the strict lava cutoff.
 		fluids = (x, y, z) -> y < Math.min(-54, sea) ? lava : fluid;
 	}
+
+	/** Native OCEAN_FLOOR_WG height (first air above solid), for an already reviewed detached recipe.
+	 * The owner must bind the same immutable terrain snapshot on every call. */
+	public int floorHeight(int x, int z) { return top(x, z) + 1; }
 
 	int top(int x, int z) {
 		if (Math.floorDiv(range.height(), range.getCellHeight()) <= 0) return missing;

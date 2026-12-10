@@ -27,5 +27,12 @@ SeatblockBlock.sit 在座椅原方块坐标创建 Seat2Entity，正常 startRidi
 3. 新旧生产方法专项：56读取检查、36两座椅湿空气边界、29真实ASM/JVM；ae87旧方法在seat_2正向准确失败。ff1b4f6a9构建封存过，实机复测进行中。
 4. 交战自然击毁飞机导致离座时保留INCOMPLETE；可以分析共同存活窗口，不冒充完整航线通过。
 5. 低空诊断841ms长帧仅188ms线程CPU、无GC暂停，且整机CPU曾99%；不能把所有长帧都归为GC。背景桌面、线程竞争和图形提交仍需对照验证。
+6. JFR默认ThreadPark阈值会漏掉managed-block内部短轮询；没有>20ms park不等于没有等块。结合真实日志、服务器CPU/墙钟和调用点判断。
+
+## 导弹地形采样的持续开销
+
+交战时两个base-height worker持续重建NoiseChunk；AmmoHeightWorker的9×9网格使每区块重复构图81次。改复用既有ContinentNativeColumns的逐线程64-buffer LRU与原生插值/含水层，保留全部采样点、OCEAN_FLOOR_WG高度+1语义及snapshot前后失效检查。真实MC573项、7种settings/裁剪/负坐标/区域快照专项过；4×81点冷CPU328–375→31–47ms、分配304–308→16–17MB。该微测不代表整包FPS，实际混入/交战仍待验。
+
+独立Forge mapped runtime仅Bootstrap不足：必须初始化真实BlockState.initCache，并断言石头solid、水非solid和采样海陆高度非空；否则新旧两侧都会回最小高度，形成假的等价通过。首轮此类成绩已作废。工具tools/ai/flight_stalls_1211/test_ammo_height_cache.py固定旧源码ref，避免提交后把新路径误作基线。
 
 入口：RiderWorldHeight、MixinEntityRiderNoSyncChunk、MixinEntityWetAirNoWait、WetAirReadTransform、FlightReadScope；专项 tools/ai/flight_stalls_1211。

@@ -3,7 +3,6 @@ package com.yourname.radaraddon.munition.terrain;
 import com.yourname.radaraddon.worldgen.zone.TerrainWorldScope;
 import com.yourname.radaraddon.worldgen.zone.TerrainWorldSnapshot;
 import net.minecraft.world.level.LevelHeightAccessor;
-import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderGetter;
 import net.minecraft.world.level.biome.BiomeSource;
@@ -12,7 +11,7 @@ import net.minecraft.world.level.levelgen.synth.NormalNoise;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Detached vanilla column: immutable settings plus a generator/random pair per worker.
+ * Detached vanilla column: immutable settings plus bounded native noise buffers per worker.
  * It holds no Level and never calls the live world's generator or requests a chunk.
  */
 public final class AmmoVanillaHeightColumn implements AmmoHeightColumn {
@@ -50,9 +49,11 @@ public final class AmmoVanillaHeightColumn implements AmmoHeightColumn {
         if (terrain != null && !terrain.isCurrent()) return Integer.MIN_VALUE;
         try (TerrainWorldScope ignored = terrain == null ? null : TerrainWorldSnapshot.bind(terrain)) {
             AmmoVanillaHeightSampler sampler = samplers.computeIfAbsent(Thread.currentThread(),
-                    unused -> new AmmoVanillaHeightSampler(biomes, settings, noises, seed));
+                    unused -> new AmmoVanillaHeightSampler(settings, noises, seed, height));
             // Match native projectile block collision: water is traversable, the seabed is not.
-            int result = sampler.generator.getBaseHeight(blockX, blockZ, Heightmap.Types.OCEAN_FLOOR_WG, height, sampler.random);
+            // The 9 x 9 projectile grid used to rebuild the density graph 81 times per chunk.
+            // Reuse the native interpolation/aquifer buffers without reducing the sampled grid.
+            int result = sampler.columns.floorHeight(blockX, blockZ);
             return terrain == null || terrain.isCurrent() ? result : Integer.MIN_VALUE;
         } catch (Throwable ignored) {
             return Integer.MIN_VALUE;

@@ -30,18 +30,24 @@ public class FlightPerfProbe {
  static final Path OUT=Path.of(System.getProperty("transition.out"));
  static final boolean PAC_FULL="pac-full".equals(System.getenv("FLIGHT_CASE"));
  static final boolean PAC=PAC_FULL||"pac".equals(System.getenv("FLIGHT_CASE"));
- static final double X=PAC?9561:4068,Z=PAC?13295:9519,Y=PAC?290:230;
+ static final boolean INLAND="inland".equals(System.getenv("FLIGHT_CASE"));
+ static final boolean VALIDATE_HEIGHT="1".equals(System.getenv("FLIGHT_VALIDATE_HEIGHT"));
+ static boolean heightValidated;
+ // Inside the actual frozen campaign polygon; 126/128 sampled circle columns are absent from the saved region headers.
+ static final double X=PAC?9561:INLAND?20000:4068,Z=PAC?13295:INLAND?9000:9519,Y=PAC||INLAND?290:230;
  static final int STOP=2200;
  static volatile int age,flight;static volatile boolean started,done,error;static volatile Object ship;
- static boolean mounted,setup;static int setupAge;static volatile double speed;static long serverStart;static volatile long serverNs;
+ static boolean mounted,setup;static int setupAge;static volatile double speed;static long serverStart,serverCpuStart;static volatile long serverNs;
  static final long[] frames=new long[60000],ends=new long[60000],frameCpus=new long[60000];static final int[] ticks=new int[60000];
  static int count;static long lastFrame,lastCpu;static boolean exiting,photo;static jdk.jfr.Recording recording;
  static final long[] serverTimes=new long[STOP+1],serverEnds=new long[STOP+1];
+ static final long[] serverCpuTimes=new long[STOP+1],serverCpuEnds=new long[STOP+1];
  static void log(String text){try{Files.writeString(OUT.resolve("flight.txt"),text+"\n",StandardOpenOption.CREATE,StandardOpenOption.APPEND);}catch(IOException e){throw new UncheckedIOException(e);}}
  @SubscribeEvent public static void server(TickEvent.ServerTickEvent e){
   if(done)return;
-  if(e.phase==TickEvent.Phase.START){serverStart=System.nanoTime();return;}
+  if(e.phase==TickEvent.Phase.START){serverStart=System.nanoTime();serverCpuStart=FlightStallMonitor.cpu();return;}
   serverNs=System.nanoTime()-serverStart;
+  long serverCpuEnd=FlightStallMonitor.cpu();
   var server=e.getServer();var level=server.m_129783_();
   ServerPlayer p=level.m_6907_().stream().filter(player->!(player instanceof net.minecraftforge.common.util.FakePlayer)&&"HseBench".equals(player.m_36316_().getName())).findFirst().orElse(null);
   if(p==null)return;
@@ -51,7 +57,7 @@ public class FlightPerfProbe {
    if(PAC&&!setup&&!CampaignSavedData.get(level).pacTestReset)CampaignSavedData.get(level).paused=true;
    if(!setup&&age>=40&&(!PAC||!CampaignSavedData.get(level).pacTestReset)){
     setup=true;setupAge=age;
-    log("SETUP case="+(PAC?"pac":"low")+" player="+p.m_36316_()+" class="+p.getClass().getName()+" world="+level.m_46472_()+" position="+X+","+Y+","+Z);
+    log("SETUP case="+(PAC?"pac":INLAND?"inland":"low")+" player="+p.m_36316_()+" class="+p.getClass().getName()+" world="+level.m_46472_()+" position="+X+","+Y+","+Z);
     p.m_143403_(net.minecraft.world.level.GameType.CREATIVE);p.m_6021_(X,Y+30,Z);server.m_6846_().m_5749_(p.m_36316_());
     if(PAC){CampaignSavedData.get(level).config.set("tor_range",500);for(int cx=(8861>>4)-3;cx<=(8861>>4)+3;cx++)for(int cz=(13295>>4)-3;cz<=(13295>>4)+3;cz++)level.m_8602_(cx,cz,true);log("FIXTURE PAC: node 49 chunks resident; TOR range=500 during warmup; combined="+PAC_FULL+"; disposable world only, PAC/radar/ammo/damage unchanged");}
     byte[] raw=Files.readAllBytes(Path.of("D:/CodexBuilds/f15-control-1206/F15C AC0.vschem"));
@@ -71,14 +77,21 @@ public class FlightPerfProbe {
     }
     mounted=p.m_20202_()!=null;if(mounted)log("MOUNTED");
    }
-   if(mounted&&!started&&age-setupAge>=320&&age%20==0&&(!PAC||!CampaignSavedData.get(level).pacTestReset)){
+   if(VALIDATE_HEIGHT&&mounted&&!started&&!heightValidated){
+    if(FlightHeightValidation.result==null)FlightHeightValidation.start(level);
+    if(!FlightHeightValidation.result.isDone())return;
+    log(FlightHeightValidation.result.join());heightValidated=true;
+   }
+   // Start recording while stationary: first-use JFR work must not consume an active control lease.
+   if(mounted&&!started&&recording==null&&age-setupAge>=160){recording=new jdk.jfr.Recording(jdk.jfr.Configuration.getConfiguration("profile"));recording.setMaxSize(256L*1024*1024);recording.enable("jdk.ZAllocationStall").withThreshold(java.time.Duration.ZERO);recording.start();log("JFR_WARM ns="+System.nanoTime());}
+   if(mounted&&!started&&recording!=null&&age-setupAge>=320&&age%20==0&&(!PAC||!CampaignSavedData.get(level).pacTestReset)){
     VsPhysics.setStatic(ship,false);String why=CraftSessions.enable(p,false,100);
     if(why==null){started=true;log("FLIGHT_BEGIN epoch="+java.time.Instant.now()+" ns="+System.nanoTime());}else{VsPhysics.setStatic(ship,true);log("WAIT "+why);}
    }
    if(started){
-    flight++;serverTimes[flight]=serverNs;serverEnds[flight]=System.nanoTime();Vec3 v=VsPhysics.linearVelocity(ship);speed=v.m_82553_();
+    flight++;serverTimes[flight]=serverNs;serverEnds[flight]=System.nanoTime();serverCpuTimes[flight]=serverCpuEnd-serverCpuStart;serverCpuEnds[flight]=serverCpuEnd;Vec3 v=VsPhysics.linearVelocity(ship);speed=v.m_82553_();
     if(flight<STOP&&!CraftSessions.active(p))throw new IllegalStateException("Control lease ended at "+flight);
-    if(flight==160){recording=new jdk.jfr.Recording(jdk.jfr.Configuration.getConfiguration("profile"));recording.setMaxSize(256L*1024*1024);recording.enable("jdk.ZAllocationStall").withThreshold(java.time.Duration.ZERO);recording.start();log("MEASURE_BEGIN ns="+System.nanoTime());}
+    if(flight==160)log("MEASURE_BEGIN ns="+System.nanoTime());
     if(PAC&&flight==300){var data=CampaignSavedData.get(level);if(PAC_FULL)data.config.set("tor_range",2500);data.paused=false;log("BATTLE_BEGIN node="+data.pacTestNode+" combined="+PAC_FULL);}
     if(flight%20==0){int missiles=0;for(var entity:level.m_8583_())if(entity instanceof com.yourname.radaraddon.fleet.FleetCruisemissileEntity)missiles++;
      log("TRACK t="+flight+" ns="+System.nanoTime()+" pos="+VsPhysics.worldPos(ship)+" speed="+speed+" vy="+v.f_82480_+" serverMs="+serverNs/1e6+" missiles="+missiles+" "+CraftSessions.diagnostic(p));}
@@ -107,7 +120,7 @@ public class FlightPerfProbe {
    if(done&&!exiting){exiting=true;
     if(recording!=null){recording.stop();recording.dump(OUT.resolve("flight.jfr"));recording.close();}
     try(var writer=Files.newBufferedWriter(OUT.resolve("frames.csv"))){writer.write("flightTick,frameNs,endNs,cpuNs\n");for(int i=0;i<count;i++)writer.write(ticks[i]+","+frames[i]+","+ends[i]+","+frameCpus[i]+"\n");}
-    try(var writer=Files.newBufferedWriter(OUT.resolve("ticks.csv"))){writer.write("flightTick,tickNs,endNs\n");for(int i=1;i<=Math.min(flight,STOP);i++)writer.write(i+","+serverTimes[i]+","+serverEnds[i]+"\n");}
+    try(var writer=Files.newBufferedWriter(OUT.resolve("ticks.csv"))){writer.write("flightTick,tickNs,endNs,cpuNs,endCpuNs\n");for(int i=1;i<=Math.min(flight,STOP);i++)writer.write(i+","+serverTimes[i]+","+serverEnds[i]+","+serverCpuTimes[i]+","+serverCpuEnds[i]+"\n");}
     Files.writeString(OUT.resolve("session.txt"),"result="+(error?"INCOMPLETE":"END")+"\nflight="+flight+"\n");mc.m_91395_();
    }
   }catch(Throwable t){log("CLIENT_ERROR "+t);t.printStackTrace();error=true;done=true;}

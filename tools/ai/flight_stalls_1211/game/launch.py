@@ -112,6 +112,13 @@ def worker(args,run):
         changed,count=re.subn(r'^([ \t]*numberOfThreads[ \t]*=[ \t]*)\d+[ \t]*$',lambda m:m[1]+dh_threads,dh_config.read_text(encoding='utf8'),flags=re.M)
         assert count==1
         dh_config.write_text(changed,encoding='utf8')
+    ground_threads=os.environ.get('FLIGHT_GROUND_THREADS')
+    if ground_threads is not None:
+        assert ground_threads in ('1','2','3','4','6','8')
+        ground_config=game/'config/radaraddon-dhground.toml'
+        changed,count=re.subn(r'^([ \t]*threads[ \t]*=[ \t]*)\d+[ \t]*$',lambda m:m[1]+ground_threads,ground_config.read_text(encoding='utf8'),flags=re.M)
+        assert count==1
+        ground_config.write_text(changed,encoding='utf8')
     spark_config=game/'config/spark/config.json'
     spark=json.loads(spark_config.read_text(encoding='utf8'))
     if args.manual_spark:
@@ -133,7 +140,7 @@ def worker(args,run):
     meta={'role':args.role,'seed':1035533366142517453,'probe':digest(probe),'jarSha256':digest(args.mod),'diagnostics':os.environ.get('CLOUD_DIAGNOSTICS','none'),
        'templateSha256':digest(base),'planeSha256':digest(game/'noxes.tsv'),'heapMB':args.heap,'jfr':'off',
        'privateDesktop':None if visible else desktop,'visibleDesktop':desktop if visible else None,'viewDistance':13,'distant':64,'seedInputFiles':['level.dat'],'modCount':len(names)+2,'safepointLogging':True,
-       'case':os.environ['FLIGHT_CASE'],'dhThreadsOverride':dh_threads,'optionsSha256':digest(game/'options.txt'),'dhConfigSha256':digest(game/'config/DistantHorizons.toml'),
+       'case':os.environ['FLIGHT_CASE'],'dhThreadsOverride':dh_threads,'groundThreadsOverride':ground_threads,'groundConfigSha256':digest(game/'config/radaraddon-dhground.toml'),'optionsSha256':digest(game/'options.txt'),'dhConfigSha256':digest(game/'config/DistantHorizons.toml'),
        'riderConfigSha256':digest(game/'config/radaraddon-vsahead.toml'),'options':{k:re.search('(?m)^'+k+':(.*)$',options)[1].strip() for k in ('renderDistance','simulationDistance','enableVsync','maxFps','graphicsMode','resourcePacks')}}
     meta.update(dhVersion=os.environ['DH_AB_VERSION'],dhJarSha256=digest(dh),dhFilename=dh.name)
     meta.update(chunkPhotos='false',entityWitness='false',groundCase='false',transitionDiagnostics=False)
