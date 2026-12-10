@@ -7,6 +7,7 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexSorting;
 import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.client.TieredAirborneRadarItemRenderer;
 import com.yourname.radaraddon.client.perf.GpuProbe;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -67,7 +68,10 @@ public final class FleetIconCache {
 	}
 
 	static boolean fleet(Item item) {
-		return IClientItemExtensions.of(item).getCustomRenderer() instanceof FleetItemRenderer;
+		var renderer = IClientItemExtensions.of(item).getCustomRenderer();
+		// These four radar icons also use static cutout meshes. Their renderer ignores
+		// stack data, entity, seed and time, so the existing per-item atlas key applies.
+		return renderer instanceof FleetItemRenderer || renderer instanceof TieredAirborneRadarItemRenderer;
 	}
 
 	/** GuiGraphics.renderItem head (MixinGuiGraphicsFleetIcon): true when the cached icon was drawn and the call is done. */
