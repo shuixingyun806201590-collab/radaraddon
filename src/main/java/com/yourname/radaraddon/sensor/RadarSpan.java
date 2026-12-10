@@ -24,6 +24,7 @@ public final class RadarSpan {
     public final float positionErrorMeters, velocityErrorMps;
     /** Time of this measurement, never refreshed from an expired body snapshot. MIN_VALUE is legacy. */
     public final long measurementTick;
+    public final int targetDomain;
 
     public RadarSpan(long shipId, float minAz, float maxAz, float minRange, float maxRange,
                      float peakPower, float snr, double cx, double cy, double cz,
@@ -61,6 +62,18 @@ public final class RadarSpan {
                      double volume, String type, boolean friend, boolean pdPass, boolean clutterMasked,
                      float pd, double sigma, double margin, double jamNoise, boolean burnRecovered,
                      float positionErrorMeters, float velocityErrorMps, long measurementTick) {
+        this(shipId, minAz, maxAz, minRange, maxRange, peakPower, snr, cx, cy, cz, vx, vy, vz,
+                dx, dy, dz, volume, type, friend, pdPass, clutterMasked, pd, sigma, margin, jamNoise,
+                burnRecovered, positionErrorMeters, velocityErrorMps, measurementTick, 0);
+    }
+
+    public RadarSpan(long shipId, float minAz, float maxAz, float minRange, float maxRange,
+                     float peakPower, float snr, double cx, double cy, double cz,
+                     double vx, double vy, double vz, double dx, double dy, double dz,
+                     double volume, String type, boolean friend, boolean pdPass, boolean clutterMasked,
+                     float pd, double sigma, double margin, double jamNoise, boolean burnRecovered,
+                     float positionErrorMeters, float velocityErrorMps, long measurementTick, int targetDomain) {
+        this.targetDomain = targetDomain >= 1 && targetDomain <= 2 ? targetDomain : 0;
         this.shipId = shipId;
         this.minAz = minAz;
         this.maxAz = maxAz;
@@ -100,6 +113,6 @@ public final class RadarSpan {
     public RadarSpan integrated(float newPd, boolean newPass) {
         return new RadarSpan(shipId, minAz, maxAz, minRange, maxRange, peakPower, snr,
                 cx, cy, cz, vx, vy, vz, dx, dy, dz, volume, type, friend, newPass, clutterMasked, newPd,
-                sigma, margin, jamNoise, burnRecovered, positionErrorMeters, velocityErrorMps, measurementTick);
+                sigma, margin, jamNoise, burnRecovered, positionErrorMeters, velocityErrorMps, measurementTick, targetDomain);
     }
 }

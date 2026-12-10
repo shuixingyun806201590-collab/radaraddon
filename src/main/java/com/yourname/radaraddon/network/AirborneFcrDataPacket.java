@@ -119,6 +119,8 @@ public class AirborneFcrDataPacket {
             buf.writeDouble(t.distance());
             buf.writeBoolean(t.jammed());
             buf.writeBoolean(t.iffFriend());
+            buf.writeByte(t.targetDomain);
+            buf.writeByte(t.sizeClass);
             buf.writeByte(Math.max(0, Math.min(255, t.memoryAge())));
             buf.writeByte(Math.round(t.quality() * 255f));
             buf.writeByte(t.trackState());
@@ -174,6 +176,7 @@ public class AirborneFcrDataPacket {
             double d = buf.readDouble();
             boolean jam = buf.readBoolean();
             boolean iff = buf.readBoolean();
+            int domain = buf.readUnsignedByte(), size = buf.readUnsignedByte();
             int age = buf.readUnsignedByte();
             float quality = buf.readUnsignedByte() / 255f;
             int state = Math.min(3, buf.readUnsignedByte());
@@ -182,7 +185,7 @@ public class AirborneFcrDataPacket {
             float positionError = buf.readFloat();
             float velocityError = buf.readFloat();
             targets.add(new AirborneRadarTarget(id, p, v, d, jam, iff, age, quality, state,
-                    capture, progress, positionError, velocityError));
+                    capture, progress, positionError, velocityError).withClassification(domain, size));
         }
         int cn = buf.readUnsignedByte();
         List<Long> cues = new ArrayList<>(cn);

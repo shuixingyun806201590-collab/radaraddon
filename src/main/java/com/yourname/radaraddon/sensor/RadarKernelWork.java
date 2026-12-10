@@ -334,7 +334,8 @@ public final class RadarKernelWork {
                     iffFriend, pass, anyMasked || inShadow, (float) pd,
                     unified ? sigma : Double.NaN, unified ? margin : Double.NaN,
                     unified ? noise : 0.0, burnRecovered, positionError, velocityError,
-                    unified ? q.worldTick : Long.MIN_VALUE);
+                    unified ? q.worldTick : Long.MIN_VALUE,
+                    RadarTargetClass.domain(y, b.dy, snap.heightAt(x, z), q.seaLevel, b.ghost));
             spans.add(span);
             if (trace != null) trace.hasSpan = true;
             if (!iffFriend) {

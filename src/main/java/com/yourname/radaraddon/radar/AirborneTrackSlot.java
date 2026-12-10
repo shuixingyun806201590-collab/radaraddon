@@ -21,6 +21,7 @@ public final class AirborneTrackSlot {
     public final float positionErrorMeters;
     public final float velocityErrorMps;
     public final double echoMargin;
+    public final int targetDomain, sizeClass;
 
     public AirborneTrackSlot(long id, double x, double y, double z, double vx, double vy, double vz,
                              long tick, boolean jammed, boolean friend) {
@@ -41,6 +42,17 @@ public final class AirborneTrackSlot {
                              long tick, boolean jammed, boolean friend, long lastReliableTick,
                              long observedTick, float quality, boolean hasReliable, int revisitTicks,
                              double echoMargin, float positionErrorMeters, float velocityErrorMps) {
+        this(id, x, y, z, vx, vy, vz, tick, jammed, friend, lastReliableTick, observedTick, quality,
+                hasReliable, revisitTicks, echoMargin, positionErrorMeters, velocityErrorMps, 0, 0);
+    }
+
+    public AirborneTrackSlot(long id, double x, double y, double z, double vx, double vy, double vz,
+                             long tick, boolean jammed, boolean friend, long lastReliableTick,
+                             long observedTick, float quality, boolean hasReliable, int revisitTicks,
+                             double echoMargin, float positionErrorMeters, float velocityErrorMps,
+                             int targetDomain, int sizeClass) {
+        this.targetDomain = targetDomain >= 1 && targetDomain <= 2 ? targetDomain : 0;
+        this.sizeClass = sizeClass >= 1 && sizeClass <= 3 ? sizeClass : 0;
         this.id = id;
         this.x = x;
         this.y = y;

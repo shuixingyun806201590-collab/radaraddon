@@ -25,6 +25,8 @@ public final class AirborneRadarTarget {
     /** Server-only sample metadata; wire consumers receive the observation state above. */
     public final double echoMargin;
     public final long measurementTick;
+    /** 0 unknown; domain: 1 ground/surface, 2 air. Size: 1 small, 2 medium, 3 large. */
+    public final int targetDomain, sizeClass;
 
     public AirborneRadarTarget(long shipId, Vec3 pos, Vec3 vel, double distance, boolean jammed, boolean iffFriend) {
         this(shipId, pos, vel, distance, jammed, iffFriend, 0);
@@ -53,6 +55,16 @@ public final class AirborneRadarTarget {
                                int memoryAge, float quality, int trackState, int captureState,
                                float captureProgress, float positionErrorMeters, float velocityErrorMps,
                                double echoMargin, long measurementTick) {
+        this(shipId, pos, vel, distance, jammed, iffFriend, memoryAge, quality, trackState, captureState,
+                captureProgress, positionErrorMeters, velocityErrorMps, echoMargin, measurementTick, 0, 0);
+    }
+
+    public AirborneRadarTarget(long shipId, Vec3 pos, Vec3 vel, double distance, boolean jammed, boolean iffFriend,
+                               int memoryAge, float quality, int trackState, int captureState,
+                               float captureProgress, float positionErrorMeters, float velocityErrorMps,
+                               double echoMargin, long measurementTick, int targetDomain, int sizeClass) {
+        this.targetDomain = targetDomain >= 1 && targetDomain <= 2 ? targetDomain : 0;
+        this.sizeClass = sizeClass >= 1 && sizeClass <= 3 ? sizeClass : 0;
         this.shipId = shipId;
         this.pos = pos;
         this.vel = vel;
@@ -72,10 +84,16 @@ public final class AirborneRadarTarget {
         this.measurementTick = measurementTick;
     }
 
+    public AirborneRadarTarget withClassification(int domain, int size) {
+        return new AirborneRadarTarget(shipId, pos, vel, distance, jammed, iffFriend, memoryAge, quality,
+                trackState, captureState, captureProgress, positionErrorMeters, velocityErrorMps,
+                echoMargin, measurementTick, domain, size);
+    }
+
     public AirborneRadarTarget withMemoryAge(int age) {
         return age == memoryAge ? this : new AirborneRadarTarget(shipId, pos, vel, distance, jammed, iffFriend,
                 age, quality, trackState, captureState, captureProgress, positionErrorMeters, velocityErrorMps,
-                echoMargin, measurementTick);
+                echoMargin, measurementTick, targetDomain, sizeClass);
     }
 
     public AirborneRadarTarget withObservation(int age, float confidence, int state) {
@@ -85,7 +103,7 @@ public final class AirborneRadarTarget {
     public AirborneRadarTarget withObservation(int age, float confidence, int state, int capture,
                                                float progress, float positionError, float velocityError) {
         return new AirborneRadarTarget(shipId, pos, vel, distance, jammed, iffFriend, age, confidence, state,
-                capture, progress, positionError, velocityError, echoMargin, measurementTick);
+                capture, progress, positionError, velocityError, echoMargin, measurementTick, targetDomain, sizeClass);
     }
 
     public AirborneRadarTarget(long shipId, Vec3 pos, Vec3 vel, double distance, boolean jammed) {

@@ -272,7 +272,7 @@ public final class AirbornePacketProbe {
   check(a!=null&&b!=null,message+" exists");near(a.x,b.x,message+" x");near(a.y,b.y,message+" y");near(a.z,b.z,message+" z");}
  private static AirborneRadarTarget target(int n){
   return new AirborneRadarTarget(1000+n,new Vec3(n+.125,200+n,-30-n),new Vec3(40+n,2.5,-3),100+n,
-    n%3==0,n%7==0,n*3,(n%101)/100f,n%4,n%5,(n%101)/100f,12.5f+n,1.25f+n/10f);}
+    n%3==0,n%7==0,n*3,(n%101)/100f,n%4,n%5,(n%101)/100f,12.5f+n,1.25f+n/10f).withClassification(n%3,n%4);}
  private static ArrayList<AirborneRadarTarget> targets(int count,boolean gaps){
   ArrayList<AirborneRadarTarget> out=new ArrayList<>();
   if(gaps){out.add(null);out.add(new AirborneRadarTarget(-1,null,Vec3.ZERO,0,false,false,255,.99f,0));}
@@ -298,6 +298,7 @@ public final class AirbornePacketProbe {
    check(a.memoryAge()==Math.min(255,b.memoryAge()),kind+" age/order "+n);
    check(Math.abs(a.quality()-b.quality())<=.5/255+1e-7,kind+" quality/order "+n);
    check(a.trackState()==b.trackState(),kind+" state/order "+n);
+   check(a.targetDomain==b.targetDomain&&a.sizeClass==b.sizeClass,kind+" classification/order "+n);
    check(a.captureState()==b.captureState(),kind+" server capture state/order "+n);
    check(Math.abs(a.captureProgress()-b.captureProgress())<=.5/255+1e-7,kind+" capture progress/order "+n);
    near(a.positionErrorMeters(),b.positionErrorMeters(),kind+" position uncertainty "+n);
@@ -425,7 +426,7 @@ public final class AirbornePacketProbe {
   FriendlyByteBuf fcrOut=new FriendlyByteBuf();AirborneFcrDataPacket.encode(fcr(ts),fcrOut);
   byte[] fcrBytes=fcrOut.bytes();
   int first=8+5+3*8+1+3*8+1; // Actual fixed header through target-count byte.
-  int meta=first+8+7*8+2; // ID, position, velocity, distance, two flags.
+  int meta=first+8+7*8+2+2; // ID, position, velocity, distance, two flags.
   check(java.nio.ByteBuffer.wrap(fcrBytes).getLong(first)==1002&&(fcrBytes[meta+3]&255)==2,
       "locate actual FCR contact/capture bytes");
   for(int field:new int[]{3,5,9}){

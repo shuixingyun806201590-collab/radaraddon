@@ -145,7 +145,7 @@ public class HudLayoutPrefs {public enum Piece {CROSS,HMSGATE,LADDER,INFO,RADAR,
 
 HMD_METHODS = {'render','hitHudToggle','drawHudToggle','drawTargets','drawTargetLabel','drawTargetInfo','targetInfoLines','drawTargetInfoLines','drawCaptureCue','aseRadius','drawRwrRing','drawFooter','modeOf','acHeading','acHeadingPpi','relSector','ownVelocity','shipForward','closingMs','velHeading','aspectDeg','closestInCone','lookYaw','relBearing','radarPin','hmsGateHalf','heading000'}
 SCOPE_METHODS = {'render','renderScope','hardwareStatus','compactHardwareStatus','isCue','cues','lastLayout','place','isResizing','drawResizeGrips','hitCorner','inCorner','addBtn','rangeToY','vcToY','clutterBars','paintClutter','selectedProfile','selectedFly','dashedV','dashedH','azHalf','sweepAzimuth','azToX','elToY','selectedAam','selectedPylon','pylonFeed','drawRaster'}
-SCOPE_METHODS.update({'click','cycleMode','cycleRange','setRange','resetSearch','toggleScanAuto','cycleVolume','slewTo','slewScan','slewScanEl','endDragScan','contains','hudRangeMeters','markArm','autoDatalink'})
+SCOPE_METHODS.update({'inFeed','click','cycleMode','cycleRange','setRange','resetSearch','toggleScanAuto','cycleVolume','slewTo','slewScan','slewScanEl','endDragScan','contains','hudRangeMeters','markArm','autoDatalink'})
 
 HMD_BOUNDARIES = '''
  private static float ambientAlpha(Minecraft mc){return 1;}
@@ -181,7 +181,7 @@ def build_sources(root, work):
     stubs[PKG+'network/AirborneScanWire.java']=stubs[PKG+'network/AirborneScanWire.java'].replace('public int profileId=2;', 'public int stagger,profileId=2;')
     prefs=(source/HMD/'HudLayoutPrefs.java').read_text()
     data=java_block(prefs,'public static final class Data')
-    stubs[HMD+'HudLayoutPrefs.java']=stubs[HMD+'HudLayoutPrefs.java'].replace('public class HudLayoutPrefs {','public class HudLayoutPrefs {'+data+'public static Data DATA=new Data();public static Data get(){return DATA;}public static final int MIN_RADAR_W=120,MAX_RADAR_W=640,MIN_RADAR_H=100,MAX_RADAR_H=480;').replace('FOOTER}', 'FOOTER,WSOSLAVE}')
+    stubs[HMD+'HudLayoutPrefs.java']=stubs[HMD+'HudLayoutPrefs.java'].replace('public class HudLayoutPrefs {','public class HudLayoutPrefs {'+data+'public static Data DATA=new Data();public static Data get(){return DATA;}public static void save(){}public static final int MIN_RADAR_W=120,MAX_RADAR_W=640,MIN_RADAR_H=116,MAX_RADAR_H=480;').replace('FOOTER}', 'FOOTER,WSOSLAVE}')
     stubs[HMD+'HudLayoutEditor.java']=stubs[HMD+'HudLayoutEditor.java'].replace('public static void clearBoxes(){}','public static void clearBoxes(){probe.Record.boxes.clear();}').replace('probe.Record.count("layout_"+p);}', 'probe.Record.count("layout_"+p);probe.Record.boxes.put(p.name(),java.util.List.of(x,y,w,h));}',1)
     stubs[HMD+'HudLayoutEditor.java']=stubs[HMD+'HudLayoutEditor.java'].replace('probe.Record.count("layout_"+p);}', 'probe.Record.count("layout_"+p);probe.Record.boxes.put(p.name(),java.util.List.of(x-r,y-r,r*2,r*2));}',1)
     stubs[PKG+'block/entity/AirborneRadarBlockEntity.java']=stubs[PKG+'block/entity/AirborneRadarBlockEntity.java'].replace('TWS,SCR,STT,HMS}', 'TWS,SCR,STT,HMS;public AirborneMode next(){return values()[(ordinal()+1)%4];}public static AirborneMode parse(String s){return valueOf(s);}}')
@@ -239,6 +239,8 @@ public class AirborneScopeMarks {'''+constants+'\n'+'\n'.join(b for _,b in mark_
     real += [PKG+'client/display/'+x+'.java' for x in ['AirborneContactStyle','AirborneContactView','AirborneDisplayRange','AirborneHudControls','AirbornePpiGeom']]
     real += [HMD+x+'.java' for x in ['AirborneHmdTdResult','AirborneHmdHudPos','HudRadarLayout','HudRadarHit','HudStoresLayout','HudStoresHit','HudFcrMapLayout','HudFcrMapHit']]
     if (source/HMD/'AirborneHudText.java').exists():real.append(HMD+'AirborneHudText.java')
+    if (source/HMD/'HudTargetFilter.java').exists():
+        real += [HMD+'HudTargetFilter.java', PKG+'sensor/RadarTargetClass.java', PKG+'sensor/RadarAltitudeGain.java']
     fingerprints={}
     for name in real:
         data=(source/name).read_bytes();fingerprints[name]=hashlib.sha256(data).hexdigest()

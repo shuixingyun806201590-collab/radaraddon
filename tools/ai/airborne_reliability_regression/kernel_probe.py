@@ -18,7 +18,7 @@ from pathlib import Path
 SENSOR = "com.yourname.radaraddon.sensor"
 SOURCES = (
     "RadarKernel", "RadarKernelWork", "RadarSeal", "RadarKernelStats", "RadarQuery",
-    "RadarDetectionTrace", "RadarFrame", "RadarSpan", "SensorSnapshot", "SensorBody",
+    "RadarDetectionTrace", "RadarFrame", "RadarSpan", "RadarTargetClass", "SensorSnapshot", "SensorBody",
     "SensorFace", "SensorAabbFaces", "SensorMath", "SensorHeightGrid", "SeenTerrainSlice",
     "EmClimateSlice", "RadarQueryMode", "AirframeGraph", "RadarAltitudeGain", "EchoRing",
     "EchoRingCache", "EchoVolume", "RadarJamVerdict", "SensorJamSource", "ClutterSample",

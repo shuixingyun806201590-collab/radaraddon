@@ -142,7 +142,7 @@ public final class AirborneTrackFile {
             entry.setValue(new AirborneTrackSlot(slot.id, slot.x, slot.y, slot.z, slot.vx, slot.vy, slot.vz,
                     slot.tick, slot.jammed, slot.friend, slot.lastReliableTick, slot.observedTick,
                     slot.quality, slot.hasReliable, revisitTicks,
-                    slot.echoMargin, slot.positionErrorMeters, slot.velocityErrorMps));
+                    slot.echoMargin, slot.positionErrorMeters, slot.velocityErrorMps, slot.targetDomain, slot.sizeClass));
         }
     }
 
@@ -175,6 +175,14 @@ public final class AirborneTrackFile {
     public boolean observe(long id, double x, double y, double z, double vx, double vy, double vz,
                            long tick, boolean jammed, boolean friend, float quality,
                            double margin, float positionErrorMeters, float velocityErrorMps) {
+        return observe(id, x, y, z, vx, vy, vz, tick, jammed, friend, quality, margin,
+                positionErrorMeters, velocityErrorMps, 0, 0);
+    }
+
+    public boolean observe(long id, double x, double y, double z, double vx, double vy, double vz,
+                           long tick, boolean jammed, boolean friend, float quality,
+                           double margin, float positionErrorMeters, float velocityErrorMps,
+                           int targetDomain, int sizeClass) {
         if (id == 0L) return false;
         AirborneTrackSlot previous = slots.get(id);
         if (previous != null && tick < previous.tick) return false;
@@ -227,7 +235,7 @@ public final class AirborneTrackFile {
                 positionErrorMeters = (float) Math.max(positionErrorMeters * 0.5, Math.sqrt((1.0 - gain) * priorVariance));
             }
             AirborneTrackSlot accepted = new AirborneTrackSlot(id, x, y, z, vx, vy, vz, tick, false, friend,
-                    tick, tick, q, true, revisitTicks, margin, positionErrorMeters, velocityErrorMps);
+                    tick, tick, q, true, revisitTicks, margin, positionErrorMeters, velocityErrorMps, targetDomain, sizeClass);
             slots.put(id, accepted);
             associationAnchors.put(id, accepted);
             captureSample(id, tick, true, margin);
@@ -238,7 +246,7 @@ public final class AirborneTrackFile {
             if (retired.contains(id)) return false;
             // An unconfirmed echo may appear, but it must earn a reliable observation before its TTL renews.
             slots.put(id, new AirborneTrackSlot(id, x, y, z, vx * q, vy * q, vz * q, tick,
-                    false, friend, tick, tick, q, false, revisitTicks, margin, positionErrorMeters, velocityErrorMps));
+                    false, friend, tick, tick, q, false, revisitTicks, margin, positionErrorMeters, velocityErrorMps, targetDomain, sizeClass));
             return false;
         }
         int age = AirborneTrackQuality.age(previous.lastReliableTick, tick);
@@ -264,14 +272,14 @@ public final class AirborneTrackFile {
                 previous.vz + (vz - previous.vz) * velocityWeight,
                 tick, false, friend, previous.lastReliableTick, tick, q, previous.hasReliable, revisitTicks,
                 margin, Math.max(previous.positionErrorMeters, positionErrorMeters),
-                Math.max(previous.velocityErrorMps, velocityErrorMps)));
+                Math.max(previous.velocityErrorMps, velocityErrorMps), targetDomain, sizeClass));
         return false;
     }
 
     private static AirborneTrackSlot copyFlags(AirborneTrackSlot slot, boolean jammed, boolean friend, float quality) {
         return new AirborneTrackSlot(slot.id, slot.x, slot.y, slot.z, slot.vx, slot.vy, slot.vz,
                 slot.tick, jammed, friend, slot.lastReliableTick, slot.observedTick, quality,
-                slot.hasReliable, slot.revisitTicks, slot.echoMargin, slot.positionErrorMeters, slot.velocityErrorMps);
+                slot.hasReliable, slot.revisitTicks, slot.echoMargin, slot.positionErrorMeters, slot.velocityErrorMps, slot.targetDomain, slot.sizeClass);
     }
 
     private static boolean finite(double x, double y, double z) {

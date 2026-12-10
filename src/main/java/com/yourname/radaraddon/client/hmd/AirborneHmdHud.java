@@ -418,6 +418,7 @@ public final class AirborneHmdHud {
         IFF_SEEN.clear();
         IFF_BUF.clear();
         SensorFeedCache.collectAirborneIffFriends(IFF_BUF, IFF_SEEN);
+        IFF_BUF.removeIf(t -> !HudTargetFilter.matches(t));
         if (IFF_BUF.size() > MAX_IFF_VISOR) {
             IFF_BUF.sort(Comparator.comparingDouble(AirborneRadarTarget::distance));
         }
@@ -470,6 +471,7 @@ public final class AirborneHmdHud {
         if (feed.targets != null) {
         for (AirborneRadarTarget t : feed.targets) {
             if (t.shipId() == 0L && !t.iffFriend()) continue;
+            if (!HudTargetFilter.matches(t)) continue;
             float confidenceAlpha = AirborneContactView.opacity(t, feed, System.currentTimeMillis());
             if (confidenceAlpha <= 0.01f) continue;
             boolean degraded = AirborneContactView.degraded(t, feed);
@@ -603,7 +605,7 @@ public final class AirborneHmdHud {
         }
         long lid = feed.primaryLockedId;
         // An absent RF observation is not permission to recover a live client ship position.
-        if (lid != 0 && lid == eoLock && !eoSeen) {
+        if (lid != 0 && lid == eoLock && !eoSeen && !HudTargetFilter.active()) {
             Vec3 pin = visorPin(mc, lid, feed.targetPos, feed.targetVel, feed.updatedAtMs);
             if (pin != null) {
                 AirborneHmdHudPos hp = projectHud(mc, pin, cx, cy, sw, sh);
@@ -641,6 +643,7 @@ public final class AirborneHmdHud {
                 ? HudRadarScope.selectedShipId : feed.primaryLockedId) : 0;
         if (id != 0 && feed.targets != null) {
             for (AirborneRadarTarget cand : feed.targets) {
+                if (!HudTargetFilter.matches(cand)) continue;
                 if (cand.shipId() == feed.primaryLockedId) primary = cand;
                 if (cand.shipId() == id) {
                     target = cand;
@@ -999,6 +1002,7 @@ public final class AirborneHmdHud {
         long best = 0;
         double bestD = Double.MAX_VALUE;
         for (AirborneRadarTarget t : feed.targets) {
+            if (!HudTargetFilter.matches(t)) continue;
             Vec3 d = t.pos().subtract(cam);
             double len = d.length();
             if (len < 1e-3) continue;
@@ -1107,7 +1111,7 @@ public final class AirborneHmdHud {
             boolean cue = HudRadarScope.isCue(t.shipId());
             boolean sel = t.shipId() == HudRadarScope.selectedShipId;
             if (cuesOnly && t.shipId() != locked && !cue && !sel) continue;
-            if (!AirborneContactView.selectable(t, feed)) continue;
+            if (!HudTargetFilter.matches(t) || !AirborneContactView.selectable(t, feed)) continue;
             Vec3 pin = radarPin(mc, t, feed);
             if (pin == null) continue;
             AirborneHmdHudPos hp = projectHud(mc, pin, cx, cy, sw, sh);
@@ -1163,6 +1167,7 @@ public final class AirborneHmdHud {
             double d = Math.hypot(hp.x - cx, hp.y - cy);
             var contact = feedContact(feed, id);
             if (contact != null && contact.iffFriend()) continue;
+            if (contact != null && HudTargetFilter.active() && !HudTargetFilter.matches(contact)) continue;
             var box = ownBox != null ? VS2ReflectionHelper.getShipAABB(ship) : null;
             if (box != null && ownBox.intersects(box) && !AirborneContactView.selectable(contact, feed)) {
                 if (d < bestOverlapping) {

@@ -94,7 +94,7 @@ public final class HudRadarScope {
     private static boolean inFeed(SensorFeedCache.AirborneFeed feed, long shipId) {
         if (feed == null || feed.targets == null || shipId == 0) return false;
         for (var t : feed.targets) {
-            if (t.shipId() == shipId) return AirborneContactView.selectable(t, feed);
+            if (t.shipId() == shipId) return HudTargetFilter.matches(t) && AirborneContactView.selectable(t, feed);
         }
         return false;
     }
@@ -144,9 +144,9 @@ public final class HudRadarScope {
             L.y = Mth.clamp(HudLayoutPrefs.posY(HudLayoutPrefs.Piece.WSOSLAVE), 0, Math.max(0, sh - L.h));
         }
         L.gx = L.x + 22;
-        L.gy = L.y + 40;
+        L.gy = L.y + 56;
         L.gw = Math.max(24, L.w - 28);
-        L.gh = Math.max(24, showButtons ? L.h - 74 : L.h - 46);
+        L.gh = Math.max(24, showButtons ? L.h - 90 : L.h - 62);
         last = L;
         return L;
     }
@@ -326,6 +326,13 @@ public final class HudRadarScope {
         L.hits.add(new HudRadarHit("HDR_MODE", L.x + 4, L.y + 14, L.x + 8 + font.width(leftHdr), L.y + 26, 0));
         L.hits.add(new HudRadarHit("HDR_RNG", L.x + L.w - 10 - font.width(rightHdr), L.y + 14, L.x + L.w - 2, L.y + 26, 0));
 
+        // A dedicated row keeps filters clear of mode, range, scan ticks and the bottom controls.
+        int filterWidth = Math.min((L.w - 14) / 2, Math.max(font.width("全部类型"), font.width("全部尺寸")) + 8);
+        addBtn(g, font, L, L.x + 6, L.y + 29, filterWidth, HudTargetFilter.domainLabel(),
+                "FILTER_DOMAIN", HudTargetFilter.domain() != 0, mx, my, alpha);
+        addBtn(g, font, L, L.x + 8 + filterWidth, L.y + 29, filterWidth, HudTargetFilter.sizeLabel(),
+                "FILTER_SIZE", HudTargetFilter.size() != 0, mx, my, alpha);
+
         int muted = HmdSymbology.withAlpha(HmdSymbology.PHOS, alpha * 0.45f);
         HmdSymbology.text(g, font, "-" + azHalf + "°", L.gx, L.gy - 9, muted);
         HmdSymbology.text(g, font, azHalf + "°", L.gx + L.gw - font.width(azHalf + "°"), L.gy - 9, muted);
@@ -442,6 +449,7 @@ public final class HudRadarScope {
                 if (t.distance() > rangeM + 50) continue;
                 if (t.jammed() && !t.iffFriend()) jamSnow = true;
                 if (t.shipId() == 0L && !t.iffFriend()) continue;
+                if (!HudTargetFilter.matches(t)) continue;
                 float confidenceAlpha = AirborneContactView.opacity(t, feed, nowMs);
                 if (confidenceAlpha <= 0.01f) continue;
                 // Scope plots use the target and receiver from the same picture.
@@ -778,6 +786,12 @@ public final class HudRadarScope {
         for (int i = L.hits.size() - 1; i >= 0; i--) {
             HudRadarHit h = L.hits.get(i);
             if (!h.contains(mx, my)) continue;
+            if ("FILTER_DOMAIN".equals(h.id()) || "FILTER_SIZE".equals(h.id())) {
+                if ("FILTER_DOMAIN".equals(h.id())) HudTargetFilter.cycleDomain(); else HudTargetFilter.cycleSize();
+                if (!inFeed(feed, selectedShipId)) selectedShipId = 0L;
+                cueIds.removeIf(id -> !inFeed(feed, id));
+                return true;
+            }
             if ("RESET_SEARCH".equals(h.id())) {
                 resetSearch(radarPos);
                 return true;
@@ -904,6 +918,7 @@ public final class HudRadarScope {
                 return true;
             }
             if ("TGT".equals(h.id()) && h.shipId() != 0) {
+                if (!inFeed(feed, h.shipId())) return true; // A filter may have changed since this hit was painted.
                 boolean friend = false;
                 if (feed != null) {
                     for (var t : feed.targets) {
@@ -1177,7 +1192,7 @@ public final class HudRadarScope {
             cueIds.clear();
             if (feed.candidates != null) {
                 for (long id : feed.candidates) {
-                    if (id != 0 && id != lockedId(feed) && !cueIds.contains(id)) cueIds.add(id);
+                    if (id != 0 && id != lockedId(feed) && inFeed(feed, id) && !cueIds.contains(id)) cueIds.add(id);
                 }
             }
             return;
@@ -1191,7 +1206,7 @@ public final class HudRadarScope {
         List<AirborneRadarTarget> eligible = new ArrayList<>();
         if (feed.targets != null) {
             for (AirborneRadarTarget t : feed.targets) {
-                if (t.iffFriend() || t.shipId() == 0 || t.shipId() == locked || !AirborneContactView.selectable(t, feed)) continue;
+                if (t.iffFriend() || t.shipId() == 0 || t.shipId() == locked || (!HudTargetFilter.matches(t) || !AirborneContactView.selectable(t, feed))) continue;
                 eligible.add(t);
             }
         }
@@ -1270,7 +1285,7 @@ public final class HudRadarScope {
         for (AirborneRadarTarget t : feed.targets) {
             if (t.iffFriend() || t.shipId() == 0) continue;
             if (cuesOnly && t.shipId() != locked && !isCue(t.shipId())) continue;
-            if (!AirborneContactView.selectable(t, feed)) continue;
+            if (!HudTargetFilter.matches(t) || !AirborneContactView.selectable(t, feed)) continue;
             Vec3 pin = AirborneHmdHud.radarPin(mc, t, feed);
             if (pin == null) continue;
             Vec3 d = pin.subtract(cam);
@@ -1542,6 +1557,7 @@ public final class HudRadarScope {
         setRange(radarPos, AirborneDisplayRange.DEFAULT_METERS);
         viewMode = 1;
         doppler = 0;
+        HudTargetFilter.reset();
         selectedShipId = 0L;
         cueIds.clear();
         lastSentCues.clear();

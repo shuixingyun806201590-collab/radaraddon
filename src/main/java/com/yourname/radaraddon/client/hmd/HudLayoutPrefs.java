@@ -17,7 +17,7 @@ import java.nio.file.Path;
 public final class HudLayoutPrefs {
 
     public static final int MIN_RADAR_W = 120;
-    public static final int MIN_RADAR_H = 100;
+    public static final int MIN_RADAR_H = 116;
     public static final int MAX_RADAR_W = 640;
     public static final int MAX_RADAR_H = 480;
 
@@ -58,6 +58,8 @@ public final class HudLayoutPrefs {
     }
 
     public static final class Data {
+        public int targetDomainFilter;
+        public int targetSizeFilter;
         public int radarW;
         public int radarH;
         public int radarX = Integer.MIN_VALUE;

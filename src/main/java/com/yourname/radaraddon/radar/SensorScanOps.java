@@ -323,7 +323,8 @@ public final class SensorScanOps {
             out.add(new AirborneRadarTarget(s.shipId, p, new Vec3(s.vx, s.vy, s.vz),
                     origin.distanceTo(p), jammed, s.friend, 0, quality, state,
                     AirborneCaptureState.CANDIDATE, 0f, s.positionErrorMeters, s.velocityErrorMps,
-                    s.margin, s.measurementTick));
+                    s.margin, s.measurementTick, s.targetDomain,
+                    com.yourname.radaraddon.sensor.RadarTargetClass.size(s.dx, s.dy, s.dz)));
         }
         return out;
     }
@@ -355,7 +356,8 @@ public final class SensorScanOps {
             float quality = s.friend ? 1f : AirborneTrackQuality.clamp(s.pd);
             int state = observationState(s.friend, jammed, quality);
             out.add(new AirborneRadarTarget(s.shipId, p, new Vec3(s.vx, s.vy, s.vz),
-                    origin.distanceTo(p), jammed, s.friend, 0, quality, state));
+                    origin.distanceTo(p), jammed, s.friend, 0, quality, state)
+                    .withClassification(s.targetDomain, com.yourname.radaraddon.sensor.RadarTargetClass.size(s.dx, s.dy, s.dz)));
         }
         return out;
     }

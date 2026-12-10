@@ -687,7 +687,7 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
                 boolean suppressed = t.jammed() || decoyHoldUntil.getOrDefault(t.shipId(), 0L) > now;
                 boolean reliable = trackFile.observe(t.shipId(), t.pos().x, t.pos().y, t.pos().z, v.x, v.y, v.z,
                         t.measurementTick, suppressed, t.iffFriend(), t.quality(), t.echoMargin,
-                        t.positionErrorMeters(), t.velocityErrorMps());
+                        t.positionErrorMeters(), t.velocityErrorMps(), t.targetDomain, t.sizeClass);
                 RadarObservation observation = trackFile.observation(t.shipId(), now);
                 var span = raw.spanOf(t.shipId());
                 burnByTarget.put(t.shipId(), observation != null && observation.stable()
@@ -744,7 +744,7 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
                     observation.jammed, observation.friend, observation.ageTicks, observation.quality,
                     AirborneTrackQuality.state(slot, now), observation.captureState, observation.captureProgress,
                     observation.positionErrorMeters, observation.velocityErrorMps, observation.echoMargin,
-                    observation.measurementTick));
+                    observation.measurementTick, slot.targetDomain, slot.sizeClass));
         }
     }
 
@@ -1052,6 +1052,17 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
         return IffRegistry.isFriend(sl, myShipId, otherId);
     }
 
+    /** Direct IFF/EO/HMS observations already have permission to use this cached body. No world query. */
+    private static AirborneRadarTarget classifyDirect(ServerLevel sl, AirborneRadarTarget target, VsShipCache.CachedShip ship) {
+        if (ship == null || sl.getGameTime() < ship.updateTick() || sl.getGameTime() - ship.updateTick() > 5) return target;
+        var snapshot = com.yourname.radaraddon.sensor.SensorCore.snapshot(com.yourname.radaraddon.radar.SensorPlatform.dimKey(sl));
+        int ground = snapshot != null && sl.getGameTime() >= snapshot.gameTime && sl.getGameTime() - snapshot.gameTime <= 5
+                ? snapshot.heightAt(target.pos().x, target.pos().z) : Integer.MIN_VALUE;
+        return target.withClassification(com.yourname.radaraddon.sensor.RadarTargetClass.domain(
+                target.pos().y, ship.dy(), ground, sl.getSeaLevel(), false),
+                com.yourname.radaraddon.sensor.RadarTargetClass.size(ship.dx(), ship.dy(), ship.dz()));
+    }
+
     /** 协同 IFF：不依赖碟/馈源。同码或 TAOV 友军全向上图。 */
     private void refreshIffFriends(ServerLevel sl, ScanContext ctx) {
         if (!powered) {
@@ -1068,15 +1079,15 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
             if (!ctx.targetVisible(ship.pos())) continue;
             if (!radarAccepts(sl, id)) continue; // AIR-GND-1: AAM picture
             live.add(id);
-            replaceContact(new AirborneRadarTarget(id, ship.pos(), ship.vel() != null ? ship.vel() : Vec3.ZERO,
-                    ship.pos().distanceTo(origin), false, true));
+            replaceContact(classifyDirect(sl, new AirborneRadarTarget(id, ship.pos(), ship.vel() != null ? ship.vel() : Vec3.ZERO,
+                    ship.pos().distanceTo(origin), false, true), ship));
         }
         for (var g : com.yourname.radaraddon.carrier.GhostAircraftRegistry.inRange(sl, origin, IFF_SEARCH_RANGE)) {
             if (ctx.isOwn(g.hostShipId())) continue;
             if (!isIffFriend(sl, myId, g.hostShipId())) continue;
             if (!ctx.targetVisible(g.pos())) continue;
             live.add(g.id());
-            replaceContact(new AirborneRadarTarget(g.id(), g.pos(), g.vel(), g.pos().distanceTo(origin), false, true));
+            replaceContact(new AirborneRadarTarget(g.id(), g.pos(), g.vel(), g.pos().distanceTo(origin), false, true).withClassification(2, 1));
         }
         // A cooperative 8 km refresh must not erase an actually observed RF friend at 12/16 km.
         // A raw IFF contact has no RF slot, so it still disappears when it leaves cooperative range.
@@ -2084,8 +2095,15 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
                 var opt = VsShipCache.get(sl, eoLockId);
                 Vec3 ev = opt.isPresent() && opt.get().vel() != null ? opt.get().vel() : Vec3.ZERO;
                 targets = new ArrayList<>(targets);
-                targets.add(0, new AirborneRadarTarget(eoLockId, ep, ev, ep.distanceTo(radarPos), false, false));
+                targets.add(0, classifyDirect(sl, new AirborneRadarTarget(eoLockId, ep, ev, ep.distanceTo(radarPos), false, false), opt.orElse(null)));
             }
+        }
+        if (primaryLocked != 0L && mode == AirborneMode.HMS && this.level instanceof ServerLevel sl
+                && tPos != null && dist > 0) {
+            targets = new ArrayList<>(targets);
+            targets.removeIf(t -> t.shipId() == primaryLocked);
+            targets.add(0, classifyDirect(sl, new AirborneRadarTarget(primaryLocked, tPos,
+                    tVel != null ? tVel : Vec3.ZERO, dist, false, false), VsShipCache.get(sl, primaryLocked).orElse(null)));
         }
         if (primaryLocked != 0L && primaryLocked != eoLockId && mode != AirborneMode.HMS) {
             // Callers historically supplied live ship positions. The RF wire must contain observation estimates only.

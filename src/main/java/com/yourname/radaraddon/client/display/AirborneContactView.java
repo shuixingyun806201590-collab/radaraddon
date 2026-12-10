@@ -26,9 +26,11 @@ public final class AirborneContactView {
                 || !finite(feed.targetPos) || !finite(feed.targetVel)) return;
         // The server validates the 500 m eye-origin cone; radar-origin distance is not the same measurement.
         feed.hmsLockId = feed.primaryLockedId;
+        AirborneRadarTarget observed = primary(feed);
         feed.targets.removeIf(target -> target != null && target.shipId() == feed.hmsLockId);
         feed.targets.add(0, new AirborneRadarTarget(feed.hmsLockId, feed.targetPos, feed.targetVel,
-                feed.targetDistance, false, false));
+                feed.targetDistance, false, false).withClassification(
+                        observed != null ? observed.targetDomain : 0, observed != null ? observed.sizeClass : 0));
     }
 
     private static boolean finite(Vec3 point) {

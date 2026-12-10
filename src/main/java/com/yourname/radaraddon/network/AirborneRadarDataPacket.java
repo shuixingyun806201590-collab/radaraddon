@@ -421,6 +421,8 @@ public class AirborneRadarDataPacket {
             buf.writeDouble(t.distance());
             buf.writeBoolean(t.jammed());
             buf.writeBoolean(t.iffFriend());
+            buf.writeByte(t.targetDomain);
+            buf.writeByte(t.sizeClass);
         }
         List<Long> locked = new ArrayList<>();
         if (pkt.lockedShipIds != null) {
@@ -641,7 +643,8 @@ public class AirborneRadarDataPacket {
             double d = buf.readDouble();
             boolean j = buf.readBoolean();
             boolean iff = buf.readBoolean();
-            targets.add(new AirborneRadarTarget(sid, p, v, d, j, iff));
+            int domain = buf.readUnsignedByte(), size = buf.readUnsignedByte();
+            targets.add(new AirborneRadarTarget(sid, p, v, d, j, iff).withClassification(domain, size));
         }
         int lCount = bounded(buf, 32);
         List<Long> locked = new ArrayList<>();
