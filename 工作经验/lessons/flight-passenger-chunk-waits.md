@@ -36,3 +36,5 @@ SeatblockBlock.sit 在座椅原方块坐标创建 Seat2Entity，正常 startRidi
 独立Forge mapped runtime仅Bootstrap不足：必须初始化真实BlockState.initCache，并断言石头solid、水非solid和采样海陆高度非空；否则新旧两侧都会回最小高度，形成假的等价通过。首轮此类成绩已作废。工具tools/ai/flight_stalls_1211/test_ammo_height_cache.py固定旧源码ref，避免提交后把新路径误作基线。
 
 入口：RiderWorldHeight、MixinEntityRiderNoSyncChunk、MixinEntityWetAirNoWait、WetAirReadTransform、FlightReadScope；专项 tools/ai/flight_stalls_1211。
+
+眼部也须单独核对：052609完整包tick810同步等块栈经MixinContraptionEyeFluid；旧判断仅含Create contraption/探针，漏真实乘员。新增复用missingFluidCell的窄分支，pending票不算FULL。独立69项含旧码反例、旧22/身体108回归过；新分支实机待验，完整状态见任务卡。

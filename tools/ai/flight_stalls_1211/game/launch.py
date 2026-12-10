@@ -168,6 +168,9 @@ def worker(args,run):
     meta.update(renderWidth=int(os.environ.get('CLOUD_WIDTH','1600')),renderHeight=int(os.environ.get('CLOUD_HEIGHT','900')))
     meta.update(cloudDisabled=os.environ.get('CLOUD_DISABLED','false'),cloudPhotos=os.environ.get('CLOUD_PHOTOS','false'))
     meta['gcProfile']=os.environ.get('CLOUD_GC_PROFILE','production')
+    g1_new_percent=os.environ.get('FLIGHT_G1_NEW_PERCENT','20')
+    assert g1_new_percent in ('5','10','20')
+    meta['g1NewSizePercent']=int(g1_new_percent)
     meta['runtimeProfile']=os.environ.get('CLOUD_RUNTIME','production')
     meta['javaExe']=cfg['java']
     meta['javaSha256']=digest(Path(cfg['java']))
@@ -193,7 +196,7 @@ def worker(args,run):
         sp_log = '-Xlog:safepoint*=debug:file=bench-safepoint.log:utctime,uptime,level,tags:filecount=0'
     # Match the actual user's Spark VM arguments, not the older ZGC test profile.
     jvm=[x for x in jvm if not x.startswith(('-XX:', '-Xmn', '-Xmx', '-Xms'))]
-    jvm += ['-XX:+UseG1GC','-XX:+UnlockExperimentalVMOptions','-XX:G1HeapRegionSize=32M','-XX:G1NewSizePercent=20','-XX:G1ReservePercent=20','-XX:MaxGCPauseMillis=50','-XX:MaxHeapFreeRatio=40','-XX:MinHeapFreeRatio=25','-XX:ReservedCodeCacheSize=512m','-XX:CompilerThreadPriority=0','-XX:+PerfDisableSharedMem','-XX:-OmitStackTraceInFastThrow']
+    jvm += ['-XX:+UseG1GC','-XX:+UnlockExperimentalVMOptions','-XX:G1HeapRegionSize=32M','-XX:G1NewSizePercent='+g1_new_percent,'-XX:G1ReservePercent=20','-XX:MaxGCPauseMillis=50','-XX:MaxHeapFreeRatio=40','-XX:MinHeapFreeRatio=25','-XX:ReservedCodeCacheSize=512m','-XX:CompilerThreadPriority=0','-XX:+PerfDisableSharedMem','-XX:-OmitStackTraceInFastThrow']
     jvm.append('-Dradar.perf.ap2Reuse='+os.environ.get('AP2_REUSE','false'))
     (run/'jvm.txt').write_text('\n'.join(jvm),encoding='utf8')
     if meta['diagnosticLookDown']:jvm.append('-Dtransition.lookDown=true')

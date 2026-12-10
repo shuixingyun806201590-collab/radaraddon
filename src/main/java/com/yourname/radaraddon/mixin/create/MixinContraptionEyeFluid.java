@@ -34,6 +34,13 @@ public abstract class MixinContraptionEyeFluid {
 
     @Unique
     private FluidState radaraddon$loadedEyeFluid(Level level, BlockPos pos) {
+        // A pending ticket is not a ready column. VS also invokes this lookup at transformed
+        // ship positions, so only the moving passenger's own missing world cells may defer it.
+        if ((Object) this instanceof net.minecraft.server.level.ServerPlayer player
+                && level instanceof ServerLevel server
+                && com.yourname.radaraddon.world.RiderWorldHeight.missingFluidCell(player, server, pos)) {
+            return Fluids.EMPTY.defaultFluidState();
+        }
         if (((Object) this instanceof AbstractContraptionEntity
                 || this instanceof com.yourname.radaraddon.world.LoadedEyeFluidProbe)
                 && level instanceof ServerLevel server

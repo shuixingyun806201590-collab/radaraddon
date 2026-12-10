@@ -82,3 +82,17 @@
 - 050959-candidate-2cd6c使用冻结PAC v4、与043033相同DH1/ground2/C2ME4配置和世界模板；1911离座INCOMPLETE。300–1000墙钟TPS20.008，平均FPS18.818，tick均33.75/P95 69.14/max361.29ms，帧P99 143.93/max267.55ms。对照cf043033的20TPS/21.50FPS，未证明城市道路缓存带来整场FPS收益；后台处理更快仍可能持续占满worker。不可用微基准代替流畅验收。
 - 同窗JFR：town-search1658、base-height1470/1450、roads1451、Server813、Render666个样本；Render中BER139、FleetLauncher56、DhGroundMesh56、Xaero66，均为inclusive采样，不相加当精确CPU占比。道路线程已有历史MIN_PRIORITY饿死记录，不盲目恢复低优先级。
 - 051654-candidate-5584c / ffc / inland-v2已启动，DH1/ground2/C2ME4，真实腹地20000,290,9000，需核对实际速度/高度及转弯；不并行游戏/重构建。原包仍C6405611，原配置/存档未动。
+- 051654已END2200，tick300起55.456FPS、1%low12.10、P99 64.52/max205.99ms、5帧>100ms、墙钟TPS20.33（含追赶）、tick最大318.59ms；实际高度288.88–298.98，速度中位119.43，不能称全程100。1600–2200速度102.81–113.41、高度291.04–291.47，65.43FPS/19.98TPS；仍有206ms长帧，不算流畅验收。
+- 真实轨迹对冻结模板只读region header：300–1000的36个位置中35个没有原region槽，1001–1600为30/30、1600–2200为31/31；表示原存档无这些列记录，不等于各时刻尚未被本轮预生成/折返加载，不能冒充新旧区域严格分组。
+- 最长frame2062为205.990ms，Render CPU31.25ms。epoch/ns映射21:21:21.2–21.42Z内JFR GC265停顿174ms；原gc.log为GCLocker Initiated GC 8708M->6812M(9952M) 173.622ms，足以解释这次长帧大部分。其他历史长帧无同窗GC，不能推成全部卡顿根因。准备测试副本FLIGHT_G1_NEW_PERCENT=5单变量（原20，默认保持20），不改生产启动器。
+- 原游戏terrainMode=legacy；已合PR31预期native，但这两种模式显示并不完全相同。新增仅副本FLIGHT_TERRAIN_MODE=native/legacy，记录metadata，未设置时不改配置。052158-candidate-117e2正在用相同ffc/PAC-v4/DH1/ground2/C2ME4仅切native；需画面和性能核对，不能以关闭远景作优化。原DistantHorizons.toml的enableRendering=false属于debugging wireframe，绝不能误认为关闭正常DH绘制。
+- a57233e4e已推origin/integrate-sead-dead-20261210；最新游戏源码仍ffc9b19795f4，之后仅工具/文档变化。原运行包未部署。
+
+## 05:33 剩余长帧与眼部等块
+- 052158 native/PAC v4在845被PAC命中后离座INCOMPLETE；300–800约20TPS/25.67FPS，max frame373ms。早期flight100截图地面明显缺失，不能当等价画质收益；原生远景未验收。只读副本DH数据库：模板LOD0 7845条/PAC附近849，结束7883/879，并非完全没有PAC地区LOD。准备记录真实玩家block/chunk、DH查询和camera坐标及600tick后截图，不先断言坐标错误。
+- 052609旧远景/inland v2、仅G1NewSizePercent20→5，END2200：52.79FPS、1%low9.85、P99 72.78/max214.07ms，22帧>100ms；TPS20.00但tick最大1603.92ms。实际速度中位99.63m/s、高度286.40–290.72，比上一轮航迹/速度不同，不作严格数值因果。没有稳定流畅收益，不将GC5部署。
+- tick810窗口21:29:27.412–29.016Z，JFR明确出现Server ThreadPark经Entity.radaraddon$loadedEyeFluid→Level.getFluidState→ServerChunkCache.getChunkBlocking；ThreadPark累计88ms不等于完整1.6s，managed-block还能执行任务/短等。原日志6998 TAOV tried generate around，6999 RiderChunkGate票已在但FULL未就绪(1186,573)。旧MixinContraptionEyeFluid仅为AbstractContraptionEntity/LoadedEyeFluidProbe返回EMPTY，真实乘员漏掉。
+- 新增owner mixin/create/MixinContraptionEyeFluid：只在this真实ServerPlayer、真实ServerLevel复用现有RiderWorldHeight.missingFluidCell；限制移动识别座椅、自己的body世界列、getChunkNow未就绪，保留FakePlayer/普通实体/静止/已加载/船坞及原contraption分支。不改全局hasChunk守卫。已交review_pac独立审查，未构建；当前游戏中先只读审查不跑重测试。
+- 053129-candidate-c9d40 / PID40576 / session7443：ffc jar、native、DH1/ground2/C2ME4、G1原20、诊断probe-dh-v1 SHA BD655D7E76A8E6C70900B033B29867D9752237754947E5B682E0F04673732CC4。冻结旧v4/inland探针未覆盖，诊断新增每100tick坐标/每600tick截图，仅作定位。原始包/配置/存档仍未修改。
+- 053129已结束（PAC命中后706离座）。DH_POSITION实际玩家block/chunk与DH返回完全一致，如t100=(9380,283,13793)、DH chunk=(586,862)，camera=(9403.9,295.9,13764.9)，均为世界坐标；船坞坐标误用假设被否定。flight600截图仍缺地面，native显示问题未定位，不采用native性能成绩作优化验收。
+- 眼部窄修review_pac独立审查无阻断：69项新专项含固定a57233e4真实旧方法反例、pending票但无FULL、两种座椅、已加载水和排除边界；原眼部22项只补stub未放宽断言；身体流体108项及真实Forge/VS descriptor检查过。日志build/eye-fluid-{independent,original-regression,body-regression}.log。准备提交与完整封存；未把方法测试当实机混入证明。

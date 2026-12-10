@@ -4,7 +4,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
-- 战区低空/PAC卡顿 / 本会话 Codex：[卡](docs/ai/tasks/2026-12-11-flight-stalls.md)，integrate-sead-dead-20261210。最新ffc9b19795f4/872D4AD1完整封存，导弹/城市/道路整包324/324/972同值过，独立审查过。固定PAC+测试副本DH1/ground2/C2ME4约20TPS/18.8FPS，未证明城市道路优化提高帧率；051654腹地低空转弯复测中。owner NativeColumns/RoadNoise/RoadTerrain/RoadHeights/CityNoise/Cities；继续定位后台竞争与渲染。全目标未完成；原世界/配置不改、海猴仍C6405611未部署；台架D:/CodexBuilds/flight-stalls-1211。
+- 战区低空/PAC卡顿 / 本会话 Codex：[卡](docs/ai/tasks/2026-12-11-flight-stalls.md)，integrate-sead-dead-20261210，a57233e4e已推。游戏ffc9b19795f4/872D4AD1完整封存/高度同值过；PAC约20TPS/18.8FPS，腹地55FPS仍有长帧；GC5无稳定收益，native缺地面且坐标无误，未采用。新增owner mixin/create/MixinContraptionEyeFluid：052609眼部同步等块，窄修移动真实乘员未就绪世界列；独立69+旧22/身体108过，准备提交/封存/实机。当前无游戏。全目标未完成；原世界/配置不改、海猴仍C6405611未部署；台架D:/CodexBuilds/flight-stalls-1211。
 - 机载HUD筛选 / 本会话 Codex：基线 e0fd1ef61，独立 integrate-sead-dead-20261210；占用机载目标分类随观测传递、HUD绘制/选择、配置与网络协议；[卡](docs/ai/tasks/2026-12-10-airborne-hud-filter.md)。地空与大小交集、默认全显；源码529ca4787d33 / clean，协议384；199+30+39119+554+51检查、独立审查及reobf/seal过。海猴旧9F8A4295已备份并换C6405611，回读一致；真实字体/缩放/联网待验，专服未同步。
 - 大陆采样崩溃 / 本会话 Codex：[卡](docs/ai/tasks/2026-12-10-continent-beardifier-crash.md)；integrate-sead-dead-20261210 源码 e33c6b499208 已提交并推送GitHub。空 Beardifier 改零结构密度；合入现装 PR31 DH/PR32天气，保留PAC。40+46专项、旧版反例、独立源码审查、reobf/seal过；海猴已备份 E153149D 并换 9F8A4295。整合包实机/矿物并发另待验，专服未同步。
 - PAC SEAD/DEAD / 本会话 Codex：integrate-sead-dead-20261210@4f1098cbe起，独立工作树；占用campaign PAC生命周期/地图/局部防空接线，[卡](docs/ai/tasks/2026-12-10-pac-sead-dead.md)。源码0f126c65824e已推；46项状态/NBT与reobf/seal通过，独立源码阻断已修。原海猴416042EC已被后续组包替换，本轮合线9F8A4295恢复完整PAC流程，旧C26017A3/D7F7FA44保留；新增/campaign test pac|off，协议12，实机待用户体验、专服未同步。

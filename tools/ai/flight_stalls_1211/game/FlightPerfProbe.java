@@ -33,6 +33,8 @@ public class FlightPerfProbe {
  static final boolean INLAND="inland".equals(System.getenv("FLIGHT_CASE"));
  static final boolean VALIDATE_HEIGHT="1".equals(System.getenv("FLIGHT_VALIDATE_HEIGHT"));
  static boolean heightValidated;
+ static final boolean DH_DIAGNOSTICS="1".equals(System.getenv("FLIGHT_DH_DIAGNOSTICS"));
+ static int dhLastPhoto;
  // Inside the actual frozen campaign polygon; 126/128 sampled circle columns are absent from the saved region headers.
  static final double X=PAC?9561:INLAND?20000:4068,Z=PAC?13295:INLAND?9000:9519,Y=PAC||INLAND?290:230;
  static final int STOP=2200;
@@ -112,7 +114,16 @@ public class FlightPerfProbe {
      // Approximately 700m radius continuous turns at 100m/s, not a straight flight benchmark.
      float yaw=(float)(Math.max(0,flight-160)*.40);
      if(PAC){Vec3 pos=VsPhysics.worldPos(ship);double dx=pos.f_82479_-8861,dz=pos.f_82481_-13295,r=Math.hypot(dx,dz),error=Math.max(-1,Math.min(1,(r-700)/700));yaw=(float)Math.toDegrees(Math.atan2(dz+dx*error,dx-dz*error));}
-     if(flight%100==0)log("CAMERA player="+mc.f_91074_.m_36316_().getName()+" vehicle="+mc.f_91074_.m_20202_()+" pos="+mc.f_91074_.m_20182_());
+     if(flight%100==0){
+      log("CAMERA player="+mc.f_91074_.m_36316_().getName()+" vehicle="+mc.f_91074_.m_20202_()+" pos="+mc.f_91074_.m_20182_());
+      if(DH_DIAGNOSTICS){
+       Class<?> wrapper=Class.forName("loaderCommon.forge.com.seibel.distanthorizons.common.wrappers.minecraft.MinecraftClientWrapper");
+       Object api=wrapper.getField("INSTANCE").get(null);
+       log("DH_POSITION t="+flight+" block="+mc.f_91074_.m_20183_()+" chunk="+mc.f_91074_.m_146902_()+" dhBlock="+wrapper.getMethod("getPlayerBlockPos").invoke(api)+" dhChunk="+wrapper.getMethod("getPlayerChunkPos").invoke(api)+" ship="+VsPhysics.worldPos(ship));
+       Class<?> render=Class.forName("loaderCommon.forge.com.seibel.distanthorizons.common.wrappers.minecraft.MinecraftRenderWrapper");
+       log("DH_CAMERA t="+flight+" pos="+render.getMethod("getCameraExactPosition").invoke(render.getField("INSTANCE").get(null)));
+      }
+     }
      aim.set(yaw,pitch);var ready=CraftClient.class.getDeclaredField("aimReady");ready.setAccessible(true);ready.setBoolean(null,true);
     }
    }
@@ -126,6 +137,7 @@ public class FlightPerfProbe {
   }catch(Throwable t){log("CLIENT_ERROR "+t);t.printStackTrace();error=true;done=true;}
  }
  @SubscribeEvent public static void frame(TickEvent.RenderTickEvent e){
+  if(DH_DIAGNOSTICS&&e.phase==TickEvent.Phase.END&&started&&!done&&flight>=600&&flight/600>dhLastPhoto){dhLastPhoto=flight/600;var mc=Minecraft.m_91087_();net.minecraft.client.Screenshot.m_92295_(OUT.toFile(),"dh-flight-"+flight+".png",mc.m_91385_(),message->log("DH_SCREENSHOT "+message.getString()));}
   if(e.phase!=TickEvent.Phase.END)return;long now=System.nanoTime(),cpu=FlightStallMonitor.cpu();FlightStallMonitor.frame(now);
   if(started&&!photo&&flight>=100){photo=true;var mc=Minecraft.m_91087_();net.minecraft.client.Screenshot.m_92295_(OUT.toFile(),"flight.png",mc.m_91385_(),message->log("SCREENSHOT "+message.getString()));}
   if(started&&!done&&flight>=160&&lastFrame!=0&&count<frames.length){frames[count]=now-lastFrame;frameCpus[count]=cpu-lastCpu;ends[count]=now;ticks[count]=flight;count++;}lastFrame=now;lastCpu=cpu;
