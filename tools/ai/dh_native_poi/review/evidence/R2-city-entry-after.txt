@@ -1,0 +1,119 @@
+Independent campaign review R2 after
+Candidate: fb1928b763f10c7f307ee9a4ebf81040ea8b5528
+Pre-R2 source: 74ce4f62d87991ed03bf0c8c956a41ff770c622d
+Exact six source identities: R2-source-blobs.json / R2-before-blobs.json
+Command: python tools/ai/dh_native_poi/campaign/run_durable_pond_checks.py --runtime /workspace/scratch/9486b68cb995/continent-real-runtime --output /workspace/scratch/723b5641ed0e/dh-native-independent-r2-entry
+Boundary: actual CityBuild -> Work -> Ponds -> Safety -> IntentStore -> PrepareQueue; official MC types. Physical world/ticket backend, world-path identity and unrelated project services are controlled fixtures. No live Forge/DH claim.
+
+Compile output:
+warning: [options] system modules path not set in conjunction with -source 17
+/workspace/scratch/723b5641ed0e/radaraddon-dh-native-20261210/tools/ai/dh_native_poi/campaign/CityFarChecks.java:22: warning: Unsafe is internal proprietary API and may be removed in a future release
+import sun.misc.Unsafe;
+               ^
+/workspace/scratch/723b5641ed0e/radaraddon-dh-native-20261210/tools/ai/dh_native_poi/campaign/DurablePondProgressChecks.java:23: warning: Unsafe is internal proprietary API and may be removed in a future release
+import sun.misc.Unsafe;
+               ^
+/workspace/scratch/723b5641ed0e/radaraddon-dh-native-20261210/tools/ai/dh_native_poi/campaign/CityFarChecks.java:28: warning: Unsafe is internal proprietary API and may be removed in a future release
+    private static Unsafe unsafe;
+                   ^
+/workspace/scratch/723b5641ed0e/radaraddon-dh-native-20261210/tools/ai/dh_native_poi/campaign/CityFarChecks.java:206: warning: Unsafe is internal proprietary API and may be removed in a future release
+        Field field = Unsafe.class.getDeclaredField("theUnsafe"); field.setAccessible(true); unsafe = (Unsafe) field.get(null);
+                      ^
+/workspace/scratch/723b5641ed0e/radaraddon-dh-native-20261210/tools/ai/dh_native_poi/campaign/CityFarChecks.java:206: warning: Unsafe is internal proprietary API and may be removed in a future release
+        Field field = Unsafe.class.getDeclaredField("theUnsafe"); field.setAccessible(true); unsafe = (Unsafe) field.get(null);
+                                                                                                       ^
+/workspace/scratch/723b5641ed0e/radaraddon-dh-native-20261210/tools/ai/dh_native_poi/campaign/DurablePondProgressChecks.java:28: warning: Unsafe is internal proprietary API and may be removed in a future release
+    private static Unsafe unsafe;
+                   ^
+/workspace/scratch/723b5641ed0e/radaraddon-dh-native-20261210/tools/ai/dh_native_poi/campaign/DurablePondProgressChecks.java:170: warning: Unsafe is internal proprietary API and may be removed in a future release
+        root=Path.of(args[0]);Files.createDirectories(root);Field f=Unsafe.class.getDeclaredField("theUnsafe");f.setAccessible(true);unsafe=(Unsafe)f.get(null);Field u=CityFarChecks.class.getDeclaredField("unsafe");u.setAccessible(true);u.set(null,unsafe);
+                                                                    ^
+/workspace/scratch/723b5641ed0e/radaraddon-dh-native-20261210/tools/ai/dh_native_poi/campaign/DurablePondProgressChecks.java:170: warning: Unsafe is internal proprietary API and may be removed in a future release
+        root=Path.of(args[0]);Files.createDirectories(root);Field f=Unsafe.class.getDeclaredField("theUnsafe");f.setAccessible(true);unsafe=(Unsafe)f.get(null);Field u=CityFarChecks.class.getDeclaredField("unsafe");u.setAccessible(true);u.set(null,unsafe);
+                                                                                                                                             ^
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+Note: /workspace/scratch/723b5641ed0e/dh-native-independent-r2-entry/fixtures/com/yourname/radaraddon/campaign/BoundaryFixtures.java uses unchecked or unsafe operations.
+Note: Recompile with -Xlint:unchecked for details.
+9 warnings
+
+Execution output:
+[19:06:25] [main/INFO]: City 0 restored complete pond fill intent (66 positions)
+[19:06:25] [main/INFO]: City 1 restored complete pond fill intent (66 positions)
+[19:06:25] [main/INFO]: City 2 restored complete pond fill intent (66 positions)
+[19:06:25] [main/INFO]: City 3 restored complete pond fill intent (66 positions)
+[19:06:25] [main/INFO]: City 4 restored complete pond fill intent (66 positions)
+[19:06:25] [main/INFO]: City 5 restored complete pond fill intent (66 positions)
+[19:06:25] [main/INFO]: City chunk 0: larger lava pond filled as land (66 blocks); water scenery omitted, construction continues
+[19:06:25] [main/INFO]: City chunk 16: larger lava pond filled as land (66 blocks); water scenery omitted, construction continues
+[19:06:25] [main/INFO]: City chunk 32: larger lava pond filled as land (66 blocks); water scenery omitted, construction continues
+[19:06:25] [main/INFO]: City chunk 48: larger lava pond filled as land (66 blocks); water scenery omitted, construction continues
+[19:06:25] [main/INFO]: City chunk 64: larger lava pond filled as land (66 blocks); water scenery omitted, construction continues
+[19:06:25] [main/INFO]: City chunk 80: larger lava pond filled as land (66 blocks); water scenery omitted, construction continues
+[19:06:25] [main/INFO]: Campaign city of zone 0 complete (67 blocks journaled)
+[19:06:25] [main/INFO]: Campaign city of zone 1 complete (67 blocks journaled)
+[19:06:25] [main/INFO]: Campaign city of zone 2 complete (67 blocks journaled)
+[19:06:25] [main/INFO]: Campaign city of zone 3 complete (67 blocks journaled)
+[19:06:25] [main/INFO]: Campaign city of zone 4 complete (67 blocks journaled)
+[19:06:25] [main/INFO]: Campaign city of zone 5 complete (67 blocks journaled)
+[19:06:25] [main/INFO]: [STDOUT]: PASS durable_city_entry cities=6 preloaded=false captureLag=0 elapsedTicks=195 peakReadyAndFlight=6 dependencyAcquires=36 allBuilt=true
+[19:06:25] [main/INFO]: City 0 restored complete pond fill intent (66 positions)
+[19:06:25] [main/INFO]: City 1 restored complete pond fill intent (66 positions)
+[19:06:25] [main/INFO]: City 2 restored complete pond fill intent (66 positions)
+[19:06:25] [main/INFO]: City 3 restored complete pond fill intent (66 positions)
+[19:06:25] [main/INFO]: City 4 restored complete pond fill intent (66 positions)
+[19:06:25] [main/INFO]: City 5 restored complete pond fill intent (66 positions)
+[19:06:25] [main/INFO]: City 6 restored complete pond fill intent (66 positions)
+[19:06:25] [main/INFO]: City 7 restored complete pond fill intent (66 positions)
+[19:06:25] [main/INFO]: City chunk 0: larger lava pond filled as land (66 blocks); water scenery omitted, construction continues
+[19:06:25] [main/INFO]: City chunk 16: larger lava pond filled as land (66 blocks); water scenery omitted, construction continues
+[19:06:25] [main/INFO]: City chunk 32: larger lava pond filled as land (66 blocks); water scenery omitted, construction continues
+[19:06:25] [main/INFO]: City chunk 48: larger lava pond filled as land (66 blocks); water scenery omitted, construction continues
+[19:06:25] [main/INFO]: City chunk 64: larger lava pond filled as land (66 blocks); water scenery omitted, construction continues
+[19:06:25] [main/INFO]: City chunk 80: larger lava pond filled as land (66 blocks); water scenery omitted, construction continues
+[19:06:25] [main/INFO]: City chunk 96: larger lava pond filled as land (66 blocks); water scenery omitted, construction continues
+[19:06:25] [main/INFO]: City chunk 112: larger lava pond filled as land (66 blocks); water scenery omitted, construction continues
+[19:06:25] [main/INFO]: Campaign city of zone 0 complete (67 blocks journaled)
+[19:06:25] [main/INFO]: Campaign city of zone 1 complete (67 blocks journaled)
+[19:06:25] [main/INFO]: Campaign city of zone 2 complete (67 blocks journaled)
+[19:06:25] [main/INFO]: Campaign city of zone 3 complete (67 blocks journaled)
+[19:06:25] [main/INFO]: Campaign city of zone 4 complete (67 blocks journaled)
+[19:06:25] [main/INFO]: Campaign city of zone 5 complete (67 blocks journaled)
+[19:06:25] [main/INFO]: Campaign city of zone 6 complete (67 blocks journaled)
+[19:06:25] [main/INFO]: Campaign city of zone 7 complete (67 blocks journaled)
+[19:06:25] [main/INFO]: [STDOUT]: PASS durable_city_entry cities=8 preloaded=true captureLag=0 elapsedTicks=236 peakReadyAndFlight=6 dependencyAcquires=48 allBuilt=true
+[19:06:25] [main/INFO]: City 0 restored complete pond fill intent (66 positions)
+[19:06:25] [main/INFO]: City 1 restored complete pond fill intent (66 positions)
+[19:06:25] [main/INFO]: City 2 restored complete pond fill intent (66 positions)
+[19:06:25] [main/INFO]: City 3 restored complete pond fill intent (66 positions)
+[19:06:25] [main/INFO]: City 4 restored complete pond fill intent (66 positions)
+[19:06:25] [main/INFO]: City 5 restored complete pond fill intent (66 positions)
+[19:06:25] [main/INFO]: City 6 restored complete pond fill intent (66 positions)
+[19:06:25] [main/INFO]: City 7 restored complete pond fill intent (66 positions)
+[19:06:26] [main/INFO]: City chunk 0: larger lava pond filled as land (66 blocks); water scenery omitted, construction continues
+[19:06:26] [main/INFO]: City chunk 16: larger lava pond filled as land (66 blocks); water scenery omitted, construction continues
+[19:06:26] [main/INFO]: City chunk 32: larger lava pond filled as land (66 blocks); water scenery omitted, construction continues
+[19:06:26] [main/INFO]: City chunk 48: larger lava pond filled as land (66 blocks); water scenery omitted, construction continues
+[19:06:26] [main/INFO]: City chunk 64: larger lava pond filled as land (66 blocks); water scenery omitted, construction continues
+[19:06:26] [main/INFO]: City chunk 80: larger lava pond filled as land (66 blocks); water scenery omitted, construction continues
+[19:06:26] [main/INFO]: City chunk 96: larger lava pond filled as land (66 blocks); water scenery omitted, construction continues
+[19:06:26] [main/INFO]: City chunk 112: larger lava pond filled as land (66 blocks); water scenery omitted, construction continues
+[19:06:26] [main/INFO]: Campaign city of zone 0 complete (67 blocks journaled)
+[19:06:26] [main/INFO]: Campaign city of zone 1 complete (67 blocks journaled)
+[19:06:26] [main/INFO]: Campaign city of zone 2 complete (67 blocks journaled)
+[19:06:26] [main/INFO]: Campaign city of zone 3 complete (67 blocks journaled)
+[19:06:26] [main/INFO]: Campaign city of zone 4 complete (67 blocks journaled)
+[19:06:26] [main/INFO]: Campaign city of zone 5 complete (67 blocks journaled)
+[19:06:26] [main/INFO]: Campaign city of zone 6 complete (67 blocks journaled)
+[19:06:26] [main/INFO]: Campaign city of zone 7 complete (67 blocks journaled)
+[19:06:26] [main/INFO]: [STDOUT]: PASS durable_city_entry cities=8 preloaded=true captureLag=300 elapsedTicks=2235 peakReadyAndFlight=6 dependencyAcquires=48 allBuilt=true
+[19:06:26] [main/INFO]: City chunk 0: larger lava pond filled as land (66 blocks); water scenery omitted, construction continues
+[19:06:26] [main/INFO]: Campaign city of zone 0 complete (66 blocks journaled)
+[19:06:26] [main/INFO]: [STDOUT]: PASS durable_city_entry cities=1 preloaded=true captureLag=0 elapsedTicks=189 peakReadyAndFlight=1 dependencyAcquires=6 allBuilt=true
+[19:06:26] [main/INFO]: City 0 restored complete pond fill intent (66 positions)
+[19:06:26] [main/INFO]: City 0 restored complete pond fill intent (66 positions)
+[19:06:26] [main/INFO]: City chunk 0: larger lava pond filled as land (66 blocks); water scenery omitted, construction continues
+[19:06:26] [main/INFO]: Campaign city of zone 0 complete (61 blocks journaled)
+[19:06:26] [main/INFO]: [STDOUT]: PASS durable_city_entry cities=1 preloaded=true captureLag=0 elapsedTicks=203 peakReadyAndFlight=1 dependencyAcquires=11 allBuilt=true
+[19:06:26] [main/INFO]: [STDOUT]: PASS durable_intent_pause_pressure_disable_backend_near_reload_clear
+[19:06:26] [main/INFO]: [STDOUT]: PASS DurablePondProgressChecks assertions=86761 actualCityBuild=true actualQueue=true actualIntentStore=true officialMC=true liveForgeDH=false

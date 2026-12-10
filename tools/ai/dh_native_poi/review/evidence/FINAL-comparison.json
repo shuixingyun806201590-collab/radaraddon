@@ -1,0 +1,549 @@
+{
+  "reviewed_candidate": "fb1928b763f10c7f307ee9a4ebf81040ea8b5528",
+  "baseline": "4f1098cbe0bb630d0b32b144108753b67ea4880d",
+  "baseline_comparison": {
+    "ahead_by": 5,
+    "behind_by": 0,
+    "merge_base": "4f1098cbe0bb630d0b32b144108753b67ea4880d",
+    "file_count": 119,
+    "production_file_count": 63,
+    "status_counts": {
+      "modified": 33,
+      "added": 86
+    },
+    "files": [
+      {
+        "path": "AGENTS_HANDOFF.md",
+        "status": "modified"
+      },
+      {
+        "path": "docs/ai/evidence/dh-native-20261210/build-attempt.md",
+        "status": "added"
+      },
+      {
+        "path": "docs/ai/evidence/dh-native-20261210/delivery-manifest.json",
+        "status": "added"
+      },
+      {
+        "path": "docs/ai/evidence/dh-native-20261210/restart-r3.json",
+        "status": "added"
+      },
+      {
+        "path": "docs/ai/tasks/2026-12-10-dh-native-warzone.md",
+        "status": "added"
+      },
+      {
+        "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignCityBuild.java",
+        "status": "modified"
+      },
+      {
+        "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignCityFarWork.java",
+        "status": "modified"
+      },
+      {
+        "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignCityFellLevel.java",
+        "status": "modified"
+      },
+      {
+        "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignCityPondAccess.java",
+        "status": "modified"
+      },
+      {
+        "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignCityPondLevel.java",
+        "status": "modified"
+      },
+      {
+        "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignCityPonds.java",
+        "status": "modified"
+      },
+      {
+        "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignCityRepair.java",
+        "status": "modified"
+      },
+      {
+        "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignCityRoofFix.java",
+        "status": "modified"
+      },
+      {
+        "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignCityWireFix.java",
+        "status": "modified"
+      },
+      {
+        "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignCityWork.java",
+        "status": "modified"
+      },
+      {
+        "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignFarLease.java",
+        "status": "added"
+      },
+      {
+        "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignFarPreparation.java",
+        "status": "added"
+      },
+      {
+        "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignRoadBuilder.java",
+        "status": "modified"
+      },
+      {
+        "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignRoadJournal.java",
+        "status": "modified"
+      },
+      {
+        "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignRoadQuery.java",
+        "status": "modified"
+      },
+      {
+        "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignRuntime.java",
+        "status": "modified"
+      },
+      {
+        "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignVillageAccess.java",
+        "status": "added"
+      },
+      {
+        "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignVillageFarJob.java",
+        "status": "added"
+      },
+      {
+        "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignVillageFarWork.java",
+        "status": "added"
+      },
+      {
+        "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignVillagePath.java",
+        "status": "added"
+      },
+      {
+        "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignVillagePlan.java",
+        "status": "added"
+      },
+      {
+        "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignVillagePlot.java",
+        "status": "added"
+      },
+      {
+        "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignVillageRoadSearch.java",
+        "status": "added"
+      },
+      {
+        "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignVillageTemplate.java",
+        "status": "modified"
+      },
+      {
+        "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignVillageTemplateIo.java",
+        "status": "added"
+      },
+      {
+        "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignVillageTemplateLoad.java",
+        "status": "added"
+      },
+      {
+        "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignVillageTemplateMetadata.java",
+        "status": "added"
+      },
+      {
+        "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignVillageTemplateRead.java",
+        "status": "added"
+      },
+      {
+        "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignVillageTemplateReader.java",
+        "status": "added"
+      },
+      {
+        "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignVillageTemplateSource.java",
+        "status": "added"
+      },
+      {
+        "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignVillageWorld.java",
+        "status": "added"
+      },
+      {
+        "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignVillages.java",
+        "status": "modified"
+      },
+      {
+        "path": "src/main/java/com/yourname/radaraddon/campaign/city/CityPondDependencies.java",
+        "status": "modified"
+      },
+      {
+        "path": "src/main/java/com/yourname/radaraddon/campaign/road/RoadGraph.java",
+        "status": "modified"
+      },
+      {
+        "path": "src/main/java/com/yourname/radaraddon/dh/DhConfig.java",
+        "status": "modified"
+      },
+      {
+        "path": "src/main/java/com/yourname/radaraddon/dh/DhPoiChunkRequest.java",
+        "status": "added"
+      },
+      {
+        "path": "src/main/java/com/yourname/radaraddon/dh/DhPoiDhAccess.java",
+        "status": "added"
+      },
+      {
+        "path": "src/main/java/com/yourname/radaraddon/dh/DhPoiDhBridge.java",
+        "status": "added"
+      },
+      {
+        "path": "src/main/java/com/yourname/radaraddon/dh/DhPoiGenerationGate.java",
+        "status": "added"
+      },
+      {
+        "path": "src/main/java/com/yourname/radaraddon/dh/DhPoiGenerationPermit.java",
+        "status": "added"
+      },
+      {
+        "path": "src/main/java/com/yourname/radaraddon/dh/DhPoiPrepareBackend.java",
+        "status": "added"
+      },
+      {
+        "path": "src/main/java/com/yourname/radaraddon/dh/DhPoiPublishHandle.java",
+        "status": "added"
+      },
+      {
+        "path": "src/main/java/com/yourname/radaraddon/dh/DhPoiPublishState.java",
+        "status": "added"
+      },
+      {
+        "path": "src/main/java/com/yourname/radaraddon/dh/DhPoiServer.java",
+        "status": "added"
+      },
+      {
+        "path": "src/main/java/com/yourname/radaraddon/dh/DhPoiUpdate.java",
+        "status": "added"
+      },
+      {
+        "path": "src/main/java/com/yourname/radaraddon/dh/DhPoiUpdates.java",
+        "status": "added"
+      },
+      {
+        "path": "src/main/java/com/yourname/radaraddon/dh/DhPoiWatch.java",
+        "status": "added"
+      },
+      {
+        "path": "src/main/java/com/yourname/radaraddon/dh/DhPoiWorld.java",
+        "status": "added"
+      },
+      {
+        "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundConfig.java",
+        "status": "modified"
+      },
+      {
+        "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundNetwork.java",
+        "status": "modified"
+      },
+      {
+        "path": "src/main/java/com/yourname/radaraddon/dhground/DhPoiDemandPacket.java",
+        "status": "added"
+      },
+      {
+        "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundClient.java",
+        "status": "modified"
+      },
+      {
+        "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundClientHooks.java",
+        "status": "modified"
+      },
+      {
+        "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundDhCoverage.java",
+        "status": "modified"
+      },
+      {
+        "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundDhFootprint.java",
+        "status": "modified"
+      },
+      {
+        "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundFrameTrace.java",
+        "status": "modified"
+      },
+      {
+        "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundMesh.java",
+        "status": "modified"
+      },
+      {
+        "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundObjectClient.java",
+        "status": "modified"
+      },
+      {
+        "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundPackHdr.java",
+        "status": "modified"
+      },
+      {
+        "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhGroundSelfCheck.java",
+        "status": "modified"
+      },
+      {
+        "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhPoiClient.java",
+        "status": "added"
+      },
+      {
+        "path": "src/main/java/com/yourname/radaraddon/dhground/client/DhPoiClientLease.java",
+        "status": "added"
+      },
+      {
+        "path": "src/main/java/com/yourname/radaraddon/dhground/client/FarAtmosphereScreen.java",
+        "status": "modified"
+      },
+      {
+        "path": "tools/ai/dh_native_poi/README.md",
+        "status": "added"
+      },
+      {
+        "path": "tools/ai/dh_native_poi/access/DhPoiDhAccessTest.java",
+        "status": "added"
+      },
+      {
+        "path": "tools/ai/dh_native_poi/access/README.md",
+        "status": "added"
+      },
+      {
+        "path": "tools/ai/dh_native_poi/access/results.json",
+        "status": "added"
+      },
+      {
+        "path": "tools/ai/dh_native_poi/access/run.py",
+        "status": "added"
+      },
+      {
+        "path": "tools/ai/dh_native_poi/campaign/CityFarChecks.java",
+        "status": "added"
+      },
+      {
+        "path": "tools/ai/dh_native_poi/campaign/DurablePondProgressChecks.java",
+        "status": "added"
+      },
+      {
+        "path": "tools/ai/dh_native_poi/campaign/NativeCityRoutingChecks.java",
+        "status": "added"
+      },
+      {
+        "path": "tools/ai/dh_native_poi/campaign/NativeVillageChecks.java",
+        "status": "added"
+      },
+      {
+        "path": "tools/ai/dh_native_poi/campaign/NearShapeCompletionChecks.java",
+        "status": "added"
+      },
+      {
+        "path": "tools/ai/dh_native_poi/campaign/README.md",
+        "status": "added"
+      },
+      {
+        "path": "tools/ai/dh_native_poi/campaign/ShapeEditBetweenSlicesChecks.java",
+        "status": "added"
+      },
+      {
+        "path": "tools/ai/dh_native_poi/campaign/ShippedVillageTemplateChecks.java",
+        "status": "added"
+      },
+      {
+        "path": "tools/ai/dh_native_poi/campaign/city_entry_fixtures.py",
+        "status": "added"
+      },
+      {
+        "path": "tools/ai/dh_native_poi/campaign/city_pond_fixtures.py",
+        "status": "added"
+      },
+      {
+        "path": "tools/ai/dh_native_poi/campaign/pond-r2-results.json",
+        "status": "added"
+      },
+      {
+        "path": "tools/ai/dh_native_poi/campaign/results.json",
+        "status": "added"
+      },
+      {
+        "path": "tools/ai/dh_native_poi/campaign/run_city_checks.py",
+        "status": "added"
+      },
+      {
+        "path": "tools/ai/dh_native_poi/campaign/run_durable_pond_checks.py",
+        "status": "added"
+      },
+      {
+        "path": "tools/ai/dh_native_poi/campaign/run_shipped_template_checks.py",
+        "status": "added"
+      },
+      {
+        "path": "tools/ai/dh_native_poi/campaign/run_village_checks.py",
+        "status": "added"
+      },
+      {
+        "path": "tools/ai/dh_native_poi/campaign/shipped-clusters-manifest.json",
+        "status": "added"
+      },
+      {
+        "path": "tools/ai/dh_native_poi/campaign/template-r1-results.json",
+        "status": "added"
+      },
+      {
+        "path": "tools/ai/dh_native_poi/campaign/village_fixtures.py",
+        "status": "added"
+      },
+      {
+        "path": "tools/ai/dh_native_poi/client/CHECK_RESULTS.md",
+        "status": "added"
+      },
+      {
+        "path": "tools/ai/dh_native_poi/client/DhNativeRoutingChecks.java",
+        "status": "added"
+      },
+      {
+        "path": "tools/ai/dh_native_poi/client/DhPoiLeaseChecks.java",
+        "status": "added"
+      },
+      {
+        "path": "tools/ai/dh_native_poi/client/README.md",
+        "status": "added"
+      },
+      {
+        "path": "tools/ai/dh_native_poi/client/run_client_checks.py",
+        "status": "added"
+      },
+      {
+        "path": "tools/ai/dh_native_poi/review/ActualVillageTemplateCheck.java",
+        "status": "added"
+      },
+      {
+        "path": "tools/ai/dh_native_poi/review/CAMPAIGN_R1.md",
+        "status": "added"
+      },
+      {
+        "path": "tools/ai/dh_native_poi/review/DurablePondContentionCheck.java",
+        "status": "added"
+      },
+      {
+        "path": "tools/ai/dh_native_poi/review/FastServerRestartCheck.java",
+        "status": "added"
+      },
+      {
+        "path": "tools/ai/dh_native_poi/review/R0.md",
+        "status": "added"
+      },
+      {
+        "path": "tools/ai/dh_native_poi/review/R3.md",
+        "status": "added"
+      },
+      {
+        "path": "tools/ai/dh_native_poi/review/evidence/R0-client-results.txt",
+        "status": "added"
+      },
+      {
+        "path": "tools/ai/dh_native_poi/review/evidence/R0-durable-contention.txt",
+        "status": "added"
+      },
+      {
+        "path": "tools/ai/dh_native_poi/review/evidence/R0-server-results.json",
+        "status": "added"
+      },
+      {
+        "path": "tools/ai/dh_native_poi/review/evidence/R0-shipped-template.txt",
+        "status": "added"
+      },
+      {
+        "path": "tools/ai/dh_native_poi/review/evidence/R1-shipped-template.txt",
+        "status": "added"
+      },
+      {
+        "path": "tools/ai/dh_native_poi/review/evidence/R3-fast-server-restart-after.txt",
+        "status": "added"
+      },
+      {
+        "path": "tools/ai/dh_native_poi/review/evidence/R3-fast-server-restart-before.txt",
+        "status": "added"
+      },
+      {
+        "path": "tools/ai/dh_native_poi/review/run_fast_restart_check.py",
+        "status": "added"
+      },
+      {
+        "path": "tools/ai/dh_native_poi/server/DhPoiServerTest.java",
+        "status": "added"
+      },
+      {
+        "path": "tools/ai/dh_native_poi/server/README.md",
+        "status": "added"
+      },
+      {
+        "path": "tools/ai/dh_native_poi/server/fixtures.py",
+        "status": "added"
+      },
+      {
+        "path": "tools/ai/dh_native_poi/server/results-r3.json",
+        "status": "added"
+      },
+      {
+        "path": "tools/ai/dh_native_poi/server/results.json",
+        "status": "added"
+      },
+      {
+        "path": "tools/ai/dh_native_poi/server/run.py",
+        "status": "added"
+      },
+      {
+        "path": "工作经验/lessons/dh-native-lifecycle.md",
+        "status": "added"
+      },
+      {
+        "path": "工作经验/tech/INDEX.md",
+        "status": "modified"
+      }
+    ]
+  },
+  "r2_comparison": {
+    "base": "74ce4f62d87991ed03bf0c8c956a41ff770c622d",
+    "head": "fb1928b763f10c7f307ee9a4ebf81040ea8b5528",
+    "ahead_by": 1,
+    "behind_by": 0,
+    "production_files": [
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/campaign/CampaignCityBuild.java",
+        "status": "modified",
+        "additions": 3,
+        "deletions": 0,
+        "changes": 3,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/campaign/CampaignCityPondLevel.java",
+        "status": "modified",
+        "additions": 9,
+        "deletions": 1,
+        "changes": 10,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/campaign/CampaignCityPonds.java",
+        "status": "modified",
+        "additions": 22,
+        "deletions": 9,
+        "changes": 31,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/campaign/CampaignCityWork.java",
+        "status": "modified",
+        "additions": 4,
+        "deletions": 0,
+        "changes": 4,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/campaign/CampaignFarPreparation.java",
+        "status": "modified",
+        "additions": 4,
+        "deletions": 2,
+        "changes": 6,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/campaign/city/CityPondDependencies.java",
+        "status": "modified",
+        "additions": 20,
+        "deletions": 3,
+        "changes": 23,
+        "previous_filename": null
+      }
+    ]
+  }
+}

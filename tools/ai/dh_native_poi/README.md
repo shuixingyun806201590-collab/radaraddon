@@ -32,5 +32,8 @@
 - 服务端生产调度专项：`server/run.py`
 - 城市和静态据点生产专项：`campaign/`
 - [固定验收与交付状态](../../../docs/ai/tasks/2026-12-10-dh-native-warzone.md)
+- [独立最终审查](review/FINAL.md)：绑定已推源码 `fb1928b763f10c7f307ee9a4ebf81040ea8b5528`；保留真实模板、持久填塘竞争、正常重开存档三项修前失败和修后复验。
 
 专项会使用真实 MC API 和明确标注的项目/Forge 边界替身，不等于启动整合包。完整 reobf/seal、Forge/BSL/多人、真实 DH 入库/客户端可见性与帧时间仍须在项目构建和游戏环境完成。
+
+交付见 [Draft PR #31](https://github.com/shuixingyun806201590-collab/radaraddon/pull/31)。源码专项复审与完整发行门槛分开；当前没有发行 jar、没有合线或部署。

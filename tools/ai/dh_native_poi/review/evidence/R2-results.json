@@ -1,0 +1,52 @@
+{
+  "before": {
+    "status": "FAIL",
+    "stage": "checks",
+    "exit_code": 1,
+    "baseline_source": "/workspace/scratch/723b5641ed0e/pond-r2-baseline"
+  },
+  "after": {
+    "status": "PASS",
+    "actual_components": [
+      "CampaignCityBuild",
+      "CampaignCityWork",
+      "CampaignCityPonds",
+      "CityPondSafety",
+      "CityPondDependencies",
+      "CityPondIntentStore",
+      "DhGroundObjectPrepareQueue"
+    ],
+    "runtime": "official MC 1.20.1 block/fluid/level classes",
+    "boundaries": [
+      "probe level/player",
+      "queue physical ticket backend",
+      "pond world-path identity",
+      "unrelated campaign planner/services"
+    ],
+    "live_forge_dh": false
+  },
+  "never_captured": {
+    "candidate": "fb1928b763f10c7f307ee9a4ebf81040ea8b5528",
+    "exit_code": 0,
+    "boundaries": "actual generic queue/dependency; emulates reviewed caller retirement; not CityBuild integration",
+    "source_sha256": {
+      "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectPrepareQueue.java": "694014d9ebc3837dbcdf7a34adfeac08ade28e689c2249ad705703d19ef81ba0",
+      "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectPrepareBackend.java": "ea93b1b7cef1181bc039022b10a8b1104a7ff89ea168e1849a93492ebb0bc304",
+      "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectPrepareKey.java": "8012b30d74dab2a6a18334613f53043f035c7dba1ad8634cce9271f124ce79f2",
+      "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectPrepareEntry.java": "e283a63e6e1e51b8ef6ed77570bb89e77a8edaf53d9dda86ce90b7838f64d6bd",
+      "src/main/java/com/yourname/radaraddon/campaign/city/CityPondDependencies.java": "feb2ed347b77b120ae92d1a0bdbdce7f4a3e670fbe642daccee14e93496ad470",
+      "src/main/java/com/yourname/radaraddon/campaign/city/CityPondDependencyAccess.java": "dcc41b0a83a38b456df9c97c1e6de596ab7cf7429107ffc3b74fecb3f6b6c5da",
+      "src/main/java/com/yourname/radaraddon/campaign/city/CityPondPos.java": "7a22420ee40fd77c6c237eaee02d6b0d52b9a9fdfd21474fe4205468629c5848",
+      "tools/ai/dh_native_poi/review/DurablePondSlowCaptureCheck.java": "0185297191051f012891d1ad43f7e9be9fb15b0ec4d497db2d7905a38bbf8f09"
+    }
+  },
+  "candidate": "fb1928b763f10c7f307ee9a4ebf81040ea8b5528",
+  "before_source": "74ce4f62d87991ed03bf0c8c956a41ff770c622d",
+  "reviewer": "/root/dh_native_independent_review/campaign_review",
+  "live_forge_dh": false,
+  "test_sha256": {
+    "DurablePondProgressChecks.java": "7370feda13f7833aaa2206b235c356cb161edd2c40c97491bdf12403d2af0c06",
+    "run_durable_pond_checks.py": "ce540886424b8e413e036f92b89afba2347ac5c2ab65196f9f228e7aa08537f5",
+    "DurablePondSlowCaptureCheck.java": "0185297191051f012891d1ad43f7e9be9fb15b0ec4d497db2d7905a38bbf8f09"
+  }
+}
