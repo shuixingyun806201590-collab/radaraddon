@@ -28,6 +28,8 @@ assert "int target=lowFlight ? Math.max(0,poolThreads-2)" in ground
 assert "if (LEGACY_PERMIT_GOVERNOR && !urgent && !lowFlight)" in ground
 assert "gate.release(heldBack-half); heldBack=half;" in ground
 assert "if (heldBack>target)" in ground
+assert "if (closingGate != null && heldBack > 0) closingGate.release(heldBack);" in ground
+assert ground.index("closingGate.release(heldBack)") < ground.index("if (pool != null) pool.shutdownNow()")
 print("PASS low-flight source guards: no chunk loads, original permit governor restored, opt-out present", flush=True)
 
 with tempfile.TemporaryDirectory(prefix="sead-lowflight-") as temp:
