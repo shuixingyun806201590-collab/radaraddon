@@ -5,8 +5,8 @@ import java.util.concurrent.atomic.AtomicLongArray;
 /** Opt-in counters on the frame trace clock. No files, stack walks or allocations on the hot path. */
 public final class CombatPerfProbe {
     public static final int SERVER_BURST_NS=0, SERVER_BURST_CALLS=1, SAM_EVENTS=2,
-            CLIENT_FX_NS=3, CLIENT_FX_CALLS=4, STORES_NS=5, ICON_NS=6, SHOCK_NS=7, PAC_EVENTS=8, WIDTH=9;
-    public static final String CSV="combat_server_burst_ns,combat_server_burst_calls,combat_sam_events,combat_client_fx_ns,combat_client_fx_calls,combat_stores_ns,combat_icon_ns,combat_shock_ns,combat_pac_events";
+            CLIENT_FX_NS=3, CLIENT_FX_CALLS=4, STORES_NS=5, ICON_NS=6, SHOCK_NS=7, PAC_EVENTS=8, PAC_SELF_DESTRUCTS=9, WIDTH=10;
+    public static final String CSV="combat_server_burst_ns,combat_server_burst_calls,combat_sam_events,combat_client_fx_ns,combat_client_fx_calls,combat_stores_ns,combat_icon_ns,combat_shock_ns,combat_pac_events,combat_pac_self_destructs";
     private static final AtomicLongArray VALUES=new AtomicLongArray(WIDTH);
     private static volatile boolean enabled;
     private CombatPerfProbe() {}

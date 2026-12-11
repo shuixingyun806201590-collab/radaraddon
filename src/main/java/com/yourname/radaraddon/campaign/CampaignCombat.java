@@ -235,7 +235,9 @@ public final class CampaignCombat {
     static boolean ownBlock(ServerLevel l,Vec3 hit,Vec3 v){Vec3 into=v.lengthSqr()<1e-9?hit:hit.add(v.normalize().scale(.05));return CampaignBases.at(l,net.minecraft.core.BlockPos.containing(into))!=null;}
     static double bearing(Vec3 from,Vec3 to){return Math.toDegrees(Math.atan2(to.z-from.z,to.x-from.x));}
     /** 空中自毁：只放特效、不炸方块、不算命中。 */
-    static void selfDestruct(ServerLevel l,CampaignShot s){s.ended=true;com.yourname.radaraddon.munitions.WeaponSpectacle.broadcast(l,s.pos.x,s.pos.y,s.pos.z,com.yourname.radaraddon.munitions.WeaponSpectacle.SMALL,1f);}
+    static void selfDestruct(ServerLevel l,CampaignShot s){
+        if(s.pacNode>=0)com.yourname.radaraddon.debug.CombatPerfProbe.count(com.yourname.radaraddon.debug.CombatPerfProbe.PAC_SELF_DESTRUCTS);
+        s.ended=true;com.yourname.radaraddon.munitions.WeaponSpectacle.broadcast(l,s.pos.x,s.pos.y,s.pos.z,com.yourname.radaraddon.munitions.WeaponSpectacle.SMALL,1f);}
     /** Proximity fuze: a second incoming missile flying close to the intercepted one can die in the same blast (at most one extra). */
     public static final double PROXIMITY_KILL=12;
     public static double proximityKillChance(double distance){return distance>=PROXIMITY_KILL||!Double.isFinite(distance)?0:1-Math.max(0,distance)/PROXIMITY_KILL;}

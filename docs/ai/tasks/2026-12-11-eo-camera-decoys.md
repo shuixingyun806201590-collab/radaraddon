@@ -3,6 +3,7 @@
 执行：本会话 Codex；integrate-sead-dead-20261210，基线 2dcc8b9cf，保留 R1–R4。
 
 ## 用户要求与改动
+- 12-12 追加 PAC 强制 CD：同节点 PAC-2/PAC-3 共用 80 tick，实际 confirmed 后起算，pending/取消不启动；pacNextLaunch 使用持久化战役时钟，旧档缺键默认 0，其他节点独立。原有制导在途/失锁约束保留。追加边界/NBT 检查；用户明确要求主动合入 integrate-20261014。
 - 两种吊舱均异常：当前 VS 2.4.11 没有 setPositionVS，正式包相机是 m_90584_；旧回退只反射开发名并吞异常。复用 CameraPositions，定位失败明确退出。相机在 VS 更新本帧 renderTransform 后求解一次；STAB 使用本帧镜头位置。
 - 干扰弹不是高速限定：HUD 清单能取弹数，但 LaserPodRackScan.fire → MunitionLoad.canFire → slotAt → beOf 跳过固定船坞 BE，classify 把弹数判零。仅为干扰弹补已有 BE 只读回退（同现有中型火箭巢），不改权限/库存/CD。先前提前扫描猜测已撤销。
 - combined_rack_4 同型弹按种类/自定义呼号聚合，显示 ×数量，仍保存每枚的真实挂架地址与 rail；发射后保持同组并选择下一枚有弹的 rail。

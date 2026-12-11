@@ -29,6 +29,8 @@ public final class CampaignNode {
     public int zone=-1;
     public long nextRestock;
     public long pacEmptyAt=-1, pacRepairAt=-1;
+    /** Shared PAC-2/PAC-3 launch deadline on the persisted campaign clock. */
+    public long pacNextLaunch;
     /** 打击节点最近一次受击：凶手、其当时位置、时刻；供增援选目标。 */
     public UUID strikeHostile;public Vec3 strikePos=Vec3.ZERO;public long strikeSeen=-1;
     public static boolean validType(String t){return t.equals("PAC")||t.equals("RADAR")||t.equals("STRIKE")||t.equals("COASTAL")||t.equals("DEPOT");}
@@ -45,11 +47,13 @@ public final class CampaignNode {
     /** Only blocks installed by the campaign. Never sweep a rectangular area on removal. */
     public final Map<BlockPos,UUID> blocks=new LinkedHashMap<>();
     public CompoundTag save(){CompoundTag t=new CompoundTag();t.putInt("id",id);t.putInt("faction",faction);t.putInt("reserve",reserve);CampaignUnit.vector(t,"p",pos);
+        t.putLong("pacNextLaunch",pacNextLaunch);
         t.putBoolean("placing",placing);t.putBoolean("placed",placed);t.putBoolean("disabled",disabled);t.putLong("patrol",nextPatrol);t.putLong("recovery",recoverAt);t.putLong("battle",battleStart);t.putLong("combat",lastCombat);
         t.putLong("nextReinforcement",nextReinforcement);t.putLong("cooldown",cooldownUntil);t.putInt("budget",reinforcementBudget);t.putInt("dispatched",dispatched);if(inTransit!=null)t.putUUID("transit",inTransit);t.putString("diagnostic",diagnostic);
         t.putLong("pacEmptyAt",pacEmptyAt);t.putLong("pacRepairAt",pacRepairAt);t.putString("type",type);t.putBoolean("nuked",nuked);if(heavyLockUntil>0)t.putLong("heavyLock",heavyLockUntil);t.putLong("invuln",invulnUntil);t.putInt("zone",zone);t.putLong("restock",nextRestock);if(strikeHostile!=null)t.putUUID("strikeHostile",strikeHostile);CampaignUnit.vector(t,"sp",strikePos);t.putLong("strikeSeen",strikeSeen);
         ListTag bs=new ListTag();blocks.forEach((p,u)->{CompoundTag b=new CompoundTag();b.putLong("p",p.asLong());b.putUUID("u",u);bs.add(b);});t.put("blocks",bs);return t;}
     public static CampaignNode load(CompoundTag t){CampaignNode n=new CampaignNode();n.id=t.getInt("id");n.faction=t.getInt("faction");n.reserve=t.getInt("reserve");n.pos=CampaignUnit.vector(t,"p");
+        n.pacNextLaunch=Math.max(0L,t.getLong("pacNextLaunch"));
         n.placing=t.getBoolean("placing");n.placed=t.getBoolean("placed");n.disabled=t.getBoolean("disabled");n.nextPatrol=t.getLong("patrol");n.recoverAt=t.getLong("recovery");n.battleStart=t.getLong("battle");n.lastCombat=t.getLong("combat");n.nextReinforcement=t.getLong("nextReinforcement");n.cooldownUntil=t.getLong("cooldown");n.reinforcementBudget=t.getInt("budget");n.dispatched=t.getInt("dispatched");if(t.hasUUID("transit"))n.inTransit=t.getUUID("transit");n.diagnostic=t.getString("diagnostic");
         n.pacEmptyAt=t.contains("pacEmptyAt")?t.getLong("pacEmptyAt"):-1;n.pacRepairAt=t.contains("pacRepairAt")?t.getLong("pacRepairAt"):-1;
         n.type=t.contains("type")?t.getString("type"):"PAC";n.nuked=t.getBoolean("nuked");n.heavyLockUntil=t.getLong("heavyLock");n.invulnUntil=t.getLong("invuln");n.zone=t.contains("zone")&&t.getInt("zone")!=-1?t.getInt("zone"):n.id/3;n.nextRestock=t.getLong("restock");if(t.hasUUID("strikeHostile"))n.strikeHostile=t.getUUID("strikeHostile");if(t.contains("spx"))n.strikePos=CampaignUnit.vector(t,"sp");n.strikeSeen=t.contains("strikeSeen")?t.getLong("strikeSeen"):-1;

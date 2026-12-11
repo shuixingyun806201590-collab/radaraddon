@@ -76,7 +76,7 @@ public final class CampaignBases {
             // PAC-2 and PAC-3 share one slot per NODE, not one slot per launcher or target type.
             // Include opening lids as well as in-flight rounds, otherwise both launchers can queue on this tick.
             if(CampaignPacCycle.holdsFire(d,n,CampaignCombat.shots(l),null)){
-                n.fireWhy="PAC单发限制：上一枚仍在制导或等待发射";
+                n.fireWhy=d.clock<n.pacNextLaunch?"PAC发射冷却："+((n.pacNextLaunch-d.clock+19)/20)+"秒":"PAC单发限制：上一枚仍在制导或等待发射";
                 continue;
             }
             if(launcher.ammo<=0||d.clock<launcher.restartAfter||!radar.radiating)continue;
@@ -240,6 +240,7 @@ public final class CampaignBases {
     }
     public static boolean authorized(ServerLevel l,Entity missile){CompoundTag t=new CompoundTag();missile.save(t);return authorized(l,t);}
     public static void confirmed(ServerLevel l,Entity missile){var d=CampaignSavedData.get(l);CampaignUnit u=CampaignRuntime.unit(l,missile.getPersistentData().getLong("CampaignSource"));if(u==null||u.pending.isEmpty()||!u.pending.hasUUID("UUID")||!u.pending.getUUID("UUID").equals(missile.getUUID()))return;
+        if(CampaignPacCycle.launcher(u.kind))CampaignPacCycle.launched(d,d.nodes.get(u.node));
         u.ammo=Math.max(0,u.ammo-1);u.pending=new CompoundTag();u.restartAfter=d.clock+100;CampaignPacCycle.tick(d,d.nodes.get(u.node));d.setDirty();}
     /** 发射架朝向：四个水平方向里，前方 48 格内地形最低（最开阔）的那个；区块没加载的方向不选。 */
     static Direction openFacing(ServerLevel l,BlockPos root){return openFacing(l,root,2);}

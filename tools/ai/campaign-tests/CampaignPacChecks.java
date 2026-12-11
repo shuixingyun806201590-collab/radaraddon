@@ -116,6 +116,16 @@ public final class CampaignPacChecks {
         flight.putInt("pacNode",1);
         check(!CampaignPacCycle.holdsFire(gate,pacGate,none,null),"shots belonging to another node cannot block us");
         gate.shots.remove(flightId);
+        gate.clock=100;CampaignPacCycle.launched(gate,pacGate);
+        check(pacGate.pacNextLaunch==180,"actual launch starts shared 80-tick cooldown");
+        check(CampaignPacCycle.holdsFire(gate,pacGate,none,null),"instant impact cannot bypass launch cooldown");
+        gate.clock=179;check(CampaignPacCycle.holdsFire(gate,pacGate,none,null),"both launchers blocked through tick 79");
+        check(CampaignPacCycle.holdsFire(gate,CampaignNode.load(pacGate.save()),none,null),"cooldown survives restart");
+        CampaignNode otherNode=new CampaignNode();otherNode.id=1;
+        check(!CampaignPacCycle.holdsFire(gate,otherNode,none,null),"different PAC nodes have independent clocks");
+        gate.clock=180;check(!CampaignPacCycle.holdsFire(gate,pacGate,none,null),"eligible at exactly four seconds");
+        CompoundTag legacyPac=pacGate.save();legacyPac.remove("pacNextLaunch");
+        check(CampaignNode.load(legacyPac).pacNextLaunch==0,"legacy saves default to no synthetic cooldown");
         pacGate.type="RADAR";gateP2.pending.putUUID("UUID",pendingP2);
         check(!CampaignPacCycle.holdsFire(gate,pacGate,none,null),"non-PAC node behavior untouched");
         int unguided=0;

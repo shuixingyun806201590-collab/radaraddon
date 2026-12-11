@@ -10,6 +10,13 @@ import java.util.UUID;
 public final class CampaignPacCycle {
     public static final long RADAR_DELAY = 30 * 20L, RELOAD = 30 * 60 * 20L, REPAIR = 3 * 60 * 60 * 20L;
     public static final int READY = 0, RELOADING = 1, DESTROYED = 2;
+    public static final long LAUNCH_COOLDOWN = 4 * 20L;
+    /** Start only after a missile really leaves; pending/cancelled requests do not consume cooldown. */
+    public static void launched(CampaignSavedData d, CampaignNode n) {
+        if (!manages(n)) return;
+        n.pacNextLaunch = d.clock + LAUNCH_COOLDOWN;
+        d.setDirty();
+    }
     /** A PAC node holds a single missile until detonation or 10 seconds of uninterrupted guidance loss. */
     public static final int UNGUIDED_RELEASE_TICKS = 10 * 20;
     /** Consecutive campaign ticks: a reacquired aim restarts the full ten seconds. */
@@ -46,6 +53,7 @@ public final class CampaignPacCycle {
      *  The saved-shot fallback protects the first launcher tick after a server restart, before live shots hydrate. */
     public static boolean holdsFire(CampaignSavedData d, CampaignNode n, Collection<CampaignShot> live, UUID candidate) {
         if (!manages(n)) return false;
+        if (d.clock < n.pacNextLaunch) return true;
         for (CampaignUnit u : d.units.values()) {
             if (u.node != n.id || !launcher(u.kind) || !u.alive() || u.pending.isEmpty()) continue;
             if (!u.pending.hasUUID("UUID") || !u.pending.getUUID("UUID").equals(candidate)) return true;
