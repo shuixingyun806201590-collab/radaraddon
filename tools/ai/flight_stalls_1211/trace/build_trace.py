@@ -97,7 +97,7 @@ def run(args):
     return p.stdout
 
 def main():
-    parser=argparse.ArgumentParser();parser.add_argument('--version',choices=['v4'],default='v4');args=parser.parse_args()
+    parser=argparse.ArgumentParser();parser.add_argument('--version',choices=['v5'],default='v5');args=parser.parse_args()
     generated=BUILD/'generated';generated.mkdir(exist_ok=True)
     classes=BUILD/'classes';classes.mkdir(exist_ok=True)
     manifest=[];parsed={};groups={};roots=[]
@@ -163,6 +163,14 @@ def main():
     for event in ('jdk.ThreadPark','jdk.JavaMonitorEnter','jdk.JavaMonitorWait','jdk.FileRead','jdk.FileWrite'):
         extra+='recording.enable("'+event+'").withThreshold(java.time.Duration.ofMillis(2));'
     source=source.replace(marker,extra+marker)
+    # OFF does not construct a Recording; retain the original >=320 tick flight start.
+    for before,after in [
+        ('static jdk.jfr.Recording recording;', 'static jdk.jfr.Recording recording;static final boolean JFR_DISABLED="off".equals(System.getenv("FLIGHT_JFR_MODE"));'),
+        ('if(mounted&&!started&&recording==null&&age-setupAge>=160)', 'if(!JFR_DISABLED&&mounted&&!started&&recording==null&&age-setupAge>=160)'),
+        ('if(mounted&&!started&&recording!=null&&age-setupAge>=320', 'if(mounted&&!started&&(recording!=null||JFR_DISABLED)&&age-setupAge>=320'),
+        ('started=true;log("FLIGHT_BEGIN epoch="', 'started=true;log("JFR_MODE "+(JFR_DISABLED?"off":"late"));log("FLIGHT_BEGIN epoch="')]:
+        assert source.count(before)==1,before
+        source=source.replace(before,after)
     probe=generated/'FlightPerfProbe.java';probe.write_text(source,encoding='utf-8');files.append(probe)
     files.extend(HERE.glob('FlightTrace*.java'))
     run(['javac','--release','17','-proc:none','-encoding','UTF-8','-cp',fullcp,'-d',str(classes),*map(str,files)])

@@ -32,8 +32,13 @@ def paths():
     battle=os.environ.get('FLIGHT_BATTLE_ENABLED','1')
     assert battle in ('0','1')
     if battle=='0':
-        assert os.environ.get('FLIGHT_TRACE_PROBE')=='1' and os.environ.get('FLIGHT_TRACE_VERSION')=='v4'
-        assert digest(probe)==digest(HERE/'probe-trace-v4.jar'),'Paused battle requires actual v4 probe'
+        assert os.environ.get('FLIGHT_TRACE_PROBE')=='1' and os.environ.get('FLIGHT_TRACE_VERSION') in ('v4','v5')
+        assert digest(probe)==digest(HERE/('probe-trace-'+os.environ['FLIGHT_TRACE_VERSION']+'.jar')),'Paused battle requires matching probe'
+    jfr_mode=os.environ.get('FLIGHT_JFR_MODE','late')
+    assert jfr_mode in ('late','off')
+    if jfr_mode=='off' or os.environ.get('FLIGHT_TRACE_VERSION')=='v5':
+        assert os.environ.get('FLIGHT_TRACE_PROBE')=='1' and os.environ.get('FLIGHT_TRACE_VERSION')=='v5'
+        assert digest(probe)==digest(HERE/'probe-trace-v5.jar'),'JFR mode control requires actual v5 probe'
     assert all(Path(p).is_file() for p in [cfg['java'],*cfg['classpath'],base,probe,BENCH/'probe-source/noxes.tsv'])
     options=(PACK/'options.txt').read_text(encoding='utf8')
     assert re.search(r'(?m)^renderDistance:13\s*$',options)
@@ -167,7 +172,9 @@ def worker(args,run):
                 c2meThreadsOverride=c2me_threads,c2meConfigSha256=digest(game/'config/c2me.toml'))
     meta.update(chunkPhotos='false',entityWitness='false',groundCase='false',transitionDiagnostics=False)
     meta['diagnosticLookDown']=os.environ.get('HAIHOU_TEST_LOOK_DOWN','0')=='1'
-    if os.environ.get('CLOUD_DIAGNOSTICS','none').endswith('+jfr'):meta['jfr']='profile-from-probe'
+    if os.environ.get('CLOUD_DIAGNOSTICS','none').endswith('+jfr') or os.environ.get('FLIGHT_TRACE_VERSION')=='v5':meta['jfr']='profile-from-probe'
+    if os.environ.get('FLIGHT_JFR_MODE','late')=='off':meta['jfr']='off'
+    meta['jfrMode']=os.environ.get('FLIGHT_JFR_MODE','late')
     if os.environ.get('CLOUD_SAFEPOINT_TRACE')=='1':meta['diagnostics']='safepoint-timeout-warning'
     if os.environ.get('CLOUD_GC_DETAIL')=='1':meta['diagnostics']='gc-phase-detail'
     if os.environ.get('CLOUD_GC_FIXED')=='4':meta['diagnostics']='fixed-gc-workers-4'
