@@ -176,6 +176,7 @@ def worker(args,run):
     assert flight_gc in ('g1','zgen')
     meta['flightGc']=flight_gc
     meta['gpuTimings']=os.environ.get('FLIGHT_GPU_TIMINGS')=='1'
+    meta['gpuAbMask']=int(os.environ.get('FLIGHT_GPU_AB_MASK','0'))
     meta['g1NewSizePercent']=int(g1_new_percent) if flight_gc=='g1' else None
     meta['runtimeProfile']=os.environ.get('CLOUD_RUNTIME','production')
     meta['javaExe']=cfg['java']

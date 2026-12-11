@@ -147,3 +147,7 @@
 - GPU诊断工具已编译冻结probe-gpu-v1.jar SHA F54E731D752C4AF80C8110A0B561DC9C1C6E89218542E24D78F75C8C9CFE1C9B；仅FLIGHT_GPU_TIMINGS=1选择，flight300启动既有非阻塞GpuProbe(600s,mask0)，done时输出；所有视觉功能保持开启。原inland-v2/PAC-v4冻结文件未改，新探针不能直接与旧探针当纯代码A/B。工具源码归档game/，不进入发行jar；GPU时间包含提交间隙，不照搬探针自动瓶颈建议作结论。
 - 075011启动在复制测试世界前半途中WinError112，D盘只余8KiB，Minecraft未启动，无有效成绩。删除已结束测试副本的操作被自动审批策略拦截（无具体原因），未执行；改为完整Move-Item归档013925/014457/015706及075011失败副本到C:/Users/3k9s/.codex/test-archives/flight-stalls-1211/各run名，边界/祖先无reparse先检查、源消失和目标存在已核。每run留world-archive.txt，日志/JFR/结果、冻结模板及用户原世界未动。D恢复约5.9GB；launch复制前新增至少4GiB余量检查，防复制半途填满。以后不要再尝试删除绕过策略。
 - 075936-candidate-30001 / bcf / pac-full / GPU-v1 已退出INCOMPLETE1509，真实PAC2/PAC3/S400命中，飞机高度升至600余米后失控。300–1000约18.96TPS/17.84FPS、max tick442.73/max frame322.26ms，1000时已431m，不算全窗低空；本轮窗口未显式激活（node kernel重置后进程已结束），只作诊断。62.5s GPU记录1106帧无丢弃，帧间隔56.48ms、渲染段墙钟39.54ms、GPU区间31.62ms、swap1.82ms/poll0.04ms；不能把其中渲染段墙钟叫线程CPU。完整交战仍未通过；后续需前台同探针与更窄pass归因。
+
+- 续轮检查当前无MC、旧review_pac代理已不在，按WORKFLOW独立审查要求启动review_inside，只审75c新增inside-area并新增专项。磁盘状态已变化为D约25GB/C约8GB，不推断外部清理来源、不动其他文件。GPU-v2已冻结SHA 6D60E04B20D09D1AFFB2ED6F02CDCECC1EA0B3EC0624A58B45E788A7C952E266：显式FLIGHT_GPU_AB_MASK=1仅诊断交替发射架模型绘制，0仍全部开启，metadata记录；此模式不能作保持画质的验收，只用于定位渲染占比。尚未实测。
+
+- 103949-candidate-3b4df正在bcfac原G1/legacy/DH1/ground2/C2ME4/pac-full/GPU-v2显式mask1发射架A/B，session89968。已按真实返回窗口198904激活前台并核对启动画面；此运行只诊断绘制占比、不当完整画质验收。review_inside暂停重测试，只读准备inside专项，结束后恢复。

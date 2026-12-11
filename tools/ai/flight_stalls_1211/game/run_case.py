@@ -20,7 +20,7 @@ if env.get('FLIGHT_VALIDATE_ICONS')=='1':
     env['FLIGHT_PROBE']=str(p/'probe-icons-v1.jar')
 if env.get('FLIGHT_GPU_TIMINGS')=='1':
     assert all(env.get(k)!='1' for k in ('FLIGHT_VALIDATE_ICONS','FLIGHT_VALIDATE_HEIGHT','FLIGHT_DH_DIAGNOSTICS'))
-    env['FLIGHT_PROBE']=str(p/'probe-gpu-v1.jar')
+    env['FLIGHT_PROBE']=str(p/'probe-gpu-v2.jar')
 env.update(HAIHOU_TERRAIN='snapshot',FLIGHT_CASE=case,AP2_REUSE='true',CLOUD_WIDTH='1600',CLOUD_HEIGHT='900',CLOUD_PHOTOS='false',CLOUD_DIAGNOSTICS='user-'+case+'-turns+jfr',DH_AB_JAR=str(dh),DH_AB_SHA=hashlib.sha256(dh.read_bytes()).hexdigest(),DH_AB_VERSION='2.4.5-b',PYTHONUTF8='1')
 print('Starting',case,role,flush=True)
 raise SystemExit(subprocess.run([sys.executable,'-X','utf8',str(p/'launch.py'),'--mod',str(jar),'--role',role,'--manual-spark'],env=env).returncode)
