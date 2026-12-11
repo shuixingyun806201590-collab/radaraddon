@@ -5,7 +5,7 @@
 - 输入：用户 farmesh-flight-1796922751492.txt / frames.csv；Spark https://spark.lucko.me/HDNLNkAU7J，原始采样与调用树在 build/perf-20261211。latest.log 分组后读取同时间段。
 - 81.8s/2547帧，均32.10ms、1%low6.4、max431.51ms，108次GC累计计数5839ms（不可直接等同全部停顿）。最长两帧Render CPU328/265ms；Spark仅Server thread，无客户端函数采样，客户端根因仍待定。
 - 服务端107320ms采样：约12%在tickChunk的生物群系读取等块；4.5%乘员findSupportingBlock等块；4.5%其他Entity.baseTick等块；2.7%草蔓延等块。37.2%的park是服务器正常等待，不能一起归为阻塞。日志01:16:42报落后4967ms。
-- 当前阶段：按用户要求先查全链，生产冻结1577fdd6ca73/B143901F；只改诊断工具。已确认地图保存长顿挫、PAC预取4倍距离及实际后台任务；同v9规划hold/run对照复现FPS差，但仍不流畅、TPS差不一致，具体竞争机制与剩余渲染耗时待查。此前天气/乘员等块和采样缓存修复尚非整体验收。不得放宽全局RiderNoWait的hasChunk守卫，保留地形/河水/路由结果和画质。正式存档/配置/安装包未改。
+- 当前阶段：用户最新要求节省token、直接读代码修改，解除生产冻结；以1577fdd6ca73/B143901F为已测基线，先修已确认的重复预取。已确认地图保存长顿挫、PAC预取4倍距离及实际后台任务；同v9规划hold/run对照复现FPS差，但仍不流畅、TPS差不一致，具体竞争机制与剩余渲染耗时待查。此前天气/乘员等块和采样缓存修复尚非整体验收。不得放宽全局RiderNoWait的hasChunk守卫，保留地形/河水/路由结果和画质。正式存档/配置/安装包未改。
 - 验证：自主使用冻结世界副本和真实F15，约100m/s、低于300m并持续转弯；分别记录新/旧区域和真实PAC交战。独立方法检查、构建封存、真实Forge/C2ME差分和相同探针飞行对照须分别记录，不能用局部通过冒充全部流畅；无需用户再提供材料或确认。最新源码/实机/未验状态见末节。
 
 ## 用户补充与自主实机
@@ -245,3 +245,17 @@
 - 帧分解附加边界：client tick每帧hold1.12/run1.43，部分per-frame成本是低帧时合并处理更多client tick，不能全部解释成单次工作变慢；固定绘制量launcher7/frame、BB faces83/frame、BE47/frame基本相同。余下低帧仍需分解渲染自身与未归因VM/native负载，下一探针优先补 native线程CPU/编译与GC归属，先验证采集开销和实际线程映射，不改变生产。
 
 - 最终只读review_inside复核同v9 run/hold实际jar同SHA/settings仅planningMode不同、线程CPU/分配和固定绘制次数均一致；实际ServerChunkCache.save的run4次总488.7915ms，外层Xaero lambda488.8525ms，二者不要混写成逐项相等。支持FPS方向复现但TPS相反，保留client tick追赶与未归因VM/native边界。9c014accf及前序97a151e4d/e26da0824已成功推送GitHub，当前无MC/测试/网络后台进程。
+
+- 下一诊断范围：新增game/collect_native_threads.py、trace/native_window.py与NativeCpuFixture.java，双启动入口可选FLIGHT_NATIVE_CPU=0(default)|1；无需新probe jar/游戏代码。Windows只读Toolhelp线程列表、GetThreadTimes CPU/创建时间、GetThreadDescription原生名称，1Hz采样，UTC及QPC双时钟；不attach JVM、不抓栈、不挂起线程。collector自身CPU/耗时、空名/读取失败显式计数；只归两端仍存在的相同tid+创建时间，残差保留，不与Java计数相加。
+- 独立smoke（build/native-cpu-smoke）：同Java21运行256等待线程与1忙线程，10秒10样本2825行，无read/name失败，确读到GC Thread#/G1/C1 CompilerThread/C2 CompilerThread/VM等名称，256命名等待线程全识别；50行空名保留unknown。采集CPU0.484375秒、sample总wall0.518474秒、max52.8854ms，非零成本，不外推实飞。后续新增enumeration耗时/目标退出跨界样本丢弃/旧证据拒覆盖；独立审查与窄fixture正在做。
+- 实飞入口冻结实际collector副本到run/native-collector.py并记录SHA，子进程退出等3秒、必要时terminate并记录native-exit forced；采集启动失败记日志但继续等待已启动MC，避免孤儿游戏。离线分析要求game进程退出、collector clean exit/health、实物hash及完整计数/UTC-QPC稳定，未知/短命/重命名线程不硬归GC/JIT。正式mod/配置/存档仍不改。
+
+- native独立review_inside最终39项通过（build/native-cpu-independent.log）：UTC纳秒锚点、累计/单快照漂移、身份复用、改名/短命残差、孤行/缺行/重复、forced/Hash拒绝、负残差保留、自然目标退出和旧证据拒覆盖。真实Java21四秒fixture 4样本1168行、读取失败0，collector CPU0.21875s/elapsed4.039s，单次max45.367ms。不是免费采集；后续对照须保持开关一致。
+- 150619/062252/061403/060859四个已退出测试世界NTFS无损压缩完成，D空余5.515GB；无删除、无正式世界改动。随后153106-candidate-0761f同v9/legacy80/JFR OFF/TRACE1/交战开/规划run，仅增加FLIGHT_NATIVE_CPU=1与collector SHA F243C192；settings与150619只多nativeCpuTelemetry/nativeCollectorSha256。真实游戏及采集器均exit0、forced=false，INCOMPLETE589，非END验收；日志7009 PAC3_MSE实际命中target48。正式生产不改。
+- 153106共同300–520 raw15.743438FPS/17.897743TPS，frameP99 167.156/max182.065ms；12条TRACK speed99.592–99.715m/s、高度287.76–289.54m、bank6.308–7.995；全程5条CAMERA focus1/screen none，只证明这些采样时刻。trace194完整frame均63.327447ms/CPU57.828608，analysis无窗口丢失/partial；全局Render7/Server2启停错误原样保留。低帧未解决。
+- native-window-300-520.json：完整tick UTC跨度12.308208s，只选其中整快照220–231，端点11.005432s；process182.171875 CPU秒/shared native182.921875/残差-0.75，残差不归零。15个编译器命名线程合计64.953125 CPU秒（平均5.90核）、G1 12.15625、VM0.078125、other_named105.640625、unnamed0.09375；当前证据定位线程组，不证明具体编译方法/失效原因或唯一卡顿因果。与Java快照重叠计数不可相加。独立review_inside从原始CSV/时钟/轨迹复算一致。
+- 全程native 246样本122850行，43次线程读取失败/名称失败0，health正常target_exited；目标窗口读/名称失败均0，UTC累计漂移max0.0212ms/单快照0.022ms。窗口12次扫描自身CPU1.28125s、wall均104.242/max132.563ms；全程采集CPU18.234375s/246.152s约7.4%单核，属于外部进程，不能从游戏CPU直接相减。非原子快照存在几十至百毫秒边界误差，不能把残差当纯VM。
+- 下一步优先离线读取现有131648 JFR的Compilation/Deoptimization事件，定位方法、重编译与失效来源；旧JFR ON记录与本轮JFR OFF不能直接混作同一时间段因果证据。若需新游戏，只增加具体方法诊断并保持native采集/其余变量一致；不改生产优化、不把暂停规划/降低画质当交付。
+
+- 方法收敛：用户要求直接改相关源码，不再扩探针或重复整包轮测。当前owner CampaignCombat/AmmoTerrainProvider：新增queryFlightPrepared，仅关闭兼容层按1/80秒推导的隐式预取；CampaignCombat主推进与两处精确命中确认复用已有v*20显式预取。ships=null、轨迹段、碰撞/缺块/租约与普通弹药入口不变。独立小回归/代码审查进行中，候选待构建，尚不宣称整体FPS/TPS达标。
+- 旧131648 JFR离线方法线索：825条跨窗Compilation事件，FlightTrace.write两次clipped wall合10.705s、Xaero.buildTile三次7.833s，另有VS/DH/地形特征；均为墙钟非CPU，不映射到新153106窗口。5142条deopt中大量unstable_if/action none，不等同5142次重编译。批量JSON展开产生约1.88GB中间文件已停止、保留并NTFS压缩；后续用JfrCompilerMethods流式读取原41MB录制，2秒完成，不再全量导出。

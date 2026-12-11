@@ -140,7 +140,8 @@ public final class CampaignCombat {
         // aircraft. Campaign rounds only: the player's ship-launched P-800 keeps its profile (short-range VLS shots need the agility).
         if(s.source!=0&&FleetRound.of(e)==FleetRound.ONIKS){f.maxTurnDegPerTick=ASM_TURN_DEG;f.structG=distance<120?ASM_G_TERMINAL:ASM_G;f.turnEnergyLoss=ASM_TURN_LOSS;f.inducedCoeff=ASM_INDUCED;}
         FlightWrite w=FlightCore.integrateNow(MissileTuning.sample(e,f));Vec3 v=new Vec3(w.vx,w.vy,w.vz),next=s.pos.add(v);
-        AmmoBaseHeightService.prefetch(l,s.pos,v.scale(20));TerrainResult terrain=AmmoTerrainProvider.queryFlight(l,s.pos,next,BreadMissileVsSafety.launchShipId(e),true,null);
+        // v is blocks/tick. Prefetch once in blocks/second; the compatibility query assumes 1/80s substeps.
+        AmmoBaseHeightService.prefetch(l,s.pos,v.scale(20));TerrainResult terrain=AmmoTerrainProvider.queryFlightPrepared(l,s.pos,next,BreadMissileVsSafety.launchShipId(e),true,null);
         if(terrain.confidence()==TerrainConfidence.UNKNOWN||terrain.waitReason()!=TerrainWaitReason.NONE){
             for(var cp:terrain.requiredChunks())AmmoChunkLeases.request(l,s.id,cp,LeasePurpose.COLLISION);if(++s.waitTicks>200)s.ended=true;return;
         }
@@ -150,7 +151,7 @@ public final class CampaignCombat {
         // Campaign rounds never collide with campaign units (no fratricide); player rounds hit virtual units.
         CampaignContact contact=s.source!=0?null:CampaignCollision.trace(l,s.pos,next,s.source);
         if(contact!=null&&(!terrainHit||s.pos.distanceToSqr(contact.point())<s.pos.distanceToSqr(terrain.hit().location()))){
-            TerrainResult exact=AmmoTerrainProvider.queryFlight(l,s.pos,contact.point(),BreadMissileVsSafety.launchShipId(e),false,null);
+            TerrainResult exact=AmmoTerrainProvider.queryFlightPrepared(l,s.pos,contact.point(),BreadMissileVsSafety.launchShipId(e),false,null);
             if(!exact.exact()){for(var cp:exact.requiredChunks())AmmoChunkLeases.request(l,s.id,cp,LeasePurpose.COLLISION);if(++s.waitTicks>200)s.ended=true;return;}
             if(exact.hasHit()){s.pos=exact.hit().location();impact(l,d,s,null);return;} // terrain in front of the unit: the hill takes it
             s.pos=contact.point();impact(l,d,s,contact.unit());return;
@@ -184,7 +185,7 @@ public final class CampaignCombat {
             // The earlier of fuze and terrain wins (a low pass used to hit the ground first even with the target right there).
             double tTerrain=terrainHit?s.pos.distanceTo(terrain.hit().location())/Math.max(1e-6,v.length()):2;
             if(tHit>=0&&tHit<=tTerrain){Vec3 burst=hullAt!=null?hullAt:s.pos.add(next.subtract(s.pos).scale(tHit)); // burst at the point of closest approach (on the hull for a player ship)
-                TerrainResult confirmation=AmmoTerrainProvider.queryFlight(l,s.pos,burst,BreadMissileVsSafety.launchShipId(e),false,null);
+                TerrainResult confirmation=AmmoTerrainProvider.queryFlightPrepared(l,s.pos,burst,BreadMissileVsSafety.launchShipId(e),false,null);
                 if(!confirmation.exact()){for(var cp:confirmation.requiredChunks())AmmoChunkLeases.request(l,s.id,cp,LeasePurpose.COLLISION);if(++s.waitTicks>200)s.ended=true;return;}
                 if(confirmation.hasHit()&&!(s.age<OWN_GRACE&&ownBlock(l,confirmation.hit().location(),v))){s.pos=confirmation.hit().location();impact(l,d,s,null);return;}
                 s.pos=burst;if(FleetRound.of(e)==FleetRound.ONIKS&&v.lengthSqr()>1e-6)s.pos=burst.add(v.normalize().scale(1.5)); // anti-ship: the warhead goes off in the hull

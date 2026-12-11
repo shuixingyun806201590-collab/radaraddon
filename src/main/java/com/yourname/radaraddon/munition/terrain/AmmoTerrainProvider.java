@@ -31,22 +31,29 @@ public final class AmmoTerrainProvider {
     private AmmoTerrainProvider() {}
 
     public static TerrainResult query(ServerLevel level, Vec3 from, Vec3 to, long skipShipId) {
-        return query(level, from, to, skipShipId, false, null, false);
+        return query(level, from, to, skipShipId, false, null, false, true);
     }
 
     /** Far corridors may advance above a documented approximate ceiling; events still need exact data. */
     public static TerrainResult queryFlight(ServerLevel level, Vec3 from, Vec3 to, long skipShipId,
                                             boolean allowApproximate, List<WorldShipRayTarget> ships) {
-        return query(level, from, to, skipShipId, allowApproximate, ships, false);
+        return query(level, from, to, skipShipId, allowApproximate, ships, false, true);
+    }
+
+    /** The caller has already prefetched using its actual velocity. Collision and missing-data rules are unchanged. */
+    public static TerrainResult queryFlightPrepared(ServerLevel level, Vec3 from, Vec3 to, long skipShipId,
+                                                    boolean allowApproximate, List<WorldShipRayTarget> ships) {
+        return query(level, from, to, skipShipId, allowApproximate, ships, false, false);
     }
 
     public static TerrainResult queryChunkFree(ServerLevel level, Vec3 from, Vec3 to, long skipShipId,
                                                 boolean allowApproximate, List<WorldShipRayTarget> ships) {
-        return query(level, from, to, skipShipId, allowApproximate, ships, true);
+        return query(level, from, to, skipShipId, allowApproximate, ships, true, true);
     }
 
     private static TerrainResult query(ServerLevel level, Vec3 from, Vec3 to, long skipShipId,
-                                        boolean allowApproximate, List<WorldShipRayTarget> ships, boolean chunkFree) {
+                                        boolean allowApproximate, List<WorldShipRayTarget> ships, boolean chunkFree,
+                                        boolean prefetch) {
         if (level == null || !finite(from) || !finite(to)
                 || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) {
             return new TerrainResult(TerrainConfidence.UNKNOWN, null,
@@ -58,7 +65,7 @@ public final class AmmoTerrainProvider {
             return new TerrainResult(TerrainConfidence.UNKNOWN, null, from, List.of());
         }
         // Compatibility queries derive blocks/second from one 1/80-second substep.
-        if (ships == null && AmmoBaseHeightService.enabled()) {
+        if (prefetch && ships == null && AmmoBaseHeightService.enabled()) {
             AmmoBaseHeightService.prefetch(level, from, new Vec3(
                     (to.x - from.x) * 80.0, (to.y - from.y) * 80.0, (to.z - from.z) * 80.0));
         }
