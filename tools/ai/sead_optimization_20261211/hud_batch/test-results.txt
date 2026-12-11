@@ -1,0 +1,35 @@
+SEAD HUD DASHS BATCH -- ISOLATED TEST RESULT
+2026-12-11
+Selected baseline integrate-sead-dead-20261210@f5ca72cf26c341580d11b16a6ffe3b3c91f5d122
+Production helper Git blob verified from the GitHub branch:
+851f37c96ed7e638320f53f542e16d442fabbd0e
+Same byte content checked by local git hash-object.
+
+Exact test files verified Git blob against locally executed fixture:
+HudRadarDashBatchTest.java    dc0e947e24c6df49a716b21d2ecc4c134e402b69
+GuiShaderSafeMesh.java stub    8a46e0de524d98a9476d0055882202153e70d195
+PoseStack.java stub            dfa747a82d56d6bfbe034d91849beb05a96adaf9
+GuiGraphics.java stub          f2a297070ec86db7f2fd81cddb69ccc7fefa57da
+
+Invocation:
+javac -encoding UTF-8 --release 17 -d /tmp/sead-hud-batch/classes \
+  /tmp/sead-hud-batch/src/.../HudRadarDashBatch.java \
+  /tmp/sead-hud-batch/test/{all stubs and fixture}
+java -cp /tmp/sead-hud-batch/classes \
+  com.yourname.radaraddon.client.hmd.HudRadarDashBatchTest
+
+Observed stdout:
+PASS 24072 cases, exact dash rectangles, ARGB, winding, one buffer lookup per line; not game FPS
+
+GitHub integration checks:
+- scope has both new-call branches and exact original dashedV/H fill loops.
+- project GuiShaderSafeMesh.quads(g) uses g.bufferSource().getBuffer(RenderType.gui()).
+- compare base->candidate changes only two production files; no weapon/VsPhysics/
+  chunk ticket/AI/network field or real world/saves changes.
+- source tests are under tools, NOT under src/main.
+
+LIMITATIONS
+Test-only GUI stubs do not emulate Forge runtime, Oculus/BSL, RenderType managed
+flush or actual image pixels; true Minecraft reobfJar/sealCores, runtime visual
+equivalence and matched Spark/FPS A/B are NOT RUN in this environment.
+Independent code review is still pending; PR stays DRAFT and not deployed.
