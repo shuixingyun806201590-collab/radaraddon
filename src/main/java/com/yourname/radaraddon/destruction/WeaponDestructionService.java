@@ -483,17 +483,25 @@ public final class WeaponDestructionService extends SavedData {
                 return false;
             }
         }
-        // Preserve Forge's affected-block filtering; never execute explode()/finalizeExplosion().
+        // Preserve Forge's affected-block filtering, including the order of all
+        // cells within each dimension / VS hull. A blast touching several ships
+        // previously scanned the entire (sometimes thousands-cell) commit table
+        // three times *per domain*. Group references once; all mutations by
+        // Forge listeners still land on these exact same DestructionCell objects.
+        DestructionFrameIndex<DestructionCell> frameCells = new DestructionFrameIndex<>();
+        for (var cell : job.commits) if (!cell.committed)
+            frameCells.add(cell.ref.dimension(), cell.ref.shipId(), cell);
         for(var frame:job.domains){
             ServerLevel level=dimension(root,frame.dimension);if(level==null)continue;
+            var matching=frameCells.at(frame.dimension,frame.shipId);
             var explosion=descriptor(level,job.request,frame.origin);
-            for(var cell:job.commits)if(cell.ref.shipId()==frame.shipId&&cell.ref.dimension().equals(frame.dimension)&&!cell.committed)
+            for(var cell:matching)if(!cell.committed)
                 explosion.getToBlow().add(cell.ref.pos());
             MinecraftForge.EVENT_BUS.post(new ExplosionEvent.Detonate(level,explosion,new ArrayList<>()));
             Set<BlockPos> retained=new HashSet<>(explosion.getToBlow());
-            for(var cell:job.commits)if(cell.ref.shipId()==frame.shipId&&cell.ref.dimension().equals(frame.dimension)&&!retained.contains(cell.ref.pos())){if(!cell.committed)job.filtered++;cell.committed=true;}
+            for(var cell:matching)if(!retained.contains(cell.ref.pos())){if(!cell.committed)job.filtered++;cell.committed=true;}
             // ServerEvents skips DestructionExplosion, so blast integrity damage (rotors) is applied here once.
-            for(var cell:job.commits)if(!cell.kinetic&&!cell.committed&&!cell.stale&&cell.ref.shipId()==frame.shipId&&cell.ref.dimension().equals(frame.dimension))
+            for(var cell:matching)if(!cell.kinetic&&!cell.committed&&!cell.stale)
                 com.yourname.radaraddon.ship.AirshipCombatHooks.onExplosionAffect(level,cell.ref.pos(),0.28f);
         }
         return true;
@@ -591,8 +599,12 @@ public final class WeaponDestructionService extends SavedData {
         if(set==null||!set.contains(cell.ref.position()))return;
         ServerLevel level=dimension(root,cell.ref.dimension());if(level==null)return;
         BlockPos pos=cell.ref.pos();
+        // Six offsets per broken surface block used to allocate six BlockPos
+        // objects. The mutable probe is confined to this check and never
+        // escapes to a cache, ticket or callback.
+        BlockPos.MutableBlockPos q=new BlockPos.MutableBlockPos();
         for(int[] o:SIDES){
-            BlockPos q=pos.offset(o[0],o[1],o[2]);
+            q.set(pos.getX()+o[0],pos.getY()+o[1],pos.getZ()+o[2]);
             if(set.contains(q.asLong())||level.getChunkSource().getChunkNow(q.getX()>>4,q.getZ()>>4)==null||level.getBlockState(q).isAir())continue;
             DestructionBreaker.settle(level,pos,cell.state);
             return;
