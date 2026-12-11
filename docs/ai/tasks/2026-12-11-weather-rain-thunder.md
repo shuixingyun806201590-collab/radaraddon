@@ -47,7 +47,7 @@
 
 ## 5 自检与源码身份
 
-- [x] 9份生产文件，完整生产blob清单见 `docs/ai/evidence/weather-rain-thunder-20261211/source-identity.json`；本地稀疏身份与远端基线校验通过。候选推送后在本段补准确SHA。
+- [x] 9份生产文件，完整生产blob清单见 `docs/ai/evidence/weather-rain-thunder-20261211/source-identity.json`；本地稀疏身份与远端基线校验通过。已推源码候选 `3780a4af72df62bd1f6db78f8c4776fe6723bf34`，完整tree `7125ac6f35f11d44ca54b22abf12bb20ea62521f`。
 - [x] 雨真实GLSL/生产混合258项通过，精确旧shader同组21项行为失败；原1724 Java、27 GLSL与1300运动/落点检查保留并通过。
 - [x] 雷声真实MC API/官方Forge声音事件编译、原14断言与新增20场景通过；精确旧scheduler先编译再在15个修复目标失败。
 - [x] 实际shape/生产GLSL云柱144列、13968高度点，密度区间违规0、CPU放行但GPU空列0；397项生命周期/云中云上等检查通过。
