@@ -1,0 +1,30 @@
+     371: putfield      #73                 // Field seed:J
+     374: aload_0
+     375: iconst_0
+     376: invokevirtual #199                // Method spawnFire:(I)V
+     379: aload_0
+     380: getfield      #61                 // Field life:I
+     383: iflt          557
+     386: aload_0
+     387: invokevirtual #114                // Method level:()Lnet/minecraft/world/level/Level;
+     390: instanceof    #217                // class net/minecraft/server/level/ServerLevel
+     393: ifne          407
+     396: aload_0
+     397: invokevirtual #114                // Method level:()Lnet/minecraft/world/level/Level;
+     400: iconst_2
+     401: invokevirtual #292                // Method net/minecraft/world/level/Level.setSkyFlashTime:(I)V
+     404: goto          557
+     407: aload_0
+     408: getfield      #90                 // Field visualOnly:Z
+     411: ifne          557
+     414: aload_0
+     415: invokevirtual #114                // Method level:()Lnet/minecraft/world/level/Level;
+     418: aload_0
+     419: new           #219                // class net/minecraft/world/phys/AABB
+     422: dup
+     423: aload_0
+     424: invokevirtual #155                // Method getX:()D
+     427: ldc2_w        #26                 // double 3.0d
+     430: dsub
+     431: aload_0
+     432: invokevirtual #158                // Method getY:()D

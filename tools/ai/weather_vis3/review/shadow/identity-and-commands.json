@@ -1,0 +1,105 @@
+{
+  "reviewer": "/root/weather_vis3_independent/shadow_review",
+  "candidate": "9196133104d029709dae6e787163e1261a32d811",
+  "baseline": "d9bae296ad9dbe427f21bc34760e2275e1f64f1d",
+  "local_identity_only_remote_identity_checked_by_main_reviewer": true,
+  "files": [
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudGroundShadowPlan.java",
+      "bytes": 4097,
+      "sha256": "fdbe35b81efbac61d7717047bb30945f6890d230d1af0d5772881e7d51d58166",
+      "git_blob": "8d42aac4a5545c2c31d3c1da7d0e228ebe2972c7",
+      "same_as_frozen_d9": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudGroundShadow.java",
+      "bytes": 6552,
+      "sha256": "7eefe2bc90305063a7b4e9c40a04568f7ecc08d62482abb80f49754317a8096d",
+      "git_blob": "ba8b398108320df1dc61ca9229cf10dc3b8e8ef1",
+      "same_as_frozen_d9": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CumulusRenderer.java",
+      "bytes": 30415,
+      "sha256": "375b5d6ea0ca5fba80c578013c79fa841b56e8e7d841747dfe5ff8442c06bc7d",
+      "git_blob": "7eb8dff2d04fefe2287fd41093aaabe17f1f0b08",
+      "same_as_frozen_d9": true
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/ground_shadow.glsl",
+      "bytes": 2108,
+      "sha256": "e52eeec880c0cdd8f93d42a7bd550b47ea535e867ac28d5493012545d16e653a",
+      "git_blob": "1b91dc8507df7471337b21a804c9f64e957f6f95",
+      "same_as_frozen_d9": true
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/ground_shadow.frag",
+      "bytes": 1007,
+      "sha256": "f242596681f6291152295acdb4aa3d6264d5839952cae452f91670ab898dcf70",
+      "git_blob": "cf87330cf847db0c8cc50355f956fe7ff71d2431",
+      "same_as_frozen_d9": true
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/composite.frag",
+      "bytes": 4506,
+      "sha256": "b978545726944bbfd0f24771afa309e6d89ff888a62035a2d6f3025dc3533938",
+      "git_blob": "7efc2b04cd665038694e4397dd0fdfd818d7f3ed",
+      "same_as_frozen_d9": true
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/volume.glsl",
+      "bytes": 14759,
+      "sha256": "d3ad3ef59f4d661e28eb013770e704b3141da1916ce4ca5f0a94f1b648d10697",
+      "git_blob": "3b7674c05ac4e3d80fab4b20ec103bb8f1af7fe6",
+      "same_as_frozen_d9": true
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/depth.glsl",
+      "bytes": 2273,
+      "sha256": "b703f50e375a12749b47b611465072559e73aa1bc8197277bb4e8cd8881f0ce9",
+      "git_blob": "13a01cbbc90f9ecfaeccda1658ec114119503f3e",
+      "same_as_frozen_d9": true
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/cumulus.vert",
+      "bytes": 168,
+      "sha256": "f4ba1109ac9179d56d05f02d2f1852b7b251394d8e4c36aec1ffe9a1462af119",
+      "git_blob": "bf3bbc9f9363a6eff962c6cfd2c578627c152e56",
+      "same_as_frozen_d9": true
+    },
+    {
+      "path": "tools/ai/weather_perf/gpu/shadow_compare.py",
+      "bytes": 22843,
+      "sha256": "e0e10d9aff31e6e0f79490b044a20a7ded8b01757056f1623d3547c53f05aa79",
+      "git_blob": "812cdd3ad730e914ec75fea1e481d2ce7b3b7168",
+      "same_as_frozen_d9": true
+    }
+  ],
+  "executed_commands": [
+    {
+      "argv": [
+        "python3",
+        "tools/ai/weather_vis3/shadow/run_schedule.py",
+        "--root",
+        ".",
+        "--jdk",
+        "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/jdk/jdk-17.0.21.1+2",
+        "--output",
+        "tools/ai/weather_vis3/review/shadow/schedule"
+      ],
+      "exit_code": 0
+    },
+    {
+      "argv": [
+        "python3",
+        "tools/ai/weather_vis3/shadow/probe_gpu.py",
+        "--root",
+        ".",
+        "--report",
+        "tools/ai/weather_vis3/review/shadow/gpu-results.json"
+      ],
+      "exit_code": 0
+    }
+  ],
+  "no_production_or_existing_test_edits": true
+}

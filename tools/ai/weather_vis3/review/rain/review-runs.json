@@ -1,0 +1,136 @@
+{
+  "candidate": "9196133104d029709dae6e787163e1261a32d811",
+  "source_blob": "f7fc68240140d2954f03a5a6b90291af6d4882e5",
+  "commands": [
+    {
+      "name": "current",
+      "command": [
+        "python3",
+        "tools/ai/weather_vis3/rain/softness_gpu.py",
+        "--output",
+        "/workspace/scratch/6437c2debb1a/radaraddon-weather-lighting-20261211/tools/ai/weather_vis3/review/rain/current"
+      ],
+      "exit_code": 0,
+      "expected_exit": 0,
+      "elapsed_seconds": 3.4162942990001284
+    },
+    {
+      "name": "baseline",
+      "command": [
+        "python3",
+        "tools/ai/weather_vis3/rain/softness_gpu.py",
+        "--candidate",
+        "baseline",
+        "--output",
+        "/workspace/scratch/6437c2debb1a/radaraddon-weather-lighting-20261211/tools/ai/weather_vis3/review/rain/baseline"
+      ],
+      "exit_code": 1,
+      "expected_exit": 1,
+      "elapsed_seconds": 3.2779549519998454
+    },
+    {
+      "name": "retained-258",
+      "command": [
+        "python3",
+        "tools/ai/weather_rain2/rain/visibility_gpu.py",
+        "--output",
+        "/workspace/scratch/6437c2debb1a/radaraddon-weather-lighting-20261211/tools/ai/weather_vis3/review/rain/retained-258"
+      ],
+      "exit_code": 1,
+      "expected_exit": 1,
+      "elapsed_seconds": 3.562837142000035
+    },
+    {
+      "name": "retained-1724",
+      "command": [
+        "python3",
+        "tools/ai/test_regional_precipitation.py"
+      ],
+      "exit_code": 0,
+      "expected_exit": 0,
+      "elapsed_seconds": 1.023400810000112
+    },
+    {
+      "name": "retained-27",
+      "command": [
+        "python3",
+        "tools/ai/farmesh_cloud_regression/precipitation_probe.py"
+      ],
+      "exit_code": 0,
+      "expected_exit": 0,
+      "elapsed_seconds": 0.43337309699995785
+    },
+    {
+      "name": "retained-1300",
+      "command": [
+        "python3",
+        "tools/ai/weather_20261210/rain/gpu_checks.py",
+        "--output",
+        "/workspace/scratch/6437c2debb1a/radaraddon-weather-lighting-20261211/tools/ai/weather_vis3/review/rain/retained-1300"
+      ],
+      "exit_code": 0,
+      "expected_exit": 0,
+      "elapsed_seconds": 0.2537377969999852
+    }
+  ],
+  "unchanged_files": [
+    {
+      "path": "tools/ai/weather_rain2/rain/visibility_gpu.py",
+      "sha256": "7b8cda2365ac4b38b877470e4bf055ba905708ad488164ca282d6460e4ae0285",
+      "git_blob": "c906356480d56bf9a0c248c6949744fb742b46c9",
+      "unchanged": true
+    },
+    {
+      "path": "tools/ai/test_regional_precipitation.py",
+      "sha256": "42fcae48a8686484ad22c9a76b8e90d5085cf85f131ebc13233b1aa4c3885022",
+      "git_blob": "a0aba1656718c1af11b985b22edc216ac71aa0c1",
+      "unchanged": true
+    },
+    {
+      "path": "tools/ai/farmesh_cloud_regression/precipitation_probe.py",
+      "sha256": "e38770807f97ecc33999b828fc2ea42c6d7ff415e66cfb0c7c48b320d811a630",
+      "git_blob": "fc8cd21c016370bade751fc987c7058278cbc9b7",
+      "unchanged": true
+    },
+    {
+      "path": "tools/ai/farmesh_cloud_regression/gl_harness.py",
+      "sha256": "c4d5d47c4cb407c84f84865f17f03a247b43b8fb2ed470afadabbfbde588ea80",
+      "git_blob": "4ea8f42710da089b905e448d6cd59344a63c197d",
+      "unchanged": true
+    },
+    {
+      "path": "tools/ai/weather_20261210/rain/gpu_checks.py",
+      "sha256": "030d1ccbeb2cf61034a7832fd725a36e96ed1dd58a16fcee047803e24ac44062",
+      "git_blob": "ec99d055a49720e9fa9656b2acf83beb4bdd9ef7",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/precipitation.vert",
+      "sha256": "ca57e98f871a92f51ff5ad08624c13cd94a64f90ec703f140d38bd034b777a5d",
+      "git_blob": "736507da3f29fc708100260f12857754b881f587",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/RegionalPrecipitationRenderer.java",
+      "sha256": "69d182c138208b6251fb41bb4d5a4e2f34039496f90c29ee719c3ed34f87f9d2",
+      "git_blob": "244a85988d5a33160bc7bcf0ca1285e028cad163",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/PrecipitationLayout.java",
+      "sha256": "3a80b44f1fd7e4a6dd146ce4bdbe70d5ae4126cb66356f9e1be1089b77980e9f",
+      "git_blob": "5695b6a174be4499fa1e7f001741a91b187b7cd7",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/client/PrecipitationCache.java",
+      "sha256": "3c7d01360fa42b3ed09b7da780f99f18ee9bd93ce6655bfa277d9de646a4093d",
+      "git_blob": "6fea424bcfd086c380a842d3bbce75b9916932be",
+      "unchanged": true
+    }
+  ],
+  "old_brightness_failures": [
+    "day_sky: light rain has at least 100 clear pixels in every sampled frame",
+    "night: light rain has at least 100 clear pixels in every sampled frame"
+  ]
+}

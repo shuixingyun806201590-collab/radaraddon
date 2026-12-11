@@ -1,0 +1,1 @@
+{"checks":4,"candidates":1,"tick":1390,"source":[-500119.628906250,389.389398348,-256774.658203125],"camera":[-500119.628906250,64.000000000,-256774.658203125],"real_shape":true,"real_weather":true,"game_runtime":false}

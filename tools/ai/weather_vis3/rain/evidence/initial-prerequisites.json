@@ -1,0 +1,23 @@
+{
+  "attempts": [
+    {
+      "command": "python3 tools/ai/farmesh_cloud_regression/precipitation_probe.py",
+      "exit_code": 1,
+      "stage": "Java layout oracle prerequisite",
+      "reason": "build/weather-tests/precipitation-layout-oracle.csv did not exist in the new isolated checkout",
+      "production_result": "NOT_RUN"
+    },
+    {
+      "command": "python3 tools/ai/weather_20261210/rain/gpu_checks.py --output tools/ai/weather_vis3/rain/evidence/retained-trajectory",
+      "exit_code": 1,
+      "stage": "Java anchor oracle prerequisite",
+      "reason": "Run tools/ai/test_regional_precipitation.py first to create the production Java anchor oracle",
+      "production_result": "NOT_RUN"
+    },
+    {
+      "command": "javac -version",
+      "exit_code": 127,
+      "reason": "javac was not on PATH; parent is restoring shared JDK17 once"
+    }
+  ]
+}

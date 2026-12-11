@@ -1,0 +1,541 @@
+{
+  "baseline_source_root": "/workspace/scratch/6437c2debb1a/weather-lighting-baseline-20261211",
+  "real_forge_runtime": false,
+  "real_cloud_column_in_this_suite": false,
+  "real_audio_device": false,
+  "java_runtime": "openjdk version \"17.0.21.1\" 2026-11-17\nOpenJDK Runtime Environment Temurin-17.0.21.1+2 (build 17.0.21.1+2)\nOpenJDK 64-Bit Server VM Temurin-17.0.21.1+2 (build 17.0.21.1+2, mixed mode, sharing)\n",
+  "production": [
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/client/RainAudioSample.java",
+      "unused_new_dependency_in_baseline": false,
+      "source": "/workspace/scratch/6437c2debb1a/weather-lighting-baseline-20261211/src/main/java/com/yourname/radaraddon/weather/client/RainAudioSample.java",
+      "sha256": "e150a133c411dab68975dbe284065ddcd9f4f4df6eebbba4a81f4b3b3bffd5aa",
+      "git_blob": "21811d6bcfac2b4cae16e88aee2c5466c23a0dd2"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/client/RegionalRainAudio.java",
+      "unused_new_dependency_in_baseline": false,
+      "source": "/workspace/scratch/6437c2debb1a/weather-lighting-baseline-20261211/src/main/java/com/yourname/radaraddon/weather/client/RegionalRainAudio.java",
+      "sha256": "ceccfc59a5588796006d751d5fa3107cc96b62d6ec15e0fe2eb81023c772d535",
+      "git_blob": "1e65c8e7995aaa4249cc077f0966a3806e502f0f"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/client/RegionalRainSound.java",
+      "unused_new_dependency_in_baseline": false,
+      "source": "/workspace/scratch/6437c2debb1a/weather-lighting-baseline-20261211/src/main/java/com/yourname/radaraddon/weather/client/RegionalRainSound.java",
+      "sha256": "159b1357834d47987a00b7b5b0b91d457d2f9390f31c96f1cefa1338f90cabad",
+      "git_blob": "6a83386a748f450847fda7b01618f684e3534b68"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/client/StormThunderAudio.java",
+      "unused_new_dependency_in_baseline": false,
+      "source": "/workspace/scratch/6437c2debb1a/weather-lighting-baseline-20261211/src/main/java/com/yourname/radaraddon/weather/client/StormThunderAudio.java",
+      "sha256": "ab1ea012ab1b1cfca6d31c709ac2e90241744ecf7f7940998c913318a6c7d358",
+      "git_blob": "f1dcfae6e1fc74bad4cc7878b713f30243f3ecdf"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/client/StormThunderCoverage.java",
+      "unused_new_dependency_in_baseline": false,
+      "source": "/workspace/scratch/6437c2debb1a/weather-lighting-baseline-20261211/src/main/java/com/yourname/radaraddon/weather/client/StormThunderCoverage.java",
+      "sha256": "ea2633536a0db63d5fe040b46912480ae563028d9ed5cde49f0531a0900a44a3",
+      "git_blob": "04bd8c086c414fa46943045294d8b9e469de8fe8"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/StormFlash.java",
+      "unused_new_dependency_in_baseline": false,
+      "source": "/workspace/scratch/6437c2debb1a/weather-lighting-baseline-20261211/src/main/java/com/yourname/radaraddon/weather/StormFlash.java",
+      "sha256": "9c2087b444b3c0e3c7b598b5c0fb4ede9a6cd87037a40ee42f5fe886805979d2",
+      "git_blob": "135556bcd2872e45ba2a6b537f8b15e601abc5bc"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/StormFlashField.java",
+      "unused_new_dependency_in_baseline": false,
+      "source": "/workspace/scratch/6437c2debb1a/weather-lighting-baseline-20261211/src/main/java/com/yourname/radaraddon/weather/StormFlashField.java",
+      "sha256": "1cbb82b97eef45114706174b61b2b965aa89e2f836430eafa3211ac22270fca6",
+      "git_blob": "b4ddde56dd1a5c07ebb3b4baf28b23158a01348c"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/WeatherMotion.java",
+      "unused_new_dependency_in_baseline": false,
+      "source": "/workspace/scratch/6437c2debb1a/weather-lighting-baseline-20261211/src/main/java/com/yourname/radaraddon/weather/WeatherMotion.java",
+      "sha256": "30ff8620a121a62fc18aa65aa4f43afa143b396d00cf9e653dba68931df5f3c9",
+      "git_blob": "8f06efc6b7c8977efbae4ebec6fc72afdd0958a1"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/WeatherNoise.java",
+      "unused_new_dependency_in_baseline": false,
+      "source": "/workspace/scratch/6437c2debb1a/weather-lighting-baseline-20261211/src/main/java/com/yourname/radaraddon/weather/WeatherNoise.java",
+      "sha256": "899c21285d968075339aeefdd01f670d5a7f755aeb1b9804e2f60ded661cafb4",
+      "git_blob": "77db71672d2644bfa3c0625336e1f27481b1a221"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/WeatherSample.java",
+      "unused_new_dependency_in_baseline": false,
+      "source": "/workspace/scratch/6437c2debb1a/weather-lighting-baseline-20261211/src/main/java/com/yourname/radaraddon/weather/WeatherSample.java",
+      "sha256": "6cee3463b3cfeb33eb74454f14a44d2d691e45a0b74e21ce201fc68bb5e8870c",
+      "git_blob": "0bfc734e5e3a63d6ae247c33dceedf526a830d9a"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/RegionalWeatherField.java",
+      "unused_new_dependency_in_baseline": false,
+      "source": "/workspace/scratch/6437c2debb1a/weather-lighting-baseline-20261211/src/main/java/com/yourname/radaraddon/weather/RegionalWeatherField.java",
+      "sha256": "ae0be51cf7b95909cf9539479becc9cf53192df4c392807e2dc97cf26926eadc",
+      "git_blob": "ac9cddc0237900287962bb2cead69115b1d6cca2"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/PrecipitationLayout.java",
+      "unused_new_dependency_in_baseline": false,
+      "source": "/workspace/scratch/6437c2debb1a/weather-lighting-baseline-20261211/src/main/java/com/yourname/radaraddon/weather/PrecipitationLayout.java",
+      "sha256": "3a80b44f1fd7e4a6dd146ce4bdbe70d5ae4126cb66356f9e1be1089b77980e9f",
+      "git_blob": "5695b6a174be4499fa1e7f001741a91b187b7cd7"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/StormWeatherVisual.java",
+      "unused_new_dependency_in_baseline": false,
+      "source": "/workspace/scratch/6437c2debb1a/weather-lighting-baseline-20261211/src/main/java/com/yourname/radaraddon/dhground/client/cloud/StormWeatherVisual.java",
+      "sha256": "53622de99f465506a8eed7499f24ac69d5b9d8cfd077c93e421a4b98f0f81a25",
+      "git_blob": "2b785d47b3a06df514c855872aa579625f07ff37"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/StormBoltVisibility.java",
+      "unused_new_dependency_in_baseline": false,
+      "source": "/workspace/scratch/6437c2debb1a/weather-lighting-baseline-20261211/src/main/java/com/yourname/radaraddon/dhground/client/cloud/StormBoltVisibility.java",
+      "sha256": "7be83b4ae174a7ae67c74efde0a3f47f816e77078dafcd85c3acac7c0fca746f",
+      "git_blob": "4e2146fc790115b6afb67db987e48466a2a45c35"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/StormSkyFlashCoverage.java",
+      "unused_new_dependency_in_baseline": true,
+      "source": "/workspace/scratch/6437c2debb1a/radaraddon-weather-lighting-20261211/src/main/java/com/yourname/radaraddon/dhground/client/cloud/StormSkyFlashCoverage.java",
+      "sha256": "a9f87d6185275e9da95623aaf39c05c3c137f1cc17576490422c65197a3cd7b9",
+      "git_blob": "41184536d9618847ffd5001647c57a18fec80c84"
+    }
+  ],
+  "retained_visual_assertions": {
+    "source": "/workspace/scratch/6437c2debb1a/radaraddon-weather-lighting-20261211/tools/ai/weather_immersion/sound_lightning/WeatherAudioChecks.java",
+    "sha256": "c683675c69d01a9110f18f8db70d131b5d656dfbc91dd4c811e0252be55c4dbc",
+    "git_blob": "ce19655e118a74da5b6e19277fcd5125036d017e"
+  },
+  "controlled_boundaries": [
+    "client world/time",
+    "render ownership and camera",
+    "cloud-column service",
+    "regional-weather access service",
+    "Forge event infrastructure",
+    "GL program and audio device"
+  ],
+  "stages": {
+    "api_compile": {
+      "exit": 0,
+      "command": [
+        "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/jdk/jdk-17.0.21.1+2/bin/java",
+        "-m",
+        "jdk.compiler/com.sun.tools.javac.Main",
+        "-proc:none",
+        "--release",
+        "17",
+        "-encoding",
+        "UTF-8",
+        "-cp",
+        "@MC_CLASSPATH@",
+        "-d",
+        "tools/ai/weather_vis3/review/flash/baseline/api/classes",
+        "tools/ai/weather_vis3/review/flash/baseline/api/fixtures/com/yourname/radaraddon/dhground/client/DhGroundComposite.java",
+        "tools/ai/weather_vis3/review/flash/baseline/api/fixtures/com/yourname/radaraddon/dhground/client/cloud/CloudPrefixVolume.java",
+        "tools/ai/weather_vis3/review/flash/baseline/api/fixtures/com/yourname/radaraddon/dhground/client/cloud/CloudProgram.java",
+        "tools/ai/weather_vis3/review/flash/baseline/api/fixtures/com/yourname/radaraddon/dhground/client/cloud/CumulusRenderer.java",
+        "tools/ai/weather_vis3/review/flash/baseline/api/fixtures/com/yourname/radaraddon/dhground/client/cloud/RegionalPrecipitationRenderer.java",
+        "tools/ai/weather_vis3/review/flash/baseline/api/fixtures/com/yourname/radaraddon/dhground/client/cloud/StormCloudFootprint.java",
+        "tools/ai/weather_vis3/review/flash/baseline/api/fixtures/com/yourname/radaraddon/vs2/VsPhysics.java",
+        "tools/ai/weather_vis3/review/flash/baseline/api/fixtures/com/yourname/radaraddon/weather/RegionalWeatherAccess.java",
+        "tools/ai/weather_vis3/review/flash/baseline/api/fixtures/com/yourname/radaraddon/weather/client/WeatherClientState.java",
+        "tools/ai/weather_vis3/review/flash/baseline/api/fixtures/net/minecraftforge/api/distmarker/Dist.java",
+        "tools/ai/weather_vis3/review/flash/baseline/api/fixtures/net/minecraftforge/client/event/RenderLevelStageEvent.java",
+        "tools/ai/weather_vis3/review/flash/baseline/api/fixtures/net/minecraftforge/common/MinecraftForge.java",
+        "tools/ai/weather_vis3/review/flash/baseline/api/fixtures/net/minecraftforge/event/TickEvent.java",
+        "tools/ai/weather_vis3/review/flash/baseline/api/fixtures/net/minecraftforge/eventbus/api/Cancelable.java",
+        "tools/ai/weather_vis3/review/flash/baseline/api/fixtures/net/minecraftforge/eventbus/api/Event.java",
+        "tools/ai/weather_vis3/review/flash/baseline/api/fixtures/net/minecraftforge/eventbus/api/SubscribeEvent.java",
+        "tools/ai/weather_vis3/review/flash/baseline/api/fixtures/net/minecraftforge/fml/LogicalSide.java",
+        "tools/ai/weather_vis3/review/flash/baseline/api/fixtures/net/minecraftforge/fml/common/Mod.java",
+        "tools/ai/weather_vis3/review/flash/baseline/api/fixtures/org/jetbrains/annotations/ApiStatus.java",
+        "tools/ai/weather_vis3/review/flash/baseline/api/fixtures/org/jetbrains/annotations/Nullable.java",
+        "tools/ai/weather_vis3/review/flash/baseline/production/src/main/java/com/yourname/radaraddon/weather/client/RainAudioSample.java",
+        "tools/ai/weather_vis3/review/flash/baseline/production/src/main/java/com/yourname/radaraddon/weather/client/RegionalRainAudio.java",
+        "tools/ai/weather_vis3/review/flash/baseline/production/src/main/java/com/yourname/radaraddon/weather/client/RegionalRainSound.java",
+        "tools/ai/weather_vis3/review/flash/baseline/production/src/main/java/com/yourname/radaraddon/weather/client/StormThunderAudio.java",
+        "tools/ai/weather_vis3/review/flash/baseline/production/src/main/java/com/yourname/radaraddon/weather/client/StormThunderCoverage.java",
+        "tools/ai/weather_vis3/review/flash/baseline/production/src/main/java/com/yourname/radaraddon/weather/StormFlash.java",
+        "tools/ai/weather_vis3/review/flash/baseline/production/src/main/java/com/yourname/radaraddon/weather/StormFlashField.java",
+        "tools/ai/weather_vis3/review/flash/baseline/production/src/main/java/com/yourname/radaraddon/weather/WeatherMotion.java",
+        "tools/ai/weather_vis3/review/flash/baseline/production/src/main/java/com/yourname/radaraddon/weather/WeatherNoise.java",
+        "tools/ai/weather_vis3/review/flash/baseline/production/src/main/java/com/yourname/radaraddon/weather/WeatherSample.java",
+        "tools/ai/weather_vis3/review/flash/baseline/production/src/main/java/com/yourname/radaraddon/weather/RegionalWeatherField.java",
+        "tools/ai/weather_vis3/review/flash/baseline/production/src/main/java/com/yourname/radaraddon/weather/PrecipitationLayout.java",
+        "tools/ai/weather_vis3/review/flash/baseline/production/src/main/java/com/yourname/radaraddon/dhground/client/cloud/StormWeatherVisual.java",
+        "tools/ai/weather_vis3/review/flash/baseline/production/src/main/java/com/yourname/radaraddon/dhground/client/cloud/StormBoltVisibility.java",
+        "tools/ai/weather_vis3/review/flash/baseline/production/src/main/java/com/yourname/radaraddon/dhground/client/cloud/StormSkyFlashCoverage.java",
+        "tools/ai/weather_vis3/review/flash/baseline/forge-reference/PlaySoundEvent.java",
+        "tools/ai/weather_vis3/review/flash/baseline/forge-reference/SoundEvent.java"
+      ]
+    },
+    "behavior_compile": {
+      "exit": 0,
+      "command": [
+        "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/jdk/jdk-17.0.21.1+2/bin/java",
+        "-m",
+        "jdk.compiler/com.sun.tools.javac.Main",
+        "-proc:none",
+        "--release",
+        "17",
+        "-encoding",
+        "UTF-8",
+        "-cp",
+        "@MC_CLASSPATH@",
+        "-d",
+        "tools/ai/weather_vis3/review/flash/baseline/behavior/classes",
+        "tools/ai/weather_vis3/review/flash/baseline/behavior/fixtures/com/mojang/blaze3d/pipeline/RenderTarget.java",
+        "tools/ai/weather_vis3/review/flash/baseline/behavior/fixtures/com/yourname/radaraddon/dhground/client/DhGroundComposite.java",
+        "tools/ai/weather_vis3/review/flash/baseline/behavior/fixtures/com/yourname/radaraddon/dhground/client/cloud/CloudPrefixVolume.java",
+        "tools/ai/weather_vis3/review/flash/baseline/behavior/fixtures/com/yourname/radaraddon/dhground/client/cloud/CloudProgram.java",
+        "tools/ai/weather_vis3/review/flash/baseline/behavior/fixtures/com/yourname/radaraddon/dhground/client/cloud/CumulusRenderer.java",
+        "tools/ai/weather_vis3/review/flash/baseline/behavior/fixtures/com/yourname/radaraddon/dhground/client/cloud/RegionalPrecipitationRenderer.java",
+        "tools/ai/weather_vis3/review/flash/baseline/behavior/fixtures/com/yourname/radaraddon/dhground/client/cloud/StormCloudFootprint.java",
+        "tools/ai/weather_vis3/review/flash/baseline/behavior/fixtures/com/yourname/radaraddon/vs2/VsPhysics.java",
+        "tools/ai/weather_vis3/review/flash/baseline/behavior/fixtures/com/yourname/radaraddon/weather/RegionalWeatherAccess.java",
+        "tools/ai/weather_vis3/review/flash/baseline/behavior/fixtures/com/yourname/radaraddon/weather/client/WeatherClientState.java",
+        "tools/ai/weather_vis3/review/flash/baseline/behavior/fixtures/net/minecraft/client/Camera.java",
+        "tools/ai/weather_vis3/review/flash/baseline/behavior/fixtures/net/minecraft/client/Minecraft.java",
+        "tools/ai/weather_vis3/review/flash/baseline/behavior/fixtures/net/minecraft/client/multiplayer/ClientLevel.java",
+        "tools/ai/weather_vis3/review/flash/baseline/behavior/fixtures/net/minecraft/client/player/LocalPlayer.java",
+        "tools/ai/weather_vis3/review/flash/baseline/behavior/fixtures/net/minecraft/client/renderer/GameRenderer.java",
+        "tools/ai/weather_vis3/review/flash/baseline/behavior/fixtures/net/minecraft/client/sounds/SoundManager.java",
+        "tools/ai/weather_vis3/review/flash/baseline/behavior/fixtures/net/minecraft/sounds/SoundEvent.java",
+        "tools/ai/weather_vis3/review/flash/baseline/behavior/fixtures/net/minecraft/sounds/SoundEvents.java",
+        "tools/ai/weather_vis3/review/flash/baseline/behavior/fixtures/net/minecraft/world/entity/player/Player.java",
+        "tools/ai/weather_vis3/review/flash/baseline/behavior/fixtures/net/minecraft/world/level/Level.java",
+        "tools/ai/weather_vis3/review/flash/baseline/behavior/fixtures/net/minecraftforge/api/distmarker/Dist.java",
+        "tools/ai/weather_vis3/review/flash/baseline/behavior/fixtures/net/minecraftforge/client/event/RenderLevelStageEvent.java",
+        "tools/ai/weather_vis3/review/flash/baseline/behavior/fixtures/net/minecraftforge/common/MinecraftForge.java",
+        "tools/ai/weather_vis3/review/flash/baseline/behavior/fixtures/net/minecraftforge/event/TickEvent.java",
+        "tools/ai/weather_vis3/review/flash/baseline/behavior/fixtures/net/minecraftforge/eventbus/api/Cancelable.java",
+        "tools/ai/weather_vis3/review/flash/baseline/behavior/fixtures/net/minecraftforge/eventbus/api/Event.java",
+        "tools/ai/weather_vis3/review/flash/baseline/behavior/fixtures/net/minecraftforge/eventbus/api/SubscribeEvent.java",
+        "tools/ai/weather_vis3/review/flash/baseline/behavior/fixtures/net/minecraftforge/fml/LogicalSide.java",
+        "tools/ai/weather_vis3/review/flash/baseline/behavior/fixtures/net/minecraftforge/fml/common/Mod.java",
+        "tools/ai/weather_vis3/review/flash/baseline/behavior/fixtures/org/jetbrains/annotations/ApiStatus.java",
+        "tools/ai/weather_vis3/review/flash/baseline/behavior/fixtures/org/jetbrains/annotations/Nullable.java",
+        "tools/ai/weather_vis3/review/flash/baseline/production/src/main/java/com/yourname/radaraddon/weather/client/RainAudioSample.java",
+        "tools/ai/weather_vis3/review/flash/baseline/production/src/main/java/com/yourname/radaraddon/weather/client/RegionalRainAudio.java",
+        "tools/ai/weather_vis3/review/flash/baseline/production/src/main/java/com/yourname/radaraddon/weather/client/RegionalRainSound.java",
+        "tools/ai/weather_vis3/review/flash/baseline/production/src/main/java/com/yourname/radaraddon/weather/client/StormThunderAudio.java",
+        "tools/ai/weather_vis3/review/flash/baseline/production/src/main/java/com/yourname/radaraddon/weather/client/StormThunderCoverage.java",
+        "tools/ai/weather_vis3/review/flash/baseline/production/src/main/java/com/yourname/radaraddon/weather/StormFlash.java",
+        "tools/ai/weather_vis3/review/flash/baseline/production/src/main/java/com/yourname/radaraddon/weather/StormFlashField.java",
+        "tools/ai/weather_vis3/review/flash/baseline/production/src/main/java/com/yourname/radaraddon/weather/WeatherMotion.java",
+        "tools/ai/weather_vis3/review/flash/baseline/production/src/main/java/com/yourname/radaraddon/weather/WeatherNoise.java",
+        "tools/ai/weather_vis3/review/flash/baseline/production/src/main/java/com/yourname/radaraddon/weather/WeatherSample.java",
+        "tools/ai/weather_vis3/review/flash/baseline/production/src/main/java/com/yourname/radaraddon/weather/RegionalWeatherField.java",
+        "tools/ai/weather_vis3/review/flash/baseline/production/src/main/java/com/yourname/radaraddon/weather/PrecipitationLayout.java",
+        "tools/ai/weather_vis3/review/flash/baseline/production/src/main/java/com/yourname/radaraddon/dhground/client/cloud/StormWeatherVisual.java",
+        "tools/ai/weather_vis3/review/flash/baseline/production/src/main/java/com/yourname/radaraddon/dhground/client/cloud/StormBoltVisibility.java",
+        "tools/ai/weather_vis3/review/flash/baseline/production/src/main/java/com/yourname/radaraddon/dhground/client/cloud/StormSkyFlashCoverage.java",
+        "tools/ai/weather_vis3/review/flash/baseline/forge-reference/PlaySoundEvent.java",
+        "tools/ai/weather_vis3/review/flash/baseline/forge-reference/SoundEvent.java",
+        "/workspace/scratch/6437c2debb1a/radaraddon-weather-lighting-20261211/tools/ai/weather_immersion/sound_lightning/WeatherAudioChecks.java",
+        "/workspace/scratch/6437c2debb1a/radaraddon-weather-lighting-20261211/tools/ai/weather_vis3/flash/SkyFlashChecks.java"
+      ]
+    },
+    "retained_visual": {
+      "exit": 0,
+      "expected_old_failure": false,
+      "passed_expectation": true,
+      "output": "PASS visual-entry assertions=8 actual prepare, vanilla sky, render-rate gate, fallback and owner cleanup\n",
+      "command": [
+        "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/jdk/jdk-17.0.21.1+2/bin/java",
+        "-cp",
+        "tools/ai/weather_vis3/review/flash/baseline/behavior/classes:@MC_CLASSPATH@",
+        "com.yourname.radaraddon.dhground.client.cloud.WeatherAudioChecks",
+        "visual"
+      ]
+    },
+    "near": {
+      "exit": 0,
+      "expected_old_failure": false,
+      "passed_expectation": true,
+      "output": "PASS near assertions=3 actual prepare/helper; tick=1390 source=-500119.62890625,389.38939834817194,-256774.658203125\n",
+      "command": [
+        "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/jdk/jdk-17.0.21.1+2/bin/java",
+        "-cp",
+        "tools/ai/weather_vis3/review/flash/baseline/behavior/classes:@MC_CLASSPATH@",
+        "com.yourname.radaraddon.dhground.client.cloud.SkyFlashChecks",
+        "near"
+      ]
+    },
+    "edge": {
+      "exit": 0,
+      "expected_old_failure": false,
+      "passed_expectation": true,
+      "output": "PASS edge assertions=2 actual prepare/helper; tick=1390 source=-500119.62890625,389.38939834817194,-256774.658203125\n",
+      "command": [
+        "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/jdk/jdk-17.0.21.1+2/bin/java",
+        "-cp",
+        "tools/ai/weather_vis3/review/flash/baseline/behavior/classes:@MC_CLASSPATH@",
+        "com.yourname.radaraddon.dhground.client.cloud.SkyFlashChecks",
+        "edge"
+      ]
+    },
+    "outside_edge": {
+      "exit": 1,
+      "expected_old_failure": true,
+      "passed_expectation": true,
+      "output": "Exception in thread \"main\" java.lang.AssertionError: beyond two kilometres cannot brighten the whole scene\n\tat com.yourname.radaraddon.dhground.client.cloud.SkyFlashChecks.ok(SkyFlashChecks.java:22)\n\tat com.yourname.radaraddon.dhground.client.cloud.SkyFlashChecks.dark(SkyFlashChecks.java:53)\n\tat com.yourname.radaraddon.dhground.client.cloud.SkyFlashChecks.run(SkyFlashChecks.java:96)\n\tat com.yourname.radaraddon.dhground.client.cloud.SkyFlashChecks.main(SkyFlashChecks.java:146)\n",
+      "command": [
+        "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/jdk/jdk-17.0.21.1+2/bin/java",
+        "-cp",
+        "tools/ai/weather_vis3/review/flash/baseline/behavior/classes:@MC_CLASSPATH@",
+        "com.yourname.radaraddon.dhground.client.cloud.SkyFlashChecks",
+        "outside_edge"
+      ]
+    },
+    "far": {
+      "exit": 1,
+      "expected_old_failure": true,
+      "passed_expectation": true,
+      "output": "Exception in thread \"main\" java.lang.AssertionError: four kilometre flash cannot brighten the whole scene\n\tat com.yourname.radaraddon.dhground.client.cloud.SkyFlashChecks.ok(SkyFlashChecks.java:22)\n\tat com.yourname.radaraddon.dhground.client.cloud.SkyFlashChecks.dark(SkyFlashChecks.java:53)\n\tat com.yourname.radaraddon.dhground.client.cloud.SkyFlashChecks.run(SkyFlashChecks.java:98)\n\tat com.yourname.radaraddon.dhground.client.cloud.SkyFlashChecks.main(SkyFlashChecks.java:146)\n",
+      "command": [
+        "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/jdk/jdk-17.0.21.1+2/bin/java",
+        "-cp",
+        "tools/ai/weather_vis3/review/flash/baseline/behavior/classes:@MC_CLASSPATH@",
+        "com.yourname.radaraddon.dhground.client.cloud.SkyFlashChecks",
+        "far"
+      ]
+    },
+    "no_cloud": {
+      "exit": 1,
+      "expected_old_failure": true,
+      "passed_expectation": true,
+      "output": "Exception in thread \"main\" java.lang.AssertionError: near storm with no actual cloud overhead cannot brighten the scene\n\tat com.yourname.radaraddon.dhground.client.cloud.SkyFlashChecks.ok(SkyFlashChecks.java:22)\n\tat com.yourname.radaraddon.dhground.client.cloud.SkyFlashChecks.dark(SkyFlashChecks.java:53)\n\tat com.yourname.radaraddon.dhground.client.cloud.SkyFlashChecks.run(SkyFlashChecks.java:102)\n\tat com.yourname.radaraddon.dhground.client.cloud.SkyFlashChecks.main(SkyFlashChecks.java:146)\n",
+      "command": [
+        "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/jdk/jdk-17.0.21.1+2/bin/java",
+        "-cp",
+        "tools/ai/weather_vis3/review/flash/baseline/behavior/classes:@MC_CLASSPATH@",
+        "com.yourname.radaraddon.dhground.client.cloud.SkyFlashChecks",
+        "no_cloud"
+      ]
+    },
+    "unready_cloud": {
+      "exit": 1,
+      "expected_old_failure": true,
+      "passed_expectation": true,
+      "output": "Exception in thread \"main\" java.lang.AssertionError: missing cloud shape fails closed for global lighting\n\tat com.yourname.radaraddon.dhground.client.cloud.SkyFlashChecks.ok(SkyFlashChecks.java:22)\n\tat com.yourname.radaraddon.dhground.client.cloud.SkyFlashChecks.dark(SkyFlashChecks.java:53)\n\tat com.yourname.radaraddon.dhground.client.cloud.SkyFlashChecks.run(SkyFlashChecks.java:103)\n\tat com.yourname.radaraddon.dhground.client.cloud.SkyFlashChecks.main(SkyFlashChecks.java:146)\n",
+      "command": [
+        "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/jdk/jdk-17.0.21.1+2/bin/java",
+        "-cp",
+        "tools/ai/weather_vis3/review/flash/baseline/behavior/classes:@MC_CLASSPATH@",
+        "com.yourname.radaraddon.dhground.client.cloud.SkyFlashChecks",
+        "unready_cloud"
+      ]
+    },
+    "inside": {
+      "exit": 1,
+      "expected_old_failure": true,
+      "passed_expectation": true,
+      "output": "Exception in thread \"main\" java.lang.AssertionError: camera inside cloud is excluded from global sky flashes\n\tat com.yourname.radaraddon.dhground.client.cloud.SkyFlashChecks.ok(SkyFlashChecks.java:22)\n\tat com.yourname.radaraddon.dhground.client.cloud.SkyFlashChecks.dark(SkyFlashChecks.java:53)\n\tat com.yourname.radaraddon.dhground.client.cloud.SkyFlashChecks.run(SkyFlashChecks.java:104)\n\tat com.yourname.radaraddon.dhground.client.cloud.SkyFlashChecks.main(SkyFlashChecks.java:146)\n",
+      "command": [
+        "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/jdk/jdk-17.0.21.1+2/bin/java",
+        "-cp",
+        "tools/ai/weather_vis3/review/flash/baseline/behavior/classes:@MC_CLASSPATH@",
+        "com.yourname.radaraddon.dhground.client.cloud.SkyFlashChecks",
+        "inside"
+      ]
+    },
+    "above": {
+      "exit": 1,
+      "expected_old_failure": true,
+      "passed_expectation": true,
+      "output": "Exception in thread \"main\" java.lang.AssertionError: camera above cloud is excluded from global sky flashes\n\tat com.yourname.radaraddon.dhground.client.cloud.SkyFlashChecks.ok(SkyFlashChecks.java:22)\n\tat com.yourname.radaraddon.dhground.client.cloud.SkyFlashChecks.dark(SkyFlashChecks.java:53)\n\tat com.yourname.radaraddon.dhground.client.cloud.SkyFlashChecks.run(SkyFlashChecks.java:105)\n\tat com.yourname.radaraddon.dhground.client.cloud.SkyFlashChecks.main(SkyFlashChecks.java:146)\n",
+      "command": [
+        "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/jdk/jdk-17.0.21.1+2/bin/java",
+        "-cp",
+        "tools/ai/weather_vis3/review/flash/baseline/behavior/classes:@MC_CLASSPATH@",
+        "com.yourname.radaraddon.dhground.client.cloud.SkyFlashChecks",
+        "above"
+      ]
+    },
+    "dry_listener": {
+      "exit": 1,
+      "expected_old_failure": true,
+      "passed_expectation": true,
+      "output": "Exception in thread \"main\" java.lang.AssertionError: dry camera cannot inherit another storm's global sky flash\n\tat com.yourname.radaraddon.dhground.client.cloud.SkyFlashChecks.ok(SkyFlashChecks.java:22)\n\tat com.yourname.radaraddon.dhground.client.cloud.SkyFlashChecks.dark(SkyFlashChecks.java:53)\n\tat com.yourname.radaraddon.dhground.client.cloud.SkyFlashChecks.run(SkyFlashChecks.java:106)\n\tat com.yourname.radaraddon.dhground.client.cloud.SkyFlashChecks.main(SkyFlashChecks.java:146)\n",
+      "command": [
+        "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/jdk/jdk-17.0.21.1+2/bin/java",
+        "-cp",
+        "tools/ai/weather_vis3/review/flash/baseline/behavior/classes:@MC_CLASSPATH@",
+        "com.yourname.radaraddon.dhground.client.cloud.SkyFlashChecks",
+        "dry_listener"
+      ]
+    },
+    "dry_source": {
+      "exit": 1,
+      "expected_old_failure": true,
+      "passed_expectation": true,
+      "output": "Exception in thread \"main\" java.lang.AssertionError: dissipated source cannot brighten a different storm\n\tat com.yourname.radaraddon.dhground.client.cloud.SkyFlashChecks.ok(SkyFlashChecks.java:22)\n\tat com.yourname.radaraddon.dhground.client.cloud.SkyFlashChecks.dark(SkyFlashChecks.java:53)\n\tat com.yourname.radaraddon.dhground.client.cloud.SkyFlashChecks.run(SkyFlashChecks.java:107)\n\tat com.yourname.radaraddon.dhground.client.cloud.SkyFlashChecks.main(SkyFlashChecks.java:146)\n",
+      "command": [
+        "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/jdk/jdk-17.0.21.1+2/bin/java",
+        "-cp",
+        "tools/ai/weather_vis3/review/flash/baseline/behavior/classes:@MC_CLASSPATH@",
+        "com.yourname.radaraddon.dhground.client.cloud.SkyFlashChecks",
+        "dry_source"
+      ]
+    },
+    "gap": {
+      "exit": 1,
+      "expected_old_failure": true,
+      "passed_expectation": true,
+      "output": "Exception in thread \"main\" java.lang.AssertionError: separate storm regions cannot share global sky lighting\n\tat com.yourname.radaraddon.dhground.client.cloud.SkyFlashChecks.ok(SkyFlashChecks.java:22)\n\tat com.yourname.radaraddon.dhground.client.cloud.SkyFlashChecks.dark(SkyFlashChecks.java:53)\n\tat com.yourname.radaraddon.dhground.client.cloud.SkyFlashChecks.run(SkyFlashChecks.java:108)\n\tat com.yourname.radaraddon.dhground.client.cloud.SkyFlashChecks.main(SkyFlashChecks.java:146)\n",
+      "command": [
+        "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/jdk/jdk-17.0.21.1+2/bin/java",
+        "-cp",
+        "tools/ai/weather_vis3/review/flash/baseline/behavior/classes:@MC_CLASSPATH@",
+        "com.yourname.radaraddon.dhground.client.cloud.SkyFlashChecks",
+        "gap"
+      ]
+    },
+    "camera_outside": {
+      "exit": 1,
+      "expected_old_failure": true,
+      "passed_expectation": true,
+      "output": "Exception in thread \"main\" java.lang.AssertionError: visual global lighting follows the camera rather than a covered player\n\tat com.yourname.radaraddon.dhground.client.cloud.SkyFlashChecks.ok(SkyFlashChecks.java:22)\n\tat com.yourname.radaraddon.dhground.client.cloud.SkyFlashChecks.dark(SkyFlashChecks.java:53)\n\tat com.yourname.radaraddon.dhground.client.cloud.SkyFlashChecks.run(SkyFlashChecks.java:112)\n\tat com.yourname.radaraddon.dhground.client.cloud.SkyFlashChecks.main(SkyFlashChecks.java:146)\n",
+      "command": [
+        "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/jdk/jdk-17.0.21.1+2/bin/java",
+        "-cp",
+        "tools/ai/weather_vis3/review/flash/baseline/behavior/classes:@MC_CLASSPATH@",
+        "com.yourname.radaraddon.dhground.client.cloud.SkyFlashChecks",
+        "camera_outside"
+      ]
+    },
+    "camera_inside": {
+      "exit": 0,
+      "expected_old_failure": false,
+      "passed_expectation": true,
+      "output": "PASS camera_inside assertions=2 actual prepare/helper; tick=1390 source=-500119.62890625,389.38939834817194,-256774.658203125\n",
+      "command": [
+        "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/jdk/jdk-17.0.21.1+2/bin/java",
+        "-cp",
+        "tools/ai/weather_vis3/review/flash/baseline/behavior/classes:@MC_CLASSPATH@",
+        "com.yourname.radaraddon.dhground.client.cloud.SkyFlashChecks",
+        "camera_inside"
+      ]
+    },
+    "repeat": {
+      "exit": 0,
+      "expected_old_failure": false,
+      "passed_expectation": true,
+      "output": "PASS repeat assertions=3 actual prepare/helper; tick=1390 source=-500119.62890625,389.38939834817194,-256774.658203125\n",
+      "command": [
+        "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/jdk/jdk-17.0.21.1+2/bin/java",
+        "-cp",
+        "tools/ai/weather_vis3/review/flash/baseline/behavior/classes:@MC_CLASSPATH@",
+        "com.yourname.radaraddon.dhground.client.cloud.SkyFlashChecks",
+        "repeat"
+      ]
+    },
+    "stronger": {
+      "exit": 0,
+      "expected_old_failure": false,
+      "passed_expectation": true,
+      "output": "PASS stronger assertions=2 actual prepare/helper; tick=1390 source=-500119.62890625,389.38939834817194,-256774.658203125\n",
+      "command": [
+        "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/jdk/jdk-17.0.21.1+2/bin/java",
+        "-cp",
+        "tools/ai/weather_vis3/review/flash/baseline/behavior/classes:@MC_CLASSPATH@",
+        "com.yourname.radaraddon.dhground.client.cloud.SkyFlashChecks",
+        "stronger"
+      ]
+    },
+    "owner_disabled": {
+      "exit": 0,
+      "expected_old_failure": false,
+      "passed_expectation": true,
+      "output": "PASS owner_disabled assertions=2 actual prepare/helper; tick=1390 source=-500119.62890625,389.38939834817194,-256774.658203125\n",
+      "command": [
+        "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/jdk/jdk-17.0.21.1+2/bin/java",
+        "-cp",
+        "tools/ai/weather_vis3/review/flash/baseline/behavior/classes:@MC_CLASSPATH@",
+        "com.yourname.radaraddon.dhground.client.cloud.SkyFlashChecks",
+        "owner_disabled"
+      ]
+    },
+    "weather_disabled": {
+      "exit": 0,
+      "expected_old_failure": false,
+      "passed_expectation": true,
+      "output": "PASS weather_disabled assertions=2 actual prepare/helper; tick=1390 source=-500119.62890625,389.38939834817194,-256774.658203125\n",
+      "command": [
+        "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/jdk/jdk-17.0.21.1+2/bin/java",
+        "-cp",
+        "tools/ai/weather_vis3/review/flash/baseline/behavior/classes:@MC_CLASSPATH@",
+        "com.yourname.radaraddon.dhground.client.cloud.SkyFlashChecks",
+        "weather_disabled"
+      ]
+    },
+    "weather_unready": {
+      "exit": 0,
+      "expected_old_failure": false,
+      "passed_expectation": true,
+      "output": "PASS weather_unready assertions=2 actual prepare/helper; tick=1390 source=-500119.62890625,389.38939834817194,-256774.658203125\n",
+      "command": [
+        "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/jdk/jdk-17.0.21.1+2/bin/java",
+        "-cp",
+        "tools/ai/weather_vis3/review/flash/baseline/behavior/classes:@MC_CLASSPATH@",
+        "com.yourname.radaraddon.dhground.client.cloud.SkyFlashChecks",
+        "weather_unready"
+      ]
+    },
+    "world": {
+      "exit": 1,
+      "expected_old_failure": true,
+      "passed_expectation": true,
+      "output": "Exception in thread \"main\" java.lang.AssertionError: new world does not inherit a former world's covered global flash\n\tat com.yourname.radaraddon.dhground.client.cloud.SkyFlashChecks.ok(SkyFlashChecks.java:22)\n\tat com.yourname.radaraddon.dhground.client.cloud.SkyFlashChecks.dark(SkyFlashChecks.java:53)\n\tat com.yourname.radaraddon.dhground.client.cloud.SkyFlashChecks.run(SkyFlashChecks.java:132)\n\tat com.yourname.radaraddon.dhground.client.cloud.SkyFlashChecks.main(SkyFlashChecks.java:146)\n",
+      "command": [
+        "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/jdk/jdk-17.0.21.1+2/bin/java",
+        "-cp",
+        "tools/ai/weather_vis3/review/flash/baseline/behavior/classes:@MC_CLASSPATH@",
+        "com.yourname.radaraddon.dhground.client.cloud.SkyFlashChecks",
+        "world"
+      ]
+    },
+    "reload": {
+      "exit": 1,
+      "expected_old_failure": true,
+      "passed_expectation": true,
+      "output": "Exception in thread \"main\" java.lang.AssertionError: resource reload without shape cannot relight the whole scene\n\tat com.yourname.radaraddon.dhground.client.cloud.SkyFlashChecks.ok(SkyFlashChecks.java:22)\n\tat com.yourname.radaraddon.dhground.client.cloud.SkyFlashChecks.dark(SkyFlashChecks.java:53)\n\tat com.yourname.radaraddon.dhground.client.cloud.SkyFlashChecks.run(SkyFlashChecks.java:139)\n\tat com.yourname.radaraddon.dhground.client.cloud.SkyFlashChecks.main(SkyFlashChecks.java:146)\n",
+      "command": [
+        "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/jdk/jdk-17.0.21.1+2/bin/java",
+        "-cp",
+        "tools/ai/weather_vis3/review/flash/baseline/behavior/classes:@MC_CLASSPATH@",
+        "com.yourname.radaraddon.dhground.client.cloud.SkyFlashChecks",
+        "reload"
+      ]
+    },
+    "invalid": {
+      "exit": 0,
+      "expected_old_failure": false,
+      "passed_expectation": true,
+      "output": "PASS invalid assertions=30 actual prepare/helper; tick=1390 source=-500119.62890625,389.38939834817194,-256774.658203125\n",
+      "command": [
+        "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/jdk/jdk-17.0.21.1+2/bin/java",
+        "-cp",
+        "tools/ai/weather_vis3/review/flash/baseline/behavior/classes:@MC_CLASSPATH@",
+        "com.yourname.radaraddon.dhground.client.cloud.SkyFlashChecks",
+        "invalid"
+      ]
+    }
+  },
+  "failures": [],
+  "command_classpath_token": {
+    "token": "@MC_CLASSPATH@",
+    "value": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/client-mojmap-1.20.1.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/com/github/oshi/oshi-core/6.2.2/oshi-core-6.2.2.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/com/google/code/gson/gson/2.10/gson-2.10.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/com/google/guava/failureaccess/1.0.1/failureaccess-1.0.1.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/com/google/guava/guava/31.1-jre/guava-31.1-jre.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/com/ibm/icu/icu4j/71.1/icu4j-71.1.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/com/mojang/authlib/4.0.43/authlib-4.0.43.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/com/mojang/blocklist/1.0.10/blocklist-1.0.10.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/com/mojang/brigadier/1.1.8/brigadier-1.1.8.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/com/mojang/datafixerupper/6.0.8/datafixerupper-6.0.8.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/com/mojang/logging/1.1.1/logging-1.1.1.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/com/mojang/patchy/2.2.10/patchy-2.2.10.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/com/mojang/text2speech/1.17.9/text2speech-1.17.9.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/commons-codec/commons-codec/1.15/commons-codec-1.15.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/commons-io/commons-io/2.11.0/commons-io-2.11.0.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/commons-logging/commons-logging/1.2/commons-logging-1.2.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/io/netty/netty-buffer/4.1.82.Final/netty-buffer-4.1.82.Final.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/io/netty/netty-codec/4.1.82.Final/netty-codec-4.1.82.Final.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/io/netty/netty-common/4.1.82.Final/netty-common-4.1.82.Final.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/io/netty/netty-handler/4.1.82.Final/netty-handler-4.1.82.Final.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/io/netty/netty-resolver/4.1.82.Final/netty-resolver-4.1.82.Final.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/io/netty/netty-transport-classes-epoll/4.1.82.Final/netty-transport-classes-epoll-4.1.82.Final.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/io/netty/netty-transport-native-epoll/4.1.82.Final/netty-transport-native-epoll-4.1.82.Final-linux-x86_64.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/io/netty/netty-transport-native-unix-common/4.1.82.Final/netty-transport-native-unix-common-4.1.82.Final.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/io/netty/netty-transport/4.1.82.Final/netty-transport-4.1.82.Final.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/it/unimi/dsi/fastutil/8.5.9/fastutil-8.5.9.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/net/java/dev/jna/jna-platform/5.12.1/jna-platform-5.12.1.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/net/java/dev/jna/jna/5.12.1/jna-5.12.1.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/net/sf/jopt-simple/jopt-simple/5.0.4/jopt-simple-5.0.4.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/apache/commons/commons-compress/1.21/commons-compress-1.21.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/apache/commons/commons-lang3/3.12.0/commons-lang3-3.12.0.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/apache/httpcomponents/httpclient/4.5.13/httpclient-4.5.13.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/apache/httpcomponents/httpcore/4.4.15/httpcore-4.4.15.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/apache/logging/log4j/log4j-api/2.19.0/log4j-api-2.19.0.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/apache/logging/log4j/log4j-core/2.19.0/log4j-core-2.19.0.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/apache/logging/log4j/log4j-slf4j2-impl/2.19.0/log4j-slf4j2-impl-2.19.0.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/joml/joml/1.10.5/joml-1.10.5.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/lwjgl/lwjgl-glfw/3.3.1/lwjgl-glfw-3.3.1-natives-linux.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/lwjgl/lwjgl-glfw/3.3.1/lwjgl-glfw-3.3.1.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/lwjgl/lwjgl-jemalloc/3.3.1/lwjgl-jemalloc-3.3.1-natives-linux.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/lwjgl/lwjgl-jemalloc/3.3.1/lwjgl-jemalloc-3.3.1.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/lwjgl/lwjgl-openal/3.3.1/lwjgl-openal-3.3.1-natives-linux.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/lwjgl/lwjgl-openal/3.3.1/lwjgl-openal-3.3.1.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/lwjgl/lwjgl-opengl/3.3.1/lwjgl-opengl-3.3.1-natives-linux.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/lwjgl/lwjgl-opengl/3.3.1/lwjgl-opengl-3.3.1.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/lwjgl/lwjgl-stb/3.3.1/lwjgl-stb-3.3.1-natives-linux.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/lwjgl/lwjgl-stb/3.3.1/lwjgl-stb-3.3.1.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/lwjgl/lwjgl-tinyfd/3.3.1/lwjgl-tinyfd-3.3.1-natives-linux.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/lwjgl/lwjgl-tinyfd/3.3.1/lwjgl-tinyfd-3.3.1.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/lwjgl/lwjgl/3.3.1/lwjgl-3.3.1-natives-linux.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/lwjgl/lwjgl/3.3.1/lwjgl-3.3.1.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/slf4j/slf4j-api/2.0.1/slf4j-api-2.0.1.jar"
+  }
+}

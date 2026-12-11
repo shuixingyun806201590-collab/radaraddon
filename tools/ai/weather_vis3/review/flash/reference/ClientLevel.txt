@@ -1,0 +1,71 @@
+     278: fstore        9
+     280: fload         10
+     282: fload         14
+     284: fmul
+     285: fload         13
+     287: fconst_1
+     288: fload         14
+     290: fsub
+     291: fmul
+     292: fadd
+     293: fstore        10
+     295: aload_0
+     296: invokevirtual #1248               // Method getSkyFlashTime:()I
+     299: istore        13
+     301: iload         13
+     303: ifle          377
+     306: iload         13
+     308: i2f
+     309: fload_2
+     310: fsub
+     311: fstore        14
+     313: fload         14
+     315: fconst_1
+     316: fcmpl
+     317: ifle          323
+     320: fconst_1
+     321: fstore        14
+     323: fload         14
+     325: ldc_w         #1249               // float 0.45f
+     328: fmul
+     329: fstore        14
+     331: fload         8
+
+  public int getSkyFlashTime();
+    Code:
+       0: aload_0
+       1: getfield      #155                // Field minecraft:Lnet/minecraft/client/Minecraft;
+       4: getfield      #1268               // Field net/minecraft/client/Minecraft.options:Lnet/minecraft/client/Options;
+       7: invokevirtual #1274               // Method net/minecraft/client/Options.hideLightningFlash:()Lnet/minecraft/client/OptionInstance;
+      10: invokevirtual #1278               // Method net/minecraft/client/OptionInstance.get:()Ljava/lang/Object;
+      13: checkcast     #1280               // class java/lang/Boolean
+      16: invokevirtual #1283               // Method java/lang/Boolean.booleanValue:()Z
+      19: ifeq          26
+      22: iconst_0
+      23: goto          30
+      26: aload_0
+      27: getfield      #398                // Field skyFlashTime:I
+      30: ireturn
+
+  public void setSkyFlashTime(int);
+    Code:
+       0: aload_0
+       1: iload_1
+       2: putfield      #398                // Field skyFlashTime:I
+       5: return
+
+  public float getShade(net.minecraft.core.Direction, boolean);
+    Code:
+       0: aload_0
+       1: invokevirtual #1287               // Method effects:()Lnet/minecraft/client/renderer/DimensionSpecialEffects;
+       4: invokevirtual #1290               // Method net/minecraft/client/renderer/DimensionSpecialEffects.constantAmbientLight:()Z
+       7: istore_3
+       8: iload_2
+       9: ifne          24
+      12: iload_3
+      13: ifeq          22
+      16: ldc_w         #1259               // float 0.9f
+      19: goto          23
+      22: fconst_1
+      23: freturn
+      24: getstatic     #1294               // Field net/minecraft/client/multiplayer/ClientLevel$1.$SwitchMap$net$minecraft$core$Direction:[I

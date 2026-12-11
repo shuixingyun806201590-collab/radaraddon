@@ -1,0 +1,52 @@
+{
+  "source_base": "d9bae296ad9dbe427f21bc34760e2275e1f64f1d",
+  "production": [
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/precipitation.frag",
+      "git_blob": "f7fc68240140d2954f03a5a6b90291af6d4882e5",
+      "sha256": "90d1df40e09561ae8232f94eee9964c7769c3f0b690e990bae389e0f3da9f560"
+    }
+  ],
+  "parameters": {
+    "rain_alpha": {
+      "old": 0.62,
+      "new": 0.5
+    },
+    "night_floor": {
+      "old": 0.4,
+      "new": 0.38
+    }
+  },
+  "current_softness": {
+    "checks": 273,
+    "failed": [],
+    "result": "PASS"
+  },
+  "baseline_counterexample": {
+    "checks": 273,
+    "failures": 18,
+    "actual_compile_and_draw": true,
+    "expected_exit": 1
+  },
+  "old_258": {
+    "passed": 256,
+    "failed": [
+      "day_sky: light rain has at least 100 clear pixels in every sampled frame",
+      "night: light rain has at least 100 clear pixels in every sampled frame"
+    ],
+    "old_assertions_modified": false,
+    "requirement_change": "User now requests softer rain; the old two min100-at-.025 brightness proxies conflict with the new fixed min50 and mean150 requirement."
+  },
+  "retained": {
+    "java_1724": true,
+    "glsl_27": true,
+    "trajectory_1300": true,
+    "runtime": "Temurin JDK17.0.21.1+2",
+    "runtime_log": "evidence/java-runtime.txt",
+    "assertions_modified": false
+  },
+  "live_game": false,
+  "BSL": false,
+  "fps_claim": false,
+  "independent_review": "Pending parent-arranged reviewer; this is implementation self-check evidence."
+}

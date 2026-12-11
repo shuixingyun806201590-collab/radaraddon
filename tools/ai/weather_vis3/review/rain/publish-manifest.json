@@ -1,0 +1,111 @@
+{
+  "source_candidate": "9196133104d029709dae6e787163e1261a32d811",
+  "source_blob": "f7fc68240140d2954f03a5a6b90291af6d4882e5",
+  "verdict": "RAIN_SOURCE_PASS; old two brightness proxies are disclosed failures superseded by the explicit new direction",
+  "files": [
+    {
+      "path": "tools/ai/weather_vis3/review/rain/REPORT.md",
+      "bytes": 5819,
+      "sha256": "c679853afc8fa0df0c8aa3d47ace6d6d0d126b46dbbccfc6a30dad4c051b13de",
+      "git_blob": "3eba38e96fcfcc43a28dc711a4b8f4c492effd07"
+    },
+    {
+      "path": "tools/ai/weather_vis3/review/rain/run_checks.py",
+      "bytes": 3708,
+      "sha256": "71228dd22ea34898e86e45deb80c8cf6fdfc8b2fe6d2f560347a195a295eabb8",
+      "git_blob": "4c36f84e729616913fcebc1dd3645ba3901d40da"
+    },
+    {
+      "path": "tools/ai/weather_vis3/review/rain/review-runs.json",
+      "bytes": 4752,
+      "sha256": "0a0164e67ba3cf79c29640396a1b4752b7fd731598d3845c01778a287f2e0c76",
+      "git_blob": "5b19711ae0c2785e5b8667f83e12da73e175d2ca"
+    },
+    {
+      "path": "tools/ai/weather_vis3/review/rain/current/results.json",
+      "bytes": 39261,
+      "sha256": "79d6003d7275a132360d3c0b848821b5487c445f6f789d22f00cf5d9ae17a507",
+      "git_blob": "2ae42c527c47a70c72253e20fe6d38eb5ef7beb6"
+    },
+    {
+      "path": "tools/ai/weather_vis3/review/rain/current/checks.json",
+      "bytes": 14901,
+      "sha256": "d2810318d79e1fa766cde73130dc99078c99d31f6ef114b77839a955bca1917a",
+      "git_blob": "0627924a53516bff3095df7aa245a3f5b872071f"
+    },
+    {
+      "path": "tools/ai/weather_vis3/review/rain/baseline/results.json",
+      "bytes": 40507,
+      "sha256": "79e14e9d4876e6e7cfe47c23ff4e2c16cd82f99800cf6fe4a1b101e26e0121e7",
+      "git_blob": "7d286d8b82ab451fd266d46d494518de2e82c16d"
+    },
+    {
+      "path": "tools/ai/weather_vis3/review/rain/retained-258/results.json",
+      "bytes": 32845,
+      "sha256": "f164ad43e7b33db7cece4cd71e49e11bed4240e4450fe4ed7042356de80ef2c4",
+      "git_blob": "2f51fc73ebd02d45573dee8d12105ab5733e1b49"
+    },
+    {
+      "path": "tools/ai/weather_vis3/review/rain/retained-1724.txt",
+      "bytes": 123,
+      "sha256": "394251f579eed0d66640212010f2ef16537536cbc325f9d08c247d08fe78ca2b",
+      "git_blob": "e552c344545c981750c5a81240b2972c1bc75ef1"
+    },
+    {
+      "path": "tools/ai/weather_vis3/review/rain/retained-27.json",
+      "bytes": 411,
+      "sha256": "dce5e6f8b02ee32f0261f918c6b315ae8795d93ed9887955cb08199f8c0e52e3",
+      "git_blob": "df917c27c2ce794e38037de47f99563ac381193e"
+    },
+    {
+      "path": "tools/ai/weather_vis3/review/rain/retained-1300/gpu-results.json",
+      "bytes": 484,
+      "sha256": "4c0927dc69ecce2a0812b5104388e5ef87c19d795a028cd6dff37dee4fd43359",
+      "git_blob": "e1a0fef849776a304c56e67ac96dea4a8a1def4c"
+    },
+    {
+      "path": "tools/ai/weather_vis3/review/rain/retained-1300/trajectory.json",
+      "bytes": 259,
+      "sha256": "77ef8d31c266711bb2bd312da097e113b3b580635c2887337b891c287e5f6946",
+      "git_blob": "91c735838635b216810e895932b34823bd078b15"
+    },
+    {
+      "path": "tools/ai/weather_vis3/review/rain/current.txt",
+      "bytes": 468,
+      "sha256": "b084fe19f03e7fd7de1dd6d4d003c989036990ba31e28382db3de188c9294569",
+      "git_blob": "c0a9ed0fb746ce42314466f032199976b0b83c6e"
+    },
+    {
+      "path": "tools/ai/weather_vis3/review/rain/baseline.txt",
+      "bytes": 1880,
+      "sha256": "303b08d16e8a255368da8b6d9d7c9a5458d2e242b007c23f2757322c2557953a",
+      "git_blob": "12db29bd9878a2097118cf912d00458da55d6730"
+    },
+    {
+      "path": "tools/ai/weather_vis3/review/rain/retained-258.txt",
+      "bytes": 621,
+      "sha256": "6b8da7d0ab77242f03dc8afad2a09e134cbc96c2c13361e492ada390a51d3040",
+      "git_blob": "f4217c9c91c70e77e5c8e9adf72a42aacf5cc8bc"
+    },
+    {
+      "path": "tools/ai/weather_vis3/review/rain/retained-27.txt",
+      "bytes": 366,
+      "sha256": "14ba683c50eedfac3fef26cd00b90d9252710903bf2e345a72d4fc629cb90b96",
+      "git_blob": "acb103df55dd1799053ac65acbc542742b95bc8a"
+    },
+    {
+      "path": "tools/ai/weather_vis3/review/rain/retained-1300.txt",
+      "bytes": 432,
+      "sha256": "1e9bc773c53f1db48aedd9037d0b82f4519a8d3266696d883ea4e5d5934154a1",
+      "git_blob": "b1c879917eae89cc89bc96f3976adf06350cf7fe"
+    }
+  ],
+  "include_this_manifest_also": true,
+  "excluded": [
+    "classes",
+    "generated fixtures",
+    "large CSV arrays",
+    "duplicate PNGs"
+  ],
+  "production_modified_by_review": false
+}

@@ -1,0 +1,41 @@
+{
+  "result": "FAIL",
+  "checks": 273,
+  "failed": [
+    "day_ground/light: mean contrast energy is 15-35 percent softer than WX-RAIN-2",
+    "day_ground/light: mean peak stroke contrast is 15-35 percent softer than WX-RAIN-2",
+    "day_ground/moderate: mean contrast energy is 15-35 percent softer than WX-RAIN-2",
+    "day_ground/moderate: mean peak stroke contrast is 15-35 percent softer than WX-RAIN-2",
+    "day_ground/heavy: mean contrast energy is 15-35 percent softer than WX-RAIN-2",
+    "day_ground/heavy: mean peak stroke contrast is 15-35 percent softer than WX-RAIN-2",
+    "day_sky/light: mean contrast energy is 15-35 percent softer than WX-RAIN-2",
+    "day_sky/light: mean peak stroke contrast is 15-35 percent softer than WX-RAIN-2",
+    "day_sky/moderate: mean contrast energy is 15-35 percent softer than WX-RAIN-2",
+    "day_sky/moderate: mean peak stroke contrast is 15-35 percent softer than WX-RAIN-2",
+    "day_sky/heavy: mean contrast energy is 15-35 percent softer than WX-RAIN-2",
+    "day_sky/heavy: mean peak stroke contrast is 15-35 percent softer than WX-RAIN-2",
+    "night/light: mean contrast energy is 15-35 percent softer than WX-RAIN-2",
+    "night/light: mean peak stroke contrast is 15-35 percent softer than WX-RAIN-2",
+    "night/moderate: mean contrast energy is 15-35 percent softer than WX-RAIN-2",
+    "night/moderate: mean peak stroke contrast is 15-35 percent softer than WX-RAIN-2",
+    "night/heavy: mean contrast energy is 15-35 percent softer than WX-RAIN-2",
+    "night/heavy: mean peak stroke contrast is 15-35 percent softer than WX-RAIN-2"
+  ],
+  "ratios": {
+    "day_ground": {
+      "light": 1.0,
+      "moderate": 1.0,
+      "heavy": 1.0
+    },
+    "day_sky": {
+      "light": 1.0,
+      "moderate": 1.0,
+      "heavy": 1.0
+    },
+    "night": {
+      "light": 1.0,
+      "moderate": 1.0,
+      "heavy": 1.0
+    }
+  }
+}

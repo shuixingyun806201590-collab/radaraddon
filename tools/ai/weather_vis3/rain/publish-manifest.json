@@ -1,0 +1,133 @@
+{
+  "source_base": "d9bae296ad9dbe427f21bc34760e2275e1f64f1d",
+  "production_files": [
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/precipitation.frag",
+      "git_blob": "f7fc68240140d2954f03a5a6b90291af6d4882e5",
+      "sha256": "90d1df40e09561ae8232f94eee9964c7769c3f0b690e990bae389e0f3da9f560"
+    }
+  ],
+  "files": [
+    {
+      "path": "tools/ai/weather_vis3/rain/README.md",
+      "bytes": 4225,
+      "sha256": "fcfae065fff590fb15c53c545413a20098cd690776da950c1db5255b47ffae48",
+      "git_blob": "94855af9f6c4f36f003989c805ff36139674353c"
+    },
+    {
+      "path": "tools/ai/weather_vis3/rain/evidence/baseline/checks.json",
+      "bytes": 14901,
+      "sha256": "d2810318d79e1fa766cde73130dc99078c99d31f6ef114b77839a955bca1917a",
+      "git_blob": "0627924a53516bff3095df7aa245a3f5b872071f"
+    },
+    {
+      "path": "tools/ai/weather_vis3/rain/evidence/baseline/results.json",
+      "bytes": 40507,
+      "sha256": "79e14e9d4876e6e7cfe47c23ff4e2c16cd82f99800cf6fe4a1b101e26e0121e7",
+      "git_blob": "7d286d8b82ab451fd266d46d494518de2e82c16d"
+    },
+    {
+      "path": "tools/ai/weather_vis3/rain/evidence/current/checks.json",
+      "bytes": 14901,
+      "sha256": "d2810318d79e1fa766cde73130dc99078c99d31f6ef114b77839a955bca1917a",
+      "git_blob": "0627924a53516bff3095df7aa245a3f5b872071f"
+    },
+    {
+      "path": "tools/ai/weather_vis3/rain/evidence/current/night-fixture-comparison.png",
+      "bytes": 50641,
+      "sha256": "2a649b28ee071eb725186a76740bf5f1f65597d76a4a3b381db63ac2daf447be",
+      "git_blob": "2f096695f27b98ea312df1c66ac380b4cacd4452"
+    },
+    {
+      "path": "tools/ai/weather_vis3/rain/evidence/current/rain-fixture-comparison.png",
+      "bytes": 56406,
+      "sha256": "60dc6fd71d2aa31741e872b89f86647ede07b556f1a1a2e51d62fd4304cea2f5",
+      "git_blob": "efaeda4bc8675ddbc043806ebfe0e5e0addff6a9"
+    },
+    {
+      "path": "tools/ai/weather_vis3/rain/evidence/current/results.json",
+      "bytes": 39261,
+      "sha256": "79d6003d7275a132360d3c0b848821b5487c445f6f789d22f00cf5d9ae17a507",
+      "git_blob": "2ae42c527c47a70c72253e20fe6d38eb5ef7beb6"
+    },
+    {
+      "path": "tools/ai/weather_vis3/rain/evidence/initial-prerequisites.json",
+      "bytes": 868,
+      "sha256": "3f284d48095baa3fc5f991c46242459b9d5cc832f65059ccf70f9abe1313b068",
+      "git_blob": "2a72c6630244758be8f69e0baa02947be57d0f96"
+    },
+    {
+      "path": "tools/ai/weather_vis3/rain/evidence/java-runtime.txt",
+      "bytes": 193,
+      "sha256": "290c788b0ef53c7787706a0dcb153bbe1b7dcfb72f2590b779c9c59fa5d424ea",
+      "git_blob": "b8a0f19e24f5d520a89a7731e551f37a82efd584"
+    },
+    {
+      "path": "tools/ai/weather_vis3/rain/evidence/retained-1300.txt",
+      "bytes": 432,
+      "sha256": "1e9bc773c53f1db48aedd9037d0b82f4519a8d3266696d883ea4e5d5934154a1",
+      "git_blob": "b1c879917eae89cc89bc96f3976adf06350cf7fe"
+    },
+    {
+      "path": "tools/ai/weather_vis3/rain/evidence/retained-1724.txt",
+      "bytes": 123,
+      "sha256": "394251f579eed0d66640212010f2ef16537536cbc325f9d08c247d08fe78ca2b",
+      "git_blob": "e552c344545c981750c5a81240b2972c1bc75ef1"
+    },
+    {
+      "path": "tools/ai/weather_vis3/rain/evidence/retained-258/checks.json",
+      "bytes": 13399,
+      "sha256": "a716456be8f91a88f8a34fe27b9d779bcdca9d46d8b1d44bc45dbbecd023529e",
+      "git_blob": "7e502568e90f2c845d9d82d7164bb599b33eab69"
+    },
+    {
+      "path": "tools/ai/weather_vis3/rain/evidence/retained-258/results.json",
+      "bytes": 32845,
+      "sha256": "f164ad43e7b33db7cece4cd71e49e11bed4240e4450fe4ed7042356de80ef2c4",
+      "git_blob": "2f51fc73ebd02d45573dee8d12105ab5733e1b49"
+    },
+    {
+      "path": "tools/ai/weather_vis3/rain/evidence/retained-27.txt",
+      "bytes": 366,
+      "sha256": "14ba683c50eedfac3fef26cd00b90d9252710903bf2e345a72d4fc629cb90b96",
+      "git_blob": "acb103df55dd1799053ac65acbc542742b95bc8a"
+    },
+    {
+      "path": "tools/ai/weather_vis3/rain/evidence/retained-identity.json",
+      "bytes": 941,
+      "sha256": "b2eb9adfddad19b31f766deb975fe7fbb0a73d32bad270095c182a38f5e731f2",
+      "git_blob": "f37bdec1e7720278800833ac43086e006751d94e"
+    },
+    {
+      "path": "tools/ai/weather_vis3/rain/evidence/retained-trajectory/gpu-results.json",
+      "bytes": 484,
+      "sha256": "4c0927dc69ecce2a0812b5104388e5ef87c19d795a028cd6dff37dee4fd43359",
+      "git_blob": "e1a0fef849776a304c56e67ac96dea4a8a1def4c"
+    },
+    {
+      "path": "tools/ai/weather_vis3/rain/evidence/retained-trajectory/trajectory.json",
+      "bytes": 259,
+      "sha256": "77ef8d31c266711bb2bd312da097e113b3b580635c2887337b891c287e5f6946",
+      "git_blob": "91c735838635b216810e895932b34823bd078b15"
+    },
+    {
+      "path": "tools/ai/weather_vis3/rain/evidence/summary.json",
+      "bytes": 1508,
+      "sha256": "e21d718daa622da46906c3a513677a8f5626edda03c58cf6e0c67c275d64b78a",
+      "git_blob": "60d4fa920e2ad9d50687778941ae25e05b4bd965"
+    },
+    {
+      "path": "tools/ai/weather_vis3/rain/softness_gpu.py",
+      "bytes": 18879,
+      "sha256": "c8f359af327a32edbb44ec7e8a92ad6722f62a93f346ec49ea53a541c1f0c918",
+      "git_blob": "523afbb410c1f2c52d086b08a025a148019dec03"
+    }
+  ],
+  "include_this_manifest_also": true,
+  "excluded": [
+    "compiled classes",
+    "raw CSV matrices",
+    "duplicated baseline/old-suite PNGs"
+  ],
+  "only_production_path": "src/main/resources/assets/radaraddon/shaders/cloud/precipitation.frag"
+}

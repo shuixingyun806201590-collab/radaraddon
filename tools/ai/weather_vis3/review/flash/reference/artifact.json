@@ -1,0 +1,88 @@
+{
+  "jar": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/client-mojmap-1.20.1.jar",
+  "sha256": "5dc6eda896a45300ba92ea90d0da894c82f389be11967590da79374b682a05b0",
+  "javap": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/jdk/jdk-17.0.21.1+2/bin/javap",
+  "source": "Official Mojang 1.20.1 client artifact remapped with official mappings; inspected for this task.",
+  "classes": [
+    {
+      "class": "net.minecraft.world.entity.LightningBolt",
+      "sha256": "956bd49cfb2105469073e679b31e1fff47fd4554e33afb5841d7540d12900c34",
+      "command": [
+        "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/jdk/jdk-17.0.21.1+2/bin/javap",
+        "-p",
+        "-c",
+        "-classpath",
+        "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/client-mojmap-1.20.1.jar",
+        "net.minecraft.world.entity.LightningBolt"
+      ]
+    },
+    {
+      "class": "net.minecraft.world.entity.EntityType",
+      "sha256": "d74bd3248f928f341cd1862910bbbaecca740dcc36fcd39ea5dcfb6609989e22",
+      "command": [
+        "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/jdk/jdk-17.0.21.1+2/bin/javap",
+        "-p",
+        "-c",
+        "-classpath",
+        "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/client-mojmap-1.20.1.jar",
+        "net.minecraft.world.entity.EntityType"
+      ]
+    },
+    {
+      "class": "net.minecraft.client.multiplayer.ClientLevel",
+      "sha256": "02992a9d961f5cc65b869f040be44aefb3f997196e268dc08abc3d2b273ec574",
+      "command": [
+        "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/jdk/jdk-17.0.21.1+2/bin/javap",
+        "-p",
+        "-c",
+        "-classpath",
+        "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/client-mojmap-1.20.1.jar",
+        "net.minecraft.client.multiplayer.ClientLevel"
+      ]
+    },
+    {
+      "class": "net.minecraft.client.renderer.LightTexture",
+      "sha256": "3f758c40bade03a8ca9186d5b146b155e8ac23106592378a636549fbb8129384",
+      "command": [
+        "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/jdk/jdk-17.0.21.1+2/bin/javap",
+        "-p",
+        "-c",
+        "-classpath",
+        "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/client-mojmap-1.20.1.jar",
+        "net.minecraft.client.renderer.LightTexture"
+      ]
+    },
+    {
+      "class": "net.minecraft.server.level.ChunkMap",
+      "sha256": "0b25d74cad972267e3729cdb43f91374b12d0d8c6337659f5b52cc4972345e8b",
+      "command": [
+        "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/jdk/jdk-17.0.21.1+2/bin/javap",
+        "-p",
+        "-c",
+        "-classpath",
+        "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/client-mojmap-1.20.1.jar",
+        "net.minecraft.server.level.ChunkMap"
+      ]
+    },
+    {
+      "class": "net.minecraft.server.level.ChunkMap$TrackedEntity",
+      "sha256": "d38ef6567b4f460e5906856a1c61de908bb4749c3c0d671db92859be128c131b",
+      "command": [
+        "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/jdk/jdk-17.0.21.1+2/bin/javap",
+        "-p",
+        "-c",
+        "-classpath",
+        "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/client-mojmap-1.20.1.jar",
+        "net.minecraft.server.level.ChunkMap$TrackedEntity"
+      ]
+    }
+  ],
+  "observations": {
+    "custom_global_path": "StormWeatherVisual formerly setSkyFlashTime(2) for strong flashes up to 6000m with no local storm/cloud qualification.",
+    "lightmap": "LightTexture.updateLightTexture selects a sky light factor of 1 when getSkyFlashTime() is positive.",
+    "sky_colour": "ClientLevel.getSkyColor also reads getSkyFlashTime and mixes a flash colour globally.",
+    "native_lightning": "LightningBolt.tick calls Level.setSkyFlashTime(2) during live client flashes.",
+    "native_tracking": "LIGHTNING_BOLT declares clientTrackingRange 16; ChunkMap multiplies by 16 (256 blocks before server scaling), then tracking is bounded by view distance. This is not an unconditional 6km client event.",
+    "scope_limit": "Server scaling, tracking changes by other mods and shader-pack exposure are not verified. Native lightning mechanics and flashes are intentionally unchanged."
+  }
+}

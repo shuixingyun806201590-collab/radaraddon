@@ -1,0 +1,17 @@
+{
+  "command": [
+    "bash",
+    "gradlew",
+    "--no-daemon",
+    "--console=plain",
+    "--offline",
+    "-Dorg.gradle.jvmargs=-Xmx1024m",
+    "reobfJar"
+  ],
+  "exit_code": 1,
+  "elapsed_seconds": 0.32369794200008073,
+  "java_home": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/jdk/jdk-17.0.21.1+2",
+  "gradle_user_home": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/gradle-home",
+  "release_success": false,
+  "log": "full-build.txt"
+}
