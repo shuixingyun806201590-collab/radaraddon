@@ -142,9 +142,10 @@ public final class CampaignCombat {
         // Once released, it may not reacquire guidance and become a second guided round alongside the next shot.
         if(s.pacNode>=0){
             if(s.pacReleased)aim=null;
-            else if(aim==null){
-                if(++s.pacUnguidedTicks>=CampaignPacCycle.UNGUIDED_RELEASE_TICKS)s.pacReleased=true;
-            }else s.pacUnguidedTicks=0;
+            else{
+                s.pacUnguidedTicks=CampaignPacCycle.nextUnguidedTicks(s.pacUnguidedTicks,aim!=null);
+                if(s.pacUnguidedTicks>=CampaignPacCycle.UNGUIDED_RELEASE_TICKS)s.pacReleased=true;
+            }
         }
         // The old generic 3-second blind self-destruct would free PAC nodes much earlier than the new 10-second rule.
         if(s.source!=0&&s.age>40){
