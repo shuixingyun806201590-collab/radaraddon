@@ -4,8 +4,6 @@ import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.campaign.road.RoadEdge;
 import com.yourname.radaraddon.campaign.road.RoadGraph;
 import com.yourname.radaraddon.campaign.road.RoadVerifier;
-import com.yourname.radaraddon.munition.terrain.AmmoChunkLeases;
-import com.yourname.radaraddon.munition.terrain.LeasePurpose;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.ChunkPos;
@@ -15,7 +13,7 @@ import java.util.UUID;
 
 /**
  * RD-4 game side of {@link RoadVerifier}: server thread, at most one section a tick over all zones. A section whose chunks are not
- * loaded borrows them with short {@link AmmoChunkLeases} (PREPARATION, ticket radius 1, renewed while waiting, released as soon as
+ * loaded borrows them with short construction FULL leases (ticket radius 0, renewed while waiting, released as soon as
  * the section is read); the lease system admits at most a few chunks a tick, so this never force-loads a route. When a zone has no
  * edge left to verify and some failed, {@link CampaignRoads#virtualDetour} plans just those (unstarted) edges again round the kept
  * blocks; nothing built is touched. Verdicts are not saved: after a restart unstarted edges are verified once more.
@@ -46,7 +44,7 @@ final class CampaignRoadVerify {
     static void reset(ServerLevel l, int zone, RoadGraph g) {
         verifier(zone).reset(g);
         WAIT_SINCE[zone] = 0;
-        if (OWNERS[zone] != null) AmmoChunkLeases.release(l, OWNERS[zone]);
+        if (OWNERS[zone] != null) CampaignConstruction.release(l, OWNERS[zone]);
     }
 
     /** May the builder work on this edge: started already (old saves too), or verified. */
@@ -56,6 +54,7 @@ final class CampaignRoadVerify {
 
     /** One section of one zone. Called by CampaignRoads.tick when no planning job runs. */
     static void tick(ServerLevel l, CampaignSavedData d, CampaignRoadData rd, long now) {
+        if (!CampaignConstruction.turn(l, 0)) return;
         CampaignRoadJob planning = CampaignRoads.job();
         int[] order = order(l, d);
         for (int k = 0; k < ZONES; k++) {
@@ -77,7 +76,7 @@ final class CampaignRoadVerify {
             }
             next = (zone + 1) % ZONES;
             if (st == RoadVerifier.WAIT) { lease(l, zone, v, now); return; }
-            AmmoChunkLeases.release(l, OWNERS[zone]);
+            CampaignConstruction.release(l, OWNERS[zone]);
             WAIT_SINCE[zone] = 0;
             if (st == RoadVerifier.VERIFIED) RadarAddonMod.LOGGER.info("Campaign roads: zone {} verified an edge on the real ground ({} verified)", zone, v.verifiedCount());
             else if (st == RoadVerifier.BLOCKED) {
@@ -105,7 +104,7 @@ final class CampaignRoadVerify {
     private static void lease(ServerLevel l, int zone, RoadVerifier v, long now) {
         if (WAIT_SINCE[zone] == 0) WAIT_SINCE[zone] = now;
         if (now - WAIT_SINCE[zone] > WAIT_GIVE_UP) {   // chunks refused or stuck: leave this zone for a while, try again later
-            AmmoChunkLeases.release(l, OWNERS[zone]);
+            CampaignConstruction.release(l, OWNERS[zone]);
             WAIT_SINCE[zone] = 0;
             PAUSE_UNTIL[zone] = now + RETRY_LATER;
             RadarAddonMod.LOGGER.info("Campaign roads: zone {} verification waited {} ticks for chunks at edge {} section {}; again in {} ticks", zone, WAIT_GIVE_UP, v.current() == null ? -1 : v.current().id, v.section(), RETRY_LATER);
@@ -113,9 +112,7 @@ final class CampaignRoadVerify {
         }
         int[] f = v.footprint();
         if (f == null) return;
-        for (int cx = f[0] >> 4; cx <= f[2] >> 4; cx++)
-            for (int cz = f[1] >> 4; cz <= f[3] >> 4; cz++)
-                AmmoChunkLeases.request(l, OWNERS[zone], new ChunkPos(cx, cz), LeasePurpose.PREPARATION, 1);
+        CampaignConstruction.prepareBounds(l, OWNERS[zone], f[0], f[1], f[2], f[3]);
     }
 
     /** A road vertex stands where it will stay: a node laid out on the ground; gates and captured sites always. */
@@ -126,8 +123,10 @@ final class CampaignRoadVerify {
     }
 
     private static int[][] near(ServerLevel l) {
-        int[][] out = new int[l.players().size()][];
-        int i = 0;
+        int[][] focus = CampaignConstruction.focusPoints(l);
+        int[][] out = new int[l.players().size()+focus.length][];
+        System.arraycopy(focus,0,out,0,focus.length);
+        int i = focus.length;
         for (ServerPlayer p : l.players()) { var q = CampaignIntel.playerPos(p); out[i++] = new int[]{(int) q.x, (int) q.z}; }
         return out;
     }

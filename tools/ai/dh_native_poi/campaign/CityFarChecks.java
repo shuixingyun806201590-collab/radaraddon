@@ -202,9 +202,14 @@ public final class CityFarChecks {
         check(level.maxHeld <= 1 && level.held.isEmpty(), "entry commits saved snapshot only after releasing preparation lease");
         CampaignCityBuild.clear(); check(level.held.isEmpty(), "entry lifecycle cleanup preserves no remote leases");
     }
+    // Plain-JVM Forge bootstrap omits the later game block-state cache bake.
+    static void fluidCaches() {
+        for (var block : java.util.List.of(Blocks.WATER, Blocks.LAVA))
+            for (var state : block.getStateDefinition().getPossibleStates()) state.initCache();
+    }
     public static void main(String[] args) throws Exception {
         Field field = Unsafe.class.getDeclaredField("theUnsafe"); field.setAccessible(true); unsafe = (Unsafe) field.get(null);
-        SharedConstants.tryDetectVersion(); Bootstrap.bootStrap();
+        SharedConstants.tryDetectVersion(); Bootstrap.bootStrap(); fluidCaches();
         BuiltInRegistries.FLUID.bindTags(Map.of(FluidTags.WATER, List.of(Fluids.WATER.builtInRegistryHolder(), Fluids.FLOWING_WATER.builtInRegistryHolder()),
                 FluidTags.LAVA, List.of(Fluids.LAVA.builtInRegistryHolder(), Fluids.FLOWING_LAVA.builtInRegistryHolder())));
         for (int[] p : new int[][]{{0, 0, 1}, {-17, -33, 17}, {-130, 9, 257}, {29999983, -30000000, 17}, {123, -987, 83}}) window(p[0], p[1], p[2]);

@@ -201,7 +201,7 @@ final class CampaignCityWork {
         CampaignCityPondStep safe = ponds.beforeChunk(l, journal, ground, this, chunk, budget, stateOf);
         int at = list[0], written = safe.writes();
         if (!safe.ready() || written >= budget) return written;
-        while (at < list.length - 1 && written < budget) {
+        while (at < list.length - 1 && written < budget && (!remoteWriting || CampaignConstruction.work(l))) {
             int i = list[1 + at++];
             pos.set(ox[i], oy[i], oz[i]);
             if (journal.placed.containsKey(pos.asLong()) && !CampaignCityPonds.preparedPondBlock(journal, pos.asLong(), l.getBlockState(pos))) continue; // written once; prepared pond ground can receive its planned block

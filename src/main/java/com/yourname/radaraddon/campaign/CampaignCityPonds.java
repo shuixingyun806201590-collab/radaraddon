@@ -59,6 +59,7 @@ final class CampaignCityPonds {
         if (!loadIntent(level, journal) || filling == null) return null;
         if (work.far != null) work.far.release(level);
         if (work.remoteWriting) {
+            dependencyAccess.family(work.far == null ? null : work.far.owner);
             if (dependencyAccess.route(work.far != null && work.far.nativeDh())) dependencies.release();
             dependencies.begin(level, filling.chunk, level.getGameTime(), true);
         } else dependencies.release();
@@ -80,6 +81,7 @@ final class CampaignCityPonds {
         if (!loadIntent(level, journal)) return omitScenery(chunk, "pond intent unavailable; no automatic fluid edits", 0);
         if (filling != null) return resumePending(level, journal, ground, work, budget);
         if (work.remoteWriting) {
+            dependencyAccess.family(work.far == null ? null : work.far.owner);
             if (dependencyAccess.route(work.far != null && work.far.nativeDh())) dependencies.release();
             dependencies.begin(level, chunk, level.getGameTime(), false);
         }

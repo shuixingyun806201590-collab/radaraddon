@@ -168,7 +168,7 @@ public final class DurablePondProgressChecks {
     }
     public static void main(String[] args)throws Exception{
         root=Path.of(args[0]);Files.createDirectories(root);Field f=Unsafe.class.getDeclaredField("theUnsafe");f.setAccessible(true);unsafe=(Unsafe)f.get(null);Field u=CityFarChecks.class.getDeclaredField("unsafe");u.setAccessible(true);u.set(null,unsafe);
-        SharedConstants.tryDetectVersion();Bootstrap.bootStrap();BuiltInRegistries.FLUID.bindTags(Map.of(FluidTags.WATER,List.of(Fluids.WATER.builtInRegistryHolder(),Fluids.FLOWING_WATER.builtInRegistryHolder()),FluidTags.LAVA,List.of(Fluids.LAVA.builtInRegistryHolder(),Fluids.FLOWING_LAVA.builtInRegistryHolder())));
+        SharedConstants.tryDetectVersion();Bootstrap.bootStrap();CityFarChecks.fluidCaches();BuiltInRegistries.FLUID.bindTags(Map.of(FluidTags.WATER,List.of(Fluids.WATER.builtInRegistryHolder(),Fluids.FLOWING_WATER.builtInRegistryHolder()),FluidTags.LAVA,List.of(Fluids.LAVA.builtInRegistryHolder(),Fluids.FLOWING_LAVA.builtInRegistryHolder())));
         Scenario six=new Scenario("six",6,false,0,false);six.finish(3000);six.close();
         Scenario eight=new Scenario("eight-loaded",8,true,0,false);eight.finish(3000);eight.close();
         Scenario grace=new Scenario("eight-capture-grace",8,true,300,false);grace.finish(6000);grace.close();

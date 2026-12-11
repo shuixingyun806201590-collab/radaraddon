@@ -20,6 +20,7 @@ final class CampaignCityFarWork {
     final UUID owner;
     private final CampaignFarLease lease;
     private final boolean nativeDh;
+    private final boolean construction;
     int chunkIndex, columnAt, verifyIndex, verifyAt;
     private long held = Long.MIN_VALUE;
     private long secondHeld = Long.MIN_VALUE, pairSince, curveRetryAt;
@@ -34,6 +35,7 @@ final class CampaignCityFarWork {
     CampaignCityFarWork(ServerLevel level, int x0, int z0, int size, UUID owner) {
         this.window = new CityFarWindow(x0, z0, size);
         this.owner = owner;
+        this.construction = level != null && CampaignConstruction.enabled(level);
         this.nativeDh = level != null && CampaignFarPreparation.nativeObserved(level, x0 + size / 2, z0 + size / 2, size * 0.7071067811865476 + 16.0);
         this.lease = new CampaignFarLease(owner, nativeDh);
     }
@@ -46,16 +48,18 @@ final class CampaignCityFarWork {
     static boolean allowed(ServerLevel level, int x, int z, int size) {
         // observes performs the live-Level/world/player checks before touching server state.
         return CityFarWindow.valid((long) x - size / 2, (long) z - size / 2, size)
-                && CampaignFarPreparation.observes(level, x, z, size * 0.7071067811865476 + 16.0);
+                && (CampaignConstruction.enabled(level) || CampaignFarPreparation.observes(level, x, z, size * 0.7071067811865476 + 16.0));
     }
 
     static boolean hasBudget(ServerLevel level, int x, int z, int size) {
+        if (CampaignConstruction.enabled(level)) return CampaignConstruction.hasBudget(level);
         return CampaignFarPreparation.hasBudget(level, CampaignFarPreparation.nativeObserved(level, x, z, size * 0.7071067811865476 + 16.0));
     }
 
     boolean nativeDh() { return nativeDh; }
-    boolean hasBudget(ServerLevel level) { return CampaignFarPreparation.hasBudget(level, nativeDh); }
+    boolean hasBudget(ServerLevel level) { return construction ? CampaignConstruction.hasBudget(level) : CampaignFarPreparation.hasBudget(level, nativeDh); }
     boolean observed(ServerLevel level) {
+        if (construction) return CampaignConstruction.enabled(level);
         double x = window.x0 + window.size / 2, z = window.z0 + window.size / 2;
         double extent = window.size * 0.7071067811865476 + 16.0;
         return nativeDh ? CampaignFarPreparation.nativeObserved(level, x, z, extent)

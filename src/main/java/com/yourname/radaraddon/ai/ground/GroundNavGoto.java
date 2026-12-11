@@ -70,6 +70,7 @@ public final class GroundNavGoto {
 
 	/** Drops the routed drive (the caller stops the vehicle). */
 	public static void stop(long shipId) {
+        com.yourname.radaraddon.campaign.CampaignConstruction.forget(shipId);
 		GroundNavPilot p = PILOTS.remove(shipId);
 		if (p != null && reservations != null) reservations.release(p.id);
 		SPEED.remove(shipId);
@@ -113,6 +114,9 @@ public final class GroundNavGoto {
 			if (!GroundNavLink.feed(sid, STATE)) {
 				continue;
 			}
+            if (!p.arrived() && GroundPilots.modelOf(sid) == GroundModel.TRUCK)
+                com.yourname.radaraddon.campaign.CampaignConstruction.focus(world,sid,STATE.x,STATE.z,p.goalX,p.goalZ);
+            else com.yourname.radaraddon.campaign.CampaignConstruction.forget(sid);
 			if (GroundNavLink.driverBusy(sid)) p.follower.touchProgress(budget.tick);
 			com.yourname.radaraddon.ai.ground.nav.GroundDriveIntent in = p.tick(STATE, NONE, 0, budget);
 			GroundNavBridge.cap(in, SPEED.getOrDefault(sid, Double.NaN));

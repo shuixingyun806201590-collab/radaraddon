@@ -33,5 +33,22 @@ public final class NativeCityRoutingChecks {
         claims=DhPoiServer.claims;pond.prepare(world,ChunkPos.asLong(8,8),owner);check(DhPoiServer.claims==claims,"pond continues selected legacy route");pond.release(null,ChunkPos.asLong(8,8),owner);check(world.held.isEmpty(),"pond legacy shutdown release");
         DhPoiServer.enabled=false;
         System.out.println("PASS NativeCityRoutingChecks "+checks+" additional native/mixed/pond lifecycle checks; no live Forge/DH claim");
+        constructionRoute();
+    }
+
+    private static void constructionRoute() throws Exception {
+        var level = CityFarChecks.ProbeLevel.create(); level.autoReady = true;
+        com.yourname.radaraddon.dh.DhPoiServer.enabled = false;
+        com.yourname.radaraddon.dhground.DhGroundConfig.cities = false;
+        CampaignConstruction.active = true;
+        if (!CampaignCityFarWork.allowed(level, 0, 0, 32)) throw new AssertionError("construction must not require DH viewer");
+        var far = new CampaignCityFarWork(level, 0, 0, 32, java.util.UUID.randomUUID());
+        far.claim(level, 0L);
+        if (CampaignConstruction.claims == 0) throw new AssertionError("city did not use construction lease");
+        CampaignConstruction.active = false;
+        if (far.observed(level)) throw new AssertionError("disabled campaign still observed");
+        far.release(level);
+        if (CampaignConstruction.releases == 0) throw new AssertionError("lease changed backend on disable");
+        System.out.println("PASS city construction without DH viewer and original-backend release");
     }
 }

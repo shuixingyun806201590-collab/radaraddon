@@ -14,20 +14,23 @@ final class CampaignFarLease {
     private final Set<Long> chunks = new LinkedHashSet<>();
     private ServerLevel level;
     private final boolean nativeDh;
+    private boolean construction;
 
     CampaignFarLease(UUID owner, boolean nativeDh) { this.owner = owner; this.nativeDh = nativeDh; }
 
     boolean prepare(ServerLevel requested, long chunk) {
         if (level != null && level != requested) release();
-        if (level == null) level = requested;
+        if (level == null) { level = requested; construction = CampaignConstruction.enabled(requested); }
         chunks.add(chunk);
+        if (construction) return CampaignConstruction.prepare(level, owner, chunk);
         return nativeDh ? DhPoiServer.prepareChunk(level, ChunkPos.getX(chunk), ChunkPos.getZ(chunk), owner)
                 : DhGroundObjectServer.prepareChunk(level, ChunkPos.getX(chunk), ChunkPos.getZ(chunk), owner);
     }
 
     void release(long chunk) {
         if (level == null || !chunks.remove(chunk)) return;
-        if (nativeDh) DhPoiServer.releasePrepared(level, ChunkPos.getX(chunk), ChunkPos.getZ(chunk), owner);
+        if (construction) CampaignConstruction.release(level, owner, chunk);
+        else if (nativeDh) DhPoiServer.releasePrepared(level, ChunkPos.getX(chunk), ChunkPos.getZ(chunk), owner);
         else DhGroundObjectServer.releasePrepared(level, ChunkPos.getX(chunk), ChunkPos.getZ(chunk), owner);
         if (chunks.isEmpty()) level = null;
     }

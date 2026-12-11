@@ -24,7 +24,7 @@ import java.util.Map;
 
 /**
  * Lays one zone's planned edges section by section (RoadSection.SECTION centerline blocks each) under a per-tick block budget,
- * only where every chunk the section touches is loaded right now (getChunkNow; nothing is ever loaded for a road). A section
+ * only after every chunk the section touches is ready (bounded shared non-ticking preparation). A section
  * whose footprint meets a block that must be kept is marked blocked and skipped, so the road stops short of a player's yard
  * instead of cutting through it. Every block written goes through the zone's journal (prior + placed). setBlock flags:
  * UPDATE_CLIENTS | UPDATE_KNOWN_SHAPE | UPDATE_SUPPRESS_DROPS (no neighbour updates, no shape cascade, nothing dropped);
@@ -37,7 +37,15 @@ final class CampaignRoadBuilder {
     /** Pending (edgeId, section) pairs, interleaved as two ints. */
     private final IntArrayList pending = new IntArrayList();
     private final Map<Integer, RoadLine> lines = new HashMap<>();
-    private int cursor;
+    private int cursor, priorityCursor;
+    private final java.util.UUID prepareOwner = java.util.UUID.randomUUID();
+    private ServerLevel prepareLevel;
+    private int prepareEdge = -1, prepareSection = -1;
+    private long prepareSince, retryKey = Long.MIN_VALUE, retryAt;
+    private void releasePrepared() {
+        if (prepareLevel != null) CampaignConstruction.release(prepareLevel, prepareOwner);
+        prepareLevel = null; prepareEdge = prepareSection = -1;
+    }
     /** Section under construction: its ops (x,y,z,kind,lateral ×5) and how far we got. */
     private int curEdge = -1, curSection = -1, curIndex;
     private int[] curOps;
@@ -97,6 +105,7 @@ final class CampaignRoadBuilder {
     private final it.unimi.dsi.fastutil.longs.LongOpenHashSet maintenance = new it.unimi.dsi.fastutil.longs.LongOpenHashSet(), seams = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
 
     void reset(RoadGraph g) {
+        releasePrepared();
         maintenance.clear();
         seams.clear();
         pending.clear();
@@ -177,20 +186,35 @@ final class CampaignRoadBuilder {
 
     /** RD-4: {@code allowed} gates new sections to edges that passed their virtual run (or were started before). */
     int tick(ServerLevel l, RoadGraph g, CampaignRoadJournal journal, CampaignRoadGround ground, int budget, boolean[] dirty, java.util.function.Predicate<RoadEdge> allowed) {
+        if (!CampaignConstruction.turn(l, 1)) return 0;
         int written = 0;
         int looked = 0, scanned = 0;
         // RD-3: a rebuild walks sections that are mostly built already (nothing to write): reads count too, 1/16 of a write each
         while (written < budget && scanned < budget * 16 && (curOps != null || !pending.isEmpty()) && looked < 64) {
             if (curOps == null) {
                 looked++;
+                if (prepareLevel == null && looked == 1 && CampaignConstruction.hasFocus(l)) {
+                    double best = Double.POSITIVE_INFINITY;
+                    for (int n=0; n<Math.min(128,pending.size()/2); n++) {
+                        if (priorityCursor >= pending.size()) priorityCursor=0;
+                        int at=priorityCursor; priorityCursor+=2;
+                        RoadEdge candidate=g.edge(pending.getInt(at));
+                        if(candidate==null || !candidate.usable() || !allowed.test(candidate)) continue;
+                        RoadLine path=line(candidate); int sample=pending.getInt(at+1)*RoadSection.SECTION;
+                        if(sample>=path.n) continue;
+                        double score=CampaignConstruction.priority(l,path.x[sample],path.z[sample]);
+                        if(score<best) {best=score;cursor=at;}
+                    }
+                }
                 if (cursor >= pending.size()) cursor = 0;
                 int edgeId = pending.getInt(cursor), section = pending.getInt(cursor + 1);
                 RoadEdge e = g.edge(edgeId);
-                if (e == null || !e.usable()) { removeAt(cursor); continue; }
+                if ((((long)edgeId<<32)|(section&0xffffffffL)) == retryKey && l.getGameTime()<retryAt) {cursor+=2;continue;}
+                if (e == null || !e.usable()) { releasePrepared(); removeAt(cursor); continue; }
                 boolean repairing = maintenance.contains(((long) edgeId << 32) | (section & 0xffffffffL));
                 if (!repairing && !allowed.test(e)) { cursor += 2; continue; }   // not verified yet: wait
                 RoadLine line = line(e);
-                if (!loaded(l, line, section)) { cursor += 2; continue; }
+                if (!prepared(l, line, edgeId, section)) break;
                 List<int[]> ops = new ArrayList<>();
                 // round 10: dressing sees every planned road of the zone, not only its own
                 RoadGroundProbe probe = RoadGroundProbe.forEdge(ground, g, e.id, params);
@@ -200,7 +224,7 @@ final class CampaignRoadBuilder {
                 boolean ok = seams.contains(key) ? RoadSeams.ops(line, section, params, probe, e.id * 977L + zone, sink)
                         : RoadSection.ops(line, section, params, probe, e.id * 977L + zone, sink);
                 removeAt(cursor);
-                if (!ok) seams.remove(key);
+                if (!ok) { releasePrepared(); seams.remove(key); }
                 if (!ok && maintenance.remove(key)) continue;
                 if (!ok) {
                     e.blockedSections++;
@@ -221,10 +245,11 @@ final class CampaignRoadBuilder {
             }
             RoadEdge e = g.edge(curEdge);
             RoadLine line = e == null ? null : line(e);
-            if (e == null || !loaded(l, line, curSection)) { curOps = null; if (e != null) { pending.add(curEdge); pending.add(curSection); } continue; } // chunk went away: redo later (ops are idempotent)
+            if (e == null) { releasePrepared(); curOps = null; continue; }
+            if (!prepared(l, line, curEdge, curSection)) return written; // retain partial progress while waiting
             BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
             int sea = l.getSeaLevel();
-            while (curIndex < curCount && written < budget && scanned < budget * 16) {
+            while (curIndex < curCount && written < budget && scanned < budget * 16 && CampaignConstruction.work(l)) {
                 int o = curIndex * 5;
                 int x = curOps[o], y = curOps[o + 1], z = curOps[o + 2], kind = curOps[o + 3];
                 curIndex++;
@@ -234,7 +259,7 @@ final class CampaignRoadBuilder {
                 if (CampaignVillages.owns(l, pos)) {
                     CampaignRoads.obstacle(l, zone, x, z);
                     e.blockedSections++; blockedTotal++; setDone(e, curSection); dirty[0] = true;
-                    curOps = null;
+                    curOps = null; releasePrepared();
                     break;
                 }
                 if (CampaignProtection.locked(l, pos)) continue;
@@ -246,7 +271,7 @@ final class CampaignRoadBuilder {
                 // RD-3: a felled trunk tells its leaves, which then decay as in vanilla instead of floating.
                 // Round 7 (screenshot: leaf clumps hanging beside the road): cleared leaves tell theirs too, or the canopy left outside the
                 // corridor never re-counts its distance to a log and never decays.
-                if (l.setBlock(pos, want, kind == RoadKind.OP_RAIL || kind == RoadKind.OP_POST || kind == RoadKind.OP_LANTERN || kind == RoadKind.OP_LIGHT ? RAIL_FLAGS
+                if (CampaignFarPreparation.setBlock(l, pos, want, kind == RoadKind.OP_RAIL || kind == RoadKind.OP_POST || kind == RoadKind.OP_LANTERN || kind == RoadKind.OP_LIGHT ? RAIL_FLAGS
                         : kind == RoadKind.OP_CLEAR && (cur.is(net.minecraft.tags.BlockTags.LOGS) || cur.is(net.minecraft.tags.BlockTags.LEAVES) || CampaignRoadGround.treeName(cur)) ? Block.UPDATE_ALL : FLAGS)) {
                     written++;
                     if (kind == RoadKind.OP_CLEAR) clearedTotal++; else placedTotal++;
@@ -265,10 +290,12 @@ final class CampaignRoadBuilder {
                 if (first && !params.mut(RoadParams.MUT_NO_SEAM_REPAIR))
                     for (long q : RoadSeams.partners(g, params, curEdge, curSection, id -> line(g.edge(id)))) seam((int) (q >>> 32), (int) q);
                 mark(line, curSection);
+                releasePrepared();
                 dirty[0] = true;
                 curOps = null;
                 if (allDone(e, line)) { e.state = e.state == RoadEdge.FERRY ? RoadEdge.FERRY : RoadEdge.BUILT; RadarAddonMod.LOGGER.info("Campaign road {} zone {} complete ({} blocked sections)", e.id, zone, e.blockedSections); }
             }
+            break; // never generate a second section operation list in this tick
         }
         return written;
     }
@@ -336,6 +363,27 @@ final class CampaignRoadBuilder {
     }
 
     /** Every chunk the section's footprint (half width + 2, piers below) can touch is loaded now. */
+    private boolean prepared(ServerLevel l, RoadLine line, int edge, int section) {
+        long key=((long)edge<<32)|(section&0xffffffffL);
+        if (key==retryKey && l.getGameTime()<retryAt) return false;
+        if (prepareLevel != null && (prepareLevel != l || prepareEdge != edge || prepareSection != section)) releasePrepared();
+        if (prepareLevel == null && loaded(l, line, section)) return true;
+        int from = section * RoadSection.SECTION, to = Math.min(line.n, from + RoadSection.SECTION), r = reach();
+        if (from >= to) return true;
+        int minX=Integer.MAX_VALUE,minZ=Integer.MAX_VALUE,maxX=Integer.MIN_VALUE,maxZ=Integer.MIN_VALUE;
+        for(int i=from;i<to;i++) { minX=Math.min(minX,line.x[i]-r);maxX=Math.max(maxX,line.x[i]+r);
+            minZ=Math.min(minZ,line.z[i]-r);maxZ=Math.max(maxZ,line.z[i]+r); }
+        if (prepareLevel==null) prepareSince=l.getGameTime();
+        prepareLevel=l; prepareEdge=edge; prepareSection=section;
+        boolean ready=CampaignConstruction.prepareBounds(l, prepareOwner, minX, minZ, maxX, maxZ);
+        if(ready) prepareSince=l.getGameTime();
+        else if(l.getGameTime()-prepareSince>1200) {
+            retryKey=key;retryAt=l.getGameTime()+200;releasePrepared();
+            RadarAddonMod.LOGGER.warn("Road preparation deferred: zone {} edge {} section {}",zone,edge,section);
+        }
+        return ready;
+    }
+
     private boolean loaded(ServerLevel l, RoadLine line, int section) {
         int from = section * RoadSection.SECTION, to = Math.min(line.n, from + RoadSection.SECTION);
         if (from >= to) return true;

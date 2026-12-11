@@ -92,6 +92,7 @@ final class CampaignCityBuild {
         }
         if (st != CampaignCityData.SITED && st != CampaignCityData.BUILDING) return 0;
         CampaignCityWork w = work(zone);
+        if (CampaignConstruction.enabled(l) && !CampaignConstruction.turn(l, 2)) return 0;
         if (st == CampaignCityData.BUILDING) return build(l, cd, zone, w, budget);
         return prepare(l, d, cd, zone, w);
     }
@@ -138,7 +139,7 @@ final class CampaignCityBuild {
                 }
                 cd.ex[zone] = entry[0]; cd.ez[zone] = entry[1]; cd.ey[zone] = entry[2];
                 w.heights = new CityHeights(x0, z0, size, l.getSeaLevel());
-                if (!close) w.far = new CampaignCityFarWork(l, x0, z0, size, OWNERS[zone]);
+                if (!close || CampaignConstruction.enabled(l)) w.far = new CampaignCityFarWork(l, x0, z0, size, OWNERS[zone]);
                 w.attempts = 0; w.snapX = 0; w.phase = 1; w.band = 0; w.requested = false; w.loaded = false;
                 CampaignCities.tell(l, zone, "开始准备" + (cd.own[zone] ? "（还没有路通到，自己开进城口）" : "")
                         + (w.far == null ? "：分 " + bands(x0, size) + " 片读取地形，然后规划" : "：提前逐区块读取地形，完成后规划并施工"));
@@ -374,7 +375,7 @@ final class CampaignCityBuild {
             w.far.release(l); w.releasePondDependencies(); w.far = null;
         }
         boolean remote = CampaignCityFarWork.allowed(l, cd.x[zone], cd.z[zone], size) && (w.far != null ? w.far.hasBudget(l) : CampaignCityFarWork.hasBudget(l, cd.x[zone], cd.z[zone], size));
-        if (remote && w.far == null && !near(l, cd.x[zone], cd.z[zone], cd.radius[zone] + NEAR)) {
+        if (remote && w.far == null && (CampaignConstruction.enabled(l) || !near(l, cd.x[zone], cd.z[zone], cd.radius[zone] + NEAR))) {
             if (w.localShapes != null) { w.localShapes.release(l); w.localShapes = null; }
             w.far = new CampaignCityFarWork(l, cd.x[zone] - size / 2, cd.z[zone] - size / 2, size, OWNERS[zone]);
         }

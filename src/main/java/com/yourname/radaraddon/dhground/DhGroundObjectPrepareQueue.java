@@ -14,13 +14,18 @@ public final class DhGroundObjectPrepareQueue<W> {
     public static final int MAX_PENDING = 256, MAX_ACTIVE = 4, MAX_READY = 4, MAX_HOLDERS = 4;
     public static final int HOLD_TICKS = 40, REQUEST_TICKS = 1200, COPY_TICKS = 200, RETRY_TICKS = 200;
     private final DhGroundObjectPrepareBackend<W> backend;
+    private final int maxReady;
     private final LinkedHashMap<DhGroundObjectPrepareKey<W>, DhGroundObjectPrepareEntry<W>> pending = new LinkedHashMap<>();
     private final LinkedHashMap<DhGroundObjectPrepareKey<W>, DhGroundObjectPrepareEntry<W>> active = new LinkedHashMap<>();
     private final LinkedHashMap<DhGroundObjectPrepareKey<W>, Long> retry = new LinkedHashMap<>();
     private long ticketSequence;
     public long started, completed, cancelled, failed, timedOut, pressureTicks;
 
-    public DhGroundObjectPrepareQueue(DhGroundObjectPrepareBackend<W> backend) { this.backend = backend; }
+    public DhGroundObjectPrepareQueue(DhGroundObjectPrepareBackend<W> backend) { this(backend, MAX_READY); }
+    /** A bounded construction footprint may need more ready chunks, never more concurrent generation. */
+    public DhGroundObjectPrepareQueue(DhGroundObjectPrepareBackend<W> backend, int maxReady) {
+        this.backend = backend; this.maxReady = Math.max(MAX_READY, Math.min(64, maxReady));
+    }
 
     public boolean offer(W world, int x, int z, double priority, long tick, UUID owner) {
         if (world == null || !Double.isFinite(priority) || !backend.wanted(world, x, z)) return false;
@@ -106,7 +111,7 @@ public final class DhGroundObjectPrepareQueue<W> {
         int limit = Math.max(0, Math.min(MAX_ACTIVE, concurrency));
         if (limit == 0) { clear(); return; }
         // At most one new vanilla request per server tick; completion never waits on generation.
-        for (int skipped = 0; inFlightCount() < limit && active.size() < limit + MAX_READY && !pending.isEmpty() && skipped < 16; skipped++) {
+        for (int skipped = 0; inFlightCount() < limit && active.size() < limit + maxReady && !pending.isEmpty() && skipped < 16; skipped++) {
             DhGroundObjectPrepareEntry<W> next = null;
             double best = Double.POSITIVE_INFINITY;
             for (DhGroundObjectPrepareEntry<W> e : pending.values()) {

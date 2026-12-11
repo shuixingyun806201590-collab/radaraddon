@@ -4,6 +4,7 @@
 The level, ticket service, road classification and planner are explicit test boundaries.
 This does not substitute net.minecraft classes or claim an actual Forge server run.
 """
+import os
 import argparse
 import importlib.util
 from pathlib import Path
@@ -57,6 +58,11 @@ public static boolean available(ServerLevel l){return enabled;}public static boo
 public static boolean hasBudget(ServerLevel l){return budget;}public static boolean prepareChunk(ServerLevel l,int x,int z,UUID owner){claims++;return CityFarChecks.prepare(l,x,z,owner);}
 public static void releasePrepared(ServerLevel l,int x,int z,UUID owner){releases++;CityFarChecks.release(l,x,z,owner);}public static void changed(ServerLevel l,int x,int z){if(enabled)CityFarChecks.changed(l,x,z);}}
 """
+    # These tests exercise the legacy DH/FarMesh paths; the actual construction backend has its own asynchronous tests.
+    fixtures[P + "campaign/CampaignConstruction.java"] = """package com.yourname.radaraddon.campaign;
+import net.minecraft.server.level.ServerLevel;import java.util.UUID;
+final class CampaignConstruction {static boolean active;static int claims,releases;static boolean enabled(ServerLevel l){return active;}static boolean hasBudget(ServerLevel l){return true;}static boolean work(ServerLevel l){return true;}static boolean turn(ServerLevel l,int lane){return true;}static void family(UUID a,UUID b){}static boolean prepare(ServerLevel l,UUID o,long c){claims++;return l.getChunkSource().getChunkNow((int)c,(int)(c>>32))!=null;}static void release(ServerLevel l,UUID o,long c){releases++;}}
+"""
     return fixtures
 
 
@@ -82,16 +88,16 @@ def main():
         files.append(file)
     for name, content in fixtures.items():
         file = out / "compile-fixtures" / name
-        file.parent.mkdir(parents=True, exist_ok=True); file.write_text(content); files.append(file)
+        file.parent.mkdir(parents=True, exist_ok=True); file.write_text(content, encoding="utf-8"); files.append(file)
     cp = (args.runtime / "classpath.txt").read_text().strip()
     jobs = [
         ("compile", ["java", "-m", "jdk.compiler/com.sun.tools.javac.Main", "-source", "17", "-target", "17", "-Xlint:-options",
                      "-proc:none", "-encoding", "UTF-8", "-cp", cp, "-d", str(classes), *map(str, files)]),
-        ("checks", ["java", "-ea", "-Xmx768m", "-XX:ActiveProcessorCount=4", "-cp", str(classes) + ":" + cp,
+        ("checks", ["java", "-ea", "-Xmx768m", "-XX:ActiveProcessorCount=4", "-cp", str(classes) + os.pathsep + cp,
                     "com.yourname.radaraddon.campaign.NativeCityRoutingChecks"]),
-        ("near-shapes", ["java", "-ea", "-Xmx768m", "-XX:ActiveProcessorCount=4", "-cp", str(classes) + ":" + cp,
+        ("near-shapes", ["java", "-ea", "-Xmx768m", "-XX:ActiveProcessorCount=4", "-cp", str(classes) + os.pathsep + cp,
                     "com.yourname.radaraddon.campaign.NearShapeCompletionChecks"]),
-        ("shape-edits", ["java", "-ea", "-Xmx768m", "-XX:ActiveProcessorCount=4", "-cp", str(classes) + ":" + cp,
+        ("shape-edits", ["java", "-ea", "-Xmx768m", "-XX:ActiveProcessorCount=4", "-cp", str(classes) + os.pathsep + cp,
                     "com.yourname.radaraddon.campaign.ShapeEditBetweenSlicesChecks"]),
     ]
     for name, command in jobs:

@@ -1,0 +1,42 @@
+package com.yourname.radaraddon.campaign;
+import java.util.*;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.server.ServerStoppedEvent;
+import net.minecraftforge.event.level.LevelEvent;
+public final class ConstructionChecks {
+ static int checks;
+ static void ok(boolean b,String why){checks++;if(!b)throw new AssertionError(why);}
+ static void tick(ServerLevel l,boolean complete)throws Exception {
+  l.server.tick++; CampaignConstruction.onTick(new TickEvent.ServerTickEvent());
+  Thread.sleep(2); if(complete)l.cache.finish();
+ }
+ static void reset(){CampaignConstruction.stopped(new ServerStoppedEvent());CampaignSavedData.INSTANCE.paused=false;}
+ static void waitIssued(ServerLevel l,int n)throws Exception {long until=System.nanoTime()+2_000_000_000L;while(l.cache.issued<n&&System.nanoTime()<until)Thread.sleep(1);ok(l.cache.issued>=n,"async dispatcher issued");}
+ public static void main(String[] args)throws Exception {
+  ServerLevel l=new ServerLevel();UUID a=UUID.randomUUID(),b=UUID.randomUUID(),child=UUID.randomUUID();boolean ready=false;
+  for(int i=0;i<100&&!ready;i++){ready=CampaignConstruction.prepareBounds(l,a,-32,-32,63,63);CampaignConstruction.prepare(l,b,ChunkPos.asLong(100,100));tick(l,true);}
+  ok(ready,"36-chunk footprint completes without player chunk");ok(l.cache.peak<=64,"bounded ready footprint");ok(!l.cache.loaded.contains(ChunkPos.asLong(100,100)),"second task waits fairly");
+  long shared=ChunkPos.asLong(-2,-2),dependency=ChunkPos.asLong(5,5);
+  for(int i=0;i<8;i++){CampaignConstruction.prepareBounds(l,a,-32,-32,63,63);CampaignConstruction.prepare(l,b,ChunkPos.asLong(100,100));CampaignConstruction.family(child,a);CampaignConstruction.prepare(l,child,shared);CampaignConstruction.prepare(l,child,dependency);tick(l,true);}
+  ok(CampaignConstruction.prepare(l,child,dependency),"nested city dependency joins active family");
+  CampaignConstruction.release(l,child);ok(CampaignConstruction.prepare(l,a,shared),"child release preserves parent shared lease");
+  CampaignConstruction.release(l,a);ready=false;for(int i=0;i<8&&!ready;i++){ready=CampaignConstruction.prepare(l,b,ChunkPos.asLong(100,100));tick(l,true);}ok(ready,"queued task advances after release");
+  CampaignConstruction.release(l,b);tick(l,true);ok(l.cache.tickets.isEmpty(),"all tickets released");
+  ok(!CampaignConstruction.prepareBounds(l,a,0,0,1023,1023),"oversized footprint rejected");ok(!CampaignConstruction.prepare(l,a,ChunkPos.asLong(999,0)),"shipyard rejected");l.live=false;ok(!CampaignConstruction.prepare(l,a,0),"fake world rejected");l.live=true;
+  reset();l=new ServerLevel();l.server.mspt=40;for(int i=0;i<6;i++){CampaignConstruction.prepare(l,a,0);tick(l,false);}ok(l.cache.issued==0,"pressure forbids new generation");
+  l.server.mspt=10;CampaignConstruction.prepare(l,a,0);tick(l,false);waitIssued(l,1);
+  CampaignConstruction.release(l,a);CampaignConstruction.prepare(l,b,ChunkPos.asLong(1,0));tick(l,false);ok(l.cache.issued==1,"cancelled subscriber retains physical permit");
+  l.cache.finish();for(int i=0;i<5;i++){CampaignConstruction.prepare(l,b,ChunkPos.asLong(1,0));tick(l,true);}ok(l.cache.issued==2,"physical completion frees permit");
+  CampaignSavedData.INSTANCE.paused=true;tick(l,true);ok(l.cache.tickets.isEmpty(),"pause releases tickets");
+  reset();l=new ServerLevel();CampaignConstruction.prepare(l,a,0);tick(l,false);waitIssued(l,1);CampaignConstruction.unload(new LevelEvent.Unload(l));ok(l.cache.tickets.isEmpty(),"unload releases in-flight tickets");l.cache.finish();
+  reset();l=new ServerLevel();for(int i=0;i<5;i++){CampaignConstruction.prepare(l,a,0);tick(l,true);}for(int i=0;i<45;i++)tick(l,true);ok(l.cache.tickets.isEmpty(),"owner expiry");
+  reset();l=new ServerLevel();ready=false;
+  for(int i=0;i<160&&!ready;i++){ready=CampaignConstruction.prepareBounds(l,a,-64,-64,63,63);tick(l,true);}
+  ok(ready&&l.cache.peak==64,"full 64-chunk footprint progresses with one physical request");
+  ok(!CampaignConstruction.prepare(l,a,ChunkPos.asLong(99,99)),"65th chunk denied");
+  CampaignConstruction.release(l,a);tick(l,true);ok(l.cache.tickets.isEmpty(),"full footprint releases");
+  reset();System.out.println("PASS construction checks="+checks+"; actual scheduler/backend/queue, controlled asynchronous boundary; not live Forge");
+ }
+}

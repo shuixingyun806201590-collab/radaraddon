@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Exercise actual CityBuild -> durable pond -> actual global preparation queue with six/eight cities and real MC block/fluid types."""
+import os
 import argparse,json,shutil,subprocess
 from pathlib import Path
 from run_city_checks import make_fixtures,ROOT,HERE,P
@@ -33,9 +34,9 @@ final class CampaignCityPondIntents {static Path file(ServerLevel l,int city){re
   files=[a.baseline_source/file.relative_to(base) if file.is_relative_to(base) and (a.baseline_source/file.relative_to(base)).is_file() else file for file in files]
  files += [ROOT/'src/main/java'/P/'dhground'/(n+'.java') for n in ['DhGroundObjectPrepareQueue','DhGroundObjectPrepareBackend','DhGroundObjectPrepareEntry','DhGroundObjectPrepareKey']]
  for name,source in fixtures.items():
-  file=out/'fixtures'/name;file.parent.mkdir(parents=True,exist_ok=True);file.write_text(source);files.append(file)
+  file=out/'fixtures'/name;file.parent.mkdir(parents=True,exist_ok=True);file.write_text(source,encoding="utf-8");files.append(file)
  cp=(a.runtime/'classpath.txt').read_text().strip()
- jobs=[('compile',['java','-m','jdk.compiler/com.sun.tools.javac.Main','-source','17','-target','17','-proc:none','-encoding','UTF-8','-cp',cp,'-d',str(classes),*map(str,files)]),('checks',['java','-ea','-Xmx768m','-XX:ActiveProcessorCount=4','-cp',str(classes)+':'+cp,'com.yourname.radaraddon.campaign.DurablePondProgressChecks',str(out/'worlds')])]
+ jobs=[('compile',['java','-m','jdk.compiler/com.sun.tools.javac.Main','-source','17','-target','17','-proc:none','-encoding','UTF-8','-cp',cp,'-d',str(classes),*map(str,files)]),('checks',['java','-ea','-Xmx768m','-XX:ActiveProcessorCount=4','-cp',str(classes)+os.pathsep+cp,'com.yourname.radaraddon.campaign.DurablePondProgressChecks',str(out/'worlds')])]
  for name,cmd in jobs:
   r=subprocess.run(cmd,cwd=out,text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=120);(out/(name+'.txt')).write_text(r.stdout);print(r.stdout,end='',flush=True)
   if r.returncode:
