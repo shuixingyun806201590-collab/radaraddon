@@ -1,6 +1,7 @@
 """Generate exact SRG companion Mixins from the jars actually used by the frozen full-pack test."""
 from pathlib import Path
-import argparse,hashlib,json,os,re,subprocess,zipfile
+import argparse,hashlib,io,json,os,re,subprocess,zipfile
+from validate_height_selectors import validate as validate_height_selectors
 
 HERE=Path(__file__).resolve().parent
 BENCH=Path('D:/CodexBuilds/flight-stalls-1211')
@@ -97,11 +98,14 @@ def run(args):
     return p.stdout
 
 def main():
-    parser=argparse.ArgumentParser();parser.add_argument('--version',choices=['v5'],default='v5');args=parser.parse_args()
+    parser=argparse.ArgumentParser();parser.add_argument('--version',choices=['v7'],default='v7');args=parser.parse_args()
     generated=BUILD/'generated';generated.mkdir(exist_ok=True)
     classes=BUILD/'classes';classes.mkdir(exist_ok=True)
     manifest=[];parsed={};groups={};roots=[]
-    fullcp=CP_TEXT+os.pathsep+str(BENCH/'probe-gpu-v2.jar')
+    with zipfile.ZipFile(PACK/'mods/embeddium-0.3.31+mc1.20.1.jar') as outer:
+        with zipfile.ZipFile(io.BytesIO(outer.read('META-INF/jarjar/mixinextras-forge-0.3.5.jar'))) as nested:
+            extras=BUILD/'mixinextras-0.3.5.jar';extras.write_bytes(nested.read('META-INF/jars/MixinExtras-0.3.5.jar'))
+    fullcp=CP_TEXT+os.pathsep+str(BENCH/'probe-gpu-v2.jar')+os.pathsep+str(extras)
     for target,name,client,root in REQUESTS+DETAIL_REQUESTS:
         if target not in parsed:
             raw=run(['javap','-p','-s','-classpath',fullcp,target])
@@ -172,6 +176,15 @@ def main():
         assert source.count(before)==1,before
         source=source.replace(before,after)
     probe=generated/'FlightPerfProbe.java';probe.write_text(source,encoding='utf-8');files.append(probe)
+    source=source.replace('flightperf.trace.FlightTrace.phase(flight);','flightperf.trace.FlightTrace.phase(flight);flightperf.trace.FlightHeightTrace.phase(flight);')
+    source=source.replace('flightperf.trace.FlightTrace.finish();','flightperf.trace.FlightTrace.finish();flightperf.trace.FlightHeightTrace.finish(OUT);')
+    probe.write_text(source,encoding='utf-8')
+    files.append(HERE/'FlightHeightTrace.java')
+    selector_checks=[]
+    for name in ('HeightCampaignMixin','HeightProviderMixin','HeightQueueMixin','HeightWorkerMixin'):
+        selector_checks.extend(validate_height_selectors((HERE/(name+'.java')).read_text(encoding='utf-8'),fullcp))
+        files.append(HERE/(name+'.java'));cfg['mixins'].append(name)
+    (BUILD/'height-selectors.json').write_text(json.dumps(selector_checks,indent=2),encoding='utf-8')
     files.extend(HERE.glob('FlightTrace*.java'))
     run(['javac','--release','17','-proc:none','-encoding','UTF-8','-cp',fullcp,'-d',str(classes),*map(str,files)])
     out=BENCH/('probe-trace-'+args.version+'.jar')

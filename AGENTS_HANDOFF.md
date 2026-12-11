@@ -4,7 +4,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
-- 战区低空/PAC卡顿 / 本会话 Codex：[卡](docs/ai/tasks/2026-12-11-flight-stalls.md)，integrate-sead-dead-20261210。先查全链再优化，生产冻结1577/B143901F未部署；诊断738000215已推。v5 D40B09B4的JFR关闭实机确认，133737自然受损INCOMPLETE879，300–700为12.17FPS/17.16TPS，ON同窗9.66/16.77，单轮不归净差，仍未流畅。地图保存长顿挫确证；战区整tick位移进入按1/80秒换算的query，预取主路径2秒→8秒已独立核实，下一步关联实际入队/完成来源，不等于4倍CPU。当前无MC或其他任务进程；旧测试世界完整归档且NTFS无损压缩完成，C约6.27GiB/D约3.26GiB，下轮前需再移一份旧测试世界。原C640包/配置/存档未改。
+- 战区低空/PAC卡顿 / 本会话 Codex：[卡](docs/ai/tasks/2026-12-11-flight-stalls.md)，integrate-sead-dead-20261210。先查全链再优化，生产冻结1577/B143901F未部署。v7 4E3CA3D6实机来源关联成功，140749受损INCOMPLETE583；300–580主query第二次预取505次/平均1760m，新入队555，完成515耗CPU13.08s/分配1.422GB；显式同505次平均440m。来源守恒独立复核，无丢/漏标签；不等于缩距净节省。下一步仅测试副本单变量把main预取速度按整tick换算，对照FPS/TPS，生产仍冻结。当前无MC/测试任务；C余3.48GiB/D余2.77GiB，下轮前需无损腾空间。正式C640包/配置/存档未改。
 - 机载HUD筛选 / 本会话 Codex：基线 e0fd1ef61，独立 integrate-sead-dead-20261210；占用机载目标分类随观测传递、HUD绘制/选择、配置与网络协议；[卡](docs/ai/tasks/2026-12-10-airborne-hud-filter.md)。地空与大小交集、默认全显；源码529ca4787d33 / clean，协议384；199+30+39119+554+51检查、独立审查及reobf/seal过。海猴旧9F8A4295已备份并换C6405611，回读一致；真实字体/缩放/联网待验，专服未同步。
 - 大陆采样崩溃 / 本会话 Codex：[卡](docs/ai/tasks/2026-12-10-continent-beardifier-crash.md)；integrate-sead-dead-20261210 源码 e33c6b499208 已提交并推送GitHub。空 Beardifier 改零结构密度；合入现装 PR31 DH/PR32天气，保留PAC。40+46专项、旧版反例、独立源码审查、reobf/seal过；海猴已备份 E153149D 并换 9F8A4295。整合包实机/矿物并发另待验，专服未同步。
 - PAC SEAD/DEAD / 本会话 Codex：integrate-sead-dead-20261210@4f1098cbe起，独立工作树；占用campaign PAC生命周期/地图/局部防空接线，[卡](docs/ai/tasks/2026-12-10-pac-sead-dead.md)。源码0f126c65824e已推；46项状态/NBT与reobf/seal通过，独立源码阻断已修。原海猴416042EC已被后续组包替换，本轮合线9F8A4295恢复完整PAC流程，旧C26017A3/D7F7FA44保留；新增/campaign test pac|off，协议12，实机待用户体验、专服未同步。
