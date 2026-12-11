@@ -24,3 +24,5 @@
 - 独立 Java helper+Python静态边界检查：`tools/ai/sead_optimization_20261211/lowflight/run_check.py`。
 - 真正 Forge/ModLauncher+实机同世界同航线 P95/P99，CE、DH加载/延迟、Planner finished/progress等价：**NOT_RUN**。
 - 不涉及网络字段/NBT/ModRegistryID。未合/未部署；不自动关闭正在运行的用户游戏。
+
+- 本机会话统一构建回执：三会话源码5a7086508515已合线并同步GitHub；编译、PAC70项/低空11项和reobf/seal通过，3B0C21D5已部署海猴并备份55D8。实机/专服未验未同步，完整边界及失败入口记录见[交付卡](2026-12-11-flight-stalls.md)。
