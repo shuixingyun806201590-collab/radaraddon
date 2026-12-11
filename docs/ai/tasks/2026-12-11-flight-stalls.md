@@ -272,3 +272,6 @@
 - 复用131648已有JFR，world样本见GearVertexWriter、SamMeshVertices、NearCoverage；HUD样本主要含物品模型/BB和VMod，并非仅雷达HUD。当前直接修改SamMeshVertices：raw-bit相同的四顶点法线每面变换一次，不同/正负0仍原逐顶点；SamNode三处士兵循环统一到已用的完整vertex接口，保持LOD/动画/光照/overlay。独立实际MC572项通过（原500+平面/差异/正负0及矩阵72），三处实参/白色/递归矩阵栈只读审查无阻断；日志build/mesh-normal-independent.log。未做新增性能基准，不称实际FPS提升。
 
 - 渲染源码2980c1ed1，完整reobfJar/sealCores通过2m6s；三dat与无Work.class检查过，candidate-2980c1ed1.jar SHA256 86a187e038ada756c48c1c73948942b1beb55e774e4a9859b90282a11d621dec。含PAC去重复及规划限速，正式包未替换；当前渲染候选实飞待验，不等于帧率通过。push本轮连接重置（build/mesh-normal-push.err），远端d710已确认，本地提交保留。无MC/测试/构建进程。
+
+- 2026-12-11 16:45 用户要求结束优化、交付当前版，任务暂停。交付检查纠正上述86a候选：其commit=unknown/dirty=true，不能作为可追溯发行包。Gradle子进程丢失空的GIT_CONFIG_VALUE_0（继承网络凭据helper配置），Git报missing config value；仅离线打包进程设GIT_CONFIG_COUNT=0，源码不变，重做reobfJar/sealCores。此前完整编译已过，最终包装复用相同classes（-x compileJava -x writeSealKey），build/delivery-final-build.log通过；jar源码b8ef5712d774/dirty=false、三dat/无Work.class及deploy_reject检查通过。
+- 最终SHA256 F9D5FC3B7DA2CFA5A2EB4C102979B107C3322477F54ABBA574138B7A4C41CF5B；仅海猴mods已覆盖并回读一致，旧C640备份D:/CodexBuilds/flight-stalls-1211/delivery-20261211-164500/previous-early-warning-0.1.7.0.jar，同目录保留新版early-warning-0.1.7.0.jar。正式配置/存档未改，专服未同步，最终渲染版实机待用户测试；不再增加优化/探针/整包轮测。GitHub同步本轮20秒低速超时，见build/delivery-push.err；远端最后确认d710，后续提交本地保留待同步。
