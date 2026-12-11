@@ -21,7 +21,7 @@ import net.minecraft.world.phys.Vec3;
  * and come back through {@link CampaignRuntime#repairComponents} after vehicle_recovery.
  * <ul>
  *   <li>Tor: own search/track radar, engages aircraft (VS craft in the air; never a player's body) out to tor_range
- *       with command-guided rounds, at least 8 s apart; 8 ready rounds, then a reload. Driven from the campaign tick, so it fights without loaded chunks.
+ *       with command-guided rounds: at most one guided round per vehicle until detonation or 10 s of lost guidance.\n *       The 8 s launch gap and 8-round magazine remain. Driven from the campaign tick even without loaded chunks.
  *       It radiates, so anti-radiation missiles can hunt it.</li>
  *   <li>Gepard: twin 35 mm firing real CBC autocannon rounds (CampaignGepardGun, gepard_rpm), block-entity driven,
  *       reaches farther (gepard_range).</li>
@@ -32,9 +32,8 @@ public final class CampaignVehicles {
     private CampaignVehicles() {}
 
     public static final int TOR_CELLS = 8;
-    /** Ticks between Tor rounds (user 10-21: hard 8 s between missiles), reload after the eighth, rounds in flight per Tor. */
+    /** Keep the prior 8 s cooldown and 8-round reload, in addition to the guided-round gate. */
     static final long TOR_GAP = 160, TOR_RELOAD = 1200;
-    static final int TOR_SALVO = 2;
     /** Cold vertical launch from the top of the combat module (model height 5.46). */
     static final double TOR_LAUNCH_Y = 5.8, TOR_LAUNCH_SPEED = .9;
 
@@ -149,6 +148,25 @@ public final class CampaignVehicles {
         return (int) Math.round(base * (k == CampaignKind.SMERCH ? 2.5 : k == CampaignKind.TOR ? 2 : k == CampaignKind.GEPARD ? 1.5 : 1));
     }
 
+    /** Tor fires one guided round per VEHICLE (contact ID). Released rounds may finish their ballistic flight.
+     *  Saved-shot fallback covers the first second after server reload, before runtime shots hydrate.
+     *  Gepard and other weapon sources are deliberately not considered. */
+    public static boolean torFireBlocked(CampaignSavedData d, CampaignUnit u,
+                                         java.util.Collection<CampaignShot> live) {
+        if (u == null || u.kind != CampaignKind.TOR) return false;
+        java.util.Set<java.util.UUID> known = new java.util.HashSet<>();
+        for (CampaignShot s : live) {
+            known.add(s.id);
+            if (s.source == u.contact && !s.ended && !s.torReleased) return true;
+        }
+        for (var row : d.shots.entrySet()) {
+            if (known.contains(row.getKey())) continue;
+            var saved = row.getValue();
+            if (saved.getLong("source") == u.contact && !saved.getBoolean("torReleased")) return true;
+        }
+        return false;
+    }
+
     /** Tor fire control, once per second from CampaignBases.tick (the node radar is up). */
     static void tor(ServerLevel l, CampaignSavedData d, CampaignNode n) {
         double range = d.config.get("tor_range");
@@ -162,8 +180,7 @@ public final class CampaignVehicles {
                 d.setDirty();
             }
             if (d.clock < u.restartAfter) continue;
-            long flying = CampaignCombat.shots(l).stream().filter(s -> s.source == u.contact && !s.ended).count();
-            if (flying >= TOR_SALVO) continue;
+            if (torFireBlocked(d, u, CampaignCombat.shots(l))) continue;
             ServerPlayer best = null;
             double bestD = range * range;
             for (ServerPlayer p : l.players()) {
