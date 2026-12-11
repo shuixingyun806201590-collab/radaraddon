@@ -10,7 +10,7 @@ public class NoiseAccessorBridge {
  public static void main(String[] a)throws Exception{
   byte[] original=Files.readAllBytes(Path.of(a[0]));ClassWriter out=new ClassWriter(0);
   new ClassReader(original).accept(new ClassVisitor(Opcodes.ASM9,out){
-   public void visit(int v,int access,String name,String signature,String parent,String[] interfaces){var all=new ArrayList<>(Arrays.asList(interfaces));all.add("com/yourname/radaraddon/mixin/NoiseChunkWrappedAccess");super.visit(v,access,name,signature,parent,all.toArray(String[]::new));}
+   public void visit(int v,int access,String name,String signature,String parent,String[] interfaces){var all=new ArrayList<>(Arrays.asList(interfaces));all.add("com/yourname/radaraddon/worldgen/continent/NoiseChunkWrappedAccess");super.visit(v,access,name,signature,parent,all.toArray(String[]::new));}
    public void visitEnd(){MethodVisitor m=super.visitMethod(Opcodes.ACC_PUBLIC,"radaraddon$wrapped","()Ljava/util/Map;",null,null);m.visitCode();m.visitVarInsn(Opcodes.ALOAD,0);m.visitFieldInsn(Opcodes.GETFIELD,"net/minecraft/world/level/levelgen/NoiseChunk","wrapped","Ljava/util/Map;");m.visitInsn(Opcodes.ARETURN);m.visitMaxs(1,1);m.visitEnd();super.visitEnd();}
   },0);
   Files.write(Path.of(a[1]),out.toByteArray());
@@ -27,9 +27,20 @@ public class NoiseWrapEntry {
 '''
 def method(text,start):return re.split(r'\n  (?=\S)',text[text.index(start):])[0]
 def main():
-    products=[SRC/'worldgen/continent/ContinentNoiseChunk.java',SRC/'mixin/NoiseChunkWrappedAccess.java',SRC/'worldgen/continent/ContinentNativeColumns.java',SRC/'mixin/MixinNoiseChunkWrapped.java']
+    products=[SRC/'worldgen/continent/ContinentNoiseChunk.java',SRC/'worldgen/continent/NoiseChunkWrappedAccess.java',SRC/'worldgen/continent/ContinentNativeColumns.java',SRC/'mixin/MixinNoiseChunkWrapped.java']
     original=[p.read_text(encoding='utf-8') for p in products];hashes={str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in products}
     assert '@Accessor' not in original[1] and '@Mixin' not in original[1]
+    access_name='com.yourname.radaraddon.worldgen.continent.NoiseChunkWrappedAccess'
+    assert 'package com.yourname.radaraddon.worldgen.continent;' in original[1]
+    assert 'import '+access_name+';' in original[3]
+    assert not (SRC/'mixin/NoiseChunkWrappedAccess.java').exists()
+    configs=[json.loads(p.read_text(encoding='utf-8')) for p in (ROOT/'src/main/resources').rglob('*mixin*.json')]
+    packages=[c['package'] for c in configs if 'package' in c]
+    assert packages,'No Mixin configurations checked'
+    in_mixin_package=lambda name:any(name==p or name.startswith(p+'.') for p in packages)
+    assert not in_mixin_package(access_name),'Ordinary accessor interface cannot live in any reserved Mixin package'
+    assert in_mixin_package('com.yourname.radaraddon.mixin.NoiseChunkWrappedAccess'),'Old crashing placement must fail the boundary regression'
+    print('PASS ordinary interface outside all '+str(len(packages))+' project Mixin packages; original crashing package rejected',flush=True)
     assert '@Shadow(aliases = "f_209161_", remap = false) @Final' in original[3] and 'private Map<DensityFunction, DensityFunction> wrapped;' in original[3]
     assert 'public Map<DensityFunction, DensityFunction> radaraddon$wrapped() { return wrapped; }' in original[3]
     mixins=json.loads((ROOT/'src/main/resources/mixins.radaraddon.json').read_text(encoding='utf-8'))['mixins']

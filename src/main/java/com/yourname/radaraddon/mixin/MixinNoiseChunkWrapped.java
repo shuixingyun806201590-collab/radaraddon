@@ -1,5 +1,7 @@
 package com.yourname.radaraddon.mixin;
 
+import com.yourname.radaraddon.worldgen.continent.NoiseChunkWrappedAccess;
+
 import net.minecraft.world.level.levelgen.DensityFunction;
 import net.minecraft.world.level.levelgen.NoiseChunk;
 import org.spongepowered.asm.mixin.Final;

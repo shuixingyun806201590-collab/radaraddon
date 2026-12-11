@@ -37,5 +37,7 @@ AmmoHeightWorker的9×9网格复用ContinentNativeColumns逐线程64-buffer，�
 
 入口：RiderWorldHeight、MixinEntityRiderNoSyncChunk、MixinEntityWetAirNoWait、WetAirReadTransform、FlightReadScope；专项 tools/ai/flight_stalls_1211。
 
+普通桥接接口禁止放Mixin配置包内；独立ASM测试不能代替整包加载。
+
 眼部旧MixinContraptionEyeFluid漏真实乘员；pending票不算FULL。WALL只包原anyMatch，已加载墙仍true；floor保留float 0.2F。travel自身液体、摩擦、攀爬feet缓存及getOnPos前序support读须分别审；临时AIR不得写feet缓存。body小扫掠/雨水原feet和头顶格保留FULL与短路；VS船坞/HEAD及远处support保持原读。
 气泡179项、travel/feet/support1222项、熔岩3251项及组合封存启动过；熔岩仅加强原守卫FULL，保留RNG/点火。074408为56FPS/20TPS，仍checkInsideBlocks等611ms；103949交战同链845ms。该方法原hasChunksAt只验票，区域缺FULL应延迟整次回调，不能给entityInside伪造AIR；inside专项待最终记录见卡。不能凭单轮无长park断言解决，或把GC对照所有停顿归因GC。

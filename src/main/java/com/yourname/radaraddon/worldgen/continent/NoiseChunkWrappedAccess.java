@@ -1,4 +1,4 @@
-package com.yourname.radaraddon.mixin;
+package com.yourname.radaraddon.worldgen.continent;
 
 import net.minecraft.world.level.levelgen.DensityFunction;
 

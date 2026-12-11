@@ -1,7 +1,6 @@
 import com.yourname.radaraddon.worldgen.continent.*;
 import com.yourname.radaraddon.worldgen.zone.*;
 import com.yourname.radaraddon.campaign.CampaignSingleZone;
-import com.yourname.radaraddon.mixin.NoiseChunkWrappedAccess;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.*;
 import net.minecraft.core.registries.*;
