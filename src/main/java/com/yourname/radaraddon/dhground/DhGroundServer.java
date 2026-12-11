@@ -8,6 +8,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import com.yourname.radaraddon.world.FlightWorkPressure;
+
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -666,7 +668,12 @@ public final class DhGroundServer {
 		float mspt=server.getAverageTickTime();
 		int half=poolThreads/2;
 		boolean urgent=VS_PRIORITY && tick<vsPriorityUntil;
-		if (LEGACY_PERMIT_GOVERNOR && !urgent) {
+        // Only the visual terrain workers yield extra CPU. VS collision preparation, real
+        // loaded chunks and persistent 20 km combat tickets are not touched.
+        boolean lowFlight=FlightWorkPressure.active();
+		if (LEGACY_PERMIT_GOVERNOR && !urgent && !lowFlight) {
+            // Return any extra low-flight holdbacks before restoring the legacy policy.
+            if (heldBack>half) { gate.release(heldBack-half); heldBack=half; }
 			if (tick % 20 != 0) return;
 			// Frozen V4e.1 policy: acquire the entire missing half in one nonblocking operation.
 			if (mspt > 45 && heldBack < half && gate.tryAcquire(half - heldBack)) heldBack = half;
@@ -676,7 +683,8 @@ public final class DhGroundServer {
 			}
 			return;
 		}
-		int target=urgent || mspt>45 ? half : mspt<35 ? 0 : heldBack;
+		int target=lowFlight ? Math.max(0,poolThreads-2)
+                : urgent || mspt>45 ? half : mspt<35 ? 0 : heldBack;
 		// Nonblocking, incremental: a busy pool rarely has all half free at once.
 		while (heldBack<target && gate.tryAcquire()) heldBack++;
 		if (heldBack>target) {

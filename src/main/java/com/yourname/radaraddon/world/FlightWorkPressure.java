@@ -1,0 +1,61 @@
+package com.yourname.radaraddon.world;
+
+import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.vs2.VsPhysics;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.server.ServerStoppedEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+/**
+ * A short-lived hint to nonessential workers that a real player is flying
+ * near ordinary world height on a moving VS flight seat. This never changes
+ * chunk tickets, ship physics, weapons, entity ticking or render distance.
+ *
+ * Main server thread observes the existing rider motion state; workers read a
+ * volatile expiry only. The world position comes from the existing VS seat
+ * transform, never from a block/height query that could load a chunk.
+ */
+@Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
+public final class FlightWorkPressure {
+    private static final boolean ENABLED =
+            !"false".equalsIgnoreCase(System.getProperty("radaraddon.lowFlightWorkPriority"));
+    private static final long LINGER_NS = 1_500_000_000L;
+    /** Broad world-height gate, not an invented exact above-ground measurement. */
+    private static final double ABOVE_SEA_MAX = 512.0;
+    private static volatile boolean observed;
+    private static volatile long expiresAt;
+
+    private FlightWorkPressure() {}
+
+    public static boolean active() {
+        return ENABLED && observed && System.nanoTime() - expiresAt < 0L;
+    }
+
+    @SubscribeEvent
+    public static void onServerTick(TickEvent.ServerTickEvent event) {
+        if (!ENABLED || event.phase != TickEvent.Phase.END || event.getServer() == null
+                || !event.getServer().isSameThread()) return;
+        for (ServerPlayer player : event.getServer().getPlayerList().getPlayers()) {
+            if (player.isSpectator() || !(player.level() instanceof ServerLevel level)) continue;
+            Entity seat = player.getVehicle();
+            if (!RiderWorldHeight.isFlightSeat(seat)) continue;
+            if (!RiderChunkGate.movingSeat(player, seat) && !RiderChunkGate.tooFast(player)) continue;
+            Vec3 at = VsPhysics.viewerPosition(player);
+            if (at == null || !Double.isFinite(at.y) || at.y - level.getSeaLevel() > ABOVE_SEA_MAX) continue;
+            expiresAt = System.nanoTime() + LINGER_NS;
+            observed = true;
+            break;
+        }
+    }
+
+    @SubscribeEvent
+    public static void onServerStopped(ServerStoppedEvent event) {
+        observed = false;
+        expiresAt = 0L;
+    }
+}

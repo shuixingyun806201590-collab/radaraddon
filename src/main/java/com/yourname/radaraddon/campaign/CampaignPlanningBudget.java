@@ -1,10 +1,13 @@
 package com.yourname.radaraddon.campaign;
 
+import com.yourname.radaraddon.world.FlightWorkPressure;
+
 import java.util.concurrent.locks.LockSupport;
 
 /** Cooperative pacing for detached background planning, never for server/render-thread work. */
 final class CampaignPlanningBudget implements AutoCloseable {
     private static final long BATCH_NS = 10_000_000L;
+    private static final long FLIGHT_REST_CAP_NS = 80_000_000L;
     private static final ThreadLocal<CampaignPlanningBudget> ACTIVE = new ThreadLocal<>();
     private long resumedAt = System.nanoTime();
 
@@ -17,14 +20,27 @@ final class CampaignPlanningBudget implements AutoCloseable {
         return budget;
     }
 
+    /**
+     * Active low-flight combat reserves more CPU time for simulation and rendering.
+     * This only paces detached planners: it never cancels a calculation or changes a result.
+     * A single expensive generator call still rests for at least its original worked time.
+     */
+    static long restNanos(long worked, boolean lowFlight) {
+        if (worked <= 0) return 0L;
+        if (!lowFlight) return worked;
+        long weighted = worked > Long.MAX_VALUE / 4 ? Long.MAX_VALUE : worked * 4;
+        return Math.max(worked, Math.min(FLIGHT_REST_CAP_NS, weighted));
+    }
+
     static void checkpoint() {
         CampaignPlanningBudget budget = ACTIVE.get();
         if (budget == null || Thread.currentThread().isInterrupted()) return;
         long now = System.nanoTime(), worked = now - budget.resumedAt;
         if (worked < BATCH_NS) return;
-        // Match each active batch with rest. Charge overruns too; no work/result is discarded.
-        long end = now + worked;
-        long remaining = worked;
+        // Keep the original 1:1 pacing outside active low flight; charge overruns.
+        long rest = restNanos(worked, FlightWorkPressure.active());
+        long end = now + rest;
+        long remaining = rest;
         while (remaining > 0 && !Thread.currentThread().isInterrupted()) {
             LockSupport.parkNanos(remaining);
             remaining = end - System.nanoTime();
