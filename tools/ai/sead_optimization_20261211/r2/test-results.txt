@@ -1,0 +1,48 @@
+SEAD R2 ISOLATED QUEUE + POLICY ACTUAL JAVA TEST
+Date: 2026-12-11
+Base: integrate-sead-dead-20261210@f5ca72cf26c341580d11b16a6ffe3b3c91f5d122
+Candidate branch: perf/sead-lowflight-gen-budget-r2-20261211
+
+Java runtime: OpenJDK 21.0.12.1
+Target bytecode/API: javac -encoding UTF-8 --release 17
+
+Exact source match: files extracted from GitHub connector matched local
+"git hash-object" byte-for-byte before compile:
+  7366cf91c41e9c7bf5cccec5fe07e7fdc3654054  DhGroundObjectPrepareQueue.java
+  d829a0541d79bfdd9b12e790b0fbbd5dc79a9cdc  DhGroundObjectPrepareBackend.java
+  a1ccc467bae2ac2b34150f60ed7bd675e2501604  DhGroundObjectPrepareEntry.java
+  2d16893a462c4939ac8033b665e12ee4193090e5  DhGroundObjectPrepareKey.java
+  63012bbae87d1e8ee236f9bcc62b054893fb62a4  FlightVisualBudget.java
+  25c25c4db51be48df09046eeecaac423f79dc4d9  R2VisualQueueCheck.java (fixture)
+
+Executed:
+  javac -encoding UTF-8 --release 17 -d classes $(find src -name '*.java')
+  java -ea -cp classes com.yourname.radaraddon.dhground.R2VisualQueueCheck
+  java -ea -Dradaraddon.lowFlightVisualAdmit=false -cp classes com.yourname.radaraddon.dhground.R2VisualQueueCheck disabled
+
+Observed stdout:
+  PASS 244 R2 production queue and policy assertions, fake-world future fixture; NOT Forge/FPS
+  PASS 4 opt-out assertions
+
+Important coverage:
+- Low-flight policy never raises a stricter setting, normal path remains unchanged.
+- At 28ms MSPT / low flight, no NEW visual FULL requests admitted;
+  at 24ms / low flight, one proceeds.
+- Existing FULL futures continue through completion, lease renewal and release.
+- No cancellation purely because a previously running group exceeded new cap.
+- 200 consecutive deferred ticks with renewed owner lease do not leak or fail.
+- Same JVM jar with only R2 property=false restores the prior 2-concurrency/35ms gate.
+
+Source-only GitHub code checks separately confirm:
+- Only DH POI and legacy visual-object request queue new-start parameters change;
+  the queue's existing lifecycle function remains byte-for-byte baseline.
+- Ammo sweep worker-completion polling is normally at boundary rather than
+  per column, with near-queue-full (>=112/128) completion harvest retained;
+  urgent single-key offers still drain immediately, exact collision code untouched.
+- No change to 20km physics retention, C2ME or Distant Horizons workers,
+  registry IDs, packet fields or world saves.
+
+NOT RUN:
+- Complete Forge Gradle reobfJar/sealCores, live Minecraft + C2ME/VS/Mixin,
+  same-scene SEAD SparkC/Spark before-after, true FPS/P99, real mission outcome.
+- No jar installed, no world modified, no independent code review signed off.
