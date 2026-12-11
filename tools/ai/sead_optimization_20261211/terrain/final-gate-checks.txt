@@ -1,0 +1,22 @@
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+Note: /workspace/scratch/c565127e8471/radaraddon-sead-opt-20261211/src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentNoiseChunk.java uses unchecked or unsafe operations.
+Note: Recompile with -Xlint:unchecked for details.
+[17:49:45] [main/INFO]: [STDOUT]: ROAD_DISPATCH original-no-hint/coarse-single/fine-tile/shared-result-memo PASS
+GATE_POINT x=0 z=0 flagged=true distance=-2048.0 weight=1.000000 sparse=true
+GATE_POINT x=3327 z=0 flagged=true distance=-2048.0 weight=1.000000 sparse=true
+GATE_POINT x=3328 z=0 flagged=false distance=-768.0 weight=1.000000 sparse=false
+GATE_POINT x=3840 z=0 flagged=false distance=-256.0 weight=1.000000 sparse=false
+GATE_POINT x=4080 z=0 flagged=false distance=-16.0 weight=1.000000 sparse=false
+GATE_POINT x=4096 z=0 flagged=false distance=0.0 weight=1.000000 sparse=false
+GATE_POINT x=4128 z=0 flagged=false distance=32.0 weight=1.000000 sparse=false
+GATE_POINT x=4176 z=0 flagged=false distance=80.0 weight=0.976709 sparse=false
+GATE_POINT x=4256 z=0 flagged=false distance=160.0 weight=0.432006 sparse=false
+GATE_POINT x=4352 z=0 flagged=false distance=256.0 weight=0.000000 sparse=false
+GATE_POINT x=4720 z=4720 flagged=true distance=2048.0 weight=0.000000 sparse=false
+GATE_POINT x=8192 z=8192 flagged=true distance=2048.0 weight=0.000000 sparse=false
+GATE_POINT x=-4097 z=-1 flagged=false distance=1.0 weight=1.000000 sparse=false
+GATE_POINT x=-4177 z=-1 flagged=false distance=81.0 weight=0.973813 sparse=false
+[17:49:48] [main/INFO]: [STDOUT]: GATE_HISTORICAL interiorMeasuredEligible=192 interiorWarmupEligible=128; original vanilla five 256-point rounds had terrain=null
+[17:49:48] [main/INFO]: [STDOUT]: FINAL_GATE_PASS checks=537; actual full production entry; no timing/performance rerun
+PASS production source hashes unchanged during review

@@ -1,0 +1,32 @@
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+Note: /workspace/scratch/c565127e8471/radaraddon-sead-opt-20261211/src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentNoiseChunk.java uses unchecked or unsafe operations.
+Note: Recompile with -Xlint:unchecked for details.
+WARMUP round=0 beforeCPUms=872.091866 afterCPUms=800.891917 beforeCompileWallMs=969 afterCompileWallMs=658
+WARMUP round=1 beforeCPUms=630.483491 afterCPUms=590.094834 beforeCompileWallMs=156 afterCompileWallMs=111
+WARMUP round=2 beforeCPUms=599.647728 afterCPUms=497.822968 beforeCompileWallMs=63 afterCompileWallMs=6
+WARMUP round=3 beforeCPUms=616.414180 afterCPUms=536.344436 beforeCompileWallMs=1 afterCompileWallMs=4
+WARMUP round=4 beforeCPUms=632.305326 afterCPUms=474.193072 beforeCompileWallMs=5 afterCompileWallMs=2
+WARMUP round=5 beforeCPUms=640.940378 afterCPUms=551.687296 beforeCompileWallMs=9 afterCompileWallMs=0
+WARMUP round=6 beforeCPUms=586.583946 afterCPUms=529.891778 beforeCompileWallMs=0 afterCompileWallMs=3
+WARMUP round=7 beforeCPUms=519.501659 afterCPUms=482.866341 beforeCompileWallMs=0 afterCompileWallMs=1
+ROAD_BENCH mode=cold step=32 round=0 points=256 beforeCPUms=638.336767 afterCPUms=537.463223 beforeBytes=246180568 afterBytes=195908688 beforeCompileWallMs=0 afterCompileWallMs=2 checksum=-8070735350328044315
+ROAD_BENCH mode=cold step=32 round=1 points=256 beforeCPUms=622.230590 afterCPUms=567.527480 beforeBytes=246198120 afterBytes=195951888 beforeCompileWallMs=0 afterCompileWallMs=137 checksum=-8091594797565297780
+ROAD_BENCH mode=cold step=32 round=2 points=256 beforeCPUms=620.418808 afterCPUms=531.994412 beforeBytes=245398080 afterBytes=196770272 beforeCompileWallMs=32 afterCompileWallMs=38 checksum=-1442693341820667587
+ROAD_BENCH mode=cold step=32 round=3 points=256 beforeCPUms=542.073512 afterCPUms=476.127532 beforeBytes=243539960 afterBytes=195543984 beforeCompileWallMs=0 afterCompileWallMs=4 checksum=-3380821276822636066
+ROAD_BENCH mode=cold step=32 round=4 points=256 beforeCPUms=543.271098 afterCPUms=511.124545 beforeBytes=243960288 afterBytes=195962816 beforeCompileWallMs=3 afterCompileWallMs=0 checksum=-8268254631762575000
+ROAD_BENCH mode=cold step=8 round=0 points=256 beforeCPUms=421.446152 afterCPUms=388.305647 beforeBytes=62076280 afterBytes=60441032 beforeCompileWallMs=123 afterCompileWallMs=2 checksum=6676778375970718768
+ROAD_BENCH mode=cold step=8 round=1 points=256 beforeCPUms=388.712943 afterCPUms=394.693293 beforeBytes=61538624 afterBytes=60818528 beforeCompileWallMs=43 afterCompileWallMs=112 checksum=-2564912479747119328
+ROAD_BENCH mode=cold step=8 round=2 points=256 beforeCPUms=382.770288 afterCPUms=365.447772 beforeBytes=63916296 afterBytes=61931880 beforeCompileWallMs=44 afterCompileWallMs=0 checksum=-8237841065964945478
+ROAD_BENCH mode=cold step=8 round=3 points=256 beforeCPUms=361.378452 afterCPUms=371.617416 beforeBytes=62824184 afterBytes=62824664 beforeCompileWallMs=4 afterCompileWallMs=18 checksum=733247644053791538
+ROAD_BENCH mode=cold step=8 round=4 points=256 beforeCPUms=347.891351 afterCPUms=344.746745 beforeBytes=63123904 afterBytes=63124104 beforeCompileWallMs=3 afterCompileWallMs=1 checksum=-1098390575006908677
+ROAD_BENCH mode=cold step=2 round=0 points=256 beforeCPUms=58.470113 afterCPUms=52.554241 beforeBytes=12848472 afterBytes=12848472 beforeCompileWallMs=14 afterCompileWallMs=0 checksum=7076013160912412320
+ROAD_BENCH mode=cold step=2 round=1 points=256 beforeCPUms=50.664044 afterCPUms=55.839619 beforeBytes=12811880 afterBytes=12811880 beforeCompileWallMs=4 afterCompileWallMs=1 checksum=-3330681401290540256
+ROAD_BENCH mode=cold step=2 round=2 points=256 beforeCPUms=56.378617 afterCPUms=60.800149 beforeBytes=14679720 afterBytes=14679720 beforeCompileWallMs=2 afterCompileWallMs=16 checksum=-8025036093827553973
+ROAD_BENCH mode=cold step=2 round=3 points=256 beforeCPUms=68.276448 afterCPUms=59.395782 beforeBytes=15003368 afterBytes=15003368 beforeCompileWallMs=0 afterCompileWallMs=0 checksum=7623672611380287677
+ROAD_BENCH mode=cold step=2 round=4 points=256 beforeCPUms=68.693439 afterCPUms=65.787788 beforeBytes=15655424 afterBytes=15655424 beforeCompileWallMs=28 afterCompileWallMs=0 checksum=-1527998425403029416
+ROAD_BENCH mode=same-cell-hit step=32 points=256 beforeCPUms=649.356025 afterCPUms=0.232347 beforeBytes=246912928 afterBytes=18432
+ROAD_BENCH mode=same-cell-hit step=8 points=256 beforeCPUms=0.062359 afterCPUms=0.064513 beforeBytes=18432 afterBytes=18432
+ROAD_BENCH mode=same-cell-hit step=2 points=256 beforeCPUms=0.037794 afterCPUms=0.037991 beforeBytes=18432 afterBytes=18432
+[17:38:41] [main/INFO]: [STDOUT]: ROAD_ENTRY_PASS checks=27; actual complete production methods; capture link fixtures fail if called; no game/Mixin launch
+PASS production source hashes unchanged during review
