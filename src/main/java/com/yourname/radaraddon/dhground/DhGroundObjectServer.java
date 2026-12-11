@@ -111,7 +111,7 @@ public final class DhGroundObjectServer {
         boolean lowFlight = FlightWorkPressure.active();
         PREPARE.tick(tick,
                 FlightVisualBudget.concurrency(DhGroundConfig.meshObjectsGenerationConcurrency(), lowFlight),
-                FlightVisualBudget.maxMspt(DhGroundConfig.meshObjectsGenerationMaxMspt(), lowFlight));
+                FlightVisualBudget.maxMspt(DhGroundConfig.meshObjectsGenerationMaxMspt(), lowFlight, tick, 100));
         if (WATCHES.isEmpty()) return;
         long started = System.nanoTime(), deadline = started + SERVICE_NANOS;
         List<DhGroundObjectWatch> watches = new ArrayList<>(WATCHES.values());

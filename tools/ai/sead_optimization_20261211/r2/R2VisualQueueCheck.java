@@ -36,7 +36,7 @@ public final class R2VisualQueueCheck {
     static UUID owner(int x) { return new UUID(2, x); }
     static void step(DhGroundObjectPrepareQueue<Object> queue, Fake backend, long tick, boolean low) {
         queue.tick(tick, FlightVisualBudget.concurrency(2, low),
-                    FlightVisualBudget.maxMspt(35, low));
+                    FlightVisualBudget.maxMspt(35, low, tick, 0));
     }
     static void policy() {
         for (int n=1;n<=4;n++) {
@@ -44,11 +44,17 @@ public final class R2VisualQueueCheck {
             ok(FlightVisualBudget.concurrency(n, true)==1, "flight cap 1");
         }
         for (double n : new double[]{10,18,24,35,45}) {
-            ok(FlightVisualBudget.maxMspt(n,false)==n, "normal mspt");
-            ok(FlightVisualBudget.maxMspt(n,true)==Math.min(n,24), "low mspt cap");
+            ok(FlightVisualBudget.maxMspt(n,false,121,0)==n, "normal mspt");
+            ok(FlightVisualBudget.maxMspt(n,true,121,0)==Math.min(n,24), "low mspt cap");
         }
         ok(FlightVisualBudget.concurrency(0,true)==0,"configured zero stays disabled");
-        ok(FlightVisualBudget.maxMspt(20,true)==20,"stricter limit retained");
+        ok(FlightVisualBudget.maxMspt(20,true,37,0)==20,"stricter limit retained");
+        ok(FlightVisualBudget.maxMspt(35,true,200,0)==35,"POI escape tick");
+        ok(FlightVisualBudget.maxMspt(35,true,200,100)==24,"object producer stays staggered");
+        ok(FlightVisualBudget.maxMspt(35,true,100,100)==35,"object escape tick");
+        ok(FlightVisualBudget.maxMspt(35,true,100,0)==24,"POI producer stays staggered");
+        ok(FlightVisualBudget.maxMspt(20,true,200,0)==20,"escape does not override stricter configured limit");
+        ok(FlightVisualBudget.maxMspt(35,true,-200,0)==35,"negative tick modulo safe");
     }
     static void deferAndResume() {
         Fake b=new Fake(); var q=new DhGroundObjectPrepareQueue<Object>(b);
@@ -107,7 +113,8 @@ public final class R2VisualQueueCheck {
     public static void main(String[] args) {
         if (args.length>0 && args[0].equals("disabled")) {
             ok(FlightVisualBudget.concurrency(2,true)==2, "R2 opt-out concurrency");
-            ok(FlightVisualBudget.maxMspt(35,true)==35, "R2 opt-out mspt");
+            ok(FlightVisualBudget.maxMspt(35,true,121,0)==35, "R2 opt-out mspt");
+            ok(FlightVisualBudget.maxMspt(35,true,200,0)==35, "R2 opt-out escape equivalent");
             Fake b=new Fake(); var q=new DhGroundObjectPrepareQueue<Object>(b);
             b.mspt=28;
             q.offer(WORLD,91,0,1,0,owner(91));

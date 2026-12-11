@@ -24,7 +24,8 @@ for code, c, mspt in [
         "DhGroundConfig.meshObjectsGenerationMaxMspt()")]:
     assert "FlightWorkPressure.active()" in code
     assert f"FlightVisualBudget.concurrency({c}, lowFlight)" in code
-    assert f"FlightVisualBudget.maxMspt({mspt}, lowFlight)" in code
+    assert (f"FlightVisualBudget.maxMspt({mspt}, lowFlight, "
+            + ("ticks, 0" if "DhConfig.poiConcurrency()" in code else "tick, 100") + ")") in code
     assert 'PREPARE.tick(' in code
 assert "if (drainResults || pendingCount >= MAX_PENDING - 16) drain(level);" in ammo
 assert "enqueue(level, cx, cz, false, true, false)" in ammo

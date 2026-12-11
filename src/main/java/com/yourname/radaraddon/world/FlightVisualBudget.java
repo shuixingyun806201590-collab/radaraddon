@@ -20,7 +20,15 @@ public final class FlightVisualBudget {
         return ENABLED && lowFlight ? Math.min(configured, LOW_FLIGHT_STARTS) : configured;
     }
 
-    public static double maxMspt(double configured, boolean lowFlight) {
-        return ENABLED && lowFlight ? Math.min(configured, LOW_FLIGHT_MAX_MSPT) : configured;
+    /**
+     * The two visual producers have staggered 10-second recovery ticks: even
+     * under sustained low-flight pressure, one optional FULL request can make
+     * progress if the original configured MSPT budget would allow it.
+     * Other ticks keep the tighter 24 ms low-flight admission threshold.
+     */
+    public static double maxMspt(double configured, boolean lowFlight, long tick, int recoveryPhase) {
+        if (!ENABLED || !lowFlight) return configured;
+        if (Math.floorMod(tick, 200L) == recoveryPhase) return configured;
+        return Math.min(configured, LOW_FLIGHT_MAX_MSPT);
     }
 }

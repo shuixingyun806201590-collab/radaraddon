@@ -188,7 +188,7 @@ public final class DhPoiServer {
         boolean lowFlight = FlightWorkPressure.active();
         PREPARE.tick(ticks,
                 FlightVisualBudget.concurrency(DhConfig.poiConcurrency(), lowFlight),
-                FlightVisualBudget.maxMspt(DhConfig.poiMaxMspt(), lowFlight));
+                FlightVisualBudget.maxMspt(DhConfig.poiMaxMspt(), lowFlight, ticks, 0));
         if (WORLDS.isEmpty() || access == null) return;
         long deadline = System.nanoTime() + SERVICE_NANOS;
         ArrayList<DhPoiWorld> worlds = new ArrayList<>(WORLDS.values());
