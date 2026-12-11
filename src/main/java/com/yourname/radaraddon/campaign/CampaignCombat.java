@@ -49,6 +49,7 @@ public final class CampaignCombat {
         CampaignSavedData d=CampaignSavedData.get(l);CampaignShot s=new CampaignShot(e);
         CampaignUnit shooter=CampaignRuntime.unit(l,s.source);
         if(shooter!=null&&CampaignPacCycle.launcher(shooter.kind)&&CampaignPacCycle.manages(d.nodes.get(shooter.node)))s.pacNode=shooter.node;
+        if(shooter!=null&&shooter.kind==CampaignKind.TOR)s.torShot=true;
         CampaignUnit victim=CampaignRuntime.unit(l,s.target);if(victim!=null){s.target=victim.contact;s.entityData.getCompound("ForgeData").putLong("target_ship",s.target);}s.shell=EntityType.loadEntityRecursive(s.entityData.copy(),l,x->x);if(s.shell==null)return false;s.shell.setUUID(s.id);
         s.shell.getPersistentData().putBoolean("CampaignLogical",true);map.put(s.id,s);d.shots.put(s.id,s.save());d.setDirty();
         if(e.isAddedToWorld()){e.getPersistentData().putBoolean("CampaignTransfer",true);e.discard();}WeaponFlightChunkSupport.forget(l,e.getUUID());return true;
@@ -66,6 +67,7 @@ public final class CampaignCombat {
             // An in-flight missile from an older save had no explicit PAC node ID.
             CampaignUnit shooter=CampaignRuntime.unit(l,shot.source);
             if(shot.pacNode<0&&shooter!=null&&CampaignPacCycle.launcher(shooter.kind)&&CampaignPacCycle.manages(d.nodes.get(shooter.node)))shot.pacNode=shooter.node;
+            if(shooter!=null&&shooter.kind==CampaignKind.TOR)shot.torShot=true;
             map.put(row.getKey(),shot);
         }catch(RuntimeException bad){d.unread.add(row.getValue().copy());d.shots.remove(row.getKey());d.setDirty();com.yourname.radaraddon.RadarAddonMod.LOGGER.error("Campaign shot {} quarantined",row.getKey(),bad);}
         SHOTS.put(l,map);return map;
@@ -113,7 +115,8 @@ public final class CampaignCombat {
         }else if(s.target!=0&&s.source!=0){
             Object ship=VsPhysics.shipById(l,s.target);Vec3 actual=ship==null?null:VsPhysics.worldPos(ship);
             // Semi-active: while the node's fire-control lock stays on this vehicle the radar illuminates it; guide on the true hull with lead.
-            if(actual!=null&&radar!=null&&radar.alive()&&radar.radiating&&node!=null&&node.lockShip==s.target){aim=actual;targetVelocity=VsPhysics.pointVelocity(ship,actual);}
+            // A Tor relies on its own command radar; it must not keep receiving the PAC node's illumination after its own radar dies.
+            if(actual!=null&&!s.torShot&&radar!=null&&radar.alive()&&radar.radiating&&node!=null&&node.lockShip==s.target){aim=actual;targetVelocity=VsPhysics.pointVelocity(ship,actual);}
             // Tor (10-21): command guidance from its own track radar while the Tor lives and the target stays in reach.
             if(actual!=null&&CampaignVehicles.torGuides(d,launcher,actual)){aim=actual;targetVelocity=VsPhysics.pointVelocity(ship,actual);}
             if(actual!=null&&FleetRound.of(e)==FleetRound.PAC3_MSE&&s.pos.distanceToSqr(actual)<1200*1200&&com.yourname.radaraddon.radar.SensorScanOps.pitbullSees(l,s.pos,s.body,60,1200,s.target,e)){aim=actual;targetVelocity=VsPhysics.pointVelocity(ship,actual);}
@@ -148,10 +151,18 @@ public final class CampaignCombat {
                 if(s.pacUnguidedTicks>=CampaignPacCycle.UNGUIDED_RELEASE_TICKS)s.pacReleased=true;
             }
         }
-        // The old generic 3-second blind self-destruct would free PAC nodes much earlier than the new 10-second rule.
+        // Tor shares the 200-tick uninterrupted guidance-loss rule, but its slot is per launch VEHICLE.
+        if(s.torShot){
+            if(s.torReleased)aim=null; // a released, unguided round cannot reacquire and overlap the next guided shot
+            else{
+                s.torUnguidedTicks=CampaignPacCycle.nextUnguidedTicks(s.torUnguidedTicks,aim!=null);
+                if(s.torUnguidedTicks>=CampaignPacCycle.UNGUIDED_RELEASE_TICKS)s.torReleased=true;
+            }
+        }
+        // The generic 3-second blind self-destruct must not bypass the 10-second PAC/Tor fire gates.
         if(s.source!=0&&s.age>40){
             s.blind=aim==null?s.blind+1:0;
-            int limit=s.pacNode>=0?CampaignPacCycle.UNGUIDED_RELEASE_TICKS+20:FleetRound.of(e)==FleetRound.ONIKS?ASM_BLIND_LIMIT:BLIND_LIMIT;
+            int limit=s.pacNode>=0||s.torShot?CampaignPacCycle.UNGUIDED_RELEASE_TICKS+20:FleetRound.of(e)==FleetRound.ONIKS?ASM_BLIND_LIMIT:BLIND_LIMIT;
             if(s.blind>limit){selfDestruct(l,s);return;}
         }
         double distance=aim==null?1e9:s.pos.distanceTo(aim);Vec3 desired=aim==null?s.body:MissileGuidanceSystem.computeInterceptPoint(s.pos,Math.max(15,s.vel.length()*20),aim,targetVelocity).subtract(s.pos).normalize();
