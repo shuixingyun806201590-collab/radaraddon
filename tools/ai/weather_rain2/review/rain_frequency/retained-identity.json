@@ -1,0 +1,73 @@
+{
+  "baseline_root": "/workspace/scratch/723b5641ed0e/radaraddon-weather-perf-20261210",
+  "baseline_commit": "67a2fd3a7b8bd06916bfcb84caee1da5a9f04b3e",
+  "checks": [
+    {
+      "path": "tools/ai/test_regional_precipitation.py",
+      "same_baseline": true,
+      "candidate_sha256": "42fcae48a8686484ad22c9a76b8e90d5085cf85f131ebc13233b1aa4c3885022",
+      "baseline_sha256": "42fcae48a8686484ad22c9a76b8e90d5085cf85f131ebc13233b1aa4c3885022"
+    },
+    {
+      "path": "tools/ai/farmesh_cloud_regression/precipitation_probe.py",
+      "same_baseline": true,
+      "candidate_sha256": "e38770807f97ecc33999b828fc2ea42c6d7ff415e66cfb0c7c48b320d811a630",
+      "baseline_sha256": "e38770807f97ecc33999b828fc2ea42c6d7ff415e66cfb0c7c48b320d811a630"
+    },
+    {
+      "path": "tools/ai/weather_20261210/rain/gpu_checks.py",
+      "same_baseline": true,
+      "candidate_sha256": "030d1ccbeb2cf61034a7832fd725a36e96ed1dd58a16fcee047803e24ac44062",
+      "baseline_sha256": "030d1ccbeb2cf61034a7832fd725a36e96ed1dd58a16fcee047803e24ac44062"
+    },
+    {
+      "path": "tools/ai/farmesh_cloud_regression/weather_field_probe.py",
+      "same_baseline": true,
+      "candidate_sha256": "de6e9071a59f0db1afbe5f7cb7ea50b1087f7a33ec669d7572e92c834fcd6957",
+      "baseline_sha256": "de6e9071a59f0db1afbe5f7cb7ea50b1087f7a33ec669d7572e92c834fcd6957"
+    },
+    {
+      "path": "tools/ai/farmesh_cloud_regression/gl_harness.py",
+      "same_baseline": true,
+      "candidate_sha256": "c4d5d47c4cb407c84f84865f17f03a247b43b8fb2ed470afadabbfbde588ea80",
+      "baseline_sha256": "c4d5d47c4cb407c84f84865f17f03a247b43b8fb2ed470afadabbfbde588ea80"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/StormFlashField.java",
+      "same_baseline": true,
+      "candidate_sha256": "1cbb82b97eef45114706174b61b2b965aa89e2f836430eafa3211ac22270fca6",
+      "baseline_sha256": "1cbb82b97eef45114706174b61b2b965aa89e2f836430eafa3211ac22270fca6"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/StormFlash.java",
+      "same_baseline": true,
+      "candidate_sha256": "9c2087b444b3c0e3c7b598b5c0fb4ede9a6cd87037a40ee42f5fe886805979d2",
+      "baseline_sha256": "9c2087b444b3c0e3c7b598b5c0fb4ede9a6cd87037a40ee42f5fe886805979d2"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/client/PrecipitationCache.java",
+      "same_baseline": true,
+      "candidate_sha256": "3c7d01360fa42b3ed09b7da780f99f18ee9bd93ce6655bfa277d9de646a4093d",
+      "baseline_sha256": "3c7d01360fa42b3ed09b7da780f99f18ee9bd93ce6655bfa277d9de646a4093d"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/PrecipitationLayout.java",
+      "same_baseline": true,
+      "candidate_sha256": "3a80b44f1fd7e4a6dd146ce4bdbe70d5ae4126cb66356f9e1be1089b77980e9f",
+      "baseline_sha256": "3a80b44f1fd7e4a6dd146ce4bdbe70d5ae4126cb66356f9e1be1089b77980e9f"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/RegionalPrecipitationRenderer.java",
+      "same_baseline": true,
+      "candidate_sha256": "69d182c138208b6251fb41bb4d5a4e2f34039496f90c29ee719c3ed34f87f9d2",
+      "baseline_sha256": "69d182c138208b6251fb41bb4d5a4e2f34039496f90c29ee719c3ed34f87f9d2"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/net/WeatherSnapshotPacket.java",
+      "same_baseline": true,
+      "candidate_sha256": "651b13ed23e0da970ced2cdc568cf5dfc8d402d886e7f87d6b9fc37af3ab6c1a",
+      "baseline_sha256": "651b13ed23e0da970ced2cdc568cf5dfc8d402d886e7f87d6b9fc37af3ab6c1a"
+    }
+  ],
+  "all_equal": true
+}

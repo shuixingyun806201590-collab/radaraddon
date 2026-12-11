@@ -1,0 +1,28 @@
+{
+  "first_ideal_sampler_comparison": {
+    "passed": false,
+    "maximum_density_error": 0.31061117040265995,
+    "false_occupied_columns": 0,
+    "false_clear_columns": 1
+  },
+  "measured_sample": {
+    "column": 65,
+    "height": 2032.149484590226,
+    "storm": 0.109008029858,
+    "ideal_cpu_density": 0.243082541355,
+    "gpu_density": 0.5536937,
+    "ideal_cpu_shape": [
+      0.97788786,
+      0.87713194,
+      0.74891557,
+      0.87439651
+    ],
+    "gpu_rgba8_shape": [
+      0.9803922,
+      0.87843144,
+      0.7490196,
+      0.8745099
+    ]
+  },
+  "resolution": "Bound both full precision and stage-quantized RGBA8 interpolation; require a lower density witness and reject cloud interiors using the upper bound."
+}

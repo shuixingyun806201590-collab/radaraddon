@@ -1,0 +1,92 @@
+{
+  "candidate": "3780a4af72df62bd1f6db78f8c4776fe6723bf34",
+  "verdict": "passed within footprint subreview scope; no reproduced blocker",
+  "files": [
+    {
+      "path": "tools/ai/weather_rain2/review/footprint/ExtendedFootprintProbe.java",
+      "bytes": 2884,
+      "sha256": "7692f9c613ddafc9f1282ce2e30bbbe6b37f216d2dc26f04e00d5a6cb5fe8c92"
+    },
+    {
+      "path": "tools/ai/weather_rain2/review/footprint/REPORT.md",
+      "bytes": 8651,
+      "sha256": "318b6f049528dca495027daeb1cc311262d52242f3e835d0b95ca0343d0118e5"
+    },
+    {
+      "path": "tools/ai/weather_rain2/review/footprint/extended-clearing/compile.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "tools/ai/weather_rain2/review/footprint/extended-clearing/java.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "tools/ai/weather_rain2/review/footprint/extended-clearing/results.json",
+      "bytes": 33748,
+      "sha256": "b7f3739f2d570fb3dedfbc41ce88d4b7b9f292cd4862ba96eba06d8b327aa539"
+    },
+    {
+      "path": "tools/ai/weather_rain2/review/footprint/extended-none/compile.txt",
+      "bytes": 125,
+      "sha256": "e73c27efc121e5be56948c2c9f3404004eefb19254f96222ec5f8729400a8b6a"
+    },
+    {
+      "path": "tools/ai/weather_rain2/review/footprint/extended-none/java.txt",
+      "bytes": 125,
+      "sha256": "c7a7eeeeaa5a6b110d65adf0e852fc1fbd7170059d1dd37a63e457da0dd25392"
+    },
+    {
+      "path": "tools/ai/weather_rain2/review/footprint/extended-none/results.json",
+      "bytes": 30868,
+      "sha256": "9c99ecb2a66c3ecc83ad0b5c2c4e6d9477bb5b1d1bdfd2a43113fd7155e765a9"
+    },
+    {
+      "path": "tools/ai/weather_rain2/review/footprint/extended-ring/compile.txt",
+      "bytes": 125,
+      "sha256": "3eb853c773e8ac71d2d4e2d59d7474a62a8de6db98ab15d5fd497147d67b68c4"
+    },
+    {
+      "path": "tools/ai/weather_rain2/review/footprint/extended-ring/java.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "tools/ai/weather_rain2/review/footprint/extended-ring/results.json",
+      "bytes": 33216,
+      "sha256": "202ef35ade5e0d988f04ac73cfa89b9c07750f6beaccc76be4ef0bc6b65571be"
+    },
+    {
+      "path": "tools/ai/weather_rain2/review/footprint/extended_probe.py",
+      "bytes": 7255,
+      "sha256": "0b80584e81ffee85e4719744ad27465c135ce0eba197831682f9c6fd4970602e"
+    },
+    {
+      "path": "tools/ai/weather_rain2/review/footprint/initial-impulse-harness-diagnostic.json",
+      "bytes": 73549,
+      "sha256": "7b9e8dd57d97b898f8a6fa858ebccd1ffa9ae5220be37fe817c59d5ea27b08f1"
+    },
+    {
+      "path": "tools/ai/weather_rain2/review/footprint/rerun/compile.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "tools/ai/weather_rain2/review/footprint/rerun/java-results.json",
+      "bytes": 278,
+      "sha256": "7807f27ab237990f8d96f31711ba8a926d252068cb74bf33697914a4150c4575"
+    },
+    {
+      "path": "tools/ai/weather_rain2/review/footprint/rerun/results.json",
+      "bytes": 33685,
+      "sha256": "ac3cbe249703ffbf98123551e30c4a68d3664233103db447df52a6e8cc4eab6f"
+    },
+    {
+      "path": "tools/ai/weather_rain2/review/footprint/rerun/run.txt",
+      "bytes": 278,
+      "sha256": "7807f27ab237990f8d96f31711ba8a926d252068cb74bf33697914a4150c4575"
+    }
+  ],
+  "excluded": "classes, generated CSV matrices, textures and superseded extended/ output; regenerate using REPORT commands"
+}

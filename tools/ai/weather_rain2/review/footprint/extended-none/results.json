@@ -1,0 +1,1252 @@
+{
+  "candidate": "3780a4af72df62bd1f6db78f8c4776fe6723bf34",
+  "impulse": "none",
+  "columns": 72,
+  "eligible_columns": 72,
+  "eye_heights": 36936,
+  "renderer": "llvmpipe (LLVM 19.1.7, 256 bits)",
+  "maximum_density_bound_violation": 0,
+  "bound_tolerance": 0.0002,
+  "allowed_eye_positions": 4751,
+  "gpu_occupied_eye_positions": 12449,
+  "allowed_inside_gpu_cloud": 0,
+  "allowed_without_gpu_overhead": 0,
+  "weak_storm_ineligible_without_gpu_overhead": 0,
+  "cases": [
+    {
+      "index": 0,
+      "storm": 1.0,
+      "thunder_strength_eligible": true,
+      "offset": [
+        0.0,
+        0.0
+      ],
+      "bound_violation": 0.0,
+      "allowed": 61,
+      "gpu_occupied_eyes": 368,
+      "allowed_inside": 0,
+      "allowed_without_overhead": 0,
+      "impulse_scale_min": 1.0,
+      "impulse_scale_max": 1.0,
+      "peak_gpu_density": 1.0
+    },
+    {
+      "index": 2,
+      "storm": 1.0,
+      "thunder_strength_eligible": true,
+      "offset": [
+        3.75,
+        -3.625
+      ],
+      "bound_violation": 0.0,
+      "allowed": 58,
+      "gpu_occupied_eyes": 377,
+      "allowed_inside": 0,
+      "allowed_without_overhead": 0,
+      "impulse_scale_min": 1.0,
+      "impulse_scale_max": 1.0,
+      "peak_gpu_density": 1.0
+    },
+    {
+      "index": 4,
+      "storm": 0.908827577574,
+      "thunder_strength_eligible": true,
+      "offset": [
+        4096.125,
+        -2048.375
+      ],
+      "bound_violation": 0.0,
+      "allowed": 61,
+      "gpu_occupied_eyes": 333,
+      "allowed_inside": 0,
+      "allowed_without_overhead": 0,
+      "impulse_scale_min": 1.0,
+      "impulse_scale_max": 1.0,
+      "peak_gpu_density": 1.0
+    },
+    {
+      "index": 6,
+      "storm": 0.915899876107,
+      "thunder_strength_eligible": true,
+      "offset": [
+        -8191.875,
+        6144.625
+      ],
+      "bound_violation": 0.0,
+      "allowed": 61,
+      "gpu_occupied_eyes": 220,
+      "allowed_inside": 0,
+      "allowed_without_overhead": 0,
+      "impulse_scale_min": 1.0,
+      "impulse_scale_max": 1.0,
+      "peak_gpu_density": 1.0
+    },
+    {
+      "index": 8,
+      "storm": 0.790748387634,
+      "thunder_strength_eligible": true,
+      "offset": [
+        0.0,
+        0.0
+      ],
+      "bound_violation": 0.0,
+      "allowed": 55,
+      "gpu_occupied_eyes": 290,
+      "allowed_inside": 0,
+      "allowed_without_overhead": 0,
+      "impulse_scale_min": 1.0,
+      "impulse_scale_max": 1.0,
+      "peak_gpu_density": 1.0
+    },
+    {
+      "index": 10,
+      "storm": 0.985596562399,
+      "thunder_strength_eligible": true,
+      "offset": [
+        3.75,
+        -3.625
+      ],
+      "bound_violation": 0.0,
+      "allowed": 61,
+      "gpu_occupied_eyes": 371,
+      "allowed_inside": 0,
+      "allowed_without_overhead": 0,
+      "impulse_scale_min": 1.0,
+      "impulse_scale_max": 1.0,
+      "peak_gpu_density": 1.0
+    },
+    {
+      "index": 12,
+      "storm": 0.005471257771,
+      "thunder_strength_eligible": false,
+      "offset": [
+        4096.125,
+        -2048.375
+      ],
+      "bound_violation": 0.0,
+      "allowed": 0,
+      "gpu_occupied_eyes": 0,
+      "allowed_inside": 0,
+      "allowed_without_overhead": 0,
+      "impulse_scale_min": 1.0,
+      "impulse_scale_max": 1.0,
+      "peak_gpu_density": 0.0
+    },
+    {
+      "index": 14,
+      "storm": 0.105938834077,
+      "thunder_strength_eligible": false,
+      "offset": [
+        -8191.875,
+        6144.625
+      ],
+      "bound_violation": 0.0,
+      "allowed": 0,
+      "gpu_occupied_eyes": 0,
+      "allowed_inside": 0,
+      "allowed_without_overhead": 0,
+      "impulse_scale_min": 1.0,
+      "impulse_scale_max": 1.0,
+      "peak_gpu_density": 0.0
+    },
+    {
+      "index": 16,
+      "storm": 0.00352509933,
+      "thunder_strength_eligible": false,
+      "offset": [
+        0.0,
+        0.0
+      ],
+      "bound_violation": 0.0,
+      "allowed": 0,
+      "gpu_occupied_eyes": 0,
+      "allowed_inside": 0,
+      "allowed_without_overhead": 0,
+      "impulse_scale_min": 1.0,
+      "impulse_scale_max": 1.0,
+      "peak_gpu_density": 0.0
+    },
+    {
+      "index": 18,
+      "storm": 0.055372043167,
+      "thunder_strength_eligible": false,
+      "offset": [
+        3.75,
+        -3.625
+      ],
+      "bound_violation": 0.0,
+      "allowed": 0,
+      "gpu_occupied_eyes": 0,
+      "allowed_inside": 0,
+      "allowed_without_overhead": 0,
+      "impulse_scale_min": 1.0,
+      "impulse_scale_max": 1.0,
+      "peak_gpu_density": 0.0
+    },
+    {
+      "index": 20,
+      "storm": 0.086413642542,
+      "thunder_strength_eligible": false,
+      "offset": [
+        4096.125,
+        -2048.375
+      ],
+      "bound_violation": 0.0,
+      "allowed": 0,
+      "gpu_occupied_eyes": 0,
+      "allowed_inside": 0,
+      "allowed_without_overhead": 0,
+      "impulse_scale_min": 1.0,
+      "impulse_scale_max": 1.0,
+      "peak_gpu_density": 0.0
+    },
+    {
+      "index": 22,
+      "storm": 0.03951095937,
+      "thunder_strength_eligible": false,
+      "offset": [
+        -8191.875,
+        6144.625
+      ],
+      "bound_violation": 0.0,
+      "allowed": 0,
+      "gpu_occupied_eyes": 0,
+      "allowed_inside": 0,
+      "allowed_without_overhead": 0,
+      "impulse_scale_min": 1.0,
+      "impulse_scale_max": 1.0,
+      "peak_gpu_density": 0.0
+    },
+    {
+      "index": 24,
+      "storm": 1.0,
+      "thunder_strength_eligible": true,
+      "offset": [
+        0.0,
+        0.0
+      ],
+      "bound_violation": 0.0,
+      "allowed": 59,
+      "gpu_occupied_eyes": 258,
+      "allowed_inside": 0,
+      "allowed_without_overhead": 0,
+      "impulse_scale_min": 1.0,
+      "impulse_scale_max": 1.0,
+      "peak_gpu_density": 1.0
+    },
+    {
+      "index": 26,
+      "storm": 0.806093900512,
+      "thunder_strength_eligible": true,
+      "offset": [
+        3.75,
+        -3.625
+      ],
+      "bound_violation": 0.0,
+      "allowed": 57,
+      "gpu_occupied_eyes": 219,
+      "allowed_inside": 0,
+      "allowed_without_overhead": 0,
+      "impulse_scale_min": 1.0,
+      "impulse_scale_max": 1.0,
+      "peak_gpu_density": 1.0
+    },
+    {
+      "index": 28,
+      "storm": 0.998953750928,
+      "thunder_strength_eligible": true,
+      "offset": [
+        4096.125,
+        -2048.375
+      ],
+      "bound_violation": 0.0,
+      "allowed": 56,
+      "gpu_occupied_eyes": 365,
+      "allowed_inside": 0,
+      "allowed_without_overhead": 0,
+      "impulse_scale_min": 1.0,
+      "impulse_scale_max": 1.0,
+      "peak_gpu_density": 1.0
+    },
+    {
+      "index": 30,
+      "storm": 0.894575566881,
+      "thunder_strength_eligible": true,
+      "offset": [
+        -8191.875,
+        6144.625
+      ],
+      "bound_violation": 0.0,
+      "allowed": 60,
+      "gpu_occupied_eyes": 170,
+      "allowed_inside": 0,
+      "allowed_without_overhead": 0,
+      "impulse_scale_min": 1.0,
+      "impulse_scale_max": 1.0,
+      "peak_gpu_density": 1.0
+    },
+    {
+      "index": 32,
+      "storm": 0.675263528444,
+      "thunder_strength_eligible": true,
+      "offset": [
+        0.0,
+        0.0
+      ],
+      "bound_violation": 0.0,
+      "allowed": 57,
+      "gpu_occupied_eyes": 262,
+      "allowed_inside": 0,
+      "allowed_without_overhead": 0,
+      "impulse_scale_min": 1.0,
+      "impulse_scale_max": 1.0,
+      "peak_gpu_density": 1.0
+    },
+    {
+      "index": 34,
+      "storm": 0.734703856028,
+      "thunder_strength_eligible": true,
+      "offset": [
+        3.75,
+        -3.625
+      ],
+      "bound_violation": 0.0,
+      "allowed": 78,
+      "gpu_occupied_eyes": 362,
+      "allowed_inside": 0,
+      "allowed_without_overhead": 0,
+      "impulse_scale_min": 1.0,
+      "impulse_scale_max": 1.0,
+      "peak_gpu_density": 1.0
+    },
+    {
+      "index": 36,
+      "storm": 0.164019663238,
+      "thunder_strength_eligible": false,
+      "offset": [
+        4096.125,
+        -2048.375
+      ],
+      "bound_violation": 0.0,
+      "allowed": 339,
+      "gpu_occupied_eyes": 97,
+      "allowed_inside": 0,
+      "allowed_without_overhead": 0,
+      "impulse_scale_min": 1.0,
+      "impulse_scale_max": 1.0,
+      "peak_gpu_density": 0.09748053550720215
+    },
+    {
+      "index": 38,
+      "storm": 0.137398841217,
+      "thunder_strength_eligible": false,
+      "offset": [
+        -8191.875,
+        6144.625
+      ],
+      "bound_violation": 0.0,
+      "allowed": 0,
+      "gpu_occupied_eyes": 0,
+      "allowed_inside": 0,
+      "allowed_without_overhead": 0,
+      "impulse_scale_min": 1.0,
+      "impulse_scale_max": 1.0,
+      "peak_gpu_density": 0.0
+    },
+    {
+      "index": 40,
+      "storm": 0.002670018347,
+      "thunder_strength_eligible": false,
+      "offset": [
+        0.0,
+        0.0
+      ],
+      "bound_violation": 0.0,
+      "allowed": 0,
+      "gpu_occupied_eyes": 0,
+      "allowed_inside": 0,
+      "allowed_without_overhead": 0,
+      "impulse_scale_min": 1.0,
+      "impulse_scale_max": 1.0,
+      "peak_gpu_density": 0.0
+    },
+    {
+      "index": 42,
+      "storm": 0.171224786256,
+      "thunder_strength_eligible": false,
+      "offset": [
+        3.75,
+        -3.625
+      ],
+      "bound_violation": 0.0,
+      "allowed": 370,
+      "gpu_occupied_eyes": 71,
+      "allowed_inside": 0,
+      "allowed_without_overhead": 0,
+      "impulse_scale_min": 1.0,
+      "impulse_scale_max": 1.0,
+      "peak_gpu_density": 0.04192562773823738
+    },
+    {
+      "index": 44,
+      "storm": 0.292890907929,
+      "thunder_strength_eligible": false,
+      "offset": [
+        4096.125,
+        -2048.375
+      ],
+      "bound_violation": 0.0,
+      "allowed": 86,
+      "gpu_occupied_eyes": 120,
+      "allowed_inside": 0,
+      "allowed_without_overhead": 0,
+      "impulse_scale_min": 1.0,
+      "impulse_scale_max": 1.0,
+      "peak_gpu_density": 0.8386468887329102
+    },
+    {
+      "index": 46,
+      "storm": 0.058431405726,
+      "thunder_strength_eligible": false,
+      "offset": [
+        -8191.875,
+        6144.625
+      ],
+      "bound_violation": 0.0,
+      "allowed": 0,
+      "gpu_occupied_eyes": 0,
+      "allowed_inside": 0,
+      "allowed_without_overhead": 0,
+      "impulse_scale_min": 1.0,
+      "impulse_scale_max": 1.0,
+      "peak_gpu_density": 0.0
+    },
+    {
+      "index": 48,
+      "storm": 1.0,
+      "thunder_strength_eligible": true,
+      "offset": [
+        0.0,
+        0.0
+      ],
+      "bound_violation": 0.0,
+      "allowed": 60,
+      "gpu_occupied_eyes": 345,
+      "allowed_inside": 0,
+      "allowed_without_overhead": 0,
+      "impulse_scale_min": 1.0,
+      "impulse_scale_max": 1.0,
+      "peak_gpu_density": 1.0
+    },
+    {
+      "index": 50,
+      "storm": 0.681731982316,
+      "thunder_strength_eligible": true,
+      "offset": [
+        3.75,
+        -3.625
+      ],
+      "bound_violation": 0.0,
+      "allowed": 60,
+      "gpu_occupied_eyes": 351,
+      "allowed_inside": 0,
+      "allowed_without_overhead": 0,
+      "impulse_scale_min": 1.0,
+      "impulse_scale_max": 1.0,
+      "peak_gpu_density": 1.0
+    },
+    {
+      "index": 52,
+      "storm": 0.770699537712,
+      "thunder_strength_eligible": true,
+      "offset": [
+        4096.125,
+        -2048.375
+      ],
+      "bound_violation": 0.0,
+      "allowed": 73,
+      "gpu_occupied_eyes": 210,
+      "allowed_inside": 0,
+      "allowed_without_overhead": 0,
+      "impulse_scale_min": 1.0,
+      "impulse_scale_max": 1.0,
+      "peak_gpu_density": 1.0
+    },
+    {
+      "index": 54,
+      "storm": 0.862236559639,
+      "thunder_strength_eligible": true,
+      "offset": [
+        -8191.875,
+        6144.625
+      ],
+      "bound_violation": 0.0,
+      "allowed": 86,
+      "gpu_occupied_eyes": 229,
+      "allowed_inside": 0,
+      "allowed_without_overhead": 0,
+      "impulse_scale_min": 1.0,
+      "impulse_scale_max": 1.0,
+      "peak_gpu_density": 1.0
+    },
+    {
+      "index": 56,
+      "storm": 1.0,
+      "thunder_strength_eligible": true,
+      "offset": [
+        0.0,
+        0.0
+      ],
+      "bound_violation": 0.0,
+      "allowed": 59,
+      "gpu_occupied_eyes": 348,
+      "allowed_inside": 0,
+      "allowed_without_overhead": 0,
+      "impulse_scale_min": 1.0,
+      "impulse_scale_max": 1.0,
+      "peak_gpu_density": 1.0
+    },
+    {
+      "index": 58,
+      "storm": 1.0,
+      "thunder_strength_eligible": true,
+      "offset": [
+        3.75,
+        -3.625
+      ],
+      "bound_violation": 0.0,
+      "allowed": 57,
+      "gpu_occupied_eyes": 351,
+      "allowed_inside": 0,
+      "allowed_without_overhead": 0,
+      "impulse_scale_min": 1.0,
+      "impulse_scale_max": 1.0,
+      "peak_gpu_density": 1.0
+    },
+    {
+      "index": 60,
+      "storm": 0.148081442668,
+      "thunder_strength_eligible": false,
+      "offset": [
+        4096.125,
+        -2048.375
+      ],
+      "bound_violation": 0.0,
+      "allowed": 0,
+      "gpu_occupied_eyes": 0,
+      "allowed_inside": 0,
+      "allowed_without_overhead": 0,
+      "impulse_scale_min": 1.0,
+      "impulse_scale_max": 1.0,
+      "peak_gpu_density": 0.0
+    },
+    {
+      "index": 62,
+      "storm": 0.005019960467,
+      "thunder_strength_eligible": false,
+      "offset": [
+        -8191.875,
+        6144.625
+      ],
+      "bound_violation": 0.0,
+      "allowed": 0,
+      "gpu_occupied_eyes": 0,
+      "allowed_inside": 0,
+      "allowed_without_overhead": 0,
+      "impulse_scale_min": 1.0,
+      "impulse_scale_max": 1.0,
+      "peak_gpu_density": 0.0
+    },
+    {
+      "index": 64,
+      "storm": 0.16554200069,
+      "thunder_strength_eligible": false,
+      "offset": [
+        0.0,
+        0.0
+      ],
+      "bound_violation": 0.0,
+      "allowed": 350,
+      "gpu_occupied_eyes": 93,
+      "allowed_inside": 0,
+      "allowed_without_overhead": 0,
+      "impulse_scale_min": 1.0,
+      "impulse_scale_max": 1.0,
+      "peak_gpu_density": 0.09190427511930466
+    },
+    {
+      "index": 66,
+      "storm": 0.214998361365,
+      "thunder_strength_eligible": false,
+      "offset": [
+        3.75,
+        -3.625
+      ],
+      "bound_violation": 0.0,
+      "allowed": 111,
+      "gpu_occupied_eyes": 162,
+      "allowed_inside": 0,
+      "allowed_without_overhead": 0,
+      "impulse_scale_min": 1.0,
+      "impulse_scale_max": 1.0,
+      "peak_gpu_density": 0.8846925497055054
+    },
+    {
+      "index": 68,
+      "storm": 0.0592821982,
+      "thunder_strength_eligible": false,
+      "offset": [
+        4096.125,
+        -2048.375
+      ],
+      "bound_violation": 0.0,
+      "allowed": 0,
+      "gpu_occupied_eyes": 0,
+      "allowed_inside": 0,
+      "allowed_without_overhead": 0,
+      "impulse_scale_min": 1.0,
+      "impulse_scale_max": 1.0,
+      "peak_gpu_density": 0.0
+    },
+    {
+      "index": 70,
+      "storm": 0.004483479276,
+      "thunder_strength_eligible": false,
+      "offset": [
+        -8191.875,
+        6144.625
+      ],
+      "bound_violation": 0.0,
+      "allowed": 0,
+      "gpu_occupied_eyes": 0,
+      "allowed_inside": 0,
+      "allowed_without_overhead": 0,
+      "impulse_scale_min": 1.0,
+      "impulse_scale_max": 1.0,
+      "peak_gpu_density": 0.0
+    },
+    {
+      "index": 72,
+      "storm": 1.0,
+      "thunder_strength_eligible": true,
+      "offset": [
+        0.0,
+        0.0
+      ],
+      "bound_violation": 0.0,
+      "allowed": 56,
+      "gpu_occupied_eyes": 386,
+      "allowed_inside": 0,
+      "allowed_without_overhead": 0,
+      "impulse_scale_min": 1.0,
+      "impulse_scale_max": 1.0,
+      "peak_gpu_density": 1.0
+    },
+    {
+      "index": 74,
+      "storm": 0.906626688494,
+      "thunder_strength_eligible": true,
+      "offset": [
+        3.75,
+        -3.625
+      ],
+      "bound_violation": 0.0,
+      "allowed": 59,
+      "gpu_occupied_eyes": 387,
+      "allowed_inside": 0,
+      "allowed_without_overhead": 0,
+      "impulse_scale_min": 1.0,
+      "impulse_scale_max": 1.0,
+      "peak_gpu_density": 1.0
+    },
+    {
+      "index": 76,
+      "storm": 0.920269459696,
+      "thunder_strength_eligible": true,
+      "offset": [
+        4096.125,
+        -2048.375
+      ],
+      "bound_violation": 0.0,
+      "allowed": 55,
+      "gpu_occupied_eyes": 342,
+      "allowed_inside": 0,
+      "allowed_without_overhead": 0,
+      "impulse_scale_min": 1.0,
+      "impulse_scale_max": 1.0,
+      "peak_gpu_density": 1.0
+    },
+    {
+      "index": 78,
+      "storm": 0.657289765615,
+      "thunder_strength_eligible": true,
+      "offset": [
+        -8191.875,
+        6144.625
+      ],
+      "bound_violation": 0.0,
+      "allowed": 62,
+      "gpu_occupied_eyes": 383,
+      "allowed_inside": 0,
+      "allowed_without_overhead": 0,
+      "impulse_scale_min": 1.0,
+      "impulse_scale_max": 1.0,
+      "peak_gpu_density": 1.0
+    },
+    {
+      "index": 80,
+      "storm": 0.967976306494,
+      "thunder_strength_eligible": true,
+      "offset": [
+        0.0,
+        0.0
+      ],
+      "bound_violation": 0.0,
+      "allowed": 58,
+      "gpu_occupied_eyes": 354,
+      "allowed_inside": 0,
+      "allowed_without_overhead": 0,
+      "impulse_scale_min": 1.0,
+      "impulse_scale_max": 1.0,
+      "peak_gpu_density": 1.0
+    },
+    {
+      "index": 82,
+      "storm": 1.0,
+      "thunder_strength_eligible": true,
+      "offset": [
+        3.75,
+        -3.625
+      ],
+      "bound_violation": 0.0,
+      "allowed": 56,
+      "gpu_occupied_eyes": 396,
+      "allowed_inside": 0,
+      "allowed_without_overhead": 0,
+      "impulse_scale_min": 1.0,
+      "impulse_scale_max": 1.0,
+      "peak_gpu_density": 1.0
+    },
+    {
+      "index": 84,
+      "storm": 0.048095670219,
+      "thunder_strength_eligible": false,
+      "offset": [
+        4096.125,
+        -2048.375
+      ],
+      "bound_violation": 0.0,
+      "allowed": 0,
+      "gpu_occupied_eyes": 0,
+      "allowed_inside": 0,
+      "allowed_without_overhead": 0,
+      "impulse_scale_min": 1.0,
+      "impulse_scale_max": 1.0,
+      "peak_gpu_density": 0.0
+    },
+    {
+      "index": 86,
+      "storm": 0.16157741646,
+      "thunder_strength_eligible": false,
+      "offset": [
+        -8191.875,
+        6144.625
+      ],
+      "bound_violation": 0.0,
+      "allowed": 346,
+      "gpu_occupied_eyes": 97,
+      "allowed_inside": 0,
+      "allowed_without_overhead": 0,
+      "impulse_scale_min": 1.0,
+      "impulse_scale_max": 1.0,
+      "peak_gpu_density": 0.0769384503364563
+    },
+    {
+      "index": 88,
+      "storm": 0.172561126372,
+      "thunder_strength_eligible": false,
+      "offset": [
+        0.0,
+        0.0
+      ],
+      "bound_violation": 0.0,
+      "allowed": 0,
+      "gpu_occupied_eyes": 21,
+      "allowed_inside": 0,
+      "allowed_without_overhead": 0,
+      "impulse_scale_min": 1.0,
+      "impulse_scale_max": 1.0,
+      "peak_gpu_density": 0.006843165960162878
+    },
+    {
+      "index": 90,
+      "storm": 0.047588521206,
+      "thunder_strength_eligible": false,
+      "offset": [
+        3.75,
+        -3.625
+      ],
+      "bound_violation": 0.0,
+      "allowed": 0,
+      "gpu_occupied_eyes": 0,
+      "allowed_inside": 0,
+      "allowed_without_overhead": 0,
+      "impulse_scale_min": 1.0,
+      "impulse_scale_max": 1.0,
+      "peak_gpu_density": 0.0
+    },
+    {
+      "index": 92,
+      "storm": 0.010096573917,
+      "thunder_strength_eligible": false,
+      "offset": [
+        4096.125,
+        -2048.375
+      ],
+      "bound_violation": 0.0,
+      "allowed": 0,
+      "gpu_occupied_eyes": 0,
+      "allowed_inside": 0,
+      "allowed_without_overhead": 0,
+      "impulse_scale_min": 1.0,
+      "impulse_scale_max": 1.0,
+      "peak_gpu_density": 0.0
+    },
+    {
+      "index": 94,
+      "storm": 0.064288125934,
+      "thunder_strength_eligible": false,
+      "offset": [
+        -8191.875,
+        6144.625
+      ],
+      "bound_violation": 0.0,
+      "allowed": 0,
+      "gpu_occupied_eyes": 0,
+      "allowed_inside": 0,
+      "allowed_without_overhead": 0,
+      "impulse_scale_min": 1.0,
+      "impulse_scale_max": 1.0,
+      "peak_gpu_density": 0.0
+    },
+    {
+      "index": 96,
+      "storm": 0.780123130673,
+      "thunder_strength_eligible": true,
+      "offset": [
+        0.0,
+        0.0
+      ],
+      "bound_violation": 0.0,
+      "allowed": 59,
+      "gpu_occupied_eyes": 239,
+      "allowed_inside": 0,
+      "allowed_without_overhead": 0,
+      "impulse_scale_min": 1.0,
+      "impulse_scale_max": 1.0,
+      "peak_gpu_density": 1.0
+    },
+    {
+      "index": 98,
+      "storm": 0.719271024248,
+      "thunder_strength_eligible": true,
+      "offset": [
+        3.75,
+        -3.625
+      ],
+      "bound_violation": 0.0,
+      "allowed": 61,
+      "gpu_occupied_eyes": 200,
+      "allowed_inside": 0,
+      "allowed_without_overhead": 0,
+      "impulse_scale_min": 1.0,
+      "impulse_scale_max": 1.0,
+      "peak_gpu_density": 0.9276134967803955
+    },
+    {
+      "index": 100,
+      "storm": 0.880384770066,
+      "thunder_strength_eligible": true,
+      "offset": [
+        4096.125,
+        -2048.375
+      ],
+      "bound_violation": 0.0,
+      "allowed": 58,
+      "gpu_occupied_eyes": 390,
+      "allowed_inside": 0,
+      "allowed_without_overhead": 0,
+      "impulse_scale_min": 1.0,
+      "impulse_scale_max": 1.0,
+      "peak_gpu_density": 1.0
+    },
+    {
+      "index": 102,
+      "storm": 0.955397742641,
+      "thunder_strength_eligible": true,
+      "offset": [
+        -8191.875,
+        6144.625
+      ],
+      "bound_violation": 0.0,
+      "allowed": 60,
+      "gpu_occupied_eyes": 264,
+      "allowed_inside": 0,
+      "allowed_without_overhead": 0,
+      "impulse_scale_min": 1.0,
+      "impulse_scale_max": 1.0,
+      "peak_gpu_density": 1.0
+    },
+    {
+      "index": 104,
+      "storm": 0.827240053766,
+      "thunder_strength_eligible": true,
+      "offset": [
+        0.0,
+        0.0
+      ],
+      "bound_violation": 0.0,
+      "allowed": 58,
+      "gpu_occupied_eyes": 400,
+      "allowed_inside": 0,
+      "allowed_without_overhead": 0,
+      "impulse_scale_min": 1.0,
+      "impulse_scale_max": 1.0,
+      "peak_gpu_density": 1.0
+    },
+    {
+      "index": 106,
+      "storm": 0.922006500775,
+      "thunder_strength_eligible": true,
+      "offset": [
+        3.75,
+        -3.625
+      ],
+      "bound_violation": 0.0,
+      "allowed": 59,
+      "gpu_occupied_eyes": 277,
+      "allowed_inside": 0,
+      "allowed_without_overhead": 0,
+      "impulse_scale_min": 1.0,
+      "impulse_scale_max": 1.0,
+      "peak_gpu_density": 1.0
+    },
+    {
+      "index": 108,
+      "storm": 0.014452035015,
+      "thunder_strength_eligible": false,
+      "offset": [
+        4096.125,
+        -2048.375
+      ],
+      "bound_violation": 0.0,
+      "allowed": 0,
+      "gpu_occupied_eyes": 0,
+      "allowed_inside": 0,
+      "allowed_without_overhead": 0,
+      "impulse_scale_min": 1.0,
+      "impulse_scale_max": 1.0,
+      "peak_gpu_density": 0.0
+    },
+    {
+      "index": 110,
+      "storm": 0.250788541198,
+      "thunder_strength_eligible": false,
+      "offset": [
+        -8191.875,
+        6144.625
+      ],
+      "bound_violation": 0.0,
+      "allowed": 213,
+      "gpu_occupied_eyes": 130,
+      "allowed_inside": 0,
+      "allowed_without_overhead": 0,
+      "impulse_scale_min": 1.0,
+      "impulse_scale_max": 1.0,
+      "peak_gpu_density": 1.0
+    },
+    {
+      "index": 112,
+      "storm": 0.003591480805,
+      "thunder_strength_eligible": false,
+      "offset": [
+        0.0,
+        0.0
+      ],
+      "bound_violation": 0.0,
+      "allowed": 0,
+      "gpu_occupied_eyes": 0,
+      "allowed_inside": 0,
+      "allowed_without_overhead": 0,
+      "impulse_scale_min": 1.0,
+      "impulse_scale_max": 1.0,
+      "peak_gpu_density": 0.0
+    },
+    {
+      "index": 114,
+      "storm": 0.011650358654,
+      "thunder_strength_eligible": false,
+      "offset": [
+        3.75,
+        -3.625
+      ],
+      "bound_violation": 0.0,
+      "allowed": 0,
+      "gpu_occupied_eyes": 0,
+      "allowed_inside": 0,
+      "allowed_without_overhead": 0,
+      "impulse_scale_min": 1.0,
+      "impulse_scale_max": 1.0,
+      "peak_gpu_density": 0.0
+    },
+    {
+      "index": 116,
+      "storm": 0.164895354389,
+      "thunder_strength_eligible": false,
+      "offset": [
+        4096.125,
+        -2048.375
+      ],
+      "bound_violation": 0.0,
+      "allowed": 336,
+      "gpu_occupied_eyes": 97,
+      "allowed_inside": 0,
+      "allowed_without_overhead": 0,
+      "impulse_scale_min": 1.0,
+      "impulse_scale_max": 1.0,
+      "peak_gpu_density": 0.09669479727745056
+    },
+    {
+      "index": 118,
+      "storm": 0.092650860416,
+      "thunder_strength_eligible": false,
+      "offset": [
+        -8191.875,
+        6144.625
+      ],
+      "bound_violation": 0.0,
+      "allowed": 0,
+      "gpu_occupied_eyes": 0,
+      "allowed_inside": 0,
+      "allowed_without_overhead": 0,
+      "impulse_scale_min": 1.0,
+      "impulse_scale_max": 1.0,
+      "peak_gpu_density": 0.0
+    },
+    {
+      "index": 120,
+      "storm": 1.0,
+      "thunder_strength_eligible": true,
+      "offset": [
+        0.0,
+        0.0
+      ],
+      "bound_violation": 0.0,
+      "allowed": 58,
+      "gpu_occupied_eyes": 359,
+      "allowed_inside": 0,
+      "allowed_without_overhead": 0,
+      "impulse_scale_min": 1.0,
+      "impulse_scale_max": 1.0,
+      "peak_gpu_density": 1.0
+    },
+    {
+      "index": 122,
+      "storm": 0.898219041852,
+      "thunder_strength_eligible": true,
+      "offset": [
+        3.75,
+        -3.625
+      ],
+      "bound_violation": 0.0,
+      "allowed": 55,
+      "gpu_occupied_eyes": 379,
+      "allowed_inside": 0,
+      "allowed_without_overhead": 0,
+      "impulse_scale_min": 1.0,
+      "impulse_scale_max": 1.0,
+      "peak_gpu_density": 1.0
+    },
+    {
+      "index": 124,
+      "storm": 0.728058771889,
+      "thunder_strength_eligible": true,
+      "offset": [
+        4096.125,
+        -2048.375
+      ],
+      "bound_violation": 0.0,
+      "allowed": 60,
+      "gpu_occupied_eyes": 317,
+      "allowed_inside": 0,
+      "allowed_without_overhead": 0,
+      "impulse_scale_min": 1.0,
+      "impulse_scale_max": 1.0,
+      "peak_gpu_density": 1.0
+    },
+    {
+      "index": 126,
+      "storm": 0.997283116911,
+      "thunder_strength_eligible": true,
+      "offset": [
+        -8191.875,
+        6144.625
+      ],
+      "bound_violation": 0.0,
+      "allowed": 56,
+      "gpu_occupied_eyes": 360,
+      "allowed_inside": 0,
+      "allowed_without_overhead": 0,
+      "impulse_scale_min": 1.0,
+      "impulse_scale_max": 1.0,
+      "peak_gpu_density": 1.0
+    },
+    {
+      "index": 128,
+      "storm": 1.0,
+      "thunder_strength_eligible": true,
+      "offset": [
+        0.0,
+        0.0
+      ],
+      "bound_violation": 0.0,
+      "allowed": 157,
+      "gpu_occupied_eyes": 273,
+      "allowed_inside": 0,
+      "allowed_without_overhead": 0,
+      "impulse_scale_min": 1.0,
+      "impulse_scale_max": 1.0,
+      "peak_gpu_density": 1.0
+    },
+    {
+      "index": 130,
+      "storm": 0.865581057315,
+      "thunder_strength_eligible": true,
+      "offset": [
+        3.75,
+        -3.625
+      ],
+      "bound_violation": 0.0,
+      "allowed": 55,
+      "gpu_occupied_eyes": 327,
+      "allowed_inside": 0,
+      "allowed_without_overhead": 0,
+      "impulse_scale_min": 1.0,
+      "impulse_scale_max": 1.0,
+      "peak_gpu_density": 1.0
+    },
+    {
+      "index": 132,
+      "storm": 0.12181523641,
+      "thunder_strength_eligible": false,
+      "offset": [
+        4096.125,
+        -2048.375
+      ],
+      "bound_violation": 0.0,
+      "allowed": 0,
+      "gpu_occupied_eyes": 0,
+      "allowed_inside": 0,
+      "allowed_without_overhead": 0,
+      "impulse_scale_min": 1.0,
+      "impulse_scale_max": 1.0,
+      "peak_gpu_density": 0.0
+    },
+    {
+      "index": 134,
+      "storm": 0.013885065118,
+      "thunder_strength_eligible": false,
+      "offset": [
+        -8191.875,
+        6144.625
+      ],
+      "bound_violation": 0.0,
+      "allowed": 0,
+      "gpu_occupied_eyes": 0,
+      "allowed_inside": 0,
+      "allowed_without_overhead": 0,
+      "impulse_scale_min": 1.0,
+      "impulse_scale_max": 1.0,
+      "peak_gpu_density": 0.0
+    },
+    {
+      "index": 136,
+      "storm": 0.093029411482,
+      "thunder_strength_eligible": false,
+      "offset": [
+        0.0,
+        0.0
+      ],
+      "bound_violation": 0.0,
+      "allowed": 0,
+      "gpu_occupied_eyes": 0,
+      "allowed_inside": 0,
+      "allowed_without_overhead": 0,
+      "impulse_scale_min": 1.0,
+      "impulse_scale_max": 1.0,
+      "peak_gpu_density": 0.0
+    },
+    {
+      "index": 138,
+      "storm": 0.297032039173,
+      "thunder_strength_eligible": false,
+      "offset": [
+        3.75,
+        -3.625
+      ],
+      "bound_violation": 0.0,
+      "allowed": 339,
+      "gpu_occupied_eyes": 99,
+      "allowed_inside": 0,
+      "allowed_without_overhead": 0,
+      "impulse_scale_min": 1.0,
+      "impulse_scale_max": 1.0,
+      "peak_gpu_density": 0.18628762662410736
+    },
+    {
+      "index": 140,
+      "storm": 0.148783858921,
+      "thunder_strength_eligible": false,
+      "offset": [
+        4096.125,
+        -2048.375
+      ],
+      "bound_violation": 0.0,
+      "allowed": 0,
+      "gpu_occupied_eyes": 0,
+      "allowed_inside": 0,
+      "allowed_without_overhead": 0,
+      "impulse_scale_min": 1.0,
+      "impulse_scale_max": 1.0,
+      "peak_gpu_density": 0.0
+    },
+    {
+      "index": 142,
+      "storm": 0.104515495269,
+      "thunder_strength_eligible": false,
+      "offset": [
+        -8191.875,
+        6144.625
+      ],
+      "bound_violation": 0.0,
+      "allowed": 0,
+      "gpu_occupied_eyes": 0,
+      "allowed_inside": 0,
+      "allowed_without_overhead": 0,
+      "impulse_scale_min": 1.0,
+      "impulse_scale_max": 1.0,
+      "peak_gpu_density": 0.0
+    }
+  ],
+  "source_sha256": {
+    "src/main/java/com/yourname/radaraddon/weather/RegionalWeatherField.java": "ae0be51cf7b95909cf9539479becc9cf53192df4c392807e2dc97cf26926eadc",
+    "src/main/java/com/yourname/radaraddon/weather/WeatherMotion.java": "30ff8620a121a62fc18aa65aa4f43afa143b396d00cf9e653dba68931df5f3c9",
+    "src/main/java/com/yourname/radaraddon/weather/WeatherNoise.java": "899c21285d968075339aeefdd01f670d5a7f755aeb1b9804e2f60ded661cafb4",
+    "src/main/java/com/yourname/radaraddon/weather/WeatherSample.java": "6cee3463b3cfeb33eb74454f14a44d2d691e45a0b74e21ce201fc68bb5e8870c",
+    "src/main/java/com/yourname/radaraddon/dhground/client/cloud/StormCloudFootprint.java": "70121f245a68cbf5a3eaf578d70ab5960c650557a0a0a49f8c53c1d453d039cd",
+    "src/main/resources/assets/radaraddon/shaders/cloud/volume.glsl": "d3ad3ef59f4d661e28eb013770e704b3141da1916ce4ca5f0a94f1b648d10697",
+    "src/main/resources/assets/radaraddon/shaders/cloud/disturbance.glsl": "cdf907dec1e0471cc3cd109706b258db801fbb0ac94431a950d295ee3db19caf"
+  },
+  "scope": "Independent dense-height and camera-offset probe; production Java and GLSL with exact shape. Impulse runs count only storm>=.65 in failures because weaker fronts cannot pass the production thunder gate. Same frozen source; not live game, BSL, sound or FPS.",
+  "passed": true
+}

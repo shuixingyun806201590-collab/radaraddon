@@ -5,6 +5,8 @@ public final class RegionalWeatherField {
     public static final int WEATHER_PERIOD = 96000;
     public static final int STORM_HORIZONTAL_SCALE = 4;
     public static final int STORM_PERIOD = WEATHER_PERIOD * STORM_HORIZONTAL_SCALE;
+    /** Fewer storm fronts; retain the full-strength core and the established horizontal scale. */
+    public static final double STORM_FORMATION_START = .74, STORM_FORMATION_FULL = .90;
     /** Shared visible precipitation floor: light drizzle must also count in local game rules. */
     public static final double PRECIPITATION_THRESHOLD = .01;
     private RegionalWeatherField() {}
@@ -28,7 +30,7 @@ public final class RegionalWeatherField {
         out.humidity = WeatherNoise.channel(px,pz,evolution,1);
         out.variation = WeatherNoise.channel(px,pz,evolution,2);
         double stormCoverage = WeatherNoise.channel(stormX, stormZ, evolution, 0);
-        out.storm = smooth(0.62, 0.80, stormCoverage);
+        out.storm = smooth(STORM_FORMATION_START, STORM_FORMATION_FULL, stormCoverage);
         out.rain = regionalRain(out.coverage, out.humidity);
         // The storm contribution is at most out.storm, so many queries need no second humidity sample.
         if (out.storm > out.rain) {

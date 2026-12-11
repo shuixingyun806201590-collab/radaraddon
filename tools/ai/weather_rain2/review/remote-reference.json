@@ -1,0 +1,89 @@
+{
+  "integration_compare": {
+    "repository_full_name": "shuixingyun806201590-collab/radaraddon",
+    "base": "67a2fd3a7b8bd06916bfcb84caee1da5a9f04b3e",
+    "head": "816ed59c0d3439b6f018346fd92218349b80408b",
+    "status": "ahead",
+    "ahead_by": 4,
+    "behind_by": 0,
+    "total_commits": 4,
+    "too_large": null,
+    "base_commit": {
+      "sha": "67a2fd3a7b8bd06916bfcb84caee1da5a9f04b3e",
+      "url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/commits/67a2fd3a7b8bd06916bfcb84caee1da5a9f04b3e",
+      "html_url": "https://github.com/shuixingyun806201590-collab/radaraddon/commit/67a2fd3a7b8bd06916bfcb84caee1da5a9f04b3e"
+    },
+    "merge_base_commit": {
+      "sha": "67a2fd3a7b8bd06916bfcb84caee1da5a9f04b3e",
+      "url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/commits/67a2fd3a7b8bd06916bfcb84caee1da5a9f04b3e",
+      "html_url": "https://github.com/shuixingyun806201590-collab/radaraddon/commit/67a2fd3a7b8bd06916bfcb84caee1da5a9f04b3e"
+    },
+    "files": [
+      {
+        "filename": "AGENTS_HANDOFF.md",
+        "status": "modified",
+        "additions": 1,
+        "deletions": 0,
+        "changes": 1,
+        "previous_filename": null
+      }
+    ]
+  },
+  "doc_only_followup": {
+    "repository_full_name": "shuixingyun806201590-collab/radaraddon",
+    "base": "3780a4af72df62bd1f6db78f8c4776fe6723bf34",
+    "head": "78745b21e26e7ef78b664cb101c1463d34f545f7",
+    "status": "ahead",
+    "ahead_by": 1,
+    "behind_by": 0,
+    "total_commits": 1,
+    "too_large": null,
+    "base_commit": {
+      "sha": "3780a4af72df62bd1f6db78f8c4776fe6723bf34",
+      "url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/commits/3780a4af72df62bd1f6db78f8c4776fe6723bf34",
+      "html_url": "https://github.com/shuixingyun806201590-collab/radaraddon/commit/3780a4af72df62bd1f6db78f8c4776fe6723bf34"
+    },
+    "merge_base_commit": {
+      "sha": "3780a4af72df62bd1f6db78f8c4776fe6723bf34",
+      "url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/commits/3780a4af72df62bd1f6db78f8c4776fe6723bf34",
+      "html_url": "https://github.com/shuixingyun806201590-collab/radaraddon/commit/3780a4af72df62bd1f6db78f8c4776fe6723bf34"
+    },
+    "files": [
+      {
+        "filename": "docs/ai/tasks/2026-12-11-weather-rain-thunder.md",
+        "status": "modified",
+        "additions": 1,
+        "deletions": 1,
+        "changes": 2,
+        "previous_filename": null
+      }
+    ]
+  },
+  "latest_handoff": {
+    "encoding": "utf-8",
+    "sha": "263b8806caa8bb58a5a32e6276ee3f2e7a283d34",
+    "display_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/816ed59c0d3439b6f018346fd92218349b80408b/AGENTS_HANDOFF.md",
+    "display_title": "AGENTS_HANDOFF.md",
+    "own_row": [
+      "- 【施工中 WX-RAIN-2】天气雨量/雷声/雷暴频率 / GPT 本会话（workspace 6437c2debb1a）：代码施工登记开始 2026-12-11 17:15:42（UTC+8，北京/新加坡）；预计 45–90 分钟，仅初估，合线后写实际结束时间并释放占用。分支 feat/weather-rain-thunder-20261211，基线 integrate-20261014@67a2fd3a。占用 weather/RegionalWeatherField.java、weather/StormFlash*.java、weather/client/StormThunderAudio.java 与必要的新雷声门控类、weather/client/PrecipitationCache.java、dhground/client/cloud/RegionalPrecipitationRenderer.java、CumulusRenderer.java（仅形状数据装载/释放接点）与新 StormCloudFootprint.java、shaders/cloud/precipitation.vert/.frag 与 volume.glsl，weather/net/WeatherNetwork.java（仅独立天气协议版本，防新旧天气场混用），以及本任务专项/任务卡、工作经验新条目与INDEX一条链接；其他会话请勿并改这些文件，必要协作先协调。用户本轮已授权完成后直接合入 integrate-20261014；增强三档雨可见度、雷声限定对应云下、减少雷暴出现频率。17:37（UTC+8）进度：9生产文件已推3780a4af，PR34独立复核中；36类MC/JDK17联合编译与专项通过，整包离线构建缺ForgeGradle缓存，无JAR/部署；占用尚未释放。"
+    ]
+  },
+  "task_original": {
+    "encoding": "utf-8",
+    "sha": "b03168fdcb8ae32fb0f06858902052b8d0207d8a",
+    "display_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/db83b012ceb796841149d514b806d7f92d9ca113/docs/ai/tasks/2026-12-11-weather-rain-thunder.md",
+    "display_title": "2026-12-11-weather-rain-thunder.md"
+  },
+  "old_scheduler": {
+    "encoding": "utf-8",
+    "sha": "a58b9305f9d1ed681f53b8fc77fc1de6a3a8b030",
+    "display_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/67a2fd3a7b8bd06916bfcb84caee1da5a9f04b3e/src/main/java/com/yourname/radaraddon/weather/client/StormThunderAudio.java",
+    "display_title": "StormThunderAudio.java"
+  },
+  "retained_thunder_tests": {
+    "encoding": "utf-8",
+    "sha": "ce19655e118a74da5b6e19277fcd5125036d017e",
+    "display_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/67a2fd3a7b8bd06916bfcb84caee1da5a9f04b3e/tools/ai/weather_immersion/sound_lightning/WeatherAudioChecks.java",
+    "display_title": "WeatherAudioChecks.java"
+  }
+}

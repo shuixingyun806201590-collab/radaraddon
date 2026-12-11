@@ -1,0 +1,1037 @@
+{
+  "repository": "shuixingyun806201590-collab/radaraddon",
+  "base": "67a2fd3a7b8bd06916bfcb84caee1da5a9f04b3e",
+  "source_candidate": "3780a4af72df62bd1f6db78f8c4776fe6723bf34",
+  "source_tree": "7125ac6f35f11d44ca54b22abf12bb20ea62521f",
+  "source_parent": [
+    {
+      "sha": "db83b012ceb796841149d514b806d7f92d9ca113",
+      "url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/git/commits/db83b012ceb796841149d514b806d7f92d9ca113",
+      "html_url": "https://github.com/shuixingyun806201590-collab/radaraddon/commit/db83b012ceb796841149d514b806d7f92d9ca113"
+    }
+  ],
+  "integration": "816ed59c0d3439b6f018346fd92218349b80408b",
+  "feature_head": "78745b21e26e7ef78b664cb101c1463d34f545f7",
+  "base_compare": {
+    "repository_full_name": "shuixingyun806201590-collab/radaraddon",
+    "base": "67a2fd3a7b8bd06916bfcb84caee1da5a9f04b3e",
+    "head": "3780a4af72df62bd1f6db78f8c4776fe6723bf34",
+    "status": "ahead",
+    "ahead_by": 4,
+    "behind_by": 0,
+    "total_commits": 4,
+    "too_large": null,
+    "base_commit": {
+      "sha": "67a2fd3a7b8bd06916bfcb84caee1da5a9f04b3e",
+      "url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/commits/67a2fd3a7b8bd06916bfcb84caee1da5a9f04b3e",
+      "html_url": "https://github.com/shuixingyun806201590-collab/radaraddon/commit/67a2fd3a7b8bd06916bfcb84caee1da5a9f04b3e"
+    },
+    "merge_base_commit": {
+      "sha": "67a2fd3a7b8bd06916bfcb84caee1da5a9f04b3e",
+      "url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/commits/67a2fd3a7b8bd06916bfcb84caee1da5a9f04b3e",
+      "html_url": "https://github.com/shuixingyun806201590-collab/radaraddon/commit/67a2fd3a7b8bd06916bfcb84caee1da5a9f04b3e"
+    },
+    "files": [
+      {
+        "filename": "AGENTS_HANDOFF.md",
+        "status": "modified",
+        "additions": 1,
+        "deletions": 0,
+        "changes": 1,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/weather-rain-thunder-20261211/base-identity.json",
+        "status": "added",
+        "additions": 7,
+        "deletions": 0,
+        "changes": 7,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/weather-rain-thunder-20261211/combined-client/compile.txt",
+        "status": "added",
+        "additions": 0,
+        "deletions": 0,
+        "changes": 0,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/weather-rain-thunder-20261211/combined-client/results.json",
+        "status": "added",
+        "additions": 330,
+        "deletions": 0,
+        "changes": 330,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/weather-rain-thunder-20261211/cpu-gpu-field.json",
+        "status": "added",
+        "additions": 40,
+        "deletions": 0,
+        "changes": 40,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/weather-rain-thunder-20261211/frequency-current.json",
+        "status": "added",
+        "additions": 92,
+        "deletions": 0,
+        "changes": 92,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/weather-rain-thunder-20261211/frequency-old-counterexample.json",
+        "status": "added",
+        "additions": 95,
+        "deletions": 0,
+        "changes": 95,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/weather-rain-thunder-20261211/full-build-attempt.txt",
+        "status": "added",
+        "additions": 39,
+        "deletions": 0,
+        "changes": 39,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/weather-rain-thunder-20261211/full-build-result.json",
+        "status": "added",
+        "additions": 16,
+        "deletions": 0,
+        "changes": 16,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/weather-rain-thunder-20261211/source-identity.json",
+        "status": "added",
+        "additions": 63,
+        "deletions": 0,
+        "changes": 63,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/tasks/2026-12-11-weather-rain-thunder.md",
+        "status": "added",
+        "additions": 79,
+        "deletions": 0,
+        "changes": 79,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CumulusRenderer.java",
+        "status": "modified",
+        "additions": 2,
+        "deletions": 0,
+        "changes": 2,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/StormCloudFootprint.java",
+        "status": "added",
+        "additions": 175,
+        "deletions": 0,
+        "changes": 175,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/weather/RegionalWeatherField.java",
+        "status": "modified",
+        "additions": 3,
+        "deletions": 1,
+        "changes": 4,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/weather/client/StormThunderAudio.java",
+        "status": "modified",
+        "additions": 53,
+        "deletions": 9,
+        "changes": 62,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/weather/client/StormThunderCoverage.java",
+        "status": "added",
+        "additions": 40,
+        "deletions": 0,
+        "changes": 40,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/weather/net/WeatherNetwork.java",
+        "status": "modified",
+        "additions": 2,
+        "deletions": 1,
+        "changes": 3,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/resources/assets/radaraddon/shaders/cloud/precipitation.frag",
+        "status": "modified",
+        "additions": 4,
+        "deletions": 2,
+        "changes": 6,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/resources/assets/radaraddon/shaders/cloud/precipitation.vert",
+        "status": "modified",
+        "additions": 10,
+        "deletions": 5,
+        "changes": 15,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/resources/assets/radaraddon/shaders/cloud/volume.glsl",
+        "status": "modified",
+        "additions": 3,
+        "deletions": 1,
+        "changes": 4,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_rain2/README.md",
+        "status": "added",
+        "additions": 28,
+        "deletions": 0,
+        "changes": 28,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_rain2/StormFrequencyChecks.java",
+        "status": "added",
+        "additions": 69,
+        "deletions": 0,
+        "changes": 69,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_rain2/compile_client.py",
+        "status": "added",
+        "additions": 46,
+        "deletions": 0,
+        "changes": 46,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_rain2/footprint/FootprintProbe.java",
+        "status": "added",
+        "additions": 100,
+        "deletions": 0,
+        "changes": 100,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_rain2/footprint/README.md",
+        "status": "added",
+        "additions": 76,
+        "deletions": 0,
+        "changes": 76,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_rain2/footprint/evidence/compile.txt",
+        "status": "added",
+        "additions": 0,
+        "deletions": 0,
+        "changes": 0,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_rain2/footprint/evidence/filtering-diagnostic.json",
+        "status": "added",
+        "additions": 28,
+        "deletions": 0,
+        "changes": 28,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_rain2/footprint/evidence/java-results.json",
+        "status": "added",
+        "additions": 1,
+        "deletions": 0,
+        "changes": 1,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_rain2/footprint/evidence/results.json",
+        "status": "added",
+        "additions": 1192,
+        "deletions": 0,
+        "changes": 1192,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_rain2/footprint/evidence/run.txt",
+        "status": "added",
+        "additions": 1,
+        "deletions": 0,
+        "changes": 1,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_rain2/footprint/run.py",
+        "status": "added",
+        "additions": 97,
+        "deletions": 0,
+        "changes": 97,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_rain2/rain/README.md",
+        "status": "added",
+        "additions": 48,
+        "deletions": 0,
+        "changes": 48,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_rain2/rain/evidence/baseline/checks.json",
+        "status": "added",
+        "additions": 260,
+        "deletions": 0,
+        "changes": 260,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_rain2/rain/evidence/baseline/rain-fixture-comparison.png",
+        "status": "added",
+        "additions": 0,
+        "deletions": 0,
+        "changes": 0,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_rain2/rain/evidence/baseline/results.json",
+        "status": "added",
+        "additions": 1116,
+        "deletions": 0,
+        "changes": 1116,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_rain2/rain/evidence/current/checks.json",
+        "status": "added",
+        "additions": 260,
+        "deletions": 0,
+        "changes": 260,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_rain2/rain/evidence/current/rain-fixture-comparison.png",
+        "status": "added",
+        "additions": 0,
+        "deletions": 0,
+        "changes": 0,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_rain2/rain/evidence/current/results.json",
+        "status": "added",
+        "additions": 1094,
+        "deletions": 0,
+        "changes": 1094,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_rain2/rain/evidence/retained-1724-java.txt",
+        "status": "added",
+        "additions": 1,
+        "deletions": 0,
+        "changes": 1,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_rain2/rain/evidence/retained-27-gpu.json",
+        "status": "added",
+        "additions": 16,
+        "deletions": 0,
+        "changes": 16,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_rain2/rain/evidence/retained-gpu/gpu-results.json",
+        "status": "added",
+        "additions": 20,
+        "deletions": 0,
+        "changes": 20,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_rain2/rain/evidence/retained-gpu/trajectory.json",
+        "status": "added",
+        "additions": 8,
+        "deletions": 0,
+        "changes": 8,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_rain2/rain/evidence/tuning-night-floor-036.json",
+        "status": "added",
+        "additions": 1010,
+        "deletions": 0,
+        "changes": 1010,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_rain2/rain/visibility_gpu.py",
+        "status": "added",
+        "additions": 310,
+        "deletions": 0,
+        "changes": 310,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_rain2/run_frequency.py",
+        "status": "added",
+        "additions": 66,
+        "deletions": 0,
+        "changes": 66,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_rain2/thunder/README.md",
+        "status": "added",
+        "additions": 50,
+        "deletions": 0,
+        "changes": 50,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_rain2/thunder/ThunderCoverageChecks.java",
+        "status": "added",
+        "additions": 181,
+        "deletions": 0,
+        "changes": 181,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_rain2/thunder/baseline/StormThunderAudio.java",
+        "status": "added",
+        "additions": 61,
+        "deletions": 0,
+        "changes": 61,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_rain2/thunder/evidence/baseline-results.json",
+        "status": "added",
+        "additions": 362,
+        "deletions": 0,
+        "changes": 362,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_rain2/thunder/evidence/current-results.json",
+        "status": "added",
+        "additions": 362,
+        "deletions": 0,
+        "changes": 362,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_rain2/thunder/evidence/first-forge-annotations-missing.txt",
+        "status": "added",
+        "additions": 35,
+        "deletions": 0,
+        "changes": 35,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_rain2/thunder/evidence/summary.json",
+        "status": "added",
+        "additions": 97,
+        "deletions": 0,
+        "changes": 97,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_rain2/thunder/reference/PlaySoundEvent.java",
+        "status": "added",
+        "additions": 80,
+        "deletions": 0,
+        "changes": 80,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_rain2/thunder/reference/SoundEngine.java.patch",
+        "status": "added",
+        "additions": 51,
+        "deletions": 0,
+        "changes": 51,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_rain2/thunder/reference/SoundEvent.java",
+        "status": "added",
+        "additions": 92,
+        "deletions": 0,
+        "changes": 92,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_rain2/thunder/reference/forge-api.json",
+        "status": "added",
+        "additions": 22,
+        "deletions": 0,
+        "changes": 22,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_rain2/thunder/run.py",
+        "status": "added",
+        "additions": 199,
+        "deletions": 0,
+        "changes": 199,
+        "previous_filename": null
+      }
+    ]
+  },
+  "published_compare": {
+    "repository_full_name": "shuixingyun806201590-collab/radaraddon",
+    "base": "db83b012ceb796841149d514b806d7f92d9ca113",
+    "head": "3780a4af72df62bd1f6db78f8c4776fe6723bf34",
+    "status": "ahead",
+    "ahead_by": 1,
+    "behind_by": 0,
+    "total_commits": 1,
+    "too_large": null,
+    "base_commit": {
+      "sha": "db83b012ceb796841149d514b806d7f92d9ca113",
+      "url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/commits/db83b012ceb796841149d514b806d7f92d9ca113",
+      "html_url": "https://github.com/shuixingyun806201590-collab/radaraddon/commit/db83b012ceb796841149d514b806d7f92d9ca113"
+    },
+    "merge_base_commit": {
+      "sha": "db83b012ceb796841149d514b806d7f92d9ca113",
+      "url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/commits/db83b012ceb796841149d514b806d7f92d9ca113",
+      "html_url": "https://github.com/shuixingyun806201590-collab/radaraddon/commit/db83b012ceb796841149d514b806d7f92d9ca113"
+    },
+    "files": [
+      {
+        "filename": "docs/ai/evidence/weather-rain-thunder-20261211/base-identity.json",
+        "status": "added",
+        "additions": 7,
+        "deletions": 0,
+        "changes": 7,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/weather-rain-thunder-20261211/combined-client/compile.txt",
+        "status": "added",
+        "additions": 0,
+        "deletions": 0,
+        "changes": 0,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/weather-rain-thunder-20261211/combined-client/results.json",
+        "status": "added",
+        "additions": 330,
+        "deletions": 0,
+        "changes": 330,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/weather-rain-thunder-20261211/cpu-gpu-field.json",
+        "status": "added",
+        "additions": 40,
+        "deletions": 0,
+        "changes": 40,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/weather-rain-thunder-20261211/frequency-current.json",
+        "status": "added",
+        "additions": 92,
+        "deletions": 0,
+        "changes": 92,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/weather-rain-thunder-20261211/frequency-old-counterexample.json",
+        "status": "added",
+        "additions": 95,
+        "deletions": 0,
+        "changes": 95,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/weather-rain-thunder-20261211/full-build-attempt.txt",
+        "status": "added",
+        "additions": 39,
+        "deletions": 0,
+        "changes": 39,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/weather-rain-thunder-20261211/full-build-result.json",
+        "status": "added",
+        "additions": 16,
+        "deletions": 0,
+        "changes": 16,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/evidence/weather-rain-thunder-20261211/source-identity.json",
+        "status": "added",
+        "additions": 63,
+        "deletions": 0,
+        "changes": 63,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/tasks/2026-12-11-weather-rain-thunder.md",
+        "status": "modified",
+        "additions": 22,
+        "deletions": 5,
+        "changes": 27,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CumulusRenderer.java",
+        "status": "modified",
+        "additions": 2,
+        "deletions": 0,
+        "changes": 2,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/StormCloudFootprint.java",
+        "status": "added",
+        "additions": 175,
+        "deletions": 0,
+        "changes": 175,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/weather/RegionalWeatherField.java",
+        "status": "modified",
+        "additions": 3,
+        "deletions": 1,
+        "changes": 4,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/weather/client/StormThunderAudio.java",
+        "status": "modified",
+        "additions": 53,
+        "deletions": 9,
+        "changes": 62,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/weather/client/StormThunderCoverage.java",
+        "status": "added",
+        "additions": 40,
+        "deletions": 0,
+        "changes": 40,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/weather/net/WeatherNetwork.java",
+        "status": "modified",
+        "additions": 2,
+        "deletions": 1,
+        "changes": 3,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/resources/assets/radaraddon/shaders/cloud/precipitation.frag",
+        "status": "modified",
+        "additions": 4,
+        "deletions": 2,
+        "changes": 6,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/resources/assets/radaraddon/shaders/cloud/precipitation.vert",
+        "status": "modified",
+        "additions": 10,
+        "deletions": 5,
+        "changes": 15,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/resources/assets/radaraddon/shaders/cloud/volume.glsl",
+        "status": "modified",
+        "additions": 3,
+        "deletions": 1,
+        "changes": 4,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_rain2/README.md",
+        "status": "added",
+        "additions": 28,
+        "deletions": 0,
+        "changes": 28,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_rain2/StormFrequencyChecks.java",
+        "status": "added",
+        "additions": 69,
+        "deletions": 0,
+        "changes": 69,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_rain2/compile_client.py",
+        "status": "added",
+        "additions": 46,
+        "deletions": 0,
+        "changes": 46,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_rain2/footprint/FootprintProbe.java",
+        "status": "added",
+        "additions": 100,
+        "deletions": 0,
+        "changes": 100,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_rain2/footprint/README.md",
+        "status": "added",
+        "additions": 76,
+        "deletions": 0,
+        "changes": 76,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_rain2/footprint/evidence/compile.txt",
+        "status": "added",
+        "additions": 0,
+        "deletions": 0,
+        "changes": 0,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_rain2/footprint/evidence/filtering-diagnostic.json",
+        "status": "added",
+        "additions": 28,
+        "deletions": 0,
+        "changes": 28,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_rain2/footprint/evidence/java-results.json",
+        "status": "added",
+        "additions": 1,
+        "deletions": 0,
+        "changes": 1,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_rain2/footprint/evidence/results.json",
+        "status": "added",
+        "additions": 1192,
+        "deletions": 0,
+        "changes": 1192,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_rain2/footprint/evidence/run.txt",
+        "status": "added",
+        "additions": 1,
+        "deletions": 0,
+        "changes": 1,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_rain2/footprint/run.py",
+        "status": "added",
+        "additions": 97,
+        "deletions": 0,
+        "changes": 97,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_rain2/rain/README.md",
+        "status": "added",
+        "additions": 48,
+        "deletions": 0,
+        "changes": 48,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_rain2/rain/evidence/baseline/checks.json",
+        "status": "added",
+        "additions": 260,
+        "deletions": 0,
+        "changes": 260,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_rain2/rain/evidence/baseline/rain-fixture-comparison.png",
+        "status": "added",
+        "additions": 0,
+        "deletions": 0,
+        "changes": 0,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_rain2/rain/evidence/baseline/results.json",
+        "status": "added",
+        "additions": 1116,
+        "deletions": 0,
+        "changes": 1116,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_rain2/rain/evidence/current/checks.json",
+        "status": "added",
+        "additions": 260,
+        "deletions": 0,
+        "changes": 260,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_rain2/rain/evidence/current/rain-fixture-comparison.png",
+        "status": "added",
+        "additions": 0,
+        "deletions": 0,
+        "changes": 0,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_rain2/rain/evidence/current/results.json",
+        "status": "added",
+        "additions": 1094,
+        "deletions": 0,
+        "changes": 1094,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_rain2/rain/evidence/retained-1724-java.txt",
+        "status": "added",
+        "additions": 1,
+        "deletions": 0,
+        "changes": 1,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_rain2/rain/evidence/retained-27-gpu.json",
+        "status": "added",
+        "additions": 16,
+        "deletions": 0,
+        "changes": 16,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_rain2/rain/evidence/retained-gpu/gpu-results.json",
+        "status": "added",
+        "additions": 20,
+        "deletions": 0,
+        "changes": 20,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_rain2/rain/evidence/retained-gpu/trajectory.json",
+        "status": "added",
+        "additions": 8,
+        "deletions": 0,
+        "changes": 8,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_rain2/rain/evidence/tuning-night-floor-036.json",
+        "status": "added",
+        "additions": 1010,
+        "deletions": 0,
+        "changes": 1010,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_rain2/rain/visibility_gpu.py",
+        "status": "added",
+        "additions": 310,
+        "deletions": 0,
+        "changes": 310,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_rain2/run_frequency.py",
+        "status": "added",
+        "additions": 66,
+        "deletions": 0,
+        "changes": 66,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_rain2/thunder/README.md",
+        "status": "added",
+        "additions": 50,
+        "deletions": 0,
+        "changes": 50,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_rain2/thunder/ThunderCoverageChecks.java",
+        "status": "added",
+        "additions": 181,
+        "deletions": 0,
+        "changes": 181,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_rain2/thunder/baseline/StormThunderAudio.java",
+        "status": "added",
+        "additions": 61,
+        "deletions": 0,
+        "changes": 61,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_rain2/thunder/evidence/baseline-results.json",
+        "status": "added",
+        "additions": 362,
+        "deletions": 0,
+        "changes": 362,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_rain2/thunder/evidence/current-results.json",
+        "status": "added",
+        "additions": 362,
+        "deletions": 0,
+        "changes": 362,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_rain2/thunder/evidence/first-forge-annotations-missing.txt",
+        "status": "added",
+        "additions": 35,
+        "deletions": 0,
+        "changes": 35,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_rain2/thunder/evidence/summary.json",
+        "status": "added",
+        "additions": 97,
+        "deletions": 0,
+        "changes": 97,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_rain2/thunder/reference/PlaySoundEvent.java",
+        "status": "added",
+        "additions": 80,
+        "deletions": 0,
+        "changes": 80,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_rain2/thunder/reference/SoundEngine.java.patch",
+        "status": "added",
+        "additions": 51,
+        "deletions": 0,
+        "changes": 51,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_rain2/thunder/reference/SoundEvent.java",
+        "status": "added",
+        "additions": 92,
+        "deletions": 0,
+        "changes": 92,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_rain2/thunder/reference/forge-api.json",
+        "status": "added",
+        "additions": 22,
+        "deletions": 0,
+        "changes": 22,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_rain2/thunder/run.py",
+        "status": "added",
+        "additions": 199,
+        "deletions": 0,
+        "changes": 199,
+        "previous_filename": null
+      }
+    ]
+  },
+  "production": [
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CumulusRenderer.java",
+      "ref": "3780a4af72df62bd1f6db78f8c4776fe6723bf34",
+      "sha": "7eb8dff2d04fefe2287fd41093aaabe17f1f0b08",
+      "display_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/3780a4af72df62bd1f6db78f8c4776fe6723bf34/src/main/java/com/yourname/radaraddon/dhground/client/cloud/CumulusRenderer.java",
+      "local_blob": "7eb8dff2d04fefe2287fd41093aaabe17f1f0b08",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/StormCloudFootprint.java",
+      "ref": "3780a4af72df62bd1f6db78f8c4776fe6723bf34",
+      "sha": "243ffbdc780a80798684d3729550b96f5510181e",
+      "display_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/3780a4af72df62bd1f6db78f8c4776fe6723bf34/src/main/java/com/yourname/radaraddon/dhground/client/cloud/StormCloudFootprint.java",
+      "local_blob": "243ffbdc780a80798684d3729550b96f5510181e",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/RegionalWeatherField.java",
+      "ref": "3780a4af72df62bd1f6db78f8c4776fe6723bf34",
+      "sha": "ac9cddc0237900287962bb2cead69115b1d6cca2",
+      "display_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/3780a4af72df62bd1f6db78f8c4776fe6723bf34/src/main/java/com/yourname/radaraddon/weather/RegionalWeatherField.java",
+      "local_blob": "ac9cddc0237900287962bb2cead69115b1d6cca2",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/client/StormThunderAudio.java",
+      "ref": "3780a4af72df62bd1f6db78f8c4776fe6723bf34",
+      "sha": "f1dcfae6e1fc74bad4cc7878b713f30243f3ecdf",
+      "display_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/3780a4af72df62bd1f6db78f8c4776fe6723bf34/src/main/java/com/yourname/radaraddon/weather/client/StormThunderAudio.java",
+      "local_blob": "f1dcfae6e1fc74bad4cc7878b713f30243f3ecdf",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/client/StormThunderCoverage.java",
+      "ref": "3780a4af72df62bd1f6db78f8c4776fe6723bf34",
+      "sha": "04bd8c086c414fa46943045294d8b9e469de8fe8",
+      "display_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/3780a4af72df62bd1f6db78f8c4776fe6723bf34/src/main/java/com/yourname/radaraddon/weather/client/StormThunderCoverage.java",
+      "local_blob": "04bd8c086c414fa46943045294d8b9e469de8fe8",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/net/WeatherNetwork.java",
+      "ref": "3780a4af72df62bd1f6db78f8c4776fe6723bf34",
+      "sha": "2753024e721f0387c22c275ffb8c2dd652ed78c2",
+      "display_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/3780a4af72df62bd1f6db78f8c4776fe6723bf34/src/main/java/com/yourname/radaraddon/weather/net/WeatherNetwork.java",
+      "local_blob": "2753024e721f0387c22c275ffb8c2dd652ed78c2",
+      "match": true
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/precipitation.frag",
+      "ref": "3780a4af72df62bd1f6db78f8c4776fe6723bf34",
+      "sha": "3535d0a82c0f4f136281ebc233cbd5897cbc99e8",
+      "display_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/3780a4af72df62bd1f6db78f8c4776fe6723bf34/src/main/resources/assets/radaraddon/shaders/cloud/precipitation.frag",
+      "local_blob": "3535d0a82c0f4f136281ebc233cbd5897cbc99e8",
+      "match": true
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/precipitation.vert",
+      "ref": "3780a4af72df62bd1f6db78f8c4776fe6723bf34",
+      "sha": "736507da3f29fc708100260f12857754b881f587",
+      "display_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/3780a4af72df62bd1f6db78f8c4776fe6723bf34/src/main/resources/assets/radaraddon/shaders/cloud/precipitation.vert",
+      "local_blob": "736507da3f29fc708100260f12857754b881f587",
+      "match": true
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/volume.glsl",
+      "ref": "3780a4af72df62bd1f6db78f8c4776fe6723bf34",
+      "sha": "3b7674c05ac4e3d80fab4b20ec103bb8f1af7fe6",
+      "display_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/3780a4af72df62bd1f6db78f8c4776fe6723bf34/src/main/resources/assets/radaraddon/shaders/cloud/volume.glsl",
+      "local_blob": "3b7674c05ac4e3d80fab4b20ec103bb8f1af7fe6",
+      "match": true
+    }
+  ]
+}
