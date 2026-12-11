@@ -9,16 +9,18 @@ package com.yourname.radaraddon.world;
  * owner lease renewal and release before considering these *new-start* budgets.
  */
 public final class FlightVisualBudget {
+    private static final boolean ENABLED =
+            !"false".equalsIgnoreCase(System.getProperty("radaraddon.lowFlightVisualAdmit"));
     private static final int LOW_FLIGHT_STARTS = 1;
     private static final double LOW_FLIGHT_MAX_MSPT = 24.0;
 
     private FlightVisualBudget() {}
 
     public static int concurrency(int configured, boolean lowFlight) {
-        return lowFlight ? Math.min(configured, LOW_FLIGHT_STARTS) : configured;
+        return ENABLED && lowFlight ? Math.min(configured, LOW_FLIGHT_STARTS) : configured;
     }
 
     public static double maxMspt(double configured, boolean lowFlight) {
-        return lowFlight ? Math.min(configured, LOW_FLIGHT_MAX_MSPT) : configured;
+        return ENABLED && lowFlight ? Math.min(configured, LOW_FLIGHT_MAX_MSPT) : configured;
     }
 }
