@@ -12,6 +12,10 @@ public final class CampaignPacCycle {
     public static final int READY = 0, RELOADING = 1, DESTROYED = 2;
     /** A PAC node holds a single missile until detonation or 10 seconds of uninterrupted guidance loss. */
     public static final int UNGUIDED_RELEASE_TICKS = 10 * 20;
+    /** Consecutive campaign ticks: a reacquired aim restarts the full ten seconds. */
+    public static int nextUnguidedTicks(int previous, boolean guiding) {
+        return guiding ? 0 : Math.min(UNGUIDED_RELEASE_TICKS, Math.max(0, previous) + 1);
+    }
     private CampaignPacCycle() {}
     public static boolean manages(CampaignNode n) { return n != null && n.type.equals("PAC"); }
     public static boolean launcher(CampaignKind k) { return k == CampaignKind.PAC2 || k == CampaignKind.PAC3; }
