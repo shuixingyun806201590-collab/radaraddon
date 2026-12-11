@@ -25,7 +25,7 @@ if env.get('FLIGHT_TRACE_PROBE')=='1':
     assert all(env.get(k)!='1' for k in ('FLIGHT_VALIDATE_ICONS','FLIGHT_VALIDATE_HEIGHT','FLIGHT_DH_DIAGNOSTICS'))
     assert env.get('FLIGHT_TRACE','0') in ('0','1')
     version=env.get('FLIGHT_TRACE_VERSION','v1')
-    assert version in ('v1','v2')
+    assert version in ('v1','v2','v3')
     env['FLIGHT_PROBE']=str(p/('probe-trace-'+version+'.jar'))
 env.update(HAIHOU_TERRAIN='snapshot',FLIGHT_CASE=case,AP2_REUSE='true',CLOUD_WIDTH='1600',CLOUD_HEIGHT='900',CLOUD_PHOTOS='false',CLOUD_DIAGNOSTICS='user-'+case+'-turns+jfr',DH_AB_JAR=str(dh),DH_AB_SHA=hashlib.sha256(dh.read_bytes()).hexdigest(),DH_AB_VERSION='2.4.5-b',PYTHONUTF8='1')
 print('Starting',case,role,flush=True)

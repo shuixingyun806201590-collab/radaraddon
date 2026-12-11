@@ -80,6 +80,7 @@ public final class FlightTrace {
     }
     private static void write() {
         long written=0,rows=0,lastThreads=0,systemSamples=0,systemUnsupported=0;
+        long[] writerWall=new long[4],writerCpu=new long[4];
         try(var out=Files.newBufferedWriter(output.resolve("trace-stages.csv"));
             var threads=Files.newBufferedWriter(output.resolve("trace-threads.csv"));
             var system=Files.newBufferedWriter(output.resolve("trace-system.csv"))) {
@@ -87,7 +88,10 @@ public final class FlightTrace {
             threads.write("ns,thread,name,cpuNs,allocatedBytes,state\n");
             system.write("ns,processCpuNs,processCpuLoad,systemCpuLoad,heapUsedBytes,heapCommittedBytes,physicalFreeBytes\n");
             while(!ending || !QUEUE.isEmpty()) {
+                long partWall=System.nanoTime(),partCpu=cpu();
                 FlightTraceBatch batch=QUEUE.poll(50,TimeUnit.MILLISECONDS);
+                writerCost(writerWall,writerCpu,0,partWall,partCpu);
+                partWall=System.nanoTime();partCpu=cpu();
                 if(batch!=null) {
                     long[] v=batch.values();
                     for(int id=0;id<FlightTraceState.LIMIT;id++) {
@@ -98,34 +102,48 @@ public final class FlightTrace {
                         out.append(line);written+=line.length();rows++;
                     }
                 }
+                writerCost(writerWall,writerCpu,1,partWall,partCpu);
                 long now=System.nanoTime();
                 if(now-lastThreads>=250_000_000L) {
                     lastThreads=now;
+                    partWall=System.nanoTime();partCpu=cpu();
                     var os=ManagementFactory.getOperatingSystemMXBean();var runtime=Runtime.getRuntime();
                     if(os instanceof com.sun.management.OperatingSystemMXBean metrics) {
-                        system.write(now+","+metrics.getProcessCpuTime()+","+metrics.getProcessCpuLoad()+","+metrics.getCpuLoad()+","+(runtime.totalMemory()-runtime.freeMemory())+","+runtime.totalMemory()+","+metrics.getFreeMemorySize()+"\n");
+                        // Windows process-load PDH queries are expensive. Derive utilization offline
+                        // from cumulative process CPU / wall deltas; unavailable load fields stay -1.
+                        system.write(now+","+metrics.getProcessCpuTime()+",-1,-1,"+(runtime.totalMemory()-runtime.freeMemory())+","+runtime.totalMemory()+","+metrics.getFreeMemorySize()+"\n");
                     } else {
                         systemUnsupported++;
                         system.write(now+",-1,-1,-1,"+(runtime.totalMemory()-runtime.freeMemory())+","+runtime.totalMemory()+",-1\n");
                     }
                     systemSamples++;
+                    writerCost(writerWall,writerCpu,2,partWall,partCpu);
+                    partWall=System.nanoTime();partCpu=cpu();
                     long[] ids=CPU.getAllThreadIds();var info=CPU.getThreadInfo(ids,0);
                     for(int i=0;i<ids.length;i++)if(info[i]!=null) {
                         long c=CPU.isThreadCpuTimeEnabled()?CPU.getThreadCpuTime(ids[i]):-1;
                         long b=ALLOC!=null&&ALLOC.isThreadAllocatedMemoryEnabled()?ALLOC.getThreadAllocatedBytes(ids[i]):-1;
                         threads.write(now+","+ids[i]+",\""+info[i].getThreadName().replace("\"","\"\"")+"\","+c+","+b+","+info[i].getThreadState()+"\n");
                     }
+                    writerCost(writerWall,writerCpu,3,partWall,partCpu);
                 }
             }
         }catch(Throwable failure){FAILURES.incrementAndGet();enabled=false;System.err.println("[FlightTrace] writer failed: "+failure);}
         finally {
             try {
                 StringBuilder summary=new StringBuilder("anchorStartNs="+anchorNs+"\nanchorStartUtc="+anchorUtc+"\nanchorEndNs="+System.nanoTime()+"\nanchorEndUtc="+java.time.Instant.now()+"\nrows="+rows+"\nformattedChars="+written+"\nfailures="+FAILURES.get()+"\nqueueRemaining="+QUEUE.size()+"\nwriterCpuNs="+cpu()+"\nwriterAllocatedBytes="+allocated()+"\n");
-                summary.append("systemSamples=").append(systemSamples).append("\nsystemUnsupported=").append(systemUnsupported).append('\n');
+                summary.append("systemSamples=").append(systemSamples).append("\nsystemUnsupported=").append(systemUnsupported).append("\ncpuLoadSampling=disabled-expensive-native-query\n");
+                String[] parts={"Poll","Format","System","Threads"};
+                for(int i=0;i<parts.length;i++)summary.append("writer").append(parts[i]).append("WallNs=").append(writerWall[i]).append("\nwriter").append(parts[i]).append("CpuNs=").append(writerCpu[i]).append('\n');
                 for(var e:STATES.entrySet()) {var s=e.getValue();synchronized(s){summary.append("thread=").append(e.getKey()).append(" name=").append(NAMES.get(e.getKey())).append(" open=").append(s.depth).append(" suppressed=").append(s.suppressed).append(" unflushedWindowStart=").append(s.start).append(" publishNs=").append(s.publishNs).append(" dropped=").append(s.dropped).append(" errors=").append(s.errors).append('\n');}}
                 Files.writeString(output.resolve("trace-summary.txt"),summary);
             }catch(Throwable ignored){FAILURES.incrementAndGet();}
         }
+    }
+    private static void writerCost(long[] wall,long[] cpuCosts,int part,long beforeWall,long beforeCpu) {
+        long afterCpu=cpu();
+        wall[part]+=System.nanoTime()-beforeWall;
+        cpuCosts[part]=cpuCosts[part]<0||beforeCpu<0||afterCpu<beforeCpu?-1:cpuCosts[part]+afterCpu-beforeCpu;
     }
     public static void finish() {
         if(writer==null)return;

@@ -59,7 +59,6 @@ DETAIL_REQUESTS=[
  ('net.minecraft.client.renderer.blockentity.BlockEntityRenderDispatcher','m_112267_',True,False),
  ('com.mojang.blaze3d.systems.RenderSystem','replayQueue',True,False),
  ('net.minecraft.server.MinecraftServer','m_130012_',False,True),
- ('net.minecraft.server.MinecraftServer','m_129961_',False,False),
  ('net.minecraft.util.thread.BlockableEventLoop','m_18699_',False,False),
  ('net.minecraft.server.level.ServerLevel','m_8647_',False,False),
  ('net.minecraft.client.player.LocalPlayer','m_8119_',True,False),
@@ -82,6 +81,8 @@ DETAIL_REQUESTS=[
  (PREFIX+'munition.terrain.AmmoTerrainProvider','queryFlight',False,False),
  (PREFIX+'munition.terrain.AmmoChunkLeases','request',False,False),
  (PREFIX+'munition.terrain.AmmoChunkLeases','tick',False,False),
+ ('xaero.map.file.worldsave.WorldDataReader','lambda$buildRegion$1',True,False),
+ ('net.minecraft.server.level.ServerChunkCache','m_8419_',False,False),
 ]
 
 def run(args):
@@ -90,7 +91,7 @@ def run(args):
     return p.stdout
 
 def main():
-    parser=argparse.ArgumentParser();parser.add_argument('--version',choices=['v2'],default='v2');args=parser.parse_args()
+    parser=argparse.ArgumentParser();parser.add_argument('--version',choices=['v3'],default='v3');args=parser.parse_args()
     generated=BUILD/'generated';generated.mkdir(exist_ok=True)
     classes=BUILD/'classes';classes.mkdir(exist_ok=True)
     manifest=[];parsed={};groups={};roots=[]

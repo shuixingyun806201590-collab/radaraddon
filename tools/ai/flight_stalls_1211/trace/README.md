@@ -2,15 +2,16 @@
 
 仅用于完整整合包的可丢弃测试副本，不进入 radaraddon 发行包。生产冻结在 1577fdd6ca73；先明确调用链与测量扰动，再决定优化。
 
-`build_trace.py` 从固定实际 jar 的 `javap -p -s` 输出生成 v2 的 69 个精确方法 HEAD/RETURN Mixin、目标清单和独立 companion jar。`require=1`，不改参数、返回值、业务开关或游戏对象。背景根是弹药高度 job 与道路 job；客户端/服务器根是帧、tick 与 tick 间等待处理。实际执行覆盖以 CSV 的调用数为准，清单存在不等于运行命中。v1 的 35 方法产物保留，构建器不覆盖它。
+`build_trace.py` 从固定实际 jar 的 `javap -p -s` 输出生成 v3 的 70 个精确方法 HEAD/RETURN Mixin、目标清单和独立 companion jar。`require=1`，不改参数、返回值、业务开关或游戏对象。背景根是弹药高度 job 与道路 job；客户端/服务器根是帧、tick 与 tick 间等待处理。实际执行覆盖以 CSV 的调用数为准，清单存在不等于运行命中。v1 的35方法、v2的69方法产物保留，构建器不覆盖它们。v3移除高频空poll细分，保留整个等待根，直接计时Xaero建图触发的保存任务。
 
-`FLIGHT_TRACE_PROBE=1` 选择该 companion，`FLIGHT_TRACE_VERSION=v1/v2` 选择版本（默认 v1）；`FLIGHT_TRACE=0/1` 控制采集。开关两边保留同一 jar、JFR 设置、GPU mask0、硬件记录、地图和飞行输入。关闭时 hook 立即返回，不访问计时器或 ThreadLocal；Mixin 调用本身仍存在。必须用实机对照评估扰动。v2 在原有 TRACK 行增加弹道数、高度缓存/排队/拒绝、区块租约数，ON/OFF 均读取；没有新增同步日志写入。计数时间关系不能替代逐任务关联。
+`FLIGHT_TRACE_PROBE=1` 选择该 companion，`FLIGHT_TRACE_VERSION=v1/v2/v3` 选择版本（默认 v1）；`FLIGHT_TRACE=0/1` 控制采集。开关两边保留同一 jar、JFR 设置、GPU mask0、硬件记录、地图和飞行输入。关闭时 hook 立即返回，不访问计时器或 ThreadLocal；Mixin 调用本身仍存在。必须用实机对照评估扰动。v2起在原有 TRACK 行增加弹道数、高度缓存/排队/拒绝、区块租约数，ON/OFF 均读取；没有新增同步日志写入。计数时间关系不能替代逐任务关联。
 
 输出：
 
 - `trace-stages.csv`：每线程根区间/背景批次的阶段调用数、墙钟、线程 CPU、分配及最长段；原始时间统一 `nanoTime`。
 - `trace-threads.csv`：250ms 一次各线程累计 CPU/分配、状态；只可求区间增量，不与阶段数据相加。
 - `trace-system.csv`：v2 的 JVM 进程 CPU、系统 CPU、堆占用与可用物理内存；不支持记 -1，summary 记录样本数与不支持次数。
+- v3停用原生CPU利用率接口，两个load列固定-1，保留累计processCpuNs供离线计算增量。实机同Java21微测getProcessCpuLoad均约22ms/call，不能把微测值直接扣除修正游戏数据。summary新增writer Poll/Format/System/Threads四段墙钟/CPU计时，四段之外仍有文件打开/关闭及测量自身成本。
 - `trace-summary.txt`、`trace-finish.txt`：开始/结束 UTC 双锚点、writer 开销、队列余量/丢弃/错误、未闭合及未写窗口。文件缺失也属于采集失败。
 - `hardware-cpu.csv`、`hardware-gpu.csv`：1秒 CPU性能计数及GPU负载/时钟/功耗/温度；GPU timestamp 是本机时间。不是每帧 GPU 活跃时间。
 - 原有 `flight.txt`、`frames.csv`、`ticks.csv`、`flight.jfr` 和非阻塞 GPU 查询保持；新增 JFR 10ms CPU采样及2ms锁/park/文件读写门槛。
