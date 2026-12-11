@@ -29,6 +29,11 @@ def paths():
         raise ValueError('Unknown isolated runtime')
     base=HERE/'world-template/level.dat'
     probe=Path(os.environ.get('FLIGHT_PROBE',str(HERE/'probe.jar')))
+    battle=os.environ.get('FLIGHT_BATTLE_ENABLED','1')
+    assert battle in ('0','1')
+    if battle=='0':
+        assert os.environ.get('FLIGHT_TRACE_PROBE')=='1' and os.environ.get('FLIGHT_TRACE_VERSION')=='v4'
+        assert digest(probe)==digest(HERE/'probe-trace-v4.jar'),'Paused battle requires actual v4 probe'
     assert all(Path(p).is_file() for p in [cfg['java'],*cfg['classpath'],base,probe,BENCH/'probe-source/noxes.tsv'])
     options=(PACK/'options.txt').read_text(encoding='utf8')
     assert re.search(r'(?m)^renderDistance:13\s*$',options)
@@ -179,6 +184,7 @@ def worker(args,run):
     meta['traceProbe']=os.environ.get('FLIGHT_TRACE_PROBE')=='1'
     meta['traceEnabled']=os.environ.get('FLIGHT_TRACE')=='1'
     meta['traceVersion']=os.environ.get('FLIGHT_TRACE_VERSION','v1') if meta['traceProbe'] else None
+    meta['battleEnabled']=os.environ.get('FLIGHT_BATTLE_ENABLED','1')!='0'
     meta['hardwareTelemetry']=os.environ.get('FLIGHT_HARDWARE')=='1'
     meta['gpuAbMask']=int(os.environ.get('FLIGHT_GPU_AB_MASK','0'))
     meta['g1NewSizePercent']=int(g1_new_percent) if flight_gc=='g1' else None

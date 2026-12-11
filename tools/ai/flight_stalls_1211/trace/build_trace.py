@@ -10,7 +10,7 @@ recipe=Path('D:/CodexBuilds/radar-bench-1129/chunk-r1-1201/build.py')
 context={'__file__':str(recipe)}
 exec(recipe.read_text(encoding='utf-8').split('cls=p/')[0],context)
 PACK=context['PACK']
-CP=[BENCH/'candidate-1577fdd6c.jar',*context['cp'],PACK/'mods/embeddium-0.3.31+mc1.20.1.jar',PACK/'mods/XaerosWorldMap_1.38.8_Forge_1.20.jar']
+CP=[BENCH/'candidate-1577fdd6c.jar',*context['cp'],PACK/'mods/embeddium-0.3.31+mc1.20.1.jar',PACK/'mods/XaerosWorldMap_1.38.8_Forge_1.20.jar',PACK/'mods/geckolib-forge-1.20.1-4.7.jar',PACK/'mods/valkyrienskies-120-2.3.0-beta.10.jar']
 CP_TEXT=os.pathsep.join(map(str,CP))
 PREFIX='com.yourname.radaraddon.'
 # First two must retain IDs 0/1; all other IDs are written to the versioned target manifest.
@@ -83,6 +83,12 @@ DETAIL_REQUESTS=[
  (PREFIX+'munition.terrain.AmmoChunkLeases','tick',False,False),
  ('xaero.map.file.worldsave.WorldDataReader','lambda$buildRegion$1',True,False),
  ('net.minecraft.server.level.ServerChunkCache','m_8419_',False,False),
+ (PREFIX+'dhground.client.DhGroundNearCoverage','sample',True,False),
+ (PREFIX+'dhground.client.DhGroundMesh','drawTiers',True,False),
+ ('software.bernie.geckolib.renderer.GeoBlockRenderer','m_6922_',True,False),
+ ('net.minecraft.client.renderer.texture.SpriteContents$InterpolationData','m_245152_',True,False),
+ ('org.valkyrienskies.mod.common.util.EntityShipCollisionUtils','adjustEntityMovementForShipCollisions',False,False),
+ ('net.minecraft.client.gui.Gui','m_280518_',True,False),
 ]
 
 def run(args):
@@ -91,7 +97,7 @@ def run(args):
     return p.stdout
 
 def main():
-    parser=argparse.ArgumentParser();parser.add_argument('--version',choices=['v3'],default='v3');args=parser.parse_args()
+    parser=argparse.ArgumentParser();parser.add_argument('--version',choices=['v4'],default='v4');args=parser.parse_args()
     generated=BUILD/'generated';generated.mkdir(exist_ok=True)
     classes=BUILD/'classes';classes.mkdir(exist_ok=True)
     manifest=[];parsed={};groups={};roots=[]
@@ -131,6 +137,12 @@ def main():
     assert source.count('flight++;serverTimes[flight]')==1 and source.count('FlightGpuCapture.finish();')==1
     source=source.replace('flight++;serverTimes[flight]','flight++;flightperf.trace.FlightTrace.phase(flight);serverTimes[flight]')
     source=source.replace('FlightGpuCapture.finish();','flightperf.trace.FlightTrace.finish();\n    FlightGpuCapture.finish();')
+    battle='data.paused=false;log("BATTLE_BEGIN node="'
+    assert source.count(battle)==1
+    source=source.replace(battle,'data.paused="0".equals(System.getenv("FLIGHT_BATTLE_ENABLED"));log("BATTLE_BEGIN paused="+data.paused+" node="')
+    camera='+" pos="+mc.f_91074_.m_20182_()'
+    assert source.count(camera)==1
+    source=source.replace(camera,camera+'+" focused="+org.lwjgl.glfw.GLFW.glfwGetWindowAttrib(mc.m_91268_().m_85439_(),org.lwjgl.glfw.GLFW.GLFW_FOCUSED)+" screen="+(mc.f_91080_==null?"none":mc.f_91080_.getClass().getName())')
     # Append bounded server-thread counters to the existing once-per-20-ticks TRACK write.
     # Keep them in both ON/OFF probes; no additional synchronous writes or game mutations.
     counter_marker='+" missiles="+missiles+" "+CraftSessions.diagnostic(p)'

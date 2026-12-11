@@ -2,9 +2,11 @@
 
 仅用于完整整合包的可丢弃测试副本，不进入 radaraddon 发行包。生产冻结在 1577fdd6ca73；先明确调用链与测量扰动，再决定优化。
 
-`build_trace.py` 从固定实际 jar 的 `javap -p -s` 输出生成 v3 的 70 个精确方法 HEAD/RETURN Mixin、目标清单和独立 companion jar。`require=1`，不改参数、返回值、业务开关或游戏对象。背景根是弹药高度 job 与道路 job；客户端/服务器根是帧、tick 与 tick 间等待处理。实际执行覆盖以 CSV 的调用数为准，清单存在不等于运行命中。v1 的35方法、v2的69方法产物保留，构建器不覆盖它们。v3移除高频空poll细分，保留整个等待根，直接计时Xaero建图触发的保存任务。
+`build_trace.py` 从固定实际 jar 的 `javap -p -s` 输出生成 v4 的78个精确方法 HEAD/RETURN Mixin、目标清单和独立 companion jar。`require=1`，方法探针不改参数或返回值。背景根是弹药高度 job 与道路 job；客户端/服务器根是帧、tick 与 tick 间等待处理。实际执行覆盖以 CSV 的调用数为准，清单存在不等于运行命中。v1的35方法、v2的69方法、v3的70方法产物保留，构建器不覆盖它们。v3起移除高频空poll细分，保留整个等待根，直接计时Xaero建图触发的保存任务；v4进一步计时VS乘员碰撞、Geo BE、纹理插值、近区覆盖和hotbar。
 
-`FLIGHT_TRACE_PROBE=1` 选择该 companion，`FLIGHT_TRACE_VERSION=v1/v2/v3` 选择版本（默认 v1）；`FLIGHT_TRACE=0/1` 控制采集。开关两边保留同一 jar、JFR 设置、GPU mask0、硬件记录、地图和飞行输入。关闭时 hook 立即返回，不访问计时器或 ThreadLocal；Mixin 调用本身仍存在。必须用实机对照评估扰动。v2起在原有 TRACK 行增加弹道数、高度缓存/排队/拒绝、区块租约数，ON/OFF 均读取；没有新增同步日志写入。计数时间关系不能替代逐任务关联。
+`FLIGHT_TRACE_PROBE=1` 选择该 companion，`FLIGHT_TRACE_VERSION=v1/v2/v3/v4` 选择版本（默认 v1）；`FLIGHT_TRACE=0/1` 控制采集。开关两边保留同一 jar、JFR 设置、GPU mask0、硬件记录、地图和飞行输入。关闭时 hook 立即返回，不访问计时器或 ThreadLocal；Mixin 调用本身仍存在。必须用实机对照评估扰动。v2起在原有 TRACK 行增加弹道数、高度缓存/排队/拒绝、区块租约数，ON/OFF 均读取；没有新增同步日志写入。计数时间关系不能替代逐任务关联。
+
+仅v4允许 `FLIGHT_BATTLE_ENABLED=0`：在原flight300开启交战的位置保持整个Campaign暂停，默认1保留原行为。这是明确标记的诊断对照，暂停不只影响导弹/高度采样，不能将差异全部归给其中某一个子系统。两个启动入口校验开关/版本；实际probe SHA必须匹配v4；metadata记录。原CAMERA行附加GLFW焦点及当前Screen类。
 
 输出：
 

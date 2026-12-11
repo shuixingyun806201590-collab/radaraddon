@@ -7,6 +7,9 @@ case=sys.argv[1] if len(sys.argv)>1 else 'low'
 role=sys.argv[2] if len(sys.argv)>2 else 'base'
 jar=Path(sys.argv[3]) if len(sys.argv)>3 else p/'baseline-529ca4787d33.jar'
 env=os.environ.copy()
+assert env.get('FLIGHT_BATTLE_ENABLED','1') in ('0','1')
+if env.get('FLIGHT_BATTLE_ENABLED','1')=='0':
+    assert env.get('FLIGHT_TRACE_PROBE')=='1' and env.get('FLIGHT_TRACE_VERSION')=='v4'
 env['FLIGHT_PROBE']=str(p/('probe-low-ff995.jar' if case=='low' else 'probe-pac-prepared-v4.jar' if case in ('pac','pac-full') else 'probe-diag-8f.jar' if case=='diag' else 'probe-inland-v2.jar' if case=='inland' else 'probe.jar'))
 if env.get('FLIGHT_VALIDATE_HEIGHT')=='1':env['FLIGHT_PROBE']=str(p/'probe-height-v1.jar')
 if env.get('FLIGHT_VALIDATE_CITY')=='1':
@@ -25,7 +28,7 @@ if env.get('FLIGHT_TRACE_PROBE')=='1':
     assert all(env.get(k)!='1' for k in ('FLIGHT_VALIDATE_ICONS','FLIGHT_VALIDATE_HEIGHT','FLIGHT_DH_DIAGNOSTICS'))
     assert env.get('FLIGHT_TRACE','0') in ('0','1')
     version=env.get('FLIGHT_TRACE_VERSION','v1')
-    assert version in ('v1','v2','v3')
+    assert version in ('v1','v2','v3','v4')
     env['FLIGHT_PROBE']=str(p/('probe-trace-'+version+'.jar'))
 env.update(HAIHOU_TERRAIN='snapshot',FLIGHT_CASE=case,AP2_REUSE='true',CLOUD_WIDTH='1600',CLOUD_HEIGHT='900',CLOUD_PHOTOS='false',CLOUD_DIAGNOSTICS='user-'+case+'-turns+jfr',DH_AB_JAR=str(dh),DH_AB_SHA=hashlib.sha256(dh.read_bytes()).hexdigest(),DH_AB_VERSION='2.4.5-b',PYTHONUTF8='1')
 print('Starting',case,role,flush=True)
