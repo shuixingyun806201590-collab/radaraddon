@@ -231,7 +231,8 @@ public final class DhGroundObjectServer {
         e.getDispatcher().register(Commands.literal("radar_dhobjects").requires(s -> s.hasPermission(2)).executes(c -> {
             String text = "[FarMesh objects] enabled=" + DhGroundConfig.meshObjects() + " radius=" + DhGroundConfig.meshObjectsRadius()
                     + " worlds=" + WORLDS.size() + " watchers=" + WATCHES.size() + " packets=" + packets + " bytes<=" + bytes
-                    + " prepare=" + PREPARE.inFlightCount() + "/" + PREPARE.activeCount() + "/" + PREPARE.pendingCount() + " pressure=" + PREPARE.pressureTicks
+                    + " prepare=" + PREPARE.inFlightCount() + "/" + PREPARE.activeCount() + "/" + PREPARE.pendingCount() + " lowflight=" + FlightWorkPressure.active()
+                    + " pressure=" + PREPARE.pressureTicks
                     + " timeout=" + PREPARE.timedOut + PRODUCER.status() + " dhApi=" + DhGroundObjectDhAccess.status();
             c.getSource().sendSuccess(() -> Component.literal(text), false); return 1;
         }));

@@ -245,7 +245,8 @@ public final class DhPoiServer {
             String status = "[DH POI] enabled=" + DhConfig.poi() + " cap=" + DhConfig.poiRadius()
                     + " worlds=" + WORLDS.size() + " viewers=" + WATCHES.size()
                     + " prepare=" + PREPARE.inFlightCount() + "/" + PREPARE.activeCount() + "/" + PREPARE.pendingCount()
-                    + " physical=" + PRODUCER.physicalCount() + " pressure=" + PREPARE.pressureTicks
+                    + " physical=" + PRODUCER.physicalCount() + " lowflight=" + FlightWorkPressure.active()
+                    + " pressure=" + PREPARE.pressureTicks
                     + " timeout=" + PREPARE.timedOut + " dirty=" + dirty
                     + " submitted_unconfirmed=" + submitted + " failed=" + failed + " dropped=" + dropped
                     + " api=" + (access == null ? "not-discovered" : access.detail());
