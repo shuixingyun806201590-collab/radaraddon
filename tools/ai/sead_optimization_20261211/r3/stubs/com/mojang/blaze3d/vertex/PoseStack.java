@@ -1,0 +1,2 @@
+package com.mojang.blaze3d.vertex;
+public final class PoseStack {public int depth,push,pop,translation,scales;public double x,y,z;public float scale;public void pushPose(){depth++;push++;}public void popPose(){depth--;pop++;if(depth<0)throw new AssertionError("pose underflow");}public void translate(double a,double b,double c){translation++;x=a;y=b;z=c;}public void scale(float a,float b,float c){scales++;scale=a;if(a!=b||c!=1.0f)throw new AssertionError("scale");}}

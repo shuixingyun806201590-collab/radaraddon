@@ -1,0 +1,16 @@
+SEAD R3 local isolated Java17 verification (2026-12-11)
+
+Production source blobs from GitHub matched local git hash-object:
+- StoresIconDraw.java: 2f6ed5798bc06e290530a253a2a155c597f88870
+- StoresGroupSnapshotCache.java: 65bbdf538bc1c521b717157301f006665c370d02
+
+JDK21 compiler with --release 17. Test source R3ProductionCheck local hash:
+8ab796a1b782c0a0b1fa3e94ccfe154ab6f3342a
+
+Observed stdout:
+PASS 11805 R3 real icon-wrapper and packet-snapshot cache checks; legacy=false
+PASS 11805 R3 real icon-wrapper and packet-snapshot cache checks; legacy=true
+
+Only production helper classes compiled; Minecraft GuiGraphics/RenderSystem/Lighting
+were test stubs. This tests fallback and call order, not real pixels or GPU time.
+Full Forge, BSL/Oculus, Spark FPS/P99 and deployed JAR: NOT_RUN.
