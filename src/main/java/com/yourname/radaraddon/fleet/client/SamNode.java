@@ -103,7 +103,7 @@ public final class SamNode {
   }
   var pose=p.last();
   List<float[]> list=soldierQuads!=null&&level>=0&&level<soldierQuads.length?soldierQuads[level]:quads;
-  for(float[] q:list)for(int i=0;i<32;i+=8)out.vertex(pose.pose(),q[i],q[i+1],q[i+2]).color(1f,1f,1f,1f).uv(q[i+3],q[i+4]).overlayCoords(overlay).uv2(light).normal(pose.normal(),q[i+5],q[i+6],q[i+7]).endVertex();
+  SamMeshVertices.draw(list,pose,out,light,overlay);
   for(SamNode child:children)child.drawSoldierBlend(p,out,light,overlay,t,level,s,from,w,last,true);
   if(!still)p.popPose();
  }
@@ -146,7 +146,7 @@ public final class SamNode {
   }
   var pose=p.last();
   List<float[]> list=soldierQuads!=null&&level>=0&&level<soldierQuads.length?soldierQuads[level]:quads;
-  for(float[] q:list)for(int i=0;i<32;i+=8)out.vertex(pose.pose(),q[i],q[i+1],q[i+2]).color(1f,1f,1f,1f).uv(q[i+3],q[i+4]).overlayCoords(overlay).uv2(light).normal(pose.normal(),q[i+5],q[i+6],q[i+7]).endVertex();
+  SamMeshVertices.draw(list,pose,out,light,overlay);
   for(SamNode child:children)child.drawSoldier(p,out,light,overlay,t,level,s);
   if(!still)p.popPose();
  }
@@ -183,7 +183,7 @@ public final class SamNode {
   }
   var pose=p.last();
   List<float[]> list=soldierQuads!=null&&level>=0&&level<soldierQuads.length?soldierQuads[level]:quads;
-  for(float[] q:list)for(int i=0;i<32;i+=8)out.vertex(pose.pose(),q[i],q[i+1],q[i+2]).color(1f,1f,1f,1f).uv(q[i+3],q[i+4]).overlayCoords(overlay).uv2(light).normal(pose.normal(),q[i+5],q[i+6],q[i+7]).endVertex();
+  SamMeshVertices.draw(list,pose,out,light,overlay);
   for(SamNode child:children)child.drawSoldierArray(p,out,light,overlay,level,v);
   if(!still)p.popPose();
  }

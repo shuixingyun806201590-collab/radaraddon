@@ -267,3 +267,6 @@
 
 - 后台规划源码a224c70e3：独立review_inside无阻断，实际helper19项通过（build/planning-budget-independent.log）：无scope不park、跨线程隔离、正常休息与提前unpark、interrupt保留、异常/正常关闭清理。RoadPlanner.step保留phase/router进度与固定256/4计算步数，未见小slice改变结果的分支；未做全图逐字节对比/实飞。休息按墙钟间隔而非硬CPU配额，单次内部操作仍可能超过10ms。
 - a224候选reobfJar+sealCores通过1m59s，三dat/无Work.class验证过；SHA256 88048cd0aa5fbcfeb40ca7e5de1deffaa77b466bfd009b093be9c6192c157f1e，已留存candidate-a224c70e3.jar，含前一PAC修复。正式C640未替换、FPS/TPS实飞待验；本轮无游戏。c92文档推送曾300秒连接超时，源码70a已在远端，本轮后续同步单独重试。
+
+- 合并候选一次验证161716-candidate-72a8b：实际a224/88048CD0、既有v5/D40B09B4、TRACE0/JFRoff/native CPU off/交战开/同legacy/G1/线程参数；v5仅挂公开queryFlight，已核实与新prepared接口兼容，无trace-*或JFR输出。exit0/INCOMPLETE596，日志6896 PAC3_MSE真实击中；300–520 99.573–99.689m/s、高度287.49–289.36，9条CAMERA均focus1。18.009524FPS/18.760565TPS、frameP99 167.954/max185.588ms，仍不流畅；版本/采集与此前v7/v9不完全相同，不能量化单因素收益。不再追加整包轮测。
+- 复用131648已有JFR，world样本见GearVertexWriter、SamMeshVertices、NearCoverage；HUD样本主要含物品模型/BB和VMod，并非仅雷达HUD。当前直接修改SamMeshVertices：raw-bit相同的四顶点法线每面变换一次，不同/正负0仍原逐顶点；SamNode三处士兵循环统一到已用的完整vertex接口，保持LOD/动画/光照/overlay。独立实际MC572项通过（原500+平面/差异/正负0及矩阵72），三处实参/白色/递归矩阵栈只读审查无阻断；日志build/mesh-normal-independent.log。未做新增性能基准，不称实际FPS提升。
