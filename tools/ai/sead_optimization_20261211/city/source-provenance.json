@@ -1,0 +1,81 @@
+{
+  "repository": "shuixingyun806201590-collab/radaraddon",
+  "ref": "d71025fa33b8e36c80d8d76ea799eb35f2c8816a",
+  "files": [
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignRoads.java",
+      "sha": "ad1e65154195275a9873da67b1001edb44b9a174",
+      "chars": 34545
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignRoadJob.java",
+      "sha": "e8c219513202a07e10e541d2351c621d90d78caf",
+      "chars": 9415
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignRoadNoise.java",
+      "sha": "2a1e1da2083f53221ffa6cfcac173e31644b89c7",
+      "chars": 7238
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignCities.java",
+      "sha": "ffe5a1ac7ff1404410fd1a080a6afacca62bd809",
+      "chars": 39377
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignCityNoise.java",
+      "sha": "29ca95c669a1db8e470ea5308233e04c8fb58a2f",
+      "chars": 4265
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignPlanningBudget.java",
+      "sha": "04426a1eb3226172c51c536e001a8c457b841695",
+      "chars": 1595
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/road/RoadHeights.java",
+      "sha": "d856ce3f3a7c5b06c8d169fb103722599db6539f",
+      "chars": 4446
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/road/RoadPlanner.java",
+      "sha": "6bc730e1e317b073da2c641d35ce130de37232a9",
+      "chars": 41581
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/city/CitySiting.java",
+      "sha": "406c2c26f027fdad548d236418941161803006c8",
+      "chars": 34595
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentNativeColumns.java",
+      "sha": "788505130de494a522db0885a09df3335b28a66d",
+      "chars": 9181
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/city/CityTerrain.java",
+      "sha": "6751e595f73a84b621723d2910061258a2b8d027",
+      "chars": 701
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentNoiseChunk.java",
+      "sha": "0665a81d4c274fa53072e4d8c75b8621f91718cb",
+      "chars": 1691
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/city/CityParams.java",
+      "sha": "6bc89be659860b53c5f61586fa66216154349b4e",
+      "chars": 13583
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/city/CityPlanner.java",
+      "sha": "6245a6bbc219b901d6c0588f85aa0de2acb95c29",
+      "chars": 531388
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/road/RoadColumnMemo.java",
+      "sha": "67569d246af6ecdcf7b1949d29b54539b2ac7cb1",
+      "chars": 2051
+    }
+  ]
+}

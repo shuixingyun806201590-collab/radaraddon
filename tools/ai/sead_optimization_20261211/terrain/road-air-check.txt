@@ -1,0 +1,7 @@
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+Note: /workspace/scratch/c565127e8471/radaraddon-sead-opt-20261211/src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentNoiseChunk.java uses unchecked or unsafe operations.
+Note: Recompile with -Xlint:unchecked for details.
+[17:40:58] [main/INFO]: [STDOUT]: ROAD_EXACT recipe=real-road-air-solid points=4 spacings=32,16,8,2,0,-1
+[17:40:58] [main/INFO]: [STDOUT]: ROAD_AIR_PASS checks=41
+PASS production source hashes unchanged during review

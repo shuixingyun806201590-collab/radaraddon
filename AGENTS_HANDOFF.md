@@ -4,6 +4,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
+- SEAD规划减负 / GPT（用户直接指定）：[卡](docs/ai/tasks/2026-12-11-sead-work-elimination.md)，`perf/sead-work-elimination-20261211`，源码`02bd37053ed270d169d5edf6669cc8476aa37b31`已推。占用CitySiting、CampaignRoadNoise、ContinentNativeColumns；城市64704项、原生1252项、道路1151+41项、最终分流537项通过，独立复核无确定阻断。局部CPU/分配改善，过渡带反例已退回旧路径；[完整证据](tools/ai/sead_optimization_20261211/README.md)。原生类编译已验，整包reobf/seal、部署与真实SEAD帧数待原本机会话，不宣称FPS修复。
 - 战区低空/PAC卡顿 / 本会话 Codex：[卡](docs/ai/tasks/2026-12-11-flight-stalls.md)，integrate-sead-dead-20261210@a224c70e3。已修PAC重复预取，并给道路worker/自动城镇选址加工作间隔，后台规划更慢、主线程与采样结果规则不改。独立34+19项小回归过，reobf/seal过；候选88048cd0在D:/CodexBuilds/flight-stalls-1211/candidate-a224c70e3.jar。未部署、FPS/TPS实飞待验，无MC。按用户要求不再扩探针或泛读模块；旧trace v7-v9不能用于新候选。70a源码已推，后续同步待重试。
 - 机载HUD筛选 / 本会话 Codex：基线 e0fd1ef61，独立 integrate-sead-dead-20261210；占用机载目标分类随观测传递、HUD绘制/选择、配置与网络协议；[卡](docs/ai/tasks/2026-12-10-airborne-hud-filter.md)。地空与大小交集、默认全显；源码529ca4787d33 / clean，协议384；199+30+39119+554+51检查、独立审查及reobf/seal过。海猴旧9F8A4295已备份并换C6405611，回读一致；真实字体/缩放/联网待验，专服未同步。
 - 大陆采样崩溃 / 本会话 Codex：[卡](docs/ai/tasks/2026-12-10-continent-beardifier-crash.md)；integrate-sead-dead-20261210 源码 e33c6b499208 已提交并推送GitHub。空 Beardifier 改零结构密度；合入现装 PR31 DH/PR32天气，保留PAC。40+46专项、旧版反例、独立源码审查、reobf/seal过；海猴已备份 E153149D 并换 9F8A4295。整合包实机/矿物并发另待验，专服未同步。

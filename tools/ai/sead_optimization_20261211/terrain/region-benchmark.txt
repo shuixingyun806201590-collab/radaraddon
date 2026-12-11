@@ -1,0 +1,16 @@
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+Note: /workspace/scratch/c565127e8471/radaraddon-sead-opt-20261211/src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentNoiseChunk.java uses unchecked or unsafe operations.
+Note: Recompile with -Xlint:unchecked for details.
+REGION_WARMUP place=interior round=-2 step=32 points=64 beforeCPUms=565.560571 afterCPUms=472.915136 beforeBytes=169589600 afterBytes=128561824 beforeCompileWallMs=662 afterCompileWallMs=449 beforeTransitionMisses=0 afterTransitionMisses=0 checksum=-88010957322202812
+REGION_WARMUP place=interior round=-1 step=32 points=64 beforeCPUms=340.886608 afterCPUms=432.478410 beforeBytes=167008856 afterBytes=128019624 beforeCompileWallMs=19 afterCompileWallMs=104 beforeTransitionMisses=0 afterTransitionMisses=0 checksum=1822197286746323036
+REGION_BENCH place=interior round=0 step=32 points=64 beforeCPUms=378.750771 afterCPUms=335.130110 beforeBytes=168753408 afterBytes=128398920 beforeCompileWallMs=154 afterCompileWallMs=50 beforeTransitionMisses=0 afterTransitionMisses=0 checksum=6839470830596321939
+REGION_BENCH place=interior round=1 step=32 points=64 beforeCPUms=403.537311 afterCPUms=340.201468 beforeBytes=167153064 afterBytes=128453112 beforeCompileWallMs=110 afterCompileWallMs=136 beforeTransitionMisses=0 afterTransitionMisses=0 checksum=535593581915834770
+REGION_BENCH place=interior round=2 step=32 points=64 beforeCPUms=429.661895 afterCPUms=393.099430 beforeBytes=166438600 afterBytes=127780272 beforeCompileWallMs=43 afterCompileWallMs=84 beforeTransitionMisses=0 afterTransitionMisses=0 checksum=6398005762905335850
+REGION_WARMUP place=transition round=-2 step=32 points=64 beforeCPUms=1270.137563 afterCPUms=1431.081713 beforeBytes=335901520 afterBytes=286678016 beforeCompileWallMs=1242 afterCompileWallMs=749 beforeTransitionMisses=1024 afterTransitionMisses=1024 checksum=-9096923534056796700
+REGION_WARMUP place=transition round=-1 step=32 points=64 beforeCPUms=1378.294358 afterCPUms=1370.270557 beforeBytes=331107376 afterBytes=286416704 beforeCompileWallMs=228 afterCompileWallMs=49 beforeTransitionMisses=1024 afterTransitionMisses=1024 checksum=-6056994452280138316
+REGION_BENCH place=transition round=0 step=32 points=64 beforeCPUms=1104.886556 afterCPUms=1187.454058 beforeBytes=330065176 afterBytes=284255984 beforeCompileWallMs=70 afterCompileWallMs=35 beforeTransitionMisses=1024 afterTransitionMisses=1024 checksum=-7891255136117787569
+REGION_BENCH place=transition round=1 step=32 points=64 beforeCPUms=1123.706269 afterCPUms=984.069718 beforeBytes=331624832 afterBytes=286643856 beforeCompileWallMs=2 afterCompileWallMs=2 beforeTransitionMisses=1024 afterTransitionMisses=1024 checksum=-4321497641938223792
+REGION_BENCH place=transition round=2 step=32 points=64 beforeCPUms=999.078257 afterCPUms=1015.612725 beforeBytes=331703920 afterBytes=287137168 beforeCompileWallMs=18 afterCompileWallMs=2 beforeTransitionMisses=1024 afterTransitionMisses=1024 checksum=6106411868292487023
+[17:42:41] [main/INFO]: [STDOUT]: REGION_BENCH_PASS checks=681; independent cold samplers/settings/RandomState, immutable recipe/snapshot shared
+PASS production source hashes unchanged during review

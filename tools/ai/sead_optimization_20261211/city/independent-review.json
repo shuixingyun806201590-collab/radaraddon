@@ -1,0 +1,80 @@
+{
+  "status": "PASS",
+  "assertions": 64704,
+  "score_cases": 20000,
+  "capital_cases": 10000,
+  "town_cases": 240,
+  "approach_masks": 256,
+  "accepted_towns": 135,
+  "score_reads": {
+    "before": 1006296,
+    "after": 773132
+  },
+  "town_reads": {
+    "before": 9529653,
+    "after": 8898157
+  },
+  "memo_height_queries_100_towns": {
+    "before": 2459234,
+    "after": 2249874
+  },
+  "examples": {
+    "all_dry_score": {
+      "before": 93,
+      "after": 93
+    },
+    "seven_outer_wet": {
+      "before": 86,
+      "after": 86
+    },
+    "eight_outer_wet": {
+      "before": 69,
+      "after": 60
+    },
+    "one_inner_wet": {
+      "before": 92,
+      "after": 92
+    },
+    "two_inner_wet": {
+      "before": 75,
+      "after": 24
+    },
+    "wet_centre": {
+      "before": 2,
+      "after": 2
+    },
+    "wet_capital_centre": {
+      "before": 2,
+      "after": 2
+    },
+    "ten_capital_outer_wet": {
+      "before": 103,
+      "after": 103
+    },
+    "eleven_capital_outer_wet": {
+      "before": 102,
+      "after": 57
+    },
+    "capital_inner_wet": {
+      "before": 37,
+      "after": 37
+    },
+    "flat_town_selection": {
+      "before": 11951,
+      "after": 9403
+    },
+    "all_dry_approach": {
+      "before": 1592,
+      "after": 199
+    },
+    "all_blocked_approaches": {
+      "before": 408,
+      "after": 408
+    }
+  },
+  "before_counterexample": "Old full production class fails the same dry-approach read-count assertion: eight rays instead of one.",
+  "baseline_git_blob": "406c2c26f027fdad548d236418941161803006c8",
+  "candidate_sha256": "a5b56fb15b08a1a8ed5183ec0c006f4d0a731d8b6c3a5d417cc6625a3b707054",
+  "scope": "Full production CitySiting and CityParams classes. Deterministic terrain fixtures plus the production 8-block grid memo policy; no Minecraft or FPS claim. Unused airport APIs are fail-fast link fixtures.",
+  "semantic_precondition": "Terrain reads are pure and stable for the search snapshot. Discarded candidates and unneeded directions do not preserve unused read side effects or exceptions."
+}

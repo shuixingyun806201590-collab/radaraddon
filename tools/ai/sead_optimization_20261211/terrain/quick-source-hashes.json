@@ -1,0 +1,6 @@
+{
+  "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentNativeColumns.java": "77f3aa3a63248d579780bb2da6e609e8df03ddd49d375231c97342698dd3b3d3",
+  "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentNoiseChunk.java": "8f5ea890de6b0d04cea846806b2a493e2c89c7e017c820c67fb77a8e0d198125",
+  "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentNoStructures.java": "a08870f1c3232fbc0e4c30f5a4f8c8cd1028f9571947394492d450d2b0958e87",
+  "src/main/java/com/yourname/radaraddon/worldgen/continent/NoiseChunkWrappedAccess.java": "9e63a5ddbc88b8e97bfc9af47e33799f14c7e6bca8971dcd3727294cda96320a"
+}

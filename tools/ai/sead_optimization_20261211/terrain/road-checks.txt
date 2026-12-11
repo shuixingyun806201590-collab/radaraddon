@@ -1,0 +1,32 @@
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+Note: /workspace/scratch/c565127e8471/radaraddon-sead-opt-20261211/src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentNoiseChunk.java uses unchecked or unsafe operations.
+Note: Recompile with -Xlint:unchecked for details.
+[17:37:39] [main/INFO]: [STDOUT]: ROAD_EXACT recipe=overworld points=5 spacings=32,16,8,2,0,-1
+[17:37:39] [main/INFO]: [STDOUT]: ROAD_EXACT recipe=overworld-clip points=5 spacings=32,16,8,2,0,-1
+[17:37:39] [main/INFO]: [STDOUT]: ROAD_EXACT recipe=overworld-empty points=5 spacings=32,16,8,2,0,-1
+[17:37:39] [main/INFO]: [STDOUT]: ROAD_EXACT recipe=large_biomes points=5 spacings=32,16,8,2,0,-1
+[17:37:39] [main/INFO]: [STDOUT]: ROAD_EXACT recipe=large_biomes-clip points=5 spacings=32,16,8,2,0,-1
+[17:37:39] [main/INFO]: [STDOUT]: ROAD_EXACT recipe=large_biomes-empty points=5 spacings=32,16,8,2,0,-1
+[17:37:39] [main/INFO]: [STDOUT]: ROAD_EXACT recipe=amplified points=5 spacings=32,16,8,2,0,-1
+[17:37:39] [main/INFO]: [STDOUT]: ROAD_EXACT recipe=amplified-clip points=5 spacings=32,16,8,2,0,-1
+[17:37:39] [main/INFO]: [STDOUT]: ROAD_EXACT recipe=amplified-empty points=5 spacings=32,16,8,2,0,-1
+[17:37:39] [main/INFO]: [STDOUT]: ROAD_EXACT recipe=nether points=5 spacings=32,16,8,2,0,-1
+[17:37:39] [main/INFO]: [STDOUT]: ROAD_EXACT recipe=nether-clip points=5 spacings=32,16,8,2,0,-1
+[17:37:39] [main/INFO]: [STDOUT]: ROAD_EXACT recipe=nether-empty points=5 spacings=32,16,8,2,0,-1
+[17:37:39] [main/INFO]: [STDOUT]: ROAD_EXACT recipe=end points=5 spacings=32,16,8,2,0,-1
+[17:37:39] [main/INFO]: [STDOUT]: ROAD_EXACT recipe=end-clip points=5 spacings=32,16,8,2,0,-1
+[17:37:39] [main/INFO]: [STDOUT]: ROAD_EXACT recipe=end-empty points=5 spacings=32,16,8,2,0,-1
+[17:37:39] [main/INFO]: [STDOUT]: ROAD_EXACT recipe=caves points=5 spacings=32,16,8,2,0,-1
+[17:37:39] [main/INFO]: [STDOUT]: ROAD_EXACT recipe=caves-clip points=5 spacings=32,16,8,2,0,-1
+[17:37:39] [main/INFO]: [STDOUT]: ROAD_EXACT recipe=caves-empty points=5 spacings=32,16,8,2,0,-1
+[17:37:39] [main/INFO]: [STDOUT]: ROAD_EXACT recipe=floating_islands points=5 spacings=32,16,8,2,0,-1
+[17:37:39] [main/INFO]: [STDOUT]: ROAD_EXACT recipe=floating_islands-clip points=5 spacings=32,16,8,2,0,-1
+[17:37:39] [main/INFO]: [STDOUT]: ROAD_EXACT recipe=floating_islands-empty points=5 spacings=32,16,8,2,0,-1
+[17:37:39] [main/INFO]: [STDOUT]: ROAD_DISPATCH original-no-hint/coarse-single/fine-tile/shared-result-memo PASS
+[17:37:42] [main/INFO]: [STDOUT]: ROAD_EXACT recipe=actual-private-region points=13 spacings=32,16,8,2,0,-1
+[17:37:42] [main/INFO]: [STDOUT]: REGION real private recipe/guide/router/transition; wrong-thread/stale-world rejected
+[17:37:42] [main/INFO]: [STDOUT]: ROAD_EXACT recipe=river-fixture points=6 spacings=32,16,8,2,0,-1
+[17:37:42] [main/INFO]: [STDOUT]: RIVER explicit immutable guide fixture exact original surface adjustment
+[17:37:42] [main/INFO]: [STDOUT]: ROAD_ENTRY_PASS checks=1151; actual complete production methods; capture link fixtures fail if called; no game/Mixin launch
+PASS production source hashes unchanged during review

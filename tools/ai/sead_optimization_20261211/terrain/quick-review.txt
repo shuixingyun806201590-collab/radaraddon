@@ -1,0 +1,8 @@
+Note: /workspace/scratch/c565127e8471/radaraddon-sead-opt-20261211/tools/ai/sead_optimization_20261211/terrain/SingleCellReview.java uses or overrides a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+Note: /workspace/scratch/c565127e8471/radaraddon-sead-opt-20261211/src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentNoiseChunk.java uses unchecked or unsafe operations.
+Note: Recompile with -Xlint:unchecked for details.
+BENCH mode=cold step=32 round=0 points=256 beforeCPUms=710.056754 afterCPUms=837.589816 beforeBytes=246180568 afterBytes=195909424 checksum=-8070735350328044315
+BENCH mode=cold step=32 round=1 points=256 beforeCPUms=648.182831 afterCPUms=615.870720 beforeBytes=246230888 afterBytes=195958384 checksum=-8091594797565297780
+[17:31:20] [main/INFO]: [STDOUT]: REVIEW_PASS checks=7; real vanilla MC + getter bridge, no Forge/Mixin/game-launch claim
+PASS production source hashes unchanged during review

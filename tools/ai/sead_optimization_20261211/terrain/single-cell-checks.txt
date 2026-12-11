@@ -1,0 +1,30 @@
+Note: /workspace/scratch/c565127e8471/radaraddon-sead-opt-20261211/tools/ai/sead_optimization_20261211/terrain/SingleCellReview.java uses or overrides a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+Note: /workspace/scratch/c565127e8471/radaraddon-sead-opt-20261211/src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentNoiseChunk.java uses unchecked or unsafe operations.
+Note: Recompile with -Xlint:unchecked for details.
+[17:36:21] [main/INFO]: [STDOUT]: EXACT recipe=overworld points=11 waterColumns=2
+[17:36:21] [main/INFO]: [STDOUT]: EXACT recipe=overworld-clipped points=11 waterColumns=0
+[17:36:22] [main/INFO]: [STDOUT]: EXACT recipe=overworld-empty points=11 waterColumns=0
+[17:36:22] [main/INFO]: [STDOUT]: EXACT recipe=large_biomes points=11 waterColumns=2
+[17:36:22] [main/INFO]: [STDOUT]: EXACT recipe=large_biomes-clipped points=11 waterColumns=0
+[17:36:22] [main/INFO]: [STDOUT]: EXACT recipe=large_biomes-empty points=11 waterColumns=0
+[17:36:22] [main/INFO]: [STDOUT]: EXACT recipe=amplified points=11 waterColumns=3
+[17:36:22] [main/INFO]: [STDOUT]: EXACT recipe=amplified-clipped points=11 waterColumns=0
+[17:36:22] [main/INFO]: [STDOUT]: EXACT recipe=amplified-empty points=11 waterColumns=0
+[17:36:22] [main/INFO]: [STDOUT]: EXACT recipe=nether points=11 waterColumns=0
+[17:36:22] [main/INFO]: [STDOUT]: EXACT recipe=nether-clipped points=11 waterColumns=0
+[17:36:22] [main/INFO]: [STDOUT]: EXACT recipe=nether-empty points=11 waterColumns=0
+[17:36:22] [main/INFO]: [STDOUT]: EXACT recipe=end points=11 waterColumns=0
+[17:36:22] [main/INFO]: [STDOUT]: EXACT recipe=end-clipped points=11 waterColumns=0
+[17:36:22] [main/INFO]: [STDOUT]: EXACT recipe=end-empty points=11 waterColumns=0
+[17:36:22] [main/INFO]: [STDOUT]: EXACT recipe=caves points=11 waterColumns=0
+[17:36:22] [main/INFO]: [STDOUT]: EXACT recipe=caves-clipped points=11 waterColumns=1
+[17:36:22] [main/INFO]: [STDOUT]: EXACT recipe=caves-empty points=11 waterColumns=0
+[17:36:22] [main/INFO]: [STDOUT]: EXACT recipe=floating_islands points=11 waterColumns=0
+[17:36:22] [main/INFO]: [STDOUT]: EXACT recipe=floating_islands-clipped points=11 waterColumns=0
+[17:36:22] [main/INFO]: [STDOUT]: EXACT recipe=floating_islands-empty points=11 waterColumns=0
+[17:36:22] [main/INFO]: [STDOUT]: EXACT recipe=default-air points=11 waterColumns=11
+[17:36:22] [main/INFO]: [STDOUT]: EXACT recipe=air-solid points=11 waterColumns=0
+[17:36:23] [main/INFO]: [STDOUT]: CACHE sparse-last-cell/original64 eviction/shuffle/thread-isolation/constructor-contract PASS
+[17:36:23] [main/INFO]: [STDOUT]: REVIEW_PASS checks=1252; real vanilla MC + getter bridge, no Forge/Mixin/game-launch claim
+PASS production source hashes unchanged during review
