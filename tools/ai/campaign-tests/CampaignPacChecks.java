@@ -85,7 +85,9 @@ public final class CampaignPacChecks {
         CampaignNode pacGate=new CampaignNode();pacGate.id=0;gate.nodes.put(0,pacGate);
         CampaignNode otherGate=new CampaignNode();otherGate.id=1;gate.nodes.put(1,otherGate);
         CampaignUnit gateP2=add(gate,CampaignKind.PAC2),gateP3=add(gate,CampaignKind.PAC3);
-        CampaignUnit gateTor=add(gate,CampaignKind.TOR),otherP2=add(gate,CampaignKind.PAC2);otherP2.node=1;
+        CampaignUnit gateTor=add(gate,CampaignKind.TOR);
+        CampaignUnit otherP2=new CampaignUnit(UUID.randomUUID(),gate.allocate(),1,0,CampaignKind.PAC2,Vec3.ZERO);
+        gate.add(otherP2);
         java.util.List<CampaignShot> none=java.util.List.of();
         check(!CampaignPacCycle.holdsFire(gate,pacGate,none,null),"empty PAC node may launch");
         UUID pendingP2=UUID.randomUUID(),pendingP3=UUID.randomUUID();
