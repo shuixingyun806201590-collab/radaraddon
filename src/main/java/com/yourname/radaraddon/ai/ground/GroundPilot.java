@@ -51,6 +51,7 @@ public final class GroundPilot {
 		GroundDriveOutput o = lastOut;
 		GroundState s = lastState;
 		sb.append("船").append(shipId).append(' ').append(o == null ? "未运行" : GroundDriver.statusName(o.status()));
+		if (model() == GroundModel.TRUCK) sb.append(" 卡车测试车型");
 		if (s != null) {
 			sb.append(String.format(Locale.ROOT, " 速度%.1fm/s 航向%.0f° 俯仰%.0f° 侧倾%.0f°", s.speed(), Math.toDegrees(s.yaw()),
 					Math.toDegrees(s.pitch()), Math.toDegrees(s.roll())));

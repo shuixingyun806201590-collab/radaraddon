@@ -244,4 +244,13 @@ public final class GroundModel {
 			new double[]{8.91, 8.91, 8.85, 7.66, 11.57, 18.09, 26.04, 35.45, 46.3},
 			6.25, 26.6, 1.5, 40.0, 1.0, 57.1, 1.547, 4.5, 0.6109, 6.867, 4.0);
 	// GENERATED IFV_W END
+
+	/** Truck movement prototype: measured hull 12 x 6 blocks, 6 m steering arm, 5.25 m wheel track.
+	 * Conservative 6 m/s cap and slope/brake estimates; not a calibrated combat vehicle model.
+	 */
+	public static final GroundModel TRUCK = new GroundModel(12.0, 6.0, 7.5, 260000.0,
+			new double[]{6.0}, 2.0, 2.0, 4.0,
+			new double[]{0.0, 2.0, 4.0, 6.0},
+			new double[]{0.0, 0.14, 0.28, 0.40}, new double[]{14.3, 14.3, 14.3, 15.0},
+			5.25, 15.0, 0.5, 15.0, 0.25, 40.0, 0.7, 6.0, Math.toRadians(35.0), 4.0, 2.0);
 }

@@ -61,6 +61,16 @@ final class CloudGroundShadow {
     static float sea() { return (float)PLAN.sea(); }
     static double sunAngle() { return PLAN.angle(); }
 
+    /** Opt-in frame trace only; no GPU readback and no rendering state changes. */
+    static void trace(long[] row, int offset, long tick, double partial) {
+        row[offset] = PLAN.ready() && !failed ? 1 : 0;
+        row[offset + 1] = PLAN.layer();
+        row[offset + 2] = PLAN.tick();
+        row[offset + 3] = PLAN.completedTick();
+        row[offset + 4] = Math.round(PLAN.fade(tick, partial) * 1000);
+        row[offset + 5] = Math.round(PLAN.angle() * 1_000_000);
+    }
+
     static void bind(CloudProgram shader, Vec3 camera, long tick, double partial) {
         boolean available = enabled() && !failed && PLAN.ready();
         shader.integer("GroundShadowReady", available ? 1 : 0);

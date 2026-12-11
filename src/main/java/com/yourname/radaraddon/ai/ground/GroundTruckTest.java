@@ -1,0 +1,81 @@
+package com.yourname.radaraddon.ai.ground;
+
+import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.ai.ground.body.GroundTankBuild;
+import com.yourname.radaraddon.ai.ground.body.GroundTankSpawner;
+import net.minecraft.commands.Commands;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.event.RegisterCommandsEvent;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.server.ServerStoppedEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.Map;
+import java.util.UUID;
+
+/** Explicit movement test only: no ambient spawner, combat AI or convoy scheduling. */
+@Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID)
+public final class GroundTruckTest {
+    private static final Map<UUID, GroundTankBuild> PENDING = new HashMap<>();
+    private GroundTruckTest() {}
+
+    @SubscribeEvent
+    public static void register(RegisterCommandsEvent event) {
+        event.getDispatcher().register(Commands.literal("radar_ai").requires(s -> s.hasPermission(2))
+                .then(Commands.literal("truck").then(Commands.literal("spawn").executes(c -> spawn(c.getSource())))));
+    }
+
+    private static int spawn(CommandSourceStack source) {
+        if (!(source.getEntity() instanceof ServerPlayer player) || source.getLevel().dimension() != Level.OVERWORLD) {
+            source.sendFailure(Component.literal("请由主世界玩家执行"));
+            return 0;
+        }
+        if (PENDING.containsKey(player.getUUID())) {
+            source.sendFailure(Component.literal("上一辆卡车还在生成，请稍候"));
+            return 0;
+        }
+        double heading = Math.round(player.getYRot() / 90.0) * 90.0;
+        Vec3 ahead = player.position().add(Vec3.directionFromRotation(0, (float) heading).scale(18));
+        BlockPos cell = BlockPos.containing(ahead);
+        if (!source.getLevel().hasChunk(cell.getX() >> 4, cell.getZ() >> 4)) {
+            source.sendFailure(Component.literal("前方区块未加载，请换到开阔平地测试"));
+            return 0;
+        }
+        int y = source.getLevel().getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, cell.getX(), cell.getZ());
+        GroundTankBuild build = GroundTankSpawner.request(source.getLevel(), "truck",
+                new Vec3(cell.getX() + .5, y, cell.getZ() + .5), heading);
+        if (build == null) {
+            source.sendFailure(Component.literal("卡车蓝图不可用或生成队列已满"));
+            return 0;
+        }
+        PENDING.put(player.getUUID(), build);
+        source.sendSuccess(() -> Component.literal("正在前方18格生成卡车；完成后通知。请选择开阔平地。"), false);
+        return 1;
+    }
+
+    @SubscribeEvent
+    public static void tick(TickEvent.ServerTickEvent event) {
+        if (event.phase != TickEvent.Phase.END || PENDING.isEmpty()) return;
+        for (Iterator<Map.Entry<UUID, GroundTankBuild>> it = PENDING.entrySet().iterator(); it.hasNext();) {
+            Map.Entry<UUID, GroundTankBuild> entry = it.next();
+            GroundTankBuild build = entry.getValue();
+            if (!GroundTankSpawner.done(build)) continue;
+            ServerPlayer player = GroundTankSpawner.level(build).getServer().getPlayerList().getPlayer(entry.getKey());
+            if (player != null) player.sendSystemMessage(Component.literal(GroundTankSpawner.ok(build)
+                    ? "卡车已生成（船" + GroundTankSpawner.shipId(build) + "）。先等待落地，再走到目标位置输入 /radar_ai ground goto ~ ~ ~ 4；状态 /radar_ai ground status，刹停 /radar_ai ground stop"
+                    : "卡车生成失败：" + GroundTankSpawner.result(build)));
+            it.remove();
+        }
+    }
+
+    @SubscribeEvent
+    public static void stopped(ServerStoppedEvent event) { PENDING.clear(); }
+}

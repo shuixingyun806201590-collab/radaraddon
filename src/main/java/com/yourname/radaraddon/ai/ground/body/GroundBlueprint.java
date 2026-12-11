@@ -137,6 +137,18 @@ public final class GroundBlueprint {
 		return "rcws".equals(kind);
 	}
 
+	public boolean unarmed() { return "unarmed".equals(kind); }
+
+	/** Unarmed imported hulls retain their original block orientation. */
+	public double localHeading() {
+		if (unarmed()) {
+			int i = positions.indexOf(core);
+			if (i >= 0 && states.get(i).hasProperty(net.minecraft.world.level.block.HorizontalDirectionalBlock.FACING))
+				return states.get(i).getValue(net.minecraft.world.level.block.HorizontalDirectionalBlock.FACING).toYRot();
+		}
+		return 0.0;
+	}
+
 	private static BlockPos ints(ListTag l) {
 		return l.size() == 3 ? new BlockPos(l.getInt(0), l.getInt(1), l.getInt(2)) : BlockPos.ZERO;
 	}

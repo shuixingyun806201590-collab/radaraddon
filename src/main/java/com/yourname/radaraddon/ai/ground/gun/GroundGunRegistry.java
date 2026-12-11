@@ -86,7 +86,7 @@ public final class GroundGunRegistry {
 				// hull's (its gun-out / ring-jam timers, external flag); attach() would hand that back (user 11-03: second tank never aimed)
 				TANKS.remove(GroundTankSpawner.shipId(b));
 				GroundBlueprint fbp = GroundTankSpawner.blueprintOf(b);
-				if (fbp != null && fbp.rcws()) continue;   // GV-15: the IFV lays its RCWS itself (GroundRcwsGun), no CBC gunnery
+				if (fbp != null && (fbp.rcws() || fbp.unarmed())) continue; // no CBC gunnery on IFVs or trucks
 				attach(GroundTankSpawner.level(b), GroundTankSpawner.shipId(b), GroundTankSpawner.telYard(b),
 						GroundTankSpawner.blueprintOf(b));
 			}

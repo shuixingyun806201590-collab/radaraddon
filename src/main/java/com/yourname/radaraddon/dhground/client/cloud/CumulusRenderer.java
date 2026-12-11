@@ -48,6 +48,21 @@ public final class CumulusRenderer {
     private CumulusRenderer() {}
     public static boolean active() { return frameActive && march != null && !failed; }
     public static long renderedFrames() { return drawn; }
+    public static final int LIGHT_TRACE_WIDTH = 11;
+    public static final String LIGHT_TRACE_CSV = "cloud_active,shadow_ready,shadow_layer,shadow_started_tick,shadow_completed_tick,shadow_fade_permille,shadow_sun_angle_micro,sky_flash_ticks,storm_event_count,weather_game_tick,weather_partial_milli";
+
+    /** Read only when /radar_farmesh trace is recording. Separates sky flashes from shadow cache resets. */
+    public static void traceLighting(long[] row, int offset) {
+        var mc = Minecraft.getInstance();
+        long tick = mc.level == null ? 0 : mc.level.getGameTime();
+        double partial = mc.getFrameTime();
+        row[offset] = active() ? 1 : 0;
+        CloudGroundShadow.trace(row, offset + 1, tick, partial);
+        row[offset + 7] = mc.level == null ? 0 : mc.level.getSkyFlashTime();
+        row[offset + 8] = StormWeatherVisual.traceCount();
+        row[offset + 9] = tick;
+        row[offset + 10] = Math.round(partial * 1000);
+    }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void begin(RenderLevelStageEvent event) {

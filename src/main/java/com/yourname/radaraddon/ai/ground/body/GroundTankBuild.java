@@ -121,7 +121,9 @@ public final class GroundTankBuild {
 			} else if (step == 1) {
 				turn();
 			} else if (step == 2) {
-				if (bp.rcws()) {
+				if (bp.unarmed()) {
+					finish(true, "ship " + shipId + " unarmed hull; ground driver ready");
+				} else if (bp.rcws()) {
 					// GV-15: the IFV's heavy RCWS is one block entity — nothing to glue, no turret to assemble
 					finish(true, "ship " + shipId + " IFV hull, heavy RCWS at " + (telYard == null ? "?" : telYard.toShortString()));
 				} else {
@@ -261,7 +263,7 @@ public final class GroundTankBuild {
 	}
 
 	private void turn() {
-		double yaw = Math.toRadians(headingDeg);
+		double yaw = Math.toRadians(headingDeg - bp.localHeading());
 		if (Math.abs(Math.sin(yaw)) > 1.0e-6 || Math.cos(yaw) < 0) {
 			Vec3 at = VsPhysics.worldPos(ship);
 			// local +z (nose) -> world (-sin ψ, 0, cos ψ): a rotation of -ψ about +y

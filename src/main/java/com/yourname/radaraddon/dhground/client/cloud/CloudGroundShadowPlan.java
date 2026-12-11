@@ -59,6 +59,7 @@ final class CloudGroundShadowPlan {
     }
     int layer() { return layer; }
     long tick() { return started; }
+    long completedTick() { return completed; }
     double partial() { return startedPartial; }
     double x() { return cameraX; }
     double y() { return cameraY; }

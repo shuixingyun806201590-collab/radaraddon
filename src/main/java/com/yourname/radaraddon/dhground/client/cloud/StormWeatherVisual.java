@@ -40,6 +40,7 @@ final class StormWeatherVisual {
    shader.pair(SHAPES[i],e.span,e.seed);}
  }
  static boolean flashing(){return count>0;}
+ static int traceCount(){return count;}
  static boolean needsDraw(){return count>0&&visibleBolts&&!failed;}
  static CloudProgram program(){
   if(!needsDraw())return null;

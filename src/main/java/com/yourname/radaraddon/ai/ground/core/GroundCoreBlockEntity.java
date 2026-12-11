@@ -10,10 +10,11 @@ import net.minecraft.world.level.block.state.BlockState;
 
 /**
  * 地面 AI 核心的方块实体（GV-1）：向 {@link GroundCores} 报到 / 注销；服务端每 tick 让 {@link GroundPilots} 跑本船驾驶员并写驱动覆盖。
- * 不存数据（无 NBT）。被拆（不是区块卸载）→ AI 放手、本船驻车（{@code GroundDriveOverride.park}）。顶层类。
+ * 可选 DriveModel NBT 保存卡车测试车型；旧核心仍自动识别履带/轮胎。被拆（不是区块卸载）→ AI 放手、本船驻车（{@code GroundDriveOverride.park}）。顶层类。
  */
 public class GroundCoreBlockEntity extends BlockEntity {
 	private boolean unloading;
+	private boolean truck;
 
 	public GroundCoreBlockEntity(BlockPos pos, BlockState state) {
 		super(GroundCoreRegistry.CORE_BE.get(), pos, state);
@@ -22,7 +23,19 @@ public class GroundCoreBlockEntity extends BlockEntity {
 	/** 服务端 tick（{@link GroundCoreTicker}）。 */
 	void serverTick() {
 		if (level == null || level.isClientSide || !VsPhysics.isLiveLevel(level)) return;
-		GroundPilots.coreTick(level, worldPosition, facing());
+		GroundPilots.coreTick(level, worldPosition, facing(), truck);
+	}
+
+	@Override
+	public void load(net.minecraft.nbt.CompoundTag tag) {
+		super.load(tag);
+		truck = "truck".equals(tag.getString("DriveModel"));
+	}
+
+	@Override
+	protected void saveAdditional(net.minecraft.nbt.CompoundTag tag) {
+		super.saveAdditional(tag);
+		if (truck) tag.putString("DriveModel", "truck");
 	}
 
 	private Direction facing() {

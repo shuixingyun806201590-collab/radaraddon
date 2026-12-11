@@ -25,3 +25,6 @@
 
 ## 定位入口
 `GroundDriver.step/brakeFor/startEscape`、`GroundDriveOverride.command`、`GroundPilots.coreTick`、`GroundBench.identify*/runScen`。
+
+## 卡车导入（2026-12-12，移动原型）
+地面驾驶本来支持 CT-1 轮胎，勿把坦克差速直接写给汽车。求解器用轮胎 forwardShip 判定前40%轴距为转向轮；用户卡车驾驶室在 +X，原轮胎却 facing=west，会选后双轴。导入同时翻 facing 与 side，保持挂点不变而恢复前轴转向。原VMod无AI核心，空格补核心并保存 DriveModel=truck，重进仍选6m轴距模型；构建支路需显式 unarmed，不能把没有炮当组装失败。蓝图/NBT/几何回归与原驾驶289门通过，实机未验；详见 [测试卡](../../docs/ai/tasks/2026-12-12-truck-movement.md)。
