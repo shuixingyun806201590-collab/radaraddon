@@ -15,7 +15,7 @@ import java.lang.management.ThreadMXBean;
  * watchdog CampaignRoads runs on it (progress log, stall warning with the worker's stack, hard timeout → failed branch).
  */
 final class CampaignRoadJob {
-    static final long WORKER_SLICE_NS = 50_000_000L, MAIN_SLICE_NS = 1_500_000L;
+    static final long WORKER_SLICE_NS = 10_000_000L, MAIN_SLICE_NS = 1_500_000L;
     /**
      * Server-thread planning (a non-vanilla generator: no worker): average nanos a tick it may take. One A* step can probe tens of
      * noise columns (~2.5 ms each) past MAIN_SLICE_NS - spark 4uorewmQQ7 (11-06): 74 % of the server thread, TPS 12 - so the
@@ -49,8 +49,11 @@ final class CampaignRoadJob {
 
     /** Worker body: step until complete; any throwable ends the job as failed (logged with its stack, nothing swallowed). */
     void run() {
-        try {
-            while (!planner.step(WORKER_SLICE_NS)) if (Thread.currentThread().isInterrupted()) { failed = true; if (error.isEmpty()) error = "interrupted"; break; }
+        try (CampaignPlanningBudget ignored = CampaignPlanningBudget.open()) {
+            while (!planner.step(WORKER_SLICE_NS)) {
+                CampaignPlanningBudget.checkpoint();
+                if (Thread.currentThread().isInterrupted()) { failed = true; if (error.isEmpty()) error = "interrupted"; break; }
+            }
             if (!failed && Thread.currentThread().isInterrupted()) { failed = true; if (error.isEmpty()) error = "interrupted"; } // planner.step ends early on interrupt
         } catch (Throwable t) {
             failed = true;
@@ -72,7 +75,8 @@ final class CampaignRoadJob {
     }
 
     /** The hard timeout for this job: the worker's, or the longer server-thread one. */
-    long hardTimeoutMs() { return thread != null ? CampaignRoads.HARD_TIMEOUT_MS : MAIN_HARD_TIMEOUT_MS; }
+    // The detached worker now rests between batches; retain its original approximate amount of active planning time.
+    long hardTimeoutMs() { return thread != null ? 2 * CampaignRoads.HARD_TIMEOUT_MS : MAIN_HARD_TIMEOUT_MS; }
 
     boolean done() { return done; }
 

@@ -262,3 +262,5 @@
 
 - PAC预取修复源码70a934529已推；独立review_pac真实当前Provider/75c旧Provider同fixture34项通过（旧Provider与本改动前逐字无差），保留显式400速度一次、旧隐式1600被去除，三个兼容入口、null ships原clip、EXACT/UNKNOWN/knownEnd/requiredChunks/未知前近命中与精确确认一致。测试tools/ai/flight_stalls_1211/test_prepared_terrain.py，日志build/prepared-terrain-independent.log；没有实机性能结论。
 - 构建默认Gradle768MiB因GC thrashing失败，仅本次命令增加Gradle heap3GiB后reobfJar+sealCores通过（2m18s），未改游戏参数/gradle.properties。候选candidate-70a934529.jar SHA256 21fd148094d742251a0cab4d9f2b57814ba530e3ddd97f6409748c1dd61433ae，封存三dat且无Work.class；正式包未替换，本候选实飞待验。旧trace v7-v9绑定旧private query七参数/原prefetch调用，不能直接挂到新八参数候选上；不为继续轮测另扩探针。
+
+- 后台规划限速（直接源码修改）：已有hold/run实飞证明规划组加重低帧，渲染主路径已有缓存，未盲目再叠缓存。新增CampaignPlanningBudget仅在RoadJob.run及townPool自动选址任务绑定；累计约10ms工作后休息相同时间，超支也计入，interrupt保留、finally移除ThreadLocal。道路slice50→10ms、异步硬超时20→40min，主线程预算/采样点/排序/结果不变；城镇通过gen入口checkpoint，未绑定的主线程及其他搜索无等待。权衡是后台规划更慢；只读窄审查/小验证进行中，不能据此宣称帧率达标。

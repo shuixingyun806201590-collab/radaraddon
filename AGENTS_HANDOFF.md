@@ -4,7 +4,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
-- 战区低空/PAC卡顿 / 本会话 Codex：[卡](docs/ai/tasks/2026-12-11-flight-stalls.md)，integrate-sead-dead-20261210@70a934529已推。用户要求直接改代码、停止扩探针/整包轮测；PAC重复预取已修，34项真实Provider小回归/独立审查过，reobf+seal完成，候选21FD1480在D:/CodexBuilds/flight-stalls-1211/candidate-70a934529.jar。正式C640未替换；本次候选实飞待验、低空帧率尚未解决。旧trace v7-v9 private query hook不适用于新候选，不得直接重用；无MC。
+- 战区低空/PAC卡顿 / 本会话 Codex：[卡](docs/ai/tasks/2026-12-11-flight-stalls.md)，integrate-sead-dead-20261210。PAC重复预取70a934529已推，34项回归/reobf/seal过，候选21FD1480未部署。现owner CampaignPlanningBudget/CampaignRoadJob/CampaignCities：只给道路worker和自动城镇选址增加约1:1工作/休息，主线程/采样/结果不变，后台完成更慢；worker硬超时同步20→40min。窄审查进行中，不扩探针/重复整包轮测；正式C640未换，无MC。旧trace v7-v9不兼容prepared查询新签名。
 - 机载HUD筛选 / 本会话 Codex：基线 e0fd1ef61，独立 integrate-sead-dead-20261210；占用机载目标分类随观测传递、HUD绘制/选择、配置与网络协议；[卡](docs/ai/tasks/2026-12-10-airborne-hud-filter.md)。地空与大小交集、默认全显；源码529ca4787d33 / clean，协议384；199+30+39119+554+51检查、独立审查及reobf/seal过。海猴旧9F8A4295已备份并换C6405611，回读一致；真实字体/缩放/联网待验，专服未同步。
 - 大陆采样崩溃 / 本会话 Codex：[卡](docs/ai/tasks/2026-12-10-continent-beardifier-crash.md)；integrate-sead-dead-20261210 源码 e33c6b499208 已提交并推送GitHub。空 Beardifier 改零结构密度；合入现装 PR31 DH/PR32天气，保留PAC。40+46专项、旧版反例、独立源码审查、reobf/seal过；海猴已备份 E153149D 并换 9F8A4295。整合包实机/矿物并发另待验，专服未同步。
 - PAC SEAD/DEAD / 本会话 Codex：integrate-sead-dead-20261210@4f1098cbe起，独立工作树；占用campaign PAC生命周期/地图/局部防空接线，[卡](docs/ai/tasks/2026-12-10-pac-sead-dead.md)。源码0f126c65824e已推；46项状态/NBT与reobf/seal通过，独立源码阻断已修。原海猴416042EC已被后续组包替换，本轮合线9F8A4295恢复完整PAC流程，旧C26017A3/D7F7FA44保留；新增/campaign test pac|off，协议12，实机待用户体验、专服未同步。

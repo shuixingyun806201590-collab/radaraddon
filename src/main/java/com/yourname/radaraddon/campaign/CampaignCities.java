@@ -149,11 +149,13 @@ public final class CampaignCities {
         TOWN_FOR = pl.getUUID();
         TOWN_PLACES = places.stream().mapToInt(Integer::intValue).toArray();
         TOWN_JOB = java.util.concurrent.CompletableFuture.supplyAsync(() -> {
+            try (CampaignPlanningBudget ignored = CampaignPlanningBudget.open()) {
             int[] s = CitySiting.townFor(t, PARAMS, px, pz, zx, zz, avoid, towns, at, per, PARAMS.radius);
             if (s == null) return null;
             int[] w = CampaignCityBuild.ownWayIn(t, s[0], s[1], s[3], Math.atan2(pz - s[1], px - s[0]));
             long seed = world ^ (0xC17L * (s[2] + 1)) ^ (s[0] * 341873128712L + s[1] * 132897987541L);
             return new int[]{s[0], s[1], s[2], s[3], s[4], w[0], w[1], w[2], (int) (seed >>> 32), (int) seed, px, pz};
+            }
         }, townPool());
     }
 
@@ -563,6 +565,7 @@ public final class CampaignCities {
 
     /** One generator height of the search's memo (looked up, else read and kept: no lock held over the generator). */
     private static int gen(ServerLevel l, CampaignCityNoise noise, java.util.concurrent.ConcurrentHashMap<Long, Integer> memo, int x, int z, Heightmap.Types type, long tag) {
+        CampaignPlanningBudget.checkpoint();
         long k = ((long) (x >> SEARCH_GRID) << 32) ^ ((z >> SEARCH_GRID) & 0xFFFFFFFFL) ^ tag;
         Integer v = memo.get(k);
         if (v == null) {
