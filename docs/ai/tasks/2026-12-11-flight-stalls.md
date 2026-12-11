@@ -5,7 +5,7 @@
 - 输入：用户 farmesh-flight-1796922751492.txt / frames.csv；Spark https://spark.lucko.me/HDNLNkAU7J，原始采样与调用树在 build/perf-20261211。latest.log 分组后读取同时间段。
 - 81.8s/2547帧，均32.10ms、1%low6.4、max431.51ms，108次GC累计计数5839ms（不可直接等同全部停顿）。最长两帧Render CPU328/265ms；Spark仅Server thread，无客户端函数采样，客户端根因仍待定。
 - 服务端107320ms采样：约12%在tickChunk的生物群系读取等块；4.5%乘员findSupportingBlock等块；4.5%其他Entity.baseTick等块；2.7%草蔓延等块。37.2%的park是服务器正常等待，不能一起归为阻塞。日志01:16:42报落后4967ms。
-- 当前阶段：已修特定天气/乘员等块读取、导弹高度重复构图；正验证道路按网格选择缓存、城市固定8格缓存和后台并发预算。不得放宽全局RiderNoWait的hasChunk守卫（历史CC空BE崩溃），保留地形/河水/路由结果和画质。正式存档/配置/安装包未改。
+- 当前阶段：按用户要求先查全链，生产冻结1577fdd6ca73/B143901F；只改诊断工具。已确认地图保存长顿挫、PAC预取4倍距离及实际后台任务；同v9规划hold/run对照复现FPS差，但仍不流畅、TPS差不一致，具体竞争机制与剩余渲染耗时待查。此前天气/乘员等块和采样缓存修复尚非整体验收。不得放宽全局RiderNoWait的hasChunk守卫，保留地形/河水/路由结果和画质。正式存档/配置/安装包未改。
 - 验证：自主使用冻结世界副本和真实F15，约100m/s、低于300m并持续转弯；分别记录新/旧区域和真实PAC交战。独立方法检查、构建封存、真实Forge/C2ME差分和相同探针飞行对照须分别记录，不能用局部通过冒充全部流畅；无需用户再提供材料或确认。最新源码/实机/未验状态见末节。
 
 ## 用户补充与自主实机
@@ -236,3 +236,10 @@
 - gate实际activated24590168086400/released24635168442500/deadline24635168086400，45秒超时一次，非1000tick释放；road/town各1次wait约44.999/44.993s，active0/interrupt0。独立复核整个server root300–580 envelope24597162236500..24614075254300均被覆盖；各65快照全TIMED_WAITING，road0.046875 CPU秒/town0.03125、两者分配0。无road watchdog告警；原采样随后恢复，不能把停用规划当生产优化交付。
 - v9 hold300–580 trace：264frame均63.608492ms/CPU57.054924，280tick38.775088/32.700893，281wait20.701028/9.619662；无丢/partial/gap、analysisIncomplete=false，全局Render2/Server2启停错误保留；排除2边界帧max266.1083ms。Xaero save4次273.0626ms；旧v7为5次1135.6585ms，仍是TPS对照混杂。height原legacy80仍4倍距离，497请求/新1213、完成1103/CPU23.90625s/分配3.085391168GB，不能称停掉了交战/高度worker。
 - 独立review_inside只读复核通过，另比较击中前共同300–520：旧v7 raw13.943400FPS/17.120428TPS，v9 hold17.883193/17.820298；核心frame71.483445→55.761233ms、CPU64.594972→50.410068，tick38.233854→33.122300ms。该窗口save均4次但366.510→273.063ms；跨run路线/规划产物/存储时序未分离，支持后台规划影响假设，不等于纯CPU竞争因果或整体验收。下一轮同v9实际jar、只把PLANNING_MODE恢复run验证方向，其余原预取/交战/JFR/trace相同。
+
+- v9工具/独立测试/证据提交e26da0824，push低速20秒超时，未同步远端；旧测试145656/064523/063625/072423压缩已完成，D余5.454GB。150619-candidate-4d24d正在同v9 SHA/原预取/JFR OFF/交战开/TRACE1，仅PLANNING_MODE=run恢复规划对照，session14125/PID23512，窗口1508800已前台，无并行重任务。
+
+- 同v9 run反向对照150619-candidate-4d24d已退出exit0/INCOMPLETE1062，无MC；settings逐字段比较只有planningMode hold/run不同，实际probe04EAF40D、生产B143、世界/飞机/各配置哈希、JFR off/TRACE1/交战/legacy80均相同。gate activated/deadline0、calls/wait0，规划确实未暂缓。300–520 speed99.470–99.695m/s、高度287.56–289.37m，focus10条均1；PAC3实际后续击中，日志6989。
+- 共同受损前300–520，run raw13.894586FPS/18.809034TPS，对hold17.883193FPS/17.820298TPS；run164frame均71.679728ms/CPU64.119665，对hold221frame55.761233/50.410068。run220tick33.760697/CPU30.539773，对hold33.122300/27.911932；wait18.133737/7.565045，对hold22.068612/8.130656。run save4次488.85ms，对hold273.06ms；TPS方向不支持“暂缓规划整体改善服务器”。两run此窗analysisIncomplete=false、无drops/gaps/partial，全局启停errors仍保留。
+- run300–520累计快照11.398293秒：roads10.671875 CPU秒/3.114544712GB、town10.65625/2.933321336GB；hold12.148547秒两线程等待、分配0。进程CPU run193.6875s、hold182.125s，未归因84.859375/94.171875s不能直接命名GC/JIT。旧v7 run13.9434→v9 hold17.8832→同v9 run13.8946的FPS方向复现，支持规划后台组会加重客户端低帧；不能将CPU竞争/分配/GC/规划产物影响完全分离，也不是可交付的“禁用规划”方案。
+- 帧分解附加边界：client tick每帧hold1.12/run1.43，部分per-frame成本是低帧时合并处理更多client tick，不能全部解释成单次工作变慢；固定绘制量launcher7/frame、BB faces83/frame、BE47/frame基本相同。余下低帧仍需分解渲染自身与未归因VM/native负载，下一探针优先补 native线程CPU/编译与GC归属，先验证采集开销和实际线程映射，不改变生产。
