@@ -45,6 +45,9 @@ import java.util.List;
  */
 public final class HudRadarScope {
 
+    /** A/B fallback for profiling against the original immediate-fill path. */
+    private static final boolean LEGACY_DASHES = Boolean.getBoolean("radaraddon.hudLegacyDashes");
+
     public static final int AZ_HALF_TWS = 60;
     public static final int EL_HALF_TWS = 30;
 
@@ -1714,12 +1717,20 @@ public final class HudRadarScope {
     }
 
     private static void dashedV(GuiGraphics g, int x, int y0, int y1, int color) {
+        if (!LEGACY_DASHES) {
+            HudRadarDashBatch.vertical(g, x, y0, y1, color);
+            return;
+        }
         for (int y = y0; y < y1; y += 4) {
             g.fill(x, y, x + 1, Math.min(y1, y + 2), color);
         }
     }
 
     private static void dashedH(GuiGraphics g, int x0, int x1, int y, int color) {
+        if (!LEGACY_DASHES) {
+            HudRadarDashBatch.horizontal(g, x0, x1, y, color);
+            return;
+        }
         for (int x = x0; x < x1; x += 4) {
             g.fill(x, y, Math.min(x1, x + 2), y + 1, color);
         }
