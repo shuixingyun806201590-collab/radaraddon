@@ -4,7 +4,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
-- 战区低空/PAC及三会话组包 / 本会话 Codex：[卡](docs/ai/tasks/2026-12-11-flight-stalls.md)。PR36 PAC/Tor单发266d1edc、PR37低空退让17953189、PR38柔雨/局部天空闪光9c07e6e6已正常合线；保留原PAC/HUD/渲染/规划。源码5a7086508515/clean，3B0C21D5封存包已部署海猴；旧55D8备份D:/CodexBuilds/flight-stalls-1211/integrated-three-20261211-194518。11生产blob逐项一致、PAC70项/低空11项及编译/reobf/seal过；实机待用户，专服未同步。普通push连接重置，GitHub API逐对象/树/提交SHA相等后非强制更新，远端5a708650已读回，之前欠推提交也已同步。采样附件已上传，未恢复探索性优化。
+- 战区低空/PAC及R2组包 / 本会话 Codex：[R2卡](docs/ai/tasks/2026-12-11-sead-lowflight-r2.md)。用户截图指定PR40/f0aaf3eb，已合入三会话基线f5ca72cf；4生产blob逐项一致、255+5专项及完整compile/reobf/seal过。源码be8eb4b731c4/clean已推GitHub，3781BFF3已部署海猴，旧3B0C备份D:/CodexBuilds/flight-stalls-1211/integrated-r2-20261211-214906。保留PAC/Tor、HUD、天气、R1等既有功能；未合并行HUD PR39。实机FPS/TPS与专服待验未同步，未改配置/存档。此前[采样与交付历史](docs/ai/tasks/2026-12-11-flight-stalls.md)保留。
 - SEAD规划减负 / GPT（用户直接指定）：[卡](docs/ai/tasks/2026-12-11-sead-work-elimination.md)，`perf/sead-work-elimination-20261211`，源码`02bd37053ed270d169d5edf6669cc8476aa37b31`已推。占用CitySiting、CampaignRoadNoise、ContinentNativeColumns；城市64704项、原生1252项、道路1151+41项、最终分流537项通过，独立复核无确定阻断。局部CPU/分配改善，过渡带反例已退回旧路径；[完整证据](tools/ai/sead_optimization_20261211/README.md)。原生类编译已验，整包reobf/seal、部署与真实SEAD帧数待原本机会话，不宣称FPS修复。
 - 机载HUD筛选 / 本会话 Codex：基线 e0fd1ef61，独立 integrate-sead-dead-20261210；占用机载目标分类随观测传递、HUD绘制/选择、配置与网络协议；[卡](docs/ai/tasks/2026-12-10-airborne-hud-filter.md)。地空与大小交集、默认全显；源码529ca4787d33 / clean，协议384；199+30+39119+554+51检查、独立审查及reobf/seal过。海猴旧9F8A4295已备份并换C6405611，回读一致；真实字体/缩放/联网待验，专服未同步。
 - 大陆采样崩溃 / 本会话 Codex：[卡](docs/ai/tasks/2026-12-10-continent-beardifier-crash.md)；integrate-sead-dead-20261210 源码 e33c6b499208 已提交并推送GitHub。空 Beardifier 改零结构密度；合入现装 PR31 DH/PR32天气，保留PAC。40+46专项、旧版反例、独立源码审查、reobf/seal过；海猴已备份 E153149D 并换 9F8A4295。整合包实机/矿物并发另待验，专服未同步。
