@@ -122,6 +122,7 @@ public final class CampaignPacChecks {
         gate.clock=179;check(CampaignPacCycle.holdsFire(gate,pacGate,none,null),"both launchers blocked through tick 79");
         check(CampaignPacCycle.holdsFire(gate,CampaignNode.load(pacGate.save()),none,null),"cooldown survives restart");
         CampaignNode otherNode=new CampaignNode();otherNode.id=1;
+        otherP2.pending=new CompoundTag(); // the earlier fixture deliberately left this other node opening a lid
         check(!CampaignPacCycle.holdsFire(gate,otherNode,none,null),"different PAC nodes have independent clocks");
         gate.clock=180;check(!CampaignPacCycle.holdsFire(gate,pacGate,none,null),"eligible at exactly four seconds");
         CompoundTag legacyPac=pacGate.save();legacyPac.remove("pacNextLaunch");
