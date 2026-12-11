@@ -212,7 +212,7 @@ public final class CampaignCities {
         int budget = (int) Math.max(1, d.config.get("city_blocks_tick"));
         for (int k = 0; k < CampaignCityData.SLOTS && budget > 0; k++) {   // CITY-31: every place, not the four zones' first ones
             int slot = CampaignCityData.turn(l.getGameTime(), k);
-            if (!enabled(d) && !CampaignCityBuild.undoing(slot)) continue;   // cities off: nothing is prepared or built (undo still runs)
+            if ((!enabled(d) || d.paused) && !CampaignCityBuild.undoing(slot)) continue;   // cities off: nothing is prepared or built (undo still runs)
             budget -= CampaignCityBuild.tick(l, d, cd, slot, budget);
         }
         if (enabled(d) && l.getGameTime() % 20 == 0) CampaignCityAnnounce.tick(l, cd);   // CITY-11: the town's name on entering it
