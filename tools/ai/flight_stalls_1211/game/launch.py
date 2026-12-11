@@ -176,6 +176,9 @@ def worker(args,run):
     assert flight_gc in ('g1','zgen')
     meta['flightGc']=flight_gc
     meta['gpuTimings']=os.environ.get('FLIGHT_GPU_TIMINGS')=='1'
+    meta['traceProbe']=os.environ.get('FLIGHT_TRACE_PROBE')=='1'
+    meta['traceEnabled']=os.environ.get('FLIGHT_TRACE')=='1'
+    meta['hardwareTelemetry']=os.environ.get('FLIGHT_HARDWARE')=='1'
     meta['gpuAbMask']=int(os.environ.get('FLIGHT_GPU_AB_MASK','0'))
     meta['g1NewSizePercent']=int(g1_new_percent) if flight_gc=='g1' else None
     meta['runtimeProfile']=os.environ.get('CLOUD_RUNTIME','production')
@@ -226,7 +229,24 @@ def worker(args,run):
         sys.path.insert(0,str(BENCH/'weather-1203'))
         import dh_ab_cleanup
         cleaner=dh_ab_cleanup.start(proc,run,cfg['java'])
-        rc=proc.wait()
+        hardware=[]
+        hardware_files=[]
+        try:
+            if meta['hardwareTelemetry']:
+                commands=[('hardware-gpu.csv',[r'C:\Windows\system32\nvidia-smi.exe','--query-gpu=timestamp,name,utilization.gpu,utilization.memory,clocks.current.graphics,clocks.current.memory,power.draw,temperature.gpu,memory.used','--format=csv,noheader,nounits','-l','1']),
+                          ('hardware-cpu-console.txt',['powershell.exe','-NoProfile','-File',str(Path(__file__).with_name('collect_hardware.ps1')),'-OutputFile',str(run/'hardware-cpu.csv')])]
+                for name,command in commands:
+                    handle=(run/name).open('wb');hardware_files.append(handle)
+                    try:
+                        hardware.append(subprocess.Popen(command,stdin=subprocess.DEVNULL,stdout=handle,stderr=subprocess.STDOUT,creationflags=subprocess.CREATE_NO_WINDOW))
+                    except OSError as failure:
+                        handle.write(('TELEMETRY_START_FAILED '+str(failure)+'\n').encode('utf-8'));handle.flush()
+            rc=proc.wait()
+        finally:
+            for helper in hardware:
+                if helper.poll() is None:helper.terminate()
+                helper.wait(timeout=10)
+            for handle in hardware_files:handle.close()
         cleaner.join(timeout=10)
         cleaned=(run/'cleanup-receipt.json').exists() and json.loads((run/'cleanup-receipt.json').read_text()).get('terminated',False)
         (run/'process-exit.json').write_text(json.dumps(dict(exit=rc,cleanedSavedResidue=cleaned)),encoding='utf8')
