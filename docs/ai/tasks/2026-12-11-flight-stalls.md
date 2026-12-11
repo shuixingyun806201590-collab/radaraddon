@@ -243,3 +243,5 @@
 - 共同受损前300–520，run raw13.894586FPS/18.809034TPS，对hold17.883193FPS/17.820298TPS；run164frame均71.679728ms/CPU64.119665，对hold221frame55.761233/50.410068。run220tick33.760697/CPU30.539773，对hold33.122300/27.911932；wait18.133737/7.565045，对hold22.068612/8.130656。run save4次488.85ms，对hold273.06ms；TPS方向不支持“暂缓规划整体改善服务器”。两run此窗analysisIncomplete=false、无drops/gaps/partial，全局启停errors仍保留。
 - run300–520累计快照11.398293秒：roads10.671875 CPU秒/3.114544712GB、town10.65625/2.933321336GB；hold12.148547秒两线程等待、分配0。进程CPU run193.6875s、hold182.125s，未归因84.859375/94.171875s不能直接命名GC/JIT。旧v7 run13.9434→v9 hold17.8832→同v9 run13.8946的FPS方向复现，支持规划后台组会加重客户端低帧；不能将CPU竞争/分配/GC/规划产物影响完全分离，也不是可交付的“禁用规划”方案。
 - 帧分解附加边界：client tick每帧hold1.12/run1.43，部分per-frame成本是低帧时合并处理更多client tick，不能全部解释成单次工作变慢；固定绘制量launcher7/frame、BB faces83/frame、BE47/frame基本相同。余下低帧仍需分解渲染自身与未归因VM/native负载，下一探针优先补 native线程CPU/编译与GC归属，先验证采集开销和实际线程映射，不改变生产。
+
+- 最终只读review_inside复核同v9 run/hold实际jar同SHA/settings仅planningMode不同、线程CPU/分配和固定绘制次数均一致；实际ServerChunkCache.save的run4次总488.7915ms，外层Xaero lambda488.8525ms，二者不要混写成逐项相等。支持FPS方向复现但TPS相反，保留client tick追赶与未归因VM/native边界。9c014accf及前序97a151e4d/e26da0824已成功推送GitHub，当前无MC/测试/网络后台进程。
