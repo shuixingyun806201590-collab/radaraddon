@@ -1,6 +1,8 @@
 package com.yourname.radaraddon.dhground;
 
 import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.world.FlightVisualBudget;
+import com.yourname.radaraddon.world.FlightWorkPressure;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
@@ -104,7 +106,12 @@ public final class DhGroundObjectServer {
             if (tick - w.lastWanted > 1200) { PREPARE.closeWorld(w); w.store.close(); i.remove(); }
         }
         PRODUCER.tick(tick);
-        PREPARE.tick(tick, DhGroundConfig.meshObjectsGenerationConcurrency(), DhGroundConfig.meshObjectsGenerationMaxMspt());
+        // Legacy FarMesh object generation uses the same private FULL-request queue.
+        // Lower admission, not its active-request lifecycle/leases/capture cleanup.
+        boolean lowFlight = FlightWorkPressure.active();
+        PREPARE.tick(tick,
+                FlightVisualBudget.concurrency(DhGroundConfig.meshObjectsGenerationConcurrency(), lowFlight),
+                FlightVisualBudget.maxMspt(DhGroundConfig.meshObjectsGenerationMaxMspt(), lowFlight));
         if (WATCHES.isEmpty()) return;
         long started = System.nanoTime(), deadline = started + SERVICE_NANOS;
         List<DhGroundObjectWatch> watches = new ArrayList<>(WATCHES.values());

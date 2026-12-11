@@ -2,6 +2,8 @@ package com.yourname.radaraddon.dh;
 
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.dhground.DhGroundObjectPrepareQueue;
+import com.yourname.radaraddon.world.FlightVisualBudget;
+import com.yourname.radaraddon.world.FlightWorkPressure;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import java.util.ArrayList;
@@ -179,7 +181,14 @@ public final class DhPoiServer {
             if (!watched) { close(world); it.remove(); }
         }
         // Cleanup is unconditional under pressure, even with zero viewers.
-        PREPARE.tick(ticks, DhConfig.poiConcurrency(), DhConfig.poiMaxMspt());
+        // Native-DH POI FULL requests are optional background visual/world-building
+        // preparation, not the player's physical terrain or a combat ticket. When
+        // a real flight-seat rider is moving low, let already-running requests finish,
+        // but start fewer *new* requests while the server is busy.
+        boolean lowFlight = FlightWorkPressure.active();
+        PREPARE.tick(ticks,
+                FlightVisualBudget.concurrency(DhConfig.poiConcurrency(), lowFlight),
+                FlightVisualBudget.maxMspt(DhConfig.poiMaxMspt(), lowFlight));
         if (WORLDS.isEmpty() || access == null) return;
         long deadline = System.nanoTime() + SERVICE_NANOS;
         ArrayList<DhPoiWorld> worlds = new ArrayList<>(WORLDS.values());
