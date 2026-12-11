@@ -73,12 +73,19 @@ public final class CampaignBases {
         for(CampaignKind kind:new CampaignKind[]{CampaignKind.PAC3,CampaignKind.PAC2}){
             CampaignUnit launcher=CampaignRuntime.component(d,n,kind);if(launcher==null||!launcher.alive())continue;
             if(!launcher.pending.isEmpty()){advance(l,d,launcher);continue;}
+            // PAC-2 and PAC-3 share one slot per NODE, not one slot per launcher or target type.
+            // Include opening lids as well as in-flight rounds, otherwise both launchers can queue on this tick.
+            if(CampaignPacCycle.holdsFire(d,n,CampaignCombat.shots(l),null)){
+                n.fireWhy="PAC单发限制：上一枚仍在制导或等待发射";
+                continue;
+            }
             if(launcher.ammo<=0||d.clock<launcher.restartAfter||!radar.radiating)continue;
-            // Up to two rounds at aircraft; intercepts are counted separately so a salvo never blocks self-defence.
+            // The legacy two-shot cap below is retained only for non-PAC nodes.
             long active=CampaignCombat.shots(l).stream().filter(s->s.source==launcher.contact&&!s.ended&&s.intercept==null).count();
             UUID incoming=null;long ship=0;
             // PAC-3 engages one incoming missile at a time (user 10-19): no new intercept while one is in flight; take the soonest arrival.
-            boolean intercepting=CampaignCombat.shots(l).stream().anyMatch(s->s.source==launcher.contact&&!s.ended&&s.intercept!=null&&ActiveMissileIndex.resolve(l,s.intercept)!=null);
+            boolean intercepting=CampaignCombat.shots(l).stream().anyMatch(s->s.source==launcher.contact&&!s.ended&&s.intercept!=null
+                &&(!CampaignPacCycle.manages(n)||!s.pacReleased)&&ActiveMissileIndex.resolve(l,s.intercept)!=null);
             double soonest=Double.POSITIVE_INFINITY;
             if(kind==CampaignKind.PAC3&&!intercepting)for(var contact:ActiveMissileIndex.query(l,radar.pos,3000)){
                 Entity e=ActiveMissileIndex.resolve(l,contact.id());if(e==null||e.getPersistentData().getLong("CampaignSource")!=0)continue;
@@ -87,7 +94,7 @@ public final class CampaignBases {
             }
             // Missiles lock VS vehicles only, never a person; a launch at one waits until the lock has shown on its RWR for LOCK_LEAD (user 10-19).
             // Shoot-look-shoot: one round at a vehicle per SALVO_GAP for the whole node (PAC-2 and PAC-3 used to launch on the same tick).
-            if(incoming==null&&active<2&&d.clock-n.lastSalvo>=SALVO_GAP&&fireReady(d,n,n.lockShip,PAC_LEAD))ship=n.lockShip;
+            if(incoming==null&&(CampaignPacCycle.manages(n)||active<2)&&d.clock-n.lastSalvo>=SALVO_GAP&&fireReady(d,n,n.lockShip,PAC_LEAD))ship=n.lockShip;
             if(ship==0&&incoming==null)continue;
             Projectile arrow=FleetLaunch.create(l,kind==CampaignKind.PAC3?FleetRound.PAC3_MSE:FleetRound.PAC2);if(arrow==null)continue;
             arrow.getPersistentData().putLong("CampaignSource",launcher.contact);arrow.getPersistentData().putLong("target_ship",ship);if(incoming!=null)arrow.getPersistentData().putUUID("CampaignIntercept",incoming);
@@ -224,9 +231,12 @@ public final class CampaignBases {
         if(u==null||!u.alive()||u.ammo<=0||u.pending.isEmpty()||!arrow.hasUUID("UUID")||!u.pending.hasUUID("UUID"))return false;
         CampaignSavedData d=CampaignSavedData.get(l);CampaignUnit radar=CampaignRuntime.component(d,d.nodes.get(u.node),CampaignKind.RADAR);
         if(d.paused||radar==null||!radar.alive()||!radar.radiating||!arrow.getUUID("UUID").equals(u.pending.getUUID("UUID")))return false;
+        // Re-check at the actual launch, since two previously queued lids or a server reload can bypass tick-time selection.
+        CampaignNode n=d.nodes.get(u.node);
+        if(CampaignPacCycle.holdsFire(d,n,CampaignCombat.shots(l),arrow.getUUID("UUID")))return false;
         // Still worth launching: an intercept needs its incoming missile alive; a shot at a vehicle needs the node's lock still on it.
         if(pd.hasUUID("CampaignIntercept"))return ActiveMissileIndex.resolve(l,pd.getUUID("CampaignIntercept"))!=null;
-        CampaignNode n=d.nodes.get(u.node);return n!=null&&pd.getLong("target_ship")!=0&&n.lockShip==pd.getLong("target_ship");
+        return n!=null&&pd.getLong("target_ship")!=0&&n.lockShip==pd.getLong("target_ship");
     }
     public static boolean authorized(ServerLevel l,Entity missile){CompoundTag t=new CompoundTag();missile.save(t);return authorized(l,t);}
     public static void confirmed(ServerLevel l,Entity missile){var d=CampaignSavedData.get(l);CampaignUnit u=CampaignRuntime.unit(l,missile.getPersistentData().getLong("CampaignSource"));if(u==null||u.pending.isEmpty()||!u.pending.hasUUID("UUID")||!u.pending.getUUID("UUID").equals(missile.getUUID()))return;
