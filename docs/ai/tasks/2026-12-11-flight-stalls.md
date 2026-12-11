@@ -264,3 +264,6 @@
 - 构建默认Gradle768MiB因GC thrashing失败，仅本次命令增加Gradle heap3GiB后reobfJar+sealCores通过（2m18s），未改游戏参数/gradle.properties。候选candidate-70a934529.jar SHA256 21fd148094d742251a0cab4d9f2b57814ba530e3ddd97f6409748c1dd61433ae，封存三dat且无Work.class；正式包未替换，本候选实飞待验。旧trace v7-v9绑定旧private query七参数/原prefetch调用，不能直接挂到新八参数候选上；不为继续轮测另扩探针。
 
 - 后台规划限速（直接源码修改）：已有hold/run实飞证明规划组加重低帧，渲染主路径已有缓存，未盲目再叠缓存。新增CampaignPlanningBudget仅在RoadJob.run及townPool自动选址任务绑定；累计约10ms工作后休息相同时间，超支也计入，interrupt保留、finally移除ThreadLocal。道路slice50→10ms、异步硬超时20→40min，主线程预算/采样点/排序/结果不变；城镇通过gen入口checkpoint，未绑定的主线程及其他搜索无等待。权衡是后台规划更慢；只读窄审查/小验证进行中，不能据此宣称帧率达标。
+
+- 后台规划源码a224c70e3：独立review_inside无阻断，实际helper19项通过（build/planning-budget-independent.log）：无scope不park、跨线程隔离、正常休息与提前unpark、interrupt保留、异常/正常关闭清理。RoadPlanner.step保留phase/router进度与固定256/4计算步数，未见小slice改变结果的分支；未做全图逐字节对比/实飞。休息按墙钟间隔而非硬CPU配额，单次内部操作仍可能超过10ms。
+- a224候选reobfJar+sealCores通过1m59s，三dat/无Work.class验证过；SHA256 88048cd0aa5fbcfeb40ca7e5de1deffaa77b466bfd009b093be9c6192c157f1e，已留存candidate-a224c70e3.jar，含前一PAC修复。正式C640未替换、FPS/TPS实飞待验；本轮无游戏。c92文档推送曾300秒连接超时，源码70a已在远端，本轮后续同步单独重试。

@@ -45,3 +45,5 @@ AmmoHeightWorker的9×9网格复用ContinentNativeColumns逐线程64-buffer，�
 ## PAC重复预取（2026-12-11）
 
 CampaignCombat的v是格/tick，已有v×20显式预取；兼容queryFlight仍按1/80秒子步把segment×80再预取，主推进距离因此被扩大4倍，命中确认还可再次追加。改走queryFlightPrepared关闭这次隐式预取，保留ships=null和原碰撞/缺块规则；不能用空ships列表代替，否则会切换碰撞语义。70a934529真实Provider/旧版对照34项、reobf/seal过；单改预取距离的旧实飞并未稳定提高FPS，不能称全部TPS/FPS根因已解决。
+
+后台road/town规划虽脱离主线程，仍可持续占核并大量分配；同探针暂缓/恢复曾复现FPS17.88→13.89。a224在两个异步任务内绑定合作式工作/休息，主线程未绑定直接返回、scope退出清理，RoadPlanner保持进度并将硬超时20→40min。19项线程/中断/计时检查与构建过；这是生成速度换前台资源，非硬CPU配额，也不能以此代替实飞验收。
