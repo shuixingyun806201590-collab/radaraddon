@@ -27,7 +27,10 @@ def validate(source,classpath):
             assert len(matches)>(int(ordinal[1]) if ordinal else 0),'No selected invocation in '+selector+': '+needle
             if not ordinal:assert len(matches)==1,'Ambiguous invocation count: '+selector
             checks.append(dict(owner=owner,selector=selector,target=needle,matches=len(matches),ordinal=int(ordinal[1]) if ordinal else None))
-        else:checks.append(dict(owner=owner,selector=selector,kind='RETURN'))
+        else:
+            at=re.search(r'at=@At\("([^"]+)"\)',line)
+            assert at,'Missing simple injection point in '+selector
+            checks.append(dict(owner=owner,selector=selector,kind=at[1]))
     assert checks,'No selectors checked'
     return checks
 

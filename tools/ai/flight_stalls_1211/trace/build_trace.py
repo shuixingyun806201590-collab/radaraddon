@@ -98,7 +98,7 @@ def run(args):
     return p.stdout
 
 def main():
-    parser=argparse.ArgumentParser();parser.add_argument('--version',choices=['v8'],default='v8');args=parser.parse_args()
+    parser=argparse.ArgumentParser();parser.add_argument('--version',choices=['v9'],default='v9');args=parser.parse_args()
     generated=BUILD/'generated';generated.mkdir(exist_ok=True)
     classes=BUILD/'classes';classes.mkdir(exist_ok=True)
     manifest=[];parsed={};groups={};roots=[]
@@ -179,10 +179,14 @@ def main():
     source=source.replace('flightperf.trace.FlightTrace.phase(flight);','flightperf.trace.FlightTrace.phase(flight);flightperf.trace.FlightHeightTrace.phase(flight);')
     source=source.replace('flightperf.trace.FlightTrace.finish();','flightperf.trace.FlightTrace.finish();flightperf.trace.FlightHeightTrace.finish(OUT);')
     source=source.replace('started=true;log("JFR_MODE "','started=true;log("PREFETCH_MODE "+flightperf.trace.FlightHeightTrace.prefetchMode());log("JFR_MODE "')
+    source=source.replace('flightperf.trace.FlightHeightTrace.phase(flight);','flightperf.trace.FlightHeightTrace.phase(flight);flightperf.trace.FlightPlanningGate.phase(flight);')
+    source=source.replace('flightperf.trace.FlightTrace.finish();','flightperf.trace.FlightPlanningGate.release();flightperf.trace.FlightTrace.finish();')
+    source=source.replace('flightperf.trace.FlightHeightTrace.finish(OUT);','flightperf.trace.FlightHeightTrace.finish(OUT);flightperf.trace.FlightPlanningGate.finish(OUT);')
+    source=source.replace('started=true;log("PREFETCH_MODE "','started=true;log("PLANNING_MODE "+flightperf.trace.FlightPlanningGate.mode());log("PREFETCH_MODE "')
     probe.write_text(source,encoding='utf-8')
-    files.append(HERE/'FlightHeightTrace.java')
+    files.extend([HERE/'FlightHeightTrace.java',HERE/'FlightPlanningGate.java'])
     selector_checks=[]
-    for name in ('HeightCampaignMixin','HeightProviderMixin','HeightQueueMixin','HeightWorkerMixin'):
+    for name in ('HeightCampaignMixin','HeightProviderMixin','HeightQueueMixin','HeightWorkerMixin','PlanningRoadMixin','PlanningCityMixin'):
         selector_checks.extend(validate_height_selectors((HERE/(name+'.java')).read_text(encoding='utf-8'),fullcp))
         files.append(HERE/(name+'.java'));cfg['mixins'].append(name)
     (BUILD/'height-selectors.json').write_text(json.dumps(selector_checks,indent=2),encoding='utf-8')
