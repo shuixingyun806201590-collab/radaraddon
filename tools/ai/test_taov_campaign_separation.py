@@ -63,16 +63,18 @@ check("public static List<Long> taovFreeAiWithoutCampaign(List<Long> free)" in b
 mix = rd("mixin/taov/MixinTaovAiSpawnBoost.java")
 check('target = "Lcom/verr1/taov/unstable/management/AIPool;listFreeAI()Ljava/util/List;"' in mix
       and 'getMethod("taovFreeAiWithoutCampaign", List.class)' in mix, "TAOV's 12-AI world cap excludes campaign hulls")
-check('method = {"commonGeneration", "bomberGeneration", "battleGeneration"}' in mix
+check('method = {"commonGeneration", "bomberGeneration"}' in mix
+      and 'method = "battleGeneration"' in mix
+      and mix.count("return radaraddon$aroundNotCampaign(level, playerPos);") == 2
       and "getAIShipsAroundCount(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/phys/Vec3;)I" in mix
       and "Math.max(0, base - n)" in mix, "TAOV's AI-around caps exclude campaign hulls")
-check("import com.yourname" not in mix and "require = 0" in mix, "woven into TAOV: reflection only, optional (no CNF, no crash if TAOV changes)")
+check("import com.yourname" not in mix and "require = 0" in mix, "woven into TAOV: reflection only; optional legacy hooks retained")
 
 keep = rd("ai/AiFarKeep.java")
 check("isAir(" not in keep and "isMissileShip(" not in keep and "!owned(id, team, lvl)" in keep,
       "AiFarKeep: no name match over TAOV aircraft; only our own hulls get the long expire range")
 check("public static void touch(ServerLevel sl, Object ship, long myId, net.minecraft.core.BlockPos brainPos, boolean ours)" in keep
-      and "if (ours || com.yourname.radaraddon.campaign.CampaignBodies.member(sl, myId)) bumpManagers(ship);" in keep,
+      and re.search(r"if \(ours \|\| com\.yourname\.radaraddon\.campaign\.CampaignBodies\.member\(sl, myId\)\)\s*\{?\s*bumpManagers\(ship\);", keep),
       "touch(ours=false): tickets only for TAOV's own aircraft")
 check("AiFarKeep.touch(sl, ship, myId, worldPosition, false)" in rd("ai/FighterAirPilot.java")
       and "AiFarKeep.touch(level, vs, id, hint, false)" in rd("ai/AiMissileShip.java"),
