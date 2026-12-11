@@ -98,7 +98,7 @@ def run(args):
     return p.stdout
 
 def main():
-    parser=argparse.ArgumentParser();parser.add_argument('--version',choices=['v7'],default='v7');args=parser.parse_args()
+    parser=argparse.ArgumentParser();parser.add_argument('--version',choices=['v8'],default='v8');args=parser.parse_args()
     generated=BUILD/'generated';generated.mkdir(exist_ok=True)
     classes=BUILD/'classes';classes.mkdir(exist_ok=True)
     manifest=[];parsed={};groups={};roots=[]
@@ -178,6 +178,7 @@ def main():
     probe=generated/'FlightPerfProbe.java';probe.write_text(source,encoding='utf-8');files.append(probe)
     source=source.replace('flightperf.trace.FlightTrace.phase(flight);','flightperf.trace.FlightTrace.phase(flight);flightperf.trace.FlightHeightTrace.phase(flight);')
     source=source.replace('flightperf.trace.FlightTrace.finish();','flightperf.trace.FlightTrace.finish();flightperf.trace.FlightHeightTrace.finish(OUT);')
+    source=source.replace('started=true;log("JFR_MODE "','started=true;log("PREFETCH_MODE "+flightperf.trace.FlightHeightTrace.prefetchMode());log("JFR_MODE "')
     probe.write_text(source,encoding='utf-8')
     files.append(HERE/'FlightHeightTrace.java')
     selector_checks=[]

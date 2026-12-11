@@ -29,15 +29,22 @@ def paths():
         raise ValueError('Unknown isolated runtime')
     base=HERE/'world-template/level.dat'
     probe=Path(os.environ.get('FLIGHT_PROBE',str(HERE/'probe.jar')))
+    prefetch_mode=os.environ.get('FLIGHT_PREFETCH_MODE','legacy80')
+    assert prefetch_mode in ('legacy80','tick20')
+    if prefetch_mode=='tick20' or os.environ.get('FLIGHT_TRACE_VERSION')=='v8':
+        assert os.environ.get('FLIGHT_TRACE_PROBE')=='1' and os.environ.get('FLIGHT_TRACE_VERSION')=='v8'
+        assert digest(probe)==digest(HERE/'probe-trace-v8.jar'),'Prefetch mode requires actual v8 probe'
+    if prefetch_mode=='tick20':
+        assert os.environ.get('FLIGHT_TRACE')=='1' and os.environ.get('FLIGHT_CASE') in ('pac','pac-full')
     battle=os.environ.get('FLIGHT_BATTLE_ENABLED','1')
     assert battle in ('0','1')
     if battle=='0':
-        assert os.environ.get('FLIGHT_TRACE_PROBE')=='1' and os.environ.get('FLIGHT_TRACE_VERSION') in ('v4','v5','v6','v7')
+        assert os.environ.get('FLIGHT_TRACE_PROBE')=='1' and os.environ.get('FLIGHT_TRACE_VERSION') in ('v4','v5','v6','v7','v8')
         assert digest(probe)==digest(HERE/('probe-trace-'+os.environ['FLIGHT_TRACE_VERSION']+'.jar')),'Paused battle requires matching probe'
     jfr_mode=os.environ.get('FLIGHT_JFR_MODE','late')
     assert jfr_mode in ('late','off')
-    if jfr_mode=='off' or os.environ.get('FLIGHT_TRACE_VERSION') in ('v5','v6','v7'):
-        assert os.environ.get('FLIGHT_TRACE_PROBE')=='1' and os.environ.get('FLIGHT_TRACE_VERSION') in ('v5','v6','v7')
+    if jfr_mode=='off' or os.environ.get('FLIGHT_TRACE_VERSION') in ('v5','v6','v7','v8'):
+        assert os.environ.get('FLIGHT_TRACE_PROBE')=='1' and os.environ.get('FLIGHT_TRACE_VERSION') in ('v5','v6','v7','v8')
         assert digest(probe)==digest(HERE/('probe-trace-'+os.environ['FLIGHT_TRACE_VERSION']+'.jar')),'JFR mode control requires matching probe'
     assert all(Path(p).is_file() for p in [cfg['java'],*cfg['classpath'],base,probe,BENCH/'probe-source/noxes.tsv'])
     options=(PACK/'options.txt').read_text(encoding='utf8')
@@ -172,7 +179,7 @@ def worker(args,run):
                 c2meThreadsOverride=c2me_threads,c2meConfigSha256=digest(game/'config/c2me.toml'))
     meta.update(chunkPhotos='false',entityWitness='false',groundCase='false',transitionDiagnostics=False)
     meta['diagnosticLookDown']=os.environ.get('HAIHOU_TEST_LOOK_DOWN','0')=='1'
-    if os.environ.get('CLOUD_DIAGNOSTICS','none').endswith('+jfr') or os.environ.get('FLIGHT_TRACE_VERSION') in ('v5','v6','v7'):meta['jfr']='profile-from-probe'
+    if os.environ.get('CLOUD_DIAGNOSTICS','none').endswith('+jfr') or os.environ.get('FLIGHT_TRACE_VERSION') in ('v5','v6','v7','v8'):meta['jfr']='profile-from-probe'
     if os.environ.get('FLIGHT_JFR_MODE','late')=='off':meta['jfr']='off'
     meta['jfrMode']=os.environ.get('FLIGHT_JFR_MODE','late')
     if os.environ.get('CLOUD_SAFEPOINT_TRACE')=='1':meta['diagnostics']='safepoint-timeout-warning'
@@ -192,6 +199,7 @@ def worker(args,run):
     meta['traceEnabled']=os.environ.get('FLIGHT_TRACE')=='1'
     meta['traceVersion']=os.environ.get('FLIGHT_TRACE_VERSION','v1') if meta['traceProbe'] else None
     meta['battleEnabled']=os.environ.get('FLIGHT_BATTLE_ENABLED','1')!='0'
+    meta['prefetchMode']=os.environ.get('FLIGHT_PREFETCH_MODE','legacy80')
     meta['hardwareTelemetry']=os.environ.get('FLIGHT_HARDWARE')=='1'
     meta['gpuAbMask']=int(os.environ.get('FLIGHT_GPU_AB_MASK','0'))
     meta['g1NewSizePercent']=int(g1_new_percent) if flight_gc=='g1' else None

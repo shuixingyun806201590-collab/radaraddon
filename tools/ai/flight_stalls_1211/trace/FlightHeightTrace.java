@@ -7,6 +7,7 @@ import java.util.*;
 /** Test-only bounded provenance. No queue, terrain result or missile state is modified. */
 public final class FlightHeightTrace {
     private static final boolean REQUESTED="1".equals(System.getenv("FLIGHT_TRACE"));
+    private static final boolean TICK20="tick20".equals(System.getenv("FLIGHT_PREFETCH_MODE"));
     private static final java.lang.management.ThreadMXBean CPU=ManagementFactory.getThreadMXBean();
     private static final com.sun.management.ThreadMXBean ALLOC=CPU instanceof com.sun.management.ThreadMXBean a?a:null;
     private static final Object LOCK=new Object();
@@ -22,6 +23,8 @@ public final class FlightHeightTrace {
     private static volatile int flight;
     private static long tagDrops,rowDrops,missingTags,offerFailed,offers,active,openRequests,openOffers,hookNs,invalidLengths;
     private FlightHeightTrace() {}
+    public static String prefetchMode(){return TICK20?"tick20":"legacy80";}
+    public static double mainScale(int source){return source==2&&TICK20?0.25:1.0;}
 
     public static void phase(int tick){synchronized(LOCK){flight=tick;if(REQUESTED&&!finished&&tick>=160)enabled=true;}}
     public static boolean enterMain(){if(!enabled)return false;boolean previous=Boolean.TRUE.equals(MAIN.get());MAIN.set(true);return previous;}
@@ -73,7 +76,7 @@ public final class FlightHeightTrace {
     public static void finish(Path output)throws Exception{
         long[] counters;List<Job> jobs;String health;
         synchronized(LOCK){if(finished)return;enabled=false;finished=true;counters=COUNTS.clone();jobs=new ArrayList<>(JOBS);
-            health="tagDrops="+tagDrops+"\nrowDrops="+rowDrops+"\nmissingTags="+missingTags+"\noffers="+offers+"\nofferFailed="+offerFailed+"\nunfinishedOrCancelledTags="+TAGS.size()+"\nactiveAtFinish="+active+"\nopenRequestsAtFinish="+openRequests+"\nopenOffersAtFinish="+openOffers+"\nhookMeasuredNs="+hookNs+"\ninvalidLengths="+invalidLengths+"\n";
+            health="prefetchMode="+prefetchMode()+"\ntagDrops="+tagDrops+"\nrowDrops="+rowDrops+"\nmissingTags="+missingTags+"\noffers="+offers+"\nofferFailed="+offerFailed+"\nunfinishedOrCancelledTags="+TAGS.size()+"\nactiveAtFinish="+active+"\nopenRequestsAtFinish="+openRequests+"\nopenOffersAtFinish="+openOffers+"\nhookMeasuredNs="+hookNs+"\ninvalidLengths="+invalidLengths+"\n";
             TAGS.clear();JOBS.clear();}
         int requestRows=0;
         try(var out=Files.newBufferedWriter(output.resolve("height-origins.csv"))){
