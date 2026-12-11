@@ -149,7 +149,6 @@ public final class AmmoBaseHeightService {
                 position.y + velocity.y * scale, position.z + velocity.z * scale);
         if (!finite(to) || Math.abs(to.x) > 3.0e7 || Math.abs(to.z) > 3.0e7
                 || Math.abs(position.x) > 3.0e7 || Math.abs(position.z) > 3.0e7) return 0;
-        drain(level);
         return walk(level, position, to.x, to.z);
     }
 
@@ -276,13 +275,27 @@ public final class AmmoBaseHeightService {
 
     /** Actual swept columns precede speculative two-second lookahead; never wait or add workers. */
     private static int enqueue(ServerLevel level, int chunkX, int chunkZ, boolean urgent, boolean speculative) {
+        return enqueue(level, chunkX, chunkZ, urgent, speculative, true);
+    }
+
+    /**
+     * A corridor visit drains worker completions at its start/end, not for each
+     * one of up to 128 crossed columns. The urgent single-chunk entry still
+     * drains every time. Results remain approximate; exact hit logic unchanged.
+     */
+    private static int enqueue(ServerLevel level, int chunkX, int chunkZ,
+                               boolean urgent, boolean speculative, boolean drainResults) {
         if (!running() || level == null || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) return -1;
         AmmoTerrainProvider.requireThread(level);
         if (Math.abs((long) chunkX) > 1_875_000L || Math.abs((long) chunkZ) > 1_875_000L) {
             dimension(level).rejected++;
             return -1;
         }
-        drain(level);
+        // Bulk prefetch normally drains only at corridor boundaries. Near the
+        // pending limit, however, harvest any worker completions before deciding
+        // to reject a corridor column: an in-flight missile must not lose useful
+        // future height samples merely because the 128-key queue filled mid-walk.
+        if (drainResults || pendingCount >= MAX_PENDING - 16) drain(level);
         AmmoHeightDimension dim = dimension(level);
         if (dim.column == null) {
             dim.unsupported++;
@@ -323,6 +336,11 @@ public final class AmmoBaseHeightService {
     }
 
     private static int walk(ServerLevel level, Vec3 from, double toX, double toZ) {
+        if (!running() || level == null || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) return 0;
+        // Bulk admission is a single server-thread sweep; only the producer
+        // looks at pending keys. Keep a second drain so surfaceForMotion can
+        // observe completions that happened while admitting this corridor.
+        drain(level);
         int accepted = 0;
         double dx = toX - from.x, dz = toZ - from.z;
         int cx = chunk(from.x), cz = chunk(from.z);
@@ -333,17 +351,17 @@ public final class AmmoBaseHeightService {
         double dtz = sz == 0 ? Double.POSITIVE_INFINITY : 16.0 / Math.abs(dz);
         double entered = 0;
         for (int n = 0; n < MAX_PENDING; n++) {
-            int status = enqueue(level, cx, cz);
+            int status = enqueue(level, cx, cz, false, true, false);
             if (status > 0) accepted++;
             if (status < 0) break;
             double exited = Math.min(1.0, Math.min(tx, tz));
             if (entered >= 1.0 || (exited >= 1.0 && tx > 1.0 && tz > 1.0)) break;
             boolean crossX = tx <= tz, crossZ = tz <= tx;
             if (crossX && crossZ && sx != 0 && sz != 0) {
-                int sideX = enqueue(level, cx + sx, cz);
+                int sideX = enqueue(level, cx + sx, cz, false, true, false);
                 if (sideX > 0) accepted++;
                 if (sideX < 0) break;
-                int sideZ = enqueue(level, cx, cz + sz);
+                int sideZ = enqueue(level, cx, cz + sz, false, true, false);
                 if (sideZ > 0) accepted++;
                 if (sideZ < 0) break;
             }
@@ -351,6 +369,7 @@ public final class AmmoBaseHeightService {
             if (crossZ) { cz += sz; tz += dtz; }
             entered = exited;
         }
+        drain(level);
         return accepted;
     }
 

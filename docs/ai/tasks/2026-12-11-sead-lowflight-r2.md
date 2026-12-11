@@ -1,0 +1,14 @@
+# SEAD R2: low-flight visual generation admission and munition prefetch drain
+
+Executor: GPT-6; independent reviewer: pending; builder/deployer: Grok4.6 from integrate-* only.
+Base: integrate-sead-dead-20261210@f5ca72cf26c341580d11b16a6ffe3b3c91f5d122
+Branch: perf/sead-lowflight-gen-budget-r2-20261211
+Owner: world/FlightVisualBudget.java (new), dh/DhPoiServer.java, dhground/DhGroundObjectServer.java, munition/terrain/AmmoBaseHeightService.java.
+Technical-card index checked. Related TK-023 DH lifecycle/lease, TK-017 game bench, TK-002 munition collision.
+See tools/ai/sead_optimization_20261211/r2/README.md for full constraints and A/B.
+
+Goal: under real low-flight pressure, defer only mod-requested *optional FULL* visual preparations. No forced shutdown of C2ME/DH workers and no actual player, 20km AI, missile, VS physical terrain ticket changes. No data loss, no backlog leak or collision shortcuts.
+
+Implementation: FlightVisualBudget concurrency min(configured,1) and maxMSPT min(configured,24) under FlightWorkPressure with staggered per-200-tick single-start recovery at original configured maxMSPT; both queues still tick lifecycle each frame. R2-only JVM override -Dradaraddon.lowFlightVisualAdmit=false. Ammo.walk normally drains at start/end; near the pending cap it also harvests completions, while urgent offer remains unchanged. No modifications to generator algorithms, visual representation, or protocol.
+
+Acceptance: java17 isolated queue/permit/lease cases, old paths preserved when disabled, direct source diff checks, independent review, full Forge reobf/seal, same-world real Y200+PAC A/B Spark P99/MSPT and 20km invariants, city/base resume, unload and server shutdown. Any NOT_RUN must remain NOT_RUN. Do not merge/deploy as completed until real test.

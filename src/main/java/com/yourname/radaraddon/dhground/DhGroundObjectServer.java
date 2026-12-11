@@ -1,6 +1,8 @@
 package com.yourname.radaraddon.dhground;
 
 import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.world.FlightVisualBudget;
+import com.yourname.radaraddon.world.FlightWorkPressure;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
@@ -104,7 +106,12 @@ public final class DhGroundObjectServer {
             if (tick - w.lastWanted > 1200) { PREPARE.closeWorld(w); w.store.close(); i.remove(); }
         }
         PRODUCER.tick(tick);
-        PREPARE.tick(tick, DhGroundConfig.meshObjectsGenerationConcurrency(), DhGroundConfig.meshObjectsGenerationMaxMspt());
+        // Legacy FarMesh object generation uses the same private FULL-request queue.
+        // Lower admission, not its active-request lifecycle/leases/capture cleanup.
+        boolean lowFlight = FlightWorkPressure.active();
+        PREPARE.tick(tick,
+                FlightVisualBudget.concurrency(DhGroundConfig.meshObjectsGenerationConcurrency(), lowFlight),
+                FlightVisualBudget.maxMspt(DhGroundConfig.meshObjectsGenerationMaxMspt(), lowFlight, tick, 100));
         if (WATCHES.isEmpty()) return;
         long started = System.nanoTime(), deadline = started + SERVICE_NANOS;
         List<DhGroundObjectWatch> watches = new ArrayList<>(WATCHES.values());
@@ -224,7 +231,8 @@ public final class DhGroundObjectServer {
         e.getDispatcher().register(Commands.literal("radar_dhobjects").requires(s -> s.hasPermission(2)).executes(c -> {
             String text = "[FarMesh objects] enabled=" + DhGroundConfig.meshObjects() + " radius=" + DhGroundConfig.meshObjectsRadius()
                     + " worlds=" + WORLDS.size() + " watchers=" + WATCHES.size() + " packets=" + packets + " bytes<=" + bytes
-                    + " prepare=" + PREPARE.inFlightCount() + "/" + PREPARE.activeCount() + "/" + PREPARE.pendingCount() + " pressure=" + PREPARE.pressureTicks
+                    + " prepare=" + PREPARE.inFlightCount() + "/" + PREPARE.activeCount() + "/" + PREPARE.pendingCount() + " lowflight=" + FlightWorkPressure.active()
+                    + " pressure=" + PREPARE.pressureTicks
                     + " timeout=" + PREPARE.timedOut + PRODUCER.status() + " dhApi=" + DhGroundObjectDhAccess.status();
             c.getSource().sendSuccess(() -> Component.literal(text), false); return 1;
         }));
