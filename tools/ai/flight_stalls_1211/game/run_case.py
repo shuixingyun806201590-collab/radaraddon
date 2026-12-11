@@ -7,6 +7,7 @@ case=sys.argv[1] if len(sys.argv)>1 else 'low'
 role=sys.argv[2] if len(sys.argv)>2 else 'base'
 jar=Path(sys.argv[3]) if len(sys.argv)>3 else p/'baseline-529ca4787d33.jar'
 env=os.environ.copy()
+assert env.get('FLIGHT_NATIVE_CPU','0') in ('0','1')
 planning=env.get('FLIGHT_PLANNING_MODE','run')
 assert planning in ('run','hold')
 if planning=='hold':

@@ -20,6 +20,7 @@ import background_flight as bg
 
 
 def paths():
+    assert os.environ.get('FLIGHT_NATIVE_CPU','0') in ('0','1')
     cfg=json.loads((BENCH/'isolated-launch.json').read_text(encoding='utf8'))
     if os.environ.get('CLOUD_RUNTIME','production')=='java25':
         receipt=json.loads((HERE/'java25-runtime.json').read_text(encoding='utf8'))
@@ -209,6 +210,11 @@ def worker(args,run):
     meta['battleEnabled']=os.environ.get('FLIGHT_BATTLE_ENABLED','1')!='0'
     meta['prefetchMode']=os.environ.get('FLIGHT_PREFETCH_MODE','legacy80')
     meta['planningMode']=os.environ.get('FLIGHT_PLANNING_MODE','run')
+    meta['nativeCpuTelemetry']=os.environ.get('FLIGHT_NATIVE_CPU','0')=='1'
+    if meta['nativeCpuTelemetry']:
+        meta['nativeCollectorSha256']=digest(Path(__file__).with_name('collect_native_threads.py'))
+        shutil.copy2(Path(__file__).with_name('collect_native_threads.py'),run/'native-collector.py')
+        assert digest(run/'native-collector.py')==meta['nativeCollectorSha256']
     meta['hardwareTelemetry']=os.environ.get('FLIGHT_HARDWARE')=='1'
     meta['gpuAbMask']=int(os.environ.get('FLIGHT_GPU_AB_MASK','0'))
     meta['g1NewSizePercent']=int(g1_new_percent) if flight_gc=='g1' else None
@@ -262,7 +268,15 @@ def worker(args,run):
         cleaner=dh_ab_cleanup.start(proc,run,cfg['java'])
         hardware=[]
         hardware_files=[]
+        native_helper=None
+        native_log=None
         try:
+            if meta['nativeCpuTelemetry']:
+                native_log=(run/'native-console.txt').open('wb')
+                try:
+                    native_helper=subprocess.Popen([sys.executable,'-X','utf8',str(run/'native-collector.py'),'--pid',str(proc.pid),'--out',str(run)],stdin=subprocess.DEVNULL,stdout=native_log,stderr=subprocess.STDOUT,creationflags=subprocess.CREATE_NO_WINDOW)
+                except OSError as failure:
+                    native_log.write(('NATIVE_START_FAILED '+str(failure)+'\n').encode('utf-8'));native_log.flush()
             if meta['hardwareTelemetry']:
                 commands=[('hardware-gpu.csv',[r'C:\Windows\system32\nvidia-smi.exe','--query-gpu=timestamp,name,utilization.gpu,utilization.memory,clocks.current.graphics,clocks.current.memory,power.draw,temperature.gpu,memory.used','--format=csv,noheader,nounits','-l','1']),
                           ('hardware-cpu-console.txt',['powershell.exe','-NoProfile','-File',str(Path(__file__).with_name('collect_hardware.ps1')),'-OutputFile',str(run/'hardware-cpu.csv')])]
@@ -274,6 +288,13 @@ def worker(args,run):
                         handle.write(('TELEMETRY_START_FAILED '+str(failure)+'\n').encode('utf-8'));handle.flush()
             rc=proc.wait()
         finally:
+            if native_helper is not None:
+                forced=False
+                try:native_rc=native_helper.wait(timeout=3)
+                except subprocess.TimeoutExpired:
+                    forced=True;native_helper.terminate();native_rc=native_helper.wait(timeout=10)
+                (run/'native-exit.json').write_text(json.dumps(dict(exit=native_rc,forced=forced)),encoding='utf-8')
+            if native_log is not None:native_log.close()
             for helper in hardware:
                 if helper.poll() is None:helper.terminate()
                 helper.wait(timeout=10)
