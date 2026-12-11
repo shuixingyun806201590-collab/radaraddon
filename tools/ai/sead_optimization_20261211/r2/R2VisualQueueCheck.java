@@ -99,16 +99,28 @@ public final class R2VisualQueueCheck {
     static void heldPendingSurvives() {
         Fake b=new Fake();var q=new DhGroundObjectPrepareQueue<Object>(b);
         ok(q.offer(WORLD,51,0,1,0,owner(51)),"start pending");
-        for(long t=1;t<=200;t++) {
+        for(long t=1;t<200;t++) {
             ok(q.offer(WORLD,51,0,1,t,owner(51)),"owner may renew");
             step(q,b,t,true);
         }
         ok(q.pendingCount()==1 && q.cancelled==0 && q.timedOut==0,
            "deferred request never spuriously expires while renewed");
-        b.mspt=15;step(q,b,201,true);
-        ok(q.inFlightCount()==1,"restart when pressure subsides");
+        ok(q.offer(WORLD,51,0,1,200,owner(51)),"renew on escape tick");
+        step(q,b,200,true);
+        ok(q.inFlightCount()==1 && q.pendingCount()==0,"staggered recovery starts one FULL request");
+        b.complete(51);step(q,b,201,true);
+        ok(q.holdsReady(WORLD,51,0,owner(51),201),"recovered FULL preserves owner");
+        b.captured.add(51);q.releaseOwner(WORLD,51,0,owner(51));step(q,b,202,true);
+        ok(q.completed==1 && q.activeCount()==0 && b.released==1,"recovered request releases ticket");
         q.clear();
         ok(q.activeCount()==0 && q.pendingCount()==0 && b.released==1,"shutdown cleanup");
+        Fake busy=new Fake(); busy.mspt=36;
+        var second=new DhGroundObjectPrepareQueue<Object>(busy);
+        ok(second.offer(WORLD,52,0,1,0,owner(52)),"overbudget held");
+        ok(second.offer(WORLD,52,0,1,200,owner(52)),"overbudget owner renewed");
+        step(second,busy,200,true);
+        ok(second.started==0 && second.pendingCount()==1,"escape never bypasses configured 35ms threshold");
+        second.clear();
     }
     public static void main(String[] args) {
         if (args.length>0 && args[0].equals("disabled")) {
