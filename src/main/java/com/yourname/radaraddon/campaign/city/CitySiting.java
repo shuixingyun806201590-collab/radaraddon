@@ -66,7 +66,7 @@ public final class CitySiting {
         return (int) Math.min(Math.floor(base * MAX_GROWTH), Math.round(base * Math.max(1, f)));
     }
 
-    /** Score of a site (lower is better) or NaN when it is unusable (wet centre, more than 3 of 25 samples wet). */
+    /** Score of a site (lower is better), or NaN for a wet centre, more than seven wet samples, or two inner wet samples. */
     public static double score(CityTerrain t, int x, int z, int radius) {
         if (t.wet(x, z)) return Double.NaN;
         int wet = 0, inner = 0, n = 0;
@@ -75,7 +75,13 @@ public final class CitySiting {
         for (int i = -2; i <= 2; i++)
             for (int j = -2; j <= 2; j++) {
                 int sx = (int) Math.round(x + i * r / 2), sz = (int) Math.round(z + j * r / 2);
-                if (t.wet(sx, sz)) { wet++; if (Math.abs(i) <= 1 && Math.abs(j) <= 1) inner++; continue; }
+                if (t.wet(sx, sz)) {
+                    wet++;
+                    if (Math.abs(i) <= 1 && Math.abs(j) <= 1) inner++;
+                    // Counts only increase. Once rejected, the remaining detached terrain reads cannot change this result.
+                    if (wet > 7 || inner > 1) return Double.NaN;
+                    continue;
+                }
                 int g = t.ground(sx, sz);
                 sum += g; sq += (double) g * g; n++;
             }
@@ -161,7 +167,7 @@ public final class CitySiting {
         }
         for (double[] b : best) {
             int x = (int) b[1], z = (int) b[2], r = radius(t, x, z, base);
-            if (gentlestWay(t, x, z, r) < Double.POSITIVE_INFINITY) return new int[]{x, z, (int) b[3], r};
+            if (hasDryWay(t, x, z, r)) return new int[]{x, z, (int) b[3], r};
         }
         return null;
     }
@@ -266,7 +272,10 @@ public final class CitySiting {
             for (int j = -3; j <= 3; j++) {
                 if (i * i + j * j > 10) continue;
                 int sx = (int) Math.round(x + i * r), sz = (int) Math.round(z + j * r);
-                if (t.wet(sx, sz)) { if (i * i + j * j <= 2) return Double.NaN; wet++; continue; }
+                if (t.wet(sx, sz)) {
+                    if (i * i + j * j <= 2 || ++wet > 10) return Double.NaN;
+                    continue;
+                }
                 int g = t.ground(sx, sz);
                 sum += g; sq += (double) g * g; n++;
             }
@@ -308,6 +317,13 @@ public final class CitySiting {
         double best = Double.POSITIVE_INFINITY;
         for (int k = 0; k < 8; k++) best = Math.min(best, ray(t, x, z, k * Math.PI / 4, radius + TOWN_WAY_IN));
         return best;
+    }
+
+    /** Siting needs any dry approach; its later entry selection still compares all original directions. */
+    private static boolean hasDryWay(CityTerrain t, int x, int z, int radius) {
+        for (int k = 0; k < 8; k++)
+            if (ray(t, x, z, k * Math.PI / 4, radius + TOWN_WAY_IN) < Double.POSITIVE_INFINITY) return true;
+        return false;
     }
 
     /** CITY-31: the climb along the way in at angle a (infinite over water), for the checks. */

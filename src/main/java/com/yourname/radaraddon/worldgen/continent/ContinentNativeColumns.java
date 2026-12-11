@@ -19,7 +19,7 @@ import java.util.function.Predicate;
 /**
  * Exact OCEAN_FLOOR_WG and WORLD_SURFACE_WG columns with detached vanilla noise buffers.
  * The caller binds its immutable terrain snapshot.
- * Each thread owns a bounded LRU of 16-block buffers; no NoiseChunk, interpolator or aquifer is shared between threads.
+ * Each thread owns a bounded LRU of noise buffers; no NoiseChunk, interpolator or aquifer is shared between threads.
  */
 public final class ContinentNativeColumns {
 	static final int BUFFER_CAPACITY = 64;
@@ -31,6 +31,7 @@ public final class ContinentNativeColumns {
 	private final Aquifer.FluidPicker fluids;
 	private final int cells, span, missing;
 	private final boolean batchCell;
+	private final boolean lastCellOnly;
 	private final AtomicLong builds = new AtomicLong();
 	// The static value class and constructor reference deliberately do not retain this object or its ThreadLocal key.
 	private final ThreadLocal<Buffers> buffers = ThreadLocal.withInitial(Buffers::new);
@@ -41,13 +42,29 @@ public final class ContinentNativeColumns {
 
 	/** Dense grids benefit from computing the whole interpolation cell; sparse searches only need the requested column. */
 	public ContinentNativeColumns(NoiseGeneratorSettings settings, RandomState state, LevelHeightAccessor height, boolean batchCell) {
+		this(settings, state, height, batchCell, false);
+	}
+
+	/**
+	 * Widely spaced searches have no neighbouring columns to amortize a 16-block buffer.
+	 * Use the same one-cell horizontal extent as vanilla getBaseColumn, while retaining
+	 * the exact shared floor/surface descent and per-thread ownership. Only the current
+	 * cell is retained: sparse callers already memoize the resulting height pair.
+	 */
+	public static ContinentNativeColumns singleCell(NoiseGeneratorSettings settings, RandomState state, LevelHeightAccessor height) {
+		return new ContinentNativeColumns(settings, state, height, false, true);
+	}
+
+	private ContinentNativeColumns(NoiseGeneratorSettings settings, RandomState state, LevelHeightAccessor height,
+			boolean batchCell, boolean singleCell) {
 		this.batchCell = batchCell;
+		this.lastCellOnly = singleCell;
 		this.settings = Objects.requireNonNull(settings, "noise settings");
 		this.state = Objects.requireNonNull(state, "random state");
 		range = settings.noiseSettings().clampToHeightAccessor(Objects.requireNonNull(height, "height accessor"));
 		int width = range.getCellWidth();
 		// The supported overworld recipe uses width 4. For other widths, never combine cells across an aquifer chunk.
-		cells = 16 % width == 0 ? 16 / width : 1;
+		cells = !singleCell && 16 % width == 0 ? 16 / width : 1;
 		span = cells * width;
 		missing = height.getMinBuildHeight() - 1;
 		int sea = settings.seaLevel();
@@ -75,6 +92,7 @@ public final class ContinentNativeColumns {
 		try {
 			Buffer buffer = local.get(key);
 			if (buffer == null) {
+				if (lastCellOnly) local.clear();
 				builds.incrementAndGet();
 				buffer = new Buffer(cells, bx * span, bz * span, range, settings, state, fluids, missing);
 				local.put(key, buffer);

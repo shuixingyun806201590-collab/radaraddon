@@ -26,8 +26,10 @@ import net.minecraft.world.level.levelgen.synth.NormalNoise;
  * captured on the server thread, generator + RandomState built on the worker that samples). Never touches the live level or a
  * chunk. Reviewed vanilla noise and the matching campaign terrain snapshot qualify (AmmoVanillaHeightCapture.tryCapture);
  * otherwise the road job runs on the server thread in time slices on CampaignRoadLevelTerrain.
- * Fine grids reuse native interpolation/aquifer buffers within a 16-block tile. Sparse and unspecified grids retain the
- * original single-column path. Sampling coordinates, height predicates and river-water corrections remain unchanged.
+ * Fine grids reuse native interpolation/aquifer buffers within a 16-block tile. Sparse grids without a regional overlay,
+ * or deep inside its continent, use one interpolation cell matching vanilla's horizontal construction extent.
+ * Regional edge/outside and unspecified grids retain the original full-column path.
+ * Sampling coordinates, height predicates and river-water corrections remain unchanged.
  */
 final class CampaignRoadNoise implements RoadTerrain {
     private final BiomeSource biomes;
@@ -39,6 +41,7 @@ final class CampaignRoadNoise implements RoadTerrain {
     private final Thread owner;
     private final TerrainWorldSnapshot terrain;
     private ContinentNativeColumns columns;
+    private ContinentNativeColumns sparseColumns;
     private NoiseBasedChunkGenerator generator;
     private RandomState random;
 
@@ -101,12 +104,20 @@ final class CampaignRoadNoise implements RoadTerrain {
     }
 
     @Override public int[] column(int x, int z, int spacing) {
-        if (spacing <= 0 || spacing >= 16) return column(x, z);
+        if (spacing <= 0) return column(x, z);
         requireCurrent();
+        if (spacing >= 16 && !sparseColumnAllowed(x, z)) return column(x, z);
         try (TerrainWorldScope scope = terrain == null ? null : TerrainWorldSnapshot.bind(terrain)) {
             ensure();
-            if (columns == null) columns = new ContinentNativeColumns(settings.value(), random, height, false);
-            int floor = columns.floorHeight(x, z), surface = columns.surfaceHeight(x, z);
+            ContinentNativeColumns sampler;
+            if (spacing >= 16) {
+                if (sparseColumns == null) sparseColumns = ContinentNativeColumns.singleCell(settings.value(), random, height);
+                sampler = sparseColumns;
+            } else {
+                if (columns == null) columns = new ContinentNativeColumns(settings.value(), random, height, false);
+                sampler = columns;
+            }
+            int floor = sampler.floorHeight(x, z), surface = sampler.surfaceHeight(x, z);
             // The previous paired scan ended at the first solid block. A custom air-but-solid block may
             // stop that scan before any WORLD_SURFACE match; keep its original missing-surface result.
             if (surface < floor) surface = height.getMinBuildHeight();
@@ -114,6 +125,15 @@ final class CampaignRoadNoise implements RoadTerrain {
             requireCurrent();
             return new int[]{floor, surface};
         }
+    }
+
+    private boolean sparseColumnAllowed(int x, int z) {
+        if (terrain == null || terrain.table() == null) return true;
+        // Only flagged interior blocks are proved wholly >512 blocks from the polygon border.
+        // The regional transition did not show a repeatable speedup, so keep its original
+        // full-column path, plus all unmeasured edge/outside blocks. No live-world lookup.
+        var table = terrain.table();
+        return table.flagged(x, z) && table.distance(x, z) < 0.0;
     }
 
     @Override public int floor(int x, int z) { return sample(x, z, Heightmap.Types.OCEAN_FLOOR_WG); }
