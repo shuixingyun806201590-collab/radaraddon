@@ -4,7 +4,7 @@
 - 开始：2026-12-11 18:57:41（UTC+8，北京/新加坡）；预计30–60分钟，仅估时，结束补实际时长并释放占用。
 - 执行/构建负责人：GPT /root（workspace 6437c2debb1a），按用户直接委托继续天气修正；rain_softening_v3负责雨片元，flash_scope_v3负责闪光，shadow_brightness_audit_v3只诊断阴影。最终审查另开未参与实施的独立会话，实施者不签通过。
 - 冻结生产基线：integrate-20261014@d9bae296ad9dbe427f21bc34760e2275e1f64f1d，tree f9aceede66b4fd0292d95c21d310fd6822eb965d。共享登记43d378fbef262c3321201cdc789b7e552b134035只增加本轮交接。
-- 施工分支：feat/weather-rain-lighting-20261211，自43d378fb；源码候选尚未推送。隔离目录radaraddon-weather-lighting-20261211，本地Git为稀疏差异副本，禁止推其祖先；发布使用完整远端tree。
+- 施工分支：feat/weather-rain-lighting-20261211，自43d378fb；已推源码候选9196133104d029709dae6e787163e1261a32d811，完整tree 3b261cbb6508d6813abab23f7eec70546c3d8d85。隔离目录radaraddon-weather-lighting-20261211，本地Git为稀疏差异副本，禁止推其祖先；发布使用完整远端tree。
 - 占用：precipitation.frag；StormWeatherVisual.java及新局部天空闪光辅助类。ground_shadow/glsl与CloudGroundShadow/Plan只读诊断，若确证缺陷再补范围；本任务工具/证据/任务卡与对应经验。不改上轮云下雷声、天气形成场或其他会话模块。
 - 合线：沿用本会话用户“做完直接合线”的授权，完成实现、必要验证和独立复核后正常合入integrate-20261014。发行构建/部署若环境不足如实标注。
 
