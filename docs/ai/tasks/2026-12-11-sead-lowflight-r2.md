@@ -12,3 +12,5 @@ Goal: under real low-flight pressure, defer only mod-requested *optional FULL* v
 Implementation: FlightVisualBudget concurrency min(configured,1) and maxMSPT min(configured,24) under FlightWorkPressure with staggered per-200-tick single-start recovery at original configured maxMSPT; both queues still tick lifecycle each frame. R2-only JVM override -Dradaraddon.lowFlightVisualAdmit=false. Ammo.walk normally drains at start/end; near the pending cap it also harvests completions, while urgent offer remains unchanged. No modifications to generator algorithms, visual representation, or protocol.
 
 Acceptance: java17 isolated queue/permit/lease cases, old paths preserved when disabled, direct source diff checks, independent review, full Forge reobf/seal, same-world real Y200+PAC A/B Spark P99/MSPT and 20km invariants, city/base resume, unload and server shutdown. Any NOT_RUN must remain NOT_RUN. Do not merge/deploy as completed until real test.
+
+- 本机会话按用户截图PR40构建指令接手：以现有三会话f5ca72cf2为基线正常合入f0aaf3eb；4生产文件与远端blob逐项一致，其他生产文件保持。本机原队列/策略夹具255+5项复跑通过（build/integration-r2-checks.log）；负责统一reobf/seal及海猴备份部署，实机A/B仍待验。
