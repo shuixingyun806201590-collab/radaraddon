@@ -41,3 +41,7 @@ AmmoHeightWorker的9×9网格复用ContinentNativeColumns逐线程64-buffer，�
 
 眼部旧MixinContraptionEyeFluid漏真实乘员；pending票不算FULL。WALL只包原anyMatch，已加载墙仍true；floor保留float 0.2F。travel自身液体、摩擦、攀爬feet缓存及getOnPos前序support读须分别审；临时AIR不得写feet缓存。body小扫掠/雨水原feet和头顶格保留FULL与短路；VS船坞/HEAD及远处support保持原读。
 气泡179项、travel/feet/support1222项、熔岩3251项及组合封存启动过；熔岩仅加强原守卫FULL，保留RNG/点火。074408为56FPS/20TPS，仍checkInsideBlocks等611ms；103949交战同链845ms。该方法原hasChunksAt只验票，区域缺FULL应延迟整次回调，不能给entityInside伪造AIR；inside专项待最终记录见卡。不能凭单轮无长park断言解决，或把GC对照所有停顿归因GC。
+
+## PAC重复预取（2026-12-11）
+
+CampaignCombat的v是格/tick，已有v×20显式预取；兼容queryFlight仍按1/80秒子步把segment×80再预取，主推进距离因此被扩大4倍，命中确认还可再次追加。改走queryFlightPrepared关闭这次隐式预取，保留ships=null和原碰撞/缺块规则；不能用空ships列表代替，否则会切换碰撞语义。70a934529真实Provider/旧版对照34项、reobf/seal过；单改预取距离的旧实飞并未稳定提高FPS，不能称全部TPS/FPS根因已解决。

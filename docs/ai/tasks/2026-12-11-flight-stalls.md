@@ -259,3 +259,6 @@
 
 - 方法收敛：用户要求直接改相关源码，不再扩探针或重复整包轮测。当前owner CampaignCombat/AmmoTerrainProvider：新增queryFlightPrepared，仅关闭兼容层按1/80秒推导的隐式预取；CampaignCombat主推进与两处精确命中确认复用已有v*20显式预取。ships=null、轨迹段、碰撞/缺块/租约与普通弹药入口不变。独立小回归/代码审查进行中，候选待构建，尚不宣称整体FPS/TPS达标。
 - 旧131648 JFR离线方法线索：825条跨窗Compilation事件，FlightTrace.write两次clipped wall合10.705s、Xaero.buildTile三次7.833s，另有VS/DH/地形特征；均为墙钟非CPU，不映射到新153106窗口。5142条deopt中大量unstable_if/action none，不等同5142次重编译。批量JSON展开产生约1.88GB中间文件已停止、保留并NTFS压缩；后续用JfrCompilerMethods流式读取原41MB录制，2秒完成，不再全量导出。
+
+- PAC预取修复源码70a934529已推；独立review_pac真实当前Provider/75c旧Provider同fixture34项通过（旧Provider与本改动前逐字无差），保留显式400速度一次、旧隐式1600被去除，三个兼容入口、null ships原clip、EXACT/UNKNOWN/knownEnd/requiredChunks/未知前近命中与精确确认一致。测试tools/ai/flight_stalls_1211/test_prepared_terrain.py，日志build/prepared-terrain-independent.log；没有实机性能结论。
+- 构建默认Gradle768MiB因GC thrashing失败，仅本次命令增加Gradle heap3GiB后reobfJar+sealCores通过（2m18s），未改游戏参数/gradle.properties。候选candidate-70a934529.jar SHA256 21fd148094d742251a0cab4d9f2b57814ba530e3ddd97f6409748c1dd61433ae，封存三dat且无Work.class；正式包未替换，本候选实飞待验。旧trace v7-v9绑定旧private query七参数/原prefetch调用，不能直接挂到新八参数候选上；不为继续轮测另扩探针。
