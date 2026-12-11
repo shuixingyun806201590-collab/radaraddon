@@ -94,10 +94,11 @@ public final class CampaignCombat {
         if(s.source==0&&s.target!=0&&target!=null&&!target.alive()){s.ended=true;return;} // adopted player round whose virtual target already died
         if(s.intercept!=null){Entity incoming=ActiveMissileIndex.resolve(l,s.intercept);
             // Target gone (hit by another interceptor, impacted): free the launcher. A few ticks of grace for a missile crossing into an unloaded chunk.
-            if(incoming==null||!incoming.isAlive()){if(++s.lostIncoming>INTERCEPT_GRACE){selfDestruct(l,s);return;}}else s.lostIncoming=0;
-            // While tracking, the node radar stays on the missile (no sweep gaps); first acquisition uses the sweep (canDetectMissile).
-            boolean radarSees=radar!=null&&radar.alive()&&radar.radiating&&(d.clock-s.trackAt<80?missileSeen(l,radar.pos.add(0,6,0),bearing(radar.pos,MunitionKinematics.worldPos(incoming)),65,3000,60,incoming):canDetectMissile(l,radar,incoming));
-            if(d.clock%10==0&&(radarSees||(FleetRound.of(e)==FleetRound.PAC3_MSE&&missileSeen(l,s.pos,Math.toDegrees(Math.atan2(s.body.z,s.body.x)),40,1200,4,incoming)))){
+            boolean incomingAlive=incoming!=null&&incoming.isAlive()&&!incoming.isRemoved();
+            if(!incomingAlive){if(++s.lostIncoming>INTERCEPT_GRACE){selfDestruct(l,s);return;}}else s.lostIncoming=0;
+            // A destroyed/removed interception target must not be passed to radar position/scan code during the grace interval.
+            boolean radarSees=incomingAlive&&radar!=null&&radar.alive()&&radar.radiating&&(d.clock-s.trackAt<80?missileSeen(l,radar.pos.add(0,6,0),bearing(radar.pos,MunitionKinematics.worldPos(incoming)),65,3000,60,incoming):canDetectMissile(l,radar,incoming));
+            if(incomingAlive&&d.clock%10==0&&(radarSees||(FleetRound.of(e)==FleetRound.PAC3_MSE&&missileSeen(l,s.pos,Math.toDegrees(Math.atan2(s.body.z,s.body.x)),40,1200,4,incoming)))){
                 s.track=MunitionKinematics.worldPos(incoming);s.trackVelocity=MunitionKinematics.worldDelta(incoming).scale(20);s.trackAt=d.clock;
             }
             if(d.clock-s.trackAt<80){aim=s.track.add(s.trackVelocity.scale((d.clock-s.trackAt)/20d));targetVelocity=s.trackVelocity;}
