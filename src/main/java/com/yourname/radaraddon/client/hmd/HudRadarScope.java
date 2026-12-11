@@ -1121,7 +1121,13 @@ public final class HudRadarScope {
             int sw = mc.getWindow().getGuiScaledWidth();
             int sh = mc.getWindow().getGuiScaledHeight();
             long aim = AirborneHmdHud.pickHmsShip(mc, radarPos, sw / 2, sh / 2, AirborneHmdHud.hmsGateHalf());
-            return sendLock(radarPos, aim);
+            if (aim == 0) {
+                mc.player.displayClientMessage(net.minecraft.network.chat.Component.literal("§7HMS：方框内没有可锁定目标"), true);
+                return false;
+            }
+            RadarAddonNetwork.INSTANCE.sendToServer(new LockAirborneTargetPacket(radarPos, aim, false,
+                    LockAirborneTargetPacket.SOURCE_HMS_SCAN));
+            return true;
         }
         boolean scr = mode == AirborneRadarBlockEntity.AirborneMode.SCR;
         long aim = AirborneHmdHud.pickTdBox(mc, feed, !scr);

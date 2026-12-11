@@ -18,6 +18,7 @@ public class LockAirborneTargetPacket {
     public final int source;
     public static final int SOURCE_RADAR = 0;
     public static final int SOURCE_EO = 1;
+    public static final int SOURCE_HMS_SCAN = 2;
 
     public LockAirborneTargetPacket(BlockPos pos, long shipId) {
         this(pos, shipId, false);
@@ -86,6 +87,13 @@ public class LockAirborneTargetPacket {
                     int code = radar.lockEo(pkt.shipId, world, sender);
                     String msg = code < 0 ? "§7光电锁定解除" : com.yourname.radaraddon.radar.EoHeadAimRules.message(code);
                     sender.displayClientMessage(Component.literal(msg), true);
+                    return;
+                }
+                if (pkt.source == SOURCE_HMS_SCAN) {
+                    if (radar.getMode() != AirborneRadarBlockEntity.AirborneMode.HMS || pkt.shipId == 0) return;
+                    radar.lockHms(pkt.shipId, world, sender);
+                    sender.displayClientMessage(Component.literal(radar.getLockedShipIds().contains(pkt.shipId)
+                            ? "§aHMS 锁定 #" + pkt.shipId : "§7HMS：目标未通过锁定检查"), true);
                     return;
                 }
                 if (pkt.shipId == 0) {

@@ -16,6 +16,15 @@ public final class NavalWarhead {
 	}
 
 	public static void explode(Entity source, Vec3 hit, float power) {
+		long measured=com.yourname.radaraddon.debug.CombatPerfProbe.start();
+		try { explodeMeasured(source,hit,power); }
+		finally {
+			com.yourname.radaraddon.debug.CombatPerfProbe.end(com.yourname.radaraddon.debug.CombatPerfProbe.SERVER_BURST_NS,measured);
+			com.yourname.radaraddon.debug.CombatPerfProbe.count(com.yourname.radaraddon.debug.CombatPerfProbe.SERVER_BURST_CALLS);
+		}
+	}
+
+	private static void explodeMeasured(Entity source, Vec3 hit, float power) {
 		if (!(source.level() instanceof ServerLevel level)) {
 			return;
 		}
@@ -35,6 +44,9 @@ public final class NavalWarhead {
 			return;
 		}
 		FleetBurstDiag.navalDetonated(source, at, blast, air.id);
+		if(sam) com.yourname.radaraddon.debug.CombatPerfProbe.count(com.yourname.radaraddon.debug.CombatPerfProbe.SAM_EVENTS);
+		if(round==FleetRound.PAC2 || round==FleetRound.PAC3_MSE)
+			com.yourname.radaraddon.debug.CombatPerfProbe.count(com.yourname.radaraddon.debug.CombatPerfProbe.PAC_EVENTS);
 		if (!WeaponDestruction.withEntityDamage(level, source, at.x, at.y, at.z, blast)) {
 			FleetBurstDiag.navalRefused(source, at, "entity_damage_refused");
 		} else {

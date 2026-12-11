@@ -58,7 +58,6 @@ import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import org.lwjgl.glfw.GLFW;
 
-import java.lang.reflect.Method;
 
 /**
  * 激光吊舱 EO：独立镜头 + VS tip 钉死；世界朝向稳像（机体动瞄准不跟晃）。
@@ -478,6 +477,7 @@ public final class LaserPodClientController {
         if (MissileChaseCamController.isActive()) MissileChaseCamController.exit();
 
         isActive = true;
+        solvedPoseFrame = -1L;
         activePodPos = pos.immutable();
         wingmanEntityId = wingmanId;
         wingmanLocalPod = (localPod != null && !localPod.equals(BlockPos.ZERO)) ? localPod.immutable() : null;
@@ -748,6 +748,8 @@ public final class LaserPodClientController {
         // The pod keeps its session while the selected seeker renders its own view.
         if (com.yourname.radaraddon.client.display.MissileChaseFeedCapture.isCapturing()) return;
         if (MissileChaseCamController.isActive()) return;
+        if (nestedFeedCapture() || camera != mc.gameRenderer.getMainCamera()) return;
+        solveRenderPose();
         if (tipPos == null || tipPos.lengthSqr() < 1.0) return;
         trySetPositionVS(camera, tipPos);
     }
@@ -928,7 +930,7 @@ public final class LaserPodClientController {
         if (stabEnabled || followedTarget != null) {
             // 每帧先回看落点，鼠标增量叠在稳定视线之上，拨杆时也不松开。
             if (stabPointValid) {
-                Vec3 from = tipPos.lengthSqr() > 1e-6 ? tipPos : mountPos;
+                Vec3 from = computeTipPos(state, mountPos, ship, worldLookDir, wingmanAce, partialTick);
                 Vec3 to = stabPoint.subtract(from);
                 if (to.lengthSqr() > 1e-8) {
                     worldLookDir = to.normalize();
@@ -957,7 +959,7 @@ public final class LaserPodClientController {
             } else {
                 boolean hit = applyGimbalClamp(baseYaw, basePitch);
                 if (hit) {
-                    Vec3 from = tipPos.lengthSqr() > 1e-6 ? tipPos : mountPos;
+                    Vec3 from = computeTipPos(state, mountPos, ship, worldLookDir, wingmanAce, partialTick);
                     double range = Math.max(8.0, stabPoint.distanceTo(from));
                     Vec3 tipNow = computeTipPos(state, mountPos, ship, worldLookDir, wingmanAce, partialTick);
                     stabPoint = tipNow.add(worldLookDir.scale(range));
@@ -1663,6 +1665,9 @@ public final class LaserPodClientController {
         }
     }
 
+    private static long renderPoseFrame;
+    private static long solvedPoseFrame = -1L;
+
     @SubscribeEvent
     public static void onRenderTick(TickEvent.RenderTickEvent event) {
         if (event.phase != TickEvent.Phase.START || !isActive) return;
@@ -1672,10 +1677,21 @@ public final class LaserPodClientController {
         lastRenderNanos = now;
         smoothFovMul = (float) EoCameraMath.smoothZoomLog(smoothFovMul, targetFovMul, frameSeconds);
         frameMechanicalYaw = yawOffset; frameMechanicalPitch = pitchOffset;
-        enforceMechanical = true;
+        renderPoseFrame++;
         if (!(mc.screen instanceof com.yourname.radaraddon.client.eo.EoPanelScreen)) stealMouseLook();
-        refreshPose();
-        enforceMechanical = false;
+        updateCameraEntity();
+    }
+
+    /** Camera.setup runs after VS updates render transforms; solve only once across render passes. */
+    private static void solveRenderPose() {
+        if (solvedPoseFrame == renderPoseFrame) return;
+        solvedPoseFrame = renderPoseFrame;
+        enforceMechanical = true;
+        try {
+            refreshPose();
+        } finally {
+            enforceMechanical = false;
+        }
         // Re-lock once the hand has rested briefly, not on every gap between mouse events of one slew.
         if (sendRetarget && !mechanicalLimited && manualIdleSeconds >= .12) {
             sendRetarget = false;
@@ -1694,6 +1710,8 @@ public final class LaserPodClientController {
             com.yourname.radaraddon.client.hmd.HudWorldProjector.setViewRoll(0f);
             return;
         }
+        if (nestedFeedCapture() || event.getCamera() != mc.gameRenderer.getMainCamera()) return;
+        solveRenderPose();
         event.setYaw(lookYaw);
         event.setPitch(lookPitch);
         // Roll belongs to the pod picture only, never to a display feed rendered inside this frame.
@@ -1714,22 +1732,13 @@ public final class LaserPodClientController {
     private static void trySetPositionVS(net.minecraft.client.Camera camera, Vec3 tip) {
         if (camera == null || tip == null) return;
         try {
-            Method m = camera.getClass().getMethod("setPositionVS", Vec3.class);
-            m.invoke(camera, tip);
-            return;
-        } catch (Throwable ignored) {}
-        try {
-            Method m = camera.getClass().getMethod("setPositionVS",
-                    double.class, double.class, double.class);
-            m.invoke(camera, tip.x, tip.y, tip.z);
-            return;
-        } catch (Throwable ignored) {}
-        try {
-            var setPos = net.minecraft.client.Camera.class.getDeclaredMethod(
-                    "setPosition", double.class, double.class, double.class);
-            setPos.setAccessible(true);
-            setPos.invoke(camera, tip.x, tip.y, tip.z);
-        } catch (Throwable ignored) {}
+            CameraPositions.set(camera, tip);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            com.yourname.radaraddon.RadarAddonMod.LOGGER.error("[EO] Camera position update failed", e);
+            exit();
+            if (mc.player != null) mc.player.displayClientMessage(
+                    net.minecraft.network.chat.Component.literal("光电相机定位失败，已退出视角"), true);
+        }
     }
 
     /** 进镜：WSO 抽干机动键；飞行员只禁攻击/聊天，保留驾驶。 */

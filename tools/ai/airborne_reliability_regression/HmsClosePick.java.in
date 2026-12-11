@@ -34,6 +34,12 @@ public final class HmsClosePick {
     private static Vec3 visorCenter(Minecraft mc, long id, Vec3 fallback) {
         return ships.stream().filter(s -> s.id == id).findFirst().map(Ship::pos).orElse(fallback);
     }
+    private static Vec3 radarWorldPos(Object level, BlockPos pos) { return Vec3.ZERO; }
+    // This fixture exercises the unfiltered HMS picker; filter classification has its own regression suite.
+    private static class HudTargetFilter {
+        static boolean active() { return false; }
+        static boolean matches(AirborneRadarTarget target) { return true; }
+    }
 
     // Camera looks along +X. A forward ship's Z/X ratio sets its horizontal reticle offset.
     private static AirborneHmdHudPos projectHud(Minecraft mc, Vec3 pin, int cx, int cy, int width, int height) {
@@ -75,6 +81,10 @@ public final class HmsClosePick {
         check("expired report has no priority", distant.id, List.of(report(close, false, 999)), OWN, close, distant);
         check("known friend alone", 0, List.of(report(friend, true, 0)), OWN, friend);
         check("own ship alone", 0, null, OWN);
+        Ship nearerEdge = ship(7, 40, 5);
+        Ship farCentre = ship(8, 160, 0);
+        check("nearest aircraft wins over centre alignment", nearerEdge.id, null, OWN, farCentre, nearerEdge);
+        check("nearest pick independent of enumeration", nearerEdge.id, null, nearerEdge, farCentre, OWN);
         check("coincident", 0, null, ship(6, 0, 0));
         check("outside cockpit sight", 0, null, ship(6, 2, 1));
         check("behind cockpit", 0, null, ship(6, -2, 0));

@@ -788,12 +788,24 @@ public final class ClientPacketHooks {
    }
 
    public static void nukeSpectacle(NukeSpectaclePacket msg) {
+      long measured=com.yourname.radaraddon.debug.CombatPerfProbe.start();
+      try {
       NukeSpectacleRenderer.spawn(msg);
       ConventionalShockwave.small(msg);
+      } finally {
+         com.yourname.radaraddon.debug.CombatPerfProbe.end(com.yourname.radaraddon.debug.CombatPerfProbe.CLIENT_FX_NS,measured);
+         com.yourname.radaraddon.debug.CombatPerfProbe.count(com.yourname.radaraddon.debug.CombatPerfProbe.CLIENT_FX_CALLS);
+      }
    }
 
    public static void wariumBlastFx(com.yourname.radaraddon.network.WariumBlastFxPacket msg) {
+      long measured=com.yourname.radaraddon.debug.CombatPerfProbe.start();
+      try {
       WariumBlastClient.play(msg);
+      } finally {
+         com.yourname.radaraddon.debug.CombatPerfProbe.end(com.yourname.radaraddon.debug.CombatPerfProbe.CLIENT_FX_NS,measured);
+         com.yourname.radaraddon.debug.CombatPerfProbe.count(com.yourname.radaraddon.debug.CombatPerfProbe.CLIENT_FX_CALLS);
+      }
    }
 
    public static void laserGuideWire(com.yourname.radaraddon.network.LaserGuideWirePacket pkt) {

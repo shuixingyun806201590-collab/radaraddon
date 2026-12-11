@@ -18,6 +18,7 @@ public final class ArmPilotLockState {
     @Nullable Vec3 lastDir;
     /** 足够早但减法不溢出 */
     long lastPoll = Long.MIN_VALUE / 4;
+    long lastSwitch = Long.MIN_VALUE / 4;
 
     @Nullable
     public BlockPos emitter() {

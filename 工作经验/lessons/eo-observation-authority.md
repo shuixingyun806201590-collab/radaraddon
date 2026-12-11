@@ -16,6 +16,7 @@
 - `test_eo_environment.py`：未知/玻璃/水/烟/通道与缓存解码；未知不得当空气，粒子设置不影响判定。
 
 ## 不要重复的试法
+- 2026-12-11 两型共用相机：VS 2.4.11 不提供 setPositionVS，正式包 Camera 只有 SRG 名；用现有 CameraPositions，不能只反射开发名并吞异常。VS 本帧 renderTransform 在 RenderTick START 后更新，相机须在 setup 后求解并按帧去重。代码/依赖确认，实飞待验；详见 [任务卡](../../docs/ai/tasks/2026-12-11-eo-camera-decoys.md)。
 - 不用增大死区或忽略快速鼠标移动来“稳像”；不靠加长禁火秒数修错发。
 - 不用射线最大距离、纯公式微基准或大量palette断言替代5公里和游戏性能验收。
 - 不从源码目录以外的旧jar/旧副本回填源码；隔离工作副本与原目录存在并行改动时，先核对提交和交接。

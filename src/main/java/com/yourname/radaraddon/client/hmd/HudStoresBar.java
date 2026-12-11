@@ -29,6 +29,7 @@ public final class HudStoresBar {
     private static int selectedRail;
 
     static int indexIn(List<AirbornePylonSnap> pylons) {
+        AirbornePylonSnap previous = selected >= 0 && selected < lastPylons.size() ? lastPylons.get(selected) : null;
         if (selectedRack != null && pylons != lastPylons) {
             selected = -1;
             for (int i = 0; i < pylons.size(); i++) {
@@ -36,6 +37,23 @@ public final class HudStoresBar {
                 if (p != null && p.rail == selectedRail && selectedRack.equals(p.pos())) {
                     selected = i;
                     break;
+                }
+            }
+        }
+        if (pylons != lastPylons && previous != null) {
+            AirbornePylonSnap current = selected >= 0 && selected < pylons.size() ? pylons.get(selected) : null;
+            if (current == null || !current.loaded() || current.kind() != previous.kind()
+                    || !java.util.Objects.equals(current.call(), previous.call())) {
+                // Keep the selected weapon group after one rail empties; the next shot still carries its exact rail.
+                for (int i = 0; i < pylons.size(); i++) {
+                    AirbornePylonSnap next = pylons.get(i);
+                    if (next != null && next.loaded() && next.kind() == previous.kind()
+                            && java.util.Objects.equals(next.call(), previous.call())) {
+                        selected = i;
+                        selectedRail = next.rail;
+                        selectedRack = next.rail == 0 ? null : next.pos();
+                        break;
+                    }
                 }
             }
         }
@@ -65,6 +83,8 @@ public final class HudStoresBar {
     public static void render(GuiGraphics g, Font font, Minecraft mc, BlockPos radarPos,
                               SensorFeedCache.AirborneFeed feed, float alpha, boolean showButtons,
                               int mx, int my) {
+        long measured=com.yourname.radaraddon.debug.CombatPerfProbe.start();
+        try {
         int sw = mc.getWindow().getGuiScaledWidth();
         int sh = mc.getWindow().getGuiScaledHeight();
         List<AirbornePylonSnap> pylons = feed != null && feed.pylons != null ? feed.pylons : List.of();
@@ -171,7 +191,6 @@ public final class HudStoresBar {
             }
             AirbornePylonSnap sample = pylons.get(gp.selectIndex());
             String tag = gp.call() != null && !gp.call().isEmpty() ? gp.call() : sample.hudTag();
-            if (sample.rail != 0) tag = "#" + sample.rail + " " + sample.hudTag();
             StoresVisuals.blitTag(g, font, tag, x + tileW / 2, iy + icon + 1, colc);
             StoresLoadGlyphs.draw(g, font, x + 3, y1 - pipH - 1, tileW - 6, pipH, gp.kind(),
                     gp.armingPct(), gp.ready(), gp.tubes(), gp.fuelPct(), gp.fuelTgt(), alpha, false);
@@ -191,6 +210,7 @@ public final class HudStoresBar {
         }
         HmdSymbology.text(g, font, cap, L.x + 6, fy + 3,
                 HmdSymbology.withAlpha(curG.loaded() ? HmdSymbology.PHOS : HmdSymbology.DIM, alpha * 0.95f));
+        } finally { com.yourname.radaraddon.debug.CombatPerfProbe.end(com.yourname.radaraddon.debug.CombatPerfProbe.STORES_NS,measured); }
     }
 
     public static boolean contains(int mx, int my) {

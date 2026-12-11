@@ -24,6 +24,8 @@ final class StoresIconDraw {
 
     static void draw(GuiGraphics g, ItemStack stack, int x, int y, int size, boolean dim) {
         if (stack == null || stack.isEmpty()) return;
+        long measured=com.yourname.radaraddon.debug.CombatPerfProbe.start();
+        try {
         // Preserve exact per-slot clipping, dynamic frame, vanilla renderer and
         // dim overlay. Only redundant *outer* state calls are eliminated.
         g.enableScissor(x, y, x + size, y + size);
@@ -47,5 +49,8 @@ final class StoresIconDraw {
             g.disableScissor();
         }
         if (dim) g.fill(x, y, x + size, y + size, 0x33020810);
+        } finally {
+            com.yourname.radaraddon.debug.CombatPerfProbe.end(com.yourname.radaraddon.debug.CombatPerfProbe.ICON_NS,measured);
+        }
     }
 }

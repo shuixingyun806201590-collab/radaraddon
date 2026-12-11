@@ -84,12 +84,7 @@ public final class AirborneHmdHud {
         boolean eoAim = EoHeadAimClient.active(feed);
         if (eoAim) {
             EoHeadAimClient.draw(g, font, mc, feed, cx, cy, sw, sh, alpha);
-        } else {
-            int prevCross = HmdSymbology.pushPhos(HudLayoutPrefs.colorOf(HudLayoutPrefs.Piece.CROSS));
-            HmdSymbology.drawLosCross(g, cx, cy, arm, flashWhite, stt || locked, alpha);
-            HmdSymbology.PHOS = prevCross;
         }
-        HudLayoutEditor.record(HudLayoutPrefs.Piece.CROSS, cx - arm - 4, cy - arm - 4, arm * 2 + 8, arm * 2 + 8);
 
         if (rej < REJ_2) {
             AamWarmupClient.tickAndDraw(g, font, mc, radarPos, feed, alpha, true);
@@ -101,9 +96,8 @@ public final class AirborneHmdHud {
         boolean hms = modeOf(feed) == AirborneRadarBlockEntity.AirborneMode.HMS;
         int gate = hmsGateHalf();
         if (!eoAim && (hms || editLayout)) {
-            long inGate = hms ? pickHmsShip(mc, radarPos, cx, cy, gate) : 0;
             int gcol = HmdSymbology.withAlpha(HudLayoutPrefs.colorOf(HudLayoutPrefs.Piece.HMSGATE),
-                    alpha * (inGate != 0 ? 1f : 0.72f));
+                    alpha * (locked ? 1f : 0.72f));
             HmdSymbology.drawBox(g, cx, cy, gate, gcol, true);
             HudLayoutEditor.record(HudLayoutPrefs.Piece.HMSGATE, cx - gate, cy - gate, gate * 2, gate * 2);
         }
@@ -1141,7 +1135,7 @@ public final class AirborneHmdHud {
         long own = 0;
         Object ownShip = VS2ReflectionHelper.getShipManagingPos(mc.level, radarPos);
         if (ownShip != null) own = VS2ReflectionHelper.getShipId(ownShip);
-        Vec3 cam = com.yourname.radaraddon.client.ControlCraftCameraCompat.eyePos(mc);
+        Vec3 cam = radarWorldPos(mc.level, radarPos);
         int sw = mc.getWindow().getGuiScaledWidth();
         int sh = mc.getWindow().getGuiScaledHeight();
         long best = 0;
@@ -1164,7 +1158,7 @@ public final class AirborneHmdHud {
             AirborneHmdHudPos hp = projectHud(mc, pin, cx, cy, sw, sh);
             if (!hp.onScreen) continue;
             if (Math.abs(hp.x - cx) > half || Math.abs(hp.y - cy) > half) continue;
-            double d = Math.hypot(hp.x - cx, hp.y - cy);
+            double d = dist;
             var contact = feedContact(feed, id);
             if (contact != null && contact.iffFriend()) continue;
             if (contact != null && HudTargetFilter.active() && !HudTargetFilter.matches(contact)) continue;

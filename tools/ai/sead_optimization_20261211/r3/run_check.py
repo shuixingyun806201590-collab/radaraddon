@@ -20,7 +20,7 @@ assert "new ArrayList<>(pkt.pylons)" in feed
 assert ".pylons.add(" not in feed and ".pylons.clear(" not in feed
 assert "FleetIconCache" not in draw.read_text().split("final class")[1]
 print("PASS R3 source boundary guards",flush=True)
-tests=list((HERE/"stubs").rglob("*.java"))+[HERE/"R3ProductionCheck.java",draw,cache]
+tests=list((HERE/"stubs").rglob("*.java"))+[HERE/"R3ProductionCheck.java",draw,cache,SRC/"debug/CombatPerfProbe.java"]
 with tempfile.TemporaryDirectory(prefix="radar-r3-") as tmp:
     subprocess.run(["javac","--release","17","-encoding","UTF-8","-d",tmp]+list(map(str,tests)),check=True)
     name="com.yourname.radaraddon.client.hmd.R3ProductionCheck"

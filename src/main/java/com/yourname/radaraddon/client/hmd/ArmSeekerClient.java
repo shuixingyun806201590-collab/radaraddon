@@ -99,7 +99,7 @@ public final class ArmSeekerClient {
                 }
                 head = s.state == 1 ? "ARM LOCK " + letter((byte) s.lockKind) : "ARM MEM " + letter((byte) s.lockKind);
             } else {
-                head = s.count() > 0 ? "ARM " + s.count() + " EMIT · K 锁定" : "ARM NO EMIT";
+                head = s.count() > 0 ? "ARM AUTO · " + s.count() + " EMIT" : "ARM NO EMIT";
             }
         }
         int hc = fresh && s.state == 1 ? red : (fresh && s.state == 2 ? amber : phos);

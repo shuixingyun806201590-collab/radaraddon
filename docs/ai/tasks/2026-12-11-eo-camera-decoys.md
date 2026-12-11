@@ -1,0 +1,21 @@
+# HUD 操作、吊舱与 PAC 爆炸排查（12-11 至 12-12）
+
+执行：本会话 Codex；integrate-sead-dead-20261210，基线 2dcc8b9cf，保留 R1–R4。
+
+## 用户要求与改动
+- 两种吊舱均异常：当前 VS 2.4.11 没有 setPositionVS，正式包相机是 m_90584_；旧回退只反射开发名并吞异常。复用 CameraPositions，定位失败明确退出。相机在 VS 更新本帧 renderTransform 后求解一次；STAB 使用本帧镜头位置。
+- 干扰弹不是高速限定：HUD 清单能取弹数，但 LaserPodRackScan.fire → MunitionLoad.canFire → slotAt → beOf 跳过固定船坞 BE，classify 把弹数判零。仅为干扰弹补已有 BE 只读回退（同现有中型火箭巢），不改权限/库存/CD。先前提前扫描猜测已撤销。
+- combined_rack_4 同型弹按种类/自定义呼号聚合，显示 ×数量，仍保存每枚的真实挂架地址与 rail；发射后保持同组并选择下一枚有弹的 rail。
+- ARM 自动选择视场内最贴近预瞄光轴的辐射源，按角距离排序，不按距飞机远近；首次自动捕获，改锁间隔 10 tick（0.5 秒），无新源时保留原记忆规则。K 不再循环覆盖自动选择。
+- HMS 只在 F 时按方框筛选，框内优先距离机体近的目标；保留自身子船/友军防护。重复扫描是幂等锁定，空框不清除已有锁。取消每帧遍历所有船只；移除普通中央十字，保留 EO/HMS 框。
+- 主协议 385（HMS scan source=2），ext 16（ARM 自动选择语义）；客户端与服务端须同版。
+
+## 实际证据
+- 新样本 C:/Users/3k9s/Desktop/7hLAbQQVBJ.sparkprofile：仅 Render thread，98524ms 采样；HUD 9364ms，武器栏 6080ms，其中图标 4216ms。粒子渲染约 804ms、明确 explosionlarge tick 16ms。不能从全程比例推导爆炸瞬间根因或 FPS 已修复。
+- 增加按需 combat_* 帧探针：服务端起爆调用耗时/PAC事件数、客户端特效包数/创建耗时、冲击波提交耗时、武器栏/图标耗时。与现有 GC、服务器 tick、场景分段、交换缓冲时间共同记录；无同步写盘/额外线程，默认关闭。服务端列仅本机整合服有效，不是 GPU 计时。
+- 使用 /radar_farmesh trace start stacks，复现 PAC 爆炸后 /radar_farmesh trace stop；生成 farmesh-flight-*.txt 和 *-frames.csv。PAC 根因仍待带事件标记的实机记录，不允许写成已解决。
+- 光电生产数学 2429 检查过；HUD 新生产方法 18/18，旧源码对照 8 项失败，覆盖有弹误判、合并及连续选管；HMS 13/13；ARM 旧源码边界检查更新为新需求后 40/40；R3 两种模式各 11805 通过。
+- 完整 reobfJar/sealCores 待构建；PID34908 正在运行时不替换。实机视角/发射、HMS 画面与服务器姿态一致性、PAC 帧数、专服运行均待验。
+
+## 未完成验收
+PAC 卡顿必须得到事件与慢帧对应证据再修实际热点；当前探针不是性能修复。两型 BODY/STAB 高速转弯、干扰弹固定船/组装器、四联连续发射、ARM 自动换源、HMS 空框/同目标/近目标均需实机确认。

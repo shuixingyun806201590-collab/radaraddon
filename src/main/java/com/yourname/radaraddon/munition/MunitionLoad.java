@@ -217,7 +217,9 @@ public final class MunitionLoad {
         BlockEntity be = beOf(level, pos);
         // On a VS hull the medium pod's rounds live in its block entity. The general lookup
         // omits shipyard positions. Read only the block entity in this already resident chunk.
-        if (be == null && st != null && RocketpodOps.isMedium(st.getBlock()) && level instanceof Level lv)
+        if (be == null && st != null && (RocketpodOps.isMedium(st.getBlock())
+                || com.yourname.radaraddon.bread.cannon.CountermeasureLauncherOps.isLauncher(st.getBlock()))
+                && level instanceof Level lv)
             be = ExistingBlockEntities.get(lv, pos);
         LaserPodRackScan.Slot slot = LaserPodRackScan.classify(st, pos, be);
         if (slot != null) return slot;

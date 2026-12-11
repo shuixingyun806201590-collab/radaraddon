@@ -63,12 +63,12 @@ check("RackVsLaunch.seekerBoresight" in poll and "RackVsLaunch.opticalOrigin" in
 check("FOV_DEG = ArmSeeker.CUED_HALF_CONE_DEG" in lock and "RANGE = ArmSeeker.CUED_RANGE" in lock, "HUD FOV/range = cued seeker cone")
 vis = lock.split("private static List<RadiatingEmitterEntry> visible")[1].split("private static int maintain")[0]
 check("if (own != 0L && e.shipId() == own) continue;" in vis and "EmitterWatch.isRadiating(sl, e.pos())" in vis, "own ship and silent emitters never shown")
-mt = lock.split("private static int maintain")[1].split("private static int cycle")[0]
+mt = lock.split("private static int maintain")[1].split("private static int autoSelect")[0]
 check("st.memory > EmitterWatch.MEMORY_TICKS" in mt and "return MEMORY;" in mt, "emitter off -> memory, then dropped")
 check("Math.cos(Math.toRadians(GIMBAL_DEG))" in mt, "outside the gimbal -> dropped")
 check("st.lastDir = to.normalize();" in mt.split("if (radiating)")[1].split("st.memory += dt")[0], "direction only refreshed while radiating (frozen in memory)")
-cy = lock.split("private static int cycle")[1]
-check("seen.get((idx + 1) % seen.size())" in cy, "K cycles nearest-boresight first, then next")
+cy = lock.split("private static int autoSelect")[1]
+check("seen.get(0)" in cy and "now - st.lastSwitch < 10L" in cy, "auto selects nearest boresight with 0.5s switch cooldown")
 check("now - st.lastPoll > STALE_TICKS" in poll and "getGameTime() - st.lastPoll > STALE_TICKS" in lock, "stale HUD lock not used")
 check("Long.MIN_VALUE / 4" in state, "initial poll tick cannot overflow the subtraction")
 

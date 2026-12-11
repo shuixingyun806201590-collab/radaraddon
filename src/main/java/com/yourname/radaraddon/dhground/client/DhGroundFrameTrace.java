@@ -25,7 +25,7 @@ final class DhGroundFrameTrace {
 	/** Stage stamps kept: sky (start), solid, translucent, level end. */
 	private static final int S_SOLID = 0, S_TRANS = 1, S_LEVEL = 2, STAGES = 3;
 	private static final int C_START = 0, C_WHOLE = 1, C_STAGE = 2, C_PART = C_STAGE + STAGES, C_GC_N = C_PART + DhGroundFrameClock.ALL, C_GC_MS = C_GC_N + 1,
-		C_SERVER = C_GC_MS + 1, C_MESH = C_SERVER + 1, C_LANDING=C_MESH+1, C_TAIL=C_LANDING+8, C_FLIGHT=C_TAIL+DhGroundFrameTail.WIDTH, C_HEAP=C_FLIGHT+DhGroundMesh.FLIGHT_TRACE_WIDTH, W=C_HEAP+1;
+		C_SERVER = C_GC_MS + 1, C_MESH = C_SERVER + 1, C_LANDING=C_MESH+1, C_TAIL=C_LANDING+8, C_FLIGHT=C_TAIL+DhGroundFrameTail.WIDTH, C_HEAP=C_FLIGHT+DhGroundMesh.FLIGHT_TRACE_WIDTH, C_COMBAT=C_HEAP+1, W=C_COMBAT+com.yourname.radaraddon.debug.CombatPerfProbe.WIDTH;
 	private static long[] rows;
 	private static int n;
 	private static boolean on, manual;
@@ -67,11 +67,13 @@ final class DhGroundFrameTrace {
 		t0 = System.nanoTime();
 		java.util.Arrays.fill(STAMP, -1);
 		on = true;
+		com.yourname.radaraddon.debug.CombatPerfProbe.enable(true);
 		DhGroundFrameTail.start();
 	}
 
 	static void stop() {
 		on = false;
+		com.yourname.radaraddon.debug.CombatPerfProbe.enable(false);
 		if(sampler!=null) sampler.stop();
 		DhGroundFrameTail.stop();
 	}
@@ -92,6 +94,7 @@ final class DhGroundFrameTrace {
 		if (!on) return;
 		if (frameStart != 0 && !paused) {
 			int o = (n % CAP) * W;
+			com.yourname.radaraddon.debug.CombatPerfProbe.drain(rows,o+C_COMBAT);
 			rows[o + C_START] = frameStart - t0;
 			rows[o + C_WHOLE] = t - frameStart;
 			for (int s = 0; s < STAGES; s++) rows[o + C_STAGE + s] = STAMP[s];
@@ -161,6 +164,14 @@ final class DhGroundFrameTrace {
 		int m = frames();
 		StringBuilder b = new StringBuilder("\n== FM2-0 frame times (AFTER_SKY sampling intervals; monotonic clock, not GPU) ==\n");
 		if (m == 0) return b.append("no frames\n").toString();
+		long pac=0,fx=0;
+		for(int i=0;i<m;i++) {
+			pac+=at(i,C_COMBAT+com.yourname.radaraddon.debug.CombatPerfProbe.PAC_EVENTS);
+			fx+=at(i,C_COMBAT+com.yourname.radaraddon.debug.CombatPerfProbe.CLIENT_FX_CALLS);
+		}
+		b.append("Combat trace: PAC detonations (integrated server only)=").append(pac)
+			.append(", client FX packets=").append(fx)
+			.append("; combat_* CSV columns contain per-frame CPU submission times in ns (not GPU timings). Nested stores/icon times must not be summed.\n");
 		long[] w = new long[m];
 		for (int i = 0; i < m; i++) w[i] = at(i, C_WHOLE);
 		long[] s = w.clone();
@@ -233,7 +244,7 @@ final class DhGroundFrameTrace {
 	static String csv() {
 		StringBuilder b = new StringBuilder("t_ms,whole_ms,solid_ms,transl_ms,level_ms");
 		for (int p = 0; p < DhGroundFrameClock.ALL; p++) b.append(',').append(DhGroundFrameClock.NAMES[p].replace(' ', '_')).append("_ms");
-		b.append(",gc_n,gc_ms,server_tick_ms,mesh,speed_est_mps,height_above_sea,from_tier,top_tier,backlog,pacer,part_draws,shader_applies,level_event_end_ms,render_end_begin_ms,render_end_done_ms,next_render_start_begin_ms,next_render_start_done_ms,flip_ms,poll_ms,flip_calls,poll_calls,render_thread_cpu_ms,level_end_events,low_cruise,cruise_pressure,colour_pending,ready_parts,truth_pending,requests_held_total,build_held_total,slow_flush_total,fence_busy_total,heap_used_mb\n");
+		b.append(",gc_n,gc_ms,server_tick_ms,mesh,speed_est_mps,height_above_sea,from_tier,top_tier,backlog,pacer,part_draws,shader_applies,level_event_end_ms,render_end_begin_ms,render_end_done_ms,next_render_start_begin_ms,next_render_start_done_ms,flip_ms,poll_ms,flip_calls,poll_calls,render_thread_cpu_ms,level_end_events,low_cruise,cruise_pressure,colour_pending,ready_parts,truth_pending,requests_held_total,build_held_total,slow_flush_total,fence_busy_total,heap_used_mb,").append(com.yourname.radaraddon.debug.CombatPerfProbe.CSV).append('\n');
 		int m = frames();
 		for (int i = 0; i < m; i++) {
 			b.append(String.format(Locale.ROOT, "%.3f,%.3f", at(i, C_START) / 1e6, at(i, C_WHOLE) / 1e6));
@@ -257,6 +268,7 @@ final class DhGroundFrameTrace {
 			}
 			for(int k=0;k<DhGroundMesh.FLIGHT_TRACE_WIDTH;k++) b.append(',').append(at(i,C_FLIGHT+k));
 			b.append(',').append(at(i,C_HEAP));
+			for(int k=0;k<com.yourname.radaraddon.debug.CombatPerfProbe.WIDTH;k++) b.append(',').append(at(i,C_COMBAT+k));
 			b.append('\n');
 		}
 		return b.toString();

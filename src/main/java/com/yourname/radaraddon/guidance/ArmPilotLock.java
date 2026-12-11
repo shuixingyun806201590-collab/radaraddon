@@ -53,6 +53,7 @@ public final class ArmPilotLock {
             st.radar = radar.immutable();
             st.rack = rack.immutable();
             clear(st);
+            st.lastSwitch = Long.MIN_VALUE / 4;
         }
         int dt = (int) Math.max(1, Math.min(20, now - st.lastPoll));
         st.lastPoll = now;
@@ -64,9 +65,7 @@ public final class ArmPilotLock {
         List<RadiatingEmitterEntry> seen = visible(sl, own, origin, axis);
 
         int state = maintain(sl, st, origin, axis, dt);
-        if (lockPress) {
-            state = cycle(player, st, seen, origin);
-        }
+        state = autoSelect(sl, st, seen, origin, now, state);
 
         List<RadiatingEmitterEntry> shown = new ArrayList<>();
         for (RadiatingEmitterEntry e : seen) {
@@ -137,29 +136,19 @@ public final class ArmPilotLock {
         return MEMORY;
     }
 
-    private static int cycle(ServerPlayer player, ArmPilotLockState st, List<RadiatingEmitterEntry> seen, Vec3 origin) {
-        if (seen.isEmpty()) {
-            boolean had = st.emitter != null;
-            clear(st);
-            player.displayClientMessage(Component.literal(had ? "§eARM 解锁" : "§e导引头视场内没有辐射源"), true);
-            return NONE;
-        }
-        int idx = -1;
-        for (int i = 0; i < seen.size(); i++) {
-            if (seen.get(i).pos().equals(st.emitter)) {
-                idx = i;
-                break;
-            }
-        }
-        RadiatingEmitterEntry pick = seen.get((idx + 1) % seen.size());
-        ServerLevel sl = (ServerLevel) player.level();
+    private static int autoSelect(ServerLevel sl, ArmPilotLockState st, List<RadiatingEmitterEntry> seen,
+                                  Vec3 origin, long now, int currentState) {
+        // visible() is sorted by angular distance to the reticle axis, never by range to the aircraft.
+        if (seen.isEmpty()) return currentState;
+        RadiatingEmitterEntry pick = seen.get(0);
+        if (pick.pos().equals(st.emitter)) return currentState;
+        if (now >= st.lastSwitch && now - st.lastSwitch < 10L) return currentState;
         st.emitter = pick.pos().immutable();
         st.ship = pick.shipId();
         st.kind = pick.kind().ordinal();
         st.memory = 0;
         st.lastDir = RadiatingEmitterIndex.worldPos(sl, pick.pos()).subtract(origin).normalize();
-        player.displayClientMessage(Component.literal("§aARM 锁定 " + kindName(pick.kind())
-                + (seen.size() > 1 ? "（" + ((idx + 1) % seen.size() + 1) + "/" + seen.size() + "，再按 K 换下一个）" : "")), true);
+        st.lastSwitch = now;
         return LOCKED;
     }
 

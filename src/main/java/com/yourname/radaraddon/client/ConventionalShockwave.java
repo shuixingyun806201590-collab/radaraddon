@@ -107,6 +107,11 @@ public final class ConventionalShockwave {
     @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut e){clear();}
     @SubscribeEvent public static void unload(LevelEvent.Unload e){if(e.getLevel()==world)clear();}
     @SubscribeEvent public static void render(RenderLevelStageEvent e){
+        long measured=com.yourname.radaraddon.debug.CombatPerfProbe.start();
+        try { renderMeasured(e); }
+        finally {com.yourname.radaraddon.debug.CombatPerfProbe.end(com.yourname.radaraddon.debug.CombatPerfProbe.SHOCK_NS,measured);}
+    }
+    private static void renderMeasured(RenderLevelStageEvent e){
         if(e.getStage()!=RenderLevelStageEvent.Stage.AFTER_PARTICLES||!world()||(BURSTS.isEmpty()&&ConventionalDebris.isEmpty()))return;
         boolean pack=ShaderPipelineCompat.packInUse();
         // With packs the pressure front is already in the managed particle pass.
