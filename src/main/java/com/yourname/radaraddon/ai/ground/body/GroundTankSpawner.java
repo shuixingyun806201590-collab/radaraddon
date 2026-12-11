@@ -39,6 +39,7 @@ public final class GroundTankSpawner {
 		// gun in this pack: CBC refuses loose cannon blocks to a Create bearing, GV-8). GV-16: the IFVs too — a TAOV pool ship (ai_manager
 		// HP / wreck / pool recycling like the T-72) spawned in the air, not blocks placed into the hillside where the old path stood them
 		String key = GroundTaovSpawn.keyFor(blueprint);
+		if ("truck".equals(blueprint) && !GroundTaovSpawn.available(key)) return null;
 		b.taovKey = key != null && GroundTaovSpawn.available(key) ? key : null;
 		b.taov = b.taovKey != null;
 		ACTIVE.add(b);

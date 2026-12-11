@@ -53,7 +53,7 @@ public final class GroundTruckTest {
         GroundTankBuild build = GroundTankSpawner.request(source.getLevel(), "truck",
                 new Vec3(cell.getX() + .5, y, cell.getZ() + .5), heading);
         if (build == null) {
-            source.sendFailure(Component.literal("卡车蓝图不可用或生成队列已满"));
+            source.sendFailure(Component.literal("TAOV 卡车蓝图不可用或生成队列已满（不会回退为普通 VS 船）"));
             return 0;
         }
         PENDING.put(player.getUUID(), build);

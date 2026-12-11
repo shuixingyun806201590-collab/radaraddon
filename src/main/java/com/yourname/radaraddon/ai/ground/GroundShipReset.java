@@ -25,8 +25,8 @@ public final class GroundShipReset {
 			GroundGunRegistry.forget(shipId);
 			TrackRowWatch.forget(shipId);
 			com.yourname.radaraddon.vehicle.wheel.TrackCrushQueue.forget(shipId);
-			GroundPilots.reset(shipId);       // driver stuck / unstick / arrival state of the old hull
-			GroundNavGoto.stop(shipId);       // an OP goto still running on the old hull
+			GroundNavGoto.stop(shipId);       // stop before removing the old pilot
+			GroundPilots.forget(shipId);      // discard pinned model, intent and driver together
 			if (test) RadarAddonMod.LOGGER.info("[GV-12] ship {} went back to TAOV's pool: its test-tank AI and ground state dropped", shipId);
 		} catch (RuntimeException e) {
 			// runs inside TAOV's discard: a failure here must not break the pool, but is reported (the new hull may then inherit state)

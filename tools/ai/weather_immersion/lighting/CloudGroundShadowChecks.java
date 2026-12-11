@@ -46,8 +46,8 @@ public final class CloudGroundShadowChecks {
         check(plan.layer() == 0 && plan.sea() == 90, "sea bounds change restarts pending generation");
         plan.begin(-29999999.875, 300, 29999999.5, 201, .1, 90, .5);
         check(plan.layer() == 0 && plan.angle() == .5, "sun jump restarts pending generation");
-        plan.begin(-29999999.875, 300, 29999999.5, 190, 0, 90, .5);
-        check(plan.layer() == 0 && plan.tick() == 190, "time rewind cannot finish old generation");
+        plan.begin(-29999999.875, 300, 29999999.5, 170, 0, 90, .5);
+        check(plan.layer() == 0 && plan.tick() == 170, "time rewind cannot finish old generation");
         plan.begin(Double.NaN, 0, 0, 190, 0, 63, 0);
         check(plan.layer() == -1 && !plan.ready(), "nonfinite positions fail open");
         plan.invalidate(); check(!plan.ready() && plan.layer() == -1, "invalidation is idempotent");

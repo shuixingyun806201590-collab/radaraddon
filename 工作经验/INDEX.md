@@ -3,6 +3,7 @@
 [模板](../docs/ai/templates/lesson.md)·[技术卡](tech/INDEX.md)
 
 ## 定位
+- `云影 时间回退`→[天气云影](lessons/weather-rain-thunder-scope.md)
 - `低空转弯 PAC后TPS wetAir getChunkBlocking seat_2 MixinMerged SamMesh法线 士兵顶点`→[飞行乘员同步等块](lessons/flight-passenger-chunk-waits.md)
 - `城市 道路 NoiseChunk 高度缓存 32格 8格 双高度 air-solid`→[缓存与采样间距](lessons/terrain-height-cache-density.md)
 - `大陆采样 EnhancedBeardifierData getEnhancedRigidIterator 空指针 Integrated API`→[空结构采样兼容](lessons/continent-empty-beardifier.md)

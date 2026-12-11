@@ -59,6 +59,8 @@ public final class GroundPilots {
 	}
 
 	/** 上层重规划后清掉本船驾驶员的卡住 / 脱困 / 到点状态（GV-2：换了路径、标完高代价格之后）。 */
+	public static void forget(long shipId) { PILOTS.remove(shipId); }
+
 	public static void reset(long shipId) {
 		GroundPilot p = PILOTS.get(shipId);
 		if (p != null) p.driver.reset();

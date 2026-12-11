@@ -8,11 +8,14 @@ final class CloudGroundShadowPlan {
     private int layer = -1;
     private boolean ready;
     private long started, completed;
-    private double startedPartial, completedPartial;
+    private double startedPartial;
     private double centerX, centerZ, cameraX, cameraY, cameraZ, sea, angle;
     private double frontX, frontZ, frontSea, frontAngle;
-    private long fadeTick;
-    private double fadePartial;
+    // Scheduling/fade use a local monotonic tick clock. Ordinary server time corrections
+    // must not remove an otherwise valid shadow texture. Density still uses started/partial.
+    private boolean clockKnown;
+    private long clockTick;
+    private double clockPartial, clock, startClock, completeClock, fadeClock;
 
     int begin(double x, double y, double z, long tick, double partial, double seaLevel, double sunAngle) {
         if (!Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z)
@@ -21,18 +24,18 @@ final class CloudGroundShadowPlan {
             invalidate();
             return -1;
         }
-        if (ready && (elapsed(tick, partial, completed, completedPartial) < 0.0
-                || elapsed(tick, partial, completed, completedPartial) > 80.0
+        advanceClock(tick, partial);
+        if (ready && (clock - completeClock > 80.0
                 || Math.abs(x - frontX) > HALF_EXTENT * 0.75
                 || Math.abs(z - frontZ) > HALF_EXTENT * 0.75
                 || seaLevel != frontSea || angleDistance(sunAngle, frontAngle) > 0.04)) ready = false;
-        if (layer >= 0 && (elapsed(tick, partial, started, startedPartial) < 0.0
-                || elapsed(tick, partial, started, startedPartial) > 40.0
+        if (layer >= 0 && (clock - startClock > 40.0
                 || Math.abs(x - centerX) > HALF_EXTENT * 0.5
                 || Math.abs(z - centerZ) > HALF_EXTENT * 0.5
                 || seaLevel != sea || angleDistance(sunAngle, angle) > 0.02)) layer = -1;
         if (layer < 0) {
-            if (ready && elapsed(tick, partial, started, startedPartial) < INTERVAL_TICKS) return -1;
+            if (ready && clock - startClock < INTERVAL_TICKS) return -1;
+            startClock = clock;
             started = tick; startedPartial = partial;
             centerX = Math.floor(x / CELL) * CELL; centerZ = Math.floor(z / CELL) * CELL;
             cameraX = x; cameraY = y; cameraZ = z;
@@ -44,10 +47,13 @@ final class CloudGroundShadowPlan {
     /** The front field only changes after all layers from one snapshot exist. */
     boolean complete(long tick, double partial) {
         if (layer < 0) return false;
+        advanceClock(tick, partial);
+        if (layer < 0) return false;
         if (++layer != LAYERS) return false;
-        if (!ready) { fadeTick = tick; fadePartial = partial; }
+        if (!ready) fadeClock = clock;
         frontX = centerX; frontZ = centerZ; frontSea = sea; frontAngle = angle;
-        completed = tick; completedPartial = partial;
+        completed = tick;
+        completeClock = clock;
         ready = true; layer = -1;
         return true;
     }
@@ -55,7 +61,16 @@ final class CloudGroundShadowPlan {
     void invalidate() { ready = false; layer = -1; }
     boolean ready() { return ready; }
     double fade(long tick, double partial) {
-        return ready ? Math.max(0.0, Math.min(1.0, elapsed(tick, partial, fadeTick, fadePartial) / 4.0)) : 0.0;
+        double at = clock + Math.max(0.0, elapsed(tick, partial, clockTick, clockPartial));
+        return ready ? Math.max(0.0, Math.min(1.0, (at - fadeClock) / 4.0)) : 0.0;
+    }
+    private void advanceClock(long tick, double partial) {
+        if (clockKnown) {
+            double delta = elapsed(tick, partial, clockTick, clockPartial);
+            if (delta < -20.0) { invalidate(); clock = 0.0; }
+            else clock += Math.max(0.0, delta);
+        }
+        clockKnown = true; clockTick = tick; clockPartial = partial;
     }
     int layer() { return layer; }
     long tick() { return started; }

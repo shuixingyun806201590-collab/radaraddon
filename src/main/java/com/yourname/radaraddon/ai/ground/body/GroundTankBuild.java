@@ -351,6 +351,29 @@ public final class GroundTankBuild {
 			step = 2;
 			return;
 		}
+        if (step == 2 && bp.unarmed()) {
+            if (com.yourname.radaraddon.arena.TaovAiBridge.pooled(shipId)) {
+                finish(false, "TAOV truck returned to pool during initialization");
+                return;
+            }
+            AABB bounds = VsPhysics.localBounds(ship);
+            boolean core = false;
+            if (bounds != null) for (BlockPos p : BlockPos.betweenClosed(
+                    BlockPos.containing(bounds.minX, bounds.minY, bounds.minZ),
+                    BlockPos.containing(bounds.maxX, bounds.maxY, bounds.maxZ))) {
+                BlockEntity be = ExistingBlockEntities.get(yard(), p);
+                if (be instanceof com.yourname.radaraddon.ai.ground.core.GroundCoreBlockEntity) {
+                    telYard = p.immutable(); core = true; break;
+                }
+            }
+            if (++waited < 10) return; // allow wheel attachments and physics mass to settle
+            double mass = GroundTaovTurret.inertiaMass(ship);
+            String hp = core ? GroundTaovTurret.rebaseline(yard(), ship, mass) : "not reset (no ground core)";
+            if (!hp.startsWith("not ")) {
+                finish(true, "ship " + shipId + " TAOV truck, full-health mass " + hp);
+            } else if (waited >= TAOV_MOUNT_WAIT) finish(false, "TAOV truck initialization: " + hp);
+            return;
+        }
 		if (step == 2 && bp.rcws()) {
 			// GV-16: the IFV's heavy RCWS is one block entity (TAOV loads its ammo tag a few ticks after the blocks): nothing to assemble
 			telYard = GroundRcwsGun.find(level, shipId);

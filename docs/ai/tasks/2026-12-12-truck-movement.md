@@ -23,3 +23,13 @@
 - 首次生成挂钩不会凭空让从未生成的区块落盘；要求玩家到达前真实建成仍需预算化预生成。已有存档必须走增量施工及保护/日志路径，不能用新世界生成逻辑覆盖玩家建筑。当前没有承诺零区块票或后台建造零成本。
 
 构建/部署：源码 fb52ddc7f，reobfJar/sealCores 成功（2m39s），已快进合入 integrate-20261014。检测游戏退出后已备份旧 B1DFB107、部署海猴 2C817B95，复制回读 SHA256 一致。发行及备份目录 D:/CodexBuilds/releases/truck-movement-20261212-013135。未启动游戏；实机与专服待验。卡车未加入车队任务、奖励或战区自动实体化。
+
+
+## TAOV 纠正与云影修复（同日追加）
+用户要求改包，并指出必须参照坦克完整 TAOV 流程。参考 Claude 的 `工作经验/tech/TK-026-ai-enemies-guide.md`、GV-9、GV-16 和 `ground-reuse.md`：上一版仅 VS 造船是错误接线，现予以纠正。
+- 卡车增加 ai_schematic / ai_manager（沿用 T-72 管理设定），独立 radaraddon:truck TAOV 蓝图；truck_test 独立手动类别，未接入随机生成器。注意 TAOV 的 weight=0 不等于禁止随机抽取，隔离依靠类别。
+- GroundTankSpawner 对 truck 必须走 TAOV，不允许缺模板时退回 legacy。TAOV 池分配→加载→按核心车头旋转→等待核心与物理质量→管理器满血质量重置→无武装完成。轮胎仍由既有 GroundPilots/导航驱动，无新增战斗或运输调度。
+- 回池先停止 goto，再删除整个 pilot，避免池船号复用继承旧车型锁定/驾驶意图。
+- 用户 farmesh-flight-1797010821066 样本 3888 帧，sky_flash_ticks 与 storm_event_count 均为 0；51 次时间小幅回退。旧云影计划器遇负时间差直接使 ready 失效，阴影归零再渐入。改为本地单调调度时钟，保留云密度冻结的原始时间；超过20tick大回退、过期、夜间/位置/太阳变化继续失效。未修改闪电或雷声频率。
+- 检查：原生产计划器在小回退断言失败，新版通过；3888帧/51次回退重放无回退导致的缓存丢失。复现工具 `tools/ai/weather_immersion/lighting/check_shadow_clock.py`，精简原采样时间/太阳字段同目录 CSV；这是 CPU 调度重放，非游戏画面验收。
+- 蓝图两项测试逐格对照源 NBT/轮胎挂点、TAOV 坐标/调色板/BE数据往返与索引注册；jar AI 34份检查无错误（truck 不在 bundled 自动列表为预期提示）。完整构建/部署结果待追加。

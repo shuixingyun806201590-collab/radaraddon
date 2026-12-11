@@ -4,7 +4,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
-- 卡车移动原型 / 本会话 Codex：接入用户卡车.vschem、无武装地面建造分支、核心车型与测试指令；fb52ddc7f已合线、reobf/seal及289驾驶门/蓝图检查过；游戏退出后海猴已换2C817B95，旧B1DF备份；实机待验。追加云影闪亮CPU状态探针，原因未定；道路/城市只核对现状、未改生成系统。[卡](docs/ai/tasks/2026-12-12-truck-movement.md)。
+- 卡车 TAOV 纠正与云影闪亮 / 本会话 Codex：按 TK-026/GV-9/GV-16 修正卡车蓝图、池船生成/质量初始化/回池清理；云影修正小幅时间回退导致缓存失效。当前修改构建中，上一包仍2C817B95。
 - 战区随机 VS 停刷 / 本会话 Codex：仅改 CampaignRuntime 随机巡逻生成、MixinTaovAiSpawnBoost 战区自然生成拦截；保留固定防空、遇袭增援、显式战斗及存量单位；af15792cc封存通过，海猴已换B1DFB107/旧C730备份，实机待验。[卡](docs/ai/tasks/2026-12-12-warzone-ambient-stop.md)。
 - HUD/吊舱/PAC复查 / 本会话 Codex：[卡](docs/ai/tasks/2026-12-11-eo-camera-decoys.md)。源码72fc2faa87c3已快进合入integrate-20261014，保留R1–R4；PAC同节点4秒CD、吊舱相机、干扰弹船坞误判、四联合并/续发、ARM自动与HMS单次锁定。77+18+13+40、光电2429、R3两模式各11805过，reobf/seal完成。海猴已换C730B05D，退出后复制/回读一致；旧27CE2B18备份D:/CodexBuilds/releases/hud-pac-20261212-003358。主385/ext16需双端同版；PAC掉帧未闭环，trace start stacks/stop采样；实机/专服待验。
 - 战区低空/PAC及R1–R4组包 / 本会话 Codex：[交付卡](docs/ai/tasks/2026-12-11-flight-stalls.md)。已纠正R1命名误认：R1=PR39 HUD虚线，R2=PR40视觉生成，R3=PR41武器栏，R4=PR42爆炸处理；四分支/14生产blob全部核对，清单docs/ai/evidence/sead-r1-r4-integration-20261211.json。源码b238b4e73e54/clean已推GitHub，27CE2B18完整编译/reobf/seal并部署海猴；旧3781备份D:/CodexBuilds/flight-stalls-1211/integrated-r1-r4-20261211-222622。R1 24072、R3两模式各11805、R4 142242本机通过；R2保持255+5已验原码。真实画面/爆炸/性能A/B待验，专服未同步；原PAC/Tor/HUD筛选/天气等保留。

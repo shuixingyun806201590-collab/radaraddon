@@ -28,3 +28,6 @@
 
 ## 卡车导入（2026-12-12，移动原型）
 地面驾驶本来支持 CT-1 轮胎，勿把坦克差速直接写给汽车。求解器用轮胎 forwardShip 判定前40%轴距为转向轮；用户卡车驾驶室在 +X，原轮胎却 facing=west，会选后双轴。导入同时翻 facing 与 side，保持挂点不变而恢复前轴转向。原VMod无AI核心，空格补核心并保存 DriveModel=truck，重进仍选6m轴距模型；构建支路需显式 unarmed，不能把没有炮当组装失败。蓝图/NBT/几何回归与原驾驶289门通过，实机未验；详见 [测试卡](../../docs/ai/tasks/2026-12-12-truck-movement.md)。
+
+
+同日纠正：只有地面核心与 VS 船不等于 TAOV 敌人。卡车也必须注册 TAOV 蓝图/单位、补 ai_manager、复用 GroundTaovSpawn 池船流程、以真实惯性质量设置满血质量；无炮只跳过武器组装。缺 truck 模板直接失败，不隐式退回旧造船。回池需删除 pilot（含 modelPinned），仅 driver.reset 会保留旧车型。参考 TK-026 与 GV-16 已有同类 IFV 教训。

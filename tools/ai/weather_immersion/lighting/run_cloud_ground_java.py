@@ -6,6 +6,7 @@ Shader execution is covered independently by cloud_ground_gpu.py.
 """
 from __future__ import annotations
 import argparse
+import os
 import hashlib
 import json
 from pathlib import Path
@@ -24,10 +25,10 @@ PREFIX = 'src/main/java/' + PACKAGE + '/'
 
 def execute(root, classpath, before_state=None, jdk=None):
     names = ['CloudGroundShadow.java', 'CloudGroundShadowPlan.java', 'CloudGlState.java', 'CloudPixelUnpack.java']
-    sources = {PACKAGE + '/' + n: (root / (PREFIX + n)).read_text() for n in names}
+    sources = {PACKAGE + '/' + n: (root / (PREFIX + n)).read_text(encoding='utf-8') for n in names}
     if before_state:
-        sources[PACKAGE + '/CloudGlState.java'] = before_state.read_text()
-    test = Path(__file__).with_name('CloudGroundShadowChecks.java').read_text()
+        sources[PACKAGE + '/CloudGlState.java'] = before_state.read_text(encoding='utf-8')
+    test = Path(__file__).with_name('CloudGroundShadowChecks.java').read_text(encoding='utf-8')
     recorder = GL.replace('    public static final Set<Integer> textures', '    public static int draws;\n    public static void glDrawArrays(int mode,int first,int count){draws++;}\n    public static final Set<Integer> textures')
     constants = sorted(set(re.findall(r'\bGL_[A-Z0-9_]+\b', recorder + test + ''.join(sources.values()))))
     declarations = '\n'.join('public static final int ' + name + '=' + str(
@@ -60,7 +61,7 @@ final class CloudProgram {
         java = str(jdk / 'bin/java') if jdk else 'java'
         command = [*compiler, '-cp', classpath, '-d', str(output), *map(str, work.rglob('*.java'))]
         compiled = subprocess.run(command, capture_output=True, text=True)
-        ran = subprocess.run([java, '-XX:-UsePerfData', '-cp', str(output) + ':' + classpath,
+        ran = subprocess.run([java, '-XX:-UsePerfData', '-cp', str(output) + os.pathsep + classpath,
                               PACKAGE.replace('/', '.') + '.CloudGroundShadowChecks'], capture_output=True, text=True) if compiled.returncode == 0 else None
     return {'scope': 'Four complete production classes; actual official MC1.20.1 Vec3; GL/program/logging/config recorded boundaries. Not full Forge.',
             'before_state': str(before_state) if before_state else None,
@@ -78,7 +79,7 @@ if __name__ == '__main__':
     parser.add_argument('--jdk', type=Path)
     parser.add_argument('--report', type=Path, required=True)
     args = parser.parse_args()
-    result = execute(args.root, args.classpath_file.read_text().strip(), args.before_state, args.jdk)
+    result = execute(args.root, args.classpath_file.read_text(encoding='utf-8').strip(), args.before_state, args.jdk)
     args.report.parent.mkdir(parents=True, exist_ok=True); args.report.write_text(json.dumps(result, indent=2) + '\n')
     print(json.dumps(result, indent=2))
     raise SystemExit(result['compile_exit'] or result['run_exit'] or 0)
