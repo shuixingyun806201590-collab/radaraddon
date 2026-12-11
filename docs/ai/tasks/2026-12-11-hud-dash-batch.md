@@ -17,3 +17,5 @@ Optimized path emits the old rectangles into one shared RenderType.gui buffer pe
 `python tools/ai/sead_optimization_20261211/hud_batch/run_check.py`: 24,072 exact rectangle/ARGB/winding checks with real production helper + stubs, baseline source checks. One buffer lookup per line. Test-only stubs NOT present in src/main.
 - Static integration and isolated Java17 compile PASS. Must preserve expected old counterexample on baseline (old code has no helper). Real Forge build, Oculus/BSL pixel equality, client Spark A/B and low-altitude gameplay **NOT_RUN**; not signed off, not deployed.
 - Future: inspect separate `StoresVisuals.blitIcon` 4.1% inclusive hotspot under real GL test before considering item icon caching. Also prioritize C2ME / vanilla terrain generation concurrency with a separate owner. No multi-system blind tuning.
+
+- 本机统一合线回执：R1/PR39、R2/PR40、R3/PR41、R4/PR42均包含于b238b4e73e54；完整编译/reobf/seal通过，27CE2B18已部署海猴并备份3781。专项结果与实机未验边界见[统一交付卡](2026-12-11-flight-stalls.md)。

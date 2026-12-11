@@ -12,3 +12,5 @@ Acceptance:
 4. No cached snapshots survive logout; do not regress custom item renderers or dynamic effects.
 All unrun items NOT_RUN; no merge/deploy without independent review.
 Tech index checked; the previous fleet-icon atlas GPU regression is the relevant invalid approach.
+
+- 本机统一合线回执：R1/PR39、R2/PR40、R3/PR41、R4/PR42均包含于b238b4e73e54；完整编译/reobf/seal通过，27CE2B18已部署海猴并备份3781。专项结果与实机未验边界见[统一交付卡](2026-12-11-flight-stalls.md)。
