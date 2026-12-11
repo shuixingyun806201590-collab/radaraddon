@@ -17,6 +17,16 @@ import java.util.*;
 public final class CampaignRuntime {
     private CampaignRuntime(){}
     public static boolean enabled(ServerLevel l){return VsPhysics.isLiveLevel(l)&&l.dimension()==Level.OVERWORLD&&CampaignSavedData.get(l).enabled;}
+    /** Stop TAOV natural encounters inside the campaign footprint, including captured/excluded holes.
+     * Called only from natural generation; explicit battles and other dimensions keep their own rules.
+     */
+    public static boolean blocksAmbientSpawn(ServerLevel l,double x,double z){
+        if(!VsPhysics.isLiveLevel(l)||l.dimension()!=Level.OVERWORLD)return false;
+        CampaignSavedData d=CampaignSavedData.get(l);
+        if(!d.enabled||!d.initialized)return false;
+        for(CampaignRegion r:d.regions)if(CampaignSingleZone.inside(r.x,r.z,x,z))return true;
+        return false;
+    }
     /** Hot path (TAOV targeting mixins, entity join, flying weapons, sensors): O(1) by contact id or indexed ship id. */
     public static CampaignUnit unit(ServerLevel l,long id){if(id<=0||!VsPhysics.isLiveLevel(l)||l.dimension()!=Level.OVERWORLD)return null;CampaignSavedData d=CampaignSavedData.get(l);CampaignUnit u=d.contacts.get(id);return u!=null?u:d.byShip(id);}
     public static CampaignUnit component(CampaignSavedData d,CampaignNode n,CampaignKind k){if(n==null)return null;for(CampaignUnit u:d.units.values())if(u.node==n.id&&u.kind==k&&!u.retired)return u;return null;}
@@ -341,22 +351,7 @@ public final class CampaignRuntime {
         if(supply&&n.coastal()&&n.battleStart>=0&&d.clock>n.battleStart&&d.clock%(reload*2)==0)for(CampaignUnit launcher:d.units.values())if(launcher.node==n.id&&launcher.kind==CampaignKind.ASM&&launcher.alive()&&launcher.ammo<CampaignUnit.ASM_ROUNDS){launcher.ammo++;d.setDirty();}
         if(!CampaignPacCycle.manages(n)&&supply&&n.battleStart>=0&&d.clock>n.battleStart&&d.clock%reload==0){boolean both=(d.clock/reload)%2==0;for(CampaignKind k:new CampaignKind[]{CampaignKind.PAC2,CampaignKind.PAC3}){if(k==CampaignKind.PAC2&&!both)continue;CampaignUnit launcher=component(d,n,k);if(launcher!=null&&launcher.alive()&&launcher.ammo<(k==CampaignKind.PAC3?12:4)){launcher.ammo++;d.setDirty();}}}
         if(CampaignPacTest.active(d))return; // single-node fixture: no patrols, reinforcements or ambient raids
-        if(!n.depot()&&supply&&componentAlive(d,n,CampaignKind.COMMAND)&&d.clock>=n.nextPatrol){d.setDirty();
-            long groups=d.units.values().stream().filter(u->u.node==n.id&&u.kind==CampaignKind.FIGHTER&&u.alive()&&!u.reinforcement).map(u->u.group).distinct().count();
-            Random r=new Random(l.getSeed()^d.clock^n.id);int count=d.config.patrolSize(r);
-            int route=CampaignPatrol.pickRoute(d,n,CampaignKind.FIGHTER,r);
-            if(groups<d.config.get("patrol_groups")&&n.reserve>0){int group=(int)d.nextId;for(int i=0;i<Math.min(count,n.reserve);i++){CampaignUnit u=newUnit(d,n,CampaignKind.FIGHTER,n.pos.add(i*45,Math.max(220,n.pos.y+140)-n.pos.y,0));u.group=group;u.vel=new Vec3(0,0,u.kind.speed);u.route=route;}n.reserve-=Math.min(count,n.reserve);}
-            long min=d.config.ticks("patrol_min"),max=d.config.ticks("patrol_max");n.nextPatrol=d.clock+min+r.nextLong(Math.max(1,max-min+1));
-            // 舰艇单独判定（用户 10-19 复查：原来与轰炸机/直升机共用 1/3 再三选一，且本区有任一架就不再出舰，几乎刷不出来）：
-            // 本区没有存活舰艇时每个巡逻周期 1/2 出一艘（节点 1800–3400 格内要有深水，内陆节点不出）。
-            if(n.reserve>0&&r.nextInt(2)==0&&d.units.values().stream().noneMatch(u->zoneOf(d,u.node)==n.zone&&u.alive()&&u.kind==CampaignKind.SHIP)&&CampaignTerrain.spawnShip(l,d,n))n.reserve--;
-            // 轰炸机/直升机也走巡逻航线：发现玩家船就攻击；轰炸机发现飞机就返航并呼叫战斗机，直升机不理飞机（engage）。
-            // 直升机单独判定（用户 10-23 "始终没有看到直升机"）：原来与轰炸机共用 1/3 再二选一、且本区有任一架轰炸机就不出，
-            // 预备队又先被战斗机/舰艇抽空，一个巡逻周期出直升机的机会不到 1/6；驾机的玩家又只会招来战斗机增援。
-            // 现在本区没有存活直升机时每个巡逻周期 1/2 出一架，轰炸机仍是 1/3，各看各的。
-            if(n.reserve>0&&r.nextInt(2)==0&&d.units.values().stream().noneMatch(u->zoneOf(d,u.node)==n.zone&&u.alive()&&u.kind==CampaignKind.HELI))patrolAircraft(d,n,CampaignKind.HELI,r);
-            if(n.reserve>0&&r.nextInt(3)==0&&d.units.values().stream().noneMatch(u->zoneOf(d,u.node)==n.zone&&u.alive()&&u.kind==CampaignKind.BOMBER))patrolAircraft(d,n,CampaignKind.BOMBER,r);
-        }
+        // Ambient patrol spawning removed: encounters will be explicit, bounded objectives.
         if(n.battleStart>=0&&d.clock-n.lastCombat>d.config.ticks("lost_contact")){
             if(n.inTransit!=null){CampaignUnit u=d.units.get(n.inTransit);if(u!=null)u.task="RETURN";CampaignReinforcements.arrived(n,d.clock,d.config);}CampaignReinforcements.end(n,d.clock,d.config);
         }
@@ -386,9 +381,6 @@ public final class CampaignRuntime {
         CampaignUnit u=newUnit(d,source,lead,source.pos.add(0,lead==CampaignKind.BOMBER?200:lead==CampaignKind.HELI?HELI_ALT:220,0));reinforce(u,n,hostile,lastKnown,lastSeen);source.reserve--;if(slot(lead)==CampaignKind.FIGHTER)fighters--;else bombers--;
         if(source.reserve>0&&fighters>0){CampaignUnit wing=newUnit(d,source,CampaignKind.FIGHTER,source.pos.add(45,226,0));reinforce(wing,n,hostile,lastKnown,lastSeen);source.reserve--;}
         n.inTransit=u.id;n.dispatched++;d.setDirty();
-    }
-    private static void patrolAircraft(CampaignSavedData d,CampaignNode n,CampaignKind k,Random r){
-        CampaignUnit b=newUnit(d,n,k,n.pos.add(0,k==CampaignKind.HELI?HELI_ALT:200,0));b.group=(int)d.nextId;b.route=CampaignPatrol.pickRoute(d,n,k,r);n.reserve--;
     }
     static final double RETASK_RANGE=8000;
     /** 虚拟飞机等实体化时盘旋的半径：materialize 的 0.7（默认 1260 格），在刷出圈内、离玩家够远。 */
