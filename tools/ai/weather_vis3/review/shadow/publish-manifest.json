@@ -1,0 +1,50 @@
+{
+  "reviewer": "/root/weather_vis3_independent/shadow_review",
+  "source_candidate": "9196133104d029709dae6e787163e1261a32d811",
+  "scope_verdict": "SHADOW_DIAGNOSTIC_PASSED; no production change or live-game claim",
+  "files": [
+    {
+      "path": "tools/ai/weather_vis3/review/shadow/REPORT.md",
+      "bytes": 4667,
+      "sha256": "2ef227d65ca2412f9538580f80c14c3ba4c26d0bb9477a910d2bff945adef61d",
+      "git_blob": "fc9491940df99d8920975bc9c2e3cd6c4c7ca66f"
+    },
+    {
+      "path": "tools/ai/weather_vis3/review/shadow/identity-and-commands.json",
+      "bytes": 3916,
+      "sha256": "bd275f467fbc05804787a2cc534864b790a07bfcffbab45cd0c0819c22c63ee4",
+      "git_blob": "2afb3a5c8f1002da2348880aefa32c10f54be6d7"
+    },
+    {
+      "path": "tools/ai/weather_vis3/review/shadow/gpu-results.json",
+      "bytes": 3026,
+      "sha256": "c914dda1acbb1cabdff4fad4c81fc9259054997708b8a3579bd7c95879a239c5",
+      "git_blob": "9251331c631b61f5df5bddeb3d92ace393dcf4cf"
+    },
+    {
+      "path": "tools/ai/weather_vis3/review/shadow/schedule/results.json",
+      "bytes": 4159,
+      "sha256": "9899b5fcb5c4160d9c94bc11184c38a584fefc28d7918431457a06b432104f13",
+      "git_blob": "c8247d3e5149c19c1e7039586ee8265823a2909d"
+    },
+    {
+      "path": "tools/ai/weather_vis3/review/shadow/schedule/compile.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "git_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+    },
+    {
+      "path": "tools/ai/weather_vis3/review/shadow/schedule/run.txt",
+      "bytes": 2358,
+      "sha256": "09d6f027484d9f52ff1d14e11d79249444bf81583fb01fbb0557c7d68ec60e50",
+      "git_blob": "cb0967c6a62058dbddb41fca21cada35729e93ea"
+    }
+  ],
+  "include_this_manifest_also": true,
+  "excluded": [
+    "compiled classes",
+    "duplicated production/test source",
+    "large raw data"
+  ],
+  "production_changes": false
+}

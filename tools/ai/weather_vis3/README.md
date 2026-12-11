@@ -13,6 +13,10 @@ Frozen production baseline: `integrate-20261014@d9bae296ad9dbe427f21bc34760e2275
 
 The 52 relevant frozen production files were independently read from the remote directories and matched locally in [baseline-identity.json](baseline-identity.json). The three changed production files are listed in [source-identity.json](source-identity.json). No packet fields, deterministic weather rules, sound gates, shadow algorithm or cloud geometry change in this task.
 
+## Independent review
+
+The independent reviewer and two independent sub-reviewers approved the published source after rerunning the targeted suites, exact-old-source counterexamples, unchanged original assertions, source identity and server-side merge preview. See [review/FINAL.md](review/FINAL.md). The two superseded brightness-proxy failures remain explicit; no full-build or live-game pass is implied. Final merge/readback and ownership release are separate publisher steps.
+
 ## Reproduction boundaries
 
 Use component READMEs for exact commands and inputs. [runtime/restore_runtime.py](runtime/restore_runtime.py) restores the prior recorded upstream artifact hashes and an official Temurin JDK17; it writes only the supplied output directory. [runtime/restore-results.json](runtime/restore-results.json) records this turn's verified artifacts and actual Mojmap remap. [runtime/input-assets.json](runtime/input-assets.json) binds the exactly reproduced shape/noise inputs to their formal hashes. Dependencies and generated binary assets are not committed here.

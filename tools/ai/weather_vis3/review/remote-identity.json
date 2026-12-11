@@ -1,0 +1,1327 @@
+{
+  "repository": "shuixingyun806201590-collab/radaraddon",
+  "source": "9196133104d029709dae6e787163e1261a32d811",
+  "head": "9c305c5a0c319f64b333b0156efb4d6d751f6480",
+  "base": "d9bae296ad9dbe427f21bc34760e2275e1f64f1d",
+  "source_blobs": {
+    "frag": "f7fc68240140d2954f03a5a6b90291af6d4882e5",
+    "visual": "09e6123a010b90f5573b3b4caf469b5edca38a72",
+    "coverage": "41184536d9618847ffd5001647c57a18fec80c84"
+  },
+  "initial_task_blob": "3786b4bdadc385d24f950aeedbb06d62c87c07ee",
+  "legacy_test_blob": "ce19655e118a74da5b6e19277fcd5125036d017e",
+  "merge_base": "d9bae296ad9dbe427f21bc34760e2275e1f64f1d",
+  "publish_paths": 74,
+  "doc_changed": [
+    "docs/ai/tasks/2026-12-11-weather-rain-lighting.md"
+  ],
+  "fixed_acceptance_unchanged": true,
+  "publication_compare": {
+    "repository_full_name": "shuixingyun806201590-collab/radaraddon",
+    "base": "0cb16398afe9faf4cfe1140af365540b0f20b6c4",
+    "head": "9196133104d029709dae6e787163e1261a32d811",
+    "status": "ahead",
+    "ahead_by": 1,
+    "behind_by": 0,
+    "total_commits": 1,
+    "too_large": null,
+    "base_commit": {
+      "sha": "0cb16398afe9faf4cfe1140af365540b0f20b6c4",
+      "url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/commits/0cb16398afe9faf4cfe1140af365540b0f20b6c4",
+      "html_url": "https://github.com/shuixingyun806201590-collab/radaraddon/commit/0cb16398afe9faf4cfe1140af365540b0f20b6c4"
+    },
+    "merge_base_commit": {
+      "sha": "0cb16398afe9faf4cfe1140af365540b0f20b6c4",
+      "url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/commits/0cb16398afe9faf4cfe1140af365540b0f20b6c4",
+      "html_url": "https://github.com/shuixingyun806201590-collab/radaraddon/commit/0cb16398afe9faf4cfe1140af365540b0f20b6c4"
+    },
+    "files": [
+      {
+        "filename": "docs/ai/tasks/2026-12-11-weather-rain-lighting.md",
+        "status": "modified",
+        "additions": 14,
+        "deletions": 9,
+        "changes": 23,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/StormSkyFlashCoverage.java",
+        "status": "added",
+        "additions": 31,
+        "deletions": 0,
+        "changes": 31,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/StormWeatherVisual.java",
+        "status": "modified",
+        "additions": 4,
+        "deletions": 2,
+        "changes": 6,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/resources/assets/radaraddon/shaders/cloud/precipitation.frag",
+        "status": "modified",
+        "additions": 3,
+        "deletions": 3,
+        "changes": 6,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/README.md",
+        "status": "added",
+        "additions": 20,
+        "deletions": 0,
+        "changes": 20,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/baseline-identity.json",
+        "status": "added",
+        "additions": 216,
+        "deletions": 0,
+        "changes": 216,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/compile/evidence/compile.txt",
+        "status": "added",
+        "additions": 0,
+        "deletions": 0,
+        "changes": 0,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/compile/evidence/results.json",
+        "status": "added",
+        "additions": 336,
+        "deletions": 0,
+        "changes": 336,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/compile/full-build-result.json",
+        "status": "added",
+        "additions": 17,
+        "deletions": 0,
+        "changes": 17,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/compile/full-build.txt",
+        "status": "added",
+        "additions": 28,
+        "deletions": 0,
+        "changes": 28,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/flash/README.md",
+        "status": "added",
+        "additions": 38,
+        "deletions": 0,
+        "changes": 38,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/flash/RealSkyColumnChecks.java",
+        "status": "added",
+        "additions": 58,
+        "deletions": 0,
+        "changes": 58,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/flash/SkyFlashChecks.java",
+        "status": "added",
+        "additions": 149,
+        "deletions": 0,
+        "changes": 149,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/flash/evidence/baseline/api/compile.txt",
+        "status": "added",
+        "additions": 0,
+        "deletions": 0,
+        "changes": 0,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/flash/evidence/baseline/behavior/compile.txt",
+        "status": "added",
+        "additions": 0,
+        "deletions": 0,
+        "changes": 0,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/flash/evidence/baseline/results.json",
+        "status": "added",
+        "additions": 541,
+        "deletions": 0,
+        "changes": 541,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/flash/evidence/current/api/compile.txt",
+        "status": "added",
+        "additions": 0,
+        "deletions": 0,
+        "changes": 0,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/flash/evidence/current/behavior/compile.txt",
+        "status": "added",
+        "additions": 0,
+        "deletions": 0,
+        "changes": 0,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/flash/evidence/current/results.json",
+        "status": "added",
+        "additions": 541,
+        "deletions": 0,
+        "changes": 541,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/flash/evidence/real-column/compile.txt",
+        "status": "added",
+        "additions": 0,
+        "deletions": 0,
+        "changes": 0,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/flash/evidence/real-column/results.json",
+        "status": "added",
+        "additions": 198,
+        "deletions": 0,
+        "changes": 198,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/flash/evidence/real-column/run.txt",
+        "status": "added",
+        "additions": 1,
+        "deletions": 0,
+        "changes": 1,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/flash/evidence/summary.json",
+        "status": "added",
+        "additions": 93,
+        "deletions": 0,
+        "changes": 93,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/flash/inspect_vanilla.py",
+        "status": "added",
+        "additions": 58,
+        "deletions": 0,
+        "changes": 58,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/flash/publish-manifest.json",
+        "status": "added",
+        "additions": 148,
+        "deletions": 0,
+        "changes": 148,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/flash/real_column.py",
+        "status": "added",
+        "additions": 57,
+        "deletions": 0,
+        "changes": 57,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/flash/reference/ChunkMap$TrackedEntity.txt",
+        "status": "added",
+        "additions": 99,
+        "deletions": 0,
+        "changes": 99,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/flash/reference/ChunkMap.txt",
+        "status": "added",
+        "additions": 16,
+        "deletions": 0,
+        "changes": 16,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/flash/reference/ClientLevel.txt",
+        "status": "added",
+        "additions": 71,
+        "deletions": 0,
+        "changes": 71,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/flash/reference/EntityType.txt",
+        "status": "added",
+        "additions": 22,
+        "deletions": 0,
+        "changes": 22,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/flash/reference/LightTexture.txt",
+        "status": "added",
+        "additions": 36,
+        "deletions": 0,
+        "changes": 36,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/flash/reference/LightningBolt.txt",
+        "status": "added",
+        "additions": 30,
+        "deletions": 0,
+        "changes": 30,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/flash/reference/artifact.json",
+        "status": "added",
+        "additions": 88,
+        "deletions": 0,
+        "changes": 88,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/flash/run.py",
+        "status": "added",
+        "additions": 146,
+        "deletions": 0,
+        "changes": 146,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/rain/README.md",
+        "status": "added",
+        "additions": 42,
+        "deletions": 0,
+        "changes": 42,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/rain/evidence/baseline/checks.json",
+        "status": "added",
+        "additions": 275,
+        "deletions": 0,
+        "changes": 275,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/rain/evidence/baseline/results.json",
+        "status": "added",
+        "additions": 1305,
+        "deletions": 0,
+        "changes": 1305,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/rain/evidence/current/checks.json",
+        "status": "added",
+        "additions": 275,
+        "deletions": 0,
+        "changes": 275,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/rain/evidence/current/night-fixture-comparison.png",
+        "status": "added",
+        "additions": 0,
+        "deletions": 0,
+        "changes": 0,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/rain/evidence/current/rain-fixture-comparison.png",
+        "status": "added",
+        "additions": 0,
+        "deletions": 0,
+        "changes": 0,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/rain/evidence/current/results.json",
+        "status": "added",
+        "additions": 1286,
+        "deletions": 0,
+        "changes": 1286,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/rain/evidence/initial-prerequisites.json",
+        "status": "added",
+        "additions": 23,
+        "deletions": 0,
+        "changes": 23,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/rain/evidence/java-runtime.txt",
+        "status": "added",
+        "additions": 3,
+        "deletions": 0,
+        "changes": 3,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/rain/evidence/retained-1300.txt",
+        "status": "added",
+        "additions": 1,
+        "deletions": 0,
+        "changes": 1,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/rain/evidence/retained-1724.txt",
+        "status": "added",
+        "additions": 1,
+        "deletions": 0,
+        "changes": 1,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/rain/evidence/retained-258/checks.json",
+        "status": "added",
+        "additions": 260,
+        "deletions": 0,
+        "changes": 260,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/rain/evidence/retained-258/results.json",
+        "status": "added",
+        "additions": 1097,
+        "deletions": 0,
+        "changes": 1097,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/rain/evidence/retained-27.txt",
+        "status": "added",
+        "additions": 1,
+        "deletions": 0,
+        "changes": 1,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/rain/evidence/retained-identity.json",
+        "status": "added",
+        "additions": 27,
+        "deletions": 0,
+        "changes": 27,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/rain/evidence/retained-trajectory/gpu-results.json",
+        "status": "added",
+        "additions": 20,
+        "deletions": 0,
+        "changes": 20,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/rain/evidence/retained-trajectory/trajectory.json",
+        "status": "added",
+        "additions": 8,
+        "deletions": 0,
+        "changes": 8,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/rain/evidence/summary.json",
+        "status": "added",
+        "additions": 52,
+        "deletions": 0,
+        "changes": 52,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/rain/publish-manifest.json",
+        "status": "added",
+        "additions": 133,
+        "deletions": 0,
+        "changes": 133,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/rain/softness_gpu.py",
+        "status": "added",
+        "additions": 326,
+        "deletions": 0,
+        "changes": 326,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/runtime/input-assets.json",
+        "status": "added",
+        "additions": 10,
+        "deletions": 0,
+        "changes": 10,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/runtime/jdk-provenance.json",
+        "status": "added",
+        "additions": 24,
+        "deletions": 0,
+        "changes": 24,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/runtime/restore-results.json",
+        "status": "added",
+        "additions": 546,
+        "deletions": 0,
+        "changes": 546,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/runtime/restore_runtime.py",
+        "status": "added",
+        "additions": 110,
+        "deletions": 0,
+        "changes": 110,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/shadow/REPORT.md",
+        "status": "added",
+        "additions": 41,
+        "deletions": 0,
+        "changes": 41,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/shadow/ShadowScheduleProbe.java",
+        "status": "added",
+        "additions": 65,
+        "deletions": 0,
+        "changes": 65,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/shadow/environment-probe.json",
+        "status": "added",
+        "additions": 7,
+        "deletions": 0,
+        "changes": 7,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/shadow/gpu-results.json",
+        "status": "added",
+        "additions": 101,
+        "deletions": 0,
+        "changes": 101,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/shadow/initial-host21-compile.txt",
+        "status": "added",
+        "additions": 3,
+        "deletions": 0,
+        "changes": 3,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/shadow/initial-host21-results.json",
+        "status": "added",
+        "additions": 11,
+        "deletions": 0,
+        "changes": 11,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/shadow/probe_gpu.py",
+        "status": "added",
+        "additions": 112,
+        "deletions": 0,
+        "changes": 112,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/shadow/publish-manifest.json",
+        "status": "added",
+        "additions": 80,
+        "deletions": 0,
+        "changes": 80,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/shadow/run_schedule.py",
+        "status": "added",
+        "additions": 30,
+        "deletions": 0,
+        "changes": 30,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/shadow/schedule/compile.txt",
+        "status": "added",
+        "additions": 0,
+        "deletions": 0,
+        "changes": 0,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/shadow/schedule/results.json",
+        "status": "added",
+        "additions": 154,
+        "deletions": 0,
+        "changes": 154,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/shadow/schedule/run.txt",
+        "status": "added",
+        "additions": 16,
+        "deletions": 0,
+        "changes": 16,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/shadow/source-identity.json",
+        "status": "added",
+        "additions": 30,
+        "deletions": 0,
+        "changes": 30,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/source-identity.json",
+        "status": "added",
+        "additions": 20,
+        "deletions": 0,
+        "changes": 20,
+        "previous_filename": null
+      },
+      {
+        "filename": "工作经验/INDEX.md",
+        "status": "modified",
+        "additions": 1,
+        "deletions": 1,
+        "changes": 2,
+        "previous_filename": null
+      },
+      {
+        "filename": "工作经验/lessons/weather-rain-thunder-scope.md",
+        "status": "modified",
+        "additions": 8,
+        "deletions": 0,
+        "changes": 8,
+        "previous_filename": null
+      }
+    ]
+  },
+  "source_compare": {
+    "repository_full_name": "shuixingyun806201590-collab/radaraddon",
+    "base": "d9bae296ad9dbe427f21bc34760e2275e1f64f1d",
+    "head": "9196133104d029709dae6e787163e1261a32d811",
+    "status": "ahead",
+    "ahead_by": 3,
+    "behind_by": 0,
+    "total_commits": 3,
+    "too_large": null,
+    "base_commit": {
+      "sha": "d9bae296ad9dbe427f21bc34760e2275e1f64f1d",
+      "url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/commits/d9bae296ad9dbe427f21bc34760e2275e1f64f1d",
+      "html_url": "https://github.com/shuixingyun806201590-collab/radaraddon/commit/d9bae296ad9dbe427f21bc34760e2275e1f64f1d"
+    },
+    "merge_base_commit": {
+      "sha": "d9bae296ad9dbe427f21bc34760e2275e1f64f1d",
+      "url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/commits/d9bae296ad9dbe427f21bc34760e2275e1f64f1d",
+      "html_url": "https://github.com/shuixingyun806201590-collab/radaraddon/commit/d9bae296ad9dbe427f21bc34760e2275e1f64f1d"
+    },
+    "files": [
+      {
+        "filename": "AGENTS_HANDOFF.md",
+        "status": "modified",
+        "additions": 1,
+        "deletions": 0,
+        "changes": 1,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/tasks/2026-12-11-weather-rain-lighting.md",
+        "status": "added",
+        "additions": 73,
+        "deletions": 0,
+        "changes": 73,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/StormSkyFlashCoverage.java",
+        "status": "added",
+        "additions": 31,
+        "deletions": 0,
+        "changes": 31,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/StormWeatherVisual.java",
+        "status": "modified",
+        "additions": 4,
+        "deletions": 2,
+        "changes": 6,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/resources/assets/radaraddon/shaders/cloud/precipitation.frag",
+        "status": "modified",
+        "additions": 3,
+        "deletions": 3,
+        "changes": 6,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/README.md",
+        "status": "added",
+        "additions": 20,
+        "deletions": 0,
+        "changes": 20,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/baseline-identity.json",
+        "status": "added",
+        "additions": 216,
+        "deletions": 0,
+        "changes": 216,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/compile/evidence/compile.txt",
+        "status": "added",
+        "additions": 0,
+        "deletions": 0,
+        "changes": 0,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/compile/evidence/results.json",
+        "status": "added",
+        "additions": 336,
+        "deletions": 0,
+        "changes": 336,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/compile/full-build-result.json",
+        "status": "added",
+        "additions": 17,
+        "deletions": 0,
+        "changes": 17,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/compile/full-build.txt",
+        "status": "added",
+        "additions": 28,
+        "deletions": 0,
+        "changes": 28,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/flash/README.md",
+        "status": "added",
+        "additions": 38,
+        "deletions": 0,
+        "changes": 38,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/flash/RealSkyColumnChecks.java",
+        "status": "added",
+        "additions": 58,
+        "deletions": 0,
+        "changes": 58,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/flash/SkyFlashChecks.java",
+        "status": "added",
+        "additions": 149,
+        "deletions": 0,
+        "changes": 149,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/flash/evidence/baseline/api/compile.txt",
+        "status": "added",
+        "additions": 0,
+        "deletions": 0,
+        "changes": 0,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/flash/evidence/baseline/behavior/compile.txt",
+        "status": "added",
+        "additions": 0,
+        "deletions": 0,
+        "changes": 0,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/flash/evidence/baseline/results.json",
+        "status": "added",
+        "additions": 541,
+        "deletions": 0,
+        "changes": 541,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/flash/evidence/current/api/compile.txt",
+        "status": "added",
+        "additions": 0,
+        "deletions": 0,
+        "changes": 0,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/flash/evidence/current/behavior/compile.txt",
+        "status": "added",
+        "additions": 0,
+        "deletions": 0,
+        "changes": 0,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/flash/evidence/current/results.json",
+        "status": "added",
+        "additions": 541,
+        "deletions": 0,
+        "changes": 541,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/flash/evidence/real-column/compile.txt",
+        "status": "added",
+        "additions": 0,
+        "deletions": 0,
+        "changes": 0,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/flash/evidence/real-column/results.json",
+        "status": "added",
+        "additions": 198,
+        "deletions": 0,
+        "changes": 198,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/flash/evidence/real-column/run.txt",
+        "status": "added",
+        "additions": 1,
+        "deletions": 0,
+        "changes": 1,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/flash/evidence/summary.json",
+        "status": "added",
+        "additions": 93,
+        "deletions": 0,
+        "changes": 93,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/flash/inspect_vanilla.py",
+        "status": "added",
+        "additions": 58,
+        "deletions": 0,
+        "changes": 58,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/flash/publish-manifest.json",
+        "status": "added",
+        "additions": 148,
+        "deletions": 0,
+        "changes": 148,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/flash/real_column.py",
+        "status": "added",
+        "additions": 57,
+        "deletions": 0,
+        "changes": 57,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/flash/reference/ChunkMap$TrackedEntity.txt",
+        "status": "added",
+        "additions": 99,
+        "deletions": 0,
+        "changes": 99,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/flash/reference/ChunkMap.txt",
+        "status": "added",
+        "additions": 16,
+        "deletions": 0,
+        "changes": 16,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/flash/reference/ClientLevel.txt",
+        "status": "added",
+        "additions": 71,
+        "deletions": 0,
+        "changes": 71,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/flash/reference/EntityType.txt",
+        "status": "added",
+        "additions": 22,
+        "deletions": 0,
+        "changes": 22,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/flash/reference/LightTexture.txt",
+        "status": "added",
+        "additions": 36,
+        "deletions": 0,
+        "changes": 36,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/flash/reference/LightningBolt.txt",
+        "status": "added",
+        "additions": 30,
+        "deletions": 0,
+        "changes": 30,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/flash/reference/artifact.json",
+        "status": "added",
+        "additions": 88,
+        "deletions": 0,
+        "changes": 88,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/flash/run.py",
+        "status": "added",
+        "additions": 146,
+        "deletions": 0,
+        "changes": 146,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/rain/README.md",
+        "status": "added",
+        "additions": 42,
+        "deletions": 0,
+        "changes": 42,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/rain/evidence/baseline/checks.json",
+        "status": "added",
+        "additions": 275,
+        "deletions": 0,
+        "changes": 275,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/rain/evidence/baseline/results.json",
+        "status": "added",
+        "additions": 1305,
+        "deletions": 0,
+        "changes": 1305,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/rain/evidence/current/checks.json",
+        "status": "added",
+        "additions": 275,
+        "deletions": 0,
+        "changes": 275,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/rain/evidence/current/night-fixture-comparison.png",
+        "status": "added",
+        "additions": 0,
+        "deletions": 0,
+        "changes": 0,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/rain/evidence/current/rain-fixture-comparison.png",
+        "status": "added",
+        "additions": 0,
+        "deletions": 0,
+        "changes": 0,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/rain/evidence/current/results.json",
+        "status": "added",
+        "additions": 1286,
+        "deletions": 0,
+        "changes": 1286,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/rain/evidence/initial-prerequisites.json",
+        "status": "added",
+        "additions": 23,
+        "deletions": 0,
+        "changes": 23,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/rain/evidence/java-runtime.txt",
+        "status": "added",
+        "additions": 3,
+        "deletions": 0,
+        "changes": 3,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/rain/evidence/retained-1300.txt",
+        "status": "added",
+        "additions": 1,
+        "deletions": 0,
+        "changes": 1,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/rain/evidence/retained-1724.txt",
+        "status": "added",
+        "additions": 1,
+        "deletions": 0,
+        "changes": 1,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/rain/evidence/retained-258/checks.json",
+        "status": "added",
+        "additions": 260,
+        "deletions": 0,
+        "changes": 260,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/rain/evidence/retained-258/results.json",
+        "status": "added",
+        "additions": 1097,
+        "deletions": 0,
+        "changes": 1097,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/rain/evidence/retained-27.txt",
+        "status": "added",
+        "additions": 1,
+        "deletions": 0,
+        "changes": 1,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/rain/evidence/retained-identity.json",
+        "status": "added",
+        "additions": 27,
+        "deletions": 0,
+        "changes": 27,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/rain/evidence/retained-trajectory/gpu-results.json",
+        "status": "added",
+        "additions": 20,
+        "deletions": 0,
+        "changes": 20,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/rain/evidence/retained-trajectory/trajectory.json",
+        "status": "added",
+        "additions": 8,
+        "deletions": 0,
+        "changes": 8,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/rain/evidence/summary.json",
+        "status": "added",
+        "additions": 52,
+        "deletions": 0,
+        "changes": 52,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/rain/publish-manifest.json",
+        "status": "added",
+        "additions": 133,
+        "deletions": 0,
+        "changes": 133,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/rain/softness_gpu.py",
+        "status": "added",
+        "additions": 326,
+        "deletions": 0,
+        "changes": 326,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/runtime/input-assets.json",
+        "status": "added",
+        "additions": 10,
+        "deletions": 0,
+        "changes": 10,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/runtime/jdk-provenance.json",
+        "status": "added",
+        "additions": 24,
+        "deletions": 0,
+        "changes": 24,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/runtime/restore-results.json",
+        "status": "added",
+        "additions": 546,
+        "deletions": 0,
+        "changes": 546,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/runtime/restore_runtime.py",
+        "status": "added",
+        "additions": 110,
+        "deletions": 0,
+        "changes": 110,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/shadow/REPORT.md",
+        "status": "added",
+        "additions": 41,
+        "deletions": 0,
+        "changes": 41,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/shadow/ShadowScheduleProbe.java",
+        "status": "added",
+        "additions": 65,
+        "deletions": 0,
+        "changes": 65,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/shadow/environment-probe.json",
+        "status": "added",
+        "additions": 7,
+        "deletions": 0,
+        "changes": 7,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/shadow/gpu-results.json",
+        "status": "added",
+        "additions": 101,
+        "deletions": 0,
+        "changes": 101,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/shadow/initial-host21-compile.txt",
+        "status": "added",
+        "additions": 3,
+        "deletions": 0,
+        "changes": 3,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/shadow/initial-host21-results.json",
+        "status": "added",
+        "additions": 11,
+        "deletions": 0,
+        "changes": 11,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/shadow/probe_gpu.py",
+        "status": "added",
+        "additions": 112,
+        "deletions": 0,
+        "changes": 112,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/shadow/publish-manifest.json",
+        "status": "added",
+        "additions": 80,
+        "deletions": 0,
+        "changes": 80,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/shadow/run_schedule.py",
+        "status": "added",
+        "additions": 30,
+        "deletions": 0,
+        "changes": 30,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/shadow/schedule/compile.txt",
+        "status": "added",
+        "additions": 0,
+        "deletions": 0,
+        "changes": 0,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/shadow/schedule/results.json",
+        "status": "added",
+        "additions": 154,
+        "deletions": 0,
+        "changes": 154,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/shadow/schedule/run.txt",
+        "status": "added",
+        "additions": 16,
+        "deletions": 0,
+        "changes": 16,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/shadow/source-identity.json",
+        "status": "added",
+        "additions": 30,
+        "deletions": 0,
+        "changes": 30,
+        "previous_filename": null
+      },
+      {
+        "filename": "tools/ai/weather_vis3/source-identity.json",
+        "status": "added",
+        "additions": 20,
+        "deletions": 0,
+        "changes": 20,
+        "previous_filename": null
+      },
+      {
+        "filename": "工作经验/INDEX.md",
+        "status": "modified",
+        "additions": 1,
+        "deletions": 1,
+        "changes": 2,
+        "previous_filename": null
+      },
+      {
+        "filename": "工作经验/lessons/weather-rain-thunder-scope.md",
+        "status": "modified",
+        "additions": 8,
+        "deletions": 0,
+        "changes": 8,
+        "previous_filename": null
+      }
+    ]
+  },
+  "documentation_compare": {
+    "repository_full_name": "shuixingyun806201590-collab/radaraddon",
+    "base": "9196133104d029709dae6e787163e1261a32d811",
+    "head": "9c305c5a0c319f64b333b0156efb4d6d751f6480",
+    "status": "ahead",
+    "ahead_by": 1,
+    "behind_by": 0,
+    "total_commits": 1,
+    "too_large": null,
+    "base_commit": {
+      "sha": "9196133104d029709dae6e787163e1261a32d811",
+      "url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/commits/9196133104d029709dae6e787163e1261a32d811",
+      "html_url": "https://github.com/shuixingyun806201590-collab/radaraddon/commit/9196133104d029709dae6e787163e1261a32d811"
+    },
+    "merge_base_commit": {
+      "sha": "9196133104d029709dae6e787163e1261a32d811",
+      "url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/commits/9196133104d029709dae6e787163e1261a32d811",
+      "html_url": "https://github.com/shuixingyun806201590-collab/radaraddon/commit/9196133104d029709dae6e787163e1261a32d811"
+    },
+    "files": [
+      {
+        "filename": "docs/ai/tasks/2026-12-11-weather-rain-lighting.md",
+        "status": "modified",
+        "additions": 1,
+        "deletions": 1,
+        "changes": 2,
+        "previous_filename": null
+      }
+    ]
+  },
+  "integration_compare": {
+    "repository_full_name": "shuixingyun806201590-collab/radaraddon",
+    "base": "d9bae296ad9dbe427f21bc34760e2275e1f64f1d",
+    "head": "39cdcfa3942d4609f18218a8d4f3394b85554175",
+    "status": "ahead",
+    "ahead_by": 2,
+    "behind_by": 0,
+    "total_commits": 2,
+    "too_large": null,
+    "base_commit": {
+      "sha": "d9bae296ad9dbe427f21bc34760e2275e1f64f1d",
+      "url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/commits/d9bae296ad9dbe427f21bc34760e2275e1f64f1d",
+      "html_url": "https://github.com/shuixingyun806201590-collab/radaraddon/commit/d9bae296ad9dbe427f21bc34760e2275e1f64f1d"
+    },
+    "merge_base_commit": {
+      "sha": "d9bae296ad9dbe427f21bc34760e2275e1f64f1d",
+      "url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/commits/d9bae296ad9dbe427f21bc34760e2275e1f64f1d",
+      "html_url": "https://github.com/shuixingyun806201590-collab/radaraddon/commit/d9bae296ad9dbe427f21bc34760e2275e1f64f1d"
+    },
+    "files": [
+      {
+        "filename": "AGENTS_HANDOFF.md",
+        "status": "modified",
+        "additions": 1,
+        "deletions": 0,
+        "changes": 1,
+        "previous_filename": null
+      }
+    ]
+  },
+  "current_task_blob": "a23761bdc928368f433fca5dc1da78ab7dadf1ba",
+  "old_visual_blob": "2b785d47b3a06df514c855872aa579625f07ff37",
+  "pr": {
+    "number": 38,
+    "head": "9c305c5a0c319f64b333b0156efb4d6d751f6480",
+    "base": "39cdcfa3942d4609f18218a8d4f3394b85554175",
+    "mergeable": true,
+    "draft": true
+  },
+  "read_independently": true,
+  "retrieved_handoff_blob": "8dc904d4f7dd73bd52b366ed2b20f3a72bedd2e7",
+  "latest_integration": "39cdcfa3942d4609f18218a8d4f3394b85554175"
+}

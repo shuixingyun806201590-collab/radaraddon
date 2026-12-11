@@ -1,0 +1,25 @@
+{
+  "result": "FAIL",
+  "checks": 258,
+  "failed": [
+    "day_sky: light rain has at least 100 clear pixels in every sampled frame",
+    "night: light rain has at least 100 clear pixels in every sampled frame"
+  ],
+  "ratios": {
+    "day_ground": {
+      "light": 68.33746479245707,
+      "moderate": 7.748822479575132,
+      "heavy": 2.401625127167725
+    },
+    "day_sky": {
+      "light": 66.52119791296796,
+      "moderate": 7.746413244049237,
+      "heavy": 2.401572720191987
+    },
+    "night": {
+      "light": 179.71658309622555,
+      "moderate": 20.419265536885597,
+      "heavy": 6.328787566939198
+    }
+  }
+}

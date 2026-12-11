@@ -1,0 +1,1097 @@
+{
+  "result": "FAIL",
+  "candidate": "current",
+  "checks": 258,
+  "failed": [
+    "day_sky: light rain has at least 100 clear pixels in every sampled frame",
+    "night: light rain has at least 100 clear pixels in every sampled frame"
+  ],
+  "renderer": "llvmpipe (LLVM 19.1.7, 256 bits)",
+  "gl_version": "4.5 (Core Profile) Mesa 25.0.7-2+deb13u1",
+  "baseline": {
+    "commit": "67a2fd3a7b8bd06916bfcb84caee1da5a9f04b3e",
+    "vertex_blob": "122cf51881c633ef81c8a26ad1e833b29877e10f",
+    "fragment_blob": "04697b3a299a7acb8786a8a2f858919b2dd9e7dd"
+  },
+  "production_sources": [
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/precipitation.vert",
+      "sha256": "ca57e98f871a92f51ff5ad08624c13cd94a64f90ec703f140d38bd034b777a5d",
+      "git_blob": "736507da3f29fc708100260f12857754b881f587"
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/precipitation.frag",
+      "sha256": "90d1df40e09561ae8232f94eee9964c7769c3f0b690e990bae389e0f3da9f560",
+      "git_blob": "f7fc68240140d2954f03a5a6b90291af6d4882e5"
+    }
+  ],
+  "resolution": [
+    640,
+    360
+  ],
+  "times_ticks": [
+    0,
+    3,
+    7,
+    11,
+    19,
+    30,
+    43,
+    63
+  ],
+  "scenes": {
+    "day_ground": {
+      "light": {
+        "amount": 0.15,
+        "old_mean": {
+          "contrast_pixels": 6.875,
+          "contrast_energy": 0.43337109278708474,
+          "peak_contrast": 0.03218815416097641
+        },
+        "new_mean": {
+          "contrast_pixels": 398.625,
+          "contrast_energy": 29.615481795406048,
+          "peak_contrast": 0.12913111165165903
+        },
+        "energy_ratio": 68.33746479245707,
+        "old_frames": [
+          {
+            "contrast_pixels": 0,
+            "contrast_energy": 0.21382251918136844,
+            "peak_contrast": 0.02379615545272827
+          },
+          {
+            "contrast_pixels": 6,
+            "contrast_energy": 0.4234593671542383,
+            "peak_contrast": 0.03771723747253418
+          },
+          {
+            "contrast_pixels": 6,
+            "contrast_energy": 0.6028435260039546,
+            "peak_contrast": 0.03768487215042114
+          },
+          {
+            "contrast_pixels": 17,
+            "contrast_energy": 0.8350193491560202,
+            "peak_contrast": 0.03190948009490967
+          },
+          {
+            "contrast_pixels": 6,
+            "contrast_energy": 0.3396254593116024,
+            "peak_contrast": 0.039769142270088195
+          },
+          {
+            "contrast_pixels": 7,
+            "contrast_energy": 0.33360695242702737,
+            "peak_contrast": 0.030605956315994262
+          },
+          {
+            "contrast_pixels": 0,
+            "contrast_energy": 0.17850673705160405,
+            "peak_contrast": 0.016552850008010864
+          },
+          {
+            "contrast_pixels": 13,
+            "contrast_energy": 0.5400848320108629,
+            "peak_contrast": 0.039469539523124694
+          }
+        ],
+        "new_frames": [
+          {
+            "contrast_pixels": 221,
+            "contrast_energy": 14.884664585290553,
+            "peak_contrast": 0.12115631937980652
+          },
+          {
+            "contrast_pixels": 248,
+            "contrast_energy": 19.63068151801646,
+            "peak_contrast": 0.13408018589019777
+          },
+          {
+            "contrast_pixels": 377,
+            "contrast_energy": 29.195474337337615,
+            "peak_contrast": 0.13405196309089662
+          },
+          {
+            "contrast_pixels": 415,
+            "contrast_energy": 31.46416041731656,
+            "peak_contrast": 0.13545252323150636
+          },
+          {
+            "contrast_pixels": 445,
+            "contrast_energy": 36.040084985790855,
+            "peak_contrast": 0.13564942717552186
+          },
+          {
+            "contrast_pixels": 403,
+            "contrast_energy": 29.14280187219203,
+            "peak_contrast": 0.1117104434967041
+          },
+          {
+            "contrast_pixels": 770,
+            "contrast_energy": 51.730511758623734,
+            "peak_contrast": 0.1255235815048218
+          },
+          {
+            "contrast_pixels": 310,
+            "contrast_energy": 24.83547488868058,
+            "peak_contrast": 0.13542444944381715
+          }
+        ]
+      },
+      "moderate": {
+        "amount": 0.5,
+        "old_mean": {
+          "contrast_pixels": 447.375,
+          "contrast_energy": 33.49511332049788,
+          "peak_contrast": 0.12547455109655858
+        },
+        "new_mean": {
+          "contrast_pixels": 2501.875,
+          "contrast_energy": 259.5476870537904,
+          "peak_contrast": 0.21924469560384752
+        },
+        "energy_ratio": 7.748822479575132,
+        "old_frames": [
+          {
+            "contrast_pixels": 248,
+            "contrast_energy": 16.715993822513227,
+            "peak_contrast": 0.11538450360298157
+          },
+          {
+            "contrast_pixels": 281,
+            "contrast_energy": 21.61176538854659,
+            "peak_contrast": 0.13078182876110078
+          },
+          {
+            "contrast_pixels": 432,
+            "contrast_energy": 32.99085858076633,
+            "peak_contrast": 0.13074637889862062
+          },
+          {
+            "contrast_pixels": 444,
+            "contrast_energy": 35.30714650809587,
+            "peak_contrast": 0.13249178171157838
+          },
+          {
+            "contrast_pixels": 506,
+            "contrast_energy": 40.30897426247418,
+            "peak_contrast": 0.13267765879631044
+          },
+          {
+            "contrast_pixels": 477,
+            "contrast_energy": 32.739337134955534,
+            "peak_contrast": 0.10877104043960571
+          },
+          {
+            "contrast_pixels": 845,
+            "contrast_energy": 60.564781332312236,
+            "peak_contrast": 0.12053786158561706
+          },
+          {
+            "contrast_pixels": 346,
+            "contrast_energy": 27.722049534319048,
+            "peak_contrast": 0.13240535497665407
+          }
+        ],
+        "new_frames": [
+          {
+            "contrast_pixels": 1980,
+            "contrast_energy": 180.80391883194272,
+            "peak_contrast": 0.20657373905181886
+          },
+          {
+            "contrast_pixels": 1578,
+            "contrast_energy": 148.74778236180367,
+            "peak_contrast": 0.20620049476623536
+          },
+          {
+            "contrast_pixels": 2351,
+            "contrast_energy": 254.09809735208577,
+            "peak_contrast": 0.21535499334335328
+          },
+          {
+            "contrast_pixels": 4210,
+            "contrast_energy": 448.92022863954134,
+            "peak_contrast": 0.20689110398292543
+          },
+          {
+            "contrast_pixels": 2168,
+            "contrast_energy": 227.08605142831627,
+            "peak_contrast": 0.20721681356430055
+          },
+          {
+            "contrast_pixels": 2115,
+            "contrast_energy": 227.1388277715427,
+            "peak_contrast": 0.20700605154037477
+          },
+          {
+            "contrast_pixels": 3948,
+            "contrast_energy": 418.10956622034143,
+            "peak_contrast": 0.24038921236991884
+          },
+          {
+            "contrast_pixels": 1665,
+            "contrast_energy": 171.4770238247496,
+            "peak_contrast": 0.26432515621185304
+          }
+        ]
+      },
+      "heavy": {
+        "amount": 1.0,
+        "old_mean": {
+          "contrast_pixels": 2631.875,
+          "contrast_energy": 319.44312196519047,
+          "peak_contrast": 0.28023885503411294
+        },
+        "new_mean": {
+          "contrast_pixels": 6127.375,
+          "contrast_energy": 767.1826284125057,
+          "peak_contrast": 0.32189631402492525
+        },
+        "energy_ratio": 2.401625127167725,
+        "old_frames": [
+          {
+            "contrast_pixels": 2161,
+            "contrast_energy": 217.0089186879975,
+            "peak_contrast": 0.2642652535438538
+          },
+          {
+            "contrast_pixels": 1851,
+            "contrast_energy": 202.2967068165523,
+            "peak_contrast": 0.3509789252281189
+          },
+          {
+            "contrast_pixels": 2560,
+            "contrast_energy": 310.97456372290674,
+            "peak_contrast": 0.26485215067863466
+          },
+          {
+            "contrast_pixels": 4171,
+            "contrast_energy": 541.7966685137135,
+            "peak_contrast": 0.2649918043613434
+          },
+          {
+            "contrast_pixels": 2451,
+            "contrast_energy": 303.4818295776827,
+            "peak_contrast": 0.26540048360824586
+          },
+          {
+            "contrast_pixels": 2070,
+            "contrast_energy": 260.8545653855783,
+            "peak_contrast": 0.2650264346599579
+          },
+          {
+            "contrast_pixels": 3880,
+            "contrast_energy": 492.7344577601535,
+            "peak_contrast": 0.26357240915298463
+          },
+          {
+            "contrast_pixels": 1911,
+            "contrast_energy": 226.39726525693956,
+            "peak_contrast": 0.3028233790397644
+          }
+        ],
+        "new_frames": [
+          {
+            "contrast_pixels": 5635,
+            "contrast_energy": 640.0544770139438,
+            "peak_contrast": 0.2760045671463013
+          },
+          {
+            "contrast_pixels": 4257,
+            "contrast_energy": 512.278391042946,
+            "peak_contrast": 0.4043188834190369
+          },
+          {
+            "contrast_pixels": 6017,
+            "contrast_energy": 745.3154606679063,
+            "peak_contrast": 0.29568748116493226
+          },
+          {
+            "contrast_pixels": 9094,
+            "contrast_energy": 1202.9739647045715,
+            "peak_contrast": 0.32795913457870485
+          },
+          {
+            "contrast_pixels": 5743,
+            "contrast_energy": 714.5999001628144,
+            "peak_contrast": 0.2764833116531372
+          },
+          {
+            "contrast_pixels": 4966,
+            "contrast_energy": 624.2733494287711,
+            "peak_contrast": 0.27632732629776
+          },
+          {
+            "contrast_pixels": 9114,
+            "contrast_energy": 1177.2211724317056,
+            "peak_contrast": 0.35217626333236696
+          },
+          {
+            "contrast_pixels": 4193,
+            "contrast_energy": 520.7443118473869,
+            "peak_contrast": 0.3662135446071625
+          }
+        ]
+      }
+    },
+    "day_sky": {
+      "light": {
+        "amount": 0.15,
+        "old_mean": {
+          "contrast_pixels": 0.0,
+          "contrast_energy": 0.21705362678187873,
+          "peak_contrast": 0.015686602592468235
+        },
+        "new_mean": {
+          "contrast_pixels": 213.25,
+          "contrast_energy": 14.438667264884838,
+          "peak_contrast": 0.06293095767498014
+        },
+        "energy_ratio": 66.52119791296796,
+        "old_frames": [
+          {
+            "contrast_pixels": 0,
+            "contrast_energy": 0.11005912542956953,
+            "peak_contrast": 0.011596829891204807
+          },
+          {
+            "contrast_pixels": 0,
+            "contrast_energy": 0.21222347975390976,
+            "peak_contrast": 0.01838114976882932
+          },
+          {
+            "contrast_pixels": 0,
+            "contrast_energy": 0.29964431524890456,
+            "peak_contrast": 0.01836535453796384
+          },
+          {
+            "contrast_pixels": 0,
+            "contrast_energy": 0.41279243708270386,
+            "peak_contrast": 0.015550823211669895
+          },
+          {
+            "contrast_pixels": 0,
+            "contrast_energy": 0.17136785507815855,
+            "peak_contrast": 0.019381136894226048
+          },
+          {
+            "contrast_pixels": 0,
+            "contrast_energy": 0.16843469143527567,
+            "peak_contrast": 0.014915556907653782
+          },
+          {
+            "contrast_pixels": 0,
+            "contrast_energy": 0.09284762621539588,
+            "peak_contrast": 0.008066864013671848
+          },
+          {
+            "contrast_pixels": 0,
+            "contrast_energy": 0.269059484011112,
+            "peak_contrast": 0.01923510551452634
+          }
+        ],
+        "new_frames": [
+          {
+            "contrast_pixels": 73,
+            "contrast_energy": 7.259737293726348,
+            "peak_contrast": 0.059044451713561985
+          },
+          {
+            "contrast_pixels": 122,
+            "contrast_energy": 9.572672750955961,
+            "peak_contrast": 0.06534287452697751
+          },
+          {
+            "contrast_pixels": 207,
+            "contrast_energy": 14.233980443483718,
+            "peak_contrast": 0.0653291058540344
+          },
+          {
+            "contrast_pixels": 204,
+            "contrast_energy": 15.339607932573687,
+            "peak_contrast": 0.0660116386413574
+          },
+          {
+            "contrast_pixels": 267,
+            "contrast_energy": 17.56964586496962,
+            "peak_contrast": 0.06610760211944577
+          },
+          {
+            "contrast_pixels": 231,
+            "contrast_energy": 14.208309581285839,
+            "peak_contrast": 0.05444118499755857
+          },
+          {
+            "contrast_pixels": 408,
+            "contrast_energy": 25.216203601366363,
+            "peak_contrast": 0.06117287397384641
+          },
+          {
+            "contrast_pixels": 194,
+            "contrast_energy": 12.109180650717157,
+            "peak_contrast": 0.06599792957305906
+          }
+        ]
+      },
+      "moderate": {
+        "amount": 0.5,
+        "old_mean": {
+          "contrast_pixels": 237.75,
+          "contrast_energy": 16.329368172890067,
+          "peak_contrast": 0.06114899486303327
+        },
+        "new_mean": {
+          "contrast_pixels": 1775.625,
+          "contrast_energy": 126.49403388143172,
+          "peak_contrast": 0.10684708625078199
+        },
+        "energy_ratio": 7.746413244049237,
+        "old_frames": [
+          {
+            "contrast_pixels": 75,
+            "contrast_energy": 8.152212269312274,
+            "peak_contrast": 0.0562317085266113
+          },
+          {
+            "contrast_pixels": 133,
+            "contrast_energy": 10.53813311577453,
+            "peak_contrast": 0.06373545646667478
+          },
+          {
+            "contrast_pixels": 212,
+            "contrast_energy": 16.08362737179411,
+            "peak_contrast": 0.06371817111968991
+          },
+          {
+            "contrast_pixels": 239,
+            "contrast_energy": 17.212449996477485,
+            "peak_contrast": 0.06456878900527951
+          },
+          {
+            "contrast_pixels": 286,
+            "contrast_energy": 19.650050611502056,
+            "peak_contrast": 0.06465938806533811
+          },
+          {
+            "contrast_pixels": 240,
+            "contrast_energy": 15.961046247488378,
+            "peak_contrast": 0.05300864696502683
+          },
+          {
+            "contrast_pixels": 503,
+            "contrast_energy": 29.52150036335594,
+            "peak_contrast": 0.058743150234222385
+          },
+          {
+            "contrast_pixels": 214,
+            "contrast_energy": 13.51592540741576,
+            "peak_contrast": 0.06452664852142331
+          }
+        ],
+        "new_frames": [
+          {
+            "contrast_pixels": 1273,
+            "contrast_energy": 88.11892838001842,
+            "peak_contrast": 0.10067203760147092
+          },
+          {
+            "contrast_pixels": 1040,
+            "contrast_energy": 72.49669555664657,
+            "peak_contrast": 0.10049006462097165
+          },
+          {
+            "contrast_pixels": 1737,
+            "contrast_energy": 123.83821783781639,
+            "peak_contrast": 0.10495141267776487
+          },
+          {
+            "contrast_pixels": 3100,
+            "contrast_energy": 218.78307588339425,
+            "peak_contrast": 0.10082671165466306
+          },
+          {
+            "contrast_pixels": 1506,
+            "contrast_energy": 110.67414666414851,
+            "peak_contrast": 0.10098537921905515
+          },
+          {
+            "contrast_pixels": 1526,
+            "contrast_energy": 110.69986415386789,
+            "peak_contrast": 0.10088268041610715
+          },
+          {
+            "contrast_pixels": 2836,
+            "contrast_energy": 203.7677319741306,
+            "peak_contrast": 0.11715170860290525
+          },
+          {
+            "contrast_pixels": 1187,
+            "contrast_energy": 83.57361060143113,
+            "peak_contrast": 0.12881669521331784
+          }
+        ]
+      },
+      "heavy": {
+        "amount": 1.0,
+        "old_mean": {
+          "contrast_pixels": 1933.25,
+          "contrast_energy": 155.68359077096574,
+          "peak_contrast": 0.13657210141420362
+        },
+        "new_mean": {
+          "contrast_pixels": 4583.25,
+          "contrast_energy": 373.88546457708435,
+          "peak_contrast": 0.15687352538108823
+        },
+        "energy_ratio": 2.401572720191987,
+        "old_frames": [
+          {
+            "contrast_pixels": 1411,
+            "contrast_energy": 105.76315427065487,
+            "peak_contrast": 0.1287874889373779
+          },
+          {
+            "contrast_pixels": 1244,
+            "contrast_energy": 98.59331821203827,
+            "peak_contrast": 0.17104670524597165
+          },
+          {
+            "contrast_pixels": 1895,
+            "contrast_energy": 151.55650983334175,
+            "peak_contrast": 0.129073531627655
+          },
+          {
+            "contrast_pixels": 3143,
+            "contrast_energy": 264.04564689875224,
+            "peak_contrast": 0.12914154052734372
+          },
+          {
+            "contrast_pixels": 1843,
+            "contrast_energy": 147.9049938440382,
+            "peak_contrast": 0.12934073925018308
+          },
+          {
+            "contrast_pixels": 1606,
+            "contrast_energy": 127.130987792021,
+            "peak_contrast": 0.12915846824645993
+          },
+          {
+            "contrast_pixels": 2942,
+            "contrast_energy": 240.1355799365101,
+            "peak_contrast": 0.12844982862472532
+          },
+          {
+            "contrast_pixels": 1382,
+            "contrast_energy": 110.33853538036942,
+            "peak_contrast": 0.14757850885391233
+          }
+        ],
+        "new_frames": [
+          {
+            "contrast_pixels": 4118,
+            "contrast_energy": 311.9306352162417,
+            "peak_contrast": 0.134508581161499
+          },
+          {
+            "contrast_pixels": 3151,
+            "contrast_energy": 249.6601129937229,
+            "peak_contrast": 0.197041482925415
+          },
+          {
+            "contrast_pixels": 4475,
+            "contrast_energy": 363.22869104862764,
+            "peak_contrast": 0.14410081624984739
+          },
+          {
+            "contrast_pixels": 7059,
+            "contrast_energy": 586.2645951986366,
+            "peak_contrast": 0.15982815742492673
+          },
+          {
+            "contrast_pixels": 4249,
+            "contrast_energy": 348.25972431183413,
+            "peak_contrast": 0.13474187374114988
+          },
+          {
+            "contrast_pixels": 3736,
+            "contrast_energy": 304.2398777771052,
+            "peak_contrast": 0.13466587781906125
+          },
+          {
+            "contrast_pixels": 6904,
+            "contrast_energy": 573.7141514587455,
+            "peak_contrast": 0.17163023471832273
+          },
+          {
+            "contrast_pixels": 2974,
+            "contrast_energy": 253.78592861176108,
+            "peak_contrast": 0.17847117900848386
+          }
+        ]
+      }
+    },
+    "night": {
+      "light": {
+        "amount": 0.15,
+        "old_mean": {
+          "contrast_pixels": 0.0,
+          "contrast_energy": 0.07491383096241577,
+          "peak_contrast": 0.005552896223962309
+        },
+        "new_mean": {
+          "contrast_pixels": 196.25,
+          "contrast_energy": 13.463257727213588,
+          "peak_contrast": 0.058704449720680715
+        },
+        "energy_ratio": 179.71658309622555,
+        "old_frames": [
+          {
+            "contrast_pixels": 0,
+            "contrast_energy": 0.03703869134226068,
+            "peak_contrast": 0.00410515993833542
+          },
+          {
+            "contrast_pixels": 0,
+            "contrast_energy": 0.07320392504372819,
+            "peak_contrast": 0.006506739109754564
+          },
+          {
+            "contrast_pixels": 0,
+            "contrast_energy": 0.10415013134517892,
+            "peak_contrast": 0.00650115489959717
+          },
+          {
+            "contrast_pixels": 0,
+            "contrast_energy": 0.14420364797153695,
+            "peak_contrast": 0.005504822283983232
+          },
+          {
+            "contrast_pixels": 0,
+            "contrast_energy": 0.058741413057234126,
+            "peak_contrast": 0.006860719919204714
+          },
+          {
+            "contrast_pixels": 0,
+            "contrast_energy": 0.0577031560246013,
+            "peak_contrast": 0.005279945135116579
+          },
+          {
+            "contrast_pixels": 0,
+            "contrast_energy": 0.030946269631769496,
+            "peak_contrast": 0.0028555932641029375
+          },
+          {
+            "contrast_pixels": 0,
+            "contrast_energy": 0.09332341328301652,
+            "peak_contrast": 0.006809035241603853
+          }
+        ],
+        "new_frames": [
+          {
+            "contrast_pixels": 70,
+            "contrast_energy": 6.766462780535605,
+            "peak_contrast": 0.055079022347927095
+          },
+          {
+            "contrast_pixels": 116,
+            "contrast_energy": 8.924054976553109,
+            "peak_contrast": 0.06095434904098511
+          },
+          {
+            "contrast_pixels": 184,
+            "contrast_energy": 13.272317532450344,
+            "peak_contrast": 0.060941519141197206
+          },
+          {
+            "contrast_pixels": 199,
+            "contrast_energy": 14.303687583655503,
+            "peak_contrast": 0.06157823085784912
+          },
+          {
+            "contrast_pixels": 231,
+            "contrast_energy": 16.383953940123703,
+            "peak_contrast": 0.06166774958372116
+          },
+          {
+            "contrast_pixels": 206,
+            "contrast_energy": 13.24837197735944,
+            "peak_contrast": 0.05078482061624527
+          },
+          {
+            "contrast_pixels": 388,
+            "contrast_energy": 23.517000481486704,
+            "peak_contrast": 0.057064430713653566
+          },
+          {
+            "contrast_pixels": 176,
+            "contrast_energy": 11.290212545544293,
+            "peak_contrast": 0.06156547546386719
+          }
+        ]
+      },
+      "moderate": {
+        "amount": 0.5,
+        "old_mean": {
+          "contrast_pixels": 0.0,
+          "contrast_energy": 5.778514565900352,
+          "peak_contrast": 0.021646064631640913
+        },
+        "new_mean": {
+          "contrast_pixels": 1700.5,
+          "contrast_energy": 117.99302332988049,
+          "peak_contrast": 0.09967109367251396
+        },
+        "energy_ratio": 20.419265536885597,
+        "old_frames": [
+          {
+            "contrast_pixels": 0,
+            "contrast_energy": 2.8838882669810317,
+            "peak_contrast": 0.01990539759397507
+          },
+          {
+            "contrast_pixels": 0,
+            "contrast_energy": 3.7284753322605155,
+            "peak_contrast": 0.022561641335487367
+          },
+          {
+            "contrast_pixels": 0,
+            "contrast_energy": 5.691523827612784,
+            "peak_contrast": 0.022555524408817293
+          },
+          {
+            "contrast_pixels": 0,
+            "contrast_energy": 6.091114882380154,
+            "peak_contrast": 0.022856632173061373
+          },
+          {
+            "contrast_pixels": 0,
+            "contrast_energy": 6.953997842967894,
+            "peak_contrast": 0.022888692021369936
+          },
+          {
+            "contrast_pixels": 0,
+            "contrast_energy": 5.648133061826613,
+            "peak_contrast": 0.018764482736587526
+          },
+          {
+            "contrast_pixels": 0,
+            "contrast_energy": 10.44840103015342,
+            "peak_contrast": 0.02079442322254181
+          },
+          {
+            "contrast_pixels": 0,
+            "contrast_energy": 4.782582283020403,
+            "peak_contrast": 0.022841723561286928
+          }
+        ],
+        "new_frames": [
+          {
+            "contrast_pixels": 1186,
+            "contrast_energy": 82.1952230706815,
+            "peak_contrast": 0.09391074061393738
+          },
+          {
+            "contrast_pixels": 984,
+            "contrast_energy": 67.62214184552471,
+            "peak_contrast": 0.09374104619026184
+          },
+          {
+            "contrast_pixels": 1669,
+            "contrast_energy": 115.51557900011579,
+            "peak_contrast": 0.09790279150009155
+          },
+          {
+            "contrast_pixels": 2986,
+            "contrast_energy": 204.08390681818165,
+            "peak_contrast": 0.09405501365661621
+          },
+          {
+            "contrast_pixels": 1446,
+            "contrast_energy": 103.23559893667738,
+            "peak_contrast": 0.09420307159423828
+          },
+          {
+            "contrast_pixels": 1486,
+            "contrast_energy": 103.25959211587946,
+            "peak_contrast": 0.09410727202892304
+          },
+          {
+            "contrast_pixels": 2730,
+            "contrast_energy": 190.0770361609761,
+            "peak_contrast": 0.10928362786769867
+          },
+          {
+            "contrast_pixels": 1117,
+            "contrast_energy": 77.9551086910073,
+            "peak_contrast": 0.12016518592834473
+          }
+        ]
+      },
+      "heavy": {
+        "amount": 1.0,
+        "old_mean": {
+          "contrast_pixels": 823.875,
+          "contrast_energy": 55.108432954643305,
+          "peak_contrast": 0.04834500879049301
+        },
+        "new_mean": {
+          "contrast_pixels": 4432.625,
+          "contrast_energy": 348.7695653168489,
+          "peak_contrast": 0.14633766740560533
+        },
+        "energy_ratio": 6.328787566939198,
+        "old_frames": [
+          {
+            "contrast_pixels": 354,
+            "contrast_energy": 37.43714131787458,
+            "peak_contrast": 0.04558934450149536
+          },
+          {
+            "contrast_pixels": 415,
+            "contrast_energy": 34.89908384531775,
+            "peak_contrast": 0.06054863512516022
+          },
+          {
+            "contrast_pixels": 849,
+            "contrast_energy": 53.647491414100315,
+            "peak_contrast": 0.04569059044122696
+          },
+          {
+            "contrast_pixels": 1497,
+            "contrast_energy": 93.46744306013028,
+            "peak_contrast": 0.04571468561887741
+          },
+          {
+            "contrast_pixels": 791,
+            "contrast_energy": 52.354892875999596,
+            "peak_contrast": 0.0457851904630661
+          },
+          {
+            "contrast_pixels": 724,
+            "contrast_energy": 45.00111015886107,
+            "peak_contrast": 0.045720660984516145
+          },
+          {
+            "contrast_pixels": 1339,
+            "contrast_energy": 85.00354396179358,
+            "peak_contrast": 0.04546982228755951
+          },
+          {
+            "contrast_pixels": 622,
+            "contrast_energy": 39.05675700306931,
+            "peak_contrast": 0.05224114090204239
+          }
+        ],
+        "new_frames": [
+          {
+            "contrast_pixels": 4000,
+            "contrast_energy": 290.97568261995957,
+            "peak_contrast": 0.12547476768493654
+          },
+          {
+            "contrast_pixels": 3054,
+            "contrast_energy": 232.887238260359,
+            "peak_contrast": 0.18380789637565614
+          },
+          {
+            "contrast_pixels": 4348,
+            "contrast_energy": 338.82850595936225,
+            "peak_contrast": 0.1344228255748749
+          },
+          {
+            "contrast_pixels": 6739,
+            "contrast_energy": 546.8851954899733,
+            "peak_contrast": 0.14909389793872835
+          },
+          {
+            "contrast_pixels": 4090,
+            "contrast_energy": 324.86486774310515,
+            "peak_contrast": 0.12569241404533388
+          },
+          {
+            "contrast_pixels": 3604,
+            "contrast_energy": 283.80140401423023,
+            "peak_contrast": 0.12562148451805116
+          },
+          {
+            "contrast_pixels": 6734,
+            "contrast_energy": 535.1776891127234,
+            "peak_contrast": 0.16010327816009523
+          },
+          {
+            "contrast_pixels": 2892,
+            "contrast_energy": 236.73593933507843,
+            "peak_contrast": 0.16648477494716646
+          }
+        ]
+      }
+    }
+  },
+  "weather_edge": [
+    {
+      "amount": 0,
+      "contrast_pixels": 0,
+      "contrast_energy": 0.0015106201153969323,
+      "peak_contrast": 6.5565109175214076e-09
+    },
+    {
+      "amount": 0.005,
+      "contrast_pixels": 0,
+      "contrast_energy": 0.0015106201153969323,
+      "peak_contrast": 6.5565109175214076e-09
+    },
+    {
+      "amount": 0.01,
+      "contrast_pixels": 0,
+      "contrast_energy": 0.0015106201153969323,
+      "peak_contrast": 6.5565109175214076e-09
+    },
+    {
+      "amount": 0.0101,
+      "contrast_pixels": 0,
+      "contrast_energy": 0.0015106201153969323,
+      "peak_contrast": 6.5565109175214076e-09
+    },
+    {
+      "amount": 0.011,
+      "contrast_pixels": 0,
+      "contrast_energy": 0.0015106201153969323,
+      "peak_contrast": 6.5565109175214076e-09
+    },
+    {
+      "amount": 0.012,
+      "contrast_pixels": 0,
+      "contrast_energy": 0.0015106201153969323,
+      "peak_contrast": 6.5565109175214076e-09
+    },
+    {
+      "amount": 0.02,
+      "contrast_pixels": 0,
+      "contrast_energy": 0.8955137509089708,
+      "peak_contrast": 0.004550225436687469
+    },
+    {
+      "amount": 0.04,
+      "contrast_pixels": 118,
+      "contrast_energy": 7.897554524241091,
+      "peak_contrast": 0.03439970254898071
+    },
+    {
+      "amount": 0.08,
+      "contrast_pixels": 363,
+      "contrast_energy": 26.92859737157643,
+      "peak_contrast": 0.11593973577022552
+    },
+    {
+      "amount": 0.09999,
+      "contrast_pixels": 380,
+      "contrast_energy": 31.317087040839795,
+      "peak_contrast": 0.13293610453605653
+    },
+    {
+      "amount": 0.10001,
+      "contrast_pixels": 380,
+      "contrast_energy": 31.317999088762406,
+      "peak_contrast": 0.13293659627437593
+    },
+    {
+      "amount": 0.15,
+      "contrast_pixels": 445,
+      "contrast_energy": 36.040084985790855,
+      "peak_contrast": 0.13564942717552186
+    }
+  ],
+  "roof_vertex_cases": [
+    {
+      "pitch": 0,
+      "yaw": 0,
+      "roof": 96.25,
+      "lowest_emitted_vertex": 96.2562484741211,
+      "live_instances": 779
+    },
+    {
+      "pitch": 0,
+      "yaw": 0,
+      "roof": 98.75,
+      "lowest_emitted_vertex": 98.8695297241211,
+      "live_instances": 733
+    },
+    {
+      "pitch": 0,
+      "yaw": 0,
+      "roof": 100.25,
+      "lowest_emitted_vertex": 100.4046859741211,
+      "live_instances": 714
+    },
+    {
+      "pitch": 0,
+      "yaw": 0,
+      "roof": 102.75,
+      "lowest_emitted_vertex": 102.7835922241211,
+      "live_instances": 677
+    },
+    {
+      "pitch": 25,
+      "yaw": 45,
+      "roof": 96.25,
+      "lowest_emitted_vertex": 96.2562484741211,
+      "live_instances": 779
+    },
+    {
+      "pitch": 25,
+      "yaw": 45,
+      "roof": 98.75,
+      "lowest_emitted_vertex": 98.8695297241211,
+      "live_instances": 733
+    },
+    {
+      "pitch": 25,
+      "yaw": 45,
+      "roof": 100.25,
+      "lowest_emitted_vertex": 100.4046859741211,
+      "live_instances": 714
+    },
+    {
+      "pitch": 25,
+      "yaw": 45,
+      "roof": 102.75,
+      "lowest_emitted_vertex": 102.7835922241211,
+      "live_instances": 677
+    },
+    {
+      "pitch": -80,
+      "yaw": 130,
+      "roof": 96.25,
+      "lowest_emitted_vertex": 96.2562484741211,
+      "live_instances": 779
+    },
+    {
+      "pitch": -80,
+      "yaw": 130,
+      "roof": 98.75,
+      "lowest_emitted_vertex": 98.8695297241211,
+      "live_instances": 733
+    },
+    {
+      "pitch": -80,
+      "yaw": 130,
+      "roof": 100.25,
+      "lowest_emitted_vertex": 100.4046859741211,
+      "live_instances": 714
+    },
+    {
+      "pitch": -80,
+      "yaw": 130,
+      "roof": 102.75,
+      "lowest_emitted_vertex": 102.7835922241211,
+      "live_instances": 677
+    }
+  ],
+  "draw_instances": 2176,
+  "stream_bytes": 8192,
+  "live_game": false,
+  "BSL": false,
+  "scope": "Actual production GLSL, depth and renderer blend factors; synthetic columns/backgrounds. Contrast energy and pixel thresholds are regression targets, not a perceptual or FPS guarantee."
+}

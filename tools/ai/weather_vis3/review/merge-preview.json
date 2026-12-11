@@ -1,0 +1,29 @@
+{
+  "pr": 38,
+  "test_merge": "c6918025cc269e0db006b1c0ea9a37b9b5628ba5",
+  "head": "9c305c5a0c319f64b333b0156efb4d6d751f6480",
+  "base": "39cdcfa3942d4609f18218a8d4f3394b85554175",
+  "mergeable": true,
+  "source_blobs": [
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/precipitation.frag",
+      "sha": "f7fc68240140d2954f03a5a6b90291af6d4882e5",
+      "matches": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/StormWeatherVisual.java",
+      "sha": "09e6123a010b90f5573b3b4caf469b5edca38a72",
+      "matches": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/StormSkyFlashCoverage.java",
+      "sha": "41184536d9618847ffd5001647c57a18fec80c84",
+      "matches": true
+    }
+  ],
+  "parents": [
+    "39cdcfa3942d4609f18218a8d4f3394b85554175",
+    "9c305c5a0c319f64b333b0156efb4d6d751f6480"
+  ],
+  "tree": "c26fab1c9d5b7f313d5e19362fa7aa0db568ed85"
+}

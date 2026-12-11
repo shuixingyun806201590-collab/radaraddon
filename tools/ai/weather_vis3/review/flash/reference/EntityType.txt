@@ -1,0 +1,22 @@
+    2086: ldc_w         #1085               // int 2147483647
+    2089: invokevirtual #1063               // Method net/minecraft/world/entity/EntityType$Builder.updateInterval:(I)Lnet/minecraft/world/entity/EntityType$Builder;
+    2092: invokestatic  #1065               // Method register:(Ljava/lang/String;Lnet/minecraft/world/entity/EntityType$Builder;)Lnet/minecraft/world/entity/EntityType;
+    2095: putstatic     #959                // Field LEASH_KNOT:Lnet/minecraft/world/entity/EntityType;
+    2098: ldc_w         #1756               // String lightning_bolt
+    2101: invokedynamic #1763,  0           // InvokeDynamic #67:create:()Lnet/minecraft/world/entity/EntityType$EntityFactory;
+    2106: getstatic     #1079               // Field net/minecraft/world/entity/MobCategory.MISC:Lnet/minecraft/world/entity/MobCategory;
+    2109: invokestatic  #1052               // Method net/minecraft/world/entity/EntityType$Builder.of:(Lnet/minecraft/world/entity/EntityType$EntityFactory;Lnet/minecraft/world/entity/MobCategory;)Lnet/minecraft/world/entity/EntityType$Builder;
+    2112: invokevirtual #1753               // Method net/minecraft/world/entity/EntityType$Builder.noSave:()Lnet/minecraft/world/entity/EntityType$Builder;
+    2115: fconst_0
+    2116: fconst_0
+    2117: invokevirtual #1058               // Method net/minecraft/world/entity/EntityType$Builder.sized:(FF)Lnet/minecraft/world/entity/EntityType$Builder;
+    2120: bipush        16
+    2122: invokevirtual #1061               // Method net/minecraft/world/entity/EntityType$Builder.clientTrackingRange:(I)Lnet/minecraft/world/entity/EntityType$Builder;
+    2125: ldc_w         #1085               // int 2147483647
+    2128: invokevirtual #1063               // Method net/minecraft/world/entity/EntityType$Builder.updateInterval:(I)Lnet/minecraft/world/entity/EntityType$Builder;
+    2131: invokestatic  #1065               // Method register:(Ljava/lang/String;Lnet/minecraft/world/entity/EntityType$Builder;)Lnet/minecraft/world/entity/EntityType;
+    2134: putstatic     #1765               // Field LIGHTNING_BOLT:Lnet/minecraft/world/entity/EntityType;
+    2137: ldc_w         #1767               // String llama
+    2140: invokedynamic #1774,  0           // InvokeDynamic #68:create:()Lnet/minecraft/world/entity/EntityType$EntityFactory;
+    2145: getstatic     #1048               // Field net/minecraft/world/entity/MobCategory.CREATURE:Lnet/minecraft/world/entity/MobCategory;
+    2148: invokestatic  #1052               // Method net/minecraft/world/entity/EntityType$Builder.of:(Lnet/minecraft/world/entity/EntityType$EntityFactory;Lnet/minecraft/world/entity/MobCategory;)Lnet/minecraft/world/entity/EntityType$Builder;
