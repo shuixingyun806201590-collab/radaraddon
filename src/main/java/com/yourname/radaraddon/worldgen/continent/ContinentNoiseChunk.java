@@ -2,6 +2,8 @@ package com.yourname.radaraddon.worldgen.continent;
 
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Aquifer;
+import net.minecraft.world.level.levelgen.DensityFunction;
+import com.yourname.radaraddon.mixin.NoiseChunkWrappedAccess;
 import net.minecraft.world.level.levelgen.NoiseChunk;
 import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
 import net.minecraft.world.level.levelgen.NoiseSettings;
@@ -19,4 +21,13 @@ public final class ContinentNoiseChunk extends NoiseChunk {
 	}
 
 	BlockState state() { return getInterpolatedState(); }
+
+	@Override
+	protected DensityFunction wrap(DensityFunction function) {
+		// Vanilla allocates a bound this::wrapNew even on cache hits. Detached column
+		// construction revisits this graph extensively; reuse its existing map first.
+		// Misses (including a null mapping) retain vanilla creation and exception behavior.
+		DensityFunction cached = ((NoiseChunkWrappedAccess) (Object) this).radaraddon$wrapped().get(function);
+		return cached != null ? cached : super.wrap(function);
+	}
 }
