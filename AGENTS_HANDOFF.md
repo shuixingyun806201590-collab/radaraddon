@@ -4,7 +4,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
-- 公路/城市提前建造 / 本会话 Codex：占用 campaign RoadBuilder/Verify/CityFarWork/FarLease、新增有限准备服务、地面goto预建优先位置；基线29a055e45，进行中。[卡](docs/ai/tasks/2026-12-12-infrastructure-prebuild.md)。
+- 公路/城市提前建造 / 本会话 Codex：8cb01caba已合线；单物理FULL/64块施工片，城市无视野需求、池塘同组分租、卡车前方施工优先、24MSPT暂停。22项+城市/池塘回归、reobf/seal过；海猴已换D254C08A，旧01A88898备份。实机性能待验，未落位节点道路仍等待位置确认。[卡](docs/ai/tasks/2026-12-12-infrastructure-prebuild.md)。
 - 卡车 TAOV 与云影 / 本会话 Codex：源码ac959d091已合线；TAOV池船/管理器/满血质量/回池清理、云影小幅时间回退修复。蓝图往返、3888帧51回退、云影255项及reobf/seal过；海猴已换01A88898，旧2C817备份。实机待验；旧普通VS卡车不自动转换，需重新spawn；道路未改。[卡](docs/ai/tasks/2026-12-12-truck-movement.md)。
 - 战区随机 VS 停刷 / 本会话 Codex：仅改 CampaignRuntime 随机巡逻生成、MixinTaovAiSpawnBoost 战区自然生成拦截；保留固定防空、遇袭增援、显式战斗及存量单位；af15792cc封存通过，海猴已换B1DFB107/旧C730备份，实机待验。[卡](docs/ai/tasks/2026-12-12-warzone-ambient-stop.md)。
 - HUD/吊舱/PAC复查 / 本会话 Codex：[卡](docs/ai/tasks/2026-12-11-eo-camera-decoys.md)。源码72fc2faa87c3已快进合入integrate-20261014，保留R1–R4；PAC同节点4秒CD、吊舱相机、干扰弹船坞误判、四联合并/续发、ARM自动与HMS单次锁定。77+18+13+40、光电2429、R3两模式各11805过，reobf/seal完成。海猴已换C730B05D，退出后复制/回读一致；旧27CE2B18备份D:/CodexBuilds/releases/hud-pac-20261212-003358。主385/ext16需双端同版；PAC掉帧未闭环，trace start stacks/stop采样；实机/专服待验。

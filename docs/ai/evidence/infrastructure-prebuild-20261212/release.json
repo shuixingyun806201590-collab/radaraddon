@@ -1,0 +1,13 @@
+{
+  "commit": "8cb01caba25e0e7d38c59701d99347fe0b95faa5",
+  "jar": "D:\\CodexBuilds\\releases\\infrastructure-prebuild-20261212-023044\\early-warning-0.1.7.0.jar",
+  "sha256": "d254c08aabec96299a10c02e0d7d9902945db3133eea1ae481555aeb1ee503fd",
+  "protocol": {
+    "main": 385,
+    "ext": 16
+  },
+  "status": "deployed after game exit",
+  "installed_sha256": "01a888980d7b2a851cb78a5eb1c013101f5e8ab46551d760973dfa9bd67553b0",
+  "tests": "construction queue/backend 22 checks; cities 370+14+18+214 and no-DH routing; durable ponds 86761; reobf/seal; live Forge performance pending",
+  "backup": "D:\\CodexBuilds\\releases\\infrastructure-prebuild-20261212-023044\\previous-early-warning-0.1.7.0.jar"
+}

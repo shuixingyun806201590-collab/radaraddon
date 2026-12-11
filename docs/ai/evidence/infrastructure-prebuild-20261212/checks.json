@@ -1,0 +1,23 @@
+{
+  "construction_checks": 22,
+  "physical_generation_boundary": "controlled asynchronous; actual production scheduler/backend/queue",
+  "city_output": [
+    "PASS remote_city_checks=370 actualMC=BlockState,FluidState,ChunkPos,ShapeUpdate apiCompile=ServerLevel,ServerChunkCache explicitBoundary=level,tickets,road,planner liveServer=false",
+    "PASS NativeCityRoutingChecks 14 additional native/mixed/pond lifecycle checks; no live Forge/DH claim",
+    "PASS city construction without DH viewer and original-backend release",
+    "PASS near_city_completion_checks=18 actualMC=BlockState,ShapeUpdate actualBuilder=true explicitBoundary=level,player,pondReady",
+    "PASS shape_edit_between_slices_checks=214 repeatedWaitAssertions=200 actualMC=ShapeUpdate explicitBoundary=level,tickets liveServer=false"
+  ],
+  "pond_output": [
+    "PASS durable_city_entry cities=6 preloaded=false captureLag=0 elapsedTicks=195 peakReadyAndFlight=6 dependencyAcquires=36 allBuilt=true",
+    "PASS durable_city_entry cities=8 preloaded=true captureLag=0 elapsedTicks=236 peakReadyAndFlight=6 dependencyAcquires=48 allBuilt=true",
+    "PASS durable_city_entry cities=8 preloaded=true captureLag=300 elapsedTicks=2235 peakReadyAndFlight=6 dependencyAcquires=48 allBuilt=true",
+    "PASS durable_city_entry cities=1 preloaded=true captureLag=0 elapsedTicks=189 peakReadyAndFlight=1 dependencyAcquires=6 allBuilt=true",
+    "PASS durable_city_entry cities=1 preloaded=true captureLag=0 elapsedTicks=203 peakReadyAndFlight=1 dependencyAcquires=11 allBuilt=true",
+    "PASS durable_intent_pause_pressure_disable_backend_near_reload_clear",
+    "PASS DurablePondProgressChecks assertions=86761 actualCityBuild=true actualQueue=true actualIntentStore=true officialMC=true liveForgeDH=false"
+  ],
+  "build": "reobfJar + sealCores BUILD SUCCESSFUL in 2m11s",
+  "source": "8cb01caba25e0e7d38c59701d99347fe0b95faa5",
+  "live_game_performance": "NOT_RUN"
+}
