@@ -21,7 +21,11 @@ public final class ConstructionChecks {
   long shared=ChunkPos.asLong(-2,-2),dependency=ChunkPos.asLong(5,5);
   for(int i=0;i<8;i++){CampaignConstruction.prepareBounds(l,a,-32,-32,63,63);CampaignConstruction.prepare(l,b,ChunkPos.asLong(100,100));CampaignConstruction.family(child,a);CampaignConstruction.prepare(l,child,shared);CampaignConstruction.prepare(l,child,dependency);tick(l,true);}
   ok(CampaignConstruction.prepare(l,child,dependency),"nested city dependency joins active family");
-  CampaignConstruction.release(l,child);ok(CampaignConstruction.prepare(l,a,shared),"child release preserves parent shared lease");
+  CampaignConstruction.release(l,child);
+  for(int n=0;n<300;n++){UUID temporary=UUID.randomUUID();CampaignConstruction.family(temporary,a);CampaignConstruction.prepare(l,temporary,shared);CampaignConstruction.release(l,temporary,shared);}
+  java.lang.reflect.Field familyField=CampaignConstruction.class.getDeclaredField("FAMILIES");familyField.setAccessible(true);
+  ok(((java.util.Map<?,?>)familyField.get(null)).isEmpty(),"completed dependency owners do not exhaust family capacity");
+  ok(CampaignConstruction.prepare(l,a,shared),"child release preserves parent shared lease");
   CampaignConstruction.release(l,a);ready=false;for(int i=0;i<8&&!ready;i++){ready=CampaignConstruction.prepare(l,b,ChunkPos.asLong(100,100));tick(l,true);}ok(ready,"queued task advances after release");
   CampaignConstruction.release(l,b);tick(l,true);ok(l.cache.tickets.isEmpty(),"all tickets released");
   ok(!CampaignConstruction.prepareBounds(l,a,0,0,1023,1023),"oversized footprint rejected");ok(!CampaignConstruction.prepare(l,a,ChunkPos.asLong(999,0)),"shipyard rejected");l.live=false;ok(!CampaignConstruction.prepare(l,a,0),"fake world rejected");l.live=true;

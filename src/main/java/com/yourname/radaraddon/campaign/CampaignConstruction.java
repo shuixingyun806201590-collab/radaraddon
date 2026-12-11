@@ -116,17 +116,19 @@ public final class CampaignConstruction {
     }
     static void release(ServerLevel level, UUID owner, long chunk) {
         CampaignConstructionBatch batch = BATCHES.get(root(owner));
-        if (batch == null || batch.level != level) return;
+        if (batch == null) { FAMILIES.remove(owner); return; }
+        if (batch.level != level) return;
         Set<Long> own = batch.claims.get(owner);
         if (own == null || !own.remove(chunk)) return;
         QUEUE.releaseOwner(level, ChunkPos.getX(chunk), ChunkPos.getZ(chunk), owner);
-        if (own.isEmpty()) { batch.claims.remove(owner); batch.renewals.remove(owner); }
+        if (own.isEmpty()) { batch.claims.remove(owner); batch.renewals.remove(owner); FAMILIES.remove(owner); }
         if (batch.claims.values().stream().noneMatch(set -> set.contains(chunk))) batch.chunks.remove(chunk);
         if (batch.chunks.isEmpty()) { BATCHES.remove(batch.owner); if (active == batch) active = null; }
     }
     static void release(ServerLevel level, UUID owner) {
         CampaignConstructionBatch batch = BATCHES.get(root(owner));
-        if (batch == null || batch.level != level) return;
+        if (batch == null) { FAMILIES.remove(owner); return; }
+        if (batch.level != level) return;
         for (long chunk : Set.copyOf(batch.claims.getOrDefault(owner, Set.of()))) release(level, owner, chunk);
         FAMILIES.remove(owner);
     }
