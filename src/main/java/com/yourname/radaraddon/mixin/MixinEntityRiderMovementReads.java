@@ -103,4 +103,27 @@ public abstract class MixinEntityRiderMovementReads {
                 || FlightPassengerRead.missingTravelFloor(player, server, pos))) return Blocks.AIR.defaultBlockState();
         return original.call(level, pos);
     }
+
+    @Group(name = "radaraddonInsideReady", min = 1, max = 1)
+    @WrapOperation(method = "m_20101_()V", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/world/level/Level;m_46832_(Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/BlockPos;)Z"),
+            remap = false, require = 0)
+    private boolean radaraddon$insideSrg(Level level, BlockPos from, BlockPos to, Operation<Boolean> original) {
+        return radaraddon$insideReady(level, from, to, original);
+    }
+
+    @Group(name = "radaraddonInsideReady", min = 1, max = 1)
+    @WrapOperation(method = "checkInsideBlocks()V", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/world/level/Level;hasChunksAt(Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/BlockPos;)Z"),
+            remap = false, require = 0)
+    private boolean radaraddon$insideNamed(Level level, BlockPos from, BlockPos to, Operation<Boolean> original) {
+        return radaraddon$insideReady(level, from, to, original);
+    }
+
+    @Unique
+    private boolean radaraddon$insideReady(Level level, BlockPos from, BlockPos to, Operation<Boolean> original) {
+        if (!original.call(level, from, to)) return false;
+        return !((Object) this instanceof ServerPlayer player && level instanceof ServerLevel server
+                && FlightPassengerRead.missingInsideArea(player, server, from, to));
+    }
 }

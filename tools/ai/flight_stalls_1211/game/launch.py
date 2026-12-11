@@ -146,6 +146,8 @@ def worker(args,run):
     for key in ('TEMP','TMP','TMPDIR'):os.environ[key]=str(tmp)
     native=BENCH/'isolated-flight-instance/forge-natives'
     world=game/'saves'/'FlightStalls';world.parent.mkdir(parents=True)
+    if shutil.disk_usage(HERE).free < 4 * 1024**3:
+        raise SystemExit('Test volume needs at least 4 GiB free before copying the disposable world; game not started.')
     shutil.copytree(HERE/'world-template',world)
     regime=os.environ['HAIHOU_TERRAIN']
     input_terrain={'source':'frozen-user-world-copy'}
@@ -173,6 +175,7 @@ def worker(args,run):
     flight_gc=os.environ.get('FLIGHT_GC','g1')
     assert flight_gc in ('g1','zgen')
     meta['flightGc']=flight_gc
+    meta['gpuTimings']=os.environ.get('FLIGHT_GPU_TIMINGS')=='1'
     meta['g1NewSizePercent']=int(g1_new_percent) if flight_gc=='g1' else None
     meta['runtimeProfile']=os.environ.get('CLOUD_RUNTIME','production')
     meta['javaExe']=cfg['java']

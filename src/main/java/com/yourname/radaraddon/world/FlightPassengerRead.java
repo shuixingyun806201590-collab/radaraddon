@@ -75,4 +75,21 @@ public final class FlightPassengerRead {
         return RiderWorldHeight.missingWorldColumn(player, level, cx, cz)
                 && (RiderChunkGate.movingSeat(player, player.getVehicle()) || RiderChunkGate.fast(player));
     }
+
+    /** Match checkInsideBlocks' original body corners; at most four world columns, never an arbitrary area query. */
+    public static boolean missingInsideArea(ServerPlayer player, ServerLevel level, BlockPos from, BlockPos to) {
+        AABB body = player.getBoundingBox();
+        if (!bodyQuery(player, body)
+                || from.getX() != Mth.floor(body.minX + 1.0E-7D)
+                || from.getY() != Mth.floor(body.minY + 1.0E-7D)
+                || from.getZ() != Mth.floor(body.minZ + 1.0E-7D)
+                || to.getX() != Mth.floor(body.maxX - 1.0E-7D)
+                || to.getY() != Mth.floor(body.maxY - 1.0E-7D)
+                || to.getZ() != Mth.floor(body.maxZ - 1.0E-7D)) return false;
+        int minX = from.getX() >> 4, maxX = to.getX() >> 4, minZ = from.getZ() >> 4, maxZ = to.getZ() >> 4;
+        if (from.getY() > to.getY() || minX > maxX || minZ > maxZ || maxX - minX > 1 || maxZ - minZ > 1) return false;
+        for (int x = minX; x <= maxX; x++) for (int z = minZ; z <= maxZ; z++)
+            if (missing(player, level, x, z)) return true;
+        return false;
+    }
 }

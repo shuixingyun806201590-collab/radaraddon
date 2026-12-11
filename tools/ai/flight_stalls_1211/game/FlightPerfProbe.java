@@ -131,6 +131,7 @@ public class FlightPerfProbe {
    }
    if(Files.exists(OUT.resolve("stop.request"))){error=true;done=true;}
    if(done&&!exiting){exiting=true;
+    FlightGpuCapture.finish();
     if(recording!=null){recording.stop();recording.dump(OUT.resolve("flight.jfr"));recording.close();}
     try(var writer=Files.newBufferedWriter(OUT.resolve("frames.csv"))){writer.write("flightTick,frameNs,endNs,cpuNs\n");for(int i=0;i<count;i++)writer.write(ticks[i]+","+frames[i]+","+ends[i]+","+frameCpus[i]+"\n");}
     try(var writer=Files.newBufferedWriter(OUT.resolve("ticks.csv"))){writer.write("flightTick,tickNs,endNs,cpuNs,endCpuNs\n");for(int i=1;i<=Math.min(flight,STOP);i++)writer.write(i+","+serverTimes[i]+","+serverEnds[i]+","+serverCpuTimes[i]+","+serverCpuEnds[i]+"\n");}
@@ -145,6 +146,7 @@ public class FlightPerfProbe {
   }
   if(DH_DIAGNOSTICS&&e.phase==TickEvent.Phase.END&&started&&!done&&flight>=600&&flight/600>dhLastPhoto){dhLastPhoto=flight/600;var mc=Minecraft.m_91087_();net.minecraft.client.Screenshot.m_92295_(OUT.toFile(),"dh-flight-"+flight+".png",mc.m_91385_(),message->log("DH_SCREENSHOT "+message.getString()));}
   if(e.phase!=TickEvent.Phase.END)return;long now=System.nanoTime(),cpu=FlightStallMonitor.cpu();FlightStallMonitor.frame(now);
+  try{FlightGpuCapture.frame();}catch(Exception failure){log("CLIENT_ERROR GPU timing "+failure);failure.printStackTrace();error=true;done=true;}
   if(started&&!photo&&flight>=100){photo=true;var mc=Minecraft.m_91087_();net.minecraft.client.Screenshot.m_92295_(OUT.toFile(),"flight.png",mc.m_91385_(),message->log("SCREENSHOT "+message.getString()));}
   if(started&&!done&&flight>=160&&lastFrame!=0&&count<frames.length){frames[count]=now-lastFrame;frameCpus[count]=cpu-lastCpu;ends[count]=now;ticks[count]=flight;count++;}lastFrame=now;lastCpu=cpu;
  }
