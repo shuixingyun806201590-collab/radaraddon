@@ -94,7 +94,10 @@ public final class CampaignPacChecks {
         check(!CampaignPacCycle.holdsFire(gate,pacGate,none,pendingP2),"the same pending PAC shot may finish");
         gateP3.pending.putUUID("UUID",pendingP3);
         check(CampaignPacCycle.holdsFire(gate,pacGate,none,pendingP2),"legacy parallel pending PAC-3 prevents PAC-2 launch");
-        gateP3.pending=new CompoundTag();gateP2.pending=new CompoundTag();
+        gateP3.pending=new CompoundTag();
+        gateP2.hp=0;
+        check(!CampaignPacCycle.holdsFire(gate,pacGate,none,null),"destroyed PAC launcher cannot leave permanent pending blockade");
+        gateP2.hp=gateP2.kind.hp;gateP2.pending=new CompoundTag();
         otherP2.pending.putUUID("UUID",UUID.randomUUID());
         gateTor.pending.putUUID("UUID",UUID.randomUUID());
         check(!CampaignPacCycle.holdsFire(gate,pacGate,none,null),"another PAC node and a Tor do not block this node");
