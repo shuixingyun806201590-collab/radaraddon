@@ -291,7 +291,11 @@ public final class AmmoBaseHeightService {
             dimension(level).rejected++;
             return -1;
         }
-        if (drainResults) drain(level);
+        // Bulk prefetch normally drains only at corridor boundaries. Near the
+        // pending limit, however, harvest any worker completions before deciding
+        // to reject a corridor column: an in-flight missile must not lose useful
+        // future height samples merely because the 128-key queue filled mid-walk.
+        if (drainResults || pendingCount >= MAX_PENDING - 16) drain(level);
         AmmoHeightDimension dim = dimension(level);
         if (dim.column == null) {
             dim.unsupported++;
