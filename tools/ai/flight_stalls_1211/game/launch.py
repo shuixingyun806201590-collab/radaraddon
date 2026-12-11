@@ -178,6 +178,7 @@ def worker(args,run):
     meta['gpuTimings']=os.environ.get('FLIGHT_GPU_TIMINGS')=='1'
     meta['traceProbe']=os.environ.get('FLIGHT_TRACE_PROBE')=='1'
     meta['traceEnabled']=os.environ.get('FLIGHT_TRACE')=='1'
+    meta['traceVersion']=os.environ.get('FLIGHT_TRACE_VERSION','v1') if meta['traceProbe'] else None
     meta['hardwareTelemetry']=os.environ.get('FLIGHT_HARDWARE')=='1'
     meta['gpuAbMask']=int(os.environ.get('FLIGHT_GPU_AB_MASK','0'))
     meta['g1NewSizePercent']=int(g1_new_percent) if flight_gc=='g1' else None

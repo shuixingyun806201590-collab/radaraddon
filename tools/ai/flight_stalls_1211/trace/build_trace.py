@@ -1,6 +1,6 @@
 """Generate exact SRG companion Mixins from the jars actually used by the frozen full-pack test."""
 from pathlib import Path
-import hashlib,json,os,re,subprocess,zipfile
+import argparse,hashlib,json,os,re,subprocess,zipfile
 
 HERE=Path(__file__).resolve().parent
 BENCH=Path('D:/CodexBuilds/flight-stalls-1211')
@@ -50,6 +50,39 @@ REQUESTS=[
  ('flightperf.FlightPerfProbe','client',True,False),
  ('flightperf.FlightPerfProbe','frame',True,False),
 ]
+DETAIL_REQUESTS=[
+ ('net.minecraft.client.renderer.GameRenderer','m_109089_',True,False),
+ ('net.minecraftforge.client.gui.overlay.ForgeGui','m_280421_',True,False),
+ ('net.minecraft.client.renderer.LevelRenderer','m_172993_',True,False),
+ ('net.minecraft.client.renderer.LevelRenderer','m_109517_',True,False),
+ ('net.minecraft.client.renderer.texture.TextureManager','m_7673_',True,False),
+ ('net.minecraft.client.renderer.blockentity.BlockEntityRenderDispatcher','m_112267_',True,False),
+ ('com.mojang.blaze3d.systems.RenderSystem','replayQueue',True,False),
+ ('net.minecraft.server.MinecraftServer','m_130012_',False,True),
+ ('net.minecraft.server.MinecraftServer','m_129961_',False,False),
+ ('net.minecraft.util.thread.BlockableEventLoop','m_18699_',False,False),
+ ('net.minecraft.server.level.ServerLevel','m_8647_',False,False),
+ ('net.minecraft.client.player.LocalPlayer','m_8119_',True,False),
+ (PREFIX+'campaign.client.CampaignVisuals','render',True,False),
+ (PREFIX+'fleet.client.FleetModels','missile',True,False),
+ (PREFIX+'fleet.client.SamModels','missile',True,False),
+ (PREFIX+'client.bb.BBModelRenderer','renderFaces',True,False),
+ (PREFIX+'client.TieredAirborneRadarItemRenderer','m_108829_',True,False),
+ (PREFIX+'dhground.client.DhGroundClient','onClientTick',True,False),
+ (PREFIX+'dhground.client.DhGroundMesh','tick',True,False),
+ (PREFIX+'dhground.client.DhGroundObjectClient','tick',True,False),
+ (PREFIX+'dhground.client.DhGroundObjectClient','prune',True,False),
+ (PREFIX+'dhground.client.DhGroundObjectClient','startBuild',True,False),
+ (PREFIX+'dhground.client.DhGroundObjectClient','draw',True,False),
+ (PREFIX+'dhground.client.DhGroundMeshClouds','draw',True,False),
+ (PREFIX+'munition.terrain.AmmoBaseHeightService','prefetch',False,False),
+ (PREFIX+'munition.terrain.AmmoBaseHeightService','prefetchChunkFree',False,False),
+ (PREFIX+'munition.terrain.AmmoBaseHeightService','offer',False,False),
+ (PREFIX+'munition.terrain.AmmoBaseHeightService','surfaceForMotion',False,False),
+ (PREFIX+'munition.terrain.AmmoTerrainProvider','queryFlight',False,False),
+ (PREFIX+'munition.terrain.AmmoChunkLeases','request',False,False),
+ (PREFIX+'munition.terrain.AmmoChunkLeases','tick',False,False),
+]
 
 def run(args):
     p=subprocess.run(args,capture_output=True,text=True,encoding='utf-8',errors='replace')
@@ -57,11 +90,12 @@ def run(args):
     return p.stdout
 
 def main():
+    parser=argparse.ArgumentParser();parser.add_argument('--version',choices=['v2'],default='v2');args=parser.parse_args()
     generated=BUILD/'generated';generated.mkdir(exist_ok=True)
     classes=BUILD/'classes';classes.mkdir(exist_ok=True)
     manifest=[];parsed={};groups={};roots=[]
     fullcp=CP_TEXT+os.pathsep+str(BENCH/'probe-gpu-v2.jar')
-    for target,name,client,root in REQUESTS:
+    for target,name,client,root in REQUESTS+DETAIL_REQUESTS:
         if target not in parsed:
             raw=run(['javap','-p','-s','-classpath',fullcp,target])
             (BUILD/(target+'.javap.txt')).write_text(raw,encoding='utf-8')
@@ -96,6 +130,20 @@ def main():
     assert source.count('flight++;serverTimes[flight]')==1 and source.count('FlightGpuCapture.finish();')==1
     source=source.replace('flight++;serverTimes[flight]','flight++;flightperf.trace.FlightTrace.phase(flight);serverTimes[flight]')
     source=source.replace('FlightGpuCapture.finish();','flightperf.trace.FlightTrace.finish();\n    FlightGpuCapture.finish();')
+    # Append bounded server-thread counters to the existing once-per-20-ticks TRACK write.
+    # Keep them in both ON/OFF probes; no additional synchronous writes or game mutations.
+    counter_marker='+" missiles="+missiles+" "+CraftSessions.diagnostic(p)'
+    assert source.count(counter_marker)==1
+    terrain=PREFIX+'munition.terrain.'
+    counters=[('shots',PREFIX+'campaign.CampaignCombat.shots(level).size()'),
+              ('heightPending',terrain+'AmmoBaseHeightService.pending(level)'),
+              ('heightCached',terrain+'AmmoBaseHeightService.cached(level)'),
+              ('heightRejected',terrain+'AmmoBaseHeightService.rejected(level)'),
+              ('leaseActive',terrain+'AmmoChunkLeases.active(level)'),
+              ('leasePending',terrain+'AmmoChunkLeases.pending(level)'),
+              ('leaseRejected',terrain+'AmmoChunkLeases.rejected(level)')]
+    suffix=''.join('+" '+name+'="+'+call for name,call in counters)
+    source=source.replace(counter_marker,'+" missiles="+missiles'+suffix+'+" "+CraftSessions.diagnostic(p)')
     marker='recording.start();log("JFR_WARM ns="'
     assert source.count(marker)==1
     extra='recording.enable("jdk.ExecutionSample").withPeriod(java.time.Duration.ofMillis(10));'
@@ -105,7 +153,7 @@ def main():
     probe=generated/'FlightPerfProbe.java';probe.write_text(source,encoding='utf-8');files.append(probe)
     files.extend(HERE.glob('FlightTrace*.java'))
     run(['javac','--release','17','-proc:none','-encoding','UTF-8','-cp',fullcp,'-d',str(classes),*map(str,files)])
-    out=BENCH/'probe-trace-v1.jar'
+    out=BENCH/('probe-trace-'+args.version+'.jar')
     with zipfile.ZipFile(BENCH/'probe-gpu-v2.jar') as old,zipfile.ZipFile(out,'w',zipfile.ZIP_DEFLATED) as jar:
         for entry in old.infolist():
             if not (classes/entry.filename).is_file():jar.writestr(entry,old.read(entry.filename))

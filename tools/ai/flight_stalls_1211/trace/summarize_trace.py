@@ -33,7 +33,8 @@ def summarize(path,lo=300,hi=1000):
     output={'diagnosticOnly':True,'probeSha256':settings['probe'],'window':[lo,hi],'session':(p/'session.txt').read_text(encoding='utf-8'),
             'summary':(p/'trace-summary.txt').read_text(encoding='utf-8'),'finish':(p/'trace-finish.txt').read_text(encoding='utf-8'),
             'accounting':'Only exclusive time in complete same-thread root batches is additive. Probe metadata is deduplicated. GPU intervals and thread snapshots are not added to spans.'}
-    for root,label in [(0,'renderFrames'),(1,'serverTicks')]:
+    root_specs=[(0,'renderFrames'),(1,'serverTicks')]+[(t['id'],'root'+str(t['id'])) for t in targets if t.get('root') and t['id'] not in (0,1)]
+    for root,label in root_specs:
         batches=[rs for rs in chosen if any(r['stage']==root for r in rs)]
         good=[rs for rs in batches if not batch_issues(rs,root)]
         rejected=[{'thread':rs[0]['thread'],'sequence':rs[0]['sequence'],'issues':batch_issues(rs,root)} for rs in batches if batch_issues(rs,root)]
@@ -55,12 +56,14 @@ def summarize(path,lo=300,hi=1000):
         for items in per_thread.values():
             ordered=sorted(items,key=lambda r:r['startNs']);pairs.extend(zip(ordered,ordered[1:]))
         # Gaps include excluded intervals too: do not silently bridge missing sequences as normal frame spacing.
-        gaps=[b['startNs']-a['endNs'] for a,b in pairs if b['sequence']==a['sequence']+1]
+        def missing_between(a,b):return any((a['thread'],seq) not in groups for seq in range(a['sequence']+1,b['sequence']))
+        gaps=[b['startNs']-a['endNs'] for a,b in pairs if not missing_between(a,b)]
         n=len(good)
         output[label]={'batches':len(batches),'completeBatches':n,'partialOrInvalid':len(batches)-n,
                        'rejectedBatches':rejected,'boundaryExcluded':len(boundary),
                        'longestBoundaryMs':max((r['inclusiveWallNs']/1e6 for rs in boundary for r in rs if r['stage']==root),default=0),
-                       'sequenceGaps':sum(b['sequence']!=a['sequence']+1 for a,b in pairs),'negativeRootGaps':sum(g<0 for g in gaps),
+                       'sequenceGaps':sum(missing_between(a,b) for a,b in pairs),'negativeRootGaps':sum(g<0 for g in gaps),
+                       'interveningKnownBatches':sum(b['sequence']-a['sequence']-1 for a,b in pairs if not missing_between(a,b)),
                        'rootWallMeanMs':statistics.mean(r['inclusiveWallNs'] for r in roots)/1e6 if roots else None,
                        'rootCpuMeanMs':statistics.mean(r['inclusiveCpuNs'] for r in roots)/1e6 if roots and all(r['inclusiveCpuNs']>=0 for r in roots) else None,
                        'exclusiveResidualMaxAbsNs':max(map(abs,residuals),default=0),
@@ -91,13 +94,14 @@ def summarize(path,lo=300,hi=1000):
     declared=re.search(r'^rows=(\d+)$',output['summary'],re.M)
     output['csvRows']=sum(len(rs) for rs in groups.values())
     output['declaredRows']=int(declared[1]) if declared else None
-    output['analysisIncomplete']=output['declaredRows']!=output['csvRows'] or any(output[k]['partialOrInvalid'] or output[k]['negativeRootGaps'] for k in ('renderFrames','serverTicks'))
+    output['analysisIncomplete']=output['declaredRows']!=output['csvRows'] or any(output[k]['partialOrInvalid'] or output[k]['negativeRootGaps'] or output[k]['sequenceGaps'] for _,k in root_specs)
+    output['additionalRootKeys']=[k for _,k in root_specs if k not in ('renderFrames','serverTicks')]
     return output
 
 if __name__=='__main__':
     path=Path(sys.argv[1]);out=summarize(path,int(sys.argv[2]) if len(sys.argv)>2 else 300,int(sys.argv[3]) if len(sys.argv)>3 else 1000)
     (path/'trace-analysis.json').write_text(json.dumps(out,ensure_ascii=False,indent=2),encoding='utf-8')
-    for key in ('renderFrames','serverTicks'):
+    for key in ['renderFrames','serverTicks',*out['additionalRootKeys']]:
         r=out[key];print(key,json.dumps({k:v for k,v in r.items() if k not in ('stages','worst','rejectedBatches')},ensure_ascii=False))
         for stage in r['stages'][:10]:print(' ',round(stage['exclusiveMeanMs'],3),'ms',stage['calls'],'calls',stage['label'])
     print('unobserved',out['unobservedStageIds'],'drops',out['maxCumulativeDropsByThread'],'errors',out['maxCumulativeErrorsByThread'])

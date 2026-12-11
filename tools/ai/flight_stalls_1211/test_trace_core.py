@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Independent trace core tests; no Minecraft launch or production modification."""
 from pathlib import Path
-import hashlib,os,subprocess,tempfile
+import argparse,hashlib,os,subprocess,tempfile
 ROOT=Path(__file__).resolve().parents[3]
 HERE=Path(__file__).resolve().parent/'trace'
 def run(args,env=None):
@@ -9,6 +9,7 @@ def run(args,env=None):
     if p.returncode:raise RuntimeError(p.stdout+'\n'+p.stderr)
     return p
 def main():
+    parser=argparse.ArgumentParser();parser.add_argument('--modes',nargs='+',default=['state','disabled','short','aborted','queuefull','failure','overflow','concurrent','prelude','system']);args=parser.parse_args()
     products=[HERE/(name+'.java') for name in ['FlightTraceState','FlightTraceBatch','FlightTrace']]
     hashes={str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in products}
     text=products[-1].read_text(encoding='utf-8')
@@ -17,7 +18,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix='trace-core-review-') as td:
         work=Path(td);classes=work/'classes';classes.mkdir()
         run(['java','-Dfile.encoding=UTF-8','-Duser.language=en','-m','jdk.compiler/com.sun.tools.javac.Main','-proc:none','-encoding','UTF-8','-d',str(classes),*map(str,products),str(ROOT/'build/flight-trace/generated/TraceRoots.java'),str(HERE/'TraceCoreReview.java')])
-        for mode in ['state','disabled','short','aborted','queuefull','failure','overflow','concurrent']:
+        for mode in args.modes:
             env=os.environ.copy();env['FLIGHT_TRACE']='0' if mode=='disabled' else '1'
             p=run(['java','-Dfile.encoding=UTF-8','-Duser.language=en','-ea','-Xverify:all','-cp',str(classes),'flightperf.trace.TraceCoreReview',mode,str(work/mode)],env)
             print(p.stdout.strip(),flush=True)

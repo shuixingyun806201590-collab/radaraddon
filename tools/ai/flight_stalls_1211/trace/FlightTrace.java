@@ -47,8 +47,9 @@ public final class FlightTrace {
             synchronized(state) {
             if(!enabled)return;
             boolean root=TraceRoots.isRoot(id);
-            if(root && (state.depth!=0||state.suppressed!=0)) {
-                state.abandon(now,c,b);publish(state,now,Thread.currentThread().getId());
+            if(root && state.start!=0) {
+                if(state.depth!=0||state.suppressed!=0)state.abandon(now,c,b);
+                publish(state,now,Thread.currentThread().getId());
             }
             state.enter(id,now,c,b,root,flight);state.probeNs+=System.nanoTime()-before;
             }
@@ -78,11 +79,13 @@ public final class FlightTrace {
         state.publishNs+=System.nanoTime()-begin;
     }
     private static void write() {
-        long written=0,rows=0,lastThreads=0;
+        long written=0,rows=0,lastThreads=0,systemSamples=0,systemUnsupported=0;
         try(var out=Files.newBufferedWriter(output.resolve("trace-stages.csv"));
-            var threads=Files.newBufferedWriter(output.resolve("trace-threads.csv"))) {
+            var threads=Files.newBufferedWriter(output.resolve("trace-threads.csv"));
+            var system=Files.newBufferedWriter(output.resolve("trace-system.csv"))) {
             out.write("thread,sequence,flightStart,flightEnd,startNs,endNs,hookProbeNs,partial,dropped,errors,stage,calls,inclusiveWallNs,exclusiveWallNs,inclusiveCpuNs,exclusiveCpuNs,inclusiveBytes,exclusiveBytes,maxWallNs,aborted,abortedInclusiveWallNs,abortedInclusiveCpuNs,abortedInclusiveBytes\n");
             threads.write("ns,thread,name,cpuNs,allocatedBytes,state\n");
+            system.write("ns,processCpuNs,processCpuLoad,systemCpuLoad,heapUsedBytes,heapCommittedBytes,physicalFreeBytes\n");
             while(!ending || !QUEUE.isEmpty()) {
                 FlightTraceBatch batch=QUEUE.poll(50,TimeUnit.MILLISECONDS);
                 if(batch!=null) {
@@ -98,6 +101,14 @@ public final class FlightTrace {
                 long now=System.nanoTime();
                 if(now-lastThreads>=250_000_000L) {
                     lastThreads=now;
+                    var os=ManagementFactory.getOperatingSystemMXBean();var runtime=Runtime.getRuntime();
+                    if(os instanceof com.sun.management.OperatingSystemMXBean metrics) {
+                        system.write(now+","+metrics.getProcessCpuTime()+","+metrics.getProcessCpuLoad()+","+metrics.getCpuLoad()+","+(runtime.totalMemory()-runtime.freeMemory())+","+runtime.totalMemory()+","+metrics.getFreeMemorySize()+"\n");
+                    } else {
+                        systemUnsupported++;
+                        system.write(now+",-1,-1,-1,"+(runtime.totalMemory()-runtime.freeMemory())+","+runtime.totalMemory()+",-1\n");
+                    }
+                    systemSamples++;
                     long[] ids=CPU.getAllThreadIds();var info=CPU.getThreadInfo(ids,0);
                     for(int i=0;i<ids.length;i++)if(info[i]!=null) {
                         long c=CPU.isThreadCpuTimeEnabled()?CPU.getThreadCpuTime(ids[i]):-1;
@@ -110,6 +121,7 @@ public final class FlightTrace {
         finally {
             try {
                 StringBuilder summary=new StringBuilder("anchorStartNs="+anchorNs+"\nanchorStartUtc="+anchorUtc+"\nanchorEndNs="+System.nanoTime()+"\nanchorEndUtc="+java.time.Instant.now()+"\nrows="+rows+"\nformattedChars="+written+"\nfailures="+FAILURES.get()+"\nqueueRemaining="+QUEUE.size()+"\nwriterCpuNs="+cpu()+"\nwriterAllocatedBytes="+allocated()+"\n");
+                summary.append("systemSamples=").append(systemSamples).append("\nsystemUnsupported=").append(systemUnsupported).append('\n');
                 for(var e:STATES.entrySet()) {var s=e.getValue();synchronized(s){summary.append("thread=").append(e.getKey()).append(" name=").append(NAMES.get(e.getKey())).append(" open=").append(s.depth).append(" suppressed=").append(s.suppressed).append(" unflushedWindowStart=").append(s.start).append(" publishNs=").append(s.publishNs).append(" dropped=").append(s.dropped).append(" errors=").append(s.errors).append('\n');}}
                 Files.writeString(output.resolve("trace-summary.txt"),summary);
             }catch(Throwable ignored){FAILURES.incrementAndGet();}

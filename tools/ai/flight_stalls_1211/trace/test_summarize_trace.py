@@ -13,13 +13,13 @@ def batch(tid=1,seq=0,start=1000,flight=400):
 def fixture(p,rows,summary_extra='',finish='writerAlive=false\nqueueRemaining=0\nfailures=0\n'):
     (p/'game/mods').mkdir(parents=True,exist_ok=True)
     jar=p/'game/mods/hse-bench-probe.jar'
-    with zipfile.ZipFile(jar,'w') as z:z.writestr('trace-targets.json',json.dumps([dict(id=i,target='test',method='stage'+str(i),descriptor='()V') for i in range(4)]))
+    with zipfile.ZipFile(jar,'w') as z:z.writestr('trace-targets.json',json.dumps([dict(id=i,target='test',method='stage'+str(i),descriptor='()V',root=i in (0,1,42)) for i in [0,1,2,3,42]]))
     (p/'settings.json').write_text(json.dumps({'probe':hashlib.sha256(jar.read_bytes()).hexdigest()}))
     (p/'process-exit.json').write_text('{}');(p/'session.txt').write_text('fixture')
     with (p/'trace-stages.csv').open('w',newline='') as f:
         w=csv.DictWriter(f,fieldnames=list(batch()[0]));w.writeheader()
         for r in rows:w.writerow({k:str(v).lower() if isinstance(v,bool) else v for k,v in r.items()})
-    (p/'trace-summary.txt').write_text('failures=0\nqueueRemaining=0\n'+summary_extra)
+    (p/'trace-summary.txt').write_text('failures=0\nqueueRemaining=0\nrows='+str(len(rows))+'\n'+summary_extra)
     (p/'trace-finish.txt').write_text(finish)
 def main():
     original=batch();check(not batch_issues(original,0),'valid batch')
@@ -42,6 +42,21 @@ def main():
         check(frames['rootGapMeanMs']==100/1e6,'thread-interleaved gaps kept separately')
         check(frames['boundaryExcluded']==1 and frames['longestBoundaryMs']==100/1e6,'boundary-crossing span exposed')
         check(frames['stages'][0]['exclusiveWallNs']==240,'bad batch excluded from totals')
+        check(result['analysisIncomplete'],'rejected batch makes analysis incomplete')
+        first=batch(1,0,1000);middle=batch(1,1,1120);last=batch(1,2,1250)
+        middle[0]['stage']=42
+        fixture(p,first+middle+last)
+        result=summarize(p);frames=result['renderFrames']
+        check(result['additionalRootKeys']==['root42'] and result['root42']['completeBatches']==1,'manifest declares additional root')
+        check(frames['sequenceGaps']==0 and frames['interveningKnownBatches']==1 and frames['rootGapMeanMs']==150/1e6,'known intervening wait root is not a lost batch')
+        check(not result['analysisIncomplete'],'complete multi-root recording')
+        fixture(p,first+last)
+        result=summarize(p);check(result['renderFrames']['sequenceGaps']==1 and result['renderFrames']['rootGapMeanMs'] is None,'truly missing sequence excluded from gap average');check(result['analysisIncomplete'],'true missing sequence makes analysis incomplete')
+        fixture(p,first+last)
+        summary=(p/'trace-summary.txt').read_text().replace('rows=4','rows=6');(p/'trace-summary.txt').write_text(summary)
+        result=summarize(p);check(result['declaredRows']==6 and result['csvRows']==4 and result['analysisIncomplete'],'whole-batch truncation detected by declared rows')
+        fixture(p,batch()+batch(1,1,1090))
+        result=summarize(p);check(result['renderFrames']['negativeRootGaps']==1 and result['analysisIncomplete'],'overlapping root intervals flagged incomplete')
         fixture(p,rows,summary_extra='thread=99 name=never-written open=0 suppressed=0 unflushedWindowStart=0 publishNs=8 dropped=7 errors=2\n')
         result=summarize(p);check(result['maxCumulativeDropsByThread']['99']==7 and result['maxCumulativeErrorsByThread']['99']==2,'final unseen-thread losses retained');check(result['recordingIncomplete'],'tail losses make recording incomplete')
         fixture(p,rows,summary_extra='thread=1 name=short open=0 suppressed=0 unflushedWindowStart=12 publishNs=8 dropped=0 errors=0\n')
