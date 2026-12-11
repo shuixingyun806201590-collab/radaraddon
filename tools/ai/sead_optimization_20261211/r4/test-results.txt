@@ -1,0 +1,21 @@
+SEAD R4 local isolated Java17 verification (2026-12-11)
+
+Production GitHub code helper SHA = local git hash-object:
+- DestructionFrameIndex.java 3f7261d8f4a26e4bb83bc2be48cd2e4b17a600de
+- DestructionParticleBudget.java c2903aa6ee1e989bcd93e81be10ef117a9cc78db
+- R4ProductionCheck.java (test source) 300916432f8b766d84bfe01eeb884c619fe55508
+
+OpenJDK 21.0.12.1, javac --release 17
+Observed stdout:
+PASS 142242 R4 grouped Forge event and early cancelled-particle parity; isolated Java test
+
+Code-coverage boundaries:
+- 6000 random frames with 0..159 cells and up to 19 domains, including
+  cross-world, ship, precommitted, skipped cells and Forge-style filtering.
+- 80 consecutive ticks with 1700 mixed events; exactly 32 break effects per
+  tick, other events/outer scope unchanged, single budget counter owner.
+- Production WeaponDestructionService / DestructionBreaker require actual
+  Forge/CBC dependencies; their integration is source-checked, NOT COMPILED
+  as part of this isolated test.
+- Real gameplay FPS/P99, server long ticks, shader/Mixin, side effects and
+  complete Forge reobfJar/seal: NOT_RUN.
