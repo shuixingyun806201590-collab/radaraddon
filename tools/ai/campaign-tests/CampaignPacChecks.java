@@ -80,6 +80,47 @@ public final class CampaignPacChecks {
         check(!fixture.shots.containsKey(enemyShot)&&fixture.shots.containsKey(playerShot),"player shot preserved, pending hostile impact removed");
         check(fixture.impacts.containsKey(enemyShot),"cancellation receipt prevents duplicate enemy re-adoption");
         check(CampaignCombat.cancelSavedEnemyShots(fixture).isEmpty(),"enemy cancellation is idempotent");
+        // PAC firing-slot regression: both launchers, the opening lid and anti-missile shots share one slot.
+        CampaignSavedData gate=new CampaignSavedData();
+        CampaignNode pacGate=new CampaignNode();pacGate.id=0;gate.nodes.put(0,pacGate);
+        CampaignNode otherGate=new CampaignNode();otherGate.id=1;gate.nodes.put(1,otherGate);
+        CampaignUnit gateP2=add(gate,CampaignKind.PAC2),gateP3=add(gate,CampaignKind.PAC3);
+        CampaignUnit gateTor=add(gate,CampaignKind.TOR),otherP2=add(gate,CampaignKind.PAC2);otherP2.node=1;
+        java.util.List<CampaignShot> none=java.util.List.of();
+        check(!CampaignPacCycle.holdsFire(gate,pacGate,none,null),"empty PAC node may launch");
+        UUID pendingP2=UUID.randomUUID(),pendingP3=UUID.randomUUID();
+        gateP2.pending.putUUID("UUID",pendingP2);
+        check(CampaignPacCycle.holdsFire(gate,pacGate,none,null),"PAC-2 opening lid blocks PAC-3 queue");
+        check(!CampaignPacCycle.holdsFire(gate,pacGate,none,pendingP2),"the same pending PAC shot may finish");
+        gateP3.pending.putUUID("UUID",pendingP3);
+        check(CampaignPacCycle.holdsFire(gate,pacGate,none,pendingP2),"legacy parallel pending PAC-3 prevents PAC-2 launch");
+        gateP3.pending=new CompoundTag();gateP2.pending=new CompoundTag();
+        otherP2.pending.putUUID("UUID",UUID.randomUUID());
+        gateTor.pending.putUUID("UUID",UUID.randomUUID());
+        check(!CampaignPacCycle.holdsFire(gate,pacGate,none,null),"another PAC node and a Tor do not block this node");
+        check(CampaignPacCycle.holdsFire(gate,otherGate,none,null),"other PAC node tracks its own pending shot");
+        UUID flightId=UUID.randomUUID();
+        CompoundTag flight=new CompoundTag();flight.putInt("pacNode",0);flight.putLong("source",gateP2.contact);
+        gate.shots.put(flightId,flight);
+        check(CampaignPacCycle.holdsFire(gate,pacGate,none,null),"PAC-2 in-flight shot blocks PAC-3 including interception");
+        check(!CampaignPacCycle.holdsFire(gate,pacGate,none,flightId),"candidate UUID excluded from its own saved shot");
+        flight.putBoolean("pacReleased",true);
+        check(!CampaignPacCycle.holdsFire(gate,pacGate,none,null),"10s guidance-loss release permits next PAC shot");
+        flight.putBoolean("pacReleased",false);flight.remove("pacNode");
+        check(CampaignPacCycle.holdsFire(gate,pacGate,none,null),"legacy shot resolves node from old launcher source");
+        flight.putInt("pacNode",1);
+        check(!CampaignPacCycle.holdsFire(gate,pacGate,none,null),"shots belonging to another node cannot block us");
+        gate.shots.remove(flightId);
+        pacGate.type="RADAR";gateP2.pending.putUUID("UUID",pendingP2);
+        check(!CampaignPacCycle.holdsFire(gate,pacGate,none,null),"non-PAC node behavior untouched");
+        int unguided=0;
+        for(int i=0;i<199;i++)unguided=CampaignPacCycle.nextUnguidedTicks(unguided,false);
+        check(unguided==199,"loss shorter than ten seconds still holds fire");
+        unguided=CampaignPacCycle.nextUnguidedTicks(unguided,true);
+        check(unguided==0,"reacquisition resets the entire ten-second timer");
+        for(int i=0;i<200;i++)unguided=CampaignPacCycle.nextUnguidedTicks(unguided,false);
+        check(unguided==200&&CampaignPacCycle.nextUnguidedTicks(unguided,false)==200,"200 consecutive loss ticks release and saturate");
+
         System.out.println("PASS PAC lifecycle: "+checks+" checks");
     }
 }
