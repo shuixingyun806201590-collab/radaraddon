@@ -26,7 +26,7 @@ for code, c, mspt in [
     assert f"FlightVisualBudget.concurrency({c}, lowFlight)" in code
     assert f"FlightVisualBudget.maxMspt({mspt}, lowFlight)" in code
     assert 'PREPARE.tick(' in code
-assert "if (drainResults) drain(level)" in ammo
+assert "if (drainResults || pendingCount >= MAX_PENDING - 16) drain(level);" in ammo
 assert "enqueue(level, cx, cz, false, true, false)" in ammo
 assert "enqueue(level, cx + sx, cz, false, true, false)" in ammo
 assert "enqueue(level, cx, cz + sz, false, true, false)" in ammo
