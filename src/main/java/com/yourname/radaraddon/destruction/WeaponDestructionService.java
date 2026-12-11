@@ -488,20 +488,23 @@ public final class WeaponDestructionService extends SavedData {
         // previously scanned the entire (sometimes thousands-cell) commit table
         // three times *per domain*. Group references once; all mutations by
         // Forge listeners still land on these exact same DestructionCell objects.
-        DestructionFrameIndex<DestructionCell> frameCells = new DestructionFrameIndex<>();
-        for (var cell : job.commits) if (!cell.committed)
+        // Terrain-only explosions are the common case: keep their old direct
+        // loop, allocating no index. Multi-ship blasts get the grouped path.
+        DestructionFrameIndex<DestructionCell> frameCells =
+                job.domains.size() > 1 ? new DestructionFrameIndex<>() : null;
+        if (frameCells != null) for (var cell : job.commits) if (!cell.committed)
             frameCells.add(cell.ref.dimension(), cell.ref.shipId(), cell);
         for(var frame:job.domains){
             ServerLevel level=dimension(root,frame.dimension);if(level==null)continue;
-            var matching=frameCells.at(frame.dimension,frame.shipId);
+            var matching=frameCells==null?job.commits:frameCells.at(frame.dimension,frame.shipId);
             var explosion=descriptor(level,job.request,frame.origin);
-            for(var cell:matching)if(!cell.committed)
+            for(var cell:matching)if((frameCells!=null||cell.ref.shipId()==frame.shipId&&cell.ref.dimension().equals(frame.dimension))&&!cell.committed)
                 explosion.getToBlow().add(cell.ref.pos());
             MinecraftForge.EVENT_BUS.post(new ExplosionEvent.Detonate(level,explosion,new ArrayList<>()));
             Set<BlockPos> retained=new HashSet<>(explosion.getToBlow());
-            for(var cell:matching)if(!retained.contains(cell.ref.pos())){if(!cell.committed)job.filtered++;cell.committed=true;}
+            for(var cell:matching)if((frameCells!=null||cell.ref.shipId()==frame.shipId&&cell.ref.dimension().equals(frame.dimension))&&!retained.contains(cell.ref.pos())){if(!cell.committed)job.filtered++;cell.committed=true;}
             // ServerEvents skips DestructionExplosion, so blast integrity damage (rotors) is applied here once.
-            for(var cell:matching)if(!cell.kinetic&&!cell.committed&&!cell.stale)
+            for(var cell:matching)if((frameCells!=null||cell.ref.shipId()==frame.shipId&&cell.ref.dimension().equals(frame.dimension))&&!cell.kinetic&&!cell.committed&&!cell.stale)
                 com.yourname.radaraddon.ship.AirshipCombatHooks.onExplosionAffect(level,cell.ref.pos(),0.28f);
         }
         return true;
