@@ -286,3 +286,5 @@
 
 - 三会话最终交付（2026-12-11 19:45）：源码5a7086508515/clean；生产compileJava通过，PAC专用入口tools/ai/pac_checks.gradle实际70项通过，低空helper11项通过。初次通用campaign_checks误带已过期奖励接口fixture失败；临时改入口又未找到主类，改回既有专用PAC runner通过，未改生产或断言。最终复用同一已编译classes执行reobfJar/sealCores（-x compileJava -x writeSealKey），1m16s成功，日志build/integration-three-pac-build.log；三dat/无Work.class/构建提交核验过。SHA256 3B0C21D5187858E7567AA75912D4DD3C08B19096A19BB0D42C274EE7AEDE6EF3，海猴已覆盖回读一致；旧55D8及新包保留D:/CodexBuilds/flight-stalls-1211/integrated-three-20261211-194518。原配置/存档未动，专服未同步，实机/多人/性能仍待验。
 - GitHub交付补齐：普通Git push连接重置，改用Git Data API同步12个缺失本地提交；每个blob、tree和commit返回SHA必须与本地完全相等，再force=false更新integrate-sead-dead-20261210，远端读回5a70865085151657cb9fd82b8236e1896f99d0c3。旧欠推源码/合线/文档一并保留原提交历史，无改写或强推；本地辅助脚本build/sync_git_objects_api.py。
+
+- 用户指出遗漏R1：本会话此前把PR37低空资源退让误称R1，实际R1是HUD虚线合批PR39/fcd5d2e7，上一版确实未合。现按用户授权补R1并合R3/0cd9d4e1、R4/51b463ce，保留R2/f0aaf3eb及既有功能；本机统一构建/部署负责人为本会话。四分支祖先与14个生产blob逐项一致，新改10文件之外不改生产；清单docs/ai/evidence/sead-r1-r4-integration-20261211.json。已复跑R1 24072、R3两模式各11805、R4 142242项通过；R2保持原255+5通过且源码未变。真实GL/Mixin/爆炸/性能A/B仍待验，完整构建结果待补。

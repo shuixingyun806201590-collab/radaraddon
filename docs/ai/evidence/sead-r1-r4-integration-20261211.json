@@ -1,0 +1,40 @@
+[
+  {
+    "round": "R1",
+    "commit": "fcd5d2e79c825cecc823f93e2adddf4d535f25fa",
+    "productionFiles": [
+      "src/main/java/com/yourname/radaraddon/client/hmd/HudRadarDashBatch.java",
+      "src/main/java/com/yourname/radaraddon/client/hmd/HudRadarScope.java"
+    ]
+  },
+  {
+    "round": "R2",
+    "commit": "f0aaf3eb74d18415511d401f20cddb5c706bf5c0",
+    "productionFiles": [
+      "src/main/java/com/yourname/radaraddon/dh/DhPoiServer.java",
+      "src/main/java/com/yourname/radaraddon/dhground/DhGroundObjectServer.java",
+      "src/main/java/com/yourname/radaraddon/munition/terrain/AmmoBaseHeightService.java",
+      "src/main/java/com/yourname/radaraddon/world/FlightVisualBudget.java"
+    ]
+  },
+  {
+    "round": "R3",
+    "commit": "0cd9d4e14b4374a2f63233de412df89647db156b",
+    "productionFiles": [
+      "src/main/java/com/yourname/radaraddon/client/hmd/HudStoresBar.java",
+      "src/main/java/com/yourname/radaraddon/client/hmd/StoresGroupSnapshotCache.java",
+      "src/main/java/com/yourname/radaraddon/client/hmd/StoresIconDraw.java",
+      "src/main/java/com/yourname/radaraddon/client/hmd/StoresVisuals.java"
+    ]
+  },
+  {
+    "round": "R4",
+    "commit": "51b463ceee1ecd7a2ea3215ac0d82c30a7558b0c",
+    "productionFiles": [
+      "src/main/java/com/yourname/radaraddon/destruction/DestructionBreaker.java",
+      "src/main/java/com/yourname/radaraddon/destruction/DestructionFrameIndex.java",
+      "src/main/java/com/yourname/radaraddon/destruction/DestructionParticleBudget.java",
+      "src/main/java/com/yourname/radaraddon/destruction/WeaponDestructionService.java"
+    ]
+  }
+]
