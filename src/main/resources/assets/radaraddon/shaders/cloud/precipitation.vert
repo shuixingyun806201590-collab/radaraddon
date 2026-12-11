@@ -39,11 +39,14 @@ void main(){
  vec2 sampled=.5+vec2(float(hash&1023u),float((hash>>10u)&1023u))*(3.0/1024.0);
  snow=surface.g<0.0?1.0:0.0;storm=surface.a;
  float amount=clamp(abs(surface.g),0.0,1.0),intensity=smoothstep(.08,.90,amount);
- float layers=1.0+7.0*intensity;
+ // Rain visibility is independent of its physical amount after a short, continuous
+ // onset. Multiplying faint rain by both sparse layers and faint alpha hid drizzle.
+ float layers=4.0+4.0*sqrt(intensity);
  int rank=(layer+int((hash>>24u)&7u))&7;
  float presence=smoothstep(0.0,1.0,layers-float(rank));
  if(snow>.5)presence=layer<2?1.0:0.0;
- strength=amount*presence;
+ float rainVisibility=smoothstep(.01,.10,amount)*mix(.48,1.0,intensity);
+ strength=mix(rainVisibility,amount,snow)*presence;
  uint perLayer=dropHash(hash^(uint(layer)+1u)*2654435769u);
  float offset=fract(float((hash>>20u)&1023u)/1024.0+float(layer)*mix(.125,.5,snow)+float(perLayer&255u)/8192.0)*96.0;
  float phase=mix(FallPhase.x,FallPhase.y,snow);
@@ -63,12 +66,14 @@ void main(){
  vec3 right=dot(facing,facing)>.000001?normalize(facing):normalize(InverseView[0].xyz);
  vec3 up=normalize(InverseView[1].xyz);
  if(snow>.5)right=normalize(InverseView[0].xyz);
- float width=mix(mix(.012,.035,intensity),.065,snow)*(1.0+distance*.008);
+ float width=mix(mix(.026,.055,intensity),.065,snow)*(1.0+distance*.008);
  // Rain centres fall vertically at 45m/s; the long axis is that same world-space velocity.
- vec3 along=mix(fall*(.25+intensity*.9+storm*.25),up*(.065+distance*.0004),snow);
+ vec3 along=mix(fall*(.55+intensity*1.10+storm*.25),up*(.065+distance*.0004),snow);
  relativePoint=centre+right*tex.x*width+along*tex.y;
  strength*=1.0-smoothstep(20.0,32.0,length(horizontal));strength*=1.0-smoothstep(36.0,47.0,abs(worldY-CameraHeight));
- if(strength<=.005||worldY-1.5<surface.r||worldY>surface.b)strength=0.0;
+ // The longer visible streak must fit above the sampled roof in every camera orientation.
+ float roofClearance=max(1.5,abs(along.y)+abs(right.y*width));
+ if(strength<=.005||worldY-roofClearance<surface.r||worldY>surface.b)strength=0.0;
  vec4 clip=ViewProjection*vec4(relativePoint,1.0);axial=clip.w;
  gl_Position=strength>0.0?clip:vec4(2.0,2.0,2.0,1.0);
 }

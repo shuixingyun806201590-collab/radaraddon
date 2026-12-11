@@ -1,0 +1,35 @@
+[0.001s][warning][perf,memops] Cannot use file /tmp/hsperfdata_agent/5 because it is locked by another process (errno = 11)
+/tmp/wx-rain2-thunder-final-new/forge-reference/PlaySoundEvent.java:13: error: package org.jetbrains.annotations does not exist
+import org.jetbrains.annotations.ApiStatus;
+                                ^
+/tmp/wx-rain2-thunder-final-new/forge-reference/PlaySoundEvent.java:14: error: package org.jetbrains.annotations does not exist
+import org.jetbrains.annotations.Nullable;
+                                ^
+/tmp/wx-rain2-thunder-final-new/forge-reference/SoundEvent.java:14: error: package org.jetbrains.annotations does not exist
+import org.jetbrains.annotations.ApiStatus;
+                                ^
+/tmp/wx-rain2-thunder-final-new/forge-reference/PlaySoundEvent.java:34: error: cannot find symbol
+    @Nullable
+     ^
+  symbol:   class Nullable
+  location: class PlaySoundEvent
+/tmp/wx-rain2-thunder-final-new/forge-reference/PlaySoundEvent.java:37: error: package ApiStatus does not exist
+    @ApiStatus.Internal
+              ^
+/tmp/wx-rain2-thunder-final-new/forge-reference/PlaySoundEvent.java:65: error: cannot find symbol
+    @Nullable
+     ^
+  symbol:   class Nullable
+  location: class PlaySoundEvent
+/tmp/wx-rain2-thunder-final-new/forge-reference/PlaySoundEvent.java:76: error: cannot find symbol
+    public void setSound(@Nullable SoundInstance newSound)
+                          ^
+  symbol:   class Nullable
+  location: class PlaySoundEvent
+/tmp/wx-rain2-thunder-final-new/forge-reference/SoundEvent.java:30: error: package ApiStatus does not exist
+    @ApiStatus.Internal
+              ^
+/tmp/wx-rain2-thunder-final-new/forge-reference/SoundEvent.java:59: error: package ApiStatus does not exist
+        @ApiStatus.Internal
+                  ^
+9 errors

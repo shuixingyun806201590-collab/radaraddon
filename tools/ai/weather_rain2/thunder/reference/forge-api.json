@@ -1,0 +1,22 @@
+{
+  "repository": "MinecraftForge/MinecraftForge",
+  "branch": "1.20.1",
+  "commit": "c974df523e776da36f436433e8623307d433f381",
+  "files": [
+    {
+      "file": "PlaySoundEvent.java",
+      "url": "https://github.com/MinecraftForge/MinecraftForge/blob/c974df523e776da36f436433e8623307d433f381/src/main/java/net/minecraftforge/client/event/sound/PlaySoundEvent.java",
+      "git_blob": "6cd191a76e5397d9409d6575b1c0319756105d8e"
+    },
+    {
+      "file": "SoundEvent.java",
+      "url": "https://github.com/MinecraftForge/MinecraftForge/blob/c974df523e776da36f436433e8623307d433f381/src/main/java/net/minecraftforge/client/event/sound/SoundEvent.java",
+      "git_blob": "e05ca365eff00f8c16e8aa3a93e46ce486e1f56f"
+    },
+    {
+      "file": "SoundEngine.java.patch",
+      "url": "https://github.com/MinecraftForge/MinecraftForge/blob/c974df523e776da36f436433e8623307d433f381/patches/minecraft/net/minecraft/client/sounds/SoundEngine.java.patch",
+      "git_blob": "097331c2753a7af824908aed0d3a4735c866e1ad"
+    }
+  ]
+}

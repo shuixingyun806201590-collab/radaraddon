@@ -1,0 +1,63 @@
+{
+  "source_base": "67a2fd3a7b8bd06916bfcb84caee1da5a9f04b3e",
+  "feature_branch": "feat/weather-rain-thunder-20261211",
+  "production_files": [
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CumulusRenderer.java",
+      "git_blob": "7eb8dff2d04fefe2287fd41093aaabe17f1f0b08",
+      "sha256": "375b5d6ea0ca5fba80c578013c79fa841b56e8e7d841747dfe5ff8442c06bc7d",
+      "bytes": 30415
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/StormCloudFootprint.java",
+      "git_blob": "243ffbdc780a80798684d3729550b96f5510181e",
+      "sha256": "70121f245a68cbf5a3eaf578d70ab5960c650557a0a0a49f8c53c1d453d039cd",
+      "bytes": 9334
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/RegionalWeatherField.java",
+      "git_blob": "ac9cddc0237900287962bb2cead69115b1d6cca2",
+      "sha256": "ae0be51cf7b95909cf9539479becc9cf53192df4c392807e2dc97cf26926eadc",
+      "bytes": 2814
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/client/StormThunderAudio.java",
+      "git_blob": "f1dcfae6e1fc74bad4cc7878b713f30243f3ecdf",
+      "sha256": "ab1ea012ab1b1cfca6d31c709ac2e90241744ecf7f7940998c913318a6c7d358",
+      "bytes": 6765
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/client/StormThunderCoverage.java",
+      "git_blob": "04bd8c086c414fa46943045294d8b9e469de8fe8",
+      "sha256": "ea2633536a0db63d5fe040b46912480ae563028d9ed5cde49f0531a0900a44a3",
+      "bytes": 2179
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/net/WeatherNetwork.java",
+      "git_blob": "2753024e721f0387c22c275ffb8c2dd652ed78c2",
+      "sha256": "6199cd9b184a0ca8eb5928db6a10eb3819ca28dec225628985de5459bf147274",
+      "bytes": 1043
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/precipitation.frag",
+      "git_blob": "3535d0a82c0f4f136281ebc233cbd5897cbc99e8",
+      "sha256": "79664787161a2ca9fb15c2bf0c63b0963d43deb7e6ef31651aa2748cdb52a761",
+      "bytes": 1524
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/precipitation.vert",
+      "git_blob": "736507da3f29fc708100260f12857754b881f587",
+      "sha256": "ca57e98f871a92f51ff5ad08624c13cd94a64f90ec703f140d38bd034b777a5d",
+      "bytes": 4605
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/volume.glsl",
+      "git_blob": "3b7674c05ac4e3d80fab4b20ec103bb8f1af7fe6",
+      "sha256": "d3ad3ef59f4d661e28eb013770e704b3141da1916ce4ca5f0a94f1b648d10697",
+      "bytes": 14759
+    }
+  ],
+  "combined_compile_matches_current": true,
+  "weather_protocol": 3,
+  "main_and_dh_protocol_unchanged": true
+}
