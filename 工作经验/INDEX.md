@@ -3,7 +3,7 @@
 [模板](../docs/ai/templates/lesson.md)·[技术卡](tech/INDEX.md)
 
 ## 定位
-- `低空转弯 PAC后TPS wetAir getChunkBlocking seat_2 MixinMerged`→[飞行乘员同步等块](lessons/flight-passenger-chunk-waits.md)
+- `低空转弯 PAC后TPS wetAir getChunkBlocking seat_2 MixinMerged SamMesh法线 士兵顶点`→[飞行乘员同步等块](lessons/flight-passenger-chunk-waits.md)
 - `城市 道路 NoiseChunk 高度缓存 32格 8格 双高度 air-solid`→[缓存与采样间距](lessons/terrain-height-cache-density.md)
 - `大陆采样 EnhancedBeardifierData getEnhancedRigidIterator 空指针 Integrated API`→[空结构采样兼容](lessons/continent-empty-beardifier.md)
 - `FarMesh 未探索 光照 managedBlock FULL票 物理在途许可 4096段 DH-only细节恢复 LOD驻留`→[真实远距数据与光照](lessons/farmesh-world-data-lighting.md)

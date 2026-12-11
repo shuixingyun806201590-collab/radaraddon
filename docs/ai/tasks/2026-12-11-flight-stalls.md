@@ -270,3 +270,5 @@
 
 - 合并候选一次验证161716-candidate-72a8b：实际a224/88048CD0、既有v5/D40B09B4、TRACE0/JFRoff/native CPU off/交战开/同legacy/G1/线程参数；v5仅挂公开queryFlight，已核实与新prepared接口兼容，无trace-*或JFR输出。exit0/INCOMPLETE596，日志6896 PAC3_MSE真实击中；300–520 99.573–99.689m/s、高度287.49–289.36，9条CAMERA均focus1。18.009524FPS/18.760565TPS、frameP99 167.954/max185.588ms，仍不流畅；版本/采集与此前v7/v9不完全相同，不能量化单因素收益。不再追加整包轮测。
 - 复用131648已有JFR，world样本见GearVertexWriter、SamMeshVertices、NearCoverage；HUD样本主要含物品模型/BB和VMod，并非仅雷达HUD。当前直接修改SamMeshVertices：raw-bit相同的四顶点法线每面变换一次，不同/正负0仍原逐顶点；SamNode三处士兵循环统一到已用的完整vertex接口，保持LOD/动画/光照/overlay。独立实际MC572项通过（原500+平面/差异/正负0及矩阵72），三处实参/白色/递归矩阵栈只读审查无阻断；日志build/mesh-normal-independent.log。未做新增性能基准，不称实际FPS提升。
+
+- 渲染源码2980c1ed1，完整reobfJar/sealCores通过2m6s；三dat与无Work.class检查过，candidate-2980c1ed1.jar SHA256 86a187e038ada756c48c1c73948942b1beb55e774e4a9859b90282a11d621dec。含PAC去重复及规划限速，正式包未替换；当前渲染候选实飞待验，不等于帧率通过。push本轮连接重置（build/mesh-normal-push.err），远端d710已确认，本地提交保留。无MC/测试/构建进程。
