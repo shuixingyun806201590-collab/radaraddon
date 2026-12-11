@@ -126,6 +126,27 @@ public final class CampaignPacChecks {
         for(int i=0;i<200;i++)unguided=CampaignPacCycle.nextUnguidedTicks(unguided,false);
         check(unguided==200&&CampaignPacCycle.nextUnguidedTicks(unguided,false)==200,"200 consecutive loss ticks release and saturate");
 
+        // Tor is per vehicle, unlike PAC which is per node. Gepard/other vehicles are unaffected.
+        CampaignUnit secondTor=new CampaignUnit(UUID.randomUUID(),gate.allocate(),0,0,CampaignKind.TOR,Vec3.ZERO);
+        gate.add(secondTor);
+        CampaignUnit gepard=add(gate,CampaignKind.GEPARD);
+        check(!CampaignVehicles.torFireBlocked(gate,gateTor,none),"Tor with no guided missile can launch");
+        UUID torFlightId=UUID.randomUUID();CompoundTag torFlight=new CompoundTag();
+        torFlight.putUUID("id",torFlightId);torFlight.putLong("source",gateTor.contact);
+        torFlight.putBoolean("torShot",true);
+        gate.shots.put(torFlightId,torFlight);
+        check(CampaignVehicles.torFireBlocked(gate,gateTor,none),"one active Tor missile blocks another round");
+        check(!CampaignVehicles.torFireBlocked(gate,secondTor,none),"each Tor launcher has an independent slot");
+        check(!CampaignVehicles.torFireBlocked(gate,gepard,none),"Gepard is not limited by Tor missile slot");
+        check(!CampaignVehicles.torFireBlocked(gate,gateP2,none),"PAC-2 is not mistaken for a Tor");
+        CampaignSavedData torRestored=CampaignSavedData.load(gate.save(new CompoundTag()));
+        check(CampaignVehicles.torFireBlocked(torRestored,torRestored.contacts.get(gateTor.contact),none),
+            "Tor launch restriction survives restart before flight hydration");
+        torFlight.putBoolean("torReleased",true);
+        check(!CampaignVehicles.torFireBlocked(gate,gateTor,none),"200 unguided ticks release a Tor fire slot");
+        torFlight.putBoolean("torReleased",false);gate.shots.remove(torFlightId);
+        check(!CampaignVehicles.torFireBlocked(gate,gateTor,none),"exploded or removed Tor missile releases slot");
+
         System.out.println("PASS PAC lifecycle: "+checks+" checks");
     }
 }
