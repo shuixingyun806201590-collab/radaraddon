@@ -1,0 +1,69 @@
+{
+  "repository": "shuixingyun806201590-collab/radaraddon",
+  "integration_branch": "integrate-20261014",
+  "pr": 38,
+  "pr_url": "https://github.com/shuixingyun806201590-collab/radaraddon/pull/38",
+  "frozen_base": "d9bae296ad9dbe427f21bc34760e2275e1f64f1d",
+  "production_candidate": "9196133104d029709dae6e787163e1261a32d811",
+  "review_head": "be54827fac340d4f9319fa0901d74ecfce4907b1",
+  "merge_commit": "710126944a5576991588c4ee628d25ca7b0df37d",
+  "merge_tree": "182a0d65fa18b23a3e76126150047cb9ed6f4a46",
+  "merge_parents": [
+    "39cdcfa3942d4609f18218a8d4f3394b85554175",
+    "be54827fac340d4f9319fa0901d74ecfce4907b1"
+  ],
+  "normal_merge": true,
+  "expected_changed_paths": 122,
+  "postmerge_checks": {
+    "production_readback_matches": true,
+    "normal_merge_parents": true,
+    "integration_at_merge": true,
+    "pr_merged": true,
+    "handoff_preserved": true,
+    "paths_match": true,
+    "no_removed_files": true,
+    "feature_diff_only_handoff": true
+  },
+  "production_readback": [
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/StormSkyFlashCoverage.java",
+      "sha": "41184536d9618847ffd5001647c57a18fec80c84",
+      "expected": "41184536d9618847ffd5001647c57a18fec80c84",
+      "matches": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/StormWeatherVisual.java",
+      "sha": "09e6123a010b90f5573b3b4caf469b5edca38a72",
+      "expected": "09e6123a010b90f5573b3b4caf469b5edca38a72",
+      "matches": true
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/precipitation.frag",
+      "sha": "f7fc68240140d2954f03a5a6b90291af6d4882e5",
+      "expected": "f7fc68240140d2954f03a5a6b90291af6d4882e5",
+      "matches": true
+    }
+  ],
+  "handoff_before_release_blob": "8dc904d4f7dd73bd52b366ed2b20f3a72bedd2e7",
+  "other_handoff_bytes_preserved": true,
+  "construction": {
+    "start_utc": "2026-12-11 10:57:41 UTC",
+    "end_utc": "2026-12-11 11:30:26 UTC",
+    "start_local": "2026-12-11 18:57:41",
+    "end_local": "2026-12-11 19:30:26",
+    "timezone": "UTC+08:00",
+    "elapsed_seconds": 1965,
+    "elapsed_human": "32分45秒",
+    "ownership_released": true
+  },
+  "release": {
+    "gradle_bootstrap_completed": false,
+    "gradle_configuration_started": false,
+    "reobf": false,
+    "seal": false,
+    "jar_created": false,
+    "deployed": false,
+    "blocker": "Gradle wrapper Java network could not download Gradle",
+    "live_game_validation": false
+  }
+}
