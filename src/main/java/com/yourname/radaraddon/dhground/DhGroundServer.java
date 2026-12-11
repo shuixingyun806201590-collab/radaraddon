@@ -930,10 +930,14 @@ public final class DhGroundServer {
 		ASKERS.clear();
 		WORLDS.clear();
 		RATE.forget();
+		// Release governor-owned permits before stopping workers: acquireUninterruptibly
+		// cannot be interrupted, including workers queued behind low-flight holdbacks.
+		java.util.concurrent.Semaphore closingGate = gate;
+		if (closingGate != null && heldBack > 0) closingGate.release(heldBack);
+		heldBack = 0;
 		if (pool != null) pool.shutdownNow();
 		pool = null;
 		gate = null;
-		heldBack = 0;
 		vsPriorityUntil=vsPrefetchSkipped=vsPriorityTicks=prefetchRaces=0;
 		vsPendingPeak=vsUrgentPeak=0;
 	}
