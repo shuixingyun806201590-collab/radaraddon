@@ -7,14 +7,20 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
 
 import java.util.List;
 
 /**
  * 战争雷霆式挂架条：物品栏图标 + 简写在下 + 同类聚合。
  */
+@Mod.EventBusSubscriber(modid = "radaraddon", bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
 public final class HudStoresBar {
 
+    private static final StoresGroupSnapshotCache GROUPS = new StoresGroupSnapshotCache();
     private static HudStoresLayout last;
     private static int selected = 0;
     private static List<AirbornePylonSnap> lastPylons = List.of();
@@ -67,7 +73,9 @@ public final class HudStoresBar {
             selectedRack = null;
             selected = 0;
         }
-        List<StoresVisuals.Group> groups = StoresVisuals.group(pylons);
+        // SensorFeedCache always replaces the pylon list on a new packet.
+        // Reuse its immutable snapshot's grouping across render frames.
+        List<StoresVisuals.Group> groups = GROUPS.get(pylons);
         HudRadarLayout radar = HudRadarScope.lastLayout();
         HudFcrMapLayout map = HudFcrMapPanel.lastLayout();
         int right = radar != null ? radar.x - 8 : sw - 12;
@@ -228,6 +236,16 @@ public final class HudStoresBar {
             if (g.contains(pylonIndex)) return true;
         }
         return false;
+    }
+
+    @SubscribeEvent
+    public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+        GROUPS.clear();
+        lastPylons = List.of();
+        lastRadar = null;
+        selectedRack = null;
+        selected = selectedRail = 0;
+        last = null;
     }
 
     private static int colorOf(StoresVisuals.Group g, float alpha) {

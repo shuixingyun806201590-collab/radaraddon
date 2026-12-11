@@ -3,9 +3,6 @@ package com.yourname.radaraddon.client.hmd;
 import com.yourname.radaraddon.LaserPodRackScan;
 import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModItems;
 import com.yourname.radaraddon.network.AirbornePylonSnap;
-import com.mojang.blaze3d.platform.Lighting;
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.world.item.Item;
@@ -129,30 +126,7 @@ public final class StoresVisuals {
     }
 
     public static void blitIcon(GuiGraphics g, ItemStack st, int x, int y, int size, boolean dim) {
-        if (st == null || st.isEmpty()) return;
-        g.enableScissor(x, y, x + size, y + size);
-        PoseStack pose = g.pose();
-        pose.pushPose();
-        try {
-            pose.translate(x, y, 150);
-            float s = size / 16f;
-            pose.scale(s, s, 1f);
-            if (!com.yourname.radaraddon.client.ShaderPipelineCompat.packInUse()) {
-                Lighting.setupForFlatItems();
-            }
-            RenderSystem.enableDepthTest();
-            g.renderItem(st, 0, 0);
-        } finally {
-            pose.popPose();
-            if (!com.yourname.radaraddon.client.ShaderPipelineCompat.packInUse()) {
-                Lighting.setupFor3DItems();
-            }
-            RenderSystem.disableDepthTest();
-            g.disableScissor();
-        }
-        if (dim) {
-            g.fill(x, y, x + size, y + size, 0x33020810);
-        }
+        StoresIconDraw.draw(g, st, x, y, size, dim);
     }
 
     /** 物品栏格：灰底黑边 + 弹药 3D 图标（火控 WEAPONS 行）。 */
