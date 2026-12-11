@@ -12,8 +12,8 @@ Exact source match: files extracted from GitHub connector matched local
   d829a0541d79bfdd9b12e790b0fbbd5dc79a9cdc  DhGroundObjectPrepareBackend.java
   a1ccc467bae2ac2b34150f60ed7bd675e2501604  DhGroundObjectPrepareEntry.java
   2d16893a462c4939ac8033b665e12ee4193090e5  DhGroundObjectPrepareKey.java
-  63012bbae87d1e8ee236f9bcc62b054893fb62a4  FlightVisualBudget.java
-  25c25c4db51be48df09046eeecaac423f79dc4d9  R2VisualQueueCheck.java (fixture)
+  9a6e2a18be594ecd8524ce4df50108a3eb2207ee  FlightVisualBudget.java
+  7df618edf5f541de7f9ac6bac2c66ae11057a909  R2VisualQueueCheck.java (fixture)
 
 Executed:
   javac -encoding UTF-8 --release 17 -d classes $(find src -name '*.java')
@@ -21,8 +21,8 @@ Executed:
   java -ea -Dradaraddon.lowFlightVisualAdmit=false -cp classes com.yourname.radaraddon.dhground.R2VisualQueueCheck disabled
 
 Observed stdout:
-  PASS 244 R2 production queue and policy assertions, fake-world future fixture; NOT Forge/FPS
-  PASS 4 opt-out assertions
+  PASS 255 R2 production queue and policy assertions, fake-world future fixture; NOT Forge/FPS
+  PASS 5 opt-out assertions
 
 Important coverage:
 - Low-flight policy never raises a stricter setting, normal path remains unchanged.
@@ -30,8 +30,11 @@ Important coverage:
   at 24ms / low flight, one proceeds.
 - Existing FULL futures continue through completion, lease renewal and release.
 - No cancellation purely because a previously running group exceeded new cap.
-- 200 consecutive deferred ticks with renewed owner lease do not leak or fail.
-- Same JVM jar with only R2 property=false restores the prior 2-concurrency/35ms gate.
+- 199 consecutive deferred ticks with renewed owner lease remain pending;
+  at tick 200 one real FULL request can start under the original 35ms gate,
+  complete and release, while higher-than-original 36ms is still rejected.
+- Native-POI recovery phase 0 and legacy object phase 100 are staggered.
+- Same JVM jar with only R2 property=false restores the prior 2-concurrency/35ms gate even at recovery ticks.
 
 Source-only GitHub code checks separately confirm:
 - Only DH POI and legacy visual-object request queue new-start parameters change;
