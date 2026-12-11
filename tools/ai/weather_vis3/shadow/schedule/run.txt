@@ -1,0 +1,16 @@
+{"fps":10,"speed_mps":0.0,"seconds":90,"publications":112,"unready_after_warmup":0,"front_changes_during_partial_generation":0,"fade_regressions":0}
+{"fps":10,"speed_mps":160.0,"seconds":90,"publications":112,"unready_after_warmup":0,"front_changes_during_partial_generation":0,"fade_regressions":0}
+{"fps":10,"speed_mps":1000.0,"seconds":90,"publications":112,"unready_after_warmup":0,"front_changes_during_partial_generation":0,"fade_regressions":0}
+{"fps":15,"speed_mps":0.0,"seconds":90,"publications":168,"unready_after_warmup":0,"front_changes_during_partial_generation":0,"fade_regressions":0}
+{"fps":15,"speed_mps":160.0,"seconds":90,"publications":168,"unready_after_warmup":0,"front_changes_during_partial_generation":0,"fade_regressions":0}
+{"fps":15,"speed_mps":1000.0,"seconds":90,"publications":168,"unready_after_warmup":0,"front_changes_during_partial_generation":0,"fade_regressions":0}
+{"fps":30,"speed_mps":0.0,"seconds":90,"publications":337,"unready_after_warmup":0,"front_changes_during_partial_generation":0,"fade_regressions":0}
+{"fps":30,"speed_mps":160.0,"seconds":90,"publications":337,"unready_after_warmup":0,"front_changes_during_partial_generation":0,"fade_regressions":0}
+{"fps":30,"speed_mps":1000.0,"seconds":90,"publications":337,"unready_after_warmup":0,"front_changes_during_partial_generation":0,"fade_regressions":0}
+{"fps":60,"speed_mps":0.0,"seconds":90,"publications":450,"unready_after_warmup":0,"front_changes_during_partial_generation":0,"fade_regressions":0}
+{"fps":60,"speed_mps":160.0,"seconds":90,"publications":450,"unready_after_warmup":0,"front_changes_during_partial_generation":0,"fade_regressions":0}
+{"fps":60,"speed_mps":1000.0,"seconds":90,"publications":450,"unready_after_warmup":0,"front_changes_during_partial_generation":0,"fade_regressions":0}
+{"fps":144,"speed_mps":0.0,"seconds":90,"publications":447,"unready_after_warmup":0,"front_changes_during_partial_generation":0,"fade_regressions":0}
+{"fps":144,"speed_mps":160.0,"seconds":90,"publications":447,"unready_after_warmup":0,"front_changes_during_partial_generation":0,"fade_regressions":0}
+{"fps":144,"speed_mps":1000.0,"seconds":90,"publications":447,"unready_after_warmup":0,"front_changes_during_partial_generation":0,"fade_regressions":0}
+{"summary":true,"steady_scenarios":15,"frames":69930,"expected_invalidations":4,"passed":true}

@@ -32,10 +32,10 @@ void main(){
  }
  float rain=exp(-tex.x*tex.x*7.0)*(1.0-smoothstep(.3,1.0,abs(tex.y)));
  float flake=exp(-dot(tex,tex)*3.5)*(1.0-smoothstep(.7,1.0,length(tex)));
- float alpha=mix(rain*.62,flake*.8,snow)*strength;
+ float alpha=mix(rain*.50,flake*.8,snow)*strength;
  if(alpha<.002)discard;
- // Keep night rain readable without turning it into fully lit white streaks.
- float light=mix(max(.40,Daylight),Daylight,snow);
+ // Keep the wider rain field readable, with softer strokes than the visibility pass.
+ float light=mix(max(.38,Daylight),Daylight,snow);
  vec3 tint=mix(vec3(.53,.66,.78),vec3(.92,.95,1.0),snow)*light;
  tint=cloudTransparentColor(tint,axial,Viewport);
  color=vec4(tint*alpha,alpha);

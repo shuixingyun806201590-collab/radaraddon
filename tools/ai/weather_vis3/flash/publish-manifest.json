@@ -1,0 +1,148 @@
+{
+  "files": [
+    {
+      "path": "tools/ai/weather_vis3/flash/README.md",
+      "bytes": 5172,
+      "sha256": "f926565520324602418880cbbd1b357a8849eb34b234acbf32e901276e7898f6",
+      "git_blob": "165927c69722858d19f473a71364708554d80e5d"
+    },
+    {
+      "path": "tools/ai/weather_vis3/flash/SkyFlashChecks.java",
+      "bytes": 10263,
+      "sha256": "ef26ef3d496f32aa6f2e826f74a57c28418fc0547dbfc9ad9d0b26eea25e2c88",
+      "git_blob": "7b9a0e3b3bccb0c6db03250c74bdbb85a6d2fe12"
+    },
+    {
+      "path": "tools/ai/weather_vis3/flash/run.py",
+      "bytes": 7572,
+      "sha256": "bdbca70b28d3b33b025d1a482fa6a62034fa010f0a923fc451d31f78fda01544",
+      "git_blob": "737f74f617461a316150666e32ccf47340620126"
+    },
+    {
+      "path": "tools/ai/weather_vis3/flash/RealSkyColumnChecks.java",
+      "bytes": 3400,
+      "sha256": "3326a85756024ce883b7219a3956a19e0bc025f71038c0c7d6e639ead90e2a2c",
+      "git_blob": "0edf99118cfa206c5e84765fb2ea0286151dc496"
+    },
+    {
+      "path": "tools/ai/weather_vis3/flash/real_column.py",
+      "bytes": 3235,
+      "sha256": "1e6df89352c2d6cf1b8ba680cd10e5b3db42adea8bed7969b9c35c3cf1fe512a",
+      "git_blob": "396875470b2f9c5665c8b7361547dfb4f0273548"
+    },
+    {
+      "path": "tools/ai/weather_vis3/flash/inspect_vanilla.py",
+      "bytes": 3627,
+      "sha256": "33cb4fd6d9e17d2b878c669a0c645b4f2c3f6ded491816c0f8c3e59f54fd6f24",
+      "git_blob": "09243e320582a3609b3c5f57321cc2e14d321e78"
+    },
+    {
+      "path": "tools/ai/weather_vis3/flash/reference/ChunkMap$TrackedEntity.txt",
+      "bytes": 4581,
+      "sha256": "75285d3cb66acb6598a35a84d742e245beb9b2ed9d00a71e647bbba506b9b38c",
+      "git_blob": "9c03b9157bd32d4c7fd992cbe506ca9f432cf743"
+    },
+    {
+      "path": "tools/ai/weather_vis3/flash/reference/ChunkMap.txt",
+      "bytes": 711,
+      "sha256": "732e35d97d7dba4bf7fae396b6405c4542d612ea786a9bc6b033fc311057c9a9",
+      "git_blob": "2f5481b30e9f6a11a64407a43840697b988795c3"
+    },
+    {
+      "path": "tools/ai/weather_vis3/flash/reference/ClientLevel.txt",
+      "bytes": 2567,
+      "sha256": "b55dbd8377e5e90aea2fc80c13e0b2dab65a7a7153087ef29527f64db4fb9795",
+      "git_blob": "1062700eb668ed941aff5be29d84d6a09e6c0285"
+    },
+    {
+      "path": "tools/ai/weather_vis3/flash/reference/EntityType.txt",
+      "bytes": 2716,
+      "sha256": "e4eca013d77b43bdd0df64cc6231dfe6fdd2589b6769485bd3adb283db9cb12e",
+      "git_blob": "b9b07c12a7d7c33da10da71366764b9715f0e759"
+    },
+    {
+      "path": "tools/ai/weather_vis3/flash/reference/LightTexture.txt",
+      "bytes": 1988,
+      "sha256": "d7609eaa5191aa879a0827583f2fcdb3dfb920584bf33c3c79c90a2d477725b6",
+      "git_blob": "3beb692760de2e8f01040fb0faef212fe2313a27"
+    },
+    {
+      "path": "tools/ai/weather_vis3/flash/reference/LightningBolt.txt",
+      "bytes": 1351,
+      "sha256": "d2ae6479f5b897b16e9c8c5e95796cb72fb317bfe9313aa069154a0baec7fb5a",
+      "git_blob": "4c660df4b0ba720a77f3434c5ee9d1bda8150fc1"
+    },
+    {
+      "path": "tools/ai/weather_vis3/flash/reference/artifact.json",
+      "bytes": 4126,
+      "sha256": "b4e4fd2e9dde543372dc99c51c42cad6d3f08b01430d6cd2c7e09c20803c834a",
+      "git_blob": "b4ebbed582256ef8919d890f27dbabc615170063"
+    },
+    {
+      "path": "tools/ai/weather_vis3/flash/evidence/summary.json",
+      "bytes": 3104,
+      "sha256": "b071a91fc63deb985bcfc66a2dbaa20abea8b3931586c3a792a72ff8ab6d6ec4",
+      "git_blob": "c924ac7825e76078a2327932eb75d8b57addc025"
+    },
+    {
+      "path": "tools/ai/weather_vis3/flash/evidence/current/results.json",
+      "bytes": 38860,
+      "sha256": "a8e42897d8ddd291d9dd1ec75f45f1318cc8261c61bc3e938c2c85351f5184b8",
+      "git_blob": "d4273a6062d6616e767d1bc10ed8657cfa3cd0cd"
+    },
+    {
+      "path": "tools/ai/weather_vis3/flash/evidence/current/api/compile.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "git_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+    },
+    {
+      "path": "tools/ai/weather_vis3/flash/evidence/current/behavior/compile.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "git_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+    },
+    {
+      "path": "tools/ai/weather_vis3/flash/evidence/baseline/results.json",
+      "bytes": 43495,
+      "sha256": "9f8bddad5a763bca9a4511a0a0a69ce63217f98f2f74a209a37a8bdae5973134",
+      "git_blob": "62d74293f82d0051dd24976700e6c2717cd91f49"
+    },
+    {
+      "path": "tools/ai/weather_vis3/flash/evidence/baseline/api/compile.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "git_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+    },
+    {
+      "path": "tools/ai/weather_vis3/flash/evidence/baseline/behavior/compile.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "git_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+    },
+    {
+      "path": "tools/ai/weather_vis3/flash/evidence/real-column/results.json",
+      "bytes": 20502,
+      "sha256": "4cc34c3826123dfbdcf806321f9c797ea363c8509c856ac5a447e6cbc2af8ab5",
+      "git_blob": "72ca69b8cbc2de6e8d5ea5bfbad403945bc79cb1"
+    },
+    {
+      "path": "tools/ai/weather_vis3/flash/evidence/real-column/compile.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "git_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+    },
+    {
+      "path": "tools/ai/weather_vis3/flash/evidence/real-column/run.txt",
+      "bytes": 220,
+      "sha256": "5799a15dff00f1d538b0e994b3f644cfe8cf0507924a26e946ffa5e316d88f4f",
+      "git_blob": "c56eb28b4023dc2dc7c01cc16a09755886cd493c"
+    }
+  ],
+  "include_this_manifest_also": true,
+  "excluded": "generated classes/source copies, fixtures and redundant per-case logs; all outputs retained in results.json",
+  "production_modified": [
+    "StormWeatherVisual.java",
+    "StormSkyFlashCoverage.java"
+  ]
+}

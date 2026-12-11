@@ -1,0 +1,80 @@
+{
+  "source_baseline": "d9bae296ad9dbe427f21bc34760e2275e1f64f1d",
+  "production_changes": false,
+  "finding": "No abnormal steady-state cloud-shadow reset reproduced in the bounded Java/GL diagnostics; preserve production shadow code.",
+  "include_this_manifest_also": true,
+  "files": [
+    {
+      "path": "tools/ai/weather_vis3/shadow/REPORT.md",
+      "bytes": 4231,
+      "sha256": "c3963ba3dfc49a8c06baf313a693237725997bd4a0ca75aea988b0d603e0a5e5",
+      "git_blob": "781fa32e124847084096f75937a8c9be3ae2037c"
+    },
+    {
+      "path": "tools/ai/weather_vis3/shadow/ShadowScheduleProbe.java",
+      "bytes": 3547,
+      "sha256": "30d62e3162ee120f6a67b410548249904cac244a4f6228b6d12967035f9c0897",
+      "git_blob": "571af5040293285c869d695b8f387f4b24552cf6"
+    },
+    {
+      "path": "tools/ai/weather_vis3/shadow/environment-probe.json",
+      "bytes": 605,
+      "sha256": "900db2b4a951dd9334439e5ccd2f0c61ff83168dd74acd2c6891a4885e475494",
+      "git_blob": "116ae5451068aa7c79720423db8d402e2dcfcb5b"
+    },
+    {
+      "path": "tools/ai/weather_vis3/shadow/gpu-results.json",
+      "bytes": 3026,
+      "sha256": "c914dda1acbb1cabdff4fad4c81fc9259054997708b8a3579bd7c95879a239c5",
+      "git_blob": "9251331c631b61f5df5bddeb3d92ace393dcf4cf"
+    },
+    {
+      "path": "tools/ai/weather_vis3/shadow/initial-host21-compile.txt",
+      "bytes": 120,
+      "sha256": "31fc80de893466ed4b1c74e25c271117dcfe407524941749da832033ff31e17e",
+      "git_blob": "8ea05c767c3f570582aee65512cbd611752e5aab"
+    },
+    {
+      "path": "tools/ai/weather_vis3/shadow/initial-host21-results.json",
+      "bytes": 758,
+      "sha256": "afe06d2d65a128b9f2d2ba89e15055e744a13e12350908c8e329ef85b88ab729",
+      "git_blob": "74160045fb2f9df5a37b1e270603045dde4aeede"
+    },
+    {
+      "path": "tools/ai/weather_vis3/shadow/probe_gpu.py",
+      "bytes": 6367,
+      "sha256": "396f64b9587d64b6fdf68c08a47e1ca2ba2720f1a0f8739246282b25d810ddd5",
+      "git_blob": "6f808ecb2762e7a6f366c01ffe90b77c1087a90e"
+    },
+    {
+      "path": "tools/ai/weather_vis3/shadow/run_schedule.py",
+      "bytes": 2276,
+      "sha256": "11fcb2a6bfda3c1f439facff6ab3f17b4a01f4f7eb928415b809b3b46ab3b4f9",
+      "git_blob": "45bc4ad31f868cb91d80db7221e417cca77e1c6e"
+    },
+    {
+      "path": "tools/ai/weather_vis3/shadow/schedule/compile.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "git_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+    },
+    {
+      "path": "tools/ai/weather_vis3/shadow/schedule/results.json",
+      "bytes": 4159,
+      "sha256": "9899b5fcb5c4160d9c94bc11184c38a584fefc28d7918431457a06b432104f13",
+      "git_blob": "c8247d3e5149c19c1e7039586ee8265823a2909d"
+    },
+    {
+      "path": "tools/ai/weather_vis3/shadow/schedule/run.txt",
+      "bytes": 2358,
+      "sha256": "09d6f027484d9f52ff1d14e11d79249444bf81583fb01fbb0557c7d68ec60e50",
+      "git_blob": "cb0967c6a62058dbddb41fca21cada35729e93ea"
+    },
+    {
+      "path": "tools/ai/weather_vis3/shadow/source-identity.json",
+      "bytes": 1355,
+      "sha256": "63eca9283f0649d5632f1cb10251d8b61689eff817e1558b01acdcb79044564e",
+      "git_blob": "670fc0e8cbfa2704b6523369ac21d52756deb838"
+    }
+  ]
+}

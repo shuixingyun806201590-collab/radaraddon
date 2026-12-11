@@ -24,9 +24,11 @@ final class StormWeatherVisual {
   boolean updateSky=lastSkyTick!=tick;lastSkyTick=tick;
   if(count>0)CLIP.set(event.getProjectionMatrix()).mul(event.getPoseStack().last().pose());
   for(int i=0;i<count;i++){var flash=EVENTS[i];double range=Math.sqrt(flash.distanceSquared+(flash.y-eye.y)*(flash.y-eye.y));
-   // Vanilla lightmap/sky response, once per game tick and only during the two short pulse peaks.
+   // The vanilla value brightens the whole view. Keep that response local to the
+   // camera's own nearby storm; distant bolts retain their spatial shader light.
    // Never shorten a vanilla flash or keep extending it for every rendered frame.
-   if(updateSky&&range<=6000&&flash.intensity(tick,.5)>.28f&&mc.level.getSkyFlashTime()<2)mc.level.setSkyFlashTime(2);
+   if(updateSky&&flash.intensity(tick,.5)>.28f&&mc.level.getSkyFlashTime()<2
+     &&StormSkyFlashCoverage.allows(mc.level,tick,flash,eye))mc.level.setSkyFlashTime(2);
    // Below .001 intensity even the maximum 1.25 alpha multiplier cannot survive the .002 fragment cutoff.
    if(!failed && flash.intensity(tick,event.getPartialTick())>=.001f && StormBoltVisibility.visible(CLIP,flash.x-eye.x,flash.y-eye.y,flash.z-eye.z,flash.span,mc.getMainRenderTarget().height)){
     visibleBolts=true;CloudPrefixVolume.request(range+flash.span+500);}

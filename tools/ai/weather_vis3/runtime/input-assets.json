@@ -1,0 +1,10 @@
+{
+  "shape_sha256": "af5cd13bf0408f6b8e69f2d849fd9c17ce9ca5be508e2af8c7b2f9de62cfb803",
+  "shape_git_blob": "65346ab915cb2bb92a7b8d2be1afe328b1ba6a5d",
+  "shape_path": "/workspace/scratch/6437c2debb1a/weather-vis3-assets/src/main/resources/assets/radaraddon/clouds/shape128.rgba8",
+  "weather_noise_sha256": "c5717ef0cba3f171348d3a79659a610ebfd9013163f30815718203434579b32f",
+  "weather_noise_path": "/workspace/scratch/6437c2debb1a/weather-vis3-assets/weather-noise32.rgba32f",
+  "generator_git_blob": "1395c0697b9b516af3c3af039e1085757e48a640",
+  "source_ref": "d9bae296ad9dbe427f21bc34760e2275e1f64f1d",
+  "exact_reproduction": true
+}

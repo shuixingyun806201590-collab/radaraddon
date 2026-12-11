@@ -1,0 +1,16 @@
+       8: aload_1
+       9: invokevirtual #2050               // Method net/minecraft/world/entity/Entity.getType:()Lnet/minecraft/world/entity/EntityType;
+      12: astore_2
+      13: aload_2
+      14: invokevirtual #2053               // Method net/minecraft/world/entity/EntityType.clientTrackingRange:()I
+      17: bipush        16
+      19: imul
+      20: istore_3
+      21: iload_3
+      22: ifne          26
+      25: return
+      26: aload_2
+      27: invokevirtual #2056               // Method net/minecraft/world/entity/EntityType.updateInterval:()I
+      30: istore        4
+      32: aload_0
+      33: getfield      #221                // Field entityMap:Lit/unimi/dsi/fastutil/ints/Int2ObjectMap;
