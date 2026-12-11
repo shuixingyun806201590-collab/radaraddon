@@ -80,6 +80,7 @@ public final class CampaignBodies {
         if(CampaignRuntime.unit(l,id)!=null){DISCARDING.add(id);try{com.yourname.radaraddon.combat.ShipDamageEvents.flush(l);}finally{DISCARDING.remove(id);}}
         CampaignUnit u=CampaignRuntime.unit(l,id);var d=CampaignSavedData.get(l);
         if(u==null||u.shipId!=id||!u.kind.mobile())return false;
+        if(CampaignConvoys.owns(u)){if(u.alive()&&d.clock-u.lastHit>QUIET_TICKS)return true;CampaignConvoys.damage(l,u,u.hp,null);return false;}
         if(!u.alive()||d.clock-u.lastHit<=QUIET_TICKS){release(l,id);return false;} // shot down: the hull goes back to TAOV clean
         // SP-1 (user 10-26 "你不删我的怪我也不删你的怪"): TAOV's own battle-end sweep, /cai resets and its surrender / return items take back
         // every isInBattle AI in reach, ours included. A live, healthy campaign hull is kept. The deferred pool reset at server start

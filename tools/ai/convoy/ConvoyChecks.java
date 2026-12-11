@@ -1,0 +1,46 @@
+package com.yourname.radaraddon.campaign;
+import java.util.UUID;
+import net.minecraft.nbt.*;
+import net.minecraft.world.phys.Vec3;
+public class ConvoyChecks {
+ static CompoundTag invalidImage(){CompoundTag t=new CompoundTag();t.putInt("schema",1);return t;}
+ static int count;static void check(boolean b,String msg){count++;if(!b)throw new AssertionError(msg);}
+ public static void main(String[] args){
+  check(CampaignConvoyRules.quietSince(100,-1,4500,false)==-1,"boundary player retains hull");
+  check(CampaignConvoyRules.quietSince(100,-1,5000,true)==-1,"incoming round retains hull");
+  check(CampaignConvoyRules.quietSince(100,-1,Double.NaN,false)==-1,"bad distance fails closed");
+  long since=CampaignConvoyRules.quietSince(100,-1,5000,false);
+  check(since==100,"timer starts after leaving");check(!CampaignConvoyRules.maySleep(6099,since,-1000),"not early");
+  check(CampaignConvoyRules.maySleep(6100,since,-1000),"five minute boundary");
+  check(!CampaignConvoyRules.maySleep(6100,since,6000),"new hit extends keep");
+  check(CampaignConvoyRules.quietSince(6000,since,3000,false)==-1,"return resets timer");
+  check(!CampaignConvoyRules.maySleep(6100,-1,0),"unset timer cannot reclaim");
+  check(CampaignConvoyRules.advance(254,256,true)==255,"route endpoint remains");
+  check(CampaignConvoyRules.advance(42,256,false)==42,"disabled truck cannot virtually drive");
+  CampaignConvoy c=new CampaignConvoy();c.zone=0;c.edge=9;c.x=new int[256];c.y=new int[256];c.z=new int[256];
+  for(int i=0;i<256;i++){c.x[i]=i;c.y[i]=80;}
+  for(int i=0;i<3;i++){CampaignUnit u=new CampaignUnit(UUID.randomUUID(),1000+i,0,0,CampaignKind.TRUCK,c.point(100-i*30));c.vehicles.add(new CampaignConvoyVehicle(u,100-i*30));}
+  var first=c.vehicles.get(0);first.unit.hp=23;first.unit.damage.put(UUID.randomUUID(),77.0);first.phase="LIVE";first.unit.shipId=44;first.anchor=1234;first.hull.putInt("schema",1);
+  c.vehicles.get(1).unit.destroyed=true;c.vehicles.get(1).unit.settled=true;c.vehicles.get(1).unit.hp=0;
+  CompoundTag saved=c.save();CampaignConvoy copy=CampaignConvoy.load(saved);
+  check(copy.alive()==2,"dead member stays dead");check(copy.vehicles.get(0).unit.hp==23,"partial HP retained");
+  check(copy.vehicles.get(0).unit.id.equals(first.unit.id),"persistent identity");check(copy.vehicles.get(0).unit.damage.equals(first.unit.damage),"contributions retained");
+  check(copy.vehicles.get(0).unit.shipId==44,"restart attaches original hull");check(copy.vehicles.get(0).anchor==1234,"damage anchor retained");
+  check(copy.vehicles.get(1).unit.settled,"payment receipt retained");check(copy.vehicles.get(0).hull.equals(first.hull),"structural image retained");
+  first.hull.putBoolean("changed",true);check(!copy.vehicles.get(0).hull.contains("changed"),"image not aliased");
+  check(copy.point(9999).x==255.5,"endpoint clamped");
+  CompoundTag bad=saved.copy();bad.putIntArray("y",new int[0]);try{CampaignConvoy.load(bad);throw new AssertionError("bad route accepted");}catch(IllegalArgumentException expected){count++;}
+  bad=saved.copy();bad.put("vehicles",new ListTag());try{CampaignConvoy.load(bad);throw new AssertionError("empty convoy accepted");}catch(IllegalArgumentException expected){count++;}
+  CompoundTag image=new CompoundTag();image.putInt("schema",1);ListTag cells=new ListTag();
+  for(int i=0;i<432;i++){CompoundTag cell=new CompoundTag();cell.putString("Name",i==0?"radaraddon:ground_ai_core":i<7?"radaraddon:car_tire_medium":"minecraft:air");cells.add(cell);}image.put("cells",cells);
+  check(CampaignConvoyHull.movable(image),"six wheels can virtually move");
+  cells.getCompound(1).putString("Name","minecraft:air");cells.getCompound(2).putString("Name","minecraft:air");
+  check(CampaignConvoyHull.movable(image),"four wheels threshold");cells.getCompound(3).putString("Name","minecraft:air");check(!CampaignConvoyHull.movable(image),"major wheel loss stays immobilized");
+  check(!CampaignConvoyHull.movable(invalidImage()),"incomplete structural image fails closed");
+  CampaignSavedData ledger=new CampaignSavedData();CampaignUnit victim=copy.vehicles.get(0).unit;
+  CampaignRewards.destroyed(null,ledger,victim);int payments=ledger.rewards.size();CampaignRewards.destroyed(null,ledger,victim);
+  check(payments==1&&ledger.rewards.size()==1,"one reward per contributor despite duplicate kill");
+  CampaignUnit victimAgain=CampaignUnit.load(victim.save());CampaignRewards.destroyed(null,ledger,victimAgain);check(ledger.rewards.size()==1,"reloaded settled truck cannot pay twice");
+  System.out.println("PASS convoy state/lifecycle: "+count+" checks; no live Forge/VS claim");
+ }
+}

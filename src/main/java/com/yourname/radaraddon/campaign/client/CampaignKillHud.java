@@ -61,6 +61,7 @@ public final class CampaignKillHud {
             case GEPARD -> "敌方猎豹防空车";
             case T72 -> "敌方坦克";
             case SMERCH -> "敌方龙卷风火箭炮";
+            case TRUCK -> "敌方卡车";
         };
     }
 

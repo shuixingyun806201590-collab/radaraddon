@@ -4,6 +4,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
+- 公路车队完整测试 / 本会话 Codex：实现中；占用新增 CampaignConvoy*、CampaignRuntime/Intel/Kind、地图与卡车持久化接缝；复用 TAOV 卡车与限额施工。基线 ec6d540e，未部署新车队。[卡](docs/ai/tasks/2026-12-12-road-convoy.md)。
 - 公路/城市提前建造 / 本会话 Codex：8cb01caba已合线；单物理FULL/64块施工片，城市无视野需求、池塘同组分租、卡车前方施工优先、24MSPT暂停。22项+城市/池塘回归、reobf/seal过；海猴已换D254C08A，旧01A88898备份。实机性能待验，未落位节点道路仍等待位置确认。[卡](docs/ai/tasks/2026-12-12-infrastructure-prebuild.md)。
 - 卡车 TAOV 与云影 / 本会话 Codex：源码ac959d091已合线；TAOV池船/管理器/满血质量/回池清理、云影小幅时间回退修复。蓝图往返、3888帧51回退、云影255项及reobf/seal过；海猴已换01A88898，旧2C817备份。实机待验；旧普通VS卡车不自动转换，需重新spawn；道路未改。[卡](docs/ai/tasks/2026-12-12-truck-movement.md)。
 - 战区随机 VS 停刷 / 本会话 Codex：仅改 CampaignRuntime 随机巡逻生成、MixinTaovAiSpawnBoost 战区自然生成拦截；保留固定防空、遇袭增援、显式战斗及存量单位；af15792cc封存通过，海猴已换B1DFB107/旧C730备份，实机待验。[卡](docs/ai/tasks/2026-12-12-warzone-ambient-stop.md)。

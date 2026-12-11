@@ -49,6 +49,7 @@ public final class CampaignClient {
             for(int y=0;y<h;y+=2){List<Double> intersections=new ArrayList<>();for(int i=0,j=11;i<12;j=i++)if((ys[i]>y)!=(ys[j]>y))intersections.add(xs[i]+(y-ys[i])*(xs[j]-xs[i])/(ys[j]-ys[i]));Collections.sort(intersections);
                 for(int i=0;i+1<intersections.size();i+=2){int left=Math.max(0,(int)Math.floor(intersections.get(i))),right=Math.min(w,(int)Math.ceil(intersections.get(i+1)));if(right>left)fillRegion(g,r,left,right,y,h,w,camX,camZ,scale,div);}}
         }
+        for(Tag item:state.getList("convoys",10)){CompoundTag convoy=(CompoundTag)item;int px=(int)(w*.5+(convoy.getDouble("x")/div-camX)*scale),pz=(int)(h*.5+(convoy.getDouble("z")/div-camZ)*scale);if(px>=0&&px<w&&pz>=0&&pz<h){int color=convoy.getInt("alive")>0?0xffffad45:0xff888888;g.fill(px-3,pz-3,px+4,pz+4,color);g.drawString(mc.font,"车队 "+convoy.getInt("alive")+"/3",px+6,pz-4,color,false);}}
         float minPx=(float)(1.0/mc.getWindow().getGuiScale());
         ThreatCanvas c=new ThreatCanvas(g.pose().last().pose(),minPx);c.begin();
         for(CampaignRegion r:zones){double[] edge=new double[24];for(int i=0;i<12;i++){edge[2*i]=w*.5+(r.x[i]/div-camX)*scale;edge[2*i+1]=h*.5+(r.z[i]/div-camZ)*scale;}c.stroke(edge,true,1.2,0xDE7164,.85f);}

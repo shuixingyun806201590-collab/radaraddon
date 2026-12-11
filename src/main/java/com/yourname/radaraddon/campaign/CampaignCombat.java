@@ -354,7 +354,9 @@ public final class CampaignCombat {
         s.shell.setPos(s.pos);s.shell.tickCount=(int)s.age;s.shell.getPersistentData().putInt("radar_eng_on",(int)s.age);FleetRound r=FleetRound.of(s.shell);NavalWarhead.explode(s.shell,s.pos,r==null?6:r.power);d.setDirty();
     }
     public static void damage(ServerLevel l,CampaignUnit u,double amount,UUID owner){
-        if(u==null||!u.alive()||!Double.isFinite(amount)||amount<=0)return;CampaignSavedData d=CampaignSavedData.get(l);
+        if(u==null||!u.alive()||!Double.isFinite(amount)||amount<=0)return;
+        if(CampaignConvoys.owns(u)){CampaignConvoys.damage(l,u,amount,owner);return;}
+        CampaignSavedData d=CampaignSavedData.get(l);
         if(!u.kind.mobile()&&!CampaignFront.sideVehicle(u)){CampaignNode home=d.nodes.get(u.node);if(home!=null&&d.clock<home.invulnUntil)return;} // repaired after a lost stronghold: 10 minutes untouchable (not the side-mission vehicles hung on it)
         double dealt=Math.min(u.hp,amount);u.hp-=dealt;u.lastHit=d.clock;
         if(owner!=null){u.damage.merge(owner,dealt,Double::sum);ServerPlayer p=l.getServer().getPlayerList().getPlayer(owner);if(p!=null)CampaignRuntime.engage(l,d,u,p,false);}

@@ -28,7 +28,7 @@ public final class CampaignRuntime {
         return false;
     }
     /** Hot path (TAOV targeting mixins, entity join, flying weapons, sensors): O(1) by contact id or indexed ship id. */
-    public static CampaignUnit unit(ServerLevel l,long id){if(id<=0||!VsPhysics.isLiveLevel(l)||l.dimension()!=Level.OVERWORLD)return null;CampaignSavedData d=CampaignSavedData.get(l);CampaignUnit u=d.contacts.get(id);return u!=null?u:d.byShip(id);}
+    public static CampaignUnit unit(ServerLevel l,long id){if(id<=0||!VsPhysics.isLiveLevel(l)||l.dimension()!=Level.OVERWORLD)return null;CampaignSavedData d=CampaignSavedData.get(l);CampaignUnit u=d.contacts.get(id);if(u==null)u=d.byShip(id);return u!=null?u:CampaignConvoys.unit(l,id);}
     public static CampaignUnit component(CampaignSavedData d,CampaignNode n,CampaignKind k){if(n==null)return null;for(CampaignUnit u:d.units.values())if(u.node==n.id&&u.kind==k&&!u.retired)return u;return null;}
     /** 节点所在控制区（CampaignNode.zone，随机分配、重建时可变）；单一势力后不能再用 faction 当战区下标。 */
     public static CampaignRegion region(CampaignSavedData d,CampaignNode n){int i=n.zone;return i>=0&&i<d.regions.size()?d.regions.get(i):null;}
@@ -37,7 +37,7 @@ public final class CampaignRuntime {
     public static boolean componentAlive(CampaignSavedData d,CampaignNode n,CampaignKind k){CampaignUnit u=component(d,n,k);return u!=null&&u.alive();}
     @SubscribeEvent public static void tick(TickEvent.LevelTickEvent e){
         if(e.phase!=TickEvent.Phase.END||!(e.level instanceof ServerLevel l)||!VsPhysics.isLiveLevel(l)||l.dimension()!=Level.OVERWORLD)return;
-        CampaignSavedData d=CampaignSavedData.get(l);if(!d.enabled){CampaignVillageFarWork.clear(l);return;}boolean held=d.paused||l.players().stream().noneMatch(p->!p.isSpectator()&&!(p instanceof net.minecraftforge.common.util.FakePlayer));CampaignBodies.holdAll(l,d,held);if(held){CampaignVillageFarWork.clear(l);for(CampaignUnit unit:d.units.values())if(unit.kind==CampaignKind.RADAR)com.yourname.radaraddon.guidance.RadiatingEmitterIndex.remove(l,net.minecraft.core.BlockPos.containing(unit.pos));return;}
+        CampaignSavedData d=CampaignSavedData.get(l);if(!d.enabled){CampaignVillageFarWork.clear(l);CampaignConvoys.hold(l,true);return;}boolean held=d.paused||l.players().stream().noneMatch(p->!p.isSpectator()&&!(p instanceof net.minecraftforge.common.util.FakePlayer));CampaignBodies.holdAll(l,d,held);CampaignConvoys.hold(l,held);if(held){CampaignVillageFarWork.clear(l);for(CampaignUnit unit:d.units.values())if(unit.kind==CampaignKind.RADAR)com.yourname.radaraddon.guidance.RadiatingEmitterIndex.remove(l,net.minecraft.core.BlockPos.containing(unit.pos));return;}
         CampaignBudget.begin();
         try{run(l,d);}finally{CampaignBudget.end(d.clock);}
     }
@@ -65,6 +65,7 @@ public final class CampaignRuntime {
         CampaignWreck.tick(l,d); // shot-down aircraft spiral down before they are removed
         t=CampaignBudget.mark(CampaignBudget.WRECK,t);
         if(!CampaignPacTest.active(d))CampaignMlrs.tick(l,d); // the MLRS side mission's batteries ripple their salvos round by round
+        CampaignConvoys.tick(l,d);
         CampaignGroundTanks.tick(l,d); // GV-5: node T-72s as ground AI tanks (real near players, virtual elsewhere)
         if(!CampaignPacTest.active(d))CampaignCityFlak.tick(l,d); // PL-016 S4b: town air-defence guns (city_siege; works four times a second)
         t=CampaignBudget.mark(CampaignBudget.UNITS,t);

@@ -1,0 +1,2 @@
+2026-12-12 03:15:20,038 main WARN Advanced terminal features are not available in this environment
+PASS convoy state/lifecycle: 29 checks; no live Forge/VS claim
