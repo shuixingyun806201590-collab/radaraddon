@@ -15,6 +15,10 @@ This is a source change for Minecraft 1.20.1. It increases visible rain, restric
 - [Combined client compile](../../../docs/ai/evidence/weather-rain-thunder-20261211/combined-client/results.json): all 36 cooperating production classes against real MC1.20.1/LWJGL and Java 17, with official Forge sound events and explicitly listed unchanged service boundaries.
 - [Full build attempt](../../../docs/ai/evidence/weather-rain-thunder-20261211/full-build-attempt.txt): Gradle 8.1.1 `reobfJar --offline` fails in configuration because the ForgeGradle plugin is absent from the offline cache. Neither reobfuscation nor sealing completes; no release JAR or deployment is claimed.
 
+## Independent review
+
+The independent reviewer reran the production behavior suites and exact-old-source counterexamples, checked published source identity and retained assertions, and added bounded thunder/cloud edge scenarios. See [the independent source-merge review](review/FINAL.md). This review does not convert the recorded release-build or live-game limitations into passes.
+
 ## Reproduction
 
 The commands below take locally supplied JDK17 and Minecraft1.20.1/LWJGL classpath locations. Existing weather tool setup supplies the software GL harness and authored shape resource. Run from the repository root.

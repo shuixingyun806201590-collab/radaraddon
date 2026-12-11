@@ -1,0 +1,344 @@
+{
+  "source_candidate": "3780a4af72df62bd1f6db78f8c4776fe6723bf34",
+  "verdict": "SOURCE_APPROVED_FOR_MERGE; release build and live game not verified",
+  "files": [
+    {
+      "path": "tools/ai/weather_rain2/review/FINAL.md",
+      "bytes": 11980,
+      "sha256": "aedb938ba202e2ba6273778c011b3ce5654a4612d90dd33d187766d69a0403de",
+      "git_blob": "1d54f365ae665e505ecf9fe9c1ae55794d77358a"
+    },
+    {
+      "path": "tools/ai/weather_rain2/review/api-reference.json",
+      "bytes": 1353,
+      "sha256": "9674b1066ecd7e85262ae4b4769fd13d9c1117b281dd8b046af42bbaa1b43081",
+      "git_blob": "fa161653f1a8381f0109d845065a7770edc57257"
+    },
+    {
+      "path": "tools/ai/weather_rain2/review/combined-client/compile.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "git_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+    },
+    {
+      "path": "tools/ai/weather_rain2/review/combined-client/results.json",
+      "bytes": 28989,
+      "sha256": "3889618282adffbce2bdb8b50c76582a8279b1d954f566c6fce1f06d1b35c150",
+      "git_blob": "e9b43cd9912789519040a330d1b9bb4427babc31"
+    },
+    {
+      "path": "tools/ai/weather_rain2/review/footprint/ExtendedFootprintProbe.java",
+      "bytes": 2884,
+      "sha256": "7692f9c613ddafc9f1282ce2e30bbbe6b37f216d2dc26f04e00d5a6cb5fe8c92",
+      "git_blob": "e64d67e112d96e8c1793e0e9d7a3719b1b126748"
+    },
+    {
+      "path": "tools/ai/weather_rain2/review/footprint/REPORT.md",
+      "bytes": 8651,
+      "sha256": "318b6f049528dca495027daeb1cc311262d52242f3e835d0b95ca0343d0118e5",
+      "git_blob": "5a1424a59f15f93fc2e46c1ae464e1d670056040"
+    },
+    {
+      "path": "tools/ai/weather_rain2/review/footprint/extended-clearing/compile.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "git_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+    },
+    {
+      "path": "tools/ai/weather_rain2/review/footprint/extended-clearing/java.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "git_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+    },
+    {
+      "path": "tools/ai/weather_rain2/review/footprint/extended-clearing/results.json",
+      "bytes": 33748,
+      "sha256": "b7f3739f2d570fb3dedfbc41ce88d4b7b9f292cd4862ba96eba06d8b327aa539",
+      "git_blob": "8cc5eda4c4800b84dec2592d213b13998dbac600"
+    },
+    {
+      "path": "tools/ai/weather_rain2/review/footprint/extended-none/compile.txt",
+      "bytes": 125,
+      "sha256": "e73c27efc121e5be56948c2c9f3404004eefb19254f96222ec5f8729400a8b6a",
+      "git_blob": "d792d14c19a5ed3cfce196345f6174e904dfceb8"
+    },
+    {
+      "path": "tools/ai/weather_rain2/review/footprint/extended-none/java.txt",
+      "bytes": 125,
+      "sha256": "c7a7eeeeaa5a6b110d65adf0e852fc1fbd7170059d1dd37a63e457da0dd25392",
+      "git_blob": "6532eb83b7fddc9ca872fd82b9663d6648958a26"
+    },
+    {
+      "path": "tools/ai/weather_rain2/review/footprint/extended-none/results.json",
+      "bytes": 30868,
+      "sha256": "9c99ecb2a66c3ecc83ad0b5c2c4e6d9477bb5b1d1bdfd2a43113fd7155e765a9",
+      "git_blob": "299a5a0570ad999d40b4dc993b8e757c8cb14712"
+    },
+    {
+      "path": "tools/ai/weather_rain2/review/footprint/extended-ring/compile.txt",
+      "bytes": 125,
+      "sha256": "3eb853c773e8ac71d2d4e2d59d7474a62a8de6db98ab15d5fd497147d67b68c4",
+      "git_blob": "c7cc712a445fc6f918581a85066dd173e7a72a73"
+    },
+    {
+      "path": "tools/ai/weather_rain2/review/footprint/extended-ring/java.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "git_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+    },
+    {
+      "path": "tools/ai/weather_rain2/review/footprint/extended-ring/results.json",
+      "bytes": 33216,
+      "sha256": "202ef35ade5e0d988f04ac73cfa89b9c07750f6beaccc76be4ef0bc6b65571be",
+      "git_blob": "ce11a4c960529ddec0e9875308f0e637e04e9a9e"
+    },
+    {
+      "path": "tools/ai/weather_rain2/review/footprint/extended_probe.py",
+      "bytes": 7255,
+      "sha256": "0b80584e81ffee85e4719744ad27465c135ce0eba197831682f9c6fd4970602e",
+      "git_blob": "fa4938ff9e9d0690af7919e2617deb8eee65e2d0"
+    },
+    {
+      "path": "tools/ai/weather_rain2/review/footprint/initial-impulse-harness-diagnostic.json",
+      "bytes": 73549,
+      "sha256": "7b9e8dd57d97b898f8a6fa858ebccd1ffa9ae5220be37fe817c59d5ea27b08f1",
+      "git_blob": "82f5dce947ca67154bd073ebb98760e0e0337b56"
+    },
+    {
+      "path": "tools/ai/weather_rain2/review/footprint/publish-manifest.json",
+      "bytes": 3640,
+      "sha256": "0a5ee67511838f61bef03a60499474231bdcbde643c1029168da62559a40f19c",
+      "git_blob": "723f8f70e207aab8dfe8adee5b22008bad9cc291"
+    },
+    {
+      "path": "tools/ai/weather_rain2/review/footprint/rerun/compile.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "git_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+    },
+    {
+      "path": "tools/ai/weather_rain2/review/footprint/rerun/java-results.json",
+      "bytes": 278,
+      "sha256": "7807f27ab237990f8d96f31711ba8a926d252068cb74bf33697914a4150c4575",
+      "git_blob": "8cd0fdd191da23e69f2b57252e04eaa9d6fe7529"
+    },
+    {
+      "path": "tools/ai/weather_rain2/review/footprint/rerun/results.json",
+      "bytes": 33685,
+      "sha256": "ac3cbe249703ffbf98123551e30c4a68d3664233103db447df52a6e8cc4eab6f",
+      "git_blob": "a99c366064d0d22213a3bf5f43f6548e42c38893"
+    },
+    {
+      "path": "tools/ai/weather_rain2/review/footprint/rerun/run.txt",
+      "bytes": 278,
+      "sha256": "7807f27ab237990f8d96f31711ba8a926d252068cb74bf33697914a4150c4575",
+      "git_blob": "8cd0fdd191da23e69f2b57252e04eaa9d6fe7529"
+    },
+    {
+      "path": "tools/ai/weather_rain2/review/identity-checks.json",
+      "bytes": 920,
+      "sha256": "0de692939e8c1c8dd1f2caeb8a3319484daaeb1acc2a9b14d88e679bfa4a70a3",
+      "git_blob": "b236eea1dba689882ad913bf3025924e5c7a72cc"
+    },
+    {
+      "path": "tools/ai/weather_rain2/review/rain_frequency/REPORT.md",
+      "bytes": 7249,
+      "sha256": "e7828b70cae23a8871858af5963c0d58bb1b476eeb0e1c66f8dd8a44421216db",
+      "git_blob": "846ec4584e84f9f0fafe0f97e4c94231ebdd3d0d"
+    },
+    {
+      "path": "tools/ai/weather_rain2/review/rain_frequency/cpu-gpu-field.json",
+      "bytes": 852,
+      "sha256": "782b7f16a7fb307228979500dc18cf6bcfa67e4d8eaea5a2be15051e0e953fe4",
+      "git_blob": "ea6ae3deb3df869778165438b49433fae05bae3a"
+    },
+    {
+      "path": "tools/ai/weather_rain2/review/rain_frequency/frequency-current/baseline/compile.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "git_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+    },
+    {
+      "path": "tools/ai/weather_rain2/review/rain_frequency/frequency-current/baseline/run.txt",
+      "bytes": 169,
+      "sha256": "97e6c9c0e17e8d9fed23d786f1096b575ef7897fa4007aed93227942225e5d55",
+      "git_blob": "365c46b8f365273dc6969842de7be918c3ff2210"
+    },
+    {
+      "path": "tools/ai/weather_rain2/review/rain_frequency/frequency-current/baseline/stats.json",
+      "bytes": 169,
+      "sha256": "97e6c9c0e17e8d9fed23d786f1096b575ef7897fa4007aed93227942225e5d55",
+      "git_blob": "365c46b8f365273dc6969842de7be918c3ff2210"
+    },
+    {
+      "path": "tools/ai/weather_rain2/review/rain_frequency/frequency-current/candidate/compile.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "git_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+    },
+    {
+      "path": "tools/ai/weather_rain2/review/rain_frequency/frequency-current/candidate/run.txt",
+      "bytes": 166,
+      "sha256": "531b216f738df5e5df3a249c674bf2226e43523743a5c4e1ef592db71725519a",
+      "git_blob": "3ae47cbb0a6212e61972a1b71058daf95cbcb07b"
+    },
+    {
+      "path": "tools/ai/weather_rain2/review/rain_frequency/frequency-current/candidate/stats.json",
+      "bytes": 166,
+      "sha256": "531b216f738df5e5df3a249c674bf2226e43523743a5c4e1ef592db71725519a",
+      "git_blob": "3ae47cbb0a6212e61972a1b71058daf95cbcb07b"
+    },
+    {
+      "path": "tools/ai/weather_rain2/review/rain_frequency/frequency-current/results.json",
+      "bytes": 2841,
+      "sha256": "82ae4dd105f94094d9885480edb33d4059e057ca6e99bbd7faa970e5890daa91",
+      "git_blob": "51b541158ad9fcc0472fa9c422c5bee73c1491cd"
+    },
+    {
+      "path": "tools/ai/weather_rain2/review/rain_frequency/frequency-old/baseline/compile.txt",
+      "bytes": 125,
+      "sha256": "3eb853c773e8ac71d2d4e2d59d7474a62a8de6db98ab15d5fd497147d67b68c4",
+      "git_blob": "c7cc712a445fc6f918581a85066dd173e7a72a73"
+    },
+    {
+      "path": "tools/ai/weather_rain2/review/rain_frequency/frequency-old/baseline/run.txt",
+      "bytes": 169,
+      "sha256": "97e6c9c0e17e8d9fed23d786f1096b575ef7897fa4007aed93227942225e5d55",
+      "git_blob": "365c46b8f365273dc6969842de7be918c3ff2210"
+    },
+    {
+      "path": "tools/ai/weather_rain2/review/rain_frequency/frequency-old/baseline/stats.json",
+      "bytes": 169,
+      "sha256": "97e6c9c0e17e8d9fed23d786f1096b575ef7897fa4007aed93227942225e5d55",
+      "git_blob": "365c46b8f365273dc6969842de7be918c3ff2210"
+    },
+    {
+      "path": "tools/ai/weather_rain2/review/rain_frequency/frequency-old/candidate/compile.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "git_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+    },
+    {
+      "path": "tools/ai/weather_rain2/review/rain_frequency/frequency-old/candidate/run.txt",
+      "bytes": 169,
+      "sha256": "97e6c9c0e17e8d9fed23d786f1096b575ef7897fa4007aed93227942225e5d55",
+      "git_blob": "365c46b8f365273dc6969842de7be918c3ff2210"
+    },
+    {
+      "path": "tools/ai/weather_rain2/review/rain_frequency/frequency-old/candidate/stats.json",
+      "bytes": 169,
+      "sha256": "97e6c9c0e17e8d9fed23d786f1096b575ef7897fa4007aed93227942225e5d55",
+      "git_blob": "365c46b8f365273dc6969842de7be918c3ff2210"
+    },
+    {
+      "path": "tools/ai/weather_rain2/review/rain_frequency/frequency-old/results.json",
+      "bytes": 2926,
+      "sha256": "741639439ceba82a48618b6b1bb1c4c6950c876d7435371725562b39b9a191d3",
+      "git_blob": "00360f5ed7a5069854aee4ed85970cf336edb5d5"
+    },
+    {
+      "path": "tools/ai/weather_rain2/review/rain_frequency/rain-baseline/checks.json",
+      "bytes": 13399,
+      "sha256": "a716456be8f91a88f8a34fe27b9d779bcdca9d46d8b1d44bc45dbbecd023529e",
+      "git_blob": "7e502568e90f2c845d9d82d7164bb599b33eab69"
+    },
+    {
+      "path": "tools/ai/weather_rain2/review/rain_frequency/rain-baseline/results.json",
+      "bytes": 34232,
+      "sha256": "09d026dc6450df7e52d550185a968358460ee273aea14833519b2e6831f1289c",
+      "git_blob": "6f6403354586fcc4e85587e4855bea853b5030c0"
+    },
+    {
+      "path": "tools/ai/weather_rain2/review/rain_frequency/rain-current/checks.json",
+      "bytes": 13399,
+      "sha256": "a716456be8f91a88f8a34fe27b9d779bcdca9d46d8b1d44bc45dbbecd023529e",
+      "git_blob": "7e502568e90f2c845d9d82d7164bb599b33eab69"
+    },
+    {
+      "path": "tools/ai/weather_rain2/review/rain_frequency/rain-current/results.json",
+      "bytes": 32650,
+      "sha256": "8cb86b319d7671787cacfe3738b8c3a3561d739bd98294691fde9e192f3596c9",
+      "git_blob": "fa38640265da6cebfef67576c85bb5419aaa9aaf"
+    },
+    {
+      "path": "tools/ai/weather_rain2/review/rain_frequency/retained-1724.txt",
+      "bytes": 123,
+      "sha256": "394251f579eed0d66640212010f2ef16537536cbc325f9d08c247d08fe78ca2b",
+      "git_blob": "e552c344545c981750c5a81240b2972c1bc75ef1"
+    },
+    {
+      "path": "tools/ai/weather_rain2/review/rain_frequency/retained-27.json",
+      "bytes": 411,
+      "sha256": "42038498c45f8b98c2d9134e6b39f070a22df6d06e9e7df1e5d919311244b318",
+      "git_blob": "276fc092c33b79f8be1e1e726dadd363a8f131d4"
+    },
+    {
+      "path": "tools/ai/weather_rain2/review/rain_frequency/retained-identity.json",
+      "bytes": 3585,
+      "sha256": "c50f3b5025ddcec7cb7e9bbba24041e4dea363bd52577a9b2bd2f332c315cfea",
+      "git_blob": "18665f9412502e5a49e3a429862c09aa2ff00841"
+    },
+    {
+      "path": "tools/ai/weather_rain2/review/rain_frequency/retained-trajectory/gpu-results.json",
+      "bytes": 484,
+      "sha256": "4c0927dc69ecce2a0812b5104388e5ef87c19d795a028cd6dff37dee4fd43359",
+      "git_blob": "e1a0fef849776a304c56e67ac96dea4a8a1def4c"
+    },
+    {
+      "path": "tools/ai/weather_rain2/review/rain_frequency/retained-trajectory/trajectory.json",
+      "bytes": 259,
+      "sha256": "77ef8d31c266711bb2bd312da097e113b3b580635c2887337b891c287e5f6946",
+      "git_blob": "91c735838635b216810e895932b34823bd078b15"
+    },
+    {
+      "path": "tools/ai/weather_rain2/review/rain_frequency/review-manifest.json",
+      "bytes": 6948,
+      "sha256": "b0553ad4543676d5f4ef73d75d4323a709e2d8d847c5161548f69d3c14efa910",
+      "git_blob": "8c861ef1f72fa84d7e137720a1eb3b98f1eb784f"
+    },
+    {
+      "path": "tools/ai/weather_rain2/review/remote-identity.json",
+      "bytes": 33799,
+      "sha256": "e866cd2bacae69453937c72a1656eb5aa2d4d84bb9b1ab1908e5b8377cea27ac",
+      "git_blob": "1313e09aab87832db5d20e171f6bd923796c6020"
+    },
+    {
+      "path": "tools/ai/weather_rain2/review/remote-reference.json",
+      "bytes": 5181,
+      "sha256": "d848c89c509dcbebe20abe5297b938ffc78bea5f2ec866f225d5188c2dabb2eb",
+      "git_blob": "7aa12bb4e4d9b754896d5aa4f74bf06dc1348217"
+    },
+    {
+      "path": "tools/ai/weather_rain2/review/thunder/ReviewerBoundaryChecks.java",
+      "bytes": 4662,
+      "sha256": "5029c41187eb0c724e60a42397fc992efbe52fbae31bb54fa2ed99609348e778",
+      "git_blob": "9c6a3dae949d64e1d8fcaf684428fc129bdf2caf"
+    },
+    {
+      "path": "tools/ai/weather_rain2/review/thunder/baseline/results.json",
+      "bytes": 42055,
+      "sha256": "e127ad6518e394e62e907f19c0cb3c79d9b230238ea539ecf9874a26ea350476",
+      "git_blob": "96711d593334a0184be2d5983fea09c9c7ed9a1a"
+    },
+    {
+      "path": "tools/ai/weather_rain2/review/thunder/current/results.json",
+      "bytes": 36047,
+      "sha256": "4e986ac2b533d1b8c7ad082540aed4d240f2473afb5a6823d2280d1eb435ebb3",
+      "git_blob": "c8828633a73d65f9c2b6841d9c523b4cf7201706"
+    },
+    {
+      "path": "tools/ai/weather_rain2/review/thunder/reviewer-boundary-results.json",
+      "bytes": 13707,
+      "sha256": "cf3225aff4cc46d767b60d0b9ce74c8eea31e125561798d4e1613c7d213b07c0",
+      "git_blob": "6be8e4871974fa157c20f9c411cf96e14c6120af"
+    }
+  ],
+  "include_this_manifest_also": "tools/ai/weather_rain2/review/publish-manifest.json",
+  "excluded": [
+    "classes and generated fixture/production source copies",
+    "CSV/binary matrices and copied textures",
+    "duplicate PNG fixtures",
+    "obsolete footprint/extended intermediate directory"
+  ],
+  "production_modified_by_review": false
+}

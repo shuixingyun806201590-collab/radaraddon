@@ -1,10 +1,10 @@
 # WX-RAIN-2：雨量可见度、云下雷声与雷暴出现频率
 
-- 状态：源码完成、自检通过，准备推送候选并独立复核；施工占用未释放。
+- 状态：源码完成、自检及独立复核通过；按用户授权准备正常合入整合线，施工占用尚未释放。
 - 开始/登记：2026-12-11 17:15:42（UTC+8，北京/新加坡）。预计45–90分钟，仅初估；结束时记录实际耗时并释放占用。
 - 用户要求：小雨/中雨/大雨都增强，小雨明确可见；只有对应雷暴云下方玩家听到雷声；降低雷暴云出现概率。用户另明确要求立即登记施工、其他会话并行工作、完成后直接合线。
 - 执行/构建负责人：GPT /root（workspace 6437c2debb1a）；rain_visibility负责雨shader，weather_review负责雷声，storm_cloud_footprint负责实际云投影。用户直接指派本轮，不另索要一般模型分工许可。
-- 独立审查：候选推送后由全新会话复核实际差异与测试；实施者不签自己的通过结论。
+- 独立审查：全新 /root/weather_independent_review 及两名独立子审已核对已推源码并复跑，通过源码合线审查；实施者未签自己的审查结论。
 - 冻结生产基线：integrate-20261014@67a2fd3a7b8bd06916bfcb84caee1da5a9f04b3e，完整tree c2da5fbdf092a7b9475b148a78b84ca648e9e508；共享施工登记e1079d3d、范围补充bdeebc03均只改交接。
 - 施工分支：feat/weather-rain-thunder-20261211，自bdeebc03362239a2b7ec37598a8f5c1e4c60d738。隔离本地目录为稀疏副本，352份生产文件与远端blob逐一相同；local Git仅用于差异，发布基于完整远端tree，绝不推稀疏祖先。
 - 占用：weather/RegionalWeatherField.java；weather/StormFlash*.java（仅必要时）；weather/client/StormThunderAudio.java及新雷声辅助类；PrecipitationCache.java、RegionalPrecipitationRenderer.java（仅必要时）；cloud/CumulusRenderer.java仅既有shape装载/释放接点，新StormCloudFootprint.java；cloud/precipitation.vert/.frag、volume.glsl；本任务工具/证据/文档。
@@ -55,7 +55,8 @@
 - [x] CPU/GPU天气场882点含负坐标、世界边界、古老时间，最大误差4.931e-6，低于5e-5门槛。
 - [x] 36份协作生产类与真实MC1.20.1/LWJGL/JDK17联合编译通过，官方Forge声音类原文参与编译；未改服务/Forge基础事件边界如实列明。
 - [x] 已实际尝试整包离线reobfJar：ForgeGradle插件离线缺缓存，在配置阶段失败，未进入reobf/seal，无发行JAR、无部署。此项是阻塞记录，不是构建通过。
-- [ ] 已推候选的独立复核与最终合线读回待完成。
+- [x] 独立主审与两名子审复核已推源码通过，远端身份、原断言、实际回归和旧源失败均复核；雷声追加16项边界、云柱追加36936点及合法扰动未发现错放。
+- [ ] 最终正常合线、远端读回与施工结束释放待发布负责人执行。
 
 ## 6 实际结果
 
@@ -76,4 +77,9 @@
 
 ## 8 独立审查
 
-待已推候选后安排全新独立会话。
+2026-12-11，独立主审 `/root/weather_independent_review` 及 `rain_frequency_review`、`footprint_review` 两名未参与实施的子审，结论为**源码通过，可按用户本轮授权直接合线，未发现须返修的源码阻断**。完整报告见 [FINAL](../../../tools/ai/weather_rain2/review/FINAL.md)。
+
+主审亲自读回9个生产blob，核对真实远端祖先/56个发布路径/固定8验收不变，复跑雷声20场景与原14断言、精确旧scheduler15项预期失败、36类真实MC/LWJGL/JDK17联合编译，并追加16项雷声边界。两名子审独立复跑原雨/频率与真实云柱专项，另加36936个任意高度/相机偏移GPU点及合法扰动极限；没有云内或无头顶GPU云错放。
+
+独立报告保留全部实机/发行限制、区域连通近似和薄云保守静音边界，未将第8项合后读回/施工释放预先记为完成；该项由发布负责人合并后补真实回执。
+
