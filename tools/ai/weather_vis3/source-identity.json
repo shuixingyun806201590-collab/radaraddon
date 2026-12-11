@@ -1,0 +1,20 @@
+{
+  "base": "d9bae296ad9dbe427f21bc34760e2275e1f64f1d",
+  "files": [
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/precipitation.frag",
+      "git_blob": "f7fc68240140d2954f03a5a6b90291af6d4882e5",
+      "sha256": "90d1df40e09561ae8232f94eee9964c7769c3f0b690e990bae389e0f3da9f560"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/StormWeatherVisual.java",
+      "git_blob": "09e6123a010b90f5573b3b4caf469b5edca38a72",
+      "sha256": "4087632a911c2ff3eec4b85855cd7ce1fca92ff69d39939718102836ba402d21"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/StormSkyFlashCoverage.java",
+      "git_blob": "41184536d9618847ffd5001647c57a18fec80c84",
+      "sha256": "a9f87d6185275e9da95623aaf39c05c3c137f1cc17576490422c65197a3cd7b9"
+    }
+  ]
+}

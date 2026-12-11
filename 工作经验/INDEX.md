@@ -17,7 +17,7 @@
 - `机载HUD重复读数 REJ丢目标 告警 误归因普通卡顿`→[HUD开销归因](lessons/airborne-hud-cost-attribution.md)
 - `本车在途 回收串弹 同弹观察仍线控`→[来源与视角](lessons/2026-12-02-crew-roster.md)
 - [云合成/判空/负优化](lessons/cloud-composite-work.md)·[上传兼容](lessons/weather-buffer-upload-compat.md)·[云深度与座舱玻璃](lessons/volumetric-cloud-depth.md)·[云雨](lessons/weather-cloud-interaction.md)·[DH](lessons/fm-dh-fog.md)·[凝结动画](lessons/vapor-animation.md)·[雨声/落点/闪电/云影](lessons/weather-immersion.md)·[云影性能对照](lessons/weather-shadow-performance.md)
-- `小雨看不见 云外远雷 原版雷声旁路 VS船坞 云下见证 雷暴过密`→[雨量与雷声范围](lessons/weather-rain-thunder-scope.md)
+- `小雨看不见 雨珠过亮 周围短闪 云外远雷 VS船坞 雷暴过密`→[雨量与雷声范围](lessons/weather-rain-thunder-scope.md)
 - `FarMesh颜色 临时数组 分配等待 线程scratch`→[颜色工作区所有权](lessons/farmesh-colour-scratch.md)；实机收益见任务卡
 - `Gradle commit=unknown GIT_CONFIG_VALUE_0`→[构建身份](lessons/windows-gradle-git-identity.md)
 - 高速飞机动态舵面闪黑、明暗条纹、光照取样错位→[VS 装配体光照坐标](lessons/vs-contraption-light-coordinates.md)

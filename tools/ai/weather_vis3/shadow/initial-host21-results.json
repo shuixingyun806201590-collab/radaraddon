@@ -1,0 +1,11 @@
+{
+  "scope": "Actual unmodified production schedule, compiled with --release 17. Toolchain/runtime version is reported; this is not a full Minecraft/Forge or JDK17 build. No OpenGL, game or hardware FPS claim.",
+  "toolchain": "openjdk version \"21.0.13.1\" 2026-11-17\nOpenJDK Runtime Environment (build 21.0.13.1+2-1-deb13u1-Debian)\nOpenJDK 64-Bit Server VM (build 21.0.13.1+2-1-deb13u1-Debian, mixed mode, sharing)\n",
+  "source_commit": "d9bae296ad9dbe427f21bc34760e2275e1f64f1d",
+  "source_path": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudGroundShadowPlan.java",
+  "source_sha256": "fdbe35b81efbac61d7717047bb30945f6890d230d1af0d5772881e7d51d58166",
+  "compile_exit": 2,
+  "run_exit": null,
+  "records": [],
+  "passed": false
+}

@@ -1,0 +1,7 @@
+{
+  "initial_referenced_workspace": "/workspace/scratch/723b5641ed0e",
+  "observed": "Prior JDK17 and Minecraft classpath paths were absent at task start; first schedule and retained-owner launch stopped before compiling production.",
+  "host_fallback": "Java 21 had jdk.compiler but lacked --release 17 support; compile exit 2.",
+  "resolution": "Parent restored hash-verified runtime under current workspace; pure schedule is now rerun with the restored JDK17.",
+  "retained_owner_rerun": "Not required after the focused production plan/GL diagnostic; no pass claimed for that failed initial launch."
+}

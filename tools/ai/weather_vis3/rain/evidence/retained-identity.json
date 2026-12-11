@@ -1,0 +1,27 @@
+[
+  {
+    "path": "tools/ai/weather_rain2/rain/visibility_gpu.py",
+    "unchanged_from_d9": true,
+    "sha256": "7b8cda2365ac4b38b877470e4bf055ba905708ad488164ca282d6460e4ae0285"
+  },
+  {
+    "path": "tools/ai/test_regional_precipitation.py",
+    "unchanged_from_d9": true,
+    "sha256": "42fcae48a8686484ad22c9a76b8e90d5085cf85f131ebc13233b1aa4c3885022"
+  },
+  {
+    "path": "tools/ai/farmesh_cloud_regression/precipitation_probe.py",
+    "unchanged_from_d9": true,
+    "sha256": "e38770807f97ecc33999b828fc2ea42c6d7ff415e66cfb0c7c48b320d811a630"
+  },
+  {
+    "path": "tools/ai/weather_20261210/rain/gpu_checks.py",
+    "unchanged_from_d9": true,
+    "sha256": "030d1ccbeb2cf61034a7832fd725a36e96ed1dd58a16fcee047803e24ac44062"
+  },
+  {
+    "path": "src/main/resources/assets/radaraddon/shaders/cloud/precipitation.vert",
+    "unchanged_from_d9": true,
+    "sha256": "ca57e98f871a92f51ff5ad08624c13cd94a64f90ec703f140d38bd034b777a5d"
+  }
+]

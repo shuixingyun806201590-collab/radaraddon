@@ -1,0 +1,93 @@
+{
+  "frozen_base": "d9bae296ad9dbe427f21bc34760e2275e1f64f1d",
+  "production": [
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/StormWeatherVisual.java",
+      "git_blob": "09e6123a010b90f5573b3b4caf469b5edca38a72",
+      "baseline_git_blob": "2b785d47b3a06df514c855872aa579625f07ff37"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/StormSkyFlashCoverage.java",
+      "git_blob": "41184536d9618847ffd5001647c57a18fec80c84",
+      "baseline_git_blob": null
+    }
+  ],
+  "unchanged": [
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/storm_light.glsl",
+      "git_blob": "207e4f6d95f9dd20deef13bc91219484715464a1"
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/lightning.vert",
+      "git_blob": "403c7f016fb026090c78fb399b35ea1b20050526"
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/lightning.frag",
+      "git_blob": "3421def344d9db2b0c81a54d3aac94c4dc9a4d32"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/StormFlash.java",
+      "git_blob": "135556bcd2872e45ba2a6b537f8b15e601abc5bc"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/StormFlashField.java",
+      "git_blob": "b4ddde56dd1a5c07ebb3b4baf28b23158a01348c"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/client/StormThunderAudio.java",
+      "git_blob": "f1dcfae6e1fc74bad4cc7878b713f30243f3ecdf"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/client/StormThunderCoverage.java",
+      "git_blob": "04bd8c086c414fa46943045294d8b9e469de8fe8"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/StormCloudFootprint.java",
+      "git_blob": "243ffbdc780a80798684d3729550b96f5510181e"
+    },
+    {
+      "path": "tools/ai/weather_immersion/sound_lightning/WeatherAudioChecks.java",
+      "git_blob": "ce19655e118a74da5b6e19277fcd5125036d017e"
+    }
+  ],
+  "current": {
+    "api_compile_exit": 0,
+    "behavior_compile_exit": 0,
+    "new_scenarios": 21,
+    "retained_visual_assertions": 8,
+    "total_observed_assertions": 85,
+    "failures": []
+  },
+  "baseline": {
+    "api_compile_exit": 0,
+    "behavior_compile_exit": 0,
+    "expected_behavior_failures": 12,
+    "failures": [],
+    "new_helper_unused_by_old_prepare": true
+  },
+  "real_column": {
+    "checks": 4,
+    "candidates": 1,
+    "tick": 1390,
+    "source": [
+      -500119.62890625,
+      389.389398348,
+      -256774.658203125
+    ],
+    "camera": [
+      -500119.62890625,
+      64.0,
+      -256774.658203125
+    ],
+    "real_shape": true,
+    "real_weather": true,
+    "game_runtime": false
+  },
+  "limitations": [
+    "No full Forge game or shader-pack run",
+    "Controlled world/camera and unrelated service boundaries in behavior suite",
+    "Actual user brightness symptom not conclusively attributed without a capture",
+    "Default native lightning tracking evidence does not cover modifications by other mods or server scaling"
+  ],
+  "production_frozen": true
+}

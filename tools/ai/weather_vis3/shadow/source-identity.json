@@ -1,0 +1,30 @@
+{
+  "remote_baseline": "d9bae296ad9dbe427f21bc34760e2275e1f64f1d",
+  "scope": "Local frozen/source identity, not an independent remote fetch",
+  "files": [
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudGroundShadowPlan.java",
+      "unchanged_from_frozen_baseline": true,
+      "git_blob": "8d42aac4a5545c2c31d3c1da7d0e228ebe2972c7",
+      "sha256": "fdbe35b81efbac61d7717047bb30945f6890d230d1af0d5772881e7d51d58166"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudGroundShadow.java",
+      "unchanged_from_frozen_baseline": true,
+      "git_blob": "ba8b398108320df1dc61ca9229cf10dc3b8e8ef1",
+      "sha256": "7eefe2bc90305063a7b4e9c40a04568f7ecc08d62482abb80f49754317a8096d"
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/ground_shadow.glsl",
+      "unchanged_from_frozen_baseline": true,
+      "git_blob": "1b91dc8507df7471337b21a804c9f64e957f6f95",
+      "sha256": "e52eeec880c0cdd8f93d42a7bd550b47ea535e867ac28d5493012545d16e653a"
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/ground_shadow.frag",
+      "unchanged_from_frozen_baseline": true,
+      "git_blob": "cf87330cf847db0c8cc50355f956fe7ff71d2431",
+      "sha256": "f242596681f6291152295acdb4aa3d6264d5839952cae452f91670ab898dcf70"
+    }
+  ]
+}

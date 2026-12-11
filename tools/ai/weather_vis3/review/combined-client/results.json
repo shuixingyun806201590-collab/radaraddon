@@ -1,0 +1,336 @@
+{
+  "exit_code": 0,
+  "production_count": 37,
+  "command": [
+    "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/jdk/jdk-17.0.21.1+2/bin/javac",
+    "--release",
+    "17",
+    "-proc:none",
+    "-encoding",
+    "UTF-8",
+    "-cp",
+    "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/client-mojmap-1.20.1.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/com/github/oshi/oshi-core/6.2.2/oshi-core-6.2.2.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/com/google/code/gson/gson/2.10/gson-2.10.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/com/google/guava/failureaccess/1.0.1/failureaccess-1.0.1.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/com/google/guava/guava/31.1-jre/guava-31.1-jre.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/com/ibm/icu/icu4j/71.1/icu4j-71.1.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/com/mojang/authlib/4.0.43/authlib-4.0.43.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/com/mojang/blocklist/1.0.10/blocklist-1.0.10.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/com/mojang/brigadier/1.1.8/brigadier-1.1.8.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/com/mojang/datafixerupper/6.0.8/datafixerupper-6.0.8.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/com/mojang/logging/1.1.1/logging-1.1.1.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/com/mojang/patchy/2.2.10/patchy-2.2.10.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/com/mojang/text2speech/1.17.9/text2speech-1.17.9.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/commons-codec/commons-codec/1.15/commons-codec-1.15.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/commons-io/commons-io/2.11.0/commons-io-2.11.0.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/commons-logging/commons-logging/1.2/commons-logging-1.2.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/io/netty/netty-buffer/4.1.82.Final/netty-buffer-4.1.82.Final.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/io/netty/netty-codec/4.1.82.Final/netty-codec-4.1.82.Final.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/io/netty/netty-common/4.1.82.Final/netty-common-4.1.82.Final.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/io/netty/netty-handler/4.1.82.Final/netty-handler-4.1.82.Final.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/io/netty/netty-resolver/4.1.82.Final/netty-resolver-4.1.82.Final.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/io/netty/netty-transport-classes-epoll/4.1.82.Final/netty-transport-classes-epoll-4.1.82.Final.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/io/netty/netty-transport-native-epoll/4.1.82.Final/netty-transport-native-epoll-4.1.82.Final-linux-x86_64.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/io/netty/netty-transport-native-unix-common/4.1.82.Final/netty-transport-native-unix-common-4.1.82.Final.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/io/netty/netty-transport/4.1.82.Final/netty-transport-4.1.82.Final.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/it/unimi/dsi/fastutil/8.5.9/fastutil-8.5.9.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/net/java/dev/jna/jna-platform/5.12.1/jna-platform-5.12.1.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/net/java/dev/jna/jna/5.12.1/jna-5.12.1.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/net/sf/jopt-simple/jopt-simple/5.0.4/jopt-simple-5.0.4.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/apache/commons/commons-compress/1.21/commons-compress-1.21.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/apache/commons/commons-lang3/3.12.0/commons-lang3-3.12.0.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/apache/httpcomponents/httpclient/4.5.13/httpclient-4.5.13.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/apache/httpcomponents/httpcore/4.4.15/httpcore-4.4.15.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/apache/logging/log4j/log4j-api/2.19.0/log4j-api-2.19.0.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/apache/logging/log4j/log4j-core/2.19.0/log4j-core-2.19.0.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/apache/logging/log4j/log4j-slf4j2-impl/2.19.0/log4j-slf4j2-impl-2.19.0.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/joml/joml/1.10.5/joml-1.10.5.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/lwjgl/lwjgl-glfw/3.3.1/lwjgl-glfw-3.3.1-natives-linux.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/lwjgl/lwjgl-glfw/3.3.1/lwjgl-glfw-3.3.1.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/lwjgl/lwjgl-jemalloc/3.3.1/lwjgl-jemalloc-3.3.1-natives-linux.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/lwjgl/lwjgl-jemalloc/3.3.1/lwjgl-jemalloc-3.3.1.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/lwjgl/lwjgl-openal/3.3.1/lwjgl-openal-3.3.1-natives-linux.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/lwjgl/lwjgl-openal/3.3.1/lwjgl-openal-3.3.1.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/lwjgl/lwjgl-opengl/3.3.1/lwjgl-opengl-3.3.1-natives-linux.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/lwjgl/lwjgl-opengl/3.3.1/lwjgl-opengl-3.3.1.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/lwjgl/lwjgl-stb/3.3.1/lwjgl-stb-3.3.1-natives-linux.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/lwjgl/lwjgl-stb/3.3.1/lwjgl-stb-3.3.1.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/lwjgl/lwjgl-tinyfd/3.3.1/lwjgl-tinyfd-3.3.1-natives-linux.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/lwjgl/lwjgl-tinyfd/3.3.1/lwjgl-tinyfd-3.3.1.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/lwjgl/lwjgl/3.3.1/lwjgl-3.3.1-natives-linux.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/lwjgl/lwjgl/3.3.1/lwjgl-3.3.1.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/slf4j/slf4j-api/2.0.1/slf4j-api-2.0.1.jar",
+    "-sourcepath",
+    "tools/ai/weather_vis3/review/combined-client/fixtures",
+    "-d",
+    "tools/ai/weather_vis3/review/combined-client/classes",
+    "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudGlState.java",
+    "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudGroundShadow.java",
+    "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudGroundShadowPlan.java",
+    "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudMotion.java",
+    "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudPixelUnpack.java",
+    "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudPrefixVolume.java",
+    "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudProgram.java",
+    "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudWeatherUniforms.java",
+    "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CumulusRenderer.java",
+    "src/main/java/com/yourname/radaraddon/dhground/client/cloud/RainColumnStream.java",
+    "src/main/java/com/yourname/radaraddon/dhground/client/cloud/RegionalPrecipitationRenderer.java",
+    "src/main/java/com/yourname/radaraddon/dhground/client/cloud/StormBoltVisibility.java",
+    "src/main/java/com/yourname/radaraddon/dhground/client/cloud/StormCloudFootprint.java",
+    "src/main/java/com/yourname/radaraddon/dhground/client/cloud/StormSkyFlashCoverage.java",
+    "src/main/java/com/yourname/radaraddon/dhground/client/cloud/StormWeatherVisual.java",
+    "src/main/java/com/yourname/radaraddon/weather/PrecipitationLayout.java",
+    "src/main/java/com/yourname/radaraddon/weather/RegionalWeatherAccess.java",
+    "src/main/java/com/yourname/radaraddon/weather/RegionalWeatherField.java",
+    "src/main/java/com/yourname/radaraddon/weather/StormFlash.java",
+    "src/main/java/com/yourname/radaraddon/weather/StormFlashField.java",
+    "src/main/java/com/yourname/radaraddon/weather/WeatherConfig.java",
+    "src/main/java/com/yourname/radaraddon/weather/WeatherImpulse.java",
+    "src/main/java/com/yourname/radaraddon/weather/WeatherImpulseSample.java",
+    "src/main/java/com/yourname/radaraddon/weather/WeatherMotion.java",
+    "src/main/java/com/yourname/radaraddon/weather/WeatherNoise.java",
+    "src/main/java/com/yourname/radaraddon/weather/WeatherSample.java",
+    "src/main/java/com/yourname/radaraddon/weather/WeatherTimeline.java",
+    "src/main/java/com/yourname/radaraddon/weather/client/PrecipitationCache.java",
+    "src/main/java/com/yourname/radaraddon/weather/client/RainAudioSample.java",
+    "src/main/java/com/yourname/radaraddon/weather/client/RainImpactPool.java",
+    "src/main/java/com/yourname/radaraddon/weather/client/RainSurface.java",
+    "src/main/java/com/yourname/radaraddon/weather/client/RainSurfaceView.java",
+    "src/main/java/com/yourname/radaraddon/weather/client/RegionalRainAudio.java",
+    "src/main/java/com/yourname/radaraddon/weather/client/RegionalRainSound.java",
+    "src/main/java/com/yourname/radaraddon/weather/client/StormThunderAudio.java",
+    "src/main/java/com/yourname/radaraddon/weather/client/StormThunderCoverage.java",
+    "src/main/java/com/yourname/radaraddon/weather/client/WeatherClientState.java",
+    "tools/ai/weather_vis3/review/combined-client/fixtures/net/minecraftforge/common/ForgeConfigSpec.java",
+    "tools/ai/weather_vis3/review/combined-client/fixtures/net/minecraftforge/common/MinecraftForge.java",
+    "tools/ai/weather_vis3/review/combined-client/fixtures/net/minecraftforge/fml/LogicalSide.java",
+    "tools/ai/weather_vis3/review/combined-client/fixtures/net/minecraftforge/event/TickEvent.java",
+    "tools/ai/weather_vis3/review/combined-client/fixtures/net/minecraftforge/fml/common/Mod.java",
+    "tools/ai/weather_vis3/review/combined-client/fixtures/net/minecraftforge/api/distmarker/Dist.java",
+    "tools/ai/weather_vis3/review/combined-client/fixtures/net/minecraftforge/client/event/ClientPlayerNetworkEvent.java",
+    "tools/ai/weather_vis3/review/combined-client/fixtures/net/minecraftforge/client/event/RenderLevelStageEvent.java",
+    "tools/ai/weather_vis3/review/combined-client/fixtures/net/minecraftforge/client/event/sound/SoundEvent.java",
+    "tools/ai/weather_vis3/review/combined-client/fixtures/net/minecraftforge/client/event/sound/PlaySoundEvent.java",
+    "tools/ai/weather_vis3/review/combined-client/fixtures/net/minecraftforge/eventbus/api/SubscribeEvent.java",
+    "tools/ai/weather_vis3/review/combined-client/fixtures/net/minecraftforge/eventbus/api/EventPriority.java",
+    "tools/ai/weather_vis3/review/combined-client/fixtures/net/minecraftforge/eventbus/api/Cancelable.java",
+    "tools/ai/weather_vis3/review/combined-client/fixtures/net/minecraftforge/eventbus/api/Event.java",
+    "tools/ai/weather_vis3/review/combined-client/fixtures/com/yourname/radaraddon/vs2/VS2ReflectionHelper.java",
+    "tools/ai/weather_vis3/review/combined-client/fixtures/com/yourname/radaraddon/vs2/VsPhysics.java",
+    "tools/ai/weather_vis3/review/combined-client/fixtures/com/yourname/radaraddon/dhground/DhGroundConfig.java",
+    "tools/ai/weather_vis3/review/combined-client/fixtures/com/yourname/radaraddon/client/FarTerrainSpriteDraw.java",
+    "tools/ai/weather_vis3/review/combined-client/fixtures/com/yourname/radaraddon/client/ShaderPipelineCompat.java",
+    "tools/ai/weather_vis3/review/combined-client/fixtures/com/yourname/radaraddon/client/ParticleWaterDepth.java",
+    "tools/ai/weather_vis3/review/combined-client/fixtures/com/yourname/radaraddon/client/WeatherParticlePass.java",
+    "tools/ai/weather_vis3/review/combined-client/fixtures/com/yourname/radaraddon/dhground/client/DhGroundComposite.java",
+    "tools/ai/weather_vis3/review/combined-client/fixtures/com/yourname/radaraddon/dhground/client/FarFxDepth.java",
+    "tools/ai/weather_vis3/review/combined-client/fixtures/com/yourname/radaraddon/weather/net/WeatherSnapshotPacket.java",
+    "tools/ai/weather_vis3/review/combined-client/fixtures/com/yourname/radaraddon/weather/server/RegionalWeatherServer.java",
+    "tools/ai/weather_vis3/review/combined-client/fixtures/org/jetbrains/annotations/Nullable.java",
+    "tools/ai/weather_vis3/review/combined-client/fixtures/org/jetbrains/annotations/ApiStatus.java"
+  ],
+  "production": [
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudGlState.java",
+      "sha256": "8e2784599694453b15c5e55cf288bc9475964d94ceddb74190504e40942c4ca8",
+      "git_blob": "8d968a6be1ea208059f0530c0bc9b231356047bd"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudGroundShadow.java",
+      "sha256": "7eefe2bc90305063a7b4e9c40a04568f7ecc08d62482abb80f49754317a8096d",
+      "git_blob": "ba8b398108320df1dc61ca9229cf10dc3b8e8ef1"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudGroundShadowPlan.java",
+      "sha256": "fdbe35b81efbac61d7717047bb30945f6890d230d1af0d5772881e7d51d58166",
+      "git_blob": "8d42aac4a5545c2c31d3c1da7d0e228ebe2972c7"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudMotion.java",
+      "sha256": "571243fb9742037c75f2e14b7d296028df47149b007eadffe482bb9a1d9da1b3",
+      "git_blob": "c6887d5e85a217c8a9ad0c8fdcf0517ca6cc7617"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudPixelUnpack.java",
+      "sha256": "f6232762a203fc4b8c85d607ff3c6006bc011125c08fa3f029e188be4ca480b0",
+      "git_blob": "d6b732b5b11eed48d4f2e65046f6bcfa17a35f1f"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudPrefixVolume.java",
+      "sha256": "4ebd31a00b6271da0fd3edcd512a5deab6e4e008fd8345d55ab17cd24d8d7e64",
+      "git_blob": "61ef747a582d3ce0bd6640792d8c3ece221853dc"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudProgram.java",
+      "sha256": "2d7d99223ea7bf1fa2acde3b4224c67fb1bd27b857ce83c1b64d8522d13521a5",
+      "git_blob": "cfd4a89f4cdcf8ae5a623cc92b6ff12ddd6c2e18"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudWeatherUniforms.java",
+      "sha256": "921246c8f096bab48c42257d61462f844ebc3929db3a0ae554a1fbad72f8c6d5",
+      "git_blob": "9e93e0065ba8b13a85e03f04f85352154aff7ef0"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CumulusRenderer.java",
+      "sha256": "375b5d6ea0ca5fba80c578013c79fa841b56e8e7d841747dfe5ff8442c06bc7d",
+      "git_blob": "7eb8dff2d04fefe2287fd41093aaabe17f1f0b08"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/RainColumnStream.java",
+      "sha256": "b2df1fac62539c0dc5aaeeca5406d3cbb625cbc07d6dd75136d09f869233f84d",
+      "git_blob": "de1ce287f5b83a50693ad0bf9a55ab452526f9de"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/RegionalPrecipitationRenderer.java",
+      "sha256": "69d182c138208b6251fb41bb4d5a4e2f34039496f90c29ee719c3ed34f87f9d2",
+      "git_blob": "244a85988d5a33160bc7bcf0ca1285e028cad163"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/StormBoltVisibility.java",
+      "sha256": "7be83b4ae174a7ae67c74efde0a3f47f816e77078dafcd85c3acac7c0fca746f",
+      "git_blob": "4e2146fc790115b6afb67db987e48466a2a45c35"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/StormCloudFootprint.java",
+      "sha256": "70121f245a68cbf5a3eaf578d70ab5960c650557a0a0a49f8c53c1d453d039cd",
+      "git_blob": "243ffbdc780a80798684d3729550b96f5510181e"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/StormSkyFlashCoverage.java",
+      "sha256": "a9f87d6185275e9da95623aaf39c05c3c137f1cc17576490422c65197a3cd7b9",
+      "git_blob": "41184536d9618847ffd5001647c57a18fec80c84"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/StormWeatherVisual.java",
+      "sha256": "4087632a911c2ff3eec4b85855cd7ce1fca92ff69d39939718102836ba402d21",
+      "git_blob": "09e6123a010b90f5573b3b4caf469b5edca38a72"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/PrecipitationLayout.java",
+      "sha256": "3a80b44f1fd7e4a6dd146ce4bdbe70d5ae4126cb66356f9e1be1089b77980e9f",
+      "git_blob": "5695b6a174be4499fa1e7f001741a91b187b7cd7"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/RegionalWeatherAccess.java",
+      "sha256": "eef2156c4fe2dd7dbc72daade912be9642a4bb609944059dfd88e46476a5d769",
+      "git_blob": "74fc00176a67a155b3d6b043426c942c1bfca6bd"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/RegionalWeatherField.java",
+      "sha256": "ae0be51cf7b95909cf9539479becc9cf53192df4c392807e2dc97cf26926eadc",
+      "git_blob": "ac9cddc0237900287962bb2cead69115b1d6cca2"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/StormFlash.java",
+      "sha256": "9c2087b444b3c0e3c7b598b5c0fb4ede9a6cd87037a40ee42f5fe886805979d2",
+      "git_blob": "135556bcd2872e45ba2a6b537f8b15e601abc5bc"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/StormFlashField.java",
+      "sha256": "1cbb82b97eef45114706174b61b2b965aa89e2f836430eafa3211ac22270fca6",
+      "git_blob": "b4ddde56dd1a5c07ebb3b4baf28b23158a01348c"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/WeatherConfig.java",
+      "sha256": "983fab21d209697514136bb6365ad7aec2569e0d677a6416c8a3efc9277e9bc9",
+      "git_blob": "5fdd4de0f363f3b5636c5350a7ec17a29c82bffd"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/WeatherImpulse.java",
+      "sha256": "68640214c154e507833db6f091f7adb20dbd11173ff1c70d7e928eb2bad04e4c",
+      "git_blob": "45d0fac03393d11689eb24ae8e2aa7baa89df59f"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/WeatherImpulseSample.java",
+      "sha256": "cfbba52722f44dae26b62f43d2c392cc23ba154fcff7240c1011a0533d6d39a4",
+      "git_blob": "451d03e886472017b252b3b71ed65627fdfc31fe"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/WeatherMotion.java",
+      "sha256": "30ff8620a121a62fc18aa65aa4f43afa143b396d00cf9e653dba68931df5f3c9",
+      "git_blob": "8f06efc6b7c8977efbae4ebec6fc72afdd0958a1"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/WeatherNoise.java",
+      "sha256": "899c21285d968075339aeefdd01f670d5a7f755aeb1b9804e2f60ded661cafb4",
+      "git_blob": "77db71672d2644bfa3c0625336e1f27481b1a221"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/WeatherSample.java",
+      "sha256": "6cee3463b3cfeb33eb74454f14a44d2d691e45a0b74e21ce201fc68bb5e8870c",
+      "git_blob": "0bfc734e5e3a63d6ae247c33dceedf526a830d9a"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/WeatherTimeline.java",
+      "sha256": "fcb76d6f51f4cff7a23c28c6e65efa3e84bddfe0f9f054a409b9b0d3b6706f4b",
+      "git_blob": "c3a27699275982105b8acb11b6da8665c11b7fcc"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/client/PrecipitationCache.java",
+      "sha256": "3c7d01360fa42b3ed09b7da780f99f18ee9bd93ce6655bfa277d9de646a4093d",
+      "git_blob": "6fea424bcfd086c380a842d3bbce75b9916932be"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/client/RainAudioSample.java",
+      "sha256": "e150a133c411dab68975dbe284065ddcd9f4f4df6eebbba4a81f4b3b3bffd5aa",
+      "git_blob": "21811d6bcfac2b4cae16e88aee2c5466c23a0dd2"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/client/RainImpactPool.java",
+      "sha256": "668ddce8151e0c19e0fa0a792a1b74d5de2d3a962e39359c526ee2396994eca2",
+      "git_blob": "bb2d47c5eb7eb8ab4d90eb07564e09fdc1569f58"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/client/RainSurface.java",
+      "sha256": "fa1928447cb6af4cd9c9e0ed28171929df89af75658374ded1a9692dce660ce7",
+      "git_blob": "e97147679ed6f72be538a5eb5e46b2838690f2e8"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/client/RainSurfaceView.java",
+      "sha256": "eae9d3767d992176690301aaae3e5e7025f57ff221842265c539c161d7d0562c",
+      "git_blob": "f874f05d1deb349bfe5e27912122085aa3657c65"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/client/RegionalRainAudio.java",
+      "sha256": "ceccfc59a5588796006d751d5fa3107cc96b62d6ec15e0fe2eb81023c772d535",
+      "git_blob": "1e65c8e7995aaa4249cc077f0966a3806e502f0f"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/client/RegionalRainSound.java",
+      "sha256": "159b1357834d47987a00b7b5b0b91d457d2f9390f31c96f1cefa1338f90cabad",
+      "git_blob": "6a83386a748f450847fda7b01618f684e3534b68"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/client/StormThunderAudio.java",
+      "sha256": "ab1ea012ab1b1cfca6d31c709ac2e90241744ecf7f7940998c913318a6c7d358",
+      "git_blob": "f1dcfae6e1fc74bad4cc7878b713f30243f3ecdf"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/client/StormThunderCoverage.java",
+      "sha256": "ea2633536a0db63d5fe040b46912480ae563028d9ed5cde49f0531a0900a44a3",
+      "git_blob": "04bd8c086c414fa46943045294d8b9e469de8fe8"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/client/WeatherClientState.java",
+      "sha256": "bb26db04872da8431aca1ee2a7aadfe05ac818b1a926188ade33e8d809727997",
+      "git_blob": "c51b2464819876b988b7080c5735da33bb5e8b48"
+    }
+  ],
+  "boundary_fixtures": [
+    "com/yourname/radaraddon/client/FarTerrainSpriteDraw.java",
+    "com/yourname/radaraddon/client/ParticleWaterDepth.java",
+    "com/yourname/radaraddon/client/ShaderPipelineCompat.java",
+    "com/yourname/radaraddon/client/WeatherParticlePass.java",
+    "com/yourname/radaraddon/dhground/DhGroundConfig.java",
+    "com/yourname/radaraddon/dhground/client/DhGroundComposite.java",
+    "com/yourname/radaraddon/dhground/client/FarFxDepth.java",
+    "com/yourname/radaraddon/vs2/VS2ReflectionHelper.java",
+    "com/yourname/radaraddon/vs2/VsPhysics.java",
+    "com/yourname/radaraddon/weather/net/WeatherSnapshotPacket.java",
+    "com/yourname/radaraddon/weather/server/RegionalWeatherServer.java",
+    "net/minecraftforge/api/distmarker/Dist.java",
+    "net/minecraftforge/client/event/ClientPlayerNetworkEvent.java",
+    "net/minecraftforge/client/event/RenderLevelStageEvent.java",
+    "net/minecraftforge/client/event/sound/PlaySoundEvent.java",
+    "net/minecraftforge/client/event/sound/SoundEvent.java",
+    "net/minecraftforge/common/ForgeConfigSpec.java",
+    "net/minecraftforge/common/MinecraftForge.java",
+    "net/minecraftforge/event/TickEvent.java",
+    "net/minecraftforge/eventbus/api/Cancelable.java",
+    "net/minecraftforge/eventbus/api/Event.java",
+    "net/minecraftforge/eventbus/api/EventPriority.java",
+    "net/minecraftforge/eventbus/api/SubscribeEvent.java",
+    "net/minecraftforge/fml/LogicalSide.java",
+    "net/minecraftforge/fml/common/Mod.java",
+    "org/jetbrains/annotations/ApiStatus.java",
+    "org/jetbrains/annotations/Nullable.java"
+  ],
+  "minecraft_or_lwjgl_substitutes": false,
+  "jdk_release": 17,
+  "full_forge_mod_build": false,
+  "live_game": false,
+  "gl_executed_by_this_compile": false,
+  "actual_forge_sound_event_sources": [
+    {
+      "path": "tools/ai/weather_rain2/thunder/reference/PlaySoundEvent.java",
+      "sha256": "359513e9b9bc7c557439af95ac215b4d912b0aee9f16cf69eec0764ecb5c7110"
+    },
+    {
+      "path": "tools/ai/weather_rain2/thunder/reference/SoundEvent.java",
+      "sha256": "e91f086d3ffa6d936c4e1187e3299ba525254033a74450153cd02b50cf6ac07b"
+    }
+  ],
+  "actual_forge_sound_event_provenance": {
+    "repository": "MinecraftForge/MinecraftForge",
+    "branch": "1.20.1",
+    "commit": "c974df523e776da36f436433e8623307d433f381",
+    "files": [
+      {
+        "file": "PlaySoundEvent.java",
+        "url": "https://github.com/MinecraftForge/MinecraftForge/blob/c974df523e776da36f436433e8623307d433f381/src/main/java/net/minecraftforge/client/event/sound/PlaySoundEvent.java",
+        "git_blob": "6cd191a76e5397d9409d6575b1c0319756105d8e"
+      },
+      {
+        "file": "SoundEvent.java",
+        "url": "https://github.com/MinecraftForge/MinecraftForge/blob/c974df523e776da36f436433e8623307d433f381/src/main/java/net/minecraftforge/client/event/sound/SoundEvent.java",
+        "git_blob": "e05ca365eff00f8c16e8aa3a93e46ce486e1f56f"
+      },
+      {
+        "file": "SoundEngine.java.patch",
+        "url": "https://github.com/MinecraftForge/MinecraftForge/blob/c974df523e776da36f436433e8623307d433f381/patches/minecraft/net/minecraft/client/sounds/SoundEngine.java.patch",
+        "git_blob": "097331c2753a7af824908aed0d3a4735c866e1ad"
+      }
+    ]
+  },
+  "full_forge_event_bus_runtime": false
+}

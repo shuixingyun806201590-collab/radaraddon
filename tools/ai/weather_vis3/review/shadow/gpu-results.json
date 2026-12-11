@@ -1,0 +1,101 @@
+{
+  "scope": "Actual production shadow helper/cache GLSL with controlled atlas, density and depth inputs; complete-swap controller is explicit test support. No live game, BSL, user GPU, all-weather or whole-compositor-scene claim.",
+  "baseline_commit": "d9bae296ad9dbe427f21bc34760e2275e1f64f1d",
+  "renderer": "llvmpipe (LLVM 19.1.7, 256 bits)",
+  "version": "4.5 (Core Profile) Mesa 25.0.7-2+deb13u1",
+  "checks": 11,
+  "failures": 0,
+  "tests": [
+    {
+      "name": "full_shadow_is_attenuation_not_additive",
+      "passed": true,
+      "rgba": [
+        0.699999988079071,
+        0.4750000238418579,
+        0.10000000149011612,
+        0.30000001192092896
+      ]
+    },
+    {
+      "name": "identical_frames_do_not_brighten",
+      "passed": true,
+      "frames": 32
+    },
+    {
+      "name": "identical_complete_texture_swap_is_exact",
+      "passed": true
+    },
+    {
+      "name": "initial_fade_only_darkens",
+      "passed": true,
+      "factors": [
+        1.0,
+        0.981249988079071,
+        0.9624999761581421,
+        0.9437500238418579,
+        0.925000011920929,
+        0.90625,
+        0.887499988079071,
+        0.8687499761581421,
+        0.8500000238418579,
+        0.831250011920929,
+        0.8125,
+        0.793749988079071,
+        0.7749999761581421,
+        0.7562500238418579,
+        0.7374999523162842,
+        0.71875,
+        0.699999988079071
+      ]
+    },
+    {
+      "name": "cache_edge_fades_continuously",
+      "passed": true,
+      "max_step_per_16m": 0.004394352436065674,
+      "points": 513
+    },
+    {
+      "name": "not_ready_is_the_explicit_full_light_fallback",
+      "passed": true,
+      "maximum_fallback_light_change": 0.30000001192092896
+    },
+    {
+      "name": "night_has_no_sun_shadow",
+      "passed": true
+    },
+    {
+      "name": "above_all_clouds_has_no_sun_shadow",
+      "passed": true
+    },
+    {
+      "name": "256m_reanchor_preserves_same_world_receivers",
+      "passed": true,
+      "receivers": 18,
+      "max_error": 0.0
+    },
+    {
+      "name": "seven_back_layers_never_clear_published_light",
+      "passed": true,
+      "layers": 7,
+      "light_before": [
+        1.0,
+        0.25,
+        0.10000000149011612,
+        0.30000001192092896
+      ]
+    },
+    {
+      "name": "eighth_layer_publishes_complete_shadow",
+      "passed": true,
+      "old_light": 1.0,
+      "new_light": 0.699999988079071
+    }
+  ],
+  "source_sha256": {
+    "src/main/resources/assets/radaraddon/shaders/cloud/ground_shadow.glsl": "e52eeec880c0cdd8f93d42a7bd550b47ea535e867ac28d5493012545d16e653a",
+    "src/main/resources/assets/radaraddon/shaders/cloud/ground_shadow.frag": "f242596681f6291152295acdb4aa3d6264d5839952cae452f91670ab898dcf70",
+    "src/main/resources/assets/radaraddon/shaders/cloud/composite.frag": "b978545726944bbfd0f24771afa309e6d89ff888a62035a2d6f3025dc3533938",
+    "src/main/resources/assets/radaraddon/shaders/cloud/volume.glsl": "d3ad3ef59f4d661e28eb013770e704b3141da1916ce4ca5f0a94f1b648d10697"
+  },
+  "production_changed": false
+}

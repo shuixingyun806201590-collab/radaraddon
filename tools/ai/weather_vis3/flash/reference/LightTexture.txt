@@ -1,0 +1,36 @@
+      17: invokevirtual #187                // Method net/minecraft/client/Minecraft.getProfiler:()Lnet/minecraft/util/profiling/ProfilerFiller;
+      20: ldc           #189                // String lightTex
+      22: invokeinterface #195,  2          // InterfaceMethod net/minecraft/util/profiling/ProfilerFiller.push:(Ljava/lang/String;)V
+      27: aload_0
+      28: getfield      #42                 // Field minecraft:Lnet/minecraft/client/Minecraft;
+      31: getfield      #199                // Field net/minecraft/client/Minecraft.level:Lnet/minecraft/client/multiplayer/ClientLevel;
+      34: astore_2
+      35: aload_2
+      36: ifnonnull     40
+      39: return
+      40: aload_2
+      41: fconst_1
+      42: invokevirtual #204                // Method net/minecraft/client/multiplayer/ClientLevel.getSkyDarken:(F)F
+      45: fstore_3
+      46: aload_2
+      47: invokevirtual #208                // Method net/minecraft/client/multiplayer/ClientLevel.getSkyFlashTime:()I
+      50: ifle          59
+      53: fconst_1
+      54: fstore        4
+      56: goto          68
+      59: fload_3
+      60: ldc           #209                // float 0.95f
+      62: fmul
+      63: ldc           #210                // float 0.05f
+      65: fadd
+      66: fstore        4
+      68: aload_0
+      69: getfield      #42                 // Field minecraft:Lnet/minecraft/client/Minecraft;
+      72: getfield      #214                // Field net/minecraft/client/Minecraft.options:Lnet/minecraft/client/Options;
+      75: invokevirtual #220                // Method net/minecraft/client/Options.darknessEffectScale:()Lnet/minecraft/client/OptionInstance;
+      78: invokevirtual #223                // Method net/minecraft/client/OptionInstance.get:()Ljava/lang/Object;
+      81: checkcast     #225                // class java/lang/Double
+      84: invokevirtual #229                // Method java/lang/Double.floatValue:()F
+      87: fstore        5
+      89: aload_0
+      90: fload_1

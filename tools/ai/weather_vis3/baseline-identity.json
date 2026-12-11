@@ -1,0 +1,216 @@
+{
+  "remote_base": "d9bae296ad9dbe427f21bc34760e2275e1f64f1d",
+  "files": [
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudGlState.java",
+      "sha": "8d968a6be1ea208059f0530c0bc9b231356047bd"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudGroundShadow.java",
+      "sha": "ba8b398108320df1dc61ca9229cf10dc3b8e8ef1"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudGroundShadowPlan.java",
+      "sha": "8d42aac4a5545c2c31d3c1da7d0e228ebe2972c7"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudMotion.java",
+      "sha": "c6887d5e85a217c8a9ad0c8fdcf0517ca6cc7617"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudPixelUnpack.java",
+      "sha": "d6b732b5b11eed48d4f2e65046f6bcfa17a35f1f"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudPrefixVolume.java",
+      "sha": "61ef747a582d3ce0bd6640792d8c3ece221853dc"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudProgram.java",
+      "sha": "cfd4a89f4cdcf8ae5a623cc92b6ff12ddd6c2e18"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudReload.java",
+      "sha": "120e035e0412e1d21049d8bcf943fc53fb0a174b"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudWeatherUniforms.java",
+      "sha": "9e93e0065ba8b13a85e03f04f85352154aff7ef0"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CumulusRenderer.java",
+      "sha": "7eb8dff2d04fefe2287fd41093aaabe17f1f0b08"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/RainColumnStream.java",
+      "sha": "de1ce287f5b83a50693ad0bf9a55ab452526f9de"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/RegionalPrecipitationRenderer.java",
+      "sha": "244a85988d5a33160bc7bcf0ca1285e028cad163"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/StormBoltVisibility.java",
+      "sha": "4e2146fc790115b6afb67db987e48466a2a45c35"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/StormCloudFootprint.java",
+      "sha": "243ffbdc780a80798684d3729550b96f5510181e"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/StormWeatherVisual.java",
+      "sha": "2b785d47b3a06df514c855872aa579625f07ff37"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/PrecipitationLayout.java",
+      "sha": "5695b6a174be4499fa1e7f001741a91b187b7cd7"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/RegionalWeatherAccess.java",
+      "sha": "74fc00176a67a155b3d6b043426c942c1bfca6bd"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/RegionalWeatherField.java",
+      "sha": "ac9cddc0237900287962bb2cead69115b1d6cca2"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/StormFlash.java",
+      "sha": "135556bcd2872e45ba2a6b537f8b15e601abc5bc"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/StormFlashField.java",
+      "sha": "b4ddde56dd1a5c07ebb3b4baf28b23158a01348c"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/WeatherConfig.java",
+      "sha": "5fdd4de0f363f3b5636c5350a7ec17a29c82bffd"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/WeatherImpulse.java",
+      "sha": "45d0fac03393d11689eb24ae8e2aa7baa89df59f"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/WeatherImpulseSample.java",
+      "sha": "451d03e886472017b252b3b71ed65627fdfc31fe"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/WeatherMotion.java",
+      "sha": "8f06efc6b7c8977efbae4ebec6fc72afdd0958a1"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/WeatherNoise.java",
+      "sha": "77db71672d2644bfa3c0625336e1f27481b1a221"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/WeatherSample.java",
+      "sha": "0bfc734e5e3a63d6ae247c33dceedf526a830d9a"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/WeatherTimeline.java",
+      "sha": "c3a27699275982105b8acb11b6da8665c11b7fcc"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/client/PrecipitationCache.java",
+      "sha": "6fea424bcfd086c380a842d3bbce75b9916932be"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/client/RainAudioSample.java",
+      "sha": "21811d6bcfac2b4cae16e88aee2c5466c23a0dd2"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/client/RainImpactPool.java",
+      "sha": "bb2d47c5eb7eb8ab4d90eb07564e09fdc1569f58"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/client/RainSurface.java",
+      "sha": "e97147679ed6f72be538a5eb5e46b2838690f2e8"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/client/RainSurfaceView.java",
+      "sha": "f874f05d1deb349bfe5e27912122085aa3657c65"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/client/RegionalRainAudio.java",
+      "sha": "1e65c8e7995aaa4249cc077f0966a3806e502f0f"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/client/RegionalRainSound.java",
+      "sha": "6a83386a748f450847fda7b01618f684e3534b68"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/client/StormThunderAudio.java",
+      "sha": "f1dcfae6e1fc74bad4cc7878b713f30243f3ecdf"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/client/StormThunderCoverage.java",
+      "sha": "04bd8c086c414fa46943045294d8b9e469de8fe8"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/client/WeatherClientState.java",
+      "sha": "c51b2464819876b988b7080c5735da33bb5e8b48"
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/composite.frag",
+      "sha": "7efc2b04cd665038694e4397dd0fdfd818d7f3ed"
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/cumulus.frag",
+      "sha": "67a4245f161227b8e5dadd08d680f2c93a039c43"
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/cumulus.vert",
+      "sha": "bf3bbc9f9363a6eff962c6cfd2c578627c152e56"
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/depth.glsl",
+      "sha": "13a01cbbc90f9ecfaeccda1658ec114119503f3e"
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/disturbance.glsl",
+      "sha": "b06ce9f731048aa9b92fd15d00f697560cffea46"
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/ground_shadow.frag",
+      "sha": "cf87330cf847db0c8cc50355f956fe7ff71d2431"
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/ground_shadow.glsl",
+      "sha": "1b91dc8507df7471337b21a804c9f64e957f6f95"
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/lightning.frag",
+      "sha": "3421def344d9db2b0c81a54d3aac94c4dc9a4d32"
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/lightning.vert",
+      "sha": "403c7f016fb026090c78fb399b35ea1b20050526"
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/precipitation.frag",
+      "sha": "3535d0a82c0f4f136281ebc233cbd5897cbc99e8"
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/precipitation.vert",
+      "sha": "736507da3f29fc708100260f12857754b881f587"
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/prefix.comp",
+      "sha": "293fbd8ab779a83963ec815fdf55a78606c97ea1"
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/resolve.frag",
+      "sha": "83efdee1b3e37907c96a04b4a38656b2b73e3e14"
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/storm_light.glsl",
+      "sha": "207e4f6d95f9dd20deef13bc91219484715464a1"
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/volume.glsl",
+      "sha": "3b7674c05ac4e3d80fab4b20ec103bb8f1af7fe6"
+    }
+  ],
+  "verified_count": 52,
+  "mismatches": [],
+  "local_sparse_ancestry_not_pushed": true
+}
