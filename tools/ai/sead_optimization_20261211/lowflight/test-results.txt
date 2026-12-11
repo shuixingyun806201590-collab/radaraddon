@@ -1,0 +1,24 @@
+# Low-flight priority candidate: local standalone verification
+
+Date: 2026-12-11. Environment: OpenJDK 21.0.12.1, Java source/target 17.
+Exact Git blob identities verified before compilation:
+
+- production CampaignPlanningBudget.java: 4cad1e33a51e596f1a1b045d70bf8ff18a66d4a9
+- test-only FlightWorkPressure.java: eadbddc3436e25a6ee838e2806275349743f9169
+- test-only LowFlightBudgetCheck.java: a390bc12b2320472a0961ed00b712283e73193a5
+
+Command: javac -encoding UTF-8 -source 17 -target 17 -d <temporary-build>
+    <production budget> <test-only stub> <LowFlightBudgetCheck>
+Then: java -ea -cp <temporary-build> com.yourname.radaraddon.campaign.LowFlightBudgetCheck
+
+Output:
+warning: [options] system modules path not set in conjunction with -source 17
+PASS 11 assertions; simulated planner cpu/wall normal=0.500 lowFlight=0.202 (not game FPS)
+
+The numerical ratios come from a synthetic spin workload and elapsed wall time.
+The real task cannot claim SEAD FPS improvement until a complete Forge build and
+matched A/B flights. This isolated test does not compile whole DhGroundServer,
+invoke Forge events, launch Mixin, or exercise the user's live game.
+Separate GitHub source-diff checks passed 9/9 on commit 7473994316dd;
+they cover limiting the change to visual worker concurrency, shutdown permit
+release, no direct chunk loading in the trigger and absence of physics/ticket changes.
