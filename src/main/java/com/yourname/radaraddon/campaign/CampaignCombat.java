@@ -46,8 +46,11 @@ public final class CampaignCombat {
         var map=loadShots(l);if(map.containsKey(e.getUUID())||CampaignSavedData.get(l).impacts.containsKey(e.getUUID())){if(e.isAddedToWorld())e.discard();WeaponFlightChunkSupport.forget(l,e.getUUID());return true;}if(map.size()>=256)return false;
         // Launch point must be in the snapshot: NavalWarhead's safety check otherwise records the impact point as the launch point and never detonates.
         if(!e.isAddedToWorld())BreadMissileVsSafety.rememberLaunchContext(e); // campaign-created rounds only; a player missile adopted mid-flight already has its own
-        CampaignShot s=new CampaignShot(e);CampaignUnit victim=CampaignRuntime.unit(l,s.target);if(victim!=null){s.target=victim.contact;s.entityData.getCompound("ForgeData").putLong("target_ship",s.target);}s.shell=EntityType.loadEntityRecursive(s.entityData.copy(),l,x->x);if(s.shell==null)return false;s.shell.setUUID(s.id);
-        s.shell.getPersistentData().putBoolean("CampaignLogical",true);map.put(s.id,s);CampaignSavedData d=CampaignSavedData.get(l);d.shots.put(s.id,s.save());d.setDirty();
+        CampaignSavedData d=CampaignSavedData.get(l);CampaignShot s=new CampaignShot(e);
+        CampaignUnit shooter=CampaignRuntime.unit(l,s.source);
+        if(shooter!=null&&CampaignPacCycle.launcher(shooter.kind)&&CampaignPacCycle.manages(d.nodes.get(shooter.node)))s.pacNode=shooter.node;
+        CampaignUnit victim=CampaignRuntime.unit(l,s.target);if(victim!=null){s.target=victim.contact;s.entityData.getCompound("ForgeData").putLong("target_ship",s.target);}s.shell=EntityType.loadEntityRecursive(s.entityData.copy(),l,x->x);if(s.shell==null)return false;s.shell.setUUID(s.id);
+        s.shell.getPersistentData().putBoolean("CampaignLogical",true);map.put(s.id,s);d.shots.put(s.id,s.save());d.setDirty();
         if(e.isAddedToWorld()){e.getPersistentData().putBoolean("CampaignTransfer",true);e.discard();}WeaponFlightChunkSupport.forget(l,e.getUUID());return true;
     }
     static boolean isOurs(Entity e){return FleetRound.of(e)!=null||BreadMissileVsSafety.isRadaraddonEntity(e);}
@@ -58,7 +61,13 @@ public final class CampaignCombat {
     private static Map<UUID,CampaignShot> loadShots(ServerLevel l){
         Map<UUID,CampaignShot> map=SHOTS.get(l);if(map!=null)return map;
         CampaignSavedData d=CampaignSavedData.get(l);map=new LinkedHashMap<>();
-        for(var row:new ArrayList<>(d.shots.entrySet()))try{map.put(row.getKey(),CampaignShot.load(l,row.getValue()));}catch(RuntimeException bad){d.unread.add(row.getValue().copy());d.shots.remove(row.getKey());d.setDirty();com.yourname.radaraddon.RadarAddonMod.LOGGER.error("Campaign shot {} quarantined",row.getKey(),bad);}
+        for(var row:new ArrayList<>(d.shots.entrySet()))try{
+            CampaignShot shot=CampaignShot.load(l,row.getValue());
+            // An in-flight missile from an older save had no explicit PAC node ID.
+            CampaignUnit shooter=CampaignRuntime.unit(l,shot.source);
+            if(shot.pacNode<0&&shooter!=null&&CampaignPacCycle.launcher(shooter.kind)&&CampaignPacCycle.manages(d.nodes.get(shooter.node)))shot.pacNode=shooter.node;
+            map.put(row.getKey(),shot);
+        }catch(RuntimeException bad){d.unread.add(row.getValue().copy());d.shots.remove(row.getKey());d.setDirty();com.yourname.radaraddon.RadarAddonMod.LOGGER.error("Campaign shot {} quarantined",row.getKey(),bad);}
         SHOTS.put(l,map);return map;
     }
     public static void tick(ServerLevel l,CampaignSavedData d){
@@ -129,8 +138,20 @@ public final class CampaignCombat {
         if(s.source!=0&&s.intercept==null&&FleetRound.of(e)!=FleetRound.ONIKS&&!(launcher!=null&&launcher.kind==CampaignKind.TOR)&&!(launcher!=null&&launcher.kind.mobile())){ // air-launched: the aircraft guides, not the node radar // anti-ship rounds are fire-and-forget (INS + own seeker); Tor rounds follow the Tor
             if(radar==null||!radar.alive()||!radar.radiating)if(FleetRound.of(e)!=FleetRound.PAC3_MSE||aim==null||s.pos.distanceToSqr(aim)>1200*1200)aim=null;
         }
-        // Campaign rounds that lost guidance self-destruct in the air (effects only) instead of flying 10 km straight into someone's base.
-        if(s.source!=0&&s.age>40){s.blind=aim==null?s.blind+1:0;if(s.blind>(FleetRound.of(e)==FleetRound.ONIKS?ASM_BLIND_LIMIT:BLIND_LIMIT)){selfDestruct(l,s);return;}}
+        // A PAC missile is released from its node's one-shot slot only after 200 consecutive unguided ticks.
+        // Once released, it may not reacquire guidance and become a second guided round alongside the next shot.
+        if(s.pacNode>=0){
+            if(s.pacReleased)aim=null;
+            else if(aim==null){
+                if(++s.pacUnguidedTicks>=CampaignPacCycle.UNGUIDED_RELEASE_TICKS)s.pacReleased=true;
+            }else s.pacUnguidedTicks=0;
+        }
+        // The old generic 3-second blind self-destruct would free PAC nodes much earlier than the new 10-second rule.
+        if(s.source!=0&&s.age>40){
+            s.blind=aim==null?s.blind+1:0;
+            int limit=s.pacNode>=0?CampaignPacCycle.UNGUIDED_RELEASE_TICKS+20:FleetRound.of(e)==FleetRound.ONIKS?ASM_BLIND_LIMIT:BLIND_LIMIT;
+            if(s.blind>limit){selfDestruct(l,s);return;}
+        }
         double distance=aim==null?1e9:s.pos.distanceTo(aim);Vec3 desired=aim==null?s.body:MissileGuidanceSystem.computeInterceptPoint(s.pos,Math.max(15,s.vel.length()*20),aim,targetVelocity).subtract(s.pos).normalize();
         if(aim!=null&&FleetRound.of(e)==FleetRound.ONIKS){desired=asmSteer(s,desired);if(s.missed>=0&&s.age-s.missed>ASM_MISS_FUSE){selfDestruct(l,s);return;}}
         FlightSample f=new FlightSample();f.uuidMost=s.id.getMostSignificantBits();f.uuidLeast=s.id.getLeastSignificantBits();f.gameTime=l.getGameTime();f.px=s.pos.x;f.py=s.pos.y;f.pz=s.pos.z;f.vx=s.vel.x;f.vy=s.vel.y;f.vz=s.vel.z;f.bodyX=s.body.x;f.bodyY=s.body.y;f.bodyZ=s.body.z;f.desiredX=desired.x;f.desiredY=desired.y;f.desiredZ=desired.z;
